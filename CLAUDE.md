@@ -135,7 +135,9 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   phía máy chủ → tải theo ngày (mặc định 7, tối đa 28) và lọc ở trình duyệt; chỉ tải khi mở tab Tin tức.
 - Đọc báo (`FeedSource`): RSS của VnEconomy, CafeF, Vietstock, Investing, Bloomberg; Reuters không còn RSS nên lấy qua
   Google Tin tức (`site:reuters.com`). Các báo không bật CORS → đi qua proxy công khai trong `VST.config.reader.proxies`
-  (rss2json trả JSON, allorigins/codetabs trả XML), không khóa API.
+  (rss2json trả JSON, allorigins/codetabs trả XML), không khóa API. Investing chỉ dùng bản tiếng Việt (bản tiếng Anh
+  ngừng cập nhật) và ghi giờ không múi giờ theo UTC → cờ `utc: true` của nguồn. Kiểm tra lại feed 28/11/2026: VnEconomy,
+  CafeF, Vietstock, Investing (vn) đều có tin mới; Bloomberg và Google Tin tức (Reuters) chưa kiểm tra được từ máy chủ.
 - Lỗi phải được đổi sang câu tiếng Việt dễ hiểu trước khi hiển thị (xem `DataError` trong `js/data.js`).
 - Thời gian API là Unix UTC; khi vẽ cộng 7 giờ để hiển thị giờ Việt Nam.
 

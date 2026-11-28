@@ -72,7 +72,9 @@
   }
 
   // Văn bản RSS 2.0 / Atom → [{ title, link, summary, image, time }]. Bỏ tin thiếu tiêu đề, link hoặc ngày.
-  function parseFeed(xml) {
+  // opts.utc: giờ không ghi múi giờ là giờ UTC (mặc định giờ Việt Nam).
+  function parseFeed(xml, opts) {
+    const utc = !!(opts && opts.utc);
     xml = String(xml || '');
     let blocks = xml.match(/<item[\s>][\s\S]*?<\/item>/gi);
     const atom = !blocks;
@@ -90,7 +92,7 @@
       const image = tagAttr(b, 'enclosure', 'url', (t) => !/type\s*=/i.test(t) || /type\s*=\s*["']image/i.test(t)) ||
         tagAttr(b, 'media:content', 'url', (t) => !/medium\s*=/i.test(t) || /medium\s*=\s*["']image/i.test(t)) ||
         tagAttr(b, 'media:thumbnail', 'url') || firstImg(desc) || firstImg(decode(tagText(b, 'content:encoded')));
-      const time = parseDate(tagText(b, 'pubDate') || tagText(b, 'published') || tagText(b, 'updated') || tagText(b, 'dc:date'));
+      const time = parseDate(tagText(b, 'pubDate') || tagText(b, 'published') || tagText(b, 'updated') || tagText(b, 'dc:date'), utc);
       return { title: title, link: link.trim(), summary: stripHtml(desc), image: isHttp(image) ? image : '', time: time };
     }).filter((it) => it.title && isHttp(it.link) && isFinite(it.time));
   }

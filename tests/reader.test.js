@@ -64,6 +64,13 @@ test('rss2json: ngày không múi giờ là UTC', function () {
   eq(rd.fromRss2Json({ status: 'error', message: 'x' }), null);
 });
 
+test('parseFeed: giờ không múi giờ theo opts.utc (Investing)', function () {
+  const xml = '<rss version="2.0"><channel><item><title>Tin Investing</title>' +
+    '<link>https://vn.investing.com/news/a-1</link><pubDate>2026-11-28 06:01:57</pubDate></item></channel></rss>';
+  eq(rd.parseFeed(xml)[0].time, Date.UTC(2026, 10, 27, 23, 1, 57) / 1000, 'mặc định giờ VN');
+  eq(rd.parseFeed(xml, { utc: true })[0].time, Date.UTC(2026, 10, 28, 6, 1, 57) / 1000, 'utc: true');
+});
+
 test('tag: bỏ đuôi tiêu đề, bỏ mô tả của Google Tin tức', function () {
   const src = { id: 'reuters', name: 'Reuters', stripTitle: ' - Reuters', noSummary: true };
   const t = rd.tag([{ title: 'Oil rises - Reuters', link: 'https://n/1', summary: 'links', image: '', time: 1 }], src, 'world')[0];

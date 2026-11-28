@@ -94,7 +94,7 @@ VST.auth.guard().then(function (ctx) {
     const tasks = [];
     rcfg.sources.forEach(function (src) {
       if (src.crawler) tasks.push({ key: src.id, src: src, run: loadCrawler });
-      else src.feeds.forEach((f) => tasks.push({ key: f.url, src: src, run: () => feeds.getFeed(f.url, force).then((it) => rd.tag(it, src, f.cat)) }));
+      else src.feeds.forEach((f) => tasks.push({ key: f.url, src: src, run: () => feeds.getFeed(f.url, force, { utc: src.utc }).then((it) => rd.tag(it, src, f.cat)) }));
     });
     let done = 0;
     setStatus('loading', 'Đang tải tin… 0/' + tasks.length);

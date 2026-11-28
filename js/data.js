@@ -443,16 +443,17 @@ window.VST = window.VST || {};
       this.best = 0;          // chỉ số proxy chạy được gần nhất
     }
 
-    getFeed(url, force) {
+    // opts.utc: giờ trong feed không ghi múi giờ là giờ UTC (xem VST.reader.parseFeed).
+    getFeed(url, force, opts) {
       const hit = this.cache.get(url);
       if (hit && !force && Date.now() - hit.at < this.cacheMs) return hit.p;
-      const p = this._load(url);
+      const p = this._load(url, opts);
       p.catch(() => { if (this.cache.get(url) && this.cache.get(url).p === p) this.cache.delete(url); });
       this.cache.set(url, { at: Date.now(), p: p });
       return p;
     }
 
-    async _load(url) {
+    async _load(url, opts) {
       const n = this.proxies.length;
       let firstErr = null;
       for (let k = 0; k < n; k++) {
@@ -464,7 +465,7 @@ window.VST = window.VST || {};
             items = VST.reader.fromRss2Json(await fetchJson(px.url + encodeURIComponent(url)));
           } else {
             const text = await fetchText(px.url + encodeURIComponent(url));
-            items = /<(rss|feed|rdf:RDF)[\s>]/i.test(text) ? VST.reader.parseFeed(text) : null;
+            items = /<(rss|feed|rdf:RDF)[\s>]/i.test(text) ? VST.reader.parseFeed(text, opts) : null;
           }
           if (!items) throw Object.assign(new Error('parse'), { kind: 'parse' });
           this.best = i;

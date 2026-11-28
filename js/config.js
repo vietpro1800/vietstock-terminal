@@ -209,7 +209,7 @@ VST.config = {
     cacheMinutes: 10, // giữ kết quả tính trong phiên trình duyệt, tránh tải lại khi quay lại trang
   },
 
-  // Trang đọc báo (news.html, js/reader.js). Báo không cho đọc RSS trực tiếp từ trình duyệt (CORS),
+  // Trang đọc báo (reader.html, js/reader.js). Báo không cho đọc RSS trực tiếp từ trình duyệt (CORS),
   // nên đi qua proxy công khai — thử lần lượt, proxy nào chạy được thì dùng trước cho các nguồn sau.
   // Nguồn "crawler" (Vietstock, Markettimes, Người Quan Sát, ĐTCK, VnExpress) lấy từ kho news-crawler trên GitHub,
   // không qua proxy nên luôn có tin kể cả khi proxy lỗi.
@@ -235,6 +235,7 @@ VST.config = {
     ],
     // Mỗi báo: các feed RSS theo mục. stripTitle: bỏ đuôi tiêu đề (Google Tin tức thêm " - Reuters").
     // noSummary: mô tả của feed không dùng được (Google Tin tức chỉ có link).
+    // utc: giờ không ghi múi giờ là giờ UTC (mặc định coi là giờ Việt Nam).
     sources: [
       { id: 'vneconomy', name: 'VnEconomy', home: 'https://vneconomy.vn', feeds: [
         { cat: 'market', url: 'https://vneconomy.vn/chung-khoan.rss' },
@@ -242,7 +243,7 @@ VST.config = {
         { cat: 'macro', url: 'https://vneconomy.vn/dau-tu.rss' },
         { cat: 'business', url: 'https://vneconomy.vn/nhip-cau-doanh-nghiep.rss' },
         { cat: 'realestate', url: 'https://vneconomy.vn/dia-oc.rss' },
-        { cat: 'world', url: 'https://vneconomy.vn/the-gioi.rss' },
+        { cat: 'world', url: 'https://vneconomy.vn/kinh-te-the-gioi.rss' },
       ] },
       { id: 'cafef', name: 'CafeF', home: 'https://cafef.vn', feeds: [
         { cat: 'market', url: 'https://cafef.vn/thi-truong-chung-khoan.rss' },
@@ -258,10 +259,11 @@ VST.config = {
         { cat: 'macro', url: 'https://vietstock.vn/761/kinh-te/vi-mo.rss' },
         { cat: 'world', url: 'https://vietstock.vn/773/the-gioi/chung-khoan-the-gioi.rss' },
       ] },
-      { id: 'investing', name: 'Investing', home: 'https://vn.investing.com/news', feeds: [
+      // Investing ghi giờ dạng "YYYY-MM-DD HH:MM:SS" không múi giờ, theo giờ UTC (utc: true).
+      // Bản tiếng Anh (www.investing.com) đã ngừng cập nhật nhiều tuần nên chỉ dùng bản tiếng Việt.
+      { id: 'investing', name: 'Investing', home: 'https://vn.investing.com/news', utc: true, feeds: [
         { cat: 'market', url: 'https://vn.investing.com/rss/news_25.rss' },
-        { cat: 'world', url: 'https://www.investing.com/rss/news_25.rss' },
-        { cat: 'macro', url: 'https://www.investing.com/rss/news_14.rss' },
+        { cat: 'world', url: 'https://vn.investing.com/rss/news_11.rss' },
       ] },
       { id: 'reuters', name: 'Reuters', home: 'https://www.reuters.com/business/', stripTitle: ' - Reuters', noSummary: true, feeds: [
         { cat: 'world', url: 'https://news.google.com/rss/search?q=when:2d+site:reuters.com+markets&hl=en-US&gl=US&ceid=US:en' },
