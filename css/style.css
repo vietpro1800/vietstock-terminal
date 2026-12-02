@@ -874,6 +874,10 @@ select.input { appearance: none; padding-right: 32px;
 .pr-info { margin: 0; overflow-wrap: anywhere; }
 .pr-params { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .pr-params .input { width: 100%; }
+.pr-notes { display: grid; gap: 6px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius);
+  font-size: 12px; line-height: 1.5; color: var(--text-dim); }
+.pr-notes p { margin: 0; }
+.pr-notes b { color: var(--text); font-weight: 500; }
 .pr-howto summary { min-height: 40px; display: flex; align-items: center; cursor: pointer; font-size: 13px; color: var(--accent); }
 .pr-howto .form-hint { margin: 4px 0; }
 .pr-fields { margin: 4px 0; padding-left: 18px; font-size: 12px; line-height: 1.6; color: var(--text-dim); }
