@@ -884,6 +884,9 @@ select.input { appearance: none; padding-right: 32px;
 .pr-fields b { color: var(--text); font-weight: 500; }
 
 .pr-result { min-width: 0; }
+.pr-tabs { margin-top: 10px; }
+.pr-tabs button { flex: 1; min-height: 40px; }
+.pr-tabs .count { color: var(--text-dim); font-size: 12px; }
 .pr-filter { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: 8px; margin-top: 8px; }
 .pr-filter .input { width: 100%; }
 .pr-table td.pr-total { font-weight: 700; }

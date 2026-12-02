@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0e1117">
   <title>Xếp hạng cơ bản · ThảoChi Stock</title>
-  <link rel="stylesheet" href="css/style.css?v=20261203">
+  <link rel="stylesheet" href="css/style.css?v=20261204">
 </head>
 <body>
   <header class="topbar">
@@ -43,21 +43,29 @@
       <div class="pr-notes">
         <p><b>Điểm vĩ mô</b>: bạn tự đánh giá bối cảnh kinh tế (lãi suất, tăng trưởng, tỷ giá, dòng tiền…) theo thang 0–10;
           5 là trung tính. Chiếm 10% tổng điểm và cộng như nhau cho mọi mã, nên chỉ nâng/hạ mặt bằng điểm, không đổi thứ hạng.</p>
-        <p><b>Hệ số giá trị nội tại</b>: giá trị nội tại = √(hệ số × EPS × BVPS), hệ số = P/E chuẩn × P/B chuẩn
-          (mặc định 30 ≈ 20 × 1,5). Hệ số càng lớn thì giá trị nội tại càng cao, nhiều mã trông "rẻ" hơn.
-          Mã có giá thấp hơn giá trị nội tại được điểm cao ở tiêu chí này (chiếm 10% tổng điểm).</p>
+        <p><b>Hệ số giá trị nội tại</b> (riêng cho tab đang xem, mặc định <span id="pr-iv-default">30</span>):
+          giá trị nội tại = √(hệ số × EPS × BVPS), hệ số = P/E chuẩn × P/B chuẩn (doanh nghiệp 30 ≈ 20 × 1,5;
+          ngân hàng 25 = 1,5 / 6%). Hệ số càng lớn thì giá trị nội tại càng cao, nhiều mã trông "rẻ" hơn.
+          Mã có giá thấp hơn giá trị nội tại được điểm cao ở tiêu chí này (doanh nghiệp 10%, ngân hàng 15% tổng điểm).</p>
       </div>
 
       <details class="pr-howto">
         <summary>Mẫu xuất FiinPro cần có</summary>
-        <p class="form-hint">Mẫu "DE - Doanh nghiệp", số Hợp nhất. Cột thông tin: Mã, Tên công ty, Sàn, Phân ngành - ICB L2.
-          Thừa kỳ hoặc thừa chỉ tiêu không sao; quý chưa có số (ví dụ Q4 năm nay) tự bỏ qua.</p>
+        <p class="form-hint">Số Hợp nhất. Cột thông tin: Mã, Tên công ty, Sàn (doanh nghiệp thêm Phân ngành - ICB L2).
+          Lấy <b>theo năm, 5 năm gần nhất</b> và <b>các quý</b> từ Q1 năm trước tới nay. Thừa kỳ hoặc thừa chỉ tiêu không sao;
+          quý chưa có số (ví dụ Q4 năm nay) tự bỏ qua. Web tự nhận file doanh nghiệp hay ngân hàng.</p>
         <ul class="pr-fields">
-          <li><b>Theo năm, 5 năm gần nhất</b> và <b>các quý</b> từ Q1 năm trước tới nay:
+          <li><b>Doanh nghiệp</b> (mẫu "DE - Doanh nghiệp"):
             Doanh thu bán hàng và CCDV · Lợi nhuận gộp · Chi phí bán hàng · Chi phí quản lý DN · Chi phí lãi vay ·
             LNST thu nhập DN · Tổng cộng tài sản · Tài sản ngắn hạn · Hàng tồn kho, ròng · Nợ phải trả · Nợ ngắn hạn ·
-            Nợ dài hạn · Vốn chủ sở hữu</li>
-          <li><b>Số cổ phiếu lưu hành</b> (kỳ gần nhất)</li>
+            Nợ dài hạn · Vốn chủ sở hữu · Số cổ phiếu lưu hành</li>
+          <li><b>Ngân hàng</b>: Thu nhập lãi và các khoản TN tương tự · Chi phí lãi và các CP tương tự · Thu nhập lãi thuần ·
+            Lãi thuần từ HĐ dịch vụ · Lãi/lỗ thuần từ mua bán CK kinh doanh · CK đầu tư · Tổng thu nhập hoạt động ·
+            Chi phí hoạt động · Chi phí dự phòng rủi ro tín dụng · Tổng LN trước thuế · LN sau thuế · Tổng tài sản ·
+            Tiền mặt, vàng bạc, đá quý · Tiền gửi tại NHNN · Tiền gửi tại và cho vay các TCTD khác · Chứng khoán kinh doanh ·
+            Chứng khoán đầu tư · Cho vay khách hàng · Dự phòng rủi ro cho vay KH · Các khoản lãi và phí phải thu ·
+            Các khoản phải thu · Tổng nợ phải trả · Tiền gửi và vay các TCTD khác · Tiền gửi của khách hàng · Vốn chủ sở hữu ·
+            Nợ cần chú ý · Nợ xấu (giá trị) · Tiền gửi không kỳ hạn · CAR · Số cổ phiếu lưu hành</li>
         </ul>
         <p class="form-hint">Giá hiện tại web tự lấy. Có thể chọn nhiều file một lúc (ví dụ số năm và số quý xuất riêng) — web ghép theo mã.</p>
       </details>
@@ -67,6 +75,10 @@
       <div class="rrg-head">
         <h2>Bảng xếp hạng</h2>
         <button id="pr-reprice" type="button" class="btn btn-sm" disabled>Cập nhật giá</button>
+      </div>
+      <div id="pr-tabs" class="seg pr-tabs" role="group" aria-label="Nhóm chấm điểm">
+        <button type="button" data-kind="corp">Doanh nghiệp<span class="count"></span></button>
+        <button type="button" data-kind="bank">Ngân hàng<span class="count"></span></button>
       </div>
       <div class="pr-filter">
         <label class="form-field">
@@ -102,8 +114,10 @@
     <section id="pr-detail" class="panel pr-detail" hidden></section>
 
     <aside class="bt-disclaimer" role="note">
-      Xếp hạng theo: 23 tiêu chí so với trung bình ngành ICB cấp 2 (trung bình 4 năm tài chính
-      gần nhất và 12 tháng gần nhất), cộng điểm vĩ mô. Ngân hàng, bảo hiểm và công ty chứng khoán chưa được chấm.
+      Xếp hạng theo: doanh nghiệp — 23 tiêu chí so với trung bình ngành ICB cấp 2; ngân hàng — 41 tiêu chí kiểu CAMELS
+      (đủ vốn, chất lượng tài sản, quản trị, sinh lời, thanh khoản, định giá) so với trung bình các ngân hàng niêm yết.
+      Giá trị mỗi tiêu chí là trung bình 4 năm tài chính gần nhất và 12 tháng gần nhất, cộng điểm vĩ mô.
+      Bảo hiểm và công ty chứng khoán chưa được chấm.
       Chỉ mang tính tham khảo, không phải khuyến nghị đầu tư.
     </aside>
   </main>
@@ -113,10 +127,10 @@
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20261203"></script>
-  <script src="js/auth.js?v=20261203"></script>
-  <script src="js/data.js?v=20261203"></script>
-  <script src="js/powerrank.js?v=20261203"></script>
-  <script src="js/powerrank-page.js?v=20261203"></script>
+  <script src="js/config.js?v=20261204"></script>
+  <script src="js/auth.js?v=20261204"></script>
+  <script src="js/data.js?v=20261204"></script>
+  <script src="js/powerrank.js?v=20261204"></script>
+  <script src="js/powerrank-page.js?v=20261204"></script>
 </body>
 </html>
