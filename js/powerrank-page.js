@@ -445,9 +445,9 @@ VST.auth.guard().then(function (ctx) {
     state.selected = sym;
     render();
     renderDetail();
-    if (scroll && window.matchMedia('(max-width: 999px)').matches) {
-      $('pr-detail').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+    if (!scroll) return;
+    if (window.matchMedia('(min-width: 1200px) and (min-height: 560px)').matches) $('pr-detail').scrollTop = 0; // cột chi tiết tự cuộn
+    else if (window.matchMedia('(max-width: 999px)').matches) $('pr-detail').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   function renderDetail() {
@@ -455,7 +455,14 @@ VST.auth.guard().then(function (ctx) {
     const d = cur();
     const r = d && d.result;
     const x = r && state.selected ? r.rows.find((y) => y.symbol === state.selected) : null;
-    if (!x) { box.hidden = true; box.innerHTML = ''; return; }
+    if (!x) {
+      // Chưa chọn mã: ô gợi ý (chỉ hiện khi màn rộng chia 3 cột, xem CSS .pr-detail.empty).
+      box.hidden = !r;
+      box.classList.add('empty');
+      box.innerHTML = r ? '<p class="pr-dempty">Nhấn vào một mã trong bảng xếp hạng để xem điểm từng tiêu chí.</p>' : '';
+      return;
+    }
+    box.classList.remove('empty');
     const M = model();
     const W = KCFG[state.kind].weights;
     const wOf = (id) => (W[id] != null ? W[id] : M.otherWeight || 0);
