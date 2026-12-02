@@ -144,6 +144,7 @@ login.html          Đăng nhập / đăng ký / quên mật khẩu / chờ duy�
 reset-password.html Đặt mật khẩu mới từ link trong email
 admin.html          Quản trị tài khoản (chỉ admin)
 scan.html           Lọc cổ phiếu theo nhiều tiêu chí kỹ thuật (cần đăng nhập)
+powerrank.html      Xếp hạng cơ bản từ file FiinPro (kiểu MBS Power Rank, cần đăng nhập)
 rrg.html            RRG: sức mạnh tương đối các ngành và các mã trong ngành (cần đăng nhập)
 backtest.html       Backtest chiến lược (cần đăng nhập)
 signals.html        Cảnh báo Mua/Bán theo chiến lược, theo dõi % lãi/lỗ và T+ (cần đăng nhập)
@@ -171,6 +172,8 @@ js/temple.js        Khấn mã: pháp danh, quẻ, phiên giao dịch, trần/s�
 js/temple-page.js   Logic trang khấn mã
 js/scan.js          Bộ lọc cổ phiếu: tính chỉ số mỗi mã, các tiêu chí, bộ lọc mẫu (hàm thuần)
 js/scan-page.js     Logic trang lọc cổ phiếu
+js/powerrank.js     Xếp hạng cơ bản: đọc bảng FiinPro, chấm 23 tiêu chí so với ngành (hàm thuần)
+js/powerrank-page.js Logic trang xếp hạng cơ bản
 js/rrg.js           Tính RRG: chỉ số ngành, RS-Ratio, RS-Momentum (hàm thuần)
 js/rrg-chart.js     Vẽ biểu đồ RRG (SVG)
 js/rrg-page.js      Logic trang RRG
@@ -178,7 +181,7 @@ js/universe.js      ~1500 cổ phiếu HOSE/HNX/UPCoM theo ngành ICB (sinh bằ
 js/shell.js         Khung ứng dụng (index.html): điều hướng, giữ trang đã mở
 js/heatmap.js       Bản đồ nhiệt: bố cục treemap, % thay đổi, mức màu (hàm thuần)
 js/heatmap-page.js  Logic trang bản đồ nhiệt
-tests/              Kiểm thử: `node tests/<tên>.test.js` (backtest, rrg, scan, priceboard, heatmap, news, paper, signals, reader, temple) hoặc mở tests/index.html
+tests/              Kiểm thử: `node tests/<tên>.test.js` (backtest, rrg, scan, powerrank, priceboard, heatmap, news, paper, signals, reader, temple) hoặc mở tests/index.html
 js/board.js         Bảng giá
 js/orderbook.js     Sổ lệnh 3 bước giá + khớp lệnh realtime
 js/chat.js          Thảo luận theo mã (Supabase realtime)

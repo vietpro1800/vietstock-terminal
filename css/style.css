@@ -862,6 +862,75 @@ select.input { appearance: none; padding-right: 32px;
   .scan-form { position: sticky; top: 72px; max-height: calc(100vh - 84px); overflow-y: auto; }
 }
 
+/* ---------- Xếp hạng cơ bản (powerrank.html) ---------- */
+.pr { display: grid; gap: var(--gutter); padding: var(--gutter); max-width: 1400px; margin: 0 auto; }
+.pr h2 { font-size: 16px; }
+.pr-load { display: grid; gap: 10px; align-content: start; }
+.pr-load .bt-head { margin-bottom: 0; }
+.pr-file { position: relative; margin-top: 0; align-items: center; justify-content: center; cursor: pointer; }
+.pr-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+.pr-file:has(input:disabled) { opacity: 0.6; cursor: wait; }
+.pr-file:focus-within { outline: 2px solid var(--text); outline-offset: 2px; }
+.pr-info { margin: 0; overflow-wrap: anywhere; }
+.pr-params { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pr-params .input { width: 100%; }
+.pr-howto summary { min-height: 40px; display: flex; align-items: center; cursor: pointer; font-size: 13px; color: var(--accent); }
+.pr-howto .form-hint { margin: 4px 0; }
+.pr-fields { margin: 4px 0; padding-left: 18px; font-size: 12px; line-height: 1.6; color: var(--text-dim); }
+.pr-fields b { color: var(--text); font-weight: 500; }
+
+.pr-result { min-width: 0; }
+.pr-filter { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: 8px; margin-top: 8px; }
+.pr-filter .input { width: 100%; }
+.pr-table td.pr-total { font-weight: 700; }
+.pr-table .pr-sym {
+  min-height: 40px; padding: 0; border: 0; background: none; color: var(--accent);
+  font: inherit; font-weight: 600; cursor: pointer;
+}
+.pr-flag { margin-left: 4px; font-size: 11px; color: var(--ref); cursor: help; }
+.pr-empty { height: 80px; white-space: normal; }
+#pr-more { margin-top: 8px; }
+#pr-more[hidden] { display: none; }
+
+.pr-detail { display: grid; gap: 10px; align-content: start; min-width: 0; }
+.pr-detail[hidden] { display: none; }
+.pr-dhead { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.pr-dhead h2 { font-size: 20px; }
+.pr-dhead h2 small { font-size: 12px; font-weight: 400; }
+.pr-dhead .btn { min-width: 40px; min-height: 40px; font-size: 18px; }
+.pr-dname { margin: 2px 0 0; font-size: 12px; }
+.pr-dscore { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }
+.pr-dscore > b { font-size: 34px; line-height: 1; font-variant-numeric: tabular-nums; }
+.pr-dscore > span { color: var(--text-dim); }
+.pr-dscore p { flex-basis: 100%; margin: 4px 0 0; font-size: 12px; }
+.pr-dflags { margin: 0; padding: 8px 10px 8px 26px; border: 1px solid var(--border); border-radius: var(--radius);
+  font-size: 12px; line-height: 1.6; color: var(--ref); }
+.pr-groups { display: grid; gap: 6px; }
+.pr-gbar { display: grid; grid-template-columns: 90px minmax(0, 1fr) 34px; align-items: center; gap: 8px; font-size: 13px; }
+.pr-gbar b { text-align: right; font-variant-numeric: tabular-nums; }
+.pr-gtrack { height: 8px; border-radius: 4px; background: var(--border); overflow: hidden; }
+.pr-gtrack i { display: block; height: 100%; background: currentColor; }
+.pr-crit td { height: 34px; font-size: 12px; }
+.pr-crit td:first-child { white-space: normal; min-width: 110px; }
+.pr-crit .pr-w { display: none; } /* màn hẹp: ẩn cột trọng số */
+.pr-crit small { font-size: 10px; margin-right: 3px; }
+.pr-crit .pr-ghead th { padding-top: 10px; text-align: left; color: var(--text); font-size: 12px; }
+
+@media (min-width: 600px) {
+  .pr-table .scan-sector { display: table-cell; }
+  .pr-crit .pr-w { display: table-cell; }
+}
+
+@media (min-width: 1000px) {
+  /* Hàng cuối co giãn: bảng xếp hạng cao (span 3 hàng) không kéo giãn khung Dữ liệu / Chi tiết. */
+  .pr { grid-template-columns: 380px minmax(0, 1fr); grid-template-rows: auto auto 1fr; align-items: start; }
+  .pr-load { grid-column: 1; grid-row: 1; }
+  .pr-detail { grid-column: 1; grid-row: 2; }
+  .pr-result { grid-column: 2; grid-row: 1 / span 3; }
+  .pr > .bt-disclaimer { grid-column: 1; grid-row: 3; }
+  .pr-crit .pr-w { display: none; } /* khung chi tiết ở cột trái hẹp */
+}
+
 /* ---------- Trang bảng giá (priceboard.html), màu giống bảng giá SSI iBoard ---------- */
 /* Trên trang này các biến màu chung được gán lại theo bảng màu SSI (--ssi-* trong :root). */
 body.pbpage {

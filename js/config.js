@@ -209,6 +209,31 @@ VST.config = {
     cacheMinutes: 10, // giữ kết quả tính trong phiên trình duyệt, tránh tải lại khi quay lại trang
   },
 
+  // Trang xếp hạng cơ bản (powerrank.html, js/powerrank.js) — phỏng theo MBS Power Rank, dữ liệu từ file FiinPro.
+  powerrank: {
+    // Thư viện đọc Excel (SheetJS), chỉ nạp khi người dùng chọn file. Bản chính thức trên CDN của SheetJS.
+    xlsxUrl: 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js',
+    macro: 7,          // điểm vĩ mô mặc định (0–10, chuyên gia tự đánh giá)
+    ivFactor: 30,      // giá trị nội tại = √(hệ số × EPS × BVPS); 30 ≈ P/E chuẩn 20 × P/B chuẩn 1,5
+    // Ngành ICB cấp 2 không chấm chung (cấu trúc BCTC khác; sẽ có bảng riêng).
+    excludeSectors: ['Ngân hàng', 'Bảo hiểm'],
+    priceDays: 14,     // số ngày nến tải để lấy giá đóng cửa gần nhất
+    batchSize: 10,     // số request giá song song
+    cacheMinutes: 10,  // giữ giá đã tải trong phiên trình duyệt
+    // Trọng số từng tiêu chí (theo file gốc; đã bỏ "Vốn đầu tư"). Tổng điểm = Σ trọng số × điểm / Σ trọng số × 10.
+    weights: {
+      macro: 0.1,
+      indShare: 0.04, revShare: 0.04, indRevG: 0.04, indRoe: 0.04, indRoa: 0.04,
+      rev: 0.02, revG: 0.02, ta: 0.02, ni: 0.02,
+      cr: 0.025, qr: 0.025, wcts: 0.025, intc: 0.025,
+      roe: 0.025, roa: 0.025, gm: 0.025, at: 0.025,
+      le: 1 / 30, cle: 1 / 30, lle: 1 / 30,
+      pe: 1 / 15, pb: 1 / 15, iv: 0.1,
+    },
+    // Màu tổng điểm: < low đỏ, < high vàng, còn lại xanh.
+    colors: { low: 40, high: 55 },
+  },
+
   // Trang đọc báo (news.html, js/reader.js). Báo không cho đọc RSS trực tiếp từ trình duyệt (CORS),
   // nên đi qua proxy công khai — thử lần lượt, proxy nào chạy được thì dùng trước cho các nguồn sau.
   // Nguồn "crawler" (Vietstock, Markettimes, Người Quan Sát, ĐTCK, VnExpress) lấy từ kho news-crawler trên GitHub,
