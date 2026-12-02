@@ -89,7 +89,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     Công thức, số liệu được bù (tổng tài sản, LNST ngân hàng) và các điểm khác file gốc ghi trong comment đầu file. `js/powerrank-page.js` — logic `powerrank.html`: người dùng nạp file
     (SheetJS nạp khi cần từ `VST.config.powerrank.xlsxUrl`), dữ liệu chỉ nằm trong bộ nhớ trang (không lưu), giá hiện tại
     qua `VndirectSource`. Trọng số, điểm vĩ mô, hệ số giá trị nội tại, ngành loại trừ ở `VST.config.powerrank`
-    (ngân hàng: `VST.config.powerrank.bank`). Trang có 2 tab Doanh nghiệp / Ngân hàng. Bảo hiểm, công ty chứng khoán chưa chấm. Kiểm thử: `node tests/powerrank.test.js`
+    (ngân hàng: `VST.config.powerrank.bank`). Trang có 2 tab Doanh nghiệp / Ngân hàng; từ 1200px (cao ≥ 560px) chia 3 cột Dữ liệu | Chi tiết mã | Bảng xếp hạng gói trong 1 màn hình, mỗi cột tự cuộn bên trong. Bảo hiểm, công ty chứng khoán chưa chấm. Kiểm thử: `node tests/powerrank.test.js`
     (phải đạt hết nếu sửa `powerrank.js`).
   - `js/backtest.js` — công cụ backtest thuần (không DOM, không mạng), chạy được cả trong Node.
     `js/backtest-page.js` — logic trang `backtest.html`. Kiểm thử: `node tests/backtest.test.js`

@@ -901,6 +901,9 @@ select.input { appearance: none; padding-right: 32px;
 
 .pr-detail { display: grid; gap: 10px; align-content: start; min-width: 0; }
 .pr-detail[hidden] { display: none; }
+.pr-detail.empty { display: none; } /* chỉ hiện ô gợi ý khi chia 3 cột */
+.pr-dempty { margin: 0; max-width: 260px; font-size: 13px; line-height: 1.6; color: var(--text-dim); }
+.pr-disclaimer { margin-top: 4px; }
 .pr-dhead { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .pr-dhead h2 { font-size: 20px; }
 .pr-dhead h2 small { font-size: 12px; font-weight: 400; }
@@ -934,8 +937,32 @@ select.input { appearance: none; padding-right: 32px;
   .pr-load { grid-column: 1; grid-row: 1; }
   .pr-detail { grid-column: 1; grid-row: 2; }
   .pr-result { grid-column: 2; grid-row: 1 / span 3; }
-  .pr > .bt-disclaimer { grid-column: 1; grid-row: 3; }
   .pr-crit .pr-w { display: none; } /* khung chi tiết ở cột trái hẹp */
+}
+
+/* Màn rộng: 3 cột Dữ liệu | Chi tiết mã | Bảng xếp hạng, gói trong 1 màn hình (không cuộn trang);
+   mỗi cột tự cuộn bên trong, tiêu đề bảng xếp hạng dính trên cùng. */
+@media (min-width: 1200px) and (min-height: 560px) {
+  body.prpage { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; padding-bottom: 0; }
+  body.prpage > .topbar, body.prpage > .notice, body.prpage > .footer { flex: none; }
+  body.prpage > .footer { padding: 6px var(--gutter); }
+  .pr {
+    flex: 1; min-height: 0; width: 100%; max-width: none;
+    grid-template-columns: 300px 380px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); align-items: stretch;
+  }
+  .pr-load, .pr-detail, .pr-result { grid-row: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .pr-load { grid-column: 1; }
+  .pr-detail { grid-column: 2; grid-auto-rows: max-content; } /* không bóp bảng tiêu chí: cả cột cuộn */
+  .pr-result { grid-column: 3; display: flex; flex-direction: column; overflow: hidden; }
+  .pr-detail.empty { display: grid; align-content: center; justify-items: center; text-align: center; }
+  .pr-result > * { flex: none; }
+  .pr-result .scan-table-wrap { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .pr-result .table-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+  .pr-table thead th { position: sticky; top: 0; z-index: 1; background: var(--bg-panel); }
+}
+@media (min-width: 1500px) and (min-height: 560px) {
+  .pr { grid-template-columns: 320px 440px minmax(0, 1fr); }
+  .pr-crit .pr-w { display: table-cell; }
 }
 
 /* ---------- Trang bảng giá (priceboard.html), màu giống bảng giá SSI iBoard ---------- */
