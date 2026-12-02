@@ -907,7 +907,19 @@ select.input { appearance: none; padding-right: 32px;
 .pr-dhead { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .pr-dhead h2 { font-size: 20px; }
 .pr-dhead h2 small { font-size: 12px; font-weight: 400; }
-.pr-dhead .btn { min-width: 40px; min-height: 40px; font-size: 18px; }
+.pr-dact { display: flex; gap: 6px; flex: none; }
+.pr-dhead .btn { min-width: 40px; min-height: 40px; }
+.pr-dhead [data-action="close"] { font-size: 18px; }
+
+.pr-review { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.pr-review[hidden] { display: none; }
+.pr-rhead { display: flex; align-items: center; gap: 6px; }
+.pr-rhead h2 { flex: 1; min-width: 0; font-size: 16px; }
+.pr-rhead .btn { min-height: 40px; min-width: 40px; }
+#pr-review-close { font-size: 18px; }
+.pr-rbody p { margin: 0 0 10px; font-size: 14px; line-height: 1.75; }
+.pr-rbody p:last-child { margin-bottom: 0; }
+.pr-review .form-hint { margin: 0; }
 .pr-dname { margin: 2px 0 0; font-size: 12px; }
 .pr-dscore { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }
 .pr-dscore > b { font-size: 34px; line-height: 1; font-variant-numeric: tabular-nums; }
@@ -937,6 +949,7 @@ select.input { appearance: none; padding-right: 32px;
   .pr-load { grid-column: 1; grid-row: 1; }
   .pr-detail { grid-column: 1; grid-row: 2; }
   .pr-result { grid-column: 2; grid-row: 1 / span 3; }
+  .pr-review { grid-column: 1 / -1; grid-row: 4; }
   .pr-crit .pr-w { display: none; } /* khung chi tiết ở cột trái hẹp */
 }
 
@@ -948,8 +961,12 @@ select.input { appearance: none; padding-right: 32px;
   body.prpage > .footer { padding: 6px var(--gutter); }
   .pr {
     flex: 1; min-height: 0; width: 100%; max-width: none;
-    grid-template-columns: 300px 380px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); align-items: stretch;
+    grid-template-columns: 300px 380px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; align-items: stretch;
   }
+  /* Khung đánh giá: hàng dưới, trải rộng 3 cột, tự cuộn nếu dài. */
+  .pr-review { grid-column: 1 / -1; grid-row: 2; max-height: 40vh; overflow-y: auto; overscroll-behavior: contain; }
+  .pr-rbody { column-width: 520px; column-gap: 28px; }
+  .pr-rbody p { break-inside: avoid; }
   .pr-load, .pr-detail, .pr-result { grid-row: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   .pr-load { grid-column: 1; }
   .pr-detail { grid-column: 2; grid-auto-rows: max-content; } /* không bóp bảng tiêu chí: cả cột cuộn */

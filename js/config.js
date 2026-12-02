@@ -239,6 +239,33 @@ VST.config = {
       weights: { macro: 0.1, iv: 0.15 },
       listedExchanges: ['HOSE', 'HNX', 'UPCoM'], // ngân hàng OTC không có giá nên không chấm
     },
+    // Đoạn đánh giá tự viết (js/powerrank-review.js). Ngưỡng dạng { ge: [[mốc, nhãn], …] } — lấy mục đầu tiên có
+    // giá trị ≥ mốc (mốc null = còn lại) — hoặc { lt: [[mốc, nhãn], …] } — mục đầu tiên có giá trị < mốc.
+    review: {
+      // Mức thay đổi (%), so với cùng kỳ / quý trước / lũy kế.
+      change: { ge: [[50, 'tăng đột biến'], [20, 'tăng mạnh'], [5, 'tăng'], [1, 'tăng nhẹ'], [-1, 'đi ngang'],
+        [-5, 'giảm nhẹ'], [-20, 'giảm'], [-50, 'giảm mạnh'], [null, 'giảm sâu']] },
+      // Biên lợi nhuận: chênh lệch điểm % so với cùng kỳ.
+      margin: { ge: [[2, 'cải thiện rõ lên'], [0.5, 'cải thiện lên'], [-0.5, 'ổn định ở mức'], [-2, 'thu hẹp xuống'],
+        [null, 'thu hẹp đáng kể xuống']] },
+      currentRatio: { ge: [[1.5, 'an toàn'], [1, 'chấp nhận được'], [null, 'căng thẳng']] },
+      leverage: { lt: [[1, 'thấp'], [2, 'vừa phải'], [null, 'cao']] },
+      bank: {
+        npl: { lt: [[1.5, 'thấp'], [3, 'trong tầm kiểm soát'], [null, 'cao']] },   // nợ xấu / dư nợ, %
+        llr: { ge: [[100, 'dày'], [70, 'khá'], [null, 'mỏng']] },                  // bao phủ nợ xấu, %
+        casa: { ge: [[30, 'cao'], [20, 'khá'], [null, 'thấp']] },                  // %
+        cir: { lt: [[35, 'hiệu quả'], [45, 'trung bình'], [null, 'cao']] },        // %
+      },
+      // Giá so với giá trị nội tại (%).
+      valuation: { lt: [[-30, 'thấp hơn đáng kể so với'], [-10, 'thấp hơn'], [10, 'tương đương'], [30, 'cao hơn'],
+        [null, 'cao hơn đáng kể so với']] },
+      // Vị trí xếp hạng: hạng / tổng số × 100.
+      position: { lt: [[10, 'nhóm dẫn đầu'], [30, 'nhóm khá'], [70, 'nhóm giữa'], [null, 'nhóm cuối']] },
+      // Kết luận theo tổng điểm (0–100).
+      verdict: { ge: [[65, 'Tích cực'], [55, 'Khá'], [40, 'Trung lập'], [null, 'Thận trọng']] },
+      // Điểm mạnh: tiêu chí ≥ strong điểm; điểm yếu: ≤ weak điểm; mỗi loại tối đa maxItems, mỗi nhóm 1 tiêu chí.
+      criteria: { strong: 8, weak: 3, maxItems: 3 },
+    },
   },
 
   // Trang đọc báo (news.html, js/reader.js). Báo không cho đọc RSS trực tiếp từ trình duyệt (CORS),

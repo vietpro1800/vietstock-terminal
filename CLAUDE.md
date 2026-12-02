@@ -91,6 +91,10 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     qua `VndirectSource`. Trọng số, điểm vĩ mô, hệ số giá trị nội tại, ngành loại trừ ở `VST.config.powerrank`
     (ngân hàng: `VST.config.powerrank.bank`). Trang có 2 tab Doanh nghiệp / Ngân hàng; từ 1200px (cao ≥ 560px) chia 3 cột Dữ liệu | Chi tiết mã | Bảng xếp hạng gói trong 1 màn hình, mỗi cột tự cuộn bên trong. Bảo hiểm, công ty chứng khoán chưa chấm. Kiểm thử: `node tests/powerrank.test.js`
     (phải đạt hết nếu sửa `powerrank.js`).
+    `js/powerrank-review.js` — đoạn đánh giá tự viết theo mẫu, hàm thuần `VST.powerrank.review(company, row, result, cfg)`:
+    kết quả kinh doanh quý gần nhất (so cùng kỳ, quý trước, lũy kế), tài chính cuối kỳ, xếp hạng, điểm mạnh/yếu, định giá,
+    kết luận; ngưỡng từ ngữ và kết luận ở `VST.config.powerrank.review`. Nút "Đánh giá" trong khung chi tiết mã mở khung
+    đánh giá rộng phía dưới (có nút Sao chép). Kiểm thử: `node tests/powerrank-review.test.js`.
   - `js/backtest.js` — công cụ backtest thuần (không DOM, không mạng), chạy được cả trong Node.
     `js/backtest-page.js` — logic trang `backtest.html`. Kiểm thử: `node tests/backtest.test.js`
     (phải đạt hết trước khi commit nếu sửa `backtest.js` hoặc `indicators.js`).
