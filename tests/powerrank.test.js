@@ -203,7 +203,9 @@
     eq(pr._.relMark(90, 100, -1), 6, 'càng thấp càng tốt');
     eq(pr._.relMark(500, 100, 1), 10);
     eq(pr._.relMark(-500, 100, 1), 0);
-    eq(pr._.relMark(5, 0, 1), null, 'ngành = 0');
+    eq(pr._.relMark(5, 0, 1), 10, 'ngành = 0, mã cao hơn');
+    eq(pr._.relMark(0, 0, 1), 5, 'ngành = 0, mã bằng');
+    eq(pr._.relMark(5, 0, -1), 0, 'ngành = 0, càng thấp càng tốt');
   });
 
   test('Ngành âm không đảo dấu (dùng |TB ngành|)', function () {
@@ -323,6 +325,141 @@
     const x = r.rows[0].marks.revG.x;
     ok(x > 0.07 && x < 0.11, 'tăng trưởng ' + x);
     eq(r.rows[0].marks.revG.mark, 5);
+  });
+
+  // ---------- Ngân hàng ----------
+  const B_IS = [
+    ['ii', '1.1. Thu nhập lãi và các khoản thu nhập tương tự'], ['ie', '1.2. Chi phí lãi và các chi phí tương tự'],
+    ['fee', '2. Lãi thuần từ hoạt động dịch vụ'], ['tsec', '4. Lãi/lỗ thuần từ mua bán chứng khoán kinh doanh'],
+    ['isec', '5. Lãi/lỗ thuần từ mua bán chứng khoán đầu tư'], ['toi', '8. Tổng thu nhập hoạt động'],
+    ['opex', '9. Chi phí hoạt động'], ['prov', '11. Chi phí dự phòng rủi ro tín dụng'], ['pbt', '12. Tổng lợi nhuận trước thuế'],
+    ['ni', '14. Lợi nhuận sau thuế'], ['nii', '1. Thu nhập lãi thuần'],
+  ];
+  const B_BS = [
+    ['ta', 'A. TỔNG TÀI SẢN'], ['cash', '1. Tiền mặt, vàng bạc, đá quý'], ['sbv', '2. Tiền gửi tại ngân hàng nhà nước Việt Nam'],
+    ['ib', '3. Tiền gửi tại các TCTD khác và cho vay các TCTD khác'], ['tsecB', '4. Chứng khoán kinh doanh'],
+    ['isecB', '8. Chứng khoán đầu tư'], ['loans', '6. Cho vay khách hàng'], ['llp', '6.2. Dự phòng rủi ro cho vay khách hàng'],
+    ['intrec', '12.2. Các khoản lãi và phí phải thu'], ['rec', '12.1. Các khoản phải thu'], ['tl', 'I. TỔNG NỢ PHẢI TRẢ'],
+    ['ibdep', '2. Tiền gửi và vay các Tổ chức tín dụng khác'], ['dep', '3. Tiền gửi của khách hàng'], ['eq', 'II. VỐN CHỦ SỞ HỮU'],
+    ['npl2', '4.2. Nợ cần chú ý'], ['casa', '11.1. Tiền gửi không kỳ hạn'], ['car', '25. CAR'],
+  ];
+  // Ngân hàng chuẩn (tỷ đồng): TTS 1.000, cho vay 600, tiền gửi KH 700, VCSH 100, nợ 900, nợ xấu 12…
+  function bankBase(scale) {
+    scale = scale || 1;
+    const b = { ii: 70, ie: -40, fee: 5, tsec: 1, isec: 1, toi: 40, opex: -15, prov: -8, pbt: 17, ni: 13.6, nii: 30,
+      ta: 1000, cash: 10, sbv: 30, ib: 100, tsecB: 10, isecB: 150, loans: 600, llp: -12, intrec: 8, rec: 10,
+      tl: 900, ibdep: 120, dep: 700, eq: 100, npl2: 9, npl: 12, casa: 140, car: 0.12 };
+    Object.keys(b).forEach((k) => { b[k] *= k === 'car' ? 1 : scale * 1e9; });
+    return b;
+  }
+  // opts: noOldNi/noOldTa — bỏ LNST và tổng tài sản năm 2021–2024 (như file thật); carZeroQuarters — CAR quý = 0 trừ Q2.
+  function bankTable(specs, opts) {
+    opts = opts || {};
+    const cols = [];
+    B_IS.concat(B_BS).forEach(function (f) { PERIODS.forEach(function (p) { cols.push({ key: f[0], name: f[1], p: p }); }); });
+    PERIODS.forEach(function (p) { cols.push({ key: 'npl', p: p, npl: true }); });
+    const head = (c) => c.npl
+      ? (c.p[1] ? 'Nợ xấu (NPL)\nChỉ số TTM\nQuý: Q' + c.p[1] + '.' + c.p[0] + '\nĐơn vị: VND' : 'Nợ xấu (NPL)\nChỉ số năm\nNăm: ' + c.p[0] + '\nĐơn vị: VND')
+      : (c.name + '\nHợp nhất\nQuý: ' + (c.p[1] ? 'Q' + c.p[1] : 'Hàng năm') + '\nNăm: ' + c.p[0] + '\nĐơn vị: VND');
+    const header = ['STT', 'Mã', 'Tên công ty', 'Sàn'].concat(cols.map(head)).concat(['Số cổ phiếu lưu hành\nĐơn vị: Cổ phiếu']);
+    const rows = [['Tính năng', 'DE - Doanh nghiệp'], [], header];
+    specs.forEach(function (s, i) {
+      const isFlow = (k) => B_IS.some((f) => f[0] === k);
+      const row = [i + 1, s.symbol, 'Ngân hàng ' + s.symbol, s.exchange || 'HOSE'];
+      cols.forEach(function (c) {
+        const [y, q] = c.p;
+        if (q === 4 && y === 2026) { row.push(null); return; }
+        if (!q && y < 2025 && ((opts.noOldNi && c.key === 'ni') || (opts.noOldTa && c.key === 'ta'))) { row.push(null); return; }
+        if (c.key === 'car' && opts.carZeroQuarters && q && q !== 2) { row.push(0); return; }
+        const v = s.base[c.key];
+        row.push(q && isFlow(c.key) ? v / 4 : v);
+      });
+      row.push(1e9);
+      rows.push(row);
+    });
+    return rows;
+  }
+
+  test('Ngân hàng: nhận loại file, không cần cột ngành, đọc tiêu đề "Nợ xấu (NPL) / Chỉ số TTM / Quý: Q1.2025"', function () {
+    const p = pr.parseTable(bankTable([{ symbol: 'AAB', base: bankBase() }]));
+    eq(p.kind, 'bank');
+    eq(p.missing.length, 0, 'thiếu: ' + p.missing.join(','));
+    const c = p.companies[0];
+    eq(c.sector, 'Ngân hàng');
+    eq(c.v.npl['2025'], 12e9);
+    eq(c.v.npl['2026Q3'], 12e9);
+    eq(c.v.toi['2026Q3'], 10e9);
+    const q = pr._.parsePeriod('Nợ xấu (NPL)\nChỉ số TTM\nQuý: Q1.2025\nĐơn vị: VND');
+    eq(q.y, 2025); eq(q.q, 1);
+    const a = pr._.parsePeriod('Nợ xấu (NPL)\nChỉ số năm\nNăm: 2024\nĐơn vị: VND');
+    eq(a.y, 2024); eq(a.q, 0);
+  });
+
+  test('Ngân hàng: 2 file ghép theo mã, file công ty chứng khoán bị từ chối', function () {
+    const rows = bankTable([{ symbol: 'AAB', base: bankBase() }]);
+    const h = rows[2];
+    const cut = (keep) => rows.map((r) => r.filter((_, j) => j < 4 || keep(String(h[j]))));
+    const a = pr.parseTable(cut((s) => /Thu nhập|Chi phí|Lãi|lợi nhuận|Lợi nhuận/.test(s)));
+    const b = pr.parseTable(cut((s) => !/Thu nhập|Chi phí|Lãi|lợi nhuận|Lợi nhuận/.test(s)));
+    eq(a.kind, 'bank'); eq(b.kind, 'bank');
+    const m = pr.mergeCompanies([a.companies, b.companies]);
+    eq(m.length, 1);
+    ok(m[0].v.toi && m[0].v.dep && m[0].shares, 'đủ dữ liệu sau khi ghép');
+    let msg = '';
+    try { pr.parseTable([['Mã', 'Sàn', '1. Doanh thu môi giới chứng khoán\nQuý: Hàng năm\nNăm: 2025'], ['SSI', 'HOSE', 1]]); } catch (e) { msg = e.message; }
+    ok(/chứng khoán/.test(msg), msg);
+  });
+
+  function bankScore(specs, opts, tableOpts) {
+    const cos = pr.parseTable(bankTable(specs, tableOpts)).companies;
+    return pr.score(cos, Object.assign({ kind: 'bank', weights: cfg.bank.weights, ivFactor: 25, macro: 7 }, opts));
+  }
+
+  test('Ngân hàng: hai ngân hàng giống hệt → mọi tiêu chí 5 điểm, cùng hạng', function () {
+    const r = bankScore([{ symbol: 'AAB', base: bankBase() }, { symbol: 'BBB', base: bankBase() }], { prices: { AAB: 10, BBB: 10 } });
+    eq(r.rows.length, 2);
+    eq(r.rows[0].rank, 1); eq(r.rows[1].rank, 1);
+    pr.MODELS.bank.CRITERIA.forEach(function (c) {
+      if (c.kind === 'value') return;
+      eq(r.rows[0].marks[c.id].mark, 5, c.id);
+    });
+    near(r.rows[0].marks.nplD.x, 0.02, 1e-9, 'nợ xấu / dư nợ');
+    near(r.rows[0].marks.casa.x, 0.2, 1e-9, 'CASA');
+    near(r.rows[0].marks.cir.x, 15 / 40, 1e-9, 'CIR');
+    near(r.rows[0].marks.llr.x, 1, 1e-9, 'bao phủ nợ xấu');
+  });
+
+  test('Ngân hàng: thiếu tổng tài sản & LNST năm cũ → bù bằng nợ + VCSH và LNTT × tỷ lệ', function () {
+    const cos = pr.parseTable(bankTable([{ symbol: 'AAB', base: bankBase() }], { noOldNi: true, noOldTa: true })).companies;
+    const r = pr.score(cos, { kind: 'bank', weights: cfg.bank.weights });
+    const row = r.rows[0];
+    ok(row.flags.niEstimated, 'cờ ước LNST');
+    // TTS = 900 + 100 = 1.000; LNST = 17 × 0,8 = 13,6 → ROA năm cũ = 1,36%, đúng như số thật.
+    near(row.marks.roa.x, 0.0136, 1e-9, 'ROA');
+    near(row.marks.eqA.x, 0.1, 1e-9, 'VCSH / TTS');
+  });
+
+  test('Ngân hàng: CAR = 0 coi như chưa công bố, kỳ gần nhất lùi về quý có số', function () {
+    const r = bankScore([{ symbol: 'AAB', base: bankBase() }], {}, { carZeroQuarters: true });
+    near(r.rows[0].marks.car.x, 0.12, 1e-9);
+  });
+
+  test('Ngân hàng: chất lượng tài sản xấu hơn → điểm nhóm thấp hơn; OTC bị loại', function () {
+    const bad = bankBase(); bad.npl = 36e9; bad.npl2 = 30e9;
+    const r = bankScore([
+      { symbol: 'AAB', base: bankBase() }, { symbol: 'BAD', base: bad }, { symbol: 'OTCB', base: bankBase(), exchange: 'OTC' },
+    ]);
+    eq(r.rows.length, 2);
+    eq(r.excluded[0].symbol, 'OTCB'); eq(r.excluded[0].reason, 'unlisted');
+    const A = r.rows.find((x) => x.symbol === 'AAB'), B = r.rows.find((x) => x.symbol === 'BAD');
+    ok(B.groups.asset < A.groups.asset, 'nhóm chất lượng tài sản');
+    ok(A.rank < B.rank, 'hạng');
+  });
+
+  test('Ngân hàng: trọng số vĩ mô 10% + nội tại 15% + 65% chia đều 41 tiêu chí', function () {
+    const n = pr.MODELS.bank.CRITERIA.length;
+    eq(n, 42, 'số tiêu chí kể cả giá trị nội tại');
+    near(pr.MODELS.bank.otherWeight * (n - 1) + cfg.bank.weights.iv + cfg.bank.weights.macro, 0.9, 1e-9);
   });
 
   // ---------- Xuất kết quả ----------

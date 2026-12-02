@@ -232,6 +232,13 @@ VST.config = {
     },
     // Màu tổng điểm: < low đỏ, < high vàng, còn lại xanh.
     colors: { low: 40, high: 55 },
+    // Tab Ngân hàng (mô hình kiểu CAMELS trong js/powerrank.js). Trọng số: vĩ mô 10%, giá trị nội tại 15%;
+    // tiêu chí không ghi ở đây dùng chung 65% chia đều (như file gốc).
+    bank: {
+      ivFactor: 25,    // 1,5 / 6% như file gốc (P/B chuẩn 1,5; P/E chuẩn = 1 / lãi suất phi rủi ro 6%)
+      weights: { macro: 0.1, iv: 0.15 },
+      listedExchanges: ['HOSE', 'HNX', 'UPCoM'], // ngân hàng OTC không có giá nên không chấm
+    },
   },
 
   // Trang đọc báo (news.html, js/reader.js). Báo không cho đọc RSS trực tiếp từ trình duyệt (CORS),

@@ -1,44 +1,42 @@
 // Trang xếp hạng cơ bản: người dùng nạp file FiinPro → đọc bằng SheetJS (nạp khi cần) → VST.powerrank chấm điểm
-// → tải giá hiện tại (VNDirect) cho phần định giá rồi chấm lại. Dữ liệu tài chính chỉ nằm trong bộ nhớ trang
-// (không lưu); chỉ lưu thiết lập (điểm vĩ mô, hệ số, phạm vi, cột sắp xếp) vào localStorage.
+// → tải giá hiện tại (VNDirect) cho phần định giá rồi chấm lại. Hai tab: Doanh nghiệp / Ngân hàng (loại file tự nhận).
+// Dữ liệu tài chính chỉ nằm trong bộ nhớ trang (không lưu); chỉ lưu thiết lập (tab, điểm vĩ mô, hệ số, phạm vi,
+// cột sắp xếp) vào localStorage.
 VST.auth.guard().then(function (ctx) {
   const cfg = VST.config.powerrank;
   const pr = VST.powerrank;
   const esc = VST.escapeHtml;
   const $ = (id) => document.getElementById(id);
-  const STORE_KEY = 'vst.powerrank.v1';
+  const STORE_KEY = 'vst.powerrank.v2';
   const PRICE_KEY = 'vst.powerrank.prices.v1';
   const SYMBOL_RE = /^[A-Z0-9]{2,10}$/;
   const PAGE_SIZE = 200;
+  const KINDS = ['corp', 'bank'];
 
   const source = new VST.VndirectSource({ batchSize: cfg.batchSize });
   const PRICE_TF = { label: 'Ngày', resolution: 'D', days: cfg.priceDays };
 
-  const GROUP_COLS = pr.GROUPS.map((g) => ({ key: 'g:' + g.id, label: g.label, get: (r) => r.groups[g.id], fmt: fmtMark, mark: true }));
-  const COLUMNS = [
-    { key: 'rank', label: 'Hạng', get: (r) => r.rank, fmt: (v) => String(v), asc: true },
-    { key: 'symbol', label: 'Mã', get: (r) => r.symbol, text: true },
-    { key: 'exchange', label: 'Sàn', get: (r) => r.exchange, text: true, wide: true },
-    { key: 'sector', label: 'Ngành', get: (r) => r.sector, text: true, wide: true },
-    { key: 'total', label: 'Tổng', get: (r) => r.total, fmt: (v) => fmtNum(v, 1), total: true },
-  ].concat(GROUP_COLS).concat([
-    { key: 'price', label: 'Giá', get: (r) => r.price, fmt: (v) => fmtNum(v, 2) },
-    { key: 'iv', label: 'Giá trị NT', get: (r) => (r.iv ? r.iv / 1000 : null), fmt: (v) => fmtNum(v, 1) },
-    { key: 'pe', label: 'P/E', get: (r) => r.pe, fmt: (v) => fmtNum(v, 1) },
-    { key: 'pb', label: 'P/B', get: (r) => r.pb, fmt: (v) => fmtNum(v, 2) },
-  ]);
+  // Thiết lập theo loại: doanh nghiệp dùng cfg gốc, ngân hàng dùng cfg.bank.
+  const KCFG = {
+    corp: { ivFactor: cfg.ivFactor, weights: cfg.weights, excludeSectors: cfg.excludeSectors },
+    bank: { ivFactor: cfg.bank.ivFactor, weights: cfg.bank.weights, listedExchanges: cfg.bank.listedExchanges },
+  };
 
   const prefs = loadPrefs();
   const state = {
+    kind: KINDS.indexOf(prefs.kind) >= 0 ? prefs.kind : 'corp',
     macro: num(prefs.macro, cfg.macro, 0, 10),
-    ivFactor: num(prefs.ivFactor, cfg.ivFactor, 1, 200),
-    scope: typeof prefs.scope === 'string' ? prefs.scope : '',
-    sort: prefs.sort && prefs.sort.key ? prefs.sort : { key: 'rank', dir: 1 },
+    ivFactor: {
+      corp: num(prefs.ivFactor && prefs.ivFactor.corp, KCFG.corp.ivFactor, 1, 200),
+      bank: num(prefs.ivFactor && prefs.ivFactor.bank, KCFG.bank.ivFactor, 1, 200),
+    },
+    view: {
+      corp: viewPref(prefs.view && prefs.view.corp),
+      bank: viewPref(prefs.view && prefs.view.bank),
+    },
     search: '',
     shown: PAGE_SIZE,
-    companies: null,   // dữ liệu đã đọc từ file (chỉ trong bộ nhớ)
-    files: [],
-    result: null,
+    data: { corp: null, bank: null }, // { companies, files, result } — chỉ trong bộ nhớ
     prices: loadPriceCache(),
     pricedAt: null,
     selected: null,
@@ -47,29 +45,59 @@ VST.auth.guard().then(function (ctx) {
 
   VST.auth.mountUserBar($('user-bar'), ctx.profile, 'powerrank');
   bind();
-  renderHead();
+  switchKind(state.kind);
+
+  function viewPref(v) {
+    v = v || {};
+    return { scope: typeof v.scope === 'string' ? v.scope : '', sort: v.sort && v.sort.key ? v.sort : { key: 'rank', dir: 1 } };
+  }
+  function model() { return pr.MODELS[state.kind]; }
+  function cur() { return state.data[state.kind]; }
+  function view() { return state.view[state.kind]; }
+
+  function columns() {
+    const groupCols = model().GROUPS.map((g) => ({ key: 'g:' + g.id, label: g.label, get: (r) => r.groups[g.id], fmt: fmtMark, mark: true }));
+    const cols = [
+      { key: 'rank', label: 'Hạng', get: (r) => r.rank, fmt: (v) => String(v), asc: true },
+      { key: 'symbol', label: 'Mã', get: (r) => r.symbol, text: true },
+      { key: 'exchange', label: 'Sàn', get: (r) => r.exchange, text: true, wide: true },
+    ];
+    if (state.kind === 'corp') cols.push({ key: 'sector', label: 'Ngành', get: (r) => r.sector, text: true, wide: true });
+    return cols.concat([{ key: 'total', label: 'Tổng', get: (r) => r.total, fmt: (v) => fmtNum(v, 1), total: true }])
+      .concat(groupCols).concat([
+        { key: 'price', label: 'Giá', get: (r) => r.price, fmt: (v) => fmtNum(v, 2) },
+        { key: 'iv', label: 'Giá trị NT', get: (r) => (r.iv ? r.iv / 1000 : null), fmt: (v) => fmtNum(v, 1) },
+        { key: 'pe', label: 'P/E', get: (r) => r.pe, fmt: (v) => fmtNum(v, 1) },
+        { key: 'pb', label: 'P/B', get: (r) => r.pb, fmt: (v) => fmtNum(v, 2) },
+      ]);
+  }
 
   function bind() {
     $('pr-macro').value = state.macro;
-    $('pr-iv').value = state.ivFactor;
     $('pr-file').addEventListener('change', function () {
       const files = Array.prototype.slice.call(this.files || []);
       this.value = ''; // chọn lại cùng file vẫn chạy
       if (files.length) loadFiles(files);
     });
+    $('pr-tabs').addEventListener('click', function (e) {
+      const b = e.target.closest('button[data-kind]');
+      if (b && b.dataset.kind !== state.kind) switchKind(b.dataset.kind);
+    });
     $('pr-macro').addEventListener('change', function () {
       state.macro = num(this.value, cfg.macro, 0, 10);
       this.value = state.macro;
       savePrefs();
-      rescore();
+      KINDS.forEach(rescore);
+      refresh();
     });
     $('pr-iv').addEventListener('change', function () {
-      state.ivFactor = num(this.value, cfg.ivFactor, 1, 200);
-      this.value = state.ivFactor;
+      state.ivFactor[state.kind] = num(this.value, KCFG[state.kind].ivFactor, 1, 200);
+      this.value = state.ivFactor[state.kind];
       savePrefs();
-      rescore();
+      rescore(state.kind);
+      refresh();
     });
-    $('pr-scope').addEventListener('change', function () { state.scope = this.value; state.shown = PAGE_SIZE; savePrefs(); render(); });
+    $('pr-scope').addEventListener('change', function () { view().scope = this.value; state.shown = PAGE_SIZE; savePrefs(); render(); });
     $('pr-search').addEventListener('input', function () {
       state.search = this.value.trim().toUpperCase();
       state.shown = PAGE_SIZE;
@@ -79,8 +107,9 @@ VST.auth.guard().then(function (ctx) {
       const th = e.target.closest('th[data-sort]');
       if (!th) return;
       const key = th.dataset.sort;
-      const col = COLUMNS.find((c) => c.key === key);
-      state.sort = state.sort.key === key ? { key: key, dir: -state.sort.dir } : { key: key, dir: col.text || col.asc ? 1 : -1 };
+      const col = columns().find((c) => c.key === key);
+      const v = view();
+      v.sort = v.sort.key === key ? { key: key, dir: -v.sort.dir } : { key: key, dir: col.text || col.asc ? 1 : -1 };
       savePrefs();
       render();
     });
@@ -97,6 +126,29 @@ VST.auth.guard().then(function (ctx) {
     $('notice-close').addEventListener('click', function () { $('notice').hidden = true; });
   }
 
+  function switchKind(kind) {
+    state.kind = kind;
+    state.selected = null;
+    state.shown = PAGE_SIZE;
+    $('pr-iv').value = state.ivFactor[kind];
+    $('pr-iv-default').textContent = KCFG[kind].ivFactor;
+    $('pr-tabs').querySelectorAll('button[data-kind]').forEach(function (b) {
+      const on = b.dataset.kind === kind;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on);
+    });
+    savePrefs();
+    refresh();
+  }
+
+  function refresh() {
+    buildScopes();
+    renderTabs();
+    renderInfo();
+    render();
+    renderDetail();
+  }
+
   // ---------- Đọc file ----------
 
   async function loadFiles(files) {
@@ -104,9 +156,9 @@ VST.auth.guard().then(function (ctx) {
     busy(true, 'Đang đọc file…', 0);
     try {
       await loadXlsx();
-      const lists = [];
+      const lists = { corp: [], bank: [] };
+      const names = { corp: [], bank: [] };
       const errors = [];
-      const missing = {};
       for (let i = 0; i < files.length; i++) {
         busy(true, 'Đang đọc ' + files[i].name + '…', i / files.length);
         await nextFrame();
@@ -117,8 +169,8 @@ VST.auth.guard().then(function (ctx) {
           const rows = window.XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true, defval: null, blankrows: false });
           try {
             const p = pr.parseTable(rows);
-            lists.push(p.companies);
-            p.missing.forEach(function (m) { missing[m] = (missing[m] || 0) + 1; });
+            lists[p.kind].push(p.companies);
+            if (names[p.kind].indexOf(files[i].name) < 0) names[p.kind].push(files[i].name);
             ok = true;
           } catch (err) {
             errors.push(files[i].name + (wb.SheetNames.length > 1 ? ' (' + name + ')' : '') + ': ' + err.message);
@@ -126,26 +178,37 @@ VST.auth.guard().then(function (ctx) {
         });
         if (!ok && !errors.length) errors.push(files[i].name + ': không có dữ liệu.');
       }
-      if (!lists.length) throw new Error(errors[0] || 'Không đọc được file.');
-      state.companies = pr.mergeCompanies(lists);
-      state.files = files.map((f) => f.name);
-      state.selected = null;
-      // Chỉ tiêu thiếu ở mọi bảng mới báo (ví dụ số năm và số quý xuất 2 file thì mỗi file thiếu một phần là bình thường).
-      const stillMissing = Object.keys(missing).filter((m) => missing[m] === lists.length);
+      const loaded = KINDS.filter((k) => lists[k].length);
+      if (!loaded.length) throw new Error(errors[0] || 'Không đọc được file.');
       const warn = [];
-      if (stillMissing.length) warn.push('File thiếu chỉ tiêu: ' + stillMissing.join(', ') + ' — các tiêu chí liên quan sẽ được 0 điểm.');
-      if (errors.length && lists.length) warn.push('Bỏ qua: ' + errors.join(' · '));
+      loaded.forEach(function (k) {
+        // Nạp loại nào thì thay dữ liệu loại đó; loại kia giữ nguyên.
+        const companies = pr.mergeCompanies(lists[k]);
+        state.data[k] = { companies: companies, files: names[k], result: null };
+        const miss = missingFields(k, companies);
+        if (miss.length) warn.push((k === 'bank' ? 'File ngân hàng' : 'File doanh nghiệp') + ' thiếu chỉ tiêu: ' + miss.join(', ') +
+          ' — các tiêu chí liên quan sẽ được 0 điểm.');
+        rescore(k);
+      });
+      if (errors.length) warn.push('Bỏ qua: ' + errors.join(' · '));
       if (warn.length) showNotice(warn.join(' '));
-      rescore();
-      buildScopes();
-      render();
-      renderDetail();
+      switchKind(loaded.indexOf(state.kind) >= 0 ? state.kind : loaded[0]);
       loadPrices(false);
     } catch (err) {
       showNotice(err && err.message ? err.message : 'Không đọc được file. Hãy dùng file .xlsx xuất từ FiinPro.');
     } finally {
       busy(false);
     }
+  }
+
+  // Chỉ tiêu bắt buộc không có ở bất kỳ mã nào (đã ghép mọi file cùng loại).
+  function missingFields(kind, companies) {
+    return pr.MODELS[kind].FIELDS.filter(function (f) {
+      if (f.optional) return false;
+      if (f.key === 'shares') return !companies.some((c) => c.shares != null);
+      if (kind === 'bank' && f.key === 'npl') return !companies.some((c) => c.v.npl || c.v.npl3 || c.v.npl4 || c.v.npl5);
+      return !companies.some((c) => c.v[f.key]);
+    }).map((f) => f.label);
   }
 
   // Thư viện SheetJS (~900 KB) chỉ nạp khi người dùng chọn file lần đầu.
@@ -170,10 +233,20 @@ VST.auth.guard().then(function (ctx) {
 
   // ---------- Giá ----------
 
+  function scoredSymbols() {
+    const out = [];
+    KINDS.forEach(function (k) {
+      const d = state.data[k];
+      if (d && d.result) d.result.rows.forEach((r) => { if (out.indexOf(r.symbol) < 0) out.push(r.symbol); });
+    });
+    return out;
+  }
+
   async function loadPrices(force) {
-    if (!state.result) return;
+    const all = scoredSymbols();
+    if (!all.length) return;
     const token = ++state.priceToken;
-    const symbols = state.result.rows.map((r) => r.symbol).filter((s) => force || state.prices[s] == null);
+    const symbols = all.filter((s) => force || state.prices[s] == null);
     if (!symbols.length) { renderInfo(); return; }
     $('pr-reprice').disabled = true;
     const prices = force ? {} : Object.assign({}, state.prices);
@@ -192,9 +265,8 @@ VST.auth.guard().then(function (ctx) {
       state.prices = prices;
       state.pricedAt = Date.now();
       savePriceCache();
-      rescore();
-      render();
-      renderDetail();
+      KINDS.forEach(rescore);
+      refresh();
       if (failed === symbols.length) showNotice('Không tải được giá cổ phiếu, phần định giá tạm tính 0 điểm. ' + messageOf((res[symbols[0]] || {}).error));
     } catch (err) {
       if (token === state.priceToken) showNotice(messageOf(err));
@@ -219,68 +291,94 @@ VST.auth.guard().then(function (ctx) {
 
   // ---------- Chấm điểm & hiển thị ----------
 
-  function rescore() {
-    if (!state.companies) return;
+  function rescore(kind) {
+    const d = state.data[kind];
+    if (!d) return;
     try {
-      state.result = pr.score(state.companies, {
-        prices: state.prices, macro: state.macro, ivFactor: state.ivFactor,
-        weights: cfg.weights, excludeSectors: cfg.excludeSectors,
-      });
+      d.result = pr.score(d.companies, Object.assign({}, KCFG[kind], {
+        kind: kind, prices: state.prices, macro: state.macro, ivFactor: state.ivFactor[kind],
+      }));
     } catch (err) {
-      state.result = null;
+      d.result = null;
       showNotice(err.message);
     }
-    renderInfo();
-    render();
-    renderDetail();
+  }
+
+  function renderTabs() {
+    KINDS.forEach(function (k) {
+      const d = state.data[k];
+      const b = $('pr-tabs').querySelector('button[data-kind="' + k + '"] .count');
+      b.textContent = d && d.result ? ' (' + d.result.rows.length + ')' : '';
+    });
   }
 
   function buildScopes() {
-    if (!state.result) return;
-    const rows = state.result.rows;
+    const d = cur();
+    const v = view();
+    if (!d || !d.result) {
+      $('pr-scope').innerHTML = '<option value="">Toàn bộ</option>';
+      return;
+    }
+    const rows = d.result.rows;
     const count = (f) => rows.filter(f).length;
     const ex = ['HOSE', 'HNX', 'UPCoM'].filter((e) => count((r) => r.exchange === e));
-    const sectors = Object.keys(state.result.industries).sort((a, b) => a.localeCompare(b, 'vi'));
-    const opt = (v, label, n) => '<option value="' + esc(v) + '">' + esc(label) + ' (' + n + ' mã)</option>';
-    $('pr-scope').innerHTML = opt('', 'Toàn thị trường', rows.length) +
-      '<optgroup label="Theo sàn">' + ex.map((e) => opt('ex:' + e, 'Sàn ' + e, count((r) => r.exchange === e))).join('') + '</optgroup>' +
-      '<optgroup label="Theo ngành">' + sectors.map((s) => opt('s:' + s, s, state.result.industries[s].count)).join('') + '</optgroup>';
-    if (!$('pr-scope').querySelector('option[value="' + cssEsc(state.scope) + '"]')) state.scope = '';
-    $('pr-scope').value = state.scope;
+    const opt = (val, label, n) => '<option value="' + esc(val) + '">' + esc(label) + ' (' + n + ' mã)</option>';
+    let html = opt('', state.kind === 'bank' ? 'Toàn bộ ngân hàng' : 'Toàn thị trường', rows.length) +
+      '<optgroup label="Theo sàn">' + ex.map((e) => opt('ex:' + e, 'Sàn ' + e, count((r) => r.exchange === e))).join('') + '</optgroup>';
+    if (state.kind === 'corp') {
+      const sectors = Object.keys(d.result.industries).sort((a, b) => a.localeCompare(b, 'vi'));
+      html += '<optgroup label="Theo ngành">' + sectors.map((s) => opt('s:' + s, s, d.result.industries[s].count)).join('') + '</optgroup>';
+    }
+    $('pr-scope').innerHTML = html;
+    if (!$('pr-scope').querySelector('option[value="' + cssEsc(v.scope) + '"]')) v.scope = '';
+    $('pr-scope').value = v.scope;
   }
 
   function renderInfo(progressText) {
-    const r = state.result;
-    if (!r) return;
+    const d = cur();
+    if (!d || !d.result) {
+      const other = KINDS.find((k) => k !== state.kind && state.data[k]);
+      $('pr-info').innerHTML = state.kind === 'bank'
+        ? 'Chưa có dữ liệu ngân hàng. Nạp file FiinPro mẫu ngân hàng (có thể chọn 2 file cùng lúc).'
+        : 'Chưa có dữ liệu doanh nghiệp. Nạp file FiinPro mẫu "DE - Doanh nghiệp".';
+      if (other) $('pr-info').innerHTML += ' Tab ' + esc(pr.MODELS[other].label) + ' đã có dữ liệu.';
+      $('pr-info').innerHTML += '<br>Dữ liệu chỉ được đọc trên trình duyệt của bạn, không gửi lên máy chủ và không lưu lại.';
+      return;
+    }
+    const r = d.result;
     const per = r.period;
     const flags = r.rows.reduce(function (a, x) { Object.keys(x.flags).forEach((k) => { a[k] = (a[k] || 0) + 1; }); return a; }, {});
     const ex = r.excluded.reduce(function (a, x) { a[x.reason] = (a[x.reason] || 0) + 1; return a; }, {});
     const parts = [
-      '<b>' + r.rows.length + '</b> mã được chấm',
+      '<b>' + r.rows.length + '</b> ' + (state.kind === 'bank' ? 'ngân hàng' : 'mã') + ' được chấm',
       'năm ' + (per.year - 3) + '–' + per.year + (per.quarter ? ' + 4 quý đến <b>' + pr.quarterLabel(per.quarter) + '</b>' : ''),
     ];
     const notes = [];
-    if (ex.sector) notes.push(ex.sector + ' mã ngân hàng/bảo hiểm chưa chấm');
-    if (ex.noData) notes.push(ex.noData + ' mã không có doanh thu (quỹ ETF, công ty chứng khoán…)');
+    if (ex.sector) notes.push(ex.sector + ' mã ngân hàng/bảo hiểm chấm ở tab riêng hoặc chưa chấm');
+    if (ex.noData) notes.push(ex.noData + ' mã không có số liệu ' + (state.kind === 'bank' ? 'thu nhập hoạt động' : 'doanh thu (quỹ ETF, công ty chứng khoán…)'));
+    if (ex.unlisted) notes.push(ex.unlisted + ' ngân hàng chưa niêm yết (OTC) không chấm');
     if (flags.annualOnly) notes.push(flags.annualOnly + ' mã không có số quý, chỉ dùng 4 năm');
     if (flags.stale) notes.push(flags.stale + ' mã chậm 1 quý');
+    if (flags.niEstimated) notes.push('LNST các năm file thiếu được ước từ LNTT');
     let price;
     if (progressText) price = progressText;
     else if (flags.noPrice) price = flags.noPrice + ' mã chưa có giá (định giá 0 điểm)';
     else price = 'giá cập nhật lúc ' + fmtClock(state.pricedAt || Date.now());
-    $('pr-info').innerHTML = esc(state.files.join(', ')) + '<br>' + parts.join(' · ') + '<br>' +
+    $('pr-info').innerHTML = esc(d.files.join(', ')) + '<br>' + parts.join(' · ') + '<br>' +
       (notes.length ? esc(notes.join('; ')) + '.<br>' : '') + esc(price) + '.';
   }
 
-  function visibleRows() {
-    if (!state.result) return [];
-    let rows = state.result.rows;
-    const sc = state.scope;
+  function visibleRows(cols) {
+    const d = cur();
+    if (!d || !d.result) return [];
+    let rows = d.result.rows;
+    const sc = view().scope;
     if (sc.indexOf('ex:') === 0) rows = rows.filter((r) => r.exchange === sc.slice(3));
     else if (sc.indexOf('s:') === 0) rows = rows.filter((r) => r.sector === sc.slice(2));
     if (state.search) rows = rows.filter((r) => r.symbol.indexOf(state.search) === 0);
-    const col = COLUMNS.find((c) => c.key === state.sort.key) || COLUMNS[0];
-    const dir = state.sort.dir;
+    const sort = view().sort;
+    const col = cols.find((c) => c.key === sort.key) || cols[0];
+    const dir = col.key === sort.key ? sort.dir : 1;
     return rows.slice().sort(function (a, b) {
       const x = col.get(a), y = col.get(b);
       if (x == null || y == null) return (x == null ? 1 : 0) - (y == null ? 1 : 0) || a.rank - b.rank;
@@ -289,32 +387,40 @@ VST.auth.guard().then(function (ctx) {
     });
   }
 
-  function renderHead() {
-    $('pr-head').innerHTML = '<tr>' + COLUMNS.map(function (c) {
-      const on = state.sort.key === c.key;
-      const arrow = on ? (state.sort.dir > 0 ? ' ▲' : ' ▼') : '';
+  function renderHead(cols) {
+    const sort = view().sort;
+    $('pr-head').innerHTML = '<tr>' + cols.map(function (c) {
+      const on = sort.key === c.key;
+      const arrow = on ? (sort.dir > 0 ? ' ▲' : ' ▼') : '';
       const cls = [c.text ? '' : 'num', c.wide ? 'scan-sector' : '', on ? 'sorted' : ''].filter(Boolean).join(' ');
-      return '<th class="' + cls + '" data-sort="' + c.key + '" aria-sort="' + (on ? (state.sort.dir > 0 ? 'ascending' : 'descending') : 'none') +
+      return '<th class="' + cls + '" data-sort="' + c.key + '" aria-sort="' + (on ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none') +
         '"><button type="button">' + esc(c.label) + arrow + '</button></th>';
     }).join('') + '</tr>';
   }
 
   function render() {
-    renderHead();
-    const r = state.result;
-    if (!r) return;
-    const rows = visibleRows();
+    const cols = columns();
+    renderHead(cols);
+    const d = cur();
+    if (!d || !d.result) {
+      $('pr-summary').textContent = 'Chưa có dữ liệu.';
+      $('pr-list').innerHTML = '<tr><td colspan="' + cols.length + '" class="dim center pr-empty">Bấm "Nạp file FiinPro" để chấm điểm ' +
+        (state.kind === 'bank' ? 'ngân hàng' : 'doanh nghiệp') + '.</td></tr>';
+      $('pr-more').hidden = true;
+      return;
+    }
+    const rows = visibleRows(cols);
     const shown = rows.slice(0, state.shown);
     const scopeLabel = $('pr-scope').selectedOptions[0] ? $('pr-scope').selectedOptions[0].textContent.replace(/ \(\d+ mã\)$/, '') : '';
     $('pr-summary').innerHTML = '<b>' + rows.length + '</b> mã · ' + esc(scopeLabel) +
       (state.search ? ' · tìm "' + esc(state.search) + '"' : '') +
       ' · thang tổng điểm 0–100, vĩ mô ' + fmtNum(state.macro, 2) + '/10';
     if (!rows.length) {
-      $('pr-list').innerHTML = '<tr><td colspan="' + COLUMNS.length + '" class="dim center pr-empty">Không có mã nào khớp.</td></tr>';
+      $('pr-list').innerHTML = '<tr><td colspan="' + cols.length + '" class="dim center pr-empty">Không có mã nào khớp.</td></tr>';
     } else {
       $('pr-list').innerHTML = shown.map(function (x) {
         return '<tr data-symbol="' + esc(x.symbol) + '"' + (x.symbol === state.selected ? ' class="active"' : '') + '>' +
-          COLUMNS.map(function (c) {
+          cols.map(function (c) {
             if (c.key === 'symbol') {
               const warn = x.flags.stale || x.flags.annualOnly ? '<span class="pr-flag" title="' +
                 esc(x.flags.stale ? 'Số liệu chậm 1 quý' : 'Không có số quý, chỉ dùng số năm') + '">⚠</span>' : '';
@@ -346,31 +452,37 @@ VST.auth.guard().then(function (ctx) {
 
   function renderDetail() {
     const box = $('pr-detail');
-    const r = state.result;
+    const d = cur();
+    const r = d && d.result;
     const x = r && state.selected ? r.rows.find((y) => y.symbol === state.selected) : null;
     if (!x) { box.hidden = true; box.innerHTML = ''; return; }
-    const W = cfg.weights;
+    const M = model();
+    const W = KCFG[state.kind].weights;
+    const wOf = (id) => (W[id] != null ? W[id] : M.otherWeight || 0);
+    const bank = state.kind === 'bank';
     const flags = [];
     if (x.flags.stale) flags.push('Số liệu chậm 1 quý so với phần lớn thị trường.');
     if (x.flags.annualOnly) flags.push('Không có số quý: chỉ dùng 4 năm tài chính.');
+    if (x.flags.niEstimated) flags.push('LNST các năm file thiếu được ước từ LNTT × tỷ lệ LNST/LNTT gần nhất.');
     if (x.flags.noPrice) flags.push('Chưa có giá: tiêu chí định giá tạm 0 điểm.');
     if (x.flags.noShares) flags.push('Thiếu số cổ phiếu lưu hành: không tính được định giá.');
     if (x.missing) flags.push(x.missing + ' tiêu chí thiếu dữ liệu (0 điểm).');
-    const groups = pr.GROUPS.map(function (g) {
+    const groups = M.GROUPS.map(function (g) {
       const v = x.groups[g.id];
       const pct = v == null ? 0 : v * 10;
       return '<div class="pr-gbar"><span>' + esc(g.label) + '</span><div class="pr-gtrack"><i class="' + markClass(v) +
         '" style="width:' + pct.toFixed(0) + '%"></i></div><b class="' + markClass(v) + '">' + (v == null ? '–' : fmtNum(v, 1)) + '</b></div>';
     }).join('');
-    const crit = pr.GROUPS.map(function (g) {
-      const items = pr.CRITERIA.filter((c) => c.group === g.id).map(function (c) {
+    const crit = M.GROUPS.map(function (g) {
+      const items = M.CRITERIA.filter((c) => c.group === g.id).map(function (c) {
         const m = x.marks[c.id];
-        const baseLabel = c.kind === 'industry' || c.kind === 'fixed' ? 'mốc 10đ ' : (c.id === 'iv' ? 'nội tại ' : 'ngành ');
+        const baseLabel = c.kind === 'industry' || c.kind === 'fixed' ? 'mốc 10đ ' : (c.id === 'iv' ? 'nội tại ' : (bank ? 'TB ' : 'ngành '));
         let xv = fmtVal(m.x, c.fmt), bv = fmtVal(m.base, c.fmt);
         if (c.id === 'intc' && m.mark === 10 && m.x == null) xv = 'không vay';
+        const w = fmtNum(wOf(c.id) * 100, 1) + '%';
         return '<tr><td>' + esc(c.label) + '</td><td class="num">' + xv + '</td><td class="num dim">' +
-          (m.base == null ? '–' : '<small>' + baseLabel + '</small>' + bv) + '</td><td class="num ' + markClass(m.mark) + '" title="Trọng số ' + fmtNum((W[c.id] || 0) * 100, 1) + '%"><b>' +
-          (m.mark == null ? '0*' : m.mark) + '</b></td><td class="num dim pr-w">' + fmtNum((W[c.id] || 0) * 100, 1) + '%</td></tr>';
+          (m.base == null ? '–' : '<small>' + baseLabel + '</small>' + bv) + '</td><td class="num ' + markClass(m.mark) + '" title="Trọng số ' + w + '"><b>' +
+          (m.mark == null ? '0*' : m.mark) + '</b></td><td class="num dim pr-w">' + w + '</td></tr>';
       }).join('');
       return '<tr class="pr-ghead"><th colspan="5">' + esc(g.label) + '</th></tr>' + items;
     }).join('');
@@ -382,7 +494,7 @@ VST.auth.guard().then(function (ctx) {
         '<button type="button" class="btn btn-sm" data-action="close" aria-label="Đóng">×</button>' +
       '</div>' +
       '<div class="pr-dscore"><b class="' + totalClass(x.total) + '">' + fmtNum(x.total, 1) + '</b><span>/100</span>' +
-        '<p class="dim">Hạng ' + x.rank + '/' + r.rows.length + ' · trong ngành ' + x.sectorRank + '/' + x.sectorCount + '</p></div>' +
+        '<p class="dim">Hạng ' + x.rank + '/' + r.rows.length + (bank ? '' : ' · trong ngành ' + x.sectorRank + '/' + x.sectorCount) + '</p></div>' +
       (flags.length ? '<ul class="pr-dflags">' + flags.map((f) => '<li>' + esc(f) + '</li>').join('') + '</ul>' : '') +
       '<div class="pr-groups">' + groups + '</div>' +
       '<p class="form-hint">Giá ' + (x.price ? fmtNum(x.price, 2) : '–') + ' · giá trị nội tại ' + (x.iv ? fmtNum(x.iv / 1000, 2) : '–') +
@@ -393,8 +505,8 @@ VST.auth.guard().then(function (ctx) {
         '<tr class="pr-ghead"><th colspan="5">Vĩ mô</th></tr><tr><td>Điểm vĩ mô (nhập tay)</td><td class="num">–</td><td class="num dim">–</td>' +
         '<td class="num ' + markClass(state.macro) + '"><b>' + fmtNum(state.macro, 2) + '</b></td><td class="num dim pr-w">' + fmtNum((W.macro || 0) * 100, 1) + '%</td></tr>' +
       '</tbody></table></div>' +
-      '<p class="form-hint">Giá trị của mã là trung bình 4 năm tài chính gần nhất và 12 tháng gần nhất (tỷ số cân đối lấy quý gần nhất). ' +
-        'Điểm = 5 ± chênh lệch so với ngành × 10, giới hạn 0–10. 0* = thiếu dữ liệu.</p>' +
+      '<p class="form-hint">Giá trị của mã là trung bình 4 năm tài chính gần nhất và 12 tháng gần nhất (khoản mục cân đối lấy quý gần nhất). ' +
+        'Điểm = 5 ± chênh lệch so với ' + (bank ? 'trung bình các ngân hàng' : 'ngành') + ' × 10, giới hạn 0–10. 0* = thiếu dữ liệu.</p>' +
       (SYMBOL_RE.test(x.symbol) ? '<a class="btn btn-block" href="dashboard.html?symbol=' + encodeURIComponent(x.symbol) + '">Mở biểu đồ ' + esc(x.symbol) + '</a>' : '');
     box.hidden = false;
   }
@@ -404,7 +516,7 @@ VST.auth.guard().then(function (ctx) {
   function busy(on, text, frac) {
     $('pr-loading').hidden = !on;
     $('pr-file').disabled = !!on;
-    $('pr-file-label').textContent = on ? 'Đang đọc…' : (state.companies ? 'Nạp file khác' : 'Nạp file FiinPro');
+    $('pr-file-label').textContent = on ? 'Đang đọc…' : (state.data.corp || state.data.bank ? 'Nạp file khác' : 'Nạp file FiinPro');
     if (on) {
       $('pr-progress-text').textContent = text;
       $('pr-progress-bar').style.width = Math.round((frac || 0) * 100) + '%';
@@ -421,6 +533,7 @@ VST.auth.guard().then(function (ctx) {
     if (kind === 'pct') return fmtNum(v * 100, 1) + '%';
     if (kind === 'bn') return fmtNum(v / 1e9, 0) + ' tỷ';
     if (kind === 'vnd') return fmtNum(v / 1000, 2);
+    if (kind === 'num') return fmtNum(v, 0);
     return fmtNum(v, 2);
   }
   function fmtClock(ms) {
@@ -446,7 +559,7 @@ VST.auth.guard().then(function (ctx) {
   }
   function savePrefs() {
     try {
-      localStorage.setItem(STORE_KEY, JSON.stringify({ macro: state.macro, ivFactor: state.ivFactor, scope: state.scope, sort: state.sort }));
+      localStorage.setItem(STORE_KEY, JSON.stringify({ kind: state.kind, macro: state.macro, ivFactor: state.ivFactor, view: state.view }));
     } catch (e) { /* bỏ qua: chế độ ẩn danh hoặc bị chặn lưu trữ */ }
   }
 });
