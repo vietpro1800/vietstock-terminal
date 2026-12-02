@@ -40,6 +40,7 @@ VST.auth.guard().then(function (ctx) {
     prices: loadPriceCache(),
     pricedAt: null,
     selected: null,
+    reviewOpen: false, // khung đánh giá đang mở (tự viết lại khi đổi mã / chấm lại)
     priceToken: 0,
   };
 
@@ -121,14 +122,18 @@ VST.auth.guard().then(function (ctx) {
     $('pr-more').addEventListener('click', function () { state.shown += PAGE_SIZE; render(); });
     $('pr-reprice').addEventListener('click', function () { loadPrices(true); });
     $('pr-detail').addEventListener('click', function (e) {
-      if (e.target.closest('[data-action="close"]')) { state.selected = null; renderDetail(); render(); }
+      if (e.target.closest('[data-action="close"]')) { state.selected = null; state.reviewOpen = false; renderDetail(); render(); }
+      if (e.target.closest('[data-action="review"]')) openReview();
     });
+    $('pr-review-close').addEventListener('click', function () { state.reviewOpen = false; renderReview(); });
+    $('pr-review-copy').addEventListener('click', copyReview);
     $('notice-close').addEventListener('click', function () { $('notice').hidden = true; });
   }
 
   function switchKind(kind) {
     state.kind = kind;
     state.selected = null;
+    state.reviewOpen = false;
     state.shown = PAGE_SIZE;
     $('pr-iv').value = state.ivFactor[kind];
     $('pr-iv-default').textContent = KCFG[kind].ivFactor;
@@ -460,6 +465,7 @@ VST.auth.guard().then(function (ctx) {
       box.hidden = !r;
       box.classList.add('empty');
       box.innerHTML = r ? '<p class="pr-dempty">Nhấn vào một mã trong bảng xếp hạng để xem điểm từng tiêu chí.</p>' : '';
+      renderReview();
       return;
     }
     box.classList.remove('empty');
@@ -498,7 +504,8 @@ VST.auth.guard().then(function (ctx) {
       '<div class="pr-dhead">' +
         '<div><h2>' + esc(x.symbol) + ' <small class="dim">' + esc(x.exchange) + '</small></h2>' +
         '<p class="dim pr-dname">' + esc(x.name) + ' · ' + esc(x.sector) + '</p></div>' +
-        '<button type="button" class="btn btn-sm" data-action="close" aria-label="Đóng">×</button>' +
+        '<div class="pr-dact"><button type="button" class="btn btn-sm btn-primary" data-action="review">Đánh giá</button>' +
+        '<button type="button" class="btn btn-sm" data-action="close" aria-label="Đóng">×</button></div>' +
       '</div>' +
       '<div class="pr-dscore"><b class="' + totalClass(x.total) + '">' + fmtNum(x.total, 1) + '</b><span>/100</span>' +
         '<p class="dim">Hạng ' + x.rank + '/' + r.rows.length + (bank ? '' : ' · trong ngành ' + x.sectorRank + '/' + x.sectorCount) + '</p></div>' +
@@ -516,6 +523,69 @@ VST.auth.guard().then(function (ctx) {
         'Điểm = 5 ± chênh lệch so với ' + (bank ? 'trung bình các ngân hàng' : 'ngành') + ' × 10, giới hạn 0–10. 0* = thiếu dữ liệu.</p>' +
       (SYMBOL_RE.test(x.symbol) ? '<a class="btn btn-block" href="dashboard.html?symbol=' + encodeURIComponent(x.symbol) + '">Mở biểu đồ ' + esc(x.symbol) + '</a>' : '');
     box.hidden = false;
+    renderReview();
+  }
+
+  // ---------- Đánh giá (đoạn văn tự viết) ----------
+
+  function openReview() {
+    state.reviewOpen = true;
+    renderReview();
+    const box = $('pr-review');
+    if (!box.hidden && !window.matchMedia('(min-width: 1200px) and (min-height: 560px)').matches) {
+      box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  function currentReview() {
+    const d = cur();
+    if (!state.reviewOpen || !d || !d.result || !state.selected) return null;
+    const row = d.result.rows.find((y) => y.symbol === state.selected);
+    const company = d.companies.find((c) => c.symbol === state.selected);
+    if (!row || !company) return null;
+    return pr.review(company, row, d.result, Object.assign({}, cfg.review, { weights: KCFG[state.kind].weights }));
+  }
+
+  function renderReview() {
+    const box = $('pr-review');
+    const rv = currentReview();
+    if (!rv) { box.hidden = true; return; }
+    $('pr-review-title').textContent = 'Đánh giá ' + rv.symbol + (rv.period ? ' · ' + rv.period : '');
+    $('pr-review-body').innerHTML = rv.paragraphs.map(function (p, i) {
+      let html = esc(p);
+      if (i === rv.paragraphs.length - 1) {
+        html = html.replace('Đánh giá chung: ' + esc(rv.verdict), 'Đánh giá chung: <b class="' + verdictClass(rv.verdict) + '">' + esc(rv.verdict) + '</b>');
+      }
+      return '<p>' + html + '</p>';
+    }).join('');
+    $('pr-review-copy').textContent = 'Sao chép';
+    box.hidden = false;
+  }
+
+  function verdictClass(v) {
+    const list = cfg.review.verdict.ge;
+    const i = list.findIndex((x) => x[1] === v);
+    return i <= 0 ? 'up' : i === list.length - 1 ? 'down' : i === 1 ? 'up' : 'ref';
+  }
+
+  async function copyReview() {
+    const rv = currentReview();
+    if (!rv) return;
+    const btn = $('pr-review-copy');
+    try {
+      await navigator.clipboard.writeText(rv.text);
+    } catch (e) {
+      // Trình duyệt chặn clipboard: chọn sẵn đoạn văn để người dùng tự sao chép.
+      const range = document.createRange();
+      range.selectNodeContents($('pr-review-body'));
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      btn.textContent = 'Đã chọn, nhấn Ctrl+C';
+      return;
+    }
+    btn.textContent = 'Đã sao chép';
+    setTimeout(function () { btn.textContent = 'Sao chép'; }, 1500);
   }
 
   // ---------- Tiện ích ----------
