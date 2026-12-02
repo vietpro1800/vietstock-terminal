@@ -82,6 +82,14 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     `temple.html` (cấu hình `VST.config.temple`, màu `--tp-*`; bảng giá rổ VN30 + mã đang khấn, giá realtime qua `VST.SsiBoardFeed`;
     lời khấn/nhang ở bảng `temple_prayers` (Supabase realtime + presence đếm đạo hữu), thiếu bảng thì "demo offline" lưu `localStorage`;
     công đức gõ mõ chỉ lưu `localStorage`; âm thanh Web Audio tự tổng hợp). Kiểm thử: `node tests/temple.test.js`.
+  - `js/powerrank.js` — xếp hạng cơ bản thuần, phỏng theo MBS Power Rank (`parseTable` đọc bảng xuất FiinPro mẫu
+    "DE - Doanh nghiệp" theo tiêu đề cột "chỉ tiêu + Quý/Năm", `mergeCompanies` ghép nhiều file theo mã, `detectPeriods`
+    năm/quý hiện tại, `score` 23 tiêu chí so với TB ngành ICB cấp 2 + điểm vĩ mô, thang 0–100). Công thức và các điểm
+    khác file gốc ghi trong comment đầu file. `js/powerrank-page.js` — logic `powerrank.html`: người dùng nạp file
+    (SheetJS nạp khi cần từ `VST.config.powerrank.xlsxUrl`), dữ liệu chỉ nằm trong bộ nhớ trang (không lưu), giá hiện tại
+    qua `VndirectSource`. Trọng số, điểm vĩ mô, hệ số giá trị nội tại, ngành loại trừ ở `VST.config.powerrank`.
+    Ngân hàng/bảo hiểm/công ty chứng khoán chưa chấm (sẽ có bảng riêng). Kiểm thử: `node tests/powerrank.test.js`
+    (phải đạt hết nếu sửa `powerrank.js`).
   - `js/backtest.js` — công cụ backtest thuần (không DOM, không mạng), chạy được cả trong Node.
     `js/backtest-page.js` — logic trang `backtest.html`. Kiểm thử: `node tests/backtest.test.js`
     (phải đạt hết trước khi commit nếu sửa `backtest.js` hoặc `indicators.js`).
@@ -109,7 +117,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
 
 ## Đăng nhập & phân quyền (Supabase Auth)
 
-- Mọi trang dashboard (hiện là `index.html` (khung), `dashboard.html`, `analysis.html`, `priceboard.html`, `heatmap.html`, `scan.html`, `rrg.html`,
+- Mọi trang dashboard (hiện là `index.html` (khung), `dashboard.html`, `analysis.html`, `priceboard.html`, `heatmap.html`, `scan.html`, `powerrank.html`, `rrg.html`,
   `backtest.html`, `signals.html`, `paper.html`, `reader.html`, `temple.html`, `admin.html`) phải: đặt `class="auth-checking"` trên `<html>`,
   nạp supabase-js + `config.js` + `auth.js`, và chỉ chạy code trang bên trong `VST.auth.guard().then(...)`
   (`guard({ admin: true })` cho trang quản trị). Chưa đăng nhập / chưa `active` → tự chuyển về `login.html`.

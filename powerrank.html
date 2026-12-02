@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="vi" data-page="powerrank" class="auth-checking">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0e1117">
+  <title>Xếp hạng cơ bản · ThảoChi Stock</title>
+  <link rel="stylesheet" href="css/style.css?v=20261202">
+</head>
+<body>
+  <header class="topbar">
+    <h1 class="brand"><a href="dashboard.html">ThảoChi<span>Stock</span></a></h1>
+    <span class="page-tag">Xếp hạng cơ bản</span>
+    <div id="user-bar" class="user-bar"></div>
+  </header>
+
+  <div id="notice" class="notice" role="alert" hidden>
+    <span id="notice-text"></span>
+    <button id="notice-close" type="button" aria-label="Đóng thông báo">×</button>
+  </div>
+
+  <main class="pr">
+    <section class="panel pr-load">
+      <div class="bt-head">
+        <h2>Dữ liệu</h2>
+      </div>
+      <label class="btn btn-primary btn-block pr-file">
+        <input id="pr-file" type="file" accept=".xlsx,.xls,.csv" multiple>
+        <span id="pr-file-label">Nạp file FiinPro</span>
+      </label>
+      <p id="pr-info" class="form-hint pr-info">Chưa nạp file. Dữ liệu chỉ được đọc trên trình duyệt của bạn, không gửi lên máy chủ và không lưu lại.</p>
+
+      <div class="pr-params">
+        <label class="form-field">
+          <span>Điểm vĩ mô (0–10)</span>
+          <input id="pr-macro" class="input" type="number" inputmode="decimal" min="0" max="10" step="0.25">
+        </label>
+        <label class="form-field">
+          <span>Hệ số giá trị nội tại</span>
+          <input id="pr-iv" class="input" type="number" inputmode="decimal" min="1" max="200" step="1">
+        </label>
+      </div>
+
+      <details class="pr-howto">
+        <summary>Mẫu xuất FiinPro cần có</summary>
+        <p class="form-hint">Mẫu "DE - Doanh nghiệp", số Hợp nhất. Cột thông tin: Mã, Tên công ty, Sàn, Phân ngành - ICB L2.
+          Thừa kỳ hoặc thừa chỉ tiêu không sao; quý chưa có số (ví dụ Q4 năm nay) tự bỏ qua.</p>
+        <ul class="pr-fields">
+          <li><b>Theo năm, 5 năm gần nhất</b> và <b>các quý</b> từ Q1 năm trước tới nay:
+            Doanh thu bán hàng và CCDV · Lợi nhuận gộp · Chi phí bán hàng · Chi phí quản lý DN · Chi phí lãi vay ·
+            LNST thu nhập DN · Tổng cộng tài sản · Tài sản ngắn hạn · Hàng tồn kho, ròng · Nợ phải trả · Nợ ngắn hạn ·
+            Nợ dài hạn · Vốn chủ sở hữu</li>
+          <li><b>Số cổ phiếu lưu hành</b> (kỳ gần nhất)</li>
+        </ul>
+        <p class="form-hint">Giá hiện tại web tự lấy. Có thể chọn nhiều file một lúc (ví dụ số năm và số quý xuất riêng) — web ghép theo mã.</p>
+      </details>
+    </section>
+
+    <section class="panel pr-result">
+      <div class="rrg-head">
+        <h2>Bảng xếp hạng</h2>
+        <button id="pr-reprice" type="button" class="btn btn-sm" disabled>Cập nhật giá</button>
+      </div>
+      <div class="pr-filter">
+        <label class="form-field">
+          <span>Phạm vi</span>
+          <select id="pr-scope" class="input"><option value="">Toàn thị trường</option></select>
+        </label>
+        <label class="form-field">
+          <span>Tìm mã</span>
+          <input id="pr-search" class="input upper" type="search" placeholder="VD: HPG" autocomplete="off" spellcheck="false" maxlength="10">
+        </label>
+      </div>
+      <p id="pr-summary" class="rrg-summary dim">Chưa có dữ liệu.</p>
+
+      <div class="scan-table-wrap">
+        <div class="table-scroll">
+          <table class="board scan-table pr-table">
+            <thead id="pr-head"></thead>
+            <tbody id="pr-list"><tr><td class="dim center pr-empty">Bấm "Nạp file FiinPro" để chấm điểm.</td></tr></tbody>
+          </table>
+        </div>
+        <div id="pr-loading" class="loading" hidden>
+          <div class="rrg-progress">
+            <span id="pr-progress-text">Đang đọc file…</span>
+            <div class="bar"><i id="pr-progress-bar"></i></div>
+          </div>
+        </div>
+      </div>
+      <button id="pr-more" type="button" class="btn btn-block" hidden>Hiện thêm</button>
+      <p class="form-hint scan-hint">Nhấn tiêu đề cột để sắp xếp; nhấn vào một dòng để xem điểm từng tiêu chí.
+        Điểm nhóm thang 0–10, tổng điểm thang 0–100.</p>
+    </section>
+
+    <section id="pr-detail" class="panel pr-detail" hidden></section>
+
+    <aside class="bt-disclaimer" role="note">
+      Phỏng theo phương pháp MBS Power Rank: 23 tiêu chí so với trung bình ngành ICB cấp 2 (trung bình 4 năm tài chính
+      gần nhất và 12 tháng gần nhất), cộng điểm vĩ mô. Ngân hàng, bảo hiểm và công ty chứng khoán chưa được chấm.
+      Chỉ mang tính tham khảo, không phải khuyến nghị đầu tư.
+    </aside>
+  </main>
+
+  <footer class="footer">
+    Dữ liệu tài chính: file FiinPro bạn nạp. Giá: VNDirect (dchart). Tính toán chạy ngay trên trình duyệt của bạn.
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
+  <script src="js/config.js?v=20261202"></script>
+  <script src="js/auth.js?v=20261202"></script>
+  <script src="js/data.js?v=20261202"></script>
+  <script src="js/powerrank.js?v=20261202"></script>
+  <script src="js/powerrank-page.js?v=20261202"></script>
+</body>
+</html>

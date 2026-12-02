@@ -140,6 +140,7 @@ window.VST = window.VST || {};
     { id: 'priceboard', label: 'Bảng giá' },
     { id: 'heatmap', label: 'Bản đồ nhiệt' },
     { id: 'scan', label: 'Lọc mã' },
+    { id: 'powerrank', label: 'Xếp hạng cơ bản' },
     { id: 'rrg', label: 'RRG' },
     { id: 'backtest', label: 'Backtest' },
     { id: 'signals', label: 'Cảnh báo' },
