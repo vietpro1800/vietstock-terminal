@@ -537,6 +537,64 @@ window.VST = window.VST || {};
     return '<footer class="rp-foot"><span><b>' + esc(B.name) + '</b> | ' + esc(String(B.unit).toUpperCase()) + '</span><em>' + dateOf(r.date, true) + '</em></footer>';
   }
 
+  // Tóm tắt cơ bản ngắn cho trang 1 (từ số liệu FiinPro của mã): kết quả quý gần nhất và lũy kế so với cùng kỳ,
+  // biên lãi / nợ / ROE (doanh nghiệp) hoặc TOI / LNTT / nợ xấu (ngân hàng), định giá và xếp hạng.
+  function fundamentalsBrief(r) {
+    const co = r.company;
+    const out = [];
+    if (!co || !co.v) return out;
+    const bank = co.kind === 'bank';
+    const v = (k, pk) => (co.v[k] && co.v[k][pk] != null ? co.v[k][pk] : null);
+    const flowKey = bank ? 'toi' : 'rev';
+    const qs = Object.keys(co.v[flowKey] || {}).filter((k) => /Q/.test(k) && v(flowKey, k) != null).sort();
+    const bn = (x) => fmt(Math.abs(x) / 1e9, Math.abs(x) < 1e11 ? 1 : 0) + ' tỷ';
+    const chg = (a, b) => (a != null && b > 0 && a >= 0 ? ' (' + pct(a / b - 1, 1) + ' svck)' : '');
+    const ytd = (k, y, q) => { let t = 0; for (let i = 1; i <= q; i++) { const x = v(k, y + 'Q' + i); if (x == null) return null; t += x; } return t; };
+    if (qs.length) {
+      const m = /^(\d{4})Q(\d)$/.exec(qs[qs.length - 1]);
+      const y = +m[1], q = +m[2], pk = y + 'Q' + q, pk0 = (y - 1) + 'Q' + q;
+      const label = 'Quý ' + q + '/' + y;
+      if (bank) {
+        const toi = v('toi', pk), pbt = v('pbt', pk);
+        out.push('<b>' + label + ':</b> tổng thu nhập hoạt động ' + bn(toi) + chg(toi, v('toi', pk0)) +
+          (pbt != null ? ', LNTT ' + (pbt < 0 ? 'lỗ ' : '') + bn(pbt) + chg(pbt, v('pbt', pk0)) : '') + '.');
+        if (q > 1) {
+          const a = ytd('pbt', y, q), b = ytd('pbt', y - 1, q);
+          if (a != null) out.push('<b>Lũy kế ' + q * 3 + ' tháng:</b> LNTT ' + bn(a) + chg(a, b) + '.');
+        }
+        const npl = v('npl', pk), loans = v('loans', pk), casa = v('casa', pk), dep = v('dep', pk);
+        const bits = [];
+        if (npl != null && loans > 0) bits.push('nợ xấu ' + fmt(npl / loans * 100, 2) + '%');
+        if (casa != null && dep > 0) bits.push('CASA ' + fmt(casa / dep * 100, 1) + '%');
+        if (loans != null) bits.push('dư nợ ' + fmt(loans / 1e12, 1) + ' nghìn tỷ');
+        if (bits.length) out.push('<b>Chất lượng tài sản:</b> ' + bits.join(', ') + '.');
+      } else {
+        const rev = v('rev', pk), ni = v('ni', pk), gp = v('gp', pk);
+        out.push('<b>' + label + ':</b> doanh thu ' + bn(rev) + chg(rev, v('rev', pk0)) +
+          (ni != null ? ', LNST ' + (ni < 0 ? 'lỗ ' : '') + bn(ni) + chg(ni, v('ni', pk0)) : '') +
+          (gp != null && rev > 0 ? ', biên gộp ' + fmt(gp / rev * 100, 1) + '%' : '') + '.');
+        if (q > 1) {
+          const a = ytd('rev', y, q), b = ytd('rev', y - 1, q), c = ytd('ni', y, q), d = ytd('ni', y - 1, q);
+          if (a != null) out.push('<b>Lũy kế ' + q * 3 + ' tháng:</b> doanh thu ' + bn(a) + chg(a, b) + (c != null ? ', LNST ' + (c < 0 ? 'lỗ ' : '') + bn(c) + chg(c, d) : '') + '.');
+        }
+        const tl = v('tl', pk), eq = v('eq', pk);
+        const bits = [];
+        if (tl != null && eq > 0) bits.push('nợ phải trả/VCSH ' + fmt(tl / eq) + ' lần');
+        // ROE 4 quý gần nhất = tổng LNST 4 quý / VCSH cuối kỳ.
+        let n4 = 0, ok = true;
+        for (let i = 0; i < 4; i++) { const yy = q - i > 0 ? y : y - 1, qq = ((q - i - 1 + 8) % 4) + 1; const x = v('ni', yy + 'Q' + qq); if (x == null) { ok = false; break; } n4 += x; }
+        if (ok && eq > 0) bits.push('ROE 4 quý ' + fmt(n4 / eq * 100, 1) + '%');
+        if (bits.length) out.push('<b>Tài chính:</b> ' + bits.join(', ') + '.');
+      }
+    }
+    const val = [];
+    if (r.row && r.row.pe != null) val.push('P/E ' + fmt(r.row.pe, 1));
+    if (r.row && r.row.pb != null) val.push('P/B ' + fmt(r.row.pb, 2));
+    if (r.row) val.push('xếp hạng cơ bản ' + r.row.rank + ' (' + fmt(r.row.total, 1) + '/100)');
+    if (val.length) out.push('<b>Định giá:</b> ' + val.join(', ') + (r.review ? ' — đánh giá chung <b>' + esc(r.review.verdict) + '</b>' : '') + '.');
+    return out;
+  }
+
   function render(r) {
     const p = r.plan, S = esc(r.symbol), kc1 = r.kc1, fi = fundamentalsInfo(r), I = r.ind || {};
     const rec = r.stance.cls === 'pos' ? 'TÍCH CỰC' : r.stance.cls === 'neg' ? 'ĐỨNG NGOÀI' : 'THEO DÕI';
@@ -588,7 +646,9 @@ window.VST = window.VST || {};
 
     // Biểu đồ + chỉ báo.
     const trendRow = (lbl, v) => ({ html: v ? (r.close >= v ? '<b class="rp-up">MUA</b>' : '<b class="rp-dn">BÁN</b>') : '–', cls: 'num rp-act' });
-    h += '<div class="rp-cols rp-cols-chart"><div>' + H2('Đồ thị kỹ thuật ' + r.symbol) + chartSvg(r) + '</div><div>' + H2('Chỉ báo kỹ thuật') +
+    const brief = fundamentalsBrief(r);
+    h += '<div class="rp-cols rp-cols-chart"><div>' + H2('Đồ thị kỹ thuật ' + r.symbol) + chartSvg(r) +
+      (brief.length ? H2('Tóm tắt cơ bản') + bullets(brief) : '') + '</div><div>' + H2('Chỉ báo kỹ thuật') +
       table(['', 'Ngày', 'Tuần', 'Tháng'], [['Xu hướng', trendRow('d', r.ma20), trendRow('w', r.ma50), trendRow('m', r.ma200)]], 'rp-ind rp-trend') +
       table(['Chỉ báo', 'Giá trị', 'Hành động'], [
         ['RSI (14)', num(fmt(r.rsi, 2)), act(r.rsi <= 30 || (r.rsi > 50 && r.rsi < 70))],
