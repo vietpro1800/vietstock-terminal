@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0e1117">
   <title>Xếp hạng cơ bản · ThảoChi Stock</title>
-  <link rel="stylesheet" href="css/style.css?v=20261206">
+  <link rel="stylesheet" href="css/style.css?v=20261207">
 </head>
 <body class="prpage">
   <header class="topbar">
@@ -124,6 +124,7 @@
     <section id="pr-review" class="panel pr-review" hidden aria-live="polite">
       <div class="pr-rhead">
         <h2 id="pr-review-title">Đánh giá</h2>
+        <button id="pr-review-detail" type="button" class="btn btn-sm btn-primary">Đánh giá chi tiết</button>
         <button id="pr-review-copy" type="button" class="btn btn-sm">Sao chép</button>
         <button id="pr-review-close" type="button" class="btn btn-sm" aria-label="Đóng đánh giá">×</button>
       </div>
@@ -137,12 +138,25 @@
     Dữ liệu tài chính: file FiinPro bạn nạp. Giá: VNDirect (dchart). Tính toán chạy ngay trên trình duyệt của bạn.
   </footer>
 
+  <!-- Báo cáo phân tích kỹ thuật chi tiết (mở từ nút "Đánh giá chi tiết"); in ra PDF bằng trình duyệt. -->
+  <div id="pr-report" class="pr-report" hidden role="dialog" aria-modal="true" aria-labelledby="pr-report-title">
+    <div class="pr-report-bar">
+      <h2 id="pr-report-title">Báo cáo kỹ thuật</h2>
+      <button id="pr-report-print" type="button" class="btn btn-sm btn-primary" disabled>Xuất PDF</button>
+      <button id="pr-report-close" type="button" class="btn btn-sm" aria-label="Đóng báo cáo">×</button>
+    </div>
+    <div class="pr-report-scroll"><div id="pr-report-body"></div></div>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20261206"></script>
-  <script src="js/auth.js?v=20261206"></script>
-  <script src="js/data.js?v=20261206"></script>
-  <script src="js/powerrank.js?v=20261206"></script>
-  <script src="js/powerrank-review.js?v=20261206"></script>
-  <script src="js/powerrank-page.js?v=20261206"></script>
+  <script src="js/config.js?v=20261207"></script>
+  <script src="js/auth.js?v=20261207"></script>
+  <script src="js/data.js?v=20261207"></script>
+  <script src="js/indicators.js?v=20261207"></script>
+  <script src="js/priceboard.js?v=20261207"></script>
+  <script src="js/powerrank.js?v=20261207"></script>
+  <script src="js/powerrank-review.js?v=20261207"></script>
+  <script src="js/tech-report.js?v=20261207"></script>
+  <script src="js/powerrank-page.js?v=20261207"></script>
 </body>
 </html>

@@ -175,6 +175,7 @@ js/scan-page.js     Logic trang lọc cổ phiếu
 js/powerrank.js     Xếp hạng cơ bản: đọc bảng FiinPro, chấm 23 tiêu chí so với ngành (hàm thuần)
 js/powerrank-page.js Logic trang xếp hạng cơ bản
 js/powerrank-review.js Đoạn đánh giá cơ bản tự viết theo mẫu (hàm thuần)
+js/tech-report.js   Báo cáo phân tích kỹ thuật chi tiết + biểu đồ SVG, xuất PDF qua lệnh In (hàm thuần)
 js/rrg.js           Tính RRG: chỉ số ngành, RS-Ratio, RS-Momentum (hàm thuần)
 js/rrg-chart.js     Vẽ biểu đồ RRG (SVG)
 js/rrg-page.js      Logic trang RRG
@@ -182,7 +183,7 @@ js/universe.js      ~1500 cổ phiếu HOSE/HNX/UPCoM theo ngành ICB (sinh bằ
 js/shell.js         Khung ứng dụng (index.html): điều hướng, giữ trang đã mở
 js/heatmap.js       Bản đồ nhiệt: bố cục treemap, % thay đổi, mức màu (hàm thuần)
 js/heatmap-page.js  Logic trang bản đồ nhiệt
-tests/              Kiểm thử: `node tests/<tên>.test.js` (backtest, rrg, scan, powerrank, powerrank-review, priceboard, heatmap, news, paper, signals, reader, temple) hoặc mở tests/index.html
+tests/              Kiểm thử: `node tests/<tên>.test.js` (backtest, rrg, scan, powerrank, powerrank-review, tech-report, priceboard, heatmap, news, paper, signals, reader, temple) hoặc mở tests/index.html
 js/board.js         Bảng giá
 js/orderbook.js     Sổ lệnh 3 bước giá + khớp lệnh realtime
 js/chat.js          Thảo luận theo mã (Supabase realtime)

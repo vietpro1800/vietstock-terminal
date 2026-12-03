@@ -127,6 +127,10 @@ VST.auth.guard().then(function (ctx) {
     });
     $('pr-review-close').addEventListener('click', function () { state.reviewOpen = false; renderReview(); });
     $('pr-review-copy').addEventListener('click', copyReview);
+    $('pr-review-detail').addEventListener('click', openReport);
+    $('pr-report-close').addEventListener('click', closeReport);
+    $('pr-report-print').addEventListener('click', printReport);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('pr-report').hidden) closeReport(); });
     $('notice-close').addEventListener('click', function () { $('notice').hidden = true; });
   }
 
@@ -535,6 +539,68 @@ VST.auth.guard().then(function (ctx) {
     if (!box.hidden && !window.matchMedia('(min-width: 1200px) and (min-height: 560px)').matches) {
       box.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
+  }
+
+  // ---------- Báo cáo phân tích kỹ thuật chi tiết ----------
+
+  const REPORT_TF = { label: 'Ngày', resolution: 'D', days: cfg.report.days };
+  let indexCache = null; // { at, bars } — VN-Index dùng chung cho mọi mã trong vài phút
+  let reportToken = 0;
+
+  async function openReport() {
+    const d = cur();
+    const sym = state.selected;
+    if (!d || !d.result || !sym) return;
+    const row = d.result.rows.find((y) => y.symbol === sym);
+    const company = d.companies.find((c) => c.symbol === sym);
+    const token = ++reportToken;
+    $('pr-report-title').textContent = 'Báo cáo kỹ thuật ' + sym;
+    $('pr-report-body').innerHTML = '<p class="pr-report-msg">Đang tải dữ liệu giá ' + esc(sym) + ' và VN-Index…</p>';
+    $('pr-report-print').disabled = true;
+    $('pr-report').hidden = false;
+    document.documentElement.classList.add('pr-report-open');
+    try {
+      const needIndex = !indexCache || Date.now() - indexCache.at > cfg.cacheMinutes * 60000;
+      const [bars, idx] = await Promise.all([
+        source.getHistory(sym, REPORT_TF),
+        needIndex ? source.getHistory(cfg.report.indexSymbol, REPORT_TF).catch(() => null) : Promise.resolve(indexCache.bars),
+      ]);
+      if (needIndex && idx) indexCache = { at: Date.now(), bars: idx };
+      if (token !== reportToken) return;
+      const rv = currentReview() || pr.review(company, row, d.result, Object.assign({}, cfg.review, { weights: KCFG[state.kind].weights }));
+      const rep = VST.techReport.analyze(bars, {
+        symbol: sym, name: row.name, exchange: row.exchange, index: idx, company: company, row: row, review: rv,
+        foreign: state.foreign && state.foreign[sym], cfg: cfg.report,
+      });
+      $('pr-report-body').innerHTML = VST.techReport.render(rep);
+      $('pr-report-print').disabled = false;
+      state.reportName = 'BaoCao_PTKT_' + sym + '_' + fileDate(rep.date);
+    } catch (err) {
+      if (token !== reportToken) return;
+      $('pr-report-body').innerHTML = '<p class="pr-report-msg">' + esc(err && err.name === 'DataError' ? err.message : (err && err.message) || 'Không lập được báo cáo. Vui lòng thử lại.') + '</p>';
+    }
+  }
+
+  function closeReport() {
+    reportToken++;
+    $('pr-report').hidden = true;
+    document.documentElement.classList.remove('pr-report-open');
+  }
+
+  // Xuất PDF: hộp thoại In của trình duyệt → "Lưu dưới dạng PDF". Tên tệp gợi ý lấy từ tiêu đề trang.
+  function printReport() {
+    const old = document.title;
+    if (state.reportName) document.title = state.reportName;
+    const restore = function () { document.title = old; window.removeEventListener('afterprint', restore); };
+    window.addEventListener('afterprint', restore);
+    window.print();
+    setTimeout(restore, 1500);
+  }
+
+  function fileDate(t) {
+    const d = new Date((t + 7 * 3600) * 1000);
+    const p = (n) => String(n).padStart(2, '0');
+    return p(d.getUTCDate()) + p(d.getUTCMonth() + 1) + d.getUTCFullYear();
   }
 
   function currentReview() {
