@@ -114,10 +114,10 @@
     ok(Math.abs(r.foreign.sum - (7 * 2e9 - 3 * 1e9)) < 1, 'tổng ' + r.foreign.sum);
   });
 
-  test('HTML báo cáo đủ 7 mục, có biểu đồ, không có undefined/NaN', function () {
+  test('HTML báo cáo đủ các mục, có biểu đồ, không có undefined/NaN', function () {
     [up, down, rebound].forEach(function (b) {
       const html = TR.render(TR.analyze(b, { symbol: 'AAA', name: 'Công ty A', exchange: 'HOSE', index: up }));
-      ['I. TÓM TẮT', 'II. VỊ THẾ', 'III. CÁC MỨC', 'IV. DÒNG TIỀN', 'V. NỀN CƠ BẢN', 'VI. BA KỊCH BẢN', 'VII. KẾT LUẬN', '<svg'].forEach(function (k) {
+      ['Tóm tắt xu hướng', 'Chỉ báo kỹ thuật', 'Vị thế xu hướng', 'kháng cự — hỗ trợ', 'Dòng tiền', 'Nền cơ bản', 'Ba kịch bản', 'Kết luận', '<svg', 'rp-banner'].forEach(function (k) {
         ok(html.indexOf(k) >= 0, 'thiếu ' + k);
       });
       ok(!/undefined|NaN/.test(html), 'có undefined/NaN');
