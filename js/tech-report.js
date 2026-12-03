@@ -612,17 +612,19 @@ window.VST = window.VST || {};
     h += '<h1 class="rp-title">' + esc(headline(r)) + '</h1>';
 
     // Chiến lược + ô mã.
-    h += '<div class="rp-cols"><div>' + H2('Chiến lược hành động') +
+    // Trang 1: một lưới 2 cột độc lập (không thẳng hàng theo hàng) — trái: chiến lược, tóm tắt, đồ thị;
+    // phải: điểm nhấn, khuyến nghị, chỉ báo xếp sát nhau.
+    let L = H2('Chiến lược hành động') +
       table(null, [
         [{ cls: 'rp-tag rp-up', html: 'MUA' }, { html: 'Ưu tiên mua khi giá lùi về vùng <b>' + fmt(p.buyLo) + ' – ' + fmt(p.buyHi) + '</b>' +
           (p.breakout ? '; hoặc mua phá vỡ khi đóng cửa trên <b>' + fmt(p.breakout) + '</b> kèm khối lượng ≥ ' + fmt(p.volReq / 1e6, 1) + ' triệu cp.' : '.') }],
         [{ cls: 'rp-tag rp-dn', html: 'BÁN' }, { html: 'Chốt lời từng phần quanh <b>' + fmt(p.t1) + ' – ' + fmt(p.t2) + '</b>; cắt lỗ nếu đóng cửa dưới <b>' + fmt(p.stop) + '</b>' +
           (p.pivot && r.close < p.pivot.p ? '. Xu hướng lớn chỉ đổi chiều khi vượt ' + p.pivot.label + ' (' + fmt(p.pivot.p) + ').' : '.') }],
-      ], 'rp-strategy') +
-      '</div><div>' + H2('Điểm nhấn') +
+      ], 'rp-strategy');
+    let R = H2('Điểm nhấn') +
       '<div class="rp-ticker"><div class="rp-tk-sym">' + S + '</div><div class="rp-tk-r"><b class="rp-tk-rec rp-' + r.stance.cls + '">' + rec + '</b>' +
       '<b class="rp-tk-up ' + (upside >= 0 ? 'rp-up' : 'rp-dn') + '">' + (upside >= 0 ? '↑ ' : '↓ ') + apct(upside) + '</b>' +
-      '<span>Mục tiêu ' + fmt(p.t1) + '</span></div></div></div></div>';
+      '<span>Mục tiêu ' + fmt(p.t1) + '</span></div></div>';
 
     // Tóm tắt + khuyến nghị.
     // Trang 1 giữ ý chính (nhịp hiện tại, bản chất xu hướng, hàm ý hành động); ý "giới hạn" và "điểm tích cực/trừ" sang trang 2.
@@ -631,7 +633,9 @@ window.VST = window.VST || {};
     const isMore = (t) => /^(Tuy nhiên|Mặt tích cực|Nền cơ bản)/.test(t);
     const sum = all.filter((t) => !isMore(t)).map(bold);
     const more = all.filter(isMore).map(bold);
-    h += '<div class="rp-cols"><div>' + H2('Tóm tắt xu hướng kỹ thuật') + bullets(sum) + '</div><div>' + H2('Khuyến nghị') +
+    const brief = fundamentalsBrief(r);
+    L += H2('Tóm tắt xu hướng kỹ thuật') + bullets(sum) + (brief.length ? H2('Tóm tắt cơ bản') + bullets(brief) : '');
+    R += H2('Khuyến nghị') +
       table(null, [
         ['Quan điểm', num('<b class="rp-' + r.stance.cls + '">' + rec + '</b>')],
         ['Giá hiện tại', num('<b>' + fmt(r.close) + '</b> <small class="' + (r.chg1 >= 0 ? 'rp-up' : 'rp-dn') + '">' + pct(r.chg1) + '</small>')],
@@ -642,13 +646,12 @@ window.VST = window.VST || {};
         [{ cls: 'rp-dn', html: 'Ngưỡng cắt lỗ' }, num('&lt;' + fmt(p.stop), 'rp-dn')],
         ['Tỷ lệ R mua lùi', num(p.rrPull != null ? fmt(Math.max(0, p.rrPull)) + 'R' : '–')],
         p.pivot ? ['Mốc ' + (r.close < p.pivot.p ? 'đổi' : 'giữ') + ' xu hướng', num(p.pivot.label + ' ' + fmt(p.pivot.p))] : ['', ''],
-      ], 'rp-kv') + '</div></div>';
+      ], 'rp-kv');
 
     // Biểu đồ + chỉ báo.
     const trendRow = (lbl, v) => ({ html: v ? (r.close >= v ? '<b class="rp-up">MUA</b>' : '<b class="rp-dn">BÁN</b>') : '–', cls: 'num rp-act' });
-    const brief = fundamentalsBrief(r);
-    h += '<div class="rp-cols rp-cols-chart"><div>' + H2('Đồ thị kỹ thuật ' + r.symbol) + chartSvg(r) +
-      (brief.length ? H2('Tóm tắt cơ bản') + bullets(brief) : '') + '</div><div>' + H2('Chỉ báo kỹ thuật') +
+    L += H2('Đồ thị kỹ thuật ' + r.symbol) + chartSvg(r);
+    R += H2('Chỉ báo kỹ thuật') +
       table(['', 'Ngày', 'Tuần', 'Tháng'], [['Xu hướng', trendRow('d', r.ma20), trendRow('w', r.ma50), trendRow('m', r.ma200)]], 'rp-ind rp-trend') +
       table(['Chỉ báo', 'Giá trị', 'Hành động'], [
         ['RSI (14)', num(fmt(r.rsi, 2)), act(r.rsi <= 30 || (r.rsi > 50 && r.rsi < 70))],
@@ -659,8 +662,8 @@ window.VST = window.VST || {};
         ['SMA50', num(fmt(r.ma50)), act(r.close >= r.ma50)],
         ['SMA100', num(fmt(I.sma100)), I.sma100 ? act(r.close >= I.sma100) : '–'],
         ['SMA200', num(fmt(r.ma200)), r.ma200 ? act(r.close >= r.ma200) : '–'],
-      ].map((row) => row), 'rp-ind') +
-      '<p class="rp-src">ATR14 ' + fmt(r.atr) + ' (' + apct(r.atr / r.close) + ' thị giá) · KL phiên ' + fmt(r.bar.volume / 1e6, 2) + ' triệu cp = ' + fmt(r.volRatio) + '× BQ20</p></div></div>';
+      ].map((row) => row), 'rp-ind');
+    h += '<div class="rp-cols"><div>' + L + '</div><div class="rp-side">' + R + '</div></div>';
     h += pageFoot(r) + '</section>';
 
     // ================= TRANG 2 =================
@@ -670,7 +673,7 @@ window.VST = window.VST || {};
     const pos = more.slice();
     pos.push('<b>Nến phiên cuối:</b> mở ' + fmt(b.open) + ' — cao ' + fmt(b.high) + ' — thấp ' + fmt(b.low) + ' — đóng ' + fmt(b.close) + '. ' +
       (r.candlePos >= 0.8 ? 'Đóng cửa sát đỉnh nến, bên mua giữ thế chủ động.' : r.candlePos <= 0.2 ? 'Đóng cửa sát đáy nến, bên bán chiếm ưu thế.' : 'Đóng cửa giữa thân nến, hai bên giằng co.') +
-      ' Biên độ nến bằng ' + fmt((b.high - b.low) / r.atr, 1) + ' lần ATR14.');
+      ' Biên độ nến bằng ' + fmt((b.high - b.low) / r.atr, 1) + ' lần ATR14 (ATR14 = ' + fmt(r.atr) + ', ' + apct(r.atr / r.close) + ' thị giá).');
     // (Vị thế so với MA20/50/200 đã có trong bảng chỉ báo trang 1.)
     if (r.lastLows.length === 2) pos.push('<b>Đáy ' + (r.higherLow ? 'sau cao hơn' : 'sau thấp hơn') + ' đáy trước:</b> ' + fmt(r.lastLows[0].p) + ' (' + dateOf(r.lastLows[0].t) + ') → ' + fmt(r.lastLows[1].p) + ' (' + dateOf(r.lastLows[1].t) + ').');
     if (r.lastHighs.length >= 2) pos.push('<b>Chuỗi đỉnh ' + (r.lowerHighs ? 'thấp dần' : r.higherHighs ? 'cao dần' : 'đan xen') + ':</b> ' + r.lastHighs.map((x) => fmt(x.p)).join(' → ') + '.');
