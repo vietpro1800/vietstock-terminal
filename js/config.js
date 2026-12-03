@@ -274,6 +274,12 @@ VST.config = {
       maxLevels: 6,           // tối đa số mốc kháng cự / hỗ trợ mỗi phía
       swing: 5,               // đỉnh/đáy: cao/thấp nhất trong ±5 phiên
       chartBars: 200,         // số nến trên biểu đồ báo cáo
+      foreignSessions: 10,    // số phiên khối ngoại tổng hợp
+      // Nguồn khối ngoại (VST.ForeignSource): kho dữ liệu mở vnstock-js trên GitHub, dự phòng API VNDirect.
+      foreign: {
+        baseUrl: 'https://raw.githubusercontent.com/ttqteo/vnstock-js/master/data/foreign',
+        vndUrl: 'https://api-finfo.vndirect.com.vn/v4/foreigns',
+      },
     },
   },
 

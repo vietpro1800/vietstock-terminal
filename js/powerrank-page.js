@@ -14,6 +14,7 @@ VST.auth.guard().then(function (ctx) {
   const KINDS = ['corp', 'bank'];
 
   const source = new VST.VndirectSource({ batchSize: cfg.batchSize });
+  const foreignSource = new VST.ForeignSource(cfg.report.foreign);
   const PRICE_TF = { label: 'Ngày', resolution: 'D', days: cfg.priceDays };
 
   // Thiết lập theo loại: doanh nghiệp dùng cfg gốc, ngân hàng dùng cfg.bank.
@@ -561,16 +562,18 @@ VST.auth.guard().then(function (ctx) {
     document.documentElement.classList.add('pr-report-open');
     try {
       const needIndex = !indexCache || Date.now() - indexCache.at > cfg.cacheMinutes * 60000;
-      const [bars, idx] = await Promise.all([
+      const [bars, idx, fr] = await Promise.all([
         source.getHistory(sym, REPORT_TF),
         needIndex ? source.getHistory(cfg.report.indexSymbol, REPORT_TF).catch(() => null) : Promise.resolve(indexCache.bars),
+        // Khối ngoại: lỗi hoặc không có số liệu thì báo cáo ghi "chưa có dữ liệu".
+        foreignSource.getHistory(sym, cfg.report.foreignSessions).catch(() => null),
       ]);
       if (needIndex && idx) indexCache = { at: Date.now(), bars: idx };
       if (token !== reportToken) return;
       const rv = currentReview() || pr.review(company, row, d.result, Object.assign({}, cfg.review, { weights: KCFG[state.kind].weights }));
       const rep = VST.techReport.analyze(bars, {
         symbol: sym, name: row.name, exchange: row.exchange, index: idx, company: company, row: row, review: rv,
-        foreign: state.foreign && state.foreign[sym], cfg: cfg.report,
+        foreign: fr && fr.rows, foreignSource: fr && fr.source, cfg: cfg.report,
       });
       $('pr-report-body').innerHTML = VST.techReport.render(rep);
       $('pr-report-print').disabled = false;
