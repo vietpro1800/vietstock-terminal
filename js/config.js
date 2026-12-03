@@ -266,6 +266,15 @@ VST.config = {
       // Điểm mạnh: tiêu chí ≥ strong điểm; điểm yếu: ≤ weak điểm; mỗi loại tối đa maxItems, mỗi nhóm 1 tiêu chí.
       criteria: { strong: 8, weak: 3, maxItems: 3 },
     },
+    // Báo cáo phân tích kỹ thuật chi tiết (js/tech-report.js): số ngày nến tải, chỉ số so sánh, tham số luật.
+    report: {
+      days: 420,              // đủ ~280 phiên cho MA200 và nền 250 phiên
+      indexSymbol: 'VNINDEX',
+      mergePct: 0.35,         // gộp mốc giá cách nhau < 0,35%
+      maxLevels: 6,           // tối đa số mốc kháng cự / hỗ trợ mỗi phía
+      swing: 5,               // đỉnh/đáy: cao/thấp nhất trong ±5 phiên
+      chartBars: 200,         // số nến trên biểu đồ báo cáo
+    },
   },
 
   // Trang đọc báo (news.html, js/reader.js). Báo không cho đọc RSS trực tiếp từ trình duyệt (CORS),

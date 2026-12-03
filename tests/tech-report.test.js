@@ -1,0 +1,140 @@
+// Kiểm thử báo cáo phân tích kỹ thuật trong js/tech-report.js.
+// Chạy: `node tests/tech-report.test.js`, hoặc mở tests/index.html qua web server tĩnh.
+(function () {
+  const isNode = typeof window === 'undefined';
+  if (isNode) {
+    const path = require('path');
+    globalThis.window = globalThis;
+    ['indicators', 'priceboard', 'tech-report'].forEach((f) => require(path.join(__dirname, '../js/' + f + '.js')));
+  }
+  const TR = window.VST.techReport;
+  const results = [];
+  function test(name, fn) {
+    try { fn(); results.push({ name: name, ok: true }); } catch (e) { results.push({ name: name, ok: false, err: e.message }); }
+  }
+  function eq(a, b, msg) { if (a !== b) throw new Error((msg ? msg + ': ' : '') + 'mong đợi ' + JSON.stringify(b) + ', nhận ' + JSON.stringify(a)); }
+  function ok(c, msg) { if (!c) throw new Error(msg || 'điều kiện sai'); }
+
+  // Nến giả lập: giá theo hàm f(i), dao động nhỏ có tính lặp lại (không ngẫu nhiên).
+  const T0 = Date.UTC(2025, 0, 2) / 1000 - 7 * 3600;
+  function mk(n, f, vol) {
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const c = f(i), o = f(Math.max(0, i - 1));
+      const w = 0.01 * c * (1 + (i % 5) / 5);
+      out.push({ time: T0 + i * 86400, open: o, high: Math.max(o, c) + w, low: Math.min(o, c) - w, close: c, volume: vol ? vol(i) : 1e6 });
+    }
+    return out;
+  }
+  const wave = (i) => Math.sin(i / 6) * 0.8;
+  const up = mk(300, (i) => 10 + i * 0.05 + wave(i));
+  const down = mk(300, (i) => 40 - i * 0.08 + wave(i));
+  // Giảm dài rồi hồi 8 phiên mạnh, khối lượng tăng.
+  const rebound = mk(300, (i) => (i < 292 ? 40 - i * 0.08 + wave(i) : 40 - 291 * 0.08 + wave(291) + (i - 291) * 0.5), (i) => (i >= 292 ? 2e6 : 1e6));
+
+  test('Báo lỗi tiếng Việt khi dưới 60 phiên', function () {
+    let msg = '';
+    try { TR.analyze(up.slice(0, 40), { symbol: 'AAA' }); } catch (e) { msg = e.message; }
+    ok(/60 phiên/.test(msg), msg);
+  });
+
+  test('Xu hướng tăng: trạng thái và quan điểm tích cực', function () {
+    const r = TR.analyze(up, { symbol: 'AAA', exchange: 'HOSE' });
+    eq(r.state.id, 'up');
+    ok(r.ma50 > r.ma200 && r.close > r.ma200, 'MA');
+    ok(/TÍCH CỰC|TRUNG LẬP/.test(r.stance.label), r.stance.label);
+  });
+
+  test('Xu hướng giảm: trạng thái giảm hoặc hồi kỹ thuật, quan điểm không tích cực', function () {
+    const r = TR.analyze(down, { symbol: 'AAA', exchange: 'HOSE' });
+    ok(r.state.id === 'down' || r.state.id === 'rebound', r.state.id);
+    ok(r.stance.cls !== 'pos', r.stance.label);
+    ok(r.close < r.ma200, 'dưới MA200');
+  });
+
+  test('Nhịp hồi trong xu hướng giảm: hồi kỹ thuật, chuỗi phiên tăng, khối lượng trên bình quân', function () {
+    const r = TR.analyze(rebound, { symbol: 'AAA', exchange: 'HOSE' });
+    ok(r.state.id === 'rebound' || r.state.id === 'recover', r.state.id);
+    ok(r.streak >= 5, 'chuỗi tăng ' + r.streak);
+    ok(r.volRatio > 1.2, 'KL ' + r.volRatio);
+  });
+
+  test('Mốc kháng cự tăng dần trên giá, hỗ trợ giảm dần dưới giá, tối đa 6 mỗi phía', function () {
+    const r = TR.analyze(rebound, { symbol: 'AAA', exchange: 'HOSE' });
+    ok(r.res.length > 0 && r.sup.length > 0, 'có mốc');
+    ok(r.res.length <= 6 && r.sup.length <= 6, 'tối đa 6');
+    r.res.forEach((x, i) => { ok(x.p > r.close, 'KC trên giá'); if (i) ok(x.p > r.res[i - 1].p, 'KC tăng dần'); });
+    r.sup.forEach((x, i) => { ok(x.p < r.close, 'HT dưới giá'); if (i) ok(x.p < r.sup[i - 1].p, 'HT giảm dần'); });
+    eq(r.res[0].name, 'KC 1'); eq(r.sup[0].name, 'HT 1');
+  });
+
+  test('Giá trần/sàn phiên sau theo biên độ sàn (HOSE ±7%)', function () {
+    const r = TR.analyze(up, { symbol: 'AAA', exchange: 'HOSE' });
+    ok(Math.abs(r.lim.ceil / r.close - 1.07) < 0.01, 'trần ' + r.lim.ceil);
+    ok(Math.abs(r.lim.floor / r.close - 0.93) < 0.01, 'sàn ' + r.lim.floor);
+  });
+
+  test('Kế hoạch: cắt lỗ < vùng mua < giá, mục tiêu trên giá; không dùng giá trần/sàn làm vùng mua', function () {
+    const r = TR.analyze(rebound, { symbol: 'AAA', exchange: 'HOSE' });
+    const p = r.plan;
+    ok(p.stop < p.buyLo && p.buyLo <= p.buyHi && p.buyHi < r.close, JSON.stringify(p));
+    ok(p.t1 > r.close && p.t2 >= p.t1, 'mục tiêu');
+    ok(Math.abs(p.buyLo - r.lim.floor) > 1e-9, 'vùng mua không phải giá sàn');
+  });
+
+  test('Xác suất 3 kịch bản cộng lại 100%, mỗi kịch bản ≥ 10%', function () {
+    [up, down, rebound].forEach(function (b) {
+      const r = TR.analyze(b, { symbol: 'AAA', exchange: 'HOSE' });
+      const s = r.scenarios.reduce((t, x) => t + x.prob, 0);
+      eq(s, 100);
+      r.scenarios.forEach((x) => ok(x.prob >= 10, 'xác suất ' + x.prob));
+    });
+  });
+
+  test('So sánh với VN-Index khi có dữ liệu chỉ số', function () {
+    const r = TR.analyze(rebound, { symbol: 'AAA', exchange: 'HOSE', index: up });
+    ok(r.idx && r.idx.chg20 != null && r.idx.ma20 > 0, 'idx');
+  });
+
+  test('P/B phân vị 1 năm từ VCSH theo quý', function () {
+    const eq_ = {}; ['2024', '2025'].forEach((y) => { eq_[y] = 1e12; });
+    ['2025Q1', '2025Q2', '2025Q3', '2025Q4'].forEach((k) => { eq_[k] = 1e12; });
+    const company = { shares: 1e8, v: { eq: eq_ } };
+    const r = TR.analyze(rebound, { symbol: 'AAA', exchange: 'HOSE', company: company });
+    ok(r.pbStat, 'có P/B');
+    ok(Math.abs(r.pbStat.now - (r.close * 1000 * 1e8) / 1e12) < 1e-9, 'P/B hiện tại');
+    ok(r.pbStat.pctile > 0 && r.pbStat.pctile <= 1, 'phân vị');
+  });
+
+  test('Khối ngoại: tổng mua ròng 10 phiên, số phiên mua ròng', function () {
+    const foreign = []; for (let i = 0; i < 12; i++) foreign.push({ time: T0 + i * 86400, net: i % 3 === 0 ? -1e9 : 2e9 });
+    const r = TR.analyze(up, { symbol: 'AAA', exchange: 'HOSE', foreign: foreign });
+    eq(r.foreign.n, 10);
+    eq(r.foreign.buys, 7); // 10 phiên cuối (i = 2…11): bán ròng ở i = 3, 6, 9
+    ok(Math.abs(r.foreign.sum - (7 * 2e9 - 3 * 1e9)) < 1, 'tổng ' + r.foreign.sum);
+  });
+
+  test('HTML báo cáo đủ 7 mục, có biểu đồ, không có undefined/NaN', function () {
+    [up, down, rebound].forEach(function (b) {
+      const html = TR.render(TR.analyze(b, { symbol: 'AAA', name: 'Công ty A', exchange: 'HOSE', index: up }));
+      ['I. TÓM TẮT', 'II. VỊ THẾ', 'III. CÁC MỨC', 'IV. DÒNG TIỀN', 'V. NỀN CƠ BẢN', 'VI. BA KỊCH BẢN', 'VII. KẾT LUẬN', '<svg'].forEach(function (k) {
+        ok(html.indexOf(k) >= 0, 'thiếu ' + k);
+      });
+      ok(!/undefined|NaN/.test(html), 'có undefined/NaN');
+    });
+  });
+
+  const failed = results.filter((r) => !r.ok);
+  if (isNode) {
+    results.forEach((r) => console.log((r.ok ? '✓ ' : '✗ ') + r.name + (r.ok ? '' : ' — ' + r.err)));
+    console.log('\n' + (results.length - failed.length) + '/' + results.length + ' đạt');
+    if (failed.length) process.exitCode = 1;
+  } else {
+    const el = document.getElementById('results-tech-report');
+    if (el) {
+      el.innerHTML = results.map((r) => '<div class="' + (r.ok ? 'up' : 'down') + '">' + (r.ok ? '✓ ' : '✗ ') +
+        r.name.replace(/</g, '&lt;') + (r.ok ? '' : ' — ' + r.err.replace(/</g, '&lt;')) + '</div>').join('') +
+        '<p><b>' + (results.length - failed.length) + '/' + results.length + ' đạt</b></p>';
+    }
+  }
+})();

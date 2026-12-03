@@ -95,6 +95,11 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     kết quả kinh doanh quý gần nhất (so cùng kỳ, quý trước, lũy kế), tài chính cuối kỳ, xếp hạng, điểm mạnh/yếu, định giá,
     kết luận; ngưỡng từ ngữ và kết luận ở `VST.config.powerrank.review`. Nút "Đánh giá" trong khung chi tiết mã mở khung
     đánh giá rộng phía dưới (có nút Sao chép). Kiểm thử: `node tests/powerrank-review.test.js`.
+    `js/tech-report.js` — báo cáo phân tích kỹ thuật chi tiết thuần (`VST.techReport.analyze(bars, opts)` tính MA/RSI/ATR,
+    hiệu suất, cấu trúc đỉnh/đáy, kháng cự–hỗ trợ, kế hoạch giao dịch, 3 kịch bản + xác suất theo luật, P/B phân vị 1 năm,
+    khối ngoại nếu có; `render(r)` → HTML trang giấy + biểu đồ SVG, màu `--rp-*`). Nút "Đánh giá chi tiết" trong khung đánh
+    giá tải nến ngày của mã + VN-Index (`VST.config.powerrank.report`), mở lớp phủ `#pr-report`; "Xuất PDF" = in trình duyệt
+    (CSS `@media print` khổ A4, chỉ in báo cáo). Kiểm thử: `node tests/tech-report.test.js`.
   - `js/backtest.js` — công cụ backtest thuần (không DOM, không mạng), chạy được cả trong Node.
     `js/backtest-page.js` — logic trang `backtest.html`. Kiểm thử: `node tests/backtest.test.js`
     (phải đạt hết trước khi commit nếu sửa `backtest.js` hoặc `indicators.js`).
