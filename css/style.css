@@ -2106,7 +2106,7 @@ html.pr-report-open, html.pr-report-open body { overflow: hidden; }
 .rp-cols { display: grid; gap: 2px 26px; }
 .rp-cols > div { min-width: 0; }
 .rp-h { margin: 14px 0 6px; font-size: 14px; font-weight: 800; text-transform: uppercase; color: var(--rp-green); }
-.rp-cols > div:last-child > .rp-h:first-child { text-transform: none; font-size: 14px; }
+.rp-cols > div:last-child > .rp-h:first-child, .rp-side > .rp-h { text-transform: none; font-size: 14px; }
 .rp-runhead { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 6px; margin-bottom: 2px;
   border-bottom: 2px solid; border-image: linear-gradient(90deg, var(--rp-green) 20%, var(--rp-navy) 100%) 1;
   font-weight: 800; font-size: 14px; color: var(--rp-ink); }
@@ -2237,7 +2237,7 @@ html.pr-report-open, html.pr-report-open body { overflow: hidden; }
   .rp-banner-r i { font-size: 12pt; }
   .rp-title { margin: 7pt 0 2pt; padding-bottom: 5pt; font-size: 19pt; }
   .rp-h { margin: 7pt 0 3pt; font-size: 10.5pt; }
-  .rp-cols > div:last-child > .rp-h:first-child { font-size: 10.5pt; }
+  .rp-cols > div:last-child > .rp-h:first-child, .rp-side > .rp-h { font-size: 10.5pt; }
   .rp-table { font-size: 8.6pt; margin-bottom: 5pt; }
   .rp-table th { padding: 3pt 4pt; }
   .rp-table td { padding: 2.1pt 4pt; }
