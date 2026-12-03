@@ -257,15 +257,17 @@ window.VST = window.VST || {};
       }
     }
 
-    // ---- Khối ngoại (nếu có file) ----
+    // ---- Khối ngoại (nếu có dữ liệu) ----
     let foreign = null;
-    if (opts.foreign && opts.foreign.length) {
-      const f = opts.foreign.slice().sort((a, z) => a.time - z.time).slice(-10);
+    const fRows = normalizeForeign(opts.foreign, bars);
+    if (fRows.length) {
+      const f = fRows.slice(-10);
       const sum = f.reduce((s, x) => s + (x.net || 0), 0);
       const buys = f.filter((x) => x.net > 0).length;
       const top = f.slice().sort((a, z) => Math.abs(z.net) - Math.abs(a.net))[0];
       const last3 = f.slice(-3).reduce((s, x) => s + (x.net || 0), 0);
-      foreign = { n: f.length, sum: sum, buys: buys, top: top, last3: last3 };
+      foreign = { n: f.length, sum: sum, buys: buys, top: top, last3: last3, from: f[0].time, to: f[f.length - 1].time,
+        source: opts.foreignSource || '', stale: f[f.length - 1].time < b.time - 5 * 86400 };
     }
 
     return {
@@ -279,6 +281,26 @@ window.VST = window.VST || {};
       row: opts.row || null, review: opts.review || null, company: co || null,
       chart: { bars: bars.slice(-cfg.chartBars), ma20: ma20a.slice(-cfg.chartBars), ma50: ma50a.slice(-cfg.chartBars), ma200: ma200a.slice(-cfg.chartBars) },
     };
+  }
+
+  // Chuẩn hóa dữ liệu khối ngoại về { time, net (đồng) }. Nguồn chưa rõ đơn vị (unitUnknown): so GT mua với KL mua × giá
+  // đóng cửa cùng ngày để biết đơn vị (đồng / nghìn / triệu / tỷ); không so được thì tính net = KL ròng × giá đóng cửa.
+  function normalizeForeign(rows, bars) {
+    if (!rows || !rows.length) return [];
+    const closeAt = {};
+    bars.forEach((x) => { closeAt[dateOf(x.time, true)] = x.close; });
+    return rows.map(function (r) {
+      if (!r || r.time == null) return null;
+      if (!r.unitUnknown && r.net != null && isFinite(r.net)) return { time: r.time, net: r.net };
+      const c = closeAt[dateOf(r.time, true)];
+      if (r.net != null && r.buyVal > 0 && r.buyVol > 0 && c > 0) {
+        const ratio = (r.buyVol * c * 1000) / r.buyVal;
+        const scale = Math.pow(1000, Math.max(0, Math.round(Math.log10(ratio) / 3)));
+        return { time: r.time, net: r.net * scale };
+      }
+      if (r.netVol != null && c > 0) return { time: r.time, net: r.netVol * c * 1000 };
+      return null;
+    }).filter(Boolean).sort((a, z) => a.time - z.time);
   }
 
   // ---------- Văn bản ----------
@@ -547,9 +569,10 @@ window.VST = window.VST || {};
     if (r.foreign) {
       const f = r.foreign;
       h += '<li><b>Diễn biến NĐTNN:</b> ' + f.n + ' phiên gần nhất ' + (f.sum >= 0 ? 'mua ròng' : 'bán ròng') + ' ' + fmt(Math.abs(f.sum) / 1e9, 1) + ' tỷ đồng (' + f.buys + ' phiên mua ròng); 3 phiên gần nhất ' +
-        (f.last3 >= 0 ? 'mua ròng ' : 'bán ròng ') + fmt(Math.abs(f.last3) / 1e9, 1) + ' tỷ; phiên đáng chú ý ' + dateOf(f.top.time) + ' (' + (f.top.net >= 0 ? '+' : '−') + fmt(Math.abs(f.top.net) / 1e9, 1) + ' tỷ).</li>';
+        (f.last3 >= 0 ? 'mua ròng ' : 'bán ròng ') + fmt(Math.abs(f.last3) / 1e9, 1) + ' tỷ; phiên đáng chú ý ' + dateOf(f.top.time) + ' (' + (f.top.net >= 0 ? '+' : '−') + fmt(Math.abs(f.top.net) / 1e9, 1) + ' tỷ)' +
+        ' <span class="rp-muted">(từ ' + dateOf(f.from) + ' đến ' + dateOf(f.to, true) + (f.stale ? ', số liệu chưa cập nhật tới phiên gần nhất' : '') + (f.source ? '; nguồn: ' + esc(f.source) : '') + ')</span>.</li>';
     } else {
-      h += '<li class="rp-muted"><b>Diễn biến NĐTNN:</b> chưa có dữ liệu — nạp file giao dịch khối ngoại để bổ sung.</li>';
+      h += '<li class="rp-muted"><b>Diễn biến NĐTNN:</b> chưa có dữ liệu.</li>';
     }
     h += '</ul>';
 
@@ -598,11 +621,11 @@ window.VST = window.VST || {};
     if (r.ma200 && r.close < r.ma200) watch.push([fmt(r.ma200, 3) + ' (MA200)', 'Mốc xác nhận xu hướng lớn đã đảo chiều. Chưa chạm thì mọi nhịp tăng vẫn chỉ là hồi kỹ thuật.']);
     watch.push(['Khối lượng', 'Khối lượng cao mà giá không vượt kháng cự gần nhất là dấu hiệu phân phối, không phải tích lũy.']);
     h += table(['Mốc theo dõi', 'Ý nghĩa và hành động'], watch, 'rp-watch');
-    h += '<p class="rp-disc"><b>KHUYẾN CÁO.</b> Báo cáo được tạo tự động từ dữ liệu giá (VNDirect) và số liệu tài chính người dùng nạp (FiinPro) theo luật cố định, ' +
-      'phục vụ mục đích tham khảo. Các mức giá, xác suất kịch bản là ước lượng theo luật, không phải kết quả của mô hình định lượng và không cấu thành khuyến nghị mua/bán. ' +
+    h += '<p class="rp-disc"><b>KHUYẾN CÁO.</b> Báo cáo được tạo tự động từ dữ liệu giá (VNDirect), số liệu tài chính người dùng nạp (FiinPro) và dữ liệu khối ngoại (kho dữ liệu mở vnstock-js hoặc VNDirect, nếu lấy được) theo luật cố định, ' +
+        'phục vụ mục đích tham khảo. Các mức giá, xác suất kịch bản là ước lượng theo luật, không phải kết quả của mô hình định lượng và không cấu thành khuyến nghị mua/bán. ' +
       'Giá lịch sử chưa điều chỉnh cổ tức bằng cổ phiếu/chia tách nên MA dài hạn có thể lệch với mã vừa có sự kiện quyền. Nhà đầu tư chịu trách nhiệm với quyết định của mình.</p>';
     return '<article class="rp-paper">' + h + '</article>';
   }
 
-  VST.techReport = { analyze: analyze, render: render, _: { fmt: fmt, summaryParagraphs: summaryParagraphs, fundamentalsInfo: fundamentalsInfo } };
+  VST.techReport = { analyze: analyze, render: render, _: { normalizeForeign: normalizeForeign, fmt: fmt, summaryParagraphs: summaryParagraphs, fundamentalsInfo: fundamentalsInfo } };
 })();

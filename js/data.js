@@ -498,7 +498,92 @@ window.VST = window.VST || {};
     return out;
   }
 
+  // Giao dịch khối ngoại theo ngày của một mã.
+  //   Nguồn chính: kho dữ liệu mở của vnstock-js trên GitHub (cho phép CORS) — index.json liệt kê tháng có dữ liệu,
+  //   mỗi tháng một file YYYY/MM.json: { days: [{ date: 'YYYY-MM-DD', rows: [[mã, sàn, KL mua, KL bán, GT mua, GT bán], …] }] },
+  //   giá trị theo đồng.
+  //   Dự phòng: API finfo của VNDirect (chưa chắc cho gọi từ trình duyệt; đơn vị giá trị có thể khác → unitUnknown,
+  //   trang báo cáo tự quy đổi theo giá đóng cửa).
+  // getHistory(symbol, sessions) → { source, rows: [{ time, buyVol, sellVol, buyVal, sellVal, netVol, net, unitUnknown? }] }
+  //   (cũ → mới, tối đa `sessions` phiên). Cả hai nguồn đều lỗi → DataError.
+  class ForeignSource {
+    constructor(opts) {
+      opts = opts || {};
+      this.base = (opts.baseUrl || 'https://raw.githubusercontent.com/ttqteo/vnstock-js/master/data/foreign').replace(/\/$/, '');
+      this.vndUrl = opts.vndUrl || 'https://api-finfo.vndirect.com.vn/v4/foreigns';
+      this.ttlMs = opts.ttlMs || 3600000;
+      this.cache = {}; // url → { at, data }
+    }
+
+    async _get(url, keep) {
+      const c = this.cache[url];
+      if (c && (keep || Date.now() - c.at < this.ttlMs)) return c.data;
+      const data = await fetchJson(url);
+      this.cache[url] = { at: Date.now(), data: data };
+      return data;
+    }
+
+    async getHistory(symbol, sessions) {
+      sessions = sessions || 10;
+      symbol = String(symbol || '').trim().toUpperCase();
+      try {
+        const rows = await this._fromGithub(symbol, sessions);
+        if (rows.length) return { source: 'vnstock-js (GitHub)', rows: rows };
+      } catch (e) { /* thử nguồn dự phòng */ }
+      try {
+        const rows = await this._fromVndirect(symbol, sessions);
+        if (rows.length) return { source: 'VNDirect', rows: rows };
+      } catch (e) { /* hết nguồn */ }
+      throw new DataError('Không lấy được dữ liệu khối ngoại của mã ' + symbol + '.', symbol);
+    }
+
+    async _fromGithub(symbol, sessions) {
+      const index = await this._get(this.base + '/index.json');
+      const months = ((index && index.months) || []).slice().sort();
+      const out = [];
+      // Đọc lùi từng tháng (tối đa 3) cho đến khi đủ số phiên.
+      for (let k = months.length - 1; k >= 0 && k >= months.length - 3 && out.length < sessions; k--) {
+        const m = months[k];
+        const isOld = k < months.length - 1; // tháng đã qua: file không đổi nữa
+        const file = await this._get(this.base + '/' + m.replace('-', '/') + '.json', isOld);
+        const days = ((file && file.days) || []).slice().sort((a, b) => (a.date < b.date ? 1 : -1));
+        for (let i = 0; i < days.length && out.length < sessions; i++) {
+          const r = (days[i].rows || []).find((x) => String(x[0]).toUpperCase() === symbol);
+          if (!r) continue;
+          const buyVol = +r[2] || 0, sellVol = +r[3] || 0, buyVal = +r[4] || 0, sellVal = +r[5] || 0;
+          out.push({ time: dayTime(days[i].date), buyVol: buyVol, sellVol: sellVol, buyVal: buyVal, sellVal: sellVal,
+            netVol: buyVol - sellVol, net: buyVal - sellVal });
+        }
+      }
+      return out.reverse();
+    }
+
+    async _fromVndirect(symbol, sessions) {
+      const url = this.vndUrl + '?q=code:' + encodeURIComponent(symbol) + '&sort=tradingDate&size=' + sessions;
+      const json = await this._get(url);
+      const pick = (o, keys) => { for (const k of keys) if (o[k] != null && isFinite(+o[k])) return +o[k]; return null; };
+      return ((json && json.data) || []).map(function (o) {
+        const buyVol = pick(o, ['buyVol', 'buyVolume', 'totalBuyVol']), sellVol = pick(o, ['sellVol', 'sellVolume', 'totalSellVol']);
+        const buyVal = pick(o, ['buyVal', 'buyValue', 'totalBuyVal']), sellVal = pick(o, ['sellVal', 'sellValue', 'totalSellVal']);
+        let net = pick(o, ['netVal', 'netValue']);
+        if (net == null && buyVal != null && sellVal != null) net = buyVal - sellVal;
+        let netVol = pick(o, ['netVol', 'netVolume']);
+        if (netVol == null && buyVol != null && sellVol != null) netVol = buyVol - sellVol;
+        const date = String(o.tradingDate || o.date || '').slice(0, 10);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || (net == null && netVol == null)) return null;
+        return { time: dayTime(date), buyVol: buyVol, sellVol: sellVol, buyVal: buyVal, sellVal: sellVal, netVol: netVol, net: net, unitUnknown: true };
+      }).filter(Boolean).sort((a, b) => a.time - b.time).slice(-sessions);
+    }
+  }
+
+  // 'YYYY-MM-DD' (ngày VN) → Unix giây lúc 0 giờ giờ VN (cùng cách lưu với nến ngày).
+  function dayTime(date) {
+    const p = date.split('-').map(Number);
+    return Date.UTC(p[0], p[1] - 1, p[2]) / 1000 - 7 * 3600;
+  }
+
   VST.DataError = DataError;
+  VST.ForeignSource = ForeignSource;
   VST.VndirectSource = VndirectSource;
   VST.BinanceSource = BinanceSource;
   VST.MarketRouter = MarketRouter;

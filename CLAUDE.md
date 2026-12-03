@@ -154,6 +154,11 @@ sau này mở rộng nhiều người dùng có đăng nhập.
 - Đọc báo (`FeedSource`): RSS của VnEconomy, CafeF, Vietstock, Investing, Bloomberg; Reuters không còn RSS nên lấy qua
   Google Tin tức (`site:reuters.com`). Các báo không bật CORS → đi qua proxy công khai trong `VST.config.reader.proxies`
   (rss2json trả JSON, allorigins/codetabs trả XML), không khóa API.
+- Khối ngoại theo mã (`ForeignSource` trong `data.js`, dùng cho báo cáo kỹ thuật chi tiết): kho dữ liệu mở vnstock-js trên GitHub
+  `https://raw.githubusercontent.com/ttqteo/vnstock-js/master/data/foreign/index.json` + `YYYY/MM.json`
+  (`rows: [mã, sàn, KL mua, KL bán, GT mua, GT bán]`, đơn vị đồng); dự phòng API finfo VNDirect (`/v4/foreigns`, chưa chắc
+  cho gọi từ trình duyệt, đơn vị tự quy đổi theo giá đóng cửa). Cả hai lỗi → báo cáo ghi "chưa có dữ liệu".
+  Luồng realtime SSI không có trường khối ngoại. Kiểm thử: `node tests/foreign.test.js`.
 - Lỗi phải được đổi sang câu tiếng Việt dễ hiểu trước khi hiển thị (xem `DataError` trong `js/data.js`).
 - Thời gian API là Unix UTC; khi vẽ cộng 7 giờ để hiển thị giờ Việt Nam.
 
