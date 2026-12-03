@@ -698,7 +698,7 @@ window.VST = window.VST || {};
 
     // Kháng cự – hỗ trợ.
     // Bảng mốc: bỏ giá trần/sàn phiên sau (chỉ là giới hạn biên độ, đã nêu ở phần cấu trúc giá).
-    h += H2('Các mức kháng cự — hỗ trợ') + table(['Loại', 'Mức giá', 'Khoảng cách', 'Cơ sở'],
+    h += '<hr class="rp-rule">' + H2('Các mức kháng cự — hỗ trợ') + table(['Loại', 'Mức giá', 'Khoảng cách', 'Cơ sở'],
       r.res.filter((x) => !x.lim).map((x, k) => [{ cls: 'rp-dn', html: '<b>KC ' + (k + 1) + '</b>' }, num('<b>' + fmt(x.p, x.ma ? 3 : 2) + '</b>'), tone(x.d), x.basis])
         .concat(r.sup.filter((x) => !x.lim).map((x, k) => [{ cls: 'rp-up', html: '<b>HT ' + (k + 1) + '</b>' }, num('<b>' + fmt(x.p, x.ma ? 3 : 2) + '</b>'), tone(x.d), x.basis])), 'rp-levels');
     const near = r.res.filter((x) => x.d < 0.15);
