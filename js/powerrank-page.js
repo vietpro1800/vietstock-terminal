@@ -573,7 +573,7 @@ VST.auth.guard().then(function (ctx) {
       const rv = currentReview() || pr.review(company, row, d.result, Object.assign({}, cfg.review, { weights: KCFG[state.kind].weights }));
       const rep = VST.techReport.analyze(bars, {
         symbol: sym, name: row.name, exchange: row.exchange, index: idx, company: company, row: row, review: rv,
-        foreign: fr && fr.rows, foreignSource: fr && fr.source, cfg: cfg.report,
+        foreign: fr && fr.rows, foreignSource: fr && fr.source, brand: cfg.report.brand, cfg: cfg.report,
       });
       $('pr-report-body').innerHTML = VST.techReport.render(rep);
       $('pr-report-print').disabled = false;
