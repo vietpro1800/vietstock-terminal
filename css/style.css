@@ -2207,7 +2207,6 @@ html.pr-report-open, html.pr-report-open body { overflow: hidden; }
   .rp-banner-t { font-size: 30px; }
   .rp-title { font-size: 30px; }
   .rp-cols { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
-  .rp-cols-chart { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
   .rp-scns { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .rp-logo { width: 150px; }
 }
@@ -2226,10 +2225,9 @@ html.pr-report-open, html.pr-report-open body { overflow: hidden; }
   .rp-page { padding: 0; min-height: 10.05in; }
   .rp-page + .rp-page { border-top: 0; break-before: page; }
   .rp-cols { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); column-gap: 0.28in; }
-  .rp-cols-chart { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
   .rp-scns { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .rp-paper p { margin-bottom: 3pt; }
-  .rp-bul li { margin-bottom: 3pt; padding-left: 15pt; }
+  .rp-bul li { margin-bottom: 2pt; padding-left: 15pt; }
   .rp-bul li::before { font-size: 8pt; }
   .rp-banner { min-height: 0; padding: 9pt 16pt 9pt 20pt; }
   .rp-banner-t { font-size: 18pt; }
@@ -2237,15 +2235,15 @@ html.pr-report-open, html.pr-report-open body { overflow: hidden; }
   .rp-banner-s b { font-size: 11pt; }
   .rp-logo { width: 1.25in; }
   .rp-banner-r i { font-size: 12pt; }
-  .rp-title { margin: 8pt 0 3pt; padding-bottom: 6pt; font-size: 19pt; }
-  .rp-h { margin: 8pt 0 3pt; font-size: 10.5pt; }
+  .rp-title { margin: 7pt 0 2pt; padding-bottom: 5pt; font-size: 19pt; }
+  .rp-h { margin: 7pt 0 3pt; font-size: 10.5pt; }
   .rp-cols > div:last-child > .rp-h:first-child { font-size: 10.5pt; }
   .rp-table { font-size: 8.6pt; margin-bottom: 5pt; }
   .rp-table th { padding: 3pt 4pt; }
-  .rp-table td { padding: 2.4pt 4pt; }
-  .rp-strategy td { padding: 6pt 5pt; }
+  .rp-table td { padding: 2.1pt 4pt; }
+  .rp-strategy td { padding: 4.5pt 5pt; }
   .rp-strategy .rp-tag { font-size: 11pt; width: 44pt; }
-  .rp-tk-sym { font-size: 40pt; padding: 8pt 4pt; }
+  .rp-tk-sym { font-size: 38pt; padding: 6pt 4pt; }
   .rp-tk-rec { font-size: 14pt; }
   .rp-tk-up { font-size: 17pt; }
   .rp-tk-r span { font-size: 11pt; }
