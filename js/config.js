@@ -274,6 +274,16 @@ VST.config = {
       maxLevels: 6,           // tối đa số mốc kháng cự / hỗ trợ mỗi phía
       swing: 5,               // đỉnh/đáy: cao/thấp nhất trong ±5 phiên
       chartBars: 200,         // số nến trên biểu đồ báo cáo
+      // Nhận diện thương hiệu trên báo cáo (dải tiêu đề, đầu/chân trang). Đổi hoặc bỏ logo chỉ cần sửa ở đây.
+      brand: {
+        logo: 'img/report-logo.png',   // logo chữ trắng, nền trong suốt (đặt trên dải tiêu đề màu)
+        name: 'VPBankS',               // tên ở chân trang
+        unit: 'Market Strategy',       // đơn vị, hiện cạnh logo và ở chân trang
+        title: 'BÁO CÁO PHÂN TÍCH KỸ THUẬT',
+        tagline: 'Stock to Watch',
+        // Câu ghi chú bắt buộc: báo cáo do công cụ tự tạo, không phải báo cáo chính thức đã kiểm duyệt.
+        notice: 'Báo cáo tạo tự động từ công cụ nội bộ, chưa qua kiểm duyệt của bộ phận phân tích.',
+      },
       foreignSessions: 10,    // số phiên khối ngoại tổng hợp
       // Nguồn khối ngoại (VST.ForeignSource): kho dữ liệu mở vnstock-js trên GitHub, dự phòng API VNDirect.
       foreign: {

@@ -98,7 +98,10 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     `js/tech-report.js` — báo cáo phân tích kỹ thuật chi tiết thuần (`VST.techReport.analyze(bars, opts)` tính MA/RSI/ATR,
     hiệu suất, cấu trúc đỉnh/đáy, kháng cự–hỗ trợ, kế hoạch giao dịch, 3 kịch bản + xác suất theo luật, P/B phân vị 1 năm,
     khối ngoại nếu có; `render(r)` → HTML kiểu bản tin chiến lược: dải tiêu đề, câu tiêu đề chính, 2 cột chữ/bảng, ô mã + khuyến nghị,
-    bảng chỉ báo MUA/BÁN, biểu đồ nến + khối ngoại SVG, 3 thẻ kịch bản; 3 `.rp-page` = 3 trang A4 khi in; màu `--rp-*`). Nút "Đánh giá chi tiết" trong khung đánh
+    bảng chỉ báo MUA/BÁN, biểu đồ nến kiểu TradingView + Fibonacci và khối ngoại SVG, 3 thẻ kịch bản; 3 `.rp-page` = 3 trang Letter khi in,
+    đầu/chân trang gradient mỗi trang). Định dạng theo file Word mẫu bản tin chiến lược: phông `--rp-font` (SVN-Gilroy nếu máy đã cài, không thì
+    Be Vietnam Pro qua Google Fonts), màu `--rp-*` (navy #1D4289, xanh lá #00B74F, bảng kẻ ngang #D9D9D9). Logo, tên, đơn vị, câu ghi chú
+    "tạo tự động" ở `VST.config.powerrank.report.brand` (logo `img/report-logo.png`). Nút "Đánh giá chi tiết" trong khung đánh
     giá tải nến ngày của mã + VN-Index (`VST.config.powerrank.report`), mở lớp phủ `#pr-report`; "Xuất PDF" = in trình duyệt
     (CSS `@media print` khổ A4, chỉ in báo cáo). Kiểm thử: `node tests/tech-report.test.js`.
   - `js/backtest.js` — công cụ backtest thuần (không DOM, không mạng), chạy được cả trong Node.

@@ -283,7 +283,7 @@ window.VST = window.VST || {};
       perf: perf, win: win, lastHighs: lastHighs, lastLows: lastLows, lowerHighs: lowerHighs, higherHighs: higherHighs, higherLow: higherLow,
       lim: lim, band: band, res: res, sup: sup, kc1: kc1, supP: supP, state: state, stance: stance, plan: plan, idx: idx,
       scenarios: scenarios, pbStat: pbStat, foreign: foreign,
-      row: opts.row || null, review: opts.review || null, company: co || null,
+      row: opts.row || null, review: opts.review || null, company: co || null, brand: opts.brand || null,
       chart: { bars: bars.slice(-cfg.chartBars), ma20: ma20a.slice(-cfg.chartBars), ma50: ma50a.slice(-cfg.chartBars), ma200: ma200a.slice(-cfg.chartBars) },
     };
   }
@@ -409,48 +409,54 @@ window.VST = window.VST || {};
 
   // ---------- Biểu đồ SVG ----------
 
+  // Biểu đồ nến kiểu TradingView (nền trắng, trục giá bên phải, KL mờ phía dưới, MA20/50/200, các mức Fibonacci của
+  // nhịp lớn nhất trong khung, nhãn giá hiện tại).
   function chartSvg(r) {
-    const W = 800, Hh = 300, padR = 58, padT = 10, priceH = 215, volTop = 232, volH = 52;
+    const W = 800, Hh = 330, padR = 62, padT = 26, priceH = 228, volTop = 210, volH = 70, axisY = Hh - 4;
     const bars = r.chart.bars;
     const n = bars.length;
-    let hi = -Infinity, lo = Infinity, vmax = 0;
-    bars.forEach((b) => { hi = Math.max(hi, b.high); lo = Math.min(lo, b.low); vmax = Math.max(vmax, b.volume || 0); });
+    let hi = -Infinity, lo = Infinity, vmax = 0, hiI = 0, loI = 0;
+    bars.forEach((b, i) => {
+      if (b.high > hi) { hi = b.high; hiI = i; }
+      if (b.low < lo) { lo = b.low; loI = i; }
+      vmax = Math.max(vmax, b.volume || 0);
+    });
+    const fibHi = hi, fibLo = lo;
     [r.chart.ma20, r.chart.ma50, r.chart.ma200].forEach((a) => a.forEach((v) => { if (v != null) { hi = Math.max(hi, v); lo = Math.min(lo, v); } }));
-    const pad = (hi - lo) * 0.05;
+    const pad = (hi - lo) * 0.06;
     hi += pad; lo -= pad;
     const cw = (W - padR) / n;
     const y = (p) => padT + ((hi - p) / (hi - lo)) * priceH;
     const x = (i) => i * cw + cw / 2;
     let g = '';
-    // Lưới + nhãn giá.
-    for (let k = 0; k <= 4; k++) {
-      const p = lo + ((hi - lo) * k) / 4, yy = y(p);
+    // Lưới + trục giá.
+    for (let k = 0; k <= 5; k++) {
+      const p = lo + ((hi - lo) * k) / 5, yy = y(p);
       g += '<line class="rp-grid" x1="0" x2="' + (W - padR) + '" y1="' + yy.toFixed(1) + '" y2="' + yy.toFixed(1) + '"/>' +
-        '<text class="rp-axis" x="' + (W - padR + 4) + '" y="' + (yy + 3).toFixed(1) + '">' + fmt(p) + '</text>';
+        '<text class="rp-axis" x="' + (W - 4) + '" y="' + (yy + 3).toFixed(1) + '" text-anchor="end">' + fmt(p) + '</text>';
     }
-    // Mốc KC/HT: đường đứt nét; nhãn được dàn ra để không đè nhau (cách nhau tối thiểu 11px).
-    const lv = r.res.slice(0, 3).concat(r.sup.slice(0, 3)).filter((l) => l.p <= hi && l.p >= lo)
-      .map((l) => ({ l: l, y: y(l.p), cls: l.name.indexOf('KC') === 0 ? 'rp-lv-r' : 'rp-lv-s' }))
-      .sort((a, z) => a.y - z.y);
-    let lastY = -Infinity;
-    lv.forEach(function (o) {
-      const yy = o.y.toFixed(1);
-      const ty = Math.max(o.y - 2, lastY + 11);
-      lastY = ty;
-      g += '<line class="' + o.cls + '" x1="0" x2="' + (W - padR) + '" y1="' + yy + '" y2="' + yy + '"/>' +
-        '<text class="rp-lvl ' + o.cls + '" x="' + (W - padR - 4) + '" y="' + ty.toFixed(1) + '" text-anchor="end">' + o.l.name.replace(' ', '') + ' ' + fmt(o.l.p) + '</text>';
-    });
-    // Nến + khối lượng.
+    // Khối lượng (mờ, phía dưới).
     bars.forEach(function (b, i) {
-      const up = b.close >= b.open, cls = up ? 'rp-c-up' : 'rp-c-dn';
-      const xx = x(i), bw = Math.max(1, cw * 0.65);
+      if (!vmax) return;
+      const vh = ((b.volume || 0) / vmax) * volH, bw = Math.max(1, cw * 0.7);
+      g += '<rect class="' + (b.close >= b.open ? 'rp-v-up' : 'rp-v-dn') + '" x="' + (x(i) - bw / 2).toFixed(1) + '" y="' + (volTop + volH - vh).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + vh.toFixed(1) + '"/>';
+    });
+    // Fibonacci của nhịp lớn nhất (đỉnh ↔ đáy trong khung), vẽ từ điểm bắt đầu nhịp tới mép phải.
+    const fx = x(Math.min(hiI, loI));
+    const up = loI < hiI; // nhịp tăng: 0 ở đỉnh … 1 ở đáy (đo mức hồi), nhịp giảm: ngược lại
+    [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1].forEach(function (f) {
+      const p = up ? fibHi - (fibHi - fibLo) * f : fibLo + (fibHi - fibLo) * f;
+      const yy = y(p).toFixed(1);
+      g += '<line class="rp-fib" x1="' + fx.toFixed(1) + '" x2="' + (W - padR) + '" y1="' + yy + '" y2="' + yy + '"/>' +
+        '<text class="rp-fibt" x="' + (W - padR - 3) + '" y="' + (yy - 2) + '" text-anchor="end">' + f + ' (' + fmt(p) + ')</text>';
+    });
+    // Nến.
+    bars.forEach(function (b, i) {
+      const cls = b.close >= b.open ? 'rp-c-up' : 'rp-c-dn';
+      const xx = x(i), bw = Math.max(1, cw * 0.62);
       g += '<line class="' + cls + '" x1="' + xx.toFixed(1) + '" x2="' + xx.toFixed(1) + '" y1="' + y(b.high).toFixed(1) + '" y2="' + y(b.low).toFixed(1) + '"/>';
-      const top = y(Math.max(b.open, b.close)), h = Math.max(1, Math.abs(y(b.open) - y(b.close)));
+      const top = y(Math.max(b.open, b.close)), h = Math.max(0.8, Math.abs(y(b.open) - y(b.close)));
       g += '<rect class="' + cls + '" x="' + (xx - bw / 2).toFixed(1) + '" y="' + top.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) + '"/>';
-      if (vmax > 0) {
-        const vh = ((b.volume || 0) / vmax) * volH;
-        g += '<rect class="' + cls + ' rp-vol" x="' + (xx - bw / 2).toFixed(1) + '" y="' + (volTop + volH - vh).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + vh.toFixed(1) + '"/>';
-      }
     });
     // MA.
     [['ma20', 'rp-ma20'], ['ma50', 'rp-ma50'], ['ma200', 'rp-ma200']].forEach(function (m) {
@@ -458,13 +464,23 @@ window.VST = window.VST || {};
       r.chart[m[0]].forEach((v, i) => { if (v != null) pts.push(x(i).toFixed(1) + ',' + y(v).toFixed(1)); });
       if (pts.length > 1) g += '<polyline class="' + m[1] + '" points="' + pts.join(' ') + '"/>';
     });
-    // Nhãn thời gian.
-    for (let k = 0; k < 5; k++) {
-      const i = Math.round((k * (n - 1)) / 4);
-      g += '<text class="rp-axis" x="' + x(i).toFixed(1) + '" y="' + (Hh - 2) + '" text-anchor="middle">' + dateOf(bars[i].time, true) + '</text>';
+    // Nhãn giá hiện tại.
+    const last = bars[n - 1], yl = y(last.close);
+    g += '<line class="rp-lastl" x1="0" x2="' + (W - padR) + '" y1="' + yl.toFixed(1) + '" y2="' + yl.toFixed(1) + '"/>' +
+      '<rect class="' + (r.chg1 >= 0 ? 'rp-tag-up' : 'rp-tag-dn') + '" x="' + (W - padR + 2) + '" y="' + (yl - 8).toFixed(1) + '" width="' + (padR - 2) + '" height="16" rx="2"/>' +
+      '<text class="rp-tagt" x="' + (W - 4) + '" y="' + (yl + 3.5).toFixed(1) + '" text-anchor="end">' + fmt(last.close) + '</text>';
+    // Trục thời gian.
+    for (let k = 0; k < 6; k++) {
+      const i = Math.round((k * (n - 1)) / 5);
+      g += '<text class="rp-axis" x="' + x(i).toFixed(1) + '" y="' + axisY + '" text-anchor="middle">' + dateOf(bars[i].time, true).slice(3) + '</text>';
     }
-    const legend = '<text class="rp-axis" x="4" y="' + (padT + 10) + '">' + esc(r.symbol) + ' · nến ngày · <tspan class="rp-ma20t">MA20</tspan> · <tspan class="rp-ma50t">MA50</tspan> · <tspan class="rp-ma200t">MA200</tspan></text>';
-    return '<svg class="rp-chart" viewBox="0 0 ' + W + ' ' + Hh + '" role="img" aria-label="Biểu đồ giá ' + esc(r.symbol) + '">' + g + legend + '</svg>';
+    // Dòng tiêu đề kiểu "HPG · 1D  O… H… L… C… +x (+y%)".
+    const ch = last.close - r.prev.close;
+    const head = '<text class="rp-chead" x="4" y="14"><tspan class="rp-chsym">' + esc(r.symbol) + ' · 1D</tspan>' +
+      '  O<tspan class="rp-chv">' + fmt(last.open) + '</tspan> H<tspan class="rp-chv">' + fmt(last.high) + '</tspan> L<tspan class="rp-chv">' + fmt(last.low) + '</tspan>' +
+      ' C<tspan class="rp-chv">' + fmt(last.close) + '</tspan> <tspan class="' + (ch >= 0 ? 'rp-chup' : 'rp-chdn') + '">' + sgn(ch) + ' (' + pct(r.chg1) + ')</tspan>' +
+      '   <tspan class="rp-ma20t">MA20</tspan> <tspan class="rp-ma50t">MA50</tspan> <tspan class="rp-ma200t">MA200</tspan></text>';
+    return '<svg class="rp-chart" viewBox="0 0 ' + W + ' ' + Hh + '" role="img" aria-label="Biểu đồ giá ' + esc(r.symbol) + '">' + g + head + '</svg>';
   }
 
   // ---------- HTML ----------
@@ -486,7 +502,7 @@ window.VST = window.VST || {};
   function headline(r) {
     const base = { rebound: 'HỒI KỸ THUẬT TRONG XU HƯỚNG GIẢM', up: 'XU HƯỚNG TĂNG ĐƯỢC DUY TRÌ', pullback: 'ĐIỀU CHỈNH TRONG XU HƯỚNG TĂNG',
       down: 'ÁP LỰC GIẢM CHƯA DỨT', recover: 'VƯỢT MA200, CHỜ XÁC NHẬN', side: 'GIẰNG CO QUANH MA200' }[r.state.id] || r.state.label;
-    return r.kc1 && r.kc1.d < 0.03 && r.chg1 > 0 ? base + ' — ÁP SÁT KHÁNG CỰ ' + fmt(r.kc1.p) : base;
+    return base; // ngắn gọn như mẫu (một dòng); mốc kháng cự gần nhất nằm ở phần chiến lược và tóm tắt
   }
 
   // Biểu đồ cột mua/bán ròng khối ngoại (tỷ đồng).
@@ -507,8 +523,18 @@ window.VST = window.VST || {};
     return '<svg class="rp-fchart" viewBox="0 0 ' + W + ' ' + Hh + '" role="img" aria-label="Giao dịch khối ngoại">' + g + '</svg>';
   }
 
-  function pageHead(r, label) {
-    return '<div class="rp-runhead"><span>BÁO CÁO PTKT <i>' + esc(r.symbol) + '</i></span><span>' + esc(label) + '</span></div>';
+  function brandOf(r) {
+    return Object.assign({ logo: '', name: 'ThảoChi Stock', unit: 'Phân tích kỹ thuật', title: 'BÁO CÁO PHÂN TÍCH KỸ THUẬT', tagline: '', notice: '' }, r.brand || {});
+  }
+  // Đầu trang 2, 3: tên báo cáo + mã bên trái, số trang bên phải, đường kẻ gradient phía dưới.
+  function pageHead(r, page) {
+    const B = brandOf(r);
+    return '<div class="rp-runhead"><span>' + esc(B.title) + ' <i>' + esc(r.symbol) + '</i></span><span>' + page + '</span></div>';
+  }
+  // Chân trang mỗi trang: đường kẻ gradient + "Tên | ĐƠN VỊ" + ngày.
+  function pageFoot(r) {
+    const B = brandOf(r);
+    return '<footer class="rp-foot"><span><b>' + esc(B.name) + '</b> | ' + esc(String(B.unit).toUpperCase()) + '</span><em>' + dateOf(r.date, true) + '</em></footer>';
   }
 
   function render(r) {
@@ -519,9 +545,12 @@ window.VST = window.VST || {};
 
     // ================= TRANG 1 =================
     h += '<section class="rp-page">';
-    h += '<header class="rp-banner"><div class="rp-banner-l"><div class="rp-banner-t">BÁO CÁO PHÂN TÍCH KỸ THUẬT</div>' +
-      '<div class="rp-banner-s">' + esc(r.name || r.symbol) + ' (' + esc(r.exchange) + ': ' + S + ') · ' + dateOf(r.date, true) + '</div></div>' +
-      '<div class="rp-banner-r"><b>ThảoChi<span>Stock</span></b><i>Phân tích<br>kỹ thuật</i></div></header>';
+    const B = brandOf(r);
+    const unit = esc(B.unit).replace(' ', '<br>');
+    h += '<header class="rp-banner"><div class="rp-banner-l"><div class="rp-banner-t">' + esc(B.title) + '</div>' +
+      '<div class="rp-banner-s">' + (B.tagline ? '<b>' + esc(B.tagline) + '</b> · ' : '') + esc(r.name || r.symbol) + ' (' + esc(r.exchange) + ': ' + S + ') · ' + dateOf(r.date, true) + '</div></div>' +
+      '<div class="rp-banner-r">' + (B.logo ? '<img class="rp-logo" src="' + esc(B.logo) + '" alt="' + esc(B.name) + '">' : '<b>' + esc(B.name) + '</b>') +
+      '<i>' + unit + '</i></div></header>';
     h += '<h1 class="rp-title">' + esc(headline(r)) + '</h1>';
 
     // Chiến lược + ô mã.
@@ -538,7 +567,12 @@ window.VST = window.VST || {};
       '<span>Mục tiêu ' + fmt(p.t1) + '</span></div></div></div></div>';
 
     // Tóm tắt + khuyến nghị.
-    const sum = summaryParagraphs(r).map((t) => esc(t).replace(/^(Mặt tích cực cần ghi nhận:|Hàm ý hành động:|Nền cơ bản là điểm trừ:|Tuy nhiên)/, '<b>$1</b>'));
+    // Trang 1 giữ ý chính (nhịp hiện tại, bản chất xu hướng, hàm ý hành động); ý "giới hạn" và "điểm tích cực/trừ" sang trang 2.
+    const bold = (t) => esc(t).replace(/^(Mặt tích cực cần ghi nhận:|Hàm ý hành động:|Nền cơ bản là điểm trừ:|Nền cơ bản hỗ trợ:|Tuy nhiên)/, '<b>$1</b>');
+    const all = summaryParagraphs(r);
+    const isMore = (t) => /^(Tuy nhiên|Mặt tích cực|Nền cơ bản)/.test(t);
+    const sum = all.filter((t) => !isMore(t)).map(bold);
+    const more = all.filter(isMore).map(bold);
     h += '<div class="rp-cols"><div>' + H2('Tóm tắt xu hướng kỹ thuật') + bullets(sum) + '</div><div>' + H2('Khuyến nghị') +
       table(null, [
         ['Quan điểm', num('<b class="rp-' + r.stance.cls + '">' + rec + '</b>')],
@@ -567,19 +601,17 @@ window.VST = window.VST || {};
         ['SMA200', num(fmt(r.ma200)), r.ma200 ? act(r.close >= r.ma200) : '–'],
       ].map((row) => row), 'rp-ind') +
       '<p class="rp-src">ATR14 ' + fmt(r.atr) + ' (' + apct(r.atr / r.close) + ' thị giá) · KL phiên ' + fmt(r.bar.volume / 1e6, 2) + ' triệu cp = ' + fmt(r.volRatio) + '× BQ20</p></div></div>';
-    h += '</section>';
+    h += pageFoot(r) + '</section>';
 
     // ================= TRANG 2 =================
-    h += '<section class="rp-page">' + pageHead(r, dateOf(r.date, true));
+    h += '<section class="rp-page">' + pageHead(r, 2);
     // Vị thế xu hướng (chữ) + hiệu suất / so sánh (bảng).
     const b = r.bar;
-    const pos = [];
+    const pos = more.slice();
     pos.push('<b>Nến phiên cuối:</b> mở ' + fmt(b.open) + ' — cao ' + fmt(b.high) + ' — thấp ' + fmt(b.low) + ' — đóng ' + fmt(b.close) + '. ' +
       (r.candlePos >= 0.8 ? 'Đóng cửa sát đỉnh nến, bên mua giữ thế chủ động.' : r.candlePos <= 0.2 ? 'Đóng cửa sát đáy nến, bên bán chiếm ưu thế.' : 'Đóng cửa giữa thân nến, hai bên giằng co.') +
       ' Biên độ nến bằng ' + fmt((b.high - b.low) / r.atr, 1) + ' lần ATR14.');
-    [['MA20', r.ma20, 'xu hướng ngắn hạn'], ['MA50', r.ma50, 'hỗ trợ/kháng cự động'], ['MA200', r.ma200, 'xu hướng dài hạn']].forEach(function (m) {
-      if (m[1]) pos.push('<b>' + m[0] + ' ' + fmt(m[1], 3) + ':</b> giá ' + (r.close >= m[1] ? 'nằm trên' : 'nằm dưới') + ' ' + apct(r.close / m[1] - 1) + ' — ' + m[2] + ' ' + (r.close >= m[1] ? 'ủng hộ' : 'chưa ủng hộ') + '.');
-    });
+    // (Vị thế so với MA20/50/200 đã có trong bảng chỉ báo trang 1.)
     if (r.lastLows.length === 2) pos.push('<b>Đáy ' + (r.higherLow ? 'sau cao hơn' : 'sau thấp hơn') + ' đáy trước:</b> ' + fmt(r.lastLows[0].p) + ' (' + dateOf(r.lastLows[0].t) + ') → ' + fmt(r.lastLows[1].p) + ' (' + dateOf(r.lastLows[1].t) + ').');
     if (r.lastHighs.length >= 2) pos.push('<b>Chuỗi đỉnh ' + (r.lowerHighs ? 'thấp dần' : r.higherHighs ? 'cao dần' : 'đan xen') + ':</b> ' + r.lastHighs.map((x) => fmt(x.p)).join(' → ') + '.');
     pos.push('<b>Vị trí trong nền giá:</b> ' + fmt(r.win[10].pos * 100, 0) + '% nền 10 phiên, ' + fmt(r.win[20].pos * 100, 0) + '% nền 20 phiên' + (r.win[250].full ? ', ' + fmt(r.win[250].pos * 100, 0) + '% nền 250 phiên' : '') + '.');
@@ -602,9 +634,10 @@ window.VST = window.VST || {};
       '</div><div>' + side + '</div></div>';
 
     // Kháng cự – hỗ trợ.
+    // Bảng mốc: bỏ giá trần/sàn phiên sau (chỉ là giới hạn biên độ, đã nêu ở phần cấu trúc giá).
     h += H2('Các mức kháng cự — hỗ trợ') + table(['Loại', 'Mức giá', 'Khoảng cách', 'Cơ sở'],
-      r.res.map((x) => [{ cls: 'rp-dn', html: '<b>' + x.name + '</b>' }, num('<b>' + fmt(x.p, x.ma ? 3 : 2) + '</b>'), tone(x.d), x.basis])
-        .concat(r.sup.map((x) => [{ cls: 'rp-up', html: '<b>' + x.name + '</b>' }, num('<b>' + fmt(x.p, x.ma ? 3 : 2) + '</b>'), tone(x.d), x.basis])), 'rp-levels');
+      r.res.filter((x) => !x.lim).map((x, k) => [{ cls: 'rp-dn', html: '<b>KC ' + (k + 1) + '</b>' }, num('<b>' + fmt(x.p, x.ma ? 3 : 2) + '</b>'), tone(x.d), x.basis])
+        .concat(r.sup.filter((x) => !x.lim).map((x, k) => [{ cls: 'rp-up', html: '<b>HT ' + (k + 1) + '</b>' }, num('<b>' + fmt(x.p, x.ma ? 3 : 2) + '</b>'), tone(x.d), x.basis])), 'rp-levels');
     const near = r.res.filter((x) => x.d < 0.15);
     const lv = [];
     if (near.length >= 3) lv.push('phía trên ' + fmt(near[0].p) + ' có ' + near.length + ' mốc kháng cự trong biên độ ' + fmt(near[near.length - 1].d * 100, 1) + '% — đường đi lên bị chặn nhiều lớp');
@@ -630,10 +663,10 @@ window.VST = window.VST || {};
       fside = H2('Giao dịch NĐTNN') + '<p class="rp-muted">Chưa có dữ liệu khối ngoại.</p>';
     }
     h += '<div class="rp-cols"><div>' + H2('Dòng tiền') + bullets(flow) + '</div><div>' + fside + '</div></div>';
-    h += '</section>';
+    h += pageFoot(r) + '</section>';
 
     // ================= TRANG 3 =================
-    h += '<section class="rp-page">' + pageHead(r, dateOf(r.date, true));
+    h += '<section class="rp-page">' + pageHead(r, 3);
     // Nền cơ bản.
     const fr = [];
     if (fi.ni != null) fr.push(['LNST ' + fi.qLabel, num(fmt(fi.ni / 1e9, 0) + ' tỷ'), fi.niYoY != null ? tone(fi.niYoY, 0) : '–']);
@@ -672,9 +705,9 @@ window.VST = window.VST || {};
       table(['Mốc theo dõi', 'Ý nghĩa và hành động'], watch, 'rp-watch');
     h += '<p class="rp-disc"><b>KHUYẾN CÁO.</b> Báo cáo được tạo tự động từ dữ liệu giá (VNDirect), số liệu tài chính người dùng nạp (FiinPro) và dữ liệu khối ngoại (kho dữ liệu mở vnstock-js hoặc VNDirect, nếu lấy được) theo luật cố định, ' +
       'phục vụ mục đích tham khảo. Các mức giá, xác suất kịch bản là ước lượng theo luật, không cấu thành khuyến nghị mua/bán. ' +
-      'Giá lịch sử chưa điều chỉnh cổ tức bằng cổ phiếu/chia tách nên MA dài hạn có thể lệch với mã vừa có sự kiện quyền. Nhà đầu tư chịu trách nhiệm với quyết định của mình.</p>';
-    h += '<footer class="rp-foot"><b>ThảoChi<span>Stock</span></b> | PHÂN TÍCH KỸ THUẬT<em>' + dateOf(r.date, true) + '</em></footer>';
-    h += '</section>';
+      'Giá lịch sử chưa điều chỉnh cổ tức bằng cổ phiếu/chia tách nên MA dài hạn có thể lệch với mã vừa có sự kiện quyền. Nhà đầu tư chịu trách nhiệm với quyết định của mình.' +
+      (B.notice ? ' <b>' + esc(B.notice) + '</b>' : '') + '</p>';
+    h += pageFoot(r) + '</section>';
     return '<article class="rp-paper">' + h + '</article>';
   }
 
