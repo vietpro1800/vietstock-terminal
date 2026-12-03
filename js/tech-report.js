@@ -266,11 +266,16 @@ window.VST = window.VST || {};
       const buys = f.filter((x) => x.net > 0).length;
       const top = f.slice().sort((a, z) => Math.abs(z.net) - Math.abs(a.net))[0];
       const last3 = f.slice(-3).reduce((s, x) => s + (x.net || 0), 0);
-      foreign = { n: f.length, sum: sum, buys: buys, top: top, last3: last3, from: f[0].time, to: f[f.length - 1].time,
+      foreign = { rows: f, n: f.length, sum: sum, buys: buys, top: top, last3: last3, from: f[0].time, to: f[f.length - 1].time,
         source: opts.foreignSource || '', stale: f[f.length - 1].time < b.time - 5 * 86400 };
     }
 
     return {
+      ind: (function () {
+        const m = I.macd(C), d = I.dmi(H, L, C, 14);
+        return { sma5: last(I.sma(C, 5)), sma100: n >= 100 ? last(I.sma(C, 100)) : null,
+          macd: m.macd[n - 1], macdSig: m.signal[n - 1], adx: d.adx[n - 1], pdi: d.plus[n - 1], mdi: d.minus[n - 1] };
+      })(),
       symbol: opts.symbol, name: opts.name || '', exchange: opts.exchange || '', date: b.time,
       bar: b, prev: pb, close: close, chg1: chg1, streak: streak, streakStart: bars[streakStart],
       ma20: ma20, ma50: ma50, ma200: ma200, rsi: rsi, rsiZone: rsiZone, atr: atr,
@@ -405,7 +410,7 @@ window.VST = window.VST || {};
   // ---------- Biểu đồ SVG ----------
 
   function chartSvg(r) {
-    const W = 800, Hh = 330, padR = 58, padT = 10, priceH = 240, volTop = 258, volH = 62;
+    const W = 800, Hh = 300, padR = 58, padT = 10, priceH = 215, volTop = 232, volH = 52;
     const bars = r.chart.bars;
     const n = bars.length;
     let hi = -Infinity, lo = Infinity, vmax = 0;
@@ -463,167 +468,213 @@ window.VST = window.VST || {};
   }
 
   // ---------- HTML ----------
+  // Bố cục kiểu bản tin chiến lược: dải tiêu đề màu, câu tiêu đề chính, 2 cột (chữ bên trái, bảng số liệu bên phải),
+  // ô mã cổ phiếu cỡ lớn + bảng khuyến nghị, bảng chỉ báo kỹ thuật có hành động MUA/BÁN, biểu đồ khối ngoại.
+  // In ra PDF: 3 trang A4 (class rp-page ngắt trang khi in).
 
   function table(head, rows, cls) {
-    return '<table class="rp-table' + (cls ? ' ' + cls : '') + '"><thead><tr>' + head.map((h) => '<th>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' +
-      rows.map((r) => '<tr>' + r.map((c) => '<td' + (c && c.cls ? ' class="' + c.cls + '"' : '') + '>' + (c && c.html != null ? c.html : esc(c)) + '</td>').join('') + '</tr>').join('') +
+    return '<table class="rp-table' + (cls ? ' ' + cls : '') + '">' + (head ? '<thead><tr>' + head.map((h) => '<th>' + esc(h) + '</th>').join('') + '</tr></thead>' : '') + '<tbody>' +
+      rows.map((r) => '<tr' + (r.rowCls ? ' class="' + r.rowCls + '"' : '') + '>' + r.map((c) => '<td' + (c && c.cls ? ' class="' + c.cls + '"' : '') + '>' + (c && c.html != null ? c.html : esc(c)) + '</td>').join('') + '</tr>').join('') +
       '</tbody></table>';
   }
-  const tone = (v) => ({ cls: v > 0 ? 'rp-up' : v < 0 ? 'rp-dn' : '', html: '<b>' + pct(v) + '</b>' });
+  const tone = (v, d) => ({ cls: 'num ' + (v > 0 ? 'rp-up' : v < 0 ? 'rp-dn' : ''), html: pct(v, d) });
+  const num = (html, cls) => ({ cls: 'num' + (cls ? ' ' + cls : ''), html: html });
+  const act = (buy) => ({ cls: 'num rp-act ' + (buy ? 'rp-up' : 'rp-dn'), html: buy ? 'MUA' : 'BÁN' });
+  const H2 = (t) => '<h2 class="rp-h">' + esc(t) + '</h2>';
+  const bullets = (items) => '<ul class="rp-bul">' + items.map((t) => '<li>' + t + '</li>').join('') + '</ul>';
+
+  function headline(r) {
+    const base = { rebound: 'HỒI KỸ THUẬT TRONG XU HƯỚNG GIẢM', up: 'XU HƯỚNG TĂNG ĐƯỢC DUY TRÌ', pullback: 'ĐIỀU CHỈNH TRONG XU HƯỚNG TĂNG',
+      down: 'ÁP LỰC GIẢM CHƯA DỨT', recover: 'VƯỢT MA200, CHỜ XÁC NHẬN', side: 'GIẰNG CO QUANH MA200' }[r.state.id] || r.state.label;
+    return r.kc1 && r.kc1.d < 0.03 && r.chg1 > 0 ? base + ' — ÁP SÁT KHÁNG CỰ ' + fmt(r.kc1.p) : base;
+  }
+
+  // Biểu đồ cột mua/bán ròng khối ngoại (tỷ đồng).
+  function foreignSvg(f) {
+    const rows = f.rows, W = 360, Hh = 170, top = 18, bot = 26, n = rows.length;
+    const vals = rows.map((x) => x.net / 1e9);
+    const mx = Math.max(1e-9, Math.max.apply(null, vals.map(Math.abs)));
+    const zero = top + (Hh - top - bot) / 2, scale = (Hh - top - bot) / 2 / mx;
+    const bw = (W - 10) / n;
+    let g = '<line class="rp-f-axis" x1="0" x2="' + W + '" y1="' + zero + '" y2="' + zero + '"/>';
+    rows.forEach(function (x, i) {
+      const v = vals[i], h = Math.abs(v) * scale, xx = 5 + i * bw + bw * 0.18, w = bw * 0.64;
+      const y = v >= 0 ? zero - h : zero;
+      g += '<rect class="' + (v >= 0 ? 'rp-f-up' : 'rp-f-dn') + '" x="' + xx.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + Math.max(0.5, h).toFixed(1) + '"/>';
+      g += '<text class="rp-f-val" x="' + (xx + w / 2).toFixed(1) + '" y="' + (v >= 0 ? y - 3 : y + h + 9).toFixed(1) + '" text-anchor="middle">' + fmt(v, Math.abs(v) < 10 ? 1 : 0) + '</text>';
+      g += '<text class="rp-f-lbl" x="' + (xx + w / 2).toFixed(1) + '" y="' + (Hh - 6) + '" text-anchor="middle">' + dateOf(x.time) + '</text>';
+    });
+    return '<svg class="rp-fchart" viewBox="0 0 ' + W + ' ' + Hh + '" role="img" aria-label="Giao dịch khối ngoại">' + g + '</svg>';
+  }
+
+  function pageHead(r, label) {
+    return '<div class="rp-runhead"><span>BÁO CÁO PTKT <i>' + esc(r.symbol) + '</i></span><span>' + esc(label) + '</span></div>';
+  }
 
   function render(r) {
-    const p = r.plan;
-    const S = esc(r.symbol);
-    const kc1 = r.kc1;
-    const fi = fundamentalsInfo(r);
+    const p = r.plan, S = esc(r.symbol), kc1 = r.kc1, fi = fundamentalsInfo(r), I = r.ind || {};
+    const rec = r.stance.cls === 'pos' ? 'TÍCH CỰC' : r.stance.cls === 'neg' ? 'ĐỨNG NGOÀI' : 'THEO DÕI';
+    const upside = p.t1 / r.close - 1;
     let h = '';
-    // Đầu trang.
-    h += '<header class="rp-head"><div class="rp-brand">ThảoChi<span>Stock</span> · Phân tích kỹ thuật</div>' +
-      '<h1>BÁO CÁO PHÂN TÍCH KỸ THUẬT — ' + S + '</h1>' +
-      '<p class="rp-sub"><b>' + esc(r.name || r.symbol) + ' (' + esc(r.exchange) + ': ' + S + ')</b> — Đơn vị giá: nghìn đồng/cổ phiếu</p>' +
-      '<p class="rp-date">Dữ liệu cập nhật đến phiên ' + dateOf(r.date, true) + '</p></header>';
-    h += '<figure class="rp-fig">' + chartSvg(r) + '</figure>';
-    // Ô chỉ số.
-    h += '<div class="rp-kpis">' +
-      '<div><span>GIÁ ' + dateOf(r.date) + '</span><b>' + fmt(r.close) + '</b><small class="' + (r.chg1 >= 0 ? 'rp-up' : 'rp-dn') + '">' + pct(r.chg1) + ' phiên</small></div>' +
-      '<div><span>TRẠNG THÁI</span><b class="rp-state-' + r.state.id + '">' + esc(r.state.label) + '</b><small>' + esc(r.state.sub) + '</small></div>' +
-      '<div><span>RSI (14)</span><b>' + fmt(r.rsi, 1) + '</b><small>' + esc(r.rsiZone) + '</small></div>' +
-      '<div><span>KLGD PHIÊN</span><b>' + fmt(r.bar.volume / 1e6, 2) + ' tr</b><small>' + (r.volRatio ? fmt(r.volRatio) + '× BQ 20 phiên' : '') + '</small></div></div>';
-    // Quan điểm.
-    h += '<section class="rp-view rp-' + r.stance.cls + '"><h3>QUAN ĐIỂM KỸ THUẬT: ' + esc(r.stance.label) + '</h3>' +
-      '<p><b>Vùng mua lùi ưu tiên:</b> ' + fmt(p.buyLo) + ' – ' + fmt(p.buyHi) +
-      (p.breakout ? ' &nbsp;|&nbsp; <b>Mua phá vỡ:</b> đóng cửa &gt; ' + fmt(p.breakout) + ' kèm KL ≥ ' + fmt(p.volReq / 1e6, 1) + ' triệu cp' : '') + '</p>' +
-      '<p><b>Cắt lỗ chặt:</b> ' + fmt(p.stop) + ' &nbsp;|&nbsp; <b>Mục tiêu:</b> ' + fmt(p.t1) + ' → ' + fmt(p.t2) +
-      (p.pivot ? ' &nbsp;|&nbsp; <b>Mốc ' + (r.close < p.pivot.p ? 'đổi' : 'giữ') + ' xu hướng:</b> ' + p.pivot.label + ' = ' + fmt(p.pivot.p, 3) : '') + '</p></section>';
 
-    // I.
-    h += '<h2>I. TÓM TẮT XU HƯỚNG KỸ THUẬT</h2>' + summaryParagraphs(r).map((t) => '<p>' + esc(t).replace(/^(Mặt tích cực cần ghi nhận:|Hàm ý hành động:|Nền cơ bản là điểm trừ:)/, '<b>$1</b>') + '</p>').join('');
+    // ================= TRANG 1 =================
+    h += '<section class="rp-page">';
+    h += '<header class="rp-banner"><div class="rp-banner-l"><div class="rp-banner-t">BÁO CÁO PHÂN TÍCH KỸ THUẬT</div>' +
+      '<div class="rp-banner-s">' + esc(r.name || r.symbol) + ' (' + esc(r.exchange) + ': ' + S + ') · ' + dateOf(r.date, true) + '</div></div>' +
+      '<div class="rp-banner-r"><b>ThảoChi<span>Stock</span></b><i>Phân tích<br>kỹ thuật</i></div></header>';
+    h += '<h1 class="rp-title">' + esc(headline(r)) + '</h1>';
 
-    // II.
-    h += '<h2 class="rp-break">II. VỊ THẾ XU HƯỚNG</h2><h4>2.1 So với các đường trung bình động</h4>';
-    const maRow = (name, v, txtUp, txtDn) => [name, { html: '<b>' + fmt(v, 3) + '</b>' }, v ? tone(r.close / v - 1) : '–', v ? (r.close >= v ? txtUp : txtDn) : 'Chưa đủ dữ liệu'];
-    h += table(['Chỉ báo', 'Giá trị', 'Vị thế của giá', 'Diễn giải'], [
-      maRow('MA20', r.ma20, 'Đã lấy lại — xu hướng ngắn hạn hồi phục', 'Nằm dưới — áp lực ngắn hạn còn'),
-      maRow('MA50', r.ma50, 'Đã lấy lại — là hỗ trợ động gần nhất', 'Chưa lấy lại — đang là kháng cự động'),
-      maRow('MA200', r.ma200, 'Trên MA200 — xu hướng dài hạn tăng', 'Chưa chạm — xu hướng dài hạn vẫn giảm'),
-      ['RSI14', { html: '<b>' + fmt(r.rsi, 1) + '</b>' }, { cls: r.rsi >= 60 ? 'rp-warn' : r.rsi <= 40 ? 'rp-dn' : '', html: '<b>' + esc(r.rsiZone) + '</b>' },
-        r.rsi >= 60 ? 'Dư địa động lượng còn hẹp' : r.rsi <= 30 ? 'Quá bán — có thể xuất hiện nhịp hồi' : 'Động lượng trung tính'],
-      ['ATR14', { html: '<b>' + fmt(r.atr, 4) + '</b>' }, apct(r.atr / r.close) + ' thị giá', 'Một phiên biến động bình thường ≈ ' + fmt(r.atr)],
-    ]);
-    h += '<h4>2.2 Hiệu suất theo khung thời gian</h4>';
-    const notes = {
-      1: r.streak >= 2 ? 'Phiên thứ ' + r.streak + ' ' + (r.chg1 > 0 ? 'tăng' : 'giảm') + ' liên tiếp' : '',
-      20: r.idx && r.idx.chg20 != null && r.perf[2].v != null ? (r.perf[2].v >= r.idx.chg20 ? 'Vượt trội' : 'Kém') + ' VN-Index ' + fmt(Math.abs(r.perf[2].v - r.idx.chg20) * 100) + ' điểm phần trăm' : '',
-      252: r.perf[4].v != null ? 'Xu hướng năm: ' + (r.perf[4].v >= 0 ? 'tăng' : 'giảm') : '',
-    };
-    h += table(['Khung', 'Thay đổi', 'Ghi chú'], r.perf.map((x) => [x.k + ' phiên', x.v == null ? '–' : tone(x.v), notes[x.k] || '']));
+    // Chiến lược + ô mã.
+    h += '<div class="rp-cols"><div>' + H2('Chiến lược hành động') +
+      table(null, [
+        [{ cls: 'rp-tag rp-up', html: 'MUA' }, { html: 'Ưu tiên mua khi giá lùi về vùng <b>' + fmt(p.buyLo) + ' – ' + fmt(p.buyHi) + '</b>' +
+          (p.breakout ? '; hoặc mua phá vỡ khi đóng cửa trên <b>' + fmt(p.breakout) + '</b> kèm khối lượng ≥ ' + fmt(p.volReq / 1e6, 1) + ' triệu cp.' : '.') }],
+        [{ cls: 'rp-tag rp-dn', html: 'BÁN' }, { html: 'Chốt lời từng phần quanh <b>' + fmt(p.t1) + ' – ' + fmt(p.t2) + '</b>; cắt lỗ nếu đóng cửa dưới <b>' + fmt(p.stop) + '</b>' +
+          (p.pivot && r.close < p.pivot.p ? '. Xu hướng lớn chỉ đổi chiều khi vượt ' + p.pivot.label + ' (' + fmt(p.pivot.p) + ').' : '.') }],
+      ], 'rp-strategy') +
+      '</div><div>' + H2('Điểm nhấn') +
+      '<div class="rp-ticker"><div class="rp-tk-sym">' + S + '</div><div class="rp-tk-r"><b class="rp-tk-rec rp-' + r.stance.cls + '">' + rec + '</b>' +
+      '<b class="rp-tk-up ' + (upside >= 0 ? 'rp-up' : 'rp-dn') + '">' + (upside >= 0 ? '↑ ' : '↓ ') + apct(upside) + '</b>' +
+      '<span>Mục tiêu ' + fmt(p.t1) + '</span></div></div></div></div>';
 
-    h += '<h4>2.3 Cấu trúc giá</h4><ul class="rp-list">';
+    // Tóm tắt + khuyến nghị.
+    const sum = summaryParagraphs(r).map((t) => esc(t).replace(/^(Mặt tích cực cần ghi nhận:|Hàm ý hành động:|Nền cơ bản là điểm trừ:|Tuy nhiên)/, '<b>$1</b>'));
+    h += '<div class="rp-cols"><div>' + H2('Tóm tắt xu hướng kỹ thuật') + bullets(sum) + '</div><div>' + H2('Khuyến nghị') +
+      table(null, [
+        ['Quan điểm', num('<b class="rp-' + r.stance.cls + '">' + rec + '</b>')],
+        ['Giá hiện tại', num('<b>' + fmt(r.close) + '</b> <small class="' + (r.chg1 >= 0 ? 'rp-up' : 'rp-dn') + '">' + pct(r.chg1) + '</small>')],
+        ['Trạng thái', num('<b class="rp-state-' + r.state.id + '">' + esc(r.state.label) + '</b>')],
+        ['Giá mục tiêu', num('<b>' + fmt(p.t1) + ' → ' + fmt(p.t2) + '</b>')],
+        ['Tiềm năng tăng giá', tone(upside)],
+        ['Vùng giải ngân', num(fmt(p.buyLo) + ' – ' + fmt(p.buyHi))],
+        [{ cls: 'rp-dn', html: 'Ngưỡng cắt lỗ' }, num('&lt;' + fmt(p.stop), 'rp-dn')],
+        ['Tỷ lệ R mua lùi', num(p.rrPull != null ? fmt(Math.max(0, p.rrPull)) + 'R' : '–')],
+        p.pivot ? ['Mốc ' + (r.close < p.pivot.p ? 'đổi' : 'giữ') + ' xu hướng', num(p.pivot.label + ' ' + fmt(p.pivot.p))] : ['', ''],
+      ], 'rp-kv') + '</div></div>';
+
+    // Biểu đồ + chỉ báo.
+    const trendRow = (lbl, v) => ({ html: v ? (r.close >= v ? '<b class="rp-up">MUA</b>' : '<b class="rp-dn">BÁN</b>') : '–', cls: 'num rp-act' });
+    h += '<div class="rp-cols rp-cols-chart"><div>' + H2('Đồ thị kỹ thuật ' + r.symbol) + chartSvg(r) + '</div><div>' + H2('Chỉ báo kỹ thuật') +
+      table(['', 'Ngày', 'Tuần', 'Tháng'], [['Xu hướng', trendRow('d', r.ma20), trendRow('w', r.ma50), trendRow('m', r.ma200)]], 'rp-ind rp-trend') +
+      table(['Chỉ báo', 'Giá trị', 'Hành động'], [
+        ['RSI (14)', num(fmt(r.rsi, 2)), act(r.rsi <= 30 || (r.rsi > 50 && r.rsi < 70))],
+        ['MACD (12,26)', num(fmt(I.macd, 2)), act(I.macd > I.macdSig)],
+        ['ADX (14)', num(fmt(I.adx, 2)), act(I.pdi > I.mdi)],
+        ['SMA5', num(fmt(I.sma5)), act(r.close >= I.sma5)],
+        ['SMA20', num(fmt(r.ma20)), act(r.close >= r.ma20)],
+        ['SMA50', num(fmt(r.ma50)), act(r.close >= r.ma50)],
+        ['SMA100', num(fmt(I.sma100)), I.sma100 ? act(r.close >= I.sma100) : '–'],
+        ['SMA200', num(fmt(r.ma200)), r.ma200 ? act(r.close >= r.ma200) : '–'],
+      ].map((row) => row), 'rp-ind') +
+      '<p class="rp-src">ATR14 ' + fmt(r.atr) + ' (' + apct(r.atr / r.close) + ' thị giá) · KL phiên ' + fmt(r.bar.volume / 1e6, 2) + ' triệu cp = ' + fmt(r.volRatio) + '× BQ20</p></div></div>';
+    h += '</section>';
+
+    // ================= TRANG 2 =================
+    h += '<section class="rp-page">' + pageHead(r, dateOf(r.date, true));
+    // Vị thế xu hướng (chữ) + hiệu suất / so sánh (bảng).
     const b = r.bar;
-    h += '<li><b>Nến phiên cuối:</b> mở ' + fmt(b.open) + ' — cao ' + fmt(b.high) + ' — thấp ' + fmt(b.low) + ' — đóng ' + fmt(b.close) + '. ' +
-      (r.candlePos >= 0.8 ? 'Đóng cửa sát đỉnh nến, bên mua giữ thế chủ động đến cuối phiên.' : r.candlePos <= 0.2 ? 'Đóng cửa sát đáy nến, bên bán chiếm ưu thế.' : 'Đóng cửa giữa thân nến, hai bên giằng co.') +
-      ' Biên độ nến ' + fmt(b.high - b.low) + ', tương đương ' + fmt((b.high - b.low) / r.atr, 1) + ' lần ATR14.</li>';
-    if (r.lastLows.length === 2) h += '<li><b>Đáy ' + (r.higherLow ? 'sau cao hơn' : 'sau thấp hơn') + ' đáy trước:</b> ' + fmt(r.lastLows[0].p) + ' (' + dateOf(r.lastLows[0].t) + ') → ' + fmt(r.lastLows[1].p) + ' (' + dateOf(r.lastLows[1].t) + '). ' + (r.higherLow ? 'Thay đổi cấu trúc theo hướng tích cực.' : 'Cấu trúc đáy chưa cải thiện.') + '</li>';
-    if (r.lastHighs.length >= 2) h += '<li><b>Chuỗi đỉnh ' + (r.lowerHighs ? 'thấp dần' : r.higherHighs ? 'cao dần' : 'đan xen') + ':</b> ' + r.lastHighs.map((x) => fmt(x.p) + ' (' + dateOf(x.t, true) + ')').join(' → ') + '.' + (r.lowerHighs ? ' Chừng nào chuỗi này chưa bị phá, khung lớn vẫn là giảm.' : '') + '</li>';
-    h += '<li><b>Vị trí trong nền giá:</b> ' + fmt(r.win[10].pos * 100, 1) + '% chiều cao nền 10 phiên, ' + fmt(r.win[20].pos * 100, 1) + '% nền 20 phiên' +
-      (r.win[250].full ? ' và ' + fmt(r.win[250].pos * 100, 1) + '% nền 250 phiên' : '') + '.</li>';
-    if (r.lim.ceil) h += '<li><b>Biên độ phiên kế tiếp (' + esc(r.exchange) + ' ±' + fmt(r.band * 100, 0) + '%):</b> giá trần ' + fmt(r.lim.ceil) + ' — giá sàn ' + fmt(r.lim.floor) + '.</li>';
-    h += '</ul>';
-
-    if (r.idx) {
-      h += '<h4>2.4 So sánh với thị trường chung</h4>';
-      const i = r.idx;
-      const p20 = r.perf[2].v;
-      h += table(['Chỉ tiêu', S, 'VN-Index', 'Nhận xét'], [
-        ['Thay đổi 20 phiên', p20 == null ? '–' : tone(p20), tone(i.chg20), p20 != null && i.chg20 != null ? (p20 > i.chg20 + 0.02 ? S + ' mạnh hơn rõ' : p20 < i.chg20 - 0.02 ? S + ' yếu hơn' : 'Tương đương') : ''],
-        ['Vị thế so MA20', tone(r.close / r.ma20 - 1), { cls: i.close >= i.ma20 ? 'rp-up' : 'rp-dn', html: (i.close >= i.ma20 ? 'trên' : 'dưới') + ' (' + fmt(i.ma20) + ')' }, i.close >= i.ma20 ? 'Chỉ số đồng thuận' : 'Chỉ số chưa hồi'],
-        ['Vị thế so MA200', r.ma200 ? tone(r.close / r.ma200 - 1) : '–', i.ma200 ? { cls: i.close >= i.ma200 ? 'rp-up' : 'rp-dn', html: (i.close >= i.ma200 ? 'trên' : 'dưới') + ' (' + fmt(i.ma200) + ')' } : '–', ''],
-        ['RSI14', fmt(r.rsi, 1), fmt(i.rsi, 1), Math.abs(r.rsi - i.rsi) > 10 ? 'Chênh lệch động lượng lớn' : ''],
-        ['Thanh khoản/BQ20', { html: '<b>' + fmt(r.volRatio) + '×</b>' }, { html: '<b>' + fmt(i.volRatio) + '×</b>' }, r.volRatio > i.volRatio * 1.3 ? 'Dòng tiền co cụm vào ' + S : ''],
-      ]);
-      const stronger = p20 != null && i.chg20 != null && p20 > i.chg20;
-      h += '<p class="rp-note">→ ' + S + (stronger ? ' là cổ phiếu mạnh hơn thị trường trong nhịp này.' : ' chưa thể hiện sức mạnh vượt trội so với thị trường.') +
-        (i.ma20 && i.close < i.ma20 ? ' Khi chỉ số chung còn nằm dưới MA20' + (i.volRatio < 0.8 ? ' và thanh khoản toàn thị trường thấp' : '') + ', một nhịp tăng đơn lẻ khó duy trì lâu nếu không có chỉ số đi cùng.' : '') + '</p>';
+    const pos = [];
+    pos.push('<b>Nến phiên cuối:</b> mở ' + fmt(b.open) + ' — cao ' + fmt(b.high) + ' — thấp ' + fmt(b.low) + ' — đóng ' + fmt(b.close) + '. ' +
+      (r.candlePos >= 0.8 ? 'Đóng cửa sát đỉnh nến, bên mua giữ thế chủ động.' : r.candlePos <= 0.2 ? 'Đóng cửa sát đáy nến, bên bán chiếm ưu thế.' : 'Đóng cửa giữa thân nến, hai bên giằng co.') +
+      ' Biên độ nến bằng ' + fmt((b.high - b.low) / r.atr, 1) + ' lần ATR14.');
+    [['MA20', r.ma20, 'xu hướng ngắn hạn'], ['MA50', r.ma50, 'hỗ trợ/kháng cự động'], ['MA200', r.ma200, 'xu hướng dài hạn']].forEach(function (m) {
+      if (m[1]) pos.push('<b>' + m[0] + ' ' + fmt(m[1], 3) + ':</b> giá ' + (r.close >= m[1] ? 'nằm trên' : 'nằm dưới') + ' ' + apct(r.close / m[1] - 1) + ' — ' + m[2] + ' ' + (r.close >= m[1] ? 'ủng hộ' : 'chưa ủng hộ') + '.');
+    });
+    if (r.lastLows.length === 2) pos.push('<b>Đáy ' + (r.higherLow ? 'sau cao hơn' : 'sau thấp hơn') + ' đáy trước:</b> ' + fmt(r.lastLows[0].p) + ' (' + dateOf(r.lastLows[0].t) + ') → ' + fmt(r.lastLows[1].p) + ' (' + dateOf(r.lastLows[1].t) + ').');
+    if (r.lastHighs.length >= 2) pos.push('<b>Chuỗi đỉnh ' + (r.lowerHighs ? 'thấp dần' : r.higherHighs ? 'cao dần' : 'đan xen') + ':</b> ' + r.lastHighs.map((x) => fmt(x.p)).join(' → ') + '.');
+    pos.push('<b>Vị trí trong nền giá:</b> ' + fmt(r.win[10].pos * 100, 0) + '% nền 10 phiên, ' + fmt(r.win[20].pos * 100, 0) + '% nền 20 phiên' + (r.win[250].full ? ', ' + fmt(r.win[250].pos * 100, 0) + '% nền 250 phiên' : '') + '.');
+    if (r.lim.ceil) pos.push('<b>Biên độ phiên kế tiếp (±' + fmt(r.band * 100, 0) + '%):</b> trần ' + fmt(r.lim.ceil) + ' — sàn ' + fmt(r.lim.floor) + '.');
+    const perfRows = r.perf.map((x) => [x.k + ' phiên', x.v == null ? '–' : tone(x.v)]);
+    const i = r.idx;
+    let side = H2('Hiệu suất') + table(['Khung', 'Thay đổi'], perfRows, 'rp-kv');
+    if (i) {
+      side += H2('So với VN-Index') + table(['Chỉ tiêu', r.symbol, 'VN-Index'], [
+        ['20 phiên', r.perf[2].v == null ? '–' : tone(r.perf[2].v), tone(i.chg20)],
+        ['So với MA20', tone(r.close / r.ma20 - 1), i.ma20 ? tone(i.close / i.ma20 - 1) : '–'],
+        ['So với MA200', r.ma200 ? tone(r.close / r.ma200 - 1) : '–', i.ma200 ? tone(i.close / i.ma200 - 1) : '–'],
+        ['RSI14', num(fmt(r.rsi, 1)), num(fmt(i.rsi, 1))],
+        ['KL / BQ20', num(fmt(r.volRatio) + '×'), num(fmt(i.volRatio) + '×')],
+      ], 'rp-kv');
     }
+    h += '<div class="rp-cols"><div>' + H2('Vị thế xu hướng') + bullets(pos) +
+      (i ? '<p class="rp-note">→ ' + S + ((r.perf[2].v || 0) > (i.chg20 || 0) ? ' mạnh hơn thị trường trong 20 phiên.' : ' chưa mạnh hơn thị trường.') +
+        (i.ma20 && i.close < i.ma20 ? ' Chỉ số chung còn dưới MA20 nên nhịp tăng đơn lẻ khó duy trì lâu.' : '') + '</p>' : '') +
+      '</div><div>' + side + '</div></div>';
 
-    // III.
-    h += '<h2 class="rp-break">III. CÁC MỨC KHÁNG CỰ — HỖ TRỢ</h2>';
-    h += table(['Loại', 'Mức giá', 'Khoảng cách', 'Cơ sở'],
-      r.res.map((x) => [{ cls: 'rp-dn', html: '<b>' + x.name + '</b>' }, { html: '<b>' + fmt(x.p, x.ma ? 3 : 2) + '</b>' }, { cls: 'rp-dn', html: pct(x.d) }, x.basis])
-        .concat(r.sup.map((x) => [{ cls: 'rp-up', html: '<b>' + x.name + '</b>' }, { html: '<b>' + fmt(x.p, x.ma ? 3 : 2) + '</b>' }, { cls: 'rp-up', html: pct(x.d) }, x.basis])), 'rp-levels');
+    // Kháng cự – hỗ trợ.
+    h += H2('Các mức kháng cự — hỗ trợ') + table(['Loại', 'Mức giá', 'Khoảng cách', 'Cơ sở'],
+      r.res.map((x) => [{ cls: 'rp-dn', html: '<b>' + x.name + '</b>' }, num('<b>' + fmt(x.p, x.ma ? 3 : 2) + '</b>'), tone(x.d), x.basis])
+        .concat(r.sup.map((x) => [{ cls: 'rp-up', html: '<b>' + x.name + '</b>' }, num('<b>' + fmt(x.p, x.ma ? 3 : 2) + '</b>'), tone(x.d), x.basis])), 'rp-levels');
     const near = r.res.filter((x) => x.d < 0.15);
-    const lvNote = [];
-    if (near.length >= 3) lvNote.push('phía trên ' + fmt(near[0].p) + ' là một cụm kháng cự dày đặc — ' + near.length + ' mốc trong biên độ ' + fmt(near[near.length - 1].d * 100, 1) + '%. Nghĩa là ngay cả khi vượt được ' + fmt(near[0].p) + ', đường đi lên vẫn bị chặn nhiều lớp');
-    if (r.win[250].full && r.sup.length && r.sup[r.sup.length - 1].p <= r.win[250].lo * 1.005) lvNote.push('phía dưới ' + fmt(r.win[250].lo) + ' chưa có mốc nền giá nào trong dữ liệu 250 phiên, nên nếu thủng mức này sẽ không có điểm tham chiếu để đặt mục tiêu giảm');
-    if (lvNote.length) h += '<p class="rp-alert"><b>Lưu ý về mật độ mốc:</b> ' + esc(lvNote.join('. Ngược lại, ')) + '.</p>';
+    const lv = [];
+    if (near.length >= 3) lv.push('phía trên ' + fmt(near[0].p) + ' có ' + near.length + ' mốc kháng cự trong biên độ ' + fmt(near[near.length - 1].d * 100, 1) + '% — đường đi lên bị chặn nhiều lớp');
+    if (r.win[250].full && r.sup.length && r.sup[r.sup.length - 1].p <= r.win[250].lo * 1.005) lv.push('dưới ' + fmt(r.win[250].lo) + ' chưa có nền giá tham chiếu trong 250 phiên');
+    if (lv.length) h += '<p class="rp-alert"><b>Lưu ý:</b> ' + esc(lv.join('; ')) + '.</p>';
 
-    // IV.
-    h += '<h2>IV. DÒNG TIỀN</h2><ul class="rp-list">';
-    h += '<li><b>Khối lượng phiên cuối ' + fmt(b.volume, 0) + ' cổ phiếu</b>, gấp ' + fmt(r.volRatio) + ' lần bình quân 20 phiên (' + fmt(r.avgVol20, 0) + '). Giá trị giao dịch bình quân 20 phiên đạt ' + fmt(r.avgValue20 / 1e9, 2) + ' tỷ đồng.</li>';
-    const recent = r.chart.bars.slice(-6);
-    const upVol = [];
-    for (let i = 1; i < recent.length; i++) if (recent[i].close > recent[i - 1].close && recent[i].volume > r.avgVol20) upVol.push(recent[i]);
-    if (upVol.length) h += '<li><b>Giá tăng đi kèm khối lượng trên trung bình</b> ở ' + upVol.length + '/5 phiên gần nhất (' + upVol.map((x) => dateOf(x.time)).join(', ') + ') — tín hiệu tích cực về chất lượng nhịp tăng.</li>';
-    if (r.idx && r.idx.volRatio) h += '<li><b>' + (r.volRatio > r.idx.volRatio * 1.3 ? 'Dòng tiền vào ' + S + ' mạnh hơn mặt bằng chung.' : 'Dòng tiền vào ' + S + ' tương đương mặt bằng chung.') + '</b> ' + S + ' giao dịch ở ' + fmt(r.volRatio) + ' lần bình quân, thanh khoản VN-Index phiên cuối bằng ' + fmt(r.idx.volRatio) + ' lần.</li>';
-    if (kc1) h += '<li><b>Điểm cần quan sát:</b> giá đang ở gần kháng cự ' + fmt(kc1.p) + '. Nếu khối lượng tiếp tục ở mức cao mà giá không vượt được mốc này, đó là dấu hiệu phân phối chứ không còn là tích lũy.</li>';
+    // Dòng tiền + khối ngoại.
+    const flow = [];
+    flow.push('<b>Khối lượng phiên cuối ' + fmt(b.volume, 0) + ' cp</b>, gấp ' + fmt(r.volRatio) + ' lần bình quân 20 phiên (' + fmt(r.avgVol20, 0) + '); giá trị giao dịch bình quân 20 phiên ' + fmt(r.avgValue20 / 1e9, 1) + ' tỷ đồng.');
+    const recent = r.chart.bars.slice(-6), upVol = [];
+    for (let k = 1; k < recent.length; k++) if (recent[k].close > recent[k - 1].close && recent[k].volume > r.avgVol20) upVol.push(dateOf(recent[k].time));
+    if (upVol.length) flow.push('<b>Giá tăng kèm khối lượng trên trung bình</b> ở ' + upVol.length + '/5 phiên gần nhất (' + upVol.join(', ') + ').');
+    if (i && i.volRatio) flow.push('<b>' + (r.volRatio > i.volRatio * 1.3 ? 'Dòng tiền vào ' + S + ' mạnh hơn mặt bằng chung' : 'Dòng tiền vào ' + S + ' tương đương mặt bằng chung') + ':</b> ' + fmt(r.volRatio) + '× so với ' + fmt(i.volRatio) + '× của VN-Index.');
+    if (kc1) flow.push('<b>Điểm cần quan sát:</b> khối lượng cao mà giá không vượt ' + fmt(kc1.p) + ' là dấu hiệu phân phối.');
+    let fside;
     if (r.foreign) {
       const f = r.foreign;
-      h += '<li><b>Diễn biến NĐTNN:</b> ' + f.n + ' phiên gần nhất ' + (f.sum >= 0 ? 'mua ròng' : 'bán ròng') + ' ' + fmt(Math.abs(f.sum) / 1e9, 1) + ' tỷ đồng (' + f.buys + ' phiên mua ròng); 3 phiên gần nhất ' +
-        (f.last3 >= 0 ? 'mua ròng ' : 'bán ròng ') + fmt(Math.abs(f.last3) / 1e9, 1) + ' tỷ; phiên đáng chú ý ' + dateOf(f.top.time) + ' (' + (f.top.net >= 0 ? '+' : '−') + fmt(Math.abs(f.top.net) / 1e9, 1) + ' tỷ)' +
-        ' <span class="rp-muted">(từ ' + dateOf(f.from) + ' đến ' + dateOf(f.to, true) + (f.stale ? ', số liệu chưa cập nhật tới phiên gần nhất' : '') + (f.source ? '; nguồn: ' + esc(f.source) : '') + ')</span>.</li>';
+      flow.push('<b>Khối ngoại ' + f.n + ' phiên:</b> ' + (f.sum >= 0 ? 'mua ròng ' : 'bán ròng ') + fmt(Math.abs(f.sum) / 1e9, 1) + ' tỷ đồng (' + f.buys + ' phiên mua ròng); 3 phiên gần nhất ' +
+        (f.last3 >= 0 ? 'mua ròng ' : 'bán ròng ') + fmt(Math.abs(f.last3) / 1e9, 1) + ' tỷ' + (f.stale ? ' (số liệu chưa cập nhật tới phiên gần nhất)' : '') + '.');
+      fside = H2('Giao dịch NĐTNN (tỷ đồng)') + foreignSvg(f) + '<p class="rp-src">Từ ' + dateOf(f.from) + ' đến ' + dateOf(f.to, true) + (f.source ? ' · Nguồn: ' + esc(f.source) : '') + '</p>';
     } else {
-      h += '<li class="rp-muted"><b>Diễn biến NĐTNN:</b> chưa có dữ liệu.</li>';
+      flow.push('<span class="rp-muted"><b>Khối ngoại:</b> chưa có dữ liệu.</span>');
+      fside = H2('Giao dịch NĐTNN') + '<p class="rp-muted">Chưa có dữ liệu khối ngoại.</p>';
     }
-    h += '</ul>';
+    h += '<div class="rp-cols"><div>' + H2('Dòng tiền') + bullets(flow) + '</div><div>' + fside + '</div></div>';
+    h += '</section>';
 
-    // V.
-    h += '<h2>V. NỀN CƠ BẢN TÁC ĐỘNG ĐẾN KỸ THUẬT</h2>';
+    // ================= TRANG 3 =================
+    h += '<section class="rp-page">' + pageHead(r, dateOf(r.date, true));
+    // Nền cơ bản.
     const fr = [];
-    if (fi.ni != null) fr.push(['LNST ' + fi.qLabel, { cls: fi.niYoY != null ? (fi.niYoY >= 0 ? 'rp-up' : 'rp-dn') : fi.ni < 0 ? 'rp-dn' : '', html: '<b>' + fmt(fi.ni / 1e9, 0) + ' tỷ' + (fi.niYoY != null ? ', ' + pct(fi.niYoY, 0) + ' svck' : '') + '</b>' },
-      fi.niYoY == null ? (fi.ni < 0 ? 'Lỗ — nền cơ bản chưa hỗ trợ.' : '') : fi.niYoY <= -0.2 ? 'Lợi nhuận suy giảm, triệt tiêu khả năng hình thành đà tăng bền có nền cơ bản đỡ.' : fi.niYoY >= 0.2 ? 'Lợi nhuận tăng trưởng mạnh, hỗ trợ xu hướng giá.' : 'Lợi nhuận đi ngang, tác động trung tính.']);
-    if (fi.ytd != null) fr.push(['LNST lũy kế ' + fi.ytdLabel, { cls: fi.ytdYoY >= 0 ? 'rp-up' : 'rp-dn', html: '<b>' + fmt(fi.ytd / 1e9, 0) + ' tỷ' + (fi.ytdYoY != null ? ', ' + pct(fi.ytdYoY, 0) + ' svck' : '') + '</b>' }, '']);
-    if (r.row) fr.push(['Xếp hạng cơ bản', { html: '<b>' + r.row.rank + ' — ' + fmt(r.row.total, 1) + '/100</b>' }, r.review ? 'Đánh giá chung: ' + r.review.verdict + '.' : '']);
-    if (r.pbStat) fr.push(['Định giá P/B', { cls: r.pbStat.pctile <= 0.3 ? 'rp-up' : r.pbStat.pctile >= 0.7 ? 'rp-dn' : '', html: '<b>' + fmt(r.pbStat.now) + ' — phân vị ' + fmt(r.pbStat.pctile * 100, 0) + '%</b>' },
-      (r.pbStat.pctile <= 0.3 ? 'Rẻ' : r.pbStat.pctile >= 0.7 ? 'Đắt' : 'Trung bình') + ' so với lịch sử một năm của chính mã (trung vị ' + fmt(r.pbStat.median) + ').']);
-    if (r.row && r.row.iv) fr.push(['Giá trị nội tại', { html: '<b>' + fmt(r.row.iv / 1000) + '</b>' }, 'Giá hiện tại ' + (r.close * 1000 < r.row.iv ? 'thấp' : 'cao') + ' hơn ' + apct(r.close * 1000 / r.row.iv - 1, 1) + '.']);
-    if (fr.length) h += table(['Yếu tố', 'Số liệu', 'Tác động kỹ thuật'], fr);
-    else h += '<p class="rp-muted">Chưa có số liệu cơ bản của mã trong file FiinPro đã nạp.</p>';
-    if (r.pbStat && r.ma200) {
-      h += '<p><b>Hàm ý đáng lưu ý.</b> Nếu P/B trở lại trung vị một năm là ' + fmt(r.pbStat.median) + ' thì thị giá tương ứng khoảng ' + fmt(r.pbStat.priceAtMedian) +
-        ' — ' + (r.pbStat.priceAtMedian > r.ma200 ? 'trên cả MA200. Ràng buộc của nhịp hiện tại không nằm ở định giá, mà ở lợi nhuận và cấu trúc giá.' : 'vẫn dưới MA200. Định giá chưa phải động lực đủ mạnh để đảo chiều xu hướng.') + '</p>';
-    }
-    if (r.review && r.review.paragraphs && r.review.paragraphs[0]) h += '<p class="rp-quote"><b>Kết quả kinh doanh:</b> ' + esc(r.review.paragraphs[0]) + '</p>';
+    if (fi.ni != null) fr.push(['LNST ' + fi.qLabel, num(fmt(fi.ni / 1e9, 0) + ' tỷ'), fi.niYoY != null ? tone(fi.niYoY, 0) : '–']);
+    if (fi.ytd != null) fr.push(['LNST ' + fi.ytdLabel, num(fmt(fi.ytd / 1e9, 0) + ' tỷ'), fi.ytdYoY != null ? tone(fi.ytdYoY, 0) : '–']);
+    if (r.pbStat) fr.push(['P/B (phân vị 1 năm)', num(fmt(r.pbStat.now)), num(fmt(r.pbStat.pctile * 100, 0) + '%')]);
+    if (r.row && r.row.pe != null) fr.push(['P/E', num(fmt(r.row.pe, 1)), '']);
+    if (r.row && r.row.iv) fr.push(['Giá trị nội tại', num(fmt(r.row.iv / 1000)), tone(r.close * 1000 / r.row.iv - 1, 1)]);
+    if (r.row) fr.push(['Xếp hạng cơ bản', num(r.row.rank + ''), num(fmt(r.row.total, 1) + '/100')]);
+    const fl = [];
+    if (r.review && r.review.paragraphs && r.review.paragraphs[0]) fl.push(esc(r.review.paragraphs[0]));
+    if (fi.niYoY != null) fl.push(fi.niYoY <= -0.2 ? '<b>Tác động kỹ thuật:</b> lợi nhuận suy giảm, nền cơ bản chưa đỡ được đà tăng bền.' : fi.niYoY >= 0.2 ? '<b>Tác động kỹ thuật:</b> lợi nhuận tăng trưởng mạnh, hỗ trợ xu hướng giá.' : '<b>Tác động kỹ thuật:</b> lợi nhuận đi ngang, tác động trung tính.');
+    if (r.pbStat && r.ma200) fl.push('<b>Hàm ý định giá:</b> nếu P/B về trung vị một năm (' + fmt(r.pbStat.median) + ') thì thị giá tương ứng khoảng ' + fmt(r.pbStat.priceAtMedian) + ' — ' + (r.pbStat.priceAtMedian > r.ma200 ? 'trên MA200; ràng buộc nằm ở lợi nhuận và cấu trúc giá hơn là định giá.' : 'vẫn dưới MA200.'));
+    if (r.review) fl.push('<b>Đánh giá cơ bản chung:</b> ' + esc(r.review.verdict) + '.');
+    h += '<div class="rp-cols"><div>' + H2('Nền cơ bản tác động đến kỹ thuật') + (fl.length ? bullets(fl) : '<p class="rp-muted">Chưa có số liệu cơ bản trong file FiinPro đã nạp.</p>') +
+      '</div><div>' + H2('Thông tin tài chính') + (fr.length ? table(['Chỉ tiêu', 'Giá trị', 'Thay đổi'], fr, 'rp-kv') : '<p class="rp-muted">–</p>') + '</div></div>';
 
-    // VI.
-    h += '<h2>VI. BA KỊCH BẢN CHO CÁC PHIÊN TỚI</h2><p class="rp-muted"><i>Xác suất dưới đây là ước lượng theo luật dựa trên vị thế so với MA20/MA200, RSI, khối lượng và VN-Index. Đây không phải kết quả của một mô hình định lượng.</i></p>';
-    r.scenarios.forEach(function (sc) {
-      h += '<section class="rp-scn rp-' + sc.cls + '"><h3>● ' + esc(sc.title) + '<span>Xác suất ' + sc.prob + '%</span></h3>' +
+    // Kịch bản: 3 thẻ.
+    h += H2('Ba kịch bản cho các phiên tới') + '<div class="rp-scns">' + r.scenarios.map(function (sc) {
+      return '<section class="rp-scn rp-' + sc.cls + '"><header><b>' + esc(sc.title.replace(/^KỊCH BẢN \d — /, '')) + '</b><span>' + sc.prob + '%</span></header>' +
         sc.rows.map((x) => '<p><b>' + esc(x[0]) + ':</b> ' + esc(x[1]) + '</p>').join('') + '</section>';
-    });
+    }).join('') + '</div><p class="rp-src">Xác suất là ước lượng theo luật (MA20/MA200, RSI, khối lượng, VN-Index), không phải kết quả mô hình định lượng.</p>';
 
-    // VII.
-    h += '<h2>VII. KẾT LUẬN VÀ LỊCH THEO DÕI</h2>';
-    const concl = [];
-    concl.push(S + ' ' + (r.state.id === 'rebound' ? 'đang có nhịp hồi' + (r.volRatio > 1.1 ? ' chất lượng — giá tăng cùng khối lượng' : '') : r.state.id === 'up' ? 'đang trong xu hướng tăng' : r.state.id === 'pullback' ? 'đang điều chỉnh trong xu hướng tăng' : r.state.id === 'down' ? 'vẫn trong xu hướng giảm' : 'đang đi ngang') +
-      (r.state.id === 'recover' ? ' sau khi vượt MA200' : '') + (r.higherLow ? ', cấu trúc đáy cải thiện' : '') + '.' +
-      (kc1 && kc1.d < 0.05 ? ' Giá đang dừng ngay dưới mốc cản ' + fmt(kc1.p) + (r.rsi >= 60 ? ', với RSI gần vùng quá mua' : '') + '.' : '') +
-      (fi.niYoY != null && fi.niYoY <= -0.2 ? ' Nền cơ bản suy yếu rõ.' : '') +
-      (r.ma200 && r.close < r.ma200 ? ' Khung lớn vẫn là xu hướng giảm cho tới khi MA200 bị chinh phục.' : ''));
-    h += '<p>' + esc(concl[0]) + '</p>';
-    h += '<p><b>Quan điểm là ' + esc(r.stance.label.split(' — ')[0].toLowerCase()) + ':</b> ' + esc(r.stance.label.split(' — ')[1] ? r.stance.label.split(' — ')[1].toLowerCase() : '') +
-      '. Vị thế mới nên chờ nhịp lùi về ' + fmt(p.buyLo) + '–' + fmt(p.buyHi) + (p.breakout ? ', hoặc chờ xác nhận phá vỡ ' + fmt(p.breakout) + ' kèm khối lượng' : '') + '.</p>';
+    // Kết luận + mốc theo dõi.
+    const concl = S + ' ' + (r.state.id === 'rebound' ? 'đang có nhịp hồi' + (r.volRatio > 1.1 ? ' chất lượng, giá tăng cùng khối lượng' : '') : r.state.id === 'up' ? 'đang trong xu hướng tăng' : r.state.id === 'pullback' ? 'đang điều chỉnh trong xu hướng tăng' : r.state.id === 'down' ? 'vẫn trong xu hướng giảm' : r.state.id === 'recover' ? 'vừa vượt MA200' : 'đang đi ngang') +
+      (r.higherLow ? ', cấu trúc đáy cải thiện' : '') + '.' + (kc1 && kc1.d < 0.05 ? ' Giá đang ở ngay dưới mốc cản ' + fmt(kc1.p) + (r.rsi >= 60 ? ' với RSI gần vùng quá mua' : '') + '.' : '') +
+      (fi.niYoY != null && fi.niYoY <= -0.2 ? ' Nền cơ bản suy yếu.' : '') + (r.ma200 && r.close < r.ma200 ? ' Khung lớn vẫn là giảm cho tới khi vượt MA200.' : '');
     const watch = [];
-    if (kc1) watch.push([fmt(kc1.p), kc1.basis.split(';')[0] + '. Đóng cửa trên mức này kèm KL ≥ ' + fmt(r.avgVol20 / 1e6, 1) + ' triệu cp → kích hoạt kịch bản 1.']);
-    r.supP.slice(0, 3).forEach(function (x, i) {
-      watch.push([fmt(x.p, x.ma ? 3 : 2) + (x.ma ? ' (' + x.ma + ')' : ''), i === 0 ? 'Hỗ trợ gần nhất. Lùi về đây là cơ hội mua; đóng cửa dưới đây là cảnh báo đầu tiên.' : x.ma === 'MA20' ? 'Ranh giới của nhịp ngắn hạn. Mất mốc này với khối lượng tăng → chuyển sang kịch bản 3.' : x.basis]);
+    if (kc1) watch.push([num('<b>' + fmt(kc1.p) + '</b>'), 'Kháng cự gần nhất. Đóng cửa trên mức này kèm KL ≥ ' + fmt(r.avgVol20 / 1e6, 1) + ' triệu cp → kịch bản bứt phá.']);
+    r.supP.slice(0, 3).forEach(function (x, k) {
+      watch.push([num('<b>' + fmt(x.p, x.ma ? 3 : 2) + '</b>' + (x.ma ? ' <small>' + x.ma + '</small>' : '')), k === 0 ? 'Hỗ trợ gần nhất. Lùi về đây là cơ hội mua; đóng cửa dưới là cảnh báo đầu tiên.' : x.ma === 'MA20' ? 'Ranh giới nhịp ngắn hạn. Mất mốc này với KL tăng → kịch bản 3.' : x.basis]);
     });
-    if (r.win[250].full) watch.push([fmt(r.win[250].lo), 'Đáy 250 phiên. Thủng mức này là phá cấu trúc dài hạn.']);
-    if (r.ma200 && r.close < r.ma200) watch.push([fmt(r.ma200, 3) + ' (MA200)', 'Mốc xác nhận xu hướng lớn đã đảo chiều. Chưa chạm thì mọi nhịp tăng vẫn chỉ là hồi kỹ thuật.']);
-    watch.push(['Khối lượng', 'Khối lượng cao mà giá không vượt kháng cự gần nhất là dấu hiệu phân phối, không phải tích lũy.']);
-    h += table(['Mốc theo dõi', 'Ý nghĩa và hành động'], watch, 'rp-watch');
+    if (r.win[250].full) watch.push([num('<b>' + fmt(r.win[250].lo) + '</b>'), 'Đáy 250 phiên — thủng là phá cấu trúc dài hạn.']);
+    if (r.ma200 && r.close < r.ma200) watch.push([num('<b>' + fmt(r.ma200, 3) + '</b> <small>MA200</small>'), 'Mốc xác nhận đảo chiều xu hướng lớn.']);
+    h += H2('Kết luận và lịch theo dõi') + '<p>' + esc(concl) + '</p><p><b>Quan điểm ' + esc(rec.toLowerCase()) + ':</b> ' +
+      esc((r.stance.label.split(' — ')[1] || '').toLowerCase()) + '. Chờ nhịp lùi về ' + fmt(p.buyLo) + '–' + fmt(p.buyHi) + (p.breakout ? ' hoặc xác nhận phá vỡ ' + fmt(p.breakout) + ' kèm khối lượng' : '') + '.</p>' +
+      table(['Mốc theo dõi', 'Ý nghĩa và hành động'], watch, 'rp-watch');
     h += '<p class="rp-disc"><b>KHUYẾN CÁO.</b> Báo cáo được tạo tự động từ dữ liệu giá (VNDirect), số liệu tài chính người dùng nạp (FiinPro) và dữ liệu khối ngoại (kho dữ liệu mở vnstock-js hoặc VNDirect, nếu lấy được) theo luật cố định, ' +
-        'phục vụ mục đích tham khảo. Các mức giá, xác suất kịch bản là ước lượng theo luật, không phải kết quả của mô hình định lượng và không cấu thành khuyến nghị mua/bán. ' +
+      'phục vụ mục đích tham khảo. Các mức giá, xác suất kịch bản là ước lượng theo luật, không cấu thành khuyến nghị mua/bán. ' +
       'Giá lịch sử chưa điều chỉnh cổ tức bằng cổ phiếu/chia tách nên MA dài hạn có thể lệch với mã vừa có sự kiện quyền. Nhà đầu tư chịu trách nhiệm với quyết định của mình.</p>';
+    h += '<footer class="rp-foot"><b>ThảoChi<span>Stock</span></b> | PHÂN TÍCH KỸ THUẬT<em>' + dateOf(r.date, true) + '</em></footer>';
+    h += '</section>';
     return '<article class="rp-paper">' + h + '</article>';
   }
 

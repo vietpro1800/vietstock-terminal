@@ -65,28 +65,33 @@
   --hm-na: #252b35;
   --hm-text: #f4f6f8;
 
-  /* Báo cáo phân tích kỹ thuật (tech-report.js): trang giấy trắng, in được ra PDF. */
+  /* Báo cáo phân tích kỹ thuật (tech-report.js): trang giấy trắng kiểu bản tin chiến lược, in được ra PDF. */
   --rp-paper: #ffffff;
   --rp-ink: #1f2937;
   --rp-dim: #6b7280;
-  --rp-line: #dfe4ea;
-  --rp-accent: #0f7b4b;
-  --rp-accent-soft: #eaf6ef;
+  --rp-line: #d9dee5;
+  --rp-accent: #11954f;
+  --rp-accent-2: #0d6efd;
+  --rp-banner-a: #0f9d58;
+  --rp-banner-b: #0b5cab;
+  --rp-navy: #1f3a8a;
   --rp-head-ink: #ffffff;
-  --rp-up: #15803d;
-  --rp-down: #dc2626;
-  --rp-warn: #d97706;
-  --rp-neu-soft: #fff8e6;
-  --rp-neg-soft: #fdeeee;
-  --rp-row: #f7f9fb;
-  --rp-chart-bg: #131722;
-  --rp-chart-grid: #232837;
-  --rp-chart-axis: #8b93a7;
-  --rp-candle-up: #26a69a;
-  --rp-candle-dn: #ef5350;
-  --rp-ma20: #f5b041;
-  --rp-ma50: #4c8df6;
-  --rp-ma200: #e0567a;
+  --rp-up: #12a150;
+  --rp-down: #e02424;
+  --rp-warn: #e08a00;
+  --rp-pos-soft: #e9f7ef;
+  --rp-neu-soft: #fff6e0;
+  --rp-neg-soft: #fdecec;
+  --rp-box: #f3f4f6;
+  --rp-row: #f8fafc;
+  --rp-chart-bg: #ffffff;
+  --rp-chart-grid: #edf0f3;
+  --rp-chart-axis: #7b8494;
+  --rp-candle-up: #16a34a;
+  --rp-candle-dn: #dc2626;
+  --rp-ma20: #f59e0b;
+  --rp-ma50: #2563eb;
+  --rp-ma200: #db2777;
   --rp-overlay: rgba(5, 8, 12, 0.72);
 
   /* Khấn mã (temple.html): điện thờ đỏ – vàng, bảng giá LED xanh. */
@@ -2060,26 +2065,84 @@ html.pr-report-open, html.pr-report-open body { overflow: hidden; }
 .pr-report-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 12px 8px 24px; }
 .pr-report-msg { margin: 40px auto; max-width: 420px; text-align: center; color: var(--text); }
 
+/* Trang giấy */
 .rp-paper {
-  max-width: 820px; margin: 0 auto; padding: 18px 14px 24px; background: var(--rp-paper); color: var(--rp-ink);
-  border-radius: 4px; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere;
+  max-width: 860px; margin: 0 auto; background: var(--rp-paper); color: var(--rp-ink);
+  font-size: 12.5px; line-height: 1.55; overflow-wrap: anywhere;
   -webkit-print-color-adjust: exact; print-color-adjust: exact;
 }
-.rp-paper h1 { margin: 6px 0 4px; font-size: 20px; color: var(--rp-accent); letter-spacing: 0.3px; }
-.rp-paper h2 { margin: 22px 0 8px; padding-bottom: 4px; font-size: 16px; color: var(--rp-ink); border-bottom: 2px solid var(--rp-accent); }
-.rp-paper h4 { margin: 14px 0 6px; font-size: 14px; color: var(--rp-ink); }
-.rp-paper p { margin: 0 0 8px; }
-.rp-brand { font-size: 11px; font-weight: 700; color: var(--rp-accent); border-bottom: 1px solid var(--rp-line); padding-bottom: 4px; }
-.rp-brand span { color: var(--rp-ink); }
-.rp-sub { margin: 0; font-size: 13px; color: var(--rp-accent); }
-.rp-date { margin: 0; font-size: 12px; font-style: italic; color: var(--rp-dim); }
-.rp-fig { margin: 12px 0; }
-.rp-chart { display: block; width: 100%; height: auto; background: var(--rp-chart-bg); border-radius: 4px; }
+.rp-page { padding: 14px 12px 18px; }
+.rp-page + .rp-page { border-top: 8px solid var(--rp-overlay); }
+.rp-paper p { margin: 0 0 6px; text-align: justify; }
+.rp-up { color: var(--rp-up); }
+.rp-dn { color: var(--rp-down); }
+.rp-pos { color: var(--rp-up); }
+.rp-neu { color: var(--rp-warn); }
+.rp-neg { color: var(--rp-down); }
+.rp-muted { color: var(--rp-dim); }
+.rp-state-up, .rp-state-recover { color: var(--rp-up); }
+.rp-state-down { color: var(--rp-down); }
+.rp-state-rebound, .rp-state-pullback, .rp-state-side { color: var(--rp-warn); }
+
+/* Dải tiêu đề + câu tiêu đề chính */
+.rp-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px;
+  background: linear-gradient(100deg, var(--rp-banner-b) 0%, var(--rp-banner-a) 55%, var(--rp-banner-a) 100%);
+  color: var(--rp-head-ink);
+}
+.rp-banner-t { font-size: 19px; font-weight: 800; letter-spacing: 0.4px; line-height: 1.2; }
+.rp-banner-s { margin-top: 2px; font-size: 12px; font-style: italic; opacity: 0.95; }
+.rp-banner-r { display: flex; align-items: center; gap: 10px; flex: none; }
+.rp-banner-r b { font-size: 15px; font-weight: 800; }
+.rp-banner-r b span { font-weight: 400; }
+.rp-banner-r i { padding-left: 10px; border-left: 2px solid var(--rp-head-ink); font-style: normal; font-weight: 700; font-size: 12px; line-height: 1.25; }
+.rp-title { margin: 12px 0 6px; padding-bottom: 8px; border-bottom: 1px solid var(--rp-line); text-align: center;
+  font-size: 19px; font-weight: 800; color: var(--rp-navy); letter-spacing: 0.3px; }
+
+/* Lưới 2 cột (màn hẹp: 1 cột) */
+.rp-cols { display: grid; gap: 4px 22px; }
+.rp-cols > div { min-width: 0; }
+.rp-h { margin: 12px 0 6px; padding-bottom: 3px; font-size: 13px; font-weight: 800; text-transform: uppercase; color: var(--rp-accent);
+  border-bottom: 1px solid var(--rp-line); letter-spacing: 0.2px; }
+.rp-runhead { display: flex; justify-content: space-between; padding-bottom: 6px; border-bottom: 2px solid var(--rp-accent);
+  font-weight: 800; font-size: 14px; color: var(--rp-accent); }
+.rp-runhead i { font-size: 11px; font-weight: 700; color: var(--rp-ink); }
+
+/* Gạch đầu dòng ➤ */
+.rp-bul { margin: 0 0 6px; padding: 0; list-style: none; }
+.rp-bul li { position: relative; margin-bottom: 5px; padding-left: 16px; text-align: justify; }
+.rp-bul li::before { content: "➤"; position: absolute; left: 0; top: 0; font-size: 10px; color: var(--rp-accent); }
+
+/* Bảng */
+.rp-table { width: 100%; margin: 2px 0 8px; border-collapse: collapse; font-size: 11.5px; break-inside: avoid; }
+.rp-table th { padding: 5px 6px; text-align: left; font-weight: 700; color: var(--rp-accent); border-bottom: 1.5px solid var(--rp-ink); white-space: nowrap; }
+.rp-table td { padding: 4px 6px; border-bottom: 1px solid var(--rp-line); vertical-align: top; }
+.rp-table .num, .rp-table th:not(:first-child) { text-align: right; }
+.rp-kv td:first-child { font-weight: 600; }
+.rp-table small { font-size: 10px; }
+.rp-strategy td { padding: 8px 6px; vertical-align: middle; }
+.rp-strategy .rp-tag { width: 52px; text-align: center; font-weight: 800; font-size: 13px; border-right: 1px solid var(--rp-line); }
+.rp-ind .rp-act { font-weight: 800; font-size: 11px; }
+.rp-trend { margin-bottom: 4px; }
+.rp-levels td:nth-child(4) { font-size: 11px; color: var(--rp-dim); }
+.rp-table th.rp-left, .rp-levels th:last-child, .rp-watch th:last-child { text-align: left; }
+.rp-watch td:first-child { width: 110px; white-space: nowrap; text-align: left; }
+
+/* Ô mã cổ phiếu */
+.rp-ticker { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: var(--rp-box); }
+.rp-tk-sym { flex: 1; text-align: center; font-size: 46px; font-weight: 900; color: var(--rp-navy); letter-spacing: 1px; }
+.rp-tk-r { display: grid; justify-items: center; gap: 2px; padding-left: 10px; border-left: 1px solid var(--rp-line); }
+.rp-tk-rec { font-size: 16px; }
+.rp-tk-up { font-size: 22px; }
+.rp-tk-r span { font-size: 12px; font-weight: 700; color: var(--rp-navy); }
+
+/* Biểu đồ giá (SVG) */
+.rp-chart { display: block; width: 100%; height: auto; background: var(--rp-chart-bg); border: 1px solid var(--rp-line); }
 .rp-chart .rp-grid { stroke: var(--rp-chart-grid); stroke-width: 1; }
 .rp-chart .rp-axis { fill: var(--rp-chart-axis); font-size: 10px; }
 .rp-chart .rp-c-up { stroke: var(--rp-candle-up); fill: var(--rp-candle-up); }
 .rp-chart .rp-c-dn { stroke: var(--rp-candle-dn); fill: var(--rp-candle-dn); }
-.rp-chart .rp-vol { opacity: 0.45; stroke: none; }
+.rp-chart .rp-vol { opacity: 0.35; stroke: none; }
 .rp-chart polyline { fill: none; stroke-width: 1.4; }
 .rp-chart .rp-ma20 { stroke: var(--rp-ma20); }
 .rp-chart .rp-ma50 { stroke: var(--rp-ma50); }
@@ -2087,57 +2150,56 @@ html.pr-report-open, html.pr-report-open body { overflow: hidden; }
 .rp-chart .rp-ma20t { fill: var(--rp-ma20); }
 .rp-chart .rp-ma50t { fill: var(--rp-ma50); }
 .rp-chart .rp-ma200t { fill: var(--rp-ma200); }
-.rp-chart line.rp-lv-r { stroke: var(--rp-candle-dn); stroke-dasharray: 4 4; opacity: 0.8; }
-.rp-chart line.rp-lv-s { stroke: var(--rp-candle-up); stroke-dasharray: 4 4; opacity: 0.8; }
-.rp-chart text.rp-lvl { font-size: 9.5px; stroke: none; }
+.rp-chart line.rp-lv-r { stroke: var(--rp-candle-dn); stroke-dasharray: 4 4; opacity: 0.7; }
+.rp-chart line.rp-lv-s { stroke: var(--rp-candle-up); stroke-dasharray: 4 4; opacity: 0.7; }
+.rp-chart text.rp-lvl { font-size: 9.5px; stroke: none; font-weight: 700; }
 .rp-chart text.rp-lv-r { fill: var(--rp-candle-dn); }
 .rp-chart text.rp-lv-s { fill: var(--rp-candle-up); }
 
-.rp-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin: 10px 0; background: var(--rp-line); border: 1px solid var(--rp-line); }
-.rp-kpis > div { display: grid; justify-items: center; gap: 2px; padding: 8px 4px; background: var(--rp-paper); text-align: center; }
-.rp-kpis span { font-size: 10.5px; color: var(--rp-dim); letter-spacing: 0.4px; }
-.rp-kpis b { font-size: 18px; line-height: 1.2; }
-.rp-kpis small { font-size: 11px; color: var(--rp-dim); }
-.rp-state-up, .rp-state-recover { color: var(--rp-up); }
-.rp-state-down { color: var(--rp-down); }
-.rp-state-rebound, .rp-state-pullback, .rp-state-side { color: var(--rp-warn); }
+/* Biểu đồ khối ngoại */
+.rp-fchart { display: block; width: 100%; height: auto; }
+.rp-fchart .rp-f-axis { stroke: var(--rp-line); stroke-width: 1; }
+.rp-fchart .rp-f-up { fill: var(--rp-up); }
+.rp-fchart .rp-f-dn { fill: var(--rp-down); }
+.rp-fchart .rp-f-val { font-size: 9px; fill: var(--rp-ink); }
+.rp-fchart .rp-f-lbl { font-size: 8.5px; fill: var(--rp-dim); }
 
-.rp-view, .rp-scn { margin: 12px 0; padding: 10px 12px; border-left: 4px solid var(--rp-accent); background: var(--rp-accent-soft); break-inside: avoid; }
-.rp-view h3, .rp-scn h3 { margin: 0 0 6px; font-size: 14px; color: var(--rp-accent); }
-.rp-view p, .rp-scn p { margin: 0 0 4px; }
-.rp-view.rp-neu, .rp-scn.rp-neu { border-color: var(--rp-warn); background: var(--rp-neu-soft); }
-.rp-view.rp-neu h3, .rp-scn.rp-neu h3 { color: var(--rp-warn); }
-.rp-view.rp-neg, .rp-scn.rp-neg { border-color: var(--rp-down); background: var(--rp-neg-soft); }
-.rp-view.rp-neg h3, .rp-scn.rp-neg h3 { color: var(--rp-down); }
-.rp-scn h3 { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
-.rp-scn h3 span { font-size: 13px; }
-
-.rp-table { width: 100%; margin: 6px 0 10px; border-collapse: collapse; font-size: 12px; break-inside: avoid; }
-.rp-table th { padding: 6px 8px; background: var(--rp-accent); color: var(--rp-head-ink); text-align: left; font-weight: 600; font-size: 11px; text-transform: uppercase; }
-.rp-table td { padding: 6px 8px; border-bottom: 1px solid var(--rp-line); vertical-align: top; }
-.rp-table tbody tr:nth-child(even) td { background: var(--rp-row); }
-.rp-up { color: var(--rp-up); }
-.rp-dn { color: var(--rp-down); }
-.rp-warn { color: var(--rp-warn); }
-.rp-list { margin: 4px 0 10px; padding-left: 18px; }
-.rp-list li { margin-bottom: 5px; }
+/* Ghi chú, cảnh báo */
+.rp-src { margin: 2px 0 6px; font-size: 10.5px; font-style: italic; color: var(--rp-dim); text-align: left; }
 .rp-note { color: var(--rp-accent); font-style: italic; }
 .rp-alert { color: var(--rp-down); font-style: italic; }
-.rp-muted { color: var(--rp-dim); }
-.rp-quote { padding: 8px 10px; background: var(--rp-row); border-left: 3px solid var(--rp-line); }
-.rp-disc { margin-top: 18px; padding: 8px 10px; font-size: 11px; color: var(--rp-dim); background: var(--rp-row); border: 1px solid var(--rp-line); }
-.rp-disc b { color: var(--rp-down); }
 
-@media (min-width: 600px) {
-  .rp-paper { padding: 28px 34px 32px; }
-  .rp-paper h1 { font-size: 23px; }
-  .rp-kpis { grid-template-columns: repeat(4, 1fr); }
+/* Kịch bản: 3 thẻ */
+.rp-scns { display: grid; gap: 8px; margin: 4px 0 4px; }
+.rp-scn { border: 1px solid var(--rp-line); border-top: 4px solid var(--rp-up); background: var(--rp-pos-soft); break-inside: avoid; }
+.rp-scn header { display: flex; justify-content: space-between; gap: 8px; padding: 6px 8px; font-size: 12px; color: var(--rp-up); }
+.rp-scn header span { font-size: 16px; font-weight: 800; white-space: nowrap; }
+.rp-scn p { padding: 0 8px; font-size: 11.5px; text-align: left; }
+.rp-scn.rp-neu { border-top-color: var(--rp-warn); background: var(--rp-neu-soft); }
+.rp-scn.rp-neu header { color: var(--rp-warn); }
+.rp-scn.rp-neg { border-top-color: var(--rp-down); background: var(--rp-neg-soft); }
+.rp-scn.rp-neg header { color: var(--rp-down); }
+
+.rp-disc { margin-top: 12px; padding: 8px 10px; font-size: 10.5px; color: var(--rp-dim); background: var(--rp-row); border: 1px solid var(--rp-line); }
+.rp-disc b { color: var(--rp-down); }
+.rp-foot { display: flex; align-items: baseline; gap: 6px; margin-top: 12px; padding-top: 6px; border-top: 2px solid var(--rp-accent);
+  font-size: 11px; font-weight: 700; color: var(--rp-ink); }
+.rp-foot b { font-size: 14px; color: var(--rp-accent); }
+.rp-foot b span { color: var(--rp-ink); font-weight: 400; }
+.rp-foot em { margin-left: auto; font-style: normal; color: var(--rp-accent); }
+
+@media (min-width: 640px) {
+  .rp-page { padding: 22px 26px 26px; }
+  .rp-banner-t { font-size: 24px; }
+  .rp-title { font-size: 22px; }
+  .rp-cols { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+  .rp-cols-chart { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+  .rp-scns { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
-/* Bản in / PDF: chỉ in trang báo cáo, khổ A4. */
+/* Bản in / PDF: chỉ in trang báo cáo, khổ A4, mỗi .rp-page bắt đầu trang mới. */
 @page {
-  size: A4; margin: 12mm 12mm 14mm;
-  @bottom-left { content: "ThảoChi Stock — báo cáo tạo tự động, chỉ để tham khảo"; font-size: 8pt; color: #6b7280; }
+  size: A4; margin: 10mm 10mm 12mm;
   @bottom-right { content: "Trang " counter(page) " / " counter(pages); font-size: 8pt; color: #6b7280; }
 }
 @media print {
@@ -2148,10 +2210,32 @@ html.pr-report-open, html.pr-report-open body { overflow: hidden; }
   html.pr-report-open .pr-report { position: static; display: block; background: none; }
   html.pr-report-open .pr-report-bar { display: none; }
   html.pr-report-open .pr-report-scroll { overflow: visible; padding: 0; }
-  .rp-paper { max-width: none; padding: 0; border-radius: 0; font-size: 10.5pt; }
-  .rp-kpis { grid-template-columns: repeat(4, 1fr); }
-  .rp-paper h2 { break-after: avoid; }
-  .rp-paper h2.rp-break { break-before: page; margin-top: 0; }
-  .rp-paper h4 { break-after: avoid; }
-  .rp-table tr, .rp-list li { break-inside: avoid; }
+  /* Thu gọn để mỗi .rp-page vừa một trang A4. */
+  .rp-paper { max-width: none; font-size: 8.7pt; line-height: 1.4; }
+  .rp-page { padding: 0; }
+  .rp-paper p { margin-bottom: 3px; }
+  .rp-bul li { margin-bottom: 2px; padding-left: 13px; }
+  .rp-h { margin: 7px 0 3px; font-size: 9.5pt; }
+  .rp-table { font-size: 8.2pt; margin-bottom: 4px; }
+  .rp-table th { padding: 3px 5px; }
+  .rp-table td { padding: 2.5px 5px; }
+  .rp-strategy td { padding: 5px; }
+  .rp-banner { padding: 9px 14px; }
+  .rp-title { margin: 7px 0 3px; padding-bottom: 5px; }
+  .rp-ticker { padding: 6px 10px; }
+  .rp-tk-sym { font-size: 34px; }
+  .rp-tk-up { font-size: 17px; }
+  .rp-scn p { font-size: 8.2pt; margin-bottom: 2px; }
+  .rp-scn header { padding: 4px 8px; }
+  .rp-disc { margin-top: 6px; padding: 5px 8px; font-size: 7.6pt; }
+  .rp-foot { margin-top: 6px; }
+  .rp-src { font-size: 7.8pt; }
+  .rp-page + .rp-page { border-top: 0; break-before: page; }
+  .rp-cols { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+  .rp-cols-chart { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+  .rp-scns { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .rp-banner-t { font-size: 17pt; }
+  .rp-title { font-size: 13.5pt; }
+  .rp-h { break-after: avoid; }
+  .rp-table tr, .rp-bul li { break-inside: avoid; }
 }
