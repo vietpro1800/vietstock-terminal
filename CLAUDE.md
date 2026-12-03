@@ -103,7 +103,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     Be Vietnam Pro qua Google Fonts), màu `--rp-*` (navy #1D4289, xanh lá #00B74F, bảng kẻ ngang #D9D9D9). Logo, tên, đơn vị, câu ghi chú
     "tạo tự động" ở `VST.config.powerrank.report.brand` (logo `img/report-logo.png`). Nút "Đánh giá chi tiết" trong khung đánh
     giá tải nến ngày của mã + VN-Index (`VST.config.powerrank.report`), mở lớp phủ `#pr-report`; "Xuất PDF" = in trình duyệt
-    (CSS `@media print` khổ A4, chỉ in báo cáo). Kiểm thử: `node tests/tech-report.test.js`.
+    (CSS `@media print` khổ Letter, chỉ in báo cáo). Kiểm thử: `node tests/tech-report.test.js`.
   - `js/backtest.js` — công cụ backtest thuần (không DOM, không mạng), chạy được cả trong Node.
     `js/backtest-page.js` — logic trang `backtest.html`. Kiểm thử: `node tests/backtest.test.js`
     (phải đạt hết trước khi commit nếu sửa `backtest.js` hoặc `indicators.js`).
