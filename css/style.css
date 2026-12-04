@@ -2200,9 +2200,27 @@ html.pr-report-open, html.pr-report-open body { overflow: hidden; }
 .rp-tk-r span { font-size: 15px; font-weight: 800; color: var(--rp-navy); }
 
 /* Biểu đồ giá kiểu TradingView */
-.rp-chart { display: block; width: 100%; height: auto; background: var(--rp-chart-bg); font-family: var(--rp-font); }
+.rp-chart { display: flex; flex-direction: column; background: var(--rp-chart-bg); font-family: var(--rp-font); color: var(--rp-chart-axis); }
+.rp-chart .rp-chead { padding: 2px 4px 1px; font-size: 11px; white-space: nowrap; overflow: hidden; }
+.rp-chart .rp-chead i { font-style: normal; }
+.rp-plot { position: relative; flex: 1 0 auto; aspect-ratio: 800 / 284; overflow: hidden; }
+.rp-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.rp-plot svg * { vector-effect: non-scaling-stroke; }
+.rp-plot span { position: absolute; white-space: nowrap; line-height: 1; transform: translateY(-50%); }
+.rp-plot .rp-fibt { transform: translateY(-115%); }
+.rp-chart .rp-tagt { padding: 2px 0; text-align: right; padding-right: 0.5%; border-radius: 2px; }
+.rp-xaxis { position: relative; height: 1.4em; font-size: 10px; }
+.rp-xaxis span { position: absolute; top: 2px; transform: translateX(-50%); white-space: nowrap; }
+.rp-xaxis span:first-child { transform: none; }
+.rp-chart .rp-axis { font-size: 10px; }
+.rp-chart .rp-fibt { font-size: 9px; }
+.rp-chart .rp-tagt { font-size: 10px; }
+/* Trang 1: hàng 2 cột giãn hết phần còn trống của trang, đồ thị ở cột trái kéo dài tới sát chân trang. */
+.rp-cols.rp-fill { flex: 1 0 auto; }
+.rp-cols.rp-fill > div:first-child { display: flex; flex-direction: column; }
+.rp-cols.rp-fill > div:first-child > .rp-chart { flex: 1 0 auto; }
+.rp-keyfin td:nth-child(3) { padding-left: 10px; }
 .rp-chart .rp-grid { stroke: var(--rp-chart-grid); stroke-width: 1; }
-.rp-chart .rp-axis { fill: var(--rp-chart-axis); font-size: 10.5px; }
 .rp-chart .rp-c-up { stroke: var(--rp-candle-up); fill: var(--rp-candle-up); }
 .rp-chart .rp-c-dn { stroke: var(--rp-candle-dn); fill: var(--rp-candle-dn); }
 .rp-chart .rp-v-up { fill: var(--rp-vol-up); }
@@ -2211,19 +2229,18 @@ html.pr-report-open, html.pr-report-open body { overflow: hidden; }
 .rp-chart .rp-ma20 { stroke: var(--rp-ma20); }
 .rp-chart .rp-ma50 { stroke: var(--rp-ma50); }
 .rp-chart .rp-ma200 { stroke: var(--rp-ma200); stroke-width: 1.6; }
-.rp-chart .rp-ma20t { fill: var(--rp-ma20); }
-.rp-chart .rp-ma50t { fill: var(--rp-ma50); }
-.rp-chart .rp-ma200t { fill: var(--rp-ma200); }
+.rp-chart .rp-ma20t { color: var(--rp-ma20); }
+.rp-chart .rp-ma50t { color: var(--rp-ma50); }
+.rp-chart .rp-ma200t { color: var(--rp-ma200); }
 .rp-chart .rp-fib { stroke: var(--rp-fib); stroke-width: 0.8; }
-.rp-chart .rp-fibt { fill: var(--rp-fib-text); font-size: 10px; }
+.rp-chart .rp-fibt { color: var(--rp-fib-text); }
 .rp-chart .rp-lastl { stroke: var(--rp-candle-up); stroke-width: 0.8; stroke-dasharray: 1 2; }
-.rp-chart .rp-tag-up { fill: var(--rp-candle-up); }
-.rp-chart .rp-tag-dn { fill: var(--rp-candle-dn); }
-.rp-chart .rp-tagt { fill: var(--rp-head-ink); font-size: 10.5px; font-weight: 700; }
-.rp-chart .rp-chead { font-size: 12px; fill: var(--rp-chart-axis); }
+.rp-chart .rp-tag-up { background: var(--rp-candle-up); }
+.rp-chart .rp-tag-dn { background: var(--rp-candle-dn); }
+.rp-chart .rp-tagt { color: var(--rp-head-ink); font-weight: 700; }
 .rp-chart .rp-chsym { font-weight: 700; }
-.rp-chart .rp-chv, .rp-chart .rp-chup { fill: var(--rp-candle-up); }
-.rp-chart .rp-chdn { fill: var(--rp-candle-dn); }
+.rp-chart .rp-chv, .rp-chart .rp-chup { color: var(--rp-candle-up); }
+.rp-chart .rp-chdn { color: var(--rp-candle-dn); }
 
 /* Biểu đồ khối ngoại */
 .rp-fchart { display: block; width: 100%; height: auto; font-family: var(--rp-font); }
@@ -2322,6 +2339,11 @@ html.pr-report-open, html.pr-report-open body { overflow: hidden; }
   .rp-src { font-size: 7.8pt; }
   .rp-disc { font-size: 7.4pt; margin-top: 5pt; }
   .rp-runhead { font-size: 10.5pt; }
+  .rp-chart .rp-chead { font-size: 6.8pt; }
+  .rp-chart .rp-axis, .rp-xaxis { font-size: 6pt; }
+  .rp-chart .rp-fibt { font-size: 5.6pt; }
+  .rp-chart .rp-tagt { font-size: 6.2pt; }
+  .rp-cols.rp-fill > div:first-child > .rp-chart { margin-bottom: 2pt; }
   .rp-foot { font-size: 10pt; padding-top: 4pt; }
   .rp-foot b { font-size: 13pt; }
   .rp-foot em { font-size: 11pt; }
