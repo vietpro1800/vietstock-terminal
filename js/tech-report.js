@@ -590,7 +590,7 @@ window.VST = window.VST || {};
   }
 
   function brandOf(r) {
-    return Object.assign({ logo: '', name: 'ThảoChi Stock', unit: 'Phân tích kỹ thuật', title: 'BÁO CÁO PHÂN TÍCH KỸ THUẬT', tagline: '', notice: '' }, r.brand || {});
+    return Object.assign({ logo: '', name: 'ThảoChi Stock', unit: 'Phân tích kỹ thuật', title: 'BÁO CÁO PHÂN TÍCH', tagline: '', notice: '' }, r.brand || {});
   }
   // Đầu trang 2, 3: tên báo cáo + mã bên trái, số trang bên phải, đường kẻ gradient phía dưới.
   function pageHead(r, page) {

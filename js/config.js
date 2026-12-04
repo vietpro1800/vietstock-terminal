@@ -316,8 +316,8 @@ VST.config = {
         logo: 'img/report-logo.png',   // logo chữ trắng, nền trong suốt (đặt trên dải tiêu đề màu)
         name: 'VPBankS',               // tên ở chân trang
         unit: 'Market Strategy',       // đơn vị, hiện cạnh logo và ở chân trang
-        title: 'BÁO CÁO PHÂN TÍCH KỸ THUẬT',
-        tagline: 'Stock to Watch',
+        title: 'BÁO CÁO PHÂN TÍCH',
+        tagline: '',                   // dòng phụ trước tên doanh nghiệp (để trống = chỉ tên)
         // Câu ghi chú bắt buộc: báo cáo do công cụ tự tạo, không phải báo cáo chính thức đã kiểm duyệt.
         notice: 'Báo cáo tạo tự động từ công cụ nội bộ, chưa qua kiểm duyệt của bộ phận phân tích.',
       },
