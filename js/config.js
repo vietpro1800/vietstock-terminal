@@ -266,6 +266,28 @@ VST.config = {
       // Điểm mạnh: tiêu chí ≥ strong điểm; điểm yếu: ≤ weak điểm; mỗi loại tối đa maxItems, mỗi nhóm 1 tiêu chí.
       criteria: { strong: 8, weak: 3, maxItems: 3 },
     },
+    // Định giá cơ bản nhiều phương pháp (js/valuation.js), nút "Định giá cơ bản" + mục trong báo cáo chi tiết.
+    // rf, mrp, g sửa được ngay trên khung định giá (lưu localStorage).
+    valuation: {
+      rf: 0.04,          // lãi suất phi rủi ro (~ TPCP 10 năm)
+      mrp: 0.08,         // phần bù rủi ro thị trường → chi phí vốn chủ r = rf + beta × mrp
+      g: 0.04,           // tăng trưởng dài hạn (danh nghĩa) cho mô hình thu nhập thặng dư
+      rMin: 0.10,        // sàn chi phí vốn chủ (mã beta thấp không được chiết khấu dưới mức này)
+      beta: { days: 250, minObs: 60, shrink: 0.67, min: 0.5, max: 2 }, // ~1 năm lợi suất ngày, điều chỉnh Blume
+      priceDays: 420,    // số ngày nến tải để tính beta (dùng chung với báo cáo)
+      peMax: 50,         // bỏ P/E, P/B bất thường khi lấy trung vị nhóm so sánh
+      pbMax: 10,
+      minPeers: 3,       // ngành ít hơn số mã này → so sánh với toàn bộ file
+      graham: { base: 8.5, mult: 2, gMin: 0, gMax: 0.10 }, // P/E = 8,5 + 2 × g(%), g chặn 0–10%
+      riPbMax: 5,        // trần P/B hợp lý của mô hình thu nhập thặng dư
+      weights: {
+        corp: { pe: 0.3, pb: 0.15, graham: 0.2, ri: 0.35 },
+        bank: { pe: 0.25, pb: 0.3, ri: 0.45 },
+      },
+      // Biên an toàn (giá trị tổng hợp / thị giá − 1) ≥ mốc → kết luận; xét từ trên xuống.
+      verdict: [[0.25, 'Rẻ, biên an toàn cao'], [0.1, 'Hấp dẫn'], [-0.1, 'Hợp lý'], [-0.25, 'Hơi đắt'], [-Infinity, 'Đắt']],
+      spreadWarn: 2,     // giá trị cao nhất / thấp nhất ≥ mốc này → cảnh báo độ tin cậy thấp
+    },
     // Báo cáo phân tích kỹ thuật chi tiết (js/tech-report.js): số ngày nến tải, chỉ số so sánh, tham số luật.
     report: {
       days: 420,              // đủ ~280 phiên cho MA200 và nền 250 phiên

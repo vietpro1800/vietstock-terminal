@@ -42,6 +42,12 @@ VST.auth.guard().then(function (ctx) {
     pricedAt: null,
     selected: null,
     reviewOpen: false, // khung đánh giá đang mở (tự viết lại khi đổi mã / chấm lại)
+    valOpen: false,    // khung định giá cơ bản đang mở (dùng chung chỗ với khung đánh giá: mở cái này đóng cái kia)
+    valAssume: {      // giả định định giá người dùng sửa được (rf, mrp, g; số thập phân)
+      rf: num(prefs.valuation && prefs.valuation.rf, cfg.valuation.rf, 0, 0.3),
+      mrp: num(prefs.valuation && prefs.valuation.mrp, cfg.valuation.mrp, 0, 0.3),
+      g: num(prefs.valuation && prefs.valuation.g, cfg.valuation.g, 0, 0.2),
+    },
     priceToken: 0,
   };
 
@@ -123,8 +129,25 @@ VST.auth.guard().then(function (ctx) {
     $('pr-more').addEventListener('click', function () { state.shown += PAGE_SIZE; render(); });
     $('pr-reprice').addEventListener('click', function () { loadPrices(true); });
     $('pr-detail').addEventListener('click', function (e) {
-      if (e.target.closest('[data-action="close"]')) { state.selected = null; state.reviewOpen = false; renderDetail(); render(); }
+      if (e.target.closest('[data-action="close"]')) { state.selected = null; state.reviewOpen = false; state.valOpen = false; renderDetail(); render(); }
       if (e.target.closest('[data-action="review"]')) openReview();
+      if (e.target.closest('[data-action="valuation"]')) openValuation();
+    });
+    $('pr-val-close').addEventListener('click', function () { state.valOpen = false; renderValuation(); });
+    $('pr-val-detail').addEventListener('click', openReport);
+    $('pr-val-copy').addEventListener('click', copyValuation);
+    $('pr-val-form').addEventListener('change', function (e) {
+      const k = e.target.dataset.key;
+      if (!k) return;
+      const lim = k === 'g' ? 0.2 : 0.3;
+      state.valAssume[k] = num(e.target.value === '' ? '' : Number(String(e.target.value).replace(',', '.')) / 100, cfg.valuation[k], 0, lim);
+      savePrefs();
+      renderValuation();
+    });
+    $('pr-val-reset').addEventListener('click', function () {
+      ['rf', 'mrp', 'g'].forEach(function (k) { state.valAssume[k] = cfg.valuation[k]; });
+      savePrefs();
+      renderValuation();
     });
     $('pr-review-close').addEventListener('click', function () { state.reviewOpen = false; renderReview(); });
     $('pr-review-copy').addEventListener('click', copyReview);
@@ -139,6 +162,7 @@ VST.auth.guard().then(function (ctx) {
     state.kind = kind;
     state.selected = null;
     state.reviewOpen = false;
+    state.valOpen = false;
     state.shown = PAGE_SIZE;
     $('pr-iv').value = state.ivFactor[kind];
     $('pr-iv-default').textContent = KCFG[kind].ivFactor;
@@ -471,6 +495,7 @@ VST.auth.guard().then(function (ctx) {
       box.classList.add('empty');
       box.innerHTML = r ? '<p class="pr-dempty">Nhấn vào một mã trong bảng xếp hạng để xem điểm từng tiêu chí.</p>' : '';
       renderReview();
+      renderValuation();
       return;
     }
     box.classList.remove('empty');
@@ -510,6 +535,7 @@ VST.auth.guard().then(function (ctx) {
         '<div><h2>' + esc(x.symbol) + ' <small class="dim">' + esc(x.exchange) + '</small></h2>' +
         '<p class="dim pr-dname">' + esc(x.name) + ' · ' + esc(x.sector) + '</p></div>' +
         '<div class="pr-dact"><button type="button" class="btn btn-sm btn-primary" data-action="review">Đánh giá</button>' +
+        '<button type="button" class="btn btn-sm" data-action="valuation">Định giá cơ bản</button>' +
         '<button type="button" class="btn btn-sm" data-action="close" aria-label="Đóng">×</button></div>' +
       '</div>' +
       '<div class="pr-dscore"><b class="' + totalClass(x.total) + '">' + fmtNum(x.total, 1) + '</b><span>/100</span>' +
@@ -529,12 +555,15 @@ VST.auth.guard().then(function (ctx) {
       (SYMBOL_RE.test(x.symbol) ? '<a class="btn btn-block" href="dashboard.html?symbol=' + encodeURIComponent(x.symbol) + '">Mở biểu đồ ' + esc(x.symbol) + '</a>' : '');
     box.hidden = false;
     renderReview();
+    renderValuation();
   }
 
   // ---------- Đánh giá (đoạn văn tự viết) ----------
 
   function openReview() {
     state.reviewOpen = true;
+    state.valOpen = false;
+    renderValuation();
     renderReview();
     const box = $('pr-review');
     if (!box.hidden && !window.matchMedia('(min-width: 1200px) and (min-height: 560px)').matches) {
@@ -561,19 +590,18 @@ VST.auth.guard().then(function (ctx) {
     $('pr-report').hidden = false;
     document.documentElement.classList.add('pr-report-open');
     try {
-      const needIndex = !indexCache || Date.now() - indexCache.at > cfg.cacheMinutes * 60000;
-      const [bars, idx, fr] = await Promise.all([
-        source.getHistory(sym, REPORT_TF),
-        needIndex ? source.getHistory(cfg.report.indexSymbol, REPORT_TF).catch(() => null) : Promise.resolve(indexCache.bars),
+      const [pair, fr] = await Promise.all([
+        loadBars(sym),
         // Khối ngoại: lỗi hoặc không có số liệu thì báo cáo ghi "chưa có dữ liệu".
         foreignSource.getHistory(sym, cfg.report.foreignSessions).catch(() => null),
       ]);
-      if (needIndex && idx) indexCache = { at: Date.now(), bars: idx };
+      const bars = pair.bars, idx = pair.index;
       if (token !== reportToken) return;
+      const val = valuationOf(row, company, VST.valuation.beta(bars, idx, cfg.valuation.beta));
       const rv = currentReview() || pr.review(company, row, d.result, Object.assign({}, cfg.review, { weights: KCFG[state.kind].weights }));
       const rep = VST.techReport.analyze(bars, {
         symbol: sym, name: row.name, exchange: row.exchange, index: idx, company: company, row: row, review: rv,
-        foreign: fr && fr.rows, foreignSource: fr && fr.source, brand: cfg.report.brand, cfg: cfg.report,
+        foreign: fr && fr.rows, foreignSource: fr && fr.source, brand: cfg.report.brand, cfg: cfg.report, valuation: val,
       });
       $('pr-report-body').innerHTML = VST.techReport.render(rep);
       $('pr-report-print').disabled = false;
@@ -582,6 +610,113 @@ VST.auth.guard().then(function (ctx) {
       if (token !== reportToken) return;
       $('pr-report-body').innerHTML = '<p class="pr-report-msg">' + esc(err && err.name === 'DataError' ? err.message : (err && err.message) || 'Không lập được báo cáo. Vui lòng thử lại.') + '</p>';
     }
+  }
+
+  // Nến ngày của mã + VN-Index (dùng chung cho báo cáo và beta), giữ vài phút.
+  const barsCache = {};
+  async function loadBars(sym) {
+    const fresh = (c) => c && Date.now() - c.at <= cfg.cacheMinutes * 60000;
+    const needIndex = !fresh(indexCache);
+    const [bars, idx] = await Promise.all([
+      fresh(barsCache[sym]) ? barsCache[sym].bars : source.getHistory(sym, REPORT_TF),
+      needIndex ? source.getHistory(cfg.report.indexSymbol, REPORT_TF).catch(() => null) : indexCache.bars,
+    ]);
+    barsCache[sym] = { at: Date.now(), bars: bars };
+    if (needIndex && idx) indexCache = { at: Date.now(), bars: idx };
+    return { bars: bars, index: idx || (indexCache && indexCache.bars) || null };
+  }
+
+  // ---------- Định giá cơ bản ----------
+
+  const betaOf = {}; // mã → { info } (null = đã thử nhưng không tính được)
+  let valToken = 0;
+
+  function valCfg() { return Object.assign({}, cfg.valuation, state.valAssume); }
+  function valuationOf(row, company, bi) {
+    return VST.valuation.analyze({ row: row, company: company, result: cur().result, kind: state.kind, beta: bi && bi.adj, betaInfo: bi }, valCfg());
+  }
+
+  function openValuation() {
+    state.valOpen = true;
+    state.reviewOpen = false;
+    renderReview();
+    renderValuation();
+    const box = $('pr-val');
+    if (!box.hidden && !window.matchMedia('(min-width: 1200px) and (min-height: 560px)').matches) {
+      box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  function currentValuation() {
+    const d = cur();
+    if (!state.valOpen || !d || !d.result || !state.selected) return null;
+    const row = d.result.rows.find((y) => y.symbol === state.selected);
+    const company = d.companies.find((c) => c.symbol === state.selected);
+    if (!row || !company) return null;
+    const b = betaOf[row.symbol];
+    return valuationOf(row, company, b ? b.info : null);
+  }
+
+  function renderValuation() {
+    const box = $('pr-val');
+    const v = currentValuation();
+    if (!v) { box.hidden = true; return; }
+    const A = state.valAssume;
+    [['rf', A.rf], ['mrp', A.mrp], ['g', A.g]].forEach(function (x) {
+      const el = $('pr-val-' + x[0]);
+      if (document.activeElement !== el) el.value = fmtNum(x[1] * 100, 1).replace(/\./g, '');
+    });
+    $('pr-val-title').textContent = 'Định giá cơ bản ' + v.symbol;
+    const k = (x) => (x == null ? '–' : fmtNum(x / 1000, 2));
+    const pending = !(v.symbol in betaOf);
+    const head = v.fair == null ? '' :
+      '<div class="pr-vsum"><div><span class="dim">Giá trị hợp lý</span><b>' + k(v.fair) + '</b><small class="dim">nghìn đồng/cp</small></div>' +
+      '<div><span class="dim">Thị giá</span><b>' + (v.price ? fmtNum(v.price, 2) : '–') + '</b><small class="dim">biên độ ' + k(v.lo) + ' – ' + k(v.hi) + '</small></div>' +
+      '<div><span class="dim">Biên an toàn</span><b class="' + (v.upside == null ? 'dim' : v.upside >= 0.1 ? 'up' : v.upside > -0.1 ? 'ref' : 'down') + '">' +
+        (v.upside == null ? '–' : (v.upside >= 0 ? '+' : '') + fmtNum(v.upside * 100, 1) + '%') + '</b><small>' + esc(v.verdict || '') + '</small></div></div>';
+    const rows = v.methods.map(function (m) {
+      return '<tr><td>' + esc(m.label) + '<small class="dim">' + esc(m.note) + '</small></td><td class="num"><b>' + k(m.value) + '</b></td>' +
+        '<td class="num dim">' + (m.value == null ? '–' : fmtNum(m.wUsed * 100, 0) + '%') + '</td><td class="pr-vbasis dim">' + esc(m.basis) + '</td></tr>';
+    }).join('');
+    $('pr-val-body').innerHTML = head +
+      '<div class="table-scroll"><table class="board pr-vtable"><thead><tr><th>Phương pháp</th><th class="num">Giá trị</th><th class="num">Tỷ trọng</th>' +
+        '<th class="pr-vbasis">Cách tính</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      '<div class="pr-rbody">' + v.paragraphs.map((p) => '<p>' + esc(p) + '</p>').join('') + '</div>' +
+      '<p class="form-hint">Beta ' + (pending ? 'đang tính…' : v.betaInfo ? fmtNum(v.beta, 2) + ' (gốc ' + fmtNum(v.betaInfo.raw, 2) + ', ' + v.betaInfo.n + ' phiên so với VN-Index)' : 'không tính được, tạm lấy 1') +
+        ' · chi phí vốn chủ r = ' + fmtNum(v.r * 100, 1) + '%' + (v.r > v.rCapm ? ' (mức sàn; theo CAPM ' + fmtNum(v.rCapm * 100, 1) + '%)' : '') + '. Giá trị tính bằng nghìn đồng/cp.</p>';
+    $('pr-val-copy').textContent = 'Sao chép';
+    box.hidden = false;
+    if (pending) loadBeta(v.symbol);
+  }
+
+  async function loadBeta(sym) {
+    const token = ++valToken;
+    let info = null;
+    try {
+      const pair = await loadBars(sym);
+      info = VST.valuation.beta(pair.bars, pair.index, cfg.valuation.beta);
+    } catch (e) { info = null; }
+    betaOf[sym] = { info: info };
+    if (token === valToken && state.valOpen && state.selected === sym) renderValuation();
+  }
+
+  async function copyValuation() {
+    const v = currentValuation();
+    if (!v) return;
+    const btn = $('pr-val-copy');
+    try {
+      await navigator.clipboard.writeText('Định giá cơ bản ' + v.symbol + '\n' + v.paragraphs.join('\n'));
+    } catch (e) {
+      const range = document.createRange();
+      range.selectNodeContents($('pr-val-body'));
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      btn.textContent = 'Đã chọn, nhấn Ctrl+C';
+      return;
+    }
+    btn.textContent = 'Đã sao chép';
+    setTimeout(function () { btn.textContent = 'Sao chép'; }, 1500);
   }
 
   function closeReport() {
@@ -705,7 +840,7 @@ VST.auth.guard().then(function (ctx) {
   }
   function savePrefs() {
     try {
-      localStorage.setItem(STORE_KEY, JSON.stringify({ kind: state.kind, macro: state.macro, ivFactor: state.ivFactor, view: state.view }));
+      localStorage.setItem(STORE_KEY, JSON.stringify({ kind: state.kind, macro: state.macro, ivFactor: state.ivFactor, view: state.view, valuation: state.valAssume }));
     } catch (e) { /* bỏ qua: chế độ ẩn danh hoặc bị chặn lưu trữ */ }
   }
 });

@@ -98,12 +98,18 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     `js/tech-report.js` — báo cáo phân tích kỹ thuật chi tiết thuần (`VST.techReport.analyze(bars, opts)` tính MA/RSI/ATR,
     hiệu suất, cấu trúc đỉnh/đáy, kháng cự–hỗ trợ, kế hoạch giao dịch, 3 kịch bản + xác suất theo luật, P/B phân vị 1 năm,
     khối ngoại nếu có; `render(r)` → HTML kiểu bản tin chiến lược: dải tiêu đề, câu tiêu đề chính, 2 cột chữ/bảng, ô mã + khuyến nghị,
-    bảng chỉ báo MUA/BÁN, biểu đồ nến kiểu TradingView + Fibonacci và khối ngoại SVG, 3 thẻ kịch bản; 3 `.rp-page` = 3 trang Letter khi in,
+    bảng chỉ báo MUA/BÁN, biểu đồ nến kiểu TradingView + Fibonacci và khối ngoại SVG, 3 thẻ kịch bản; 3 `.rp-page` = 3 trang Letter khi in
+    (4 trang khi có `opts.valuation`: trang 4 = định giá cơ bản + kết luận),
     đầu/chân trang gradient mỗi trang). Định dạng theo file Word mẫu bản tin chiến lược: phông `--rp-font` (SVN-Gilroy nếu máy đã cài, không thì
     Be Vietnam Pro qua Google Fonts), màu `--rp-*` (navy #1D4289, xanh lá #00B74F, bảng kẻ ngang #D9D9D9). Logo, tên, đơn vị, câu ghi chú
     "tạo tự động" ở `VST.config.powerrank.report.brand` (logo `img/report-logo.png`). Nút "Đánh giá chi tiết" trong khung đánh
     giá tải nến ngày của mã + VN-Index (`VST.config.powerrank.report`), mở lớp phủ `#pr-report`; "Xuất PDF" = in trình duyệt
     (CSS `@media print` khổ Letter, chỉ in báo cáo). Kiểm thử: `node tests/tech-report.test.js`.
+    `js/valuation.js` — định giá cơ bản thuần (`VST.valuation.analyze({row, company, result, kind, beta}, cfg)`): P/E, P/B so sánh
+    trung vị cùng ngành (ngân hàng: các ngân hàng trong file), Graham có tăng trưởng (doanh nghiệp), thu nhập thặng dư
+    (P/B hợp lý = (ROE − g)/(r − g), r = rf + beta × mrp, có sàn `rMin`); tổng hợp có trọng số, biên độ, biên an toàn, kết luận, đoạn văn.
+    `beta(bars, index)` từ lợi suất ngày ~1 năm (điều chỉnh Blume). Tham số ở `VST.config.powerrank.valuation`; rf/mrp/g sửa được
+    trên khung "Định giá cơ bản" (nút trong khung chi tiết mã, lưu `localStorage`). Kiểm thử: `node tests/valuation.test.js`.
   - `js/backtest.js` — công cụ backtest thuần (không DOM, không mạng), chạy được cả trong Node.
     `js/backtest-page.js` — logic trang `backtest.html`. Kiểm thử: `node tests/backtest.test.js`
     (phải đạt hết trước khi commit nếu sửa `backtest.js` hoặc `indicators.js`).
