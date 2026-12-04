@@ -414,8 +414,11 @@ window.VST = window.VST || {};
 
   // Biểu đồ nến kiểu TradingView (nền trắng, trục giá bên phải, KL mờ phía dưới, MA20/50/200, các mức Fibonacci của
   // nhịp lớn nhất trong khung, nhãn giá hiện tại).
+  // Vùng vẽ là SVG co giãn tự do (preserveAspectRatio="none", nét không giãn theo) nên khung biểu đồ cao bao nhiêu cũng
+  // lấp kín (trang 1 khi in: kéo dài tới sát chân trang); chữ (trục, Fibonacci, nhãn giá, tiêu đề) là HTML đặt theo %
+  // để không bị méo.
   function chartSvg(r) {
-    const W = 800, Hh = 330, padR = 62, padT = 26, priceH = 228, volTop = 210, volH = 70, axisY = Hh - 4;
+    const W = 800, PH = 284, padR = 62, padT = 8, priceH = 222, volTop = 202, volH = 74;
     const bars = r.chart.bars;
     const n = bars.length;
     let hi = -Infinity, lo = Infinity, vmax = 0, hiI = 0, loI = 0;
@@ -431,12 +434,14 @@ window.VST = window.VST || {};
     const cw = (W - padR) / n;
     const y = (p) => padT + ((hi - p) / (hi - lo)) * priceH;
     const x = (i) => i * cw + cw / 2;
-    let g = '';
+    const top = (yy) => (yy / PH * 100).toFixed(2) + '%';
+    const right = (xx) => ((W - xx) / W * 100).toFixed(2) + '%';
+    let g = '', t = '';
     // Lưới + trục giá.
     for (let k = 0; k <= 5; k++) {
       const p = lo + ((hi - lo) * k) / 5, yy = y(p);
-      g += '<line class="rp-grid" x1="0" x2="' + (W - padR) + '" y1="' + yy.toFixed(1) + '" y2="' + yy.toFixed(1) + '"/>' +
-        '<text class="rp-axis" x="' + (W - 4) + '" y="' + (yy + 3).toFixed(1) + '" text-anchor="end">' + fmt(p) + '</text>';
+      g += '<line class="rp-grid" x1="0" x2="' + (W - padR) + '" y1="' + yy.toFixed(1) + '" y2="' + yy.toFixed(1) + '"/>';
+      t += '<span class="rp-axis rp-ya" style="top:' + top(yy) + ';right:0.5%">' + fmt(p) + '</span>';
     }
     // Khối lượng (mờ, phía dưới).
     bars.forEach(function (b, i) {
@@ -449,17 +454,17 @@ window.VST = window.VST || {};
     const up = loI < hiI; // nhịp tăng: 0 ở đỉnh … 1 ở đáy (đo mức hồi), nhịp giảm: ngược lại
     [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1].forEach(function (f) {
       const p = up ? fibHi - (fibHi - fibLo) * f : fibLo + (fibHi - fibLo) * f;
-      const yy = y(p).toFixed(1);
-      g += '<line class="rp-fib" x1="' + fx.toFixed(1) + '" x2="' + (W - padR) + '" y1="' + yy + '" y2="' + yy + '"/>' +
-        '<text class="rp-fibt" x="' + (W - padR - 3) + '" y="' + (yy - 2) + '" text-anchor="end">' + f + ' (' + fmt(p) + ')</text>';
+      const yy = y(p);
+      g += '<line class="rp-fib" x1="' + fx.toFixed(1) + '" x2="' + (W - padR) + '" y1="' + yy.toFixed(1) + '" y2="' + yy.toFixed(1) + '"/>';
+      t += '<span class="rp-fibt" style="top:' + top(yy) + ';right:' + right(W - padR - 3) + '">' + f + ' (' + fmt(p) + ')</span>';
     });
     // Nến.
     bars.forEach(function (b, i) {
       const cls = b.close >= b.open ? 'rp-c-up' : 'rp-c-dn';
       const xx = x(i), bw = Math.max(1, cw * 0.62);
       g += '<line class="' + cls + '" x1="' + xx.toFixed(1) + '" x2="' + xx.toFixed(1) + '" y1="' + y(b.high).toFixed(1) + '" y2="' + y(b.low).toFixed(1) + '"/>';
-      const top = y(Math.max(b.open, b.close)), h = Math.max(0.8, Math.abs(y(b.open) - y(b.close)));
-      g += '<rect class="' + cls + '" x="' + (xx - bw / 2).toFixed(1) + '" y="' + top.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) + '"/>';
+      const yt = y(Math.max(b.open, b.close)), h = Math.max(0.8, Math.abs(y(b.open) - y(b.close)));
+      g += '<rect class="' + cls + '" x="' + (xx - bw / 2).toFixed(1) + '" y="' + yt.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) + '"/>';
     });
     // MA.
     [['ma20', 'rp-ma20'], ['ma50', 'rp-ma50'], ['ma200', 'rp-ma200']].forEach(function (m) {
@@ -469,21 +474,23 @@ window.VST = window.VST || {};
     });
     // Nhãn giá hiện tại.
     const last = bars[n - 1], yl = y(last.close);
-    g += '<line class="rp-lastl" x1="0" x2="' + (W - padR) + '" y1="' + yl.toFixed(1) + '" y2="' + yl.toFixed(1) + '"/>' +
-      '<rect class="' + (r.chg1 >= 0 ? 'rp-tag-up' : 'rp-tag-dn') + '" x="' + (W - padR + 2) + '" y="' + (yl - 8).toFixed(1) + '" width="' + (padR - 2) + '" height="16" rx="2"/>' +
-      '<text class="rp-tagt" x="' + (W - 4) + '" y="' + (yl + 3.5).toFixed(1) + '" text-anchor="end">' + fmt(last.close) + '</text>';
+    g += '<line class="rp-lastl" x1="0" x2="' + (W - padR) + '" y1="' + yl.toFixed(1) + '" y2="' + yl.toFixed(1) + '"/>';
+    t += '<span class="rp-tagt ' + (r.chg1 >= 0 ? 'rp-tag-up' : 'rp-tag-dn') + '" style="top:' + top(yl) + ';right:0;width:' + ((padR - 2) / W * 100).toFixed(2) + '%">' + fmt(last.close) + '</span>';
     // Trục thời gian.
+    let ax = '';
     for (let k = 0; k < 6; k++) {
       const i = Math.round((k * (n - 1)) / 5);
-      g += '<text class="rp-axis" x="' + x(i).toFixed(1) + '" y="' + axisY + '" text-anchor="middle">' + dateOf(bars[i].time, true).slice(3) + '</text>';
+      ax += '<span class="rp-axis" style="left:' + (x(i) / W * 100).toFixed(2) + '%">' + dateOf(bars[i].time, true).slice(3) + '</span>';
     }
     // Dòng tiêu đề kiểu "HPG · 1D  O… H… L… C… +x (+y%)".
     const ch = last.close - r.prev.close;
-    const head = '<text class="rp-chead" x="4" y="14"><tspan class="rp-chsym">' + esc(r.symbol) + ' · 1D</tspan>' +
-      '  O<tspan class="rp-chv">' + fmt(last.open) + '</tspan> H<tspan class="rp-chv">' + fmt(last.high) + '</tspan> L<tspan class="rp-chv">' + fmt(last.low) + '</tspan>' +
-      ' C<tspan class="rp-chv">' + fmt(last.close) + '</tspan> <tspan class="' + (ch >= 0 ? 'rp-chup' : 'rp-chdn') + '">' + sgn(ch) + ' (' + pct(r.chg1) + ')</tspan>' +
-      '   <tspan class="rp-ma20t">MA20</tspan> <tspan class="rp-ma50t">MA50</tspan> <tspan class="rp-ma200t">MA200</tspan></text>';
-    return '<svg class="rp-chart" viewBox="0 0 ' + W + ' ' + Hh + '" role="img" aria-label="Biểu đồ giá ' + esc(r.symbol) + '">' + g + head + '</svg>';
+    const head = '<div class="rp-chead"><b class="rp-chsym">' + esc(r.symbol) + ' · 1D</b>' +
+      ' O<i class="rp-chv">' + fmt(last.open) + '</i> H<i class="rp-chv">' + fmt(last.high) + '</i> L<i class="rp-chv">' + fmt(last.low) + '</i>' +
+      ' C<i class="rp-chv">' + fmt(last.close) + '</i> <i class="' + (ch >= 0 ? 'rp-chup' : 'rp-chdn') + '">' + sgn(ch) + ' (' + pct(r.chg1) + ')</i>' +
+      ' <i class="rp-ma20t">MA20</i> <i class="rp-ma50t">MA50</i> <i class="rp-ma200t">MA200</i></div>';
+    return '<div class="rp-chart" role="img" aria-label="Biểu đồ giá ' + esc(r.symbol) + '">' + head +
+      '<div class="rp-plot"><svg viewBox="0 0 ' + W + ' ' + PH + '" preserveAspectRatio="none" aria-hidden="true">' + g + '</svg>' + t + '</div>' +
+      '<div class="rp-xaxis">' + ax + '</div></div>';
   }
 
   // ---------- HTML ----------
@@ -935,12 +942,50 @@ window.VST = window.VST || {};
         if (bits.length) out.push('<b>Tài chính:</b> ' + bits.join(', ') + '.');
       }
     }
-    const val = [];
-    if (r.row && r.row.pe != null) val.push('P/E ' + fmt(r.row.pe, 1));
-    if (r.row && r.row.pb != null) val.push('P/B ' + fmt(r.row.pb, 2));
-    if (r.row) val.push('xếp hạng cơ bản ' + r.row.rank + ' (' + fmt(r.row.total, 1) + '/100)');
-    if (val.length) out.push('<b>Định giá:</b> ' + val.join(', ') + (r.review ? ' — đánh giá chung <b>' + esc(r.review.verdict) + '</b>' : '') + '.');
+    // Định giá: tóm tắt phần định giá cơ bản (giá trị hợp lý = trung bình các phương pháp); chỉ số P/E, P/B, xếp hạng nằm
+    // ở bảng "Chỉ tiêu tài chính" cột phải. Không có định giá thì giữ câu ngắn cũ.
+    const vl = r.valuation;
+    const SHORT = { pe: 'P/E', pb: 'P/B', ev: 'EV/EBITDA', graham: 'Graham', ri: 'thu nhập thặng dư', dcf: 'DCF', ddm: 'cổ tức' };
+    if (vl && vl.fair != null) {
+      const used = (vl.methods || []).filter((m) => m.value != null);
+      out.push('<b>Định giá:</b> giá trị hợp lý <b>' + fmt(vl.fair, 0) + ' đồng/cp</b>, trung bình ' + used.length + ' phương pháp (' +
+        used.map((m) => (SHORT[m.id] || m.label) + ' ' + fmt(m.value, 0)).join('; ') + ')' +
+        (vl.upside != null ? ', ' + (vl.upside >= 0 ? 'cao hơn' : 'thấp hơn') + ' thị giá ' + fmt(Math.abs(vl.upside) * 100, 1) + '%' : '') +
+        (vl.verdict ? ' — <b>' + esc(vl.verdict) + '</b>' : '') + '. Chi tiết ở phần Định giá.');
+    } else {
+      const val = [];
+      if (r.row && r.row.pe != null) val.push('P/E ' + fmt(r.row.pe, 1));
+      if (r.row && r.row.pb != null) val.push('P/B ' + fmt(r.row.pb, 2));
+      if (r.row) val.push('xếp hạng cơ bản ' + r.row.rank + ' (' + fmt(r.row.total, 1) + '/100)');
+      if (val.length) out.push('<b>Định giá:</b> ' + val.join(', ') + (r.review ? ' — đánh giá chung <b>' + esc(r.review.verdict) + '</b>' : '') + '.');
+    }
     return out;
+  }
+
+  // Bảng "Chỉ tiêu tài chính" nhỏ ở trang 1 (2 cặp chỉ tiêu – giá trị mỗi hàng): P/E, P/B, EPS, BVPS, ROE, vốn hóa,
+  // xếp hạng cơ bản, đánh giá chung. Không có dữ liệu cơ bản thì không hiện.
+  function keyFinTable(r) {
+    const row = r.row, v = r.valuation;
+    if (!row && !v) return '';
+    const num = (x) => ({ html: x, cls: 'num' });
+    const mk = (id) => (row && row.marks && row.marks[id] ? row.marks[id].x : null);
+    const eps = v && v.eps != null ? v.eps : row && row.eps, bvps = v && v.bvps != null ? v.bvps : row && row.bvps;
+    const roe = mk('roe') != null ? mk('roe') : v && v.hist ? v.hist.roeL : null;
+    const f = (x, n, suf) => (x == null || !isFinite(x) ? '–' : fmt(x, n) + (suf || ''));
+    const cells = [
+      ['P/E', f(row && row.pe, 1, 'x')], ['P/B', f(row && row.pb, 2, 'x')],
+      ['EPS (đ)', f(eps, 0)], ['BVPS (đ)', f(bvps, 0)],
+      ['ROE', f(roe != null ? roe * 100 : null, 1, '%')], ['Vốn hóa (tỷ)', f(row && row.cap != null ? row.cap / 1e9 : null, 0)],
+    ];
+    if (row) cells.push(['Xếp hạng', row.rank + ' (' + fmt(row.total, 1) + ')']);
+    if (r.review) cells.push(['Đánh giá', esc(r.review.verdict)]);
+    else if (v && v.beta != null) cells.push(['Beta', fmt(v.beta, 2)]);
+    const rows = [];
+    for (let i = 0; i < cells.length; i += 2) {
+      const a = cells[i], b = cells[i + 1] || ['', ''];
+      rows.push([a[0], num('<b>' + a[1] + '</b>'), b[0], num(b[1] ? '<b>' + b[1] + '</b>' : '')]);
+    }
+    return H2('Chỉ tiêu tài chính') + table(null, rows, 'rp-kv rp-keyfin');
   }
 
   function render(r) {
@@ -1010,8 +1055,8 @@ window.VST = window.VST || {};
         ['SMA50', num(fmt(r.ma50)), act(r.close >= r.ma50)],
         ['SMA100', num(fmt(I.sma100)), I.sma100 ? act(r.close >= I.sma100) : '–'],
         ['SMA200', num(fmt(r.ma200)), r.ma200 ? act(r.close >= r.ma200) : '–'],
-      ].map((row) => row), 'rp-ind');
-    h += '<div class="rp-cols"><div>' + L + '</div><div class="rp-side">' + R + '</div></div>';
+      ].map((row) => row), 'rp-ind') + keyFinTable(r);
+    h += '<div class="rp-cols rp-fill"><div>' + L + '</div><div class="rp-side">' + R + '</div></div>';
     h += pageFoot(r) + '</section>';
 
     // ================= TRANG 2 =================

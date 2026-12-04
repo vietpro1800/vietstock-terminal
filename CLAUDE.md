@@ -98,7 +98,8 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     `js/tech-report.js` — báo cáo phân tích kỹ thuật chi tiết thuần (`VST.techReport.analyze(bars, opts)` tính MA/RSI/ATR,
     hiệu suất, cấu trúc đỉnh/đáy, kháng cự–hỗ trợ, kế hoạch giao dịch, 3 kịch bản + xác suất theo luật, P/B phân vị 1 năm,
     khối ngoại nếu có; `render(r)` → HTML kiểu bản tin chiến lược: dải tiêu đề, câu tiêu đề chính, 2 cột chữ/bảng, ô mã + khuyến nghị,
-    bảng chỉ báo MUA/BÁN, biểu đồ nến kiểu TradingView + Fibonacci và khối ngoại SVG, 3 thẻ kịch bản; 3 `.rp-page` = 3 trang Letter khi in
+    bảng chỉ báo MUA/BÁN, bảng "Chỉ tiêu tài chính" (P/E, P/B, EPS, BVPS, ROE, vốn hóa, xếp hạng), ý "Định giá" ở Tóm tắt cơ bản = tóm tắt giá trị hợp lý theo các phương pháp,
+    biểu đồ nến kiểu TradingView + Fibonacci (vùng vẽ SVG co giãn `preserveAspectRatio="none"`, chữ là HTML; trang 1 `.rp-cols.rp-fill` cho đồ thị kéo dài sát chân trang) và khối ngoại SVG, 3 thẻ kịch bản; 3 `.rp-page` = 3 trang Letter khi in
     (có `opts.valuation`: trang 4 = định giá và khuyến nghị (tổng hợp, chi phí vốn, biên độ), có DCF thì trang 5 = chiết khấu dòng tiền
     (WACC, dự phóng, cầu nối EV, độ nhạy), tiếp theo trang định giá so sánh (bội số, bảng cùng nhóm, thu nhập thặng dư, Graham, cổ tức), trang P/E–P/B lịch sử 5 năm
     (`valuationHistory`: EPS 4 quý, số liệu kỳ chỉ dùng sau ngày kết thúc kỳ + `histLagDays`, trung bình ±1σ; cần `opts.company`), trang tóm tắt tài chính
