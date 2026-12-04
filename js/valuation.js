@@ -259,7 +259,8 @@ window.VST = window.VST || {};
     if (!paid.length) return { value: null, reason: 'thiếu cột cổ tức đã trả' };
     // Năm "có trả": tiền cổ tức ≥ minYearPayout × LNST công ty mẹ (bỏ khoản lẻ, vd cổ tức công ty con trả cổ đông thiểu số).
     const years = rows.filter((x) => Math.abs(x.d) > 0 && (!(x.n > 0) || Math.abs(x.d) >= D.minYearPayout * x.n)).length;
-    if (years < D.minYears) return { value: null, reason: 'trả cổ tức tiền mặt ' + years + '/' + paid.length + ' năm, chưa đều' };
+    const need = ctx.kind === 'bank' && D.minYearsBank ? D.minYearsBank : D.minYears;
+    if (years < need) return { value: null, reason: 'trả cổ tức tiền mặt ' + years + '/' + paid.length + ' năm, chưa đều' };
     const B = basePeriod(P, Y, 'div');
     const dps = Math.abs(P.get(B, 'div')) / ctx.shares;
     const niB = niPar(P, B);
@@ -267,13 +268,18 @@ window.VST = window.VST || {};
     if (payout == null || payout <= 0 || payout > D.maxPayout) return { value: null, reason: 'tỷ lệ chi trả ' + (payout == null ? 'không xác định' : fmtN(payout * 100, 0) + '%') + ' bất thường' };
     if (ctx.r - ctx.gL < cfg.dcf.minSpread) return { value: null, reason: 'chi phí vốn quá sát tăng trưởng dài hạn' };
     const gs = clamp(ctx.roe > 0 ? ctx.roe * Math.max(0, 1 - payout) : 0, 0, cfg.dcf.gMax);
-    let d = dps, pv = 0;
+    // Lợi nhuận/cp tăng gs giảm dần về gL; tỷ lệ chi trả tăng dần (tuyến tính 5 năm) về mức bền vững 1 − gL/ROE
+    // (tăng trưởng gL chỉ cần giữ lại gL/ROE lợi nhuận). Không đổi tỷ lệ thì DN/ngân hàng trả tiền mặt ít, phần lớn
+    // trả bằng cổ phiếu, bị định giá thấp phi lý vì giai đoạn cuối vẫn giữ lại lợi nhuận mà không tăng trưởng thêm.
+    const pT = Math.min(1, Math.max(payout, ctx.roe > ctx.gL ? 1 - ctx.gL / ctx.roe : payout));
+    let e = dps / payout, d = dps, pv = 0;
     for (let t = 1; t <= 5; t++) {
-      d *= 1 + gs + (ctx.gL - gs) * (t - 1) / 4;
+      e *= 1 + gs + (ctx.gL - gs) * (t - 1) / 4;
+      d = e * (payout + (pT - payout) * t / 5);
       pv += d / Math.pow(1 + ctx.r, t);
     }
     pv += d * (1 + ctx.gL) / (ctx.r - ctx.gL) / Math.pow(1 + ctx.r, 5);
-    return { value: pv, dps: dps, payout: payout, gs: gs, years: years, of: paid.length };
+    return { value: pv, dps: dps, payout: payout, payoutT: pT, gs: gs, years: years, of: paid.length };
   }
 
   // Chất lượng lợi nhuận: Σ CFO / Σ LNST các năm có đủ hai số.
@@ -344,10 +350,11 @@ window.VST = window.VST || {};
     }
     let dd = null;
     if (shares > 0) {
-      dd = ddm(P, Y, { r: r, gL: gL, shares: shares, roe: hist.roe }, cfg);
+      dd = ddm(P, Y, { r: r, gL: gL, shares: shares, roe: hist.roe, kind: kind }, cfg);
       add('ddm', 'Chiết khấu cổ tức', dd.value,
-        dd.value != null ? 'DPS ' + fmtN(dd.dps) + ' tăng ' + fmtN(dd.gs * 100, 1) + '% giảm dần về ' + fmtN(gL * 100, 1) + '% trong 5 năm, chiết khấu ' + fmtN(r * 100, 1) + '%' : 'Không áp dụng: ' + dd.reason,
-        dd.value != null ? 'trả cổ tức tiền mặt ' + dd.years + '/' + dd.of + ' năm, tỷ lệ chi trả ' + fmtN(dd.payout * 100, 0) + '%' : '');
+        dd.value != null ? 'DPS ' + fmtN(dd.dps) + ', lợi nhuận tăng ' + fmtN(dd.gs * 100, 1) + '% giảm dần về ' + fmtN(gL * 100, 1) + '% trong 5 năm, chiết khấu ' + fmtN(r * 100, 1) + '%' : 'Không áp dụng: ' + dd.reason,
+        dd.value != null ? 'trả cổ tức tiền mặt ' + dd.years + '/' + dd.of + ' năm, tỷ lệ chi trả ' + fmtN(dd.payout * 100, 0) + '%' +
+          (dd.payoutT > dd.payout + 0.005 ? ' tăng dần về ' + fmtN(dd.payoutT * 100, 0) + '%' : '') : '');
     }
     const q = kind === 'corp' && (cfg.dcf.excludeSectors || []).indexOf(row.sector) < 0 ? quality(P, Y) : null;
 

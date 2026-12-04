@@ -290,7 +290,7 @@ VST.config = {
         maxNegFcf: 3,             // dòng tiền tự do lịch sử âm ≥ số năm này → bỏ DCF
         excludeSectors: ['Bất động sản', 'Dịch vụ tài chính', 'Bảo hiểm', 'Ngân hàng'],
       },
-      ddm: { minYears: 4, minYearPayout: 0.1, maxPayout: 1.2 }, // trả cổ tức tiền mặt (≥ 10% LNST) ≥ 4/5 năm, tỷ lệ chi trả ≤ 120%
+      ddm: { minYears: 4, minYearsBank: 3, minYearPayout: 0.1, maxPayout: 1.2 }, // trả cổ tức tiền mặt (≥ 10% LNST) ≥ 4/5 năm (ngân hàng ≥ 3/5: NHNN hạn chế cổ tức tiền mặt 2021–2022), tỷ lệ chi trả ≤ 120%
       quality: { good: 1, low: 0.5 },      // Σ CFO / Σ LNST: ≥ good tốt, < low cảnh báo
       // Tỷ trọng; phương pháp không tính được thì chia lại cho các phương pháp còn lại.
       weights: {

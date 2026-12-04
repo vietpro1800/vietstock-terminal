@@ -223,11 +223,22 @@
     const dd = v.ddm;
     near(dd.payout, 0.4, 1e-12);
     near(dd.gs, 0.1 * 0.6, 1e-12);
-    let d = 400, pv = 0;
-    for (let t = 1; t <= 5; t++) { d *= 1 + 0.06 + (0.04 - 0.06) * (t - 1) / 4; pv += d / Math.pow(1.12, t); }
+    near(dd.payoutT, 0.6, 1e-12, 'tỷ lệ chi trả bền vững 1 − g/ROE = 1 − 4%/10%');
+    let e = 1000, d = 400, pv = 0;
+    for (let t = 1; t <= 5; t++) { e *= 1 + 0.06 + (0.04 - 0.06) * (t - 1) / 4; d = e * (0.4 + 0.2 * t / 5); pv += d / Math.pow(1.12, t); }
     pv += d * 1.04 / 0.08 / Math.pow(1.12, 5);
     near(dd.value, pv, 1e-6);
     near(v.quality.ratio, 1.2, 1e-12, 'CFO 120 / LNST 100');
+  });
+
+  test('Ngân hàng: chiết khấu cổ tức chỉ cần trả tiền mặt 3/5 năm (doanh nghiệp vẫn 4/5)', function () {
+    const D = { 2021: 0, 2022: 0, 2023: -30, 2024: -30, 2025: -30 };
+    const P = { periods: ['2021', '2022', '2023', '2024', '2025'], get: (p, k) => (k === 'div' ? D[p] : k === 'niP' ? 100 : null) };
+    const c = Object.assign({}, cfg.valuation);
+    const bank = V._.ddm(P, 2025, { r: 0.12, gL: 0.04, shares: 10, roe: 0.18, kind: 'bank' }, c);
+    eq(bank.value > 0, true, 'ngân hàng 3/5 năm được tính');
+    near(bank.payoutT, 1 - 0.04 / 0.18, 1e-12);
+    has(V._.ddm(P, 2025, { r: 0.12, gL: 0.04, shares: 10, roe: 0.18, kind: 'corp' }, c).reason, '3/5 năm');
   });
 
   test('Không trả cổ tức đều → không dùng chiết khấu cổ tức; thiếu file bổ sung → chỉ 4 phương pháp cũ', function () {
