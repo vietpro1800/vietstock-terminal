@@ -104,7 +104,8 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     (WACC, dự phóng, cầu nối EV, độ nhạy), tiếp theo trang định giá so sánh (bội số, bảng cùng nhóm, thu nhập thặng dư, Graham, cổ tức), trang P/E–P/B lịch sử 5 năm
     (`valuationHistory`: EPS 4 quý, số liệu kỳ chỉ dùng sau ngày kết thúc kỳ + `histLagDays`, trung bình ±1σ; cần `opts.company`), trang tóm tắt tài chính
     (`valuation.fin`: các năm + TTM), kết luận sang trang cuối; không giới hạn số trang),
-    đầu/chân trang gradient mỗi trang). Định dạng theo file Word mẫu bản tin chiến lược: phông `--rp-font` (SVN-Gilroy nếu máy đã cài, không thì
+    đầu/chân trang theo mẫu Excel bản tin: chân trang = kẻ xanh lá mảnh + "Tên | ĐƠN VỊ" + "Trang N" (số trang điền cuối `render`), đầu trang từ trang 2 =
+    "MÃ | BÁO CÁO PHÂN TÍCH" + ngày xuất báo cáo (`r.created`, `opts.created`) + kẻ xanh lá; chữ chuyển màu xanh lá → navy vẽ bằng SVG `<text>` (`gradText`), không dùng CSS background-clip vì để lại viền khi in). Định dạng theo file Word mẫu bản tin chiến lược: phông `--rp-font` (SVN-Gilroy nếu máy đã cài, không thì
     Be Vietnam Pro qua Google Fonts), màu `--rp-*` (navy #1D4289, xanh lá #00B74F, bảng kẻ ngang #D9D9D9). Logo, tên, đơn vị, câu ghi chú
     "tạo tự động" ở `VST.config.powerrank.report.brand` (logo `img/report-logo.png`). Nút "Đánh giá chi tiết" trong khung đánh
     giá tải nến ngày của mã + VN-Index (`VST.config.powerrank.report`), mở lớp phủ `#pr-report`; "Xuất PDF" = in trình duyệt
