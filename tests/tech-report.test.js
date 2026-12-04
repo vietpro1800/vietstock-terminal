@@ -124,6 +124,23 @@
     });
   });
 
+  test('Có định giá cơ bản: thêm trang 4 với mục định giá và biểu đồ biên độ', function () {
+    const val = {
+      symbol: 'AAA', price: 20, priceVnd: 20000, fair: 25000, lo: 18000, hi: 31000, upside: 0.25, verdict: 'Rẻ, biên an toàn cao',
+      methods: [{ id: 'pe', label: 'P/E so sánh', value: 24000, wUsed: 0.5, basis: 'EPS × P/E', note: '' },
+        { id: 'ri', label: 'Thu nhập thặng dư', value: 26000, wUsed: 0.5, basis: 'BVPS × P/B', note: '' },
+        { id: 'pb', label: 'P/B so sánh', value: null, basis: 'VCSH âm', note: '' }],
+      paragraphs: ['Giá trị hợp lý tổng hợp của AAA khoảng 25,00.', 'Kết luận định giá: Rẻ, biên an toàn cao.'],
+      beta: 1.1, r: 0.128, rf: 0.04, mrp: 0.08, g: 0.04,
+    };
+    const html = TR.render(TR.analyze(up, { symbol: 'AAA', name: 'Công ty A', exchange: 'HOSE', index: up, valuation: val }));
+    eq((html.match(/class="rp-page"/g) || []).length, 4);
+    ['Định giá cơ bản', 'Kết quả định giá', 'Biên độ định giá', 'rp-vchart', 'Thị giá 20,00'].forEach((k) => ok(html.indexOf(k) >= 0, 'thiếu ' + k));
+    ok(html.indexOf('Kết luận và lịch theo dõi') > html.indexOf('Định giá cơ bản'), 'kết luận nằm sau định giá');
+    ok(!/undefined|NaN/.test(html), 'có undefined/NaN');
+    eq((TR.render(TR.analyze(up, { symbol: 'AAA', index: up })).match(/class="rp-page"/g) || []).length, 3, 'không có định giá thì 3 trang');
+  });
+
   const failed = results.filter((r) => !r.ok);
   if (isNode) {
     results.forEach((r) => console.log((r.ok ? '✓ ' : '✗ ') + r.name + (r.ok ? '' : ' — ' + r.err)));

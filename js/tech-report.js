@@ -283,7 +283,7 @@ window.VST = window.VST || {};
       perf: perf, win: win, lastHighs: lastHighs, lastLows: lastLows, lowerHighs: lowerHighs, higherHighs: higherHighs, higherLow: higherLow,
       lim: lim, band: band, res: res, sup: sup, kc1: kc1, supP: supP, state: state, stance: stance, plan: plan, idx: idx,
       scenarios: scenarios, pbStat: pbStat, foreign: foreign,
-      row: opts.row || null, review: opts.review || null, company: co || null, brand: opts.brand || null,
+      row: opts.row || null, review: opts.review || null, valuation: opts.valuation || null, company: co || null, brand: opts.brand || null,
       chart: { bars: bars.slice(-cfg.chartBars), ma20: ma20a.slice(-cfg.chartBars), ma50: ma50a.slice(-cfg.chartBars), ma200: ma200a.slice(-cfg.chartBars) },
     };
   }
@@ -486,7 +486,7 @@ window.VST = window.VST || {};
   // ---------- HTML ----------
   // Bố cục kiểu bản tin chiến lược: dải tiêu đề màu, câu tiêu đề chính, 2 cột (chữ bên trái, bảng số liệu bên phải),
   // ô mã cổ phiếu cỡ lớn + bảng khuyến nghị, bảng chỉ báo kỹ thuật có hành động MUA/BÁN, biểu đồ khối ngoại.
-  // In ra PDF: 3 trang A4 (class rp-page ngắt trang khi in).
+  // In ra PDF: 3 trang Letter (4 trang khi có mục định giá cơ bản); class rp-page ngắt trang khi in.
 
   function table(head, rows, cls) {
     return '<table class="rp-table' + (cls ? ' ' + cls : '') + '">' + (head ? '<thead><tr>' + head.map((h) => '<th>' + esc(h) + '</th>').join('') + '</tr></thead>' : '') + '<tbody>' +
@@ -521,6 +521,56 @@ window.VST = window.VST || {};
       g += '<text class="rp-f-lbl" x="' + (xx + w / 2).toFixed(1) + '" y="' + (Hh - 6) + '" text-anchor="middle">' + dateOf(x.time) + '</text>';
     });
     return '<svg class="rp-fchart" viewBox="0 0 ' + W + ' ' + Hh + '" role="img" aria-label="Giao dịch khối ngoại">' + g + '</svg>';
+  }
+
+  // Mục "Định giá cơ bản": đoạn đánh giá + bảng phương pháp + biểu đồ khoảng giá trị (thanh ngang, vạch thị giá).
+  function valuationSection(r) {
+    const v = r.valuation;
+    const k = (x) => (x == null ? '–' : fmt(x / 1000));
+    const paras = v.paragraphs.map(function (t) {
+      return esc(t).replace(/^(Kết luận định giá:)/, '<b>$1</b>').replace(/^(So sánh với [^:]+:)/, '<b>$1</b>');
+    });
+    let h = '<div class="rp-cols"><div>' + H2('Định giá cơ bản') + bullets(paras) + '</div><div class="rp-side">' + H2('Kết quả định giá') +
+      table(['Phương pháp', 'Giá trị', 'Tỷ trọng'], v.methods.map(function (m) {
+        return [m.label, num('<b>' + k(m.value) + '</b>'), num(m.value == null ? '–' : fmt(m.wUsed * 100, 0) + '%')];
+      }).concat(v.fair == null ? [] : [
+        [{ html: '<b>Giá trị hợp lý</b>' }, num('<b class="rp-neu">' + k(v.fair) + '</b>'), num('100%')],
+        ['Thị giá', num(fmt(v.price)), ''],
+        ['Biên an toàn', v.upside == null ? '–' : tone(v.upside, 1), ''],
+        ['Kết luận', { cls: 'num', html: '<b class="' + (v.upside >= 0.1 ? 'rp-up' : v.upside > -0.1 ? '' : 'rp-dn') + '">' + esc(v.verdict || '–') + '</b>' }, ''],
+      ]), 'rp-kv rp-val') + '</div></div>';
+    if (v.fair != null) h += H2('Biên độ định giá (nghìn đồng/cp)') + valuationSvg(v);
+    h += '<p class="rp-src">Giả định: chi phí vốn chủ r = ' + fmt(v.rf * 100, 1) + '% + beta ' + fmt(v.beta, 2) + ' × ' + fmt(v.mrp * 100, 1) + '% = ' +
+      fmt((v.rCapm != null ? v.rCapm : v.r) * 100, 1) + '%' + (v.rCapm != null && v.r > v.rCapm ? ', nâng lên mức sàn ' + fmt(v.r * 100, 1) + '%' : '') +
+      '; tăng trưởng dài hạn ' + fmt(v.g * 100, 1) + '%; EPS = LNST 4 quý gần nhất / số cổ phiếu, BVPS = VCSH cuối kỳ / số cổ phiếu. ' +
+      v.methods.map((m) => m.label + ': ' + m.basis).join('. ') + '.</p>';
+    return h;
+  }
+
+  function valuationSvg(v) {
+    const ms = v.methods.filter((m) => m.value != null);
+    const items = ms.map((m) => ({ label: m.label, value: m.value, cls: 'rp-vb' })).concat([{ label: 'Tổng hợp', value: v.fair, cls: 'rp-vb rp-vb-fair' }]);
+    const W = 720, L = 150, R = 56, rowH = 24, top = 10, Hh = top + items.length * rowH + 22;
+    const mx = Math.max.apply(null, items.map((x) => x.value).concat([v.priceVnd || 0])) * 1.08;
+    const X = (x) => L + (W - L - R) * x / mx;
+    let g = '';
+    for (let t = 0; t <= 4; t++) {
+      const xv = mx * t / 4, xx = X(xv);
+      g += '<line class="rp-vgrid" x1="' + xx.toFixed(1) + '" x2="' + xx.toFixed(1) + '" y1="' + top + '" y2="' + (Hh - 18) + '"/>' +
+        '<text class="rp-vaxis" x="' + xx.toFixed(1) + '" y="' + (Hh - 5) + '" text-anchor="middle">' + fmt(xv / 1000, 0) + '</text>';
+    }
+    items.forEach(function (it, i) {
+      const y = top + i * rowH + 4, w = Math.max(1, X(it.value) - L);
+      g += '<text class="rp-vlbl" x="' + (L - 8) + '" y="' + (y + 12) + '" text-anchor="end">' + esc(it.label) + '</text>' +
+        '<rect class="' + it.cls + '" x="' + L + '" y="' + y + '" width="' + w.toFixed(1) + '" height="16"/>' +
+        '<text class="rp-vval" x="' + (L + w + 5).toFixed(1) + '" y="' + (y + 12) + '">' + fmt(it.value / 1000) + '</text>';
+    });
+    if (v.priceVnd) {
+      const xp = X(v.priceVnd);
+      g += '<line class="rp-vprice" x1="' + xp.toFixed(1) + '" x2="' + xp.toFixed(1) + '" y1="' + (top - 4) + '" y2="' + (Hh - 18) + '"/>' +
+        '<text class="rp-vptxt" x="' + (xp + 4).toFixed(1) + '" y="' + (top + 4) + '">Thị giá ' + fmt(v.price) + '</text>';
+    }
+    return '<svg class="rp-vchart" viewBox="0 0 ' + W + ' ' + Hh + '" role="img" aria-label="Biên độ định giá">' + g + '</svg>';
   }
 
   function brandOf(r) {
@@ -736,7 +786,8 @@ window.VST = window.VST || {};
     if (fi.ytd != null) fr.push(['LNST ' + fi.ytdLabel, num(fmt(fi.ytd / 1e9, 0) + ' tỷ'), fi.ytdYoY != null ? tone(fi.ytdYoY, 0) : '–']);
     if (r.pbStat) fr.push(['P/B (phân vị 1 năm)', num(fmt(r.pbStat.now)), num(fmt(r.pbStat.pctile * 100, 0) + '%')]);
     if (r.row && r.row.pe != null) fr.push(['P/E', num(fmt(r.row.pe, 1)), '']);
-    if (r.row && r.row.iv) fr.push(['Giá trị nội tại', num(fmt(r.row.iv / 1000)), tone(r.close * 1000 / r.row.iv - 1, 1)]);
+    if (r.valuation && r.valuation.fair) fr.push(['Giá trị hợp lý', num(fmt(r.valuation.fair / 1000)), tone(r.valuation.fair / (r.close * 1000) - 1, 1)]);
+    else if (r.row && r.row.iv) fr.push(['Giá trị nội tại', num(fmt(r.row.iv / 1000)), tone(r.close * 1000 / r.row.iv - 1, 1)]);
     if (r.row) fr.push(['Xếp hạng cơ bản', num(r.row.rank + ''), num(fmt(r.row.total, 1) + '/100')]);
     const fl = [];
     if (r.review && r.review.paragraphs && r.review.paragraphs[0]) fl.push(esc(r.review.paragraphs[0]));
@@ -751,6 +802,11 @@ window.VST = window.VST || {};
       return '<section class="rp-scn rp-' + sc.cls + '"><header><b>' + esc(sc.title.replace(/^KỊCH BẢN \d — /, '')) + '</b><span>' + sc.prob + '%</span></header>' +
         sc.rows.map((x) => '<p><b>' + esc(x[0]) + ':</b> ' + esc(x[1]) + '</p>').join('') + '</section>';
     }).join('') + '</div><p class="rp-src">Xác suất là ước lượng theo luật (MA20/MA200, RSI, khối lượng, VN-Index), không phải kết quả mô hình định lượng.</p>';
+
+    // Định giá cơ bản (nếu có): sang trang 4, kèm kết luận.
+    if (r.valuation) {
+      h += pageFoot(r) + '</section><section class="rp-page">' + pageHead(r, 4) + valuationSection(r);
+    }
 
     // Kết luận + mốc theo dõi.
     const concl = S + ' ' + (r.state.id === 'rebound' ? 'đang có nhịp hồi' + (r.volRatio > 1.1 ? ' chất lượng, giá tăng cùng khối lượng' : '') : r.state.id === 'up' ? 'đang trong xu hướng tăng' : r.state.id === 'pullback' ? 'đang điều chỉnh trong xu hướng tăng' : r.state.id === 'down' ? 'vẫn trong xu hướng giảm' : r.state.id === 'recover' ? 'vừa vượt MA200' : 'đang đi ngang') +
