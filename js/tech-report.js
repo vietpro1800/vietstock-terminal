@@ -959,13 +959,11 @@ window.VST = window.VST || {};
     // Định giá: tóm tắt phần định giá cơ bản (giá trị hợp lý = trung bình các phương pháp); chỉ số P/E, P/B, xếp hạng nằm
     // ở bảng "Chỉ tiêu tài chính" cột phải. Không có định giá thì giữ câu ngắn cũ.
     const vl = r.valuation;
-    const SHORT = { pe: 'P/E', pb: 'P/B', ev: 'EV/EBITDA', graham: 'Graham', ri: 'thu nhập thặng dư', dcf: 'DCF', ddm: 'cổ tức' };
     if (vl && vl.fair != null) {
       const used = (vl.methods || []).filter((m) => m.value != null);
-      out.push('<b>Định giá:</b> giá trị hợp lý <b>' + fmt(vl.fair, 0) + ' đồng/cp</b>, trung bình ' + used.length + ' phương pháp (' +
-        used.map((m) => (SHORT[m.id] || m.label) + ' ' + fmt(m.value, 0)).join('; ') + ')' +
+      out.push('<b>Định giá:</b> giá trị hợp lý <b>' + fmt(vl.fair, 0) + ' đ/cp</b> (trung bình ' + used.length + ' phương pháp)' +
         (vl.upside != null ? ', ' + (vl.upside >= 0 ? 'cao hơn' : 'thấp hơn') + ' thị giá ' + fmt(Math.abs(vl.upside) * 100, 1) + '%' : '') +
-        (vl.verdict ? ' — <b>' + esc(vl.verdict) + '</b>' : '') + '. Chi tiết ở phần Định giá.');
+        (vl.verdict ? ' — <b>' + esc(vl.verdict) + '</b>' : '') + '.');
     } else {
       const val = [];
       if (r.row && r.row.pe != null) val.push('P/E ' + fmt(r.row.pe, 1));
