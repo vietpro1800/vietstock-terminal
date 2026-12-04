@@ -14,6 +14,7 @@
   }
   function eq(a, b, msg) { if (a !== b) throw new Error((msg ? msg + ': ' : '') + 'mong đợi ' + JSON.stringify(b) + ', nhận ' + JSON.stringify(a)); }
   function ok(c, msg) { if (!c) throw new Error(msg || 'điều kiện sai'); }
+  function near(a, b, tol, msg) { if (!(Math.abs(a - b) <= tol)) throw new Error((msg ? msg + ': ' : '') + 'mong đợi ≈' + b + ', nhận ' + a); }
 
   // Nến giả lập: giá theo hàm f(i), dao động nhỏ có tính lặp lại (không ngẫu nhiên).
   const T0 = Date.UTC(2025, 0, 2) / 1000 - 7 * 3600;
@@ -122,6 +123,22 @@
       });
       ok(!/undefined|NaN/.test(html), 'có undefined/NaN');
     });
+  });
+
+  test('P/E, P/B lịch sử: EPS 4 quý, chỉ dùng sau ngày kết thúc kỳ + lag; trung bình, độ lệch chuẩn, phân vị', function () {
+    // LNST năm 2024 = 100 tỷ, 4 quý 2025 mỗi quý 30 tỷ (TTM Q4/2025 = 120 tỷ); VCSH 1.000 tỷ; 1 triệu cp.
+    const co = { shares: 1e6, v: { ni: { '2024': 100e9, '2025Q1': 30e9, '2025Q2': 30e9, '2025Q3': 30e9, '2025Q4': 30e9 },
+      eq: { '2024': 1000e9, '2025Q4': 1000e9 } } };
+    const t0 = Date.UTC(2025, 0, 1) / 1000;
+    const bars = [];
+    for (let i = 0; i < 230; i++) bars.push({ time: t0 + i * 2 * 86400, close: 1000 }); // giá 1 triệu đồng → vốn hóa 1.000 tỷ
+    const h = TR._.valuationHistory(bars, co, 45);
+    ok(h.pe && h.pb, 'có chuỗi P/E, P/B');
+    near(h.pe.series[0].v, 10, 1e-9, 'trước khi có số 2025: P/E theo LNST 2024 (sau lag)');
+    near(h.pe.now, 1000e9 / 120e9, 1e-9, 'cuối kỳ: TTM 4 quý 2025');
+    near(h.pb.now, 1, 1e-9);
+    ok(h.pe.sd > 0 && h.pe.lo < h.pe.hi, 'thống kê');
+    eq(h.pe.pctile > 0 && h.pe.pctile <= 1, true);
   });
 
   test('Có định giá cơ bản: thêm trang 4 với mục định giá và biểu đồ biên độ', function () {

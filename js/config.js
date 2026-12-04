@@ -307,7 +307,8 @@ VST.config = {
     },
     // Báo cáo phân tích kỹ thuật chi tiết (js/tech-report.js): số ngày nến tải, chỉ số so sánh, tham số luật.
     report: {
-      days: 420,              // đủ ~280 phiên cho MA200 và nền 250 phiên
+      days: 1100,             // ~3 năm: đủ cho MA200, nền 250 phiên và P/E, P/B lịch sử
+      histLagDays: 45,        // P/E, P/B lịch sử: số liệu quý chỉ dùng sau ngày kết thúc quý bấy nhiêu ngày (thời điểm công bố)
       indexSymbol: 'VNINDEX',
       mergePct: 0.35,         // gộp mốc giá cách nhau < 0,35%
       maxLevels: 6,           // tối đa số mốc kháng cự / hỗ trợ mỗi phía

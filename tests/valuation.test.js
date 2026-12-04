@@ -142,6 +142,19 @@
     eq(v.peers.total, 10);
   });
 
+  test('Tóm tắt tài chính: các năm + TTM, EPS = LNST công ty mẹ / số CP, biên gộp, tăng trưởng', function () {
+    const cos = ['AAA', 'BBB', 'CCC', 'DDD'].map((s) => corp(s, 0.1, { extra: true }));
+    const v = setup(cos, { AAA: 10, BBB: 10, CCC: 10, DDD: 10 })('AAA');
+    const f = v.fin;
+    eq(f.cols.map((c) => c.label).join(','), '2021,2022,2023,2024,2025,TTM Q3/26');
+    const rowOf = (label) => [].concat.apply([], f.sections.map((s) => s.rows)).find((r) => r.label === label);
+    near(rowOf('Doanh thu thuần').v[0], 1000e9, 1);
+    near(rowOf('Tăng trưởng doanh thu').v[1], 0.1, 1e-9);
+    near(rowOf('Biên lợi nhuận gộp').v[4], 0.2, 1e-9);
+    near(rowOf('EPS (đồng)').v[0], 100e9 / 1e8, 1e-6);
+    eq(f.sections.map((s) => s.title)[0], 'Kết quả kinh doanh (tỷ đồng)');
+  });
+
   test('Thu nhập thặng dư: ROE ≤ g thì không áp dụng; tổng hợp chia lại trọng số', function () {
     const cos = ['AAA', 'BBB', 'CCC', 'DDD'].map((s) => corp(s, 0, { base: { ni: 30e9 } })); // ROE 3% < g 4%
     const v = setup(cos, { AAA: 5, BBB: 5, CCC: 5, DDD: 5 })('AAA');

@@ -315,9 +315,11 @@ window.VST = window.VST || {};
     const Y = per.year;
     const years = [Y - 3, Y - 2, Y - 1, Y];
     const flags = {};
+    // Chỉ tiêu cân đối (số dư) thiếu cột năm thì lấy số cuối quý 4 cùng năm (file chỉ xuất theo quý).
     const val = function (key, pk) {
       const m = c.v[key];
-      const v = m && m[pk] != null ? m[pk] : null;
+      let v = m && m[pk] != null ? m[pk] : null;
+      if (v == null && m && FIELD[key] && !FIELD[key].is && /^\d{4}$/.test(pk) && m[pk + 'Q4'] != null) v = m[pk + 'Q4'];
       return v === 0 && FIELD[key] && FIELD[key].zero ? null : v;
     };
 

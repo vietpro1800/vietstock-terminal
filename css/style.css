@@ -2176,6 +2176,20 @@ html.pr-report-open, html.pr-report-open body { overflow: hidden; }
 .rp-proj td:first-child, .rp-rel td:first-child, .rp-peers td:first-child { white-space: nowrap; }
 .rp-proj td, .rp-proj th, .rp-peers td, .rp-peers th { padding-left: 5px; padding-right: 5px; }
 .rp-vsum td:first-child { white-space: nowrap; }
+.rp-hchart { display: block; width: 100%; height: auto; font-family: var(--rp-font); }
+.rp-hchart .rp-h-grid { stroke: var(--rp-chart-grid); stroke-width: 1; }
+.rp-hchart .rp-h-ax { font-size: 9px; fill: var(--rp-dim); }
+.rp-hchart .rp-h-line { fill: none; stroke: var(--rp-green); stroke-width: 1.6; }
+.rp-hchart .rp-h-mean { stroke: var(--rp-navy); stroke-width: 1.4; }
+.rp-hchart .rp-h-sd { stroke: var(--rp-warn); stroke-width: 1.2; stroke-dasharray: 5 3; }
+.rp-h-leg { margin: 2px 0 8px; font-size: 10.5px; color: var(--rp-ink); }
+.rp-h-leg i { display: inline-block; width: 16px; height: 0; margin: 0 4px 3px 8px; border-top: 2px solid var(--rp-green); vertical-align: middle; }
+.rp-h-leg i:first-child { margin-left: 0; }
+.rp-h-leg .rp-h-k2 { border-top-color: var(--rp-navy); }
+.rp-h-leg .rp-h-k3 { border-top: 2px dashed var(--rp-warn); }
+.rp-fin td, .rp-fin th { padding-top: 3px; padding-bottom: 3px; }
+.rp-fin td:first-child { white-space: nowrap; }
+.rp-fin tr.rp-fin-sec td { padding-top: 7px; font-weight: 800; color: var(--rp-navy); border-bottom: 1.5px solid var(--rp-navy); }
 
 /* Ô mã cổ phiếu cỡ lớn (nền xám #F2F2F2, chữ navy) */
 .rp-ticker { display: flex; align-items: stretch; gap: 2px; background: var(--rp-box); }
@@ -2294,7 +2308,8 @@ html.pr-report-open, html.pr-report-open body { overflow: hidden; }
   .rp-table th { padding: 3pt 4pt; }
   .rp-table td { padding: 2.1pt 4pt; }
   .rp-vlead { font-size: 11pt; margin-bottom: 3pt; }
-  .rp-proj, .rp-peers { font-size: 8.2pt; }
+  .rp-proj, .rp-peers, .rp-fin { font-size: 8.2pt; }
+  .rp-fin td, .rp-fin th { padding-top: 1.6pt; padding-bottom: 1.6pt; }
   .rp-strategy td { padding: 4.5pt 5pt; }
   .rp-strategy .rp-tag { font-size: 11pt; width: 44pt; }
   .rp-tk-sym { font-size: 38pt; padding: 6pt 4pt; }

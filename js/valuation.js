@@ -321,6 +321,128 @@ window.VST = window.VST || {};
       cols: kind === 'bank' ? { m2: 'NIM', g: 'Tăng trưởng TOI' } : { m2: 'Biên LN gộp', g: 'Tăng trưởng DT' } };
   }
 
+  // Tóm tắt tài chính kiểu báo cáo CTCK: các năm Y−4…Y và 12 tháng gần nhất (TTM), số liệu từ file FiinPro.
+  // Trả về { cols: [{ p, label }], sections: [{ title, rows: [{ label, f: 'bn'|'pct'|'vnd'|'x', v: [...] }] }] }.
+  // Tăng trưởng của TTM so với 12 tháng liền trước (cần 8 quý); chỉ tiêu theo cổ phiếu dùng số CP hiện tại.
+  function finSummary(P, Y, kind, company) {
+    if (!P || !company) return null;
+    const bank = kind === 'bank';
+    const flowKey = bank ? 'toi' : 'rev';
+    const raw = company.v || {};
+    const cols = [];
+    for (let y = Y - 4; y <= Y; y++) if (P.get(String(y), flowKey) != null) cols.push({ p: String(y), label: String(y) });
+    if (hasL(P) && P.ttmEnd) cols.push({ p: 'L', label: 'TTM Q' + P.ttmEnd.q + '/' + String(P.ttmEnd.y).slice(2) });
+    if (cols.length < 2) return null;
+    const sh = company.shares > 0 ? company.shares : null;
+    const g = (p, k) => P.get(p, k);
+    // Kỳ so sánh: năm trước; TTM so với 4 quý liền trước (số gốc trong file) hoặc cuối kỳ cùng quý năm trước.
+    const qv = (k, y, q) => (raw[k] && raw[k][y + 'Q' + q] != null ? raw[k][y + 'Q' + q] : null);
+    const prevFlow = function (p, k) {
+      if (p !== 'L') return g(String(Number(p) - 1), k);
+      let s = 0;
+      for (let i = 0; i < 4; i++) {
+        let y = P.ttmEnd.y - 1, q = P.ttmEnd.q - i;
+        while (q <= 0) { q += 4; y--; }
+        const x = qv(k, y, q);
+        if (x == null) return null;
+        s += x;
+      }
+      return s;
+    };
+    const prevStock = (p, k) => (p !== 'L' ? g(String(Number(p) - 1), k) : qv(k, P.ttmEnd.y - 1, P.ttmEnd.q));
+    const abs = (x) => (x == null ? null : Math.abs(x));
+    const neg = (x) => (x == null ? null : -Math.abs(x));
+    const dv = (a, b) => (a == null || b == null || !(b > 0) ? null : a / b);
+    const gr = (a, b) => (a == null || b == null || !(b > 0) ? null : a / b - 1);
+    const niP = (p) => niPar(P, p);
+    const eqP = (p) => eqPar(P, p);
+    const avgEqP = function (p) {
+      const e1 = eqP(p);
+      let e0 = prevStock(p, 'eq');
+      const m0 = prevStock(p, 'mi');
+      if (e0 != null && m0 > 0 && m0 < e0) e0 -= m0;
+      return e1 == null ? null : e0 == null ? e1 : (e1 + e0) / 2;
+    };
+    const avgOf = (p, k) => { const a = g(p, k), b = prevStock(p, k); return a == null ? null : b == null ? a : (a + b) / 2; };
+    const row = (label, f, fn) => ({ label: label, f: f, v: cols.map((c) => { const x = fn(c.p); return x == null || !isFinite(x) ? null : x; }) });
+    const debt = (p) => (g(p, 'std') == null && g(p, 'ltd') == null ? null : (g(p, 'std') || 0) + (g(p, 'ltd') || 0));
+    const perShare = [
+      row('EPS (đồng)', 'vnd', (p) => (sh ? dv(niP(p), sh) : null)),
+      row('BVPS (đồng)', 'vnd', (p) => (sh ? dv(eqP(p), sh) : null)),
+      row('Cổ tức tiền mặt/cp (đồng)', 'vnd', (p) => (sh && g(p, 'div') != null ? Math.abs(g(p, 'div')) / sh : null)),
+      row('ROE', 'pct', (p) => dv(niP(p), avgEqP(p))),
+      row('ROA', 'pct', (p) => dv(g(p, 'ni'), avgOf(p, 'ta'))),
+    ];
+    let sections;
+    if (!bank) {
+      sections = [
+        { title: 'Kết quả kinh doanh (tỷ đồng)', rows: [
+          row('Doanh thu thuần', 'bn', (p) => g(p, 'rev')),
+          row('Tăng trưởng doanh thu', 'pct', (p) => gr(g(p, 'rev'), prevFlow(p, 'rev'))),
+          row('Lợi nhuận gộp', 'bn', (p) => g(p, 'gp')),
+          row('Biên lợi nhuận gộp', 'pct', (p) => dv(g(p, 'gp'), g(p, 'rev'))),
+          row('Chi phí bán hàng và quản lý', 'bn', (p) => (g(p, 'sell') == null && g(p, 'admin') == null ? null : neg((abs(g(p, 'sell')) || 0) + (abs(g(p, 'admin')) || 0)))),
+          row('EBIT (lợi nhuận hoạt động lõi)', 'bn', (p) => g(p, 'ebit')),
+          row('Chi phí lãi vay', 'bn', (p) => neg(g(p, 'int'))),
+          row('Lợi nhuận trước thuế', 'bn', (p) => g(p, 'pbt')),
+          row('Lợi nhuận sau thuế', 'bn', (p) => g(p, 'ni')),
+          row('LNST cổ đông công ty mẹ', 'bn', niP),
+          row('Tăng trưởng LNST công ty mẹ', 'pct', (p) => gr(niP(p), p === 'L' ? prevFlow(p, raw.niP ? 'niP' : 'ni') : niP(String(Number(p) - 1)))),
+          row('Biên lợi nhuận ròng', 'pct', (p) => dv(niP(p), g(p, 'rev'))),
+        ] },
+        { title: 'Cân đối kế toán (tỷ đồng)', rows: [
+          row('Tổng tài sản', 'bn', (p) => g(p, 'ta')),
+          row('Tiền và đầu tư tài chính ngắn hạn', 'bn', (p) => (g(p, 'cash') == null && g(p, 'sti') == null ? null : (g(p, 'cash') || 0) + (g(p, 'sti') || 0))),
+          row('Hàng tồn kho', 'bn', (p) => g(p, 'inv')),
+          row('Nợ vay', 'bn', debt),
+          row('Nợ phải trả', 'bn', (p) => g(p, 'tl')),
+          row('Vốn chủ sở hữu', 'bn', (p) => g(p, 'eq')),
+        ] },
+        { title: 'Lưu chuyển tiền tệ (tỷ đồng)', rows: [
+          row('Dòng tiền kinh doanh (CFO)', 'bn', (p) => g(p, 'cfo')),
+          row('Đầu tư TSCĐ', 'bn', (p) => neg(g(p, 'capex'))),
+          row('Dòng tiền tự do (CFO − đầu tư TSCĐ)', 'bn', (p) => (g(p, 'cfo') == null || g(p, 'capex') == null ? null : g(p, 'cfo') - Math.abs(g(p, 'capex')))),
+          row('Cổ tức đã trả', 'bn', (p) => neg(g(p, 'div'))),
+        ] },
+        { title: 'Chỉ số', rows: perShare.concat([
+          row('Nợ vay / VCSH', 'x', (p) => dv(debt(p), g(p, 'eq'))),
+          row('Nợ phải trả / VCSH', 'x', (p) => dv(g(p, 'tl'), g(p, 'eq'))),
+          row('Thanh toán hiện hành', 'x', (p) => dv(g(p, 'ca'), g(p, 'cl'))),
+        ]) },
+      ];
+    } else {
+      sections = [
+        { title: 'Kết quả kinh doanh (tỷ đồng)', rows: [
+          row('Thu nhập lãi thuần', 'bn', (p) => g(p, 'nii')),
+          row('Thu nhập ngoài lãi', 'bn', (p) => g(p, 'nonii')),
+          row('Tổng thu nhập hoạt động (TOI)', 'bn', (p) => g(p, 'toi')),
+          row('Tăng trưởng TOI', 'pct', (p) => gr(g(p, 'toi'), prevFlow(p, 'toi'))),
+          row('Chi phí hoạt động', 'bn', (p) => neg(g(p, 'opex'))),
+          row('Chi phí dự phòng rủi ro tín dụng', 'bn', (p) => neg(g(p, 'prov'))),
+          row('Lợi nhuận trước thuế', 'bn', (p) => g(p, 'pbt')),
+          row('Lợi nhuận sau thuế', 'bn', (p) => g(p, 'ni')),
+          row('LNST cổ đông công ty mẹ', 'bn', niP),
+          row('Tăng trưởng LNTT', 'pct', (p) => gr(g(p, 'pbt'), prevFlow(p, 'pbt'))),
+        ] },
+        { title: 'Cân đối kế toán (tỷ đồng)', rows: [
+          row('Tổng tài sản', 'bn', (p) => g(p, 'ta')),
+          row('Cho vay khách hàng', 'bn', (p) => g(p, 'loans')),
+          row('Tiền gửi của khách hàng', 'bn', (p) => g(p, 'dep')),
+          row('Vốn chủ sở hữu', 'bn', (p) => g(p, 'eq')),
+        ] },
+        { title: 'Chỉ số', rows: perShare.concat([
+          row('CIR (chi phí / TOI)', 'pct', (p) => dv(abs(g(p, 'opex')), g(p, 'toi'))),
+          row('Nợ xấu / dư nợ', 'pct', (p) => dv(g(p, 'npl'), g(p, 'loans'))),
+          row('CASA', 'pct', (p) => dv(g(p, 'casa'), g(p, 'dep'))),
+          row('Cho vay / tiền gửi (LDR)', 'pct', (p) => dv(g(p, 'loans'), g(p, 'dep'))),
+          row('CAR', 'pct', (p) => g(p, 'car')),
+        ]) },
+      ];
+    }
+    sections.forEach((sec) => { sec.rows = sec.rows.filter((r) => r.v.some((x) => x != null)); });
+    return { cols: cols, sections: sections.filter((sec) => sec.rows.length), kind: kind };
+  }
+
   // input: { company, row, result, kind: 'corp'|'bank', beta: số (đã điều chỉnh) hoặc null, betaInfo }
   // cfg: VST.config.powerrank.valuation (có thể ghi đè rf, mrp, g).
   function analyze(input, cfg) {
@@ -405,6 +527,7 @@ window.VST = window.VST || {};
       spread: lo > 0 ? hi / lo : null, peer: peer, hist: hist, dcf: dc, ddm: dd, ev: ev, quality: q,
       graham: grahamInfo, ri: { roe: hist.roe, pb: riPb, pbRaw: riRaw, capped: riRaw != null && riRaw !== riPb, bvps: bvps },
       peers: peerTable(row, peer, input, kind, cfg), sector: row.sector, name: row.name,
+      fin: finSummary(P, Y, kind, input.company),
       beta: b, betaInfo: input.betaInfo || null, r: r, rCapm: rCapm, rMin: cfg.rMin || 0, rf: cfg.rf, mrp: cfg.mrp, g: gL,
     };
     out.paragraphs = paragraphs(out, cfg);

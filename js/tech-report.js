@@ -257,6 +257,9 @@ window.VST = window.VST || {};
       }
     }
 
+    // ---- P/E, P/B lịch sử (giá đóng cửa / EPS 4 quý, BVPS cuối kỳ đã công bố) ----
+    const valHist = co ? valuationHistory(bars, co, cfg.histLagDays == null ? 45 : cfg.histLagDays) : null;
+
     // ---- Khối ngoại (nếu có dữ liệu) ----
     let foreign = null;
     const fRows = normalizeForeign(opts.foreign, bars);
@@ -282,7 +285,7 @@ window.VST = window.VST || {};
       avgVol20: avgVol20, volRatio: volRatio, avgValue20: avgValue20, candlePos: candlePos,
       perf: perf, win: win, lastHighs: lastHighs, lastLows: lastLows, lowerHighs: lowerHighs, higherHighs: higherHighs, higherLow: higherLow,
       lim: lim, band: band, res: res, sup: sup, kc1: kc1, supP: supP, state: state, stance: stance, plan: plan, idx: idx,
-      scenarios: scenarios, pbStat: pbStat, foreign: foreign,
+      scenarios: scenarios, pbStat: pbStat, foreign: foreign, valHist: valHist,
       row: opts.row || null, review: opts.review || null, valuation: opts.valuation || null, company: co || null, brand: opts.brand || null,
       chart: { bars: bars.slice(-cfg.chartBars), ma20: ma20a.slice(-cfg.chartBars), ma50: ma50a.slice(-cfg.chartBars), ma200: ma200a.slice(-cfg.chartBars) },
     };
@@ -729,6 +732,144 @@ window.VST = window.VST || {};
     return '<svg class="rp-vchart" viewBox="0 0 ' + W + ' ' + Hh + '" role="img" aria-label="Biên độ định giá">' + g + '</svg>';
   }
 
+  // Chuỗi P/E, P/B theo ngày từ số liệu FiinPro của mã (co.v): EPS = LNST công ty mẹ (thiếu thì LNST) 4 quý gần nhất
+  // (hoặc cả năm), BVPS = VCSH − lợi ích CĐKKS cuối kỳ; mỗi kỳ chỉ dùng sau ngày kết thúc kỳ + lag ngày (giả định công bố),
+  // tránh dùng số chưa công bố. Thống kê: trung bình, độ lệch chuẩn, thấp/cao, phân vị hiện tại.
+  function valuationHistory(bars, co, lag) {
+    if (!co || !co.v || !(co.shares > 0) || !bars || bars.length < 60) return null;
+    const v = co.v;
+    const niK = v.niP ? 'niP' : 'ni';
+    const endOf = (y, q) => Date.UTC(y, q * 3, 0) / 1000 + lag * 86400;
+    const pts = (key, flow) => {
+      const m = v[key] || {};
+      const out = [];
+      Object.keys(m).forEach(function (pk) {
+        const a = /^(\d{4})$/.exec(pk), b = /^(\d{4})Q([1-4])$/.exec(pk);
+        if (a && m[pk] != null) out.push({ t: endOf(+a[1], 4), v: m[pk], ann: true });
+        if (b) {
+          const y = +b[1], q = +b[2];
+          if (!flow) { if (m[pk] != null && m[pk] !== 0) out.push({ t: endOf(y, q), v: m[pk] }); return; }
+          let sum = 0;
+          for (let i = 0; i < 4; i++) {
+            let yy = y, qq = q - i;
+            while (qq <= 0) { qq += 4; yy--; }
+            const x = m[yy + 'Q' + qq];
+            if (x == null) return;
+            sum += x;
+          }
+          out.push({ t: endOf(y, q), v: sum });
+        }
+      });
+      // Cùng mốc: ưu tiên số quý (TTM) hơn số năm.
+      out.sort((x, z) => x.t - z.t || (x.ann ? -1 : 1));
+      return out;
+    };
+    const ni = pts(niK, true);
+    const eq = pts('eq', false), mi = pts('mi', false);
+    const at = (list, t) => { let r = null; for (let i = 0; i < list.length && list[i].t <= t; i++) r = list[i].v; return r; };
+    const pe = [], pb = [];
+    bars.forEach(function (b) {
+      const cap = b.close * 1000 * co.shares;
+      const n = at(ni, b.time), e = at(eq, b.time), m = at(mi, b.time);
+      if (n > 0 && cap / n <= 100) pe.push({ t: b.time, v: cap / n });
+      const ep = e != null && m > 0 && m < e ? e - m : e;
+      if (ep > 0 && cap / ep <= 20) pb.push({ t: b.time, v: cap / ep });
+    });
+    const stat = function (s) {
+      if (s.length < 60) return null;
+      const xs = s.map((x) => x.v);
+      const mean = xs.reduce((a, x) => a + x, 0) / xs.length;
+      const sd = Math.sqrt(xs.reduce((a, x) => a + (x - mean) * (x - mean), 0) / xs.length);
+      const now = xs[xs.length - 1];
+      return { series: s, mean: mean, sd: sd, now: now, lo: Math.min.apply(null, xs), hi: Math.max.apply(null, xs),
+        pctile: xs.filter((x) => x <= now).length / xs.length, from: s[0].t, to: s[s.length - 1].t };
+    };
+    const out = { pe: stat(pe), pb: stat(pb), lag: lag };
+    return out.pe || out.pb ? out : null;
+  }
+
+  // Biểu đồ P/E hoặc P/B lịch sử: đường giá trị + trung bình, ±1σ (kiểu Bloomberg trong báo cáo CTCK).
+  function histSvg(st, label) {
+    const W = 360, Hh = 190, L = 34, R = 8, T = 10, B = 24;
+    const s = st.series;
+    const lo = Math.min(st.lo, st.mean - st.sd), hi = Math.max(st.hi, st.mean + st.sd);
+    const pad = (hi - lo) * 0.08 || 1;
+    const y0 = lo - pad, y1 = hi + pad;
+    const X = (i) => L + (W - L - R) * i / Math.max(1, s.length - 1);
+    const Y = (v) => T + (Hh - T - B) * (1 - (v - y0) / (y1 - y0));
+    let g = '';
+    for (let k = 0; k <= 4; k++) {
+      const val = y0 + (y1 - y0) * k / 4, yy = Y(val);
+      g += '<line class="rp-h-grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + yy.toFixed(1) + '" y2="' + yy.toFixed(1) + '"/>' +
+        '<text class="rp-h-ax" x="' + (L - 4) + '" y="' + (yy + 3).toFixed(1) + '" text-anchor="end">' + fmt(val, val < 10 ? 1 : 0) + '</text>';
+    }
+    const months = {};
+    s.forEach(function (p, i) {
+      const d = new Date((p.t + 7 * 3600) * 1000), key = d.getUTCFullYear() * 12 + d.getUTCMonth();
+      if (months[key] == null && d.getUTCMonth() % 3 === 0) months[key] = i;
+    });
+    Object.keys(months).forEach(function (k) {
+      const i = months[k], d = new Date((s[i].t + 7 * 3600) * 1000);
+      g += '<text class="rp-h-ax" x="' + X(i).toFixed(1) + '" y="' + (Hh - 8) + '" text-anchor="middle">' + String(d.getUTCMonth() + 1).padStart(2, '0') + '/' + String(d.getUTCFullYear()).slice(2) + '</text>';
+    });
+    const hl = (v, cls) => '<line class="' + cls + '" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '"/>';
+    g += hl(st.mean + st.sd, 'rp-h-sd') + hl(st.mean - st.sd, 'rp-h-sd') + hl(st.mean, 'rp-h-mean');
+    g += '<polyline class="rp-h-line" points="' + s.map((p, i) => X(i).toFixed(1) + ',' + Y(p.v).toFixed(1)).join(' ') + '"/>';
+    return '<svg class="rp-hchart" viewBox="0 0 ' + W + ' ' + Hh + '" role="img" aria-label="' + esc(label) + ' lịch sử">' + g + '</svg>' +
+      '<p class="rp-h-leg"><i class="rp-h-k1"></i>' + esc(label) + ' <i class="rp-h-k2"></i>Trung bình <i class="rp-h-k3"></i>±1 độ lệch chuẩn</p>';
+  }
+
+  // Trang P/E, P/B lịch sử (cần số liệu FiinPro + nến giá) và trang tóm tắt tài chính (từ định giá).
+  function historyPage(r) {
+    const h0 = r.valHist;
+    if (!h0) return null;
+    const v = r.valuation || {};
+    const S = r.symbol;
+    const row = (name, st, d, unit) => [name, num(fmt(st.now, d) + 'x'), num(fmt(st.mean, d) + 'x'), num(fmt(st.mean + st.sd, d) + 'x'), num(fmt(Math.max(0, st.mean - st.sd), d) + 'x'),
+      num(fmt(st.lo, d) + 'x'), num(fmt(st.hi, d) + 'x'), num(fmt(st.pctile * 100, 0) + '%'),
+      num(unit > 0 ? '<b>' + fmt(unit * st.mean / st.now, 0) + '</b>' : '–')];
+    const priceVnd = r.close * 1000;
+    let h = H2('Định giá lịch sử') + '<p>P/E, P/B của ' + esc(S) + ' theo ngày, từ ' + dateOf(Math.min((h0.pe || h0.pb).from, (h0.pb || h0.pe).from), true) +
+      ': giá đóng cửa chia EPS 4 quý gần nhất (LNST cổ đông công ty mẹ) và BVPS cuối kỳ. Số liệu mỗi kỳ chỉ được dùng sau ngày kết thúc kỳ ' + h0.lag +
+      ' ngày (giả định thời điểm công bố), số cổ phiếu lấy theo hiện tại.</p>';
+    h += '<div class="rp-cols"><div>' + H2('P/E lịch sử của ' + S) + (h0.pe ? histSvg(h0.pe, 'P/E') : '<p class="rp-muted">Chưa đủ dữ liệu (lợi nhuận âm hoặc thiếu số liệu quý).</p>') +
+      '</div><div class="rp-side">' + H2('P/B lịch sử của ' + S) + (h0.pb ? histSvg(h0.pb, 'P/B') : '<p class="rp-muted">Chưa đủ dữ liệu.</p>') + '</div></div>';
+    const rows = [];
+    if (h0.pe) rows.push(row('P/E', h0.pe, 1, priceVnd));
+    if (h0.pb) rows.push(row('P/B', h0.pb, 2, priceVnd));
+    h += H2('Thống kê bội số') + table(['Bội số', 'Hiện tại', 'Trung bình', '+1σ', '−1σ', 'Thấp nhất', 'Cao nhất', 'Phân vị', 'Giá tại TB (đ/cp)'], rows, 'rp-proj') +
+      '<p class="rp-src">Phân vị: tỷ lệ số phiên có bội số thấp hơn hoặc bằng hiện tại. "Giá tại TB" = thị giá × bội số trung bình / bội số hiện tại — mức giá nếu cổ phiếu quay về bội số trung bình lịch sử.</p>';
+    const notes = [];
+    if (h0.pe) notes.push('P/E hiện tại ' + fmt(h0.pe.now, 1) + 'x ' + (h0.pe.now < h0.pe.mean - h0.pe.sd ? 'thấp hơn trung bình trừ 1 độ lệch chuẩn — vùng rẻ so với lịch sử' :
+      h0.pe.now > h0.pe.mean + h0.pe.sd ? 'cao hơn trung bình cộng 1 độ lệch chuẩn — vùng đắt so với lịch sử' : 'nằm trong biên ±1 độ lệch chuẩn quanh trung bình ' + fmt(h0.pe.mean, 1) + 'x') + '.');
+    if (h0.pb) notes.push('P/B hiện tại ' + fmt(h0.pb.now, 2) + 'x, ở phân vị ' + fmt(h0.pb.pctile * 100, 0) + '% của giai đoạn quan sát.');
+    if (v.peer && v.peer.pe && h0.pe) notes.push('So với trung vị nhóm so sánh (P/E ' + fmt(v.peer.pe, 1) + 'x' + (v.peer.pb ? ', P/B ' + fmt(v.peer.pb, 2) + 'x' : '') + '), ' + esc(S) + ' đang ' +
+      (h0.pe.now < v.peer.pe ? 'được định giá thấp hơn' : 'được định giá cao hơn') + ' về P/E.');
+    if (notes.length) h += H2('Nhận xét') + bullets(notes.map(esc));
+    return h;
+  }
+
+  function finPage(r) {
+    const f = r.valuation && r.valuation.fin;
+    if (!f) return null;
+    const cell = (x, t) => {
+      if (x == null) return num('–');
+      if (t === 'bn') return num(x < 0 ? '(' + fmt(-x / 1e9, 0) + ')' : fmt(x / 1e9, 0));
+      if (t === 'pct') return num(x < 0 ? '<span class="rp-dn">' + fmt(x * 100, 1) + '%</span>' : fmt(x * 100, 1) + '%');
+      if (t === 'x') return num(fmt(x, 2));
+      return num(fmt(x, 0));
+    };
+    let h = H2('Tóm tắt tài chính') + '<p>Số liệu báo cáo tài chính hợp nhất từ file FiinPro đã nạp' + (f.cols.some((c) => c.p === 'L') ? '; cột TTM là 12 tháng gần nhất (tăng trưởng so với 12 tháng liền trước)' : '') +
+      '. Đơn vị tỷ đồng, số âm trong ngoặc.</p>';
+    h += '<table class="rp-table rp-fin"><thead><tr><th>Chỉ tiêu</th>' + f.cols.map((c) => '<th>' + esc(c.label) + '</th>').join('') + '</tr></thead><tbody>' +
+      f.sections.map(function (sec) {
+        return '<tr class="rp-fin-sec"><td colspan="' + (f.cols.length + 1) + '">' + esc(sec.title) + '</td></tr>' +
+          sec.rows.map((rw) => '<tr><td>' + esc(rw.label) + '</td>' + rw.v.map((x) => { const c = cell(x, rw.f); return '<td class="' + c.cls + '">' + c.html + '</td>'; }).join('') + '</tr>').join('');
+      }).join('') + '</tbody></table>';
+    h += '<p class="rp-src">EPS, BVPS, cổ tức/cp tính theo số cổ phiếu hiện tại và phần cổ đông công ty mẹ; ROE theo VCSH công ty mẹ bình quân, ROA theo tổng tài sản bình quân. Nguồn: FiinPro (người dùng nạp).</p>';
+    return h;
+  }
+
   function brandOf(r) {
     return Object.assign({ logo: '', name: 'ThảoChi Stock', unit: 'Phân tích kỹ thuật', title: 'BÁO CÁO PHÂN TÍCH', tagline: '', notice: '' }, r.brand || {});
   }
@@ -962,7 +1103,7 @@ window.VST = window.VST || {};
     // Định giá cơ bản (nếu có): sang trang 4, kèm kết luận.
     // Định giá cơ bản (nếu có): từ trang 4, mỗi phần một trang; kết luận sang trang riêng sau cùng.
     if (r.valuation) {
-      const vp = valuationPages(r);
+      const vp = valuationPages(r).concat([historyPage(r), finPage(r)].filter(Boolean));
       vp.forEach(function (pg, i) { h += pageFoot(r) + '</section><section class="rp-page">' + pageHead(r, 4 + i) + pg; });
       h += pageFoot(r) + '</section><section class="rp-page">' + pageHead(r, 4 + vp.length);
     }
@@ -989,5 +1130,5 @@ window.VST = window.VST || {};
     return '<article class="rp-paper">' + h + '</article>';
   }
 
-  VST.techReport = { analyze: analyze, render: render, _: { normalizeForeign: normalizeForeign, fmt: fmt, summaryParagraphs: summaryParagraphs, fundamentalsInfo: fundamentalsInfo } };
+  VST.techReport = { analyze: analyze, render: render, _: { normalizeForeign: normalizeForeign, fmt: fmt, summaryParagraphs: summaryParagraphs, fundamentalsInfo: fundamentalsInfo, valuationHistory: valuationHistory } };
 })();
