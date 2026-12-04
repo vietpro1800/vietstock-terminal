@@ -280,6 +280,7 @@ window.VST = window.VST || {};
           macd: m.macd[n - 1], macdSig: m.signal[n - 1], adx: d.adx[n - 1], pdi: d.plus[n - 1], mdi: d.minus[n - 1] };
       })(),
       symbol: opts.symbol, name: opts.name || '', exchange: opts.exchange || '', date: b.time,
+      created: opts.created != null ? opts.created : Math.floor(Date.now() / 1000), // ngày xuất báo cáo (Unix giây)
       bar: b, prev: pb, close: close, chg1: chg1, streak: streak, streakStart: bars[streakStart],
       ma20: ma20, ma50: ma50, ma200: ma200, rsi: rsi, rsiZone: rsiZone, atr: atr,
       avgVol20: avgVol20, volRatio: volRatio, avgValue20: avgValue20, candlePos: candlePos,
@@ -882,14 +883,27 @@ window.VST = window.VST || {};
     return Object.assign({ logo: '', name: 'ThảoChi Stock', unit: 'Phân tích kỹ thuật', title: 'BÁO CÁO PHÂN TÍCH', tagline: '', notice: '' }, r.brand || {});
   }
   // Đầu trang 2, 3: tên báo cáo + mã bên trái, số trang bên phải, đường kẻ gradient phía dưới.
-  function pageHead(r, page) {
-    const B = brandOf(r);
-    return '<div class="rp-runhead"><span>' + esc(B.title) + ' <i>' + esc(r.symbol) + '</i></span><span>' + page + '</span></div>';
+  // Chữ chuyển màu dọc xanh lá (20%) → navy như hộp chữ trong mẫu Excel bản tin. Vẽ bằng SVG <text> (CSS background-clip
+  // khi in PDF để lại viền mờ quanh khối chữ ở nhiều trình xem). `inner` là các <tspan> đã escape.
+  function gradText(inner, end) {
+    return '<svg class="rp-gt" aria-hidden="true"><defs><linearGradient id="rp-gt-fill" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0.2" stop-color="#00B74F"/><stop offset="1" stop-color="#1D4289"/></linearGradient></defs>' +
+      '<text x="' + (end ? '100%' : '0') + '" y="78%"' + (end ? ' text-anchor="end"' : '') + ' fill="url(#rp-gt-fill)">' + inner + '</text></svg>';
   }
-  // Chân trang mỗi trang: đường kẻ gradient + "Tên | ĐƠN VỊ" + ngày.
+  // Đầu trang từ trang 2 (theo mẫu Excel bản tin): "MÃ | BÁO CÁO PHÂN TÍCH" chữ chuyển màu bên trái, ngày xuất báo cáo
+  // màu navy bên phải, đường kẻ xanh lá mảnh phía dưới.
+  function pageHead(r) {
+    const B = brandOf(r), label = r.symbol + ' | ' + B.title;
+    return '<div class="rp-runhead"><span aria-label="' + esc(label) + '">' + gradText(esc(r.symbol) + ' | ' + esc(B.title)) + '</span><em>' +
+      dateOf(r.created != null ? r.created : r.date, true) + '</em></div>';
+  }
+  // Chân trang mỗi trang (theo mẫu Excel): đường kẻ xanh lá mảnh, "Tên | ĐƠN VỊ" bên trái và "Trang N" bên phải, chữ chuyển màu.
+  // Số trang điền ở render() (đếm theo thứ tự trang).
   function pageFoot(r) {
-    const B = brandOf(r);
-    return '<footer class="rp-foot"><span><b>' + esc(B.name) + '</b> | ' + esc(String(B.unit).toUpperCase()) + '</span><em>' + dateOf(r.date, true) + '</em></footer>';
+    const B = brandOf(r), unit = String(B.unit).toUpperCase();
+    return '<footer class="rp-foot"><span aria-label="' + esc(B.name + ' | ' + unit) + '">' +
+      gradText('<tspan class="rp-gt-b">' + esc(B.name) + ' </tspan><tspan class="rp-gt-bar">|</tspan><tspan> ' + esc(unit) + '</tspan>') +
+      '</span><em>' + gradText('Trang @@PAGE@@', true) + '</em></footer>';
   }
 
   // Tóm tắt cơ bản ngắn cho trang 1 (từ số liệu FiinPro của mã): kết quả quý gần nhất và lũy kế so với cùng kỳ,
@@ -1060,7 +1074,7 @@ window.VST = window.VST || {};
     h += pageFoot(r) + '</section>';
 
     // ================= TRANG 2 =================
-    h += '<section class="rp-page">' + pageHead(r, 2);
+    h += '<section class="rp-page">' + pageHead(r);
     // Vị thế xu hướng (chữ) + hiệu suất / so sánh (bảng).
     const b = r.bar;
     const pos = more.slice();
@@ -1122,7 +1136,7 @@ window.VST = window.VST || {};
     h += pageFoot(r) + '</section>';
 
     // ================= TRANG 3 =================
-    h += '<section class="rp-page">' + pageHead(r, 3);
+    h += '<section class="rp-page">' + pageHead(r);
     // Nền cơ bản.
     const fr = [];
     if (fi.ni != null) fr.push(['LNST ' + fi.qLabel, num(fmt(fi.ni / 1e9, 0) + ' tỷ'), fi.niYoY != null ? tone(fi.niYoY, 0) : '–']);
@@ -1150,8 +1164,8 @@ window.VST = window.VST || {};
     // Định giá cơ bản (nếu có): từ trang 4, mỗi phần một trang; kết luận sang trang riêng sau cùng.
     if (r.valuation) {
       const vp = valuationPages(r).concat([historyPage(r), finPage(r)].filter(Boolean));
-      vp.forEach(function (pg, i) { h += pageFoot(r) + '</section><section class="rp-page">' + pageHead(r, 4 + i) + pg; });
-      h += pageFoot(r) + '</section><section class="rp-page">' + pageHead(r, 4 + vp.length);
+      vp.forEach(function (pg, i) { h += pageFoot(r) + '</section><section class="rp-page">' + pageHead(r) + pg; });
+      h += pageFoot(r) + '</section><section class="rp-page">' + pageHead(r);
     }
 
     // Kết luận + mốc theo dõi.
@@ -1173,6 +1187,8 @@ window.VST = window.VST || {};
       'Giá lịch sử chưa điều chỉnh cổ tức bằng cổ phiếu/chia tách nên MA dài hạn có thể lệch với mã vừa có sự kiện quyền. Nhà đầu tư chịu trách nhiệm với quyết định của mình.' +
       (B.notice ? ' <b>' + esc(B.notice) + '</b>' : '') + '</p>';
     h += pageFoot(r) + '</section>';
+    let pg = 0;
+    h = h.replace(/@@PAGE@@/g, () => String(++pg));
     return '<article class="rp-paper">' + h + '</article>';
   }
 
