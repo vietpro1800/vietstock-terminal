@@ -2219,13 +2219,10 @@ html.pr-report-open, html.pr-report-open body { overflow: hidden; }
 .rp-chart .rp-axis { font-size: 10px; }
 .rp-chart .rp-fibt { font-size: 9px; }
 .rp-chart .rp-tagt { font-size: 10px; }
-/* Trang 1: hàng 2 cột giãn hết phần còn trống của trang, đồ thị ở cột trái kéo dài tới sát chân trang. */
-.rp-cols.rp-fill { flex: 1 0 auto; }
+/* Trang 1: đồ thị ở cột trái giãn cao bằng hàng 2 cột, đáy đồ thị ngang đáy bảng cuối cột phải. */
 .rp-cols.rp-fill > div:first-child { display: flex; flex-direction: column; }
 .rp-cols.rp-fill > div:first-child > .rp-chart { flex: 1 0 auto; }
-/* Cột phải trang 1: phần trống (nếu có) chia đều vào khoảng trước mỗi tiêu đề để đáy bảng cuối ngang đáy đồ thị. */
-.rp-cols.rp-fill > .rp-side { display: flex; flex-direction: column; }
-.rp-cols.rp-fill > .rp-side > .rp-h:not(:first-child) { margin-top: auto; padding-top: 14px; }
+/* Cột phải trang 1: bảng cuối không có lề dưới để đáy bảng ngang đáy đồ thị (khoảng trống còn lại nằm dưới cả 2 cột). */
 .rp-cols.rp-fill > .rp-side > .rp-table:last-child { margin-bottom: 0; }
 .rp-keyfin td:nth-child(3) { padding-left: 10px; }
 .rp-chart .rp-grid { stroke: var(--rp-chart-grid); stroke-width: 1; }
@@ -2352,7 +2349,6 @@ html.pr-report-open, html.pr-report-open body { overflow: hidden; }
   .rp-chart .rp-axis, .rp-xaxis { font-size: 6pt; }
   .rp-chart .rp-fibt { font-size: 5.6pt; }
   .rp-chart .rp-tagt { font-size: 6.2pt; }
-  .rp-cols.rp-fill > .rp-side > .rp-h:not(:first-child) { padding-top: 7pt; }
   .rp-foot { font-size: 9pt; padding-top: 3pt; }
   .rp-h, .rp-runhead { break-after: avoid; }
   .rp-table tr, .rp-bul li { break-inside: avoid; }
