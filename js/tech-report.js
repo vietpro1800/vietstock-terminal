@@ -804,9 +804,10 @@ window.VST = window.VST || {};
         '<text class="rp-h-ax" x="' + (L - 4) + '" y="' + (yy + 3).toFixed(1) + '" text-anchor="end">' + fmt(val, val < 10 ? 1 : 0) + '</text>';
     }
     const months = {};
+    const step = s[s.length - 1].t - s[0].t > 3.2 * 365 * 86400 ? 6 : 3; // nhãn trục: 6 tháng khi chuỗi dài hơn ~3 năm
     s.forEach(function (p, i) {
       const d = new Date((p.t + 7 * 3600) * 1000), key = d.getUTCFullYear() * 12 + d.getUTCMonth();
-      if (months[key] == null && d.getUTCMonth() % 3 === 0) months[key] = i;
+      if (months[key] == null && d.getUTCMonth() % step === 0) months[key] = i;
     });
     Object.keys(months).forEach(function (k) {
       const i = months[k], d = new Date((s[i].t + 7 * 3600) * 1000);

@@ -100,7 +100,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     khối ngoại nếu có; `render(r)` → HTML kiểu bản tin chiến lược: dải tiêu đề, câu tiêu đề chính, 2 cột chữ/bảng, ô mã + khuyến nghị,
     bảng chỉ báo MUA/BÁN, biểu đồ nến kiểu TradingView + Fibonacci và khối ngoại SVG, 3 thẻ kịch bản; 3 `.rp-page` = 3 trang Letter khi in
     (có `opts.valuation`: trang 4 = định giá và khuyến nghị (tổng hợp, chi phí vốn, biên độ), có DCF thì trang 5 = chiết khấu dòng tiền
-    (WACC, dự phóng, cầu nối EV, độ nhạy), tiếp theo trang định giá so sánh (bội số, bảng cùng nhóm, thu nhập thặng dư, Graham, cổ tức), trang P/E–P/B lịch sử
+    (WACC, dự phóng, cầu nối EV, độ nhạy), tiếp theo trang định giá so sánh (bội số, bảng cùng nhóm, thu nhập thặng dư, Graham, cổ tức), trang P/E–P/B lịch sử 5 năm
     (`valuationHistory`: EPS 4 quý, số liệu kỳ chỉ dùng sau ngày kết thúc kỳ + `histLagDays`, trung bình ±1σ; cần `opts.company`), trang tóm tắt tài chính
     (`valuation.fin`: các năm + TTM), kết luận sang trang cuối; không giới hạn số trang),
     đầu/chân trang gradient mỗi trang). Định dạng theo file Word mẫu bản tin chiến lược: phông `--rp-font` (SVN-Gilroy nếu máy đã cài, không thì
