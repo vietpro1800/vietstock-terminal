@@ -145,6 +145,23 @@
     eq(pr.parseTable(rows, { kind: 'bank' }).companies[0].v.niP['2025'], 90, 'ép loại ngân hàng vẫn đọc chỉ tiêu dùng chung');
   });
 
+  test('File ngân hàng FiinPro: "Cổ đông của Công ty mẹ", cổ tức (GT), lợi ích CĐKKS', function () {
+    const h = (name, per) => name + '\nHợp nhất\n' + per + '\nĐơn vị: VND';
+    const rows = [
+      ['STT', 'Mã', 'Tên công ty', 'Sàn',
+        h('3. Tiền gửi của khách hàng', 'Quý: Hàng năm\nNăm: 2025'),
+        h('16. Cổ đông của Công ty mẹ', 'Quý: Hàng năm\nNăm: 2025'),
+        h('16. Cổ đông của Công ty mẹ', 'Quý: Q3\nNăm: 2026'),
+        h('4. Cổ tức trả cho cổ đông, lợi nhuận đã chia (GT)', 'Quý: Hàng năm\nNăm: 2025'),
+        h('6. Lợi ích của cổ đông không kiểm soát', 'Quý: Q3\nNăm: 2026')],
+      [1, 'BBB', 'Ngân hàng B', 'HOSE', '500', '90', '25', '-30', '7'],
+    ];
+    const p = pr.parseTable(rows);
+    eq(p.kind, 'bank');
+    const c = p.companies[0];
+    eq(c.v.niP['2025'], 90); eq(c.v.niP['2026Q3'], 25); eq(c.v.div['2025'], -30); eq(c.v.mi['2026Q3'], 7);
+  });
+
   test('Báo thiếu chỉ tiêu khi file không có', function () {
     const rows = table([{ symbol: 'AAA', sector: 'Hóa chất', base: base() }]);
     const h = rows[3];

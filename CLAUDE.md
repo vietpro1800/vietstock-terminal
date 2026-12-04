@@ -108,13 +108,14 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     `js/valuation.js` — định giá cơ bản thuần (`VST.valuation.analyze({row, company, companies, result, kind, beta, overrides}, cfg)`):
     P/E, P/B, EV/EBITDA so sánh trung vị cùng ngành (ngân hàng: các ngân hàng trong file), Graham có tăng trưởng, thu nhập thặng dư
     (P/B hợp lý = (ROE − g)/(r − g), r = rf + beta × mrp, có sàn `rMin`), DCF FCFF 5 năm (giả định suy từ lịch sử, ghi đè tăng trưởng /
-    biên EBIT theo mã, bảng độ nhạy; bỏ qua ngành loại trừ và mã dòng tiền tự do âm nhiều năm), chiết khấu cổ tức 2 giai đoạn,
-    chất lượng lợi nhuận (Σ CFO / Σ LNST); tổng hợp có trọng số, biên độ, biên an toàn, kết luận, đoạn văn. EPS/BVPS/ROE theo phần
+    biên EBIT theo mã, bảng độ nhạy; bỏ qua ngành loại trừ và mã dòng tiền tự do âm nhiều năm), chiết khấu cổ tức 2 giai đoạn (tỷ lệ chi trả tăng dần về 1 − g/ROE;
+    ngân hàng cần trả tiền mặt ≥ 3/5 năm, doanh nghiệp ≥ 4/5), chất lượng lợi nhuận (Σ CFO / Σ LNST); tổng hợp có trọng số, biên độ, biên an toàn, kết luận, đoạn văn. EPS/BVPS/ROE theo phần
     cổ đông công ty mẹ (`VST.powerrank._.parentNi/parentEq`: cột LNST công ty mẹ nếu có, không thì ước từ lợi ích CĐKKS).
     `beta(bars, index)` từ lợi suất ngày ~1 năm (điều chỉnh Blume). Tham số ở `VST.config.powerrank.valuation`; rf/mrp/g sửa được
     trên khung "Định giá cơ bản" (nút trong khung chi tiết mã, lưu `localStorage`; giả định DCF theo mã ở `vst.powerrank.dcf.v1`).
     DCF/EV/cổ tức cần **file FiinPro bổ sung** (dòng tiền GT, khấu hao, capex, cổ tức đã trả, tiền, ĐTTC ngắn hạn, vay ngắn/dài hạn,
-    lợi ích CĐKKS, LN thuần HĐKD, LNTT, thuế…): `parseTable` nhận file chỉ có chỉ tiêu tùy chọn là "file bổ sung" (không cần cột ngành),
+    lợi ích CĐKKS, LN thuần HĐKD, LNTT, thuế…); ngân hàng bổ sung 3 chỉ tiêu: "Cổ đông của Công ty mẹ" (LNST công ty mẹ), cổ tức đã trả (GT),
+    lợi ích của cổ đông không kiểm soát: `parseTable` nhận file chỉ có chỉ tiêu tùy chọn là "file bổ sung" (không cần cột ngành),
     trang ghép vào dữ liệu đang có theo mã (tự xếp vào doanh nghiệp/ngân hàng theo mã trùng). Kiểm thử: `node tests/valuation.test.js`.
   - `js/backtest.js` — công cụ backtest thuần (không DOM, không mạng), chạy được cả trong Node.
     `js/backtest-page.js` — logic trang `backtest.html`. Kiểm thử: `node tests/backtest.test.js`

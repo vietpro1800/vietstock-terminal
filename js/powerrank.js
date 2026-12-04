@@ -42,8 +42,9 @@ window.VST = window.VST || {};
   function extraFields(list) { return list.map((f) => Object.assign({ optional: true, extra: true }, f)); }
   // Dùng chung doanh nghiệp + ngân hàng. "Lợi ích cổ đông không kiểm soát" lấy dòng trên cân đối kế toán (số dư).
   // Tên "… cổ đông của công ty mẹ" bị metricName cắt ở "công ty mẹ" nên mẫu chấp nhận cả phần đã cắt.
+  // File ngân hàng FiinPro ghi dòng con "16. Cổ đông của Công ty mẹ" (dưới LNST) → sau khi cắt còn "co dong cua".
   const SHARED_EXTRA = extraFields([
-    { key: 'niP', is: true, label: 'Lợi nhuận sau thuế của cổ đông công ty mẹ', re: /^loi nhuan (sau thue )?(thuoc |cua |danh cho )?co dong( cua)?( cong ty me)?$/ },
+    { key: 'niP', is: true, label: 'Lợi nhuận sau thuế của cổ đông công ty mẹ', re: /^(loi nhuan (sau thue )?(thuoc |cua |danh cho )?co dong( cua)?( cong ty me)?|co dong cua( cong ty me)?)$/ },
     { key: 'div', is: true, label: 'Cổ tức đã trả', re: /^(co tuc da tra|co tuc,? loi nhuan da tra cho chu so huu|co tuc tra cho co dong,? loi nhuan da chia)/ },
     { key: 'mi', label: 'Lợi ích cổ đông không kiểm soát', re: /^loi ich (cua )?co dong (khong kiem soat|thieu so)$/ },
   ]);
