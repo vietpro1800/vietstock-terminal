@@ -106,7 +106,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     giá tải nến ngày của mã + VN-Index (`VST.config.powerrank.report`), mở lớp phủ `#pr-report`; "Xuất PDF" = in trình duyệt
     (CSS `@media print` khổ Letter, chỉ in báo cáo). Kiểm thử: `node tests/tech-report.test.js`.
     `js/valuation.js` — định giá cơ bản thuần (`VST.valuation.analyze({row, company, companies, result, kind, beta, overrides}, cfg)`):
-    P/E, P/B, EV/EBITDA so sánh trung vị cùng ngành (ngân hàng: các ngân hàng trong file), Graham có tăng trưởng, thu nhập thặng dư
+    P/E, P/B, EV/EBITDA so sánh trung vị cùng ngành (ngân hàng: các ngân hàng trong file), Graham có tăng trưởng (bản 1974: × 4,4 / Y, Y = rf + spread), thu nhập thặng dư
     (P/B hợp lý = (ROE − g)/(r − g), r = rf + beta × mrp, có sàn `rMin`), DCF FCFF 5 năm (giả định suy từ lịch sử, ghi đè tăng trưởng /
     biên EBIT theo mã, bảng độ nhạy; bỏ qua ngành loại trừ và mã dòng tiền tự do âm nhiều năm), chiết khấu cổ tức 2 giai đoạn (tỷ lệ chi trả tăng dần về 1 − g/ROE;
     ngân hàng cần trả tiền mặt ≥ 3/5 năm, doanh nghiệp ≥ 4/5), chất lượng lợi nhuận (Σ CFO / Σ LNST); tổng hợp có trọng số, biên độ, biên an toàn, kết luận, đoạn văn. EPS/BVPS/ROE theo phần

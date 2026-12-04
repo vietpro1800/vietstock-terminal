@@ -278,7 +278,9 @@ VST.config = {
       peMax: 50,         // bỏ P/E, P/B bất thường khi lấy trung vị nhóm so sánh
       pbMax: 10,
       minPeers: 3,       // ngành ít hơn số mã này → so sánh với toàn bộ file
-      graham: { base: 8.5, mult: 2, gMin: 0, gMax: 0.10 }, // P/E = 8,5 + 2 × g(%), g chặn 0–10%
+      // Graham bản sửa 1974: P/E = (8,5 + 2 × g(%)) × 4,4 / Y, g chặn 0–10%. Y = lợi suất trái phiếu doanh nghiệp
+      // hạng cao ≈ rf + spread (4,4% là lợi suất AAA Mỹ khi Graham lập công thức). Bỏ hệ số này thì P/E tới 28,5 lần.
+      graham: { base: 8.5, mult: 2, gMin: 0, gMax: 0.10, yRef: 0.044, spread: 0.03 },
       riPbMax: 5,        // trần P/B hợp lý của mô hình thu nhập thặng dư
       evMax: 40,         // bỏ EV/EBITDA bất thường khi lấy trung vị ngành
       // DCF dòng tiền tự do (cần file FiinPro bổ sung: dòng tiền, khấu hao, đầu tư TSCĐ, nợ vay, tiền).

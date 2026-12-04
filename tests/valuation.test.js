@@ -95,15 +95,17 @@
     has(v.paragraphs.join(' '), 'ngành có ít mã so sánh');
   });
 
-  test('Graham: g = tăng trưởng LNST kép, chặn trần 10%', function () {
+  test('Graham 1974: g = tăng trưởng LNST kép, chặn trần 10%, × 4,4 / Y', function () {
     const cos = ['AAA', 'BBB', 'CCC', 'DDD'].map((s, i) => corp(s, i === 0 ? 0.05 : 0.3));
     const run = setup(cos, { AAA: 10, BBB: 10, CCC: 10, DDD: 10 });
     const a = run('AAA'), b = run('BBB');
     near(a.hist.g, 0.05, 0.002, 'tăng đều 5%/năm (TTM ghép quý nên lệch nhẹ)');
     const ga = a.methods.find((m) => m.id === 'graham');
-    near(ga.value, a.eps * (8.5 + 2 * a.hist.g * 100), 1e-6);
+    const k = 4.4 / 7; // Graham 1974: × 4,4 / Y, Y = rf 4% + 3%
+    near(ga.value, a.eps * (8.5 + 2 * a.hist.g * 100) * k, 1e-6);
     const gb = b.methods.find((m) => m.id === 'graham');
-    near(gb.value, b.eps * (8.5 + 2 * 10), 1e-6, 'tăng 30% bị chặn còn 10%');
+    near(gb.value, b.eps * (8.5 + 2 * 10) * k, 1e-6, 'tăng 30% bị chặn còn 10%');
+    has(gb.basis, '× 4,4 / 7,0');
     has(gb.note, 'chặn còn 10,0%');
   });
 
