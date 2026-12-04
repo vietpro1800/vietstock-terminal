@@ -176,7 +176,7 @@ js/powerrank.js     Xếp hạng cơ bản: đọc bảng FiinPro, chấm 23 ti�
 js/powerrank-page.js Logic trang xếp hạng cơ bản
 js/powerrank-review.js Đoạn đánh giá cơ bản tự viết theo mẫu (hàm thuần)
 js/tech-report.js   Báo cáo phân tích kỹ thuật chi tiết + biểu đồ SVG, xuất PDF qua lệnh In (hàm thuần)
-js/valuation.js     Định giá cơ bản nhiều phương pháp (P/E, P/B ngành, Graham, thu nhập thặng dư, beta) (hàm thuần)
+js/valuation.js     Định giá cơ bản nhiều phương pháp (P/E, P/B, EV/EBITDA ngành, Graham, thu nhập thặng dư, DCF, cổ tức, beta) (hàm thuần)
 js/rrg.js           Tính RRG: chỉ số ngành, RS-Ratio, RS-Momentum (hàm thuần)
 js/rrg-chart.js     Vẽ biểu đồ RRG (SVG)
 js/rrg-page.js      Logic trang RRG
