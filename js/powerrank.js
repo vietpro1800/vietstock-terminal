@@ -38,6 +38,16 @@ window.VST = window.VST || {};
   // key → mẫu tên chỉ tiêu (đã bỏ dấu, chữ thường, bỏ số thứ tự đầu dòng).
   // is: thuộc kết quả kinh doanh (cộng 4 quý thành TTM); còn lại lấy số cuối kỳ.
   // zero: số 0 coi như thiếu (chỉ tiêu chỉ công bố một số kỳ); back: kỳ L được lùi tối đa n quý để tìm số.
+  // Chỉ tiêu bổ sung: tùy chọn, không làm file thiếu cột bị cảnh báo.
+  function extraFields(list) { return list.map((f) => Object.assign({ optional: true, extra: true }, f)); }
+  // Dùng chung doanh nghiệp + ngân hàng. "Lợi ích cổ đông không kiểm soát" lấy dòng trên cân đối kế toán (số dư).
+  // Tên "… cổ đông của công ty mẹ" bị metricName cắt ở "công ty mẹ" nên mẫu chấp nhận cả phần đã cắt.
+  const SHARED_EXTRA = extraFields([
+    { key: 'niP', is: true, label: 'Lợi nhuận sau thuế của cổ đông công ty mẹ', re: /^loi nhuan (sau thue )?(thuoc |cua |danh cho )?co dong( cua)?( cong ty me)?$/ },
+    { key: 'div', is: true, label: 'Cổ tức đã trả', re: /^(co tuc da tra|co tuc,? loi nhuan da tra cho chu so huu|co tuc tra cho co dong,? loi nhuan da chia)/ },
+    { key: 'mi', label: 'Lợi ích cổ đông không kiểm soát', re: /^loi ich (cua )?co dong (khong kiem soat|thieu so)$/ },
+  ]);
+
   const CORP_FIELDS = [
     { key: 'rev', is: true, label: 'Doanh thu bán hàng và cung cấp dịch vụ', re: /^doanh thu (thuan )?(ve )?ban hang va cung cap dich vu$/ },
     { key: 'gp', is: true, label: 'Lợi nhuận gộp về bán hàng và cung cấp dịch vụ', re: /^loi nhuan gop/ },
@@ -53,7 +63,24 @@ window.VST = window.VST || {};
     { key: 'll', label: 'Nợ dài hạn', re: /^no dai han$/ },
     { key: 'eq', label: 'Vốn chủ sở hữu', re: /^von chu so huu$/ },
     { key: 'shares', label: 'Số cổ phiếu lưu hành', re: /^so (luong )?co phieu (dang )?luu hanh/, noPeriod: true },
-  ];
+  ].concat(extraFields([
+    // Chỉ tiêu bổ sung cho định giá (js/valuation.js) — không dùng chấm điểm; thường nạp bằng file FiinPro riêng.
+    // Dòng tiền theo quý phải là số từng quý (không lũy kế). "(GT)" = lưu chuyển tiền tệ gián tiếp.
+    { key: 'cfo', is: true, label: 'Lưu chuyển tiền thuần từ hoạt động kinh doanh', re: /^luu chuyen tien thuan tu (cac )?hoat dong kinh doanh/ },
+    { key: 'dep', is: true, label: 'Khấu hao TSCĐ và BĐSĐT', re: /^khau hao tscd/ },
+    { key: 'capex', is: true, label: 'Tiền chi để mua sắm, xây dựng TSCĐ', re: /^tien chi (de |cho viec )?mua sam,? xay dung tscd/ },
+    { key: 'sellFA', is: true, label: 'Tiền thu từ thanh lý, nhượng bán TSCĐ', re: /^tien thu tu thanh ly,? nhuong ban tscd/ },
+    { key: 'borrow', is: true, label: 'Tiền thu được các khoản đi vay', re: /^tien thu (duoc cac khoan|tu) di vay/ },
+    { key: 'repay', is: true, label: 'Tiền trả nợ gốc vay', re: /^tien (chi )?tra no goc vay/ },
+    { key: 'opi', is: true, label: 'Lợi nhuận thuần từ hoạt động kinh doanh', re: /^loi nhuan thuan tu hoat dong kinh doanh$/ },
+    { key: 'pbt', is: true, label: 'Tổng lợi nhuận trước thuế', re: /^tong loi nhuan (ke toan )?truoc thue$/ },
+    { key: 'tax', is: true, label: 'Chi phí thuế thu nhập doanh nghiệp', re: /^chi phi thue (thu nhap doanh nghiep|tndn)$/ },
+    { key: 'finrev', is: true, label: 'Doanh thu hoạt động tài chính', re: /^doanh thu hoat dong tai chinh$/ },
+    { key: 'cash', label: 'Tiền và tương đương tiền', re: /^tien va (cac khoan )?tuong duong tien$/ },
+    { key: 'sti', label: 'Đầu tư tài chính ngắn hạn', re: /^(dau tu tai chinh ngan han|cac khoan dau tu tai chinh ngan han)$/ },
+    { key: 'std', label: 'Vay và nợ thuê tài chính ngắn hạn', re: /^vay va no (thue tai chinh )?ngan han$/ },
+    { key: 'ltd', label: 'Vay và nợ thuê tài chính dài hạn', re: /^vay va no (thue tai chinh )?dai han$/ },
+  ]), SHARED_EXTRA);
 
   const BANK_FIELDS = [
     { key: 'ii', is: true, label: 'Thu nhập lãi và các khoản thu nhập tương tự', re: /^thu nhap lai va cac khoan thu nhap tuong tu$/ },
@@ -89,7 +116,7 @@ window.VST = window.VST || {};
     { key: 'casa', label: 'Tiền gửi không kỳ hạn', re: /^tien gui khong ky han$/ },
     { key: 'car', label: 'Tỷ lệ an toàn vốn (CAR)', re: /^(car|ty le an toan von( \(car\))?)$/, zero: true, back: 3 },
     { key: 'shares', label: 'Số cổ phiếu lưu hành', re: /^so (luong )?co phieu (dang )?luu hanh/, noPeriod: true },
-  ];
+  ].concat(SHARED_EXTRA);
 
   function fieldMap(list) { const m = {}; list.forEach(function (f) { m[f.key] = f; }); return m; }
 
@@ -142,7 +169,9 @@ window.VST = window.VST || {};
 
   // rows: mảng 2 chiều (mỗi phần tử là một dòng, như XLSX.utils.sheet_to_json(ws, { header: 1 })).
   // Trả về { kind: 'corp'|'bank', companies, columns, missing: [nhãn chỉ tiêu thiếu] } hoặc ném lỗi tiếng Việt.
-  function parseTable(rows) {
+  // opts.kind: ép loại file (dùng khi file bổ sung không có chỉ tiêu đặc trưng ngân hàng).
+  function parseTable(rows, opts) {
+    opts = opts || {};
     if (!Array.isArray(rows)) throw new Error('File không có dữ liệu dạng bảng.');
     let hi = -1;
     for (let i = 0; i < Math.min(rows.length, 40); i++) {
@@ -153,8 +182,8 @@ window.VST = window.VST || {};
     const head = rows[hi];
     const names = head.map((h) => (h == null ? '' : metricName(h)));
     const hasName = (re) => names.some((n) => re.test(n));
-    let kind = 'corp';
-    if (hasName(/^(thu nhap lai thuan|tong thu nhap hoat dong|thu nhap lai va cac khoan thu nhap tuong tu|tien gui cua khach hang)$/)) kind = 'bank';
+    let kind = opts.kind || 'corp';
+    if (!opts.kind && hasName(/^(thu nhap lai thuan|tong thu nhap hoat dong|thu nhap lai va cac khoan thu nhap tuong tu|tien gui cua khach hang)$/)) kind = 'bank';
     else if (hasName(/moi gioi/) && !hasName(/^doanh thu (thuan )?(ve )?ban hang/)) {
       throw new Error('Đây là file công ty chứng khoán. Trang chưa chấm điểm công ty chứng khoán.');
     }
@@ -184,7 +213,9 @@ window.VST = window.VST || {};
       cols.push({ j: j, key: fd.key, pk: pk });
       found[fd.key] = true;
     });
-    if (kind === 'corp' && info.sector < 0) throw new Error('Thiếu cột "Phân ngành - ICB L2" (ngành cấp 2) trong file.');
+    // File bổ sung: chỉ có chỉ tiêu tùy chọn (dòng tiền, nợ vay…) — được ghép vào dữ liệu đã nạp, không cần cột ngành.
+    const supplement = !FIELDS.some((f) => !f.optional && found[f.key]) && cols.length > 0;
+    if (kind === 'corp' && info.sector < 0 && !supplement) throw new Error('Thiếu cột "Phân ngành - ICB L2" (ngành cấp 2) trong file.');
     if (!cols.length) throw new Error('Không nhận ra chỉ tiêu nào trong file. Hãy dùng mẫu xuất FiinPro "DE - Doanh nghiệp".');
 
     const companies = [];
@@ -211,7 +242,7 @@ window.VST = window.VST || {};
     }
     if (!companies.length) throw new Error('File không có dòng dữ liệu mã nào.');
     const missing = FIELDS.filter((f) => !found[f.key] && !f.optional).map((f) => f.label);
-    return { kind: kind, companies: companies, columns: cols.length, missing: missing };
+    return { kind: kind, companies: companies, columns: cols.length, missing: missing, supplement: supplement };
   }
 
   function normExchange(v) {
@@ -406,11 +437,38 @@ window.VST = window.VST || {};
     return any ? s : null;
   }
 
+  // LNST thuộc cổ đông công ty mẹ ở kỳ p: cột riêng nếu file có (est = false); không thì ước
+  // LNST × (1 − lợi ích CĐ không kiểm soát / VCSH) khi có số dư lợi ích CĐKKS (est = true); không có gì thêm → LNST tổng (est = null).
+  function parentNi(P, p) {
+    const own = P.get(p, 'niP');
+    if (own != null) return { v: own, est: false };
+    const ni = P.get(p, 'ni');
+    if (ni == null) return null;
+    const mi = P.get(p, 'mi'), eq = P.get(p, 'eq');
+    if (mi != null && eq > 0 && mi >= 0 && mi < eq) return { v: ni * (1 - mi / eq), est: true };
+    return { v: ni, est: null };
+  }
+  // VCSH thuộc cổ đông công ty mẹ = VCSH − lợi ích CĐ không kiểm soát (thiếu số dư → VCSH).
+  function parentEq(P, p) {
+    const eq = P.get(p, 'eq');
+    if (eq == null) return null;
+    const mi = P.get(p, 'mi');
+    return mi != null && mi > 0 && mi < eq ? eq - mi : eq;
+  }
+  // Số gần nhất theo hàm f(P, kỳ): kỳ L nếu có số, không thì năm Y.
+  function latestOf(P, f) {
+    const l = P.periods.indexOf('L') >= 0 ? f(P, 'L') : null;
+    if (l != null && (typeof l !== 'object' || l.v != null)) return l;
+    return f(P, P.periods[P.periods.length - (P.periods.indexOf('L') >= 0 ? 2 : 1)]);
+  }
+
   // Định giá chung: vốn hóa, EPS, BVPS, giá trị nội tại √(hệ số × EPS × BVPS) (đồng/cổ phiếu).
+  // EPS, BVPS, P/E, P/B theo phần của cổ đông công ty mẹ (xem parentNi / parentEq).
   function valuation(c, P, price, ivFactor) {
     const pVnd = price > 0 ? price * 1000 : null;
     const sh = c.shares > 0 ? c.shares : null;
-    const niL = P.latest('ni'), eqL = P.latest('eq');
+    const pn = latestOf(P, parentNi);
+    const niL = pn ? pn.v : null, eqL = latestOf(P, parentEq);
     const cap = pVnd && sh ? pVnd * sh : null;
     const eps = sh && niL != null ? niL / sh : null;
     const bvps = sh && eqL != null ? eqL / sh : null;
@@ -419,6 +477,7 @@ window.VST = window.VST || {};
       pe: cap && niL > 0 ? cap / niL : null,
       pb: cap && eqL > 0 ? cap / eqL : null,
       iv: eps > 0 && bvps > 0 ? Math.sqrt(ivFactor * eps * bvps) : null,
+      niParent: pn ? pn.est : null, // false = cột LNST công ty mẹ, true = ước tính, null = LNST tổng
     };
   }
 
@@ -626,6 +685,7 @@ window.VST = window.VST || {};
     const v = it.val;
     if (!v.price) flags.noPrice = true;
     if (!(it.c.shares > 0)) flags.noShares = true;
+    if (v.niParent === true) flags.niParentEst = true;
     return {
       kind: model.id, symbol: it.c.symbol, name: it.c.name, exchange: it.c.exchange, sector: it.c.sector,
       total: totalW ? (sum / totalW) * 10 : 0,
@@ -879,6 +939,6 @@ window.VST = window.VST || {};
     score: score,
     quarterLabel: quarterLabel,
     // Dùng cho kiểm thử.
-    _: { fold: fold, metricName: metricName, parsePeriod: parsePeriod, toNumber: toNumber, relMark: relMark, stepMark: stepMark, prepare: prepare },
+    _: { fold: fold, metricName: metricName, parsePeriod: parsePeriod, toNumber: toNumber, relMark: relMark, stepMark: stepMark, prepare: prepare, parentNi: parentNi, parentEq: parentEq, latestOf: latestOf },
   };
 })();

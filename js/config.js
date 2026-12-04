@@ -280,9 +280,22 @@ VST.config = {
       minPeers: 3,       // ngành ít hơn số mã này → so sánh với toàn bộ file
       graham: { base: 8.5, mult: 2, gMin: 0, gMax: 0.10 }, // P/E = 8,5 + 2 × g(%), g chặn 0–10%
       riPbMax: 5,        // trần P/B hợp lý của mô hình thu nhập thặng dư
+      evMax: 40,         // bỏ EV/EBITDA bất thường khi lấy trung vị ngành
+      // DCF dòng tiền tự do (cần file FiinPro bổ sung: dòng tiền, khấu hao, đầu tư TSCĐ, nợ vay, tiền).
+      dcf: {
+        gMin: 0, gMax: 0.15,      // tăng trưởng doanh thu năm 1 (lịch sử, chặn), giảm dần về g dài hạn ở năm 5
+        taxDefault: 0.2, taxMax: 0.25,
+        kdDefault: 0.08, kdMin: 0.04, kdMax: 0.15, // chi phí nợ trước thuế = chi phí lãi vay / nợ vay
+        minSpread: 0.02,          // WACC (và r với chiết khấu cổ tức) cao hơn g dài hạn tối thiểu
+        maxNegFcf: 3,             // dòng tiền tự do lịch sử âm ≥ số năm này → bỏ DCF
+        excludeSectors: ['Bất động sản', 'Dịch vụ tài chính', 'Bảo hiểm', 'Ngân hàng'],
+      },
+      ddm: { minYears: 4, minYearPayout: 0.1, maxPayout: 1.2 }, // trả cổ tức tiền mặt (≥ 10% LNST) ≥ 4/5 năm, tỷ lệ chi trả ≤ 120%
+      quality: { good: 1, low: 0.5 },      // Σ CFO / Σ LNST: ≥ good tốt, < low cảnh báo
+      // Tỷ trọng; phương pháp không tính được thì chia lại cho các phương pháp còn lại.
       weights: {
-        corp: { pe: 0.3, pb: 0.15, graham: 0.2, ri: 0.35 },
-        bank: { pe: 0.25, pb: 0.3, ri: 0.45 },
+        corp: { pe: 0.2, pb: 0.1, ev: 0.15, graham: 0.1, ri: 0.2, dcf: 0.15, ddm: 0.1 },
+        bank: { pe: 0.25, pb: 0.25, ri: 0.4, ddm: 0.1 },
       },
       // Biên an toàn (giá trị tổng hợp / thị giá − 1) ≥ mốc → kết luận; xét từ trên xuống.
       verdict: [[0.25, 'Rẻ, biên an toàn cao'], [0.1, 'Hấp dẫn'], [-0.1, 'Hợp lý'], [-0.25, 'Hơi đắt'], [-Infinity, 'Đắt']],

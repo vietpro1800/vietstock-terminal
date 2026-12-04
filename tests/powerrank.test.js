@@ -122,6 +122,29 @@
     ok(/ICB/.test(msg), msg);
   });
 
+  test('File bổ sung (dòng tiền, nợ vay, LNST công ty mẹ) không cần cột ngành, ghép theo mã', function () {
+    const h = (name, per) => name + '\nHợp nhất\n' + per + '\nĐơn vị: VND';
+    const rows = [
+      ['DE - Doanh nghiệp'],
+      ['STT', 'Mã', 'Tên công ty', 'Sàn',
+        h('I. Lưu chuyển tiền thuần từ hoạt động kinh doanh (GT)', 'Quý: Hàng năm\nNăm: 2025'),
+        h('6. Cổ tức đã trả (GT)', 'Quý: Q3\nNăm: 2026'),
+        h('1.10. Vay và nợ thuê tài chính ngắn hạn', 'Quý: Q3\nNăm: 2026'),
+        h('1.14. Lợi ích cổ đông không kiểm soát', 'Quý: Q3\nNăm: 2026'),
+        h('18.1. Lợi nhuận sau thuế của cổ đông của công ty mẹ', 'Quý: Hàng năm\nNăm: 2025')],
+      [1, 'AAA', 'Công ty A', 'HOSE', '120', '-40', '300', '20', '90'],
+    ];
+    const p = pr.parseTable(rows);
+    eq(p.supplement, true);
+    eq(p.missing.length > 0, true, 'thiếu chỉ tiêu chính nhưng không báo lỗi');
+    const c = p.companies[0];
+    eq(c.v.cfo['2025'], 120); eq(c.v.div['2026Q3'], -40); eq(c.v.std['2026Q3'], 300); eq(c.v.mi['2026Q3'], 20); eq(c.v.niP['2025'], 90);
+    const main = pr.parseTable(table([{ symbol: 'AAA', sector: 'Hóa chất', base: base() }]));
+    const merged = pr.mergeCompanies([main.companies, p.companies]);
+    eq(merged.length, 1); eq(merged[0].sector, 'Hóa chất'); eq(merged[0].v.cfo['2025'], 120);
+    eq(pr.parseTable(rows, { kind: 'bank' }).companies[0].v.niP['2025'], 90, 'ép loại ngân hàng vẫn đọc chỉ tiêu dùng chung');
+  });
+
   test('Báo thiếu chỉ tiêu khi file không có', function () {
     const rows = table([{ symbol: 'AAA', sector: 'Hóa chất', base: base() }]);
     const h = rows[3];

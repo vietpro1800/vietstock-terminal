@@ -139,6 +139,13 @@
     ok(html.indexOf('Kết luận và lịch theo dõi') > html.indexOf('Định giá cơ bản'), 'kết luận nằm sau định giá');
     ok(!/undefined|NaN/.test(html), 'có undefined/NaN');
     eq((TR.render(TR.analyze(up, { symbol: 'AAA', index: up })).match(/class="rp-page"/g) || []).length, 3, 'không có định giá thì 3 trang');
+    // Có DCF: thêm bảng giả định, độ nhạy và kết luận sang trang 5.
+    const withDcf = Object.assign({}, val, { dcf: { value: 26000, g1: 0.1, gL: 0.04, m: 0.15, tax: 0.2, capexPct: 0.05, depPct: 0.04, nwcPct: 0.1,
+      wD: 0.3, wacc: 0.1, tvShare: 0.7, overridden: { g: false, m: false }, sens: { waccs: [0.09, 0.1, 0.11], gs: [0.03, 0.04, 0.05], grid: [[1, 2, 3], [4, 26000, 6], [7, 8, null]] } } });
+    const h5 = TR.render(TR.analyze(up, { symbol: 'AAA', index: up, valuation: withDcf }));
+    eq((h5.match(/class="rp-page"/g) || []).length, 5);
+    ['Giả định DCF', 'Độ nhạy DCF'].forEach((k) => ok(h5.indexOf(k) >= 0, 'thiếu ' + k));
+    ok(!/undefined|NaN/.test(h5), 'có undefined/NaN');
   });
 
   const failed = results.filter((r) => !r.ok);

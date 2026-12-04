@@ -144,6 +144,23 @@ VST.auth.guard().then(function (ctx) {
       savePrefs();
       renderValuation();
     });
+    $('pr-val-body').addEventListener('change', function (e) {
+      const k = e.target.dataset.dcf;
+      if (!k || !state.selected) return;
+      const raw = String(e.target.value).trim().replace(',', '.');
+      const o = dcfOverrides[state.selected] || (dcfOverrides[state.selected] = {});
+      if (raw === '' || !isFinite(Number(raw))) delete o[k];
+      else o[k] = Math.min(k === 'g' ? 0.5 : 0.8, Math.max(k === 'g' ? -0.3 : 0.001, Number(raw) / 100));
+      if (o.g == null && o.m == null) delete dcfOverrides[state.selected];
+      saveDcfOverrides();
+      renderValuation();
+    });
+    $('pr-val-body').addEventListener('click', function (e) {
+      if (!e.target.closest('[data-action="dcf-reset"]') || !state.selected) return;
+      delete dcfOverrides[state.selected];
+      saveDcfOverrides();
+      renderValuation();
+    });
     $('pr-val-reset').addEventListener('click', function () {
       ['rf', 'mrp', 'g'].forEach(function (k) { state.valAssume[k] = cfg.valuation[k]; });
       savePrefs();
@@ -192,6 +209,7 @@ VST.auth.guard().then(function (ctx) {
       await loadXlsx();
       const lists = { corp: [], bank: [] };
       const names = { corp: [], bank: [] };
+      const supps = []; // file bổ sung (chỉ có chỉ tiêu định giá): ghép vào dữ liệu chính, xếp loại sau
       const errors = [];
       for (let i = 0; i < files.length; i++) {
         busy(true, 'Đang đọc ' + files[i].name + '…', i / files.length);
@@ -203,8 +221,11 @@ VST.auth.guard().then(function (ctx) {
           const rows = window.XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true, defval: null, blankrows: false });
           try {
             const p = pr.parseTable(rows);
-            lists[p.kind].push(p.companies);
-            if (names[p.kind].indexOf(files[i].name) < 0) names[p.kind].push(files[i].name);
+            if (p.supplement) supps.push({ rows: rows, p: p, file: files[i].name });
+            else {
+              lists[p.kind].push(p.companies);
+              if (names[p.kind].indexOf(files[i].name) < 0) names[p.kind].push(files[i].name);
+            }
             ok = true;
           } catch (err) {
             errors.push(files[i].name + (wb.SheetNames.length > 1 ? ' (' + name + ')' : '') + ': ' + err.message);
@@ -212,13 +233,34 @@ VST.auth.guard().then(function (ctx) {
         });
         if (!ok && !errors.length) errors.push(files[i].name + ': không có dữ liệu.');
       }
-      const loaded = KINDS.filter((k) => lists[k].length);
+      // File bổ sung: thuộc loại có nhiều mã trùng hơn (file chính cùng lượt, không có thì dữ liệu đang có).
+      const symsOf = function (k) {
+        const set = {};
+        (lists[k].length ? lists[k] : state.data[k] ? [state.data[k].companies] : []).forEach((l) => l.forEach((c) => { set[c.symbol] = 1; }));
+        return set;
+      };
+      const base = { corp: lists.corp.length > 0, bank: lists.bank.length > 0 };
+      const extra = { corp: [], bank: [] };
+      if (supps.length) {
+        const sets = { corp: symsOf('corp'), bank: symsOf('bank') };
+        supps.forEach(function (x) {
+          const hit = (k) => x.p.companies.filter((c) => sets[k][c.symbol]).length;
+          const k = hit('bank') > hit('corp') ? 'bank' : 'corp';
+          const p = k === x.p.kind ? x.p : pr.parseTable(x.rows, { kind: k });
+          if (!base[k] && !state.data[k]) { errors.push(x.file + ': là file bổ sung, cần nạp kèm hoặc sau file chính.'); return; }
+          extra[k].push(p.companies);
+          if (names[k].indexOf(x.file) < 0) names[k].push(x.file);
+        });
+      }
+      const loaded = KINDS.filter((k) => lists[k].length || extra[k].length);
       if (!loaded.length) throw new Error(errors[0] || 'Không đọc được file.');
       const warn = [];
       loaded.forEach(function (k) {
-        // Nạp loại nào thì thay dữ liệu loại đó; loại kia giữ nguyên.
-        const companies = pr.mergeCompanies(lists[k]);
-        state.data[k] = { companies: companies, files: names[k], result: null };
+        // Nạp file chính loại nào thì thay dữ liệu loại đó; chỉ nạp file bổ sung thì ghép vào dữ liệu đang có.
+        const keep = !base[k];
+        const companies = pr.mergeCompanies((keep ? [state.data[k].companies] : lists[k]).concat(extra[k]));
+        const files = keep ? state.data[k].files.concat(names[k].filter((n) => state.data[k].files.indexOf(n) < 0)) : names[k];
+        state.data[k] = { companies: companies, files: files, result: null };
         const miss = missingFields(k, companies);
         if (miss.length) warn.push((k === 'bank' ? 'File ngân hàng' : 'File doanh nghiệp') + ' thiếu chỉ tiêu: ' + miss.join(', ') +
           ' — các tiêu chí liên quan sẽ được 0 điểm.');
@@ -509,6 +551,7 @@ VST.auth.guard().then(function (ctx) {
     if (x.flags.niEstimated) flags.push('LNST các năm file thiếu được ước từ LNTT × tỷ lệ LNST/LNTT gần nhất.');
     if (x.flags.noPrice) flags.push('Chưa có giá: tiêu chí định giá tạm 0 điểm.');
     if (x.flags.noShares) flags.push('Thiếu số cổ phiếu lưu hành: không tính được định giá.');
+    if (x.flags.niParentEst) flags.push('LNST công ty mẹ ước tính: LNST × (1 − lợi ích cổ đông không kiểm soát / VCSH).');
     if (x.missing) flags.push(x.missing + ' tiêu chí thiếu dữ liệu (0 điểm).');
     const groups = M.GROUPS.map(function (g) {
       const v = x.groups[g.id];
@@ -629,11 +672,15 @@ VST.auth.guard().then(function (ctx) {
   // ---------- Định giá cơ bản ----------
 
   const betaOf = {}; // mã → { info } (null = đã thử nhưng không tính được)
+  const DCF_KEY = 'vst.powerrank.dcf.v1'; // giả định DCF nhập tay theo mã: { mã: { g, m } } (số thập phân)
+  const dcfOverrides = (function () { try { return JSON.parse(localStorage.getItem(DCF_KEY)) || {}; } catch (e) { return {}; } })();
+  function saveDcfOverrides() { try { localStorage.setItem(DCF_KEY, JSON.stringify(dcfOverrides)); } catch (e) { /* bỏ qua */ } }
   let valToken = 0;
 
   function valCfg() { return Object.assign({}, cfg.valuation, state.valAssume); }
   function valuationOf(row, company, bi) {
-    return VST.valuation.analyze({ row: row, company: company, result: cur().result, kind: state.kind, beta: bi && bi.adj, betaInfo: bi }, valCfg());
+    return VST.valuation.analyze({ row: row, company: company, companies: cur().companies, result: cur().result, kind: state.kind,
+      beta: bi && bi.adj, betaInfo: bi, overrides: dcfOverrides[row.symbol] }, valCfg());
   }
 
   function openValuation() {
@@ -681,12 +728,55 @@ VST.auth.guard().then(function (ctx) {
     $('pr-val-body').innerHTML = head +
       '<div class="table-scroll"><table class="board pr-vtable"><thead><tr><th>Phương pháp</th><th class="num">Giá trị</th><th class="num">Tỷ trọng</th>' +
         '<th class="pr-vbasis">Cách tính</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      dcfHtml(v) +
       '<div class="pr-rbody">' + v.paragraphs.map((p) => '<p>' + esc(p) + '</p>').join('') + '</div>' +
       '<p class="form-hint">Beta ' + (pending ? 'đang tính…' : v.betaInfo ? fmtNum(v.beta, 2) + ' (gốc ' + fmtNum(v.betaInfo.raw, 2) + ', ' + v.betaInfo.n + ' phiên so với VN-Index)' : 'không tính được, tạm lấy 1') +
         ' · chi phí vốn chủ r = ' + fmtNum(v.r * 100, 1) + '%' + (v.r > v.rCapm ? ' (mức sàn; theo CAPM ' + fmtNum(v.rCapm * 100, 1) + '%)' : '') + '. Giá trị tính bằng nghìn đồng/cp.</p>';
     $('pr-val-copy').textContent = 'Sao chép';
     box.hidden = false;
     if (pending) loadBeta(v.symbol);
+  }
+
+  // Khối DCF: ô nhập tay tăng trưởng / biên EBIT, giả định, dự phóng 5 năm, độ nhạy WACC × g.
+  function dcfHtml(v) {
+    const d = v.dcf;
+    if (!d) return '';
+    const ov = dcfOverrides[v.symbol] || {};
+    const pc = (x, n) => (x == null || !isFinite(x) ? '–' : fmtNum(x * 100, n == null ? 1 : n) + '%');
+    const inVal = (x) => (x == null ? '' : fmtNum(x * 100, 1).replace(/\./g, ''));
+    const excluded = /^ngành|^thiếu/.test(d.reason || '');
+    let h = '<details class="pr-vdcf"' + (d.value != null || ov.g != null || ov.m != null ? ' open' : '') + '><summary>DCF dòng tiền tự do' +
+      (d.value != null ? ': ' + fmtNum(d.value / 1000, 2) + ' nghìn đồng/cp' : ': không áp dụng') + '</summary>';
+    if (d.value == null) h += '<p class="form-hint">' + esc(d.reason || '') + (excluded ? '' : '. Nhập giả định bên dưới để tự tính DCF cho mã này.') + '</p>';
+    if (!excluded) {
+      h += '<div class="pr-vform pr-vdcf-form">' +
+        '<label class="form-field"><span>Tăng trưởng DT năm 1 (%)</span><input class="input" data-dcf="g" type="text" inputmode="decimal" autocomplete="off" value="' + inVal(ov.g) + '" placeholder="' +
+          (d.gHist != null ? 'lịch sử ' + inVal(d.gHist) : 'tự động') + '"></label>' +
+        '<label class="form-field"><span>Biên EBIT (%)</span><input class="input" data-dcf="m" type="text" inputmode="decimal" autocomplete="off" value="' + inVal(ov.m) + '" placeholder="' +
+          (d.mHist != null ? 'lịch sử ' + inVal(d.mHist) : 'tự động') + '"></label>' +
+        '<button type="button" class="btn btn-sm" data-action="dcf-reset"' + (ov.g == null && ov.m == null ? ' disabled' : '') + '>Dùng số lịch sử</button></div>';
+    }
+    if (d.value != null) {
+      const kv = [
+        ['Tăng trưởng doanh thu', pc(d.g1) + ' → ' + pc(d.gL) + (d.overridden.g ? ' (nhập tay)' : '')],
+        ['Biên EBIT', pc(d.m) + (d.overridden.m ? ' (nhập tay)' : '')],
+        ['Thuế suất', pc(d.tax)],
+        ['Đầu tư TSCĐ / Khấu hao', pc(d.capexPct) + ' / ' + pc(d.depPct) + ' DT'],
+        ['Vốn lưu động', pc(d.nwcPct) + ' DT'],
+        ['Chi phí nợ / Tỷ trọng nợ', pc(d.kd) + ' / ' + pc(d.wD, 0)],
+        ['WACC', pc(d.wacc) + (d.wacc > d.waccRaw ? ' (mức sàn)' : '')],
+        ['Giá trị cuối kỳ / EV', pc(d.tvShare, 0)],
+      ];
+      h += '<div class="pr-vdcf-grid"><table class="board pr-vkv"><tbody>' + kv.map((x) => '<tr><td>' + x[0] + '</td><td class="num">' + x[1] + '</td></tr>').join('') + '</tbody></table>' +
+        '<table class="board pr-vkv"><thead><tr><th>Năm</th><th class="num">DT (tỷ)</th><th class="num">EBIT</th><th class="num">FCFF</th></tr></thead><tbody>' +
+        d.proj.map((x) => '<tr><td>+' + x.t + '</td><td class="num">' + fmtNum(x.rev / 1e9, 0) + '</td><td class="num">' + fmtNum(x.ebit / 1e9, 0) + '</td><td class="num">' + fmtNum(x.fcff / 1e9, 0) + '</td></tr>').join('') +
+        '</tbody></table></div>' +
+        '<table class="board pr-vkv pr-vsens"><thead><tr><th>WACC ↓ · g →</th>' + d.sens.gs.map((g) => '<th class="num">' + pc(g) + '</th>').join('') + '</tr></thead><tbody>' +
+        d.sens.waccs.map((w, i) => '<tr><td>' + pc(w) + '</td>' + d.sens.grid[i].map((x, j) => '<td class="num' + (i === 1 && j === 1 ? ' pr-vsens-base' : '') + '">' +
+          (x == null ? '–' : fmtNum(x / 1000, 1)) + '</td>').join('') + '</tr>').join('') + '</tbody></table>' +
+        '<p class="form-hint">Độ nhạy: giá trị DCF (nghìn đồng/cp) khi WACC và tăng trưởng dài hạn lệch ±1%. Giả định suy từ số liệu lịch sử, không phải dự phóng của chuyên viên.</p>';
+    }
+    return h + '</details>';
   }
 
   async function loadBeta(sym) {

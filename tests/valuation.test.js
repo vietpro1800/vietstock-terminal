@@ -25,11 +25,14 @@
     opts = opts || {};
     const base = { rev: 1000e9, gp: 200e9, sell: -30e9, admin: -20e9, int: -10e9, ni: 100e9,
       ta: 2000e9, ca: 1000e9, inv: 300e9, tl: 1000e9, cl: 600e9, ll: 400e9, eq: 1000e9 };
+    // Chỉ tiêu file bổ sung (dòng tiền, nợ vay…): EBIT 150 tỷ, thuế 20%, capex = khấu hao, nợ vay 500 tỷ, tiền + ĐTNH 300 tỷ.
+    if (opts.extra) Object.assign(base, { cfo: 120e9, capex: -50e9, dep: 50e9, cash: 200e9, sti: 100e9, std: 300e9, ltd: 200e9,
+      mi: 0, tax: -25e9, pbt: 125e9, div: -40e9 }, opts.extra === true ? {} : opts.extra);
     if (opts.base) Object.assign(base, opts.base);
     const v = {};
     Object.keys(base).forEach(function (k) {
       v[k] = {};
-      const flow = ['rev', 'gp', 'sell', 'admin', 'int', 'ni'].indexOf(k) >= 0;
+      const flow = ['rev', 'gp', 'sell', 'admin', 'int', 'ni', 'cfo', 'capex', 'dep', 'tax', 'pbt', 'div'].indexOf(k) >= 0;
       for (let y = 2021; y <= 2025; y++) v[k][String(y)] = base[k] * Math.pow(1 + g, y - 2021);
       [[2025, 4], [2026, 1], [2026, 2], [2026, 3]].forEach(function (p) {
         const f = Math.pow(1 + g, p[0] - 2021);
@@ -43,7 +46,7 @@
     return function (sym, extra) {
       const row = r.rows.find((x) => x.symbol === sym);
       const company = cos.find((c) => c.symbol === sym);
-      return V.analyze(Object.assign({ row: row, company: company, result: r, kind: 'corp', beta: 1, betaInfo: { raw: 1, adj: 1, n: 250 } }, extra || {}),
+      return V.analyze(Object.assign({ row: row, company: company, companies: cos, result: r, kind: 'corp', beta: 1, betaInfo: { raw: 1, adj: 1, n: 250 } }, extra || {}),
         Object.assign({}, cfg.valuation));
     };
   }
@@ -151,6 +154,92 @@
     eq(v.fair, null);
     eq(v.verdict, null);
     has(v.paragraphs[0], 'chưa định giá được');
+  });
+
+  // ---------- Giai đoạn 2: file bổ sung ----------
+  const find = (v, id) => v.methods.find((m) => m.id === id);
+
+  test('LNST, VCSH công ty mẹ ước từ lợi ích cổ đông không kiểm soát', function () {
+    const cos = ['AAA', 'BBB', 'CCC', 'DDD'].map((s) => corp(s, 0, { extra: { mi: 200e9 } }));
+    const v = setup(cos, { AAA: 10, BBB: 10, CCC: 10, DDD: 10 })('AAA');
+    near(v.eps, 800, 1e-6, 'EPS = 100 tỷ × (1 − 200/1000) / 100 triệu CP');
+    near(v.bvps, 8000, 1e-6, 'BVPS = (1000 − 200) tỷ / 100 triệu CP');
+  });
+
+  test('EV/EBITDA so sánh: trung vị bội số các mã cùng ngành, trừ nợ ròng', function () {
+    const cos = ['AAA', 'BBB', 'CCC', 'DDD'].map((s) => corp(s, 0, { extra: true }));
+    const v = setup(cos, { AAA: 10, BBB: 8, CCC: 12, DDD: 16 })('AAA');
+    // EV = vốn hóa + 500 − 300; EBITDA = 150 + 50 = 200 tỷ → BBB 5×, CCC 7×, DDD 9× → trung vị 7.
+    const ev = find(v, 'ev');
+    near(v.ev.mult, 7, 1e-9);
+    near(ev.value, (200e9 * 7 - 500e9 + 300e9) / 1e8, 1e-6);
+  });
+
+  test('DCF: FCFF 5 năm + giá trị cuối kỳ, WACC theo tỷ trọng nợ', function () {
+    const cos = ['AAA', 'BBB', 'CCC', 'DDD'].map((s) => corp(s, 0, { extra: true }));
+    const v = setup(cos, { AAA: 10, BBB: 10, CCC: 10, DDD: 10 })('AAA');
+    const d = v.dcf;
+    near(d.m, 0.15, 1e-12, 'biên EBIT');
+    near(d.tax, 0.2, 1e-12, 'thuế');
+    near(d.nwcPct, 0.4, 1e-12, 'vốn lưu động = (1000 − 300) − (600 − 300) = 400 tỷ');
+    near(d.kd, cfg.valuation.dcf.kdMin, 1e-12, 'chi phí nợ 2% → mức sàn');
+    const wacc = (2 / 3) * 0.12 + (1 / 3) * 0.04 * 0.8;
+    near(d.wacc, wacc, 1e-12);
+    // Tính lại độc lập.
+    const gL = 0.04;
+    let rev = 1000e9, pv = 0;
+    const f = (r1, r0) => 0.15 * r1 * 0.8 + 0.05 * r1 - 0.05 * r1 - 0.4 * (r1 - r0);
+    for (let t = 1; t <= 5; t++) { const r1 = rev * (1 + gL * (t - 1) / 4); pv += f(r1, rev) / Math.pow(1 + wacc, t); rev = r1; }
+    const tv = f(rev * (1 + gL), rev) / (wacc - gL) / Math.pow(1 + wacc, 5);
+    near(d.value, (pv + tv - 500e9 + 300e9) / 1e8, 1e-3);
+    eq(d.sens.grid.length, 3);
+    near(d.sens.grid[1][1], d.value, 1e-6, 'ô giữa bảng độ nhạy = giá trị gốc');
+    eq(d.sens.grid[0][2] > d.sens.grid[2][0], true, 'WACC thấp + g cao cho giá trị lớn hơn');
+  });
+
+  test('DCF bị bỏ khi dòng tiền tự do âm nhiều năm; nhập tay giả định thì tính lại', function () {
+    const cos = ['AAA', 'BBB', 'CCC', 'DDD'].map((s) => corp(s, 0, { extra: { capex: -200e9 } }));
+    const run = setup(cos, { AAA: 10, BBB: 10, CCC: 10, DDD: 10 });
+    const v = run('AAA');
+    eq(find(v, 'dcf').value, null);
+    has(v.dcf.reason, 'dòng tiền tự do âm 5/5 năm');
+    const w = run('AAA', { overrides: { g: 0.05, m: 0.3 } });
+    eq(w.dcf.value > 0, true, 'có giả định nhập tay');
+    eq(w.dcf.g1, 0.05);
+    eq(w.dcf.overridden.m, true);
+  });
+
+  test('DCF, EV/EBITDA không dùng cho ngành bất động sản', function () {
+    const cos = ['AAA', 'BBB', 'CCC', 'DDD'].map((s) => corp(s, 0, { extra: true, sector: 'Bất động sản' }));
+    const v = setup(cos, { AAA: 10, BBB: 10, CCC: 10, DDD: 10 })('AAA');
+    eq(find(v, 'dcf').value, null);
+    eq(find(v, 'ev').value, null);
+    eq(v.quality, null, 'không xét chất lượng lợi nhuận');
+  });
+
+  test('Chiết khấu cổ tức 2 giai đoạn theo tăng trưởng bền vững ROE × (1 − tỷ lệ chi trả)', function () {
+    const cos = ['AAA', 'BBB', 'CCC', 'DDD'].map((s) => corp(s, 0, { extra: true }));
+    const v = setup(cos, { AAA: 10, BBB: 10, CCC: 10, DDD: 10 })('AAA');
+    const dd = v.ddm;
+    near(dd.payout, 0.4, 1e-12);
+    near(dd.gs, 0.1 * 0.6, 1e-12);
+    let d = 400, pv = 0;
+    for (let t = 1; t <= 5; t++) { d *= 1 + 0.06 + (0.04 - 0.06) * (t - 1) / 4; pv += d / Math.pow(1.12, t); }
+    pv += d * 1.04 / 0.08 / Math.pow(1.12, 5);
+    near(dd.value, pv, 1e-6);
+    near(v.quality.ratio, 1.2, 1e-12, 'CFO 120 / LNST 100');
+  });
+
+  test('Không trả cổ tức đều → không dùng chiết khấu cổ tức; thiếu file bổ sung → chỉ 4 phương pháp cũ', function () {
+    const a = corp('AAA', 0, { extra: true });
+    a.v.div['2022'] = 0; a.v.div['2023'] = 0;
+    const cos = [a].concat(['BBB', 'CCC', 'DDD'].map((s) => corp(s, 0)));
+    const run = setup(cos, { AAA: 10, BBB: 10, CCC: 10, DDD: 10 });
+    has(run('AAA').ddm.reason, 'trả cổ tức tiền mặt 3/5 năm');
+    const b = run('BBB');
+    eq(['pe', 'pb', 'graham', 'ri'].every((id) => find(b, id).value != null), true);
+    eq(find(b, 'dcf').value, null);
+    has(b.dcf.reason, 'thiếu khấu hao');
   });
 
   // ---------- Xuất kết quả ----------

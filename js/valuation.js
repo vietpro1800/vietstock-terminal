@@ -11,6 +11,20 @@
 //            ROE = trung bình các kỳ (4 năm + 12 tháng gần nhất) của LNST / VCSH bình quân. ROE ≤ g → không tính.
 //            r = chi phí vốn chủ = rf + beta × mrp (CAPM). beta = hồi quy lợi suất ngày của mã theo VN-Index (~1 năm),
 //            điều chỉnh Blume (0,67 × beta + 0,33), chặn [betaMin, betaMax]; thiếu dữ liệu → beta = 1. r không thấp hơn rMin.
+//   ev     — EV/EBITDA so sánh: EBITDA 12 tháng (EBIT lõi = LN gộp − CPBH − CPQL, + khấu hao) × EV/EBITDA trung vị ngành
+//            (EV = vốn hóa + nợ vay − tiền − đầu tư TC ngắn hạn + lợi ích CĐKKS; 0 < bội số ≤ evMax), trừ nợ ròng, chia số CP.
+//   dcf    — DCF dòng tiền tự do doanh nghiệp (FCFF) 5 năm, giả định suy từ lịch sử (không có dự phóng của chuyên viên):
+//            tăng trưởng doanh thu kép lịch sử (chặn [gMin, gMax]) giảm dần đều về g dài hạn ở năm 5; biên EBIT, khấu hao,
+//            đầu tư TSCĐ = trung bình % doanh thu các kỳ; vốn lưu động = (TSNH − tiền − ĐTTC ngắn hạn) − (nợ NH − vay NH),
+//            giữ % doanh thu kỳ gần nhất; thuế = chi phí thuế / LNTT trung bình (chặn 0–25%).
+//            WACC = E/(D+E) × r + D/(D+E) × Kd × (1 − thuế), Kd = chi phí lãi vay / nợ vay (chặn); giá trị cuối kỳ Gordon.
+//            Bỏ qua khi: ngành loại trừ, biên EBIT ≤ 0, dòng tiền tự do lịch sử (CFO − capex) âm ≥ maxNegFcf năm, thiếu số liệu.
+//            Ghi đè tăng trưởng / biên EBIT theo mã qua input.overrides.
+//   ddm    — Chiết khấu cổ tức 2 giai đoạn: cổ tức tiền mặt/CP 12 tháng tăng theo tăng trưởng bền vững
+//            ROE × (1 − tỷ lệ chi trả) (chặn [0, dcf.gMax]) giảm dần đều về g dài hạn ở năm 5, sau đó Gordon.
+//            Chỉ mã trả cổ tức ≥ minYears năm (năm có tiền cổ tức ≥ minYearPayout × LNST) và tỷ lệ chi trả hợp lý (0 < cổ tức / LNST công ty mẹ ≤ maxPayout).
+// Chất lượng lợi nhuận (không phải phương pháp): Σ CFO / Σ LNST các năm; thấp → cảnh báo trong đoạn văn.
+// EPS, BVPS, ROE theo phần cổ đông công ty mẹ (VST.powerrank._.parentNi / parentEq).
 // Tổng hợp = bình quân có trọng số các phương pháp tính được (trọng số chia lại khi thiếu); khoảng = thấp nhất – cao nhất.
 // Biên an toàn = giá trị tổng hợp / thị giá − 1. Tham số mặc định ở VST.config.powerrank.valuation.
 window.VST = window.VST || {};
@@ -70,25 +84,208 @@ window.VST = window.VST || {};
     return { pe: median(pes), pb: median(pbs), nPe: pes.length, nPb: pbs.length, scope: scope, fallback: fallback };
   }
 
-  // Tăng trưởng LNST kép và ROE trung bình từ số liệu theo kỳ (VST.powerrank).
-  function history(company, result, kind) {
+  function prep(company, result, kind) {
     const pr = VST.powerrank;
-    if (!pr || !company) return { g: null, roe: null, roeL: null };
-    const P = pr._.prepare(company, result.period, pr.MODELS[kind]);
-    const Y = result.period.year;
+    return pr && company ? pr._.prepare(company, result.period, pr.MODELS[kind]) : null;
+  }
+  function niPar(P, p) { const x = VST.powerrank._.parentNi(P, p); return x ? x.v : null; }
+  function eqPar(P, p) { return VST.powerrank._.parentEq(P, p); }
+  const hasL = (P) => P.periods.indexOf('L') >= 0;
+  // Kỳ gốc: 12 tháng gần nhất nếu có chỉ tiêu key, không thì năm Y.
+  function basePeriod(P, Y, key) { return hasL(P) && P.get('L', key) != null ? 'L' : String(Y); }
+  // Số năm từ cuối năm y0 tới cuối kỳ p.
+  function yearsBetween(P, y0, p) { return (p === 'L' && P.ttmEnd ? P.ttmEnd.y + P.ttmEnd.q / 4 : Number(p) + 1) - (y0 + 1); }
+
+  // Tăng trưởng LNST kép và ROE trung bình (phần công ty mẹ) từ số liệu theo kỳ (VST.powerrank).
+  function history(P, Y) {
+    if (!P) return { g: null, roe: null, roeL: null };
     const roes = P.periods.map(function (p) {
-      const ni = P.get(p, 'ni'), eq = P.avg(p, 'eq');
+      const ni = niPar(P, p), e1 = eqPar(P, p), e0 = eqPar(P, p === 'L' ? String(Y) : String(Number(p) - 1));
+      const eq = e1 == null ? null : e0 == null ? e1 : (e0 + e1) / 2;
       return ni != null && eq > 0 ? ni / eq : null;
     });
-    const n0 = P.get(String(Y - 3), 'ni');
-    let n1 = null, yrs = null;
-    if (P.periods.indexOf('L') >= 0 && P.get('L', 'ni') != null && P.ttmEnd) {
-      n1 = P.get('L', 'ni'); yrs = P.ttmEnd.y + P.ttmEnd.q / 4 - (Y - 2);
-    } else if (P.get(String(Y), 'ni') != null) {
-      n1 = P.get(String(Y), 'ni'); yrs = 3;
-    }
+    const n0 = niPar(P, String(Y - 3));
+    const B = basePeriod(P, Y, 'ni');
+    const n1 = niPar(P, B), yrs = yearsBetween(P, Y - 3, B);
     const g = n0 > 0 && n1 > 0 && yrs > 0 ? Math.pow(n1 / n0, 1 / yrs) - 1 : null;
     return { g: g, gFrom: Y - 3, roe: mean(roes), roeL: roes[roes.length - 1], n0: n0, n1: n1 };
+  }
+
+  // Số dư nợ vay, tiền + đầu tư ngắn hạn, lợi ích CĐKKS ở kỳ p (thiếu ô → 0; known = có ít nhất một cột nợ vay hoặc tiền).
+  function balances(P, p) {
+    const g = (k) => P.get(p, k);
+    const known = g('std') != null || g('ltd') != null || g('cash') != null;
+    return { known: known, debt: (g('std') || 0) + (g('ltd') || 0), cash: (g('cash') || 0) + (g('sti') || 0), mi: Math.max(0, g('mi') || 0) };
+  }
+  function ebitda(P, p) {
+    const e = P.get(p, 'ebit'), d = P.get(p, 'dep');
+    return e == null || d == null ? null : e + Math.abs(d);
+  }
+
+  // EV/EBITDA của mọi mã cùng kết quả chấm (tính một lần cho mỗi result).
+  const evCache = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function evTable(result, companies, kind, cfg) {
+    if (evCache && evCache.has(result)) return evCache.get(result);
+    const bySym = {};
+    (companies || []).forEach((c) => { bySym[c.symbol] = c; });
+    const Y = result.period.year;
+    const out = {};
+    result.rows.forEach(function (r) {
+      const c = bySym[r.symbol];
+      if (!c || !(r.cap > 0) || (cfg.dcf.excludeSectors || []).indexOf(r.sector) >= 0) return;
+      const P = prep(c, result, kind);
+      const B = basePeriod(P, Y, 'dep');
+      const eb = ebitda(P, B), bl = balances(P, B);
+      if (!(eb > 0) || !bl.known) return;
+      const ev = r.cap + bl.debt - bl.cash + bl.mi;
+      const m = ev / eb;
+      if (m > 0 && m <= cfg.evMax) out[r.symbol] = { m: m, sector: r.sector };
+    });
+    if (evCache) evCache.set(result, out);
+    return out;
+  }
+
+  function evMethod(row, P, Y, input, kind, cfg) {
+    if (kind !== 'corp' || !P || !input.companies) return null;
+    if ((cfg.dcf.excludeSectors || []).indexOf(row.sector) >= 0) {
+      return { value: null, basis: 'Không áp dụng: ngành ' + row.sector + ' (nợ vay là vốn hoạt động, EBITDA không đại diện)', note: '' };
+    }
+    const tab = evTable(input.result, input.companies, kind, cfg);
+    const others = Object.keys(tab).filter((k) => k !== row.symbol);
+    let list = others.filter((k) => tab[k].sector === row.sector).map((k) => tab[k].m);
+    let scope = 'ngành ' + row.sector;
+    if (list.length < cfg.minPeers) { list = others.map((k) => tab[k].m); scope = 'toàn bộ mã trong file'; }
+    const med = median(list);
+    const B = basePeriod(P, Y, 'dep');
+    const eb = ebitda(P, B), bl = balances(P, B);
+    const sh = input.company.shares;
+    let value = null, basis;
+    if (!(eb > 0)) basis = P.get(B, 'dep') == null ? 'thiếu khấu hao: không áp dụng' : 'EBITDA âm: không áp dụng';
+    else if (!bl.known) basis = 'thiếu số dư nợ vay / tiền: không áp dụng';
+    else {
+      value = sh > 0 && med ? (eb * med - bl.debt + bl.cash - bl.mi) / sh : null;
+      basis = '(EBITDA ' + fmtB(eb) + ' × ' + fmtN(med, 1) + ' − nợ vay ' + fmtB(bl.debt) + ' + tiền & ĐTNH ' + fmtB(bl.cash) +
+        (bl.mi ? ' − LICĐKKS ' + fmtB(bl.mi) : '') + ') / số CP';
+    }
+    return { value: value, basis: basis, note: 'EV/EBITDA trung vị ' + fmtN(med, 1) + ' (' + list.length + ' mã, ' + scope + ')', mult: med, ebitda: eb };
+  }
+
+  // DCF FCFF. ctx: { r (chi phí vốn chủ), gL, cap (vốn hóa đồng), shares, sector, overrides }.
+  function dcf(P, Y, ctx, cfg) {
+    const D = cfg.dcf;
+    const no = (reason) => ({ value: null, reason: reason });
+    if (!P) return no('thiếu số liệu');
+    if ((D.excludeSectors || []).indexOf(ctx.sector) >= 0) return no('ngành ' + ctx.sector + ' không dùng DCF (dòng tiền theo dự án/hoạt động tài chính)');
+    const yrs = [];
+    for (let y = Y - 4; y <= Y; y++) yrs.push(String(y));
+    const per = yrs.concat(hasL(P) ? ['L'] : []);
+    const g = (p, k) => P.get(p, k);
+    if (!per.some((p) => g(p, 'capex') != null) || !per.some((p) => g(p, 'dep') != null)) return no('thiếu khấu hao / đầu tư TSCĐ (cần file FiinPro bổ sung)');
+    const B = basePeriod(P, Y, 'rev');
+    const rev0 = g(B, 'rev');
+    if (!(rev0 > 0)) return no('thiếu doanh thu');
+    const bl = balances(P, B);
+    if (!bl.known) return no('thiếu số dư nợ vay / tiền');
+    // Dòng tiền tự do lịch sử theo năm.
+    const fcfH = yrs.map((y) => (g(y, 'cfo') != null && g(y, 'capex') != null ? g(y, 'cfo') - Math.abs(g(y, 'capex')) : null)).filter((x) => x != null);
+    const negYears = fcfH.filter((x) => x < 0).length;
+    const ov = ctx.overrides || {};
+    const manual = ov.g != null || ov.m != null; // người dùng tự nhập giả định → không chặn theo dòng tiền lịch sử
+    if (!manual && fcfH.length >= 3 && negYears >= D.maxNegFcf) return no('dòng tiền tự do âm ' + negYears + '/' + fcfH.length + ' năm (đang đầu tư lớn hoặc dòng tiền yếu)');
+    const ratio = (num, den) => mean(per.map((p) => { const a = num(p), b = den(p); return a != null && b > 0 ? a / b : null; }));
+    const first = yrs.find((y) => g(y, 'rev') > 0);
+    const n = first ? yearsBetween(P, Number(first), B) : 0;
+    const gHist = first && n >= 2 ? Math.pow(rev0 / g(first, 'rev'), 1 / n) - 1 : null;
+    const g1 = ov.g != null ? ov.g : clamp(gHist == null ? 0 : gHist, D.gMin, D.gMax);
+    const mHist = ratio((p) => g(p, 'ebit'), (p) => g(p, 'rev'));
+    const m = ov.m != null ? ov.m : mHist;
+    if (m == null || !(m > 0)) return no('biên EBIT âm');
+    const taxH = ratio((p) => (g(p, 'tax') == null ? null : Math.max(0, -g(p, 'tax'))), (p) => g(p, 'pbt'));
+    const tax = clamp(taxH == null ? D.taxDefault : taxH, 0, D.taxMax);
+    const capexPct = ratio((p) => (g(p, 'capex') == null ? null : Math.abs(g(p, 'capex'))), (p) => g(p, 'rev')) || 0;
+    const depPct = ratio((p) => (g(p, 'dep') == null ? null : Math.abs(g(p, 'dep'))), (p) => g(p, 'rev')) || 0;
+    const ca = g(B, 'ca'), cl = g(B, 'cl');
+    const nwc = ca != null && cl != null ? (ca - (g(B, 'cash') || 0) - (g(B, 'sti') || 0)) - (cl - (g(B, 'std') || 0)) : 0;
+    const nwcPct = nwc / rev0;
+    const intB = g(B, 'int');
+    const kdRaw = bl.debt > 0 && intB != null ? Math.abs(intB) / bl.debt : null;
+    const kd = clamp(kdRaw == null ? D.kdDefault : kdRaw, D.kdMin, D.kdMax);
+    const E = ctx.cap > 0 ? ctx.cap : null;
+    if (!E) return no('chưa có giá');
+    const wD = bl.debt / (bl.debt + E);
+    const waccRaw = (1 - wD) * ctx.r + wD * kd * (1 - tax);
+    const gL = ctx.gL;
+    const wacc = Math.max(waccRaw, gL + D.minSpread);
+    const run = function (W, gT) {
+      let rev = rev0, pv = 0;
+      const rows = [];
+      for (let t = 1; t <= 5; t++) {
+        const gt = g1 + (gT - g1) * (t - 1) / 4;
+        const r1 = rev * (1 + gt);
+        const ebit = m * r1;
+        const f = ebit * (1 - tax) + depPct * r1 - capexPct * r1 - nwcPct * (r1 - rev);
+        pv += f / Math.pow(1 + W, t);
+        rows.push({ t: t, g: gt, rev: r1, ebit: ebit, fcff: f });
+        rev = r1;
+      }
+      const r6 = rev * (1 + gT);
+      const f6 = m * r6 * (1 - tax) + depPct * r6 - capexPct * r6 - nwcPct * (r6 - rev);
+      const tv = f6 / (W - gT);
+      const pvTv = tv / Math.pow(1 + W, 5);
+      const ev = pv + pvTv;
+      const eqv = ev - bl.debt + bl.cash - bl.mi;
+      return { rows: rows, ev: ev, pvTv: pvTv, eq: eqv, value: ctx.shares > 0 && eqv > 0 ? eqv / ctx.shares : null };
+    };
+    const base = run(wacc, gL);
+    const waccs = [wacc - 0.01, wacc, wacc + 0.01], gs = [gL - 0.01, gL, gL + 0.01];
+    const grid = waccs.map((W) => gs.map((gg) => (W - gg >= D.minSpread / 2 ? run(W, gg).value : null)));
+    return {
+      value: base.value, reason: base.value == null ? 'giá trị vốn chủ âm (nợ vay lớn hơn giá trị doanh nghiệp)' : null,
+      g1: g1, gHist: gHist, m: m, mHist: mHist, tax: tax, capexPct: capexPct, depPct: depPct, nwcPct: nwcPct,
+      kd: kd, wD: wD, wacc: wacc, waccRaw: waccRaw, gL: gL, ev: base.ev, tvShare: base.ev > 0 ? base.pvTv / base.ev : null,
+      debt: bl.debt, cash: bl.cash, mi: bl.mi, proj: base.rows, base: B, negYears: negYears, fcfYears: fcfH.length,
+      overridden: { g: ov.g != null, m: ov.m != null }, sens: { waccs: waccs, gs: gs, grid: grid },
+    };
+  }
+
+  // Chiết khấu cổ tức (Gordon).
+  function ddm(P, Y, ctx, cfg) {
+    const D = cfg.ddm;
+    if (!P) return { value: null, reason: 'thiếu số liệu' };
+    const yrs = [];
+    for (let y = Y - 4; y <= Y; y++) yrs.push(String(y));
+    const rows = yrs.map((y) => ({ d: P.get(y, 'div'), n: niPar(P, y) })).filter((x) => x.d != null);
+    const paid = rows.map((x) => x.d);
+    if (!paid.length) return { value: null, reason: 'thiếu cột cổ tức đã trả' };
+    // Năm "có trả": tiền cổ tức ≥ minYearPayout × LNST công ty mẹ (bỏ khoản lẻ, vd cổ tức công ty con trả cổ đông thiểu số).
+    const years = rows.filter((x) => Math.abs(x.d) > 0 && (!(x.n > 0) || Math.abs(x.d) >= D.minYearPayout * x.n)).length;
+    if (years < D.minYears) return { value: null, reason: 'trả cổ tức tiền mặt ' + years + '/' + paid.length + ' năm, chưa đều' };
+    const B = basePeriod(P, Y, 'div');
+    const dps = Math.abs(P.get(B, 'div')) / ctx.shares;
+    const niB = niPar(P, B);
+    const payout = niB > 0 ? Math.abs(P.get(B, 'div')) / niB : null;
+    if (payout == null || payout <= 0 || payout > D.maxPayout) return { value: null, reason: 'tỷ lệ chi trả ' + (payout == null ? 'không xác định' : fmtN(payout * 100, 0) + '%') + ' bất thường' };
+    if (ctx.r - ctx.gL < cfg.dcf.minSpread) return { value: null, reason: 'chi phí vốn quá sát tăng trưởng dài hạn' };
+    const gs = clamp(ctx.roe > 0 ? ctx.roe * Math.max(0, 1 - payout) : 0, 0, cfg.dcf.gMax);
+    let d = dps, pv = 0;
+    for (let t = 1; t <= 5; t++) {
+      d *= 1 + gs + (ctx.gL - gs) * (t - 1) / 4;
+      pv += d / Math.pow(1 + ctx.r, t);
+    }
+    pv += d * (1 + ctx.gL) / (ctx.r - ctx.gL) / Math.pow(1 + ctx.r, 5);
+    return { value: pv, dps: dps, payout: payout, gs: gs, years: years, of: paid.length };
+  }
+
+  // Chất lượng lợi nhuận: Σ CFO / Σ LNST các năm có đủ hai số.
+  function quality(P, Y) {
+    if (!P) return null;
+    let c = 0, n = 0, k = 0;
+    for (let y = Y - 4; y <= Y; y++) {
+      const a = P.get(String(y), 'cfo'), b = P.get(String(y), 'ni');
+      if (a == null || b == null) continue;
+      c += a; n += b; k++;
+    }
+    return k >= 3 && n > 0 ? { ratio: c / n, years: k } : null;
   }
 
   // input: { company, row, result, kind: 'corp'|'bank', beta: số (đã điều chỉnh) hoặc null, betaInfo }
@@ -98,7 +295,9 @@ window.VST = window.VST || {};
     const priceVnd = row.price > 0 ? row.price * 1000 : null;
     const eps = row.eps, bvps = row.bvps;
     const peer = peers(row, input.result, kind, cfg);
-    const hist = history(input.company, input.result, kind);
+    const Y = input.result.period.year;
+    const P = prep(input.company, input.result, kind);
+    const hist = history(P, Y);
     const b = input.beta > 0 ? input.beta : 1;
     const rCapm = cfg.rf + b * cfg.mrp;
     const r = Math.max(rCapm, cfg.rMin || 0); // sàn chi phí vốn: beta quá thấp không kéo r xuống phi thực tế
@@ -123,6 +322,8 @@ window.VST = window.VST || {};
         hist.g == null ? 'không tính được tăng trưởng LNST, lấy g = ' + fmtN(G.gMin * 100, 0) + '%' :
           'tăng trưởng LNST kép từ ' + hist.gFrom + ': ' + fmtN(hist.g * 100, 1) + '%/năm' + (hist.g * 100 !== gPct ? ', chặn còn ' + fmtN(gPct, 1) + '%' : ''));
     }
+    const ev = evMethod(row, P, Y, input, kind, cfg);
+    if (ev) add('ev', 'EV/EBITDA so sánh', ev.value, ev.basis, ev.note);
     let riPb = null;
     if (hist.roe != null && hist.roe > gL && r > gL) riPb = clamp((hist.roe - gL) / (r - gL), 0, cfg.riPbMax);
     add('ri', 'Thu nhập thặng dư', bvps > 0 && riPb != null ? bvps * riPb : null,
@@ -130,6 +331,25 @@ window.VST = window.VST || {};
         (hist.roe == null ? 'thiếu ROE' : 'ROE ' + fmtN(hist.roe * 100, 1) + '% không vượt tăng trưởng dài hạn: không áp dụng'),
       'P/B hợp lý theo ROE; r = ' + fmtN(cfg.rf * 100, 1) + '% + beta ' + fmtN(b, 2) + ' × ' + fmtN(cfg.mrp * 100, 1) + '%' +
         (r > rCapm ? ', nâng lên mức sàn ' + fmtN(r * 100, 1) + '%' : ''));
+
+    const shares = input.company && input.company.shares;
+    let dc = null;
+    if (kind === 'corp') {
+      dc = dcf(P, Y, { r: r, gL: gL, cap: row.cap, shares: shares, sector: row.sector, overrides: input.overrides }, cfg);
+      add('dcf', 'DCF dòng tiền tự do', dc.value,
+        dc.value != null ? 'FCFF 5 năm, WACC ' + fmtN(dc.wacc * 100, 1) + '%, tăng trưởng doanh thu ' + fmtN(dc.g1 * 100, 1) + '% giảm dần về ' +
+          fmtN(gL * 100, 1) + '%, biên EBIT ' + fmtN(dc.m * 100, 1) + '%' : 'Không áp dụng: ' + dc.reason,
+        dc.value != null ? 'giá trị cuối kỳ chiếm ' + fmtN(dc.tvShare * 100, 0) + '% giá trị doanh nghiệp' +
+          (dc.overridden.g || dc.overridden.m ? '; có giả định nhập tay' : '') : '');
+    }
+    let dd = null;
+    if (shares > 0) {
+      dd = ddm(P, Y, { r: r, gL: gL, shares: shares, roe: hist.roe }, cfg);
+      add('ddm', 'Chiết khấu cổ tức', dd.value,
+        dd.value != null ? 'DPS ' + fmtN(dd.dps) + ' tăng ' + fmtN(dd.gs * 100, 1) + '% giảm dần về ' + fmtN(gL * 100, 1) + '% trong 5 năm, chiết khấu ' + fmtN(r * 100, 1) + '%' : 'Không áp dụng: ' + dd.reason,
+        dd.value != null ? 'trả cổ tức tiền mặt ' + dd.years + '/' + dd.of + ' năm, tỷ lệ chi trả ' + fmtN(dd.payout * 100, 0) + '%' : '');
+    }
+    const q = kind === 'corp' && (cfg.dcf.excludeSectors || []).indexOf(row.sector) < 0 ? quality(P, Y) : null;
 
     const ok = methods.filter((m) => m.value != null);
     const wSum = ok.reduce((s, m) => s + m.w, 0);
@@ -143,7 +363,7 @@ window.VST = window.VST || {};
     const out = {
       symbol: row.symbol, kind: kind, price: row.price, priceVnd: priceVnd, eps: eps, bvps: bvps,
       methods: methods, fair: fair, lo: lo, hi: hi, upside: upside, verdict: verdict,
-      spread: lo > 0 ? hi / lo : null, peer: peer, hist: hist,
+      spread: lo > 0 ? hi / lo : null, peer: peer, hist: hist, dcf: dc, ddm: dd, ev: ev, quality: q,
       beta: b, betaInfo: input.betaInfo || null, r: r, rCapm: rCapm, rMin: cfg.rMin || 0, rf: cfg.rf, mrp: cfg.mrp, g: gL,
     };
     out.paragraphs = paragraphs(out, cfg);
@@ -175,6 +395,19 @@ window.VST = window.VST || {};
         (v.hist.roe < v.r ? '; ROE thấp hơn chi phí vốn nên doanh nghiệp chưa tạo thêm giá trị trên mỗi đồng vốn.' : '.') :
         'Phương pháp thu nhập thặng dư không áp dụng được do ROE bình quân không vượt mức tăng trưởng dài hạn giả định.');
     }
+    if (by.ev && by.ev.value) out.push('Theo EV/EBITDA trung vị ' + fmtN(v.ev.mult, 1) + ' lần, giá trị khoảng ' + k(by.ev.value) + ' nghìn đồng/cp.');
+    if (v.dcf && v.dcf.value != null) {
+      const d = v.dcf;
+      out.push('DCF dòng tiền tự do 5 năm (giả định suy từ số liệu lịch sử: doanh thu tăng ' + fmtN(d.g1 * 100, 1) + '%/năm giảm dần về ' + fmtN(d.gL * 100, 1) +
+        '%, biên EBIT ' + fmtN(d.m * 100, 1) + '%, WACC ' + fmtN(d.wacc * 100, 1) + '%) cho giá trị ' + k(d.value) + ' nghìn đồng/cp' +
+        (d.tvShare > 0.75 ? '; giá trị cuối kỳ chiếm ' + fmtN(d.tvShare * 100, 0) + '% nên kết quả nhạy với giả định dài hạn.' : '.'));
+    } else if (v.dcf) out.push('DCF không áp dụng: ' + v.dcf.reason + '.');
+    if (v.ddm && v.ddm.value != null) out.push('Chiết khấu cổ tức (cổ tức tiền mặt ' + fmtN(v.ddm.dps) + ' đồng/cp, tỷ lệ chi trả ' + fmtN(v.ddm.payout * 100, 0) + '%, tăng trưởng bền vững ' + fmtN(v.ddm.gs * 100, 1) + '%) cho giá trị ' + k(v.ddm.value) + ' nghìn đồng/cp.');
+    if (v.quality) {
+      const qr = v.quality.ratio;
+      out.push('Chất lượng lợi nhuận: dòng tiền kinh doanh bằng ' + fmtN(qr * 100, 0) + '% LNST cộng dồn ' + v.quality.years + ' năm — ' +
+        (qr >= cfg.quality.good ? 'lợi nhuận chuyển thành tiền tốt.' : qr >= cfg.quality.low ? 'ở mức chấp nhận được.' : 'thấp, lợi nhuận chưa chuyển thành tiền; cần thận trọng với các phương pháp dựa trên LNST.'));
+    }
     if (by.graham && by.graham.value) {
       out.push('Công thức Graham có tính tăng trưởng (' + by.graham.note + ') cho giá trị ' + k(by.graham.value) + ' nghìn đồng/cp.');
     }
@@ -182,15 +415,17 @@ window.VST = window.VST || {};
     if (v.spread && v.spread >= cfg.spreadWarn) warn.push('các phương pháp chênh nhau ' + fmtN(v.spread, 1) + ' lần nên độ tin cậy thấp');
     if (v.peer.fallback) warn.push('ngành có ít mã so sánh nên dùng trung vị toàn bộ file');
     if (!v.betaInfo) warn.push('chưa tính được beta, tạm lấy beta = 1');
+    if (v.quality && v.quality.ratio < cfg.quality.low) warn.push('chất lượng lợi nhuận thấp');
     out.push('Kết luận định giá: ' + (v.verdict || 'chưa đủ dữ liệu') + '.' + (warn.length ? ' Lưu ý: ' + warn.join('; ') + '.' : ''));
     return out;
   }
 
+  function fmtB(x) { return x == null || !isFinite(x) ? '–' : fmtN(x / 1e9, 0) + ' tỷ'; }
   function fmtN(x, d) {
     if (x == null || !isFinite(x)) return '–';
     d = d == null ? 0 : d;
     return Number(x).toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d });
   }
 
-  VST.valuation = { analyze: analyze, beta: beta, _: { median: median, peers: peers, history: history } };
+  VST.valuation = { analyze: analyze, beta: beta, _: { median: median, peers: peers, history: history, dcf: dcf, ddm: ddm, quality: quality, evTable: evTable } };
 })();
