@@ -2223,6 +2223,10 @@ html.pr-report-open, html.pr-report-open body { overflow: hidden; }
 .rp-cols.rp-fill { flex: 1 0 auto; }
 .rp-cols.rp-fill > div:first-child { display: flex; flex-direction: column; }
 .rp-cols.rp-fill > div:first-child > .rp-chart { flex: 1 0 auto; }
+/* Cột phải trang 1: phần trống (nếu có) chia đều vào khoảng trước mỗi tiêu đề để đáy bảng cuối ngang đáy đồ thị. */
+.rp-cols.rp-fill > .rp-side { display: flex; flex-direction: column; }
+.rp-cols.rp-fill > .rp-side > .rp-h:not(:first-child) { margin-top: auto; padding-top: 14px; }
+.rp-cols.rp-fill > .rp-side > .rp-table:last-child { margin-bottom: 0; }
 .rp-keyfin td:nth-child(3) { padding-left: 10px; }
 .rp-chart .rp-grid { stroke: var(--rp-chart-grid); stroke-width: 1; }
 .rp-chart .rp-c-up { stroke: var(--rp-candle-up); fill: var(--rp-candle-up); }
@@ -2348,7 +2352,7 @@ html.pr-report-open, html.pr-report-open body { overflow: hidden; }
   .rp-chart .rp-axis, .rp-xaxis { font-size: 6pt; }
   .rp-chart .rp-fibt { font-size: 5.6pt; }
   .rp-chart .rp-tagt { font-size: 6.2pt; }
-  .rp-cols.rp-fill > div:first-child > .rp-chart { margin-bottom: 2pt; }
+  .rp-cols.rp-fill > .rp-side > .rp-h:not(:first-child) { padding-top: 7pt; }
   .rp-foot { font-size: 9pt; padding-top: 3pt; }
   .rp-h, .rp-runhead { break-after: avoid; }
   .rp-table tr, .rp-bul li { break-inside: avoid; }
