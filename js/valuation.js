@@ -82,7 +82,7 @@ window.VST = window.VST || {};
       scope = kind === 'bank' ? 'các ngân hàng trong file' : 'toàn bộ mã trong file (ngành ít mã so sánh)';
       pes = pe(group); pbs = pb(group);
     }
-    return { pe: median(pes), pb: median(pbs), nPe: pes.length, nPb: pbs.length, scope: scope, fallback: fallback };
+    return { pe: median(pes), pb: median(pbs), nPe: pes.length, nPb: pbs.length, scope: scope, fallback: fallback, group: group };
   }
 
   function prep(company, result, kind) {
@@ -217,33 +217,39 @@ window.VST = window.VST || {};
     const waccRaw = (1 - wD) * ctx.r + wD * kd * (1 - tax);
     const gL = ctx.gL;
     const wacc = Math.max(waccRaw, gL + D.minSpread);
+    // Một năm dự phóng: EBIT, thuế, khấu hao, đầu tư TSCĐ, tăng vốn lưu động → FCFF.
+    const year = function (r1, rev) {
+      const ebit = m * r1, tx = ebit * tax, dep = depPct * r1, cap = capexPct * r1, dNwc = nwcPct * (r1 - rev);
+      return { rev: r1, ebit: ebit, tax: tx, dep: dep, capex: cap, dNwc: dNwc, fcff: ebit - tx + dep - cap - dNwc };
+    };
     const run = function (W, gT) {
       let rev = rev0, pv = 0;
       const rows = [];
       for (let t = 1; t <= 5; t++) {
         const gt = g1 + (gT - g1) * (t - 1) / 4;
-        const r1 = rev * (1 + gt);
-        const ebit = m * r1;
-        const f = ebit * (1 - tax) + depPct * r1 - capexPct * r1 - nwcPct * (r1 - rev);
-        pv += f / Math.pow(1 + W, t);
-        rows.push({ t: t, g: gt, rev: r1, ebit: ebit, fcff: f });
-        rev = r1;
+        const y1 = year(rev * (1 + gt), rev);
+        const df = 1 / Math.pow(1 + W, t);
+        pv += y1.fcff * df;
+        rows.push(Object.assign({ t: t, g: gt, df: df, pv: y1.fcff * df }, y1));
+        rev = y1.rev;
       }
-      const r6 = rev * (1 + gT);
-      const f6 = m * r6 * (1 - tax) + depPct * r6 - capexPct * r6 - nwcPct * (r6 - rev);
+      const f6 = year(rev * (1 + gT), rev).fcff;
       const tv = f6 / (W - gT);
       const pvTv = tv / Math.pow(1 + W, 5);
       const ev = pv + pvTv;
       const eqv = ev - bl.debt + bl.cash - bl.mi;
-      return { rows: rows, ev: ev, pvTv: pvTv, eq: eqv, value: ctx.shares > 0 && eqv > 0 ? eqv / ctx.shares : null };
+      return { rows: rows, sumPv: pv, tv: tv, ev: ev, pvTv: pvTv, eq: eqv, value: ctx.shares > 0 && eqv > 0 ? eqv / ctx.shares : null };
     };
     const base = run(wacc, gL);
-    const waccs = [wacc - 0.01, wacc, wacc + 0.01], gs = [gL - 0.01, gL, gL + 0.01];
+    const st = D.sensStep || 0.005;
+    const waccs = [-2, -1, 0, 1, 2].map((k) => wacc + k * st), gs = [-2, -1, 0, 1, 2].map((k) => gL + k * st);
     const grid = waccs.map((W) => gs.map((gg) => (W - gg >= D.minSpread / 2 ? run(W, gg).value : null)));
     return {
       value: base.value, reason: base.value == null ? 'giá trị vốn chủ âm (nợ vay lớn hơn giá trị doanh nghiệp)' : null,
       g1: g1, gHist: gHist, m: m, mHist: mHist, tax: tax, capexPct: capexPct, depPct: depPct, nwcPct: nwcPct,
       kd: kd, wD: wD, wacc: wacc, waccRaw: waccRaw, gL: gL, ev: base.ev, tvShare: base.ev > 0 ? base.pvTv / base.ev : null,
+      ke: ctx.r, cap: E, rev0: rev0, sumPv: base.sumPv, tv: base.tv, pvTv: base.pvTv, eq: base.eq, shares: ctx.shares,
+      baseYear: B === 'L' && P.ttmEnd ? P.ttmEnd.y + (P.ttmEnd.q === 4 ? 0 : P.ttmEnd.q / 4) : Number(B), baseEnd: B === 'L' ? P.ttmEnd : null,
       debt: bl.debt, cash: bl.cash, mi: bl.mi, proj: base.rows, base: B, negYears: negYears, fcfYears: fcfH.length,
       overridden: { g: ov.g != null, m: ov.m != null }, sens: { waccs: waccs, gs: gs, grid: grid },
     };
@@ -274,13 +280,18 @@ window.VST = window.VST || {};
     // trả bằng cổ phiếu, bị định giá thấp phi lý vì giai đoạn cuối vẫn giữ lại lợi nhuận mà không tăng trưởng thêm.
     const pT = Math.min(1, Math.max(payout, ctx.roe > ctx.gL ? 1 - ctx.gL / ctx.roe : payout));
     let e = dps / payout, d = dps, pv = 0;
+    const proj = [];
     for (let t = 1; t <= 5; t++) {
       e *= 1 + gs + (ctx.gL - gs) * (t - 1) / 4;
-      d = e * (payout + (pT - payout) * t / 5);
-      pv += d / Math.pow(1 + ctx.r, t);
+      const p = payout + (pT - payout) * t / 5;
+      d = e * p;
+      const df = 1 / Math.pow(1 + ctx.r, t);
+      pv += d * df;
+      proj.push({ t: t, eps: e, payout: p, dps: d, df: df, pv: d * df });
     }
-    pv += d * (1 + ctx.gL) / (ctx.r - ctx.gL) / Math.pow(1 + ctx.r, 5);
-    return { value: pv, dps: dps, payout: payout, payoutT: pT, gs: gs, years: years, of: paid.length };
+    const tv = d * (1 + ctx.gL) / (ctx.r - ctx.gL), pvTv = tv / Math.pow(1 + ctx.r, 5);
+    return { value: pv + pvTv, dps: dps, eps0: dps / payout, payout: payout, payoutT: pT, gs: gs, years: years, of: paid.length,
+      rows: proj, sumPv: pv, tv: tv, pvTv: pvTv, r: ctx.r, gL: ctx.gL, base: B };
   }
 
   // Chất lượng lợi nhuận: Σ CFO / Σ LNST các năm có đủ hai số.
@@ -293,6 +304,21 @@ window.VST = window.VST || {};
       c += a; n += b; k++;
     }
     return k >= 3 && n > 0 ? { ratio: c / n, years: k } : null;
+  }
+
+  // Bảng so sánh doanh nghiệp cùng nhóm (kiểu báo cáo CTCK): mã đang xét + tối đa peerRows mã vốn hóa lớn nhất
+  // của nhóm dùng tính trung vị P/E, P/B; chỉ số sinh lời lấy từ kết quả chấm (bình quân các kỳ, như cột điểm).
+  function peerTable(row, peer, input, kind, cfg) {
+    const n = cfg.peerRows || 8;
+    const evTab = kind === 'corp' && input.companies ? evTable(input.result, input.companies, kind, cfg) : null;
+    const pick = (r) => {
+      const mk = (id) => (r.marks && r.marks[id] ? r.marks[id].x : null);
+      return { symbol: r.symbol, name: r.name, cap: r.cap, pe: r.pe, pb: r.pb, ev: evTab && evTab[r.symbol] ? evTab[r.symbol].m : null,
+        roe: mk('roe'), m2: kind === 'bank' ? mk('nim') : mk('gm'), g: kind === 'bank' ? mk('toiG') : mk('revG'), self: r.symbol === row.symbol };
+    };
+    const list = (peer.group || []).filter((r) => r.cap > 0).sort((a, b) => b.cap - a.cap).slice(0, n).map(pick);
+    return { rows: [pick(row)].concat(list), total: (peer.group || []).length,
+      cols: kind === 'bank' ? { m2: 'NIM', g: 'Tăng trưởng TOI' } : { m2: 'Biên LN gộp', g: 'Tăng trưởng DT' } };
   }
 
   // input: { company, row, result, kind: 'corp'|'bank', beta: số (đã điều chỉnh) hoặc null, betaInfo }
@@ -320,12 +346,14 @@ window.VST = window.VST || {};
       eps > 0 ? 'EPS ' + fmtN(eps) + ' × P/E trung vị ' + fmtN(peer.pe, 1) + ' (' + peer.nPe + ' mã)' : 'EPS âm: không áp dụng', peer.scope);
     add('pb', 'P/B so sánh', bvps > 0 && peer.pb ? bvps * peer.pb : null,
       bvps > 0 ? 'BVPS ' + fmtN(bvps) + ' × P/B trung vị ' + fmtN(peer.pb, 2) + ' (' + peer.nPb + ' mã)' : 'VCSH âm: không áp dụng', peer.scope);
+    let grahamInfo = null;
     if (kind === 'corp') {
       const G = cfg.graham;
       const gPct = clamp(hist.g == null ? G.gMin : hist.g, G.gMin, G.gMax) * 100;
       const yRef = G.yRef || 0.044;
       const yAAA = Math.max(yRef, cfg.rf + (G.spread || 0));
       const mult = (G.base + G.mult * gPct) * yRef / yAAA;
+      grahamInfo = { eps: eps, gPct: gPct, gHist: hist.g, base: G.base, k: G.mult, yRef: yRef, y: yAAA, mult: mult };
       add('graham', 'Graham có tăng trưởng', eps > 0 ? eps * mult : null,
         eps > 0 ? 'EPS × (' + fmtN(G.base, 1) + ' + ' + fmtN(G.mult, 0) + ' × ' + fmtN(gPct, 1) + ') × ' + fmtN(yRef * 100, 1) + ' / ' + fmtN(yAAA * 100, 1) +
           ' = EPS × ' + fmtN(mult, 1) : 'EPS âm: không áp dụng',
@@ -334,8 +362,8 @@ window.VST = window.VST || {};
     }
     const ev = evMethod(row, P, Y, input, kind, cfg);
     if (ev) add('ev', 'EV/EBITDA so sánh', ev.value, ev.basis, ev.note);
-    let riPb = null;
-    if (hist.roe != null && hist.roe > gL && r > gL) riPb = clamp((hist.roe - gL) / (r - gL), 0, cfg.riPbMax);
+    let riPb = null, riRaw = null;
+    if (hist.roe != null && hist.roe > gL && r > gL) { riRaw = (hist.roe - gL) / (r - gL); riPb = clamp(riRaw, 0, cfg.riPbMax); }
     add('ri', 'Thu nhập thặng dư', bvps > 0 && riPb != null ? bvps * riPb : null,
       riPb != null ? 'BVPS × (ROE ' + fmtN(hist.roe * 100, 1) + '% − g ' + fmtN(gL * 100, 1) + '%) / (r ' + fmtN(r * 100, 1) + '% − g) = BVPS × ' + fmtN(riPb, 2) :
         (hist.roe == null ? 'thiếu ROE' : 'ROE ' + fmtN(hist.roe * 100, 1) + '% không vượt tăng trưởng dài hạn: không áp dụng'),
@@ -364,7 +392,7 @@ window.VST = window.VST || {};
 
     const ok = methods.filter((m) => m.value != null);
     const wSum = ok.reduce((s, m) => s + m.w, 0);
-    ok.forEach((m) => { m.wUsed = m.w / wSum; });
+    ok.forEach((m) => { m.wUsed = m.w / wSum; m.contrib = m.value * m.wUsed; });
     const fair = ok.length ? ok.reduce((s, m) => s + m.value * m.wUsed, 0) : null;
     const lo = ok.length ? Math.min.apply(null, ok.map((m) => m.value)) : null;
     const hi = ok.length ? Math.max.apply(null, ok.map((m) => m.value)) : null;
@@ -375,6 +403,8 @@ window.VST = window.VST || {};
       symbol: row.symbol, kind: kind, price: row.price, priceVnd: priceVnd, eps: eps, bvps: bvps,
       methods: methods, fair: fair, lo: lo, hi: hi, upside: upside, verdict: verdict,
       spread: lo > 0 ? hi / lo : null, peer: peer, hist: hist, dcf: dc, ddm: dd, ev: ev, quality: q,
+      graham: grahamInfo, ri: { roe: hist.roe, pb: riPb, pbRaw: riRaw, capped: riRaw != null && riRaw !== riPb, bvps: bvps },
+      peers: peerTable(row, peer, input, kind, cfg), sector: row.sector, name: row.name,
       beta: b, betaInfo: input.betaInfo || null, r: r, rCapm: rCapm, rMin: cfg.rMin || 0, rf: cfg.rf, mrp: cfg.mrp, g: gL,
     };
     out.paragraphs = paragraphs(out, cfg);

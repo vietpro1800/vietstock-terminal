@@ -134,17 +134,22 @@
       beta: 1.1, r: 0.128, rf: 0.04, mrp: 0.08, g: 0.04,
     };
     const html = TR.render(TR.analyze(up, { symbol: 'AAA', name: 'Công ty A', exchange: 'HOSE', index: up, valuation: val }));
-    eq((html.match(/class="rp-page"/g) || []).length, 4);
-    ['Định giá cơ bản', 'Kết quả định giá', 'Biên độ định giá', 'rp-vchart', 'Thị giá 20,00'].forEach((k) => ok(html.indexOf(k) >= 0, 'thiếu ' + k));
-    ok(html.indexOf('Kết luận và lịch theo dõi') > html.indexOf('Định giá cơ bản'), 'kết luận nằm sau định giá');
+    // Không DCF: trang 4 tổng hợp, trang 5 định giá so sánh, trang 6 kết luận.
+    eq((html.match(/class="rp-page"/g) || []).length, 6);
+    ['Định giá và khuyến nghị', 'Tổng hợp định giá', 'Đóng góp', 'Chi phí vốn', 'Biên độ định giá', 'rp-vchart', 'Thị giá 20,00', 'Định giá so sánh',
+      'Thu nhập thặng dư'].forEach((k) => ok(html.indexOf(k) >= 0, 'thiếu ' + k));
+    ok(html.indexOf('Kết luận và lịch theo dõi') > html.indexOf('Định giá so sánh'), 'kết luận nằm sau định giá');
     ok(!/undefined|NaN/.test(html), 'có undefined/NaN');
     eq((TR.render(TR.analyze(up, { symbol: 'AAA', index: up })).match(/class="rp-page"/g) || []).length, 3, 'không có định giá thì 3 trang');
     // Có DCF: thêm bảng giả định, độ nhạy và kết luận sang trang 5.
     const withDcf = Object.assign({}, val, { dcf: { value: 26000, g1: 0.1, gL: 0.04, m: 0.15, tax: 0.2, capexPct: 0.05, depPct: 0.04, nwcPct: 0.1,
-      wD: 0.3, wacc: 0.1, tvShare: 0.7, overridden: { g: false, m: false }, sens: { waccs: [0.09, 0.1, 0.11], gs: [0.03, 0.04, 0.05], grid: [[1, 2, 3], [4, 26000, 6], [7, 8, null]] } } });
+      wD: 0.3, wacc: 0.1, tvShare: 0.7, ke: 0.128, kd: 0.08, rev0: 1000e9, sumPv: 500e9, tv: 3000e9, pvTv: 1860e9, ev: 2360e9, cash: 300e9, debt: 500e9, mi: 0,
+      eq: 2160e9, shares: 1e8, baseYear: 2025, baseEnd: null, overridden: { g: false, m: false },
+      proj: [1, 2, 3, 4, 5].map((t) => ({ t: t, g: 0.1, rev: 1100e9, ebit: 165e9, tax: 33e9, dep: 44e9, capex: 55e9, dNwc: 10e9, fcff: 111e9, df: 0.9, pv: 100e9 })),
+      sens: { waccs: [0.09, 0.1, 0.11], gs: [0.03, 0.04, 0.05], grid: [[1, 2, 3], [4, 26000, 6], [7, 8, null]] } } });
     const h5 = TR.render(TR.analyze(up, { symbol: 'AAA', index: up, valuation: withDcf }));
-    eq((h5.match(/class="rp-page"/g) || []).length, 5);
-    ['Giả định DCF', 'Độ nhạy DCF'].forEach((k) => ok(h5.indexOf(k) >= 0, 'thiếu ' + k));
+    eq((h5.match(/class="rp-page"/g) || []).length, 7);
+    ['Giả định WACC', 'Dự phóng dòng tiền tự do', 'Giá trị doanh nghiệp (EV)', 'Độ nhạy giá trị DCF'].forEach((k) => ok(h5.indexOf(k) >= 0, 'thiếu ' + k));
     ok(!/undefined|NaN/.test(h5), 'có undefined/NaN');
   });
 

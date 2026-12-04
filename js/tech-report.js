@@ -523,44 +523,184 @@ window.VST = window.VST || {};
     return '<svg class="rp-fchart" viewBox="0 0 ' + W + ' ' + Hh + '" role="img" aria-label="Giao dịch khối ngoại">' + g + '</svg>';
   }
 
-  // Mục "Định giá cơ bản": đoạn đánh giá + bảng phương pháp + biểu đồ khoảng giá trị (thanh ngang, vạch thị giá).
-  function valuationSection(r) {
+  // Mục định giá kiểu báo cáo công ty chứng khoán, trả về mảng trang (HTML từng trang):
+  //   1. Định giá và khuyến nghị: tổng hợp (tỷ trọng, giá theo phương pháp, đóng góp), chi phí vốn, biên độ, nhận xét.
+  //   2. (có DCF) Chiết khấu dòng tiền: WACC + giả định, bảng dự phóng 5 năm, cầu nối EV → giá/cp, độ nhạy 5×5.
+  //   3. Định giá so sánh: P/E, P/B, EV/EBITDA, bảng doanh nghiệp cùng ngành, thu nhập thặng dư, Graham, chiết khấu cổ tức.
+  function valuationPages(r) {
     const v = r.valuation;
-    const k = (x) => (x == null ? '–' : fmt(x / 1000));
-    // Bỏ câu trùng với bảng kết quả (P/E–P/B, EV/EBITDA, Graham, cổ tức) để gọn trang.
-    const paras = v.paragraphs.filter((t) => !/^(So sánh với|Theo EV\/EBITDA|Công thức Graham|Chiết khấu cổ tức)/.test(t)).map(function (t) {
-      return esc(t).replace(/^(Kết luận định giá:)/, '<b>$1</b>').replace(/^(So sánh với [^:]+:)/, '<b>$1</b>');
+    const S = r.symbol;
+    const k = (x) => (x == null ? '–' : fmt(x, 0));                 // đồng/cp
+    const bn = (x) => (x == null || !isFinite(x) ? '–' : x < 0 ? '(' + fmt(-x / 1e9, 0) + ')' : fmt(x / 1e9, 0)); // tỷ đồng, âm trong ngoặc
+    const pc = (x, n) => (x == null || !isFinite(x) ? '–' : fmt(x * 100, n == null ? 1 : n) + '%');
+    const xx = (x, n) => (x == null || !isFinite(x) ? '–' : fmt(x, n == null ? 1 : n) + 'x');
+    const by = {};
+    (v.methods || []).forEach((m) => { by[m.id] = m; });
+    const used = (v.methods || []).filter((m) => m.value != null);
+    const peer = v.peer || {};
+    const pages = [];
+
+    // ---- Trang 1: định giá và khuyến nghị ----
+    const verdictCls = v.upside >= 0.1 ? 'rp-up' : v.upside > -0.1 ? 'rp-neu' : 'rp-dn';
+    let h = '<div class="rp-vhead">' + H2('Định giá và khuyến nghị');
+    if (v.fair != null) {
+      h += '<p class="rp-vlead ' + verdictCls + '">' + esc(v.verdict || '') + ': giá trị hợp lý ' + esc(k(v.fair)) + ' đồng/cp cho ' + esc(S) +
+        (v.upside != null ? ' (' + (v.upside >= 0 ? 'cao hơn' : 'thấp hơn') + ' thị giá ' + esc(fmt(Math.abs(v.upside) * 100, 1)) + '%)' : '') + '</p>';
+      h += '<p>Giá trị hợp lý của ' + esc(S) + ' là <b>trung bình cộng</b> của ' + used.length + ' phương pháp tính được (tỷ trọng bằng nhau): ' +
+        used.map((m) => esc(m.label)).join(', ') + '. Thị giá tham chiếu ' + esc(fmt(v.price)) + ' nghìn đồng/cp; biên độ các phương pháp ' +
+        esc(k(v.lo)) + ' – ' + esc(k(v.hi)) + ' đồng/cp.</p>';
+    } else {
+      h += '<p>' + esc((v.paragraphs || [])[0] || 'Chưa đủ dữ liệu để định giá.') + '</p>';
+    }
+    h += '</div>';
+    const sumRows = (v.methods || []).map(function (m) {
+      return [m.label, num(m.value == null ? '–' : pc(m.wUsed, 1)), num(m.value == null ? '<span class="rp-muted">không áp dụng</span>' : k(m.value)), num(m.value == null ? '–' : k(m.contrib))];
     });
-    let h = '<div class="rp-cols"><div>' + H2('Định giá cơ bản') + bullets(paras) + '</div><div class="rp-side">' + H2('Kết quả định giá') +
-      table(['Phương pháp', 'Giá trị', 'Tỷ trọng'], v.methods.map(function (m) {
-        return [m.label, num('<b>' + k(m.value) + '</b>'), num(m.value == null ? '–' : fmt(m.wUsed * 100, 0) + '%')];
-      }).concat(v.fair == null ? [] : [
-        [{ html: '<b>Giá trị hợp lý</b>' }, num('<b class="rp-neu">' + k(v.fair) + '</b>'), num('100%')],
-        ['Thị giá', num(fmt(v.price)), ''],
-        ['Biên an toàn', v.upside == null ? '–' : tone(v.upside, 1), ''],
-        ['Kết luận', { cls: 'num', html: '<b class="' + (v.upside >= 0.1 ? 'rp-up' : v.upside > -0.1 ? '' : 'rp-dn') + '">' + esc(v.verdict || '–') + '</b>' }, ''],
-      ]), 'rp-kv rp-val') + '</div></div>';
+    if (v.fair != null) {
+      const tot = [{ html: '<b>Giá trị hợp lý</b>' }, num('<b>100%</b>'), num(''), num('<b class="rp-neu">' + k(v.fair) + '</b>')];
+      tot.rowCls = 'rp-total';
+      sumRows.push(tot);
+      sumRows.push(['Thị giá hiện tại', num(''), num(''), num(k(v.priceVnd))]);
+      sumRows.push(['Tiềm năng tăng/giảm', num(''), num(''), tone(v.upside, 1)]);
+    }
+    const capRows = [
+      ['Lãi suất phi rủi ro', num(pc(v.rf))],
+      ['Beta' + (v.betaInfo ? ' (điều chỉnh Blume)' : ' (mặc định)'), num(fmt(v.beta, 2))],
+      ['Phần bù rủi ro thị trường', num(pc(v.mrp))],
+      ['Chi phí vốn chủ sở hữu (CAPM)', num(pc(v.rCapm != null ? v.rCapm : v.r))],
+    ];
+    if (v.rCapm != null && v.r > v.rCapm) capRows.push(['Chi phí vốn chủ áp dụng (mức sàn)', num('<b>' + pc(v.r) + '</b>')]);
+    capRows.push(['Tăng trưởng dài hạn', num(pc(v.g))]);
+    capRows.push(['EPS · BVPS (cổ đông công ty mẹ)', num(k(v.eps) + ' · ' + k(v.bvps))]);
+    h += '<div class="rp-cols"><div>' + H2('Tổng hợp định giá (đồng/cp)') + table(['Phương pháp', 'Tỷ trọng', 'Giá theo PP', 'Đóng góp'], sumRows, 'rp-kv rp-vsum') +
+      '</div><div class="rp-side">' + H2('Chi phí vốn') + table(null, capRows, 'rp-kv') + '</div></div>';
     if (v.fair != null) h += H2('Biên độ định giá (nghìn đồng/cp)') + valuationSvg(v);
+    const notes = (v.paragraphs || []).slice(1).filter((t) => !/^(So sánh với|Theo EV\/EBITDA|Công thức Graham|Chiết khấu cổ tức|DCF dòng tiền|Với ROE bình quân)/.test(t))
+      .map((t) => esc(t).replace(/^(Kết luận định giá:)/, '<b>$1</b>').replace(/^(Chất lượng lợi nhuận:)/, '<b>$1</b>'));
+    if (notes.length) h += H2('Nhận xét') + bullets(notes);
+    pages.push(h);
+
+    // ---- Trang 2: DCF ----
     const d = v.dcf;
     if (d && d.value != null) {
-      const pc = (x, n) => fmt(x * 100, n == null ? 1 : n) + '%';
-      h += '<div class="rp-cols"><div>' + H2('Giả định DCF (suy từ số liệu lịch sử)') + table(null, [
-        ['Tăng trưởng doanh thu', num(pc(d.g1) + ' → ' + pc(d.gL) + (d.overridden.g ? ' (nhập tay)' : ''))],
-        ['Biên EBIT', num(pc(d.m) + (d.overridden.m ? ' (nhập tay)' : ''))],
-        ['Đầu tư TSCĐ / khấu hao', num(pc(d.capexPct) + ' / ' + pc(d.depPct) + ' DT')],
-        ['Thuế suất · vốn lưu động', num(pc(d.tax) + ' · ' + pc(d.nwcPct) + ' DT')],
-        ['WACC (nợ vay ' + pc(d.wD, 0) + ')', num(pc(d.wacc))],
-        ['Giá trị cuối kỳ / EV', num(pc(d.tvShare, 0))],
-      ], 'rp-kv') + '</div><div class="rp-side">' + H2('Độ nhạy DCF (nghìn đồng/cp)') +
-        table(['WACC ↓ · g →'].concat(d.sens.gs.map((g) => pc(g))), d.sens.waccs.map((w, i) => [pc(w)].concat(d.sens.grid[i].map((x, j) =>
-          num(x == null ? '–' : (i === 1 && j === 1 ? '<b class="rp-neu">' + fmt(x / 1000) + '</b>' : fmt(x / 1000)))))), 'rp-kv rp-sens') + '</div></div>';
+      const fy = Math.floor(d.baseYear || 0);
+      const annual = !d.baseEnd || d.baseEnd.q === 4;
+      const yl = (t) => (annual && fy ? (fy + t) + 'F' : 'Năm ' + t);
+      h = '<div class="rp-vhead">' + H2('Định giá chiết khấu dòng tiền doanh nghiệp (FCFF)') +
+        '<p>Dự phóng 5 năm suy từ số liệu lịch sử (không phải dự báo của chuyên viên): doanh thu tăng ' + pc(d.g1) + ' năm đầu, giảm dần về ' + pc(d.gL) +
+        ' ở năm 5; biên EBIT, khấu hao, đầu tư TSCĐ, vốn lưu động giữ theo bình quân lịch sử. Giá trị cuối kỳ theo mô hình tăng trưởng đều (Gordon).' +
+        (annual ? '' : ' Năm 1 là 12 tháng kế tiếp sau quý ' + d.baseEnd.q + '/' + d.baseEnd.y + '.') + '</p></div>';
+      const wRows = [
+        ['Chi phí vốn chủ sở hữu', num(pc(d.ke))],
+        ['Chi phí nợ trước thuế', num(pc(d.kd))],
+        ['Thuế suất hiệu dụng', num(pc(d.tax))],
+        ['Tỷ trọng nợ vay / (nợ vay + vốn hóa)', num(pc(d.wD))],
+        ['<b>WACC</b>', num('<b>' + pc(d.wacc) + '</b>')],
+        ['Tăng trưởng dài hạn', num(pc(d.gL))],
+      ].map((x) => [{ html: x[0] }, x[1]]);
+      const aRows = [
+        ['Tăng trưởng doanh thu năm 1' + (d.overridden.g ? ' (nhập tay)' : ''), num(pc(d.g1))],
+        ['Biên EBIT' + (d.overridden.m ? ' (nhập tay)' : ''), num(pc(d.m))],
+        ['Khấu hao / doanh thu', num(pc(d.depPct))],
+        ['Đầu tư TSCĐ / doanh thu', num(pc(d.capexPct))],
+        ['Vốn lưu động / doanh thu', num(pc(d.nwcPct))],
+        ['Doanh thu gốc (12 tháng gần nhất)', num(bn(d.rev0) + ' tỷ')],
+      ];
+      h += '<div class="rp-cols"><div>' + H2('Giả định WACC') + table(null, wRows, 'rp-kv') + '</div><div class="rp-side">' + H2('Giả định hoạt động') + table(null, aRows, 'rp-kv') + '</div></div>';
+      const P = d.proj;
+      const line = (label, f, cls) => { const row = [{ html: label }].concat(P.map((y) => num(f(y)))); if (cls) row.rowCls = cls; return row; };
+      h += H2('Dự phóng dòng tiền tự do (tỷ đồng)') + table(['Chỉ tiêu'].concat(P.map((y) => yl(y.t))), [
+        line('Doanh thu', (y) => bn(y.rev)),
+        line('Tăng trưởng doanh thu', (y) => pc(y.g)),
+        line('EBIT', (y) => bn(y.ebit)),
+        line('(−) Thuế', (y) => bn(-y.tax)),
+        line('(+) Khấu hao', (y) => bn(y.dep)),
+        line('(−) Đầu tư TSCĐ', (y) => bn(-y.capex)),
+        line('(−) Tăng vốn lưu động', (y) => bn(-y.dNwc)),
+        line('<b>Dòng tiền tự do (FCFF)</b>', (y) => '<b>' + bn(y.fcff) + '</b>', 'rp-total'),
+        line('Hệ số chiết khấu', (y) => fmt(y.df, 3)),
+        line('Giá trị hiện tại của FCFF', (y) => bn(y.pv)),
+      ], 'rp-proj');
+      const bridge = [
+        ['Tổng giá trị hiện tại FCFF 5 năm', num(bn(d.sumPv))],
+        ['Giá trị cuối kỳ (năm 5)', num(bn(d.tv))],
+        ['Giá trị hiện tại của giá trị cuối kỳ', num(bn(d.pvTv))],
+        ['<b>Giá trị doanh nghiệp (EV)</b>', num('<b>' + bn(d.ev) + '</b>')],
+        ['(+) Tiền và đầu tư tài chính ngắn hạn', num(bn(d.cash))],
+        ['(−) Nợ vay', num(bn(-d.debt))],
+        ['(−) Lợi ích cổ đông không kiểm soát', num(bn(-d.mi))],
+        ['<b>Giá trị vốn chủ sở hữu</b>', num('<b>' + bn(d.eq) + '</b>')],
+        ['Số cổ phiếu lưu hành (triệu cp)', num(fmt(d.shares / 1e6, 0))],
+        ['<b>Giá trị theo DCF (đồng/cp)</b>', num('<b class="rp-neu">' + k(d.value) + '</b>')],
+      ].map((x) => [{ html: x[0] }, x[1]]);
+      const mid = d.sens.waccs.length >> 1, midG = d.sens.gs.length >> 1;
+      const sens = table(['WACC ↓ · g →'].concat(d.sens.gs.map((g) => pc(g))), d.sens.waccs.map((w, i) => [pc(w)].concat(d.sens.grid[i].map((x, j) =>
+        num(x == null ? '–' : (i === mid && j === midG ? '<b class="rp-neu">' + fmt(x / 1000, 1) + '</b>' : fmt(x / 1000, 1)))))), 'rp-kv rp-sens');
+      h += '<div class="rp-cols"><div>' + H2('Từ giá trị doanh nghiệp tới giá/cp (tỷ đồng)') + table(null, bridge, 'rp-kv') + '</div><div class="rp-side">' +
+        H2('Độ nhạy giá trị DCF (nghìn đồng/cp)') + sens +
+        '<p class="rp-src">Giá trị cuối kỳ chiếm ' + pc(d.tvShare, 0) + ' giá trị doanh nghiệp' + (d.tvShare > 0.75 ? ', kết quả nhạy với giả định dài hạn' : '') + '.</p></div></div>';
+      pages.push(h);
     }
-    h += '<p class="rp-src">Giả định chung: chi phí vốn chủ r = ' + fmt(v.rf * 100, 1) + '% + beta ' + fmt(v.beta, 2) + ' × ' + fmt(v.mrp * 100, 1) + '% = ' +
-      fmt((v.rCapm != null ? v.rCapm : v.r) * 100, 1) + '%' + (v.rCapm != null && v.r > v.rCapm ? ', nâng lên mức sàn ' + fmt(v.r * 100, 1) + '%' : '') +
-      '; tăng trưởng dài hạn ' + fmt(v.g * 100, 1) + '%; EPS, BVPS theo phần cổ đông công ty mẹ (LNST 4 quý gần nhất, VCSH cuối kỳ). ' +
-      (v.peer ? 'P/E, P/B, EV/EBITDA so với trung vị ' + esc(v.peer.scope) + '. ' : '') +
-      v.methods.filter((m) => m.value == null).map((m) => m.label + ': ' + m.basis.replace(/^Không áp dụng: /, 'không áp dụng — ')).join('. ') + (v.methods.some((m) => m.value == null) ? '.' : '') + '</p>';
-    return h;
+
+    // ---- Trang 3: định giá so sánh và các phương pháp khác ----
+    h = '<div class="rp-vhead">' + H2('Định giá so sánh') + '<p>Nhóm so sánh: ' + esc(peer.scope || '–') +
+      '. Bội số mục tiêu là <b>trung vị</b> của nhóm (bỏ giá trị âm và bất thường), nhân với chỉ tiêu 12 tháng gần nhất của ' + esc(S) + '.</p></div>';
+    const relRows = [];
+    if (by.pe) relRows.push(['P/E', num(xx(r.row && r.row.pe)), num(xx(peer.pe) + (peer.nPe ? ' <small>(' + peer.nPe + ' mã)</small>' : '')), num('EPS ' + k(v.eps)), num('<b>' + k(by.pe.value) + '</b>')]);
+    if (by.pb) relRows.push(['P/B', num(xx(r.row && r.row.pb, 2)), num(xx(peer.pb, 2) + (peer.nPb ? ' <small>(' + peer.nPb + ' mã)</small>' : '')), num('BVPS ' + k(v.bvps)), num('<b>' + k(by.pb.value) + '</b>')]);
+    if (by.ev) relRows.push(['EV/EBITDA', num('–'), num(xx(v.ev && v.ev.mult)), num('EBITDA ' + (v.ev && v.ev.ebitda ? bn(v.ev.ebitda) + ' tỷ' : '–')), num('<b>' + k(by.ev.value) + '</b>')]);
+    h += table(['Bội số', S + ' hiện tại', 'Trung vị nhóm', 'Chỉ tiêu của ' + S, 'Giá trị (đồng/cp)'], relRows, 'rp-rel');
+    if (v.peers && v.peers.rows.length > 1) {
+      const pr = v.peers;
+      const prow = (x) => {
+        const row = [{ html: x.self ? '<b>' + esc(x.symbol) + '</b>' : esc(x.symbol) }, num(x.cap ? fmt(x.cap / 1e9, 0) : '–'), num(xx(x.pe)), num(xx(x.pb, 2))]
+          .concat(v.kind === 'bank' ? [] : [num(xx(x.ev))]).concat([num(pc(x.roe)), num(pc(x.m2)), num(pc(x.g))]);
+        if (x.self) row.rowCls = 'rp-self';
+        return row;
+      };
+      h += H2('So sánh doanh nghiệp cùng nhóm') + table(['Mã', 'Vốn hóa (tỷ)', 'P/E', 'P/B'].concat(v.kind === 'bank' ? [] : ['EV/EBITDA']).concat(['ROE', pr.cols.m2, pr.cols.g]),
+        pr.rows.map(prow).concat([[{ html: '<b>Trung vị nhóm</b>' }, num(''), num('<b>' + xx(peer.pe) + '</b>'), num('<b>' + xx(peer.pb, 2) + '</b>')]
+          .concat(v.kind === 'bank' ? [] : [num('<b>' + xx(v.ev && v.ev.mult) + '</b>')]).concat([num(''), num(''), num('')])]), 'rp-peers') +
+        '<p class="rp-src">' + (pr.total > pr.rows.length - 1 ? 'Hiển thị ' + (pr.rows.length - 1) + '/' + pr.total + ' mã có vốn hóa lớn nhất của nhóm; trung vị tính trên cả nhóm. ' : '') +
+        'ROE, ' + pr.cols.m2 + ', ' + pr.cols.g + ' là bình quân các kỳ trong file (như cột điểm Power Rank).</p>';
+    }
+    const left = [], right = [];
+    if (by.ri) {
+      const ri = v.ri || {};
+      left.push(H2('Thu nhập thặng dư (P/B hợp lý theo ROE)') + table(null, [
+        ['ROE bình quân', num(pc(ri.roe))],
+        ['Chi phí vốn chủ (r)', num(pc(v.r))],
+        ['Tăng trưởng dài hạn (g)', num(pc(v.g))],
+        ['P/B hợp lý = (ROE − g) / (r − g)', num(ri.pb == null ? '–' : xx(ri.pb, 2) + (ri.capped ? ' <small>(chặn trần)</small>' : ''))],
+        ['BVPS (đồng)', num(k(ri.bvps))],
+        ['<b>Giá trị (đồng/cp)</b>', num('<b>' + k(by.ri.value) + '</b>')],
+      ].map((x) => [{ html: x[0] }, x[1]]), 'rp-kv'));
+    }
+    if (by.graham) {
+      const G = v.graham;
+      right.push(H2('Graham có tăng trưởng (bản 1974)') + (G ? table(null, [
+        ['EPS 12 tháng (đồng)', num(k(G.eps))],
+        ['Tăng trưởng LNST áp dụng (g)', num(fmt(G.gPct, 1) + '%' + (G.gHist != null && Math.abs(G.gHist * 100 - G.gPct) > 0.05 ? ' <small>(thực ' + pc(G.gHist) + ', đã chặn)</small>' : ''))],
+        ['Lợi suất trái phiếu DN hạng cao (Y)', num(pc(G.y))],
+        ['P/E = (' + fmt(G.base, 1) + ' + ' + fmt(G.k, 0) + 'g) × ' + fmt(G.yRef * 100, 1) + ' / Y', num(xx(G.mult))],
+        ['<b>Giá trị (đồng/cp)</b>', num('<b>' + k(by.graham.value) + '</b>')],
+      ].map((x) => [{ html: x[0] }, x[1]]), 'rp-kv') : '<p class="rp-muted">' + esc(by.graham.basis) + '</p>'));
+    }
+    if (left.length || right.length) h += '<div class="rp-cols"><div>' + left.join('') + '</div><div class="rp-side">' + right.join('') + '</div></div>';
+    const dd = v.ddm;
+    if (dd && dd.value != null) {
+      h += H2('Chiết khấu cổ tức 2 giai đoạn') + table(['Chỉ tiêu', 'Gốc'].concat(dd.rows.map((y) => 'Năm ' + y.t)), [
+        [{ html: 'EPS (đồng)' }, num(k(dd.eps0))].concat(dd.rows.map((y) => num(k(y.eps)))),
+        [{ html: 'Tỷ lệ chi trả tiền mặt' }, num(pc(dd.payout, 0))].concat(dd.rows.map((y) => num(pc(y.payout, 0)))),
+        [{ html: 'Cổ tức/cp (đồng)' }, num(k(dd.dps))].concat(dd.rows.map((y) => num(k(y.dps)))),
+        [{ html: 'Giá trị hiện tại' }, num('')].concat(dd.rows.map((y) => num(k(y.pv)))),
+      ], 'rp-proj') + '<p class="rp-src">Tổng hiện giá cổ tức 5 năm ' + k(dd.sumPv) + ' + hiện giá giai đoạn ổn định ' + k(dd.pvTv) + ' = <b>' + k(dd.value) +
+        ' đồng/cp</b>; chiết khấu ' + pc(dd.r) + ', tăng trưởng lợi nhuận ' + pc(dd.gs) + ' giảm dần về ' + pc(dd.gL) + ', tỷ lệ chi trả tăng dần về mức bền vững 1 − g/ROE.</p>';
+    }
+    const off = (v.methods || []).filter((m) => m.value == null);
+    if (off.length) h += '<p class="rp-src">Không áp dụng: ' + off.map((m) => esc(m.label) + ' — ' + esc(m.basis.replace(/^Không áp dụng: /, ''))).join('; ') + '.</p>';
+    pages.push(h);
+    return pages;
   }
 
   function valuationSvg(v) {
@@ -820,10 +960,11 @@ window.VST = window.VST || {};
     }).join('') + '</div><p class="rp-src">Xác suất là ước lượng theo luật (MA20/MA200, RSI, khối lượng, VN-Index), không phải kết quả mô hình định lượng.</p>';
 
     // Định giá cơ bản (nếu có): sang trang 4, kèm kết luận.
+    // Định giá cơ bản (nếu có): từ trang 4, mỗi phần một trang; kết luận sang trang riêng sau cùng.
     if (r.valuation) {
-      h += pageFoot(r) + '</section><section class="rp-page">' + pageHead(r, 4) + valuationSection(r);
-      // Có DCF thì mục định giá chiếm gần hết trang: kết luận sang trang 5.
-      if (r.valuation.dcf && r.valuation.dcf.value != null) h += pageFoot(r) + '</section><section class="rp-page">' + pageHead(r, 5);
+      const vp = valuationPages(r);
+      vp.forEach(function (pg, i) { h += pageFoot(r) + '</section><section class="rp-page">' + pageHead(r, 4 + i) + pg; });
+      h += pageFoot(r) + '</section><section class="rp-page">' + pageHead(r, 4 + vp.length);
     }
 
     // Kết luận + mốc theo dõi.

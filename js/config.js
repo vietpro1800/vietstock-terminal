@@ -278,6 +278,7 @@ VST.config = {
       peMax: 50,         // bỏ P/E, P/B bất thường khi lấy trung vị nhóm so sánh
       pbMax: 10,
       minPeers: 3,       // ngành ít hơn số mã này → so sánh với toàn bộ file
+      peerRows: 8,       // số doanh nghiệp cùng nhóm (vốn hóa lớn nhất) trong bảng so sánh của báo cáo
       // Graham bản sửa 1974: P/E = (8,5 + 2 × g(%)) × 4,4 / Y, g chặn 0–10%. Y = lợi suất trái phiếu doanh nghiệp
       // hạng cao ≈ rf + spread (4,4% là lợi suất AAA Mỹ khi Graham lập công thức). Bỏ hệ số này thì P/E tới 28,5 lần.
       graham: { base: 8.5, mult: 2, gMin: 0, gMax: 0.10, yRef: 0.044, spread: 0.03 },
@@ -290,14 +291,15 @@ VST.config = {
         kdDefault: 0.08, kdMin: 0.04, kdMax: 0.15, // chi phí nợ trước thuế = chi phí lãi vay / nợ vay
         minSpread: 0.02,          // WACC (và r với chiết khấu cổ tức) cao hơn g dài hạn tối thiểu
         maxNegFcf: 3,             // dòng tiền tự do lịch sử âm ≥ số năm này → bỏ DCF
+        sensStep: 0.005,          // bước của bảng độ nhạy 5×5 (WACC × tăng trưởng dài hạn)
         excludeSectors: ['Bất động sản', 'Dịch vụ tài chính', 'Bảo hiểm', 'Ngân hàng'],
       },
       ddm: { minYears: 4, minYearsBank: 3, minYearPayout: 0.1, maxPayout: 1.2 }, // trả cổ tức tiền mặt (≥ 10% LNST) ≥ 4/5 năm (ngân hàng ≥ 3/5: NHNN hạn chế cổ tức tiền mặt 2021–2022), tỷ lệ chi trả ≤ 120%
       quality: { good: 1, low: 0.5 },      // Σ CFO / Σ LNST: ≥ good tốt, < low cảnh báo
-      // Tỷ trọng; phương pháp không tính được thì chia lại cho các phương pháp còn lại.
+      // Tỷ trọng: bằng nhau (trung bình cộng các phương pháp tính được); muốn lệch thì đổi số ở đây.
       weights: {
-        corp: { pe: 0.2, pb: 0.1, ev: 0.15, graham: 0.1, ri: 0.2, dcf: 0.15, ddm: 0.1 },
-        bank: { pe: 0.25, pb: 0.25, ri: 0.4, ddm: 0.1 },
+        corp: { pe: 1, pb: 1, ev: 1, graham: 1, ri: 1, dcf: 1, ddm: 1 },
+        bank: { pe: 1, pb: 1, ri: 1, ddm: 1 },
       },
       // Biên an toàn (giá trị tổng hợp / thị giá − 1) ≥ mốc → kết luận; xét từ trên xuống.
       verdict: [[0.25, 'Rẻ, biên an toàn cao'], [0.1, 'Hấp dẫn'], [-0.1, 'Hợp lý'], [-0.25, 'Hơi đắt'], [-Infinity, 'Đắt']],

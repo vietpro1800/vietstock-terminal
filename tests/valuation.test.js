@@ -129,6 +129,19 @@
     has(ri.note, 'nâng lên mức sàn 10,0%');
   });
 
+  test('Bảng so sánh cùng nhóm: mã đang xét đứng đầu, sau đó các mã vốn hóa lớn nhất (tối đa peerRows)', function () {
+    const syms = ['AAA', 'BBB', 'CCC', 'DDD', 'EEE', 'FFF', 'GGG', 'HHH', 'III', 'JJJ', 'KKK'];
+    const prices = {};
+    syms.forEach((s, i) => { prices[s] = 10 + i; });
+    const v = setup(syms.map((s) => corp(s, 0)), prices)('AAA');
+    const rows = v.peers.rows;
+    eq(rows[0].symbol, 'AAA'); eq(rows[0].self, true);
+    eq(rows.length, 1 + cfg.valuation.peerRows);
+    eq(rows[1].symbol, 'KKK', 'vốn hóa lớn nhất đứng trước');
+    eq(rows.slice(1).some((r) => r.symbol === 'AAA'), false);
+    eq(v.peers.total, 10);
+  });
+
   test('Thu nhập thặng dư: ROE ≤ g thì không áp dụng; tổng hợp chia lại trọng số', function () {
     const cos = ['AAA', 'BBB', 'CCC', 'DDD'].map((s) => corp(s, 0, { base: { ni: 30e9 } })); // ROE 3% < g 4%
     const v = setup(cos, { AAA: 5, BBB: 5, CCC: 5, DDD: 5 })('AAA');
@@ -137,6 +150,8 @@
     const used = v.methods.filter((m) => m.value != null);
     near(used.reduce((s, m) => s + m.wUsed, 0), 1, 1e-9);
     near(v.fair, used.reduce((s, m) => s + m.value * m.wUsed, 0), 1e-6);
+    used.forEach((m) => near(m.wUsed, 1 / used.length, 1e-12, 'tỷ trọng bằng nhau'));
+    near(v.fair, used.reduce((s, m) => s + m.contrib, 0), 1e-6, 'tổng đóng góp = giá trị hợp lý');
     has(v.paragraphs.join(' '), 'không áp dụng được');
   });
 
@@ -194,9 +209,14 @@
     for (let t = 1; t <= 5; t++) { const r1 = rev * (1 + gL * (t - 1) / 4); pv += f(r1, rev) / Math.pow(1 + wacc, t); rev = r1; }
     const tv = f(rev * (1 + gL), rev) / (wacc - gL) / Math.pow(1 + wacc, 5);
     near(d.value, (pv + tv - 500e9 + 300e9) / 1e8, 1e-3);
-    eq(d.sens.grid.length, 3);
-    near(d.sens.grid[1][1], d.value, 1e-6, 'ô giữa bảng độ nhạy = giá trị gốc');
-    eq(d.sens.grid[0][2] > d.sens.grid[2][0], true, 'WACC thấp + g cao cho giá trị lớn hơn');
+    eq(d.sens.grid.length, 5); eq(d.sens.grid[0].length, 5);
+    near(d.sens.grid[2][2], d.value, 1e-6, 'ô giữa bảng độ nhạy = giá trị gốc');
+    eq(d.sens.grid[0][4] > d.sens.grid[4][0], true, 'WACC thấp + g cao cho giá trị lớn hơn');
+    // Bảng dự phóng: FCFF = EBIT − thuế + khấu hao − đầu tư TSCĐ − tăng VLĐ; tổng PV + PV cuối kỳ = EV; cầu nối EV → giá/cp.
+    d.proj.forEach((y) => near(y.fcff, y.ebit - y.tax + y.dep - y.capex - y.dNwc, 1e-3));
+    near(d.sumPv + d.pvTv, d.ev, 1e-3);
+    near(d.eq, d.ev - d.debt + d.cash - d.mi, 1e-3);
+    near(d.value, d.eq / d.shares, 1e-6);
   });
 
   test('DCF bị bỏ khi dòng tiền tự do âm nhiều năm; nhập tay giả định thì tính lại', function () {

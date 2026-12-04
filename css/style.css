@@ -2168,6 +2168,14 @@ html.pr-report-open, html.pr-report-open body { overflow: hidden; }
 .rp-levels td:nth-child(4) { font-size: 11.5px; color: var(--rp-dim); }
 .rp-table th.rp-left, .rp-levels th:last-child, .rp-watch th:last-child { text-align: left; }
 .rp-watch td:first-child { width: 120px; white-space: nowrap; text-align: left; }
+/* Định giá kiểu báo cáo CTCK: câu kết luận đầu mục, dòng tổng, dòng của mã đang xét, bảng dự phóng nhiều cột số. */
+.rp-vlead { margin: 0 0 6px; font-size: 15px; font-weight: 800; }
+.rp-vlead.rp-neu { color: var(--rp-navy); }
+.rp-table tr.rp-total td { border-top: 1.5px solid var(--rp-ink); font-weight: 700; }
+.rp-table tr.rp-self td { background: var(--rp-box); font-weight: 700; }
+.rp-proj td:first-child, .rp-rel td:first-child, .rp-peers td:first-child { white-space: nowrap; }
+.rp-proj td, .rp-proj th, .rp-peers td, .rp-peers th { padding-left: 5px; padding-right: 5px; }
+.rp-vsum td:first-child { white-space: nowrap; }
 
 /* Ô mã cổ phiếu cỡ lớn (nền xám #F2F2F2, chữ navy) */
 .rp-ticker { display: flex; align-items: stretch; gap: 2px; background: var(--rp-box); }
@@ -2285,6 +2293,8 @@ html.pr-report-open, html.pr-report-open body { overflow: hidden; }
   .rp-table { font-size: 8.6pt; margin-bottom: 5pt; }
   .rp-table th { padding: 3pt 4pt; }
   .rp-table td { padding: 2.1pt 4pt; }
+  .rp-vlead { font-size: 11pt; margin-bottom: 3pt; }
+  .rp-proj, .rp-peers { font-size: 8.2pt; }
   .rp-strategy td { padding: 4.5pt 5pt; }
   .rp-strategy .rp-tag { font-size: 11pt; width: 44pt; }
   .rp-tk-sym { font-size: 38pt; padding: 6pt 4pt; }
