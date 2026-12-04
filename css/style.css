@@ -2253,8 +2253,10 @@ html.pr-report-open, html.pr-report-open body { overflow: hidden; }
   .rp-logo { width: 150px; }
 }
 
-/* Bản in / PDF: khổ Letter như mẫu Word, mỗi .rp-page một trang, chân trang dính đáy trang. */
-@page { size: letter; margin: 0.45in 0.5in 0.45in 0.55in; }
+/* Bản in / PDF: khổ Letter như mẫu Word, mỗi .rp-page một trang, chân trang dính đáy trang.
+   Lề @page = 0 để trình duyệt không in đầu/chân trang tự động (ngày giờ, tên tệp, đường link);
+   lề giấy chuyển vào padding của .rp-page (11in = chiều cao trang Letter, trừ hao làm tròn). */
+@page { size: letter; margin: 0; }
 @media print {
   html.pr-report-open { color-scheme: light; } /* lề trang in không bị tô nền tối */
   html.pr-report-open, html.pr-report-open body { overflow: visible; height: auto; background: var(--rp-paper) !important; }
@@ -2264,7 +2266,7 @@ html.pr-report-open, html.pr-report-open body { overflow: hidden; }
   html.pr-report-open .pr-report-bar { display: none; }
   html.pr-report-open .pr-report-scroll { overflow: visible; padding: 0; }
   .rp-paper { max-width: none; font-size: 9pt; line-height: 1.32; }
-  .rp-page { padding: 0; min-height: 10.05in; }
+  .rp-page { padding: 0.45in 0.5in 0.45in 0.55in; min-height: 10.95in; }
   .rp-page + .rp-page { border-top: 0; break-before: page; }
   .rp-cols { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); column-gap: 0.28in; }
   .rp-scns { grid-template-columns: repeat(3, minmax(0, 1fr)); }
