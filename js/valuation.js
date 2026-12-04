@@ -5,8 +5,9 @@
 //   pe     — P/E so sánh:  EPS (LNST 4 quý gần nhất / số CP) × P/E trung vị các mã cùng ngành ICB cấp 2
 //            (ngân hàng: các ngân hàng trong file). Chỉ lấy mã có 0 < P/E ≤ peMax; ít hơn minPeers mã → trung vị cả file.
 //   pb     — P/B so sánh:  BVPS × P/B trung vị cùng nhóm (0 < P/B ≤ pbMax).
-//   graham — Graham có tăng trưởng:  EPS × (base + mult × g), g = tăng trưởng kép LNST từ năm Y−3 tới 12 tháng gần nhất
-//            (tính bằng %, chặn trong [gMin, gMax]); LNST đầu kỳ ≤ 0 → g = gMin. Không dùng cho ngân hàng.
+//   graham — Graham có tăng trưởng (bản sửa 1974):  EPS × (base + mult × g) × yRef / Y, g = tăng trưởng kép LNST từ năm
+//            Y−3 tới 12 tháng gần nhất (tính bằng %, chặn trong [gMin, gMax]); LNST đầu kỳ ≤ 0 → g = gMin.
+//            Y = lợi suất trái phiếu DN hạng cao ≈ rf + spread (không thấp hơn yRef). Không dùng cho ngân hàng.
 //   ri     — Thu nhập thặng dư (P/B hợp lý theo ROE):  BVPS × (ROE − g) / (r − g), chặn P/B trong [0, riPbMax].
 //            ROE = trung bình các kỳ (4 năm + 12 tháng gần nhất) của LNST / VCSH bình quân. ROE ≤ g → không tính.
 //            r = chi phí vốn chủ = rf + beta × mrp (CAPM). beta = hồi quy lợi suất ngày của mã theo VN-Index (~1 năm),
@@ -322,11 +323,14 @@ window.VST = window.VST || {};
     if (kind === 'corp') {
       const G = cfg.graham;
       const gPct = clamp(hist.g == null ? G.gMin : hist.g, G.gMin, G.gMax) * 100;
-      const mult = G.base + G.mult * gPct;
+      const yRef = G.yRef || 0.044;
+      const yAAA = Math.max(yRef, cfg.rf + (G.spread || 0));
+      const mult = (G.base + G.mult * gPct) * yRef / yAAA;
       add('graham', 'Graham có tăng trưởng', eps > 0 ? eps * mult : null,
-        eps > 0 ? 'EPS × (' + fmtN(G.base, 1) + ' + ' + fmtN(G.mult, 0) + ' × ' + fmtN(gPct, 1) + ') = EPS × ' + fmtN(mult, 1) : 'EPS âm: không áp dụng',
-        hist.g == null ? 'không tính được tăng trưởng LNST, lấy g = ' + fmtN(G.gMin * 100, 0) + '%' :
-          'tăng trưởng LNST kép từ ' + hist.gFrom + ': ' + fmtN(hist.g * 100, 1) + '%/năm' + (hist.g * 100 !== gPct ? ', chặn còn ' + fmtN(gPct, 1) + '%' : ''));
+        eps > 0 ? 'EPS × (' + fmtN(G.base, 1) + ' + ' + fmtN(G.mult, 0) + ' × ' + fmtN(gPct, 1) + ') × ' + fmtN(yRef * 100, 1) + ' / ' + fmtN(yAAA * 100, 1) +
+          ' = EPS × ' + fmtN(mult, 1) : 'EPS âm: không áp dụng',
+        'Y = lợi suất trái phiếu DN hạng cao ≈ rf ' + fmtN(cfg.rf * 100, 1) + '% + ' + fmtN((G.spread || 0) * 100, 1) + '%; ' + (hist.g == null ? 'không tính được tăng trưởng LNST, lấy g = ' + fmtN(G.gMin * 100, 0) + '%' :
+          'tăng trưởng LNST kép từ ' + hist.gFrom + ': ' + fmtN(hist.g * 100, 1) + '%/năm' + (hist.g * 100 !== gPct ? ', chặn còn ' + fmtN(gPct, 1) + '%' : '')));
     }
     const ev = evMethod(row, P, Y, input, kind, cfg);
     if (ev) add('ev', 'EV/EBITDA so sánh', ev.value, ev.basis, ev.note);
