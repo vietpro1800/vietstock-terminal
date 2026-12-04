@@ -162,6 +162,13 @@
     eq(c.v.niP['2025'], 90); eq(c.v.niP['2026Q3'], 25); eq(c.v.div['2025'], -30); eq(c.v.mi['2026Q3'], 7);
   });
 
+  test('Chỉ tiêu cân đối thiếu cột năm thì lấy số cuối quý 4; chỉ tiêu dòng tiền thì không', function () {
+    const c = { kind: 'bank', symbol: 'BBB', shares: 1, v: { loans: { '2025Q4': 700 }, toi: { '2025Q4': 50 } } };
+    const P = pr._.prepare(c, { year: 2025, quarter: { y: 2025, q: 4 }, quarterIndex: 2025 * 4 + 3 }, pr.MODELS.bank);
+    eq(P.get('2025', 'loans'), 700);
+    eq(P.get('2025', 'toi'), null, 'không lấy quý 4 thay cho cả năm');
+  });
+
   test('Báo thiếu chỉ tiêu khi file không có', function () {
     const rows = table([{ symbol: 'AAA', sector: 'Hóa chất', base: base() }]);
     const h = rows[3];

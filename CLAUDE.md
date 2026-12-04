@@ -85,7 +85,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   - `js/powerrank.js` — xếp hạng cơ bản thuần, phỏng theo MBS Power Rank, 2 mô hình trong `VST.powerrank.MODELS`:
     `corp` (doanh nghiệp, 23 tiêu chí so với TB ngành ICB cấp 2) và `bank` (ngân hàng, 41 tiêu chí kiểu CAMELS so với
     TB các ngân hàng niêm yết). `parseTable` đọc bảng xuất FiinPro theo tiêu đề cột "chỉ tiêu + Quý/Năm" và tự nhận loại
-    file, `mergeCompanies` ghép nhiều file theo mã, `detectPeriods` năm/quý hiện tại, `score` chấm + điểm vĩ mô, thang 0–100.
+    file, `mergeCompanies` ghép nhiều file theo mã, chỉ tiêu cân đối thiếu cột năm thì `prepare` lấy số cuối quý 4, `detectPeriods` năm/quý hiện tại, `score` chấm + điểm vĩ mô, thang 0–100.
     Công thức, số liệu được bù (tổng tài sản, LNST ngân hàng) và các điểm khác file gốc ghi trong comment đầu file. `js/powerrank-page.js` — logic `powerrank.html`: người dùng nạp file
     (SheetJS nạp khi cần từ `VST.config.powerrank.xlsxUrl`), dữ liệu chỉ nằm trong bộ nhớ trang (không lưu), giá hiện tại
     qua `VndirectSource`. Trọng số, điểm vĩ mô, hệ số giá trị nội tại, ngành loại trừ ở `VST.config.powerrank`
@@ -99,7 +99,10 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     hiệu suất, cấu trúc đỉnh/đáy, kháng cự–hỗ trợ, kế hoạch giao dịch, 3 kịch bản + xác suất theo luật, P/B phân vị 1 năm,
     khối ngoại nếu có; `render(r)` → HTML kiểu bản tin chiến lược: dải tiêu đề, câu tiêu đề chính, 2 cột chữ/bảng, ô mã + khuyến nghị,
     bảng chỉ báo MUA/BÁN, biểu đồ nến kiểu TradingView + Fibonacci và khối ngoại SVG, 3 thẻ kịch bản; 3 `.rp-page` = 3 trang Letter khi in
-    (có `opts.valuation`: trang 4 = định giá cơ bản + kết luận; có DCF thì kết luận sang trang 5),
+    (có `opts.valuation`: trang 4 = định giá và khuyến nghị (tổng hợp, chi phí vốn, biên độ), có DCF thì trang 5 = chiết khấu dòng tiền
+    (WACC, dự phóng, cầu nối EV, độ nhạy), tiếp theo trang định giá so sánh (bội số, bảng cùng nhóm, thu nhập thặng dư, Graham, cổ tức), trang P/E–P/B lịch sử 5 năm
+    (`valuationHistory`: EPS 4 quý, số liệu kỳ chỉ dùng sau ngày kết thúc kỳ + `histLagDays`, trung bình ±1σ; cần `opts.company`), trang tóm tắt tài chính
+    (`valuation.fin`: các năm + TTM), kết luận sang trang cuối; không giới hạn số trang),
     đầu/chân trang gradient mỗi trang). Định dạng theo file Word mẫu bản tin chiến lược: phông `--rp-font` (SVN-Gilroy nếu máy đã cài, không thì
     Be Vietnam Pro qua Google Fonts), màu `--rp-*` (navy #1D4289, xanh lá #00B74F, bảng kẻ ngang #D9D9D9). Logo, tên, đơn vị, câu ghi chú
     "tạo tự động" ở `VST.config.powerrank.report.brand` (logo `img/report-logo.png`). Nút "Đánh giá chi tiết" trong khung đánh
@@ -109,7 +112,8 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     P/E, P/B, EV/EBITDA so sánh trung vị cùng ngành (ngân hàng: các ngân hàng trong file), Graham có tăng trưởng (bản 1974: × 4,4 / Y, Y = rf + spread), thu nhập thặng dư
     (P/B hợp lý = (ROE − g)/(r − g), r = rf + beta × mrp, có sàn `rMin`), DCF FCFF 5 năm (giả định suy từ lịch sử, ghi đè tăng trưởng /
     biên EBIT theo mã, bảng độ nhạy; bỏ qua ngành loại trừ và mã dòng tiền tự do âm nhiều năm), chiết khấu cổ tức 2 giai đoạn (tỷ lệ chi trả tăng dần về 1 − g/ROE;
-    ngân hàng cần trả tiền mặt ≥ 3/5 năm, doanh nghiệp ≥ 4/5), chất lượng lợi nhuận (Σ CFO / Σ LNST); tổng hợp có trọng số, biên độ, biên an toàn, kết luận, đoạn văn. EPS/BVPS/ROE theo phần
+    ngân hàng cần trả tiền mặt ≥ 3/5 năm, doanh nghiệp ≥ 4/5), chất lượng lợi nhuận (Σ CFO / Σ LNST); tổng hợp **tỷ trọng bằng nhau** (trung bình cộng các phương pháp tính được), đóng góp từng phương pháp, biên độ, biên an toàn, kết luận, đoạn văn;
+    trả kèm chi tiết cho báo cáo: bảng dự phóng DCF từng năm, cầu nối EV → giá/cp, độ nhạy 5×5, bảng so sánh doanh nghiệp cùng nhóm (`peers`, `peerRows` mã vốn hóa lớn nhất), thu nhập thặng dư, Graham, chiết khấu cổ tức từng năm. EPS/BVPS/ROE theo phần
     cổ đông công ty mẹ (`VST.powerrank._.parentNi/parentEq`: cột LNST công ty mẹ nếu có, không thì ước từ lợi ích CĐKKS).
     `beta(bars, index)` từ lợi suất ngày ~1 năm (điều chỉnh Blume). Tham số ở `VST.config.powerrank.valuation`; rf/mrp/g sửa được
     trên khung "Định giá cơ bản" (nút trong khung chi tiết mã, lưu `localStorage`; giả định DCF theo mã ở `vst.powerrank.dcf.v1`).

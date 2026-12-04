@@ -772,7 +772,7 @@ VST.auth.guard().then(function (ctx) {
         d.proj.map((x) => '<tr><td>+' + x.t + '</td><td class="num">' + fmtNum(x.rev / 1e9, 0) + '</td><td class="num">' + fmtNum(x.ebit / 1e9, 0) + '</td><td class="num">' + fmtNum(x.fcff / 1e9, 0) + '</td></tr>').join('') +
         '</tbody></table></div>' +
         '<table class="board pr-vkv pr-vsens"><thead><tr><th>WACC ↓ · g →</th>' + d.sens.gs.map((g) => '<th class="num">' + pc(g) + '</th>').join('') + '</tr></thead><tbody>' +
-        d.sens.waccs.map((w, i) => '<tr><td>' + pc(w) + '</td>' + d.sens.grid[i].map((x, j) => '<td class="num' + (i === 1 && j === 1 ? ' pr-vsens-base' : '') + '">' +
+        d.sens.waccs.map((w, i) => '<tr><td>' + pc(w) + '</td>' + d.sens.grid[i].map((x, j) => '<td class="num' + (i === (d.sens.waccs.length >> 1) && j === (d.sens.gs.length >> 1) ? ' pr-vsens-base' : '') + '">' +
           (x == null ? '–' : fmtNum(x / 1000, 1)) + '</td>').join('') + '</tr>').join('') + '</tbody></table>' +
         '<p class="form-hint">Độ nhạy: giá trị DCF (nghìn đồng/cp) khi WACC và tăng trưởng dài hạn lệch ±1%. Giả định suy từ số liệu lịch sử, không phải dự phóng của chuyên viên.</p>';
     }
