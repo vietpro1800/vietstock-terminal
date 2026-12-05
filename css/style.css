@@ -2339,6 +2339,8 @@ html.pr-report-open, html.pr-report-open body { overflow: hidden; }
   .rp-paper { max-width: none; font-size: 9pt; line-height: 1.32; }
   .rp-page { padding: 0.45in 0.5in 0.45in 0.55in; min-height: 10.95in; }
   .rp-page + .rp-page { border-top: 0; break-before: page; }
+  /* Trang dài hơn 1 tờ: thu nhỏ đều cả trang (hệ số --rp-fit do powerrank-page.js đo) để không nhảy sang trang trống. */
+  .rp-page.rp-fit { zoom: var(--rp-fit); width: calc(8.5in / var(--rp-fit)); min-height: calc(10.95in / var(--rp-fit)); }
   .rp-cols { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); column-gap: 0.28in; }
   .rp-cols.rp-cols-eq { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .rp-scns { grid-template-columns: repeat(3, minmax(0, 1fr)); }

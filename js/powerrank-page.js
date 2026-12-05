@@ -982,6 +982,7 @@ VST.auth.guard().then(function (ctx) {
     const art = $('pr-report-body').querySelector('.rp-paper');
     const name = state.reportName || 'BaoCao';
     if (!art) return;
+    const unfit = fitPages(art);
     const css = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).map((n) => '<link rel="stylesheet" href="' + esc(n.href) + '">').join('');
     // Trang tạm tự in khi đã nạp xong CSS, phông, ảnh; đóng tab sau khi in / hủy.
     const boot = 'window.addEventListener("load",function(){var f=document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve();' +
@@ -992,12 +993,37 @@ VST.auth.guard().then(function (ctx) {
     const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
     const w = window.open(url, '_blank');
     setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
-    if (!w) printHere(name);
+    if (w) unfit(); else printHere(name, unfit);
   }
-  function printHere(name) {
+  // Đo từng .rp-page trên bản sao kiểu in (khổ Letter); trang cao hơn 1 tờ thì gắn .rp-fit + --rp-fit (hệ số thu nhỏ,
+  // tối thiểu 0,8) để khi in vẫn gói trong 1 trang thay vì đẩy chân trang sang trang trống. Trả hàm gỡ bỏ.
+  function fitPages(art) {
+    const pages = Array.from(art.querySelectorAll('.rp-page'));
+    const clear = function () { pages.forEach(function (pg) { pg.classList.remove('rp-fit'); pg.style.removeProperty('--rp-fit'); }); };
+    clear();
+    const pc = VST.reportDocx && VST.reportDocx.printClone ? VST.reportDocx.printClone(art) : null;
+    if (!pc) return clear;
+    const limit = 10.95 * 96 - 2;
+    Array.from(pc.el.querySelectorAll('.rp-page')).forEach(function (pg, i) {
+      pg.style.minHeight = '0';
+      let s = 1;
+      for (let k = 0; k < 6; k++) {
+        const h = pg.getBoundingClientRect().height;
+        if (h <= limit) break;
+        s = Math.floor(s * (limit / h) * 1000) / 1000 - 0.003;
+        if (s < 0.8) { s = 1; break; }
+        pg.classList.add('rp-fit');
+        pg.style.setProperty('--rp-fit', String(s));
+      }
+      if (s < 1 && pages[i]) { pages[i].classList.add('rp-fit'); pages[i].style.setProperty('--rp-fit', String(s)); }
+    });
+    pc.remove();
+    return clear;
+  }
+  function printHere(name, unfit) {
     const old = document.title;
     document.title = name;
-    const restore = function () { document.title = old; window.removeEventListener('afterprint', restore); };
+    const restore = function () { document.title = old; if (unfit) unfit(); window.removeEventListener('afterprint', restore); };
     window.addEventListener('afterprint', restore);
     window.print();
     setTimeout(restore, 1500);
