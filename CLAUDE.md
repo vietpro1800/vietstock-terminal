@@ -105,7 +105,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     (`valuationHistory`: EPS 4 quý, số liệu kỳ chỉ dùng sau ngày kết thúc kỳ + `histLagDays`, trung bình ±1σ; cần `opts.company`), trang tóm tắt tài chính
     (`valuation.fin`: các năm + TTM), kết luận sang trang cuối; không giới hạn số trang),
     đầu/chân trang theo mẫu Excel bản tin: chân trang = kẻ xanh lá mảnh + "Tên | ĐƠN VỊ" + "Trang N" (số trang điền cuối `render`), đầu trang từ trang 2 =
-    "MÃ | BÁO CÁO PHÂN TÍCH" + ngày xuất báo cáo (`r.created`, `opts.created`) + kẻ xanh lá; chữ chuyển màu xanh lá → navy vẽ bằng SVG `<text>` (`gradText`), không dùng CSS background-clip vì để lại viền khi in). Định dạng theo file Word mẫu bản tin chiến lược: phông `--rp-font` (SVN-Gilroy nếu máy đã cài, không thì
+    "MÃ | BÁO CÁO PHÂN TÍCH" + ngày xuất báo cáo (`r.created`, `opts.created`) + kẻ xanh lá; chữ chuyển màu xanh lá → navy vẽ bằng SVG `<text>` (`gradText`), không dùng CSS background-clip vì để lại viền khi in). Định dạng theo file Word mẫu bản tin chiến lược (và mẫu Morning Brief: chữ thân 9,5pt, tiêu đề mục 11pt đậm xanh lá, bảng 9pt dòng tiêu đề navy kẻ trên/dưới, bảng cột phải / chỉ tiêu–giá trị / chỉ báo không kẻ giữa các dòng, gạch đầu dòng ➢ navy, MUA/BÁN chỉ báo căn giữa, BÁN #EE0000): phông `--rp-font` (SVN-Gilroy nếu máy đã cài, không thì
     Be Vietnam Pro qua Google Fonts), màu `--rp-*` (navy #1D4289, xanh lá #00B74F, bảng kẻ ngang #D9D9D9). Logo, tên, đơn vị, câu ghi chú
     "tạo tự động" ở `VST.config.powerrank.report.brand` (logo `img/report-logo.png`). Nút "Đánh giá chi tiết" trong khung đánh
     giá tải nến ngày của mã + VN-Index (`VST.config.powerrank.report`), mở lớp phủ `#pr-report`; "Xuất PDF" = in trình duyệt
