@@ -697,10 +697,9 @@ window.VST = window.VST || {};
     const pages = [];
 
     // ---- Trang 1: định giá và khuyến nghị ----
-    const verdictCls = v.upside >= 0.1 ? 'rp-up' : v.upside > -0.1 ? 'rp-neu' : 'rp-dn';
     let h = '<div class="rp-vhead">' + H2('Định giá và khuyến nghị');
     if (v.fair != null) {
-      h += '<p class="rp-vlead ' + verdictCls + '">' + esc(v.verdict || '') + ': giá trị hợp lý ' + esc(k(v.fair)) + ' đồng/cp cho ' + esc(S) +
+      h += '<p class="rp-vlead">' + esc(v.verdict || '') + ': giá trị hợp lý ' + esc(k(v.fair)) + ' đồng/cp cho ' + esc(S) +
         (v.upside != null ? ' (' + (v.upside >= 0 ? 'cao hơn' : 'thấp hơn') + ' thị giá ' + esc(fmt(Math.abs(v.upside) * 100, 1)) + '%)' : '') + '</p>';
       // Cách tính (trung bình cộng N phương pháp, biên độ) đã nêu ở đoạn 1 mục Luận điểm đầu tư nên không lặp lại ở đây.
     } else {
