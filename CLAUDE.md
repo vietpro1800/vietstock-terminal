@@ -103,7 +103,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     (có `opts.valuation`: trang 4 = định giá và khuyến nghị (tổng hợp, chi phí vốn, biên độ), có DCF thì 2 trang chiết khấu dòng tiền kiểu bản tin CTCK
     (chi phí vốn + giả định, bảng dự phóng 2 khối FCFF/FCFE với cột "Dài hạn"; kết quả FCFE | FCFF cạnh nhau + 2 bảng độ nhạy), ngân hàng có trang FCFE riêng, tiếp theo trang định giá so sánh (bội số, bảng cùng nhóm, thu nhập thặng dư, Graham, cổ tức), trang P/E–P/B lịch sử 5 năm
     (`valuationHistory`: EPS 4 quý, số liệu kỳ chỉ dùng sau ngày kết thúc kỳ + `histLagDays`, trung bình ±1σ; cần `opts.company`), trang tóm tắt tài chính
-    (`valuation.fin`: các năm + TTM), kết luận sang trang cuối; không giới hạn số trang),
+    (`valuation.fin`: các năm + TTM); "Kết luận và lịch theo dõi" nằm ở trang 3 sau 3 kịch bản, không có đoạn khuyến cáo; không giới hạn số trang),
     đầu/chân trang theo mẫu Excel bản tin: chân trang = kẻ xanh lá mảnh + "Tên | ĐƠN VỊ" + "Trang N" (số trang điền cuối `render`), đầu trang từ trang 2 =
     "MÃ | BÁO CÁO PHÂN TÍCH" + ngày xuất báo cáo (`r.created`, `opts.created`) + kẻ xanh lá; chữ chuyển màu xanh lá → navy vẽ bằng SVG `<text>` (`gradText`), không dùng CSS background-clip vì để lại viền khi in). Định dạng theo file Word mẫu bản tin chiến lược: phông `--rp-font` (SVN-Gilroy nếu máy đã cài, không thì
     Be Vietnam Pro qua Google Fonts), màu `--rp-*` (navy #1D4289, xanh lá #00B74F, bảng kẻ ngang #D9D9D9). Logo, tên, đơn vị, câu ghi chú

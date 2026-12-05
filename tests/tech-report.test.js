@@ -151,11 +151,12 @@
       beta: 1.1, r: 0.128, rf: 0.04, mrp: 0.08, g: 0.04,
     };
     const html = TR.render(TR.analyze(up, { symbol: 'AAA', name: 'Công ty A', exchange: 'HOSE', index: up, valuation: val }));
-    // Không DCF: trang 4 tổng hợp, trang 5 định giá so sánh, trang 6 kết luận.
-    eq((html.match(/class="rp-page"/g) || []).length, 6);
+    // Không DCF: trang 4 tổng hợp, trang 5 định giá so sánh (kết luận nằm ở trang 3).
+    eq((html.match(/class="rp-page"/g) || []).length, 5);
     ['Định giá và khuyến nghị', 'Tổng hợp định giá', 'Đóng góp', 'Chi phí vốn', 'Biên độ định giá', 'rp-vchart', 'Thị giá 20,00', 'Định giá so sánh',
       'Thu nhập thặng dư'].forEach((k) => ok(html.indexOf(k) >= 0, 'thiếu ' + k));
-    ok(html.indexOf('Kết luận và lịch theo dõi') > html.indexOf('Định giá so sánh'), 'kết luận nằm sau định giá');
+    ok(html.indexOf('Kết luận và lịch theo dõi') < html.indexOf('Định giá so sánh'), 'kết luận nằm ở trang 3, trước định giá');
+    ok(html.indexOf('KHUYẾN CÁO') < 0, 'không còn đoạn khuyến cáo');
     ok(!/undefined|NaN/.test(html), 'có undefined/NaN');
     eq((TR.render(TR.analyze(up, { symbol: 'AAA', index: up })).match(/class="rp-page"/g) || []).length, 3, 'không có định giá thì 3 trang');
     // Có DCF: thêm bảng giả định, độ nhạy và kết luận sang trang 5.
@@ -170,7 +171,7 @@
       sens: { kes: [0.118, 0.128, 0.138], gs: [0.03, 0.04, 0.05], grid: [[1, 2, 3], [4, 24000, 6], [7, 8, null]] } };
     const h5 = TR.render(TR.analyze(up, { symbol: 'AAA', index: up, valuation: withDcf }));
     // Có DCF: thêm 2 trang (dự phóng FCFF + FCFE; kết quả FCFE | FCFF + độ nhạy).
-    eq((h5.match(/class="rp-page"/g) || []).length, 8);
+    eq((h5.match(/class="rp-page"/g) || []).length, 7);
     ['Chi phí vốn', 'Dự phóng dòng tiền', 'Dòng tiền thuần cho cổ đông (FCFE)', '(+) Vay nợ ròng', 'Dài hạn', 'Định giá theo FCFE', 'Định giá theo FCFF',
       'Giá trị doanh nghiệp (EV)', 'Độ nhạy FCFE', 'Độ nhạy FCFF'].forEach((k) => ok(h5.indexOf(k) >= 0, 'thiếu ' + k));
     ok(!/undefined|NaN/.test(h5), 'có undefined/NaN');

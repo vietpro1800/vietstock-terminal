@@ -1261,15 +1261,7 @@ window.VST = window.VST || {};
         sc.rows.map((x) => '<p><b>' + esc(x[0]) + ':</b> ' + esc(x[1]) + '</p>').join('') + '</section>';
     }).join('') + '</div><p class="rp-src">Xác suất là ước lượng theo luật (MA20/MA200, RSI, khối lượng, VN-Index), không phải kết quả mô hình định lượng.</p>';
 
-    // Định giá cơ bản (nếu có): sang trang 4, kèm kết luận.
-    // Định giá cơ bản (nếu có): từ trang 4, mỗi phần một trang; kết luận sang trang riêng sau cùng.
-    if (r.valuation) {
-      const vp = valuationPages(r).concat([historyPage(r), finPage(r)].filter(Boolean));
-      vp.forEach(function (pg, i) { h += pageFoot(r) + '</section><section class="rp-page">' + pageHead(r) + pg; });
-      h += pageFoot(r) + '</section><section class="rp-page">' + pageHead(r);
-    }
-
-    // Kết luận + mốc theo dõi.
+    // Kết luận + mốc theo dõi: ngay sau 3 kịch bản ở trang 3 (phần kỹ thuật).
     const concl = S + ' ' + (r.state.id === 'rebound' ? 'đang có nhịp hồi' + (r.volRatio > 1.1 ? ' chất lượng, giá tăng cùng khối lượng' : '') : r.state.id === 'up' ? 'đang trong xu hướng tăng' : r.state.id === 'pullback' ? 'đang điều chỉnh trong xu hướng tăng' : r.state.id === 'down' ? 'vẫn trong xu hướng giảm' : r.state.id === 'recover' ? 'vừa vượt MA200' : 'đang đi ngang') +
       (r.higherLow ? ', cấu trúc đáy cải thiện' : '') + '.' + (kc1 && kc1.d < 0.05 ? ' Giá đang ở ngay dưới mốc cản ' + fmt(kc1.p) + (r.rsi >= 60 ? ' với RSI gần vùng quá mua' : '') + '.' : '') +
       (fi.niYoY != null && fi.niYoY <= -0.2 ? ' Nền cơ bản suy yếu.' : '') + (r.ma200 && r.close < r.ma200 ? ' Khung lớn vẫn là giảm cho tới khi vượt MA200.' : '');
@@ -1283,10 +1275,11 @@ window.VST = window.VST || {};
     h += H2('Kết luận và lịch theo dõi') + '<p>' + esc(concl) + '</p><p><b>Quan điểm ' + esc(rec.toLowerCase()) + ':</b> ' +
       esc((r.stance.label.split(' — ')[1] || '').toLowerCase()) + '. Chờ nhịp lùi về ' + fmt(p.buyLo) + '–' + fmt(p.buyHi) + (p.breakout ? ' hoặc xác nhận phá vỡ ' + fmt(p.breakout) + ' kèm khối lượng' : '') + '.</p>' +
       table(['Mốc theo dõi', 'Ý nghĩa và hành động'], watch, 'rp-watch');
-    h += '<p class="rp-disc"><b>KHUYẾN CÁO.</b> Báo cáo được tạo tự động từ dữ liệu giá (VNDirect), số liệu tài chính người dùng nạp (FiinPro) và dữ liệu khối ngoại (kho dữ liệu mở vnstock-js hoặc VNDirect, nếu lấy được) theo luật cố định, ' +
-      'phục vụ mục đích tham khảo. Các mức giá, xác suất kịch bản là ước lượng theo luật, không cấu thành khuyến nghị mua/bán. ' +
-      'Giá lịch sử chưa điều chỉnh cổ tức bằng cổ phiếu/chia tách nên MA dài hạn có thể lệch với mã vừa có sự kiện quyền. Nhà đầu tư chịu trách nhiệm với quyết định của mình.' +
-      (B.notice ? ' <b>' + esc(B.notice) + '</b>' : '') + '</p>';
+    // Định giá cơ bản (nếu có): từ trang 4, mỗi phần một trang.
+    if (r.valuation) {
+      const vp = valuationPages(r).concat([historyPage(r), finPage(r)].filter(Boolean));
+      vp.forEach(function (pg) { h += pageFoot(r) + '</section><section class="rp-page">' + pageHead(r) + pg; });
+    }
     h += pageFoot(r) + '</section>';
     let pg = 0;
     h = h.replace(/@@PAGE@@/g, () => String(++pg));
