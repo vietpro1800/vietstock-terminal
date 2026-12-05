@@ -2113,6 +2113,7 @@ html.pr-report-open, html.pr-report-open body { overflow: hidden; }
 .pr-report-bar h2 { flex: 1; min-width: 0; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pr-report-bar .btn { min-height: 40px; min-width: 40px; }
 #pr-report-close { font-size: 18px; }
+.pr-report-kind { flex: 0 0 auto; width: auto; min-height: 40px; }
 .pr-report-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 12px 8px 24px; }
 .pr-report-msg { margin: 40px auto; max-width: 420px; text-align: center; color: var(--text); }
 

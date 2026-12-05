@@ -172,6 +172,9 @@ VST.auth.guard().then(function (ctx) {
     $('pr-review-detail').addEventListener('click', openReport);
     $('pr-report-close').addEventListener('click', closeReport);
     $('pr-report-print').addEventListener('click', printReport);
+    $('pr-report-kind').innerHTML = cfg.report.kinds.map((k) => '<option value="' + k[0] + '">' + esc(k[1]) + '</option>').join('');
+    $('pr-report-kind').value = cfg.report.defaultKind;
+    $('pr-report-kind').addEventListener('change', function () { if (state.report) showReport(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('pr-report').hidden) closeReport(); });
     $('notice-close').addEventListener('click', function () { $('notice').hidden = true; });
   }
@@ -628,7 +631,9 @@ VST.auth.guard().then(function (ctx) {
     const row = d.result.rows.find((y) => y.symbol === sym);
     const company = d.companies.find((c) => c.symbol === sym);
     const token = ++reportToken;
-    $('pr-report-title').textContent = 'Báo cáo kỹ thuật ' + sym;
+    state.report = null;
+    $('pr-report-kind').disabled = true;
+    $('pr-report-title').textContent = 'Báo cáo ' + sym;
     $('pr-report-body').innerHTML = '<p class="pr-report-msg">Đang tải dữ liệu giá ' + esc(sym) + ' và VN-Index…</p>';
     $('pr-report-print').disabled = true;
     $('pr-report').hidden = false;
@@ -647,9 +652,11 @@ VST.auth.guard().then(function (ctx) {
         symbol: sym, name: row.name, exchange: row.exchange, index: idx, company: company, row: row, review: rv,
         foreign: fr && fr.rows, foreignSource: fr && fr.source, brand: cfg.report.brand, cfg: cfg.report, valuation: val,
       });
-      $('pr-report-body').innerHTML = VST.techReport.render(rep);
-      $('pr-report-print').disabled = false;
-      state.reportName = 'BaoCao_PTKT_' + sym + '_' + fileDate(rep.date);
+      state.report = rep;
+      // Không có định giá (thiếu số liệu) thì chỉ chọn được báo cáo kỹ thuật.
+      Array.prototype.forEach.call($('pr-report-kind').options, function (op) { op.disabled = op.value !== 'tech' && !(val && val.fair != null); });
+      $('pr-report-kind').disabled = false;
+      showReport();
     } catch (err) {
       if (token !== reportToken) return;
       $('pr-report-body').innerHTML = '<p class="pr-report-msg">' + esc(err && err.name === 'DataError' ? err.message : (err && err.message) || 'Không lập được báo cáo. Vui lòng thử lại.') + '</p>';
@@ -897,6 +904,20 @@ VST.auth.guard().then(function (ctx) {
     }
     btn.textContent = 'Đã sao chép';
     setTimeout(function () { btn.textContent = 'Sao chép'; }, 1500);
+  }
+
+  // Vẽ báo cáo đã tính (state.report) theo loại đang chọn: kỹ thuật / định giá / kết hợp.
+  const REPORT_FILE = { tech: 'BaoCao_PTKT_', val: 'BaoCao_DinhGia_', full: 'BaoCao_PhanTich_' };
+  function showReport() {
+    const rep = state.report, sel = $('pr-report-kind');
+    let kind = sel.value;
+    if (sel.selectedOptions[0] && sel.selectedOptions[0].disabled) kind = sel.value = 'tech';
+    const name = (cfg.report.kinds.find((k) => k[0] === kind) || [kind, ''])[1];
+    $('pr-report-title').textContent = 'Báo cáo ' + name.toLowerCase() + ' ' + rep.symbol;
+    $('pr-report-body').innerHTML = VST.techReport.render(rep, { kind: kind, titles: cfg.report.titles, recs: cfg.report.valuationRecs, buyMargin: cfg.report.buyMargin });
+    $('pr-report-body').parentNode.scrollTop = 0;
+    $('pr-report-print').disabled = false;
+    state.reportName = REPORT_FILE[kind] + rep.symbol + '_' + fileDate(rep.created || rep.date);
   }
 
   function closeReport() {
