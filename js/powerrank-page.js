@@ -975,10 +975,28 @@ VST.auth.guard().then(function (ctx) {
     document.documentElement.classList.remove('pr-report-open');
   }
 
-  // Xuất PDF: hộp thoại In của trình duyệt → "Lưu dưới dạng PDF". Tên tệp gợi ý lấy từ tiêu đề trang.
+  // Xuất PDF: mở báo cáo trong một tab riêng chỉ chứa báo cáo rồi gọi hộp thoại In ("Lưu dưới dạng PDF").
+  // Không in thẳng từ trang này: trang chạy trong iframe của khung ứng dụng và có cả bảng dữ liệu lớn (ẩn khi in),
+  // Chrome có lúc tạo file PDF 0 KB khi in kiểu đó. Tab bị chặn bật lên thì in ngay tại trang như trước.
   function printReport() {
+    const art = $('pr-report-body').querySelector('.rp-paper');
+    const name = state.reportName || 'BaoCao';
+    if (!art) return;
+    const css = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).map((n) => '<link rel="stylesheet" href="' + esc(n.href) + '">').join('');
+    // Trang tạm tự in khi đã nạp xong CSS, phông, ảnh; đóng tab sau khi in / hủy.
+    const boot = 'window.addEventListener("load",function(){var f=document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve();' +
+      'f.then(function(){setTimeout(function(){window.addEventListener("afterprint",function(){window.close();});window.print();},300);});});';
+    const html = '<!DOCTYPE html><html lang="vi" class="pr-report-open"><head><meta charset="utf-8"><base href="' + esc(document.baseURI) + '">' +
+      '<title>' + esc(name) + '</title>' + css + '</head><body><div id="pr-report" class="pr-report"><div class="pr-report-scroll"><div id="pr-report-body">' +
+      art.outerHTML + '</div></div></div><script>' + boot + '<\/script></body></html>';
+    const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+    const w = window.open(url, '_blank');
+    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+    if (!w) printHere(name);
+  }
+  function printHere(name) {
     const old = document.title;
-    if (state.reportName) document.title = state.reportName;
+    document.title = name;
     const restore = function () { document.title = old; window.removeEventListener('afterprint', restore); };
     window.addEventListener('afterprint', restore);
     window.print();
