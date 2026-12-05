@@ -1,7 +1,7 @@
 // Xuất báo cáo (js/tech-report.js) ra file Word .docx bằng thư viện docx (nạp khi cần, VST.config.powerrank.report.docxUrl).
 // Cách làm: đọc báo cáo đang hiển thị trên trang (DOM đã dựng), chuyển từng khối sang đối tượng Word:
 //   - chữ: cỡ, đậm, nghiêng, màu, in hoa, căn lề, khoảng cách lấy từ kiểu tính toán (getComputedStyle) của trình duyệt;
-//     cỡ chữ quy về cỡ khi in (phông gốc báo cáo khi in = 9pt) để file Word giống bản PDF;
+//     cỡ chữ quy về cỡ khi in (phông gốc báo cáo khi in = 9,5pt) để file Word giống bản PDF;
 //   - bảng HTML → bảng Word (độ rộng cột theo tỷ lệ trên màn hình, kẻ viền và nền ô như báo cáo);
 //   - khối 2 cột (.rp-cols), 3 thẻ kịch bản (.rp-scns), dải tiêu đề, ô mã → bảng không viền làm khung bố cục;
 //   - biểu đồ (SVG + nhãn HTML) → ảnh PNG vẽ lại trên canvas (không gọi mạng, không cần thư viện chụp ảnh);
@@ -15,7 +15,7 @@
   const MARGIN = { top: 936, bottom: 900, left: 792, right: 720, header: 400, footer: 380 };
   const MARGIN_FIRST_TOP = 648;                                // trang 1 không có đầu trang: lề trên 0,45 in như bản in
   const CONTENT_W = PAGE_W - MARGIN.left - MARGIN.right;       // 10728 twip = 7,45 in
-  const PRINT_BASE_PX = 12;                                    // phông gốc .rp-paper khi in (9pt)
+  const PRINT_BASE_PX = 9.5 * 4 / 3;                           // phông gốc .rp-paper khi in (9,5pt)
 
   function rgbHex(css) {
     const m = /rgba?\(\s*(\d+)[ ,]+(\d+)[ ,]+(\d+)(?:[ ,/]+([\d.]+))?/.exec(css || '');
