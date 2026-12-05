@@ -1397,7 +1397,7 @@ window.VST = window.VST || {};
       const f = r.foreign;
       flow.push('<b>Khối ngoại ' + f.n + ' phiên:</b> ' + (f.sum >= 0 ? 'mua ròng ' : 'bán ròng ') + fmt(Math.abs(f.sum) / 1e9, 1) + ' tỷ đồng (' + f.buys + ' phiên mua ròng); 3 phiên gần nhất ' +
         (f.last3 >= 0 ? 'mua ròng ' : 'bán ròng ') + fmt(Math.abs(f.last3) / 1e9, 1) + ' tỷ' + (f.stale ? ' (số liệu chưa cập nhật tới phiên gần nhất)' : '') + '.');
-      fside = H2('Giao dịch NĐTNN (tỷ đồng)') + foreignSvg(f) + '<p class="rp-src">Từ ' + dateOf(f.from) + ' đến ' + dateOf(f.to, true) + '</p>';
+      fside = H2('Giao dịch NĐTNN (tỷ đồng)') + foreignSvg(f) + '<p class="rp-src rp-src-c">Từ ' + dateOf(f.from) + ' đến ' + dateOf(f.to, true) + '</p>';
     } else {
       flow.push('<span class="rp-muted"><b>Khối ngoại:</b> chưa có dữ liệu.</span>');
       fside = H2('Giao dịch NĐTNN') + '<p class="rp-muted">Chưa có dữ liệu khối ngoại.</p>';
