@@ -64,7 +64,8 @@ VST.auth.guard().then(function (ctx) {
   // ---------- Điều khiển ----------
 
   function buildControls() {
-    $('sg-strategies').innerHTML = Object.keys(bt.STRATEGIES).map(function (id) {
+    // 50 chiến lược gom theo nhóm A–F (mỗi nhóm một khối thu gọn, mở sẵn nhóm có chiến lược đang bật).
+    const item = function (id) {
       const st = bt.STRATEGIES[id];
       const s = state.strategies[id];
       const fields = st.params.map(function (d) {
@@ -78,10 +79,18 @@ VST.auth.guard().then(function (ctx) {
       }).join('');
       return '<div class="sg-strat">' +
         '<label class="sg-strat-head"><input type="checkbox" data-on="' + id + '"' + (s.on ? ' checked' : '') + '>' +
-          '<span><b>' + esc(st.name) + '</b><small class="dim">' + esc(st.desc) + '</small></span></label>' +
+          '<span><b>' + st.no + '. ' + esc(st.name) + '</b><small class="dim">' + esc(st.desc) + '</small></span></label>' +
         '<details class="sg-params"><summary>Tham số</summary><div class="pp-params">' + fields + '</div>' +
           '<p class="sg-param-err auth-msg error" data-err="' + id + '" hidden></p></details></div>';
+    };
+    $('sg-strategies').innerHTML = bt.GROUPS.map(function (g) {
+      const ids = Object.keys(bt.STRATEGIES).filter((id) => bt.STRATEGIES[id].group === g.id);
+      const on = ids.some((id) => state.strategies[id].on);
+      return '<details class="sg-group" data-group="' + g.id + '"' + (on ? ' open' : '') + '><summary>' + esc(g.name) +
+        ' <span class="dim small" data-count="' + g.id + '"></span></summary><div class="sg-strategies">' +
+        ids.map(item).join('') + '</div></details>';
     }).join('');
+    renderGroupCounts();
     $('sg-strategies').addEventListener('change', onStrategyInput);
 
     $('sg-scope').innerHTML = scfg.scopes.map((s) =>
@@ -120,10 +129,20 @@ VST.auth.guard().then(function (ctx) {
     renderNotifyButton();
   }
 
+  // Số chiến lược đang bật trong từng nhóm.
+  function renderGroupCounts() {
+    bt.GROUPS.forEach(function (g) {
+      const ids = Object.keys(bt.STRATEGIES).filter((id) => bt.STRATEGIES[id].group === g.id);
+      const n = ids.filter((id) => state.strategies[id].on).length;
+      $('sg-strategies').querySelector('[data-count="' + g.id + '"]').textContent = '(bật ' + n + '/' + ids.length + ')';
+    });
+  }
+
   function onStrategyInput(e) {
     const t = e.target;
     if (t.dataset.on) {
       state.strategies[t.dataset.on].on = t.checked;
+      renderGroupCounts();
     } else if (t.dataset.sid) {
       const id = t.dataset.sid;
       const d = bt.STRATEGIES[id].params.find((x) => x.key === t.dataset.param);
@@ -193,6 +212,10 @@ VST.auth.guard().then(function (ctx) {
       return;
     }
     const need = symbols.filter((s) => force || !state.bars[s] || state.days[s] < days);
+    // Chiến lược so với thị trường (needsIndex) cần thêm nến VN-Index.
+    const idxSym = cfg.backtest.indexSymbol;
+    if (enabled().some((s) => bt.STRATEGIES[s.id].needsIndex) && need.indexOf(idxSym) < 0 &&
+      (force || !state.bars[idxSym] || state.days[idxSym] < days)) need.push(idxSym);
     if (need.length) {
       $('sg-reload').disabled = true;
       $('sg-loading').hidden = false;
@@ -251,7 +274,7 @@ VST.auth.guard().then(function (ctx) {
     scopeSymbols(state.scope).forEach(function (sym) {
       const bars = state.bars[sym];
       if (!bars) return;
-      sg.find(bars, strategies, state.window).forEach((sig) => rows.push({ symbol: sym, sig: sig }));
+      sg.find(bars, strategies, state.window, { index: state.bars[cfg.backtest.indexSymbol] }).forEach((sig) => rows.push({ symbol: sym, sig: sig }));
     });
     state.rows = rows;
     render();

@@ -359,6 +359,118 @@
     eq(p.open, 'long');
   });
 
+  // ---------- Bộ 50 chiến lược ----------
+  // Nến giả ngẫu nhiên có hạt giống (lặp lại được).
+  function rndBars(n, seed, base) {
+    let r = seed, p = base, t = 1600000000;
+    const rnd = function () { r = (r * 9301 + 49297) % 233280; return r / 233280; };
+    const out = [];
+    for (let i = 0; i < n; i++, t += 86400) {
+      const o = p * (1 + (rnd() - 0.5) * 0.01);
+      p = p * (1 + (rnd() - 0.48) * 0.04);
+      out.push({ time: t, open: o, high: Math.max(o, p) * (1 + rnd() * 0.01), low: Math.min(o, p) * (1 - rnd() * 0.01),
+        close: p, volume: Math.round(1e5 * (0.5 + rnd() * 2)) });
+    }
+    return out;
+  }
+  const RB = rndBars(700, 11, 25), RI = rndBars(700, 5, 1000);
+
+  test('50 chiến lược, đánh số 1–50, nhóm A–F theo thứ tự', function () {
+    const ids = Object.keys(bt.STRATEGIES);
+    eq(ids.length, 50);
+    ids.forEach(function (id, k) {
+      const st = bt.STRATEGIES[id];
+      eq(st.no, k + 1, id);
+      if (!bt.GROUPS.some(function (g) { return g.id === st.group; })) throw new Error('nhóm sai: ' + id);
+      if (!st.name || !st.desc) throw new Error('thiếu tên/mô tả: ' + id);
+      const bad = st.validate && st.validate(bt.defaultParams(id));
+      if (bad) throw new Error('tham số mặc định không hợp lệ: ' + id + ' — ' + bad);
+    });
+    const order = ids.map(function (id) { return bt.STRATEGIES[id].group; }).join('');
+    eq(order, order.split('').sort().join(''), 'nhóm liền nhau A → F');
+  });
+
+  test('Mọi chiến lược: đủ độ dài, không dùng dữ liệu tương lai, chạy được', function () {
+    Object.keys(bt.STRATEGIES).forEach(function (id) {
+      const st = bt.STRATEGIES[id], p = bt.defaultParams(id);
+      const full = st.signals(RB, p, { index: RI });
+      eq(full.entry.length, RB.length, id + ' entry');
+      eq(full.exit.length, RB.length, id + ' exit');
+      const k = 520;
+      const part = st.signals(RB.slice(0, k), p, { index: RI.slice(0, k) });
+      for (let i = 0; i < k; i++) {
+        if (!!part.entry[i] !== !!full.entry[i] || !!part.exit[i] !== !!full.exit[i]) {
+          throw new Error(id + ': tín hiệu phiên ' + i + ' thay đổi khi có thêm dữ liệu sau (nhìn trước tương lai)');
+        }
+      }
+      bt.run(RB, { strategy: id, capital: 100e6, startIndex: 300, index: RI });
+    });
+  });
+
+  test('Chiến lược cần VN-Index: không có chỉ số thì không có tín hiệu', function () {
+    ['relStrength', 'marketFilter'].forEach(function (id) {
+      const st = bt.STRATEGIES[id];
+      eq(st.needsIndex, true);
+      const none = st.signals(RB, bt.defaultParams(id), {});
+      eq(none.entry.filter(Boolean).length, 0, id);
+      const withIdx = st.signals(RB, bt.defaultParams(id), { index: RI });
+      if (!withIdx.entry.some(Boolean)) throw new Error(id + ' không có tín hiệu khi có VN-Index');
+    });
+  });
+
+  test('Gap tăng: mua khi gap, bán khi lấp gap', function () {
+    const bars = [
+      { time: 1, open: 10, high: 10.2, low: 9.8, close: 10, volume: 1 },
+      { time: 2, open: 10.5, high: 10.9, low: 10.4, close: 10.8, volume: 1 }, // gap tăng: đáy 10,4 > đỉnh 10,2
+      { time: 3, open: 10.8, high: 10.9, low: 10.5, close: 10.6, volume: 1 },
+      { time: 4, open: 10.5, high: 10.5, low: 10.0, close: 10.1, volume: 1 }, // đóng cửa dưới 10,2 → lấp gap
+    ];
+    const s = bt.STRATEGIES.gap.signals(bars, bt.defaultParams('gap'));
+    eq(s.entry.join(), 'false,true,false,false');
+    eq(s.exit.join(), 'false,false,false,true');
+  });
+
+  test('Hiệu ứng cuối tháng: mua phiên đầu từ ngày 25, bán phiên đầu từ ngày 5 tháng sau', function () {
+    const day = function (y, m, d) { return { time: Date.UTC(y, m - 1, d) / 1000 - 7 * 3600 + 2 * 3600, open: 1, high: 1, low: 1, close: 1, volume: 1 }; };
+    const bars = [day(2026, 3, 24), day(2026, 3, 26), day(2026, 3, 27), day(2026, 4, 2), day(2026, 4, 6), day(2026, 4, 7)];
+    const s = bt.STRATEGIES.seasonal.signals(bars, bt.defaultParams('seasonal'));
+    eq(s.entry.join(), 'false,true,false,false,false,false');
+    eq(s.exit.join(), 'false,false,false,false,true,false');
+  });
+
+  test('Chỉ báo mới: biên giá trị hợp lệ', function () {
+    const ind = window.VST.indicators;
+    const h = RB.map(function (b) { return b.high; }), l = RB.map(function (b) { return b.low; }), c = RB.map(function (b) { return b.close; });
+    const st = ind.stochastic(h, l, c, 14, 3, 3);
+    st.k.forEach(function (v) { if (v != null && (v < 0 || v > 100)) throw new Error('%K ngoài 0–100'); });
+    ind.williamsR(h, l, c, 14).forEach(function (v) { if (v != null && (v < -100 || v > 0)) throw new Error('%R ngoài −100–0'); });
+    eq(ind.highest([1, 3, 2, 5, 4], 2).join(), ',3,3,5,5');
+    eq(ind.lowest([1, 3, 2, 5, 4], 3).join(), ',,1,2,2');
+    eq(ind.obv([1, 2, 1, 1], [5, 7, 3, 9]).join(), '0,7,4,4');
+    const ps = ind.psar([10, 11, 12, 13, 12, 10, 9], [9, 10, 11, 12, 10, 9, 8]);
+    eq(ps.dir[3], 1, 'SAR tăng');
+    eq(ps.dir[6], -1, 'SAR lật xuống khi giá giảm');
+  });
+
+  test('Xếp hạng: đủ 50 dòng, sắp đúng chiều theo từng tiêu chí', function () {
+    const rows = bt.rank(RB, { capital: 100e6, startIndex: 300, index: RI });
+    eq(rows.length, 50);
+    const ranked = rows.filter(function (r) { return r.rank != null; });
+    for (let i = 1; i < ranked.length; i++) {
+      if (ranked[i].metrics.totalReturn > ranked[i - 1].metrics.totalReturn) throw new Error('sai thứ tự lợi nhuận');
+      eq(ranked[i].rank, i + 1);
+    }
+    rows.slice(ranked.length).forEach(function (r) { eq(r.rank, null); });
+    bt.sortRank(rows, 'maxDrawdown');
+    const dd = rows.filter(function (r) { return r.rank != null; }).map(function (r) { return r.metrics.maxDrawdown; });
+    for (let i = 1; i < dd.length; i++) if (dd[i] < dd[i - 1]) throw new Error('sụt giảm phải tăng dần');
+    const one = bt.rank(RB, { capital: 100e6, startIndex: 300, ids: ['maCross', 'rsi'], params: { maCross: { fast: 5, slow: 20 } } });
+    eq(one.length, 2);
+    const direct = bt.run(RB, { strategy: 'maCross', params: { fast: 5, slow: 20, type: 'sma' }, capital: 100e6, startIndex: 300 });
+    const r = one.find(function (x) { return x.id === 'maCross'; });
+    eq(r.metrics.finalValue, bt.metrics(direct.equity, direct.trades).finalValue, 'dùng tham số truyền vào');
+  });
+
   test('Cổ phiếu: buyCost giữ nguyên (deposit = giá trị)', function () {
     const b = bt.buyCost(25, 100);
     eq(b.deposit, b.value);

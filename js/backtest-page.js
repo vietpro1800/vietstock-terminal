@@ -22,6 +22,17 @@ VST.auth.guard().then(function (ctx) {
   };
   let charts = null;
 
+  // Bảng xếp hạng 50 chiến lược.
+  const RANK_COLS = [
+    { key: 'totalReturn', label: 'Tổng LN', fmt: (m) => signedPct(m.totalReturn) },
+    { key: 'cagr', label: 'CAGR', fmt: (m) => signedPct(m.cagr) },
+    { key: 'maxDrawdown', label: 'Sụt giảm tối đa', fmt: (m) => (m.maxDrawdown == null ? '—' : '−' + VST.fmtPct(m.maxDrawdown * 100) + '%') },
+    { key: 'sharpe', label: 'Sharpe', fmt: (m) => (m.sharpe == null ? '—' : VST.fmtPct(m.sharpe)) },
+    { key: 'winRate', label: 'Tỷ lệ thắng', fmt: (m) => (m.winRate == null ? '—' : VST.fmtPct(m.winRate * 100) + '%') },
+    { key: 'profitFactor', label: 'Profit factor', fmt: (m) => (m.profitFactor == null ? '—' : isFinite(m.profitFactor) ? VST.fmtPct(m.profitFactor) : '∞') },
+  ];
+  const rankState = { rows: null, hold: null, s: null, by: prefs.rankBy || 'totalReturn', group: '' };
+
   VST.auth.mountUserBar($('user-bar'), ctx.profile, 'backtest');
   buildForm();
 
@@ -47,8 +58,7 @@ VST.auth.guard().then(function (ctx) {
     renderPeriod();
 
     const sel = $('bt-strategy');
-    sel.innerHTML = Object.keys(bt.STRATEGIES).map((id) =>
-      '<option value="' + id + '">' + esc(bt.STRATEGIES[id].name) + '</option>').join('');
+    sel.innerHTML = bt.selectOptions(esc);
     sel.value = bt.STRATEGIES[prefs.strategy] ? prefs.strategy : 'maCross';
     sel.addEventListener('change', function () { renderParams(); });
     renderParams();
@@ -74,6 +84,7 @@ VST.auth.guard().then(function (ctx) {
       e.preventDefault();
       runBacktest();
     });
+    buildRank();
     $('notice-close').addEventListener('click', hideNotice);
   }
 
@@ -185,25 +196,13 @@ VST.auth.guard().then(function (ctx) {
     btn.textContent = 'Đang tải dữ liệu…';
 
     try {
-      // Tải thêm dữ liệu trước ngày bắt đầu để chỉ báo có giá trị ngay từ phiên đầu.
-      const warmDays = Math.max(cfg.backtest.warmupDays, Math.ceil(s.lookback * 1.5) + 30);
-      const [stockRes, indexRes] = await Promise.allSettled([
-        source.getHistoryRange(s.symbol, s.start - warmDays * DAY, s.end),
-        source.getHistoryRange(cfg.backtest.indexSymbol, s.start - 10 * DAY, s.end),
-      ]);
-      if (stockRes.status === 'rejected') throw stockRes.reason;
-      const bars = stockRes.value;
-      const indexBars = indexRes.status === 'fulfilled' ? indexRes.value : null;
-
+      const data = await loadData(s, s.lookback);
+      const bars = data.bars, indexBars = data.indexBars, indexRes = data.indexRes, startIndex = data.startIndex;
       btn.textContent = 'Đang tính toán…';
-      const startIndex = bars.findIndex((b) => b.time >= s.start);
-      if (startIndex < 0 || startIndex >= bars.length - 1) {
-        throw new bt.BacktestError('Không có đủ phiên giao dịch của mã ' + s.symbol + ' trong khoảng thời gian đã chọn.');
-      }
 
       const res = bt.run(bars, {
         strategy: s.strategy, params: s.params, capital: s.capital, costs: s.costs, direction: s.direction,
-        startIndex: startIndex, stopLoss: s.sl / 100, takeProfit: s.tp / 100,
+        startIndex: startIndex, stopLoss: s.sl / 100, takeProfit: s.tp / 100, index: indexBars,
       });
       const hold = bt.buyAndHold(bars, startIndex, s.capital, s.costs);
       const index = indexBars ? bt.benchmark(indexBars, res.equity.map((e) => e.time), s.capital) : null;
@@ -243,6 +242,152 @@ VST.auth.guard().then(function (ctx) {
       btn.disabled = false;
       btn.textContent = 'Chạy backtest';
     }
+  }
+
+  // Tải nến của mã + VN-Index (cùng độ dài, để chiến lược so với thị trường có đủ lịch sử).
+  // lookback: số phiên chỉ báo cần trước ngày bắt đầu.
+  async function loadData(s, lookback) {
+    const warmDays = Math.max(cfg.backtest.warmupDays, Math.ceil(lookback * 1.5) + 30);
+    const [stockRes, indexRes] = await Promise.allSettled([
+      source.getHistoryRange(s.symbol, s.start - warmDays * DAY, s.end),
+      source.getHistoryRange(cfg.backtest.indexSymbol, s.start - warmDays * DAY, s.end),
+    ]);
+    if (stockRes.status === 'rejected') throw stockRes.reason;
+    const bars = stockRes.value;
+    const startIndex = bars.findIndex((b) => b.time >= s.start);
+    if (startIndex < 0 || startIndex >= bars.length - 1) {
+      throw new bt.BacktestError('Không có đủ phiên giao dịch của mã ' + s.symbol + ' trong khoảng thời gian đã chọn.');
+    }
+    return { bars: bars, indexBars: indexRes.status === 'fulfilled' ? indexRes.value : null, indexRes: indexRes, startIndex: startIndex };
+  }
+
+  // ---------- Xếp hạng 50 chiến lược ----------
+
+
+  function buildRank() {
+    $('bt-rank-by').innerHTML = Object.keys(bt.RANK_KEYS).map((k) =>
+      '<option value="' + k + '">' + esc(bt.RANK_KEYS[k].label) + '</option>').join('');
+    $('bt-rank-by').value = bt.RANK_KEYS[rankState.by] ? rankState.by : 'totalReturn';
+    $('bt-rank-group').innerHTML = '<option value="">Tất cả (50)</option>' + bt.GROUPS.map((g) =>
+      '<option value="' + g.id + '">' + esc(g.name) + '</option>').join('');
+    $('bt-rank-by').addEventListener('change', function () { setRankBy(this.value); });
+    $('bt-rank-group').addEventListener('change', function () { rankState.group = this.value; renderRank(); });
+    $('bt-rank-head').addEventListener('click', function (e) {
+      const th = e.target.closest('th[data-sort]');
+      if (th) setRankBy(th.dataset.sort);
+    });
+    $('bt-rank-body').addEventListener('click', function (e) {
+      const b = e.target.closest('button[data-strategy]');
+      if (!b) return;
+      $('bt-strategy').value = b.dataset.strategy;
+      renderParams();
+      runBacktest().then(function () {
+        if (!$('bt-result').hidden) $('bt-result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    });
+    $('bt-rank-run').addEventListener('click', runRank);
+  }
+
+  function setRankBy(by) {
+    rankState.by = by;
+    $('bt-rank-by').value = by;
+    try {
+      const p = loadPrefs();
+      p.rankBy = by;
+      localStorage.setItem(STORE_KEY, JSON.stringify(p));
+    } catch (e) { /* bỏ qua: không lưu được thiết lập */ }
+    if (rankState.rows) { bt.sortRank(rankState.rows, by); renderRank(); }
+  }
+
+  async function runRank() {
+    if (state.running) return;
+    let s;
+    try {
+      s = readForm();
+    } catch (err) {
+      showNotice(err.message);
+      return;
+    }
+    hideNotice();
+    savePrefs(s);
+    state.running = true;
+    const btn = $('bt-rank-run');
+    btn.disabled = true;
+    $('bt-run').disabled = true;
+    btn.textContent = 'Đang tải dữ liệu…';
+    try {
+      // Tham số từng chiến lược: lần chạy gần nhất của người dùng (nếu hợp lệ), không thì mặc định.
+      const params = {};
+      let look = 0;
+      Object.keys(bt.STRATEGIES).forEach(function (id) {
+        const st = bt.STRATEGIES[id];
+        const p = Object.assign(bt.defaultParams(id), state.params[id] || {});
+        params[id] = st.validate && st.validate(p) ? bt.defaultParams(id) : p;
+        look = Math.max(look, st.lookback(params[id]));
+      });
+      const data = await loadData(s, look);
+      btn.textContent = 'Đang tính 50 chiến lược…';
+      await new Promise((r) => setTimeout(r, 30)); // cho trình duyệt vẽ lại chữ trên nút
+      const rows = bt.rank(data.bars, {
+        capital: s.capital, costs: s.costs, direction: s.direction, startIndex: data.startIndex,
+        stopLoss: s.sl / 100, takeProfit: s.tp / 100, index: data.indexBars, params: params, by: rankState.by,
+      });
+      const hold = bt.buyAndHold(data.bars, data.startIndex, s.capital, s.costs);
+      rankState.rows = rows;
+      rankState.hold = bt.metrics(hold.equity, null);
+      rankState.s = s;
+      rankState.noIndex = !data.indexBars;
+      rankState.sessions = data.bars.length - data.startIndex;
+      rankState.from = data.bars[data.startIndex].time;
+      rankState.to = data.bars[data.bars.length - 1].time;
+      $('bt-rank').hidden = false;
+      renderRank();
+      $('bt-rank').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (err) {
+      showNotice(messageOf(err));
+    } finally {
+      state.running = false;
+      btn.disabled = false;
+      $('bt-run').disabled = false;
+      btn.textContent = 'Xếp hạng cả 50 chiến lược';
+    }
+  }
+
+  function renderRank() {
+    const st = rankState, s = st.s;
+    if (!st.rows) return;
+    $('bt-rank-title').textContent = 'Xếp hạng chiến lược · ' + s.symbol +
+      (s.derivative && s.direction !== 'long' ? ' · ' + bt.DIRECTION_LABELS[s.direction] : '');
+    $('bt-rank-range').textContent = VST.fmtDate(st.from) + ' – ' + VST.fmtDate(st.to) + ' · ' + st.sessions + ' phiên';
+    const key = st.by;
+    $('bt-rank-head').innerHTML = '<tr><th class="num">Hạng</th><th>Chiến lược</th>' + RANK_COLS.map((c) =>
+      '<th class="num' + (c.key === key ? ' bt-sorted' : '') + '" data-sort="' + c.key + '" title="Xếp theo ' + esc(bt.RANK_KEYS[c.key].label) + '">' +
+      esc(c.label) + (c.key === key ? (bt.RANK_KEYS[c.key].better === 'high' ? ' ↓' : ' ↑') : '') + '</th>').join('') +
+      '<th class="num">Số GD</th></tr>';
+    const rows = st.rows.filter((r) => !st.group || r.group === st.group);
+    const ranked = st.rows.filter((r) => r.rank != null);
+    const hold = st.hold.totalReturn;
+    const beat = ranked.filter((r) => r.metrics.totalReturn > hold).length;
+    const best = ranked[0];
+    $('bt-rank-sum').innerHTML = (best ? 'Đứng đầu theo ' + esc(bt.RANK_KEYS[key].label.toLowerCase()) + ': <b>' + best.no + '. ' + esc(best.name) +
+      '</b>. ' : 'Không chiến lược nào có giao dịch trong khoảng này. ') +
+      'Mua và giữ: <b class="' + (hold >= 0 ? 'up' : 'down') + '">' + signedPct(hold) + '</b> — ' + beat + '/' + ranked.length +
+      ' chiến lược có tổng lợi nhuận cao hơn.' +
+      (st.noIndex ? ' <span class="dim">Không tải được VN-Index nên chiến lược 46, 47 không có tín hiệu.</span>' : '');
+    $('bt-rank-body').innerHTML = rows.map(function (r) {
+      const m = r.metrics;
+      const cls = (v) => (v == null ? '' : v > 0 ? 'up' : v < 0 ? 'down' : 'ref');
+      const name = '<button type="button" class="bt-rank-name" data-strategy="' + r.id + '">' + r.no + '. ' + esc(r.name) + '</button>';
+      if (r.error || !m) {
+        return '<tr class="dim"><td class="num">—</td><td>' + name + '</td><td colspan="' + (RANK_COLS.length + 1) + '">' + esc(r.error || '') + '</td></tr>';
+      }
+      const none = r.rank == null;
+      return '<tr' + (none ? ' class="dim"' : r.rank <= 3 ? ' class="bt-top"' : '') + '><td class="num">' + (none ? '—' : r.rank) + '</td>' +
+        '<td>' + name + '</td>' +
+        (none ? '<td colspan="' + RANK_COLS.length + '">Không có giao dịch</td>'
+          : RANK_COLS.map((c) => '<td class="num ' + (c.key === 'totalReturn' || c.key === 'cagr' ? cls(m[c.key]) : '') + '">' + c.fmt(m) + '</td>').join('')) +
+        '<td class="num">' + r.closed + (r.open ? '+1' : '') + '</td></tr>';
+    }).join('');
   }
 
   // ---------- Hiển thị ----------
@@ -324,6 +469,7 @@ VST.auth.guard().then(function (ctx) {
   // ---------- Tiện ích ----------
 
   function signedPct(v, plain) {
+    if (v == null || isNaN(v)) return '—';
     const s = (v > 0 ? '+' : v < 0 ? '−' : '') + VST.fmtPct(Math.abs(v) * 100) + '%';
     if (plain) return s;
     return '<span class="' + (v > 0 ? 'up' : v < 0 ? 'down' : 'ref') + '">' + s + '</span>';
@@ -364,7 +510,7 @@ VST.auth.guard().then(function (ctx) {
         symbol: s.symbol, capital: s.capital, period: state.period,
         from: $('bt-from').value, to: $('bt-to').value,
         strategy: s.strategy, params: state.params,
-        sl: s.sl || '', tp: s.tp || '', costs: s.costsPct, direction: $('bt-direction').value,
+        sl: s.sl || '', tp: s.tp || '', costs: s.costsPct, direction: $('bt-direction').value, rankBy: rankState.by,
       }));
     } catch (e) { /* bỏ qua: chế độ ẩn danh hoặc bị chặn lưu trữ */ }
   }

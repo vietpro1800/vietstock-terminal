@@ -103,7 +103,8 @@ VST.auth.guard().then(function (ctx) {
       const startT = paper.dateToTime(c.start);
       const warm = Math.max(cfg.backtest.warmupDays, Math.ceil(paper.lookback(c) * 1.5) + 30);
       const jobs = c.symbols.map((s) => barsFor(s, startT - warm * DAY, force));
-      jobs.push(barsFor(cfg.backtest.indexSymbol, startT - 10 * DAY, force));
+      // VN-Index: so sánh hiệu suất và cho chiến lược cần chỉ số (tải cùng độ dài lịch sử).
+      jobs.push(barsFor(cfg.backtest.indexSymbol, startT - warm * DAY, force));
       const res = await Promise.allSettled(jobs);
       const bars = {};
       c.symbols.forEach(function (s, i) {
@@ -400,8 +401,7 @@ VST.auth.guard().then(function (ctx) {
   // ---------- Form tạo / sửa ----------
 
   function buildForm() {
-    $('pp-f-strategy').innerHTML = Object.keys(bt.STRATEGIES).map((id) =>
-      '<option value="' + id + '">' + esc(bt.STRATEGIES[id].name) + '</option>').join('');
+    $('pp-f-strategy').innerHTML = bt.selectOptions(esc);
     $('pp-f-strategy').addEventListener('change', function () { renderParams(this.value, null); });
     $('pp-f-capital').addEventListener('input', capitalHint);
     $('pp-f-direction').innerHTML = bt.DIRECTIONS.map((d) =>

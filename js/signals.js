@@ -6,8 +6,9 @@
   const VST = root.VST = root.VST || {};
   const bt = VST.backtest;
 
-  // strategies: [{ id, params }]. Trả về [{ strategy, side: 'buy'|'sell', index, time, price }], mới nhất trước.
-  function find(bars, strategies, window) {
+  // strategies: [{ id, params }]. ctx: { index: nến VN-Index } cho chiến lược cần chỉ số (needsIndex).
+  // Trả về [{ strategy, side: 'buy'|'sell', index, time, price }], mới nhất trước.
+  function find(bars, strategies, window, ctx) {
     const out = [];
     if (!bars || bars.length < 2) return out;
     const from = Math.max(1, bars.length - window);
@@ -16,7 +17,7 @@
       if (!st) return;
       const params = Object.assign(bt.defaultParams(s.id), s.params || {});
       if (st.validate && st.validate(params)) return;
-      const sig = st.signals(bars, params);
+      const sig = st.signals(bars, params, ctx || {});
       [['buy', sig.entry], ['sell', sig.exit]].forEach(function (pair) {
         const arr = pair[1];
         for (let i = from; i < bars.length; i++) {
