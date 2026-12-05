@@ -918,7 +918,7 @@ window.VST = window.VST || {};
         pr.rows.map(prow).concat([[{ html: '<b>Trung vị nhóm</b>' }, num(''), num('<b>' + xx(peer.pe) + '</b>'), num('<b>' + xx(peer.pb, 2) + '</b>')]
           .concat(v.kind === 'bank' ? [] : [num('<b>' + xx(v.ev && v.ev.mult) + '</b>')]).concat([num(''), num(''), num('')])]), 'rp-peers') +
         '<p class="rp-src">' + (pr.total > pr.rows.length - 1 ? 'Hiển thị ' + (pr.rows.length - 1) + '/' + pr.total + ' mã có vốn hóa lớn nhất của nhóm; trung vị tính trên cả nhóm. ' : '') +
-        'ROE, ' + pr.cols.m2 + ', ' + pr.cols.g + ' là bình quân các kỳ trong file (như cột điểm Power Rank).</p>';
+        'ROE, ' + pr.cols.m2 + ', ' + pr.cols.g + ' là bình quân các kỳ trong file.</p>';
     }
     const left = [], right = [];
     if (by.ri) {
@@ -1117,14 +1117,14 @@ window.VST = window.VST || {};
       if (t === 'x') return num(fmt(x, 2));
       return num(fmt(x, 0));
     };
-    let h = H2('Tóm tắt tài chính') + '<p>Số liệu báo cáo tài chính hợp nhất từ file FiinPro đã nạp' + (f.cols.some((c) => c.p === 'L') ? '; cột TTM là 12 tháng gần nhất (tăng trưởng so với 12 tháng liền trước)' : '') +
+    let h = H2('Tóm tắt tài chính') + '<p>Số liệu báo cáo tài chính hợp nhất' + (f.cols.some((c) => c.p === 'L') ? '; cột TTM là 12 tháng gần nhất (tăng trưởng so với 12 tháng liền trước)' : '') +
       '. Đơn vị tỷ đồng, số âm trong ngoặc.</p>';
     h += '<table class="rp-table rp-fin"><thead><tr><th>Chỉ tiêu</th>' + f.cols.map((c) => '<th>' + esc(c.label) + '</th>').join('') + '</tr></thead><tbody>' +
       f.sections.map(function (sec) {
         return '<tr class="rp-fin-sec"><td colspan="' + (f.cols.length + 1) + '">' + esc(sec.title) + '</td></tr>' +
           sec.rows.map((rw) => '<tr><td>' + esc(rw.label) + '</td>' + rw.v.map((x) => { const c = cell(x, rw.f); return '<td class="' + c.cls + '">' + c.html + '</td>'; }).join('') + '</tr>').join('');
       }).join('') + '</tbody></table>';
-    h += '<p class="rp-src">EPS, BVPS, cổ tức/cp tính theo số cổ phiếu hiện tại và phần cổ đông công ty mẹ; ROE theo VCSH công ty mẹ bình quân, ROA theo tổng tài sản bình quân. Nguồn: FiinPro (người dùng nạp).</p>';
+    h += '<p class="rp-src">EPS, BVPS, cổ tức/cp tính theo số cổ phiếu hiện tại và phần cổ đông công ty mẹ; ROE theo VCSH công ty mẹ bình quân, ROA theo tổng tài sản bình quân.</p>';
     return h;
   }
 
@@ -1397,7 +1397,7 @@ window.VST = window.VST || {};
       const f = r.foreign;
       flow.push('<b>Khối ngoại ' + f.n + ' phiên:</b> ' + (f.sum >= 0 ? 'mua ròng ' : 'bán ròng ') + fmt(Math.abs(f.sum) / 1e9, 1) + ' tỷ đồng (' + f.buys + ' phiên mua ròng); 3 phiên gần nhất ' +
         (f.last3 >= 0 ? 'mua ròng ' : 'bán ròng ') + fmt(Math.abs(f.last3) / 1e9, 1) + ' tỷ' + (f.stale ? ' (số liệu chưa cập nhật tới phiên gần nhất)' : '') + '.');
-      fside = H2('Giao dịch NĐTNN (tỷ đồng)') + foreignSvg(f) + '<p class="rp-src">Từ ' + dateOf(f.from) + ' đến ' + dateOf(f.to, true) + (f.source ? ' · Nguồn: ' + esc(f.source) : '') + '</p>';
+      fside = H2('Giao dịch NĐTNN (tỷ đồng)') + foreignSvg(f) + '<p class="rp-src">Từ ' + dateOf(f.from) + ' đến ' + dateOf(f.to, true) + '</p>';
     } else {
       flow.push('<span class="rp-muted"><b>Khối ngoại:</b> chưa có dữ liệu.</span>');
       fside = H2('Giao dịch NĐTNN') + '<p class="rp-muted">Chưa có dữ liệu khối ngoại.</p>';
