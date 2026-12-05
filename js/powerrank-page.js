@@ -157,6 +157,8 @@ VST.auth.guard().then(function (ctx) {
     $('pr-val-body').addEventListener('click', function (e) {
       if (!state.selected) return;
       if (e.target.closest('[data-action="dcf-apply"]')) { applyDcfInputs(); return; }
+      if (e.target.closest('[data-action="xls-export"]')) { exportAssumptions(); return; }
+      if (e.target.closest('[data-action="xls-import"]')) { $('pr-val-xls').value = ''; $('pr-val-xls').click(); return; }
       const rb = e.target.closest('[data-action="dcf-reset"]');
       if (!rb) return;
       const o = dcfOverrides[state.selected] || {};
@@ -165,6 +167,7 @@ VST.auth.guard().then(function (ctx) {
       saveDcfOverrides();
       renderValuation();
     });
+    $('pr-val-xls').addEventListener('change', function (e) { if (e.target.files[0]) importAssumptions(e.target.files[0]); });
     $('pr-val-reset').addEventListener('click', function () {
       ['rf', 'mrp', 'g'].forEach(function (k) { state.valAssume[k] = cfg.valuation[k]; });
       savePrefs();
@@ -759,7 +762,7 @@ VST.auth.guard().then(function (ctx) {
     $('pr-val-body').innerHTML = head +
       '<div class="table-scroll"><table class="board pr-vtable"><thead><tr><th>Phương pháp</th><th class="num">Giá trị</th><th class="num">Tỷ trọng</th>' +
         '<th class="pr-vbasis">Cách tính</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
-      dcfHtml(v) + ddmHtml(v) +
+      dcfHtml(v) + ddmHtml(v) + xlsHtml() +
       '<div class="pr-rbody">' + v.paragraphs.map((p) => '<p>' + esc(p) + '</p>').join('') + '</div>' +
       '<p class="form-hint">Beta ' + (pending ? 'đang tính…' : v.betaInfo ? fmtNum(v.beta, 2) + ' (gốc ' + fmtNum(v.betaInfo.raw, 2) + ', ' + v.betaInfo.n + ' phiên so với VN-Index)' : 'không tính được, tạm lấy 1') +
         ' · chi phí vốn chủ r = ' + fmtNum(v.r * 100, 1) + '%' + (v.r > v.rCapm ? ' (mức sàn; theo CAPM ' + fmtNum(v.rCapm * 100, 1) + '%)' : '') + '. Giá trị tính bằng nghìn đồng/cp.</p>';
@@ -826,6 +829,86 @@ VST.auth.guard().then(function (ctx) {
         (bank ? '' : '; WACC ' + pc(d.wacc) + ', chi phí nợ ' + pc(d.kd) + ', tỷ trọng nợ ' + pc(d.wD, 0) + ', giá trị cuối kỳ chiếm ' + pc(d.tvShare, 0) + ' EV') + '.</p>';
     }
     return h + '</details>';
+  }
+
+  // ---- Xuất / nhập file Excel giả định dự phóng (định dạng: VST.valuation.assumptionSheet) ----
+  let xlsMsg = null; // { ok, text } — thông báo lần nhập/xuất gần nhất, hiện dưới 2 nút
+  function xlsHtml() {
+    const n = Object.keys(dcfOverrides).length;
+    return '<div class="pr-dcf-act pr-xls"><button type="button" class="btn" data-action="xls-export">Xuất Excel giả định</button>' +
+      '<button type="button" class="btn" data-action="xls-import">Nhập Excel giả định</button></div>' +
+      (xlsMsg ? '<p class="form-hint ' + (xlsMsg.ok ? 'up' : 'down') + '">' + esc(xlsMsg.text) + '</p>' : '') +
+      '<p class="form-hint">File gồm mã đang xem (kèm cột số tự động để tham khảo)' + (n ? ' và ' + n + ' mã đã có giả định nhập tay' : '') +
+      '. Sửa cột "Năm 1…5" / "Giá trị" theo %, để trống = dùng số tự động, rồi nhập lại; một file chứa được nhiều mã.</p>';
+  }
+  function kindOf(sym) {
+    if (sym === state.selected) return state.kind;
+    return state.data.bank && state.data.bank.companies.some((c) => c.symbol === sym) ? 'bank' : 'corp';
+  }
+  // Số tự động + tên năm của mã đang xem (để điền cột tham khảo).
+  function autoOf(v) {
+    const au = {};
+    let names = null;
+    [state.kind === 'bank' ? v.fcfe : v.dcf, v.ddm].forEach(function (d) {
+      const ins = d && d.inputs;
+      if (!ins) return;
+      ins.rows.forEach((r) => { au[r.key] = r.auto; });
+      ins.scalars.forEach((x) => { au[x.key] = x.auto; });
+    });
+    const d = state.kind === 'bank' ? v.fcfe : v.dcf;
+    if (d) {
+      const fy = state.kind === 'bank' ? (/^\d{4}$/.test(String(d.base)) ? Number(d.base) : 0) : (!d.baseEnd || d.baseEnd.q === 4 ? Math.floor(d.baseYear || 0) : 0);
+      if (fy) names = [1, 2, 3, 4, 5].map((t) => (fy + t) + 'F');
+    }
+    return { auto: au, names: names };
+  }
+  async function exportAssumptions() {
+    const v = currentValuation();
+    if (!v) return;
+    try {
+      await loadXlsx();
+      const a = autoOf(v);
+      const syms = [v.symbol].concat(Object.keys(dcfOverrides).filter((x) => x !== v.symbol).sort());
+      const rows = VST.valuation.assumptionSheet(syms.map((sym) => ({ symbol: sym, kind: kindOf(sym), overrides: dcfOverrides[sym] || {},
+        auto: sym === v.symbol ? a.auto : null, yearNames: sym === v.symbol ? a.names : null })));
+      const X = window.XLSX, wb = X.utils.book_new();
+      const ws = X.utils.aoa_to_sheet(rows);
+      ws['!cols'] = [6, 6, 36].concat(new Array(12).fill(11)).map((w) => ({ wch: w }));
+      X.utils.book_append_sheet(wb, ws, 'GiaDinh');
+      const guide = X.utils.aoa_to_sheet([['Giả định dự phóng định giá — ThảoChi Stock'], [],
+        ['Số tính theo %: 15 = 15%. Ô "Năm 1…5" (giả định theo năm) hoặc "Giá trị" (một số) để trống = dùng số tự động.'],
+        ['Cột "Tự động …" chỉ để tham khảo (số web tự tính lúc xuất), khi nhập bị bỏ qua.'],
+        ['Một file chứa được nhiều mã; mỗi mã trong file sẽ thay toàn bộ giả định nhập tay đang lưu của mã đó.'],
+        ['Không sửa cột "Mã" và "Khóa". Khóa: ' + Object.keys(VST.valuation.INPUT_LABELS).map((k) => k + ' = ' + VST.valuation.INPUT_LABELS[k]).join('; ') + '.']]);
+      guide['!cols'] = [{ wch: 120 }];
+      X.utils.book_append_sheet(wb, guide, 'HuongDan');
+      X.writeFile(wb, 'GiaDinh_' + v.symbol + '_' + fileDate(Date.now() / 1000) + '.xlsx');
+      xlsMsg = { ok: true, text: 'Đã xuất ' + syms.length + ' mã: ' + syms.join(', ') + '.' };
+    } catch (err) {
+      xlsMsg = { ok: false, text: (err && err.message) || 'Không xuất được file Excel.' };
+    }
+    renderValuation();
+  }
+  async function importAssumptions(file) {
+    try {
+      await loadXlsx();
+      const buf = await file.arrayBuffer();
+      const wb = window.XLSX.read(buf, { type: 'array' });
+      const name = wb.SheetNames.indexOf('GiaDinh') >= 0 ? 'GiaDinh' : wb.SheetNames[0];
+      // raw: false → ô định dạng % của Excel ra chữ "15%" (đọc đúng), số thường ra "15".
+      const rows = window.XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: false, defval: null, blankrows: false });
+      const res = VST.valuation.parseAssumptionSheet(rows, DCF_LIM);
+      res.symbols.forEach(function (sym) {
+        if (Object.keys(res.data[sym]).length) dcfOverrides[sym] = res.data[sym]; else delete dcfOverrides[sym];
+      });
+      if (res.symbols.length) saveDcfOverrides();
+      const err = res.errors.length ? ' Lỗi: ' + res.errors.slice(0, 3).join(' ') + (res.errors.length > 3 ? ' (còn ' + (res.errors.length - 3) + ' lỗi)' : '') : '';
+      xlsMsg = { ok: res.symbols.length > 0 && !res.errors.length,
+        text: (res.symbols.length ? 'Đã nhập giả định ' + res.symbols.length + ' mã: ' + res.symbols.join(', ') + '.' : 'Không nhập được mã nào.') + err };
+    } catch (err) {
+      xlsMsg = { ok: false, text: 'Không đọc được file Excel. Hãy dùng file xuất từ nút "Xuất Excel giả định".' };
+    }
+    renderValuation();
   }
 
   function actHtml(scope, has) {

@@ -849,5 +849,91 @@ window.VST = window.VST || {};
     return (edits || []).map((e) => INPUT_LABELS[e.key] + (e.years ? ' (' + (e.years.length === 5 ? 'cả 5 năm' : e.years.map(yl).join(', ')) + ')' : '')).join('; ');
   }
 
-  VST.valuation = { analyze: analyze, beta: beta, INPUT_LABELS: INPUT_LABELS, describeEdits: describeEdits, _: { median: median, peers: peers, history: history, dcf: dcf, bankFcfe: bankFcfe, ddm: ddm, quality: quality, evTable: evTable } };
+  // ---- File Excel giả định dự phóng (nút Xuất/Nhập Excel trên khung "Định giá cơ bản") ----
+  // Một trang tính, dòng 1 là tiêu đề: Mã | Khóa | Chỉ tiêu (%) | Năm 1 … Năm 5 | Giá trị | Tự động N1 … N5 | Tự động giá trị.
+  // Số tính bằng % (15 = 15%; ô định dạng % của Excel cũng đọc được). Ô "Năm/Giá trị" để trống = dùng số tự động.
+  // Cột "Tự động" chỉ để tham khảo, khi nhập bỏ qua. Khóa: xem ASSUME_KEYS (doanh nghiệp, ngân hàng, cổ tức).
+  const ASSUME_KEYS = {
+    corp: { years: ['yg', 'ym', 'ydep', 'ycap', 'ynwc'], scalars: ['gL', 'tax', 'wacc', 'ke'] },
+    bank: { years: ['yroe', 'yga'], scalars: ['gL', 'ke'] },
+    ddm: { years: ['dg', 'dp'], scalars: ['dgL', 'dr'] },
+  };
+  const SHEET_HEAD = ['Mã', 'Khóa', 'Chỉ tiêu (%)', 'Năm 1', 'Năm 2', 'Năm 3', 'Năm 4', 'Năm 5', 'Giá trị',
+    'Tự động N1', 'Tự động N2', 'Tự động N3', 'Tự động N4', 'Tự động N5', 'Tự động giá trị'];
+  const pct2 = (x) => (x == null || !isFinite(x) ? null : Math.round(x * 1e4) / 100); // 0,1534 → 15,34
+  // entries: [{ symbol, kind: 'corp'|'bank', overrides, auto: { khóa: [5 số] | số } (tùy chọn), yearNames: ['2026F', …] (tùy chọn) }]
+  function assumptionSheet(entries) {
+    const out = [SHEET_HEAD.slice()];
+    (entries || []).forEach(function (e) {
+      const ov = e.overrides || {}, au = e.auto || {};
+      [ASSUME_KEYS[e.kind === 'bank' ? 'bank' : 'corp'], ASSUME_KEYS.ddm].forEach(function (grp) {
+        grp.years.forEach(function (k) {
+          const a = Array.isArray(ov[k]) ? ov[k] : [], b = Array.isArray(au[k]) ? au[k] : [];
+          out.push([e.symbol, k, INPUT_LABELS[k] + (e.yearNames ? ' (' + e.yearNames.join(', ') + ')' : '')]
+            .concat([0, 1, 2, 3, 4].map((i) => pct2(num1(a[i])))).concat([null]).concat([0, 1, 2, 3, 4].map((i) => pct2(num1(b[i])))).concat([null]));
+        });
+        grp.scalars.forEach(function (k) {
+          out.push([e.symbol, k, INPUT_LABELS[k], null, null, null, null, null, pct2(num1(ov[k])), null, null, null, null, null, pct2(num1(au[k]))]);
+        });
+      });
+    });
+    return out;
+  }
+  // Đọc ô: số (15 = 15%) hoặc chữ "15%", "15,5", "0,155" kèm %. Trả số thập phân hoặc null (trống / không đọc được = undefined).
+  function readPct(c) {
+    if (c == null || c === '') return null;
+    if (typeof c === 'number') return isFinite(c) ? c / 100 : undefined;
+    let t = String(c).trim().replace(/\s/g, '');
+    if (t === '' || t === '-' || t === '–') return null;
+    t = t.replace(/%$/, ''); // "15%" và "15" đều là 15%
+    if (t.indexOf(',') >= 0 && t.indexOf('.') < 0) t = t.replace(',', '.');
+    else t = t.replace(/,/g, '');
+    const x = Number(t);
+    return isFinite(x) && t !== '' ? x / 100 : undefined;
+  }
+  // rows: mảng các dòng (dòng đầu là tiêu đề). lim: { khóa: [min, max] } (số thập phân). Ô định dạng % của Excel
+  // (đọc raw ra 0,15) cần đổi sang chữ trước — trang đọc bằng sheet_to_json raw: false nên nhận "15%".
+  // Trả { data: { MÃ: overrides }, symbols: [...], errors: ['Dòng 5: …'] }; mã có mặt trong file mà mọi ô trống → overrides = {}.
+  function parseAssumptionSheet(rows, lim) {
+    const res = { data: {}, symbols: [], errors: [] };
+    if (!rows || !rows.length) { res.errors.push('File trống.'); return res; }
+    const norm = (x) => String(x == null ? '' : x).trim().toLowerCase().normalize('NFC');
+    let hi = rows.findIndex((r) => r && r.some((c) => norm(c) === 'khóa' || norm(c) === 'khoá'));
+    if (hi < 0) { res.errors.push('Không thấy dòng tiêu đề có cột "Khóa" (dùng file xuất từ nút "Xuất Excel").'); return res; }
+    const H = rows[hi].map(norm);
+    const col = (name) => H.indexOf(name);
+    const cSym = col('mã'), cKey = H.findIndex((x) => x === 'khóa' || x === 'khoá'), cVal = col('giá trị');
+    const cY = [1, 2, 3, 4, 5].map((t) => col('năm ' + t));
+    if (cSym < 0) { res.errors.push('Thiếu cột "Mã".'); return res; }
+    const known = {};
+    Object.keys(ASSUME_KEYS).forEach((g) => { ASSUME_KEYS[g].years.forEach((k) => { known[k] = 'y'; }); ASSUME_KEYS[g].scalars.forEach((k) => { known[k] = 's'; }); });
+    const clampK = (k, x) => (lim && lim[k] ? Math.min(lim[k][1], Math.max(lim[k][0], x)) : x);
+    for (let i = hi + 1; i < rows.length; i++) {
+      const r = rows[i] || [];
+      const sym = String(r[cSym] == null ? '' : r[cSym]).trim().toUpperCase();
+      const key = String(r[cKey] == null ? '' : r[cKey]).trim();
+      if (!sym && !key) continue;
+      if (!/^[A-Z0-9]{2,10}$/.test(sym)) { res.errors.push('Dòng ' + (i + 1) + ': mã "' + sym + '" không hợp lệ.'); continue; }
+      if (!known[key]) { res.errors.push('Dòng ' + (i + 1) + ': khóa "' + key + '" không có.'); continue; }
+      if (!res.data[sym]) { res.data[sym] = {}; res.symbols.push(sym); }
+      const o = res.data[sym];
+      const rd = (c, where) => {
+        if (c < 0) return null;
+        const x = readPct(r[c]);
+        if (x === undefined) { res.errors.push('Dòng ' + (i + 1) + ' (' + where + '): "' + r[c] + '" không phải số.'); return null; }
+        return x == null ? null : clampK(key, x);
+      };
+      if (known[key] === 'y') {
+        const a = cY.map((c, j) => rd(c, 'năm ' + (j + 1)));
+        if (a.some((x) => x != null)) o[key] = a;
+      } else {
+        const x = rd(cVal, 'giá trị');
+        if (x != null) o[key] = x;
+      }
+    }
+    if (!res.symbols.length && !res.errors.length) res.errors.push('File không có dòng giả định nào.');
+    return res;
+  }
+
+  VST.valuation = { analyze: analyze, beta: beta, INPUT_LABELS: INPUT_LABELS, describeEdits: describeEdits, ASSUME_KEYS: ASSUME_KEYS, assumptionSheet: assumptionSheet, parseAssumptionSheet: parseAssumptionSheet, _: { median: median, peers: peers, history: history, dcf: dcf, bankFcfe: bankFcfe, ddm: ddm, quality: quality, evTable: evTable } };
 })();
