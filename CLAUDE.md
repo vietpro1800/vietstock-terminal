@@ -195,7 +195,9 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   Luồng realtime SSI không có trường khối ngoại. Kiểm thử: `node tests/foreign.test.js`.
 - Phái sinh (`VST.config.derivatives`): hợp đồng tương lai VN30 dạng chuỗi liên tục `VN30F1M`, `VN30F2M` lấy nến từ cùng API
   VNDirect (giá theo điểm, không chia 1000). Phí/ký quỹ: `VST.backtest.costsFor(mã, cfg.derivatives)` (1 lô = 1 hợp đồng,
-  `unit` = 100.000 đ/điểm, `margin` tỷ lệ ký quỹ, phí cố định/hợp đồng, T+0; chỉ mô phỏng vị thế mua). Dùng ở Đồ thị kỹ thuật,
+  `unit` = 100.000 đ/điểm, `margin` tỷ lệ ký quỹ, phí cố định/hợp đồng, T+0, `shortable`). Bán khống: `bt.run(..., { direction })`
+  với `VST.backtest.DIRECTIONS` = `long` (chỉ mua) / `short` (tín hiệu bán mở short, tín hiệu mua đóng) / `both` (đảo vị thế theo
+  tín hiệu); cổ phiếu luôn `long`. Giao dịch có `side`, lệnh chờ có `open`/`close`; danh mục giả lập lưu `config.direction`. Dùng ở Đồ thị kỹ thuật,
   Backtest, Cảnh báo (phạm vi "Phái sinh"), Danh mục giả lập. Không có trong `VST.universe` (bảng giá, bản đồ nhiệt, RRG, Lọc
   theo ngành) và không có sổ lệnh/giá realtime SSI theo mã này.
 - Lỗi phải được đổi sang câu tiếng Việt dễ hiểu trước khi hiển thị (xem `DataError` trong `js/data.js`).

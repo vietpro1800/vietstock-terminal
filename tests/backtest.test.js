@@ -315,6 +315,50 @@
     eq(r.cash, 105789400);
   });
 
+  test('Phái sinh short: lãi khi giá giảm, đóng khi có tín hiệu mua', function () {
+    const c = bt.costsFor('VN30F1M', DERIV);
+    const bars = mkBars([[1500, 1500], [1500, 1490], [1480, 1470], [1470, 1470]]);
+    // Tín hiệu bán ở phiên 0 → mở short phiên 1; tín hiệu mua ở phiên 1 → mua lại phiên 2.
+    const r = bt.run(bars, { capital: 100e6, costs: c, direction: 'short', signals: { entry: flags(4, [1]), exit: flags(4, [0]) } });
+    eq(r.trades.length, 1);
+    const t = r.trades[0];
+    eq(t.side, 'short');
+    eq(t.shares, 3);
+    eq(t.exitIndex, 2);
+    // ký quỹ 90.000.000 + 3 × 20 điểm × 100.000 − phí đóng (44.400 + 60.000)
+    eq(t.proceeds, 90000000 + 6000000 - 104400);
+    eq(r.equity[1].value, 100e6 - 105000 + 3 * 10 * 100000, 'short lãi khi giá giảm');
+  });
+
+  test('Phái sinh short: cắt lỗ khi giá tăng; chế độ long bỏ qua tín hiệu bán', function () {
+    const c = bt.costsFor('VN30F1M', DERIV);
+    const bars = mkBars([[1500, 1500], [1500, 1600], [1610, 1620], [1620, 1620]]);
+    const r = bt.run(bars, { capital: 100e6, costs: c, direction: 'short', stopLoss: 0.05, signals: { entry: flags(4, []), exit: flags(4, [0]) } });
+    eq(r.trades[0].reason, 'stop');
+    eq(r.trades[0].exitIndex, 2);
+    if (!(r.trades[0].pnl < 0)) throw new Error('phải lỗ');
+    const l = bt.run(bars, { capital: 100e6, costs: c, direction: 'long', signals: { entry: flags(4, []), exit: flags(4, [0]) } });
+    eq(l.trades.length, 0);
+    const stock = bt.run(bars, { capital: 100e6, direction: 'short', signals: { entry: flags(4, []), exit: flags(4, [0]) } });
+    eq(stock.trades.length, 0, 'cổ phiếu không được bán khống');
+  });
+
+  test('Phái sinh 2 chiều: đảo vị thế long → short theo tín hiệu, lệnh chờ đúng hướng', function () {
+    const c = bt.costsFor('VN30F1M', DERIV);
+    const bars = mkBars([[1500, 1500], [1500, 1510], [1510, 1500], [1500, 1490], [1490, 1490]]);
+    const r = bt.run(bars, { capital: 100e6, costs: c, direction: 'both', signals: { entry: flags(5, [0]), exit: flags(5, [1]) } });
+    eq(r.trades.length, 2);
+    eq(r.trades[0].side, 'long');
+    eq(r.trades[0].exitIndex, 2);
+    eq(r.trades[1].side, 'short');
+    eq(r.trades[1].entryIndex, 2, 'mở short cùng phiên đóng long');
+    eq(r.trades[1].open, true);
+    const p = bt.run(bars, { capital: 100e6, costs: c, direction: 'both', signals: { entry: flags(5, [0, 4]), exit: flags(5, [1]) } }).pending;
+    eq(p.side, 'buy');
+    eq(p.close, 'short');
+    eq(p.open, 'long');
+  });
+
   test('Cổ phiếu: buyCost giữ nguyên (deposit = giá trị)', function () {
     const b = bt.buyCost(25, 100);
     eq(b.deposit, b.value);

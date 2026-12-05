@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0e1117">
   <title>Backtest · ThảoChi Stock</title>
-  <link rel="stylesheet" href="css/style.css?v=20270126">
+  <link rel="stylesheet" href="css/style.css?v=20270127">
 </head>
 <body>
   <header class="topbar">
@@ -74,6 +74,11 @@
         </label>
       </div>
 
+      <label id="bt-direction-field" class="form-field" hidden>
+        <span>Hướng giao dịch (phái sinh)</span>
+        <select id="bt-direction" class="input"></select>
+      </label>
+
       <details class="bt-costs">
         <summary>Phí giao dịch &amp; thuế</summary>
         <div class="form-row form-row-3">
@@ -123,8 +128,8 @@
           <table class="board bt-table">
             <thead>
               <tr>
-                <th>#</th><th>Ngày mua</th><th class="num">Giá mua</th><th>Ngày bán</th><th class="num">Giá bán</th>
-                <th id="bt-qty-head" class="num">SL CP</th><th class="num">Lãi/lỗ (đ)</th><th class="num">%</th><th class="num">Phiên</th><th>Lý do bán</th>
+                <th>#</th><th>Ngày mở</th><th class="num">Giá mở</th><th>Ngày đóng</th><th class="num">Giá đóng</th>
+                <th id="bt-qty-head" class="num">SL CP</th><th class="num">Lãi/lỗ (đ)</th><th class="num">%</th><th class="num">Phiên</th><th>Lý do đóng</th>
               </tr>
             </thead>
             <tbody id="bt-trades"></tbody>
@@ -141,13 +146,13 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
   <script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
-  <script src="js/config.js?v=20270126"></script>
-  <script src="js/auth.js?v=20270126"></script>
-  <script src="js/data.js?v=20270126"></script>
-  <script src="js/indicators.js?v=20270126"></script>
-  <script src="js/chart.js?v=20270126"></script>
-  <script src="js/backtest-chart.js?v=20270126"></script>
-  <script src="js/backtest.js?v=20270126"></script>
-  <script src="js/backtest-page.js?v=20270126"></script>
+  <script src="js/config.js?v=20270127"></script>
+  <script src="js/auth.js?v=20270127"></script>
+  <script src="js/data.js?v=20270127"></script>
+  <script src="js/indicators.js?v=20270127"></script>
+  <script src="js/chart.js?v=20270127"></script>
+  <script src="js/backtest-chart.js?v=20270127"></script>
+  <script src="js/backtest.js?v=20270127"></script>
+  <script src="js/backtest-page.js?v=20270127"></script>
 </body>
 </html>

@@ -96,6 +96,8 @@
       start: timeToDate(start),
       stopLoss: pct(raw.stopLoss, 'Cắt lỗ'),
       takeProfit: pct(raw.takeProfit, 'Chốt lời'),
+      // Hướng giao dịch cho mã phái sinh (cổ phiếu luôn chỉ mua). Cấu hình cũ không có → 'long'.
+      direction: bt.DIRECTIONS.indexOf(raw.direction) >= 0 ? raw.direction : 'long',
     };
   }
 
@@ -132,7 +134,7 @@
       const si = bars.findIndex((b) => b.time >= start);
       if (si < 0) { s.status = 'waiting'; return s; } // chưa có phiên nào kể từ ngày bắt đầu
       const res = bt.run(bars, {
-        strategy: cfg.strategy, params: cfg.params, capital: per, startIndex: si, costs: costs,
+        strategy: cfg.strategy, params: cfg.params, capital: per, startIndex: si, costs: costs, direction: cfg.direction,
         stopLoss: cfg.stopLoss / 100, takeProfit: cfg.takeProfit / 100,
       });
       s.cash = res.cash;
@@ -143,7 +145,7 @@
         const sellable = bars[t.entryIndex + costs.settleDays];
         s.position = {
           symbol: sym, shares: t.shares, entryPrice: t.entryPrice, entryTime: t.entryTime, cost: t.cost,
-          deposit: t.cost - t.buyFee, sellableTime: sellable ? sellable.time : null, lastPrice: last.close,
+          deposit: t.cost - t.buyFee, sellableTime: sellable ? sellable.time : null, lastPrice: last.close, side: t.side || 'long',
           derivative: s.derivative, costs: costs,
         };
       });
@@ -176,7 +178,7 @@
     const positions = sim.slices.filter((s) => s.position).map(function (s) {
       const p = s.position;
       const price = prices[s.symbol] > 0 ? prices[s.symbol] : p.lastPrice;
-      const value = Math.round(bt.markValue({ shares: p.shares, price: p.entryPrice, deposit: p.deposit }, price,
+      const value = Math.round(bt.markValue({ shares: p.shares, price: p.entryPrice, deposit: p.deposit, side: p.side === 'short' ? -1 : 1 }, price,
         p.costs || bt.DEFAULT_COSTS));
       return Object.assign({}, p, { price: price, value: value, pnl: value - p.cost, pnlPct: (value - p.cost) / p.cost });
     });

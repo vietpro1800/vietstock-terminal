@@ -245,6 +245,7 @@ VST.auth.guard().then(function (ctx) {
     const extra = [];
     if (c.stopLoss) extra.push('cắt lỗ ' + fmtNum(c.stopLoss, 0, 1) + '%');
     if (c.takeProfit) extra.push('chốt lời ' + fmtNum(c.takeProfit, 0, 1) + '%');
+    if (c.symbols.some(isDeriv)) extra.push('phái sinh: ' + bt.DIRECTION_LABELS[c.direction || 'long'].toLowerCase());
     return st.name + ' (' + params + ')' + (extra.length ? ', ' + extra.join(', ') : '') +
       ' · ' + c.symbols.join(', ') + ' · vốn ' + fmtMoney(c.capital) + ' · từ ' + fmtDate(paper.dateToTime(c.start));
   }
@@ -289,6 +290,13 @@ VST.auth.guard().then(function (ctx) {
   // Khối lượng: phái sinh ghi "HĐ" (hợp đồng).
   function fmtQty(sym, n) { return fmtNum(n, 0, 0) + (isDeriv(sym) ? ' HĐ' : ''); }
 
+  // Nhãn hướng vị thế cho mã phái sinh (Long / Short), cổ phiếu không ghi.
+  function sideTag(x) {
+    if (!isDeriv(x.symbol)) return '';
+    const short = x.side === 'short';
+    return ' <small class="' + (short ? 'down' : 'up') + '">' + (short ? 'Short' : 'Long') + '</small>';
+  }
+
   function renderPending(s, sim) {
     const intraday = sim.slices.some((x) => x.lastTime && isToday(x.lastTime)) && vnHour() < 15;
     if (!s.pendings.length) {
@@ -299,10 +307,17 @@ VST.auth.guard().then(function (ctx) {
     $('pp-pending').innerHTML = '<ul class="pp-pending">' + s.pendings.map(function (x) {
       const buy = x.side === 'buy';
       const what = buy ? 'MUA' : 'BÁN';
-      const note = buy ? (isDeriv(x.symbol) ? 'mở vị thế mua (long), ký quỹ bằng tiền mặt của mã, khớp ở giá mở cửa phiên tới'
-        : 'dùng toàn bộ tiền mặt của mã, khớp ở giá mở cửa phiên tới')
-        : x.waiting ? REASONS[x.reason] + ' — chờ cổ phiếu về tài khoản (T+2) mới bán được'
-          : REASONS[x.reason] + ' — khớp ở giá mở cửa phiên tới';
+      let note;
+      if (isDeriv(x.symbol)) {
+        const acts = [];
+        if (x.close) acts.push((x.close === 'short' ? 'đóng vị thế bán khống (mua lại)' : 'đóng vị thế mua') + ' — ' + REASONS[x.reason]);
+        if (x.open) acts.push(x.open === 'short' ? 'mở vị thế bán khống (short)' : 'mở vị thế mua (long)');
+        note = acts.join(', rồi ') + ', khớp ở giá mở cửa phiên tới';
+      } else {
+        note = buy ? 'dùng toàn bộ tiền mặt của mã, khớp ở giá mở cửa phiên tới'
+          : x.waiting ? REASONS[x.reason] + ' — chờ cổ phiếu về tài khoản (T+2) mới bán được'
+            : REASONS[x.reason] + ' — khớp ở giá mở cửa phiên tới';
+      }
       return '<li><b class="' + (buy ? 'up' : 'down') + '">' + what + ' ' + esc(x.symbol) + '</b> <span class="dim">' + esc(note) + '</span></li>';
     }).join('') + '</ul>' +
       (intraday ? '<p class="dim small">Tín hiệu đang tính theo giá trong phiên hôm nay, chỉ chắc chắn khi đóng cửa.</p>' : '');
@@ -314,9 +329,9 @@ VST.auth.guard().then(function (ctx) {
       return;
     }
     $('pp-positions').innerHTML = '<thead><tr><th>Mã</th><th class="num">KL</th><th class="num">Giá vốn</th><th class="num">Giá hiện tại</th>' +
-      '<th class="num">Giá trị</th><th class="num">Lãi/lỗ</th><th class="num">%</th><th>Ngày mua</th><th>Bán được từ</th></tr></thead><tbody>' +
+      '<th class="num">Giá trị</th><th class="num">Lãi/lỗ</th><th class="num">%</th><th>Ngày mở</th><th>Đóng được từ</th></tr></thead><tbody>' +
       s.positions.map(function (p) {
-        return '<tr><td class="sym"><a href="dashboard.html?symbol=' + encodeURIComponent(p.symbol) + '">' + esc(p.symbol) + '</a></td>' +
+        return '<tr><td class="sym"><a href="dashboard.html?symbol=' + encodeURIComponent(p.symbol) + '">' + esc(p.symbol) + '</a>' + sideTag(p) + '</td>' +
           '<td class="num">' + fmtQty(p.symbol, p.shares) + '</td>' +
           '<td class="num">' + fmtNum(p.entryPrice, 2, 2) + '</td>' +
           '<td class="num ' + cls(p.price - p.entryPrice) + '">' + fmtNum(p.price, 2, 2) + '</td>' +
@@ -333,10 +348,11 @@ VST.auth.guard().then(function (ctx) {
       $('pp-trades').innerHTML = '<tbody><tr><td class="dim">Chưa có giao dịch nào được đóng.</td></tr></tbody>';
       return;
     }
-    $('pp-trades').innerHTML = '<thead><tr><th>Mã</th><th>Ngày mua</th><th class="num">Giá mua</th><th>Ngày bán</th><th class="num">Giá bán</th>' +
-      '<th class="num">KL</th><th class="num">Lãi/lỗ</th><th class="num">%</th><th>Lý do bán</th></tr></thead><tbody>' +
+    // Vị thế short: "mở" là bán, "đóng" là mua lại.
+    $('pp-trades').innerHTML = '<thead><tr><th>Mã</th><th>Ngày mở</th><th class="num">Giá mở</th><th>Ngày đóng</th><th class="num">Giá đóng</th>' +
+      '<th class="num">KL</th><th class="num">Lãi/lỗ</th><th class="num">%</th><th>Lý do đóng</th></tr></thead><tbody>' +
       s.trades.map(function (t) {
-        return '<tr><td class="sym">' + esc(t.symbol) + '</td><td>' + fmtDate(t.entryTime) + '</td>' +
+        return '<tr><td class="sym">' + esc(t.symbol) + sideTag(t) + '</td><td>' + fmtDate(t.entryTime) + '</td>' +
           '<td class="num">' + fmtNum(t.entryPrice, 2, 2) + '</td><td>' + fmtDate(t.exitTime) + '</td>' +
           '<td class="num">' + fmtNum(t.exitPrice, 2, 2) + '</td><td class="num">' + fmtQty(t.symbol, t.shares) + '</td>' +
           '<td class="num ' + cls(t.pnl) + '">' + fmtSigned(t.pnl) + '</td>' +
@@ -388,6 +404,8 @@ VST.auth.guard().then(function (ctx) {
       '<option value="' + id + '">' + esc(bt.STRATEGIES[id].name) + '</option>').join('');
     $('pp-f-strategy').addEventListener('change', function () { renderParams(this.value, null); });
     $('pp-f-capital').addEventListener('input', capitalHint);
+    $('pp-f-direction').innerHTML = bt.DIRECTIONS.map((d) =>
+      '<option value="' + d + '">' + esc(bt.DIRECTION_LABELS[d]) + '</option>').join('');
     derivHint();
   }
 
@@ -421,6 +439,7 @@ VST.auth.guard().then(function (ctx) {
     $('pp-f-start').max = today;
     $('pp-f-sl').value = raw.stopLoss ? raw.stopLoss : '';
     $('pp-f-tp').value = raw.takeProfit ? raw.takeProfit : '';
+    $('pp-f-direction').value = bt.DIRECTIONS.indexOf(raw.direction) >= 0 ? raw.direction : 'long';
     $('pp-form-error').hidden = true;
     capitalHint();
     $('pp-detail').hidden = true;
@@ -445,7 +464,7 @@ VST.auth.guard().then(function (ctx) {
   function derivHint() {
     $('pp-f-deriv-hint').textContent = 'Phái sinh: ' + deriv.contracts.map((c) => c.symbol + ' (' + c.name + ')').join(', ') +
       '. 1 hợp đồng = điểm × ' + fmtMoney(deriv.multiplier) + ', ký quỹ ' + fmtNum(deriv.margin * 100, 0, 1) +
-      '% giá trị, phí ~' + fmtMoney(deriv.feePerContract) + '/hợp đồng/chiều; chỉ mô phỏng vị thế mua (long).';
+      '% giá trị, phí ~' + fmtMoney(deriv.feePerContract) + '/hợp đồng/chiều.';
   }
 
   async function save(e) {
@@ -464,6 +483,7 @@ VST.auth.guard().then(function (ctx) {
         start: $('pp-f-start').value,
         stopLoss: $('pp-f-sl').value,
         takeProfit: $('pp-f-tp').value,
+        direction: $('pp-f-direction').value,
       }, { maxSymbols: pcfg.maxSymbols, isSymbol: (s) => !!uni.info[s] || isDeriv(s) });
     } catch (err) {
       formError(err.name === 'PaperError' ? err.message : 'Dữ liệu chưa hợp lệ.');

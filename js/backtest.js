@@ -20,7 +20,12 @@
     unit: PRICE_UNIT,
     margin: 1,
     feePerUnit: 0,
+    shortable: false, // được bán khống (chỉ phái sinh)
   };
+
+  // Hướng giao dịch (phái sinh): chỉ mua / chỉ bán khống / cả hai (đảo vị thế theo tín hiệu).
+  const DIRECTIONS = ['long', 'short', 'both'];
+  const DIRECTION_LABELS = { long: 'Chỉ mua (long)', short: 'Chỉ bán khống (short)', both: 'Mua & bán khống (đảo vị thế)' };
 
   class BacktestError extends Error {
     constructor(message) {
@@ -45,7 +50,7 @@
     if (!isDerivative(symbol, deriv)) return null;
     const tax = (deriv.taxRate || 0) * deriv.margin / 2;
     return {
-      buyFee: tax, sellFee: tax, sellTax: 0, lotSize: 1, settleDays: 0,
+      buyFee: tax, sellFee: tax, sellTax: 0, lotSize: 1, settleDays: 0, shortable: true,
       unit: deriv.multiplier, margin: deriv.margin, feePerUnit: deriv.feePerContract || 0,
     };
   }
@@ -74,10 +79,10 @@
     return { value: value, fee: fee, tax: tax, net: gross - fee - tax };
   }
 
-  // Giá trị vị thế theo giá `price` (chưa trừ phí bán). pos: { shares, price (giá vốn), deposit }.
+  // Giá trị vị thế theo giá `price` (chưa trừ phí bán). pos: { shares, price (giá vốn), deposit, side (−1 = bán khống) }.
   function markValue(pos, price, costs) {
     if (!leveraged(costs)) return pos.shares * price * costs.unit;
-    return pos.deposit + pos.shares * (price - pos.price) * costs.unit;
+    return pos.deposit + (pos.side < 0 ? -1 : 1) * pos.shares * (price - pos.price) * costs.unit;
   }
 
   // Số cổ phiếu/hợp đồng tối đa mua được (bội số của lô) sao cho tiền bỏ ra + phí không vượt quá tiền mặt.
@@ -279,14 +284,21 @@
 
   // ---------- Mô phỏng ----------
 
-  // opts: { strategy, params, capital, costs, startIndex, stopLoss, takeProfit, signals? }
+  // opts: { strategy, params, capital, costs, startIndex, stopLoss, takeProfit, signals?, direction? }
   //   stopLoss / takeProfit: tỷ lệ (0,07 = 7%), 0 hoặc null = tắt.
   //   signals: truyền sẵn { entry, exit } (dùng trong kiểm thử) thay cho strategy.
+  //   direction (chỉ khi costs.shortable, tức phái sinh; cổ phiếu luôn 'long'):
+  //     'long'  — tín hiệu mua mở vị thế mua, tín hiệu bán đóng vị thế;
+  //     'short' — tín hiệu bán mở vị thế bán khống, tín hiệu mua đóng (mua lại);
+  //     'both'  — luôn theo tín hiệu: mua → đóng short + mở long, bán → đóng long + mở short (đảo vị thế).
   // Quy tắc: tín hiệu theo giá đóng cửa phiên i → khớp ở giá mở cửa phiên i+1.
-  // Cắt lỗ/chốt lời xét theo giá đóng cửa, bán ở giá mở cửa phiên sau.
+  // Cắt lỗ/chốt lời xét theo giá đóng cửa (vị thế short: cắt lỗ khi giá tăng, chốt lời khi giá giảm), khớp ở giá mở cửa phiên sau.
   // Lệnh bán (mọi lý do) chỉ khớp khi cổ phiếu đã về (T+2); nếu chưa thì hoãn đến phiên được bán đầu tiên.
   // Kết quả có `pending`: lệnh phát sinh ở phiên cuối, sẽ khớp ở giá mở cửa phiên tới
-  //   { side: 'buy' } | { side: 'sell', reason } | { side: 'sell', reason, waiting: true } (chờ T+2) | null.
+  //   { side: 'buy' } | { side: 'sell', reason } | { side: 'sell', reason, waiting: true } (chờ T+2) | null,
+  //   kèm open: 'long' | 'short' (mở vị thế) và close: 'long' | 'short' (đóng vị thế) nếu có.
+  //   side = 'buy' khi mở long / đóng short, 'sell' khi đóng long / mở short.
+  // Giao dịch có side: 'long' | 'short'.
   function run(bars, opts) {
     const costs = costsOf(opts.costs);
     const capital = +opts.capital;
@@ -294,6 +306,7 @@
     if (!bars || bars.length < 2) throw new BacktestError('Không đủ dữ liệu để chạy backtest.');
     const start = Math.max(0, opts.startIndex || 0);
     if (start > bars.length - 1) throw new BacktestError('Khoảng thời gian đã chọn không có đủ phiên giao dịch.');
+    const dir = costs.shortable && DIRECTIONS.indexOf(opts.direction) >= 0 ? opts.direction : 'long';
 
     let sig = opts.signals;
     if (!sig) {
@@ -308,24 +321,17 @@
     const tp = opts.takeProfit > 0 ? opts.takeProfit : 0;
 
     let cash = capital;
-    let pos = null;        // { index, price, shares, cost, fee }
-    let pending = null;    // 'buy' | { reason } — lệnh chờ khớp ở giá mở cửa phiên sau
-    let exitReason = null; // lý do bán đã phát sinh nhưng còn chờ T+2
+    let pos = null;        // { index, price, shares, cost, fee, deposit, side: 1 (long) | −1 (short) }
+    let pending = null;    // { close: lý do, open: 1 | −1 | 0 } — lệnh chờ khớp ở giá mở cửa phiên sau
+    let exitReason = null; // lý do đóng vị thế đã phát sinh nhưng còn chờ T+2
     const trades = [];
     const equity = [];
 
     for (let i = start; i < bars.length; i++) {
       const bar = bars[i];
 
-      // 1) Khớp lệnh chờ ở giá mở cửa.
-      if (pending === 'buy') {
-        const shares = maxShares(cash, bar.open, costs);
-        if (shares > 0) {
-          const bc = buyCost(bar.open, shares, costs);
-          cash -= bc.total;
-          pos = { index: i, price: bar.open, shares: shares, cost: bc.total, fee: bc.fee, deposit: bc.deposit };
-        }
-      } else if (pending && pos) {
+      // 1) Khớp lệnh chờ ở giá mở cửa: đóng vị thế trước, rồi mở vị thế mới (đảo chiều).
+      if (pending && pending.close && pos) {
         const sp = sellProceeds(bar.open, pos.shares, costs, pos);
         cash += sp.net;
         trades.push({
@@ -334,10 +340,18 @@
           shares: pos.shares, buyFee: pos.fee, sellFee: sp.fee, tax: sp.tax,
           cost: pos.cost, proceeds: sp.net,
           pnl: sp.net - pos.cost, pnlPct: (sp.net - pos.cost) / pos.cost,
-          sessions: i - pos.index, reason: pending.reason, open: false,
+          sessions: i - pos.index, reason: pending.close, open: false, side: pos.side > 0 ? 'long' : 'short',
         });
         pos = null;
         exitReason = null;
+      }
+      if (pending && pending.open && !pos) {
+        const shares = maxShares(cash, bar.open, costs);
+        if (shares > 0) {
+          const bc = buyCost(bar.open, shares, costs);
+          cash -= bc.total;
+          pos = { index: i, price: bar.open, shares: shares, cost: bc.total, fee: bc.fee, deposit: bc.deposit, side: pending.open };
+        }
       }
       pending = null;
 
@@ -346,14 +360,20 @@
 
       // 3) Xét tín hiệu theo giá đóng cửa. Lệnh đặt ở phiên cuối không khớp trong mô phỏng: trả về là `pending`.
       if (pos) {
+        const long = pos.side > 0;
+        const against = long ? sig.exit[i] : sig.entry[i]; // tín hiệu ngược chiều vị thế
         if (!exitReason) {
-          if (sl && bar.close <= pos.price * (1 - sl)) exitReason = 'stop';
-          else if (tp && bar.close >= pos.price * (1 + tp)) exitReason = 'take';
-          else if (sig.exit[i]) exitReason = 'signal';
+          if (sl && (long ? bar.close <= pos.price * (1 - sl) : bar.close >= pos.price * (1 + sl))) exitReason = 'stop';
+          else if (tp && (long ? bar.close >= pos.price * (1 + tp) : bar.close <= pos.price * (1 - tp))) exitReason = 'take';
+          else if (against) exitReason = 'signal';
         }
-        if (exitReason && canSell(pos.index, i + 1, costs.settleDays)) pending = { reason: exitReason };
-      } else if (sig.entry[i]) {
-        pending = 'buy';
+        if (exitReason && canSell(pos.index, i + 1, costs.settleDays)) {
+          pending = { close: exitReason, open: dir === 'both' && against ? -pos.side : 0 };
+        }
+      } else if (sig.entry[i] && dir !== 'short') {
+        pending = { open: 1 };
+      } else if (sig.exit[i] && dir !== 'long') {
+        pending = { open: -1 };
       }
     }
 
@@ -366,15 +386,23 @@
         exitIndex: bars.length - 1, exitTime: last.time, exitPrice: last.close,
         shares: pos.shares, buyFee: pos.fee, sellFee: 0, tax: 0, cost: pos.cost, proceeds: value,
         pnl: value - pos.cost, pnlPct: (value - pos.cost) / pos.cost,
-        sessions: bars.length - 1 - pos.index, reason: 'open', open: true,
+        sessions: bars.length - 1 - pos.index, reason: 'open', open: true, side: pos.side > 0 ? 'long' : 'short',
       });
     }
 
     let next = null;
-    if (pending === 'buy') next = { side: 'buy' };
-    else if (pending) next = { side: 'sell', reason: pending.reason };
-    else if (pos && exitReason) next = { side: 'sell', reason: exitReason, waiting: true };
-    return { equity: equity, trades: trades, cash: cash, capital: capital, pending: next, costs: costs };
+    const name = (sd) => (sd > 0 ? 'long' : 'short');
+    if (pending) {
+      const closing = pending.close && pos ? pos.side : 0;
+      const opening = pending.open || 0;
+      next = { side: (closing || -opening) > 0 ? 'sell' : 'buy' };
+      if (closing) next.reason = pending.close;
+      if (opening) next.open = name(opening);
+      if (closing) next.close = name(closing);
+    } else if (pos && exitReason) {
+      next = { side: pos.side > 0 ? 'sell' : 'buy', reason: exitReason, waiting: true, close: name(pos.side) };
+    }
+    return { equity: equity, trades: trades, cash: cash, capital: capital, pending: next, costs: costs, direction: dir };
   }
 
   // Mua và giữ: mua tối đa ở giá mở cửa phiên đầu tiên, giữ đến cuối (cùng phí, lô).
@@ -487,6 +515,8 @@
     markValue: markValue,
     maxShares: maxShares,
     costsFor: costsFor,
+    DIRECTIONS: DIRECTIONS,
+    DIRECTION_LABELS: DIRECTION_LABELS,
     isDerivative: isDerivative,
     canSell: canSell,
     defaultParams: defaultParams,

@@ -131,5 +131,23 @@ test('simulate: phái sinh tính theo hợp đồng, ký quỹ; NAV khớp đư�
   eq(paper.summarize(small).short.join(), 'VN30F1M', 'vốn không đủ 1 HĐ');
 });
 
+test('simulate: phái sinh bán khống, vị thế short tính lãi khi giá giảm', function () {
+  const cfg = paper.normalize(Object.assign({}, base, { symbols: 'VN30F1M', capital: 200e6, start: '2026-05-01', direction: 'both',
+    params: { period: 5, buyBelow: 35, sellAbove: 65 } }), OPTS);
+  eq(cfg.direction, 'both');
+  eq(paper.normalize(base, OPTS).direction, 'long', 'mặc định chỉ mua');
+  const fut = mkBars(0).map((b) => ({ time: b.time, open: b.open * 75, high: b.high * 75, low: b.low * 75, close: b.close * 75, volume: 1 }));
+  const sim = paper.simulate(cfg, { VN30F1M: fut }, null, { derivatives: DERIV });
+  const s = paper.summarize(sim);
+  if (!s.trades.some((t) => t.side === 'short')) throw new Error('không có giao dịch short');
+  if (Math.abs(s.nav - sim.equity[sim.equity.length - 1].value) > 1) throw new Error('NAV lệch');
+  const p = s.positions[0];
+  if (p) {
+    const up = paper.summarize(sim, { VN30F1M: p.price + 10 });
+    const dPnl = up.positions[0].pnl - p.pnl;
+    eq(Math.round(dPnl), (p.side === 'short' ? -1 : 1) * p.shares * 10 * 100000, 'giá realtime +10 điểm');
+  }
+});
+
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);
