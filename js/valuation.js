@@ -359,6 +359,7 @@ window.VST = window.VST || {};
 
   // FCFE ngân hàng: LNST − phần VCSH giữ lại để tài sản tăng trưởng. ctx: { r, gL, shares, roe, overrides }.
   // overrides: yroe / yga (mảng 5 năm: ROE, tăng trưởng tài sản), gL, ke — số nhập tay thay số tự động.
+  const BANK_FCFE = 'FCFE ngân hàng (vốn chủ giữ lại)';
   function bankFcfe(P, Y, ctx, cfg) {
     const D = cfg.dcf;
     if (!P) return { value: null, reason: 'thiếu số liệu' };
@@ -721,7 +722,8 @@ window.VST = window.VST || {};
         fe.value != null && fe.tvShare != null ? 'giá trị cuối kỳ chiếm ' + fmtN(fe.tvShare * 100, 0) + '% giá trị dòng tiền' + (fe.manual || (dc && dc.manual) ? '; có giả định nhập tay' : '') : '');
     } else if (shares > 0) {
       fe = bankFcfe(P, Y, { r: r, gL: gL, shares: shares, roe: hist.roe, overrides: input.overrides }, cfg);
-      add('fcfe', 'DCF – FCFE', fe.value,
+      // Ngân hàng không dùng FCFF/WACC; FCFE ở đây là dòng tiền cho cổ đông sau phần vốn chủ giữ lại (khác FCFE doanh nghiệp).
+      add('fcfe', BANK_FCFE, fe.value,
         fe.value != null ? 'FCFE = LNST − VCSH giữ lại; ROE ' + (fe.manual ? 'năm 5 ' : '') + fmtN(fe.roe * 100, 1) + '%, tài sản tăng ' + fmtN(fe.g1 * 100, 1) + '% giảm dần về ' +
           fmtN(gL * 100, 1) + '%, chiết khấu ' + fmtN(fe.ke * 100, 1) + '%' : 'Không áp dụng: ' + fe.reason,
         fe.value != null && fe.tvShare != null ? 'giá trị cuối kỳ chiếm ' + fmtN(fe.tvShare * 100, 0) + '%' + (fe.manual ? '; có giả định nhập tay' : '') : '');
@@ -796,7 +798,7 @@ window.VST = window.VST || {};
         (d.tvShare > 0.75 ? '; giá trị cuối kỳ chiếm ' + fmtN(d.tvShare * 100, 0) + '% nên kết quả nhạy với giả định dài hạn.' : '.'));
     } else if (v.dcf) out.push('DCF không áp dụng: ' + v.dcf.reason + '.');
     if (v.fcfe && v.fcfe.value != null) {
-      out.push('DCF – FCFE (dòng tiền cho cổ đông, chiết khấu bằng chi phí vốn chủ ' + fmtN(v.fcfe.ke * 100, 1) + '%) cho giá trị ' + k(v.fcfe.value) + ' nghìn đồng/cp' +
+      out.push((v.fcfe.bank ? BANK_FCFE + ' (LNST trừ vốn chủ giữ lại để tăng trưởng' : 'DCF – FCFE (dòng tiền cho cổ đông') + ', chiết khấu bằng chi phí vốn chủ ' + fmtN(v.fcfe.ke * 100, 1) + '%) cho giá trị ' + k(v.fcfe.value) + ' nghìn đồng/cp' +
         (v.fcfe.bank && v.fcfe.manual ? ' (giả định nhập tay: ' + describeEdits(v.fcfe.edits) + ').' : '.'));
     }
     if (v.ddm && v.ddm.value != null) out.push('Chiết khấu cổ tức (cổ tức tiền mặt ' + fmtN(v.ddm.dps) + ' đồng/cp, tỷ lệ chi trả ' + fmtN(v.ddm.payout * 100, 0) + '%, tăng trưởng bền vững ' + fmtN(v.ddm.gs * 100, 1) + '%' + (v.ddm.manual ? '; giả định nhập tay: ' + describeEdits(v.ddm.edits) : '') + ') cho giá trị ' + k(v.ddm.value) + ' nghìn đồng/cp.');
