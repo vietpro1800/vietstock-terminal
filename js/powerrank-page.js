@@ -787,7 +787,7 @@ VST.auth.guard().then(function (ctx) {
     const bn = (x) => (x == null || !isFinite(x) ? '–' : fmtNum(x / 1e9, 0));
     const kv = (x) => (x == null ? 'không áp dụng' : fmtNum(x / 1000, 2) + ' nghìn đ/cp');
     const fe = v.fcfe;
-    const sum = bank ? 'FCFE ngân hàng (vốn chủ giữ lại): ' + kv(d.value) :
+    const sum = bank ? 'FCFE ngân hàng: ' + kv(d.value) :
       'DCF – FCFF: ' + kv(d.value) + (fe && !fe.bank ? ' · FCFE: ' + kv(fe.value) : '');
     let h = '<details class="pr-vdcf"' + (d.value != null || has || (fe && fe.value != null) ? ' open' : '') + '><summary>' + esc(sum) + '</summary>';
     const ins = d.inputs;

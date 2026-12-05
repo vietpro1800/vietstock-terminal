@@ -118,7 +118,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     (P/B hợp lý = (ROE − g)/(r − g), r = rf + beta × mrp, có sàn `rMin`), DCF – FCFF 5 năm (giả định suy từ lịch sử, ghi đè tăng trưởng /
     biên EBIT theo mã, bảng độ nhạy; bỏ qua ngành loại trừ và mã dòng tiền tự do âm nhiều năm; năm cuối đầu tư TSCĐ ≥ khấu hao),
     DCF – FCFE (`fcfe`: cùng dự phóng, LNST mẹ + khấu hao − VLĐ − đầu tư + vay ròng, nợ vay tăng theo doanh thu, chiết khấu chi phí vốn chủ, cộng tiền;
-    ngân hàng `bankFcfe`: LNST − VCSH giữ lại theo tăng trưởng tổng tài sản, tên hiển thị "FCFE ngân hàng (vốn chủ giữ lại)" — ngân hàng không dùng FCFF/WACC), chiết khấu cổ tức 2 giai đoạn (tỷ lệ chi trả tăng dần về 1 − g/ROE;
+    ngân hàng `bankFcfe`: LNST − VCSH giữ lại theo tăng trưởng tổng tài sản, tên hiển thị "FCFE ngân hàng" — ngân hàng không dùng FCFF/WACC), chiết khấu cổ tức 2 giai đoạn (tỷ lệ chi trả tăng dần về 1 − g/ROE;
     ngân hàng cần trả tiền mặt ≥ 3/5 năm, doanh nghiệp ≥ 4/5), chất lượng lợi nhuận (Σ CFO / Σ LNST); tổng hợp **tỷ trọng bằng nhau** (trung bình cộng các phương pháp tính được), đóng góp từng phương pháp, biên độ, biên an toàn, kết luận, đoạn văn;
     trả kèm chi tiết cho báo cáo: bảng dự phóng DCF từng năm, cầu nối EV → giá/cp, độ nhạy 5×5, bảng so sánh doanh nghiệp cùng nhóm (`peers`, `peerRows` mã vốn hóa lớn nhất), thu nhập thặng dư, Graham, chiết khấu cổ tức từng năm. EPS/BVPS/ROE theo phần
     cổ đông công ty mẹ (`VST.powerrank._.parentNi/parentEq`: cột LNST công ty mẹ nếu có, không thì ước từ lợi ích CĐKKS).
