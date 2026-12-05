@@ -1284,8 +1284,9 @@ window.VST = window.VST || {};
     const D = B.disclaimer;
     if (D && D.paragraphs && D.paragraphs.length) {
       h += pageFoot(r) + '</section><section class="rp-page rp-disc-page">' + pageHead(r) +
-        '<h2 class="rp-disc-t">' + esc(D.title || 'TUYÊN BỐ MIỄN TRỪ TRÁCH NHIỆM') + '</h2>' +
+        '<h2 class="rp-disc-t">' + esc(D.title || 'MIỄN TRỪ TRÁCH NHIỆM') + '</h2>' +
         D.paragraphs.map((t) => '<p class="rp-disc">' + esc(t) + '</p>').join('') +
+        (D.contactsTitle && D.contacts && D.contacts.length ? '<h2 class="rp-disc-t rp-contact-t">' + esc(D.contactsTitle) + '</h2>' : '') +
         (D.contacts || []).map((c) => '<div class="rp-contact"><b>' + esc(c.title) + '</b>' + (c.lines || []).map((x) => '<span>' + esc(x) + '</span>').join('') + '</div>').join('');
     }
     h += pageFoot(r) + '</section>';
