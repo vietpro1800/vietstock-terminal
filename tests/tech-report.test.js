@@ -183,6 +183,17 @@
     ok(!/undefined|NaN/.test(h5), 'có undefined/NaN');
   });
 
+  test('Viết hoa sau dấu hai chấm, giữ nguyên giờ, link, email, thuộc tính', function () {
+    const cap = TR._.capAfterColon;
+    eq(cap('<b>Xác nhận:</b> đóng cửa trên 20'), '<b>Xác nhận:</b> Đóng cửa trên 20');
+    eq(cap('hồi mạnh: giá tăng; mục tiêu: 21,40'), 'hồi mạnh: Giá tăng; mục tiêu: 21,40');
+    eq(cap('<p style="a: b">lúc 8:30, https://x.vn, Email: cskh@x.vn</p>'), '<p style="a: b">lúc 8:30, https://x.vn, Email: cskh@x.vn</p>');
+    eq(cap('Trạng thái: <b class="x">ưu tiên</b>'), 'Trạng thái: <b class="x">Ưu tiên</b>');
+    const html = TR.render(TR.analyze(up, { symbol: 'AAA', index: up, created: Date.UTC(2026, 11, 5, 3) / 1000 }));
+    ok(!/:(\s|<[^>]+>)*\p{Ll}/u.test(html.replace(/<[^>]*>/g, (t) => t.replace(/:/g, ''))), 'còn chữ thường sau dấu :');
+    ok(html.indexOf('· 05/12/2026') > 0, 'ngày trên dải tiêu đề là ngày xuất báo cáo');
+  });
+
   const failed = results.filter((r) => !r.ok);
   if (isNode) {
     results.forEach((r) => console.log((r.ok ? '✓ ' : '✗ ') + r.name + (r.ok ? '' : ' — ' + r.err)));
