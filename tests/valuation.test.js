@@ -288,6 +288,52 @@
     has(b.dcf.reason, 'thiếu khấu hao');
   });
 
+  test('DCF – FCFE: LNST mẹ + khấu hao − VLĐ − đầu tư + vay ròng, chiết khấu chi phí vốn chủ, cộng tiền', function () {
+    const cos = ['AAA', 'BBB', 'CCC', 'DDD'].map((s) => corp(s, 0, { extra: true }));
+    const v = setup(cos, { AAA: 10, BBB: 10, CCC: 10, DDD: 10 })('AAA');
+    const f = v.fcfe;
+    eq(f.value > 0, true);
+    near(f.ke, 0.12, 1e-12, 'r = 12%');
+    // Tính lại độc lập: nợ vay 500 tỷ tăng theo doanh thu, lãi vay 4% (mức sàn), thuế 20%, capex = khấu hao.
+    const gL = 0.04, kd = cfg.valuation.dcf.kdMin;
+    let rev = 1000e9, debt = 500e9, pv = 0;
+    const y = (r1, r0, d0) => { const d1 = d0 * r1 / r0; const ni = (0.15 * r1 - kd * d0) * 0.8; return { d1: d1, f: ni + 0.05 * r1 - 0.4 * (r1 - r0) - 0.05 * r1 + (d1 - d0) }; };
+    for (let t = 1; t <= 5; t++) { const r1 = rev * (1 + gL * (t - 1) / 4); const o = y(r1, rev, debt); pv += o.f / Math.pow(1.12, t); rev = r1; debt = o.d1; }
+    const last = y(rev * (1 + gL), rev, debt);
+    near(f.last.netB, debt * gL, 1, 'năm cuối: nợ tăng đúng g, không trả nợ mãi');
+    const val = (pv + last.f / (0.12 - gL) / Math.pow(1.12, 5) + 300e9) / 1e8;
+    near(f.value, val, 1e-3);
+    f.proj.forEach((x) => near(x.fcfe, x.niP + x.dep - x.dNwc - x.capex + x.netB, 1e-3));
+    near(f.sumPv + f.pvTv + f.cash, f.eq, 1e-3);
+    near(f.sens.grid[2][2], f.value, 1e-6, 'ô giữa bảng độ nhạy = giá trị gốc');
+    eq(find(v, 'fcfe').value, f.value);
+    eq(find(v, 'dcf').label, 'DCF – FCFF');
+  });
+
+  test('Năm cuối DCF: đầu tư TSCĐ không thấp hơn khấu hao', function () {
+    const cos = ['AAA', 'BBB', 'CCC', 'DDD'].map((s) => corp(s, 0, { extra: { capex: -20e9 } }));
+    const v = setup(cos, { AAA: 10, BBB: 10, CCC: 10, DDD: 10 })('AAA');
+    near(v.dcf.capexPct, 0.02, 1e-12, 'dự phóng 5 năm giữ capex lịch sử 2% doanh thu');
+    near(v.dcf.last.capex, v.dcf.last.dep, 1e-3, 'năm cuối nâng capex lên bằng khấu hao');
+  });
+
+  test('FCFE ngân hàng: LNST − VCSH giữ lại; tăng trưởng không đổi = thu nhập thặng dư', function () {
+    const per = ['2021', '2022', '2023', '2024', '2025'];
+    const P = { periods: per, get: (p, k) => (k === 'eq' ? 1000 : k === 'ta' ? 10000 : null) };
+    const c = Object.assign({}, cfg.valuation);
+    // Tổng tài sản đứng yên → g1 = 0, giảm dần về g; kiểm tra lại bằng tay.
+    const b = V._.bankFcfe(P, 2025, { r: 0.12, gL: 0.04, shares: 10, roe: 0.18 }, c);
+    let E = 1000, pv = 0;
+    for (let t = 1; t <= 5; t++) { const g = 0.04 * (t - 1) / 4; const f = 0.18 * E - E * g; pv += f / Math.pow(1.12, t); E *= 1 + g; }
+    pv += (0.18 * E - E * 0.04) / 0.08 / Math.pow(1.12, 5);
+    near(b.value, pv / 10, 1e-9);
+    b.proj.forEach((x) => near(x.fcfe, x.ni - x.dEq, 1e-9));
+    // Tổng tài sản tăng đúng g mọi năm → giá trị = BVPS × (ROE − g)/(r − g).
+    const P2 = { periods: per, get: (p, k) => (k === 'eq' ? 1000 : k === 'ta' ? 10000 * Math.pow(1.04, Number(p) - 2021) : null) };
+    near(V._.bankFcfe(P2, 2025, { r: 0.12, gL: 0.04, shares: 10, roe: 0.18 }, c).value, 100 * (0.18 - 0.04) / (0.12 - 0.04), 1e-6);
+    has(V._.bankFcfe(P, 2025, { r: 0.12, gL: 0.04, shares: 10, roe: 0.03 }, c).reason, 'ROE');
+  });
+
   // ---------- Xuất kết quả ----------
   const failed = results.filter((r) => !r.ok);
   if (isNode) {

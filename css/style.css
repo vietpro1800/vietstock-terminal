@@ -2220,6 +2220,10 @@ html.pr-report-open, html.pr-report-open body { overflow: hidden; }
 .rp-chart .rp-fibt { font-size: 9px; }
 .rp-chart .rp-tagt { font-size: 10px; }
 /* Trang 1: đồ thị ở cột trái giãn cao bằng hàng 2 cột, đáy đồ thị ngang đáy bảng cuối cột phải. */
+.rp-proj tr.rp-psec td { padding-top: 7px; color: var(--rp-navy); border-bottom: 0; }
+.rp-proj2 td:first-child { white-space: normal; }
+.rp-dres td:nth-child(2) { color: var(--rp-dim); }
+.rp-dres td.num, .rp-dres th { white-space: nowrap; }
 .rp-cols.rp-fill > div:first-child { display: flex; flex-direction: column; }
 .rp-cols.rp-fill > div:first-child > .rp-chart { flex: 1 0 auto; }
 /* Cột phải trang 1: bảng cuối không có lề dưới để đáy bảng ngang đáy đồ thị (khoảng trống còn lại nằm dưới cả 2 cột). */
@@ -2313,6 +2317,7 @@ html.pr-report-open, html.pr-report-open body { overflow: hidden; }
   .rp-page { padding: 0.45in 0.5in 0.45in 0.55in; min-height: 10.95in; }
   .rp-page + .rp-page { border-top: 0; break-before: page; }
   .rp-cols { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); column-gap: 0.28in; }
+  .rp-cols.rp-cols-eq { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .rp-scns { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .rp-paper p { margin-bottom: 3pt; }
   .rp-bul li { margin-bottom: 2pt; padding-left: 15pt; }

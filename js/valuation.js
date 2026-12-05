@@ -21,6 +21,15 @@
 //            WACC = E/(D+E) × r + D/(D+E) × Kd × (1 − thuế), Kd = chi phí lãi vay / nợ vay (chặn); giá trị cuối kỳ Gordon.
 //            Bỏ qua khi: ngành loại trừ, biên EBIT ≤ 0, dòng tiền tự do lịch sử (CFO − capex) âm ≥ maxNegFcf năm, thiếu số liệu.
 //            Ghi đè tăng trưởng / biên EBIT theo mã qua input.overrides.
+//            Năm cuối (giá trị cuối kỳ) chuẩn hóa: đầu tư TSCĐ không thấp hơn khấu hao (đang tăng trưởng thì phải tái đầu tư).
+//   fcfe   — DCF dòng tiền cho cổ đông (FCFE), cùng dự phóng với FCFF:
+//            FCFE = LNST cổ đông công ty mẹ + khấu hao − tăng vốn lưu động − đầu tư TSCĐ + vay nợ ròng,
+//            LNST = (EBIT − lãi vay) × (1 − thuế), lãi vay = Kd × nợ vay đầu năm, nợ vay giữ tỷ lệ trên doanh thu (vay ròng
+//            = phần nợ tăng theo doanh thu; năm cuối nợ tăng đúng g dài hạn, không trả nợ mãi mãi), tỷ lệ công ty mẹ = LNST mẹ / LNST.
+//            Chiết khấu bằng chi phí vốn chủ r; giá trị vốn chủ = PV FCFE 5 năm + PV giá trị cuối kỳ + tiền và ĐTTC ngắn hạn
+//            (LNST dự phóng không gồm thu nhập tài chính nên cộng tiền như cầu nối FCFF). Bỏ qua cùng điều kiện với FCFF.
+//            Ngân hàng: FCFE = LNST − phần VCSH giữ lại để tài sản tăng trưởng (giữ tỷ lệ VCSH/tổng tài sản):
+//            LNST = ROE bình quân × VCSH đầu năm, VCSH tăng theo tăng trưởng tổng tài sản lịch sử (chặn ≤ ROE) giảm dần về g.
 //   ddm    — Chiết khấu cổ tức 2 giai đoạn: cổ tức tiền mặt/CP 12 tháng tăng theo tăng trưởng bền vững
 //            ROE × (1 − tỷ lệ chi trả) (chặn [0, dcf.gMax]) giảm dần đều về g dài hạn ở năm 5, sau đó Gordon.
 //            Chỉ mã trả cổ tức ≥ minYears năm (năm có tiền cổ tức ≥ minYearPayout × LNST) và tỷ lệ chi trả hợp lý (0 < cổ tức / LNST công ty mẹ ≤ maxPayout).
@@ -217,34 +226,76 @@ window.VST = window.VST || {};
     const waccRaw = (1 - wD) * ctx.r + wD * kd * (1 - tax);
     const gL = ctx.gL;
     const wacc = Math.max(waccRaw, gL + D.minSpread);
-    // Một năm dự phóng: EBIT, thuế, khấu hao, đầu tư TSCĐ, tăng vốn lưu động → FCFF.
-    const year = function (r1, rev) {
-      const ebit = m * r1, tx = ebit * tax, dep = depPct * r1, cap = capexPct * r1, dNwc = nwcPct * (r1 - rev);
-      return { rev: r1, ebit: ebit, tax: tx, dep: dep, capex: cap, dNwc: dNwc, fcff: ebit - tx + dep - cap - dNwc };
+    // Tỷ lệ LNST thuộc cổ đông công ty mẹ (cho FCFE).
+    const niB = g(B, 'ni'), niPB = niPar(P, B);
+    const ps = niB > 0 && niPB != null ? clamp(niPB / niB, 0, 1) : 1;
+    // Một năm dự phóng: EBIT, thuế, khấu hao, đầu tư TSCĐ, tăng vốn lưu động → FCFF; lãi vay, LNST mẹ, vay ròng → FCFE.
+    // Nợ vay tăng cùng tỷ lệ với doanh thu. term = năm sau năm 5 (giá trị cuối kỳ): đầu tư TSCĐ ≥ khấu hao.
+    const year = function (r1, rev, debtPrev, term) {
+      const ebit = m * r1, tx = ebit * tax, dep = depPct * r1, dNwc = nwcPct * (r1 - rev);
+      const cap = term ? Math.max(capexPct, depPct) * r1 : capexPct * r1;
+      const debt = rev > 0 ? debtPrev * r1 / rev : debtPrev, netB = debt - debtPrev;
+      const intr = kd * debtPrev, niP = (ebit - intr) * (1 - tax) * ps;
+      return { rev: r1, ebit: ebit, tax: tx, dep: dep, capex: cap, dNwc: dNwc, fcff: ebit - tx + dep - cap - dNwc,
+        debt: debt, netB: netB, int: intr, niP: niP, fcfe: niP + dep - dNwc - cap + netB };
     };
-    const run = function (W, gT) {
-      let rev = rev0, pv = 0;
+    // Đường dự phóng 5 năm + năm cuối với tăng trưởng dài hạn gT.
+    const path = function (gT) {
+      let rev = rev0, debt = bl.debt;
       const rows = [];
       for (let t = 1; t <= 5; t++) {
         const gt = g1 + (gT - g1) * (t - 1) / 4;
-        const y1 = year(rev * (1 + gt), rev);
-        const df = 1 / Math.pow(1 + W, t);
-        pv += y1.fcff * df;
-        rows.push(Object.assign({ t: t, g: gt, df: df, pv: y1.fcff * df }, y1));
-        rev = y1.rev;
+        const y1 = Object.assign({ t: t, g: gt }, year(rev * (1 + gt), rev, debt, false));
+        rows.push(y1);
+        rev = y1.rev; debt = y1.debt;
       }
-      const f6 = year(rev * (1 + gT), rev).fcff;
-      const tv = f6 / (W - gT);
+      return { rows: rows, last: year(rev * (1 + gT), rev, debt, true) };
+    };
+    const run = function (W, gT) {
+      const pt = path(gT);
+      let pv = 0;
+      const rows = pt.rows.map(function (y) {
+        const df = 1 / Math.pow(1 + W, y.t);
+        pv += y.fcff * df;
+        return Object.assign({}, y, { df: df, pv: y.fcff * df });
+      });
+      const tv = pt.last.fcff / (W - gT);
       const pvTv = tv / Math.pow(1 + W, 5);
       const ev = pv + pvTv;
       const eqv = ev - bl.debt + bl.cash - bl.mi;
-      return { rows: rows, sumPv: pv, tv: tv, ev: ev, pvTv: pvTv, eq: eqv, value: ctx.shares > 0 && eqv > 0 ? eqv / ctx.shares : null };
+      return { rows: rows, last: pt.last, sumPv: pv, tv: tv, ev: ev, pvTv: pvTv, eq: eqv, value: ctx.shares > 0 && eqv > 0 ? eqv / ctx.shares : null };
+    };
+    const runE = function (ke, gT) {
+      const pt = path(gT);
+      let pv = 0;
+      const rows = pt.rows.map(function (y) {
+        const df = 1 / Math.pow(1 + ke, y.t);
+        pv += y.fcfe * df;
+        return Object.assign({}, y, { dfE: df, pvE: y.fcfe * df });
+      });
+      const tv = pt.last.fcfe / (ke - gT);
+      const pvTv = tv / Math.pow(1 + ke, 5);
+      const eqv = pv + pvTv + bl.cash;
+      return { rows: rows, last: pt.last, sumPv: pv, tv: tv, pvTv: pvTv, eq: eqv,
+        value: ctx.shares > 0 && eqv > 0 && pt.last.fcfe > 0 ? eqv / ctx.shares : null };
     };
     const base = run(wacc, gL);
     const st = D.sensStep || 0.005;
     const waccs = [-2, -1, 0, 1, 2].map((k) => wacc + k * st), gs = [-2, -1, 0, 1, 2].map((k) => gL + k * st);
     const grid = waccs.map((W) => gs.map((gg) => (W - gg >= D.minSpread / 2 ? run(W, gg).value : null)));
+    // FCFE: chiết khấu bằng chi phí vốn chủ (không thấp hơn g + minSpread).
+    const ke = Math.max(ctx.r, gL + D.minSpread);
+    const bE = runE(ke, gL);
+    const kes = [-2, -1, 0, 1, 2].map((k) => ke + k * st);
+    const gridE = kes.map((K) => gs.map((gg) => (K - gg >= D.minSpread / 2 ? runE(K, gg).value : null)));
+    const fcfe = {
+      value: bE.value, ke: ke, gL: gL, ps: ps, sumPv: bE.sumPv, tv: bE.tv, pvTv: bE.pvTv, cash: bl.cash, eq: bE.eq, shares: ctx.shares,
+      tvShare: bE.eq - bl.cash > 0 ? bE.pvTv / (bE.eq - bl.cash) : null, proj: bE.rows, last: bE.last,
+      reason: bE.value != null ? null : bE.last.fcfe <= 0 ? 'FCFE năm cuối âm (lãi vay / đầu tư lớn hơn lợi nhuận)' : 'giá trị vốn chủ âm',
+      sens: { kes: kes, gs: gs, grid: gridE },
+    };
     return {
+      fcfe: fcfe, last: base.last,
       value: base.value, reason: base.value == null ? 'giá trị vốn chủ âm (nợ vay lớn hơn giá trị doanh nghiệp)' : null,
       g1: g1, gHist: gHist, m: m, mHist: mHist, tax: tax, capexPct: capexPct, depPct: depPct, nwcPct: nwcPct,
       kd: kd, wD: wD, wacc: wacc, waccRaw: waccRaw, gL: gL, ev: base.ev, tvShare: base.ev > 0 ? base.pvTv / base.ev : null,
@@ -252,6 +303,49 @@ window.VST = window.VST || {};
       baseYear: B === 'L' && P.ttmEnd ? P.ttmEnd.y + (P.ttmEnd.q === 4 ? 0 : P.ttmEnd.q / 4) : Number(B), baseEnd: B === 'L' ? P.ttmEnd : null,
       debt: bl.debt, cash: bl.cash, mi: bl.mi, proj: base.rows, base: B, negYears: negYears, fcfYears: fcfH.length,
       overridden: { g: ov.g != null, m: ov.m != null }, sens: { waccs: waccs, gs: gs, grid: grid },
+    };
+  }
+
+  // FCFE ngân hàng: LNST − phần VCSH giữ lại để tài sản tăng trưởng. ctx: { r, gL, shares, roe }.
+  function bankFcfe(P, Y, ctx, cfg) {
+    const D = cfg.dcf;
+    if (!P) return { value: null, reason: 'thiếu số liệu' };
+    const B = basePeriod(P, Y, 'ni');
+    const E0 = eqPar(P, B), roe = ctx.roe, gL = ctx.gL;
+    if (!(E0 > 0)) return { value: null, reason: 'thiếu vốn chủ sở hữu' };
+    if (roe == null || !(roe > gL)) return { value: null, reason: 'ROE bình quân không vượt tăng trưởng dài hạn' };
+    if (!(ctx.shares > 0)) return { value: null, reason: 'thiếu số cổ phiếu' };
+    // Tăng trưởng tổng tài sản lịch sử (thiếu thì dùng VCSH), chặn [0, gMax] và không vượt ROE (không phát hành thêm).
+    let first = null, key = 'ta';
+    for (let y = Y - 4; y < Y; y++) if (P.get(String(y), 'ta') > 0) { first = y; break; }
+    if (first == null) { key = 'eq'; for (let y = Y - 4; y < Y; y++) if (P.get(String(y), 'eq') > 0) { first = y; break; } }
+    const nY = first != null ? yearsBetween(P, first, B) : 0;
+    const last = P.get(B, key) != null ? P.get(B, key) : P.get(String(Y), key);
+    const gHist = first != null && nY >= 2 && last > 0 ? Math.pow(last / P.get(String(first), key), 1 / nY) - 1 : null;
+    const g1 = Math.min(clamp(gHist == null ? gL : gHist, 0, D.gMax), roe);
+    const ke = Math.max(ctx.r, gL + D.minSpread);
+    const run = function (K, gT) {
+      let E = E0, pv = 0;
+      const rows = [];
+      for (let t = 1; t <= 5; t++) {
+        const gt = g1 + (gT - g1) * (t - 1) / 4;
+        const ni = roe * E, E1 = E * (1 + gt), f = ni - (E1 - E), df = 1 / Math.pow(1 + K, t);
+        pv += f * df;
+        rows.push({ t: t, g: gt, eq0: E, ni: ni, dEq: E1 - E, fcfe: f, df: df, pv: f * df });
+        E = E1;
+      }
+      const f6 = roe * E - E * gT, tv = f6 / (K - gT), pvTv = tv / Math.pow(1 + K, 5);
+      const eqv = pv + pvTv;
+      return { rows: rows, sumPv: pv, tv: tv, pvTv: pvTv, eq: eqv, eq5: E, f6: f6, value: eqv > 0 ? eqv / ctx.shares : null };
+    };
+    const b = run(ke, gL);
+    const st = D.sensStep || 0.005;
+    const kes = [-2, -1, 0, 1, 2].map((k) => ke + k * st), gs = [-2, -1, 0, 1, 2].map((k) => gL + k * st);
+    const grid = kes.map((K) => gs.map((gg) => (K - gg >= D.minSpread / 2 && roe > gg ? run(K, gg).value : null)));
+    return {
+      value: b.value, reason: b.value == null ? 'giá trị vốn chủ âm' : null, bank: true, ke: ke, gL: gL, roe: roe, g1: g1, gHist: gHist, gKey: key,
+      e0: E0, proj: b.rows, sumPv: b.sumPv, tv: b.tv, pvTv: b.pvTv, eq: b.eq, f6: b.f6, shares: ctx.shares,
+      tvShare: b.eq > 0 ? b.pvTv / b.eq : null, base: B, sens: { kes: kes, gs: gs, grid: grid },
     };
   }
 
@@ -496,11 +590,25 @@ window.VST = window.VST || {};
     let dc = null;
     if (kind === 'corp') {
       dc = dcf(P, Y, { r: r, gL: gL, cap: row.cap, shares: shares, sector: row.sector, overrides: input.overrides }, cfg);
-      add('dcf', 'DCF dòng tiền tự do', dc.value,
+      add('dcf', 'DCF – FCFF', dc.value,
         dc.value != null ? 'FCFF 5 năm, WACC ' + fmtN(dc.wacc * 100, 1) + '%, tăng trưởng doanh thu ' + fmtN(dc.g1 * 100, 1) + '% giảm dần về ' +
           fmtN(gL * 100, 1) + '%, biên EBIT ' + fmtN(dc.m * 100, 1) + '%' : 'Không áp dụng: ' + dc.reason,
         dc.value != null ? 'giá trị cuối kỳ chiếm ' + fmtN(dc.tvShare * 100, 0) + '% giá trị doanh nghiệp' +
           (dc.overridden.g || dc.overridden.m ? '; có giả định nhập tay' : '') : '');
+    }
+    let fe = null;
+    if (kind === 'corp') {
+      fe = dc && dc.fcfe ? dc.fcfe : { value: null, reason: dc ? dc.reason : 'thiếu số liệu' };
+      add('fcfe', 'DCF – FCFE', fe.value,
+        fe.value != null ? 'FCFE 5 năm (LNST mẹ + khấu hao − VLĐ − đầu tư + vay ròng), chiết khấu ' + fmtN(fe.ke * 100, 1) + '%, cộng tiền & ĐTNH' :
+          'Không áp dụng: ' + fe.reason,
+        fe.value != null && fe.tvShare != null ? 'giá trị cuối kỳ chiếm ' + fmtN(fe.tvShare * 100, 0) + '% giá trị dòng tiền' : '');
+    } else if (shares > 0) {
+      fe = bankFcfe(P, Y, { r: r, gL: gL, shares: shares, roe: hist.roe }, cfg);
+      add('fcfe', 'DCF – FCFE', fe.value,
+        fe.value != null ? 'FCFE = LNST − VCSH giữ lại; ROE ' + fmtN(fe.roe * 100, 1) + '%, tài sản tăng ' + fmtN(fe.g1 * 100, 1) + '% giảm dần về ' +
+          fmtN(gL * 100, 1) + '%, chiết khấu ' + fmtN(fe.ke * 100, 1) + '%' : 'Không áp dụng: ' + fe.reason,
+        fe.value != null && fe.tvShare != null ? 'giá trị cuối kỳ chiếm ' + fmtN(fe.tvShare * 100, 0) + '%' : '');
     }
     let dd = null;
     if (shares > 0) {
@@ -524,7 +632,7 @@ window.VST = window.VST || {};
     const out = {
       symbol: row.symbol, kind: kind, price: row.price, priceVnd: priceVnd, eps: eps, bvps: bvps,
       methods: methods, fair: fair, lo: lo, hi: hi, upside: upside, verdict: verdict,
-      spread: lo > 0 ? hi / lo : null, peer: peer, hist: hist, dcf: dc, ddm: dd, ev: ev, quality: q,
+      spread: lo > 0 ? hi / lo : null, peer: peer, hist: hist, dcf: dc, fcfe: fe, ddm: dd, ev: ev, quality: q,
       graham: grahamInfo, ri: { roe: hist.roe, pb: riPb, pbRaw: riRaw, capped: riRaw != null && riRaw !== riPb, bvps: bvps },
       peers: peerTable(row, peer, input, kind, cfg), sector: row.sector, name: row.name,
       fin: finSummary(P, Y, kind, input.company),
@@ -562,10 +670,13 @@ window.VST = window.VST || {};
     if (by.ev && by.ev.value) out.push('Theo EV/EBITDA trung vị ' + fmtN(v.ev.mult, 1) + ' lần, giá trị khoảng ' + k(by.ev.value) + ' nghìn đồng/cp.');
     if (v.dcf && v.dcf.value != null) {
       const d = v.dcf;
-      out.push('DCF dòng tiền tự do 5 năm (giả định suy từ số liệu lịch sử: doanh thu tăng ' + fmtN(d.g1 * 100, 1) + '%/năm giảm dần về ' + fmtN(d.gL * 100, 1) +
+      out.push('DCF – FCFF dòng tiền tự do 5 năm (giả định suy từ số liệu lịch sử: doanh thu tăng ' + fmtN(d.g1 * 100, 1) + '%/năm giảm dần về ' + fmtN(d.gL * 100, 1) +
         '%, biên EBIT ' + fmtN(d.m * 100, 1) + '%, WACC ' + fmtN(d.wacc * 100, 1) + '%) cho giá trị ' + k(d.value) + ' nghìn đồng/cp' +
         (d.tvShare > 0.75 ? '; giá trị cuối kỳ chiếm ' + fmtN(d.tvShare * 100, 0) + '% nên kết quả nhạy với giả định dài hạn.' : '.'));
     } else if (v.dcf) out.push('DCF không áp dụng: ' + v.dcf.reason + '.');
+    if (v.fcfe && v.fcfe.value != null) {
+      out.push('DCF – FCFE (dòng tiền cho cổ đông, chiết khấu bằng chi phí vốn chủ ' + fmtN(v.fcfe.ke * 100, 1) + '%) cho giá trị ' + k(v.fcfe.value) + ' nghìn đồng/cp.');
+    }
     if (v.ddm && v.ddm.value != null) out.push('Chiết khấu cổ tức (cổ tức tiền mặt ' + fmtN(v.ddm.dps) + ' đồng/cp, tỷ lệ chi trả ' + fmtN(v.ddm.payout * 100, 0) + '%, tăng trưởng bền vững ' + fmtN(v.ddm.gs * 100, 1) + '%) cho giá trị ' + k(v.ddm.value) + ' nghìn đồng/cp.');
     if (v.quality) {
       const qr = v.quality.ratio;
@@ -591,5 +702,5 @@ window.VST = window.VST || {};
     return Number(x).toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d });
   }
 
-  VST.valuation = { analyze: analyze, beta: beta, _: { median: median, peers: peers, history: history, dcf: dcf, ddm: ddm, quality: quality, evTable: evTable } };
+  VST.valuation = { analyze: analyze, beta: beta, _: { median: median, peers: peers, history: history, dcf: dcf, bankFcfe: bankFcfe, ddm: ddm, quality: quality, evTable: evTable } };
 })();
