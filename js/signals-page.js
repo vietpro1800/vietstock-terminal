@@ -40,7 +40,7 @@ VST.auth.guard().then(function (ctx) {
   Object.keys(bt.STRATEGIES).forEach(function (id) {
     const p = prefs.strategies && prefs.strategies[id];
     state.strategies[id] = {
-      on: p ? !!p.on : scfg.defaultStrategies.indexOf(id) >= 0,
+      on: !bt.STRATEGIES[id].intraday && (p ? !!p.on : scfg.defaultStrategies.indexOf(id) >= 0),
       params: Object.assign(bt.defaultParams(id), p && p.params),
     };
   });
@@ -64,7 +64,8 @@ VST.auth.guard().then(function (ctx) {
   // ---------- Điều khiển ----------
 
   function buildControls() {
-    // 50 chiến lược gom theo nhóm A–F (mỗi nhóm một khối thu gọn, mở sẵn nhóm có chiến lược đang bật).
+    // Các chiến lược gom theo nhóm A–G (mỗi nhóm một khối thu gọn, mở sẵn nhóm có chiến lược đang bật).
+    // Chiến lược trong ngày (nến phút) không quét ở đây: hiện nhưng không bật được.
     const item = function (id) {
       const st = bt.STRATEGIES[id];
       const s = state.strategies[id];
@@ -77,9 +78,12 @@ VST.auth.guard().then(function (ctx) {
             '" max="' + d.max + '" step="' + d.step + '" value="' + esc(v) + '">';
         return '<label class="form-field"><span>' + esc(d.label) + '</span>' + ctrl + '</label>';
       }).join('');
+      const note = st.intraday ? 'Chỉ chạy ở Backtest và Danh mục giả lập (cần nến trong ngày).'
+        : st.derivativeOnly ? 'Chỉ quét các mã phái sinh (phạm vi "Phái sinh").' : '';
       return '<div class="sg-strat">' +
-        '<label class="sg-strat-head"><input type="checkbox" data-on="' + id + '"' + (s.on ? ' checked' : '') + '>' +
-          '<span><b>' + st.no + '. ' + esc(st.name) + '</b><small class="dim">' + esc(st.desc) + '</small></span></label>' +
+        '<label class="sg-strat-head"><input type="checkbox" data-on="' + id + '"' + (s.on ? ' checked' : '') + (st.intraday ? ' disabled' : '') + '>' +
+          '<span><b>' + st.no + '. ' + esc(st.name) + '</b><small class="dim">' + esc(st.desc) + '</small>' +
+          (note ? '<small class="sg-strat-note">' + esc(note) + '</small>' : '') + '</span></label>' +
         '<details class="sg-params"><summary>Tham số</summary><div class="pp-params">' + fields + '</div>' +
           '<p class="sg-param-err auth-msg error" data-err="' + id + '" hidden></p></details></div>';
     };
@@ -170,7 +174,7 @@ VST.auth.guard().then(function (ctx) {
   }
 
   function enabled() {
-    return Object.keys(state.strategies).filter((id) => state.strategies[id].on)
+    return Object.keys(state.strategies).filter((id) => state.strategies[id].on && !bt.STRATEGIES[id].intraday)
       .map((id) => ({ id: id, params: state.strategies[id].params }));
   }
 
@@ -216,6 +220,10 @@ VST.auth.guard().then(function (ctx) {
     const idxSym = cfg.backtest.indexSymbol;
     if (enabled().some((s) => bt.STRATEGIES[s.id].needsIndex) && need.indexOf(idxSym) < 0 &&
       (force || !state.bars[idxSym] || state.days[idxSym] < days)) need.push(idxSym);
+    // Basis (needsVn30) cần chỉ số VN30 khi phạm vi có mã phái sinh.
+    const vn30Sym = cfg.derivatives.underlying;
+    if (enabled().some((s) => bt.STRATEGIES[s.id].needsVn30) && symbols.some((s) => bt.isDerivative(s, cfg.derivatives)) &&
+      need.indexOf(vn30Sym) < 0 && (force || !state.bars[vn30Sym] || state.days[vn30Sym] < days)) need.push(vn30Sym);
     if (need.length) {
       $('sg-reload').disabled = true;
       $('sg-loading').hidden = false;
@@ -269,12 +277,15 @@ VST.auth.guard().then(function (ctx) {
   }
 
   function compute() {
-    const strategies = enabled();
+    const all = enabled();
+    const stocks = all.filter((s) => !bt.STRATEGIES[s.id].derivativeOnly);
     const rows = [];
     scopeSymbols(state.scope).forEach(function (sym) {
       const bars = state.bars[sym];
       if (!bars) return;
-      sg.find(bars, strategies, state.window, { index: state.bars[cfg.backtest.indexSymbol] }).forEach((sig) => rows.push({ symbol: sym, sig: sig }));
+      const deriv = bt.isDerivative(sym, cfg.derivatives);
+      const ctx = { index: state.bars[cfg.backtest.indexSymbol], vn30: deriv ? state.bars[cfg.derivatives.underlying] : null };
+      sg.find(bars, deriv ? all : stocks, state.window, ctx).forEach((sig) => rows.push({ symbol: sym, sig: sig }));
     });
     state.rows = rows;
     render();

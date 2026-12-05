@@ -278,9 +278,6 @@
     eq(r.trades[0].pnl > 0, true, 'giao dịch có lãi');
   });
 
-  // ---------- Báo cáo ----------
-
-  const failed = results.filter(function (r) { return !r.ok; });
   // ---------- Hợp đồng tương lai (VN30F1M) ----------
   const DERIV = { multiplier: 100000, margin: 0.2, feePerContract: 20000, taxRate: 0.001,
     contracts: [{ symbol: 'VN30F1M', name: 'x' }] };
@@ -359,7 +356,7 @@
     eq(p.open, 'long');
   });
 
-  // ---------- Bộ 50 chiến lược ----------
+  // ---------- Bộ 52 chiến lược ----------
   // Nến giả ngẫu nhiên có hạt giống (lặp lại được).
   function rndBars(n, seed, base) {
     let r = seed, p = base, t = 1600000000;
@@ -373,11 +370,12 @@
     }
     return out;
   }
-  const RB = rndBars(700, 11, 25), RI = rndBars(700, 5, 1000);
+  const RB = rndBars(700, 11, 25), RI = rndBars(700, 5, 1000), RV = rndBars(700, 7, 25);
+  const DCOST = bt.costsFor('VN30F1M', { multiplier: 100000, margin: 0.2, feePerContract: 20000, taxRate: 0.001, contracts: [{ symbol: 'VN30F1M' }] });
 
-  test('50 chiến lược, đánh số 1–50, nhóm A–F theo thứ tự', function () {
+  test('52 chiến lược, đánh số 1–52, nhóm A–G theo thứ tự', function () {
     const ids = Object.keys(bt.STRATEGIES);
-    eq(ids.length, 50);
+    eq(ids.length, 52);
     ids.forEach(function (id, k) {
       const st = bt.STRATEGIES[id];
       eq(st.no, k + 1, id);
@@ -387,23 +385,23 @@
       if (bad) throw new Error('tham số mặc định không hợp lệ: ' + id + ' — ' + bad);
     });
     const order = ids.map(function (id) { return bt.STRATEGIES[id].group; }).join('');
-    eq(order, order.split('').sort().join(''), 'nhóm liền nhau A → F');
+    eq(order, order.split('').sort().join(''), 'nhóm liền nhau A → G');
   });
 
   test('Mọi chiến lược: đủ độ dài, không dùng dữ liệu tương lai, chạy được', function () {
     Object.keys(bt.STRATEGIES).forEach(function (id) {
       const st = bt.STRATEGIES[id], p = bt.defaultParams(id);
-      const full = st.signals(RB, p, { index: RI });
+      const full = st.signals(RB, p, { index: RI, vn30: RV });
       eq(full.entry.length, RB.length, id + ' entry');
       eq(full.exit.length, RB.length, id + ' exit');
       const k = 520;
-      const part = st.signals(RB.slice(0, k), p, { index: RI.slice(0, k) });
+      const part = st.signals(RB.slice(0, k), p, { index: RI.slice(0, k), vn30: RV.slice(0, k) });
       for (let i = 0; i < k; i++) {
         if (!!part.entry[i] !== !!full.entry[i] || !!part.exit[i] !== !!full.exit[i]) {
           throw new Error(id + ': tín hiệu phiên ' + i + ' thay đổi khi có thêm dữ liệu sau (nhìn trước tương lai)');
         }
       }
-      bt.run(RB, { strategy: id, capital: 100e6, startIndex: 300, index: RI });
+      bt.run(RB, { strategy: id, capital: 100e6, startIndex: 300, index: RI, vn30: RV, costs: st.derivativeOnly ? DCOST : null });
     });
   });
 
@@ -452,9 +450,13 @@
     eq(ps.dir[6], -1, 'SAR lật xuống khi giá giảm');
   });
 
-  test('Xếp hạng: đủ 50 dòng, sắp đúng chiều theo từng tiêu chí', function () {
+  test('Xếp hạng: đủ 52 dòng, sắp đúng chiều theo từng tiêu chí', function () {
     const rows = bt.rank(RB, { capital: 100e6, startIndex: 300, index: RI });
-    eq(rows.length, 50);
+    eq(rows.length, 52);
+    ['basis', 'orb'].forEach(function (id) {
+      const r = rows.find(function (x) { return x.id === id; });
+      if (!/hợp đồng tương lai/.test(r.error)) throw new Error(id + ': cổ phiếu phải báo chỉ dùng cho phái sinh');
+    });
     const ranked = rows.filter(function (r) { return r.rank != null; });
     for (let i = 1; i < ranked.length; i++) {
       if (ranked[i].metrics.totalReturn > ranked[i - 1].metrics.totalReturn) throw new Error('sai thứ tự lợi nhuận');
@@ -471,12 +473,114 @@
     eq(r.metrics.finalValue, bt.metrics(direct.equity, direct.trades).finalValue, 'dùng tham số truyền vào');
   });
 
+  // ---------- Nhóm G: phái sinh ----------
+  // Nến 15 phút giờ VN: phiên sáng 9:00–11:30, chiều 13:00–14:45. px(ngày, phút trong ngày) = [mở, cao, thấp, đóng].
+  function intraday(days) {
+    const out = [];
+    days.forEach(function (rows, d) {
+      const base = Date.UTC(2026, 0, 5 + d) / 1000 - 7 * 3600;
+      rows.forEach(function (r) {
+        out.push({ time: base + r[0] * 60, open: r[1], high: r[2], low: r[3], close: r[4], volume: 100 });
+      });
+    });
+    return out;
+  }
+  const H = function (h, m) { return h * 60 + (m || 0); };
+
+  test('ORB: vùng 30 phút đầu, mua khi vượt đỉnh, bán khi thủng đáy, chốt cuối phiên', function () {
+    const bars = intraday([[
+      [H(9), 1300, 1305, 1298, 1302], [H(9, 15), 1302, 1306, 1299, 1301], // vùng: cao 1306, thấp 1298
+      [H(9, 30), 1301, 1305, 1300, 1304],
+      [H(9, 45), 1304, 1310, 1303, 1308],   // vượt 1306 → mua
+      [H(10), 1308, 1312, 1307, 1311],      // không lặp tín hiệu
+      [H(13), 1311, 1311, 1296, 1297],      // thủng 1298 → tín hiệu bán
+      [H(14), 1297, 1299, 1295, 1296],      // nến kết thúc 14:15 = giờ chốt → flat
+      [H(14, 15), 1296, 1297, 1294, 1295], [H(14, 30), 1295, 1296, 1294, 1295],
+    ]]);
+    const s = bt.STRATEGIES.orb.signals(bars, bt.defaultParams('orb'));
+    eq(s.entry.map(Number).join(''), '000100000');
+    eq(s.exit.map(Number).join(''), '000001000');
+    eq(s.flat.map(Number).join(''), '000000111');
+    const s5 = bt.STRATEGIES.orb.signals(bars, Object.assign(bt.defaultParams('orb'), { range: 15 }));
+    eq(s5.entry.indexOf(true), 3, 'vùng 15 phút: đỉnh 1305, nến 9:30 đóng 1304 chưa vượt');
+  });
+
+  test('ORB trong engine: đóng vị thế ở nến sau giờ chốt, không giữ qua đêm, không mở mới cuối phiên', function () {
+    const day = [
+      [H(9), 1300, 1305, 1298, 1302], [H(9, 15), 1302, 1306, 1299, 1301],
+      [H(9, 45), 1304, 1310, 1303, 1308],                 // mua → khớp mở cửa nến sau
+      [H(10), 1309, 1312, 1307, 1311],
+      [H(14), 1311, 1313, 1310, 1312],                    // flat → đóng ở mở cửa nến 14:15
+      [H(14, 15), 1312.5, 1313, 1311, 1312], [H(14, 30), 1312, 1313, 1311, 1312],
+    ];
+    const bars = intraday([day, day]);
+    const res = bt.run(bars, { strategy: 'orb', capital: 100e6, costs: DCOST, direction: 'both' });
+    eq(res.trades.length, 2);
+    res.trades.forEach(function (t) {
+      eq(t.reason, 'eod');
+      eq(t.side, 'long');
+      eq(t.exitPrice, 1312.5);
+      eq(Math.floor((t.entryTime + 25200) / 86400), Math.floor((t.exitTime + 25200) / 86400), 'đóng trong ngày');
+    });
+    eq(res.pending, null);
+  });
+
+  test('Basis: z-score của (HĐTL − VN30), cần VN30 và phí phái sinh', function () {
+    const n = 40, fut = [], idx = [];
+    for (let i = 0; i < n; i++) {
+      const t = 1700000000 + i * 86400, v = 1300 + i;
+      const b = i === 30 ? -12 : i === 35 ? 12 : (i % 2 ? 1 : -1); // basis dao động ±1, phiên 30 rẻ bất thường, phiên 35 đắt
+      idx.push({ time: t, open: v, high: v, low: v, close: v, volume: 1 });
+      fut.push({ time: t, open: v + b, high: v + b, low: v + b, close: v + b, volume: 1 });
+    }
+    const s = bt.STRATEGIES.basis.signals(fut, bt.defaultParams('basis'), { vn30: idx });
+    eq(s.entry.indexOf(true), 30);
+    eq(s.exit.indexOf(true), 35);
+    eq(bt.STRATEGIES.basis.signals(fut, bt.defaultParams('basis'), {}).entry.some(Boolean), false);
+    let msg = '';
+    try { bt.run(fut, { strategy: 'basis', capital: 100e6, costs: DCOST }); } catch (e) { msg = e.message; }
+    if (!/VN30/.test(msg)) throw new Error('thiếu VN30 phải báo lỗi');
+    const res = bt.run(fut, { strategy: 'basis', capital: 100e6, costs: DCOST, vn30: idx });
+    eq(res.trades.length, 1);
+    eq(res.trades[0].entryIndex, 31);
+    eq(res.trades[0].exitIndex, 36);
+  });
+
+  test('Sharpe với nến trong ngày: tính theo giá trị cuối mỗi ngày', function () {
+    const daily = [100, 101, 99, 103, 104].map(function (v, i) { return { time: 1700000000 + i * 86400, value: v }; });
+    const intra = [];
+    daily.forEach(function (e) { intra.push({ time: e.time - 3600, value: e.value * 0.97 }, { time: e.time, value: e.value }); });
+    intra[0].value = 100;
+    eq(bt.metrics(intra, null).sharpe.toFixed(10), bt.metrics(daily, null).sharpe.toFixed(10));
+  });
+
+  test('Xếp hạng phái sinh: chiến lược trong ngày dùng dữ liệu riêng (opts.data)', function () {
+    const day = [
+      [H(9), 1300, 1305, 1298, 1302], [H(9, 15), 1302, 1306, 1299, 1301],
+      [H(9, 45), 1304, 1310, 1303, 1308], [H(10), 1309, 1312, 1307, 1311],
+      [H(14), 1311, 1313, 1310, 1312], [H(14, 15), 1312.5, 1313, 1311, 1312],
+    ];
+    const ib = intraday([day, day, day]);
+    const rows = bt.rank(RB, { capital: 100e6, startIndex: 300, costs: DCOST, vn30: RV, ids: ['orb', 'basis', 'maCross'],
+      data: { orb: { bars: ib, startIndex: 0 } } });
+    const orb = rows.find(function (r) { return r.id === 'orb'; });
+    eq(orb.error, '');
+    eq(orb.closed, 3);
+    const miss = bt.rank(RB, { capital: 100e6, startIndex: 300, costs: DCOST, ids: ['orb', 'basis'], data: { orb: { error: 'Không tải được nến 15 phút.' } } });
+    eq(miss.find(function (r) { return r.id === 'orb'; }).error, 'Không tải được nến 15 phút.');
+    if (!/VN30/.test(miss.find(function (r) { return r.id === 'basis'; }).error)) throw new Error('basis thiếu VN30 phải báo lỗi');
+    eq(bt.resolutionOf('orb', { tf: '5' }), '5');
+    eq(bt.resolutionOf('maCross'), 'D');
+  });
+
   test('Cổ phiếu: buyCost giữ nguyên (deposit = giá trị)', function () {
     const b = bt.buyCost(25, 100);
     eq(b.deposit, b.value);
     eq(b.total, 2500000 + 3750);
   });
 
+  // ---------- Báo cáo ----------
+  const failed = results.filter(function (r) { return !r.ok; });
   if (isNode) {
     results.forEach(function (r) { console.log((r.ok ? '  ✓ ' : '  ✗ ') + r.name + (r.ok ? '' : ' — ' + r.err)); });
     console.log('\n' + (results.length - failed.length) + '/' + results.length + ' bài kiểm tra đạt.');

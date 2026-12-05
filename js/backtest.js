@@ -321,6 +321,37 @@
     return k;
   }
 
+  // z-score trượt của chuỗi có thể có null (cần đủ `period` giá trị liên tiếp).
+  function basisZ(x, period) {
+    return x.map(function (v, i) {
+      if (v == null || i < period - 1) return null;
+      let s = 0, s2 = 0;
+      for (let j = i - period + 1; j <= i; j++) { if (x[j] == null) return null; s += x[j]; s2 += x[j] * x[j]; }
+      const m = s / period, sd = Math.sqrt(Math.max(0, (s2 - period * m * m) / (period - 1)));
+      return sd > 0 ? (v - m) / sd : null;
+    });
+  }
+  // Phút trong ngày (giờ VN) của thời điểm bắt đầu nến.
+  function vnMinute(t) { const d = vnDate(t); return d.getUTCHours() * 60 + d.getUTCMinutes(); }
+  function vnDay(t) { return Math.floor((t + 7 * 3600) / 86400); }
+  // ORB trên nến trong ngày: vùng = nến bắt đầu trong `range` phút kể từ nến đầu tiên của ngày.
+  // flat[i]: nến i kết thúc lúc/ sau giờ chốt → đóng vị thế ở giá mở cửa nến kế tiếp, không mở mới.
+  function orbSignals(bars, p) {
+    const n = bars.length, tf = +p.tf, cut = Math.floor(+p.cut / 100) * 60 + (+p.cut % 100);
+    const entry = new Array(n).fill(false), exit = new Array(n).fill(false), flat = new Array(n).fill(false);
+    let day = null, first = 0, hi = -Infinity, lo = Infinity, up = false, down = false;
+    for (let i = 0; i < n; i++) {
+      const t = bars[i].time, d = vnDay(t), m = vnMinute(t);
+      if (d !== day) { day = d; first = m; hi = -Infinity; lo = Infinity; up = false; down = false; }
+      if (m + tf >= cut) { flat[i] = true; continue; }
+      if (m < first + p.range) { hi = Math.max(hi, bars[i].high); lo = Math.min(lo, bars[i].low); continue; }
+      const c = bars[i].close;
+      if (!up && c > hi) { entry[i] = true; up = true; }
+      if (!down && c < lo) { exit[i] = true; down = true; }
+    }
+    return { entry: entry, exit: exit, flat: flat };
+  }
+
   const MORE = {
     // ===== A. Theo xu hướng =====
     priceMa: {
@@ -1154,9 +1185,48 @@
         };
       },
     },
+    // ===== G. Phái sinh (chỉ hợp đồng tương lai VN30) =====
+    basis: {
+      group: 'G', no: 51, name: 'Chênh lệch phái sinh – VN30 (basis)',
+      desc: 'Chỉ dùng cho hợp đồng tương lai VN30, nến ngày. Basis = giá HĐTL − chỉ số VN30. Mua khi z-score của basis (so với trung bình N phiên) cắt xuống dưới −k ' +
+        '(HĐTL rẻ bất thường so với chỉ số), bán khi z-score cắt lên trên +k (đắt bất thường). Basis nhảy khi chuỗi liên tục chuyển hợp đồng lúc đáo hạn.',
+      derivativeOnly: true, needsVn30: true,
+      params: [
+        { key: 'period', label: 'Chu kỳ trung bình basis', def: 20, min: 5, max: 120, step: 1 },
+        { key: 'k', label: 'Ngưỡng z-score (k)', def: 1.5, min: 0.5, max: 4, step: 0.1 },
+      ],
+      lookback: function (p) { return p.period + 2; },
+      signals: function (bars, p, ctx) {
+        const n = bars.length;
+        const ref = alignIndex(bars, ctx && ctx.vn30);
+        if (!ref) return { entry: new Array(n).fill(false), exit: new Array(n).fill(false) };
+        const basis = bars.map(function (b, i) { return ref[i] == null ? null : b.close - ref[i]; });
+        const z = basisZ(basis, p.period);
+        return {
+          entry: series(n, (i) => i > 0 && z[i] != null && z[i - 1] != null && z[i] < -p.k && z[i - 1] >= -p.k),
+          exit: series(n, (i) => i > 0 && z[i] != null && z[i - 1] != null && z[i] > p.k && z[i - 1] <= p.k),
+          basis: basis, z: z,
+        };
+      },
+    },
+    orb: {
+      group: 'G', no: 52, name: 'Bứt phá vùng giá đầu phiên (ORB)',
+      desc: 'Chỉ dùng cho hợp đồng tương lai, chạy trên nến trong ngày. Vùng giá đầu phiên = cao/thấp của N phút đầu tiên. Sau đó mua khi giá đóng cửa vượt đỉnh vùng, ' +
+        'bán khi đóng cửa thủng đáy vùng (mỗi chiều tối đa 1 lần/ngày); đóng mọi vị thế trước giờ chốt, không giữ qua đêm.',
+      derivativeOnly: true, intraday: true,
+      resolution: function (p) { return String(p.tf); },
+      params: [
+        { key: 'tf', label: 'Khung nến', def: '15', options: [['5', '5 phút'], ['15', '15 phút'], ['30', '30 phút']] },
+        { key: 'range', label: 'Vùng đầu phiên (phút)', def: 30, min: 5, max: 120, step: 5 },
+        { key: 'cut', label: 'Đóng vị thế lúc', def: '1415', options: [['1400', '14:00'], ['1415', '14:15'], ['1425', '14:25']] },
+      ],
+      lookback: function () { return 2; },
+      validate: function (p) { if (p.range < +p.tf) return 'Vùng đầu phiên phải dài ít nhất bằng 1 nến (' + p.tf + ' phút).'; },
+      signals: function (bars, p) { return orbSignals(bars, p); },
+    },
   };
 
-  // Nhóm chiến lược (thứ tự hiển thị); mỗi chiến lược có group và số thứ tự no (1–50).
+  // Nhóm chiến lược (thứ tự hiển thị); mỗi chiến lược có group và số thứ tự no (1–52).
   const GROUPS = [
     { id: 'A', name: 'A. Theo xu hướng' },
     { id: 'B', name: 'B. Động lượng, dao động' },
@@ -1164,14 +1234,21 @@
     { id: 'D', name: 'D. Giá và khối lượng' },
     { id: 'E', name: 'E. Mẫu hình giá và nến' },
     { id: 'F', name: 'F. So với thị trường, lịch' },
+    { id: 'G', name: 'G. Phái sinh' },
   ];
   Object.assign(STRATEGIES, MORE);
-  // Sắp lại theo số thứ tự để Object.keys(STRATEGIES) đi đúng nhóm A → F.
+  // Sắp lại theo số thứ tự để Object.keys(STRATEGIES) đi đúng nhóm A → G.
   Object.keys(STRATEGIES).sort(function (x, y) { return STRATEGIES[x].no - STRATEGIES[y].no; }).forEach(function (id) {
     const st = STRATEGIES[id];
     delete STRATEGIES[id];
     STRATEGIES[id] = st;
   });
+
+  // Khung nến chiến lược cần: 'D' (ngày) hoặc số phút ('5', '15', '30') với chiến lược trong ngày.
+  function resolutionOf(id, params) {
+    const st = STRATEGIES[id];
+    return st && st.resolution ? st.resolution(Object.assign(defaultParams(id), params || {})) : 'D';
+  }
 
   function defaultParams(id) {
     const out = {};
@@ -1183,6 +1260,9 @@
 
   // opts: { strategy, params, capital, costs, startIndex, stopLoss, takeProfit, signals?, direction?, index? }
   //   index: nến VN-Index cho chiến lược cần chỉ số (needsIndex), khớp theo ngày.
+  //   vn30: nến ngày chỉ số VN30 cho chiến lược basis (needsVn30). Chiến lược derivativeOnly chỉ chạy với phí phái sinh (costs.shortable).
+  //   Chiến lược trong ngày (intraday, resolution(params) = khung nến) trả thêm sig.flat: phiên/nến có flat đóng mọi vị thế
+  //   (lý do 'eod'), không mở mới.
   //   stopLoss / takeProfit: tỷ lệ (0,07 = 7%), 0 hoặc null = tắt.
   //   signals: truyền sẵn { entry, exit } (dùng trong kiểm thử) thay cho strategy.
   //   direction (chỉ khi costs.shortable, tức phái sinh; cổ phiếu luôn 'long'):
@@ -1213,8 +1293,11 @@
       const params = Object.assign(defaultParams(opts.strategy), opts.params || {});
       const bad = st.validate && st.validate(params);
       if (bad) throw new BacktestError(bad);
-      sig = st.signals(bars, params, { index: opts.index });
+      if (st.derivativeOnly && !costs.shortable) throw new BacktestError('Chiến lược này chỉ dùng cho hợp đồng tương lai (VN30F1M, VN30F2M).');
+      if (st.needsVn30 && !(opts.vn30 && opts.vn30.length)) throw new BacktestError('Không tải được chỉ số VN30 nên không tính được chênh lệch (basis).');
+      sig = st.signals(bars, params, { index: opts.index, vn30: opts.vn30 });
     }
+    const flat = sig.flat || null; // chiến lược trong ngày: đóng vị thế cuối phiên
     const sl = opts.stopLoss > 0 ? opts.stopLoss : 0;
     const tp = opts.takeProfit > 0 ? opts.takeProfit : 0;
 
@@ -1260,14 +1343,17 @@
       if (pos) {
         const long = pos.side > 0;
         const against = long ? sig.exit[i] : sig.entry[i]; // tín hiệu ngược chiều vị thế
+        if (flat && flat[i]) exitReason = exitReason || 'eod';
         if (!exitReason) {
           if (sl && (long ? bar.close <= pos.price * (1 - sl) : bar.close >= pos.price * (1 + sl))) exitReason = 'stop';
           else if (tp && (long ? bar.close >= pos.price * (1 + tp) : bar.close <= pos.price * (1 - tp))) exitReason = 'take';
           else if (against) exitReason = 'signal';
         }
         if (exitReason && canSell(pos.index, i + 1, costs.settleDays)) {
-          pending = { close: exitReason, open: dir === 'both' && against ? -pos.side : 0 };
+          pending = { close: exitReason, open: dir === 'both' && against && exitReason !== 'eod' ? -pos.side : 0 };
         }
+      } else if (flat && flat[i]) {
+        // gần hết phiên: không mở vị thế mới
       } else if (sig.entry[i] && dir !== 'short') {
         pending = { open: 1 };
       } else if (sig.exit[i] && dir !== 'long') {
@@ -1327,7 +1413,8 @@
 
   // Chạy nhiều chiến lược trên cùng dữ liệu, trả về bảng đã xếp hạng (không ném lỗi: chiến lược lỗi có `error`).
   // opts: như run() (capital, costs, startIndex, stopLoss, takeProfit, direction, index) +
-  //   ids: danh sách chiến lược (mặc định tất cả), params: { id: tham số } (thiếu = mặc định), by: khóa RANK_KEYS.
+  //   ids: danh sách chiến lược (mặc định tất cả), params: { id: tham số } (thiếu = mặc định), by: khóa RANK_KEYS,
+  //   vn30, data: { id: { bars, startIndex } | { error } } — dữ liệu riêng cho chiến lược trong ngày (nến phút).
   // Mỗi dòng: { id, no, group, name, rank, metrics, closed, open, error }. Chiến lược không có giao dịch nào xếp cuối.
   function rank(bars, opts) {
     opts = opts || {};
@@ -1338,7 +1425,15 @@
       const row = { id: id, no: st.no, group: st.group, name: st.name, metrics: null, closed: 0, open: false, error: '' };
       try {
         const params = Object.assign(defaultParams(id), (opts.params && opts.params[id]) || {});
-        const res = run(bars, Object.assign({}, opts, { strategy: id, params: params, signals: null }));
+        let b = bars, o = { strategy: id, params: params, signals: null };
+        if (st.intraday) {
+          const d = opts.data && opts.data[id];
+          if (!st.derivativeOnly || costsOf(opts.costs).shortable) {
+            if (!d || d.error || !d.bars) throw new BacktestError((d && d.error) || 'Chưa có nến trong ngày cho chiến lược này.');
+            b = d.bars; o.startIndex = d.startIndex;
+          }
+        }
+        const res = run(b, Object.assign({}, opts, o));
         row.metrics = metrics(res.equity, res.trades);
         row.closed = row.metrics.trades;
         row.open = res.trades.some(function (t) { return t.open; });
@@ -1429,9 +1524,15 @@
     }
     out.maxDrawdown = maxDrawdown(values);
 
-    // Sharpe năm hóa từ lợi nhuận ngày (lãi suất phi rủi ro = 0).
+    // Sharpe năm hóa từ lợi nhuận ngày (lãi suất phi rủi ro = 0). Nến trong ngày: lấy giá trị cuối mỗi ngày (giờ VN).
+    const daily = [];
+    equity.forEach(function (e, i) {
+      const d = Math.floor((e.time + 7 * 3600) / 86400);
+      if (i > 0 && Math.floor((equity[i - 1].time + 7 * 3600) / 86400) === d) daily[daily.length - 1] = e.value;
+      else daily.push(e.value);
+    });
     const rets = [];
-    for (let i = 1; i < values.length; i++) if (values[i - 1] > 0) rets.push(values[i] / values[i - 1] - 1);
+    for (let i = 1; i < daily.length; i++) if (daily[i - 1] > 0) rets.push(daily[i] / daily[i - 1] - 1);
     if (rets.length > 1) {
       const mean = rets.reduce(function (a, b) { return a + b; }, 0) / rets.length;
       const sd = Math.sqrt(rets.reduce(function (a, r) { return a + (r - mean) * (r - mean); }, 0) / (rets.length - 1));
@@ -1477,6 +1578,7 @@
     GROUPS: GROUPS,
     RANK_KEYS: RANK_KEYS,
     rank: rank,
+    resolutionOf: resolutionOf,
     selectOptions: selectOptions,
     sortRank: sortRank,
     alignIndex: alignIndex,

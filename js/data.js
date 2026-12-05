@@ -29,9 +29,9 @@ window.VST = window.VST || {};
       return bars;
     }
 
-    // Nến ngày trong khoảng [from, to] (Unix giây). Dùng cho backtest.
-    getHistoryRange(symbol, from, to) {
-      return this._fetchBars(symbol, 'D', Math.floor(from), Math.floor(to));
+    // Nến trong khoảng [from, to] (Unix giây). Dùng cho backtest. resolution: 'D' (mặc định) hoặc số phút ('5', '15', '30').
+    getHistoryRange(symbol, from, to, resolution) {
+      return this._fetchBars(symbol, resolution || 'D', Math.floor(from), Math.floor(to));
     }
 
     async _fetchBars(symbol, resolution, from, to) {

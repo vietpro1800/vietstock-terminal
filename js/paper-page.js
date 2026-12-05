@@ -16,7 +16,7 @@ VST.auth.guard().then(function (ctx) {
   const STORE_KEY = 'vst.paper.v1';
   const TABLE = 'paper_portfolios';
   const COLUMNS = 'id, name, config, created_at, updated_at';
-  const REASONS = { signal: 'Tín hiệu chiến lược', stop: 'Cắt lỗ', take: 'Chốt lời', open: 'Đang nắm giữ' };
+  const REASONS = { signal: 'Tín hiệu chiến lược', stop: 'Cắt lỗ', take: 'Chốt lời', eod: 'Đóng cuối phiên', open: 'Đang nắm giữ' };
 
   // Đổi nguồn dữ liệu tại đây (cùng lớp với trang backtest).
   const source = new VST.VndirectSource({ batchSize: cfg.batchSize });
@@ -28,7 +28,7 @@ VST.auth.guard().then(function (ctx) {
     sims: {},         // id → kết quả paper.simulate
     computing: {},    // id → Promise
     prices: {},       // giá realtime { mã: giá }
-    bars: {},         // mã → { from, at, promise }
+    bars: {},         // 'mã|khung' → { from, at, promise }
     editing: null,    // null | 'new' | id
     dirty: false,
   };
@@ -84,15 +84,18 @@ VST.auth.guard().then(function (ctx) {
 
   // ---------- Dữ liệu giá & tính toán ----------
 
-  // Nến ngày của một mã từ thời điểm `from`; dùng lại trong refreshMs nếu đã tải đủ xa.
-  function barsFor(sym, from, force) {
+  // Nến của một mã từ thời điểm `from` (resolution: 'D' mặc định, hoặc số phút cho chiến lược trong ngày);
+  // dùng lại trong refreshMs nếu đã tải đủ xa.
+  function barsFor(sym, from, force, resolution) {
+    resolution = resolution || 'D';
+    const key = sym + '|' + resolution;
     const now = Math.floor(Date.now() / 1000);
-    const c = state.bars[sym];
+    const c = state.bars[key];
     if (c && !force && c.from <= from && Date.now() - c.at < pcfg.refreshMs) return c.promise;
     const start = c && c.from < from ? c.from : from;
-    const promise = source.getHistoryRange(sym, start, now);
-    state.bars[sym] = { from: start, at: Date.now(), promise: promise };
-    promise.catch(function () { if (state.bars[sym] && state.bars[sym].promise === promise) delete state.bars[sym]; });
+    const promise = source.getHistoryRange(sym, start, now, resolution);
+    state.bars[key] = { from: start, at: Date.now(), promise: promise };
+    promise.catch(function () { if (state.bars[key] && state.bars[key].promise === promise) delete state.bars[key]; });
     return promise;
   }
 
@@ -102,16 +105,25 @@ VST.auth.guard().then(function (ctx) {
     const job = (async function () {
       const startT = paper.dateToTime(c.start);
       const warm = Math.max(cfg.backtest.warmupDays, Math.ceil(paper.lookback(c) * 1.5) + 30);
-      const jobs = c.symbols.map((s) => barsFor(s, startT - warm * DAY, force));
+      const st = bt.STRATEGIES[c.strategy];
+      const res0 = bt.resolutionOf(c.strategy, c.params);
+      // Chiến lược trong ngày: nến phút, tối đa deriv.intradayDays ngày gần nhất (nguồn giữ lịch sử phút có hạn).
+      const symFrom = res0 === 'D' ? startT - warm * DAY
+        : Math.max(startT, Math.floor(Date.now() / 1000) - deriv.intradayDays * DAY) - 5 * DAY;
+      const jobs = c.symbols.map((s) => barsFor(s, symFrom, force, res0));
       // VN-Index: so sánh hiệu suất và cho chiến lược cần chỉ số (tải cùng độ dài lịch sử).
       jobs.push(barsFor(cfg.backtest.indexSymbol, startT - warm * DAY, force));
+      // Chỉ số VN30 cho chiến lược basis (chỉ khi danh mục có mã phái sinh).
+      const needVn30 = st.needsVn30 && c.symbols.some(isDeriv);
+      if (needVn30) jobs.push(barsFor(deriv.underlying, startT - warm * DAY, force));
       const res = await Promise.allSettled(jobs);
       const bars = {};
       c.symbols.forEach(function (s, i) {
         bars[s] = res[i].status === 'fulfilled' ? res[i].value : messageError(res[i].reason);
       });
-      const idx = res[res.length - 1];
-      state.sims[p.id] = paper.simulate(c, bars, idx.status === 'fulfilled' ? idx.value : null, { derivatives: deriv });
+      const idx = res[c.symbols.length];
+      const vn30 = needVn30 && res[c.symbols.length + 1].status === 'fulfilled' ? res[c.symbols.length + 1].value : null;
+      state.sims[p.id] = paper.simulate(c, bars, idx.status === 'fulfilled' ? idx.value : null, { derivatives: deriv, vn30: vn30 });
       return state.sims[p.id];
     })();
     state.computing[p.id] = job;
@@ -339,7 +351,7 @@ VST.auth.guard().then(function (ctx) {
           '<td class="num">' + fmtMoney(p.value) + '</td>' +
           '<td class="num ' + cls(p.pnl) + '">' + fmtSigned(p.pnl) + '</td>' +
           '<td class="num ' + cls(p.pnl) + '">' + fmtPct(p.pnlPct) + '</td>' +
-          '<td>' + fmtDate(p.entryTime) + '</td>' +
+          '<td>' + fmtWhen(p.entryTime) + '</td>' +
           '<td>' + (p.derivative ? 'Đóng được ngay' : p.sellableTime ? fmtDate(p.sellableTime) : 'Chưa đủ T+2') + '</td></tr>';
       }).join('') + '</tbody>';
   }
@@ -353,8 +365,8 @@ VST.auth.guard().then(function (ctx) {
     $('pp-trades').innerHTML = '<thead><tr><th>Mã</th><th>Ngày mở</th><th class="num">Giá mở</th><th>Ngày đóng</th><th class="num">Giá đóng</th>' +
       '<th class="num">KL</th><th class="num">Lãi/lỗ</th><th class="num">%</th><th>Lý do đóng</th></tr></thead><tbody>' +
       s.trades.map(function (t) {
-        return '<tr><td class="sym">' + esc(t.symbol) + sideTag(t) + '</td><td>' + fmtDate(t.entryTime) + '</td>' +
-          '<td class="num">' + fmtNum(t.entryPrice, 2, 2) + '</td><td>' + fmtDate(t.exitTime) + '</td>' +
+        return '<tr><td class="sym">' + esc(t.symbol) + sideTag(t) + '</td><td>' + fmtWhen(t.entryTime) + '</td>' +
+          '<td class="num">' + fmtNum(t.entryPrice, 2, 2) + '</td><td>' + fmtWhen(t.exitTime) + '</td>' +
           '<td class="num">' + fmtNum(t.exitPrice, 2, 2) + '</td><td class="num">' + fmtQty(t.symbol, t.shares) + '</td>' +
           '<td class="num ' + cls(t.pnl) + '">' + fmtSigned(t.pnl) + '</td>' +
           '<td class="num ' + cls(t.pnl) + '">' + fmtPct(t.pnlPct) + '</td>' +
@@ -484,7 +496,7 @@ VST.auth.guard().then(function (ctx) {
         stopLoss: $('pp-f-sl').value,
         takeProfit: $('pp-f-tp').value,
         direction: $('pp-f-direction').value,
-      }, { maxSymbols: pcfg.maxSymbols, isSymbol: (s) => !!uni.info[s] || isDeriv(s) });
+      }, { maxSymbols: pcfg.maxSymbols, isSymbol: (s) => !!uni.info[s] || isDeriv(s), isDerivative: isDeriv });
     } catch (err) {
       formError(err.name === 'PaperError' ? err.message : 'Dữ liệu chưa hợp lệ.');
       return;
@@ -558,6 +570,13 @@ VST.auth.guard().then(function (ctx) {
     return fmtNum(v, 0, 0);
   }
   function fmtDate(t) { return paper.timeToDate(t).split('-').reverse().join('/'); }
+  // Ngày, kèm giờ VN nếu danh mục đang xem chạy chiến lược trong ngày (nến phút).
+  function fmtWhen(t) {
+    const p = byId(state.selected);
+    if (!p || !p.config || !bt.STRATEGIES[p.config.strategy].intraday) return fmtDate(t);
+    const d = new Date((t + 7 * 3600) * 1000);
+    return fmtDate(t) + ' ' + String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0');
+  }
   function fmtClock(ms) {
     const d = new Date(ms);
     return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');

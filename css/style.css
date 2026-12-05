@@ -1639,6 +1639,8 @@ body.hmpage { background: var(--hm-bg); }
 .sg-strat-head input { width: 18px; height: 18px; margin: 2px 0 0; flex: none; accent-color: var(--accent); }
 .sg-strat-head span { display: grid; gap: 2px; min-width: 0; }
 .sg-strat-head small { font-size: 11px; line-height: 1.4; }
+.sg-strat-head .sg-strat-note { color: var(--accent); }
+.sg-strat-head input:disabled { cursor: not-allowed; }
 .sg-params summary { min-height: 36px; display: flex; align-items: center; cursor: pointer; font-size: 12px; color: var(--text-dim); }
 .sg-params[open] summary { margin-bottom: 6px; }
 .sg-params .pp-params { grid-template-columns: repeat(2, minmax(0, 1fr)); }
