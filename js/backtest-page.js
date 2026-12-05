@@ -28,7 +28,8 @@ VST.auth.guard().then(function (ctx) {
   // ---------- Form ----------
 
   function buildForm() {
-    $('bt-symbol-list').innerHTML = cfg.boardSymbols.map((s) => '<option value="' + s + '">').join('');
+    $('bt-symbol-list').innerHTML = cfg.boardSymbols.map((s) => '<option value="' + s + '">').join('') +
+      cfg.derivatives.contracts.map((c) => '<option value="' + c.symbol + '" label="' + esc(c.name) + '">').join('');
     $('bt-symbol').value = prefs.symbol || cfg.defaultSymbol;
     $('bt-capital').value = prefs.capital || cfg.backtest.defaultCapital;
 
@@ -53,6 +54,15 @@ VST.auth.guard().then(function (ctx) {
     renderParams();
 
     $('bt-sl').value = prefs.sl || '';
+    // Hướng giao dịch: chỉ hiện khi mã là phái sinh (cổ phiếu luôn chỉ mua).
+    $('bt-direction').innerHTML = bt.DIRECTIONS.map((d) =>
+      '<option value="' + d + '">' + esc(bt.DIRECTION_LABELS[d]) + '</option>').join('');
+    $('bt-direction').value = bt.DIRECTIONS.indexOf(prefs.direction) >= 0 ? prefs.direction : 'long';
+    const toggleDirection = function () {
+      $('bt-direction-field').hidden = !bt.isDerivative($('bt-symbol').value.trim().toUpperCase(), cfg.derivatives);
+    };
+    $('bt-symbol').addEventListener('input', toggleDirection);
+    toggleDirection();
     $('bt-tp').value = prefs.tp || '';
     const c = prefs.costs || {};
     const d = bt.DEFAULT_COSTS;
@@ -145,10 +155,13 @@ VST.auth.guard().then(function (ctx) {
     };
 
     state.params[strategy] = params;
+    // Hợp đồng tương lai: phí/ký quỹ theo VST.config.derivatives (bỏ qua ô phí % của cổ phiếu).
+    const derivCosts = bt.costsFor(symbol, cfg.derivatives);
     return {
       symbol: symbol, capital: capital, start: start, end: end,
-      strategy: strategy, params: params, sl: sl, tp: tp, costsPct: costsPct,
-      costs: { buyFee: costsPct.buyFee / 100, sellFee: costsPct.sellFee / 100, sellTax: costsPct.sellTax / 100 },
+      strategy: strategy, params: params, sl: sl, tp: tp, costsPct: costsPct, derivative: !!derivCosts,
+      direction: derivCosts ? $('bt-direction').value : 'long',
+      costs: derivCosts || { buyFee: costsPct.buyFee / 100, sellFee: costsPct.sellFee / 100, sellTax: costsPct.sellTax / 100 },
       lookback: st.lookback(params),
     };
   }
@@ -189,7 +202,7 @@ VST.auth.guard().then(function (ctx) {
       }
 
       const res = bt.run(bars, {
-        strategy: s.strategy, params: s.params, capital: s.capital, costs: s.costs,
+        strategy: s.strategy, params: s.params, capital: s.capital, costs: s.costs, direction: s.direction,
         startIndex: startIndex, stopLoss: s.sl / 100, takeProfit: s.tp / 100,
       });
       const hold = bt.buyAndHold(bars, startIndex, s.capital, s.costs);
@@ -204,7 +217,16 @@ VST.auth.guard().then(function (ctx) {
       if (warmBars < s.lookback) {
         warnings.push('Không đủ ' + s.lookback + ' phiên trước ngày bắt đầu để tính chỉ báo, nên những phiên đầu có thể chưa có tín hiệu.');
       }
-      const gaps = bt.detectGaps(bars.slice(startIndex - (startIndex > 0 ? 1 : 0)));
+      if (s.derivative) {
+        const d = cfg.derivatives;
+        const one = bt.buyCost(bars[bars.length - 1].close, 1, s.costs).total;
+        warnings.push('Hợp đồng tương lai ' + s.symbol + ' (chuỗi liên tục, tự chuyển hợp đồng khi đáo hạn): 1 hợp đồng = điểm × ' +
+          d.multiplier.toLocaleString('vi-VN') + ' đ, ký quỹ ' + (d.margin * 100).toLocaleString('vi-VN') + '% (hiện ~' + one.toLocaleString('vi-VN') +
+          ' đ/hợp đồng), phí ~' + d.feePerContract.toLocaleString('vi-VN') + ' đ/hợp đồng/chiều, đóng vị thế được ngay (T+0). ' +
+          'Hướng: ' + bt.DIRECTION_LABELS[s.direction].toLowerCase() + '; lãi/lỗ đã nhân đòn bẩy, không tính gọi ký quỹ bổ sung. Ô phí/thuế % chỉ áp dụng cho cổ phiếu.');
+        if (one > s.capital) warnings.push('Vốn ban đầu không đủ ký quỹ 1 hợp đồng nên chiến lược không có giao dịch.');
+      }
+      const gaps = s.derivative ? [] : bt.detectGaps(bars.slice(startIndex - (startIndex > 0 ? 1 : 0)));
       if (gaps.length) {
         warnings.push('<b>Dữ liệu có dấu hiệu chưa điều chỉnh:</b> giá giảm hơn 7,5% so với phiên trước (vượt biên độ sàn HOSE) vào ' +
           gaps.slice(0, 6).map((g) => VST.fmtDate(g.time) + ' (−' + VST.fmtPct(g.drop * 100) + '%)').join(', ') +
@@ -227,7 +249,10 @@ VST.auth.guard().then(function (ctx) {
 
   function render(s, bars, res, hold, index, warnings) {
     $('bt-result').hidden = false;
-    $('bt-title').textContent = s.symbol + ' · ' + bt.STRATEGIES[s.strategy].name;
+    $('bt-title').textContent = s.symbol + ' · ' + bt.STRATEGIES[s.strategy].name +
+      (s.derivative && s.direction !== 'long' ? ' · ' + bt.DIRECTION_LABELS[s.direction] : '');
+    $('bt-price-unit').textContent = s.derivative ? 'Giá: điểm' : 'Giá: nghìn đồng';
+    $('bt-qty-head').textContent = s.derivative ? 'SL HĐ' : 'SL CP';
     $('bt-range').textContent = VST.fmtDate(bars[0].time) + ' – ' + VST.fmtDate(bars[bars.length - 1].time) +
       ' · ' + bars.length + ' phiên';
 
@@ -281,15 +306,15 @@ VST.auth.guard().then(function (ctx) {
       const cls = t.pnl > 0 ? 'up' : t.pnl < 0 ? 'down' : 'ref';
       return '<tr' + (t.open ? ' class="bt-open"' : '') + '>' +
         '<td class="dim">' + (i + 1) + '</td>' +
-        '<td>' + VST.fmtDate(t.entryTime) + '</td>' +
+        '<td>' + VST.fmtDate(t.entryTime) + (t.side === 'short' ? ' <small class="down">Short</small>' : '') + '</td>' +
         '<td class="num">' + VST.fmtPrice(t.entryPrice) + '</td>' +
-        '<td>' + (t.open ? '<span class="dim">Chưa bán</span>' : VST.fmtDate(t.exitTime)) + '</td>' +
+        '<td>' + (t.open ? '<span class="dim">Chưa đóng</span>' : VST.fmtDate(t.exitTime)) + '</td>' +
         '<td class="num">' + VST.fmtPrice(t.exitPrice) + (t.open ? '<span class="dim">*</span>' : '') + '</td>' +
         '<td class="num">' + t.shares.toLocaleString('vi-VN') + '</td>' +
         '<td class="num ' + cls + '">' + (t.pnl > 0 ? '+' : '') + fmtMoney(t.pnl) + '</td>' +
         '<td class="num ' + cls + '">' + signedPct(t.pnlPct, true) + '</td>' +
         '<td class="num">' + t.sessions + '</td>' +
-        '<td>' + REASON[t.reason] + '</td>' +
+        '<td>' + (t.side === 'short' && t.reason === 'signal' ? 'Tín hiệu mua' : REASON[t.reason]) + '</td>' +
         '</tr>';
     }).join('') + (trades.some((t) => t.open)
       ? '<tr><td colspan="10" class="dim small">* Vị thế đang mở: tạm tính theo giá đóng cửa phiên cuối, chưa trừ phí và thuế bán.</td></tr>'
@@ -339,7 +364,7 @@ VST.auth.guard().then(function (ctx) {
         symbol: s.symbol, capital: s.capital, period: state.period,
         from: $('bt-from').value, to: $('bt-to').value,
         strategy: s.strategy, params: state.params,
-        sl: s.sl || '', tp: s.tp || '', costs: s.costsPct,
+        sl: s.sl || '', tp: s.tp || '', costs: s.costsPct, direction: $('bt-direction').value,
       }));
     } catch (e) { /* bỏ qua: chế độ ẩn danh hoặc bị chặn lưu trữ */ }
   }

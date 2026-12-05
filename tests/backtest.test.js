@@ -281,6 +281,90 @@
   // ---------- Báo cáo ----------
 
   const failed = results.filter(function (r) { return !r.ok; });
+  // ---------- Hợp đồng tương lai (VN30F1M) ----------
+  const DERIV = { multiplier: 100000, margin: 0.2, feePerContract: 20000, taxRate: 0.001,
+    contracts: [{ symbol: 'VN30F1M', name: 'x' }] };
+
+  test('Phái sinh: phí, ký quỹ, số hợp đồng tối đa', function () {
+    eq(bt.costsFor('HPG', DERIV), null, 'cổ phiếu dùng phí mặc định');
+    eq(bt.isDerivative('VN30F1M', DERIV), true);
+    const c = bt.costsFor('VN30F1M', DERIV);
+    eq(c.lotSize, 1);
+    eq(c.settleDays, 0);
+    const b = bt.buyCost(1500, 2, c);
+    eq(b.value, 300000000);
+    eq(b.deposit, 60000000, 'ký quỹ 20%');
+    eq(b.fee, 70000, 'thuế 0,01% giá trị + 20.000 đ/HĐ');
+    eq(b.total, 60070000);
+    eq(bt.maxShares(100e6, 1500, c), 3);
+    eq(bt.maxShares(30e6, 1500, c), 0, 'không đủ ký quỹ 1 HĐ');
+  });
+
+  test('Phái sinh: lãi/lỗ theo điểm × 100.000 đ, đóng vị thế ngay phiên sau', function () {
+    const c = bt.costsFor('VN30F1M', DERIV);
+    const bars = mkBars([[1500, 1500], [1500, 1510], [1520, 1530], [1530, 1530]]);
+    const r = bt.run(bars, { capital: 100e6, costs: c, signals: { entry: flags(4, [0]), exit: flags(4, [1]) } });
+    eq(r.trades.length, 1);
+    const t = r.trades[0];
+    eq(t.shares, 3);
+    eq(t.cost, 90105000);
+    eq(t.exitIndex, 2, 'T+0: bán ngay phiên sau tín hiệu');
+    eq(t.proceeds, 95894400);
+    eq(t.pnl, 5789400);
+    eq(r.equity[1].value, 102895000, 'giá trị = tiền + ký quỹ + lãi tạm');
+    eq(r.cash, 105789400);
+  });
+
+  test('Phái sinh short: lãi khi giá giảm, đóng khi có tín hiệu mua', function () {
+    const c = bt.costsFor('VN30F1M', DERIV);
+    const bars = mkBars([[1500, 1500], [1500, 1490], [1480, 1470], [1470, 1470]]);
+    // Tín hiệu bán ở phiên 0 → mở short phiên 1; tín hiệu mua ở phiên 1 → mua lại phiên 2.
+    const r = bt.run(bars, { capital: 100e6, costs: c, direction: 'short', signals: { entry: flags(4, [1]), exit: flags(4, [0]) } });
+    eq(r.trades.length, 1);
+    const t = r.trades[0];
+    eq(t.side, 'short');
+    eq(t.shares, 3);
+    eq(t.exitIndex, 2);
+    // ký quỹ 90.000.000 + 3 × 20 điểm × 100.000 − phí đóng (44.400 + 60.000)
+    eq(t.proceeds, 90000000 + 6000000 - 104400);
+    eq(r.equity[1].value, 100e6 - 105000 + 3 * 10 * 100000, 'short lãi khi giá giảm');
+  });
+
+  test('Phái sinh short: cắt lỗ khi giá tăng; chế độ long bỏ qua tín hiệu bán', function () {
+    const c = bt.costsFor('VN30F1M', DERIV);
+    const bars = mkBars([[1500, 1500], [1500, 1600], [1610, 1620], [1620, 1620]]);
+    const r = bt.run(bars, { capital: 100e6, costs: c, direction: 'short', stopLoss: 0.05, signals: { entry: flags(4, []), exit: flags(4, [0]) } });
+    eq(r.trades[0].reason, 'stop');
+    eq(r.trades[0].exitIndex, 2);
+    if (!(r.trades[0].pnl < 0)) throw new Error('phải lỗ');
+    const l = bt.run(bars, { capital: 100e6, costs: c, direction: 'long', signals: { entry: flags(4, []), exit: flags(4, [0]) } });
+    eq(l.trades.length, 0);
+    const stock = bt.run(bars, { capital: 100e6, direction: 'short', signals: { entry: flags(4, []), exit: flags(4, [0]) } });
+    eq(stock.trades.length, 0, 'cổ phiếu không được bán khống');
+  });
+
+  test('Phái sinh 2 chiều: đảo vị thế long → short theo tín hiệu, lệnh chờ đúng hướng', function () {
+    const c = bt.costsFor('VN30F1M', DERIV);
+    const bars = mkBars([[1500, 1500], [1500, 1510], [1510, 1500], [1500, 1490], [1490, 1490]]);
+    const r = bt.run(bars, { capital: 100e6, costs: c, direction: 'both', signals: { entry: flags(5, [0]), exit: flags(5, [1]) } });
+    eq(r.trades.length, 2);
+    eq(r.trades[0].side, 'long');
+    eq(r.trades[0].exitIndex, 2);
+    eq(r.trades[1].side, 'short');
+    eq(r.trades[1].entryIndex, 2, 'mở short cùng phiên đóng long');
+    eq(r.trades[1].open, true);
+    const p = bt.run(bars, { capital: 100e6, costs: c, direction: 'both', signals: { entry: flags(5, [0, 4]), exit: flags(5, [1]) } }).pending;
+    eq(p.side, 'buy');
+    eq(p.close, 'short');
+    eq(p.open, 'long');
+  });
+
+  test('Cổ phiếu: buyCost giữ nguyên (deposit = giá trị)', function () {
+    const b = bt.buyCost(25, 100);
+    eq(b.deposit, b.value);
+    eq(b.total, 2500000 + 3750);
+  });
+
   if (isNode) {
     results.forEach(function (r) { console.log((r.ok ? '  ✓ ' : '  ✗ ') + r.name + (r.ok ? '' : ' — ' + r.err)); });
     console.log('\n' + (results.length - failed.length) + '/' + results.length + ' bài kiểm tra đạt.');

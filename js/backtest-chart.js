@@ -53,8 +53,12 @@ window.VST = window.VST || {};
       const markers = [];
       const label = data.trades.length <= 15; // nhiều giao dịch thì chỉ vẽ mũi tên cho đỡ rối
       data.trades.forEach(function (tr) {
-        markers.push({ time: t(tr.entryTime), position: 'belowBar', color: C.up, shape: 'arrowUp', text: label ? 'Mua' : '' });
-        if (!tr.open) markers.push({ time: t(tr.exitTime), position: 'aboveBar', color: C.down, shape: 'arrowDown', text: label ? 'Bán' : '' });
+        // Vị thế short: mở = bán (mũi tên xuống), đóng = mua lại (mũi tên lên).
+        const buy = { position: 'belowBar', color: C.up, shape: 'arrowUp', text: label ? 'Mua' : '' };
+        const sell = { position: 'aboveBar', color: C.down, shape: 'arrowDown', text: label ? 'Bán' : '' };
+        const short = tr.side === 'short';
+        markers.push(Object.assign({ time: t(tr.entryTime) }, short ? sell : buy));
+        if (!tr.open) markers.push(Object.assign({ time: t(tr.exitTime) }, short ? buy : sell));
       });
       markers.sort((a, b) => a.time - b.time);
       this.candles.setMarkers(markers);

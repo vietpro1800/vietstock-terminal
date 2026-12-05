@@ -6,7 +6,6 @@
   const VST = root.VST = root.VST || {};
   const bt = VST.backtest;
   const VN_OFFSET = 7 * 3600;
-  const PRICE_UNIT = 1000;
   const MIN_CAPITAL = 1e6;
   const MAX_CAPITAL = 1e12;
   const MAX_YEARS_BACK = 10;
@@ -64,10 +63,10 @@
       s = String(s || '').trim().toUpperCase();
       if (s && symbols.indexOf(s) < 0) symbols.push(s);
     });
-    if (!symbols.length) throw new PaperError('Nhập ít nhất một mã cổ phiếu.');
+    if (!symbols.length) throw new PaperError('Nhập ít nhất một mã cổ phiếu hoặc hợp đồng phái sinh.');
     const max = opts.maxSymbols || 10;
     if (symbols.length > max) throw new PaperError('Mỗi danh mục tối đa ' + max + ' mã.');
-    const wrong = symbols.filter((s) => !/^[A-Z0-9]{3}$/.test(s) || (opts.isSymbol && !opts.isSymbol(s)));
+    const wrong = symbols.filter((s) => !/^[A-Z0-9]{3,10}$/.test(s) || (opts.isSymbol && !opts.isSymbol(s)));
     if (wrong.length) throw new PaperError('Không tìm thấy mã: ' + wrong.join(', ') + '.');
 
     const capital = Math.round(Number(raw.capital));
@@ -97,6 +96,8 @@
       start: timeToDate(start),
       stopLoss: pct(raw.stopLoss, 'Cắt lỗ'),
       takeProfit: pct(raw.takeProfit, 'Chốt lời'),
+      // Hướng giao dịch cho mã phái sinh (cổ phiếu luôn chỉ mua). Cấu hình cũ không có → 'long'.
+      direction: bt.DIRECTIONS.indexOf(raw.direction) >= 0 ? raw.direction : 'long',
     };
   }
 
@@ -108,14 +109,18 @@
 
   // Chạy mô phỏng. barsBySymbol: { [mã]: nến ngày, gồm cả lịch sử trước ngày bắt đầu } (thiếu = lỗi tải);
   // indexBars: nến VN-Index để so sánh (có thể null). Trả về trạng thái để summarize() tính số liệu.
-  function simulate(cfg, barsBySymbol, indexBars) {
+  // opts.derivatives: VST.config.derivatives — mã hợp đồng tương lai tính theo hợp đồng, ký quỹ (bt.costsFor).
+  function simulate(cfg, barsBySymbol, indexBars, opts) {
+    const deriv = opts && opts.derivatives;
     const start = dateToTime(cfg.start);
     const n = cfg.symbols.length;
     const per = Math.floor(cfg.capital / n);
     const spare = cfg.capital - per * n; // phần lẻ không chia được, giữ ở tiền mặt
     const slices = cfg.symbols.map(function (sym) {
+      const costs = Object.assign({}, bt.DEFAULT_COSTS, bt.costsFor(sym, deriv));
       const s = { symbol: sym, capital: per, cash: per, equity: [], trades: [], position: null, pending: null,
-        lastPrice: null, lastTime: null, status: 'ok', error: '' };
+        lastPrice: null, lastTime: null, status: 'ok', error: '', costs: costs,
+        derivative: bt.isDerivative(sym, deriv), short: false };
       const bars = barsBySymbol[sym];
       if (!Array.isArray(bars) || !bars.length) {
         s.status = 'error';
@@ -125,10 +130,11 @@
       const last = bars[bars.length - 1];
       s.lastPrice = last.close;
       s.lastTime = last.time;
+      s.short = bt.maxShares(per, last.close, costs) === 0; // vốn chia cho mã không đủ 1 lô / 1 hợp đồng
       const si = bars.findIndex((b) => b.time >= start);
       if (si < 0) { s.status = 'waiting'; return s; } // chưa có phiên nào kể từ ngày bắt đầu
       const res = bt.run(bars, {
-        strategy: cfg.strategy, params: cfg.params, capital: per, startIndex: si,
+        strategy: cfg.strategy, params: cfg.params, capital: per, startIndex: si, costs: costs, direction: cfg.direction,
         stopLoss: cfg.stopLoss / 100, takeProfit: cfg.takeProfit / 100,
       });
       s.cash = res.cash;
@@ -136,10 +142,11 @@
       s.pending = res.pending;
       res.trades.forEach(function (t) {
         if (!t.open) { s.trades.push(Object.assign({ symbol: sym }, t)); return; }
-        const sellable = bars[t.entryIndex + bt.DEFAULT_COSTS.settleDays];
+        const sellable = bars[t.entryIndex + costs.settleDays];
         s.position = {
           symbol: sym, shares: t.shares, entryPrice: t.entryPrice, entryTime: t.entryTime, cost: t.cost,
-          sellableTime: sellable ? sellable.time : null, lastPrice: last.close,
+          deposit: t.cost - t.buyFee, sellableTime: sellable ? sellable.time : null, lastPrice: last.close, side: t.side || 'long',
+          derivative: s.derivative, costs: costs,
         };
       });
       return s;
@@ -171,7 +178,8 @@
     const positions = sim.slices.filter((s) => s.position).map(function (s) {
       const p = s.position;
       const price = prices[s.symbol] > 0 ? prices[s.symbol] : p.lastPrice;
-      const value = Math.round(p.shares * price * PRICE_UNIT);
+      const value = Math.round(bt.markValue({ shares: p.shares, price: p.entryPrice, deposit: p.deposit, side: p.side === 'short' ? -1 : 1 }, price,
+        p.costs || bt.DEFAULT_COSTS));
       return Object.assign({}, p, { price: price, value: value, pnl: value - p.cost, pnlPct: (value - p.cost) / p.cost });
     });
     const trades = [];
@@ -197,6 +205,7 @@
       pendings: sim.slices.filter((s) => s.pending).map((s) => Object.assign({ symbol: s.symbol }, s.pending)),
       waiting: sim.slices.filter((s) => s.status === 'waiting').map((s) => s.symbol),
       errors: sim.slices.filter((s) => s.status === 'error').map((s) => ({ symbol: s.symbol, message: s.error })),
+      short: sim.slices.filter((s) => s.status !== 'error' && s.short && !s.position).map((s) => s.symbol),
       winRate: trades.length ? trades.filter((t) => t.pnl > 0).length / trades.length : null,
       equity: sim.equity,
       bench: b,

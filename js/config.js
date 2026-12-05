@@ -28,6 +28,22 @@ VST.config = {
     { symbol: 'EURUSD', label: 'EUR/USD', name: 'Tỷ giá EUR/USD', pair: 'EURUSDT', decimals: 4, aliases: ['EUR'], news: ['tỷ giá EUR', 'đồng euro', 'EUR/USD'] },
   ],
 
+  // Hợp đồng tương lai chỉ số VN30 (phái sinh). Nến ngày lấy cùng nguồn VNDirect với mã liên tục VN30F1M/VN30F2M
+  // (tự chuyển sang hợp đồng mới khi đáo hạn). Giá theo điểm chỉ số, không chia 1000.
+  // Dùng cho biểu đồ, Backtest, Cảnh báo, Danh mục giả lập; không có trong bảng giá/sổ lệnh SSI (mã hợp đồng thật khác).
+  // Ước tính phí: multiplier đồng/điểm; margin tỷ lệ ký quỹ (gồm phần CTCK cộng thêm, tùy công ty);
+  // feePerContract phí CTCK + Sở + VSDC mỗi hợp đồng mỗi chiều; taxRate thuế 0,1% tính trên giá trị ký quỹ / 2.
+  derivatives: {
+    multiplier: 100000,
+    margin: 0.2,
+    feePerContract: 20000,
+    taxRate: 0.001,
+    contracts: [
+      { symbol: 'VN30F1M', name: 'HĐTL VN30 tháng gần nhất' },
+      { symbol: 'VN30F2M', name: 'HĐTL VN30 tháng kế tiếp' },
+    ],
+  },
+
   // Khung thời gian: resolution gửi lên API và số ngày lịch sử cần tải.
   timeframes: {
     '15': { label: '15 phút', resolution: '15', days: 20, intraday: true },
@@ -52,6 +68,7 @@ VST.config = {
       { id: 'featured', label: 'Mã nổi bật' },
       { id: 'vn30', label: 'VN30' },
       { id: 'hnx30', label: 'HNX30' },
+      { id: 'derivatives', label: 'Phái sinh (VN30F1M, VN30F2M)' },
       { id: 'watchlist', label: 'Danh mục của tôi (Bảng giá)' },
       { id: 'hose', label: 'Toàn sàn HOSE' },
       { id: 'all', label: 'Toàn thị trường' },
