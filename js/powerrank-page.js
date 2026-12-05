@@ -646,7 +646,10 @@ VST.auth.guard().then(function (ctx) {
       ]);
       const bars = pair.bars, idx = pair.index;
       if (token !== reportToken) return;
-      const val = valuationOf(row, company, VST.valuation.beta(bars, idx, cfg.valuation.beta));
+      // Định giá trong báo cáo dùng giá đóng cửa mới nhất của nến vừa tải (giá trong bảng xếp hạng có thể là giá cũ đã lưu),
+      // để tiềm năng tăng giá khớp với "Giá hiện tại" trên báo cáo.
+      const lastClose = bars.length ? bars[bars.length - 1].close : null;
+      const val = valuationOf(lastClose > 0 ? Object.assign({}, row, { price: lastClose }) : row, company, VST.valuation.beta(bars, idx, cfg.valuation.beta));
       const rv = currentReview() || pr.review(company, row, d.result, Object.assign({}, cfg.review, { weights: KCFG[state.kind].weights }));
       const rep = VST.techReport.analyze(bars, {
         symbol: sym, name: row.name, exchange: row.exchange, index: idx, company: company, row: row, review: rv,
