@@ -924,7 +924,7 @@ VST.auth.guard().then(function (ctx) {
     $('pr-report-print').disabled = false;
     const docxOk = (cfg.report.docxKinds || []).indexOf(kind) >= 0;
     $('pr-report-docx').disabled = !docxOk;
-    $('pr-report-docx').title = docxOk ? 'Tải file Word (.docx) sửa được' : 'Hiện chỉ xuất Word cho báo cáo Kỹ thuật';
+    $('pr-report-docx').title = docxOk ? 'Tải file Word (.docx) sửa được' : 'Loại báo cáo này chưa hỗ trợ xuất Word';
     state.reportName = REPORT_FILE[kind] + rep.symbol + '_' + fileDate(rep.created || rep.date);
   }
 

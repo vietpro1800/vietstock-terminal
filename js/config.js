@@ -320,7 +320,7 @@ VST.config = {
       // Xuất Word (.docx): thư viện docx nạp khi bấm nút lần đầu; phông chữ trong file (máy chưa cài thì Word tự thay phông khác).
       docxUrl: 'https://cdn.jsdelivr.net/npm/docx@9.16.2/dist/index.iife.js',
       docxFont: 'SVN-Gilroy',
-      docxKinds: ['tech'],    // loại báo cáo đã kiểm tra bố cục Word (định giá, kết hợp làm sau)
+      docxKinds: ['tech', 'val', 'full'],    // loại báo cáo đã kiểm tra bố cục Word
       buyMargin: 0.15,        // vùng tích lũy: giá ≤ giá trị hợp lý × (1 − biên an toàn này)
       mergePct: 0.35,         // gộp mốc giá cách nhau < 0,35%
       maxLevels: 6,           // tối đa số mốc kháng cự / hỗ trợ mỗi phía
