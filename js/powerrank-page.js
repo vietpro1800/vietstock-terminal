@@ -172,6 +172,7 @@ VST.auth.guard().then(function (ctx) {
     $('pr-review-detail').addEventListener('click', openReport);
     $('pr-report-close').addEventListener('click', closeReport);
     $('pr-report-print').addEventListener('click', printReport);
+    $('pr-report-docx').addEventListener('click', exportDocx);
     $('pr-report-kind').innerHTML = cfg.report.kinds.map((k) => '<option value="' + k[0] + '">' + esc(k[1]) + '</option>').join('');
     $('pr-report-kind').value = cfg.report.defaultKind;
     $('pr-report-kind').addEventListener('change', function () { if (state.report) showReport(); });
@@ -636,6 +637,7 @@ VST.auth.guard().then(function (ctx) {
     $('pr-report-title').textContent = 'Báo cáo ' + sym;
     $('pr-report-body').innerHTML = '<p class="pr-report-msg">Đang tải dữ liệu giá ' + esc(sym) + ' và VN-Index…</p>';
     $('pr-report-print').disabled = true;
+    $('pr-report-docx').disabled = true;
     $('pr-report').hidden = false;
     document.documentElement.classList.add('pr-report-open');
     try {
@@ -920,7 +922,51 @@ VST.auth.guard().then(function (ctx) {
     $('pr-report-body').innerHTML = VST.techReport.render(rep, { kind: kind, titles: cfg.report.titles, recs: cfg.report.valuationRecs, buyMargin: cfg.report.buyMargin });
     $('pr-report-body').parentNode.scrollTop = 0;
     $('pr-report-print').disabled = false;
+    const docxOk = (cfg.report.docxKinds || []).indexOf(kind) >= 0;
+    $('pr-report-docx').disabled = !docxOk;
+    $('pr-report-docx').title = docxOk ? 'Tải file Word (.docx) sửa được' : 'Hiện chỉ xuất Word cho báo cáo Kỹ thuật';
     state.reportName = REPORT_FILE[kind] + rep.symbol + '_' + fileDate(rep.created || rep.date);
+  }
+
+  // Xuất Word: nạp thư viện docx (lần đầu), chuyển báo cáo đang hiển thị sang .docx (js/report-docx.js) rồi tải về.
+  let docxPromise = null;
+  function loadDocx() {
+    if (window.docx && window.docx.Document) return Promise.resolve();
+    if (docxPromise) return docxPromise;
+    docxPromise = new Promise(function (resolve, reject) {
+      const s = document.createElement('script');
+      s.src = cfg.report.docxUrl;
+      s.async = true;
+      s.onload = function () { window.docx && window.docx.Document ? resolve() : reject(new Error('Thư viện tạo file Word nạp không đúng.')); };
+      s.onerror = function () {
+        docxPromise = null;
+        s.remove();
+        reject(new Error('Không tải được thư viện tạo file Word. Kiểm tra kết nối mạng rồi thử lại.'));
+      };
+      document.head.appendChild(s);
+    });
+    return docxPromise;
+  }
+  async function exportDocx() {
+    const btn = $('pr-report-docx'), art = $('pr-report-body').querySelector('.rp-paper');
+    if (!art || btn.disabled) return;
+    btn.disabled = true;
+    btn.textContent = 'Đang tạo…';
+    try {
+      await loadDocx();
+      const blob = await VST.reportDocx.build(art, { lib: window.docx, font: cfg.report.docxFont, title: state.reportName });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = (state.reportName || 'BaoCao') + '.docx';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+    } catch (err) {
+      window.alert((err && err.message) || 'Không tạo được file Word. Vui lòng thử lại.'); // khung thông báo trang nằm dưới lớp phủ báo cáo
+    } finally {
+      btn.textContent = 'Xuất Word';
+      btn.disabled = false;
+    }
   }
 
   function closeReport() {
