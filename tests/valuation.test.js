@@ -334,6 +334,56 @@
     has(V._.bankFcfe(P, 2025, { r: 0.12, gL: 0.04, shares: 10, roe: 0.03 }, c).reason, 'ROE');
   });
 
+  test('Bảng giả định sửa tay: tăng trưởng / biên EBIT / VLĐ theo năm, WACC, g dài hạn thay số tự động', function () {
+    const cos = ['AAA', 'BBB', 'CCC', 'DDD'].map((s) => corp(s, 0, { extra: true }));
+    const run = setup(cos, { AAA: 10, BBB: 10, CCC: 10, DDD: 10 });
+    const auto = run('AAA').dcf;
+    const ov = { yg: [0.1, 0.08, null, null, null], ym: [null, 0.2, 0.2, 0.2, 0.2], ynwc: [null, null, null, null, 0.3], wacc: 0.1, gL: 0.03 };
+    const d = run('AAA', { overrides: ov }).dcf;
+    // Tính lại độc lập: năm 3–5 tăng trưởng giảm dần từ g1 = 0 về 3%; VLĐ = tỷ lệ × doanh thu từng năm.
+    const gs = [0.1, 0.08, 0.03 * 2 / 4, 0.03 * 3 / 4, 0.03], ms = [0.15, 0.2, 0.2, 0.2, 0.2], ns = [0.4, 0.4, 0.4, 0.4, 0.3];
+    let rev = 1000e9, nwc = 400e9, pv = 0;
+    for (let t = 1; t <= 5; t++) {
+      const r1 = rev * (1 + gs[t - 1]), n1 = ns[t - 1] * r1;
+      pv += (ms[t - 1] * r1 * 0.8 - (n1 - nwc)) / Math.pow(1.1, t);
+      near(d.proj[t - 1].g, gs[t - 1], 1e-12, 'tăng trưởng năm ' + t);
+      rev = r1; nwc = n1;
+    }
+    const r6 = rev * 1.03, f6 = 0.2 * r6 * 0.8 - (0.3 * r6 - nwc);
+    near(d.value, (pv + f6 / (0.1 - 0.03) / Math.pow(1.1, 5) - 500e9 + 300e9) / 1e8, 1e-3);
+    eq(d.manual, true);
+    eq(d.inputs.rows[1].edited.join(), 'false,true,true,true,true');
+    near(d.inputs.rows[0].auto[4], auto.gL, 1e-12, 'số tự động không đổi khi có ghi đè');
+    eq(d.inputs.scalars.find((x) => x.key === 'wacc').edited, true);
+    eq(V.describeEdits(d.edits), 'Tăng trưởng doanh thu (năm 1, năm 2); Biên EBIT (năm 2, năm 3, năm 4, năm 5); Vốn lưu động / doanh thu (năm 5); Tăng trưởng dài hạn; WACC');
+    // Ghi đè bằng đúng số tự động → kết quả như cũ; bảng tự động khớp số đang dùng.
+    const same = run('AAA', { overrides: { ym: [0.15, 0.15, 0.15, 0.15, 0.15] } }).dcf;
+    near(same.value, auto.value, 1e-6);
+    auto.inputs.rows.forEach((r) => r.used.forEach((x, i) => near(x, r.auto[i], 1e-12, r.key)));
+    has(find(run('AAA', { overrides: ov }), 'dcf').basis, 'nhập tay');
+  });
+
+  test('DCF bị chặn vẫn trả bảng giả định tự động để sửa; ngân hàng sửa ROE / tăng trưởng tài sản theo năm', function () {
+    const cos = ['AAA', 'BBB', 'CCC', 'DDD'].map((s) => corp(s, 0, { extra: { capex: -200e9 } }));
+    const v = setup(cos, { AAA: 10, BBB: 10, CCC: 10, DDD: 10 })('AAA');
+    eq(v.dcf.value, null); eq(v.dcf.gated, true); eq(v.fcfe.value, null);
+    eq(v.dcf.inputs.rows.length, 5);
+    const per = ['2021', '2022', '2023', '2024', '2025'];
+    const P = { periods: per, get: (p, k) => (k === 'eq' ? 1000 : k === 'ta' ? 10000 : null) };
+    const c = Object.assign({}, cfg.valuation);
+    const roes = [0.2, 0.18, 0.16, 0.15, 0.15], gas = [0.1, 0.1, null, null, null];
+    const b = V._.bankFcfe(P, 2025, { r: 0.12, gL: 0.04, shares: 10, roe: 0.18, overrides: { yroe: roes, yga: gas, ke: 0.13 } }, c);
+    let E = 1000, pv = 0;
+    for (let t = 1; t <= 5; t++) { const g = gas[t - 1] != null ? gas[t - 1] : 0.04 * (t - 1) / 4; pv += (roes[t - 1] * E - E * g) / Math.pow(1.13, t); E *= 1 + g; }
+    pv += (0.15 * E - E * 0.04) / 0.09 / Math.pow(1.13, 5);
+    near(b.value, pv / 10, 1e-9);
+    eq(b.manual, true);
+    eq(b.inputs.rows[0].auto[0], 0.18);
+    has(V.describeEdits(b.edits), 'ROE (cả 5 năm)');
+    // ROE năm 5 nhập tay thấp hơn g → không áp dụng.
+    has(V._.bankFcfe(P, 2025, { r: 0.12, gL: 0.04, shares: 10, roe: 0.18, overrides: { yroe: [null, null, null, null, 0.03] } }, c).reason, 'ROE năm 5');
+  });
+
   // ---------- Xuất kết quả ----------
   const failed = results.filter((r) => !r.ok);
   if (isNode) {
