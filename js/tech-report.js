@@ -1103,6 +1103,27 @@ window.VST = window.VST || {};
     return H2('Chỉ tiêu tài chính') + table(null, rows, 'rp-kv rp-keyfin');
   }
 
+  // Viết hoa chữ cái đầu sau dấu ":" (": giá tăng…" → ": Giá tăng…"), kể cả khi nhãn in đậm "<b>Xác nhận:</b> đóng cửa…".
+  // Chỉ sửa phần chữ giữa các thẻ HTML (không đụng thuộc tính); dấu ":" phải đứng cuối đoạn chữ hoặc trước khoảng trắng
+  // (giờ "8:30", "https://" không bị ảnh hưởng). Gặp ký tự khác chữ cái trước (số, dấu) thì thôi.
+  function capAfterColon(html) {
+    let pending = false;
+    return html.split(/(<[^>]*>)/).map(function (part) {
+      if (!part || part.charAt(0) === '<') return part;
+      let out = '';
+      for (let k = 0; k < part.length; k++) {
+        const ch = part.charAt(k);
+        if (pending && !/\s/.test(ch)) {
+          pending = false;
+          if (/\p{Ll}/u.test(ch) && !/^[^\s]*(@|www\.|:\/\/)/.test(part.slice(k))) { out += ch.toUpperCase(); continue; }
+        }
+        if (ch === ':' && (k === part.length - 1 || /\s/.test(part.charAt(k + 1)))) pending = true;
+        out += ch;
+      }
+      return out;
+    }).join('');
+  }
+
   function render(r) {
     const p = r.plan, S = esc(r.symbol), kc1 = r.kc1, fi = fundamentalsInfo(r), I = r.ind || {};
     const rec = r.stance.cls === 'pos' ? 'TÍCH CỰC' : r.stance.cls === 'neg' ? 'ĐỨNG NGOÀI' : 'THEO DÕI';
@@ -1114,7 +1135,7 @@ window.VST = window.VST || {};
     const B = brandOf(r);
     const unit = esc(B.unit).replace(' ', '<br>');
     h += '<header class="rp-banner"><div class="rp-banner-l"><div class="rp-banner-t">' + esc(B.title) + '</div>' +
-      '<div class="rp-banner-s">' + (B.tagline ? '<b>' + esc(B.tagline) + '</b> · ' : '') + esc(r.name || r.symbol) + ' (' + esc(r.exchange) + ': ' + S + ') · ' + dateOf(r.date, true) + '</div></div>' +
+      '<div class="rp-banner-s">' + (B.tagline ? '<b>' + esc(B.tagline) + '</b> · ' : '') + esc(r.name || r.symbol) + ' (' + esc(r.exchange) + ': ' + S + ') · ' + dateOf(r.created != null ? r.created : r.date, true) + '</div></div>' +
       '<div class="rp-banner-r">' + (B.logo ? '<img class="rp-logo" src="' + esc(B.logo) + '" alt="' + esc(B.name) + '">' : '<b>' + esc(B.name) + '</b>') +
       '<i>' + unit + '</i></div></header>';
     h += '<h1 class="rp-title">' + esc(headline(r)) + '</h1>';
@@ -1280,6 +1301,7 @@ window.VST = window.VST || {};
       const vp = valuationPages(r).concat([historyPage(r), finPage(r)].filter(Boolean));
       vp.forEach(function (pg) { h += pageFoot(r) + '</section><section class="rp-page">' + pageHead(r) + pg; });
     }
+    h = capAfterColon(h); // trang miễn trừ (email, website sau dấu ":") giữ nguyên chữ thường
     // Trang cuối: tuyên bố miễn trừ trách nhiệm + liên hệ (VST.config.powerrank.report.brand.disclaimer).
     const D = B.disclaimer;
     if (D && D.paragraphs && D.paragraphs.length) {
@@ -1295,5 +1317,5 @@ window.VST = window.VST || {};
     return '<article class="rp-paper">' + h + '</article>';
   }
 
-  VST.techReport = { analyze: analyze, render: render, _: { normalizeForeign: normalizeForeign, fmt: fmt, summaryParagraphs: summaryParagraphs, fundamentalsInfo: fundamentalsInfo, valuationHistory: valuationHistory } };
+  VST.techReport = { analyze: analyze, render: render, _: { normalizeForeign: normalizeForeign, capAfterColon: capAfterColon, fmt: fmt, summaryParagraphs: summaryParagraphs, fundamentalsInfo: fundamentalsInfo, valuationHistory: valuationHistory } };
 })();
