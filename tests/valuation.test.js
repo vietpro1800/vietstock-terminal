@@ -388,6 +388,28 @@
     has(V._.bankFcfe(P, 2025, { r: 0.12, gL: 0.04, shares: 10, roe: 0.18, overrides: { yroe: [null, null, null, null, 0.03] } }, c).reason, 'ROE năm 5');
   });
 
+  test('File Excel giả định: xuất → đọc lại đúng; ô trống = tự động; % dạng chữ; khóa/mã sai báo lỗi', function () {
+    const ov = { yg: [0.2, null, 0.1, null, null], gL: 0.035, dp: [null, 0.5, null, null, null] };
+    const rows = V.assumptionSheet([{ symbol: 'AAA', kind: 'corp', overrides: ov, auto: { yg: [0.15, 0.14, 0.13, 0.12, 0.11], gL: 0.04 }, yearNames: ['2026F', '2027F', '2028F', '2029F', '2030F'] },
+      { symbol: 'MBB', kind: 'bank', overrides: { yroe: [0.2, 0.2, 0.19, 0.18, 0.18], ke: 0.12 } }]);
+    eq(rows[0][1], 'Khóa');
+    eq(rows.filter((r) => r[0] === 'AAA').length, 13, 'doanh nghiệp: 5 + 4 + cổ tức 2 + 2');
+    eq(rows.filter((r) => r[0] === 'MBB').length, 8, 'ngân hàng: 2 + 2 + 4');
+    const back = V.parseAssumptionSheet(rows, { yg: [-0.5, 1] });
+    eq(back.errors.length, 0, back.errors.join('; '));
+    near(back.data.AAA.yg[0], 0.2, 1e-12); eq(back.data.AAA.yg[1], null); near(back.data.AAA.gL, 0.035, 1e-12); near(back.data.AAA.dp[1], 0.5, 1e-12);
+    eq('ym' in back.data.AAA, false, 'dòng trống không ghi đè');
+    near(back.data.MBB.ke, 0.12, 1e-12); near(back.data.MBB.yroe[2], 0.19, 1e-12);
+    // Tự gõ: chữ có %, dấu phẩy thập phân, giới hạn, mã có dòng trống hết → {}.
+    const r2 = V.parseAssumptionSheet([['Mã', 'Khóa', 'Chỉ tiêu', 'Năm 1', 'Năm 2', 'Năm 3', 'Năm 4', 'Năm 5', 'Giá trị'],
+      ['hpg', 'yg', '', '12%', '10,5', '', '', '', ''], ['HPG', 'wacc', '', '', '', '', '', '', '90'], ['FPT', 'ym', '', '', '', '', '', '', ''],
+      ['HPG', 'abc', '', 1], ['H P', 'yg', '', 1], ['HPG', 'tax', '', '', '', '', '', '', 'x']], { wacc: [0.02, 0.4] });
+    near(r2.data.HPG.yg[0], 0.12, 1e-12); near(r2.data.HPG.yg[1], 0.105, 1e-12); eq(r2.data.HPG.wacc, 0.4, 'chặn trần');
+    eq(JSON.stringify(r2.data.FPT), '{}');
+    eq(r2.errors.length, 3, r2.errors.join('; '));
+    eq(V.parseAssumptionSheet([['a', 'b']]).errors.length, 1, 'thiếu cột Khóa');
+  });
+
   test('Chiết khấu cổ tức sửa tay: tăng trưởng EPS / tỷ lệ chi trả theo năm, g dài hạn, chi phí vốn; mã trả chưa đều vẫn có bảng để nhập', function () {
     const cos = ['AAA', 'BBB', 'CCC', 'DDD'].map((s) => corp(s, 0, { extra: true }));
     const run = setup(cos, { AAA: 10, BBB: 10, CCC: 10, DDD: 10 });

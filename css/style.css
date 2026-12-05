@@ -1004,6 +1004,7 @@ select.input { appearance: none; padding-right: 32px;
 .pr-dcf-scal small { font-size: 10.5px; }
 .pr-dcf-act { display: flex; flex-wrap: wrap; gap: 8px; }
 .pr-dcf-act .btn { min-height: 40px; }
+.pr-xls { margin-top: 12px; }
 .pr-dname { margin: 2px 0 0; font-size: 12px; }
 .pr-dscore { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }
 .pr-dscore > b { font-size: 34px; line-height: 1; font-variant-numeric: tabular-nums; }
