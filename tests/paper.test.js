@@ -149,5 +149,24 @@ test('simulate: phái sinh bán khống, vị thế short tính lãi khi giá gi
   }
 });
 
+test('Nhóm G: chiến lược chỉ phái sinh từ chối mã cổ phiếu; basis dùng VN30 cho mã phái sinh', function () {
+  const isD = (s) => bt.isDerivative(s, DERIV);
+  const o = Object.assign({}, OPTS, { isSymbol: (s) => s === 'HPG' || isD(s), isDerivative: isD });
+  throwsMsg(() => paper.normalize(Object.assign({}, base, { strategy: 'basis', symbols: 'VN30F1M HPG' }), o), /chỉ dùng cho hợp đồng tương lai.*HPG/);
+  const cfg = paper.normalize(Object.assign({}, base, { strategy: 'basis', symbols: 'VN30F1M', capital: 200e6, start: '2026-05-01' }), o);
+  const fut = mkBars(0).map((b) => ({ time: b.time, open: b.open * 75, high: b.high * 75, low: b.low * 75, close: b.close * 75, volume: 1 }));
+  const noIdx = paper.simulate(cfg, { VN30F1M: fut }, null, { derivatives: DERIV });
+  eq(noIdx.slices[0].status, 'error');
+  if (!/VN30/.test(noIdx.slices[0].error)) throw new Error('thiếu VN30 phải báo lỗi: ' + noIdx.slices[0].error);
+  const vn30 = fut.map((b, i) => Object.assign({}, b, { close: b.close - 3 + (i % 5) }));
+  const sim = paper.simulate(cfg, { VN30F1M: fut }, null, { derivatives: DERIV, vn30: vn30 });
+  eq(sim.slices[0].status, 'ok');
+  // Không có isDerivative (đọc cấu hình cũ): mã cổ phiếu chạy chiến lược phái sinh → mã đó báo lỗi, không làm hỏng cả danh mục.
+  const mixed = paper.normalize(Object.assign({}, base, { strategy: 'basis', symbols: 'VN30F1M HPG', capital: 200e6, start: '2026-05-01' }), OPTS);
+  const ms = paper.simulate(mixed, { VN30F1M: fut, HPG: mkBars(0) }, null, { derivatives: DERIV, vn30: vn30 });
+  eq(ms.slices[1].status, 'error');
+  eq(ms.slices[0].status, 'ok');
+});
+
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);

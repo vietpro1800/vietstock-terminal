@@ -45,6 +45,8 @@ VST.config = {
       { symbol: 'VN30F1M', name: 'HĐTL VN30 tháng gần nhất' },
       { symbol: 'VN30F2M', name: 'HĐTL VN30 tháng kế tiếp' },
     ],
+    underlying: 'VN30',     // chỉ số cơ sở (chiến lược 51 basis = giá HĐTL − chỉ số này)
+    intradayDays: 365,      // chiến lược trong ngày (52 ORB): tải nến phút tối đa N ngày gần nhất (nguồn giữ lịch sử phút có hạn)
   },
 
   // Khung thời gian: resolution gửi lên API và số ngày lịch sử cần tải.

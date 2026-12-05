@@ -33,7 +33,8 @@
   }
 
   // Chuẩn hóa và kiểm tra cấu hình nhập từ form / đọc từ CSDL. Lỗi → PaperError (tiếng Việt).
-  // opts: { maxSymbols, isSymbol(mã) → bool, now (Unix giây) }
+  // opts: { maxSymbols, isSymbol(mã) → bool, isDerivative(mã) → bool, now (Unix giây) }
+  //   isDerivative: có thì chiến lược chỉ dành cho phái sinh (nhóm G) từ chối mã cổ phiếu.
   function normalize(raw, opts) {
     raw = raw || {};
     opts = opts || {};
@@ -68,6 +69,12 @@
     if (symbols.length > max) throw new PaperError('Mỗi danh mục tối đa ' + max + ' mã.');
     const wrong = symbols.filter((s) => !/^[A-Z0-9]{3,10}$/.test(s) || (opts.isSymbol && !opts.isSymbol(s)));
     if (wrong.length) throw new PaperError('Không tìm thấy mã: ' + wrong.join(', ') + '.');
+    if (st.derivativeOnly && opts.isDerivative) {
+      const stocks = symbols.filter((s) => !opts.isDerivative(s));
+      if (stocks.length) {
+        throw new PaperError('Chiến lược "' + st.no + '. ' + st.name + '" chỉ dùng cho hợp đồng tương lai. Bỏ các mã: ' + stocks.join(', ') + '.');
+      }
+    }
 
     const capital = Math.round(Number(raw.capital));
     if (!isFinite(capital) || capital < MIN_CAPITAL * symbols.length) {
@@ -107,9 +114,10 @@
     return st.lookback(Object.assign(bt.defaultParams(cfg.strategy), cfg.params));
   }
 
-  // Chạy mô phỏng. barsBySymbol: { [mã]: nến ngày, gồm cả lịch sử trước ngày bắt đầu } (thiếu = lỗi tải);
+  // Chạy mô phỏng. barsBySymbol: { [mã]: nến (ngày, hoặc nến phút nếu chiến lược trong ngày), gồm cả lịch sử trước ngày bắt đầu } (thiếu = lỗi tải);
   // indexBars: nến VN-Index để so sánh (có thể null). Trả về trạng thái để summarize() tính số liệu.
   // opts.derivatives: VST.config.derivatives — mã hợp đồng tương lai tính theo hợp đồng, ký quỹ (bt.costsFor).
+  // opts.vn30: nến ngày chỉ số VN30 (chiến lược basis), chỉ dùng cho mã phái sinh.
   function simulate(cfg, barsBySymbol, indexBars, opts) {
     const deriv = opts && opts.derivatives;
     const start = dateToTime(cfg.start);
@@ -133,11 +141,19 @@
       s.short = bt.maxShares(per, last.close, costs) === 0; // vốn chia cho mã không đủ 1 lô / 1 hợp đồng
       const si = bars.findIndex((b) => b.time >= start);
       if (si < 0) { s.status = 'waiting'; return s; } // chưa có phiên nào kể từ ngày bắt đầu
-      const res = bt.run(bars, {
-        strategy: cfg.strategy, params: cfg.params, capital: per, startIndex: si, costs: costs, direction: cfg.direction,
-        index: indexBars,
-        stopLoss: cfg.stopLoss / 100, takeProfit: cfg.takeProfit / 100,
-      });
+      let res;
+      try {
+        res = bt.run(bars, {
+          strategy: cfg.strategy, params: cfg.params, capital: per, startIndex: si, costs: costs, direction: cfg.direction,
+          index: indexBars, vn30: s.derivative ? opts && opts.vn30 : null,
+          stopLoss: cfg.stopLoss / 100, takeProfit: cfg.takeProfit / 100,
+        });
+      } catch (e) {
+        if (!e || e.name !== 'BacktestError') throw e;
+        s.status = 'error';
+        s.error = e.message;
+        return s;
+      }
       s.cash = res.cash;
       s.equity = res.equity;
       s.pending = res.pending;
