@@ -310,6 +310,14 @@ VST.config = {
       days: 1850,             // ~5 năm: đủ cho MA200, nền 250 phiên và P/E, P/B lịch sử 5 năm
       histLagDays: 45,        // P/E, P/B lịch sử: số liệu quý chỉ dùng sau ngày kết thúc quý bấy nhiêu ngày (thời điểm công bố)
       indexSymbol: 'VNINDEX',
+      // 3 loại báo cáo (nút chọn trên lớp phủ): kỹ thuật (trang 1–3), định giá (trang 1 định giá + các trang định giá), kết hợp.
+      kinds: [['tech', 'Kỹ thuật'], ['val', 'Định giá'], ['full', 'Kết hợp']],
+      defaultKind: 'full',
+      // Tên báo cáo trên dải tiêu đề / đầu trang theo loại (bỏ trống = brand.title).
+      titles: { tech: 'BÁO CÁO PHÂN TÍCH KỸ THUẬT', val: 'BÁO CÁO ĐỊNH GIÁ', full: 'BÁO CÁO PHÂN TÍCH' },
+      // Báo cáo định giá: khuyến nghị theo tiềm năng (giá trị hợp lý / thị giá − 1) ≥ mốc, xét từ trên xuống: [mốc, nhãn, màu pos/neu/neg].
+      valuationRecs: [[0.25, 'MUA', 'pos'], [0.1, 'KHẢ QUAN', 'pos'], [-0.1, 'NẮM GIỮ', 'neu'], [null, 'BÁN', 'neg']],
+      buyMargin: 0.15,        // vùng tích lũy: giá ≤ giá trị hợp lý × (1 − biên an toàn này)
       mergePct: 0.35,         // gộp mốc giá cách nhau < 0,35%
       maxLevels: 6,           // tối đa số mốc kháng cự / hỗ trợ mỗi phía
       swing: 5,               // đỉnh/đáy: cao/thấp nhất trong ±5 phiên

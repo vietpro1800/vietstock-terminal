@@ -163,6 +163,23 @@
     eq((hd.match(/class="rp-page/g) || []).length, 6, 'thêm trang miễn trừ');
     ok(hd.lastIndexOf('TUYÊN BỐ MIỄN TRỪ TRÁCH NHIỆM') > hd.indexOf('Định giá so sánh'), 'miễn trừ ở trang cuối');
     ok(hd.indexOf('Đoạn một.') < hd.indexOf('Đoạn hai.') && hd.indexOf('Email: a@b') > 0, 'nội dung miễn trừ');
+
+    // 3 loại báo cáo: kỹ thuật = trang 1–3 (+ miễn trừ), định giá = trang 1 định giá + các trang định giá, kết hợp = cả hai.
+    const rep = TR.analyze(up, { symbol: 'AAA', name: 'Công ty A', exchange: 'HOSE', index: up, valuation: val, brand: brand });
+    const pages = (x) => (x.match(/class="rp-page/g) || []).length;
+    const ht = TR.render(rep, { kind: 'tech' }), hv = TR.render(rep, { kind: 'val' }), hf = TR.render(rep, { kind: 'full' });
+    eq(pages(ht), 4, 'kỹ thuật: 3 trang + miễn trừ');
+    eq(pages(hv), 4, 'định giá: trang 1 + 2 trang định giá + miễn trừ');
+    eq(pages(hf), 6, 'kết hợp: 3 + 2 + miễn trừ');
+    ok(ht.indexOf('Định giá so sánh') < 0 && ht.indexOf('Kết luận và lịch theo dõi') > 0, 'báo cáo kỹ thuật không có trang định giá');
+    ok(hv.indexOf('Ba kịch bản') < 0 && hv.indexOf('Chỉ báo kỹ thuật') < 0, 'báo cáo định giá không có trang kỹ thuật');
+    ['BÁO CÁO ĐỊNH GIÁ', 'Chiến lược theo định giá', 'Tóm tắt định giá', 'Giá theo phương pháp', 'rp-chart', '>MUA<', 'Giá trị hợp lý 25.000', 'Định giá so sánh', 'Trang 4']
+      .forEach((k) => ok(hv.indexOf(k) >= 0, 'báo cáo định giá thiếu ' + k));
+    ok(hv.indexOf('class="rp-banner"') < hv.indexOf('Chiến lược theo định giá'), 'trang 1 định giá có dải tiêu đề');
+    eq(TR.render(TR.analyze(up, { symbol: 'AAA', index: up }), { kind: 'val' }).indexOf('Chiến lược theo định giá'), -1, 'không có định giá thì lùi về kỹ thuật');
+    eq(TR.valuationRec({ upside: 0.3 }).label, 'MUA');
+    eq(TR.valuationRec({ upside: 0 }).label, 'NẮM GIỮ');
+    eq(TR.valuationRec({ upside: -0.5 }, [[0.1, 'A', 'pos'], [null, 'B', 'neg']]).label, 'B');
     ok(!/undefined|NaN/.test(html), 'có undefined/NaN');
     eq((TR.render(TR.analyze(up, { symbol: 'AAA', index: up })).match(/class="rp-page"/g) || []).length, 3, 'không có định giá thì 3 trang');
     // Có DCF: thêm bảng giả định, độ nhạy và kết luận sang trang 5.
