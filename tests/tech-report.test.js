@@ -233,6 +233,28 @@
     ok(html.indexOf(TR._.conclusion(r)[2].slice(0, 30)) >= 0, 'kết luận có trong báo cáo');
   });
 
+  test('Luận điểm đầu tư: 3 đoạn khuyến nghị → cơ sở định giá → rủi ro và hành động', function () {
+    const val = {
+      symbol: 'AAA', kind: 'corp', price: 20, priceVnd: 20000, fair: 25000, lo: 18000, hi: 31000, upside: 0.25, verdict: 'Rẻ, biên an toàn cao', spread: 2.5,
+      eps: 2500, bvps: 16000, peer: { pe: 10, pb: 1.4, scope: 'ngành Thép' }, hist: { roe: 0.16 }, r: 0.12,
+      ddm: { dps: 1000, years: 5, of: 5, value: null },
+      methods: [{ id: 'pe', label: 'P/E so sánh', value: 24000 }, { id: 'ri', label: 'Thu nhập thặng dư', value: 26000 }],
+      paragraphs: ['x', 'Kết luận định giá: Rẻ, biên an toàn cao.'], beta: 1.1, rf: 0.04, mrp: 0.08, g: 0.04,
+    };
+    const r = TR.analyze(up, { symbol: 'AAA', index: up, valuation: val });
+    const t = TR._.investmentThesis(r, { recs: [[0.1, 'MUA', 'pos'], [null, 'BÁN', 'neg']], buyMargin: 0.15 });
+    eq(t.length, 3, 'số đoạn');
+    ok(/mức MUA/.test(t[0]) && /25\.000/.test(t[0]), 'khuyến nghị + giá trị hợp lý: ' + t[0]);
+    ok(/lợi suất 5,0%/.test(t[0]) && /\+30,0%/.test(t[0]), 'tổng lợi nhuận kỳ vọng gồm cổ tức: ' + t[0]);
+    ok(/21\.250/.test(t[0]), 'vùng tích lũy = giá trị hợp lý × 0,85');
+    ok(/P\/E 8,0x/.test(t[1]) && /thấp hơn trung vị ngành Thép/.test(t[1]) && /P\/E 10,0x/.test(t[1]), 'bội số hiện tại, trung vị, ngầm định: ' + t[1]);
+    ok(/ROE bình quân 16,0% cao hơn chi phí vốn chủ 12,0%/.test(t[1]), 'ROE vs chi phí vốn');
+    ok(/chênh nhau 2,5 lần/.test(t[2]) && /cổ tức tiền mặt đều 5\/5 năm/.test(t[2]) && /tích lũy dưới 21\.250/.test(t[2]), 'rủi ro, hỗ trợ, hành động: ' + t[2]);
+    const html = TR.render(r, { kind: 'val', recs: [[0.1, 'MUA', 'pos'], [null, 'BÁN', 'neg']] });
+    ok(html.indexOf('Luận điểm đầu tư') >= 0, 'tiêu đề Luận điểm đầu tư');
+    ok(/tổng lợi nhuận kỳ vọng khoảng \+30,0%/.test(html), 'trang 1 có tổng lợi nhuận kỳ vọng');
+  });
+
   const failed = results.filter((r) => !r.ok);
   if (isNode) {
     results.forEach((r) => console.log((r.ok ? '✓ ' : '✗ ') + r.name + (r.ok ? '' : ' — ' + r.err)));
