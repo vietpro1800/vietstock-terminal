@@ -384,6 +384,35 @@
     has(V._.bankFcfe(P, 2025, { r: 0.12, gL: 0.04, shares: 10, roe: 0.18, overrides: { yroe: [null, null, null, null, 0.03] } }, c).reason, 'ROE năm 5');
   });
 
+  test('Chiết khấu cổ tức sửa tay: tăng trưởng EPS / tỷ lệ chi trả theo năm, g dài hạn, chi phí vốn; mã trả chưa đều vẫn có bảng để nhập', function () {
+    const cos = ['AAA', 'BBB', 'CCC', 'DDD'].map((s) => corp(s, 0, { extra: true }));
+    const run = setup(cos, { AAA: 10, BBB: 10, CCC: 10, DDD: 10 });
+    const auto = run('AAA').ddm;
+    auto.inputs.rows.forEach((r) => r.used.forEach((x, i) => near(x, r.auto[i], 1e-12, r.key)));
+    const gs = [0.1, 0.1, null, null, null], ps = [null, null, 0.5, 0.5, 0.5];
+    const dd = run('AAA', { overrides: { dg: gs, dp: ps, dgL: 0.03, dr: 0.11 } }).ddm;
+    let e = 1000, d = 0, pv = 0;
+    for (let t = 1; t <= 5; t++) {
+      e *= 1 + (gs[t - 1] != null ? gs[t - 1] : 0.06 + (0.03 - 0.06) * (t - 1) / 4);
+      const pT = 1 - 0.03 / 0.1;
+      d = e * (ps[t - 1] != null ? ps[t - 1] : 0.4 + (pT - 0.4) * t / 5);
+      pv += d / Math.pow(1.11, t);
+    }
+    pv += d * 1.03 / 0.08 / Math.pow(1.11, 5);
+    near(dd.value, pv, 1e-6);
+    eq(dd.manual, true);
+    eq(V.describeEdits(dd.edits), 'Tăng trưởng EPS (năm 1, năm 2); Tỷ lệ chi trả tiền mặt (năm 3, năm 4, năm 5); Tăng trưởng dài hạn (cổ tức); Chi phí vốn chủ (cổ tức)');
+    // Giả định cổ tức không làm DCF coi là "nhập tay".
+    eq(run('AAA', { overrides: { dg: gs } }).dcf.manual, false);
+    // Trả cổ tức chưa đều: không áp dụng nhưng vẫn có bảng; nhập tay thì tính.
+    const a = corp('AAA', 0, { extra: true });
+    a.v.div['2022'] = 0; a.v.div['2023'] = 0;
+    const run2 = setup([a].concat(['BBB', 'CCC', 'DDD'].map((s) => corp(s, 0))), { AAA: 10, BBB: 10, CCC: 10, DDD: 10 });
+    const g = run2('AAA').ddm;
+    eq(g.value, null); eq(g.gated, true); eq(g.inputs.rows.length, 2);
+    eq(run2('AAA', { overrides: { dp: [0.5, 0.5, 0.5, 0.5, 0.5] } }).ddm.value > 0, true);
+  });
+
   // ---------- Xuất kết quả ----------
   const failed = results.filter((r) => !r.ok);
   if (isNode) {

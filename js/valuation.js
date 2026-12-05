@@ -53,9 +53,11 @@ window.VST = window.VST || {};
   function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
   // Số nhập tay hợp lệ (null/'' → null).
   function num1(x) { return x != null && x !== '' && isFinite(x) ? Number(x) : null; }
-  // Có giả định nhập tay nào không (số đơn hoặc mảng theo năm).
-  function isManual(ov) {
-    return Object.keys(ov || {}).some((k) => (Array.isArray(ov[k]) ? ov[k].some((x) => num1(x) != null) : num1(ov[k]) != null));
+  // Khóa giả định nhập tay của chiết khấu cổ tức (tách khỏi DCF).
+  const DDM_KEYS = ['dg', 'dp', 'dgL', 'dr'];
+  // Có giả định nhập tay nào không (số đơn hoặc mảng theo năm); keys = chỉ xét các khóa này, bỏ trống = mọi khóa trừ cổ tức.
+  function isManual(ov, keys) {
+    return Object.keys(ov || {}).filter((k) => (keys ? keys.indexOf(k) >= 0 : DDM_KEYS.indexOf(k) < 0)).some((k) => (Array.isArray(ov[k]) ? ov[k].some((x) => num1(x) != null) : num1(ov[k]) != null));
   }
 
   // Beta theo lợi suất ngày, ghép theo thời gian. bars/index: [{ time, close }]. Trả về { raw, adj, n } hoặc null.
@@ -426,44 +428,78 @@ window.VST = window.VST || {};
     };
   }
 
-  // Chiết khấu cổ tức (Gordon).
+  // Chiết khấu cổ tức 2 giai đoạn. ctx: { r, gL, shares, roe, kind, overrides }.
+  // overrides: dg / dp (mảng 5 năm: tăng trưởng EPS, tỷ lệ chi trả tiền mặt), dgL (tăng trưởng dài hạn), dr (chi phí vốn chủ).
   function ddm(P, Y, ctx, cfg) {
     const D = cfg.ddm;
     if (!P) return { value: null, reason: 'thiếu số liệu' };
+    const ov = ctx.overrides || {};
+    const manual = isManual(ov, DDM_KEYS);
+    const at = (k, t) => num1(Array.isArray(ov[k]) ? ov[k][t - 1] : null);
     const yrs = [];
     for (let y = Y - 4; y <= Y; y++) yrs.push(String(y));
     const rows = yrs.map((y) => ({ d: P.get(y, 'div'), n: niPar(P, y) })).filter((x) => x.d != null);
     const paid = rows.map((x) => x.d);
     if (!paid.length) return { value: null, reason: 'thiếu cột cổ tức đã trả' };
+    if (!(ctx.shares > 0)) return { value: null, reason: 'thiếu số cổ phiếu' };
     // Năm "có trả": tiền cổ tức ≥ minYearPayout × LNST công ty mẹ (bỏ khoản lẻ, vd cổ tức công ty con trả cổ đông thiểu số).
     const years = rows.filter((x) => Math.abs(x.d) > 0 && (!(x.n > 0) || Math.abs(x.d) >= D.minYearPayout * x.n)).length;
     const need = ctx.kind === 'bank' && D.minYearsBank ? D.minYearsBank : D.minYears;
-    if (years < need) return { value: null, reason: 'trả cổ tức tiền mặt ' + years + '/' + paid.length + ' năm, chưa đều' };
     const B = basePeriod(P, Y, 'div');
-    const dps = Math.abs(P.get(B, 'div')) / ctx.shares;
+    const divB = Math.abs(P.get(B, 'div') || 0);
+    const dps = divB / ctx.shares;
     const niB = niPar(P, B);
-    const payout = niB > 0 ? Math.abs(P.get(B, 'div')) / niB : null;
-    if (payout == null || payout <= 0 || payout > D.maxPayout) return { value: null, reason: 'tỷ lệ chi trả ' + (payout == null ? 'không xác định' : fmtN(payout * 100, 0) + '%') + ' bất thường' };
-    if (ctx.r - ctx.gL < cfg.dcf.minSpread) return { value: null, reason: 'chi phí vốn quá sát tăng trưởng dài hạn' };
-    const gs = clamp(ctx.roe > 0 ? ctx.roe * Math.max(0, 1 - payout) : 0, 0, cfg.dcf.gMax);
+    if (!(niB > 0)) return { value: null, reason: 'LNST công ty mẹ năm gốc âm' };
+    const payout = divB / niB;
+    // Chặn mềm (vẫn trả bảng giả định để người dùng tự nhập): trả cổ tức chưa đều, tỷ lệ chi trả bất thường.
+    let gate = null;
+    if (years < need) gate = 'trả cổ tức tiền mặt ' + years + '/' + paid.length + ' năm, chưa đều';
+    else if (payout <= 0 || payout > D.maxPayout) gate = 'tỷ lệ chi trả ' + fmtN(payout * 100, 0) + '% bất thường';
+    const p0 = clamp(payout, 0, 1);
+    const gLa = ctx.gL, gL = num1(ov.dgL) != null ? ov.dgL : gLa;
+    const rA = ctx.r, r = num1(ov.dr) != null ? Math.max(ov.dr, gL + cfg.dcf.minSpread / 2) : ctx.r;
+    if (!manual && ctx.r - ctx.gL < cfg.dcf.minSpread) return { value: null, reason: 'chi phí vốn quá sát tăng trưởng dài hạn' };
+    const gs = clamp(ctx.roe > 0 ? ctx.roe * Math.max(0, 1 - p0) : 0, 0, cfg.dcf.gMax);
     // Lợi nhuận/cp tăng gs giảm dần về gL; tỷ lệ chi trả tăng dần (tuyến tính 5 năm) về mức bền vững 1 − gL/ROE
     // (tăng trưởng gL chỉ cần giữ lại gL/ROE lợi nhuận). Không đổi tỷ lệ thì DN/ngân hàng trả tiền mặt ít, phần lớn
     // trả bằng cổ phiếu, bị định giá thấp phi lý vì giai đoạn cuối vẫn giữ lại lợi nhuận mà không tăng trưởng thêm.
-    const pT = Math.min(1, Math.max(payout, ctx.roe > ctx.gL ? 1 - ctx.gL / ctx.roe : payout));
-    let e = dps / payout, d = dps, pv = 0;
+    const pTof = (g) => Math.min(1, Math.max(p0, ctx.roe > g ? 1 - g / ctx.roe : p0));
+    const pT = pTof(gL), pTa = pTof(gLa);
+    const eps0 = niB / ctx.shares;
+    const autoG = [1, 2, 3, 4, 5].map((t) => gs + (gLa - gs) * (t - 1) / 4);
+    const autoP = [1, 2, 3, 4, 5].map((t) => p0 + (pTa - p0) * t / 5);
+    let e = eps0, d = dps, pv = 0;
     const proj = [];
     for (let t = 1; t <= 5; t++) {
-      e *= 1 + gs + (ctx.gL - gs) * (t - 1) / 4;
-      const p = payout + (pT - payout) * t / 5;
+      const g = at('dg', t) != null ? at('dg', t) : gs + (gL - gs) * (t - 1) / 4;
+      e *= 1 + g;
+      const p = at('dp', t) != null ? at('dp', t) : p0 + (pT - p0) * t / 5;
       d = e * p;
-      const df = 1 / Math.pow(1 + ctx.r, t);
+      const df = 1 / Math.pow(1 + r, t);
       pv += d * df;
-      proj.push({ t: t, eps: e, payout: p, dps: d, df: df, pv: d * df });
+      proj.push({ t: t, g: g, eps: e, payout: p, dps: d, df: df, pv: d * df });
     }
-    const tv = d * (1 + ctx.gL) / (ctx.r - ctx.gL), pvTv = tv / Math.pow(1 + ctx.r, 5);
-    return { value: pv + pvTv, dps: dps, eps0: dps / payout, payout: payout, payoutT: pT, gs: gs, years: years, of: paid.length,
-      rows: proj, sumPv: pv, tv: tv, pvTv: pvTv, r: ctx.r, gL: ctx.gL, base: B };
+    const tv = d * (1 + gL) / (r - gL), pvTv = tv / Math.pow(1 + r, 5);
+    const soft = manual ? null : gate;
+    const value = soft || !(pv + pvTv > 0) ? null : pv + pvTv;
+    const ed = (k) => [1, 2, 3, 4, 5].map((t) => at(k, t) != null);
+    const inputs = {
+      years: proj.map((y) => y.t),
+      rows: [
+        { key: 'dg', used: proj.map((y) => y.g), auto: autoG, hist: gs, edited: ed('dg') },
+        { key: 'dp', used: proj.map((y) => y.payout), auto: autoP, hist: payout, edited: ed('dp') },
+      ],
+      scalars: [
+        { key: 'dgL', used: gL, auto: gLa, edited: num1(ov.dgL) != null },
+        { key: 'dr', used: r, auto: rA, edited: num1(ov.dr) != null },
+      ],
+    };
+    const edits = inputs.rows.concat(inputs.scalars.map((x) => ({ key: x.key, edited: [x.edited] })))
+      .filter((x) => x.edited.some(Boolean)).map((x) => ({ key: x.key, years: x.edited.length > 1 ? x.edited.map((v, i) => (v ? i + 1 : 0)).filter(Boolean) : null }));
+    return { value: value, reason: value != null ? null : soft || 'giá trị âm', gated: !!soft, dps: dps, eps0: eps0, payout: payout, payoutT: pT, gs: gs, years: years, of: paid.length,
+      rows: proj, sumPv: pv, tv: tv, pvTv: pvTv, r: r, gL: gL, base: B, inputs: inputs, manual: manual, edits: edits };
   }
+
 
   // Chất lượng lợi nhuận: Σ CFO / Σ LNST các năm có đủ hai số.
   function quality(P, Y) {
@@ -692,11 +728,14 @@ window.VST = window.VST || {};
     }
     let dd = null;
     if (shares > 0) {
-      dd = ddm(P, Y, { r: r, gL: gL, shares: shares, roe: hist.roe, kind: kind }, cfg);
+      dd = ddm(P, Y, { r: r, gL: gL, shares: shares, roe: hist.roe, kind: kind, overrides: input.overrides }, cfg);
       add('ddm', 'Chiết khấu cổ tức', dd.value,
-        dd.value != null ? 'DPS ' + fmtN(dd.dps) + ', lợi nhuận tăng ' + fmtN(dd.gs * 100, 1) + '% giảm dần về ' + fmtN(gL * 100, 1) + '% trong 5 năm, chiết khấu ' + fmtN(r * 100, 1) + '%' : 'Không áp dụng: ' + dd.reason,
+        dd.value == null ? 'Không áp dụng: ' + dd.reason : dd.manual ?
+          'DPS ' + fmtN(dd.dps) + ', theo giả định nhập tay: EPS tăng ' + fmtN(dd.rows[0].g * 100, 1) + '% năm 1 → ' + fmtN(dd.rows[4].g * 100, 1) + '% năm 5, tỷ lệ chi trả ' +
+            fmtN(dd.rows[0].payout * 100, 0) + '% → ' + fmtN(dd.rows[4].payout * 100, 0) + '%, dài hạn ' + fmtN(dd.gL * 100, 1) + '%, chiết khấu ' + fmtN(dd.r * 100, 1) + '%' :
+          'DPS ' + fmtN(dd.dps) + ', lợi nhuận tăng ' + fmtN(dd.gs * 100, 1) + '% giảm dần về ' + fmtN(gL * 100, 1) + '% trong 5 năm, chiết khấu ' + fmtN(r * 100, 1) + '%',
         dd.value != null ? 'trả cổ tức tiền mặt ' + dd.years + '/' + dd.of + ' năm, tỷ lệ chi trả ' + fmtN(dd.payout * 100, 0) + '%' +
-          (dd.payoutT > dd.payout + 0.005 ? ' tăng dần về ' + fmtN(dd.payoutT * 100, 0) + '%' : '') : '');
+          (dd.manual ? '; có giả định nhập tay' : dd.payoutT > dd.payout + 0.005 ? ' tăng dần về ' + fmtN(dd.payoutT * 100, 0) + '%' : '') : '');
     }
     const q = kind === 'corp' && (cfg.dcf.excludeSectors || []).indexOf(row.sector) < 0 ? quality(P, Y) : null;
 
@@ -760,7 +799,7 @@ window.VST = window.VST || {};
       out.push('DCF – FCFE (dòng tiền cho cổ đông, chiết khấu bằng chi phí vốn chủ ' + fmtN(v.fcfe.ke * 100, 1) + '%) cho giá trị ' + k(v.fcfe.value) + ' nghìn đồng/cp' +
         (v.fcfe.bank && v.fcfe.manual ? ' (giả định nhập tay: ' + describeEdits(v.fcfe.edits) + ').' : '.'));
     }
-    if (v.ddm && v.ddm.value != null) out.push('Chiết khấu cổ tức (cổ tức tiền mặt ' + fmtN(v.ddm.dps) + ' đồng/cp, tỷ lệ chi trả ' + fmtN(v.ddm.payout * 100, 0) + '%, tăng trưởng bền vững ' + fmtN(v.ddm.gs * 100, 1) + '%) cho giá trị ' + k(v.ddm.value) + ' nghìn đồng/cp.');
+    if (v.ddm && v.ddm.value != null) out.push('Chiết khấu cổ tức (cổ tức tiền mặt ' + fmtN(v.ddm.dps) + ' đồng/cp, tỷ lệ chi trả ' + fmtN(v.ddm.payout * 100, 0) + '%, tăng trưởng bền vững ' + fmtN(v.ddm.gs * 100, 1) + '%' + (v.ddm.manual ? '; giả định nhập tay: ' + describeEdits(v.ddm.edits) : '') + ') cho giá trị ' + k(v.ddm.value) + ' nghìn đồng/cp.');
     if (v.quality) {
       const qr = v.quality.ratio;
       out.push('Chất lượng lợi nhuận: dòng tiền kinh doanh bằng ' + fmtN(qr * 100, 0) + '% LNST cộng dồn ' + v.quality.years + ' năm — ' +
@@ -789,6 +828,7 @@ window.VST = window.VST || {};
   const INPUT_LABELS = {
     yg: 'Tăng trưởng doanh thu', ym: 'Biên EBIT', ydep: 'Khấu hao / doanh thu', ycap: 'Đầu tư TSCĐ / doanh thu', ynwc: 'Vốn lưu động / doanh thu',
     gL: 'Tăng trưởng dài hạn', tax: 'Thuế suất', wacc: 'WACC', ke: 'Chi phí vốn chủ (FCFE)', yroe: 'ROE', yga: 'Tăng trưởng tài sản',
+    dg: 'Tăng trưởng EPS', dp: 'Tỷ lệ chi trả tiền mặt', dgL: 'Tăng trưởng dài hạn (cổ tức)', dr: 'Chi phí vốn chủ (cổ tức)',
   };
   // edits (từ dcf/bankFcfe) → "Biên EBIT (2027F, 2028F); WACC". yearLabel(t) đặt tên năm.
   function describeEdits(edits, yearLabel) {
