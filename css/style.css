@@ -2191,8 +2191,7 @@ html.pr-report-open, html.pr-report-open body { overflow: hidden; }
 .rp-table th.rp-left, .rp-levels th:last-child, .rp-watch th:last-child { text-align: left; }
 .rp-watch td:first-child { width: 120px; white-space: nowrap; text-align: left; }
 /* Định giá kiểu báo cáo CTCK: câu kết luận đầu mục, dòng tổng, dòng của mã đang xét, bảng dự phóng nhiều cột số. */
-.rp-vlead { margin: 0 0 6px; font-size: 15px; font-weight: 800; }
-.rp-vlead.rp-neu { color: var(--rp-navy); }
+.rp-vlead { margin: 0 0 6px; font-size: 15px; font-weight: 800; color: var(--rp-navy); } /* navy thương hiệu: khác màu xanh lá của tiêu đề mục */
 .rp-table tr.rp-total td { border-top: 1.5px solid var(--rp-ink); font-weight: 700; }
 .rp-table tr.rp-self td { background: var(--rp-box); font-weight: 700; }
 .rp-proj td:first-child, .rp-rel td:first-child, .rp-peers td:first-child { white-space: nowrap; }
