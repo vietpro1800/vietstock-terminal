@@ -855,7 +855,7 @@ window.VST = window.VST || {};
       pages.push(h);
     } else if (fe && fe.bank && fe.value != null) {
       // Ngân hàng: FCFE = LNST − VCSH giữ lại để tài sản tăng trưởng.
-      h = '<div class="rp-vhead">' + H2('Định giá FCFE ngân hàng (vốn chủ giữ lại)') +
+      h = '<div class="rp-vhead">' + H2('Định giá FCFE ngân hàng') +
         '<p>Với ngân hàng, vốn chủ là "nguyên liệu" để tăng tài sản: mỗi năm phải giữ lại phần lợi nhuận đủ để vốn chủ tăng cùng tổng tài sản ' +
         '(giữ tỷ lệ an toàn vốn), phần còn lại là dòng tiền thuần cho cổ đông. ' +
         (fe.manual ? 'Dự phóng theo <b>giả định nhập tay</b> của người lập (ô đánh dấu <sup class="rp-man">*</sup>): LNST = ROE từng năm × vốn chủ đầu năm; tổng tài sản tăng ' +

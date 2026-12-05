@@ -359,7 +359,7 @@ window.VST = window.VST || {};
 
   // FCFE ngân hàng: LNST − phần VCSH giữ lại để tài sản tăng trưởng. ctx: { r, gL, shares, roe, overrides }.
   // overrides: yroe / yga (mảng 5 năm: ROE, tăng trưởng tài sản), gL, ke — số nhập tay thay số tự động.
-  const BANK_FCFE = 'FCFE ngân hàng (vốn chủ giữ lại)';
+  const BANK_FCFE = 'FCFE ngân hàng';
   function bankFcfe(P, Y, ctx, cfg) {
     const D = cfg.dcf;
     if (!P) return { value: null, reason: 'thiếu số liệu' };
