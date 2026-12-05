@@ -693,7 +693,6 @@ window.VST = window.VST || {};
     const xx = (x, n) => (x == null || !isFinite(x) ? '–' : fmt(x, n == null ? 1 : n) + 'x');
     const by = {};
     (v.methods || []).forEach((m) => { by[m.id] = m; });
-    const used = (v.methods || []).filter((m) => m.value != null);
     const peer = v.peer || {};
     const pages = [];
 
@@ -703,9 +702,7 @@ window.VST = window.VST || {};
     if (v.fair != null) {
       h += '<p class="rp-vlead ' + verdictCls + '">' + esc(v.verdict || '') + ': giá trị hợp lý ' + esc(k(v.fair)) + ' đồng/cp cho ' + esc(S) +
         (v.upside != null ? ' (' + (v.upside >= 0 ? 'cao hơn' : 'thấp hơn') + ' thị giá ' + esc(fmt(Math.abs(v.upside) * 100, 1)) + '%)' : '') + '</p>';
-      h += '<p>Giá trị hợp lý của ' + esc(S) + ' là <b>trung bình cộng</b> của ' + used.length + ' phương pháp tính được (tỷ trọng bằng nhau): ' +
-        used.map((m) => esc(m.label)).join(', ') + '. Thị giá tham chiếu ' + esc(fmt(v.price)) + ' nghìn đồng/cp; biên độ các phương pháp ' +
-        esc(k(v.lo)) + ' – ' + esc(k(v.hi)) + ' đồng/cp.</p>';
+      // Cách tính (trung bình cộng N phương pháp, biên độ) đã nêu ở đoạn 1 mục Luận điểm đầu tư nên không lặp lại ở đây.
     } else {
       h += '<p>' + esc((v.paragraphs || [])[0] || 'Chưa đủ dữ liệu để định giá.') + '</p>';
     }
