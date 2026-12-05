@@ -975,11 +975,55 @@ VST.auth.guard().then(function (ctx) {
     document.documentElement.classList.remove('pr-report-open');
   }
 
-  // Xuất PDF: hộp thoại In của trình duyệt → "Lưu dưới dạng PDF". Tên tệp gợi ý lấy từ tiêu đề trang.
+  // Xuất PDF: mở báo cáo trong một tab riêng chỉ chứa báo cáo rồi gọi hộp thoại In ("Lưu dưới dạng PDF").
+  // Không in thẳng từ trang này: trang chạy trong iframe của khung ứng dụng và có cả bảng dữ liệu lớn (ẩn khi in),
+  // Chrome có lúc tạo file PDF 0 KB khi in kiểu đó. Tab bị chặn bật lên thì in ngay tại trang như trước.
   function printReport() {
+    const art = $('pr-report-body').querySelector('.rp-paper');
+    const name = state.reportName || 'BaoCao';
+    if (!art) return;
+    const unfit = fitPages(art);
+    const css = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).map((n) => '<link rel="stylesheet" href="' + esc(n.href) + '">').join('');
+    // Trang tạm tự in khi đã nạp xong CSS, phông, ảnh; đóng tab sau khi in / hủy.
+    const boot = 'window.addEventListener("load",function(){var f=document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve();' +
+      'f.then(function(){setTimeout(function(){window.addEventListener("afterprint",function(){window.close();});window.print();},300);});});';
+    const html = '<!DOCTYPE html><html lang="vi" class="pr-report-open"><head><meta charset="utf-8"><base href="' + esc(document.baseURI) + '">' +
+      '<title>' + esc(name) + '</title>' + css + '</head><body><div id="pr-report" class="pr-report"><div class="pr-report-scroll"><div id="pr-report-body">' +
+      art.outerHTML + '</div></div></div><script>' + boot + '<\/script></body></html>';
+    const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+    const w = window.open(url, '_blank');
+    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+    if (w) unfit(); else printHere(name, unfit);
+  }
+  // Đo từng .rp-page trên bản sao kiểu in (khổ Letter); trang cao hơn 1 tờ thì gắn .rp-fit + --rp-fit (hệ số thu nhỏ,
+  // tối thiểu 0,8) để khi in vẫn gói trong 1 trang thay vì đẩy chân trang sang trang trống. Trả hàm gỡ bỏ.
+  function fitPages(art) {
+    const pages = Array.from(art.querySelectorAll('.rp-page'));
+    const clear = function () { pages.forEach(function (pg) { pg.classList.remove('rp-fit'); pg.style.removeProperty('--rp-fit'); }); };
+    clear();
+    const pc = VST.reportDocx && VST.reportDocx.printClone ? VST.reportDocx.printClone(art) : null;
+    if (!pc) return clear;
+    const limit = 10.95 * 96 - 2;
+    Array.from(pc.el.querySelectorAll('.rp-page')).forEach(function (pg, i) {
+      pg.style.minHeight = '0';
+      let s = 1;
+      for (let k = 0; k < 6; k++) {
+        const h = pg.getBoundingClientRect().height;
+        if (h <= limit) break;
+        s = Math.floor(s * (limit / h) * 1000) / 1000 - 0.003;
+        if (s < 0.8) { s = 1; break; }
+        pg.classList.add('rp-fit');
+        pg.style.setProperty('--rp-fit', String(s));
+      }
+      if (s < 1 && pages[i]) { pages[i].classList.add('rp-fit'); pages[i].style.setProperty('--rp-fit', String(s)); }
+    });
+    pc.remove();
+    return clear;
+  }
+  function printHere(name, unfit) {
     const old = document.title;
-    if (state.reportName) document.title = state.reportName;
-    const restore = function () { document.title = old; window.removeEventListener('afterprint', restore); };
+    document.title = name;
+    const restore = function () { document.title = old; if (unfit) unfit(); window.removeEventListener('afterprint', restore); };
     window.addEventListener('afterprint', restore);
     window.print();
     setTimeout(restore, 1500);

@@ -427,5 +427,5 @@
     return D.Packer.toBlob(doc);
   }
 
-  VST.reportDocx = { build: build, _: { rgbHex: rgbHex, gradientStops: gradientStops } };
+  VST.reportDocx = { build: build, printClone: printClone, _: { rgbHex: rgbHex, gradientStops: gradientStops } };
 })();
