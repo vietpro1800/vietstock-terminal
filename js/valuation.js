@@ -28,6 +28,10 @@
 //            = phần nợ tăng theo doanh thu; năm cuối nợ tăng đúng g dài hạn, không trả nợ mãi mãi), tỷ lệ công ty mẹ = LNST mẹ / LNST.
 //            Chiết khấu bằng chi phí vốn chủ r; giá trị vốn chủ = PV FCFE 5 năm + PV giá trị cuối kỳ + tiền và ĐTTC ngắn hạn
 //            (LNST dự phóng không gồm thu nhập tài chính nên cộng tiền như cầu nối FCFF). Bỏ qua cùng điều kiện với FCFF.
+//            Ngân hàng (id 'fcfe', tên "Thu nhập thặng dư"): dự phóng 5 năm theo ROE / tăng trưởng tài sản (bankFcfe),
+//            giá trị = VCSH hiện tại + PV thu nhập thặng dư (LNST − r × VCSH đầu kỳ) + PV giá trị cuối kỳ. Trùng về lý thuyết
+//            với FCFE = LNST − VCSH giữ lại (clean surplus), nên ngân hàng không tính thêm FCFE riêng; còn 'ri' 1 giai đoạn
+//            đổi tên "P/B hợp lý theo ROE" và vẫn tính vào trung bình.
 //            Ngân hàng: FCFE = LNST − phần VCSH giữ lại để tài sản tăng trưởng (giữ tỷ lệ VCSH/tổng tài sản):
 //            LNST = ROE bình quân × VCSH đầu năm, VCSH tăng theo tăng trưởng tổng tài sản lịch sử (chặn ≤ ROE) giảm dần về g.
 //   ddm    — Chiết khấu cổ tức 2 giai đoạn: cổ tức tiền mặt/CP 12 tháng tăng theo tăng trưởng bền vững
@@ -359,7 +363,8 @@ window.VST = window.VST || {};
 
   // FCFE ngân hàng: LNST − phần VCSH giữ lại để tài sản tăng trưởng. ctx: { r, gL, shares, roe, overrides }.
   // overrides: yroe / yga (mảng 5 năm: ROE, tăng trưởng tài sản), gL, ke — số nhập tay thay số tự động.
-  const BANK_FCFE = 'FCFE ngân hàng';
+  const BANK_FCFE = 'Thu nhập thặng dư'; // tên phương pháp 'fcfe' của ngân hàng (trình bày theo thu nhập thặng dư)
+  const RI_BANK = 'P/B hợp lý theo ROE'; // tên phương pháp 'ri' (1 giai đoạn) của ngân hàng
   function bankFcfe(P, Y, ctx, cfg) {
     const D = cfg.dcf;
     if (!P) return { value: null, reason: 'thiếu số liệu' };
@@ -386,18 +391,22 @@ window.VST = window.VST || {};
     const ke = num1(ov.ke) != null ? Math.max(ov.ke, gL + D.minSpread / 2) : Math.max(ctx.r, gL + D.minSpread);
     const gAt = (t, gT) => { const x = at('yga', t); return x != null ? x : g1 + (gT - g1) * (t - 1) / 4; };
     const run = function (K, gT) {
-      let E = E0, pv = 0;
+      let E = E0, pv = 0, pvRi = 0;
       const rows = [];
       for (let t = 1; t <= 5; t++) {
         const gt = gAt(t, gT), rt = roeAt(t);
         const ni = rt * E, E1 = E * (1 + gt), f = ni - (E1 - E), df = 1 / Math.pow(1 + K, t);
-        pv += f * df;
-        rows.push({ t: t, g: gt, roe: rt, eq0: E, ni: ni, dEq: E1 - E, fcfe: f, df: df, pv: f * df });
+        const charge = K * E, ri = ni - charge; // thu nhập thặng dư = LNST − chi phí vốn chủ trên VCSH đầu kỳ
+        pv += f * df; pvRi += ri * df;
+        rows.push({ t: t, g: gt, roe: rt, eq0: E, ni: ni, dEq: E1 - E, fcfe: f, df: df, pv: f * df, charge: charge, ri: ri, pvRi: ri * df, eq1: E1 });
         E = E1;
       }
       const f6 = roe * E - E * gT, tv = f6 / (K - gT), pvTv = tv / Math.pow(1 + K, 5);
       const eqv = pv + pvTv;
-      return { rows: rows, sumPv: pv, tv: tv, pvTv: pvTv, eq: eqv, eq5: E, f6: f6, value: eqv > 0 ? eqv / ctx.shares : null };
+      // Cùng giả định, cách trình bày thu nhập thặng dư: VCSH hiện tại + PV RI 5 năm + PV RI cuối kỳ ((ROE − r) × VCSH năm 5 tăng g).
+      const ri6 = (roe - K) * E, riTv = ri6 / (K - gT), riPvTv = riTv / Math.pow(1 + K, 5);
+      return { rows: rows, sumPv: pv, tv: tv, pvTv: pvTv, eq: eqv, eq5: E, f6: f6, value: eqv > 0 ? eqv / ctx.shares : null,
+        ri: { e0: E0, sumPv: pvRi, ri6: ri6, tv: riTv, pvTv: riPvTv, eq: E0 + pvRi + riPvTv } };
     };
     const b = run(ke, gL);
     const st = D.sensStep || 0.005;
@@ -423,7 +432,8 @@ window.VST = window.VST || {};
     return {
       value: b.value, reason: b.value != null ? null : !ok ? 'ROE ' + (manual ? 'năm 5' : 'bình quân') + ' không vượt tăng trưởng dài hạn' : 'giá trị vốn chủ âm',
       bank: true, ke: ke, gL: gL, roe: roe, g1: g1, gHist: gHist, gKey: key,
-      e0: E0, proj: b.rows, sumPv: b.sumPv, tv: b.tv, pvTv: b.pvTv, eq: b.eq, f6: b.f6, shares: ctx.shares,
+      e0: E0, proj: b.rows, sumPv: b.sumPv, tv: b.tv, pvTv: b.pvTv, eq: b.eq, f6: b.f6, shares: ctx.shares, eq5: b.eq5, ri: b.ri,
+      riTvShare: b.ri.eq > 0 ? b.ri.pvTv / b.ri.eq : null,
       tvShare: b.eq > 0 ? b.pvTv / b.eq : null, base: B, sens: { kes: kes, gs: gs, grid: grid },
       inputs: inputs, manual: manual, edits: edits,
     };
@@ -694,10 +704,10 @@ window.VST = window.VST || {};
     if (ev) add('ev', 'EV/EBITDA so sánh', ev.value, ev.basis, ev.note);
     let riPb = null, riRaw = null;
     if (hist.roe != null && hist.roe > gL && r > gL) { riRaw = (hist.roe - gL) / (r - gL); riPb = clamp(riRaw, 0, cfg.riPbMax); }
-    add('ri', 'Thu nhập thặng dư', bvps > 0 && riPb != null ? bvps * riPb : null,
+    add('ri', kind === 'bank' ? RI_BANK : 'Thu nhập thặng dư', bvps > 0 && riPb != null ? bvps * riPb : null,
       riPb != null ? 'BVPS × (ROE ' + fmtN(hist.roe * 100, 1) + '% − g ' + fmtN(gL * 100, 1) + '%) / (r ' + fmtN(r * 100, 1) + '% − g) = BVPS × ' + fmtN(riPb, 2) :
         (hist.roe == null ? 'thiếu ROE' : 'ROE ' + fmtN(hist.roe * 100, 1) + '% không vượt tăng trưởng dài hạn: không áp dụng'),
-      'P/B hợp lý theo ROE; r = ' + fmtN(cfg.rf * 100, 1) + '% + beta ' + fmtN(b, 2) + ' × ' + fmtN(cfg.mrp * 100, 1) + '%' +
+      (kind === 'bank' ? 'thu nhập thặng dư 1 giai đoạn' : 'P/B hợp lý theo ROE') + '; r = ' + fmtN(cfg.rf * 100, 1) + '% + beta ' + fmtN(b, 2) + ' × ' + fmtN(cfg.mrp * 100, 1) + '%' +
         (r > rCapm ? ', nâng lên mức sàn ' + fmtN(r * 100, 1) + '%' : ''));
 
     const shares = input.company && input.company.shares;
@@ -722,11 +732,11 @@ window.VST = window.VST || {};
         fe.value != null && fe.tvShare != null ? 'giá trị cuối kỳ chiếm ' + fmtN(fe.tvShare * 100, 0) + '% giá trị dòng tiền' + (fe.manual || (dc && dc.manual) ? '; có giả định nhập tay' : '') : '');
     } else if (shares > 0) {
       fe = bankFcfe(P, Y, { r: r, gL: gL, shares: shares, roe: hist.roe, overrides: input.overrides }, cfg);
-      // Ngân hàng không dùng FCFF/WACC; FCFE ở đây là dòng tiền cho cổ đông sau phần vốn chủ giữ lại (khác FCFE doanh nghiệp).
+      // Ngân hàng không dùng FCFF/WACC; trình bày theo thu nhập thặng dư 5 năm (cùng giá trị với FCFE = LNST − VCSH giữ lại).
       add('fcfe', BANK_FCFE, fe.value,
-        fe.value != null ? 'FCFE = LNST − VCSH giữ lại; ROE ' + (fe.manual ? 'năm 5 ' : '') + fmtN(fe.roe * 100, 1) + '%, tài sản tăng ' + fmtN(fe.g1 * 100, 1) + '% giảm dần về ' +
+        fe.value != null ? 'VCSH + PV (LNST − r × VCSH) 5 năm + cuối kỳ; ROE ' + (fe.manual ? 'năm 5 ' : '') + fmtN(fe.roe * 100, 1) + '%, tài sản tăng ' + fmtN(fe.g1 * 100, 1) + '% giảm dần về ' +
           fmtN(gL * 100, 1) + '%, chiết khấu ' + fmtN(fe.ke * 100, 1) + '%' : 'Không áp dụng: ' + fe.reason,
-        fe.value != null && fe.tvShare != null ? 'giá trị cuối kỳ chiếm ' + fmtN(fe.tvShare * 100, 0) + '%' + (fe.manual ? '; có giả định nhập tay' : '') : '');
+        fe.value != null ? 'dự phóng 5 năm' + (fe.riTvShare != null ? ', thặng dư cuối kỳ chiếm ' + fmtN(fe.riTvShare * 100, 0) + '%' : '') + (fe.manual ? '; có giả định nhập tay' : '') : '');
     }
     let dd = null;
     if (shares > 0) {
@@ -783,7 +793,7 @@ window.VST = window.VST || {};
     if (by.pb && by.pb.value) rel.push('theo P/B trung vị ' + fmtN(v.peer.pb, 2) + ' lần là ' + k(by.pb.value));
     if (rel.length) out.push('So sánh với ' + v.peer.scope + ': giá trị ' + rel.join(', ') + ' nghìn đồng/cp.');
     if (by.ri) {
-      out.push(by.ri.value ? 'Với ROE bình quân ' + fmtN(v.hist.roe * 100, 1) + '% so với chi phí vốn chủ ' + fmtN(v.r * 100, 1) + '% (beta ' + fmtN(v.beta, 2) +
+      out.push(by.ri.value ? (v.kind === 'bank' ? 'Theo P/B hợp lý 1 giai đoạn, với' : 'Với') + ' ROE bình quân ' + fmtN(v.hist.roe * 100, 1) + '% so với chi phí vốn chủ ' + fmtN(v.r * 100, 1) + '% (beta ' + fmtN(v.beta, 2) +
         '), P/B hợp lý khoảng ' + fmtN(by.ri.value / v.bvps, 2) + ' lần, tương ứng ' + k(by.ri.value) + ' nghìn đồng/cp' +
         (v.hist.roe < v.r ? '; ROE thấp hơn chi phí vốn nên doanh nghiệp chưa tạo thêm giá trị trên mỗi đồng vốn.' : '.') :
         'Phương pháp thu nhập thặng dư không áp dụng được do ROE bình quân không vượt mức tăng trưởng dài hạn giả định.');
@@ -798,7 +808,8 @@ window.VST = window.VST || {};
         (d.tvShare > 0.75 ? '; giá trị cuối kỳ chiếm ' + fmtN(d.tvShare * 100, 0) + '% nên kết quả nhạy với giả định dài hạn.' : '.'));
     } else if (v.dcf) out.push('DCF không áp dụng: ' + v.dcf.reason + '.');
     if (v.fcfe && v.fcfe.value != null) {
-      out.push((v.fcfe.bank ? BANK_FCFE + ' (LNST trừ vốn chủ giữ lại để tăng trưởng' : 'DCF – FCFE (dòng tiền cho cổ đông') + ', chiết khấu bằng chi phí vốn chủ ' + fmtN(v.fcfe.ke * 100, 1) + '%) cho giá trị ' + k(v.fcfe.value) + ' nghìn đồng/cp' +
+      out.push((v.fcfe.bank ? 'Thu nhập thặng dư dự phóng 5 năm (ROE ' + fmtN(v.fcfe.proj[0].roe * 100, 1) + '% năm đầu, tài sản tăng ' + fmtN(v.fcfe.g1 * 100, 1) + '% giảm dần về ' +
+        fmtN(v.fcfe.gL * 100, 1) + '%' : 'DCF – FCFE (dòng tiền cho cổ đông') + ', chiết khấu bằng chi phí vốn chủ ' + fmtN(v.fcfe.ke * 100, 1) + '%) cho giá trị ' + k(v.fcfe.value) + ' nghìn đồng/cp' +
         (v.fcfe.bank && v.fcfe.manual ? ' (giả định nhập tay: ' + describeEdits(v.fcfe.edits) + ').' : '.'));
     }
     if (v.ddm && v.ddm.value != null) out.push('Chiết khấu cổ tức (cổ tức tiền mặt ' + fmtN(v.ddm.dps) + ' đồng/cp, tỷ lệ chi trả ' + fmtN(v.ddm.payout * 100, 0) + '%, tăng trưởng bền vững ' + fmtN(v.ddm.gs * 100, 1) + '%' + (v.ddm.manual ? '; giả định nhập tay: ' + describeEdits(v.ddm.edits) : '') + ') cho giá trị ' + k(v.ddm.value) + ' nghìn đồng/cp.');

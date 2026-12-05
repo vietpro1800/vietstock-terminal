@@ -854,10 +854,11 @@ window.VST = window.VST || {};
         (d.tvShare > 0.75 ? '; kết quả nhạy với giả định dài hạn' : '') + '. Dòng tiền FCFE không tính thu nhập tài chính nên cộng tiền và đầu tư ngắn hạn vào giá trị vốn chủ.</p>';
       pages.push(h);
     } else if (fe && fe.bank && fe.value != null) {
-      // Ngân hàng: FCFE = LNST − VCSH giữ lại để tài sản tăng trưởng.
-      h = '<div class="rp-vhead">' + H2('Định giá FCFE ngân hàng') +
-        '<p>Với ngân hàng, vốn chủ là "nguyên liệu" để tăng tài sản: mỗi năm phải giữ lại phần lợi nhuận đủ để vốn chủ tăng cùng tổng tài sản ' +
-        '(giữ tỷ lệ an toàn vốn), phần còn lại là dòng tiền thuần cho cổ đông. ' +
+      // Ngân hàng: thu nhập thặng dư 5 năm (cùng dự phóng ROE / tăng trưởng tài sản; giá trị trùng FCFE = LNST − VCSH giữ lại).
+      const RI = fe.ri || {};
+      h = '<div class="rp-vhead">' + H2('Định giá thu nhập thặng dư (Residual Income)') +
+        '<p>Giá trị vốn chủ = vốn chủ sở hữu hiện tại + hiện giá phần <b>thu nhập thặng dư</b> mỗi năm (LNST trừ chi phí vốn chủ tính trên vốn chủ đầu năm). ' +
+        'Ngân hàng tạo thêm giá trị khi ROE cao hơn chi phí vốn chủ; vốn chủ tăng cùng tổng tài sản để giữ tỷ lệ an toàn vốn. ' +
         (fe.manual ? 'Dự phóng theo <b>giả định nhập tay</b> của người lập (ô đánh dấu <sup class="rp-man">*</sup>): LNST = ROE từng năm × vốn chủ đầu năm; tổng tài sản tăng ' +
           pc(fe.proj[0].g) + ' năm đầu, ' + pc(fe.proj[4].g) + ' ở năm 5, dài hạn ' + pc(fe.gL) + '. ' :
         'LNST = ROE bình quân ' + pc(fe.roe) + ' × vốn chủ đầu năm; tổng tài sản tăng ' +
@@ -866,29 +867,35 @@ window.VST = window.VST || {};
       const bS = (key) => (fe.inputs && fe.inputs.scalars.some((x) => x.key === key && x.edited) ? '<sup class="rp-man">*</sup>' : '');
       const Pj = fe.proj;
       const line = (label, f, cls) => { const row = [{ html: label }].concat(Pj.map((y) => num(f(y)))); if (cls) row.rowCls = cls; return row; };
-      h += H2('Dự phóng dòng tiền cho cổ đông (tỷ đồng)') + table(['Chỉ tiêu'].concat(Pj.map((y) => 'Năm ' + y.t)), [
+      h += H2('Dự phóng thu nhập thặng dư (tỷ đồng)') + table(['Chỉ tiêu'].concat(Pj.map((y) => 'Năm ' + y.t)), [
         line('Vốn chủ sở hữu đầu năm', (y) => bn(y.eq0)),
         line('ROE', (y) => pc(y.roe != null ? y.roe : fe.roe) + bIn('yroe', y.t)),
-        line('Tăng trưởng tài sản / vốn chủ', (y) => pc(y.g) + bIn('yga', y.t)),
         line('Lợi nhuận sau thuế', (y) => bn(y.ni)),
-        line('(−) Vốn chủ giữ lại', (y) => bn(-y.dEq)),
-        line('<b>FCFE</b>', (y) => '<b>' + bn(y.fcfe) + '</b>', 'rp-total'),
+        line('(−) Chi phí vốn chủ (r × vốn chủ đầu năm)', (y) => bn(-y.charge)),
+        line('<b>Thu nhập thặng dư</b>', (y) => '<b>' + bn(y.ri) + '</b>', 'rp-total'),
         line('Hệ số chiết khấu', (y) => fmt(y.df, 3)),
-        line('Hiện giá FCFE', (y) => bn(y.pv)),
+        line('Hiện giá thu nhập thặng dư', (y) => bn(y.pvRi)),
+        line('Tăng trưởng tài sản / vốn chủ', (y) => pc(y.g) + bIn('yga', y.t)),
+        line('(−) Lợi nhuận giữ lại', (y) => bn(-y.dEq)),
+        line('Cổ tức có thể chia (LNST − giữ lại)', (y) => bn(y.fcfe)),
+        line('Vốn chủ sở hữu cuối năm', (y) => bn(y.eq1)),
       ], 'rp-proj');
       const unitRow = (label, unit, val, cls) => { const row = [{ html: label }, num(unit), num(val)]; if (cls) row.rowCls = cls; return row; };
       const res = [
         unitRow('Chi phí vốn chủ sở hữu' + bS('ke'), '%', pc(fe.ke)),
         unitRow('Tăng trưởng dài hạn' + bS('gL'), '%', pc(fe.gL)),
-        unitRow('Hiện giá FCFE 5 năm', 'Tỷ đồng', bn(fe.sumPv)),
-        unitRow('Hiện giá giá trị cuối kỳ', 'Tỷ đồng', bn(fe.pvTv)),
-        unitRow('Giá trị vốn chủ sở hữu', 'Tỷ đồng', bn(fe.eq)),
+        unitRow('Vốn chủ sở hữu hiện tại', 'Tỷ đồng', bn(RI.e0)),
+        unitRow('Hiện giá thu nhập thặng dư 5 năm', 'Tỷ đồng', bn(RI.sumPv)),
+        unitRow('Thu nhập thặng dư năm 6', 'Tỷ đồng', bn(RI.ri6)),
+        unitRow('Hiện giá giá trị cuối kỳ', 'Tỷ đồng', bn(RI.pvTv)),
+        unitRow('Giá trị vốn chủ sở hữu', 'Tỷ đồng', bn(RI.eq)),
         unitRow('Số lượng cổ phần', 'Triệu cp', fmt(fe.shares / 1e6, 0)),
         unitRow('<b>Giá trị mỗi cổ phần</b>', 'Đồng/cp', '<b class="rp-neu">' + k(fe.value) + '</b>', 'rp-total'),
       ];
-      h += '<div class="rp-cols"><div>' + H2('Định giá theo FCFE') + table(['Chỉ tiêu', 'Đơn vị', 'Giá trị'], res, 'rp-kv rp-dres') + '</div><div class="rp-side">' +
-        H2('Độ nhạy FCFE (nghìn đồng/cp)') + sensTable(fe.sens.kes, fe.sens.gs, fe.sens.grid, 'r ↓ · g →') +
-        '<p class="rp-src">Giá trị cuối kỳ chiếm ' + pc(fe.tvShare, 0) + ' giá trị vốn chủ. Khi tài sản tăng đúng bằng g mọi năm, FCFE trùng với thu nhập thặng dư.</p></div></div>';
+      h += '<div class="rp-cols"><div>' + H2('Định giá theo thu nhập thặng dư') + table(['Chỉ tiêu', 'Đơn vị', 'Giá trị'], res, 'rp-kv rp-dres') + '</div><div class="rp-side">' +
+        H2('Độ nhạy (nghìn đồng/cp)') + sensTable(fe.sens.kes, fe.sens.gs, fe.sens.grid, 'r ↓ · g →') +
+        '<p class="rp-src">Giá trị cuối kỳ chiếm ' + pc(fe.riTvShare, 0) + ' giá trị vốn chủ. Thu nhập thặng dư năm 6 = (ROE − r) × vốn chủ cuối năm 5, tăng đều theo g. ' +
+        'Cùng giả định, kết quả trùng với chiết khấu dòng tiền cho cổ đông (FCFE = LNST − lợi nhuận giữ lại).</p></div></div>';
       if (fe.manual && VST.valuation && VST.valuation.describeEdits) {
         h += '<p class="rp-src"><sup class="rp-man">*</sup> Giả định nhập tay (thay số tự động): ' + esc(VST.valuation.describeEdits(fe.edits)) + '.</p>';
       }
@@ -920,7 +927,7 @@ window.VST = window.VST || {};
     const left = [], right = [];
     if (by.ri) {
       const ri = v.ri || {};
-      left.push(H2('Thu nhập thặng dư (P/B hợp lý theo ROE)') + table(null, [
+      left.push(H2(v.kind === 'bank' ? 'P/B hợp lý theo ROE' : 'Thu nhập thặng dư (P/B hợp lý theo ROE)') + table(null, [
         ['ROE bình quân', num(pc(ri.roe))],
         ['Chi phí vốn chủ (r)', num(pc(v.r))],
         ['Tăng trưởng dài hạn (g)', num(pc(v.g))],
@@ -1506,7 +1513,7 @@ window.VST = window.VST || {};
     if (rel.length && flow.length) {
       const rm = mean(rel), fm = mean(flow), rng = (arr) => (arr.length > 1 ? d0(Math.min.apply(null, arr)) + ' – ' + d0(Math.max.apply(null, arr)) : d0(arr[0]));
       a += ' Nhóm so sánh bội số cho giá trị ' + rng(rel) + ', ' + (Math.abs(rm / fm - 1) < 0.15 ? 'tương đồng với' : rm < fm ? 'thấp hơn' : 'cao hơn') +
-        ' nhóm chiết khấu dòng tiền và thu nhập thặng dư (' + rng(flow) + ').';
+        (v.kind === 'bank' ? ' nhóm thu nhập thặng dư' + (by.ddm ? ' và chiết khấu cổ tức' : '') : ' nhóm chiết khấu dòng tiền và thu nhập thặng dư') + ' (' + rng(flow) + ').';
     }
     a += up > m ? ' Vùng tích lũy hợp lý dưới ' + d0(buyBelow) + ' đồng/cp (biên an toàn ' + fmt(m * 100, 0) + '%).'
       : up > 0 ? ' Biên an toàn hiện chưa tới ' + fmt(m * 100, 0) + '%; vùng tích lũy hợp lý dưới ' + d0(buyBelow) + ' đồng/cp.'

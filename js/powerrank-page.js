@@ -775,7 +775,7 @@ VST.auth.guard().then(function (ctx) {
   }
 
   // Khối DCF: bảng giả định dự phóng (điền sẵn số tự động, bấm ô để sửa, "Cập nhật định giá" để tính lại),
-  // dòng kết quả từng năm, độ nhạy. Doanh nghiệp: FCFF + FCFE; ngân hàng: FCFE theo ROE / tăng trưởng tài sản.
+  // dòng kết quả từng năm, độ nhạy. Doanh nghiệp: FCFF + FCFE; ngân hàng: thu nhập thặng dư 5 năm theo ROE / tăng trưởng tài sản.
   function dcfHtml(v) {
     const bank = state.kind === 'bank';
     const d = bank ? v.fcfe : v.dcf;
@@ -787,7 +787,7 @@ VST.auth.guard().then(function (ctx) {
     const bn = (x) => (x == null || !isFinite(x) ? '–' : fmtNum(x / 1e9, 0));
     const kv = (x) => (x == null ? 'không áp dụng' : fmtNum(x / 1000, 2) + ' nghìn đ/cp');
     const fe = v.fcfe;
-    const sum = bank ? 'FCFE ngân hàng: ' + kv(d.value) :
+    const sum = bank ? 'Thu nhập thặng dư (dự phóng 5 năm): ' + kv(d.value) :
       'DCF – FCFF: ' + kv(d.value) + (fe && !fe.bank ? ' · FCFE: ' + kv(fe.value) : '');
     let h = '<details class="pr-vdcf"' + (d.value != null || has || (fe && fe.value != null) ? ' open' : '') + '><summary>' + esc(sum) + '</summary>';
     const ins = d.inputs;
@@ -807,7 +807,7 @@ VST.auth.guard().then(function (ctx) {
       ins.years.map((t) => '<th class="num">' + yl(t) + '</th>').join('') + '</tr></thead><tbody>' +
       ins.rows.map((r) => '<tr><td>' + esc(L[r.key]) + '</td><td class="num dim" title="' + esc(hist[r.key] || 'bình quân lịch sử') + '">' + pc(r.hist) + '</td>' +
         r.used.map((x, i) => '<td>' + cell(r.key, i + 1, x, r.auto[i], r.edited[i]) + '</td>').join('') + '</tr>').join('') +
-      (bank ? out('Lợi nhuận sau thuế', (y) => bn(y.ni)) + out('<b>FCFE</b>', (y) => '<b>' + bn(y.fcfe) + '</b>') :
+      (bank ? out('Lợi nhuận sau thuế', (y) => bn(y.ni)) + out('Chi phí vốn chủ', (y) => bn(y.charge)) + out('<b>Thu nhập thặng dư</b>', (y) => '<b>' + bn(y.ri) + '</b>') :
         out('Doanh thu', (y) => bn(y.rev)) + out('EBIT', (y) => bn(y.ebit)) + out('<b>FCFF</b>', (y) => '<b>' + bn(y.fcff) + '</b>') +
         (fe && fe.proj && !fe.bank ? out('<b>FCFE</b>', (y, i) => '<b>' + bn(fe.proj[i].fcfe) + '</b>') : '')) +
       '</tbody></table></div>';
@@ -822,7 +822,7 @@ VST.auth.guard().then(function (ctx) {
       h += '<div class="table-scroll"><table class="board pr-vkv pr-vsens"><thead><tr><th>' + (bank ? 'r' : 'WACC') + ' ↓ · g →</th>' + d.sens.gs.map((g) => '<th class="num">' + pc(g) + '</th>').join('') + '</tr></thead><tbody>' +
         rowsV.map((w, i) => '<tr><td>' + pc(w) + '</td>' + d.sens.grid[i].map((x, j) => '<td class="num' + (i === (rowsV.length >> 1) && j === (d.sens.gs.length >> 1) ? ' pr-vsens-base' : '') + '">' +
           (x == null ? '–' : fmtNum(x / 1000, 1)) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>' +
-        '<p class="form-hint">Độ nhạy: giá trị ' + (bank ? 'FCFE' : 'FCFF') + ' (nghìn đồng/cp) khi ' + (bank ? 'chi phí vốn chủ' : 'WACC') + ' và tăng trưởng dài hạn lệch ±1%' +
+        '<p class="form-hint">Độ nhạy: giá trị ' + (bank ? 'thu nhập thặng dư' : 'FCFF') + ' (nghìn đồng/cp) khi ' + (bank ? 'chi phí vốn chủ' : 'WACC') + ' và tăng trưởng dài hạn lệch ±1%' +
         (bank ? '' : '; WACC ' + pc(d.wacc) + ', chi phí nợ ' + pc(d.kd) + ', tỷ trọng nợ ' + pc(d.wD, 0) + ', giá trị cuối kỳ chiếm ' + pc(d.tvShare, 0) + ' EV') + '.</p>';
     }
     return h + '</details>';

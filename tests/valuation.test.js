@@ -328,6 +328,10 @@
     pv += (0.18 * E - E * 0.04) / 0.08 / Math.pow(1.12, 5);
     near(b.value, pv / 10, 1e-9);
     b.proj.forEach((x) => near(x.fcfe, x.ni - x.dEq, 1e-9));
+    // Trình bày theo thu nhập thặng dư: VCSH + PV (LNST − r × VCSH đầu kỳ) + PV cuối kỳ = cùng giá trị (clean surplus).
+    b.proj.forEach((x) => near(x.ri, x.ni - 0.12 * x.eq0, 1e-9));
+    near(b.ri.eq, b.eq, 1e-6);
+    near(b.ri.e0 + b.ri.sumPv + b.ri.pvTv, b.value * 10, 1e-6);
     // Tổng tài sản tăng đúng g mọi năm → giá trị = BVPS × (ROE − g)/(r − g).
     const P2 = { periods: per, get: (p, k) => (k === 'eq' ? 1000 : k === 'ta' ? 10000 * Math.pow(1.04, Number(p) - 2021) : null) };
     near(V._.bankFcfe(P2, 2025, { r: 0.12, gL: 0.04, shares: 10, roe: 0.18 }, c).value, 100 * (0.18 - 0.04) / (0.12 - 0.04), 1e-6);
