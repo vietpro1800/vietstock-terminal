@@ -983,7 +983,7 @@ window.VST = window.VST || {};
   }
 
   function brandOf(r) {
-    return Object.assign({ logo: '', name: 'ThảoChi Stock', unit: 'Phân tích kỹ thuật', title: 'BÁO CÁO PHÂN TÍCH', tagline: '', notice: '' }, r.brand || {});
+    return Object.assign({ logo: '', name: 'ThảoChi Stock', unit: 'Phân tích kỹ thuật', title: 'BÁO CÁO PHÂN TÍCH', tagline: '', notice: '', disclaimer: null }, r.brand || {});
   }
   // Đầu trang 2, 3: tên báo cáo + mã bên trái, số trang bên phải, đường kẻ gradient phía dưới.
   // Chữ chuyển màu dọc xanh lá (20%) → navy như hộp chữ trong mẫu Excel bản tin. Vẽ bằng SVG <text> (CSS background-clip
@@ -1279,6 +1279,15 @@ window.VST = window.VST || {};
     if (r.valuation) {
       const vp = valuationPages(r).concat([historyPage(r), finPage(r)].filter(Boolean));
       vp.forEach(function (pg) { h += pageFoot(r) + '</section><section class="rp-page">' + pageHead(r) + pg; });
+    }
+    // Trang cuối: tuyên bố miễn trừ trách nhiệm + liên hệ (VST.config.powerrank.report.brand.disclaimer).
+    const D = B.disclaimer;
+    if (D && D.paragraphs && D.paragraphs.length) {
+      h += pageFoot(r) + '</section><section class="rp-page rp-disc-page">' + pageHead(r) +
+        '<h2 class="rp-disc-t">' + esc(D.title || 'MIỄN TRỪ TRÁCH NHIỆM') + '</h2>' +
+        D.paragraphs.map((t) => '<p class="rp-disc">' + esc(t) + '</p>').join('') +
+        (D.contactsTitle && D.contacts && D.contacts.length ? '<h2 class="rp-disc-t rp-contact-t">' + esc(D.contactsTitle) + '</h2>' : '') +
+        (D.contacts || []).map((c) => '<div class="rp-contact"><b>' + esc(c.title) + '</b>' + (c.lines || []).map((x) => '<span>' + esc(x) + '</span>').join('') + '</div>').join('');
     }
     h += pageFoot(r) + '</section>';
     let pg = 0;

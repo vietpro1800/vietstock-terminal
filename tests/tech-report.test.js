@@ -157,6 +157,12 @@
       'Thu nhập thặng dư'].forEach((k) => ok(html.indexOf(k) >= 0, 'thiếu ' + k));
     ok(html.indexOf('Kết luận và lịch theo dõi') < html.indexOf('Định giá so sánh'), 'kết luận nằm ở trang 3, trước định giá');
     ok(html.indexOf('KHUYẾN CÁO') < 0, 'không còn đoạn khuyến cáo');
+    // Có cấu hình miễn trừ trách nhiệm: thêm 1 trang cuối, đúng thứ tự đoạn, kèm khối liên hệ.
+    const brand = { name: 'X', disclaimer: { title: 'TUYÊN BỐ MIỄN TRỪ TRÁCH NHIỆM', paragraphs: ['Đoạn một.', 'Đoạn hai.'], contacts: [{ title: 'Công ty X', lines: ['Email: a@b'] }] } };
+    const hd = TR.render(TR.analyze(up, { symbol: 'AAA', index: up, valuation: val, brand: brand }));
+    eq((hd.match(/class="rp-page/g) || []).length, 6, 'thêm trang miễn trừ');
+    ok(hd.lastIndexOf('TUYÊN BỐ MIỄN TRỪ TRÁCH NHIỆM') > hd.indexOf('Định giá so sánh'), 'miễn trừ ở trang cuối');
+    ok(hd.indexOf('Đoạn một.') < hd.indexOf('Đoạn hai.') && hd.indexOf('Email: a@b') > 0, 'nội dung miễn trừ');
     ok(!/undefined|NaN/.test(html), 'có undefined/NaN');
     eq((TR.render(TR.analyze(up, { symbol: 'AAA', index: up })).match(/class="rp-page"/g) || []).length, 3, 'không có định giá thì 3 trang');
     // Có DCF: thêm bảng giả định, độ nhạy và kết luận sang trang 5.
