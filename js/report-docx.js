@@ -58,10 +58,18 @@
           if (isHidden(cs)) return;
           if (n.tagName === 'BR') out.push({ br: true });
           else if (images.has(n)) out.push({ image: images.get(n) });
+          else if (!n.textContent.trim() && /^inline-block/.test(cs.display) && swatch(cs)) out.push(swatch(cs));
           else inlineRuns(n, out);
         }
       });
       return out;
+    }
+    // Ô ký hiệu chú giải (phần tử rỗng chỉ có đường kẻ trên, vd. .rp-h-leg i) → nét gạch cùng màu: liền "──", đứt "- -".
+    function swatch(cs) {
+      const w = parseFloat(cs.borderTopWidth) || 0, c = rgbHex(cs.borderTopColor);
+      if (!w || !c || cs.borderTopStyle === 'none') return null;
+      const st = runStyle(cs, { color: c, bold: true });
+      return { text: (cs.borderTopStyle === 'dashed' ? '- - ' : '── '), style: st };
     }
     function toRuns(parts) {
       // bỏ khoảng trắng đầu/cuối đoạn, gộp khoảng trắng kép giữa các mảnh
