@@ -163,10 +163,16 @@
       wD: 0.3, wacc: 0.1, tvShare: 0.7, ke: 0.128, kd: 0.08, rev0: 1000e9, sumPv: 500e9, tv: 3000e9, pvTv: 1860e9, ev: 2360e9, cash: 300e9, debt: 500e9, mi: 0,
       eq: 2160e9, shares: 1e8, baseYear: 2025, baseEnd: null, overridden: { g: false, m: false },
       proj: [1, 2, 3, 4, 5].map((t) => ({ t: t, g: 0.1, rev: 1100e9, ebit: 165e9, tax: 33e9, dep: 44e9, capex: 55e9, dNwc: 10e9, fcff: 111e9, df: 0.9, pv: 100e9 })),
-      sens: { waccs: [0.09, 0.1, 0.11], gs: [0.03, 0.04, 0.05], grid: [[1, 2, 3], [4, 26000, 6], [7, 8, null]] } } });
+      sens: { waccs: [0.09, 0.1, 0.11], gs: [0.03, 0.04, 0.05], grid: [[1, 2, 3], [4, 26000, 6], [7, 8, null]] },
+      last: { rev: 1144e9, ebit: 172e9, tax: 34e9, dep: 46e9, capex: 57e9, dNwc: 4e9, fcff: 123e9, niP: 120e9, netB: 20e9, fcfe: 125e9 } } });
+    withDcf.fcfe = { value: 24000, ke: 0.128, gL: 0.04, ps: 1, sumPv: 450e9, tv: 1400e9, pvTv: 1650e9, cash: 300e9, eq: 2400e9, shares: 1e8, tvShare: 0.79,
+      proj: withDcf.dcf.proj.map((y) => Object.assign({}, y, { niP: 110e9, netB: 20e9, fcfe: 109e9, dfE: 0.88, pvE: 96e9 })), last: withDcf.dcf.last,
+      sens: { kes: [0.118, 0.128, 0.138], gs: [0.03, 0.04, 0.05], grid: [[1, 2, 3], [4, 24000, 6], [7, 8, null]] } };
     const h5 = TR.render(TR.analyze(up, { symbol: 'AAA', index: up, valuation: withDcf }));
-    eq((h5.match(/class="rp-page"/g) || []).length, 7);
-    ['Giả định WACC', 'Dự phóng dòng tiền tự do', 'Giá trị doanh nghiệp (EV)', 'Độ nhạy giá trị DCF'].forEach((k) => ok(h5.indexOf(k) >= 0, 'thiếu ' + k));
+    // Có DCF: thêm 2 trang (dự phóng FCFF + FCFE; kết quả FCFE | FCFF + độ nhạy).
+    eq((h5.match(/class="rp-page"/g) || []).length, 8);
+    ['Chi phí vốn', 'Dự phóng dòng tiền', 'Dòng tiền thuần cho cổ đông (FCFE)', '(+) Vay nợ ròng', 'Dài hạn', 'Định giá theo FCFE', 'Định giá theo FCFF',
+      'Giá trị doanh nghiệp (EV)', 'Độ nhạy FCFE', 'Độ nhạy FCFF'].forEach((k) => ok(h5.indexOf(k) >= 0, 'thiếu ' + k));
     ok(!/undefined|NaN/.test(h5), 'có undefined/NaN');
   });
 

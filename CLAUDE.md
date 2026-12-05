@@ -100,8 +100,8 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     khối ngoại nếu có; `render(r)` → HTML kiểu bản tin chiến lược: dải tiêu đề, câu tiêu đề chính, 2 cột chữ/bảng, ô mã + khuyến nghị,
     bảng chỉ báo MUA/BÁN, bảng "Chỉ tiêu tài chính" (P/E, P/B, EPS, BVPS, ROE, vốn hóa, xếp hạng), ý "Định giá" ở Tóm tắt cơ bản = giá trị hợp lý (trung bình N phương pháp), tiềm năng, kết luận; đồ thị trang 1 giãn cao bằng hàng 2 cột để đáy ngang đáy bảng cuối cột phải,
     biểu đồ nến kiểu TradingView + Fibonacci (vùng vẽ SVG co giãn `preserveAspectRatio="none"`, chữ là HTML; trang 1 `.rp-cols.rp-fill` cho đồ thị cao bằng cột phải) và khối ngoại SVG, 3 thẻ kịch bản; 3 `.rp-page` = 3 trang Letter khi in
-    (có `opts.valuation`: trang 4 = định giá và khuyến nghị (tổng hợp, chi phí vốn, biên độ), có DCF thì trang 5 = chiết khấu dòng tiền
-    (WACC, dự phóng, cầu nối EV, độ nhạy), tiếp theo trang định giá so sánh (bội số, bảng cùng nhóm, thu nhập thặng dư, Graham, cổ tức), trang P/E–P/B lịch sử 5 năm
+    (có `opts.valuation`: trang 4 = định giá và khuyến nghị (tổng hợp, chi phí vốn, biên độ), có DCF thì 2 trang chiết khấu dòng tiền kiểu bản tin CTCK
+    (chi phí vốn + giả định, bảng dự phóng 2 khối FCFF/FCFE với cột "Dài hạn"; kết quả FCFE | FCFF cạnh nhau + 2 bảng độ nhạy), ngân hàng có trang FCFE riêng, tiếp theo trang định giá so sánh (bội số, bảng cùng nhóm, thu nhập thặng dư, Graham, cổ tức), trang P/E–P/B lịch sử 5 năm
     (`valuationHistory`: EPS 4 quý, số liệu kỳ chỉ dùng sau ngày kết thúc kỳ + `histLagDays`, trung bình ±1σ; cần `opts.company`), trang tóm tắt tài chính
     (`valuation.fin`: các năm + TTM), kết luận sang trang cuối; không giới hạn số trang),
     đầu/chân trang theo mẫu Excel bản tin: chân trang = kẻ xanh lá mảnh + "Tên | ĐƠN VỊ" + "Trang N" (số trang điền cuối `render`), đầu trang từ trang 2 =
@@ -112,8 +112,10 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     (CSS `@media print` khổ Letter, chỉ in báo cáo). Kiểm thử: `node tests/tech-report.test.js`.
     `js/valuation.js` — định giá cơ bản thuần (`VST.valuation.analyze({row, company, companies, result, kind, beta, overrides}, cfg)`):
     P/E, P/B, EV/EBITDA so sánh trung vị cùng ngành (ngân hàng: các ngân hàng trong file), Graham có tăng trưởng (bản 1974: × 4,4 / Y, Y = rf + spread), thu nhập thặng dư
-    (P/B hợp lý = (ROE − g)/(r − g), r = rf + beta × mrp, có sàn `rMin`), DCF FCFF 5 năm (giả định suy từ lịch sử, ghi đè tăng trưởng /
-    biên EBIT theo mã, bảng độ nhạy; bỏ qua ngành loại trừ và mã dòng tiền tự do âm nhiều năm), chiết khấu cổ tức 2 giai đoạn (tỷ lệ chi trả tăng dần về 1 − g/ROE;
+    (P/B hợp lý = (ROE − g)/(r − g), r = rf + beta × mrp, có sàn `rMin`), DCF – FCFF 5 năm (giả định suy từ lịch sử, ghi đè tăng trưởng /
+    biên EBIT theo mã, bảng độ nhạy; bỏ qua ngành loại trừ và mã dòng tiền tự do âm nhiều năm; năm cuối đầu tư TSCĐ ≥ khấu hao),
+    DCF – FCFE (`fcfe`: cùng dự phóng, LNST mẹ + khấu hao − VLĐ − đầu tư + vay ròng, nợ vay tăng theo doanh thu, chiết khấu chi phí vốn chủ, cộng tiền;
+    ngân hàng `bankFcfe`: LNST − VCSH giữ lại theo tăng trưởng tổng tài sản), chiết khấu cổ tức 2 giai đoạn (tỷ lệ chi trả tăng dần về 1 − g/ROE;
     ngân hàng cần trả tiền mặt ≥ 3/5 năm, doanh nghiệp ≥ 4/5), chất lượng lợi nhuận (Σ CFO / Σ LNST); tổng hợp **tỷ trọng bằng nhau** (trung bình cộng các phương pháp tính được), đóng góp từng phương pháp, biên độ, biên an toàn, kết luận, đoạn văn;
     trả kèm chi tiết cho báo cáo: bảng dự phóng DCF từng năm, cầu nối EV → giá/cp, độ nhạy 5×5, bảng so sánh doanh nghiệp cùng nhóm (`peers`, `peerRows` mã vốn hóa lớn nhất), thu nhập thặng dư, Graham, chiết khấu cổ tức từng năm. EPS/BVPS/ROE theo phần
     cổ đông công ty mẹ (`VST.powerrank._.parentNi/parentEq`: cột LNST công ty mẹ nếu có, không thì ước từ lợi ích CĐKKS).

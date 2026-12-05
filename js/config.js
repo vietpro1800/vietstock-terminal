@@ -298,8 +298,8 @@ VST.config = {
       quality: { good: 1, low: 0.5 },      // Σ CFO / Σ LNST: ≥ good tốt, < low cảnh báo
       // Tỷ trọng: bằng nhau (trung bình cộng các phương pháp tính được); muốn lệch thì đổi số ở đây.
       weights: {
-        corp: { pe: 1, pb: 1, ev: 1, graham: 1, ri: 1, dcf: 1, ddm: 1 },
-        bank: { pe: 1, pb: 1, ri: 1, ddm: 1 },
+        corp: { pe: 1, pb: 1, ev: 1, graham: 1, ri: 1, dcf: 1, fcfe: 1, ddm: 1 },
+        bank: { pe: 1, pb: 1, ri: 1, fcfe: 1, ddm: 1 },
       },
       // Biên an toàn (giá trị tổng hợp / thị giá − 1) ≥ mốc → kết luận; xét từ trên xuống.
       verdict: [[0.25, 'Rẻ, biên an toàn cao'], [0.1, 'Hấp dẫn'], [-0.1, 'Hợp lý'], [-0.25, 'Hơi đắt'], [-Infinity, 'Đắt']],

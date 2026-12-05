@@ -745,7 +745,7 @@ VST.auth.guard().then(function (ctx) {
     const pc = (x, n) => (x == null || !isFinite(x) ? '–' : fmtNum(x * 100, n == null ? 1 : n) + '%');
     const inVal = (x) => (x == null ? '' : fmtNum(x * 100, 1).replace(/\./g, ''));
     const excluded = /^ngành|^thiếu/.test(d.reason || '');
-    let h = '<details class="pr-vdcf"' + (d.value != null || ov.g != null || ov.m != null ? ' open' : '') + '><summary>DCF dòng tiền tự do' +
+    let h = '<details class="pr-vdcf"' + (d.value != null || ov.g != null || ov.m != null ? ' open' : '') + '><summary>DCF – FCFF' +
       (d.value != null ? ': ' + fmtNum(d.value / 1000, 2) + ' nghìn đồng/cp' : ': không áp dụng') + '</summary>';
     if (d.value == null) h += '<p class="form-hint">' + esc(d.reason || '') + (excluded ? '' : '. Nhập giả định bên dưới để tự tính DCF cho mã này.') + '</p>';
     if (!excluded) {
@@ -767,6 +767,7 @@ VST.auth.guard().then(function (ctx) {
         ['WACC', pc(d.wacc) + (d.wacc > d.waccRaw ? ' (mức sàn)' : '')],
         ['Giá trị cuối kỳ / EV', pc(d.tvShare, 0)],
       ];
+      if (v.fcfe) kv.push(['DCF – FCFE (r ' + pc(v.fcfe.ke) + ')', v.fcfe.value != null ? fmtNum(v.fcfe.value / 1000, 2) + ' nghìn đ/cp' : 'không áp dụng']);
       h += '<div class="pr-vdcf-grid"><table class="board pr-vkv"><tbody>' + kv.map((x) => '<tr><td>' + x[0] + '</td><td class="num">' + x[1] + '</td></tr>').join('') + '</tbody></table>' +
         '<table class="board pr-vkv"><thead><tr><th>Năm</th><th class="num">DT (tỷ)</th><th class="num">EBIT</th><th class="num">FCFF</th></tr></thead><tbody>' +
         d.proj.map((x) => '<tr><td>+' + x.t + '</td><td class="num">' + fmtNum(x.rev / 1e9, 0) + '</td><td class="num">' + fmtNum(x.ebit / 1e9, 0) + '</td><td class="num">' + fmtNum(x.fcff / 1e9, 0) + '</td></tr>').join('') +
