@@ -42,7 +42,10 @@ VST.auth.guard().then(function (ctx) {
     pricedAt: null,
     selected: null,
     reviewOpen: false, // khung đánh giá đang mở (tự viết lại khi đổi mã / chấm lại)
-    valOpen: false,    // khung định giá cơ bản đang mở (dùng chung chỗ với khung đánh giá: mở cái này đóng cái kia)
+    valOpen: false,    // khung định giá cơ bản đang mở (hiện dưới khung đánh giá; mở được cả hai)
+    noteEdits: {},     // mã → { concl: [đoạn], thesis: [đoạn] } người dùng sửa (chỉ trong bộ nhớ trang), dùng cho báo cáo chi tiết
+    noteEditing: null, // 'concl' | 'thesis' đang mở ô sửa
+    noteLoading: {},   // mã → true khi đang tải nến để viết kết luận
     valAssume: {      // giả định định giá người dùng sửa được (rf, mrp, g; số thập phân)
       rf: num(prefs.valuation && prefs.valuation.rf, cfg.valuation.rf, 0, 0.3),
       mrp: num(prefs.valuation && prefs.valuation.mrp, cfg.valuation.mrp, 0, 0.3),
@@ -169,6 +172,7 @@ VST.auth.guard().then(function (ctx) {
     });
     $('pr-review-close').addEventListener('click', function () { state.reviewOpen = false; renderReview(); });
     $('pr-review-copy').addEventListener('click', copyReview);
+    $('pr-review-notes').addEventListener('click', noteAction);
     $('pr-review-detail').addEventListener('click', openReport);
     $('pr-report-close').addEventListener('click', closeReport);
     $('pr-report-print').addEventListener('click', printReport);
@@ -524,6 +528,8 @@ VST.auth.guard().then(function (ctx) {
 
   function select(sym, scroll) {
     state.selected = sym;
+    state.noteEditing = null;
+    if (state.reviewOpen) loadNotes(sym);
     render();
     renderDetail();
     if (!scroll) return;
@@ -610,9 +616,8 @@ VST.auth.guard().then(function (ctx) {
 
   function openReview() {
     state.reviewOpen = true;
-    state.valOpen = false;
-    renderValuation();
     renderReview();
+    loadNotes(state.selected);
     const box = $('pr-review');
     if (!box.hidden && !window.matchMedia('(min-width: 1200px) and (min-height: 560px)').matches) {
       box.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -650,13 +655,9 @@ VST.auth.guard().then(function (ctx) {
       if (token !== reportToken) return;
       // Định giá trong báo cáo dùng giá đóng cửa mới nhất của nến vừa tải (giá trong bảng xếp hạng có thể là giá cũ đã lưu),
       // để tiềm năng tăng giá khớp với "Giá hiện tại" trên báo cáo.
-      const lastClose = bars.length ? bars[bars.length - 1].close : null;
-      const val = valuationOf(lastClose > 0 ? Object.assign({}, row, { price: lastClose }) : row, company, VST.valuation.beta(bars, idx, cfg.valuation.beta));
       const rv = currentReview() || pr.review(company, row, d.result, Object.assign({}, cfg.review, { weights: KCFG[state.kind].weights }));
-      const rep = VST.techReport.analyze(bars, {
-        symbol: sym, name: row.name, exchange: row.exchange, index: idx, company: company, row: row, review: rv,
-        foreign: fr && fr.rows, foreignSource: fr && fr.source, brand: cfg.report.brand, cfg: cfg.report, valuation: val,
-      });
+      const rep = buildReport(sym, row, company, bars, idx, { review: rv, foreign: fr && fr.rows, foreignSource: fr && fr.source, texts: state.noteEdits[sym] || null });
+      const val = rep.valuation;
       state.report = rep;
       // Không có định giá (thiếu số liệu) thì chỉ chọn được báo cáo kỹ thuật.
       Array.prototype.forEach.call($('pr-report-kind').options, function (op) { op.disabled = op.value !== 'tech' && !(val && val.fair != null); });
@@ -666,6 +667,17 @@ VST.auth.guard().then(function (ctx) {
       if (token !== reportToken) return;
       $('pr-report-body').innerHTML = '<p class="pr-report-msg">' + esc(err && err.name === 'DataError' ? err.message : (err && err.message) || 'Không lập được báo cáo. Vui lòng thử lại.') + '</p>';
     }
+  }
+
+  // Phân tích kỹ thuật + định giá cho báo cáo (và cho kết luận / luận điểm trong khung đánh giá).
+  // Định giá dùng giá đóng cửa mới nhất của nến (giá trong bảng xếp hạng có thể là giá cũ đã lưu), để tiềm năng khớp "Giá hiện tại".
+  function buildReport(sym, row, company, bars, idx, extra) {
+    const lastClose = bars.length ? bars[bars.length - 1].close : null;
+    const val = valuationOf(lastClose > 0 ? Object.assign({}, row, { price: lastClose }) : row, company, VST.valuation.beta(bars, idx, cfg.valuation.beta));
+    return VST.techReport.analyze(bars, Object.assign({
+      symbol: sym, name: row.name, exchange: row.exchange, index: idx, company: company, row: row,
+      brand: cfg.report.brand, cfg: cfg.report, valuation: val,
+    }, extra || {}));
   }
 
   // Nến ngày của mã + VN-Index (dùng chung cho báo cáo và beta), giữ vài phút.
@@ -704,8 +716,6 @@ VST.auth.guard().then(function (ctx) {
 
   function openValuation() {
     state.valOpen = true;
-    state.reviewOpen = false;
-    renderReview();
     renderValuation();
     const box = $('pr-val');
     if (!box.hidden && !window.matchMedia('(min-width: 1200px) and (min-height: 560px)').matches) {
@@ -758,6 +768,7 @@ VST.auth.guard().then(function (ctx) {
       const el = $('pr-val-body').querySelector('[data-dk="' + pr[0] + '"]' + (pr[1] !== '0' ? '[data-t="' + pr[1] + '"]' : ':not([data-t])'));
       if (el) { el.value = dirty[key]; el.classList.add('pr-dcf-dirty'); }
     });
+    renderNotes(); // luận điểm đầu tư trong khung đánh giá theo giả định định giá mới
     $('pr-val-copy').textContent = 'Sao chép';
     box.hidden = false;
     if (pending) loadBeta(v.symbol);
@@ -1058,7 +1069,82 @@ VST.auth.guard().then(function (ctx) {
     }).join('');
     $('pr-review-copy').textContent = 'Sao chép';
     box.hidden = false;
+    renderNotes();
   }
+
+  // ---------- Kết luận PTKT + Luận điểm đầu tư trong khung đánh giá (sửa được, dùng cho báo cáo chi tiết) ----------
+
+  const NOTES = [['concl', 'Kết luận phân tích kỹ thuật'], ['thesis', 'Luận điểm đầu tư']];
+  async function loadNotes(sym) {
+    if (!sym || barsCache[sym] || state.noteLoading[sym]) { renderNotes(); return; }
+    state.noteLoading[sym] = true;
+    renderNotes();
+    try { await loadBars(sym); } catch (e) { /* báo lỗi trong khung */ }
+    state.noteLoading[sym] = false;
+    if (state.selected === sym) renderNotes();
+  }
+  // Bản tự động: tính lại mỗi lần vẽ (theo giả định định giá đang dùng), từ nến đã tải.
+  function notesAuto(sym) {
+    const d = cur(), c = barsCache[sym];
+    if (!d || !d.result || !c) return null;
+    const row = d.result.rows.find((y) => y.symbol === sym), company = d.companies.find((x) => x.symbol === sym);
+    if (!row || !company) return null;
+    try {
+      const rep = buildReport(sym, row, company, c.bars, indexCache && indexCache.bars);
+      const thesis = rep.valuation && rep.valuation.fair != null ? VST.techReport._.investmentThesis(rep, { recs: cfg.report.valuationRecs, buyMargin: cfg.report.buyMargin }) : [];
+      return { concl: VST.techReport._.conclusion(rep), thesis: thesis };
+    } catch (e) { return { error: (e && e.message) || 'Không viết được kết luận.' }; }
+  }
+  function notesOf(sym) {
+    const auto = notesAuto(sym), ed = state.noteEdits[sym] || {};
+    if (!auto) return null;
+    return { auto: auto, concl: ed.concl || auto.concl || [], thesis: ed.thesis || auto.thesis || [], edited: { concl: !!ed.concl, thesis: !!ed.thesis } };
+  }
+  function renderNotes() {
+    const box = $('pr-review-notes');
+    if (!box || $('pr-review').hidden) return;
+    const sym = state.selected;
+    if (state.noteEditing && box.querySelector('textarea')) return; // đang sửa: không vẽ lại mất chữ
+    const n = notesOf(sym);
+    if (!n) { box.innerHTML = '<p class="dim">' + (state.noteLoading[sym] ? 'Đang tải dữ liệu giá ' + esc(sym) + ' để viết kết luận…' : 'Chưa tải được dữ liệu giá để viết kết luận.') + '</p>'; return; }
+    if (n.auto.error) { box.innerHTML = '<p class="dim">' + esc(n.auto.error) + '</p>'; return; }
+    box.innerHTML = NOTES.map(function (x) {
+      const key = x[0], paras = n[key], editing = state.noteEditing === key;
+      const head = '<div class="pr-note-head"><h3>' + esc(x[1]) + '</h3>' + (n.edited[key] ? '<span class="pr-note-tag">Đã sửa</span>' : '') +
+        (editing ? '' : (paras.length ? '<button type="button" class="btn btn-sm" data-note-act="edit" data-note="' + key + '">Sửa</button>' : '') +
+          (n.edited[key] ? '<button type="button" class="btn btn-sm" data-note-act="auto" data-note="' + key + '">Dùng bản tự động</button>' : '')) + '</div>';
+      if (!paras.length) return '<div class="pr-note">' + head + '<p class="dim">Chưa đủ dữ liệu định giá.</p></div>';
+      if (editing) {
+        return '<div class="pr-note">' + head + '<textarea class="input pr-note-ta" data-note="' + key + '" rows="12" aria-label="' + esc(x[1]) + '">' + esc(paras.join('\n\n')) + '</textarea>' +
+          '<p class="form-hint">Mỗi đoạn cách nhau một dòng trống.</p><div class="pr-note-act">' +
+          '<button type="button" class="btn btn-sm btn-primary" data-note-act="save" data-note="' + key + '">Lưu</button>' +
+          '<button type="button" class="btn btn-sm" data-note-act="cancel" data-note="' + key + '">Hủy</button></div></div>';
+      }
+      return '<div class="pr-note">' + head + '<div class="pr-rbody">' + paras.map((t) => '<p>' + esc(t) + '</p>').join('') + '</div></div>';
+    }).join('') + '<p class="form-hint">Bản đã sửa được dùng khi bấm "Đánh giá chi tiết" (giữ đến khi tải lại trang).</p>';
+  }
+  function noteAction(e) {
+    const b = e.target.closest('[data-note-act]');
+    if (!b || !state.selected) return;
+    const key = b.dataset.note, act = b.dataset.noteAct, sym = state.selected;
+    if (act === 'edit') { state.noteEditing = key; renderNotesNow(); const ta = $('pr-review-notes').querySelector('textarea'); if (ta) ta.focus(); return; }
+    if (act === 'cancel') { state.noteEditing = null; renderNotesNow(); return; }
+    if (act === 'save') {
+      const ta = $('pr-review-notes').querySelector('textarea[data-note="' + key + '"]');
+      const paras = ta ? ta.value.split(/\n\s*\n/).map((t) => t.replace(/\s+/g, ' ').trim()).filter(Boolean) : [];
+      const auto = (notesAuto(sym) || {})[key] || [];
+      const ed = state.noteEdits[sym] = state.noteEdits[sym] || {};
+      if (!paras.length || paras.join('\n') === auto.join('\n')) delete ed[key]; else ed[key] = paras;
+      state.noteEditing = null;
+      renderNotesNow();
+      return;
+    }
+    if (act === 'auto') {
+      if (state.noteEdits[sym]) delete state.noteEdits[sym][key];
+      renderNotesNow();
+    }
+  }
+  function renderNotesNow() { const ed = state.noteEditing; state.noteEditing = null; $('pr-review-notes').innerHTML = ''; state.noteEditing = ed; renderNotes(); }
 
   function verdictClass(v) {
     const list = cfg.review.verdict.ge;
@@ -1071,7 +1157,8 @@ VST.auth.guard().then(function (ctx) {
     if (!rv) return;
     const btn = $('pr-review-copy');
     try {
-      await navigator.clipboard.writeText(rv.text);
+      const n = notesOf(rv.symbol);
+      await navigator.clipboard.writeText(rv.text + (n ? NOTES.filter((x) => n[x[0]].length).map((x) => '\n\n' + x[1] + '\n' + n[x[0]].join('\n')).join('') : ''));
     } catch (e) {
       // Trình duyệt chặn clipboard: chọn sẵn đoạn văn để người dùng tự sao chép.
       const range = document.createRange();

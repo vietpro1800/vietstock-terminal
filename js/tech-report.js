@@ -308,6 +308,7 @@ window.VST = window.VST || {};
       perf: perf, win: win, lastHighs: lastHighs, lastLows: lastLows, lowerHighs: lowerHighs, higherHighs: higherHighs, higherLow: higherLow,
       lim: lim, band: band, res: res, sup: sup, kc1: kc1, supP: supP, state: state, stance: stance, plan: plan, idx: idx,
       scenarios: scenarios, pbStat: pbStat, foreign: foreign, valHist: valHist,
+      texts: opts.texts || null, // { concl, thesis }: đoạn người dùng đã sửa (thay bản tự động)
       row: opts.row || null, review: opts.review || null, valuation: opts.valuation || null, company: co || null, brand: opts.brand || null,
       chart: { bars: bars.slice(-cfg.chartBars), ma20: ma20a.slice(-cfg.chartBars), ma50: ma50a.slice(-cfg.chartBars), ma200: ma200a.slice(-cfg.chartBars) },
     };
@@ -729,7 +730,7 @@ window.VST = window.VST || {};
       '</div><div class="rp-side">' + H2('Chi phí vốn') + table(null, capRows, 'rp-kv') + '</div></div>';
     if (v.fair != null) h += H2('Biên độ định giá (nghìn đồng/cp)') + valuationSvg(v);
     // Luận điểm đầu tư: 3 đoạn (khuyến nghị → cơ sở định giá → rủi ro, hỗ trợ, hành động), xem investmentThesis.
-    const thesis = investmentThesis(r, o);
+    const thesis = r.texts && r.texts.thesis && r.texts.thesis.length ? r.texts.thesis : investmentThesis(r, o);
     if (thesis.length) h += H2('Luận điểm đầu tư') + thesis.map((t) => '<p>' + esc(t) + '</p>').join('');
     pages.push(h);
 
@@ -1434,7 +1435,7 @@ window.VST = window.VST || {};
     });
     if (r.win[250].full) watch.push([num('<b>' + fmt(r.win[250].lo) + '</b>'), 'Đáy 250 phiên — thủng là phá cấu trúc dài hạn.']);
     if (r.ma200 && r.close < r.ma200) watch.push([num('<b>' + fmt(r.ma200, 3) + '</b> <small>MA200</small>'), 'Mốc xác nhận đảo chiều xu hướng lớn.']);
-    h += H2('Kết luận và lịch theo dõi') + conclusion(r).map((t) => '<p>' + esc(t) + '</p>').join('') +
+    h += H2('Kết luận và lịch theo dõi') + (r.texts && r.texts.concl && r.texts.concl.length ? r.texts.concl : conclusion(r)).map((t) => '<p>' + esc(t) + '</p>').join('') +
       table(['Mốc theo dõi', 'Ý nghĩa và hành động'], watch, 'rp-watch');
     pages.push(h + pageFoot(r) + '</section>');
     return pages;

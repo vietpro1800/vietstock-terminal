@@ -951,6 +951,16 @@ select.input { appearance: none; padding-right: 32px;
 .pr-rbody p { margin: 0 0 10px; font-size: 14px; line-height: 1.75; }
 .pr-rbody p:last-child { margin-bottom: 0; }
 .pr-review .form-hint { margin: 0; }
+/* Kết luận PTKT + Luận điểm đầu tư trong khung đánh giá (sửa được). */
+.pr-notes { display: grid; gap: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
+.pr-note { display: grid; gap: 6px; min-width: 0; }
+.pr-note-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pr-note-head h3 { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 14px; color: var(--accent); }
+.pr-note-head .btn { min-height: 40px; }
+.pr-note-tag { padding: 1px 8px; border: 1px solid var(--ref); border-radius: 10px; font-size: 12px; color: var(--ref); }
+.pr-note-ta { width: 100%; min-height: 220px; resize: vertical; font: inherit; font-size: 14px; line-height: 1.6; }
+.pr-note-act { display: flex; gap: 6px; }
+.pr-note-act .btn { min-height: 40px; }
 .pr-val #pr-val-close { font-size: 18px; }
 .pr-val .pr-rhead { flex-wrap: wrap; }
 .pr-val .pr-rhead h2 { flex-basis: 100%; }
@@ -1030,6 +1040,7 @@ select.input { appearance: none; padding-right: 32px;
   .pr-detail { grid-column: 1; grid-row: 2; }
   .pr-result { grid-column: 2; grid-row: 1 / span 3; }
   .pr-review { grid-column: 1 / -1; grid-row: 4; }
+  .pr-review.pr-val { grid-row: 5; } /* định giá cơ bản nằm dưới khung đánh giá (mở được cả hai) */
   .pr-crit .pr-w { display: none; } /* khung chi tiết ở cột trái hẹp */
 }
 
@@ -1041,10 +1052,13 @@ select.input { appearance: none; padding-right: 32px;
   body.prpage > .footer { padding: 6px var(--gutter); }
   .pr {
     flex: 1; min-height: 0; width: 100%; max-width: none;
-    grid-template-columns: 300px 380px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; align-items: stretch;
+    grid-template-columns: 300px 380px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto auto; align-items: stretch;
   }
   /* Khung đánh giá: hàng dưới, trải rộng 3 cột, tự cuộn nếu dài. */
   .pr-review { grid-column: 1 / -1; grid-row: 2; max-height: 40vh; overflow-y: auto; overscroll-behavior: contain; }
+  .pr-review.pr-val { grid-row: 3; }
+  /* Mở cả đánh giá và định giá: mỗi khung thấp lại để vẫn thấy bảng phía trên. */
+  .pr:has(#pr-review:not([hidden])):has(#pr-val:not([hidden])) .pr-review { max-height: 28vh; }
   .pr-rbody { column-width: 520px; column-gap: 28px; }
   .pr-rbody p { break-inside: avoid; }
   .pr-load, .pr-detail, .pr-result { grid-row: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }

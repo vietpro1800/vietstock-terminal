@@ -94,7 +94,10 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     `js/powerrank-review.js` — đoạn đánh giá tự viết theo mẫu, hàm thuần `VST.powerrank.review(company, row, result, cfg)`:
     kết quả kinh doanh quý gần nhất (so cùng kỳ, quý trước, lũy kế), tài chính cuối kỳ, xếp hạng, điểm mạnh/yếu, định giá,
     kết luận; ngưỡng từ ngữ và kết luận ở `VST.config.powerrank.review`. Nút "Đánh giá" trong khung chi tiết mã mở khung
-    đánh giá rộng phía dưới (có nút Sao chép). Kiểm thử: `node tests/powerrank-review.test.js`.
+    đánh giá rộng phía dưới (có nút Sao chép); khung đánh giá và khung "Định giá cơ bản" mở song song được (định giá nằm dưới đánh giá).
+    Cuối khung đánh giá có "Kết luận phân tích kỹ thuật" (`_.conclusion`) và "Luận điểm đầu tư" (`_.investmentThesis`) tự sinh, sửa được
+    (nút Sửa/Lưu/Dùng bản tự động, đoạn cách nhau 1 dòng trống, giữ trong bộ nhớ trang `state.noteEdits`); bản sửa truyền vào
+    `VST.techReport.analyze(..., { texts: { concl, thesis } })` → báo cáo "Đánh giá chi tiết" dùng `r.texts` thay đoạn tự sinh. Kiểm thử: `node tests/powerrank-review.test.js`.
     `js/tech-report.js` — báo cáo phân tích kỹ thuật chi tiết thuần (`VST.techReport.analyze(bars, opts)` tính MA/RSI/ATR,
     hiệu suất, cấu trúc đỉnh/đáy, kháng cự–hỗ trợ, kế hoạch giao dịch, 3 kịch bản + xác suất theo luật, P/B phân vị 1 năm,
     khối ngoại nếu có; `render(r)` → HTML kiểu bản tin chiến lược: dải tiêu đề, câu tiêu đề chính, 2 cột chữ/bảng, ô mã + khuyến nghị,
