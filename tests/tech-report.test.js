@@ -151,11 +151,39 @@
       beta: 1.1, r: 0.128, rf: 0.04, mrp: 0.08, g: 0.04,
     };
     const html = TR.render(TR.analyze(up, { symbol: 'AAA', name: 'Công ty A', exchange: 'HOSE', index: up, valuation: val }));
-    // Không DCF: trang 4 tổng hợp, trang 5 định giá so sánh, trang 6 kết luận.
-    eq((html.match(/class="rp-page"/g) || []).length, 6);
+    // Không DCF: trang 4 tổng hợp, trang 5 định giá so sánh (kết luận nằm ở trang 3).
+    eq((html.match(/class="rp-page"/g) || []).length, 5);
     ['Định giá và khuyến nghị', 'Tổng hợp định giá', 'Đóng góp', 'Chi phí vốn', 'Biên độ định giá', 'rp-vchart', 'Thị giá 20,00', 'Định giá so sánh',
       'Thu nhập thặng dư'].forEach((k) => ok(html.indexOf(k) >= 0, 'thiếu ' + k));
-    ok(html.indexOf('Kết luận và lịch theo dõi') > html.indexOf('Định giá so sánh'), 'kết luận nằm sau định giá');
+    ok(html.indexOf('Kết luận và lịch theo dõi') < html.indexOf('Định giá so sánh'), 'kết luận nằm ở trang 3, trước định giá');
+    ok(html.indexOf('KHUYẾN CÁO') < 0, 'không còn đoạn khuyến cáo');
+    // Có cấu hình miễn trừ trách nhiệm: thêm 1 trang cuối, đúng thứ tự đoạn, kèm khối liên hệ.
+    const brand = { name: 'X', disclaimer: { title: 'TUYÊN BỐ MIỄN TRỪ TRÁCH NHIỆM', paragraphs: ['Đoạn một.', 'Đoạn hai.'], contacts: [{ title: 'Công ty X', lines: ['Email: a@b'] }] } };
+    const hd = TR.render(TR.analyze(up, { symbol: 'AAA', index: up, valuation: val, brand: brand }));
+    eq((hd.match(/class="rp-page/g) || []).length, 6, 'thêm trang miễn trừ');
+    ok(hd.lastIndexOf('TUYÊN BỐ MIỄN TRỪ TRÁCH NHIỆM') > hd.indexOf('Định giá so sánh'), 'miễn trừ ở trang cuối');
+    ok(hd.indexOf('Đoạn một.') < hd.indexOf('Đoạn hai.') && hd.indexOf('Email: a@b') > 0, 'nội dung miễn trừ');
+
+    // 3 loại báo cáo: kỹ thuật = trang 1–3 (+ miễn trừ), định giá = trang 1 định giá + các trang định giá, kết hợp = cả hai.
+    const rep = TR.analyze(up, { symbol: 'AAA', name: 'Công ty A', exchange: 'HOSE', index: up, valuation: val, brand: brand });
+    const pages = (x) => (x.match(/class="rp-page/g) || []).length;
+    const ht = TR.render(rep, { kind: 'tech' }), hv = TR.render(rep, { kind: 'val' }), hf = TR.render(rep, { kind: 'full' });
+    eq(pages(ht), 4, 'kỹ thuật: 3 trang + miễn trừ');
+    eq(pages(hv), 4, 'định giá: trang 1 + 2 trang định giá + miễn trừ');
+    eq(pages(hf), 6, 'kết hợp: 3 + 2 + miễn trừ');
+    ok(ht.indexOf('Định giá so sánh') < 0 && ht.indexOf('Kết luận và lịch theo dõi') > 0, 'báo cáo kỹ thuật không có trang định giá');
+    ok(hv.indexOf('Ba kịch bản') < 0 && hv.indexOf('Chỉ báo kỹ thuật') < 0, 'báo cáo định giá không có trang kỹ thuật');
+    ['BÁO CÁO ĐỊNH GIÁ', 'Chiến lược theo định giá', 'Tóm tắt định giá', 'Giá theo phương pháp', 'rp-chart', '>MUA<', 'Giá trị hợp lý 25.000', 'Định giá so sánh', 'Trang 4']
+      .forEach((k) => ok(hv.indexOf(k) >= 0, 'báo cáo định giá thiếu ' + k));
+    ok(hv.indexOf('class="rp-banner"') < hv.indexOf('Chiến lược theo định giá'), 'trang 1 định giá có dải tiêu đề');
+    eq(TR.render(TR.analyze(up, { symbol: 'AAA', index: up }), { kind: 'val' }).indexOf('Chiến lược theo định giá'), -1, 'không có định giá thì lùi về kỹ thuật');
+    ok(hf.indexOf('Chiến lược đầu tư') > 0 && hf.indexOf('Quan điểm chung') > 0 && hf.indexOf('Chiến lược hành động') < 0, 'kết hợp có trang 1 riêng');
+    ok(hf.indexOf('Ba kịch bản') > 0 && hf.indexOf('Định giá so sánh') > hf.indexOf('Ba kịch bản'), 'kết hợp: trang kỹ thuật 2–3 rồi định giá');
+    eq(TR.mixedRec({ valuation: { upside: 0.3 }, stance: { cls: 'neg' } }).label, 'THEO DÕI MUA');
+    eq(TR.mixedRec({ valuation: { upside: -0.3 }, stance: { cls: 'pos' } }).label, 'LƯỚT SÓNG NGẮN');
+    eq(TR.valuationRec({ upside: 0.3 }).label, 'MUA');
+    eq(TR.valuationRec({ upside: 0 }).label, 'NẮM GIỮ');
+    eq(TR.valuationRec({ upside: -0.5 }, [[0.1, 'A', 'pos'], [null, 'B', 'neg']]).label, 'B');
     ok(!/undefined|NaN/.test(html), 'có undefined/NaN');
     eq((TR.render(TR.analyze(up, { symbol: 'AAA', index: up })).match(/class="rp-page"/g) || []).length, 3, 'không có định giá thì 3 trang');
     // Có DCF: thêm bảng giả định, độ nhạy và kết luận sang trang 5.
@@ -170,10 +198,21 @@
       sens: { kes: [0.118, 0.128, 0.138], gs: [0.03, 0.04, 0.05], grid: [[1, 2, 3], [4, 24000, 6], [7, 8, null]] } };
     const h5 = TR.render(TR.analyze(up, { symbol: 'AAA', index: up, valuation: withDcf }));
     // Có DCF: thêm 2 trang (dự phóng FCFF + FCFE; kết quả FCFE | FCFF + độ nhạy).
-    eq((h5.match(/class="rp-page"/g) || []).length, 8);
+    eq((h5.match(/class="rp-page"/g) || []).length, 7);
     ['Chi phí vốn', 'Dự phóng dòng tiền', 'Dòng tiền thuần cho cổ đông (FCFE)', '(+) Vay nợ ròng', 'Dài hạn', 'Định giá theo FCFE', 'Định giá theo FCFF',
       'Giá trị doanh nghiệp (EV)', 'Độ nhạy FCFE', 'Độ nhạy FCFF'].forEach((k) => ok(h5.indexOf(k) >= 0, 'thiếu ' + k));
     ok(!/undefined|NaN/.test(h5), 'có undefined/NaN');
+  });
+
+  test('Viết hoa sau dấu hai chấm, giữ nguyên giờ, link, email, thuộc tính', function () {
+    const cap = TR._.capAfterColon;
+    eq(cap('<b>Xác nhận:</b> đóng cửa trên 20'), '<b>Xác nhận:</b> Đóng cửa trên 20');
+    eq(cap('hồi mạnh: giá tăng; mục tiêu: 21,40'), 'hồi mạnh: Giá tăng; mục tiêu: 21,40');
+    eq(cap('<p style="a: b">lúc 8:30, https://x.vn, Email: cskh@x.vn</p>'), '<p style="a: b">lúc 8:30, https://x.vn, Email: cskh@x.vn</p>');
+    eq(cap('Trạng thái: <b class="x">ưu tiên</b>'), 'Trạng thái: <b class="x">Ưu tiên</b>');
+    const html = TR.render(TR.analyze(up, { symbol: 'AAA', index: up, created: Date.UTC(2026, 11, 5, 3) / 1000 }));
+    ok(!/:(\s|<[^>]+>)*\p{Ll}/u.test(html.replace(/<[^>]*>/g, (t) => t.replace(/:/g, ''))), 'còn chữ thường sau dấu :');
+    ok(html.indexOf('· 05/12/2026') > 0, 'ngày trên dải tiêu đề là ngày xuất báo cáo');
   });
 
   const failed = results.filter((r) => !r.ok);

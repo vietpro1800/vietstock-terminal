@@ -172,6 +172,10 @@ VST.auth.guard().then(function (ctx) {
     $('pr-review-detail').addEventListener('click', openReport);
     $('pr-report-close').addEventListener('click', closeReport);
     $('pr-report-print').addEventListener('click', printReport);
+    $('pr-report-docx').addEventListener('click', exportDocx);
+    $('pr-report-kind').innerHTML = cfg.report.kinds.map((k) => '<option value="' + k[0] + '">' + esc(k[1]) + '</option>').join('');
+    $('pr-report-kind').value = cfg.report.defaultKind;
+    $('pr-report-kind').addEventListener('change', function () { if (state.report) showReport(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('pr-report').hidden) closeReport(); });
     $('notice-close').addEventListener('click', function () { $('notice').hidden = true; });
   }
@@ -628,9 +632,12 @@ VST.auth.guard().then(function (ctx) {
     const row = d.result.rows.find((y) => y.symbol === sym);
     const company = d.companies.find((c) => c.symbol === sym);
     const token = ++reportToken;
-    $('pr-report-title').textContent = 'Báo cáo kỹ thuật ' + sym;
+    state.report = null;
+    $('pr-report-kind').disabled = true;
+    $('pr-report-title').textContent = 'Báo cáo ' + sym;
     $('pr-report-body').innerHTML = '<p class="pr-report-msg">Đang tải dữ liệu giá ' + esc(sym) + ' và VN-Index…</p>';
     $('pr-report-print').disabled = true;
+    $('pr-report-docx').disabled = true;
     $('pr-report').hidden = false;
     document.documentElement.classList.add('pr-report-open');
     try {
@@ -641,15 +648,20 @@ VST.auth.guard().then(function (ctx) {
       ]);
       const bars = pair.bars, idx = pair.index;
       if (token !== reportToken) return;
-      const val = valuationOf(row, company, VST.valuation.beta(bars, idx, cfg.valuation.beta));
+      // Định giá trong báo cáo dùng giá đóng cửa mới nhất của nến vừa tải (giá trong bảng xếp hạng có thể là giá cũ đã lưu),
+      // để tiềm năng tăng giá khớp với "Giá hiện tại" trên báo cáo.
+      const lastClose = bars.length ? bars[bars.length - 1].close : null;
+      const val = valuationOf(lastClose > 0 ? Object.assign({}, row, { price: lastClose }) : row, company, VST.valuation.beta(bars, idx, cfg.valuation.beta));
       const rv = currentReview() || pr.review(company, row, d.result, Object.assign({}, cfg.review, { weights: KCFG[state.kind].weights }));
       const rep = VST.techReport.analyze(bars, {
         symbol: sym, name: row.name, exchange: row.exchange, index: idx, company: company, row: row, review: rv,
         foreign: fr && fr.rows, foreignSource: fr && fr.source, brand: cfg.report.brand, cfg: cfg.report, valuation: val,
       });
-      $('pr-report-body').innerHTML = VST.techReport.render(rep);
-      $('pr-report-print').disabled = false;
-      state.reportName = 'BaoCao_PTKT_' + sym + '_' + fileDate(rep.date);
+      state.report = rep;
+      // Không có định giá (thiếu số liệu) thì chỉ chọn được báo cáo kỹ thuật.
+      Array.prototype.forEach.call($('pr-report-kind').options, function (op) { op.disabled = op.value !== 'tech' && !(val && val.fair != null); });
+      $('pr-report-kind').disabled = false;
+      showReport();
     } catch (err) {
       if (token !== reportToken) return;
       $('pr-report-body').innerHTML = '<p class="pr-report-msg">' + esc(err && err.name === 'DataError' ? err.message : (err && err.message) || 'Không lập được báo cáo. Vui lòng thử lại.') + '</p>';
@@ -897,6 +909,64 @@ VST.auth.guard().then(function (ctx) {
     }
     btn.textContent = 'Đã sao chép';
     setTimeout(function () { btn.textContent = 'Sao chép'; }, 1500);
+  }
+
+  // Vẽ báo cáo đã tính (state.report) theo loại đang chọn: kỹ thuật / định giá / kết hợp.
+  const REPORT_FILE = { tech: 'BaoCao_PTKT_', val: 'BaoCao_DinhGia_', full: 'BaoCao_PhanTich_' };
+  function showReport() {
+    const rep = state.report, sel = $('pr-report-kind');
+    let kind = sel.value;
+    if (sel.selectedOptions[0] && sel.selectedOptions[0].disabled) kind = sel.value = 'tech';
+    const name = (cfg.report.kinds.find((k) => k[0] === kind) || [kind, ''])[1];
+    $('pr-report-title').textContent = 'Báo cáo ' + name.toLowerCase() + ' ' + rep.symbol;
+    $('pr-report-body').innerHTML = VST.techReport.render(rep, { kind: kind, titles: cfg.report.titles, recs: cfg.report.valuationRecs, buyMargin: cfg.report.buyMargin });
+    $('pr-report-body').parentNode.scrollTop = 0;
+    $('pr-report-print').disabled = false;
+    const docxOk = (cfg.report.docxKinds || []).indexOf(kind) >= 0;
+    $('pr-report-docx').disabled = !docxOk;
+    $('pr-report-docx').title = docxOk ? 'Tải file Word (.docx) sửa được' : 'Hiện chỉ xuất Word cho báo cáo Kỹ thuật';
+    state.reportName = REPORT_FILE[kind] + rep.symbol + '_' + fileDate(rep.created || rep.date);
+  }
+
+  // Xuất Word: nạp thư viện docx (lần đầu), chuyển báo cáo đang hiển thị sang .docx (js/report-docx.js) rồi tải về.
+  let docxPromise = null;
+  function loadDocx() {
+    if (window.docx && window.docx.Document) return Promise.resolve();
+    if (docxPromise) return docxPromise;
+    docxPromise = new Promise(function (resolve, reject) {
+      const s = document.createElement('script');
+      s.src = cfg.report.docxUrl;
+      s.async = true;
+      s.onload = function () { window.docx && window.docx.Document ? resolve() : reject(new Error('Thư viện tạo file Word nạp không đúng.')); };
+      s.onerror = function () {
+        docxPromise = null;
+        s.remove();
+        reject(new Error('Không tải được thư viện tạo file Word. Kiểm tra kết nối mạng rồi thử lại.'));
+      };
+      document.head.appendChild(s);
+    });
+    return docxPromise;
+  }
+  async function exportDocx() {
+    const btn = $('pr-report-docx'), art = $('pr-report-body').querySelector('.rp-paper');
+    if (!art || btn.disabled) return;
+    btn.disabled = true;
+    btn.textContent = 'Đang tạo…';
+    try {
+      await loadDocx();
+      const blob = await VST.reportDocx.build(art, { lib: window.docx, font: cfg.report.docxFont, title: state.reportName });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = (state.reportName || 'BaoCao') + '.docx';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+    } catch (err) {
+      window.alert((err && err.message) || 'Không tạo được file Word. Vui lòng thử lại.'); // khung thông báo trang nằm dưới lớp phủ báo cáo
+    } finally {
+      btn.textContent = 'Xuất Word';
+      btn.disabled = false;
+    }
   }
 
   function closeReport() {

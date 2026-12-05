@@ -2114,6 +2114,7 @@ html.pr-report-open, html.pr-report-open body { overflow: hidden; }
 .pr-report-bar h2 { flex: 1; min-width: 0; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pr-report-bar .btn { min-height: 40px; min-width: 40px; }
 #pr-report-close { font-size: 18px; }
+.pr-report-kind { flex: 0 0 auto; width: auto; min-height: 40px; }
 .pr-report-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 12px 8px 24px; }
 .pr-report-msg { margin: 40px auto; max-width: 420px; text-align: center; color: var(--text); }
 
@@ -2309,8 +2310,12 @@ html.pr-report-open, html.pr-report-open body { overflow: hidden; }
 .rp-scn.rp-neg { border-top-color: var(--rp-sell); background: var(--rp-neg-soft); }
 .rp-scn.rp-neg header { color: var(--rp-sell); }
 
-.rp-disc { margin-top: 10px; font-size: 10.5px; color: var(--rp-dim); text-align: justify; }
-.rp-disc b { color: var(--rp-ink); }
+.rp-disc-t { margin: 14px 0 6px; font-size: 13px; font-weight: 700; color: var(--rp-green); text-transform: uppercase; }
+.rp-paper p.rp-disc { margin-bottom: 7px; font-size: 11px; color: var(--rp-ink); text-align: justify; }
+.rp-contact { display: flex; flex-direction: column; gap: 2px; margin-top: 18px; font-size: 12px; }
+.rp-contact b { color: var(--rp-green); }
+.rp-disc-page .rp-contact-t { margin-top: 26px; }
+.rp-disc-page .rp-contact-t + .rp-contact { margin-top: 4px; }
 .rp-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 4px;
   border-top: 1px solid var(--rp-green); font-size: 12px; }
 .rp-foot > span .rp-gt { height: 1.9em; }
@@ -2353,12 +2358,12 @@ html.pr-report-open, html.pr-report-open body { overflow: hidden; }
   .rp-banner-s b { font-size: 11pt; }
   .rp-logo { width: 1.25in; }
   .rp-banner-r i { font-size: 12pt; }
-  .rp-title { margin: 7pt 0 2pt; padding-bottom: 5pt; font-size: 21pt; }
+  .rp-title { margin: 7pt 0 2pt; padding-bottom: 5pt; font-size: 19pt; }
   .rp-h { margin: 7pt 0 3pt; font-size: 11pt; }
   .rp-cols > div:last-child > .rp-h:first-child, .rp-side > .rp-h { font-size: 11pt; }
   .rp-table { font-size: 9pt; margin-bottom: 5pt; }
   .rp-table th { padding: 3pt 4pt; }
-  .rp-table td { padding: 2.1pt 4pt; }
+  .rp-table td { padding: 1.8pt 4pt; }
   .rp-table td:first-child, .rp-table th:first-child { padding-left: 7pt; }
   .rp-vlead { font-size: 11pt; margin-bottom: 3pt; }
   .rp-proj, .rp-peers, .rp-fin { font-size: 8.2pt; }
@@ -2373,7 +2378,11 @@ html.pr-report-open, html.pr-report-open body { overflow: hidden; }
   .rp-scn header span { font-size: 13pt; }
   .rp-scn p { font-size: 8.4pt; padding: 0 7pt; margin-bottom: 2pt; }
   .rp-src { font-size: 8pt; }
-  .rp-disc { font-size: 7.4pt; margin-top: 5pt; }
+  .rp-disc-t { font-size: 10pt; margin: 10pt 0 5pt; }
+  .rp-paper p.rp-disc { font-size: 7.9pt; line-height: 1.28; margin-bottom: 4.5pt; }
+  .rp-contact { font-size: 8.8pt; margin-top: 9pt; gap: 0; }
+  .rp-disc-page .rp-contact-t { margin-top: 14pt; }
+  .rp-disc-page .rp-contact-t + .rp-contact { margin-top: 3pt; }
   .rp-runhead { font-size: 16pt; padding-bottom: 3pt; }
   .rp-runhead em { font-size: 12pt; }
   .rp-chart .rp-chead { font-size: 6.8pt; }

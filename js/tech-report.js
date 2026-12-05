@@ -983,7 +983,7 @@ window.VST = window.VST || {};
   }
 
   function brandOf(r) {
-    return Object.assign({ logo: '', name: 'ThảoChi Stock', unit: 'Phân tích kỹ thuật', title: 'BÁO CÁO PHÂN TÍCH', tagline: '', notice: '' }, r.brand || {});
+    return Object.assign({ logo: '', name: 'ThảoChi Stock', unit: 'Phân tích kỹ thuật', title: 'BÁO CÁO PHÂN TÍCH', tagline: '', notice: '', disclaimer: null }, r.brand || {});
   }
   // Đầu trang 2, 3: tên báo cáo + mã bên trái, số trang bên phải, đường kẻ gradient phía dưới.
   // Chữ chuyển màu dọc xanh lá (20%) → navy như hộp chữ trong mẫu Excel bản tin. Vẽ bằng SVG <text> (CSS background-clip
@@ -1103,20 +1103,55 @@ window.VST = window.VST || {};
     return H2('Chỉ tiêu tài chính') + table(null, rows, 'rp-kv rp-keyfin');
   }
 
-  function render(r) {
+  // Viết hoa chữ cái đầu sau dấu ":" (": giá tăng…" → ": Giá tăng…"), kể cả khi nhãn in đậm "<b>Xác nhận:</b> đóng cửa…".
+  // Chỉ sửa phần chữ giữa các thẻ HTML (không đụng thuộc tính); dấu ":" phải đứng cuối đoạn chữ hoặc trước khoảng trắng
+  // (giờ "8:30", "https://" không bị ảnh hưởng). Gặp ký tự khác chữ cái trước (số, dấu) thì thôi.
+  function capAfterColon(html) {
+    let pending = false;
+    return html.split(/(<[^>]*>)/).map(function (part) {
+      if (!part || part.charAt(0) === '<') return part;
+      let out = '';
+      for (let k = 0; k < part.length; k++) {
+        const ch = part.charAt(k);
+        if (pending && !/\s/.test(ch)) {
+          pending = false;
+          if (/\p{Ll}/u.test(ch) && !/^[^\s]*(@|www\.|:\/\/)/.test(part.slice(k))) { out += ch.toUpperCase(); continue; }
+        }
+        if (ch === ':' && (k === part.length - 1 || /\s/.test(part.charAt(k + 1)))) pending = true;
+        out += ch;
+      }
+      return out;
+    }).join('');
+  }
+
+  // Bảng "Chỉ báo kỹ thuật" trang 1 (xu hướng ngày/tuần/tháng + RSI, MACD, ADX, SMA): dùng chung báo cáo kỹ thuật và kết hợp.
+  function indicatorTables(r) {
+    const I = r.ind || {};
+    const trendRow = (lbl, v) => ({ html: v ? (r.close >= v ? '<b class="rp-up">MUA</b>' : '<b class="rp-dn">BÁN</b>') : '–', cls: 'num rp-act' });
+    return H2('Chỉ báo kỹ thuật') +
+      table(['', 'Ngày', 'Tuần', 'Tháng'], [['Xu hướng', trendRow('d', r.ma20), trendRow('w', r.ma50), trendRow('m', r.ma200)]], 'rp-ind rp-trend') +
+      table(['Chỉ báo', 'Giá trị', 'Hành động'], [
+        ['RSI (14)', num(fmt(r.rsi, 2)), act(r.rsi <= 30 || (r.rsi > 50 && r.rsi < 70))],
+        ['MACD (12,26)', num(fmt(I.macd, 2)), act(I.macd > I.macdSig)],
+        ['ADX (14)', num(fmt(I.adx, 2)), act(I.pdi > I.mdi)],
+        ['SMA5', num(fmt(I.sma5)), act(r.close >= I.sma5)],
+        ['SMA20', num(fmt(r.ma20)), act(r.close >= r.ma20)],
+        ['SMA50', num(fmt(r.ma50)), act(r.close >= r.ma50)],
+        ['SMA100', num(fmt(I.sma100)), I.sma100 ? act(r.close >= I.sma100) : '–'],
+        ['SMA200', num(fmt(r.ma200)), r.ma200 ? act(r.close >= r.ma200) : '–'],
+      ], 'rp-ind');
+  }
+
+  // 3 trang báo cáo kỹ thuật (mỗi phần tử là một <section class="rp-page"> hoàn chỉnh).
+  function techPages(r) {
     const p = r.plan, S = esc(r.symbol), kc1 = r.kc1, fi = fundamentalsInfo(r), I = r.ind || {};
     const rec = r.stance.cls === 'pos' ? 'TÍCH CỰC' : r.stance.cls === 'neg' ? 'ĐỨNG NGOÀI' : 'THEO DÕI';
     const upside = p.t1 / r.close - 1;
     let h = '';
 
+    const pages = [];
     // ================= TRANG 1 =================
-    h += '<section class="rp-page">';
-    const B = brandOf(r);
-    const unit = esc(B.unit).replace(' ', '<br>');
-    h += '<header class="rp-banner"><div class="rp-banner-l"><div class="rp-banner-t">' + esc(B.title) + '</div>' +
-      '<div class="rp-banner-s">' + (B.tagline ? '<b>' + esc(B.tagline) + '</b> · ' : '') + esc(r.name || r.symbol) + ' (' + esc(r.exchange) + ': ' + S + ') · ' + dateOf(r.date, true) + '</div></div>' +
-      '<div class="rp-banner-r">' + (B.logo ? '<img class="rp-logo" src="' + esc(B.logo) + '" alt="' + esc(B.name) + '">' : '<b>' + esc(B.name) + '</b>') +
-      '<i>' + unit + '</i></div></header>';
+    h += '<section class="rp-page">' + banner(r);
     h += '<h1 class="rp-title">' + esc(headline(r)) + '</h1>';
 
     // Chiến lược + ô mã.
@@ -1157,25 +1192,13 @@ window.VST = window.VST || {};
       ], 'rp-kv');
 
     // Biểu đồ + chỉ báo.
-    const trendRow = (lbl, v) => ({ html: v ? (r.close >= v ? '<b class="rp-up">MUA</b>' : '<b class="rp-dn">BÁN</b>') : '–', cls: 'num rp-act' });
     L += H2('Đồ thị kỹ thuật ' + r.symbol) + chartSvg(r);
-    R += H2('Chỉ báo kỹ thuật') +
-      table(['', 'Ngày', 'Tuần', 'Tháng'], [['Xu hướng', trendRow('d', r.ma20), trendRow('w', r.ma50), trendRow('m', r.ma200)]], 'rp-ind rp-trend') +
-      table(['Chỉ báo', 'Giá trị', 'Hành động'], [
-        ['RSI (14)', num(fmt(r.rsi, 2)), act(r.rsi <= 30 || (r.rsi > 50 && r.rsi < 70))],
-        ['MACD (12,26)', num(fmt(I.macd, 2)), act(I.macd > I.macdSig)],
-        ['ADX (14)', num(fmt(I.adx, 2)), act(I.pdi > I.mdi)],
-        ['SMA5', num(fmt(I.sma5)), act(r.close >= I.sma5)],
-        ['SMA20', num(fmt(r.ma20)), act(r.close >= r.ma20)],
-        ['SMA50', num(fmt(r.ma50)), act(r.close >= r.ma50)],
-        ['SMA100', num(fmt(I.sma100)), I.sma100 ? act(r.close >= I.sma100) : '–'],
-        ['SMA200', num(fmt(r.ma200)), r.ma200 ? act(r.close >= r.ma200) : '–'],
-      ].map((row) => row), 'rp-ind') + keyFinTable(r);
+    R += indicatorTables(r) + keyFinTable(r);
     h += '<div class="rp-cols rp-fill"><div>' + L + '</div><div class="rp-side">' + R + '</div></div>';
-    h += pageFoot(r) + '</section>';
+    pages.push(h + pageFoot(r) + '</section>');
 
     // ================= TRANG 2 =================
-    h += '<section class="rp-page">' + pageHead(r);
+    h = '<section class="rp-page">' + pageHead(r);
     // Vị thế xu hướng (chữ) + hiệu suất / so sánh (bảng).
     const b = r.bar;
     const pos = more.slice();
@@ -1234,10 +1257,10 @@ window.VST = window.VST || {};
       fside = H2('Giao dịch NĐTNN') + '<p class="rp-muted">Chưa có dữ liệu khối ngoại.</p>';
     }
     h += '<div class="rp-cols"><div>' + H2('Dòng tiền') + bullets(flow) + '</div><div>' + fside + '</div></div>';
-    h += pageFoot(r) + '</section>';
+    pages.push(h + pageFoot(r) + '</section>');
 
     // ================= TRANG 3 =================
-    h += '<section class="rp-page">' + pageHead(r);
+    h = '<section class="rp-page">' + pageHead(r);
     // Nền cơ bản.
     const fr = [];
     if (fi.ni != null) fr.push(['LNST ' + fi.qLabel, num(fmt(fi.ni / 1e9, 0) + ' tỷ'), fi.niYoY != null ? tone(fi.niYoY, 0) : '–']);
@@ -1261,15 +1284,7 @@ window.VST = window.VST || {};
         sc.rows.map((x) => '<p><b>' + esc(x[0]) + ':</b> ' + esc(x[1]) + '</p>').join('') + '</section>';
     }).join('') + '</div><p class="rp-src">Xác suất là ước lượng theo luật (MA20/MA200, RSI, khối lượng, VN-Index), không phải kết quả mô hình định lượng.</p>';
 
-    // Định giá cơ bản (nếu có): sang trang 4, kèm kết luận.
-    // Định giá cơ bản (nếu có): từ trang 4, mỗi phần một trang; kết luận sang trang riêng sau cùng.
-    if (r.valuation) {
-      const vp = valuationPages(r).concat([historyPage(r), finPage(r)].filter(Boolean));
-      vp.forEach(function (pg, i) { h += pageFoot(r) + '</section><section class="rp-page">' + pageHead(r) + pg; });
-      h += pageFoot(r) + '</section><section class="rp-page">' + pageHead(r);
-    }
-
-    // Kết luận + mốc theo dõi.
+    // Kết luận + mốc theo dõi: ngay sau 3 kịch bản ở trang 3 (phần kỹ thuật).
     const concl = S + ' ' + (r.state.id === 'rebound' ? 'đang có nhịp hồi' + (r.volRatio > 1.1 ? ' chất lượng, giá tăng cùng khối lượng' : '') : r.state.id === 'up' ? 'đang trong xu hướng tăng' : r.state.id === 'pullback' ? 'đang điều chỉnh trong xu hướng tăng' : r.state.id === 'down' ? 'vẫn trong xu hướng giảm' : r.state.id === 'recover' ? 'vừa vượt MA200' : 'đang đi ngang') +
       (r.higherLow ? ', cấu trúc đáy cải thiện' : '') + '.' + (kc1 && kc1.d < 0.05 ? ' Giá đang ở ngay dưới mốc cản ' + fmt(kc1.p) + (r.rsi >= 60 ? ' với RSI gần vùng quá mua' : '') + '.' : '') +
       (fi.niYoY != null && fi.niYoY <= -0.2 ? ' Nền cơ bản suy yếu.' : '') + (r.ma200 && r.close < r.ma200 ? ' Khung lớn vẫn là giảm cho tới khi vượt MA200.' : '');
@@ -1283,15 +1298,179 @@ window.VST = window.VST || {};
     h += H2('Kết luận và lịch theo dõi') + '<p>' + esc(concl) + '</p><p><b>Quan điểm ' + esc(rec.toLowerCase()) + ':</b> ' +
       esc((r.stance.label.split(' — ')[1] || '').toLowerCase()) + '. Chờ nhịp lùi về ' + fmt(p.buyLo) + '–' + fmt(p.buyHi) + (p.breakout ? ' hoặc xác nhận phá vỡ ' + fmt(p.breakout) + ' kèm khối lượng' : '') + '.</p>' +
       table(['Mốc theo dõi', 'Ý nghĩa và hành động'], watch, 'rp-watch');
-    h += '<p class="rp-disc"><b>KHUYẾN CÁO.</b> Báo cáo được tạo tự động từ dữ liệu giá (VNDirect), số liệu tài chính người dùng nạp (FiinPro) và dữ liệu khối ngoại (kho dữ liệu mở vnstock-js hoặc VNDirect, nếu lấy được) theo luật cố định, ' +
-      'phục vụ mục đích tham khảo. Các mức giá, xác suất kịch bản là ước lượng theo luật, không cấu thành khuyến nghị mua/bán. ' +
-      'Giá lịch sử chưa điều chỉnh cổ tức bằng cổ phiếu/chia tách nên MA dài hạn có thể lệch với mã vừa có sự kiện quyền. Nhà đầu tư chịu trách nhiệm với quyết định của mình.' +
-      (B.notice ? ' <b>' + esc(B.notice) + '</b>' : '') + '</p>';
-    h += pageFoot(r) + '</section>';
-    let pg = 0;
-    h = h.replace(/@@PAGE@@/g, () => String(++pg));
-    return '<article class="rp-paper">' + h + '</article>';
+    pages.push(h + pageFoot(r) + '</section>');
+    return pages;
   }
 
-  VST.techReport = { analyze: analyze, render: render, _: { normalizeForeign: normalizeForeign, fmt: fmt, summaryParagraphs: summaryParagraphs, fundamentalsInfo: fundamentalsInfo, valuationHistory: valuationHistory } };
+  // Dải tiêu đề đầu trang 1 (tên báo cáo, doanh nghiệp, ngày xuất, logo).
+  function banner(r) {
+    const B = brandOf(r), unit = esc(B.unit).replace(' ', '<br>');
+    return '<header class="rp-banner"><div class="rp-banner-l"><div class="rp-banner-t">' + esc(B.title) + '</div>' +
+      '<div class="rp-banner-s">' + (B.tagline ? '<b>' + esc(B.tagline) + '</b> · ' : '') + esc(r.name || r.symbol) + ' (' + esc(r.exchange) + ': ' + esc(r.symbol) + ') · ' + dateOf(r.created != null ? r.created : r.date, true) + '</div></div>' +
+      '<div class="rp-banner-r">' + (B.logo ? '<img class="rp-logo" src="' + esc(B.logo) + '" alt="' + esc(B.name) + '">' : '<b>' + esc(B.name) + '</b>') +
+      '<i>' + unit + '</i></div></header>';
+  }
+
+  // Khuyến nghị theo định giá: tiềm năng (giá trị hợp lý / thị giá − 1) ≥ mốc → nhãn; xét từ trên xuống.
+  const VAL_REC = [[0.25, 'MUA', 'pos'], [0.1, 'KHẢ QUAN', 'pos'], [-0.1, 'NẮM GIỮ', 'neu'], [-Infinity, 'BÁN', 'neg']];
+  function valuationRec(v, list) {
+    const L = list && list.length ? list : VAL_REC;
+    if (!v || v.upside == null) return { label: 'CHƯA ĐỦ DỮ LIỆU', cls: 'neu' };
+    const x = L.find((t) => v.upside >= (t[0] == null ? -Infinity : t[0])) || L[L.length - 1];
+    return { label: x[1], cls: x[2] };
+  }
+
+  // Trang 1 báo cáo định giá: cùng bố cục trang 1 báo cáo kỹ thuật (2 cột, đồ thị giá), nội dung xoay quanh định giá.
+  //   Trái: chiến lược theo định giá (vùng mua có biên an toàn, vùng chốt lời), tóm tắt định giá, tóm tắt cơ bản, đồ thị.
+  //   Phải: ô mã + khuyến nghị theo tiềm năng, bảng khuyến nghị, giá theo từng phương pháp, chỉ tiêu tài chính.
+  function valuationCover(r, o) {
+    const v = r.valuation, S = esc(r.symbol), k = (x) => (x == null || !isFinite(x) ? '–' : fmt(x, 0));
+    const pc = (x) => (x == null || !isFinite(x) ? '–' : fmt(x * 100, 1) + '%');
+    const rec = valuationRec(v, o.recs), m = o.buyMargin != null ? o.buyMargin : 0.15;
+    const used = (v.methods || []).filter((x) => x.value != null);
+    const buyBelow = v.fair != null ? v.fair * (1 - m) : null;
+    let h = '<section class="rp-page">' + banner(r);
+    const head = v.fair != null
+      ? (v.verdict ? v.verdict.toUpperCase() : 'GIÁ TRỊ HỢP LÝ ' + k(v.fair) + ' Đ/CP') + (v.upside != null ? ', ' + (v.upside >= 0 ? 'TIỀM NĂNG TĂNG GIÁ ' : 'GIÁ CAO HƠN GIÁ TRỊ HỢP LÝ ') + apct(v.upside >= 0 ? v.upside : 1 / (1 + v.upside) - 1) : '')
+      : 'CHƯA ĐỦ DỮ LIỆU ĐỊNH GIÁ';
+    h += '<h1 class="rp-title">' + esc(head) + '</h1>';
+
+    let L = H2('Chiến lược theo định giá') + table(null, v.fair != null ? [
+      [{ cls: 'rp-tag rp-up', html: 'MUA' }, { html: 'Tích lũy khi giá dưới <b>' + k(buyBelow) + ' đ/cp</b> (biên an toàn ≥ ' + fmt(m * 100, 0) + '% so với giá trị hợp lý ' + k(v.fair) + ').' }],
+      [{ cls: 'rp-tag rp-dn', html: 'BÁN' }, { html: 'Cân nhắc chốt lời khi giá vượt giá trị hợp lý <b>' + k(v.fair) + '</b>; trên cận trên biên độ định giá <b>' + k(v.hi) + '</b> là vùng đắt.' }],
+    ] : [[{ cls: 'rp-tag', html: '–' }, { html: 'Chưa đủ số liệu để tính giá trị hợp lý.' }]], 'rp-strategy');
+    const sum = [];
+    if (v.fair != null) {
+      sum.push('<b>Giá trị hợp lý ' + k(v.fair) + ' đ/cp</b> là trung bình cộng ' + used.length + ' phương pháp (tỷ trọng bằng nhau): ' + esc(used.map((x) => x.label).join(', ')) + '.');
+      sum.push('<b>Biên độ các phương pháp:</b> ' + k(v.lo) + ' – ' + k(v.hi) + ' đ/cp; thị giá hiện tại ' + k(v.priceVnd) + ' đ/cp.');
+    }
+    (v.paragraphs || []).slice(1).filter((t) => /^(Kết luận định giá:|Chất lượng lợi nhuận:|Lưu ý)/.test(t))
+      .forEach((t) => sum.push(esc(t).replace(/^(Kết luận định giá:|Chất lượng lợi nhuận:|Lưu ý:?)/, '<b>$1</b>')));
+    if (!sum.length && v.paragraphs && v.paragraphs[0]) sum.push(esc(v.paragraphs[0]));
+    const brief = fundamentalsBrief(r).filter((t) => !/^<b>Định giá:/.test(t));
+    L += H2('Tóm tắt định giá') + bullets(sum) + (brief.length ? H2('Tóm tắt cơ bản') + bullets(brief) : '');
+    L += H2('Đồ thị giá ' + r.symbol) + chartSvg(r);
+
+    let R = H2('Điểm nhấn') +
+      '<div class="rp-ticker"><div class="rp-tk-sym">' + S + '</div><div class="rp-tk-r"><b class="rp-tk-rec rp-' + rec.cls + '">' + esc(rec.label) + '</b>' +
+      (v.upside != null ? '<b class="rp-tk-up ' + (v.upside >= 0 ? 'rp-up' : 'rp-dn') + '">' + (v.upside >= 0 ? '↑ ' : '↓ ') + apct(v.upside) + '</b>' : '') +
+      '<span>Giá trị hợp lý ' + k(v.fair) + '</span></div></div>';
+    const recRows = [
+      ['Quan điểm', num('<b class="rp-' + rec.cls + '">' + esc(rec.label) + '</b>')],
+      ['Giá hiện tại (đ/cp)', num('<b>' + k(v.priceVnd) + '</b>')],
+      ['Giá trị hợp lý (đ/cp)', num('<b>' + k(v.fair) + '</b>')],
+      ['Tiềm năng tăng giá', v.upside != null ? tone(v.upside) : num('–')],
+      ['Biên độ định giá', num(k(v.lo) + ' – ' + k(v.hi))],
+      ['Vùng tích lũy', num(buyBelow != null ? '&lt;' + k(buyBelow) : '–')],
+      ['Chi phí vốn chủ', num(pc(v.r))],
+      ['Tăng trưởng dài hạn', num(pc(v.g))],
+      ['Beta', num(v.beta != null ? fmt(v.beta, 2) : '–')],
+    ];
+    R += H2('Khuyến nghị') + table(null, recRows, 'rp-kv');
+    const mRows = (v.methods || []).map((x) => [x.label, num(x.value == null ? '<span class="rp-muted">–</span>' : k(x.value)),
+      x.value == null || !v.priceVnd ? num('–') : tone(x.value / v.priceVnd - 1, 1)]);
+    if (mRows.length) R += H2('Giá theo phương pháp (đ/cp)') + table(['Phương pháp', 'Giá', 'So thị giá'], mRows, 'rp-ind');
+    R += keyFinTable(r);
+    h += '<div class="rp-cols rp-fill"><div>' + L + '</div><div class="rp-side">' + R + '</div></div>';
+    return h + pageFoot(r) + '</section>';
+  }
+
+  // Khuyến nghị chung báo cáo kết hợp: ma trận [định giá pos/neu/neg][kỹ thuật pos/neu/neg] → [nhãn, màu].
+  const MIX_REC = {
+    pos: { pos: ['MUA', 'pos'], neu: ['TÍCH LŨY', 'pos'], neg: ['THEO DÕI MUA', 'neu'] },
+    neu: { pos: ['NẮM GIỮ', 'neu'], neu: ['NẮM GIỮ', 'neu'], neg: ['GIẢM TỶ TRỌNG', 'neg'] },
+    neg: { pos: ['LƯỚT SÓNG NGẮN', 'neu'], neu: ['GIẢM TỶ TRỌNG', 'neg'], neg: ['BÁN', 'neg'] },
+  };
+  function mixedRec(r, o) {
+    const vr = valuationRec(r.valuation, o && o.recs), M = (o && o.mixRecs) || MIX_REC;
+    const x = (M[vr.cls] || {})[r.stance.cls] || ['THEO DÕI', 'neu'];
+    return { label: x[0], cls: x[1], val: vr };
+  }
+
+  // Trang 1 báo cáo kết hợp: bố cục trang 1 kỹ thuật, nhưng khuyến nghị = định giá × xu hướng (mixedRec);
+  // chiến lược gộp vùng mua kỹ thuật với giá trị hợp lý; tóm tắt định giá + kỹ thuật + cơ bản; giá tính theo nghìn đồng.
+  function mixedCover(r, o) {
+    const v = r.valuation, p = r.plan, S = esc(r.symbol), rec = mixedRec(r, o);
+    const fairK = v.fair != null ? v.fair / 1000 : null, upside = v.upside;
+    const techRec = r.stance.cls === 'pos' ? 'TÍCH CỰC' : r.stance.cls === 'neg' ? 'TIÊU CỰC' : 'TRUNG LẬP';
+    const valWord = { pos: 'ĐỊNH GIÁ HẤP DẪN', neu: 'ĐỊNH GIÁ HỢP LÝ', neg: 'ĐỊNH GIÁ ĐẮT' }[rec.val.cls] || 'ĐỊNH GIÁ';
+    let h = '<section class="rp-page">' + banner(r);
+    h += '<h1 class="rp-title">' + esc(valWord + ', ' + headline(r)) + '</h1>';
+
+    const buyNote = fairK != null ? (p.buyHi <= fairK ? ', thấp hơn giá trị hợp lý ' + fmt(fairK) + ' (biên an toàn ' + apct(1 - p.buyHi / fairK, 1) + ')' : ', đã cao hơn giá trị hợp lý ' + fmt(fairK) + ' — chỉ phù hợp giao dịch ngắn hạn') : '';
+    let L = H2('Chiến lược đầu tư') + table(null, [
+      [{ cls: 'rp-tag rp-up', html: 'MUA' }, { html: 'Tích lũy vùng <b>' + fmt(p.buyLo) + ' – ' + fmt(p.buyHi) + '</b> (hỗ trợ kỹ thuật)' + esc(buyNote) +
+        (p.breakout ? '; hoặc mua phá vỡ khi đóng cửa trên <b>' + fmt(p.breakout) + '</b> kèm khối lượng.' : '.') }],
+      [{ cls: 'rp-tag rp-dn', html: 'BÁN' }, { html: 'Mục tiêu ngắn hạn <b>' + fmt(p.t1) + ' – ' + fmt(p.t2) + '</b>' + (fairK != null ? ', mục tiêu theo định giá <b>' + fmt(fairK) + '</b>' : '') +
+        '; cắt lỗ nếu đóng cửa dưới <b>' + fmt(p.stop) + '</b>.' }],
+    ], 'rp-strategy');
+    const used = (v.methods || []).filter((x) => x.value != null);
+    const vs = [];
+    if (fairK != null) vs.push('<b>Giá trị hợp lý ' + fmt(fairK) + '</b> (nghìn đồng/cp, trung bình ' + used.length + ' phương pháp), ' +
+      (upside >= 0 ? 'cao hơn' : 'thấp hơn') + ' thị giá ' + apct(upside) + ' — <b>' + esc(v.verdict || '') + '</b>; biên độ các phương pháp ' + fmt(v.lo / 1000) + ' – ' + fmt(v.hi / 1000) + '.');
+    (v.paragraphs || []).slice(1).filter((t) => /^Chất lượng lợi nhuận:/.test(t)).forEach((t) => vs.push(esc(t).replace(/^(Chất lượng lợi nhuận:)/, '<b>$1</b>')));
+    const bold = (t) => esc(t).replace(/^(Mặt tích cực cần ghi nhận:|Hàm ý hành động:|Nền cơ bản là điểm trừ:|Nền cơ bản hỗ trợ:|Tuy nhiên)/, '<b>$1</b>');
+    const ts = summaryParagraphs(r).filter((t) => !/^(Tuy nhiên|Mặt tích cực|Nền cơ bản)/.test(t)).map(bold);
+    const brief = fundamentalsBrief(r).filter((t) => !/^<b>Định giá:/.test(t));
+    L += H2('Tóm tắt định giá') + bullets(vs) + H2('Tóm tắt xu hướng kỹ thuật') + bullets(ts) + (brief.length ? H2('Tóm tắt cơ bản') + bullets(brief) : '');
+    L += H2('Đồ thị kỹ thuật ' + r.symbol) + chartSvg(r);
+
+    let R = H2('Điểm nhấn') +
+      '<div class="rp-ticker"><div class="rp-tk-sym">' + S + '</div><div class="rp-tk-r"><b class="rp-tk-rec rp-' + rec.cls + '">' + esc(rec.label) + '</b>' +
+      (upside != null ? '<b class="rp-tk-up ' + (upside >= 0 ? 'rp-up' : 'rp-dn') + '">' + (upside >= 0 ? '↑ ' : '↓ ') + apct(upside) + '</b>' : '') +
+      '<span>Giá trị hợp lý ' + (fairK != null ? fmt(fairK) : '–') + '</span></div></div>';
+    R += H2('Khuyến nghị') + table(null, [
+      ['Quan điểm chung', num('<b class="rp-' + rec.cls + '">' + esc(rec.label) + '</b>')],
+      ['Định giá', num('<b class="rp-' + rec.val.cls + '">' + esc(rec.val.label) + '</b>')],
+      ['Kỹ thuật', num('<b class="rp-' + r.stance.cls + '">' + techRec + '</b> <small>' + esc(r.state.label) + '</small>')],
+      ['Giá hiện tại', num('<b>' + fmt(r.close) + '</b> <small class="' + (r.chg1 >= 0 ? 'rp-up' : 'rp-dn') + '">' + pct(r.chg1) + '</small>')],
+      ['Giá trị hợp lý', num('<b>' + (fairK != null ? fmt(fairK) : '–') + '</b>')],
+      ['Tiềm năng theo định giá', upside != null ? tone(upside) : num('–')],
+      ['Mục tiêu kỹ thuật', num(fmt(p.t1) + ' → ' + fmt(p.t2))],
+      ['Vùng giải ngân', num(fmt(p.buyLo) + ' – ' + fmt(p.buyHi))],
+      [{ cls: 'rp-dn', html: 'Ngưỡng cắt lỗ' }, num('&lt;' + fmt(p.stop), 'rp-dn')],
+    ], 'rp-kv');
+    R += indicatorTables(r) + keyFinTable(r);
+    h += '<div class="rp-cols rp-fill"><div>' + L + '</div><div class="rp-side">' + R + '</div></div>';
+    return h + pageFoot(r) + '</section>';
+  }
+
+  // Trang cuối: tuyên bố miễn trừ trách nhiệm + liên hệ (VST.config.powerrank.report.brand.disclaimer).
+  function disclaimerPage(r) {
+    const D = brandOf(r).disclaimer;
+    if (!D || !D.paragraphs || !D.paragraphs.length) return '';
+    return '<section class="rp-page rp-disc-page">' + pageHead(r) +
+      '<h2 class="rp-disc-t">' + esc(D.title || 'MIỄN TRỪ TRÁCH NHIỆM') + '</h2>' +
+      D.paragraphs.map((t) => '<p class="rp-disc">' + esc(t) + '</p>').join('') +
+      (D.contactsTitle && D.contacts && D.contacts.length ? '<h2 class="rp-disc-t rp-contact-t">' + esc(D.contactsTitle) + '</h2>' : '') +
+      (D.contacts || []).map((c) => '<div class="rp-contact"><b>' + esc(c.title) + '</b>' + (c.lines || []).map((x) => '<span>' + esc(x) + '</span>').join('') + '</div>').join('') +
+      pageFoot(r) + '</section>';
+  }
+
+  // Loại báo cáo: 'tech' = kỹ thuật (trang 1–3), 'val' = định giá (trang 1 định giá + các trang định giá),
+  // 'full' = kết hợp (kỹ thuật + định giá). Không có định giá thì 'val'/'full' lùi về 'tech'.
+  const KINDS = ['tech', 'val', 'full'];
+  // render(r, { kind, recs, buyMargin, titles: { tech, val, full } }). Trang miễn trừ luôn ở cuối.
+  function render(r, opts) {
+    const o = opts || {};
+    let kind = KINDS.indexOf(o.kind) >= 0 ? o.kind : 'full';
+    if (kind !== 'tech' && !r.valuation) kind = 'tech';
+    const B = brandOf(r), titles = o.titles || {};
+    const title = titles[kind] || (kind === 'val' ? 'BÁO CÁO ĐỊNH GIÁ' : B.title);
+    const rr = Object.assign({}, r, { brand: Object.assign({}, B, { title: title }) });
+    const vpage = (pg) => '<section class="rp-page">' + pageHead(rr) + pg + pageFoot(rr) + '</section>';
+    const valPages = () => valuationPages(rr).concat([historyPage(rr), finPage(rr)].filter(Boolean)).map(vpage);
+    let pages = [];
+    if (kind === 'tech') pages = techPages(rr);
+    if (kind === 'full') pages = [mixedCover(rr, o)].concat(techPages(rr).slice(1));
+    if (kind === 'val') pages = [valuationCover(rr, o)];
+    if (kind !== 'tech') pages = pages.concat(valPages());
+    // Viết hoa sau dấu ":" (trang miễn trừ giữ nguyên: email, website sau dấu ":").
+    let h = capAfterColon(pages.join('')) + disclaimerPage(rr);
+    let pg = 0;
+    h = h.replace(/@@PAGE@@/g, () => String(++pg));
+    return '<article class="rp-paper" data-kind="' + kind + '">' + h + '</article>';
+  }
+
+  VST.techReport = { analyze: analyze, render: render, KINDS: KINDS, valuationRec: valuationRec, mixedRec: mixedRec, _: { normalizeForeign: normalizeForeign, capAfterColon: capAfterColon, fmt: fmt, summaryParagraphs: summaryParagraphs, fundamentalsInfo: fundamentalsInfo, valuationHistory: valuationHistory } };
 })();
