@@ -154,8 +154,11 @@ VST.auth.guard().then(function (ctx) {
     $('pr-val-body').addEventListener('click', function (e) {
       if (!state.selected) return;
       if (e.target.closest('[data-action="dcf-apply"]')) { applyDcfInputs(); return; }
-      if (!e.target.closest('[data-action="dcf-reset"]')) return;
-      delete dcfOverrides[state.selected];
+      const rb = e.target.closest('[data-action="dcf-reset"]');
+      if (!rb) return;
+      const o = dcfOverrides[state.selected] || {};
+      Object.keys(o).forEach(function (k) { if ((DDM_KEYS.indexOf(k) >= 0) === (rb.dataset.scope === 'ddm')) delete o[k]; });
+      if (!Object.keys(o).length) delete dcfOverrides[state.selected];
       saveDcfOverrides();
       renderValuation();
     });
@@ -675,7 +678,8 @@ VST.auth.guard().then(function (ctx) {
   const DCF_KEY = 'vst.powerrank.dcf.v1';
   // Giới hạn ô nhập (số thập phân).
   const DCF_LIM = { yg: [-0.5, 1], ym: [-0.5, 0.9], ydep: [0, 1], ycap: [0, 1], ynwc: [-1, 1], gL: [-0.02, 0.1], tax: [0, 0.5], wacc: [0.02, 0.4], ke: [0.02, 0.4],
-    yroe: [-0.2, 0.5], yga: [-0.3, 0.6] };
+    yroe: [-0.2, 0.5], yga: [-0.3, 0.6], dg: [-0.5, 1], dp: [0, 1.5], dgL: [-0.02, 0.1], dr: [0.02, 0.4] };
+  const DDM_KEYS = ['dg', 'dp', 'dgL', 'dr']; // giả định chiết khấu cổ tức (cùng lưu trong DCF_KEY)
   const dcfOverrides = (function () { try { return JSON.parse(localStorage.getItem(DCF_KEY)) || {}; } catch (e) { return {}; } })();
   function saveDcfOverrides() { try { localStorage.setItem(DCF_KEY, JSON.stringify(dcfOverrides)); } catch (e) { /* bỏ qua */ } }
   let valToken = 0;
@@ -733,7 +737,7 @@ VST.auth.guard().then(function (ctx) {
     $('pr-val-body').innerHTML = head +
       '<div class="table-scroll"><table class="board pr-vtable"><thead><tr><th>Phương pháp</th><th class="num">Giá trị</th><th class="num">Tỷ trọng</th>' +
         '<th class="pr-vbasis">Cách tính</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
-      dcfHtml(v) +
+      dcfHtml(v) + ddmHtml(v) +
       '<div class="pr-rbody">' + v.paragraphs.map((p) => '<p>' + esc(p) + '</p>').join('') + '</div>' +
       '<p class="form-hint">Beta ' + (pending ? 'đang tính…' : v.betaInfo ? fmtNum(v.beta, 2) + ' (gốc ' + fmtNum(v.betaInfo.raw, 2) + ', ' + v.betaInfo.n + ' phiên so với VN-Index)' : 'không tính được, tạm lấy 1') +
         ' · chi phí vốn chủ r = ' + fmtNum(v.r * 100, 1) + '%' + (v.r > v.rCapm ? ' (mức sàn; theo CAPM ' + fmtNum(v.rCapm * 100, 1) + '%)' : '') + '. Giá trị tính bằng nghìn đồng/cp.</p>';
@@ -754,7 +758,7 @@ VST.auth.guard().then(function (ctx) {
     const d = bank ? v.fcfe : v.dcf;
     if (!d) return '';
     const ov = dcfOverrides[v.symbol] || {};
-    const has = Object.keys(ov).length > 0;
+    const has = Object.keys(ov).some((k) => DDM_KEYS.indexOf(k) < 0);
     const pc = (x, n) => (x == null || !isFinite(x) ? '–' : fmtNum(x * 100, n == null ? 1 : n) + '%');
     const inVal = (x) => (x == null || !isFinite(x) ? '' : fmtNum(x * 100, 1).replace(/\./g, ''));
     const bn = (x) => (x == null || !isFinite(x) ? '–' : fmtNum(x / 1e9, 0));
@@ -787,8 +791,7 @@ VST.auth.guard().then(function (ctx) {
     const sHint = { gL: 'tự động = g chung', tax: 'bình quân lịch sử', wacc: 'theo cơ cấu vốn', ke: 'theo CAPM' };
     h += '<div class="pr-vform pr-dcf-scal">' + ins.scalars.map((x) => '<label class="form-field"><span>' + esc(L[x.key]) + ' (%)</span>' +
       cell(x.key, 0, x.used, x.auto, x.edited) + '<small class="dim">' + (x.edited ? 'tự động ' + pc(x.auto) : sHint[x.key] || '') + '</small></label>').join('') + '</div>' +
-      '<div class="pr-dcf-act"><button type="button" class="btn btn-primary" data-action="dcf-apply">Cập nhật định giá</button>' +
-      '<button type="button" class="btn" data-action="dcf-reset"' + (has ? '' : ' disabled') + '>Dùng số tự động</button></div>' +
+      actHtml('dcf', has) +
       '<p class="form-hint">Bảng điền sẵn số tự động (suy từ lịch sử). Bấm vào ô để sửa, ô <span class="pr-dcf-key">tô vàng</span> là số nhập tay; xóa trắng ô để quay về số tự động. ' +
       'Giả định lưu trên trình duyệt này theo từng mã và dùng cho báo cáo PDF (đánh dấu *).' + (bank ? '' : ' Vốn lưu động tính theo % doanh thu của từng năm; năm dài hạn giữ tỷ lệ năm cuối, đầu tư TSCĐ không thấp hơn khấu hao.') + '</p>';
     if (d.value != null && d.sens) {
@@ -799,6 +802,48 @@ VST.auth.guard().then(function (ctx) {
         '<p class="form-hint">Độ nhạy: giá trị ' + (bank ? 'FCFE' : 'FCFF') + ' (nghìn đồng/cp) khi ' + (bank ? 'chi phí vốn chủ' : 'WACC') + ' và tăng trưởng dài hạn lệch ±1%' +
         (bank ? '' : '; WACC ' + pc(d.wacc) + ', chi phí nợ ' + pc(d.kd) + ', tỷ trọng nợ ' + pc(d.wD, 0) + ', giá trị cuối kỳ chiếm ' + pc(d.tvShare, 0) + ' EV') + '.</p>';
     }
+    return h + '</details>';
+  }
+
+  function actHtml(scope, has) {
+    return '<div class="pr-dcf-act"><button type="button" class="btn btn-primary" data-action="dcf-apply">Cập nhật định giá</button>' +
+      '<button type="button" class="btn" data-action="dcf-reset" data-scope="' + scope + '"' + (has ? '' : ' disabled') + '>Dùng số tự động</button></div>';
+  }
+
+  // Khối chiết khấu cổ tức: bảng tăng trưởng EPS / tỷ lệ chi trả theo năm (sửa được) + tăng trưởng dài hạn, chi phí vốn chủ.
+  function ddmHtml(v) {
+    const d = v.ddm;
+    if (!d) return '';
+    const ov = dcfOverrides[v.symbol] || {};
+    const has = Object.keys(ov).some((k) => DDM_KEYS.indexOf(k) >= 0);
+    const pc = (x, n) => (x == null || !isFinite(x) ? '–' : fmtNum(x * 100, n == null ? 1 : n) + '%');
+    const inVal = (x) => (x == null || !isFinite(x) ? '' : fmtNum(x * 100, 1).replace(/\./g, ''));
+    const k = (x) => (x == null || !isFinite(x) ? '–' : fmtNum(x, 0));
+    let h = '<details class="pr-vdcf"' + (has ? ' open' : '') + '><summary>' + esc('Chiết khấu cổ tức: ' + (d.value == null ? 'không áp dụng' : fmtNum(d.value / 1000, 2) + ' nghìn đ/cp')) + '</summary>';
+    const ins = d.inputs;
+    if (!ins) return h + '<p class="form-hint">' + esc(d.reason || 'không áp dụng') + '.</p></details>';
+    if (d.value == null) h += '<p class="form-hint">' + esc(d.reason || '') + (d.gated ? '. Nhập giả định trong bảng rồi bấm "Cập nhật định giá" để tự tính cho mã này.' : '.') + '</p>';
+    const fy = /^\d{4}$/.test(String(d.base)) ? Number(d.base) : 0;
+    const yl = (t) => (fy ? (fy + t) + 'F' : 'Năm ' + t);
+    const L = VST.valuation.INPUT_LABELS;
+    const cell = (key, t, used, auto, edited) => '<input class="input pr-dcf-in' + (edited ? ' pr-dcf-ed' : '') + '" data-dk="' + key + '"' + (t ? ' data-t="' + t + '"' : '') +
+      ' data-auto="' + (auto == null || !isFinite(auto) ? '' : auto) + '" type="text" inputmode="decimal" autocomplete="off" aria-label="' + esc(L[key] + (t ? ' ' + yl(t) : '')) + '"' +
+      ' value="' + inVal(used) + '" placeholder="' + inVal(auto) + '"' + (edited ? ' title="Số tự động: ' + pc(auto) + '"' : '') + '>';
+    const hist = { dg: 'ROE × (1 − tỷ lệ chi trả)', dp: 'tỷ lệ chi trả năm gốc' };
+    const out = (label, f) => '<tr class="pr-dcf-out"><td>' + label + '</td><td class="num dim">đồng</td>' + d.rows.map((y) => '<td class="num">' + f(y) + '</td>').join('') + '</tr>';
+    h += '<div class="table-scroll"><table class="board pr-dcf-tbl"><thead><tr><th>Giả định (%)</th><th class="num">Gốc</th>' +
+      ins.years.map((t) => '<th class="num">' + yl(t) + '</th>').join('') + '</tr></thead><tbody>' +
+      ins.rows.map((r) => '<tr><td>' + esc(L[r.key]) + '</td><td class="num dim" title="' + esc(hist[r.key] || '') + '">' + pc(r.hist) + '</td>' +
+        r.used.map((x, i) => '<td>' + cell(r.key, i + 1, x, r.auto[i], r.edited[i]) + '</td>').join('') + '</tr>').join('') +
+      out('EPS', (y) => k(y.eps)) + out('<b>Cổ tức/cp</b>', (y) => '<b>' + k(y.dps) + '</b>') + out('Hiện giá', (y) => k(y.pv)) +
+      '</tbody></table></div>';
+    const sHint = { dgL: 'tự động = g chung', dr: 'theo CAPM' };
+    h += '<div class="pr-vform pr-dcf-scal">' + ins.scalars.map((x) => '<label class="form-field"><span>' + esc(L[x.key]) + ' (%)</span>' +
+      cell(x.key, 0, x.used, x.auto, x.edited) + '<small class="dim">' + (x.edited ? 'tự động ' + pc(x.auto) : sHint[x.key] || '') + '</small></label>').join('') + '</div>' +
+      actHtml('ddm', has) +
+      '<p class="form-hint">Cổ tức/cp = EPS × tỷ lệ chi trả tiền mặt; sau năm 5 cổ tức tăng đều theo tăng trưởng dài hạn. Số tự động: EPS tăng theo ROE × (1 − tỷ lệ chi trả) giảm dần về g, ' +
+        'tỷ lệ chi trả tăng dần về mức bền vững 1 − g/ROE. Ô <span class="pr-dcf-key">tô vàng</span> là số nhập tay, lưu theo mã và dùng cho báo cáo PDF.' +
+        (d.value != null ? ' Hiện giá 5 năm ' + k(d.sumPv) + ' + giai đoạn ổn định ' + k(d.pvTv) + ' đồng/cp.' : '') + '</p>';
     return h + '</details>';
   }
 

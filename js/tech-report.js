@@ -799,13 +799,17 @@ window.VST = window.VST || {};
     if (left.length || right.length) h += '<div class="rp-cols"><div>' + left.join('') + '</div><div class="rp-side">' + right.join('') + '</div></div>';
     const dd = v.ddm;
     if (dd && dd.value != null) {
+      const dS = (key, t) => { const x = dd.inputs && dd.inputs.rows.find((r0) => r0.key === key); return x && x.edited[t - 1] ? '<sup class="rp-man">*</sup>' : ''; };
       h += H2('Chiết khấu cổ tức 2 giai đoạn') + table(['Chỉ tiêu', 'Gốc'].concat(dd.rows.map((y) => 'Năm ' + y.t)), [
+        [{ html: 'Tăng trưởng EPS' }, num('')].concat(dd.rows.map((y) => num(pc(y.g != null ? y.g : null) + dS('dg', y.t)))),
         [{ html: 'EPS (đồng)' }, num(k(dd.eps0))].concat(dd.rows.map((y) => num(k(y.eps)))),
-        [{ html: 'Tỷ lệ chi trả tiền mặt' }, num(pc(dd.payout, 0))].concat(dd.rows.map((y) => num(pc(y.payout, 0)))),
+        [{ html: 'Tỷ lệ chi trả tiền mặt' }, num(pc(dd.payout, 0))].concat(dd.rows.map((y) => num(pc(y.payout, 0) + dS('dp', y.t)))),
         [{ html: 'Cổ tức/cp (đồng)' }, num(k(dd.dps))].concat(dd.rows.map((y) => num(k(y.dps)))),
         [{ html: 'Giá trị hiện tại' }, num('')].concat(dd.rows.map((y) => num(k(y.pv)))),
       ], 'rp-proj') + '<p class="rp-src">Tổng hiện giá cổ tức 5 năm ' + k(dd.sumPv) + ' + hiện giá giai đoạn ổn định ' + k(dd.pvTv) + ' = <b>' + k(dd.value) +
-        ' đồng/cp</b>; chiết khấu ' + pc(dd.r) + ', tăng trưởng lợi nhuận ' + pc(dd.gs) + ' giảm dần về ' + pc(dd.gL) + ', tỷ lệ chi trả tăng dần về mức bền vững 1 − g/ROE.</p>';
+        ' đồng/cp</b>; chiết khấu ' + pc(dd.r) + (dd.manual ? ', tăng trưởng dài hạn ' + pc(dd.gL) + '.</p><p class="rp-src"><sup class="rp-man">*</sup> Giả định nhập tay (thay số tự động): ' +
+        esc(VST.valuation && VST.valuation.describeEdits ? VST.valuation.describeEdits(dd.edits) : '') + '.</p>' :
+        ', tăng trưởng lợi nhuận ' + pc(dd.gs) + ' giảm dần về ' + pc(dd.gL) + ', tỷ lệ chi trả tăng dần về mức bền vững 1 − g/ROE.</p>');
     }
     const off = (v.methods || []).filter((m) => m.value == null);
     if (off.length) h += '<p class="rp-src">Không áp dụng: ' + off.map((m) => esc(m.label) + ' — ' + esc(m.basis.replace(/^Không áp dụng: /, ''))).join('; ') + '.</p>';
