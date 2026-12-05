@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0e1117">
   <title>Backtest · ThảoChi Stock</title>
-  <link rel="stylesheet" href="css/style.css?v=20270125">
+  <link rel="stylesheet" href="css/style.css?v=20270126">
 </head>
 <body>
   <header class="topbar">
@@ -32,7 +32,7 @@
       <div class="form-row">
         <label class="form-field">
           <span>Mã chứng khoán</span>
-          <input id="bt-symbol" class="input upper" list="bt-symbol-list" maxlength="10" placeholder="Ví dụ HPG"
+          <input id="bt-symbol" class="input upper" list="bt-symbol-list" maxlength="10" placeholder="Ví dụ HPG, VN30F1M"
                  autocapitalize="characters" spellcheck="false" required>
           <datalist id="bt-symbol-list"></datalist>
         </label>
@@ -82,6 +82,7 @@
           <label class="form-field"><span>Thuế bán (%)</span><input id="bt-sell-tax" class="input" type="number" inputmode="decimal" min="0" max="5" step="0.01"></label>
         </div>
         <p class="form-hint">Mua theo lô 100 cổ phiếu. Cổ phiếu về tài khoản sau T+2 mới được bán.
+          Phái sinh VN30F1M/VN30F2M: theo hợp đồng, ký quỹ và phí cố định trong cấu hình (không dùng các ô % ở trên).
           Lệnh khớp ở giá mở cửa phiên sau tín hiệu; cắt lỗ/chốt lời xét theo giá đóng cửa.</p>
       </details>
 
@@ -112,7 +113,7 @@
       </section>
 
       <section class="panel">
-        <div class="bt-head"><h2>Điểm mua / bán</h2><span class="unit">Giá: nghìn đồng</span></div>
+        <div class="bt-head"><h2>Điểm mua / bán</h2><span id="bt-price-unit" class="unit">Giá: nghìn đồng</span></div>
         <div id="bt-candles" class="bt-chart-candles"></div>
       </section>
 
@@ -123,7 +124,7 @@
             <thead>
               <tr>
                 <th>#</th><th>Ngày mua</th><th class="num">Giá mua</th><th>Ngày bán</th><th class="num">Giá bán</th>
-                <th class="num">SL CP</th><th class="num">Lãi/lỗ (đ)</th><th class="num">%</th><th class="num">Phiên</th><th>Lý do bán</th>
+                <th id="bt-qty-head" class="num">SL CP</th><th class="num">Lãi/lỗ (đ)</th><th class="num">%</th><th class="num">Phiên</th><th>Lý do bán</th>
               </tr>
             </thead>
             <tbody id="bt-trades"></tbody>
@@ -140,13 +141,13 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
   <script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
-  <script src="js/config.js?v=20270125"></script>
-  <script src="js/auth.js?v=20270125"></script>
-  <script src="js/data.js?v=20270125"></script>
-  <script src="js/indicators.js?v=20270125"></script>
-  <script src="js/chart.js?v=20270125"></script>
-  <script src="js/backtest-chart.js?v=20270125"></script>
-  <script src="js/backtest.js?v=20270125"></script>
-  <script src="js/backtest-page.js?v=20270125"></script>
+  <script src="js/config.js?v=20270126"></script>
+  <script src="js/auth.js?v=20270126"></script>
+  <script src="js/data.js?v=20270126"></script>
+  <script src="js/indicators.js?v=20270126"></script>
+  <script src="js/chart.js?v=20270126"></script>
+  <script src="js/backtest-chart.js?v=20270126"></script>
+  <script src="js/backtest.js?v=20270126"></script>
+  <script src="js/backtest-page.js?v=20270126"></script>
 </body>
 </html>

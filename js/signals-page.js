@@ -167,6 +167,7 @@ VST.auth.guard().then(function (ctx) {
       try { w = (JSON.parse(localStorage.getItem('vst.priceboard.v1')) || {}).watchlist; } catch (e) { /* bỏ qua */ }
       return (Array.isArray(w) ? w : cfg.priceboard.defaultWatchlist).filter(valid);
     }
+    if (id === 'derivatives') return cfg.derivatives.contracts.map((c) => c.symbol);
     if (id === 'all') return uni.all;
     return uni.all.filter((s) => uni.info[s].exchange === id);
   }
@@ -258,7 +259,8 @@ VST.auth.guard().then(function (ctx) {
 
   function watchRealtime() {
     const syms = [];
-    state.rows.forEach((r) => { if (syms.indexOf(r.symbol) < 0) syms.push(r.symbol); });
+    // Phái sinh không có trên bảng giá SSI theo mã VN30F1M → giữ giá nến ngày.
+    state.rows.forEach((r) => { if (syms.indexOf(r.symbol) < 0 && !bt.isDerivative(r.symbol, cfg.derivatives)) syms.push(r.symbol); });
     feed.watch(syms.slice(0, scfg.realtimeMax), onQuote, function () {});
   }
 

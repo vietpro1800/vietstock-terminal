@@ -7,6 +7,8 @@ VST.auth.guard().then(function (ctx) {
   const bt = VST.backtest;
   const paper = VST.paper;
   const uni = VST.universe;
+  const deriv = cfg.derivatives;
+  const isDeriv = (s) => bt.isDerivative(s, deriv);
   const esc = VST.escapeHtml;
   const client = VST.auth.client;
   const $ = (id) => document.getElementById(id);
@@ -108,7 +110,7 @@ VST.auth.guard().then(function (ctx) {
         bars[s] = res[i].status === 'fulfilled' ? res[i].value : messageError(res[i].reason);
       });
       const idx = res[res.length - 1];
-      state.sims[p.id] = paper.simulate(c, bars, idx.status === 'fulfilled' ? idx.value : null);
+      state.sims[p.id] = paper.simulate(c, bars, idx.status === 'fulfilled' ? idx.value : null, { derivatives: deriv });
       return state.sims[p.id];
     })();
     state.computing[p.id] = job;
@@ -141,10 +143,10 @@ VST.auth.guard().then(function (ctx) {
     }
   }
 
-  // Giá realtime cho các mã đang nắm giữ của danh mục đang xem.
+  // Giá realtime cho các mã đang nắm giữ của danh mục đang xem (phái sinh không có trên bảng giá SSI → giá nến ngày).
   function watchPrices() {
     const sim = state.sims[state.selected];
-    const syms = sim ? sim.slices.filter((s) => s.position).map((s) => s.symbol) : [];
+    const syms = sim ? sim.slices.filter((s) => s.position && !s.derivative).map((s) => s.symbol) : [];
     feed.watch(syms, onQuote, function () {});
   }
 
@@ -254,7 +256,7 @@ VST.auth.guard().then(function (ctx) {
       ['Đã chốt', fmtSigned(s.realized), cls(s.realized)],
       ['Tạm tính (đang giữ)', fmtSigned(s.unrealized), cls(s.unrealized)],
       ['Tiền mặt', fmtMoney(s.cash), ''],
-      ['Giá trị cổ phiếu', fmtMoney(s.marketValue), ''],
+      ['Giá trị đang nắm giữ', fmtMoney(s.marketValue), ''],
       ['VN-Index cùng kỳ', s.benchPct == null ? '–' : fmtPct(s.benchPct), s.benchPct == null ? '' : cls(s.benchPct)],
       ['Lệnh đã đóng', s.trades.length + (s.winRate == null ? '' : ' · thắng ' + fmtNum(s.winRate * 100, 0, 0) + '%'), ''],
     ];
@@ -269,9 +271,23 @@ VST.auth.guard().then(function (ctx) {
         '. Danh mục sẽ bắt đầu giao dịch từ phiên tới.');
     }
     s.errors.forEach((e) => parts.push(e.symbol + ': ' + e.message));
+    if (s.short.length) {
+      parts.push('Vốn chia cho ' + s.short.join(', ') + ' không đủ mua 1 lô/1 hợp đồng nên mã này sẽ không có giao dịch' +
+        (s.short.some(isDeriv) ? ' (phái sinh cần khoảng ' + fmtMoney(contractMargin(sim, s.short.find(isDeriv))) +
+          ' ký quỹ mỗi hợp đồng)' : '') + '. Hãy tăng vốn hoặc bớt số mã.');
+    }
     if (!sim.bench.length && sim.equity.length) parts.push('Không tải được VN-Index để so sánh.');
     if (parts.length) showMsg(parts.join(' ')); else hideMsg();
   }
+
+  // Tiền ký quỹ + phí cho 1 hợp đồng theo giá gần nhất.
+  function contractMargin(sim, sym) {
+    const sl = sim.slices.find((x) => x.symbol === sym);
+    return sl && sl.lastPrice ? bt.buyCost(sl.lastPrice, 1, sl.costs).total : 0;
+  }
+
+  // Khối lượng: phái sinh ghi "HĐ" (hợp đồng).
+  function fmtQty(sym, n) { return fmtNum(n, 0, 0) + (isDeriv(sym) ? ' HĐ' : ''); }
 
   function renderPending(s, sim) {
     const intraday = sim.slices.some((x) => x.lastTime && isToday(x.lastTime)) && vnHour() < 15;
@@ -283,7 +299,8 @@ VST.auth.guard().then(function (ctx) {
     $('pp-pending').innerHTML = '<ul class="pp-pending">' + s.pendings.map(function (x) {
       const buy = x.side === 'buy';
       const what = buy ? 'MUA' : 'BÁN';
-      const note = buy ? 'dùng toàn bộ tiền mặt của mã, khớp ở giá mở cửa phiên tới'
+      const note = buy ? (isDeriv(x.symbol) ? 'mở vị thế mua (long), ký quỹ bằng tiền mặt của mã, khớp ở giá mở cửa phiên tới'
+        : 'dùng toàn bộ tiền mặt của mã, khớp ở giá mở cửa phiên tới')
         : x.waiting ? REASONS[x.reason] + ' — chờ cổ phiếu về tài khoản (T+2) mới bán được'
           : REASONS[x.reason] + ' — khớp ở giá mở cửa phiên tới';
       return '<li><b class="' + (buy ? 'up' : 'down') + '">' + what + ' ' + esc(x.symbol) + '</b> <span class="dim">' + esc(note) + '</span></li>';
@@ -293,21 +310,21 @@ VST.auth.guard().then(function (ctx) {
 
   function renderPositions(s) {
     if (!s.positions.length) {
-      $('pp-positions').innerHTML = '<tbody><tr><td class="dim">Không nắm giữ cổ phiếu nào.</td></tr></tbody>';
+      $('pp-positions').innerHTML = '<tbody><tr><td class="dim">Không nắm giữ mã nào.</td></tr></tbody>';
       return;
     }
     $('pp-positions').innerHTML = '<thead><tr><th>Mã</th><th class="num">KL</th><th class="num">Giá vốn</th><th class="num">Giá hiện tại</th>' +
       '<th class="num">Giá trị</th><th class="num">Lãi/lỗ</th><th class="num">%</th><th>Ngày mua</th><th>Bán được từ</th></tr></thead><tbody>' +
       s.positions.map(function (p) {
         return '<tr><td class="sym"><a href="dashboard.html?symbol=' + encodeURIComponent(p.symbol) + '">' + esc(p.symbol) + '</a></td>' +
-          '<td class="num">' + fmtNum(p.shares, 0, 0) + '</td>' +
+          '<td class="num">' + fmtQty(p.symbol, p.shares) + '</td>' +
           '<td class="num">' + fmtNum(p.entryPrice, 2, 2) + '</td>' +
           '<td class="num ' + cls(p.price - p.entryPrice) + '">' + fmtNum(p.price, 2, 2) + '</td>' +
           '<td class="num">' + fmtMoney(p.value) + '</td>' +
           '<td class="num ' + cls(p.pnl) + '">' + fmtSigned(p.pnl) + '</td>' +
           '<td class="num ' + cls(p.pnl) + '">' + fmtPct(p.pnlPct) + '</td>' +
           '<td>' + fmtDate(p.entryTime) + '</td>' +
-          '<td>' + (p.sellableTime ? fmtDate(p.sellableTime) : 'Chưa đủ T+2') + '</td></tr>';
+          '<td>' + (p.derivative ? 'Đóng được ngay' : p.sellableTime ? fmtDate(p.sellableTime) : 'Chưa đủ T+2') + '</td></tr>';
       }).join('') + '</tbody>';
   }
 
@@ -321,7 +338,7 @@ VST.auth.guard().then(function (ctx) {
       s.trades.map(function (t) {
         return '<tr><td class="sym">' + esc(t.symbol) + '</td><td>' + fmtDate(t.entryTime) + '</td>' +
           '<td class="num">' + fmtNum(t.entryPrice, 2, 2) + '</td><td>' + fmtDate(t.exitTime) + '</td>' +
-          '<td class="num">' + fmtNum(t.exitPrice, 2, 2) + '</td><td class="num">' + fmtNum(t.shares, 0, 0) + '</td>' +
+          '<td class="num">' + fmtNum(t.exitPrice, 2, 2) + '</td><td class="num">' + fmtQty(t.symbol, t.shares) + '</td>' +
           '<td class="num ' + cls(t.pnl) + '">' + fmtSigned(t.pnl) + '</td>' +
           '<td class="num ' + cls(t.pnl) + '">' + fmtPct(t.pnlPct) + '</td>' +
           '<td class="dim">' + esc(REASONS[t.reason] || '') + '</td></tr>';
@@ -371,6 +388,7 @@ VST.auth.guard().then(function (ctx) {
       '<option value="' + id + '">' + esc(bt.STRATEGIES[id].name) + '</option>').join('');
     $('pp-f-strategy').addEventListener('change', function () { renderParams(this.value, null); });
     $('pp-f-capital').addEventListener('input', capitalHint);
+    derivHint();
   }
 
   function renderParams(id, values) {
@@ -423,6 +441,13 @@ VST.auth.guard().then(function (ctx) {
     $('pp-f-capital-hint').textContent = v > 0 ? '= ' + fmtMoney(v) : '';
   }
 
+  // Gợi ý mã phái sinh hỗ trợ và cách tính (1 hợp đồng = điểm × hệ số nhân, ký quỹ theo tỷ lệ).
+  function derivHint() {
+    $('pp-f-deriv-hint').textContent = 'Phái sinh: ' + deriv.contracts.map((c) => c.symbol + ' (' + c.name + ')').join(', ') +
+      '. 1 hợp đồng = điểm × ' + fmtMoney(deriv.multiplier) + ', ký quỹ ' + fmtNum(deriv.margin * 100, 0, 1) +
+      '% giá trị, phí ~' + fmtMoney(deriv.feePerContract) + '/hợp đồng/chiều; chỉ mô phỏng vị thế mua (long).';
+  }
+
   async function save(e) {
     e.preventDefault();
     const name = $('pp-f-name').value.trim();
@@ -439,7 +464,7 @@ VST.auth.guard().then(function (ctx) {
         start: $('pp-f-start').value,
         stopLoss: $('pp-f-sl').value,
         takeProfit: $('pp-f-tp').value,
-      }, { maxSymbols: pcfg.maxSymbols, isSymbol: (s) => !!uni.info[s] });
+      }, { maxSymbols: pcfg.maxSymbols, isSymbol: (s) => !!uni.info[s] || isDeriv(s) });
     } catch (err) {
       formError(err.name === 'PaperError' ? err.message : 'Dữ liệu chưa hợp lệ.');
       return;

@@ -8,12 +8,18 @@
   const PRICE_UNIT = 1000; // 1 đơn vị giá = 1.000 đồng
 
   // Phí, thuế và quy tắc mặc định (chỉnh được trên trang).
+  // unit: số đồng cho 1 đơn vị giá (cổ phiếu 1.000; HĐTL VN30 100.000 đồng/điểm).
+  // margin: tỷ lệ tiền bỏ ra so với giá trị (cổ phiếu 1 = trả đủ; phái sinh = tỷ lệ ký quỹ).
+  // feePerUnit: phí cố định mỗi cổ phiếu/hợp đồng mỗi chiều (đồng), cộng thêm vào phí theo %.
   const DEFAULT_COSTS = {
     buyFee: 0.0015,  // phí mua 0,15%
     sellFee: 0.0015, // phí bán 0,15%
     sellTax: 0.001,  // thuế bán 0,1%
     lotSize: 100,    // mua theo lô 100 cổ phiếu
     settleDays: 2,   // T+2: mua phiên k, sớm nhất bán ở phiên k+2
+    unit: PRICE_UNIT,
+    margin: 1,
+    feePerUnit: 0,
   };
 
   class BacktestError extends Error {
@@ -27,29 +33,60 @@
 
   function costsOf(c) { return Object.assign({}, DEFAULT_COSTS, c || {}); }
 
-  // Tiền phải trả khi mua `shares` cổ phiếu ở giá `price` (nghìn đồng).
+  // Hợp đồng tương lai (VST.config.derivatives): mã được hỗ trợ không.
+  function isDerivative(symbol, deriv) {
+    return !!(deriv && deriv.contracts && deriv.contracts.some(function (c) { return c.symbol === symbol; }));
+  }
+
+  // Phí/quy tắc giao dịch theo mã: hợp đồng tương lai → theo hợp đồng, còn lại → cổ phiếu (null = mặc định).
+  // Phái sinh: 1 lô = 1 hợp đồng, giá trị = điểm × multiplier, bỏ ra ký quỹ margin × giá trị,
+  // phí feePerContract mỗi chiều; thuế ước tính taxRate × giá trị ký quỹ / 2 mỗi chiều; T+0 (đóng vị thế ngay phiên sau).
+  function costsFor(symbol, deriv) {
+    if (!isDerivative(symbol, deriv)) return null;
+    const tax = (deriv.taxRate || 0) * deriv.margin / 2;
+    return {
+      buyFee: tax, sellFee: tax, sellTax: 0, lotSize: 1, settleDays: 0,
+      unit: deriv.multiplier, margin: deriv.margin, feePerUnit: deriv.feePerContract || 0,
+    };
+  }
+
+  // Ký quỹ trả đủ (cổ phiếu) hay một phần (phái sinh).
+  function leveraged(costs) { return costs.margin < 1; }
+
+  // Tiền phải trả khi mua `shares` cổ phiếu/hợp đồng ở giá `price`.
+  // value: giá trị theo giá; deposit: tiền bỏ ra (bằng value nếu trả đủ, ký quỹ nếu phái sinh).
   function buyCost(price, shares, costs) {
     costs = costsOf(costs);
-    const value = Math.round(price * PRICE_UNIT * shares);
-    const fee = Math.round(value * costs.buyFee);
-    return { value: value, fee: fee, total: value + fee };
+    const value = Math.round(price * costs.unit * shares);
+    const deposit = leveraged(costs) ? Math.round(value * costs.margin) : value;
+    const fee = Math.round(value * costs.buyFee) + shares * costs.feePerUnit;
+    return { value: value, deposit: deposit, fee: fee, total: deposit + fee };
   }
 
   // Tiền thực nhận khi bán: trừ phí bán và thuế bán.
-  function sellProceeds(price, shares, costs) {
+  // Phái sinh cần vị thế `pos` ({ price, deposit }): nhận lại ký quỹ + lãi/lỗ theo chênh lệch giá.
+  function sellProceeds(price, shares, costs, pos) {
     costs = costsOf(costs);
-    const value = Math.round(price * PRICE_UNIT * shares);
-    const fee = Math.round(value * costs.sellFee);
+    const value = Math.round(price * costs.unit * shares);
+    const fee = Math.round(value * costs.sellFee) + shares * costs.feePerUnit;
     const tax = Math.round(value * costs.sellTax);
-    return { value: value, fee: fee, tax: tax, net: value - fee - tax };
+    const gross = leveraged(costs) && pos ? markValue(pos, price, costs) : value;
+    return { value: value, fee: fee, tax: tax, net: gross - fee - tax };
   }
 
-  // Số cổ phiếu tối đa mua được (bội số của lô) sao cho giá trị + phí không vượt quá tiền mặt.
+  // Giá trị vị thế theo giá `price` (chưa trừ phí bán). pos: { shares, price (giá vốn), deposit }.
+  function markValue(pos, price, costs) {
+    if (!leveraged(costs)) return pos.shares * price * costs.unit;
+    return pos.deposit + pos.shares * (price - pos.price) * costs.unit;
+  }
+
+  // Số cổ phiếu/hợp đồng tối đa mua được (bội số của lô) sao cho tiền bỏ ra + phí không vượt quá tiền mặt.
   function maxShares(cash, price, costs) {
     costs = costsOf(costs);
     if (!(price > 0) || !(cash > 0)) return 0;
     const lot = costs.lotSize;
-    let lots = Math.floor(cash / (price * PRICE_UNIT * lot * (1 + costs.buyFee)));
+    const per = price * costs.unit * lot * (costs.margin + costs.buyFee) + lot * costs.feePerUnit;
+    let lots = Math.floor(cash / per);
     while (lots > 0 && buyCost(price, lots * lot, costs).total > cash) lots--;
     return Math.max(lots, 0) * lot;
   }
@@ -286,10 +323,10 @@
         if (shares > 0) {
           const bc = buyCost(bar.open, shares, costs);
           cash -= bc.total;
-          pos = { index: i, price: bar.open, shares: shares, cost: bc.total, fee: bc.fee };
+          pos = { index: i, price: bar.open, shares: shares, cost: bc.total, fee: bc.fee, deposit: bc.deposit };
         }
       } else if (pending && pos) {
-        const sp = sellProceeds(bar.open, pos.shares, costs);
+        const sp = sellProceeds(bar.open, pos.shares, costs, pos);
         cash += sp.net;
         trades.push({
           entryIndex: pos.index, entryTime: bars[pos.index].time, entryPrice: pos.price,
@@ -305,7 +342,7 @@
       pending = null;
 
       // 2) Định giá cuối phiên.
-      equity.push({ time: bar.time, value: cash + (pos ? pos.shares * bar.close * PRICE_UNIT : 0) });
+      equity.push({ time: bar.time, value: cash + (pos ? markValue(pos, bar.close, costs) : 0) });
 
       // 3) Xét tín hiệu theo giá đóng cửa. Lệnh đặt ở phiên cuối không khớp trong mô phỏng: trả về là `pending`.
       if (pos) {
@@ -323,7 +360,7 @@
     // Vị thế còn mở: tính lãi/lỗ tạm theo giá đóng cửa cuối (chưa trừ phí, thuế bán).
     if (pos) {
       const last = bars[bars.length - 1];
-      const value = Math.round(pos.shares * last.close * PRICE_UNIT);
+      const value = Math.round(markValue(pos, last.close, costs));
       trades.push({
         entryIndex: pos.index, entryTime: bars[pos.index].time, entryPrice: pos.price,
         exitIndex: bars.length - 1, exitTime: last.time, exitPrice: last.close,
@@ -337,18 +374,21 @@
     if (pending === 'buy') next = { side: 'buy' };
     else if (pending) next = { side: 'sell', reason: pending.reason };
     else if (pos && exitReason) next = { side: 'sell', reason: exitReason, waiting: true };
-    return { equity: equity, trades: trades, cash: cash, capital: capital, pending: next };
+    return { equity: equity, trades: trades, cash: cash, capital: capital, pending: next, costs: costs };
   }
 
   // Mua và giữ: mua tối đa ở giá mở cửa phiên đầu tiên, giữ đến cuối (cùng phí, lô).
   function buyAndHold(bars, startIndex, capital, costs) {
+    costs = costsOf(costs);
     startIndex = startIndex || 0;
     const first = bars[startIndex];
     const shares = maxShares(capital, first.open, costs);
-    const cash = capital - (shares ? buyCost(first.open, shares, costs).total : 0);
+    const bc = buyCost(first.open, shares, costs);
+    const cash = capital - (shares ? bc.total : 0);
+    const pos = { shares: shares, price: first.open, deposit: shares ? bc.deposit : 0 };
     const equity = [];
     for (let i = startIndex; i < bars.length; i++) {
-      equity.push({ time: bars[i].time, value: cash + shares * bars[i].close * PRICE_UNIT });
+      equity.push({ time: bars[i].time, value: cash + markValue(pos, bars[i].close, costs) });
     }
     return { equity: equity, shares: shares };
   }
@@ -444,7 +484,10 @@
     BacktestError: BacktestError,
     buyCost: buyCost,
     sellProceeds: sellProceeds,
+    markValue: markValue,
     maxShares: maxShares,
+    costsFor: costsFor,
+    isDerivative: isDerivative,
     canSell: canSell,
     defaultParams: defaultParams,
     run: run,

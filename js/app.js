@@ -37,6 +37,9 @@ VST.auth.guard().then(function (ctx) {
     (a.aliases || []).forEach(function (k) { globalAssets[k] = a; });
   });
   const canonical = (s) => (globalAssets[s] ? globalAssets[s].symbol : s);
+  // Hợp đồng tương lai VN30 (dữ liệu nến VNDirect như cổ phiếu, giá theo điểm; không có sổ lệnh SSI theo mã này).
+  const derivatives = {};
+  cfg.derivatives.contracts.forEach(function (c) { derivatives[c.symbol] = c; });
 
   const prefs = loadPrefs();
   // Cho phép mở thẳng một mã: dashboard.html?symbol=HPG (ví dụ từ trang RRG, Bảng giá).
@@ -98,7 +101,8 @@ VST.auth.guard().then(function (ctx) {
 
   function buildControls() {
     $('symbol-list').innerHTML = cfg.boardSymbols.map((s) => '<option value="' + s + '">').join('') +
-      cfg.globalAssets.map((a) => '<option value="' + a.symbol + '" label="' + esc(a.name) + '">').join('');
+      cfg.globalAssets.map((a) => '<option value="' + a.symbol + '" label="' + esc(a.name) + '">').join('') +
+      cfg.derivatives.contracts.map((c) => '<option value="' + c.symbol + '" label="' + esc(c.name) + '">').join('');
     $('symbol-form').addEventListener('submit', function (e) {
       e.preventDefault();
       const v = canonical($('symbol-input').value.trim().toUpperCase().replace(/[\s/]/g, ''));
@@ -126,7 +130,9 @@ VST.auth.guard().then(function (ctx) {
 
     const assetGroup = $('asset-group');
     assetGroup.innerHTML = cfg.globalAssets.map((a) =>
-      '<button type="button" data-symbol="' + a.symbol + '" title="' + esc(a.name) + '">' + esc(a.label) + '</button>').join('');
+      '<button type="button" data-symbol="' + a.symbol + '" title="' + esc(a.name) + '">' + esc(a.label) + '</button>').join('') +
+      cfg.derivatives.contracts.slice(0, 1).map((c) =>
+        '<button type="button" data-symbol="' + c.symbol + '" title="' + esc(c.name) + '">' + esc(c.symbol) + '</button>').join('');
     assetGroup.addEventListener('click', function (e) {
       const b = e.target.closest('button[data-symbol]');
       if (b && b.dataset.symbol !== state.symbol) selectSymbol(b.dataset.symbol);
@@ -230,12 +236,13 @@ VST.auth.guard().then(function (ctx) {
 
   function selectSymbol(symbol) {
     const asset = globalAssets[symbol] || null;
+    const deriv = derivatives[symbol] || null;
     state.symbol = symbol;
     state.recent = [symbol].concat(state.recent.filter((s) => s !== symbol)).slice(0, MAX_RECENT);
     $('symbol-input').value = '';
     $('symbol-input').placeholder = symbol;
     $('chart-title').textContent = symbol;
-    $('chart-name').textContent = asset ? asset.name : '';
+    $('chart-name').textContent = asset ? asset.name : deriv ? deriv.name : '';
     document.title = symbol + ' · ThảoChi Stock';
     $('asset-group').querySelectorAll('button[data-symbol]').forEach(function (b) {
       b.classList.toggle('active', b.dataset.symbol === symbol);
@@ -244,15 +251,16 @@ VST.auth.guard().then(function (ctx) {
     board.setActive(symbol);
     if (chart) chart.setPrecision(asset ? asset.decimals : 2);
     book.reset(symbol, asset ? asset.decimals : 2);
-    if (asset) {
+    if (asset || deriv) {
       // Sổ lệnh realtime chỉ có cho cổ phiếu VN (bảng giá SSI).
       feed.pause();
-      book.setUnavailable('Không có sổ lệnh · giá theo nến gần nhất');
+      book.setUnavailable((deriv ? 'Chưa có sổ lệnh phái sinh' : 'Không có sổ lệnh') + ' · giá theo nến gần nhất');
     } else {
       feed.watch(symbol, (q) => book.push(q), (s) => book.setStatus(s));
     }
     chat.setSymbol(symbol);
-    news.setSymbol(symbol, asset ? asset.news : null, asset ? asset.label : symbol);
+    news.setSymbol(symbol, asset ? asset.news : deriv ? ['phái sinh', 'VN30F', 'hợp đồng tương lai'] : null,
+      asset ? asset.label : symbol);
     savePrefs();
     renderRecent();
     if (state.lastRefresh === 0) refreshAll();

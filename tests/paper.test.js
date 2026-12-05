@@ -105,5 +105,31 @@ test('simulate: mã lỗi và mã chưa có phiên', function () {
   eq(s.pnl, 0);
 });
 
+const DERIV = { multiplier: 100000, margin: 0.2, feePerContract: 20000, taxRate: 0.001,
+  contracts: [{ symbol: 'VN30F1M', name: 'x' }] };
+
+test('normalize: nhận mã phái sinh VN30F1M', function () {
+  const c = paper.normalize(Object.assign({}, base, { symbols: 'vn30f1m HPG' }),
+    Object.assign({}, OPTS, { isSymbol: (s) => s === 'HPG' || bt.isDerivative(s, DERIV) }));
+  eq(c.symbols.join(','), 'VN30F1M,HPG');
+});
+
+test('simulate: phái sinh tính theo hợp đồng, ký quỹ; NAV khớp đường giá trị', function () {
+  const cfg = paper.normalize(Object.assign({}, base, { symbols: 'VN30F1M', capital: 200e6, start: '2026-05-01',
+    params: { period: 5, buyBelow: 35, sellAbove: 65 } }), OPTS);
+  const fut = mkBars(0).map((b) => ({ time: b.time, open: b.open * 75, high: b.high * 75, low: b.low * 75, close: b.close * 75, volume: 1 }));
+  const sim = paper.simulate(cfg, { VN30F1M: fut }, null, { derivatives: DERIV });
+  const sl = sim.slices[0];
+  eq(sl.derivative, true);
+  eq(sl.costs.lotSize, 1);
+  const s = paper.summarize(sim);
+  if (!s.trades.length && !s.positions.length) throw new Error('không có giao dịch');
+  (s.trades.concat(s.positions)).forEach((t) => { if (t.shares > 200e6 / (1200 * 1e5 * 0.2) || t.shares < 1) throw new Error('số HĐ ' + t.shares); });
+  if (Math.abs(s.nav - sim.equity[sim.equity.length - 1].value) > 1) throw new Error('NAV lệch ' + s.nav);
+  eq(s.short.length, 0);
+  const small = paper.simulate(Object.assign({}, cfg, { capital: 10e6 }), { VN30F1M: fut }, null, { derivatives: DERIV });
+  eq(paper.summarize(small).short.join(), 'VN30F1M', 'vốn không đủ 1 HĐ');
+});
+
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);

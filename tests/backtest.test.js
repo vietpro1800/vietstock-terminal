@@ -281,6 +281,46 @@
   // ---------- Báo cáo ----------
 
   const failed = results.filter(function (r) { return !r.ok; });
+  // ---------- Hợp đồng tương lai (VN30F1M) ----------
+  const DERIV = { multiplier: 100000, margin: 0.2, feePerContract: 20000, taxRate: 0.001,
+    contracts: [{ symbol: 'VN30F1M', name: 'x' }] };
+
+  test('Phái sinh: phí, ký quỹ, số hợp đồng tối đa', function () {
+    eq(bt.costsFor('HPG', DERIV), null, 'cổ phiếu dùng phí mặc định');
+    eq(bt.isDerivative('VN30F1M', DERIV), true);
+    const c = bt.costsFor('VN30F1M', DERIV);
+    eq(c.lotSize, 1);
+    eq(c.settleDays, 0);
+    const b = bt.buyCost(1500, 2, c);
+    eq(b.value, 300000000);
+    eq(b.deposit, 60000000, 'ký quỹ 20%');
+    eq(b.fee, 70000, 'thuế 0,01% giá trị + 20.000 đ/HĐ');
+    eq(b.total, 60070000);
+    eq(bt.maxShares(100e6, 1500, c), 3);
+    eq(bt.maxShares(30e6, 1500, c), 0, 'không đủ ký quỹ 1 HĐ');
+  });
+
+  test('Phái sinh: lãi/lỗ theo điểm × 100.000 đ, đóng vị thế ngay phiên sau', function () {
+    const c = bt.costsFor('VN30F1M', DERIV);
+    const bars = mkBars([[1500, 1500], [1500, 1510], [1520, 1530], [1530, 1530]]);
+    const r = bt.run(bars, { capital: 100e6, costs: c, signals: { entry: flags(4, [0]), exit: flags(4, [1]) } });
+    eq(r.trades.length, 1);
+    const t = r.trades[0];
+    eq(t.shares, 3);
+    eq(t.cost, 90105000);
+    eq(t.exitIndex, 2, 'T+0: bán ngay phiên sau tín hiệu');
+    eq(t.proceeds, 95894400);
+    eq(t.pnl, 5789400);
+    eq(r.equity[1].value, 102895000, 'giá trị = tiền + ký quỹ + lãi tạm');
+    eq(r.cash, 105789400);
+  });
+
+  test('Cổ phiếu: buyCost giữ nguyên (deposit = giá trị)', function () {
+    const b = bt.buyCost(25, 100);
+    eq(b.deposit, b.value);
+    eq(b.total, 2500000 + 3750);
+  });
+
   if (isNode) {
     results.forEach(function (r) { console.log((r.ok ? '  ✓ ' : '  ✗ ') + r.name + (r.ok ? '' : ' — ' + r.err)); });
     console.log('\n' + (results.length - failed.length) + '/' + results.length + ' bài kiểm tra đạt.');
