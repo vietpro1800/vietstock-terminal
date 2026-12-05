@@ -23,6 +23,10 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   Con nhện hiệu ứng (`VST.spider`, `js/spider.js`): canvas `#shell-fx` phủ vùng trang (pointer-events: none), nhảy liên tục
   giữa các khung của tab đang mở (danh sách `SELECTOR` trong `spider.js`), chỉ vẽ lúc nhảy, ngừng khi tab ẩn; nút bật/tắt
   `#shell-fx-btn` lưu `localStorage` `vst.fx.spider` (dùng chung mọi trang), tự tắt khi `prefers-reduced-motion`.
+  **Thông báo phiên bản mới**: phiên bản = số `?v=` của `shell.js`; khung gắn `_v=<phiên bản>` vào địa chỉ iframe (lấy HTML trang con mới),
+  cứ `VST.config.versionCheckMs` (và khi quay lại tab, tối đa 1 lần/phút) đọc lại `index.html` qua `VST.VersionSource` (`data.js`,
+  `parse` = số `?v=` lớn nhất) — lớn hơn bản đang chạy thì hiện thanh `#shell-update` ("Tải lại" mở `index.html?_v=<mới>#<trang>`,
+  "×" ẩn đến khi có bản mới hơn nữa). Vì vậy việc đổi `?v=` ở mọi file HTML mỗi lần sửa là bắt buộc. Kiểm thử: `node tests/version.test.js`.
 - **HTML/CSS/JS thuần, không build**: không npm, không bundler, không framework.
   Thư viện ngoài chỉ nạp qua CDN, **ghim phiên bản cụ thể** (ví dụ `lightweight-charts@4.2.3`).
   Mở `index.html` qua một web server tĩnh bất kỳ là chạy được.

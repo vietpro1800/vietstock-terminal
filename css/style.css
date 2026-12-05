@@ -1454,6 +1454,17 @@ body.shell {
 .shell-tab:hover { color: var(--text); }
 .shell-tab[aria-current="page"] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
 .shell-frames { position: relative; flex: 1; min-height: 0; }
+/* Thanh "Đã có phiên bản mới" dưới thanh trên cùng. */
+.shell-update {
+  flex: none; display: flex; align-items: center; gap: 8px; padding: 4px var(--gutter);
+  background: var(--info-bg); border-bottom: 1px solid var(--info-border); color: var(--info-text); font-size: 13px;
+}
+.shell-update[hidden] { display: none; }
+.shell-update > span { flex: 1; min-width: 0; }
+.shell-update .btn { flex: none; min-height: 40px; }
+.shell-update-x {
+  flex: none; width: 40px; height: 40px; border: 0; background: none; color: inherit; font-size: 20px; cursor: pointer;
+}
 .shell-frame {
   position: absolute; inset: 0; width: 100%; height: 100%; border: 0;
   visibility: hidden; background: var(--bg);
