@@ -177,6 +177,10 @@
       .forEach((k) => ok(hv.indexOf(k) >= 0, 'báo cáo định giá thiếu ' + k));
     ok(hv.indexOf('class="rp-banner"') < hv.indexOf('Chiến lược theo định giá'), 'trang 1 định giá có dải tiêu đề');
     eq(TR.render(TR.analyze(up, { symbol: 'AAA', index: up }), { kind: 'val' }).indexOf('Chiến lược theo định giá'), -1, 'không có định giá thì lùi về kỹ thuật');
+    ok(hf.indexOf('Chiến lược đầu tư') > 0 && hf.indexOf('Quan điểm chung') > 0 && hf.indexOf('Chiến lược hành động') < 0, 'kết hợp có trang 1 riêng');
+    ok(hf.indexOf('Ba kịch bản') > 0 && hf.indexOf('Định giá so sánh') > hf.indexOf('Ba kịch bản'), 'kết hợp: trang kỹ thuật 2–3 rồi định giá');
+    eq(TR.mixedRec({ valuation: { upside: 0.3 }, stance: { cls: 'neg' } }).label, 'THEO DÕI MUA');
+    eq(TR.mixedRec({ valuation: { upside: -0.3 }, stance: { cls: 'pos' } }).label, 'LƯỚT SÓNG NGẮN');
     eq(TR.valuationRec({ upside: 0.3 }).label, 'MUA');
     eq(TR.valuationRec({ upside: 0 }).label, 'NẮM GIỮ');
     eq(TR.valuationRec({ upside: -0.5 }, [[0.1, 'A', 'pos'], [null, 'B', 'neg']]).label, 'B');
