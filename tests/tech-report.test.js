@@ -204,6 +204,31 @@
     ok(!/undefined|NaN/.test(h5), 'có undefined/NaN');
   });
 
+  test('Ngân hàng: trang thu nhập thặng dư 5 năm (cùng giá trị với FCFE), P/B hợp lý theo ROE ở trang so sánh', function () {
+    if (!(window.VST.valuation && window.VST.powerrank)) {
+      if (!isNode) return;
+      const path = require('path');
+      ['config', 'powerrank', 'valuation'].forEach((f) => require(path.join(__dirname, '../js/' + f + '.js')));
+    }
+    const V = window.VST.valuation;
+    const per = ['2021', '2022', '2023', '2024', '2025'];
+    const P = { periods: per, get: (p, k) => (k === 'eq' ? 1000e9 : k === 'ta' ? 10000e9 * Math.pow(1.1, Number(p) - 2021) : null) };
+    const fe = V._.bankFcfe(P, 2025, { r: 0.11, gL: 0.04, shares: 1e8, roe: 0.18 }, window.VST.config.powerrank.valuation);
+    near(fe.ri.eq, fe.eq, 1e3, 'thu nhập thặng dư = FCFE');
+    const val = {
+      symbol: 'BBB', kind: 'bank', price: 20, priceVnd: 20000, fair: 25000, lo: 18000, hi: 31000, upside: 0.25, verdict: 'Rẻ',
+      methods: [{ id: 'pb', label: 'P/B so sánh', value: 18000, wUsed: 1 / 3, basis: '', note: '' },
+        { id: 'ri', label: 'P/B hợp lý theo ROE', value: 26000, wUsed: 1 / 3, basis: '', note: '' },
+        { id: 'fcfe', label: 'Thu nhập thặng dư', value: fe.value, wUsed: 1 / 3, basis: '', note: '' }],
+      ri: { roe: 0.18, pb: 2, bvps: 10000 }, fcfe: fe, paragraphs: ['x'], beta: 1, r: 0.11, rf: 0.04, mrp: 0.08, g: 0.04,
+    };
+    const h = TR.render(TR.analyze(up, { symbol: 'BBB', index: up, valuation: val }));
+    ['Định giá thu nhập thặng dư', 'Dự phóng thu nhập thặng dư', '(−) Chi phí vốn chủ', 'Thu nhập thặng dư năm 6', 'Vốn chủ sở hữu hiện tại',
+      'P/B hợp lý theo ROE'].forEach((k) => ok(h.indexOf(k) >= 0, 'thiếu ' + k));
+    ok(h.indexOf('FCFE ngân hàng') < 0, 'còn tên FCFE ngân hàng');
+    ok(!/undefined|NaN/.test(h), 'có undefined/NaN');
+  });
+
   test('Viết hoa sau dấu hai chấm, giữ nguyên giờ, link, email, thuộc tính', function () {
     const cap = TR._.capAfterColon;
     eq(cap('<b>Xác nhận:</b> đóng cửa trên 20'), '<b>Xác nhận:</b> Đóng cửa trên 20');
