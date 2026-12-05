@@ -144,19 +144,17 @@ VST.auth.guard().then(function (ctx) {
       savePrefs();
       renderValuation();
     });
-    $('pr-val-body').addEventListener('change', function (e) {
-      const k = e.target.dataset.dcf;
-      if (!k || !state.selected) return;
-      const raw = String(e.target.value).trim().replace(',', '.');
-      const o = dcfOverrides[state.selected] || (dcfOverrides[state.selected] = {});
-      if (raw === '' || !isFinite(Number(raw))) delete o[k];
-      else o[k] = Math.min(k === 'g' ? 0.5 : 0.8, Math.max(k === 'g' ? -0.3 : 0.001, Number(raw) / 100));
-      if (o.g == null && o.m == null) delete dcfOverrides[state.selected];
-      saveDcfOverrides();
-      renderValuation();
+    $('pr-val-body').addEventListener('input', function (e) {
+      const el = e.target.closest('[data-dk]');
+      if (el) el.classList.add('pr-dcf-dirty');
+    });
+    $('pr-val-body').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && e.target.closest('[data-dk]')) { e.preventDefault(); applyDcfInputs(); }
     });
     $('pr-val-body').addEventListener('click', function (e) {
-      if (!e.target.closest('[data-action="dcf-reset"]') || !state.selected) return;
+      if (!state.selected) return;
+      if (e.target.closest('[data-action="dcf-apply"]')) { applyDcfInputs(); return; }
+      if (!e.target.closest('[data-action="dcf-reset"]')) return;
       delete dcfOverrides[state.selected];
       saveDcfOverrides();
       renderValuation();
@@ -672,7 +670,12 @@ VST.auth.guard().then(function (ctx) {
   // ---------- Định giá cơ bản ----------
 
   const betaOf = {}; // mã → { info } (null = đã thử nhưng không tính được)
-  const DCF_KEY = 'vst.powerrank.dcf.v1'; // giả định DCF nhập tay theo mã: { mã: { g, m } } (số thập phân)
+  // Giả định dự phóng nhập tay theo mã (số thập phân): doanh nghiệp { yg, ym, ydep, ycap, ynwc: [5 năm], gL, tax, wacc, ke },
+  // ngân hàng { yroe, yga: [5 năm], gL, ke }; null = dùng số tự động. Bản cũ { g, m } vẫn đọc được.
+  const DCF_KEY = 'vst.powerrank.dcf.v1';
+  // Giới hạn ô nhập (số thập phân).
+  const DCF_LIM = { yg: [-0.5, 1], ym: [-0.5, 0.9], ydep: [0, 1], ycap: [0, 1], ynwc: [-1, 1], gL: [-0.02, 0.1], tax: [0, 0.5], wacc: [0.02, 0.4], ke: [0.02, 0.4],
+    yroe: [-0.2, 0.5], yga: [-0.3, 0.6] };
   const dcfOverrides = (function () { try { return JSON.parse(localStorage.getItem(DCF_KEY)) || {}; } catch (e) { return {}; } })();
   function saveDcfOverrides() { try { localStorage.setItem(DCF_KEY, JSON.stringify(dcfOverrides)); } catch (e) { /* bỏ qua */ } }
   let valToken = 0;
@@ -725,6 +728,8 @@ VST.auth.guard().then(function (ctx) {
       return '<tr><td>' + esc(m.label) + '<small class="dim">' + esc(m.note) + '</small></td><td class="num"><b>' + k(m.value) + '</b></td>' +
         '<td class="num dim">' + (m.value == null ? '–' : fmtNum(m.wUsed * 100, 0) + '%') + '</td><td class="pr-vbasis dim">' + esc(m.basis) + '</td></tr>';
     }).join('');
+    const dirty = {}; // ô đang sửa chưa bấm Cập nhật: giữ lại khi khung vẽ lại (vd. beta vừa tính xong)
+    $('pr-val-body').querySelectorAll('.pr-dcf-dirty').forEach((el) => { dirty[el.dataset.dk + ':' + (el.dataset.t || 0)] = el.value; });
     $('pr-val-body').innerHTML = head +
       '<div class="table-scroll"><table class="board pr-vtable"><thead><tr><th>Phương pháp</th><th class="num">Giá trị</th><th class="num">Tỷ trọng</th>' +
         '<th class="pr-vbasis">Cách tính</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
@@ -732,52 +737,91 @@ VST.auth.guard().then(function (ctx) {
       '<div class="pr-rbody">' + v.paragraphs.map((p) => '<p>' + esc(p) + '</p>').join('') + '</div>' +
       '<p class="form-hint">Beta ' + (pending ? 'đang tính…' : v.betaInfo ? fmtNum(v.beta, 2) + ' (gốc ' + fmtNum(v.betaInfo.raw, 2) + ', ' + v.betaInfo.n + ' phiên so với VN-Index)' : 'không tính được, tạm lấy 1') +
         ' · chi phí vốn chủ r = ' + fmtNum(v.r * 100, 1) + '%' + (v.r > v.rCapm ? ' (mức sàn; theo CAPM ' + fmtNum(v.rCapm * 100, 1) + '%)' : '') + '. Giá trị tính bằng nghìn đồng/cp.</p>';
+    Object.keys(dirty).forEach(function (key) {
+      const pr = key.split(':');
+      const el = $('pr-val-body').querySelector('[data-dk="' + pr[0] + '"]' + (pr[1] !== '0' ? '[data-t="' + pr[1] + '"]' : ':not([data-t])'));
+      if (el) { el.value = dirty[key]; el.classList.add('pr-dcf-dirty'); }
+    });
     $('pr-val-copy').textContent = 'Sao chép';
     box.hidden = false;
     if (pending) loadBeta(v.symbol);
   }
 
-  // Khối DCF: ô nhập tay tăng trưởng / biên EBIT, giả định, dự phóng 5 năm, độ nhạy WACC × g.
+  // Khối DCF: bảng giả định dự phóng (điền sẵn số tự động, bấm ô để sửa, "Cập nhật định giá" để tính lại),
+  // dòng kết quả từng năm, độ nhạy. Doanh nghiệp: FCFF + FCFE; ngân hàng: FCFE theo ROE / tăng trưởng tài sản.
   function dcfHtml(v) {
-    const d = v.dcf;
+    const bank = state.kind === 'bank';
+    const d = bank ? v.fcfe : v.dcf;
     if (!d) return '';
     const ov = dcfOverrides[v.symbol] || {};
+    const has = Object.keys(ov).length > 0;
     const pc = (x, n) => (x == null || !isFinite(x) ? '–' : fmtNum(x * 100, n == null ? 1 : n) + '%');
-    const inVal = (x) => (x == null ? '' : fmtNum(x * 100, 1).replace(/\./g, ''));
-    const excluded = /^ngành|^thiếu/.test(d.reason || '');
-    let h = '<details class="pr-vdcf"' + (d.value != null || ov.g != null || ov.m != null ? ' open' : '') + '><summary>DCF – FCFF' +
-      (d.value != null ? ': ' + fmtNum(d.value / 1000, 2) + ' nghìn đồng/cp' : ': không áp dụng') + '</summary>';
-    if (d.value == null) h += '<p class="form-hint">' + esc(d.reason || '') + (excluded ? '' : '. Nhập giả định bên dưới để tự tính DCF cho mã này.') + '</p>';
-    if (!excluded) {
-      h += '<div class="pr-vform pr-vdcf-form">' +
-        '<label class="form-field"><span>Tăng trưởng DT năm 1 (%)</span><input class="input" data-dcf="g" type="text" inputmode="decimal" autocomplete="off" value="' + inVal(ov.g) + '" placeholder="' +
-          (d.gHist != null ? 'lịch sử ' + inVal(d.gHist) : 'tự động') + '"></label>' +
-        '<label class="form-field"><span>Biên EBIT (%)</span><input class="input" data-dcf="m" type="text" inputmode="decimal" autocomplete="off" value="' + inVal(ov.m) + '" placeholder="' +
-          (d.mHist != null ? 'lịch sử ' + inVal(d.mHist) : 'tự động') + '"></label>' +
-        '<button type="button" class="btn btn-sm" data-action="dcf-reset"' + (ov.g == null && ov.m == null ? ' disabled' : '') + '>Dùng số lịch sử</button></div>';
-    }
-    if (d.value != null) {
-      const kv = [
-        ['Tăng trưởng doanh thu', pc(d.g1) + ' → ' + pc(d.gL) + (d.overridden.g ? ' (nhập tay)' : '')],
-        ['Biên EBIT', pc(d.m) + (d.overridden.m ? ' (nhập tay)' : '')],
-        ['Thuế suất', pc(d.tax)],
-        ['Đầu tư TSCĐ / Khấu hao', pc(d.capexPct) + ' / ' + pc(d.depPct) + ' DT'],
-        ['Vốn lưu động', pc(d.nwcPct) + ' DT'],
-        ['Chi phí nợ / Tỷ trọng nợ', pc(d.kd) + ' / ' + pc(d.wD, 0)],
-        ['WACC', pc(d.wacc) + (d.wacc > d.waccRaw ? ' (mức sàn)' : '')],
-        ['Giá trị cuối kỳ / EV', pc(d.tvShare, 0)],
-      ];
-      if (v.fcfe) kv.push(['DCF – FCFE (r ' + pc(v.fcfe.ke) + ')', v.fcfe.value != null ? fmtNum(v.fcfe.value / 1000, 2) + ' nghìn đ/cp' : 'không áp dụng']);
-      h += '<div class="pr-vdcf-grid"><table class="board pr-vkv"><tbody>' + kv.map((x) => '<tr><td>' + x[0] + '</td><td class="num">' + x[1] + '</td></tr>').join('') + '</tbody></table>' +
-        '<table class="board pr-vkv"><thead><tr><th>Năm</th><th class="num">DT (tỷ)</th><th class="num">EBIT</th><th class="num">FCFF</th></tr></thead><tbody>' +
-        d.proj.map((x) => '<tr><td>+' + x.t + '</td><td class="num">' + fmtNum(x.rev / 1e9, 0) + '</td><td class="num">' + fmtNum(x.ebit / 1e9, 0) + '</td><td class="num">' + fmtNum(x.fcff / 1e9, 0) + '</td></tr>').join('') +
-        '</tbody></table></div>' +
-        '<table class="board pr-vkv pr-vsens"><thead><tr><th>WACC ↓ · g →</th>' + d.sens.gs.map((g) => '<th class="num">' + pc(g) + '</th>').join('') + '</tr></thead><tbody>' +
-        d.sens.waccs.map((w, i) => '<tr><td>' + pc(w) + '</td>' + d.sens.grid[i].map((x, j) => '<td class="num' + (i === (d.sens.waccs.length >> 1) && j === (d.sens.gs.length >> 1) ? ' pr-vsens-base' : '') + '">' +
-          (x == null ? '–' : fmtNum(x / 1000, 1)) + '</td>').join('') + '</tr>').join('') + '</tbody></table>' +
-        '<p class="form-hint">Độ nhạy: giá trị DCF (nghìn đồng/cp) khi WACC và tăng trưởng dài hạn lệch ±1%. Giả định suy từ số liệu lịch sử, không phải dự phóng của chuyên viên.</p>';
+    const inVal = (x) => (x == null || !isFinite(x) ? '' : fmtNum(x * 100, 1).replace(/\./g, ''));
+    const bn = (x) => (x == null || !isFinite(x) ? '–' : fmtNum(x / 1e9, 0));
+    const kv = (x) => (x == null ? 'không áp dụng' : fmtNum(x / 1000, 2) + ' nghìn đ/cp');
+    const fe = v.fcfe;
+    const sum = bank ? 'DCF – FCFE: ' + kv(d.value) :
+      'DCF – FCFF: ' + kv(d.value) + (fe && !fe.bank ? ' · FCFE: ' + kv(fe.value) : '');
+    let h = '<details class="pr-vdcf"' + (d.value != null || has || (fe && fe.value != null) ? ' open' : '') + '><summary>' + esc(sum) + '</summary>';
+    const ins = d.inputs;
+    if (!ins) return h + '<p class="form-hint">' + esc(d.reason || 'không áp dụng') + '.</p></details>';
+    if (d.value == null) h += '<p class="form-hint">' + esc(d.reason || '') + (d.gated ? '. Sửa giả định trong bảng rồi bấm "Cập nhật định giá" để tự tính cho mã này.' : '.') + '</p>';
+    // Tên năm: 2026F… nếu năm gốc là năm tài chính đủ 12 tháng, không thì "Năm 1".
+    const fy = bank ? (/^\d{4}$/.test(String(d.base)) ? Number(d.base) : 0) : (!d.baseEnd || d.baseEnd.q === 4 ? Math.floor(d.baseYear || 0) : 0);
+    const yl = (t) => (fy ? (fy + t) + 'F' : 'Năm ' + t);
+    const L = VST.valuation.INPUT_LABELS;
+    const cell = (key, t, used, auto, edited) => '<input class="input pr-dcf-in' + (edited ? ' pr-dcf-ed' : '') + '" data-dk="' + key + '"' + (t ? ' data-t="' + t + '"' : '') +
+      ' data-auto="' + (auto == null || !isFinite(auto) ? '' : auto) + '" type="text" inputmode="decimal" autocomplete="off" aria-label="' + esc(L[key] + (t ? ' ' + yl(t) : '')) + '"' +
+      ' value="' + inVal(used) + '" placeholder="' + inVal(auto) + '"' + (edited ? ' title="Số tự động: ' + pc(auto) + '"' : '') + '>';
+    const hist = { yg: bank ? 'tăng trưởng tài sản/năm' : 'tăng trưởng/năm', yroe: 'bình quân', yga: 'tăng trưởng/năm', ynwc: 'năm gốc' };
+    const proj = d.proj || [];
+    const out = (label, f, cls) => '<tr class="pr-dcf-out' + (cls ? ' ' + cls : '') + '"><td>' + label + '</td><td class="num dim">tỷ đ</td>' + proj.map((y, i) => '<td class="num">' + f(y, i) + '</td>').join('') + '</tr>';
+    h += '<div class="table-scroll"><table class="board pr-dcf-tbl"><thead><tr><th>Giả định (%)</th><th class="num">Lịch sử</th>' +
+      ins.years.map((t) => '<th class="num">' + yl(t) + '</th>').join('') + '</tr></thead><tbody>' +
+      ins.rows.map((r) => '<tr><td>' + esc(L[r.key]) + '</td><td class="num dim" title="' + esc(hist[r.key] || 'bình quân lịch sử') + '">' + pc(r.hist) + '</td>' +
+        r.used.map((x, i) => '<td>' + cell(r.key, i + 1, x, r.auto[i], r.edited[i]) + '</td>').join('') + '</tr>').join('') +
+      (bank ? out('Lợi nhuận sau thuế', (y) => bn(y.ni)) + out('<b>FCFE</b>', (y) => '<b>' + bn(y.fcfe) + '</b>') :
+        out('Doanh thu', (y) => bn(y.rev)) + out('EBIT', (y) => bn(y.ebit)) + out('<b>FCFF</b>', (y) => '<b>' + bn(y.fcff) + '</b>') +
+        (fe && fe.proj && !fe.bank ? out('<b>FCFE</b>', (y, i) => '<b>' + bn(fe.proj[i].fcfe) + '</b>') : '')) +
+      '</tbody></table></div>';
+    const sHint = { gL: 'tự động = g chung', tax: 'bình quân lịch sử', wacc: 'theo cơ cấu vốn', ke: 'theo CAPM' };
+    h += '<div class="pr-vform pr-dcf-scal">' + ins.scalars.map((x) => '<label class="form-field"><span>' + esc(L[x.key]) + ' (%)</span>' +
+      cell(x.key, 0, x.used, x.auto, x.edited) + '<small class="dim">' + (x.edited ? 'tự động ' + pc(x.auto) : sHint[x.key] || '') + '</small></label>').join('') + '</div>' +
+      '<div class="pr-dcf-act"><button type="button" class="btn btn-primary" data-action="dcf-apply">Cập nhật định giá</button>' +
+      '<button type="button" class="btn" data-action="dcf-reset"' + (has ? '' : ' disabled') + '>Dùng số tự động</button></div>' +
+      '<p class="form-hint">Bảng điền sẵn số tự động (suy từ lịch sử). Bấm vào ô để sửa, ô <span class="pr-dcf-key">tô vàng</span> là số nhập tay; xóa trắng ô để quay về số tự động. ' +
+      'Giả định lưu trên trình duyệt này theo từng mã và dùng cho báo cáo PDF (đánh dấu *).' + (bank ? '' : ' Vốn lưu động tính theo % doanh thu của từng năm; năm dài hạn giữ tỷ lệ năm cuối, đầu tư TSCĐ không thấp hơn khấu hao.') + '</p>';
+    if (d.value != null && d.sens) {
+      const rowsV = bank ? d.sens.kes : d.sens.waccs;
+      h += '<div class="table-scroll"><table class="board pr-vkv pr-vsens"><thead><tr><th>' + (bank ? 'r' : 'WACC') + ' ↓ · g →</th>' + d.sens.gs.map((g) => '<th class="num">' + pc(g) + '</th>').join('') + '</tr></thead><tbody>' +
+        rowsV.map((w, i) => '<tr><td>' + pc(w) + '</td>' + d.sens.grid[i].map((x, j) => '<td class="num' + (i === (rowsV.length >> 1) && j === (d.sens.gs.length >> 1) ? ' pr-vsens-base' : '') + '">' +
+          (x == null ? '–' : fmtNum(x / 1000, 1)) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>' +
+        '<p class="form-hint">Độ nhạy: giá trị ' + (bank ? 'FCFE' : 'FCFF') + ' (nghìn đồng/cp) khi ' + (bank ? 'chi phí vốn chủ' : 'WACC') + ' và tăng trưởng dài hạn lệch ±1%' +
+        (bank ? '' : '; WACC ' + pc(d.wacc) + ', chi phí nợ ' + pc(d.kd) + ', tỷ trọng nợ ' + pc(d.wD, 0) + ', giá trị cuối kỳ chiếm ' + pc(d.tvShare, 0) + ' EV') + '.</p>';
     }
     return h + '</details>';
+  }
+
+  // Đọc bảng giả định → lưu số khác số tự động làm giả định nhập tay → tính lại định giá.
+  function applyDcfInputs() {
+    const sym = state.selected;
+    if (!sym) return;
+    const o = {};
+    $('pr-val-body').querySelectorAll('[data-dk]').forEach(function (el) {
+      const k = el.dataset.dk, t = Number(el.dataset.t || 0);
+      const raw = String(el.value).trim().replace(/\s/g, '').replace(',', '.');
+      let x = raw === '' || !isFinite(Number(raw)) ? null : Number(raw) / 100;
+      const auto = el.dataset.auto === '' ? null : Number(el.dataset.auto);
+      if (x != null && auto != null && Math.abs(x - Math.round(auto * 1000) / 1000) < 5e-7) x = null; // trùng số tự động (đã làm tròn) → không ghi đè
+      if (x != null && DCF_LIM[k]) x = Math.min(DCF_LIM[k][1], Math.max(DCF_LIM[k][0], x));
+      if (t) {
+        if (x == null) return;
+        (o[k] || (o[k] = [null, null, null, null, null]))[t - 1] = x;
+      } else if (x != null) o[k] = x;
+    });
+    if (Object.keys(o).length) dcfOverrides[sym] = o; else delete dcfOverrides[sym];
+    saveDcfOverrides();
+    renderValuation();
   }
 
   async function loadBeta(sym) {

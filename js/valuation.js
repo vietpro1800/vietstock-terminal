@@ -51,6 +51,12 @@ window.VST = window.VST || {};
     return b.length ? b.reduce((s, x) => s + x, 0) / b.length : null;
   }
   function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
+  // Số nhập tay hợp lệ (null/'' → null).
+  function num1(x) { return x != null && x !== '' && isFinite(x) ? Number(x) : null; }
+  // Có giả định nhập tay nào không (số đơn hoặc mảng theo năm).
+  function isManual(ov) {
+    return Object.keys(ov || {}).some((k) => (Array.isArray(ov[k]) ? ov[k].some((x) => num1(x) != null) : num1(ov[k]) != null));
+  }
 
   // Beta theo lợi suất ngày, ghép theo thời gian. bars/index: [{ time, close }]. Trả về { raw, adj, n } hoặc null.
   function beta(bars, index, opts) {
@@ -200,18 +206,19 @@ window.VST = window.VST || {};
     const fcfH = yrs.map((y) => (g(y, 'cfo') != null && g(y, 'capex') != null ? g(y, 'cfo') - Math.abs(g(y, 'capex')) : null)).filter((x) => x != null);
     const negYears = fcfH.filter((x) => x < 0).length;
     const ov = ctx.overrides || {};
-    const manual = ov.g != null || ov.m != null; // người dùng tự nhập giả định → không chặn theo dòng tiền lịch sử
-    if (!manual && fcfH.length >= 3 && negYears >= D.maxNegFcf) return no('dòng tiền tự do âm ' + negYears + '/' + fcfH.length + ' năm (đang đầu tư lớn hoặc dòng tiền yếu)');
+    const manual = isManual(ov); // người dùng tự nhập giả định → không chặn theo dòng tiền lịch sử
+    const gate = fcfH.length >= 3 && negYears >= D.maxNegFcf ? 'dòng tiền tự do âm ' + negYears + '/' + fcfH.length + ' năm (đang đầu tư lớn hoặc dòng tiền yếu)' : null;
     const ratio = (num, den) => mean(per.map((p) => { const a = num(p), b = den(p); return a != null && b > 0 ? a / b : null; }));
     const first = yrs.find((y) => g(y, 'rev') > 0);
     const n = first ? yearsBetween(P, Number(first), B) : 0;
     const gHist = first && n >= 2 ? Math.pow(rev0 / g(first, 'rev'), 1 / n) - 1 : null;
-    const g1 = ov.g != null ? ov.g : clamp(gHist == null ? 0 : gHist, D.gMin, D.gMax);
+    const g1a = clamp(gHist == null ? 0 : gHist, D.gMin, D.gMax);
+    const g1 = num1(ov.g) != null ? ov.g : g1a;
     const mHist = ratio((p) => g(p, 'ebit'), (p) => g(p, 'rev'));
-    const m = ov.m != null ? ov.m : mHist;
-    if (m == null || !(m > 0)) return no('biên EBIT âm');
+    const m = num1(ov.m) != null ? ov.m : mHist;
     const taxH = ratio((p) => (g(p, 'tax') == null ? null : Math.max(0, -g(p, 'tax'))), (p) => g(p, 'pbt'));
-    const tax = clamp(taxH == null ? D.taxDefault : taxH, 0, D.taxMax);
+    const taxA = clamp(taxH == null ? D.taxDefault : taxH, 0, D.taxMax);
+    const tax = num1(ov.tax) != null ? clamp(ov.tax, 0, 0.5) : taxA;
     const capexPct = ratio((p) => (g(p, 'capex') == null ? null : Math.abs(g(p, 'capex'))), (p) => g(p, 'rev')) || 0;
     const depPct = ratio((p) => (g(p, 'dep') == null ? null : Math.abs(g(p, 'dep'))), (p) => g(p, 'rev')) || 0;
     const ca = g(B, 'ca'), cl = g(B, 'cl');
@@ -223,33 +230,44 @@ window.VST = window.VST || {};
     const E = ctx.cap > 0 ? ctx.cap : null;
     if (!E) return no('chưa có giá');
     const wD = bl.debt / (bl.debt + E);
-    const waccRaw = (1 - wD) * ctx.r + wD * kd * (1 - tax);
-    const gL = ctx.gL;
-    const wacc = Math.max(waccRaw, gL + D.minSpread);
+    const gLa = ctx.gL;
+    const gL = num1(ov.gL) != null ? ov.gL : gLa;
+    const waccOf = (tx) => (1 - wD) * ctx.r + wD * kd * (1 - tx);
+    const waccRaw = waccOf(tax);
+    const waccA = Math.max(waccOf(taxA), gLa + D.minSpread);
+    const wacc = num1(ov.wacc) != null ? Math.max(ov.wacc, gL + D.minSpread / 2) : Math.max(waccRaw, gL + D.minSpread);
+    const keA = Math.max(ctx.r, gLa + D.minSpread);
+    const ke = num1(ov.ke) != null ? Math.max(ov.ke, gL + D.minSpread / 2) : Math.max(ctx.r, gL + D.minSpread);
     // Tỷ lệ LNST thuộc cổ đông công ty mẹ (cho FCFE).
     const niB = g(B, 'ni'), niPB = niPar(P, B);
     const ps = niB > 0 && niPB != null ? clamp(niPB / niB, 0, 1) : 1;
+    // Giả định từng năm: số nhập tay (overrides.yg / ym / ydep / ycap / ynwc, phần tử t − 1) thay số tự động.
+    const at = (k, t) => num1(Array.isArray(ov[k]) ? ov[k][t - 1] : null);
+    const pick = (k, t, auto) => { const x = at(k, t); return x != null ? x : auto; };
+    const prm = (t) => ({ m: pick('ym', t, m), dep: pick('ydep', t, depPct), cap: pick('ycap', t, capexPct), nwc: pick('ynwc', t, nwcPct) });
     // Một năm dự phóng: EBIT, thuế, khấu hao, đầu tư TSCĐ, tăng vốn lưu động → FCFF; lãi vay, LNST mẹ, vay ròng → FCFE.
-    // Nợ vay tăng cùng tỷ lệ với doanh thu. term = năm sau năm 5 (giá trị cuối kỳ): đầu tư TSCĐ ≥ khấu hao.
-    const year = function (r1, rev, debtPrev, term) {
-      const ebit = m * r1, tx = ebit * tax, dep = depPct * r1, dNwc = nwcPct * (r1 - rev);
-      const cap = term ? Math.max(capexPct, depPct) * r1 : capexPct * r1;
+    // Vốn lưu động = tỷ lệ × doanh thu (ΔVLĐ = VLĐ năm này − VLĐ năm trước); nợ vay tăng cùng tỷ lệ với doanh thu.
+    // term = năm sau năm 5 (giá trị cuối kỳ): giữ tỷ lệ năm 5, đầu tư TSCĐ ≥ khấu hao.
+    const year = function (r1, rev, debtPrev, nwcPrev, q, term) {
+      const ebit = q.m * r1, tx = ebit * tax, dep = q.dep * r1, nwc1 = q.nwc * r1, dNwc = nwc1 - nwcPrev;
+      const cap = term ? Math.max(q.cap, q.dep) * r1 : q.cap * r1;
       const debt = rev > 0 ? debtPrev * r1 / rev : debtPrev, netB = debt - debtPrev;
       const intr = kd * debtPrev, niP = (ebit - intr) * (1 - tax) * ps;
-      return { rev: r1, ebit: ebit, tax: tx, dep: dep, capex: cap, dNwc: dNwc, fcff: ebit - tx + dep - cap - dNwc,
-        debt: debt, netB: netB, int: intr, niP: niP, fcfe: niP + dep - dNwc - cap + netB };
+      return { rev: r1, ebit: ebit, tax: tx, dep: dep, capex: cap, dNwc: dNwc, nwc: nwc1, fcff: ebit - tx + dep - cap - dNwc,
+        debt: debt, netB: netB, int: intr, niP: niP, fcfe: niP + dep - dNwc - cap + netB, m: q.m, depPct: q.dep, capPct: q.cap, nwcPct: q.nwc };
     };
+    const gAt = (t, gT) => pick('yg', t, g1 + (gT - g1) * (t - 1) / 4);
     // Đường dự phóng 5 năm + năm cuối với tăng trưởng dài hạn gT.
     const path = function (gT) {
-      let rev = rev0, debt = bl.debt;
+      let rev = rev0, debt = bl.debt, nw = nwcPct * rev0;
       const rows = [];
       for (let t = 1; t <= 5; t++) {
-        const gt = g1 + (gT - g1) * (t - 1) / 4;
-        const y1 = Object.assign({ t: t, g: gt }, year(rev * (1 + gt), rev, debt, false));
+        const gt = gAt(t, gT);
+        const y1 = Object.assign({ t: t, g: gt }, year(rev * (1 + gt), rev, debt, nw, prm(t), false));
         rows.push(y1);
-        rev = y1.rev; debt = y1.debt;
+        rev = y1.rev; debt = y1.debt; nw = y1.nwc;
       }
-      return { rows: rows, last: year(rev * (1 + gT), rev, debt, true) };
+      return { rows: rows, last: year(rev * (1 + gT), rev, debt, nw, prm(5), true) };
     };
     const run = function (W, gT) {
       const pt = path(gT);
@@ -284,37 +302,74 @@ window.VST = window.VST || {};
     const waccs = [-2, -1, 0, 1, 2].map((k) => wacc + k * st), gs = [-2, -1, 0, 1, 2].map((k) => gL + k * st);
     const grid = waccs.map((W) => gs.map((gg) => (W - gg >= D.minSpread / 2 ? run(W, gg).value : null)));
     // FCFE: chiết khấu bằng chi phí vốn chủ (không thấp hơn g + minSpread).
-    const ke = Math.max(ctx.r, gL + D.minSpread);
     const bE = runE(ke, gL);
     const kes = [-2, -1, 0, 1, 2].map((k) => ke + k * st);
     const gridE = kes.map((K) => gs.map((gg) => (K - gg >= D.minSpread / 2 ? runE(K, gg).value : null)));
+    // Chặn mềm: dòng tiền tự do âm nhiều năm / biên EBIT âm mà chưa nhập tay → vẫn trả giả định tự động để người dùng sửa.
+    const soft = manual ? null : gate || (m == null || !(m > 0) ? 'biên EBIT âm' : null);
+    if (soft) { base.value = null; bE.value = null; }
     const fcfe = {
       value: bE.value, ke: ke, gL: gL, ps: ps, sumPv: bE.sumPv, tv: bE.tv, pvTv: bE.pvTv, cash: bl.cash, eq: bE.eq, shares: ctx.shares,
       tvShare: bE.eq - bl.cash > 0 ? bE.pvTv / (bE.eq - bl.cash) : null, proj: bE.rows, last: bE.last,
-      reason: bE.value != null ? null : bE.last.fcfe <= 0 ? 'FCFE năm cuối âm (lãi vay / đầu tư lớn hơn lợi nhuận)' : 'giá trị vốn chủ âm',
-      sens: { kes: kes, gs: gs, grid: gridE },
+      reason: bE.value != null ? null : soft || (bE.last.fcfe <= 0 ? 'FCFE năm cuối âm (lãi vay / đầu tư lớn hơn lợi nhuận)' : 'giá trị vốn chủ âm'),
+      sens: { kes: kes, gs: gs, grid: soft ? gridE.map((r) => r.map(() => null)) : gridE },
     };
     return {
       fcfe: fcfe, last: base.last,
-      value: base.value, reason: base.value == null ? 'giá trị vốn chủ âm (nợ vay lớn hơn giá trị doanh nghiệp)' : null,
+      value: base.value, reason: base.value == null ? soft || 'giá trị vốn chủ âm (nợ vay lớn hơn giá trị doanh nghiệp)' : null, gated: !!soft,
       g1: g1, gHist: gHist, m: m, mHist: mHist, tax: tax, capexPct: capexPct, depPct: depPct, nwcPct: nwcPct,
       kd: kd, wD: wD, wacc: wacc, waccRaw: waccRaw, gL: gL, ev: base.ev, tvShare: base.ev > 0 ? base.pvTv / base.ev : null,
-      ke: ctx.r, cap: E, rev0: rev0, sumPv: base.sumPv, tv: base.tv, pvTv: base.pvTv, eq: base.eq, shares: ctx.shares,
+      ke: num1(ov.ke) != null ? ke : ctx.r, cap: E, rev0: rev0, sumPv: base.sumPv, tv: base.tv, pvTv: base.pvTv, eq: base.eq, shares: ctx.shares,
       baseYear: B === 'L' && P.ttmEnd ? P.ttmEnd.y + (P.ttmEnd.q === 4 ? 0 : P.ttmEnd.q / 4) : Number(B), baseEnd: B === 'L' ? P.ttmEnd : null,
       debt: bl.debt, cash: bl.cash, mi: bl.mi, proj: base.rows, base: B, negYears: negYears, fcfYears: fcfH.length,
-      overridden: { g: ov.g != null, m: ov.m != null }, sens: { waccs: waccs, gs: gs, grid: grid },
+      overridden: { g: num1(ov.g) != null, m: num1(ov.m) != null }, sens: { waccs: waccs, gs: gs, grid: soft ? grid.map((r) => r.map(() => null)) : grid },
+      inputs: corpInputs(), manual: manual, edits: editList(),
     };
+    // Bảng giả định cho khung sửa tay: số đang dùng, số tự động, số lịch sử, ô đã nhập tay.
+    function corpInputs() {
+      const autoG = [1, 2, 3, 4, 5].map((t) => g1a + (gLa - g1a) * (t - 1) / 4);
+      const rows = base.rows;
+      const row = (k, used, auto, hist) => ({ key: k, used: used, auto: auto, hist: hist,
+        edited: used.map((x, i) => at(k, i + 1) != null || (k === 'yg' && i === 0 && num1(ov.g) != null) || (k === 'ym' && num1(ov.m) != null)) });
+      return {
+        years: rows.map((y) => y.t),
+        rows: [
+          row('yg', rows.map((y) => y.g), autoG, gHist),
+          row('ym', rows.map((y) => y.m), autoG.map(() => mHist), mHist),
+          row('ydep', rows.map((y) => y.depPct), autoG.map(() => depPct), depPct),
+          row('ycap', rows.map((y) => y.capPct), autoG.map(() => capexPct), capexPct),
+          row('ynwc', rows.map((y) => y.nwcPct), autoG.map(() => nwcPct), nwcPct),
+        ],
+        scalars: [
+          { key: 'gL', used: gL, auto: gLa, edited: num1(ov.gL) != null },
+          { key: 'tax', used: tax, auto: taxA, hist: taxH, edited: num1(ov.tax) != null },
+          { key: 'wacc', used: wacc, auto: waccA, edited: num1(ov.wacc) != null },
+          { key: 'ke', used: ke, auto: keA, edited: num1(ov.ke) != null },
+        ],
+      };
+    }
+    function editList() {
+      const ins = corpInputs();
+      return ins.rows.concat(ins.scalars.map((x) => ({ key: x.key, edited: [x.edited] })))
+        .filter((r) => r.edited.some(Boolean)).map((r) => ({ key: r.key, years: r.edited.length > 1 ? r.edited.map((e, i) => (e ? i + 1 : 0)).filter(Boolean) : null }));
+    }
   }
 
-  // FCFE ngân hàng: LNST − phần VCSH giữ lại để tài sản tăng trưởng. ctx: { r, gL, shares, roe }.
+  // FCFE ngân hàng: LNST − phần VCSH giữ lại để tài sản tăng trưởng. ctx: { r, gL, shares, roe, overrides }.
+  // overrides: yroe / yga (mảng 5 năm: ROE, tăng trưởng tài sản), gL, ke — số nhập tay thay số tự động.
   function bankFcfe(P, Y, ctx, cfg) {
     const D = cfg.dcf;
     if (!P) return { value: null, reason: 'thiếu số liệu' };
+    const ov = ctx.overrides || {};
+    const at = (k, t) => num1(Array.isArray(ov[k]) ? ov[k][t - 1] : null);
     const B = basePeriod(P, Y, 'ni');
-    const E0 = eqPar(P, B), roe = ctx.roe, gL = ctx.gL;
+    const gLa = ctx.gL, gL = num1(ov.gL) != null ? ov.gL : gLa;
+    const E0 = eqPar(P, B), roeA = ctx.roe;
+    const roeAt = (t) => { const x = at('yroe', t); return x != null ? x : roeA; };
+    const roe = roeAt(5);
     if (!(E0 > 0)) return { value: null, reason: 'thiếu vốn chủ sở hữu' };
-    if (roe == null || !(roe > gL)) return { value: null, reason: 'ROE bình quân không vượt tăng trưởng dài hạn' };
     if (!(ctx.shares > 0)) return { value: null, reason: 'thiếu số cổ phiếu' };
+    if ([1, 2, 3, 4, 5].some((t) => roeAt(t) == null)) return { value: null, reason: 'thiếu ROE bình quân' };
     // Tăng trưởng tổng tài sản lịch sử (thiếu thì dùng VCSH), chặn [0, gMax] và không vượt ROE (không phát hành thêm).
     let first = null, key = 'ta';
     for (let y = Y - 4; y < Y; y++) if (P.get(String(y), 'ta') > 0) { first = y; break; }
@@ -322,16 +377,19 @@ window.VST = window.VST || {};
     const nY = first != null ? yearsBetween(P, first, B) : 0;
     const last = P.get(B, key) != null ? P.get(B, key) : P.get(String(Y), key);
     const gHist = first != null && nY >= 2 && last > 0 ? Math.pow(last / P.get(String(first), key), 1 / nY) - 1 : null;
-    const g1 = Math.min(clamp(gHist == null ? gL : gHist, 0, D.gMax), roe);
-    const ke = Math.max(ctx.r, gL + D.minSpread);
+    const g1a = roeA == null ? 0 : Math.min(clamp(gHist == null ? gLa : gHist, 0, D.gMax), roeA);
+    const g1 = roe == null ? g1a : Math.min(clamp(gHist == null ? gL : gHist, 0, D.gMax), roeA == null ? roe : roeA);
+    const keA = Math.max(ctx.r, gLa + D.minSpread);
+    const ke = num1(ov.ke) != null ? Math.max(ov.ke, gL + D.minSpread / 2) : Math.max(ctx.r, gL + D.minSpread);
+    const gAt = (t, gT) => { const x = at('yga', t); return x != null ? x : g1 + (gT - g1) * (t - 1) / 4; };
     const run = function (K, gT) {
       let E = E0, pv = 0;
       const rows = [];
       for (let t = 1; t <= 5; t++) {
-        const gt = g1 + (gT - g1) * (t - 1) / 4;
-        const ni = roe * E, E1 = E * (1 + gt), f = ni - (E1 - E), df = 1 / Math.pow(1 + K, t);
+        const gt = gAt(t, gT), rt = roeAt(t);
+        const ni = rt * E, E1 = E * (1 + gt), f = ni - (E1 - E), df = 1 / Math.pow(1 + K, t);
         pv += f * df;
-        rows.push({ t: t, g: gt, eq0: E, ni: ni, dEq: E1 - E, fcfe: f, df: df, pv: f * df });
+        rows.push({ t: t, g: gt, roe: rt, eq0: E, ni: ni, dEq: E1 - E, fcfe: f, df: df, pv: f * df });
         E = E1;
       }
       const f6 = roe * E - E * gT, tv = f6 / (K - gT), pvTv = tv / Math.pow(1 + K, 5);
@@ -341,11 +399,30 @@ window.VST = window.VST || {};
     const b = run(ke, gL);
     const st = D.sensStep || 0.005;
     const kes = [-2, -1, 0, 1, 2].map((k) => ke + k * st), gs = [-2, -1, 0, 1, 2].map((k) => gL + k * st);
-    const grid = kes.map((K) => gs.map((gg) => (K - gg >= D.minSpread / 2 && roe > gg ? run(K, gg).value : null)));
+    const ok = roe > gL;
+    const grid = kes.map((K) => gs.map((gg) => (ok && K - gg >= D.minSpread / 2 && roe > gg ? run(K, gg).value : null)));
+    if (!ok) b.value = null;
+    const manual = isManual(ov);
+    const ed = (k) => [1, 2, 3, 4, 5].map((t) => at(k, t) != null);
+    const inputs = {
+      years: b.rows.map((y) => y.t),
+      rows: [
+        { key: 'yroe', used: b.rows.map((y) => y.roe), auto: b.rows.map(() => roeA), hist: roeA, edited: ed('yroe') },
+        { key: 'yga', used: b.rows.map((y) => y.g), auto: [1, 2, 3, 4, 5].map((t) => g1a + (gLa - g1a) * (t - 1) / 4), hist: gHist, edited: ed('yga') },
+      ],
+      scalars: [
+        { key: 'gL', used: gL, auto: gLa, edited: num1(ov.gL) != null },
+        { key: 'ke', used: ke, auto: keA, edited: num1(ov.ke) != null },
+      ],
+    };
+    const edits = inputs.rows.concat(inputs.scalars.map((x) => ({ key: x.key, edited: [x.edited] })))
+      .filter((r) => r.edited.some(Boolean)).map((r) => ({ key: r.key, years: r.edited.length > 1 ? r.edited.map((e, i) => (e ? i + 1 : 0)).filter(Boolean) : null }));
     return {
-      value: b.value, reason: b.value == null ? 'giá trị vốn chủ âm' : null, bank: true, ke: ke, gL: gL, roe: roe, g1: g1, gHist: gHist, gKey: key,
+      value: b.value, reason: b.value != null ? null : !ok ? 'ROE ' + (manual ? 'năm 5' : 'bình quân') + ' không vượt tăng trưởng dài hạn' : 'giá trị vốn chủ âm',
+      bank: true, ke: ke, gL: gL, roe: roe, g1: g1, gHist: gHist, gKey: key,
       e0: E0, proj: b.rows, sumPv: b.sumPv, tv: b.tv, pvTv: b.pvTv, eq: b.eq, f6: b.f6, shares: ctx.shares,
       tvShare: b.eq > 0 ? b.pvTv / b.eq : null, base: B, sens: { kes: kes, gs: gs, grid: grid },
+      inputs: inputs, manual: manual, edits: edits,
     };
   }
 
@@ -591,10 +668,13 @@ window.VST = window.VST || {};
     if (kind === 'corp') {
       dc = dcf(P, Y, { r: r, gL: gL, cap: row.cap, shares: shares, sector: row.sector, overrides: input.overrides }, cfg);
       add('dcf', 'DCF – FCFF', dc.value,
-        dc.value != null ? 'FCFF 5 năm, WACC ' + fmtN(dc.wacc * 100, 1) + '%, tăng trưởng doanh thu ' + fmtN(dc.g1 * 100, 1) + '% giảm dần về ' +
-          fmtN(gL * 100, 1) + '%, biên EBIT ' + fmtN(dc.m * 100, 1) + '%' : 'Không áp dụng: ' + dc.reason,
+        dc.value == null ? 'Không áp dụng: ' + dc.reason : dc.manual ?
+          'FCFF 5 năm theo giả định nhập tay, WACC ' + fmtN(dc.wacc * 100, 1) + '%, tăng trưởng doanh thu ' + fmtN(dc.proj[0].g * 100, 1) + '% năm 1 → ' +
+            fmtN(dc.proj[4].g * 100, 1) + '% năm 5 (dài hạn ' + fmtN(dc.gL * 100, 1) + '%), biên EBIT năm 1 ' + fmtN(dc.proj[0].m * 100, 1) + '%' :
+          'FCFF 5 năm, WACC ' + fmtN(dc.wacc * 100, 1) + '%, tăng trưởng doanh thu ' + fmtN(dc.g1 * 100, 1) + '% giảm dần về ' +
+          fmtN(gL * 100, 1) + '%, biên EBIT ' + fmtN(dc.m * 100, 1) + '%',
         dc.value != null ? 'giá trị cuối kỳ chiếm ' + fmtN(dc.tvShare * 100, 0) + '% giá trị doanh nghiệp' +
-          (dc.overridden.g || dc.overridden.m ? '; có giả định nhập tay' : '') : '');
+          (dc.manual ? '; có giả định nhập tay' : '') : '');
     }
     let fe = null;
     if (kind === 'corp') {
@@ -602,13 +682,13 @@ window.VST = window.VST || {};
       add('fcfe', 'DCF – FCFE', fe.value,
         fe.value != null ? 'FCFE 5 năm (LNST mẹ + khấu hao − VLĐ − đầu tư + vay ròng), chiết khấu ' + fmtN(fe.ke * 100, 1) + '%, cộng tiền & ĐTNH' :
           'Không áp dụng: ' + fe.reason,
-        fe.value != null && fe.tvShare != null ? 'giá trị cuối kỳ chiếm ' + fmtN(fe.tvShare * 100, 0) + '% giá trị dòng tiền' : '');
+        fe.value != null && fe.tvShare != null ? 'giá trị cuối kỳ chiếm ' + fmtN(fe.tvShare * 100, 0) + '% giá trị dòng tiền' + (fe.manual || (dc && dc.manual) ? '; có giả định nhập tay' : '') : '');
     } else if (shares > 0) {
-      fe = bankFcfe(P, Y, { r: r, gL: gL, shares: shares, roe: hist.roe }, cfg);
+      fe = bankFcfe(P, Y, { r: r, gL: gL, shares: shares, roe: hist.roe, overrides: input.overrides }, cfg);
       add('fcfe', 'DCF – FCFE', fe.value,
-        fe.value != null ? 'FCFE = LNST − VCSH giữ lại; ROE ' + fmtN(fe.roe * 100, 1) + '%, tài sản tăng ' + fmtN(fe.g1 * 100, 1) + '% giảm dần về ' +
+        fe.value != null ? 'FCFE = LNST − VCSH giữ lại; ROE ' + (fe.manual ? 'năm 5 ' : '') + fmtN(fe.roe * 100, 1) + '%, tài sản tăng ' + fmtN(fe.g1 * 100, 1) + '% giảm dần về ' +
           fmtN(gL * 100, 1) + '%, chiết khấu ' + fmtN(fe.ke * 100, 1) + '%' : 'Không áp dụng: ' + fe.reason,
-        fe.value != null && fe.tvShare != null ? 'giá trị cuối kỳ chiếm ' + fmtN(fe.tvShare * 100, 0) + '%' : '');
+        fe.value != null && fe.tvShare != null ? 'giá trị cuối kỳ chiếm ' + fmtN(fe.tvShare * 100, 0) + '%' + (fe.manual ? '; có giả định nhập tay' : '') : '');
     }
     let dd = null;
     if (shares > 0) {
@@ -670,12 +750,15 @@ window.VST = window.VST || {};
     if (by.ev && by.ev.value) out.push('Theo EV/EBITDA trung vị ' + fmtN(v.ev.mult, 1) + ' lần, giá trị khoảng ' + k(by.ev.value) + ' nghìn đồng/cp.');
     if (v.dcf && v.dcf.value != null) {
       const d = v.dcf;
-      out.push('DCF – FCFF dòng tiền tự do 5 năm (giả định suy từ số liệu lịch sử: doanh thu tăng ' + fmtN(d.g1 * 100, 1) + '%/năm giảm dần về ' + fmtN(d.gL * 100, 1) +
-        '%, biên EBIT ' + fmtN(d.m * 100, 1) + '%, WACC ' + fmtN(d.wacc * 100, 1) + '%) cho giá trị ' + k(d.value) + ' nghìn đồng/cp' +
+      out.push('DCF – FCFF dòng tiền tự do 5 năm (' + (d.manual ? 'giả định nhập tay: ' + describeEdits(d.edits) + '; doanh thu tăng ' + fmtN(d.proj[0].g * 100, 1) +
+        '% năm 1, ' + fmtN(d.proj[4].g * 100, 1) + '% năm 5, biên EBIT năm 1 ' + fmtN(d.proj[0].m * 100, 1) :
+        'giả định suy từ số liệu lịch sử: doanh thu tăng ' + fmtN(d.g1 * 100, 1) + '%/năm giảm dần về ' + fmtN(d.gL * 100, 1) + '%, biên EBIT ' + fmtN(d.m * 100, 1)) +
+        '%, WACC ' + fmtN(d.wacc * 100, 1) + '%) cho giá trị ' + k(d.value) + ' nghìn đồng/cp' +
         (d.tvShare > 0.75 ? '; giá trị cuối kỳ chiếm ' + fmtN(d.tvShare * 100, 0) + '% nên kết quả nhạy với giả định dài hạn.' : '.'));
     } else if (v.dcf) out.push('DCF không áp dụng: ' + v.dcf.reason + '.');
     if (v.fcfe && v.fcfe.value != null) {
-      out.push('DCF – FCFE (dòng tiền cho cổ đông, chiết khấu bằng chi phí vốn chủ ' + fmtN(v.fcfe.ke * 100, 1) + '%) cho giá trị ' + k(v.fcfe.value) + ' nghìn đồng/cp.');
+      out.push('DCF – FCFE (dòng tiền cho cổ đông, chiết khấu bằng chi phí vốn chủ ' + fmtN(v.fcfe.ke * 100, 1) + '%) cho giá trị ' + k(v.fcfe.value) + ' nghìn đồng/cp' +
+        (v.fcfe.bank && v.fcfe.manual ? ' (giả định nhập tay: ' + describeEdits(v.fcfe.edits) + ').' : '.'));
     }
     if (v.ddm && v.ddm.value != null) out.push('Chiết khấu cổ tức (cổ tức tiền mặt ' + fmtN(v.ddm.dps) + ' đồng/cp, tỷ lệ chi trả ' + fmtN(v.ddm.payout * 100, 0) + '%, tăng trưởng bền vững ' + fmtN(v.ddm.gs * 100, 1) + '%) cho giá trị ' + k(v.ddm.value) + ' nghìn đồng/cp.');
     if (v.quality) {
@@ -702,5 +785,16 @@ window.VST = window.VST || {};
     return Number(x).toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d });
   }
 
-  VST.valuation = { analyze: analyze, beta: beta, _: { median: median, peers: peers, history: history, dcf: dcf, bankFcfe: bankFcfe, ddm: ddm, quality: quality, evTable: evTable } };
+  // Tên các giả định dự phóng sửa tay (khung Định giá cơ bản + báo cáo).
+  const INPUT_LABELS = {
+    yg: 'Tăng trưởng doanh thu', ym: 'Biên EBIT', ydep: 'Khấu hao / doanh thu', ycap: 'Đầu tư TSCĐ / doanh thu', ynwc: 'Vốn lưu động / doanh thu',
+    gL: 'Tăng trưởng dài hạn', tax: 'Thuế suất', wacc: 'WACC', ke: 'Chi phí vốn chủ (FCFE)', yroe: 'ROE', yga: 'Tăng trưởng tài sản',
+  };
+  // edits (từ dcf/bankFcfe) → "Biên EBIT (2027F, 2028F); WACC". yearLabel(t) đặt tên năm.
+  function describeEdits(edits, yearLabel) {
+    const yl = yearLabel || ((t) => 'năm ' + t);
+    return (edits || []).map((e) => INPUT_LABELS[e.key] + (e.years ? ' (' + (e.years.length === 5 ? 'cả 5 năm' : e.years.map(yl).join(', ')) + ')' : '')).join('; ');
+  }
+
+  VST.valuation = { analyze: analyze, beta: beta, INPUT_LABELS: INPUT_LABELS, describeEdits: describeEdits, _: { median: median, peers: peers, history: history, dcf: dcf, bankFcfe: bankFcfe, ddm: ddm, quality: quality, evTable: evTable } };
 })();

@@ -598,36 +598,44 @@ window.VST = window.VST || {};
       return table([head].concat(gsV.map((g) => pc(g))), rowsV.map((w, i) => [pc(w)].concat(grid[i].map((x, j) =>
         num(x == null ? '–' : (i === mid && j === midG ? '<b class="rp-neu">' + fmt(x / 1000, 1) + '</b>' : fmt(x / 1000, 1)))))), 'rp-kv rp-sens');
     };
-    if (d && d.proj) {
+    if (d && d.proj && !d.gated) {
       const fy = Math.floor(d.baseYear || 0);
       const annual = !d.baseEnd || d.baseEnd.q === 4;
       const yl = (t) => (annual && fy ? (fy + t) + 'F' : 'Năm ' + t);
       const feOk = fe && fe.value != null;
+      // Ô giả định nhập tay: đánh dấu * (key theo VST.valuation.INPUT_LABELS, t = 1..5 hoặc 'L').
+      const inRow = (key) => (d.inputs ? d.inputs.rows.find((x) => x.key === key) : null);
+      const star = (key, t) => { const x = inRow(key); return x && x.edited[(t === 'L' ? 5 : t) - 1] ? '<sup class="rp-man">*</sup>' : ''; };
+      const sStar = (key) => (d.inputs && d.inputs.scalars.some((x) => x.key === key && x.edited) ? '<sup class="rp-man">*</sup>' : '');
+      const manNote = d.manual && VST.valuation && VST.valuation.describeEdits ?
+        '<p class="rp-src"><sup class="rp-man">*</sup> Giả định nhập tay (thay số tự động): ' + esc(VST.valuation.describeEdits(d.edits, yl)) + '.</p>' : '';
       h = '<div class="rp-vhead">' + H2('Định giá chiết khấu dòng tiền (FCFF và FCFE)') +
+        (d.manual ? '<p>Dự phóng 5 năm theo <b>giả định nhập tay</b> của người lập (ô đánh dấu <sup class="rp-man">*</sup>), các ô còn lại suy từ số liệu lịch sử: doanh thu tăng ' +
+          pc(d.proj[0].g) + ' năm đầu, ' + pc(d.proj[4].g) + ' ở năm 5; nợ vay tăng cùng doanh thu. ' :
         '<p>Dự phóng 5 năm suy từ số liệu lịch sử (không phải dự báo của chuyên viên): doanh thu tăng ' + pc(d.g1) + ' năm đầu, giảm dần về ' + pc(d.gL) +
-        ' ở năm 5; biên EBIT, khấu hao, đầu tư TSCĐ, vốn lưu động giữ theo bình quân lịch sử; nợ vay tăng cùng doanh thu. ' +
+        ' ở năm 5; biên EBIT, khấu hao, đầu tư TSCĐ, vốn lưu động giữ theo bình quân lịch sử; nợ vay tăng cùng doanh thu. ') +
         '<b>FCFF</b> chiết khấu bằng WACC, <b>FCFE</b> chiết khấu bằng chi phí vốn chủ. Cột <i>Dài hạn</i> là năm chuẩn hóa để tính giá trị cuối kỳ ' +
         '(tăng trưởng ' + pc(d.gL) + ', đầu tư TSCĐ không thấp hơn khấu hao, nợ vay tăng theo tăng trưởng).' +
         (annual ? '' : ' Năm 1 là 12 tháng kế tiếp sau quý ' + d.baseEnd.q + '/' + d.baseEnd.y + '.') + '</p></div>';
       const wRows = [
         ['Lãi suất phi rủi ro', num(pc(v.rf))],
         ['Beta', num(fmt(v.beta, 2))],
-        ['Chi phí vốn chủ sở hữu', num(pc(d.ke))],
+        ['Chi phí vốn chủ sở hữu' + sStar('ke'), num(pc(d.ke))],
         ['Chi phí nợ trước thuế', num(pc(d.kd))],
         ['Tỷ trọng nợ vay / (nợ vay + vốn hóa)', num(pc(d.wD))],
-        ['<b>WACC</b>', num('<b>' + pc(d.wacc) + '</b>')],
-        ['Tăng trưởng dài hạn', num(pc(d.gL))],
+        ['<b>WACC</b>' + sStar('wacc'), num('<b>' + pc(d.wacc) + '</b>')],
+        ['Tăng trưởng dài hạn' + sStar('gL'), num(pc(d.gL))],
       ].map((x) => [{ html: x[0] }, x[1]]);
       const aRows = [
-        ['Tăng trưởng doanh thu năm 1' + (d.overridden.g ? ' (nhập tay)' : ''), num(pc(d.g1))],
-        ['Biên EBIT' + (d.overridden.m ? ' (nhập tay)' : ''), num(pc(d.m))],
-        ['Thuế suất hiệu dụng', num(pc(d.tax))],
-        ['Khấu hao · Đầu tư TSCĐ / doanh thu', num(pc(d.depPct) + ' · ' + pc(d.capexPct))],
-        ['Vốn lưu động / doanh thu', num(pc(d.nwcPct))],
+        ['Tăng trưởng doanh thu năm 1' + star('yg', 1), num(pc(d.proj[0].g))],
+        ['Biên EBIT năm 1' + star('ym', 1), num(pc(d.proj[0].m != null ? d.proj[0].m : d.m))],
+        ['Thuế suất hiệu dụng' + sStar('tax'), num(pc(d.tax))],
+        ['Khấu hao · Đầu tư TSCĐ / doanh thu năm 1' + star('ydep', 1) + star('ycap', 1), num(pc(d.proj[0].depPct != null ? d.proj[0].depPct : d.depPct) + ' · ' + pc(d.proj[0].capPct != null ? d.proj[0].capPct : d.capexPct))],
+        ['Vốn lưu động / doanh thu năm 1' + star('ynwc', 1), num(pc(d.proj[0].nwcPct != null ? d.proj[0].nwcPct : d.nwcPct))],
         ['Nợ vay / doanh thu', num(pc(d.rev0 > 0 ? d.debt / d.rev0 : null))],
         ['Tỷ lệ LNST thuộc công ty mẹ', num(pc(fe && fe.ps != null ? fe.ps : 1, 0))],
       ];
-      h += '<div class="rp-cols"><div>' + H2('Chi phí vốn') + table(null, wRows, 'rp-kv') + '</div><div class="rp-side">' + H2('Giả định hoạt động') + table(null, aRows, 'rp-kv') + '</div></div>';
+      h += '<div class="rp-cols"><div>' + H2('Chi phí vốn') + table(null, wRows, 'rp-kv') + '</div><div class="rp-side">' + H2('Giả định hoạt động') + table(null, aRows.map((x) => [{ html: x[0] }, x[1]]), 'rp-kv') + '</div></div>';
       // Bảng dự phóng 2 khối (như "Định giá DCF" của bản tin CTCK): 5 năm + cột dài hạn.
       const Pj = d.proj.concat([Object.assign({ t: 'L' }, d.last)]);
       const PE = feOk ? fe.proj.concat([Object.assign({ t: 'L' }, fe.last)]) : Pj;
@@ -638,8 +646,9 @@ window.VST = window.VST || {};
       const rowsP = [
         sec('Dòng tiền tự do doanh nghiệp (FCFF)'),
         line('Doanh thu', Pj, (y) => bn(y.rev)),
-        line('Tăng trưởng doanh thu', Pj, (y) => pc(y.t === 'L' ? d.gL : y.g)),
+        line('Tăng trưởng doanh thu', Pj, (y) => pc(y.t === 'L' ? d.gL : y.g) + (y.t === 'L' ? sStar('gL') : star('yg', y.t))),
         line('Lợi nhuận trước thuế và lãi vay (EBIT)', Pj, (y) => bn(y.ebit)),
+        line('Biên EBIT', Pj, (y) => pc(y.m != null ? y.m : (y.rev > 0 ? y.ebit / y.rev : null)) + (y.t === 'L' ? '' : star('ym', y.t))),
         line('(+) Khấu hao', Pj, (y) => bn(y.dep)),
         line('(−) Thuế', Pj, (y) => bn(-y.tax)),
         line('(+) (Tăng)/giảm vốn lưu động', Pj, (y) => bn(-y.dNwc)),
@@ -660,6 +669,7 @@ window.VST = window.VST || {};
         tvRow('Hiện giá giá trị cuối kỳ', fe.pvTv));
       h += H2('Dự phóng dòng tiền') + table(head, rowsP.map((r0) => { if (r0.length < head.length) { while (r0.length < head.length) r0.push(num('')); } return r0; }), 'rp-proj rp-proj2');
       if (fe && !feOk) h += '<p class="rp-muted">FCFE không áp dụng: ' + esc(fe.reason || '') + '.</p>';
+      h += manNote;
       pages.push(h);
 
       // Trang kết quả: FCFE | FCFF cạnh nhau, rồi 2 bảng độ nhạy.
@@ -704,13 +714,19 @@ window.VST = window.VST || {};
       // Ngân hàng: FCFE = LNST − VCSH giữ lại để tài sản tăng trưởng.
       h = '<div class="rp-vhead">' + H2('Định giá chiết khấu dòng tiền cho cổ đông (FCFE)') +
         '<p>Với ngân hàng, vốn chủ là "nguyên liệu" để tăng tài sản: mỗi năm phải giữ lại phần lợi nhuận đủ để vốn chủ tăng cùng tổng tài sản ' +
-        '(giữ tỷ lệ an toàn vốn), phần còn lại là dòng tiền thuần cho cổ đông. LNST = ROE bình quân ' + pc(fe.roe) + ' × vốn chủ đầu năm; tổng tài sản tăng ' +
-        pc(fe.g1) + ' năm đầu (theo lịch sử, không vượt ROE) giảm dần về ' + pc(fe.gL) + '. Chiết khấu bằng chi phí vốn chủ ' + pc(fe.ke) + '.</p></div>';
+        '(giữ tỷ lệ an toàn vốn), phần còn lại là dòng tiền thuần cho cổ đông. ' +
+        (fe.manual ? 'Dự phóng theo <b>giả định nhập tay</b> của người lập (ô đánh dấu <sup class="rp-man">*</sup>): LNST = ROE từng năm × vốn chủ đầu năm; tổng tài sản tăng ' +
+          pc(fe.proj[0].g) + ' năm đầu, ' + pc(fe.proj[4].g) + ' ở năm 5, dài hạn ' + pc(fe.gL) + '. ' :
+        'LNST = ROE bình quân ' + pc(fe.roe) + ' × vốn chủ đầu năm; tổng tài sản tăng ' +
+        pc(fe.g1) + ' năm đầu (theo lịch sử, không vượt ROE) giảm dần về ' + pc(fe.gL) + '. ') + 'Chiết khấu bằng chi phí vốn chủ ' + pc(fe.ke) + '.</p></div>';
+      const bIn = (key, t) => { const x = fe.inputs && fe.inputs.rows.find((r) => r.key === key); return x && x.edited[t - 1] ? '<sup class="rp-man">*</sup>' : ''; };
+      const bS = (key) => (fe.inputs && fe.inputs.scalars.some((x) => x.key === key && x.edited) ? '<sup class="rp-man">*</sup>' : '');
       const Pj = fe.proj;
       const line = (label, f, cls) => { const row = [{ html: label }].concat(Pj.map((y) => num(f(y)))); if (cls) row.rowCls = cls; return row; };
       h += H2('Dự phóng dòng tiền cho cổ đông (tỷ đồng)') + table(['Chỉ tiêu'].concat(Pj.map((y) => 'Năm ' + y.t)), [
         line('Vốn chủ sở hữu đầu năm', (y) => bn(y.eq0)),
-        line('Tăng trưởng tài sản / vốn chủ', (y) => pc(y.g)),
+        line('ROE', (y) => pc(y.roe != null ? y.roe : fe.roe) + bIn('yroe', y.t)),
+        line('Tăng trưởng tài sản / vốn chủ', (y) => pc(y.g) + bIn('yga', y.t)),
         line('Lợi nhuận sau thuế', (y) => bn(y.ni)),
         line('(−) Vốn chủ giữ lại', (y) => bn(-y.dEq)),
         line('<b>FCFE</b>', (y) => '<b>' + bn(y.fcfe) + '</b>', 'rp-total'),
@@ -719,8 +735,8 @@ window.VST = window.VST || {};
       ], 'rp-proj');
       const unitRow = (label, unit, val, cls) => { const row = [{ html: label }, num(unit), num(val)]; if (cls) row.rowCls = cls; return row; };
       const res = [
-        unitRow('Chi phí vốn chủ sở hữu', '%', pc(fe.ke)),
-        unitRow('Tăng trưởng dài hạn', '%', pc(fe.gL)),
+        unitRow('Chi phí vốn chủ sở hữu' + bS('ke'), '%', pc(fe.ke)),
+        unitRow('Tăng trưởng dài hạn' + bS('gL'), '%', pc(fe.gL)),
         unitRow('Hiện giá FCFE 5 năm', 'Tỷ đồng', bn(fe.sumPv)),
         unitRow('Hiện giá giá trị cuối kỳ', 'Tỷ đồng', bn(fe.pvTv)),
         unitRow('Giá trị vốn chủ sở hữu', 'Tỷ đồng', bn(fe.eq)),
@@ -730,6 +746,9 @@ window.VST = window.VST || {};
       h += '<div class="rp-cols"><div>' + H2('Định giá theo FCFE') + table(['Chỉ tiêu', 'Đơn vị', 'Giá trị'], res, 'rp-kv rp-dres') + '</div><div class="rp-side">' +
         H2('Độ nhạy FCFE (nghìn đồng/cp)') + sensTable(fe.sens.kes, fe.sens.gs, fe.sens.grid, 'r ↓ · g →') +
         '<p class="rp-src">Giá trị cuối kỳ chiếm ' + pc(fe.tvShare, 0) + ' giá trị vốn chủ. Khi tài sản tăng đúng bằng g mọi năm, FCFE trùng với thu nhập thặng dư.</p></div></div>';
+      if (fe.manual && VST.valuation && VST.valuation.describeEdits) {
+        h += '<p class="rp-src"><sup class="rp-man">*</sup> Giả định nhập tay (thay số tự động): ' + esc(VST.valuation.describeEdits(fe.edits)) + '.</p>';
+      }
       pages.push(h);
     }
 
