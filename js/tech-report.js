@@ -273,11 +273,32 @@ window.VST = window.VST || {};
         source: opts.foreignSource || '', stale: f[f.length - 1].time < b.time - 5 * 86400 };
     }
 
+    // ---- Nhịp giá gần nhất (cho đoạn kết luận): đỉnh 60 phiên → đáy sau đỉnh; nền 20 phiên trước 3 phiên gần nhất ----
+    let legHiI = Math.max(0, n - 60);
+    for (let i = legHiI; i < n; i++) if (H[i] > H[legHiI]) legHiI = i;
+    let legLoI = legHiI;
+    for (let i = legHiI; i < n; i++) if (L[i] < L[legLoI]) legLoI = i;
+    const baseFrom = Math.max(0, n - 23), baseTo = n - 3;
+    const leg = { hi: H[legHiI], hiT: bars[legHiI].time, lo: L[legLoI], loT: bars[legLoI].time, loAgo: n - 1 - legLoI,
+      drop: L[legLoI] / H[legHiI] - 1, bounce: close / L[legLoI] - 1,
+      baseHi: Math.max.apply(null, H.slice(baseFrom, baseTo)), baseLo: Math.min.apply(null, L.slice(baseFrom, baseTo)) };
+
     return {
+      leg: leg,
       ind: (function () {
         const m = I.macd(C), d = I.dmi(H, L, C, 14);
+        const hist = (i) => (m.macd[i] != null && m.signal[i] != null ? m.macd[i] - m.signal[i] : null);
+        // Số phiên kể từ lần MACD cắt đường tín hiệu gần nhất (trong 10 phiên); dấu = chiều cắt.
+        let cross = null;
+        for (let i = n - 1; i > Math.max(0, n - 11); i--) {
+          const h1 = hist(i), h0 = hist(i - 1);
+          if (h1 == null || h0 == null) break;
+          if (h1 > 0 && h0 <= 0) { cross = { dir: 1, ago: n - 1 - i }; break; }
+          if (h1 < 0 && h0 >= 0) { cross = { dir: -1, ago: n - 1 - i }; break; }
+        }
         return { sma5: last(I.sma(C, 5)), sma100: n >= 100 ? last(I.sma(C, 100)) : null,
-          macd: m.macd[n - 1], macdSig: m.signal[n - 1], adx: d.adx[n - 1], pdi: d.plus[n - 1], mdi: d.minus[n - 1] };
+          macd: m.macd[n - 1], macdSig: m.signal[n - 1], hist: hist(n - 1), histPrev: hist(n - 2), macdCross: cross,
+          rsiPrev: rsiA[n - 6], adx: d.adx[n - 1], pdi: d.plus[n - 1], mdi: d.minus[n - 1] };
       })(),
       symbol: opts.symbol, name: opts.name || '', exchange: opts.exchange || '', date: b.time,
       created: opts.created != null ? opts.created : Math.floor(Date.now() / 1000), // ngày xuất báo cáo (Unix giây)
@@ -385,6 +406,131 @@ window.VST = window.VST || {};
       out.push('Hàm ý hành động: rủi ro/lợi nhuận tại thị giá ' + fmt(r.close) + (p.rrChase < 1.5 ? ' không hấp dẫn' : ' hợp lý') + ' — mua đuổi đạt ' +
         fmt(Math.max(0, p.rrChase)) + 'R tới mục tiêu gần nhất, trong khi mua lùi về ' + fmt(p.mid) + ' đạt ' + fmt(Math.max(0, p.rrPull)) + 'R cho cùng mục tiêu. Chi tiết kịch bản ở Mục VI.');
     }
+    return out;
+  }
+
+  // ---------- Kết luận kiểu bản tin CTCK (3 đoạn) ----------
+  // (1) bối cảnh nhịp giá: từ đâu về đâu, vị trí so với MA, thanh khoản, mốc cần vượt;
+  // (2) động lượng (MACD, histogram, RSI) + vùng hỗ trợ / vùng cản + mục tiêu nếu vượt;
+  // (3) hành động: vùng canh mua, điều kiện gia tăng tỷ trọng, mục tiêu gần/xa, ngưỡng cắt lỗ.
+  // Vùng giá = mốc ± ~0,3 ATR (1–3% giá), làm tròn theo bậc giá; số liệu khớp kế hoạch giao dịch (r.plan).
+  function priceStep(p) { return p < 10 ? 0.05 : p < 50 ? 0.1 : 0.5; }
+  function rp(v) { const st = priceStep(v); return Math.round(v / st) * st; }
+  function fz(v) { return fmt(rp(v), 2).replace(/,?0+$/, ''); }
+  function zoneOf(lo, hi, r) {
+    const w = Math.min(0.03 * r.close, Math.max(0.01 * r.close, 0.3 * (r.atr || 0)));
+    if (hi == null) { lo = lo - w / 2; hi = lo + w; }
+    let a = rp(Math.min(lo, hi)), b = rp(Math.max(lo, hi));
+    if (b === a) b = rp(a + priceStep(a));
+    return { lo: a, hi: b, text: fz(a) + '–' + fz(b) };
+  }
+  function maNear(r, lo, hi) {
+    const I = r.ind || {}, out = [];
+    [['MA5', I.sma5], ['MA20', r.ma20], ['MA50', r.ma50], ['MA100', I.sma100], ['MA200', r.ma200]].forEach(function (m) {
+      if (m[1] && m[1] >= lo * 0.99 && m[1] <= hi * 1.01) out.push(m[0]);
+    });
+    return out;
+  }
+  function conclusion(r) {
+    const S = r.symbol, I = r.ind || {}, p = r.plan, lg = r.leg || {};
+    const vr = r.volRatio || 0;
+    const volTxt = vr >= 1.8 ? 'thanh khoản gia tăng đột biến' : vr >= 1.2 ? 'thanh khoản cải thiện' : vr && vr < 0.7 ? 'thanh khoản còn thấp' : '';
+    const kc1 = r.kc1, kc2 = (r.res || []).filter((x) => !x.lim)[1] || null;
+    const resZ = kc1 ? zoneOf(kc1.p, kc2 && kc2.p / kc1.p - 1 < 0.035 ? kc2.p : null, r) : null;
+    const s1 = r.supP[0] || null, s2 = r.supP[1] || null;
+    const supZ = s1 ? zoneOf(s1.p, s2 && 1 - s2.p / s1.p < 0.035 ? s2.p : null, r) : null;
+    const below = [['MA20', r.ma20], ['MA50', r.ma50], ['MA200', r.ma200]].filter((m) => m[1] && r.close < m[1]).map((m) => m[0]);
+    const above = [['MA20', r.ma20], ['MA50', r.ma50], ['MA100', I.sma100], ['MA200', r.ma200]].filter((m) => m[1] && r.close >= m[1]).map((m) => m[0]);
+    // Mục tiêu: các mốc kháng cự phía trên vùng cản (vùng cản đã gộp KC1–KC2 thì bỏ KC2); thiếu thì dùng kế hoạch.
+    const tg = (r.res || []).filter((x) => !x.lim && (!resZ || x.p > resZ.hi * 1.01)).map((x) => x.p);
+    if (!tg.length) tg.push(p.t1);
+    if (tg.length < 2 && p.t2 > tg[0]) tg.push(p.t2);
+    const out = [];
+
+    // (1) Bối cảnh.
+    let a, why, but;
+    const isBreak = r.close > lg.baseHi && vr >= 1.2 && lg.baseHi / lg.baseLo - 1 < 0.15;
+    const corr = lg.drop <= -0.08 && lg.loAgo <= 40;
+    const legTxt = 'Sau nhịp điều chỉnh từ vùng ' + zoneOf(lg.hi, null, r).text + ' về quanh ' + zoneOf(lg.lo, null, r).text;
+    if (r.state.id === 'up' && !isBreak) {
+      const nearHi = r.win[20].pos >= 0.85;
+      a = S + ' duy trì xu hướng tăng khi giá ' + (nearHi ? 'tiến lên ' : 'giữ quanh ') + fz(r.close) + (above.length ? ', nằm trên các đường ' + joinList(above) : '') + (volTxt ? ' với ' + volTxt : '') + '.';
+      why = nearHi ? ' Diễn biến này cho thấy dòng tiền vẫn chủ động nâng đỡ cổ phiếu.' : ' Cấu trúc tăng vẫn được bảo toàn dù đà tăng ngắn hạn đang chậm lại.';
+    } else if (isBreak) {
+      a = 'Sau giai đoạn tích lũy quanh vùng ' + zoneOf(lg.baseLo, lg.baseHi, r).text + ', ' + S + ' đang cho thấy tín hiệu tích cực khi giá bứt phá khỏi nền tích lũy' +
+        (above.length ? ' và vượt lên trên ' + joinList(above) : '') + ' với ' + (volTxt || 'thanh khoản gia tăng') + '.';
+      why = ' Diễn biến này cho thấy dòng tiền đang quay trở lại, hỗ trợ khả năng hình thành nhịp tăng mới.';
+    } else if (corr && lg.bounce >= 0.03) {
+      const maPos = r.ma20 ? (r.close >= r.ma20 ? 'vượt lên trên đường MA20' : r.close >= r.ma20 * 0.98 ? 'tiệm cận đường MA20' : 'vẫn nằm dưới đường MA20') : '';
+      a = legTxt + ', ' + S + ' đang cho thấy tín hiệu hồi phục khi giá bật tăng lên ' + fz(r.close) + (maPos ? ' và ' + maPos : '') + (volTxt ? ', ' + volTxt : '') + '.';
+      why = ' Diễn biến này cho thấy lực cầu bắt đáy đang cải thiện, giúp cổ phiếu từng bước lấy lại trạng thái cân bằng.';
+    } else if (corr) {
+      a = legTxt + ', ' + S + ' đang có dấu hiệu tìm điểm cân bằng tại vùng hỗ trợ.' +
+        (r.chg1 > 0 ? ' Phiên gần nhất, cổ phiếu tăng ' + apct(r.chg1) + ' lên ' + fz(r.close) + ' cho thấy lực cầu bắt đáy có dấu hiệu cải thiện.' : ' Phiên gần nhất, giá đóng cửa tại ' + fz(r.close) + (r.chg1 < 0 ? ', áp lực bán chưa dứt hẳn.' : '.'));
+      why = '';
+    } else if (r.state.id === 'pullback') {
+      a = S + ' đang điều chỉnh trong xu hướng tăng, giá lùi về ' + fz(r.close) + (r.ma50 ? ', gần vùng MA20–MA50' : '') + (vr && vr < 0.9 ? ' với thanh khoản suy giảm — dấu hiệu áp lực bán không quá mạnh' : '') + '.';
+      why = ' Xu hướng lớn vẫn được bảo toàn khi giá còn trên MA200.';
+    } else {
+      a = S + ' đang dao động trong biên độ ' + zoneOf(r.win[20].lo, r.win[20].hi, r).text + ', giá đóng cửa tại ' + fz(r.close) + (volTxt ? ', ' + volTxt : '') + '.';
+      why = ' Diễn biến này cho thấy cung cầu đang ở trạng thái giằng co, chưa có xu hướng rõ ràng.';
+    }
+    if (below.length >= 2 && !isBreak) but = ' Tuy nhiên, giá vẫn nằm dưới ' + joinList(below) + ', do đó nhịp hồi hiện tại cần thêm sự xác nhận' + (resZ ? ' bằng việc vượt vùng kháng cự ' + resZ.text : '') + ' trước khi kỳ vọng đảo chiều xu hướng.';
+    else if (resZ && kc1.d < 0.03) but = ' Tuy nhiên, cổ phiếu đang tiến sát vùng kháng cự mạnh ' + resZ.text + ', đây là ngưỡng quan trọng cần vượt qua để củng cố đà tăng.';
+    else if (resZ) but = ' Tuy nhiên, ' + S + ' vẫn cần vượt qua vùng kháng cự ' + resZ.text + ' để xác nhận ' + (r.state.id === 'up' ? 'khả năng mở rộng đà tăng.' : 'khả năng đảo chiều xu hướng ngắn hạn.');
+    else but = ' Giá đang ở vùng đỉnh, phía trên chưa có kháng cự tham chiếu rõ ràng.';
+    out.push(a + why + but);
+
+    // (2) Động lượng + vùng giá.
+    let score = 0;
+    const parts = [];
+    if (I.macd != null && I.macdSig != null) {
+      const up = I.macd >= I.macdSig;
+      score += up ? 1 : -1;
+      const cr = I.macdCross;
+      parts.push(cr && cr.dir > 0 ? 'MACD đã cắt lên đường tín hiệu' : cr && cr.dir < 0 ? 'MACD vừa cắt xuống đường tín hiệu' : up ? 'MACD duy trì trên đường tín hiệu' : 'MACD chưa cho tín hiệu đảo chiều rõ ràng');
+      if (I.hist != null && I.histPrev != null) {
+        const grow = Math.abs(I.hist) > Math.abs(I.histPrev);
+        if (I.hist > 0) { parts.push(grow ? 'histogram mở rộng sắc xanh' : 'histogram sắc xanh thu hẹp dần'); score += grow ? 1 : 0; }
+        else { parts.push(grow ? 'histogram mở rộng sắc đỏ' : 'histogram sắc đỏ thu hẹp dần'); score += grow ? -1 : 0.5; }
+      }
+    }
+    if (r.rsi != null) {
+      const rising = I.rsiPrev != null && r.rsi > I.rsiPrev + 2, falling = I.rsiPrev != null && r.rsi < I.rsiPrev - 2;
+      score += r.rsi >= 50 ? 0.5 : -0.5;
+      score += rising ? 0.5 : falling ? -0.5 : 0;
+      parts.push('RSI ' + (rising ? (r.rsi > 30 ? 'hồi phục lên' : 'nhích lên') : falling ? 'lùi về' : 'ở') + ' quanh ' + fmt(r.rsi, 0) +
+        (r.rsi >= 70 ? ' (vùng quá mua) cho thấy đà tăng đã nóng' : r.rsi <= 30 ? ', vẫn trong vùng quá bán' + (rising ? ' nhưng áp lực bán đã có dấu hiệu chững lại' : '') :
+          rising && r.rsi < 50 ? ' cho thấy áp lực bán đã giảm, động lượng mua đang dần trở lại' : rising ? ' phản ánh lực mua ngắn hạn được cải thiện' :
+          falling ? ' cho thấy động lượng tăng đang suy yếu' : r.rsi >= 50 ? ' phản ánh động lượng tăng còn chiếm ưu thế' : ' cho thấy động lượng còn yếu'));
+    }
+    const tone = score >= 2 ? 'đang cải thiện theo hướng tích cực' : score >= 0.5 ? 'nghiêng về tích cực' : score > -1 ? 'cho tín hiệu trái chiều' : 'vẫn nghiêng về trạng thái thận trọng';
+    let b = 'Các chỉ báo kỹ thuật ' + tone + (parts.length ? ', với ' + joinList(parts) : '') + '.';
+    if (supZ) {
+      const mas = maNear(r, supZ.lo, supZ.hi);
+      b += ' Vùng ' + supZ.text + ' hiện đóng vai trò hỗ trợ gần' + (mas.length >= 2 ? ' (nơi hội tụ ' + joinList(mas) + ')' : mas.length ? ' (trùng ' + mas[0] + ')' : '');
+      b += resZ ? ', trong khi ' + resZ.text + ' là vùng cản quan trọng cần vượt qua.' : '.';
+    } else if (resZ) b += ' Vùng ' + resZ.text + ' là vùng cản quan trọng cần vượt qua.';
+    if (resZ && tg[0]) b += ' Nếu vượt qua khu vực này với thanh khoản duy trì tốt, ' + S + ' có thể ' + (r.state.id === 'up' ? 'mở rộng đà tăng' : 'mở rộng đà hồi phục') + ' lên vùng ' + zoneOf(tg[0], tg[1] && tg[1] / tg[0] - 1 < 0.06 ? tg[1] : null, r).text + '.';
+    out.push(b);
+
+    // (3) Hành động.
+    const buyZ = zoneOf(p.buyLo, p.buyHi, r);
+    const t1 = fz(tg[0]), t2 = tg[1] && rp(tg[1]) > rp(tg[0]) ? fz(tg[1]) : null;
+    const hot = r.rsi >= 70 || (kc1 && kc1.d < 0.02);
+    let c;
+    if (r.stance.cls === 'neg' || score <= -1) {
+      c = 'Nhà đầu tư nên ưu tiên theo dõi phản ứng của ' + S + ' quanh vùng ' + (supZ || buyZ).text + ', có thể cân nhắc mua thăm dò khi cổ phiếu giữ vững hỗ trợ và thanh khoản cải thiện.' +
+        (resZ ? ' Chỉ nên gia tăng tỷ trọng khi giá vượt vùng ' + resZ.text + ' với dòng tiền xác nhận.' : '') +
+        ' Nếu đánh mất vùng ' + fz(p.stop) + ', rủi ro tiếp tục điều chỉnh sẽ gia tăng.';
+    } else {
+      c = 'Nhà đầu tư có thể canh mua khi ' + S + ' điều chỉnh kiểm định vùng ' + buyZ.text + (r.stance.cls === 'pos' ? '' : ', ưu tiên giải ngân từng phần') +
+        (resZ ? ', gia tăng tỷ trọng khi cổ phiếu vượt dứt khoát ' + resZ.text + ' kèm thanh khoản cải thiện' : '') + '.' +
+        ' Mục tiêu gần hướng tới ' + t1 + (t2 ? ', xa hơn là ' + t2 + (resZ ? ' nếu bứt phá thành công' : '') : '') + '.' +
+        ' Ngưỡng cắt lỗ nếu giá đóng cửa dưới ' + fz(p.stop) + '.';
+      if (hot) c += ' Hạn chế mua đuổi khi cổ phiếu tăng nhanh và tiến sát vùng kháng cự mạnh.';
+    }
+    out.push(c);
     return out;
   }
 
@@ -1284,10 +1430,7 @@ window.VST = window.VST || {};
         sc.rows.map((x) => '<p><b>' + esc(x[0]) + ':</b> ' + esc(x[1]) + '</p>').join('') + '</section>';
     }).join('') + '</div><p class="rp-src">Xác suất là ước lượng theo luật (MA20/MA200, RSI, khối lượng, VN-Index), không phải kết quả mô hình định lượng.</p>';
 
-    // Kết luận + mốc theo dõi: ngay sau 3 kịch bản ở trang 3 (phần kỹ thuật).
-    const concl = S + ' ' + (r.state.id === 'rebound' ? 'đang có nhịp hồi' + (r.volRatio > 1.1 ? ' chất lượng, giá tăng cùng khối lượng' : '') : r.state.id === 'up' ? 'đang trong xu hướng tăng' : r.state.id === 'pullback' ? 'đang điều chỉnh trong xu hướng tăng' : r.state.id === 'down' ? 'vẫn trong xu hướng giảm' : r.state.id === 'recover' ? 'vừa vượt MA200' : 'đang đi ngang') +
-      (r.higherLow ? ', cấu trúc đáy cải thiện' : '') + '.' + (kc1 && kc1.d < 0.05 ? ' Giá đang ở ngay dưới mốc cản ' + fmt(kc1.p) + (r.rsi >= 60 ? ' với RSI gần vùng quá mua' : '') + '.' : '') +
-      (fi.niYoY != null && fi.niYoY <= -0.2 ? ' Nền cơ bản suy yếu.' : '') + (r.ma200 && r.close < r.ma200 ? ' Khung lớn vẫn là giảm cho tới khi vượt MA200.' : '');
+    // Kết luận (3 đoạn kiểu bản tin, xem conclusion) + mốc theo dõi: ngay sau 3 kịch bản ở trang 3 (phần kỹ thuật).
     const watch = [];
     if (kc1) watch.push([num('<b>' + fmt(kc1.p) + '</b>'), 'Kháng cự gần nhất. Đóng cửa trên mức này kèm KL ≥ ' + fmt(r.avgVol20 / 1e6, 1) + ' triệu cp → kịch bản bứt phá.']);
     r.supP.slice(0, 3).forEach(function (x, k) {
@@ -1295,8 +1438,7 @@ window.VST = window.VST || {};
     });
     if (r.win[250].full) watch.push([num('<b>' + fmt(r.win[250].lo) + '</b>'), 'Đáy 250 phiên — thủng là phá cấu trúc dài hạn.']);
     if (r.ma200 && r.close < r.ma200) watch.push([num('<b>' + fmt(r.ma200, 3) + '</b> <small>MA200</small>'), 'Mốc xác nhận đảo chiều xu hướng lớn.']);
-    h += H2('Kết luận và lịch theo dõi') + '<p>' + esc(concl) + '</p><p><b>Quan điểm ' + esc(rec.toLowerCase()) + ':</b> ' +
-      esc((r.stance.label.split(' — ')[1] || '').toLowerCase()) + '. Chờ nhịp lùi về ' + fmt(p.buyLo) + '–' + fmt(p.buyHi) + (p.breakout ? ' hoặc xác nhận phá vỡ ' + fmt(p.breakout) + ' kèm khối lượng' : '') + '.</p>' +
+    h += H2('Kết luận và lịch theo dõi') + conclusion(r).map((t) => '<p>' + esc(t) + '</p>').join('') +
       table(['Mốc theo dõi', 'Ý nghĩa và hành động'], watch, 'rp-watch');
     pages.push(h + pageFoot(r) + '</section>');
     return pages;
@@ -1472,5 +1614,5 @@ window.VST = window.VST || {};
     return '<article class="rp-paper" data-kind="' + kind + '">' + h + '</article>';
   }
 
-  VST.techReport = { analyze: analyze, render: render, KINDS: KINDS, valuationRec: valuationRec, mixedRec: mixedRec, _: { normalizeForeign: normalizeForeign, capAfterColon: capAfterColon, fmt: fmt, summaryParagraphs: summaryParagraphs, fundamentalsInfo: fundamentalsInfo, valuationHistory: valuationHistory } };
+  VST.techReport = { analyze: analyze, render: render, KINDS: KINDS, valuationRec: valuationRec, mixedRec: mixedRec, _: { normalizeForeign: normalizeForeign, capAfterColon: capAfterColon, fmt: fmt, summaryParagraphs: summaryParagraphs, conclusion: conclusion, fundamentalsInfo: fundamentalsInfo, valuationHistory: valuationHistory } };
 })();

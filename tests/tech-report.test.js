@@ -215,6 +215,24 @@
     ok(html.indexOf('· 05/12/2026') > 0, 'ngày trên dải tiêu đề là ngày xuất báo cáo');
   });
 
+  test('Kết luận 3 đoạn: bối cảnh, động lượng + vùng giá, hành động có mục tiêu và cắt lỗ', function () {
+    [up, down, rebound].forEach(function (bars) {
+      const r = TR.analyze(bars, { symbol: 'AAA' });
+      const c = TR._.conclusion(r);
+      eq(c.length, 3, 'số đoạn');
+      ok(c.every((t) => t.indexOf('AAA') >= 0 || /^Các chỉ báo/.test(t)), 'có mã');
+      ok(/MACD/.test(c[1]) && /RSI/.test(c[1]), 'đoạn 2 có MACD, RSI');
+      ok(/^Nhà đầu tư/.test(c[2]), 'đoạn 3 là hành động');
+      ok(/\d+(,\d+)?–\d+(,\d+)?/.test(c[2]), 'có vùng giá');
+      ok(/(cắt lỗ|đánh mất vùng)/.test(c[2]), 'có ngưỡng cắt lỗ');
+      ok(c.every((t) => !/NaN|undefined|–\s*–/.test(t)), 'không có số lỗi: ' + c.join(' | '));
+    });
+    const r = TR.analyze(rebound, { symbol: 'AAA' });
+    ok(/hồi phục/.test(TR._.conclusion(r)[0]), 'nhịp hồi được mô tả là hồi phục');
+    const html = TR.render(r);
+    ok(html.indexOf(TR._.conclusion(r)[2].slice(0, 30)) >= 0, 'kết luận có trong báo cáo');
+  });
+
   const failed = results.filter((r) => !r.ok);
   if (isNode) {
     results.forEach((r) => console.log((r.ok ? '✓ ' : '✗ ') + r.name + (r.ok ? '' : ' — ' + r.err)));
