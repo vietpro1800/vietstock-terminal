@@ -7,6 +7,9 @@ VST.config = {
   // Chu kỳ tự làm mới (ms).
   refreshMs: 30000,
 
+  // Khung ứng dụng kiểm tra có phiên bản web mới không (ms); cũng kiểm tra khi quay lại tab (tối đa 1 lần/phút).
+  versionCheckMs: 300000,
+
   // Số request gọi song song mỗi nhóm.
   batchSize: 4,
 

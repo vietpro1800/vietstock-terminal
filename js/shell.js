@@ -10,6 +10,9 @@
   const DEFAULT_PAGE = 'dashboard';
   const DEFAULT_TITLE = 'ThảoChi Stock';
   const frames = {};  // id → { el, search, obs }
+  // Phiên bản đang chạy = ?v= của chính file này. Gắn vào địa chỉ iframe để mỗi phiên bản mới tải HTML trang con mới
+  // (GitHub Pages cho trình duyệt giữ HTML cũ ~10 phút).
+  const VERSION = (/[?&]v=(\d+)/.exec((document.currentScript && document.currentScript.src) || '') || [])[1] || '';
   let allowed = null; // các trang người dùng được mở (sau khi đăng nhập)
   let current = null;
 
@@ -45,14 +48,55 @@
 
     window.addEventListener('hashchange', openFromUrl);
     openFromUrl();
+    watchVersion();
   });
+
+  // Địa chỉ iframe của trang id, kèm số phiên bản.
+  function frameUrl(id, search) {
+    if (!VERSION) return id + '.html' + search;
+    return id + '.html' + (search ? search + '&' : '?') + '_v=' + VERSION;
+  }
+
+  // ---------- Thông báo có phiên bản mới ----------
+  // Định kỳ đọc lại index.html; số ?v= lớn hơn bản đang chạy → hiện thanh "Đã có phiên bản mới" với nút Tải lại.
+  // Tải lại = mở index.html?_v=<mới>#<trang đang xem> để chắc chắn lấy HTML mới (khung xóa ?_v khỏi địa chỉ sau khi mở).
+  function watchVersion() {
+    if (!VERSION || !VST.VersionSource) return;
+    const src = new VST.VersionSource({ url: 'index.html' });
+    let latest = '', dismissed = '', lastCheck = 0, busy = false;
+    const check = async function () {
+      if (busy || document.hidden || Date.now() - lastCheck < 60000) return;
+      busy = true;
+      lastCheck = Date.now();
+      const v = await src.latest();
+      busy = false;
+      if (v && Number(v) > Number(VERSION)) {
+        latest = v;
+        $('shell-update').hidden = v === dismissed;
+      }
+    };
+    $('shell-update-reload').addEventListener('click', function () {
+      location.replace(location.pathname + '?_v=' + encodeURIComponent(latest) + (current ? '#' + current : location.hash));
+    });
+    $('shell-update-close').addEventListener('click', function () {
+      dismissed = latest; // ẩn đến khi có phiên bản mới hơn nữa
+      $('shell-update').hidden = true;
+    });
+    setInterval(check, VST.config.versionCheckMs || 300000);
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('focus', check);
+  }
 
   function parseUrl() {
     const h = decodeURIComponent(location.hash.slice(1));
     const q = h.indexOf('?');
     let id = q >= 0 ? h.slice(0, q) : h;
     let search = q >= 0 ? h.slice(q) : '';
-    if (!id && location.search) { id = DEFAULT_PAGE; search = location.search; }
+    // ?_v= do nút "Tải lại" thêm vào (chỉ để lấy HTML mới), không phải tham số của trang.
+    const params = new URLSearchParams(location.search);
+    params.delete('_v');
+    const qs = params.toString();
+    if (!id && qs) { id = DEFAULT_PAGE; search = '?' + qs; }
     return { id: id || DEFAULT_PAGE, search: search };
   }
 
@@ -74,7 +118,7 @@
       const el = document.createElement('iframe');
       el.className = 'shell-frame';
       el.title = page.label;
-      el.src = id + '.html' + search;
+      el.src = frameUrl(id, search);
       f = frames[id] = { el: el, search: search, obs: null };
       el.addEventListener('load', function () { watch(id); });
       $('shell-frames').appendChild(el);
@@ -84,7 +128,7 @@
       let dash = null;
       try { dash = f.el.contentWindow.VST && f.el.contentWindow.VST.dashboard; } catch (e) { /* bỏ qua */ }
       if (id === 'dashboard' && sym && dash) dash.selectSymbol(sym.trim().toUpperCase());
-      else if (search !== f.search) f.el.src = id + '.html' + search;
+      else if (search !== f.search) f.el.src = frameUrl(id, search);
       f.search = search;
     }
     activate(id);

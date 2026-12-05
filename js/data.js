@@ -582,6 +582,34 @@ window.VST = window.VST || {};
     return Date.UTC(p[0], p[1] - 1, p[2]) / 1000 - 7 * 3600;
   }
 
+  // ---------- Phiên bản web (thông báo cập nhật ở khung ứng dụng) ----------
+  // Số phiên bản = giá trị ?v=YYYYMMDD gắn sau css/js trong các file HTML (đổi mỗi lần cập nhật).
+  // latest(): đọc lại index.html bỏ qua bộ nhớ đệm → số phiên bản mới nhất đang có trên máy chủ (chuỗi) hoặc '' nếu lỗi.
+  class VersionSource {
+    constructor(opts) {
+      this.url = (opts && opts.url) || 'index.html';
+    }
+
+    // Số ?v= lớn nhất trong một đoạn HTML (hàm thuần).
+    static parse(html) {
+      let best = '';
+      const re = /\?v=(\d{6,})/g;
+      let m;
+      while ((m = re.exec(String(html || '')))) if (Number(m[1]) > Number(best || 0)) best = m[1];
+      return best;
+    }
+
+    async latest() {
+      try {
+        const sep = this.url.indexOf('?') >= 0 ? '&' : '?';
+        return VersionSource.parse(await fetchText(this.url + sep + '_check=' + Date.now()));
+      } catch (e) {
+        return ''; // mất mạng / máy chủ lỗi: lần kiểm tra sau thử lại
+      }
+    }
+  }
+
+  VST.VersionSource = VersionSource;
   VST.DataError = DataError;
   VST.ForeignSource = ForeignSource;
   VST.VndirectSource = VndirectSource;
