@@ -105,14 +105,18 @@
   // ---------- Chiến lược ----------
   // Mỗi chiến lược trả về { entry: bool[], exit: bool[] }, tín hiệu tính theo giá đóng cửa phiên i.
 
+  // a, b: mảng hoặc hằng số (ngưỡng).
+  function at(x, i) { return typeof x === 'number' ? x : x[i]; }
   function crossUp(a, b, i) {
-    return i > 0 && a[i] != null && b[i] != null && a[i - 1] != null && b[i - 1] != null &&
-      a[i - 1] <= b[i - 1] && a[i] > b[i];
+    if (!(i > 0)) return false;
+    const a0 = at(a, i - 1), a1 = at(a, i), b0 = at(b, i - 1), b1 = at(b, i);
+    return a0 != null && a1 != null && b0 != null && b1 != null && a0 <= b0 && a1 > b1;
   }
   function crossDown(a, b, i) { return crossUp(b, a, i); }
 
   const STRATEGIES = {
     maCross: {
+      group: 'A', no: 1,
       name: 'MA cắt nhau',
       desc: 'Mua khi đường MA nhanh cắt lên MA chậm, bán khi cắt xuống.',
       params: [
@@ -134,6 +138,7 @@
     },
 
     bottom: {
+      group: 'B', no: 26,
       name: 'Bắt đáy',
       desc: 'Mua khi giá dưới MA dài hạn, RSI xuống vùng quá bán trong vài phiên gần đây và MACD cắt lên đường signal. Bán khi MACD cắt xuống signal.',
       params: [
@@ -164,6 +169,7 @@
     },
 
     breakout: {
+      group: 'D', no: 33,
       name: 'Breakout',
       desc: 'Mua khi giá đóng cửa vượt đỉnh N phiên trước kèm khối lượng lớn hơn k lần trung bình. Bán khi giá đóng cửa thủng đáy M phiên trước.',
       params: [
@@ -198,6 +204,7 @@
     },
 
     rsi: {
+      group: 'B', no: 17,
       name: 'RSI quá bán / quá mua',
       desc: 'Mua khi RSI xuống dưới ngưỡng quá bán, bán khi RSI lên trên ngưỡng quá mua.',
       params: [
@@ -217,6 +224,7 @@
     },
 
     supertrend: {
+      group: 'A', no: 7,
       name: 'Supertrend',
       desc: 'Mua khi Supertrend chuyển sang xu hướng tăng (giá đóng cửa vượt lên trên đường Supertrend), bán khi chuyển sang xu hướng giảm.',
       params: [
@@ -235,6 +243,7 @@
     },
 
     macdCross: {
+      group: 'A', no: 13,
       name: 'MACD',
       desc: 'Mua khi đường MACD cắt lên đường signal, bán khi cắt xuống. Có thể chỉ mua khi MACD còn dưới 0 (bắt nhịp hồi sớm).',
       params: [
@@ -255,6 +264,7 @@
     },
 
     dmi: {
+      group: 'A', no: 8,
       name: 'DMI / ADX',
       desc: 'Mua khi +DI cắt lên −DI và ADX từ ngưỡng trở lên (xu hướng đủ mạnh), bán khi −DI cắt lên +DI. Ngưỡng ADX = 0 là không lọc.',
       params: [
@@ -276,6 +286,893 @@
 
   function pick(bars, key) { return bars.map(function (b) { return b[key]; }); }
 
+  // ---------- Bộ chiến lược bổ sung (nhóm A–F, đánh số 1–50 cùng 7 chiến lược trên) ----------
+
+  // Mảng bool độ dài n theo hàm điều kiện.
+  function series(n, fn) {
+    const out = new Array(n);
+    for (let i = 0; i < n; i++) out[i] = !!fn(i);
+    return out;
+  }
+  // Phiên đầu tiên điều kiện chuyển từ sai sang đúng.
+  function turnOn(cond, i) { return i > 0 && cond[i] && !cond[i - 1]; }
+  function ohlcv(bars) {
+    return { o: pick(bars, 'open'), h: pick(bars, 'high'), l: pick(bars, 'low'), c: pick(bars, 'close'), v: pick(bars, 'volume') };
+  }
+  // Giá đóng cửa chỉ số (ctx.index) khớp theo ngày của từng nến; null nếu chưa có.
+  function alignIndex(bars, index) {
+    const out = new Array(bars.length).fill(null);
+    if (!index || !index.length) return null;
+    let j = -1;
+    for (let i = 0; i < bars.length; i++) {
+      while (j + 1 < index.length && index[j + 1].time <= bars[i].time + 43200) j++;
+      if (j >= 0) out[i] = index[j].close;
+    }
+    return out;
+  }
+  // Ngày/tháng theo giờ VN.
+  function vnDate(t) { return new Date((t + 7 * 3600) * 1000); }
+  function argExt(arr, from, to, max) {
+    let k = -1;
+    for (let j = Math.max(0, from); j <= to; j++) {
+      if (arr[j] == null) continue;
+      if (k < 0 || (max ? arr[j] >= arr[k] : arr[j] <= arr[k])) k = j;
+    }
+    return k;
+  }
+
+  const MORE = {
+    // ===== A. Theo xu hướng =====
+    priceMa: {
+      group: 'A', no: 2, name: 'Giá cắt MA',
+      desc: 'Mua khi giá đóng cửa cắt lên đường MA, bán khi cắt xuống.',
+      params: [
+        { key: 'period', label: 'Chu kỳ MA', def: 50, min: 2, max: 400, step: 1 },
+        { key: 'type', label: 'Loại MA', def: 'sma', options: [['sma', 'SMA'], ['ema', 'EMA']] },
+      ],
+      lookback: function (p) { return p.period + 1; },
+      signals: function (bars, p) {
+        const c = pick(bars, 'close');
+        const ma = p.type === 'ema' ? ind.ema(c, p.period) : ind.sma(c, p.period);
+        return { entry: series(c.length, (i) => crossUp(c, ma, i)), exit: series(c.length, (i) => crossDown(c, ma, i)) };
+      },
+    },
+    maRibbon: {
+      group: 'A', no: 3, name: '3 đường MA xếp tầng',
+      desc: 'Mua khi MA ngắn > MA trung > MA dài và giá trên MA ngắn (xu hướng tăng rõ), bán khi MA ngắn cắt xuống MA trung.',
+      params: [
+        { key: 'short', label: 'MA ngắn', def: 10, min: 2, max: 100, step: 1 },
+        { key: 'mid', label: 'MA trung', def: 30, min: 3, max: 200, step: 1 },
+        { key: 'long', label: 'MA dài', def: 60, min: 4, max: 400, step: 1 },
+      ],
+      lookback: function (p) { return p.long + 1; },
+      validate: function (p) { if (!(p.short < p.mid && p.mid < p.long)) return 'Cần MA ngắn < MA trung < MA dài.'; },
+      signals: function (bars, p) {
+        const c = pick(bars, 'close');
+        const a = ind.sma(c, p.short), b = ind.sma(c, p.mid), d = ind.sma(c, p.long);
+        const bull = series(c.length, (i) => d[i] != null && a[i] > b[i] && b[i] > d[i] && c[i] > a[i]);
+        return { entry: series(c.length, (i) => turnOn(bull, i)), exit: series(c.length, (i) => crossDown(a, b, i)) };
+      },
+    },
+    adaptiveMa: {
+      group: 'A', no: 4, name: 'MA thích ứng (Hull / KAMA)',
+      desc: 'Đường MA ít trễ (Hull) hoặc tự điều chỉnh theo độ nhiễu (KAMA). Mua khi đường quay đầu đi lên và giá nằm trên, bán khi quay đầu đi xuống.',
+      params: [
+        { key: 'type', label: 'Loại MA', def: 'hma', options: [['hma', 'Hull MA'], ['kama', 'KAMA (Kaufman)']] },
+        { key: 'period', label: 'Chu kỳ', def: 20, min: 4, max: 200, step: 1 },
+      ],
+      lookback: function (p) { return p.period * 2; },
+      signals: function (bars, p) {
+        const c = pick(bars, 'close');
+        const ma = p.type === 'kama' ? ind.kama(c, p.period) : ind.hma(c, p.period);
+        const up = series(c.length, (i) => i > 0 && ma[i] != null && ma[i - 1] != null && ma[i] > ma[i - 1]);
+        const down = series(c.length, (i) => i > 0 && ma[i] != null && ma[i - 1] != null && ma[i] < ma[i - 1]);
+        return {
+          entry: series(c.length, (i) => turnOn(up, i) && c[i] > ma[i]),
+          exit: series(c.length, (i) => turnOn(down, i)),
+        };
+      },
+    },
+    ichimoku: {
+      group: 'A', no: 5, name: 'Ichimoku',
+      desc: 'Mua khi Tenkan cắt lên Kijun lúc giá đã trên mây (hoặc giá vượt lên trên mây khi Tenkan > Kijun). Bán khi Tenkan cắt xuống Kijun hoặc giá thủng đáy mây.',
+      params: [
+        { key: 'tenkan', label: 'Tenkan', def: 9, min: 2, max: 60, step: 1 },
+        { key: 'kijun', label: 'Kijun', def: 26, min: 3, max: 120, step: 1 },
+        { key: 'spanB', label: 'Senkou B', def: 52, min: 4, max: 240, step: 1 },
+      ],
+      lookback: function (p) { return p.spanB + p.kijun; },
+      validate: function (p) { if (!(p.tenkan < p.kijun && p.kijun < p.spanB)) return 'Cần Tenkan < Kijun < Senkou B.'; },
+      signals: function (bars, p) {
+        const x = ohlcv(bars);
+        const k = ind.ichimoku(x.h, x.l, p.tenkan, p.kijun, p.spanB, p.kijun);
+        const top = k.spanA.map((a, i) => (a != null && k.spanB[i] != null ? Math.max(a, k.spanB[i]) : null));
+        const bot = k.spanA.map((a, i) => (a != null && k.spanB[i] != null ? Math.min(a, k.spanB[i]) : null));
+        const n = x.c.length;
+        return {
+          entry: series(n, (i) => top[i] != null && ((crossUp(k.tenkan, k.kijun, i) && x.c[i] > top[i]) ||
+            (crossUp(x.c, top, i) && k.tenkan[i] > k.kijun[i]))),
+          exit: series(n, (i) => crossDown(k.tenkan, k.kijun, i) || crossDown(x.c, bot, i)),
+        };
+      },
+    },
+    psar: {
+      group: 'A', no: 6, name: 'Parabolic SAR',
+      desc: 'Mua khi SAR lật xuống dưới giá (chuyển xu hướng tăng), bán khi SAR lật lên trên giá.',
+      params: [
+        { key: 'step', label: 'Bước tăng tốc', def: 0.02, min: 0.005, max: 0.1, step: 0.005 },
+        { key: 'max', label: 'Tăng tốc tối đa', def: 0.2, min: 0.05, max: 0.5, step: 0.01 },
+      ],
+      lookback: function () { return 10; },
+      signals: function (bars, p) {
+        const d = ind.psar(pick(bars, 'high'), pick(bars, 'low'), p.step, p.max).dir;
+        return {
+          entry: series(d.length, (i) => i > 0 && d[i - 1] === -1 && d[i] === 1),
+          exit: series(d.length, (i) => i > 0 && d[i - 1] === 1 && d[i] === -1),
+        };
+      },
+    },
+    aroon: {
+      group: 'A', no: 9, name: 'Aroon',
+      desc: 'Mua khi Aroon Up cắt lên Aroon Down và Aroon Up từ ngưỡng trở lên (vừa lập đỉnh mới), bán khi Aroon Up cắt xuống Aroon Down.',
+      params: [
+        { key: 'period', label: 'Chu kỳ', def: 25, min: 5, max: 100, step: 1 },
+        { key: 'level', label: 'Aroon Up tối thiểu', def: 70, min: 0, max: 100, step: 5 },
+      ],
+      lookback: function (p) { return p.period + 1; },
+      signals: function (bars, p) {
+        const a = ind.aroon(pick(bars, 'high'), pick(bars, 'low'), p.period);
+        return {
+          entry: series(a.up.length, (i) => crossUp(a.up, a.down, i) && a.up[i] >= p.level),
+          exit: series(a.up.length, (i) => crossDown(a.up, a.down, i)),
+        };
+      },
+    },
+    vortex: {
+      group: 'A', no: 10, name: 'Vortex',
+      desc: 'Mua khi VI+ cắt lên VI−, bán khi VI+ cắt xuống VI−.',
+      params: [{ key: 'period', label: 'Chu kỳ', def: 14, min: 2, max: 100, step: 1 }],
+      lookback: function (p) { return p.period + 1; },
+      signals: function (bars, p) {
+        const x = ohlcv(bars);
+        const v = ind.vortex(x.h, x.l, x.c, p.period);
+        return {
+          entry: series(x.c.length, (i) => crossUp(v.plus, v.minus, i)),
+          exit: series(x.c.length, (i) => crossDown(v.plus, v.minus, i)),
+        };
+      },
+    },
+    linreg: {
+      group: 'A', no: 11, name: 'Độ dốc hồi quy tuyến tính',
+      desc: 'Độ dốc đường hồi quy N phiên (% giá mỗi phiên). Mua khi độ dốc vượt lên ngưỡng, bán khi độ dốc chuyển âm.',
+      params: [
+        { key: 'period', label: 'Chu kỳ hồi quy', def: 20, min: 5, max: 200, step: 1 },
+        { key: 'minSlope', label: 'Mua khi dốc trên (%/phiên)', def: 0.1, min: 0, max: 2, step: 0.05 },
+      ],
+      lookback: function (p) { return p.period + 1; },
+      signals: function (bars, p) {
+        const s = ind.linregSlope(pick(bars, 'close'), p.period);
+        return {
+          entry: series(s.length, (i) => crossUp(s, p.minSlope, i)),
+          exit: series(s.length, (i) => crossDown(s, 0, i)),
+        };
+      },
+    },
+    heikinAshi: {
+      group: 'A', no: 12, name: 'Heikin-Ashi đổi màu',
+      desc: 'Mua khi nến Heikin-Ashi chuyển sang tăng đủ N phiên liên tiếp, bán khi chuyển sang giảm đủ N phiên.',
+      params: [{ key: 'confirm', label: 'Số nến xác nhận', def: 2, min: 1, max: 5, step: 1 }],
+      lookback: function (p) { return p.confirm + 5; },
+      signals: function (bars, p) {
+        const x = ohlcv(bars);
+        const ha = ind.heikinAshi(x.o, x.h, x.l, x.c);
+        const n = x.c.length;
+        const run = function (green) {
+          const cnt = new Array(n).fill(0);
+          for (let i = 0; i < n; i++) {
+            const ok = green ? ha.close[i] > ha.open[i] : ha.close[i] < ha.open[i];
+            cnt[i] = ok ? (i ? cnt[i - 1] : 0) + 1 : 0;
+          }
+          return cnt;
+        };
+        const g = run(true), r = run(false);
+        return { entry: series(n, (i) => g[i] === p.confirm), exit: series(n, (i) => r[i] === p.confirm) };
+      },
+    },
+    macdHist: {
+      group: 'A', no: 14, name: 'MACD histogram đảo chiều',
+      desc: 'Mua sớm khi histogram MACD còn âm nhưng bắt đầu ngóc lên, bán khi histogram còn dương nhưng bắt đầu co lại.',
+      params: [
+        { key: 'fast', label: 'MACD nhanh', def: 12, min: 2, max: 50, step: 1 },
+        { key: 'slow', label: 'MACD chậm', def: 26, min: 3, max: 100, step: 1 },
+        { key: 'signal', label: 'Đường signal', def: 9, min: 2, max: 50, step: 1 },
+      ],
+      lookback: function (p) { return p.slow + p.signal + 2; },
+      validate: function (p) { if (p.fast >= p.slow) return 'MACD nhanh phải nhỏ hơn MACD chậm.'; },
+      signals: function (bars, p) {
+        const h = ind.macd(pick(bars, 'close'), p.fast, p.slow, p.signal).hist;
+        const ok = (i) => i > 1 && h[i] != null && h[i - 1] != null && h[i - 2] != null;
+        return {
+          entry: series(h.length, (i) => ok(i) && h[i] < 0 && h[i] > h[i - 1] && h[i - 1] <= h[i - 2]),
+          exit: series(h.length, (i) => ok(i) && h[i] > 0 && h[i] < h[i - 1] && h[i - 1] >= h[i - 2]),
+        };
+      },
+    },
+    trix: {
+      group: 'A', no: 15, name: 'TRIX',
+      desc: 'TRIX = % thay đổi của EMA ba lần (lọc nhiễu mạnh). Mua khi TRIX cắt lên đường signal, bán khi cắt xuống.',
+      params: [
+        { key: 'period', label: 'Chu kỳ EMA', def: 15, min: 2, max: 60, step: 1 },
+        { key: 'signal', label: 'Đường signal', def: 9, min: 2, max: 50, step: 1 },
+      ],
+      lookback: function (p) { return p.period * 3 + p.signal; },
+      signals: function (bars, p) {
+        const t = ind.trix(pick(bars, 'close'), p.period, p.signal);
+        return {
+          entry: series(t.trix.length, (i) => crossUp(t.trix, t.signal, i)),
+          exit: series(t.trix.length, (i) => crossDown(t.trix, t.signal, i)),
+        };
+      },
+    },
+    tripleScreen: {
+      group: 'A', no: 16, name: 'Elder Triple Screen',
+      desc: 'Màn 1: xu hướng dài (EMA dài đang đi lên, tương đương EMA 13 tuần). Màn 2: Stochastic ngày cắt lên từ vùng quá bán thì mua. ' +
+        'Bán khi EMA dài quay đầu xuống hoặc Stochastic cắt xuống từ vùng quá mua.',
+      params: [
+        { key: 'trend', label: 'EMA xu hướng (phiên)', def: 65, min: 10, max: 300, step: 1 },
+        { key: 'period', label: 'Chu kỳ Stochastic', def: 14, min: 3, max: 50, step: 1 },
+        { key: 'buyBelow', label: 'Mua khi %K dưới', def: 30, min: 5, max: 50, step: 1 },
+        { key: 'sellAbove', label: 'Bán khi %K trên', def: 80, min: 50, max: 95, step: 1 },
+      ],
+      lookback: function (p) { return p.trend + 2; },
+      signals: function (bars, p) {
+        const x = ohlcv(bars);
+        const e = ind.ema(x.c, p.trend);
+        const st = ind.stochastic(x.h, x.l, x.c, p.period, 3, 3);
+        const n = x.c.length;
+        const up = series(n, (i) => i > 0 && e[i] != null && e[i - 1] != null && e[i] > e[i - 1]);
+        return {
+          entry: series(n, (i) => up[i] && crossUp(st.k, st.d, i) && st.k[i - 1] < p.buyBelow),
+          exit: series(n, (i) => (i > 0 && up[i - 1] && !up[i]) || (crossDown(st.k, st.d, i) && st.k[i - 1] > p.sellAbove)),
+        };
+      },
+    },
+
+    // ===== B. Động lượng, dao động =====
+    connors: {
+      group: 'B', no: 18, name: 'RSI(2) kiểu Connors',
+      desc: 'Chỉ mua khi giá trên MA dài (xu hướng tăng) và RSI rất ngắn hạn quá bán sâu (nhịp điều chỉnh ngắn). Bán khi giá đóng cửa vượt MA ngắn.',
+      params: [
+        { key: 'rsiPeriod', label: 'Chu kỳ RSI', def: 2, min: 2, max: 10, step: 1 },
+        { key: 'buyBelow', label: 'Mua khi RSI dưới', def: 10, min: 1, max: 40, step: 1 },
+        { key: 'maTrend', label: 'MA xu hướng', def: 200, min: 20, max: 400, step: 1 },
+        { key: 'maExit', label: 'Bán khi vượt MA', def: 5, min: 2, max: 50, step: 1 },
+      ],
+      lookback: function (p) { return p.maTrend + 1; },
+      signals: function (bars, p) {
+        const c = pick(bars, 'close');
+        const r = ind.rsi(c, p.rsiPeriod), t = ind.sma(c, p.maTrend), e = ind.sma(c, p.maExit);
+        return {
+          entry: series(c.length, (i) => r[i] != null && t[i] != null && r[i] < p.buyBelow && c[i] > t[i]),
+          exit: series(c.length, (i) => e[i] != null && c[i] > e[i]),
+        };
+      },
+    },
+    stochastic: {
+      group: 'B', no: 19, name: 'Stochastic',
+      desc: 'Mua khi %K cắt lên %D từ vùng quá bán, bán khi %K cắt xuống %D từ vùng quá mua.',
+      params: [
+        { key: 'period', label: 'Chu kỳ %K', def: 14, min: 3, max: 50, step: 1 },
+        { key: 'smooth', label: 'Làm mượt %K', def: 3, min: 1, max: 10, step: 1 },
+        { key: 'low', label: 'Quá bán dưới', def: 20, min: 5, max: 50, step: 1 },
+        { key: 'high', label: 'Quá mua trên', def: 80, min: 50, max: 95, step: 1 },
+      ],
+      lookback: function (p) { return p.period + p.smooth + 3; },
+      validate: function (p) { if (p.low >= p.high) return 'Ngưỡng quá bán phải nhỏ hơn ngưỡng quá mua.'; },
+      signals: function (bars, p) {
+        const x = ohlcv(bars);
+        const s = ind.stochastic(x.h, x.l, x.c, p.period, 3, p.smooth);
+        return {
+          entry: series(x.c.length, (i) => crossUp(s.k, s.d, i) && s.k[i - 1] < p.low),
+          exit: series(x.c.length, (i) => crossDown(s.k, s.d, i) && s.k[i - 1] > p.high),
+        };
+      },
+    },
+    stochRsi: {
+      group: 'B', no: 20, name: 'Stochastic RSI',
+      desc: 'Stochastic tính trên RSI (nhạy hơn RSI). Mua khi %K cắt lên %D từ vùng quá bán, bán khi cắt xuống từ vùng quá mua.',
+      params: [
+        { key: 'rsiPeriod', label: 'Chu kỳ RSI', def: 14, min: 2, max: 50, step: 1 },
+        { key: 'period', label: 'Chu kỳ Stochastic', def: 14, min: 3, max: 50, step: 1 },
+        { key: 'low', label: 'Quá bán dưới', def: 20, min: 5, max: 50, step: 1 },
+        { key: 'high', label: 'Quá mua trên', def: 80, min: 50, max: 95, step: 1 },
+      ],
+      lookback: function (p) { return p.rsiPeriod + p.period + 6; },
+      validate: function (p) { if (p.low >= p.high) return 'Ngưỡng quá bán phải nhỏ hơn ngưỡng quá mua.'; },
+      signals: function (bars, p) {
+        const s = ind.stochRsi(pick(bars, 'close'), p.rsiPeriod, p.period, 3, 3);
+        return {
+          entry: series(s.k.length, (i) => crossUp(s.k, s.d, i) && s.k[i - 1] < p.low),
+          exit: series(s.k.length, (i) => crossDown(s.k, s.d, i) && s.k[i - 1] > p.high),
+        };
+      },
+    },
+    williamsR: {
+      group: 'B', no: 21, name: 'Williams %R',
+      desc: 'Mua khi %R thoát khỏi vùng quá bán (cắt lên ngưỡng dưới), bán khi rời vùng quá mua (cắt xuống ngưỡng trên).',
+      params: [
+        { key: 'period', label: 'Chu kỳ', def: 14, min: 3, max: 50, step: 1 },
+        { key: 'low', label: 'Quá bán (âm)', def: -80, min: -99, max: -50, step: 1 },
+        { key: 'high', label: 'Quá mua (âm)', def: -20, min: -50, max: -1, step: 1 },
+      ],
+      lookback: function (p) { return p.period + 1; },
+      signals: function (bars, p) {
+        const x = ohlcv(bars);
+        const w = ind.williamsR(x.h, x.l, x.c, p.period);
+        return {
+          entry: series(w.length, (i) => crossUp(w, p.low, i)),
+          exit: series(w.length, (i) => crossDown(w, p.high, i)),
+        };
+      },
+    },
+    cci: {
+      group: 'B', no: 22, name: 'CCI',
+      desc: 'Bắt đảo chiều: mua khi CCI cắt lên −100, bán khi cắt xuống +100. Theo xu hướng: mua khi CCI vượt +100, bán khi xuống dưới 0.',
+      params: [
+        { key: 'period', label: 'Chu kỳ', def: 20, min: 5, max: 100, step: 1 },
+        { key: 'mode', label: 'Cách dùng', def: 'reversal', options: [['reversal', 'Bắt đảo chiều'], ['trend', 'Theo xu hướng']] },
+      ],
+      lookback: function (p) { return p.period + 1; },
+      signals: function (bars, p) {
+        const x = ohlcv(bars);
+        const v = ind.cci(x.h, x.l, x.c, p.period);
+        const trend = p.mode === 'trend';
+        return {
+          entry: series(v.length, (i) => crossUp(v, trend ? 100 : -100, i)),
+          exit: series(v.length, (i) => crossDown(v, trend ? 0 : 100, i)),
+        };
+      },
+    },
+    roc: {
+      group: 'B', no: 23, name: 'ROC / Momentum',
+      desc: 'Tốc độ thay đổi giá so với N phiên trước. Mua khi ROC vượt lên ngưỡng, bán khi ROC xuống dưới 0.',
+      params: [
+        { key: 'period', label: 'So với N phiên trước', def: 12, min: 2, max: 250, step: 1 },
+        { key: 'threshold', label: 'Mua khi ROC trên (%)', def: 0, min: -20, max: 50, step: 0.5 },
+      ],
+      lookback: function (p) { return p.period + 1; },
+      signals: function (bars, p) {
+        const r = ind.roc(pick(bars, 'close'), p.period);
+        return {
+          entry: series(r.length, (i) => crossUp(r, p.threshold, i)),
+          exit: series(r.length, (i) => crossDown(r, 0, i)),
+        };
+      },
+    },
+    rsiDivergence: {
+      group: 'B', no: 24, name: 'Phân kỳ RSI',
+      desc: 'Mua khi giá tạo đáy thấp hơn đáy trước trong N phiên nhưng RSI tạo đáy cao hơn (phân kỳ dương), RSI còn thấp và giá bắt đầu nhích lên. ' +
+        'Bán khi có phân kỳ âm (giá đỉnh cao hơn, RSI đỉnh thấp hơn) và giá bắt đầu giảm.',
+      params: [
+        { key: 'rsiPeriod', label: 'Chu kỳ RSI', def: 14, min: 2, max: 50, step: 1 },
+        { key: 'lookback', label: 'So với đáy/đỉnh trong (phiên)', def: 40, min: 10, max: 120, step: 1 },
+        { key: 'buyBelow', label: 'RSI đáy dưới', def: 40, min: 10, max: 60, step: 1 },
+        { key: 'sellAbove', label: 'RSI đỉnh trên', def: 60, min: 40, max: 90, step: 1 },
+      ],
+      lookback: function (p) { return p.lookback + p.rsiPeriod + 1; },
+      signals: function (bars, p) {
+        const c = pick(bars, 'close');
+        const r = ind.rsi(c, p.rsiPeriod);
+        const n = c.length;
+        const entry = new Array(n).fill(false), exit = new Array(n).fill(false);
+        for (let i = p.lookback; i < n; i++) {
+          if (r[i] == null || r[i - p.lookback] == null) continue;
+          const k = argExt(c, i - 2, i, false), j = argExt(c, i - p.lookback, i - 5, false);
+          entry[i] = k >= 0 && j >= 0 && c[k] < c[j] && r[k] > r[j] && r[k] < p.buyBelow && c[i] > c[i - 1];
+          const kh = argExt(c, i - 2, i, true), jh = argExt(c, i - p.lookback, i - 5, true);
+          exit[i] = kh >= 0 && jh >= 0 && c[kh] > c[jh] && r[kh] < r[jh] && r[kh] > p.sellAbove && c[i] < c[i - 1];
+        }
+        return { entry: entry, exit: exit };
+      },
+    },
+    ultimate: {
+      group: 'B', no: 25, name: 'Ultimate Oscillator',
+      desc: 'Dao động kết hợp 3 khung (7, 14, 28 phiên). Mua khi cắt lên ngưỡng quá bán, bán khi cắt xuống ngưỡng quá mua.',
+      params: [
+        { key: 'a', label: 'Chu kỳ ngắn', def: 7, min: 2, max: 30, step: 1 },
+        { key: 'b', label: 'Chu kỳ trung', def: 14, min: 3, max: 60, step: 1 },
+        { key: 'c', label: 'Chu kỳ dài', def: 28, min: 4, max: 120, step: 1 },
+        { key: 'low', label: 'Quá bán dưới', def: 30, min: 10, max: 50, step: 1 },
+        { key: 'high', label: 'Quá mua trên', def: 70, min: 50, max: 90, step: 1 },
+      ],
+      lookback: function (p) { return p.c + 1; },
+      validate: function (p) { if (!(p.a < p.b && p.b < p.c)) return 'Cần chu kỳ ngắn < trung < dài.'; },
+      signals: function (bars, p) {
+        const x = ohlcv(bars);
+        const u = ind.ultimate(x.h, x.l, x.c, p.a, p.b, p.c);
+        return {
+          entry: series(u.length, (i) => crossUp(u, p.low, i)),
+          exit: series(u.length, (i) => crossDown(u, p.high, i)),
+        };
+      },
+    },
+
+    // ===== C. Biến động, kênh giá =====
+    bbReversion: {
+      group: 'C', no: 27, name: 'Bollinger: về dải giữa',
+      desc: 'Mua khi giá đóng cửa quay lại trên dải dưới Bollinger (sau khi rơi ra ngoài), bán khi giá chạm dải giữa.',
+      params: [
+        { key: 'period', label: 'Chu kỳ', def: 20, min: 5, max: 100, step: 1 },
+        { key: 'mult', label: 'Độ lệch chuẩn', def: 2, min: 1, max: 4, step: 0.1 },
+      ],
+      lookback: function (p) { return p.period + 1; },
+      signals: function (bars, p) {
+        const c = pick(bars, 'close');
+        const b = ind.bollinger(c, p.period, p.mult);
+        return {
+          entry: series(c.length, (i) => crossUp(c, b.lower, i)),
+          exit: series(c.length, (i) => b.mid[i] != null && c[i] >= b.mid[i]),
+        };
+      },
+    },
+    bbSqueeze: {
+      group: 'C', no: 28, name: 'Bollinger thắt nút',
+      desc: 'Độ rộng dải Bollinger hẹp nhất trong nhiều phiên (thị trường tích lũy). Mua khi giá vượt dải trên trong vòng K phiên sau lúc thắt nút, bán khi giá thủng dải giữa.',
+      params: [
+        { key: 'period', label: 'Chu kỳ', def: 20, min: 5, max: 100, step: 1 },
+        { key: 'mult', label: 'Độ lệch chuẩn', def: 2, min: 1, max: 4, step: 0.1 },
+        { key: 'squeeze', label: 'Hẹp nhất trong (phiên)', def: 120, min: 20, max: 300, step: 1 },
+        { key: 'window', label: 'Bứt phá trong K phiên', def: 10, min: 1, max: 40, step: 1 },
+      ],
+      lookback: function (p) { return p.period + p.squeeze; },
+      signals: function (bars, p) {
+        const c = pick(bars, 'close');
+        const b = ind.bollinger(c, p.period, p.mult);
+        const bw = b.mid.map((m, i) => (m ? (b.upper[i] - b.lower[i]) / m : null));
+        const minBw = ind.lowest(bw.map((x) => (x == null ? Infinity : x)), p.squeeze);
+        const sq = series(c.length, (i) => bw[i] != null && minBw[i] != null && isFinite(minBw[i]) && bw[i] <= minBw[i] * 1.05);
+        const recent = series(c.length, (i) => { for (let j = Math.max(0, i - p.window); j <= i; j++) if (sq[j]) return true; return false; });
+        return {
+          entry: series(c.length, (i) => crossUp(c, b.upper, i) && recent[i]),
+          exit: series(c.length, (i) => crossDown(c, b.mid, i)),
+        };
+      },
+    },
+    keltner: {
+      group: 'C', no: 29, name: 'Bứt phá kênh Keltner',
+      desc: 'Kênh EMA ± k × ATR. Mua khi giá đóng cửa vượt cạnh trên, bán khi thủng đường giữa.',
+      params: [
+        { key: 'period', label: 'Chu kỳ EMA', def: 20, min: 5, max: 100, step: 1 },
+        { key: 'mult', label: 'Hệ số ATR', def: 2, min: 0.5, max: 5, step: 0.1 },
+        { key: 'atr', label: 'Chu kỳ ATR', def: 10, min: 2, max: 50, step: 1 },
+      ],
+      lookback: function (p) { return Math.max(p.period, p.atr) + 1; },
+      signals: function (bars, p) {
+        const x = ohlcv(bars);
+        const k = ind.keltner(x.h, x.l, x.c, p.period, p.mult, p.atr);
+        return {
+          entry: series(x.c.length, (i) => crossUp(x.c, k.upper, i)),
+          exit: series(x.c.length, (i) => crossDown(x.c, k.mid, i)),
+        };
+      },
+    },
+    chandelier: {
+      group: 'C', no: 30, name: 'Dừng lỗ động ATR (Chandelier)',
+      desc: 'Đường dừng lỗ = đỉnh N phiên − k × ATR (khi tăng) / đáy N phiên + k × ATR (khi giảm). Mua khi giá vượt đường dừng của chiều giảm, bán khi thủng đường dừng của chiều tăng.',
+      params: [
+        { key: 'period', label: 'Chu kỳ', def: 22, min: 5, max: 100, step: 1 },
+        { key: 'mult', label: 'Hệ số ATR', def: 3, min: 1, max: 6, step: 0.1 },
+      ],
+      lookback: function (p) { return p.period + 2; },
+      signals: function (bars, p) {
+        const x = ohlcv(bars);
+        const hh = ind.highest(x.h, p.period), ll = ind.lowest(x.l, p.period), a = ind.atr(x.h, x.l, x.c, p.period);
+        const n = x.c.length, dir = new Array(n).fill(null);
+        let d = null;
+        for (let i = 1; i < n; i++) {
+          if (a[i - 1] == null || hh[i - 1] == null) continue;
+          const longStop = hh[i - 1] - p.mult * a[i - 1], shortStop = ll[i - 1] + p.mult * a[i - 1];
+          if (d == null) d = x.c[i] >= x.c[i - 1] ? 1 : -1;
+          else if (d === -1 && x.c[i] > shortStop) d = 1;
+          else if (d === 1 && x.c[i] < longStop) d = -1;
+          dir[i] = d;
+        }
+        return {
+          entry: series(n, (i) => i > 0 && dir[i - 1] === -1 && dir[i] === 1),
+          exit: series(n, (i) => i > 0 && dir[i - 1] === 1 && dir[i] === -1),
+        };
+      },
+    },
+    nr7: {
+      group: 'C', no: 31, name: 'Bứt phá sau phiên biên độ hẹp (NR7)',
+      desc: 'Phiên trước có biên độ cao–thấp hẹp nhất N phiên (nén biến động). Mua khi giá đóng cửa vượt đỉnh phiên đó, bán khi thủng đáy M phiên trước.',
+      params: [
+        { key: 'period', label: 'Hẹp nhất trong N phiên', def: 7, min: 4, max: 20, step: 1 },
+        { key: 'exitLookback', label: 'Bán khi thủng đáy M phiên', def: 10, min: 2, max: 60, step: 1 },
+      ],
+      lookback: function (p) { return Math.max(p.period, p.exitLookback) + 2; },
+      signals: function (bars, p) {
+        const x = ohlcv(bars);
+        const range = x.h.map((h, i) => h - x.l[i]);
+        const minR = ind.lowest(range, p.period), lowM = ind.lowest(x.l, p.exitLookback);
+        return {
+          entry: series(range.length, (i) => i > 0 && minR[i - 1] != null && range[i - 1] <= minR[i - 1] && x.c[i] > x.h[i - 1]),
+          exit: series(range.length, (i) => i > 0 && lowM[i - 1] != null && x.c[i] < lowM[i - 1]),
+        };
+      },
+    },
+    vcp: {
+      group: 'C', no: 32, name: 'Nền giá co hẹp (VCP)',
+      desc: 'Kiểu Minervini: biến động ngắn hạn co lại so với dài hạn, giá trên MA. Mua khi giá vượt đỉnh của nền, bán khi thủng MA.',
+      params: [
+        { key: 'base', label: 'Độ dài nền (phiên)', def: 50, min: 20, max: 150, step: 1 },
+        { key: 'short', label: 'Biến động ngắn (phiên)', def: 10, min: 3, max: 30, step: 1 },
+        { key: 'ratio', label: 'Biến động ngắn < k × dài', def: 0.6, min: 0.2, max: 1, step: 0.05 },
+        { key: 'ma', label: 'MA xu hướng', def: 50, min: 10, max: 200, step: 1 },
+      ],
+      lookback: function (p) { return Math.max(p.base, p.ma) + 2; },
+      validate: function (p) { if (p.short >= p.base) return 'Biến động ngắn phải ít phiên hơn độ dài nền.'; },
+      signals: function (bars, p) {
+        const x = ohlcv(bars);
+        const vs = ind.volatility(x.c, p.short), vl = ind.volatility(x.c, p.base);
+        const top = ind.highest(x.h, p.base), ma = ind.sma(x.c, p.ma);
+        return {
+          entry: series(x.c.length, (i) => i > 0 && vs[i - 1] != null && vl[i - 1] && top[i - 1] != null && ma[i] != null &&
+            vs[i - 1] < p.ratio * vl[i - 1] && x.c[i] > top[i - 1] && x.c[i] > ma[i]),
+          exit: series(x.c.length, (i) => crossDown(x.c, ma, i)),
+        };
+      },
+    },
+
+    // ===== D. Giá và khối lượng =====
+    obv: {
+      group: 'D', no: 34, name: 'OBV',
+      desc: 'Mua khi OBV (khối lượng cân bằng) cắt lên trung bình của nó và giá trên MA cùng chu kỳ, bán khi OBV cắt xuống.',
+      params: [{ key: 'period', label: 'Chu kỳ trung bình', def: 20, min: 3, max: 100, step: 1 }],
+      lookback: function (p) { return p.period + 1; },
+      signals: function (bars, p) {
+        const x = ohlcv(bars);
+        const o = ind.obv(x.c, x.v), m = ind.sma(o, p.period), ma = ind.sma(x.c, p.period);
+        return {
+          entry: series(o.length, (i) => crossUp(o, m, i) && ma[i] != null && x.c[i] > ma[i]),
+          exit: series(o.length, (i) => crossDown(o, m, i)),
+        };
+      },
+    },
+    mfi: {
+      group: 'D', no: 35, name: 'MFI (dòng tiền)',
+      desc: 'RSI có trọng số khối lượng. Mua khi MFI cắt lên ngưỡng quá bán, bán khi cắt xuống ngưỡng quá mua.',
+      params: [
+        { key: 'period', label: 'Chu kỳ', def: 14, min: 3, max: 50, step: 1 },
+        { key: 'low', label: 'Quá bán dưới', def: 20, min: 5, max: 50, step: 1 },
+        { key: 'high', label: 'Quá mua trên', def: 80, min: 50, max: 95, step: 1 },
+      ],
+      lookback: function (p) { return p.period + 1; },
+      signals: function (bars, p) {
+        const x = ohlcv(bars);
+        const m = ind.mfi(x.h, x.l, x.c, x.v, p.period);
+        return {
+          entry: series(m.length, (i) => crossUp(m, p.low, i)),
+          exit: series(m.length, (i) => crossDown(m, p.high, i)),
+        };
+      },
+    },
+    cmf: {
+      group: 'D', no: 36, name: 'Chaikin Money Flow',
+      desc: 'Mua khi CMF vượt lên ngưỡng dương (tiền vào), bán khi CMF xuống dưới ngưỡng âm (tiền ra).',
+      params: [
+        { key: 'period', label: 'Chu kỳ', def: 20, min: 3, max: 100, step: 1 },
+        { key: 'threshold', label: 'Ngưỡng', def: 0.05, min: 0, max: 0.5, step: 0.01 },
+      ],
+      lookback: function (p) { return p.period + 1; },
+      signals: function (bars, p) {
+        const x = ohlcv(bars);
+        const m = ind.cmf(x.h, x.l, x.c, x.v, p.period);
+        return {
+          entry: series(m.length, (i) => crossUp(m, p.threshold, i)),
+          exit: series(m.length, (i) => crossDown(m, -p.threshold, i)),
+        };
+      },
+    },
+    vwap: {
+      group: 'D', no: 37, name: 'Giá so với VWAP',
+      desc: 'VWAP N phiên = giá bình quân theo khối lượng. Mua khi giá đóng cửa cắt lên VWAP, bán khi cắt xuống.',
+      params: [{ key: 'period', label: 'Chu kỳ VWAP', def: 20, min: 3, max: 200, step: 1 }],
+      lookback: function (p) { return p.period + 1; },
+      signals: function (bars, p) {
+        const x = ohlcv(bars);
+        const w = ind.vwap(x.h, x.l, x.c, x.v, p.period);
+        return { entry: series(w.length, (i) => crossUp(x.c, w, i)), exit: series(w.length, (i) => crossDown(x.c, w, i)) };
+      },
+    },
+    pocketPivot: {
+      group: 'D', no: 38, name: 'Khối lượng đột biến (pocket pivot)',
+      desc: 'Phiên tăng giá có khối lượng lớn hơn mọi phiên giảm trong N phiên trước, giá trên MA xu hướng → mua. Bán khi thủng MA ngắn.',
+      params: [
+        { key: 'lookback', label: 'So với phiên giảm trong', def: 10, min: 3, max: 30, step: 1 },
+        { key: 'trendMa', label: 'MA xu hướng', def: 50, min: 10, max: 200, step: 1 },
+        { key: 'exitMa', label: 'Bán khi thủng MA', def: 20, min: 3, max: 100, step: 1 },
+      ],
+      lookback: function (p) { return Math.max(p.trendMa, p.exitMa, p.lookback) + 1; },
+      signals: function (bars, p) {
+        const x = ohlcv(bars);
+        const t = ind.sma(x.c, p.trendMa), e = ind.sma(x.c, p.exitMa);
+        return {
+          entry: series(x.c.length, function (i) {
+            if (i < p.lookback || t[i] == null || !(x.c[i] > x.c[i - 1]) || !(x.c[i] > t[i])) return false;
+            let maxDown = 0;
+            for (let j = i - p.lookback; j < i; j++) if (j > 0 && x.c[j] < x.c[j - 1]) maxDown = Math.max(maxDown, x.v[j]);
+            return x.v[i] > maxDown && x.v[i] > 0;
+          }),
+          exit: series(x.c.length, (i) => crossDown(x.c, e, i)),
+        };
+      },
+    },
+    chaikinOsc: {
+      group: 'D', no: 39, name: 'Tích lũy/phân phối (Chaikin Oscillator)',
+      desc: 'Dao động Chaikin = EMA nhanh − EMA chậm của đường tích lũy/phân phối. Mua khi cắt lên 0 (tích lũy), bán khi cắt xuống 0 (phân phối).',
+      params: [
+        { key: 'fast', label: 'EMA nhanh', def: 3, min: 2, max: 20, step: 1 },
+        { key: 'slow', label: 'EMA chậm', def: 10, min: 3, max: 60, step: 1 },
+      ],
+      lookback: function (p) { return p.slow + 1; },
+      validate: function (p) { if (p.fast >= p.slow) return 'EMA nhanh phải nhỏ hơn EMA chậm.'; },
+      signals: function (bars, p) {
+        const x = ohlcv(bars);
+        const a = ind.adl(x.h, x.l, x.c, x.v);
+        const f = ind.ema(a, p.fast), s = ind.ema(a, p.slow);
+        const osc = f.map((v, i) => (v != null && s[i] != null ? v - s[i] : null));
+        return { entry: series(osc.length, (i) => crossUp(osc, 0, i)), exit: series(osc.length, (i) => crossDown(osc, 0, i)) };
+      },
+    },
+
+    // ===== E. Mẫu hình giá và nến =====
+    engulfing: {
+      group: 'E', no: 40, name: 'Nến nhấn chìm',
+      desc: 'Mua khi có nến nhấn chìm tăng (thân nến tăng bao trọn thân nến giảm trước), bán khi có nến nhấn chìm giảm hoặc giá thủng MA.',
+      params: [{ key: 'exitMa', label: 'Bán khi thủng MA', def: 20, min: 3, max: 200, step: 1 }],
+      lookback: function (p) { return p.exitMa + 1; },
+      signals: function (bars, p) {
+        const x = ohlcv(bars);
+        const ma = ind.sma(x.c, p.exitMa);
+        const bull = (i) => i > 0 && x.c[i - 1] < x.o[i - 1] && x.c[i] > x.o[i] && x.o[i] <= x.c[i - 1] && x.c[i] >= x.o[i - 1];
+        const bear = (i) => i > 0 && x.c[i - 1] > x.o[i - 1] && x.c[i] < x.o[i] && x.o[i] >= x.c[i - 1] && x.c[i] <= x.o[i - 1];
+        return { entry: series(x.c.length, bull), exit: series(x.c.length, (i) => bear(i) || crossDown(x.c, ma, i)) };
+      },
+    },
+    hammer: {
+      group: 'E', no: 41, name: 'Nến búa / sao băng',
+      desc: 'Nến búa (bóng dưới dài ≥ k lần thân) khi giá dưới MA, phiên sau tăng xác nhận → mua. Nến sao băng (bóng trên dài) khi giá trên MA, phiên sau giảm → bán; bán cả khi thủng MA.',
+      params: [
+        { key: 'ma', label: 'MA xu hướng', def: 20, min: 3, max: 200, step: 1 },
+        { key: 'ratio', label: 'Bóng nến ≥ k lần thân', def: 2, min: 1, max: 5, step: 0.5 },
+      ],
+      lookback: function (p) { return p.ma + 2; },
+      signals: function (bars, p) {
+        const x = ohlcv(bars);
+        const ma = ind.sma(x.c, p.ma);
+        const shape = function (j) {
+          const range = x.h[j] - x.l[j];
+          const body = Math.max(Math.abs(x.c[j] - x.o[j]), range * 0.1);
+          return { lower: Math.min(x.o[j], x.c[j]) - x.l[j], upper: x.h[j] - Math.max(x.o[j], x.c[j]), body: body, range: range };
+        };
+        const hammer = function (j) {
+          const s = shape(j);
+          return s.range > 0 && ma[j] != null && x.c[j] < ma[j] && s.lower >= p.ratio * s.body && s.upper <= s.body;
+        };
+        const star = function (j) {
+          const s = shape(j);
+          return s.range > 0 && ma[j] != null && x.c[j] > ma[j] && s.upper >= p.ratio * s.body && s.lower <= s.body;
+        };
+        return {
+          entry: series(x.c.length, (i) => i > 0 && hammer(i - 1) && x.c[i] > x.c[i - 1]),
+          exit: series(x.c.length, (i) => (i > 0 && star(i - 1) && x.c[i] < x.c[i - 1]) || crossDown(x.c, ma, i)),
+        };
+      },
+    },
+    gap: {
+      group: 'E', no: 42, name: 'Gap tăng',
+      desc: 'Mua khi giá mở gap tăng (đáy phiên cao hơn đỉnh phiên trước ít nhất x%) và đóng cửa tăng. Bán khi giá lấp gap (đóng cửa dưới đỉnh phiên trước gap) hoặc có gap giảm.',
+      params: [{ key: 'minGap', label: 'Gap tối thiểu (%)', def: 0.5, min: 0, max: 10, step: 0.1 }],
+      lookback: function () { return 2; },
+      signals: function (bars, p) {
+        const x = ohlcv(bars);
+        const n = x.c.length, g = p.minGap / 100;
+        const entry = new Array(n).fill(false), exit = new Array(n).fill(false);
+        let level = null;
+        for (let i = 1; i < n; i++) {
+          if (x.l[i] > x.h[i - 1] * (1 + g) && x.c[i] > x.o[i]) { entry[i] = true; level = x.h[i - 1]; continue; }
+          exit[i] = (level != null && x.c[i] < level) || x.h[i] < x.l[i - 1] * (1 - g);
+        }
+        return { entry: entry, exit: exit };
+      },
+    },
+    high52: {
+      group: 'E', no: 43, name: 'Đỉnh 52 tuần',
+      desc: 'Mua khi giá đóng cửa vượt đỉnh cao nhất N phiên (mặc định ~52 tuần), bán khi thủng đáy M phiên trước. Không cần khối lượng như Breakout.',
+      params: [
+        { key: 'period', label: 'Đỉnh N phiên', def: 250, min: 50, max: 500, step: 1 },
+        { key: 'exitLookback', label: 'Bán khi thủng đáy M phiên', def: 20, min: 2, max: 120, step: 1 },
+      ],
+      lookback: function (p) { return p.period + 1; },
+      signals: function (bars, p) {
+        const x = ohlcv(bars);
+        const hh = ind.highest(x.h, p.period), ll = ind.lowest(x.l, p.exitLookback);
+        return {
+          entry: series(x.c.length, (i) => i > 0 && hh[i - 1] != null && x.c[i] > hh[i - 1]),
+          exit: series(x.c.length, (i) => i > 0 && ll[i - 1] != null && x.c[i] < ll[i - 1]),
+        };
+      },
+    },
+    pivot: {
+      group: 'E', no: 44, name: 'Pivot point',
+      desc: 'Pivot P = (cao + thấp + đóng cửa)/3 của tuần/tháng trước, kháng cự R1 = 2P − thấp. Mua khi giá vượt R1, bán khi thủng P.',
+      params: [{ key: 'period', label: 'Pivot theo', def: 'week', options: [['week', 'Tuần trước'], ['month', 'Tháng trước']] }],
+      lookback: function (p) { return p.period === 'month' ? 45 : 12; },
+      signals: function (bars, p) {
+        const x = ohlcv(bars);
+        const n = x.c.length, P = new Array(n).fill(null), R1 = new Array(n).fill(null);
+        const keyOf = function (t) {
+          const d = vnDate(t);
+          if (p.period === 'month') return d.getUTCFullYear() * 12 + d.getUTCMonth();
+          return Math.floor((Math.floor((t + 7 * 3600) / 86400) + 3) / 7); // tuần bắt đầu thứ Hai
+        };
+        let key = null, cur = null, prev = null;
+        for (let i = 0; i < n; i++) {
+          const k = keyOf(bars[i].time);
+          if (k !== key) { prev = cur; cur = { h: x.h[i], l: x.l[i], c: x.c[i] }; key = k; }
+          else { cur.h = Math.max(cur.h, x.h[i]); cur.l = Math.min(cur.l, x.l[i]); cur.c = x.c[i]; }
+          if (prev) { P[i] = (prev.h + prev.l + prev.c) / 3; R1[i] = 2 * P[i] - prev.l; }
+        }
+        return { entry: series(n, (i) => crossUp(x.c, R1, i)), exit: series(n, (i) => crossDown(x.c, P, i)) };
+      },
+    },
+    fibo: {
+      group: 'E', no: 45, name: 'Hồi về Fibonacci',
+      desc: 'Trong nhịp tăng N phiên (đáy trước đỉnh), mua khi giá điều chỉnh chạm vùng Fibonacci (mặc định 50%) và đóng cửa nến tăng. ' +
+        'Bán khi giá vượt đỉnh cũ (đạt mục tiêu) hoặc thủng mức 78,6%.',
+      params: [
+        { key: 'lookback', label: 'Nhịp tăng trong (phiên)', def: 60, min: 15, max: 250, step: 1 },
+        { key: 'zone', label: 'Mức hồi mua (%)', def: 50, min: 23.6, max: 78.6, step: 0.1 },
+        { key: 'stop', label: 'Thủng mức (%) thì bán', def: 78.6, min: 50, max: 100, step: 0.1 },
+      ],
+      lookback: function (p) { return p.lookback + 1; },
+      validate: function (p) { if (p.zone >= p.stop) return 'Mức hồi mua phải nhỏ hơn mức bán.'; },
+      signals: function (bars, p) {
+        const x = ohlcv(bars);
+        const n = x.c.length, entry = new Array(n).fill(false), exit = new Array(n).fill(false);
+        for (let i = p.lookback; i < n; i++) {
+          const hi = argExt(x.h, i - p.lookback, i - 1, true), lo = argExt(x.l, i - p.lookback, i - 1, false);
+          const H = x.h[hi], L = x.l[lo], R = H - L;
+          if (!(R > 0)) continue;
+          const lvl = H - (p.zone / 100) * R, stopLvl = H - (p.stop / 100) * R;
+          entry[i] = lo < hi && x.l[i] <= lvl && x.c[i] > x.o[i] && x.c[i] >= stopLvl;
+          exit[i] = x.c[i] > H || x.c[i] < stopLvl;
+        }
+        return { entry: entry, exit: exit };
+      },
+    },
+
+    // ===== F. So với thị trường, lịch =====
+    relStrength: {
+      group: 'F', no: 46, name: 'Sức mạnh tương đối so với VN-Index',
+      needsIndex: true,
+      desc: 'Đường RS = giá / VN-Index. Mua khi RS cắt lên trung bình của nó (mạnh hơn thị trường) và giá trên MA, bán khi RS cắt xuống.',
+      params: [{ key: 'period', label: 'Chu kỳ trung bình', def: 50, min: 5, max: 250, step: 1 }],
+      lookback: function (p) { return p.period + 1; },
+      signals: function (bars, p, ctx) {
+        const c = pick(bars, 'close');
+        const idx = alignIndex(bars, ctx && ctx.index);
+        if (!idx) return { entry: c.map(() => false), exit: c.map(() => false) };
+        const rs = c.map((v, i) => (idx[i] ? v / idx[i] : null));
+        const m = ind.smaSkip(rs, p.period), ma = ind.sma(c, p.period);
+        return {
+          entry: series(c.length, (i) => crossUp(rs, m, i) && ma[i] != null && c[i] > ma[i]),
+          exit: series(c.length, (i) => crossDown(rs, m, i)),
+        };
+      },
+    },
+    marketFilter: {
+      group: 'F', no: 47, name: 'Thuận thị trường (lọc VN-Index)',
+      needsIndex: true,
+      desc: 'Chỉ mua khi VN-Index trên MA dài (thị trường tốt) và giá cắt lên MA ngắn. Bán khi giá thủng MA ngắn hoặc VN-Index thủng MA dài.',
+      params: [
+        { key: 'indexMa', label: 'MA của VN-Index', def: 50, min: 5, max: 250, step: 1 },
+        { key: 'ma', label: 'MA của mã', def: 20, min: 2, max: 200, step: 1 },
+      ],
+      lookback: function (p) { return Math.max(p.indexMa, p.ma) + 1; },
+      signals: function (bars, p, ctx) {
+        const c = pick(bars, 'close');
+        const idx = alignIndex(bars, ctx && ctx.index);
+        if (!idx) return { entry: c.map(() => false), exit: c.map(() => false) };
+        const im = ind.smaSkip(idx, p.indexMa), ma = ind.sma(c, p.ma);
+        const good = series(c.length, (i) => im[i] != null && idx[i] > im[i]);
+        return {
+          entry: series(c.length, (i) => good[i] && ma[i] != null && (crossUp(c, ma, i) || (turnOn(good, i) && c[i] > ma[i]))),
+          exit: series(c.length, (i) => crossDown(c, ma, i) || (i > 0 && good[i - 1] && !good[i])),
+        };
+      },
+    },
+    seasonal: {
+      group: 'F', no: 48, name: 'Hiệu ứng cuối/đầu tháng',
+      desc: 'Mua ở phiên đầu tiên từ ngày X của tháng (cuối tháng), bán ở phiên đầu tiên từ ngày Y của tháng sau. Khai thác dòng tiền đầu tháng.',
+      params: [
+        { key: 'entryDay', label: 'Mua từ ngày', def: 25, min: 15, max: 31, step: 1 },
+        { key: 'exitDay', label: 'Bán từ ngày (tháng sau)', def: 5, min: 1, max: 14, step: 1 },
+      ],
+      lookback: function () { return 2; },
+      signals: function (bars, p) {
+        const d = bars.map((b) => vnDate(b.time));
+        const day = d.map((x) => x.getUTCDate()), mon = d.map((x) => x.getUTCFullYear() * 12 + x.getUTCMonth());
+        return {
+          entry: series(day.length, (i) => day[i] >= p.entryDay && (i === 0 || mon[i - 1] !== mon[i] || day[i - 1] < p.entryDay)),
+          exit: series(day.length, (i) => i > 0 && day[i] >= p.exitDay && day[i] < p.entryDay && (mon[i - 1] !== mon[i] || day[i - 1] < p.exitDay)),
+        };
+      },
+    },
+    trendTemplate: {
+      group: 'F', no: 49, name: 'CANSLIM kỹ thuật (Trend Template)',
+      desc: 'Giá > MA50 > MA150 > MA200, MA200 đi lên, giá cách đỉnh 52 tuần không quá x%. Mua khi vượt đỉnh N phiên kèm khối lượng lớn, bán khi thủng MA50.',
+      params: [
+        { key: 'near', label: 'Cách đỉnh 52 tuần tối đa (%)', def: 25, min: 5, max: 50, step: 1 },
+        { key: 'breakout', label: 'Vượt đỉnh N phiên', def: 20, min: 5, max: 60, step: 1 },
+        { key: 'volMult', label: 'KL > k lần TB 50 phiên', def: 1.4, min: 0, max: 5, step: 0.1 },
+      ],
+      lookback: function () { return 260; },
+      signals: function (bars, p) {
+        const x = ohlcv(bars);
+        const m50 = ind.sma(x.c, 50), m150 = ind.sma(x.c, 150), m200 = ind.sma(x.c, 200);
+        const hh = ind.highest(x.h, 250), hb = ind.highest(x.h, p.breakout), av = ind.sma(x.v, 50);
+        return {
+          entry: series(x.c.length, (i) => i > 20 && m200[i] != null && m200[i - 20] != null && hh[i] != null && hb[i - 1] != null &&
+            x.c[i] > m50[i] && m50[i] > m150[i] && m150[i] > m200[i] && m200[i] > m200[i - 20] &&
+            x.c[i] >= (1 - p.near / 100) * hh[i] && x.c[i] > hb[i - 1] && x.v[i] > p.volMult * (av[i - 1] || 0)),
+          exit: series(x.c.length, (i) => crossDown(x.c, m50, i)),
+        };
+      },
+    },
+    vote: {
+      group: 'F', no: 50, name: 'Bỏ phiếu đa số',
+      desc: 'Đếm 5 tín hiệu tăng: giá > MA50, MACD > signal, RSI14 > 50, Supertrend tăng, +DI > −DI. Mua khi số phiếu đạt ngưỡng, bán khi giảm xuống mức thoát.',
+      params: [
+        { key: 'need', label: 'Mua khi đủ (phiếu)', def: 4, min: 1, max: 5, step: 1 },
+        { key: 'exitAt', label: 'Bán khi còn ≤ (phiếu)', def: 2, min: 0, max: 4, step: 1 },
+      ],
+      lookback: function () { return 60; },
+      validate: function (p) { if (p.exitAt >= p.need) return 'Mức thoát phải nhỏ hơn mức mua.'; },
+      signals: function (bars, p) {
+        const x = ohlcv(bars);
+        const m50 = ind.sma(x.c, 50), md = ind.macd(x.c, 12, 26, 9), r = ind.rsi(x.c, 14);
+        const st = ind.supertrend(x.h, x.l, x.c, 10, 3).dir, dm = ind.dmi(x.h, x.l, x.c, 14);
+        const score = x.c.map(function (c, i) {
+          if (m50[i] == null || md.signal[i] == null || r[i] == null || st[i] == null || dm.plus[i] == null) return null;
+          return (c > m50[i]) + (md.macd[i] > md.signal[i]) + (r[i] > 50) + (st[i] === 1) + (dm.plus[i] > dm.minus[i]);
+        });
+        return {
+          entry: series(score.length, (i) => i > 0 && score[i] != null && score[i] >= p.need && (score[i - 1] == null || score[i - 1] < p.need)),
+          exit: series(score.length, (i) => score[i] != null && score[i] <= p.exitAt),
+        };
+      },
+    },
+  };
+
+  // Nhóm chiến lược (thứ tự hiển thị); mỗi chiến lược có group và số thứ tự no (1–50).
+  const GROUPS = [
+    { id: 'A', name: 'A. Theo xu hướng' },
+    { id: 'B', name: 'B. Động lượng, dao động' },
+    { id: 'C', name: 'C. Biến động, kênh giá' },
+    { id: 'D', name: 'D. Giá và khối lượng' },
+    { id: 'E', name: 'E. Mẫu hình giá và nến' },
+    { id: 'F', name: 'F. So với thị trường, lịch' },
+  ];
+  Object.assign(STRATEGIES, MORE);
+  // Sắp lại theo số thứ tự để Object.keys(STRATEGIES) đi đúng nhóm A → F.
+  Object.keys(STRATEGIES).sort(function (x, y) { return STRATEGIES[x].no - STRATEGIES[y].no; }).forEach(function (id) {
+    const st = STRATEGIES[id];
+    delete STRATEGIES[id];
+    STRATEGIES[id] = st;
+  });
+
   function defaultParams(id) {
     const out = {};
     STRATEGIES[id].params.forEach(function (d) { out[d.key] = d.def; });
@@ -284,7 +1181,8 @@
 
   // ---------- Mô phỏng ----------
 
-  // opts: { strategy, params, capital, costs, startIndex, stopLoss, takeProfit, signals?, direction? }
+  // opts: { strategy, params, capital, costs, startIndex, stopLoss, takeProfit, signals?, direction?, index? }
+  //   index: nến VN-Index cho chiến lược cần chỉ số (needsIndex), khớp theo ngày.
   //   stopLoss / takeProfit: tỷ lệ (0,07 = 7%), 0 hoặc null = tắt.
   //   signals: truyền sẵn { entry, exit } (dùng trong kiểm thử) thay cho strategy.
   //   direction (chỉ khi costs.shortable, tức phái sinh; cổ phiếu luôn 'long'):
@@ -315,7 +1213,7 @@
       const params = Object.assign(defaultParams(opts.strategy), opts.params || {});
       const bad = st.validate && st.validate(params);
       if (bad) throw new BacktestError(bad);
-      sig = st.signals(bars, params);
+      sig = st.signals(bars, params, { index: opts.index });
     }
     const sl = opts.stopLoss > 0 ? opts.stopLoss : 0;
     const tp = opts.takeProfit > 0 ? opts.takeProfit : 0;
@@ -403,6 +1301,73 @@
       next = { side: pos.side > 0 ? 'sell' : 'buy', reason: exitReason, waiting: true, close: name(pos.side) };
     }
     return { equity: equity, trades: trades, cash: cash, capital: capital, pending: next, costs: costs, direction: dir };
+  }
+
+  // HTML các <option> chiến lược gom theo nhóm A–F (<optgroup>), dùng cho ô chọn ở các trang. esc: hàm thoát HTML.
+  function selectOptions(esc) {
+    return GROUPS.map(function (g) {
+      const ids = Object.keys(STRATEGIES).filter(function (id) { return STRATEGIES[id].group === g.id; });
+      return '<optgroup label="' + esc(g.name) + '">' + ids.map(function (id) {
+        return '<option value="' + id + '">' + STRATEGIES[id].no + '. ' + esc(STRATEGIES[id].name) + '</option>';
+      }).join('') + '</optgroup>';
+    }).join('');
+  }
+
+  // ---------- Xếp hạng chiến lược ----------
+
+  // Tiêu chí xếp hạng: key trong metrics(), better = 'high' (càng lớn càng tốt) | 'low'.
+  const RANK_KEYS = {
+    totalReturn: { label: 'Tổng lợi nhuận', better: 'high' },
+    cagr: { label: 'Lợi nhuận năm hóa (CAGR)', better: 'high' },
+    sharpe: { label: 'Sharpe', better: 'high' },
+    maxDrawdown: { label: 'Sụt giảm tối đa', better: 'low' },
+    winRate: { label: 'Tỷ lệ thắng', better: 'high' },
+    profitFactor: { label: 'Profit factor', better: 'high' },
+  };
+
+  // Chạy nhiều chiến lược trên cùng dữ liệu, trả về bảng đã xếp hạng (không ném lỗi: chiến lược lỗi có `error`).
+  // opts: như run() (capital, costs, startIndex, stopLoss, takeProfit, direction, index) +
+  //   ids: danh sách chiến lược (mặc định tất cả), params: { id: tham số } (thiếu = mặc định), by: khóa RANK_KEYS.
+  // Mỗi dòng: { id, no, group, name, rank, metrics, closed, open, error }. Chiến lược không có giao dịch nào xếp cuối.
+  function rank(bars, opts) {
+    opts = opts || {};
+    const by = RANK_KEYS[opts.by] ? opts.by : 'totalReturn';
+    const ids = opts.ids || Object.keys(STRATEGIES);
+    const rows = ids.filter(function (id) { return STRATEGIES[id]; }).map(function (id) {
+      const st = STRATEGIES[id];
+      const row = { id: id, no: st.no, group: st.group, name: st.name, metrics: null, closed: 0, open: false, error: '' };
+      try {
+        const params = Object.assign(defaultParams(id), (opts.params && opts.params[id]) || {});
+        const res = run(bars, Object.assign({}, opts, { strategy: id, params: params, signals: null }));
+        row.metrics = metrics(res.equity, res.trades);
+        row.closed = row.metrics.trades;
+        row.open = res.trades.some(function (t) { return t.open; });
+      } catch (e) {
+        row.error = e && e.name === 'BacktestError' ? e.message : 'Lỗi khi chạy chiến lược.';
+      }
+      return row;
+    });
+    sortRank(rows, by);
+    return rows;
+  }
+
+  // Sắp xếp theo tiêu chí; chiến lược lỗi / chưa giao dịch / thiếu số liệu xếp cuối. Ghi lại `rank`.
+  function sortRank(rows, by) {
+    const better = RANK_KEYS[by].better;
+    const val = function (r) {
+      if (!r.metrics || (!r.closed && !r.open)) return null;
+      const v = r.metrics[by];
+      return v == null || (typeof v === 'number' && isNaN(v)) ? null : v;
+    };
+    rows.sort(function (a, b) {
+      const x = val(a), y = val(b);
+      if (x == null && y == null) return a.no - b.no;
+      if (x == null) return 1;
+      if (y == null) return -1;
+      return better === 'high' ? (y - x) || (a.no - b.no) : (x - y) || (a.no - b.no);
+    });
+    rows.forEach(function (r, i) { r.rank = val(r) == null ? null : i + 1; });
+    return rows;
   }
 
   // Mua và giữ: mua tối đa ở giá mở cửa phiên đầu tiên, giữ đến cuối (cùng phí, lô).
@@ -509,6 +1474,12 @@
     PRICE_UNIT: PRICE_UNIT,
     DEFAULT_COSTS: DEFAULT_COSTS,
     STRATEGIES: STRATEGIES,
+    GROUPS: GROUPS,
+    RANK_KEYS: RANK_KEYS,
+    rank: rank,
+    selectOptions: selectOptions,
+    sortRank: sortRank,
+    alignIndex: alignIndex,
     BacktestError: BacktestError,
     buyCost: buyCost,
     sellProceeds: sellProceeds,

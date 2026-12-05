@@ -135,6 +135,7 @@
       if (si < 0) { s.status = 'waiting'; return s; } // chưa có phiên nào kể từ ngày bắt đầu
       const res = bt.run(bars, {
         strategy: cfg.strategy, params: cfg.params, capital: per, startIndex: si, costs: costs, direction: cfg.direction,
+        index: indexBars,
         stopLoss: cfg.stopLoss / 100, takeProfit: cfg.takeProfit / 100,
       });
       s.cash = res.cash;

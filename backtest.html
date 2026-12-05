@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0e1117">
   <title>Backtest · ThảoChi Stock</title>
-  <link rel="stylesheet" href="css/style.css?v=20270127">
+  <link rel="stylesheet" href="css/style.css?v=20270128">
 </head>
 <body>
   <header class="topbar">
@@ -92,7 +92,32 @@
       </details>
 
       <button id="bt-run" type="submit" class="btn btn-primary btn-block">Chạy backtest</button>
+      <button id="bt-rank-run" type="button" class="btn btn-block bt-rank-run">Xếp hạng cả 50 chiến lược</button>
+      <p class="form-hint">Xếp hạng: chạy mọi chiến lược trên cùng mã, khoảng thời gian, vốn, cắt lỗ/chốt lời và phí ở trên
+        (tham số từng chiến lược lấy theo lần chạy gần nhất của bạn, chưa chạy thì mặc định).</p>
     </form>
+
+    <div class="bt-out">
+    <section id="bt-rank" class="panel bt-rank" hidden aria-live="polite">
+      <div class="bt-head">
+        <h2 id="bt-rank-title">Xếp hạng chiến lược</h2>
+        <span id="bt-rank-range" class="unit"></span>
+      </div>
+      <div class="bt-rank-ctrl">
+        <label class="form-field"><span>Xếp theo</span><select id="bt-rank-by" class="input"></select></label>
+        <label class="form-field"><span>Nhóm</span><select id="bt-rank-group" class="input"></select></label>
+      </div>
+      <p id="bt-rank-sum" class="bt-rank-sum"></p>
+      <div class="table-scroll">
+        <table class="board bt-table bt-rank-table">
+          <thead id="bt-rank-head"></thead>
+          <tbody id="bt-rank-body"></tbody>
+        </table>
+      </div>
+      <p class="form-hint">Bấm tên chiến lược để chạy backtest chi tiết. Số GD = số lệnh đã đóng, "+1" là còn một vị thế đang mở.
+        Bấm tiêu đề cột để đổi tiêu chí xếp hạng. Lưu ý: thử nhiều chiến lược trên cùng dữ liệu thì luôn có vài cái
+        trông rất tốt nhờ may mắn — nên kiểm tra lại chiến lược đứng đầu trên khoảng thời gian khác và trên các mã khác trước khi dùng.</p>
+    </section>
 
     <section id="bt-result" class="bt-result" hidden aria-live="polite">
       <div id="bt-data-warn" class="bt-warn" role="status" hidden></div>
@@ -137,6 +162,7 @@
         </div>
       </section>
     </section>
+    </div>
   </main>
 
   <footer class="footer">
@@ -146,13 +172,13 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
   <script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
-  <script src="js/config.js?v=20270127"></script>
-  <script src="js/auth.js?v=20270127"></script>
-  <script src="js/data.js?v=20270127"></script>
-  <script src="js/indicators.js?v=20270127"></script>
-  <script src="js/chart.js?v=20270127"></script>
-  <script src="js/backtest-chart.js?v=20270127"></script>
-  <script src="js/backtest.js?v=20270127"></script>
-  <script src="js/backtest-page.js?v=20270127"></script>
+  <script src="js/config.js?v=20270128"></script>
+  <script src="js/auth.js?v=20270128"></script>
+  <script src="js/data.js?v=20270128"></script>
+  <script src="js/indicators.js?v=20270128"></script>
+  <script src="js/chart.js?v=20270128"></script>
+  <script src="js/backtest-chart.js?v=20270128"></script>
+  <script src="js/backtest.js?v=20270128"></script>
+  <script src="js/backtest-page.js?v=20270128"></script>
 </body>
 </html>

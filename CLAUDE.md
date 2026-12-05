@@ -35,8 +35,18 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   - `js/data.js` — lớp lấy dữ liệu. **Mọi lệnh gọi mạng chỉ nằm ở đây.** Đổi nguồn dữ liệu
     = viết lớp mới cùng giao diện (`getHistory`, `getHistoryBatch`) rồi đổi một dòng trong `app.js`.
   - `js/indicators.js` — hàm tính chỉ báo thuần (không đụng DOM): SMA, EMA, Bollinger, RSI, MACD, ATR, Supertrend,
-    DMI/ADX (Wilder). Chiến lược giao dịch nằm ở `VST.backtest.STRATEGIES` (`js/backtest.js`) và dùng chung cho
+    DMI/ADX (Wilder), và bộ bổ sung cho 50 chiến lược (highest/lowest, WMA, Hull, KAMA, Stochastic, Stochastic RSI, Williams %R,
+    CCI, ROC, TRIX, Aroon, Vortex, Parabolic SAR, Ichimoku, Keltner, OBV, MFI, CMF, A/D, VWAP trượt, Ultimate, độ dốc hồi quy,
+    Heikin-Ashi, độ biến động). Chiến lược giao dịch nằm ở `VST.backtest.STRATEGIES` (`js/backtest.js`) và dùng chung cho
     trang Backtest, Cảnh báo, Danh mục giả lập — thêm chiến lược mới ở đó là cả 3 trang tự có.
+    **50 chiến lược** đánh số `no` 1–50, chia nhóm `group` theo `VST.backtest.GROUPS`: A Theo xu hướng, B Động lượng/dao động,
+    C Biến động/kênh giá, D Giá và khối lượng, E Mẫu hình giá và nến, F So với thị trường/lịch (thứ tự key của `STRATEGIES` = thứ tự số;
+    ô chọn dùng `bt.selectOptions(esc)` có `<optgroup>`). `signals(bars, params, ctx)`: `ctx.index` = nến VN-Index, chiến lược có
+    `needsIndex` (46, 47) cần nó — `run(..., { index })`, `VST.signals.find(..., ctx)`; các trang tải VN-Index cùng độ dài lịch sử.
+    Tín hiệu phiên i chỉ được dùng dữ liệu đến phiên i (kiểm thử "không dùng dữ liệu tương lai" chạy cho mọi chiến lược).
+    Xếp hạng: `VST.backtest.rank(bars, opts)` chạy mọi chiến lược cùng thiết lập → bảng xếp theo `RANK_KEYS`
+    (tổng LN, CAGR, Sharpe, sụt giảm tối đa, tỷ lệ thắng, profit factor; chiến lược không có giao dịch xếp cuối), `sortRank` đổi tiêu chí;
+    trang Backtest có nút "Xếp hạng cả 50 chiến lược" (`#bt-rank`).
   - `js/chart.js` — biểu đồ kỹ thuật dashboard (KLineChart `klinecharts@10.0.3`): nến, KL, MA, BOLL, RSI, MACD
     (chỉ báo tính bằng `VST.indicators`), công cụ vẽ (lưu `localStorage` theo mã), hàm định dạng dùng chung `VST.fmt*`.
     Tùy chọn `new VST.ChartView(els, { toolset: 'full', valueMarks: true })`: đủ bộ công cụ vẽ dạng icon, nhãn giá trị
