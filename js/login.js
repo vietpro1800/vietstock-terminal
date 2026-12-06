@@ -27,8 +27,47 @@
     hzVideo.style.top = Math.round(top) + 'px';
     hzVideo.style.height = Math.round(h - top) + 'px';
   }
+  // Bầu trời sao tĩnh (không chuyển động): vẽ một lần theo devicePixelRatio cho nét, vẽ lại khi đổi kích thước.
+  // Vị trí sao theo tỷ lệ màn hình + bộ sinh số ngẫu nhiên có hạt giống cố định → lần tải nào cũng cùng một bầu trời.
+  const starCanvas = $('#hz-stars');
+  function drawStars() {
+    if (!starCanvas || !starCanvas.getContext) return;
+    const w = window.innerWidth, h = window.innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 3);
+    starCanvas.width = Math.round(w * dpr);
+    starCanvas.height = Math.round(h * dpr);
+    const ctx = starCanvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    let seed = 20260117;
+    const rnd = function () {
+      seed = (seed + 0x6D2B79F5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const tints = ['255,255,255', '255,255,255', '214,228,255', '255,236,210'];
+    const count = Math.round(w * h / 2300);
+    for (let i = 0; i < count; i++) {
+      const x = rnd() * w, y = rnd() * h, k = rnd(), tint = tints[Math.floor(rnd() * tints.length)];
+      let r, a;
+      if (k < 0.82) { r = 0.35 + rnd() * 0.4; a = 0.35 + rnd() * 0.45; }
+      else if (k < 0.97) { r = 0.75 + rnd() * 0.4; a = 0.7 + rnd() * 0.3; }
+      else { r = 1.1 + rnd() * 0.5; a = 1; }
+      if (r > 1) {
+        // Sao sáng: quầng mờ quanh tâm.
+        const g = ctx.createRadialGradient(x, y, 0, x, y, r * 4);
+        g.addColorStop(0, 'rgba(' + tint + ',' + (a * 0.35) + ')');
+        g.addColorStop(1, 'rgba(' + tint + ',0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(x, y, r * 4, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = 'rgba(' + tint + ',' + a + ')';
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  drawStars();
   placeVideo();
-  window.addEventListener('resize', placeVideo);
+  window.addEventListener('resize', function () { placeVideo(); drawStars(); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(placeVideo);
 
   // Lỗi đi kèm link trong email (ví dụ link hết hạn) nằm ở phần # của URL.

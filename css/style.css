@@ -738,6 +738,7 @@ html.auth-checking::after {
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 12%); mask-image: linear-gradient(to bottom, transparent 0, #000 12%);
   pointer-events: none;
 }
+.hz-stars { position: fixed; inset: 0; z-index: -3; width: 100%; height: 100%; pointer-events: none; }
 .hz-shade { position: fixed; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(to bottom, var(--hz-shade), transparent 45%); }
 .hero-head { max-width: 920px; text-align: center; }
 .hero-title {
