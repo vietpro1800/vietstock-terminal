@@ -193,10 +193,12 @@
     nav.classList.toggle('can-r', nav.scrollLeft < max - 2);
   }
 
-  // Trang đang mở có bảng màu riêng (<html data-theme-fixed>) → thanh khung cũng tối cho liền mạch.
+  // Trang đang mở có bảng màu riêng (<html data-theme-fixed>) → thanh khung cùng màu cho liền mạch
+  // (thường tối; Đồ thị kỹ thuật nền trắng đặt data-theme-fixed="light").
   function lockTheme() {
     const doc = current && docOf(frames[current]);
-    VST.theme.lock(!!doc && doc.documentElement.hasAttribute('data-theme-fixed'));
+    const fixed = doc ? doc.documentElement.getAttribute('data-theme-fixed') : null;
+    VST.theme.lock(fixed == null ? false : fixed === 'light' ? 'light' : 'dark');
   }
 
   const THEME_ICONS = {

@@ -1,4 +1,4 @@
-// Bảng giá các mã lớn, dựa trên nến ngày gần nhất.
+// Danh mục theo dõi (cột phải Đồ thị kỹ thuật, kiểu watchlist TradingView: Mã, Giá, +/-, %), dựa trên nến ngày gần nhất.
 window.VST = window.VST || {};
 
 (function () {
@@ -48,18 +48,17 @@ window.VST = window.VST || {};
     const cls = chg > 0 ? 'up' : chg < 0 ? 'down' : 'ref';
     const sign = chg > 0 ? '+' : '';
     return '<tr data-symbol="' + sym + '">' +
-      '<td class="sym ' + cls + '">' + sym + '</td>' +
+      '<td class="sym">' + sym + '</td>' +
       '<td class="num ' + cls + '">' + VST.fmtPrice(last.close) + '</td>' +
       '<td class="num ' + cls + '">' + sign + VST.fmtPrice(chg) + '</td>' +
       '<td class="num ' + cls + '">' + sign + VST.fmtPct(pct) + '%</td>' +
-      '<td class="num vol">' + VST.fmtVolume(last.volume) + '</td>' +
       '</tr>';
   }
 
   function errorRow(sym, err) {
     return '<tr data-symbol="' + sym + '" title="' + escapeAttr(err.message) + '">' +
       '<td class="sym">' + sym + '</td>' +
-      '<td class="num dim" colspan="4">Lỗi tải dữ liệu</td>' +
+      '<td class="num dim" colspan="3">Lỗi tải dữ liệu</td>' +
       '</tr>';
   }
 

@@ -1,5 +1,6 @@
-// Đồ thị kỹ thuật (dashboard.html, chạy trong khung index.html), bố cục kiểu FireAnt: tab mã vừa xem, công cụ vẽ dọc, biểu đồ ở giữa,
-// nút chọn khoảng thời gian (5 năm … 1 ngày) phía dưới; cột phải có sổ lệnh realtime + thảo luận/tin tức/bảng giá.
+// Đồ thị kỹ thuật (dashboard.html, chạy trong khung index.html), bố cục kiểu TradingView: tab mã vừa xem, thanh công cụ, công cụ vẽ dọc,
+// biểu đồ ở giữa, nút khoảng thời gian (1 ngày … 5 năm) phía dưới; cột phải chọn bằng dải biểu tượng: Theo dõi (danh mục theo dõi +
+// chi tiết mã/sổ lệnh realtime), Thảo luận, Tin tức.
 // Khởi tạo, gắn sự kiện giao diện và tự làm mới.
 // Chỉ chạy sau khi xác nhận đã đăng nhập và tài khoản đang hoạt động.
 VST.auth.guard().then(function (ctx) {
@@ -11,15 +12,23 @@ VST.auth.guard().then(function (ctx) {
   const SYMBOL_RE = /^[A-Z0-9]{2,10}$/;
 
   // Khoảng thời gian hiển thị: khung nến cần dùng và số ngày nhìn thấy.
+  // Thứ tự tăng dần như TradingView; 'ytd' = từ đầu năm (số ngày tính lúc bấm).
   const RANGES = [
-    { key: '5y', label: '5 năm', tf: 'W', days: 365 * 5 },
-    { key: '1y', label: '1 năm', tf: 'D', days: 365 },
-    { key: '6m', label: '6 tháng', tf: 'D', days: 182 },
-    { key: '3m', label: '3 tháng', tf: 'D', days: 91 },
-    { key: '1m', label: '1 tháng', tf: 'D', days: 30 },
-    { key: '5d', label: '5 ngày', tf: '60', days: 5 },
     { key: '1d', label: '1 ngày', tf: '15', days: 1 },
+    { key: '5d', label: '5 ngày', tf: '60', days: 5 },
+    { key: '1m', label: '1 tháng', tf: 'D', days: 30 },
+    { key: '3m', label: '3 tháng', tf: 'D', days: 91 },
+    { key: '6m', label: '6 tháng', tf: 'D', days: 182 },
+    { key: 'ytd', label: 'Từ đầu năm', tf: 'D', days: null },
+    { key: '1y', label: '1 năm', tf: 'D', days: 365 },
+    { key: '5y', label: '5 năm', tf: 'W', days: 365 * 5 },
   ];
+  // Số ngày từ 1/1 năm nay (giờ Việt Nam) đến hôm nay.
+  const ytdDays = function () {
+    const d = new Date(Date.now() + 7 * 3600 * 1000);
+    return Math.max(1, Math.ceil((d - Date.UTC(d.getUTCFullYear(), 0, 1)) / 86400000));
+  };
+  const rangeDays = (r) => (r.days == null ? ytdDays() : r.days);
   const IND_LABELS = [
     ['ma20', 'MA20'], ['ma50', 'MA50'], ['ma200', 'MA200'], ['bb', 'Bollinger (20, 2)'],
     ['vp', 'Volume profile'], ['vol', 'Khối lượng'], ['rsi', 'RSI (14)'], ['macd', 'MACD (12, 26, 9)'],
@@ -50,7 +59,7 @@ VST.auth.guard().then(function (ctx) {
     range: RANGES.some((r) => r.key === prefs.range) ? prefs.range : null,
     indicators: Object.assign({}, cfg.defaultIndicators, prefs.indicators),
     recent: Array.isArray(prefs.recent) ? prefs.recent.filter((s) => SYMBOL_RE.test(s)).slice(0, MAX_RECENT) : [],
-    sideTab: ['chat', 'news', 'board'].indexOf(prefs.sideTab) >= 0 ? prefs.sideTab : 'chat',
+    sideTab: ['watch', 'chat', 'news'].indexOf(prefs.sideTab) >= 0 ? prefs.sideTab : 'watch',
     loadToken: 0,
     refreshing: false,
     lastRefresh: 0,
@@ -111,8 +120,8 @@ VST.auth.guard().then(function (ctx) {
       selectSymbol(v);
     });
 
-    // Nền biểu đồ tối (mặc định) / trắng kiểu FireAnt cũ: lưu vst.chart.bg, js/theme.js đặt html.chart-light trước khi vẽ.
-    // Màu biểu đồ đọc lúc nạp chart.js nên tải lại trang (giữ mã đang xem).
+    // Nền tối (mặc định) / trắng kiểu TradingView cho cả trang: lưu vst.chart.bg, js/theme.js đặt html.chart-light
+    // và data-theme-fixed="light" trước khi vẽ. Màu biểu đồ đọc lúc nạp chart.js nên tải lại trang (giữ mã đang xem).
     const chartLight = document.documentElement.classList.contains('chart-light');
     $('chart-bg-btn').textContent = chartLight ? 'Nền tối' : 'Nền trắng';
     $('chart-bg-btn').addEventListener('click', function () {
@@ -184,7 +193,7 @@ VST.auth.guard().then(function (ctx) {
         loadChart(false);
       } else {
         renderTf();
-        if (chart) chart.setVisibleDays(r.days);
+        if (chart) chart.setVisibleDays(rangeDays(r));
       }
     });
     renderTf();
@@ -224,9 +233,9 @@ VST.auth.guard().then(function (ctx) {
       b.classList.toggle('active', on);
       b.setAttribute('aria-selected', on);
     });
+    $('pane-watch').hidden = state.sideTab !== 'watch';
     $('pane-chat').hidden = state.sideTab !== 'chat';
     $('pane-news').hidden = state.sideTab !== 'news';
-    $('pane-board').hidden = state.sideTab !== 'board';
     chat.setVisible(state.sideTab === 'chat');
     news.setVisible(state.sideTab === 'news');
   }
@@ -301,7 +310,7 @@ VST.auth.guard().then(function (ctx) {
       if (token !== state.loadToken) return; // đã có yêu cầu mới hơn
       chart.setData(symbol, bars, tf, keepView);
       const r = RANGES.find((x) => x.key === state.range);
-      if (!keepView && r && r.tf === state.tfKey) chart.setVisibleDays(r.days);
+      if (!keepView && r && r.tf === state.tfKey) chart.setVisibleDays(rangeDays(r));
       // Nến ngày cho sổ lệnh hiện giá tham khảo khi chưa có dữ liệu realtime.
       if (tf.resolution === 'D' && !tf.aggregate) book.setFallback(symbol, bars);
       return true;

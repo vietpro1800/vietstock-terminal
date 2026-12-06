@@ -1,4 +1,5 @@
-// Khung sổ lệnh: 3 bước giá mua/bán, danh sách khớp lệnh, tổng khối lượng mua/bán chủ động.
+// Khung chi tiết mã + sổ lệnh (kiểu khung chi tiết mã của TradingView): giá lớn, khối lượng phiên so với KL trung bình 20 phiên,
+// 3 bước giá mua/bán, danh sách khớp lệnh, tổng khối lượng mua/bán chủ động.
 // Nhận dữ liệu từ VST.SsiRealtimeFeed (data.js); file này chỉ lo hiển thị.
 window.VST = window.VST || {};
 
@@ -20,6 +21,11 @@ window.VST = window.VST || {};
           '<div class="ob-title"><b class="ob-sym">—</b>' +
             '<span class="ob-live"><i class="dot"></i><span class="ob-live-text">Đang kết nối realtime…</span></span></div>' +
           '<div class="ob-price"><b class="ob-last">—</b><span class="ob-chg"></span></div>' +
+        '</div>' +
+        '<div class="ob-vol" hidden>' +
+          '<div class="ob-vol-row"><span>Khối lượng</span><span>KL TB 20 phiên</span></div>' +
+          '<div class="ob-vol-row"><b class="ob-vol-now">—</b><b class="ob-vol-avg">—</b></div>' +
+          '<div class="ob-vol-bar" aria-hidden="true"><i class="ob-vol-fill"></i></div>' +
         '</div>' +
         '<table class="ob-book">' +
           '<thead><tr><th class="num">KL mua</th><th class="num">Giá mua</th><th class="num">Giá bán</th><th class="num">KL bán</th></tr></thead>' +
@@ -63,7 +69,10 @@ window.VST = window.VST || {};
     setFallback(symbol, bars) {
       if (symbol !== this.symbol || !bars || bars.length < 2) return;
       const last = bars[bars.length - 1], prev = bars[bars.length - 2];
-      this.fallback = { price: last.close, change: last.close - prev.close, totalVol: last.volume };
+      // KL trung bình 20 phiên trước phiên gần nhất (so sánh như "Avg. volume" của TradingView).
+      const past = bars.slice(-21, -1).map((b) => b.volume || 0);
+      const avgVol = past.length ? past.reduce((a, v) => a + v, 0) / past.length : null;
+      this.fallback = { price: last.close, change: last.close - prev.close, totalVol: last.volume, avgVol: avgVol };
       this._render();
     }
 
@@ -144,6 +153,16 @@ window.VST = window.VST || {};
 
       const total = q && q.totalVol ? q.totalVol : fb ? fb.totalVol : null;
       this.q('.ob-total').textContent = total != null ? fmtVol(total) : '—';
+      // Khối lượng phiên so với KL trung bình: cả thanh = số lớn hơn, phần tô = KL phiên (vượt TB thì tô kín, class over).
+      const avg = fb && fb.avgVol > 0 ? fb.avgVol : null;
+      this.q('.ob-vol').hidden = avg == null || total == null;
+      if (avg != null && total != null) {
+        this.q('.ob-vol-now').textContent = VST.fmtVolume(total);
+        this.q('.ob-vol-avg').textContent = VST.fmtVolume(avg);
+        const fill = this.q('.ob-vol-fill');
+        fill.style.width = Math.round((total / Math.max(total, avg)) * 100) + '%';
+        fill.classList.toggle('over', total > avg);
+      }
       this.q('.ob-buy').textContent = this.trades.length ? fmtVol(this.buy) : '—';
       this.q('.ob-sell').textContent = this.trades.length ? fmtVol(this.sell) : '—';
     }

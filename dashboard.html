@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#252a31">
-  <script src="js/theme.js?v=20270206"></script>
+  <meta name="theme-color" content="#000000">
+  <script src="js/theme.js?v=20270207"></script>
   <title>Đồ thị kỹ thuật · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270206">
+  <link rel="stylesheet" href="css/style.css?v=20270207">
 </head>
 <body class="dash fa">
   <header class="topbar">
@@ -44,7 +44,7 @@
           <div id="ind-group" class="fa-ind-list" role="group" aria-label="Chỉ báo"></div>
         </details>
         <div id="asset-group" class="fa-seg fa-assets" role="group" aria-label="Thị trường thế giới"></div>
-        <div class="fa-seg fa-assets">
+        <div class="fa-seg fa-assets fa-actions">
           <button id="chart-bg-btn" type="button" title="Đổi nền biểu đồ tối / trắng">Nền trắng</button>
           <button id="analysis-btn" type="button" title="Hội chẩn 6 vai trò cho mã đang xem">Phân tích</button>
         </div>
@@ -70,45 +70,57 @@
       </div>
     </section>
 
+    <!-- Cột phải kiểu TradingView: dải biểu tượng bên phải (#side-tabs) chọn khung — Danh mục theo dõi (bảng giá + chi tiết mã/sổ lệnh),
+         Thảo luận, Tin tức. Điện thoại: dải biểu tượng thành hàng tab phía trên. -->
     <aside class="fa-side">
-      <section class="fa-book" aria-label="Sổ lệnh">
-        <div id="orderbook"></div>
-      </section>
+      <nav id="side-tabs" class="fa-rail" role="tablist" aria-label="Khung bên phải">
+        <button type="button" role="tab" id="tab-watch" data-tab="watch" aria-controls="pane-watch" title="Danh mục theo dõi và sổ lệnh">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/><path d="M18 15.5l1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.3 1.3.4-2.6-1.9-1.8 2.6-.4z"/></svg>
+          <span>Theo dõi</span>
+        </button>
+        <button type="button" role="tab" id="tab-chat" data-tab="chat" aria-controls="pane-chat" title="Thảo luận theo mã">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>
+          <span>Thảo luận</span> <b id="chat-badge" class="count-badge" hidden></b>
+        </button>
+        <button type="button" role="tab" id="tab-news" data-tab="news" aria-controls="pane-news" title="Tin tức của mã">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11v16H6a2 2 0 0 1-2-2V5z"/><path d="M16 8h4v10a2 2 0 0 1-4 0M7.5 8h5M7.5 12h5M7.5 16h3"/></svg>
+          <span>Tin tức</span>
+        </button>
+      </nav>
 
-      <section class="fa-side-tabs">
-        <div id="side-tabs" class="tabs" role="tablist" aria-label="Thảo luận và bảng giá">
-          <button type="button" role="tab" id="tab-chat" data-tab="chat" aria-controls="pane-chat">
-            Thảo luận <span id="chat-badge" class="count-badge" hidden></span>
-          </button>
-          <button type="button" role="tab" id="tab-news" data-tab="news" aria-controls="pane-news">Tin tức</button>
-          <button type="button" role="tab" id="tab-board" data-tab="board" aria-controls="pane-board">Bảng giá</button>
-        </div>
+      <div class="fa-side-body">
+        <section id="pane-watch" class="fa-pane fa-watch" role="tabpanel" aria-labelledby="tab-watch">
+          <div class="fa-wl">
+            <div class="fa-pane-head">
+              <h2>Danh mục theo dõi</h2>
+              <span class="unit">Giá: nghìn đồng</span>
+            </div>
+            <div class="board-scroll">
+              <table class="board">
+                <thead>
+                  <tr><th>Mã</th><th class="num">Giá</th><th class="num">+/-</th><th class="num">%</th></tr>
+                </thead>
+                <tbody id="board-body">
+                  <tr><td colspan="4" class="dim center">Đang tải…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="fa-book" aria-label="Chi tiết mã và sổ lệnh">
+            <div id="orderbook"></div>
+          </div>
+        </section>
 
-        <div id="pane-chat" role="tabpanel" aria-labelledby="tab-chat">
+        <section id="pane-chat" class="fa-pane" role="tabpanel" aria-labelledby="tab-chat" hidden>
+          <div class="fa-pane-head"><h2>Thảo luận</h2></div>
           <div id="chat" class="chat"></div>
-        </div>
+        </section>
 
-        <div id="pane-news" role="tabpanel" aria-labelledby="tab-news" hidden>
+        <section id="pane-news" class="fa-pane" role="tabpanel" aria-labelledby="tab-news" hidden>
+          <div class="fa-pane-head"><h2>Tin tức</h2></div>
           <div id="news" class="news"></div>
-        </div>
-
-        <div id="pane-board" role="tabpanel" aria-labelledby="tab-board" hidden>
-          <div class="board-head">
-            <h2 class="sr-only">Bảng giá</h2>
-            <span class="unit">Giá: nghìn đồng · nhấn vào mã để xem</span>
-          </div>
-          <div class="board-scroll">
-            <table class="board">
-              <thead>
-                <tr><th>Mã</th><th class="num">Giá</th><th class="num">+/-</th><th class="num">%</th><th class="num">KL</th></tr>
-              </thead>
-              <tbody id="board-body">
-                <tr><td colspan="5" class="dim center">Đang tải…</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
+        </section>
+      </div>
     </aside>
   </main>
 
@@ -121,15 +133,15 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/klinecharts@10.0.3/dist/umd/klinecharts.min.js"></script>
-  <script src="js/config.js?v=20270206"></script>
-  <script src="js/auth.js?v=20270206"></script>
-  <script src="js/data.js?v=20270206"></script>
-  <script src="js/indicators.js?v=20270206"></script>
-  <script src="js/chart.js?v=20270206"></script>
-  <script src="js/board.js?v=20270206"></script>
-  <script src="js/orderbook.js?v=20270206"></script>
-  <script src="js/chat.js?v=20270206"></script>
-  <script src="js/news.js?v=20270206"></script>
-  <script src="js/app.js?v=20270206"></script>
+  <script src="js/config.js?v=20270207"></script>
+  <script src="js/auth.js?v=20270207"></script>
+  <script src="js/data.js?v=20270207"></script>
+  <script src="js/indicators.js?v=20270207"></script>
+  <script src="js/chart.js?v=20270207"></script>
+  <script src="js/board.js?v=20270207"></script>
+  <script src="js/orderbook.js?v=20270207"></script>
+  <script src="js/chat.js?v=20270207"></script>
+  <script src="js/news.js?v=20270207"></script>
+  <script src="js/app.js?v=20270207"></script>
 </body>
 </html>

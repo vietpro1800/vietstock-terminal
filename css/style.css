@@ -142,7 +142,7 @@
   --tp-text: #f6e9d2;
   --tp-dim: #c7a98a;
 
-  /* Dashboard (dashboard.html): bố cục kiểu FireAnt, màu theo nền đen tuyền – xanh than chung; biểu đồ nền tối
+  /* Dashboard (dashboard.html): bố cục kiểu TradingView, màu theo nền đen tuyền – xanh than chung; biểu đồ nền tối
      (nút "Nền trắng" trên thanh công cụ đặt html.chart-light, xem khối Dashboard bên dưới). */
   --fa-nav: #0a131c;
   --fa-bar: #000000;
@@ -161,6 +161,9 @@
   --fa-rsi-band: #0e1424;
   --fa-mark-text: #ffffff;          /* chữ trên nhãn giá trị chỉ báo ở trục giá */
   --fa-chart-veil: rgba(5, 9, 15, 0.6); /* lớp phủ "Đang tải" trên biểu đồ */
+  --fa-gap: #000000;                /* khe giữa các khung (kiểu TradingView) */
+  --fa-panel: #131f2f;              /* nền khung cột phải (danh mục theo dõi, sổ lệnh, thảo luận, tin tức) */
+  --fa-stripe: #0d1722;             /* dòng lẻ bảng sổ lệnh / khớp lệnh */
   --fa-candle-up: #089981;          /* màu nến theo TradingView */
   --fa-candle-down: #f23645;
   --fa-candle-ref: #e6a700;
@@ -486,6 +489,7 @@ body:not(.pbpage):not(.fa):not(.tppage):not(.hmpage) .panel tbody tr:hover { bac
 #orderbook.ob-off .ob-head { margin-bottom: 0; }
 .ob-sub { margin: 10px 0 2px; font-size: 12px; font-weight: 600; color: var(--text-dim); }
 .ob-trades-scroll { max-height: 240px; overflow-y: auto; }
+.ob-trades td[colspan] { white-space: normal; height: auto; padding-top: 6px; padding-bottom: 6px; }
 .ob-trades th { position: sticky; top: 0; background: var(--bg-panel); }
 .ob-sum { display: grid; gap: 2px; margin: 8px 0 0; font-size: 13px; font-variant-numeric: tabular-nums; }
 .ob-sum div { display: flex; justify-content: space-between; gap: 8px; padding: 4px 6px; background: var(--bg-elev); border-radius: 4px; }
@@ -1322,9 +1326,9 @@ body.pbpage .footer { padding: 6px var(--gutter); background: var(--ssi-deep); c
   body.pbpage .footer { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 
-/* ---------- Dashboard (dashboard.html), kiểu FireAnt ---------- */
+/* ---------- Dashboard (dashboard.html), kiểu TradingView ---------- */
 /* Đặt trên <html> để chart.js đọc đúng màu khi khởi tạo (các biến --chart-* chỉ dùng cho vùng biểu đồ). */
-html.fa-theme {
+html.fa-theme, html.fa-theme[data-theme] { /* [data-theme] để thắng khối html[data-theme="light"] phía dưới (nền trắng) */
   --bg: var(--fa-bar); --bg-panel: var(--fa-nav); --bg-hover: var(--fa-row-a); --bg-active: var(--fa-row-a);
   --border: var(--fa-line); --grid: var(--fa-line); --text: var(--fa-text); --text-dim: var(--fa-dim); --accent: var(--fa-tab);
   --up: var(--fa-candle-up); --down: var(--fa-candle-down); --ref: var(--fa-candle-ref);
@@ -1334,10 +1338,14 @@ html.fa-theme {
   --chart-border: var(--fa-chart-border); --chart-active: var(--fa-chart-cross); --chart-rsi-band: var(--fa-rsi-band);
   --chart-mark-text: var(--fa-mark-text);
 }
-/* Biểu đồ nền trắng kiểu TradingView (js/theme.js đặt class khi localStorage vst.chart.bg = 'light'). */
+/* Nền trắng kiểu TradingView cho cả trang (js/theme.js đặt class + data-theme-fixed="light" khi localStorage vst.chart.bg = 'light'). */
 html.fa-theme.chart-light {
   --fa-chart-bg: #ffffff; --fa-chart-text: #131722; --fa-chart-grid: #f0f3fa; --fa-chart-border: #e0e3eb;
   --fa-chart-cross: #d1d4dc; --fa-rsi-band: #f2eef9; --fa-mark-text: #ffffff; --fa-chart-veil: rgba(255, 255, 255, 0.6);
+  --fa-nav: #ffffff; --fa-bar: #ffffff; --fa-line: #e0e3eb; --fa-row-a: #f0f3fa; --fa-row-b: #f8f9fd;
+  --fa-text: #131722; --fa-dim: #787b86; --fa-tab: #2962ff; --fa-bid-bg: #daf1ec;
+  --fa-up: #089981; --fa-down: #f23645; --fa-ref: #e6a700;
+  --fa-gap: #e0e3eb; --fa-panel: #ffffff; --fa-stripe: #f8f9fd;
 }
 body.fa { background: var(--fa-bar); color: var(--fa-text); --shadow: none; --sheen: none; }
 body.fa .topbar { background: var(--fa-nav); backdrop-filter: none; padding-top: 6px; padding-bottom: 6px; }
@@ -1398,7 +1406,7 @@ body.fa .notice { margin: 6px var(--gutter) 0; }
 .fa-ind-list {
   position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; min-width: 210px;
   display: grid; padding: 4px; background: var(--fa-nav); border: 1px solid var(--fa-line); border-radius: 6px;
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--pop-shadow);
 }
 .fa-ind-item { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 10px; border-radius: 4px; cursor: pointer; font-size: 13px; }
 .fa-ind-item:hover { background: var(--fa-row-a); }
@@ -1418,7 +1426,7 @@ body.fa .notice { margin: 6px var(--gutter) 0; }
   border: 0; border-radius: 4px; color: var(--fa-text);
 }
 .fa-tools .tool svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.fa-tools .tool:hover { background: var(--fa-row-a); color: #fff; }
+.fa-tools .tool:hover { background: var(--fa-row-a); color: var(--fa-text); }
 .fa-tools .tool.active { background: var(--fa-row-a); color: var(--fa-tab); }
 .fa-tools .tool-clear { margin-left: auto; }
 .fa-tools .tool-clear.armed { color: var(--fa-candle-down); }
@@ -1445,24 +1453,53 @@ body.fa .notice { margin: 6px var(--gutter) 0; }
 .fa-range::-webkit-scrollbar { display: none; }
 .fa-clock { margin-left: auto; flex: none; font-size: 12px; color: var(--fa-text); font-variant-numeric: tabular-nums; }
 
-/* Cột phải: sổ lệnh + khớp lệnh (dòng xen kẽ hai sắc xám như FireAnt), dưới là thảo luận / bảng giá.
+/* Cột phải kiểu TradingView: dải biểu tượng (.fa-rail) chọn khung — Theo dõi (danh mục theo dõi + chi tiết mã/sổ lệnh),
+   Thảo luận, Tin tức. Điện thoại: dải thành hàng tab phía trên; từ 768px: cột dọc sát mép phải.
    Màu giá dùng xanh/đỏ của bảng khớp lệnh. */
 .fa-side {
-  --up: var(--fa-up); --down: var(--fa-down); --ref: var(--fa-ref); --bg-panel: var(--fa-row-a);
-  display: grid; gap: 6px; min-width: 0; align-content: start; background: var(--fa-bar);
+  --up: var(--fa-up); --down: var(--fa-down); --ref: var(--fa-ref); --bg-panel: var(--fa-panel);
+  display: flex; flex-direction: column; gap: 4px; min-width: 0; background: var(--fa-gap);
 }
-.fa-book, .fa-side-tabs { min-width: 0; padding: 8px; background: var(--fa-row-a); }
-.fa-side-tabs .tabs { border-bottom-color: var(--fa-line); }
-.fa-side .board td { border-bottom-color: var(--fa-line); }
-.fa-side .board tbody tr[data-symbol]:hover, .fa-side .board tbody tr.active { background: var(--fa-row-b); }
+.fa-rail { display: flex; gap: 2px; padding: 2px 4px; background: var(--fa-panel); }
+.fa-rail button {
+  position: relative; flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 40px; padding: 0 8px; border: 0; border-radius: 4px; background: none;
+  color: var(--fa-dim); font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+.fa-rail button svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.fa-rail button:hover { background: var(--fa-row-a); color: var(--fa-text); }
+.fa-rail button.active { background: var(--fa-row-a); color: var(--fa-tab); }
+.fa-side-body { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.fa-pane { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.fa-pane[hidden] { display: none; }
+.fa-pane:not(.fa-watch), .fa-wl, .fa-book { padding: 8px; background: var(--fa-panel); }
+.fa-book { order: -1; } /* điện thoại: chi tiết mã đang xem lên trước danh mục theo dõi */
+.fa-pane-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.fa-pane-head h2 { font-size: 14px; font-weight: 600; color: var(--fa-text); }
+.fa-pane-head .unit { font-size: 11px; color: var(--fa-dim); }
+.fa-side .board th { color: var(--fa-dim); font-weight: 500; border-bottom-color: var(--fa-line); }
+.fa-side .board td { height: 34px; border-bottom-color: var(--fa-line); }
+.fa-side .board .sym { color: var(--fa-text); }
+.fa-side .board tbody tr[data-symbol]:hover, .fa-side .board tbody tr.active { background: var(--fa-row-a); }
+/* Chi tiết mã: tên + trạng thái, giá lớn, thay đổi, khối lượng so với trung bình (như khung chi tiết của TradingView). */
+.fa-side .ob-head { display: grid; gap: 4px; margin-bottom: 6px; }
 .fa-side .ob-sym { font-size: 15px; }
-.fa-side .ob-book th, .fa-side .ob-trades th { background: var(--fa-row-a); color: var(--fa-text); font-weight: 700; font-size: 12px; border-bottom: 0; }
+.fa-side .ob-price { justify-items: start; }
+.fa-side .ob-last { font-size: 28px; }
+.fa-side .ob-chg { font-size: 14px; }
+.ob-vol { margin: 0 0 8px; font-size: 12px; color: var(--fa-dim); }
+.ob-vol[hidden] { display: none; }
+.ob-vol-row { display: flex; justify-content: space-between; gap: 8px; }
+.ob-vol-row b { color: var(--fa-text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.ob-vol-bar { height: 4px; margin-top: 4px; border-radius: 2px; background: var(--fa-line); overflow: hidden; }
+.ob-vol-fill { display: block; height: 100%; border-radius: 2px; background: var(--fa-tab); }
+.fa-side .ob-book th, .fa-side .ob-trades th { background: var(--fa-panel); color: var(--fa-text); font-weight: 700; font-size: 12px; border-bottom: 0; }
 .fa-side .ob-book td, .fa-side .ob-trades td { border-bottom: 0; }
-.fa-side .ob-book tbody tr:nth-child(odd) td, .fa-side .ob-trades tbody tr:nth-child(odd) td { background: var(--fa-row-b); }
+.fa-side .ob-book tbody tr:nth-child(odd) td, .fa-side .ob-trades tbody tr:nth-child(odd) td { background: var(--fa-stripe); }
 .fa-side .ob-bar { opacity: 0.35; top: 2px; bottom: 2px; border-radius: 0; }
 .fa-side .ob-bar-bid { background: var(--fa-bid-bg); opacity: 1; }
 .fa-side .ob-sub { color: var(--fa-text); }
-.fa-side .ob-sum div { background: var(--fa-row-b); border-radius: 0; }
+.fa-side .ob-sum div { background: var(--fa-stripe); border-radius: 0; }
 .fa-side .ob-sum dt { color: var(--fa-text); }
 
 body.fa .footer { padding: 6px var(--gutter) 14px; }
@@ -1477,11 +1514,19 @@ body.fa .footer { padding: 6px var(--gutter) 14px; }
   .fa-tools .tool-clear { margin: auto 0 0; }
 }
 
-/* Từ 768px: biểu đồ 3/4 bên trái, sổ lệnh + thảo luận/bảng giá 1/4 bên phải.
-   Đủ cao thì gói cả dashboard trong 1 màn hình; biểu đồ, khớp lệnh, chat, bảng giá co giãn và cuộn bên trong. */
+/* Từ 768px: biểu đồ bên trái, cột phải (khung đang chọn + dải biểu tượng sát mép) như TradingView, các khung cách nhau khe --fa-gap.
+   Đủ cao thì gói cả dashboard trong 1 màn hình; biểu đồ, danh mục theo dõi, khớp lệnh, chat, tin tức co giãn và cuộn bên trong. */
 @media (min-width: 768px) {
-  .fa-layout { grid-template-columns: minmax(0, 3fr) minmax(280px, 1fr); gap: 0; padding-top: 0; align-items: start; }
+  .fa-layout { grid-template-columns: minmax(0, 3fr) minmax(300px, 1fr); gap: 4px; padding-top: 0; align-items: start; background: var(--fa-gap); }
   .fa-main { border-right: 1px solid var(--fa-line); }
+  .fa-side { flex-direction: row; }
+  .fa-side-body { flex: 1; }
+  .fa-rail { order: 2; flex-direction: column; flex: none; width: 46px; padding: 4px 3px; }
+  .fa-rail button { flex: none; width: 40px; height: 40px; padding: 0; }
+  .fa-rail button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .fa-rail .count-badge { position: absolute; top: 2px; right: 0; margin: 0; }
+  .fa-book { order: 0; }
+  .fa-actions { margin-left: auto; }
 }
 @media (min-width: 768px) and (min-height: 560px) {
   body.fa { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; padding-bottom: 0; }
@@ -1492,16 +1537,16 @@ body.fa .footer { padding: 6px var(--gutter) 14px; }
   body.fa .fa-chart-main { height: 100%; min-height: 0; }
   body.fa .fa-chart-wrap { min-height: 0; }
   body.fa .fa-layout { align-items: stretch; }
-  body.fa .fa-side { min-height: 0; display: flex; flex-direction: column; }
-  body.fa .fa-book { flex: 0 1 auto; max-height: 62%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+  body.fa .fa-side { min-height: 0; }
+  body.fa .fa-pane { flex: 1; min-height: 0; }
+  body.fa .fa-wl { flex: 0 1 38%; min-height: 120px; display: flex; flex-direction: column; overflow: hidden; }
+  body.fa .fa-book { flex: 1 1 62%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
   body.fa #orderbook { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   body.fa .ob-head { margin-bottom: 4px; }
   body.fa .ob-sub { margin-top: 6px; }
   body.fa .ob-sum { margin-top: 6px; }
   body.fa .ob-sum div { padding: 2px 6px; }
-  body.fa .fa-side-tabs { flex: 1 1 0; min-height: 140px; display: flex; flex-direction: column; }
-  body.fa .tabs { flex: none; margin-bottom: 8px; }
-  body.fa [role="tabpanel"]:not([hidden]) { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  body.fa .fa-pane-head { flex: none; }
   body.fa .chat { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   body.fa .chat-list { flex: 1; min-height: 0; height: auto; }
   body.fa .chat-note { display: none; }
