@@ -6,6 +6,13 @@
 // spark(values, w, h) → đường SVG (d) cho biểu đồ nhỏ, kèm vùng tô (area).
 // session(ms)      → trạng thái phiên HOSE theo giờ VN: open | lunch | pre | ato | atc | closed (+ nhãn tiếng Việt).
 // greeting(ms)     → lời chào theo giờ VN.
+// Tổng quan một mã (js/overview-symbol.js):
+// PERIODS, periodStart(key, lastTime) → mốc đầu kỳ (1 tuần … 5 năm, từ đầu năm) để tính hiệu suất / cắt biểu đồ.
+// perf(bars, price)  → % thay đổi theo từng kỳ so với giá đóng cửa phiên cuối trước mốc.
+// range52(bars, price, n) → cao / thấp n phiên (mặc định 250 ≈ 52 tuần), vị trí giá hiện tại, cách đỉnh / đáy.
+// volume(bars, n, liveVol) → KL phiên cuối (hoặc realtime), KL TB n phiên trước, tỷ lệ.
+// foreign(rows)      → khối ngoại: phiên gần nhất, tổng 5 / 20 phiên, số phiên mua/bán ròng liên tiếp.
+// fundamentals(ratio, val, price) → P/E, P/B, EPS, BVPS, vốn hóa, ROE… gộp từ 2 nguồn (xem FundamentalSource trong data.js).
 (function (root) {
   const VST = root.VST = root.VST || {};
 
@@ -89,5 +96,120 @@
     return h < 11 ? 'Chào buổi sáng' : h < 14 ? 'Chào buổi trưa' : h < 18 ? 'Chào buổi chiều' : 'Chào buổi tối';
   }
 
-  VST.overview = { quote: quote, withLive: withLive, movers: movers, breadth: breadth, spark: spark, session: session, greeting: greeting };
+  // ---------- Tổng quan một mã ----------
+
+  const DAY = 86400;
+  const PERIODS = [
+    { key: '1w', label: '1 tuần', days: 7 },
+    { key: '1m', label: '1 tháng', days: 30 },
+    { key: '3m', label: '3 tháng', days: 91 },
+    { key: '6m', label: '6 tháng', days: 182 },
+    { key: 'ytd', label: 'Từ đầu năm' },
+    { key: '1y', label: '1 năm', days: 365 },
+    { key: '3y', label: '3 năm', days: 1095 },
+    { key: '5y', label: '5 năm', days: 1826 },
+  ];
+
+  // Mốc thời gian (Unix giây) đầu kỳ tính từ phiên cuối lastTime. 'ytd' = 0 giờ ngày 1/1 (giờ VN) năm của phiên cuối.
+  function periodStart(key, lastTime) {
+    if (key === 'ytd') {
+      const y = new Date((lastTime + 7 * 3600) * 1000).getUTCFullYear();
+      return Date.UTC(y, 0, 1) / 1000 - 7 * 3600;
+    }
+    const p = PERIODS.find((x) => x.key === key);
+    return p ? lastTime - p.days * DAY : null;
+  }
+
+  // Chỉ số phiên cuối cùng có time < mốc (giá đóng cửa đầu kỳ). -1 nếu dữ liệu không đủ dài.
+  function baseIndex(bars, start) {
+    if (!bars.length || bars[0].time >= start) return -1;
+    let lo = 0, hi = bars.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (bars[mid].time < start) lo = mid; else hi = mid - 1;
+    }
+    return lo;
+  }
+
+  // price: giá hiện tại (realtime) nếu có, không thì giá đóng cửa phiên cuối. pct là tỷ lệ (0,05 = 5%).
+  function perf(bars, price) {
+    if (!Array.isArray(bars) || bars.length < 2) return PERIODS.map((p) => ({ key: p.key, label: p.label, pct: null }));
+    const last = bars[bars.length - 1];
+    const px = price > 0 ? price : last.close;
+    return PERIODS.map(function (p) {
+      const i = baseIndex(bars, periodStart(p.key, last.time));
+      const base = i >= 0 ? bars[i].close : null;
+      return { key: p.key, label: p.label, pct: base > 0 ? px / base - 1 : null };
+    });
+  }
+
+  // Phần nến để vẽ biểu đồ kỳ key: từ phiên đầu kỳ (tính cả phiên làm gốc) tới phiên cuối.
+  function periodBars(bars, key) {
+    if (!Array.isArray(bars) || !bars.length) return [];
+    const i = baseIndex(bars, periodStart(key, bars[bars.length - 1].time));
+    return bars.slice(Math.max(0, i));
+  }
+
+  function range52(bars, price, n) {
+    if (!Array.isArray(bars) || !bars.length) return null;
+    const list = bars.slice(-(n || 250));
+    let hi = -Infinity, lo = Infinity;
+    list.forEach(function (b) { if (b.high > hi) hi = b.high; if (b.low > 0 && b.low < lo) lo = b.low; });
+    const px = price > 0 ? price : bars[bars.length - 1].close;
+    hi = Math.max(hi, px); lo = Math.min(lo, px);
+    return {
+      hi: hi, lo: lo, price: px, sessions: list.length,
+      pos: hi > lo ? (px - lo) / (hi - lo) : 0.5,
+      fromHigh: hi > 0 ? px / hi - 1 : null,
+      fromLow: lo > 0 ? px / lo - 1 : null,
+    };
+  }
+
+  function volume(bars, n, liveVol) {
+    if (!Array.isArray(bars) || !bars.length) return null;
+    n = n || 20;
+    const vol = liveVol > 0 ? liveVol : bars[bars.length - 1].volume || 0;
+    const prev = bars.slice(-(n + 1), -1);
+    const avg = prev.length ? prev.reduce((s, b) => s + (b.volume || 0), 0) / prev.length : null;
+    return { vol: vol, avg: avg, ratio: avg > 0 ? vol / avg : null };
+  }
+
+  // rows: ForeignSource.getHistory().rows (cũ → mới), net theo đồng.
+  function foreign(rows) {
+    const list = (rows || []).filter((r) => r && r.net != null && isFinite(r.net));
+    if (!list.length) return null;
+    const sum = (k) => list.slice(-k).reduce((s, r) => s + r.net, 0);
+    const last = list[list.length - 1];
+    const sign = Math.sign(last.net);
+    let streak = 0;
+    for (let i = list.length - 1; i >= 0 && sign && Math.sign(list[i].net) === sign; i--) streak++;
+    return { last: last, sum5: sum(5), sum20: sum(20), sessions: list.length, streak: sign * streak };
+  }
+
+  // ratio: dòng của ratios.json (vnstock-js): roe, roa, grossMargin, ebitMargin, debtToEquity, dividendYield (tỷ lệ), shares, period.
+  // val: { pe, pb, eps?, bvps?, date, source } (FundamentalSource.getValuation). price theo nghìn đồng.
+  // EPS / BVPS không có thì suy ra từ giá đóng cửa và P/E, P/B (ước tính). Vốn hóa theo đồng.
+  function fundamentals(ratio, val, price) {
+    const ok = (v) => v != null && isFinite(v);
+    const r = ratio || {}, v = val || {};
+    const pe = ok(v.pe) && v.pe > 0 ? v.pe : null, pb = ok(v.pb) && v.pb > 0 ? v.pb : null;
+    const eps = ok(v.eps) && v.eps !== 0 ? v.eps : pe && price > 0 ? price * 1000 / pe : null;
+    const bvps = ok(v.bvps) && v.bvps > 0 ? v.bvps : pb && price > 0 ? price * 1000 / pb : null;
+    return {
+      pe: pe, pb: pb, eps: eps, bvps: bvps,
+      epsEstimated: !ok(v.eps) && eps != null, bvpsEstimated: !ok(v.bvps) && bvps != null,
+      mcap: r.shares > 0 && price > 0 ? r.shares * price * 1000 : null,
+      shares: r.shares > 0 ? r.shares : null,
+      roe: ok(r.roe) ? r.roe : null, roa: ok(r.roa) ? r.roa : null,
+      grossMargin: ok(r.grossMargin) && r.grossMargin !== 0 ? r.grossMargin : null,
+      ebitMargin: ok(r.ebitMargin) && r.ebitMargin !== 0 ? r.ebitMargin : null,
+      debtToEquity: ok(r.debtToEquity) ? r.debtToEquity : null,
+      dividendYield: ok(r.dividendYield) ? r.dividendYield : null,
+      period: r.period || null, valDate: v.date || null, valSource: v.source || null,
+    };
+  }
+
+  VST.overview = { quote: quote, withLive: withLive, movers: movers, breadth: breadth, spark: spark, session: session, greeting: greeting,
+    PERIODS: PERIODS, periodStart: periodStart, perf: perf, periodBars: periodBars, range52: range52, volume: volume,
+    foreign: foreign, fundamentals: fundamentals };
 })(typeof window !== 'undefined' ? window : globalThis);

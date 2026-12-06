@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20270218"></script>
+  <script src="js/theme.js?v=20270219"></script>
   <title>Tổng quan · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270218">
+  <link rel="stylesheet" href="css/style.css?v=20270219">
 </head>
 <body>
   <header class="topbar">
@@ -38,30 +38,113 @@
           <p id="ov-session" class="ov-session"><i></i><span>…</span></p>
         </div>
       </div>
-      <button id="ov-search" type="button" class="ov-search">
+      <!-- Nhập mã → xem tổng quan mã ngay trên trang này (không chuyển sang Đồ thị kỹ thuật). -->
+      <form id="ov-search" class="ov-search" role="search" autocomplete="off">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
-        <span>Tìm mã hoặc trang…</span><kbd>Ctrl K</kbd>
-      </button>
+        <label for="ov-search-input" class="sr-only">Mã cổ phiếu</label>
+        <input id="ov-search-input" list="ov-symlist" maxlength="10" placeholder="Nhập mã để xem tổng quan, ví dụ HPG"
+               autocapitalize="characters" spellcheck="false" enterkeyhint="go">
+        <datalist id="ov-symlist"></datalist>
+        <button type="submit" class="ov-search-go">Xem</button>
+      </form>
+      <!-- Chế độ xem: Thị trường hoặc một mã đã xem gần đây (× để bỏ khỏi danh sách). -->
+      <nav id="ov-chips" class="ov-chips" aria-label="Chế độ xem"></nav>
     </section>
 
-    <section class="ov-indices" aria-label="Chỉ số thị trường" id="ov-indices"></section>
+    <!-- ===== Tổng quan một mã (js/overview-symbol.js); ẩn khi đang xem Thị trường ===== -->
+    <div id="ov-sym" class="ov-sym" aria-live="polite">
+      <section class="panel ov-tile ov-s-head" aria-labelledby="ov-s-sym">
+        <div class="ov-s-title">
+          <h2 id="ov-s-sym" class="ov-s-sym">—</h2>
+          <span id="ov-s-info" class="ov-s-info dim"></span>
+          <span id="ov-s-live" class="ov-s-live" hidden><i></i>Realtime</span>
+        </div>
+        <div class="ov-s-pricebox">
+          <b id="ov-s-price" class="ov-s-price">—</b>
+          <span id="ov-s-chg" class="ov-s-chg"></span>
+        </div>
+        <dl id="ov-s-stats" class="ov-s-stats"></dl>
+        <div id="ov-s-vol" class="ov-s-vol"></div>
+        <div class="ov-s-actions">
+          <a id="ov-s-chart-link" class="btn btn-sm" href="dashboard.html">Mở Đồ thị kỹ thuật</a>
+          <a id="ov-s-analysis-link" class="btn btn-sm" href="dashboard.html?tab=analysis">Phân tích</a>
+        </div>
+      </section>
 
-    <section class="panel ov-tile ov-breadth-tile" aria-labelledby="ov-breadth-title">
+      <section class="panel ov-tile ov-s-chart" aria-labelledby="ov-s-chart-title">
+        <div class="ov-head">
+          <h2 id="ov-s-chart-title" class="ov-h">Biểu đồ giá</h2>
+          <div id="ov-s-periods" class="ov-seg" role="group" aria-label="Khoảng thời gian"></div>
+        </div>
+        <div id="ov-s-plot" class="ov-s-plot"><div class="skeleton ov-sk-plot"></div></div>
+      </section>
+
+      <section class="panel ov-tile ov-s-perf" aria-labelledby="ov-s-perf-title">
+        <h2 id="ov-s-perf-title" class="ov-h">Hiệu suất</h2>
+        <div id="ov-s-perfbody"></div>
+      </section>
+
+      <section class="panel ov-tile ov-s-range" aria-labelledby="ov-s-range-title">
+        <h2 id="ov-s-range-title" class="ov-h">Biên độ giá</h2>
+        <div id="ov-s-rangebody"></div>
+      </section>
+
+      <section class="panel ov-tile ov-s-fund" aria-labelledby="ov-s-fund-title">
+        <h2 id="ov-s-fund-title" class="ov-h">Chỉ số cơ bản</h2>
+        <div id="ov-s-fundbody"></div>
+      </section>
+
+      <section class="panel ov-tile ov-s-consult" aria-labelledby="ov-s-consult-title">
+        <div class="ov-head">
+          <h2 id="ov-s-consult-title" class="ov-h">Hội chẩn kỹ thuật</h2>
+          <a id="ov-s-consult-more" class="ov-more" href="dashboard.html?tab=analysis">Chi tiết</a>
+        </div>
+        <div id="ov-s-consultbody"></div>
+      </section>
+
+      <section class="panel ov-tile ov-s-foreign" aria-labelledby="ov-s-foreign-title">
+        <h2 id="ov-s-foreign-title" class="ov-h">Khối ngoại</h2>
+        <div id="ov-s-foreignbody"></div>
+      </section>
+
+      <section class="panel ov-tile ov-s-book" aria-labelledby="ov-s-book-title">
+        <h2 id="ov-s-book-title" class="ov-h">Sổ lệnh</h2>
+        <div id="ov-s-bookbody"></div>
+      </section>
+
+      <section class="panel ov-tile ov-s-signal" aria-labelledby="ov-s-signal-title">
+        <div class="ov-head">
+          <h2 id="ov-s-signal-title" class="ov-h">Tín hiệu chiến lược</h2>
+          <a class="ov-more" href="signals.html">Cảnh báo</a>
+        </div>
+        <p id="ov-s-signalnote" class="ov-note dim"></p>
+        <ul id="ov-s-signals" class="ov-list"></ul>
+      </section>
+
+      <section class="panel ov-tile ov-s-news" aria-labelledby="ov-s-news-title">
+        <h2 id="ov-s-news-title" class="ov-h">Tin tức</h2>
+        <div id="ov-s-newsbody" class="news"></div>
+      </section>
+    </div>
+
+    <section class="ov-mkt ov-indices" aria-label="Chỉ số thị trường" id="ov-indices"></section>
+
+    <section class="ov-mkt panel ov-tile ov-breadth-tile" aria-labelledby="ov-breadth-title">
       <h2 id="ov-breadth-title" class="ov-h">Độ rộng <span id="ov-group-name" class="dim"></span></h2>
       <div id="ov-breadth" class="ov-breadth"><div class="skeleton ov-sk-line"></div></div>
     </section>
 
-    <section class="panel ov-tile" aria-labelledby="ov-up-title">
+    <section class="ov-mkt panel ov-tile" aria-labelledby="ov-up-title">
       <h2 id="ov-up-title" class="ov-h">Tăng mạnh nhất</h2>
       <ul id="ov-gainers" class="ov-list"></ul>
     </section>
 
-    <section class="panel ov-tile" aria-labelledby="ov-down-title">
+    <section class="ov-mkt panel ov-tile" aria-labelledby="ov-down-title">
       <h2 id="ov-down-title" class="ov-h">Giảm mạnh nhất</h2>
       <ul id="ov-losers" class="ov-list"></ul>
     </section>
 
-    <section class="panel ov-tile ov-watch-tile" aria-labelledby="ov-watch-title">
+    <section class="ov-mkt panel ov-tile ov-watch-tile" aria-labelledby="ov-watch-title">
       <div class="ov-head">
         <h2 id="ov-watch-title" class="ov-h">Danh mục theo dõi</h2>
         <a class="ov-more" href="priceboard.html">Bảng giá</a>
@@ -69,7 +152,7 @@
       <ul id="ov-watch" class="ov-list ov-watch"></ul>
     </section>
 
-    <section class="panel ov-tile ov-signal-tile" aria-labelledby="ov-signal-title">
+    <section class="ov-mkt panel ov-tile ov-signal-tile" aria-labelledby="ov-signal-title">
       <div class="ov-head">
         <h2 id="ov-signal-title" class="ov-h">Tín hiệu mới</h2>
         <a class="ov-more" href="signals.html">Cảnh báo</a>
@@ -78,7 +161,7 @@
       <ul id="ov-signals" class="ov-list"></ul>
     </section>
 
-    <section class="panel ov-tile ov-paper-tile" aria-labelledby="ov-paper-title">
+    <section class="ov-mkt panel ov-tile ov-paper-tile" aria-labelledby="ov-paper-title">
       <div class="ov-head">
         <h2 id="ov-paper-title" class="ov-h">Danh mục giả lập</h2>
         <a class="ov-more" href="paper.html">Mở</a>
@@ -86,22 +169,28 @@
       <ul id="ov-paper" class="ov-list"></ul>
     </section>
 
-    <section class="ov-shortcuts" aria-label="Lối tắt" id="ov-shortcuts"></section>
+    <section class="ov-mkt ov-shortcuts" aria-label="Lối tắt" id="ov-shortcuts"></section>
   </main>
 
   <footer class="footer">
-    Dữ liệu: nến ngày VNDirect (dchart), giá khớp realtime từ bảng giá SSI (không chính thức).
+    Dữ liệu: nến ngày VNDirect (dchart), giá khớp và sổ lệnh realtime từ bảng giá SSI (không chính thức); khối ngoại và tỷ số tài chính
+    theo quý từ kho dữ liệu mở vnstock-js; P/E, P/B từ VNDirect (dự phòng TCBS); tin tức qua dự án mã nguồn mở news-crawler.
     Tín hiệu kỹ thuật chỉ mang tính tham khảo, không phải khuyến nghị đầu tư.
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20270218"></script>
-  <script src="js/auth.js?v=20270218"></script>
-  <script src="js/data.js?v=20270218"></script>
-  <script src="js/indicators.js?v=20270218"></script>
-  <script src="js/backtest.js?v=20270218"></script>
-  <script src="js/signals.js?v=20270218"></script>
-  <script src="js/overview.js?v=20270218"></script>
-  <script src="js/overview-page.js?v=20270218"></script>
+  <script src="js/config.js?v=20270219"></script>
+  <script src="js/auth.js?v=20270219"></script>
+  <script src="js/data.js?v=20270219"></script>
+  <script src="js/indicators.js?v=20270219"></script>
+  <script src="js/backtest.js?v=20270219"></script>
+  <script src="js/signals.js?v=20270219"></script>
+  <script src="js/universe.js?v=20270219"></script>
+  <script src="js/priceboard.js?v=20270219"></script>
+  <script src="js/consult.js?v=20270219"></script>
+  <script src="js/news.js?v=20270219"></script>
+  <script src="js/overview.js?v=20270219"></script>
+  <script src="js/overview-symbol.js?v=20270219"></script>
+  <script src="js/overview-page.js?v=20270219"></script>
 </body>
 </html>
