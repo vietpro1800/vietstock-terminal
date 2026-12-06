@@ -576,6 +576,92 @@ window.VST = window.VST || {};
     }
   }
 
+  // ---------- Chỉ số cơ bản theo mã (thẻ "Chỉ số cơ bản" ở trang Tổng quan) ----------
+  // getRatios(symbol): tỷ số theo quý gần nhất từ kho dữ liệu mở vnstock-js trên GitHub (data/ratios.json, cập nhật hằng
+  //   tuần, cho phép CORS): { symbol, period, roe, roa, roic, grossMargin, ebitMargin, currentRatio, quickRatio, debtToEquity,
+  //   dividendYield, shares } (tỷ lệ, không phải %). Tải 1 lần (~400 KB) cho mọi mã; mã không có → null.
+  // getValuation(symbol): P/E, P/B theo giá mới nhất (file trên cố ý không có vì đổi theo giá). Thử lần lượt:
+  //   API finfo VNDirect (ratios/latest, itemCode 51006 = P/E, 51012 = P/B; 2 tên miền) rồi API công khai TCBS
+  //   (financialratio quý gần nhất: priceToEarning, priceToBook, earningPerShare, bookValuePerShare).
+  //   → { pe, pb, eps?, bvps?, date?, source }. Mọi nguồn lỗi → DataError.
+  class FundamentalSource {
+    constructor(opts) {
+      opts = opts || {};
+      this.ratiosUrl = opts.ratiosUrl || 'https://raw.githubusercontent.com/ttqteo/vnstock-js/master/data/ratios.json';
+      this.vndUrls = opts.vndUrls || ['https://api-finfo.vndirect.com.vn/v4/ratios/latest', 'https://finfo-api.vndirect.com.vn/v4/ratios/latest'];
+      this.tcbsUrl = opts.tcbsUrl || 'https://apipubaws.tcbs.com.vn/tcanalysis/v1/finance/';
+      this.ttlMs = opts.ttlMs || 3600000;
+      this.ratios = null; // Promise<{ mã → dòng }>
+      this.cache = {};    // mã → { at, data }
+    }
+
+    async getRatios(symbol) {
+      symbol = String(symbol || '').trim().toUpperCase();
+      if (!this.ratios) {
+        this.ratios = fetchJson(this.ratiosUrl).then(function (json) {
+          const map = {};
+          ((json && json.ratios) || []).forEach(function (r) { if (r && r.symbol) map[String(r.symbol).toUpperCase()] = r; });
+          return map;
+        });
+        this.ratios.catch(() => { this.ratios = null; }); // lỗi thì lần sau tải lại
+      }
+      try {
+        return (await this.ratios)[symbol] || null;
+      } catch (e) {
+        throw toDataError(e, symbol);
+      }
+    }
+
+    async getValuation(symbol) {
+      symbol = String(symbol || '').trim().toUpperCase();
+      const c = this.cache[symbol];
+      if (c && Date.now() - c.at < this.ttlMs) return c.data;
+      let data = null;
+      for (const base of this.vndUrls) {
+        try {
+          data = parseVndRatios(await fetchJson(base + '?filter=itemCode:51006,51012&where=code:' + encodeURIComponent(symbol) +
+            '&order=reportDate'));
+          if (data) { data.source = 'VNDirect'; break; }
+        } catch (e) { /* thử nguồn sau */ }
+      }
+      if (!data) {
+        try {
+          data = parseTcbsRatios(await fetchJson(this.tcbsUrl + encodeURIComponent(symbol) + '/financialratio?yearly=0&isAll=false'));
+          if (data) data.source = 'TCBS';
+        } catch (e) { /* hết nguồn */ }
+      }
+      if (!data) throw new DataError('Không lấy được P/E, P/B của mã ' + symbol + '.', symbol);
+      this.cache[symbol] = { at: Date.now(), data: data };
+      return data;
+    }
+  }
+
+  // { data: [{ itemCode, itemName?, value, reportDate }] } → { pe, pb, date } hoặc null (hàm thuần, kiểm thử trong Node).
+  function parseVndRatios(json) {
+    const out = { pe: null, pb: null, date: null };
+    ((json && json.data) || []).forEach(function (o) {
+      const v = Number(o && o.value);
+      if (!isFinite(v)) return;
+      const code = String(o.itemCode), name = String(o.itemName || '');
+      if (code === '51006' || /^P\/E/i.test(name)) out.pe = v;
+      else if (code === '51012' || /^P\/B/i.test(name)) out.pb = v;
+      else return;
+      if (o.reportDate && (!out.date || o.reportDate > out.date)) out.date = String(o.reportDate).slice(0, 10);
+    });
+    return out.pe != null || out.pb != null ? out : null;
+  }
+
+  // TCBS: mảng các quý, mới nhất trước (hoặc { data: [...] }).
+  function parseTcbsRatios(json) {
+    const list = Array.isArray(json) ? json : (json && json.data) || [];
+    const r = list[0];
+    if (!r) return null;
+    const n = (k) => (r[k] != null && isFinite(+r[k]) ? +r[k] : null);
+    const out = { pe: n('priceToEarning'), pb: n('priceToBook'), eps: n('earningPerShare'), bvps: n('bookValuePerShare'),
+      date: r.year ? r.year + (r.quarter ? ' Q' + r.quarter : '') : null };
+    return out.pe != null || out.pb != null ? out : null;
+  }
+
   // 'YYYY-MM-DD' (ngày VN) → Unix giây lúc 0 giờ giờ VN (cùng cách lưu với nến ngày).
   function dayTime(date) {
     const p = date.split('-').map(Number);
@@ -612,6 +698,9 @@ window.VST = window.VST || {};
   VST.VersionSource = VersionSource;
   VST.DataError = DataError;
   VST.ForeignSource = ForeignSource;
+  VST.FundamentalSource = FundamentalSource;
+  FundamentalSource.parseVnd = parseVndRatios;
+  FundamentalSource.parseTcbs = parseTcbsRatios;
   VST.VndirectSource = VndirectSource;
   VST.BinanceSource = BinanceSource;
   VST.MarketRouter = MarketRouter;

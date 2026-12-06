@@ -52,7 +52,15 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   `breadth`, `spark` đường SVG nhỏ, `session` trạng thái phiên HOSE, `greeting`), `js/overview-page.js` logic trang (cấu hình
   `VST.config.overview`): chỉ số + đường giá, độ rộng và top tăng/giảm rổ VN30, danh mục theo dõi (`vst.priceboard.v1`),
   tín hiệu mới theo chiến lược đang bật ở trang Cảnh báo (`vst.signals.v1`), danh mục giả lập, lối tắt các trang; giá realtime
-  qua `VST.SsiBoardFeed`. Kiểm thử: `node tests/overview.test.js`.
+  qua `VST.SsiBoardFeed`. **Tổng quan một mã**: ô nhập mã `#ov-search` trong thẻ lời chào (không chuyển sang Đồ thị kỹ thuật) + hàng chip
+  `#ov-chips` Thị trường / mã xem gần đây (`localStorage` `vst.overview.v1`), `overview.html?symbol=HPG` mở thẳng; `main.ov.sym-mode` ẩn thẻ `.ov-mkt`,
+  hiện `#ov-sym` (`display: contents` để thẻ nằm trong lưới). `js/overview-symbol.js` (`VST.SymbolOverview`): thẻ Giá (TC/trần/sàn, KL so với TB20),
+  Biểu đồ giá dạng đường SVG chọn kỳ 1T…5N (nhãn đỉnh/đáy, KL, rê chuột xem phiên), Hiệu suất so với VN-Index, Biên độ (phiên, 1 tháng, 52 tuần),
+  Chỉ số cơ bản, Hội chẩn (`VST.consult`), Khối ngoại (`ForeignSource`), Sổ lệnh rút gọn (realtime trang chuyển vào `onQuote`), Tín hiệu chiến lược 60 phiên,
+  Tin tức (`VST.StockNews`); nến ngày 5 năm. Hàm thuần thêm ở `js/overview.js`: `PERIODS`, `periodStart`, `perf`, `periodBars`, `range52`, `volume`,
+  `foreign`, `fundamentals`. Chỉ số cơ bản: `VST.FundamentalSource` (`data.js`) — `getRatios` = `data/ratios.json` của kho vnstock-js (ROE, ROA, biên LN,
+  nợ/VCSH, cổ tức, số CP theo quý, CORS mở) và `getValuation` = P/E, P/B từ API finfo VNDirect (`ratios/latest`, itemCode 51006/51012), dự phòng TCBS;
+  EPS/BVPS suy từ giá và P/E, P/B nếu nguồn không có (đánh dấu *). Kiểm thử: `node tests/overview.test.js`.
   Con nhện hiệu ứng (`VST.spider`, `js/spider.js`): canvas `#shell-fx` phủ vùng trang (pointer-events: none), nhảy liên tục
   giữa các khung của tab đang mở (danh sách `SELECTOR` trong `spider.js`), chỉ vẽ lúc nhảy, ngừng khi tab ẩn; nút bật/tắt
   `#shell-fx-btn` lưu `localStorage` `vst.fx.spider` (dùng chung mọi trang), tự tắt khi `prefers-reduced-motion`.
@@ -197,7 +205,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   - `js/universe.js` — danh sách ~1500 cổ phiếu toàn 3 sàn (HOSE/HNX/UPCoM) theo ngành ICB (`VST.universe`: `sectors`,
     `info[mã]` = sàn/ngành, `all`). **File sinh tự động** bằng `python3 tools/build_universe.py` (nguồn: dữ liệu
     `symbols.json` của vnstock-js) — không sửa tay; chạy lại script để cập nhật mã mới niêm yết/hủy niêm yết.
-    Chỉ nạp ở `rrg.html`, `scan.html`, `heatmap.html`, `signals.html`, `paper.html`, `temple.html` (sau `config.js`).
+    Chỉ nạp ở `rrg.html`, `scan.html`, `heatmap.html`, `signals.html`, `paper.html`, `temple.html`, `overview.html` (sau `config.js`).
   - `js/rrg.js` — tính RRG thuần (chỉ số ngành, RS-Ratio, RS-Momentum). `js/rrg-chart.js` — vẽ RRG bằng SVG.
     `js/rrg-page.js` — logic trang `rrg.html`. Ngành và mã lấy từ `VST.universe.sectors`; lọc thanh khoản
     (GTGD TB20) và số mã bật sẵn khi xem một ngành ở `VST.config.rrg`.

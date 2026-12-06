@@ -2808,14 +2808,148 @@ kbd {
 .ov-session i { width: 8px; height: 8px; border-radius: 50%; background: var(--text-dim); }
 .ov-session.open i, .ov-session.ato i, .ov-session.atc i { background: var(--up); box-shadow: 0 0 0 4px var(--up-soft); animation: pulse 1.2s infinite alternate; }
 .ov-session.lunch i, .ov-session.pre i { background: var(--ref); }
+/* Ô nhập mã (thẻ lời chào): Enter / "Xem" → tổng quan mã ngay trên trang. */
 .ov-search {
-  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 14px;
-  background: var(--bg-elev); border: 1px solid var(--border); border-radius: 999px;
-  color: var(--text-dim); font: inherit; font-size: 14px; text-align: left; cursor: pointer;
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 4px 0 14px;
+  background: var(--bg-elev); border: 1px solid var(--border); border-radius: 999px; color: var(--text-dim);
 }
-.ov-search span { flex: 1; }
-.ov-search:hover { border-color: var(--border-strong); color: var(--text); }
-.ov-search:focus-visible { outline: none; box-shadow: var(--ring); }
+.ov-search:focus-within { border-color: var(--border-strong); box-shadow: var(--ring); }
+.ov-search svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.ov-search input {
+  flex: 1; min-width: 0; min-height: 40px; border: 0; background: none; color: var(--text);
+  font: inherit; font-size: 16px; font-weight: 600; text-transform: uppercase; outline: none;
+}
+.ov-search input::placeholder { text-transform: none; font-weight: 400; font-size: 14px; color: var(--text-dim); }
+.ov-search-go {
+  flex: none; min-height: 36px; padding: 0 16px; border: 0; border-radius: 999px; cursor: pointer;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; font: inherit; font-size: 13px; font-weight: 600;
+}
+/* Chip chế độ xem: Thị trường + mã đã xem gần đây. */
+.ov-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; flex-basis: 100%; }
+.ov-chips::-webkit-scrollbar { display: none; }
+.ov-chip {
+  display: inline-flex; align-items: center; flex: none; border: 1px solid var(--border); border-radius: 999px;
+  background: var(--bg-elev); overflow: hidden;
+}
+.ov-chip button { min-height: 36px; padding: 0 12px; border: 0; background: none; color: var(--text-dim); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.ov-chip button:hover { color: var(--text); }
+.ov-chip .ov-chip-x { padding: 0 10px 0 2px; font-size: 16px; font-weight: 400; }
+.ov-chip.active { border-color: var(--accent); background: var(--bg-active); }
+.ov-chip.active button:first-child { color: var(--text); }
+
+/* Chế độ xem một mã: thẻ thị trường ẩn, thẻ của mã (#ov-sym, display: contents để nằm thẳng trong lưới bento) hiện. */
+.ov-sym { display: contents; }
+.ov:not(.sym-mode) .ov-sym, .ov.sym-mode .ov-mkt { display: none; }
+.ov-s-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.ov-s-sym { font-size: 24px; font-weight: 800; }
+.ov-s-info { font-size: 12px; }
+.ov-s-live { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--up); }
+.ov-s-live[hidden] { display: none; }
+.ov-s-live i { width: 7px; height: 7px; border-radius: 50%; background: var(--up); animation: pulse 1.2s infinite alternate; }
+.ov-s-pricebox { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.ov-s-price { font-size: 34px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.ov-s-chg { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ov-s-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0; }
+.ov-s-stats div { padding: 6px 8px; background: var(--bg-elev); border-radius: var(--radius-sm); min-width: 0; }
+.ov-s-stats dt { font-size: 11px; color: var(--text-dim); }
+.ov-s-stats dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ov-s-volrow { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: 12px; color: var(--text-dim); }
+.ov-s-volrow b { color: var(--text); font-variant-numeric: tabular-nums; }
+.ov-meter { height: 6px; margin-top: 6px; border-radius: 3px; background: var(--bg-elev); overflow: hidden; }
+.ov-meter i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+.ov-s-sub { margin: 4px 0 0; font-size: 12px; line-height: 1.45; }
+.ov-s-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
+.ov-s-actions .btn { min-height: 40px; }
+.ov .ceil { color: var(--ceil); }
+.ov .floor { color: var(--floor); }
+
+/* Biểu đồ đường: chọn khoảng thời gian; nhãn đỉnh/đáy, giá cuối bên phải, KL phía dưới, rê chuột xem từng phiên. */
+.ov-seg { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: 999px; background: var(--bg-elev); overflow-x: auto; scrollbar-width: none; }
+.ov-seg button {
+  flex: none; min-height: 32px; min-width: 38px; padding: 0 8px; border: 0; border-radius: 999px; background: none;
+  color: var(--text-dim); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.ov-seg button:hover { color: var(--text); }
+.ov-seg button.active { background: var(--bg-active); color: var(--text); box-shadow: inset 0 0 0 1px var(--border-strong); }
+.ov-s-chart .ov-head { flex-wrap: wrap; }
+.ov-plot-sum { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin: 0 0 6px; font-size: 13px; }
+.ov-plot { position: relative; height: 180px; margin: 18px 56px 18px 0; touch-action: pan-y; }
+.ov-plot-svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.ov-plot-svg .l { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+.ov-plot-svg .a { fill: var(--accent-soft); opacity: 0.7; }
+.ov-plot-svg .base { stroke: var(--border-strong); stroke-width: 1; stroke-dasharray: 4 4; }
+.ov-plot.up .l { stroke: var(--up); }
+.ov-plot.up .a { fill: var(--up-soft); }
+.ov-plot.down .l { stroke: var(--down); }
+.ov-plot.down .a { fill: var(--down-soft); }
+.ov-plot-mark { position: absolute; transform: translate(-50%, -140%); font-size: 11px; color: var(--text-dim); white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; }
+.ov-plot-mark.lo { transform: translate(-50%, 40%); }
+.ov-plot-last {
+  position: absolute; right: -56px; transform: translateY(-50%); min-width: 50px; padding: 2px 4px; border-radius: 4px;
+  background: var(--accent); color: #fff; font-size: 11px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums;
+}
+.ov-plot.up .ov-plot-last { background: var(--up); color: var(--bg); }
+.ov-plot.down .ov-plot-last { background: var(--down); }
+.ov-plot-cursor { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--text-dim); opacity: 0.6; pointer-events: none; }
+.ov-plot-dot { position: absolute; width: 9px; height: 9px; border-radius: 50%; transform: translate(-50%, -50%); background: var(--text); box-shadow: 0 0 0 3px var(--bg-panel); pointer-events: none; }
+.ov-plot-cursor[hidden], .ov-plot-dot[hidden], .ov-plot-tip[hidden] { display: none; }
+.ov-plot-tip {
+  position: absolute; top: 0; transform: translateX(10px); padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--bg-elev); box-shadow: var(--pop-shadow); font-size: 12px; line-height: 1.4; white-space: nowrap; pointer-events: none; z-index: 1;
+}
+.ov-plot-tip.left { transform: translateX(calc(-100% - 10px)); }
+.ov-plot-vol { display: block; width: calc(100% - 56px); height: 36px; margin-top: 4px; }
+.ov-plot-vol rect { fill: var(--up); opacity: 0.45; }
+.ov-plot-vol rect.down { fill: var(--down); }
+.ov-plot-axis { display: flex; justify-content: space-between; margin: 4px 56px 0 0; font-size: 11px; font-variant-numeric: tabular-nums; }
+.ov-sk-plot { height: 220px; }
+
+/* Hiệu suất: bảng kỳ / % / thanh / VN-Index. */
+.ov-perf { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.ov-perf th { padding: 0 4px 6px; font-size: 11px; font-weight: 600; color: var(--text-dim); text-align: left; }
+.ov-perf td { padding: 5px 4px; border-top: 1px solid var(--border); }
+.ov-perf .num { text-align: right; white-space: nowrap; }
+.ov-perf-bar { width: 32%; }
+.ov-perf-bar i { display: block; height: 6px; min-width: 2px; border-radius: 3px; background: var(--up); }
+.ov-perf-bar i.down { background: var(--down); }
+
+/* Biên độ: thanh thấp → cao (đỏ → vàng → xanh), chấm = giá hiện tại. */
+.ov-range { margin-bottom: 12px; }
+.ov-range-head { font-size: 12px; color: var(--text-dim); margin-bottom: 6px; }
+.ov-range-track { position: relative; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--down), var(--ref), var(--up)); opacity: 0.85; }
+.ov-range-track i {
+  position: absolute; top: 50%; width: 14px; height: 14px; border-radius: 50%; transform: translate(-50%, -50%);
+  background: var(--text); box-shadow: 0 0 0 3px var(--bg-panel);
+}
+.ov-range-ends { display: flex; justify-content: space-between; margin-top: 4px; font-size: 12px; font-variant-numeric: tabular-nums; }
+
+/* Cặp nhãn – số (chỉ số cơ bản, khối ngoại). */
+.ov-kv { display: grid; gap: 0 16px; margin: 0; }
+.ov-kv div { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+.ov-kv dt { color: var(--text-dim); }
+.ov-kv dd { margin: 0; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Hội chẩn rút gọn. */
+.ov-cs-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ov-cs { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.ov-cs li { display: grid; grid-template-columns: 120px minmax(0, 1fr) 40px; align-items: center; gap: 8px; font-size: 12px; color: var(--text-dim); }
+.ov-cs .an-score { font-size: 14px; text-align: right; }
+
+/* Khối ngoại: cột ròng từng phiên quanh trục 0. */
+.ov-fbars { display: block; width: 100%; height: 80px; margin-top: 10px; }
+.ov-fbars line { stroke: var(--border-strong); stroke-width: 1; }
+.ov-fbars rect.up { fill: var(--up); }
+.ov-fbars rect.down { fill: var(--down); }
+
+/* Sổ lệnh rút gọn. */
+.ov-book { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.ov-book th { padding: 0 4px 4px; font-size: 11px; font-weight: 600; color: var(--text-dim); }
+.ov-book td { padding: 5px 4px; }
+.ov-book tbody tr:nth-child(odd) td { background: var(--row-alt); }
+.ov-book .num { text-align: right; }
+.ov-sub-h { margin: 12px 0 4px; font-size: 12px; font-weight: 600; color: var(--text-dim); }
+.ov-s-signal .ov-row { cursor: default; }
+.ov-s-news .news-list { max-height: 420px; }
 
 /* Thẻ chỉ số: 2 cột trên điện thoại, đường giá nhỏ phía dưới. */
 .ov-indices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gutter); }
@@ -2890,8 +3024,12 @@ a.ov-ix:hover { border-color: var(--border-strong); transform: translateY(-1px);
 @media (min-width: 768px) {
   .ov { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 16px; gap: 14px; }
   .ov-tile.ov-hero, .ov-indices, .ov-shortcuts { grid-column: 1 / -1; }
-  .ov-hero { flex-direction: row; align-items: center; padding: 14px 18px; }
-  .ov-hero .ov-search { width: 320px; flex: none; }
+  .ov-hero { flex-direction: row; flex-wrap: wrap; align-items: center; padding: 14px 18px; gap: 10px 16px; }
+  .ov-hello { flex: 1 1 auto; }
+  .ov-hero .ov-search { width: 380px; flex: none; }
+  .ov-tile.ov-s-head, .ov-tile.ov-s-chart, .ov-tile.ov-s-news { grid-column: span 4; }
+  .ov-kv-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ov-plot { height: 220px; }
   .ov-hero h2 { font-size: 26px; }
   .ov-indices { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
   .ov-ix:last-child:nth-child(odd) { grid-column: auto; }
@@ -2903,4 +3041,6 @@ a.ov-ix:hover { border-color: var(--border-strong); transform: translateY(-1px);
   .ov { grid-template-columns: repeat(6, minmax(0, 1fr)); max-width: 1600px; margin: 0 auto; }
   .ov-breadth-tile, .ov-paper-tile { grid-column: span 2; }
   .ov-shortcuts { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .ov-tile.ov-s-head { grid-column: span 2; }
+  .ov-kv-2 { grid-template-columns: minmax(0, 1fr); }
 }

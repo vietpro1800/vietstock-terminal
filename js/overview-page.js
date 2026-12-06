@@ -1,6 +1,8 @@
 // Trang Tổng quan (overview.html): lưới bento gồm lời chào + trạng thái phiên, thẻ chỉ số có đường giá nhỏ,
 // độ rộng và top tăng/giảm của rổ VN30, danh mục theo dõi (của trang Bảng giá), tín hiệu mới theo các chiến lược
 // đang bật ở trang Cảnh báo, danh mục giả lập và lối tắt tới các trang. Hàm tính nằm ở js/overview.js.
+// Ô tìm kiếm trong thẻ lời chào chọn một mã → chế độ "tổng quan mã" (js/overview-symbol.js) thay cho các thẻ thị trường;
+// hàng chip chuyển giữa Thị trường và các mã xem gần đây (lưu localStorage vst.overview.v1). overview.html?symbol=HPG mở thẳng mã.
 // Chỉ chạy sau khi xác nhận đã đăng nhập và tài khoản đang hoạt động.
 VST.auth.guard().then(function (ctx) {
   const cfg = VST.config;
@@ -10,6 +12,9 @@ VST.auth.guard().then(function (ctx) {
   const esc = VST.escapeHtml;
   const $ = (id) => document.getElementById(id);
   const SPARK_W = 120, SPARK_H = 36;
+  const STORE_KEY = 'vst.overview.v1';
+  const MAX_RECENT = 8;
+  const SYMBOL_RE = /^[A-Z0-9]{2,10}$/;
 
   // Đổi nguồn dữ liệu tại đây (cùng lớp với dashboard).
   const source = new VST.VndirectSource({ batchSize: ocfg.batchSize });
@@ -25,23 +30,97 @@ VST.auth.guard().then(function (ctx) {
     lastLoad: 0,
     loading: false,
     dirty: false,
+    symbol: null,   // mã đang xem tổng quan; null = Thị trường
+    recent: loadRecent(),
   };
+  const symView = new VST.SymbolOverview({
+    source: source,
+    foreign: new VST.ForeignSource(),
+    fund: new VST.FundamentalSource(),
+    news: new VST.NewsSource(),
+    strategies: strategies,
+    cfg: cfg,
+    onStatus: function (kind, text) { if (state.symbol) setStatus(kind, text); },
+    onError: function (msg) { if (state.symbol) showNotice(msg); },
+  });
 
   VST.auth.mountUserBar($('user-bar'), ctx.profile, 'overview');
   $('notice-close').addEventListener('click', () => { $('notice').hidden = true; });
-  $('ov-search').addEventListener('click', function () {
-    if (!VST.nav.palette()) VST.nav.open('dashboard.html');
+  $('ov-symlist').innerHTML = uniq(cfg.priceboard.indices.map((ix) => ix.symbol)
+    .concat(cfg.derivatives.contracts.map((c) => c.symbol), VST.universe ? VST.universe.all : cfg.boardSymbols))
+    .map((s) => '<option value="' + esc(s) + '">').join('');
+  $('ov-search').addEventListener('submit', function (e) {
+    e.preventDefault();
+    const v = $('ov-search-input').value.trim().toUpperCase().replace(/\s+/g, '');
+    if (!v) return;
+    if (!SYMBOL_RE.test(v)) { showNotice('Mã không hợp lệ. Nhập 2–10 chữ cái hoặc số, ví dụ HPG.'); return; }
+    $('ov-search-input').value = '';
+    $('ov-search-input').blur();
+    openSymbol(v);
+  });
+  $('ov-chips').addEventListener('click', function (e) {
+    const x = e.target.closest('button[data-close]');
+    if (x) {
+      state.recent = state.recent.filter((s) => s !== x.dataset.close);
+      saveRecent();
+      if (state.symbol === x.dataset.close) openSymbol(null);
+      else renderChips();
+      return;
+    }
+    const b = e.target.closest('button[data-symbol]');
+    if (b) openSymbol(b.dataset.symbol || null);
   });
   $('ov-group-name').textContent = group.name;
   renderHero();
   renderSkeletons();
   renderShortcuts();
   loadPaper();
+  const urlSymbol = (new URLSearchParams(location.search).get('symbol') || '').trim().toUpperCase();
+  openSymbol(SYMBOL_RE.test(urlSymbol) ? urlSymbol : null);
   load();
   setInterval(renderHero, 30000);
   setInterval(function () {
-    if (!document.hidden && ov.session(Date.now()).live && Date.now() - state.lastLoad >= ocfg.refreshMs) load();
+    if (document.hidden) return;
+    const live = ov.session(Date.now()).live;
+    if (live && Date.now() - state.lastLoad >= ocfg.refreshMs) load();
+    symView.tick(live, ocfg.refreshMs);
   }, 15000);
+
+  // ---------- Chế độ xem: Thị trường / một mã ----------
+
+  function openSymbol(sym) {
+    state.symbol = sym;
+    $('notice').hidden = true;
+    document.querySelector('main.ov').classList.toggle('sym-mode', !!sym);
+    if (sym) {
+      state.recent = [sym].concat(state.recent.filter((s) => s !== sym)).slice(0, MAX_RECENT);
+      saveRecent();
+      symView.open(sym);
+    } else if (state.lastLoad) {
+      setStatus('ok', 'Cập nhật ' + clock(state.lastLoad));
+    }
+    renderChips();
+    watchRealtime();
+  }
+
+  function renderChips() {
+    const chip = (sym, label) => '<span class="ov-chip' + (state.symbol === sym ? ' active' : '') + '">' +
+      '<button type="button" data-symbol="' + esc(sym || '') + '" aria-pressed="' + (state.symbol === sym) + '">' + esc(label) + '</button>' +
+      (sym ? '<button type="button" class="ov-chip-x" data-close="' + esc(sym) + '" aria-label="Bỏ ' + esc(sym) + ' khỏi danh sách">×</button>' : '') +
+      '</span>';
+    $('ov-chips').innerHTML = chip(null, 'Thị trường') + state.recent.map((s) => chip(s, s)).join('');
+  }
+
+  function loadRecent() {
+    try {
+      const v = JSON.parse(localStorage.getItem(STORE_KEY));
+      if (v && Array.isArray(v.recent)) return v.recent.filter((s) => SYMBOL_RE.test(s)).slice(0, MAX_RECENT);
+    } catch (e) { /* bỏ qua */ }
+    return [];
+  }
+  function saveRecent() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify({ recent: state.recent })); } catch (e) { /* bỏ qua */ }
+  }
 
   // ---------- Thẻ tĩnh ----------
 
@@ -79,7 +158,7 @@ VST.auth.guard().then(function (ctx) {
   async function load() {
     if (state.loading) return;
     state.loading = true;
-    setStatus('loading', state.lastLoad ? 'Đang cập nhật…' : 'Đang tải…');
+    if (!state.symbol) setStatus('loading', state.lastLoad ? 'Đang cập nhật…' : 'Đang tải…');
     const symbols = uniq(cfg.priceboard.indices.map((ix) => ix.symbol)
       .concat(group.symbols, watchlist, needsIndex() ? [cfg.backtest.indexSymbol] : []));
     try {
@@ -90,12 +169,14 @@ VST.auth.guard().then(function (ctx) {
         if (r && r.bars && r.bars.length) { state.bars[s] = r.bars; ok++; } else if (r && r.error && !firstErr) firstErr = r.error;
       });
       if (!ok) {
-        showNotice('Không tải được dữ liệu thị trường. ' + messageOf(firstErr));
-        setStatus('error', 'Lỗi tải dữ liệu');
+        if (!state.symbol) {
+          showNotice('Không tải được dữ liệu thị trường. ' + messageOf(firstErr));
+          setStatus('error', 'Lỗi tải dữ liệu');
+        }
       } else {
-        $('notice').hidden = true;
+        if (!state.symbol) $('notice').hidden = true;
         state.lastLoad = Date.now();
-        setStatus('ok', 'Cập nhật ' + clock(state.lastLoad));
+        if (!state.symbol) setStatus('ok', 'Cập nhật ' + clock(state.lastLoad));
       }
       computeSignals();
       render();
@@ -109,12 +190,14 @@ VST.auth.guard().then(function (ctx) {
   }
 
   function watchRealtime() {
-    const syms = uniq(group.symbols.concat(watchlist)).filter((s) => !bt.isDerivative(s, cfg.derivatives));
+    const syms = uniq(group.symbols.concat(watchlist, state.symbol && symView.kind(state.symbol) === 'stock' ? [state.symbol] : []))
+      .filter((s) => !bt.isDerivative(s, cfg.derivatives));
     feed.watch(syms, onQuote, function () {});
   }
 
   function onQuote(q) {
     if (!(q.price > 0)) return;
+    if (q.symbol === state.symbol) symView.onQuote(q);
     state.live[q.symbol] = { price: q.price, change: q.change };
     if (!state.dirty) {
       state.dirty = true;

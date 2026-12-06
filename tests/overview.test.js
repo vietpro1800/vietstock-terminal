@@ -3,6 +3,7 @@ const path = require('path');
 globalThis.window = globalThis;
 require(path.join(__dirname, '..', 'js', 'overview.js'));
 require(path.join(__dirname, '..', 'js', 'palette.js'));
+require(path.join(__dirname, '..', 'js', 'data.js'));
 const ov = globalThis.VST.overview;
 const pl = globalThis.VST.palette;
 
@@ -88,6 +89,77 @@ test('palette: gõ chữ không dấu tìm trang', function () {
   eq(pl.search('mua ban', SRC)[0].id, 'signals', 'tìm theo mô tả');
   eq(pl.search('BACK', SRC)[0].id, 'backtest');
   eq(pl.search('zzzz', SRC).length, 0);
+});
+
+// ---------- Tổng quan một mã ----------
+const DAY = 86400;
+// Nến ngày liên tục (cả cuối tuần, cho dễ tính), phiên cuối = 2026-12-04 (giờ VN).
+const T_END = Date.UTC(2026, 11, 4) / 1000 - 7 * 3600;
+const daily = (closes) => closes.map((c, i) => ({ time: T_END - (closes.length - 1 - i) * DAY, open: c, high: c + 1, low: c - 1, close: c, volume: 100 + i }));
+
+test('periodStart: YTD = 0 giờ 1/1 giờ VN, kỳ khác lùi theo số ngày', function () {
+  eq(ov.periodStart('ytd', T_END), Date.UTC(2026, 0, 1) / 1000 - 7 * 3600);
+  eq(ov.periodStart('1m', T_END), T_END - 30 * DAY);
+  eq(ov.periodStart('xx', T_END), null);
+});
+
+test('perf: so với giá đóng cửa phiên cuối trước mốc; thiếu dữ liệu → null; giá realtime thay giá cuối', function () {
+  const closes = [];
+  for (let i = 0; i < 400; i++) closes.push(10 + i * 0.01);
+  const b = daily(closes);
+  const p = ov.perf(b);
+  const m1 = p.find((x) => x.key === '1m');
+  near(m1.pct, closes[399] / closes[399 - 31] - 1, '1 tháng');
+  eq(p.find((x) => x.key === '5y').pct, null, '5 năm thiếu dữ liệu');
+  const ytdBase = b.filter((x) => x.time < ov.periodStart('ytd', T_END)).pop().close;
+  near(p.find((x) => x.key === 'ytd').pct, closes[399] / ytdBase - 1, 'YTD');
+  near(ov.perf(b, 20).find((x) => x.key === '1w').pct, 20 / closes[399 - 8] - 1, 'giá realtime');
+  eq(ov.perf([]).length, ov.PERIODS.length);
+});
+
+test('periodBars: gồm phiên gốc trước mốc tới phiên cuối', function () {
+  const b = daily(new Array(100).fill(0).map((_, i) => 10 + i));
+  const s = ov.periodBars(b, '1m');
+  eq(s[s.length - 1].time, T_END);
+  eq(s[0].time, T_END - 31 * DAY);
+  eq(ov.periodBars(b, '5y').length, 100, 'kỳ dài hơn dữ liệu → toàn bộ');
+});
+
+test('range52 + volume: cao/thấp, vị trí giá, KL so với TB', function () {
+  const b = daily([10, 12, 11, 15, 13]);
+  const r = ov.range52(b);
+  eq(r.hi, 16); eq(r.lo, 9); near(r.pos, (13 - 9) / 7); near(r.fromHigh, 13 / 16 - 1);
+  eq(ov.range52(b, 20).hi, 20, 'giá realtime vượt đỉnh');
+  const v = ov.volume(b, 2);
+  eq(v.vol, 104); eq(v.avg, 102.5); near(v.ratio, 104 / 102.5);
+  eq(ov.volume(b, 2, 205).ratio, 2, 'KL realtime');
+});
+
+test('foreign: tổng 5/20 phiên, chuỗi mua/bán ròng liên tiếp', function () {
+  const rows = [5, -1, 2, 3, 4].map((n, i) => ({ time: i, net: n }));
+  const f = ov.foreign(rows);
+  eq(f.sum5, 13); eq(f.sum20, 13); eq(f.streak, 3); eq(f.last.net, 4);
+  eq(ov.foreign([{ net: -1 }, { net: -2 }]).streak, -2);
+  eq(ov.foreign([]), null);
+});
+
+test('fundamentals: EPS/BVPS suy từ P/E, P/B; vốn hóa = số CP × giá', function () {
+  const f = ov.fundamentals({ roe: 0.2, shares: 1e9, period: '2026Q3', dividendYield: 0 }, { pe: 10, pb: 2, source: 'VNDirect' }, 25);
+  eq(f.eps, 2500); eq(f.bvps, 12500); eq(f.epsEstimated, true); eq(f.mcap, 25e12); eq(f.roe, 0.2); eq(f.dividendYield, 0);
+  const g = ov.fundamentals(null, { pe: 8, pb: null, eps: 3000 }, 25);
+  eq(g.eps, 3000); eq(g.epsEstimated, false); eq(g.bvps, null); eq(g.mcap, null);
+  eq(ov.fundamentals(null, { pe: -5 }, 25).pe, null, 'P/E âm (lỗ) không hiện');
+});
+
+test('FundamentalSource: đọc P/E, P/B từ VNDirect và TCBS', function () {
+  const FS = globalThis.VST.FundamentalSource;
+  const v = FS.parseVnd({ data: [{ itemCode: 51006, value: 12.5, reportDate: '2026-12-04' }, { itemCode: '51012', value: '1.9', reportDate: '2026-12-05' }] });
+  eq(v.pe, 12.5); eq(v.pb, 1.9); eq(v.date, '2026-12-05');
+  eq(FS.parseVnd({ data: [{ itemName: 'P/E', value: 7 }] }).pe, 7, 'theo tên chỉ tiêu');
+  eq(FS.parseVnd({ data: [] }), null);
+  const t = FS.parseTcbs([{ year: 2026, quarter: 3, priceToEarning: 9.1, priceToBook: 1.2, earningPerShare: 2800, bookValuePerShare: 21000 }]);
+  eq(t.pe, 9.1); eq(t.eps, 2800); eq(t.date, '2026 Q3');
+  eq(FS.parseTcbs([]), null);
 });
 
 console.log('\n' + pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
