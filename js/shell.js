@@ -23,6 +23,7 @@
     allowed = PAGES.filter((p) => !p.admin || ctx.profile.role === 'admin');
     $('shell-nav').innerHTML = allowed.map((p) =>
       '<a class="shell-tab" href="#' + p.id + '" data-id="' + p.id + '">' + VST.escapeHtml(p.label) + '</a>').join('');
+    setupNavScroll();
     $('shell-user').innerHTML =
       '<span class="ub-email" title="' + VST.escapeHtml(ctx.profile.email) + '">' + VST.escapeHtml(ctx.profile.email) + '</span>' +
       '<button type="button" class="ub-btn ub-signout" data-action="signout" title="Đăng xuất" aria-label="Đăng xuất">' +
@@ -168,8 +169,28 @@
     });
     renderMeta();
     lockTheme();
+    requestAnimationFrame(navFade);
     // Đổi tab: kết thúc hiệu ứng đang chạy ở tab cũ, nhện chuyển sang các khung của tab mới.
     if (VST.spider) { VST.spider.finish(); VST.spider.refresh(); }
+  }
+
+  // Thanh tab: mép mờ khi còn tab bị khuất; con lăn chuột dọc cuộn ngang.
+  function setupNavScroll() {
+    const nav = $('shell-nav');
+    nav.addEventListener('scroll', navFade, { passive: true });
+    window.addEventListener('resize', navFade);
+    nav.addEventListener('wheel', function (e) {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || nav.scrollWidth <= nav.clientWidth) return;
+      e.preventDefault();
+      nav.scrollLeft += e.deltaY;
+    }, { passive: false });
+    navFade();
+  }
+  function navFade() {
+    const nav = $('shell-nav');
+    const max = nav.scrollWidth - nav.clientWidth;
+    nav.classList.toggle('can-l', nav.scrollLeft > 2);
+    nav.classList.toggle('can-r', nav.scrollLeft < max - 2);
   }
 
   // Trang đang mở có bảng màu riêng (<html data-theme-fixed>) → thanh khung cũng tối cho liền mạch.
