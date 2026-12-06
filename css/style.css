@@ -753,8 +753,12 @@ html.auth-checking::after {
 @media (min-width: 1000px) {
   .auth-hero {
     display: grid; grid-template-columns: minmax(0, 620px) 380px; align-items: start; align-content: center; justify-content: center;
-    column-gap: clamp(40px, 7vw, 120px); padding: 40px 32px;
+    grid-template-columns: minmax(0, calc(620px * var(--hz-head, 1))) calc(380px * var(--hz-card, 1));
+    column-gap: calc(clamp(40px, 7vw, 120px) * var(--hz-head, 1)); padding: 40px 32px;
   }
+  /* Màn thấp (laptop): js/login.js thu nhỏ tiêu đề (--hz-head) và thẻ đăng nhập (--hz-card) theo chiều cao cửa sổ để lộ Trái Đất. */
+  .hero-head { zoom: var(--hz-head, 1); }
+  .auth-hero .auth-card { zoom: var(--hz-card, 1); }
   .hz-video { top: 38vh; height: 62vh; }
   .hero-head { text-align: left; padding-top: 20px; } /* mép trên tiêu đề ngang mép trên thẻ đăng nhập; mặt trời mọc ở khoảng trống dưới tiêu đề */
   .hero-title { font-size: clamp(44px, 4.6vw, 68px); }
