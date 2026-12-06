@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20270221"></script>
+  <script src="js/theme.js?v=20270222"></script>
   <title>Tổng quan · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270221">
+  <link rel="stylesheet" href="css/style.css?v=20270222">
 </head>
 <body>
   <header class="topbar">
@@ -130,18 +130,24 @@
     <section class="ov-mkt ov-indices" aria-label="Chỉ số thị trường" id="ov-indices"></section>
 
     <section class="ov-mkt panel ov-tile ov-breadth-tile" aria-labelledby="ov-breadth-title">
-      <h2 id="ov-breadth-title" class="ov-h">Độ rộng <span id="ov-group-name" class="dim"></span></h2>
-      <div id="ov-breadth" class="ov-breadth"><div class="skeleton ov-sk-line"></div></div>
+      <div class="ov-head">
+        <h2 id="ov-breadth-title" class="ov-h">Độ rộng thị trường</h2>
+        <span id="ov-breadth-note" class="ov-tag dim"></span>
+      </div>
+      <div id="ov-breadth" class="ov-breadth"><div class="skeleton ov-sk-line"></div><div class="skeleton ov-sk-line"></div></div>
     </section>
 
-    <section class="ov-mkt panel ov-tile" aria-labelledby="ov-up-title">
-      <h2 id="ov-up-title" class="ov-h">Tăng mạnh nhất</h2>
-      <ul id="ov-gainers" class="ov-list"></ul>
-    </section>
-
-    <section class="ov-mkt panel ov-tile" aria-labelledby="ov-down-title">
-      <h2 id="ov-down-title" class="ov-h">Giảm mạnh nhất</h2>
-      <ul id="ov-losers" class="ov-list"></ul>
+    <!-- Mã kéo / đè chỉ số nhiều điểm nhất (js/impact.js); nút chọn VN-Index | VN30. -->
+    <section class="ov-mkt panel ov-tile ov-impact-tile" aria-labelledby="ov-impact-title">
+      <div class="ov-head">
+        <h2 id="ov-impact-title" class="ov-h">Tác động chỉ số</h2>
+        <div id="ov-impact-seg" class="ov-seg" role="group" aria-label="Chỉ số">
+          <button type="button" data-ix="VNINDEX" aria-pressed="true">VN-Index</button>
+          <button type="button" data-ix="VN30" aria-pressed="false">VN30</button>
+        </div>
+      </div>
+      <div id="ov-impact" class="ov-impact"><div class="skeleton ov-sk-line"></div><div class="skeleton ov-sk-line"></div></div>
+      <p id="ov-impact-foot" class="ov-foot dim"></p>
     </section>
 
     <section class="ov-mkt panel ov-tile ov-watch-tile" aria-labelledby="ov-watch-title">
@@ -150,6 +156,23 @@
         <a class="ov-more" href="priceboard.html">Bảng giá</a>
       </div>
       <ul id="ov-watch" class="ov-list ov-watch"></ul>
+    </section>
+
+    <!-- Radar sự kiện trong phiên (js/radar.js): lưới mã sáng màu theo loại sự kiện + danh sách "Vừa phát hiện". -->
+    <section class="ov-mkt panel ov-tile ov-radar-tile" aria-labelledby="ov-radar-title">
+      <div class="ov-head">
+        <h2 id="ov-radar-title" class="ov-h">Radar <span id="ov-radar-count" class="dim"></span></h2>
+        <span id="ov-radar-state" class="ov-radar-state"><i></i><span>…</span></span>
+      </div>
+      <div class="rdr">
+        <div id="ov-radar-grid" class="rdr-grid" aria-label="Mã đang quét"><div class="skeleton ov-sk-line"></div></div>
+        <div class="rdr-feed">
+          <h3 class="rdr-feed-h">Vừa phát hiện</h3>
+          <ul id="ov-radar-feed" class="rdr-list" aria-live="polite"></ul>
+        </div>
+      </div>
+      <p class="ov-foot dim">Sự kiện từ giá realtime khi trang đang mở trong giờ giao dịch: GTGD đột biến, tăng/giảm tốc, mua/bán chủ động,
+        vùng cầu/cản, lệnh khớp lớn, tường mua/bán. Không có khối ngoại và lệnh thỏa thuận.</p>
     </section>
 
     <section class="ov-mkt panel ov-tile ov-signal-tile" aria-labelledby="ov-signal-title">
@@ -173,24 +196,26 @@
   </main>
 
   <footer class="footer">
-    Dữ liệu: nến ngày VNDirect (dchart), giá khớp và sổ lệnh realtime từ bảng giá SSI (không chính thức); khối ngoại và tỷ số tài chính
+    Dữ liệu: nến ngày VNDirect (dchart), giá cả sàn từ API finfo VNDirect, giá khớp và sổ lệnh realtime từ bảng giá SSI (không chính thức); khối ngoại và tỷ số tài chính
     theo quý từ kho dữ liệu mở vnstock-js; P/E, P/B từ VNDirect (dự phòng TCBS); tin tức qua dự án mã nguồn mở news-crawler.
-    Tín hiệu kỹ thuật chỉ mang tính tham khảo, không phải khuyến nghị đầu tư.
+    Tác động chỉ số là ước tính (VN30: trọng số suy từ lịch sử giá). Tín hiệu kỹ thuật chỉ mang tính tham khảo, không phải khuyến nghị đầu tư.
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20270221"></script>
-  <script src="js/auth.js?v=20270221"></script>
-  <script src="js/data.js?v=20270221"></script>
-  <script src="js/indicators.js?v=20270221"></script>
-  <script src="js/backtest.js?v=20270221"></script>
-  <script src="js/signals.js?v=20270221"></script>
-  <script src="js/universe.js?v=20270221"></script>
-  <script src="js/priceboard.js?v=20270221"></script>
-  <script src="js/consult.js?v=20270221"></script>
-  <script src="js/news.js?v=20270221"></script>
-  <script src="js/overview.js?v=20270221"></script>
-  <script src="js/overview-symbol.js?v=20270221"></script>
-  <script src="js/overview-page.js?v=20270221"></script>
+  <script src="js/config.js?v=20270222"></script>
+  <script src="js/auth.js?v=20270222"></script>
+  <script src="js/data.js?v=20270222"></script>
+  <script src="js/indicators.js?v=20270222"></script>
+  <script src="js/backtest.js?v=20270222"></script>
+  <script src="js/signals.js?v=20270222"></script>
+  <script src="js/universe.js?v=20270222"></script>
+  <script src="js/priceboard.js?v=20270222"></script>
+  <script src="js/consult.js?v=20270222"></script>
+  <script src="js/news.js?v=20270222"></script>
+  <script src="js/overview.js?v=20270222"></script>
+  <script src="js/impact.js?v=20270222"></script>
+  <script src="js/radar.js?v=20270222"></script>
+  <script src="js/overview-symbol.js?v=20270222"></script>
+  <script src="js/overview-page.js?v=20270222"></script>
 </body>
 </html>

@@ -595,6 +595,12 @@ window.VST = window.VST || {};
       this.cache = {};    // mã → { at, data }
     }
 
+    // { mã → dòng ratios.json } của mọi mã (thẻ tác động VN-Index lấy số cổ phiếu).
+    async getAllRatios() {
+      await this.getRatios('');
+      return this.ratios;
+    }
+
     async getRatios(symbol) {
       symbol = String(symbol || '').trim().toUpperCase();
       if (!this.ratios) {
@@ -668,6 +674,74 @@ window.VST = window.VST || {};
     return Date.UTC(p[0], p[1] - 1, p[2]) / 1000 - 7 * 3600;
   }
 
+  // ---------- Giá cả sàn trong một phiên (độ rộng, tác động chỉ số ở trang Tổng quan) ----------
+  // API finfo VNDirect stock_prices (cùng hệ thống với P/E, P/B ở FundamentalSource; 2 tên miền, thử lần lượt).
+  // getDay(date): mọi cổ phiếu của 3 sàn trong ngày 'YYYY-MM-DD' (giờ VN), mỗi sàn một lần gọi →
+  //   { date, rows: { mã → { symbol, exchange: 'hose'|'hnx'|'upcom', ref, ceil, floor, open, high, low, close, vol, value } } }
+  //   giá theo nghìn đồng, value theo đồng. Ngày chưa có dữ liệu (thường là trong phiên) → rows rỗng.
+  //   Sàn nào lỗi thì bỏ qua sàn đó; cả 3 lỗi → DataError.
+  class MarketSnapshotSource {
+    constructor(opts) {
+      opts = opts || {};
+      this.urls = opts.urls || ['https://api-finfo.vndirect.com.vn/v4/stock_prices', 'https://finfo-api.vndirect.com.vn/v4/stock_prices'];
+      this.floors = opts.floors || ['HOSE', 'HNX', 'UPCOM'];
+      this.size = opts.size || 2000;
+      this.cache = {}; // ngày → { at, data } (ngày đã xong giữ lâu, ngày đang giao dịch giữ ttlMs)
+      this.ttlMs = opts.ttlMs || 120000;
+    }
+
+    async getDay(date) {
+      const c = this.cache[date];
+      if (c && (c.final || Date.now() - c.at < this.ttlMs)) return c.data;
+      const rows = {};
+      let ok = 0, lastErr = null;
+      for (const floor of this.floors) {
+        let json = null;
+        for (const base of this.urls) {
+          try {
+            json = await fetchJson(base + '?sort=code&size=' + this.size + '&page=1&q=floor:' + floor + '~date:' + date);
+            break;
+          } catch (e) { lastErr = e; }
+        }
+        if (!json) continue;
+        ok++;
+        Object.assign(rows, parseVndPrices(json, floor));
+      }
+      if (!ok) throw toDataError(lastErr || new Error('network'));
+      const data = { date: date, rows: rows };
+      this.cache[date] = { at: Date.now(), data: data, final: Object.keys(rows).length > 0 && ok === this.floors.length };
+      return data;
+    }
+  }
+
+  // { data: [{ code, floor, type, date, basicPrice, ceilingPrice, floorPrice, open, high, low, close, nmVolume, nmValue }] }
+  // → { mã → dòng } (hàm thuần). Chỉ lấy cổ phiếu (type STOCK, không có type cũng nhận). Giá trả theo nghìn đồng; nếu
+  // trung vị giá đóng cửa > 1.000 thì nguồn đang trả theo đồng → tự chia 1.000.
+  function parseVndPrices(json, floor) {
+    const list = ((json && json.data) || []).filter((o) => o && o.code && (!o.type || String(o.type).toUpperCase() === 'STOCK'));
+    const closes = list.map((o) => +o.close || +o.basicPrice).filter((v) => v > 0).sort((a, b) => a - b);
+    const k = closes.length && closes[closes.length >> 1] > 1000 ? 1000 : 1;
+    const n = (v) => (v != null && isFinite(+v) && +v > 0 ? +v / k : null);
+    const out = {};
+    list.forEach(function (o) {
+      const ex = String(o.floor || floor || '').toLowerCase();
+      out[String(o.code).toUpperCase()] = {
+        symbol: String(o.code).toUpperCase(),
+        exchange: ex === 'hose' || ex === 'hsx' ? 'hose' : ex === 'hnx' ? 'hnx' : 'upcom',
+        ref: n(o.basicPrice), ceil: n(o.ceilingPrice), floor: n(o.floorPrice),
+        open: n(o.open), high: n(o.high), low: n(o.low), close: n(o.close),
+        vol: +o.nmVolume || 0, value: valueDong(+o.nmValue, +o.nmVolume, n(o.close)),
+      };
+    });
+    return out;
+  }
+  // GTGD theo đồng: nếu nguồn trả theo nghìn đồng (≈ KL × giá nghìn đồng) thì nhân 1.000; thiếu thì ước = KL × giá.
+  function valueDong(value, vol, close) {
+    const est = vol > 0 && close > 0 ? vol * close * 1000 : 0;
+    if (!(value > 0)) return est;
+    return est && value < est / 30 ? value * 1000 : value;
+  }
+
   // ---------- Phiên bản web (thông báo cập nhật ở khung ứng dụng) ----------
   // Số phiên bản = giá trị ?v=YYYYMMDD gắn sau css/js trong các file HTML (đổi mỗi lần cập nhật).
   // latest(): đọc lại index.html bỏ qua bộ nhớ đệm → số phiên bản mới nhất đang có trên máy chủ (chuỗi) hoặc '' nếu lỗi.
@@ -699,6 +773,8 @@ window.VST = window.VST || {};
   VST.DataError = DataError;
   VST.ForeignSource = ForeignSource;
   VST.FundamentalSource = FundamentalSource;
+  VST.MarketSnapshotSource = MarketSnapshotSource;
+  MarketSnapshotSource.parse = parseVndPrices;
   FundamentalSource.parseVnd = parseVndRatios;
   FundamentalSource.parseTcbs = parseTcbsRatios;
   VST.VndirectSource = VndirectSource;
