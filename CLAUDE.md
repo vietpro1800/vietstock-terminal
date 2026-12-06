@@ -41,7 +41,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   về `index.html#<id>`. Trong khung, `<html>` có class `embedded` và `.topbar` của trang bị ẩn (khung hiện tiêu đề và
   `#status-dot`/`#status-text` của trang). Thêm trang mới: thêm vào `PAGES` trong `js/auth.js`. Chuyển trang trong code
   dùng `VST.nav.open('dashboard.html?symbol=HPG')` (link `<a href>` nội bộ được chặn và đi qua khung tự động).
-  Thanh tab `#shell-nav` cuộn ngang: mép mờ khi còn tab khuất (`.can-l`/`.can-r`), con lăn chuột dọc cuộn ngang; 900–1599px nút Đăng xuất chỉ còn biểu tượng.
+  Thanh tab `#shell-nav` (trong vỏ `#shell-navwrap`) cuộn ngang: mép mờ khi còn tab khuất (`.can-l`/`.can-r`), con lăn chuột dọc cuộn ngang; từ 900px khi tab tràn (`.over`) có nút `<` `>` (`#shell-nav-prev`/`#shell-nav-next`, mờ khi hết chỗ cuộn); 900–1599px nút Đăng xuất chỉ còn biểu tượng.
   Trang mặc định của khung = `overview` (Tổng quan); `index.html?symbol=` (link cũ) mở `dashboard`.
   **Ô tìm nhanh**: nút `#shell-search` trên thanh khung, `Ctrl/⌘+K` hoặc "/" (cả khi đang ở trong trang con — `auth.js` bắt phím,
   `VST.nav.palette()` mở từ trang con) → lớp phủ `#shell-palette`; kết quả từ hàm thuần `VST.palette.search` (`js/palette.js`:
