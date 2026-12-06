@@ -471,7 +471,7 @@ VST.config = {
     ],
   },
 
-  // Trang Phân tích mã (analysis.html): hội chẩn 6 vai trò, tính trong js/consult.js. Mọi điểm 0–1.
+  // Khung Phân tích ở cột phải Đồ thị kỹ thuật (js/analysis-pane.js): hội chẩn 6 vai trò, tính trong js/consult.js. Mọi điểm 0–1.
   // lin [a, b]: giá trị = a cho 0 điểm, = b cho 1 điểm, ở giữa tuyến tính (a > b thì đảo chiều).
   consult: {
     // Kết luận xét theo thứ tự (không bù trừ điểm giữa các thẻ):

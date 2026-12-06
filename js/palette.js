@@ -45,7 +45,7 @@
       hits.sort((a, b) => rank(a) - rank(b) || a.length - b.length || (a < b ? -1 : 1));
       hits.slice(0, 3).forEach(function (s, i) {
         out.push({ kind: 'symbol', id: s, label: s, hint: 'Đồ thị kỹ thuật', url: 'dashboard.html?symbol=' + encodeURIComponent(s) });
-        if (i === 0) out.push({ kind: 'symbol', id: s, label: s, hint: 'Phân tích mã', url: 'analysis.html?symbol=' + encodeURIComponent(s) });
+        if (i === 0) out.push({ kind: 'symbol', id: s, label: s, hint: 'Phân tích mã', url: 'dashboard.html?symbol=' + encodeURIComponent(s) + '&tab=analysis' });
       });
     }
     pages.map((p) => ({ p: p, s: pageScore(p, q) })).filter((x) => x.s > 0)

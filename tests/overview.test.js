@@ -71,7 +71,7 @@ test('palette: gõ mã → Đồ thị + Phân tích, mã khớp đúng lên đ�
   const r = pl.search('hp', SRC);
   eq(r[0].id, 'HP', 'khớp đúng');
   eq(r[0].url, 'dashboard.html?symbol=HP');
-  eq(r[1].url, 'analysis.html?symbol=HP');
+  eq(r[1].url, 'dashboard.html?symbol=HP&tab=analysis');
   eq(r.filter((x) => x.kind === 'symbol').map((x) => x.id).join(), 'HP,HP,HPG,HPX');
   eq(pl.search('vn30f', SRC)[0].id, 'VN30F1M', 'phái sinh');
 });

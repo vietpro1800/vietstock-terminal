@@ -3,7 +3,7 @@
 // Địa chỉ: index.html#<trang>, ví dụ #scan, #rrg; #dashboard?symbol=HPG hoặc index.html?symbol=HPG (link cũ).
 // Trang con điều hướng qua VST.nav.open() / link thường (js/auth.js) → VST.shell.open().
 // Con nhện hiệu ứng (VST.spider, js/spider.js) vẽ trên canvas phủ vùng trang, nhảy giữa các khung của tab đang mở;
-// trang Phân tích mã gọi window.parent.VST.spider để chạy hội chẩn.
+// trang Phân tích mã cũ (#analysis) nay là khung Phân tích ở cột phải Đồ thị kỹ thuật (#dashboard?tab=analysis).
 (function () {
   const $ = (id) => document.getElementById(id);
   const PAGES = VST.auth.PAGES;
@@ -121,6 +121,12 @@
   // Mở trang id với chuỗi truy vấn search ('?symbol=HPG'). Trả về true nếu là trang của ứng dụng.
   function open(id, search) {
     if (id === 'index') id = DEFAULT_PAGE;
+    if (id === 'analysis') { // link cũ: trang Phân tích mã đã gộp vào Đồ thị kỹ thuật
+      const qs = new URLSearchParams(search || '');
+      qs.set('tab', 'analysis');
+      id = 'dashboard';
+      search = '?' + qs.toString();
+    }
     if (!allowed) return PAGES.some((p) => p.id === id);
     const page = allowed.find((p) => p.id === id);
     if (!page) return PAGES.some((p) => p.id === id); // trang quản trị với người không có quyền: bỏ qua
@@ -137,10 +143,11 @@
       $('shell-frames').appendChild(el);
     } else if (search) {
       // Dashboard đang mở: đổi mã ngay, không tải lại trang.
-      const sym = new URLSearchParams(search).get('symbol');
+      const qs = new URLSearchParams(search);
+      const sym = qs.get('symbol');
       let dash = null;
       try { dash = f.el.contentWindow.VST && f.el.contentWindow.VST.dashboard; } catch (e) { /* bỏ qua */ }
-      if (id === 'dashboard' && sym && dash) dash.selectSymbol(sym.trim().toUpperCase());
+      if (id === 'dashboard' && sym && dash) dash.selectSymbol(sym.trim().toUpperCase(), qs.get('tab'));
       else if (search !== f.search) f.el.src = frameUrl(id, search);
       f.search = search;
     }

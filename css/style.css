@@ -1509,6 +1509,15 @@ body.fa .notice { margin: 6px var(--gutter) 0; }
 .fa-rail button svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .fa-rail button:hover { background: var(--fa-row-a); color: var(--fa-text); }
 .fa-rail button.active { background: var(--fa-row-a); color: var(--fa-tab); }
+/* Điện thoại hẹp: 4 tab (Theo dõi, Phân tích, Thảo luận, Tin tức) xếp biểu tượng trên chữ để không tràn ngang; từ 480px nằm ngang. */
+.fa-rail button { flex-direction: column; gap: 1px; min-width: 0; min-height: 44px; padding: 2px; font-size: 11px; }
+.fa-rail button svg { width: 18px; height: 18px; }
+.fa-rail .count-badge { position: absolute; top: 2px; right: 4px; margin: 0; }
+@media (min-width: 480px) {
+  .fa-rail button { flex-direction: row; gap: 6px; min-height: 40px; padding: 0 8px; font-size: 13px; }
+  .fa-rail button svg { width: 20px; height: 20px; }
+  .fa-rail .count-badge { position: static; margin-left: 2px; }
+}
 .fa-side-body { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .fa-pane { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .fa-pane[hidden] { display: none; }
@@ -1921,48 +1930,32 @@ span.sg-sell { color: var(--down); border: 1px solid var(--down); }
   .rd-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
-/* ---------- Trang Phân tích mã (analysis.html): hội chẩn 6 vai trò ---------- */
-.an { display: grid; gap: var(--gutter); padding: var(--gutter); max-width: 1100px; margin: 0 auto; }
-.an-form { display: grid; gap: 10px; }
-.an-search { display: flex; gap: 8px; }
-.an-search .input { flex: 1 1 auto; min-width: 0; min-height: 44px; font-size: 16px; font-weight: 700; }
-.an-search .btn { flex: none; min-height: 44px; }
-.an-recent { display: flex; flex-wrap: wrap; gap: 6px; }
-.an-recent:empty { display: none; }
-.an-chip {
-  min-height: 40px; min-width: 56px; padding: 0 12px; border: 1px solid var(--border); border-radius: 999px;
-  background: var(--bg-elev); color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer;
-}
-.an-chip:hover { border-color: var(--text-dim); }
-.an-chip.active { border-color: var(--accent); color: var(--accent); }
-
-.an-result { display: grid; gap: 12px; }
-.an-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.an-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; flex: 1 1 auto; min-width: 0; }
-.an-title h2 { font-size: 22px; }
-.an-price { font-size: 14px; }
-.an-price b { font-size: 18px; }
-.an-title .dim { font-size: 12px; }
+/* ---------- Khung Phân tích ở cột phải Đồ thị kỹ thuật (js/analysis-pane.js): hội chẩn 6 vai trò, thẻ xếp dọc ---------- */
+.an-pane { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.an-pane > p { margin: 0; }
+.an-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.an-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; }
+.an-sym { font-size: 16px; color: var(--fa-text, var(--text)); }
+.an-price { font-size: 13px; font-variant-numeric: tabular-nums; }
+.an-date { font-size: 11px; }
+.an-err { color: var(--down); font-size: 13px; }
 .an-verdict {
-  padding: 4px 12px; border-radius: 999px; border: 1px solid currentColor;
-  font-size: 14px; font-weight: 700; letter-spacing: 0.02em;
+  flex: none; padding: 3px 10px; border-radius: 999px; border: 1px solid currentColor;
+  font-size: 13px; font-weight: 700; letter-spacing: 0.02em;
 }
-.an-verdict[hidden], .an-head .btn[hidden] { display: none; }
 .an-verdict.buy, .an-verdict-line.buy { color: var(--up); }
 .an-verdict.watch, .an-verdict-line.watch { color: var(--ref); }
 .an-verdict.sell, .an-verdict-line.sell { color: var(--down); }
-
-/* Lưới thẻ: 2 cột trên điện thoại, 3 cột trên máy tính. */
-.an-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.an-grid > p { grid-column: 1 / -1; margin: 0; }
+/* Điện thoại: 2 cột thẻ; cột phải hẹp trên máy tính: 1 cột. Thẻ TỔNG HỢP luôn trải hết chiều ngang, đứng đầu. */
+.an-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .an-card {
-  display: grid; gap: 8px; align-content: start; min-width: 0;
-  padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-elev);
+  display: grid; gap: 6px; align-content: start; min-width: 0;
+  padding: 8px 10px; border: 1px solid var(--fa-line, var(--border)); border-radius: var(--radius-sm); background: var(--fa-stripe, var(--bg-elev));
 }
 .an-card header { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
-.an-card h3 { margin: 0; font-size: 12px; font-weight: 700; color: var(--text-dim); letter-spacing: 0.03em; overflow-wrap: anywhere; }
-.an-score { font-size: 20px; font-variant-numeric: tabular-nums; }
-.an-bar { height: 6px; border-radius: 3px; background: var(--grid); overflow: hidden; }
+.an-card h3 { margin: 0; font-size: 11px; font-weight: 700; color: var(--fa-dim, var(--text-dim)); letter-spacing: 0.03em; overflow-wrap: anywhere; }
+.an-score { font-size: 17px; font-variant-numeric: tabular-nums; }
+.an-bar { height: 5px; border-radius: 3px; background: var(--fa-line, var(--grid)); overflow: hidden; }
 .an-bar i { display: block; height: 100%; border-radius: 3px; }
 .an-bar i.lv-low { background: var(--down); }
 .an-bar i.lv-mid { background: var(--ref); }
@@ -1970,43 +1963,15 @@ span.sg-sell { color: var(--down); border: 1px solid var(--down); }
 .an-score.lv-low { color: var(--down); }
 .an-score.lv-mid { color: var(--ref); }
 .an-score.lv-high { color: var(--up); }
-.an-note { margin: 0; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
-.an-summary { border-color: var(--accent); background: var(--bg-active); }
-.an-verdict-line { margin: 0; font-size: 18px; font-weight: 800; }
-
+.an-note { margin: 0; font-size: 12px; line-height: 1.45; color: var(--fa-text, var(--text)); overflow-wrap: anywhere; }
+.an-summary { grid-column: 1 / -1; order: -1; border-color: var(--fa-tab, var(--accent)); }
+.an-verdict-line { margin: 0; font-size: 16px; font-weight: 800; }
+.an-foot { margin: 0; font-size: 11px; line-height: 1.45; }
 @media (min-width: 768px) {
-  .an-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-  .an-card { padding: 12px 14px; }
-  .an-card h3 { font-size: 13px; }
+  .an-grid { grid-template-columns: minmax(0, 1fr); }
 }
-
-/* Hiệu ứng "hội chẩn" (js/consult-fx.js): canvas phủ trong suốt lên lưới thẻ, không bắt sự kiện chạm. */
-.an-opts { display: flex; flex-wrap: wrap; gap: 6px; }
-.an-fx-toggle { font-weight: 500; color: var(--text-dim); }
-.an-fx-toggle[aria-pressed="true"] { color: var(--text); border-color: var(--accent); }
-.an-fx-toggle:disabled { opacity: 0.6; cursor: default; }
-.an-stage { position: relative; }
-.an-fx { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; }
-.an-card { transition: opacity 0.3s ease-out, border-color 0.3s ease-out; }
-.an-score, .an-verdict-line { transition: opacity 0.3s ease-out; }
-.an-bar i { transform-origin: left center; transition: transform 0.5s ease-out; }
-.an-card.an-pending { opacity: 0.5; }
-.an-pending .an-score, .an-pending .an-verdict-line, .an-wait .an-verdict-line { opacity: 0; }
-.an-pending .an-bar i { transform: scaleX(0); }
-.an-card.an-lit { animation: an-lit 0.9s ease-out; }
-.an-summary.an-pulse { animation: an-pulse 0.6s ease-out; }
-@keyframes an-lit {
-  from { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent), 0 0 18px var(--accent); }
-  to { box-shadow: 0 0 0 0 transparent; }
-}
-@keyframes an-pulse {
-  0% { transform: scale(1); box-shadow: 0 0 0 0 transparent; }
-  40% { transform: scale(1.03); box-shadow: 0 0 0 3px var(--accent), 0 0 24px var(--accent); }
-  100% { transform: scale(1); box-shadow: 0 0 0 0 transparent; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .an-card, .an-score, .an-verdict-line, .an-bar i { transition: none; }
-  .an-card.an-lit, .an-summary.an-pulse { animation: none; }
+@media (min-width: 768px) and (min-height: 560px) {
+  body.fa .an-pane { flex: 1; min-height: 0; overflow-y: auto; }
 }
 
 /* Con nhện hiệu ứng trong khung ứng dụng (js/spider.js): canvas phủ vùng trang, không bắt chạm. */
