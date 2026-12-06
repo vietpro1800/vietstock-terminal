@@ -174,9 +174,14 @@
     if (VST.spider) { VST.spider.finish(); VST.spider.refresh(); }
   }
 
-  // Thanh tab: mép mờ khi còn tab bị khuất; con lăn chuột dọc cuộn ngang.
+  // Thanh tab: mép mờ khi còn tab bị khuất; con lăn chuột dọc cuộn ngang; nút "<" ">" cuộn ~1 trang tab.
   function setupNavScroll() {
     const nav = $('shell-nav');
+    function step(dir) {
+      nav.scrollBy({ left: dir * Math.max(120, nav.clientWidth * 0.7), behavior: 'smooth' });
+    }
+    $('shell-nav-prev').addEventListener('click', function () { step(-1); });
+    $('shell-nav-next').addEventListener('click', function () { step(1); });
     nav.addEventListener('scroll', navFade, { passive: true });
     window.addEventListener('resize', navFade);
     nav.addEventListener('wheel', function (e) {
@@ -189,8 +194,12 @@
   function navFade() {
     const nav = $('shell-nav');
     const max = nav.scrollWidth - nav.clientWidth;
-    nav.classList.toggle('can-l', nav.scrollLeft > 2);
-    nav.classList.toggle('can-r', nav.scrollLeft < max - 2);
+    const canL = nav.scrollLeft > 2, canR = nav.scrollLeft < max - 2;
+    nav.classList.toggle('can-l', canL);
+    nav.classList.toggle('can-r', canR);
+    $('shell-navwrap').classList.toggle('over', max > 2);
+    $('shell-nav-prev').disabled = !canL;
+    $('shell-nav-next').disabled = !canR;
   }
 
   // Trang đang mở có bảng màu riêng (<html data-theme-fixed>) → thanh khung cùng màu cho liền mạch

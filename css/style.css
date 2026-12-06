@@ -1616,9 +1616,22 @@ body.shell {
 .shell-status[hidden] { display: none; }
 .shell-status span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40vw; }
 .shell-status + .shell-user { margin-left: 0; }
-.shell-nav {
-  order: 3; flex: 1 1 100%; display: flex; min-width: 0;
+/* Vỏ thanh tab: nút "<" ">" hai bên (chỉ hiện trên máy tính khi tab bị tràn, js/shell.js gắn class .over). */
+.shell-navwrap {
+  order: 3; flex: 1 1 100%; display: flex; align-items: center; min-width: 0;
   margin: 0 calc(-1 * var(--gutter)); padding: 0 calc(var(--gutter) - 6px);
+}
+.shell-nav-arrow {
+  display: none; flex: none; align-items: center; justify-content: center; width: 32px; height: 40px; padding: 0;
+  border: 0; border-radius: 999px; background: none; color: var(--text-dim); cursor: pointer;
+  transition: background 0.15s, color 0.15s, opacity 0.15s;
+}
+.shell-nav-arrow svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.shell-nav-arrow:hover:not(:disabled) { color: var(--text); background: var(--tint); }
+.shell-nav-arrow:focus-visible { outline: none; box-shadow: var(--ring); }
+.shell-nav-arrow:disabled { opacity: 0.3; cursor: default; }
+.shell-nav {
+  flex: 1 1 auto; display: flex; min-width: 0;
   overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
 }
 .shell-nav::-webkit-scrollbar { display: none; }
@@ -1657,7 +1670,8 @@ body.shell {
 
 @media (min-width: 900px) {
   .shell-bar { flex-wrap: nowrap; }
-  .shell-nav { order: 0; flex: 1 1 auto; margin: 0; padding: 0; align-self: stretch; }
+  .shell-navwrap { order: 0; flex: 1 1 auto; margin: 0; padding: 0; align-self: stretch; }
+  .shell-navwrap.over .shell-nav-arrow { display: inline-flex; }
   .shell-tab { min-height: 40px; margin: 4px 2px; }
   .shell-status { order: 0; margin-left: 0; }
   .shell-user { order: 0; margin-left: 0; }
@@ -2742,7 +2756,7 @@ html[data-theme="light"] {
   width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round;
 }
 .shell-search-text, .shell-search kbd { display: none; }
-.shell-search + .shell-nav + .shell-status { margin-left: 0; }
+.shell-search + .shell-navwrap + .shell-status { margin-left: 0; }
 kbd {
   display: inline-block; min-width: 20px; padding: 1px 5px; border: 1px solid var(--border-strong); border-bottom-width: 2px;
   border-radius: 5px; background: var(--bg-elev); color: var(--text-dim); font: 600 11px/1.4 var(--font); text-align: center;
