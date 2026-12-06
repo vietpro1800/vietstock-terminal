@@ -13,12 +13,23 @@
   }
   // Đặt video sao cho viền mặt trời mọc (ở ~16% chiều cao khung 16:9, video phủ kín theo chiều ngang, căn mép trên) nằm
   // ngay dưới tiêu đề: màn rộng cách đáy tiêu đề ~110px; màn hẹp ở giữa khe tiêu đề – thẻ đăng nhập.
+  // Màn rộng nhưng thấp (laptop 14" ~730px): thu nhỏ tiêu đề và thẻ đăng nhập theo chiều cao (CSS zoom) để chúng không che
+  // hết Trái Đất. Thẻ không nhỏ hơn 0,8 để ô nhập/nút vẫn cao ~40px.
+  let headZoom = 1;
+  function fitHero() {
+    const w = window.innerWidth, h = window.innerHeight, root = document.documentElement.style;
+    headZoom = w >= 1000 ? Math.min(1, Math.max(0.62, h / 1050)) : 1;
+    const cardZoom = w >= 1000 ? Math.min(1, Math.max(0.8, h / 1000)) : 1;
+    root.setProperty('--hz-head', headZoom.toFixed(3));
+    root.setProperty('--hz-card', cardZoom.toFixed(3));
+  }
   function placeVideo() {
     if (!hzVideo) return;
+    fitHero();
     const w = window.innerWidth, h = window.innerHeight;
     const head = $('.hero-head').getBoundingClientRect(), card = $('.auth-card').getBoundingClientRect();
     const sy = window.scrollY;
-    const target = w >= 1000 ? head.bottom + sy + 110 : (head.bottom + card.top) / 2 + sy + 24;
+    const target = w >= 1000 ? head.bottom + sy + 110 * headZoom : (head.bottom + card.top) / 2 + sy + 24;
     let top = h * 0.3;
     for (let i = 0; i < 6; i++) {
       const scale = Math.max(w / 1920, (h - top) / 1080);
