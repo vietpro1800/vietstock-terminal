@@ -205,8 +205,8 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   - `js/auth.js` — Supabase client, `VST.auth.guard()`, thanh người dùng, dịch lỗi sang tiếng Việt.
   - `js/login.js`, `js/reset.js`, `js/admin.js` — logic riêng của `login.html`,
     `reset-password.html`, `admin.html`. `login.html` kiểu trang mở đầu: tiêu đề lớn + thẻ đăng nhập trên nền video
-    `media/earth-night.mp4` (time-lapse Trái Đất ban đêm từ Trạm vũ trụ quốc tế, NASA — tài sản công, ghi nguồn `.hz-credit`; vòng lặp 12,5 s ~1,7 MB,
-    ảnh chờ `media/earth-night.jpg`; `prefers-reduced-motion` → dừng ở ảnh đầu). Không dùng ảnh/video của trang khác (bản quyền).
+    `media/earth.mp4` (Trái Đất ban đêm + mặt trời mọc, video người dùng cung cấp, xoay ngang 1920×1080, vòng lặp 8 s xuôi–ngược ~3,2 MB,
+    ảnh chờ `media/earth.jpg`; `prefers-reduced-motion` → dừng ở ảnh đầu). Không dùng ảnh/video của trang khác (bản quyền).
   - `supabase/schema.sql` — bảng, trigger, RLS. Phải chạy lại được nhiều lần (idempotent).
   - Các file JS dùng chung namespace `window.VST`, nạp theo thứ tự trong từng file HTML.
 - **Không bao giờ đưa khóa bí mật vào code**: không API key, token, mật khẩu, chuỗi kết nối

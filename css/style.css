@@ -729,17 +729,16 @@ html.auth-checking::after {
 .auth-msg.success { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok-text); }
 [data-view][hidden] { display: none; }
 
-/* Trang đăng nhập kiểu trang mở đầu: video Trái Đất ban đêm (NASA) phủ nền, bắt đầu từ ~22% chiều cao và mờ dần lên trên
-   để chân trời nằm thấp như trang mở đầu TradingView; tiêu đề lớn ở trên, thẻ đăng nhập kính mờ. Từ 1000px: tiêu đề trái, thẻ phải. */
+/* Trang đăng nhập kiểu trang mở đầu: video Trái Đất ban đêm + mặt trời mọc (media/earth.mp4) phủ nền, đặt thấp và mờ dần ở mép trên
+   để mặt trời / chân trời nằm dưới tiêu đề như trang mở đầu TradingView; tiêu đề lớn ở trên, thẻ đăng nhập kính mờ. Từ 1000px: tiêu đề trái, thẻ phải. */
 .auth-hero { flex-direction: column; justify-content: flex-start; gap: 0; padding-top: max(40px, 7vh); padding-bottom: 40px; background: var(--lux-bg); }
 .auth-hero::before { display: none; }
 .hz-video {
   position: fixed; left: 0; top: 30vh; z-index: -2; width: 100%; height: 70vh; object-fit: cover; object-position: 50% 0;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22%); mask-image: linear-gradient(to bottom, transparent 0, #000 22%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 12%); mask-image: linear-gradient(to bottom, transparent 0, #000 12%);
   pointer-events: none;
 }
 .hz-shade { position: fixed; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(to bottom, var(--hz-shade), transparent 45%); }
-.hz-credit { margin: 14px 0 0; text-align: center; font-size: 11px; color: var(--lux-text-dim); opacity: 0.7; pointer-events: none; }
 .hero-head { max-width: 920px; text-align: center; }
 .hero-title {
   margin: 0; font-size: clamp(30px, 8.4vw, 76px); line-height: 1.08; font-weight: 700; letter-spacing: -0.02em;
@@ -755,8 +754,7 @@ html.auth-checking::after {
     display: grid; grid-template-columns: minmax(0, 620px) 380px; align-items: center; justify-content: center;
     column-gap: clamp(40px, 7vw, 120px); padding: 40px 32px;
   }
-  .hz-video { top: 22vh; height: 78vh; }
-  .hz-credit { position: fixed; right: 12px; bottom: 8px; margin: 0; }
+  .hz-video { top: 38vh; height: 62vh; }
   .hero-head { text-align: left; margin-bottom: 30vh; }
   .hero-title { font-size: clamp(44px, 4.6vw, 68px); }
   .hero-sub { margin-left: 0; }
