@@ -2838,8 +2838,9 @@ kbd {
 .ov-chip.active button:first-child { color: var(--text); }
 
 /* Chế độ xem một mã: thẻ thị trường ẩn, thẻ của mã (#ov-sym, display: contents để nằm thẳng trong lưới bento) hiện. */
-.ov-sym { display: contents; }
-.ov:not(.sym-mode) .ov-sym, .ov.sym-mode .ov-mkt { display: none; }
+/* Lớp riêng .ov-symview (không trùng .ov-sym = tên mã trong các hàng danh sách). */
+.ov-symview { display: contents; }
+.ov:not(.sym-mode) .ov-symview, .ov.sym-mode .ov-mkt { display: none; }
 .ov-s-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .ov-s-sym { font-size: 24px; font-weight: 800; }
 .ov-s-info { font-size: 12px; }
