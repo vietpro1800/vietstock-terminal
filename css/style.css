@@ -2795,10 +2795,16 @@ kbd {
 .ov-more::after { content: '›'; margin-left: 4px; font-size: 16px; }
 .ov-note { margin: -4px 0 0; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.ov-hero { flex-direction: column; justify-content: space-between; gap: 14px; padding: 18px; }
-.ov-hero h2 { font-size: 22px; line-height: 1.25; margin: 2px 0 8px; overflow-wrap: anywhere; }
-.ov-eyebrow { margin: 0; font-size: 13px; color: var(--text-dim); text-transform: capitalize; }
-.ov-session { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; color: var(--text-dim); }
+.ov-hero { flex-direction: column; justify-content: space-between; gap: 12px; padding: 14px 16px; }
+/* Lời chào bên trái, ngày + trạng thái phiên chữ nhỏ xếp 2 dòng ngay bên phải (xuống dòng nếu hẹp). */
+.ov-hello { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; min-width: 0; }
+.ov-hero h2 { font-size: 20px; line-height: 1.25; margin: 0; overflow-wrap: anywhere; }
+.ov-meta { display: grid; gap: 2px; }
+@media (min-width: 480px) {
+  .ov-meta { padding-left: 16px; border-left: 1px solid var(--border); }
+}
+.ov-eyebrow { margin: 0; font-size: 12px; color: var(--text-dim); text-transform: capitalize; white-space: nowrap; }
+.ov-session { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: 12px; color: var(--text-dim); white-space: nowrap; }
 .ov-session i { width: 8px; height: 8px; border-radius: 50%; background: var(--text-dim); }
 .ov-session.open i, .ov-session.ato i, .ov-session.atc i { background: var(--up); box-shadow: 0 0 0 4px var(--up-soft); animation: pulse 1.2s infinite alternate; }
 .ov-session.lunch i, .ov-session.pre i { background: var(--ref); }
@@ -2884,7 +2890,7 @@ a.ov-ix:hover { border-color: var(--border-strong); transform: translateY(-1px);
 @media (min-width: 768px) {
   .ov { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 16px; gap: 14px; }
   .ov-tile.ov-hero, .ov-indices, .ov-shortcuts { grid-column: 1 / -1; }
-  .ov-hero { flex-direction: row; align-items: flex-end; }
+  .ov-hero { flex-direction: row; align-items: center; padding: 14px 18px; }
   .ov-hero .ov-search { width: 320px; flex: none; }
   .ov-hero h2 { font-size: 26px; }
   .ov-indices { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
