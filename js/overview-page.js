@@ -13,7 +13,7 @@ VST.auth.guard().then(function (ctx) {
   const $ = (id) => document.getElementById(id);
   const SPARK_W = 120, SPARK_H = 36;
   const STORE_KEY = 'vst.overview.v1';
-  const MAX_RECENT = 8;
+  const MAX_RECENT = 5; // số mã gần đây hiện ở hàng chip
   const SYMBOL_RE = /^[A-Z0-9]{2,10}$/;
 
   // Đổi nguồn dữ liệu tại đây (cùng lớp với dashboard).

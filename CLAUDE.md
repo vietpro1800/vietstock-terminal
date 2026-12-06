@@ -53,7 +53,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   `VST.config.overview`): chỉ số + đường giá, độ rộng và top tăng/giảm rổ VN30, danh mục theo dõi (`vst.priceboard.v1`),
   tín hiệu mới theo chiến lược đang bật ở trang Cảnh báo (`vst.signals.v1`), danh mục giả lập, lối tắt các trang; giá realtime
   qua `VST.SsiBoardFeed`. **Tổng quan một mã**: ô nhập mã `#ov-search` trong thẻ lời chào (không chuyển sang Đồ thị kỹ thuật) + hàng chip
-  `#ov-chips` Thị trường / mã xem gần đây (`localStorage` `vst.overview.v1`), `overview.html?symbol=HPG` mở thẳng; `main.ov.sym-mode` ẩn thẻ `.ov-mkt`,
+  `#ov-chips` Thị trường / tối đa 5 mã xem gần đây (`localStorage` `vst.overview.v1`; từ 768px cùng 1 hàng: lời chào | chip ở khoảng giữa | ô "Tìm kiếm" 220px), `overview.html?symbol=HPG` mở thẳng; `main.ov.sym-mode` ẩn thẻ `.ov-mkt`,
   hiện `#ov-sym` (`display: contents` để thẻ nằm trong lưới). `js/overview-symbol.js` (`VST.SymbolOverview`): thẻ Giá (TC/trần/sàn, KL so với TB20),
   Biểu đồ giá dạng đường SVG chọn kỳ 1T…5N (nhãn đỉnh/đáy, KL, rê chuột xem phiên), Hiệu suất so với VN-Index, Biên độ (phiên, 1 tháng, 52 tuần),
   Chỉ số cơ bản, Hội chẩn (`VST.consult`), Khối ngoại (`ForeignSource`), Sổ lệnh rút gọn (realtime trang chuyển vào `onQuote`), Tín hiệu chiến lược 60 phiên,
