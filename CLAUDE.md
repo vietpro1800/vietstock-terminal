@@ -206,7 +206,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   - `js/login.js`, `js/reset.js`, `js/admin.js` — logic riêng của `login.html`,
     `reset-password.html`, `admin.html`. `login.html` kiểu trang mở đầu: tiêu đề lớn + thẻ đăng nhập trên nền video
     `media/earth.mp4` (Trái Đất ban đêm + mặt trời mọc, video người dùng cung cấp, xoay ngang 1920×1080, vòng lặp 8 s xuôi–ngược ~3,2 MB,
-    ảnh chờ `media/earth.jpg`; `prefers-reduced-motion` → dừng ở ảnh đầu). Không dùng ảnh/video của trang khác (bản quyền).
+    vùng sáng mặt trời đã nén bớt độ sáng bằng ffmpeg `curves`, ảnh chờ `media/earth.jpg`; `js/login.js` đặt `top`/`height` của video để mặt trời nằm ngay dưới tiêu đề, từ 1000px tiêu đề và thẻ đăng nhập căn mép trên ngang nhau; `prefers-reduced-motion` → dừng ở ảnh đầu). Không dùng ảnh/video của trang khác (bản quyền).
   - `supabase/schema.sql` — bảng, trigger, RLS. Phải chạy lại được nhiều lần (idempotent).
   - Các file JS dùng chung namespace `window.VST`, nạp theo thứ tự trong từng file HTML.
 - **Không bao giờ đưa khóa bí mật vào code**: không API key, token, mật khẩu, chuỗi kết nối

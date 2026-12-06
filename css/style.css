@@ -729,8 +729,8 @@ html.auth-checking::after {
 .auth-msg.success { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok-text); }
 [data-view][hidden] { display: none; }
 
-/* Trang đăng nhập kiểu trang mở đầu: video Trái Đất ban đêm + mặt trời mọc (media/earth.mp4) phủ nền, đặt thấp và mờ dần ở mép trên
-   để mặt trời / chân trời nằm dưới tiêu đề như trang mở đầu TradingView; tiêu đề lớn ở trên, thẻ đăng nhập kính mờ. Từ 1000px: tiêu đề trái, thẻ phải. */
+/* Trang đăng nhập kiểu trang mở đầu: video Trái Đất ban đêm + mặt trời mọc (media/earth.mp4) phủ nền, mờ dần ở mép trên;
+   js/login.js đặt top/height của video để mặt trời nằm ngay dưới tiêu đề (CSS dưới đây chỉ là vị trí dự phòng); tiêu đề lớn ở trên, thẻ đăng nhập kính mờ. Từ 1000px: tiêu đề trái, thẻ phải. */
 .auth-hero { flex-direction: column; justify-content: flex-start; gap: 0; padding-top: max(40px, 7vh); padding-bottom: 40px; background: var(--lux-bg); }
 .auth-hero::before { display: none; }
 .hz-video {
@@ -751,11 +751,11 @@ html.auth-checking::after {
 }
 @media (min-width: 1000px) {
   .auth-hero {
-    display: grid; grid-template-columns: minmax(0, 620px) 380px; align-items: center; justify-content: center;
+    display: grid; grid-template-columns: minmax(0, 620px) 380px; align-items: start; align-content: center; justify-content: center;
     column-gap: clamp(40px, 7vw, 120px); padding: 40px 32px;
   }
   .hz-video { top: 38vh; height: 62vh; }
-  .hero-head { text-align: left; margin-bottom: 30vh; }
+  .hero-head { text-align: left; padding-top: 20px; } /* mép trên tiêu đề ngang mép trên thẻ đăng nhập; mặt trời mọc ở khoảng trống dưới tiêu đề */
   .hero-title { font-size: clamp(44px, 4.6vw, 68px); }
   .hero-sub { margin-left: 0; }
   .auth-hero .auth-card { margin-top: 0; }
