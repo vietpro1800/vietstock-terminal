@@ -2825,7 +2825,7 @@ kbd {
   background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; font: inherit; font-size: 13px; font-weight: 600;
 }
 /* Chip chế độ xem: Thị trường + mã đã xem gần đây. */
-.ov-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; flex-basis: 100%; }
+.ov-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; min-width: 0; }
 .ov-chips::-webkit-scrollbar { display: none; }
 .ov-chip {
   display: inline-flex; align-items: center; flex: none; border: 1px solid var(--border); border-radius: 999px;
@@ -3024,9 +3024,12 @@ a.ov-ix:hover { border-color: var(--border-strong); transform: translateY(-1px);
 @media (min-width: 768px) {
   .ov { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 16px; gap: 14px; }
   .ov-tile.ov-hero, .ov-indices, .ov-shortcuts { grid-column: 1 / -1; }
-  .ov-hero { flex-direction: row; flex-wrap: wrap; align-items: center; padding: 14px 18px; gap: 10px 16px; }
-  .ov-hello { flex: 1 1 auto; }
-  .ov-hero .ov-search { width: 380px; flex: none; }
+  /* Một hàng: lời chào | chip Thị trường + mã gần đây (khoảng giữa, sát ô tìm) | ô tìm kiếm gọn. */
+  .ov-hero { flex-direction: row; align-items: center; padding: 14px 18px; gap: 16px; }
+  .ov-hello { flex: none; order: 0; }
+  .ov-chips { flex: 1 1 0; order: 1; }
+  .ov-chips > :first-child { margin-left: auto; } /* dồn về phía ô tìm, vẫn cuộn được khi tràn */
+  .ov-hero .ov-search { width: 220px; flex: none; order: 2; }
   .ov-tile.ov-s-head, .ov-tile.ov-s-chart, .ov-tile.ov-s-news { grid-column: span 4; }
   .ov-kv-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ov-plot { height: 220px; }
