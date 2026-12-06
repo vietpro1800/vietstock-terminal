@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#05060a">
-  <script src="js/theme.js?v=20270210"></script>
+  <script src="js/theme.js?v=20270212"></script>
   <title>Đăng nhập · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270210">
+  <link rel="stylesheet" href="css/style.css?v=20270212">
 </head>
 <body>
   <!-- Bộ icon dùng chung (nét vẽ theo màu chữ) -->
@@ -29,9 +29,9 @@
   </svg>
 
   <main class="auth-page auth-hero">
-    <!-- Nền: time-lapse Trái Đất ban đêm quay từ Trạm vũ trụ quốc tế (NASA, tài sản công), vòng lặp 12,5 s, ~1,7 MB. -->
-    <video id="hz-video" class="hz-video" autoplay muted loop playsinline preload="auto" poster="media/earth-night.jpg" aria-hidden="true">
-      <source src="media/earth-night.mp4" type="video/mp4">
+    <!-- Nền: Trái Đất ban đêm + mặt trời mọc (video người dùng cung cấp, xoay ngang 1920×1080), vòng lặp 8 s xuôi–ngược, ~3,2 MB. -->
+    <video id="hz-video" class="hz-video" autoplay muted loop playsinline preload="auto" poster="media/earth.jpg" aria-hidden="true">
+      <source src="media/earth.mp4" type="video/mp4">
     </video>
     <div class="hz-shade" aria-hidden="true"></div>
     <header class="hero-head">
@@ -163,12 +163,11 @@
         <button type="button" class="btn btn-block" data-action="signout">Đăng xuất</button>
       </section>
     </div>
-    <p class="hz-credit">Video: NASA, Trạm vũ trụ quốc tế</p>
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20270210"></script>
-  <script src="js/auth.js?v=20270210"></script>
-  <script src="js/login.js?v=20270210"></script>
+  <script src="js/config.js?v=20270212"></script>
+  <script src="js/auth.js?v=20270212"></script>
+  <script src="js/login.js?v=20270212"></script>
 </body>
 </html>
