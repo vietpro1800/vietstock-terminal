@@ -547,9 +547,15 @@ VST.auth.guard().then(function (ctx) {
     const x = r && state.selected ? r.rows.find((y) => y.symbol === state.selected) : null;
     if (!x) {
       // Chưa chọn mã: ô gợi ý (chỉ hiện khi màn rộng chia 3 cột, xem CSS .pr-detail.empty).
-      box.hidden = !r;
+      // Chưa nạp file: 3 bước sử dụng.
+      box.hidden = false;
       box.classList.add('empty');
-      box.innerHTML = r ? '<p class="pr-dempty">Nhấn vào một mã trong bảng xếp hạng để xem điểm từng tiêu chí.</p>' : '';
+      box.innerHTML = r ? '<p class="pr-dempty">Nhấn vào một mã trong bảng xếp hạng để xem điểm từng tiêu chí.</p>'
+        : '<ol class="pr-steps">' +
+          '<li><b>Nạp file FiinPro</b><span>Doanh nghiệp hoặc ngân hàng, chọn nhiều file một lúc được. Xem "Mẫu xuất FiinPro cần có".</span></li>' +
+          '<li><b>Chọn một mã</b><span>Nhấn vào dòng trong bảng xếp hạng để xem điểm từng tiêu chí.</span></li>' +
+          '<li><b>Đánh giá, định giá, báo cáo</b><span>Nút trong khung chi tiết: đoạn đánh giá, định giá cơ bản (DCF, P/E, P/B…), xuất PDF / Word.</span></li>' +
+          '</ol>';
       renderReview();
       renderValuation();
       return;

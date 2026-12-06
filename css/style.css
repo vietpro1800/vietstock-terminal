@@ -1021,6 +1021,14 @@ select.input { appearance: none; padding-right: 32px;
 .pr-detail { display: grid; gap: 10px; align-content: start; min-width: 0; }
 .pr-detail[hidden] { display: none; }
 .pr-detail.empty { display: none; } /* chỉ hiện ô gợi ý khi chia 3 cột */
+.pr-steps { margin: 0; padding: 0; list-style: none; counter-reset: step; display: grid; gap: 14px; max-width: 300px; text-align: left; }
+.pr-steps li { counter-increment: step; display: grid; grid-template-columns: 32px 1fr; column-gap: 10px; font-size: 13px; }
+.pr-steps li::before {
+  content: counter(step); grid-row: span 2; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
+  background: var(--accent-soft); color: var(--accent); font-weight: 700;
+}
+.pr-steps b { font-size: 14px; }
+.pr-steps span { color: var(--text-dim); line-height: 1.5; }
 .pr-dempty { margin: 0; max-width: 260px; font-size: 13px; line-height: 1.6; color: var(--text-dim); }
 .pr-disclaimer { margin-top: 4px; }
 .pr-dhead { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
@@ -1366,6 +1374,10 @@ body.fa .notice { margin: 6px var(--gutter) 0; }
 .fa-seg button.active, .fa-range button.active { color: var(--fa-tab); font-weight: 700; }
 /* Nút tài sản thế giới (Vàng, Bitcoin…): tách khỏi khung thời gian bằng vạch dọc. */
 .fa-assets { border-left: 1px solid var(--fa-line); padding-left: 6px; }
+/* Điện thoại: thanh công cụ gọn 2 hàng — (mã, khung thời gian) rồi (chỉ báo, tài sản cuộn ngang, Phân tích). */
+#tf-group { flex: none; }
+#asset-group { flex: 1 1 0; }
+#asset-group.can-r { -webkit-mask-image: linear-gradient(270deg, transparent, black 24px); mask-image: linear-gradient(270deg, transparent, black 24px); }
 
 .fa-ind { position: relative; }
 .fa-ind summary {
@@ -1510,7 +1522,7 @@ body.shell {
   -webkit-backdrop-filter: blur(18px) saturate(150%); backdrop-filter: blur(18px) saturate(150%);
 }
 .shell-bar .brand { padding: 8px 0; white-space: nowrap; }
-.shell-user { order: 2; margin-left: auto; }
+.shell-user { order: 2; margin-left: auto; flex: none; }
 .shell-status { order: 1; min-width: 0; margin-left: auto; }
 .shell-status[hidden] { display: none; }
 .shell-status span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40vw; }
@@ -1521,6 +1533,13 @@ body.shell {
   overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
 }
 .shell-nav::-webkit-scrollbar { display: none; }
+/* Còn tab bị khuất bên trái/phải → mép đó mờ dần (js/shell.js gắn class can-l / can-r). */
+.shell-nav.can-l { -webkit-mask-image: linear-gradient(90deg, transparent, black 32px); mask-image: linear-gradient(90deg, transparent, black 32px); }
+.shell-nav.can-r { -webkit-mask-image: linear-gradient(270deg, transparent, black 32px); mask-image: linear-gradient(270deg, transparent, black 32px); }
+.shell-nav.can-l.can-r {
+  -webkit-mask-image: linear-gradient(90deg, transparent, black 32px, black calc(100% - 32px), transparent);
+  mask-image: linear-gradient(90deg, transparent, black 32px, black calc(100% - 32px), transparent);
+}
 /* Tab trang dạng viên thuốc: trang đang mở có nền sáng + chấm màu nhấn bên dưới. */
 .shell-tab {
   position: relative; flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 12px; margin: 4px 2px;
@@ -1895,6 +1914,13 @@ span.sg-sell { color: var(--down); border: 1px solid var(--down); }
 .shell-theme-btn svg rect { fill: none; }
 .shell-theme-btn { color: var(--text-dim); }
 .ub-signout svg { display: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* Máy tính màn vừa: Đăng xuất chỉ còn biểu tượng để nhường chỗ cho các tab. */
+@media (min-width: 900px) and (max-width: 1599px) {
+  .shell-user .ub-signout { width: 40px; min-height: 40px; padding: 0; justify-content: center; }
+  .shell-user .ub-signout svg { display: block; }
+  .shell-user .ub-signout span { display: none; }
+  .shell-tab { padding: 0 10px; }
+}
 /* Điện thoại: thanh khung gói trong 1 hàng — nút Đăng xuất chỉ còn biểu tượng, trạng thái chỉ còn chấm màu. */
 @media (max-width: 519px) {
   .shell-bar { gap: 0 8px; }

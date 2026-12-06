@@ -34,6 +34,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   về `index.html#<id>`. Trong khung, `<html>` có class `embedded` và `.topbar` của trang bị ẩn (khung hiện tiêu đề và
   `#status-dot`/`#status-text` của trang). Thêm trang mới: thêm vào `PAGES` trong `js/auth.js`. Chuyển trang trong code
   dùng `VST.nav.open('dashboard.html?symbol=HPG')` (link `<a href>` nội bộ được chặn và đi qua khung tự động).
+  Thanh tab `#shell-nav` cuộn ngang: mép mờ khi còn tab khuất (`.can-l`/`.can-r`), con lăn chuột dọc cuộn ngang; 900–1599px nút Đăng xuất chỉ còn biểu tượng.
   Trang mặc định của khung = `overview` (Tổng quan); `index.html?symbol=` (link cũ) mở `dashboard`.
   **Ô tìm nhanh**: nút `#shell-search` trên thanh khung, `Ctrl/⌘+K` hoặc "/" (cả khi đang ở trong trang con — `auth.js` bắt phím,
   `VST.nav.palette()` mở từ trang con) → lớp phủ `#shell-palette`; kết quả từ hàm thuần `VST.palette.search` (`js/palette.js`:
@@ -100,6 +101,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     HCM/CEO cần ngữ cảnh) + khung `VST.StockNews`. Dữ liệu: `VST.NewsSource` trong `data.js`. Từ khóa tin cho tài sản
     thế giới ở `VST.config.globalAssets[].news`. Kiểm thử: `node tests/news.test.js`.
   - `js/app.js` — dashboard: khởi tạo, gắn sự kiện, tự làm mới; `VST.dashboard.selectSymbol()` cho khung đổi mã.
+    Thanh công cụ trên điện thoại 2 hàng: nhóm tài sản `#asset-group` co lại và cuộn ngang (mép mờ `.can-r`).
   - `js/shell.js` — khung ứng dụng (`index.html`): thanh điều hướng, tạo/giữ iframe từng trang, đồng bộ `#hash`.
   - `js/heatmap.js` — bản đồ nhiệt thuần (`layout` treemap squarified 2 cấp, `change`, `bucket`, `avgValue`).
     `js/heatmap-page.js` — logic `heatmap.html` (cấu hình `VST.config.heatmap`, màu `--hm-*`, giá realtime qua `VST.SsiBoardFeed`).

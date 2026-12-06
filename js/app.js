@@ -137,6 +137,13 @@ VST.auth.guard().then(function (ctx) {
       const b = e.target.closest('button[data-symbol]');
       if (b && b.dataset.symbol !== state.symbol) selectSymbol(b.dataset.symbol);
     });
+    // Nhóm tài sản cuộn ngang khi hẹp: mép phải mờ dần nếu còn nút bị khuất.
+    const assetFade = function () {
+      assetGroup.classList.toggle('can-r', assetGroup.scrollLeft < assetGroup.scrollWidth - assetGroup.clientWidth - 2);
+    };
+    assetGroup.addEventListener('scroll', assetFade, { passive: true });
+    window.addEventListener('resize', assetFade);
+    assetFade();
 
     const tfGroup = $('tf-group');
     tfGroup.innerHTML = Object.keys(cfg.timeframes).map((k) =>
