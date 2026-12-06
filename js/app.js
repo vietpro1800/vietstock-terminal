@@ -111,6 +111,18 @@ VST.auth.guard().then(function (ctx) {
       selectSymbol(v);
     });
 
+    // Nền biểu đồ tối (mặc định) / trắng kiểu FireAnt cũ: lưu vst.chart.bg, js/theme.js đặt html.chart-light trước khi vẽ.
+    // Màu biểu đồ đọc lúc nạp chart.js nên tải lại trang (giữ mã đang xem).
+    const chartLight = document.documentElement.classList.contains('chart-light');
+    $('chart-bg-btn').textContent = chartLight ? 'Nền tối' : 'Nền trắng';
+    $('chart-bg-btn').addEventListener('click', function () {
+      try { localStorage.setItem('vst.chart.bg', chartLight ? 'dark' : 'light'); } catch (e) { return; }
+      savePrefs();
+      const u = new URL(window.location.href);
+      u.searchParams.set('symbol', state.symbol);
+      window.location.replace(u.href);
+    });
+
     // Mở trang Phân tích mã (hội chẩn 6 vai trò) cho mã đang xem.
     $('analysis-btn').addEventListener('click', function () {
       VST.nav.open('analysis.html?symbol=' + encodeURIComponent(state.symbol));
