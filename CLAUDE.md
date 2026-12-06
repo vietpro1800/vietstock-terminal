@@ -204,7 +204,10 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     `VST.universe` (phạm vi lọc theo sàn hoặc ngành). Kiểm thử: `node tests/scan.test.js` (phải đạt hết nếu sửa `scan.js` hoặc `indicators.js`).
   - `js/auth.js` — Supabase client, `VST.auth.guard()`, thanh người dùng, dịch lỗi sang tiếng Việt.
   - `js/login.js`, `js/reset.js`, `js/admin.js` — logic riêng của `login.html`,
-    `reset-password.html`, `admin.html`.
+    `reset-password.html`, `admin.html`. `login.html` kiểu trang mở đầu: tiêu đề lớn + thẻ đăng nhập trên nền `js/horizon.js`
+    (`VST.Horizon(canvas, { anchor })`: chân trời Trái Đất ban đêm tự vẽ bằng canvas 2D — sao, quầng khí quyển, mặt trời mọc, đèn thành phố,
+    đường giá phát sáng tự vẽ dần; màu `--hz-*`; không dùng ảnh/video; ngừng khi tab ẩn, `prefers-reduced-motion` → 1 khung tĩnh).
+    Mặt trời đặt dưới khối tiêu đề (`login.js` tính `anchor`; từ 1000px tiêu đề trái, thẻ phải).
   - `supabase/schema.sql` — bảng, trigger, RLS. Phải chạy lại được nhiều lần (idempotent).
   - Các file JS dùng chung namespace `window.VST`, nạp theo thứ tự trong từng file HTML.
 - **Không bao giờ đưa khóa bí mật vào code**: không API key, token, mật khẩu, chuỗi kết nối

@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#05060a">
-  <script src="js/theme.js?v=20270207"></script>
+  <script src="js/theme.js?v=20270208"></script>
   <title>Đăng nhập · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270207">
+  <link rel="stylesheet" href="css/style.css?v=20270208">
 </head>
 <body>
   <!-- Bộ icon dùng chung (nét vẽ theo màu chữ) -->
@@ -28,7 +28,13 @@
     <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></symbol>
   </svg>
 
-  <main class="auth-page">
+  <main class="auth-page auth-hero">
+    <!-- Nền tự vẽ bằng canvas (js/horizon.js): chân trời Trái Đất ban đêm, mặt trời mọc, đường giá phát sáng. -->
+    <canvas id="hz" class="hz-canvas" aria-hidden="true"></canvas>
+    <header class="hero-head">
+      <h2 class="hero-title">Nhìn rõ thị trường<br>trước khi xuống tiền</h2>
+      <p class="hero-sub">Biểu đồ kỹ thuật, bảng giá realtime, 52 chiến lược backtest và báo cáo phân tích cho chứng khoán Việt Nam.</p>
+    </header>
     <div class="auth-card">
       <div class="auth-logo">
         <!-- Biểu tượng ThảoChi Stock: nến tăng dần + đường đi lên -->
@@ -157,8 +163,9 @@
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20270207"></script>
-  <script src="js/auth.js?v=20270207"></script>
-  <script src="js/login.js?v=20270207"></script>
+  <script src="js/config.js?v=20270208"></script>
+  <script src="js/auth.js?v=20270208"></script>
+  <script src="js/horizon.js?v=20270208"></script>
+  <script src="js/login.js?v=20270208"></script>
 </body>
 </html>

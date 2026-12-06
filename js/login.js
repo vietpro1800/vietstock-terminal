@@ -5,6 +5,19 @@
   const $ = (sel) => document.querySelector(sel);
   const MIN_PASSWORD = 8;
 
+  // Nền chân trời Trái Đất + đường giá phát sáng (js/horizon.js). Mặt trời mọc ngay dưới khối tiêu đề:
+  // màn rộng (≥ 1000px, tiêu đề trái – thẻ phải) ở 72% chiều cao dưới giữa tiêu đề; màn hẹp ở khe giữa tiêu đề và thẻ đăng nhập.
+  if (VST.Horizon && $('#hz')) {
+    const hz = new VST.Horizon($('#hz'), {
+      anchor: function (w, h) {
+        const head = $('.hero-head').getBoundingClientRect();
+        if (w >= 1000) return { x: head.left + head.width / 2, y: h * 0.72 };
+        return { x: w / 2, y: head.bottom + window.scrollY + 64 };
+      },
+    });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { hz.resize(); });
+  }
+
   // Lỗi đi kèm link trong email (ví dụ link hết hạn) nằm ở phần # của URL.
   const hashParams = new URLSearchParams(window.location.hash.slice(1));
   const linkError = hashParams.get('error_code') || hashParams.get('error');
