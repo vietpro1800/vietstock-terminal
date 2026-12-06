@@ -11,7 +11,7 @@
     hzVideo.removeAttribute('autoplay');
     hzVideo.pause();
   }
-  // Đặt video sao cho mặt trời (ở 18,5% chiều cao khung 1920×1080, video phủ kín theo chiều ngang, căn mép trên) nằm
+  // Đặt video sao cho viền mặt trời mọc (ở ~16% chiều cao khung 16:9, video phủ kín theo chiều ngang, căn mép trên) nằm
   // ngay dưới tiêu đề: màn rộng cách đáy tiêu đề ~110px; màn hẹp ở giữa khe tiêu đề – thẻ đăng nhập.
   function placeVideo() {
     if (!hzVideo) return;
@@ -22,7 +22,7 @@
     let top = h * 0.3;
     for (let i = 0; i < 6; i++) {
       const scale = Math.max(w / 1920, (h - top) / 1080);
-      top = Math.min(h * 0.7, Math.max(0, target - 0.185 * 1080 * scale));
+      top = Math.min(h * 0.7, Math.max(0, target - 0.16 * 1080 * scale));
     }
     hzVideo.style.top = Math.round(top) + 'px';
     hzVideo.style.height = Math.round(h - top) + 'px';
