@@ -161,8 +161,8 @@
   --fa-rsi-band: #0e1424;
   --fa-mark-text: #ffffff;          /* chữ trên nhãn giá trị chỉ báo ở trục giá */
   --fa-chart-veil: rgba(5, 9, 15, 0.6); /* lớp phủ "Đang tải" trên biểu đồ */
-  --fa-candle-up: #22ab94;
-  --fa-candle-down: #f7525f;
+  --fa-candle-up: #089981;          /* màu nến theo TradingView */
+  --fa-candle-down: #f23645;
   --fa-candle-ref: #e6a700;
   --fa-up: #00aa00;
   --fa-down: #ee5442;
@@ -1334,7 +1334,7 @@ html.fa-theme {
   --chart-border: var(--fa-chart-border); --chart-active: var(--fa-chart-cross); --chart-rsi-band: var(--fa-rsi-band);
   --chart-mark-text: var(--fa-mark-text);
 }
-/* Biểu đồ nền trắng kiểu FireAnt cũ (js/theme.js đặt class khi localStorage vst.chart.bg = 'light'). */
+/* Biểu đồ nền trắng kiểu TradingView (js/theme.js đặt class khi localStorage vst.chart.bg = 'light'). */
 html.fa-theme.chart-light {
   --fa-chart-bg: #ffffff; --fa-chart-text: #131722; --fa-chart-grid: #f0f3fa; --fa-chart-border: #e0e3eb;
   --fa-chart-cross: #d1d4dc; --fa-rsi-band: #f2eef9; --fa-mark-text: #ffffff; --fa-chart-veil: rgba(255, 255, 255, 0.6);
