@@ -153,7 +153,6 @@ window.VST = window.VST || {};
   const PAGES = [
     { id: 'overview', label: 'Tổng quan', desc: 'Chỉ số, top tăng giảm, tín hiệu mới' },
     { id: 'dashboard', label: 'Đồ thị kỹ thuật', desc: 'Biểu đồ nến, chỉ báo, sổ lệnh' },
-    { id: 'analysis', label: 'Phân tích mã', desc: 'Hội chẩn kỹ thuật một mã' },
     { id: 'priceboard', label: 'Bảng giá', desc: 'Giá realtime, VN30, ngành' },
     { id: 'heatmap', label: 'Bản đồ nhiệt', desc: 'Toàn cảnh thị trường theo ngành' },
     { id: 'scan', label: 'Lọc mã', desc: 'Bộ lọc cổ phiếu theo tiêu chí' },

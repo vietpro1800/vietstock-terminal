@@ -1,8 +1,7 @@
 // Con nhện hiệu ứng (VST.Spider) — vẽ trên một canvas trong suốt (pointer-events: none), nhảy qua các khung trên màn hình.
 // - Khung ứng dụng (index.html, js/shell.js): một con nhện chung cho mọi tab, nhảy giữa các khung (panel, thẻ, bảng…)
 //   của trang đang mở trong iframe (cùng nguồn nên đọc được vị trí phần tử bên trong).
-// - Trang Phân tích mã: consult() — nhện lần lượt đáp lên 5 thẻ vai trò rồi TỔNG HỢP (hội chẩn); chạy trong khung thì
-//   gọi con nhện của khung (window.parent.VST.spider), mở riêng thì dùng canvas của trang.
+// - Không đáp vào khung Phân tích ở cột phải Đồ thị kỹ thuật (#pane-analysis).
 // Chạy liên tục: mỗi lần nhảy chỉ vẽ bằng requestAnimationFrame trong ~0,3 giây, giữa các lần nhảy nhện đứng yên
 // (vẽ một khung tĩnh, không có vòng lặp), nên nhẹ máy. Tab bị ẩn thì ngừng hẳn. Tắt được (lưu localStorage, dùng chung
 // mọi trang) và tự tắt khi máy bật giảm chuyển động. Màu lấy từ biến CSS --fx-* / --up / --ref / --down.
@@ -13,14 +12,13 @@ VST.Spider = (function () {
   const MAX_DPR = 2;
   const SILK_LIFE = 0.5;
   const RING_LIFE = 0.35;
-  // Hội chẩn (giây): mỗi thẻ cách nhau STEP, bay JUMP; đáp TỔNG HỢP → sau VERDICT hiện kết luận → nhảy lên góc thẻ.
-  const CONSULT = { start: 0.05, step: 0.6, jump: 0.26, verdict: 0.25, perch: 0.26 };
   // Lang thang: thời gian nghỉ giữa hai lần nhảy (giây) theo kiểu đáp.
   const REST = { perch: [1.2, 2.6], spread: [0.7, 1.2] };
   const SPREAD_CHANCE = 0.3; // tỷ lệ đáp xòe chân giữa khung (còn lại bám một điểm trên mép khung)
   // Phần tử nhện có thể đáp khi lang thang (trong trang đang mở): khung, thẻ, bảng, hàng bảng, nút, ô nhập…
-  const SELECTOR = '.panel, .an-card, .fa-main, .fa-book, .fa-wl, .fa-pane:not(.fa-watch), .pb-top, .pb-toolbar, .pb-ix-sum, ' +
-    '.hm-wrap, .hm-bar, .hm-controls, .tp-board, .tp-info, .tp-compose, .bt-disclaimer, table, tbody tr, .btn, .seg, .input, .tabs, .an-chip, h2';
+  const SELECTOR = '.panel, .fa-main, .fa-book, .fa-wl, .fa-pane:not(.fa-watch), .pb-top, .pb-toolbar, .pb-ix-sum, ' +
+    '.hm-wrap, .hm-bar, .hm-controls, .tp-board, .tp-info, .tp-compose, .bt-disclaimer, table, tbody tr, .btn, .seg, .input, .tabs, h2';
+  const EXCLUDE = '#pane-analysis';      // không đáp vào khung này (kể cả phần tử bên trong)
   const MIN_W = 60, MIN_H = 22;          // nhỏ hơn thì bỏ qua
   const SPREAD_W = 120, SPREAD_H = 60;   // phần đang thấy đủ lớn mới đáp xòe chân
   const EDGE_PAD = 6;                    // điểm bám cách mép canvas tối thiểu
@@ -94,30 +92,6 @@ VST.Spider = (function () {
     watch(doc) {
       const self = this;
       doc.addEventListener('scroll', function () { self.refresh(); }, { capture: true, passive: true });
-    }
-
-    // Hội chẩn: cards = 5 thẻ vai trò, summary = thẻ TỔNG HỢP, levels = 'low'|'mid'|'high' của từng thẻ vai trò.
-    // hooks.reveal(i), hooks.pulse(), hooks.verdict(), hooks.done(). Xong thì nhện tiếp tục lang thang.
-    consult(cards, summary, levels, hooks) {
-      hooks = hooks || {};
-      if (!this.on) { finishHooks(cards.length, hooks); return; }
-      this.finish();
-      clearTimeout(this.timer);
-      const items = [];
-      let t = CONSULT.start;
-      cards.forEach(function (el, i) {
-        items.push({ target: spreadTarget(el), start: t, dur: CONSULT.jump, ring: levels[i],
-          onLand: () => hooks.reveal && hooks.reveal(i) });
-        t += CONSULT.step;
-      });
-      items.push({ target: spreadTarget(summary), start: t, dur: CONSULT.jump, onLand: () => hooks.pulse && hooks.pulse() });
-      const tVerdict = t + CONSULT.jump + CONSULT.verdict;
-      items.push({ target: { el: summary, kind: 'perch', corner: 0, jitter: jitter() }, start: tVerdict, dur: CONSULT.perch,
-        onStart: () => hooks.verdict && hooks.verdict() });
-      this._run(items, () => {
-        if (hooks.done) hooks.done();
-        this._scheduleWander(REST.perch[1]);
-      });
     }
 
     // Kết thúc ngay chuỗi đang chạy: gọi đủ các bước còn lại, nhện đứng ở đích cuối.
@@ -495,16 +469,10 @@ VST.Spider = (function () {
   Spider.PREF_KEY = PREF_KEY;
 
   function findCandidates(doc) {
-    return Array.prototype.slice.call(doc.querySelectorAll(SELECTOR));
+    return Array.prototype.slice.call(doc.querySelectorAll(SELECTOR)).filter((el) => !el.closest(EXCLUDE));
   }
   Spider.findCandidates = findCandidates;
 
-  function finishHooks(n, hooks) {
-    for (let i = 0; i < n; i++) if (hooks.reveal) hooks.reveal(i);
-    if (hooks.pulse) hooks.pulse();
-    if (hooks.verdict) hooks.verdict();
-    if (hooks.done) hooks.done();
-  }
   const ZERO8 = [0, 0, 0, 0, 0, 0, 0, 0];
   function spreadTarget(el) { return { el: el, kind: 'spread', jitter: jitter() }; }
   function bodyAt(a, b, item, t) {

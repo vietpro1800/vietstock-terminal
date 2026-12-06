@@ -29,8 +29,9 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   Đồ thị kỹ thuật (tên trên thanh điều hướng; file `dashboard.html`, `<html class="fa-theme">`, `<body class="dash fa">`) bố cục kiểu TradingView: tab mã vừa xem,
   thanh công cụ, công cụ vẽ dọc, biểu đồ nến xanh `#089981` / đỏ `#f23645`, đường giá cuối chấm chấm, dòng M/C/T/Đ tô màu theo thay đổi;
   dưới cùng nút khoảng thời gian tăng dần 1 ngày … Từ đầu năm … 5 năm + đồng hồ. Cột phải: dải biểu tượng `#side-tabs` (`.fa-rail`, sát mép phải từ 768px,
-  hàng tab trên điện thoại) chọn khung `watch` (Danh mục theo dõi `board.js`: Mã/Giá/+/-/% + chi tiết mã/sổ lệnh `orderbook.js`: giá lớn,
-  KL phiên so với KL TB 20 phiên), `chat`, `news`; các khung cách nhau khe `--fa-gap`, nền khung `--fa-panel`.
+  hàng tab trên điện thoại, dưới 480px biểu tượng trên chữ) chọn khung `watch` (Danh mục theo dõi `board.js`: Mã/Giá/+/-/% + chi tiết mã/sổ lệnh `orderbook.js`: giá lớn,
+  KL phiên so với KL TB 20 phiên), `analysis` (Phân tích: hội chẩn 6 vai trò `js/analysis-pane.js`, cũng mở bằng nút "Phân tích" trên thanh công cụ
+  hoặc `dashboard.html?symbol=HPG&tab=analysis`), `chat`, `news`; các khung cách nhau khe `--fa-gap`, nền khung `--fa-panel`.
   Màu `--fa-*` theo hệ đen tuyền – xanh than chung; nút `#chart-bg-btn` "Nền trắng" lưu `localStorage` `vst.chart.bg` = `light` → `js/theme.js` đặt
   `html.chart-light` + `data-theme-fixed="light"` trước khi vẽ → **cả trang sáng màu TradingView** (khối `html.fa-theme.chart-light`: trắng, viền `#e0e3eb`,
   chữ `#131722`, nhấn `#2962ff`), thanh khung cũng sáng (`VST.theme.lock('light')`); đổi thì tải lại trang giữ mã đang xem.
@@ -45,7 +46,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   Trang mặc định của khung = `overview` (Tổng quan); `index.html?symbol=` (link cũ) mở `dashboard`.
   **Ô tìm nhanh**: nút `#shell-search` trên thanh khung, `Ctrl/⌘+K` hoặc "/" (cả khi đang ở trong trang con — `auth.js` bắt phím,
   `VST.nav.palette()` mở từ trang con) → lớp phủ `#shell-palette`; kết quả từ hàm thuần `VST.palette.search` (`js/palette.js`:
-  mã trong `VST.universe` + phái sinh → "Đồ thị kỹ thuật"/"Phân tích mã", mã phổ biến (danh mục theo dõi, rổ chỉ số) lên trước;
+  mã trong `VST.universe` + phái sinh → "Đồ thị kỹ thuật"/"Phân tích mã" (= `dashboard.html?symbol=…&tab=analysis`), mã phổ biến (danh mục theo dõi, rổ chỉ số) lên trước;
   trang theo nhãn/`desc` trong `PAGES`, không dấu). Mỗi trang trong `PAGES` nên có `desc` (hiện ở ô tìm và lối tắt Tổng quan).
   **Trang Tổng quan** (`overview.html`, lưới bento `.ov` 1 → 4 → 6 cột): `js/overview.js` hàm thuần (`quote`, `withLive`, `movers`,
   `breadth`, `spark` đường SVG nhỏ, `session` trạng thái phiên HOSE, `greeting`), `js/overview-page.js` logic trang (cấu hình
@@ -128,9 +129,11 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     `VST.NewsSource` (news-crawler) trong `data.js`. Kiểm thử: `node tests/reader.test.js` (phải đạt hết nếu sửa `reader.js`).
   - `js/consult.js` — phân tích mã kiểu hội chẩn thuần (`VST.consult.analyze(bars, cfg)` → 6 thẻ điểm 0–1: QUÉT, KỸ THUẬT,
     HỖ TRỢ/KHÁNG CỰ, BIẾN ĐỘNG, RỦI RO, TỔNG HỢP MUA/THEO DÕI/BÁN theo luật, không bù trừ điểm; công thức ghi trong comment để dùng lại cho backtest).
-    Ngưỡng bán (sell), ngưỡng lọc mua (gate), trọng số, giờ khớp lệnh để ước tính KL cả phiên, mốc chấm điểm ở `VST.config.consult`. `js/analysis-page.js` — logic `analysis.html`
-    (mở từ nút "Phân tích" trên dashboard). `js/spider.js` — con nhện hiệu ứng (`VST.Spider`,
-    xem mục khung ứng dụng); trang Phân tích dùng `consult()` để nhện đáp lần lượt các thẻ (hội chẩn).
+    Ngưỡng bán (sell), ngưỡng lọc mua (gate), trọng số, giờ khớp lệnh để ước tính KL cả phiên, mốc chấm điểm ở `VST.config.consult`. `js/analysis-pane.js` — khung Phân tích
+    ở cột phải Đồ thị kỹ thuật (`VST.StockAnalysis`: tự chạy theo mã đang xem, luôn tính trên nến ngày `consult.days` dù biểu đồ đang ở khung nào,
+    chỉ tải khi khung mở, giữ kết quả từng mã trong bộ nhớ và tính lại sau `refreshMs`; không có hiệu ứng nhện). Trang `analysis.html` cũ chỉ còn
+    chuyển hướng về `index.html#dashboard?tab=analysis` (khung cũng đổi `#analysis` → dashboard). `js/spider.js` — con nhện hiệu ứng (`VST.Spider`,
+    xem mục khung ứng dụng; không đáp vào `#pane-analysis`).
   - `js/temple.js` — trang Khấn mã thuần (`dharmaName` pháp danh theo id, `fortune` quẻ theo người/mã/ngày, `session` giờ giao dịch,
     `quoteState` trần/sàn + % tới trần qua `VST.priceboard`, `burning` số nén nhang còn cháy). `js/temple-page.js` — logic
     `temple.html` (cấu hình `VST.config.temple`, màu `--tp-*`; bảng giá rổ VN30 + mã đang khấn, giá realtime qua `VST.SsiBoardFeed`;
@@ -216,7 +219,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
 
 ## Đăng nhập & phân quyền (Supabase Auth)
 
-- Mọi trang dashboard (hiện là `index.html` (khung), `overview.html`, `dashboard.html`, `analysis.html`, `priceboard.html`, `heatmap.html`, `scan.html`, `powerrank.html`, `rrg.html`,
+- Mọi trang dashboard (hiện là `index.html` (khung), `overview.html`, `dashboard.html`, `priceboard.html`, `heatmap.html`, `scan.html`, `powerrank.html`, `rrg.html`,
   `backtest.html`, `signals.html`, `paper.html`, `reader.html`, `temple.html`, `admin.html`) phải: đặt `class="auth-checking"` trên `<html>`,
   nạp supabase-js + `config.js` + `auth.js`, và chỉ chạy code trang bên trong `VST.auth.guard().then(...)`
   (`guard({ admin: true })` cho trang quản trị). Chưa đăng nhập / chưa `active` → tự chuyển về `login.html`.

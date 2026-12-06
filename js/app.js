@@ -1,6 +1,6 @@
 // Đồ thị kỹ thuật (dashboard.html, chạy trong khung index.html), bố cục kiểu TradingView: tab mã vừa xem, thanh công cụ, công cụ vẽ dọc,
 // biểu đồ ở giữa, nút khoảng thời gian (1 ngày … 5 năm) phía dưới; cột phải chọn bằng dải biểu tượng: Theo dõi (danh mục theo dõi +
-// chi tiết mã/sổ lệnh realtime), Thảo luận, Tin tức.
+// chi tiết mã/sổ lệnh realtime), Phân tích (hội chẩn 6 vai trò, js/analysis-pane.js), Thảo luận, Tin tức.
 // Khởi tạo, gắn sự kiện giao diện và tự làm mới.
 // Chỉ chạy sau khi xác nhận đã đăng nhập và tài khoản đang hoạt động.
 VST.auth.guard().then(function (ctx) {
@@ -52,14 +52,18 @@ VST.auth.guard().then(function (ctx) {
 
   const prefs = loadPrefs();
   // Cho phép mở thẳng một mã: dashboard.html?symbol=HPG (ví dụ từ trang RRG, Bảng giá).
-  const urlSymbol = (new URLSearchParams(location.search).get('symbol') || '').trim().toUpperCase();
+  const urlParams = new URLSearchParams(location.search);
+  const urlSymbol = (urlParams.get('symbol') || '').trim().toUpperCase();
+  const SIDE_TABS = ['watch', 'analysis', 'chat', 'news'];
   const state = {
     symbol: canonical(SYMBOL_RE.test(urlSymbol) ? urlSymbol : (prefs.symbol || cfg.defaultSymbol)),
     tfKey: cfg.timeframes[prefs.tfKey] ? prefs.tfKey : cfg.defaultTimeframe,
     range: RANGES.some((r) => r.key === prefs.range) ? prefs.range : null,
     indicators: Object.assign({}, cfg.defaultIndicators, prefs.indicators),
     recent: Array.isArray(prefs.recent) ? prefs.recent.filter((s) => SYMBOL_RE.test(s)).slice(0, MAX_RECENT) : [],
-    sideTab: ['watch', 'chat', 'news'].indexOf(prefs.sideTab) >= 0 ? prefs.sideTab : 'watch',
+    // dashboard.html?symbol=HPG&tab=analysis mở thẳng khung Phân tích (ô tìm nhanh, link trang Phân tích mã cũ).
+    sideTab: SIDE_TABS.indexOf(urlParams.get('tab')) >= 0 ? urlParams.get('tab')
+      : SIDE_TABS.indexOf(prefs.sideTab) >= 0 ? prefs.sideTab : 'watch',
     loadToken: 0,
     refreshing: false,
     lastRefresh: 0,
@@ -87,15 +91,26 @@ VST.auth.guard().then(function (ctx) {
   });
   // Tin tức liên quan đến mã đang xem (tải khi mở tab Tin tức).
   const news = new VST.StockNews($('news'), new VST.NewsSource());
+  // Hội chẩn 6 vai trò cho mã đang xem (nến ngày, tính khi mở khung Phân tích).
+  const analysis = new VST.StockAnalysis($('analysis'), source, {
+    refreshMs: cfg.refreshMs,
+    decimals: (s) => (globalAssets[s] ? globalAssets[s].decimals : 2),
+  });
   VST.auth.mountUserBar($('user-bar'), ctx.profile, 'dashboard');
 
   buildControls();
   selectSymbol(state.symbol);
   // Khung ứng dụng (js/shell.js) gọi để đổi mã khi đã mở sẵn dashboard, không tải lại trang.
   VST.dashboard = {
-    selectSymbol: function (s) {
+    // tab: mở luôn khung bên phải này ('analysis', 'news'…), ví dụ từ ô tìm nhanh.
+    selectSymbol: function (s, tab) {
       s = canonical(String(s || '').toUpperCase());
-      if (SYMBOL_RE.test(s)) selectSymbol(s);
+      if (SIDE_TABS.indexOf(tab) >= 0 && tab !== state.sideTab) {
+        state.sideTab = tab;
+        renderSideTab();
+      }
+      if (SYMBOL_RE.test(s) && s !== state.symbol) selectSymbol(s);
+      else savePrefs();
     },
   };
   setInterval(tick, cfg.refreshMs);
@@ -132,9 +147,12 @@ VST.auth.guard().then(function (ctx) {
       window.location.replace(u.href);
     });
 
-    // Mở trang Phân tích mã (hội chẩn 6 vai trò) cho mã đang xem.
+    // Mở khung Phân tích (hội chẩn 6 vai trò) ở cột phải cho mã đang xem; trên điện thoại cuộn tới khung.
     $('analysis-btn').addEventListener('click', function () {
-      VST.nav.open('analysis.html?symbol=' + encodeURIComponent(state.symbol));
+      state.sideTab = 'analysis';
+      savePrefs();
+      renderSideTab();
+      if (window.innerWidth < 768) $('side-tabs').scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
 
     $('recent-tabs').addEventListener('click', function (e) {
@@ -234,10 +252,13 @@ VST.auth.guard().then(function (ctx) {
       b.setAttribute('aria-selected', on);
     });
     $('pane-watch').hidden = state.sideTab !== 'watch';
+    $('pane-analysis').hidden = state.sideTab !== 'analysis';
     $('pane-chat').hidden = state.sideTab !== 'chat';
     $('pane-news').hidden = state.sideTab !== 'news';
     chat.setVisible(state.sideTab === 'chat');
     news.setVisible(state.sideTab === 'news');
+    analysis.setVisible(state.sideTab === 'analysis');
+    $('analysis-btn').classList.toggle('active', state.sideTab === 'analysis');
   }
 
   function renderTf() {
@@ -289,6 +310,7 @@ VST.auth.guard().then(function (ctx) {
     chat.setSymbol(symbol);
     news.setSymbol(symbol, asset ? asset.news : deriv ? ['phái sinh', 'VN30F', 'hợp đồng tương lai'] : null,
       asset ? asset.label : symbol);
+    analysis.setSymbol(symbol);
     savePrefs();
     renderRecent();
     if (state.lastRefresh === 0) refreshAll();
@@ -348,6 +370,7 @@ VST.auth.guard().then(function (ctx) {
     setStatus('loading', 'Đang cập nhật…');
     const first = state.lastRefresh === 0;
     const results = await Promise.all([loadChart(!first), refreshBoard()]);
+    analysis.refresh(); // chỉ tải khi khung Phân tích đang mở và kết quả đã cũ
     state.lastRefresh = Date.now();
     state.refreshing = false;
     const ok = results.every((r) => r !== false);

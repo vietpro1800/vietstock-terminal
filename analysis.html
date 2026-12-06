@@ -1,84 +1,21 @@
 <!DOCTYPE html>
-<html lang="vi" data-page="analysis" class="auth-checking">
+<html lang="vi">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20270216"></script>
-  <title>Phân tích mã · ThảoChi Stock</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270216">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ThảoChi Stock</title>
+  <!-- Trang Phân tích mã đã gộp vào Đồ thị kỹ thuật (khung "Phân tích" ở cột phải): chuyển link cũ (kể cả ?symbol=...). -->
+  <meta http-equiv="refresh" content="0; url=index.html#dashboard?tab=analysis">
+  <script>
+    (function () {
+      var q = new URLSearchParams(location.search);
+      q.delete('_v');
+      q.set('tab', 'analysis');
+      location.replace('index.html#dashboard?' + q.toString());
+    })();
+  </script>
 </head>
 <body>
-  <header class="topbar">
-    <h1 class="brand"><a href="dashboard.html">ThảoChi<span>Stock</span></a></h1>
-    <span class="page-tag">Phân tích mã</span>
-    <div class="status">
-      <span id="status-dot" class="dot"></span>
-      <span id="status-text">Đang tải…</span>
-    </div>
-    <div id="user-bar" class="user-bar"></div>
-  </header>
-
-  <div id="notice" class="notice" role="alert" hidden>
-    <span id="notice-text"></span>
-    <button id="notice-close" type="button" aria-label="Đóng thông báo">×</button>
-  </div>
-
-  <main class="an">
-    <section class="panel an-form">
-      <form id="an-form" class="an-search" autocomplete="off" role="search">
-        <label for="an-input" class="sr-only">Mã chứng khoán</label>
-        <input id="an-input" class="input upper" list="an-list" maxlength="10" placeholder="Nhập mã, ví dụ KDH"
-               autocapitalize="characters" spellcheck="false" enterkeyhint="go">
-        <datalist id="an-list"></datalist>
-        <button id="an-submit" type="submit" class="btn btn-primary">Phân tích</button>
-      </form>
-      <div id="an-recent" class="an-recent" aria-label="Mã đã phân tích gần đây"></div>
-      <div class="an-opts">
-        <button id="an-fx-toggle" type="button" class="an-chip an-fx-toggle" aria-pressed="true">Hiệu ứng nhện: Bật</button>
-      </div>
-    </section>
-
-    <section class="panel an-result" aria-live="polite">
-      <div class="an-head">
-        <div class="an-title">
-          <h2 id="an-symbol">—</h2>
-          <span id="an-price" class="an-price"></span>
-          <span id="an-date" class="dim"></span>
-        </div>
-        <span id="an-verdict" class="an-verdict" hidden></span>
-        <button id="an-chart" type="button" class="btn btn-sm" hidden>Mở biểu đồ</button>
-      </div>
-      <div id="an-stage" class="an-stage">
-        <div id="an-grid" class="an-grid">
-          <p class="dim">Nhập mã để phân tích.</p>
-        </div>
-        <canvas id="an-fx" class="an-fx" aria-hidden="true"></canvas>
-      </div>
-    </section>
-
-    <aside class="bt-disclaimer" role="note">
-      Điểm 0–1 tính tự động từ nến ngày VNDirect (chưa điều chỉnh chia tách/cổ tức). Thẻ RỦI RO: điểm cao = rủi ro thấp.
-      BÁN khi kỹ thuật yếu và giá dưới MA50, hoặc rủi ro cao; MUA khi qua ngưỡng lọc KỸ THUẬT, RỦI RO và điểm tổng hợp
-      đủ cao; còn lại THEO DÕI. Trong giờ giao dịch, khối lượng phiên hôm nay được ước tính cả phiên theo thời gian đã khớp
-      lệnh nên điểm có thể còn thay đổi. Chỉ mang tính tham khảo, không phải khuyến nghị đầu tư.
-    </aside>
-  </main>
-
-  <footer class="footer">
-    Dữ liệu: VNDirect (dchart). Tính toán chạy ngay trên trình duyệt của bạn.
-  </footer>
-
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20270216"></script>
-  <script src="js/auth.js?v=20270216"></script>
-  <script src="js/data.js?v=20270216"></script>
-  <script src="js/indicators.js?v=20270216"></script>
-  <script src="js/consult.js?v=20270216"></script>
-  <script src="js/spider.js?v=20270216"></script>
-  <script src="js/analysis-page.js?v=20270216"></script>
+  <p>Trang Phân tích mã đã gộp vào <a href="index.html#dashboard?tab=analysis">Đồ thị kỹ thuật</a> (khung Phân tích bên phải).</p>
 </body>
 </html>
