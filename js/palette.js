@@ -1,0 +1,58 @@
+// Ô tìm nhanh (Ctrl+K hoặc "/"): hàm thuần xếp kết quả, không DOM. Giao diện nằm ở js/shell.js.
+// search(query, src) với src = { pages: [{ id, label, desc? }], symbols: [mã], derivatives: [mã], popular: [mã], max }:
+//   - Ô trống: các trang theo thứ tự.
+//   - Gõ mã (chữ/số): mã khớp đầu → mỗi mã 2 lệnh "Đồ thị kỹ thuật" và "Phân tích mã"; thứ tự: mã khớp đúng,
+//     mã phổ biến (popular: VN30, danh mục theo dõi…), mã ngắn hơn, A→Z.
+//   - Gõ chữ: trang có nhãn/mô tả chứa từ khóa (không dấu, không phân biệt hoa thường).
+// Mỗi kết quả: { kind: 'page' | 'symbol', id, label, hint, url } — url là đường dẫn trang con (VST.nav.open / VST.shell.open).
+(function (root) {
+  const VST = root.VST = root.VST || {};
+
+  // Bỏ dấu tiếng Việt, đ → d, chữ thường.
+  function fold(s) {
+    return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().trim();
+  }
+
+  function pageScore(p, q) {
+    const label = fold(p.label), desc = fold(p.desc), id = fold(p.id);
+    if (label.indexOf(q) === 0 || id.indexOf(q) === 0) return 3;
+    if (label.split(/\s+/).some((w) => w.indexOf(q) === 0)) return 2;
+    if (label.indexOf(q) >= 0 || desc.indexOf(q) >= 0) return 1;
+    return 0;
+  }
+
+  function search(query, src) {
+    src = src || {};
+    const max = src.max || 8;
+    const pages = src.pages || [];
+    const q = fold(query);
+    const pageItem = (p) => ({ kind: 'page', id: p.id, label: p.label, hint: p.desc || 'Mở trang', url: p.id + '.html' });
+    if (!q) return pages.slice(0, max).map(pageItem);
+
+    const out = [];
+    const code = q.toUpperCase().replace(/\s+/g, '');
+    if (/^[A-Z0-9]{1,10}$/.test(code)) {
+      const all = (src.derivatives || []).concat(src.symbols || []);
+      const seen = {};
+      const hits = all.filter(function (s) {
+        if (seen[s] || s.indexOf(code) !== 0) return false;
+        seen[s] = true;
+        return true;
+      });
+      const pop = {};
+      (src.popular || []).forEach((s) => { pop[s] = true; });
+      const rank = (s) => (s === code ? 0 : pop[s] ? 1 : 2);
+      hits.sort((a, b) => rank(a) - rank(b) || a.length - b.length || (a < b ? -1 : 1));
+      hits.slice(0, 3).forEach(function (s, i) {
+        out.push({ kind: 'symbol', id: s, label: s, hint: 'Đồ thị kỹ thuật', url: 'dashboard.html?symbol=' + encodeURIComponent(s) });
+        if (i === 0) out.push({ kind: 'symbol', id: s, label: s, hint: 'Phân tích mã', url: 'analysis.html?symbol=' + encodeURIComponent(s) });
+      });
+    }
+    pages.map((p) => ({ p: p, s: pageScore(p, q) })).filter((x) => x.s > 0)
+      .sort((a, b) => b.s - a.s)
+      .forEach((x) => out.push(pageItem(x.p)));
+    return out.slice(0, max);
+  }
+
+  VST.palette = { search: search, fold: fold };
+})(typeof window !== 'undefined' ? window : globalThis);

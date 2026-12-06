@@ -74,6 +74,21 @@ window.VST = window.VST || {};
     });
   }
 
+  // Phím tắt ô tìm nhanh của khung (Ctrl/⌘+K, hoặc "/" khi không gõ trong ô nhập) — bấm trong trang con cũng mở được.
+  if (embedded) {
+    document.addEventListener('keydown', function (e) {
+      if (!shell.palette || !isPaletteKey(e)) return;
+      e.preventDefault();
+      shell.palette();
+    });
+  }
+  function isPaletteKey(e) {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'k' || e.key === 'K')) return true;
+    if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return false;
+    const t = e.target;
+    return !(t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)));
+  }
+
   async function getProfile(userId) {
     const res = await client.from('profiles').select('id, email, role, status, created_at').eq('id', userId).maybeSingle();
     if (res.error) throw res.error;
@@ -134,20 +149,22 @@ window.VST = window.VST || {};
   }
 
   // Các trang chức năng, theo thứ tự trên thanh điều hướng. admin: chỉ hiện với quản trị viên.
+  // desc: mô tả ngắn cho ô tìm nhanh (Ctrl+K) và ô lối tắt trên trang Tổng quan.
   const PAGES = [
-    { id: 'dashboard', label: 'Đồ thị kỹ thuật' },
-    { id: 'analysis', label: 'Phân tích mã' },
-    { id: 'priceboard', label: 'Bảng giá' },
-    { id: 'heatmap', label: 'Bản đồ nhiệt' },
-    { id: 'scan', label: 'Lọc mã' },
-    { id: 'powerrank', label: 'Xếp hạng cơ bản' },
-    { id: 'rrg', label: 'RRG' },
-    { id: 'backtest', label: 'Backtest' },
-    { id: 'signals', label: 'Cảnh báo' },
-    { id: 'paper', label: 'Danh mục giả lập' },
-    { id: 'reader', label: 'Đọc báo' },
-    { id: 'temple', label: 'Khấn mã' },
-    { id: 'admin', label: 'Quản trị', admin: true },
+    { id: 'overview', label: 'Tổng quan', desc: 'Chỉ số, top tăng giảm, tín hiệu mới' },
+    { id: 'dashboard', label: 'Đồ thị kỹ thuật', desc: 'Biểu đồ nến, chỉ báo, sổ lệnh' },
+    { id: 'analysis', label: 'Phân tích mã', desc: 'Hội chẩn kỹ thuật một mã' },
+    { id: 'priceboard', label: 'Bảng giá', desc: 'Giá realtime, VN30, ngành' },
+    { id: 'heatmap', label: 'Bản đồ nhiệt', desc: 'Toàn cảnh thị trường theo ngành' },
+    { id: 'scan', label: 'Lọc mã', desc: 'Bộ lọc cổ phiếu theo tiêu chí' },
+    { id: 'powerrank', label: 'Xếp hạng cơ bản', desc: 'Chấm điểm cơ bản, định giá, báo cáo' },
+    { id: 'rrg', label: 'RRG', desc: 'Sức mạnh tương đối các ngành' },
+    { id: 'backtest', label: 'Backtest', desc: 'Thử và xếp hạng 52 chiến lược' },
+    { id: 'signals', label: 'Cảnh báo', desc: 'Tín hiệu mua bán theo chiến lược' },
+    { id: 'paper', label: 'Danh mục giả lập', desc: 'Giao dịch giả lập theo chiến lược' },
+    { id: 'reader', label: 'Đọc báo', desc: 'Tin tài chính trong và ngoài nước' },
+    { id: 'temple', label: 'Khấn mã', desc: 'Thắp nhang, gõ mõ, xin quẻ' },
+    { id: 'admin', label: 'Quản trị', desc: 'Duyệt và khóa tài khoản', admin: true },
   ];
 
   // Thanh người dùng trên topbar khi trang chạy riêng (trong khung thì topbar của trang bị ẩn).
@@ -250,7 +267,17 @@ window.VST = window.VST || {};
     enhancePasswordFields: enhancePasswordFields,
     errorMessage: errorMessage,
     PAGES: PAGES,
+    isPaletteKey: isPaletteKey,
   };
-  // Điều hướng trong ứng dụng: VST.nav.open('dashboard.html?symbol=HPG').
-  VST.nav = { embedded: embedded, open: navigate };
+  // Điều hướng trong ứng dụng: VST.nav.open('dashboard.html?symbol=HPG'). VST.nav.palette() mở ô tìm nhanh của khung
+  // (trả về false nếu trang không chạy trong khung).
+  VST.nav = {
+    embedded: embedded,
+    open: navigate,
+    palette: function () {
+      if (!shell || !shell.palette) return false;
+      shell.palette();
+      return true;
+    },
+  };
 })();

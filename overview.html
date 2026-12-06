@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="vi" data-page="overview" class="auth-checking">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0e1117">
+  <title>Tổng quan · ThảoChi Stock</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="css/style.css?v=20270202">
+</head>
+<body>
+  <header class="topbar">
+    <h1 class="brand"><a href="overview.html">ThảoChi<span>Stock</span></a></h1>
+    <span class="page-tag">Tổng quan</span>
+    <div class="status">
+      <span id="status-dot" class="dot"></span>
+      <span id="status-text">Đang tải…</span>
+    </div>
+    <div id="user-bar" class="user-bar"></div>
+  </header>
+
+  <div id="notice" class="notice" role="alert" hidden>
+    <span id="notice-text"></span>
+    <button id="notice-close" type="button" aria-label="Đóng thông báo">×</button>
+  </div>
+
+  <!-- Lưới bento: mỗi thẻ là một .panel.ov-tile; kích thước theo lớp ov-w* (js/overview-page.js). -->
+  <main class="ov">
+    <section class="panel ov-tile ov-hero" aria-labelledby="ov-greet">
+      <div>
+        <p id="ov-date" class="ov-eyebrow"></p>
+        <h2 id="ov-greet">Chào bạn</h2>
+        <p id="ov-session" class="ov-session"><i></i><span>…</span></p>
+      </div>
+      <button id="ov-search" type="button" class="ov-search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+        <span>Tìm mã hoặc trang…</span><kbd>Ctrl K</kbd>
+      </button>
+    </section>
+
+    <section class="ov-indices" aria-label="Chỉ số thị trường" id="ov-indices"></section>
+
+    <section class="panel ov-tile ov-breadth-tile" aria-labelledby="ov-breadth-title">
+      <h2 id="ov-breadth-title" class="ov-h">Độ rộng <span id="ov-group-name" class="dim"></span></h2>
+      <div id="ov-breadth" class="ov-breadth"><div class="skeleton ov-sk-line"></div></div>
+    </section>
+
+    <section class="panel ov-tile" aria-labelledby="ov-up-title">
+      <h2 id="ov-up-title" class="ov-h">Tăng mạnh nhất</h2>
+      <ul id="ov-gainers" class="ov-list"></ul>
+    </section>
+
+    <section class="panel ov-tile" aria-labelledby="ov-down-title">
+      <h2 id="ov-down-title" class="ov-h">Giảm mạnh nhất</h2>
+      <ul id="ov-losers" class="ov-list"></ul>
+    </section>
+
+    <section class="panel ov-tile ov-watch-tile" aria-labelledby="ov-watch-title">
+      <div class="ov-head">
+        <h2 id="ov-watch-title" class="ov-h">Danh mục theo dõi</h2>
+        <a class="ov-more" href="priceboard.html">Bảng giá</a>
+      </div>
+      <ul id="ov-watch" class="ov-list ov-watch"></ul>
+    </section>
+
+    <section class="panel ov-tile ov-signal-tile" aria-labelledby="ov-signal-title">
+      <div class="ov-head">
+        <h2 id="ov-signal-title" class="ov-h">Tín hiệu mới</h2>
+        <a class="ov-more" href="signals.html">Cảnh báo</a>
+      </div>
+      <p id="ov-signal-note" class="ov-note dim"></p>
+      <ul id="ov-signals" class="ov-list"></ul>
+    </section>
+
+    <section class="panel ov-tile ov-paper-tile" aria-labelledby="ov-paper-title">
+      <div class="ov-head">
+        <h2 id="ov-paper-title" class="ov-h">Danh mục giả lập</h2>
+        <a class="ov-more" href="paper.html">Mở</a>
+      </div>
+      <ul id="ov-paper" class="ov-list"></ul>
+    </section>
+
+    <section class="ov-shortcuts" aria-label="Lối tắt" id="ov-shortcuts"></section>
+  </main>
+
+  <footer class="footer">
+    Dữ liệu: nến ngày VNDirect (dchart), giá khớp realtime từ bảng giá SSI (không chính thức).
+    Tín hiệu kỹ thuật chỉ mang tính tham khảo, không phải khuyến nghị đầu tư.
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
+  <script src="js/config.js?v=20270202"></script>
+  <script src="js/auth.js?v=20270202"></script>
+  <script src="js/data.js?v=20270202"></script>
+  <script src="js/indicators.js?v=20270202"></script>
+  <script src="js/backtest.js?v=20270202"></script>
+  <script src="js/signals.js?v=20270202"></script>
+  <script src="js/overview.js?v=20270202"></script>
+  <script src="js/overview-page.js?v=20270202"></script>
+</body>
+</html>
