@@ -25,7 +25,9 @@
       '<a class="shell-tab" href="#' + p.id + '" data-id="' + p.id + '">' + VST.escapeHtml(p.label) + '</a>').join('');
     $('shell-user').innerHTML =
       '<span class="ub-email" title="' + VST.escapeHtml(ctx.profile.email) + '">' + VST.escapeHtml(ctx.profile.email) + '</span>' +
-      '<button type="button" class="ub-btn" data-action="signout">Đăng xuất</button>';
+      '<button type="button" class="ub-btn ub-signout" data-action="signout" title="Đăng xuất" aria-label="Đăng xuất">' +
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l-4-4 4-4M6 12h10"/></svg>' +
+      '<span>Đăng xuất</span></button>';
     $('shell-user').querySelector('[data-action="signout"]').addEventListener('click', VST.auth.signOut);
 
     VST.spider = new VST.Spider($('shell-fx'), {
@@ -46,6 +48,14 @@
       renderFxButton();
     });
     renderFxButton();
+
+    // Giao diện: Tối → Sáng → Theo hệ thống (js/theme.js); trang con đổi theo qua sự kiện 'storage'.
+    $('shell-theme-btn').addEventListener('click', function () {
+      VST.theme.set(VST.theme.next());
+      renderThemeButton();
+    });
+    VST.theme.onChange(renderThemeButton);
+    renderThemeButton();
 
     setupPalette();
     window.addEventListener('hashchange', openFromUrl);
@@ -157,8 +167,28 @@
       }
     });
     renderMeta();
+    lockTheme();
     // Đổi tab: kết thúc hiệu ứng đang chạy ở tab cũ, nhện chuyển sang các khung của tab mới.
     if (VST.spider) { VST.spider.finish(); VST.spider.refresh(); }
+  }
+
+  // Trang đang mở có bảng màu riêng (<html data-theme-fixed>) → thanh khung cũng tối cho liền mạch.
+  function lockTheme() {
+    const doc = current && docOf(frames[current]);
+    VST.theme.lock(!!doc && doc.documentElement.hasAttribute('data-theme-fixed'));
+  }
+
+  const THEME_ICONS = {
+    dark: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+    light: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
+    system: '<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M8.5 20h7M12 16.5V20"/>',
+  };
+  function renderThemeButton() {
+    const t = VST.theme, m = t.mode(), b = $('shell-theme-btn');
+    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + THEME_ICONS[m] + '</svg>' +
+      '<span class="sr-only">Giao diện: ' + t.LABELS[m] + '</span>';
+    b.title = 'Giao diện: ' + t.LABELS[m] + ' (bấm để chuyển sang ' + t.LABELS[t.next()] + ')' +
+      (m === 'light' && t.resolved() === 'dark' ? ' · trang này dùng bảng màu riêng (tối)' : '');
   }
 
   function renderFxButton() {
@@ -181,7 +211,7 @@
     [doc.getElementById('status-dot'), doc.getElementById('status-text'), doc.querySelector('title')].forEach(function (n) {
       if (n) f.obs.observe(n, { attributes: true, childList: true, characterData: true, subtree: true });
     });
-    if (current === id) renderMeta();
+    if (current === id) { renderMeta(); lockTheme(); }
   }
 
   function renderMeta() {
@@ -192,6 +222,7 @@
     if (text) {
       $('shell-status-dot').className = dot ? dot.className : 'dot';
       $('shell-status-text').textContent = text.textContent;
+      $('shell-status').title = text.textContent;
     }
     document.title = (doc && doc.title) || DEFAULT_TITLE;
     const theme = doc && doc.querySelector('meta[name="theme-color"]');

@@ -1,0 +1,67 @@
+// Giao diện sáng / tối. Nạp trong <head> của mọi trang (trước khi vẽ) để không nháy màu.
+// Lựa chọn lưu localStorage 'vst.theme': 'dark' (mặc định) | 'light' | 'system' (theo hệ điều hành).
+// Đặt <html data-theme="dark|light">; CSS đổi biến màu theo html[data-theme="light"].
+// Trang có bảng màu riêng (Đồ thị kỹ thuật, Bảng giá, Bản đồ nhiệt, Khấn mã, Đăng nhập) đặt
+// <html data-theme-fixed> → luôn tối.
+// Khung và các trang con dùng chung localStorage: đổi ở khung thì trang con nhận sự kiện 'storage' và đổi theo.
+// VST.theme = { MODES, mode(), resolved(), set(mode), next(), onChange(fn), lock(on) } — fn(resolved) khi màu thực tế đổi
+// (biểu đồ vẽ bằng canvas đọc lại biến màu).
+(function () {
+  const VST = window.VST = window.VST || {};
+  const KEY = 'vst.theme';
+  const MODES = ['dark', 'light', 'system'];
+  const root = document.documentElement;
+  const fixed = root.hasAttribute('data-theme-fixed');
+  const mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
+  const listeners = [];
+  let current = null;
+  let locked = false; // khung: trang đang mở có bảng màu riêng → thanh khung cũng tối
+
+  function mode() {
+    let m = null;
+    try { m = localStorage.getItem(KEY); } catch (e) { /* bị chặn lưu trữ */ }
+    return MODES.indexOf(m) >= 0 ? m : 'dark';
+  }
+  function resolved() {
+    if (fixed || locked) return 'dark';
+    const m = mode();
+    return m === 'system' ? (mq && mq.matches ? 'light' : 'dark') : m;
+  }
+  function apply() {
+    const r = resolved();
+    root.setAttribute('data-theme', r);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', r === 'light' ? '#f3f5f9' : '#000000');
+    if (r !== current) {
+      const changed = current !== null;
+      current = r;
+      if (changed) listeners.slice().forEach((fn) => { try { fn(r); } catch (e) { /* bỏ qua */ } });
+    }
+  }
+  function set(m) {
+    if (MODES.indexOf(m) < 0) return;
+    try { localStorage.setItem(KEY, m); } catch (e) { /* bỏ qua */ }
+    apply();
+  }
+  function next() { return MODES[(MODES.indexOf(mode()) + 1) % MODES.length]; }
+
+  apply();
+  window.addEventListener('storage', function (e) { if (e.key === KEY || e.key === null) apply(); });
+  if (mq) {
+    if (mq.addEventListener) mq.addEventListener('change', apply); else if (mq.addListener) mq.addListener(apply);
+  }
+  document.addEventListener('DOMContentLoaded', apply); // thẻ meta theme-color nằm sau script
+
+  VST.theme = {
+    MODES: MODES,
+    LABELS: { dark: 'Tối', light: 'Sáng', system: 'Theo hệ thống' },
+    fixed: fixed,
+    mode: mode,
+    resolved: resolved,
+    set: set,
+    next: next,
+    onChange: function (fn) { listeners.push(fn); },
+    // Khung gọi khi đổi tab: lock(true) khi trang con đặt data-theme-fixed.
+    lock: function (on) { locked = !!on; apply(); },
+  };
+})();
