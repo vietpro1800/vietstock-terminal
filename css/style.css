@@ -221,6 +221,18 @@
   --lux-glow-violet: rgba(110, 76, 160, 0.35);
   --lux-glow-blue: rgba(40, 90, 150, 0.30);
   --lux-glow-gold: rgba(160, 120, 40, 0.18);
+  /* Nền chân trời trang đăng nhập (js/horizon.js đọc khi vẽ canvas) */
+  --hz-sky: #000000;
+  --hz-earth: #071428;
+  --hz-atmo: #4ea2ff;
+  --hz-rim: #bfe0ff;
+  --hz-sun: #ffd9a0;
+  --hz-city: #ffbe73;
+  --hz-up: #22d3a6;
+  --hz-down: #ff4d6a;
+  --hz-violet: #8b7bff;
+  --hz-veil: rgba(0, 0, 0, 0.35);
+  --hz-glass: rgba(255, 255, 255, 0.025); /* thẻ đăng nhập trong hơn để thấy chân trời phía sau */   /* nền mờ sau chữ tiêu đề trên điện thoại */
   --gold-light: #f6e3b0;
   --gold: #d4af37;
   --gold-dark: #b8893a;
@@ -725,6 +737,32 @@ html.auth-checking::after {
 .auth-msg.error { background: var(--err-bg); border-color: var(--err-border); color: var(--err-text); }
 .auth-msg.success { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok-text); }
 [data-view][hidden] { display: none; }
+
+/* Trang đăng nhập kiểu trang mở đầu: canvas chân trời (cao 1 màn hình, cuộn theo trang), tiêu đề lớn, thẻ đăng nhập kính mờ.
+   Màn hẹp: tiêu đề → mặt trời mọc ở khe → thẻ; từ 1000px: tiêu đề trái (mặt trời dưới chân), thẻ phải (js/login.js đặt vị trí mặt trời). */
+.auth-hero { flex-direction: column; justify-content: flex-start; gap: 0; padding-top: max(40px, 7vh); padding-bottom: 40px; }
+.auth-hero::before { display: none; }
+.hz-canvas { position: absolute; top: 0; left: 0; z-index: -1; width: 100%; height: 100vh; height: 100lvh; display: block; }
+.hero-head { max-width: 920px; text-align: center; }
+.hero-title {
+  margin: 0; font-size: clamp(30px, 8.4vw, 76px); line-height: 1.08; font-weight: 700; letter-spacing: -0.02em;
+  color: var(--lux-text); text-shadow: 0 4px 40px var(--hz-veil); text-wrap: balance;
+}
+.hero-sub { margin: 14px auto 0; max-width: 620px; font-size: clamp(14px, 3.8vw, 19px); line-height: 1.5; color: var(--lux-text-dim); }
+.auth-hero .auth-card {
+  max-width: 380px; margin-top: 132px; background: var(--hz-glass);
+  -webkit-backdrop-filter: blur(7px) saturate(140%); backdrop-filter: blur(7px) saturate(140%);
+}
+@media (min-width: 1000px) {
+  .auth-hero {
+    display: grid; grid-template-columns: minmax(0, 620px) 380px; align-items: center; justify-content: center;
+    column-gap: clamp(40px, 7vw, 120px); padding: 40px 32px;
+  }
+  .hero-head { text-align: left; margin-bottom: 26vh; }
+  .hero-title { font-size: clamp(44px, 4.6vw, 68px); }
+  .hero-sub { margin-left: 0; }
+  .auth-hero .auth-card { margin-top: 0; }
+}
 
 @media (min-width: 600px) {
   .auth-card { padding: 36px 32px 28px; }
