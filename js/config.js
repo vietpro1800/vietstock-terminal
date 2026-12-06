@@ -166,6 +166,19 @@ VST.config = {
     defaultWatchlist: ['HPG', 'FPT', 'VCB', 'SSI', 'MWG'],
   },
 
+  // Trang Tổng quan (overview.html, js/overview-page.js): thẻ bento chỉ số, top tăng/giảm VN30, danh mục theo dõi,
+  // tín hiệu mới (chiến lược đang bật ở trang Cảnh báo), danh mục giả lập, lối tắt các trang.
+  overview: {
+    days: 120,          // nến ngày cho đường giá nhỏ của chỉ số / mã
+    sparkDays: 60,      // số phiên vẽ trên đường giá nhỏ
+    group: 'VN30',      // rổ tính top tăng/giảm, độ rộng (id trong VST.config.priceboard.groups)
+    movers: 5,          // số mã mỗi danh sách tăng/giảm
+    signalWindow: 3,    // tín hiệu trong N phiên gần nhất
+    signalMax: 8,       // số tín hiệu hiện tối đa
+    batchSize: 8,
+    refreshMs: 60000,   // làm mới nến ngày trong giờ giao dịch (giá khớp mã là realtime)
+  },
+
   // Trang "Khấn mã" (temple.html, js/temple.js): điện thờ vui, bảng giá rổ VN30 + mã đang khấn, gõ mõ, thắp nhang.
   // Lời khấn / nén nhang lưu ở bảng temple_prayers (Supabase); công đức gõ mõ chỉ lưu localStorage.
   temple: {

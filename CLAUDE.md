@@ -26,6 +26,16 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   về `index.html#<id>`. Trong khung, `<html>` có class `embedded` và `.topbar` của trang bị ẩn (khung hiện tiêu đề và
   `#status-dot`/`#status-text` của trang). Thêm trang mới: thêm vào `PAGES` trong `js/auth.js`. Chuyển trang trong code
   dùng `VST.nav.open('dashboard.html?symbol=HPG')` (link `<a href>` nội bộ được chặn và đi qua khung tự động).
+  Trang mặc định của khung = `overview` (Tổng quan); `index.html?symbol=` (link cũ) mở `dashboard`.
+  **Ô tìm nhanh**: nút `#shell-search` trên thanh khung, `Ctrl/⌘+K` hoặc "/" (cả khi đang ở trong trang con — `auth.js` bắt phím,
+  `VST.nav.palette()` mở từ trang con) → lớp phủ `#shell-palette`; kết quả từ hàm thuần `VST.palette.search` (`js/palette.js`:
+  mã trong `VST.universe` + phái sinh → "Đồ thị kỹ thuật"/"Phân tích mã", mã phổ biến (danh mục theo dõi, rổ chỉ số) lên trước;
+  trang theo nhãn/`desc` trong `PAGES`, không dấu). Mỗi trang trong `PAGES` nên có `desc` (hiện ở ô tìm và lối tắt Tổng quan).
+  **Trang Tổng quan** (`overview.html`, lưới bento `.ov` 1 → 4 → 6 cột): `js/overview.js` hàm thuần (`quote`, `withLive`, `movers`,
+  `breadth`, `spark` đường SVG nhỏ, `session` trạng thái phiên HOSE, `greeting`), `js/overview-page.js` logic trang (cấu hình
+  `VST.config.overview`): chỉ số + đường giá, độ rộng và top tăng/giảm rổ VN30, danh mục theo dõi (`vst.priceboard.v1`),
+  tín hiệu mới theo chiến lược đang bật ở trang Cảnh báo (`vst.signals.v1`), danh mục giả lập, lối tắt các trang; giá realtime
+  qua `VST.SsiBoardFeed`. Kiểm thử: `node tests/overview.test.js`.
   Con nhện hiệu ứng (`VST.spider`, `js/spider.js`): canvas `#shell-fx` phủ vùng trang (pointer-events: none), nhảy liên tục
   giữa các khung của tab đang mở (danh sách `SELECTOR` trong `spider.js`), chỉ vẽ lúc nhảy, ngừng khi tab ẩn; nút bật/tắt
   `#shell-fx-btn` lưu `localStorage` `vst.fx.spider` (dùng chung mọi trang), tự tắt khi `prefers-reduced-motion`.
@@ -188,7 +198,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
 
 ## Đăng nhập & phân quyền (Supabase Auth)
 
-- Mọi trang dashboard (hiện là `index.html` (khung), `dashboard.html`, `analysis.html`, `priceboard.html`, `heatmap.html`, `scan.html`, `powerrank.html`, `rrg.html`,
+- Mọi trang dashboard (hiện là `index.html` (khung), `overview.html`, `dashboard.html`, `analysis.html`, `priceboard.html`, `heatmap.html`, `scan.html`, `powerrank.html`, `rrg.html`,
   `backtest.html`, `signals.html`, `paper.html`, `reader.html`, `temple.html`, `admin.html`) phải: đặt `class="auth-checking"` trên `<html>`,
   nạp supabase-js + `config.js` + `auth.js`, và chỉ chạy code trang bên trong `VST.auth.guard().then(...)`
   (`guard({ admin: true })` cho trang quản trị). Chưa đăng nhập / chưa `active` → tự chuyển về `login.html`.

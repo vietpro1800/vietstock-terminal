@@ -7,7 +7,8 @@
 (function () {
   const $ = (id) => document.getElementById(id);
   const PAGES = VST.auth.PAGES;
-  const DEFAULT_PAGE = 'dashboard';
+  const DEFAULT_PAGE = 'overview';   // mở index.html không có #trang
+  const LEGACY_PAGE = 'dashboard';   // link cũ index.html?symbol=HPG
   const DEFAULT_TITLE = 'ThảoChi Stock';
   const frames = {};  // id → { el, search, obs }
   // Phiên bản đang chạy = ?v= của chính file này. Gắn vào địa chỉ iframe để mỗi phiên bản mới tải HTML trang con mới
@@ -16,7 +17,7 @@
   let allowed = null; // các trang người dùng được mở (sau khi đăng nhập)
   let current = null;
 
-  VST.shell = { open: open };
+  VST.shell = { open: open, palette: openPalette };
 
   VST.auth.guard().then(function (ctx) {
     allowed = PAGES.filter((p) => !p.admin || ctx.profile.role === 'admin');
@@ -46,6 +47,7 @@
     });
     renderFxButton();
 
+    setupPalette();
     window.addEventListener('hashchange', openFromUrl);
     openFromUrl();
     watchVersion();
@@ -96,7 +98,7 @@
     const params = new URLSearchParams(location.search);
     params.delete('_v');
     const qs = params.toString();
-    if (!id && qs) { id = DEFAULT_PAGE; search = '?' + qs; }
+    if (!id && qs) { id = LEGACY_PAGE; search = '?' + qs; }
     return { id: id || DEFAULT_PAGE, search: search };
   }
 
@@ -194,6 +196,93 @@
     document.title = (doc && doc.title) || DEFAULT_TITLE;
     const theme = doc && doc.querySelector('meta[name="theme-color"]');
     if (theme) document.querySelector('meta[name="theme-color"]').setAttribute('content', theme.getAttribute('content'));
+  }
+
+  // ---------- Ô tìm nhanh (Ctrl/⌘+K, "/", nút tìm trên thanh) ----------
+  // Kết quả từ VST.palette.search (js/palette.js): trang + mã cổ phiếu (VST.universe) + phái sinh.
+  const pal = { items: [], index: 0, back: null };
+
+  function setupPalette() {
+    const input = $('palette-input');
+    $('shell-search').addEventListener('click', openPalette);
+    $('shell-palette').addEventListener('click', function (e) {
+      if (e.target === this) closePalette();
+      const li = e.target.closest('[data-i]');
+      if (li) choose(Number(li.dataset.i));
+    });
+    input.addEventListener('input', function () { pal.index = 0; renderPalette(); });
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        const n = pal.items.length;
+        if (n) pal.index = (pal.index + (e.key === 'ArrowDown' ? 1 : n - 1)) % n;
+        renderPalette(true);
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        choose(pal.index);
+      } else if (e.key === 'Escape') {
+        closePalette();
+      }
+    });
+    document.addEventListener('keydown', function (e) {
+      if (!$('shell-palette').hidden) { if (e.key === 'Escape') closePalette(); return; }
+      if (VST.auth.isPaletteKey(e)) { e.preventDefault(); openPalette(); }
+    });
+  }
+
+  function openPalette() {
+    if (!allowed) return;
+    const box = $('shell-palette');
+    if (!box.hidden) { $('palette-input').focus(); return; }
+    pal.back = document.activeElement;
+    box.hidden = false;
+    $('palette-input').value = '';
+    pal.index = 0;
+    renderPalette();
+    $('palette-input').focus();
+  }
+
+  function closePalette() {
+    $('shell-palette').hidden = true;
+    const f = frames[current];
+    if (f) { try { f.el.contentWindow.focus(); } catch (e) { /* bỏ qua */ } }
+  }
+
+  // Mã ưu tiên khi gõ dở: danh mục theo dõi của trang Bảng giá + các rổ chỉ số (VN30, HNX30).
+  function popularSymbols() {
+    let mine = [];
+    try { mine = (JSON.parse(localStorage.getItem('vst.priceboard.v1')) || {}).watchlist || []; } catch (e) { /* bỏ qua */ }
+    const pb = VST.config.priceboard;
+    return mine.concat(pb.defaultWatchlist, ...pb.groups.map((g) => g.symbols || []));
+  }
+
+  function renderPalette(keepScroll) {
+    const uni = VST.universe;
+    pal.items = VST.palette.search($('palette-input').value, {
+      pages: allowed.filter((p) => p.id !== current),
+      symbols: uni ? uni.all : [],
+      derivatives: VST.config.derivatives.contracts.map((c) => c.symbol),
+      popular: popularSymbols(),
+      max: 8,
+    });
+    const esc = VST.escapeHtml;
+    $('palette-list').innerHTML = pal.items.length ? pal.items.map(function (it, i) {
+      return '<li role="option" data-i="' + i + '" class="palette-item' + (i === pal.index ? ' active' : '') + '"' +
+        (i === pal.index ? ' aria-selected="true"' : '') + '>' +
+        '<span class="palette-kind ' + it.kind + '">' + (it.kind === 'symbol' ? 'Mã' : 'Trang') + '</span>' +
+        '<b>' + esc(it.label) + '</b><span class="palette-hint-text">' + esc(it.hint) + '</span></li>';
+    }).join('') : '<li class="palette-empty">Không tìm thấy. Gõ mã cổ phiếu (ví dụ HPG) hoặc tên trang.</li>';
+    const act = $('palette-list').querySelector('.active');
+    if (keepScroll && act && act.scrollIntoView) act.scrollIntoView({ block: 'nearest' });
+  }
+
+  function choose(i) {
+    const it = pal.items[i];
+    if (!it) return;
+    closePalette();
+    const q = it.url.indexOf('?');
+    const id = (q >= 0 ? it.url.slice(0, q) : it.url).replace(/\.html$/, '');
+    open(id, q >= 0 ? it.url.slice(q) : '');
   }
 
   function docOf(f) {
