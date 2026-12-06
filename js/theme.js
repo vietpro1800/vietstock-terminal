@@ -45,6 +45,9 @@
   }
   function next() { return MODES[(MODES.indexOf(mode()) + 1) % MODES.length]; }
 
+  // Nền biểu đồ trang Đồ thị kỹ thuật: 'light' = nền trắng kiểu FireAnt cũ (html.chart-light), mặc định tối.
+  try { if (localStorage.getItem('vst.chart.bg') === 'light') root.classList.add('chart-light'); } catch (e) { /* bỏ qua */ }
+
   apply();
   window.addEventListener('storage', function (e) { if (e.key === KEY || e.key === null) apply(); });
   if (mq) {

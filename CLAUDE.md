@@ -14,7 +14,8 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   và `--radius-sm`; bảng trong thẻ có hàng chẵn tối hơn (đen – xanh than đan xen); thanh trên (`.topbar`, `.shell-bar`) kính mờ `--glass` + `backdrop-filter`; nút chính dải màu `--accent` → `--accent-2`;
   tiêu điểm `--ring`; tab khung dạng viên thuốc; phủ nhẹ/hàng bảng/lớp phủ/bóng nổi dùng `--tint`, `--row-alt`, `--row-hover`, `--overlay`, `--pop-shadow`
   (không viết `rgba(255,255,255,…)`/`rgba(0,0,0,…)` trong quy tắc chung); `.loading` có vòng xoay, `.skeleton` cho khung giữ chỗ nhấp nháy; phông `--font`
-  (Be Vietnam Pro qua Google Fonts, nạp ở mọi trang). Trang có bảng màu riêng (`body.pbpage`, `.fa`, `.hmpage`, `.tppage`) đặt
+  (Be Vietnam Pro qua Google Fonts, nạp ở mọi trang). Bảng giá (`--ssi-*`), Đồ thị kỹ thuật (`--fa-*`), Bản đồ nhiệt (`--hm-bg`) cũng dùng nền đen tuyền + xanh than `#0a131c` đan xen; RRG có vùng vẽ nền `--bg`.
+  Trang có bảng màu riêng (`body.pbpage`, `.fa`, `.hmpage`, `.tppage`) đặt
   `--shadow: none; --sheen: none` để giữ kiểu cũ. `--bg-panel`, `--grid`, `--accent` phải là hex 6 ký tự (JS biểu đồ đọc).
   **Giao diện sáng**: `js/theme.js` nạp trong `<head>` mọi trang (ngay sau `<meta name="theme-color">`), đặt `<html data-theme="dark|light">`
   theo `localStorage` `vst.theme` = `dark` (mặc định) | `light` | `system`; CSS đổi biến ở khối `html[data-theme="light"]` (màu giá đậm hơn).
@@ -25,8 +26,9 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   Kiểm thử: `node tests/theme.test.js`.
 - **Ưu tiên điện thoại (mobile-first)**: CSS viết cho màn hình hẹp trước, mở rộng bằng
   `@media (min-width: ...)`. Không để trang bị cuộn ngang; vùng bấm tối thiểu ~40px.
-  Đồ thị kỹ thuật (tên trên thanh điều hướng; file `dashboard.html`, `<html class="fa-theme">`, `<body class="dash fa">`) theo kiểu FireAnt (màu `--fa-*`): tab mã vừa xem,
-  công cụ vẽ dọc, biểu đồ nền trắng, nút 5 năm … 1 ngày. Từ 768px chia 2 cột — biểu đồ 3/4 trái, sổ lệnh + thảo luận/bảng giá
+  Đồ thị kỹ thuật (tên trên thanh điều hướng; file `dashboard.html`, `<html class="fa-theme">`, `<body class="dash fa">`) bố cục kiểu FireAnt (màu `--fa-*` theo hệ đen tuyền – xanh than chung): tab mã vừa xem,
+  công cụ vẽ dọc, biểu đồ nền tối (nút `#chart-bg-btn` "Nền trắng" lưu `localStorage` `vst.chart.bg` = `light`, `js/theme.js` đặt `html.chart-light`
+  trước khi vẽ → màu FireAnt cũ; đổi thì tải lại trang giữ mã đang xem), nút 5 năm … 1 ngày. Từ 768px chia 2 cột — biểu đồ 3/4 trái, sổ lệnh + thảo luận/bảng giá
   1/4 phải (tab Thảo luận / Tin tức / Bảng giá); nếu cao ≥ 560px thì gói trong 1 màn hình (không cuộn trang), các khung danh sách tự co giãn và cuộn bên trong.
   `chart.html` chỉ còn chuyển hướng về `index.html` (link cũ).
 - **Khung ứng dụng (`index.html` + `js/shell.js`)**: thanh trên cùng cố định, mỗi trang chức năng chạy trong iframe riêng

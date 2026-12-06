@@ -48,20 +48,20 @@
   --pb-flash: rgba(255, 255, 255, 0.28);
 
   /* Trang bảng giá: bảng màu lấy mẫu từ bảng giá SSI iBoard (giao diện tối). */
-  --ssi-bg: #1c1a29;
-  --ssi-deep: #020210;
-  --ssi-bar: #292737;
-  --ssi-input-border: #3f4160;
-  --ssi-row-odd: #171225;
-  --ssi-row-even: #05040e;
-  --ssi-col: #2a263c;
-  --ssi-ix-row: #282637;
-  --ssi-line: #353641;
-  --ssi-hover: #3d3950;
-  --ssi-chart-grid: #29292a;
+  --ssi-bg: #000000;
+  --ssi-deep: #000000;
+  --ssi-bar: #0a131c;
+  --ssi-input-border: #22324a;
+  --ssi-row-odd: #0a131c;
+  --ssi-row-even: #000000;
+  --ssi-col: #0f1a27;
+  --ssi-ix-row: #0a131c;
+  --ssi-line: #172233;
+  --ssi-hover: #1a2b42;
+  --ssi-chart-grid: #111b27;
   --ssi-text: #dfe1e3;
-  --ssi-head-text: #b8b8b8;
-  --ssi-dim: #8f8f8f;
+  --ssi-head-text: #a9b3c4;
+  --ssi-dim: #8b95a8;
   --ssi-up: #0bdf39;
   --ssi-down: #ff0017;
   --ssi-ref: #fdfc12;
@@ -71,7 +71,7 @@
   --ssi-accent: #1aa67c;
 
   /* Bản đồ nhiệt (heatmap.html): mức màu giảm d5 (mạnh) … d1, đứng giá z, tăng u1 … u5 (mạnh). */
-  --hm-bg: #0b0e14;
+  --hm-bg: #000000;
   --hm-d5: #d0343f;
   --hm-d4: #a8323b;
   --hm-d3: #823039;
@@ -142,22 +142,25 @@
   --tp-text: #f6e9d2;
   --tp-dim: #c7a98a;
 
-  /* Dashboard (dashboard.html): bảng màu lấy mẫu từ FireAnt — giao diện tối, khung biểu đồ nền trắng. */
-  --fa-nav: #252a31;
-  --fa-bar: #131722;
-  --fa-line: #2a2e39;
-  --fa-row-a: #2f343c;
-  --fa-row-b: #282d34;
-  --fa-text: #d1d4dc;
-  --fa-dim: #787b86;
+  /* Dashboard (dashboard.html): bố cục kiểu FireAnt, màu theo nền đen tuyền – xanh than chung; biểu đồ nền tối
+     (nút "Nền trắng" trên thanh công cụ đặt html.chart-light, xem khối Dashboard bên dưới). */
+  --fa-nav: #0a131c;
+  --fa-bar: #000000;
+  --fa-line: #172233;
+  --fa-row-a: #131f2f;
+  --fa-row-b: #0d1722;
+  --fa-text: #e9edf4;
+  --fa-dim: #8b95a8;
   --fa-tab: #2d72d2;
-  --fa-bid-bg: #223f2c;
-  --fa-chart-bg: #ffffff;
-  --fa-chart-text: #131722;
-  --fa-chart-grid: #f0f3fa;
-  --fa-chart-border: #e0e3eb;
-  --fa-chart-cross: #d1d4dc;
-  --fa-rsi-band: #f2eef9;
+  --fa-bid-bg: #0f2a1c;
+  --fa-chart-bg: #05090f;
+  --fa-chart-text: #d1d4dc;
+  --fa-chart-grid: #0f1823;
+  --fa-chart-border: #172233;
+  --fa-chart-cross: #22324a;
+  --fa-rsi-band: #0e1424;
+  --fa-mark-text: #ffffff;          /* chữ trên nhãn giá trị chỉ báo ở trục giá */
+  --fa-chart-veil: rgba(5, 9, 15, 0.6); /* lớp phủ "Đang tải" trên biểu đồ */
   --fa-candle-up: #22ab94;
   --fa-candle-down: #f7525f;
   --fa-candle-ref: #e6a700;
@@ -185,10 +188,10 @@
   --q-weakening: #eab308;
   --q-lagging: #ef4444;
   --q-improving: #3b82f6;
-  --q-leading-bg: rgba(34, 197, 94, 0.05);
-  --q-weakening-bg: rgba(234, 179, 8, 0.05);
-  --q-lagging-bg: rgba(239, 68, 68, 0.07);
-  --q-improving-bg: rgba(59, 130, 246, 0.07);
+  --q-leading-bg: rgba(34, 197, 94, 0.045);
+  --q-weakening-bg: rgba(234, 179, 8, 0.035);
+  --q-lagging-bg: rgba(239, 68, 68, 0.045);
+  --q-improving-bg: rgba(59, 130, 246, 0.055);
 
   /* Đường vốn trang backtest */
   --bt-strategy: #3b82f6;
@@ -863,7 +866,7 @@ select.input { appearance: none; padding-right: 32px;
 .q-improving { color: var(--q-improving); }
 
 .rrg-chart-wrap { position: relative; }
-.rrg-chart { position: relative; height: 440px; user-select: none; -webkit-user-select: none; }
+.rrg-chart { position: relative; height: 440px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; user-select: none; -webkit-user-select: none; }
 .rrg-svg { display: block; touch-action: pan-y; cursor: grab; }
 .rrg-svg:active { cursor: grabbing; }
 .rrg-bg { stroke: none; }
@@ -1329,7 +1332,12 @@ html.fa-theme {
   --rsi: var(--fa-rsi); --macd: var(--fa-macd); --signal: var(--fa-signal);
   --chart-text: var(--fa-chart-text); --chart-dim: var(--fa-dim); --chart-grid: var(--fa-chart-grid);
   --chart-border: var(--fa-chart-border); --chart-active: var(--fa-chart-cross); --chart-rsi-band: var(--fa-rsi-band);
-  --chart-mark-text: var(--fa-chart-bg);
+  --chart-mark-text: var(--fa-mark-text);
+}
+/* Biểu đồ nền trắng kiểu FireAnt cũ (js/theme.js đặt class khi localStorage vst.chart.bg = 'light'). */
+html.fa-theme.chart-light {
+  --fa-chart-bg: #ffffff; --fa-chart-text: #131722; --fa-chart-grid: #f0f3fa; --fa-chart-border: #e0e3eb;
+  --fa-chart-cross: #d1d4dc; --fa-rsi-band: #f2eef9; --fa-mark-text: #ffffff; --fa-chart-veil: rgba(255, 255, 255, 0.6);
 }
 body.fa { background: var(--fa-bar); color: var(--fa-text); --shadow: none; --sheen: none; }
 body.fa .topbar { background: var(--fa-nav); backdrop-filter: none; padding-top: 6px; padding-bottom: 6px; }
@@ -1427,7 +1435,7 @@ body.fa .notice { margin: 6px var(--gutter) 0; }
 .fa-legend b, .fa-legend .lg-time { color: var(--fa-chart-text); }
 .fa-chart-wrap { flex: 1; }
 .fa-chart-main { height: calc(340px + var(--subs-h, 0px)); }
-.fa-chart .loading { background: rgba(255, 255, 255, 0.6); color: var(--fa-chart-text); }
+.fa-chart .loading { background: var(--fa-chart-veil); color: var(--fa-chart-text); }
 
 .fa-bottom {
   display: flex; align-items: center; gap: 8px; padding: 2px 8px;
