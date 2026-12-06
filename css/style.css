@@ -2,26 +2,27 @@
 :root {
   /* Giao diện 2026: nền tối nhiều lớp (nền sâu → thẻ sáng dần), viền mờ, kính mờ, bo góc lớn.
      --bg-panel, --grid, --accent giữ dạng hex 6 ký tự (chart.js/backtest-chart.js đọc). */
-  --bg: #06080d;
-  --bg-panel: #10151f;
-  --bg-elev: #161c28;          /* lớp nổi hơn thẻ: ô nhập, menu, ô con trong thẻ */
-  --bg-hover: #1a2130;
-  --bg-active: #1f2a40;
-  --border: rgba(148, 163, 184, 0.13);
-  --border-strong: rgba(148, 163, 184, 0.24);
-  --grid: #1a202b;
+  /* Nền đen tuyền, thẻ xanh than rất tối (kiểu bảng giá CTCK): chiều sâu nhờ chênh lệch đen – xanh than. */
+  --bg: #000000;
+  --bg-panel: #0a131c;
+  --bg-elev: #101b28;          /* lớp nổi hơn thẻ: ô nhập, menu, ô con trong thẻ */
+  --bg-hover: #131f2f;
+  --bg-active: #1a2b42;
+  --border: rgba(120, 150, 190, 0.14);
+  --border-strong: rgba(120, 150, 190, 0.26);
+  --grid: #131f2f;
   --text: #e9edf4;
   --text-dim: #8b95a8;
   --accent: #4f8cff;
   --accent-2: #8b6cff;         /* điểm cuối dải màu nút chính */
   --accent-soft: rgba(79, 140, 255, 0.14);
   --ring: 0 0 0 3px rgba(79, 140, 255, 0.28);
-  --glass: rgba(13, 17, 25, 0.72);
+  --glass: rgba(0, 0, 0, 0.72);
   --glass-border: rgba(255, 255, 255, 0.07);
-  --sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0) 45%);
-  --shadow: 0 1px 1px rgba(0, 0, 0, 0.25), 0 10px 30px -12px rgba(0, 0, 0, 0.55);
-  --glow-a: rgba(79, 140, 255, 0.16);
-  --glow-b: rgba(139, 108, 255, 0.13);
+  --sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0) 40%);
+  --shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 12px 32px -14px rgba(0, 0, 0, 0.9);
+  --glow-a: rgba(79, 140, 255, 0.07);
+  --glow-b: rgba(139, 108, 255, 0.05);
   --font: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 
@@ -331,6 +332,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .panel h2 { font-size: 17px; font-weight: 700; }
 /* Tiêu đề cột bảng: chữ đậm vừa, màu mờ — tách khỏi dữ liệu. */
 body:not(.pbpage):not(.fa):not(.tppage):not(.hmpage) .panel thead th { font-weight: 600; letter-spacing: 0.01em; color: var(--text-dim); }
+/* Hàng chẵn tối hơn (đan xen đen – xanh than như bảng giá CTCK). */
+body:not(.pbpage):not(.fa):not(.tppage):not(.hmpage) .panel tbody tr:nth-child(even) { background: rgba(0, 0, 0, 0.28); }
 body:not(.pbpage):not(.fa):not(.tppage):not(.hmpage) .panel tbody tr:hover { background: rgba(255, 255, 255, 0.025); }
 
 /* ---------- Biểu đồ ---------- */
@@ -391,7 +394,7 @@ body:not(.pbpage):not(.fa):not(.tppage):not(.hmpage) .panel tbody tr:hover { bac
 .chart-main { height: calc(300px + var(--subs-h, 0px)); }
 .loading {
   position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
-  background: rgba(13, 17, 25, 0.55); color: var(--text-dim); font-size: 13px;
+  background: rgba(0, 0, 0, 0.55); color: var(--text-dim); font-size: 13px;
   -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
 }
 /* Vòng xoay khi đang tải (chung cho mọi khung .loading). */
