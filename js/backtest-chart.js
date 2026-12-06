@@ -6,13 +6,17 @@ window.VST = window.VST || {};
   const LWC = window.LightweightCharts;
   const VN_OFFSET = 7 * 3600; // hiển thị theo giờ Việt Nam
 
-  const css = getComputedStyle(document.documentElement);
-  const color = function (name) { return css.getPropertyValue(name).trim(); };
-  const C = {
-    bg: color('--bg-panel'), text: color('--text-dim'), grid: color('--grid'),
-    up: color('--up'), down: color('--down'),
-    btStrategy: color('--bt-strategy'), btHold: color('--bt-hold'), btIndex: color('--bt-index'),
-  };
+  // Màu đọc từ biến CSS; đọc lại khi đổi giao diện sáng/tối (VST.theme.onChange).
+  function readColors() {
+    const css = getComputedStyle(document.documentElement);
+    const color = function (name) { return css.getPropertyValue(name).trim(); };
+    return {
+      bg: color('--bg-panel'), text: color('--text-dim'), grid: color('--grid'),
+      up: color('--up'), down: color('--down'),
+      btStrategy: color('--bt-strategy'), btHold: color('--bt-hold'), btIndex: color('--bt-index'),
+    };
+  }
+  let C = readColors();
 
   function baseOptions(extra) {
     return Object.assign({
@@ -44,10 +48,26 @@ window.VST = window.VST || {};
       this.eqIndex = line(C.btIndex, 1);
       this.eqHold = line(C.btHold, 1);
       this.eqStrategy = line(C.btStrategy, 2);
+      this.data = null;
+      if (VST.theme) VST.theme.onChange(() => this.applyTheme());
+    }
+
+    applyTheme() {
+      C = readColors();
+      const o = baseOptions();
+      [this.main, this.eqChart].forEach((ch) => ch.applyOptions({ layout: o.layout, grid: o.grid, rightPriceScale: o.rightPriceScale, timeScale: o.timeScale }));
+      this.candles.applyOptions({
+        upColor: C.up, downColor: C.down, borderUpColor: C.up, borderDownColor: C.down, wickUpColor: C.up, wickDownColor: C.down,
+      });
+      this.eqIndex.applyOptions({ color: C.btIndex });
+      this.eqHold.applyOptions({ color: C.btHold });
+      this.eqStrategy.applyOptions({ color: C.btStrategy });
+      if (this.data) this.setData(this.data); // mũi tên mua/bán lấy màu mới
     }
 
     // data: { bars, trades, strategy, hold, index } — bars và các đường vốn chỉ trong khoảng backtest.
     setData(data) {
+      this.data = data;
       const t = (x) => x + VN_OFFSET;
       this.candles.setData(data.bars.map((b) => ({ time: t(b.time), open: b.open, high: b.high, low: b.low, close: b.close })));
       const markers = [];

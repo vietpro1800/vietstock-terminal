@@ -23,6 +23,11 @@
   --shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 12px 32px -14px rgba(0, 0, 0, 0.9);
   --glow-a: rgba(79, 140, 255, 0.07);
   --glow-b: rgba(139, 108, 255, 0.05);
+  --tint: rgba(255, 255, 255, 0.04);        /* phủ nhẹ khi rê chuột / nền nút trong suốt */
+  --row-alt: rgba(0, 0, 0, 0.28);           /* hàng chẵn của bảng trong thẻ */
+  --row-hover: rgba(255, 255, 255, 0.025);
+  --overlay: rgba(0, 0, 0, 0.55);           /* lớp phủ "Đang tải", hộp tìm nhanh */
+  --pop-shadow: 0 6px 20px rgba(0, 0, 0, 0.45); /* bóng của chú thích nổi, menu */
   --font: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 
@@ -335,8 +340,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* Tiêu đề cột bảng: chữ đậm vừa, màu mờ — tách khỏi dữ liệu. */
 body:not(.pbpage):not(.fa):not(.tppage):not(.hmpage) .panel thead th { font-weight: 600; letter-spacing: 0.01em; color: var(--text-dim); }
 /* Hàng chẵn tối hơn (đan xen đen – xanh than như bảng giá CTCK). */
-body:not(.pbpage):not(.fa):not(.tppage):not(.hmpage) .panel tbody tr:nth-child(even) { background: rgba(0, 0, 0, 0.28); }
-body:not(.pbpage):not(.fa):not(.tppage):not(.hmpage) .panel tbody tr:hover { background: rgba(255, 255, 255, 0.025); }
+body:not(.pbpage):not(.fa):not(.tppage):not(.hmpage) .panel tbody tr:nth-child(even) { background: var(--row-alt); }
+body:not(.pbpage):not(.fa):not(.tppage):not(.hmpage) .panel tbody tr:hover { background: var(--row-hover); }
 
 /* ---------- Biểu đồ ---------- */
 .seg { display: flex; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 3px; }
@@ -396,7 +401,7 @@ body:not(.pbpage):not(.fa):not(.tppage):not(.hmpage) .panel tbody tr:hover { bac
 .chart-main { height: calc(300px + var(--subs-h, 0px)); }
 .loading {
   position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
-  background: rgba(0, 0, 0, 0.55); color: var(--text-dim); font-size: 13px;
+  background: var(--overlay); color: var(--text-dim); font-size: 13px;
   -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
 }
 /* Vòng xoay khi đang tải (chung cho mọi khung .loading). */
@@ -562,7 +567,7 @@ html.auth-checking::after {
 .ub-link, .ub-btn {
   display: inline-flex; align-items: center; min-height: 34px; padding: 0 12px;
   border: 1px solid var(--border); border-radius: 999px;
-  background: rgba(255, 255, 255, 0.02); color: var(--text); font-size: 13px; text-decoration: none; cursor: pointer; white-space: nowrap;
+  background: var(--tint); color: var(--text); font-size: 13px; text-decoration: none; cursor: pointer; white-space: nowrap;
 }
 .ub-link:hover, .ub-btn:hover { background: var(--bg-hover); }
 
@@ -887,7 +892,7 @@ select.input { appearance: none; padding-right: 32px;
 .rrg-tip {
   position: absolute; z-index: 5; max-width: 260px; pointer-events: none;
   padding: 8px 10px; border-radius: var(--radius); font-size: 12px; line-height: 1.5;
-  background: var(--bg-elev); border: 1px solid var(--border); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+  background: var(--bg-elev); border: 1px solid var(--border); box-shadow: var(--pop-shadow);
 }
 .rrg-tip[hidden] { display: none; }
 .rrg-tools { position: absolute; top: 2px; right: 10px; display: flex; align-items: center; gap: 4px; }
@@ -1522,7 +1527,7 @@ body.shell {
   color: var(--text-dim); text-decoration: none; font-size: 14px; white-space: nowrap;
   border-radius: 999px; transition: background 0.15s, color 0.15s;
 }
-.shell-tab:hover { color: var(--text); background: rgba(255, 255, 255, 0.04); }
+.shell-tab:hover { color: var(--text); background: var(--tint); }
 .shell-tab[aria-current="page"] { color: var(--text); background: var(--accent-soft); font-weight: 600; }
 .shell-frames { position: relative; flex: 1; min-height: 0; }
 /* Thanh "Đã có phiên bản mới" dưới thanh trên cùng. */
@@ -1887,6 +1892,20 @@ span.sg-sell { color: var(--down); border: 1px solid var(--down); }
 }
 .shell-fx-btn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
 .shell-fx-btn svg rect { fill: currentColor; fill-opacity: 0.25; }
+.shell-theme-btn svg rect { fill: none; }
+.shell-theme-btn { color: var(--text-dim); }
+.ub-signout svg { display: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* Điện thoại: thanh khung gói trong 1 hàng — nút Đăng xuất chỉ còn biểu tượng, trạng thái chỉ còn chấm màu. */
+@media (max-width: 519px) {
+  .shell-bar { gap: 0 8px; }
+  .shell-user .ub-signout { width: 40px; min-height: 40px; padding: 0; justify-content: center; }
+  .shell-user .ub-signout svg { display: block; }
+  .shell-user .ub-signout span { display: none; }
+  .shell-status span:last-child { display: none; }
+  .shell-status { padding: 0 4px; }
+}
+.shell-theme-btn svg { width: 20px; height: 20px; stroke-width: 1.7; }
+.shell-theme-btn:hover { color: var(--text); }
 .shell-fx-btn[aria-pressed="true"] { color: var(--fx-leg); border-color: var(--fx-body); }
 .shell-fx-btn:disabled { opacity: 0.5; cursor: default; }
 @media (min-width: 900px) {
@@ -2514,7 +2533,7 @@ html.pr-report-open, html.pr-report-open body { overflow: hidden; }
 }
 .skeleton::after {
   content: ''; position: absolute; inset: 0; transform: translateX(-100%);
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.05), transparent);
+  background: linear-gradient(90deg, transparent, var(--tint), transparent);
   animation: shimmer 1.4s infinite;
 }
 @keyframes shimmer { to { transform: translateX(100%); } }
@@ -2527,12 +2546,78 @@ tbody tr { transition: background-color 0.12s; }
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
 }
 
+/* ---------- Giao diện sáng (js/theme.js đặt html[data-theme="light"]) ---------- */
+/* Nền xám rất nhạt, thẻ trắng, viền xanh than mờ, bóng mềm. Màu giá đậm hơn để đọc rõ trên nền trắng.
+   Trang có bảng màu riêng đặt <html data-theme-fixed> nên luôn tối. --bg-panel, --grid, --accent vẫn là hex 6 ký tự. */
+html[data-theme="light"] {
+  --bg: #f3f5f9;
+  --bg-panel: #ffffff;
+  --bg-elev: #f5f7fb;
+  --bg-hover: #edf1f7;
+  --bg-active: #dfe8f7;
+  --border: rgba(16, 32, 64, 0.10);
+  --border-strong: rgba(16, 32, 64, 0.20);
+  --grid: #e9edf3;
+  --text: #0f172a;
+  --text-dim: #5a6477;
+  --accent: #2563eb;
+  --accent-2: #7c3aed;
+  --accent-soft: rgba(37, 99, 235, 0.10);
+  --ring: 0 0 0 3px rgba(37, 99, 235, 0.25);
+  --glass: rgba(255, 255, 255, 0.78);
+  --glass-border: rgba(16, 32, 64, 0.08);
+  --sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0) 40%);
+  --shadow: 0 1px 2px rgba(16, 32, 64, 0.05), 0 10px 28px -16px rgba(16, 32, 64, 0.22);
+  --glow-a: rgba(37, 99, 235, 0.08);
+  --glow-b: rgba(124, 58, 237, 0.06);
+  --tint: rgba(16, 32, 64, 0.04);
+  --row-alt: rgba(16, 32, 64, 0.025);
+  --row-hover: rgba(37, 99, 235, 0.05);
+  --overlay: rgba(243, 245, 249, 0.72);
+  --pop-shadow: 0 10px 30px rgba(16, 32, 64, 0.16);
+
+  --up: #16a34a;
+  --down: #dc2626;
+  --ref: #ca8a04;
+  --up-soft: rgba(22, 163, 74, 0.12);
+  --down-soft: rgba(220, 38, 38, 0.10);
+  --pb-flash: rgba(16, 32, 64, 0.10);
+  --fx-joint: #0e7490;
+  --fx-leg: #0891b2;
+
+  --ma20: #d97706;
+  --ma50: #0284c7;
+  --ma200: #c026d3;
+  --bb: #64748b;
+  --rsi: #7c3aed;
+  --macd: #0284c7;
+  --signal: #ea580c;
+  --q-leading: #16a34a;
+  --q-weakening: #ca8a04;
+  --q-lagging: #dc2626;
+  --q-improving: #2563eb;
+  --bt-strategy: #2563eb;
+  --bt-hold: #d97706;
+  --bt-index: #64748b;
+
+  --err-bg: #fef2f2;
+  --err-border: #fecaca;
+  --err-text: #991b1b;
+  --ok-bg: #f0fdf4;
+  --ok-border: #bbf7d0;
+  --ok-text: #166534;
+  --info-bg: #eff6ff;
+  --info-border: #bfdbfe;
+  --info-text: #1e40af;
+  color-scheme: light;
+}
+
 /* ---------- Ô tìm nhanh của khung (index.html, js/shell.js + js/palette.js) ---------- */
 /* Nút trên thanh khung: điện thoại chỉ hiện biểu tượng; từ 900px hiện chữ + phím tắt. */
 .shell-search {
   order: 1; flex: none; display: inline-flex; align-items: center; gap: 8px;
   min-width: 40px; min-height: 40px; margin-left: auto; padding: 0 10px;
-  background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border); border-radius: 999px;
+  background: var(--tint); border: 1px solid var(--border); border-radius: 999px;
   color: var(--text-dim); font: inherit; font-size: 13px; cursor: pointer;
   transition: border-color 0.15s, color 0.15s;
 }
@@ -2560,7 +2645,7 @@ kbd {
 .palette {
   position: fixed; inset: 0; z-index: 50; display: flex; justify-content: center; align-items: flex-start;
   padding: max(10px, env(safe-area-inset-top)) 10px 10px;
-  background: rgba(0, 0, 0, 0.55);
+  background: var(--overlay);
   -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
   animation: palette-in 0.14s var(--ease);
 }
@@ -2569,7 +2654,7 @@ kbd {
 .palette-box {
   width: 100%; max-width: 560px; max-height: calc(100dvh - 20px); display: flex; flex-direction: column; overflow: hidden;
   background: var(--sheen), var(--bg-panel); border: 1px solid var(--border-strong); border-radius: var(--radius);
-  box-shadow: var(--shadow), 0 24px 60px rgba(0, 0, 0, 0.6);
+  box-shadow: var(--shadow), var(--pop-shadow);
 }
 .palette-field { display: flex; align-items: center; gap: 10px; padding: 0 14px; border-bottom: 1px solid var(--border); color: var(--text-dim); }
 .palette-field input {

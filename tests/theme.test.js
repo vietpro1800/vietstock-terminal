@@ -1,0 +1,72 @@
+// Kiểm thử js/theme.js (giao diện sáng / tối) với DOM giả: node tests/theme.test.js
+const path = require('path');
+const FILE = path.join(__dirname, '..', 'js', 'theme.js');
+
+let pass = 0, fail = 0;
+function test(name, fn) {
+  try { fn(); pass++; console.log('✓ ' + name); } catch (e) { fail++; console.error('✗ ' + name + '\n  ' + e.message); }
+}
+function eq(a, b, msg) { if (a !== b) throw new Error((msg ? msg + ': ' : '') + 'mong đợi ' + b + ', nhận ' + a); }
+
+// Nạp lại theme.js trong môi trường giả: stored = giá trị localStorage, osLight = hệ điều hành đang sáng, fixed = data-theme-fixed.
+function load(stored, osLight, fixed) {
+  const attrs = {};
+  const store = stored == null ? {} : { 'vst.theme': stored };
+  const handlers = {};
+  globalThis.window = globalThis;
+  globalThis.VST = undefined;
+  globalThis.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } };
+  globalThis.matchMedia = () => ({ matches: !!osLight, addEventListener() {} });
+  globalThis.addEventListener = (type, fn) => { handlers[type] = fn; };
+  globalThis.document = {
+    documentElement: { hasAttribute: (k) => k === 'data-theme-fixed' && !!fixed, setAttribute: (k, v) => { attrs[k] = v; } },
+    querySelector: () => null,
+    addEventListener() {},
+  };
+  delete require.cache[FILE];
+  require(FILE);
+  return { theme: globalThis.VST.theme, attrs: attrs, store: store, fire: (type, ev) => handlers[type](ev) };
+}
+
+test('mặc định tối; giá trị lạ cũng là tối', function () {
+  eq(load(null).attrs['data-theme'], 'dark');
+  eq(load('blue').theme.mode(), 'dark');
+});
+
+test('set: đổi thuộc tính, lưu lựa chọn, gọi onChange khi màu thực tế đổi', function () {
+  const e = load('dark', false);
+  const got = [];
+  e.theme.onChange((r) => got.push(r));
+  e.theme.set('light');
+  eq(e.attrs['data-theme'], 'light');
+  eq(e.store['vst.theme'], 'light');
+  e.theme.set('system'); // hệ điều hành tối → về tối
+  e.theme.set('dark');   // không đổi màu thực tế → không gọi
+  eq(got.join(','), 'light,dark');
+  e.theme.set('nonsense');
+  eq(e.store['vst.theme'], 'dark');
+});
+
+test('system theo hệ điều hành; next xoay vòng Tối → Sáng → Hệ thống', function () {
+  const e = load('system', true);
+  eq(e.theme.resolved(), 'light');
+  eq(e.theme.next(), 'dark');
+  eq(load('dark').theme.next(), 'light');
+  eq(load('light').theme.next(), 'system');
+});
+
+test('trang data-theme-fixed luôn tối', function () {
+  const e = load('light', true, true);
+  eq(e.attrs['data-theme'], 'dark');
+  eq(e.theme.fixed, true);
+});
+
+test('khung đổi giao diện → trang con nhận sự kiện storage và đổi theo', function () {
+  const e = load('dark');
+  e.store['vst.theme'] = 'light';
+  e.fire('storage', { key: 'vst.theme' });
+  eq(e.attrs['data-theme'], 'light');
+});
+
+console.log('\n' + pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
+if (fail) process.exit(1);

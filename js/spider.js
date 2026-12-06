@@ -54,6 +54,18 @@ VST.Spider = (function () {
       this._frame = this._frame.bind(this);
       this._resize = this._resize.bind(this);
       this._onVisibility = this._onVisibility.bind(this);
+      this._readColors();
+      if (window.VST.theme) window.VST.theme.onChange(() => this._readColors());
+      if (window.ResizeObserver) new ResizeObserver(this._resize).observe(this.stage);
+      window.addEventListener('resize', this._resize);
+      window.addEventListener('orientationchange', this._resize);
+      document.addEventListener('visibilitychange', this._onVisibility);
+      this.watch(document);
+      this._resize();
+    }
+
+    // Màu đọc từ biến CSS; đọc lại khi đổi giao diện sáng/tối.
+    _readColors() {
       const css = getComputedStyle(document.documentElement);
       const v = (name, fb) => css.getPropertyValue(name).trim() || fb;
       this.colors = {
@@ -61,12 +73,6 @@ VST.Spider = (function () {
         leg: v('--fx-leg', 'cyan'), joint: v('--fx-joint', 'white'), foot: v('--fx-foot', 'magenta'),
         body: v('--fx-body', 'blue'), bodyFill: v('--bg', 'black'),
       };
-      if (window.ResizeObserver) new ResizeObserver(this._resize).observe(this.stage);
-      window.addEventListener('resize', this._resize);
-      window.addEventListener('orientationchange', this._resize);
-      document.addEventListener('visibilitychange', this._onVisibility);
-      this.watch(document);
-      this._resize();
     }
 
     // Bật/tắt (tắt thì xóa nhện, dừng mọi thứ). Bật mà máy đang giảm chuyển động thì vẫn tắt.

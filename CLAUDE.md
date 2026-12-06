@@ -12,9 +12,17 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   **Giao diện 2026** (dark mode nhiều lớp + kính mờ, chuẩn bị bento grid): nền `--bg` đen tuyền `#000` (kiểu bảng giá CTCK) có 2 vầng sáng rất mờ (`--glow-a/b`) trên `body`,
   thẻ `.panel` = `--sheen` + `--bg-panel` + viền mờ `--border` + bóng `--shadow`; ô con trong thẻ (ô số liệu, thẻ chiến lược…) dùng `--bg-elev`
   và `--radius-sm`; bảng trong thẻ có hàng chẵn tối hơn (đen – xanh than đan xen); thanh trên (`.topbar`, `.shell-bar`) kính mờ `--glass` + `backdrop-filter`; nút chính dải màu `--accent` → `--accent-2`;
-  tiêu điểm `--ring`; tab khung dạng viên thuốc; `.loading` có vòng xoay, `.skeleton` cho khung giữ chỗ nhấp nháy; phông `--font`
+  tiêu điểm `--ring`; tab khung dạng viên thuốc; phủ nhẹ/hàng bảng/lớp phủ/bóng nổi dùng `--tint`, `--row-alt`, `--row-hover`, `--overlay`, `--pop-shadow`
+  (không viết `rgba(255,255,255,…)`/`rgba(0,0,0,…)` trong quy tắc chung); `.loading` có vòng xoay, `.skeleton` cho khung giữ chỗ nhấp nháy; phông `--font`
   (Be Vietnam Pro qua Google Fonts, nạp ở mọi trang). Trang có bảng màu riêng (`body.pbpage`, `.fa`, `.hmpage`, `.tppage`) đặt
   `--shadow: none; --sheen: none` để giữ kiểu cũ. `--bg-panel`, `--grid`, `--accent` phải là hex 6 ký tự (JS biểu đồ đọc).
+  **Giao diện sáng**: `js/theme.js` nạp trong `<head>` mọi trang (ngay sau `<meta name="theme-color">`), đặt `<html data-theme="dark|light">`
+  theo `localStorage` `vst.theme` = `dark` (mặc định) | `light` | `system`; CSS đổi biến ở khối `html[data-theme="light"]` (màu giá đậm hơn).
+  Nút `#shell-theme-btn` trên thanh khung xoay vòng Tối → Sáng → Theo hệ thống; trang con đổi theo qua sự kiện `storage`.
+  Trang có bảng màu riêng đặt `<html data-theme-fixed>` (luôn tối): `dashboard`, `priceboard`, `heatmap`, `temple`, `login`, `reset-password`;
+  khi đang mở các trang này thanh khung cũng tối (`VST.theme.lock`). Biểu đồ canvas đọc biến màu lúc tạo → đăng ký
+  `VST.theme.onChange(fn)` để đọc lại (đã làm ở `backtest-chart.js`, `spider.js`). Trang mới dùng bảng màu chung thì tự có giao diện sáng.
+  Kiểm thử: `node tests/theme.test.js`.
 - **Ưu tiên điện thoại (mobile-first)**: CSS viết cho màn hình hẹp trước, mở rộng bằng
   `@media (min-width: ...)`. Không để trang bị cuộn ngang; vùng bấm tối thiểu ~40px.
   Đồ thị kỹ thuật (tên trên thanh điều hướng; file `dashboard.html`, `<html class="fa-theme">`, `<body class="dash fa">`) theo kiểu FireAnt (màu `--fa-*`): tab mã vừa xem,
