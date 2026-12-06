@@ -231,7 +231,8 @@
   --hz-up: #22d3a6;
   --hz-down: #ff4d6a;
   --hz-violet: #8b7bff;
-  --hz-veil: rgba(0, 0, 0, 0.35);   /* nền mờ sau chữ tiêu đề trên điện thoại */
+  --hz-veil: rgba(0, 0, 0, 0.35);
+  --hz-glass: rgba(255, 255, 255, 0.025); /* thẻ đăng nhập trong hơn để thấy chân trời phía sau */   /* nền mờ sau chữ tiêu đề trên điện thoại */
   --gold-light: #f6e3b0;
   --gold: #d4af37;
   --gold-dark: #b8893a;
@@ -748,7 +749,10 @@ html.auth-checking::after {
   color: var(--lux-text); text-shadow: 0 4px 40px var(--hz-veil); text-wrap: balance;
 }
 .hero-sub { margin: 14px auto 0; max-width: 620px; font-size: clamp(14px, 3.8vw, 19px); line-height: 1.5; color: var(--lux-text-dim); }
-.auth-hero .auth-card { max-width: 380px; margin-top: 132px; }
+.auth-hero .auth-card {
+  max-width: 380px; margin-top: 132px; background: var(--hz-glass);
+  -webkit-backdrop-filter: blur(7px) saturate(140%); backdrop-filter: blur(7px) saturate(140%);
+}
 @media (min-width: 1000px) {
   .auth-hero {
     display: grid; grid-template-columns: minmax(0, 620px) 380px; align-items: center; justify-content: center;
