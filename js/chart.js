@@ -266,7 +266,12 @@ window.VST = window.VST || {};
         },
         priceMark: {
           high: { color: C.dim }, low: { color: C.dim },
-          last: { compareRule: 'previous_close', upColor: C.up, downColor: C.down, noChangeColor: C.ref },
+          // Đường giá cuối chấm chấm cùng màu nến + nhãn trên trục, như TradingView.
+          last: {
+            compareRule: 'previous_close', upColor: C.up, downColor: C.down, noChangeColor: C.ref,
+            line: { show: true, style: 'dashed', dashedValue: [2, 2], size: 1 },
+            text: { show: true, size: 11, paddingLeft: 4, paddingRight: 4, paddingTop: 3, paddingBottom: 3, borderRadius: 2 },
+          },
         },
         tooltip: { showRule: 'none' }, // dùng dòng thông tin tiếng Việt phía trên biểu đồ
       },
@@ -484,9 +489,10 @@ window.VST = window.VST || {};
       const fp = (v) => fmtPrice(v, this.decimals);
       el.innerHTML =
         '<span class="lg-time">' + fmtTime(b.timestamp / 1000, this.tf) + '</span>' +
-        '<span>M <b>' + fp(b.open) + '</b></span>' +
-        '<span>C <b>' + fp(b.high) + '</b></span>' +
-        '<span>T <b>' + fp(b.low) + '</b></span>' +
+        // Như TradingView: giá M/C/T/Đ cùng màu với thay đổi so với phiên trước.
+        '<span>M <b class="' + cls + '">' + fp(b.open) + '</b></span>' +
+        '<span>C <b class="' + cls + '">' + fp(b.high) + '</b></span>' +
+        '<span>T <b class="' + cls + '">' + fp(b.low) + '</b></span>' +
         '<span>Đ <b class="' + cls + '">' + fp(b.close) + '</b></span>' +
         '<span class="' + cls + '">' + (chg > 0 ? '+' : '') + fp(chg) + ' (' + (chg > 0 ? '+' : '') + VST.fmtPct(pct) + '%)</span>' +
         '<span>KL <b>' + fmtVolume(b.volume || 0) + '</b></span>';

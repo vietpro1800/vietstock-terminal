@@ -20,16 +20,21 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   **Giao diện sáng**: `js/theme.js` nạp trong `<head>` mọi trang (ngay sau `<meta name="theme-color">`), đặt `<html data-theme="dark|light">`
   theo `localStorage` `vst.theme` = `dark` (mặc định) | `light` | `system`; CSS đổi biến ở khối `html[data-theme="light"]` (màu giá đậm hơn).
   Nút `#shell-theme-btn` trên thanh khung xoay vòng Tối → Sáng → Theo hệ thống; trang con đổi theo qua sự kiện `storage`.
-  Trang có bảng màu riêng đặt `<html data-theme-fixed>` (luôn tối): `dashboard`, `priceboard`, `heatmap`, `temple`, `login`, `reset-password`;
+  Trang có bảng màu riêng đặt `<html data-theme-fixed>` (luôn tối; Đồ thị kỹ thuật nền trắng = `data-theme-fixed="light"`): `dashboard`, `priceboard`, `heatmap`, `temple`, `login`, `reset-password`;
   khi đang mở các trang này thanh khung cũng tối (`VST.theme.lock`). Biểu đồ canvas đọc biến màu lúc tạo → đăng ký
   `VST.theme.onChange(fn)` để đọc lại (đã làm ở `backtest-chart.js`, `spider.js`). Trang mới dùng bảng màu chung thì tự có giao diện sáng.
   Kiểm thử: `node tests/theme.test.js`.
 - **Ưu tiên điện thoại (mobile-first)**: CSS viết cho màn hình hẹp trước, mở rộng bằng
   `@media (min-width: ...)`. Không để trang bị cuộn ngang; vùng bấm tối thiểu ~40px.
-  Đồ thị kỹ thuật (tên trên thanh điều hướng; file `dashboard.html`, `<html class="fa-theme">`, `<body class="dash fa">`) bố cục kiểu FireAnt (màu `--fa-*` theo hệ đen tuyền – xanh than chung): tab mã vừa xem,
-  công cụ vẽ dọc, biểu đồ nền tối (nút `#chart-bg-btn` "Nền trắng" lưu `localStorage` `vst.chart.bg` = `light`, `js/theme.js` đặt `html.chart-light`
-  trước khi vẽ → màu FireAnt cũ; đổi thì tải lại trang giữ mã đang xem), nút 5 năm … 1 ngày. Từ 768px chia 2 cột — biểu đồ 3/4 trái, sổ lệnh + thảo luận/bảng giá
-  1/4 phải (tab Thảo luận / Tin tức / Bảng giá); nếu cao ≥ 560px thì gói trong 1 màn hình (không cuộn trang), các khung danh sách tự co giãn và cuộn bên trong.
+  Đồ thị kỹ thuật (tên trên thanh điều hướng; file `dashboard.html`, `<html class="fa-theme">`, `<body class="dash fa">`) bố cục kiểu TradingView: tab mã vừa xem,
+  thanh công cụ, công cụ vẽ dọc, biểu đồ nến xanh `#089981` / đỏ `#f23645`, đường giá cuối chấm chấm, dòng M/C/T/Đ tô màu theo thay đổi;
+  dưới cùng nút khoảng thời gian tăng dần 1 ngày … Từ đầu năm … 5 năm + đồng hồ. Cột phải: dải biểu tượng `#side-tabs` (`.fa-rail`, sát mép phải từ 768px,
+  hàng tab trên điện thoại) chọn khung `watch` (Danh mục theo dõi `board.js`: Mã/Giá/+/-/% + chi tiết mã/sổ lệnh `orderbook.js`: giá lớn,
+  KL phiên so với KL TB 20 phiên), `chat`, `news`; các khung cách nhau khe `--fa-gap`, nền khung `--fa-panel`.
+  Màu `--fa-*` theo hệ đen tuyền – xanh than chung; nút `#chart-bg-btn` "Nền trắng" lưu `localStorage` `vst.chart.bg` = `light` → `js/theme.js` đặt
+  `html.chart-light` + `data-theme-fixed="light"` trước khi vẽ → **cả trang sáng màu TradingView** (khối `html.fa-theme.chart-light`: trắng, viền `#e0e3eb`,
+  chữ `#131722`, nhấn `#2962ff`), thanh khung cũng sáng (`VST.theme.lock('light')`); đổi thì tải lại trang giữ mã đang xem.
+  Từ 768px chia 2 cột — biểu đồ 3/4 trái, cột phải 1/4; nếu cao ≥ 560px thì gói trong 1 màn hình (không cuộn trang), các khung danh sách tự co giãn và cuộn bên trong.
   `chart.html` chỉ còn chuyển hướng về `index.html` (link cũ).
 - **Khung ứng dụng (`index.html` + `js/shell.js`)**: thanh trên cùng cố định, mỗi trang chức năng chạy trong iframe riêng
   (giữ nguyên khi chuyển trang, không tải lại). Trang chức năng đặt `data-page="<id>"` trên `<html>`; mở thẳng sẽ tự chuyển
@@ -91,13 +96,13 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     chỉ báo trên trục; `setVisibleDays(n)` thu/phóng theo số ngày; chỉ báo `vp` = volume profile. Trang có thể đặt màu
     vùng biểu đồ riêng qua biến `--chart-*` trên `<html>` (chart.js đọc khi nạp).
     `js/backtest-chart.js` — biểu đồ trang backtest (Lightweight Charts), nạp sau `chart.js`.
-  - `js/board.js` — bảng giá nhỏ trong tab của dashboard.
+  - `js/board.js` — danh mục theo dõi ở cột phải dashboard (Mã, Giá, +/-, %).
   - `js/priceboard.js` — bảng giá kiểu SSI iBoard (`VST.PriceTable`: Trần/Sàn/TC, 3 bước giá mua/bán, khớp lệnh,
     tổng KL, cao/thấp; trần/sàn tính bằng hàm thuần `VST.priceboard.priceLimits`). `js/priceboard-page.js` — logic trang
     `priceboard.html` (thẻ chỉ số trong ngày, nhóm Danh mục của tôi/VN30/HNX30/ngành). Rổ chỉ số và nhóm ngành rút gọn ở `VST.config.priceboard`
     (không dùng `VST.universe` vì bảng giá làm mới realtime, nhóm ngành phải gọn).
     Realtime nhiều mã qua `VST.SsiBoardFeed` trong `data.js`. Kiểm thử: `node tests/priceboard.test.js` (phải đạt hết nếu sửa `priceboard.js`).
-  - `js/orderbook.js` — khung sổ lệnh/khớp lệnh (chỉ hiển thị; dữ liệu từ `VST.SsiRealtimeFeed` trong `data.js`).
+  - `js/orderbook.js` — khung chi tiết mã + sổ lệnh/khớp lệnh (chỉ hiển thị; dữ liệu từ `VST.SsiRealtimeFeed` trong `data.js`; KL TB 20 phiên từ nến ngày `setFallback`).
   - `js/chat.js` — thảo luận theo mã (bảng `stock_comments` trong Supabase, realtime).
   - `js/news.js` — tab Tin tức: `VST.news.matcher` (hàm thuần lọc tin theo mã, ranh giới từ Unicode, mã dễ nhầm như
     HCM/CEO cần ngữ cảnh) + khung `VST.StockNews`. Dữ liệu: `VST.NewsSource` trong `data.js`. Từ khóa tin cho tài sản

@@ -9,9 +9,11 @@ function test(name, fn) {
 function eq(a, b, msg) { if (a !== b) throw new Error((msg ? msg + ': ' : '') + 'mong đợi ' + b + ', nhận ' + a); }
 
 // Nạp lại theme.js trong môi trường giả: stored = giá trị localStorage, osLight = hệ điều hành đang sáng, fixed = data-theme-fixed.
-function load(stored, osLight, fixed) {
+function load(stored, osLight, fixed, extra) {
   const attrs = {};
-  const store = stored == null ? {} : { 'vst.theme': stored };
+  const store = Object.assign(stored == null ? {} : { 'vst.theme': stored }, extra && extra.store);
+  const classes = new Set(extra && extra.classes);
+  if (fixed) attrs['data-theme-fixed'] = '';
   const handlers = {};
   globalThis.window = globalThis;
   globalThis.VST = undefined;
@@ -19,13 +21,16 @@ function load(stored, osLight, fixed) {
   globalThis.matchMedia = () => ({ matches: !!osLight, addEventListener() {} });
   globalThis.addEventListener = (type, fn) => { handlers[type] = fn; };
   globalThis.document = {
-    documentElement: { hasAttribute: (k) => k === 'data-theme-fixed' && !!fixed, setAttribute: (k, v) => { attrs[k] = v; } },
+    documentElement: {
+      hasAttribute: (k) => k in attrs, getAttribute: (k) => (k in attrs ? attrs[k] : null), setAttribute: (k, v) => { attrs[k] = v; },
+      classList: { add: (c) => classes.add(c), contains: (c) => classes.has(c) },
+    },
     querySelector: () => null,
     addEventListener() {},
   };
   delete require.cache[FILE];
   require(FILE);
-  return { theme: globalThis.VST.theme, attrs: attrs, store: store, fire: (type, ev) => handlers[type](ev) };
+  return { theme: globalThis.VST.theme, attrs: attrs, store: store, classes: classes, fire: (type, ev) => handlers[type](ev) };
 }
 
 test('mặc định tối; giá trị lạ cũng là tối', function () {
@@ -59,6 +64,24 @@ test('trang data-theme-fixed luôn tối', function () {
   const e = load('light', true, true);
   eq(e.attrs['data-theme'], 'dark');
   eq(e.theme.fixed, true);
+});
+
+test('Đồ thị kỹ thuật nền trắng: cả trang sáng (data-theme-fixed="light"); trang cố định khác vẫn tối', function () {
+  const e = load('dark', false, true, { store: { 'vst.chart.bg': 'light' }, classes: ['fa-theme'] });
+  eq(e.attrs['data-theme-fixed'], 'light');
+  eq(e.attrs['data-theme'], 'light');
+  eq(e.classes.has('chart-light'), true);
+  const o = load('light', false, true, { store: { 'vst.chart.bg': 'light' } });
+  eq(o.attrs['data-theme'], 'dark');
+  eq(load('dark', false, true, { classes: ['fa-theme'] }).attrs['data-theme'], 'dark');
+});
+
+test('khung khóa theo trang con: lock(\'light\') / lock(true) / lock(false)', function () {
+  const e = load('dark');
+  e.theme.lock('light'); eq(e.attrs['data-theme'], 'light');
+  e.theme.lock(true); eq(e.attrs['data-theme'], 'dark');
+  e.store['vst.theme'] = 'light';
+  e.theme.lock(false); eq(e.attrs['data-theme'], 'light');
 });
 
 test('khung đổi giao diện → trang con nhận sự kiện storage và đổi theo', function () {
