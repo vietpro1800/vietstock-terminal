@@ -171,12 +171,34 @@ VST.config = {
   overview: {
     days: 120,          // nến ngày cho đường giá nhỏ của chỉ số / mã
     sparkDays: 60,      // số phiên vẽ trên đường giá nhỏ
-    group: 'VN30',      // rổ tính top tăng/giảm, độ rộng (id trong VST.config.priceboard.groups)
-    movers: 5,          // số mã mỗi danh sách tăng/giảm
+    group: 'VN30',      // rổ VN30 (id trong VST.config.priceboard.groups): hàng VN30 ở Độ rộng, tác động VN30, tín hiệu mới
     signalWindow: 3,    // tín hiệu trong N phiên gần nhất
     signalMax: 8,       // số tín hiệu hiện tối đa
     batchSize: 8,
     refreshMs: 60000,   // làm mới nến ngày trong giờ giao dịch (giá khớp mã là realtime)
+    // Giá cả sàn (VST.MarketSnapshotSource, API finfo VNDirect) cho Độ rộng HOSE/HNX/UPCoM và tác động VN-Index.
+    board: {
+      refreshMs: 300000,  // trong phiên: thử lấy lại dữ liệu ngày hôm nay sau N ms (thường chỉ có sau giờ đóng cửa)
+      realtimeMax: 900,   // số mã nhận giá realtime SSI (mọi mã HOSE trước, rồi HNX/UPCoM theo GTGD phiên trước)
+    },
+    // Thẻ "Tác động chỉ số" (js/impact.js). VN30: trọng số ước lượng từ fitDays phiên, kéo về tiên nghiệm vốn hóa giới hạn cap.
+    impact: { top: 5, fitDays: 40, lambda: 0.3, cap: 0.1 },
+    // Thẻ "Radar" (js/radar.js): quét sự kiện realtime trong giờ giao dịch. Giá trị theo đồng, tỷ lệ là số thập phân.
+    radar: {
+      max: 120,           // số mã quét: VN30 + danh mục theo dõi + mã GTGD lớn nhất phiên trước
+      days: 45,           // nến ngày tải để tính mốc nền
+      baseDays: 20,       // GTGD TB, đỉnh/đáy N phiên
+      highlightMs: 90000, // ô mã sáng màu sau sự kiện
+      feedMax: 40,        // số sự kiện giữ trong danh sách
+      cooldownMs: 600000, // cùng mã + cùng loại báo lại sau N ms
+      sessions: [[9 * 60, 11 * 60 + 30], [13 * 60, 14 * 60 + 45]], // giờ khớp lệnh (phút, giờ VN) để quy GTGD theo phần phiên
+      value: { levels: [3, 5, 10], minValue: 2e9, minFraction: 0.05 },
+      speed: { windowMs: 300000, pct: 0.015 },
+      active: { windowMs: 600000, share: 0.8, minValue: 3e9 },
+      zone: { atr: 0.5 },
+      big: { minValue: 1e9, dailyShare: 0.01, cooldownMs: 60000 },
+      wall: { minValue: 3e9, dailyShare: 0.03, ratio: 3 },
+    },
   },
 
   // Trang "Khấn mã" (temple.html, js/temple.js): điện thờ vui, bảng giá rổ VN30 + mã đang khấn, gõ mõ, thắp nhang.

@@ -209,7 +209,66 @@
     };
   }
 
+  // ---------- Độ rộng toàn thị trường (giá cả sàn từ VST.MarketSnapshotSource + realtime SSI) ----------
+
+  // snap: { mã → dòng getDay } của phiên `sameDay` (true: dữ liệu của chính phiên đang xem — ref/close/trần/sàn có sẵn)
+  //   hoặc của phiên trước (false: giá tham chiếu = giá đóng cửa phiên trước, giá hiện tại chỉ có khi có realtime).
+  // live: { mã → { price, change, totalVol } } (SSI, nghìn đồng). limits(ref, sàn) → { ceil, floor } (VST.priceboard.priceLimits).
+  // → [{ symbol, exchange, ref, price, ceil, floor, value }] (price null = chưa giao dịch; value theo đồng).
+  function boardRows(snap, live, sameDay, limits) {
+    const out = [];
+    Object.keys(snap || {}).forEach(function (sym) {
+      const r = snap[sym];
+      let ref = sameDay ? r.ref : r.close;
+      let price = sameDay ? r.close : null;
+      let value = sameDay ? r.value || 0 : 0;
+      let ceil = sameDay ? r.ceil : null, floor = sameDay ? r.floor : null;
+      const q = live && live[sym];
+      if (q && q.price > 0) {
+        if (q.change != null && isFinite(q.change)) {
+          const lr = Math.round((q.price - q.change) * 1000) / 1000;
+          if (lr > 0 && lr !== ref) { ref = lr; ceil = null; floor = null; }
+        }
+        price = q.price;
+        if (q.totalVol > 0) value = Math.max(value, q.totalVol * q.price * 1000);
+      }
+      if (!(ref > 0)) return;
+      if ((ceil == null || floor == null) && limits) {
+        const lim = limits(ref, r.exchange);
+        ceil = lim.ceil; floor = lim.floor;
+      }
+      out.push({ symbol: sym, exchange: r.exchange, ref: ref, price: price > 0 ? price : null, ceil: ceil, floor: floor, value: value });
+    });
+    return out;
+  }
+
+  // rows từ boardRows → { hose|hnx|upcom: { up, down, flat, ceil, floor, total (đã giao dịch), listed, value } }.
+  // Mã chưa giao dịch (price null) không tính tăng/giảm/đứng (giống bảng giá các CTCK).
+  function breadthBy(rows) {
+    const mk = () => ({ up: 0, down: 0, flat: 0, ceil: 0, floor: 0, total: 0, listed: 0, value: 0 });
+    const out = { hose: mk(), hnx: mk(), upcom: mk() };
+    (rows || []).forEach(function (r) {
+      const b = out[r.exchange];
+      if (!b) return;
+      b.listed++;
+      b.value += r.value || 0;
+      if (!(r.price > 0)) return;
+      b.total++;
+      const p = Math.round(r.price * 1000), ref = Math.round(r.ref * 1000);
+      if (p > ref) b.up++; else if (p < ref) b.down++; else b.flat++;
+      if (r.ceil > 0 && p >= Math.round(r.ceil * 1000)) b.ceil++;
+      else if (r.floor > 0 && p <= Math.round(r.floor * 1000)) b.floor++;
+    });
+    return out;
+  }
+
+  // 'YYYY-MM-DD' theo giờ VN của nến (Unix giây).
+  function dateKey(t) {
+    const d = new Date((t + 7 * 3600) * 1000);
+    return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0');
+  }
+
   VST.overview = { quote: quote, withLive: withLive, movers: movers, breadth: breadth, spark: spark, session: session, greeting: greeting,
     PERIODS: PERIODS, periodStart: periodStart, perf: perf, periodBars: periodBars, range52: range52, volume: volume,
-    foreign: foreign, fundamentals: fundamentals };
+    foreign: foreign, fundamentals: fundamentals, boardRows: boardRows, breadthBy: breadthBy, dateKey: dateKey };
 })(typeof window !== 'undefined' ? window : globalThis);

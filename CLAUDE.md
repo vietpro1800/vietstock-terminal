@@ -49,8 +49,17 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   mã trong `VST.universe` + phái sinh → "Đồ thị kỹ thuật"/"Phân tích mã" (= `dashboard.html?symbol=…&tab=analysis`), mã phổ biến (danh mục theo dõi, rổ chỉ số) lên trước;
   trang theo nhãn/`desc` trong `PAGES`, không dấu). Mỗi trang trong `PAGES` nên có `desc` (hiện ở ô tìm và lối tắt Tổng quan).
   **Trang Tổng quan** (`overview.html`, lưới bento `.ov` 1 → 4 → 6 cột): `js/overview.js` hàm thuần (`quote`, `withLive`, `movers`,
-  `breadth`, `spark` đường SVG nhỏ, `session` trạng thái phiên HOSE, `greeting`), `js/overview-page.js` logic trang (cấu hình
-  `VST.config.overview`): chỉ số + đường giá, độ rộng và top tăng/giảm rổ VN30, danh mục theo dõi (`vst.priceboard.v1`),
+  `breadth`, `spark` đường SVG nhỏ, `session` trạng thái phiên HOSE, `greeting`, `boardRows`/`breadthBy` độ rộng theo sàn, `dateKey`), `js/overview-page.js` logic trang (cấu hình
+  `VST.config.overview`): chỉ số + đường giá, **Độ rộng** HOSE/HNX/UPCoM + VN30 (tăng/đứng/giảm, số mã trần/sàn, GTGD; giá cả sàn = `VST.MarketSnapshotSource`
+  của phiên nến VN-Index cuối, chưa có dữ liệu ngày đó (trong phiên) → giá đóng cửa phiên trước làm tham chiếu + giá realtime SSI cho mọi mã HOSE và HNX/UPCoM theo GTGD, `board.realtimeMax`),
+  **Tác động chỉ số** (`js/impact.js`, nút VN-Index | VN30 lưu `vst.overview.v1` `impact`): VN-Index = VNINDEX_tc × ΔP × Q / Σ(P_tc × Q) toàn HOSE (Q = `shares` của ratios.json,
+  `FundamentalSource.getAllRatios`); VN30 tính theo vốn hóa điều chỉnh (free-float, giới hạn tỷ trọng) mà không có nguồn → `fitWeights` ước lượng trọng số từ `impact.fitDays` phiên
+  (bình phương tối thiểu + ridge kéo về vốn hóa giới hạn `cap`, w ≥ 0, báo R²); chân thẻ so tổng điểm với mức thay đổi thật của chỉ số. **Radar** (`js/radar.js`, `VST.radar.Radar`
+  hàm thuần nhận từng tin giá SSI; ngưỡng ở `VST.config.overview.radar`): quét VN30 + danh mục + mã GTGD lớn nhất (`radar.max`), sự kiện GTGD đột biến, tăng/giảm tốc, mua/bán chủ động
+  áp đảo, vùng cầu/cản (đáy/đỉnh 20 phiên ± ATR), lệnh khớp lớn, tường mua/bán (xuất hiện / bị rút / bị khớp hết); chỉ khi trang mở trong giờ khớp lệnh liên tục (ATO/ATC chỉ ghi trạng thái),
+  không có khối ngoại/thỏa thuận; giờ hiện theo giờ VN; lưới mã sáng màu theo loại (`.k-<loại>`, màu `--rd-*`) + vạch quét, bấm mã → tổng quan mã. Lớp CSS của Radar dùng tiền tố `rdr-`
+  (`.rd-*` là trang Đọc báo, `.scan` là trang Lọc mã — đặt tên lớp mới phải kiểm tra trùng trong `style.css`). Kiểm thử: `node tests/market.test.js`.
+  Danh mục theo dõi (`vst.priceboard.v1`),
   tín hiệu mới theo chiến lược đang bật ở trang Cảnh báo (`vst.signals.v1`), danh mục giả lập, lối tắt các trang; giá realtime
   qua `VST.SsiBoardFeed`. **Tổng quan một mã**: ô nhập mã `#ov-search` trong thẻ lời chào (không chuyển sang Đồ thị kỹ thuật) + hàng chip
   `#ov-chips` Thị trường / tối đa 5 mã xem gần đây (`localStorage` `vst.overview.v1`; từ 768px cùng 1 hàng: lời chào | chip ở khoảng giữa | ô "Tìm kiếm" 220px), `overview.html?symbol=HPG` mở thẳng; `main.ov.sym-mode` ẩn thẻ `.ov-mkt`,
@@ -254,6 +263,10 @@ sau này mở rộng nhiều người dùng có đăng nhập.
 - Đọc báo (`FeedSource`): RSS của VnEconomy, CafeF, Vietstock, Investing, Bloomberg; Reuters không còn RSS nên lấy qua
   Google Tin tức (`site:reuters.com`). Các báo không bật CORS → đi qua proxy công khai trong `VST.config.reader.proxies`
   (rss2json trả JSON, allorigins/codetabs trả XML), không khóa API.
+- Giá cả sàn trong một phiên (`MarketSnapshotSource` trong `data.js`, thẻ Độ rộng / Tác động VN-Index ở Tổng quan): API finfo VNDirect
+  `https://api-finfo.vndirect.com.vn/v4/stock_prices?q=floor:HOSE~date:YYYY-MM-DD&size=2000` (dự phòng `finfo-api.vndirect.com.vn`), mỗi sàn 1 lần gọi,
+  chỉ lấy `type` STOCK; giá nghìn đồng (tự chia 1.000 nếu trả theo đồng), GTGD quy về đồng (`parse` là hàm thuần). Ngày đang giao dịch thường chưa có dữ liệu
+  → trang dùng phiên trước + realtime SSI, thử lại sau `overview.board.refreshMs`. vnstock-js lấy bảng giá cả sàn qua API Vietcap cần máy chủ trung gian nên không dùng được từ trang tĩnh.
 - Khối ngoại theo mã (`ForeignSource` trong `data.js`, dùng cho báo cáo kỹ thuật chi tiết): kho dữ liệu mở vnstock-js trên GitHub
   `https://raw.githubusercontent.com/ttqteo/vnstock-js/master/data/foreign/index.json` + `YYYY/MM.json`
   (`rows: [mã, sàn, KL mua, KL bán, GT mua, GT bán]`, đơn vị đồng); dự phòng API finfo VNDirect (`/v4/foreigns`, chưa chắc
