@@ -78,6 +78,7 @@ window.VST = window.VST || {};
       this.fund = undefined;
       this.flowTrades = [];
       this.flowDay = null;
+      this.flowTotal = null;
       this.intra = undefined;
       this.intraAt = 0;
       this.lastLoad = 0;
@@ -180,9 +181,9 @@ window.VST = window.VST || {};
         if (!t || t.time !== q.time || t.price !== q.price || t.vol !== q.vol) {
           this.trades.unshift({ time: q.time, price: q.price, vol: q.vol, side: q.side });
           this.trades.length = Math.min(this.trades.length, MAX_TRADES);
-          this.addFlow(q);
         }
       }
+      this.addFlow(q);
       if (this.dirty) return;
       this.dirty = true;
       requestAnimationFrame(() => {
@@ -196,13 +197,21 @@ window.VST = window.VST || {};
       });
     }
 
-    // Lệnh khớp mới có mua/bán chủ động → cộng vào dòng tiền trong phiên (sang ngày mới thì làm lại từ đầu).
+    // Lệnh khớp mới → cộng vào dòng tiền trong phiên (sang ngày mới thì làm lại từ đầu). KL khớp = phần tăng của tổng KL
+    // giữa 2 tin (như Radar; tin đầu tiên chỉ làm mốc), không có tổng KL thì dùng KL khớp cuối của tin. Không rõ phía thì bỏ qua.
     addFlow(q) {
-      if (q.side !== 'M' && q.side !== 'B') return;
       const t = q.time > 0 ? q.time : Math.floor(Date.now() / 1000);
       const day = ov.dateKey(t);
-      if (day !== this.flowDay) { this.flowDay = day; this.flowTrades = []; }
-      this.flowTrades.push({ time: t, price: q.price, vol: q.vol, side: q.side });
+      if (day !== this.flowDay) { this.flowDay = day; this.flowTrades = []; this.flowTotal = null; }
+      let traded = 0;
+      if (q.totalVol > 0) {
+        if (this.flowTotal != null && q.totalVol > this.flowTotal) traded = q.totalVol - this.flowTotal;
+        if (this.flowTotal == null || q.totalVol > this.flowTotal) this.flowTotal = q.totalVol;
+      } else if (q.vol > 0) {
+        traded = q.vol;
+      }
+      if (!(traded > 0) || (q.side !== 'M' && q.side !== 'B')) return;
+      this.flowTrades.push({ time: t, price: q.price, vol: traded, side: q.side });
     }
 
     // ---------- Giá ----------
