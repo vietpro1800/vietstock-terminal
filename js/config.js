@@ -189,6 +189,8 @@ VST.config = {
       days: 45,           // nến ngày tải để tính mốc nền
       baseDays: 20,       // GTGD TB, đỉnh/đáy N phiên
       highlightMs: 90000, // ô mã sáng màu sau sự kiện
+      freshMs: 20000,     // N ms đầu ô tô kín màu, sau đó chỉ nền nhạt + viền
+      maxLit: 8,          // số ô sáng cùng lúc (sự kiện mới nhất trước)
       feedMax: 40,        // số sự kiện giữ trong danh sách
       cooldownMs: 600000, // cùng mã + cùng loại báo lại sau N ms
       sessions: [[9 * 60, 11 * 60 + 30], [13 * 60, 14 * 60 + 45]], // giờ khớp lệnh (phút, giờ VN) để quy GTGD theo phần phiên
