@@ -66,7 +66,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   `#ov-chips` Thị trường / tối đa 5 mã xem gần đây (`localStorage` `vst.overview.v1`; từ 768px cùng 1 hàng: lời chào | chip ở khoảng giữa | ô "Tìm kiếm" 220px), `overview.html?symbol=HPG` mở thẳng; `main.ov.sym-mode` ẩn thẻ `.ov-mkt`,
   hiện `#ov-sym.ov-symview` (`display: contents` để thẻ nằm trong lưới; không dùng lớp `.ov-sym` — đó là tên mã trong hàng danh sách). `js/overview-symbol.js` (`VST.SymbolOverview`): thẻ Giá (TC/trần/sàn, KL so với TB20),
   **Dòng tiền trong phiên** (`.ov-s-flow`; từ 1200px Giá | Dòng tiền | Biểu đồ giá cùng 1 hàng, mỗi thẻ 2 cột; chỉ trong ngày): mua/bán chủ động, Lệnh lớn, Siêu lớn **từ đầu phiên**:
-  nền = lịch sử khớp lệnh `VST.TradeHistorySource` (`data.js`, API TCBS stock-insight intraday, `a` BU/SD; chưa kiểm CORS) → lỗi thì ước tính từ nến 1 phút `ov.barTrades`
+  nền = lịch sử khớp lệnh `VST.TradeHistorySource` (`data.js`: máy chủ trung gian `vst-ticks` trước, rồi thử gọi thẳng TCBS) → lỗi thì ước tính từ nến 1 phút `ov.barTrades`
   (tick rule, `est: true` không tính lệnh lớn/siêu lớn, chú thích "ước tính từ nến 1 phút đến HH:MM"); ghép với lệnh khớp realtime SSI (KL = phần tăng tổng KL giữa 2 tin, như Radar) bằng `ov.mergeFlow` (nền đến mốc `until`);
   lệnh realtime lưu `localStorage` `vst.overview.flow.v1` theo ngày (tối đa `flow.storeSymbols` mã) để tải lại trang không mất; dòng **Khối ngoại** cả phiên = trường 48–51 của tin SSI;
   không có tự doanh (vnstock-js/Vietcap cần máy chủ trung gian), ngưỡng giá trị 1 lần khớp `overview.flow.big/huge`; câu tóm tắt dòng tiền chủ động/tiền lớn/khối ngoại,
@@ -243,6 +243,12 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     `reset-password.html`, `admin.html`. `login.html` kiểu trang mở đầu: tiêu đề lớn + thẻ đăng nhập trên nền video
     `media/earth.mp4` (Trái Đất ban đêm nhìn từ ISS: đèn thành phố + viền mặt trời mọc, đoạn trong video NASA JSC "Earth in 4K – Expedition 67-68" — NASA phạm vi công cộng; lật 180°, cắt bỏ khung trạm, 1600×900, làm chậm 1,6 lần bằng ffmpeg `minterpolate`, lặp xuôi–ngược ~40 s, ~8,6 MB, vùng sáng nén bớt bằng `curves`; ảnh chờ `media/earth.jpg`; sau video là bầu trời sao tĩnh canvas `#hz-stars` (`js/login.js` vẽ một lần theo `devicePixelRatio`, hạt giống ngẫu nhiên cố định, vẽ lại khi đổi kích thước); `js/login.js` đặt `top`/`height` của video để viền mặt trời nằm ngay dưới tiêu đề, từ 1000px tiêu đề và thẻ đăng nhập căn mép trên ngang nhau, màn thấp thì `fitHero` thu nhỏ bằng CSS `zoom` theo chiều cao cửa sổ (`--hz-head` ≥ 0,62, `--hz-card` ≥ 0,8 để ô nhập vẫn ~40px) cho lộ Trái Đất; `prefers-reduced-motion` → dừng ở ảnh đầu). Không dùng ảnh/video của trang khác (bản quyền).
   - `supabase/schema.sql` — bảng, trigger, RLS. Phải chạy lại được nhiều lần (idempotent).
+  - `supabase/functions/vst-ticks/index.ts` — **máy chủ trung gian** (Supabase Edge Function, Deno/TypeScript, không thuộc web tĩnh): GET `?symbol=`
+    → lịch sử khớp lệnh trong ngày `{ source, trades: [[giây, giá nghìn đồng, KL, 'M'|'B'|'']] }` gọi hộ Vietcap (`market-watch/LEData/getAll`, POST, Origin Vietcap)
+    → TCBS (`stock-insight/v1/intraday`). Chỉ người dùng đăng nhập + `active` (kiểm token qua `/auth/v1/user` + `profiles` theo RLS), CORS theo `ALLOWED_ORIGINS`,
+    không dùng khóa bí mật, triển khai với `--no-verify-jwt` (hướng dẫn tiếng Việt: `supabase/functions/README.md`). Trình duyệt gọi qua `TradeHistorySource`
+    (`VST.config.ticks`, URL mặc định `<supabase.url>/functions/v1/vst-ticks`, gửi access token + publishable key; `parseProxy` hàm thuần).
+    Kiểm thử hàm: chạy dưới Node `--experimental-strip-types` với `Deno`/`fetch` giả.
   - Các file JS dùng chung namespace `window.VST`, nạp theo thứ tự trong từng file HTML.
 - **Không bao giờ đưa khóa bí mật vào code**: không API key, token, mật khẩu, chuỗi kết nối
   trong bất kỳ file nào được commit. Web tĩnh thì mọi thứ trong code đều công khai.
