@@ -56,8 +56,8 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   `FundamentalSource.getAllRatios`); VN30 tính theo vốn hóa điều chỉnh (free-float, giới hạn tỷ trọng) mà không có nguồn → `fitWeights` ước lượng trọng số từ `impact.fitDays` phiên
   (bình phương tối thiểu + ridge kéo về vốn hóa giới hạn `cap`, w ≥ 0, báo R²); chân thẻ so tổng điểm với mức thay đổi thật của chỉ số. **Radar** (`js/radar.js`, `VST.radar.Radar`
   hàm thuần nhận từng tin giá SSI; ngưỡng ở `VST.config.overview.radar`): quét VN30 + danh mục + mã GTGD lớn nhất (`radar.max`), sự kiện GTGD đột biến, tăng/giảm tốc, mua/bán chủ động
-  áp đảo, vùng cầu/cản (đáy/đỉnh 20 phiên ± ATR), lệnh khớp lớn, tường mua/bán (xuất hiện / bị rút / bị khớp hết); chỉ khi trang mở trong giờ khớp lệnh liên tục (ATO/ATC chỉ ghi trạng thái),
-  không có khối ngoại/thỏa thuận; giờ hiện theo giờ VN; lưới mã sáng màu theo loại (`.k-<loại>`, gam dịu `--rd-*` không trùng màu giá; tối đa `radar.maxLit` ô sáng, `freshMs` đầu tô kín rồi chỉ nền nhạt + viền) + vạch quét xanh ngọc, bấm mã → tổng quan mã. Lớp CSS của Radar dùng tiền tố `rdr-`
+  áp đảo, vùng cầu/cản (đáy/đỉnh 20 phiên ± ATR), lệnh khớp lớn, Đỡ giá/Chặn giá = lệnh kê mua/bán lớn trong 3 bước giá (xuất hiện / bị hủy / bị đánh hết – ăn hết); chỉ khi trang mở trong giờ khớp lệnh liên tục (ATO/ATC chỉ ghi trạng thái),
+  không có khối ngoại/thỏa thuận; giờ hiện theo giờ VN; lưới mã sáng màu theo loại (`.k-<loại>`, `--rd-*` suy từ màu giá: phía mua họ xanh lá, phía bán họ đỏ, GTGD vàng, vùng cầu/cản = màu sàn/trần; tối đa `radar.maxLit` ô sáng, `freshMs` đầu tô kín rồi chỉ nền nhạt + viền) + vạch quét xanh ngọc, bấm mã → tổng quan mã. Lớp CSS của Radar dùng tiền tố `rdr-`
   (`.rd-*` là trang Đọc báo, `.scan` là trang Lọc mã — đặt tên lớp mới phải kiểm tra trùng trong `style.css`). Kiểm thử: `node tests/market.test.js`.
   Danh mục theo dõi (`vst.priceboard.v1`),
   thẻ **Tin thị trường** (`.ov-news-tile`, thay ô Tín hiệu mới + Danh mục giả lập cũ): tin `NewsSource` `overview.news.days` ngày, lọc tiêu đề theo
