@@ -3015,8 +3015,16 @@ a.ov-ix:hover { border-color: var(--border-strong); transform: translateY(-1px);
 .ov-badge.sell { background: var(--down-soft); color: var(--down); }
 .ov-sig-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-dim); font-size: 13px; }
 .ov-sig-date { flex: none; font-size: 12px; font-variant-numeric: tabular-nums; }
-.ov-paper-row { flex-direction: column; align-items: flex-start; gap: 0; padding: 6px; }
-.ov-paper-row span { font-size: 12px; }
+.ov-news-wrap { min-height: 0; }
+.ov-news-list { list-style: none; margin: 0 -6px; padding: 0; max-height: 460px; overflow-y: auto; overscroll-behavior: contain; }
+.ov-news-item { display: flex; flex-direction: column; gap: 3px; padding: 9px 6px; border-radius: var(--radius-sm); color: inherit; text-decoration: none; }
+.ov-news-list li + li .ov-news-item { border-top: 1px solid var(--border); border-radius: 0; }
+.ov-news-item:hover { background: var(--bg-hover); }
+.ov-news-t { font-size: 14px; font-weight: 600; line-height: 1.4; color: var(--text); }
+.ov-news-item:hover .ov-news-t { color: var(--accent); }
+.ov-news-item:visited .ov-news-t { color: var(--text-dim); }
+.ov-news-sum { font-size: 12px; line-height: 1.45; color: var(--text-dim); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ov-news-meta { font-size: 11px; }
 .ov-empty { padding: 8px 6px; font-size: 13px; }
 .ov-sk { padding: 6px; }
 .ov-sk-line { height: 16px; margin: 6px 0; }
@@ -3136,11 +3144,14 @@ a.ov-ix:hover { border-color: var(--border-strong); transform: translateY(-1px);
   .ov-shortcuts { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
   .ov-tile { grid-column: span 2; }
   .ov-breadth-tile, .ov-impact-tile { grid-column: span 2; }
-  .ov-radar-tile, .ov-paper-tile { grid-column: span 4; }
+  .ov-radar-tile, .ov-news-tile { grid-column: span 4; }
 }
 @media (min-width: 1200px) {
   .ov { grid-template-columns: repeat(6, minmax(0, 1fr)); max-width: 1600px; margin: 0 auto; }
-  .ov-paper-tile { grid-column: span 2; }
+  /* Tin thị trường: 2 cột × 2 hàng cạnh Radar; danh sách cuộn bên trong, không đẩy cao hàng. */
+  .ov-news-tile { grid-column: span 2; grid-row: span 2; }
+  .ov-news-tile .ov-news-wrap { position: relative; flex: 1 1 auto; min-height: 320px; }
+  .ov-news-tile .ov-news-list { position: absolute; inset: 0; max-height: none; }
   .ov-radar-tile { grid-row: span 2; } /* 4 cột × 2 hàng; Tín hiệu mới + Danh mục giả lập xếp bên phải */
   .ov-shortcuts { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .ov-tile.ov-s-head { grid-column: span 2; }
