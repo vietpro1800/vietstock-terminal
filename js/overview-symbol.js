@@ -1,6 +1,6 @@
 // Tổng quan một mã trên trang Tổng quan (overview.html): chọn mã ở ô tìm kiếm trong thẻ lời chào → các thẻ bento
 // Giá (tham chiếu/trần/sàn, KL so với TB20), Biểu đồ giá dạng đường chọn khoảng thời gian, Hiệu suất (so với VN-Index),
-// Dòng tiền (mua/bán chủ động, lệnh lớn, siêu lớn từ lệnh khớp realtime kể từ khi mở trang + khối ngoại cộng dồn N phiên),
+// Dòng tiền trong phiên (mua/bán chủ động, lệnh lớn, siêu lớn từ lệnh khớp realtime kể từ khi mở trang),
 // Biên độ giá (biểu đồ trong phiên từ nến phút, 1 tháng, 52 tuần), Chỉ số cơ bản (P/E, P/B, EPS, vốn hóa, ROE…), Hội chẩn kỹ thuật (VST.consult), Khối ngoại,
 // Sổ lệnh 3 bước giá + khớp lệnh gần nhất (realtime SSI do trang chuyển vào qua onQuote), Tín hiệu chiến lược, Tin tức.
 // Hàm tính thuần ở js/overview.js; mọi lệnh gọi mạng qua các lớp trong js/data.js. Không đụng tới thẻ thị trường.
@@ -35,19 +35,10 @@ window.VST = window.VST || {};
       this.dirty = false;
       this.plot = null;
       this.flowCfg = this.cfg.overview.flow;
-      this.flowDays = this.flowCfg.defaultSessions;
       this.flowTrades = [];   // lệnh khớp có mua/bán chủ động của mã trong phiên hôm nay (từ lúc mở trang)
       this.flowDay = null;
       this.intra = undefined; // nến phút phiên gần nhất: undefined = đang tải, null = không có, { day, bars }
       this.intraAt = 0;
-      $('ov-s-flowdays').innerHTML = this.flowCfg.sessions.map((n) =>
-        '<button type="button" data-n="' + n + '">' + n + ' phiên</button>').join('');
-      $('ov-s-flowdays').addEventListener('click', (e) => {
-        const b = e.target.closest('button[data-n]');
-        if (!b || +b.dataset.n === this.flowDays) return;
-        this.flowDays = +b.dataset.n;
-        this.renderFlow();
-      });
       this.newsView = new VST.StockNews($('ov-s-newsbody'), opts.news);
       $('ov-s-periods').innerHTML = PLOT_PERIODS.map((p) =>
         '<button type="button" data-p="' + p[0] + '">' + p[1] + '</button>').join('');
@@ -123,7 +114,7 @@ window.VST = window.VST || {};
     async loadForeign(token) {
       if (this.kind() !== 'stock') { this.foreign = null; this.renderForeign(); return; }
       try {
-        const r = await this.o.foreign.getHistory(this.symbol, Math.max(20, Math.max.apply(null, this.flowCfg.sessions)));
+        const r = await this.o.foreign.getHistory(this.symbol, 20);
         if (token !== this.token) return;
         this.foreign = { source: r.source, rows: r.rows, sum: ov.foreign(r.rows) };
       } catch (err) {
@@ -131,7 +122,6 @@ window.VST = window.VST || {};
         this.foreign = { error: messageOf(err) };
       }
       this.renderForeign();
-      this.renderFlow();
     }
 
     // Nến phút của phiên gần nhất (biểu đồ trong phiên ở thẻ Biên độ giá).
@@ -282,23 +272,15 @@ window.VST = window.VST || {};
     // ---------- Dòng tiền ----------
 
     renderFlow() {
-      document.querySelectorAll('#ov-s-flowdays button').forEach((b) => {
-        const on = +b.dataset.n === this.flowDays;
-        b.classList.toggle('active', on);
-        b.setAttribute('aria-pressed', on);
-      });
       const el = $('ov-s-flowbody');
       if (!this.symbol) return;
       if (this.kind() !== 'stock') {
-        $('ov-s-flowdays').hidden = true;
         el.innerHTML = '<p class="dim">Không áp dụng cho chỉ số / hợp đồng tương lai.</p>';
         return;
       }
-      $('ov-s-flowdays').hidden = false;
       const fc = this.flowCfg;
       const today = ov.dateKey(Math.floor(Date.now() / 1000));
       const f = ov.flow(this.flowDay === today ? this.flowTrades : [], fc);
-      const fr = this.foreign && this.foreign.rows ? ov.foreignFlow(this.foreign.rows, this.flowDays) : null;
       const a = f.active;
       const top = '<div class="ov-flow-top"><div class="ov-flow-legend"><span class="up">Mua chủ động <b>' + share(a.buyPct) + '</b></span>' +
         '<span class="down"><b>' + share(a.buyPct == null ? null : 1 - a.buyPct) + '</b> Bán chủ động</span></div>' + flowBar(a.buyPct, true) +
@@ -312,12 +294,10 @@ window.VST = window.VST || {};
           '<span class="' + (g && g.buyPct != null ? 'down' : 'dim') + '">' +
           (g && g.buyPct != null ? 'Bán ' + share(1 - g.buyPct) : empty) + '</span></div></div>';
       const bn = (v) => num(v / 1e9, v % 1e9 ? 1 : 0) + ' tỷ';
-      const foreign = this.foreign === undefined ? '<div class="skeleton ov-sk-line"></div>'
-        : row('Khối ngoại', (fr ? fr.sessions : this.flowDays) + ' phiên', fr, this.foreign && this.foreign.error ? 'Chưa lấy được dữ liệu' : 'Chưa có dữ liệu');
       el.innerHTML = top +
         row('Lệnh lớn', bn(fc.big) + ' – ' + bn(fc.huge) + '/lệnh', f.big, 'Chưa có lệnh trong phiên') +
         row('Siêu lớn', '≥ ' + bn(fc.huge) + '/lệnh', f.huge, 'Chưa có lệnh trong phiên') +
-        foreign + flowSummary(f, fr);
+        flowSummary(f);
     }
 
     // ---------- Biểu đồ đường ----------
@@ -634,15 +614,16 @@ window.VST = window.VST || {};
       (w == null ? '' : '<i style="width:' + w + '%"></i>') + '</div>';
   }
   function share(p) { return p == null ? '–' : num(p * 100, 1) + '%'; }
-  // Câu tóm tắt: tiền lớn (lệnh lớn + siêu lớn) trong phiên và khối ngoại đang nghiêng về phía nào.
-  function flowSummary(f, fr) {
+  // Câu tóm tắt: dòng tiền chủ động và tiền lớn (lệnh lớn + siêu lớn) trong phiên đang nghiêng về phía nào.
+  function flowSummary(f) {
     const parts = [];
     const big = f.big.buy + f.huge.buy, bigSell = f.big.sell + f.huge.sell;
     if (big + bigSell > 0) {
       const p = big / (big + bigSell);
       parts.push('tiền lớn trong phiên ' + (p >= 0.55 ? 'đang nghiêng về mua' : p <= 0.45 ? 'đang nghiêng về bán' : 'cân bằng mua – bán'));
     }
-    if (fr && fr.net) parts.push('khối ngoại ' + (fr.net > 0 ? 'mua' : 'bán') + ' ròng ' + money(Math.abs(fr.net)) + ' trong ' + fr.sessions + ' phiên');
+    const a = f.active;
+    if (a.buyPct != null) parts.unshift('dòng tiền chủ động ' + (a.net >= 0 ? 'mua' : 'bán') + ' ròng ' + money(Math.abs(a.net)));
     if (!parts.length) return '';
     const text = parts.join('; ');
     return '<p class="ov-flow-sum">' + text.charAt(0).toUpperCase() + text.slice(1) + '.</p>';

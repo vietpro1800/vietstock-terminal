@@ -186,9 +186,9 @@ VST.config = {
       refreshMs: 600000,              // đọc lại file tin hôm nay sau N ms
       keywords: ['VN-Index', 'VNIndex', 'VN Index', 'VN30', 'HOSE', 'chứng khoán', 'TTCK', 'khối ngoại', 'thanh khoản', 'cổ phiếu'],
     },
-    // Tổng quan một mã — thẻ "Dòng tiền": mua/bán chủ động, lệnh lớn, siêu lớn tính từ lệnh khớp realtime SSI kể từ khi mở trang
-    // (ngưỡng giá trị 1 lần khớp, đồng: lớn = [big, huge), siêu lớn ≥ huge); khối ngoại cộng dồn số phiên chọn trong `sessions`.
-    flow: { big: 500e6, huge: 2e9, sessions: [5, 10, 20, 30], defaultSessions: 5, markers: 40 },
+    // Tổng quan một mã — thẻ "Dòng tiền trong phiên": mua/bán chủ động, lệnh lớn, siêu lớn tính từ lệnh khớp realtime SSI kể từ khi mở trang
+    // (phía chủ động suy bằng SsiBoardFeed.inferSide; ngưỡng giá trị 1 lần khớp, đồng: lớn = [big, huge), siêu lớn ≥ huge).
+    flow: { big: 500e6, huge: 2e9, markers: 40 },
     // Biểu đồ trong phiên (thẻ Biên độ giá): nến phút VNDirect của phiên gần nhất, làm mới trong giờ giao dịch.
     intraday: { resolution: '1', days: 6, refreshMs: 60000 },
     // Thẻ "Tác động chỉ số" (js/impact.js). VN30: trọng số ước lượng từ fitDays phiên, kéo về tiên nghiệm vốn hóa giới hạn cap.

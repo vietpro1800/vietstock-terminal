@@ -65,14 +65,13 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   qua `VST.SsiBoardFeed`. **Tổng quan một mã**: ô nhập mã `#ov-search` trong thẻ lời chào (không chuyển sang Đồ thị kỹ thuật) + hàng chip
   `#ov-chips` Thị trường / tối đa 5 mã xem gần đây (`localStorage` `vst.overview.v1`; từ 768px cùng 1 hàng: lời chào | chip ở khoảng giữa | ô "Tìm kiếm" 220px), `overview.html?symbol=HPG` mở thẳng; `main.ov.sym-mode` ẩn thẻ `.ov-mkt`,
   hiện `#ov-sym.ov-symview` (`display: contents` để thẻ nằm trong lưới; không dùng lớp `.ov-sym` — đó là tên mã trong hàng danh sách). `js/overview-symbol.js` (`VST.SymbolOverview`): thẻ Giá (TC/trần/sàn, KL so với TB20),
-  **Dòng tiền** (`.ov-s-flow`; từ 1200px Giá | Dòng tiền | Biểu đồ giá cùng 1 hàng, mỗi thẻ 2 cột): mua/bán chủ động, Lệnh lớn, Siêu lớn = lệnh khớp realtime SSI (KL = phần tăng tổng KL giữa 2 tin, như Radar)
-  kể từ khi mở trang (không có nguồn lịch sử lệnh lớn hay tự doanh cho trang tĩnh — vnstock-js/Vietcap cần máy chủ trung gian), ngưỡng giá trị 1 lần khớp `overview.flow.big/huge`;
-  Khối ngoại cộng dồn 5/10/20/30 phiên (`flow.sessions`, `ForeignSource`); câu tóm tắt tiền lớn/khối ngoại,
+  **Dòng tiền trong phiên** (`.ov-s-flow`; từ 1200px Giá | Dòng tiền | Biểu đồ giá cùng 1 hàng, mỗi thẻ 2 cột; chỉ trong ngày): mua/bán chủ động, Lệnh lớn, Siêu lớn = lệnh khớp realtime SSI (KL = phần tăng tổng KL giữa 2 tin, như Radar)
+  kể từ khi mở trang (không có nguồn lịch sử lệnh lớn hay tự doanh cho trang tĩnh — vnstock-js/Vietcap cần máy chủ trung gian), ngưỡng giá trị 1 lần khớp `overview.flow.big/huge`; câu tóm tắt dòng tiền chủ động/tiền lớn,
   Biểu đồ giá dạng đường SVG chọn kỳ 1T…5N (nhãn đỉnh/đáy, KL, rê chuột xem phiên), Hiệu suất so với VN-Index, Biên độ (biểu đồ đường **trong phiên** từ nến phút
   `getHistoryRange(..., overview.intraday.resolution)`: trục 9:00–14:45 bỏ nghỉ trưa, đường TC đứt nét, chấm lệnh siêu lớn mua/bán bắt được, giá realtime nối cuối; lỗi thì về thanh cao/thấp; 1 tháng, 52 tuần),
   Chỉ số cơ bản, Hội chẩn (`VST.consult`), Khối ngoại (`ForeignSource`), Sổ lệnh rút gọn (realtime trang chuyển vào `onQuote`), Tín hiệu chiến lược 60 phiên,
   Tin tức (`VST.StockNews`); nến ngày 5 năm. Hàm thuần thêm ở `js/overview.js`: `PERIODS`, `periodStart`, `perf`, `periodBars`, `range52`, `volume`,
-  `foreign`, `fundamentals`, `flow`, `foreignFlow`, `sessionPos`, `sessionBars`. Trang Tổng quan **không ghi nguồn dữ liệu** (không chú thích nguồn trong thẻ, không chân trang). Chỉ số cơ bản: `VST.FundamentalSource` (`data.js`) — `getRatios` = `data/ratios.json` của kho vnstock-js (ROE, ROA, biên LN,
+  `foreign`, `fundamentals`, `flow`, `sessionPos`, `sessionBars`. Trang Tổng quan **không ghi nguồn dữ liệu** (không chú thích nguồn trong thẻ, không chân trang). Chỉ số cơ bản: `VST.FundamentalSource` (`data.js`) — `getRatios` = `data/ratios.json` của kho vnstock-js (ROE, ROA, biên LN,
   nợ/VCSH, cổ tức, số CP theo quý, CORS mở) và `getValuation` = P/E, P/B từ API finfo VNDirect (`ratios/latest`, itemCode 51006/51012), dự phòng TCBS;
   EPS/BVPS suy từ giá và P/E, P/B nếu nguồn không có (đánh dấu *). Kiểm thử: `node tests/overview.test.js`.
   Con nhện hiệu ứng (`VST.spider`, `js/spider.js`): canvas `#shell-fx` phủ vùng trang (pointer-events: none), nhảy liên tục
@@ -262,6 +261,9 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   kỹ thuật dùng chung cho mọi tài sản; tài sản này không có sổ lệnh SSI (khung sổ lệnh chỉ hiện giá).
 - Sổ lệnh realtime: WebSocket `wss://iboard-pushstream.ssi.com.vn/realtime` (không chính thức, định dạng
   chuỗi `|` theo vnstock-js), lớp `SsiRealtimeFeed` trong `data.js`. Giá trong tin nhắn tính theo đồng → chia 1000.
+  **Mua/bán chủ động**: trường 66 của tin SSI luôn là "s" (kiểm với bản ghi thật của vnstock-js) nên không dùng; `SsiBoardFeed` tự suy `side`
+  bằng hàm thuần `SsiBoardFeed.inferSide(tin trước, tin mới)` (Lee–Ready: khớp ≥ giá bán tốt nhất trước đó → 'M', ≤ giá mua tốt nhất → 'B', ở giữa so với giá khớp trước),
+  dùng chung cho Radar, Dòng tiền, sổ lệnh.
 - Tin tức (`NewsSource`): file JSON mỗi ngày `https://raw.githubusercontent.com/ttqteo/news-crawler/master/docs/news/MM-DD-YYYY.json`
   (dự án mã nguồn mở, tổng hợp Vietstock, VnExpress, Markettimes, ĐTCK…; GitHub cho phép CORS). Không có lọc theo mã
   phía máy chủ → tải theo ngày (mặc định 7, tối đa 28) và lọc ở trình duyệt.

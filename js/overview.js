@@ -289,15 +289,6 @@
     return out;
   }
 
-  // Khối ngoại cộng dồn n phiên gần nhất (rows của ForeignSource, tăng dần) → { buy, sell, net, buyPct, sessions } hoặc null.
-  function foreignFlow(rows, n) {
-    const list = (rows || []).filter((r) => r && isFinite(r.buyVal) && isFinite(r.sellVal)).slice(-(n || 5));
-    if (!list.length) return null;
-    const o = { buy: 0, sell: 0, sessions: list.length };
-    list.forEach(function (r) { o.buy += r.buyVal; o.sell += r.sellVal; });
-    return finishFlow(o);
-  }
-
   function finishFlow(o) {
     o.net = o.buy - o.sell;
     o.buyPct = o.buy + o.sell > 0 ? o.buy / (o.buy + o.sell) : null;
@@ -332,5 +323,5 @@
   VST.overview = { quote: quote, withLive: withLive, movers: movers, breadth: breadth, spark: spark, session: session, greeting: greeting,
     PERIODS: PERIODS, periodStart: periodStart, perf: perf, periodBars: periodBars, range52: range52, volume: volume,
     foreign: foreign, fundamentals: fundamentals, boardRows: boardRows, breadthBy: breadthBy, dateKey: dateKey,
-    flow: flow, foreignFlow: foreignFlow, sessionPos: sessionPos, sessionBars: sessionBars };
+    flow: flow, sessionPos: sessionPos, sessionBars: sessionBars };
 })(typeof window !== 'undefined' ? window : globalThis);

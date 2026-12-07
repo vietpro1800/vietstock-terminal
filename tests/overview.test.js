@@ -178,12 +178,20 @@ test('flow: mua/bán chủ động, lệnh lớn và siêu lớn tách theo giá
   eq(ov.flow([], cfg).big.buyPct, null, 'chưa có lệnh');
 });
 
-test('foreignFlow: khối ngoại cộng dồn n phiên gần nhất', function () {
-  const rows = [1, 2, 3, 4, 5, 6].map((i) => ({ time: i, buyVal: i * 10, sellVal: 30 }));
-  const f = ov.foreignFlow(rows, 5);
-  eq(f.sessions, 5); eq(f.buy, 200); eq(f.sell, 150); eq(f.net, 50); near(f.buyPct, 200 / 350);
-  eq(ov.foreignFlow(rows, 30).sessions, 6, 'ít phiên hơn n');
-  eq(ov.foreignFlow([], 5), null);
+test('SsiBoardFeed.inferSide: suy mua/bán chủ động (Lee–Ready) vì trường 66 của SSI luôn là "s"', function () {
+  const inf = globalThis.VST.SsiBoardFeed.inferSide;
+  const q = (o) => Object.assign({ price: 26.55, vol: 100, totalVol: 1000, bids: [{ price: 26.55 }], asks: [{ price: 26.6 }], side: '' }, o);
+  const p0 = q({});
+  eq(inf(null, p0), '', 'tin đầu tiên');
+  eq(inf(p0, q({ price: 26.6, totalVol: 2000 })), 'M', 'khớp ở giá bán tốt nhất');
+  eq(inf(p0, q({ price: 26.55, totalVol: 2000 })), 'B', 'khớp ở giá mua tốt nhất');
+  const mid = q({ bids: [{ price: 26.5 }], asks: [{ price: 26.7 }], side: 'B' });
+  eq(inf(mid, q({ price: 26.6, totalVol: 2000 })), 'M', 'giữa 2 giá, cao hơn giá khớp trước');
+  eq(inf(mid, q({ price: 26.55, totalVol: 2000 })), 'B', 'giữa 2 giá, bằng giá khớp trước → giữ phía trước');
+  eq(inf(Object.assign({}, p0, { side: 'M' }), q({ totalVol: 1000 })), 'M', 'không có khớp mới → giữ phía');
+  const parsed = globalThis.VST.parseSsiQuote('hose|S#MBB|26550|1000|26500|2000|26450|3000' + '|'.repeat(15) + '26600|500|26650|700|26700|900' +
+    '|'.repeat(15) + '26600|1000' + '|'.repeat(9) + '50|0.19|11774300' + '|'.repeat(11) + '0|s');
+  eq(parsed.side, '', 'không đọc trường 66');
 });
 
 test('sessionPos / sessionBars: trục phiên bỏ nghỉ trưa, chỉ nến trong giờ giao dịch của ngày', function () {
