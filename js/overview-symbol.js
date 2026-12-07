@@ -16,6 +16,7 @@ window.VST = window.VST || {};
   const PLOT_PERIODS = [['1m', '1T'], ['3m', '3T'], ['6m', '6T'], ['ytd', 'YTD'], ['1y', '1N'], ['3y', '3N'], ['5y', '5N']];
   const SIGNAL_WINDOW = 60;            // tín hiệu trong N phiên gần nhất
   const MAX_TRADES = 6;
+  const TAPE_ROWS = 400;               // số dòng khớp lệnh hiện tối đa trong sổ lệnh
   const VERDICT_CLASS = { 'MUA': 'buy', 'THEO DÕI': 'watch', 'BÁN': 'sell' };
 
   class SymbolOverview {
@@ -176,6 +177,7 @@ window.VST = window.VST || {};
       }
       this.renderFlow();
       this.renderRange();
+      this.renderBook();
     }
 
     async loadTicks(token, day, bars) {
@@ -277,6 +279,7 @@ window.VST = window.VST || {};
         this.renderRange();
         this.renderBook();
         this.renderFlow();
+        if (this.foreign && this.rt && this.rt.foreign) this.renderForeign();
         if (this.fund) this.renderFund();
       });
     }
@@ -636,56 +639,82 @@ window.VST = window.VST || {};
       const el = $('ov-s-foreignbody');
       if (this.foreign === null) { el.innerHTML = '<p class="dim">Không áp dụng cho chỉ số / hợp đồng tương lai.</p>'; return; }
       if (!this.foreign) { el.innerHTML = skeleton(3); return; }
-      if (this.foreign.error || !this.foreign.sum) {
+      const live = this.rt && this.rt.foreign;
+      // Lịch sử + phiên thiếu số liệu + phiên hôm nay từ realtime SSI (cập nhật trong phiên).
+      const rows = ov.foreignDays(this.foreign.rows || [], this.bars, live, 20);
+      const s = ov.foreign(rows);
+      if (!s) {
         el.innerHTML = '<p class="dim">' + esc(this.foreign.error || 'Chưa có dữ liệu khối ngoại của mã này.') + '</p>';
         return;
       }
-      const s = this.foreign.sum;
-      const rows = this.foreign.rows.filter((r) => r.net != null).slice(-20);
-      const max = Math.max.apply(null, rows.map((r) => Math.abs(r.net)).concat([1]));
+      const max = Math.max.apply(null, rows.map((r) => Math.abs(r.net || 0)).concat([1]));
       const w = 100 / rows.length;
       const bars = rows.map(function (r, i) {
+        const x = (i * w + w * 0.15).toFixed(2), bw = (w * 0.7).toFixed(2);
+        if (r.missing) {
+          return '<rect class="na" x="' + x + '" width="' + bw + '" y="46" height="8"><title>' + date(r.time) + ': thiếu dữ liệu</title></rect>';
+        }
         const h = Math.abs(r.net) / max * 50;
-        return '<rect class="' + (r.net >= 0 ? 'up' : 'down') + '" x="' + (i * w + w * 0.15).toFixed(2) + '" width="' + (w * 0.7).toFixed(2) +
-          '" y="' + (r.net >= 0 ? 50 - h : 50).toFixed(2) + '" height="' + Math.max(h, 0.5).toFixed(2) + '"><title>' + date(r.time) + ': ' +
-          signedMoney(r.net) + '</title></rect>';
+        return '<rect class="' + (r.net >= 0 ? 'up' : 'down') + (r.live ? ' live' : '') + '" x="' + x + '" width="' + bw +
+          '" y="' + (r.net >= 0 ? 50 - h : 50).toFixed(2) + '" height="' + Math.max(h, 0.5).toFixed(2) + '"><title>' + date(r.time) +
+          (r.live ? ' (trong phiên)' : '') + ': ' + signedMoney(r.net) + '</title></rect>';
       }).join('');
+      const missing = rows.filter((r) => r.missing).map((r) => date(r.time));
       const streak = s.streak > 1 ? 'Mua ròng ' + s.streak + ' phiên liên tiếp' : s.streak < -1 ? 'Bán ròng ' + (-s.streak) + ' phiên liên tiếp' : '';
+      const n = rows.filter((r) => !r.missing).length;
       el.innerHTML = '<dl class="ov-kv">' +
-        '<div><dt>Phiên ' + date(s.last.time) + '</dt><dd class="' + dirClass(s.last.net) + '">' + signedMoney(s.last.net) + '</dd></div>' +
+        '<div><dt>' + (s.last.live ? 'Hôm nay ' + date(s.last.time) + ' <small>(trong phiên)</small>' : 'Phiên ' + date(s.last.time)) +
+          '</dt><dd class="' + dirClass(s.last.net) + '">' + signedMoney(s.last.net) + '</dd></div>' +
         '<div><dt>5 phiên</dt><dd class="' + dirClass(s.sum5) + '">' + signedMoney(s.sum5) + '</dd></div>' +
         '<div><dt>' + Math.min(20, s.sessions) + ' phiên</dt><dd class="' + dirClass(s.sum20) + '">' + signedMoney(s.sum20) + '</dd></div></dl>' +
         '<svg class="ov-fbars" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Giá trị mua bán ròng của khối ngoại ' +
-          rows.length + ' phiên gần nhất"><line x1="0" x2="100" y1="50" y2="50" vector-effect="non-scaling-stroke"/>' + bars + '</svg>' +
-        '<p class="ov-s-sub dim">' + (streak ? esc(streak) + ' · ' : '') + 'Giá trị mua − bán ròng ' + rows.length + ' phiên gần nhất</p>';
+          n + ' phiên gần nhất"><line x1="0" x2="100" y1="50" y2="50" vector-effect="non-scaling-stroke"/>' + bars + '</svg>' +
+        '<p class="ov-s-sub dim">' + (streak ? esc(streak) + ' · ' : '') + 'Giá trị mua − bán ròng ' + n + ' phiên gần nhất' +
+          (s.last.live ? ', phiên hôm nay cập nhật trong phiên' : '') +
+          (missing.length ? ' · thiếu dữ liệu ' + missing.join(', ') : '') + '</p>';
     }
 
     // ---------- Sổ lệnh ----------
 
+    // Khung giữ nguyên giữa các lần vẽ (danh sách khớp lệnh cuộn được, không bị nhảy về đầu khi có tin mới).
     renderBook() {
       const el = $('ov-s-bookbody');
       if (this.kind() !== 'stock') { el.innerHTML = '<p class="dim">Không có sổ lệnh cho chỉ số / hợp đồng tương lai.</p>'; return; }
-      const q = this.rt;
-      if (!q) {
-        el.innerHTML = '<p class="dim">Chưa có dữ liệu realtime (ngoài giờ giao dịch hoặc đang kết nối bảng giá).</p>';
-        return;
+      if (!el.querySelector('.ov-tape')) {
+        el.innerHTML = '<div class="ov-book-top"></div><h3 class="ov-sub-h ov-tape-h">Khớp lệnh trong phiên</h3>' +
+          '<div class="ov-tape"><table class="ov-book"><thead><tr><th>Giờ</th><th class="num">Giá</th><th class="num">KL</th><th>M/B</th></tr></thead>' +
+          '<tbody></tbody></table></div><p class="ov-s-sub dim ov-tape-note"></p>';
       }
-      const ref = q.price - q.change;
-      const c = (p) => (p > 0 ? dirClass(p - ref) : '');
+      const q = this.rt;
+      const top = el.querySelector('.ov-book-top');
+      const quote = this.quote();
+      const ref = q ? q.price - q.change : quote ? quote.prev : null;
+      const c = (p) => (p > 0 && ref ? dirClass(p - ref) : '');
       const p = (v) => (v > 0 ? num(v, 2) : '–');
-      const rows = [0, 1, 2].map(function (i) {
-        const b = q.bids[i] || {}, a = q.asks[i] || {};
-        return '<tr><td class="num">' + (b.vol ? vol(b.vol) : '') + '</td><td class="num ' + c(b.price) + '">' + p(b.price) + '</td>' +
-          '<td class="num ' + c(a.price) + '">' + p(a.price) + '</td><td class="num">' + (a.vol ? vol(a.vol) : '') + '</td></tr>';
-      }).join('');
-      el.innerHTML = '<table class="ov-book"><thead><tr><th class="num">KL mua</th><th class="num">Giá mua</th><th class="num">Giá bán</th>' +
-        '<th class="num">KL bán</th></tr></thead><tbody>' + rows + '</tbody></table>' +
-        '<h3 class="ov-sub-h">Khớp lệnh gần nhất</h3>' +
-        (this.trades.length ? '<table class="ov-book"><tbody>' + this.trades.map((t) =>
-          '<tr><td class="dim">' + timeOf(t.time) + '</td><td class="num ' + c(t.price) + '">' + num(t.price, 2) + '</td>' +
+      if (!q) {
+        top.innerHTML = '<p class="dim">Chưa có dữ liệu realtime (ngoài giờ giao dịch hoặc đang kết nối bảng giá).</p>';
+      } else {
+        const rows = [0, 1, 2].map(function (i) {
+          const b = q.bids[i] || {}, a = q.asks[i] || {};
+          return '<tr><td class="num">' + (b.vol ? vol(b.vol) : '') + '</td><td class="num ' + c(b.price) + '">' + p(b.price) + '</td>' +
+            '<td class="num ' + c(a.price) + '">' + p(a.price) + '</td><td class="num">' + (a.vol ? vol(a.vol) : '') + '</td></tr>';
+        }).join('');
+        top.innerHTML = '<table class="ov-book"><thead><tr><th class="num">KL mua</th><th class="num">Giá mua</th><th class="num">Giá bán</th>' +
+          '<th class="num">KL bán</th></tr></thead><tbody>' + rows + '</tbody></table>';
+      }
+      const all = this.flowList();
+      const list = all.slice(-TAPE_ROWS).reverse();
+      const base = this.flowBase;
+      el.querySelector('.ov-tape tbody').innerHTML = list.length ? list.map((t) =>
+        '<tr' + (t.est ? ' class="ov-tape-est" title="Gộp cả phút (ước tính từ nến 1 phút)"' : '') + '><td class="dim">' +
+          (t.est ? hhmm(t.time) : timeOf(t.time)) + '</td><td class="num ' + c(t.price) + '">' + num(t.price, 2) + '</td>' +
           '<td class="num">' + vol(t.vol) + '</td><td class="' + (t.side === 'M' ? 'up' : t.side === 'B' ? 'down' : 'dim') + '">' +
-          (t.side || '') + '</td></tr>').join('') + '</tbody></table>'
-          : '<p class="dim ov-s-sub">Chưa có lệnh khớp mới kể từ khi mở trang.</p>');
+          (t.side || '') + '</td></tr>').join('')
+        : '<tr><td colspan="4" class="dim">' + (this.intra === undefined || this.ticksBusy ? 'Đang tải…' : 'Chưa có lệnh khớp trong phiên.') + '</td></tr>';
+      const est = base && base.kind === 'bars' && list.some((t) => t.est);
+      el.querySelector('.ov-tape-note').textContent = !list.length ? ''
+        : (all.length > list.length ? num(list.length, 0) + '/' + num(all.length, 0) + ' lệnh gần nhất' : num(all.length, 0) + ' dòng từ đầu phiên') +
+          (est ? ' · trước ' + hhmm(base.until) + ' gộp theo phút (ước tính, chữ nghiêng)' : '');
     }
 
     // ---------- Tín hiệu ----------

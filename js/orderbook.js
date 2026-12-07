@@ -1,10 +1,12 @@
 // Khung chi tiết mã + sổ lệnh (kiểu khung chi tiết mã của TradingView): giá lớn, khối lượng phiên so với KL trung bình 20 phiên,
 // 3 bước giá mua/bán, danh sách khớp lệnh, tổng khối lượng mua/bán chủ động.
-// Nhận dữ liệu từ VST.SsiRealtimeFeed (data.js); file này chỉ lo hiển thị.
+// Nhận dữ liệu từ VST.SsiRealtimeFeed (data.js); file này chỉ lo hiển thị. Lịch sử khớp lệnh từ đầu phiên do app.js chuyển vào
+// setHistory (lịch sử khớp lệnh hoặc ước tính theo phút từ nến 1 phút, ghép bằng VST.overview.tape như Tổng quan một mã).
 window.VST = window.VST || {};
 
 (function () {
-  const MAX_TRADES = 80;
+  const MAX_TRADES = 3000;  // lệnh khớp realtime giữ trong bộ nhớ
+  const SHOW_ROWS = 400;    // số dòng hiện trong danh sách khớp lệnh
   const esc = function (s) { return VST.escapeHtml(s); };
 
   const STATUS = {
@@ -38,14 +40,12 @@ window.VST = window.VST || {};
             '<tbody class="ob-trade-rows"></tbody>' +
           '</table>' +
         '</div>' +
-        '<dl class="ob-sum" title="* KL mua/bán chủ động cộng từ các lệnh khớp nhận được kể từ khi mở trang/đổi mã. ' +
-          'Nguồn realtime: bảng giá SSI (không chính thức).">' +
+        '<dl class="ob-sum">' +
           '<div><dt>Tổng KL khớp</dt><dd class="ob-total">—</dd></div>' +
-          '<div><dt>KL mua chủ động<sup>*</sup></dt><dd class="ob-buy up">—</dd></div>' +
-          '<div><dt>KL bán chủ động<sup>*</sup></dt><dd class="ob-sell down">—</dd></div>' +
+          '<div><dt>KL mua chủ động</dt><dd class="ob-buy up">—</dd></div>' +
+          '<div><dt>KL bán chủ động</dt><dd class="ob-sell down">—</dd></div>' +
         '</dl>' +
-        '<p class="ob-note">* Cộng từ các lệnh khớp nhận được kể từ khi mở trang/đổi mã. ' +
-          'Nguồn realtime: bảng giá SSI (không chính thức), có thể gián đoạn.</p>';
+        '<p class="ob-note"></p>';
       this.q = (sel) => root.querySelector(sel);
       this.frame = 0;
       this.reset(null);
@@ -62,6 +62,14 @@ window.VST = window.VST || {};
       this.buy = 0;
       this.sell = 0;
       this.fallback = null;
+      this.history = null;
+      this._render();
+    }
+
+    // Nền từ đầu phiên: { kind: 'ticks' | 'bars', day, trades: [{ time, price, vol, side, est? }] cũ → mới, until (giây) }.
+    setHistory(symbol, base) {
+      if (symbol !== this.symbol) return;
+      this.history = base;
       this._render();
     }
 
@@ -93,10 +101,10 @@ window.VST = window.VST || {};
       if (q.symbol !== this.symbol) return;
       // Tổng KL tăng = có lệnh khớp mới.
       if (q.vol > 0 && q.price > 0 && (this.lastTotal == null || q.totalVol > this.lastTotal)) {
-        this.trades.unshift({ time: q.time, price: q.price, change: q.change, vol: q.vol, side: q.side, ref: q.price - q.change });
+        const vol = this.lastTotal != null && q.totalVol > this.lastTotal ? q.totalVol - this.lastTotal : q.vol;
+        const t = q.time > 0 ? q.time : Math.floor(Date.now() / 1000);
+        this.trades.unshift({ time: t, price: q.price, vol: vol, side: q.side });
         if (this.trades.length > MAX_TRADES) this.trades.length = MAX_TRADES;
-        if (q.side === 'M') this.buy += q.vol;
-        else if (q.side === 'B') this.sell += q.vol;
       }
       if (q.totalVol) this.lastTotal = q.totalVol;
       this.quote = q;
@@ -140,16 +148,31 @@ window.VST = window.VST || {};
         return '<tr>' + cell(l.bid, 'bid') + cell(l.ask, 'ask') + '</tr>';
       }).join('');
 
-      this.q('.ob-trade-rows').innerHTML = this.trades.length
-        ? this.trades.map(function (t) {
-          const c = colorOf(t.price, t.ref);
-          return '<tr><td>' + fmtClock(t.time) + '</td>' +
+      // Khớp lệnh: nền từ đầu phiên (lịch sử / theo phút) + realtime, mới nhất trước. KL chủ động cộng trên toàn bộ danh sách.
+      const live = this.trades.slice().reverse();
+      // Nến phút có hiệu lực đến lệnh khớp realtime đầu tiên (như Tổng quan một mã).
+      const h = this.history && this.history.kind === 'bars' && live.length
+        ? Object.assign({}, this.history, { until: Math.min(this.history.until, live[0].time) }) : this.history;
+      const all = h ? VST.overview.mergeFlow(h, live) : live;
+      this.buy = 0; this.sell = 0;
+      all.forEach((t) => { if (t.side === 'M') this.buy += t.vol; else if (t.side === 'B') this.sell += t.vol; });
+      const list = all.slice(-SHOW_ROWS).reverse();
+      this.q('.ob-trade-rows').innerHTML = list.length
+        ? list.map(function (t) {
+          const c = colorOf(t.price, ref);
+          const chg = ref != null ? t.price - ref : null;
+          return '<tr' + (t.est ? ' class="ob-est" title="Gộp cả phút (ước tính từ nến 1 phút)"' : '') + '><td>' +
+            (t.est ? fmtClock(t.time).slice(0, 5) : fmtClock(t.time)) + '</td>' +
             '<td class="num ' + c + '">' + VST.fmtPrice(t.price) + '</td>' +
-            '<td class="num ' + c + '">' + sign(t.change) + VST.fmtPrice(t.change) + '</td>' +
+            '<td class="num ' + c + '">' + (chg != null ? sign(chg) + VST.fmtPrice(chg) : '') + '</td>' +
             '<td class="num">' + fmtVol(t.vol) + '</td>' +
             '<td class="num ' + (t.side === 'M' ? 'up' : t.side === 'B' ? 'down' : 'dim') + '">' + (esc(t.side) || '—') + '</td></tr>';
         }).join('')
-        : '<tr><td colspan="5" class="dim center">Chưa có lệnh khớp mới (ngoài giờ giao dịch hoặc đang chờ dữ liệu).</td></tr>';
+        : '<tr><td colspan="5" class="dim center">Chưa có lệnh khớp (ngoài giờ giao dịch hoặc đang chờ dữ liệu).</td></tr>';
+      const est = h && h.kind === 'bars' && all.some((t) => t.est);
+      this.q('.ob-note').textContent = !all.length ? ''
+        : (h ? 'Từ đầu phiên' : 'Từ lúc mở trang') + (est ? '; trước ' + fmtClock(h.until).slice(0, 5) +
+          ' gộp theo phút, phía mua/bán ước tính (chữ nghiêng)' : '') + (all.length > list.length ? ' · hiện ' + list.length + ' dòng gần nhất' : '') + '.';
 
       const total = q && q.totalVol ? q.totalVol : fb ? fb.totalVol : null;
       this.q('.ob-total').textContent = total != null ? fmtVol(total) : '—';
@@ -163,8 +186,8 @@ window.VST = window.VST || {};
         fill.style.width = Math.round((total / Math.max(total, avg)) * 100) + '%';
         fill.classList.toggle('over', total > avg);
       }
-      this.q('.ob-buy').textContent = this.trades.length ? fmtVol(this.buy) : '—';
-      this.q('.ob-sell').textContent = this.trades.length ? fmtVol(this.sell) : '—';
+      this.q('.ob-buy').textContent = all.length ? fmtVol(this.buy) : '—';
+      this.q('.ob-sell').textContent = all.length ? fmtVol(this.sell) : '—';
     }
   }
 

@@ -162,6 +162,12 @@ window.VST = window.VST || {};
 
     getHistory(symbol, tf) { return this._pick(symbol).getHistory(symbol, tf); }
 
+    getHistoryRange(symbol, from, to, resolution) {
+      const src = this._pick(symbol);
+      if (!src.getHistoryRange) return Promise.reject(new DataError('Không có nến phút cho mã ' + symbol + '.', symbol));
+      return src.getHistoryRange(symbol, from, to, resolution);
+    }
+
     async getHistoryBatch(symbols, tf, onProgress) {
       const out = {};
       for (let i = 0; i < symbols.length; i += this.batchSize) {
@@ -589,13 +595,18 @@ window.VST = window.VST || {};
         const days = ((file && file.days) || []).slice().sort((a, b) => (a.date < b.date ? 1 : -1));
         for (let i = 0; i < days.length && out.length < sessions; i++) {
           const r = (days[i].rows || []).find((x) => String(x[0]).toUpperCase() === symbol);
-          if (!r) continue;
+          // Kho chỉ ghi mã có giao dịch khối ngoại → ngày có file mà không có mã = khối ngoại không mua bán (0).
+          if (!r) {
+            out.push({ time: dayTime(days[i].date), buyVol: 0, sellVol: 0, buyVal: 0, sellVal: 0, netVol: 0, net: 0, none: true });
+            continue;
+          }
           const buyVol = +r[2] || 0, sellVol = +r[3] || 0, buyVal = +r[4] || 0, sellVal = +r[5] || 0;
           out.push({ time: dayTime(days[i].date), buyVol: buyVol, sellVol: sellVol, buyVal: buyVal, sellVal: sellVal,
             netVol: buyVol - sellVol, net: buyVal - sellVal });
         }
       }
-      return out.reverse();
+      // Mã chưa từng có trong kho (sai mã / không có khối ngoại) → coi như không có dữ liệu.
+      return out.some((r) => !r.none) ? out.reverse() : [];
     }
 
     async _fromVndirect(symbol, sessions) {
@@ -630,15 +641,20 @@ window.VST = window.VST || {};
       this.urls = opts.urls || ['https://apipubaws.tcbs.com.vn/stock-insight/v1/intraday/'];
       this.size = opts.size || 1000;
       this.maxPages = opts.maxPages || 40;
+      // Trình duyệt chặn (CORS / mạng) thì thôi thử trong blockMs (đỡ lỗi console mỗi lần đổi mã).
+      this.blockMs = opts.blockMs || 30 * 60000;
+      this.blockedUntil = 0;
     }
 
     async getDay(symbol, now) {
+      if (Date.now() < this.blockedUntil) throw new DataError('Không lấy được lịch sử khớp lệnh.', symbol);
       let lastErr = null;
       for (const base of this.urls) {
         try {
           return await this._load(base + encodeURIComponent(symbol) + '/his/paging', now);
         } catch (e) { lastErr = e; }
       }
+      if (lastErr && (lastErr.kind === 'network' || lastErr.kind === 'http')) this.blockedUntil = Date.now() + this.blockMs;
       throw toDataError(lastErr || {}, symbol);
     }
 
