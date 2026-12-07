@@ -332,6 +332,18 @@
     return out;
   }
 
+  // Lịch sử khớp lệnh chưa phủ tới đầu phiên (nguồn chỉ trả phần gần nhất) → thêm ước tính từ nến 1 phút cho các phút
+  // trọn trước lệnh đầu tiên (est: true, không tính lệnh lớn/siêu lớn). Trả { trades, from } (from = giây của lệnh khớp
+  // thật đầu tiên nếu có thêm phần ước tính, không thì null).
+  function fillTicks(ticks, bars, ref) {
+    ticks = ticks || [];
+    if (!ticks.length) return { trades: barTrades(bars, ref), from: null };
+    const cut = Math.floor(ticks[0].time / 60) * 60;
+    const before = (bars || []).filter(function (b) { return b && b.time + 60 <= cut; });
+    const est = barTrades(before, ref);
+    return { trades: est.concat(ticks), from: est.length ? ticks[0].time : null };
+  }
+
   // Ghép nguồn nền (lịch sử khớp lệnh hoặc ước tính từ nến phút, có hiệu lực đến mốc until — giây) với lệnh khớp realtime:
   // nền lấy phần trước until (nến phút: các phút đã trọn trước until), realtime lấy từ until trở đi → không đếm trùng.
   function mergeFlow(base, live) {
@@ -384,5 +396,6 @@
   VST.overview = { quote: quote, withLive: withLive, movers: movers, breadth: breadth, spark: spark, session: session, greeting: greeting,
     PERIODS: PERIODS, periodStart: periodStart, perf: perf, periodBars: periodBars, range52: range52, volume: volume,
     foreign: foreign, fundamentals: fundamentals, boardRows: boardRows, breadthBy: breadthBy, dateKey: dateKey,
-    flow: flow, barTrades: barTrades, mergeFlow: mergeFlow, tape: tape, foreignDays: foreignDays, sessionPos: sessionPos, sessionBars: sessionBars };
+    flow: flow, barTrades: barTrades,
+    fillTicks: fillTicks, mergeFlow: mergeFlow, tape: tape, foreignDays: foreignDays, sessionPos: sessionPos, sessionBars: sessionBars };
 })(typeof window !== 'undefined' ? window : globalThis);

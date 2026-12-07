@@ -287,5 +287,17 @@ test('TradeHistorySource.parseProxy: [[giây, giá, KL, M/B]] của máy chủ t
   let threw = false; try { parse({}); } catch (e) { threw = true; } eq(threw, true, 'sai định dạng → lỗi');
 });
 
+test('fillTicks: lịch sử chưa phủ đầu phiên → thêm ước tính từ nến phút trước lệnh đầu tiên', function () {
+  const B = (t, c) => ({ time: t, open: c, high: c, low: c, close: c, volume: 1000 });
+  const bars = [B(0, 10), B(60, 11), B(120, 10.5), B(180, 10.6)];
+  const ticks = [{ time: 150, price: 10.5, vol: 100, side: 'B' }, { time: 190, price: 10.6, vol: 50, side: 'M' }];
+  const f = ov.fillTicks(ticks, bars, 9.9);
+  eq(f.trades.map((x) => x.time + (x.est ? 'e' : '')).join(), '0e,60e,150,190', 'chỉ phút trọn trước phút của lệnh đầu tiên (120)');
+  eq(f.from, 150);
+  eq(ov.fillTicks([{ time: 30, price: 10, vol: 1, side: 'M' }], bars, 9.9).from, null, 'đủ từ đầu phiên → không thêm');
+  eq(ov.fillTicks([], bars, 9.9).from, null);
+  eq(ov.flow(f.trades, { big: 1, huge: 1e12 }).big.count, 2, 'phần ước tính không tính lệnh lớn');
+});
+
 console.log('\n' + pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);

@@ -336,16 +336,19 @@ VST.auth.guard().then(function (ctx) {
     const day = ov.dateKey(last.time);
     const sess = ov.sessionBars(bars, last.time);
     if (!sess.length) return;
+    const prev = bars.filter((b) => ov.dateKey(b.time) < day).pop();
     try {
       const ticks = (await tapeSrc.getDay(symbol, last.time)).filter((t) => t.side && ov.dateKey(t.time) === day);
       if (state.symbol !== symbol) return;
       if (ticks.length) {
-        book.setHistory(symbol, { kind: 'ticks', day: day, trades: ticks, until: ov.dateKey(now) === day ? now : Infinity });
+        // Nguồn chưa phủ tới đầu phiên → phần trước lệnh đầu tiên gộp theo phút từ nến 1 phút.
+        const filled = ov.fillTicks(ticks, sess, prev ? prev.close : null);
+        book.setHistory(symbol, { kind: 'ticks', day: day, trades: filled.trades, from: filled.from,
+          until: ov.dateKey(now) === day ? now : Infinity });
         return;
       }
     } catch (e) { /* lùi về nến phút */ }
     if (state.symbol !== symbol) return;
-    const prev = bars.filter((b) => ov.dateKey(b.time) < day).pop();
     book.setHistory(symbol, { kind: 'bars', day: day, trades: ov.barTrades(sess, prev ? prev.close : null),
       until: sess[sess.length - 1].time + 60 });
   }

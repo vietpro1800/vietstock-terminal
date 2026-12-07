@@ -169,9 +169,10 @@ window.VST = window.VST || {};
             '<td class="num ' + (t.side === 'M' ? 'up' : t.side === 'B' ? 'down' : 'dim') + '">' + (esc(t.side) || '—') + '</td></tr>';
         }).join('')
         : '<tr><td colspan="5" class="dim center">Chưa có lệnh khớp (ngoài giờ giao dịch hoặc đang chờ dữ liệu).</td></tr>';
-      const est = h && h.kind === 'bars' && all.some((t) => t.est);
+      const est = h && all.some((t) => t.est);
+      const estTo = h && (h.kind === 'ticks' ? h.from : h.until);
       this.q('.ob-note').textContent = !all.length ? ''
-        : (h ? 'Từ đầu phiên' : 'Từ lúc mở trang') + (est ? '; trước ' + fmtClock(h.until).slice(0, 5) +
+        : (h ? 'Từ đầu phiên' : 'Từ lúc mở trang') + (est && estTo ? '; trước ' + fmtClock(estTo).slice(0, 5) +
           ' gộp theo phút, phía mua/bán ước tính (chữ nghiêng)' : '') + (all.length > list.length ? ' · hiện ' + list.length + ' dòng gần nhất' : '') + '.';
 
       const total = q && q.totalVol ? q.totalVol : fb ? fb.totalVol : null;

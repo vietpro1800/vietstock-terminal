@@ -66,7 +66,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   `#ov-chips` Thị trường / tối đa 5 mã xem gần đây (`localStorage` `vst.overview.v1`; từ 768px cùng 1 hàng: lời chào | chip ở khoảng giữa | ô "Tìm kiếm" 220px), `overview.html?symbol=HPG` mở thẳng; `main.ov.sym-mode` ẩn thẻ `.ov-mkt`,
   hiện `#ov-sym.ov-symview` (`display: contents` để thẻ nằm trong lưới; không dùng lớp `.ov-sym` — đó là tên mã trong hàng danh sách). `js/overview-symbol.js` (`VST.SymbolOverview`): thẻ Giá (TC/trần/sàn, KL so với TB20),
   **Dòng tiền trong phiên** (`.ov-s-flow`; từ 1200px Giá | Dòng tiền | Biểu đồ giá cùng 1 hàng, mỗi thẻ 2 cột; chỉ trong ngày): mua/bán chủ động, Lệnh lớn, Siêu lớn **từ đầu phiên**:
-  nền = lịch sử khớp lệnh `VST.TradeHistorySource` (`data.js`: máy chủ trung gian `vst-ticks` trước, rồi thử gọi thẳng TCBS) → lỗi thì ước tính từ nến 1 phút `ov.barTrades`
+  nền = lịch sử khớp lệnh `VST.TradeHistorySource` (`data.js`: máy chủ trung gian `vst-ticks` trước, rồi thử gọi thẳng TCBS; lịch sử chưa phủ tới đầu phiên thì `ov.fillTicks` thêm ước tính từ nến 1 phút cho các phút trước lệnh đầu tiên, `from` = mốc lệnh thật đầu tiên) → lỗi thì ước tính từ nến 1 phút `ov.barTrades`
   (tick rule, `est: true` không tính lệnh lớn/siêu lớn, chú thích "ước tính từ nến 1 phút đến HH:MM"); ghép với lệnh khớp realtime SSI (KL = phần tăng tổng KL giữa 2 tin, như Radar) bằng `ov.mergeFlow` (nền đến mốc `until`);
   lệnh realtime lưu `localStorage` `vst.overview.flow.v1` theo ngày (tối đa `flow.storeSymbols` mã) để tải lại trang không mất; dòng **Khối ngoại** cả phiên = trường 48–51 của tin SSI;
   không có tự doanh (vnstock-js/Vietcap cần máy chủ trung gian), ngưỡng giá trị 1 lần khớp `overview.flow.big/huge`; câu tóm tắt dòng tiền chủ động/tiền lớn/khối ngoại,
@@ -75,7 +75,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   Chỉ số cơ bản, Hội chẩn (`VST.consult`), Khối ngoại (`ForeignSource` 20 phiên qua `ov.foreignDays`: phiên kho không ghi = ô viền đứt "thiếu dữ liệu", phiên hôm nay từ realtime SSI `q.foreign` cập nhật trong phiên),
   Sổ lệnh (3 bước giá realtime + **khớp lệnh từ đầu phiên** `ov.tape` = cùng nền với Dòng tiền, tối đa 400 dòng, cuộn trong `.ov-tape`, dòng ước tính theo phút chữ nghiêng), Tín hiệu chiến lược 60 phiên,
   Tin tức (`VST.StockNews`); nến ngày 5 năm. Hàm thuần thêm ở `js/overview.js`: `PERIODS`, `periodStart`, `perf`, `periodBars`, `range52`, `volume`,
-  `foreign`, `foreignDays`, `fundamentals`, `flow`, `barTrades`, `mergeFlow`, `tape`, `sessionPos`, `sessionBars`. Trang Tổng quan **không ghi nguồn dữ liệu** (không chú thích nguồn trong thẻ, không chân trang). Chỉ số cơ bản: `VST.FundamentalSource` (`data.js`) — `getRatios` = `data/ratios.json` của kho vnstock-js (ROE, ROA, biên LN,
+  `foreign`, `foreignDays`, `fundamentals`, `flow`, `barTrades`, `fillTicks`, `mergeFlow`, `tape`, `sessionPos`, `sessionBars`. Trang Tổng quan **không ghi nguồn dữ liệu** (không chú thích nguồn trong thẻ, không chân trang). Chỉ số cơ bản: `VST.FundamentalSource` (`data.js`) — `getRatios` = `data/ratios.json` của kho vnstock-js (ROE, ROA, biên LN,
   nợ/VCSH, cổ tức, số CP theo quý, CORS mở) và `getValuation` = P/E, P/B từ API finfo VNDirect (`ratios/latest`, itemCode 51006/51012), dự phòng TCBS;
   EPS/BVPS suy từ giá và P/E, P/B nếu nguồn không có (đánh dấu *). Kiểm thử: `node tests/overview.test.js`.
   Con nhện hiệu ứng (`VST.spider`, `js/spider.js`): canvas `#shell-fx` phủ vùng trang (pointer-events: none), nhảy liên tục
@@ -245,7 +245,8 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   - `supabase/schema.sql` — bảng, trigger, RLS. Phải chạy lại được nhiều lần (idempotent).
   - `supabase/functions/vst-ticks/index.ts` — **máy chủ trung gian** (Supabase Edge Function, Deno/TypeScript, không thuộc web tĩnh): GET `?symbol=`
     → lịch sử khớp lệnh trong ngày `{ source, trades: [[giây, giá nghìn đồng, KL, 'M'|'B'|'']] }` gọi hộ Vietcap (`market-watch/LEData/getAll`, POST, Origin Vietcap)
-    → TCBS (`stock-insight/v1/intraday`). Chỉ người dùng đăng nhập + `active` (kiểm token qua `/auth/v1/user` + `profiles` theo RLS), CORS theo `ALLOWED_ORIGINS`,
+    (mỗi lượt Vietcap chỉ trả ~100 lệnh mới nhất → lật trang lùi bằng `truncTime` = mốc lệnh cũ nhất, dừng khi tới 9:00 / không còn lệnh mới; phần đã lấy trong ngày giữ trong bộ nhớ hàm để lượt sau chỉ lấy lệnh mới)
+    → TCBS (`stock-insight/v1/intraday`); nguồn trước chưa phủ tới 9:16 thì thử nguồn sau và chọn nguồn có lệnh sớm nhất (không trộn). Chỉ người dùng đăng nhập + `active` (kiểm token qua `/auth/v1/user` + `profiles` theo RLS), CORS theo `ALLOWED_ORIGINS`,
     không dùng khóa bí mật, triển khai với `--no-verify-jwt` (hướng dẫn tiếng Việt: `supabase/functions/README.md`). Trình duyệt gọi qua `TradeHistorySource`
     (`VST.config.ticks`, URL mặc định `<supabase.url>/functions/v1/vst-ticks`, gửi access token + publishable key; `parseProxy` hàm thuần).
     Kiểm thử hàm: chạy dưới Node `--experimental-strip-types` với `Deno`/`fetch` giả.
