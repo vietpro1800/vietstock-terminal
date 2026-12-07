@@ -163,7 +163,10 @@ window.VST = window.VST || {};
       const day = this.intra.day;
       const bars = this.intra.bars;
       if (this.ticks && this.ticks.day === day) {
-        this.flowBase = { kind: 'ticks', day: day, trades: this.ticks.trades, until: this.ticks.at };
+        // Nguồn chưa phủ tới đầu phiên → phần trước lệnh đầu tiên ước tính từ nến 1 phút.
+        const prev = this.bars && this.bars.length > 1 ? prevClose(this.bars, bars[0].time) : null;
+        const filled = ov.fillTicks(this.ticks.trades, bars, prev);
+        this.flowBase = { kind: 'ticks', day: day, trades: filled.trades, until: this.ticks.at, from: filled.from };
         // Không nhận được lệnh khớp realtime (mất kết nối SSI) → đọc lại lịch sử khớp lệnh theo chu kỳ nến phút.
         const liveN = this.flowDay === day ? this.flowTrades.filter((t) => t.time > this.ticks.at).length : 0;
         if (!liveN && isFinite(this.ticks.at) && !this.ticksBusy &&
@@ -390,7 +393,8 @@ window.VST = window.VST || {};
       let note;
       if (!a.count) note = this.intra === undefined || this.ticksBusy ? 'Đang tải dữ liệu từ đầu phiên…'
         : 'Chưa có lệnh khớp trong phiên (chỉ tính trong giờ giao dịch).';
-      else if (base && base.kind === 'ticks' && base.day === day) note = label + ' · từ đầu phiên · ' + num(a.count, 0) + ' lệnh khớp';
+      else if (base && base.kind === 'ticks' && base.day === day) note = label + ' · từ đầu phiên · ' + num(a.count, 0) + ' lệnh khớp' +
+        (base.from ? '; trước ' + hhmm(base.from) + ' ước tính từ nến 1 phút, lệnh lớn/siêu lớn tính từ ' + hhmm(base.from) : '');
       else if (base && base.kind === 'bars' && base.day === day && base.trades.length) {
         const upto = isFinite(base.until) ? hhmm(base.until) : null;
         note = label + ' · từ đầu phiên' + (upto ? '; trước ' + upto + ' ước tính từ nến 1 phút, lệnh lớn/siêu lớn tính từ ' + upto
@@ -711,10 +715,11 @@ window.VST = window.VST || {};
           '<td class="num">' + vol(t.vol) + '</td><td class="' + (t.side === 'M' ? 'up' : t.side === 'B' ? 'down' : 'dim') + '">' +
           (t.side || '') + '</td></tr>').join('')
         : '<tr><td colspan="4" class="dim">' + (this.intra === undefined || this.ticksBusy ? 'Đang tải…' : 'Chưa có lệnh khớp trong phiên.') + '</td></tr>';
-      const est = base && base.kind === 'bars' && list.some((t) => t.est);
+      const est = base && list.some((t) => t.est);
+      const estTo = base && base.kind === 'ticks' ? base.from : base && base.until;
       el.querySelector('.ov-tape-note').textContent = !list.length ? ''
         : (all.length > list.length ? num(list.length, 0) + '/' + num(all.length, 0) + ' lệnh gần nhất' : num(all.length, 0) + ' dòng từ đầu phiên') +
-          (est ? ' · trước ' + hhmm(base.until) + ' gộp theo phút (ước tính, chữ nghiêng)' : '');
+          (est && estTo ? ' · trước ' + hhmm(estTo) + ' gộp theo phút (ước tính, chữ nghiêng)' : '');
     }
 
     // ---------- Tín hiệu ----------
