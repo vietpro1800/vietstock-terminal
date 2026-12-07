@@ -281,6 +281,7 @@ window.VST = window.VST || {};
       this.timer = null;
       this.onQuote = null;
       this.onStatus = null;
+      this.last = {};   // tin gần nhất theo mã (suy mua/bán chủ động)
     }
 
     watch(symbols, onQuote, onStatus) {
@@ -320,7 +321,10 @@ window.VST = window.VST || {};
       ws.onmessage = (ev) => {
         if (typeof ev.data !== 'string' || ev.data.indexOf('|') < 0) return;
         const q = parseSsi(ev.data);
-        if (q && this.onQuote && this.symbols.indexOf(q.symbol) >= 0) this.onQuote(q);
+        if (!q) return;
+        q.side = inferSide(this.last[q.symbol], q);
+        this.last[q.symbol] = q;
+        if (this.onQuote && this.symbols.indexOf(q.symbol) >= 0) this.onQuote(q);
       };
       ws.onclose = () => {
         if (this.socket !== ws) return;
@@ -377,10 +381,28 @@ window.VST = window.VST || {};
       change: change,
       pct: ref > 0 ? (change / ref) * 100 : 0,
       totalVol: num(54),
-      side: p[66] === 'b' ? 'M' : p[66] === 's' ? 'B' : '',
+      side: '', // trường 66 của SSI luôn là "s" (đã kiểm với bản ghi thật) → SsiBoardFeed tự suy bằng inferSide
       // lastUpdated có thể là mili giây hoặc giây; không rõ thì lấy giờ máy.
       time: t > 1e12 ? t / 1000 : t > 1e9 ? t : Date.now() / 1000,
     };
+  }
+
+  // Suy phía chủ động của lệnh khớp mới (quy tắc Lee–Ready) từ tin trước của cùng mã:
+  //   có lệnh khớp mới (tổng KL tăng; không có tổng KL thì giá/KL khớp đổi) →
+  //   giá khớp ≥ giá bán tốt nhất trước đó → 'M' (mua chủ động); ≤ giá mua tốt nhất trước đó → 'B' (bán chủ động);
+  //   nằm giữa → so với giá khớp trước: cao hơn 'M', thấp hơn 'B', bằng → giữ phía lần trước.
+  //   Không có lệnh khớp mới → giữ phía lần trước. Tin đầu tiên → '' (chưa biết).
+  function inferSide(prev, q) {
+    if (!prev || !q || !(q.price > 0)) return '';
+    const traded = q.totalVol > 0 && prev.totalVol > 0 ? q.totalVol > prev.totalVol
+      : q.price !== prev.price || q.vol !== prev.vol;
+    if (!traded) return prev.side || '';
+    const ask = prev.asks && prev.asks[0] && prev.asks[0].price, bid = prev.bids && prev.bids[0] && prev.bids[0].price;
+    if (ask > 0 && q.price >= ask) return 'M';
+    if (bid > 0 && q.price <= bid) return 'B';
+    if (prev.price > 0 && q.price > prev.price) return 'M';
+    if (prev.price > 0 && q.price < prev.price) return 'B';
+    return prev.side || '';
   }
 
   // ---------- Tin tức thị trường ----------
@@ -819,6 +841,8 @@ window.VST = window.VST || {};
   VST.BinanceSource = BinanceSource;
   VST.MarketRouter = MarketRouter;
   VST.SsiBoardFeed = SsiBoardFeed;
+  SsiBoardFeed.parse = parseSsi;
+  SsiBoardFeed.inferSide = inferSide;
   VST.SsiRealtimeFeed = SsiRealtimeFeed;
   VST.NewsSource = NewsSource;
   VST.preloadNews = preloadNews;
