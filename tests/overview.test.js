@@ -253,5 +253,30 @@ test('mergeFlow: nền đến mốc until + realtime sau mốc, không đếm tr
   eq(ov.mergeFlow({ kind: 'bars', trades: [T(60)], until: Infinity }, []).length, 1, 'chưa có realtime → toàn bộ nền');
 });
 
+test('foreignDays: phiên thiếu số liệu, phiên hôm nay từ realtime thay dòng cùng ngày', function () {
+  const day = (d) => Date.UTC(2026, 11, d) / 1000 - 7 * 3600; // 0h giờ VN
+  const rows = [{ time: day(2), net: 5 }, { time: day(3), net: -3 }];
+  const bars = [1, 2, 3, 4, 7].map((d) => ({ time: day(d) + 3600 }));
+  const live = { buyVal: 10e9, sellVal: 4e9, buyVol: 100, sellVol: 40 };
+  const out = ov.foreignDays(rows, bars, live, 20);
+  eq(out.map((r) => ov.dateKey(r.time)).join(), '2026-12-02,2026-12-03,2026-12-04,2026-12-07');
+  eq(out[2].missing, true, '04/12 kho không ghi'); eq(out[2].net, null);
+  eq(out[3].live, true); eq(out[3].net, 6e9);
+  const s = ov.foreign(out);
+  eq(s.last.live, true); eq(s.sum5, 5 - 3 + 6e9, 'phiên thiếu không tính');
+  eq(ov.foreignDays(rows, bars, null).length, 3, 'không có realtime → không có phiên hôm nay');
+  eq(ov.foreignDays(rows, bars, { buyVal: 0, sellVal: 0 }).length, 3, 'realtime chưa có giao dịch khối ngoại');
+  eq(ov.foreignDays(rows, bars, live, 2).length, 2, 'giới hạn n phiên');
+  eq(ov.foreignDays([], bars, live).length, 1, 'chưa có lịch sử vẫn có phiên hôm nay');
+});
+
+test('tape: khớp lệnh từ đầu phiên + realtime, mới nhất trước, giới hạn số dòng', function () {
+  const T = (time, est) => ({ time: time, price: 10, vol: 100, side: 'M', est: est });
+  const base = { kind: 'bars', trades: [T(60, true), T(120, true)], until: 200 };
+  eq(ov.tape(base, [T(200), T(230)]).map((x) => x.time).join(), '230,200,120,60');
+  eq(ov.tape(base, [T(200), T(230)], 2).map((x) => x.time).join(), '230,200');
+  eq(ov.tape(null, [T(5), T(6)]).map((x) => x.time).join(), '6,5');
+});
+
 console.log('\n' + pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);

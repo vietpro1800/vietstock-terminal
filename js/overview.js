@@ -186,6 +186,31 @@
     return { last: last, sum5: sum(5), sum20: sum(20), sessions: list.length, streak: sign * streak };
   }
 
+  // Khối ngoại theo phiên cho thẻ Khối ngoại: rows lịch sử (ForeignSource, cũ → mới) + phiên giao dịch thiếu số liệu
+  // (có trong nến ngày `bars` sau phiên đầu của rows mà kho không ghi → { missing: true, net: null }) + phiên đang diễn ra
+  // từ realtime SSI (`live` = { buyVal, sellVal, buyVol, sellVol } cộng dồn trong ngày, gán cho ngày của nến ngày cuối,
+  // thay dòng cùng ngày nếu có → { live: true }). Trả tối đa `n` phiên gần nhất, cũ → mới.
+  function foreignDays(rows, bars, live, n) {
+    const byDay = {};
+    (rows || []).forEach(function (r) { if (r && r.time) byDay[dateKey(r.time)] = r; });
+    const keys = Object.keys(byDay).sort();
+    const first = keys.length ? keys[0] : null;
+    const lastBar = bars && bars.length ? bars[bars.length - 1] : null;
+    const liveDay = lastBar ? dateKey(lastBar.time) : null;
+    if (first && bars) {
+      bars.forEach(function (b) {
+        const k = dateKey(b.time);
+        if (k > first && !byDay[k] && k !== liveDay) byDay[k] = { time: b.time, net: null, missing: true };
+      });
+    }
+    if (live && liveDay && (live.buyVal > 0 || live.sellVal > 0) && (!first || liveDay >= keys[keys.length - 1])) {
+      byDay[liveDay] = { time: lastBar.time, buyVol: live.buyVol, sellVol: live.sellVol, buyVal: live.buyVal, sellVal: live.sellVal,
+        netVol: live.buyVol - live.sellVol, net: live.buyVal - live.sellVal, live: true };
+    }
+    const out = Object.keys(byDay).sort().map(function (k) { return byDay[k]; });
+    return n ? out.slice(-n) : out;
+  }
+
   // ratio: dòng của ratios.json (vnstock-js): roe, roa, grossMargin, ebitMargin, debtToEquity, dividendYield (tỷ lệ), shares, period.
   // val: { pe, pb, eps?, bvps?, date, source } (FundamentalSource.getValuation). price theo nghìn đồng.
   // EPS / BVPS không có thì suy ra từ giá đóng cửa và P/E, P/B (ước tính). Vốn hóa theo đồng.
@@ -318,6 +343,13 @@
     return a.concat(live.filter(function (t) { return t.time > cut || (base.kind === 'bars' && t.time >= cut); }));
   }
 
+  // Danh sách khớp lệnh trong phiên cho sổ lệnh (mới nhất trước, tối đa cap): nền từ đầu phiên + realtime (như mergeFlow).
+  function tape(base, live, cap) {
+    const all = mergeFlow(base, live);
+    all.reverse();
+    return cap ? all.slice(0, cap) : all;
+  }
+
   function finishFlow(o) {
     o.net = o.buy - o.sell;
     o.buyPct = o.buy + o.sell > 0 ? o.buy / (o.buy + o.sell) : null;
@@ -352,5 +384,5 @@
   VST.overview = { quote: quote, withLive: withLive, movers: movers, breadth: breadth, spark: spark, session: session, greeting: greeting,
     PERIODS: PERIODS, periodStart: periodStart, perf: perf, periodBars: periodBars, range52: range52, volume: volume,
     foreign: foreign, fundamentals: fundamentals, boardRows: boardRows, breadthBy: breadthBy, dateKey: dateKey,
-    flow: flow, barTrades: barTrades, mergeFlow: mergeFlow, sessionPos: sessionPos, sessionBars: sessionBars };
+    flow: flow, barTrades: barTrades, mergeFlow: mergeFlow, tape: tape, foreignDays: foreignDays, sessionPos: sessionPos, sessionBars: sessionBars };
 })(typeof window !== 'undefined' ? window : globalThis);

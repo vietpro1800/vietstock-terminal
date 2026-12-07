@@ -2978,6 +2978,12 @@ kbd {
 .ov-fbars line { stroke: var(--border-strong); stroke-width: 1; }
 .ov-fbars rect.up { fill: var(--up); }
 .ov-fbars rect.down { fill: var(--down); }
+.ov-fbars rect.na { fill: none; stroke: var(--text-dim); stroke-dasharray: 2 2; vector-effect: non-scaling-stroke; }
+.ov-fbars rect.live { opacity: .75; }
+.ov-tape { max-height: 260px; overflow-y: auto; overscroll-behavior: contain; }
+.ov-tape thead th { position: sticky; top: 0; background: var(--bg-panel); text-align: left; }
+.ov-tape thead th.num { text-align: right; }
+.ov-tape-est td { font-style: italic; }
 
 /* Sổ lệnh rút gọn. */
 .ov-book { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }

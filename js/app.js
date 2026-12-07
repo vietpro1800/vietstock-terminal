@@ -81,6 +81,7 @@ VST.auth.guard().then(function (ctx) {
   // Sổ lệnh realtime (nguồn WebSocket trong data.js) và thảo luận theo mã.
   const feed = new VST.SsiRealtimeFeed();
   const book = new VST.OrderBook($('orderbook'));
+  const tapeSrc = new VST.TradeHistorySource();
   const chat = new VST.StockChat($('chat'), {
     user: ctx.user,
     profile: ctx.profile,
@@ -306,6 +307,7 @@ VST.auth.guard().then(function (ctx) {
       book.setUnavailable((deriv ? 'Chưa có sổ lệnh phái sinh' : 'Không có sổ lệnh') + ' · giá theo nến gần nhất');
     } else {
       feed.watch(symbol, (q) => book.push(q), (s) => book.setStatus(s));
+      loadTape(symbol);
     }
     chat.setSymbol(symbol);
     news.setSymbol(symbol, asset ? asset.news : deriv ? ['phái sinh', 'VN30F', 'hợp đồng tương lai'] : null,
@@ -319,6 +321,34 @@ VST.auth.guard().then(function (ctx) {
   }
 
   // ---------- Dữ liệu ----------
+
+  // Lịch sử khớp lệnh từ đầu phiên cho sổ lệnh: lịch sử khớp từng lệnh (TradeHistorySource) nếu trình duyệt lấy được,
+  // không thì gộp theo phút từ nến 1 phút của phiên gần nhất (VST.overview.barTrades, phía mua/bán ước tính).
+  async function loadTape(symbol) {
+    if (cfg.priceboard.indices.some((ix) => ix.symbol === symbol)) return;
+    const ov = VST.overview;
+    const icfg = cfg.overview.intraday;
+    const now = Math.floor(Date.now() / 1000);
+    let bars = [];
+    try { bars = await source.getHistoryRange(symbol, now - icfg.days * 86400, now, icfg.resolution); } catch (e) { return; }
+    if (state.symbol !== symbol || !bars.length) return;
+    const last = bars[bars.length - 1];
+    const day = ov.dateKey(last.time);
+    const sess = ov.sessionBars(bars, last.time);
+    if (!sess.length) return;
+    try {
+      const ticks = (await tapeSrc.getDay(symbol, last.time)).filter((t) => t.side && ov.dateKey(t.time) === day);
+      if (state.symbol !== symbol) return;
+      if (ticks.length) {
+        book.setHistory(symbol, { kind: 'ticks', day: day, trades: ticks, until: ov.dateKey(now) === day ? now : Infinity });
+        return;
+      }
+    } catch (e) { /* lùi về nến phút */ }
+    if (state.symbol !== symbol) return;
+    const prev = bars.filter((b) => ov.dateKey(b.time) < day).pop();
+    book.setHistory(symbol, { kind: 'bars', day: day, trades: ov.barTrades(sess, prev ? prev.close : null),
+      until: sess[sess.length - 1].time + 60 });
+  }
 
   // keepView = true khi tự làm mới, để không mất vị trí người dùng đang xem.
   async function loadChart(keepView) {
