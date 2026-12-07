@@ -57,7 +57,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   (bình phương tối thiểu + ridge kéo về vốn hóa giới hạn `cap`, w ≥ 0, báo R²); chân thẻ so tổng điểm với mức thay đổi thật của chỉ số. **Radar** (`js/radar.js`, `VST.radar.Radar`
   hàm thuần nhận từng tin giá SSI; ngưỡng ở `VST.config.overview.radar`): quét VN30 + danh mục + mã GTGD lớn nhất (`radar.max`), sự kiện GTGD đột biến, tăng/giảm tốc, mua/bán chủ động
   áp đảo, vùng cầu/cản (đáy/đỉnh 20 phiên ± ATR), lệnh khớp lớn, tường mua/bán (xuất hiện / bị rút / bị khớp hết); chỉ khi trang mở trong giờ khớp lệnh liên tục (ATO/ATC chỉ ghi trạng thái),
-  không có khối ngoại/thỏa thuận; giờ hiện theo giờ VN; lưới mã sáng màu theo loại (`.k-<loại>`, màu `--rd-*`) + vạch quét, bấm mã → tổng quan mã. Lớp CSS của Radar dùng tiền tố `rdr-`
+  không có khối ngoại/thỏa thuận; giờ hiện theo giờ VN; lưới mã sáng màu theo loại (`.k-<loại>`, gam dịu `--rd-*` không trùng màu giá; tối đa `radar.maxLit` ô sáng, `freshMs` đầu tô kín rồi chỉ nền nhạt + viền) + vạch quét xanh ngọc, bấm mã → tổng quan mã. Lớp CSS của Radar dùng tiền tố `rdr-`
   (`.rd-*` là trang Đọc báo, `.scan` là trang Lọc mã — đặt tên lớp mới phải kiểm tra trùng trong `style.css`). Kiểm thử: `node tests/market.test.js`.
   Danh mục theo dõi (`vst.priceboard.v1`),
   tín hiệu mới theo chiến lược đang bật ở trang Cảnh báo (`vst.signals.v1`), danh mục giả lập, lối tắt các trang; giá realtime

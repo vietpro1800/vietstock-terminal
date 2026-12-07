@@ -49,7 +49,7 @@ VST.auth.guard().then(function (ctx) {
     radarDay: null, // ngày (số ngày giờ VN) đã tính mốc nền / trạng thái Radar
     radarLoading: false,
     feed: [],       // sự kiện Radar mới nhất trước
-    hits: {},       // mã → { kind, until } (ô sáng màu)
+    hits: {},       // mã → { kind, at, until } (ô sáng màu)
     renderTimer: null,
   };
   const symView = new VST.SymbolOverview({
@@ -296,7 +296,7 @@ VST.auth.guard().then(function (ctx) {
       const events = radar.push(q, now, { quiet: sess.id !== 'open' });
       if (events.length) {
         state.feed = events.slice().reverse().concat(state.feed).slice(0, rcfg.feedMax);
-        events.forEach((ev) => { state.hits[ev.symbol] = { kind: ev.kind, until: now + rcfg.highlightMs }; });
+        events.forEach((ev) => { state.hits[ev.symbol] = { kind: ev.kind, at: now, until: now + rcfg.highlightMs }; });
       }
     }
     scheduleRender();
@@ -558,10 +558,14 @@ VST.auth.guard().then(function (ctx) {
     st.lastElementChild.textContent = sess.live ? vnClock(now) : 'Ngoài giờ giao dịch';
     const grid = $('ov-radar-grid');
     grid.classList.toggle('is-scanning', sess.id === 'open');
+    // Tối đa radar.maxLit ô sáng cùng lúc (sự kiện mới nhất trước); freshMs đầu tô kín, sau đó chỉ nền nhạt.
+    const lit = {};
+    Object.keys(state.hits).filter((k) => state.hits[k].until > now)
+      .sort((a, b) => state.hits[b].at - state.hits[a].at).slice(0, rcfg.maxLit)
+      .forEach((k) => { lit[k] = state.hits[k]; });
     Array.prototype.forEach.call(grid.querySelectorAll('.rdr-cell'), function (c) {
-      const h = state.hits[c.dataset.symbol];
-      const on = h && h.until > now;
-      c.className = 'rdr-cell' + (on ? ' hit k-' + h.kind : '');
+      const h = lit[c.dataset.symbol];
+      c.className = 'rdr-cell' + (h ? ' hit k-' + h.kind + (now - h.at < rcfg.freshMs ? ' fresh' : '') : '');
     });
   }
 
