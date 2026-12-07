@@ -268,7 +268,69 @@
     return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0');
   }
 
+  // ---------- Dòng tiền (thẻ "Dòng tiền" của tổng quan một mã) ----------
+
+  // Lệnh khớp trong phiên (realtime SSI từ lúc mở trang): [{ price (nghìn đồng), vol, side 'M' mua chủ động | 'B' bán chủ động }].
+  // cfg: { big, huge } ngưỡng giá trị 1 lần khớp (đồng): lệnh lớn = [big, huge), siêu lớn = ≥ huge (2 nhóm không chồng nhau).
+  // → { active, big, huge }: mỗi mục { buy, sell, net, buyPct, count } (giá trị theo đồng; buyPct null nếu chưa có).
+  function flow(trades, cfg) {
+    const big = (cfg && cfg.big) || 1e9, huge = (cfg && cfg.huge) || 5e9;
+    const mk = () => ({ buy: 0, sell: 0, count: 0 });
+    const out = { active: mk(), big: mk(), huge: mk() };
+    (trades || []).forEach(function (t) {
+      if (!t || !(t.price > 0) || !(t.vol > 0) || (t.side !== 'M' && t.side !== 'B')) return;
+      const v = t.price * 1000 * t.vol;
+      const k = t.side === 'M' ? 'buy' : 'sell';
+      out.active[k] += v; out.active.count++;
+      const g = v >= huge ? out.huge : v >= big ? out.big : null;
+      if (g) { g[k] += v; g.count++; }
+    });
+    Object.keys(out).forEach(function (k) { finishFlow(out[k]); });
+    return out;
+  }
+
+  // Khối ngoại cộng dồn n phiên gần nhất (rows của ForeignSource, tăng dần) → { buy, sell, net, buyPct, sessions } hoặc null.
+  function foreignFlow(rows, n) {
+    const list = (rows || []).filter((r) => r && isFinite(r.buyVal) && isFinite(r.sellVal)).slice(-(n || 5));
+    if (!list.length) return null;
+    const o = { buy: 0, sell: 0, sessions: list.length };
+    list.forEach(function (r) { o.buy += r.buyVal; o.sell += r.sellVal; });
+    return finishFlow(o);
+  }
+
+  function finishFlow(o) {
+    o.net = o.buy - o.sell;
+    o.buyPct = o.buy + o.sell > 0 ? o.buy / (o.buy + o.sell) : null;
+    return o;
+  }
+
+  // Trục thời gian trong phiên HOSE bỏ giờ nghỉ trưa: 9:00–11:30 + 13:00–14:45 = 255 phút → 0…1.
+  // t: Unix giây. Trước 9:00 → 0, giờ nghỉ trưa → mốc 11:30, sau 14:45 → 1.
+  const SESSION_MIN = 255;
+  function sessionPos(t) {
+    const d = new Date((t + 7 * 3600) * 1000);
+    const m = d.getUTCHours() * 60 + d.getUTCMinutes() + d.getUTCSeconds() / 60;
+    let x;
+    if (m <= 540) x = 0;
+    else if (m <= 690) x = m - 540;
+    else if (m <= 780) x = 150;
+    else x = Math.min(SESSION_MIN, 150 + m - 780);
+    return x / SESSION_MIN;
+  }
+
+  // Nến phút của phiên chứa thời điểm dayT (Unix giây, ngày theo giờ VN), chỉ trong giờ giao dịch 9:00–14:45.
+  function sessionBars(bars, dayT) {
+    const key = dateKey(dayT);
+    return (bars || []).filter(function (b) {
+      if (dateKey(b.time) !== key) return false;
+      const d = new Date((b.time + 7 * 3600) * 1000);
+      const m = d.getUTCHours() * 60 + d.getUTCMinutes();
+      return m >= 540 && m <= 885;
+    });
+  }
+
   VST.overview = { quote: quote, withLive: withLive, movers: movers, breadth: breadth, spark: spark, session: session, greeting: greeting,
     PERIODS: PERIODS, periodStart: periodStart, perf: perf, periodBars: periodBars, range52: range52, volume: volume,
-    foreign: foreign, fundamentals: fundamentals, boardRows: boardRows, breadthBy: breadthBy, dateKey: dateKey };
+    foreign: foreign, fundamentals: fundamentals, boardRows: boardRows, breadthBy: breadthBy, dateKey: dateKey,
+    flow: flow, foreignFlow: foreignFlow, sessionPos: sessionPos, sessionBars: sessionBars };
 })(typeof window !== 'undefined' ? window : globalThis);

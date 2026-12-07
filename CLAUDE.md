@@ -44,7 +44,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   dùng `VST.nav.open('dashboard.html?symbol=HPG')` (link `<a href>` nội bộ được chặn và đi qua khung tự động).
   Thanh tab `#shell-nav` (trong vỏ `#shell-navwrap`) cuộn ngang: mép mờ khi còn tab khuất (`.can-l`/`.can-r`), con lăn chuột dọc cuộn ngang; từ 900px khi tab tràn (`.over`) có nút `<` `>` (`#shell-nav-prev`/`#shell-nav-next`, mờ khi hết chỗ cuộn); 900–1599px nút Đăng xuất chỉ còn biểu tượng.
   Trang mặc định của khung = `overview` (Tổng quan); `index.html?symbol=` (link cũ) mở `dashboard`.
-  **Ô tìm nhanh**: nút `#shell-search` trên thanh khung, `Ctrl/⌘+K` hoặc "/" (cả khi đang ở trong trang con — `auth.js` bắt phím,
+  **Ô tìm nhanh** (không có nút trên thanh khung): `Ctrl/⌘+K` hoặc "/" (cả khi đang ở trong trang con — `auth.js` bắt phím,
   `VST.nav.palette()` mở từ trang con) → lớp phủ `#shell-palette`; kết quả từ hàm thuần `VST.palette.search` (`js/palette.js`:
   mã trong `VST.universe` + phái sinh → "Đồ thị kỹ thuật"/"Phân tích mã" (= `dashboard.html?symbol=…&tab=analysis`), mã phổ biến (danh mục theo dõi, rổ chỉ số) lên trước;
   trang theo nhãn/`desc` trong `PAGES`, không dấu). Mỗi trang trong `PAGES` nên có `desc` (hiện ở ô tìm và lối tắt Tổng quan).
@@ -65,10 +65,14 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   qua `VST.SsiBoardFeed`. **Tổng quan một mã**: ô nhập mã `#ov-search` trong thẻ lời chào (không chuyển sang Đồ thị kỹ thuật) + hàng chip
   `#ov-chips` Thị trường / tối đa 5 mã xem gần đây (`localStorage` `vst.overview.v1`; từ 768px cùng 1 hàng: lời chào | chip ở khoảng giữa | ô "Tìm kiếm" 220px), `overview.html?symbol=HPG` mở thẳng; `main.ov.sym-mode` ẩn thẻ `.ov-mkt`,
   hiện `#ov-sym.ov-symview` (`display: contents` để thẻ nằm trong lưới; không dùng lớp `.ov-sym` — đó là tên mã trong hàng danh sách). `js/overview-symbol.js` (`VST.SymbolOverview`): thẻ Giá (TC/trần/sàn, KL so với TB20),
-  Biểu đồ giá dạng đường SVG chọn kỳ 1T…5N (nhãn đỉnh/đáy, KL, rê chuột xem phiên), Hiệu suất so với VN-Index, Biên độ (phiên, 1 tháng, 52 tuần),
+  **Dòng tiền** (`.ov-s-flow`, từ 1200px nằm dưới thẻ Giá, Biểu đồ giá cao 2 hàng bên phải): mua/bán chủ động, Lệnh lớn, Siêu lớn = lệnh khớp realtime SSI
+  kể từ khi mở trang (không có nguồn lịch sử lệnh lớn hay tự doanh cho trang tĩnh — vnstock-js/Vietcap cần máy chủ trung gian), ngưỡng giá trị 1 lần khớp `overview.flow.big/huge`;
+  Khối ngoại cộng dồn 5/10/20/30 phiên (`flow.sessions`, `ForeignSource`); câu tóm tắt tiền lớn/khối ngoại,
+  Biểu đồ giá dạng đường SVG chọn kỳ 1T…5N (nhãn đỉnh/đáy, KL, rê chuột xem phiên), Hiệu suất so với VN-Index, Biên độ (biểu đồ đường **trong phiên** từ nến phút
+  `getHistoryRange(..., overview.intraday.resolution)`: trục 9:00–14:45 bỏ nghỉ trưa, đường TC đứt nét, chấm lệnh siêu lớn mua/bán bắt được, giá realtime nối cuối; lỗi thì về thanh cao/thấp; 1 tháng, 52 tuần),
   Chỉ số cơ bản, Hội chẩn (`VST.consult`), Khối ngoại (`ForeignSource`), Sổ lệnh rút gọn (realtime trang chuyển vào `onQuote`), Tín hiệu chiến lược 60 phiên,
   Tin tức (`VST.StockNews`); nến ngày 5 năm. Hàm thuần thêm ở `js/overview.js`: `PERIODS`, `periodStart`, `perf`, `periodBars`, `range52`, `volume`,
-  `foreign`, `fundamentals`. Chỉ số cơ bản: `VST.FundamentalSource` (`data.js`) — `getRatios` = `data/ratios.json` của kho vnstock-js (ROE, ROA, biên LN,
+  `foreign`, `fundamentals`, `flow`, `foreignFlow`, `sessionPos`, `sessionBars`. Trang Tổng quan **không ghi nguồn dữ liệu** (không chú thích nguồn trong thẻ, không chân trang). Chỉ số cơ bản: `VST.FundamentalSource` (`data.js`) — `getRatios` = `data/ratios.json` của kho vnstock-js (ROE, ROA, biên LN,
   nợ/VCSH, cổ tức, số CP theo quý, CORS mở) và `getValuation` = P/E, P/B từ API finfo VNDirect (`ratios/latest`, itemCode 51006/51012), dự phòng TCBS;
   EPS/BVPS suy từ giá và P/E, P/B nếu nguồn không có (đánh dấu *). Kiểm thử: `node tests/overview.test.js`.
   Con nhện hiệu ứng (`VST.spider`, `js/spider.js`): canvas `#shell-fx` phủ vùng trang (pointer-events: none), nhảy liên tục
