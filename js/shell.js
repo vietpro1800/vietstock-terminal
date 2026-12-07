@@ -54,6 +54,9 @@
     $('shell-theme-btn').addEventListener('click', function () {
       VST.theme.set(VST.theme.next());
       renderThemeButton();
+
+    // Tải sẵn tin tức ngay khi vào web (bộ nhớ đệm chung, xem VST.preloadNews trong data.js) — chờ trang đầu tiên nạp xong.
+    setTimeout(function () { VST.preloadNews({ newsDays: 7 }); }, 1500);
     });
     VST.theme.onChange(renderThemeButton);
     renderThemeButton();

@@ -1,7 +1,7 @@
 // Trang Tổng quan (overview.html): lưới bento gồm lời chào + trạng thái phiên, thẻ chỉ số có đường giá nhỏ,
 // độ rộng HOSE/HNX/UPCoM/VN30 (giá cả sàn VST.MarketSnapshotSource + realtime SSI), tác động lên VN-Index | VN30 (js/impact.js),
-// Radar sự kiện trong phiên (js/radar.js), danh mục theo dõi (của trang Bảng giá), tín hiệu mới theo các chiến lược
-// đang bật ở trang Cảnh báo, danh mục giả lập và lối tắt tới các trang. Hàm tính nằm ở js/overview.js.
+// Radar sự kiện trong phiên (js/radar.js), danh mục theo dõi (của trang Bảng giá), Tin thị trường (news-crawler, bộ nhớ đệm chung
+// của khung — tải sẵn lúc vào web) và lối tắt tới các trang. Hàm tính nằm ở js/overview.js.
 // Ô tìm kiếm trong thẻ lời chào chọn một mã → chế độ "tổng quan mã" (js/overview-symbol.js) thay cho các thẻ thị trường;
 // hàng chip chuyển giữa Thị trường và các mã xem gần đây (lưu localStorage vst.overview.v1). overview.html?symbol=HPG mở thẳng mã.
 // Chỉ chạy sau khi xác nhận đã đăng nhập và tài khoản đang hoạt động.
@@ -24,6 +24,8 @@ VST.auth.guard().then(function (ctx) {
   const fund = new VST.FundamentalSource();
   const rcfg = ocfg.radar;
   const radar = new VST.radar.Radar(rcfg);
+  const newsSrc = new VST.NewsSource(); // bộ nhớ đệm chung của khung (VST.preloadNews)
+  const newsMatch = VST.news.matcher(null, ocfg.news.keywords);
   const EXCHANGES = [['hose', 'HOSE'], ['hnx', 'HNX'], ['upcom', 'UPCoM']];
 
   const group = cfg.priceboard.groups.find((g) => g.id === ocfg.group) || cfg.priceboard.groups[0];
@@ -32,7 +34,9 @@ VST.auth.guard().then(function (ctx) {
   const state = {
     bars: {},       // mã → nến ngày
     live: {},       // mã → { price, change } realtime
-    signals: null,  // [{ symbol, sig }] hoặc null khi chưa tính
+    news: null,     // tin thị trường đã lọc (mới nhất trước) hoặc null khi chưa tải
+    newsAt: 0,
+    newsError: '',
     lastLoad: 0,
     loading: false,
     dirty: false,
@@ -113,7 +117,7 @@ VST.auth.guard().then(function (ctx) {
   renderHero();
   renderSkeletons();
   renderShortcuts();
-  loadPaper();
+  loadNews();
   const urlSymbol = (new URLSearchParams(location.search).get('symbol') || '').trim().toUpperCase();
   openSymbol(SYMBOL_RE.test(urlSymbol) ? urlSymbol : null);
   load();
@@ -125,7 +129,9 @@ VST.auth.guard().then(function (ctx) {
     // Dữ liệu ngày hôm nay của VNDirect thường chỉ có sau giờ đóng cửa → thử lại định kỳ đến khi có.
     else if (state.board && (!state.board.sameDay || state.board.error) && Date.now() - state.board.at >= ocfg.board.refreshMs) loadBoard();
     symView.tick(live, ocfg.refreshMs);
+    if (Date.now() - state.newsAt >= ocfg.news.refreshMs) loadNews(true);
   }, 15000);
+  setInterval(function () { if (!document.hidden && state.news) renderNews(); }, 60000); // "x phút trước"
   setInterval(function () { if (!document.hidden) renderRadarState(); }, 5000);
 
   // ---------- Chế độ xem: Thị trường / một mã ----------
@@ -187,7 +193,7 @@ VST.auth.guard().then(function (ctx) {
       '<div class="panel ov-ix" data-s="' + esc(ix.symbol) + '"><span class="ov-ix-name">' + esc(ix.name) + '</span>' +
       '<div class="skeleton ov-sk-line"></div><div class="skeleton ov-sk-spark"></div></div>').join('');
     const sk = '<li class="ov-sk"><div class="skeleton ov-sk-line"></div></li>';
-    ['ov-watch', 'ov-signals', 'ov-radar-feed'].forEach((id) => { $(id).innerHTML = sk + sk + sk; });
+    ['ov-watch', 'ov-news', 'ov-radar-feed'].forEach((id) => { $(id).innerHTML = sk + sk + sk; });
   }
 
   // Lối tắt: các trang trong VST.auth.PAGES (trừ Tổng quan; trang quản trị chỉ cho admin).
@@ -223,7 +229,6 @@ VST.auth.guard().then(function (ctx) {
         state.lastLoad = Date.now();
         if (!state.symbol) setStatus('ok', 'Cập nhật ' + clock(state.lastLoad));
       }
-      computeSignals();
       fitVn30();
       render();
       watchRealtime();
@@ -377,7 +382,6 @@ VST.auth.guard().then(function (ctx) {
   function render() {
     renderIndices();
     renderMarket();
-    renderSignals();
   }
 
   function renderIndices() {
@@ -582,27 +586,6 @@ VST.auth.guard().then(function (ctx) {
       '<span class="ov-pct ' + cls + '">' + (q && q.pct != null ? pct(q.pct) : '–') + '</span></a></li>';
   }
 
-  function renderSignals() {
-    const note = $('ov-signal-note');
-    if (!strategies.length) {
-      note.textContent = '';
-      $('ov-signals').innerHTML = '<li class="ov-empty dim">Chưa bật chiến lược nào ở trang Cảnh báo.</li>';
-      return;
-    }
-    note.textContent = ocfg.signalWindow + ' phiên gần nhất · ' + group.name + ' + danh mục theo dõi · ' +
-      strategies.map((s) => bt.STRATEGIES[s.id].name).join(', ');
-    const list = (state.signals || []).slice(0, ocfg.signalMax);
-    $('ov-signals').innerHTML = list.length ? list.map(function (r) {
-      const st = bt.STRATEGIES[r.sig.strategy];
-      const buy = r.sig.side === 'buy';
-      return '<li><a class="ov-row" href="dashboard.html?symbol=' + encodeURIComponent(r.symbol) + '">' +
-        '<b class="ov-sym">' + esc(r.symbol) + '</b>' +
-        '<span class="ov-badge ' + (buy ? 'buy' : 'sell') + '">' + (buy ? 'Mua' : 'Bán') + '</span>' +
-        '<span class="ov-sig-name">' + esc(st ? st.name : r.sig.strategy) + '</span>' +
-        '<span class="ov-sig-date dim">' + day(r.sig.time) + '</span></a></li>';
-    }).join('') : '<li class="ov-empty dim">Không có tín hiệu mới.</li>';
-  }
-
   function sparkSvg(sp, w, h) {
     w = w || SPARK_W; h = h || SPARK_H;
     if (!sp) return '<svg class="ov-spark" aria-hidden="true"></svg>';
@@ -611,20 +594,6 @@ VST.auth.guard().then(function (ctx) {
   }
 
   // ---------- Tín hiệu ----------
-
-  function computeSignals() {
-    if (!strategies.length) { state.signals = []; return; }
-    const ctxSig = { index: state.bars[cfg.backtest.indexSymbol] };
-    const out = [];
-    uniq(group.symbols.concat(watchlist)).forEach(function (s) {
-      const bars = state.bars[s];
-      if (!bars || bars.length < 2) return;
-      const list = strategies.filter((x) => !(bt.STRATEGIES[x.id].needsVn30));
-      VST.signals.find(bars, list, ocfg.signalWindow, ctxSig).forEach((sig) => out.push({ symbol: s, sig: sig }));
-    });
-    out.sort((a, b) => b.sig.time - a.sig.time || (a.symbol < b.symbol ? -1 : 1));
-    state.signals = out;
-  }
 
   // Chiến lược đang bật ở trang Cảnh báo (localStorage vst.signals.v1), bỏ chiến lược trong ngày / chỉ cho phái sinh.
   function loadStrategies() {
@@ -655,30 +624,36 @@ VST.auth.guard().then(function (ctx) {
     return cfg.priceboard.defaultWatchlist.slice();
   }
 
-  // ---------- Danh mục giả lập (Supabase) ----------
+  // ---------- Tin thị trường ----------
+  // Tin news-crawler (bộ nhớ đệm chung của khung — đã tải sẵn lúc vào web) lọc theo từ khóa thị trường (VST.config.overview.news).
 
-  async function loadPaper() {
-    const el = $('ov-paper');
-    el.innerHTML = '<li class="ov-sk"><div class="skeleton ov-sk-line"></div></li>';
-    let res;
+  async function loadNews(force) {
     try {
-      res = await VST.auth.client.from('paper_portfolios').select('id, name, config').order('created_at', { ascending: true });
-    } catch (e) {
-      res = { error: e };
+      const items = await newsSrc.getDays(0, ocfg.news.days, force);
+      state.news = items.filter((it) => newsMatch(it.title)); // chỉ xét tiêu đề: tóm tắt hay nhắc lan man
+      state.newsError = '';
+    } catch (err) {
+      state.newsError = messageOf(err);
     }
-    if (res.error) {
-      el.innerHTML = '<li class="ov-empty dim">Chưa đọc được danh mục giả lập.</li>';
+    state.newsAt = Date.now();
+    renderNews();
+  }
+
+  function renderNews() {
+    const el = $('ov-news');
+    const list = (state.news || []).slice(0, ocfg.news.max);
+    $('ov-news-note').textContent = state.news ? state.news.length + ' tin về VN-Index, chứng khoán trong ' + ocfg.news.days + ' ngày' : '';
+    if (!state.news) {
+      el.innerHTML = state.newsError ? '<li class="ov-empty"><span class="ov-err">' + esc(state.newsError) + '</span></li>'
+        : '<li class="ov-sk"><div class="skeleton ov-sk-line"></div></li>'.repeat(4);
       return;
     }
-    const rows = res.data || [];
-    el.innerHTML = rows.length ? rows.slice(0, 6).map(function (r) {
-      const c = r.config || {};
-      const st = bt.STRATEGIES[c.strategy];
-      const syms = Array.isArray(c.symbols) ? c.symbols : [];
-      return '<li><a class="ov-row ov-paper-row" href="paper.html">' +
-        '<b class="ov-paper-name">' + esc(r.name || 'Danh mục') + '</b>' +
-        '<span class="dim">' + esc(st ? st.name : '–') + ' · ' + esc(syms.slice(0, 4).join(', ') + (syms.length > 4 ? '…' : '')) + '</span></a></li>';
-    }).join('') : '<li class="ov-empty dim">Chưa có danh mục. Tạo ở trang Danh mục giả lập.</li>';
+    el.innerHTML = list.length ? list.map((it, i) =>
+      '<li><a class="ov-news-item" href="' + esc(it.link) + '" target="_blank" rel="noopener noreferrer">' +
+      '<b class="ov-news-t">' + esc(it.title) + '</b>' +
+      (i < ocfg.news.summaries && it.summary ? '<span class="ov-news-sum">' + esc(it.summary) + '</span>' : '') +
+      '<span class="ov-news-meta dim">' + esc(it.source || '') + ' · ' + VST.news.timeAgo(it.time) + '</span></a></li>').join('')
+      : '<li class="ov-empty dim">Chưa có tin thị trường trong ' + ocfg.news.days + ' ngày qua.</li>';
   }
 
   // ---------- Tiện ích ----------

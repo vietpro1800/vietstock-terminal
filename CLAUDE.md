@@ -60,7 +60,8 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   không có khối ngoại/thỏa thuận; giờ hiện theo giờ VN; lưới mã sáng màu theo loại (`.k-<loại>`, gam dịu `--rd-*` không trùng màu giá; tối đa `radar.maxLit` ô sáng, `freshMs` đầu tô kín rồi chỉ nền nhạt + viền) + vạch quét xanh ngọc, bấm mã → tổng quan mã. Lớp CSS của Radar dùng tiền tố `rdr-`
   (`.rd-*` là trang Đọc báo, `.scan` là trang Lọc mã — đặt tên lớp mới phải kiểm tra trùng trong `style.css`). Kiểm thử: `node tests/market.test.js`.
   Danh mục theo dõi (`vst.priceboard.v1`),
-  tín hiệu mới theo chiến lược đang bật ở trang Cảnh báo (`vst.signals.v1`), danh mục giả lập, lối tắt các trang; giá realtime
+  thẻ **Tin thị trường** (`.ov-news-tile`, thay ô Tín hiệu mới + Danh mục giả lập cũ): tin `NewsSource` `overview.news.days` ngày, lọc tiêu đề theo
+  `VST.config.overview.news.keywords` (VN-Index, VN30, chứng khoán…) bằng `VST.news.matcher`, tự đọc lại file hôm nay sau `news.refreshMs`; lối tắt các trang; giá realtime
   qua `VST.SsiBoardFeed`. **Tổng quan một mã**: ô nhập mã `#ov-search` trong thẻ lời chào (không chuyển sang Đồ thị kỹ thuật) + hàng chip
   `#ov-chips` Thị trường / tối đa 5 mã xem gần đây (`localStorage` `vst.overview.v1`; từ 768px cùng 1 hàng: lời chào | chip ở khoảng giữa | ô "Tìm kiếm" 220px), `overview.html?symbol=HPG` mở thẳng; `main.ov.sym-mode` ẩn thẻ `.ov-mkt`,
   hiện `#ov-sym.ov-symview` (`display: contents` để thẻ nằm trong lưới; không dùng lớp `.ov-sym` — đó là tên mã trong hàng danh sách). `js/overview-symbol.js` (`VST.SymbolOverview`): thẻ Giá (TC/trần/sàn, KL so với TB20),
@@ -259,7 +260,11 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   chuỗi `|` theo vnstock-js), lớp `SsiRealtimeFeed` trong `data.js`. Giá trong tin nhắn tính theo đồng → chia 1000.
 - Tin tức (`NewsSource`): file JSON mỗi ngày `https://raw.githubusercontent.com/ttqteo/news-crawler/master/docs/news/MM-DD-YYYY.json`
   (dự án mã nguồn mở, tổng hợp Vietstock, VnExpress, Markettimes, ĐTCK…; GitHub cho phép CORS). Không có lọc theo mã
-  phía máy chủ → tải theo ngày (mặc định 7, tối đa 28) và lọc ở trình duyệt; chỉ tải khi mở tab Tin tức.
+  phía máy chủ → tải theo ngày (mặc định 7, tối đa 28) và lọc ở trình duyệt.
+  **Tải sẵn khi vào web**: khung (`shell.js`, sau `guard`) gọi `VST.preloadNews` (`data.js`): 7 ngày tin news-crawler + mọi RSS của Đọc báo.
+  Bộ nhớ đệm dùng chung mọi iframe qua `sharedMap` (Map đặt trên `window.top` cùng nguồn: `__vstNewsDays`, `__vstFeedCache`) → Tổng quan,
+  tab Tin tức Đồ thị kỹ thuật, tin trong Tổng quan một mã hiện ngay, mỗi file chỉ tải 1 lần. Làm mới = nút "Tải lại" ở trang Đọc báo
+  (`getDays(..., force)` đọc lại 2 ngày gần nhất, RSS bỏ cache; RSS cache `reader.cacheMinutes` = 15 phút).
 - Đọc báo (`FeedSource`): RSS của VnEconomy, CafeF, Vietstock, Investing, Bloomberg; Reuters không còn RSS nên lấy qua
   Google Tin tức (`site:reuters.com`). Các báo không bật CORS → đi qua proxy công khai trong `VST.config.reader.proxies`
   (rss2json trả JSON, allorigins/codetabs trả XML), không khóa API.

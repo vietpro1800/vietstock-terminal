@@ -171,15 +171,20 @@ VST.config = {
   overview: {
     days: 120,          // nến ngày cho đường giá nhỏ của chỉ số / mã
     sparkDays: 60,      // số phiên vẽ trên đường giá nhỏ
-    group: 'VN30',      // rổ VN30 (id trong VST.config.priceboard.groups): hàng VN30 ở Độ rộng, tác động VN30, tín hiệu mới
-    signalWindow: 3,    // tín hiệu trong N phiên gần nhất
-    signalMax: 8,       // số tín hiệu hiện tối đa
+    group: 'VN30',      // rổ VN30 (id trong VST.config.priceboard.groups): hàng VN30 ở Độ rộng, tác động VN30, Radar
+    signalWindow: 3,    // số phiên dự phòng khi tính độ dài nến cần tải cho chiến lược (thẻ tín hiệu ở tổng quan một mã)
     batchSize: 8,
     refreshMs: 60000,   // làm mới nến ngày trong giờ giao dịch (giá khớp mã là realtime)
     // Giá cả sàn (VST.MarketSnapshotSource, API finfo VNDirect) cho Độ rộng HOSE/HNX/UPCoM và tác động VN-Index.
     board: {
       refreshMs: 300000,  // trong phiên: thử lấy lại dữ liệu ngày hôm nay sau N ms (thường chỉ có sau giờ đóng cửa)
       realtimeMax: 900,   // số mã nhận giá realtime SSI (mọi mã HOSE trước, rồi HNX/UPCoM theo GTGD phiên trước)
+    },
+    // Thẻ "Tin thị trường": tin news-crawler (khung tải sẵn lúc vào web) có nhắc tới các từ khóa dưới đây.
+    news: {
+      days: 3, max: 15, summaries: 2, // số ngày, số tin hiện, số tin đầu có tóm tắt
+      refreshMs: 600000,              // đọc lại file tin hôm nay sau N ms
+      keywords: ['VN-Index', 'VNIndex', 'VN Index', 'VN30', 'HOSE', 'chứng khoán', 'TTCK', 'khối ngoại', 'thanh khoản', 'cổ phiếu'],
     },
     // Thẻ "Tác động chỉ số" (js/impact.js). VN30: trọng số ước lượng từ fitDays phiên, kéo về tiên nghiệm vốn hóa giới hạn cap.
     impact: { top: 5, fitDays: 40, lambda: 0.3, cap: 0.1 },
@@ -435,7 +440,7 @@ VST.config = {
   // không qua proxy nên luôn có tin kể cả khi proxy lỗi.
   reader: {
     refreshMs: 300000,  // tự tải lại 5 phút/lần khi trang đang mở
-    cacheMinutes: 4,    // giữ kết quả mỗi nguồn, đổi mục không tải lại
+    cacheMinutes: 15,   // giữ kết quả mỗi nguồn (bộ nhớ chung của khung, tải sẵn lúc vào web); nút Tải lại / tự làm mới bỏ qua
     batchSize: 4,
     pageSize: 40,       // số tin mỗi lần "Xem thêm"
     crawlerDays: 2,

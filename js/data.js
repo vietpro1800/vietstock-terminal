@@ -388,13 +388,27 @@ window.VST = window.VST || {};
   // news-crawler (dùng trong vnstock-js) thu thập; mỗi ngày một file JSON trên GitHub (cho phép CORS, không cần khóa).
   // getDays(offset, count): tin của `count` ngày, bắt đầu từ `offset` ngày trước hôm nay (giờ VN), mới nhất trước.
   //   Mỗi tin: { id, title, summary, link, source, time (Unix giây) }. Ngày chưa có file thì bỏ qua.
+  // Bộ nhớ đệm dùng chung cho mọi trang trong khung ứng dụng (index.html): lưu trên cửa sổ khung (cùng nguồn gốc),
+  // nên tin khung tải sẵn lúc đăng nhập (VST.preloadNews) dùng được ngay ở mọi trang con. Mở trang lẻ → bộ nhớ riêng.
+  function sharedMap(name) {
+    try {
+      const top = window.top;
+      if (top && top !== window && top.location.origin === window.location.origin) {
+        return top[name] || (top[name] = new top.Map());
+      }
+    } catch (e) { /* khác nguồn gốc: dùng bộ nhớ riêng */ }
+    if (typeof window !== 'undefined') return window[name] || (window[name] = new Map());
+    return new Map();
+  }
+
   class NewsSource {
     constructor(opts) {
       this.baseUrl = (opts && opts.baseUrl) || 'https://raw.githubusercontent.com/ttqteo/news-crawler/master/docs/news/';
-      this.days = new Map(); // khóa ngày → Promise<tin[]>
+      this.days = (opts && opts.cache) || (typeof window !== 'undefined' ? sharedMap('__vstNewsDays') : new Map()); // khóa ngày → Promise<tin[]>
     }
 
-    async getDays(offset, count) {
+    // force: tải lại 2 ngày gần nhất (file hôm nay / hôm qua còn được bổ sung trong ngày).
+    async getDays(offset, count, force) {
       const keys = [];
       const now = Date.now() + 7 * 3600000; // giờ VN
       for (let i = offset; i < offset + count; i++) {
@@ -402,6 +416,7 @@ window.VST = window.VST || {};
         const p = (n) => String(n).padStart(2, '0');
         keys.push(p(d.getUTCMonth() + 1) + '-' + p(d.getUTCDate()) + '-' + d.getUTCFullYear());
       }
+      if (force) keys.slice(0, Math.max(0, 2 - offset)).forEach((k) => this.days.delete(k));
       const results = await Promise.allSettled(keys.map((k) => this._day(k)));
       const ok = results.filter((r) => r.status === 'fulfilled');
       if (!ok.length) throw toDataError(results[0].reason);
@@ -439,7 +454,7 @@ window.VST = window.VST || {};
     constructor(opts) {
       this.proxies = opts.proxies;
       this.cacheMs = opts.cacheMs || 0;
-      this.cache = new Map(); // url → { at, p }
+      this.cache = typeof window !== 'undefined' ? sharedMap('__vstFeedCache') : new Map(); // url → { at, p } (dùng chung trong khung)
       this.best = 0;          // chỉ số proxy chạy được gần nhất
     }
 
@@ -674,6 +689,29 @@ window.VST = window.VST || {};
     return Date.UTC(p[0], p[1] - 1, p[2]) / 1000 - 7 * 3600;
   }
 
+  // ---------- Tải sẵn tin tức khi vào web (khung index.html gọi sau khi đăng nhập) ----------
+  // Tin news-crawler newsDays ngày (thẻ Tin tức ở Tổng quan, tab Tin tức của Đồ thị kỹ thuật) + RSS mọi báo của trang Đọc báo
+  // (VST.config.reader). Kết quả vào bộ nhớ đệm chung (sharedMap) nên các trang con mở ra là có tin ngay. Lỗi thì bỏ qua:
+  // trang con tự tải lại khi mở. Làm mới: nút "Tải lại" ở trang Đọc báo.
+  async function preloadNews(cfg) {
+    const out = { news: 0, feeds: 0 };
+    try { out.news = (await new NewsSource().getDays(0, (cfg && cfg.newsDays) || 7)).length; } catch (e) { /* bỏ qua */ }
+    const rcfg = VST.config && VST.config.reader;
+    if (!rcfg || (cfg && cfg.feeds === false)) return out;
+    const fs = new FeedSource({ proxies: rcfg.proxies, cacheMs: rcfg.cacheMinutes * 60000 });
+    const urls = [];
+    rcfg.sources.forEach((src) => (src.feeds || []).forEach((f) => urls.push(f.url)));
+    let next = 0;
+    async function worker() {
+      while (next < urls.length) {
+        const u = urls[next++];
+        try { await fs.getFeed(u); out.feeds++; } catch (e) { /* bỏ qua */ }
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(rcfg.batchSize || 4, urls.length) }, worker));
+    return out;
+  }
+
   // ---------- Giá cả sàn trong một phiên (độ rộng, tác động chỉ số ở trang Tổng quan) ----------
   // API finfo VNDirect stock_prices (cùng hệ thống với P/E, P/B ở FundamentalSource; 2 tên miền, thử lần lượt).
   // getDay(date): mọi cổ phiếu của 3 sàn trong ngày 'YYYY-MM-DD' (giờ VN), mỗi sàn một lần gọi →
@@ -783,6 +821,7 @@ window.VST = window.VST || {};
   VST.SsiBoardFeed = SsiBoardFeed;
   VST.SsiRealtimeFeed = SsiRealtimeFeed;
   VST.NewsSource = NewsSource;
+  VST.preloadNews = preloadNews;
   VST.FeedSource = FeedSource;
   VST.parseSsiQuote = parseSsi;
 })();

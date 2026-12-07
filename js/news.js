@@ -153,4 +153,5 @@
   }
 
   VST.StockNews = StockNews;
+  VST.news.timeAgo = timeAgo;
 })(typeof window !== 'undefined' ? window : globalThis);

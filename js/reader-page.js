@@ -93,7 +93,7 @@ VST.auth.guard().then(function (ctx) {
     state.failed = {};
     const tasks = [];
     rcfg.sources.forEach(function (src) {
-      if (src.crawler) tasks.push({ key: src.id, src: src, run: loadCrawler });
+      if (src.crawler) tasks.push({ key: src.id, src: src, run: (s) => loadCrawler(s, force) });
       else src.feeds.forEach((f) => tasks.push({ key: f.url, src: src, run: () => feeds.getFeed(f.url, force).then((it) => rd.tag(it, src, f.cat)) }));
     });
     let done = 0;
@@ -134,8 +134,9 @@ VST.auth.guard().then(function (ctx) {
   }
 
   // Kho news-crawler: tin Vietstock gắn vào báo Vietstock, các báo khác vào nhóm "Tổng hợp VN".
-  async function loadCrawler(src) {
-    const items = await new VST.NewsSource().getDays(0, rcfg.crawlerDays);
+  // force (nút Tải lại / tự làm mới): đọc lại file hôm nay trong bộ nhớ đệm chung → mọi trang khác cũng thấy tin mới.
+  async function loadCrawler(src, force) {
+    const items = await new VST.NewsSource().getDays(0, rcfg.crawlerDays, force);
     const byName = {};
     rcfg.sources.forEach((s) => { byName[rd.fold(s.name)] = s; });
     return items.map(function (it) {
