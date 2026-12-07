@@ -9,7 +9,7 @@
 //   active Chủ động  KL mua (hoặc bán) chủ động ≥ share tổng KL khớp trong windowMs, giá trị ≥ minValue
 //   zone   Vùng cầu / Vùng cản  giá đi vào vùng [đáy 20 phiên, + atr × ATR14] / [đỉnh 20 phiên − atr × ATR14, đỉnh]
 //   big    Lệnh lớn  một lần khớp có giá trị ≥ max(minValue, dailyShare × GTGD TB 20 phiên), ghi mua/bán chủ động
-//   wall   Tường mua/bán  1 trong 3 bước giá chờ có giá trị ≥ max(minValue, dailyShare × GTGD TB) và KL ≥ ratio × trung vị
+//   wall   Đỡ giá/Chặn giá (lệnh kê mua/bán lớn)  1 trong 3 bước giá chờ có giá trị ≥ max(minValue, dailyShare × GTGD TB) và KL ≥ ratio × trung vị
 //          các bước còn lại; báo khi xuất hiện, khi bị khớp hết (đã có khớp tại/qua mức giá đó) hoặc bị rút.
 // Cùng mã + cùng loại (+ hướng) chỉ báo lại sau cooldownMs (lệnh lớn: big.cooldownMs).
 (function (root) {
@@ -18,7 +18,7 @@
   const LABELS = {
     value: 'GTGD', 'speed-up': 'Tăng tốc', 'speed-down': 'Giảm tốc', 'active-buy': 'Mua chủ động', 'active-sell': 'Bán chủ động',
     'zone-demand': 'Vùng cầu', 'zone-supply': 'Vùng cản', 'big-buy': 'Lệnh lớn', 'big-sell': 'Lệnh lớn', big: 'Lệnh lớn',
-    'wall-bid': 'Tường mua', 'wall-ask': 'Tường bán',
+    'wall-bid': 'Đỡ giá', 'wall-ask': 'Chặn giá',
   };
 
   // Mốc nền của một mã từ nến ngày (tăng dần). todayKey: số ngày (giờ VN) của phiên đang giao dịch → bỏ nến hôm nay.
@@ -167,7 +167,7 @@
       }
       s.lastPrice = price;
 
-      // --- Tường mua / bán ---
+      // --- Đỡ giá / Chặn giá (lệnh kê mua / bán lớn) ---
       if (Array.isArray(q.bids) && Array.isArray(q.asks)) {
         const levels = [];
         q.bids.forEach((l) => { if (l && l.price > 0 && l.vol > 0) levels.push({ side: 'bid', price: l.price, vol: l.vol }); });
@@ -187,7 +187,7 @@
         Object.keys(walls).forEach(function (k) {
           if (s.walls[k] || first) return;
           const w = walls[k];
-          emit('wall-' + w.side, 'wall-' + k, 'lệnh chờ ' + (w.side === 'bid' ? 'mua ' : 'bán ') + fmtInt(w.vol) + ' cp giá ' +
+          emit('wall-' + w.side, 'wall-' + k, 'kê ' + (w.side === 'bid' ? 'mua ' : 'bán ') + fmtInt(w.vol) + ' cp giá ' +
             fmtPrice(w.price) + ' (' + fmtBn(w.value) + ' tỷ)');
         });
         Object.keys(s.walls).forEach(function (k) {
@@ -197,8 +197,8 @@
           const hit = s.tradePrices.some((t) => t.t >= w.seen && (w.side === 'bid' ? t.price <= w.price : t.price >= w.price)) ||
             (w.side === 'bid' ? price <= w.price : price >= w.price);
           if (!visible && !hit) return; // chỉ trôi ra ngoài 3 bước giá đang thấy
-          emit('wall-' + w.side, 'wallgone-' + k, (w.side === 'bid' ? 'tường mua ' : 'tường bán ') + fmtPrice(w.price) +
-            (hit ? ' đã bị khớp hết' : ' đã bị rút'));
+          emit('wall-' + w.side, 'wallgone-' + k, (w.side === 'bid' ? 'kê mua ' : 'kê bán ') + fmtPrice(w.price) +
+            (hit ? (w.side === 'bid' ? ' đã bị đánh hết' : ' đã bị ăn hết') : ' đã bị hủy'));
         });
         Object.keys(walls).forEach(function (k) { walls[k].seen = s.walls[k] ? s.walls[k].seen : now; });
         s.walls = walls;

@@ -161,19 +161,19 @@ test('Radar: GTGD đột biến theo mức, vùng cầu, chế độ im lặng',
   eq(q.push(quote({ totalVol: 200000, vol: 200000, side: 'B' }), T10 + 1000, { quiet: true }).length, 0, 'im lặng: không phát sự kiện');
 });
 
-test('Radar: tường mua xuất hiện và bị rút / bị khớp', function () {
+test('Radar: đỡ giá (kê mua lớn) xuất hiện và bị hủy / bị đánh hết', function () {
   const r = new rd.Radar(RCFG);
   r.setBaseline('AAA', { avgValue: 1e10, avgVol: 5e5, support: null, resistance: null, atr: 1 });
   const book = (bidVol) => ({ bids: [{ price: 20, vol: 10000 }, { price: 19.95, vol: bidVol }, { price: 19.9, vol: 12000 }],
     asks: [{ price: 20.05, vol: 9000 }, { price: 20.1, vol: 11000 }, { price: 20.15, vol: 10000 }] });
   r.push(quote(Object.assign({ totalVol: 10 }, book(10000))), T10);
   let ev = r.push(quote(Object.assign({ totalVol: 10 }, book(300000))), T10 + 1000); // 300.000 × 19,95 ≈ 6 tỷ
-  ok(ev.some((e) => e.kind === 'wall-bid' && /19,95/.test(e.text)), 'tường mua');
+  ok(ev.some((e) => e.kind === 'wall-bid' && /19,95/.test(e.text)), 'đỡ giá');
   ev = r.push(quote(Object.assign({ totalVol: 10 }, book(10000))), T10 + 2000);
-  ok(ev.some((e) => /bị rút/.test(e.text)), 'tường mua bị rút');
+  ok(ev.some((e) => /bị hủy/.test(e.text)), 'kê mua bị hủy');
   r.push(quote(Object.assign({ totalVol: 10 }, book(300000))), T10 + 700000);
   ev = r.push(quote(Object.assign({ totalVol: 300010, vol: 290000, price: 19.95, side: 'B' }, book(5000))), T10 + 701000);
-  ok(ev.some((e) => /bị khớp hết/.test(e.text)), 'tường mua bị khớp hết');
+  ok(ev.some((e) => /bị đánh hết/.test(e.text)), 'kê mua bị đánh hết');
 });
 
 console.log('\n' + pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');

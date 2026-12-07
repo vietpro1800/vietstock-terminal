@@ -46,13 +46,19 @@
   --ceil: #d946ef;   /* giá trần: tím */
   --floor: #22d3ee;  /* giá sàn: xanh lam */
   /* Radar (Tổng quan): gam dịu hợp nền đen – xanh than, không trùng màu giá. */
-  --rd-value: #e8b04b;  /* GTGD đột biến: vàng hổ phách */
-  --rd-up: #5fd39a;     /* tăng tốc / lệnh lớn mua (nhạt hơn --up) */
-  --rd-down: #f07a80;   /* giảm tốc / lệnh lớn bán (nhạt hơn --down) */
-  --rd-active: #e08a4f; /* mua/bán chủ động: cam đất */
-  --rd-demand: #4cc9e6; /* vùng cầu: xanh ngọc */
-  --rd-supply: #a78bfa; /* vùng cản: tím nhạt */
-  --rd-big: #6e8bff;    /* lệnh lớn, tường mua/bán: xanh nhấn */
+  /* Radar: suy từ màu giá — phía mua họ xanh lá, phía bán họ đỏ, GTGD vàng; vùng cầu/cản = màu sàn/trần */
+  --rd-value: var(--ref);                                   /* GTGD đột biến */
+  --rd-up: var(--up);                                       /* tăng tốc */
+  --rd-down: var(--down);                                   /* giảm tốc */
+  --rd-active-buy: color-mix(in srgb, var(--up) 60%, var(--ref));    /* mua chủ động: xanh nõn chuối */
+  --rd-active-sell: color-mix(in srgb, var(--down) 60%, var(--ref)); /* bán chủ động: cam */
+  --rd-big-buy: color-mix(in srgb, var(--up) 60%, var(--text));      /* khớp lớn mua: xanh bạc hà */
+  --rd-big-sell: color-mix(in srgb, var(--down) 60%, var(--text));   /* khớp lớn bán: đỏ san hô */
+  --rd-wall-bid: color-mix(in srgb, var(--up) 50%, var(--floor));    /* đỡ giá: xanh ngọc lục */
+  --rd-wall-ask: color-mix(in srgb, var(--down) 55%, var(--ceil));   /* chặn giá: hồng đậm */
+  --rd-demand: var(--floor);                                /* vùng cầu */
+  --rd-supply: var(--ceil);                                 /* vùng cản */
+  --rd-big: var(--accent);                                  /* lệnh lớn chưa rõ phía */
   --rd-scan: #2dd4bf;   /* vạch quét */
   --rd-on: #0b0f14;     /* chữ trên ô Radar vừa có sự kiện */
   --pb-flash: rgba(255, 255, 255, 0.28);
@@ -3077,18 +3083,18 @@ a.ov-ix:hover { border-color: var(--border-strong); transform: translateY(-1px);
 .rdr { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
 .rdr-grid { position: relative; display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 5px; align-content: start; overflow: hidden; }
 .rdr-cell {
-  min-height: 34px; padding: 0 4px; border: 0; border-radius: var(--radius-sm); background: var(--bg-elev); color: var(--text-dim);
+  min-height: 34px; padding: 0 4px; border: 0; border-radius: var(--radius-sm); background: var(--bg-elev); color: color-mix(in srgb, var(--text) 75%, var(--text-dim));
   font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; transition: background 0.3s var(--ease), color 0.3s var(--ease), box-shadow 0.3s var(--ease);
 }
 .rdr-cell:hover { color: var(--text); background: var(--bg-hover); }
 /* Có sự kiện: nền nhạt + viền/chữ cùng màu; 20 giây đầu (.fresh) tô kín màu dịu có quầng sáng. */
 .rdr-cell.hit {
-  background: color-mix(in srgb, var(--rd-c) 16%, var(--bg-elev)); color: var(--rd-c);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rd-c) 45%, transparent);
+  background: color-mix(in srgb, var(--rd-c) 30%, var(--bg-elev)); color: var(--rd-c);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rd-c) 70%, transparent);
 }
 .rdr-cell.hit.fresh {
-  background: color-mix(in srgb, var(--rd-c) 82%, var(--bg-elev)); color: var(--rd-on);
-  box-shadow: 0 0 16px -4px var(--rd-c);
+  background: var(--rd-c); color: var(--rd-on);
+  box-shadow: 0 0 18px -3px var(--rd-c);
 }
 /* Vạch quét chạy ngang lưới (chỉ trang trí, khi đang khớp lệnh liên tục). */
 .rdr-grid.is-scanning::after {
@@ -3099,23 +3105,26 @@ a.ov-ix:hover { border-color: var(--border-strong); transform: translateY(-1px);
 }
 @keyframes rdr-scan { from { transform: translateX(-100%); } to { transform: translateX(385%); } }
 .rdr-feed { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.rdr-feed-h { margin: 0 0 6px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-dim); }
+.rdr-feed-h { margin: 0 0 6px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text); }
 .rdr-list { list-style: none; margin: 0; padding: 0; max-height: 360px; overflow-y: auto; overscroll-behavior: contain; }
 .rdr-item { padding: 8px 0; border-bottom: 1px solid var(--border); }
 .rdr-item:last-child { border-bottom: 0; }
 .rdr-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.rdr-line time { font-size: 12px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.rdr-line time { font-size: 12px; color: color-mix(in srgb, var(--text) 80%, var(--text-dim)); font-variant-numeric: tabular-nums; }
 .rdr-sym { min-height: 28px; padding: 0 2px; border: 0; background: none; color: var(--text); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
 .rdr-sym:hover { color: var(--accent); }
-.rdr-tag { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; color: var(--rd-c); background: color-mix(in srgb, var(--rd-c) 14%, var(--bg-elev)); white-space: nowrap; }
-.rdr-text { margin: 2px 0 0; font-size: 13px; color: var(--text-dim); line-height: 1.4; }
-.rdr-item:nth-child(n + 4) { opacity: 0.8; }
-.rdr-item:nth-child(n + 8) { opacity: 0.6; }
+.rdr-tag { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; color: var(--rd-c); background: color-mix(in srgb, var(--rd-c) 24%, var(--bg-elev)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rd-c) 45%, transparent); white-space: nowrap; }
+.rdr-text { margin: 2px 0 0; font-size: 13px; color: var(--text); line-height: 1.4; }
 .k-value { --rd-c: var(--rd-value); }
-.k-speed-up, .k-big-buy { --rd-c: var(--rd-up); }
-.k-speed-down, .k-big-sell { --rd-c: var(--rd-down); }
-.k-big, .k-wall-bid, .k-wall-ask { --rd-c: var(--rd-big); }
-.k-active-buy, .k-active-sell { --rd-c: var(--rd-active); }
+.k-speed-up { --rd-c: var(--rd-up); }
+.k-speed-down { --rd-c: var(--rd-down); }
+.k-active-buy { --rd-c: var(--rd-active-buy); }
+.k-active-sell { --rd-c: var(--rd-active-sell); }
+.k-big-buy { --rd-c: var(--rd-big-buy); }
+.k-big-sell { --rd-c: var(--rd-big-sell); }
+.k-big { --rd-c: var(--rd-big); }
+.k-wall-bid { --rd-c: var(--rd-wall-bid); }
+.k-wall-ask { --rd-c: var(--rd-wall-ask); }
 .k-zone-demand { --rd-c: var(--rd-demand); }
 .k-zone-supply { --rd-c: var(--rd-supply); }
 @media (prefers-reduced-motion: reduce) {
