@@ -162,5 +162,40 @@ test('FundamentalSource: đọc P/E, P/B từ VNDirect và TCBS', function () {
   eq(FS.parseTcbs([]), null);
 });
 
+test('flow: mua/bán chủ động, lệnh lớn và siêu lớn tách theo giá trị 1 lần khớp', function () {
+  const cfg = { big: 500e6, huge: 2e9 };
+  const f = ov.flow([
+    { price: 50, vol: 1000, side: 'M' },        // 50 triệu: chỉ tính chủ động
+    { price: 50, vol: 20000, side: 'B' },       // 1 tỷ: lệnh lớn bán
+    { price: 50, vol: 50000, side: 'M' },       // 2,5 tỷ: siêu lớn mua
+    { price: 50, vol: 10000, side: 'M' },       // 500 triệu: đúng ngưỡng lớn
+    { price: 50, vol: 999, side: 'X' },         // không rõ phía: bỏ
+    { price: 0, vol: 1000, side: 'M' },         // giá 0: bỏ
+  ], cfg);
+  eq(f.active.count, 4); near(f.active.buy, 50e6 + 2.5e9 + 500e6); near(f.active.sell, 1e9);
+  near(f.big.buy, 500e6); near(f.big.sell, 1e9); near(f.big.net, -500e6); near(f.big.buyPct, 1 / 3);
+  near(f.huge.buy, 2.5e9); eq(f.huge.sell, 0); eq(f.huge.buyPct, 1);
+  eq(ov.flow([], cfg).big.buyPct, null, 'chưa có lệnh');
+});
+
+test('foreignFlow: khối ngoại cộng dồn n phiên gần nhất', function () {
+  const rows = [1, 2, 3, 4, 5, 6].map((i) => ({ time: i, buyVal: i * 10, sellVal: 30 }));
+  const f = ov.foreignFlow(rows, 5);
+  eq(f.sessions, 5); eq(f.buy, 200); eq(f.sell, 150); eq(f.net, 50); near(f.buyPct, 200 / 350);
+  eq(ov.foreignFlow(rows, 30).sessions, 6, 'ít phiên hơn n');
+  eq(ov.foreignFlow([], 5), null);
+});
+
+test('sessionPos / sessionBars: trục phiên bỏ nghỉ trưa, chỉ nến trong giờ giao dịch của ngày', function () {
+  const at = (d, h, m) => Date.UTC(2026, 11, d, h - 7, m) / 1000; // giờ VN
+  eq(ov.sessionPos(at(7, 9, 0)), 0); eq(ov.sessionPos(at(7, 14, 45)), 1);
+  near(ov.sessionPos(at(7, 11, 30)), 150 / 255); near(ov.sessionPos(at(7, 12, 15)), 150 / 255, 'nghỉ trưa');
+  near(ov.sessionPos(at(7, 13, 0)), 150 / 255); near(ov.sessionPos(at(7, 10, 30)), 90 / 255);
+  eq(ov.sessionPos(at(7, 8, 30)), 0); eq(ov.sessionPos(at(7, 15, 10)), 1);
+  const b = (t) => ({ time: t, close: 1 });
+  const list = ov.sessionBars([b(at(5, 14, 0)), b(at(7, 8, 50)), b(at(7, 9, 15)), b(at(7, 13, 5)), b(at(7, 14, 45)), b(at(7, 15, 0))], at(7, 14, 45));
+  eq(list.length, 3);
+});
+
 console.log('\n' + pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);

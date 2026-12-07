@@ -277,7 +277,6 @@
 
   function setupPalette() {
     const input = $('palette-input');
-    $('shell-search').addEventListener('click', openPalette);
     $('shell-palette').addEventListener('click', function (e) {
       if (e.target === this) closePalette();
       const li = e.target.closest('[data-i]');

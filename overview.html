@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20270225"></script>
+  <script src="js/theme.js?v=20270226"></script>
   <title>Tổng quan · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270225">
+  <link rel="stylesheet" href="css/style.css?v=20270226">
 </head>
 <body>
   <header class="topbar">
@@ -69,6 +69,14 @@
           <a id="ov-s-chart-link" class="btn btn-sm" href="dashboard.html">Mở Đồ thị kỹ thuật</a>
           <a id="ov-s-analysis-link" class="btn btn-sm" href="dashboard.html?tab=analysis">Phân tích</a>
         </div>
+      </section>
+
+      <section class="panel ov-tile ov-s-flow" aria-labelledby="ov-s-flow-title">
+        <div class="ov-head">
+          <h2 id="ov-s-flow-title" class="ov-h">Dòng tiền</h2>
+          <div id="ov-s-flowdays" class="ov-seg" role="group" aria-label="Số phiên cộng dồn khối ngoại"></div>
+        </div>
+        <div id="ov-s-flowbody" class="ov-flow"></div>
       </section>
 
       <section class="panel ov-tile ov-s-chart" aria-labelledby="ov-s-chart-title">
@@ -188,27 +196,22 @@
     <section class="ov-mkt ov-shortcuts" aria-label="Lối tắt" id="ov-shortcuts"></section>
   </main>
 
-  <footer class="footer">
-    Dữ liệu: nến ngày VNDirect (dchart), giá cả sàn từ API finfo VNDirect, giá khớp và sổ lệnh realtime từ bảng giá SSI (không chính thức); khối ngoại và tỷ số tài chính
-    theo quý từ kho dữ liệu mở vnstock-js; P/E, P/B từ VNDirect (dự phòng TCBS); tin tức qua dự án mã nguồn mở news-crawler.
-    Tác động chỉ số là ước tính (VN30: trọng số suy từ lịch sử giá). Tín hiệu kỹ thuật chỉ mang tính tham khảo, không phải khuyến nghị đầu tư.
-  </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20270225"></script>
-  <script src="js/auth.js?v=20270225"></script>
-  <script src="js/data.js?v=20270225"></script>
-  <script src="js/indicators.js?v=20270225"></script>
-  <script src="js/backtest.js?v=20270225"></script>
-  <script src="js/signals.js?v=20270225"></script>
-  <script src="js/universe.js?v=20270225"></script>
-  <script src="js/priceboard.js?v=20270225"></script>
-  <script src="js/consult.js?v=20270225"></script>
-  <script src="js/news.js?v=20270225"></script>
-  <script src="js/overview.js?v=20270225"></script>
-  <script src="js/impact.js?v=20270225"></script>
-  <script src="js/radar.js?v=20270225"></script>
-  <script src="js/overview-symbol.js?v=20270225"></script>
-  <script src="js/overview-page.js?v=20270225"></script>
+  <script src="js/config.js?v=20270226"></script>
+  <script src="js/auth.js?v=20270226"></script>
+  <script src="js/data.js?v=20270226"></script>
+  <script src="js/indicators.js?v=20270226"></script>
+  <script src="js/backtest.js?v=20270226"></script>
+  <script src="js/signals.js?v=20270226"></script>
+  <script src="js/universe.js?v=20270226"></script>
+  <script src="js/priceboard.js?v=20270226"></script>
+  <script src="js/consult.js?v=20270226"></script>
+  <script src="js/news.js?v=20270226"></script>
+  <script src="js/overview.js?v=20270226"></script>
+  <script src="js/impact.js?v=20270226"></script>
+  <script src="js/radar.js?v=20270226"></script>
+  <script src="js/overview-symbol.js?v=20270226"></script>
+  <script src="js/overview-page.js?v=20270226"></script>
 </body>
 </html>
