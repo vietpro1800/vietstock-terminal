@@ -65,7 +65,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   qua `VST.SsiBoardFeed`. **Tổng quan một mã**: ô nhập mã `#ov-search` trong thẻ lời chào (không chuyển sang Đồ thị kỹ thuật) + hàng chip
   `#ov-chips` Thị trường / tối đa 5 mã xem gần đây (`localStorage` `vst.overview.v1`; từ 768px cùng 1 hàng: lời chào | chip ở khoảng giữa | ô "Tìm kiếm" 220px), `overview.html?symbol=HPG` mở thẳng; `main.ov.sym-mode` ẩn thẻ `.ov-mkt`,
   hiện `#ov-sym.ov-symview` (`display: contents` để thẻ nằm trong lưới; không dùng lớp `.ov-sym` — đó là tên mã trong hàng danh sách). `js/overview-symbol.js` (`VST.SymbolOverview`): thẻ Giá (TC/trần/sàn, KL so với TB20),
-  **Dòng tiền** (`.ov-s-flow`, từ 1200px nằm dưới thẻ Giá, Biểu đồ giá cao 2 hàng bên phải): mua/bán chủ động, Lệnh lớn, Siêu lớn = lệnh khớp realtime SSI
+  **Dòng tiền** (`.ov-s-flow`; từ 1200px Giá | Dòng tiền | Biểu đồ giá cùng 1 hàng, mỗi thẻ 2 cột): mua/bán chủ động, Lệnh lớn, Siêu lớn = lệnh khớp realtime SSI (KL = phần tăng tổng KL giữa 2 tin, như Radar)
   kể từ khi mở trang (không có nguồn lịch sử lệnh lớn hay tự doanh cho trang tĩnh — vnstock-js/Vietcap cần máy chủ trung gian), ngưỡng giá trị 1 lần khớp `overview.flow.big/huge`;
   Khối ngoại cộng dồn 5/10/20/30 phiên (`flow.sessions`, `ForeignSource`); câu tóm tắt tiền lớn/khối ngoại,
   Biểu đồ giá dạng đường SVG chọn kỳ 1T…5N (nhãn đỉnh/đáy, KL, rê chuột xem phiên), Hiệu suất so với VN-Index, Biên độ (biểu đồ đường **trong phiên** từ nến phút
