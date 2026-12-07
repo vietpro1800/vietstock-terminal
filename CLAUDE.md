@@ -17,7 +17,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   (Be Vietnam Pro qua Google Fonts, nạp ở mọi trang). Bảng giá (`--ssi-*`), Đồ thị kỹ thuật (`--fa-*`), Bản đồ nhiệt (`--hm-bg`) cũng dùng nền đen tuyền + xanh than `#0a131c` đan xen; RRG có vùng vẽ nền `--bg`.
   Trang có bảng màu riêng (`body.pbpage`, `.fa`, `.hmpage`, `.tppage`) đặt
   `--shadow: none; --sheen: none` để giữ kiểu cũ. `--bg-panel`, `--grid`, `--accent` phải là hex 6 ký tự (JS biểu đồ đọc).
-  **Giao diện sáng**: `js/theme.js` nạp trong `<head>` mọi trang (ngay sau `<meta name="theme-color">`), đặt `<html data-theme="dark|light">`
+  **Giao diện sáng**: `js/theme.js` nạp trong `<head>` mọi trang (ngay sau `<meta name="theme-color">`, tiếp theo là `js/clock.js`), đặt `<html data-theme="dark|light">`
   theo `localStorage` `vst.theme` = `dark` (mặc định) | `light` | `system`; CSS đổi biến ở khối `html[data-theme="light"]` (màu giá đậm hơn).
   Nút `#shell-theme-btn` trên thanh khung xoay vòng Tối → Sáng → Theo hệ thống; trang con đổi theo qua sự kiện `storage`.
   Trang có bảng màu riêng đặt `<html data-theme-fixed>` (luôn tối; Đồ thị kỹ thuật nền trắng = `data-theme-fixed="light"`): `dashboard`, `priceboard`, `heatmap`, `temple`, `login`, `reset-password`;
@@ -92,6 +92,11 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   có thể chạy HTML mới với JS/CSS cũ (GitHub Pages cho cache 10 phút).
 - **Tách file rõ ràng**:
   - `css/style.css` — toàn bộ style.
+  - `js/clock.js` — **đồng hồ chuẩn**: nạp trong `<head>` mọi trang ngay sau `theme.js`, trước mọi script khác; thay `window.Date` bằng lớp con
+    cộng độ lệch giờ máy so với máy chủ (máy người dùng chạy sai giờ, vd. nhanh 15 phút) cho `Date.now()` / `new Date()` không tham số → mọi code
+    (giờ phiên, Radar, Dòng tiền, thư viện biểu đồ, Supabase) tự dùng giờ đúng, không cần sửa từng chỗ. Độ lệch lưu `localStorage` `vst.clock.v1`
+    (áp ngay khi nạp trang, trang con nhận qua `storage`); khung đo lại bằng `VST.ClockSource` (`data.js`, HEAD `index.html` đọc tiêu đề `Date`)
+    khi vào web và mỗi lần kiểm phiên bản; lệch < 2 giây bỏ qua. Giờ máy thật: `VST.clock.realNow()`. Kiểm thử: `node tests/clock.test.js`.
   - `js/config.js` — hằng số cấu hình (danh sách mã, chu kỳ làm mới, khung thời gian).
   - `js/data.js` — lớp lấy dữ liệu. **Mọi lệnh gọi mạng chỉ nằm ở đây.** Đổi nguồn dữ liệu
     = viết lớp mới cùng giao diện (`getHistory`, `getHistoryBatch`) rồi đổi một dòng trong `app.js`.
