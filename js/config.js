@@ -188,7 +188,7 @@ VST.config = {
     },
     // Tổng quan một mã — thẻ "Dòng tiền trong phiên": mua/bán chủ động, lệnh lớn, siêu lớn tính từ lệnh khớp realtime SSI kể từ khi mở trang
     // (phía chủ động suy bằng SsiBoardFeed.inferSide; ngưỡng giá trị 1 lần khớp, đồng: lớn = [big, huge), siêu lớn ≥ huge).
-    flow: { big: 500e6, huge: 2e9, markers: 40 },
+    flow: { big: 500e6, huge: 2e9, markers: 40, storeKey: 'vst.overview.flow.v1', storeSymbols: 8, storeMax: 4000 },
     // Biểu đồ trong phiên (thẻ Biên độ giá): nến phút VNDirect của phiên gần nhất, làm mới trong giờ giao dịch.
     intraday: { resolution: '1', days: 6, refreshMs: 60000 },
     // Thẻ "Tác động chỉ số" (js/impact.js). VN30: trọng số ước lượng từ fitDays phiên, kéo về tiên nghiệm vốn hóa giới hạn cap.

@@ -59,6 +59,7 @@ VST.auth.guard().then(function (ctx) {
   const symView = new VST.SymbolOverview({
     source: source,
     foreign: new VST.ForeignSource(),
+    trades: new VST.TradeHistorySource(),
     fund: fund,
     news: new VST.NewsSource(),
     strategies: strategies,
@@ -66,6 +67,7 @@ VST.auth.guard().then(function (ctx) {
     onStatus: function (kind, text) { if (state.symbol) setStatus(kind, text); },
     onError: function (msg) { if (state.symbol) showNotice(msg); },
   });
+  window.addEventListener('pagehide', function () { symView.saveFlow(true); });
 
   VST.auth.mountUserBar($('user-bar'), ctx.profile, 'overview');
   $('notice-close').addEventListener('click', () => { $('notice').hidden = true; });

@@ -282,11 +282,40 @@
       const v = t.price * 1000 * t.vol;
       const k = t.side === 'M' ? 'buy' : 'sell';
       out.active[k] += v; out.active.count++;
+      if (t.est) return; // ước tính từ nến phút: 1 nến gộp nhiều lệnh → không xếp lệnh lớn/siêu lớn
       const g = v >= huge ? out.huge : v >= big ? out.big : null;
       if (g) { g[k] += v; g.count++; }
     });
     Object.keys(out).forEach(function (k) { finishFlow(out[k]); });
     return out;
+  }
+
+  // Ước tính lệnh khớp từ nến phút (khi không có lịch sử khớp từng lệnh): mỗi nến = 1 "lệnh" KL cả phút ở giá đóng cửa,
+  // phía theo quy tắc tick: đóng cửa cao hơn phút trước → 'M', thấp hơn → 'B', bằng → giữ phía trước (đầu phiên so với ref,
+  // không có ref thì so với giá mở cửa của nến). Đánh dấu est: true để flow() không tính vào lệnh lớn/siêu lớn.
+  function barTrades(bars, ref) {
+    const out = [];
+    let prev = ref > 0 ? ref : null, side = '';
+    (bars || []).forEach(function (b) {
+      if (!b || !(b.close > 0) || !(b.volume > 0)) { if (b && b.close > 0) prev = b.close; return; }
+      const base = prev != null ? prev : b.open;
+      if (b.close > base) side = 'M';
+      else if (b.close < base) side = 'B';
+      prev = b.close;
+      if (side) out.push({ time: b.time, price: b.close, vol: b.volume, side: side, est: true });
+    });
+    return out;
+  }
+
+  // Ghép nguồn nền (lịch sử khớp lệnh hoặc ước tính từ nến phút, có hiệu lực đến mốc until — giây) với lệnh khớp realtime:
+  // nền lấy phần trước until (nến phút: các phút đã trọn trước until), realtime lấy từ until trở đi → không đếm trùng.
+  function mergeFlow(base, live) {
+    live = live || [];
+    if (!base || !base.trades) return live.slice();
+    const until = base.until || Infinity;
+    const cut = base.kind === 'bars' ? Math.floor(until / 60) * 60 : until;
+    const a = base.trades.filter(function (t) { return base.kind === 'bars' ? t.time + 60 <= cut : t.time <= cut; });
+    return a.concat(live.filter(function (t) { return t.time > cut || (base.kind === 'bars' && t.time >= cut); }));
   }
 
   function finishFlow(o) {
@@ -323,5 +352,5 @@
   VST.overview = { quote: quote, withLive: withLive, movers: movers, breadth: breadth, spark: spark, session: session, greeting: greeting,
     PERIODS: PERIODS, periodStart: periodStart, perf: perf, periodBars: periodBars, range52: range52, volume: volume,
     foreign: foreign, fundamentals: fundamentals, boardRows: boardRows, breadthBy: breadthBy, dateKey: dateKey,
-    flow: flow, sessionPos: sessionPos, sessionBars: sessionBars };
+    flow: flow, barTrades: barTrades, mergeFlow: mergeFlow, sessionPos: sessionPos, sessionBars: sessionBars };
 })(typeof window !== 'undefined' ? window : globalThis);

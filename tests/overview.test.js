@@ -205,5 +205,53 @@ test('sessionPos / sessionBars: trục phiên bỏ nghỉ trưa, chỉ nến tro
   eq(list.length, 3);
 });
 
+test('parseSsiQuote: khối ngoại cộng dồn từ trường 48–51 (bản ghi SSI thật của FPT)', function () {
+  const raw = 'MAIN|S#FPT|76300|20900|76200|142100|76100|212900' + '|'.repeat(15) + '76400|62600|76500|75200|76600|142500' +
+    '|'.repeat(15) + '76300|100|77200|hose|76200|76679.46|81843|6269498100|1375466|105425698200|300|0.39|3735300|286420800000' +
+    '|'.repeat(10) + '276457577|s';
+  const q = globalThis.VST.parseSsiQuote(raw);
+  eq(q.totalVol, 3735300);
+  eq(q.foreign.buyVol, 81843); eq(q.foreign.buyVal, 6269498100); eq(q.foreign.sellVol, 1375466); eq(q.foreign.sellVal, 105425698200);
+  eq(globalThis.VST.parseSsiQuote('hose|S#AAA|1|2').foreign, null, 'tin ngắn → không có khối ngoại');
+});
+
+test('TradeHistorySource.parse: lệnh khớp TCBS → giây Unix theo ngày VN, nghìn đồng, M/B, cũ → mới', function () {
+  const parse = globalThis.VST.TradeHistorySource.parse;
+  const now = Date.UTC(2026, 11, 7, 7, 0) / 1000; // 14:00 giờ VN
+  const at = (h, m, sec) => Date.UTC(2026, 11, 7, h - 7, m, sec) / 1000;
+  const t = parse([
+    { p: 26600, v: 1000, a: 'BU', t: '13:59:58' },
+    { p: 26550, v: 500, a: 'SD', t: '13:59:58' },
+    { p: 26500, v: 0, a: 'SD', t: '13:59:00' },
+    { p: 26500, v: 3000, a: '', t: '09:14:59' },
+    { p: 26.5, v: 200, a: 'BU', t: 'x' },
+  ], now);
+  eq(t.length, 3);
+  eq(t[0].time, at(9, 14, 59)); eq(t[0].side, ''); eq(t[0].price, 26.5);
+  eq(t[1].side, 'B'); eq(t[1].price, 26.55, 'cùng giây giữ thứ tự cũ → mới');
+  eq(t[2].side, 'M'); eq(t[2].time, at(13, 59, 58)); eq(t[2].vol, 1000);
+});
+
+test('barTrades: ước tính phía từ nến phút (tick rule), est không tính lệnh lớn/siêu lớn', function () {
+  const b = (t, close, volume) => ({ time: t, open: close, close: close, volume: volume });
+  const tr = ov.barTrades([b(60, 10.1, 100000), b(120, 10.1, 50000), b(180, 10, 300000), b(240, 10, 0), b(300, 10.2, 1000)], 10);
+  eq(tr.map((x) => x.side).join(''), 'MMBM', 'bằng giá giữ phía trước, nến KL 0 bỏ');
+  eq(tr.every((x) => x.est), true);
+  const f = ov.flow(tr, { big: 1e8, huge: 1e9 });
+  near(f.active.buy, 10.1 * 1000 * 150000 + 10.2 * 1000 * 1000); near(f.active.sell, 10 * 1000 * 300000);
+  eq(f.big.count + f.huge.count, 0, 'nến phút không phải 1 lệnh');
+  eq(ov.barTrades([b(60, 10, 100)], 0).length, 0, 'không có ref, đóng = mở → chưa biết phía');
+});
+
+test('mergeFlow: nền đến mốc until + realtime sau mốc, không đếm trùng', function () {
+  const T = (time, side) => ({ time: time, price: 10, vol: 100, side: side || 'M' });
+  const ticks = { kind: 'ticks', trades: [T(100), T(200), T(300)], until: 250 };
+  eq(ov.mergeFlow(ticks, [T(240, 'B'), T(260, 'B')]).map((x) => x.time).join(), '100,200,260');
+  const bars = { kind: 'bars', trades: [T(60), T(120), T(180)], until: 200 };
+  eq(ov.mergeFlow(bars, [T(200, 'B'), T(230, 'B')]).map((x) => x.time).join(), '60,120,200,230', 'phút 180 chưa trọn trước mốc 200 → bỏ; realtime từ phút 180');
+  eq(ov.mergeFlow(null, [T(5)]).length, 1);
+  eq(ov.mergeFlow({ kind: 'bars', trades: [T(60)], until: Infinity }, []).length, 1, 'chưa có realtime → toàn bộ nền');
+});
+
 console.log('\n' + pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);

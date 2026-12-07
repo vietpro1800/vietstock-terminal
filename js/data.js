@@ -381,6 +381,9 @@ window.VST = window.VST || {};
       change: change,
       pct: ref > 0 ? (change / ref) * 100 : 0,
       totalVol: num(54),
+      // Khối ngoại cộng dồn trong ngày: trường 48/49 = KL/GT mua, 50/51 = KL/GT bán (GT theo đồng; GT/KL đúng bằng giá khớp
+      // trong bản ghi thật, cập nhật tách khỏi tổng KL). vnstock-js đặt tên 48/49 là totalBuy* nhưng có cả cặp bán + giá trị.
+      foreign: p.length > 51 ? { buyVol: num(48), buyVal: num(49), sellVol: num(50), sellVal: num(51) } : null,
       side: '', // trường 66 của SSI luôn là "s" (đã kiểm với bản ghi thật) → SsiBoardFeed tự suy bằng inferSide
       // lastUpdated có thể là mili giây hoặc giây; không rõ thì lấy giờ máy.
       time: t > 1e12 ? t / 1000 : t > 1e9 ? t : Date.now() / 1000,
@@ -617,6 +620,76 @@ window.VST = window.VST || {};
   // getRatios(symbol): tỷ số theo quý gần nhất từ kho dữ liệu mở vnstock-js trên GitHub (data/ratios.json, cập nhật hằng
   //   tuần, cho phép CORS): { symbol, period, roe, roa, roic, grossMargin, ebitMargin, currentRatio, quickRatio, debtToEquity,
   //   dividendYield, shares } (tỷ lệ, không phải %). Tải 1 lần (~400 KB) cho mọi mã; mã không có → null.
+  // Lịch sử khớp lệnh trong ngày của một mã (thẻ Dòng tiền ở Tổng quan một mã, để có số liệu từ đầu phiên).
+  // API công khai TCBS stock-insight intraday (như vnstock bản cũ): GET …/intraday/<MÃ>/his/paging?page=N&size=S&headIndex=-1
+  // → { total?, data: [{ p giá (đồng), v KL, a 'BU' mua chủ động | 'SD' bán chủ động | '' (ATO/ATC), t 'HH:MM:SS' }] } mới nhất trước.
+  // Chưa kiểm được từ trình duyệt (CORS) → lỗi thì trang lùi về ước tính từ nến phút. getDay(mã) → [{ time, price, vol, side }] cũ → mới.
+  class TradeHistorySource {
+    constructor(opts) {
+      opts = opts || {};
+      this.urls = opts.urls || ['https://apipubaws.tcbs.com.vn/stock-insight/v1/intraday/'];
+      this.size = opts.size || 1000;
+      this.maxPages = opts.maxPages || 40;
+    }
+
+    async getDay(symbol, now) {
+      let lastErr = null;
+      for (const base of this.urls) {
+        try {
+          return await this._load(base + encodeURIComponent(symbol) + '/his/paging', now);
+        } catch (e) { lastErr = e; }
+      }
+      throw toDataError(lastErr || {}, symbol);
+    }
+
+    async _load(url, now) {
+      const self = this;
+      const page = function (n) { return fetchJson(url + '?page=' + n + '&size=' + self.size + '&headIndex=-1'); };
+      const first = await page(0);
+      const rows = first && Array.isArray(first.data) ? first.data.slice() : null;
+      if (!rows) { const e = new Error('parse'); e.kind = 'parse'; throw e; }
+      const per = rows.length;
+      const total = Number(first.total || first.numberOfItems) || 0;
+      let pages = per ? (total > per ? Math.ceil(total / per) : (per >= this.size ? this.maxPages : 1)) : 1;
+      pages = Math.min(pages, this.maxPages);
+      for (let n = 1; n < pages; n++) {
+        const j = await page(n);
+        const d = j && Array.isArray(j.data) ? j.data : [];
+        if (!d.length) break;
+        rows.push.apply(rows, d);
+        if (!total && d.length < per) break;
+      }
+      return parseTicks(rows, now);
+    }
+  }
+
+  // Hàm thuần: dòng TCBS → [{ time (giây Unix), price (nghìn đồng), vol, side 'M'|'B'|'' }] cũ → mới, bỏ trùng theo (giờ, giá, KL, thứ tự).
+  // now (giây, mặc định giờ máy) xác định ngày giao dịch theo giờ VN.
+  function parseTicks(rows, now) {
+    const n = now || Date.now() / 1000;
+    const vn = new Date((n + 7 * 3600) * 1000);
+    const day0 = Date.UTC(vn.getUTCFullYear(), vn.getUTCMonth(), vn.getUTCDate()) / 1000 - 7 * 3600;
+    const out = [];
+    (rows || []).forEach(function (r) {
+      if (!r) return;
+      const m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(String(r.t || r.time || ''));
+      const price = Number(r.p != null ? r.p : r.price), vol = Number(r.v != null ? r.v : r.volume);
+      if (!m || !(price > 0) || !(vol > 0)) return;
+      const a = String(r.a != null ? r.a : r.side || '').toUpperCase();
+      out.push({
+        time: day0 + Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3] || 0),
+        price: price > 1000 ? price / 1000 : price,
+        vol: vol,
+        side: a === 'BU' || a === 'B' || a === 'BUY' ? 'M' : a === 'SD' || a === 'S' || a === 'SELL' ? 'B' : '',
+      });
+    });
+    // API trả mới nhất trước; sắp xếp ổn định theo giờ.
+    out.reverse();
+    return out.map(function (x, i) { return [x, i]; })
+      .sort(function (a, b) { return a[0].time - b[0].time || a[1] - b[1]; })
+      .map(function (x) { return x[0]; });
+  }
+
   // getValuation(symbol): P/E, P/B theo giá mới nhất (file trên cố ý không có vì đổi theo giá). Thử lần lượt:
   //   API finfo VNDirect (ratios/latest, itemCode 51006 = P/E, 51012 = P/B; 2 tên miền) rồi API công khai TCBS
   //   (financialratio quý gần nhất: priceToEarning, priceToBook, earningPerShare, bookValuePerShare).
@@ -832,6 +905,8 @@ window.VST = window.VST || {};
   VST.VersionSource = VersionSource;
   VST.DataError = DataError;
   VST.ForeignSource = ForeignSource;
+  VST.TradeHistorySource = TradeHistorySource;
+  TradeHistorySource.parse = parseTicks;
   VST.FundamentalSource = FundamentalSource;
   VST.MarketSnapshotSource = MarketSnapshotSource;
   MarketSnapshotSource.parse = parseVndPrices;
