@@ -1,6 +1,7 @@
 // Tổng quan một mã trên trang Tổng quan (overview.html): chọn mã ở ô tìm kiếm trong thẻ lời chào → các thẻ bento
 // Giá (tham chiếu/trần/sàn, KL so với TB20), Biểu đồ giá dạng đường chọn khoảng thời gian, Hiệu suất (so với VN-Index),
-// Dòng tiền trong phiên (mua/bán chủ động, lệnh lớn, siêu lớn từ lệnh khớp realtime kể từ khi mở trang),
+// Dòng tiền trong phiên (mua/bán chủ động, lệnh lớn, siêu lớn từ đầu phiên: lịch sử khớp lệnh hoặc ước tính từ nến phút + lệnh khớp realtime;
+// khối ngoại mua/bán cộng dồn trong ngày từ tin SSI),
 // Biên độ giá (biểu đồ trong phiên từ nến phút, 1 tháng, 52 tuần), Chỉ số cơ bản (P/E, P/B, EPS, vốn hóa, ROE…), Hội chẩn kỹ thuật (VST.consult), Khối ngoại,
 // Sổ lệnh 3 bước giá + khớp lệnh gần nhất (realtime SSI do trang chuyển vào qua onQuote), Tín hiệu chiến lược, Tin tức.
 // Hàm tính thuần ở js/overview.js; mọi lệnh gọi mạng qua các lớp trong js/data.js. Không đụng tới thẻ thị trường.
@@ -35,8 +36,11 @@ window.VST = window.VST || {};
       this.dirty = false;
       this.plot = null;
       this.flowCfg = this.cfg.overview.flow;
-      this.flowTrades = [];   // lệnh khớp có mua/bán chủ động của mã trong phiên hôm nay (từ lúc mở trang)
+      this.flowTrades = [];   // lệnh khớp realtime có mua/bán chủ động của mã trong phiên hôm nay (lưu localStorage, còn khi tải lại trang)
       this.flowDay = null;
+      this.flowBase = null;   // nền từ đầu phiên: { kind: 'ticks' | 'bars', day, trades, until } (xem ov.mergeFlow)
+      this.ticks = null;      // lịch sử khớp lệnh: null = chưa thử, 'fail', { day, trades, at } (ticksBusy = đang tải)
+      this.flowSaved = 0;
       this.intra = undefined; // nến phút phiên gần nhất: undefined = đang tải, null = không có, { day, bars }
       this.intraAt = 0;
       this.newsView = new VST.StockNews($('ov-s-newsbody'), opts.news);
@@ -60,6 +64,7 @@ window.VST = window.VST || {};
 
     // Mở mã: xóa thẻ cũ, tải song song nến (mã + VN-Index), khối ngoại, chỉ số cơ bản, tin tức.
     open(symbol) {
+      if (this.symbol) this.saveFlow(true);
       this.symbol = symbol;
       const token = ++this.token;
       this.bars = null;
@@ -70,6 +75,11 @@ window.VST = window.VST || {};
       this.flowTrades = [];
       this.flowDay = null;
       this.flowTotal = null;
+      this.flowBase = null;
+      this.ticks = null;
+      this.ticksBusy = false;
+      this.ticksDay = null;
+      this.restoreFlow(symbol);
       this.intra = undefined;
       this.intraAt = 0;
       this.lastLoad = 0;
@@ -140,6 +150,90 @@ window.VST = window.VST || {};
         this.intra = null;
       }
       this.renderRange();
+      this.updateFlowBase(token);
+    }
+
+    // ---------- Dòng tiền: nền từ đầu phiên ----------
+
+    // Ưu tiên lịch sử khớp từng lệnh (VST.TradeHistorySource, thử 1 lần mỗi mã/phiên); lỗi thì ước tính từ nến phút
+    // của phiên (ov.barTrades, đến lệnh khớp realtime đầu tiên). Gọi sau mỗi lần tải nến phút.
+    updateFlowBase(token) {
+      if (this.kind() !== 'stock' || !this.intra) { this.renderFlow(); return; }
+      const day = this.intra.day;
+      const bars = this.intra.bars;
+      if (this.ticks && this.ticks.day === day) {
+        this.flowBase = { kind: 'ticks', day: day, trades: this.ticks.trades, until: this.ticks.at };
+        // Không nhận được lệnh khớp realtime (mất kết nối SSI) → đọc lại lịch sử khớp lệnh theo chu kỳ nến phút.
+        const liveN = this.flowDay === day ? this.flowTrades.filter((t) => t.time > this.ticks.at).length : 0;
+        if (!liveN && isFinite(this.ticks.at) && !this.ticksBusy &&
+          Date.now() / 1000 - this.ticks.at >= this.cfg.overview.intraday.refreshMs / 1000) this.loadTicks(token, day, bars);
+      } else {
+        const live = this.flowDay === day && this.flowTrades.length ? this.flowTrades[0].time : Infinity;
+        const prev = this.bars && this.bars.length > 1 ? prevClose(this.bars, bars[0].time) : null;
+        this.flowBase = { kind: 'bars', day: day, trades: ov.barTrades(bars, prev),
+          until: Math.min(live, bars[bars.length - 1].time + 60) };
+        if (this.o.trades && !this.ticksBusy && !(this.ticks === 'fail' && this.ticksDay === day)) this.loadTicks(token, day, bars);
+      }
+      this.renderFlow();
+      this.renderRange();
+    }
+
+    async loadTicks(token, day, bars) {
+      this.ticksBusy = true;
+      this.ticksDay = day;
+      const at = Math.floor(Date.now() / 1000);
+      try {
+        // Ngày của lệnh khớp = ngày phiên của nến phút (trước giờ mở cửa API trả phiên trước).
+        const trades = await this.o.trades.getDay(this.symbol, bars[bars.length - 1].time);
+        if (token !== this.token) return;
+        const own = trades.filter((t) => ov.dateKey(t.time) === day && t.side);
+        if (!own.length) throw new Error('empty');
+        this.ticks = { day: day, trades: own, at: ov.dateKey(at) === day ? at : Infinity };
+      } catch (err) {
+        if (token !== this.token) return;
+        // Đã có lịch sử trước đó thì giữ; chưa có thì đánh dấu lỗi (dùng nến phút, không thử lại trong phiên này).
+        if (!(this.ticks && this.ticks.day === day)) this.ticks = 'fail';
+      } finally {
+        if (token === this.token) this.ticksBusy = false;
+      }
+      if (token !== this.token) return;
+      this.updateFlowBase(token);
+    }
+
+    // Lệnh khớp dùng cho thẻ Dòng tiền: nền (lịch sử / nến phút) ghép realtime cùng phiên.
+    flowList() {
+      const today = ov.dateKey(Math.floor(Date.now() / 1000));
+      const live = this.flowDay === today ? this.flowTrades : [];
+      const base = this.flowBase;
+      if (!base) return live.slice();
+      if (base.day !== today) return live.length ? live.slice() : base.trades.slice();
+      return ov.mergeFlow(base, live);
+    }
+
+    // Lưu / khôi phục lệnh khớp realtime trong ngày (localStorage, khóa flow.storeKey): tải lại trang không mất số đã ghi.
+    restoreFlow(symbol) {
+      const st = readFlowStore(this.flowCfg);
+      const today = ov.dateKey(Math.floor(Date.now() / 1000));
+      const rec = st && st.day === today && st.symbols && st.symbols[symbol];
+      if (!rec || !Array.isArray(rec)) return;
+      this.flowDay = today;
+      this.flowTrades = rec.filter((t) => t && t.time > 0 && t.price > 0 && t.vol > 0 && (t.side === 'M' || t.side === 'B'))
+        .map((t) => ({ time: t.time, price: t.price, vol: t.vol, side: t.side }));
+      // flowTotal để trống: tin đầu tiên sau khi mở lại chỉ làm mốc (KL lúc trang đóng không bị dồn vào 1 lệnh).
+    }
+
+    saveFlow(force) {
+      if (!this.symbol || !this.flowDay || (!force && Date.now() - this.flowSaved < 5000)) return;
+      this.flowSaved = Date.now();
+      const fc = this.flowCfg;
+      let st = readFlowStore(fc);
+      if (!st || st.day !== this.flowDay) st = { day: this.flowDay, symbols: {}, order: [] };
+      st.order = (st.order || []).filter((s) => s !== this.symbol && st.symbols[s]);
+      st.order.unshift(this.symbol);
+      st.order.slice(fc.storeSymbols || 8).forEach((s) => { delete st.symbols[s]; });
+      st.order = st.order.slice(0, fc.storeSymbols || 8);
+      st.symbols[this.symbol] = this.flowTrades.slice(-(fc.storeMax || 4000));
+      try { localStorage.setItem(fc.storeKey || 'vst.overview.flow.v1', JSON.stringify(st)); } catch (e) { /* đầy bộ nhớ: bỏ qua */ }
     }
 
     async loadFund(token) {
@@ -202,6 +296,11 @@ window.VST = window.VST || {};
       }
       if (!(traded > 0) || (q.side !== 'M' && q.side !== 'B')) return;
       this.flowTrades.push({ time: t, price: q.price, vol: traded, side: q.side });
+      // Nền nến phút có hiệu lực đến lệnh khớp realtime đầu tiên.
+      if (this.flowBase && this.flowBase.kind === 'bars' && this.flowBase.day === day && this.flowTrades.length === 1) {
+        this.flowBase.until = Math.min(this.flowBase.until, t);
+      }
+      this.saveFlow(false);
     }
 
     // ---------- Giá ----------
@@ -279,13 +378,24 @@ window.VST = window.VST || {};
         return;
       }
       const fc = this.flowCfg;
-      const today = ov.dateKey(Math.floor(Date.now() / 1000));
-      const f = ov.flow(this.flowDay === today ? this.flowTrades : [], fc);
+      const f = ov.flow(this.flowList(), fc);
       const a = f.active;
+      const base = this.flowBase;
+      const today = ov.dateKey(Math.floor(Date.now() / 1000));
+      const day = base && base.trades.length ? base.day : this.flowDay;
+      const label = day && day !== today ? 'Phiên ' + dayLabel(day) : 'Trong phiên';
+      let note;
+      if (!a.count) note = this.intra === undefined || this.ticksBusy ? 'Đang tải dữ liệu từ đầu phiên…'
+        : 'Chưa có lệnh khớp trong phiên (chỉ tính trong giờ giao dịch).';
+      else if (base && base.kind === 'ticks' && base.day === day) note = label + ' · từ đầu phiên · ' + num(a.count, 0) + ' lệnh khớp';
+      else if (base && base.kind === 'bars' && base.day === day && base.trades.length) {
+        const upto = isFinite(base.until) ? hhmm(base.until) : null;
+        note = label + ' · từ đầu phiên' + (upto ? '; trước ' + upto + ' ước tính từ nến 1 phút, lệnh lớn/siêu lớn tính từ ' + upto
+          : '; ước tính từ nến 1 phút (không tính lệnh lớn/siêu lớn)');
+      } else note = label + ' · ' + num(a.count, 0) + ' lệnh khớp từ lúc mở trang';
       const top = '<div class="ov-flow-top"><div class="ov-flow-legend"><span class="up">Mua chủ động <b>' + share(a.buyPct) + '</b></span>' +
         '<span class="down"><b>' + share(a.buyPct == null ? null : 1 - a.buyPct) + '</b> Bán chủ động</span></div>' + flowBar(a.buyPct, true) +
-        '<p class="ov-s-sub dim">' + (a.count ? 'Trong phiên · ' + num(a.count, 0) + ' lệnh khớp từ lúc mở trang'
-          : 'Trong phiên: chưa có lệnh khớp kể từ khi mở trang (chỉ tính trong giờ giao dịch).') + '</p></div>';
+        '<p class="ov-s-sub dim">' + note + '</p></div>';
       const row = (title, hint, g, empty) => '<div class="ov-flow-row"><div class="ov-flow-h"><span><b>' + title + '</b>' +
           (hint ? ' <small class="dim">' + hint + '</small>' : '') + '</span>' +
           (g && g.buyPct != null ? '<b class="' + dirClass(g.net) + '">' + signedMoney(g.net) + '</b>' : '') + '</div>' +
@@ -297,7 +407,8 @@ window.VST = window.VST || {};
       el.innerHTML = top +
         row('Lệnh lớn', bn(fc.big) + ' – ' + bn(fc.huge) + '/lệnh', f.big, 'Chưa có lệnh trong phiên') +
         row('Siêu lớn', '≥ ' + bn(fc.huge) + '/lệnh', f.huge, 'Chưa có lệnh trong phiên') +
-        flowSummary(f);
+        foreignRow(this.rt && this.rt.foreign) +
+        flowSummary(f, this.rt && this.rt.foreign);
     }
 
     // ---------- Biểu đồ đường ----------
@@ -440,7 +551,7 @@ window.VST = window.VST || {};
         const i = daily.findIndex((b) => ov.dateKey(b.time) === day);
         ref = i > 0 ? daily[i - 1].close : i < 0 && daily.length ? daily[daily.length - 1].close : list[0].open;
       }
-      const markers = (this.flowDay === day ? this.flowTrades : []).filter((t) => t.price * 1000 * t.vol >= this.flowCfg.huge)
+      const markers = this.flowList().filter((t) => !t.est && ov.dateKey(t.time) === day && t.price * 1000 * t.vol >= this.flowCfg.huge)
         .slice(-this.flowCfg.markers);
       const vals = pts.map((p) => p[1]).concat([ref], markers.map((t) => t.price));
       let lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
@@ -613,9 +724,35 @@ window.VST = window.VST || {};
       (w == null ? 'Chưa có dữ liệu' : 'Mua ' + num(w, 1) + '%, bán ' + num(100 - w, 1) + '%') + '">' +
       (w == null ? '' : '<i style="width:' + w + '%"></i>') + '</div>';
   }
+  // Khối ngoại cộng dồn trong ngày (tin SSI, trường 48–51): giá trị mua | bán, ròng.
+  function foreignRow(fr) {
+    const has = fr && (fr.buyVal > 0 || fr.sellVal > 0);
+    const p = has ? fr.buyVal / (fr.buyVal + fr.sellVal) : null;
+    const net = has ? fr.buyVal - fr.sellVal : null;
+    return '<div class="ov-flow-row ov-flow-fr"><div class="ov-flow-h"><span><b>Khối ngoại</b> <small class="dim">cả phiên</small></span>' +
+        (has ? '<b class="' + dirClass(net) + '">' + signedMoney(net) + '</b>' : '') + '</div>' +
+      flowBar(p) +
+      '<div class="ov-flow-legend"><span class="up">' + (has ? 'Mua ' + money(fr.buyVal) : '') + '</span>' +
+        '<span class="' + (has ? 'down' : 'dim') + '">' + (has ? 'Bán ' + money(fr.sellVal)
+          : fr ? 'Chưa có giao dịch khối ngoại' : 'Chờ dữ liệu realtime') + '</span></div></div>';
+  }
+  function readFlowStore(fc) {
+    try { return JSON.parse(localStorage.getItem((fc && fc.storeKey) || 'vst.overview.flow.v1') || 'null'); } catch (e) { return null; }
+  }
+  // Giá đóng cửa phiên ngay trước thời điểm t (nến ngày) = tham chiếu cho nến phút đầu phiên.
+  function prevClose(bars, t) {
+    const key = ov.dateKey(t);
+    for (let i = bars.length - 1; i >= 0; i--) if (ov.dateKey(bars[i].time) < key) return bars[i].close;
+    return null;
+  }
+  function hhmm(t) {
+    const d = new Date((t + 7 * 3600) * 1000);
+    return String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0');
+  }
+  function dayLabel(key) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key); return m ? m[3] + '/' + m[2] : key; }
   function share(p) { return p == null ? '–' : num(p * 100, 1) + '%'; }
   // Câu tóm tắt: dòng tiền chủ động và tiền lớn (lệnh lớn + siêu lớn) trong phiên đang nghiêng về phía nào.
-  function flowSummary(f) {
+  function flowSummary(f, fr) {
     const parts = [];
     const big = f.big.buy + f.huge.buy, bigSell = f.big.sell + f.huge.sell;
     if (big + bigSell > 0) {
@@ -624,6 +761,10 @@ window.VST = window.VST || {};
     }
     const a = f.active;
     if (a.buyPct != null) parts.unshift('dòng tiền chủ động ' + (a.net >= 0 ? 'mua' : 'bán') + ' ròng ' + money(Math.abs(a.net)));
+    if (fr && (fr.buyVal > 0 || fr.sellVal > 0)) {
+      const n = fr.buyVal - fr.sellVal;
+      parts.push('khối ngoại ' + (Math.abs(n) < 1e6 ? 'mua bán cân bằng' : (n > 0 ? 'mua' : 'bán') + ' ròng ' + money(Math.abs(n))));
+    }
     if (!parts.length) return '';
     const text = parts.join('; ');
     return '<p class="ov-flow-sum">' + text.charAt(0).toUpperCase() + text.slice(1) + '.</p>';
