@@ -553,3 +553,8 @@ VST.config.supabase = {
   url: 'https://vrotlzkbcedsodbvhbqn.supabase.co',
   publishableKey: 'sb_publishable_96iNlSt5G1o1KBsSazQLgQ_ArrLxOdk',
 };
+
+// Lịch sử khớp lệnh trong ngày (VST.TradeHistorySource): máy chủ trung gian Supabase Edge Function `vst-ticks`
+// (supabase/functions/vst-ticks, triển khai theo supabase/functions/README.md). url mặc định = <supabase.url>/functions/v1/vst-ticks.
+// enabled: false = không gọi máy chủ trung gian; direct: false = không thử gọi thẳng TCBS.
+VST.config.ticks = { enabled: true, direct: true, blockMs: 30 * 60000, retryMs: 2 * 60000 };

@@ -185,12 +185,12 @@ window.VST = window.VST || {};
   function fetchJson(url) { return fetchBody(url, 'json'); }
   function fetchText(url) { return fetchBody(url, 'text'); }
 
-  async function fetchBody(url, as) {
+  async function fetchBody(url, as, headers) {
     const ctrl = new AbortController();
     const timer = setTimeout(function () { ctrl.abort(); }, TIMEOUT_MS);
     let res;
     try {
-      res = await fetch(url, { signal: ctrl.signal, cache: 'no-store' });
+      res = await fetch(url, headers ? { signal: ctrl.signal, cache: 'no-store', headers: headers } : { signal: ctrl.signal, cache: 'no-store' });
     } catch (e) {
       const err = new Error(e.name === 'AbortError' ? 'timeout' : 'network');
       err.kind = err.message;
@@ -631,31 +631,58 @@ window.VST = window.VST || {};
   // getRatios(symbol): tỷ số theo quý gần nhất từ kho dữ liệu mở vnstock-js trên GitHub (data/ratios.json, cập nhật hằng
   //   tuần, cho phép CORS): { symbol, period, roe, roa, roic, grossMargin, ebitMargin, currentRatio, quickRatio, debtToEquity,
   //   dividendYield, shares } (tỷ lệ, không phải %). Tải 1 lần (~400 KB) cho mọi mã; mã không có → null.
-  // Lịch sử khớp lệnh trong ngày của một mã (thẻ Dòng tiền ở Tổng quan một mã, để có số liệu từ đầu phiên).
-  // API công khai TCBS stock-insight intraday (như vnstock bản cũ): GET …/intraday/<MÃ>/his/paging?page=N&size=S&headIndex=-1
-  // → { total?, data: [{ p giá (đồng), v KL, a 'BU' mua chủ động | 'SD' bán chủ động | '' (ATO/ATC), t 'HH:MM:SS' }] } mới nhất trước.
-  // Chưa kiểm được từ trình duyệt (CORS) → lỗi thì trang lùi về ước tính từ nến phút. getDay(mã) → [{ time, price, vol, side }] cũ → mới.
+  // Lịch sử khớp lệnh trong ngày của một mã (thẻ Dòng tiền + sổ lệnh, để có số liệu từ đầu phiên).
+  // 1) Máy chủ trung gian Supabase Edge Function `vst-ticks` (supabase/functions/vst-ticks: gọi hộ Vietcap → TCBS, chỉ người dùng
+  //    đã đăng nhập + active; gửi access token phiên đăng nhập + publishable key) → { source, trades: [[giây, giá nghìn đồng, KL, 'M'|'B'|'']] }.
+  // 2) API công khai TCBS gọi thẳng (thường bị trình duyệt chặn CORS): GET …/intraday/<MÃ>/his/paging?page=N&size=S&headIndex=-1
+  //    → { total?, data: [{ p giá (đồng), v KL, a 'BU' | 'SD' | '', t 'HH:MM:SS' }] } mới nhất trước.
+  // getDay(mã, now) → [{ time, price, vol, side }] cũ → mới. Mọi nguồn lỗi → DataError; lỗi mạng / 401 / 404 (chưa triển khai,
+  // bị chặn) thì thôi thử blockMs, lỗi khác (nguồn tạm hỏng) thì retryMs.
   class TradeHistorySource {
     constructor(opts) {
       opts = opts || {};
-      this.urls = opts.urls || ['https://apipubaws.tcbs.com.vn/stock-insight/v1/intraday/'];
+      const sb = (VST.config && VST.config.supabase) || {};
+      const tk = (VST.config && VST.config.ticks) || {};
+      this.proxyUrl = opts.proxyUrl !== undefined ? opts.proxyUrl : tk.enabled === false ? null : (tk.url || (sb.url ? sb.url + '/functions/v1/vst-ticks' : null));
+      this.apikey = opts.apikey || sb.publishableKey || '';
+      this.token = opts.token || defaultToken;
+      this.urls = opts.urls || (tk.direct === false ? [] : ['https://apipubaws.tcbs.com.vn/stock-insight/v1/intraday/']);
       this.size = opts.size || 1000;
       this.maxPages = opts.maxPages || 40;
-      // Trình duyệt chặn (CORS / mạng) thì thôi thử trong blockMs (đỡ lỗi console mỗi lần đổi mã).
-      this.blockMs = opts.blockMs || 30 * 60000;
+      this.blockMs = opts.blockMs || tk.blockMs || 30 * 60000;
+      this.retryMs = opts.retryMs || tk.retryMs || 2 * 60000;
       this.blockedUntil = 0;
+      this.source = null; // nguồn lần gần nhất thành công ('vietcap', 'tcbs', 'tcbs-direct')
     }
 
     async getDay(symbol, now) {
       if (Date.now() < this.blockedUntil) throw new DataError('Không lấy được lịch sử khớp lệnh.', symbol);
-      let lastErr = null;
+      const errs = [];
+      if (this.proxyUrl) {
+        try {
+          const r = await this._proxy(symbol);
+          this.source = r.source;
+          return r.trades;
+        } catch (e) { errs.push(e); }
+      }
       for (const base of this.urls) {
         try {
-          return await this._load(base + encodeURIComponent(symbol) + '/his/paging', now);
-        } catch (e) { lastErr = e; }
+          const t = await this._load(base + encodeURIComponent(symbol) + '/his/paging', now);
+          this.source = 'tcbs-direct';
+          return t;
+        } catch (e) { errs.push(e); }
       }
-      if (lastErr && (lastErr.kind === 'network' || lastErr.kind === 'http')) this.blockedUntil = Date.now() + this.blockMs;
-      throw toDataError(lastErr || {}, symbol);
+      const hard = errs.length && errs.every((e) => e.kind === 'network' || (e.kind === 'http' && [401, 403, 404].indexOf(e.status) >= 0));
+      this.blockedUntil = Date.now() + (hard ? this.blockMs : this.retryMs);
+      throw toDataError(errs[errs.length - 1] || {}, symbol);
+    }
+
+    async _proxy(symbol) {
+      const token = await this.token();
+      if (!token) { const e = new Error('http'); e.kind = 'http'; e.status = 401; throw e; }
+      const json = await fetchBody(this.proxyUrl + '?symbol=' + encodeURIComponent(symbol), 'json',
+        { Authorization: 'Bearer ' + token, apikey: this.apikey });
+      return { source: (json && json.source) || 'proxy', trades: parseProxyTicks(json) };
     }
 
     async _load(url, now) {
@@ -677,6 +704,32 @@ window.VST = window.VST || {};
       }
       return parseTicks(rows, now);
     }
+  }
+
+  // Access token phiên đăng nhập Supabase (VST.auth.client), không có → null.
+  async function defaultToken() {
+    try {
+      const c = VST.auth && VST.auth.client;
+      if (!c) return null;
+      const r = await c.auth.getSession();
+      return (r && r.data && r.data.session && r.data.session.access_token) || null;
+    } catch (e) { return null; }
+  }
+
+  // Hàm thuần: { trades: [[giây, giá nghìn đồng, KL, 'M'|'B'|'']] } của vst-ticks → [{ time, price, vol, side }] cũ → mới.
+  function parseProxyTicks(json) {
+    const rows = json && Array.isArray(json.trades) ? json.trades : null;
+    if (!rows) { const e = new Error('parse'); e.kind = 'parse'; throw e; }
+    const out = [];
+    rows.forEach(function (r) {
+      if (!Array.isArray(r)) return;
+      const t = Number(r[0]), p = Number(r[1]), v = Number(r[2]);
+      if (!(t > 1e9) || !(p > 0) || !(v > 0)) return;
+      out.push({ time: t, price: p > 1000 ? p / 1000 : p, vol: v, side: r[3] === 'M' || r[3] === 'B' ? r[3] : '' });
+    });
+    return out.map(function (x, i) { return [x, i]; })
+      .sort(function (a, b) { return a[0].time - b[0].time || a[1] - b[1]; })
+      .map(function (x) { return x[0]; });
   }
 
   // Hàm thuần: dòng TCBS → [{ time (giây Unix), price (nghìn đồng), vol, side 'M'|'B'|'' }] cũ → mới, bỏ trùng theo (giờ, giá, KL, thứ tự).
@@ -950,6 +1003,7 @@ window.VST = window.VST || {};
   VST.ForeignSource = ForeignSource;
   VST.TradeHistorySource = TradeHistorySource;
   TradeHistorySource.parse = parseTicks;
+  TradeHistorySource.parseProxy = parseProxyTicks;
   VST.FundamentalSource = FundamentalSource;
   VST.MarketSnapshotSource = MarketSnapshotSource;
   MarketSnapshotSource.parse = parseVndPrices;

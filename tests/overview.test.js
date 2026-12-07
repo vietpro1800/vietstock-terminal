@@ -278,5 +278,14 @@ test('tape: khớp lệnh từ đầu phiên + realtime, mới nhất trước, 
   eq(ov.tape(null, [T(5), T(6)]).map((x) => x.time).join(), '6,5');
 });
 
+test('TradeHistorySource.parseProxy: [[giây, giá, KL, M/B]] của máy chủ trung gian → lệnh khớp cũ → mới', function () {
+  const parse = globalThis.VST.TradeHistorySource.parseProxy;
+  const t = parse({ source: 'vietcap', trades: [[1796612400, 26.6, 1000, 'M'], [1796612399, 26550, 500, 'B'], [1796612401, 26.6, 0, 'M'], [5, 1, 1, 'M'], [1796612402, 26.5, 300, 'X']] });
+  eq(t.length, 3);
+  eq(t[0].time, 1796612399); eq(t[0].price, 26.55, 'giá theo đồng → nghìn đồng'); eq(t[0].side, 'B');
+  eq(t[2].side, '', 'phía lạ → không rõ');
+  let threw = false; try { parse({}); } catch (e) { threw = true; } eq(threw, true, 'sai định dạng → lỗi');
+});
+
 console.log('\n' + pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);
