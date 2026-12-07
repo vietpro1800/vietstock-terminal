@@ -19,6 +19,11 @@
 
   VST.shell = { open: open, palette: openPalette };
 
+  // Đồng hồ chuẩn (js/clock.js): đo độ lệch giờ máy so với máy chủ web ngay khi vào và mỗi lần kiểm phiên bản;
+  // trang con nhận độ lệch mới qua sự kiện storage.
+  const clockSrc = VST.clock && VST.ClockSource ? new VST.ClockSource({ url: 'index.html' }) : null;
+  if (clockSrc) VST.clock.sync(clockSrc);
+
   VST.auth.guard().then(function (ctx) {
     allowed = PAGES.filter((p) => !p.admin || ctx.profile.role === 'admin');
     $('shell-nav').innerHTML = allowed.map((p) =>
@@ -85,6 +90,7 @@
       busy = true;
       lastCheck = Date.now();
       const v = await src.latest();
+      if (clockSrc) await VST.clock.sync(clockSrc);
       busy = false;
       if (v && Number(v) > Number(VERSION)) {
         latest = v;

@@ -902,7 +902,34 @@ window.VST = window.VST || {};
     }
   }
 
+  // Giờ máy chủ web (đồng hồ chuẩn VST.clock, js/clock.js): gọi HEAD tới trang cùng nguồn (GitHub Pages / máy chủ tĩnh),
+  // đọc tiêu đề HTTP Date. measure() → { sent, received (giờ máy thật, ms), server (ms) }. Không có tiêu đề → lỗi.
+  class ClockSource {
+    constructor(opts) {
+      this.url = (opts && opts.url) || 'index.html';
+    }
+
+    async measure() {
+      const real = VST.clock ? VST.clock.realNow : function () { return Date.now(); };
+      const ctrl = new AbortController();
+      const timer = setTimeout(function () { ctrl.abort(); }, TIMEOUT_MS);
+      const sent = real();
+      let res;
+      try {
+        res = await fetch(this.url + (this.url.indexOf('?') >= 0 ? '&' : '?') + '_clock=' + sent,
+          { method: 'HEAD', cache: 'no-store', signal: ctrl.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+      const received = real();
+      const server = Date.parse(res.headers.get('Date') || '');
+      if (!isFinite(server)) throw new DataError('Máy chủ không trả giờ.');
+      return { sent: sent, received: received, server: server };
+    }
+  }
+
   VST.VersionSource = VersionSource;
+  VST.ClockSource = ClockSource;
   VST.DataError = DataError;
   VST.ForeignSource = ForeignSource;
   VST.TradeHistorySource = TradeHistorySource;
