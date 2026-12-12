@@ -35,3 +35,21 @@ Trong giờ giao dịch, mở Tổng quan → nhập một mã (vd. HPG). Dòng 
 (ví dụ `vietcap: 403` = nguồn chặn máy chủ) rồi báo lại.
 
 Gói miễn phí của Supabase có hạn mức lượt gọi Edge Functions hằng tháng (xem trang giá của Supabase); web cá nhân dùng chỉ vài nghìn lượt/tháng.
+
+## `vst-macro` — số liệu cho trang Vĩ mô
+
+Trang Vĩ mô cần lịch kinh tế, lãi suất, CPI, GDP, tỷ giá và tin RSS từ các nguồn không cho trình duyệt đọc thẳng (CORS) hoặc
+giới hạn số lần gọi. Hàm này gọi hộ **chỉ các nguồn công khai miễn phí đã khai báo cứng trong code** (lịch Forex Factory, FRED,
+BIS, IMF, World Bank, ECB qua Frankfurter, tỷ giá Vietcombank, RSS của các báo trong danh sách) và giữ bộ nhớ đệm để không gọi nguồn quá nhiều.
+
+- Đăng nhập + `active`, CORS, không khóa bí mật: giống `vst-ticks`. Mặc định cho phép `https://vietpro1800.github.io`,
+  `https://vntradepro.github.io`, `https://tradingnew.github.io` và localhost:8765; thêm tên miền khác bằng `ALLOWED_ORIGINS`.
+- Triển khai giống `vst-ticks` (tên hàm `vst-macro`, dán `supabase/functions/vst-macro/index.ts`, tắt Verify JWT), hoặc:
+
+```bash
+npx supabase functions deploy vst-macro --project-ref vrotlzkbcedsodbvhbqn --no-verify-jwt
+```
+
+- Kiểm tra: mở `https://vrotlzkbcedsodbvhbqn.supabase.co/functions/v1/vst-macro?health=1` (không cần đăng nhập) → mỗi nguồn có `ok: true`.
+  Lịch Forex Factory đôi khi trả `429` khi bị gọi dồn; hàm và trang đều giữ bản cũ nên vẫn hiện được.
+- Chưa triển khai hoặc lỗi: trang tự gọi thẳng nguồn cho phép CORS (IMF, World Bank, Frankfurter) hoặc qua proxy công khai.

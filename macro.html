@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="vi" data-page="macro" class="auth-checking">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <script src="js/theme.js?v=20270315"></script>
+  <script src="js/clock.js?v=20270315"></script>
+  <title>Vĩ mô · ThảoChi Stock</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="css/style.css?v=20270315">
+</head>
+<body>
+  <header class="topbar">
+    <h1 class="brand"><a href="dashboard.html">ThảoChi<span>Stock</span></a></h1>
+    <span class="page-tag">Vĩ mô</span>
+    <div class="status">
+      <span id="status-dot" class="dot"></span>
+      <span id="status-text">Đang tải…</span>
+    </div>
+    <div id="user-bar" class="user-bar"></div>
+  </header>
+
+  <div id="notice" class="notice" role="alert" hidden>
+    <span id="notice-text"></span>
+    <button id="notice-close" type="button" aria-label="Đóng thông báo">×</button>
+  </div>
+
+  <main class="mc">
+    <section class="mc-strip" aria-label="Chỉ số ảnh hưởng tới Việt Nam">
+      <div id="mc-quotes" class="mc-quotes"></div>
+      <div id="mc-meet" class="mc-meet panel" aria-label="Lịch họp ngân hàng trung ương"></div>
+    </section>
+
+    <section class="panel mc-cal" aria-labelledby="mc-cal-title">
+      <div class="mc-head">
+        <h2 id="mc-cal-title">Lịch kinh tế</h2>
+        <span class="mc-sub">giờ Việt Nam</span>
+      </div>
+      <div id="mc-next" class="mc-next" hidden></div>
+      <div class="mc-filters">
+        <div id="mc-range" class="seg" role="group" aria-label="Khoảng ngày">
+          <button type="button" data-range="today">Hôm nay</button>
+          <button type="button" data-range="tomorrow">Ngày mai</button>
+          <button type="button" data-range="week">Cả tuần</button>
+        </div>
+        <div id="mc-stars" class="seg" role="group" aria-label="Mức quan trọng">
+          <button type="button" data-min="1" title="Mọi mức">★+</button>
+          <button type="button" data-min="2" title="Từ 2 sao">★★+</button>
+          <button type="button" data-min="3" title="Chỉ 3 sao">★★★</button>
+        </div>
+      </div>
+      <div id="mc-groups" class="chips mc-groups" aria-label="Quốc gia"></div>
+      <div id="mc-cal-list" class="mc-cal-list" aria-live="polite"><p class="dim">Đang tải lịch…</p></div>
+      <p class="form-hint">Lịch tuần này theo bản xuất công khai của Forex Factory. Cột Thực tế: chỉ tiêu Mỹ chính lấy từ FRED sau giờ công bố,
+        nước khác chưa có nguồn miễn phí. Chưa có nguồn lịch công bố số liệu của Việt Nam. Bấm vào một dòng để xem lịch sử chỉ tiêu.</p>
+    </section>
+
+    <section class="panel mc-news" aria-labelledby="mc-news-title">
+      <div class="mc-head">
+        <h2 id="mc-news-title">Tin vĩ mô nóng</h2>
+        <button id="mc-news-reload" type="button" class="btn btn-sm">Làm mới</button>
+      </div>
+      <nav id="mc-topics" class="rd-cats" aria-label="Chủ đề"></nav>
+      <div id="mc-news-list" class="mc-news-list" aria-live="polite"><p class="dim">Đang tải tin…</p></div>
+      <p id="mc-news-failed" class="form-hint" hidden></p>
+    </section>
+
+    <section class="panel mc-table" aria-labelledby="mc-tb-title">
+      <div class="mc-head">
+        <h2 id="mc-tb-title">Số liệu vĩ mô</h2>
+        <span class="mc-sub">bấm vào ô để xem lịch sử</span>
+      </div>
+      <div class="mc-scroll"><table id="mc-tb" class="mc-tb"></table></div>
+      <ul id="mc-tb-notes" class="mc-notes"></ul>
+    </section>
+
+    <section class="panel mc-vn" aria-labelledby="mc-vn-title">
+      <div class="mc-head"><h2 id="mc-vn-title">Việt Nam</h2></div>
+      <div id="mc-vn-grid" class="mc-vn-grid"></div>
+      <ul id="mc-vn-notes" class="mc-notes"></ul>
+    </section>
+  </main>
+
+  <dialog id="mc-dialog" class="cs-dialog mc-dialog" aria-labelledby="mc-dlg-title">
+    <div class="mc-dlg-head">
+      <h3 id="mc-dlg-title">Lịch sử</h3>
+      <button id="mc-dlg-close" type="button" class="btn btn-sm" aria-label="Đóng">×</button>
+    </div>
+    <div id="mc-dlg-chart" class="mc-chart"></div>
+    <p id="mc-dlg-note" class="form-hint"></p>
+  </dialog>
+
+  <footer class="footer">
+    Nguồn: lịch Forex Factory, FRED (Fed St. Louis), BIS, IMF, World Bank, tỷ giá tham chiếu ECB (qua Frankfurter), Vietcombank, Binance
+    (vàng PAXG) và RSS của Bloomberg, Reuters (qua Google Tin tức), CNBC, Investing, Fed, ECB, CafeF, Vietstock, VnEconomy.
+    DXY tính lại từ tỷ giá ECB theo công thức ICE, có thể lệch nhẹ so với DXY giao dịch. Số liệu chỉ để tham khảo.
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
+  <script src="js/config.js?v=20270315"></script>
+  <script src="js/auth.js?v=20270315"></script>
+  <script src="js/data.js?v=20270315"></script>
+  <script src="js/reader.js?v=20270315"></script>
+  <script src="js/macro.js?v=20270315"></script>
+  <script src="js/macro-page.js?v=20270315"></script>
+</body>
+</html>

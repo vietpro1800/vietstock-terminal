@@ -1437,7 +1437,183 @@ window.VST = window.VST || {};
     }
   }
 
+  // ---------- Vĩ mô thế giới (trang Vĩ mô, macro.html) ----------
+  // Đi qua edge function vst-macro trên Supabase (supabase/functions/vst-macro): proxy có bộ nhớ đệm, chỉ cho các nguồn công khai
+  // miễn phí đã khai báo sẵn (lịch Forex Factory, FRED, BIS, IMF, World Bank, ECB/Frankfurter, Vietcombank, RSS báo). Gửi access token
+  // phiên đăng nhập + publishable key như vst-ticks. Edge function lỗi → thử gọi thẳng nguồn (World Bank, IMF, Frankfurter cho phép
+  // CORS) hoặc qua proxy công khai (VST.config.reader.proxies). Kết quả giữ trong bộ nhớ chung của khung và localStorage
+  // (`vst.macro.cache.v1`, tối đa ~1,5 MB) theo thời hạn từng nguồn; nguồn lỗi mà còn bản cũ thì trả bản cũ (stale: true).
+  // get(src, params) → Promise<{ body (chuỗi), at (ms lúc tải), stale }>. Các hàm đọc (calendar, fred…) trả số liệu đã xử lý.
+  const MACRO_TTL = { ff: 30 * 60000, fred: 3 * 3600000, bis: 12 * 3600000, imf: 12 * 3600000, wb: 12 * 3600000, vcb: 20 * 60000, ecb: 3 * 3600000, rss: 10 * 60000 };
+  class MacroSource {
+    constructor(opts) {
+      opts = opts || {};
+      const sb = (VST.config && VST.config.supabase) || {};
+      const mc = (VST.config && VST.config.macro) || {};
+      this.url = opts.url !== undefined ? opts.url : mc.enabled === false ? null : (mc.url || (sb.url ? sb.url + '/functions/v1/vst-macro' : null));
+      this.apikey = opts.apikey || sb.publishableKey || '';
+      this.token = opts.token || defaultToken;
+      this.proxies = opts.proxies || ((VST.config && VST.config.reader && VST.config.reader.proxies) || []).filter(function (p) { return p.type !== 'rss2json'; });
+      this.storeKey = opts.storeKey === undefined ? 'vst.macro.cache.v1' : opts.storeKey;
+      this.storeMax = opts.storeMax || 1500000;
+      this.mem = typeof window !== 'undefined' ? sharedMap('__vstMacroCache') : new Map(); // khóa → { at, p }
+      this.edgeDownUntil = 0;
+    }
+
+    static key(src, params) {
+      const p = params || {};
+      return src + '?' + Object.keys(p).sort().map(function (k) { return k + '=' + p[k]; }).join('&');
+    }
+
+    // Địa chỉ gọi thẳng nguồn (không qua edge function); cors = trình duyệt đọc được không cần proxy.
+    static direct(src, p) {
+      switch (src) {
+        case 'ff': return { url: 'https://nfs.faireconomy.media/ff_calendar_thisweek.json', cors: false };
+        case 'fred': return { url: 'https://fred.stlouisfed.org/graph/fredgraph.csv?id=' + encodeURIComponent(p.id) + (p.from ? '&cosd=' + p.from : ''), cors: false };
+        case 'bis': return { url: 'https://stats.bis.org/api/v2/data/dataflow/BIS/WS_CBPOL/1.0/M.' + String(p.areas).replace(/ /g, '+') + '?format=csv' + (p.from ? '&startPeriod=' + p.from : ''), cors: false };
+        case 'imf': return { url: 'https://www.imf.org/external/datamapper/api/v1/' + encodeURIComponent(p.ind) + '/' + String(p.c).split(',').join('/'), cors: true };
+        case 'wb': return { url: 'https://api.worldbank.org/v2/country/' + p.c + '/indicator/' + encodeURIComponent(p.ind) + '?format=json&per_page=2000&mrv=' + (p.n || 15), cors: true };
+        case 'vcb': return { url: 'https://portal.vietcombank.com.vn/Usercontrols/TVPortal.TyGia/pXML.aspx', cors: false };
+        case 'ecb': return { url: 'https://api.frankfurter.dev/v1/' + (p.from ? p.from + '..' : 'latest') + '?base=USD&symbols=EUR,JPY,GBP,CAD,SEK,CHF', cors: true };
+        case 'rss': return { url: p.u, cors: false };
+        default: return null;
+      }
+    }
+
+    get(src, params, force) {
+      const key = MacroSource.key(src, params);
+      const ttl = MACRO_TTL[src] || 3600000;
+      const hit = this.mem.get(key);
+      if (hit && !force && Date.now() - hit.at < ttl) return hit.p;
+      const stored = this._stored(key);
+      if (stored && !force && Date.now() - stored.at < ttl) {
+        const p0 = Promise.resolve({ body: stored.body, at: stored.at, stale: false });
+        this.mem.set(key, { at: stored.at, p: p0 });
+        return p0;
+      }
+      const self = this;
+      const p = this._load(src, params || {}).then(function (body) {
+        const at = Date.now();
+        self._store(key, body, at);
+        return { body: body, at: at, stale: false };
+      }, function (e) {
+        const old = stored || self._stored(key);
+        if (old) return { body: old.body, at: old.at, stale: true };
+        throw toDataError(e);
+      });
+      p.catch(function () { if (self.mem.get(key) && self.mem.get(key).p === p) self.mem.delete(key); });
+      this.mem.set(key, { at: Date.now(), p: p });
+      return p;
+    }
+
+    async _load(src, p) {
+      const errs = [];
+      if (this.url && Date.now() >= this.edgeDownUntil) {
+        try {
+          const token = await this.token();
+          if (!token) { const e = new Error('http'); e.kind = 'http'; e.status = 401; throw e; }
+          const qs = Object.keys(p).map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(p[k]); }).join('&');
+          return await fetchBody(this.url + '?src=' + src + (qs ? '&' + qs : ''), 'text', { Authorization: 'Bearer ' + token, apikey: this.apikey });
+        } catch (e) {
+          errs.push(e);
+          // Chưa triển khai / bị chặn → thôi gọi edge function 10 phút, dùng đường dự phòng.
+          if (e.kind === 'network' || (e.kind === 'http' && [401, 403, 404].indexOf(e.status) >= 0)) this.edgeDownUntil = Date.now() + 600000;
+        }
+      }
+      const d = MacroSource.direct(src, p);
+      if (d && d.cors) {
+        try { return await fetchText(d.url); } catch (e) { errs.push(e); }
+      }
+      if (d) {
+        for (const px of this.proxies) {
+          try {
+            const t = await fetchText(px.url + encodeURIComponent(d.url));
+            if (t && !/^\s*<!doctype html/i.test(t)) return t;
+          } catch (e) { errs.push(e); }
+        }
+      }
+      throw errs[0] || new Error('network');
+    }
+
+    _readStore() {
+      try {
+        if (!this.storeKey || typeof localStorage === 'undefined') return {};
+        return JSON.parse(localStorage.getItem(this.storeKey) || '{}') || {};
+      } catch (e) { return {}; }
+    }
+
+    _stored(key) { const o = this._readStore()[key]; return o && typeof o.body === 'string' ? o : null; }
+
+    _store(key, body, at) {
+      if (!this.storeKey || typeof localStorage === 'undefined' || body.length > this.storeMax / 3) return;
+      const o = this._readStore();
+      o[key] = { at: at, body: body };
+      // Quá giới hạn → bỏ bản cũ nhất cho đến khi vừa.
+      let keys = Object.keys(o).sort(function (a, b) { return o[a].at - o[b].at; });
+      let size = keys.reduce(function (s, k) { return s + o[k].body.length; }, 0);
+      while (size > this.storeMax && keys.length > 1) { size -= o[keys[0]].body.length; delete o[keys[0]]; keys = keys.slice(1); }
+      try { localStorage.setItem(this.storeKey, JSON.stringify(o)); } catch (e) { /* đầy: bỏ qua */ }
+    }
+
+    async _json(src, params, force) {
+      const r = await this.get(src, params, force);
+      try { return { data: JSON.parse(r.body), at: r.at, stale: r.stale }; } catch (e) { throw new DataError('Dữ liệu nhận về không đúng định dạng.'); }
+    }
+
+    // Lịch kinh tế tuần này → { events, at, stale }.
+    async calendar(force) {
+      const r = await this._json('ff', { week: 'this' }, force);
+      return { events: VST.macro.parseCalendar(r.data), at: r.at, stale: r.stale };
+    }
+
+    // Chuỗi FRED từ ngày from (YYYY-MM-DD) → [[ms, giá trị]].
+    async fred(id, from) {
+      const r = await this.get('fred', { id: id, from: from || '' });
+      const s = VST.macro.parseFredCsv(r.body);
+      if (!s.length) throw new DataError('Không đọc được chuỗi FRED ' + id + '.');
+      return s;
+    }
+
+    // Lãi suất điều hành BIS (tháng) → { 'US': [[ms, %]], … }.
+    async bis(areas, from) {
+      const r = await this.get('bis', { areas: areas.join(' '), from: from || '' });
+      return VST.macro.parseBisCsv(r.body);
+    }
+
+    // IMF DataMapper (năm, có dự báo) → { USA: [[ms, giá trị]], … }.
+    async imf(ind, codes) {
+      const r = await this._json('imf', { ind: ind, c: codes.join(',') });
+      return VST.macro.parseImf(r.data, ind, codes);
+    }
+
+    // World Bank (năm) → { VNM: [[ms, giá trị]], … }.
+    async wb(ind, codes, n) {
+      const r = await this._json('wb', { ind: ind, c: codes.join(';'), n: n || 15 });
+      return VST.macro.parseWb(r.data);
+    }
+
+    // Tỷ giá Vietcombank → { time, rates, at }.
+    async vcb() {
+      const r = await this.get('vcb', {});
+      const v = VST.macro.parseVcb(r.body);
+      if (!v.rates.USD) throw new DataError('Không đọc được tỷ giá Vietcombank.');
+      v.at = r.at;
+      return v;
+    }
+
+    // Tỷ giá tham chiếu ECB theo USD (Frankfurter) từ ngày from → JSON chuỗi thời gian.
+    async ecb(from) { return (await this._json('ecb', { from: from || '' })).data; }
+
+    // Tin RSS → [{ title, link, summary, time }].
+    async rss(url) {
+      const r = await this.get('rss', { u: url });
+      if (!/<(rss|feed|rdf:RDF)[\s>]/i.test(r.body)) throw new DataError('Nguồn tin trả về không phải RSS.');
+      return VST.reader.parseFeed(r.body);
+    }
+  }
+
   VST.VersionSource = VersionSource;
+  VST.MacroSource = MacroSource;
   VST.ClockSource = ClockSource;
   VST.DataError = DataError;
   VST.ForeignSource = ForeignSource;
