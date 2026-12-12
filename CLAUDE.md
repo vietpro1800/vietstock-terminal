@@ -59,7 +59,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   áp đảo, vùng cầu/cản (đáy/đỉnh 20 phiên ± ATR), lệnh khớp lớn, Đỡ giá/Chặn giá = lệnh kê mua/bán lớn trong 3 bước giá (xuất hiện / bị hủy / bị đánh hết – ăn hết); chỉ khi trang mở trong giờ khớp lệnh liên tục (ATO/ATC chỉ ghi trạng thái),
   không có khối ngoại/thỏa thuận; giờ hiện theo giờ VN; lưới mã sáng màu theo loại (`.k-<loại>`, `--rd-*` suy từ màu giá: phía mua họ xanh lá, phía bán họ đỏ, GTGD vàng, vùng cầu/cản = màu sàn/trần; tối đa `radar.maxLit` ô sáng, `freshMs` đầu tô kín rồi chỉ nền nhạt + viền) + vạch quét xanh ngọc, bấm mã → tổng quan mã. Lớp CSS của Radar dùng tiền tố `rdr-`
   (`.rd-*` là trang Đọc báo, `.scan` là trang Lọc mã — đặt tên lớp mới phải kiểm tra trùng trong `style.css`). Kiểm thử: `node tests/market.test.js`.
-  Danh mục theo dõi (`vst.priceboard.v1`),
+  thẻ **Khối ngoại** toàn thị trường (`.ov-foreign-tile`, thay thẻ Danh mục theo dõi cũ; danh mục `vst.priceboard.v1` vẫn được Radar quét): 20 phiên mua − bán ròng 3 sàn = `ForeignSource.getMarket` (cộng mọi mã từng ngày của kho vnstock-js, `sumDay`), phiên kho chưa có = cộng `q.foreign` realtime SSI các mã đang nhận giá (tạm tính), phiên thiếu số liệu theo nến VN-Index (`ov.foreignDays`); rê chuột / chạm / phím mũi tên chọn cột → hộp `.ov-ftip` ngày, mua, bán, ròng,
   thẻ **Tin thị trường** (`.ov-news-tile`, thay ô Tín hiệu mới + Danh mục giả lập cũ): tin `NewsSource` `overview.news.days` ngày, lọc tiêu đề theo
   `VST.config.overview.news.keywords` (VN-Index, VN30, chứng khoán…) bằng `VST.news.matcher`, tự đọc lại file hôm nay sau `news.refreshMs`; lối tắt các trang; giá realtime
   qua `VST.SsiBoardFeed`. **Tổng quan một mã**: ô nhập mã `#ov-search` trong thẻ lời chào (không chuyển sang Đồ thị kỹ thuật) + hàng chip
@@ -101,7 +101,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   - `js/config.js` — hằng số cấu hình (danh sách mã, chu kỳ làm mới, khung thời gian).
   - `js/data.js` — lớp lấy dữ liệu. **Mọi lệnh gọi mạng chỉ nằm ở đây.** Đổi nguồn dữ liệu
     = viết lớp mới cùng giao diện (`getHistory`, `getHistoryBatch`) rồi đổi một dòng trong `app.js`. `MarketRouter.getHistoryRange` chuyển tới nguồn VN.
-    `TradeHistorySource` lỗi mạng/HTTP (trình duyệt chặn) thì thôi thử `blockMs` (30 phút). `ForeignSource`: ngày có file mà không có mã = khối ngoại không giao dịch (dòng 0, `none`).
+    `TradeHistorySource` lỗi mạng/HTTP (trình duyệt chặn) thì thôi thử `blockMs` (30 phút). `ForeignSource`: ngày có file mà không có mã = khối ngoại không giao dịch (dòng 0, `none`). `ForeignSource.getMarket(n)` = khối ngoại toàn thị trường (tổng mọi mã mỗi ngày).
   - `js/indicators.js` — hàm tính chỉ báo thuần (không đụng DOM): SMA, EMA, Bollinger, RSI, MACD, ATR, Supertrend,
     DMI/ADX (Wilder), và bộ bổ sung cho 50 chiến lược (highest/lowest, WMA, Hull, KAMA, Stochastic, Stochastic RSI, Williams %R,
     CCI, ROC, TRIX, Aroon, Vortex, Parabolic SAR, Ichimoku, Keltner, OBV, MFI, CMF, A/D, VWAP trượt, Ultimate, độ dốc hồi quy,

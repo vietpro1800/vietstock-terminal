@@ -89,6 +89,28 @@
     eq(out2[0].net, -500 * 13000);
   });
 
+  await test('getMarket: cộng mọi mã từng ngày (3 sàn), đọc lùi sang tháng trước, cũ → mới', async function () {
+    const B = 'https://raw.githubusercontent.com/ttqteo/vnstock-js/master/data/foreign';
+    routes = {};
+    routes[B + '/index.json'] = { months: ['2026-11', '2026-12'] };
+    routes[B + '/2026/12.json'] = { days: [
+      { date: '2026-12-02', rows: [['HPG', 'HOSE', 10, 20, 1e9, 3e9], ['SHS', 'HNX', 5, 0, 5e8, 0]] },
+      { date: '2026-12-01', rows: [['FPT', 'HOSE', 1, 1, 2e9, 1e9]] },
+    ] };
+    routes[B + '/2026/11.json'] = { days: [{ date: '2026-11-28', rows: [['VCB', 'HOSE', 3, 4, 4e9, 1e9]] }, { date: '2026-11-27', rows: [] }] };
+    const src = new VST.ForeignSource();
+    const r = await src.getMarket(3);
+    eq(r.rows.length, 3);
+    eq(r.rows.map((x) => new Date((x.time + 7 * 3600) * 1000).toISOString().slice(0, 10)).join(), '2026-11-28,2026-12-01,2026-12-02');
+    const last = r.rows[2];
+    eq(last.buyVal, 1.5e9); eq(last.sellVal, 3e9); eq(last.net, -1.5e9); eq(last.netVol, -5); eq(last.symbols, 2);
+    eq(VST.ForeignSource.sumDay({ date: '2026-11-27', rows: [] }), null, 'ngày rỗng');
+    routes = {};
+    let err = null;
+    try { await new VST.ForeignSource().getMarket(5); } catch (e) { err = e; }
+    ok(err && /toàn thị trường/.test(err.message), 'không có dữ liệu → lỗi tiếng Việt');
+  });
+
   const failed = results.filter((r) => !r.ok);
   results.forEach((r) => console.log((r.ok ? '✓ ' : '✗ ') + r.name + (r.ok ? '' : ' — ' + r.err)));
   console.log('\n' + (results.length - failed.length) + '/' + results.length + ' đạt');
