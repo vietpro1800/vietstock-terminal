@@ -214,6 +214,12 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     (`targets`: phần tử ngoài cùng có chữ trực tiếp — ô bảng, đoạn, ý, tiêu đề, nhãn; bỏ SVG/ảnh và khối chứa biểu đồ) → rê chuột viền đứt xanh lá, đang sửa viền navy;
     Enter = xuống dòng `<br>` trong khối, dán chỉ lấy chữ thuần, Esc thoát sửa (không đóng báo cáo). Bản sửa nằm trong DOM nên "Xuất PDF" (`cleanHtml` bỏ thuộc tính sửa) và "Xuất Word" lấy theo;
     giữ theo từng loại báo cáo trong `state.reportEdits` khi đổi ô chọn loại, nút "Bản gốc" (`#pr-report-reset`) vẽ lại bản tự động; không lưu (mở báo cáo khác / tải lại = mất). Kiểm thử: `node tests/report-edit.test.js`.
+    `js/asset-quality.js` — đánh giá chất lượng tài sản thuần (`VST.assetQuality.analyze({company, row, result, companies, kind}, cfg)`, cấu hình `VST.config.powerrank.assetQuality`),
+    gọi từ `VST.valuation.analyze` thành `v.aq`; trang "Chất lượng tài sản" (`assetQualityPage` trong tech-report.js) đứng trước các trang định giá ở báo cáo định giá và kết hợp.
+    Ngân hàng (5 quý gần nhất, theo năm nếu không có quý): cơ cấu dư nợ, nhóm 2, NPL, nhóm 3–5, bao phủ, DP/dư nợ, lãi dự thu/dư nợ, chi phí tín dụng năm hoá, nợ xử lý ước tính
+    (W = chi phí DP − Δ số dư DP), nợ xấu hình thành (ΔNPL + W), so trung vị các ngân hàng khác trong file. Doanh nghiệp (5 năm + TTM): phải thu, DSO, dự phòng phải thu, HTK, DIO,
+    dự phòng HTK, DPO, chu kỳ tiền mặt, TSCĐ / XDCB / LTTM, CFO/LNST, dồn tích, so trung vị ngành; các chỉ tiêu này lấy từ trường phụ `recv`, `badDebt`, `invProv`, `pay`, `prepay`,
+    `otherRec`, `loanRec`, `cip`, `gw`, `fa`... (file FiinPro bổ sung), thiếu thì ghi vào "Giới hạn dữ liệu", không tự suy. Kiểm thử: `node tests/asset-quality.test.js`.
     `js/valuation.js` — định giá cơ bản thuần (`VST.valuation.analyze({row, company, companies, result, kind, beta, overrides}, cfg)`):
     P/E, P/B, EV/EBITDA so sánh trung vị cùng ngành (ngân hàng: các ngân hàng trong file), Graham có tăng trưởng (bản 1974: × 4,4 / Y, Y = rf + spread), thu nhập thặng dư
     (P/B hợp lý = (ROE − g)/(r − g), r = rf + beta × mrp, có sàn `rMin`), DCF – FCFF 5 năm (giả định suy từ lịch sử, ghi đè tăng trưởng /

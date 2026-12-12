@@ -81,6 +81,20 @@ window.VST = window.VST || {};
     { key: 'sti', label: 'Đầu tư tài chính ngắn hạn', re: /^(dau tu tai chinh ngan han|cac khoan dau tu tai chinh ngan han)$/ },
     { key: 'std', label: 'Vay và nợ thuê tài chính ngắn hạn', re: /^vay va no (thue tai chinh )?ngan han$/ },
     { key: 'ltd', label: 'Vay và nợ thuê tài chính dài hạn', re: /^vay va no (thue tai chinh )?dai han$/ },
+    // Chất lượng tài sản (js/asset-quality.js) — cân đối kế toán, số dư cuối kỳ.
+    { key: 'recv', label: 'Các khoản phải thu ngắn hạn', re: /^cac khoan phai thu ngan han$/ },
+    { key: 'custRec', label: 'Phải thu ngắn hạn của khách hàng', re: /^phai thu (ngan han )?(cua )?khach hang( ngan han)?$/ },
+    { key: 'prepay', label: 'Trả trước cho người bán ngắn hạn', re: /^tra truoc cho nguoi ban( ngan han)?$/ },
+    { key: 'loanRec', label: 'Phải thu về cho vay ngắn hạn', re: /^phai thu ve cho vay( ngan han)?$/ },
+    { key: 'otherRec', label: 'Phải thu ngắn hạn khác', re: /^phai thu (ngan han )?khac$/ },
+    { key: 'badDebt', label: 'Dự phòng phải thu ngắn hạn khó đòi', re: /^du phong (cac khoan )?phai thu ngan han kho doi/ },
+    { key: 'recvL', label: 'Các khoản phải thu dài hạn', re: /^cac khoan phai thu dai han$/ },
+    { key: 'invProv', label: 'Dự phòng giảm giá hàng tồn kho', re: /^du phong giam gia hang ton kho$/ },
+    { key: 'fa', label: 'Tài sản cố định', re: /^tai san co dinh$/ },
+    { key: 'cip', label: 'Tài sản dở dang dài hạn', re: /^(tai san do dang dai han|chi phi xay dung co ban do dang)$/ },
+    { key: 'gw', label: 'Lợi thế thương mại', re: /^loi the thuong mai$/ },
+    { key: 'pay', label: 'Phải trả người bán ngắn hạn', re: /^phai tra (cho )?nguoi ban( ngan han)?$/ },
+    { key: 'advCust', label: 'Người mua trả tiền trước ngắn hạn', re: /^nguoi mua tra tien truoc( ngan han)?$/ },
   ]), SHARED_EXTRA);
 
   const BANK_FIELDS = [
