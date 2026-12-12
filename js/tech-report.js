@@ -1132,6 +1132,46 @@ window.VST = window.VST || {};
     return h;
   }
 
+  // Trang "Chất lượng tài sản" (VST.assetQuality qua r.valuation.aq): bảng theo kỳ, so với trung vị nhóm, nhận xét, đánh giá.
+  function assetQualityPage(r) {
+    const a = r.valuation && r.valuation.aq;
+    if (!a || !a.sections || !a.sections.length) return null;
+    const bank = a.kind === 'bank';
+    const val = (x, f) => {
+      if (x == null || !isFinite(x)) return '–';
+      if (f === 'bn') return x < 0 ? '(' + fmt(-x / 1e9, 0) + ')' : fmt(x / 1e9, 0);
+      if (f === 'pct') return (x < 0 ? '<span class="rp-dn">' : '') + fmt(x * 100, bank && Math.abs(x) < 0.1 ? 2 : 1) + '%' + (x < 0 ? '</span>' : '');
+      if (f === 'pp') return (x > 0 ? '+' : x < 0 ? '−' : '') + fmt(Math.abs(x) * 100, 1);
+      if (f === 'days') return fmt(x, 0);
+      if (f === 'x') return fmt(x, 2);
+      return fmt(x, 0);
+    };
+    let h = H2('Chất lượng tài sản') + '<p class="rp-vlead">Đánh giá chất lượng tài sản: ' + esc(a.verdict.label) + '</p><p>' + esc(a.summary) + '</p>';
+    h += '<table class="rp-table rp-fin rp-aq"><thead><tr><th>Chỉ tiêu</th>' + a.cols.map((c) => '<th>' + esc(c.label) + '</th>').join('') + '</tr></thead><tbody>' +
+      a.sections.map(function (sec) {
+        return '<tr class="rp-fin-sec"><td colspan="' + (a.cols.length + 1) + '">' + esc(sec.title) + '</td></tr>' +
+          sec.rows.map((rw) => '<tr><td>' + esc(rw.label) + '</td>' + rw.v.map((x) => '<td class="num">' + val(x, rw.f) + '</td>').join('') + '</tr>').join('');
+      }).join('') + '</tbody></table>';
+    h += '<p class="rp-src">' + (bank ? 'Số dư cuối quý; chi phí tín dụng và tỷ lệ hình thành nợ xấu năm hoá (× 4) trên dư nợ bình quân. Xử lý nợ ước tính = chi phí dự phòng − tăng số dư dự phòng; nợ xấu hình thành mới = tăng nợ xấu + phần đã xử lý.' :
+      'Đơn vị tỷ đồng, ngày hoặc %. Số ngày = số dư bình quân đầu – cuối kỳ / doanh thu (phải thu) hoặc giá vốn (tồn kho, phải trả) × 365; cột TTM theo 12 tháng gần nhất.') + '</p>';
+    const left = [];
+    if (a.notes && a.notes.length) left.push(H2('Nhận xét') + bullets(a.notes.map(esc)));
+    const right = [];
+    if (a.peer && a.peer.rows.length) {
+      right.push(H2('So với nhóm (' + a.peer.period + ')') + table(['Chỉ tiêu', r.symbol, 'Trung vị'], a.peer.rows.map(function (p) {
+        const worse = p.better === 'low' ? p.self > p.med * 1.1 : p.better === 'high' ? p.self < p.med * 0.9 : false;
+        const better = p.better === 'low' ? p.self < p.med * 0.9 : p.better === 'high' ? p.self > p.med * 1.1 : false;
+        return [p.label, num('<b>' + val(p.self, p.f) + (p.f === 'days' ? ' ngày' : '') + '</b>', worse ? 'rp-dn' : better ? 'rp-up' : ''), num(val(p.med, p.f) + (p.f === 'days' ? ' ngày' : ''))];
+      }), 'rp-aq-peer') + '<p class="rp-src">' + esc(a.peer.scope.charAt(0).toUpperCase() + a.peer.scope.slice(1)) + '. Xanh: tốt hơn nhóm, đỏ: kém hơn nhóm (lệch trên 10%).</p>');
+    }
+    const lim = [];
+    if (a.missing && a.missing.length) lim.push('Chưa có trong dữ liệu đã nạp: ' + a.missing.join(', ') + (bank ? '.' : '. Nạp thêm file FiinPro bổ sung có các chỉ tiêu này để hoàn thiện bảng.'));
+    if (a.notCovered && a.notCovered.length) lim.push('Ngoài phạm vi số liệu BCTC tổng hợp: ' + a.notCovered.join(', ') + '; cần đọc thuyết minh BCTC.');
+    if (lim.length) right.push(H2('Giới hạn dữ liệu') + bullets(lim.map(esc)));
+    h += right.length ? '<div class="rp-cols"><div>' + left.join('') + '</div><div class="rp-side">' + right.join('') + '</div></div>' : left.join('');
+    return h;
+  }
+
   function brandOf(r) {
     return Object.assign({ logo: '', name: 'ThảoChi Stock', unit: 'Phân tích kỹ thuật', title: 'BÁO CÁO PHÂN TÍCH', tagline: '', notice: '', disclaimer: null }, r.brand || {});
   }
@@ -1721,7 +1761,8 @@ window.VST = window.VST || {};
     const title = titles[kind] || (kind === 'val' ? 'BÁO CÁO ĐỊNH GIÁ' : B.title);
     const rr = Object.assign({}, r, { brand: Object.assign({}, B, { title: title }) });
     const vpage = (pg) => '<section class="rp-page">' + pageHead(rr) + pg + pageFoot(rr) + '</section>';
-    const valPages = () => valuationPages(rr, o).concat([historyPage(rr), finPage(rr)].filter(Boolean)).map(vpage);
+    // Chất lượng tài sản đứng trước các trang định giá (phân tích trước, định giá sau — như bản tin CTCK).
+    const valPages = () => [assetQualityPage(rr)].filter(Boolean).concat(valuationPages(rr, o), [historyPage(rr), finPage(rr)].filter(Boolean)).map(vpage);
     let pages = [];
     if (kind === 'tech') pages = techPages(rr);
     if (kind === 'full') pages = [mixedCover(rr, o)].concat(techPages(rr).slice(1));
@@ -1734,5 +1775,5 @@ window.VST = window.VST || {};
     return '<article class="rp-paper" data-kind="' + kind + '">' + h + '</article>';
   }
 
-  VST.techReport = { analyze: analyze, render: render, KINDS: KINDS, valuationRec: valuationRec, mixedRec: mixedRec, _: { investmentThesis: investmentThesis, normalizeForeign: normalizeForeign, capAfterColon: capAfterColon, fmt: fmt, summaryParagraphs: summaryParagraphs, conclusion: conclusion, fundamentalsInfo: fundamentalsInfo, valuationHistory: valuationHistory } };
+  VST.techReport = { analyze: analyze, render: render, KINDS: KINDS, valuationRec: valuationRec, mixedRec: mixedRec, _: { assetQualityPage: assetQualityPage, investmentThesis: investmentThesis, normalizeForeign: normalizeForeign, capAfterColon: capAfterColon, fmt: fmt, summaryParagraphs: summaryParagraphs, conclusion: conclusion, fundamentalsInfo: fundamentalsInfo, valuationHistory: valuationHistory } };
 })();

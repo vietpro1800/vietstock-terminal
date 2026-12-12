@@ -767,6 +767,8 @@ window.VST = window.VST || {};
       graham: grahamInfo, ri: { roe: hist.roe, pb: riPb, pbRaw: riRaw, capped: riRaw != null && riRaw !== riPb, bvps: bvps },
       peers: peerTable(row, peer, input, kind, cfg), sector: row.sector, name: row.name,
       fin: finSummary(P, Y, kind, input.company),
+      // Chất lượng tài sản (js/asset-quality.js, nạp trước valuation.js): trang riêng trong báo cáo định giá / kết hợp.
+      aq: VST.assetQuality ? VST.assetQuality.analyze({ company: input.company, row: row, result: input.result, companies: input.companies, kind: kind }, input.aqCfg) : null,
       beta: b, betaInfo: input.betaInfo || null, r: r, rCapm: rCapm, rMin: cfg.rMin || 0, rf: cfg.rf, mrp: cfg.mrp, g: gL,
     };
     out.paragraphs = paragraphs(out, cfg);

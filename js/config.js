@@ -374,6 +374,28 @@ VST.config = {
       verdict: [[0.25, 'Rẻ, biên an toàn cao'], [0.1, 'Hấp dẫn'], [-0.1, 'Hợp lý'], [-0.25, 'Hơi đắt'], [-Infinity, 'Đắt']],
       spreadWarn: 2,     // giá trị cao nhất / thấp nhất ≥ mốc này → cảnh báo độ tin cậy thấp
     },
+    // Chất lượng tài sản (js/asset-quality.js) — trang riêng trong báo cáo định giá / kết hợp.
+    assetQuality: {
+      quarters: 5,        // ngân hàng: số quý hiện trên bảng (cần thêm 1 quý trước để tính biến động)
+      minPeers: 3,        // ngành ít hơn số mã này → so với toàn bộ mã trong file
+      bank: {
+        coverageLow: 0.8,   // bao phủ nợ xấu dưới mức này = bộ đệm mỏng
+        coverageHigh: 1.5,  // trên mức này = bộ đệm dày
+        g2Jump: 0.2,        // nợ nhóm 2 tăng ≥ 20% trong kỳ và nhanh hơn dư nợ → cảnh báo
+        nplUp: 0.001,       // tỷ lệ nợ xấu tăng ≥ 0,1 điểm % so với kỳ trước → cảnh báo
+        intrecGap: 0.1,     // lãi, phí phải thu tăng nhanh hơn dư nợ ≥ 10 điểm % (so với đầu năm) → cảnh báo
+      },
+      corp: {
+        daysJump: 0.15,     // số ngày phải thu / tồn kho tăng ≥ 15% so với năm trước → cảnh báo
+        vsPeer: 1.3,        // cao hơn trung vị ngành ≥ 1,3 lần → cảnh báo
+        invGap: 0.1,        // tồn kho tăng nhanh hơn doanh thu ≥ 10 điểm % → cảnh báo
+        cfoNiLow: 0.7,      // Σ CFO / Σ LNST 5 năm dưới mức này → lợi nhuận chưa thành tiền
+        cipHigh: 0.1,       // XDCB dở dang / tổng tài sản
+        gwHigh: 0.2,        // lợi thế thương mại / VCSH
+        otherRecHigh: 0.2,  // (phải thu cho vay + phải thu khác) / VCSH
+        provUp: 0.02,       // dự phòng phải thu / phải thu gộp tăng ≥ 2 điểm % so với năm trước
+      },
+    },
     // Báo cáo phân tích kỹ thuật chi tiết (js/tech-report.js): số ngày nến tải, chỉ số so sánh, tham số luật.
     report: {
       days: 1850,             // ~5 năm: đủ cho MA200, nền 250 phiên và P/E, P/B lịch sử 5 năm
