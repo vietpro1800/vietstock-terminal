@@ -136,7 +136,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     Realtime nhiều mã qua `VST.SsiBoardFeed` trong `data.js`. Kiểm thử: `node tests/priceboard.test.js` (phải đạt hết nếu sửa `priceboard.js`).
   - `js/orderbook.js` — khung chi tiết mã + sổ lệnh/khớp lệnh (chỉ hiển thị; dữ liệu từ `VST.SsiRealtimeFeed` trong `data.js`; KL TB 20 phiên từ nến ngày `setFallback`).
     Khớp lệnh **từ đầu phiên**: `app.js` `loadTape` → `book.setHistory` (lịch sử `TradeHistorySource`, lỗi thì nến 1 phút gộp theo phút `VST.overview.barTrades`;
-    `dashboard.html` nạp `js/overview.js` cho hàm thuần) ghép realtime bằng `VST.overview.mergeFlow`, hiện toàn bộ bằng cuộn ảo (`VST.overview.rowWindow`, như Tổng quan một mã); KL mua/bán chủ động cộng trên cả danh sách.
+    `dashboard.html` nạp `js/overview.js` cho hàm thuần) ghép realtime bằng `VST.overview.mergeFlow`, hiện toàn bộ bằng cuộn ảo (`VST.overview.rowWindow`, như Tổng quan một mã); lệnh realtime giữ hết trong phiên (không giới hạn số lệnh, sang ngày mới thì xóa); KL mua/bán chủ động cộng trên cả danh sách.
   - `js/chat.js` — thảo luận theo mã (bảng `stock_comments` trong Supabase, realtime).
   - `js/news.js` — tab Tin tức: `VST.news.matcher` (hàm thuần lọc tin theo mã, ranh giới từ Unicode, mã dễ nhầm như
     HCM/CEO cần ngữ cảnh) + khung `VST.StockNews`. Dữ liệu: `VST.NewsSource` trong `data.js`. Từ khóa tin cho tài sản

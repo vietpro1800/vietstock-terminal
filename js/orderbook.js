@@ -5,7 +5,6 @@
 window.VST = window.VST || {};
 
 (function () {
-  const MAX_TRADES = 3000;  // lệnh khớp realtime giữ trong bộ nhớ
   const OVERSCAN = 20;      // danh sách khớp lệnh cuộn ảo: số dòng vẽ thêm trên/dưới vùng nhìn thấy
   const esc = function (s) { return VST.escapeHtml(s); };
 
@@ -109,8 +108,11 @@ window.VST = window.VST || {};
       if (q.vol > 0 && q.price > 0 && (this.lastTotal == null || q.totalVol > this.lastTotal)) {
         const vol = this.lastTotal != null && q.totalVol > this.lastTotal ? q.totalVol - this.lastTotal : q.vol;
         const t = q.time > 0 ? q.time : Math.floor(Date.now() / 1000);
-        this.trades.unshift({ time: t, price: q.price, vol: vol, side: q.side });
-        if (this.trades.length > MAX_TRADES) this.trades.length = MAX_TRADES;
+        // Giữ toàn bộ lệnh realtime trong phiên (cũ → mới, không giới hạn số lệnh) để danh sách và KL chủ động không bị hở;
+        // sang ngày mới (trang mở qua đêm) thì làm lại từ đầu như Tổng quan một mã.
+        const last = this.trades[this.trades.length - 1];
+        if (last && VST.overview.dateKey(last.time) !== VST.overview.dateKey(t)) this.trades = [];
+        this.trades.push({ time: t, price: q.price, vol: vol, side: q.side });
       }
       if (q.totalVol) this.lastTotal = q.totalVol;
       this.quote = q;
@@ -155,7 +157,7 @@ window.VST = window.VST || {};
       }).join('');
 
       // Khớp lệnh: nền từ đầu phiên (lịch sử / theo phút) + realtime, mới nhất trước. KL chủ động cộng trên toàn bộ danh sách.
-      const live = this.trades.slice().reverse();
+      const live = this.trades; // cũ → mới
       // Nến phút có hiệu lực đến lệnh khớp realtime đầu tiên (như Tổng quan một mã).
       const h = this.history && this.history.kind === 'bars' && live.length
         ? Object.assign({}, this.history, { until: Math.min(this.history.until, live[0].time) }) : this.history;
