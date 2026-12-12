@@ -54,6 +54,7 @@ window.VST = window.VST || {};
         this.renderChart();
       });
       this._bindPlot();
+      this._bindForeign();
     }
 
     kind(sym) {
@@ -72,6 +73,8 @@ window.VST = window.VST || {};
       this.rt = null;
       this.trades = [];
       this.foreign = undefined;
+      this.fRows = null;
+      this.fTip = null;
       this.fund = undefined;
       this.flowTrades = [];
       this.flowDay = null;
@@ -641,6 +644,7 @@ window.VST = window.VST || {};
 
     renderForeign() {
       const el = $('ov-s-foreignbody');
+      this.fRows = null;
       if (this.foreign === null) { el.innerHTML = '<p class="dim">Không áp dụng cho chỉ số / hợp đồng tương lai.</p>'; return; }
       if (!this.foreign) { el.innerHTML = skeleton(3); return; }
       const live = this.rt && this.rt.foreign;
@@ -651,17 +655,15 @@ window.VST = window.VST || {};
         el.innerHTML = '<p class="dim">' + esc(this.foreign.error || 'Chưa có dữ liệu khối ngoại của mã này.') + '</p>';
         return;
       }
+      this.fRows = rows;
       const max = Math.max.apply(null, rows.map((r) => Math.abs(r.net || 0)).concat([1]));
       const w = 100 / rows.length;
       const bars = rows.map(function (r, i) {
         const x = (i * w + w * 0.15).toFixed(2), bw = (w * 0.7).toFixed(2);
-        if (r.missing) {
-          return '<rect class="na" x="' + x + '" width="' + bw + '" y="46" height="8"><title>' + date(r.time) + ': thiếu dữ liệu</title></rect>';
-        }
+        if (r.missing) return '<rect class="na" data-i="' + i + '" x="' + x + '" width="' + bw + '" y="46" height="8"/>';
         const h = Math.abs(r.net) / max * 50;
-        return '<rect class="' + (r.net >= 0 ? 'up' : 'down') + (r.live ? ' live' : '') + '" x="' + x + '" width="' + bw +
-          '" y="' + (r.net >= 0 ? 50 - h : 50).toFixed(2) + '" height="' + Math.max(h, 0.5).toFixed(2) + '"><title>' + date(r.time) +
-          (r.live ? ' (trong phiên)' : '') + ': ' + signedMoney(r.net) + '</title></rect>';
+        return '<rect class="' + (r.net >= 0 ? 'up' : 'down') + (r.live ? ' live' : '') + '" data-i="' + i + '" x="' + x + '" width="' + bw +
+          '" y="' + (r.net >= 0 ? 50 - h : 50).toFixed(2) + '" height="' + Math.max(h, 0.5).toFixed(2) + '"/>';
       }).join('');
       const missing = rows.filter((r) => r.missing).map((r) => date(r.time));
       const streak = s.streak > 1 ? 'Mua ròng ' + s.streak + ' phiên liên tiếp' : s.streak < -1 ? 'Bán ròng ' + (-s.streak) + ' phiên liên tiếp' : '';
@@ -671,11 +673,72 @@ window.VST = window.VST || {};
           '</dt><dd class="' + dirClass(s.last.net) + '">' + signedMoney(s.last.net) + '</dd></div>' +
         '<div><dt>5 phiên</dt><dd class="' + dirClass(s.sum5) + '">' + signedMoney(s.sum5) + '</dd></div>' +
         '<div><dt>' + Math.min(20, s.sessions) + ' phiên</dt><dd class="' + dirClass(s.sum20) + '">' + signedMoney(s.sum20) + '</dd></div></dl>' +
-        '<svg class="ov-fbars" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Giá trị mua bán ròng của khối ngoại ' +
-          n + ' phiên gần nhất"><line x1="0" x2="100" y1="50" y2="50" vector-effect="non-scaling-stroke"/>' + bars + '</svg>' +
+        '<div class="ov-fchart">' +
+          '<svg class="ov-fbars" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' +
+            '<line x1="0" x2="100" y1="50" y2="50" vector-effect="non-scaling-stroke"/>' + bars + '</svg>' +
+          '<div class="ov-ftip" role="status" hidden></div></div>' +
         '<p class="ov-s-sub dim">' + (streak ? esc(streak) + ' · ' : '') + 'Giá trị mua − bán ròng ' + n + ' phiên gần nhất' +
           (s.last.live ? ', phiên hôm nay cập nhật trong phiên' : '') +
           (missing.length ? ' · thiếu dữ liệu ' + missing.join(', ') : '') + '</p>';
+      if (this.fTip != null && this.fTip >= rows.length) this.fTip = null;
+      this.showForeignTip();
+    }
+
+    // Rê chuột (máy tính) / chạm (điện thoại) / phím mũi tên vào biểu đồ khối ngoại → hộp ngày, mua, bán, ròng của phiên,
+    // giống thẻ Khối ngoại của Tổng quan thị trường. Gắn một lần vào khung cố định, nội dung bên trong vẽ lại mỗi lần.
+    _bindForeign() {
+      const box = $('ov-s-foreignbody');
+      const pick = (e) => {
+        const svg = box.querySelector('.ov-fbars');
+        const rows = this.fRows;
+        if (!svg || !rows || !rows.length) return;
+        const r = svg.getBoundingClientRect();
+        if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) {
+          if (e.type === 'pointerdown') { this.fTip = null; this.showForeignTip(); }
+          return;
+        }
+        const i = Math.max(0, Math.min(rows.length - 1, Math.floor((e.clientX - r.left) / r.width * rows.length)));
+        if (i === this.fTip) return;
+        this.fTip = i;
+        this.showForeignTip();
+      };
+      box.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') pick(e); });
+      box.addEventListener('pointerdown', pick);
+      box.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') { this.fTip = null; this.showForeignTip(); } });
+      document.addEventListener('pointerdown', (e) => {
+        if (this.fTip != null && !box.contains(e.target)) { this.fTip = null; this.showForeignTip(); }
+      });
+      box.addEventListener('keydown', (e) => {
+        const n = this.fRows ? this.fRows.length : 0;
+        if (!n || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+        e.preventDefault();
+        const i = this.fTip == null ? n - 1 : this.fTip + (e.key === 'ArrowLeft' ? -1 : 1);
+        this.fTip = Math.max(0, Math.min(n - 1, i));
+        this.showForeignTip();
+      });
+    }
+
+    showForeignTip() {
+      const el = $('ov-s-foreignbody');
+      const tip = el.querySelector('.ov-ftip');
+      if (!tip) return;
+      el.querySelectorAll('.ov-fbars rect.on').forEach((r) => r.classList.remove('on'));
+      const rows = this.fRows || [];
+      const i = this.fTip;
+      if (i == null || !rows[i]) { tip.hidden = true; return; }
+      const r = rows[i];
+      const rect = el.querySelector('.ov-fbars rect[data-i="' + i + '"]');
+      if (rect) rect.classList.add('on');
+      tip.innerHTML = '<b>Phiên ' + date(r.time, true) + (r.live ? ' <small>(trong phiên)</small>' : '') + '</b>' +
+        (r.missing ? '<span class="dim">Thiếu dữ liệu</span>'
+          : '<span>Mua <b class="up">' + money(r.buyVal) + '</b></span><span>Bán <b class="down">' + money(r.sellVal) + '</b></span>' +
+            '<span>Ròng <b class="' + dirClass(r.net) + '">' + signedMoney(r.net) + '</b></span>');
+      tip.hidden = false;
+      // Đặt hộp ngay trên cột, không tràn khỏi khung.
+      const chart = tip.parentNode;
+      const cw = chart.clientWidth, tw = tip.offsetWidth;
+      const cx = (i + 0.5) / rows.length * cw;
+      tip.style.left = Math.max(0, Math.min(cw - tw, cx - tw / 2)) + 'px';
     }
 
     // ---------- Sổ lệnh ----------
