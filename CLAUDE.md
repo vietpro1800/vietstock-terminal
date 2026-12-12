@@ -58,7 +58,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   hàm thuần nhận từng tin giá SSI; ngưỡng ở `VST.config.overview.radar`): quét VN30 + danh mục + mã GTGD lớn nhất (`radar.max`), sự kiện GTGD đột biến, tăng/giảm tốc, mua/bán chủ động
   áp đảo, vùng cầu/cản (đáy/đỉnh 20 phiên ± ATR), lệnh khớp lớn, Đỡ giá/Chặn giá = lệnh kê mua/bán lớn trong 3 bước giá (xuất hiện / bị hủy / bị đánh hết – ăn hết); chỉ khi trang mở trong giờ khớp lệnh liên tục (ATO/ATC chỉ ghi trạng thái),
   không có khối ngoại/thỏa thuận; giờ hiện theo giờ VN; lưới mã sáng màu theo loại (`.k-<loại>`, `--rd-*` suy từ màu giá: phía mua họ xanh lá, phía bán họ đỏ, GTGD vàng, vùng cầu/cản = màu sàn/trần; tối đa `radar.maxLit` ô sáng, `freshMs` đầu tô kín rồi chỉ nền nhạt + viền) + vạch quét xanh ngọc, bấm mã → tổng quan mã. Lớp CSS của Radar dùng tiền tố `rdr-`
-  (`.rd-*` là trang Đọc báo, `.scan` là trang Lọc mã — đặt tên lớp mới phải kiểm tra trùng trong `style.css`). Kiểm thử: `node tests/market.test.js`.
+  (`.rd-*` là trang Đọc báo, `.mc-*` là trang Vĩ mô, `.scan` là trang Lọc mã — đặt tên lớp mới phải kiểm tra trùng trong `style.css`). Kiểm thử: `node tests/market.test.js`.
   thẻ **Khối ngoại** toàn thị trường (`.ov-foreign-tile`, thay thẻ Danh mục theo dõi cũ; danh mục `vst.priceboard.v1` vẫn được Radar quét): 20 phiên mua − bán ròng 3 sàn = `ForeignSource.getMarket` (API finfo VNDirect `/v4/foreigns?q=tradingDate:<ngày>` theo ngày giao dịch của nến VN-Index, đọc hết các trang, cộng mọi mã; tổng ngày đã xong lưu `localStorage` `vst.foreign.market.v1`; `getHistory` của một mã cũng lấy VNDirect trước. Kho vnstock-js chỉ còn dự phòng: ngày ghi thường **lệch 1 phiên** (số phiên D nằm ở ngày phiên sau), bỏ sót phiên, có lúc chép trùng (`dupDays` bỏ cả hai); phiên VNDirect toàn 0 (vd. 23/11/2026) lấy số kho đã dời đúng phiên bằng `fillFromStore` (ghép theo KL mua/bán của mã `calibSymbol`), dòng đó có `src: 'store'`), phiên kho chưa có = cộng `q.foreign` realtime SSI các mã đang nhận giá (tạm tính), phiên thiếu số liệu theo nến VN-Index (`ov.foreignDays`); rê chuột / chạm / phím mũi tên chọn cột → hộp `.ov-ftip` ngày, mua, bán, ròng,
   thẻ **Tin thị trường** (`.ov-news-tile`, thay ô Tín hiệu mới + Danh mục giả lập cũ): tin `NewsSource` `overview.news.days` ngày, lọc tiêu đề theo
   `VST.config.overview.news.keywords` (VN-Index, VN30, chứng khoán…) bằng `VST.news.matcher`, tự đọc lại file hôm nay sau `news.refreshMs`; lối tắt các trang; giá realtime
@@ -183,6 +183,18 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     link/tiêu đề, `filter` theo chuyên mục/báo/từ khóa không dấu). `js/reader-page.js` — logic `reader.html`; danh sách báo,
     feed RSS, chuyên mục, proxy CORS ở `VST.config.reader`. Dữ liệu: `VST.FeedSource` (qua proxy, thử lần lượt) và
     `VST.NewsSource` (news-crawler) trong `data.js`. Kiểm thử: `node tests/reader.test.js` (phải đạt hết nếu sửa `reader.js`).
+  - `js/macro.js` — trang **Vĩ mô** thuần (`VST.macro`): quốc gia (`COUNTRIES` mã tiền tệ / IMF / World Bank / BIS), lịch kinh tế
+    (`parseCalendar` bản xuất JSON Forex Factory → giờ UTC, sao 0–3, `filterCalendar` theo nhóm nước/sao/hôm nay–ngày mai–cả tuần giờ VN,
+    `groupByDay`, `nextEvent`, `countdown`, `viTitle` tên tiếng Việt), số thực tế lịch Mỹ từ FRED (`US_ACTUALS`, `usActual`: kỳ = tháng trước /
+    quý đã xong / tuần kết thúc trước đó / quan sát đầu sau ngày họp Fed; bản xuất lịch không có cột thực tế), `surprise` (xanh/đỏ so dự báo, đảo
+    chiều cho thất nghiệp), đọc CSV FRED, CSV BIS có ngoặc kép, IMF DataMapper, World Bank, XML tỷ giá Vietcombank, `dxy` (công thức ICE từ tỷ giá ECB),
+    `transform` mom/yoy/diff, `historyFor` (chuỗi lịch sử cho một sự kiện), `INDICATORS` (cột bảng số liệu + nguồn + ghi chú; PMI để trống vì không có nguồn
+    miễn phí), `annualCell`, `TOPICS`/`mergeNews` (gắn chủ đề tin, bỏ trùng), `nextMeetings`. `js/macro-page.js` — logic `macro.html` (ô chỉ số DXY,
+    USD/VND, lợi suất Mỹ 10 năm, Brent, vàng; lịch họp Fed/ECB; lịch tuần có đếm ngược; tin theo chủ đề; bảng 8 nước; khối Việt Nam; hộp biểu đồ SVG
+    lịch sử); lọc lưu `localStorage` `vst.macro.v1`; cấu hình (feed tin, lịch họp NHTW theo UTC — cập nhật mỗi năm) ở `VST.config.macro`; lớp CSS tiền tố `mc-`.
+    Dữ liệu: `VST.MacroSource` (`data.js`) qua edge function `vst-macro` (gửi access token + publishable key), lỗi thì gọi thẳng nguồn có CORS (IMF,
+    World Bank, Frankfurter) hoặc qua proxy công khai; bộ nhớ đệm chung khung + `localStorage` `vst.macro.cache.v1` theo thời hạn từng nguồn, nguồn lỗi
+    mà còn bản cũ thì dùng bản cũ. Kiểm thử: `node tests/macro.test.js`.
   - `js/consult.js` — phân tích mã kiểu hội chẩn thuần (`VST.consult.analyze(bars, cfg)` → 6 thẻ điểm 0–1: QUÉT, KỸ THUẬT,
     HỖ TRỢ/KHÁNG CỰ, BIẾN ĐỘNG, RỦI RO, TỔNG HỢP MUA/THEO DÕI/BÁN theo luật, không bù trừ điểm; công thức ghi trong comment để dùng lại cho backtest).
     Ngưỡng bán (sell), ngưỡng lọc mua (gate), trọng số, giờ khớp lệnh để ước tính KL cả phiên, mốc chấm điểm ở `VST.config.consult`. `js/analysis-pane.js` — khung Phân tích
@@ -283,6 +295,10 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     không dùng khóa bí mật, triển khai với `--no-verify-jwt` (hướng dẫn tiếng Việt: `supabase/functions/README.md`). Trình duyệt gọi qua `TradeHistorySource`
     (`VST.config.ticks`, URL mặc định `<supabase.url>/functions/v1/vst-ticks`, gửi access token + publishable key; `parseProxy` hàm thuần).
     Kiểm thử hàm: chạy dưới Node `--experimental-strip-types` với `Deno`/`fetch` giả.
+  - `supabase/functions/vst-macro/index.ts` — máy chủ trung gian cho trang Vĩ mô: GET `?src=ff|fred|bis|imf|wb|vcb|ecb|rss&…` → trả nguyên văn
+    nguồn công khai miễn phí đã khai báo cứng (lịch Forex Factory tuần này, FRED `fredgraph.csv`, BIS `WS_CBPOL`, IMF DataMapper, World Bank, Vietcombank XML,
+    Frankfurter/ECB, RSS chỉ các tên miền trong `RSS_HOSTS`), bộ nhớ đệm theo nguồn (lịch 20 phút … IMF/WB 12 giờ, nguồn lỗi trả bản cũ), thử lại với bộ header khác
+    khi bị chặn; `?health=1` (không cần đăng nhập) báo tình trạng từng nguồn. Đăng nhập + `active` và CORS như `vst-ticks`, `--no-verify-jwt`, không khóa bí mật.
   - Các file JS dùng chung namespace `window.VST`, nạp theo thứ tự trong từng file HTML.
 - **Không bao giờ đưa khóa bí mật vào code**: không API key, token, mật khẩu, chuỗi kết nối
   trong bất kỳ file nào được commit. Web tĩnh thì mọi thứ trong code đều công khai.
@@ -293,7 +309,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
 ## Đăng nhập & phân quyền (Supabase Auth)
 
 - Mọi trang dashboard (hiện là `index.html` (khung), `overview.html`, `dashboard.html`, `priceboard.html`, `heatmap.html`, `scan.html`, `powerrank.html`, `rrg.html`,
-  `backtest.html`, `signals.html`, `paper.html`, `reader.html`, `temple.html`, `admin.html`) phải: đặt `class="auth-checking"` trên `<html>`,
+  `backtest.html`, `signals.html`, `paper.html`, `reader.html`, `macro.html`, `temple.html`, `admin.html`) phải: đặt `class="auth-checking"` trên `<html>`,
   nạp supabase-js + `config.js` + `auth.js`, và chỉ chạy code trang bên trong `VST.auth.guard().then(...)`
   (`guard({ admin: true })` cho trang quản trị). Chưa đăng nhập / chưa `active` → tự chuyển về `login.html`.
 - Bảng `profiles`: `role` ∈ admin/user, `status` ∈ pending/active/locked. Người mới luôn là `pending`.

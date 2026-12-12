@@ -532,6 +532,42 @@ VST.config = {
     ],
   },
 
+  // Trang Vĩ mô (macro.html, js/macro.js, js/macro-page.js). Số liệu đi qua edge function vst-macro (supabase/functions/vst-macro);
+  // url mặc định = supabase.url + '/functions/v1/vst-macro', enabled: false để chỉ dùng đường dự phòng (gọi thẳng / proxy công khai).
+  macro: {
+    calendarRefreshMs: 600000,  // tải lại lịch 10 phút/lần (Forex Factory giới hạn số lần gọi)
+    newsRefreshMs: 300000,
+    stripRefreshMs: 600000,
+    newsMax: 60,
+    historyYears: 10,           // khung lịch sử của biểu đồ chỉ tiêu
+    // Tin vĩ mô: always = giữ cả tin không khớp chủ đề nào (thông cáo NHTW). Link mở tab mới.
+    newsFeeds: [
+      { name: 'Bloomberg', url: 'https://feeds.bloomberg.com/economics/news.rss' },
+      { name: 'Reuters', url: 'https://news.google.com/rss/search?q=when:2d+site:reuters.com+economy&hl=en-US&gl=US&ceid=US:en', stripTitle: ' - Reuters' },
+      { name: 'CNBC', url: 'https://www.cnbc.com/id/20910258/device/rss/rss.html' },
+      { name: 'Investing', url: 'https://www.investing.com/rss/news_14.rss' },
+      { name: 'Fed', url: 'https://www.federalreserve.gov/feeds/press_all.xml', always: true },
+      { name: 'ECB', url: 'https://www.ecb.europa.eu/rss/press.html', always: true },
+      { name: 'CafeF', url: 'https://cafef.vn/vi-mo-dau-tu.rss' },
+      { name: 'CafeF', url: 'https://cafef.vn/tai-chinh-quoc-te.rss' },
+      { name: 'Vietstock', url: 'https://vietstock.vn/761/kinh-te/vi-mo.rss' },
+      { name: 'VnEconomy', url: 'https://vneconomy.vn/the-gioi.rss' },
+    ],
+    // Lịch họp chính sách (giờ công bố quyết định, UTC). Fed: federalreserve.gov (2027 là lịch dự kiến); ECB: ecb.europa.eu.
+    // NHNN không công bố lịch họp cố định. Cập nhật khi sang năm mới.
+    meetings: [
+      { bank: 'Fed', at: '2027-01-27T19:00:00Z' }, { bank: 'Fed', at: '2027-03-17T18:00:00Z' },
+      { bank: 'Fed', at: '2027-04-28T18:00:00Z' }, { bank: 'Fed', at: '2027-06-09T18:00:00Z' },
+      { bank: 'Fed', at: '2027-07-28T18:00:00Z' }, { bank: 'Fed', at: '2027-09-15T18:00:00Z' },
+      { bank: 'Fed', at: '2027-10-27T18:00:00Z', note: 'kèm họp chiến lược chính sách tiền tệ' }, { bank: 'Fed', at: '2027-11-17T19:00:00Z' },
+      { bank: 'ECB', at: '2026-12-17T13:15:00Z' }, { bank: 'ECB', at: '2027-02-04T13:15:00Z' },
+      { bank: 'ECB', at: '2027-03-18T13:15:00Z' }, { bank: 'ECB', at: '2027-04-29T12:15:00Z' },
+      { bank: 'ECB', at: '2027-06-10T12:15:00Z' }, { bank: 'ECB', at: '2027-07-22T12:15:00Z' },
+      { bank: 'ECB', at: '2027-09-09T12:15:00Z' }, { bank: 'ECB', at: '2027-10-28T12:15:00Z' },
+      { bank: 'ECB', at: '2027-12-16T13:15:00Z' },
+    ],
+  },
+
   // Khung Phân tích ở cột phải Đồ thị kỹ thuật (js/analysis-pane.js): hội chẩn 6 vai trò, tính trong js/consult.js. Mọi điểm 0–1.
   // lin [a, b]: giá trị = a cho 0 điểm, = b cho 1 điểm, ở giữa tuyến tính (a > b thì đảo chiều).
   consult: {

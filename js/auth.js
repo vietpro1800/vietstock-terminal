@@ -162,6 +162,7 @@ window.VST = window.VST || {};
     { id: 'signals', label: 'Cảnh báo', desc: 'Tín hiệu mua bán theo chiến lược' },
     { id: 'paper', label: 'Danh mục giả lập', desc: 'Giao dịch giả lập theo chiến lược' },
     { id: 'reader', label: 'Đọc báo', desc: 'Tin tài chính trong và ngoài nước' },
+    { id: 'macro', label: 'Vĩ mô', desc: 'Lịch kinh tế, tin và số liệu vĩ mô thế giới' },
     { id: 'temple', label: 'Khấn mã', desc: 'Thắp nhang, gõ mõ, xin quẻ' },
     { id: 'admin', label: 'Quản trị', desc: 'Duyệt và khóa tài khoản', admin: true },
   ];
