@@ -30,6 +30,8 @@ VST.auth.guard().then(function (ctx) {
   const FOREIGN_SESSIONS = 20;
   const FOREIGN_REFRESH_MS = 3600000; // kho khối ngoại cập nhật theo ngày → đọc lại mỗi giờ
   const EXCHANGES = [['hose', 'HOSE'], ['hnx', 'HNX'], ['upcom', 'UPCoM']];
+  const turnSrc = new VST.TurnoverSource({ snap: snapSrc }); // vòng quay vốn hóa (dùng chung giá cả sàn với Độ rộng)
+  const TURN_REFRESH_MS = 3600000;
 
   const group = cfg.priceboard.groups.find((g) => g.id === ocfg.group) || cfg.priceboard.groups[0];
   const watchlist = loadWatchlist();
@@ -62,10 +64,14 @@ VST.auth.guard().then(function (ctx) {
     foreignLoading: false,
     fTip: null,     // cột khối ngoại đang chọn (rê chuột / chạm / phím mũi tên) — giữ khi vẽ lại
     fRows: null,    // các phiên đang vẽ trên biểu đồ khối ngoại
+    turn: null,     // vòng quay vốn hóa: { daily, span, rangeId, latest, missing, at, error }
+    turnLoading: false,
+    turnPending: false,
   };
   const symView = new VST.SymbolOverview({
     source: source,
     foreign: foreignSrc,
+    turnover: turnSrc,
     trades: new VST.TradeHistorySource(),
     fund: fund,
     news: new VST.NewsSource(),
@@ -140,11 +146,14 @@ VST.auth.guard().then(function (ctx) {
     openSymbol(b.dataset.symbol);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
+  const turnCard = new VST.TurnoverCard({ body: $('ov-turn'), seg: $('ov-turn-seg'), id: 'market', defaultRange: '20d',
+    onRange: function () { loadTurnover(); } });
   renderHero();
   renderSkeletons();
   renderShortcuts();
   loadNews();
   loadForeign();
+  loadTurnover();
   const urlSymbol = (new URLSearchParams(location.search).get('symbol') || '').trim().toUpperCase();
   openSymbol(SYMBOL_RE.test(urlSymbol) ? urlSymbol : null);
   load();
@@ -158,6 +167,7 @@ VST.auth.guard().then(function (ctx) {
     symView.tick(live, ocfg.refreshMs);
     if (Date.now() - state.newsAt >= ocfg.news.refreshMs) loadNews(true);
     loadForeign(); // tự bỏ qua nếu chưa tới FOREIGN_REFRESH_MS
+    loadTurnover(); // tự bỏ qua nếu chưa tới TURN_REFRESH_MS
   }, 15000);
   setInterval(function () { if (!document.hidden && state.news) renderNews(); }, 60000); // "x phút trước"
   setInterval(function () { if (!document.hidden) renderRadarState(); }, 5000);
@@ -291,10 +301,7 @@ VST.auth.guard().then(function (ctx) {
     }
     if (!state.shares && !state.sharesError) {
       try {
-        const all = await fund.getAllRatios();
-        const sh = {};
-        Object.keys(all || {}).forEach((k) => { if (all[k].shares > 0) sh[k] = all[k].shares; });
-        state.shares = sh;
+        state.shares = await sharesMap();
         fitVn30();
       } catch (e) {
         state.sharesError = true;
@@ -592,6 +599,59 @@ VST.auth.guard().then(function (ctx) {
     Array.prototype.forEach.call(grid.querySelectorAll('.rdr-cell'), function (c) {
       const h = lit[c.dataset.symbol];
       c.className = 'rdr-cell' + (h ? ' hit k-' + h.kind + (now - h.at < rcfg.freshMs ? ' fresh' : '') : '');
+    });
+  }
+
+  // { mã → số cổ phiếu } từ ratios.json (tác động VN-Index, vòng quay vốn hóa).
+  async function sharesMap() {
+    const all = await fund.getAllRatios();
+    const sh = {};
+    Object.keys(all || {}).forEach((k) => { if (all[k].shares > 0) sh[k] = all[k].shares; });
+    return sh;
+  }
+
+  // ---------- Vòng quay vốn hóa (GTGD khớp lệnh / vốn hóa 3 sàn) ----------
+
+  // Tải theo khung dài nhất đã chọn (đổi về khung ngắn không tải lại); khung dài hơn dữ liệu đang có → tải thêm.
+  async function loadTurnover(force) {
+    const T = VST.turnover;
+    const t = state.turn;
+    const want = t && !t.error && T.range(t.rangeId).days > T.range(turnCard.range).days ? t.rangeId : turnCard.range;
+    if (state.turnLoading) { if (!t || T.range(want).days > (t.span || 0)) state.turnPending = true; return; }
+    if (!force && t && t.daily && t.span >= T.range(want).days && Date.now() - t.at < TURN_REFRESH_MS) return;
+    state.turnLoading = true;
+    renderTurnover();
+    try {
+      const shares = state.shares || await sharesMap();
+      const r = await turnSrc.getMarket(want, shares);
+      state.turn = { daily: r.daily, span: T.range(want).days, rangeId: want, latest: r.latest, missing: r.missing,
+        anchors: r.anchors.length, shares: shares, at: Date.now() };
+    } catch (err) {
+      state.turn = Object.assign({}, t || {}, { error: messageOf(err), at: Date.now() });
+    } finally {
+      state.turnLoading = false;
+    }
+    renderTurnover();
+    if (state.turnPending) { state.turnPending = false; loadTurnover(); }
+  }
+
+  function renderTurnover() {
+    const T = VST.turnover, C = VST.TurnoverCard;
+    const t = state.turn || {};
+    let extra = '';
+    if (t.latest && t.latest.rows && t.shares) {
+      const top = T.sectorRatios(t.latest.rows, t.shares, VST.universe).slice(0, 5);
+      if (top.length) {
+        extra = '<h3 class="ov-sub-h">5 ngành có tỷ lệ cao nhất phiên ' + C.fDate(t.latest.date) + '</h3><ol class="ov-trank">' +
+          top.map((x) => '<li><span>' + esc(x.name) + '</span><b>' + C.pct(x.ratio) + '</b></li>').join('') + '</ol>';
+      }
+    }
+    const names = { hose: 'HOSE', hnx: 'HNX', upcom: 'UPCoM' };
+    const miss = (t.missing || []).map((e) => names[e] || e);
+    turnCard.set({
+      loading: state.turnLoading, error: t.error, daily: t.daily, span: t.span, extra: extra,
+      note: 'Giá trị khớp lệnh chia vốn hóa ' + (miss.length ? 'các sàn còn lại (thiếu ' + miss.join(', ') + ')' : '3 sàn') +
+        '. Vốn hóa các phiên cũ ước tính theo điểm chỉ số và vốn hóa ở các phiên mốc nên có thể lệch nhẹ.',
     });
   }
 

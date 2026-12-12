@@ -3012,6 +3012,21 @@ kbd {
   font-size: 12px; line-height: 1.35; white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; }
 .ov-ftip[hidden] { display: none; }
 .ov-ftip span { display: flex; justify-content: space-between; gap: 12px; }
+/* Vòng quay vốn hóa (js/turnover-card.js): cột tỷ lệ GTGD / vốn hóa, nét đứt = TB khung, cột đậm = đột biến. */
+.ov-turn { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; border-radius: var(--radius-sm); outline: none; }
+.ov-turn:focus-visible { box-shadow: var(--ring); }
+.ov-turn-tile .ov-head, .ov-s-turn .ov-head { flex-wrap: wrap; gap: 6px; }
+.ov-tbars { display: block; width: 100%; flex: 1 1 120px; min-height: 110px; }
+.ov-tbars rect.bar { fill: var(--accent); opacity: .45; }
+.ov-tbars rect.hot { fill: var(--accent); opacity: 1; }
+.ov-tbars rect.on { stroke: var(--text); stroke-width: 1.5; vector-effect: non-scaling-stroke; opacity: 1; }
+.ov-tbars line.avg { stroke: var(--text-dim); stroke-width: 1; stroke-dasharray: 4 3; }
+.ov-thot { color: var(--accent); }
+.ov-trank { list-style: none; margin: 0; padding: 0; counter-reset: trank; }
+.ov-trank li { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--border); font-size: 13px; counter-increment: trank; }
+.ov-trank li span::before { content: counter(trank) ". "; color: var(--text-dim); }
+.ov-trank b { font-variant-numeric: tabular-nums; }
+.ov-turn .ov-sub-h { margin: 10px 0 2px; }
 .ov-tape { max-height: 260px; overflow-y: auto; overscroll-behavior: contain; }
 .ov-tape thead th { position: sticky; top: 0; background: var(--bg-panel); text-align: left; }
 .ov-tape thead th.num { text-align: right; }

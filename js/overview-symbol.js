@@ -20,7 +20,7 @@ window.VST = window.VST || {};
   const VERDICT_CLASS = { 'MUA': 'buy', 'THEO DÕI': 'watch', 'BÁN': 'sell' };
 
   class SymbolOverview {
-    // opts: { source (VndirectSource), foreign (ForeignSource), fund (FundamentalSource), news (NewsSource),
+    // opts: { source (VndirectSource), foreign (ForeignSource), turnover (TurnoverSource), fund (FundamentalSource), news (NewsSource),
     //         strategies: [{ id, params }] (chiến lược đang bật ở trang Cảnh báo), cfg: VST.config,
     //         onStatus(kind, text), onError(msg) }
     constructor(opts) {
@@ -55,6 +55,8 @@ window.VST = window.VST || {};
       });
       this._bindPlot();
       this._bindForeign();
+      this.turn = undefined; // vòng quay vốn hóa: undefined = đang tải, null = không áp dụng, { rows, shares, est, sector, error }
+      this.turnCard = new VST.TurnoverCard({ body: $('ov-s-turnbody'), seg: $('ov-s-turnseg'), id: 'symbol', defaultRange: '1y' });
     }
 
     kind(sym) {
@@ -76,6 +78,7 @@ window.VST = window.VST || {};
       this.fRows = null;
       this.fTip = null;
       this.fund = undefined;
+      this.turn = undefined;
       this.flowTrades = [];
       this.flowDay = null;
       this.flowTotal = null;
@@ -96,6 +99,7 @@ window.VST = window.VST || {};
       this.newsView.setVisible(true);
       this.loadBars(token);
       this.loadForeign(token);
+      this.loadTurnover(token);
       this.loadFund(token);
       this.loadIntraday(token);
     }
@@ -139,6 +143,78 @@ window.VST = window.VST || {};
     }
 
     // Nến phút của phiên gần nhất (biểu đồ trong phiên ở thẻ Biên độ giá).
+    // Vòng quay vốn hóa của mã: GTGD khớp lệnh 5 năm (TurnoverSource.getSymbol) + số cổ phiếu (ratios.json); TB ngành
+    // từ giá cả sàn phiên cuối (TurnoverSource.snap, dùng chung với thẻ Độ rộng). Không lấy được GTGD → ước tính từ nến ngày.
+    async loadTurnover(token) {
+      if (this.kind() !== 'stock') { this.turn = null; this.renderTurnover(); return; }
+      const sym = this.symbol;
+      const T = VST.turnover;
+      const today = VST.ForeignSource.vnToday();
+      const src = this.o.turnover;
+      const [rows, ratio, all] = await Promise.all([
+        src.getSymbol(sym, T.addDays(today.date, -(T.range('5y').days + 40))).catch((e) => ({ error: messageOf(e) })),
+        this.o.fund.getRatios(sym).catch(() => null),
+        this.o.fund.getAllRatios().catch(() => null),
+      ]);
+      if (token !== this.token) return;
+      const shares = ratio && ratio.shares > 0 ? ratio.shares : null;
+      const turn = { rows: Array.isArray(rows) ? rows.filter((r) => r.date < today.date || today.closed) : null,
+        fetchError: rows && rows.error, shares: shares, sector: null };
+      this.turn = turn;
+      this.renderTurnover();
+      // TB ngành ở phiên cuối có số liệu.
+      const daily = this.turnDaily();
+      const sec = T.sectorOf(sym, VST.universe);
+      if (!daily.length || !sec || !all) return;
+      try {
+        const last = daily[daily.length - 1].date;
+        const day = await src.snap.getDay(last);
+        if (token !== this.token) return;
+        const sh = {};
+        Object.keys(all).forEach((k) => { if (all[k].shares > 0) sh[k] = all[k].shares; });
+        const hit = T.sectorRatios(day.rows, sh, VST.universe, 0).find((x) => x.name === sec);
+        if (hit) turn.sector = { name: sec, date: last, ratio: hit.ratio, n: hit.n };
+      } catch (e) { /* không có TB ngành */ }
+      this.renderTurnover();
+    }
+
+    // Tỷ lệ theo ngày của mã: GTGD khớp lệnh nếu tải được, không thì KL × giá từ nến ngày 5 năm (ước tính).
+    turnDaily() {
+      const t = this.turn;
+      if (!t || !t.shares) return [];
+      if (t.rows && t.rows.length) { t.est = false; return VST.turnover.symbolDaily(t.rows, t.shares); }
+      if (!this.bars || !this.bars.length) return [];
+      t.est = true;
+      const today = VST.ForeignSource.vnToday();
+      const rows = this.bars.map((b) => ({ date: ov.dateKey(b.time), close: b.close, value: (b.volume || 0) * b.close * 1000 }))
+        .filter((r) => r.date < today.date || today.closed);
+      return VST.turnover.symbolDaily(rows, t.shares);
+    }
+
+    renderTurnover() {
+      const C = VST.TurnoverCard;
+      const t = this.turn;
+      if (t === null) { $('ov-s-turnbody').innerHTML = '<p class="dim">Không áp dụng cho chỉ số / hợp đồng tương lai.</p>'; return; }
+      if (t === undefined) { this.turnCard.set({ loading: true }); return; }
+      if (!t.shares) { this.turnCard.set({ error: 'Không có số cổ phiếu lưu hành của mã này để tính vốn hóa.' }); return; }
+      const daily = this.turnDaily();
+      const waiting = !daily.length && !(t.rows && t.rows.length) && this.bars === null; // chờ nến ngày để ước tính
+      let extra = '';
+      if (t.sector && daily.length) {
+        const last = daily[daily.length - 1];
+        const m = last.date === t.sector.date && t.sector.ratio > 0 ? last.ratio / t.sector.ratio : null;
+        extra = '<dl class="ov-kv"><div><dt>TB ngành ' + esc(t.sector.name) + '</dt><dd>' + C.pct(t.sector.ratio) + '</dd></div>' +
+          (m != null ? '<div><dt>Mã so với TB ngành</dt><dd class="' + (m >= VST.turnover.SPIKE ? 'ov-thot' : '') + '">gấp ' + C.num(m, 2) + ' lần</dd></div>' : '') +
+          '</dl>';
+      }
+      this.turnCard.set({
+        loading: waiting, span: 99999, daily: daily, extra: extra,
+        error: daily.length ? null : t.fetchError || 'Chưa có dữ liệu giá trị giao dịch của mã này.',
+        note: (t.est ? 'Giá trị giao dịch ước tính từ khối lượng × giá vì chưa tải được giá trị khớp lệnh. ' : '') +
+          'Vốn hóa = giá điều chỉnh × số cổ phiếu lưu hành hiện tại, các năm cũ có thể lệch nhẹ.',
+      });
+    }
+
     async loadIntraday(token) {
       const icfg = this.cfg.overview.intraday;
       const now = Math.floor(Date.now() / 1000);
@@ -330,6 +406,7 @@ window.VST = window.VST || {};
       this.renderFund();
       this.renderConsult();
       this.renderForeign();
+      this.renderTurnover();
       this.renderBook();
       this.renderSignals();
     }
