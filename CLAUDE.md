@@ -129,11 +129,27 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     Xếp hạng: `VST.backtest.rank(bars, opts)` chạy mọi chiến lược cùng thiết lập → bảng xếp theo `RANK_KEYS`
     (tổng LN, CAGR, Sharpe, sụt giảm tối đa, tỷ lệ thắng, profit factor; chiến lược không có giao dịch xếp cuối), `sortRank` đổi tiêu chí;
     trang Backtest có nút "Xếp hạng cả N chiến lược" (`#bt-rank`, số lấy theo `STRATEGIES`).
-  - `js/chart.js` — biểu đồ kỹ thuật dashboard (KLineChart `klinecharts@10.0.3`): nến, KL, MA, BOLL, RSI, MACD
-    (chỉ báo tính bằng `VST.indicators`), công cụ vẽ (lưu `localStorage` theo mã), hàm định dạng dùng chung `VST.fmt*`.
-    Tùy chọn `new VST.ChartView(els, { toolset: 'full', valueMarks: true })`: đủ bộ công cụ vẽ dạng icon, nhãn giá trị
-    chỉ báo trên trục; `setVisibleDays(n)` thu/phóng theo số ngày; chỉ báo `vp` = volume profile. Trang có thể đặt màu
-    vùng biểu đồ riêng qua biến `--chart-*` trên `<html>` (chart.js đọc khi nạp).
+  - `js/chart.js` — biểu đồ kỹ thuật dashboard (KLineChart `klinecharts@10.0.3`, Apache-2.0), làm theo tính năng TradingView
+    nhưng giữ giao diện riêng; hàm định dạng dùng chung `VST.fmt*`. `new VST.ChartView(els, { toolset: 'full', valueMarks: true, onStudiesChange })`.
+    **Chỉ báo**: mỗi chỉ báo trong `VST.chartStudies` đăng ký thành indicator `VSTS_<id>` (tính bằng `S.compute`, vẽ thêm dải/mức/tô vùng/volume profile
+    bằng `draw`); chú thích có nút mắt / bánh răng / × (`vst_vis`, `vst_set`, `vst_del`). `setStudies(list)` / `getStudies()` / `addStudy` (tối đa 25) /
+    `removeStudy` / `updateStudy`; chỉ báo khung riêng nằm ở pane `pane_<uid>`. `openStudyPicker()` = hộp `.cs-picker` (tìm không dấu, nhóm, "Đang dùng"),
+    `openStudySettings(uid)` = hộp `.cs-settings` (tham số, màu, ẩn; áp ngay). `setIndicators(cũ)` vẫn nhận cấu hình bật/tắt cũ (qua `fromLegacy`).
+    **Công cụ vẽ** (`GROUPS`: đường, kênh, Fibonacci, hình, chữ, đo lường; overlay riêng ở `js/chart-drawings.js`): nút nhóm + menu `.tool-menu`,
+    nam châm, vẽ liên tục, khóa / ẩn tất cả, hoàn tác / làm lại (60 bước), xóa; chọn hình → thanh `.dw-bar` (màu, độ dày, nét đứt, sửa chữ, khóa,
+    nhân bản, xóa). Phím: Esc, Delete, Ctrl+Z, Ctrl+Shift+Z / Ctrl+Y, Alt+T/H/J/V/C/F. Hình vẽ lưu `localStorage` `vst.drawings.v1` theo mã
+    (đọc lại qua `cleanDrawing`: tên đã biết, ≤500 điểm, màu hex, chữ ≤300 ký tự), trạng thái thanh công cụ ở `vst.drawtools.v1`.
+    **Biểu đồ**: `setChartType` (nến, nến rỗng, Heikin Ashi, thanh OHLC, vùng), `setScale` (`percentage` / `log`), `resetView`, `screenshot()`.
+    `setVisibleDays(n)` thu/phóng theo số ngày. Xuất thêm `VST.chartTools` (`GROUPS`, `TOOLS`, `cleanDrawing`, `heikinAshi`, `periodOf`).
+    Trang có thể đặt màu vùng biểu đồ riêng qua biến `--chart-*` trên `<html>` (chart.js đọc khi nạp).
+    `app.js` lưu `prefs` gồm `studies`, `chartType`, `scale`; khung thời gian `VST.config.timeframes` = 1, 5, 15, 30 phút, 1 giờ, ngày, tuần, tháng
+    (tháng gộp từ nến ngày bằng `toMonthly`, xuất ở `VST.aggregateBars`).
+  - `js/chart-studies.js` — `VST.chartStudies`, hàm thuần: 43 chỉ báo theo nhóm `CATS` (trung bình, dải, dao động, xu hướng, khối lượng…),
+    mỗi chỉ báo có `params`, `plots` (line / bar / circle), tùy chọn `levels`, `band`, `fills`, `custom: 'vp'`. API: `get`, `defaults`, `cleanParams`,
+    `create`, `normalizeList` (dọn dữ liệu đọc lại), `label`, `compute(id, bars, params)`, `search`, `fromLegacy`.
+  - `js/chart-drawings.js` — `VST.chartDraw`: overlay vẽ riêng (`vstRect`, `vstCircle`, `vstTriangle`, `vstArrow`, `vstText`, `vstCrossLine`,
+    `vstInfoLine`, `vstMeasure`, `vstFib`, `vstFibExt`, `vstFibTime`, `vstPitchfork`, `vstRegression`, `vstLong`, `vstShort`) + hàm tính thuần `calc`
+    (Fibonacci, thước đo, vị thế, hồi quy). Kiểm thử chỉ báo + công cụ vẽ + nến tháng: `node tests/chart-studies.test.js`.
     `js/backtest-chart.js` — biểu đồ trang backtest (Lightweight Charts), nạp sau `chart.js`.
   - `js/board.js` — danh mục theo dõi ở cột phải dashboard (Mã, Giá, +/-, %).
   - `js/priceboard.js` — bảng giá kiểu SSI iBoard (`VST.PriceTable`: Trần/Sàn/TC, 3 bước giá mua/bán, khớp lệnh,

@@ -1,17 +1,26 @@
-// Biểu đồ kỹ thuật của dashboard bằng KLineChart v10 (Apache-2.0).
-// Một biểu đồ nhiều khung: nến + MA + Bollinger ở khung chính; khối lượng, RSI, MACD ở các khung phụ bên dưới.
-// Chỉ báo tính bằng VST.indicators (cùng công thức với trang backtest). Có công cụ vẽ, hình vẽ lưu theo mã.
+// Biểu đồ kỹ thuật của dashboard bằng KLineChart v10 (Apache-2.0), chức năng theo kiểu TradingView.
+// - Chỉ báo: danh mục hơn 40 chỉ báo ở js/chart-studies.js. Thêm nhiều lần, chỉnh tham số / màu / ẩn / xóa ngay trên nhãn chỉ báo
+//   (biểu tượng mắt, bánh răng, dấu ×) hoặc trong ô "Chỉ báo" (tìm kiếm theo tên, nhóm). Chỉ báo vẽ trên giá nằm ở khung chính,
+//   các chỉ báo khác mỗi cái một khung phụ (kéo vạch ngăn để đổi chiều cao).
+// - Công cụ vẽ: 6 nhóm (đường, kênh, Fibonacci, hình, chữ, đo / vị thế), nam châm hút giá, vẽ liên tục, khóa, ẩn, hoàn tác / làm lại,
+//   thanh chỉnh hình đang chọn (màu, độ dày, kiểu nét, sửa chữ, khóa, nhân bản, xóa), phím tắt. Hình vẽ lưu theo mã (localStorage).
+//   Công cụ tự viết ở js/chart-drawings.js.
+// - Kiểu biểu đồ (nến đặc, nến rỗng, thanh OHLC, vùng, Heikin Ashi), thang giá (thường / log / %), chụp ảnh, về khung mặc định.
 // Thư viện không tự gọi mạng: nến do app.js tải qua data.js rồi đưa vào setData().
 // Cũng chứa các hàm định dạng dùng chung (VST.fmtPrice, fmtPct, fmtVolume, fmtDate).
 window.VST = window.VST || {};
 
 (function () {
   const KC = window.klinecharts;
+  const S = VST.chartStudies;
   const TIMEZONE = 'Asia/Ho_Chi_Minh';
   const VN_OFFSET = 7 * 3600; // Việt Nam UTC+7, không đổi giờ theo mùa
   const CANDLE_PANE = 'candle_pane';
   const DRAW_GROUP = 'drawings';
   const DRAW_KEY = 'vst.drawings.v1';
+  const TOOL_PREFS_KEY = 'vst.drawtools.v1';
+  const MAX_STUDIES = 25;
+  const MAX_HISTORY = 60;
 
   const css = getComputedStyle(document.documentElement);
   const color = function (name) { return css.getPropertyValue(name).trim(); };
@@ -23,32 +32,87 @@ window.VST = window.VST || {};
     active: chartColor('--chart-active', '--bg-active'), accent: color('--accent'),
     up: color('--up'), down: color('--down'), ref: color('--ref'),
     ma20: color('--ma20'), ma50: color('--ma50'), ma200: color('--ma200'),
-    bb: color('--bb'), rsi: color('--rsi'), macd: color('--macd'), signal: color('--signal'),
-    rsiBand: color('--chart-rsi-band'), // nền vùng RSI 30–70 (bỏ trống = không tô)
+    rsiBand: color('--chart-rsi-band'), // nền vùng giữa hai mức của RSI, Stochastic… (bỏ trống = tô nhạt theo màu đường)
     markText: chartColor('--chart-mark-text', '--text'), // chữ trên nhãn giá trị chỉ báo
   };
+  const HEX = /^#[0-9a-f]{6}$/i;
+  const alpha = (hex, a) => (HEX.test(hex) ? hex + a : hex); // màu dạng hex 6 ký tự + độ trong suốt
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const icon = (d, cls) => '<svg viewBox="0 0 20 20" aria-hidden="true"' + (cls ? ' class="' + cls + '"' : '') + '><path d="' + d + '"/></svg>';
 
-  // Khung phụ: thứ tự từ trên xuống và chiều cao (px).
-  const SUB_PANES = {
-    vol: { id: 'pane_vol', indicator: 'VST_VOL', order: 1, height: 64 },
-    rsi: { id: 'pane_rsi', indicator: 'VST_RSI', order: 2, height: 90 },
-    macd: { id: 'pane_macd', indicator: 'VST_MACD', order: 3, height: 100 },
-  };
-
-  // Công cụ vẽ (tên overlay có sẵn của KLineChart). full: chỉ hiện ở bộ công cụ đầy đủ (trang Biểu đồ).
-  // icon: nét vẽ SVG 20×20 cho thanh công cụ dọc.
-  const TOOLS = [
-    { name: 'segment', label: 'Xu hướng', title: 'Đường xu hướng: chạm 2 điểm', icon: 'M4 16L16 4M4 16h0M16 4h0' },
-    { name: 'rayLine', label: 'Tia', title: 'Tia: chạm điểm gốc rồi điểm hướng', icon: 'M4 16L17 3M13 3h4v4' },
-    { name: 'straightLine', label: 'Đường thẳng', title: 'Đường thẳng kéo dài hai phía: chạm 2 điểm', icon: 'M2 18L18 2', full: true },
-    { name: 'horizontalStraightLine', label: 'Ngang', title: 'Đường ngang (hỗ trợ / kháng cự): chạm 1 điểm', icon: 'M2 10h16' },
-    { name: 'priceLine', label: 'Mốc giá', title: 'Mốc giá có nhãn: chạm 1 điểm', icon: 'M2 13h9M11 10h7v6h-7z', full: true },
-    { name: 'verticalStraightLine', label: 'Dọc', title: 'Đường dọc đánh dấu thời điểm: chạm 1 điểm', icon: 'M10 2v16', full: true },
-    { name: 'parallelStraightLine', label: 'Kênh', title: 'Kênh song song: chạm 3 điểm', icon: 'M2 13L13 2M7 18L18 7', full: true },
-    { name: 'priceChannelLine', label: 'Kênh giá', title: 'Kênh giá: chạm 3 điểm', icon: 'M2 14L14 2M6 18L18 6M4 16L16 4', full: true },
-    { name: 'fibonacciLine', label: 'Fibo', title: 'Fibonacci thoái lui: chạm đỉnh rồi đáy', icon: 'M2 4h16M2 8h16M2 12h16M2 16h16' },
+  // ---------- Công cụ vẽ ----------
+  // name: tên overlay (có sẵn của KLineChart hoặc vst* trong chart-drawings.js); hint: cách vẽ; key: phím tắt Alt+phím; text: có nội dung chữ.
+  const T = (name, label, hint, ic, o) => Object.assign({ name: name, label: label, hint: hint, icon: ic }, o || {});
+  const GROUPS = [
+    { id: 'line', label: 'Đường', tools: [
+      T('segment', 'Đường xu hướng', 'chạm 2 điểm', 'M4 16L16 4', { key: 't' }),
+      T('rayLine', 'Tia', 'chạm điểm gốc rồi điểm hướng', 'M4 16L17 3M13 3h4v4'),
+      T('vstInfoLine', 'Đường thông tin', 'chạm 2 điểm, hiện chênh lệch giá, % và số nến', 'M3 16L12 7M11 3h7v5h-7z'),
+      T('straightLine', 'Đường thẳng mở rộng', 'chạm 2 điểm', 'M2 18L18 2'),
+      T('horizontalStraightLine', 'Đường ngang', 'chạm 1 điểm (hỗ trợ / kháng cự)', 'M2 10h16', { key: 'h' }),
+      T('horizontalRayLine', 'Tia ngang', 'chạm 1 điểm', 'M5 10h13M5 7v6', { key: 'j' }),
+      T('verticalStraightLine', 'Đường dọc', 'chạm 1 điểm', 'M10 2v16', { key: 'v' }),
+      T('vstCrossLine', 'Đường chữ thập', 'chạm 1 điểm', 'M10 2v16M2 10h16', { key: 'c' }),
+      T('priceLine', 'Mốc giá', 'chạm 1 điểm', 'M2 13h9M11 10h7v6h-7z'),
+    ] },
+    { id: 'channel', label: 'Kênh', tools: [
+      T('parallelStraightLine', 'Kênh song song', 'chạm 3 điểm', 'M2 13L13 2M7 18L18 7'),
+      T('priceChannelLine', 'Kênh giá', 'chạm 3 điểm', 'M2 14L14 2M6 18L18 6M4 16L16 4'),
+      T('vstRegression', 'Kênh hồi quy tuyến tính', 'chạm điểm đầu rồi điểm cuối', 'M2 12L18 5M2 17L18 10M2 7L18 0'),
+      T('vstPitchfork', 'Chĩa ba Andrews', 'chạm 3 điểm', 'M2 10L9 10M9 10L18 4M9 10L18 10M9 10L18 16M9 4L9 16'),
+    ] },
+    { id: 'fib', label: 'Fibonacci', tools: [
+      T('vstFib', 'Fibonacci thoái lui', 'chạm đỉnh rồi đáy (hoặc ngược lại)', 'M2 4h16M2 8h16M2 12h16M2 16h16M4 16L16 4', { key: 'f' }),
+      T('vstFibExt', 'Fibonacci mở rộng theo xu hướng', 'chạm 3 điểm: đầu sóng, cuối sóng, điểm hồi', 'M2 16L8 6L12 11M12 4h6M12 8h6M12 14h6'),
+      T('vstFibTime', 'Vùng thời gian Fibonacci', 'chạm 2 điểm (một đơn vị thời gian)', 'M3 3v14M5 3v14M8 3v14M13 3v14'),
+    ] },
+    { id: 'shape', label: 'Hình vẽ', tools: [
+      T('vstRect', 'Hình chữ nhật', 'chạm 2 góc đối nhau', 'M3 5h14v10H3z'),
+      T('vstCircle', 'Hình tròn', 'chạm tâm rồi mép', 'M10 3a7 7 0 1 0 0 14a7 7 0 1 0 0-14z'),
+      T('vstTriangle', 'Tam giác', 'chạm 3 đỉnh', 'M10 3L18 17H2z'),
+      T('vstArrow', 'Mũi tên', 'chạm điểm đầu rồi điểm cuối', 'M3 17L16 4M10 4h6v6'),
+      T('brush', 'Bút vẽ tự do', 'nhấn giữ và kéo để vẽ', 'M3 16c3-1 3-6 6-6s2 5 5 4 3-8 3-8'),
+    ] },
+    { id: 'text', label: 'Chữ và ghi chú', tools: [
+      T('vstText', 'Chữ', 'chạm vị trí rồi nhập nội dung', 'M4 4h12M10 4v13', { text: 'obj' }),
+      T('simpleAnnotation', 'Chú thích', 'chạm vị trí rồi nhập nội dung', 'M3 3h14v9H9l-4 4v-4H3z', { text: 'plain' }),
+    ] },
+    { id: 'measure', label: 'Đo và dự báo', tools: [
+      T('vstMeasure', 'Thước đo', 'chạm 2 điểm: hiện chênh lệch giá, %, số nến, số ngày', 'M3 17h14M3 17V3M7 17v-3M11 17v-3M15 17v-3M3 7h3M3 11h3'),
+      T('vstLong', 'Vị thế mua', 'chạm giá vào, mục tiêu, rồi cắt lỗ', 'M3 3h14v7H3zM3 10h14v6H3z'),
+      T('vstShort', 'Vị thế bán', 'chạm giá vào, mục tiêu, rồi cắt lỗ', 'M3 4h14v6H3zM3 10h14v7H3z'),
+    ] },
   ];
-  const ICON_CLEAR = 'M4 6h12M8 6V4h4v2M6 6l1 11h6l1-11';
+  const TOOLS = {};
+  GROUPS.forEach((g) => g.tools.forEach((t) => { t.group = g.id; TOOLS[t.name] = t; }));
+  // Tên hình đã lưu từ phiên bản cũ vẫn khôi phục được.
+  const LEGACY = { fibonacciLine: 'Fibonacci', horizontalSegment: 'Đoạn ngang', verticalSegment: 'Đoạn dọc', verticalRayLine: 'Tia dọc', simpleTag: 'Nhãn' };
+  const ICON = {
+    chevron: 'M8 6l4 4-4 4',
+    magnet: 'M5 3v7a5 5 0 0 0 10 0V3M5 7h3M12 7h3M8 3v7a2 2 0 0 0 4 0V3',
+    keep: 'M4 16l3-1 9-9-2-2-9 9zM12 4l2 2M14 13v5M11.5 15.5h5',
+    lock: 'M5 9h10v8H5zM7 9V6a3 3 0 0 1 6 0v3',
+    unlock: 'M5 9h10v8H5zM7 9V6a3 3 0 0 1 6 0',
+    eye: 'M2 10s3-5 8-5 8 5 8 5-3 5-8 5-8-5-8-5zM10 8a2 2 0 1 0 0 4a2 2 0 1 0 0-4z',
+    eyeOff: 'M2 10s3-5 8-5 8 5 8 5-3 5-8 5-8-5-8-5zM3 3l14 14',
+    undo: 'M7 5L3 9l4 4M3 9h9a5 5 0 0 1 0 10h-2',
+    redo: 'M13 5l4 4-4 4M17 9H8a5 5 0 0 0 0 10h2',
+    trash: 'M4 6h12M8 6V4h4v2M6 6l1 11h6l1-11',
+    clone: 'M7 7h10v10H7zM3 13V3h10',
+    text: 'M4 4h12M10 4v13',
+    gear: 'M10 7a3 3 0 1 0 0 6a3 3 0 1 0 0-6zM10 2v3M10 15v3M2 10h3M15 10h3M4.3 4.3l2.1 2.1M13.6 13.6l2.1 2.1M4.3 15.7l2.1-2.1M13.6 6.4l2.1-2.1',
+    close: 'M5 5l10 10M15 5L5 15',
+  };
+  const MAGNET_LABEL = { normal: 'Nam châm: tắt', weak_magnet: 'Nam châm yếu: hút về giá mở / cao / thấp / đóng khi gần', strong_magnet: 'Nam châm mạnh: luôn hút về giá mở / cao / thấp / đóng' };
+  const MAGNETS = ['normal', 'weak_magnet', 'strong_magnet'];
+
+  // Biểu tượng trên nhãn chỉ báo (vẽ trong ô 13×13 px): ẩn/hiện, cài đặt, xóa.
+  const FEATURE_PATHS = {
+    vst_vis: 'M1 6.5L4 3.5L9 3.5L12 6.5L9 9.5L4 9.5Z M5.5 5L7.5 5L7.5 8L5.5 8Z',
+    vst_vis_off: 'M1 6.5L4 3.5L9 3.5L12 6.5L9 9.5L4 9.5Z M2 11L11 2',
+    vst_set: 'M1 3L12 3M1 6.5L12 6.5M1 10L12 10M4 1.5L4 4.5M9 5L9 8M6 8.5L6 11.5',
+    vst_del: 'M2.5 2.5L10.5 10.5M10.5 2.5L2.5 10.5',
+  };
 
   // decimals: số chữ số thập phân (mặc định 2; tỷ giá cần 4).
   function fmtPrice(p, decimals) {
@@ -100,15 +164,129 @@ window.VST = window.VST || {};
     return day + '/' + year + (hasTime ? ' ' + time : '');
   }
 
-  // Dữ liệu chỉ báo: bỏ trống (không vẽ) khi chưa đủ số nến.
-  function pack(keys, series, i) {
-    const o = {};
-    keys.forEach(function (k, j) { if (series[j][i] != null) o[k] = series[j][i]; });
-    return o;
+  // ---------- Chỉ báo: mỗi chỉ báo trong danh mục là một mẫu VSTS_<id>; mỗi lần thêm là một instance có id riêng ----------
+
+  const BIG = { vol: true, obv: true, adl: true, pvt: true }; // số lớn → rút gọn (tr, tỷ)
+  const indId = (uid) => 'vsts_' + uid;
+  const paneOf = (uid) => 'pane_' + uid;
+  const plotColor = (ind, pl) => (ind.extendData && ind.extendData.colors && ind.extendData.colors[pl.key]) || pl.color;
+  const paramsOf = (s, arr) => { const p = {}; s.params.forEach((x, i) => { p[x.key] = arr ? arr[i] : x.def; }); return p; };
+
+  function figureOf(s, pl) {
+    const f = { key: pl.key, title: pl.title + ': ' };
+    if (pl.type === 'bar') {
+      f.type = 'bar';
+      f.baseValue = 0;
+      f.styles = function (p) {
+        const d = p.data.current;
+        const sg = d ? d['_s_' + pl.key] || 0 : 0;
+        const c = sg < 0 ? pl.down : plotColor(p.indicator, pl);
+        const a = s.series === 'volume' ? '88' : Math.abs(sg) === 2 ? '66' : 'dd';
+        return { style: 'fill', color: alpha(c, a), borderColor: alpha(c, a) };
+      };
+    } else if (pl.type === 'circle') {
+      f.type = 'circle';
+      f.styles = function (p) {
+        const d = p.data.current;
+        const c = d && d['_s_' + pl.key] < 0 ? pl.down : plotColor(p.indicator, pl);
+        return { style: 'fill', color: c, borderColor: c };
+      };
+    } else {
+      f.type = 'line';
+      f.styles = (p) => ({ color: plotColor(p.indicator, pl), size: pl.width || 1, style: pl.dash ? 'dashed' : 'solid', dashedValue: [4, 3] });
+    }
+    return f;
   }
 
-  const closesOf = (list) => list.map((d) => d.close);
-  const alpha = (hex, a) => hex + a; // biến màu là mã hex 6 ký tự
+  function featureStyle(id, path) {
+    return {
+      id: id, position: 'middle', type: 'path', size: 13, marginLeft: 6, marginTop: 1, marginRight: 0, marginBottom: 0,
+      paddingLeft: 0, paddingTop: 0, paddingRight: 0, paddingBottom: 0, borderRadius: 2,
+      color: C.dim, activeColor: C.text, backgroundColor: 'transparent', activeBackgroundColor: alpha(C.accent, '22'),
+      content: { path: path, style: 'stroke', lineWidth: 1.2 },
+    };
+  }
+  const FEATURES_ON = [featureStyle('vst_vis', FEATURE_PATHS.vst_vis), featureStyle('vst_set', FEATURE_PATHS.vst_set), featureStyle('vst_del', FEATURE_PATHS.vst_del)];
+  const FEATURES_OFF = [featureStyle('vst_vis', FEATURE_PATHS.vst_vis_off), featureStyle('vst_set', FEATURE_PATHS.vst_set), featureStyle('vst_del', FEATURE_PATHS.vst_del)];
+
+  // Vẽ thêm: vùng giữa hai mức, mức kẻ ngang, vùng tô giữa hai đường, hồ sơ khối lượng. Trả true = không vẽ đường mặc định.
+  function drawExtras(s, p) {
+    const ind = p.indicator, ctx = p.ctx, W = p.bounding.width;
+    const Y = (v) => p.yAxis.convertToPixel(v);
+    if (s.custom === 'vp') { drawVolumeProfile(p, paramsOf(s, ind.calcParams), plotColor); return true; }
+    if (s.band) {
+      const y1 = Y(s.band[1]), y0 = Y(s.band[0]);
+      ctx.fillStyle = C.rsiBand || alpha(plotColor(ind, s.plots[0]), '14');
+      ctx.fillRect(0, Math.min(y0, y1), W, Math.abs(y0 - y1));
+    }
+    if (s.levels) {
+      ctx.save();
+      ctx.strokeStyle = C.dim;
+      ctx.globalAlpha = 0.6;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([2, 3]);
+      s.levels.forEach(function (v) {
+        const y = Math.round(Y(v)) + 0.5;
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+      });
+      ctx.restore();
+    }
+    if (s.fills && ind.visible) {
+      const res = ind.result || [];
+      const vr = p.chart.getVisibleRange();
+      const from = Math.max(0, vr.from - 1), to = Math.min(res.length - 1, vr.to);
+      const X = (i) => p.xAxis.convertToPixel(i);
+      s.fills.forEach(function (f) {
+        const pa = s.plots.find((x) => x.key === f.a);
+        const up = alpha(pa ? plotColor(ind, pa) : f.color, '1c'), dn = alpha(f.down || (pa ? plotColor(ind, pa) : f.color), '1c');
+        for (let i = from; i < to; i++) {
+          const d0 = res[i], d1 = res[i + 1];
+          if (!d0 || !d1 || d0[f.a] == null || d0[f.b] == null || d1[f.a] == null || d1[f.b] == null) continue;
+          const x0 = X(i), x1 = X(i + 1);
+          ctx.fillStyle = d0[f.a] >= d0[f.b] ? up : dn;
+          ctx.beginPath();
+          ctx.moveTo(x0, Y(d0[f.a])); ctx.lineTo(x1, Y(d1[f.a])); ctx.lineTo(x1, Y(d1[f.b])); ctx.lineTo(x0, Y(d0[f.b]));
+          ctx.closePath();
+          ctx.fill();
+        }
+      });
+    }
+    return false;
+  }
+
+  // Volume profile: khối lượng theo vùng giá của các nến đang nhìn thấy, cột ngang sát mép phải (tăng / giảm xếp chồng).
+  function drawVolumeProfile(p, params) {
+    const list = p.chart.getDataList();
+    const range = p.chart.getVisibleRange();
+    const from = Math.max(0, range.realFrom), to = Math.min(list.length, range.realTo);
+    if (to - from < 2) return;
+    let lo = Infinity, hi = -Infinity;
+    for (let i = from; i < to; i++) { lo = Math.min(lo, list[i].low); hi = Math.max(hi, list[i].high); }
+    const n = params.rows;
+    const step = (hi - lo) / n;
+    if (!(step > 0)) return;
+    const up = new Array(n).fill(0), down = new Array(n).fill(0);
+    for (let i = from; i < to; i++) {
+      const b = list[i];
+      const k = Math.min(n - 1, Math.floor(((b.high + b.low + b.close) / 3 - lo) / step));
+      if (b.close >= b.open) up[k] += b.volume || 0; else down[k] += b.volume || 0;
+    }
+    const max = Math.max.apply(null, up.map((v, k) => v + down[k]));
+    if (!(max > 0)) return;
+    let poc = 0;
+    up.forEach((v, k) => { if (v + down[k] > up[poc] + down[poc]) poc = k; });
+    const ctx = p.ctx;
+    const W = p.bounding.width, maxW = W * params.width / 100;
+    for (let k = 0; k < n; k++) {
+      const y1 = p.yAxis.convertToPixel(lo + (k + 1) * step), y0 = p.yAxis.convertToPixel(lo + k * step);
+      const h = Math.max(1, Math.abs(y0 - y1) - 1);
+      const wu = (up[k] / max) * maxW, wd = (down[k] / max) * maxW;
+      ctx.fillStyle = alpha(C.up, k === poc ? 'aa' : '66');
+      ctx.fillRect(W - wu - wd, Math.min(y0, y1), wu, h);
+      ctx.fillStyle = alpha(C.down, k === poc ? 'aa' : '66');
+      ctx.fillRect(W - wd, Math.min(y0, y1), wd, h);
+    }
+  }
 
   function registerAll() {
     KC.registerLocale('vi-VN', {
@@ -116,136 +294,26 @@ window.VST = window.VST || {};
       volume: 'KL: ', turnover: 'GTGD: ', change: 'Thay đổi: ',
       second: 'giây', minute: 'phút', hour: 'giờ', day: 'ngày', week: 'tuần', month: 'tháng', year: 'năm',
     });
-
-    // Đường trung bình động. calcParams là danh sách chu kỳ đang bật, ví dụ [20, 50].
-    const maFigures = (params) => params.map((p, i) => ({ key: 'ma' + i, title: 'MA' + p + ': ', type: 'line' }));
-    KC.registerIndicator({
-      name: 'VST_MA', shortName: 'MA', series: 'price', calcParams: [20], figures: maFigures([20]),
-      regenerateFigures: maFigures,
-      calc: function (list, ind) {
-        const closes = closesOf(list);
-        const keys = ind.calcParams.map((_, i) => 'ma' + i);
-        const series = ind.calcParams.map((p) => VST.indicators.sma(closes, p));
-        return list.map((_, i) => pack(keys, series, i));
-      },
-    });
-
-    KC.registerIndicator({
-      name: 'VST_BOLL', shortName: 'BOLL', series: 'price', calcParams: [20, 2],
-      figures: [
-        { key: 'upper', title: 'BB trên: ', type: 'line' },
-        { key: 'mid', title: 'BB giữa: ', type: 'line' },
-        { key: 'lower', title: 'BB dưới: ', type: 'line' },
-      ],
-      calc: function (list, ind) {
-        const bb = VST.indicators.bollinger(closesOf(list), ind.calcParams[0], ind.calcParams[1]);
-        return list.map((_, i) => pack(['upper', 'mid', 'lower'], [bb.upper, bb.mid, bb.lower], i));
-      },
-    });
-
-    KC.registerIndicator({
-      name: 'VST_VOL', shortName: 'KL', series: 'volume', precision: 0, minValue: 0, shouldFormatBigNumber: true,
-      figures: [{
-        key: 'volume', title: 'KL: ', type: 'bar', baseValue: 0,
-        styles: function (p) {
-          const d = p.data.current;
-          const c = !d ? C.ref : d.close > d.open ? C.up : d.close < d.open ? C.down : C.ref;
-          return { style: 'fill', color: alpha(c, '88') };
-        },
-      }],
-      calc: (list) => list.map((d) => ({ volume: d.volume || 0, open: d.open, close: d.close })),
-    });
-
-    // RSI (Wilder) kèm hai mốc 70 / 30.
-    KC.registerIndicator({
-      name: 'VST_RSI', shortName: 'RSI', precision: 2, minValue: 0, maxValue: 100, calcParams: [14],
-      figures: [{ key: 'rsi', title: 'RSI14: ', type: 'line' }],
-      regenerateFigures: (params) => [{ key: 'rsi', title: 'RSI' + params[0] + ': ', type: 'line' }],
-      calc: function (list, ind) {
-        const r = VST.indicators.rsi(closesOf(list), ind.calcParams[0]);
-        return list.map((_, i) => pack(['rsi'], [r], i));
-      },
-      draw: function (p) {
-        const ctx = p.ctx;
-        if (C.rsiBand) {
-          const y70 = p.yAxis.convertToPixel(70), y30 = p.yAxis.convertToPixel(30);
-          ctx.fillStyle = C.rsiBand;
-          ctx.fillRect(0, y70, p.bounding.width, y30 - y70);
-        }
-        ctx.strokeStyle = C.dim;
-        ctx.globalAlpha = 0.6;
-        ctx.lineWidth = 1;
-        ctx.setLineDash([2, 3]);
-        [70, 30].forEach(function (v) {
-          const y = Math.round(p.yAxis.convertToPixel(v)) + 0.5;
-          ctx.beginPath();
-          ctx.moveTo(0, y);
-          ctx.lineTo(p.bounding.width, y);
-          ctx.stroke();
-        });
-        return false; // vẫn để thư viện vẽ đường RSI
-      },
-    });
-
-    // Volume profile: khối lượng theo vùng giá của các nến đang nhìn thấy, vẽ thành cột ngang sát mép phải.
-    // Phần tăng (đóng ≥ mở) và giảm xếp chồng. Không có số liệu riêng nên calc trả về rỗng.
-    KC.registerIndicator({
-      name: 'VST_VP', shortName: 'VP', series: 'price', calcParams: [40], figures: [],
-      calc: (list) => list.map(() => ({})),
-      draw: function (p) {
-        const list = p.chart.getDataList();
-        const range = p.chart.getVisibleRange();
-        const from = Math.max(0, range.realFrom), to = Math.min(list.length, range.realTo);
-        if (to - from < 2) return true;
-        let lo = Infinity, hi = -Infinity;
-        for (let i = from; i < to; i++) { lo = Math.min(lo, list[i].low); hi = Math.max(hi, list[i].high); }
-        const n = p.indicator.calcParams[0];
-        const step = (hi - lo) / n;
-        if (!(step > 0)) return true;
-        const up = new Array(n).fill(0), down = new Array(n).fill(0);
-        for (let i = from; i < to; i++) {
-          const b = list[i];
-          const k = Math.min(n - 1, Math.floor(((b.high + b.low + b.close) / 3 - lo) / step));
-          if (b.close >= b.open) up[k] += b.volume || 0; else down[k] += b.volume || 0;
-        }
-        const max = Math.max.apply(null, up.map((v, k) => v + down[k]));
-        if (!(max > 0)) return true;
-        const ctx = p.ctx;
-        const W = p.bounding.width, maxW = W * 0.22;
-        for (let k = 0; k < n; k++) {
-          const y1 = p.yAxis.convertToPixel(lo + (k + 1) * step), y0 = p.yAxis.convertToPixel(lo + k * step);
-          const h = Math.max(1, Math.abs(y0 - y1) - 1);
-          const wu = (up[k] / max) * maxW, wd = (down[k] / max) * maxW;
-          ctx.fillStyle = alpha(C.up, '66');
-          ctx.fillRect(W - wu - wd, Math.min(y0, y1), wu, h);
-          ctx.fillStyle = alpha(C.down, '66');
-          ctx.fillRect(W - wd, Math.min(y0, y1), wd, h);
-        }
-        return true;
-      },
-    });
-
-    KC.registerIndicator({
-      name: 'VST_MACD', shortName: 'MACD', precision: 2, calcParams: [12, 26, 9],
-      figures: [
-        { key: 'macd', title: 'MACD: ', type: 'line' },
-        { key: 'signal', title: 'Tín hiệu: ', type: 'line' },
-        {
-          key: 'hist', title: 'Hist: ', type: 'bar', baseValue: 0,
-          styles: function (p) {
-            const v = p.data.current && p.data.current.hist;
-            return { style: 'fill', color: alpha(v >= 0 ? C.up : C.down, 'aa') };
-          },
-        },
-      ],
-      calc: function (list, ind) {
-        const m = VST.indicators.macd(closesOf(list), ind.calcParams[0], ind.calcParams[1], ind.calcParams[2]);
-        return list.map((_, i) => pack(['macd', 'signal', 'hist'], [m.macd, m.signal, m.hist], i));
-      },
+    S.LIST.forEach(function (s) {
+      KC.registerIndicator({
+        name: 'VSTS_' + s.id, shortName: s.short,
+        series: s.series === 'volume' ? 'volume' : s.overlay ? 'price' : 'normal',
+        precision: 2, calcParams: s.params.map((x) => x.def),
+        minValue: s.min != null ? s.min : null, maxValue: s.max != null ? s.max : null,
+        shouldFormatBigNumber: !!BIG[s.id],
+        figures: s.plots.map((pl) => figureOf(s, pl)),
+        calc: (list, ind) => S.compute(s.id, list, paramsOf(s, ind.calcParams)),
+        draw: (p) => drawExtras(s, p),
+        createTooltipDataSource: (p) => ({
+          name: (p.indicator.extendData && p.indicator.extendData.label) || p.indicator.shortName,
+          calcParamsText: '',
+          features: p.indicator.visible ? FEATURES_ON : FEATURES_OFF,
+        }),
+      });
     });
   }
 
-  // valueMarks: hiện nhãn giá trị cuối của chỉ báo (MA, BB…) trên trục giá, như TradingView/FireAnt.
+  // valueMarks: hiện nhãn giá trị cuối của chỉ báo (MA, BB…) trên trục giá, như TradingView.
   function chartStyles(valueMarks) {
     const axis = {
       axisLine: { color: C.grid }, tickLine: { color: C.grid },
@@ -264,6 +332,11 @@ window.VST = window.VST || {};
           upBorderColor: C.up, downBorderColor: C.down, noChangeBorderColor: C.ref,
           upWickColor: C.up, downWickColor: C.down, noChangeWickColor: C.ref,
         },
+        area: {
+          lineColor: C.accent, lineSize: 2,
+          backgroundColor: [{ offset: 0, color: alpha(C.accent, '05') }, { offset: 1, color: alpha(C.accent, '40') }],
+          point: { color: C.accent, rippleColor: alpha(C.accent, '33') },
+        },
         priceMark: {
           high: { color: C.dim }, low: { color: C.dim },
           // Đường giá cuối chấm chấm cùng màu nến + nhãn trên trục, như TradingView.
@@ -276,8 +349,12 @@ window.VST = window.VST || {};
         tooltip: { showRule: 'none' }, // dùng dòng thông tin tiếng Việt phía trên biểu đồ
       },
       indicator: {
-        // Tên chỉ báo đã nằm trong từng nhãn (MA20:, RSI14:, MACD:…) nên tắt dòng tên riêng.
-        tooltip: { showRule: 'always', title: { showName: false, showParams: false }, legend: { color: C.dim } },
+        // Nhãn chỉ báo: tên + tham số (ví dụ "BB 20 2"), giá trị từng đường, rồi các nút ẩn / cài đặt / xóa.
+        tooltip: {
+          showRule: 'always',
+          title: { show: true, showName: true, showParams: false, color: C.text, size: 12 },
+          legend: { color: C.dim, size: 12 },
+        },
         lastValueMark: { show: !!valueMarks, text: { show: !!valueMarks, color: C.markText, size: 11 } },
       },
       xAxis: axis,
@@ -299,44 +376,99 @@ window.VST = window.VST || {};
 
   function periodOf(tf) {
     if (tf.aggregate === 'week') return { type: 'week', span: 1 };
-    if (tf.resolution === '15') return { type: 'minute', span: 15 };
-    if (tf.resolution === '60') return { type: 'hour', span: 1 };
-    return { type: 'day', span: 1 };
+    if (tf.aggregate === 'month') return { type: 'month', span: 1 };
+    const r = tf.resolution;
+    if (r === 'D') return { type: 'day', span: 1 };
+    if (r === 'W') return { type: 'week', span: 1 };
+    if (r === 'M') return { type: 'month', span: 1 };
+    const m = parseInt(r, 10) || 1;
+    return m >= 60 && m % 60 === 0 ? { type: 'hour', span: m / 60 } : { type: 'minute', span: m };
   }
 
-  // ---------- Hình vẽ lưu trên trình duyệt này, theo từng mã ----------
+  // Nến Heikin Ashi từ nến thường (cùng thời điểm, khối lượng).
+  function heikinAshi(data) {
+    const out = [];
+    for (let i = 0; i < data.length; i++) {
+      const d = data[i];
+      const c = (d.open + d.high + d.low + d.close) / 4;
+      const o = i ? (out[i - 1].open + out[i - 1].close) / 2 : (d.open + d.close) / 2;
+      out.push({ timestamp: d.timestamp, open: o, close: c, high: Math.max(d.high, o, c), low: Math.min(d.low, o, c), volume: d.volume });
+    }
+    return out;
+  }
+
+  // ---------- Lưu trên trình duyệt này ----------
+
+  function readJson(key, fallback) {
+    try { const v = JSON.parse(localStorage.getItem(key)); return v == null ? fallback : v; } catch (e) { return fallback; }
+  }
+  function writeJson(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* bỏ qua: chế độ ẩn danh hoặc bị chặn lưu trữ */ }
+  }
 
   function loadDrawings(symbol) {
-    try {
-      const all = JSON.parse(localStorage.getItem(DRAW_KEY)) || {};
-      return Array.isArray(all[symbol]) ? all[symbol] : [];
-    } catch (e) { return []; }
+    const all = readJson(DRAW_KEY, {});
+    return all && Array.isArray(all[symbol]) ? all[symbol] : [];
   }
 
   function saveDrawings(symbol, list) {
-    try {
-      const all = JSON.parse(localStorage.getItem(DRAW_KEY)) || {};
-      if (list.length) all[symbol] = list; else delete all[symbol];
-      localStorage.setItem(DRAW_KEY, JSON.stringify(all));
-    } catch (e) { /* bỏ qua: chế độ ẩn danh hoặc bị chặn lưu trữ */ }
+    const all = readJson(DRAW_KEY, {}) || {};
+    if (list.length) all[symbol] = list; else delete all[symbol];
+    writeJson(DRAW_KEY, all);
+  }
+
+  // Một hình vẽ đã lưu → dữ liệu hợp lệ (bỏ hình lạ / hỏng). Trả null nếu không dùng được.
+  function cleanDrawing(d) {
+    if (!d || typeof d.name !== 'string' || !(TOOLS[d.name] || LEGACY[d.name]) || !Array.isArray(d.points)) return null;
+    const points = d.points.filter((p) => p && isFinite(p.timestamp) && isFinite(p.value)).slice(0, 500)
+      .map((p) => ({ timestamp: +p.timestamp, value: +p.value }));
+    if (!points.length) return null;
+    const out = { name: d.name, points: points };
+    const l = d.styles && d.styles.line;
+    if (l) {
+      out.styles = { line: {
+        color: HEX.test(l.color || '') ? l.color : C.accent,
+        size: [1, 2, 3, 4].indexOf(l.size) >= 0 ? l.size : 1,
+        style: l.style === 'dashed' ? 'dashed' : 'solid',
+        dashedValue: [4, 4],
+      } };
+    }
+    if (d.lock) out.lock = true;
+    const tool = TOOLS[d.name];
+    if (tool && tool.text === 'obj' && d.extendData && typeof d.extendData.text === 'string') out.extendData = { text: d.extendData.text.slice(0, 300) };
+    if (tool && tool.text === 'plain' && typeof d.extendData === 'string') out.extendData = d.extendData.slice(0, 300);
+    return out;
   }
 
   // ---------- Biểu đồ dashboard ----------
 
   class ChartView {
     // els: { main, legend, tools }
-    // opts (tùy chọn): { toolset: 'full' — đủ bộ công cụ vẽ, dạng icon; valueMarks: true — nhãn giá trị chỉ báo trên trục }
+    // opts (tùy chọn): { valueMarks: nhãn giá trị chỉ báo trên trục; onStudiesChange(list): lưu danh sách chỉ báo khi người dùng đổi }
     constructor(els, opts) {
       this.els = els;
       this.opts = opts || {};
       this.decimals = 2;
       this.symbol = null;
       this.tf = null;
-      this.on = {};
+      this.studies = [];
+      this.chartType = 'candle_solid';
+      this._raw = [];
       this._pending = [];
       this._push = null;
       this._selected = null;
       this._drawing = null; // { id, name } khi đang vẽ dở
+      this._hidden = false;
+      this._applying = false;
+      this._history = { stack: [], index: -1 };
+      const tp = readJson(TOOL_PREFS_KEY, {}) || {};
+      this._toolPrefs = {
+        groups: tp.groups && typeof tp.groups === 'object' ? tp.groups : {},
+        magnet: MAGNETS.indexOf(tp.magnet) >= 0 ? tp.magnet : 'weak_magnet',
+        keep: !!tp.keep,
+      };
+
+      if (VST.chartDraw) Object.assign(VST.chartDraw.defaults, { color: C.accent, up: C.up, down: C.down, text: C.text });
 
       this.chart = KC.init(els.main, {
         locale: 'vi-VN',
@@ -355,16 +487,21 @@ window.VST = window.VST || {};
       });
       this.chart.setOffsetRightDistance(12);
       this.chart.subscribeAction('onCrosshairChange', (c) => this._updateLegend(c));
+      this.chart.subscribeAction('onIndicatorTooltipFeatureClick', (e) => this._onFeature(e));
       this._buildTools();
+      this._buildDrawBar();
+      this._bindKeys();
     }
 
     // symbol: mã đang xem; bars: dữ liệu từ data.js; tf: khung thời gian;
     // keepView: khi tự làm mới, chỉ cập nhật nến cuối / nến mới để giữ vị trí đang xem.
     setData(symbol, bars, tf, keepView) {
-      const data = bars.map((b) => ({
+      const raw = bars.map((b) => ({
         timestamp: b.time * 1000, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume,
       }));
       const same = symbol === this.symbol && tf === this.tf;
+      this._raw = raw;
+      const data = this._view(raw);
       if (keepView && same && this._pushTail(data)) {
         this._updateLegend(null);
         return;
@@ -380,16 +517,12 @@ window.VST = window.VST || {};
       this.chart.setSymbol({ ticker: symbol, pricePrecision: this.decimals, volumePrecision: 0 });
       const period = periodOf(tf);
       if (!prevPeriod || prevPeriod.type !== period.type || prevPeriod.span !== period.span) this.chart.setPeriod(period);
-
-      // Mặc định hiển thị ~120 nến gần nhất (ít hơn trên màn hình hẹp).
-      const size = this.chart.getSize(CANDLE_PANE, 'main');
-      const n = window.innerWidth < 600 ? 60 : 120;
-      if (size && size.width) this.chart.setBarSpace(Math.max(2, Math.min(24, size.width / n)));
-      this.chart.scrollToRealTime();
-
+      this.resetView();
       if (symbolChanged) this._restoreDrawings();
       this._updateLegend(null);
     }
+
+    _view(raw) { return this.chartType === 'heikin_ashi' ? heikinAshi(raw) : raw; }
 
     // Thêm/cập nhật các nến từ nến cuối đang có. Trả về false nếu dữ liệu không nối tiếp được.
     _pushTail(data) {
@@ -401,6 +534,14 @@ window.VST = window.VST || {};
       if (i < 0 || data[i].timestamp !== last || data.length - i > 50) return false;
       for (; i < data.length; i++) this._push(data[i]);
       return true;
+    }
+
+    // Về khung mặc định: ~120 nến gần nhất (ít hơn trên màn hình hẹp), cuộn tới nến mới nhất.
+    resetView() {
+      const size = this.chart.getSize(CANDLE_PANE, 'main');
+      const n = window.innerWidth < 600 ? 60 : 120;
+      if (size && size.width) this.chart.setBarSpace(Math.max(2, Math.min(24, size.width / n)));
+      this.chart.scrollToRealTime();
     }
 
     // Thu/phóng để thấy đúng các nến trong `days` ngày gần nhất (nút 5 năm … 1 ngày).
@@ -419,58 +560,257 @@ window.VST = window.VST || {};
     setPrecision(decimals) {
       if (decimals === this.decimals) return;
       this.decimals = decimals;
-      this.chart.overrideIndicator({ name: 'VST_MACD', precision: this._macdPrecision() });
+      this.studies.forEach((x) => this.chart.overrideIndicator({ id: indId(x.uid), precision: this._precision(S.get(x.id)) }));
     }
 
-    _macdPrecision() { return this.decimals > 2 ? this.decimals + 1 : 2; }
+    _precision(s) {
+      if (s.overlay) return this.decimals;
+      if (BIG[s.id]) return 0;
+      if (s.min != null) return 2;
+      return this.decimals > 2 ? this.decimals + 1 : 2;
+    }
 
-    setIndicators(on) {
-      this.on = Object.assign({}, on);
+    // Kiểu biểu đồ: candle_solid (nến đặc), candle_stroke (nến rỗng), ohlc (thanh), area (vùng), heikin_ashi.
+    setChartType(type) {
+      const types = ['candle_solid', 'candle_stroke', 'candle_up_stroke', 'ohlc', 'area', 'heikin_ashi'];
+      if (types.indexOf(type) < 0) type = 'candle_solid';
+      const wasHa = this.chartType === 'heikin_ashi';
+      this.chartType = type;
+      this.chart.setStyles({ candle: { type: type === 'heikin_ashi' ? 'candle_solid' : type } });
+      if (wasHa !== (type === 'heikin_ashi') && this._raw.length) {
+        this._pending = this._view(this._raw);
+        this.chart.resetData();
+      }
+    }
+
+    // Thang giá khung chính: normal, logarithm, percentage.
+    setScale(name) {
+      const n = ['normal', 'logarithm', 'percentage'].indexOf(name) >= 0 ? name : 'normal';
+      this.chart.overrideYAxis({ paneId: CANDLE_PANE, name: n });
+    }
+
+    // Ảnh PNG của biểu đồ (kèm hình vẽ) → tải về máy.
+    screenshot() {
+      const bg = getComputedStyle(this.els.main).backgroundColor;
+      const url = this.chart.getConvertPictureUrl(true, 'png', bg && bg !== 'rgba(0, 0, 0, 0)' ? bg : '#ffffff');
+      const a = document.createElement('a');
+      const d = new Date(Date.now() + VN_OFFSET * 1000).toISOString().slice(0, 10);
+      a.href = url;
+      a.download = (this.symbol || 'bieu-do') + '_' + d + '.png';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
+    resize() { this.chart.resize(); }
+
+    // ---------- Chỉ báo ----------
+
+    // Cấu hình cũ dạng bật/tắt { ma20, ma50, ma200, bb, vp, vol, rsi, macd } (giữ để tương thích).
+    setIndicators(on) { this.setStudies(S.fromLegacy(on, { ma20: C.ma20, ma50: C.ma50, ma200: C.ma200 })); }
+
+    // list: [{ uid, id, params, colors, hidden }] (xem chart-studies.js). Chỉ thêm / bớt / đổi những chỉ báo thay đổi.
+    setStudies(list) {
+      const next = S.normalizeList(list).slice(0, MAX_STUDIES);
       const ch = this.chart;
-
-      // MA: một chỉ báo chứa các chu kỳ đang bật, màu theo từng chu kỳ.
-      ch.removeIndicator({ name: 'VST_MA' });
-      const mas = [[on.ma20, 20, C.ma20, 1], [on.ma50, 50, C.ma50, 1], [on.ma200, 200, C.ma200, 2]].filter((m) => m[0]);
-      if (mas.length) {
-        ch.createIndicator({
-          name: 'VST_MA', paneId: CANDLE_PANE, calcParams: mas.map((m) => m[1]),
-          styles: { lines: mas.map((m) => ({ color: m[2], size: m[3] })) },
-        }, true);
-      }
-
-      const has = (name) => ch.getIndicators({ name: name }).length > 0;
-      if (on.bb && !has('VST_BOLL')) {
-        ch.createIndicator({
-          name: 'VST_BOLL', paneId: CANDLE_PANE,
-          styles: { lines: [{ color: C.bb }, { color: C.bb, style: 'dashed', dashedValue: [4, 3] }, { color: C.bb }] },
-        }, true);
-      } else if (!on.bb) {
-        ch.removeIndicator({ name: 'VST_BOLL' });
-      }
-      if (on.vp && !has('VST_VP')) ch.createIndicator({ name: 'VST_VP', paneId: CANDLE_PANE }, true);
-      else if (!on.vp) ch.removeIndicator({ name: 'VST_VP' });
-
-      const subStyles = {
-        vol: null,
-        rsi: { lines: [{ color: C.rsi }] },
-        macd: { lines: [{ color: C.macd }, { color: C.signal }] },
-      };
-      Object.keys(SUB_PANES).forEach((key) => {
-        const pane = SUB_PANES[key];
-        const exists = has(pane.indicator);
-        if (on[key] && !exists) {
-          const create = { name: pane.indicator, paneId: pane.id, styles: subStyles[key] };
-          if (key === 'macd') create.precision = this._macdPrecision();
-          ch.createIndicator(create);
-          ch.setPaneOptions({ id: pane.id, height: pane.height, minHeight: 40, order: pane.order });
-        } else if (!on[key] && exists) {
-          ch.removeIndicator({ name: pane.indicator });
-        }
+      const nextById = {};
+      next.forEach((x) => { nextById[x.uid] = x; });
+      const prevById = {};
+      this.studies.forEach((x) => {
+        prevById[x.uid] = x;
+        const n = nextById[x.uid];
+        if (!n || n.id !== x.id) ch.removeIndicator({ id: indId(x.uid) });
       });
+      let order = 10;
+      next.forEach((x) => {
+        const s = S.get(x.id);
+        const props = {
+          calcParams: s.params.map((p) => x.params[p.key]),
+          extendData: { uid: x.uid, colors: Object.assign({}, x.colors), label: S.label(x) },
+          visible: !x.hidden,
+          precision: this._precision(s),
+        };
+        const old = prevById[x.uid];
+        if (old && old.id === x.id) {
+          if (JSON.stringify(old) !== JSON.stringify(x)) ch.overrideIndicator(Object.assign({ id: indId(x.uid) }, props));
+        } else {
+          const paneId = s.overlay ? CANDLE_PANE : paneOf(x.uid);
+          ch.createIndicator(Object.assign({ name: 'VSTS_' + x.id, id: indId(x.uid), paneId: paneId }, props), !!s.overlay);
+          if (!s.overlay) ch.setPaneOptions({ id: paneId, height: x.id === 'vol' ? 70 : 96, minHeight: 40 });
+        }
+        if (!s.overlay) ch.setPaneOptions({ id: paneOf(x.uid), order: order++ });
+      });
+      this.studies = next;
+      // Khung biểu đồ cao thêm theo số khung phụ đang có (trang được cuộn khi nhiều chỉ báo).
+      const subs = next.reduce((h, x) => h + (S.get(x.id).overlay ? 0 : x.id === 'vol' ? 70 : 96), 0);
+      this.els.main.style.setProperty('--subs-h', subs + 'px');
+      if (this._picker && this._picker.open) this._renderPicker();
+    }
 
-      // Khung biểu đồ cao thêm đúng bằng tổng chiều cao các khung phụ đang bật (khi trang được cuộn).
-      const subsHeight = Object.keys(SUB_PANES).reduce((s, k) => s + (on[k] ? SUB_PANES[k].height : 0), 0);
-      this.els.main.style.setProperty('--subs-h', subsHeight + 'px');
+    getStudies() { return this.studies.map((x) => JSON.parse(JSON.stringify(x))); }
+
+    _commitStudies(list) {
+      this.setStudies(list);
+      if (this.opts.onStudiesChange) this.opts.onStudiesChange(this.getStudies());
+    }
+
+    addStudy(id) {
+      if (this.studies.length >= MAX_STUDIES) { window.alert('Tối đa ' + MAX_STUDIES + ' chỉ báo trên một biểu đồ.'); return null; }
+      const x = S.create(id, this.studies);
+      if (!x) return null;
+      this._commitStudies(this.studies.concat([x]));
+      return x.uid;
+    }
+
+    removeStudy(uid) { this._commitStudies(this.studies.filter((x) => x.uid !== uid)); }
+
+    updateStudy(uid, patch) {
+      this._commitStudies(this.studies.map((x) => (x.uid === uid ? Object.assign({}, x, patch) : x)));
+    }
+
+    _onFeature(e) {
+      const uid = e && e.indicator && e.indicator.extendData && e.indicator.extendData.uid;
+      const x = uid && this.studies.find((s) => s.uid === uid);
+      if (!x) return;
+      const id = e.feature && e.feature.id;
+      if (id === 'vst_vis') this.updateStudy(uid, { hidden: !x.hidden });
+      else if (id === 'vst_set') this.openStudySettings(uid);
+      else if (id === 'vst_del') this.removeStudy(uid);
+    }
+
+    // Ô chọn chỉ báo: tìm theo tên (không cần dấu), lọc theo nhóm, danh sách đang dùng.
+    openStudyPicker() {
+      if (!this._picker) {
+        const d = document.createElement('dialog');
+        d.className = 'cs-dialog cs-picker';
+        d.setAttribute('aria-labelledby', 'cs-picker-title');
+        d.innerHTML =
+          '<div class="cs-head"><h3 id="cs-picker-title">Chỉ báo kỹ thuật</h3>' +
+          '<button type="button" class="cs-x" data-act="close" aria-label="Đóng">' + icon(ICON.close) + '</button></div>' +
+          '<label class="cs-search"><span class="sr-only">Tìm chỉ báo</span>' + icon('M8.5 3a5.5 5.5 0 1 1 0 11a5.5 5.5 0 0 1 0-11zM12.5 12.5L17 17') +
+          '<input type="search" placeholder="Tìm: RSI, MACD, Ichimoku, trung bình…" autocomplete="off" spellcheck="false"></label>' +
+          '<div class="cs-body"><nav class="cs-cats" aria-label="Nhóm chỉ báo"></nav><ul class="cs-list" role="list"></ul></div>';
+        document.body.appendChild(d);
+        this._picker = d;
+        this._pickerCat = 'all';
+        const input = d.querySelector('input');
+        input.addEventListener('input', () => this._renderPicker());
+        d.addEventListener('click', (e) => {
+          if (e.target === d) { d.close(); return; }
+          const b = e.target.closest('[data-act]');
+          if (!b) return;
+          const act = b.dataset.act;
+          if (act === 'close') d.close();
+          else if (act === 'cat') { this._pickerCat = b.dataset.cat; this._renderPicker(); }
+          else if (act === 'add') { const uid = this.addStudy(b.dataset.id); if (uid) this._flash(b, 'Đã thêm'); }
+          else if (act === 'vis') { const x = this.studies.find((s) => s.uid === b.dataset.uid); if (x) this.updateStudy(x.uid, { hidden: !x.hidden }); }
+          else if (act === 'set') this.openStudySettings(b.dataset.uid);
+          else if (act === 'del') this.removeStudy(b.dataset.uid);
+        });
+      }
+      this._picker.querySelector('input').value = '';
+      this._renderPicker();
+      if (!this._picker.open) this._picker.showModal();
+      if (window.innerWidth >= 768) this._picker.querySelector('input').focus();
+    }
+
+    _flash(btn, text) {
+      const old = btn.querySelector('.cs-add').textContent;
+      btn.querySelector('.cs-add').textContent = text;
+      setTimeout(() => { if (btn.isConnected) btn.querySelector('.cs-add').textContent = old; }, 900);
+    }
+
+    _renderPicker() {
+      const d = this._picker;
+      const q = d.querySelector('input').value;
+      const cat = q ? 'all' : this._pickerCat;
+      const cats = [{ id: 'all', label: 'Tất cả' }, { id: 'active', label: 'Đang dùng (' + this.studies.length + ')' }].concat(S.CATS);
+      d.querySelector('.cs-cats').innerHTML = cats.map((c) =>
+        '<button type="button" data-act="cat" data-cat="' + c.id + '" aria-pressed="' + (c.id === cat) + '">' + esc(c.label) + '</button>').join('');
+      const ul = d.querySelector('.cs-list');
+      if (cat === 'active') {
+        ul.innerHTML = this.studies.length ? this.studies.map((x) => {
+          const s = S.get(x.id);
+          return '<li class="cs-active' + (x.hidden ? ' off' : '') + '"><span class="cs-name">' + esc(S.label(x)) +
+            '<small>' + esc(s.name) + (s.overlay ? ' · trên biểu đồ giá' : ' · khung riêng') + '</small></span>' +
+            '<button type="button" data-act="vis" data-uid="' + x.uid + '" title="' + (x.hidden ? 'Hiện' : 'Ẩn') + '" aria-label="' + (x.hidden ? 'Hiện ' : 'Ẩn ') + esc(S.label(x)) + '">' + icon(x.hidden ? ICON.eyeOff : ICON.eye) + '</button>' +
+            '<button type="button" data-act="set" data-uid="' + x.uid + '" title="Cài đặt" aria-label="Cài đặt ' + esc(S.label(x)) + '">' + icon(ICON.gear) + '</button>' +
+            '<button type="button" data-act="del" data-uid="' + x.uid + '" title="Xóa" aria-label="Xóa ' + esc(S.label(x)) + '">' + icon(ICON.trash) + '</button></li>';
+        }).join('') : '<li class="cs-empty">Chưa có chỉ báo nào. Chọn nhóm khác để thêm.</li>';
+        return;
+      }
+      const items = S.search(q).filter((s) => cat === 'all' || s.cat === cat);
+      const count = {};
+      this.studies.forEach((x) => { count[x.id] = (count[x.id] || 0) + 1; });
+      ul.innerHTML = items.length ? items.map((s) =>
+        '<li><button type="button" class="cs-item" data-act="add" data-id="' + s.id + '">' +
+        '<span class="cs-name">' + esc(s.name) + '<small>' + esc(s.short) + (s.overlay ? ' · trên biểu đồ giá' : ' · khung riêng') +
+        (count[s.id] ? ' · đang dùng ' + count[s.id] : '') + '</small></span><span class="cs-add">+ Thêm</span></button></li>').join('')
+        : '<li class="cs-empty">Không tìm thấy chỉ báo phù hợp.</li>';
+    }
+
+    // Ô cài đặt một chỉ báo: tham số, màu từng đường, ẩn; đổi là áp dụng ngay.
+    openStudySettings(uid) {
+      const x = this.studies.find((s) => s.uid === uid);
+      if (!x) return;
+      const s = S.get(x.id);
+      if (!this._settings) {
+        const d = document.createElement('dialog');
+        d.className = 'cs-dialog cs-settings';
+        d.setAttribute('aria-labelledby', 'cs-set-title');
+        document.body.appendChild(d);
+        this._settings = d;
+        const apply = (e) => {
+          const u = d.dataset.uid;
+          const cur = this.studies.find((y) => y.uid === u);
+          if (!cur) return;
+          const params = Object.assign({}, cur.params), colors = Object.assign({}, cur.colors);
+          d.querySelectorAll('[data-param]').forEach((el) => { params[el.dataset.param] = el.tagName === 'SELECT' ? el.value : el.value; });
+          d.querySelectorAll('[data-color]').forEach((el) => { colors[el.dataset.color] = el.value; });
+          const hidden = d.querySelector('[data-hidden]').checked;
+          this.updateStudy(u, { params: S.cleanParams(cur.id, params), colors: colors, hidden: hidden });
+          const now = this.studies.find((y) => y.uid === u);
+          if (now) d.querySelector('.cs-set-label').textContent = S.label(now);
+          if (e && e.type === 'change' && e.target.dataset.param) {
+            const v = now && now.params[e.target.dataset.param];
+            if (v != null && e.target.tagName !== 'SELECT') e.target.value = v; // hiện giá trị đã ép về khoảng hợp lệ
+          }
+        };
+        d.addEventListener('change', apply);
+        d.addEventListener('click', (e) => {
+          if (e.target === d) { d.close(); return; }
+          const b = e.target.closest('[data-act]');
+          if (!b) return;
+          if (b.dataset.act === 'close') d.close();
+          else if (b.dataset.act === 'reset') {
+            const cur = this.studies.find((y) => y.uid === d.dataset.uid);
+            if (cur) { this.updateStudy(cur.uid, { params: S.defaults(cur.id), colors: S.defaultColors(cur.id, 0) }); this.openStudySettings(cur.uid); }
+          } else if (b.dataset.act === 'remove') { this.removeStudy(d.dataset.uid); d.close(); }
+        });
+      }
+      const d = this._settings;
+      d.dataset.uid = uid;
+      const field = (p) => {
+        const v = x.params[p.key];
+        const id = 'csp-' + p.key;
+        if (p.options) {
+          return '<label class="cs-field" for="' + id + '"><span>' + esc(p.label) + '</span><select id="' + id + '" data-param="' + p.key + '">' +
+            p.options.map((o) => '<option value="' + esc(o.value) + '"' + (o.value === v ? ' selected' : '') + '>' + esc(o.label) + '</option>').join('') + '</select></label>';
+        }
+        return '<label class="cs-field" for="' + id + '"><span>' + esc(p.label) + '</span><input id="' + id + '" type="number" inputmode="decimal" data-param="' + p.key +
+          '" min="' + p.min + '" max="' + p.max + '" step="' + p.step + '" value="' + v + '"></label>';
+      };
+      const colorField = (pl) => '<label class="cs-field cs-color"><span>' + esc(pl.title) + '</span><input type="color" data-color="' + pl.key + '" value="' + esc(x.colors[pl.key] || pl.color) + '"></label>';
+      d.innerHTML =
+        '<div class="cs-head"><h3 id="cs-set-title"><span class="cs-set-label">' + esc(S.label(x)) + '</span><small>' + esc(s.name) + '</small></h3>' +
+        '<button type="button" class="cs-x" data-act="close" aria-label="Đóng">' + icon(ICON.close) + '</button></div>' +
+        '<div class="cs-form">' +
+        (s.params.length ? '<fieldset><legend>Tham số</legend>' + s.params.map(field).join('') + '</fieldset>' : '') +
+        (s.plots.length ? '<fieldset><legend>Màu</legend>' + s.plots.map(colorField).join('') + '</fieldset>' : '') +
+        '<label class="cs-check"><input type="checkbox" data-hidden' + (x.hidden ? ' checked' : '') + '> Ẩn chỉ báo này</label>' +
+        '</div><div class="cs-foot"><button type="button" data-act="reset">Mặc định</button>' +
+        '<button type="button" data-act="remove" class="cs-danger">Xóa chỉ báo</button><button type="button" data-act="close" class="cs-primary">Xong</button></div>';
+      if (!d.open) d.showModal();
     }
 
     _updateLegend(crosshair) {
@@ -498,50 +838,151 @@ window.VST = window.VST || {};
         '<span>KL <b>' + fmtVolume(b.volume || 0) + '</b></span>';
     }
 
-    // ---------- Công cụ vẽ ----------
+    // ---------- Thanh công cụ vẽ ----------
+
+    _groupTool(g) {
+      const name = this._toolPrefs.groups[g.id];
+      return g.tools.find((t) => t.name === name) || g.tools[0];
+    }
 
     _buildTools() {
       const el = this.els.tools;
       if (!el) return;
-      const full = this.opts.toolset === 'full';
-      const icon = (d) => '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="' + d + '"/></svg>';
-      // Bộ đầy đủ: nút chỉ có icon, tên công cụ nằm ở title và aria-label.
-      const body = (t) => full ? icon(t.icon) + '<span class="sr-only">' + t.label + '</span>' : t.label;
-      el.innerHTML = TOOLS.filter((t) => full || !t.full).map((t) =>
-        '<button type="button" class="tool" data-tool="' + t.name + '" title="' + t.title + '" aria-pressed="false">' +
-        body(t) + '</button>').join('') +
-        '<button type="button" class="tool tool-clear" data-tool="clear" title="Xóa hình vẽ đang chọn, hoặc tất cả hình vẽ của mã này">' +
-        (full ? icon(ICON_CLEAR) + '<span class="sr-only tool-clear-text">Xóa</span>' : 'Xóa') + '</button>';
-      el.addEventListener('click', (e) => {
+      const btn = (act, ic, label, extra) => '<button type="button" class="tool" data-act="' + act + '" title="' + label + '" aria-label="' + label + '"' +
+        (extra || '') + '>' + icon(ic) + '</button>';
+      el.innerHTML = GROUPS.map((g) =>
+        '<div class="tg" data-group="' + g.id + '"><button type="button" class="tool" data-act="tool" aria-pressed="false"></button>' +
+        '<button type="button" class="tg-more" data-act="menu" aria-haspopup="menu" aria-expanded="false" title="Các công cụ ' + g.label.toLowerCase() + '" aria-label="Các công cụ ' + g.label.toLowerCase() + '">' +
+        icon(ICON.chevron) + '</button></div>').join('') +
+        '<span class="tool-sep" aria-hidden="true"></span>' +
+        btn('magnet', ICON.magnet, MAGNET_LABEL.weak_magnet) +
+        btn('keep', ICON.keep, 'Vẽ liên tục: giữ công cụ sau khi vẽ xong', ' aria-pressed="false"') +
+        btn('lock', ICON.lock, 'Khóa tất cả hình vẽ', ' aria-pressed="false"') +
+        btn('hide', ICON.eye, 'Ẩn tất cả hình vẽ', ' aria-pressed="false"') +
+        btn('undo', ICON.undo, 'Hoàn tác (Ctrl+Z)') +
+        btn('redo', ICON.redo, 'Làm lại (Ctrl+Y)') +
+        '<button type="button" class="tool tool-clear" data-act="clear" title="Xóa hình vẽ đang chọn, hoặc tất cả hình vẽ của mã này">' +
+        icon(ICON.trash) + '<span class="sr-only tool-clear-text">Xóa</span></button>';
+
+      const menu = document.createElement('div');
+      menu.className = 'tool-menu';
+      menu.setAttribute('role', 'menu');
+      menu.hidden = true;
+      // Nằm trong khung biểu đồ để vẫn hiện khi xem toàn màn hình.
+      (el.closest('section') || document.body).appendChild(menu);
+      this._menu = menu;
+      menu.addEventListener('click', (e) => {
         const b = e.target.closest('button[data-tool]');
         if (!b) return;
-        if (b.dataset.tool === 'clear') this._clearDrawings();
-        else this._startDrawing(b.dataset.tool);
+        const t = TOOLS[b.dataset.tool];
+        this._toolPrefs.groups[t.group] = t.name;
+        this._saveToolPrefs();
+        this._closeMenu();
+        this._drawing = null;
+        this._startDrawing(t.name, true);
       });
+      document.addEventListener('pointerdown', (e) => {
+        if (!menu.hidden && !menu.contains(e.target) && !e.target.closest('.tg-more')) this._closeMenu();
+      });
+      window.addEventListener('resize', () => this._closeMenu());
+      el.addEventListener('scroll', () => this._closeMenu(), { passive: true });
+
+      el.addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-act]');
+        if (!b) return;
+        const g = b.closest('.tg');
+        switch (b.dataset.act) {
+          case 'tool': this._startDrawing(this._groupTool(GROUPS.find((x) => x.id === g.dataset.group)).name); break;
+          case 'menu': this._toggleMenu(g, b); break;
+          case 'magnet': this._cycleMagnet(); break;
+          case 'keep': this._toolPrefs.keep = !this._toolPrefs.keep; this._saveToolPrefs(); this._renderTools(); break;
+          case 'lock': this._toggleLockAll(); break;
+          case 'hide': this._toggleHideAll(); break;
+          case 'undo': this.undo(); break;
+          case 'redo': this.redo(); break;
+          case 'clear': this._clearDrawings(); break;
+        }
+      });
+      this._renderTools();
     }
+
+    _toggleMenu(g, btn) {
+      if (!this._menu.hidden && this._menu.dataset.group === g.dataset.group) { this._closeMenu(); return; }
+      const group = GROUPS.find((x) => x.id === g.dataset.group);
+      const cur = this._groupTool(group).name;
+      this._menu.dataset.group = group.id;
+      this._menu.innerHTML = '<div class="tool-menu-title">' + esc(group.label) + '</div>' + group.tools.map((t) =>
+        '<button type="button" role="menuitem" data-tool="' + t.name + '"' + (t.name === cur ? ' class="cur"' : '') + ' title="' + esc(t.label + ': ' + t.hint) + '">' +
+        icon(t.icon) + '<span>' + esc(t.label) + '</span>' + (t.key ? '<kbd>Alt+' + t.key.toUpperCase() + '</kbd>' : '') + '</button>').join('');
+      this._menu.hidden = false;
+      const r = g.getBoundingClientRect();
+      const m = this._menu.getBoundingClientRect();
+      const vertical = r.width < 70 && window.innerWidth >= 768;
+      let left = vertical ? r.right + 4 : r.left;
+      let top = vertical ? r.top : r.bottom + 4;
+      left = Math.max(4, Math.min(left, window.innerWidth - m.width - 4));
+      top = Math.max(4, Math.min(top, window.innerHeight - m.height - 4));
+      this._menu.style.left = left + 'px';
+      this._menu.style.top = top + 'px';
+      this.els.tools.querySelectorAll('.tg-more').forEach((b) => b.setAttribute('aria-expanded', b === btn));
+      const first = this._menu.querySelector('.cur') || this._menu.querySelector('button');
+      if (first) first.focus();
+    }
+
+    _closeMenu() {
+      if (!this._menu || this._menu.hidden) return;
+      this._menu.hidden = true;
+      this.els.tools.querySelectorAll('.tg-more').forEach((b) => b.setAttribute('aria-expanded', 'false'));
+    }
+
+    _saveToolPrefs() { writeJson(TOOL_PREFS_KEY, this._toolPrefs); }
 
     _renderTools() {
       const el = this.els.tools;
       if (!el) return;
-      el.querySelectorAll('button[data-tool]').forEach((b) => {
-        const on = !!this._drawing && b.dataset.tool === this._drawing.name;
-        b.classList.toggle('active', on);
-        if (b.dataset.tool !== 'clear') b.setAttribute('aria-pressed', on);
+      const drawing = this._drawing && this._drawing.name;
+      el.querySelectorAll('.tg').forEach((g) => {
+        const group = GROUPS.find((x) => x.id === g.dataset.group);
+        const active = drawing && TOOLS[drawing] && TOOLS[drawing].group === group.id;
+        const t = active ? TOOLS[drawing] : this._groupTool(group);
+        const b = g.querySelector('[data-act="tool"]');
+        b.innerHTML = icon(t.icon) + '<span class="sr-only">' + esc(t.label) + '</span>';
+        b.title = t.label + ': ' + t.hint + (t.key ? ' (Alt+' + t.key.toUpperCase() + ')' : '');
+        b.classList.toggle('active', !!active);
+        b.setAttribute('aria-pressed', !!active);
       });
-      const clear = el.querySelector('[data-tool="clear"]');
-      const text = this._selected ? 'Xóa hình đã chọn' : 'Xóa';
-      if (this.opts.toolset === 'full') {
-        clear.querySelector('.tool-clear-text').textContent = text;
-        clear.classList.toggle('armed', !!this._selected);
-      } else {
-        clear.textContent = text;
-      }
+      const set = (act, on, title) => {
+        const b = el.querySelector('[data-act="' + act + '"]');
+        if (!b) return;
+        if (on != null) { b.classList.toggle('active', !!on); if (b.hasAttribute('aria-pressed')) b.setAttribute('aria-pressed', !!on); }
+        if (title) { b.title = title; b.setAttribute('aria-label', title); }
+        return b;
+      };
+      const mag = this._toolPrefs.magnet;
+      const mb = set('magnet', mag !== 'normal', MAGNET_LABEL[mag]);
+      if (mb) mb.classList.toggle('strong', mag === 'strong_magnet');
+      set('keep', this._toolPrefs.keep);
+      const all = this.chart ? this.chart.getOverlays({ groupId: DRAW_GROUP }).filter((o) => !this._drawing || o.id !== this._drawing.id) : [];
+      const locked = all.length > 0 && all.every((o) => o.lock);
+      const lb = set('lock', locked, locked ? 'Mở khóa tất cả hình vẽ' : 'Khóa tất cả hình vẽ');
+      if (lb) lb.innerHTML = icon(locked ? ICON.lock : ICON.unlock);
+      const hb = set('hide', this._hidden, this._hidden ? 'Hiện tất cả hình vẽ' : 'Ẩn tất cả hình vẽ');
+      if (hb) hb.innerHTML = icon(this._hidden ? ICON.eyeOff : ICON.eye);
+      const h = this._history;
+      const ub = set('undo'); if (ub) ub.disabled = h.index <= 0;
+      const rb = set('redo'); if (rb) rb.disabled = h.index >= h.stack.length - 1;
+      const clear = el.querySelector('[data-act="clear"]');
+      clear.querySelector('.tool-clear-text').textContent = this._selected ? 'Xóa hình đã chọn' : 'Xóa';
+      clear.classList.toggle('armed', !!this._selected);
+      this._renderDrawBar();
     }
 
-    _startDrawing(name) {
-      const again = this._drawing && this._drawing.name === name;
+    // keepGroup: vẫn vẽ khi bấm lại cùng công cụ (chọn từ menu).
+    _startDrawing(name, keepGroup) {
+      const again = !keepGroup && this._drawing && this._drawing.name === name;
       this._cancelDrawing();
-      if (again || !this.symbol) { this._renderTools(); return; } // bấm lại nút đang chọn = hủy
+      if (again || !this.symbol || !(TOOLS[name] || LEGACY[name])) { this._renderTools(); return; } // bấm lại nút đang chọn = hủy
+      if (this._hidden) this._toggleHideAll();
       const id = this.chart.createOverlay(this._overlay({ name: name }));
       if (id) this._drawing = { id: id, name: name };
       this._renderTools();
@@ -554,14 +995,29 @@ window.VST = window.VST || {};
       this.chart.removeOverlay({ id: id });
     }
 
-    // Thuộc tính chung cho mọi hình vẽ: nhóm, hút về giá OHLC, lưu lại khi vẽ xong / kéo / xóa.
+    // Thuộc tính chung cho mọi hình vẽ: nhóm, nam châm, lưu lại khi vẽ xong / kéo / xóa, chọn để chỉnh.
     _overlay(o) {
       const save = () => setTimeout(() => this._saveDrawings(), 0);
       return Object.assign({
         groupId: DRAW_GROUP,
-        mode: 'weak_magnet',
-        onDrawEnd: () => { this._drawing = null; this._renderTools(); save(); },
+        mode: this._toolPrefs.magnet,
+        visible: !this._hidden,
+        onDrawEnd: (e) => {
+          const name = e.overlay.name;
+          this._drawing = null;
+          const t = TOOLS[name];
+          if (t && t.text) {
+            setTimeout(() => {
+              if (!this._editText(e.overlay.id, true)) return;
+              this._afterDraw(name);
+            }, 0);
+          } else {
+            this._afterDraw(name);
+          }
+          save();
+        },
         onPressedMoveEnd: save,
+        onDoubleClick: (e) => { if (TOOLS[e.overlay.name] && TOOLS[e.overlay.name].text) this._editText(e.overlay.id, false); },
         onRemoved: (e) => {
           if (this._selected === e.overlay.id) this._selected = null;
           this._renderTools();
@@ -572,42 +1028,252 @@ window.VST = window.VST || {};
       }, o);
     }
 
+    _afterDraw(name) {
+      if (this._toolPrefs.keep) this._startDrawing(name, true);
+      else this._renderTools();
+    }
+
+    // Nhập / sửa chữ của hình chữ, chú thích. isNew: hủy hoặc để trống thì bỏ hình. Trả false nếu đã bỏ hình.
+    _editText(id, isNew) {
+      const o = this.chart.getOverlays({ id: id })[0];
+      if (!o) return false;
+      const t = TOOLS[o.name];
+      const cur = t.text === 'obj' ? (o.extendData && o.extendData.text) || '' : (typeof o.extendData === 'string' ? o.extendData : '');
+      const v = window.prompt(isNew ? 'Nhập nội dung chữ' : 'Sửa nội dung chữ', cur);
+      if (v == null || !v.trim()) {
+        if (isNew) { this.chart.removeOverlay({ id: id }); return false; }
+        return true;
+      }
+      const text = v.trim().slice(0, 300);
+      this.chart.overrideOverlay({ id: id, extendData: t.text === 'obj' ? { text: text } : text });
+      this._saveDrawings();
+      return true;
+    }
+
+    _cycleMagnet() {
+      const m = MAGNETS[(MAGNETS.indexOf(this._toolPrefs.magnet) + 1) % MAGNETS.length];
+      this._toolPrefs.magnet = m;
+      this._saveToolPrefs();
+      this.chart.overrideOverlay({ groupId: DRAW_GROUP, mode: m });
+      this._renderTools();
+    }
+
+    _toggleLockAll() {
+      const all = this.chart.getOverlays({ groupId: DRAW_GROUP });
+      if (!all.length) return;
+      const lock = !all.every((o) => o.lock);
+      this.chart.overrideOverlay({ groupId: DRAW_GROUP, lock: lock });
+      this._saveDrawings();
+      this._renderTools();
+    }
+
+    _toggleHideAll() {
+      this._hidden = !this._hidden;
+      this.chart.overrideOverlay({ groupId: DRAW_GROUP, visible: !this._hidden });
+      this._renderTools();
+    }
+
     _clearDrawings() {
       this._cancelDrawing();
       if (this._selected) {
         this.chart.removeOverlay({ id: this._selected });
         this._selected = null;
       } else if (this.chart.getOverlays({ groupId: DRAW_GROUP }).length &&
-          window.confirm('Xóa tất cả hình vẽ của mã ' + this.symbol + '?')) {
+          window.confirm('Xóa tất cả hình vẽ của mã ' + this.symbol + '? (có thể hoàn tác bằng Ctrl+Z)')) {
         this.chart.removeOverlay({ groupId: DRAW_GROUP });
       }
       this._renderTools();
       this._saveDrawings();
     }
 
-    _saveDrawings() {
-      if (!this.symbol) return;
-      const list = this.chart.getOverlays({ groupId: DRAW_GROUP })
-        .filter((o) => !this._drawing || o.id !== this._drawing.id)
-        .map((o) => ({ name: o.name, points: o.points.map((p) => ({ timestamp: p.timestamp, value: p.value })) }));
-      saveDrawings(this.symbol, list);
+    // ---------- Thanh chỉnh hình đang chọn ----------
+
+    _buildDrawBar() {
+      const host = this.els.main.parentElement;
+      if (!host) return;
+      const bar = document.createElement('div');
+      bar.className = 'dw-bar';
+      bar.setAttribute('role', 'toolbar');
+      bar.setAttribute('aria-label', 'Chỉnh hình vẽ đang chọn');
+      bar.hidden = true;
+      bar.innerHTML =
+        '<label class="dw-color" title="Màu"><span class="sr-only">Màu</span><input type="color" data-dw="color"></label>' +
+        '<button type="button" data-dw="width" title="Độ dày nét"></button>' +
+        '<button type="button" data-dw="style" title="Kiểu nét: liền / đứt"></button>' +
+        '<button type="button" data-dw="text" title="Sửa chữ">' + icon(ICON.text) + '<span class="sr-only">Sửa chữ</span></button>' +
+        '<button type="button" data-dw="lock" title="Khóa / mở khóa hình này"></button>' +
+        '<button type="button" data-dw="clone" title="Nhân bản">' + icon(ICON.clone) + '<span class="sr-only">Nhân bản</span></button>' +
+        '<button type="button" data-dw="del" title="Xóa (phím Delete)">' + icon(ICON.trash) + '<span class="sr-only">Xóa</span></button>';
+      host.appendChild(bar);
+      this._bar = bar;
+      // Bấm thanh chỉnh không làm biểu đồ bỏ chọn hình.
+      bar.addEventListener('pointerdown', (e) => e.stopPropagation());
+      bar.addEventListener('input', (e) => { if (e.target.dataset.dw === 'color') this._styleSelected({ color: e.target.value }); });
+      bar.addEventListener('change', (e) => { if (e.target.dataset.dw === 'color') this._saveDrawings(); });
+      bar.addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-dw]');
+        const o = this._selectedOverlay();
+        if (!b || !o) return;
+        const l = this._lineOf(o);
+        switch (b.dataset.dw) {
+          case 'width': this._styleSelected({ size: l.size >= 4 ? 1 : l.size + 1 }); this._saveDrawings(); break;
+          case 'style': this._styleSelected({ style: l.style === 'dashed' ? 'solid' : 'dashed' }); this._saveDrawings(); break;
+          case 'text': this._editText(o.id, false); break;
+          case 'lock': this.chart.overrideOverlay({ id: o.id, lock: !o.lock }); this._saveDrawings(); break;
+          case 'clone': this._clone(o); break;
+          case 'del': this.chart.removeOverlay({ id: o.id }); break;
+        }
+        this._renderDrawBar();
+      });
     }
 
-    // Đổi mã: bỏ hình vẽ của mã cũ, vẽ lại hình đã lưu của mã mới.
-    _restoreDrawings() {
+    _selectedOverlay() { return this._selected ? this.chart.getOverlays({ id: this._selected })[0] || null : null; }
+
+    _lineOf(o) {
+      const l = (o.styles && o.styles.line) || {};
+      return { color: HEX.test(l.color || '') ? l.color : C.accent, size: l.size || 1, style: l.style === 'dashed' ? 'dashed' : 'solid' };
+    }
+
+    _styleSelected(patch) {
+      const o = this._selectedOverlay();
+      if (!o) return;
+      const l = Object.assign(this._lineOf(o), patch);
+      this.chart.overrideOverlay({ id: o.id, styles: { line: { color: l.color, size: l.size, style: l.style, dashedValue: [4, 4] } } });
+      this._renderDrawBar();
+    }
+
+    _clone(o) {
+      const list = this.chart.getDataList();
+      const step = list.length > 1 ? list[list.length - 1].timestamp - list[list.length - 2].timestamp : 86400000;
+      const d = this._serialize(o);
+      d.points = d.points.map((p) => ({ timestamp: p.timestamp + step * 5, value: p.value }));
+      delete d.lock;
+      this.chart.createOverlay(this._overlay(d));
+      this._saveDrawings();
+    }
+
+    _renderDrawBar() {
+      const bar = this._bar;
+      if (!bar) return;
+      const o = this._selectedOverlay();
+      bar.hidden = !o;
+      if (!o) return;
+      const l = this._lineOf(o);
+      bar.querySelector('[data-dw="color"]').value = l.color;
+      bar.querySelector('[data-dw="width"]').innerHTML = '<i class="dw-w" style="height:' + l.size + 'px"></i><span>' + l.size + 'px</span>';
+      bar.querySelector('[data-dw="style"]').innerHTML = '<i class="dw-s' + (l.style === 'dashed' ? ' dashed' : '') + '"></i><span class="sr-only">' + (l.style === 'dashed' ? 'Nét đứt' : 'Nét liền') + '</span>';
+      bar.querySelector('[data-dw="text"]').hidden = !(TOOLS[o.name] && TOOLS[o.name].text);
+      const lb = bar.querySelector('[data-dw="lock"]');
+      lb.innerHTML = icon(o.lock ? ICON.lock : ICON.unlock) + '<span class="sr-only">' + (o.lock ? 'Mở khóa' : 'Khóa') + '</span>';
+      lb.classList.toggle('active', !!o.lock);
+    }
+
+    // ---------- Phím tắt ----------
+
+    _bindKeys() {
+      document.addEventListener('keydown', (e) => {
+        const t = e.target;
+        if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+        if (document.querySelector('dialog[open]')) return;
+        if (!this.els.main.isConnected || !this.els.main.offsetParent) return;
+        const k = e.key;
+        if (k === 'Escape') {
+          if (this._menu && !this._menu.hidden) { this._closeMenu(); return; }
+          if (this._drawing) { this._cancelDrawing(); this._renderTools(); }
+          return;
+        }
+        if ((k === 'Delete' || k === 'Backspace') && this._selected) {
+          e.preventDefault();
+          this.chart.removeOverlay({ id: this._selected });
+          return;
+        }
+        const mod = e.ctrlKey || e.metaKey;
+        if (mod && !e.altKey && (k === 'z' || k === 'Z')) { e.preventDefault(); if (e.shiftKey) this.redo(); else this.undo(); return; }
+        if (mod && !e.altKey && (k === 'y' || k === 'Y')) { e.preventDefault(); this.redo(); return; }
+        if (e.altKey && !mod && !e.shiftKey) {
+          const code = (e.code || '').replace(/^Key/, '').toLowerCase();
+          const tool = Object.keys(TOOLS).map((n) => TOOLS[n]).find((x) => x.key && x.key === code);
+          if (tool) {
+            e.preventDefault();
+            this._toolPrefs.groups[tool.group] = tool.name;
+            this._saveToolPrefs();
+            this._startDrawing(tool.name, true);
+          }
+        }
+      });
+    }
+
+    // ---------- Lưu, khôi phục, hoàn tác ----------
+
+    _serialize(o) {
+      const d = { name: o.name, points: o.points.map((p) => ({ timestamp: p.timestamp, value: p.value })) };
+      if (o.styles && o.styles.line) d.styles = { line: this._lineOf(o) };
+      if (o.lock) d.lock = true;
+      if (o.extendData != null && TOOLS[o.name] && TOOLS[o.name].text) d.extendData = o.extendData;
+      return d;
+    }
+
+    _currentList() {
+      return this.chart.getOverlays({ groupId: DRAW_GROUP })
+        .filter((o) => (!this._drawing || o.id !== this._drawing.id) && o.points.length && o.points.every((p) => p.timestamp != null))
+        .map((o) => this._serialize(o));
+    }
+
+    _saveDrawings() {
+      if (!this.symbol || this._applying) return;
+      const list = this._currentList();
+      saveDrawings(this.symbol, list);
+      const json = JSON.stringify(list);
+      const h = this._history;
+      if (h.stack[h.index] !== json) {
+        h.stack = h.stack.slice(0, h.index + 1);
+        h.stack.push(json);
+        if (h.stack.length > MAX_HISTORY) h.stack.shift();
+        h.index = h.stack.length - 1;
+      }
+      this._renderTools();
+    }
+
+    // Vẽ lại đúng danh sách hình (không ghi vào lịch sử hoàn tác).
+    _applyList(list) {
+      this._applying = true;
       this._selected = null;
       this.chart.removeOverlay({ groupId: DRAW_GROUP });
-      const list = loadDrawings(this.symbol).filter((d) => d && typeof d.name === 'string' && Array.isArray(d.points));
-      if (list.length) this.chart.createOverlay(list.map((d) => this._overlay({ name: d.name, points: d.points })));
+      const clean = list.map(cleanDrawing).filter(Boolean);
+      if (clean.length) this.chart.createOverlay(clean.map((d) => this._overlay(d)));
+      setTimeout(() => { this._applying = false; this._renderTools(); }, 0);
+    }
+
+    undo() { this._step(-1); }
+    redo() { this._step(1); }
+
+    _step(dir) {
+      const h = this._history;
+      const i = h.index + dir;
+      if (!this.symbol || i < 0 || i >= h.stack.length) return;
+      this._cancelDrawing();
+      h.index = i;
+      const list = JSON.parse(h.stack[i]);
+      this._applyList(list);
+      saveDrawings(this.symbol, list);
+      this._renderTools();
+    }
+
+    // Đổi mã: bỏ hình vẽ của mã cũ, vẽ lại hình đã lưu của mã mới, bắt đầu lịch sử hoàn tác mới.
+    _restoreDrawings() {
+      const list = loadDrawings(this.symbol).map(cleanDrawing).filter(Boolean);
+      this._history = { stack: [JSON.stringify(list)], index: 0 };
+      this._applyList(list);
       this._renderTools();
     }
   }
 
-  if (KC) registerAll();
+  if (KC && S) registerAll();
 
   VST.fmtPrice = fmtPrice;
   VST.fmtPct = function (v) { return v.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
   VST.fmtVolume = fmtVolume;
   VST.fmtDate = function (t) { return fmtTime(t); };
   VST.ChartView = ChartView;
+  VST.chartTools = { GROUPS: GROUPS, TOOLS: TOOLS, cleanDrawing: cleanDrawing, heikinAshi: heikinAshi, periodOf: periodOf };
 })();

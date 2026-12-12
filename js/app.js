@@ -29,9 +29,8 @@ VST.auth.guard().then(function (ctx) {
     return Math.max(1, Math.ceil((d - Date.UTC(d.getUTCFullYear(), 0, 1)) / 86400000));
   };
   const rangeDays = (r) => (r.days == null ? ytdDays() : r.days);
-  const IND_LABELS = [
-    ['ma20', 'MA20'], ['ma50', 'MA50'], ['ma200', 'MA200'], ['bb', 'Bollinger (20, 2)'],
-    ['vp', 'Volume profile'], ['vol', 'Khối lượng'], ['rsi', 'RSI (14)'], ['macd', 'MACD (12, 26, 9)'],
+  const CHART_TYPES = [
+    ['candle_solid', 'Nến'], ['candle_stroke', 'Nến rỗng'], ['heikin_ashi', 'Heikin Ashi'], ['ohlc', 'Thanh OHLC'], ['area', 'Vùng'],
   ];
 
   // Đổi nguồn dữ liệu tại đây. Cổ phiếu VN: VNDirect; vàng, tiền số, ngoại hối: Binance.
@@ -59,7 +58,10 @@ VST.auth.guard().then(function (ctx) {
     symbol: canonical(SYMBOL_RE.test(urlSymbol) ? urlSymbol : (prefs.symbol || cfg.defaultSymbol)),
     tfKey: cfg.timeframes[prefs.tfKey] ? prefs.tfKey : cfg.defaultTimeframe,
     range: RANGES.some((r) => r.key === prefs.range) ? prefs.range : null,
-    indicators: Object.assign({}, cfg.defaultIndicators, prefs.indicators),
+    // Chỉ báo đang dùng (danh sách instance của js/chart-studies.js). Lần đầu: lấy từ cấu hình bật/tắt cũ (prefs.indicators).
+    studies: Array.isArray(prefs.studies) ? VST.chartStudies.normalizeList(prefs.studies) : null,
+    chartType: CHART_TYPES.some((t) => t[0] === prefs.chartType) ? prefs.chartType : 'candle_solid',
+    scale: ['normal', 'logarithm', 'percentage'].indexOf(prefs.scale) >= 0 ? prefs.scale : 'normal',
     recent: Array.isArray(prefs.recent) ? prefs.recent.filter((s) => SYMBOL_RE.test(s)).slice(0, MAX_RECENT) : [],
     // dashboard.html?symbol=HPG&tab=analysis mở thẳng khung Phân tích (ô tìm nhanh, link trang Phân tích mã cũ).
     sideTab: SIDE_TABS.indexOf(urlParams.get('tab')) >= 0 ? urlParams.get('tab')
@@ -71,8 +73,10 @@ VST.auth.guard().then(function (ctx) {
 
   let chart = null;
   if (window.klinecharts) {
-    chart = new VST.ChartView({ main: $('chart-main'), legend: $('legend'), tools: $('draw-tools') },
-      { toolset: 'full', valueMarks: true });
+    chart = new VST.ChartView({ main: $('chart-main'), legend: $('legend'), tools: $('draw-tools') }, {
+      valueMarks: true,
+      onStudiesChange: function (list) { state.studies = list; savePrefs(); },
+    });
   } else {
     showNotice('Không tải được thư viện biểu đồ. Kiểm tra kết nối Internet rồi tải lại trang.');
   }
@@ -187,7 +191,7 @@ VST.auth.guard().then(function (ctx) {
 
     const tfGroup = $('tf-group');
     tfGroup.innerHTML = Object.keys(cfg.timeframes).map((k) =>
-      '<button type="button" data-tf="' + k + '">' + cfg.timeframes[k].label + '</button>').join('');
+      '<button type="button" data-tf="' + k + '" title="' + cfg.timeframes[k].label + '">' + (cfg.timeframes[k].short || cfg.timeframes[k].label) + '</button>').join('');
     tfGroup.addEventListener('click', function (e) {
       const btn = e.target.closest('button[data-tf]');
       if (!btn || btn.dataset.tf === state.tfKey) return;
@@ -217,22 +221,51 @@ VST.auth.guard().then(function (ctx) {
     });
     renderTf();
 
-    $('ind-group').innerHTML = IND_LABELS.map((x) =>
-      '<label class="fa-ind-item c-' + x[0] + '"><input type="checkbox" data-ind="' + x[0] + '"' +
-      (state.indicators[x[0]] ? ' checked' : '') + '><span>' + x[1] + '</span></label>').join('');
-    $('ind-group').addEventListener('change', function (e) {
-      const cb = e.target.closest('input[data-ind]');
-      if (!cb) return;
-      state.indicators[cb.dataset.ind] = cb.checked;
+    // Chỉ báo, kiểu biểu đồ, thang giá, chụp ảnh, toàn màn hình (xem js/chart.js).
+    if (chart) {
+      if (state.studies) chart.setStudies(state.studies);
+      else { chart.setIndicators(Object.assign({}, cfg.defaultIndicators, prefs.indicators)); state.studies = chart.getStudies(); }
+      chart.setChartType(state.chartType);
+      chart.setScale(state.scale);
+    }
+    $('ind-btn').addEventListener('click', function () { if (chart) chart.openStudyPicker(); });
+    const typeSel = $('chart-type');
+    typeSel.innerHTML = CHART_TYPES.map((t) => '<option value="' + t[0] + '">' + t[1] + '</option>').join('');
+    typeSel.value = state.chartType;
+    typeSel.addEventListener('change', function () {
+      state.chartType = typeSel.value;
       savePrefs();
-      if (chart) chart.setIndicators(state.indicators);
+      if (chart) chart.setChartType(state.chartType);
     });
-    // Bấm ra ngoài thì đóng danh sách chỉ báo.
-    document.addEventListener('click', function (e) {
-      const d = $('ind-menu');
-      if (d.open && !d.contains(e.target)) d.open = false;
+    const renderScale = () => document.querySelectorAll('#scale-group button[data-scale]').forEach(function (b) {
+      b.setAttribute('aria-pressed', b.dataset.scale === state.scale);
+      b.classList.toggle('active', b.dataset.scale === state.scale);
     });
-    if (chart) chart.setIndicators(state.indicators);
+    $('scale-group').addEventListener('click', function (e) {
+      const b = e.target.closest('button');
+      if (!b || !chart) return;
+      if (b.dataset.act === 'reset') { chart.resetView(); return; }
+      // Bấm lại thang đang bật thì về thang thường.
+      state.scale = state.scale === b.dataset.scale ? 'normal' : b.dataset.scale;
+      savePrefs();
+      chart.setScale(state.scale);
+      renderScale();
+    });
+    renderScale();
+    $('shot-btn').addEventListener('click', function () { if (chart) chart.screenshot(); });
+    const fullBtn = $('full-btn');
+    const chartBox = document.querySelector('.fa-main');
+    if (!chartBox.requestFullscreen) fullBtn.hidden = true;
+    fullBtn.addEventListener('click', function () {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else chartBox.requestFullscreen().catch(function () { /* trình duyệt không cho */ });
+    });
+    document.addEventListener('fullscreenchange', function () {
+      const on = document.fullscreenElement === chartBox;
+      fullBtn.textContent = on ? 'Thoát toàn màn hình' : 'Toàn màn hình';
+      fullBtn.setAttribute('aria-pressed', on);
+      if (chart) setTimeout(function () { chart.resize(); }, 50);
+    });
 
     $('notice-close').addEventListener('click', hideNotice);
 
@@ -450,7 +483,8 @@ VST.auth.guard().then(function (ctx) {
   function savePrefs() {
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify({
-        symbol: state.symbol, tfKey: state.tfKey, range: state.range, indicators: state.indicators,
+        symbol: state.symbol, tfKey: state.tfKey, range: state.range, studies: state.studies,
+        chartType: state.chartType, scale: state.scale,
         recent: state.recent, sideTab: state.sideTab,
       }));
     } catch (e) { /* bỏ qua: chế độ ẩn danh hoặc bị chặn lưu trữ */ }

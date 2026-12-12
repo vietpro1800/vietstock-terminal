@@ -26,6 +26,7 @@ window.VST = window.VST || {};
       const to = Math.floor(Date.now() / 1000);
       let bars = await this._fetchBars(symbol, tf.resolution, to - tf.days * 86400, to);
       if (tf.aggregate === 'week') bars = toWeekly(bars);
+      else if (tf.aggregate === 'month') bars = toMonthly(bars);
       return bars;
     }
 
@@ -119,8 +120,9 @@ window.VST = window.VST || {};
     async getHistory(symbol, tf) {
       const asset = this.bySymbol[symbol];
       if (!asset) throw new DataError('Không hỗ trợ mã ' + symbol + '.', symbol);
-      const interval = tf.aggregate === 'week' ? '1w'
-        : tf.resolution === '15' ? '15m' : tf.resolution === '60' ? '1h' : '1d';
+      const interval = tf.aggregate === 'week' ? '1w' : tf.aggregate === 'month' ? '1M'
+        : tf.resolution === 'D' ? '1d' : tf.resolution === '60' ? '1h'
+          : ['1', '5', '15', '30'].indexOf(tf.resolution) >= 0 ? tf.resolution + 'm' : '1d';
       const end = Date.now();
       let start = end - tf.days * 86400000;
       const bars = [];
@@ -254,6 +256,29 @@ window.VST = window.VST || {};
       const d = new Date((b.time + 7 * 3600) * 1000);
       const dow = (d.getUTCDay() + 6) % 7; // 0 = thứ Hai
       const key = Math.floor(d.getTime() / 86400000) - dow;
+      if (key !== curKey) {
+        if (cur) out.push(cur);
+        cur = Object.assign({}, b);
+        curKey = key;
+      } else {
+        cur.high = Math.max(cur.high, b.high);
+        cur.low = Math.min(cur.low, b.low);
+        cur.close = b.close;
+        cur.volume += b.volume;
+      }
+    }
+    if (cur) out.push(cur);
+    return out;
+  }
+
+  // Gộp nến ngày thành nến tháng (theo giờ VN). Thời điểm nến tháng = nến đầu tiên của tháng.
+  function toMonthly(bars) {
+    const out = [];
+    let cur = null;
+    let curKey = null;
+    for (const b of bars) {
+      const d = new Date((b.time + 7 * 3600) * 1000);
+      const key = d.getUTCFullYear() * 12 + d.getUTCMonth();
       if (key !== curKey) {
         if (cur) out.push(cur);
         cur = Object.assign({}, b);
@@ -1428,6 +1453,7 @@ window.VST = window.VST || {};
   VST.VndirectSource = VndirectSource;
   VST.BinanceSource = BinanceSource;
   VST.MarketRouter = MarketRouter;
+  VST.aggregateBars = { toWeekly: toWeekly, toMonthly: toMonthly };
   VST.SsiBoardFeed = SsiBoardFeed;
   SsiBoardFeed.parse = parseSsi;
   SsiBoardFeed.inferSide = inferSide;
