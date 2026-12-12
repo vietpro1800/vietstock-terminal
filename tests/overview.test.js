@@ -299,5 +299,17 @@ test('fillTicks: lịch sử chưa phủ đầu phiên → thêm ước tính t�
   eq(ov.flow(f.trades, { big: 1, huge: 1e12 }).big.count, 2, 'phần ước tính không tính lệnh lớn');
 });
 
+test('rowWindow: cuộn ảo chỉ vẽ dòng nhìn thấy ± overscan, start chẵn', function () {
+  let w = ov.rowWindow(16000, 0, 260, 26, 20);
+  eq(w.start, 0); eq(w.end, 30); eq(w.padTop, 0); eq(w.padBottom, (16000 - 30) * 26);
+  w = ov.rowWindow(16000, 26 * 1001, 260, 26, 20);
+  eq(w.start, 980, 'start chẵn'); eq(w.end, 1031); eq(w.padTop, 980 * 26);
+  w = ov.rowWindow(16000, 26 * 15995, 260, 26, 20);
+  eq(w.end, 16000, 'cuối danh sách'); eq(w.padBottom, 0);
+  w = ov.rowWindow(5, 99999, 260, 26, 20);
+  eq(w.start <= w.end, true, 'danh sách ngắn lại sau khi cuộn xa'); eq(w.end, 5); eq(w.start % 2, 0);
+  eq(ov.rowWindow(0, 0, 260, 26).end, 0);
+});
+
 console.log('\n' + pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);

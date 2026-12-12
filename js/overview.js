@@ -362,6 +362,21 @@
     return cap ? all.slice(0, cap) : all;
   }
 
+  // Danh sách cuộn ảo (sổ lệnh có thể tới hàng chục nghìn dòng): chỉ vẽ các dòng đang nhìn thấy ± overscan.
+  // total dòng cao rowH px, khung cuộn ở scrollTop, cao viewH → { start, end } (dòng [start, end)), padTop/padBottom = chiều cao phần không vẽ.
+  // start luôn chẵn để màu hàng chẵn/lẻ không nhảy khi cuộn.
+  function rowWindow(total, scrollTop, viewH, rowH, overscan) {
+    total = Math.max(0, total | 0);
+    rowH = rowH > 0 ? rowH : 28;
+    overscan = overscan == null ? 20 : overscan;
+    const first = Math.floor(Math.max(0, scrollTop || 0) / rowH);
+    let start = Math.max(0, first - overscan);
+    start -= start % 2;
+    const end = Math.min(total, first + Math.ceil(Math.max(viewH || 0, rowH) / rowH) + overscan);
+    if (start > end) start = Math.max(0, end - (end % 2));
+    return { start: start, end: end, padTop: start * rowH, padBottom: (total - end) * rowH };
+  }
+
   function finishFlow(o) {
     o.net = o.buy - o.sell;
     o.buyPct = o.buy + o.sell > 0 ? o.buy / (o.buy + o.sell) : null;
@@ -397,5 +412,5 @@
     PERIODS: PERIODS, periodStart: periodStart, perf: perf, periodBars: periodBars, range52: range52, volume: volume,
     foreign: foreign, fundamentals: fundamentals, boardRows: boardRows, breadthBy: breadthBy, dateKey: dateKey,
     flow: flow, barTrades: barTrades,
-    fillTicks: fillTicks, mergeFlow: mergeFlow, tape: tape, foreignDays: foreignDays, sessionPos: sessionPos, sessionBars: sessionBars };
+    fillTicks: fillTicks, mergeFlow: mergeFlow, tape: tape, rowWindow: rowWindow, foreignDays: foreignDays, sessionPos: sessionPos, sessionBars: sessionBars };
 })(typeof window !== 'undefined' ? window : globalThis);

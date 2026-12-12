@@ -16,7 +16,7 @@ window.VST = window.VST || {};
   const PLOT_PERIODS = [['1m', '1T'], ['3m', '3T'], ['6m', '6T'], ['ytd', 'YTD'], ['1y', '1N'], ['3y', '3N'], ['5y', '5N']];
   const SIGNAL_WINDOW = 60;            // tín hiệu trong N phiên gần nhất
   const MAX_TRADES = 6;
-  const TAPE_ROWS = 400;               // số dòng khớp lệnh hiện tối đa trong sổ lệnh
+  const TAPE_OVERSCAN = 20;            // sổ lệnh cuộn ảo: số dòng vẽ thêm trên/dưới vùng nhìn thấy
   const VERDICT_CLASS = { 'MUA': 'buy', 'THEO DÕI': 'watch', 'BÁN': 'sell' };
 
   class SymbolOverview {
@@ -688,6 +688,12 @@ window.VST = window.VST || {};
         el.innerHTML = '<div class="ov-book-top"></div><h3 class="ov-sub-h ov-tape-h">Khớp lệnh trong phiên</h3>' +
           '<div class="ov-tape"><table class="ov-book"><thead><tr><th>Giờ</th><th class="num">Giá</th><th class="num">KL</th><th>M/B</th></tr></thead>' +
           '<tbody></tbody></table></div><p class="ov-s-sub dim ov-tape-note"></p>';
+        // Cuộn ảo: chỉ vẽ lại các dòng đang nhìn thấy khi cuộn (tối đa 1 lần/khung hình).
+        const scroller = el.querySelector('.ov-tape');
+        scroller.addEventListener('scroll', () => {
+          if (this.tapeFrame) return;
+          this.tapeFrame = requestAnimationFrame(() => { this.tapeFrame = 0; this.renderTapeRows(); });
+        }, { passive: true });
       }
       const q = this.rt;
       const top = el.querySelector('.ov-book-top');
@@ -707,19 +713,42 @@ window.VST = window.VST || {};
           '<th class="num">KL bán</th></tr></thead><tbody>' + rows + '</tbody></table>';
       }
       const all = this.flowList();
-      const list = all.slice(-TAPE_ROWS).reverse();
+      // Toàn bộ khớp lệnh từ đầu phiên, mới nhất trước; chỉ dòng đang nhìn thấy được vẽ (renderTapeRows).
+      this.tapeList = all.slice().reverse();
+      this.tapeCls = c;
+      this.renderTapeRows();
       const base = this.flowBase;
-      el.querySelector('.ov-tape tbody').innerHTML = list.length ? list.map((t) =>
-        '<tr' + (t.est ? ' class="ov-tape-est" title="Gộp cả phút (ước tính từ nến 1 phút)"' : '') + '><td class="dim">' +
+      const est = base && all.some((t) => t.est);
+      const estTo = base && base.kind === 'ticks' ? base.from : base && base.until;
+      el.querySelector('.ov-tape-note').textContent = !all.length ? ''
+        : num(all.length, 0) + ' dòng từ đầu phiên' +
+          (est && estTo ? ' · trước ' + hhmm(estTo) + ' gộp theo phút (ước tính, chữ nghiêng)' : '');
+    }
+
+    // Vẽ phần nhìn thấy của danh sách khớp lệnh (cuộn ảo) + 2 dòng đệm giữ đúng chiều cao cuộn.
+    renderTapeRows() {
+      const box = document.querySelector('#ov-s-bookbody .ov-tape');
+      if (!box) return;
+      const body = box.querySelector('tbody');
+      const list = this.tapeList || [];
+      const c = this.tapeCls || (() => '');
+      if (!list.length) {
+        body.innerHTML = '<tr><td colspan="4" class="dim">' + (this.intra === undefined || this.ticksBusy ? 'Đang tải…' : 'Chưa có lệnh khớp trong phiên.') + '</td></tr>';
+        return;
+      }
+      const real = body.querySelector('tr:not(.vt-pad)');
+      if (real && real.offsetHeight > 0 && !real.querySelector('[colspan]')) this.tapeRowH = real.offsetHeight;
+      const w = ov.rowWindow(list.length, box.scrollTop, box.clientHeight, this.tapeRowH || 28, TAPE_OVERSCAN);
+      const pad = (h) => '<tr class="vt-pad" aria-hidden="true"><td colspan="4" style="height:' + h + 'px"></td></tr>';
+      let html = pad(w.padTop);
+      for (let i = w.start; i < w.end; i++) {
+        const t = list[i];
+        html += '<tr' + (t.est ? ' class="ov-tape-est" title="Gộp cả phút (ước tính từ nến 1 phút)"' : '') + '><td class="dim">' +
           (t.est ? hhmm(t.time) : timeOf(t.time)) + '</td><td class="num ' + c(t.price) + '">' + num(t.price, 2) + '</td>' +
           '<td class="num">' + vol(t.vol) + '</td><td class="' + (t.side === 'M' ? 'up' : t.side === 'B' ? 'down' : 'dim') + '">' +
-          (t.side || '') + '</td></tr>').join('')
-        : '<tr><td colspan="4" class="dim">' + (this.intra === undefined || this.ticksBusy ? 'Đang tải…' : 'Chưa có lệnh khớp trong phiên.') + '</td></tr>';
-      const est = base && list.some((t) => t.est);
-      const estTo = base && base.kind === 'ticks' ? base.from : base && base.until;
-      el.querySelector('.ov-tape-note').textContent = !list.length ? ''
-        : (all.length > list.length ? num(list.length, 0) + '/' + num(all.length, 0) + ' lệnh gần nhất' : num(all.length, 0) + ' dòng từ đầu phiên') +
-          (est && estTo ? ' · trước ' + hhmm(estTo) + ' gộp theo phút (ước tính, chữ nghiêng)' : '');
+          (t.side || '') + '</td></tr>';
+      }
+      body.innerHTML = html + (w.padBottom > 0 ? pad(w.padBottom) : '');
     }
 
     // ---------- Tín hiệu ----------

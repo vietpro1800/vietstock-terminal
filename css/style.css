@@ -2991,6 +2991,8 @@ kbd {
 .ov-book td { padding: 5px 4px; }
 .ov-book tbody tr:nth-child(odd) td { background: var(--row-alt); }
 .ov-book .num { text-align: right; }
+/* Dòng đệm của danh sách cuộn ảo (sổ lệnh): giữ chiều cao cuộn, không viền/nền. */
+.ov-book tbody tr.vt-pad td, .ob-trades tbody tr.vt-pad td { padding: 0; border: 0; background: transparent; }
 .ov-sub-h { margin: 12px 0 4px; font-size: 12px; font-weight: 600; color: var(--text-dim); }
 .ov-s-signal .ov-row { cursor: default; }
 .ov-s-news .news-list { max-height: 420px; }
