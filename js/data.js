@@ -609,6 +609,42 @@ window.VST = window.VST || {};
       return out.some((r) => !r.none) ? out.reverse() : [];
     }
 
+    // Khối ngoại toàn thị trường (3 sàn HOSE/HNX/UPCoM, khớp lệnh theo kho vnstock-js): cộng mọi mã từng ngày.
+    // → { source, rows: [{ time, buyVol, sellVol, buyVal, sellVal, netVol, net, symbols }] } cũ → mới, tối đa `sessions` phiên.
+    async getMarket(sessions) {
+      let rows;
+      try { rows = await this._marketRows(sessions || 20); } catch (e) { rows = []; }
+      if (!rows.length) throw new DataError('Không lấy được dữ liệu khối ngoại toàn thị trường.');
+      return { source: 'vnstock-js (GitHub)', rows: rows };
+    }
+
+    async _marketRows(sessions) {
+      const index = await this._get(this.base + '/index.json');
+      const months = ((index && index.months) || []).slice().sort();
+      const out = [];
+      for (let k = months.length - 1; k >= 0 && k >= months.length - 3 && out.length < sessions; k--) {
+        const isOld = k < months.length - 1;
+        const file = await this._get(this.base + '/' + months[k].replace('-', '/') + '.json', isOld);
+        const days = ((file && file.days) || []).slice().sort((a, b) => (a.date < b.date ? 1 : -1));
+        for (let i = 0; i < days.length && out.length < sessions; i++) {
+          const r = ForeignSource.sumDay(days[i]);
+          if (r) out.push(r);
+        }
+      }
+      return out.reverse();
+    }
+
+    // Cộng một ngày của kho ({ date, rows: [mã, sàn, KL mua, KL bán, GT mua, GT bán] }) thành 1 dòng; ngày không có dòng nào → null.
+    static sumDay(day) {
+      if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(String(day.date || '')) || !Array.isArray(day.rows) || !day.rows.length) return null;
+      let buyVol = 0, sellVol = 0, buyVal = 0, sellVal = 0;
+      day.rows.forEach(function (r) {
+        buyVol += +r[2] || 0; sellVol += +r[3] || 0; buyVal += +r[4] || 0; sellVal += +r[5] || 0;
+      });
+      return { time: dayTime(day.date), buyVol: buyVol, sellVol: sellVol, buyVal: buyVal, sellVal: sellVal,
+        netVol: buyVol - sellVol, net: buyVal - sellVal, symbols: day.rows.length };
+    }
+
     async _fromVndirect(symbol, sessions) {
       const url = this.vndUrl + '?q=code:' + encodeURIComponent(symbol) + '&sort=tradingDate&size=' + sessions;
       const json = await this._get(url);

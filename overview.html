@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20270307"></script>
-  <script src="js/clock.js?v=20270307"></script>
+  <script src="js/theme.js?v=20270308"></script>
+  <script src="js/clock.js?v=20270308"></script>
   <title>Tổng quan · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270307">
+  <link rel="stylesheet" href="css/style.css?v=20270308">
 </head>
 <body>
   <header class="topbar">
@@ -156,12 +156,13 @@
       <p id="ov-impact-foot" class="ov-foot dim"></p>
     </section>
 
-    <section class="ov-mkt panel ov-tile ov-watch-tile" aria-labelledby="ov-watch-title">
+    <!-- Khối ngoại toàn thị trường 20 phiên (ForeignSource.getMarket + realtime SSI trong phiên); rê chuột / chạm cột xem giá trị. -->
+    <section class="ov-mkt panel ov-tile ov-foreign-tile" aria-labelledby="ov-foreign-title">
       <div class="ov-head">
-        <h2 id="ov-watch-title" class="ov-h">Danh mục theo dõi</h2>
-        <a class="ov-more" href="priceboard.html">Bảng giá</a>
+        <h2 id="ov-foreign-title" class="ov-h">Khối ngoại</h2>
+        <span class="ov-tag dim">HOSE + HNX + UPCoM</span>
       </div>
-      <ul id="ov-watch" class="ov-list ov-watch"></ul>
+      <div id="ov-foreign" class="ov-foreign" tabindex="0" aria-label="Khối ngoại mua bán ròng 20 phiên. Rê chuột, chạm vào cột hoặc dùng phím mũi tên trái phải để xem từng phiên."><div class="skeleton ov-sk-line"></div><div class="skeleton ov-sk-line"></div></div>
     </section>
 
     <!-- Radar sự kiện trong phiên (js/radar.js): lưới mã sáng màu theo loại sự kiện + danh sách "Vừa phát hiện". -->
@@ -196,20 +197,20 @@
 
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20270307"></script>
-  <script src="js/auth.js?v=20270307"></script>
-  <script src="js/data.js?v=20270307"></script>
-  <script src="js/indicators.js?v=20270307"></script>
-  <script src="js/backtest.js?v=20270307"></script>
-  <script src="js/signals.js?v=20270307"></script>
-  <script src="js/universe.js?v=20270307"></script>
-  <script src="js/priceboard.js?v=20270307"></script>
-  <script src="js/consult.js?v=20270307"></script>
-  <script src="js/news.js?v=20270307"></script>
-  <script src="js/overview.js?v=20270307"></script>
-  <script src="js/impact.js?v=20270307"></script>
-  <script src="js/radar.js?v=20270307"></script>
-  <script src="js/overview-symbol.js?v=20270307"></script>
-  <script src="js/overview-page.js?v=20270307"></script>
+  <script src="js/config.js?v=20270308"></script>
+  <script src="js/auth.js?v=20270308"></script>
+  <script src="js/data.js?v=20270308"></script>
+  <script src="js/indicators.js?v=20270308"></script>
+  <script src="js/backtest.js?v=20270308"></script>
+  <script src="js/signals.js?v=20270308"></script>
+  <script src="js/universe.js?v=20270308"></script>
+  <script src="js/priceboard.js?v=20270308"></script>
+  <script src="js/consult.js?v=20270308"></script>
+  <script src="js/news.js?v=20270308"></script>
+  <script src="js/overview.js?v=20270308"></script>
+  <script src="js/impact.js?v=20270308"></script>
+  <script src="js/radar.js?v=20270308"></script>
+  <script src="js/overview-symbol.js?v=20270308"></script>
+  <script src="js/overview-page.js?v=20270308"></script>
 </body>
 </html>

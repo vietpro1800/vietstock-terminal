@@ -1,6 +1,6 @@
 // Trang Tổng quan (overview.html): lưới bento gồm lời chào + trạng thái phiên, thẻ chỉ số có đường giá nhỏ,
 // độ rộng HOSE/HNX/UPCoM/VN30 (giá cả sàn VST.MarketSnapshotSource + realtime SSI), tác động lên VN-Index | VN30 (js/impact.js),
-// Radar sự kiện trong phiên (js/radar.js), danh mục theo dõi (của trang Bảng giá), Tin thị trường (news-crawler, bộ nhớ đệm chung
+// Radar sự kiện trong phiên (js/radar.js), khối ngoại toàn thị trường 20 phiên (rê chuột / chạm cột xem giá trị), Tin thị trường (news-crawler, bộ nhớ đệm chung
 // của khung — tải sẵn lúc vào web) và lối tắt tới các trang. Hàm tính nằm ở js/overview.js.
 // Ô tìm kiếm trong thẻ lời chào chọn một mã → chế độ "tổng quan mã" (js/overview-symbol.js) thay cho các thẻ thị trường;
 // hàng chip chuyển giữa Thị trường và các mã xem gần đây (lưu localStorage vst.overview.v1). overview.html?symbol=HPG mở thẳng mã.
@@ -26,6 +26,9 @@ VST.auth.guard().then(function (ctx) {
   const radar = new VST.radar.Radar(rcfg);
   const newsSrc = new VST.NewsSource(); // bộ nhớ đệm chung của khung (VST.preloadNews)
   const newsMatch = VST.news.matcher(null, ocfg.news.keywords);
+  const foreignSrc = new VST.ForeignSource();
+  const FOREIGN_SESSIONS = 20;
+  const FOREIGN_REFRESH_MS = 3600000; // kho khối ngoại cập nhật theo ngày → đọc lại mỗi giờ
   const EXCHANGES = [['hose', 'HOSE'], ['hnx', 'HNX'], ['upcom', 'UPCoM']];
 
   const group = cfg.priceboard.groups.find((g) => g.id === ocfg.group) || cfg.priceboard.groups[0];
@@ -55,10 +58,14 @@ VST.auth.guard().then(function (ctx) {
     feed: [],       // sự kiện Radar mới nhất trước
     hits: {},       // mã → { kind, at, until } (ô sáng màu)
     renderTimer: null,
+    foreign: undefined, // khối ngoại toàn thị trường: undefined = đang tải, { rows, at } hoặc { error, at }
+    foreignLoading: false,
+    fTip: null,     // cột khối ngoại đang chọn (rê chuột / chạm / phím mũi tên) — giữ khi vẽ lại
+    fRows: null,    // các phiên đang vẽ trên biểu đồ khối ngoại
   };
   const symView = new VST.SymbolOverview({
     source: source,
-    foreign: new VST.ForeignSource(),
+    foreign: foreignSrc,
     trades: new VST.TradeHistorySource(),
     fund: fund,
     news: new VST.NewsSource(),
@@ -110,6 +117,23 @@ VST.auth.guard().then(function (ctx) {
     openSymbol(a.dataset.open);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
+  // Khối ngoại: rê chuột (máy tính) hoặc chạm (điện thoại) vào cột → hiện ngày, mua, bán, ròng của phiên đó.
+  const fBox = $('ov-foreign');
+  fBox.addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse') pickForeign(e); });
+  fBox.addEventListener('pointerdown', pickForeign);
+  fBox.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') { state.fTip = null; showForeignTip(); } });
+  document.addEventListener('pointerdown', function (e) {
+    if (state.fTip != null && !fBox.contains(e.target)) { state.fTip = null; showForeignTip(); }
+  });
+  fBox.addEventListener('keydown', function (e) {
+    const n = state.fRows ? state.fRows.length : 0;
+    if (!n || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+    e.preventDefault();
+    const i = state.fTip == null ? n - 1 : state.fTip + (e.key === 'ArrowLeft' ? -1 : 1);
+    state.fTip = Math.max(0, Math.min(n - 1, i));
+    showForeignTip();
+  });
+
   document.querySelector('.ov-radar-tile').addEventListener('click', function (e) {
     const b = e.target.closest('[data-symbol]');
     if (!b) return;
@@ -120,6 +144,7 @@ VST.auth.guard().then(function (ctx) {
   renderSkeletons();
   renderShortcuts();
   loadNews();
+  loadForeign();
   const urlSymbol = (new URLSearchParams(location.search).get('symbol') || '').trim().toUpperCase();
   openSymbol(SYMBOL_RE.test(urlSymbol) ? urlSymbol : null);
   load();
@@ -132,6 +157,7 @@ VST.auth.guard().then(function (ctx) {
     else if (state.board && (!state.board.sameDay || state.board.error) && Date.now() - state.board.at >= ocfg.board.refreshMs) loadBoard();
     symView.tick(live, ocfg.refreshMs);
     if (Date.now() - state.newsAt >= ocfg.news.refreshMs) loadNews(true);
+    loadForeign(); // tự bỏ qua nếu chưa tới FOREIGN_REFRESH_MS
   }, 15000);
   setInterval(function () { if (!document.hidden && state.news) renderNews(); }, 60000); // "x phút trước"
   setInterval(function () { if (!document.hidden) renderRadarState(); }, 5000);
@@ -195,7 +221,7 @@ VST.auth.guard().then(function (ctx) {
       '<div class="panel ov-ix" data-s="' + esc(ix.symbol) + '"><span class="ov-ix-name">' + esc(ix.name) + '</span>' +
       '<div class="skeleton ov-sk-line"></div><div class="skeleton ov-sk-spark"></div></div>').join('');
     const sk = '<li class="ov-sk"><div class="skeleton ov-sk-line"></div></li>';
-    ['ov-watch', 'ov-news', 'ov-radar-feed'].forEach((id) => { $(id).innerHTML = sk + sk + sk; });
+    ['ov-news', 'ov-radar-feed'].forEach((id) => { $(id).innerHTML = sk + sk + sk; });
   }
 
   // Lối tắt: các trang trong VST.auth.PAGES (trừ Tổng quan; trang quản trị chỉ cho admin).
@@ -235,6 +261,7 @@ VST.auth.guard().then(function (ctx) {
       render();
       watchRealtime();
       loadBoard();
+      renderForeign(); // đã có nến VN-Index: đánh dấu phiên thiếu số liệu, phiên đang diễn ra
     } catch (err) {
       showNotice(messageOf(err));
       setStatus('error', 'Lỗi tải dữ liệu');
@@ -295,7 +322,7 @@ VST.auth.guard().then(function (ctx) {
   function onQuote(q) {
     if (!(q.price > 0)) return;
     if (q.symbol === state.symbol) symView.onQuote(q);
-    state.live[q.symbol] = { price: q.price, change: q.change, totalVol: q.totalVol };
+    state.live[q.symbol] = { price: q.price, change: q.change, totalVol: q.totalVol, foreign: q.foreign || null };
     if (state.radarSyms.indexOf(q.symbol) >= 0) {
       const now = Date.now();
       const sess = ov.session(now);
@@ -408,14 +435,7 @@ VST.auth.guard().then(function (ctx) {
     renderBreadth();
     renderImpact();
     renderRadar();
-    if (!state.lastLoad && !Object.keys(state.live).length) return;
-    $('ov-watch').innerHTML = watchlist.length
-      ? watchlist.map(function (s) {
-        const bars = state.bars[s];
-        const sp = bars ? ov.spark(bars.slice(-ocfg.sparkDays).map((b) => b.close), 64, 22) : null;
-        return rowHtml({ symbol: s, q: quoteOf(s) }, sparkSvg(sp, 64, 22));
-      }).join('')
-      : '<li class="ov-empty dim">Chưa có mã. Thêm mã ở trang Bảng giá (Danh mục của tôi).</li>';
+    renderForeign();
   }
 
   // Dòng giá cả sàn (tham chiếu, giá hiện tại, trần/sàn, GTGD) của phiên đang xem.
@@ -573,6 +593,133 @@ VST.auth.guard().then(function (ctx) {
       const h = lit[c.dataset.symbol];
       c.className = 'rdr-cell' + (h ? ' hit k-' + h.kind + (now - h.at < rcfg.freshMs ? ' fresh' : '') : '');
     });
+  }
+
+  // ---------- Khối ngoại toàn thị trường ----------
+
+  async function loadForeign() {
+    if (state.foreignLoading || (state.foreign && Date.now() - state.foreign.at < FOREIGN_REFRESH_MS)) return;
+    state.foreignLoading = true;
+    try {
+      const r = await foreignSrc.getMarket(FOREIGN_SESSIONS);
+      state.foreign = { rows: r.rows, at: Date.now() };
+    } catch (err) {
+      // Đã có số liệu thì giữ; chưa có thì báo lỗi.
+      if (!(state.foreign && state.foreign.rows)) state.foreign = { error: messageOf(err), at: Date.now() };
+    } finally {
+      state.foreignLoading = false;
+    }
+    renderForeign();
+  }
+
+  // Phiên đang diễn ra: cộng khối ngoại cộng dồn trong ngày (tin SSI trường 48–51) của các mã đang nhận giá realtime.
+  function liveForeign() {
+    const o = { buyVol: 0, sellVol: 0, buyVal: 0, sellVal: 0, symbols: 0 };
+    Object.keys(state.live).forEach(function (s) {
+      const f = state.live[s].foreign;
+      if (!f || !(f.buyVal > 0 || f.sellVal > 0)) return;
+      o.buyVol += f.buyVol || 0; o.sellVol += f.sellVol || 0; o.buyVal += f.buyVal || 0; o.sellVal += f.sellVal || 0; o.symbols++;
+    });
+    return o.symbols ? o : null;
+  }
+
+  function renderForeign() {
+    const el = $('ov-foreign');
+    const f = state.foreign;
+    if (f === undefined) return; // khung chờ
+    const ix = state.bars[cfg.backtest.indexSymbol] || state.bars.VNINDEX;
+    const hist = (f && f.rows) || [];
+    const lastKey = hist.length ? ov.dateKey(hist[hist.length - 1].time) : null;
+    const ixDay = ix && ix.length ? ov.dateKey(ix[ix.length - 1].time) : null;
+    // Kho đã có phiên của nến VN-Index cuối → dùng số cả 3 sàn của kho, không thay bằng số tạm tính.
+    const live = ixDay && ixDay !== lastKey ? liveForeign() : null;
+    const rows = ov.foreignDays(hist, ix, live, FOREIGN_SESSIONS);
+    const s = ov.foreign(rows);
+    state.fRows = rows;
+    if (!s) {
+      el.innerHTML = '<p class="dim">' + esc((f && f.error) || 'Chưa có dữ liệu khối ngoại.') + '</p>';
+      return;
+    }
+    const max = Math.max.apply(null, rows.map((r) => Math.abs(r.net || 0)).concat([1]));
+    const w = 100 / rows.length;
+    const bars = rows.map(function (r, i) {
+      const x = (i * w + w * 0.15).toFixed(2), bw = (w * 0.7).toFixed(2);
+      if (r.missing) return '<rect class="na" data-i="' + i + '" x="' + x + '" width="' + bw + '" y="46" height="8"/>';
+      const h = Math.abs(r.net) / max * 50;
+      return '<rect class="' + (r.net >= 0 ? 'up' : 'down') + (r.live ? ' live' : '') + '" data-i="' + i + '" x="' + x + '" width="' + bw +
+        '" y="' + (r.net >= 0 ? 50 - h : 50).toFixed(2) + '" height="' + Math.max(h, 0.5).toFixed(2) + '"/>';
+    }).join('');
+    const n = rows.filter((r) => !r.missing).length;
+    const streak = s.streak > 1 ? 'Mua ròng ' + s.streak + ' phiên liên tiếp' : s.streak < -1 ? 'Bán ròng ' + (-s.streak) + ' phiên liên tiếp' : '';
+    const missing = rows.filter((r) => r.missing).map((r) => fDate(r.time));
+    el.innerHTML = '<dl class="ov-kv">' +
+      '<div><dt>' + (s.last.live ? 'Phiên ' + fDate(s.last.time) + ' <small>(tạm tính)</small>' : 'Phiên ' + fDate(s.last.time)) +
+        '</dt><dd class="' + dirClass(s.last.net) + '">' + signedMoney(s.last.net) + '</dd></div>' +
+      '<div><dt>5 phiên</dt><dd class="' + dirClass(s.sum5) + '">' + signedMoney(s.sum5) + '</dd></div>' +
+      '<div><dt>' + Math.min(20, s.sessions) + ' phiên</dt><dd class="' + dirClass(s.sum20) + '">' + signedMoney(s.sum20) + '</dd></div></dl>' +
+      '<div class="ov-fchart">' +
+        '<svg class="ov-fbars" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' +
+          '<line x1="0" x2="100" y1="50" y2="50" vector-effect="non-scaling-stroke"/>' + bars + '</svg>' +
+        '<div class="ov-ftip" role="status" hidden></div></div>' +
+      '<p class="ov-s-sub dim">' + (streak ? esc(streak) + ' · ' : '') + 'Giá trị mua − bán ròng ' + n + ' phiên gần nhất' +
+        (s.last.live ? ', phiên ' + fDate(s.last.time) + ' tạm tính từ giá realtime ' + num(live.symbols, 0) + ' mã' : '') +
+        (missing.length ? ' · thiếu dữ liệu ' + missing.join(', ') : '') + '</p>';
+    if (state.fTip != null && state.fTip >= rows.length) state.fTip = null;
+    showForeignTip();
+  }
+
+  // Cột dưới con trỏ / ngón tay: chia đều chiều ngang biểu đồ theo số phiên (cột mảnh vẫn chọn dễ trên điện thoại).
+  function pickForeign(e) {
+    const svg = $('ov-foreign').querySelector('.ov-fbars');
+    const rows = state.fRows;
+    if (!svg || !rows || !rows.length) return;
+    const box = svg.getBoundingClientRect();
+    if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom) {
+      if (e.type === 'pointerdown') { state.fTip = null; showForeignTip(); }
+      return;
+    }
+    const i = Math.max(0, Math.min(rows.length - 1, Math.floor((e.clientX - box.left) / box.width * rows.length)));
+    if (i === state.fTip) return;
+    state.fTip = i;
+    showForeignTip();
+  }
+
+  function showForeignTip() {
+    const el = $('ov-foreign');
+    const tip = el.querySelector('.ov-ftip');
+    if (!tip) return;
+    Array.prototype.forEach.call(el.querySelectorAll('.ov-fbars rect.on'), (r) => r.classList.remove('on'));
+    const rows = state.fRows || [];
+    const i = state.fTip;
+    if (i == null || !rows[i]) { tip.hidden = true; return; }
+    const r = rows[i];
+    const rect = el.querySelector('.ov-fbars rect[data-i="' + i + '"]');
+    if (rect) rect.classList.add('on');
+    tip.innerHTML = '<b>Phiên ' + fDate(r.time, true) + (r.live ? ' <small>(tạm tính)</small>' : '') + '</b>' +
+      (r.missing ? '<span class="dim">Thiếu dữ liệu</span>'
+        : '<span>Mua <b class="up">' + money(r.buyVal) + '</b></span><span>Bán <b class="down">' + money(r.sellVal) + '</b></span>' +
+          '<span>Ròng <b class="' + dirClass(r.net) + '">' + signedMoney(r.net) + '</b></span>');
+    tip.hidden = false;
+    // Đặt hộp ngay trên cột, không tràn khỏi khung.
+    const chart = tip.parentNode;
+    const cw = chart.clientWidth, tw = tip.offsetWidth;
+    const cx = (i + 0.5) / rows.length * cw;
+    tip.style.left = Math.max(0, Math.min(cw - tw, cx - tw / 2)) + 'px';
+  }
+
+  function money(v) {
+    if (v == null || !isFinite(v)) return '–';
+    const a = Math.abs(v);
+    if (a >= 1e12) return num(v / 1e12, 2) + ' nghìn tỷ';
+    if (a >= 1e9) return num(v / 1e9, a >= 1e11 ? 0 : 1) + ' tỷ';
+    if (a >= 1e6) return num(v / 1e6, 0) + ' triệu';
+    return num(v, 0) + ' đ';
+  }
+  function signedMoney(v) { return (v > 0 ? '+' : '') + money(v); }
+  function fDate(t, year) {
+    const d = new Date((t + 7 * 3600) * 1000);
+    const p = (x) => String(x).padStart(2, '0');
+    return p(d.getUTCDate()) + '/' + p(d.getUTCMonth() + 1) + (year ? '/' + d.getUTCFullYear() : '');
   }
 
   function listHtml(rows, empty) {

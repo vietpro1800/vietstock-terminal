@@ -2980,6 +2980,19 @@ kbd {
 .ov-fbars rect.down { fill: var(--down); }
 .ov-fbars rect.na { fill: none; stroke: var(--text-dim); stroke-dasharray: 2 2; vector-effect: non-scaling-stroke; }
 .ov-fbars rect.live { opacity: .75; }
+/* Khối ngoại toàn thị trường (thẻ Tổng quan thị trường): chọn cột bằng rê chuột / chạm, hộp giá trị nổi trên cột. */
+#ov-foreign { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
+.ov-fchart { position: relative; display: flex; flex: 1 1 120px; flex-direction: column; min-height: 110px; margin-top: 10px;
+  cursor: crosshair; touch-action: pan-y; }
+#ov-foreign { border-radius: var(--radius-sm); outline: none; }
+#ov-foreign:focus-visible { box-shadow: var(--ring); }
+.ov-fchart .ov-fbars { margin-top: 0; }
+.ov-fbars rect.on { stroke: var(--text); stroke-width: 1.5; vector-effect: non-scaling-stroke; opacity: 1; }
+.ov-ftip { position: absolute; bottom: calc(100% + 4px); z-index: 2; display: flex; flex-direction: column; gap: 2px; padding: 6px 8px;
+  background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--pop-shadow);
+  font-size: 12px; line-height: 1.35; white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; }
+.ov-ftip[hidden] { display: none; }
+.ov-ftip span { display: flex; justify-content: space-between; gap: 12px; }
 .ov-tape { max-height: 260px; overflow-y: auto; overscroll-behavior: contain; }
 .ov-tape thead th { position: sticky; top: 0; background: var(--bg-panel); text-align: left; }
 .ov-tape thead th.num { text-align: right; }
