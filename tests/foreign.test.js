@@ -46,18 +46,20 @@
     ok(!r.rows[0].unitUnknown, 'đơn vị đồng');
   });
 
-  await test('GitHub lỗi → dùng VNDirect (đánh dấu chưa rõ đơn vị)', async function () {
+  await test('VNDirect là nguồn chính: đúng ngày phiên, đơn vị đồng, bỏ dòng toàn 0 và phiên chưa đóng cửa', async function () {
     routes = {};
     routes[GH] = 500;
     routes[VND] = { data: [
-      { code: 'VIX', tradingDate: '2026-11-05', buyVol: 2000, sellVol: 1000, buyVal: 26, sellVal: 13 },
-      { code: 'VIX', tradingDate: '2026-11-06', netVol: -500, netVal: -6.5, buyVol: 100, buyVal: 1.3 },
+      { code: 'VIX', tradingDate: '2026-11-06', buyVol: 0, sellVol: 0, buyVal: 0, sellVal: 0, netVol: 0, netVal: 0 },
+      { code: 'VIX', tradingDate: '2026-11-05', buyVol: 2000, sellVol: 1000, buyVal: 26e6, sellVal: 13e6, netVal: 13e6 },
+      { code: 'VIX', tradingDate: '2026-11-04', buyVol: 100, sellVol: 0, buyVal: 1.3e6, sellVal: 0 },
     ] };
-    const r = await new VST.ForeignSource().getHistory('VIX', 10);
+    // 06/11 14:00 giờ VN: phiên 06/11 chưa xong nhưng dòng đó toàn 0 → bỏ; còn 04/11, 05/11.
+    const r = await new VST.ForeignSource().getHistory('VIX', 10, Date.UTC(2026, 10, 6, 7, 0));
     eq(r.source, 'VNDirect');
     eq(r.rows.length, 2);
-    ok(r.rows[0].unitUnknown, 'cờ chưa rõ đơn vị');
-    eq(r.rows[0].net, 13);
+    ok(!r.rows[0].unitUnknown, 'đơn vị đã biết');
+    eq(r.rows[1].net, 13e6); eq(r.rows[1].netVol, 1000);
   });
 
   await test('Cả hai nguồn lỗi → DataError (báo cáo sẽ ghi "chưa có dữ liệu")', async function () {
@@ -118,85 +120,88 @@
     eq(Object.keys(d).sort().join(), '2026-11-24,2026-11-25');
   });
 
-  await test('scale: VNDirect theo triệu đồng → hệ số 1e6; theo đồng → 1', function () {
-    eq(VST.ForeignSource.scale([[26e6, 26], [13e6, 13.2]]), 1e6);
-    eq(VST.ForeignSource.scale([[500, 500], [1000, 1000]]), 1);
-    eq(VST.ForeignSource.scale([]), null);
-  });
-
-  // Kho thiếu 07/12 (thứ Hai), 24/11 = 25/11 (trùng); VNDirect có đủ, giá trị theo triệu đồng.
-  function storeDec() {
-    const dupRows = [['HPG', 'HOSE', 100, 50, 2e6, 1e6]];
+  // Như dữ liệu thật 11/2026: kho ghi số một phiên dưới ngày phiên sau; 24/11 nghỉ lễ nhưng kho có "24/11" (= số 23/11)
+  // và "25/11" chép trùng; VNDirect có 23/11 toàn 0.
+  function storeNov() {
+    const d23 = [['HPG', 'HOSE', 1064400, 2865639, 21655218000, 58301425455], ['SHS', 'HNX', 10, 0, 1e5, 0]];
     return {
-      idx: { months: ['2026-11', '2026-12'] },
+      idx: { months: ['2026-11'] },
       nov: { days: [
-        { date: '2026-11-24', rows: dupRows }, { date: '2026-11-25', rows: JSON.parse(JSON.stringify(dupRows)) },
-        { date: '2026-11-26', rows: [['HPG', 'HOSE', 300, 100, 6e6, 2e6]] },
-      ] },
-      dec: { days: [
-        { date: '2026-12-03', rows: [['HPG', 'HOSE', 400, 200, 8e6, 4e6], ['SHS', 'HNX', 10, 0, 1e5, 0]] },
-        { date: '2026-12-04', rows: [['HPG', 'HOSE', 500, 100, 10e6, 2e6]] },
-        { date: '2026-12-08', rows: [['HPG', 'HOSE', 600, 300, 12e6, 6e6]] },
+        { date: '2026-11-23', rows: [['HPG', 'HOSE', 3143771, 2793113, 63975708400, 56776319400]] }, // = phiên 20/11
+        { date: '2026-11-24', rows: d23 }, { date: '2026-11-25', rows: JSON.parse(JSON.stringify(d23)) },
+        { date: '2026-11-26', rows: [['HPG', 'HOSE', 616641, 2241514, 12583580000, 45554840000]] }, // = phiên 25/11
       ] },
     };
   }
-  function vndHpg() {
+  function vndNov() {
     return { data: [
-      { code: 'HPG', tradingDate: '2026-12-08', buyVol: 600, sellVol: 300, buyVal: 12, sellVal: 6 },
-      { code: 'HPG', tradingDate: '2026-12-07', buyVol: 700, sellVol: 100, buyVal: 14, sellVal: 2 },
-      { code: 'HPG', tradingDate: '2026-12-04', buyVol: 500, sellVol: 100, buyVal: 10, sellVal: 2 },
-      { code: 'HPG', tradingDate: '2026-12-03', buyVol: 400, sellVol: 200, buyVal: 8, sellVal: 4 },
-      { code: 'HPG', tradingDate: '2026-11-26', buyVol: 300, sellVol: 100, buyVal: 6, sellVal: 2 },
-      { code: 'HPG', tradingDate: '2026-11-25', buyVol: 250, sellVol: 50, buyVal: 5, sellVal: 1 },
-      { code: 'HPG', tradingDate: '2026-11-24', buyVol: 100, sellVol: 50, buyVal: 2, sellVal: 1 },
+      { code: 'HPG', tradingDate: '2026-11-26', buyVol: 1299455, sellVol: 3560316, buyVal: 25817970000, sellVal: 70546300000 },
+      { code: 'HPG', tradingDate: '2026-11-25', buyVol: 616641, sellVol: 2241514, buyVal: 12583580000, sellVal: 45554840000 },
+      { code: 'HPG', tradingDate: '2026-11-23', buyVol: 0, sellVol: 0, buyVal: 0, sellVal: 0, netVol: 0, netVal: 0 },
+      { code: 'HPG', tradingDate: '2026-11-20', buyVol: 3143771, sellVol: 2793113, buyVal: 63975708400, sellVal: 56776319400 },
     ] };
   }
   const key = (r) => new Date((r.time + 7 * 3600) * 1000).toISOString().slice(0, 10);
 
-  await test('getHistory: bù ngày kho thiếu + ngày trùng từ VNDirect, quy đổi triệu đồng → đồng', async function () {
-    const st = storeDec();
+  await test('getHistory: phiên VNDirect toàn 0 (23/11) lấy số kho đã dời đúng phiên', async function () {
+    const st = storeNov();
     routes = {};
-    routes[GH + '/index.json'] = st.idx; routes[GH + '/2026/11.json'] = st.nov; routes[GH + '/2026/12.json'] = st.dec;
-    routes[VND + '?q=code:HPG'] = vndHpg();
-    const r = await new VST.ForeignSource().getHistory('HPG', 20);
-    eq(r.source, 'vnstock-js (GitHub) + VNDirect');
-    eq(r.rows.map(key).join(), '2026-11-24,2026-11-25,2026-11-26,2026-12-03,2026-12-04,2026-12-07,2026-12-08');
-    const d7 = r.rows[5];
-    eq(d7.src, 'vnd'); eq(d7.buyVal, 14e6); eq(d7.net, 12e6); eq(d7.netVol, 600);
-    eq(r.rows[1].buyVal, 5e6, '25/11 lấy theo VNDirect');
-    ok(!r.rows[2].src, 'ngày kho có thì giữ số kho');
-    ok(r.rows.every((x) => x.date === undefined), 'không lộ trường nội bộ');
+    routes[GH + '/index.json'] = st.idx; routes[GH + '/2026/11.json'] = st.nov;
+    routes[VND + '?q=code:HPG'] = vndNov();
+    const r = await new VST.ForeignSource().getHistory('HPG', 20, Date.UTC(2026, 11, 12, 3, 0));
+    eq(r.source, 'VNDirect');
+    eq(r.rows.map(key).join(), '2026-11-20,2026-11-23,2026-11-25,2026-11-26');
+    eq(r.rows[1].src, 'store'); eq(r.rows[1].buyVol, 1064400); eq(r.rows[1].sellVal, 58301425455);
+    ok(!r.rows[0].src && !r.rows[2].src, 'ngày VNDirect có thì giữ VNDirect');
   });
 
-  await test('getHistory: VNDirect lỗi → giữ số kho (ngày trùng bỏ, để trang báo thiếu)', async function () {
-    const st = storeDec();
+  await test('getHistory: VNDirect lỗi → dùng kho (bỏ cặp ngày trùng)', async function () {
+    const st = storeNov();
     routes = {};
-    routes[GH + '/index.json'] = st.idx; routes[GH + '/2026/11.json'] = st.nov; routes[GH + '/2026/12.json'] = st.dec;
+    routes[GH + '/index.json'] = st.idx; routes[GH + '/2026/11.json'] = st.nov;
     routes[VND] = 500;
     const r = await new VST.ForeignSource().getHistory('HPG', 20);
     eq(r.source, 'vnstock-js (GitHub)');
-    eq(r.rows.map(key).join(), '2026-11-26,2026-12-03,2026-12-04,2026-12-08');
+    eq(r.rows.map(key).join(), '2026-11-23,2026-11-26');
   });
 
-  await test('getMarket: bù ngày theo danh sách phiên, cộng cả thị trường, dò đơn vị qua mã HPG', async function () {
-    const st = storeDec();
+  await test('getMarket: VNDirect theo ngày (nhiều trang), cộng mọi mã; 23/11 toàn 0 lấy kho; 24/11 nghỉ bỏ qua', async function () {
+    const st = storeNov();
     routes = {};
-    routes[GH + '/index.json'] = st.idx; routes[GH + '/2026/11.json'] = st.nov; routes[GH + '/2026/12.json'] = st.dec;
-    routes[VND + '?q=code:HPG'] = vndHpg();
-    routes[VND + '?q=tradingDate:2026-12-07'] = { data: [
-      { code: 'HPG', tradingDate: '2026-12-07', buyVol: 700, sellVol: 100, buyVal: 14, sellVal: 2 },
-      { code: 'SHS', tradingDate: '2026-12-07', buyVol: 10, sellVol: 20, buyVal: 0.1, sellVal: 0.2 },
-    ] };
-    routes[VND + '?q=tradingDate:2026-11-25'] = { data: [{ code: 'HPG', tradingDate: '2026-11-25', buyVol: 250, sellVol: 50, buyVal: 5, sellVal: 1 }] };
+    routes[GH + '/index.json'] = st.idx; routes[GH + '/2026/11.json'] = st.nov;
+    routes[VND + '?q=code:HPG'] = vndNov();
+    routes[VND + '?q=tradingDate:2026-11-25&size=2000&page=1'] = { totalPages: 2, data: [
+      { code: 'HPG', tradingDate: '2026-11-25', buyVol: 600, sellVol: 200, buyVal: 12e6, sellVal: 4e6 },
+      { code: 'AAA', tradingDate: '2026-11-25', buyVol: 0, sellVol: 0, buyVal: 0, sellVal: 0 } ] };
+    routes[VND + '?q=tradingDate:2026-11-25&size=2000&page=2'] = { totalPages: 2, data: [
+      { code: 'SHS', tradingDate: '2026-11-25', buyVol: 10, sellVol: 20, buyVal: 1e5, sellVal: 2e5 } ] };
+    routes[VND + '?q=tradingDate:2026-11-26'] = { totalPages: 1, data: [
+      { code: 'HPG', tradingDate: '2026-11-26', buyVol: 1, sellVol: 2, buyVal: 3e6, sellVal: 1e6 } ] };
+    routes[VND + '?q=tradingDate:2026-11-23'] = { totalPages: 1, data: [
+      { code: 'HPG', tradingDate: '2026-11-23', buyVol: 0, sellVol: 0, buyVal: 0, sellVal: 0 } ] };
     routes[VND + '?q=tradingDate:'] = { data: [] };
-    const days = ['2026-11-24', '2026-11-25', '2026-11-26', '2026-12-03', '2026-12-04', '2026-12-07', '2026-12-08'];
-    const r = await new VST.ForeignSource().getMarket(20, days);
-    eq(r.source, 'vnstock-js (GitHub) + VNDirect');
-    // 24/11 VNDirect trả rỗng → bỏ; 25/11 (ngày trùng) và 07/12 (kho thiếu) bù từ VNDirect.
-    eq(r.rows.map(key).join(), '2026-11-25,2026-11-26,2026-12-03,2026-12-04,2026-12-07,2026-12-08');
-    eq(r.rows[0].buyVal, 5e6);
-    const d7 = r.rows[4];
-    eq(d7.src, 'vnd'); eq(d7.buyVal, 14e6 + 1e5); eq(d7.sellVal, 2e6 + 2e5); eq(d7.symbols, 2);
+    const days = ['2026-11-20', '2026-11-23', '2026-11-25', '2026-11-26'];
+    const r = await new VST.ForeignSource({ storeKey: null }).getMarket(20, days, Date.UTC(2026, 11, 12, 3, 0));
+    eq(r.source, 'VNDirect');
+    // 20/11 VNDirect theo ngày trả rỗng → cũng lấy kho (ngày kho "23/11" khớp KL HPG phiên 20/11).
+    eq(r.rows.map(key).join(), '2026-11-20,2026-11-23,2026-11-25,2026-11-26');
+    eq(r.rows[0].src, 'store'); eq(r.rows[0].buyVal, 63975708400);
+    eq(r.rows[1].src, 'store'); eq(r.rows[1].buyVal, 21655218000 + 1e5);
+    eq(r.rows[2].buyVal, 12e6 + 1e5); eq(r.rows[2].sellVal, 4e6 + 2e5); eq(r.rows[2].symbols, 2); ok(!r.rows[2].src);
+  });
+
+  await test('getMarket: tổng ngày đã xong lưu localStorage, lần sau không gọi lại', async function () {
+    const mem = {};
+    globalThis.localStorage = { getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); } };
+    routes = {};
+    routes[VND + '?q=tradingDate:2026-11-25'] = { totalPages: 1, data: [{ code: 'HPG', tradingDate: '2026-11-25', buyVol: 1, sellVol: 0, buyVal: 5e6, sellVal: 0 }] };
+    const now = Date.UTC(2026, 11, 12, 3, 0);
+    await new VST.ForeignSource().getMarket(20, ['2026-11-25'], now);
+    ok(/2026-11-25/.test(mem['vst.foreign.market.v1'] || ''), 'đã lưu');
+    routes = {};
+    const r = await new VST.ForeignSource().getMarket(20, ['2026-11-25'], now);
+    eq(r.rows.length, 1); eq(r.rows[0].buyVal, 5e6);
+    delete globalThis.localStorage;
   });
 
   await test('vnToday: trước 15:30 giờ VN chưa hết phiên', function () {
