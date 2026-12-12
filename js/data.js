@@ -544,19 +544,29 @@ window.VST = window.VST || {};
     return out;
   }
 
-  // Giao dịch khối ngoại theo ngày của một mã.
-  //   Nguồn chính: kho dữ liệu mở của vnstock-js trên GitHub (cho phép CORS) — index.json liệt kê tháng có dữ liệu,
-  //   mỗi tháng một file YYYY/MM.json: { days: [{ date: 'YYYY-MM-DD', rows: [[mã, sàn, KL mua, KL bán, GT mua, GT bán], …] }] },
-  //   giá trị theo đồng.
-  //   Dự phòng: API finfo của VNDirect (chưa chắc cho gọi từ trình duyệt; đơn vị giá trị có thể khác → unitUnknown,
-  //   trang báo cáo tự quy đổi theo giá đóng cửa).
-  // getHistory(symbol, sessions) → { source, rows: [{ time, buyVol, sellVol, buyVal, sellVal, netVol, net, unitUnknown? }] }
-  //   (cũ → mới, tối đa `sessions` phiên). Cả hai nguồn đều lỗi → DataError.
+  // Giao dịch khối ngoại theo ngày (một mã, hoặc cả thị trường).
+  //   Nguồn chính: API finfo VNDirect /v4/foreigns (trình duyệt gọi được như stock_prices, ratios): bản ghi
+  //   { code, floor, type, tradingDate, buyVol, sellVol, buyVal, sellVal, netVol, netVal, totalRoom, currentRoom }, giá trị theo đồng.
+  //   Dự phòng: kho dữ liệu mở vnstock-js trên GitHub (index.json + YYYY/MM.json: { days: [{ date, rows: [[mã, sàn, KL mua, KL bán,
+  //   GT mua, GT bán], …] }] }). Kho ghi số phiên D dưới ngày của phiên sau (so với VNDirect 11–12/2026), bỏ sót phiên và có lúc
+  //   chép trùng → chỉ dùng khi VNDirect lỗi, hoặc để lấp phiên VNDirect toàn 0 sau khi dời đúng ngày (fillFromStore).
+  // getHistory(symbol, sessions) → { source, rows: [{ time, buyVol, sellVol, buyVal, sellVal, netVol, net, src? }] }
+  //   (cũ → mới, tối đa `sessions` phiên). Mọi nguồn lỗi → DataError.
   class ForeignSource {
     constructor(opts) {
       opts = opts || {};
       this.base = (opts.baseUrl || 'https://raw.githubusercontent.com/ttqteo/vnstock-js/master/data/foreign').replace(/\/$/, '');
-      this.vndUrl = opts.vndUrl || 'https://api-finfo.vndirect.com.vn/v4/foreigns';
+      // API finfo VNDirect (2 tên miền như FundamentalSource / MarketSnapshotSource, thử lần lượt).
+      const vnd = opts.vndUrls || (opts.vndUrl ? [opts.vndUrl] : ['https://api-finfo.vndirect.com.vn/v4/foreigns']);
+      this.vndUrls = vnd.slice();
+      if (this.vndUrls.length === 1 && /api-finfo\.vndirect/.test(this.vndUrls[0])) this.vndUrls.push(this.vndUrls[0].replace('api-finfo.vndirect', 'finfo-api.vndirect'));
+      this.vndUrl = this.vndUrls[0];
+      this.calibSymbol = opts.calibSymbol || 'HPG'; // mã dùng để ghép ngày kho vnstock-js với VNDirect
+      this.pageSize = opts.pageSize || 2000;   // số dòng một trang khi lấy cả thị trường theo ngày
+      this.maxPages = opts.maxPages || 5;
+      this.parallel = opts.parallel || 4;      // số ngày gọi cùng lúc
+      this.storeKey = opts.storeKey === undefined ? 'vst.foreign.market.v1' : opts.storeKey; // tổng theo ngày đã xong (localStorage)
+      this.storeDays = opts.storeDays || 60;
       this.ttlMs = opts.ttlMs || 3600000;
       this.cache = {}; // url → { at, data }
     }
@@ -569,69 +579,258 @@ window.VST = window.VST || {};
       return data;
     }
 
-    async getHistory(symbol, sessions) {
+    // Gọi VNDirect với chuỗi truy vấn qs, thử lần lượt các tên miền → JSON. Mọi tên miền lỗi → ném lỗi cuối.
+    async _vnd(qs, keep) {
+      let lastErr = null;
+      for (const base of this.vndUrls) {
+        try { return await this._get(base + '?' + qs, keep); } catch (e) { lastErr = e; }
+      }
+      throw lastErr || new Error('network');
+    }
+
+    // Một bản ghi VNDirect { code, floor, type, tradingDate, buyVol, sellVol, buyVal, sellVal, netVol, netVal, … } (giá trị theo
+    // đồng) → { code, date, buyVol, sellVol, buyVal, sellVal, netVol, net, zero } hoặc null.
+    static parseVnd(o) {
+      if (!o) return null;
+      const num = (k) => (o[k] != null && o[k] !== '' && isFinite(+o[k]) ? +o[k] : null);
+      const date = String(o.tradingDate || o.date || '').slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+      let buyVol = num('buyVol'), sellVol = num('sellVol'), buyVal = num('buyVal'), sellVal = num('sellVal');
+      const netVol = num('netVol'), netVal = num('netVal');
+      if (buyVal == null && sellVal == null && netVal == null && buyVol == null && sellVol == null && netVol == null) return null;
+      buyVol = buyVol || 0; sellVol = sellVol || 0; buyVal = buyVal || 0; sellVal = sellVal || 0;
+      const nv = num('buyVol') != null || num('sellVol') != null ? buyVol - sellVol : (netVol || 0);
+      const n = num('buyVal') != null || num('sellVal') != null ? buyVal - sellVal : (netVal || 0);
+      return { code: String(o.code || '').toUpperCase(), date: date, buyVol: buyVol, sellVol: sellVol, buyVal: buyVal, sellVal: sellVal,
+        netVol: nv, net: n, zero: !buyVol && !sellVol && !buyVal && !sellVal && !nv && !n };
+    }
+
+    // Ngày giao dịch hiện tại theo giờ VN và đã hết phiên chưa (15:00 đóng cửa, chờ thêm để VNDirect chốt số).
+    static vnToday(now) {
+      const t = new Date((now != null ? now : Date.now()) + 7 * 3600000);
+      return { date: t.toISOString().slice(0, 10), closed: t.getUTCHours() * 60 + t.getUTCMinutes() >= 15 * 60 + 30 };
+    }
+
+    // Lịch sử khối ngoại một mã: VNDirect trước (ngày đúng phiên), lỗi / không có thì kho vnstock-js.
+    async getHistory(symbol, sessions, now) {
       sessions = sessions || 10;
       symbol = String(symbol || '').trim().toUpperCase();
       try {
+        const rows = await this._fromVndirect(symbol, sessions, now);
+        if (rows.length) return { source: 'VNDirect', rows: rows };
+      } catch (e) { /* thử kho */ }
+      try {
         const rows = await this._fromGithub(symbol, sessions);
         if (rows.length) return { source: 'vnstock-js (GitHub)', rows: rows };
-      } catch (e) { /* thử nguồn dự phòng */ }
-      try {
-        const rows = await this._fromVndirect(symbol, sessions);
-        if (rows.length) return { source: 'VNDirect', rows: rows };
       } catch (e) { /* hết nguồn */ }
       throw new DataError('Không lấy được dữ liệu khối ngoại của mã ' + symbol + '.', symbol);
     }
 
-    async _fromGithub(symbol, sessions) {
-      const index = await this._get(this.base + '/index.json');
-      const months = ((index && index.months) || []).slice().sort();
-      const out = [];
-      // Đọc lùi từng tháng (tối đa 3) cho đến khi đủ số phiên.
-      for (let k = months.length - 1; k >= 0 && k >= months.length - 3 && out.length < sessions; k--) {
-        const m = months[k];
-        const isOld = k < months.length - 1; // tháng đã qua: file không đổi nữa
-        const file = await this._get(this.base + '/' + m.replace('-', '/') + '.json', isOld);
-        const days = ((file && file.days) || []).slice().sort((a, b) => (a.date < b.date ? 1 : -1));
-        for (let i = 0; i < days.length && out.length < sessions; i++) {
-          const r = (days[i].rows || []).find((x) => String(x[0]).toUpperCase() === symbol);
-          // Kho chỉ ghi mã có giao dịch khối ngoại → ngày có file mà không có mã = khối ngoại không mua bán (0).
-          if (!r) {
-            out.push({ time: dayTime(days[i].date), buyVol: 0, sellVol: 0, buyVal: 0, sellVal: 0, netVol: 0, net: 0, none: true });
-            continue;
-          }
-          const buyVol = +r[2] || 0, sellVol = +r[3] || 0, buyVal = +r[4] || 0, sellVal = +r[5] || 0;
-          out.push({ time: dayTime(days[i].date), buyVol: buyVol, sellVol: sellVol, buyVal: buyVal, sellVal: sellVal,
-            netVol: buyVol - sellVol, net: buyVal - sellVal });
+    // VNDirect theo mã (mới nhất trước) → cũ → mới, tối đa `sessions` phiên. Dòng toàn 0 (vd. 23/11/2026 khi cả thị trường
+    // không có số) coi như thiếu; phiên hôm nay chưa đóng cửa bỏ qua để giá realtime SSI lo.
+    async _fromVndirect(symbol, sessions, now) {
+      const recs = await this._vndSymbol(symbol, sessions + 5);
+      const today = ForeignSource.vnToday(now);
+      const done = (d) => d < today.date || (d === today.date && today.closed);
+      const out = {};
+      recs.forEach(function (x) {
+        if (!x.zero && done(x.date) && !out[x.date]) {
+          out[x.date] = { time: dayTime(x.date), buyVol: x.buyVol, sellVol: x.sellVol, buyVal: x.buyVal, sellVal: x.sellVal, netVol: x.netVol, net: x.net };
         }
+      });
+      if (!Object.keys(out).length) return [];
+      // Phiên VNDirect trả toàn 0 (vd. 23/11/2026) → thử lấy số kho vnstock-js đã dời về đúng phiên.
+      const holes = recs.filter((x) => x.zero && done(x.date) && !out[x.date]).map((x) => x.date);
+      if (holes.length) {
+        try {
+          const fill = ForeignSource.fillFromStore(await this._githubRaw(sessions + 10), symbol, recs, holes);
+          Object.keys(fill).forEach(function (d) {
+            const r = (fill[d].rows || []).find((x) => String(x[0]).toUpperCase() === symbol);
+            const buyVol = +r[2] || 0, sellVol = +r[3] || 0, buyVal = +r[4] || 0, sellVal = +r[5] || 0;
+            out[d] = { time: dayTime(d), buyVol: buyVol, sellVol: sellVol, buyVal: buyVal, sellVal: sellVal, netVol: buyVol - sellVol, net: buyVal - sellVal, src: 'store' };
+          });
+        } catch (e) { /* để trống */ }
       }
-      // Mã chưa từng có trong kho (sai mã / không có khối ngoại) → coi như không có dữ liệu.
-      return out.some((r) => !r.none) ? out.reverse() : [];
+      return Object.keys(out).sort().map((d) => out[d]).slice(-sessions);
     }
 
-    // Khối ngoại toàn thị trường (3 sàn HOSE/HNX/UPCoM, khớp lệnh theo kho vnstock-js): cộng mọi mã từng ngày.
+    // VNDirect theo mã → bản ghi đã chuẩn hóa (parseVnd, kể cả dòng toàn 0), đúng mã.
+    async _vndSymbol(symbol, size) {
+      const json = await this._vnd('q=code:' + encodeURIComponent(symbol) + '&sort=tradingDate&size=' + size);
+      return ((json && json.data) || []).map(ForeignSource.parseVnd).filter((x) => x && (!x.code || x.code === symbol));
+    }
+
+    // Kho vnstock-js thường ghi số của một phiên dưới ngày của phiên kế tiếp (vd. số 09/12 nằm ở ngày 10/12). Dùng mã
+    // `symbol` để ghép: ngày kho có KL mua/bán trùng một ngày VNDirect → đúng ngày đó; ngày kho không khớp ngày nào → coi là
+    // phiên giao dịch ngay trước nó (theo các ngày VNDirect có bản ghi). → { 'phiên cần lấp': ngày kho } cho các phiên trong holes.
+    static fillFromStore(days, symbol, recs, holes) {
+      const tdays = Array.from(new Set(recs.map((x) => x.date))).sort();
+      const byVol = {};
+      recs.forEach((x) => { if (!x.zero) byVol[x.buyVol + '|' + x.sellVol] = x.date; });
+      const want = {};
+      holes.forEach((d) => { want[d] = true; });
+      const out = {};
+      (days || []).forEach(function (day) {
+        const r = (day.rows || []).find((x) => String(x[0]).toUpperCase() === symbol);
+        if (!r || !(+r[2] || +r[3])) return;
+        let d = byVol[(+r[2] || 0) + '|' + (+r[3] || 0)];
+        if (!d) {
+          const before = tdays.filter((t) => t < day.date);
+          d = before.length ? before[before.length - 1] : null;
+        }
+        if (d && want[d] && !out[d]) out[d] = day;
+      });
+      return out;
+    }
+
+    // Mọi ngày của kho (tối đa 3 tháng gần nhất), cũ → mới, chưa bỏ ngày trùng.
+    async _githubRaw(maxDays) {
+      const index = await this._get(this.base + '/index.json');
+      const months = ((index && index.months) || []).slice().sort();
+      let days = [];
+      for (let k = months.length - 1; k >= 0 && k >= months.length - 3 && days.length < maxDays; k--) {
+        const isOld = k < months.length - 1; // tháng đã qua: file không đổi nữa
+        const file = await this._get(this.base + '/' + months[k].replace('-', '/') + '.json', isOld);
+        days = ((file && file.days) || []).filter((d) => d && /^\d{4}-\d{2}-\d{2}$/.test(String(d.date || ''))).concat(days);
+      }
+      return days.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+    }
+
+    // Khối ngoại toàn thị trường (HOSE/HNX/UPCoM): VNDirect theo từng ngày, cộng mọi mã.
+    // tradingDays (tùy chọn): ngày giao dịch 'YYYY-MM-DD' (nến VN-Index); không có thì coi thứ Hai–thứ Sáu là ngày giao dịch
+    // (ngày nghỉ VNDirect trả rỗng → bỏ). Tổng của ngày đã xong lưu localStorage để lần sau không phải tải lại.
+    // VNDirect lỗi mọi ngày → dùng kho vnstock-js.
     // → { source, rows: [{ time, buyVol, sellVol, buyVal, sellVal, netVol, net, symbols }] } cũ → mới, tối đa `sessions` phiên.
-    async getMarket(sessions) {
-      let rows;
-      try { rows = await this._marketRows(sessions || 20); } catch (e) { rows = []; }
+    async getMarket(sessions, tradingDays, now) {
+      sessions = sessions || 20;
+      let rows = [];
+      try { rows = await this._marketVnd(sessions, tradingDays, now); } catch (e) { rows = []; }
+      if (rows.length) return { source: 'VNDirect', rows: rows };
+      try { rows = await this._marketRows(sessions); } catch (e) { rows = []; }
       if (!rows.length) throw new DataError('Không lấy được dữ liệu khối ngoại toàn thị trường.');
       return { source: 'vnstock-js (GitHub)', rows: rows };
     }
 
-    async _marketRows(sessions) {
-      const index = await this._get(this.base + '/index.json');
-      const months = ((index && index.months) || []).slice().sort();
-      const out = [];
-      for (let k = months.length - 1; k >= 0 && k >= months.length - 3 && out.length < sessions; k--) {
-        const isOld = k < months.length - 1;
-        const file = await this._get(this.base + '/' + months[k].replace('-', '/') + '.json', isOld);
-        const days = ((file && file.days) || []).slice().sort((a, b) => (a.date < b.date ? 1 : -1));
-        for (let i = 0; i < days.length && out.length < sessions; i++) {
-          const r = ForeignSource.sumDay(days[i]);
-          if (r) out.push(r);
-        }
+    async _marketVnd(sessions, tradingDays, now) {
+      const today = ForeignSource.vnToday(now);
+      const end = today.closed ? today.date : prevDay(today.date);
+      let want = tradingDays && tradingDays.length ? tradingDays.filter((d) => d <= end)
+        : weekdays(addDays(end, -Math.ceil(sessions * 1.6) - 7), end);
+      want = Array.from(new Set(want)).sort().slice(-sessions);
+      const saved = this._loadStore();
+      const out = {};
+      let ok = 0, fail = 0;
+      const todo = want.filter((d) => {
+        if (saved[d]) { out[d] = saved[d]; ok++; return false; }
+        return true;
+      });
+      for (let i = 0; i < todo.length; i += this.parallel) {
+        const part = todo.slice(i, i + this.parallel);
+        const res = await Promise.all(part.map((d) => this._marketDay(d, d < today.date).then((r) => ({ d: d, r: r }), () => ({ d: d, err: true }))));
+        res.forEach(function (x) {
+          if (x.err) { fail++; return; }
+          ok++;
+          if (x.r) out[x.d] = x.r;
+        });
       }
-      return out.reverse();
+      if (!ok && fail) throw new Error('network');
+      // Phiên VNDirect không có số (toàn 0 / rỗng nhưng là ngày giao dịch theo nến VN-Index) → số kho đã dời đúng phiên,
+      // ghép ngày nhờ mã calibSymbol. Không lưu vào localStorage (nguồn khác).
+      const holes = tradingDays && tradingDays.length ? want.filter((d) => !out[d] && !saved[d]) : [];
+      const fromStore = {};
+      if (holes.length && Object.keys(out).length) {
+        try {
+          const recs = await this._vndSymbol(this.calibSymbol, sessions + 10);
+          const fill = ForeignSource.fillFromStore(await this._githubRaw(sessions + 10), this.calibSymbol, recs,
+            holes.filter((d) => recs.some((x) => x.date === d))); // chỉ phiên VNDirect có ghi (toàn 0), bỏ ngày nghỉ
+          Object.keys(fill).forEach(function (d) {
+            const r = ForeignSource.sumDay(fill[d]);
+            if (r) fromStore[d] = { buyVol: r.buyVol, sellVol: r.sellVol, buyVal: r.buyVal, sellVal: r.sellVal, symbols: r.symbols, src: 'store' };
+          });
+        } catch (e) { /* để trống */ }
+      }
+      // Lưu tổng các ngày đã xong (không lưu hôm nay: VNDirect có thể còn chốt lại).
+      const keep = {};
+      Object.keys(Object.assign({}, saved, out)).sort().slice(-this.storeDays).forEach(function (d) {
+        const r = out[d] || saved[d];
+        if (r && d < today.date) keep[d] = r;
+      });
+      this._saveStore(keep);
+      const all = Object.assign({}, fromStore, out);
+      return Object.keys(all).sort().map(function (d) {
+        const r = all[d];
+        const o = { time: dayTime(d), buyVol: r.buyVol, sellVol: r.sellVol, buyVal: r.buyVal, sellVal: r.sellVal,
+          netVol: r.buyVol - r.sellVol, net: r.buyVal - r.sellVal, symbols: r.symbols };
+        if (r.src) o.src = r.src;
+        return o;
+      });
+    }
+
+    // Một ngày, mọi mã (đọc hết các trang) → { buyVol, sellVol, buyVal, sellVal, symbols } hoặc null (ngày nghỉ / toàn 0).
+    async _marketDay(date, keep) {
+      const acc = { buyVol: 0, sellVol: 0, buyVal: 0, sellVal: 0, symbols: 0 };
+      let pages = 1;
+      for (let p = 1; p <= pages && p <= this.maxPages; p++) {
+        const json = await this._vnd('q=tradingDate:' + date + '&size=' + this.pageSize + '&page=' + p, keep);
+        ((json && json.data) || []).forEach(function (o) {
+          const x = ForeignSource.parseVnd(o);
+          if (!x || x.date !== date || x.zero) return;
+          acc.buyVol += x.buyVol; acc.sellVol += x.sellVol; acc.buyVal += x.buyVal; acc.sellVal += x.sellVal; acc.symbols++;
+        });
+        pages = Math.max(1, +(json && json.totalPages) || 1);
+      }
+      return acc.symbols ? acc : null;
+    }
+
+    _loadStore() {
+      try {
+        if (!this.storeKey || typeof localStorage === 'undefined') return {};
+        const o = JSON.parse(localStorage.getItem(this.storeKey) || '{}');
+        return o && typeof o === 'object' ? o : {};
+      } catch (e) { return {}; }
+    }
+
+    _saveStore(o) {
+      try { if (this.storeKey && typeof localStorage !== 'undefined') localStorage.setItem(this.storeKey, JSON.stringify(o)); } catch (e) { /* bỏ qua */ }
+    }
+
+    // ---- Dự phòng: kho dữ liệu mở vnstock-js (ngày ghi thường lệch 1 phiên so với VNDirect, bỏ sót phiên, có lúc chép trùng) ----
+
+    // Các ngày của kho (tối đa 3 tháng gần nhất), cũ → mới, đã bỏ ngày trùng (xem dupDays).
+    async _githubDays(maxDays) {
+      const days = await this._githubRaw(maxDays);
+      const dup = ForeignSource.dupDays(days);
+      return days.filter((d) => !dup[d.date]);
+    }
+
+    // Kho có lúc chép nguyên số một phiên sang phiên kế tiếp (vd. 24/11 và 25/11/2026 giống hệt mọi mã) → không biết
+    // ngày nào đúng nên bỏ cả hai. days cũ → mới → { 'YYYY-MM-DD': true }.
+    static dupDays(days) {
+      const out = {};
+      let prev = null, prevKey = null;
+      (days || []).forEach(function (d) {
+        const key = Array.isArray(d.rows) && d.rows.length ? JSON.stringify(d.rows) : null;
+        if (key && prevKey === key) { out[prev.date] = true; out[d.date] = true; }
+        prev = d; prevKey = key;
+      });
+      return out;
+    }
+
+    async _fromGithub(symbol, sessions) {
+      const days = (await this._githubDays(sessions)).slice(-sessions);
+      const out = days.map(function (d) {
+        const r = (d.rows || []).find((x) => String(x[0]).toUpperCase() === symbol);
+        // Kho chỉ ghi mã có giao dịch khối ngoại → ngày có file mà không có mã = khối ngoại không mua bán (0).
+        if (!r) return { time: dayTime(d.date), buyVol: 0, sellVol: 0, buyVal: 0, sellVal: 0, netVol: 0, net: 0, none: true };
+        const buyVol = +r[2] || 0, sellVol = +r[3] || 0, buyVal = +r[4] || 0, sellVal = +r[5] || 0;
+        return { time: dayTime(d.date), buyVol: buyVol, sellVol: sellVol, buyVal: buyVal, sellVal: sellVal, netVol: buyVol - sellVol, net: buyVal - sellVal };
+      });
+      // Mã chưa từng có trong kho (sai mã / không có khối ngoại) → coi như không có dữ liệu.
+      return out.some((r) => !r.none) ? out : [];
+    }
+
+    async _marketRows(sessions) {
+      return (await this._githubDays(sessions)).map(ForeignSource.sumDay).filter(Boolean).slice(-sessions);
     }
 
     // Cộng một ngày của kho ({ date, rows: [mã, sàn, KL mua, KL bán, GT mua, GT bán] }) thành 1 dòng; ngày không có dòng nào → null.
@@ -644,23 +843,22 @@ window.VST = window.VST || {};
       return { time: dayTime(day.date), buyVol: buyVol, sellVol: sellVol, buyVal: buyVal, sellVal: sellVal,
         netVol: buyVol - sellVol, net: buyVal - sellVal, symbols: day.rows.length };
     }
+  }
 
-    async _fromVndirect(symbol, sessions) {
-      const url = this.vndUrl + '?q=code:' + encodeURIComponent(symbol) + '&sort=tradingDate&size=' + sessions;
-      const json = await this._get(url);
-      const pick = (o, keys) => { for (const k of keys) if (o[k] != null && isFinite(+o[k])) return +o[k]; return null; };
-      return ((json && json.data) || []).map(function (o) {
-        const buyVol = pick(o, ['buyVol', 'buyVolume', 'totalBuyVol']), sellVol = pick(o, ['sellVol', 'sellVolume', 'totalSellVol']);
-        const buyVal = pick(o, ['buyVal', 'buyValue', 'totalBuyVal']), sellVal = pick(o, ['sellVal', 'sellValue', 'totalSellVal']);
-        let net = pick(o, ['netVal', 'netValue']);
-        if (net == null && buyVal != null && sellVal != null) net = buyVal - sellVal;
-        let netVol = pick(o, ['netVol', 'netVolume']);
-        if (netVol == null && buyVol != null && sellVol != null) netVol = buyVol - sellVol;
-        const date = String(o.tradingDate || o.date || '').slice(0, 10);
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || (net == null && netVol == null)) return null;
-        return { time: dayTime(date), buyVol: buyVol, sellVol: sellVol, buyVal: buyVal, sellVal: sellVal, netVol: netVol, net: net, unitUnknown: true };
-      }).filter(Boolean).sort((a, b) => a.time - b.time).slice(-sessions);
+  function addDays(date, n) {
+    const t = new Date(date + 'T00:00:00Z');
+    t.setUTCDate(t.getUTCDate() + n);
+    return t.toISOString().slice(0, 10);
+  }
+  function prevDay(date) { return addDays(date, -1); }
+  // Các ngày thứ Hai–thứ Sáu trong (from, to], 'YYYY-MM-DD'.
+  function weekdays(from, to) {
+    const out = [];
+    for (let d = addDays(from, 1), i = 0; d <= to && i < 400; d = addDays(d, 1), i++) {
+      const w = new Date(d + 'T00:00:00Z').getUTCDay();
+      if (w !== 0 && w !== 6) out.push(d);
     }
+    return out;
   }
 
   // ---------- Chỉ số cơ bản theo mã (thẻ "Chỉ số cơ bản" ở trang Tổng quan) ----------

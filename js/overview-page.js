@@ -601,7 +601,9 @@ VST.auth.guard().then(function (ctx) {
     if (state.foreignLoading || (state.foreign && Date.now() - state.foreign.at < FOREIGN_REFRESH_MS)) return;
     state.foreignLoading = true;
     try {
-      const r = await foreignSrc.getMarket(FOREIGN_SESSIONS);
+      // Ngày giao dịch theo nến VN-Index (nếu đã có) để chỉ hỏi VNDirect đúng các phiên kho thiếu.
+      const ix = state.bars[cfg.backtest.indexSymbol] || state.bars.VNINDEX;
+      const r = await foreignSrc.getMarket(FOREIGN_SESSIONS, ix && ix.length ? ix.map((b) => ov.dateKey(b.time)) : null);
       state.foreign = { rows: r.rows, at: Date.now() };
     } catch (err) {
       // Đã có số liệu thì giữ; chưa có thì báo lỗi.
