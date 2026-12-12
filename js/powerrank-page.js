@@ -183,6 +183,7 @@ VST.auth.guard().then(function (ctx) {
     $('pr-report-kind').innerHTML = cfg.report.kinds.map((k) => '<option value="' + k[0] + '">' + esc(k[1]) + '</option>').join('');
     $('pr-report-kind').value = cfg.report.defaultKind;
     $('pr-report-kind').addEventListener('change', function () { if (state.report) showReport(); });
+    $('pr-report-reset').addEventListener('click', resetReportEdits);
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('pr-report').hidden) closeReport(); });
     $('notice-close').addEventListener('click', function () { $('notice').hidden = true; });
   }
@@ -647,6 +648,9 @@ VST.auth.guard().then(function (ctx) {
     const company = d.companies.find((c) => c.symbol === sym);
     const token = ++reportToken;
     state.report = null;
+    state.reportEdits = {};
+    state.reportShown = null;
+    $('pr-report-reset').disabled = true;
     $('pr-report-kind').disabled = true;
     $('pr-report-title').textContent = 'Báo cáo ' + sym;
     $('pr-report-body').innerHTML = '<p class="pr-report-msg">Đang tải dữ liệu giá ' + esc(sym) + ' và VN-Index…</p>';
@@ -1013,14 +1017,25 @@ VST.auth.guard().then(function (ctx) {
 
   // Vẽ báo cáo đã tính (state.report) theo loại đang chọn: kỹ thuật / định giá / kết hợp.
   const REPORT_FILE = { tech: 'BaoCao_PTKT_', val: 'BaoCao_DinhGia_', full: 'BaoCao_PhanTich_' };
-  function showReport() {
+  // Bản đã sửa (VST.reportEdit) giữ theo từng loại báo cáo trong state.reportEdits khi đổi loại, mở báo cáo khác thì xóa.
+  function showReport(fresh) {
     const rep = state.report, sel = $('pr-report-kind');
     let kind = sel.value;
     if (sel.selectedOptions[0] && sel.selectedOptions[0].disabled) kind = sel.value = 'tech';
     const name = (cfg.report.kinds.find((k) => k[0] === kind) || [kind, ''])[1];
+    const body = $('pr-report-body'), edits = state.reportEdits || (state.reportEdits = {});
+    const prev = state.reportShown, prevArt = body.querySelector('.rp-paper');
+    if (prev && edits[prev] && prevArt) edits[prev] = prevArt.outerHTML;
+    if (fresh) delete edits[kind];
     $('pr-report-title').textContent = 'Báo cáo ' + name.toLowerCase() + ' ' + rep.symbol;
-    $('pr-report-body').innerHTML = VST.techReport.render(rep, { kind: kind, titles: cfg.report.titles, recs: cfg.report.valuationRecs, buyMargin: cfg.report.buyMargin });
-    $('pr-report-body').parentNode.scrollTop = 0;
+    body.innerHTML = edits[kind] || VST.techReport.render(rep, { kind: kind, titles: cfg.report.titles, recs: cfg.report.valuationRecs, buyMargin: cfg.report.buyMargin });
+    state.reportShown = kind;
+    const art = body.querySelector('.rp-paper');
+    if (art && VST.reportEdit) {
+      VST.reportEdit.enable(art, { onInput: function () { edits[kind] = edits[kind] || true; $('pr-report-reset').disabled = false; } });
+    }
+    $('pr-report-reset').disabled = !edits[kind];
+    if (!fresh) body.parentNode.scrollTop = 0;
     $('pr-report-print').disabled = false;
     const docxOk = (cfg.report.docxKinds || []).indexOf(kind) >= 0;
     $('pr-report-docx').disabled = !docxOk;
@@ -1069,8 +1084,16 @@ VST.auth.guard().then(function (ctx) {
     }
   }
 
+  // "Bản gốc": bỏ mọi chỗ đã sửa của loại báo cáo đang xem, vẽ lại bản tự động.
+  function resetReportEdits() {
+    if (!state.report || $('pr-report-reset').disabled) return;
+    if (!window.confirm('Bỏ các chỗ đã sửa trên báo cáo này và quay về bản tự động?')) return;
+    showReport(true);
+  }
+
   function closeReport() {
     reportToken++;
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     $('pr-report').hidden = true;
     document.documentElement.classList.remove('pr-report-open');
   }
@@ -1082,6 +1105,7 @@ VST.auth.guard().then(function (ctx) {
     const art = $('pr-report-body').querySelector('.rp-paper');
     const name = state.reportName || 'BaoCao';
     if (!art) return;
+    if (document.activeElement && art.contains(document.activeElement)) document.activeElement.blur();
     const unfit = fitPages(art);
     const css = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).map((n) => '<link rel="stylesheet" href="' + esc(n.href) + '">').join('');
     // Trang tạm tự in khi đã nạp xong CSS, phông, ảnh; đóng tab sau khi in / hủy.
@@ -1089,7 +1113,7 @@ VST.auth.guard().then(function (ctx) {
       'f.then(function(){setTimeout(function(){window.addEventListener("afterprint",function(){window.close();});window.print();},300);});});';
     const html = '<!DOCTYPE html><html lang="vi" class="pr-report-open"><head><meta charset="utf-8"><base href="' + esc(document.baseURI) + '">' +
       '<title>' + esc(name) + '</title>' + css + '</head><body><div id="pr-report" class="pr-report"><div class="pr-report-scroll"><div id="pr-report-body">' +
-      art.outerHTML + '</div></div></div><script>' + boot + '<\/script></body></html>';
+      (VST.reportEdit ? VST.reportEdit.cleanHtml(art) : art.outerHTML) + '</div></div></div><script>' + boot + '<\/script></body></html>';
     const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
     const w = window.open(url, '_blank');
     setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
