@@ -78,6 +78,13 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   `foreign`, `foreignDays`, `fundamentals`, `flow`, `barTrades`, `fillTicks`, `mergeFlow`, `tape`, `sessionPos`, `sessionBars`. Trang Tổng quan **không ghi nguồn dữ liệu** (không chú thích nguồn trong thẻ, không chân trang). Chỉ số cơ bản: `VST.FundamentalSource` (`data.js`) — `getRatios` = `data/ratios.json` của kho vnstock-js (ROE, ROA, biên LN,
   nợ/VCSH, cổ tức, số CP theo quý, CORS mở) và `getValuation` = P/E, P/B từ API finfo VNDirect (`ratios/latest`, itemCode 51006/51012), dự phòng TCBS;
   EPS/BVPS suy từ giá và P/E, P/B nếu nguồn không có (đánh dấu *). Kiểm thử: `node tests/overview.test.js`.
+  Thẻ **Vòng quay vốn hóa** (GTGD khớp lệnh / vốn hóa) ở cả 2 chế độ: thị trường `.ov-turn-tile` (`#ov-turn`, 3 sàn + 5 ngành ICB cấp 2 có tỷ lệ cao nhất phiên cuối) và
+  một mã `.ov-s-turn` (`#ov-s-turnbody`, thêm TB ngành và mã gấp bao nhiêu lần). Vẽ chung bằng `js/turnover-card.js` (`VST.TurnoverCard`: nút khung
+  20 phiên | 1 năm (cột tuần) | 3 năm, 5 năm (cột tháng) lưu `localStorage` `vst.turnover.v1` theo thẻ; số chính = tỷ lệ phiên cuối, TB 20 phiên trước, gấp bao nhiêu lần;
+  nét đứt = TB khung, cột ≥ `VST.turnover.SPIKE` (1,5) lần TB tô đậm; rê chuột / chạm / phím mũi tên → hộp `.ov-ftip`), hàm thuần `js/turnover.js` (`VST.turnover`),
+  dữ liệu `VST.TurnoverSource` (`data.js`): mã = `stock_prices` theo mã 5 năm, vốn hóa = `adClose` × số CP hiện tại (ratios.json), lỗi thì ước tính KL × giá từ nến ngày;
+  thị trường = `vnmarket_prices` VNINDEX / HNX / UPCOM (GTGD đổi đơn vị theo tổng GTGD các mã phiên cuối, vốn hóa ngày D = (vốn hóa / điểm chỉ số) ở các phiên mốc —
+  phiên cuối + mỗi năm lùi lại, giá điều chỉnh, lưu `vst.turnover.anchor.v1` — nội suy × điểm chỉ số ngày D). Phiên hôm nay chỉ tính sau 15:30. Kiểm thử: `node tests/turnover.test.js`.
   Con nhện hiệu ứng (`VST.spider`, `js/spider.js`): canvas `#shell-fx` phủ vùng trang (pointer-events: none), nhảy liên tục
   giữa các khung của tab đang mở (danh sách `SELECTOR` trong `spider.js`), chỉ vẽ lúc nhảy, ngừng khi tab ẩn; nút bật/tắt
   `#shell-fx-btn` lưu `localStorage` `vst.fx.spider` (dùng chung mọi trang), tự tắt khi `prefers-reduced-motion`.

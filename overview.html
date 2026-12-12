@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20270311"></script>
-  <script src="js/clock.js?v=20270311"></script>
+  <script src="js/theme.js?v=20270312"></script>
+  <script src="js/clock.js?v=20270312"></script>
   <title>Tổng quan · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270311">
+  <link rel="stylesheet" href="css/style.css?v=20270312">
 </head>
 <body>
   <header class="topbar">
@@ -113,6 +113,14 @@
         <div id="ov-s-foreignbody" tabindex="0" aria-label="Khối ngoại mua bán ròng của mã 20 phiên. Rê chuột, chạm vào cột hoặc dùng phím mũi tên trái phải để xem từng phiên."></div>
       </section>
 
+      <section class="panel ov-tile ov-s-turn" aria-labelledby="ov-s-turn-title">
+        <div class="ov-head">
+          <h2 id="ov-s-turn-title" class="ov-h">Vòng quay vốn hóa</h2>
+          <div id="ov-s-turnseg" class="ov-seg" role="group" aria-label="Khung thời gian"></div>
+        </div>
+        <div id="ov-s-turnbody" class="ov-turn" tabindex="0" aria-label="Giá trị giao dịch chia vốn hóa của mã. Rê chuột, chạm vào cột hoặc dùng phím mũi tên trái phải để xem từng cột."></div>
+      </section>
+
       <section class="panel ov-tile ov-s-book" aria-labelledby="ov-s-book-title">
         <h2 id="ov-s-book-title" class="ov-h">Sổ lệnh</h2>
         <div id="ov-s-bookbody"></div>
@@ -165,6 +173,15 @@
       <div id="ov-foreign" class="ov-foreign" tabindex="0" aria-label="Khối ngoại mua bán ròng 20 phiên. Rê chuột, chạm vào cột hoặc dùng phím mũi tên trái phải để xem từng phiên."><div class="skeleton ov-sk-line"></div><div class="skeleton ov-sk-line"></div></div>
     </section>
 
+    <!-- Vòng quay vốn hóa 3 sàn (js/turnover.js, js/turnover-card.js): GTGD khớp lệnh / vốn hóa, khung 20 phiên … 5 năm, 5 ngành cao nhất. -->
+    <section class="ov-mkt panel ov-tile ov-turn-tile" aria-labelledby="ov-turn-title">
+      <div class="ov-head">
+        <h2 id="ov-turn-title" class="ov-h">Vòng quay vốn hóa</h2>
+        <div id="ov-turn-seg" class="ov-seg" role="group" aria-label="Khung thời gian"></div>
+      </div>
+      <div id="ov-turn" class="ov-turn" tabindex="0" aria-label="Giá trị giao dịch chia vốn hóa 3 sàn. Rê chuột, chạm vào cột hoặc dùng phím mũi tên trái phải để xem từng cột."><div class="skeleton ov-sk-line"></div><div class="skeleton ov-sk-line"></div></div>
+    </section>
+
     <!-- Radar sự kiện trong phiên (js/radar.js): lưới mã sáng màu theo loại sự kiện + danh sách "Vừa phát hiện". -->
     <section class="ov-mkt panel ov-tile ov-radar-tile" aria-labelledby="ov-radar-title">
       <div class="ov-head">
@@ -197,20 +214,22 @@
 
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20270311"></script>
-  <script src="js/auth.js?v=20270311"></script>
-  <script src="js/data.js?v=20270311"></script>
-  <script src="js/indicators.js?v=20270311"></script>
-  <script src="js/backtest.js?v=20270311"></script>
-  <script src="js/signals.js?v=20270311"></script>
-  <script src="js/universe.js?v=20270311"></script>
-  <script src="js/priceboard.js?v=20270311"></script>
-  <script src="js/consult.js?v=20270311"></script>
-  <script src="js/news.js?v=20270311"></script>
-  <script src="js/overview.js?v=20270311"></script>
-  <script src="js/impact.js?v=20270311"></script>
-  <script src="js/radar.js?v=20270311"></script>
-  <script src="js/overview-symbol.js?v=20270311"></script>
-  <script src="js/overview-page.js?v=20270311"></script>
+  <script src="js/config.js?v=20270312"></script>
+  <script src="js/auth.js?v=20270312"></script>
+  <script src="js/data.js?v=20270312"></script>
+  <script src="js/indicators.js?v=20270312"></script>
+  <script src="js/backtest.js?v=20270312"></script>
+  <script src="js/signals.js?v=20270312"></script>
+  <script src="js/universe.js?v=20270312"></script>
+  <script src="js/priceboard.js?v=20270312"></script>
+  <script src="js/consult.js?v=20270312"></script>
+  <script src="js/news.js?v=20270312"></script>
+  <script src="js/overview.js?v=20270312"></script>
+  <script src="js/turnover.js?v=20270312"></script>
+  <script src="js/turnover-card.js?v=20270312"></script>
+  <script src="js/impact.js?v=20270312"></script>
+  <script src="js/radar.js?v=20270312"></script>
+  <script src="js/overview-symbol.js?v=20270312"></script>
+  <script src="js/overview-page.js?v=20270312"></script>
 </body>
 </html>

@@ -1150,7 +1150,7 @@ window.VST = window.VST || {};
     }
   }
 
-  // { data: [{ code, floor, type, date, basicPrice, ceilingPrice, floorPrice, open, high, low, close, nmVolume, nmValue }] }
+  // { data: [{ code, floor, type, date, basicPrice, ceilingPrice, floorPrice, open, high, low, close, adClose, nmVolume, nmValue }] }
   // → { mã → dòng } (hàm thuần). Chỉ lấy cổ phiếu (type STOCK, không có type cũng nhận). Giá trả theo nghìn đồng; nếu
   // trung vị giá đóng cửa > 1.000 thì nguồn đang trả theo đồng → tự chia 1.000.
   function parseVndPrices(json, floor) {
@@ -1165,7 +1165,7 @@ window.VST = window.VST || {};
         symbol: String(o.code).toUpperCase(),
         exchange: ex === 'hose' || ex === 'hsx' ? 'hose' : ex === 'hnx' ? 'hnx' : 'upcom',
         ref: n(o.basicPrice), ceil: n(o.ceilingPrice), floor: n(o.floorPrice),
-        open: n(o.open), high: n(o.high), low: n(o.low), close: n(o.close),
+        open: n(o.open), high: n(o.high), low: n(o.low), close: n(o.close), adClose: n(o.adClose),
         vol: +o.nmVolume || 0, value: valueDong(+o.nmValue, +o.nmVolume, n(o.close)),
       };
     });
@@ -1177,6 +1177,187 @@ window.VST = window.VST || {};
     if (!(value > 0)) return est;
     return est && value < est / 30 ? value * 1000 : value;
   }
+
+  // ---------- Vòng quay vốn hóa (thẻ ở trang Tổng quan, hàm tính ở js/turnover.js) ----------
+  // API finfo VNDirect (2 tên miền, thử lần lượt):
+  //   getSymbol(mã, from): stock_prices theo mã từ ngày from → [{ date, close, adClose, value }] cũ → mới
+  //     (giá nghìn đồng, value = GTGD khớp lệnh theo đồng).
+  //   getIndex(sàn, from): vnmarket_prices của chỉ số sàn (VNINDEX / HNX / UPCOM, thử tên khác nếu rỗng) →
+  //     [{ date, close (điểm), raw (GTGD đơn vị gốc của nguồn: nmValue, không có thì accumulatedVal) }] cũ → mới.
+  //   anchor(date, shares, adjusted): tổng GTGD + vốn hóa theo sàn của một phiên (giá cả sàn qua MarketSnapshotSource,
+  //     dùng chung bộ nhớ đệm với thẻ Độ rộng nếu truyền snap); phiên đã qua lưu localStorage `vst.turnover.anchor.v1`.
+  //   getMarket(rangeId, shares, now): GTGD + điểm chỉ số 3 sàn, đổi đơn vị GTGD về đồng bằng tổng GTGD phiên mốc gần nhất,
+  //     mốc vốn hóa ở phiên gần nhất và mỗi năm lùi lại trong khung → { daily, latest: { date, rows }, anchors, missing }.
+  // Phiên hôm nay chỉ tính sau 15:30 giờ VN (trước đó GTGD còn đang cộng dồn).
+  class TurnoverSource {
+    constructor(opts) {
+      opts = opts || {};
+      this.priceUrls = opts.priceUrls || ['https://api-finfo.vndirect.com.vn/v4/stock_prices', 'https://finfo-api.vndirect.com.vn/v4/stock_prices'];
+      this.indexUrls = opts.indexUrls || ['https://api-finfo.vndirect.com.vn/v4/vnmarket_prices', 'https://finfo-api.vndirect.com.vn/v4/vnmarket_prices'];
+      this.codes = opts.codes || { hose: ['VNINDEX'], hnx: ['HNX', 'HNXINDEX'], upcom: ['UPCOM', 'UPCOMINDEX'] };
+      this.snap = opts.snap || new MarketSnapshotSource();
+      this.storeKey = opts.storeKey === undefined ? 'vst.turnover.anchor.v1' : opts.storeKey;
+      this.size = opts.size || 2000;
+      this.maxPages = opts.maxPages || 4;
+      this.ttlMs = opts.ttlMs || 3600000;
+      this.cache = {}; // khóa → { at, from, data }
+    }
+
+    async _get(urls, qs) {
+      let lastErr = null;
+      for (const base of urls) {
+        try { return await fetchJson(base + '?' + qs); } catch (e) { lastErr = e; }
+      }
+      throw lastErr || new Error('network');
+    }
+
+    // Đọc hết các trang (tối đa maxPages) của truy vấn q → mảng bản ghi.
+    async _all(urls, q) {
+      let out = [], pages = 1;
+      for (let p = 1; p <= pages && p <= this.maxPages; p++) {
+        const json = await this._get(urls, 'sort=date&size=' + this.size + '&page=' + p + '&q=' + q);
+        out = out.concat((json && json.data) || []);
+        pages = Math.max(1, +(json && json.totalPages) || 1);
+      }
+      return out;
+    }
+
+    // Bộ nhớ đệm theo khóa: dùng lại nếu đã tải từ ngày ≤ from và chưa quá ttlMs.
+    async _cached(key, from, load) {
+      const c = this.cache[key];
+      if (c && c.from <= from && Date.now() - c.at < this.ttlMs) return c.data.filter((r) => r.date >= from);
+      const data = await load();
+      this.cache[key] = { at: Date.now(), from: from, data: data };
+      return data;
+    }
+
+    async getSymbol(symbol, from) {
+      symbol = String(symbol || '').trim().toUpperCase();
+      if (!/^[A-Z0-9]{2,10}$/.test(symbol)) throw new DataError('Mã chứng khoán không hợp lệ: "' + symbol + '".', symbol);
+      try {
+        return await this._cached('s:' + symbol, from, async () =>
+          TurnoverSource.parsePrices(await this._all(this.priceUrls, 'code:' + symbol + '~date:gte:' + from)));
+      } catch (e) {
+        throw toDataError(e, symbol);
+      }
+    }
+
+    // Bản ghi stock_prices → [{ date, close, adClose, value }] cũ → mới (hàm thuần). Giá theo nghìn đồng (tự chia 1.000 nếu
+    // nguồn trả theo đồng), value = GTGD khớp lệnh theo đồng (valueDong).
+    static parsePrices(list) {
+      list = (list || []).filter((o) => o && /^\d{4}-\d{2}-\d{2}/.test(String(o.date || '')));
+      const closes = list.map((o) => +o.close).filter((v) => v > 0).sort((a, b) => a - b);
+      const k = closes.length && closes[closes.length >> 1] > 1000 ? 1000 : 1;
+      const n = (v) => (v != null && isFinite(+v) && +v > 0 ? +v / k : null);
+      const seen = {};
+      return list.map(function (o) {
+        const close = n(o.close);
+        return { date: String(o.date).slice(0, 10), close: close, adClose: n(o.adClose), value: valueDong(+o.nmValue, +o.nmVolume, close) };
+      }).filter((r) => r.close && !seen[r.date] && (seen[r.date] = true))
+        .sort((a, b) => (a.date < b.date ? -1 : 1));
+    }
+
+    async getIndex(exchange, from) {
+      return this._cached('i:' + exchange, from, async () => {
+        let lastErr = null;
+        for (const code of this.codes[exchange] || []) {
+          try {
+            const rows = TurnoverSource.parseIndex(await this._all(this.indexUrls, 'code:' + code + '~date:gte:' + from));
+            if (rows.length) return rows;
+          } catch (e) { lastErr = e; }
+        }
+        if (lastErr) throw lastErr;
+        return [];
+      });
+    }
+
+    // Bản ghi vnmarket_prices → [{ date, close, raw }] cũ → mới (hàm thuần). raw = GTGD khớp lệnh (nmValue), không có thì
+    // accumulatedVal / totalValue, đơn vị gốc của nguồn (đổi sang đồng ở getMarket).
+    static parseIndex(list) {
+      const seen = {};
+      return (list || []).map(function (o) {
+        if (!o) return null;
+        const date = String(o.date || o.tradingDate || '').slice(0, 10);
+        const raw = +o.nmValue > 0 ? +o.nmValue : +o.accumulatedVal > 0 ? +o.accumulatedVal : +o.totalValue > 0 ? +o.totalValue : 0;
+        return /^\d{4}-\d{2}-\d{2}$/.test(date) && +o.close > 0 ? { date: date, close: +o.close, raw: raw } : null;
+      }).filter((r) => r && !seen[r.date] && (seen[r.date] = true))
+        .sort((a, b) => (a.date < b.date ? -1 : 1));
+    }
+
+    // Tổng theo sàn của một phiên. done = phiên đã chốt (lưu localStorage); needRows = cần cả danh sách mã (tỷ lệ theo ngành).
+    // → { date, totals, rows? } hoặc null (ngày không có dữ liệu).
+    async anchor(date, shares, adjusted, done, needRows) {
+      const key = date + (adjusted ? ':a' : '');
+      const saved = this._loadStore();
+      if (saved[key] && !needRows) return { date: date, totals: saved[key] };
+      const d = await this.snap.getDay(date);
+      if (!Object.keys(d.rows).length) return null;
+      const totals = VST.turnover.snapshotTotals(d.rows, shares, adjusted);
+      if (done) { saved[key] = totals; this._saveStore(saved); }
+      return { date: date, totals: totals, rows: d.rows };
+    }
+
+    async getMarket(rangeId, shares, now) {
+      const T = VST.turnover;
+      const rg = T.range(rangeId);
+      const today = ForeignSource.vnToday(now);
+      const from = T.addDays(today.date, -(rg.days + 40));
+      const exs = ['hose', 'hnx', 'upcom'];
+      const res = await Promise.all(exs.map((e) => this.getIndex(e, from).then((r) => r, () => [])));
+      const series = {}, missing = [];
+      exs.forEach((e, i) => {
+        const rows = res[i].filter((r) => r.date < today.date || today.closed);
+        if (rows.length) series[e] = rows; else missing.push(e);
+      });
+      if (!series.hose) throw new DataError('Không lấy được giá trị giao dịch của các sàn.');
+      // Phiên mốc gần nhất: phiên cuối có dữ liệu ở HOSE (đã chốt).
+      const dates = series.hose.map((r) => r.date);
+      const lastDate = dates[dates.length - 1];
+      const latest = await this.anchor(lastDate, shares, false, true, true);
+      if (!latest) throw new DataError('Chưa có giá cả sàn phiên ' + lastDate + ' để tính vốn hóa.');
+      // Đổi GTGD chỉ số về đồng theo tổng GTGD các mã trong phiên mốc (không có thì đoán theo độ lớn).
+      exs.forEach(function (e) {
+        const s = series[e];
+        if (!s) return;
+        const ref = s.find((r) => r.date === lastDate);
+        const k = (ref && T.unitFactor(ref.raw, latest.totals[e].value)) || T.guessFactor(s.map((r) => r.raw));
+        s.forEach((r) => { r.value = r.raw * k; });
+      });
+      const anchors = [{ date: lastDate, caps: capsOf(latest.totals) }];
+      // Mốc mỗi năm lùi lại trong khung (giá điều chỉnh × số cổ phiếu hiện tại) để vốn hóa quá khứ không lệch theo
+      // cổ phiếu mới niêm yết / phát hành thêm (điểm chỉ số không phản ánh).
+      const years = Math.floor(rg.days / 365);
+      for (let y = 1; y <= years; y++) {
+        const target = T.addDays(lastDate, -365 * y);
+        const d = dates.find((x) => x >= target);
+        if (!d || d === lastDate || anchors.some((a) => a.date === d)) continue;
+        try {
+          const a = await this.anchor(d, shares, true, true);
+          if (a) anchors.push({ date: d, caps: capsOf(a.totals) });
+        } catch (e) { /* thiếu mốc thì nội suy theo mốc còn lại */ }
+      }
+      return { daily: T.marketDaily(series, anchors), latest: { date: lastDate, rows: latest.rows || null }, anchors: anchors, missing: missing };
+    }
+
+    _loadStore() {
+      try {
+        if (!this.storeKey || typeof localStorage === 'undefined') return {};
+        const o = JSON.parse(localStorage.getItem(this.storeKey) || '{}');
+        return o && typeof o === 'object' ? o : {};
+      } catch (e) { return {}; }
+    }
+
+    _saveStore(o) {
+      try {
+        if (!this.storeKey || typeof localStorage === 'undefined') return;
+        const keys = Object.keys(o).sort();
+        const keep = {};
+        keys.slice(-40).forEach((k) => { keep[k] = o[k]; });
+        localStorage.setItem(this.storeKey, JSON.stringify(keep));
+      } catch (e) { /* bỏ qua */ }
+    }
+  }
+  function capsOf(t) { return { hose: t.hose.cap, hnx: t.hnx.cap, upcom: t.upcom.cap }; }
 
   // ---------- Phiên bản web (thông báo cập nhật ở khung ứng dụng) ----------
   // Số phiên bản = giá trị ?v=YYYYMMDD gắn sau css/js trong các file HTML (đổi mỗi lần cập nhật).
@@ -1240,6 +1421,7 @@ window.VST = window.VST || {};
   TradeHistorySource.parseProxy = parseProxyTicks;
   VST.FundamentalSource = FundamentalSource;
   VST.MarketSnapshotSource = MarketSnapshotSource;
+  VST.TurnoverSource = TurnoverSource;
   MarketSnapshotSource.parse = parseVndPrices;
   FundamentalSource.parseVnd = parseVndRatios;
   FundamentalSource.parseTcbs = parseTcbsRatios;
