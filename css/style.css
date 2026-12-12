@@ -2364,9 +2364,24 @@ html.pr-report-open, html.pr-report-open body { overflow: hidden; }
 .pr-report-bar h2 { flex: 1; min-width: 0; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pr-report-bar .btn { min-height: 40px; min-width: 40px; }
 #pr-report-close { font-size: 18px; }
+/* Điện thoại: tiêu đề + nút đóng hàng trên, ô chọn loại và các nút xuống hàng dưới (không cuộn ngang); từ 600px một hàng. */
+.pr-report-bar { flex-wrap: wrap; }
+.pr-report-bar h2 { flex: 1 1 calc(100% - 52px); order: -2; }
+#pr-report-close { order: -1; }
+@media (min-width: 600px) {
+  .pr-report-bar { flex-wrap: nowrap; }
+  .pr-report-bar h2 { flex: 1 1 0; order: 0; }
+  #pr-report-close { order: 0; }
+}
 .pr-report-kind { flex: 0 0 auto; width: auto; min-height: 40px; }
 .pr-report-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 12px 8px 24px; }
 .pr-report-msg { margin: 40px auto; max-width: 420px; text-align: center; color: var(--text); }
+.pr-report-hint { display: none; flex: 0 0 auto; font-size: 12px; color: var(--text-dim); }
+@media (min-width: 900px) { .pr-report-hint { display: inline; } }
+/* Sửa trực tiếp (js/report-edit.js): rê chuột thấy viền đứt, đang sửa viền liền. */
+.rp-paper [data-rp-edit] { cursor: text; border-radius: 2px; }
+.rp-paper [data-rp-edit]:hover { outline: 1px dashed var(--rp-green); outline-offset: 1px; }
+.rp-paper [data-rp-edit]:focus { outline: 2px solid var(--rp-navy); outline-offset: 1px; background: var(--rp-pos-soft); }
 
 /* Trang giấy — cỡ chữ, màu, khoảng cách theo file Word mẫu (chữ 9–10pt, tiêu đề mục xanh lá, bảng kẻ ngang #D9D9D9). */
 .rp-paper {
@@ -2587,6 +2602,7 @@ html.pr-report-open, html.pr-report-open body { overflow: hidden; }
   html.pr-report-open .pr-report { position: static; display: block; background: none; }
   html.pr-report-open .pr-report-bar { display: none; }
   html.pr-report-open .pr-report-scroll { overflow: visible; padding: 0; }
+  .rp-paper [data-rp-edit], .rp-paper [data-rp-edit]:hover, .rp-paper [data-rp-edit]:focus { outline: none; }
   .rp-paper { max-width: none; font-size: 9pt; line-height: 1.32; }
   .rp-page { padding: 0.45in 0.5in 0.45in 0.55in; min-height: 10.95in; }
   .rp-page + .rp-page { border-top: 0; break-before: page; }
