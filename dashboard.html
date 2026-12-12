@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20270313"></script>
-  <script src="js/clock.js?v=20270313"></script>
+  <script src="js/theme.js?v=20270314"></script>
+  <script src="js/clock.js?v=20270314"></script>
   <title>Đồ thị kỹ thuật · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270313">
+  <link rel="stylesheet" href="css/style.css?v=20270314">
 </head>
 <body class="dash fa">
   <header class="topbar">
@@ -40,12 +40,12 @@
           <datalist id="symbol-list"></datalist>
         </form>
         <div id="tf-group" class="fa-seg" role="group" aria-label="Khung thời gian"></div>
-        <details id="ind-menu" class="fa-ind">
-          <summary><i>ƒx</i> Các chỉ báo</summary>
-          <div id="ind-group" class="fa-ind-list" role="group" aria-label="Chỉ báo"></div>
-        </details>
+        <button id="ind-btn" type="button" class="fa-ind-btn" title="Thêm, chỉnh, ẩn hoặc xóa chỉ báo kỹ thuật"><i>ƒx</i> Chỉ báo</button>
+        <label class="fa-type"><span class="sr-only">Kiểu biểu đồ</span><select id="chart-type" title="Kiểu biểu đồ"></select></label>
         <div id="asset-group" class="fa-seg fa-assets" role="group" aria-label="Thị trường thế giới"></div>
         <div class="fa-seg fa-assets fa-actions">
+          <button id="shot-btn" type="button" title="Tải ảnh biểu đồ (kèm hình vẽ) về máy">Chụp ảnh</button>
+          <button id="full-btn" type="button" title="Xem biểu đồ toàn màn hình" aria-pressed="false">Toàn màn hình</button>
           <button id="chart-bg-btn" type="button" title="Đổi nền biểu đồ tối / trắng">Nền trắng</button>
           <button id="analysis-btn" type="button" title="Mở khung Phân tích (hội chẩn 6 vai trò) cho mã đang xem">Phân tích</button>
         </div>
@@ -67,6 +67,11 @@
 
       <div class="fa-bottom">
         <div id="range-group" class="fa-range" role="group" aria-label="Khoảng thời gian"></div>
+        <div id="scale-group" class="fa-range fa-scale" role="group" aria-label="Thang giá">
+          <button type="button" data-scale="percentage" title="Thang phần trăm: thay đổi % so với nến đầu tiên đang xem" aria-pressed="false">%</button>
+          <button type="button" data-scale="logarithm" title="Thang logarit (log)" aria-pressed="false">log</button>
+          <button type="button" data-act="reset" title="Về khung nhìn mặc định (120 nến gần nhất)">Mặc định</button>
+        </div>
         <span id="clock" class="fa-clock"></span>
       </div>
     </section>
@@ -137,24 +142,26 @@
   <footer class="footer">
     Dữ liệu: VNDirect (dchart); vàng, tiền số, ngoại hối: Binance (vàng theo PAXG, EUR/USD theo EURUSDT); sổ lệnh/khớp lệnh realtime từ bảng giá SSI (không chính thức).
     Tin tức: tổng hợp từ các báo tài chính qua dự án mã nguồn mở news-crawler, lọc theo mã.
-    Biểu đồ: <a href="https://github.com/klinecharts/KLineChart" target="_blank" rel="noopener">KLineChart</a> (Apache-2.0). Tự làm mới mỗi 30 giây.
+    Biểu đồ: <a href="https://github.com/klinecharts/KLineChart" target="_blank" rel="noopener">KLineChart</a> (Apache-2.0). Phím tắt vẽ: Alt+T đường xu hướng, Alt+H đường ngang, Alt+J tia ngang, Alt+V đường dọc, Alt+C chữ thập, Alt+F Fibonacci; Delete xóa hình đang chọn; Ctrl+Z / Ctrl+Y hoàn tác / làm lại; Esc hủy. Tự làm mới mỗi 30 giây.
     Chỉ mang tính tham khảo, không phải khuyến nghị đầu tư.
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/klinecharts@10.0.3/dist/umd/klinecharts.min.js"></script>
-  <script src="js/config.js?v=20270313"></script>
-  <script src="js/auth.js?v=20270313"></script>
-  <script src="js/data.js?v=20270313"></script>
-  <script src="js/indicators.js?v=20270313"></script>
-  <script src="js/chart.js?v=20270313"></script>
-  <script src="js/board.js?v=20270313"></script>
-  <script src="js/orderbook.js?v=20270313"></script>
-  <script src="js/chat.js?v=20270313"></script>
-  <script src="js/news.js?v=20270313"></script>
-  <script src="js/consult.js?v=20270313"></script>
-  <script src="js/analysis-pane.js?v=20270313"></script>
-  <script src="js/overview.js?v=20270313"></script>
-  <script src="js/app.js?v=20270313"></script>
+  <script src="js/config.js?v=20270314"></script>
+  <script src="js/auth.js?v=20270314"></script>
+  <script src="js/data.js?v=20270314"></script>
+  <script src="js/indicators.js?v=20270314"></script>
+  <script src="js/chart-studies.js?v=20270314"></script>
+  <script src="js/chart-drawings.js?v=20270314"></script>
+  <script src="js/chart.js?v=20270314"></script>
+  <script src="js/board.js?v=20270314"></script>
+  <script src="js/orderbook.js?v=20270314"></script>
+  <script src="js/chat.js?v=20270314"></script>
+  <script src="js/news.js?v=20270314"></script>
+  <script src="js/consult.js?v=20270314"></script>
+  <script src="js/analysis-pane.js?v=20270314"></script>
+  <script src="js/overview.js?v=20270314"></script>
+  <script src="js/app.js?v=20270314"></script>
 </body>
 </html>

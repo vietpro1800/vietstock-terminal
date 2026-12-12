@@ -51,10 +51,15 @@ VST.config = {
 
   // Khung thời gian: resolution gửi lên API và số ngày lịch sử cần tải.
   timeframes: {
-    '15': { label: '15 phút', resolution: '15', days: 20, intraday: true },
-    '60': { label: '1 giờ', resolution: '60', days: 90, intraday: true },
-    'D': { label: 'Ngày', resolution: 'D', days: 365 * 3 },
-    'W': { label: 'Tuần', resolution: 'D', days: 365 * 10, aggregate: 'week' },
+    // short: nhãn nút trên thanh công cụ Đồ thị kỹ thuật; label: tên đầy đủ.
+    '1': { label: '1 phút', short: '1p', resolution: '1', days: 3, intraday: true },
+    '5': { label: '5 phút', short: '5p', resolution: '5', days: 10, intraday: true },
+    '15': { label: '15 phút', short: '15p', resolution: '15', days: 20, intraday: true },
+    '30': { label: '30 phút', short: '30p', resolution: '30', days: 45, intraday: true },
+    '60': { label: '1 giờ', short: '1G', resolution: '60', days: 90, intraday: true },
+    'D': { label: 'Ngày', short: 'Ngày', resolution: 'D', days: 365 * 3 },
+    'W': { label: 'Tuần', short: 'Tuần', resolution: 'D', days: 365 * 10, aggregate: 'week' },
+    'M': { label: 'Tháng', short: 'Tháng', resolution: 'D', days: 365 * 20, aggregate: 'month' },
   },
   defaultTimeframe: 'D',
 
