@@ -73,7 +73,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   Biểu đồ giá dạng đường SVG chọn kỳ 1T…5N (nhãn đỉnh/đáy, KL, rê chuột xem phiên), Hiệu suất so với VN-Index, Biên độ (biểu đồ đường **trong phiên** từ nến phút
   `getHistoryRange(..., overview.intraday.resolution)`: trục 9:00–14:45 bỏ nghỉ trưa, đường TC đứt nét, chấm lệnh siêu lớn mua/bán bắt được, giá realtime nối cuối; lỗi thì về thanh cao/thấp; 1 tháng, 52 tuần),
   Chỉ số cơ bản, Hội chẩn (`VST.consult`), Khối ngoại (`ForeignSource` 20 phiên qua `ov.foreignDays`: phiên kho không ghi = ô viền đứt "thiếu dữ liệu", phiên hôm nay từ realtime SSI `q.foreign` cập nhật trong phiên),
-  Sổ lệnh (3 bước giá realtime + **khớp lệnh từ đầu phiên** `ov.tape` = cùng nền với Dòng tiền, tối đa 400 dòng, cuộn trong `.ov-tape`, dòng ước tính theo phút chữ nghiêng), Tín hiệu chiến lược 60 phiên,
+  Sổ lệnh (3 bước giá realtime + **khớp lệnh từ đầu phiên** `ov.tape` = cùng nền với Dòng tiền, hiện **toàn bộ** lệnh từ đầu phiên bằng cuộn ảo (`ov.rowWindow`: chỉ vẽ dòng đang nhìn thấy ± 20, dòng đệm `.vt-pad`), cuộn trong `.ov-tape`, dòng ước tính theo phút chữ nghiêng), Tín hiệu chiến lược 60 phiên,
   Tin tức (`VST.StockNews`); nến ngày 5 năm. Hàm thuần thêm ở `js/overview.js`: `PERIODS`, `periodStart`, `perf`, `periodBars`, `range52`, `volume`,
   `foreign`, `foreignDays`, `fundamentals`, `flow`, `barTrades`, `fillTicks`, `mergeFlow`, `tape`, `sessionPos`, `sessionBars`. Trang Tổng quan **không ghi nguồn dữ liệu** (không chú thích nguồn trong thẻ, không chân trang). Chỉ số cơ bản: `VST.FundamentalSource` (`data.js`) — `getRatios` = `data/ratios.json` của kho vnstock-js (ROE, ROA, biên LN,
   nợ/VCSH, cổ tức, số CP theo quý, CORS mở) và `getValuation` = P/E, P/B từ API finfo VNDirect (`ratios/latest`, itemCode 51006/51012), dự phòng TCBS;
@@ -136,7 +136,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     Realtime nhiều mã qua `VST.SsiBoardFeed` trong `data.js`. Kiểm thử: `node tests/priceboard.test.js` (phải đạt hết nếu sửa `priceboard.js`).
   - `js/orderbook.js` — khung chi tiết mã + sổ lệnh/khớp lệnh (chỉ hiển thị; dữ liệu từ `VST.SsiRealtimeFeed` trong `data.js`; KL TB 20 phiên từ nến ngày `setFallback`).
     Khớp lệnh **từ đầu phiên**: `app.js` `loadTape` → `book.setHistory` (lịch sử `TradeHistorySource`, lỗi thì nến 1 phút gộp theo phút `VST.overview.barTrades`;
-    `dashboard.html` nạp `js/overview.js` cho hàm thuần) ghép realtime bằng `VST.overview.mergeFlow`, hiện tối đa 400 dòng; KL mua/bán chủ động cộng trên cả danh sách.
+    `dashboard.html` nạp `js/overview.js` cho hàm thuần) ghép realtime bằng `VST.overview.mergeFlow`, hiện toàn bộ bằng cuộn ảo (`VST.overview.rowWindow`, như Tổng quan một mã); KL mua/bán chủ động cộng trên cả danh sách.
   - `js/chat.js` — thảo luận theo mã (bảng `stock_comments` trong Supabase, realtime).
   - `js/news.js` — tab Tin tức: `VST.news.matcher` (hàm thuần lọc tin theo mã, ranh giới từ Unicode, mã dễ nhầm như
     HCM/CEO cần ngữ cảnh) + khung `VST.StockNews`. Dữ liệu: `VST.NewsSource` trong `data.js`. Từ khóa tin cho tài sản

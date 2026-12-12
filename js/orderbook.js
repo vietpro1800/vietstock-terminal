@@ -6,7 +6,7 @@ window.VST = window.VST || {};
 
 (function () {
   const MAX_TRADES = 3000;  // lệnh khớp realtime giữ trong bộ nhớ
-  const SHOW_ROWS = 400;    // số dòng hiện trong danh sách khớp lệnh
+  const OVERSCAN = 20;      // danh sách khớp lệnh cuộn ảo: số dòng vẽ thêm trên/dưới vùng nhìn thấy
   const esc = function (s) { return VST.escapeHtml(s); };
 
   const STATUS = {
@@ -48,6 +48,12 @@ window.VST = window.VST || {};
         '<p class="ob-note"></p>';
       this.q = (sel) => root.querySelector(sel);
       this.frame = 0;
+      // Cuộn ảo: chỉ vẽ lại các dòng khớp lệnh đang nhìn thấy khi cuộn (tối đa 1 lần/khung hình).
+      this.scrollFrame = 0;
+      this.q('.ob-trades-scroll').addEventListener('scroll', () => {
+        if (this.scrollFrame) return;
+        this.scrollFrame = requestAnimationFrame(() => { this.scrollFrame = 0; this._renderTrades(); });
+      }, { passive: true });
       this.reset(null);
     }
 
@@ -156,24 +162,15 @@ window.VST = window.VST || {};
       const all = h ? VST.overview.mergeFlow(h, live) : live;
       this.buy = 0; this.sell = 0;
       all.forEach((t) => { if (t.side === 'M') this.buy += t.vol; else if (t.side === 'B') this.sell += t.vol; });
-      const list = all.slice(-SHOW_ROWS).reverse();
-      this.q('.ob-trade-rows').innerHTML = list.length
-        ? list.map(function (t) {
-          const c = colorOf(t.price, ref);
-          const chg = ref != null ? t.price - ref : null;
-          return '<tr' + (t.est ? ' class="ob-est" title="Gộp cả phút (ước tính từ nến 1 phút)"' : '') + '><td>' +
-            (t.est ? fmtClock(t.time).slice(0, 5) : fmtClock(t.time)) + '</td>' +
-            '<td class="num ' + c + '">' + VST.fmtPrice(t.price) + '</td>' +
-            '<td class="num ' + c + '">' + (chg != null ? sign(chg) + VST.fmtPrice(chg) : '') + '</td>' +
-            '<td class="num">' + fmtVol(t.vol) + '</td>' +
-            '<td class="num ' + (t.side === 'M' ? 'up' : t.side === 'B' ? 'down' : 'dim') + '">' + (esc(t.side) || '—') + '</td></tr>';
-        }).join('')
-        : '<tr><td colspan="5" class="dim center">Chưa có lệnh khớp (ngoài giờ giao dịch hoặc đang chờ dữ liệu).</td></tr>';
+      // Toàn bộ khớp lệnh từ đầu phiên, mới nhất trước; chỉ dòng đang nhìn thấy được vẽ (_renderTrades).
+      this.tradeList = all.slice().reverse();
+      this.tradeRef = ref;
+      this._renderTrades();
       const est = h && all.some((t) => t.est);
       const estTo = h && (h.kind === 'ticks' ? h.from : h.until);
       this.q('.ob-note').textContent = !all.length ? ''
         : (h ? 'Từ đầu phiên' : 'Từ lúc mở trang') + (est && estTo ? '; trước ' + fmtClock(estTo).slice(0, 5) +
-          ' gộp theo phút, phía mua/bán ước tính (chữ nghiêng)' : '') + (all.length > list.length ? ' · hiện ' + list.length + ' dòng gần nhất' : '') + '.';
+          ' gộp theo phút, phía mua/bán ước tính (chữ nghiêng)' : '') + ' · ' + fmtVol(all.length) + ' dòng.';
 
       const total = q && q.totalVol ? q.totalVol : fb ? fb.totalVol : null;
       this.q('.ob-total').textContent = total != null ? fmtVol(total) : '—';
@@ -191,6 +188,35 @@ window.VST = window.VST || {};
       this.q('.ob-sell').textContent = all.length ? fmtVol(this.sell) : '—';
     }
   }
+
+  // Vẽ phần nhìn thấy của danh sách khớp lệnh (cuộn ảo) + 2 dòng đệm giữ đúng chiều cao cuộn.
+  OrderBook.prototype._renderTrades = function () {
+    const box = this.q('.ob-trades-scroll');
+    const body = this.q('.ob-trade-rows');
+    const list = this.tradeList || [];
+    const ref = this.tradeRef;
+    if (!list.length) {
+      body.innerHTML = '<tr><td colspan="5" class="dim center">Chưa có lệnh khớp (ngoài giờ giao dịch hoặc đang chờ dữ liệu).</td></tr>';
+      return;
+    }
+    const real = body.querySelector('tr:not(.vt-pad)');
+    if (real && real.offsetHeight > 0 && !real.querySelector('[colspan]')) this.rowH = real.offsetHeight;
+    const w = VST.overview.rowWindow(list.length, box.scrollTop, box.clientHeight, this.rowH || 31, OVERSCAN);
+    const pad = (hgt) => '<tr class="vt-pad" aria-hidden="true"><td colspan="5" style="height:' + hgt + 'px"></td></tr>';
+    let html = pad(w.padTop);
+    for (let i = w.start; i < w.end; i++) {
+      const t = list[i];
+      const c = colorOf(t.price, ref);
+      const chg = ref != null ? t.price - ref : null;
+      html += '<tr' + (t.est ? ' class="ob-est" title="Gộp cả phút (ước tính từ nến 1 phút)"' : '') + '><td>' +
+        (t.est ? fmtClock(t.time).slice(0, 5) : fmtClock(t.time)) + '</td>' +
+        '<td class="num ' + c + '">' + VST.fmtPrice(t.price) + '</td>' +
+        '<td class="num ' + c + '">' + (chg != null ? sign(chg) + VST.fmtPrice(chg) : '') + '</td>' +
+        '<td class="num">' + fmtVol(t.vol) + '</td>' +
+        '<td class="num ' + (t.side === 'M' ? 'up' : t.side === 'B' ? 'down' : 'dim') + '">' + (esc(t.side) || '—') + '</td></tr>';
+    }
+    body.innerHTML = html + (w.padBottom > 0 ? pad(w.padBottom) : '');
+  };
 
   function colorOf(price, ref) {
     if (price == null || ref == null) return '';
