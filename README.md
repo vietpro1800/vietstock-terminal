@@ -147,7 +147,7 @@ scan.html           Lọc cổ phiếu theo nhiều tiêu chí kỹ thuật (c�
 powerrank.html      Xếp hạng cơ bản từ file FiinPro (kiểu MBS Power Rank, cần đăng nhập)
 rrg.html            RRG: sức mạnh tương đối các ngành và các mã trong ngành (cần đăng nhập)
 backtest.html       Backtest chiến lược (cần đăng nhập)
-quant.html          Quant: ghép chiến lược, backtest cả rổ VN30/toàn sàn, xoay vòng nhân tố, kiểm chứng (cần đăng nhập)
+quant.html          Quant: ghép chiến lược, 15 chiến lược nổi tiếng, backtest cả rổ VN30/toàn sàn, xoay vòng nhân tố, kiểm chứng (cần đăng nhập)
 signals.html        Cảnh báo Mua/Bán theo chiến lược, theo dõi % lãi/lỗ và T+ (cần đăng nhập)
 paper.html          Danh mục giả lập: mua/bán theo chiến lược, theo dõi lãi/lỗ (cần đăng nhập)
 reader.html         Đọc báo: tin tổng hợp VnEconomy, CafeF, Vietstock, Investing, Reuters, Bloomberg theo chuyên mục (cần đăng nhập)

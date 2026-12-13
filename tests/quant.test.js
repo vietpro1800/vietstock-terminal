@@ -271,6 +271,77 @@
     ok(JSON.stringify(q.normalizeConfig({ mode: 'rules', rules: { entry: { conds: new Array(6).fill(q.TEMPLATES[1].rules.entry.conds[0]) }, exit: { conds: new Array(6).fill(q.TEMPLATES[1].rules.exit.conds[0]) } }, capital: 1e8 })).length < 8000, 'vừa cột config');
   });
 
+  // ---------- Thư viện chiến lược nổi tiếng ----------
+
+  test('Thư viện: 10–15 mục, mỗi mục có nguồn, quy tắc và lưu ý cho Việt Nam', function () {
+    ok(q.LIBRARY.length >= 10 && q.LIBRARY.length <= 15, 'số mục ' + q.LIBRARY.length);
+    const ids = {};
+    q.LIBRARY.forEach(function (it) {
+      ok(!ids[it.id], 'trùng id ' + it.id); ids[it.id] = 1;
+      ok(it.name && it.author && it.source && it.rule && it.vn, it.id + ' thiếu thông tin');
+      ok(it.kind === 'rules' || it.kind === 'factor', it.id + ' loại sai');
+      ok(!/%\s*\/\s*năm\s*(trong|lịch sử)|CAGR\s*\d/i.test(it.rule + it.vn), it.id + ' không ghi số hiệu quả quảng cáo');
+    });
+  });
+
+  test('Thư viện: mẫu theo quy tắc hợp lệ, chạy được trên rổ và có tín hiệu', function () {
+    const bars = {};
+    const syms = ['AAA', 'BBB', 'CCC', 'DDD'];
+    syms.forEach(function (s, k) {
+      const b = mk(walk(900, 7 + k * 13, 0.0008 + k * 0.0003));
+      b.forEach(function (x, i) { x.volume = i % 9 === 0 ? 3e6 : 1e6; });
+      bars[s] = b;
+    });
+    q.LIBRARY.filter(function (it) { return it.kind === 'rules'; }).forEach(function (it) {
+      const rules = q.cleanRules(it.rules);
+      eq(JSON.stringify(rules), JSON.stringify(q.cleanRules(rules)), it.id + ' chuẩn hóa ổn định');
+      const res = q.portfolio({ symbols: syms, bars: bars }, {
+        def: { mode: 'rules', rules: rules }, capital: 1e9, maxPositions: 4, positionPct: 0.25, start: T0 + 400 * DAY,
+        stopLoss: (it.stopLoss || 0) / 100, takeProfit: (it.takeProfit || 0) / 100 });
+      ok(res.equity.length > 100, it.id + ' đường vốn');
+      let entries = 0;
+      syms.forEach(function (s) { entries += q.ruleSignals(rules, bars[s]).entry.filter(Boolean).length; });
+      ok(entries > 0, it.id + ' không có tín hiệu mua nào');
+      ok(q.normalizeConfig({ mode: 'rules', rules: rules, capital: 1e8, stopLoss: it.stopLoss, takeProfit: it.takeProfit }), it.id + ' lưu được');
+    });
+  });
+
+  test('Thư viện: mẫu nhân tố dùng nhân tố có thật; mẫu chỉ có số liệu tài chính thì không backtest', function () {
+    q.LIBRARY.filter(function (it) { return it.kind === 'factor'; }).forEach(function (it) {
+      Object.keys(it.weights).forEach(function (k) { ok(q.FACTORS[k], it.id + ' nhân tố lạ ' + k); });
+      ok(it.topN >= 2 && it.topN <= 30, it.id + ' topN');
+    });
+    const g = q.LIBRARY.find(function (it) { return it.id === 'greenblatt'; });
+    ok(!q.hasHistoryWeight(g.weights), 'Magic Formula chỉ xếp hạng hôm nay');
+    ok(q.hasHistoryWeight(q.LIBRARY.find(function (it) { return it.id === 'clenow'; }).weights), 'Clenow backtest được');
+  });
+
+  test('Nhân tố xu hướng mượt (Clenow): giá tăng đều 0,1%/phiên → R² = 1, độ dốc năm ≈ 28,6%', function () {
+    const closes = [];
+    for (let i = 0; i < 120; i++) closes.push(10 * Math.pow(1.001, i));
+    const v = q.trendScore(mk(closes), 119, 90);
+    ok(Math.abs(v - (Math.pow(1.001, 252) - 1)) < 1e-6, 'nhận ' + v);
+    eq(q.trendScore(mk(closes), 50, 90), null, 'chưa đủ 90 phiên');
+    // Cùng mức tăng nhưng lắc mạnh hơn → điểm thấp hơn.
+    const noisy = closes.map(function (c, i) { return c * (i % 2 ? 1.04 : 0.96); });
+    ok(q.trendScore(mk(noisy), 119, 90) < v, 'R² thấp hơn thì điểm thấp hơn');
+  });
+
+  test('Xoay vòng theo xu hướng mượt và xếp hạng hôm nay có ROIC', function () {
+    const bars = {}, syms = ['UP', 'FLAT', 'DOWN'];
+    bars.UP = mk(walk(500, 3, 0.002));
+    bars.FLAT = mk(walk(500, 5, 0));
+    bars.DOWN = mk(walk(500, 11, -0.002));
+    const res = q.rotation({ symbols: syms, bars: bars }, { capital: 1e9, start: T0 + 300 * DAY, topN: 1, weights: { trend: 100 } });
+    ok(res.rebalances.length > 3, 'có đổi danh mục');
+    eq(res.rebalances[res.rebalances.length - 1].picks[0], 'UP');
+    const snap = q.snapshotFactors({ UP: { roic: 0.05 }, FLAT: { roic: 0.3 }, DOWN: { roic: 0.1 } }, syms);
+    const now = q.currentScores({ symbols: syms, bars: bars }, { weights: { roic: 100 }, snapshot: snap });
+    eq(now[0].symbol, 'FLAT');
+    eq(now[0].factors.roic, 0.3);
+    throws(function () { q.rotation({ symbols: syms, bars: bars }, { capital: 1e9, start: T0 + 300 * DAY, topN: 1, weights: { roic: 100 } }); }, /lịch sử/);
+  });
+
   // ---------- Báo cáo ----------
   const failed = results.filter(function (r) { return !r.ok; });
   if (isNode) {
