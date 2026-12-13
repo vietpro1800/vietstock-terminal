@@ -17,7 +17,7 @@ function load(stored, osLight, fixed, extra) {
   const handlers = {};
   globalThis.window = globalThis;
   globalThis.VST = undefined;
-  globalThis.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } };
+  globalThis.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
   globalThis.matchMedia = () => ({ matches: !!osLight, addEventListener() {} });
   globalThis.addEventListener = (type, fn) => { handlers[type] = fn; };
   globalThis.document = {
@@ -66,14 +66,13 @@ test('trang data-theme-fixed luôn tối', function () {
   eq(e.theme.fixed, true);
 });
 
-test('Đồ thị kỹ thuật nền trắng: cả trang sáng (data-theme-fixed="light"); trang cố định khác vẫn tối', function () {
-  const e = load('dark', false, true, { store: { 'vst.chart.bg': 'light' }, classes: ['fa-theme'] });
-  eq(e.attrs['data-theme-fixed'], 'light');
+test('Đồ thị kỹ thuật (fa-theme) đổi theo nút chung; khóa cũ vst.chart.bg bị xóa, không còn tác dụng', function () {
+  const e = load('light', false, false, { store: { 'vst.chart.bg': 'light' }, classes: ['fa-theme'] });
   eq(e.attrs['data-theme'], 'light');
-  eq(e.classes.has('chart-light'), true);
-  const o = load('light', false, true, { store: { 'vst.chart.bg': 'light' } });
-  eq(o.attrs['data-theme'], 'dark');
-  eq(load('dark', false, true, { classes: ['fa-theme'] }).attrs['data-theme'], 'dark');
+  eq('vst.chart.bg' in e.store, false);
+  eq(e.classes.has('chart-light'), false);
+  const d = load('dark', false, false, { store: { 'vst.chart.bg': 'light' }, classes: ['fa-theme'] });
+  eq(d.attrs['data-theme'], 'dark');
 });
 
 test('khung khóa theo trang con: lock(\'light\') / lock(true) / lock(false)', function () {

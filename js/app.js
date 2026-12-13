@@ -1,6 +1,8 @@
 // Đồ thị kỹ thuật (dashboard.html, chạy trong khung index.html), bố cục kiểu TradingView: tab mã vừa xem, thanh công cụ, công cụ vẽ dọc,
-// biểu đồ ở giữa, nút khoảng thời gian (1 ngày … 5 năm) phía dưới; cột phải chọn bằng dải biểu tượng: Theo dõi (danh mục theo dõi +
-// chi tiết mã/sổ lệnh realtime), Phân tích (hội chẩn 6 vai trò, js/analysis-pane.js), Thảo luận, Tin tức.
+// biểu đồ ở giữa (chia 1–4 ô, mỗi ô một mã / khung / chỉ báo riêng; ô đang chọn có viền, thanh công cụ và cột phải áp vào ô đó),
+// nút khoảng thời gian (1 ngày … 5 năm) phía dưới; cột phải chọn bằng dải biểu tượng: Theo dõi (danh mục theo dõi +
+// chi tiết mã/sổ lệnh realtime), Phân tích (hội chẩn 6 vai trò, js/analysis-pane.js), Cơ bản, Thảo luận, Tin tức.
+// Chạm lại tab đang mở ở cột phải → thu gọn cột (biểu đồ rộng ra), chạm lần nữa mở lại.
 // Khởi tạo, gắn sự kiện giao diện và tự làm mới.
 // Chỉ chạy sau khi xác nhận đã đăng nhập và tài khoản đang hoạt động.
 VST.auth.guard().then(function (ctx) {
@@ -54,32 +56,48 @@ VST.auth.guard().then(function (ctx) {
   const urlParams = new URLSearchParams(location.search);
   const urlSymbol = (urlParams.get('symbol') || '').trim().toUpperCase();
   const SIDE_TABS = ['watch', 'analysis', 'fund', 'chat', 'news'];
+  const MAX_CELLS = 4;
+  // Mã mặc định cho ô mới khi chia ô (bỏ mã đã có ở ô khác).
+  const CELL_SYMBOLS = ['VNINDEX', 'VN30', 'VN30F1M', 'HPG', 'FPT', 'VCB'];
+
+  // Một ô biểu đồ: cấu hình lưu lại (mã, khung, khoảng, chỉ báo, kiểu, thang).
+  function cleanCell(c) {
+    c = c || {};
+    return {
+      symbol: canonical(SYMBOL_RE.test(c.symbol || '') ? c.symbol : cfg.defaultSymbol),
+      tfKey: cfg.timeframes[c.tfKey] ? c.tfKey : cfg.defaultTimeframe,
+      range: RANGES.some((r) => r.key === c.range) ? c.range : null,
+      // Chỉ báo đang dùng (danh sách instance của js/chart-studies.js). null = dùng chỉ báo mặc định.
+      studies: Array.isArray(c.studies) ? VST.chartStudies.normalizeList(c.studies) : null,
+      chartType: CHART_TYPES.some((t) => t[0] === c.chartType) ? c.chartType : 'candle_solid',
+      scale: ['normal', 'logarithm', 'percentage'].indexOf(c.scale) >= 0 ? c.scale : 'normal',
+    };
+  }
+  // Tùy chọn cũ (1 biểu đồ) nằm ở các trường gốc; bản mới thêm cells/layout/active.
+  const savedCells = Array.isArray(prefs.cells) && prefs.cells.length ? prefs.cells.slice(0, MAX_CELLS).map(cleanCell) : [cleanCell(prefs)];
+  const layout = [1, 2, 3, 4].indexOf(+prefs.layout) >= 0 ? +prefs.layout : 1;
   const state = {
-    symbol: canonical(SYMBOL_RE.test(urlSymbol) ? urlSymbol : (prefs.symbol || cfg.defaultSymbol)),
-    tfKey: cfg.timeframes[prefs.tfKey] ? prefs.tfKey : cfg.defaultTimeframe,
-    range: RANGES.some((r) => r.key === prefs.range) ? prefs.range : null,
-    // Chỉ báo đang dùng (danh sách instance của js/chart-studies.js). Lần đầu: lấy từ cấu hình bật/tắt cũ (prefs.indicators).
-    studies: Array.isArray(prefs.studies) ? VST.chartStudies.normalizeList(prefs.studies) : null,
-    chartType: CHART_TYPES.some((t) => t[0] === prefs.chartType) ? prefs.chartType : 'candle_solid',
-    scale: ['normal', 'logarithm', 'percentage'].indexOf(prefs.scale) >= 0 ? prefs.scale : 'normal',
+    layout: layout,
+    cells: savedCells,
+    active: Math.max(0, Math.min(layout - 1, +prefs.active || 0)),
     recent: Array.isArray(prefs.recent) ? prefs.recent.filter((s) => SYMBOL_RE.test(s)).slice(0, MAX_RECENT) : [],
     // dashboard.html?symbol=HPG&tab=analysis mở thẳng khung Phân tích (ô tìm nhanh, link trang Phân tích mã cũ).
     sideTab: SIDE_TABS.indexOf(urlParams.get('tab')) >= 0 ? urlParams.get('tab')
       : SIDE_TABS.indexOf(prefs.sideTab) >= 0 ? prefs.sideTab : 'watch',
-    loadToken: 0,
+    sideCollapsed: !!prefs.sideCollapsed && !urlParams.get('tab'),
+    sideSymbol: null, // mã cột phải đang theo (= mã ô đang chọn)
     refreshing: false,
     lastRefresh: 0,
   };
+  if (SYMBOL_RE.test(urlSymbol)) state.cells[state.active].symbol = canonical(urlSymbol);
+  while (state.cells.length < state.layout) state.cells.push(newCell());
+  const cur = () => state.cells[state.active];
 
-  let chart = null;
-  if (window.klinecharts) {
-    chart = new VST.ChartView({ main: $('chart-main'), legend: $('legend'), tools: $('draw-tools'), autoBtn: $('auto-btn') }, {
-      valueMarks: true,
-      onStudiesChange: function (list) { state.studies = list; savePrefs(); },
-    });
-  } else {
-    showNotice('Không tải được thư viện biểu đồ. Kiểm tra kết nối Internet rồi tải lại trang.');
-  }
+  // Phần chạy của từng ô: DOM, biểu đồ, lượt tải, giá đóng cửa cuối.
+  const rt = [];
+  const hasCharts = !!window.klinecharts;
+  if (!hasCharts) showNotice('Không tải được thư viện biểu đồ. Kiểm tra kết nối Internet rồi tải lại trang.');
+  const activeView = () => (rt[state.active] && rt[state.active].view) || null;
 
   const board = new VST.PriceBoard($('board-body'), source, selectSymbol);
   // Sổ lệnh realtime (nguồn WebSocket trong data.js) và thảo luận theo mã.
@@ -105,22 +123,28 @@ VST.auth.guard().then(function (ctx) {
   const snow = new VST.SnowflakeView($('fund-snow'), {
     lazy: true,
     admin: !!(ctx.profile && ctx.profile.role === 'admin'),
-    priceOf: (s) => (state.lastClose && state.lastClose.symbol === s ? state.lastClose.c : null),
+    priceOf: function (s) {
+      const r = rt.find((x) => x && x.lastClose && x.lastClose.symbol === s);
+      return r ? r.lastClose.c : null;
+    },
   });
   VST.auth.mountUserBar($('user-bar'), ctx.profile, 'dashboard');
 
   buildControls();
-  selectSymbol(state.symbol);
+  buildCells();
+  renderActive();
+  selectSymbol(cur().symbol);
   // Khung ứng dụng (js/shell.js) gọi để đổi mã khi đã mở sẵn dashboard, không tải lại trang.
   VST.dashboard = {
     // tab: mở luôn khung bên phải này ('analysis', 'news'…), ví dụ từ ô tìm nhanh.
     selectSymbol: function (s, tab) {
       s = canonical(String(s || '').toUpperCase());
-      if (SIDE_TABS.indexOf(tab) >= 0 && tab !== state.sideTab) {
+      if (SIDE_TABS.indexOf(tab) >= 0 && (tab !== state.sideTab || state.sideCollapsed)) {
         state.sideTab = tab;
+        state.sideCollapsed = false;
         renderSideTab();
       }
-      if (SYMBOL_RE.test(s) && s !== state.symbol) selectSymbol(s);
+      if (SYMBOL_RE.test(s) && s !== cur().symbol) selectSymbol(s);
       else savePrefs();
     },
   };
@@ -146,26 +170,6 @@ VST.auth.guard().then(function (ctx) {
       selectSymbol(v);
     });
 
-    // Nền tối (mặc định) / trắng kiểu TradingView cho cả trang: lưu vst.chart.bg, js/theme.js đặt html.chart-light
-    // và data-theme-fixed="light" trước khi vẽ. Màu biểu đồ đọc lúc nạp chart.js nên tải lại trang (giữ mã đang xem).
-    const chartLight = document.documentElement.classList.contains('chart-light');
-    $('chart-bg-btn').textContent = chartLight ? 'Nền tối' : 'Nền trắng';
-    $('chart-bg-btn').addEventListener('click', function () {
-      try { localStorage.setItem('vst.chart.bg', chartLight ? 'dark' : 'light'); } catch (e) { return; }
-      savePrefs();
-      const u = new URL(window.location.href);
-      u.searchParams.set('symbol', state.symbol);
-      window.location.replace(u.href);
-    });
-
-    // Mở khung Phân tích (hội chẩn 6 vai trò) ở cột phải cho mã đang xem; trên điện thoại cuộn tới khung.
-    $('analysis-btn').addEventListener('click', function () {
-      state.sideTab = 'analysis';
-      savePrefs();
-      renderSideTab();
-      if (window.innerWidth < 768) $('side-tabs').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
-
     $('recent-tabs').addEventListener('click', function (e) {
       const close = e.target.closest('button[data-close]');
       if (close) {
@@ -175,7 +179,7 @@ VST.auth.guard().then(function (ctx) {
         return;
       }
       const b = e.target.closest('button[data-symbol]');
-      if (b && b.dataset.symbol !== state.symbol) selectSymbol(b.dataset.symbol);
+      if (b && b.dataset.symbol !== cur().symbol) selectSymbol(b.dataset.symbol);
     });
 
     const assetGroup = $('asset-group');
@@ -185,7 +189,7 @@ VST.auth.guard().then(function (ctx) {
         '<button type="button" data-symbol="' + c.symbol + '" title="' + esc(c.name) + '">' + esc(c.symbol) + '</button>').join('');
     assetGroup.addEventListener('click', function (e) {
       const b = e.target.closest('button[data-symbol]');
-      if (b && b.dataset.symbol !== state.symbol) selectSymbol(b.dataset.symbol);
+      if (b && b.dataset.symbol !== cur().symbol) selectSymbol(b.dataset.symbol);
     });
     // Nhóm tài sản cuộn ngang khi hẹp: mép phải mờ dần nếu còn nút bị khuất.
     const assetFade = function () {
@@ -200,12 +204,13 @@ VST.auth.guard().then(function (ctx) {
       '<button type="button" data-tf="' + k + '" title="' + cfg.timeframes[k].label + '">' + (cfg.timeframes[k].short || cfg.timeframes[k].label) + '</button>').join('');
     tfGroup.addEventListener('click', function (e) {
       const btn = e.target.closest('button[data-tf]');
-      if (!btn || btn.dataset.tf === state.tfKey) return;
-      state.tfKey = btn.dataset.tf;
-      state.range = null;
+      const c = cur();
+      if (!btn || btn.dataset.tf === c.tfKey) return;
+      c.tfKey = btn.dataset.tf;
+      c.range = null;
       savePrefs();
       renderTf();
-      loadChart(false);
+      loadChart(state.active, false);
     });
 
     $('range-group').innerHTML = RANGES.map((r) =>
@@ -214,111 +219,107 @@ VST.auth.guard().then(function (ctx) {
       const b = e.target.closest('button[data-range]');
       if (!b) return;
       const r = RANGES.find((x) => x.key === b.dataset.range);
-      state.range = r.key;
+      const c = cur();
+      c.range = r.key;
       savePrefs();
-      if (r.tf !== state.tfKey) {
-        state.tfKey = r.tf;
+      if (r.tf !== c.tfKey) {
+        c.tfKey = r.tf;
         renderTf();
-        loadChart(false);
+        loadChart(state.active, false);
       } else {
         renderTf();
-        if (chart) chart.setVisibleDays(rangeDays(r));
+        if (activeView()) activeView().setVisibleDays(rangeDays(r));
       }
     });
-    renderTf();
 
-    // Chỉ báo, kiểu biểu đồ, thang giá, chụp ảnh, toàn màn hình (xem js/chart.js).
-    if (chart) {
-      if (state.studies) chart.setStudies(state.studies);
-      else { chart.setIndicators(Object.assign({}, cfg.defaultIndicators, prefs.indicators)); state.studies = chart.getStudies(); }
-      chart.setChartType(state.chartType);
-      chart.setScale(state.scale);
-    }
-    $('ind-btn').addEventListener('click', function () { if (chart) chart.openStudyPicker(); });
-    $('auto-btn').addEventListener('click', function () { if (chart) chart.openAutoPanel($('auto-btn')); });
+    // Chỉ báo, tự vẽ, kiểu biểu đồ, thang giá, chụp ảnh: áp vào ô đang chọn (xem js/chart.js).
+    $('ind-btn').addEventListener('click', function () { if (activeView()) activeView().openStudyPicker(); });
+    $('auto-btn').addEventListener('click', function () { if (activeView()) activeView().openAutoPanel($('auto-btn')); });
     const typeSel = $('chart-type');
     typeSel.innerHTML = CHART_TYPES.map((t) => '<option value="' + t[0] + '">' + t[1] + '</option>').join('');
-    typeSel.value = state.chartType;
     typeSel.addEventListener('change', function () {
-      state.chartType = typeSel.value;
+      cur().chartType = typeSel.value;
       savePrefs();
-      if (chart) chart.setChartType(state.chartType);
-    });
-    const renderScale = () => document.querySelectorAll('#scale-group button[data-scale]').forEach(function (b) {
-      b.setAttribute('aria-pressed', b.dataset.scale === state.scale);
-      b.classList.toggle('active', b.dataset.scale === state.scale);
+      if (activeView()) activeView().setChartType(typeSel.value);
     });
     $('scale-group').addEventListener('click', function (e) {
       const b = e.target.closest('button');
-      if (!b || !chart) return;
-      if (b.dataset.act === 'reset') { chart.resetView(); return; }
+      const v = activeView();
+      if (!b || !v) return;
+      if (b.dataset.act === 'reset') { v.resetView(); return; }
       // Bấm lại thang đang bật thì về thang thường.
-      state.scale = state.scale === b.dataset.scale ? 'normal' : b.dataset.scale;
+      const c = cur();
+      c.scale = c.scale === b.dataset.scale ? 'normal' : b.dataset.scale;
       savePrefs();
-      chart.setScale(state.scale);
+      v.setScale(c.scale);
       renderScale();
     });
-    renderScale();
-    $('shot-btn').addEventListener('click', function () { if (chart) chart.screenshot(); });
-    const fullBtn = $('full-btn');
-    const chartBox = document.querySelector('.fa-main');
-    if (!chartBox.requestFullscreen) fullBtn.hidden = true;
-    fullBtn.addEventListener('click', function () {
-      if (document.fullscreenElement) document.exitFullscreen();
-      else chartBox.requestFullscreen().catch(function () { /* trình duyệt không cho */ });
-    });
-    document.addEventListener('fullscreenchange', function () {
-      const on = document.fullscreenElement === chartBox;
-      fullBtn.textContent = on ? 'Thoát toàn màn hình' : 'Toàn màn hình';
-      fullBtn.setAttribute('aria-pressed', on);
-      if (chart) setTimeout(function () { chart.resize(); }, 50);
-    });
+    $('shot-btn').addEventListener('click', function () { if (activeView()) activeView().screenshot(); });
+
+    // Chia ô biểu đồ: 1, 2, 3, 4 ô.
+    const layoutSel = $('layout-sel');
+    layoutSel.value = String(state.layout);
+    layoutSel.addEventListener('change', function () { setLayout(+layoutSel.value); });
 
     $('notice-close').addEventListener('click', hideNotice);
 
+    // Chạm tab đang mở lần nữa → thu gọn cột phải (biểu đồ rộng ra); chạm lại (hoặc chạm tab khác) → mở.
     $('side-tabs').addEventListener('click', function (e) {
       const b = e.target.closest('button[data-tab]');
       if (!b) return;
-      state.sideTab = b.dataset.tab;
+      if (b.dataset.tab === state.sideTab) state.sideCollapsed = !state.sideCollapsed;
+      else { state.sideTab = b.dataset.tab; state.sideCollapsed = false; }
       savePrefs();
       renderSideTab();
     });
     renderSideTab();
   }
 
+  function renderScale() {
+    document.querySelectorAll('#scale-group button[data-scale]').forEach(function (b) {
+      b.setAttribute('aria-pressed', b.dataset.scale === cur().scale);
+      b.classList.toggle('active', b.dataset.scale === cur().scale);
+    });
+  }
+
   function renderSideTab() {
+    const open = !state.sideCollapsed;
     $('side-tabs').querySelectorAll('button[data-tab]').forEach(function (b) {
       const on = b.dataset.tab === state.sideTab;
-      b.classList.toggle('active', on);
-      b.setAttribute('aria-selected', on);
+      b.classList.toggle('active', on && open);
+      b.setAttribute('aria-selected', on && open);
+      b.title = (b.dataset.title || (b.dataset.title = b.title)) + (on && open ? ' (chạm lần nữa để thu gọn cột)' : '');
     });
+    document.querySelector('.fa-layout').classList.toggle('side-collapsed', !open);
+    $('side-body').hidden = !open;
     $('pane-watch').hidden = state.sideTab !== 'watch';
     $('pane-analysis').hidden = state.sideTab !== 'analysis';
     $('pane-fund').hidden = state.sideTab !== 'fund';
     $('pane-chat').hidden = state.sideTab !== 'chat';
     $('pane-news').hidden = state.sideTab !== 'news';
-    chat.setVisible(state.sideTab === 'chat');
-    news.setVisible(state.sideTab === 'news');
-    analysis.setVisible(state.sideTab === 'analysis');
-    snow.setVisible(state.sideTab === 'fund');
-    $('analysis-btn').classList.toggle('active', state.sideTab === 'analysis');
+    chat.setVisible(open && state.sideTab === 'chat');
+    news.setVisible(open && state.sideTab === 'news');
+    analysis.setVisible(open && state.sideTab === 'analysis');
+    snow.setVisible(open && state.sideTab === 'fund');
   }
 
   function renderTf() {
+    const c = cur();
     const mark = (sel, on) => document.querySelectorAll(sel).forEach(function (b) {
       b.classList.toggle('active', on(b));
       b.setAttribute('aria-pressed', on(b));
     });
-    mark('#tf-group button', (b) => b.dataset.tf === state.tfKey);
-    mark('#range-group button', (b) => b.dataset.range === state.range);
-    $('chart-tf').textContent = cfg.timeframes[state.tfKey].label;
+    mark('#tf-group button', (b) => b.dataset.tf === c.tfKey);
+    mark('#range-group button', (b) => b.dataset.range === c.range);
+    renderCellHead(state.active);
     renderRecent();
   }
 
   function renderRecent() {
-    const tf = cfg.timeframes[state.tfKey];
+    const c = cur();
+    const tf = cfg.timeframes[c.tfKey];
     $('recent-tabs').innerHTML = state.recent.map((s) => {
-      const on = s === state.symbol;
+      const on = s === c.symbol;
       return '<span class="fa-tab' + (on ? ' active' : '') + '">' +
         '<button type="button" data-symbol="' + s + '" aria-pressed="' + on + '">' + s +
           (on ? ' <small>(' + esc(tf.label) + ')</small>' : '') + '</button>' +
@@ -326,41 +327,165 @@ VST.auth.guard().then(function (ctx) {
     }).join('');
   }
 
+  // ---------- Các ô biểu đồ ----------
+
+  function newCell() {
+    const used = state.cells.map((c) => c.symbol);
+    const sym = CELL_SYMBOLS.find((s) => used.indexOf(s) < 0) || cfg.defaultSymbol;
+    return cleanCell({ symbol: sym, tfKey: cfg.defaultTimeframe });
+  }
+
+  // Tạo / gỡ ô theo bố cục hiện tại. Ô ngoài bố cục bị gỡ biểu đồ nhưng giữ cấu hình (mở lại vẫn như cũ).
+  function buildCells() {
+    const grid = $('chart-grid');
+    grid.dataset.layout = state.layout;
+    $('draw-tools').classList.toggle('multi', state.layout > 1);
+    for (let i = 0; i < MAX_CELLS; i++) {
+      if (i < state.layout && !rt[i]) rt[i] = createCell(i);
+      else if (i >= state.layout && rt[i]) {
+        if (rt[i].view) rt[i].view.destroy();
+        rt[i].el.remove();
+        rt[i].tools.remove();
+        rt[i] = null;
+      }
+    }
+  }
+
+  function createCell(i) {
+    const c = state.cells[i];
+    const el = document.createElement('section');
+    el.className = 'fa-chart fa-cell';
+    el.dataset.i = i;
+    el.setAttribute('aria-label', 'Ô biểu đồ ' + (i + 1));
+    el.innerHTML =
+      '<div class="fa-head"><h2><span class="fa-c-sym">—</span><span class="fa-name"></span> · <span class="fa-c-tf"></span></h2>' +
+      '<div class="legend fa-legend"></div></div>' +
+      '<div class="chart-wrap fa-chart-wrap"><div class="chart-main fa-chart-main"></div><div class="loading" hidden>Đang tải dữ liệu…</div></div>';
+    $('chart-grid').appendChild(el);
+    const tools = document.createElement('div');
+    tools.className = 'fa-tset';
+    tools.hidden = i !== state.active;
+    $('draw-tools').appendChild(tools);
+    const cell = { el: el, tools: tools, view: null, loadToken: 0, lastClose: null };
+    // Chạm vào ô (kể cả lúc kéo / vẽ) → chọn ô đó.
+    el.addEventListener('pointerdown', function () { setActive(+el.dataset.i); }, true);
+    el.addEventListener('focusin', function () { setActive(+el.dataset.i); });
+    if (hasCharts) {
+      const view = new VST.ChartView({ main: el.querySelector('.fa-chart-main'), legend: el.querySelector('.fa-legend'), tools: tools, autoBtn: null }, {
+        valueMarks: true,
+        isActive: () => state.active === +el.dataset.i,
+        onStudiesChange: function (list) { state.cells[+el.dataset.i].studies = list; savePrefs(); },
+      });
+      if (c.studies) view.setStudies(c.studies);
+      else { view.setIndicators(Object.assign({}, cfg.defaultIndicators, i === 0 ? prefs.indicators : null)); c.studies = view.getStudies(); }
+      view.setChartType(c.chartType);
+      view.setScale(c.scale);
+      const asset = globalAssets[c.symbol];
+      view.setPrecision(asset ? asset.decimals : 2);
+      cell.view = view;
+    }
+    rt[i] = cell;
+    renderCellHead(i);
+    if (state.lastRefresh) loadChart(i, false); // ô mới khi đổi bố cục; lần đầu refreshAll tải hết
+    return cell;
+  }
+
+  function renderCellHead(i) {
+    const r = rt[i], c = state.cells[i];
+    if (!r) return;
+    const asset = globalAssets[c.symbol] || null, deriv = derivatives[c.symbol] || null;
+    r.el.querySelector('.fa-c-sym').textContent = c.symbol;
+    r.el.querySelector('.fa-name').textContent = asset ? asset.name : deriv ? deriv.name : '';
+    r.el.querySelector('.fa-c-tf').textContent = cfg.timeframes[c.tfKey].label;
+  }
+
+  function setLayout(n) {
+    if ([1, 2, 3, 4].indexOf(n) < 0 || n === state.layout) return;
+    state.layout = n;
+    while (state.cells.length < n) state.cells.push(newCell());
+    if (state.active >= n) state.active = 0;
+    buildCells();
+    renderActive();
+    syncSide(cur().symbol);
+    savePrefs();
+  }
+
+  function setActive(i) {
+    if (i === state.active || !rt[i]) return;
+    state.active = i;
+    renderActive();
+    syncSide(cur().symbol);
+    savePrefs();
+  }
+
+  // Thanh công cụ, công cụ vẽ, nút Tự vẽ, tab mã gần đây theo ô đang chọn.
+  function renderActive() {
+    const c = cur();
+    rt.forEach(function (r, i) {
+      if (!r) return;
+      const on = i === state.active;
+      r.el.classList.toggle('active', on);
+      r.tools.hidden = !on;
+      if (r.view) {
+        r.view.els.autoBtn = on ? $('auto-btn') : null;
+        if (on) r.view._renderAutoBtn();
+      }
+    });
+    $('symbol-input').value = '';
+    $('symbol-input').placeholder = c.symbol;
+    $('chart-type').value = c.chartType;
+    $('layout-sel').value = String(state.layout);
+    $('asset-group').querySelectorAll('button[data-symbol]').forEach(function (b) {
+      b.classList.toggle('active', b.dataset.symbol === c.symbol);
+      b.setAttribute('aria-pressed', b.dataset.symbol === c.symbol);
+    });
+    document.title = c.symbol + ' · ThảoChi Stock';
+    renderScale();
+    renderTf();
+  }
+
+  // Đổi mã của ô đang chọn.
   function selectSymbol(symbol) {
+    const c = cur();
+    const asset = globalAssets[symbol] || null;
+    c.symbol = symbol;
+    state.recent = [symbol].concat(state.recent.filter((s) => s !== symbol)).slice(0, MAX_RECENT);
+    if (activeView()) activeView().setPrecision(asset ? asset.decimals : 2);
+    renderActive();
+    syncSide(symbol);
+    savePrefs();
+    if (state.lastRefresh === 0) refreshAll();
+    else loadChart(state.active, false);
+    if (window.innerWidth < 768) {
+      if (state.layout > 1 && rt[state.active]) rt[state.active].el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      else window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }
+
+  // Cột phải (sổ lệnh, danh mục, phân tích, cơ bản, thảo luận, tin tức) theo mã của ô đang chọn.
+  function syncSide(symbol) {
+    if (state.sideSymbol === symbol) return;
+    state.sideSymbol = symbol;
     const asset = globalAssets[symbol] || null;
     const deriv = derivatives[symbol] || null;
-    state.symbol = symbol;
-    state.recent = [symbol].concat(state.recent.filter((s) => s !== symbol)).slice(0, MAX_RECENT);
-    $('symbol-input').value = '';
-    $('symbol-input').placeholder = symbol;
-    $('chart-title').textContent = symbol;
-    $('chart-name').textContent = asset ? asset.name : deriv ? deriv.name : '';
-    document.title = symbol + ' · ThảoChi Stock';
-    $('asset-group').querySelectorAll('button[data-symbol]').forEach(function (b) {
-      b.classList.toggle('active', b.dataset.symbol === symbol);
-      b.setAttribute('aria-pressed', b.dataset.symbol === symbol);
-    });
     board.setActive(symbol);
-    if (chart) chart.setPrecision(asset ? asset.decimals : 2);
     book.reset(symbol, asset ? asset.decimals : 2);
     if (asset || deriv) {
       // Sổ lệnh realtime chỉ có cho cổ phiếu VN (bảng giá SSI).
       feed.pause();
       book.setUnavailable((deriv ? 'Chưa có sổ lệnh phái sinh' : 'Không có sổ lệnh') + ' · giá theo nến gần nhất');
     } else {
-      feed.watch(symbol, (q) => book.push(q), (s) => book.setStatus(s));
+      feed.watch(symbol, (q) => book.push(q), (st) => book.setStatus(st));
       loadTape(symbol);
     }
+    // Ô đang chọn đã có nến ngày → giá tham khảo cho sổ lệnh ngay.
+    const r = rt[state.active];
+    if (r && r.dailyBars && r.dailyBars.symbol === symbol) book.setFallback(symbol, r.dailyBars.bars);
     chat.setSymbol(symbol);
     news.setSymbol(symbol, asset ? asset.news : deriv ? ['phái sinh', 'VN30F', 'hợp đồng tương lai'] : null,
       asset ? asset.label : symbol);
     analysis.setSymbol(symbol);
     snow.setSymbol(symbol);
-    savePrefs();
-    renderRecent();
-    if (state.lastRefresh === 0) refreshAll();
-    else loadChart(false);
-    if (window.innerWidth < 768) window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   // ---------- Dữ liệu ----------
@@ -374,7 +499,7 @@ VST.auth.guard().then(function (ctx) {
     const now = Math.floor(Date.now() / 1000);
     let bars = [];
     try { bars = await source.getHistoryRange(symbol, now - icfg.days * 86400, now, icfg.resolution); } catch (e) { return; }
-    if (state.symbol !== symbol || !bars.length) return;
+    if (state.sideSymbol !== symbol || !bars.length) return;
     const last = bars[bars.length - 1];
     const day = ov.dateKey(last.time);
     const sess = ov.sessionBars(bars, last.time);
@@ -382,7 +507,7 @@ VST.auth.guard().then(function (ctx) {
     const prev = bars.filter((b) => ov.dateKey(b.time) < day).pop();
     try {
       const ticks = (await tapeSrc.getDay(symbol, last.time)).filter((t) => t.side && ov.dateKey(t.time) === day);
-      if (state.symbol !== symbol) return;
+      if (state.sideSymbol !== symbol) return;
       if (ticks.length) {
         // Nguồn chưa phủ tới đầu phiên → phần trước lệnh đầu tiên gộp theo phút từ nến 1 phút.
         const filled = ov.fillTicks(ticks, sess, prev ? prev.close : null);
@@ -391,37 +516,43 @@ VST.auth.guard().then(function (ctx) {
         return;
       }
     } catch (e) { /* lùi về nến phút */ }
-    if (state.symbol !== symbol) return;
+    if (state.sideSymbol !== symbol) return;
     book.setHistory(symbol, { kind: 'bars', day: day, trades: ov.barTrades(sess, prev ? prev.close : null),
       until: sess[sess.length - 1].time + 60 });
   }
 
-  // keepView = true khi tự làm mới, để không mất vị trí người dùng đang xem.
-  async function loadChart(keepView) {
-    if (!chart) return;
-    const token = ++state.loadToken;
-    const symbol = state.symbol;
-    const tf = cfg.timeframes[state.tfKey];
-    if (!keepView) $('chart-loading').hidden = false;
+  // Tải nến cho ô i. keepView = true khi tự làm mới, để không mất vị trí người dùng đang xem.
+  async function loadChart(i, keepView) {
+    const r = rt[i];
+    if (!r || !r.view) return;
+    const c = state.cells[i];
+    const token = ++r.loadToken;
+    const symbol = c.symbol;
+    const tf = cfg.timeframes[c.tfKey];
+    const loading = r.el.querySelector('.loading');
+    if (!keepView) loading.hidden = false;
     try {
       const bars = await source.getHistory(symbol, tf);
-      if (token !== state.loadToken) return; // đã có yêu cầu mới hơn
-      chart.setData(symbol, bars, tf, keepView);
+      if (token !== r.loadToken || rt[i] !== r) return; // đã có yêu cầu mới hơn / ô đã gỡ
+      r.view.setData(symbol, bars, tf, keepView);
       if (bars.length) {
-        state.lastClose = { symbol: symbol, c: bars[bars.length - 1].c };
-        snow.rerender(); // bản FiinPro: P/E, P/B theo giá mới
+        r.lastClose = { symbol: symbol, c: bars[bars.length - 1].c };
+        if (i === state.active) snow.rerender(); // bản FiinPro: P/E, P/B theo giá mới
       }
-      const r = RANGES.find((x) => x.key === state.range);
-      if (!keepView && r && r.tf === state.tfKey) chart.setVisibleDays(rangeDays(r));
+      const rg = RANGES.find((x) => x.key === c.range);
+      if (!keepView && rg && rg.tf === c.tfKey) r.view.setVisibleDays(rangeDays(rg));
       // Nến ngày cho sổ lệnh hiện giá tham khảo khi chưa có dữ liệu realtime.
-      if (tf.resolution === 'D' && !tf.aggregate) book.setFallback(symbol, bars);
+      if (tf.resolution === 'D' && !tf.aggregate) {
+        r.dailyBars = { symbol: symbol, bars: bars };
+        if (symbol === state.sideSymbol) book.setFallback(symbol, bars);
+      }
       return true;
     } catch (err) {
-      if (token !== state.loadToken) return;
-      showNotice(messageOf(err));
+      if (token !== r.loadToken) return;
+      showNotice((state.layout > 1 ? symbol + ': ' : '') + messageOf(err));
       return false;
     } finally {
-      if (token === state.loadToken) $('chart-loading').hidden = true;
+      if (token === r.loadToken) loading.hidden = true;
     }
   }
 
@@ -449,7 +580,9 @@ VST.auth.guard().then(function (ctx) {
     state.refreshing = true;
     setStatus('loading', 'Đang cập nhật…');
     const first = state.lastRefresh === 0;
-    const results = await Promise.all([loadChart(!first), refreshBoard()]);
+    const loads = [];
+    for (let i = 0; i < state.layout; i++) loads.push(loadChart(i, !first));
+    const results = await Promise.all(loads.concat([refreshBoard()]));
     analysis.refresh(); // chỉ tải khi khung Phân tích đang mở và kết quả đã cũ
     snow.refresh();
     state.lastRefresh = Date.now();
@@ -496,11 +629,14 @@ VST.auth.guard().then(function (ctx) {
   }
 
   function savePrefs() {
+    const c = cur();
     try {
+      // Các trường gốc = ô đang chọn (tương thích bản 1 biểu đồ); cells = mọi ô.
       localStorage.setItem(STORE_KEY, JSON.stringify({
-        symbol: state.symbol, tfKey: state.tfKey, range: state.range, studies: state.studies,
-        chartType: state.chartType, scale: state.scale,
-        recent: state.recent, sideTab: state.sideTab,
+        symbol: c.symbol, tfKey: c.tfKey, range: c.range, studies: c.studies,
+        chartType: c.chartType, scale: c.scale,
+        recent: state.recent, sideTab: state.sideTab, sideCollapsed: state.sideCollapsed,
+        layout: state.layout, active: state.active, cells: state.cells,
       }));
     } catch (e) { /* bỏ qua: chế độ ẩn danh hoặc bị chặn lưu trữ */ }
   }

@@ -85,6 +85,9 @@
   --ssi-floor: #00c7ff;
   --ssi-tab: #1c77a4;
   --ssi-accent: #1aa67c;
+  --ssi-soft: #c1c1c1;   /* chữ nút nhóm / chế độ xem chưa chọn */
+  --ssi-strong: #ffffff; /* chữ nút đang chọn / rê chuột */
+  --ssi-foot: #9d9da0;   /* chân trang */
 
   /* Bản đồ nhiệt (heatmap.html): mức màu giảm d5 (mạnh) … d1, đứng giá z, tăng u1 … u5 (mạnh). */
   --hm-bg: #000000;
@@ -157,9 +160,12 @@
   --tp-smoke: rgba(255, 255, 255, 0.55);
   --tp-text: #f6e9d2;
   --tp-dim: #c7a98a;
+  --tp-on-red: #f6e9d2;              /* chữ trên bảng đỏ (bàn thờ) — giống nhau ở cả 2 giao diện */
+  --tp-input: rgba(0, 0, 0, 0.3);
+  --tp-shadow: #000000;              /* bóng chữ nổi trên sàn */
 
   /* Dashboard (dashboard.html): bố cục kiểu TradingView, màu theo nền đen tuyền – xanh than chung; biểu đồ nền tối
-     (nút "Nền trắng" trên thanh công cụ đặt html.chart-light, xem khối Dashboard bên dưới). */
+     (giao diện sáng: khối html.fa-theme[data-theme="light"] ở mục Dashboard bên dưới). */
   --fa-nav: #0a131c;
   --fa-bar: #000000;
   --fa-line: #172233;
@@ -1454,17 +1460,17 @@ body.pbpage .ub-link:hover, body.pbpage .ub-btn:hover { background: var(--ssi-ho
 .pb-groups button, .pb-sector {
   flex: none; min-height: 40px; padding: 0 12px;
   background: none; border: 0; border-bottom: 2px solid transparent;
-  color: #c1c1c1; font-weight: 500; font-size: 13px; cursor: pointer; white-space: nowrap;
+  color: var(--ssi-soft); font-weight: 500; font-size: 13px; cursor: pointer; white-space: nowrap;
 }
-.pb-groups button:hover, .pb-sector:hover { color: #fff; }
-.pb-groups button.active { color: #fff; font-weight: 700; border-bottom-color: var(--ssi-tab); }
+.pb-groups button:hover, .pb-sector:hover { color: var(--ssi-strong); }
+.pb-groups button.active { color: var(--ssi-strong); font-weight: 700; border-bottom-color: var(--ssi-tab); }
 .pb-sector { max-width: 190px; min-height: 34px; background: var(--ssi-bg); border: 1px solid var(--ssi-input-border); border-radius: 4px; }
-.pb-sector.active { color: #fff; border-color: var(--ssi-tab); }
+.pb-sector.active { color: var(--ssi-strong); border-color: var(--ssi-tab); }
 .pb-sector option { background: var(--ssi-bg); color: var(--ssi-text); }
 .pb-view { background: var(--ssi-bg); border-color: var(--ssi-input-border); border-radius: 4px; }
-.pb-view button { min-height: 32px; border-radius: 3px; color: #c1c1c1; }
+.pb-view button { min-height: 32px; border-radius: 3px; color: var(--ssi-soft); }
 .pb-view button.active { background: var(--ssi-accent); color: #fff; }
-.pb-rt { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #c1c1c1; }
+.pb-rt { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ssi-soft); }
 
 /* Bảng cuộn cả hai chiều bên trong khung (trang không cuộn ngang); tiêu đề và cột CK dính lại. */
 .pb-wrap { margin: 0; max-height: 75vh; overflow: auto; background: var(--ssi-row-even); overscroll-behavior: contain; }
@@ -1503,11 +1509,11 @@ body.pbpage .ub-link:hover, body.pbpage .ub-btn:hover { background: var(--ssi-ho
   border: 0; background: none; color: var(--ssi-dim); font-size: 14px; line-height: 1; cursor: pointer;
 }
 .pb-pin.on { color: var(--ssi-ref); }
-.pb-pin:hover { color: #fff; }
+.pb-pin:hover { color: var(--ssi-strong); }
 .pb-empty { padding: 24px 12px; text-align: center !important; color: var(--ssi-head-text); white-space: normal; }
 
 body.pbpage .notice { margin: 6px var(--gutter) 0; }
-body.pbpage .footer { padding: 6px var(--gutter); background: var(--ssi-deep); color: #9d9da0; }
+body.pbpage .footer { padding: 6px var(--gutter); background: var(--ssi-deep); color: var(--ssi-foot); }
 
 @media (min-width: 600px) {
   .pb-search { flex: 0 1 220px; }
@@ -1545,8 +1551,8 @@ html.fa-theme, html.fa-theme[data-theme] { /* [data-theme] để thắng khối 
   --chart-border: var(--fa-chart-border); --chart-active: var(--fa-chart-cross); --chart-rsi-band: var(--fa-rsi-band);
   --chart-mark-text: var(--fa-mark-text);
 }
-/* Nền trắng kiểu TradingView cho cả trang (js/theme.js đặt class + data-theme-fixed="light" khi localStorage vst.chart.bg = 'light'). */
-html.fa-theme.chart-light {
+/* Giao diện sáng (nút đổi giao diện chung): nền trắng kiểu TradingView. */
+html.fa-theme[data-theme="light"] {
   --fa-chart-bg: #ffffff; --fa-chart-text: #131722; --fa-chart-grid: #f0f3fa; --fa-chart-border: #e0e3eb;
   --fa-chart-cross: #d1d4dc; --fa-rsi-band: #f2eef9; --fa-mark-text: #ffffff; --fa-chart-veil: rgba(255, 255, 255, 0.6);
   --fa-nav: #ffffff; --fa-bar: #ffffff; --fa-line: #e0e3eb; --fa-row-a: #f0f3fa; --fa-row-b: #f8f9fd;
@@ -1711,6 +1717,26 @@ body.fa .notice { margin: 6px var(--gutter) 0; }
 .fa-chart-main { height: calc(340px + var(--subs-h, 0px)); }
 .fa-chart .loading { background: var(--fa-chart-veil); color: var(--fa-chart-text); }
 
+/* Chia ô biểu đồ (1–4 ô, js/app.js): điện thoại xếp chồng; từ 768px 2 ô cạnh nhau, 3 ô = 1 lớn trái + 2 nhỏ phải, 4 ô = 2×2.
+   Ô đang chọn có viền màu nhấn (chỉ khi > 1 ô); công cụ vẽ của từng ô nằm trong #draw-tools, chỉ hiện bộ của ô đang chọn. */
+.fa-grid { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; background: var(--fa-gap); }
+.fa-cell { min-height: 0; }
+.fa-grid:not([data-layout="1"]) .fa-cell.active { outline: 2px solid var(--fa-tab); outline-offset: -2px; z-index: 1; }
+.fa-grid:not([data-layout="1"]) .fa-chart-main { height: calc(280px + var(--subs-h, 0px)); }
+.fa-tset { display: contents; }
+.fa-tset[hidden] { display: none; }
+.fa-layout-sel select { min-width: 56px; }
+/* Ô chỉ báo dưới: tay kéo trên đường phân cách để đổi độ cao (chart.js đặt vị trí từng tay kéo). */
+.cs-handles { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.cs-resize {
+  position: absolute; height: 18px; margin-top: -9px; pointer-events: auto; cursor: row-resize; touch-action: none; z-index: 3;
+}
+.cs-resize::after {
+  content: ""; position: absolute; left: 50%; top: 7px; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px;
+  background: var(--fa-line); opacity: 0.7; transition: opacity 0.15s, background 0.15s;
+}
+.cs-resize:hover::after, .cs-resize.on::after { opacity: 1; background: var(--fa-tab); }
+
 .fa-bottom {
   display: flex; align-items: center; gap: 8px; padding: 2px 8px;
   border-top: 1px solid var(--fa-line); background: var(--fa-bar);
@@ -1784,11 +1810,6 @@ body.fa .notice { margin: 6px var(--gutter) 0; }
   .cs-list { padding-right: 12px; }
 }
 
-/* Toàn màn hình (nút Toàn màn hình): khung biểu đồ lấp đầy màn hình. */
-.fa-main:fullscreen { height: 100%; overflow: hidden; }
-.fa-main:fullscreen .fa-body { flex: 1; min-height: 0; }
-.fa-main:fullscreen .fa-chart-wrap { min-height: 0; }
-.fa-main:fullscreen .fa-chart-main { height: 100%; }
 .fa-clock { margin-left: auto; flex: none; font-size: 12px; color: var(--fa-text); font-variant-numeric: tabular-nums; }
 
 /* Cột phải kiểu TradingView: dải biểu tượng (.fa-rail) chọn khung — Theo dõi (danh mục theo dõi + chi tiết mã/sổ lệnh),
@@ -1817,6 +1838,7 @@ body.fa .notice { margin: 6px var(--gutter) 0; }
   .fa-rail .count-badge { position: static; margin-left: 2px; }
 }
 .fa-side-body { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.fa-side-body[hidden] { display: none; } /* cột phải thu gọn */
 .fa-pane { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .fa-pane[hidden] { display: none; }
 .fa-pane:not(.fa-watch), .fa-wl, .fa-book { padding: 8px; background: var(--fa-panel); }
@@ -1878,6 +1900,13 @@ body.fa .footer { padding: 6px var(--gutter) 14px; }
   .fa-rail .count-badge { position: absolute; top: 2px; right: 0; margin: 0; }
   .fa-book { order: 0; }
   .fa-actions { margin-left: auto; }
+  /* Chia ô từ 768px. */
+  .fa-grid[data-layout="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fa-grid[data-layout="3"] { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  .fa-grid[data-layout="3"] .fa-cell:first-child { grid-row: span 2; }
+  .fa-grid[data-layout="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* Chạm lại tab đang mở ở cột phải → thu gọn cột, biểu đồ rộng ra (chỉ còn dải biểu tượng). */
+  .fa-layout.side-collapsed { grid-template-columns: minmax(0, 1fr) 46px; }
 }
 @media (min-width: 768px) and (min-height: 560px) {
   body.fa { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; padding-bottom: 0; }
@@ -1885,8 +1914,10 @@ body.fa .footer { padding: 6px var(--gutter) 14px; }
   body.fa .fa-layout { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); }
   body.fa .fa-main { min-height: 0; }
   body.fa .fa-body { flex: 1; min-height: 0; }
-  body.fa .fa-chart-main { height: 100%; min-height: 0; }
+  body.fa .fa-chart-main, body.fa .fa-grid:not([data-layout="1"]) .fa-chart-main { height: 100%; min-height: 0; }
   body.fa .fa-chart-wrap { min-height: 0; }
+  body.fa .fa-grid { min-height: 0; grid-auto-rows: minmax(0, 1fr); }
+  body.fa .fa-grid[data-layout="3"], body.fa .fa-grid[data-layout="4"] { grid-template-rows: repeat(2, minmax(0, 1fr)); }
   body.fa .fa-layout { align-items: stretch; }
   body.fa .fa-side { min-height: 0; }
   body.fa .fa-pane { flex: 1; min-height: 0; }
@@ -2044,7 +2075,7 @@ body.hmpage { background: var(--hm-bg); --shadow: none; --sheen: none; }
   position: absolute; z-index: 5; max-width: min(280px, calc(100% - 8px));
   padding: 8px 10px; display: grid; gap: 2px;
   background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--radius);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5); font-size: 12px; pointer-events: none;
+  box-shadow: var(--pop-shadow); font-size: 12px; pointer-events: none;
 }
 .hm-tip[hidden] { display: none; }
 .hm-tip b { font-size: 13px; }
@@ -2658,7 +2689,7 @@ button.tp-tile:hover { border-color: var(--tp-gold-dim); }
   border-top: 3px solid var(--tp-gold); box-shadow: 0 6px 12px rgba(0, 0, 0, 0.5);
 }
 .tp-plaque { color: var(--tp-gold); font-weight: 700; letter-spacing: 2px; font-size: 15px; }
-.tp-target { font-size: 12px; color: var(--tp-text); }
+.tp-target { font-size: 12px; color: var(--tp-on-red); }
 
 /* Sàn điện, thảm đỏ, các nhà sư */
 .tp-floor { position: relative; min-height: 250px; margin: 0 calc(-1 * var(--gutter)); padding: 14px 6px 120px; }
@@ -2678,7 +2709,7 @@ button.tp-tile:hover { border-color: var(--tp-gold-dim); }
 .tp-monk-name {
   position: absolute; top: 0; left: 50%; transform: translateX(-50%);
   max-width: 100%; font-size: 8.5px; color: var(--tp-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  text-shadow: 0 1px 2px #000;
+  text-shadow: 0 1px 2px var(--tp-shadow);
 }
 .tp-monk.me .tp-monk-name { color: var(--tp-gold); font-weight: 700; z-index: 1; max-width: 150%; top: -12px; }
 .tp-monk-head {
@@ -2745,7 +2776,7 @@ button.tp-tile:hover { border-color: var(--tp-gold-dim); }
 }
 .tp-chip:hover { border-color: var(--tp-gold); }
 .tp-form { display: flex; flex-wrap: wrap; gap: 6px; }
-.tp-input { flex: 1 1 100%; min-width: 0; height: 44px; font-size: 16px; background: rgba(0, 0, 0, 0.3); color: var(--tp-text); }
+.tp-input { flex: 1 1 100%; min-width: 0; height: 44px; font-size: 16px; background: var(--tp-input); color: var(--tp-text); }
 .tp-btn {
   flex: 1 1 0; min-height: 44px; padding: 0 12px; border-radius: 10px; font: inherit; font-weight: 700; cursor: pointer;
 }
@@ -2758,7 +2789,7 @@ button.tp-tile:hover { border-color: var(--tp-gold-dim); }
 .tp-fx { position: absolute; inset: 0; z-index: 5; pointer-events: none; overflow: hidden; }
 .tp-float {
   position: absolute; transform: translate(-50%, 0); max-width: 80%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  font-weight: 700; font-size: 14px; text-shadow: 0 1px 3px #000; animation: tp-rise 1.8s ease-out forwards;
+  font-weight: 700; font-size: 14px; text-shadow: 0 1px 3px var(--tp-shadow); animation: tp-rise 1.8s ease-out forwards;
 }
 .tp-float-merit { color: var(--tp-gold); }
 .tp-float-pray { color: var(--tp-text); padding: 2px 10px; border-radius: 999px; background: var(--tp-card); border: 1px solid var(--tp-gold-dim); }
@@ -3153,7 +3184,7 @@ tbody tr { transition: background-color 0.12s; }
 
 /* ---------- Giao diện sáng (js/theme.js đặt html[data-theme="light"]) ---------- */
 /* Nền xám rất nhạt, thẻ trắng, viền xanh than mờ, bóng mềm. Màu giá đậm hơn để đọc rõ trên nền trắng.
-   Trang có bảng màu riêng đặt <html data-theme-fixed> nên luôn tối. --bg-panel, --grid, --accent vẫn là hex 6 ký tự. */
+   Chỉ trang Đăng nhập / Đặt lại mật khẩu đặt <html data-theme-fixed> nên luôn tối. --bg-panel, --grid, --accent vẫn là hex 6 ký tự. */
 html[data-theme="light"] {
   --bg: #f3f5f9;
   --bg-panel: #ffffff;
@@ -3215,6 +3246,34 @@ html[data-theme="light"] {
   --info-border: #bfdbfe;
   --info-text: #1e40af;
   color-scheme: light;
+}
+
+/* Bảng giá, Bản đồ nhiệt, Khấn mã ở giao diện sáng (trang có bảng màu riêng nhưng đổi theo nút giao diện chung).
+   Đồ thị kỹ thuật: khối html.fa-theme[data-theme="light"] ở mục Dashboard. Chỉ Đăng nhập / Đặt lại mật khẩu luôn tối. */
+html[data-theme="light"] {
+  --ssi-bg: #ffffff; --ssi-deep: #f3f5f9; --ssi-bar: #f3f5f9; --ssi-input-border: #cbd5e1;
+  --ssi-row-odd: #f5f7fb; --ssi-row-even: #ffffff; --ssi-col: #eef2f7; --ssi-ix-row: #f5f7fb;
+  --ssi-line: #e2e8f0; --ssi-hover: #e6eefb; --ssi-chart-grid: #eef2f7;
+  --ssi-text: #0f172a; --ssi-head-text: #475569; --ssi-dim: #64748b;
+  --ssi-up: #0a9b2c; --ssi-down: #e0001a; --ssi-ref: #b58b00; --ssi-ceil: #b100c7; --ssi-floor: #0087b8;
+  --ssi-tab: #1c77a4; --ssi-accent: #1aa67c;
+  --ssi-soft: #475569; --ssi-strong: #0f172a; --ssi-foot: #64748b;
+
+  --hm-bg: #ffffff;
+  --hm-d5: #e5333f; --hm-d4: #ef6a72; --hm-d3: #f5959b; --hm-d2: #f9bcc0; --hm-d1: #fcdcde;
+  --hm-z: #f1ecd2;
+  --hm-u1: #d7f0e2; --hm-u2: #b3e3c7; --hm-u3: #7fd0a2; --hm-u4: #3cb478; --hm-u5: #12995a;
+  --hm-ceil: #c35be0; --hm-floor: #36a9d6; --hm-na: #e5e9ef; --hm-text: #0f172a;
+
+  --tp-bg: #fbf3e6; --tp-wall: #f3dcc4; --tp-wall-dark: #e7c7a3; --tp-floor-a: #f1d7bf; --tp-floor-b: #ead0b5;
+  --tp-carpet: #c8282e; --tp-gold: #b8860b; --tp-gold-dim: #8a6418; --tp-wood: #a0673a; --tp-wood-dark: #5c3a1c;
+  --tp-card: rgba(255, 250, 242, 0.92); --tp-text: #3b1a10; --tp-dim: #7a5a44; --tp-smoke: rgba(90, 70, 60, 0.35);
+  --tp-input: rgba(255, 255, 255, 0.8); --tp-shadow: rgba(255, 255, 255, 0.9);
+}
+/* Bảng giá LED trong Khấn mã giữ nền tối → giữ màu giá sáng của giao diện tối. */
+html[data-theme="light"] .tp-board {
+  --ssi-up: #0bdf39; --ssi-down: #ff0017; --ssi-ref: #fdfc12; --ssi-ceil: #f23aff; --ssi-floor: #00c7ff;
+  --ssi-text: #dfe1e3; --ssi-dim: #8b95a8;
 }
 
 /* ---------- Ô tìm nhanh của khung (Ctrl/⌘+K hoặc "/", js/shell.js + js/palette.js) ---------- */

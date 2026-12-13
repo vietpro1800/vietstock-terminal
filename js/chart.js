@@ -25,19 +25,37 @@ window.VST = window.VST || {};
   const MAX_STUDIES = 25;
   const MAX_HISTORY = 60;
 
-  const css = getComputedStyle(document.documentElement);
-  const color = function (name) { return css.getPropertyValue(name).trim(); };
-  // Trang có thể đặt màu riêng cho vùng biểu đồ (--chart-*), ví dụ biểu đồ nền trắng của dashboard.
-  const chartColor = (name, fallback) => color(name) || color(fallback);
-  const C = {
-    text: chartColor('--chart-text', '--text'), dim: chartColor('--chart-dim', '--text-dim'),
-    grid: chartColor('--chart-grid', '--grid'), border: chartColor('--chart-border', '--border'),
-    active: chartColor('--chart-active', '--bg-active'), accent: color('--accent'),
-    up: color('--up'), down: color('--down'), ref: color('--ref'),
-    ma20: color('--ma20'), ma50: color('--ma50'), ma200: color('--ma200'),
-    rsiBand: color('--chart-rsi-band'), // nền vùng giữa hai mức của RSI, Stochastic… (bỏ trống = tô nhạt theo màu đường)
-    markText: chartColor('--chart-mark-text', '--text'), // chữ trên nhãn giá trị chỉ báo
-  };
+  // Khối lượng nằm chung khung giá (trục riêng, không hiện thang): cột KL chiếm 20% dưới cùng,
+  // nến được đẩy lên bằng khoảng trống dưới của trục giá.
+  const VOL_AXIS = 'vst_vol_axis';
+  const VOL_SHARE = 0.2;
+  const PRICE_GAP = { top: 0.2, bottom: 0.1 };      // mặc định của thư viện
+  const PRICE_GAP_VOL = { top: 0.1, bottom: 0.32 }; // có KL: đáy nến cách mép dưới ~22% chiều cao
+  // Kéo trục giá để thu/phóng: hệ số = e^(dy / Y_ZOOM_PX), như nhau ở mọi khung (thư viện tính theo vị trí trên trang
+  // nên khung chỉ báo phía dưới rất chậm).
+  const Y_ZOOM_PX = 240;
+  const PANE_H_KEY = 'vst.chart.paneh.v1'; // chiều cao khung chỉ báo theo loại chỉ báo (kéo vạch ngăn)
+  const PANE_H_DEF = 96, PANE_H_MIN = 40, PANE_H_MAX = 480;
+  const VIEWS = new Set(); // các biểu đồ đang sống (đổi giao diện sáng/tối → vẽ lại màu)
+
+  // Màu đọc từ biến CSS; đọc lại khi đổi giao diện sáng / tối (VST.theme.onChange).
+  // Trang có thể đặt màu riêng cho vùng biểu đồ (--chart-*), ví dụ dashboard.
+  const C = {};
+  function readColors() {
+    const css = getComputedStyle(document.documentElement);
+    const color = function (name) { return css.getPropertyValue(name).trim(); };
+    const chartColor = (name, fallback) => color(name) || color(fallback);
+    Object.assign(C, {
+      text: chartColor('--chart-text', '--text'), dim: chartColor('--chart-dim', '--text-dim'),
+      grid: chartColor('--chart-grid', '--grid'), border: chartColor('--chart-border', '--border'),
+      active: chartColor('--chart-active', '--bg-active'), accent: color('--accent'),
+      up: color('--up'), down: color('--down'), ref: color('--ref'),
+      ma20: color('--ma20'), ma50: color('--ma50'), ma200: color('--ma200'),
+      rsiBand: color('--chart-rsi-band'), // nền vùng giữa hai mức của RSI, Stochastic… (bỏ trống = tô nhạt theo màu đường)
+      markText: chartColor('--chart-mark-text', '--text'), // chữ trên nhãn giá trị chỉ báo
+    });
+  }
+  readColors();
   const HEX = /^#[0-9a-f]{6}$/i;
   const alpha = (hex, a) => (HEX.test(hex) ? hex + a : hex); // màu dạng hex 6 ký tự + độ trong suốt
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -214,8 +232,34 @@ window.VST = window.VST || {};
       content: { path: path, style: 'stroke', lineWidth: 1.2 },
     };
   }
-  const FEATURES_ON = [featureStyle('vst_vis', FEATURE_PATHS.vst_vis), featureStyle('vst_set', FEATURE_PATHS.vst_set), featureStyle('vst_del', FEATURE_PATHS.vst_del)];
-  const FEATURES_OFF = [featureStyle('vst_vis', FEATURE_PATHS.vst_vis_off), featureStyle('vst_set', FEATURE_PATHS.vst_set), featureStyle('vst_del', FEATURE_PATHS.vst_del)];
+  let FEATURES_ON = [], FEATURES_OFF = [];
+  function buildFeatures() {
+    FEATURES_ON = [featureStyle('vst_vis', FEATURE_PATHS.vst_vis), featureStyle('vst_set', FEATURE_PATHS.vst_set), featureStyle('vst_del', FEATURE_PATHS.vst_del)];
+    FEATURES_OFF = [featureStyle('vst_vis', FEATURE_PATHS.vst_vis_off), featureStyle('vst_set', FEATURE_PATHS.vst_set), featureStyle('vst_del', FEATURE_PATHS.vst_del)];
+  }
+  buildFeatures();
+
+  // Thang trục khối lượng: từ 0, cột cao nhất đang nhìn thấy = VOL_SHARE chiều cao khung.
+  function volRange(p) {
+    const top = Math.max(p.defaultRange.realTo, 1) / VOL_SHARE;
+    return { from: 0, to: top, range: top, realFrom: 0, realTo: top, realRange: top, displayFrom: 0, displayTo: top, displayRange: top };
+  }
+
+  // Kéo trục giá (chuột / chạm): thay hệ số phóng của thư viện (pageY / pageY lúc bắt đầu) bằng e^(dy / Y_ZOOM_PX)
+  // để khung chỉ báo ở dưới cũng nhạy như khung giá. Dùng phần nội bộ của KLineChart 10.0.3 — không có thì giữ nguyên.
+  function yZoomFactor(dy) { return Math.exp(dy / Y_ZOOM_PX); }
+  function patchYZoom(chart) {
+    const ev = chart && chart._chartEvent;
+    if (!ev || typeof ev._processYAxisScalingEvent !== 'function' || ev.__vstYZoom) return false;
+    const orig = ev._processYAxisScalingEvent;
+    ev._processYAxisScalingEvent = function (widget, event) {
+      const base = this._yAxisStartScaleDistance;
+      if (base && event && isFinite(event.pageY)) event = Object.assign({}, event, { pageY: base * yZoomFactor(event.pageY - base) });
+      return orig.call(this, widget, event);
+    };
+    ev.__vstYZoom = true;
+    return true;
+  }
 
   // Vẽ thêm: vùng giữa hai mức, mức kẻ ngang, vùng tô giữa hai đường, hồ sơ khối lượng. Trả true = không vẽ đường mặc định.
   function drawExtras(s, p) {
@@ -393,6 +437,12 @@ window.VST = window.VST || {};
     return m >= 60 && m % 60 === 0 ? { type: 'hour', span: m / 60 } : { type: 'minute', span: m };
   }
 
+  // Chiều cao mới của khung chỉ báo khi kéo tay kéo lên dy px (âm = kéo xuống); room = phần khung giá còn nhường được.
+  function paneHeightFor(h0, dy, room) {
+    const max = Math.min(PANE_H_MAX, h0 + Math.max(0, room));
+    return Math.round(Math.max(PANE_H_MIN, Math.min(Math.max(max, PANE_H_MIN), h0 + dy)));
+  }
+
   // Nến Heikin Ashi từ nến thường (cùng thời điểm, khối lượng).
   function heikinAshi(data) {
     const out = [];
@@ -469,6 +519,8 @@ window.VST = window.VST || {};
       this._hidden = false;
       this._applying = false;
       this._history = { stack: [], index: -1 };
+      this._paneH = {}; // uid → chiều cao khung chỉ báo
+      this._volOn = false;
       const ap = readJson(AUTO_KEY, {}) || {};
       const keys = VST.chartAuto ? VST.chartAuto.KEYS : [];
       this._auto = { on: Array.isArray(ap.on) ? ap.on.filter((k) => keys.indexOf(k) >= 0) : [], result: null, timer: null, panel: null };
@@ -499,10 +551,34 @@ window.VST = window.VST || {};
       this.chart.setOffsetRightDistance(12);
       this.chart.subscribeAction('onCrosshairChange', (c) => this._updateLegend(c));
       this.chart.subscribeAction('onIndicatorTooltipFeatureClick', (e) => this._onFeature(e));
+      this.chart.subscribeAction('onPaneDrag', () => this._onPaneDrag());
+      patchYZoom(this.chart);
       this._buildTools();
       this._buildDrawBar();
+      this._buildPaneHandles();
       this._bindKeys();
       this._renderAutoBtn();
+      VIEWS.add(this);
+    }
+
+    // Đổi giao diện sáng / tối: đọc lại màu (readColors đã chạy) rồi áp vào biểu đồ.
+    _applyTheme() {
+      if (this._dead) return;
+      if (VST.chartDraw) Object.assign(VST.chartDraw.defaults, { color: C.accent, up: C.up, down: C.down, text: C.text });
+      this.chart.setStyles(chartStyles(this.opts.valueMarks));
+      this._scheduleAuto();
+    }
+
+    // Gỡ biểu đồ (bỏ ô khi đổi bố cục): hủy KLineChart và các phần tử phụ.
+    destroy() {
+      if (this._dead) return;
+      this._dead = true;
+      VIEWS.delete(this);
+      clearTimeout(this._auto.timer);
+      if (this._ro) this._ro.disconnect();
+      [this._menu, this._auto.panel, this._bar, this._picker, this._settings, this._handles].forEach((el) => { if (el && el.remove) el.remove(); });
+      if (this.els.tools) this.els.tools.innerHTML = '';
+      try { KC.dispose(this.els.main); } catch (e) { /* bỏ qua */ }
     }
 
     // symbol: mã đang xem; bars: dữ liệu từ data.js; tf: khung thời gian;
@@ -553,7 +629,7 @@ window.VST = window.VST || {};
     // Về khung mặc định: ~120 nến gần nhất (ít hơn trên màn hình hẹp), cuộn tới nến mới nhất.
     resetView() {
       const size = this.chart.getSize(CANDLE_PANE, 'main');
-      const n = window.innerWidth < 600 ? 60 : 120;
+      const n = size && size.width < 500 ? 60 : 120; // theo bề rộng ô (chia nhiều ô thì ô hẹp)
       if (size && size.width) this.chart.setBarSpace(Math.max(2, Math.min(24, size.width / n)));
       this.chart.scrollToRealTime();
     }
@@ -600,7 +676,14 @@ window.VST = window.VST || {};
     // Thang giá khung chính: normal, logarithm, percentage.
     setScale(name) {
       const n = ['normal', 'logarithm', 'percentage'].indexOf(name) >= 0 ? name : 'normal';
-      this.chart.overrideYAxis({ paneId: CANDLE_PANE, name: n });
+      this._scale = n;
+      // Chỉ trục giá (không đụng trục khối lượng cùng khung). Đổi thang tạo lại trục → đặt lại khoảng trống.
+      this.chart.overrideYAxis({ paneId: CANDLE_PANE, id: this._priceAxisId(), name: n, gap: this._volOn ? PRICE_GAP_VOL : PRICE_GAP });
+    }
+
+    _priceAxisId() {
+      const ax = this.chart.getYAxes({ paneId: CANDLE_PANE }).find((a) => a.id !== VOL_AXIS);
+      return ax ? ax.id : undefined;
     }
 
     // Ảnh PNG của biểu đồ (kèm hình vẽ) → tải về máy.
@@ -616,7 +699,7 @@ window.VST = window.VST || {};
       a.remove();
     }
 
-    resize() { this.chart.resize(); }
+    resize() { this.chart.resize(); this._layoutHandles(); }
 
     // ---------- Chỉ báo ----------
 
@@ -633,8 +716,9 @@ window.VST = window.VST || {};
       this.studies.forEach((x) => {
         prevById[x.uid] = x;
         const n = nextById[x.uid];
-        if (!n || n.id !== x.id) ch.removeIndicator({ id: indId(x.uid) });
+        if (!n || n.id !== x.id) { ch.removeIndicator({ id: indId(x.uid) }); delete this._paneH[x.uid]; }
       });
+      const saved = readJson(PANE_H_KEY, {}) || {};
       let order = 10;
       next.forEach((x) => {
         const s = S.get(x.id);
@@ -645,21 +729,133 @@ window.VST = window.VST || {};
           precision: this._precision(s),
         };
         const old = prevById[x.uid];
+        const inCandle = s.overlay || x.id === 'vol';
         if (old && old.id === x.id) {
           if (JSON.stringify(old) !== JSON.stringify(x)) ch.overrideIndicator(Object.assign({ id: indId(x.uid) }, props));
         } else {
-          const paneId = s.overlay ? CANDLE_PANE : paneOf(x.uid);
-          ch.createIndicator(Object.assign({ name: 'VSTS_' + x.id, id: indId(x.uid), paneId: paneId }, props), !!s.overlay);
-          if (!s.overlay) ch.setPaneOptions({ id: paneId, height: x.id === 'vol' ? 70 : 96, minHeight: 40 });
+          const paneId = inCandle ? CANDLE_PANE : paneOf(x.uid);
+          const create = Object.assign({ name: 'VSTS_' + x.id, id: indId(x.uid), paneId: paneId }, props);
+          if (x.id === 'vol') {
+            // Khối lượng: cột ở đáy khung giá, trục riêng không hiện thang.
+            ch.createYAxis({ id: VOL_AXIS, paneId: CANDLE_PANE, needWidget: false, scrollZoomEnabled: false, gap: { top: 0, bottom: 0 }, createRange: volRange });
+            create.yAxisId = VOL_AXIS;
+          }
+          ch.createIndicator(create, inCandle);
+          if (!inCandle) {
+            const h = Math.max(PANE_H_MIN, Math.min(PANE_H_MAX, +saved[x.id] || PANE_H_DEF));
+            this._paneH[x.uid] = h;
+            ch.setPaneOptions({ id: paneId, height: h, minHeight: PANE_H_MIN });
+          }
         }
-        if (!s.overlay) ch.setPaneOptions({ id: paneOf(x.uid), order: order++ });
+        if (!inCandle) ch.setPaneOptions({ id: paneOf(x.uid), order: order++ });
       });
       this.studies = next;
-      // Khung biểu đồ cao thêm theo số khung phụ đang có (trang được cuộn khi nhiều chỉ báo).
-      const subs = next.reduce((h, x) => h + (S.get(x.id).overlay ? 0 : x.id === 'vol' ? 70 : 96), 0);
-      this.els.main.style.setProperty('--subs-h', subs + 'px');
+      const volOn = next.some((x) => x.id === 'vol');
+      if (volOn !== this._volOn) {
+        this._volOn = volOn;
+        const id = this._priceAxisId();
+        if (id) ch.overrideYAxis({ paneId: CANDLE_PANE, id: id, gap: volOn ? PRICE_GAP_VOL : PRICE_GAP });
+        if (!volOn) ch.removeYAxis({ id: VOL_AXIS });
+      }
+      this._updateSubsH();
       if (this._picker && this._picker.open) this._renderPicker();
       this._scheduleAuto(); // phân kỳ vẽ thêm trên khung RSI / MACD nếu đang bật
+    }
+
+    // Khung chỉ báo riêng (không tính chỉ báo trên giá và khối lượng) theo thứ tự hiện.
+    _subStudies() { return this.studies.filter((x) => !S.get(x.id).overlay && x.id !== 'vol'); }
+
+    // Khung biểu đồ cao thêm theo tổng chiều cao các khung chỉ báo (trang được cuộn khi nhiều chỉ báo).
+    _updateSubsH() {
+      const subs = this._subStudies().reduce((h, x) => h + (this._paneH[x.uid] || PANE_H_DEF), 0);
+      this.els.main.style.setProperty('--subs-h', subs + 'px');
+      this._layoutHandles();
+    }
+
+    _savePaneH(x, h) {
+      const all = readJson(PANE_H_KEY, {}) || {};
+      all[x.id] = Math.round(h);
+      writeJson(PANE_H_KEY, all);
+    }
+
+    // Kéo vạch ngăn có sẵn của thư viện (mảnh 7px) → ghi lại chiều cao mới.
+    _onPaneDrag() {
+      this._subStudies().forEach((x) => {
+        const o = this.chart.getPaneOptions(paneOf(x.uid));
+        if (o && o.height && Math.abs(o.height - (this._paneH[x.uid] || 0)) >= 1) { this._paneH[x.uid] = o.height; this._savePaneH(x, o.height); }
+      });
+      this._layoutHandles();
+    }
+
+    // Tay kéo rộng (dễ chạm trên điện thoại) nằm trên vạch ngăn phía trên mỗi khung chỉ báo:
+    // kéo lên = khung chỉ báo cao hơn, kéo xuống = thấp hơn. Chiều cao lưu theo loại chỉ báo.
+    _buildPaneHandles() {
+      const host = this.els.main.parentElement;
+      if (!host) return;
+      const box = document.createElement('div');
+      box.className = 'cs-handles';
+      host.appendChild(box);
+      this._handles = box;
+      let drag = null;
+      box.addEventListener('pointerdown', (e) => {
+        const h = e.target.closest('.cs-resize');
+        if (!h) return;
+        const x = this.studies.find((s) => s.uid === h.dataset.uid);
+        if (!x) return;
+        e.preventDefault();
+        const cand = this.chart.getSize(CANDLE_PANE);
+        drag = { el: h, x: x, y: e.clientY, h: this._paneH[x.uid] || PANE_H_DEF, room: cand ? cand.height - 120 : 200, id: e.pointerId };
+        try { h.setPointerCapture(e.pointerId); } catch (err) { /* bỏ qua */ }
+        h.classList.add('on');
+      });
+      box.addEventListener('pointermove', (e) => {
+        if (!drag || e.pointerId !== drag.id) return;
+        e.preventDefault();
+        const nh = paneHeightFor(drag.h, drag.y - e.clientY, drag.room);
+        if (nh === this._paneH[drag.x.uid]) return;
+        this._paneH[drag.x.uid] = nh;
+        this.chart.setPaneOptions({ id: paneOf(drag.x.uid), height: nh });
+        this._updateSubsH();
+      });
+      const end = (e) => {
+        if (!drag || e.pointerId !== drag.id) return;
+        drag.el.classList.remove('on');
+        this._savePaneH(drag.x, this._paneH[drag.x.uid] || PANE_H_DEF);
+        drag = null;
+        this._layoutHandles();
+      };
+      box.addEventListener('pointerup', end);
+      box.addEventListener('pointercancel', end);
+      if (window.ResizeObserver) {
+        this._ro = new ResizeObserver(() => requestAnimationFrame(() => this._layoutHandles()));
+        this._ro.observe(this.els.main);
+      }
+    }
+
+    _layoutHandles() {
+      const box = this._handles;
+      if (!box || this._dead) return;
+      const subs = this._subStudies();
+      const top0 = this.els.main.offsetTop, left0 = this.els.main.offsetLeft;
+      const html = [];
+      subs.forEach((x) => {
+        const b = this.chart.getSize(paneOf(x.uid));
+        const m = this.chart.getSize(paneOf(x.uid), 'main');
+        if (!b || !b.height) return;
+        html.push('<div class="cs-resize" data-uid="' + esc(x.uid) + '" role="separator" aria-orientation="horizontal" title="Kéo để đổi chiều cao khung ' +
+          esc(S.label(x)) + '" style="top:' + Math.round(top0 + b.top) + 'px;left:' + Math.round(left0 + (m ? m.left : 0)) + 'px;width:' +
+          Math.round(m ? m.width : b.width) + 'px"></div>');
+      });
+      const s = html.join('');
+      if (box.innerHTML !== s && !box.querySelector('.cs-resize.on')) box.innerHTML = s;
+      else if (box.querySelector('.cs-resize.on')) {
+        // Đang kéo: chỉ dời vị trí, giữ phần tử đang bắt con trỏ.
+        subs.forEach((x) => {
+          const el = box.querySelector('.cs-resize[data-uid="' + x.uid + '"]');
+          const b = this.chart.getSize(paneOf(x.uid));
+          if (el && b) el.style.top = Math.round(top0 + b.top) + 'px';
+        });
+      }
     }
 
     getStudies() { return this.studies.map((x) => JSON.parse(JSON.stringify(x))); }
@@ -1421,7 +1617,8 @@ window.VST = window.VST || {};
         const t = e.target;
         if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
         if (document.querySelector('dialog[open]')) return;
-        if (!this.els.main.isConnected || !this.els.main.offsetParent) return;
+        if (this._dead || !this.els.main.isConnected || !this.els.main.offsetParent) return;
+        if (this.opts.isActive && !this.opts.isActive()) return; // nhiều ô: chỉ ô đang chọn nhận phím
         const k = e.key;
         if (k === 'Escape') {
           if (this._menu && !this._menu.hidden) { this._closeMenu(); return; }
@@ -1516,10 +1713,22 @@ window.VST = window.VST || {};
 
   if (KC && S) registerAll();
 
+  // Đổi giao diện sáng / tối (nút chung trên thanh khung): đọc lại màu, vẽ lại mọi biểu đồ đang mở.
+  if (VST.theme && VST.theme.onChange) {
+    VST.theme.onChange(function () {
+      readColors();
+      buildFeatures();
+      VIEWS.forEach((v) => v._applyTheme());
+    });
+  }
+
   VST.fmtPrice = fmtPrice;
   VST.fmtPct = function (v) { return v.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
   VST.fmtVolume = fmtVolume;
   VST.fmtDate = function (t) { return fmtTime(t); };
   VST.ChartView = ChartView;
-  VST.chartTools = { GROUPS: GROUPS, TOOLS: TOOLS, cleanDrawing: cleanDrawing, heikinAshi: heikinAshi, periodOf: periodOf };
+  VST.chartTools = {
+    GROUPS: GROUPS, TOOLS: TOOLS, cleanDrawing: cleanDrawing, heikinAshi: heikinAshi, periodOf: periodOf,
+    volRange: volRange, yZoomFactor: yZoomFactor, paneHeightFor: paneHeightFor, patchYZoom: patchYZoom,
+  };
 })();
