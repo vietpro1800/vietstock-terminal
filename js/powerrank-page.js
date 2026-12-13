@@ -409,7 +409,7 @@ VST.auth.guard().then(function (ctx) {
     if (!all.length) return;
     const token = ++state.priceToken;
     const symbols = all.filter((s) => force || state.prices[s] == null);
-    if (!symbols.length) { renderInfo(); return; }
+    if (!symbols.length) { renderInfo(); scheduleSnowSave(); return; }
     $('pr-reprice').disabled = true;
     const prices = force ? {} : Object.assign({}, state.prices);
     let failed = 0;
@@ -429,6 +429,7 @@ VST.auth.guard().then(function (ctx) {
       savePriceCache();
       KINDS.forEach(rescore);
       refresh();
+      scheduleSnowSave();
       if (failed === symbols.length) showNotice('Không tải được giá cổ phiếu, phần định giá tạm tính 0 điểm. ' + messageOf((res[symbols[0]] || {}).error));
     } catch (err) {
       if (token === state.priceToken) showNotice(messageOf(err));
@@ -685,6 +686,7 @@ VST.auth.guard().then(function (ctx) {
         '<p class="dim">Hạng ' + x.rank + '/' + r.rows.length + (bank ? '' : ' · trong ngành ' + x.sectorRank + '/' + x.sectorCount) + '</p></div>' +
       (flags.length ? '<ul class="pr-dflags">' + flags.map((f) => '<li>' + esc(f) + '</li>').join('') + '</ul>' : '') +
       '<div class="pr-groups">' + groups + '</div>' +
+      snowHtml(x) +
       '<p class="form-hint">Giá ' + (x.price ? fmtNum(x.price, 2) : '–') + ' · giá trị nội tại ' + (x.iv ? fmtNum(x.iv / 1000, 2) : '–') +
         ' (nghìn đồng) · EPS ' + (x.eps != null ? fmtNum(x.eps, 0) : '–') + ' · BVPS ' + (x.bvps != null ? fmtNum(x.bvps, 0) : '–') + ' đồng' +
         (x.ttmEnd ? ' · TTM đến ' + per(x.ttmEnd) : '') + '</p>' +
@@ -1062,6 +1064,86 @@ VST.auth.guard().then(function (ctx) {
     if (Object.keys(o).length) dcfOverrides[sym] = o; else delete dcfOverrides[sym];
     saveDcfOverrides();
     renderValuation();
+  }
+
+  // ---------- Bông tuyết điểm cơ bản (js/snowflake.js) ----------
+  // Khung chi tiết mã: bông tuyết 5 trục tính từ file FiinPro đang nạp (trung vị ngành theo cả bộ file) + giá trị hợp lý của
+  // VST.valuation. Admin: sau khi có giá, cả bộ được gói gọn (VST.snowflake.pack) và lưu snowflake.json lên bucket riêng tư
+  // để Đồ thị kỹ thuật và Tổng quan mã của admin dùng bản đầy đủ.
+  const SF = VST.snowflake;
+  const snowCache = {}; // loại → { result, data: { mã → số liệu } }
+  function companyMap(d) {
+    const map = {};
+    d.companies.forEach((c) => { map[c.symbol] = c; });
+    return map;
+  }
+  function snowData(kind) {
+    const d = state.data[kind];
+    if (!d || !d.result) return null;
+    const c = snowCache[kind];
+    if (c && c.result === d.result) return c.data;
+    const map = companyMap(d);
+    const data = SF.buildFiin(d.result.rows.map((row) => ({ row: row, company: map[row.symbol] })), d.result, kind);
+    snowCache[kind] = { result: d.result, data: data };
+    return data;
+  }
+  function fairOf(kind, d, row, company) {
+    try {
+      const b = betaOf[row.symbol];
+      const bi = b ? b.info : null;
+      const v = VST.valuation.analyze({ row: row, company: company, companies: d.companies, result: d.result, kind: kind,
+        beta: bi && bi.adj, betaInfo: bi, overrides: dcfOverrides[row.symbol] }, valCfg());
+      return v && v.fair != null ? v.fair : null;
+    } catch (e) { return null; }
+  }
+  function snowHtml(x) {
+    const d = cur();
+    const data = snowData(state.kind);
+    const m0 = data && data[x.symbol];
+    if (!m0) return '';
+    const company = d.companies.find((c) => c.symbol === x.symbol);
+    const m = Object.assign({}, m0, { fair: fairOf(state.kind, d, x, company) });
+    const res = SF.score(m, VST.config.snowflake || {});
+    return '<section class="pr-snow"><h3>Bông tuyết điểm cơ bản</h3>' +
+      SF.html(res, { note: 'Theo file FiinPro đang nạp' + (m.period ? ' (' + esc(m.period) + ')' : '') + ', so với ' + (state.kind === 'bank' ? 'các ngân hàng trong file' : 'ngành') + '.' }) +
+      '</section>';
+  }
+
+  let snowTimer = null, snowToken = 0;
+  function scheduleSnowSave() {
+    if (!store) return;
+    clearTimeout(snowTimer);
+    snowTimer = setTimeout(saveSnow, 3000);
+  }
+  async function saveSnow() {
+    const token = ++snowToken;
+    const all = {};
+    let n = 0;
+    for (const kind of KINDS) {
+      const d = state.data[kind];
+      if (!d || !d.result) continue;
+      const map = companyMap(d);
+      const items = [];
+      for (let i = 0; i < d.result.rows.length; i++) {
+        const row = d.result.rows[i];
+        const company = map[row.symbol];
+        items.push({ row: row, company: company, fair: company ? fairOf(kind, d, row, company) : null });
+        if (i % 40 === 39) {
+          await new Promise((r) => setTimeout(r, 0)); // nhường trình duyệt, không đứng trang
+          if (token !== snowToken || state.data[kind] !== d) return;
+        }
+      }
+      Object.assign(all, SF.buildFiin(items, d.result, kind));
+      n += items.length;
+    }
+    if (!n || token !== snowToken) return;
+    const packed = SF.pack(all, { savedAt: Date.now() });
+    try {
+      await store.saveSnowflake(packed);
+      new VST.SnowflakeSource().put(packed); // các trang khác trong khung dùng ngay bản mới
+    } catch (err) {
+      showNotice('Không lưu được bông tuyết điểm cơ bản lên máy chủ. ' + messageOf(err));
+    }
   }
 
   async function loadBeta(sym) {

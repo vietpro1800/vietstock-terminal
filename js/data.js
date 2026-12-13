@@ -1530,6 +1530,25 @@ window.VST = window.VST || {};
       return { manifest: { v: 1, savedAt: now, files: files }, uploads: uploads, remove: remove };
     }
 
+    // Bộ số liệu bông tuyết tính từ FiinPro (VST.snowflake.pack) — trang Xếp hạng cơ bản của admin ghi, Đồ thị kỹ thuật và
+    // Tổng quan mã của admin đọc. Cùng bucket riêng tư, policy chỉ is_admin() (mục 12 supabase/schema.sql).
+    async saveSnowflake(obj) {
+      const api = this.bucketApi();
+      const body = new Blob([JSON.stringify(obj)], { type: 'application/json' });
+      const w = await api.upload(PR_SNOWFLAKE, body, { upsert: true, contentType: 'application/json', cacheControl: '0' });
+      if (w.error) throw storeError(w.error, 'lưu');
+    }
+    // → object JSON đã lưu, hoặc null nếu chưa có.
+    async loadSnowflake() {
+      const api = this.bucketApi();
+      const ls = await api.list('', { limit: 100, search: PR_SNOWFLAKE });
+      if (ls.error) throw storeError(ls.error, 'đọc');
+      if (!(ls.data || []).some(function (o) { return o.name === PR_SNOWFLAKE; })) return null;
+      const r = await api.download(PR_SNOWFLAKE);
+      if (r.error) throw storeError(r.error, 'đọc');
+      try { return JSON.parse(await r.data.text()); } catch (e) { return null; }
+    }
+
     // Hàm thuần: đọc manifest.json, sai định dạng → null.
     static parseManifest(text) {
       let j;
@@ -1541,6 +1560,29 @@ window.VST = window.VST || {};
       return { v: 1, savedAt: Number(j.savedAt) || 0, files: files };
     }
   }
+  const PR_SNOWFLAKE = 'snowflake.json';
+
+  // Bông tuyết bản FiinPro cho admin: đọc snowflake.json một lần, giữ chung mọi trang trong khung (sharedMap) `ttlMs`.
+  // get(force) → Promise<object JSON | null>. Lỗi → null (trang dùng bản miễn phí).
+  class SnowflakeSource {
+    constructor(opts) {
+      opts = opts || {};
+      this.store = opts.store || null;
+      this.ttlMs = opts.ttlMs || 10 * 60000;
+      this.mem = typeof window !== 'undefined' ? sharedMap('__vstSnowflake') : new Map();
+    }
+    get(force) {
+      const hit = this.mem.get('fiin');
+      if (hit && !force && Date.now() - hit.at < this.ttlMs) return hit.p;
+      const store = this.store || new PowerrankStore();
+      const p = store.loadSnowflake().catch(function () { return null; });
+      this.mem.set('fiin', { at: Date.now(), p: p });
+      return p;
+    }
+    // Trang Xếp hạng cơ bản vừa lưu bản mới → các trang khác đọc lại ngay.
+    put(obj) { this.mem.set('fiin', { at: Date.now(), p: Promise.resolve(obj) }); }
+  }
+
   function storeError(err, verb, name) {
     const msg = String((err && err.message) || '');
     const what = name ? 'file ' + name : 'bản lưu';
@@ -1728,6 +1770,7 @@ window.VST = window.VST || {};
   VST.VersionSource = VersionSource;
   VST.MacroSource = MacroSource;
   VST.PowerrankStore = PowerrankStore;
+  VST.SnowflakeSource = SnowflakeSource;
   VST.ClockSource = ClockSource;
   VST.DataError = DataError;
   VST.ForeignSource = ForeignSource;

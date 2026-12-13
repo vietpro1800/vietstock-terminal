@@ -702,7 +702,8 @@ create policy "Ai cũng xem được danh sách file nguồn"
 
 -- 12. File FiinPro của trang Xếp hạng cơ bản (powerrank.html) ---------
 -- Bucket Storage riêng tư "powerrank": chỉ admin đọc/ghi. Trang lưu bộ file nạp gần nhất
--- (files/<thời điểm>-<số>.<đuôi>) + manifest.json (tên file gốc, thời điểm lưu) để lần sau tự nạp lại.
+-- (files/<thời điểm>-<số>.<đuôi>) + manifest.json (tên file gốc, thời điểm lưu) để lần sau tự nạp lại,
+-- và snowflake.json (số liệu bông tuyết điểm cơ bản theo mã) để Đồ thị kỹ thuật / Tổng quan mã của admin dùng bản đầy đủ.
 -- Tài khoản khác không gọi Storage: file chỉ đọc trên trình duyệt, tải lại trang là mất.
 insert into storage.buckets (id, name, public, file_size_limit)
 values ('powerrank', 'powerrank', false, 52428800)

@@ -1807,7 +1807,7 @@ body.fa .notice { margin: 6px var(--gutter) 0; }
 .fa-rail button svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .fa-rail button:hover { background: var(--fa-row-a); color: var(--fa-text); }
 .fa-rail button.active { background: var(--fa-row-a); color: var(--fa-tab); }
-/* Điện thoại hẹp: 4 tab (Theo dõi, Phân tích, Thảo luận, Tin tức) xếp biểu tượng trên chữ để không tràn ngang; từ 480px nằm ngang. */
+/* Điện thoại hẹp: 5 tab (Theo dõi, Phân tích, Cơ bản, Thảo luận, Tin tức) xếp biểu tượng trên chữ để không tràn ngang; từ 480px nằm ngang. */
 .fa-rail button { flex-direction: column; gap: 1px; min-width: 0; min-height: 44px; padding: 2px; font-size: 11px; }
 .fa-rail button svg { width: 18px; height: 18px; }
 .fa-rail .count-badge { position: absolute; top: 2px; right: 4px; margin: 0; }
@@ -2462,7 +2462,7 @@ span.sg-sell { color: var(--down); border: 1px solid var(--down); }
   .an-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (min-width: 768px) and (min-height: 560px) {
-  body.fa .an-pane { flex: 1; min-height: 0; overflow-y: auto; }
+  body.fa .an-pane, body.fa .sf-pane { flex: 1; min-height: 0; overflow-y: auto; }
 }
 
 /* Con nhện hiệu ứng trong khung ứng dụng (js/spider.js): canvas phủ vùng trang, không bắt chạm. */
@@ -3720,3 +3720,79 @@ a.ov-ix:hover { border-color: var(--border-strong); transform: translateY(-1px);
   .ov-s-chart .ov-plot { flex: 1 1 auto; height: auto; min-height: 220px; }
   .ov-kv-2 { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---------- Bông tuyết điểm cơ bản (js/snowflake.js, js/snowflake-view.js) ----------
+   Dùng ở tab Cơ bản Đồ thị kỹ thuật (nền --fa-*), thẻ Tổng quan mã và khung chi tiết Xếp hạng cơ bản.
+   Màu theo mức 1–5: đỏ (yếu) → vàng → xanh lá (mạnh), suy từ màu giá. */
+.sf {
+  --sf-text: var(--fa-text, var(--text));
+  --sf-dim: var(--fa-dim, var(--text-dim));
+  --sf-line: var(--fa-line, var(--border-strong));
+  --sf-cell: var(--fa-row-a, var(--bg-elev));
+  --sf-1: var(--down);
+  --sf-2: color-mix(in srgb, var(--down) 55%, var(--ref));
+  --sf-3: var(--ref);
+  --sf-4: color-mix(in srgb, var(--up) 55%, var(--ref));
+  --sf-5: var(--up);
+  display: flex; flex-direction: column; gap: 8px; min-width: 0; color: var(--sf-text);
+}
+.sf .dim { color: var(--sf-dim); }
+.sf-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.sf-svg { flex: 1 1 220px; width: 100%; max-width: 360px; height: auto; margin: 0 auto; display: block; }
+.sf-ring { fill: none; stroke: var(--sf-line); stroke-width: 0.8; }
+.sf-ring-out { stroke-width: 1.2; }
+.sf-spoke { stroke: var(--sf-line); stroke-width: 0.8; }
+.sf-shape { stroke-width: 2; fill-opacity: 0.32; stroke-linejoin: round; }
+.sf-shape.sf-l1 { fill: var(--sf-1); stroke: var(--sf-1); }
+.sf-shape.sf-l2 { fill: var(--sf-2); stroke: var(--sf-2); }
+.sf-shape.sf-l3 { fill: var(--sf-3); stroke: var(--sf-3); }
+.sf-shape.sf-l4 { fill: var(--sf-4); stroke: var(--sf-4); }
+.sf-shape.sf-l5 { fill: var(--sf-5); stroke: var(--sf-5); }
+.sf-lbl { fill: var(--sf-text); font: 600 11px var(--font); }
+.sf-lbl.sf-miss { fill: var(--sf-dim); }
+.sf-lbl-n { fill: var(--sf-dim); font-weight: 700; }
+.sf-sum { flex: 1 1 140px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sf-total { font-size: 28px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.sf-total small { font-size: 14px; font-weight: 600; color: var(--sf-dim); }
+.sf-t1 { color: var(--sf-1); } .sf-t2 { color: var(--sf-2); } .sf-t3 { color: var(--sf-3); }
+.sf-t4 { color: var(--sf-4); } .sf-t5 { color: var(--sf-5); }
+.sf-verdict { font-weight: 700; font-size: 14px; }
+.sf-known { font-size: 12px; }
+.sf-note { margin: 4px 0 0; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+.sf-pro {
+  margin: 0; padding: 8px 10px; border-radius: var(--radius-sm); font-size: 12px; line-height: 1.45;
+  background: var(--accent-soft); border: 1px solid var(--sf-line); color: var(--sf-text);
+}
+.sf-axes { display: flex; flex-direction: column; gap: 4px; }
+.sf-axis { border: 1px solid var(--sf-line); border-radius: var(--radius-sm); background: var(--sf-cell); }
+.sf-axis summary {
+  display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 10px; cursor: pointer; list-style: none;
+}
+.sf-axis summary::-webkit-details-marker { display: none; }
+.sf-axis summary::after { content: '▾'; color: var(--sf-dim); font-size: 11px; transition: transform 0.15s var(--ease); }
+.sf-axis[open] summary::after { transform: rotate(180deg); }
+.sf-an { flex: 1 1 auto; min-width: 0; font-size: 13px; font-weight: 600; }
+.sf-dots { display: inline-flex; gap: 3px; }
+.sf-dots i { width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--sf-line); }
+.sf-dots i.na { border-style: dashed; }
+.sf-dots i.on.sf-l1 { background: var(--sf-1); border-color: var(--sf-1); }
+.sf-dots i.on.sf-l2 { background: var(--sf-2); border-color: var(--sf-2); }
+.sf-dots i.on.sf-l3 { background: var(--sf-3); border-color: var(--sf-3); }
+.sf-dots i.on.sf-l4 { background: var(--sf-4); border-color: var(--sf-4); }
+.sf-dots i.on.sf-l5 { background: var(--sf-5); border-color: var(--sf-5); }
+.sf-axis summary b { font-size: 12px; font-variant-numeric: tabular-nums; min-width: 26px; text-align: right; }
+.sf-axis ul { list-style: none; margin: 0; padding: 0 10px 8px; display: flex; flex-direction: column; gap: 6px; }
+.sf-c { display: flex; gap: 8px; font-size: 12px; line-height: 1.4; }
+.sf-c i { flex: none; width: 16px; text-align: center; font-style: normal; font-weight: 800; }
+.sf-c span { min-width: 0; overflow-wrap: anywhere; }
+.sf-c small { display: block; color: var(--sf-dim); font-size: 11px; }
+.sf-ok i { color: var(--sf-5); }
+.sf-no i { color: var(--sf-1); }
+.sf-na i, .sf-na span { color: var(--sf-dim); }
+.sf-foot { margin: 0; font-size: 11px; line-height: 1.4; }
+.sf-msg { margin: 0; font-size: 13px; color: var(--fa-dim, var(--text-dim)); }
+.sf-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; }
+.sf-head b { font-size: 16px; }
+.sf-head span { font-size: 12px; color: var(--fa-dim, var(--text-dim)); }
+.pr-snow { margin-top: 12px; }
+.pr-snow > h3 { margin: 0 0 6px; font-size: 13px; }

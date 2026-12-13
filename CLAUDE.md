@@ -31,7 +31,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   dưới cùng nút khoảng thời gian tăng dần 1 ngày … Từ đầu năm … 5 năm + đồng hồ. Cột phải: dải biểu tượng `#side-tabs` (`.fa-rail`, sát mép phải từ 768px,
   hàng tab trên điện thoại, dưới 480px biểu tượng trên chữ) chọn khung `watch` (Danh mục theo dõi `board.js`: Mã/Giá/+/-/% + chi tiết mã/sổ lệnh `orderbook.js`: giá lớn,
   KL phiên so với KL TB 20 phiên), `analysis` (Phân tích: hội chẩn 6 vai trò `js/analysis-pane.js`, cũng mở bằng nút "Phân tích" trên thanh công cụ
-  hoặc `dashboard.html?symbol=HPG&tab=analysis`), `chat`, `news`; các khung cách nhau khe `--fa-gap`, nền khung `--fa-panel`.
+  hoặc `dashboard.html?symbol=HPG&tab=analysis`), `fund` (Cơ bản: bông tuyết điểm cơ bản `js/snowflake-view.js`, `dashboard.html?symbol=HPG&tab=fund`; dashboard nạp `js/universe.js` cho trung vị ngành), `chat`, `news`; các khung cách nhau khe `--fa-gap`, nền khung `--fa-panel`.
   Màu `--fa-*` theo hệ đen tuyền – xanh than chung; nút `#chart-bg-btn` "Nền trắng" lưu `localStorage` `vst.chart.bg` = `light` → `js/theme.js` đặt
   `html.chart-light` + `data-theme-fixed="light"` trước khi vẽ → **cả trang sáng màu TradingView** (khối `html.fa-theme.chart-light`: trắng, viền `#e0e3eb`,
   chữ `#131722`, nhấn `#2962ff`), thanh khung cũng sáng (`VST.theme.lock('light')`); đổi thì tải lại trang giữ mã đang xem.
@@ -74,7 +74,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   `getHistoryRange(..., overview.intraday.resolution)`: trục 9:00–14:45 bỏ nghỉ trưa, đường TC đứt nét, chấm lệnh siêu lớn mua/bán bắt được, giá realtime nối cuối; lỗi thì về thanh cao/thấp; 1 tháng, 52 tuần),
   Chỉ số cơ bản, Hội chẩn (`VST.consult`), Khối ngoại (`ForeignSource` 20 phiên qua `ov.foreignDays`: phiên kho không ghi = ô viền đứt "thiếu dữ liệu", phiên hôm nay từ realtime SSI `q.foreign` cập nhật trong phiên; rê chuột / chạm / phím mũi tên chọn cột → hộp `.ov-ftip` ngày, mua, bán, ròng như thẻ Khối ngoại thị trường),
   Sổ lệnh (3 bước giá realtime + **khớp lệnh từ đầu phiên** `ov.tape` = cùng nền với Dòng tiền, hiện **toàn bộ** lệnh từ đầu phiên bằng cuộn ảo (`ov.rowWindow`: chỉ vẽ dòng đang nhìn thấy ± 20, dòng đệm `.vt-pad`), cuộn trong `.ov-tape`, dòng ước tính theo phút chữ nghiêng), Tín hiệu chiến lược 60 phiên,
-  Tin tức (`VST.StockNews`); nến ngày 5 năm. Hàm thuần thêm ở `js/overview.js`: `PERIODS`, `periodStart`, `perf`, `periodBars`, `range52`, `volume`,
+  Tin tức (`VST.StockNews`), **Bông tuyết cơ bản** (`.ov-s-snow`, `#ov-s-snowbody`, `VST.SnowflakeView` truyền vào `SymbolOverview` qua `opts.snow`); nến ngày 5 năm. Hàm thuần thêm ở `js/overview.js`: `PERIODS`, `periodStart`, `perf`, `periodBars`, `range52`, `volume`,
   `foreign`, `foreignDays`, `fundamentals`, `flow`, `barTrades`, `fillTicks`, `mergeFlow`, `tape`, `sessionPos`, `sessionBars`. Trang Tổng quan **không ghi nguồn dữ liệu** (không chú thích nguồn trong thẻ, không chân trang). Chỉ số cơ bản: `VST.FundamentalSource` (`data.js`) — `getRatios` = `data/ratios.json` của kho vnstock-js (ROE, ROA, biên LN,
   nợ/VCSH, cổ tức, số CP theo quý, CORS mở) và `getValuation` = P/E, P/B từ API finfo VNDirect (`ratios/latest`, itemCode 51006/51012), dự phòng TCBS;
   EPS/BVPS suy từ giá và P/E, P/B nếu nguồn không có (đánh dấu *). Kiểm thử: `node tests/overview.test.js`.
@@ -303,6 +303,17 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     lợi ích CĐKKS, LN thuần HĐKD, LNTT, thuế…); ngân hàng bổ sung 3 chỉ tiêu: "Cổ đông của Công ty mẹ" (LNST công ty mẹ), cổ tức đã trả (GT),
     lợi ích của cổ đông không kiểm soát: `parseTable` nhận file chỉ có chỉ tiêu tùy chọn là "file bổ sung" (không cần cột ngành),
     trang ghép vào dữ liệu đang có theo mã (tự xếp vào doanh nghiệp/ngân hàng theo mã trùng). Kiểm thử: `node tests/valuation.test.js`.
+  - `js/snowflake.js` — **bông tuyết điểm cơ bản** thuần (`VST.snowflake`, kiểu biểu đồ 5 trục, thiết kế riêng): 5 trục Định giá / Tăng trưởng / Hiệu quả /
+    Sức khỏe / Cổ tức × 6 mục đạt–không đạt (0–6 mỗi trục, tổng 0–30; doanh nghiệp và ngân hàng có bộ mục riêng), màu hình theo tỷ lệ mục đạt / mục có số liệu
+    (mức 1–5 đỏ → vàng → xanh, `--sf-1..5` suy từ màu giá). Mục thiếu số liệu không tính điểm, ghi "Cần tài khoản Pro" (bản miễn phí không có chỉ tiêu đó) hoặc "Thiếu dữ liệu".
+    Số liệu chuẩn hóa `m` dựng bằng `fromFree` (mọi tài khoản: ratios.json quý gần nhất + P/E, P/B `FundamentalSource`, trung vị ngành ICB cấp 2 từ `VST.universe`;
+    không có tăng trưởng nhiều năm, giá trị hợp lý, chỉ tiêu ngân hàng ngoài VCSH/tổng tài sản) hoặc `fromFiin`/`buildFiin` (file FiinPro của Xếp hạng cơ bản + giá trị hợp lý
+    `VST.valuation`; tăng trưởng kép 3 năm tới 12 tháng gần nhất, trung vị ngành / các ngân hàng trong file); `withPrice` tính lại P/E, P/B, lợi suất cổ tức theo giá;
+    `pack`/`unpack` gói bộ số liệu; `score`, `svg`, `html` (lớp CSS tiền tố `sf-`). Ngưỡng ở `DEFAULTS` (ghi đè bằng `VST.config.snowflake` nếu đặt). Kiểm thử: `node tests/snowflake.test.js`.
+    `js/snowflake-view.js` — khung một mã (`VST.SnowflakeView(el, { fund, admin, priceOf, lazy })`, dùng ở tab Cơ bản Đồ thị kỹ thuật và Tổng quan mã): tài khoản thường
+    = bản miễn phí + dòng "Cần tài khoản Pro để xem đầy đủ"; **admin** = bộ FiinPro `snowflake.json` trong bucket `powerrank` (`VST.SnowflakeSource`, `PowerrankStore.saveSnowflake/loadSnowflake`;
+    trang Xếp hạng cơ bản của admin tự tính và lưu sau khi tải giá, chia nhỏ để không đứng trang), mã không có trong bộ đó thì về bản miễn phí kèm ghi chú.
+    Không áp dụng cho chỉ số, phái sinh, tài sản thế giới. Xếp hạng cơ bản: khung chi tiết mã có thêm bông tuyết tính thẳng từ file đang nạp (`snowHtml` trong `powerrank-page.js`).
   - `js/backtest.js` — công cụ backtest thuần (không DOM, không mạng), chạy được cả trong Node.
     `js/backtest-page.js` — logic trang `backtest.html`. Kiểm thử: `node tests/backtest.test.js`
     (phải đạt hết trước khi commit nếu sửa `backtest.js` hoặc `indicators.js`).
