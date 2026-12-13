@@ -977,6 +977,23 @@ select.input { appearance: none; padding-right: 32px;
 .qf-tag { display: inline-block; width: max-content; padding: 1px 6px; border-radius: 999px; font-size: 10px; font-weight: 600;
   background: var(--info-bg); border: 1px solid var(--info-border); color: var(--info-text); }
 
+.qt-lib { min-width: 0; }
+.qt-lib > .form-hint { margin: 6px 0 4px; }
+.qt-lib-group { margin: 16px 0 8px; font-size: 15px; }
+.qt-lib-group small { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--text-dim); }
+.qt-lib-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.qt-lib-card { display: grid; gap: 6px; align-content: start; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); min-width: 0; }
+.qt-lib-card h4 { margin: 0; font-size: 14px; }
+.qt-lib-card p { margin: 0; font-size: 13px; line-height: 1.5; }
+.qt-lib-card .qt-lib-src, .qt-lib-card .qt-lib-extra { font-size: 12px; color: var(--text-dim); }
+.qt-lib-card details { font-size: 12px; line-height: 1.5; }
+.qt-lib-card summary { min-height: 32px; display: flex; align-items: center; cursor: pointer; color: var(--accent); }
+.qt-lib-card details p { font-size: 12px; color: var(--text-dim); }
+.qt-lib-card .btn { align-self: end; margin-top: 4px; }
+.qt-lib-note { margin-bottom: 10px; padding: 10px 12px; border-radius: var(--radius-sm); font-size: 12px; line-height: 1.5;
+  background: var(--info-bg); border: 1px solid var(--info-border); color: var(--info-text); }
+.qt-lib-note span { color: var(--text-dim); }
+
 .qt-side { display: grid; gap: var(--gutter); align-content: start; min-width: 0; }
 .qt-saved { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .qt-saved-item { display: grid; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--border); }
@@ -999,6 +1016,7 @@ body.qt-modal-open { overflow: hidden; }
 
 @media (min-width: 600px) {
   .qt-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .qt-lib-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .qt-chart-equity { height: 320px; }
   .qt-chart-trade { height: 400px; }
   .qt-cond { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) 40px; align-items: center; }
@@ -1007,7 +1025,7 @@ body.qt-modal-open { overflow: hidden; }
 }
 @media (min-width: 1000px) {
   .qt { grid-template-columns: 380px minmax(0, 1fr); align-items: start; }
-  .qt-disclaimer, .qt-tabs { grid-column: 1 / -1; }
+  .qt-disclaimer, .qt-tabs, .qt-lib { grid-column: 1 / -1; }
   .qt-form { position: sticky; top: 72px; max-height: calc(100vh - 88px); overflow-y: auto; }
   .qt-side { grid-column: 1 / -1; grid-template-columns: 1fr 1fr; }
   .qt-cond { grid-template-columns: minmax(0, 1fr) 40px; }
@@ -1018,6 +1036,8 @@ body.qt-modal-open { overflow: hidden; }
 @media (min-width: 1400px) {
   .qt { grid-template-columns: 380px minmax(0, 1fr) 300px; }
   .qt-side { grid-column: 3; grid-row: 3; grid-template-columns: 1fr; position: sticky; top: 72px; }
+  .qt-lib { grid-column: 1 / 3; }
+  .qt-lib-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 /* ---------- Trang RRG ---------- */

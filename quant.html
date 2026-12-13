@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20270317"></script>
-  <script src="js/clock.js?v=20270317"></script>
+  <script src="js/theme.js?v=20270318"></script>
+  <script src="js/clock.js?v=20270318"></script>
   <title>Quant · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270317">
+  <link rel="stylesheet" href="css/style.css?v=20270318">
 </head>
 <body>
   <header class="topbar">
@@ -39,7 +39,20 @@
     <nav id="qt-tabs" class="tabs qt-tabs" role="tablist">
       <button type="button" role="tab" data-tab="strategy" class="active" aria-selected="true">Chiến lược</button>
       <button type="button" role="tab" data-tab="factor" aria-selected="false">Xoay vòng nhân tố</button>
+      <button type="button" role="tab" data-tab="library" aria-selected="false">Chiến lược nổi tiếng</button>
     </nav>
+
+    <!-- ===== Tab Chiến lược nổi tiếng ===== -->
+    <section class="panel qt-lib" data-pane="library" hidden>
+      <h2>Chiến lược nổi tiếng</h2>
+      <p class="form-hint">Chiến lược đã được tác giả, quỹ hoặc nghiên cứu công bố, viết lại cho công cụ này. Mỗi mẫu ghi nguồn gốc
+        và chỗ đã phải điều chỉnh cho thị trường Việt Nam hoặc do thiếu dữ liệu. Trang không ghi lại kết quả họ công bố, vì kết quả
+        đó đo trên thị trường và thời kỳ khác: bấm "Dùng mẫu này" rồi tự backtest trên dữ liệu Việt Nam.</p>
+      <h3 class="qt-lib-group">Theo tín hiệu mua bán <small>mở trong bộ ghép quy tắc ở tab Chiến lược</small></h3>
+      <div id="qt-lib-rules" class="qt-lib-grid"></div>
+      <h3 class="qt-lib-group">Theo nhân tố <small>mở ở tab Xoay vòng nhân tố</small></h3>
+      <div id="qt-lib-factor" class="qt-lib-grid"></div>
+    </section>
 
     <!-- ===== Tab Chiến lược ===== -->
     <form id="qt-form" class="panel bt-form qt-form" data-pane="strategy" autocomplete="off" novalidate>
@@ -52,6 +65,8 @@
           <button type="button" data-mode="rules">Tự ghép quy tắc</button>
         </div>
       </div>
+
+      <div id="qt-lib-note" class="qt-lib-note" role="status" hidden></div>
 
       <div id="qt-preset">
         <div id="qt-templates" class="qt-templates" role="group" aria-label="Mẫu chiến lược"></div>
@@ -233,6 +248,7 @@
     <form id="qf-form" class="panel bt-form qt-form" data-pane="factor" autocomplete="off" novalidate hidden>
       <h2>Xoay vòng nhân tố</h2>
       <p class="form-hint">Đầu mỗi tháng chọn top N mã có điểm nhân tố cao nhất, chia đều vốn, bán mã rời top.</p>
+      <div id="qf-lib-note" class="qt-lib-note" role="status" hidden></div>
       <div id="qf-weights" class="qf-weights"></div>
       <div class="form-row">
         <label class="form-field">
@@ -273,13 +289,13 @@
     <div class="qt-out" data-pane="factor" hidden>
       <section id="qf-empty" class="panel qt-empty">
         <h2>Kết quả xoay vòng</h2>
-        <p class="dim">Đặt trọng số cho các nhân tố rồi bấm "Chạy xoay vòng". Động lượng, biến động thấp, thanh khoản tính từ lịch sử giá
-          nên backtest được. Giá trị và chất lượng chỉ có số liệu tài chính hiện tại (không có lịch sử từng quý) nên chỉ dùng
-          để xếp hạng danh mục hôm nay, không đưa vào backtest.</p>
+        <p class="dim">Đặt trọng số cho các nhân tố rồi bấm "Chạy xoay vòng". Động lượng, xu hướng mượt, biến động thấp, thanh khoản
+          tính từ lịch sử giá nên backtest được. Giá trị, chất lượng và ROIC chỉ có số liệu tài chính hiện tại (không có lịch sử từng
+          quý) nên chỉ dùng để xếp hạng danh mục hôm nay, không đưa vào backtest.</p>
       </section>
       <section id="qf-result" class="qt-result" hidden aria-live="polite">
         <div id="qf-warn" class="bt-warn" role="status" hidden></div>
-        <section class="panel">
+        <section class="panel" data-perf>
           <div class="bt-head"><h2 id="qf-title">Kết quả</h2><span id="qf-range" class="unit"></span></div>
           <div id="qf-tiles" class="qt-tiles"></div>
           <div class="bt-legend">
@@ -288,7 +304,7 @@
           </div>
           <div id="qf-equity" class="qt-chart-equity"></div>
         </section>
-        <section class="panel">
+        <section class="panel" data-perf>
           <div class="bt-head"><h2>Lợi nhuận theo năm</h2></div>
           <div class="table-scroll"><table id="qf-years" class="board bt-table"></table></div>
         </section>
@@ -297,7 +313,7 @@
           <div class="table-scroll"><table id="qf-now" class="board bt-table"></table></div>
           <p id="qf-now-note" class="form-hint"></p>
         </section>
-        <section class="panel">
+        <section class="panel" data-perf>
           <div class="bt-head"><h2>Các lần đổi danh mục gần đây</h2></div>
           <div class="table-scroll"><table id="qf-rebal" class="board bt-table"></table></div>
         </section>
@@ -342,14 +358,14 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
   <script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
-  <script src="js/config.js?v=20270317"></script>
-  <script src="js/universe.js?v=20270317"></script>
-  <script src="js/auth.js?v=20270317"></script>
-  <script src="js/data.js?v=20270317"></script>
-  <script src="js/indicators.js?v=20270317"></script>
-  <script src="js/backtest.js?v=20270317"></script>
-  <script src="js/paper.js?v=20270317"></script>
-  <script src="js/quant.js?v=20270317"></script>
-  <script src="js/quant-page.js?v=20270317"></script>
+  <script src="js/config.js?v=20270318"></script>
+  <script src="js/universe.js?v=20270318"></script>
+  <script src="js/auth.js?v=20270318"></script>
+  <script src="js/data.js?v=20270318"></script>
+  <script src="js/indicators.js?v=20270318"></script>
+  <script src="js/backtest.js?v=20270318"></script>
+  <script src="js/paper.js?v=20270318"></script>
+  <script src="js/quant.js?v=20270318"></script>
+  <script src="js/quant-page.js?v=20270318"></script>
 </body>
 </html>

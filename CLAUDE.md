@@ -193,8 +193,10 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     KL trung bình N phiên tính trên các phiên TRƯỚC phiên i), 4 mẫu `TEMPLATES` cho cùng tín hiệu với chiến lược có sẵn,
     `portfolio` backtest cả rổ với vốn dùng chung (tối đa N mã, tỷ trọng mỗi lệnh, ưu tiên động lượng/thanh khoản, lô 100,
     phí, thuế, T+2, cắt lỗ/chốt lời), `walkForward` (chạy thử / kiểm chứng + các đoạn liên tiếp), `rotation` xoay vòng nhân tố
-    hằng tháng (chỉ nhân tố có lịch sử giá: động lượng, biến động thấp, thanh khoản; giá trị/chất lượng chỉ có số liệu hiện
-    tại nên chỉ dùng ở `currentScores`), `todaySignals`, `normalizeConfig`, `toPaperConfig`. `js/quant-page.js` — logic
+    hằng tháng (chỉ nhân tố có lịch sử giá: động lượng, xu hướng mượt kiểu Clenow, biến động thấp, thanh khoản; giá trị/chất
+    lượng/ROIC chỉ có số liệu hiện tại nên chỉ dùng ở `currentScores`), `LIBRARY` 15 chiến lược nổi tiếng có nguồn (tác giả,
+    sách/bài nghiên cứu, lưu ý điều chỉnh cho Việt Nam; không ghi số hiệu quả họ quảng cáo), `todaySignals`, `normalizeConfig`,
+    `toPaperConfig`. `js/quant-page.js` — logic
     `quant.html`; lưu chiến lược ở bảng `quant_strategies` (Supabase, RLS theo chủ sở hữu, tối đa 30/tài khoản), thiếu bảng
     thì lưu `localStorage`. Chỉ chiến lược có sẵn mới đẩy được sang `paper_portfolios`.
     Kiểm thử: `node tests/quant.test.js` (phải đạt hết nếu sửa `quant.js` hoặc `backtest.js`).

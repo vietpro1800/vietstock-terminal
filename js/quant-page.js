@@ -66,6 +66,9 @@ VST.auth.guard().then(function (ctx) {
       b.addEventListener('click', function () { pickTemplate(b.dataset.tpl); });
     });
 
+    // Thư viện chiến lược nổi tiếng
+    renderLibrary();
+
     // Danh sách chiến lược có sẵn (bỏ chiến lược chỉ dành cho phái sinh / trong ngày).
     const sel = $('qt-strategy');
     sel.innerHTML = bt.selectOptions(esc);
@@ -128,6 +131,7 @@ VST.auth.guard().then(function (ctx) {
         '<input class="input" type="number" inputmode="numeric" min="0" max="100" step="5" data-weight="' + k + '" value="' +
         esc(fw[k] != null ? fw[k] : 0) + '" aria-label="Trọng số ' + esc(f.label) + '"></label>';
     }).join('');
+    $('qf-weights').addEventListener('input', function () { $('qf-lib-note').hidden = true; });
     $('qf-universe').value = ['vn30', 'hose', 'hnx'].indexOf(prefs.fUniverse) >= 0 ? prefs.fUniverse : 'vn30';
     $('qf-topn').value = prefs.topN || 10;
     $('qf-minvalue').value = prefs.fMinValue != null ? prefs.fMinValue : 5;
@@ -178,11 +182,73 @@ VST.auth.guard().then(function (ctx) {
     $('qt-sizing').hidden = one;
   }
 
+  // ---------- Thư viện chiến lược nổi tiếng ----------
+
+  function renderLibrary() {
+    const card = function (it) {
+      const factorTag = it.kind === 'factor'
+        ? (Q.hasHistoryWeight(it.weights) ? '' : ' <span class="qf-tag">chỉ xếp hạng hôm nay</span>')
+        : '';
+      const extra = it.kind === 'factor'
+        ? 'Trọng số: ' + Object.keys(it.weights).map((k) => Q.FACTORS[k].label + ' ' + it.weights[k]).join(', ') + '. Top ' + it.topN + ' mã.'
+        : [it.stopLoss ? 'Cắt lỗ ' + it.stopLoss + '%' : '', it.takeProfit ? 'chốt lời ' + it.takeProfit + '%' : ''].filter(Boolean).join(', ');
+      return '<article class="qt-lib-card"><h4>' + esc(it.name) + factorTag + '</h4>' +
+        '<p class="qt-lib-src"><b>' + esc(it.author) + '.</b> ' + esc(it.source) + '</p>' +
+        '<p>' + esc(it.rule) + '</p>' + (extra ? '<p class="qt-lib-extra">' + esc(extra) + '</p>' : '') +
+        '<details><summary>Điều chỉnh cho Việt Nam</summary><p>' + esc(it.vn) + '</p></details>' +
+        '<button type="button" class="btn qt-small-btn" data-lib="' + esc(it.id) + '">Dùng mẫu này</button></article>';
+    };
+    $('qt-lib-rules').innerHTML = Q.LIBRARY.filter((it) => it.kind === 'rules').map(card).join('');
+    $('qt-lib-factor').innerHTML = Q.LIBRARY.filter((it) => it.kind === 'factor').map(card).join('');
+    document.querySelectorAll('[data-lib]').forEach(function (b) {
+      b.addEventListener('click', function () { useLibrary(b.dataset.lib); });
+    });
+  }
+
+  function libNoteHtml(it) {
+    return '<b>Đã nạp mẫu "' + esc(it.name) + '"</b> (' + esc(it.author) + '). Bạn có thể sửa tiếp trước khi chạy.' +
+      '<br><span>' + esc(it.vn) + '</span>';
+  }
+
+  function useLibrary(id) {
+    const it = Q.LIBRARY.find((x) => x.id === id);
+    if (!it) return;
+    if (it.kind === 'rules') {
+      state.rules = Q.cleanRules(JSON.parse(JSON.stringify(it.rules)));
+      state.template = null;
+      state.libId = it.id;
+      renderRules();
+      $('qt-sl').value = it.stopLoss || '';
+      $('qt-tp').value = it.takeProfit || '';
+      setTab('strategy');
+      setMode('rules');
+      markTemplate();
+      $('qt-lib-note').innerHTML = libNoteHtml(it);
+      $('qt-lib-note').hidden = false;
+      $('qt-form').scrollTop = 0;
+    } else {
+      $('qf-weights').querySelectorAll('[data-weight]').forEach(function (el) { el.value = it.weights[el.dataset.weight] || 0; });
+      $('qf-topn').value = it.topN;
+      setTab('factor');
+      $('qf-lib-note').innerHTML = libNoteHtml(it) + (Q.hasHistoryWeight(it.weights)
+        ? '' : '<br><span>Mẫu này chỉ dùng số liệu tài chính hiện tại nên bấm chạy sẽ cho bảng xếp hạng hôm nay, không có backtest.</span>');
+      $('qf-lib-note').hidden = false;
+      $('qf-form').scrollTop = 0;
+    }
+    window.scrollTo(0, 0);
+  }
+
+  function clearLibNote() {
+    state.libId = null;
+    $('qt-lib-note').hidden = true;
+  }
+
   // ---------- Mẫu và chiến lược có sẵn ----------
 
   function pickTemplate(id) {
     const t = Q.TEMPLATES.find((x) => x.id === id);
     if (!t) return;
+    clearLibNote();
     state.template = id;
     state.params[t.strategy] = Object.assign({}, t.params);
     $('qt-strategy').value = t.strategy;
@@ -247,6 +313,7 @@ VST.auth.guard().then(function (ctx) {
       r.exit.conds[0] = { a: { k: 'roc', n: p.period }, op: 'xdn', b: { k: 'const', v: 0 } };
     }
     try { r = Q.cleanRules(r); } catch (e) { r = JSON.parse(JSON.stringify(tpl.rules)); }
+    clearLibNote();
     state.rules = r;
     renderRules();
     setMode('rules');
@@ -745,8 +812,8 @@ VST.auth.guard().then(function (ctx) {
       if (!(capital >= 1e6 && capital <= 1e12)) throw new Q.QuantError('Vốn ban đầu từ 1 triệu đến 1.000 tỷ đồng.');
       if (!(minValue >= 0 && minValue <= 1000)) throw new Q.QuantError('Giá trị giao dịch tối thiểu từ 0 đến 1.000 tỷ đồng.');
       const cw = Q.cleanWeights(weights);
-      if (!Object.keys(cw.historyWeights).some((k) => cw.historyWeights[k] > 0)) {
-        throw new Q.QuantError('Đặt trọng số lớn hơn 0 cho ít nhất một nhân tố có lịch sử (Động lượng, Biến động thấp hoặc Thanh khoản).');
+      if (!Object.keys(cw.weights).some((k) => cw.weights[k] > 0)) {
+        throw new Q.QuantError('Đặt trọng số lớn hơn 0 cho ít nhất một nhân tố.');
       }
     } catch (e) {
       showNotice(messageOf(e));
@@ -756,7 +823,9 @@ VST.auth.guard().then(function (ctx) {
     setRunning(true, 'qf-run', 'Đang chạy…');
     try {
       const symbols = universeSymbols(universe);
-      const days = Math.ceil(state.fPeriod * 365.25) + 420; // động lượng 12 tháng cần ~252 phiên trước ngày bắt đầu
+      // Chỉ có nhân tố tài chính hiện tại → không backtest được, chỉ xếp hạng hôm nay.
+      const rankingOnly = !Q.hasHistoryWeight(weights);
+      const days = (rankingOnly ? 0 : Math.ceil(state.fPeriod * 365.25)) + 420; // động lượng 12 tháng cần ~252 phiên trước ngày bắt đầu
       const loaded = await loadBars(symbols.concat([cfg.backtest.indexSymbol]), days, $('qf-progress'), 'Dữ liệu giá');
       const indexBars = loaded.bars[cfg.backtest.indexSymbol] || null;
       delete loaded.bars[cfg.backtest.indexSymbol];
@@ -766,12 +835,13 @@ VST.auth.guard().then(function (ctx) {
       const start = Math.floor(Date.now() / 1000) - Math.round(state.fPeriod * 365.25) * DAY;
       setStatus('loading', 'Đang tính…');
       await tick();
-      const res = Q.rotation(data, { capital: capital, costs: costs, start: start, topN: topN, weights: weights, minValue: minValue * 1e9 });
-      const bench = indexBars ? bt.benchmark(indexBars, res.equity.map((e) => e.time), capital) : null;
+      const res = rankingOnly ? null
+        : Q.rotation(data, { capital: capital, costs: costs, start: start, topN: topN, weights: weights, minValue: minValue * 1e9 });
+      const bench = res && indexBars ? bt.benchmark(indexBars, res.equity.map((e) => e.time), capital) : null;
 
       // Xếp hạng hôm nay: thêm số liệu tài chính hiện tại nếu tải được.
       let snapshot = null, snapNote = '';
-      if (weights.value > 0 || weights.quality > 0) {
+      if (weights.value > 0 || weights.quality > 0 || weights.roic > 0) {
         try {
           const ratios = fund ? await fund.getAllRatios() : null;
           snapshot = ratios ? Q.snapshotFactors(ratios, okSyms) : null;
@@ -780,18 +850,22 @@ VST.auth.guard().then(function (ctx) {
           snapNote = 'Không tải được số liệu tài chính nên xếp hạng hôm nay chỉ dùng nhân tố giá.';
         }
       }
+      if (rankingOnly && !snapshot) throw new Q.QuantError('Không tải được số liệu tài chính nên chưa xếp hạng được. Thử lại sau.');
       const now = Q.currentScores(data, { weights: weights, snapshot: snapshot, minValue: minValue * 1e9 });
 
       const warnings = [];
       const failed = loaded.failed.filter((s) => s !== cfg.backtest.indexSymbol);
       if (failed.length) warnings.push('Không tải được ' + failed.length + ' mã' + (failed.length <= 12 ? ' (' + failed.join(', ') + ')' : '') + ', đã bỏ qua.');
-      if (res.ignored.length) {
+      if (res && res.ignored.length) {
         warnings.push(res.ignored.map((k) => Q.FACTORS[k].label).join(' và ') +
           ' chỉ có số liệu tài chính hiện tại (không có lịch sử từng quý), nên không đưa vào backtest để tránh dùng số liệu tương lai. ' +
           'Hai nhân tố này chỉ được dùng trong bảng "Danh mục top hôm nay".');
       }
-      if (!indexBars) warnings.push('Không tải được VN-Index nên không có đường so sánh.');
-      renderFactor(res, bench, now, { universe: universe, topN: topN, weights: weights, snapNote: snapNote, warnings: warnings });
+      if (rankingOnly) {
+        warnings.push('Các nhân tố đang chọn chỉ có số liệu tài chính quý gần nhất (không có lịch sử từng quý), nên không backtest được. ' +
+          'Kết quả dưới đây chỉ là xếp hạng hôm nay. Thêm trọng số cho Động lượng, Xu hướng mượt, Biến động thấp hoặc Thanh khoản để có backtest.');
+      } else if (!indexBars) warnings.push('Không tải được VN-Index nên không có đường so sánh.');
+      renderFactor(res, bench, now, { universe: universe, topN: topN, weights: weights, snapNote: snapNote, warnings: warnings, symbols: okSyms });
       setStatus('ok', 'Đã chạy xong');
     } catch (e) {
       showNotice(messageOf(e));
@@ -807,38 +881,44 @@ VST.auth.guard().then(function (ctx) {
     $('qf-result').hidden = false;
     $('qf-warn').innerHTML = o.warnings.map((w) => '<p>' + esc(w) + '</p>').join('');
     $('qf-warn').hidden = !o.warnings.length;
-    const eq = res.equity;
-    const used = Object.keys(Q.FACTORS).filter((k) => Q.FACTORS[k].history && o.weights[k] > 0)
-      .map((k) => Q.FACTORS[k].label + ' ' + o.weights[k]);
-    $('qf-title').textContent = 'Top ' + o.topN + ' ' + UNIVERSE_LABEL[o.universe] + ' theo ' + used.join(', ');
-    $('qf-range').textContent = eq.length ? fmtDate(eq[0].time) + ' – ' + fmtDate(eq[eq.length - 1].time) : '';
-    const m = Q.summary(res);
-    const mi = bench && bench.length > 1 ? bt.metrics(bench, []) : null;
-    $('qf-tiles').innerHTML = tilesHtml(m, mi, [
-      { label: 'Số lần đổi danh mục', value: fmtInt(res.rebalances.length) },
-      { label: 'Số lệnh đã đóng', value: fmtInt(m.trades) },
-    ]);
-    drawCharts('factor', 'qf-equity', null, eq, bench);
-    $('qf-years').innerHTML = yearsHtml(eq, bench);
+    $('qf-result').querySelectorAll('[data-perf]').forEach((el) => { el.hidden = !res; });
+    if (res) {
+      const eq = res.equity;
+      const used = Object.keys(Q.FACTORS).filter((k) => Q.FACTORS[k].history && o.weights[k] > 0)
+        .map((k) => Q.FACTORS[k].label + ' ' + o.weights[k]);
+      $('qf-title').textContent = 'Top ' + o.topN + ' ' + UNIVERSE_LABEL[o.universe] + ' theo ' + used.join(', ');
+      $('qf-range').textContent = eq.length ? fmtDate(eq[0].time) + ' – ' + fmtDate(eq[eq.length - 1].time) : '';
+      const m = Q.summary(res);
+      const mi = bench && bench.length > 1 ? bt.metrics(bench, []) : null;
+      $('qf-tiles').innerHTML = tilesHtml(m, mi, [
+        { label: 'Số lần đổi danh mục', value: fmtInt(res.rebalances.length) },
+        { label: 'Số lệnh đã đóng', value: fmtInt(m.trades) },
+      ]);
+      drawCharts('factor', 'qf-equity', null, eq, bench);
+      $('qf-years').innerHTML = yearsHtml(eq, bench);
+    }
 
     const top = now.slice(0, o.topN);
     $('qf-topn-label').textContent = o.topN;
     let lastT = 0;
-    res.symbols.forEach((s) => { const b = state.cache[s] && state.cache[s].bars; if (b && b.length) lastT = Math.max(lastT, b[b.length - 1].time); });
+    (res ? res.symbols : o.symbols).forEach((s) => { const b = state.cache[s] && state.cache[s].bars; if (b && b.length) lastT = Math.max(lastT, b[b.length - 1].time); });
     $('qf-now-date').textContent = lastT ? 'phiên ' + fmtDate(lastT) : '';
-    const showVal = o.weights.value > 0, showQual = o.weights.quality > 0;
+    const showVal = o.weights.value > 0, showQual = o.weights.quality > 0, showRoic = o.weights.roic > 0, showTrend = o.weights.trend > 0;
     $('qf-now').innerHTML = top.length
-      ? '<thead><tr><th>#</th><th>Mã</th><th class="num">Điểm</th><th class="num">Động lượng 12T</th><th class="num">Biến động ngày</th>' +
+      ? '<thead><tr><th>#</th><th>Mã</th><th class="num">Điểm</th><th class="num">Động lượng 12T</th>' +
+        (showTrend ? '<th class="num">Xu hướng mượt</th>' : '') + '<th class="num">Biến động ngày</th>' +
         '<th class="num">GTGD TB 20 phiên</th>' + (showVal ? '<th class="num">Tỷ suất cổ tức</th>' : '') +
-        (showQual ? '<th class="num">Điểm chất lượng</th>' : '') + '</tr></thead><tbody>' +
+        (showQual ? '<th class="num">Điểm chất lượng</th>' : '') + (showRoic ? '<th class="num">ROIC</th>' : '') + '</tr></thead><tbody>' +
         top.map(function (r, i) {
           const f = r.factors || {};
           return '<tr><td>' + (i + 1) + '</td><td><button type="button" class="qt-link" data-sym="' + esc(r.symbol) + '">' + esc(r.symbol) + '</button></td>' +
             '<td class="num">' + fmtNum(r.score, 2) + '</td><td class="num ' + tone(f.momentum) + '">' + signedPct(f.momentum) + '</td>' +
+            (showTrend ? '<td class="num ' + tone(f.trend) + '">' + signedPct(f.trend) + '</td>' : '') +
             '<td class="num">' + (f.volatility == null ? '—' : fmtNum(f.volatility * 100, 2) + '%') + '</td>' +
             '<td class="num">' + (f.value20 == null ? '—' : fmtMoneyShort(f.value20)) + '</td>' +
             (showVal ? '<td class="num">' + (f.value == null ? '—' : fmtNum(f.value * (f.value < 1 ? 100 : 1), 2) + '%') + '</td>' : '') +
-            (showQual ? '<td class="num">' + (f.quality == null ? '—' : fmtNum(f.quality, 2)) + '</td>' : '') + '</tr>';
+            (showQual ? '<td class="num">' + (f.quality == null ? '—' : fmtNum(f.quality, 2)) + '</td>' : '') +
+            (showRoic ? '<td class="num">' + (f.roic == null ? '—' : fmtNum(f.roic * 100, 1) + '%') + '</td>' : '') + '</tr>';
         }).join('') + '</tbody>'
       : '<tbody><tr><td class="dim small">Không có mã nào đủ điều kiện hôm nay.</td></tr></tbody>';
     $('qf-now').querySelectorAll('[data-sym]').forEach(function (b) {
@@ -846,11 +926,12 @@ VST.auth.guard().then(function (ctx) {
     });
     $('qf-now-note').textContent = [
       'Điểm là tổng có trọng số của điểm chuẩn hóa (z-score) từng nhân tố trong các mã đủ điều kiện.',
-      showVal || showQual ? 'Giá trị dùng tỷ suất cổ tức và chất lượng dùng ROE, ROA, biên lợi nhuận gộp, nợ/vốn chủ của quý gần nhất (kho mở vnstock-js); chưa có P/E, P/B cho cả rổ.' : '',
+      showVal || showQual || showRoic ? 'Giá trị dùng tỷ suất cổ tức, chất lượng dùng ROE, ROA, biên lợi nhuận gộp, nợ/vốn chủ, ROIC là số của quý gần nhất (kho mở vnstock-js); chưa có P/E, P/B, EBIT/EV cho cả rổ.' : '',
+      showTrend ? 'Xu hướng mượt là độ dốc hồi quy log giá 90 phiên quy ra % năm, nhân R².' : '',
       o.snapNote,
     ].filter(Boolean).join(' ');
 
-    const rb = res.rebalances.slice(-12).reverse();
+    const rb = res ? res.rebalances.slice(-12).reverse() : [];
     $('qf-rebal').innerHTML = rb.length
       ? '<thead><tr><th>Ngày</th><th class="num">Đủ điều kiện</th><th>Danh mục</th></tr></thead><tbody>' +
         rb.map((r) => '<tr><td>' + fmtDate(r.time) + '</td><td class="num">' + fmtInt(r.eligible) + '</td><td class="small qt-picks">' +
@@ -1012,7 +1093,8 @@ VST.auth.guard().then(function (ctx) {
     try { conf = Q.normalizeConfig(readRaw()); } catch (e) { showNotice(messageOf(e)); return; }
     if (state.saved.length >= MAX_SAVED) { showNotice('Đã lưu tối đa ' + MAX_SAVED + ' chiến lược. Xóa bớt rồi lưu lại.'); return; }
     const tpl = conf.mode === 'preset' ? Q.TEMPLATES.find((t) => t.id === state.template && t.strategy === conf.strategy) : null;
-    const suggest = conf.mode === 'rules' ? 'Quy tắc tự ghép' : (tpl ? tpl.name : bt.STRATEGIES[conf.strategy].name);
+    const lib = conf.mode === 'rules' && state.libId ? Q.LIBRARY.find((x) => x.id === state.libId) : null;
+    const suggest = conf.mode === 'rules' ? (lib ? lib.name : 'Quy tắc tự ghép') : (tpl ? tpl.name : bt.STRATEGIES[conf.strategy].name);
     const input = window.prompt('Đặt tên cho chiến lược:', suggest + ' · ' + (conf.universe === 'symbol' ? conf.symbol : UNIVERSE_LABEL[conf.universe]));
     if (input == null) return;
     const name = input.trim().slice(0, 60);
@@ -1068,6 +1150,7 @@ VST.auth.guard().then(function (ctx) {
     if (!s) return;
     let c;
     try { c = Q.normalizeConfig(s.config); } catch (e) { showNotice(messageOf(e)); return; }
+    clearLibNote();
     setTab('strategy');
     if (c.mode === 'rules') {
       state.rules = c.rules;

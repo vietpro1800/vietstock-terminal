@@ -234,6 +234,184 @@
     },
   ];
 
+  // ---------- Thư viện chiến lược nổi tiếng ----------
+  // Chiến lược đã được tác giả, quỹ hoặc nghiên cứu công bố, viết lại bằng bộ ghép quy tắc (kind 'rules') hoặc bằng
+  // trọng số nhân tố (kind 'factor'). Không ghi kết quả họ quảng cáo; người dùng tự backtest trên dữ liệu Việt Nam.
+  // Mỗi mục: { id, name, kind, author, source, rule, vn, rules?, stopLoss?, takeProfit?, weights?, topN? }.
+  const VM = function (n, m) { return { k: 'volsma', n: n, m: m }; };
+  const LIBRARY = [
+    {
+      id: 'turtle1', kind: 'rules', name: 'Turtle hệ thống 1',
+      author: 'Richard Dennis và William Eckhardt',
+      source: 'Nhóm "Turtle Traders" năm 1983. Quy tắc được Curtis Faith công bố trong sách "Way of the Turtle" (2007).',
+      rule: 'Mua khi giá đóng cửa vượt đỉnh 20 phiên trước, bán khi giá đóng cửa thủng đáy 10 phiên trước.',
+      vn: 'Bản gốc giao dịch hợp đồng tương lai, có bán khống, cắt lỗ ở 2 lần ATR, chia vốn theo ATR và bỏ qua tín hiệu ngay sau ' +
+        'một lần thắng. Ở đây chỉ mua, chia vốn đều và không có các phần đó. Bản gốc vào lệnh khi giá chạm đỉnh trong phiên, ' +
+        'ở đây xét giá đóng cửa và khớp ở giá mở cửa phiên sau.',
+      rules: { entry: { join: 'and', conds: [{ a: P('close'), op: 'gt', b: P('hh', 20) }] },
+        exit: { join: 'and', conds: [{ a: P('close'), op: 'lt', b: P('ll', 10) }] } },
+    },
+    {
+      id: 'turtle2', kind: 'rules', name: 'Turtle hệ thống 2',
+      author: 'Richard Dennis và William Eckhardt',
+      source: 'Nhóm "Turtle Traders" năm 1983. Quy tắc được Curtis Faith công bố trong sách "Way of the Turtle" (2007).',
+      rule: 'Mua khi giá đóng cửa vượt đỉnh 55 phiên trước, bán khi giá đóng cửa thủng đáy 20 phiên trước.',
+      vn: 'Giống hệ thống 1: bản gốc có bán khống, cắt lỗ 2 lần ATR và chia vốn theo ATR, ở đây chỉ mua và chia vốn đều. ' +
+        'Chu kỳ dài hơn nên ít lệnh hơn và giữ lâu hơn, phù hợp hơn với phí và T+2 ở Việt Nam.',
+      rules: { entry: { join: 'and', conds: [{ a: P('close'), op: 'gt', b: P('hh', 55) }] },
+        exit: { join: 'and', conds: [{ a: P('close'), op: 'lt', b: P('ll', 20) }] } },
+    },
+    {
+      id: 'connors', kind: 'rules', name: 'RSI 2 phiên của Connors',
+      author: 'Larry Connors và Cesar Alvarez',
+      source: 'Sách "Short Term Trading Strategies That Work" (2008).',
+      rule: 'Chỉ mua khi giá trên SMA 200. Mua khi RSI 2 phiên dưới 5, bán khi giá đóng cửa vượt SMA 5.',
+      vn: 'Lệnh ở bản gốc thường giữ vài ngày. Ở Việt Nam T+2 nên sớm nhất bán được ở phiên thứ ba, và phí cộng thuế bán cao hơn ' +
+        'thị trường Mỹ nhiều, nên lợi thế dễ bị phí ăn mất. Một số tài liệu khác của Connors dùng ngưỡng RSI dưới 10.',
+      rules: { entry: { join: 'and', conds: [{ a: P('close'), op: 'gt', b: P('sma', 200) }, { a: P('rsi', 2), op: 'lt', b: C(5) }] },
+        exit: { join: 'and', conds: [{ a: P('close'), op: 'gt', b: P('sma', 5) }] } },
+    },
+    {
+      id: 'faber', kind: 'rules', name: 'Theo xu hướng 10 tháng của Faber',
+      author: 'Mebane Faber (Cambria)',
+      source: 'Bài nghiên cứu "A Quantitative Approach to Tactical Asset Allocation" (2007).',
+      rule: 'Giữ khi giá trên đường trung bình 10 tháng, bán khi giá xuống dưới. Ở đây dùng SMA 200 phiên, khoảng 10 tháng.',
+      vn: 'Bản gốc chỉ xét giá cuối tháng nên rất ít giao dịch. Bản theo ngày ở đây đổi trạng thái nhiều hơn khi giá dao động quanh ' +
+        'SMA 200. Bản gốc áp cho chỉ số và các lớp tài sản, không phải từng cổ phiếu.',
+      rules: { entry: { join: 'and', conds: [{ a: P('close'), op: 'gt', b: P('sma', 200) }] },
+        exit: { join: 'and', conds: [{ a: P('close'), op: 'lt', b: P('sma', 200) }] } },
+    },
+    {
+      id: 'minervini', kind: 'rules', name: 'Trend Template của Minervini',
+      author: 'Mark Minervini',
+      source: 'Sách "Trade Like a Stock Market Wizard" (2013).',
+      rule: 'Mua khi giá trên SMA 50, SMA 50 trên SMA 150, SMA 150 trên SMA 200, giá cao hơn đáy 52 tuần ít nhất 30% và cách đỉnh ' +
+        '52 tuần không quá 25%. Bán khi giá đóng cửa dưới SMA 50, cắt lỗ 8%.',
+      vn: 'Chưa có hai tiêu chí: SMA 200 đi lên ít nhất 1 tháng và sức mạnh giá tương đối (RS) từ 70 trở lên, vì bộ ghép quy tắc chưa ' +
+        'có hai thông số này. Minervini còn chờ nền giá co hẹp (VCP) rồi mới mua, ở đây mua ngay khi đủ điều kiện. Điều kiện bán ' +
+        'dưới SMA 50 là cách đơn giản hóa.',
+      stopLoss: 8,
+      rules: { entry: { join: 'and', conds: [
+        { a: P('close'), op: 'gt', b: P('sma', 50) },
+        { a: P('sma', 50), op: 'gt', b: P('sma', 150) },
+        { a: P('sma', 150), op: 'gt', b: P('sma', 200) },
+        { a: P('close'), op: 'gt', b: { k: 'll', n: 252, m: 1.3 } },
+        { a: P('close'), op: 'gt', b: { k: 'hh', n: 252, m: 0.75 } }] },
+      exit: { join: 'and', conds: [{ a: P('close'), op: 'lt', b: P('sma', 50) }] } },
+    },
+    {
+      id: 'oneil', kind: 'rules', name: 'Phá nền kiểu CAN SLIM (phần kỹ thuật)',
+      author: 'William O\'Neil',
+      source: 'Sách "How to Make Money in Stocks" (1988).',
+      rule: 'Mua khi giá vượt đỉnh 50 phiên trước, khối lượng cao hơn trung bình 50 phiên ít nhất 40% và giá trên SMA 200. ' +
+        'Cắt lỗ 8%, chốt lời 25%, hoặc bán khi giá đóng cửa dưới SMA 50.',
+      vn: 'Chưa có phần cơ bản C, A, N, S, I (tăng trưởng lợi nhuận quý và năm, sản phẩm mới, cung cầu cổ phiếu, tổ chức mua vào) ' +
+        'và M (xu hướng chung của thị trường), vì web chưa có lịch sử báo cáo tài chính. "Đỉnh 50 phiên" là cách đơn giản hóa điểm ' +
+        'mua của nền giá.',
+      stopLoss: 8, takeProfit: 25,
+      rules: { entry: { join: 'and', conds: [
+        { a: P('close'), op: 'gt', b: P('hh', 50) },
+        { a: P('volume'), op: 'gt', b: VM(50, 1.4) },
+        { a: P('close'), op: 'gt', b: P('sma', 200) }] },
+      exit: { join: 'and', conds: [{ a: P('close'), op: 'lt', b: P('sma', 50) }] } },
+    },
+    {
+      id: 'weinstein', kind: 'rules', name: 'Giai đoạn 2 của Weinstein',
+      author: 'Stan Weinstein',
+      source: 'Sách "Secrets for Profiting in Bull and Bear Markets" (1988).',
+      rule: 'Mua khi giá trên SMA 150 phiên (khoảng 30 tuần), vượt đỉnh 50 phiên trước kèm khối lượng gấp 2 lần trung bình 20 phiên. ' +
+        'Bán khi giá đóng cửa dưới SMA 150.',
+      vn: 'Bản gốc dùng đồ thị tuần, đường MA 30 tuần phải ngừng giảm và giá vượt vùng kháng cự của nền. Ở đây đổi sang đồ thị ngày ' +
+        'và dùng "đỉnh 50 phiên" thay cho vùng nền.',
+      rules: { entry: { join: 'and', conds: [
+        { a: P('close'), op: 'gt', b: P('sma', 150) },
+        { a: P('close'), op: 'gt', b: P('hh', 50) },
+        { a: P('volume'), op: 'gt', b: VM(20, 2) }] },
+      exit: { join: 'and', conds: [{ a: P('close'), op: 'lt', b: P('sma', 150) }] } },
+    },
+    {
+      id: 'antonacci', kind: 'rules', name: 'Động lượng tuyệt đối (Dual Momentum)',
+      author: 'Gary Antonacci',
+      source: 'Sách "Dual Momentum Investing" (2014).',
+      rule: 'Giữ khi lợi nhuận 12 tháng (252 phiên) cao hơn mốc lãi suất phi rủi ro, ở đây đặt 5%. Bán khi xuống dưới mốc này.',
+      vn: 'Bản gốc so sánh chỉ số Mỹ, chỉ số quốc tế và trái phiếu (động lượng tương đối) rồi mới so với lãi tín phiếu, và chỉ xét ' +
+        'cuối tháng. Ở đây chỉ có phần tuyệt đối cho từng mã. Phần tương đối gần với mẫu "Động lượng 12-1 tháng". Mốc 5% là giả định, ' +
+        'bạn chỉnh theo lãi tiết kiệm hiện tại.',
+      rules: { entry: { join: 'and', conds: [{ a: P('roc', 252), op: 'gt', b: C(5) }] },
+        exit: { join: 'and', conds: [{ a: P('roc', 252), op: 'lt', b: C(5) }] } },
+    },
+    {
+      id: 'appel', kind: 'rules', name: 'Giao cắt MACD của Appel',
+      author: 'Gerald Appel',
+      source: 'Tạo ra cuối thập niên 1970, trình bày trong sách "Technical Analysis: Power Tools for Active Investors" (2005).',
+      rule: 'Mua khi đường MACD (12, 26) cắt lên đường tín hiệu (9), bán khi cắt xuống.',
+      vn: 'Đây là bản giao cắt đơn giản nhất. Appel thường kết hợp thêm bộ lọc xu hướng và đồ thị tuần, nên bản này nhiễu nhiều khi ' +
+        'thị trường đi ngang. Có thể thêm điều kiện giá trên SMA 200 để lọc.',
+      rules: { entry: { join: 'and', conds: [{ a: P('macd'), op: 'xup', b: P('macdsig') }] },
+        exit: { join: 'and', conds: [{ a: P('macd'), op: 'xdn', b: P('macdsig') }] } },
+    },
+    {
+      id: 'jt', kind: 'factor', name: 'Động lượng 12-1 tháng',
+      author: 'Narasimhan Jegadeesh và Sheridan Titman, sau này AQR',
+      source: 'Bài "Returns to Buying Winners and Selling Losers" (Journal of Finance, 1993). AQR dùng lại trong "Value and ' +
+        'Momentum Everywhere" (2013).',
+      rule: 'Mỗi tháng mua nhóm mã có lợi nhuận 12 tháng cao nhất, bỏ tháng gần nhất.',
+      vn: 'Nghiên cứu gốc mua nhóm 10% tốt nhất và bán khống nhóm 10% kém nhất, ở đây chỉ mua top N vì không bán khống được. ' +
+        'Rổ VN30 ít mã nên top 10 là một phần ba rổ, khác nhiều so với nhóm 10% của nghiên cứu.',
+      weights: { momentum: 100 }, topN: 10,
+    },
+    {
+      id: 'clenow', kind: 'factor', name: 'Stocks on the Move của Clenow',
+      author: 'Andreas Clenow',
+      source: 'Sách "Stocks on the Move" (2015).',
+      rule: 'Xếp hạng theo độ dốc hồi quy log giá 90 phiên (quy ra năm) nhân R², mua nhóm đứng đầu.',
+      vn: 'Bản gốc đổi danh mục hằng tuần, chỉ mua mới khi chỉ số trên SMA 200, loại mã dưới SMA 100 hoặc có phiên nhảy giá quá 15%, ' +
+        'và chia vốn theo ATR. Ở đây đổi hằng tháng, chia vốn đều và chưa có các bộ lọc đó.',
+      weights: { trend: 100 }, topN: 10,
+    },
+    {
+      id: 'lowvol', kind: 'factor', name: 'Cổ phiếu biến động thấp',
+      author: 'David Blitz và Pim van Vliet (Robeco)',
+      source: 'Bài "The Volatility Effect: Lower Risk without Lower Return" (2007).',
+      rule: 'Mỗi tháng mua nhóm mã có độ biến động thấp nhất.',
+      vn: 'Bài gốc đo biến động 3 năm theo tuần và đổi danh mục theo quý, ở đây đo 60 phiên theo ngày và đổi hằng tháng. ' +
+        'Mã ít giao dịch có thể trông ít biến động vì giá đứng yên, nên giữ ngưỡng giá trị giao dịch tối thiểu.',
+      weights: { lowvol: 100 }, topN: 10,
+    },
+    {
+      id: 'valmom', kind: 'factor', name: 'Giá trị kết hợp động lượng',
+      author: 'Clifford Asness, Tobias Moskowitz và Lasse Pedersen (AQR)',
+      source: 'Bài "Value and Momentum Everywhere" (Journal of Finance, 2013).',
+      rule: 'Kết hợp 50% giá trị và 50% động lượng 12-1 tháng.',
+      vn: 'Bài gốc đo giá trị bằng giá trị sổ sách trên giá (B/P). Web chưa có P/B cho cả rổ nên dùng tạm tỷ suất cổ tức, và chỉ có ' +
+        'số liệu hiện tại. Vì vậy backtest chỉ chạy phần động lượng, phần giá trị chỉ dùng cho bảng top hôm nay.',
+      weights: { momentum: 50, value: 50 }, topN: 10,
+    },
+    {
+      id: 'greenblatt', kind: 'factor', name: 'Magic Formula của Greenblatt',
+      author: 'Joel Greenblatt',
+      source: 'Sách "The Little Book That Beats the Market" (2005).',
+      rule: 'Xếp hạng theo tỷ suất EBIT/EV (rẻ) và tỷ suất sinh lời trên vốn (tốt), mua 20 đến 30 mã đứng đầu, giữ 1 năm.',
+      vn: 'Web chưa có EBIT/EV nên phần "rẻ" dùng tạm tỷ suất cổ tức, phần "tốt" dùng ROIC quý gần nhất. Không có lịch sử báo cáo ' +
+        'tài chính nên chỉ xếp hạng được danh mục hôm nay, chưa backtest được. Bản gốc loại ngân hàng, bảo hiểm và công ty tiện ích.',
+      weights: { roic: 50, value: 50 }, topN: 10,
+    },
+    {
+      id: 'dogs', kind: 'factor', name: 'Cổ tức cao (Dogs of the Dow)',
+      author: 'Michael O\'Higgins',
+      source: 'Sách "Beating the Dow" (1991).',
+      rule: 'Đầu năm mua 10 mã có tỷ suất cổ tức cao nhất trong rổ 30 mã lớn, chia đều vốn, giữ 1 năm.',
+      vn: 'Áp sang VN30 thay cho Dow 30. Chỉ có tỷ suất cổ tức hiện tại nên chưa backtest được, chỉ xếp hạng hôm nay. Nhiều công ty ' +
+        'Việt Nam trả cổ tức bằng cổ phiếu, phần này có thể không nằm trong tỷ suất cổ tức.',
+      weights: { value: 100 }, topN: 10,
+    },
+  ];
+
+  // Trọng số có nhân tố lịch sử (backtest được) hay không.
+  function hasHistoryWeight(weights) {
+    return HISTORY_FACTORS.some(function (k) { return Number(weights && weights[k]) > 0; });
+  }
+
   // Chiến lược đã chuẩn hóa → hàm tín hiệu (bars, ctx) → { entry, exit } và số phiên khởi động.
   // def: { mode: 'preset', strategy, params } | { mode: 'rules', rules }.
   function signalFn(def) {
@@ -497,23 +675,44 @@
   }
 
   // ---------- Xoay vòng theo nhân tố ----------
-  // Nhân tố tính được từ lịch sử giá (đúng thời điểm, không nhìn trước): momentum, lowvol, liquidity.
-  // Nhân tố từ báo cáo tài chính (value, quality) chỉ có số liệu hiện tại, không có lịch sử → không dùng trong backtest,
+  // Nhân tố tính được từ lịch sử giá (đúng thời điểm, không nhìn trước): momentum, trend, lowvol, liquidity.
+  // Nhân tố từ báo cáo tài chính (value, quality, roic) chỉ có số liệu hiện tại, không có lịch sử → không dùng trong backtest,
   // chỉ dùng để xếp hạng danh mục hôm nay (currentScores).
   const FACTORS = {
     momentum: { label: 'Động lượng', desc: 'Lợi nhuận 12 tháng, bỏ tháng gần nhất', history: true },
+    trend: { label: 'Xu hướng mượt', desc: 'Độ dốc hồi quy log giá 90 phiên quy ra năm, nhân R² (cách xếp hạng của Clenow)', history: true },
     lowvol: { label: 'Biến động thấp', desc: 'Độ lệch chuẩn lợi nhuận ngày 60 phiên, thấp hơn là tốt hơn', history: true },
     liquidity: { label: 'Thanh khoản', desc: 'Giá trị giao dịch trung bình 20 phiên', history: true },
     value: { label: 'Giá trị', desc: 'Tỷ suất cổ tức (chỉ có số liệu hiện tại)', history: false },
     quality: { label: 'Chất lượng', desc: 'ROE, ROA, biên lợi nhuận gộp, nợ/vốn chủ thấp (chỉ có số liệu hiện tại)', history: false },
+    roic: { label: 'ROIC', desc: 'Lợi nhuận trên vốn đầu tư quý gần nhất (chỉ có số liệu hiện tại)', history: false },
   };
+  const HISTORY_FACTORS = Object.keys(FACTORS).filter(function (k) { return FACTORS[k].history; });
+
+  // Độ dốc hồi quy tuyến tính của log giá đóng cửa n phiên đến phiên i, quy ra % năm (252 phiên), nhân R².
+  function trendScore(bars, i, n) {
+    if (i < n - 1) return null;
+    let sx = 0, sy = 0, sxx = 0, sxy = 0, syy = 0;
+    for (let k = 0; k < n; k++) {
+      const c = bars[i - n + 1 + k].close;
+      if (!(c > 0)) return null;
+      const y = Math.log(c);
+      sx += k; sy += y; sxx += k * k; sxy += k * y; syy += y * y;
+    }
+    const vx = n * sxx - sx * sx, vy = n * syy - sy * sy;
+    if (!(vx > 0)) return null;
+    const slope = (n * sxy - sx * sy) / vx;
+    const r2 = vy > 0 ? Math.pow(n * sxy - sx * sy, 2) / (vx * vy) : 0;
+    return (Math.exp(slope * 252) - 1) * r2;
+  }
 
   // Giá trị thô của nhân tố giá ở phiên i (null = chưa đủ dữ liệu).
   function priceFactors(bars, i) {
-    const out = { momentum: null, lowvol: null, liquidity: null };
+    const out = { momentum: null, trend: null, lowvol: null, liquidity: null };
     if (i < 0) return out;
     if (i >= 252 && bars[i - 252].close > 0) out.momentum = bars[i - 21].close / bars[i - 252].close - 1;
     else if (i >= 147 && bars[i - 147].close > 0) out.momentum = bars[i - 21].close / bars[i - 147].close - 1; // lịch sử ngắn: 6 tháng
+    out.trend = trendScore(bars, i, 90);
     if (i >= 60) {
       const r = [];
       for (let j = i - 59; j <= i; j++) if (bars[j - 1].close > 0) r.push(bars[j].close / bars[j - 1].close - 1);
@@ -567,14 +766,15 @@
     return { weights: out, historyWeights: hist, ignored: ignored };
   }
 
-  // Điểm số tài chính hiện tại từ ratios.json (VST.FundamentalSource.getAllRatios): { value: { mã }, quality: { mã } }.
+  // Điểm số tài chính hiện tại từ ratios.json (VST.FundamentalSource.getAllRatios): { value, quality, roic: { mã } }.
   function snapshotFactors(ratios, symbols) {
-    const value = {}, quality = {};
+    const value = {}, quality = {}, roic = {};
     const qParts = { roe: {}, roa: {}, grossMargin: {}, debt: {} };
     symbols.forEach(function (s) {
       const r = ratios && ratios[s];
       if (!r) return;
       if (r.dividendYield != null && isFinite(r.dividendYield)) value[s] = r.dividendYield;
+      if (r.roic != null && isFinite(r.roic)) roic[s] = r.roic;
       if (r.roe != null) qParts.roe[s] = r.roe;
       if (r.roa != null) qParts.roa[s] = r.roa;
       if (r.grossMargin != null) qParts.grossMargin[s] = r.grossMargin;
@@ -585,7 +785,7 @@
       const xs = zs.map(function (z) { return z[s]; }).filter(function (v) { return v != null; });
       if (xs.length) quality[s] = xs.reduce(function (a, b) { return a + b; }, 0) / xs.length;
     });
-    return { value: value, quality: quality };
+    return { value: value, quality: quality, roic: roic };
   }
 
   // Lọc mã đủ điều kiện ở phiên t: có nến ở phiên t, đủ 60 phiên lịch sử, GTGD TB 20 phiên ≥ minValue.
@@ -611,7 +811,7 @@
     const topN = Math.max(1, Math.min(30, Math.floor(opts.topN || 10)));
     const cw = cleanWeights(opts.weights);
     if (!Object.keys(cw.historyWeights).some(function (f) { return cw.historyWeights[f] > 0; })) {
-      throw new QuantError('Cần đặt trọng số lớn hơn 0 cho ít nhất một nhân tố có lịch sử (động lượng, biến động thấp, thanh khoản).');
+      throw new QuantError('Cần đặt trọng số lớn hơn 0 cho ít nhất một nhân tố có lịch sử (động lượng, xu hướng mượt, biến động thấp, thanh khoản).');
     }
     const syms = data.symbols.filter(function (s) { return Array.isArray(data.bars[s]) && data.bars[s].length > 61; });
     if (syms.length < 2) throw new QuantError('Cần ít nhất 2 mã đủ dữ liệu để xoay vòng.');
@@ -672,10 +872,11 @@
       const next = days[d + 1];
       if (next != null && (d === 0 || vnMonth(next) !== vnMonth(t))) {
         const el = eligibleAt(info, syms, t, opts.minValue);
-        const raw = { momentum: {}, lowvol: {}, liquidity: {} };
+        const raw = {};
+        HISTORY_FACTORS.forEach(function (k) { raw[k] = {}; });
         el.forEach(function (e) {
           const f = priceFactors(info[e.s].bars, e.i);
-          raw.momentum[e.s] = f.momentum; raw.lowvol[e.s] = f.lowvol; raw.liquidity[e.s] = f.liquidity;
+          HISTORY_FACTORS.forEach(function (k) { raw[k][e.s] = f[k]; });
         });
         const ranked = combine(raw, cw.historyWeights, el.map(function (e) { return e.s; }));
         target = ranked.slice(0, topN).map(function (r) { return r.symbol; });
@@ -714,19 +915,22 @@
       if (opts.minValue && avgValue(b, i, 20) < opts.minValue) return;
       el.push({ s: s, i: i });
     });
-    const raw = { momentum: {}, lowvol: {}, liquidity: {}, value: {}, quality: {} };
+    const raw = {};
+    Object.keys(FACTORS).forEach(function (k) { raw[k] = {}; });
     const facts = {};
     el.forEach(function (e) {
       const f = priceFactors(info[e.s].bars, e.i);
-      raw.momentum[e.s] = f.momentum; raw.lowvol[e.s] = f.lowvol; raw.liquidity[e.s] = f.liquidity;
-      facts[e.s] = { momentum: f.momentum, volatility: f.lowvol == null ? null : -f.lowvol, value20: avgValue(info[e.s].bars, e.i, 20) };
+      HISTORY_FACTORS.forEach(function (k) { raw[k][e.s] = f[k]; });
+      facts[e.s] = { momentum: f.momentum, trend: f.trend, volatility: f.lowvol == null ? null : -f.lowvol,
+        value20: avgValue(info[e.s].bars, e.i, 20) };
     });
-    const snap = opts.snapshot || { value: {}, quality: {} };
+    const snap = opts.snapshot || {};
     el.forEach(function (e) {
-      if (snap.value[e.s] != null) raw.value[e.s] = snap.value[e.s];
-      if (snap.quality[e.s] != null) raw.quality[e.s] = snap.quality[e.s];
-      facts[e.s].value = snap.value[e.s] != null ? snap.value[e.s] : null;
-      facts[e.s].quality = snap.quality[e.s] != null ? snap.quality[e.s] : null;
+      ['value', 'quality', 'roic'].forEach(function (k) {
+        const v = snap[k] ? snap[k][e.s] : null;
+        if (v != null) raw[k][e.s] = v;
+        facts[e.s][k] = v != null ? v : null;
+      });
     });
     return combine(raw, cw.weights, el.map(function (e) { return e.s; })).map(function (r) {
       return { symbol: r.symbol, score: r.score, factors: facts[r.symbol] };
@@ -826,7 +1030,11 @@
     OPS: OPS,
     MAX_CONDS: MAX_CONDS,
     TEMPLATES: TEMPLATES,
+    LIBRARY: LIBRARY,
     FACTORS: FACTORS,
+    HISTORY_FACTORS: HISTORY_FACTORS,
+    hasHistoryWeight: hasHistoryWeight,
+    trendScore: trendScore,
     UNIVERSES: UNIVERSES,
     cleanRules: cleanRules,
     cleanOperand: cleanOperand,
