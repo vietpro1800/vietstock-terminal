@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20270318"></script>
-  <script src="js/clock.js?v=20270318"></script>
+  <script src="js/theme.js?v=20270319"></script>
+  <script src="js/clock.js?v=20270319"></script>
   <title>Vĩ mô · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270318">
+  <link rel="stylesheet" href="css/style.css?v=20270319">
 </head>
 <body>
   <header class="topbar">
@@ -28,7 +28,12 @@
     <button id="notice-close" type="button" aria-label="Đóng thông báo">×</button>
   </div>
 
-  <main class="mc">
+  <main id="mc-main" class="mc" data-view="world">
+    <nav id="mc-view" class="seg mc-view" aria-label="Phạm vi">
+      <button type="button" data-view="world">Thế giới</button>
+      <button type="button" data-view="vn">Việt Nam</button>
+    </nav>
+
     <section class="mc-strip" aria-label="Chỉ số ảnh hưởng tới Việt Nam">
       <div id="mc-quotes" class="mc-quotes"></div>
       <div id="mc-meet" class="mc-meet panel" aria-label="Lịch họp ngân hàng trung ương"></div>
@@ -77,8 +82,117 @@
       <ul id="mc-tb-notes" class="mc-notes"></ul>
     </section>
 
-    <section class="panel mc-vn" aria-labelledby="mc-vn-title">
-      <div class="mc-head"><h2 id="mc-vn-title">Việt Nam</h2></div>
+    <section id="vn-root" class="panel vn-sec vn-top" aria-labelledby="vn-title">
+      <div class="mc-head">
+        <h2 id="vn-title">Kinh tế Việt Nam theo tháng</h2>
+        <div id="vn-range" class="seg" role="group" aria-label="Số tháng trên biểu đồ">
+          <button type="button" data-m="12">12T</button>
+          <button type="button" data-m="24">24T</button>
+          <button type="button" data-m="36">36T</button>
+        </div>
+      </div>
+      <p id="vn-line" class="mc-sub vn-status" aria-live="polite">Đang tải số liệu…</p>
+      <div id="vn-tiles" class="mc-vn-grid vn-tiles"></div>
+    </section>
+
+    <section class="panel vn-sec vn-cycle-p" aria-labelledby="vn-cyc-title">
+      <div class="mc-head"><h2 id="vn-cyc-title">Đèn chu kỳ</h2><span class="mc-sub">ước tính, so 3 tháng gần nhất với 3 tháng trước</span></div>
+      <div id="vn-cycle"></div>
+    </section>
+
+    <section class="panel vn-sec" aria-labelledby="vn-fc-title">
+      <div class="mc-head">
+        <h2 id="vn-fc-title">Ước tính 6 tháng tới</h2>
+        <div id="vn-fc-seg" class="seg" role="group" aria-label="Chỉ tiêu ước tính">
+          <button type="button" data-fc="cpi.total.yoy">CPI</button>
+          <button type="button" data-fc="iip.total.yoy">IIP</button>
+          <button type="button" data-fc="xk.total.yoy">Xuất khẩu</button>
+          <button type="button" data-fc="retail.total.yoy">Bán lẻ</button>
+        </div>
+      </div>
+      <div id="vn-c-fc" class="vn-chart"></div>
+      <p id="vn-fc-note" class="form-hint"></p>
+    </section>
+
+    <section class="panel vn-sec" aria-labelledby="vn-cpin-title">
+      <div class="mc-head"><h2 id="vn-cpin-title">CPI tháng tới và kịch bản</h2><span class="mc-sub">ước tính</span></div>
+      <div id="vn-cpinext"></div>
+      <div class="vn-sc">
+        <label for="vn-oil">Giá dầu thế giới thay đổi <b id="vn-oil-v">0%</b></label>
+        <input id="vn-oil" type="range" min="-40" max="40" step="5" value="0">
+        <label for="vn-fx">VND mất giá so USD <b id="vn-fx-v">0%</b></label>
+        <input id="vn-fx" type="range" min="-3" max="6" step="0.5" value="0">
+        <p id="vn-sc-out" class="vn-sc-out"></p>
+        <p class="form-hint">Tham số giả định, không phải số của Tổng cục Thống kê: xăng dầu chiếm 3,5% rổ CPI, 70% biến động giá dầu thế giới truyền vào giá xăng trong nước,
+          tác động gián tiếp thêm 30%; 1% VND mất giá làm CPI tăng 0,12 điểm %.</p>
+      </div>
+    </section>
+
+    <section class="panel vn-sec" aria-labelledby="vn-iip-title">
+      <div class="mc-head"><h2 id="vn-iip-title">Sản xuất công nghiệp theo ngành</h2><span class="mc-sub">% so cùng kỳ</span></div>
+      <div id="vn-c-iip" class="vn-chart"></div>
+      <p class="form-hint">PMI sản xuất (mốc 50 điểm) chưa có nguồn miễn phí: S&amp;P Global chỉ bán cho thuê bao nên để trống.</p>
+    </section>
+
+    <section class="panel vn-sec" aria-labelledby="vn-cpi-title">
+      <div class="mc-head"><h2 id="vn-cpi-title">CPI và lạm phát cơ bản</h2><span class="mc-sub">% so cùng kỳ; cột: so tháng trước</span></div>
+      <div id="vn-c-cpi" class="vn-chart"></div>
+    </section>
+
+    <section class="panel vn-sec" aria-labelledby="vn-cpig-title">
+      <div class="mc-head"><h2 id="vn-cpig-title">CPI theo nhóm hàng</h2><span id="vn-cpig-sub" class="mc-sub"></span></div>
+      <div id="vn-c-cpig"></div>
+      <p class="form-hint">Tổng cục Thống kê không công bố mức đóng góp của từng nhóm vào CPI trong biểu tháng, nên chỉ hiện mức tăng giá từng nhóm.</p>
+    </section>
+
+    <section class="panel vn-sec" aria-labelledby="vn-trade-title">
+      <div class="mc-head"><h2 id="vn-trade-title">Xuất nhập khẩu hàng hóa</h2><span class="mc-sub">tỷ USD mỗi tháng</span></div>
+      <div id="vn-c-trade" class="vn-chart"></div>
+      <div id="vn-c-tradeg" class="vn-chart"></div>
+    </section>
+
+    <section class="panel vn-sec" aria-labelledby="vn-items-title">
+      <div class="mc-head"><h2 id="vn-items-title">Mặt hàng chủ lực</h2><span id="vn-items-sub" class="mc-sub"></span></div>
+      <div class="vn-two">
+        <div><h3 class="vn-h3">Xuất khẩu</h3><div id="vn-c-xki"></div></div>
+        <div><h3 class="vn-h3">Nhập khẩu</h3><div id="vn-c-nki"></div></div>
+      </div>
+      <p id="vn-mkt" class="form-hint"></p>
+    </section>
+
+    <section class="panel vn-sec" aria-labelledby="vn-retail-title">
+      <div class="mc-head"><h2 id="vn-retail-title">Bán lẻ hàng hóa và dịch vụ</h2><span class="mc-sub">% so cùng kỳ, giá hiện hành</span></div>
+      <div id="vn-c-retail" class="vn-chart"></div>
+    </section>
+
+    <section class="panel vn-sec" aria-labelledby="vn-kqt-title">
+      <div class="mc-head"><h2 id="vn-kqt-title">Khách quốc tế</h2><span class="mc-sub">mỗi tháng; theo nước: lũy kế</span></div>
+      <div id="vn-c-kqt" class="vn-chart"></div>
+      <div id="vn-c-kqtc"></div>
+    </section>
+
+    <section class="panel vn-sec" aria-labelledby="vn-vdt-title">
+      <div class="mc-head"><h2 id="vn-vdt-title">Giải ngân đầu tư công</h2><span class="mc-sub">lũy kế từ đầu năm</span></div>
+      <div id="vn-c-vdt" class="vn-chart"></div>
+    </section>
+
+    <section class="panel vn-sec" aria-labelledby="vn-fdi-title">
+      <div class="mc-head"><h2 id="vn-fdi-title">Vốn FDI</h2><span class="mc-sub">lũy kế từ đầu năm, tỷ USD</span></div>
+      <div id="vn-c-fdi" class="vn-chart"></div>
+    </section>
+
+    <section class="panel vn-sec vn-wide" aria-labelledby="vn-sum-title">
+      <div class="mc-head"><h2 id="vn-sum-title">Tóm tắt</h2><span id="vn-sum-sub" class="mc-sub"></span></div>
+      <div class="mc-scroll"><table id="vn-sum" class="mc-tb vn-sum"></table></div>
+      <ul class="mc-notes">
+        <li>Nguồn: biểu số liệu kèm báo cáo tình hình kinh tế - xã hội hằng tháng của Tổng cục Thống kê (nso.gov.vn). FDI và thị trường lớn nhất lấy từ lời văn báo cáo.</li>
+        <li>Chưa có nguồn miễn phí nên để trống: PMI, mức đóng góp của từng nhóm vào CPI, xuất nhập khẩu theo EU, ASEAN, Hàn Quốc, Nhật Bản, tăng trưởng tín dụng theo tháng.</li>
+        <li>Phần ước tính tính bằng công thức thống kê, không phải dự báo chính thức; chỉ để tham khảo.</li>
+      </ul>
+    </section>
+
+    <section class="panel mc-vn vn-sec vn-wide" aria-labelledby="mc-vn-title">
+      <div class="mc-head"><h2 id="mc-vn-title">Số năm (World Bank)</h2></div>
       <div id="mc-vn-grid" class="mc-vn-grid"></div>
       <ul id="mc-vn-notes" class="mc-notes"></ul>
     </section>
@@ -94,17 +208,19 @@
   </dialog>
 
   <footer class="footer">
-    Nguồn: lịch Forex Factory, FRED (Fed St. Louis), BIS, IMF, World Bank, tỷ giá tham chiếu ECB (qua Frankfurter), Vietcombank, Binance
+    Nguồn: Tổng cục Thống kê (số liệu tháng của Việt Nam), lịch Forex Factory, FRED (Fed St. Louis), BIS, IMF, World Bank, tỷ giá tham chiếu ECB (qua Frankfurter), Vietcombank, Binance
     (vàng PAXG) và RSS của Bloomberg, Reuters (qua Google Tin tức), CNBC, Investing, Fed, ECB, CafeF, Vietstock, VnEconomy.
     DXY tính lại từ tỷ giá ECB theo công thức ICE, có thể lệch nhẹ so với DXY giao dịch. Số liệu chỉ để tham khảo.
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20270318"></script>
-  <script src="js/auth.js?v=20270318"></script>
-  <script src="js/data.js?v=20270318"></script>
-  <script src="js/reader.js?v=20270318"></script>
-  <script src="js/macro.js?v=20270318"></script>
-  <script src="js/macro-page.js?v=20270318"></script>
+  <script src="js/config.js?v=20270319"></script>
+  <script src="js/auth.js?v=20270319"></script>
+  <script src="js/data.js?v=20270319"></script>
+  <script src="js/reader.js?v=20270319"></script>
+  <script src="js/macro.js?v=20270319"></script>
+  <script src="js/macro-vn.js?v=20270319"></script>
+  <script src="js/macro-vn-page.js?v=20270319"></script>
+  <script src="js/macro-page.js?v=20270319"></script>
 </body>
 </html>

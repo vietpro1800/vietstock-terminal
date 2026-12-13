@@ -689,7 +689,23 @@ VST.auth.guard().then(function (ctx) {
     svg.addEventListener('mouseleave', function () { show(n - 1); });
   }
 
+  // ---------- Chọn phạm vi Thế giới / Việt Nam (trang Việt Nam ở js/macro-vn-page.js, chỉ chạy khi mở lần đầu) ----------
+  const VIEW_KEY = 'vst.macro.view';
+  let vnStarted = false;
+  function setView(v) {
+    v = v === 'vn' ? 'vn' : 'world';
+    $('mc-main').dataset.view = v;
+    $('mc-view').querySelectorAll('button').forEach(function (b) { b.classList.toggle('active', b.dataset.view === v); });
+    try { localStorage.setItem(VIEW_KEY, v); } catch (e) { /* bỏ qua */ }
+    if (v === 'vn' && !vnStarted && VST.macroVnPage) { vnStarted = true; VST.macroVnPage.start(ctx, { openChart: openChart }); }
+  }
+  $('mc-view').addEventListener('click', function (e) {
+    const b = e.target.closest('button[data-view]');
+    if (b) setView(b.dataset.view);
+  });
+
   // ---------- Khởi động (sau khi mọi hằng số ở trên đã khai báo) ----------
+  setView(location.hash === '#vn' ? 'vn' : location.hash === '#world' ? 'world' : (function () { try { return localStorage.getItem(VIEW_KEY); } catch (e) { return null; } })());
   buildControls();
   buildDialog();
   loadAll();

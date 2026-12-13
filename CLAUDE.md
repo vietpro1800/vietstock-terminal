@@ -216,6 +216,16 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     Dữ liệu: `VST.MacroSource` (`data.js`) qua edge function `vst-macro` (gửi access token + publishable key), lỗi thì gọi thẳng nguồn có CORS (IMF,
     World Bank, Frankfurter) hoặc qua proxy công khai; bộ nhớ đệm chung khung + `localStorage` `vst.macro.cache.v1` theo thời hạn từng nguồn, nguồn lỗi
     mà còn bản cũ thì dùng bản cũ. Kiểm thử: `node tests/macro.test.js`.
+    Nút **Thế giới / Việt Nam** (`#mc-view`, lưu `localStorage` `vst.macro.view`, `macro.html#vn` mở thẳng) đổi `data-view` của `main.mc`; khối Việt Nam là
+    các `section.vn-sec` (lớp CSS tiền tố `vn-`), chỉ khởi chạy khi mở lần đầu.
+  - `js/macro-vn.js` — số liệu tháng Việt Nam thuần (`VST.macroVn`): kho `toStore` từ bảng `vn_macro` (chuỗi `<chỉ tiêu>.<m|ytd|yoy|ytd_yoy|mom|avg|ytd_plan>`,
+    kỳ `YYYY-MM`), `monthly`, `balance`, `ytdCurve`, `summary`, `ranked`, `pendingFiles` (file mới nhất mỗi kỳ chưa đọc; file lỗi thử lại sau 7 ngày) và
+    các **ước tính bằng công thức** (ghi rõ "ước tính" trên trang): `holt`/`forecastSeries` (Holt giảm dần xu hướng, khoảng 80%), `cpiNext` (CPI tháng tới
+    theo hiệu ứng nền), `scenario` (giá dầu/tỷ giá → CPI, tham số giả định `SCENARIO_DEFAULTS`), `cycle` (đèn chu kỳ, mốc CPI giả định 4,5%).
+    Kiểm thử: `node tests/macro-vn.test.js`. `js/macro-vn-page.js` — giao diện khối Việt Nam (`VST.macroVnPage.start(ctx, { openChart })`): đọc
+    `vn_macro` theo trang 1000 dòng; tài khoản **admin** mở khối này thì trình duyệt gọi `vst-macro?src=vnlist` rồi `src=vnfile` từng file còn thiếu
+    (mới nhất trước) để nạp số liệu Tổng cục Thống kê vào bảng. Số không có nguồn (PMI, đóng góp từng nhóm vào CPI, thị trường EU/ASEAN/Hàn/Nhật,
+    tín dụng tháng) để trống kèm ghi chú, không tự đặt số.
   - `js/consult.js` — phân tích mã kiểu hội chẩn thuần (`VST.consult.analyze(bars, cfg)` → 6 thẻ điểm 0–1: QUÉT, KỸ THUẬT,
     HỖ TRỢ/KHÁNG CỰ, BIẾN ĐỘNG, RỦI RO, TỔNG HỢP MUA/THEO DÕI/BÁN theo luật, không bù trừ điểm; công thức ghi trong comment để dùng lại cho backtest).
     Ngưỡng bán (sell), ngưỡng lọc mua (gate), trọng số, giờ khớp lệnh để ước tính KL cả phiên, mốc chấm điểm ở `VST.config.consult`. `js/analysis-pane.js` — khung Phân tích
@@ -320,6 +330,10 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     nguồn công khai miễn phí đã khai báo cứng (lịch Forex Factory tuần này, FRED `fredgraph.csv`, BIS `WS_CBPOL`, IMF DataMapper, World Bank, Vietcombank XML,
     Frankfurter/ECB, RSS chỉ các tên miền trong `RSS_HOSTS`), bộ nhớ đệm theo nguồn (lịch 20 phút … IMF/WB 12 giờ, nguồn lỗi trả bản cũ), thử lại với bộ header khác
     khi bị chặn; `?health=1` (không cần đăng nhập) báo tình trạng từng nguồn. Đăng nhập + `active` và CORS như `vst-ticks`, `--no-verify-jwt`, không khóa bí mật.
+    Số liệu tháng Việt Nam: `src=vnlist` (danh sách file "Biểu/Số liệu" tháng của nso.gov.vn qua WordPress REST), `src=vnfile&u=&post=&date=` (chỉ admin; đọc
+    Excel bằng `npm:xlsx` + lời văn báo cáo, ghi qua RPC `vn_macro_put` bằng access token của admin), `?vncheck=list|1&u=…[&dump=titles|<sheet>]` (không cần
+    đăng nhập, chỉ báo số dòng đọc được, `dump` ghi log bố cục để gỡ lỗi). Hàm đọc thuần ở `supabase/functions/vst-macro/vn.ts`
+    (kiểm thử `node tests/vn-macro.test.js`, Node 22 tự bỏ kiểu TypeScript). Bảng `vn_macro`, `vn_macro_files`: mục 11 của `supabase/schema.sql`.
   - Các file JS dùng chung namespace `window.VST`, nạp theo thứ tự trong từng file HTML.
 - **Không bao giờ đưa khóa bí mật vào code**: không API key, token, mật khẩu, chuỗi kết nối
   trong bất kỳ file nào được commit. Web tĩnh thì mọi thứ trong code đều công khai.

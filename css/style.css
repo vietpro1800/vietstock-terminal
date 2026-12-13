@@ -2304,6 +2304,64 @@ span.sg-sell { color: var(--down); border: 1px solid var(--down); }
 .mc-vn-item { background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius-sm); }
 .mc-vn-item:disabled { cursor: default; }
 
+/* Phạm vi Thế giới / Việt Nam (js/macro-vn-page.js) */
+.mc-view { grid-column: 1 / -1; justify-self: start; }
+.mc-view button { min-height: 36px; padding: 0 14px; }
+.mc[data-view="world"] > .vn-sec { display: none; }
+.mc[data-view="vn"] > :not(.vn-sec):not(.mc-view) { display: none; }
+.vn-status { margin: 0 0 8px; }
+.vn-status.down { color: var(--down); }
+.vn-tiles .mc-q-sub { line-height: 1.35; }
+.vn-chart { position: relative; min-height: 120px; }
+.vn-chart + .vn-chart { margin-top: 10px; }
+.vn-chart svg { display: block; width: 100%; height: 220px; touch-action: pan-y; }
+.vn-legend { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 11px; color: var(--text-dim); }
+.vn-key { display: inline-flex; align-items: center; gap: 5px; --k: var(--text-dim); }
+.vn-key::before { content: ''; width: 14px; height: 2px; background: var(--k); }
+.vn-key.bar::before { height: 9px; width: 9px; border-radius: 2px; }
+.vn-key.dash::before { background: repeating-linear-gradient(90deg, var(--k) 0 4px, transparent 4px 7px); }
+.vn-key.band::before { height: 9px; background: var(--accent-soft); }
+.vn-sec .c1 { --k: var(--accent); } .vn-sec .c2 { --k: var(--up); } .vn-sec .c3 { --k: var(--ref); } .vn-sec .c4 { --k: var(--ceil); } .vn-sec .c5 { --k: var(--text-dim); }
+.vn-line { fill: none; stroke: var(--k); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.vn-dot { fill: var(--k); }
+.vn-line.dash { stroke-dasharray: 5 4; }
+.vn-bar { fill: var(--k); }
+.vn-bar.c5 { fill: var(--border-strong); }
+.vn-bar.neg { fill: var(--down); }
+.vn-bar.fc { opacity: 0.45; }
+.vn-band { fill: var(--accent-soft); stroke: none; }
+.vn-ref { stroke: var(--ref); stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
+.vn-hb { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 12px; }
+.vn-hb li { display: grid; grid-template-columns: minmax(0, 9em) minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.vn-hb-l { overflow-wrap: anywhere; color: var(--text-dim); }
+.vn-hb-t { position: relative; height: 10px; background: var(--tint); border-radius: 3px; }
+.vn-hb.signed .vn-hb-t::after { content: ''; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--border-strong); }
+.vn-hb-t i { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+.vn-hb-t i.c1 { background: var(--accent); } .vn-hb-t i.up { background: var(--up); } .vn-hb-t i.down { background: var(--down); }
+.vn-hb-v { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; font-weight: 600; }
+.vn-hb-v.up { color: var(--up); } .vn-hb-v.down { color: var(--down); }
+.vn-hb-v small { display: block; font-weight: 400; color: var(--text-dim); }
+.vn-two { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.vn-h3 { margin: 0 0 6px; font-size: 13px; }
+.vn-lights { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 10px; }
+.vn-light { display: grid; gap: 2px; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg-elev); border-left: 4px solid var(--text-dim); }
+.vn-light span { font-size: 12px; color: var(--text-dim); }
+.vn-light.up { border-left-color: var(--up); } .vn-light.flat { border-left-color: var(--ref); } .vn-light.down { border-left-color: var(--down); }
+.vn-cyc { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+.vn-cyc li { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.vn-dotl { width: 10px; height: 10px; border-radius: 50%; background: var(--border-strong); }
+.vn-cyc li.up .vn-dotl { background: var(--up); } .vn-cyc li.flat .vn-dotl { background: var(--ref); } .vn-cyc li.down .vn-dotl { background: var(--down); }
+.vn-cyc-v { font-size: 12px; color: var(--text-dim); text-align: right; font-variant-numeric: tabular-nums; }
+.vn-big { display: grid; gap: 2px; font-size: 15px; }
+.vn-big b { font-size: 20px; }
+.vn-big span { font-size: 12px; color: var(--text-dim); }
+.vn-sc { display: grid; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 13px; }
+.vn-sc input[type="range"] { width: 100%; accent-color: var(--accent); min-height: 32px; }
+.vn-sc-out { margin: 4px 0 0; font-size: 14px; }
+.vn-sum th[scope="row"] { white-space: normal; min-width: 180px; }
+.vn-sum th[scope="row"] small { display: block; font-size: 11px; font-weight: 400; color: var(--text-dim); }
+.vn-sum td.up { color: var(--up); } .vn-sum td.down { color: var(--down); }
+
 .mc-dialog { width: min(720px, calc(100vw - 24px)); padding: 14px; }
 .mc-dlg-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
 .mc-dlg-head h3 { font-size: 15px; }
@@ -2323,6 +2381,7 @@ span.sg-sell { color: var(--down); border: 1px solid var(--down); }
 @media (min-width: 600px) {
   .mc-quotes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .mc-vn-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .vn-two, .vn-lights { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (min-width: 768px) {
   .mc-row { grid-template-columns: 48px 44px minmax(0, 1fr) 72px 72px 72px; align-items: baseline; }
@@ -2335,7 +2394,9 @@ span.sg-sell { color: var(--down); border: 1px solid var(--down); }
 }
 @media (min-width: 1100px) {
   .mc { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
-  .mc-strip, .mc-table, .mc-vn { grid-column: 1 / -1; }
+  .mc-strip, .mc-table, .mc-vn, .vn-top, .vn-wide { grid-column: 1 / -1; }
+  .mc[data-view="vn"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .vn-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .mc-strip { grid-template-columns: minmax(0, 1fr) 320px; }
   .mc-quotes { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .mc-vn-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
