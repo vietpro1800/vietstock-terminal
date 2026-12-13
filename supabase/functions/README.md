@@ -53,3 +53,16 @@ npx supabase functions deploy vst-macro --project-ref vrotlzkbcedsodbvhbqn --no-
 - Kiểm tra: mở `https://vrotlzkbcedsodbvhbqn.supabase.co/functions/v1/vst-macro?health=1` (không cần đăng nhập) → mỗi nguồn có `ok: true`.
   Lịch Forex Factory đôi khi trả `429` khi bị gọi dồn; hàm và trang đều giữ bản cũ nên vẫn hiện được.
 - Chưa triển khai hoặc lỗi: trang tự gọi thẳng nguồn cho phép CORS (IMF, World Bank, Frankfurter) hoặc qua proxy công khai.
+
+### Số liệu tháng của Việt Nam (khối Việt Nam của trang Vĩ mô)
+
+- Nguồn: biểu số liệu Excel kèm báo cáo tình hình kinh tế - xã hội hằng tháng của Tổng cục Thống kê (nso.gov.vn), miễn phí, công khai.
+  Hàm tự tìm file qua WordPress REST (`/wp-json/wp/v2/media?search=Bieu` và `So-lieu`), đọc bằng `npm:xlsx@0.18.5` (tải lúc chạy),
+  cách đọc bảng ở `vst-macro/vn.ts` (IIP, vốn đầu tư ngân sách, bán lẻ, xuất/nhập khẩu, CPI và lạm phát cơ bản, khách quốc tế; FDI và
+  thị trường lớn nhất đọc từ lời văn báo cáo).
+- Cần chạy mục 11 của `supabase/schema.sql` (bảng `vn_macro`, `vn_macro_files`, hàm `vn_macro_put` chỉ cho admin). Không cần khóa bí mật:
+  hàm ghi bảng bằng chính access token của tài khoản admin đang mở trang.
+- Nạp số liệu: tài khoản admin mở Vĩ mô → Việt Nam, trang tự đọc các file còn thiếu (mỗi file vài giây; lần đầu khoảng 40 tháng).
+  Tài khoản thường chỉ đọc bảng.
+- Kiểm tra: `…/vst-macro?vncheck=list` (danh sách file), `…/vst-macro?vncheck=1&u=<địa chỉ file>&post=<id bài>` (số dòng đọc được).
+  File đổi bố cục: thêm `&dump=titles` hoặc `&dump=<tên sheet>` rồi xem log của hàm.

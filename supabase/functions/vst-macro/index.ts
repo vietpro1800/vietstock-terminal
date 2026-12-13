@@ -11,9 +11,15 @@
 //   src=vcb                         bảng tỷ giá Vietcombank (XML)
 //   src=ecb&from=YYYY-MM-DD         tỷ giá tham chiếu ECB qua Frankfurter (tính DXY)
 //   src=rss&u=<url>                 RSS tin vĩ mô (chỉ các tên miền trong RSS_HOSTS)
+//   src=vnlist                      danh sách file "Biểu số liệu" tháng của Tổng cục Thống kê (nso.gov.vn, WordPress media)
+//   src=vnfile&u=<url>&post=<id>    (chỉ quản trị viên) đọc 1 file biểu + lời văn báo cáo → ghi bảng vn_macro qua RPC
+//                                   vn_macro_put bằng chính access token của quản trị viên (không khóa bí mật)
 // GET ?health=1 (không cần đăng nhập): chỉ báo từng nguồn có gọi được không (không trả số liệu).
+// GET ?vncheck=1[&u=<url biểu>] (không cần đăng nhập): đọc thử file biểu mới nhất, chỉ báo kỳ + số dòng đọc được;
+//     ?vncheck=list: danh sách file biểu tháng (địa chỉ công khai); &dump=titles|<tên sheet>: ghi vào log các dòng đầu để gỡ lỗi bố cục.
 //
 // Chỉ người dùng đăng nhập + `active` (như vst-ticks). Không dùng khóa bí mật. ALLOWED_ORIGINS (tùy chọn) thêm origin được phép.
+import { fillMerges, filePeriod, htmlText, NSO_HOST, parseReportText, parseWorkbook, pickFiles, type Cell, type Row } from './vn.ts';
 
 const DEFAULT_ORIGINS = [
   'https://vietpro1800.github.io', 'https://vntradepro.github.io', 'https://tradingnew.github.io',
@@ -37,7 +43,7 @@ const HEADER_SETS: Record<string, string>[] = [
 ];
 
 const cache = new Map<string, { at: number; body: string; type: string }>();
-const authCache = new Map<string, number>();
+const authCache = new Map<string, { until: number; role: string }>();
 let health: { at: number; body: string } | null = null;
 
 function origins(): string[] {
@@ -70,25 +76,28 @@ async function fetchT(url: string, init: RequestInit = {}): Promise<Response> {
   }
 }
 
-async function authorized(req: Request): Promise<boolean> {
+// Vai trò của người gọi ('admin' | 'user') nếu đăng nhập + active; null nếu không.
+async function whoami(req: Request): Promise<string | null> {
   const auth = req.headers.get('Authorization') || '';
   const apikey = req.headers.get('apikey') || Deno.env.get('SUPABASE_ANON_KEY') || '';
   const base = Deno.env.get('SUPABASE_URL');
-  if (!base || !/^Bearer\s+\S+/.test(auth) || !apikey) return false;
+  if (!base || !/^Bearer\s+\S+/.test(auth) || !apikey) return null;
   const token = auth.replace(/^Bearer\s+/, '');
-  const until = authCache.get(token);
-  if (until && until > Date.now()) return true;
+  const cached = authCache.get(token);
+  if (cached && cached.until > Date.now()) return cached.role;
   const h = { Authorization: 'Bearer ' + token, apikey };
   const u = await fetchT(base + '/auth/v1/user', { headers: h });
-  if (!u.ok) return false;
+  if (!u.ok) return null;
   const user = await u.json();
-  if (!user || !user.id) return false;
-  const p = await fetchT(base + '/rest/v1/profiles?select=status&id=eq.' + encodeURIComponent(user.id), { headers: h });
-  if (!p.ok) return false;
+  if (!user || !user.id) return null;
+  const p = await fetchT(base + '/rest/v1/profiles?select=status,role&id=eq.' + encodeURIComponent(user.id), { headers: h });
+  if (!p.ok) return null;
   const rows = await p.json();
   const ok = Array.isArray(rows) && rows[0] && rows[0].status === 'active';
-  if (ok) authCache.set(token, Date.now() + 5 * 60_000);
-  return ok;
+  if (!ok) return null;
+  const role = rows[0].role === 'admin' ? 'admin' : 'user';
+  authCache.set(token, { until: Date.now() + 5 * 60_000, role });
+  return role;
 }
 
 const reDate = /^\d{4}-\d{2}-\d{2}$/;
@@ -185,6 +194,135 @@ async function load(p: URLSearchParams): Promise<{ status: number; body: string;
   return { status: 200, body, type: up.type };
 }
 
+
+// ---------- Số liệu tháng Việt Nam (Tổng cục Thống kê) ----------
+const NSO = 'https://' + NSO_HOST;
+let vnList: { at: number; body: string } | null = null;
+const vnChecks = new Map<string, { at: number; body: string }>();
+
+async function nsoGet(url: string, ms = 25_000): Promise<Response> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  try {
+    return await fetch(url, { headers: HEADER_SETS[0], signal: ctrl.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function listVnFiles(): Promise<string> {
+  if (vnList && Date.now() - vnList.at < 6 * 3600_000) return vnList.body;
+  const media: { source_url?: string; date?: string; post?: number }[] = [];
+  // File biểu tháng có lúc tên "Bieu-...", có lúc "So-lieu-..." → tìm cả hai.
+  for (const term of ['Bieu', 'So-lieu']) {
+    for (let page = 1; page <= 3; page++) {
+      const r = await nsoGet(NSO + '/wp-json/wp/v2/media?search=' + term + '&per_page=100&page=' + page + '&_fields=date,source_url,post');
+      if (!r.ok) break;
+      const arr = await r.json();
+      if (!Array.isArray(arr) || !arr.length) break;
+      media.push(...arr);
+      if (arr.length < 100) break;
+    }
+  }
+  if (!media.length) throw new Error('nso_list_failed');
+  const body = JSON.stringify({ at: new Date().toISOString(), files: pickFiles(media) });
+  vnList = { at: Date.now(), body };
+  return body;
+}
+
+// Tải + đọc 1 file biểu (và lời văn báo cáo kèm theo nếu biết bài đăng) → kỳ + các dòng.
+async function readVnFile(url: string, post: number, dump = ''): Promise<{ period: { y: number; m: number } | null; rows: Row[]; found: string[]; note: string }> {
+  const r = await nsoGet(url, 40_000);
+  if (!r.ok) throw new Error('nso_file_' + r.status);
+  const buf = new Uint8Array(await r.arrayBuffer());
+  if (buf.length > 8_000_000) throw new Error('nso_file_too_large');
+  const XLSX = await import('npm:xlsx@0.18.5');
+  const wb = XLSX.read(buf, { type: 'array', dense: false });
+  const sheets: Record<string, Cell[][]> = {};
+  for (const name of wb.SheetNames) {
+    const ws = wb.Sheets[name];
+    const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null, blankrows: true }) as Cell[][];
+    sheets[name] = fillMerges(aoa.slice(0, 400), ws['!merges']);
+  }
+  if (dump) {
+    // Gỡ lỗi bố cục file cũ: ghi vào log các dòng đầu của sheet (số liệu công khai của Tổng cục Thống kê).
+    for (const name of Object.keys(sheets)) {
+      const all = dump === 'titles';
+      if (!all && !name.toLowerCase().includes(dump.toLowerCase())) continue;
+      const head = sheets[name].slice(0, all ? 3 : 25).map((r) => (r || []).map((x) => (x == null ? '' : String(x).slice(0, 60))).join('|')).join(' // ');
+      console.log('vst-macro vndump', name, head.slice(0, 6000));
+    }
+  }
+  const res = parseWorkbook(sheets);
+  let note = '';
+  const fp = filePeriod(url);
+  if (res.period && fp && (fp.y !== res.period.y || fp.m !== res.period.m)) note = 'kỳ trong file khác tên file';
+  if (res.period && post > 0) {
+    try {
+      const h = await nsoGet(NSO + '/?p=' + post);
+      if (h.ok && new URL(h.url).hostname === NSO_HOST) res.rows.push(...parseReportText(htmlText(await h.text()), res.period.y, res.period.m));
+    } catch (e) {
+      note += (note ? '; ' : '') + 'không đọc được lời văn báo cáo';
+      console.log('vst-macro vn report', String(e).slice(0, 160));
+    }
+  }
+  return { ...res, note };
+}
+
+async function vnFile(req: Request, p: URLSearchParams): Promise<{ status: number; body: string }> {
+  const url = p.get('u') || '';
+  const post = Math.max(0, Math.min(1e9, Number(p.get('post')) || 0));
+  const date = p.get('date') || '';
+  if (!filePeriod(url)) return { status: 400, body: JSON.stringify({ error: 'bad_request' }) };
+  let res;
+  try {
+    res = await readVnFile(url, post);
+  } catch (e) {
+    res = { period: null, rows: [] as Row[], found: [] as string[], note: String(e).slice(0, 160) };
+  }
+  const per = res.period ? res.period.y + '-' + String(res.period.m).padStart(2, '0') + '-01' : null;
+  const payload = {
+    p_file: { url, period: per, uploaded_at: /^\d{4}-\d{2}-\d{2}T[\d:]{8}$/.test(date) ? date + '+07:00' : null, ok: !!per && res.rows.length > 0, note: res.note || (per ? '' : 'không đọc được kỳ báo cáo') },
+    p_rows: res.rows.map((x) => ({ s: x.s, p: x.p, v: x.v, r: per })),
+  };
+  const base = Deno.env.get('SUPABASE_URL') || '';
+  const rpc = await fetchT(base + '/rest/v1/rpc/vn_macro_put', {
+    method: 'POST',
+    headers: {
+      Authorization: req.headers.get('Authorization') || '',
+      apikey: req.headers.get('apikey') || Deno.env.get('SUPABASE_ANON_KEY') || '',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+  const txt = await rpc.text();
+  if (!rpc.ok) return { status: 502, body: JSON.stringify({ error: 'write_failed', detail: txt.slice(0, 200) }) };
+  return { status: 200, body: JSON.stringify({ period: per, rows: res.rows.length, written: Number(txt) || 0, found: res.found, note: res.note }) };
+}
+
+async function vnCheck(p: URLSearchParams): Promise<string> {
+  let url = p.get('u') || '';
+  let post = Number(p.get('post')) || 0;
+  if (!url) {
+    const files = JSON.parse(await listVnFiles()).files;
+    const last = files[files.length - 1];
+    if (!last) return JSON.stringify({ error: 'no_files' });
+    url = last.url;
+    post = last.post;
+  }
+  if (!filePeriod(url)) return JSON.stringify({ error: 'bad_request' });
+  const hit = p.get('dump') ? null : vnChecks.get(url);
+  if (hit && Date.now() - hit.at < 30 * 60_000) return hit.body;
+  const t0 = Date.now();
+  const dump = (p.get('dump') || '').slice(0, 30);
+  const res = await readVnFile(url, post, dump);
+  const series = new Set(res.rows.map((x) => x.s.split('.').slice(0, -1).join('.') || x.s));
+  const body = JSON.stringify({ url, period: res.period, found: res.found, rows: res.rows.length, series: [...series], note: res.note, ms: Date.now() - t0 });
+  console.log('vst-macro vncheck', url, JSON.stringify(res.rows));
+  vnChecks.set(url, { at: Date.now(), body });
+  return body;
+}
+
 async function runHealth(): Promise<string> {
   if (health && Date.now() - health.at < 10 * 60_000) return health.body;
   const y = new Date().getUTCFullYear();
@@ -220,7 +358,19 @@ if (typeof Deno !== 'undefined' && typeof Deno.serve === 'function') {
     if (req.method !== 'GET') return reply(req, 405, JSON.stringify({ error: 'method' }));
     const p = new URL(req.url).searchParams;
     if (p.get('health') === '1') return reply(req, 200, await runHealth());
-    if (!(await authorized(req))) return reply(req, 401, JSON.stringify({ error: 'unauthorized' }));
+    if (p.get('vncheck')) {
+      try { return reply(req, 200, p.get('vncheck') === 'list' ? await listVnFiles() : await vnCheck(p)); } catch (e) { return reply(req, 502, JSON.stringify({ error: String(e).slice(0, 160) })); }
+    }
+    const role = await whoami(req);
+    if (!role) return reply(req, 401, JSON.stringify({ error: 'unauthorized' }));
+    if (p.get('src') === 'vnlist') {
+      try { return reply(req, 200, await listVnFiles()); } catch (e) { return reply(req, 502, JSON.stringify({ error: String(e).slice(0, 160) })); }
+    }
+    if (p.get('src') === 'vnfile') {
+      if (role !== 'admin') return reply(req, 403, JSON.stringify({ error: 'admin_only' }));
+      const r = await vnFile(req, p);
+      return reply(req, r.status, r.body);
+    }
     const r = await load(p);
     return reply(req, r.status, r.body, r.type);
   });

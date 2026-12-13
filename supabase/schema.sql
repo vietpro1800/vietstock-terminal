@@ -515,6 +515,95 @@ create policy "Xóa chiến lược Quant của mình"
   to authenticated
   using (user_id = (select auth.uid()) and (select public.is_active()));
 
+
+-- 11. Số liệu kinh tế tháng của Việt Nam (macro.html, trang Việt Nam) --
+-- Nguồn: file Excel "Biểu số liệu" kèm báo cáo tình hình kinh tế - xã hội hằng tháng của Tổng cục Thống kê (nso.gov.vn).
+-- Ghi qua hàm vn_macro_put (chỉ quản trị viên): hàm vst-macro đọc file rồi ghi bằng access token của quản trị viên
+-- đang mở trang Vĩ mô (không dùng khóa bí mật). Tài khoản hoạt động được đọc.
+create table if not exists public.vn_macro (
+  series      text not null check (series ~ '^[a-z0-9_.]{2,60}$'),
+  period      date not null,
+  value       double precision not null,
+  rev         date not null,
+  src         text,
+  updated_at  timestamptz not null default now(),
+  primary key (series, period)
+);
+
+comment on table public.vn_macro is 'Số liệu tháng Việt Nam đọc từ biểu số liệu của Tổng cục Thống kê (series, kỳ = ngày 1 của tháng, rev = kỳ của file nguồn).';
+
+create table if not exists public.vn_macro_files (
+  url          text primary key check (url like 'https://www.nso.gov.vn/%'),
+  period       date,
+  uploaded_at  timestamptz,
+  processed_at timestamptz not null default now(),
+  ok           boolean not null default false,
+  rows         int not null default 0,
+  note         text
+);
+
+comment on table public.vn_macro_files is 'Các file biểu số liệu tháng của Tổng cục Thống kê đã đọc (để không đọc lại).';
+
+create or replace function public.vn_macro_put(p_file jsonb, p_rows jsonb)
+returns int
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  n int := 0;
+begin
+  if not public.is_admin() then
+    raise exception 'Chỉ quản trị viên được nạp số liệu.';
+  end if;
+  if jsonb_typeof(p_rows) <> 'array' or jsonb_array_length(p_rows) > 3000
+     or coalesce(p_file->>'url', '') not like 'https://www.nso.gov.vn/%' then
+    raise exception 'Dữ liệu không hợp lệ.';
+  end if;
+  insert into public.vn_macro (series, period, value, rev, src)
+  select r->>'s', (r->>'p')::date, (r->>'v')::double precision, (r->>'r')::date, p_file->>'url'
+  from jsonb_array_elements(p_rows) r
+  where r->>'v' is not null
+  on conflict (series, period) do update
+    set value = excluded.value, rev = excluded.rev, src = excluded.src, updated_at = now()
+    where excluded.rev >= public.vn_macro.rev;
+  get diagnostics n = row_count;
+  insert into public.vn_macro_files (url, period, uploaded_at, ok, rows, note)
+  values (p_file->>'url', (p_file->>'period')::date, (p_file->>'uploaded_at')::timestamptz,
+          coalesce((p_file->>'ok')::boolean, false), jsonb_array_length(p_rows), left(p_file->>'note', 500))
+  on conflict (url) do update
+    set period = excluded.period, uploaded_at = excluded.uploaded_at, ok = excluded.ok,
+        rows = excluded.rows, note = excluded.note, processed_at = now();
+  return n;
+end;
+$$;
+
+revoke execute on function public.vn_macro_put(jsonb, jsonb) from public, anon;
+grant execute on function public.vn_macro_put(jsonb, jsonb) to authenticated;
+
+alter table public.vn_macro enable row level security;
+alter table public.vn_macro_files enable row level security;
+
+revoke all on public.vn_macro from anon, authenticated;
+revoke all on public.vn_macro_files from anon, authenticated;
+grant select on public.vn_macro to authenticated;
+grant select on public.vn_macro_files to anon, authenticated;
+
+drop policy if exists "Tài khoản hoạt động được đọc số liệu vĩ mô Việt Nam" on public.vn_macro;
+create policy "Tài khoản hoạt động được đọc số liệu vĩ mô Việt Nam"
+  on public.vn_macro
+  for select
+  to authenticated
+  using ((select public.is_active()));
+
+-- Danh sách file nguồn là thông tin công khai (địa chỉ file của Tổng cục Thống kê): hàm vst-macro đọc bằng khóa công khai.
+drop policy if exists "Ai cũng xem được danh sách file nguồn" on public.vn_macro_files;
+create policy "Ai cũng xem được danh sách file nguồn"
+  on public.vn_macro_files
+  for select
+  to anon, authenticated
+  using (true);
+
 -- =====================================================================
 -- SAU KHI CHẠY FILE: đăng ký tài khoản trên web, xác nhận email, rồi chạy
 -- câu lệnh sau (thay email của bạn) để đặt làm admin đầu tiên:
