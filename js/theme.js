@@ -1,9 +1,9 @@
 // Giao diện sáng / tối. Nạp trong <head> của mọi trang (trước khi vẽ) để không nháy màu.
 // Lựa chọn lưu localStorage 'vst.theme': 'dark' (mặc định) | 'light' | 'system' (theo hệ điều hành).
 // Đặt <html data-theme="dark|light">; CSS đổi biến màu theo html[data-theme="light"].
-// Trang có bảng màu riêng (Đồ thị kỹ thuật, Bảng giá, Bản đồ nhiệt, Khấn mã, Đăng nhập) đặt
-// <html data-theme-fixed> → luôn tối; riêng Đồ thị kỹ thuật (html.fa-theme) bật "Nền trắng" (localStorage 'vst.chart.bg' = 'light')
-// thì cả trang sáng kiểu TradingView: theme.js đổi thành data-theme-fixed="light", thanh khung cũng sáng theo.
+// Chỉ trang Đăng nhập / Đặt lại mật khẩu đặt <html data-theme-fixed> → luôn tối (thanh khung không có ở đó).
+// Các trang có bảng màu riêng (Đồ thị kỹ thuật, Bảng giá, Bản đồ nhiệt, Khấn mã) có bản sáng riêng trong CSS và đổi theo nút chung.
+// (Khóa cũ 'vst.chart.bg' của nút "Nền trắng" đã bỏ — xóa khi gặp.)
 // Khung và các trang con dùng chung localStorage: đổi ở khung thì trang con nhận sự kiện 'storage' và đổi theo.
 // VST.theme = { MODES, mode(), resolved(), set(mode), next(), onChange(fn), lock(on) } — fn(resolved) khi màu thực tế đổi
 // (biểu đồ vẽ bằng canvas đọc lại biến màu).
@@ -13,11 +13,7 @@
   const MODES = ['dark', 'light', 'system'];
   const root = document.documentElement;
   const fixed = root.hasAttribute('data-theme-fixed');
-  // Nền biểu đồ trang Đồ thị kỹ thuật: 'light' = nền trắng kiểu TradingView (html.chart-light), mặc định tối.
-  let chartLight = false;
-  try { chartLight = localStorage.getItem('vst.chart.bg') === 'light'; } catch (e) { /* bỏ qua */ }
-  if (chartLight && root.classList) root.classList.add('chart-light');
-  if (fixed && chartLight && root.classList && root.classList.contains('fa-theme')) root.setAttribute('data-theme-fixed', 'light');
+  try { if (localStorage.removeItem) localStorage.removeItem('vst.chart.bg'); } catch (e) { /* bỏ qua */ }
   const fixedMode = fixed && root.getAttribute && root.getAttribute('data-theme-fixed') === 'light' ? 'light' : 'dark';
   const mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
   const listeners = [];

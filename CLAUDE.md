@@ -20,9 +20,10 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   **Giao diện sáng**: `js/theme.js` nạp trong `<head>` mọi trang (ngay sau `<meta name="theme-color">`, tiếp theo là `js/clock.js`), đặt `<html data-theme="dark|light">`
   theo `localStorage` `vst.theme` = `dark` (mặc định) | `light` | `system`; CSS đổi biến ở khối `html[data-theme="light"]` (màu giá đậm hơn).
   Nút `#shell-theme-btn` trên thanh khung xoay vòng Tối → Sáng → Theo hệ thống; trang con đổi theo qua sự kiện `storage`.
-  Trang có bảng màu riêng đặt `<html data-theme-fixed>` (luôn tối; Đồ thị kỹ thuật nền trắng = `data-theme-fixed="light"`): `dashboard`, `priceboard`, `heatmap`, `temple`, `login`, `reset-password`;
-  khi đang mở các trang này thanh khung cũng tối (`VST.theme.lock`). Biểu đồ canvas đọc biến màu lúc tạo → đăng ký
-  `VST.theme.onChange(fn)` để đọc lại (đã làm ở `backtest-chart.js`, `spider.js`). Trang mới dùng bảng màu chung thì tự có giao diện sáng.
+  Chỉ `login`, `reset-password` đặt `<html data-theme-fixed>` (luôn tối); khi đang mở các trang này thanh khung cũng tối (`VST.theme.lock`).
+  Đồ thị kỹ thuật, Bảng giá, Bản đồ nhiệt, Khấn mã đổi theo nút chung: bảng màu riêng có bản sáng (`--fa-*` ở `html.fa-theme[data-theme="light"]` kiểu TradingView trắng;
+  `--ssi-*`, `--hm-*`, `--tp-*` ở khối `html[data-theme="light"]` cạnh cuối phần bảng giá; bảng LED Khấn mã `.tp-board` giữ nền tối). Biểu đồ canvas đọc biến màu lúc tạo → đăng ký
+  `VST.theme.onChange(fn)` để đọc lại (đã làm ở `backtest-chart.js`, `spider.js`, `chart.js` — mọi `ChartView` đang mở vẽ lại màu). Trang mới dùng bảng màu chung thì tự có giao diện sáng.
   Kiểm thử: `node tests/theme.test.js`.
 - **Ưu tiên điện thoại (mobile-first)**: CSS viết cho màn hình hẹp trước, mở rộng bằng
   `@media (min-width: ...)`. Không để trang bị cuộn ngang; vùng bấm tối thiểu ~40px.
@@ -30,11 +31,15 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   thanh công cụ, công cụ vẽ dọc, biểu đồ nến xanh `#089981` / đỏ `#f23645`, đường giá cuối chấm chấm, dòng M/C/T/Đ tô màu theo thay đổi;
   dưới cùng nút khoảng thời gian tăng dần 1 ngày … Từ đầu năm … 5 năm + đồng hồ. Cột phải: dải biểu tượng `#side-tabs` (`.fa-rail`, sát mép phải từ 768px,
   hàng tab trên điện thoại, dưới 480px biểu tượng trên chữ) chọn khung `watch` (Danh mục theo dõi `board.js`: Mã/Giá/+/-/% + chi tiết mã/sổ lệnh `orderbook.js`: giá lớn,
-  KL phiên so với KL TB 20 phiên), `analysis` (Phân tích: hội chẩn 6 vai trò `js/analysis-pane.js`, cũng mở bằng nút "Phân tích" trên thanh công cụ
-  hoặc `dashboard.html?symbol=HPG&tab=analysis`), `fund` (Cơ bản: bông tuyết điểm cơ bản `js/snowflake-view.js`, `dashboard.html?symbol=HPG&tab=fund`; dashboard nạp `js/universe.js` cho trung vị ngành), `chat`, `news`; các khung cách nhau khe `--fa-gap`, nền khung `--fa-panel`.
-  Màu `--fa-*` theo hệ đen tuyền – xanh than chung; nút `#chart-bg-btn` "Nền trắng" lưu `localStorage` `vst.chart.bg` = `light` → `js/theme.js` đặt
-  `html.chart-light` + `data-theme-fixed="light"` trước khi vẽ → **cả trang sáng màu TradingView** (khối `html.fa-theme.chart-light`: trắng, viền `#e0e3eb`,
-  chữ `#131722`, nhấn `#2962ff`), thanh khung cũng sáng (`VST.theme.lock('light')`); đổi thì tải lại trang giữ mã đang xem.
+  KL phiên so với KL TB 20 phiên), `analysis` (Phân tích: hội chẩn 6 vai trò `js/analysis-pane.js`, mở thẳng bằng
+  `dashboard.html?symbol=HPG&tab=analysis`), `fund` (Cơ bản: bông tuyết điểm cơ bản `js/snowflake-view.js`, `dashboard.html?symbol=HPG&tab=fund`; dashboard nạp `js/universe.js` cho trung vị ngành), `chat`, `news`; các khung cách nhau khe `--fa-gap`, nền khung `--fa-panel`.
+  Màu `--fa-*` theo hệ đen tuyền – xanh than chung; giao diện sáng theo nút chung (không còn nút "Nền trắng", Toàn màn hình, Phân tích trên thanh công cụ;
+  `theme.js` xóa khóa cũ `vst.chart.bg`). **Chạm lại tab đang mở** ở `#side-tabs` → thu gọn cột phải (`state.sideCollapsed`, `.fa-layout.side-collapsed`: từ 768px chỉ còn
+  dải biểu tượng 46px, điện thoại ẩn `#side-body`), chạm lần nữa / chạm tab khác → mở. **Chia ô** `#layout-sel` 1/2/3/4 ô (`#chart-grid.fa-grid[data-layout]`, ô `.fa-cell`
+  do `app.js` tạo; điện thoại xếp chồng, từ 768px 2 ô cạnh nhau, 3 ô = 1 lớn trái + 2 nhỏ, 4 ô = 2×2): mỗi ô một mã / khung / khoảng / chỉ báo / kiểu / thang riêng
+  (`prefs.cells`, `layout`, `active`; các trường gốc của prefs = ô đang chọn để tương thích bản cũ), chạm ô → ô đang chọn (viền `--fa-tab` khi > 1 ô); thanh công cụ,
+  công cụ vẽ (mỗi ô một `.fa-tset` trong `#draw-tools`), nút Tự vẽ, phím tắt (`opts.isActive`) và cột phải (`syncSide`) theo ô đang chọn; ô mới lấy mã đầu tiên chưa dùng
+  trong VNINDEX, VN30, VN30F1M, HPG…; chỉ ô trong bố cục được tải dữ liệu, ô bị bỏ gỡ biểu đồ (`ChartView.destroy`) nhưng giữ cấu hình.
   Từ 768px chia 2 cột — biểu đồ 3/4 trái, cột phải 1/4; nếu cao ≥ 560px thì gói trong 1 màn hình (không cuộn trang), các khung danh sách tự co giãn và cuộn bên trong.
   `chart.html` chỉ còn chuyển hướng về `index.html` (link cũ).
 - **Khung ứng dụng (`index.html` + `js/shell.js`)**: thanh trên cùng cố định, mỗi trang chức năng chạy trong iframe riêng
@@ -130,7 +135,11 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     (tổng LN, CAGR, Sharpe, sụt giảm tối đa, tỷ lệ thắng, profit factor; chiến lược không có giao dịch xếp cuối), `sortRank` đổi tiêu chí;
     trang Backtest có nút "Xếp hạng cả N chiến lược" (`#bt-rank`, số lấy theo `STRATEGIES`).
   - `js/chart.js` — biểu đồ kỹ thuật dashboard (KLineChart `klinecharts@10.0.3`, Apache-2.0), làm theo tính năng TradingView
-    nhưng giữ giao diện riêng; hàm định dạng dùng chung `VST.fmt*`. `new VST.ChartView(els, { toolset: 'full', valueMarks: true, onStudiesChange })`.
+    nhưng giữ giao diện riêng; hàm định dạng dùng chung `VST.fmt*`. `new VST.ChartView(els, { valueMarks: true, onStudiesChange, isActive })`, `destroy()` gỡ biểu đồ.
+    **Khối lượng** (chỉ báo `vol`) nằm chung khung giá: trục riêng không hiện thang `vst_vol_axis` (`volRange`: cột cao nhất = 20% dưới cùng), trục giá chừa khoảng dưới
+    (`PRICE_GAP_VOL`) để nến không đè cột KL. **Thu/phóng trục giá** kéo chuột/chạm: `patchYZoom` thay hệ số của thư viện bằng e^(dy/240) (khung chỉ báo dưới nhạy như khung giá;
+    dùng phần nội bộ KLineChart 10.0.3, đổi phiên bản phải kiểm lại). **Độ cao khung chỉ báo**: tay kéo `.cs-resize` trên đường phân cách (chạm được, `paneHeightFor` 40–480px),
+    lưu theo loại chỉ báo ở `localStorage` `vst.chart.paneh.v1`. Kiểm thử hàm thuần: `node tests/chart.test.js`.
     **Chỉ báo**: mỗi chỉ báo trong `VST.chartStudies` đăng ký thành indicator `VSTS_<id>` (tính bằng `S.compute`, vẽ thêm dải/mức/tô vùng/volume profile
     bằng `draw`); chú thích có nút mắt / bánh răng / × (`vst_vis`, `vst_set`, `vst_del`). `setStudies(list)` / `getStudies()` / `addStudy` (tối đa 25) /
     `removeStudy` / `updateStudy`; chỉ báo khung riêng nằm ở pane `pane_<uid>`. `openStudyPicker()` = hộp `.cs-picker` (tìm không dấu, nhóm, "Đang dùng"),
@@ -174,7 +183,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   - `js/news.js` — tab Tin tức: `VST.news.matcher` (hàm thuần lọc tin theo mã, ranh giới từ Unicode, mã dễ nhầm như
     HCM/CEO cần ngữ cảnh) + khung `VST.StockNews`. Dữ liệu: `VST.NewsSource` trong `data.js`. Từ khóa tin cho tài sản
     thế giới ở `VST.config.globalAssets[].news`. Kiểm thử: `node tests/news.test.js`.
-  - `js/app.js` — dashboard: khởi tạo, gắn sự kiện, tự làm mới; `VST.dashboard.selectSymbol()` cho khung đổi mã.
+  - `js/app.js` — dashboard: khởi tạo, gắn sự kiện, tự làm mới, các ô biểu đồ (`state.cells`, `rt[i]`), thu gọn cột phải; `VST.dashboard.selectSymbol()` cho khung đổi mã (ô đang chọn).
     Thanh công cụ trên điện thoại 2 hàng: nhóm tài sản `#asset-group` co lại và cuộn ngang (mép mờ `.can-r`).
   - `js/shell.js` — khung ứng dụng (`index.html`): thanh điều hướng, tạo/giữ iframe từng trang, đồng bộ `#hash`.
   - `js/heatmap.js` — bản đồ nhiệt thuần (`layout` treemap squarified 2 cấp, `change`, `bucket`, `avgValue`).

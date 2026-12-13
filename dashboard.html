@@ -1,16 +1,16 @@
 <!DOCTYPE html>
-<html data-theme-fixed lang="vi" data-page="dashboard" class="auth-checking fa-theme">
+<html lang="vi" data-page="dashboard" class="auth-checking fa-theme">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20270323"></script>
-  <script src="js/clock.js?v=20270323"></script>
+  <script src="js/theme.js?v=20270324"></script>
+  <script src="js/clock.js?v=20270324"></script>
   <title>Đồ thị kỹ thuật · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270323">
+  <link rel="stylesheet" href="css/style.css?v=20270324">
 </head>
 <body class="dash fa">
   <header class="topbar">
@@ -45,25 +45,17 @@
         <label class="fa-type"><span class="sr-only">Kiểu biểu đồ</span><select id="chart-type" title="Kiểu biểu đồ"></select></label>
         <div id="asset-group" class="fa-seg fa-assets" role="group" aria-label="Thị trường thế giới"></div>
         <div class="fa-seg fa-assets fa-actions">
-          <button id="shot-btn" type="button" title="Tải ảnh biểu đồ (kèm hình vẽ) về máy">Chụp ảnh</button>
-          <button id="full-btn" type="button" title="Xem biểu đồ toàn màn hình" aria-pressed="false">Toàn màn hình</button>
-          <button id="chart-bg-btn" type="button" title="Đổi nền biểu đồ tối / trắng">Nền trắng</button>
-          <button id="analysis-btn" type="button" title="Mở khung Phân tích (hội chẩn 6 vai trò) cho mã đang xem">Phân tích</button>
+          <button id="shot-btn" type="button" title="Tải ảnh biểu đồ ô đang chọn (kèm hình vẽ) về máy">Chụp ảnh</button>
         </div>
+        <label class="fa-type fa-layout-sel"><span class="sr-only">Chia ô biểu đồ</span><select id="layout-sel" title="Chia ô biểu đồ (mỗi ô một mã, khung, chỉ báo riêng)">
+          <option value="1">1 ô</option><option value="2">2 ô</option><option value="3">3 ô</option><option value="4">4 ô</option>
+        </select></label>
       </div>
 
       <div class="fa-body">
         <div id="draw-tools" class="fa-tools draw-tools" role="toolbar" aria-label="Công cụ vẽ"></div>
-        <div class="fa-chart">
-          <div class="fa-head">
-            <h2><span id="chart-title">—</span><span id="chart-name" class="fa-name"></span> · <span id="chart-tf"></span></h2>
-            <div id="legend" class="legend fa-legend"></div>
-          </div>
-          <div class="chart-wrap fa-chart-wrap">
-            <div id="chart-main" class="chart-main fa-chart-main"></div>
-            <div id="chart-loading" class="loading" hidden>Đang tải dữ liệu…</div>
-          </div>
-        </div>
+        <!-- Các ô biểu đồ (1–4) do js/app.js tạo; ô đang chọn có viền, thanh công cụ và cột phải áp vào ô đó. -->
+        <div id="chart-grid" class="fa-grid" data-layout="1"></div>
       </div>
 
       <div class="fa-bottom">
@@ -103,7 +95,7 @@
         </button>
       </nav>
 
-      <div class="fa-side-body">
+      <div id="side-body" class="fa-side-body">
         <section id="pane-watch" class="fa-pane fa-watch" role="tabpanel" aria-labelledby="tab-watch">
           <div class="fa-wl">
             <div class="fa-pane-head">
@@ -158,25 +150,25 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/klinecharts@10.0.3/dist/umd/klinecharts.min.js"></script>
-  <script src="js/config.js?v=20270323"></script>
-  <script src="js/universe.js?v=20270323"></script>
-  <script src="js/auth.js?v=20270323"></script>
-  <script src="js/data.js?v=20270323"></script>
-  <script src="js/indicators.js?v=20270323"></script>
-  <script src="js/chart-studies.js?v=20270323"></script>
-  <script src="js/chart-drawings.js?v=20270323"></script>
-  <script src="js/chart-auto.js?v=20270323"></script>
-  <script src="js/chart.js?v=20270323"></script>
-  <script src="js/board.js?v=20270323"></script>
-  <script src="js/orderbook.js?v=20270323"></script>
-  <script src="js/chat.js?v=20270323"></script>
-  <script src="js/news.js?v=20270323"></script>
-  <script src="js/consult.js?v=20270323"></script>
-  <script src="js/analysis-pane.js?v=20270323"></script>
-  <script src="js/snowflake.js?v=20270323"></script>
-  <script src="js/snowflake-build.js?v=20270323"></script>
-  <script src="js/snowflake-view.js?v=20270323"></script>
-  <script src="js/overview.js?v=20270323"></script>
-  <script src="js/app.js?v=20270323"></script>
+  <script src="js/config.js?v=20270324"></script>
+  <script src="js/universe.js?v=20270324"></script>
+  <script src="js/auth.js?v=20270324"></script>
+  <script src="js/data.js?v=20270324"></script>
+  <script src="js/indicators.js?v=20270324"></script>
+  <script src="js/chart-studies.js?v=20270324"></script>
+  <script src="js/chart-drawings.js?v=20270324"></script>
+  <script src="js/chart-auto.js?v=20270324"></script>
+  <script src="js/chart.js?v=20270324"></script>
+  <script src="js/board.js?v=20270324"></script>
+  <script src="js/orderbook.js?v=20270324"></script>
+  <script src="js/chat.js?v=20270324"></script>
+  <script src="js/news.js?v=20270324"></script>
+  <script src="js/consult.js?v=20270324"></script>
+  <script src="js/analysis-pane.js?v=20270324"></script>
+  <script src="js/snowflake.js?v=20270324"></script>
+  <script src="js/snowflake-build.js?v=20270324"></script>
+  <script src="js/snowflake-view.js?v=20270324"></script>
+  <script src="js/overview.js?v=20270324"></script>
+  <script src="js/app.js?v=20270324"></script>
 </body>
 </html>

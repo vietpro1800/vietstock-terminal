@@ -267,8 +267,8 @@
     $('shell-nav-next').disabled = !canR;
   }
 
-  // Trang đang mở có bảng màu riêng (<html data-theme-fixed>) → thanh khung cùng màu cho liền mạch
-  // (thường tối; Đồ thị kỹ thuật nền trắng đặt data-theme-fixed="light").
+  // Trang đang mở có <html data-theme-fixed> → thanh khung cùng màu cho liền mạch (hiện chỉ trang Đăng nhập dùng,
+  // các trang chức năng đều đổi theo nút giao diện chung; giữ để tương thích).
   function lockTheme() {
     const doc = current && docOf(frames[current]);
     const fixed = doc ? doc.documentElement.getAttribute('data-theme-fixed') : null;
