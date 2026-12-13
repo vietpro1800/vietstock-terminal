@@ -234,10 +234,9 @@ VST.auth.guard().then(function (ctx) {
     ['ov-news', 'ov-radar-feed'].forEach((id) => { $(id).innerHTML = sk + sk + sk; });
   }
 
-  // Lối tắt: các trang trong VST.auth.PAGES (trừ Tổng quan; trang quản trị chỉ cho admin).
+  // Lối tắt: các trang tài khoản được mở trong VST.auth.PAGES (trừ Tổng quan).
   function renderShortcuts() {
-    const admin = ctx.profile && ctx.profile.role === 'admin';
-    $('ov-shortcuts').innerHTML = VST.auth.PAGES.filter((p) => p.id !== 'overview' && (!p.admin || admin)).map((p) =>
+    $('ov-shortcuts').innerHTML = VST.auth.allowedPages(ctx.profile).filter((p) => p.id !== 'overview').map((p) =>
       '<a class="panel ov-short" href="' + esc(p.id) + '.html"><b>' + esc(p.label) + '</b>' +
       '<span>' + esc(p.desc || '') + '</span></a>').join('');
   }

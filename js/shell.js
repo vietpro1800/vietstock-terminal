@@ -25,7 +25,7 @@
   if (clockSrc) VST.clock.sync(clockSrc);
 
   VST.auth.guard().then(function (ctx) {
-    allowed = PAGES.filter((p) => !p.admin || ctx.profile.role === 'admin');
+    allowed = VST.auth.allowedPages(ctx.profile);
     $('shell-nav').innerHTML = allowed.map((p) =>
       '<a class="shell-tab" href="#' + p.id + '" data-id="' + p.id + '">' + VST.escapeHtml(p.label) + '</a>').join('');
     setupNavScroll();
@@ -124,7 +124,52 @@
 
   function openFromUrl() {
     const r = parseUrl();
-    if (!open(r.id, r.search)) open(DEFAULT_PAGE, '');
+    if (isAllowed(r.id)) { open(r.id, r.search); return; }
+    // Trang không có hoặc chưa được cấp: mở Tổng quan, hoặc mục đầu tiên tài khoản được mở.
+    if (PAGES.some((p) => p.id === r.id) && r.id !== DEFAULT_PAGE) deny(r.id);
+    const first = isAllowed(DEFAULT_PAGE) ? DEFAULT_PAGE : allowed.length ? allowed[0].id : null;
+    if (first) open(first, '');
+    else noPages();
+  }
+
+  // Tên trang sau khi đổi link cũ (index → Tổng quan, analysis → Đồ thị kỹ thuật).
+  function pageId(id) {
+    if (id === 'index') return DEFAULT_PAGE;
+    if (id === 'analysis') return 'dashboard';
+    return id;
+  }
+
+  function isAllowed(id) {
+    id = pageId(id);
+    return !!allowed && allowed.some((p) => p.id === id);
+  }
+
+  // Báo mục chưa được cấp (bấm link / tìm nhanh tới trang đó).
+  function deny(id) {
+    const page = PAGES.find((p) => p.id === pageId(id));
+    if (!page) return;
+    toast('Tài khoản của bạn chưa được cấp mục ' + page.label + '. Hãy liên hệ quản trị viên.');
+  }
+
+  // Tài khoản chưa được cấp mục nào.
+  function noPages() {
+    $('shell-frames').innerHTML = '<div class="shell-empty"><p>Tài khoản của bạn chưa được cấp mục chức năng nào.</p>' +
+      '<p class="dim">Hãy liên hệ quản trị viên để được cấp quyền.</p></div>';
+  }
+
+  let toastTimer;
+  function toast(text) {
+    let el = document.querySelector('.toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'toast';
+      el.setAttribute('role', 'status');
+      document.body.appendChild(el);
+    }
+    el.textContent = text;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 3500);
   }
 
   // Mở trang id với chuỗi truy vấn search ('?symbol=HPG'). Trả về true nếu là trang của ứng dụng.
@@ -138,7 +183,11 @@
     }
     if (!allowed) return PAGES.some((p) => p.id === id);
     const page = allowed.find((p) => p.id === id);
-    if (!page) return PAGES.some((p) => p.id === id); // trang quản trị với người không có quyền: bỏ qua
+    if (!page) { // trang chưa được cấp (hoặc trang quản trị với người không có quyền): báo, không mở
+      const known = PAGES.some((p) => p.id === id);
+      if (known) deny(id);
+      return known;
+    }
     search = search || '';
 
     let f = frames[id];

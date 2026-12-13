@@ -90,7 +90,7 @@ window.VST = window.VST || {};
   }
 
   async function getProfile(userId) {
-    const res = await client.from('profiles').select('id, email, role, status, created_at').eq('id', userId).maybeSingle();
+    const res = await client.from('profiles').select('id, email, role, status, created_at, pages').eq('id', userId).maybeSingle();
     if (res.error) throw res.error;
     return res.data;
   }
@@ -138,6 +138,11 @@ window.VST = window.VST || {};
       redirect(pageUrl('index.html'));
       return null;
     }
+    // Mục chưa được cấp (admin bỏ quyền trong lúc đang mở): về khung, khung chỉ mở các mục được cấp.
+    if (PAGE && PAGE !== 'admin' && !canOpen(profile, PAGE)) {
+      redirect(pageUrl('index.html'));
+      return null;
+    }
     return { user: session.user, profile: profile };
   }
 
@@ -165,14 +170,29 @@ window.VST = window.VST || {};
     { id: 'reader', label: 'Đọc báo', desc: 'Tin tài chính trong và ngoài nước' },
     { id: 'macro', label: 'Vĩ mô', desc: 'Lịch kinh tế, tin và số liệu vĩ mô thế giới' },
     { id: 'temple', label: 'Khấn mã', desc: 'Thắp nhang, gõ mõ, xin quẻ' },
-    { id: 'admin', label: 'Quản trị', desc: 'Duyệt và khóa tài khoản', admin: true },
+    { id: 'admin', label: 'Quản trị', desc: 'Duyệt, khóa và cấp quyền tài khoản', admin: true },
   ];
+
+  // Tài khoản được mở trang id không. Admin mở mọi trang; người dùng thường: id nằm trong profile.pages
+  // (admin cấp ở trang Quản trị; quyền thật do RLS / edge function kiểm, đây chỉ để hiển thị).
+  function canOpen(profile, id) {
+    if (!profile) return false;
+    if (profile.role === 'admin') return true;
+    const page = PAGES.find((p) => p.id === id);
+    if (page && page.admin) return false;
+    return Array.isArray(profile.pages) && profile.pages.indexOf(id) >= 0;
+  }
+
+  // Các trang trong PAGES tài khoản được mở, theo thứ tự thanh điều hướng.
+  function allowedPages(profile) {
+    return PAGES.filter((p) => canOpen(profile, p.id));
+  }
 
   // Thanh người dùng trên topbar khi trang chạy riêng (trong khung thì topbar của trang bị ẩn).
   // current: id trong PAGES.
   function mountUserBar(el, profile, current) {
     if (embedded) return;
-    const links = PAGES.filter((p) => p.id !== current && (!p.admin || profile.role === 'admin'))
+    const links = allowedPages(profile).filter((p) => p.id !== current)
       .map((p) => '<a class="ub-link" href="' + p.id + '.html">' + p.label + '</a>');
     el.innerHTML =
       '<span class="ub-email" title="' + escapeHtml(profile.email) + '">' + escapeHtml(profile.email) + '</span>' +
@@ -268,6 +288,8 @@ window.VST = window.VST || {};
     enhancePasswordFields: enhancePasswordFields,
     errorMessage: errorMessage,
     PAGES: PAGES,
+    canOpen: canOpen,
+    allowedPages: allowedPages,
     isPaletteKey: isPaletteKey,
   };
   // Điều hướng trong ứng dụng: VST.nav.open('dashboard.html?symbol=HPG'). VST.nav.palette() mở ô tìm nhanh của khung
