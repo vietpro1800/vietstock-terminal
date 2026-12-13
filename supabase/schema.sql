@@ -700,6 +700,43 @@ create policy "Ai cũng xem được danh sách file nguồn"
   to anon, authenticated
   using (true);
 
+-- 12. File FiinPro của trang Xếp hạng cơ bản (powerrank.html) ---------
+-- Bucket Storage riêng tư "powerrank": chỉ admin đọc/ghi. Trang lưu bộ file nạp gần nhất
+-- (files/<thời điểm>-<số>.<đuôi>) + manifest.json (tên file gốc, thời điểm lưu) để lần sau tự nạp lại.
+-- Tài khoản khác không gọi Storage: file chỉ đọc trên trình duyệt, tải lại trang là mất.
+insert into storage.buckets (id, name, public, file_size_limit)
+values ('powerrank', 'powerrank', false, 52428800)
+on conflict (id) do nothing;
+
+drop policy if exists "powerrank admin select" on storage.objects;
+create policy "powerrank admin select"
+  on storage.objects
+  for select
+  to authenticated
+  using (bucket_id = 'powerrank' and (select public.is_admin()));
+
+drop policy if exists "powerrank admin insert" on storage.objects;
+create policy "powerrank admin insert"
+  on storage.objects
+  for insert
+  to authenticated
+  with check (bucket_id = 'powerrank' and (select public.is_admin()));
+
+drop policy if exists "powerrank admin update" on storage.objects;
+create policy "powerrank admin update"
+  on storage.objects
+  for update
+  to authenticated
+  using (bucket_id = 'powerrank' and (select public.is_admin()))
+  with check (bucket_id = 'powerrank' and (select public.is_admin()));
+
+drop policy if exists "powerrank admin delete" on storage.objects;
+create policy "powerrank admin delete"
+  on storage.objects
+  for delete
+  to authenticated
+  using (bucket_id = 'powerrank' and (select public.is_admin()));
+
 -- =====================================================================
 -- SAU KHI CHẠY FILE: đăng ký tài khoản trên web, xác nhận email, rồi chạy
 -- câu lệnh sau (thay email của bạn) để đặt làm admin đầu tiên:
