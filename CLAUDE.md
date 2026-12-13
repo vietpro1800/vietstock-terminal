@@ -312,7 +312,14 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     `pack`/`unpack` gói bộ số liệu; `score`, `svg`, `html` (lớp CSS tiền tố `sf-`). Ngưỡng ở `DEFAULTS` (ghi đè bằng `VST.config.snowflake` nếu đặt). Kiểm thử: `node tests/snowflake.test.js`.
     `js/snowflake-view.js` — khung một mã (`VST.SnowflakeView(el, { fund, admin, priceOf, lazy })`, dùng ở tab Cơ bản Đồ thị kỹ thuật và Tổng quan mã): tài khoản thường
     = bản miễn phí + dòng "Cần tài khoản Pro để xem đầy đủ"; **admin** = bộ FiinPro `snowflake.json` trong bucket `powerrank` (`VST.SnowflakeSource`, `PowerrankStore.saveSnowflake/loadSnowflake`;
-    trang Xếp hạng cơ bản của admin tự tính và lưu sau khi tải giá, chia nhỏ để không đứng trang), mã không có trong bộ đó thì về bản miễn phí kèm ghi chú.
+    trang Xếp hạng cơ bản của admin tự tính và lưu sau khi tải giá, chia nhỏ để không đứng trang; thiếu thì tự dựng, xem dưới), mã không có trong file FiinPro thì về bản miễn phí kèm ghi chú.
+    Admin không bao giờ thấy chữ "Cần tài khoản Pro" (`score(m, { noPro: true })`: mục thiếu ghi "Thiếu dữ liệu").
+    `js/snowflake-build.js` (`VST.snowflakeBuild`, nạp ở dashboard và overview): admin mở tab Cơ bản / thẻ Tổng quan mã mà snowflake.json chưa có hoặc
+    cũ hơn bộ file đã lưu (`isFresh`: `manifestAt` của gói ≥ `savedAt` của manifest; `PowerrankStore.loadManifest()`) thì `ensure` tự tải bộ file, nạp SheetJS +
+    `powerrank.js`/`asset-quality.js`/`valuation.js` khi cần, đọc như Xếp hạng cơ bản (`parseSheets`), lấy giá (giá Xếp hạng cơ bản trong sessionStorage →
+    `MarketSnapshotSource` → `VndirectSource`), chấm (`scoreAll`, thiết lập `settings()` đọc từ `vst.powerrank.v2` / `vst.powerrank.dcf.v1`), tính giá trị hợp lý
+    (`collect`), lưu snowflake.json; một lượt dùng chung mọi trang trong khung (`sharedMap` `ensured` của `SnowflakeSource`, giữ 10 phút). Trang Xếp hạng cơ bản
+    cũng lưu (cả khi tự nạp bộ file đã lưu) kèm `manifestAt`. Kiểm thử: `node tests/snowflake-build.test.js`.
     Không áp dụng cho chỉ số, phái sinh, tài sản thế giới. Xếp hạng cơ bản: khung chi tiết mã có thêm bông tuyết tính thẳng từ file đang nạp (`snowHtml` trong `powerrank-page.js`).
   - `js/backtest.js` — công cụ backtest thuần (không DOM, không mạng), chạy được cả trong Node.
     `js/backtest-page.js` — logic trang `backtest.html`. Kiểm thử: `node tests/backtest.test.js`

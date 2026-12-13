@@ -180,6 +180,7 @@ window.VST = window.VST || {};
   function emptyInd() { return { pe: null, pb: null, roe: null, roa: null, de: null, dy: null, revG: null, niG: null }; }
 
   // Chấm điểm. m: số liệu chuẩn hóa (xem đầu file); cfg: ngưỡng (gộp với DEFAULTS).
+  // cfg.noPro = true (tài khoản admin): không có mục nào ghi "Cần tài khoản Pro", mục thiếu số liệu ghi "Thiếu dữ liệu".
   // → { symbol, kind, source, period, axes: [{ id, label, full, score, known, total, checks: [{ id, label, pass, info, pro }] }],
   //     total (0–30), known (số mục có số liệu), rate (đạt / có số liệu), level (1–5), missingPro (số mục chỉ bản Pro có) }
   function score(m, cfg) {
@@ -197,7 +198,7 @@ window.VST = window.VST || {};
         const label = typeof ch.label === 'function' ? ch.label(m, c) : ch.label;
         let info = '';
         if (pass != null) { try { info = ch.info ? ch.info(m, c) : ''; } catch (e) { info = ''; } }
-        const needPro = pass == null && free && !!ch.pro;
+        const needPro = pass == null && free && !c.noPro && !!ch.pro; // admin (noPro): mục thiếu ghi "Thiếu dữ liệu"
         if (needPro) missingPro++;
         return { id: ch.id, label: label, pass: pass, info: info, pro: needPro };
       });

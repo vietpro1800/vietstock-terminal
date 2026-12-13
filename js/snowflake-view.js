@@ -4,8 +4,10 @@
 // Nguồn:
 //  - Mọi tài khoản: bản miễn phí = tỷ số quý gần nhất (ratios.json kho vnstock-js) + P/E, P/B (VNDirect, dự phòng TCBS),
 //    trung vị ngành ICB cấp 2 từ VST.universe. Mục chỉ có ở bản FiinPro ghi "Cần tài khoản Pro".
-//  - Admin: bộ số liệu FiinPro do trang Xếp hạng cơ bản lưu (snowflake.json trong bucket riêng tư), P/E, P/B, lợi suất
-//    cổ tức tính lại theo giá hiện tại. Mã chưa có trong bộ đó thì dùng bản miễn phí kèm ghi chú.
+//  - Admin: bộ số liệu FiinPro (snowflake.json trong bucket riêng tư `powerrank`). Chưa có hoặc cũ hơn bộ file FiinPro đã lưu thì
+//    tự dựng lại từ chính bộ file đó (VST.snowflakeBuild.ensure, js/snowflake-build.js), không cần mở Xếp hạng cơ bản.
+//    P/E, P/B, lợi suất cổ tức tính lại theo giá hiện tại. Mã không có trong file FiinPro thì dùng bản miễn phí kèm ghi chú.
+//    Admin không bao giờ thấy chữ "Cần tài khoản Pro": mục thiếu số liệu ghi "Thiếu dữ liệu".
 //
 // new VST.SnowflakeView(el, { fund, admin, fiin, priceOf(sym) → giá nghìn đồng | null, refreshMs, lazy })
 //   setSymbol(sym), setVisible(bool) (lazy: chỉ tải khi đang hiện), refresh(), rerender() (giá mới).
@@ -27,7 +29,8 @@
       this.el = el;
       this.o = Object.assign({ refreshMs: 10 * 60000, lazy: false }, opts || {});
       this.fund = this.o.fund || new VST.FundamentalSource();
-      this.fiin = this.o.admin ? this.o.fiin || new VST.SnowflakeSource() : null;
+      this.admin = !!this.o.admin;
+      this.fiin = this.admin ? this.o.fiin || new VST.SnowflakeSource() : null;
       this.symbol = null;
       this.visible = !this.o.lazy;
       this.cache = {}; // mã → { at, data }
@@ -56,6 +59,9 @@
       const c = this.cache[sym];
       if (c && !force && Date.now() - c.at < this.o.refreshMs) return;
       const token = ++this.token;
+      this.status = (text) => {
+        if (token === this.token && !this.cache[sym]) this.el.innerHTML = '<p class="sf-msg">' + esc(text) + '</p>';
+      };
       this.load(sym).then((data) => {
         this.cache[sym] = { at: Date.now(), data: data };
         if (token === this.token) this.render(data);
@@ -77,7 +83,11 @@
       const other = [].concat(c.globalAssets || [], (c.derivatives && c.derivatives.contracts) || []).some((a) => a && a.symbol === sym);
       if (other || /^VN30F/.test(sym) || /INDEX$|^VN30$|^HNX30$|^VN100$/.test(sym)) return { na: true };
       let fiinData = null;
-      if (this.fiin) fiinData = await this.fiin.get();
+      if (this.fiin) {
+        fiinData = VST.snowflakeBuild
+          ? await VST.snowflakeBuild.ensure({ source: this.fiin, onStatus: (t) => this.status && this.status(t) })
+          : await this.fiin.get();
+      }
       const unpacked = fiinData && VST.snowflake.unpack(fiinData);
       if (unpacked && unpacked.items[sym]) return { fiin: unpacked.items[sym], savedAt: unpacked.savedAt, uni: uni };
       let ratio = null, val = null, all = null;
@@ -94,13 +104,13 @@
         });
       }
       return { free: { symbol: sym, sector: uni ? uni.sector : null, ratio: ratio, val: val, peers: peers }, uni: uni,
-        adminNoFiin: !!this.fiin, fiinSaved: !!unpacked };
+        adminNoFiin: this.admin, fiinSaved: !!unpacked };
     }
 
     render(d) {
       const sym = this.symbol;
       const SF = VST.snowflake;
-      const cfg = (VST.config && VST.config.snowflake) || {};
+      const cfg = Object.assign({}, (VST.config && VST.config.snowflake) || {}, this.admin ? { noPro: true } : {});
       if (d.na || d.empty) this.drawn = null;
       if (d.na) {
         this.el.innerHTML = '<p class="sf-msg">Bông tuyết điểm cơ bản chỉ có cho cổ phiếu, không có cho chỉ số, phái sinh hay tài sản thế giới.</p>';
@@ -124,8 +134,8 @@
         const src = d.free.val && d.free.val.source ? 'P/E, P/B ' + esc(d.free.val.source) : 'chưa lấy được P/E, P/B';
         note = 'Bản miễn phí: tỷ số ' + (m.period ? esc(m.period) : 'quý gần nhất') + ', ' + src + '.';
         if (d.adminNoFiin) {
-          note += d.fiinSaved ? ' Mã này chưa có trong bộ FiinPro đã lưu.'
-            : ' Mở Xếp hạng cơ bản một lần để lưu bản FiinPro đầy đủ.';
+          note += d.fiinSaved ? ' Mã này không có trong file FiinPro đã lưu.'
+            : ' Chưa đọc được file FiinPro đã lưu trên máy chủ.';
         } else {
           proNote = res.missingPro > 0;
         }

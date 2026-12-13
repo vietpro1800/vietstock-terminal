@@ -432,7 +432,7 @@ VST.auth.guard().then(function (ctx) {
       scheduleSnowSave();
       if (failed === symbols.length) showNotice('Không tải được giá cổ phiếu, phần định giá tạm tính 0 điểm. ' + messageOf((res[symbols[0]] || {}).error));
     } catch (err) {
-      if (token === state.priceToken) showNotice(messageOf(err));
+      if (token === state.priceToken) { showNotice(messageOf(err)); scheduleSnowSave(); }
     } finally {
       if (token === state.priceToken) {
         $('pr-reprice').disabled = false;
@@ -1068,8 +1068,9 @@ VST.auth.guard().then(function (ctx) {
 
   // ---------- Bông tuyết điểm cơ bản (js/snowflake.js) ----------
   // Khung chi tiết mã: bông tuyết 5 trục tính từ file FiinPro đang nạp (trung vị ngành theo cả bộ file) + giá trị hợp lý của
-  // VST.valuation. Admin: sau khi có giá, cả bộ được gói gọn (VST.snowflake.pack) và lưu snowflake.json lên bucket riêng tư
-  // để Đồ thị kỹ thuật và Tổng quan mã của admin dùng bản đầy đủ.
+  // VST.valuation. Admin: sau khi có giá (cả khi tự nạp bộ file đã lưu), cả bộ được gói gọn (VST.snowflake.pack, kèm manifestAt)
+  // và lưu snowflake.json lên bucket riêng tư để Đồ thị kỹ thuật và Tổng quan mã của admin dùng bản đầy đủ (hai trang đó
+  // cũng tự dựng từ bộ file đã lưu nếu bản này thiếu hoặc cũ, xem js/snowflake-build.js).
   const SF = VST.snowflake;
   const snowCache = {}; // loại → { result, data: { mã → số liệu } }
   function companyMap(d) {
@@ -1137,7 +1138,9 @@ VST.auth.guard().then(function (ctx) {
       n += items.length;
     }
     if (!n || token !== snowToken) return;
-    const packed = SF.pack(all, { savedAt: Date.now() });
+    await saveChain; // chờ lưu bộ file xong để ghi đúng bộ file đã dùng (manifestAt)
+    if (token !== snowToken) return;
+    const packed = SF.pack(all, { savedAt: Date.now(), manifestAt: state.saved ? state.saved.savedAt : 0 });
     try {
       await store.saveSnowflake(packed);
       new VST.SnowflakeSource().put(packed); // các trang khác trong khung dùng ngay bản mới
