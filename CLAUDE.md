@@ -348,6 +348,15 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   nạp supabase-js + `config.js` + `auth.js`, và chỉ chạy code trang bên trong `VST.auth.guard().then(...)`
   (`guard({ admin: true })` cho trang quản trị). Chưa đăng nhập / chưa `active` → tự chuyển về `login.html`.
 - Bảng `profiles`: `role` ∈ admin/user, `status` ∈ pending/active/locked. Người mới luôn là `pending`.
+- **Quyền từng mục**: `profiles.pages` (text[]) = id các trang trong `PAGES` tài khoản được mở; admin luôn mở mọi mục.
+  Tài khoản mới nhận `page_defaults.pages` (một dòng, trigger `profiles_default_pages`). Admin tích chọn ở trang Quản trị
+  (bảng `#perm`: mỗi tài khoản một dòng, mỗi mục một cột, dòng đầu = mặc định; lưu ngay khi bấm). Trình duyệt: `VST.auth.canOpen(profile, id)`,
+  `VST.auth.allowedPages(profile)` (thanh điều hướng, tìm nhanh, lối tắt Tổng quan; `guard()` đẩy trang chưa được cấp về khung, khung báo bằng `.toast`).
+  Máy chủ: hàm `public.has_page('<id>')` trong RLS — `stock_comments` = `dashboard`, `paper_portfolios` = `paper`, `quant_strategies` = `quant`,
+  `temple_prayers` = `temple`, `vn_macro` = `macro`; edge function `vst-ticks` cần `overview` hoặc `dashboard`, `vst-macro` cần `macro`.
+  Dữ liệu lấy thẳng từ nguồn công khai (VNDirect, SSI…) không chặn được ở máy chủ, chỉ ẩn trang.
+  **Thêm trang mới vào `PAGES`**: tài khoản thường chưa thấy cho đến khi admin tích cấp (hoặc thêm id vào `pages`/`page_defaults` bằng migration);
+  bảng/hàm Supabase riêng của trang mới phải kiểm `has_page('<id>')`. Kiểm thử: `node tests/permissions.test.js`.
 - **Quyền thật nằm ở RLS** trong `supabase/schema.sql`; kiểm tra phía trình duyệt chỉ để hiển thị.
   Mọi bảng mới trong Supabase phải bật RLS và có policy dựa trên `auth.uid()` / `public.is_admin()`.
 - Link trong email (xác nhận, quên mật khẩu) dùng `VST.auth.pageUrl(...)` để chạy đúng cả GitHub Pages lẫn localhost.

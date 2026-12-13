@@ -165,6 +165,101 @@ $$;
 revoke execute on function public.is_active() from public, anon;
 grant  execute on function public.is_active() to authenticated;
 
+-- 6b. Quyền từng mục chức năng ------------------------------------------
+-- profiles.pages = các mục (id trang trong PAGES của js/auth.js) tài khoản được mở; admin luôn mở được mọi mục.
+-- Tài khoản mới nhận danh sách mặc định trong page_defaults (admin chọn ở trang Quản trị).
+-- Thêm trang mới vào PAGES: tài khoản thường chỉ thấy khi admin tích cấp ở trang Quản trị.
+alter table public.profiles add column if not exists pages text[];
+
+-- Lần đầu thêm cột: tài khoản đang có giữ nguyên quyền cũ (mọi mục).
+update public.profiles
+set pages = array['overview','dashboard','priceboard','heatmap','scan','powerrank','rrg','backtest',
+                  'quant','signals','paper','reader','macro','temple']
+where pages is null;
+
+alter table public.profiles alter column pages set not null;
+alter table public.profiles drop constraint if exists profiles_pages_check;
+alter table public.profiles add constraint profiles_pages_check
+  check (cardinality(pages) <= 50 and array_to_string(pages, ',') ~ '^([a-z0-9-]{2,30}(,|$))*$');
+
+-- Quyền mặc định cho tài khoản mới (một dòng duy nhất).
+create table if not exists public.page_defaults (
+  id     boolean primary key default true check (id),
+  pages  text[] not null default '{}'
+         check (cardinality(pages) <= 50 and array_to_string(pages, ',') ~ '^([a-z0-9-]{2,30}(,|$))*$')
+);
+
+comment on table public.page_defaults is 'Các mục chức năng tài khoản mới được mở (admin chọn ở trang Quản trị).';
+
+insert into public.page_defaults (id, pages)
+values (true, array['overview','dashboard','priceboard','heatmap','scan','powerrank','rrg','backtest',
+                    'quant','signals','paper','reader','macro','temple'])
+on conflict (id) do nothing;
+
+alter table public.page_defaults enable row level security;
+revoke all on public.page_defaults from anon, authenticated;
+grant select on public.page_defaults to authenticated;
+grant update (pages) on public.page_defaults to authenticated;
+
+drop policy if exists "Admin xem quyền mặc định" on public.page_defaults;
+create policy "Admin xem quyền mặc định"
+  on public.page_defaults
+  for select
+  to authenticated
+  using ((select public.is_admin()));
+
+drop policy if exists "Admin sửa quyền mặc định" on public.page_defaults;
+create policy "Admin sửa quyền mặc định"
+  on public.page_defaults
+  for update
+  to authenticated
+  using ((select public.is_admin()))
+  with check ((select public.is_admin()));
+
+-- Hồ sơ mới (trigger handle_new_user) nhận quyền mặc định.
+create or replace function public.profile_default_pages()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.pages is null then
+    new.pages := coalesce((select d.pages from public.page_defaults d where d.id), '{}');
+  end if;
+  return new;
+end;
+$$;
+
+revoke execute on function public.profile_default_pages() from public, anon, authenticated;
+
+drop trigger if exists profiles_default_pages on public.profiles;
+create trigger profiles_default_pages
+  before insert on public.profiles
+  for each row execute function public.profile_default_pages();
+
+-- Admin sửa được cột pages (RLS "Chỉ admin được sửa hồ sơ" ở mục 5).
+grant update (role, status, pages) on public.profiles to authenticated;
+
+-- Tài khoản đang hoạt động và được mở mục p (admin: mọi mục). Dùng trong RLS các bảng dữ liệu của từng mục.
+create or replace function public.has_page(p text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.profiles
+    where id = (select auth.uid())
+      and status = 'active'
+      and (role = 'admin' or p = any (pages))
+  );
+$$;
+
+revoke execute on function public.has_page(text) from public, anon;
+grant  execute on function public.has_page(text) to authenticated;
+
 -- 7. Thảo luận theo mã chứng khoán ------------------------------------
 create table if not exists public.stock_comments (
   id           bigint generated always as identity primary key,
@@ -224,21 +319,21 @@ create policy "Tài khoản hoạt động được đọc bình luận"
   on public.stock_comments
   for select
   to authenticated
-  using ((select public.is_active()));
+  using ((select public.has_page('dashboard')));
 
 drop policy if exists "Tài khoản hoạt động được viết bình luận" on public.stock_comments;
 create policy "Tài khoản hoạt động được viết bình luận"
   on public.stock_comments
   for insert
   to authenticated
-  with check (user_id = (select auth.uid()) and (select public.is_active()));
+  with check (user_id = (select auth.uid()) and (select public.has_page('dashboard')));
 
 drop policy if exists "Xóa bình luận của mình hoặc admin xóa" on public.stock_comments;
 create policy "Xóa bình luận của mình hoặc admin xóa"
   on public.stock_comments
   for delete
   to authenticated
-  using ((user_id = (select auth.uid()) and (select public.is_active())) or (select public.is_admin()));
+  using ((user_id = (select auth.uid()) and (select public.has_page('dashboard'))) or (select public.is_admin()));
 
 -- Không có policy UPDATE: bình luận không sửa được sau khi gửi.
 
@@ -317,29 +412,29 @@ create policy "Đọc danh mục giả lập của mình"
   on public.paper_portfolios
   for select
   to authenticated
-  using (user_id = (select auth.uid()) and (select public.is_active()));
+  using (user_id = (select auth.uid()) and (select public.has_page('paper')));
 
 drop policy if exists "Tạo danh mục giả lập của mình" on public.paper_portfolios;
 create policy "Tạo danh mục giả lập của mình"
   on public.paper_portfolios
   for insert
   to authenticated
-  with check (user_id = (select auth.uid()) and (select public.is_active()));
+  with check (user_id = (select auth.uid()) and (select public.has_page('paper')));
 
 drop policy if exists "Sửa danh mục giả lập của mình" on public.paper_portfolios;
 create policy "Sửa danh mục giả lập của mình"
   on public.paper_portfolios
   for update
   to authenticated
-  using (user_id = (select auth.uid()) and (select public.is_active()))
-  with check (user_id = (select auth.uid()) and (select public.is_active()));
+  using (user_id = (select auth.uid()) and (select public.has_page('paper')))
+  with check (user_id = (select auth.uid()) and (select public.has_page('paper')));
 
 drop policy if exists "Xóa danh mục giả lập của mình" on public.paper_portfolios;
 create policy "Xóa danh mục giả lập của mình"
   on public.paper_portfolios
   for delete
   to authenticated
-  using (user_id = (select auth.uid()) and (select public.is_active()));
+  using (user_id = (select auth.uid()) and (select public.has_page('paper')));
 
 -- 9. Khấn mã (temple.html) --------------------------------------------
 -- Lời khấn và lượt thắp nhang theo mã. kind: pray (có lời) | incense (thắp nhang, lời có thể trống).
@@ -403,21 +498,21 @@ create policy "Tài khoản hoạt động được xem lời khấn"
   on public.temple_prayers
   for select
   to authenticated
-  using ((select public.is_active()));
+  using ((select public.has_page('temple')));
 
 drop policy if exists "Tài khoản hoạt động được khấn" on public.temple_prayers;
 create policy "Tài khoản hoạt động được khấn"
   on public.temple_prayers
   for insert
   to authenticated
-  with check (user_id = (select auth.uid()) and (select public.is_active()));
+  with check (user_id = (select auth.uid()) and (select public.has_page('temple')));
 
 drop policy if exists "Xóa lời khấn của mình hoặc admin xóa" on public.temple_prayers;
 create policy "Xóa lời khấn của mình hoặc admin xóa"
   on public.temple_prayers
   for delete
   to authenticated
-  using ((user_id = (select auth.uid()) and (select public.is_active())) or (select public.is_admin()));
+  using ((user_id = (select auth.uid()) and (select public.has_page('temple'))) or (select public.is_admin()));
 
 do $$
 begin
@@ -491,29 +586,29 @@ create policy "Đọc chiến lược Quant của mình"
   on public.quant_strategies
   for select
   to authenticated
-  using (user_id = (select auth.uid()) and (select public.is_active()));
+  using (user_id = (select auth.uid()) and (select public.has_page('quant')));
 
 drop policy if exists "Tạo chiến lược Quant của mình" on public.quant_strategies;
 create policy "Tạo chiến lược Quant của mình"
   on public.quant_strategies
   for insert
   to authenticated
-  with check (user_id = (select auth.uid()) and (select public.is_active()));
+  with check (user_id = (select auth.uid()) and (select public.has_page('quant')));
 
 drop policy if exists "Sửa chiến lược Quant của mình" on public.quant_strategies;
 create policy "Sửa chiến lược Quant của mình"
   on public.quant_strategies
   for update
   to authenticated
-  using (user_id = (select auth.uid()) and (select public.is_active()))
-  with check (user_id = (select auth.uid()) and (select public.is_active()));
+  using (user_id = (select auth.uid()) and (select public.has_page('quant')))
+  with check (user_id = (select auth.uid()) and (select public.has_page('quant')));
 
 drop policy if exists "Xóa chiến lược Quant của mình" on public.quant_strategies;
 create policy "Xóa chiến lược Quant của mình"
   on public.quant_strategies
   for delete
   to authenticated
-  using (user_id = (select auth.uid()) and (select public.is_active()));
+  using (user_id = (select auth.uid()) and (select public.has_page('quant')));
 
 
 -- 11. Số liệu kinh tế tháng của Việt Nam (macro.html, trang Việt Nam) --
@@ -589,12 +684,13 @@ revoke all on public.vn_macro_files from anon, authenticated;
 grant select on public.vn_macro to authenticated;
 grant select on public.vn_macro_files to anon, authenticated;
 
+drop policy if exists "Tài khoản hoạt động được đọc số liệu vĩ mô" on public.vn_macro;
 drop policy if exists "Tài khoản hoạt động được đọc số liệu vĩ mô Việt Nam" on public.vn_macro;
 create policy "Tài khoản hoạt động được đọc số liệu vĩ mô Việt Nam"
   on public.vn_macro
   for select
   to authenticated
-  using ((select public.is_active()));
+  using ((select public.has_page('macro')));
 
 -- Danh sách file nguồn là thông tin công khai (địa chỉ file của Tổng cục Thống kê): hàm vst-macro đọc bằng khóa công khai.
 drop policy if exists "Ai cũng xem được danh sách file nguồn" on public.vn_macro_files;

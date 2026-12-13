@@ -792,7 +792,7 @@ html.auth-checking::after {
 }
 
 /* ---------- Trang quản trị ---------- */
-.admin { padding: var(--gutter); max-width: 960px; margin: 0 auto; }
+.admin { padding: var(--gutter); max-width: 1240px; margin: 0 auto; display: grid; gap: var(--gutter); }
 .admin-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
 .admin-head h2 { font-size: 18px; }
 .seg-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; margin-bottom: 10px; }
@@ -819,9 +819,28 @@ html.auth-checking::after {
   padding: 10px 16px; border-radius: var(--radius);
   background: var(--ok-bg); border: 1px solid var(--ok-border); color: var(--ok-text); font-size: 13px;
   opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
-  max-width: calc(100% - 32px);
+  max-width: calc(100% - 32px); z-index: 100;
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+/* Trang Quản trị: bảng cấp quyền từng mục (cuộn ngang trong khung, cột tài khoản dính bên trái). */
+.perm-note { margin: -4px 0 10px; line-height: 1.5; }
+.perm-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); -webkit-overflow-scrolling: touch; }
+.perm-table { border-collapse: collapse; width: 100%; font-size: 12px; }
+.perm-table th, .perm-table td { padding: 6px 4px; border-bottom: 1px solid var(--border); text-align: center; }
+.perm-table thead th { font-weight: 600; color: var(--text-dim); min-width: 64px; line-height: 1.25; vertical-align: bottom; }
+.perm-table tbody tr:nth-child(even) { background: var(--row-alt); }
+.perm-table tbody tr:hover { background: var(--row-hover); }
+.perm-table .perm-acc {
+  position: sticky; left: 0; z-index: 1; text-align: left; min-width: 150px; max-width: 200px;
+  padding-left: 10px; background: var(--bg-panel); font-weight: 500; color: var(--text);
+}
+.perm-email { word-break: break-all; }
+.perm-default th, .perm-default td { border-bottom: 2px solid var(--border-strong); }
+.perm-table input[type="checkbox"] { width: 20px; height: 20px; margin: 0; cursor: pointer; accent-color: var(--accent); }
+.perm-table input[type="checkbox"]:disabled { cursor: default; opacity: .55; }
+.perm-table tr.busy { opacity: .6; }
+.shell-empty { padding: 40px var(--gutter); text-align: center; }
+.shell-empty p { margin-bottom: 6px; }
 
 @media (min-width: 700px) {
   .seg-wrap { grid-template-columns: repeat(4, 1fr); }

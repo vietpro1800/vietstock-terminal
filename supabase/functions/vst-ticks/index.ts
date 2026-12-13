@@ -6,7 +6,8 @@
 // → { symbol, source, trades: [[giây Unix, giá (nghìn đồng), KL, 'M' | 'B' | ''], ...] cũ → mới }
 //   'M' = mua chủ động, 'B' = bán chủ động, '' = ATO/ATC/không rõ.
 //
-// Chỉ người dùng đã đăng nhập và có hồ sơ `active` mới gọi được (kiểm bằng chính token của họ + RLS bảng profiles).
+// Chỉ người dùng đã đăng nhập, có hồ sơ `active` và được cấp mục Tổng quan hoặc Đồ thị kỹ thuật (admin: mọi mục) mới gọi được
+// (kiểm bằng chính token của họ + RLS bảng profiles).
 // Không dùng khóa bí mật nào: SUPABASE_URL có sẵn trong môi trường hàm, apikey lấy từ yêu cầu (khóa công khai).
 // Nguồn thử lần lượt: Vietcap (market-watch/LEData) → TCBS (stock-insight intraday). Định dạng theo mã nguồn vnstock.
 // Biến môi trường tùy chọn (không bí mật): ALLOWED_ORIGINS = danh sách origin cho phép, cách nhau dấu phẩy.
@@ -57,7 +58,8 @@ async function fetchT(url: string, init: RequestInit = {}): Promise<Response> {
   }
 }
 
-// Người dùng đăng nhập và đang active (giống VST.auth.guard, quyền thật theo RLS).
+// Người dùng đăng nhập, đang active và được cấp một trong PAGES (giống VST.auth.guard, quyền thật theo RLS).
+const PAGES = ['overview', 'dashboard'];
 async function authorized(req: Request): Promise<boolean> {
   const auth = req.headers.get('Authorization') || '';
   const apikey = req.headers.get('apikey') || Deno.env.get('SUPABASE_ANON_KEY') || '';
@@ -71,10 +73,12 @@ async function authorized(req: Request): Promise<boolean> {
   if (!u.ok) return false;
   const user = await u.json();
   if (!user || !user.id) return false;
-  const p = await fetchT(base + '/rest/v1/profiles?select=status&id=eq.' + encodeURIComponent(user.id), { headers: h });
+  const p = await fetchT(base + '/rest/v1/profiles?select=status,role,pages&id=eq.' + encodeURIComponent(user.id), { headers: h });
   if (!p.ok) return false;
   const rows = await p.json();
-  const ok = Array.isArray(rows) && rows[0] && rows[0].status === 'active';
+  const r = Array.isArray(rows) ? rows[0] : null;
+  const ok = !!r && r.status === 'active' &&
+    (r.role === 'admin' || (Array.isArray(r.pages) && PAGES.some((id) => r.pages.includes(id))));
   if (ok) authCache.set(token, Date.now() + 5 * 60_000);
   return ok;
 }

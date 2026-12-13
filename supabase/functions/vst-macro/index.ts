@@ -76,7 +76,7 @@ async function fetchT(url: string, init: RequestInit = {}): Promise<Response> {
   }
 }
 
-// Vai trò của người gọi ('admin' | 'user') nếu đăng nhập + active; null nếu không.
+// Vai trò của người gọi ('admin' | 'user') nếu đăng nhập + active + được cấp mục Vĩ mô (admin: mọi mục); null nếu không.
 async function whoami(req: Request): Promise<string | null> {
   const auth = req.headers.get('Authorization') || '';
   const apikey = req.headers.get('apikey') || Deno.env.get('SUPABASE_ANON_KEY') || '';
@@ -90,12 +90,13 @@ async function whoami(req: Request): Promise<string | null> {
   if (!u.ok) return null;
   const user = await u.json();
   if (!user || !user.id) return null;
-  const p = await fetchT(base + '/rest/v1/profiles?select=status,role&id=eq.' + encodeURIComponent(user.id), { headers: h });
+  const p = await fetchT(base + '/rest/v1/profiles?select=status,role,pages&id=eq.' + encodeURIComponent(user.id), { headers: h });
   if (!p.ok) return null;
   const rows = await p.json();
-  const ok = Array.isArray(rows) && rows[0] && rows[0].status === 'active';
-  if (!ok) return null;
-  const role = rows[0].role === 'admin' ? 'admin' : 'user';
+  const r = Array.isArray(rows) ? rows[0] : null;
+  if (!r || r.status !== 'active') return null;
+  const role = r.role === 'admin' ? 'admin' : 'user';
+  if (role !== 'admin' && !(Array.isArray(r.pages) && r.pages.includes('macro'))) return null;
   authCache.set(token, { until: Date.now() + 5 * 60_000, role });
   return role;
 }
