@@ -1457,13 +1457,8 @@ window.VST = window.VST || {};
     // → null (chưa có bản lưu) | { manifest, files: [File] }. onProgress(đã tải, tổng).
     async load(onProgress) {
       const api = this.bucketApi();
-      const ls = await api.list('', { limit: 100, search: PR_MANIFEST });
-      if (ls.error) throw storeError(ls.error, 'đọc');
-      if (!(ls.data || []).some(function (o) { return o.name === PR_MANIFEST; })) return null;
-      const m = await api.download(PR_MANIFEST);
-      if (m.error) throw storeError(m.error, 'đọc');
-      const manifest = PowerrankStore.parseManifest(await m.data.text());
-      if (!manifest || !manifest.files.length) return null;
+      const manifest = await this.loadManifest();
+      if (!manifest) return null;
       const files = [];
       for (let i = 0; i < manifest.files.length; i++) {
         if (onProgress) onProgress(i, manifest.files.length);
@@ -1474,6 +1469,18 @@ window.VST = window.VST || {};
       }
       if (onProgress) onProgress(manifest.files.length, manifest.files.length);
       return { manifest: manifest, files: files };
+    }
+
+    // → manifest bộ file đã lưu, hoặc null nếu chưa có (không tải file).
+    async loadManifest() {
+      const api = this.bucketApi();
+      const ls = await api.list('', { limit: 100, search: PR_MANIFEST });
+      if (ls.error) throw storeError(ls.error, 'đọc');
+      if (!(ls.data || []).some(function (o) { return o.name === PR_MANIFEST; })) return null;
+      const m = await api.download(PR_MANIFEST);
+      if (m.error) throw storeError(m.error, 'đọc');
+      const manifest = PowerrankStore.parseManifest(await m.data.text());
+      return manifest && manifest.files.length ? manifest : null;
     }
 
     // Lưu bộ file `names` (thứ tự hiển thị): file có trong `fresh` (tên → File) được tải lên mới, file còn lại lấy lại
@@ -1530,8 +1537,9 @@ window.VST = window.VST || {};
       return { manifest: { v: 1, savedAt: now, files: files }, uploads: uploads, remove: remove };
     }
 
-    // Bộ số liệu bông tuyết tính từ FiinPro (VST.snowflake.pack) — trang Xếp hạng cơ bản của admin ghi, Đồ thị kỹ thuật và
-    // Tổng quan mã của admin đọc. Cùng bucket riêng tư, policy chỉ is_admin() (mục 12 supabase/schema.sql).
+    // Bộ số liệu bông tuyết tính từ FiinPro (VST.snowflake.pack, có manifestAt = savedAt của bộ file đã dùng) — trang Xếp hạng
+    // cơ bản của admin ghi; Đồ thị kỹ thuật và Tổng quan mã của admin đọc, thiếu hoặc cũ hơn bộ file thì tự dựng lại
+    // (VST.snowflakeBuild.ensure, js/snowflake-build.js). Cùng bucket riêng tư, policy chỉ is_admin() (mục 12 supabase/schema.sql).
     async saveSnowflake(obj) {
       const api = this.bucketApi();
       const body = new Blob([JSON.stringify(obj)], { type: 'application/json' });
@@ -1580,7 +1588,11 @@ window.VST = window.VST || {};
       return p;
     }
     // Trang Xếp hạng cơ bản vừa lưu bản mới → các trang khác đọc lại ngay.
-    put(obj) { this.mem.set('fiin', { at: Date.now(), p: Promise.resolve(obj) }); }
+    put(obj) {
+      const p = Promise.resolve(obj);
+      this.mem.set('fiin', { at: Date.now(), p: p });
+      this.mem.set('ensured', { at: Date.now(), done: true, listeners: [], p: p }); // lượt kiểm tra của snowflake-build.js
+    }
   }
 
   function storeError(err, verb, name) {
