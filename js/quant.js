@@ -1,0 +1,856 @@
+// Quant: backtest cả danh mục nhiều mã, bộ ghép quy tắc không cần viết code, xoay vòng theo nhân tố, kiểm chứng
+// (giai đoạn chạy thử / kiểm chứng) và tín hiệu hôm nay. Hàm thuần: không đụng DOM, không gọi mạng; chạy được trong Node.
+// Dùng lại VST.backtest (phí, thuế, lô 100, T+2, chỉ số đánh giá) và VST.indicators.
+// Giá trong nến tính theo nghìn đồng; tiền tính theo đồng.
+(function (root) {
+  const VST = root.VST = root.VST || {};
+  const bt = VST.backtest;
+  const ind = VST.indicators;
+  const VN_OFFSET = 7 * 3600;
+  const DAY = 86400;
+
+  class QuantError extends Error {
+    constructor(message) {
+      super(message);
+      this.name = 'QuantError';
+    }
+  }
+
+  // ---------- Bộ ghép quy tắc ----------
+  // Toán hạng: { k: loại, n?: chu kỳ, v?: hằng số, m?: hệ số nhân }.
+  // Điều kiện: { a: toán hạng, op: 'gt' | 'lt' | 'xup' | 'xdn', b: toán hạng }.
+  // Quy tắc: { entry: { join: 'and' | 'or', conds: [...] }, exit: { join, conds: [...] } }.
+  // Mọi giá trị ở phiên i chỉ dùng dữ liệu đến phiên i (đỉnh/đáy N phiên tính trên các phiên TRƯỚC phiên i).
+  const OPERANDS = {
+    close: { label: 'Giá đóng cửa' },
+    open: { label: 'Giá mở cửa' },
+    high: { label: 'Giá cao nhất' },
+    low: { label: 'Giá thấp nhất' },
+    volume: { label: 'Khối lượng' },
+    sma: { label: 'SMA', period: 20 },
+    ema: { label: 'EMA', period: 20 },
+    hh: { label: 'Đỉnh N phiên trước', period: 20 },
+    ll: { label: 'Đáy N phiên trước', period: 10 },
+    volsma: { label: 'KL TB N phiên trước', period: 20 },
+    rsi: { label: 'RSI', period: 14 },
+    roc: { label: 'ROC (%)', period: 20 },
+    atr: { label: 'ATR', period: 14 },
+    bbu: { label: 'Bollinger trên', period: 20 },
+    bbl: { label: 'Bollinger dưới', period: 20 },
+    macd: { label: 'MACD (12, 26)' },
+    macdsig: { label: 'Đường tín hiệu MACD (9)' },
+    macdhist: { label: 'Histogram MACD' },
+    const: { label: 'Số cố định', isConst: true },
+  };
+  const OPS = { gt: 'lớn hơn', lt: 'nhỏ hơn', xup: 'cắt lên', xdn: 'cắt xuống' };
+  const MAX_CONDS = 6;
+  const MAX_PERIOD = 400;
+
+  function cleanOperand(o) {
+    o = o || {};
+    const def = OPERANDS[o.k];
+    if (!def) throw new QuantError('Có toán hạng không hợp lệ trong quy tắc.');
+    const out = { k: o.k };
+    if (def.isConst) {
+      const v = Number(o.v);
+      if (!isFinite(v)) throw new QuantError('Số cố định trong quy tắc phải là một số.');
+      out.v = v;
+      return out;
+    }
+    if (def.period) {
+      const n = Math.round(Number(o.n == null || o.n === '' ? def.period : o.n));
+      if (!(n >= 1 && n <= MAX_PERIOD)) throw new QuantError(def.label + ': chu kỳ phải từ 1 đến ' + MAX_PERIOD + '.');
+      out.n = n;
+    }
+    if (o.m != null && o.m !== '' && Number(o.m) !== 1) {
+      const m = Number(o.m);
+      if (!(m > 0 && m <= 100)) throw new QuantError('Hệ số nhân phải lớn hơn 0 và không quá 100.');
+      out.m = m;
+    }
+    return out;
+  }
+
+  function cleanSide(s, label) {
+    s = s || {};
+    const conds = Array.isArray(s.conds) ? s.conds : [];
+    if (!conds.length) throw new QuantError('Cần ít nhất một điều kiện ' + label + '.');
+    if (conds.length > MAX_CONDS) throw new QuantError('Mỗi phần tối đa ' + MAX_CONDS + ' điều kiện.');
+    return {
+      join: s.join === 'or' ? 'or' : 'and',
+      conds: conds.map(function (c) {
+        if (!OPS[c && c.op]) throw new QuantError('Có phép so sánh không hợp lệ trong quy tắc.');
+        return { a: cleanOperand(c.a), op: c.op, b: cleanOperand(c.b) };
+      }),
+    };
+  }
+
+  function cleanRules(r) {
+    r = r || {};
+    return { entry: cleanSide(r.entry, 'mua'), exit: cleanSide(r.exit, 'bán') };
+  }
+
+  function operandLabel(o) {
+    const def = OPERANDS[o.k];
+    if (def.isConst) return String(o.v).replace('.', ',');
+    let s = def.label + (def.period ? ' ' + o.n : '');
+    if (o.m) s = String(o.m).replace('.', ',') + ' × ' + s;
+    return s;
+  }
+  function describeSide(s) {
+    return s.conds.map(function (c) { return operandLabel(c.a) + ' ' + OPS[c.op] + ' ' + operandLabel(c.b); })
+      .join(s.join === 'or' ? ' HOẶC ' : ' VÀ ');
+  }
+
+  // Số phiên lịch sử quy tắc cần trước khi có tín hiệu.
+  function rulesLookback(rules) {
+    let n = 2;
+    ['entry', 'exit'].forEach(function (side) {
+      rules[side].conds.forEach(function (c) {
+        [c.a, c.b].forEach(function (o) {
+          if (o.n) n = Math.max(n, o.n + 1);
+          if (o.k.indexOf('macd') === 0) n = Math.max(n, 40);
+        });
+      });
+    });
+    return n;
+  }
+
+  // Tính chuỗi giá trị của một toán hạng trên toàn bộ nến (có bộ nhớ đệm theo khóa).
+  function operandSeries(o, bars, cache) {
+    const key = o.k + ':' + (o.n || '') + ':' + (o.v != null ? o.v : '');
+    let s = cache[key];
+    if (!s) {
+      const n = bars.length;
+      const close = cache._close || (cache._close = bars.map(function (b) { return b.close; }));
+      const col = function (f) { return bars.map(function (b) { return b[f]; }); };
+      switch (o.k) {
+        case 'close': s = close; break;
+        case 'open': case 'high': case 'low': case 'volume': s = col(o.k); break;
+        case 'sma': s = ind.sma(close, o.n); break;
+        case 'ema': s = ind.ema(close, o.n); break;
+        case 'rsi': s = ind.rsi(close, o.n); break;
+        case 'roc': s = ind.roc(close, o.n); break;
+        case 'atr': s = ind.atr(col('high'), col('low'), close, o.n); break;
+        case 'volsma': {
+          // KL trung bình n phiên TRƯỚC phiên i (như chiến lược Breakout) để "KL hôm nay > k lần TB" so với nền cũ.
+          const v = col('volume');
+          s = new Array(n).fill(null);
+          let sum = 0;
+          for (let i = 0; i < n; i++) {
+            if (i >= o.n) s[i] = sum / o.n;
+            sum += v[i];
+            if (i >= o.n) sum -= v[i - o.n];
+          }
+          break;
+        }
+        case 'bbu': s = ind.bollinger(close, o.n, 2).upper; break;
+        case 'bbl': s = ind.bollinger(close, o.n, 2).lower; break;
+        case 'macd': case 'macdsig': case 'macdhist': {
+          const m = cache._macd || (cache._macd = ind.macd(close, 12, 26, 9));
+          s = o.k === 'macd' ? m.macd : o.k === 'macdsig' ? m.signal : m.hist;
+          break;
+        }
+        case 'hh': case 'll': {
+          // Đỉnh / đáy của n phiên TRƯỚC phiên i (không gồm phiên i) để "giá vượt đỉnh" có nghĩa.
+          const src = col(o.k === 'hh' ? 'high' : 'low');
+          s = new Array(n).fill(null);
+          for (let i = o.n; i < n; i++) {
+            let x = src[i - o.n];
+            for (let j = i - o.n + 1; j < i; j++) x = o.k === 'hh' ? Math.max(x, src[j]) : Math.min(x, src[j]);
+            s[i] = x;
+          }
+          break;
+        }
+        case 'const': s = new Array(n).fill(o.v); break;
+        default: throw new QuantError('Toán hạng không hợp lệ.');
+      }
+      cache[key] = s;
+    }
+    if (o.m) return s.map(function (v) { return v == null ? null : v * o.m; });
+    return s;
+  }
+
+  function evalSide(side, bars, cache) {
+    const n = bars.length;
+    const parts = side.conds.map(function (c) {
+      const a = operandSeries(c.a, bars, cache), b = operandSeries(c.b, bars, cache);
+      const out = new Array(n).fill(false);
+      for (let i = 0; i < n; i++) {
+        const a1 = a[i], b1 = b[i];
+        if (a1 == null || b1 == null || isNaN(a1) || isNaN(b1)) continue;
+        if (c.op === 'gt') out[i] = a1 > b1;
+        else if (c.op === 'lt') out[i] = a1 < b1;
+        else if (i > 0) {
+          const a0 = a[i - 1], b0 = b[i - 1];
+          if (a0 == null || b0 == null) continue;
+          out[i] = c.op === 'xup' ? a0 <= b0 && a1 > b1 : a0 >= b0 && a1 < b1;
+        }
+      }
+      return out;
+    });
+    const res = new Array(n).fill(false);
+    for (let i = 0; i < n; i++) {
+      res[i] = side.join === 'or' ? parts.some(function (p) { return p[i]; }) : parts.every(function (p) { return p[i]; });
+    }
+    return res;
+  }
+
+  // Tín hiệu { entry, exit } của bộ quy tắc trên nến.
+  function ruleSignals(rules, bars) {
+    const cache = {};
+    return { entry: evalSide(rules.entry, bars, cache), exit: evalSide(rules.exit, bars, cache) };
+  }
+
+  // ---------- Mẫu chiến lược ----------
+  // Mỗi mẫu = một chiến lược có sẵn trong VST.backtest (đẩy được sang Danh mục giả lập) + bộ quy tắc tương đương
+  // để mở trong bộ ghép quy tắc và sửa tiếp.
+  const P = function (k, n) { return n == null ? { k: k } : { k: k, n: n }; };
+  const C = function (v) { return { k: 'const', v: v }; };
+  const TEMPLATES = [
+    {
+      id: 'ma', name: 'Giao cắt MA', strategy: 'maCross', params: { fast: 20, slow: 50, type: 'sma' },
+      desc: 'Mua khi SMA 20 cắt lên SMA 50, bán khi cắt xuống.',
+      rules: { entry: { join: 'and', conds: [{ a: P('sma', 20), op: 'xup', b: P('sma', 50) }] },
+        exit: { join: 'and', conds: [{ a: P('sma', 20), op: 'xdn', b: P('sma', 50) }] } },
+    },
+    {
+      id: 'breakout', name: 'Bứt phá nền giá', strategy: 'breakout', params: { lookback: 20, volMult: 1.5, volPeriod: 20, exitLookback: 10 },
+      desc: 'Mua khi giá đóng cửa vượt đỉnh 20 phiên trước kèm khối lượng lớn hơn 1,5 lần trung bình, bán khi thủng đáy 10 phiên.',
+      rules: { entry: { join: 'and', conds: [{ a: P('close'), op: 'gt', b: P('hh', 20) },
+        { a: P('volume'), op: 'gt', b: { k: 'volsma', n: 20, m: 1.5 } }] },
+      exit: { join: 'and', conds: [{ a: P('close'), op: 'lt', b: P('ll', 10) }] } },
+    },
+    {
+      id: 'rsi', name: 'RSI quá bán', strategy: 'rsi', params: { period: 14, buyBelow: 30, sellAbove: 70 },
+      desc: 'Mua khi RSI 14 dưới 30 (quá bán), bán khi RSI trên 70.',
+      rules: { entry: { join: 'and', conds: [{ a: P('rsi', 14), op: 'lt', b: C(30) }] },
+        exit: { join: 'and', conds: [{ a: P('rsi', 14), op: 'gt', b: C(70) }] } },
+    },
+    {
+      id: 'momentum', name: 'Động lượng', strategy: 'roc', params: { period: 60, threshold: 10 },
+      desc: 'Mua khi giá tăng hơn 10% so với 60 phiên trước (ROC 60 cắt lên 10), bán khi ROC xuống dưới 0.',
+      rules: { entry: { join: 'and', conds: [{ a: P('roc', 60), op: 'xup', b: C(10) }] },
+        exit: { join: 'and', conds: [{ a: P('roc', 60), op: 'xdn', b: C(0) }] } },
+    },
+  ];
+
+  // Chiến lược đã chuẩn hóa → hàm tín hiệu (bars, ctx) → { entry, exit } và số phiên khởi động.
+  // def: { mode: 'preset', strategy, params } | { mode: 'rules', rules }.
+  function signalFn(def) {
+    if (def.mode === 'rules') {
+      const rules = cleanRules(def.rules);
+      return { fn: function (bars) { return ruleSignals(rules, bars); }, lookback: rulesLookback(rules) };
+    }
+    const st = bt.STRATEGIES[def.strategy];
+    if (!st) throw new QuantError('Chiến lược không hợp lệ.');
+    if (st.derivativeOnly || st.intraday) throw new QuantError('Chiến lược "' + st.no + '. ' + st.name + '" chỉ dùng cho phái sinh, không chạy được trên rổ cổ phiếu.');
+    const params = Object.assign(bt.defaultParams(def.strategy), def.params || {});
+    const bad = st.validate && st.validate(params);
+    if (bad) throw new QuantError(bad);
+    return {
+      fn: function (bars, ctx) { return st.signals(bars, params, { index: ctx && ctx.index }); },
+      lookback: st.lookback(params),
+      needsIndex: !!st.needsIndex,
+    };
+  }
+
+  // ---------- Tiện ích ----------
+
+  function vnYear(t) { return new Date((t + VN_OFFSET) * 1000).getUTCFullYear(); }
+  function vnMonth(t) { const d = new Date((t + VN_OFFSET) * 1000); return d.getUTCFullYear() * 12 + d.getUTCMonth(); }
+
+  // Lịch giao dịch: hợp các ngày có nến trong [start, end], tăng dần.
+  function calendar(barsBySym, symbols, start, end) {
+    const set = new Set();
+    symbols.forEach(function (s) {
+      (barsBySym[s] || []).forEach(function (b) { if (b.time >= start && (end == null || b.time <= end)) set.add(b.time); });
+    });
+    return Array.from(set).sort(function (a, b) { return a - b; });
+  }
+
+  function indexMap(bars) {
+    const m = new Map();
+    bars.forEach(function (b, i) { m.set(b.time, i); });
+    return m;
+  }
+
+  // Giá trị giao dịch trung bình (đồng) của n phiên kết thúc ở phiên i.
+  function avgValue(bars, i, n) {
+    if (i < 0) return 0;
+    let s = 0, c = 0;
+    for (let j = Math.max(0, i - n + 1); j <= i; j++) { s += bars[j].close * bt.PRICE_UNIT * bars[j].volume; c++; }
+    return c ? s / c : 0;
+  }
+
+  function drawdownSeries(equity) {
+    let peak = -Infinity;
+    return equity.map(function (e) {
+      if (e.value > peak) peak = e.value;
+      return { time: e.time, value: peak > 0 ? -(peak - e.value) / peak : 0 };
+    });
+  }
+
+  // Lợi nhuận từng năm (giờ VN) của một đường vốn: [{ year, ret }]. Năm đầu tính từ giá trị đầu tiên.
+  function yearlyReturns(equity) {
+    const out = [];
+    if (!equity || equity.length < 2) return out;
+    let base = equity[0].value, year = vnYear(equity[0].time), last = base;
+    equity.forEach(function (e) {
+      const y = vnYear(e.time);
+      if (y !== year) {
+        out.push({ year: year, ret: base > 0 ? last / base - 1 : null });
+        base = last;
+        year = y;
+      }
+      last = e.value;
+    });
+    out.push({ year: year, ret: base > 0 ? last / base - 1 : null });
+    return out;
+  }
+
+  // ---------- Backtest cả danh mục theo tín hiệu ----------
+  // data: { symbols, bars: { mã: nến (gồm lịch sử trước start) }, index?: nến VN-Index }
+  // opts: { def (chiến lược), capital, costs, start, end?, maxPositions, positionPct (0..1 vốn hiện tại mỗi vị thế),
+  //   stopLoss, takeProfit (tỷ lệ), minValue (GTGD TB 20 phiên tối thiểu, đồng), rankBy: 'momentum' | 'liquidity' }
+  // Quy tắc như backtest một mã: tín hiệu theo giá đóng cửa phiên i, khớp ở giá mở cửa phiên kế tiếp của chính mã đó,
+  // lô 100, phí, thuế, T+2; cắt lỗ/chốt lời theo giá đóng cửa. Vốn dùng chung: mỗi lệnh mua tối đa positionPct × giá trị
+  // danh mục phiên trước, tối đa maxPositions mã cùng lúc; nhiều mã có tín hiệu cùng ngày thì ưu tiên theo rankBy.
+  function portfolio(data, opts) {
+    const costs = Object.assign({}, bt.DEFAULT_COSTS, opts.costs || {});
+    const capital = +opts.capital;
+    if (!(capital > 0)) throw new QuantError('Vốn ban đầu phải lớn hơn 0.');
+    const maxPos = Math.max(1, Math.floor(opts.maxPositions || 1));
+    const pct = Math.min(1, Math.max(0.01, opts.positionPct || 1 / maxPos));
+    const sl = opts.stopLoss > 0 ? opts.stopLoss : 0;
+    const tp = opts.takeProfit > 0 ? opts.takeProfit : 0;
+    const minValue = opts.minValue > 0 ? opts.minValue : 0;
+    const sf = opts.signals ? null : signalFn(opts.def);
+
+    const syms = data.symbols.filter(function (s) { return Array.isArray(data.bars[s]) && data.bars[s].length > 1; });
+    if (!syms.length) throw new QuantError('Không có mã nào đủ dữ liệu để chạy.');
+    const info = {};
+    syms.forEach(function (s) {
+      const bars = data.bars[s];
+      const sig = opts.signals ? opts.signals[s] : sf.fn(bars, { index: data.index });
+      info[s] = { bars: bars, map: indexMap(bars), sig: sig, roc: ind.roc(bars.map(function (b) { return b.close; }), 20) };
+    });
+    const days = calendar(data.bars, syms, opts.start, opts.end);
+    if (days.length < 2) throw new QuantError('Khoảng thời gian đã chọn không có đủ phiên giao dịch.');
+
+    let cash = capital;
+    const pos = {};            // mã → { index, price, shares, cost, fee, deposit, side: 1, exitReason }
+    let pendBuy = [];          // [mã] theo thứ tự ưu tiên
+    let pendSell = {};         // mã → lý do
+    const last = {};           // mã → giá đóng cửa gần nhất
+    const trades = [];
+    const equity = [];
+    let prevEquity = capital;
+
+    const priority = function (s, i) {
+      const x = info[s];
+      if (opts.rankBy === 'liquidity') return avgValue(x.bars, i, 20);
+      const r = x.roc[i];
+      return r == null ? -Infinity : r;
+    };
+
+    for (let d = 0; d < days.length; d++) {
+      const t = days[d];
+
+      // 1) Khớp lệnh ở giá mở cửa: bán trước, rồi mua.
+      Object.keys(pendSell).forEach(function (s) {
+        const x = info[s], i = x.map.get(t), p = pos[s];
+        if (i == null || !p) return; // mã không giao dịch hôm nay: chờ phiên sau
+        const bar = x.bars[i];
+        const sp = bt.sellProceeds(bar.open, p.shares, costs, p);
+        cash += sp.net;
+        trades.push({
+          symbol: s, entryIndex: p.index, entryTime: x.bars[p.index].time, entryPrice: p.price,
+          exitIndex: i, exitTime: bar.time, exitPrice: bar.open, shares: p.shares,
+          cost: p.cost, proceeds: sp.net, pnl: sp.net - p.cost, pnlPct: (sp.net - p.cost) / p.cost,
+          sessions: i - p.index, reason: pendSell[s], open: false,
+        });
+        delete pos[s];
+        delete pendSell[s];
+      });
+      const budget = prevEquity * pct;
+      pendBuy.forEach(function (s) {
+        if (pos[s] || Object.keys(pos).length >= maxPos) return;
+        const x = info[s], i = x.map.get(t);
+        if (i == null) return; // không giao dịch phiên này → bỏ tín hiệu
+        const bar = x.bars[i];
+        const shares = bt.maxShares(Math.min(cash, budget), bar.open, costs);
+        if (shares <= 0) return;
+        const bc = bt.buyCost(bar.open, shares, costs);
+        cash -= bc.total;
+        pos[s] = { index: i, price: bar.open, shares: shares, cost: bc.total, fee: bc.fee, deposit: bc.deposit, side: 1, exitReason: null };
+      });
+      pendBuy = [];
+
+      // 2) Định giá cuối phiên.
+      let value = cash;
+      syms.forEach(function (s) {
+        const i = info[s].map.get(t);
+        if (i != null) last[s] = info[s].bars[i].close;
+      });
+      Object.keys(pos).forEach(function (s) { value += bt.markValue(pos[s], last[s], costs); });
+      equity.push({ time: t, value: value });
+      prevEquity = value;
+
+      // 3) Tín hiệu theo giá đóng cửa (chỉ mã có nến hôm nay).
+      const cands = [];
+      syms.forEach(function (s) {
+        const x = info[s], i = x.map.get(t);
+        if (i == null) return;
+        const bar = x.bars[i], p = pos[s];
+        if (p) {
+          if (!p.exitReason) {
+            if (sl && bar.close <= p.price * (1 - sl)) p.exitReason = 'stop';
+            else if (tp && bar.close >= p.price * (1 + tp)) p.exitReason = 'take';
+            else if (x.sig.exit[i]) p.exitReason = 'signal';
+          }
+          if (p.exitReason && bt.canSell(p.index, i + 1, costs.settleDays)) pendSell[s] = p.exitReason;
+        } else if (x.sig.entry[i] && !x.sig.exit[i]) {
+          if (minValue && avgValue(x.bars, i, 20) < minValue) return;
+          cands.push({ s: s, p: priority(s, i) });
+        }
+      });
+      cands.sort(function (a, b) { return b.p - a.p || (a.s < b.s ? -1 : 1); });
+      pendBuy = cands.map(function (c) { return c.s; });
+    }
+
+    // Vị thế còn mở: tạm tính theo giá đóng cửa cuối (chưa trừ phí, thuế bán).
+    const lastT = days[days.length - 1];
+    Object.keys(pos).forEach(function (s) {
+      const p = pos[s], x = info[s];
+      const li = x.bars.length - 1;
+      let ei = li;
+      while (ei > 0 && x.bars[ei].time > lastT) ei--;
+      const v = Math.round(bt.markValue(p, x.bars[ei].close, costs));
+      trades.push({
+        symbol: s, entryIndex: p.index, entryTime: x.bars[p.index].time, entryPrice: p.price,
+        exitIndex: ei, exitTime: x.bars[ei].time, exitPrice: x.bars[ei].close, shares: p.shares,
+        cost: p.cost, proceeds: v, pnl: v - p.cost, pnlPct: (v - p.cost) / p.cost, sessions: ei - p.index,
+        reason: 'open', open: true,
+      });
+    });
+    trades.sort(function (a, b) { return a.entryTime - b.entryTime || (a.symbol < b.symbol ? -1 : 1); });
+
+    return {
+      equity: equity, trades: trades, cash: cash, capital: capital,
+      pending: { buy: pendBuy.slice(), sell: Object.keys(pendSell) },
+      symbols: syms, lookback: sf ? sf.lookback : 0,
+    };
+  }
+
+  // Chỉ số tổng hợp của một kết quả: metrics của VST.backtest + số mã đã giao dịch, thời gian giữ TB.
+  function summary(res) {
+    const m = bt.metrics(res.equity, res.trades);
+    const closed = res.trades.filter(function (t) { return !t.open; });
+    m.symbolsTraded = new Set(res.trades.map(function (t) { return t.symbol; })).size;
+    m.avgSessions = closed.length ? closed.reduce(function (a, t) { return a + t.sessions; }, 0) / closed.length : null;
+    m.openPositions = res.trades.length - closed.length;
+    return m;
+  }
+
+  // ---------- Kiểm chứng (giai đoạn chạy thử / kiểm chứng) ----------
+  // runFn(from, to) → kết quả có equity, trades. ratio: phần chạy thử (0,5–0,9); folds: số đoạn liên tiếp (2–8).
+  // Mỗi đoạn chạy lại từ đầu với cùng số vốn và cùng thiết lập (không tối ưu lại tham số), để xem chiến lược có giữ được
+  // kết quả trên dữ liệu nó chưa "thấy" hay không.
+  function walkForward(runFn, start, end, opts) {
+    opts = opts || {};
+    const ratio = Math.min(0.9, Math.max(0.5, opts.ratio || 0.7));
+    const folds = Math.min(8, Math.max(2, Math.floor(opts.folds || 4)));
+    if (!(end - start > 60 * DAY)) throw new QuantError('Khoảng thời gian quá ngắn để chia giai đoạn kiểm chứng.');
+    const split = Math.floor(start + (end - start) * ratio);
+    const seg = function (a, b, label) {
+      try {
+        const r = runFn(a, b);
+        return { from: r.equity.length ? r.equity[0].time : a, to: r.equity.length ? r.equity[r.equity.length - 1].time : b,
+          label: label, metrics: summary(r), error: '' };
+      } catch (e) {
+        return { from: a, to: b, label: label, metrics: null, error: e && e.message ? e.message : 'Lỗi khi chạy.' };
+      }
+    };
+    const inSample = seg(start, split - 1, 'Chạy thử');
+    const outSample = seg(split, end, 'Kiểm chứng');
+    const parts = [];
+    const step = (end - start) / folds;
+    for (let k = 0; k < folds; k++) {
+      parts.push(seg(Math.floor(start + k * step), Math.floor(start + (k + 1) * step) - (k < folds - 1 ? 1 : 0), 'Đoạn ' + (k + 1)));
+    }
+    return { ratio: ratio, split: split, inSample: inSample, outSample: outSample, folds: parts, verdict: verdict(inSample, outSample, parts) };
+  }
+
+  // Nhận định ngắn: 'ok' (giữ được), 'weak' (suy giảm rõ), 'few' (quá ít giao dịch để kết luận), 'error'.
+  function verdict(is, oos, parts) {
+    if (!is.metrics || !oos.metrics) return { level: 'error', text: 'Không chạy được một trong hai giai đoạn.' };
+    const mi = is.metrics, mo = oos.metrics;
+    const positive = parts.filter(function (p) { return p.metrics && p.metrics.totalReturn > 0; }).length;
+    const foldText = ' ' + positive + '/' + parts.length + ' đoạn có lãi.';
+    if ((mo.trades + mo.openPositions) < 3) {
+      return { level: 'few', text: 'Giai đoạn kiểm chứng có dưới 3 giao dịch nên chưa đủ để kết luận.' + foldText };
+    }
+    const sharpeI = mi.sharpe || 0, sharpeO = mo.sharpe || 0;
+    const ok = (mo.cagr || 0) > 0 && (sharpeI <= 0 || sharpeO >= 0.5 * sharpeI) && positive >= Math.ceil(parts.length / 2);
+    if (ok) return { level: 'ok', text: 'Kết quả ở giai đoạn kiểm chứng vẫn giữ được so với giai đoạn chạy thử.' + foldText };
+    return { level: 'weak', text: 'Kết quả suy giảm rõ ở giai đoạn kiểm chứng hoặc không đều giữa các đoạn: có thể chiến lược chỉ đẹp trên quá khứ.' + foldText };
+  }
+
+  // ---------- Xoay vòng theo nhân tố ----------
+  // Nhân tố tính được từ lịch sử giá (đúng thời điểm, không nhìn trước): momentum, lowvol, liquidity.
+  // Nhân tố từ báo cáo tài chính (value, quality) chỉ có số liệu hiện tại, không có lịch sử → không dùng trong backtest,
+  // chỉ dùng để xếp hạng danh mục hôm nay (currentScores).
+  const FACTORS = {
+    momentum: { label: 'Động lượng', desc: 'Lợi nhuận 12 tháng, bỏ tháng gần nhất', history: true },
+    lowvol: { label: 'Biến động thấp', desc: 'Độ lệch chuẩn lợi nhuận ngày 60 phiên, thấp hơn là tốt hơn', history: true },
+    liquidity: { label: 'Thanh khoản', desc: 'Giá trị giao dịch trung bình 20 phiên', history: true },
+    value: { label: 'Giá trị', desc: 'Tỷ suất cổ tức (chỉ có số liệu hiện tại)', history: false },
+    quality: { label: 'Chất lượng', desc: 'ROE, ROA, biên lợi nhuận gộp, nợ/vốn chủ thấp (chỉ có số liệu hiện tại)', history: false },
+  };
+
+  // Giá trị thô của nhân tố giá ở phiên i (null = chưa đủ dữ liệu).
+  function priceFactors(bars, i) {
+    const out = { momentum: null, lowvol: null, liquidity: null };
+    if (i < 0) return out;
+    if (i >= 252 && bars[i - 252].close > 0) out.momentum = bars[i - 21].close / bars[i - 252].close - 1;
+    else if (i >= 147 && bars[i - 147].close > 0) out.momentum = bars[i - 21].close / bars[i - 147].close - 1; // lịch sử ngắn: 6 tháng
+    if (i >= 60) {
+      const r = [];
+      for (let j = i - 59; j <= i; j++) if (bars[j - 1].close > 0) r.push(bars[j].close / bars[j - 1].close - 1);
+      const mean = r.reduce(function (a, b) { return a + b; }, 0) / r.length;
+      const sd = Math.sqrt(r.reduce(function (a, b) { return a + (b - mean) * (b - mean); }, 0) / Math.max(1, r.length - 1));
+      out.lowvol = -sd;
+    }
+    const v = avgValue(bars, i, 20);
+    out.liquidity = v > 0 ? Math.log(v) : null;
+    return out;
+  }
+
+  // Z-score theo mặt cắt, cắt ở ±3. values: { mã: số | null }.
+  function zscores(values) {
+    const keys = Object.keys(values).filter(function (k) { return values[k] != null && isFinite(values[k]); });
+    const out = {};
+    if (keys.length < 2) { keys.forEach(function (k) { out[k] = 0; }); return out; }
+    const xs = keys.map(function (k) { return values[k]; });
+    const mean = xs.reduce(function (a, b) { return a + b; }, 0) / xs.length;
+    const sd = Math.sqrt(xs.reduce(function (a, b) { return a + (b - mean) * (b - mean); }, 0) / (xs.length - 1));
+    keys.forEach(function (k) { out[k] = sd > 0 ? Math.max(-3, Math.min(3, (values[k] - mean) / sd)) : 0; });
+    return out;
+  }
+
+  // Điểm tổng hợp: Σ w·z / Σ w trên các nhân tố mã có số liệu. raw: { factor: { mã: giá trị } }.
+  function combine(raw, weights, symbols) {
+    const z = {};
+    Object.keys(raw).forEach(function (f) { z[f] = zscores(raw[f]); });
+    const out = [];
+    symbols.forEach(function (s) {
+      let sum = 0, w = 0;
+      Object.keys(raw).forEach(function (f) {
+        const wf = weights[f] || 0;
+        if (wf > 0 && z[f][s] != null) { sum += wf * z[f][s]; w += wf; }
+      });
+      if (w > 0) out.push({ symbol: s, score: sum / w });
+    });
+    out.sort(function (a, b) { return b.score - a.score || (a.symbol < b.symbol ? -1 : 1); });
+    return out;
+  }
+
+  // Chuẩn hóa trọng số (0–100), trả về { weights, historyWeights, ignored: [nhân tố không có lịch sử] }.
+  function cleanWeights(w) {
+    const out = {}, hist = {}, ignored = [];
+    Object.keys(FACTORS).forEach(function (f) {
+      const v = Math.max(0, Math.min(100, Number(w && w[f]) || 0));
+      out[f] = v;
+      if (FACTORS[f].history) hist[f] = v;
+      else if (v > 0) ignored.push(f);
+    });
+    return { weights: out, historyWeights: hist, ignored: ignored };
+  }
+
+  // Điểm số tài chính hiện tại từ ratios.json (VST.FundamentalSource.getAllRatios): { value: { mã }, quality: { mã } }.
+  function snapshotFactors(ratios, symbols) {
+    const value = {}, quality = {};
+    const qParts = { roe: {}, roa: {}, grossMargin: {}, debt: {} };
+    symbols.forEach(function (s) {
+      const r = ratios && ratios[s];
+      if (!r) return;
+      if (r.dividendYield != null && isFinite(r.dividendYield)) value[s] = r.dividendYield;
+      if (r.roe != null) qParts.roe[s] = r.roe;
+      if (r.roa != null) qParts.roa[s] = r.roa;
+      if (r.grossMargin != null) qParts.grossMargin[s] = r.grossMargin;
+      if (r.debtToEquity != null) qParts.debt[s] = -r.debtToEquity;
+    });
+    const zs = Object.keys(qParts).map(function (k) { return zscores(qParts[k]); });
+    symbols.forEach(function (s) {
+      const xs = zs.map(function (z) { return z[s]; }).filter(function (v) { return v != null; });
+      if (xs.length) quality[s] = xs.reduce(function (a, b) { return a + b; }, 0) / xs.length;
+    });
+    return { value: value, quality: quality };
+  }
+
+  // Lọc mã đủ điều kiện ở phiên t: có nến ở phiên t, đủ 60 phiên lịch sử, GTGD TB 20 phiên ≥ minValue.
+  function eligibleAt(info, symbols, t, minValue) {
+    const out = [];
+    symbols.forEach(function (s) {
+      const x = info[s], i = x.map.get(t);
+      if (i == null || i < 60) return;
+      if (minValue && avgValue(x.bars, i, 20) < minValue) return;
+      out.push({ s: s, i: i });
+    });
+    return out;
+  }
+
+  // Backtest xoay vòng: đầu mỗi tháng chọn top N theo điểm nhân tố tính bằng giá đóng cửa phiên cuối tháng trước,
+  // khớp ở giá mở cửa phiên đầu tháng. Bán mã rời top (khi đã qua T+2), giữ nguyên mã còn trong top, mã mới chia đều
+  // phần tiền còn lại, tối đa (giá trị danh mục / N) mỗi mã. Lô 100, phí, thuế như backtest.
+  // opts: { capital, costs, start, end?, topN, weights, minValue }
+  function rotation(data, opts) {
+    const costs = Object.assign({}, bt.DEFAULT_COSTS, opts.costs || {});
+    const capital = +opts.capital;
+    if (!(capital > 0)) throw new QuantError('Vốn ban đầu phải lớn hơn 0.');
+    const topN = Math.max(1, Math.min(30, Math.floor(opts.topN || 10)));
+    const cw = cleanWeights(opts.weights);
+    if (!Object.keys(cw.historyWeights).some(function (f) { return cw.historyWeights[f] > 0; })) {
+      throw new QuantError('Cần đặt trọng số lớn hơn 0 cho ít nhất một nhân tố có lịch sử (động lượng, biến động thấp, thanh khoản).');
+    }
+    const syms = data.symbols.filter(function (s) { return Array.isArray(data.bars[s]) && data.bars[s].length > 61; });
+    if (syms.length < 2) throw new QuantError('Cần ít nhất 2 mã đủ dữ liệu để xoay vòng.');
+    const info = {};
+    syms.forEach(function (s) { info[s] = { bars: data.bars[s], map: indexMap(data.bars[s]) }; });
+    const days = calendar(data.bars, syms, opts.start, opts.end);
+    if (days.length < 25) throw new QuantError('Khoảng thời gian đã chọn quá ngắn để xoay vòng hằng tháng.');
+
+    let cash = capital;
+    const pos = {};
+    const last = {};
+    const trades = [];
+    const equity = [];
+    const rebalances = [];
+    let target = null; // danh sách top N chờ khớp ở phiên này
+    let prevValue = capital;
+
+    for (let d = 0; d < days.length; d++) {
+      const t = days[d];
+
+      // 1) Tái cơ cấu ở giá mở cửa.
+      if (target) {
+        Object.keys(pos).forEach(function (s) {
+          if (target.indexOf(s) >= 0) return;
+          const x = info[s], i = x.map.get(t), p = pos[s];
+          if (i == null || !bt.canSell(p.index, i, costs.settleDays)) return; // chưa bán được: giữ đến kỳ sau
+          const bar = x.bars[i];
+          const sp = bt.sellProceeds(bar.open, p.shares, costs, p);
+          cash += sp.net;
+          trades.push({ symbol: s, entryIndex: p.index, entryTime: x.bars[p.index].time, entryPrice: p.price, exitIndex: i,
+            exitTime: bar.time, exitPrice: bar.open, shares: p.shares, cost: p.cost, proceeds: sp.net,
+            pnl: sp.net - p.cost, pnlPct: (sp.net - p.cost) / p.cost, sessions: i - p.index, reason: 'rebalance', open: false });
+          delete pos[s];
+        });
+        const fresh = target.filter(function (s) { return !pos[s] && info[s].map.get(t) != null; });
+        const cap = prevValue / topN;
+        fresh.forEach(function (s, k) {
+          const x = info[s], i = x.map.get(t), bar = x.bars[i];
+          const alloc = Math.min(cap, cash / (fresh.length - k));
+          const shares = bt.maxShares(alloc, bar.open, costs);
+          if (shares <= 0) return;
+          const bc = bt.buyCost(bar.open, shares, costs);
+          cash -= bc.total;
+          pos[s] = { index: i, price: bar.open, shares: shares, cost: bc.total, deposit: bc.deposit, side: 1 };
+        });
+        rebalances[rebalances.length - 1].held = Object.keys(pos).sort();
+        target = null;
+      }
+
+      // 2) Định giá cuối phiên.
+      let value = cash;
+      syms.forEach(function (s) { const i = info[s].map.get(t); if (i != null) last[s] = info[s].bars[i].close; });
+      Object.keys(pos).forEach(function (s) { value += bt.markValue(pos[s], last[s], costs); });
+      equity.push({ time: t, value: value });
+      prevValue = value;
+
+      // 3) Phiên cuối tháng (phiên sau sang tháng mới) hoặc phiên đầu tiên: chấm điểm để khớp ở phiên kế tiếp.
+      const next = days[d + 1];
+      if (next != null && (d === 0 || vnMonth(next) !== vnMonth(t))) {
+        const el = eligibleAt(info, syms, t, opts.minValue);
+        const raw = { momentum: {}, lowvol: {}, liquidity: {} };
+        el.forEach(function (e) {
+          const f = priceFactors(info[e.s].bars, e.i);
+          raw.momentum[e.s] = f.momentum; raw.lowvol[e.s] = f.lowvol; raw.liquidity[e.s] = f.liquidity;
+        });
+        const ranked = combine(raw, cw.historyWeights, el.map(function (e) { return e.s; }));
+        target = ranked.slice(0, topN).map(function (r) { return r.symbol; });
+        rebalances.push({ time: next, picks: target.slice(), eligible: el.length, held: null });
+      }
+    }
+
+    const lastT = days[days.length - 1];
+    Object.keys(pos).forEach(function (s) {
+      const p = pos[s], x = info[s];
+      let ei = x.bars.length - 1;
+      while (ei > 0 && x.bars[ei].time > lastT) ei--;
+      const v = Math.round(bt.markValue(p, x.bars[ei].close, costs));
+      trades.push({ symbol: s, entryIndex: p.index, entryTime: x.bars[p.index].time, entryPrice: p.price, exitIndex: ei,
+        exitTime: x.bars[ei].time, exitPrice: x.bars[ei].close, shares: p.shares, cost: p.cost, proceeds: v,
+        pnl: v - p.cost, pnlPct: (v - p.cost) / p.cost, sessions: ei - p.index, reason: 'open', open: true });
+    });
+    trades.sort(function (a, b) { return a.entryTime - b.entryTime || (a.symbol < b.symbol ? -1 : 1); });
+    return { equity: equity, trades: trades, rebalances: rebalances, ignored: cw.ignored, symbols: syms, capital: capital, cash: cash };
+  }
+
+  // Xếp hạng hôm nay (phiên cuối có dữ liệu): nhân tố giá + nhân tố tài chính hiện tại (snapshot).
+  // Trả về [{ symbol, score, factors: { tên: giá trị thô } }].
+  function currentScores(data, opts) {
+    const cw = cleanWeights(opts.weights);
+    const syms = data.symbols.filter(function (s) { return Array.isArray(data.bars[s]) && data.bars[s].length > 61; });
+    const info = {};
+    syms.forEach(function (s) { info[s] = { bars: data.bars[s], map: indexMap(data.bars[s]) }; });
+    let lastT = 0;
+    syms.forEach(function (s) { lastT = Math.max(lastT, info[s].bars[info[s].bars.length - 1].time); });
+    // Mã có nến trong 5 ngày gần nhất được coi là đang giao dịch.
+    const el = [];
+    syms.forEach(function (s) {
+      const b = info[s].bars, i = b.length - 1;
+      if (lastT - b[i].time > 5 * DAY || i < 60) return;
+      if (opts.minValue && avgValue(b, i, 20) < opts.minValue) return;
+      el.push({ s: s, i: i });
+    });
+    const raw = { momentum: {}, lowvol: {}, liquidity: {}, value: {}, quality: {} };
+    const facts = {};
+    el.forEach(function (e) {
+      const f = priceFactors(info[e.s].bars, e.i);
+      raw.momentum[e.s] = f.momentum; raw.lowvol[e.s] = f.lowvol; raw.liquidity[e.s] = f.liquidity;
+      facts[e.s] = { momentum: f.momentum, volatility: f.lowvol == null ? null : -f.lowvol, value20: avgValue(info[e.s].bars, e.i, 20) };
+    });
+    const snap = opts.snapshot || { value: {}, quality: {} };
+    el.forEach(function (e) {
+      if (snap.value[e.s] != null) raw.value[e.s] = snap.value[e.s];
+      if (snap.quality[e.s] != null) raw.quality[e.s] = snap.quality[e.s];
+      facts[e.s].value = snap.value[e.s] != null ? snap.value[e.s] : null;
+      facts[e.s].quality = snap.quality[e.s] != null ? snap.quality[e.s] : null;
+    });
+    return combine(raw, cw.weights, el.map(function (e) { return e.s; })).map(function (r) {
+      return { symbol: r.symbol, score: r.score, factors: facts[r.symbol] };
+    });
+  }
+
+  // ---------- Tín hiệu hôm nay ----------
+  // Mã có tín hiệu mua / bán ở phiên cuối (trong `maxAgeDays` ngày gần nhất). Trả về { buy: [mã], sell: [mã], time }.
+  function todaySignals(def, data, maxAgeDays) {
+    const sf = signalFn(def);
+    let lastT = 0;
+    data.symbols.forEach(function (s) { const b = data.bars[s]; if (b && b.length) lastT = Math.max(lastT, b[b.length - 1].time); });
+    const buy = [], sell = [];
+    data.symbols.forEach(function (s) {
+      const b = data.bars[s];
+      if (!b || b.length < 2 || lastT - b[b.length - 1].time > (maxAgeDays || 5) * DAY) return;
+      const sig = sf.fn(b, { index: data.index });
+      const i = b.length - 1;
+      if (sig.entry[i] && !sig.exit[i]) buy.push(s);
+      else if (sig.exit[i]) sell.push(s);
+    });
+    return { buy: buy, sell: sell, time: lastT };
+  }
+
+  // ---------- Chiến lược đã lưu ----------
+  const UNIVERSES = ['symbol', 'vn30', 'hose', 'hnx'];
+  const PERIODS = [1, 3, 5];
+
+  // Chuẩn hóa cấu hình lưu (Supabase cột config hoặc localStorage). Lỗi → QuantError.
+  function normalizeConfig(raw) {
+    raw = raw || {};
+    const out = { v: 1, mode: raw.mode === 'rules' ? 'rules' : 'preset' };
+    if (out.mode === 'rules') out.rules = cleanRules(raw.rules);
+    else {
+      const st = bt.STRATEGIES[raw.strategy];
+      if (!st) throw new QuantError('Chưa chọn chiến lược hợp lệ.');
+      const params = bt.defaultParams(raw.strategy);
+      st.params.forEach(function (d) {
+        const v = raw.params ? raw.params[d.key] : undefined;
+        if (v == null || v === '') return;
+        if (d.options) { if (d.options.some(function (o) { return o[0] === v; })) params[d.key] = v; return; }
+        const n = Number(v);
+        if (!isFinite(n) || n < d.min || n > d.max) throw new QuantError(d.label + ' phải trong khoảng ' + d.min + '–' + d.max + '.');
+        params[d.key] = n;
+      });
+      const bad = st.validate && st.validate(params);
+      if (bad) throw new QuantError(bad);
+      out.strategy = raw.strategy;
+      out.params = params;
+    }
+    out.universe = UNIVERSES.indexOf(raw.universe) >= 0 ? raw.universe : 'vn30';
+    if (out.universe === 'symbol') {
+      const s = String(raw.symbol || '').trim().toUpperCase();
+      if (!/^[A-Z0-9]{3,10}$/.test(s)) throw new QuantError('Nhập mã cổ phiếu hợp lệ, ví dụ HPG.');
+      out.symbol = s;
+    }
+    const capital = Math.round(Number(raw.capital));
+    if (!(capital >= 1e6 && capital <= 1e12)) throw new QuantError('Vốn ban đầu từ 1 triệu đến 1.000 tỷ đồng.');
+    out.capital = capital;
+    const maxPos = Math.round(Number(raw.maxPositions));
+    out.maxPositions = out.universe === 'symbol' ? 1 : (maxPos >= 1 && maxPos <= 30 ? maxPos : 10);
+    const pp = Number(raw.positionPct);
+    out.positionPct = out.universe === 'symbol' ? 100 : (pp >= 1 && pp <= 100 ? pp : 10);
+    const pct = function (v, label, max) {
+      if (v == null || v === '') return 0;
+      const n = Number(v);
+      if (!isFinite(n) || n < 0 || n > max) throw new QuantError(label + ' phải từ 0 đến ' + max + '%.');
+      return n;
+    };
+    out.stopLoss = pct(raw.stopLoss, 'Cắt lỗ', 99);
+    out.takeProfit = pct(raw.takeProfit, 'Chốt lời', 1000);
+    out.period = PERIODS.indexOf(Number(raw.period)) >= 0 ? Number(raw.period) : 3;
+    const mv = Number(raw.minValue);
+    out.minValue = mv >= 0 && mv <= 1000 ? mv : 5;
+    out.rankBy = raw.rankBy === 'liquidity' ? 'liquidity' : 'momentum';
+    return out;
+  }
+
+  function describe(cfg) {
+    if (cfg.mode === 'rules') return 'Mua: ' + describeSide(cfg.rules.entry) + '. Bán: ' + describeSide(cfg.rules.exit) + '.';
+    const st = bt.STRATEGIES[cfg.strategy];
+    return st.no + '. ' + st.name + ' (' + st.params.map(function (d) { return d.label + ' ' + cfg.params[d.key]; }).join(', ') + ')';
+  }
+
+  // Cấu hình danh mục giả lập (paper_portfolios.config, js/paper.js) từ chiến lược có sẵn. Chiến lược tự ghép → null.
+  function toPaperConfig(cfg, symbols, startDate, capital) {
+    if (cfg.mode !== 'preset') return null;
+    return {
+      strategy: cfg.strategy, params: Object.assign({}, cfg.params), symbols: symbols.slice(),
+      capital: capital, start: startDate, stopLoss: cfg.stopLoss || 0, takeProfit: cfg.takeProfit || 0, direction: 'long',
+    };
+  }
+
+  VST.quant = {
+    QuantError: QuantError,
+    OPERANDS: OPERANDS,
+    OPS: OPS,
+    MAX_CONDS: MAX_CONDS,
+    TEMPLATES: TEMPLATES,
+    FACTORS: FACTORS,
+    UNIVERSES: UNIVERSES,
+    cleanRules: cleanRules,
+    cleanOperand: cleanOperand,
+    ruleSignals: ruleSignals,
+    rulesLookback: rulesLookback,
+    describeSide: describeSide,
+    operandLabel: operandLabel,
+    signalFn: signalFn,
+    portfolio: portfolio,
+    summary: summary,
+    drawdownSeries: drawdownSeries,
+    yearlyReturns: yearlyReturns,
+    walkForward: walkForward,
+    priceFactors: priceFactors,
+    zscores: zscores,
+    combine: combine,
+    cleanWeights: cleanWeights,
+    snapshotFactors: snapshotFactors,
+    rotation: rotation,
+    currentScores: currentScores,
+    todaySignals: todaySignals,
+    normalizeConfig: normalizeConfig,
+    describe: describe,
+    toPaperConfig: toPaperConfig,
+    avgValue: avgValue,
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
