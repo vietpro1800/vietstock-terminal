@@ -150,6 +150,16 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   - `js/chart-drawings.js` — `VST.chartDraw`: overlay vẽ riêng (`vstRect`, `vstCircle`, `vstTriangle`, `vstArrow`, `vstText`, `vstCrossLine`,
     `vstInfoLine`, `vstMeasure`, `vstFib`, `vstFibExt`, `vstFibTime`, `vstPitchfork`, `vstRegression`, `vstLong`, `vstShort`) + hàm tính thuần `calc`
     (Fibonacci, thước đo, vị thế, hồi quy). Kiểm thử chỉ báo + công cụ vẽ + nến tháng: `node tests/chart-studies.test.js`.
+  - `js/chart-auto.js` — `VST.chartAuto`, nút **"Tự vẽ"** (`#auto-btn`, chỉ dashboard nạp file này; chart.js bỏ qua nếu không có):
+    quy tắc cố định bằng code, không dùng AI. Hàm thuần `analyze(bars, { only, rsi, macd })` tìm đỉnh / đáy (fractal, zigzag theo ATR) rồi trả
+    `trend` (đường hỗ trợ / kháng cự xu hướng + kênh), `fib`, `sr` (vùng chạm ≥ 2 lần), `patterns` (hai / ba đỉnh đáy, vai đầu vai, tam giác,
+    nêm, cờ, cờ đuôi nheo, cốc tay cầm + mục tiêu), `sd` (vùng cung / cầu), `gaps` (chưa lấp), `div` (phân kỳ RSI / MACD), `elliott` (1-5, a-b-c, gợi ý),
+    `vp` (POC, VAH / VAL, vùng KL lớn), `candles` (nhấn chìm, búa, sao băng, sao mai / hôm), `plan` (vượt X → Y, thủng Z → W, lệnh mua có
+    mục tiêu / cắt lỗ ≥ 1 ATR / tỷ lệ lời lỗ); `summary(r, key, fp)` là dòng tóm tắt trong hộp tích chọn; `ITEMS`/`KEYS` là danh sách mục.
+    Overlay `vstAutoLine`, `vstAutoZone`, `vstAutoMark`, `vstAutoPath`, `vstAutoPlan`, `vstAutoVp` (khóa, không bắt chuột).
+    ChartView: `getAutoDraw()`, `setAutoDraw(keys)` (lưu `vst.autodraw.v1`), `openAutoPanel(anchor)` (hộp `.ca-panel`); hình nằm ở nhóm
+    overlay `auto`, tách khỏi hình người dùng (`drawings`, không lưu), vẽ lại sau mỗi `setData` / `setStudies` (đổi mã, khung, nến mới);
+    phân kỳ vẽ thêm trên khung RSI / MACD nếu đang bật. Kiểm thử: `node tests/chart-auto.test.js`.
     `js/backtest-chart.js` — biểu đồ trang backtest (Lightweight Charts), nạp sau `chart.js`.
   - `js/board.js` — danh mục theo dõi ở cột phải dashboard (Mã, Giá, +/-, %).
   - `js/priceboard.js` — bảng giá kiểu SSI iBoard (`VST.PriceTable`: Trần/Sàn/TC, 3 bước giá mua/bán, khớp lệnh,

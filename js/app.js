@@ -73,7 +73,7 @@ VST.auth.guard().then(function (ctx) {
 
   let chart = null;
   if (window.klinecharts) {
-    chart = new VST.ChartView({ main: $('chart-main'), legend: $('legend'), tools: $('draw-tools') }, {
+    chart = new VST.ChartView({ main: $('chart-main'), legend: $('legend'), tools: $('draw-tools'), autoBtn: $('auto-btn') }, {
       valueMarks: true,
       onStudiesChange: function (list) { state.studies = list; savePrefs(); },
     });
@@ -229,6 +229,7 @@ VST.auth.guard().then(function (ctx) {
       chart.setScale(state.scale);
     }
     $('ind-btn').addEventListener('click', function () { if (chart) chart.openStudyPicker(); });
+    $('auto-btn').addEventListener('click', function () { if (chart) chart.openAutoPanel($('auto-btn')); });
     const typeSel = $('chart-type');
     typeSel.innerHTML = CHART_TYPES.map((t) => '<option value="' + t[0] + '">' + t[1] + '</option>').join('');
     typeSel.value = state.chartType;
