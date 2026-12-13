@@ -95,6 +95,7 @@ window.VST = window.VST || {};
       $('ov-s-analysis-link').href = 'dashboard.html?symbol=' + link + '&tab=analysis';
       $('ov-s-consult-more').href = 'dashboard.html?symbol=' + link + '&tab=analysis';
       this.renderAll();
+      if (this.o.snow) this.o.snow.setSymbol(symbol); // bông tuyết điểm cơ bản (js/snowflake-view.js)
       this.newsView.setSymbol(symbol, this.kind() === 'deriv' ? ['phái sinh', 'VN30F', 'hợp đồng tương lai'] : null, symbol);
       this.newsView.setVisible(true);
       this.loadBars(token);
@@ -127,6 +128,7 @@ window.VST = window.VST || {};
         this.o.onStatus('error', 'Lỗi tải ' + sym);
       }
       this.renderAll();
+      if (this.o.snow) this.o.snow.rerender();
     }
 
     async loadForeign(token) {
@@ -363,6 +365,7 @@ window.VST = window.VST || {};
         this.renderFlow();
         if (this.foreign && this.rt && this.rt.foreign) this.renderForeign();
         if (this.fund) this.renderFund();
+        if (this.o.snow) this.o.snow.rerender();
       });
     }
 

@@ -53,7 +53,7 @@ VST.auth.guard().then(function (ctx) {
   // Cho phép mở thẳng một mã: dashboard.html?symbol=HPG (ví dụ từ trang RRG, Bảng giá).
   const urlParams = new URLSearchParams(location.search);
   const urlSymbol = (urlParams.get('symbol') || '').trim().toUpperCase();
-  const SIDE_TABS = ['watch', 'analysis', 'chat', 'news'];
+  const SIDE_TABS = ['watch', 'analysis', 'fund', 'chat', 'news'];
   const state = {
     symbol: canonical(SYMBOL_RE.test(urlSymbol) ? urlSymbol : (prefs.symbol || cfg.defaultSymbol)),
     tfKey: cfg.timeframes[prefs.tfKey] ? prefs.tfKey : cfg.defaultTimeframe,
@@ -100,6 +100,12 @@ VST.auth.guard().then(function (ctx) {
   const analysis = new VST.StockAnalysis($('analysis'), source, {
     refreshMs: cfg.refreshMs,
     decimals: (s) => (globalAssets[s] ? globalAssets[s].decimals : 2),
+  });
+  // Bông tuyết điểm cơ bản (tab Cơ bản, js/snowflake-view.js): admin dùng bộ FiinPro đã lưu, tài khoản khác bản miễn phí.
+  const snow = new VST.SnowflakeView($('fund-snow'), {
+    lazy: true,
+    admin: !!(ctx.profile && ctx.profile.role === 'admin'),
+    priceOf: (s) => (state.lastClose && state.lastClose.symbol === s ? state.lastClose.c : null),
   });
   VST.auth.mountUserBar($('user-bar'), ctx.profile, 'dashboard');
 
@@ -288,11 +294,13 @@ VST.auth.guard().then(function (ctx) {
     });
     $('pane-watch').hidden = state.sideTab !== 'watch';
     $('pane-analysis').hidden = state.sideTab !== 'analysis';
+    $('pane-fund').hidden = state.sideTab !== 'fund';
     $('pane-chat').hidden = state.sideTab !== 'chat';
     $('pane-news').hidden = state.sideTab !== 'news';
     chat.setVisible(state.sideTab === 'chat');
     news.setVisible(state.sideTab === 'news');
     analysis.setVisible(state.sideTab === 'analysis');
+    snow.setVisible(state.sideTab === 'fund');
     $('analysis-btn').classList.toggle('active', state.sideTab === 'analysis');
   }
 
@@ -347,6 +355,7 @@ VST.auth.guard().then(function (ctx) {
     news.setSymbol(symbol, asset ? asset.news : deriv ? ['phái sinh', 'VN30F', 'hợp đồng tương lai'] : null,
       asset ? asset.label : symbol);
     analysis.setSymbol(symbol);
+    snow.setSymbol(symbol);
     savePrefs();
     renderRecent();
     if (state.lastRefresh === 0) refreshAll();
@@ -398,6 +407,10 @@ VST.auth.guard().then(function (ctx) {
       const bars = await source.getHistory(symbol, tf);
       if (token !== state.loadToken) return; // đã có yêu cầu mới hơn
       chart.setData(symbol, bars, tf, keepView);
+      if (bars.length) {
+        state.lastClose = { symbol: symbol, c: bars[bars.length - 1].c };
+        snow.rerender(); // bản FiinPro: P/E, P/B theo giá mới
+      }
       const r = RANGES.find((x) => x.key === state.range);
       if (!keepView && r && r.tf === state.tfKey) chart.setVisibleDays(rangeDays(r));
       // Nến ngày cho sổ lệnh hiện giá tham khảo khi chưa có dữ liệu realtime.
@@ -438,6 +451,7 @@ VST.auth.guard().then(function (ctx) {
     const first = state.lastRefresh === 0;
     const results = await Promise.all([loadChart(!first), refreshBoard()]);
     analysis.refresh(); // chỉ tải khi khung Phân tích đang mở và kết quả đã cũ
+    snow.refresh();
     state.lastRefresh = Date.now();
     state.refreshing = false;
     const ok = results.every((r) => r !== false);

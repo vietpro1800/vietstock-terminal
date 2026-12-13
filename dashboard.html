@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20270321"></script>
-  <script src="js/clock.js?v=20270321"></script>
+  <script src="js/theme.js?v=20270322"></script>
+  <script src="js/clock.js?v=20270322"></script>
   <title>Đồ thị kỹ thuật · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270321">
+  <link rel="stylesheet" href="css/style.css?v=20270322">
 </head>
 <body class="dash fa">
   <header class="topbar">
@@ -78,7 +78,7 @@
     </section>
 
     <!-- Cột phải kiểu TradingView: dải biểu tượng bên phải (#side-tabs) chọn khung — Danh mục theo dõi (bảng giá + chi tiết mã/sổ lệnh),
-         Phân tích (hội chẩn 6 vai trò), Thảo luận, Tin tức. Điện thoại: dải biểu tượng thành hàng tab phía trên. -->
+         Phân tích (hội chẩn 6 vai trò), Cơ bản (bông tuyết điểm cơ bản), Thảo luận, Tin tức. Điện thoại: dải biểu tượng thành hàng tab phía trên. -->
     <aside class="fa-side">
       <nav id="side-tabs" class="fa-rail" role="tablist" aria-label="Khung bên phải">
         <button type="button" role="tab" id="tab-watch" data-tab="watch" aria-controls="pane-watch" title="Danh mục theo dõi và sổ lệnh">
@@ -88,6 +88,10 @@
         <button type="button" role="tab" id="tab-analysis" data-tab="analysis" aria-controls="pane-analysis" title="Phân tích mã (hội chẩn 6 vai trò)">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg>
           <span>Phân tích</span>
+        </button>
+        <button type="button" role="tab" id="tab-fund" data-tab="fund" aria-controls="pane-fund" title="Bông tuyết điểm cơ bản">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8.5 6.2-3.3 10H6.8L3.5 9.2z"/><path d="M12 8l4 3-1.6 4.5H9.6L8 11z"/></svg>
+          <span>Cơ bản</span>
         </button>
         <button type="button" role="tab" id="tab-chat" data-tab="chat" aria-controls="pane-chat" title="Thảo luận theo mã">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>
@@ -127,6 +131,11 @@
           <div id="analysis" class="an-pane" aria-live="polite"></div>
         </section>
 
+        <section id="pane-fund" class="fa-pane" role="tabpanel" aria-labelledby="tab-fund" hidden>
+          <div class="fa-pane-head"><h2>Cơ bản</h2><span class="unit">Bông tuyết 5 trục</span></div>
+          <div id="fund-snow" class="sf-pane" aria-live="polite"></div>
+        </section>
+
         <section id="pane-chat" class="fa-pane" role="tabpanel" aria-labelledby="tab-chat" hidden>
           <div class="fa-pane-head"><h2>Thảo luận</h2></div>
           <div id="chat" class="chat"></div>
@@ -149,21 +158,24 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/klinecharts@10.0.3/dist/umd/klinecharts.min.js"></script>
-  <script src="js/config.js?v=20270321"></script>
-  <script src="js/auth.js?v=20270321"></script>
-  <script src="js/data.js?v=20270321"></script>
-  <script src="js/indicators.js?v=20270321"></script>
-  <script src="js/chart-studies.js?v=20270321"></script>
-  <script src="js/chart-drawings.js?v=20270321"></script>
-  <script src="js/chart-auto.js?v=20270321"></script>
-  <script src="js/chart.js?v=20270321"></script>
-  <script src="js/board.js?v=20270321"></script>
-  <script src="js/orderbook.js?v=20270321"></script>
-  <script src="js/chat.js?v=20270321"></script>
-  <script src="js/news.js?v=20270321"></script>
-  <script src="js/consult.js?v=20270321"></script>
-  <script src="js/analysis-pane.js?v=20270321"></script>
-  <script src="js/overview.js?v=20270321"></script>
-  <script src="js/app.js?v=20270321"></script>
+  <script src="js/config.js?v=20270322"></script>
+  <script src="js/universe.js?v=20270322"></script>
+  <script src="js/auth.js?v=20270322"></script>
+  <script src="js/data.js?v=20270322"></script>
+  <script src="js/indicators.js?v=20270322"></script>
+  <script src="js/chart-studies.js?v=20270322"></script>
+  <script src="js/chart-drawings.js?v=20270322"></script>
+  <script src="js/chart-auto.js?v=20270322"></script>
+  <script src="js/chart.js?v=20270322"></script>
+  <script src="js/board.js?v=20270322"></script>
+  <script src="js/orderbook.js?v=20270322"></script>
+  <script src="js/chat.js?v=20270322"></script>
+  <script src="js/news.js?v=20270322"></script>
+  <script src="js/consult.js?v=20270322"></script>
+  <script src="js/analysis-pane.js?v=20270322"></script>
+  <script src="js/snowflake.js?v=20270322"></script>
+  <script src="js/snowflake-view.js?v=20270322"></script>
+  <script src="js/overview.js?v=20270322"></script>
+  <script src="js/app.js?v=20270322"></script>
 </body>
 </html>

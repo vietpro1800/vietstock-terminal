@@ -68,7 +68,14 @@ VST.auth.guard().then(function (ctx) {
     turnLoading: false,
     turnPending: false,
   };
+  // Bông tuyết điểm cơ bản trong Tổng quan mã: admin dùng bộ FiinPro đã lưu (trang Xếp hạng cơ bản), tài khoản khác bản miễn phí.
+  const snow = new VST.SnowflakeView($('ov-s-snowbody'), {
+    fund: fund,
+    admin: !!(ctx.profile && ctx.profile.role === 'admin'),
+    priceOf: function (s) { const q = symView.symbol === s ? symView.quote() : null; return q ? q.price : null; },
+  });
   const symView = new VST.SymbolOverview({
+    snow: snow,
     source: source,
     foreign: foreignSrc,
     turnover: turnSrc,
