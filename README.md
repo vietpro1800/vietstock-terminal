@@ -147,6 +147,7 @@ scan.html           Lọc cổ phiếu theo nhiều tiêu chí kỹ thuật (c�
 powerrank.html      Xếp hạng cơ bản từ file FiinPro (kiểu MBS Power Rank, cần đăng nhập)
 rrg.html            RRG: sức mạnh tương đối các ngành và các mã trong ngành (cần đăng nhập)
 backtest.html       Backtest chiến lược (cần đăng nhập)
+quant.html          Quant: ghép chiến lược, backtest cả rổ VN30/toàn sàn, xoay vòng nhân tố, kiểm chứng (cần đăng nhập)
 signals.html        Cảnh báo Mua/Bán theo chiến lược, theo dõi % lãi/lỗ và T+ (cần đăng nhập)
 paper.html          Danh mục giả lập: mua/bán theo chiến lược, theo dõi lãi/lỗ (cần đăng nhập)
 reader.html         Đọc báo: tin tổng hợp VnEconomy, CafeF, Vietstock, Investing, Reuters, Bloomberg theo chuyên mục (cần đăng nhập)
@@ -166,6 +167,8 @@ js/signals.js       Cảnh báo: tìm tín hiệu Mua/Bán, tính % lãi/lỗ v�
 js/signals-page.js  Logic trang cảnh báo
 js/paper.js         Danh mục giả lập: chia vốn, chạy chiến lược từng mã, tổng hợp lãi/lỗ (hàm thuần)
 js/paper-page.js    Logic trang danh mục giả lập
+js/quant.js         Quant: quy tắc tự ghép, backtest danh mục nhiều mã, xoay vòng nhân tố, kiểm chứng (hàm thuần)
+js/quant-page.js    Logic trang Quant
 js/reader.js        Đọc báo: đọc RSS/Atom, gộp tin trùng, lọc theo chuyên mục/báo/từ khóa (hàm thuần)
 js/reader-page.js   Logic trang đọc báo
 js/temple.js        Khấn mã: pháp danh, quẻ, phiên giao dịch, trần/sàn, nén nhang (hàm thuần)
@@ -184,13 +187,13 @@ js/universe.js      ~1500 cổ phiếu HOSE/HNX/UPCoM theo ngành ICB (sinh bằ
 js/shell.js         Khung ứng dụng (index.html): điều hướng, giữ trang đã mở
 js/heatmap.js       Bản đồ nhiệt: bố cục treemap, % thay đổi, mức màu (hàm thuần)
 js/heatmap-page.js  Logic trang bản đồ nhiệt
-tests/              Kiểm thử: `node tests/<tên>.test.js` (backtest, rrg, scan, powerrank, powerrank-review, tech-report, report-edit, valuation, foreign, priceboard, heatmap, news, paper, signals, reader, temple) hoặc mở tests/index.html
+tests/              Kiểm thử: `node tests/<tên>.test.js` (backtest, rrg, scan, powerrank, powerrank-review, tech-report, report-edit, valuation, foreign, priceboard, heatmap, news, paper, quant, signals, reader, temple) hoặc mở tests/index.html
 js/board.js         Bảng giá
 js/orderbook.js     Sổ lệnh 3 bước giá + khớp lệnh realtime
 js/chat.js          Thảo luận theo mã (Supabase realtime)
 js/news.js          Tin tức liên quan đến mã đang xem (lọc tin tổng hợp từ các báo tài chính)
 js/app.js           Khởi tạo, sự kiện, tự làm mới
-supabase/schema.sql Bảng profiles, stock_comments, paper_portfolios, temple_prayers, trigger, RLS — chạy trong Supabase SQL Editor
+supabase/schema.sql Bảng profiles, stock_comments, paper_portfolios, temple_prayers, quant_strategies, trigger, RLS — chạy trong Supabase SQL Editor
 CLAUDE.md           Quy ước phát triển
 ```
 

@@ -1,0 +1,281 @@
+// Kiểm thử js/quant.js: bộ ghép quy tắc, backtest danh mục, xoay vòng nhân tố, kiểm chứng, cấu hình lưu.
+// Chạy: `node tests/quant.test.js`.
+(function () {
+  const isNode = typeof window === 'undefined';
+  if (isNode) {
+    const path = require('path');
+    globalThis.window = globalThis;
+    require(path.join(__dirname, '../js/indicators.js'));
+    require(path.join(__dirname, '../js/backtest.js'));
+    require(path.join(__dirname, '../js/quant.js'));
+  }
+  const q = window.VST.quant;
+  const bt = window.VST.backtest;
+  const results = [];
+  const DAY = 86400;
+  const T0 = 1640970000; // 01/01/2022 0h giờ VN
+
+  function test(name, fn) {
+    try { fn(); results.push({ name: name, ok: true }); } catch (e) { results.push({ name: name, ok: false, err: e.message }); }
+  }
+  function eq(actual, expected, msg) {
+    if (actual !== expected) throw new Error((msg ? msg + ': ' : '') + 'mong đợi ' + expected + ', nhận ' + actual);
+  }
+  function ok(v, msg) { if (!v) throw new Error(msg || 'sai'); }
+  function throws(fn, re) {
+    try { fn(); } catch (e) { if (re && !re.test(e.message)) throw new Error('lỗi khác: ' + e.message); return; }
+    throw new Error('mong đợi báo lỗi');
+  }
+
+  // Nến từ chuỗi giá đóng cửa; mở cửa = đóng cửa phiên trước. Ngày liên tiếp (bỏ qua cuối tuần cho đơn giản).
+  function mk(closes, start, vol) {
+    return closes.map(function (c, i) {
+      const o = i ? closes[i - 1] : c;
+      return { time: (start || T0) + i * DAY, open: o, close: c, high: Math.max(o, c), low: Math.min(o, c), volume: vol || 1e6 };
+    });
+  }
+  function flags(n, idx) { const a = new Array(n).fill(false); idx.forEach(function (i) { a[i] = true; }); return a; }
+  // Chuỗi giá giả lập có xu hướng + dao động, hạt giống cố định.
+  function walk(n, seed, drift) {
+    let x = seed, p = 20;
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      x = (x * 9301 + 49297) % 233280;
+      p = Math.max(1, p * (1 + drift + (x / 233280 - 0.5) * 0.04));
+      out.push(Math.round(p * 100) / 100);
+    }
+    return out;
+  }
+
+  // ---------- Bộ ghép quy tắc ----------
+
+  test('Quy tắc "giá cắt lên SMA" khớp với tính tay', function () {
+    const bars = mk([10, 10, 10, 9, 9, 12, 12, 8]);
+    const rules = q.cleanRules({
+      entry: { conds: [{ a: { k: 'close' }, op: 'xup', b: { k: 'sma', n: 3 } }] },
+      exit: { conds: [{ a: { k: 'close' }, op: 'xdn', b: { k: 'sma', n: 3 } }] },
+    });
+    const s = q.ruleSignals(rules, bars);
+    // SMA3: -, -, 10, 9.67, 9.33, 10, 11, 10.67 → cắt xuống ở phiên 3 (từ bằng sang dưới) và 7, cắt lên ở phiên 5
+    eq(s.entry.indexOf(true), 5, 'mua');
+    eq(s.entry.filter(Boolean).length, 1);
+    eq(s.exit.map(function (v, i) { return v ? i : -1; }).filter(function (i) { return i >= 0; }).join(), '3,7', 'bán');
+  });
+
+  test('Đỉnh N phiên trước không gồm phiên hiện tại; hệ số nhân KL', function () {
+    const bars = mk([10, 11, 10.5, 10.8, 11.5]);
+    bars[4].volume = 3e6;
+    const rules = q.cleanRules({
+      entry: { join: 'and', conds: [{ a: { k: 'close' }, op: 'gt', b: { k: 'hh', n: 3 } },
+        { a: { k: 'volume' }, op: 'gt', b: { k: 'volsma', n: 3, m: 1.5 } }] },
+      exit: { conds: [{ a: { k: 'close' }, op: 'lt', b: { k: 'll', n: 2 } }] },
+    });
+    const s = q.ruleSignals(rules, bars);
+    eq(s.entry[4], true, 'vượt đỉnh 3 phiên trước (11) với KL lớn');
+    eq(s.entry[1], false);
+  });
+
+  test('HOẶC / VÀ; điều kiện thiếu dữ liệu không bật tín hiệu', function () {
+    const bars = mk([10, 10, 10, 10, 10]);
+    const r1 = q.cleanRules({
+      entry: { join: 'or', conds: [{ a: { k: 'close' }, op: 'gt', b: { k: 'const', v: 5 } }, { a: { k: 'rsi', n: 14 }, op: 'lt', b: { k: 'const', v: 30 } }] },
+      exit: { join: 'and', conds: [{ a: { k: 'close' }, op: 'gt', b: { k: 'const', v: 5 } }, { a: { k: 'rsi', n: 14 }, op: 'lt', b: { k: 'const', v: 30 } }] },
+    });
+    const s = q.ruleSignals(r1, bars);
+    eq(s.entry.every(Boolean), true, 'HOẶC');
+    eq(s.exit.some(Boolean), false, 'VÀ với RSI chưa có');
+  });
+
+  test('Kiểm tra quy tắc sai báo lỗi tiếng Việt', function () {
+    throws(function () { q.cleanRules({ entry: { conds: [] }, exit: { conds: [] } }); }, /ít nhất một điều kiện/);
+    throws(function () { q.cleanRules({ entry: { conds: [{ a: { k: 'xx' }, op: 'gt', b: { k: 'close' } }] }, exit: { conds: [{ a: { k: 'close' }, op: 'gt', b: { k: 'close' } }] } }); }, /không hợp lệ/);
+    throws(function () { q.cleanOperand({ k: 'sma', n: 0 }); }, /chu kỳ/);
+  });
+
+  test('Mẫu chiến lược: quy tắc tương đương cho cùng tín hiệu với chiến lược có sẵn', function () {
+    const bars = mk(walk(400, 7, 0.0005));
+    // KL dao động + đột biến định kỳ để mẫu Bứt phá có tín hiệu (KL phiên đột biến phải so với TB các phiên TRƯỚC).
+    bars.forEach(function (b, i) {
+      b.volume = (1e6 + ((i * 7919) % 13) * 2e5) * (i % 11 === 0 ? 3 : 1);
+      b.high = Math.max(b.open, b.close) * 1.01; b.low = Math.min(b.open, b.close) * 0.99;
+    });
+    q.TEMPLATES.forEach(function (tpl) {
+      const a = bt.STRATEGIES[tpl.strategy].signals(bars, Object.assign(bt.defaultParams(tpl.strategy), tpl.params), {});
+      const b = q.ruleSignals(q.cleanRules(tpl.rules), bars);
+      ok(a.entry.some(Boolean), tpl.name + ' phải có ít nhất một tín hiệu mua trong dữ liệu thử');
+      eq(JSON.stringify(b.entry), JSON.stringify(a.entry), tpl.name + ' mua');
+      eq(JSON.stringify(b.exit), JSON.stringify(a.exit), tpl.name + ' bán');
+    });
+  });
+
+  test('Không dùng dữ liệu tương lai: tín hiệu phiên i không đổi khi cắt bớt nến', function () {
+    const bars = mk(walk(300, 3, 0.001));
+    const rules = q.cleanRules({
+      entry: { join: 'and', conds: [{ a: { k: 'ema', n: 10 }, op: 'xup', b: { k: 'sma', n: 30 } }, { a: { k: 'macdhist' }, op: 'gt', b: { k: 'const', v: 0 } }] },
+      exit: { join: 'or', conds: [{ a: { k: 'close' }, op: 'lt', b: { k: 'bbl', n: 20 } }, { a: { k: 'close' }, op: 'lt', b: { k: 'll', n: 15 } }] },
+    });
+    const full = q.ruleSignals(rules, bars);
+    [120, 200, 260].forEach(function (k) {
+      const part = q.ruleSignals(rules, bars.slice(0, k));
+      for (let i = 0; i < k; i++) {
+        if (part.entry[i] !== full.entry[i] || part.exit[i] !== full.exit[i]) throw new Error('khác ở phiên ' + i + ' khi cắt ' + k);
+      }
+    });
+  });
+
+  // ---------- Backtest danh mục ----------
+
+  test('Một mã, 100% vốn: khớp đúng như VST.backtest.run', function () {
+    const bars = mk(walk(250, 11, 0.001));
+    const sig = { entry: flags(250, [20, 120]), exit: flags(250, [60, 200]) };
+    const a = bt.run(bars, { signals: sig, capital: 1e8, startIndex: 0 });
+    const b = q.portfolio({ symbols: ['AAA'], bars: { AAA: bars } },
+      { signals: { AAA: sig }, capital: 1e8, start: bars[0].time, maxPositions: 1, positionPct: 1 });
+    eq(b.trades.length, a.trades.length, 'số giao dịch');
+    b.trades.forEach(function (t, i) {
+      eq(t.entryTime, a.trades[i].entryTime);
+      eq(t.shares, a.trades[i].shares, 'số cổ phiếu');
+      eq(Math.round(t.pnl), Math.round(a.trades[i].pnl), 'lãi lỗ');
+    });
+    eq(Math.round(b.equity[b.equity.length - 1].value), Math.round(a.equity[a.equity.length - 1].value), 'giá trị cuối');
+  });
+
+  test('Giới hạn số vị thế và ưu tiên mã có động lượng mạnh hơn', function () {
+    const n = 60;
+    const up = mk(Array.from({ length: n }, function (_, i) { return 10 + i * 0.3; }));
+    const flat = mk(Array.from({ length: n }, function (_, i) { return 10 + (i % 2) * 0.1; }));
+    const sigUp = { entry: flags(n, [30]), exit: flags(n, []) };
+    const sigFlat = { entry: flags(n, [30]), exit: flags(n, []) };
+    const r = q.portfolio({ symbols: ['FLT', 'UPP'], bars: { FLT: flat, UPP: up } },
+      { signals: { FLT: sigFlat, UPP: sigUp }, capital: 1e8, start: up[0].time, maxPositions: 1, positionPct: 0.5 });
+    eq(r.trades.length, 1, 'chỉ 1 vị thế');
+    eq(r.trades[0].symbol, 'UPP', 'ưu tiên ROC cao');
+    ok(r.trades[0].cost <= 0.5e8 + 1, 'tối đa 50% vốn');
+    eq(r.trades[0].shares % 100, 0, 'lô 100');
+  });
+
+  test('T+2: tín hiệu bán ngay phiên mua chờ đến khi cổ phiếu về', function () {
+    const bars = mk(Array.from({ length: 20 }, function () { return 10; }));
+    const sig = { entry: flags(20, [2]), exit: flags(20, [3]) };
+    const r = q.portfolio({ symbols: ['AAA'], bars: { AAA: bars } }, { signals: { AAA: sig }, capital: 1e7, start: bars[0].time, maxPositions: 1, positionPct: 1 });
+    eq(r.trades[0].entryIndex, 3, 'mua phiên 3');
+    ok(r.trades[0].exitIndex - r.trades[0].entryIndex >= 2, 'bán sau ít nhất 2 phiên');
+  });
+
+  test('Cắt lỗ theo giá đóng cửa, lọc thanh khoản', function () {
+    const closes = [10, 10, 10, 10, 9, 8, 8, 8, 8, 8];
+    const bars = mk(closes);
+    const sig = { entry: flags(10, [1]), exit: flags(10, []) };
+    const r = q.portfolio({ symbols: ['AAA'], bars: { AAA: bars } }, { signals: { AAA: sig }, capital: 1e7, start: bars[0].time, maxPositions: 1, positionPct: 1, stopLoss: 0.07 });
+    eq(r.trades[0].reason, 'stop');
+    const r2 = q.portfolio({ symbols: ['AAA'], bars: { AAA: bars } }, { signals: { AAA: sig }, capital: 1e7, start: bars[0].time, maxPositions: 1, positionPct: 1, minValue: 1e12 });
+    eq(r2.trades.length, 0, 'thanh khoản thấp bị loại');
+  });
+
+  test('Chiến lược có sẵn chạy trên nhiều mã, đường vốn liên tục', function () {
+    const data = { symbols: ['AAA', 'BBB', 'CCC'], bars: { AAA: mk(walk(400, 1, 0.001)), BBB: mk(walk(400, 2, 0)), CCC: mk(walk(380, 5, 0.0008), T0 + 20 * DAY) } };
+    const r = q.portfolio(data, { def: { mode: 'preset', strategy: 'maCross', params: { fast: 10, slow: 30 } }, capital: 1e8,
+      start: T0 + 100 * DAY, maxPositions: 2, positionPct: 0.5 });
+    eq(r.equity.length, 300, 'số phiên theo lịch hợp');
+    ok(r.trades.length > 0, 'có giao dịch');
+    const m = q.summary(r);
+    ok(m.maxDrawdown >= 0 && m.maxDrawdown < 1, 'sụt giảm hợp lệ');
+    throws(function () { q.portfolio(data, { def: { mode: 'preset', strategy: 'orb' }, capital: 1e8, start: T0 }); }, /phái sinh/);
+  });
+
+  test('Sụt giảm và lợi nhuận theo năm', function () {
+    const eqv = [{ time: T0, value: 100 }, { time: T0 + 100 * DAY, value: 120 }, { time: T0 + 200 * DAY, value: 90 },
+      { time: T0 + 370 * DAY, value: 99 }, { time: T0 + 500 * DAY, value: 110 }];
+    const dd = q.drawdownSeries(eqv);
+    eq(Math.round(dd[2].value * 1000), -250);
+    const y = q.yearlyReturns(eqv);
+    eq(y.length, 2);
+    eq(y[0].year, 2022);
+    eq(Math.round(y[0].ret * 100), -10);
+    eq(Math.round(y[1].ret * 1000), 222);
+  });
+
+  // ---------- Kiểm chứng ----------
+
+  test('Chia giai đoạn chạy thử / kiểm chứng và các đoạn liên tiếp', function () {
+    const data = { symbols: ['AAA', 'BBB'], bars: { AAA: mk(walk(800, 4, 0.0008)), BBB: mk(walk(800, 9, 0.0004)) } };
+    const def = { mode: 'preset', strategy: 'maCross', params: { fast: 10, slow: 40 } };
+    const start = T0 + 100 * DAY, end = T0 + 799 * DAY;
+    const wf = q.walkForward(function (a, b) {
+      return q.portfolio(data, { def: def, capital: 1e8, start: a, end: b, maxPositions: 2, positionPct: 0.5 });
+    }, start, end, { ratio: 0.7, folds: 4 });
+    ok(wf.inSample.metrics && wf.outSample.metrics, 'cả 2 giai đoạn có kết quả');
+    ok(wf.inSample.to < wf.outSample.from, 'không chồng lấn');
+    eq(wf.folds.length, 4);
+    ok(['ok', 'weak', 'few'].indexOf(wf.verdict.level) >= 0, 'có nhận định');
+  });
+
+  // ---------- Xoay vòng nhân tố ----------
+
+  test('Z-score và điểm tổng hợp', function () {
+    const z = q.zscores({ A: 1, B: 2, C: 3, D: null });
+    eq(z.B, 0);
+    eq(z.D, undefined);
+    const c = q.combine({ momentum: { A: 1, B: 2, C: 3 }, liquidity: { A: 3, B: 2, C: 1 } }, { momentum: 3, liquidity: 1 }, ['A', 'B', 'C']);
+    eq(c[0].symbol, 'C');
+  });
+
+  test('Xoay vòng hằng tháng chọn mã động lượng mạnh, không quá top N', function () {
+    const syms = ['S1', 'S2', 'S3', 'S4', 'S5'];
+    const data = { symbols: syms, bars: {} };
+    syms.forEach(function (s, k) {
+      data.bars[s] = mk(Array.from({ length: 500 }, function (_, i) { return 10 * Math.pow(1 + 0.0004 * k, i) * (1 + 0.01 * Math.sin(i / 3 + k)); }));
+    });
+    const r = q.rotation(data, { capital: 1e9, start: T0 + 300 * DAY, topN: 2, weights: { momentum: 100, value: 50 } });
+    ok(r.rebalances.length >= 5, 'có tái cơ cấu hằng tháng');
+    r.rebalances.forEach(function (rb) { ok(rb.picks.length <= 2, 'tối đa top N'); });
+    const lastPicks = r.rebalances[r.rebalances.length - 1].picks.slice().sort();
+    eq(lastPicks.join(','), 'S4,S5', 'mã tăng mạnh nhất');
+    eq(r.ignored.join(','), 'value', 'nhân tố không có lịch sử bị bỏ qua và báo lại');
+    throws(function () { q.rotation(data, { capital: 1e9, start: T0 + 300 * DAY, weights: { value: 100 } }); }, /lịch sử/);
+  });
+
+  test('Xếp hạng hiện tại dùng cả số liệu tài chính', function () {
+    const syms = ['A1', 'A2', 'A3'];
+    const data = { symbols: syms, bars: {} };
+    syms.forEach(function (s) { data.bars[s] = mk(walk(300, 3, 0.0005)); });
+    const snap = q.snapshotFactors({ A1: { dividendYield: 0.01, roe: 0.1 }, A2: { dividendYield: 0.09, roe: 0.3 }, A3: { dividendYield: 0.02, roe: 0.05 } }, syms);
+    const r = q.currentScores(data, { weights: { value: 100, quality: 100 }, snapshot: snap });
+    eq(r[0].symbol, 'A2');
+    eq(r[0].factors.value, 0.09);
+  });
+
+  // ---------- Tín hiệu hôm nay, cấu hình ----------
+
+  test('Tín hiệu phiên cuối', function () {
+    const a = mk([10, 10, 10, 10, 12]);
+    const b = mk([10, 10, 10, 10, 8]);
+    const def = { mode: 'rules', rules: {
+      entry: { conds: [{ a: { k: 'close' }, op: 'xup', b: { k: 'sma', n: 3 } }] },
+      exit: { conds: [{ a: { k: 'close' }, op: 'xdn', b: { k: 'sma', n: 3 } }] } } };
+    const s = q.todaySignals(def, { symbols: ['AAA', 'BBB'], bars: { AAA: a, BBB: b } });
+    eq(s.buy.join(), 'AAA');
+    eq(s.sell.join(), 'BBB');
+  });
+
+  test('Chuẩn hóa cấu hình lưu và chuyển sang danh mục giả lập', function () {
+    const c = q.normalizeConfig({ mode: 'preset', strategy: 'maCross', params: { fast: '10', slow: 30 }, universe: 'vn30', capital: 2e8, maxPositions: 5, positionPct: 20, stopLoss: 7, period: 5 });
+    eq(c.params.fast, 10);
+    eq(c.maxPositions, 5);
+    const p = q.toPaperConfig(c, ['HPG', 'FPT'], '2026-12-13', 1e8);
+    eq(p.strategy, 'maCross');
+    eq(p.stopLoss, 7);
+    eq(q.toPaperConfig(q.normalizeConfig({ mode: 'rules', rules: q.TEMPLATES[0].rules, capital: 1e8 }), ['HPG'], '2026-12-13', 1e8), null);
+    throws(function () { q.normalizeConfig({ mode: 'preset', strategy: 'maCross', capital: 10 }); }, /Vốn/);
+    throws(function () { q.normalizeConfig({ mode: 'preset', strategy: 'maCross', universe: 'symbol', symbol: '!', capital: 1e8 }); }, /mã/);
+    ok(JSON.stringify(q.normalizeConfig({ mode: 'rules', rules: { entry: { conds: new Array(6).fill(q.TEMPLATES[1].rules.entry.conds[0]) }, exit: { conds: new Array(6).fill(q.TEMPLATES[1].rules.exit.conds[0]) } }, capital: 1e8 })).length < 8000, 'vừa cột config');
+  });
+
+  // ---------- Báo cáo ----------
+  const failed = results.filter(function (r) { return !r.ok; });
+  if (isNode) {
+    results.forEach(function (r) { console.log((r.ok ? '  ✓ ' : '  ✗ ') + r.name + (r.ok ? '' : ' — ' + r.err)); });
+    console.log('\n' + (results.length - failed.length) + '/' + results.length + ' bài kiểm tra đạt.');
+    process.exitCode = failed.length ? 1 : 0;
+  }
+})();

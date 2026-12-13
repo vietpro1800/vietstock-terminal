@@ -189,6 +189,15 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     cho từng mã, `summarize` lãi/lỗ đã chốt/tạm tính, có giá realtime). `js/paper-page.js` — logic `paper.html`;
     chỉ lưu cấu hình ở bảng `paper_portfolios` (Supabase, RLS theo chủ sở hữu), giao dịch tính lại từ dữ liệu giá.
     Kiểm thử: `node tests/paper.test.js` (phải đạt hết nếu sửa `paper.js` hoặc `backtest.js`).
+  - `js/quant.js` — Quant thuần (`VST.quant`): bộ ghép quy tắc (`OPERANDS`, `OPS`, `cleanRules`, `ruleSignals`; đỉnh/đáy và
+    KL trung bình N phiên tính trên các phiên TRƯỚC phiên i), 4 mẫu `TEMPLATES` cho cùng tín hiệu với chiến lược có sẵn,
+    `portfolio` backtest cả rổ với vốn dùng chung (tối đa N mã, tỷ trọng mỗi lệnh, ưu tiên động lượng/thanh khoản, lô 100,
+    phí, thuế, T+2, cắt lỗ/chốt lời), `walkForward` (chạy thử / kiểm chứng + các đoạn liên tiếp), `rotation` xoay vòng nhân tố
+    hằng tháng (chỉ nhân tố có lịch sử giá: động lượng, biến động thấp, thanh khoản; giá trị/chất lượng chỉ có số liệu hiện
+    tại nên chỉ dùng ở `currentScores`), `todaySignals`, `normalizeConfig`, `toPaperConfig`. `js/quant-page.js` — logic
+    `quant.html`; lưu chiến lược ở bảng `quant_strategies` (Supabase, RLS theo chủ sở hữu, tối đa 30/tài khoản), thiếu bảng
+    thì lưu `localStorage`. Chỉ chiến lược có sẵn mới đẩy được sang `paper_portfolios`.
+    Kiểm thử: `node tests/quant.test.js` (phải đạt hết nếu sửa `quant.js` hoặc `backtest.js`).
   - `js/reader.js` — đọc báo thuần (`parseFeed` RSS/Atom bằng regex, `fromRss2Json`, `tag`, `merge` gộp tin trùng theo
     link/tiêu đề, `filter` theo chuyên mục/báo/từ khóa không dấu). `js/reader-page.js` — logic `reader.html`; danh sách báo,
     feed RSS, chuyên mục, proxy CORS ở `VST.config.reader`. Dữ liệu: `VST.FeedSource` (qua proxy, thử lần lượt) và

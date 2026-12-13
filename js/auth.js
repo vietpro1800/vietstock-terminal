@@ -159,6 +159,7 @@ window.VST = window.VST || {};
     { id: 'powerrank', label: 'Xếp hạng cơ bản', desc: 'Chấm điểm cơ bản, định giá, báo cáo' },
     { id: 'rrg', label: 'RRG', desc: 'Sức mạnh tương đối các ngành' },
     { id: 'backtest', label: 'Backtest', desc: 'Thử và xếp hạng 52 chiến lược' },
+    { id: 'quant', label: 'Quant', desc: 'Ghép chiến lược, backtest cả rổ, xoay vòng nhân tố' },
     { id: 'signals', label: 'Cảnh báo', desc: 'Tín hiệu mua bán theo chiến lược' },
     { id: 'paper', label: 'Danh mục giả lập', desc: 'Giao dịch giả lập theo chiến lược' },
     { id: 'reader', label: 'Đọc báo', desc: 'Tin tài chính trong và ngoài nước' },

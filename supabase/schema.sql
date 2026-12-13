@@ -431,6 +431,90 @@ begin
 end;
 $$;
 
+-- 10. Chiến lược Quant đã lưu (quant.html) ---------------------------
+create table if not exists public.quant_strategies (
+  id          bigint generated always as identity primary key,
+  user_id     uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  name        text not null check (char_length(btrim(name)) between 1 and 60),
+  config      jsonb not null check (jsonb_typeof(config) = 'object' and pg_column_size(config) <= 8000),
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+
+comment on table public.quant_strategies is 'Chiến lược Quant (mẫu hoặc quy tắc tự ghép) mỗi người dùng đã lưu.';
+
+create index if not exists quant_strategies_user_idx
+  on public.quant_strategies (user_id, created_at);
+
+-- Chủ sở hữu và thời gian do máy chủ quyết định; tối đa 30 chiến lược mỗi tài khoản.
+create or replace function public.prepare_quant_strategy()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  total int;
+begin
+  if tg_op = 'INSERT' then
+    new.user_id := coalesce((select auth.uid()), new.user_id);
+    new.created_at := now();
+    select count(*) into total from public.quant_strategies where user_id = new.user_id;
+    if total >= 30 then
+      raise exception 'Mỗi tài khoản lưu tối đa 30 chiến lược Quant.';
+    end if;
+  else
+    new.user_id := old.user_id;
+    new.created_at := old.created_at;
+  end if;
+  new.name := btrim(new.name);
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+revoke execute on function public.prepare_quant_strategy() from public, anon, authenticated;
+
+drop trigger if exists quant_strategies_prepare on public.quant_strategies;
+create trigger quant_strategies_prepare
+  before insert or update on public.quant_strategies
+  for each row execute function public.prepare_quant_strategy();
+
+alter table public.quant_strategies enable row level security;
+
+revoke all on public.quant_strategies from anon, authenticated;
+grant select, delete on public.quant_strategies to authenticated;
+grant insert (name, config), update (name, config) on public.quant_strategies to authenticated;
+
+drop policy if exists "Đọc chiến lược Quant của mình" on public.quant_strategies;
+create policy "Đọc chiến lược Quant của mình"
+  on public.quant_strategies
+  for select
+  to authenticated
+  using (user_id = (select auth.uid()) and (select public.is_active()));
+
+drop policy if exists "Tạo chiến lược Quant của mình" on public.quant_strategies;
+create policy "Tạo chiến lược Quant của mình"
+  on public.quant_strategies
+  for insert
+  to authenticated
+  with check (user_id = (select auth.uid()) and (select public.is_active()));
+
+drop policy if exists "Sửa chiến lược Quant của mình" on public.quant_strategies;
+create policy "Sửa chiến lược Quant của mình"
+  on public.quant_strategies
+  for update
+  to authenticated
+  using (user_id = (select auth.uid()) and (select public.is_active()))
+  with check (user_id = (select auth.uid()) and (select public.is_active()));
+
+drop policy if exists "Xóa chiến lược Quant của mình" on public.quant_strategies;
+create policy "Xóa chiến lược Quant của mình"
+  on public.quant_strategies
+  for delete
+  to authenticated
+  using (user_id = (select auth.uid()) and (select public.is_active()));
+
 -- =====================================================================
 -- SAU KHI CHẠY FILE: đăng ký tài khoản trên web, xác nhận email, rồi chạy
 -- câu lệnh sau (thay email của bạn) để đặt làm admin đầu tiên:
