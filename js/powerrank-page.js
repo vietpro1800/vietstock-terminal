@@ -1,7 +1,8 @@
 // Trang xếp hạng cơ bản: người dùng nạp file FiinPro → đọc bằng SheetJS (nạp khi cần) → VST.powerrank chấm điểm
 // → tải giá hiện tại (VNDirect) cho phần định giá rồi chấm lại. Hai tab: Doanh nghiệp / Ngân hàng (loại file tự nhận).
-// Dữ liệu tài chính chỉ nằm trong bộ nhớ trang (không lưu); chỉ lưu thiết lập (tab, điểm vĩ mô, hệ số, phạm vi,
-// cột sắp xếp) vào localStorage.
+// Tài khoản thường: dữ liệu tài chính chỉ nằm trong bộ nhớ trang (không lưu, tải lại là mất). Tài khoản admin: nạp xong tự lưu
+// bộ file lên Supabase Storage (VST.PowerrankStore, bucket riêng tư `powerrank`), mở trang tự tải bộ mới nhất về chấm lại.
+// Thiết lập (tab, điểm vĩ mô, hệ số, phạm vi, cột sắp xếp) lưu vào localStorage.
 VST.auth.guard().then(function (ctx) {
   const cfg = VST.config.powerrank;
   const pr = VST.powerrank;
@@ -52,11 +53,17 @@ VST.auth.guard().then(function (ctx) {
       g: num(prefs.valuation && prefs.valuation.g, cfg.valuation.g, 0, 0.2),
     },
     priceToken: 0,
+    saved: null,     // manifest bản lưu trên máy chủ (chỉ admin)
+    unsaved: {},     // tên file → File đã nạp nhưng chưa lưu lên máy chủ (chỉ admin)
+    storeMsg: '',    // dòng trạng thái lưu/tải bản lưu (chỉ admin)
   };
+  const store = ctx.profile && ctx.profile.role === 'admin' ? new VST.PowerrankStore() : null;
+  let saveChain = Promise.resolve();
 
   VST.auth.mountUserBar($('user-bar'), ctx.profile, 'powerrank');
   bind();
   switchKind(state.kind);
+  if (store) restoreSaved();
 
   function viewPref(v) {
     v = v || {};
@@ -215,8 +222,11 @@ VST.auth.guard().then(function (ctx) {
 
   // ---------- Đọc file ----------
 
-  async function loadFiles(files) {
+  // opts.restored = manifest khi nạp lại từ bản lưu (không lưu lại lần nữa).
+  async function loadFiles(files, opts) {
+    opts = opts || {};
     $('notice').hidden = true;
+    let ok = false;
     busy(true, 'Đang đọc file…', 0);
     try {
       await loadXlsx();
@@ -281,6 +291,8 @@ VST.auth.guard().then(function (ctx) {
       });
       if (errors.length) warn.push('Bỏ qua: ' + errors.join(' · '));
       if (warn.length) showNotice(warn.join(' '));
+      if (store && !opts.restored) files.forEach(function (f) { state.unsaved[f.name] = f; });
+      ok = true;
       switchKind(loaded.indexOf(state.kind) >= 0 ? state.kind : loaded[0]);
       loadPrices(false);
     } catch (err) {
@@ -288,6 +300,67 @@ VST.auth.guard().then(function (ctx) {
     } finally {
       busy(false);
     }
+    if (ok && store && !opts.restored) saveSet();
+    return ok;
+  }
+
+  // ---------- Bản lưu trên máy chủ (chỉ admin) ----------
+
+  function currentNames() {
+    const out = [];
+    KINDS.forEach(function (k) {
+      (state.data[k] ? state.data[k].files : []).forEach(function (n) { if (out.indexOf(n) < 0) out.push(n); });
+    });
+    return out;
+  }
+
+  // Lưu bộ file đang dùng (file mới tải lên, file cũ lấy lại từ bản lưu); các lần lưu chạy lần lượt.
+  function saveSet() {
+    saveChain = saveChain.then(async function () {
+      const names = currentNames();
+      const fresh = {};
+      names.forEach(function (n) { if (state.unsaved[n]) fresh[n] = state.unsaved[n]; });
+      state.unsaved = fresh; // bỏ file không còn dùng
+      if (!Object.keys(fresh).length) return;
+      setStoreMsg('Đang lưu lên máy chủ…');
+      try {
+        const m = await store.save(names, fresh, state.saved, function (done, total) {
+          setStoreMsg('Đang lưu lên máy chủ ' + done + '/' + total + ' file…');
+        });
+        state.saved = m;
+        Object.keys(fresh).forEach(function (n) { if (state.unsaved[n] === fresh[n]) delete state.unsaved[n]; });
+        setStoreMsg('Đã lưu lên máy chủ lúc ' + fmtStamp(m.savedAt) + ', lần sau mở trang sẽ tự nạp lại.');
+      } catch (err) {
+        setStoreMsg('Chưa lưu được lên máy chủ, dữ liệu vẫn dùng được trên trang này.');
+        showNotice((err && err.name === 'DataError' ? err.message : 'Không lưu được file lên máy chủ.') + ' Nạp lại file để thử lưu lần nữa.');
+      }
+    });
+    return saveChain;
+  }
+
+  async function restoreSaved() {
+    busy(true, 'Đang tải bản lưu trên máy chủ…', 0);
+    let got = null;
+    try {
+      got = await store.load(function (done, total) {
+        busy(true, 'Đang tải bản lưu trên máy chủ ' + done + '/' + total + ' file…', total ? done / total : 0);
+      });
+    } catch (err) {
+      busy(false);
+      setStoreMsg('Không tải được bản lưu trên máy chủ.');
+      showNotice((err && err.name === 'DataError' ? err.message : 'Không tải được bản lưu trên máy chủ.') + ' Tải lại trang để thử lại, hoặc nạp file.');
+      return;
+    }
+    busy(false);
+    if (!got) { setStoreMsg('Chưa có bản lưu trên máy chủ. Nạp file xong sẽ tự lưu.'); return; }
+    if (currentNames().length) return; // người dùng đã tự nạp file trong lúc chờ: giữ bản họ vừa nạp
+    state.saved = got.manifest;
+    if (await loadFiles(got.files, { restored: got.manifest })) setStoreMsg('Nạp từ bản lưu trên máy chủ lúc ' + fmtStamp(got.manifest.savedAt) + '.');
+  }
+
+  function setStoreMsg(text) {
+    state.storeMsg = text;
+    renderInfo();
   }
 
   // Chỉ tiêu bắt buộc không có ở bất kỳ mã nào (đã ghép mọi file cùng loại).
@@ -431,7 +504,7 @@ VST.auth.guard().then(function (ctx) {
         ? 'Chưa có dữ liệu ngân hàng. Nạp file FiinPro mẫu ngân hàng (có thể chọn 2 file cùng lúc).'
         : 'Chưa có dữ liệu doanh nghiệp. Nạp file FiinPro mẫu "DE - Doanh nghiệp".';
       if (other) $('pr-info').innerHTML += ' Tab ' + esc(pr.MODELS[other].label) + ' đã có dữ liệu.';
-      $('pr-info').innerHTML += '<br>Dữ liệu chỉ được đọc trên trình duyệt của bạn, không gửi lên máy chủ và không lưu lại.';
+      $('pr-info').innerHTML += '<br>' + esc(storeNote());
       return;
     }
     const r = d.result;
@@ -454,7 +527,13 @@ VST.auth.guard().then(function (ctx) {
     else if (flags.noPrice) price = flags.noPrice + ' mã chưa có giá (định giá 0 điểm)';
     else price = 'giá cập nhật lúc ' + fmtClock(state.pricedAt || Date.now());
     $('pr-info').innerHTML = esc(d.files.join(', ')) + '<br>' + parts.join(' · ') + '<br>' +
-      (notes.length ? esc(notes.join('; ')) + '.<br>' : '') + esc(price) + '.';
+      (notes.length ? esc(notes.join('; ')) + '.<br>' : '') + esc(price) + '.<br>' + esc(storeNote());
+  }
+
+  // Dòng cuối khung thông tin: admin = trạng thái bản lưu; tài khoản khác = chỉ đọc trên trình duyệt.
+  function storeNote() {
+    if (store) return state.storeMsg || 'Nạp file xong sẽ tự lưu lên máy chủ (chỉ tài khoản quản trị).';
+    return 'Dữ liệu chỉ được đọc trên trình duyệt của bạn, không gửi lên máy chủ và không lưu lại. Tải lại trang là mất.';
   }
 
   function visibleRows(cols) {
@@ -1315,6 +1394,11 @@ VST.auth.guard().then(function (ctx) {
     const d = new Date(ms);
     const p = (n) => String(n).padStart(2, '0');
     return p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  function fmtStamp(ms) {
+    const d = new Date(ms);
+    const p = (n) => String(n).padStart(2, '0');
+    return fmtClock(ms) + ' ngày ' + p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear();
   }
   function num(v, def, lo, hi) {
     const n = Number(v);

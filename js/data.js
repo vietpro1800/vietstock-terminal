@@ -1437,6 +1437,119 @@ window.VST = window.VST || {};
     }
   }
 
+  // ---------- File FiinPro đã lưu của trang Xếp hạng cơ bản (chỉ admin) ----------
+  // Supabase Storage bucket riêng tư `powerrank` (policy chỉ public.is_admin(), xem mục 12 supabase/schema.sql).
+  // Giữ một bộ file: files/<thời điểm>-<số>.<đuôi> + manifest.json { v, savedAt, files: [{ name, path, size }] }
+  // (tên file gốc nằm trong manifest vì khóa Storage không nhận chữ có dấu). Trang chỉ tạo lớp này cho tài khoản admin.
+  const PR_MANIFEST = 'manifest.json';
+  const PR_MAX_BYTES = 50 * 1024 * 1024;
+  class PowerrankStore {
+    constructor(opts) {
+      opts = opts || {};
+      this.client = opts.client || (VST.auth && VST.auth.client);
+      this.bucket = opts.bucket || 'powerrank';
+    }
+    bucketApi() {
+      if (!this.client || !this.client.storage) throw new DataError('Chưa kết nối được máy chủ lưu file.');
+      return this.client.storage.from(this.bucket);
+    }
+
+    // → null (chưa có bản lưu) | { manifest, files: [File] }. onProgress(đã tải, tổng).
+    async load(onProgress) {
+      const api = this.bucketApi();
+      const ls = await api.list('', { limit: 100, search: PR_MANIFEST });
+      if (ls.error) throw storeError(ls.error, 'đọc');
+      if (!(ls.data || []).some(function (o) { return o.name === PR_MANIFEST; })) return null;
+      const m = await api.download(PR_MANIFEST);
+      if (m.error) throw storeError(m.error, 'đọc');
+      const manifest = PowerrankStore.parseManifest(await m.data.text());
+      if (!manifest || !manifest.files.length) return null;
+      const files = [];
+      for (let i = 0; i < manifest.files.length; i++) {
+        if (onProgress) onProgress(i, manifest.files.length);
+        const e = manifest.files[i];
+        const r = await api.download(e.path);
+        if (r.error) throw storeError(r.error, 'đọc', e.name);
+        files.push(new File([r.data], e.name));
+      }
+      if (onProgress) onProgress(manifest.files.length, manifest.files.length);
+      return { manifest: manifest, files: files };
+    }
+
+    // Lưu bộ file `names` (thứ tự hiển thị): file có trong `fresh` (tên → File) được tải lên mới, file còn lại lấy lại
+    // từ bản lưu `prev`; xong ghi manifest rồi xóa file cũ không còn dùng. → manifest mới. onProgress(đã lưu, tổng).
+    async save(names, fresh, prev, onProgress) {
+      const api = this.bucketApi();
+      const plan = PowerrankStore.plan(prev, names, Object.keys(fresh || {}), Date.now());
+      plan.uploads.forEach(function (u) {
+        const f = fresh[u.name];
+        if (f && f.size > PR_MAX_BYTES) throw new DataError('File ' + u.name + ' lớn hơn 50 MB, máy chủ không nhận.');
+      });
+      for (let i = 0; i < plan.uploads.length; i++) {
+        if (onProgress) onProgress(i, plan.uploads.length);
+        const u = plan.uploads[i];
+        const f = fresh[u.name];
+        const r = await api.upload(u.path, f, { upsert: true, contentType: f.type || 'application/octet-stream' });
+        if (r.error) throw storeError(r.error, 'lưu', u.name);
+        plan.manifest.files.forEach(function (e) { if (e.path === u.path) e.size = f.size || 0; });
+      }
+      const body = new Blob([JSON.stringify(plan.manifest)], { type: 'application/json' });
+      const w = await api.upload(PR_MANIFEST, body, { upsert: true, contentType: 'application/json', cacheControl: '0' });
+      if (w.error) throw storeError(w.error, 'lưu');
+      if (plan.remove.length) await api.remove(plan.remove); // xóa lỗi thì chỉ còn file thừa, không ảnh hưởng bản lưu
+      if (onProgress) onProgress(plan.uploads.length, plan.uploads.length);
+      return plan.manifest;
+    }
+
+    // Hàm thuần: kế hoạch lưu. prev = manifest cũ (hoặc null), names = tên file của bộ mới, uploadNames = tên có File mới.
+    // → { manifest, uploads: [{ name, path }], remove: [đường dẫn cũ không còn dùng] }. Tên không có File mới và không có
+    // trong bản cũ thì bỏ qua.
+    static plan(prev, names, uploadNames, now) {
+      const old = {};
+      ((prev && prev.files) || []).forEach(function (e) { if (e && e.name && e.path) old[e.name] = e; });
+      const up = {};
+      (uploadNames || []).forEach(function (n) { up[n] = true; });
+      const seen = {};
+      const files = [];
+      const uploads = [];
+      (names || []).forEach(function (name) {
+        if (!name || seen[name]) return;
+        seen[name] = true;
+        if (up[name]) {
+          const m = /\.(xlsx|xls|csv)$/i.exec(name);
+          const path = 'files/' + now + '-' + uploads.length + '.' + (m ? m[1].toLowerCase() : 'xlsx');
+          uploads.push({ name: name, path: path });
+          files.push({ name: name, path: path, size: 0 });
+        } else if (old[name]) {
+          files.push({ name: name, path: old[name].path, size: old[name].size || 0 });
+        }
+      });
+      const used = {};
+      files.forEach(function (e) { used[e.path] = true; });
+      const remove = Object.keys(old).map(function (n) { return old[n].path; }).filter(function (p) { return !used[p]; });
+      return { manifest: { v: 1, savedAt: now, files: files }, uploads: uploads, remove: remove };
+    }
+
+    // Hàm thuần: đọc manifest.json, sai định dạng → null.
+    static parseManifest(text) {
+      let j;
+      try { j = JSON.parse(text); } catch (e) { return null; }
+      if (!j || !Array.isArray(j.files)) return null;
+      const files = j.files.filter(function (e) {
+        return e && typeof e.name === 'string' && e.name && typeof e.path === 'string' && /^files\/[\w.-]+$/.test(e.path);
+      }).map(function (e) { return { name: e.name, path: e.path, size: Number(e.size) || 0 }; });
+      return { v: 1, savedAt: Number(j.savedAt) || 0, files: files };
+    }
+  }
+  function storeError(err, verb, name) {
+    const msg = String((err && err.message) || '');
+    const what = name ? 'file ' + name : 'bản lưu';
+    if (/row-level security|unauthorized|not authorized|403/i.test(msg)) return new DataError('Tài khoản không có quyền ' + verb + ' ' + what + ' trên máy chủ.');
+    if (/exceeded|too large|413|payload/i.test(msg)) return new DataError('File ' + (name || '') + ' quá lớn, máy chủ không nhận.');
+    if (/fetch|network|failed to/i.test(msg)) return new DataError('Mất kết nối khi ' + verb + ' ' + what + '. Kiểm tra mạng rồi thử lại.');
+    return new DataError('Không ' + verb + ' được ' + what + ' trên máy chủ.');
+  }
+
   // ---------- Vĩ mô thế giới (trang Vĩ mô, macro.html) ----------
   // Đi qua edge function vst-macro trên Supabase (supabase/functions/vst-macro): proxy có bộ nhớ đệm, chỉ cho các nguồn công khai
   // miễn phí đã khai báo sẵn (lịch Forex Factory, FRED, BIS, IMF, World Bank, ECB/Frankfurter, Vietcombank, RSS báo). Gửi access token
@@ -1614,6 +1727,7 @@ window.VST = window.VST || {};
 
   VST.VersionSource = VersionSource;
   VST.MacroSource = MacroSource;
+  VST.PowerrankStore = PowerrankStore;
   VST.ClockSource = ClockSource;
   VST.DataError = DataError;
   VST.ForeignSource = ForeignSource;
