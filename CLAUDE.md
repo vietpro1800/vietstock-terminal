@@ -38,7 +38,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   dải biểu tượng 46px, điện thoại ẩn `#side-body`), chạm lần nữa / chạm tab khác → mở. **Chia ô** `#layout-sel` 1/2/3/4 ô (`#chart-grid.fa-grid[data-layout]`, ô `.fa-cell`
   do `app.js` tạo; điện thoại xếp chồng, từ 768px 2 ô cạnh nhau, 3 ô = 1 lớn trái + 2 nhỏ, 4 ô = 2×2): mỗi ô một mã / khung / khoảng / chỉ báo / kiểu / thang riêng
   (`prefs.cells`, `layout`, `active`; các trường gốc của prefs = ô đang chọn để tương thích bản cũ), chạm ô → ô đang chọn (viền `--fa-tab` khi > 1 ô); thanh công cụ,
-  công cụ vẽ (mỗi ô một `.fa-tset` trong `#draw-tools`), nút Tự vẽ, phím tắt (`opts.isActive`) và cột phải (`syncSide`) theo ô đang chọn; ô mới lấy mã đầu tiên chưa dùng
+  công cụ vẽ (mỗi ô một `.fa-tset` trong `#draw-tools`), nút AI Art, phím tắt (`opts.isActive`) và cột phải (`syncSide`) theo ô đang chọn; ô mới lấy mã đầu tiên chưa dùng
   trong VNINDEX, VN30, VN30F1M, HPG…; chỉ ô trong bố cục được tải dữ liệu, ô bị bỏ gỡ biểu đồ (`ChartView.destroy`) nhưng giữ cấu hình.
   Từ 768px chia 2 cột — biểu đồ 3/4 trái, cột phải 1/4; nếu cao ≥ 560px thì gói trong 1 màn hình (không cuộn trang), các khung danh sách tự co giãn và cuộn bên trong.
   `chart.html` chỉ còn chuyển hướng về `index.html` (link cũ).
@@ -160,16 +160,28 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   - `js/chart-drawings.js` — `VST.chartDraw`: overlay vẽ riêng (`vstRect`, `vstCircle`, `vstTriangle`, `vstArrow`, `vstText`, `vstCrossLine`,
     `vstInfoLine`, `vstMeasure`, `vstFib`, `vstFibExt`, `vstFibTime`, `vstPitchfork`, `vstRegression`, `vstLong`, `vstShort`) + hàm tính thuần `calc`
     (Fibonacci, thước đo, vị thế, hồi quy). Kiểm thử chỉ báo + công cụ vẽ + nến tháng: `node tests/chart-studies.test.js`.
-  - `js/chart-auto.js` — `VST.chartAuto`, nút **"Tự vẽ"** (`#auto-btn`, chỉ dashboard nạp file này; chart.js bỏ qua nếu không có):
-    quy tắc cố định bằng code, không dùng AI. Hàm thuần `analyze(bars, { only, rsi, macd })` tìm đỉnh / đáy (fractal, zigzag theo ATR) rồi trả
-    `trend` (đường hỗ trợ / kháng cự xu hướng + kênh), `fib`, `sr` (vùng chạm ≥ 2 lần), `patterns` (hai / ba đỉnh đáy, vai đầu vai, tam giác,
-    nêm, cờ, cờ đuôi nheo, cốc tay cầm + mục tiêu), `sd` (vùng cung / cầu), `gaps` (chưa lấp), `div` (phân kỳ RSI / MACD), `elliott` (1-5, a-b-c, gợi ý),
+  - `js/chart-auto.js` — `VST.chartAuto`, nút **"AI Art"** (trước là "Tự vẽ"; `#auto-btn`, chỉ dashboard nạp file này; chart.js bỏ qua nếu không có):
+    thuật toán quy tắc cố định bằng code, không gọi mô hình AI (hộp ghi rõ). Hàm thuần `analyze(bars, { only, rsi, macd })` tìm đỉnh / đáy (fractal, zigzag theo ATR) rồi trả
+    `trend` (đường hỗ trợ / kháng cự xu hướng + kênh), `fib`, `fibExt` (Fibonacci mở rộng A–B–C: sóng ≥ 3 ATR, C hồi 23,6–88,6% chưa bị phá, mức 1 / 1,272 / 1,618 / 2),
+    `reg` (kênh hồi quy giá đóng cửa từ đỉnh / đáy lớn ≥ 30 nến trước, tối đa 150 nến, ± 2σ, R²), `sr` (vùng chạm ≥ 2 lần),
+    `pivot` (kỳ trước theo giờ VN: khung phút → ngày, khung ngày → tháng, tuần / tháng → năm; cổ điển P, R1–R3, S1–S3 + Camarilla H3/H4/L3/L4),
+    `patterns` (hai / ba đỉnh đáy, vai đầu vai, tam giác, nêm, cờ, cờ đuôi nheo, cốc tay cầm + mục tiêu), `harmonic` (Gartley, Bat, Butterfly, Crab theo tỷ lệ
+    `HARMONICS` trên zigzag 2 ATR, D là 1 trong 2 điểm xoay cuối, PRZ ± 0,5 ATR, mục tiêu 0,382 / 0,618 AD), `sd` (vùng cung / cầu),
+    `smc` (order block: nến ngược chiều cuối trước nhịp ≥ 1,5 ATR vượt đỉnh / thủng đáy 10 nến, bỏ khi giá đóng cửa xuyên qua; FVG 3 nến ≥ 0,25 ATR, cắt phần đã lấp; 2 vùng mỗi loại mỗi phía),
+    `gaps` (chưa lấp), `div` (phân kỳ RSI / MACD), `elliott` (1-5, a-b-c, gợi ý),
     `vp` (POC, VAH / VAL, vùng KL lớn), `candles` (nhấn chìm, búa, sao băng, sao mai / hôm), `plan` (vượt X → Y, thủng Z → W, lệnh mua có
-    mục tiêu / cắt lỗ ≥ 1 ATR / tỷ lệ lời lỗ); `summary(r, key, fp)` là dòng tóm tắt trong hộp tích chọn; `ITEMS`/`KEYS` là danh sách mục.
-    Overlay `vstAutoLine`, `vstAutoZone`, `vstAutoMark`, `vstAutoPath`, `vstAutoPlan`, `vstAutoVp` (khóa, không bắt chuột).
-    ChartView: `getAutoDraw()`, `setAutoDraw(keys)` (lưu `vst.autodraw.v1`), `openAutoPanel(anchor)` (hộp `.ca-panel`); hình nằm ở nhóm
-    overlay `auto`, tách khỏi hình người dùng (`drawings`, không lưu), vẽ lại sau mỗi `setData` / `setStudies` (đổi mã, khung, nến mới);
-    phân kỳ vẽ thêm trên khung RSI / MACD nếu đang bật. Kiểm thử: `node tests/chart-auto.test.js`.
+    mục tiêu / cắt lỗ ≥ 1 ATR / tỷ lệ lời lỗ); `summary(r, key, fp)` là dòng tóm tắt trong hộp tích chọn; `ITEMS`/`KEYS` là danh sách mục (16).
+    Overlay `vstAutoLine`, `vstAutoZone`, `vstAutoMark`, `vstAutoPath`, `vstAutoPlan`, `vstAutoVp`; Fibonacci mở rộng / kênh hồi quy / Fibonacci dùng công cụ vẽ tay
+    `vstFibExt` / `vstRegression` / `vstFib`. Màu / độ dày / nét đứt lấy `overlay.styles.line` trước `extendData`. **Sửa được như hình vẽ tay**: nét chính (đường, cạnh vùng,
+    tam giác nhãn nến) nhận chuột, nền và chữ không (để vẫn kéo được biểu đồ); `extendData.fixed` = chỉ xem (vp, elliott, plan, đường trên khung chỉ báo dưới).
+    ChartView: `getAutoDraw()`, `setAutoDraw(keys, { animate })`, `redrawAuto()` (nút "AI vẽ lại"), `openAutoPanel(anchor)` (hộp `.ca-panel`); hình nằm ở nhóm
+    overlay `auto`, vẽ lại sau mỗi `setData` / `setStudies` (đổi mã, khung, nến mới); phân kỳ vẽ thêm trên khung RSI / MACD nếu đang bật.
+    Mỗi hình có dấu `autoSig` (mục + loại + điểm đầu) ở `extendData.src`. Kéo / đổi màu / độ dày / nét / sửa chữ / khóa → `_own` chuyển thành hình vẽ của người dùng
+    (nhóm `drawings`, lưu `vst.drawings.v1` theo mã, hoàn tác được; `cleanDrawing` nhận tên `AUTO_TOOLS` + `cleanAutoExt` lọc extendData) và bản gốc cùng dấu không vẽ nữa;
+    xóa hình AI Art (hoặc hình đã sửa) → dấu vào `vst.autodraw.v1` = `{ on, hide: { mã: [dấu] } }` (tối đa 300/mã), "AI vẽ lại" xóa danh sách này của mã.
+    **Hiệu ứng bàn tay vẽ** (`_animateAuto`): chỉ khi bấm trong hộp (mục vừa bật, Chọn tất cả, AI vẽ lại), canvas `.ca-draw` + bàn tay `.ca-hand` (✍️) phủ khung giá,
+    vẽ từng nét theo `AUTO_STROKE` rồi hiện hình thật, tổng 2–4 giây; hình ngoài khung nhìn / khung chỉ báo dưới hiện ngay; dữ liệu làm mới trong lúc vẽ chờ vẽ xong;
+    bỏ qua khi `prefers-reduced-motion`. Kiểm thử: `node tests/chart-auto.test.js`.
     `js/backtest-chart.js` — biểu đồ trang backtest (Lightweight Charts), nạp sau `chart.js`.
   - `js/board.js` — danh mục theo dõi ở cột phải dashboard (Mã, Giá, +/-, %).
   - `js/priceboard.js` — bảng giá kiểu SSI iBoard (`VST.PriceTable`: Trần/Sàn/TC, 3 bước giá mua/bán, khớp lệnh,

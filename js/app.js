@@ -422,7 +422,7 @@ VST.auth.guard().then(function (ctx) {
     savePrefs();
   }
 
-  // Thanh công cụ, công cụ vẽ, nút Tự vẽ, tab mã gần đây theo ô đang chọn.
+  // Thanh công cụ, công cụ vẽ, nút AI Art, tab mã gần đây theo ô đang chọn.
   function renderActive() {
     const c = cur();
     rt.forEach(function (r, i) {
