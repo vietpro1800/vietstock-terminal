@@ -11,7 +11,7 @@ export const NSO_HOST = 'www.nso.gov.vn';
 
 export function norm(x: Cell): string {
   return String(x == null ? '' : x)
-    .normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'd')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'd')
     .toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
@@ -51,13 +51,29 @@ export function filePeriod(url: string): { y: number; m: number } | null {
   const name = decodeURIComponent(u.pathname.split('/').pop() || '');
   if (!/\.xlsx$/i.test(name)) return null;
   if (/(^|[-_. ])(en|eng)([-_. ]|$)|cpi|scoli|quy|q[1-4]\b|lao-dong|chuyen-de|kttg|du-bao|ksms|khung|xhkd|baocao|tong-quan/i.test(name)) return null;
-  // Vd: 02.-Bieu-T11.2026-final.xlsx, 2.-Bieu-thang-9.2026.xlsx, 2.-So-lieu-T11.2025.xlsx, 2.-So-lieu-6-thang-2025.xlsx
-  const mt = name.match(/^(?:\d+\.?-?\s*)?(?:bieu|so-lieu)-(?:so-lieu-)?(?:t|thang-)?(\d{1,2})(?:\.|-thang-)(20\d{2})(?:[-_.][^/]*)?\.xlsx$/i);
-  if (!mt) return null;
-  const m = Number(mt[1]);
-  const y = Number(mt[2]);
-  if (m < 1 || m > 12) return null;
-  return { y, m };
+  // Vd: 02.-Bieu-T11.2026-final.xlsx, 2.-Bieu-thang-9.2026.xlsx, 2.-So-lieu-T11.2025.xlsx, 2.-So-lieu-6-thang-2025.xlsx,
+  // 02-Bieu-T1-2024-1.xlsx (tháng và năm cách nhau bằng "-").
+  const mt = name.match(/^(?:\d+\.?-?\s*)?(?:bieu|so-lieu)-(?:so-lieu-)?(?:t|thang-)?(\d{1,2})(?:\.|-thang-|-)(20\d{2})(?:[-_.][^/]*)?\.xlsx$/i);
+  if (mt) {
+    const m = Number(mt[1]);
+    const y = Number(mt[2]);
+    return m >= 1 && m <= 12 ? { y, m } : null;
+  }
+  // Tên không ghi năm (vd 02.-Bieu-T2.xlsx, tải lên 2026/03): năm suy từ thư mục tải lên /uploads/YYYY/MM/ — biểu tháng m
+  // được đăng trong tháng m hoặc tháng sau đó, nên tháng thư mục nhỏ hơn m nghĩa là biểu của năm trước (vd T12 đăng tháng 1).
+  const mn = name.match(/^(?:\d+\.?-?\s*)?(?:bieu|so-lieu)-(?:so-lieu-)?(?:t|thang-)(\d{1,2})(?:-\d{1,2})?\.xlsx$/i);
+  const dir = u.pathname.match(/^\/wp-content\/uploads\/(20\d{2})\/(\d{2})\//);
+  if (!mn || !dir) return null;
+  const m = Number(mn[1]);
+  const fy = Number(dir[1]);
+  const fm = Number(dir[2]);
+  if (m < 1 || m > 12 || fm < 1 || fm > 12) return null;
+  return { y: fm >= m ? fy : fy - 1, m };
+}
+
+// Tiêu đề file trên WordPress của bản tiếng Anh (vd "02. Table Report T1.2026") — tên file vẫn là "Bieu-..." nên phải lọc theo tiêu đề.
+export function englishTitle(title: string): boolean {
+  return /\b(table|report|eng|english)\b/i.test(String(title || ''));
 }
 
 // Điền nội dung ô gộp ("!merges" của SheetJS) để mỗi cột của dòng tiêu đề có nhãn đầy đủ.
@@ -79,7 +95,9 @@ function title(aoa: Cell[][]): string {
 }
 
 export const SHEETS: Record<string, RegExp> = {
-  iip: /chi so san xuat cong nghiep (phan theo nganh|thang)/,
+  // Biểu tháng: "Chỉ số sản xuất công nghiệp phân theo ngành công nghiệp" / "... tháng 01 năm 2026"; biểu tháng 3 (kèm quý I)
+  // chỉ ghi "Chỉ số sản xuất công nghiệp".
+  iip: /chi so san xuat cong nghiep/,
   vdt: /von dau tu thuc hien tu nguon ngan sach/,
   retail: /tong muc ban le hang hoa/,
   xk: /hang hoa xuat khau/,
@@ -168,19 +186,24 @@ function columnLabels(head: Cell[][], width: number): string[] {
   return labs;
 }
 
-type Col = { c: number; mnum: number | null; ytd: boolean; growth: boolean; mom: boolean; plan: boolean; share: boolean; value: boolean; qty: boolean };
+const QUARTER_1 = /(^|[^a-z])quy i(?![iv])/;
 
-export function classify(lab: string, c: number): Col {
+type Col = { c: number; mnum: number | null; ytd: boolean; growth: boolean; mom: boolean; plan: boolean; pct: boolean; share: boolean; value: boolean; qty: boolean };
+
+// m: tháng báo cáo. Biểu tháng 3 ghi cột lũy kế là "Quý I năm 2025" (= 3 tháng đầu năm) thay vì "3 tháng".
+export function classify(lab: string, c: number, m = 0): Col {
   const mm = lab.match(/(?:^|[^\d])thang (\d{1,2})(?!\d)/);
+  const q1 = m === 3 && QUARTER_1.test(lab);
   // Bảng tháng 12: cột cả năm ghi "Năm 2024", "Ước tính năm 2024", "Sơ bộ năm 2024".
   const head = lab.replace(/^((uoc tinh|so bo|thuc hien|chinh thuc|ca)\s+)+/, '');
   return {
     c,
     mnum: mm ? Number(mm[1]) : null,
-    ytd: /(^|[^\d])\d{1,2} thang(?! \d)/.test(lab) || /(uoc tinh|so bo|ca|chinh thuc) nam \d{4}/.test(lab) || /^nam 20\d{2}/.test(head),
+    ytd: /(^|[^\d])\d{1,2} thang(?! \d)/.test(lab) || /(uoc tinh|so bo|ca|chinh thuc) nam \d{4}/.test(lab) || /^nam 20\d{2}/.test(head) || (q1 && !mm),
     growth: (/cung ky|nam truoc/.test(lab) || /so voi (thang \d{1,2} )?nam 20\d{2}/.test(lab)) && /so voi|%/.test(lab),
     mom: /thang truoc/.test(lab),
     plan: /ke hoach/.test(lab),
+    pct: /so voi|%/.test(lab),
     share: /co cau/.test(lab),
     value: /tri gia/.test(lab),
     qty: /\bluong\b/.test(lab) && !/tri gia/.test(lab),
@@ -229,7 +252,7 @@ export function parseTable(aoa: Cell[][], kind: string, y: number, m: number): R
   const r0 = firstDataRow(aoa, kind);
   if (r0 < 0) return out;
   const width = Math.max(...aoa.slice(0, r0 + 40).map((r) => (r ? r.length : 0)));
-  const cols = columnLabels(aoa.slice(0, r0), width).map(classify);
+  const cols = columnLabels(aoa.slice(0, r0), width).map((lab, c) => classify(lab, c, m));
   const [py, pm] = prevMonth(y, m);
   const trade = kind === 'xk' || kind === 'nk';
   const okTrade = (k: Col) => !trade || k.value;
@@ -242,8 +265,11 @@ export function parseTable(aoa: Cell[][], kind: string, y: number, m: number): R
     prev_yoy: pick((k) => k.mnum === pm && !k.ytd && k.growth && okTrade(k)),
     ytd_yoy: pick((k) => k.ytd && k.growth && !k.plan && okTrade(k)),
     mom: pick((k) => k.mom && (k.mnum === m || k.mnum === null)),
-    ytd_plan: pick((k) => k.plan),
+    ytd_plan: pick((k) => k.plan && k.pct),
+    plan_amt: pick((k) => k.plan && !k.pct && !k.growth),
   };
+  // Tháng 1: không có cột lũy kế của năm nay; cột "Năm 2025" (cả năm trước) không phải lũy kế → bỏ, dùng lại số tháng 1.
+  if (m === 1) { C.ytd = -1; C.ytd_yoy = -1; }
   const P = ym(y, m);
   const PP = ym(py, pm);
   const done = new Set<string>();
@@ -269,6 +295,17 @@ export function parseTable(aoa: Cell[][], kind: string, y: number, m: number): R
     put('ytd_yoy', C.ytd_yoy, P, true);
     put('mom', C.mom, P, true);
     put('ytd_plan', C.ytd_plan, P, false);
+    // Không có cột "% so với kế hoạch" (biểu tháng 1 chỉ ghi số kế hoạch năm) → tỷ lệ = lũy kế / kế hoạch × 100.
+    if (C.ytd_plan < 0 && C.plan_amt >= 0) {
+      const plan = num(row[C.plan_amt]);
+      const acc = num(row[C.ytd >= 0 ? C.ytd : C.m]);
+      if (plan && acc !== null) out.push({ s: s + '.ytd_plan', p: P, v: Math.round(acc / plan * 100000) / 1000 });
+    }
+    // Tháng 1: biểu chỉ có cột tháng 1, mà lũy kế từ đầu năm đến hết tháng 1 chính là tháng 1 → dùng lại số tháng (không ước tính).
+    if (m === 1) {
+      if (C.ytd < 0) put('ytd', C.m, P, false);
+      if (C.ytd_yoy < 0) put('ytd_yoy', C.m_yoy, P, true);
+    }
   }
   if (kind === 'vdt') {
     // Bảng tháng 12 không có dòng tổng "Địa phương" (chỉ có cấp tỉnh/huyện/xã) → địa phương = tổng số − trung ương.
@@ -294,7 +331,8 @@ export function parseCpi(aoa: Cell[][], y: number, m: number): Row[] {
   const C: Record<string, number> = {};
   labs.forEach((lab, c) => {
     if (c < 1 || !lab) return;
-    if (/binh quan/.test(lab)) { if (C.avg == null && !/quy/.test(lab)) C.avg = c; return; }
+    // "Bình quân quý I" chỉ là bình quân từ đầu năm ở biểu tháng 3.
+    if (/binh quan/.test(lab)) { if (C.avg == null && (!/quy/.test(lab) || (m === 3 && QUARTER_1.test(lab)))) C.avg = c; return; }
     if (m === 12 && /^nam 20\d{2} so voi nam/.test(lab)) { if (C.avg == null) C.avg = c; return; } // bình quân cả năm
     const part = lab.split('so voi').pop() || '';
     const t = part.match(/thang (\d{1,2}) nam (20\d{2})/);
@@ -322,6 +360,11 @@ export function parseCpi(aoa: Cell[][], y: number, m: number): Row[] {
       const v = num(row[c]);
       if (v === null) continue;
       out.push({ s: s + '.' + meas, p: P, v: pct ? Math.round(v * 1000) / 1000 : Math.round((v - 100) * 1000) / 1000 });
+    }
+    // Tháng 1: bình quân từ đầu năm so với cùng kỳ = chính tháng 1 so với cùng kỳ (theo định nghĩa, không ước tính).
+    if (m === 1 && C.avg == null && C.yoy != null) {
+      const v = num(row[C.yoy]);
+      if (v !== null) out.push({ s: s + '.avg', p: P, v: pct ? Math.round(v * 1000) / 1000 : Math.round((v - 100) * 1000) / 1000 });
     }
   }
   return out;
@@ -376,13 +419,16 @@ export function htmlText(html: string): string {
 }
 
 // Danh sách file biểu tháng từ WordPress REST (media). Mỗi mục: { url, date, post, y, m }.
-export function pickFiles(media: { source_url?: string; date?: string; post?: number }[], since = '2023-12-01'): { url: string; date: string; post: number; y: number; m: number }[] {
+// Bỏ bản tiếng Anh nhận ra qua tiêu đề (title.rendered của WordPress).
+export function pickFiles(media: { source_url?: string; date?: string; post?: number; title?: { rendered?: string } | string }[], since = '2023-12-01'): { url: string; date: string; post: number; y: number; m: number }[] {
   const seen = new Set<string>();
   const out: { url: string; date: string; post: number; y: number; m: number }[] = [];
   for (const it of media || []) {
     const url = String(it && it.source_url || '');
     const per = filePeriod(url);
     if (!per || seen.has(url)) continue;
+    const t = it.title;
+    if (englishTitle(typeof t === 'string' ? t : (t && t.rendered) || '')) continue;
     if (ym(per.y, per.m) < since) continue;
     seen.add(url);
     out.push({ url, date: String(it.date || ''), post: Number(it.post) || 0, y: per.y, m: per.m });

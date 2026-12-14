@@ -98,7 +98,7 @@ test('kịch bản giá dầu và tỷ giá dùng tham số giả định', func
   near(mv.scenario(-20, 0, { oilPass: 1, indirect: 0 }).oil, -0.7, 1e-12);
 });
 
-test('đèn chu kỳ: tăng tốc, chậm lại, lạm phát so mốc', function () {
+test('nhiệt kế kinh tế: tăng tốc, chậm lại, lạm phát so mốc', function () {
   const up = [1, 1, 1, 5, 6, 7];
   const dn = [8, 8, 8, 3, 2, 1];
   const mk = function (a) {
@@ -161,6 +161,22 @@ test('file cần nạp: chỉ file mới nhất của mỗi kỳ, bỏ file đã
   ];
   const p = mv.pendingFiles(list, done, now).map(function (f) { return f.url; });
   eq(p.join(','), 'a2,d');
+});
+
+test('file mới nhất của kỳ đọc lỗi (bản tiếng Anh) → lùi về file cũ hơn cùng kỳ', function () {
+  const list = [
+    { url: 'vi', y: 2026, m: 1, date: '2026-02-06T08:00:00', post: 1 },
+    { url: 'en', y: 2026, m: 1, date: '2026-03-01T14:00:00', post: 2 },
+    { url: 'q-ok', y: 2026, m: 3, date: '2026-04-14T08:00:00', post: 3 },
+    { url: 'q-en', y: 2026, m: 3, date: '2026-04-16T08:00:00', post: 4 },
+  ];
+  const now = Date.parse('2026-12-14T00:00:00Z');
+  const done = [
+    { url: 'en', ok: false, processed_at: '2026-12-13T00:00:00Z' },
+    { url: 'q-en', ok: false, processed_at: '2026-11-01T00:00:00Z' },
+    { url: 'q-ok', ok: true, processed_at: '2026-12-14T00:00:00Z' },
+  ];
+  eq(mv.pendingFiles(list, done, now).map(function (f) { return f.url; }).join(','), 'vi', 'kỳ đã có file đọc được thì không thử lại file lỗi');
 });
 
 console.log('macro-vn: ' + pass + ' đạt, ' + fail + ' lỗi');
