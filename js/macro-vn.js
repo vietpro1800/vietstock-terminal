@@ -1,7 +1,7 @@
 // Tab Vĩ mô → Việt Nam: hàm thuần xử lý số liệu kinh tế tháng của Việt Nam (bảng vn_macro, đọc từ biểu số liệu
 // hằng tháng của Tổng cục Thống kê qua edge function vst-macro) và các phép ƯỚC TÍNH bằng công thức (không phải AI):
 // làm mượt Holt có giảm dần xu hướng + khoảng sai số, ước tính CPI tháng tới theo hiệu ứng nền, kịch bản giá dầu/tỷ giá
-// với tham số GIẢ ĐỊNH, đèn chu kỳ kinh tế. Không DOM, không mạng — kiểm thử: node tests/macro-vn.test.js.
+// với tham số GIẢ ĐỊNH, nhiệt kế kinh tế. Không DOM, không mạng — kiểm thử: node tests/macro-vn.test.js.
 // Quy ước chuỗi: "<chỉ tiêu>.<số đo>", kỳ "YYYY-MM"; số đo m = giá trị tháng, ytd = lũy kế từ đầu năm,
 // yoy / ytd_yoy = % so cùng kỳ, mom = % so tháng trước, avg = bình quân từ đầu năm so cùng kỳ (CPI), ytd_plan = % kế hoạch năm.
 (function (root) {
@@ -172,7 +172,7 @@
     return { oil: oil, fx: fx, total: oil + fx };
   }
 
-  // ---------- Đèn chu kỳ ----------
+  // ---------- Nhiệt kế kinh tế (trước gọi là đèn chu kỳ) ----------
   // Mỗi chỉ tiêu: so bình quân 3 tháng gần nhất với 3 tháng trước đó (% so cùng kỳ).
   const CYCLE = [
     { s: 'iip.total.yoy', label: 'Sản xuất công nghiệp' },
@@ -282,20 +282,24 @@
     const seen = {};
     (done || []).forEach(function (f) { seen[f.url] = f; });
     now = now || Date.now();
-    // Một kỳ có thể có nhiều file (bản sửa "-1", "-thay-doi"...): chỉ đọc file tải lên sau cùng của kỳ đó.
-    const latest = {};
-    (list || []).forEach(function (f) {
-      const k = mkey(f.y, f.m);
-      if (!latest[k] || String(f.date) >= String(latest[k].date)) latest[k] = f;
+    // Một kỳ có thể có nhiều file (bản sửa "-1", "-thay-doi"...): đọc file tải lên sau cùng của kỳ đó.
+    // File mới nhất đọc lỗi (vd bản tiếng Anh đặt tên như bản tiếng Việt) → lùi về file cũ hơn cùng kỳ chưa đọc.
+    // File lỗi chỉ thử lại sau 7 ngày (có thể bộ đọc đã được sửa), và chỉ khi kỳ đó chưa có file nào đọc được.
+    const byKey = {};
+    (list || []).forEach(function (f) { const k = mkey(f.y, f.m); (byKey[k] = byKey[k] || []).push(f); });
+    const pick = {};
+    Object.keys(byKey).forEach(function (k) {
+      const files = byKey[k].slice().sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
+      let retry = null;
+      for (let i = 0; i < files.length; i++) {
+        const d = seen[files[i].url];
+        if (!d) { pick[files[i].url] = true; return; }
+        if (d.ok) return;
+        if (!retry && now - Date.parse(d.processed_at || 0) > 7 * 86400000) retry = files[i];
+      }
+      if (retry) pick[retry.url] = true;
     });
-    return (list || []).filter(function (f) {
-      if (latest[mkey(f.y, f.m)] !== f) return false;
-      const d = seen[f.url];
-      if (!d) return true;
-      if (d.ok) return false;
-      // File đọc lỗi: thử lại sau 7 ngày (có thể bộ đọc đã được sửa).
-      return now - Date.parse(d.processed_at || 0) > 7 * 86400000;
-    });
+    return (list || []).filter(function (f) { return pick[f.url]; });
   }
 
   VST.macroVn = {

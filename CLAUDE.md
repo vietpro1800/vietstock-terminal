@@ -243,7 +243,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   - `js/macro-vn.js` — số liệu tháng Việt Nam thuần (`VST.macroVn`): kho `toStore` từ bảng `vn_macro` (chuỗi `<chỉ tiêu>.<m|ytd|yoy|ytd_yoy|mom|avg|ytd_plan>`,
     kỳ `YYYY-MM`), `monthly`, `balance`, `ytdCurve`, `summary`, `ranked`, `pendingFiles` (file mới nhất mỗi kỳ chưa đọc; file lỗi thử lại sau 7 ngày) và
     các **ước tính bằng công thức** (ghi rõ "ước tính" trên trang): `holt`/`forecastSeries` (Holt giảm dần xu hướng, khoảng 80%), `cpiNext` (CPI tháng tới
-    theo hiệu ứng nền), `scenario` (giá dầu/tỷ giá → CPI, tham số giả định `SCENARIO_DEFAULTS`), `cycle` (đèn chu kỳ, mốc CPI giả định 4,5%).
+    theo hiệu ứng nền), `scenario` (giá dầu/tỷ giá → CPI, tham số giả định `SCENARIO_DEFAULTS`), `cycle` (Nhiệt kế kinh tế, trước gọi là đèn chu kỳ, mốc CPI giả định 4,5%).
     Kiểm thử: `node tests/macro-vn.test.js`. `js/macro-vn-page.js` — giao diện khối Việt Nam (`VST.macroVnPage.start(ctx, { openChart })`): đọc
     `vn_macro` theo trang 1000 dòng; tài khoản **admin** mở khối này thì trình duyệt gọi `vst-macro?src=vnlist` rồi `src=vnfile` từng file còn thiếu
     (mới nhất trước) để nạp số liệu Tổng cục Thống kê vào bảng. Số không có nguồn (PMI, đóng góp từng nhóm vào CPI, thị trường EU/ASEAN/Hàn/Nhật,

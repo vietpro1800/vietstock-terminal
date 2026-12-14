@@ -217,7 +217,7 @@ async function listVnFiles(): Promise<string> {
   // File biểu tháng có lúc tên "Bieu-...", có lúc "So-lieu-..." → tìm cả hai.
   for (const term of ['Bieu', 'So-lieu']) {
     for (let page = 1; page <= 3; page++) {
-      const r = await nsoGet(NSO + '/wp-json/wp/v2/media?search=' + term + '&per_page=100&page=' + page + '&_fields=date,source_url,post');
+      const r = await nsoGet(NSO + '/wp-json/wp/v2/media?search=' + term + '&per_page=100&page=' + page + '&_fields=date,source_url,post,title');
       if (!r.ok) break;
       const arr = await r.json();
       if (!Array.isArray(arr) || !arr.length) break;
@@ -283,7 +283,8 @@ async function vnFile(req: Request, p: URLSearchParams): Promise<{ status: numbe
   }
   const per = res.period ? res.period.y + '-' + String(res.period.m).padStart(2, '0') + '-01' : null;
   const payload = {
-    p_file: { url, period: per, uploaded_at: /^\d{4}-\d{2}-\d{2}T[\d:]{8}$/.test(date) ? date + '+07:00' : null, ok: !!per && res.rows.length > 0, note: res.note || (per ? '' : 'không đọc được kỳ báo cáo') },
+    p_file: { url, period: per, uploaded_at: /^\d{4}-\d{2}-\d{2}T[\d:]{8}$/.test(date) ? date + '+07:00' : null, ok: !!per && res.rows.length > 0,
+      note: res.note || (per ? '' : res.found && res.found.length === 0 ? 'không có bảng tiếng Việt (có thể là bản tiếng Anh)' : 'không đọc được kỳ báo cáo') },
     p_rows: res.rows.map((x) => ({ s: x.s, p: x.p, v: x.v, r: per })),
   };
   const base = Deno.env.get('SUPABASE_URL') || '';
@@ -319,7 +320,9 @@ async function vnCheck(p: URLSearchParams): Promise<string> {
   const res = await readVnFile(url, post, dump);
   const series = new Set(res.rows.map((x) => x.s.split('.').slice(0, -1).join('.') || x.s));
   const body = JSON.stringify({ url, period: res.period, found: res.found, rows: res.rows.length, series: [...series], note: res.note, ms: Date.now() - t0 });
-  console.log('vst-macro vncheck', url, JSON.stringify(res.rows));
+  // Nhật ký giới hạn ~10 KB mỗi dòng → ghi các dòng số liệu theo từng phần 60 dòng (phần i/n) để đọc lại đủ khi gỡ lỗi.
+  const parts = Math.max(1, Math.ceil(res.rows.length / 60));
+  for (let i = 0; i < parts; i++) console.log('vst-macro vncheck', url, (i + 1) + '/' + parts, JSON.stringify(res.rows.slice(i * 60, i * 60 + 60)));
   vnChecks.set(url, { at: Date.now(), body });
   return body;
 }

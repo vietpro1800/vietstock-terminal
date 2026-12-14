@@ -215,6 +215,120 @@ function near(a, b, tol, msg) { if (!(Math.abs(a - b) <= tol)) throw new Error((
     eq(j && j.y, 2026); eq(j && j.m, 1);
   });
 
+  test('tên file lạ: tháng-năm cách bằng "-", tên không ghi năm (năm theo thư mục tải lên)', function () {
+    const N = 'https://www.nso.gov.vn/wp-content/uploads/';
+    eq(JSON.stringify(vn.filePeriod(N + '2024/01/02-Bieu-T1-2024-1.xlsx')), '{"y":2024,"m":1}');
+    eq(JSON.stringify(vn.filePeriod(N + '2026/03/02.-Bieu-T2.xlsx')), '{"y":2026,"m":2}');
+    eq(JSON.stringify(vn.filePeriod(N + '2027/01/02.-Bieu-T12.xlsx')), '{"y":2026,"m":12}', 'T12 đăng tháng 1 năm sau');
+    eq(vn.filePeriod(N + '2026/03/02.-Bieu-T2_EN_Tonghop-chung.xlsx'), null, 'bản tiếng Anh');
+    ok(vn.englishTitle('02. Table Report T1.2026'));
+    ok(vn.englishTitle('IIP -ENG'));
+    ok(!vn.englishTitle('02. Bieu T2'));
+    const f = vn.pickFiles([
+      { source_url: N + '2026/03/02.-Bieu-T1.2026.xlsx', date: '2026-03-01T14:00:09', post: 60243, title: { rendered: '02. Table Report T1.2026' } },
+      { source_url: N + '2026/02/02.-Bieu-T1.2026.xlsx', date: '2026-02-06T08:27:27', post: 60241, title: { rendered: '02. Bieu T1.2026' } },
+      { source_url: N + '2026/03/02.-Bieu-T2.xlsx', date: '2026-03-06T08:31:52', post: 60365, title: { rendered: '02. Bieu T2' } },
+    ]);
+    eq(f.map((x) => x.y + '-' + x.m + '@' + x.post).join(','), '2026-1@60241,2026-2@60365');
+  });
+
+  test('biểu tháng 3: cột "Quý I" là lũy kế 3 tháng; bảng IIP chỉ ghi "Chỉ số sản xuất công nghiệp"', function () {
+    const iip = [
+      ['6. Chỉ số sản xuất công nghiệp'], [], [null, null, null, null, '%'],
+      [null, 'Tháng 2', 'Tháng 3 ', 'Tháng 3', 'Quý I'],
+      [null, 'năm 2025', 'năm 2025', 'năm 2025', 'năm 2025'],
+      [null, 'so với', 'so với', 'so với', 'so với'],
+      [null, 'cùng kỳ', 'tháng', 'cùng kỳ', 'cùng kỳ '],
+      [null, 'năm trước', 'trước', 'năm trước', 'năm trước'],
+      ['Toàn ngành công nghiệp', 117.56, 112.02, 108.63, 107.82],
+    ];
+    const xk = [
+      ['20. Hàng hóa xuất khẩu'], [], [null, null, null, null, null, null, null, 'Nghìn tấn; Triệu USD'],
+      [null, null, 'Sơ bộ', 'Sơ bộ', null, 'Sơ bộ', 'Sơ bộ', null, 'Tháng 3 năm 2025', 'Tháng 3 năm 2025', null, 'Quý I năm 2025', 'Quý I năm 2025'],
+      [null, null, 'tháng 3', 'tháng 3', null, 'quý I', 'quý I', null, 'so với cùng kỳ', 'so với cùng kỳ', null, 'so với cùng kỳ', 'so với cùng kỳ'],
+      [null, null, 'năm 2025', 'năm 2025', null, 'năm 2025', 'năm 2025', null, 'năm trước (%)', 'năm trước (%)', null, 'năm trước (%)', 'năm trước (%)'],
+      [null, null, 'Lượng', 'Trị giá', null, 'Lượng', 'Trị giá', null, 'Lượng', 'Trị giá', null, 'Lượng', 'Trị giá'],
+      ['TỔNG TRỊ GIÁ', null, null, 38509.84, null, null, 102835.88, null, null, 114.49, null, null, 110.64],
+    ];
+    const vdt = [
+      ['17. Vốn đầu tư thực hiện từ nguồn ngân sách Nhà nước'], [null, null, null, null, null, null, 'Tỷ đồng'],
+      [null, null, 'Thực hiện', 'Ước tính ', 'Ước tính ', 'Quý I năm', 'Quý I năm'],
+      [null, null, 'tháng 02', 'tháng 3', 'quý I', '2025 so với', '2025 so với'],
+      [null, null, 'năm', 'năm', 'năm', ' kế hoạch', 'cùng kỳ'],
+      [null, null, '2025', '2025', '2025', '2025 (%)', 'năm trước (%)'],
+      ['TỔNG SỐ', null, 37702.25, 43972.68, 116875.86, 13.46, 119.78],
+    ];
+    const cpi = [
+      ['23. Chỉ số giá tiêu dùng, chỉ số giá vàng, chỉ số giá đô la'], ['và lạm phát cơ bản tháng 3 năm 2025'], [],
+      [null, null, 'Tháng 3 năm 2025 so với', 'Tháng 3 năm 2025 so với', 'Tháng 3 năm 2025 so với', 'Tháng 3 năm 2025 so với', 'Bình quân quý I'],
+      [null, null, 'Kỳ gốc', 'Tháng 3', 'Tháng 12', 'Tháng 02', 'năm 2025'],
+      [null, null, '(2019)', 'năm', 'năm', 'năm', 'so với cùng kỳ'],
+      [null, null, null, '2024', '2024', '2025', 'năm trước'],
+      ['CHỈ SỐ GIÁ TIÊU DÙNG', null, 118.66, 103.13, 101.3, 99.97, 103.22],
+    ];
+    const r = vn.parseWorkbook({ '6.IIP': iip, '17.VDTNSNN': vdt, '20.XK tháng': xk, '23.CPI': cpi });
+    eq(JSON.stringify(r.period), '{"y":2025,"m":3}');
+    const P = '2025-03-01';
+    near(get(r.rows, 'iip.total.yoy', P), 8.63, 1e-9); near(get(r.rows, 'iip.total.mom', P), 12.02, 1e-9);
+    near(get(r.rows, 'iip.total.ytd_yoy', P), 7.82, 1e-9);
+    near(get(r.rows, 'iip.total.yoy', '2025-02-01'), 17.56, 1e-9);
+    eq(get(r.rows, 'xk.total.m', P), 38509.84); eq(get(r.rows, 'xk.total.ytd', P), 102835.88);
+    near(get(r.rows, 'xk.total.ytd_yoy', P), 10.64, 1e-9);
+    eq(get(r.rows, 'vdt.total.ytd', P), 116875.86); eq(get(r.rows, 'vdt.total.ytd_plan', P), 13.46);
+    near(get(r.rows, 'vdt.total.ytd_yoy', P), 19.78, 1e-9);
+    near(get(r.rows, 'cpi.total.avg', P), 3.22, 1e-9);
+    // Biểu tháng khác không lấy cột "Quý ..." làm lũy kế.
+    eq(vn.classify('quy i nam 2025', 1, 6).ytd, false);
+    eq(vn.classify('quy ii nam 2025', 1, 3).ytd, false);
+  });
+
+  test('biểu tháng 1: lũy kế = tháng 1 khi bảng không có cột lũy kế', function () {
+    const retail = [
+      ['13. Tổng mức bán lẻ hàng hóa và doanh thu dịch vụ tiêu dùng'], [null, null, null, 'Tỷ đồng'],
+      [null, 'Thực hiện', 'Ước tính', 'Tháng 1 năm 2026'],
+      [null, 'tháng 12 năm 2025', 'tháng 1 năm 2026', 'so với cùng kỳ năm trước (%)'],
+      ['Tổng số', 600000, 610000, 109.5],
+    ];
+    const iip = [
+      ['2. Chỉ số sản xuất công nghiệp tháng 01 năm 2026'], [],
+      [null, 'Tháng 01 năm 2026 so với tháng trước', 'Tháng 01 năm 2026 so với cùng kỳ năm trước'],
+      ['Toàn ngành công nghiệp', 99.76, 121.54],
+    ];
+    const cpi = [
+      ['16. Chỉ số giá tiêu dùng'], ['và lạm phát cơ bản tháng 01 năm 2026'],
+      [null, 'Tháng 01 năm 2026 so với Tháng 01 năm 2025', 'Tháng 01 năm 2026 so với Tháng 12 năm 2025'],
+      ['CHỈ SỐ GIÁ TIÊU DÙNG', 103.1, 100.5],
+    ];
+    const r = vn.parseWorkbook({ '2. IIP': iip, '13. Tongmuc': retail, '16. CPI': cpi });
+    eq(JSON.stringify(r.period), '{"y":2026,"m":1}');
+    const P = '2026-01-01';
+    eq(get(r.rows, 'retail.total.m', P), 610000); eq(get(r.rows, 'retail.total.ytd', P), 610000);
+    near(get(r.rows, 'retail.total.ytd_yoy', P), 9.5, 1e-9);
+    near(get(r.rows, 'iip.total.ytd_yoy', P), 21.54, 1e-9);
+    near(get(r.rows, 'cpi.total.avg', P), 3.1, 1e-9);
+    near(get(r.rows, 'cpi.total.ytd', P), 0.5, 1e-9);
+  });
+
+  test('biểu tháng 1: cột "Năm 2025" (cả năm trước) không phải lũy kế; % kế hoạch = lũy kế / kế hoạch', function () {
+    const xk = [
+      ['6. Trị giá hàng hóa xuất khẩu ước tính tháng 01 năm 2026'], [null, null, null, 'Triệu USD'],
+      [null, 'Trị giá', 'Trị giá', 'Trị giá'],
+      [null, 'Năm 2025', 'Ước tính tháng 1 năm 2026', 'Tháng 1 năm 2026 so với cùng kỳ năm trước (%)'],
+      ['TỔNG TRỊ GIÁ', 475059.57, 43189.637, 129.67],
+    ];
+    const vdt = [
+      ['4. Vốn đầu tư thực hiện từ nguồn ngân sách Nhà nước'], [null, null, null, 'Tỷ đồng'],
+      [null, 'Kế hoạch năm 2026', 'Ước tính tháng 1 năm 2026', 'Tháng 1 năm 2026 so với cùng kỳ năm trước (%)'],
+      ['Tổng số', 890478.591, 43121.62, 119.28],
+    ];
+    const r = vn.parseWorkbook({ '6. XK': xk, '4. VDT': vdt });
+    eq(JSON.stringify(r.period), '{"y":2026,"m":1}');
+    const P = '2026-01-01';
+    eq(get(r.rows, 'xk.total.ytd', P), 43189.637, 'lũy kế tháng 1 = tháng 1, không lấy cột cả năm trước');
+    near(get(r.rows, 'xk.total.ytd_yoy', P), 29.67, 1e-9);
+    near(get(r.rows, 'vdt.total.ytd_plan', P), 4.843, 1e-9, 'tỷ lệ so với kế hoạch tính từ số kế hoạch');
+  });
+
   test('htmlText bỏ thẻ và script', function () {
     eq(vn.htmlText('<p>Tăng <b>13,6%</b></p><script>x()</script>&nbsp;ok').trim(), 'Tăng 13,6% ok');
   });

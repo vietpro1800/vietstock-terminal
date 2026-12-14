@@ -255,7 +255,7 @@
     function renderCycle() {
       const c = mv.cycle(state.st);
       const box = $('vn-cycle');
-      if (!c || !c.growth) { box.innerHTML = '<p class="dim">Chưa đủ số liệu để chấm đèn chu kỳ.</p>'; return; }
+      if (!c || !c.growth) { box.innerHTML = '<p class="dim">Chưa đủ số liệu để đo nhiệt kế kinh tế.</p>'; return; }
       const word = c.growth === 'up' ? 'Tăng tốc' : c.growth === 'down' ? 'Chậm lại' : 'Đi ngang';
       box.innerHTML = '<div class="vn-lights">' +
         '<div class="vn-light ' + c.growth + '"><b>Tăng trưởng: ' + esc(word) + '</b><span>Đến ' + esc(mv.monthLabel(c.end)) + ', điểm ' + (c.score > 0 ? '+' : '') + c.score + ' trên thang −5 đến +5</span></div>' +
