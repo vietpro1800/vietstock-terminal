@@ -1,4 +1,4 @@
-// Kiểm thử phần tính của nút "Tự vẽ" (js/chart-auto.js) bằng nến giả lập có hình dạng biết trước:
+// Kiểm thử phần tính của nút "AI Art" (js/chart-auto.js) bằng nến giả lập có hình dạng biết trước:
 // node tests/chart-auto.test.js
 const path = require('path');
 globalThis.window = globalThis;
@@ -44,9 +44,9 @@ function walk(n, seed) {
 }
 const types = (r) => (r.patterns || []).map((p) => p.type);
 
-test('danh mục: 11 mục, khóa không trùng, có nhãn tiếng Việt', function () {
-  eq(A.ITEMS.length, 11);
-  eq(new Set(A.KEYS).size, 11);
+test('danh mục: 16 mục, khóa không trùng, có nhãn tiếng Việt', function () {
+  eq(A.ITEMS.length, 16);
+  eq(new Set(A.KEYS).size, 16);
   A.ITEMS.forEach((it) => ok(it.label && it.hint, it.key));
 });
 
@@ -198,6 +198,113 @@ test('giá đi ngang tuyệt đối (khối lượng 0) không làm hỏng phân
   const r = A.analyze(b);
   A.KEYS.forEach((k) => ok(typeof A.summary(r, k) === 'string', k));
   ok(!r.patterns.length && !r.candles.length);
+});
+
+test('Fibonacci mở rộng: sóng tăng A–B rồi hồi về C cho mục tiêu C + AB × mức', function () {
+  const b = shape([[0, 100], [40, 100], [80, 150], [100, 125], [110, 130]], { noise: 0.002 });
+  const x = A.analyze(b, { only: ['fibExt'] }).fibExt;
+  ok(x, 'phải tìm thấy');
+  eq(x.dir, 'up');
+  ok(x.b.price > 145 && x.c.price < 130, 'B ~150, C ~125');
+  const ab = x.b.price - x.a.price;
+  ok(Math.abs(x.levels[2].price - (x.c.price + ab * 1.618)) < 1e-9, 'mức 1,618');
+  ok(x.retrace > 0.236 && x.retrace < 0.886);
+});
+
+test('kênh hồi quy: xu hướng tăng đều cho kênh tăng, R² cao', function () {
+  const b = shape([[0, 50], [160, 90]], { noise: 0.01 });
+  const x = A.analyze(b, { only: ['reg'] }).reg;
+  ok(x, 'phải có kênh');
+  eq(x.dir, 'up');
+  ok(x.r2 > 0.8, 'R² ' + x.r2);
+  ok(x.upper > x.end && x.lower < x.end);
+  ok(x.i1 === b.length - 1 && x.i1 - x.i0 + 1 >= 20);
+});
+
+test('Pivot: khung ngày tính theo tháng trước, đúng công thức cổ điển và Camarilla', function () {
+  const b = [];
+  const t0 = Date.UTC(2026, 0, 1);
+  for (let i = 0; i < 70; i++) {
+    const c = 20 + (i % 7);
+    b.push({ timestamp: t0 + i * 86400000, open: c, high: c + 1, low: c - 1, close: c, volume: 1000 });
+  }
+  const x = A.analyze(b, { only: ['pivot'] }).pivot;
+  ok(x, 'phải có pivot');
+  eq(x.period, 'month');
+  // Tháng trước của nến cuối (11/3/2026) là tháng 2.
+  let H = -Infinity, L = Infinity, C = 0;
+  b.forEach((q) => { const m = new Date(q.timestamp + 7 * 3600000).getUTCMonth(); if (m === 1) { H = Math.max(H, q.high); L = Math.min(L, q.low); C = q.close; } });
+  const g = (nm) => x.levels.find((q) => q.name === nm).price;
+  const P = (H + L + C) / 3;
+  ok(Math.abs(g('P') - P) < 1e-9, 'P');
+  ok(Math.abs(g('R1') - (2 * P - L)) < 1e-9 && Math.abs(g('S1') - (2 * P - H)) < 1e-9, 'R1/S1');
+  ok(Math.abs(g('H3') - (C + 1.1 * (H - L) / 4)) < 1e-9, 'H3');
+  ok(g('R3') > g('R2') && g('R2') > g('R1') && g('S1') > g('S2') && g('S2') > g('S3'));
+});
+
+test('Pivot: khung phút tính theo ngày trước', function () {
+  const b = [], t0 = Date.UTC(2026, 2, 2, 2, 0); // 9:00 giờ VN
+  for (let d = 0; d < 3; d++) for (let k = 0; k < 40; k++) {
+    const c = 10 + d + k * 0.01;
+    b.push({ timestamp: t0 + d * 86400000 + k * 5 * 60000, open: c, high: c + 0.05, low: c - 0.05, close: c, volume: 100 });
+  }
+  const x = A.analyze(b, { only: ['pivot'] }).pivot;
+  ok(x && x.period === 'day', 'kỳ ngày');
+  eq(x.from, 80);
+  ok(Math.abs(x.prev.close - b[79].close) < 1e-9);
+});
+
+test('Order block và FVG: nhịp bứt phá tạo FVG tăng và order block tăng chưa bị phá', function () {
+  const b = [];
+  const t0 = Date.UTC(2025, 0, 1);
+  const push = (o, h, l, c) => b.push({ timestamp: t0 + b.length * 86400000, open: o, high: h, low: l, close: c, volume: 1000 });
+  for (let i = 0; i < 60; i++) { const c = 100 + Math.sin(i / 3); push(c, c + 0.5, c - 0.5, c + 0.1); }
+  push(100.3, 100.4, 99.4, 99.5); // nến giảm cuối cùng
+  push(99.6, 103.2, 99.5, 103); // bứt phá
+  push(104, 106.5, 103.9, 106.3); // đáy 103,9 > đỉnh nến 60 (100,4): FVG tăng
+  push(108, 110, 107.5, 109.5);
+  for (let i = 0; i < 10; i++) push(109.5, 110.5, 108.8, 110);
+  const x = A.analyze(b, { only: ['smc'] }).smc;
+  ok(x.ob.some((z) => z.kind === 'bull' && z.i === 60), 'order block tăng ở nến giảm cuối');
+  ok(x.fvg.some((z) => z.kind === 'bull' && z.lo >= 100.4 && z.hi <= 108.8), 'FVG tăng');
+  x.fvg.concat(x.ob).forEach((z) => ok(z.hi > z.lo));
+});
+
+test('Order block bị giá đóng cửa xuyên qua thì bỏ', function () {
+  const b = [];
+  const t0 = Date.UTC(2025, 0, 1);
+  const push = (o, h, l, c) => b.push({ timestamp: t0 + b.length * 86400000, open: o, high: h, low: l, close: c, volume: 1000 });
+  for (let i = 0; i < 60; i++) { const c = 100 + Math.sin(i / 3); push(c, c + 0.5, c - 0.5, c + 0.1); }
+  push(100.3, 100.4, 99.4, 99.5);
+  push(99.6, 103.2, 99.5, 103);
+  push(104, 106.5, 103.9, 106.3);
+  for (let i = 0; i < 6; i++) push(106 - i * 2, 106.5 - i * 2, 104 - i * 2.2, 104.5 - i * 2.2);
+  const x = A.analyze(b, { only: ['smc'] }).smc;
+  ok(!x.ob.some((z) => z.kind === 'bull' && z.i === 60), 'đã bị phá');
+});
+
+test('Harmonic: mô hình Gartley tăng theo đúng tỷ lệ', function () {
+  // X=100, A=150 (XA 50), B = A − 0,618·50 = 119,1, C = B + 0,618·AB(30,9) = 138,2, D = A − 0,786·50 = 110,7 (CD/BC = 27,5/19,1 ≈ 1,44)
+  const b = shape([[0, 120], [30, 100], [70, 150], [95, 119.1], [115, 138.2], [140, 110.7], [146, 114]], { noise: 0.002 });
+  const x = A.analyze(b, { only: ['harmonic'] }).harmonic;
+  ok(x.length, 'phải tìm thấy');
+  const g = x.find((p) => p.type === 'gartley');
+  ok(g, 'Gartley, nhận ' + x.map((p) => p.type).join(','));
+  eq(g.dir, 'up');
+  eq(g.points.map((p) => p.label).join(''), 'XABCD');
+  ok(g.targets[0] > g.points[4].price && g.targets[1] > g.targets[0]);
+});
+
+test('Harmonic: giá đi ngẫu nhiên không báo lỗi, tỷ lệ đúng khoảng', function () {
+  for (let s = 1; s <= 12; s++) {
+    const r = A.analyze(walk(400, s), { only: ['harmonic'] });
+    (r.harmonic || []).forEach((p) => { ok(p.points.length === 5); ok(isFinite(p.ratios.xd)); });
+  }
+});
+
+test('các mục mới có tóm tắt', function () {
+  const r = A.analyze(walk(300, 5));
+  ['fibExt', 'reg', 'pivot', 'harmonic', 'smc'].forEach((k) => { ok(A.KEYS.indexOf(k) >= 0, k); ok(typeof A.summary(r, k) === 'string', k); });
 });
 
 console.log((fail ? '✗' : '✓') + ' chart-auto: ' + pass + ' đạt, ' + fail + ' lỗi');

@@ -1614,18 +1614,18 @@ body.fa .notice { margin: 6px var(--gutter) 0; }
 }
 .fa-ind-btn:hover { background: var(--fa-row-a); }
 .fa-ind-btn i { font-style: italic; font-weight: 700; font-family: Georgia, serif; }
-/* Nút "Tự vẽ" (js/chart-auto.js): sáng màu khi đang bật ít nhất một mục, kèm số mục. */
+/* Nút "AI Art" (js/chart-auto.js): sáng màu khi đang bật ít nhất một mục, kèm số mục. */
 .fa-auto-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .fa-auto-btn.on { color: var(--fa-tab); }
 .ca-count { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--fa-tab); color: #fff; font-size: 11px; line-height: 18px; text-align: center; }
 .ca-count[hidden] { display: none; }
-/* Hộp tích chọn của nút "Tự vẽ" (chart.js đặt vị trí dưới nút). */
+/* Hộp tích chọn của nút "AI Art" (chart.js đặt vị trí dưới nút). */
 .ca-panel {
   position: fixed; z-index: 60; width: 340px; max-width: calc(100vw - 8px); max-height: 80vh; display: flex; flex-direction: column;
   background: var(--fa-nav); border: 1px solid var(--fa-line); border-radius: 6px; box-shadow: var(--pop-shadow); color: var(--fa-text);
 }
 .ca-panel[hidden] { display: none; }
-.ca-head { flex: none; display: flex; align-items: center; gap: 2px; padding: 4px 4px 4px 12px; border-bottom: 1px solid var(--fa-line); }
+.ca-head { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 4px 4px 4px 12px; border-bottom: 1px solid var(--fa-line); }
 .ca-head h3 { flex: 1; font-size: 15px; font-weight: 600; }
 .ca-head button:not(.cs-x) { min-height: 36px; padding: 0 8px; border: 0; border-radius: 4px; background: none; color: var(--fa-tab); font-size: 12px; cursor: pointer; }
 .ca-head button:not(.cs-x):hover { background: var(--fa-row-a); }
@@ -1636,6 +1636,12 @@ body.fa .notice { margin: 6px var(--gutter) 0; }
 .ca-item input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--fa-tab); }
 .ca-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 13px; }
 .ca-text small { font-size: 11.5px; color: var(--fa-dim); line-height: 1.35; }
+/* Hiệu ứng bàn tay vẽ (chart.js _animateAuto): lớp canvas phủ khung biểu đồ + bàn tay cầm bút, đầu bút ở góc dưới trái. */
+.ca-draw { position: absolute; left: 0; top: 0; z-index: 5; pointer-events: none; }
+.ca-hand {
+  position: absolute; left: 0; top: 0; z-index: 6; margin: -26px 0 0 -3px; font-size: 26px; line-height: 1;
+  pointer-events: none; will-change: transform; filter: drop-shadow(0 2px 3px var(--overlay));
+}
 .ca-note { flex: none; margin: 0; padding: 8px 12px; border-top: 1px solid var(--fa-line); font-size: 11.5px; color: var(--fa-dim); line-height: 1.4; }
 .fa-type select {
   height: 36px; padding: 0 4px; border: 0; border-radius: 4px; background: none;

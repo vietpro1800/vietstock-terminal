@@ -47,5 +47,36 @@ test('paneHeightFor: kéo đổi độ cao trong giới hạn 40–480 px và ch
   eq(T.paneHeightFor(96, 10, -50), 96);  // không còn chỗ: không cao thêm
 });
 
+
+test('cleanDrawing: hình AI Art đã sửa giữ màu, chữ, nhãn, dấu nguồn; bỏ trường lạ', function () {
+  const d = T.cleanDrawing({ name: 'vstAutoLine', points: [{ timestamp: 1, value: 2 }, { timestamp: 3, value: 4 }],
+    extendData: { color: '#089981', text: 'Hỗ trợ', extend: 'right', textAt: 'edge', src: 'trend|vstAutoLine|1|2.000', edge: 220, fixed: true, evil: '<b>' } });
+  eq(d.extendData.color, '#089981'); eq(d.extendData.text, 'Hỗ trợ'); eq(d.extendData.extend, 'right');
+  eq(d.extendData.src, 'trend|vstAutoLine|1|2.000');
+  eq(d.extendData.edge, undefined); eq(d.extendData.fixed, undefined); eq(d.extendData.evil, undefined);
+  const z = T.cleanDrawing({ name: 'vstAutoPath', points: [{ timestamp: 1, value: 2 }], extendData: { labels: ['X', 5, 'A'], color: 'red', title: 'Gartley' } });
+  eq(z.extendData.labels.join(','), 'X,,A'); eq(z.extendData.color, undefined); eq(z.extendData.title, 'Gartley');
+  const f = T.cleanDrawing({ name: 'vstFibExt', points: [{ timestamp: 1, value: 2 }], extendData: { src: 'fibExt|vstFibExt|1|2.000', x: 1 } });
+  eq(f.extendData.src, 'fibExt|vstFibExt|1|2.000'); eq(f.extendData.x, undefined);
+  eq(T.cleanDrawing({ name: 'vstAutoPlan', points: [{ timestamp: 1, value: 2 }] }), null); // kịch bản chỉ xem, không lưu
+});
+
+test('autoSig: theo mục, loại hình và điểm đầu (làm tròn 4 chữ số)', function () {
+  const a = T.autoSig({ _k: 'sr', name: 'vstAutoZone', points: [{ timestamp: 10, value: 23.4567 }, { timestamp: 10, value: 1 }] });
+  eq(a, 'sr|vstAutoZone|10|23.46');
+  eq(T.autoSig({ _k: 'sr', name: 'vstAutoZone', points: [{ timestamp: 10, value: 23.4571 }, { timestamp: 99, value: 5 }] }), a);
+});
+
+test('nét bàn tay: đường kéo dài tới mép phải, vùng là khung chữ nhật, cắt phần bên trái khung nhìn', function () {
+  const l = T.AUTO_STROKE.vstAutoLine([{ x: 10, y: 10 }, { x: 20, y: 20 }], { extend: 'right' }, 100);
+  eq(l[1].x, 100); near(l[1].y, 100);
+  const z = T.AUTO_STROKE.vstAutoZone([{ x: 10, y: 10 }, { x: 10, y: 30 }], { toEdge: true }, 100);
+  eq(z.length, 5); eq(z[1].x, 100); eq(z[2].y, 30);
+  const c = T.clipStroke([{ x: -10, y: 0 }, { x: 10, y: 20 }], 100, 100);
+  eq(c[0].x, 0); near(c[0].y, 10);
+  eq(T.clipStroke([{ x: -10, y: 0 }, { x: -5, y: 5 }], 100, 100), null); // ngoài khung nhìn: hiện ngay
+  eq(T.AUTO_STROKE.vstAutoLine([{ x: NaN, y: 1 }, { x: 2, y: 2 }], {}, 100), null);
+});
+
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);

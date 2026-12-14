@@ -1,6 +1,7 @@
-// Tự vẽ trên Đồ thị kỹ thuật: tìm đỉnh / đáy rồi suy ra đường xu hướng, kênh giá, Fibonacci, hỗ trợ / kháng cự,
-// mô hình giá, vùng cung cầu, khoảng trống giá, phân kỳ RSI / MACD, sóng Elliott (gợi ý), vùng khối lượng lớn,
-// mô hình nến và kịch bản giao dịch. Toàn bộ là quy tắc cố định viết bằng code (không dùng AI), chạy trên máy người xem.
+// AI Art (trước là "Tự vẽ") trên Đồ thị kỹ thuật: tìm đỉnh / đáy rồi suy ra đường xu hướng, kênh giá, Fibonacci thoái lui / mở rộng,
+// hỗ trợ / kháng cự, điểm xoay Pivot, mô hình giá, mô hình Harmonic, vùng cung cầu, Order block / FVG, khoảng trống giá, kênh hồi quy,
+// phân kỳ RSI / MACD, sóng Elliott (gợi ý), vùng khối lượng lớn, mô hình nến và kịch bản giao dịch.
+// Toàn bộ là thuật toán quy tắc cố định viết bằng code (không gọi mô hình ngôn ngữ), chạy trên máy người xem.
 // Phần tính (VST.chartAuto.analyze và các hàm con) là hàm thuần để kiểm thử bằng Node: tests/chart-auto.test.js.
 // Phần vẽ (overlay vstAuto*) chỉ đăng ký khi thư viện KLineChart đã nạp; chart.js tạo các hình theo kết quả phân tích.
 // Nến đầu vào: [{ timestamp, open, high, low, close, volume }] tăng dần theo thời gian. Mọi chỉ số `i` là vị trí nến trong mảng đó.
@@ -10,13 +11,18 @@ VST.chartAuto = (function () {
   const KC = typeof window !== 'undefined' ? window.klinecharts : null;
   const I = () => VST.indicators;
 
-  // Các mục trong nút "Tự vẽ" (thứ tự hiển thị).
+  // Các mục trong nút "AI Art" (thứ tự hiển thị).
   const ITEMS = [
     { key: 'trend', label: 'Đường xu hướng và kênh giá', hint: 'Nối các đáy (hỗ trợ) và các đỉnh (kháng cự) gần nhất mà giá chưa đóng cửa xuyên qua' },
     { key: 'fib', label: 'Fibonacci tự động', hint: 'Fibonacci thoái lui theo sóng lớn gần nhất' },
+    { key: 'fibExt', label: 'Fibonacci mở rộng', hint: 'Mục tiêu giá 1 / 1,272 / 1,618 / 2 theo sóng A–B và nhịp điều chỉnh C gần nhất' },
+    { key: 'reg', label: 'Kênh hồi quy', hint: 'Đường hồi quy giá đóng cửa từ đầu xu hướng hiện tại, hai biên ± 2 độ lệch chuẩn' },
     { key: 'sr', label: 'Vùng hỗ trợ, kháng cự', hint: 'Mức giá đã chạm từ 2 lần trở lên' },
+    { key: 'pivot', label: 'Điểm xoay Pivot', hint: 'Pivot cổ điển (P, R1–R3, S1–S3) và Camarilla (H3, H4, L3, L4) theo kỳ trước: ngày (khung phút), tháng (khung ngày), năm (khung tuần, tháng)' },
     { key: 'patterns', label: 'Mô hình giá', hint: 'Hai đỉnh / đáy, ba đỉnh / đáy, vai đầu vai, tam giác, nêm, cờ, cờ đuôi nheo, cốc tay cầm, kèm giá mục tiêu' },
+    { key: 'harmonic', label: 'Mô hình Harmonic', hint: 'Gartley, Bat, Butterfly, Crab theo tỷ lệ Fibonacci của 5 điểm X–A–B–C–D, kèm vùng đảo chiều tiềm năng. Hay báo sai, chỉ để tham khảo' },
     { key: 'sd', label: 'Vùng cung cầu', hint: 'Vùng nền giá ngay trước một nhịp tăng / giảm mạnh, giá chưa quay lại xuyên qua' },
+    { key: 'smc', label: 'Order block và FVG', hint: 'Order block: nến ngược chiều cuối cùng trước nhịp bứt phá vượt đỉnh / thủng đáy. FVG: khoảng trống giá trị 3 nến chưa lấp' },
     { key: 'gaps', label: 'Khoảng trống giá chưa lấp', hint: 'Gap tăng / giảm mà giá chưa quay về lấp hết' },
     { key: 'div', label: 'Phân kỳ RSI, MACD', hint: 'Đỉnh / đáy của giá và chỉ báo đi ngược nhau. Bật chỉ báo RSI, MACD để thấy cả đường trên khung chỉ báo' },
     { key: 'elliott', label: 'Sóng Elliott (gợi ý)', hint: 'Đánh số sóng 1–5 và a–b–c theo quy tắc cơ bản. Hay sai, chỉ để tham khảo' },
@@ -31,8 +37,9 @@ VST.chartAuto = (function () {
   function columns(bars) {
     const n = bars.length;
     const o = new Array(n), h = new Array(n), l = new Array(n), c = new Array(n), v = new Array(n);
-    for (let i = 0; i < n; i++) { const b = bars[i]; o[i] = b.open; h[i] = b.high; l[i] = b.low; c[i] = b.close; v[i] = b.volume || 0; }
-    return { o: o, h: h, l: l, c: c, v: v, n: n };
+    const t = new Array(n);
+    for (let i = 0; i < n; i++) { const b = bars[i]; o[i] = b.open; h[i] = b.high; l[i] = b.low; c[i] = b.close; v[i] = b.volume || 0; t[i] = b.timestamp; }
+    return { o: o, h: h, l: l, c: c, v: v, t: t, n: n };
   }
 
   // ATR 14 (Wilder); nến đầu chưa đủ dữ liệu dùng biên độ trung bình của các nến đã có.
@@ -679,6 +686,174 @@ VST.chartAuto = (function () {
     return { close: close, up: up, down: down, trade: trade, alt: valid.filter((t) => t !== trade) };
   }
 
+  // ---------- 12. Fibonacci mở rộng ----------
+
+  const FIB_EXT = [1, 1.272, 1.618, 2];
+
+  // Sóng A–B gần nhất đủ lớn (≥ 3 ATR) và nhịp điều chỉnh B–C hồi 23,6–88,6% (C chưa bị phá) → mục tiêu C + (B − A) × mức.
+  function fibExtension(d, atr, from) {
+    const Z = zigzag(d, from, (i) => Math.max(2 * atr[i], 0.02 * d.c[i]));
+    for (let s = Z.length - 3; s >= Math.max(0, Z.length - 6); s--) {
+      const A = Z[s], B = Z[s + 1], C = Z[s + 2];
+      const ab = B.price - A.price;
+      if (Math.abs(ab) < 3 * atr[B.i]) continue;
+      const ret = (B.price - C.price) / ab;
+      if (!(ret >= 0.236 && ret <= 0.886)) continue;
+      const up = ab > 0;
+      // Sau C giá không được thủng C (sóng mới còn hiệu lực).
+      const brk = up ? minIn(d.l, C.i + 1, d.n - 1) < C.price : maxIn(d.h, C.i + 1, d.n - 1) > C.price;
+      if (brk) continue;
+      return {
+        dir: up ? 'up' : 'down', a: { i: A.i, price: A.price }, b: { i: B.i, price: B.price }, c: { i: C.i, price: C.price }, retrace: ret,
+        levels: FIB_EXT.map((lv) => ({ lv: lv, price: C.price + ab * lv })),
+      };
+    }
+    return null;
+  }
+
+  // ---------- 13. Kênh hồi quy ----------
+
+  // Hồi quy giá đóng cửa từ đỉnh / đáy lớn gần nhất cách ít nhất 30 nến (đầu xu hướng hiện tại), tối đa 150 nến; biên ± 2 độ lệch chuẩn.
+  function regressionChannel(d, atr, from) {
+    const last = d.n - 1;
+    const Z = zigzag(d, from, (i) => Math.max(3 * atr[i], 0.04 * d.c[i]));
+    let i0 = Math.max(0, last - 100);
+    for (let k = Z.length - 1; k >= 0; k--) if (!Z[k].tentative && last - Z[k].i >= 30) { i0 = Z[k].i; break; }
+    i0 = Math.max(i0, last - 150, 0);
+    const n = last - i0 + 1;
+    if (n < 20) return null;
+    const xs = [], ys = [];
+    for (let i = i0; i <= last; i++) { xs.push(i - i0); ys.push(d.c[i]); }
+    const f = fit(xs, ys);
+    if (!f) return null;
+    let ss = 0, st = 0;
+    const mean = ys.reduce((a, b) => a + b, 0) / n;
+    for (let k = 0; k < n; k++) { const e = ys[k] - (f.b + f.m * k); ss += e * e; st += (ys[k] - mean) * (ys[k] - mean); }
+    const sd = Math.sqrt(ss / n);
+    const endMid = f.b + f.m * (n - 1);
+    return {
+      i0: i0, i1: last, start: f.b, end: endMid, sd: sd, r2: st ? 1 - ss / st : 0,
+      dir: f.m > 0 ? 'up' : f.m < 0 ? 'down' : 'flat', slopePct: endMid ? (f.m / endMid) * 100 : 0,
+      upper: endMid + 2 * sd, lower: endMid - 2 * sd, pos: sd ? (d.c[last] - endMid) / sd : 0,
+    };
+  }
+
+  // ---------- 14. Điểm xoay Pivot ----------
+
+  // Kỳ theo độ dài nến: khung phút / giờ → ngày, khung ngày → tháng, khung tuần / tháng → năm. Mốc theo giờ Việt Nam (UTC+7).
+  function periodKey(ts, kind) {
+    const dt = new Date(ts + 7 * 3600000);
+    const y = dt.getUTCFullYear(), m = dt.getUTCMonth(), day = dt.getUTCDate();
+    return kind === 'day' ? y * 10000 + (m + 1) * 100 + day : kind === 'month' ? y * 100 + m + 1 : y;
+  }
+
+  function pivotLevels(d) {
+    const n = d.n, last = n - 1;
+    if (n < 3 || d.t[last] == null) return null;
+    const gaps = [];
+    for (let i = Math.max(1, n - 30); i < n; i++) if (d.t[i] > d.t[i - 1]) gaps.push(d.t[i] - d.t[i - 1]);
+    gaps.sort((a, b) => a - b);
+    const dt = gaps.length ? gaps[Math.floor(gaps.length / 2)] : 86400000;
+    const kind = dt < 20 * 3600000 ? 'day' : dt < 5 * 86400000 ? 'month' : 'year';
+    const cur = periodKey(d.t[last], kind);
+    let from = last;
+    while (from > 0 && periodKey(d.t[from - 1], kind) === cur) from--;
+    if (from === 0) return null;
+    const prevKey = periodKey(d.t[from - 1], kind);
+    let p0 = from - 1;
+    while (p0 > 0 && periodKey(d.t[p0 - 1], kind) === prevKey) p0--;
+    const H = maxIn(d.h, p0, from - 1), L = minIn(d.l, p0, from - 1), C = d.c[from - 1];
+    if (!(H >= L)) return null;
+    const P = (H + L + C) / 3, R = H - L;
+    const levels = [
+      { name: 'R3', price: H + 2 * (P - L), kind: 'classic' }, { name: 'R2', price: P + R, kind: 'classic' }, { name: 'R1', price: 2 * P - L, kind: 'classic' },
+      { name: 'P', price: P, kind: 'classic' },
+      { name: 'S1', price: 2 * P - H, kind: 'classic' }, { name: 'S2', price: P - R, kind: 'classic' }, { name: 'S3', price: L - 2 * (H - P), kind: 'classic' },
+      { name: 'H4', price: C + 1.1 * R / 2, kind: 'cam' }, { name: 'H3', price: C + 1.1 * R / 4, kind: 'cam' },
+      { name: 'L3', price: C - 1.1 * R / 4, kind: 'cam' }, { name: 'L4', price: C - 1.1 * R / 2, kind: 'cam' },
+    ];
+    return { period: kind, from: from, prev: { high: H, low: L, close: C }, levels: levels };
+  }
+
+  // ---------- 15. Order block và FVG ----------
+
+  // FVG (khoảng trống giá trị): nến i−1 và i+1 không chồng nhau (≥ 0,25 ATR). Phần đã bị giá quay lại lấp được cắt bỏ; lấp hết thì bỏ.
+  // Order block: nến ngược chiều cuối cùng trước nhịp bứt phá ≥ 1,5 ATR trong 3 nến, vượt đỉnh (thủng đáy) 10 nến trước đó;
+  // bỏ khi giá đóng cửa xuyên qua vùng. Giữ tối đa `max` vùng mỗi loại mỗi phía, gần giá nhất.
+  function smartMoney(d, atr, from, max) {
+    const last = d.n - 1, close = d.c[last];
+    const fvg = [], ob = [];
+    for (let i = Math.max(from, 1); i <= last - 1; i++) {
+      const a = atr[i];
+      if (d.l[i + 1] - d.h[i - 1] >= 0.25 * a) {
+        let lo = d.h[i - 1], hi = d.l[i + 1];
+        if (i + 2 <= last) hi = Math.min(hi, minIn(d.l, i + 2, last));
+        if (hi - lo >= 0.1 * a) fvg.push({ kind: 'bull', i: i, lo: lo, hi: hi });
+      } else if (d.l[i - 1] - d.h[i + 1] >= 0.25 * a) {
+        let lo = d.h[i + 1], hi = d.l[i - 1];
+        if (i + 2 <= last) lo = Math.max(lo, maxIn(d.h, i + 2, last));
+        if (hi - lo >= 0.1 * a) fvg.push({ kind: 'bear', i: i, lo: lo, hi: hi });
+      }
+    }
+    for (let k = Math.max(from, 10); k <= last - 2; k++) {
+      const a = atr[k], end = Math.min(last, k + 3);
+      if (d.c[k] < d.o[k]) {
+        const top = maxIn(d.c, k + 1, end), swing = maxIn(d.h, k - 10, k - 1);
+        if (top - d.h[k] >= 1.5 * a && top > swing && minIn(d.c, k + 1, last) >= d.l[k]) ob.push({ kind: 'bull', i: k, lo: d.l[k], hi: d.h[k] });
+      } else if (d.c[k] > d.o[k]) {
+        const bot = minIn(d.c, k + 1, end), swing = minIn(d.l, k - 10, k - 1);
+        if (d.l[k] - bot >= 1.5 * a && bot < swing && maxIn(d.c, k + 1, last) <= d.h[k]) ob.push({ kind: 'bear', i: k, lo: d.l[k], hi: d.h[k] });
+      }
+    }
+    // Vùng cùng loại chồng nhau: giữ vùng mới hơn.
+    const pick = (list, kind) => {
+      const out = [];
+      list.filter((z) => z.kind === kind).sort((x, y) => y.i - x.i).forEach((z) => {
+        if (!out.some((q) => z.lo <= q.hi && z.hi >= q.lo)) out.push(z);
+      });
+      return out.sort((x, y) => Math.abs((x.lo + x.hi) / 2 - close) - Math.abs((y.lo + y.hi) / 2 - close)).slice(0, max).sort((x, y) => x.i - y.i);
+    };
+    return { ob: pick(ob, 'bull').concat(pick(ob, 'bear')), fvg: pick(fvg, 'bull').concat(pick(fvg, 'bear')) };
+  }
+
+  // ---------- 16. Mô hình Harmonic ----------
+
+  // Tỷ lệ (theo độ dài sóng): ab = AB/XA, bc = BC/AB, cd = CD/BC, xd = AD/XA (mức hồi của D so với sóng XA).
+  const HARMONICS = [
+    { type: 'gartley', name: 'Gartley', ab: [0.55, 0.68], bc: [0.382, 0.886], cd: [1.13, 1.618], xd: [0.74, 0.83] },
+    { type: 'bat', name: 'Bat', ab: [0.35, 0.52], bc: [0.382, 0.886], cd: [1.618, 2.618], xd: [0.85, 0.92] },
+    { type: 'butterfly', name: 'Butterfly', ab: [0.74, 0.83], bc: [0.382, 0.886], cd: [1.618, 2.24], xd: [1.24, 1.66] },
+    { type: 'crab', name: 'Crab', ab: [0.35, 0.65], bc: [0.382, 0.886], cd: [2.24, 3.618], xd: [1.55, 1.68] },
+  ];
+  const within = (v, r) => v >= r[0] && v <= r[1];
+
+  function harmonics(d, atr, from) {
+    const last = d.n - 1;
+    const Z = zigzag(d, from, (i) => Math.max(2 * atr[i], 0.02 * d.c[i]));
+    const out = [];
+    // D là một trong 2 điểm xoay gần nhất (điểm cuối có thể là điểm tạm → mô hình đang hình thành).
+    for (let s = Z.length - 5; s >= Math.max(0, Z.length - 6) && out.length < 2; s--) {
+      const P = Z.slice(s, s + 5);
+      const X = P[0].price, A = P[1].price, B = P[2].price, C = P[3].price, D = P[4].price;
+      const XA = Math.abs(A - X), AB = Math.abs(B - A), BC = Math.abs(C - B), CD = Math.abs(D - C);
+      if (!XA || !AB || !BC || XA < 3 * atr[P[1].i]) continue;
+      const r = { ab: AB / XA, bc: BC / AB, cd: CD / BC, xd: Math.abs(A - D) / XA };
+      const h = HARMONICS.find((q) => within(r.ab, q.ab) && within(r.bc, q.bc) && within(r.cd, q.cd) && within(r.xd, q.xd));
+      if (!h) continue;
+      const bull = P[0].type === 'L'; // X là đáy → D là đáy → kỳ vọng tăng
+      // D đã bị phá quá 1 ATR sau khi hình thành → mô hình hỏng.
+      const a = atr[last];
+      if (P[4].i < last && (bull ? minIn(d.l, P[4].i + 1, last) < D - a : maxIn(d.h, P[4].i + 1, last) > D + a)) continue;
+      out.push({
+        type: h.type, name: h.name, dir: bull ? 'up' : 'down', status: P[4].tentative ? 'forming' : 'done', ratios: r,
+        points: P.map((p, k) => ({ i: p.i, price: p.price, label: 'XABCD'[k] })),
+        prz: { lo: D - 0.5 * a, hi: D + 0.5 * a },
+        targets: [D + 0.382 * (A - D), D + 0.618 * (A - D)],
+      });
+    }
+    return out;
+  }
+
   // ---------- Phân tích tổng ----------
 
   // opts: { only: [khóa cần tính], rsi: mảng RSI có sẵn, macd: mảng đường MACD có sẵn }
@@ -693,7 +868,12 @@ VST.chartAuto = (function () {
     const zones = want('sr') || want('plan') ? srZones(d, atr, from, 3) : [];
     if (want('trend')) out.trend = trendlines(d, atr, Math.max(0, d.n - 200));
     if (want('fib')) out.fib = autoFib(d, atr, 150);
+    if (want('fibExt')) out.fibExt = fibExtension(d, atr, Math.max(0, d.n - 200));
+    if (want('reg')) out.reg = regressionChannel(d, atr, from);
     if (want('sr')) out.sr = zones;
+    if (want('pivot')) out.pivot = pivotLevels(d);
+    if (want('harmonic')) out.harmonic = harmonics(d, atr, from);
+    if (want('smc')) out.smc = smartMoney(d, atr, Math.max(1, d.n - 250), 2);
     if (want('patterns')) out.patterns = patterns(d, atr, from);
     if (want('sd')) out.sd = supplyDemand(d, atr, Math.max(4, d.n - 250), 2);
     if (want('gaps')) out.gaps = gaps(d, atr, from, 6);
@@ -724,6 +904,17 @@ VST.chartAuto = (function () {
       }
       case 'fib': return x ? 'Sóng ' + (x.dir === 'up' ? 'tăng ' : 'giảm ') + fp(x.start.price) + ' → ' + fp(x.end.price) : 'Biên độ quá nhỏ';
       case 'sr': return x && x.length ? x.length + ' vùng' : 'Chưa có mức chạm 2 lần';
+      case 'fibExt': return x ? 'Sóng ' + (x.dir === 'up' ? 'tăng ' : 'giảm ') + fp(x.a.price) + ' → ' + fp(x.b.price) + ', hồi về ' + fp(x.c.price) +
+        '; mục tiêu 1,618: ' + fp(x.levels[2].price) : 'Chưa có sóng và nhịp hồi phù hợp';
+      case 'reg': return x ? 'Kênh ' + (x.dir === 'up' ? 'tăng' : x.dir === 'down' ? 'giảm' : 'đi ngang') + ' ' + (x.i1 - x.i0 + 1) + ' nến, giá đang ' +
+        (x.pos >= 1.5 ? 'sát biên trên' : x.pos <= -1.5 ? 'sát biên dưới' : x.pos >= 0 ? 'trên đường giữa' : 'dưới đường giữa') : 'Chưa đủ dữ liệu';
+      case 'pivot': {
+        if (!x) return 'Chưa đủ dữ liệu kỳ trước';
+        const g = (nm) => x.levels.find((q) => q.name === nm).price;
+        return 'Theo ' + (x.period === 'day' ? 'ngày' : x.period === 'month' ? 'tháng' : 'năm') + ' trước: P ' + fp(g('P')) + ', R1 ' + fp(g('R1')) + ', S1 ' + fp(g('S1'));
+      }
+      case 'harmonic': return x && x.length ? x.map((p) => p.name + (p.dir === 'up' ? ' tăng' : ' giảm') + (p.status === 'forming' ? ' (đang hình thành)' : '')).join(', ') : 'Không thấy mô hình';
+      case 'smc': return x && (x.ob.length || x.fvg.length) ? x.ob.length + ' order block, ' + x.fvg.length + ' FVG còn hiệu lực' : 'Không có vùng còn hiệu lực';
       case 'patterns': return x && x.length ? x.map((p) => p.name + (p.status === 'forming' ? ' (đang hình thành)' : '')).join(', ') : 'Không thấy mô hình';
       case 'sd': return x && x.length ? x.filter((z) => z.kind === 'demand').length + ' vùng cầu, ' + x.filter((z) => z.kind === 'supply').length + ' vùng cung' : 'Không thấy vùng còn hiệu lực';
       case 'gaps': return x && x.length ? x.length + ' khoảng trống' : 'Không có';
@@ -752,11 +943,23 @@ VST.chartAuto = (function () {
   if (!KC) return api;
 
   // ---------- Vẽ ----------
-  // Mọi hình tự vẽ bỏ qua sự kiện chuột (ignoreEvent) để không chặn thao tác của người dùng trên biểu đồ.
+  // Hình AI Art chọn / kéo / đổi màu được như hình vẽ tay: chỉ nét chính (đường, cạnh vùng, tam giác nhãn nến) nhận chuột,
+  // phần tô nền và nhãn chữ bỏ qua sự kiện (ignoreEvent) để không chặn thao tác kéo biểu đồ.
+  // extendData.fixed = chỉ xem (hồ sơ khối lượng, sóng Elliott, kịch bản, đường trên khung chỉ báo dưới): mọi nét bỏ qua chuột.
+  // Màu / độ dày / nét đứt người dùng chọn nằm ở overlay.styles.line, được ưu tiên hơn extendData.
 
   const HEX = /^#[0-9a-f]{6}$/i;
   const tint = (c, a) => (HEX.test(c) ? c + a : c);
-  const ext = (o) => o.extendData || {};
+  function ext(o) {
+    const e = Object.assign({}, o.extendData || {});
+    const l = o.styles && o.styles.line;
+    if (l) {
+      if (HEX.test(l.color || '')) e.color = l.color;
+      if (l.size > 0) e.size = l.size;
+      if (l.style) e.dash = l.style === 'dashed';
+    }
+    return e;
+  }
 
   function label(x, y, str, color, o) {
     o = o || {};
@@ -771,10 +974,10 @@ VST.chartAuto = (function () {
     };
   }
   const line = (pts, color, o) => ({
-    type: 'line', ignoreEvent: true, attrs: Array.isArray(pts[0]) ? pts.map((p) => ({ coordinates: p })) : { coordinates: pts },
+    type: 'line', ignoreEvent: !(o && o.ev), attrs: Array.isArray(pts[0]) ? pts.map((p) => ({ coordinates: p })) : { coordinates: pts },
     styles: { color: color, size: (o && o.size) || 1, style: o && o.dash ? 'dashed' : 'solid', dashedValue: [5, 4] },
   });
-  const poly = (pts, color, a) => ({ type: 'polygon', ignoreEvent: true, attrs: { coordinates: pts }, styles: { style: 'fill', color: tint(color, a || '22') } });
+  const poly = (pts, color, a, ev) => ({ type: 'polygon', ignoreEvent: !ev, attrs: { coordinates: pts }, styles: { style: 'fill', color: tint(color, a || '22') } });
   const rect = (x, y, w, h, color, a) => ({ type: 'rect', ignoreEvent: true, attrs: { x: x, y: y, width: w, height: h }, styles: { style: 'fill', color: tint(color, a || '22') } });
 
   function farPoint(a, b, width) {
@@ -789,6 +992,7 @@ VST.chartAuto = (function () {
   }
 
   const base = { totalStep: 2, needDefaultPointFigure: false, needDefaultXAxisFigure: false, needDefaultYAxisFigure: false, lock: true };
+  const live = (e) => !e.fixed; // nét chính nhận chuột (chọn, kéo) khi hình không phải loại chỉ xem
 
   const OVERLAYS = [
     // Đường 2 điểm. extendData: { color, dash, size, extend: 'right' | 'none', text, textAt: 'end' | 'start' | 'mid' | 'edge', edge }
@@ -800,7 +1004,7 @@ VST.chartAuto = (function () {
         if (c.length < 2) return [];
         const col = e.color || '#2962ff';
         const end = e.extend === 'right' && c[1].x >= c[0].x ? farPoint(c[0], c[1], p.bounding.width) : c[1];
-        const figs = [line([c[0], end], col, e)];
+        const figs = [line([c[0], end], col, { dash: e.dash, size: e.size, ev: live(e) })];
         if (e.text) {
           const edgeX = p.bounding.width - (e.edge || 0);
           const atEdge = e.textAt === 'edge' ? (end.x > edgeX && c[1].x < edgeX ? farPoint(c[0], c[1], edgeX) : end) : null;
@@ -821,7 +1025,9 @@ VST.chartAuto = (function () {
         const x0 = Math.min(c[0].x, c[1].x), x1 = e.toEdge ? p.bounding.width : Math.max(c[0].x, c[1].x);
         const y0 = Math.min(c[0].y, c[1].y), h = Math.max(1, Math.abs(c[1].y - c[0].y));
         const figs = [rect(x0, y0, Math.max(1, x1 - x0), h, col, e.alpha || '26')];
-        if (e.border) figs.push(line([[{ x: x0, y: y0 }, { x: x1, y: y0 }], [{ x: x0, y: y0 + h }, { x: x1, y: y0 + h }]], tint(col, '99')));
+        // Cạnh trên / dưới: nét chính để chọn, kéo vùng (vùng không viền thì vẽ rất mờ).
+        figs.push(line([[{ x: x0, y: y0 }, { x: x1, y: y0 }], [{ x: x0, y: y0 + h }, { x: x1, y: y0 + h }]], tint(col, e.border ? '99' : '33'),
+          { dash: e.dash, size: e.size, ev: live(e) }));
         if (e.text) figs.push(label(Math.max(x0 + 60, x1 - (e.toEdge ? e.edge || 0 : 0)) - 4, y0 + h / 2, e.text, col, { align: 'right' }));
         return figs;
       },
@@ -836,7 +1042,7 @@ VST.chartAuto = (function () {
         const k = e.pos === 'above' ? -1 : 1;
         const y = c[0].y + k * 6, x = c[0].x;
         const figs = [];
-        if (e.shape !== 'none') figs.push(poly([{ x: x, y: y }, { x: x - 5, y: y + k * 8 }, { x: x + 5, y: y + k * 8 }], col, 'ff'));
+        if (e.shape !== 'none') figs.push(poly([{ x: x, y: y }, { x: x - 5, y: y + k * 8 }, { x: x + 5, y: y + k * 8 }], col, 'ff', live(e)));
         if (e.text) figs.push(label(x, y + k * 18, e.text, col, { align: 'center', size: 10 }));
         return figs;
       },
@@ -848,7 +1054,7 @@ VST.chartAuto = (function () {
         const c = p.coordinates, e = ext(p.overlay);
         if (c.length < 2) return [];
         const col = e.color || '#2962ff';
-        const figs = [line(c.slice(0, -1).map((pt, k) => [pt, c[k + 1]]), col, { dash: e.dash, size: e.size || 1.5 })];
+        const figs = [line(c.slice(0, -1).map((pt, k) => [pt, c[k + 1]]), col, { dash: e.dash, size: e.size || 1.5, ev: live(e) })];
         (e.labels || []).forEach((t, k) => {
           if (!t || !c[k]) return;
           const prev = c[k - 1], next = c[k + 1];
