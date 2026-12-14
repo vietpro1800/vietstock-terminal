@@ -71,6 +71,7 @@ VST.auth.guard().then(function (ctx) {
       studies: Array.isArray(c.studies) ? VST.chartStudies.normalizeList(c.studies) : null,
       chartType: CHART_TYPES.some((t) => t[0] === c.chartType) ? c.chartType : 'candle_solid',
       scale: ['normal', 'logarithm', 'percentage'].indexOf(c.scale) >= 0 ? c.scale : 'normal',
+      legendHidden: !!c.legendHidden,
     };
   }
   // Tùy chọn cũ (1 biểu đồ) nằm ở các trường gốc; bản mới thêm cells/layout/active.
@@ -375,6 +376,9 @@ VST.auth.guard().then(function (ctx) {
         valueMarks: true,
         isActive: () => state.active === +el.dataset.i,
         onStudiesChange: function (list) { state.cells[+el.dataset.i].studies = list; savePrefs(); },
+        // Nút thu gọn tên chỉ báo (góc trên trái ô): nhớ theo từng ô.
+        legendHidden: !!c.legendHidden,
+        onLegendChange: function (hidden) { state.cells[+el.dataset.i].legendHidden = hidden; savePrefs(); },
       });
       if (c.studies) view.setStudies(c.studies);
       else { view.setIndicators(Object.assign({}, cfg.defaultIndicators, i === 0 ? prefs.indicators : null)); c.studies = view.getStudies(); }

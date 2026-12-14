@@ -36,7 +36,9 @@ window.VST = window.VST || {};
   const Y_ZOOM_PX = 240;
   const PANE_H_KEY = 'vst.chart.paneh.v1'; // chiều cao khung chỉ báo theo loại chỉ báo (kéo vạch ngăn)
   const PANE_H_DEF = 96, PANE_H_MIN = 40, PANE_H_MAX = 480;
-  const VIEWS = new Set(); // các biểu đồ đang sống (đổi giao diện sáng/tối → vẽ lại màu)
+  const VIEWS = new Set();
+  // Nút thu gọn danh sách chỉ báo (góc trên trái biểu đồ, như TradingView): chừa lề trái cho nút để không đè chữ.
+  const LEGEND_GUTTER = 30; // các biểu đồ đang sống (đổi giao diện sáng/tối → vẽ lại màu)
 
   // Màu đọc từ biến CSS; đọc lại khi đổi giao diện sáng / tối (VST.theme.onChange).
   // Trang có thể đặt màu riêng cho vùng biểu đồ (--chart-*), ví dụ dashboard.
@@ -403,7 +405,7 @@ window.VST = window.VST || {};
       indicator: {
         // Nhãn chỉ báo: tên + tham số (ví dụ "BB 20 2"), giá trị từng đường, rồi các nút ẩn / cài đặt / xóa.
         tooltip: {
-          showRule: 'always',
+          showRule: 'always', offsetLeft: LEGEND_GUTTER,
           title: { show: true, showName: true, showParams: false, color: C.text, size: 12 },
           legend: { color: C.dim, size: 12 },
         },
@@ -556,6 +558,7 @@ window.VST = window.VST || {};
       this._buildTools();
       this._buildDrawBar();
       this._buildPaneHandles();
+      this._buildLegendBtn();
       this._bindKeys();
       this._renderAutoBtn();
       VIEWS.add(this);
@@ -566,7 +569,48 @@ window.VST = window.VST || {};
       if (this._dead) return;
       if (VST.chartDraw) Object.assign(VST.chartDraw.defaults, { color: C.accent, up: C.up, down: C.down, text: C.text });
       this.chart.setStyles(chartStyles(this.opts.valueMarks));
+      this._applyLegend();
       this._scheduleAuto();
+    }
+
+    // Nút ẩn / hiện tên các chỉ báo đang bật (mọi khung). Trạng thái ban đầu: opts.legendHidden; đổi → opts.onLegendChange(hidden).
+    _buildLegendBtn() {
+      const host = this.els.main.parentElement;
+      this._legendHidden = !!this.opts.legendHidden;
+      if (!host) return;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'cs-legend-btn';
+      b.addEventListener('click', (e) => { e.stopPropagation(); this.setLegendHidden(!this._legendHidden); });
+      host.appendChild(b);
+      this._legendBtn = b;
+      this._applyLegend();
+    }
+
+    setLegendHidden(hidden) {
+      hidden = !!hidden;
+      if (hidden === this._legendHidden) return;
+      this._legendHidden = hidden;
+      this._applyLegend();
+      if (this.opts.onLegendChange) this.opts.onLegendChange(hidden);
+    }
+
+    isLegendHidden() { return !!this._legendHidden; }
+
+    _applyLegend() {
+      if (this._dead || !this.chart) return;
+      const hidden = !!this._legendHidden;
+      this.chart.setStyles({ indicator: { tooltip: { showRule: hidden ? 'none' : 'always' } } });
+      const b = this._legendBtn;
+      if (!b) return;
+      const n = this.studies.length;
+      b.hidden = !n;
+      b.classList.toggle('off', hidden);
+      b.setAttribute('aria-pressed', hidden);
+      b.setAttribute('aria-label', hidden ? 'Hiện tên ' + n + ' chỉ báo' : 'Ẩn gọn tên các chỉ báo');
+      b.title = hidden ? 'Hiện danh sách ' + n + ' chỉ báo đang bật' : 'Thu gọn danh sách chỉ báo';
+      b.innerHTML = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="' + (hidden ? 'M3 4.5L6 7.5L9 4.5' : 'M3 7.5L6 4.5L9 7.5') + '"/></svg>' +
+        (hidden ? '<span>' + n + '</span>' : '');
     }
 
     // Gỡ biểu đồ (bỏ ô khi đổi bố cục): hủy KLineChart và các phần tử phụ.
@@ -576,7 +620,7 @@ window.VST = window.VST || {};
       VIEWS.delete(this);
       clearTimeout(this._auto.timer);
       if (this._ro) this._ro.disconnect();
-      [this._menu, this._auto.panel, this._bar, this._picker, this._settings, this._handles].forEach((el) => { if (el && el.remove) el.remove(); });
+      [this._menu, this._auto.panel, this._bar, this._picker, this._settings, this._handles, this._legendBtn].forEach((el) => { if (el && el.remove) el.remove(); });
       if (this.els.tools) this.els.tools.innerHTML = '';
       try { KC.dispose(this.els.main); } catch (e) { /* bỏ qua */ }
     }
@@ -758,6 +802,7 @@ window.VST = window.VST || {};
         if (!volOn) ch.removeYAxis({ id: VOL_AXIS });
       }
       this._updateSubsH();
+      this._applyLegend(); // số chỉ báo trên nút thu gọn
       if (this._picker && this._picker.open) this._renderPicker();
       this._scheduleAuto(); // phân kỳ vẽ thêm trên khung RSI / MACD nếu đang bật
     }
