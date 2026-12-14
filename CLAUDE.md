@@ -90,6 +90,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   dữ liệu `VST.TurnoverSource` (`data.js`): mã = `stock_prices` theo mã 5 năm, vốn hóa = `adClose` × số CP hiện tại (ratios.json), lỗi thì ước tính KL × giá từ nến ngày;
   thị trường = `vnmarket_prices` VNINDEX / HNX / UPCOM (GTGD đổi đơn vị theo tổng GTGD các mã phiên cuối, vốn hóa ngày D = (vốn hóa / điểm chỉ số) ở các phiên mốc —
   phiên cuối + mỗi năm lùi lại, giá điều chỉnh, lưu `vst.turnover.anchor.v1` — nội suy × điểm chỉ số ngày D). Phiên hôm nay chỉ tính sau 15:30. Kiểm thử: `node tests/turnover.test.js`.
+  Bố cục thị trường từ 1200px (6 cột, `grid-auto-flow: row dense`): Độ rộng | Tác động chỉ số | Mã trên đường MA (cao 2 hàng, biểu đồ diễn biến giãn lấp chỗ) → Khối ngoại | Vòng quay vốn hóa → Radar (4 cột) | Tin thị trường (2 cột); 768–1199px: Độ rộng | Tác động, rồi Mã trên MA (2 hàng) cạnh Khối ngoại / Vòng quay; điện thoại xếp dọc theo thứ tự HTML.
   Thẻ **Mã trên đường MA** (`.ov-ma-tile`, lớp CSS tiền tố `ov-ma-`): % mã HOSE / HNX / UPCoM / 3 sàn có giá đóng cửa ngày > SMA10/20/50/100/200; nút `#ov-ma-sel` chọn nhiều đường
   = nằm trên **tất cả** đường đã chọn (luôn giữ ≥ 1), bảng tỷ lệ từng đường, biểu đồ diễn biến 20/60/120 phiên (rê chuột / chạm / phím mũi tên, hộp `.ov-ftip`); lựa chọn lưu `vst.overview.ma.v1`.
   Hàm thuần `js/ma-breadth.js` (`VST.maBreadth`: `compute` → mỗi phiên mỗi sàn một bảng đếm 256 ô `(mức << 5) | mặt nạ`, `share(bảng, sel)`, `live` tính tạm phiên đang diễn ra bằng
