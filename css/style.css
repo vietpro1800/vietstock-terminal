@@ -3688,6 +3688,56 @@ a.ov-ix:hover { border-color: var(--border-strong); transform: translateY(-1px);
 .ov-br-legend b { font-size: 14px; }
 .ov-br-legend small { font-size: 11px; }
 
+/* --- % mã trên đường MA (js/ma-breadth-card.js) --- */
+.ov-ma-sel { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+.ov-ma-sel button {
+  min-height: 40px; padding: 0 4px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-elev);
+  color: var(--text-dim); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.ov-ma-sel button:hover { color: var(--text); }
+.ov-ma-sel button[aria-pressed="true"] { color: var(--text); background: var(--accent-soft); border-color: var(--accent); }
+.ov-ma-sel button:focus-visible { outline: none; box-shadow: var(--ring); }
+.ov-ma { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.ov-ma-lead { margin: 0; font-size: 13px; color: var(--text-dim); }
+.ov-ma-lead b { color: var(--text); }
+.ov-ma-rows { display: flex; flex-direction: column; gap: 8px; }
+.ov-ma-row { display: grid; grid-template-columns: 52px minmax(0, 1fr) 58px 72px; align-items: center; gap: 8px; font-size: 13px; }
+.ov-ma-row.ov-ma-all { padding-top: 8px; border-top: 1px solid var(--border); }
+.ov-ma-ex { font-weight: 600; }
+.ov-ma-bar { display: block; height: 8px; overflow: hidden; border-radius: 999px; background: var(--bg-elev); }
+.ov-ma-bar i { display: block; height: 100%; border-radius: inherit; background: var(--ref); transition: width 0.4s var(--ease); }
+.ov-ma-bar i.up { background: var(--up); }
+.ov-ma-bar i.down { background: var(--down); }
+.ov-ma-pct { text-align: right; font-size: 15px; font-variant-numeric: tabular-nums; }
+.ov-ma-n { text-align: right; font-size: 12px; font-variant-numeric: tabular-nums; }
+.ov-ma-tab { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.ov-ma-tab th, .ov-ma-tab td { padding: 5px 3px; text-align: left; }
+.ov-ma-tab thead th { font-size: 11px; font-weight: 600; color: var(--text-dim); }
+.ov-ma-tab tbody th { font-weight: 600; }
+.ov-ma-tab .num { text-align: right; }
+.ov-ma-tab thead th.on { color: var(--accent); }
+.ov-ma-tab td.on { background: var(--accent-soft); }
+.ov-ma-tab tbody tr:nth-child(odd) th, .ov-ma-tab tbody tr:nth-child(odd) td:not(.on) { background: var(--row-alt); }
+.ov-ma-chead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+.ov-ma-chead .ov-sub-h { margin: 0; }
+.ov-ma-chart { position: relative; height: 150px; margin-left: 34px; border-radius: var(--radius-sm); outline: none; cursor: crosshair; touch-action: pan-y; }
+.ov-ma-chart:focus-visible { box-shadow: var(--ring); }
+.ov-ma-svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.ov-ma-svg line { stroke: var(--border); stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.ov-ma-svg line.mid { stroke: var(--border-strong); }
+.ov-ma-svg line.live { stroke: var(--text-dim); stroke-dasharray: 1 3; }
+.ov-ma-svg line.cur { stroke: var(--text); stroke-dasharray: none; }
+.ov-ma-svg path { fill: none; stroke-width: 1.8; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.ov-ma-svg path.l-hose, .ov-ma-legend .l-hose i { stroke: var(--accent); background: var(--accent); }
+.ov-ma-svg path.l-hnx, .ov-ma-legend .l-hnx i { stroke: var(--ceil); background: var(--ceil); }
+.ov-ma-svg path.l-upcom, .ov-ma-legend .l-upcom i { stroke: var(--floor); background: var(--floor); }
+.ov-ma-y { position: absolute; left: -34px; width: 30px; transform: translateY(-50%); text-align: right; font-size: 10px; color: var(--text-dim); pointer-events: none; }
+.ov-ma-x { display: flex; justify-content: space-between; margin: 2px 0 0 34px; font-size: 11px; }
+.ov-ma-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; }
+.ov-ma-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.ov-ma-legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; }
+.ov-ma-chart .ov-ftip { bottom: calc(100% + 4px); }
+
 /* --- Tác động chỉ số --- */
 .ov-impact { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .ov-imp-col { min-width: 0; }

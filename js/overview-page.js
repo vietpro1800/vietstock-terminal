@@ -32,6 +32,9 @@ VST.auth.guard().then(function (ctx) {
   const EXCHANGES = [['hose', 'HOSE'], ['hnx', 'HNX'], ['upcom', 'UPCoM']];
   const turnSrc = new VST.TurnoverSource({ snap: snapSrc }); // vòng quay vốn hóa (dùng chung giá cả sàn với Độ rộng)
   const TURN_REFRESH_MS = 3600000;
+  // % mã trên đường MA (js/ma-breadth-card.js): toàn bộ mã 3 sàn trong VST.universe.
+  const maCard = new VST.MaBreadthCard({ body: $('ov-ma'), sel: $('ov-ma-sel'), note: $('ov-ma-note'),
+    source: new VST.MaBreadthSource(), symbols: maSymbols, priceOf: livePrice });
 
   const group = cfg.priceboard.groups.find((g) => g.id === ocfg.group) || cfg.priceboard.groups[0];
   const watchlist = loadWatchlist();
@@ -175,6 +178,7 @@ VST.auth.guard().then(function (ctx) {
     if (Date.now() - state.newsAt >= ocfg.news.refreshMs) loadNews(true);
     loadForeign(); // tự bỏ qua nếu chưa tới FOREIGN_REFRESH_MS
     loadTurnover(); // tự bỏ qua nếu chưa tới TURN_REFRESH_MS
+    maCard.tick();  // tự bỏ qua nếu chưa tới hạn
   }, 15000);
   setInterval(function () { if (!document.hidden && state.news) renderNews(); }, 60000); // "x phút trước"
   setInterval(function () { if (!document.hidden) renderRadarState(); }, 5000);
@@ -278,6 +282,7 @@ VST.auth.guard().then(function (ctx) {
       watchRealtime();
       loadBoard();
       renderForeign(); // đã có nến VN-Index: đánh dấu phiên thiếu số liệu, phiên đang diễn ra
+      maCard.start(); // sau lượt tải đầu để không tranh mạng với các thẻ khác
     } catch (err) {
       showNotice(messageOf(err));
       setStatus('error', 'Lỗi tải dữ liệu');
@@ -449,6 +454,23 @@ VST.auth.guard().then(function (ctx) {
     renderImpact();
     renderRadar();
     renderForeign();
+    if (maCard.pending) maCard.render(); // phiên đang diễn ra: tính tạm theo giá realtime
+  }
+
+  // ---------- % mã trên đường MA ----------
+
+  function maSymbols() {
+    const u = VST.universe;
+    return u ? u.all.filter((s) => u.info[s]).map((s) => ({ symbol: s, exchange: u.info[s].exchange })) : [];
+  }
+
+  // Giá khớp hôm nay: realtime SSI, không có thì giá cả sàn cùng ngày (VNDirect); null = chưa khớp.
+  function livePrice(sym) {
+    const q = state.live[sym];
+    if (q && q.price > 0) return q.price;
+    const b = state.board;
+    const r = b && b.sameDay && maCard.pending && b.date === maCard.pending ? b.rows[sym] : null;
+    return r && r.vol > 0 && r.close > 0 ? r.close : null;
   }
 
   // Dòng giá cả sàn (tham chiếu, giá hiện tại, trần/sàn, GTGD) của phiên đang xem.

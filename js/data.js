@@ -1384,6 +1384,171 @@ window.VST = window.VST || {};
   }
   function capsOf(t) { return { hose: t.hose.cap, hnx: t.hnx.cap, upcom: t.upcom.cap }; }
 
+  // ---------- % mã trên đường MA (thẻ ở trang Tổng quan, hàm tính ở js/ma-breadth.js) ----------
+  // Kho giá đóng cửa ngày của mọi cổ phiếu 3 sàn theo lịch phiên VN-Index, lưu IndexedDB (`vst-cache` / kv `mabreadth.v1`):
+  //   { v: 1, built: 'YYYY-MM-DD' (ngày tải toàn bộ), dates: [phiên đã chốt], syms: { mã: { ex, c: [giá | null] } }, miss: { mã: ngày } }.
+  //   - Lần đầu / kho cũ hơn rebuildDays ngày / thiếu nhiều phiên: tải nến ngày từng mã (dchart VNDirect, batchSize song song).
+  //   - Các lần sau: mỗi phiên mới chỉ 3 lệnh gọi giá cả sàn (MarketSnapshotSource). Mã HOSE/HNX có giá tham chiếu lệch giá
+  //     đóng cửa phiên trước > refDiff (chia cổ tức, tách cổ phiếu…) và mã mới niêm yết được tải lại nến riêng. UPCoM tham chiếu
+  //     là giá bình quân nên không dò được → dựa vào lần tải toàn bộ mỗi tuần.
+  // load(symbols [{ symbol, exchange }], { now, onProgress(xong, tổng) }) → { dates, syms, pending, built, rebuilt }
+  //   pending = phiên chưa có giá cuối ngày (đang giao dịch, hoặc VNDirect chưa cập nhật) → trang tính tạm bằng giá realtime.
+  class MaBreadthSource {
+    constructor(opts) {
+      opts = opts || {};
+      this.hist = opts.hist || new VndirectSource({ batchSize: opts.batchSize || 10 });
+      this.snap = opts.snap || new MarketSnapshotSource();
+      this.kv = opts.kv || kvStore('vst-cache', 'kv');
+      this.key = opts.key || 'mabreadth.v1';
+      this.keep = opts.keep || 330;            // số phiên giữ: 200 cho MA200 + 120 phiên biểu đồ + dự phòng
+      this.rebuildDays = opts.rebuildDays || 7;
+      this.maxGap = opts.maxGap || 15;         // thiếu nhiều phiên hơn → tải lại toàn bộ
+      this.refDiff = opts.refDiff || 0.015;
+      this.busy = null;
+    }
+
+    load(symbols, opts) {
+      if (!this.busy) this.busy = this._load(symbols || [], opts || {}).finally(() => { this.busy = null; });
+      return this.busy;
+    }
+
+    async _load(symbols, opts) {
+      const today = ForeignSource.vnToday(opts.now);
+      const span = Math.ceil(this.keep * 1.5) + 30; // ngày lịch
+      const to = Math.floor((opts.now != null ? opts.now : Date.now()) / 1000);
+      const ix = await this.hist.getHistoryRange('VNINDEX', to - span * 86400, to);
+      let cal = uniqSorted(ix.map((b) => dayKey(b.time)));
+      let inProgress = null;
+      if (cal.length && cal[cal.length - 1] === today.date && !today.closed) inProgress = cal.pop();
+      if (!cal.length) throw new DataError('Không có lịch phiên giao dịch của VN-Index.');
+      cal = cal.slice(-this.keep);
+
+      let st = null;
+      try { st = await this.kv.get(this.key); } catch (e) { st = null; }
+      const lastDate = st && st.v === 1 && Array.isArray(st.dates) ? st.dates[st.dates.length - 1] : null;
+      const at = lastDate ? cal.indexOf(lastDate) : -1;
+      const fresh = st && at >= 0 && cal.length - 1 - at <= this.maxGap && daysBetween(st.built, today.date) < this.rebuildDays;
+      if (!fresh) return this._full(symbols, cal, span, today, inProgress, opts.onProgress);
+
+      let pending = null, changed = false;
+      const refetch = {};
+      for (const d of cal.slice(at + 1)) {
+        let rows = null;
+        try { rows = (await this.snap.getDay(d)).rows; } catch (e) { rows = null; }
+        if (!rows || !Object.keys(rows).length) {
+          // Chỉ phiên cuối được chờ (tính tạm); thiếu phiên giữa hoặc đang có phiên khác diễn ra → tải lại toàn bộ.
+          if (d === cal[cal.length - 1] && !inProgress) { pending = d; break; }
+          return this._full(symbols, cal, span, today, inProgress, opts.onProgress);
+        }
+        this._append(st, d, rows, refetch);
+        changed = true;
+      }
+      // Mã cần có mà kho chưa có (danh sách mã mới hơn kho), trừ mã đã thử tải mà lỗi trong tuần này.
+      st.miss = st.miss || {};
+      symbols.forEach(function (o) {
+        if (!st.syms[o.symbol] && !st.miss[o.symbol]) refetch[o.symbol] = o.exchange;
+      });
+      if (changed && st.dates.length > this.keep) {
+        const cut = st.dates.length - this.keep;
+        st.dates = st.dates.slice(cut);
+        Object.keys(st.syms).forEach((s) => { st.syms[s].c = st.syms[s].c.slice(cut); });
+      }
+      const list = Object.keys(refetch);
+      if (list.length) {
+        const res = await this.hist.getHistoryBatch(list, { label: 'Ngày', resolution: 'D', days: span }, opts.onProgress);
+        list.forEach((s) => {
+          const r = res[s];
+          const c = r && r.bars ? VST.maBreadth.align(st.dates, r.bars) : null;
+          if (c && c.some((v) => v > 0)) {
+            st.syms[s] = { ex: (st.syms[s] && st.syms[s].ex) || refetch[s], c: c };
+            delete st.miss[s];
+          } else if (!st.syms[s]) st.miss[s] = today.date;
+        });
+        changed = true;
+      }
+      if (changed) await this._save(st);
+      return { dates: st.dates, syms: st.syms, pending: inProgress || pending, built: st.built, rebuilt: false };
+    }
+
+    // Thêm một phiên từ giá cả sàn; ghi mã cần tải lại nến vào refetch (mã → sàn).
+    _append(st, d, rows, refetch) {
+      const n = st.dates.length;
+      const self = this;
+      Object.keys(st.syms).forEach(function (s) {
+        const o = st.syms[s];
+        const r = rows[s];
+        let prev = null;
+        for (let i = n - 1; i >= 0 && prev == null; i--) if (o.c[i] > 0) prev = o.c[i];
+        if (r && r.exchange) o.ex = r.exchange;
+        if (r && r.ref > 0 && prev > 0 && o.ex !== 'upcom' && Math.abs(r.ref / prev - 1) > self.refDiff) refetch[s] = o.ex;
+        o.c.push(r && r.vol > 0 && r.close > 0 ? r.close : null);
+      });
+      Object.keys(rows).forEach(function (s) {
+        if (!st.syms[s] && /^[A-Z0-9]{3}$/.test(s) && !(st.miss && st.miss[s])) refetch[s] = rows[s].exchange;
+      });
+      st.dates.push(d);
+    }
+
+    async _full(symbols, cal, span, today, inProgress, onProgress) {
+      const list = symbols.map((o) => o.symbol);
+      const res = await this.hist.getHistoryBatch(list, { label: 'Ngày', resolution: 'D', days: span }, onProgress);
+      const st = { v: 1, built: today.date, dates: cal.slice(), syms: {}, miss: {} };
+      let firstErr = null;
+      symbols.forEach(function (o) {
+        const r = res[o.symbol];
+        const c = r && r.bars ? VST.maBreadth.align(cal, r.bars) : null;
+        if (c && c.some((v) => v > 0)) st.syms[o.symbol] = { ex: o.exchange, c: c };
+        else {
+          st.miss[o.symbol] = today.date;
+          if (r && r.error && !firstErr) firstErr = r.error;
+        }
+      });
+      if (!Object.keys(st.syms).length) throw firstErr ? toDataError(firstErr) : new DataError('Không tải được giá các mã.');
+      await this._save(st);
+      return { dates: st.dates, syms: st.syms, pending: inProgress, built: st.built, rebuilt: true };
+    }
+
+    async _save(st) {
+      try { await this.kv.set(this.key, st); } catch (e) { /* không lưu được thì lần sau tải lại */ }
+    }
+  }
+
+  function dayKey(t) { return new Date((t + 7 * 3600) * 1000).toISOString().slice(0, 10); }
+  function uniqSorted(a) { return a.filter((x, i) => a.indexOf(x) === i).sort(); }
+  function daysBetween(a, b) {
+    const x = Date.parse(a + 'T00:00:00Z'), y = Date.parse(b + 'T00:00:00Z');
+    return isFinite(x) && isFinite(y) ? Math.round((y - x) / 86400000) : Infinity;
+  }
+
+  // Kho khóa – giá trị trên IndexedDB (dữ liệu lớn hơn localStorage cho phép). Không có IndexedDB (Node, chế độ riêng tư) →
+  // giữ trong bộ nhớ trang.
+  function kvStore(dbName, storeName) {
+    const mem = {};
+    let dbp = null;
+    function open() {
+      if (dbp) return dbp;
+      dbp = new Promise(function (resolve, reject) {
+        if (typeof indexedDB === 'undefined') { reject(new Error('no indexedDB')); return; }
+        const r = indexedDB.open(dbName, 1);
+        r.onupgradeneeded = function () { if (!r.result.objectStoreNames.contains(storeName)) r.result.createObjectStore(storeName); };
+        r.onsuccess = function () { resolve(r.result); };
+        r.onerror = function () { reject(r.error); };
+      });
+      return dbp;
+    }
+    function req(mode, fn) {
+      return open().then((db) => new Promise(function (resolve, reject) {
+        const q = fn(db.transaction(storeName, mode).objectStore(storeName));
+        q.onsuccess = function () { resolve(q.result); };
+        q.onerror = function () { reject(q.error); };
+      }));
+    }
+    return {
+      get: function (k) { return req('readonly', (s) => s.get(k)).catch(() => mem[k]); },
+      set: function (k, v) { mem[k] = v; return req('readwrite', (s) => s.put(v, k)).catch(() => {}); },
+    };
+  }
+
   // ---------- Phiên bản web (thông báo cập nhật ở khung ứng dụng) ----------
   // Số phiên bản = giá trị ?v=YYYYMMDD gắn sau css/js trong các file HTML (đổi mỗi lần cập nhật).
   // latest(): đọc lại index.html bỏ qua bộ nhớ đệm → số phiên bản mới nhất đang có trên máy chủ (chuỗi) hoặc '' nếu lỗi.
@@ -1792,6 +1957,8 @@ window.VST = window.VST || {};
   VST.FundamentalSource = FundamentalSource;
   VST.MarketSnapshotSource = MarketSnapshotSource;
   VST.TurnoverSource = TurnoverSource;
+  VST.MaBreadthSource = MaBreadthSource;
+  VST.kvStore = kvStore;
   MarketSnapshotSource.parse = parseVndPrices;
   FundamentalSource.parseVnd = parseVndRatios;
   FundamentalSource.parseTcbs = parseTcbsRatios;

@@ -90,6 +90,14 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   dữ liệu `VST.TurnoverSource` (`data.js`): mã = `stock_prices` theo mã 5 năm, vốn hóa = `adClose` × số CP hiện tại (ratios.json), lỗi thì ước tính KL × giá từ nến ngày;
   thị trường = `vnmarket_prices` VNINDEX / HNX / UPCOM (GTGD đổi đơn vị theo tổng GTGD các mã phiên cuối, vốn hóa ngày D = (vốn hóa / điểm chỉ số) ở các phiên mốc —
   phiên cuối + mỗi năm lùi lại, giá điều chỉnh, lưu `vst.turnover.anchor.v1` — nội suy × điểm chỉ số ngày D). Phiên hôm nay chỉ tính sau 15:30. Kiểm thử: `node tests/turnover.test.js`.
+  Thẻ **Mã trên đường MA** (`.ov-ma-tile`, lớp CSS tiền tố `ov-ma-`): % mã HOSE / HNX / UPCoM / 3 sàn có giá đóng cửa ngày > SMA10/20/50/100/200; nút `#ov-ma-sel` chọn nhiều đường
+  = nằm trên **tất cả** đường đã chọn (luôn giữ ≥ 1), bảng tỷ lệ từng đường, biểu đồ diễn biến 20/60/120 phiên (rê chuột / chạm / phím mũi tên, hộp `.ov-ftip`); lựa chọn lưu `vst.overview.ma.v1`.
+  Hàm thuần `js/ma-breadth.js` (`VST.maBreadth`: `compute` → mỗi phiên mỗi sàn một bảng đếm 256 ô `(mức << 5) | mặt nạ`, `share(bảng, sel)`, `live` tính tạm phiên đang diễn ra bằng
+  tổng k − 1 giá trước + giá realtime); mã chưa đủ phiên cho đường dài nhất đã chọn không vào mẫu, mã không khớp 20 phiên liền bị bỏ (đều ghi ở chân thẻ), phiên không khớp giữ giá trước.
+  Giao diện `js/ma-breadth-card.js` (`VST.MaBreadthCard`). Dữ liệu `VST.MaBreadthSource` (`data.js`): kho giá đóng cửa ~330 phiên mọi mã `VST.universe` trong IndexedDB
+  (`VST.kvStore`, db `vst-cache`, khóa `mabreadth.v1`); lần đầu / kho cũ hơn 7 ngày tải nến dchart từng mã (10 song song), sau đó mỗi phiên mới chỉ 3 lệnh `MarketSnapshotSource`
+  (mã HOSE/HNX có tham chiếu lệch giá đóng cửa trước > 1,5% và mã mới niêm yết thì tải lại nến riêng; UPCoM chờ lần tải lại tuần). Trang chỉ bắt đầu tải sau lượt tải đầu của Tổng quan.
+  Kiểm thử: `node tests/ma-breadth.test.js`.
   Con nhện hiệu ứng (`VST.spider`, `js/spider.js`): canvas `#shell-fx` phủ vùng trang (pointer-events: none), nhảy liên tục
   giữa các khung của tab đang mở (danh sách `SELECTOR` trong `spider.js`), chỉ vẽ lúc nhảy, ngừng khi tab ẩn; nút bật/tắt
   `#shell-fx-btn` lưu `localStorage` `vst.fx.spider` (dùng chung mọi trang), tự tắt khi `prefers-reduced-motion`.
