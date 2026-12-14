@@ -139,7 +139,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     **Khối lượng** (chỉ báo `vol`) nằm chung khung giá: trục riêng không hiện thang `vst_vol_axis` (`volRange`: cột cao nhất = 20% dưới cùng), trục giá chừa khoảng dưới
     (`PRICE_GAP_VOL`) để nến không đè cột KL. **Thu/phóng trục giá** kéo chuột/chạm: `patchYZoom` thay hệ số của thư viện bằng e^(dy/240) (khung chỉ báo dưới nhạy như khung giá;
     dùng phần nội bộ KLineChart 10.0.3, đổi phiên bản phải kiểm lại). **Độ cao khung chỉ báo**: tay kéo `.cs-resize` trên đường phân cách (chạm được, `paneHeightFor` 40–480px),
-    lưu theo loại chỉ báo ở `localStorage` `vst.chart.paneh.v1`. **Thu gọn tên chỉ báo**: nút `.cs-legend-btn` góc trên trái mỗi ô (như TradingView; chữ chỉ báo chừa lề `LEGEND_GUTTER` 30px)
+    lưu theo loại chỉ báo ở `localStorage` `vst.chart.paneh.v1`. **Thu gọn tên chỉ báo**: nút `.cs-legend-btn` ở mép trái mỗi ô, ngay dưới dòng tên chỉ báo cuối của khung giá (như TradingView; `patchLegendBottom` bọc `drawIndicatorTooltip` của tooltip khung giá để lấy đáy danh sách, `_placeLegendBtn`; thu gọn thì nút ở đầu danh sách)
     ẩn / hiện tên mọi chỉ báo (`indicator.tooltip.showRule` none/always), thu gọn thì hiện mũi tên + số chỉ báo; `opts.legendHidden` / `onLegendChange`, `setLegendHidden`; app.js nhớ theo ô (`cells[i].legendHidden`). Kiểm thử hàm thuần: `node tests/chart.test.js`.
     **Chỉ báo**: mỗi chỉ báo trong `VST.chartStudies` đăng ký thành indicator `VSTS_<id>` (tính bằng `S.compute`, vẽ thêm dải/mức/tô vùng/volume profile
     bằng `draw`); chú thích có nút mắt / bánh răng / × (`vst_vis`, `vst_set`, `vst_del`). `setStudies(list)` / `getStudies()` / `addStudy` (tối đa 25) /

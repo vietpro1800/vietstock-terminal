@@ -37,8 +37,8 @@ window.VST = window.VST || {};
   const PANE_H_KEY = 'vst.chart.paneh.v1'; // chiều cao khung chỉ báo theo loại chỉ báo (kéo vạch ngăn)
   const PANE_H_DEF = 96, PANE_H_MIN = 40, PANE_H_MAX = 480;
   const VIEWS = new Set();
-  // Nút thu gọn danh sách chỉ báo (góc trên trái biểu đồ, như TradingView): chừa lề trái cho nút để không đè chữ.
-  const LEGEND_GUTTER = 30; // các biểu đồ đang sống (đổi giao diện sáng/tối → vẽ lại màu)
+  // Nút thu gọn danh sách chỉ báo: nằm ngay dưới dòng tên chỉ báo cuối cùng của khung giá (thu gọn thì ở đầu danh sách).
+  const LEGEND_GAP = 3;
 
   // Màu đọc từ biến CSS; đọc lại khi đổi giao diện sáng / tối (VST.theme.onChange).
   // Trang có thể đặt màu riêng cho vùng biểu đồ (--chart-*), ví dụ dashboard.
@@ -263,6 +263,26 @@ window.VST = window.VST || {};
     return true;
   }
 
+  // Theo dõi đáy danh sách tên chỉ báo của khung giá: bọc hàm vẽ của KLineChart 10.0.3 (phần nội bộ, đổi phiên bản phải kiểm lại)
+  // để biết dòng tên cuối cùng kết thúc ở đâu → onBottom(y) (px tính từ đỉnh khung giá). Trả false nếu không tìm được.
+  function patchLegendBottom(chart, onBottom) {
+    let view = null;
+    try {
+      const pane = chart && chart.getDrawPaneById && chart.getDrawPaneById(CANDLE_PANE);
+      const w = pane && pane.getMainWidget && pane.getMainWidget();
+      view = w && w._tooltipView;
+    } catch (e) { view = null; }
+    if (!view || typeof view.drawIndicatorTooltip !== 'function' || view.__vstLegend) return false;
+    const orig = view.drawIndicatorTooltip;
+    view.drawIndicatorTooltip = function () {
+      const y = orig.apply(this, arguments);
+      if (isFinite(y)) onBottom(y);
+      return y;
+    };
+    view.__vstLegend = true;
+    return true;
+  }
+
   // Vẽ thêm: vùng giữa hai mức, mức kẻ ngang, vùng tô giữa hai đường, hồ sơ khối lượng. Trả true = không vẽ đường mặc định.
   function drawExtras(s, p) {
     const ind = p.indicator, ctx = p.ctx, W = p.bounding.width;
@@ -405,7 +425,7 @@ window.VST = window.VST || {};
       indicator: {
         // Nhãn chỉ báo: tên + tham số (ví dụ "BB 20 2"), giá trị từng đường, rồi các nút ẩn / cài đặt / xóa.
         tooltip: {
-          showRule: 'always', offsetLeft: LEGEND_GUTTER,
+          showRule: 'always',
           title: { show: true, showName: true, showParams: false, color: C.text, size: 12 },
           legend: { color: C.dim, size: 12 },
         },
@@ -555,6 +575,8 @@ window.VST = window.VST || {};
       this.chart.subscribeAction('onIndicatorTooltipFeatureClick', (e) => this._onFeature(e));
       this.chart.subscribeAction('onPaneDrag', () => this._onPaneDrag());
       patchYZoom(this.chart);
+      this._legendY = null;
+      this._legendTracked = patchLegendBottom(this.chart, (y) => this._placeLegendBtn(y));
       this._buildTools();
       this._buildDrawBar();
       this._buildPaneHandles();
@@ -587,6 +609,16 @@ window.VST = window.VST || {};
       this._applyLegend();
     }
 
+    // Đặt nút ngay dưới dòng tên chỉ báo cuối của khung giá (y = đáy danh sách, px từ đỉnh khung giá).
+    _placeLegendBtn(y) {
+      const b = this._legendBtn;
+      if (!b) return;
+      const top = Math.round(this.els.main.offsetTop + Math.max(0, y) + LEGEND_GAP);
+      if (top === this._legendY) return;
+      this._legendY = top;
+      b.style.top = top + 'px';
+    }
+
     setLegendHidden(hidden) {
       hidden = !!hidden;
       if (hidden === this._legendHidden) return;
@@ -611,6 +643,11 @@ window.VST = window.VST || {};
       b.title = hidden ? 'Hiện danh sách ' + n + ' chỉ báo đang bật' : 'Thu gọn danh sách chỉ báo';
       b.innerHTML = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="' + (hidden ? 'M3 4.5L6 7.5L9 4.5' : 'M3 7.5L6 4.5L9 7.5') + '"/></svg>' +
         (hidden ? '<span>' + n + '</span>' : '');
+      if (!this._legendTracked) { // không bọc được hàm vẽ: ước tính mỗi chỉ báo khung giá 1 dòng ~18px
+        let rows = 0;
+        try { rows = hidden ? 0 : (this.chart.getIndicators({ paneId: CANDLE_PANE }) || []).length; } catch (e) { rows = 0; }
+        this._placeLegendBtn(6 + rows * 18);
+      }
     }
 
     // Gỡ biểu đồ (bỏ ô khi đổi bố cục): hủy KLineChart và các phần tử phụ.
