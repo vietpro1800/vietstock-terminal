@@ -2707,6 +2707,7 @@ body.hmpage { background: var(--hm-bg); --shadow: none; --sheen: none; }
 .sg-param-err { margin-top: 6px; }
 .sg-set-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .sg-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.sg-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .sg-summary { margin: 0; font-size: 12px; line-height: 1.6; }
 .sg-wrap { position: relative; min-height: 120px; }
 .sg-table th { padding: 0; }

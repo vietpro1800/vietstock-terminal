@@ -53,10 +53,13 @@
     <section class="panel sg-main" aria-labelledby="sg-title">
       <div class="sg-head">
         <h2 id="sg-title">Tín hiệu Mua/Bán</h2>
-        <div id="sg-side-filter" class="seg" role="group" aria-label="Lọc theo loại tín hiệu">
-          <button type="button" data-v="all">Tất cả</button>
-          <button type="button" data-v="buy">Mua</button>
-          <button type="button" data-v="sell">Bán</button>
+        <div class="sg-tools">
+          <div id="sg-side-filter" class="seg" role="group" aria-label="Lọc theo loại tín hiệu">
+            <button type="button" data-v="all">Tất cả</button>
+            <button type="button" data-v="buy">Mua</button>
+            <button type="button" data-v="sell">Bán</button>
+          </div>
+          <button id="sg-export" type="button" class="btn btn-sm" disabled title="Tải danh sách tín hiệu đang hiện (đúng bộ lọc và thứ tự sắp xếp) về máy dạng CSV, mở bằng Excel / Google Sheets">Xuất CSV</button>
         </div>
       </div>
       <p id="sg-summary" class="sg-summary dim">Đang tải…</p>
