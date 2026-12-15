@@ -4570,6 +4570,9 @@ a.ov-ix:hover { border-color: var(--border-strong); transform: translateY(-1px);
 .fxp-empty { padding: 24px 8px !important; text-align: center !important; white-space: normal !important; }
 .fxp-pair { display: flex; flex-direction: column; line-height: 1.25; }
 .fxp-pair span { max-width: 140px; overflow: hidden; text-overflow: ellipsis; font-size: 11px; }
+.fxp-star { min-width: 32px; min-height: 40px; margin-right: 4px; padding: 0; border: 0; background: none; color: var(--text-dim); font-size: 16px; cursor: pointer; vertical-align: middle; }
+.fxp-star.on { color: var(--ref); }
+.fxp-star + .fxp-pair { display: inline-flex; vertical-align: middle; }
 .fxp-price { font-weight: 600; }
 .fxp-spark-col { width: 112px; }
 .fxp-opt, .fxp-opt2 { display: none; }

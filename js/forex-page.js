@@ -59,7 +59,9 @@ VST.auth.guard().then(function (ctx) {
     events: [],
     calErr: '',
     bis: null,
-    group: F.GROUPS.some((g) => g.id === prefs.group) ? prefs.group : 'major',
+    group: prefs.group === 'watch' || F.GROUPS.some((g) => g.id === prefs.group) ? prefs.group : 'major',
+    // Danh mục theo dõi cặp tiền (nhóm "★ Theo dõi"), chỉ cặp có trong F.PAIRS.
+    watch: Array.isArray(prefs.watch) ? prefs.watch.filter((p) => F.PAIRS.indexOf(p) >= 0).slice(0, 40) : ['EURUSD', 'USDJPY', 'GBPUSD', 'AUDUSD'],
     strP: ['d1', 'w1', 'm1'].indexOf(prefs.strP) >= 0 ? prefs.strP : 'w1',
     heatP: F.PERIODS[prefs.heatP] ? prefs.heatP : 'd1',
     calRange: prefs.calRange === 'today' ? 'today' : 'week',
@@ -132,7 +134,7 @@ VST.auth.guard().then(function (ctx) {
   function savePrefs() {
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify({
-        group: state.group, strP: state.strP, heatP: state.heatP, calRange: state.calRange, calImp: state.calImp, ps: state.ps, cv: state.cv,
+        group: state.group, watch: state.watch, strP: state.strP, heatP: state.heatP, calRange: state.calRange, calImp: state.calImp, ps: state.ps, cv: state.cv,
       }));
     } catch (e) { /* bỏ qua */ }
   }
@@ -289,7 +291,8 @@ VST.auth.guard().then(function (ctx) {
 
   function buildControls() {
     $('notice-close').addEventListener('click', function () { $('notice').hidden = true; });
-    $('fxp-group').innerHTML = F.GROUPS.map((g) => '<button type="button" data-v="' + g.id + '">' + esc(g.name) + '</button>').join('');
+    $('fxp-group').innerHTML = '<button type="button" data-v="watch">★ Theo dõi</button>' +
+      F.GROUPS.map((g) => '<button type="button" data-v="' + g.id + '">' + esc(g.name) + '</button>').join('');
     segHandler('fxp-group', function (v) { state.group = v; renderTable(); });
     segHandler('fxp-str-period', function (v) { state.strP = v; renderStrength(); });
     segHandler('fxp-heat-period', function (v) { state.heatP = v; renderHeat(); });
@@ -297,12 +300,20 @@ VST.auth.guard().then(function (ctx) {
     segHandler('fxp-cal-imp', function (v) { state.calImp = +v; renderCal(); });
 
     $('fxp-rows').addEventListener('click', function (e) {
+      const star = e.target.closest('button[data-star]');
+      if (star) {
+        const p = star.dataset.star, i = state.watch.indexOf(p);
+        if (i >= 0) state.watch.splice(i, 1); else if (state.watch.length < 40) state.watch.push(p);
+        savePrefs();
+        renderTable();
+        return;
+      }
       const tr = e.target.closest('tr[data-sym]');
       if (tr) openChart(tr.dataset.sym);
     });
     $('fxp-rows').addEventListener('keydown', function (e) {
       const tr = e.target.closest('tr[data-sym]');
-      if (tr && e.key === 'Enter') openChart(tr.dataset.sym);
+      if (tr && e.key === 'Enter' && !e.target.closest('button')) openChart(tr.dataset.sym);
     });
     ['fxp-strip', 'fxp-heat'].forEach(function (id) {
       $(id).addEventListener('click', function (e) {
@@ -442,14 +453,20 @@ VST.auth.guard().then(function (ctx) {
 
   function renderTable() {
     syncSeg('fxp-group', state.group);
-    const g = F.GROUPS.filter((x) => x.id === state.group)[0] || F.GROUPS[0];
+    const g = state.group === 'watch' ? { pairs: state.watch } : F.GROUPS.filter((x) => x.id === state.group)[0] || F.GROUPS[0];
     if (!state.live && !state.series) return;
+    if (!g.pairs.length) {
+      $('fxp-rows').innerHTML = '<tr><td colspan="7" class="dim">Chưa theo dõi cặp nào. Bấm ☆ ở nhóm khác để thêm.</td></tr>';
+      return;
+    }
     $('fxp-rows').innerHTML = g.pairs.map(function (p) {
+      const on = state.watch.indexOf(p) >= 0;
       const c = F.changes(p, state.series, liveArg());
       const x = F.parts(p);
       const vals = lastN(p, 60);
       return '<tr data-sym="' + p + '" tabindex="0">' +
-        '<td class="fxp-left"><span class="fxp-pair"><b>' + F.label(p) + '</b><span class="dim">' + esc(F.NAMES[x.base === 'USD' ? x.quote : x.base] || '') + '</span></span></td>' +
+        '<td class="fxp-left"><button type="button" class="fxp-star' + (on ? ' on' : '') + '" data-star="' + p + '" aria-pressed="' + on +
+          '" aria-label="' + (on ? 'Bỏ theo dõi ' : 'Theo dõi ') + F.label(p) + '">' + (on ? '★' : '☆') + '</button><span class="fxp-pair"><b>' + F.label(p) + '</b><span class="dim">' + esc(F.NAMES[x.base === 'USD' ? x.quote : x.base] || '') + '</span></span></td>' +
         '<td class="fxp-num fxp-price">' + F.fmtRate(p, c.price) + '</td>' +
         '<td class="fxp-num">' + pctHtml(c.d1) + '</td>' +
         '<td class="fxp-num fxp-opt">' + pctHtml(c.w1) + '</td>' +
