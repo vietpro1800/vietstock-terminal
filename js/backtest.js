@@ -1571,7 +1571,45 @@
     return out;
   }
 
+  // Lợi nhuận theo tháng (kiểu bảng "Returns" của TradingView) từ đường vốn [{ time, value }]: tháng tính theo giờ VN,
+  // lợi nhuận tháng = giá trị cuối tháng / giá trị cuối tháng trước − 1 (tháng đầu so với giá trị đầu tiên của đường vốn).
+  // Trả [{ year, months: [12 số | null], total }] theo năm tăng dần; total = tích lũy các tháng có số liệu trong năm.
+  function monthlyReturns(equity) {
+    if (!equity || equity.length < 2) return [];
+    const ends = []; // [{ y, m, value }] theo thứ tự thời gian
+    equity.forEach(function (e) {
+      const d = new Date((e.time + 7 * 3600) * 1000);
+      const y = d.getUTCFullYear(), m = d.getUTCMonth();
+      const last = ends[ends.length - 1];
+      if (last && last.y === y && last.m === m) last.value = e.value;
+      else ends.push({ y: y, m: m, value: e.value });
+    });
+    const byYear = {};
+    let prev = equity[0].value;
+    ends.forEach(function (x) {
+      const row = byYear[x.y] || (byYear[x.y] = { year: x.y, months: [null, null, null, null, null, null, null, null, null, null, null, null], total: null });
+      if (prev > 0) {
+        const r = x.value / prev - 1;
+        row.months[x.m] = r;
+        row.total = (row.total == null ? 1 : 1 + row.total) * (1 + r) - 1;
+      }
+      prev = x.value;
+    });
+    return Object.keys(byYear).map(Number).sort(function (a, b) { return a - b; }).map(function (y) { return byYear[y]; });
+  }
+
+  // CSV (BOM UTF-8 để Excel đọc đúng tiếng Việt, dấu phẩy, ô có dấu phẩy / ngoặc kép / xuống dòng thì bọc ngoặc kép).
+  function toCsv(header, rows) {
+    const cell = function (v) {
+      const t = v == null ? '' : String(v);
+      return /[",\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+    };
+    return '\ufeff' + [header].concat(rows).map(function (r) { return r.map(cell).join(','); }).join('\r\n');
+  }
+
   VST.backtest = {
+    monthlyReturns: monthlyReturns,
+    toCsv: toCsv,
     PRICE_UNIT: PRICE_UNIT,
     DEFAULT_COSTS: DEFAULT_COSTS,
     STRATEGIES: STRATEGIES,

@@ -397,7 +397,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     cũng lưu (cả khi tự nạp bộ file đã lưu) kèm `manifestAt`. Kiểm thử: `node tests/snowflake-build.test.js`.
     Không áp dụng cho chỉ số, phái sinh, tài sản thế giới. Xếp hạng cơ bản: khung chi tiết mã có thêm bông tuyết tính thẳng từ file đang nạp (`snowHtml` trong `powerrank-page.js`).
   - `js/backtest.js` — công cụ backtest thuần (không DOM, không mạng), chạy được cả trong Node.
-    `js/backtest-page.js` — logic trang `backtest.html`. Kiểm thử: `node tests/backtest.test.js`
+    `js/backtest-page.js` — logic trang `backtest.html` (thêm bảng "Lợi nhuận theo tháng" `#bt-monthly` = `VST.backtest.monthlyReturns(equity)` theo giờ VN, nút `#bt-export` "Xuất CSV" danh sách giao dịch = `VST.backtest.toCsv`). Kiểm thử: `node tests/backtest.test.js`
     (phải đạt hết trước khi commit nếu sửa `backtest.js` hoặc `indicators.js`).
   - `js/universe.js` — danh sách ~1500 cổ phiếu toàn 3 sàn (HOSE/HNX/UPCoM) theo ngành ICB (`VST.universe`: `sectors`,
     `info[mã]` = sàn/ngành, `all`). **File sinh tự động** bằng `python3 tools/build_universe.py` (nguồn: dữ liệu

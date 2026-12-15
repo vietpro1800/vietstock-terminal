@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20270408"></script>
-  <script src="js/clock.js?v=20270408"></script>
+  <script src="js/theme.js?v=20270409"></script>
+  <script src="js/clock.js?v=20270409"></script>
   <title>Backtest · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270408">
+  <link rel="stylesheet" href="css/style.css?v=20270409">
 </head>
 <body>
   <header class="topbar">
@@ -148,12 +148,20 @@
       </section>
 
       <section class="panel">
+        <div class="bt-head"><h2>Lợi nhuận theo tháng</h2><span class="unit">chiến lược, %</span></div>
+        <div class="table-scroll">
+          <table id="bt-monthly" class="board bt-table bt-monthly"></table>
+        </div>
+      </section>
+
+      <section class="panel">
         <div class="bt-head"><h2>Điểm mua / bán</h2><span id="bt-price-unit" class="unit">Giá: nghìn đồng</span></div>
         <div id="bt-candles" class="bt-chart-candles"></div>
       </section>
 
       <section class="panel">
-        <div class="bt-head"><h2>Giao dịch</h2><span id="bt-trade-count" class="unit"></span></div>
+        <div class="bt-head"><h2>Giao dịch</h2><span id="bt-trade-count" class="unit"></span>
+          <button id="bt-export" type="button" class="btn btn-sm bt-export" disabled>Xuất CSV</button></div>
         <div class="table-scroll">
           <table class="board bt-table">
             <thead>
@@ -177,13 +185,13 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
   <script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
-  <script src="js/config.js?v=20270408"></script>
-  <script src="js/auth.js?v=20270408"></script>
-  <script src="js/data.js?v=20270408"></script>
-  <script src="js/indicators.js?v=20270408"></script>
-  <script src="js/chart.js?v=20270408"></script>
-  <script src="js/backtest-chart.js?v=20270408"></script>
-  <script src="js/backtest.js?v=20270408"></script>
-  <script src="js/backtest-page.js?v=20270408"></script>
+  <script src="js/config.js?v=20270409"></script>
+  <script src="js/auth.js?v=20270409"></script>
+  <script src="js/data.js?v=20270409"></script>
+  <script src="js/indicators.js?v=20270409"></script>
+  <script src="js/chart.js?v=20270409"></script>
+  <script src="js/backtest-chart.js?v=20270409"></script>
+  <script src="js/backtest.js?v=20270409"></script>
+  <script src="js/backtest-page.js?v=20270409"></script>
 </body>
 </html>

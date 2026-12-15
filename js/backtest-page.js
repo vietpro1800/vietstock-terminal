@@ -87,6 +87,7 @@ VST.auth.guard().then(function (ctx) {
     });
     buildRank();
     $('notice-close').addEventListener('click', hideNotice);
+    $('bt-export').addEventListener('click', exportTrades);
   }
 
   function renderPeriod() {
@@ -493,6 +494,9 @@ VST.auth.guard().then(function (ctx) {
       '</tbody>';
 
     renderTrades(res.trades);
+    renderMonthly(bt.monthlyReturns(res.equity));
+    state.last = { trades: res.trades, symbol: s.symbol, strategy: s.strategy, intraday: state.intraday };
+    $('bt-export').disabled = !res.trades.length;
 
     if (!window.LightweightCharts) {
       showNotice('Không tải được thư viện biểu đồ. Kiểm tra kết nối Internet rồi tải lại trang.');
@@ -527,6 +531,40 @@ VST.auth.guard().then(function (ctx) {
     }).join('') + (trades.some((t) => t.open)
       ? '<tr><td colspan="10" class="dim small">* Vị thế đang mở: tạm tính theo giá đóng cửa phiên cuối, chưa trừ phí và thuế bán.</td></tr>'
       : '');
+  }
+
+  // Bảng lợi nhuận theo tháng của đường vốn chiến lược (năm mới nhất lên đầu, như TradingView).
+  function renderMonthly(years) {
+    const el = $('bt-monthly');
+    if (!years.length) { el.innerHTML = '<tbody><tr><td class="dim center">Chưa đủ dữ liệu.</td></tr></tbody>'; return; }
+    const cell = (v) => (v == null ? '<td class="num dim">—</td>'
+      : '<td class="num ' + (v > 0 ? 'up' : v < 0 ? 'down' : 'ref') + '">' + signedPct(v, true) + '</td>');
+    el.innerHTML = '<thead><tr><th>Năm</th>' +
+      ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'T10', 'T11', 'T12'].map((m) => '<th class="num">' + m + '</th>').join('') +
+      '<th class="num">Cả năm</th></tr></thead><tbody>' +
+      years.slice().reverse().map((y) => '<tr><td>' + y.year + '</td>' + y.months.map(cell).join('') +
+        cell(y.total).replace('<td class="num', '<td class="num bt-m-total')).join('') + '</tbody>';
+  }
+
+  // Tải danh sách giao dịch đang hiện về máy (CSV mở được bằng Excel / Google Sheets).
+  function exportTrades() {
+    const L = state.last;
+    if (!L || !L.trades.length) { showNotice('Chưa có giao dịch nào để xuất.'); return; }
+    const header = ['#', 'Chiều', 'Ngày mở', 'Giá mở', 'Ngày đóng', 'Giá đóng', 'Số lượng', 'Lãi/lỗ (đ)', 'Lãi/lỗ (%)', 'Số phiên', 'Lý do đóng'];
+    const rows = L.trades.map((t, i) => [
+      i + 1, t.side === 'short' ? 'Bán khống' : 'Mua', when(t.entryTime), round(t.entryPrice, 4),
+      t.open ? 'Chưa đóng' : when(t.exitTime), round(t.exitPrice, 4), t.shares, Math.round(t.pnl),
+      t.pnlPct == null ? '' : round(t.pnlPct * 100, 2), t.sessions,
+      t.open ? REASON.open : t.side === 'short' && t.reason === 'signal' ? 'Tín hiệu mua' : REASON[t.reason],
+    ]);
+    const blob = new Blob([bt.toCsv(header, rows)], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'backtest_' + L.symbol + '_' + L.strategy + '_' + new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10) + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
 
   // ---------- Tiện ích ----------
