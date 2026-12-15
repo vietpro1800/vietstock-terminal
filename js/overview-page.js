@@ -126,6 +126,15 @@ VST.auth.guard().then(function (ctx) {
     renderImpact();
   });
   // Bấm mã trong Tác động chỉ số / Radar → xem tổng quan mã ngay trên trang.
+  // Bấm mã trong bảng Cùng ngành (Tổng quan mã) → mở tổng quan mã đó.
+  const peersEl = $('ov-s-peersbody');
+  if (peersEl) peersEl.addEventListener('click', function (e) {
+    const a = e.target.closest('a[data-open]');
+    if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    openSymbol(a.dataset.open);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
   $('ov-impact').addEventListener('click', function (e) {
     const a = e.target.closest('a[data-open]');
     if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;

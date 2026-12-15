@@ -79,6 +79,7 @@ window.VST = window.VST || {};
       this.fTip = null;
       this.fund = undefined;
       this.turn = undefined;
+      this.peers = undefined;
       this.flowTrades = [];
       this.flowDay = null;
       this.flowTotal = null;
@@ -129,6 +130,55 @@ window.VST = window.VST || {};
       }
       this.renderAll();
       if (this.o.snow) this.o.snow.rerender();
+      if (!this.peers || this.peers.symbol !== sym) this.loadPeers(token);
+    }
+
+    // Doanh nghiệp cùng ngành ICB cấp 2: vốn hóa (số CP ratios.json × giá đóng cửa phiên cuối đã xong), ROE, biên LN gộp…
+    async loadPeers(token) {
+      const sym = this.symbol;
+      const U = VST.universe;
+      const sec = U && U.info && U.info[sym] ? U.info[sym].sector : null;
+      if (this.kind() !== 'stock' || !sec || !this.o.turnover || !this.o.turnover.snap) { this.peers = null; this.renderPeers(); return; }
+      this.peers = { symbol: sym, loading: true, sector: sec };
+      this.renderPeers();
+      const today = VST.ForeignSource.vnToday();
+      const days = (this.bars || []).map((b) => ov.dateKey(b.time)).filter((d) => d < today.date || today.closed);
+      const date = days.length ? days[days.length - 1] : null;
+      const syms = (U.all || []).filter((s) => U.info[s] && U.info[s].sector === sec);
+      try {
+        const [all, day] = await Promise.all([
+          this.o.fund.getAllRatios(),
+          date ? this.o.turnover.snap.getDay(date) : Promise.resolve({ rows: {} }),
+        ]);
+        if (token !== this.token) return;
+        const prices = {};
+        Object.keys(day.rows || {}).forEach((s) => { prices[s] = day.rows[s].close; });
+        this.peers = Object.assign({ symbol: sym, sector: sec, date: date }, ov.peers(sym, syms, all, prices, this.cfg.overview.peersMax || 8));
+      } catch (e) {
+        if (token !== this.token) return;
+        this.peers = { symbol: sym, sector: sec, error: messageOf(e) };
+      }
+      this.renderPeers();
+    }
+
+    renderPeers() {
+      const el = $('ov-s-peersbody');
+      if (!el) return;
+      const p = this.peers;
+      if (p === null) { el.innerHTML = '<p class="dim">Không áp dụng cho chỉ số / hợp đồng tương lai / mã chưa có ngành.</p>'; return; }
+      if (!p || p.loading) { el.innerHTML = skeleton(5); return; }
+      if (p.error) { el.innerHTML = '<p class="dim">Chưa tải được số liệu cùng ngành: ' + esc(p.error) + '</p>'; return; }
+      if (!p.rows.length) { el.innerHTML = '<p class="dim">Chưa có số liệu cùng ngành.</p>'; return; }
+      const sym = this.symbol;
+      const head = '<p class="ov-s-sub dim">' + esc(p.sector) + (p.rank ? ' · ' + esc(sym) + ' đứng thứ ' + p.rank + '/' + p.count + ' theo vốn hóa' : '') + '</p>';
+      const cell = (v) => '<td class="num">' + ratioPct(v) + '</td>';
+      const de = (v) => '<td class="num">' + (v != null ? num(v, 2) : '–') + '</td>';
+      el.innerHTML = head + '<div class="ov-peer-wrap"><table class="ov-peer"><thead><tr><th>Mã</th><th class="num">Vốn hóa</th><th class="num">ROE</th>' +
+        '<th class="num">Biên LN gộp</th><th class="num">Nợ/VCSH</th><th class="num">Cổ tức</th></tr></thead><tbody>' +
+        p.rows.map((r) => '<tr class="' + (r.symbol === sym ? 'me' : '') + '"><td><a href="overview.html?symbol=' + encodeURIComponent(r.symbol) + '" data-open="' + esc(r.symbol) + '">' + esc(r.symbol) + '</a></td>' +
+          '<td class="num">' + (r.mcap != null ? money(r.mcap) : '–') + '</td>' + cell(r.roe) + cell(r.grossMargin) + de(r.debtToEquity) + cell(r.dividendYield) + '</tr>').join('') +
+        '<tr class="med"><td>Trung vị ngành</td><td></td>' + cell(p.median.roe) + cell(p.median.grossMargin) + de(p.median.debtToEquity) + cell(p.median.dividendYield) + '</tr>' +
+        '</tbody></table></div>';
     }
 
     async loadForeign(token) {
@@ -412,6 +462,7 @@ window.VST = window.VST || {};
       this.renderTurnover();
       this.renderBook();
       this.renderSignals();
+      this.renderPeers();
     }
 
     renderHead() {
@@ -604,7 +655,10 @@ window.VST = window.VST || {};
 
     // Biến động và rủi ro 1 năm (kiểu Simply Wall St): biến động tuần, năm hóa, beta, sụt giảm tối đa, so với VN-Index.
     riskHtml(isIndex) {
-      const r = ov.risk ? ov.risk(this.bars, this.index && !isIndex ? this.index.bars : null) : null;
+      const ixBars = this.index && !isIndex ? this.index.bars : null;
+      const memo = this._risk;
+      const r = memo && memo.bars === this.bars && memo.ix === ixBars ? memo.r : ov.risk ? ov.risk(this.bars, ixBars) : null;
+      this._risk = { bars: this.bars, ix: ixBars, r: r };
       if (!r) return '';
       const v = (x) => (x == null ? '–' : num(x * 100, 1) + '%');
       const vsIx = (x) => (x == null ? '' : ' <span class="dim">(VN-Index ' + v(x) + ')</span>');
