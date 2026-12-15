@@ -2411,7 +2411,16 @@ span.sg-sell { color: var(--down); border: 1px solid var(--down); }
 .rd-cats button:hover { color: var(--text); background: var(--bg-hover); }
 .rd-cats button.active { color: var(--text); background: var(--bg-active); border-color: var(--accent); }
 .rd-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
-.rd-item { min-width: 0; background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.rd-item { position: relative; min-width: 0; background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.rd-item .rd-link { padding-right: 44px; }
+.rd-save {
+  position: absolute; top: 4px; right: 4px; width: 40px; height: 40px; border: 0; border-radius: var(--radius-sm);
+  background: transparent; color: var(--text-dim); font-size: 18px; line-height: 1; cursor: pointer; z-index: 1;
+}
+.rd-save:hover { background: var(--tint); color: var(--text); }
+.rd-save.on { color: var(--ref); }
+.rd-item.rd-read .rd-title { color: var(--text-dim); font-weight: 500; }
+.rd-cats .count { margin-left: 4px; font-size: 11px; color: var(--text-dim); }
 .rd-item:hover { border-color: var(--text-dim); }
 .rd-link { display: flex; gap: 10px; padding: 10px; color: inherit; text-decoration: none; min-width: 0; }
 .rd-thumb { order: 2; flex: none; width: 96px; height: 64px; border-radius: 6px; overflow: hidden; background: var(--bg-hover); }

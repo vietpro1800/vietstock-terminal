@@ -119,5 +119,23 @@ test('parseDate: các dạng ngày hay gặp', function () {
   ok(isNaN(rd.parseDate('abc')));
 });
 
+test('toggleSaved / cleanSaved / markRead: lưu tin đọc sau, đánh dấu đã đọc', function () {
+  const a = { link: 'https://a.vn/1', title: 'Tin A', source: 'A', sourceId: 'a', time: 100, summary: 'x', cats: ['market'], extra: 1 };
+  let s = rd.toggleSaved([], a);
+  eq(s.length, 1);
+  eq(s[0].extra, undefined, 'chỉ giữ trường cần');
+  s = rd.toggleSaved(s, { link: 'https://b.vn/2', title: 'Tin B' });
+  eq(s[0].link, 'https://b.vn/2', 'tin mới lưu lên đầu');
+  s = rd.toggleSaved(s, a);
+  eq(s.length, 1, 'bấm lại = bỏ lưu');
+  eq(rd.cleanSaved([{ link: 'javascript:x', title: 't' }, { link: 'https://c.vn', title: '' }, null, { link: 'https://d.vn', title: 'D' }, { link: 'https://d.vn', title: 'D' }]).length, 1);
+  let r = rd.markRead([], 'https://a.vn/1');
+  r = rd.markRead(r, 'https://b.vn/2');
+  r = rd.markRead(r, 'https://a.vn/1');
+  eq(r.join(','), 'https://a.vn/1,https://b.vn/2');
+  const many = []; for (let i = 0; i < 600; i++) many.push('https://x.vn/' + i);
+  eq(rd.markRead(many, 'https://new.vn').length, rd.READ_MAX);
+});
+
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);
