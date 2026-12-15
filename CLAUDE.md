@@ -441,7 +441,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     Kiểm thử: `node tests/rrg.test.js` (phải đạt hết nếu sửa `rrg.js` hoặc `indicators.js`).
   - `js/scan.js` — bộ lọc cổ phiếu thuần (`metrics(bars)` tính chỉ số một lần, `run(rows, filters)` lọc; danh sách
     tiêu chí `CRITERIA` và bộ lọc mẫu `PRESETS`). `js/scan-page.js` — logic trang `scan.html`; danh sách mã lấy từ
-    `VST.universe` (phạm vi lọc theo sàn hoặc ngành). Nút `#scan-export` "Xuất CSV" tải kết quả đang hiện (đúng thứ tự sắp xếp) bằng hàm thuần `VST.scan.toCsv` (BOM UTF-8, dấu phẩy). Kiểm thử: `node tests/scan.test.js` (phải đạt hết nếu sửa `scan.js` hoặc `indicators.js`).
+    `VST.universe` (phạm vi lọc theo sàn hoặc ngành). **Bộ lọc của tôi** (`#scan-saved`, form `#scan-save`): lưu các tiêu chí đang bật + tham số thành bộ lọc có tên, bấm để áp dụng, × để xóa; hàm thuần `VST.scan.saved` (`clean`, `save`, `remove`; tối đa 20, trùng tên ghi đè), lưu `localStorage` `vst.scan.saved.v1`. Nút `#scan-export` "Xuất CSV" tải kết quả đang hiện (đúng thứ tự sắp xếp) bằng hàm thuần `VST.scan.toCsv` (BOM UTF-8, dấu phẩy). Kiểm thử: `node tests/scan.test.js` (phải đạt hết nếu sửa `scan.js` hoặc `indicators.js`).
   - `js/auth.js` — Supabase client, `VST.auth.guard()`, thanh người dùng, dịch lỗi sang tiếng Việt.
   - `js/login.js`, `js/reset.js`, `js/admin.js` — logic riêng của `login.html`,
     `reset-password.html`, `admin.html`. `login.html` kiểu trang mở đầu: tiêu đề lớn + thẻ đăng nhập trên nền video

@@ -37,6 +37,17 @@
         <div id="scan-presets" class="scan-presets"></div>
       </div>
 
+      <div class="form-field">
+        <span>Bộ lọc của tôi</span>
+        <div id="scan-saved" class="scan-presets"></div>
+        <form id="scan-save" class="scan-save" autocomplete="off">
+          <label for="scan-save-name" class="sr-only">Tên bộ lọc</label>
+          <input id="scan-save-name" class="input" maxlength="40" placeholder="Tên bộ lọc, ví dụ: Cổ phiếu mạnh">
+          <button type="submit" class="btn btn-sm">Lưu tiêu chí đang bật</button>
+        </form>
+        <p id="scan-save-msg" class="form-hint" role="status"></p>
+      </div>
+
       <label class="form-field">
         <span>Phạm vi</span>
         <select id="scan-universe" class="input"></select>

@@ -143,6 +143,20 @@
   });
 
   // ---------- Báo cáo ----------
+  test('Bộ lọc của tôi: lưu tiêu chí đang bật, ghi đè cùng tên, dọn dữ liệu hỏng', function () {
+    const S = scan.saved;
+    let r = S.save([], ' Mạnh ', { liquidity: true, foo: true }, { liquidity: { min: '20' } });
+    eq(r.error, null); eq(r.list[0].name, 'Mạnh'); eq(Object.keys(r.list[0].filters).join(), 'liquidity', 'bỏ tiêu chí lạ');
+    eq(r.list[0].filters.liquidity.min, 20);
+    eq(S.save(r.list, '', { liquidity: true }, {}).error, 'Nhập tên bộ lọc.');
+    eq(S.save(r.list, 'X', { liquidity: false }, {}).error, 'Chưa bật tiêu chí nào để lưu.');
+    r = S.save(r.list, 'Khác', { liquidity: true }, {});
+    r = S.save(r.list, 'MẠNH', { liquidity: true }, { liquidity: { min: 5 } });
+    eq(r.list.map((x) => x.name).join('|'), 'MẠNH|Khác', 'ghi đè, mới lên đầu');
+    eq(S.remove(r.list, 'Khác').length, 1);
+    eq(S.clean([null, { name: 'A', filters: { zzz: {} } }, { name: 'B', filters: { liquidity: {} } }, { name: 'b', filters: { liquidity: {} } }]).length, 1);
+  });
+
   const fail = results.filter((r) => !r.ok);
   if (isNode) {
     results.forEach(function (r) { console.log((r.ok ? '✓ ' : '✗ ') + r.name + (r.ok ? '' : ' — ' + r.err)); });
