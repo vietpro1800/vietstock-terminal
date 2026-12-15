@@ -106,6 +106,8 @@ VST.auth.guard().then(function (ctx) {
   const activeView = () => (rt[state.active] && rt[state.active].view) || null;
 
   // Danh mục theo dõi sửa được (thêm ở ô trên bảng, × ở từng dòng), lưu localStorage vst.board.v1; giá cổ phiếu cập nhật realtime SSI.
+  const ALERT_KEY = 'vst.pricealerts.v1'; // cảnh báo giá, chung với trang Cảnh báo
+  const PA = VST.priceAlerts || null;
   const WL = VST.watchlist;
   const wl = { list: WL.clean(loadJson(WL.KEY), cfg.boardSymbols), feed: VST.SsiBoardFeed ? new VST.SsiBoardFeed() : null };
   const board = new VST.PriceBoard($('board-body'), source, selectSymbol, { onRemove: removeWatch });
@@ -293,6 +295,7 @@ VST.auth.guard().then(function (ctx) {
     });
     $('shot-btn').addEventListener('click', function () { if (activeView()) activeView().screenshot(); });
     bindCompare();
+    bindAlerts();
     const rplBtn = $('replay-btn');
     if (rplBtn) rplBtn.addEventListener('click', function () {
       const v = activeView();
@@ -506,6 +509,7 @@ VST.auth.guard().then(function (ctx) {
     renderScale();
     renderTf();
     renderReplayBtn();
+    renderAlertPanel();
     renderCompare();
   }
 
@@ -602,7 +606,7 @@ VST.auth.guard().then(function (ctx) {
       r.view.setData(symbol, bars, tf, keepView);
       loadCompare(i);
       if (bars.length) {
-        r.lastClose = { symbol: symbol, c: bars[bars.length - 1].c };
+        r.lastClose = { symbol: symbol, c: bars[bars.length - 1].close };
         if (i === state.active) snow.rerender(); // bản FiinPro: P/E, P/B theo giá mới
       }
       const rg = RANGES.find((x) => x.key === c.range);
@@ -704,6 +708,89 @@ VST.auth.guard().then(function (ctx) {
     });
     document.addEventListener('click', function (e) { if (!panel.hidden && !panel.contains(e.target) && e.target !== btn) close(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !panel.hidden) close(); });
+  }
+
+  // ---------- Cảnh báo giá (dùng chung danh sách với trang Cảnh báo: js/price-alerts.js, localStorage vst.pricealerts.v1) ----------
+  function readAlerts() {
+    try { return PA.normalize(JSON.parse(localStorage.getItem(ALERT_KEY))); } catch (e) { return []; }
+  }
+
+  function bindAlerts() {
+    const btn = $('alert-btn'), panel = $('alert-panel');
+    if (!btn || !panel || !PA) { if (btn) btn.hidden = true; return; }
+    const sel = panel.querySelector('select'), inp = panel.querySelector('input');
+    sel.innerHTML = PA.OPS.map((o) => '<option value="' + o.id + '">' + esc(o.label) + '</option>').join('');
+    const close = function () { panel.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      const open = panel.hidden;
+      panel.hidden = !open;
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) {
+        const r = rt[state.active];
+        const last = r && r.lastClose && r.lastClose.symbol === cur().symbol ? r.lastClose.c : null;
+        inp.value = last && PA.op(sel.value).unit === 'price' ? String(Math.round(last * 100) / 100).replace('.', ',') : '';
+        renderAlertPanel();
+      }
+    });
+    sel.addEventListener('change', function () { inp.value = ''; inp.placeholder = PA.op(sel.value).unit === 'pct' ? 'Mức %, vd. 5' : 'Giá, nghìn đồng'; });
+    panel.addEventListener('click', function (e) {
+      e.stopPropagation();
+      const del = e.target.closest('[data-alw-del]');
+      if (!del) return;
+      const list = readAlerts().filter((a) => a.id !== del.dataset.alwDel);
+      try { localStorage.setItem(ALERT_KEY, JSON.stringify(list)); } catch (err) { /* bỏ qua */ }
+      renderAlertPanel();
+    });
+    panel.querySelector('form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const sym = cur().symbol, note = panel.querySelector('.cmp-note');
+      const a = PA.clean({ id: sym + '-' + Date.now(), symbol: sym, op: sel.value, value: String(inp.value).replace(',', '.'), created: Date.now() });
+      if (!a) { note.textContent = 'Nhập mức giá hợp lệ (số lớn hơn 0).'; return; }
+      const list = readAlerts();
+      if (list.length >= PA.MAX) { note.textContent = 'Tối đa ' + PA.MAX + ' cảnh báo giá.'; return; }
+      list.unshift(a);
+      try { localStorage.setItem(ALERT_KEY, JSON.stringify(list)); } catch (err) { /* bỏ qua */ }
+      inp.value = '';
+      renderAlertPanel();
+    });
+    document.addEventListener('click', function (e) { if (!panel.hidden && !panel.contains(e.target) && e.target !== btn) close(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !panel.hidden) close(); });
+    window.addEventListener('storage', function (e) { if (e.key === ALERT_KEY) renderAlertBtn(); });
+    renderAlertBtn();
+  }
+
+  // Chỉ cổ phiếu niêm yết mới có giá realtime SSI theo mã.
+  function alertable(sym) {
+    if (globalAssets[sym] || /^VN30F/.test(sym) || cfg.priceboard.indices.some((ix) => ix.symbol === sym)) return false;
+    return !VST.universe || !VST.universe.info || !!VST.universe.info[sym];
+  }
+
+  function renderAlertBtn() {
+    const btn = $('alert-btn');
+    if (!btn || !PA) return;
+    const n = readAlerts().filter((a) => a.symbol === cur().symbol && !a.firedAt).length;
+    const badge = btn.querySelector('.cmp-count');
+    badge.hidden = !n;
+    badge.textContent = n;
+    btn.classList.toggle('active', n > 0);
+  }
+
+  function renderAlertPanel() {
+    const panel = $('alert-panel');
+    if (!panel || panel.hidden) { renderAlertBtn(); return; }
+    const sym = cur().symbol, ok = alertable(sym);
+    panel.querySelector('.alw-title').textContent = 'Cảnh báo giá ' + sym;
+    panel.querySelector('form').querySelectorAll('select, input, button').forEach((x) => { x.disabled = !ok; });
+    const mine = readAlerts().filter((a) => a.symbol === sym);
+    panel.querySelector('.alw-list').innerHTML = mine.length ? mine.map((a) =>
+      '<li><span>' + esc(PA.describe(a).replace(sym + ' ', '')) + (a.firedAt ? ' <small>đã báo</small>' : '') + '</span>' +
+      '<button type="button" data-alw-del="' + esc(a.id) + '" aria-label="Xóa cảnh báo" title="Xóa">×</button></li>').join('')
+      : '<li class="cmp-empty">Chưa có cảnh báo cho mã này.</li>';
+    panel.querySelector('.cmp-note').textContent = ok
+      ? 'Báo một lần khi giá khớp realtime chạm điều kiện, kèm thông báo trình duyệt. Cảnh báo chạy khi tab Cảnh báo đã được mở trong web (không cần ở lại tab đó); xem, bật lại ở tab Cảnh báo.'
+      : sym + ' không có giá realtime theo mã trên bảng giá SSI, chỉ đặt được cảnh báo cho cổ phiếu niêm yết.';
+    renderAlertBtn();
   }
 
   function addCompare(raw) {

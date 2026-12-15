@@ -308,6 +308,13 @@ VST.auth.guard().then(function (ctx) {
   }
 
   function bindAlerts() {
+    // Đồ thị kỹ thuật (nút "Báo giá") cũng ghi vào danh sách này → đọc lại khi trang khác trong khung đổi.
+    window.addEventListener('storage', function (e) {
+      if (e.key !== ALERT_KEY) return;
+      state.alerts = loadAlerts();
+      renderAlerts();
+      watchRealtime();
+    });
     $('sga-op').innerHTML = PA.OPS.map((o) => '<option value="' + o.id + '">' + esc(o.label) + '</option>').join('');
     $('sga-op').addEventListener('change', function () {
       const o = PA.op(this.value);
