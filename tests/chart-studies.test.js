@@ -301,5 +301,29 @@ test('bong bóng: đổi phía khi cắt mức giữa, độ đậm theo KL tron
   b.forEach((x) => { if (x.weight < 0.25 || x.weight > 2.5) throw new Error('độ đậm ngoài khoảng'); });
 });
 
+test('Mẫu chỉ báo: lưu, ghi đè cùng tên, dọn dữ liệu hỏng, áp dụng uid mới', function () {
+  const T = S.templates;
+  const st = [S.create('ema', []), S.create('rsi', [])];
+  let r = T.save([], '  Lướt   sóng ', st, 1);
+  eq(r.error, null); eq(r.list.length, 1); eq(r.list[0].name, 'Lướt sóng'); eq(r.list[0].studies.length, 2);
+  eq(r.list[0].studies[0].uid, undefined, 'không lưu uid');
+  eq(T.save(r.list, '', st).error, 'Nhập tên mẫu.');
+  eq(T.save(r.list, 'X', []).error, 'Biểu đồ chưa có chỉ báo nào để lưu.');
+  r = T.save(r.list, 'Khác', [st[0]], 2);
+  r = T.save(r.list, 'lướt SÓNG', [st[1]], 3);
+  eq(r.list.map((t) => t.name).join('|'), 'lướt SÓNG|Khác', 'ghi đè cùng tên, mới lên đầu');
+  eq(r.list[0].studies[0].id, 'rsi');
+  const dirty = T.clean([null, { name: 'A', studies: [{ id: 'khong-co' }] }, { name: 'B', studies: [{ id: 'sma' }] }, { name: 'b', studies: [{ id: 'sma' }] }, 'x']);
+  eq(dirty.length, 1, 'bỏ mẫu rỗng / trùng tên / hỏng'); eq(dirty[0].name, 'B');
+  const a1 = T.apply(r.list[1]);
+  eq(a1.length, 1); eq(a1[0].id, 'ema');
+  if (!a1[0].uid || a1[0].uid === r.list[1].studies[0].uid) throw new Error('uid mới');
+  eq(T.remove(r.list, 'Khác').length, 1);
+  let big = [];
+  for (let i = 0; i < T.MAX; i++) big = T.save(big, 'M' + i, st).list;
+  eq(T.save(big, 'Mới', st).error, 'Tối đa ' + T.MAX + ' mẫu, hãy xóa bớt.');
+  eq(T.save(big, 'M3', st).error, null, 'ghi đè vẫn được khi đầy');
+});
+
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);

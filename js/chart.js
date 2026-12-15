@@ -1883,17 +1883,45 @@ window.VST = window.VST || {};
           if (!b) return;
           const act = b.dataset.act;
           if (act === 'close') d.close();
-          else if (act === 'cat') { this._pickerCat = b.dataset.cat; this._renderPicker(); }
+          else if (act === 'cat') { this._pickerCat = b.dataset.cat; this._tplMsg = ''; this._renderPicker(); }
           else if (act === 'add') { const uid = this.addStudy(b.dataset.id); if (uid) this._flash(b, 'Đã thêm'); }
           else if (act === 'vis') { const x = this.studies.find((s) => s.uid === b.dataset.uid); if (x) this.updateStudy(x.uid, { hidden: !x.hidden }); }
           else if (act === 'set') this.openStudySettings(b.dataset.uid);
           else if (act === 'del') this.removeStudy(b.dataset.uid);
+          else if (act === 'tsave') this._saveTemplate();
+          else if (act === 'tapply') {
+            const t = this._templates()[+b.dataset.i];
+            if (t) { this._commitStudies(S.templates.apply(t).slice(0, MAX_STUDIES)); this._tplMsg = 'Đã áp dụng mẫu "' + t.name + '".'; this._renderPicker(); }
+          } else if (act === 'tdel') {
+            const t = this._templates()[+b.dataset.i];
+            if (t && window.confirm('Xóa mẫu "' + t.name + '"?')) { this._storeTemplates(S.templates.remove(this._templates(), t.name)); this._tplMsg = ''; this._renderPicker(); }
+          }
+        });
+        d.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('cs-tpl-name')) { e.preventDefault(); this._saveTemplate(); }
         });
       }
       this._picker.querySelector('input').value = '';
       this._renderPicker();
       if (!this._picker.open) this._picker.showModal();
       if (window.innerWidth >= 768) this._picker.querySelector('input').focus();
+    }
+
+    _templates() {
+      try { return S.templates.clean(JSON.parse(localStorage.getItem(S.templates.KEY))); } catch (e) { return []; }
+    }
+
+    _storeTemplates(list) {
+      try { localStorage.setItem(S.templates.KEY, JSON.stringify(list)); } catch (e) { /* bỏ qua */ }
+    }
+
+    _saveTemplate() {
+      const input = this._picker.querySelector('.cs-tpl-name');
+      const r = S.templates.save(this._templates(), input ? input.value : '', this.getStudies());
+      if (r.error) { this._tplMsg = r.error; this._renderPicker(); return; }
+      this._storeTemplates(r.list);
+      this._tplMsg = 'Đã lưu mẫu "' + r.list[0].name + '".';
+      this._renderPicker();
     }
 
     _flash(btn, text) {
@@ -1906,7 +1934,9 @@ window.VST = window.VST || {};
       const d = this._picker;
       const q = d.querySelector('input').value;
       const cat = q ? 'all' : this._pickerCat;
-      const cats = [{ id: 'all', label: 'Tất cả' }, { id: 'active', label: 'Đang dùng (' + this.studies.length + ')' }].concat(S.CATS);
+      const tpls = this._templates();
+      const cats = [{ id: 'all', label: 'Tất cả' }, { id: 'active', label: 'Đang dùng (' + this.studies.length + ')' },
+        { id: 'tpl', label: 'Mẫu đã lưu (' + tpls.length + ')' }].concat(S.CATS);
       d.querySelector('.cs-cats').innerHTML = cats.map((c) =>
         '<button type="button" data-act="cat" data-cat="' + c.id + '" aria-pressed="' + (c.id === cat) + '">' + esc(c.label) + '</button>').join('');
       const ul = d.querySelector('.cs-list');
@@ -1919,6 +1949,20 @@ window.VST = window.VST || {};
             '<button type="button" data-act="set" data-uid="' + x.uid + '" title="Cài đặt" aria-label="Cài đặt ' + esc(S.label(x)) + '">' + icon(ICON.gear) + '</button>' +
             '<button type="button" data-act="del" data-uid="' + x.uid + '" title="Xóa" aria-label="Xóa ' + esc(S.label(x)) + '">' + icon(ICON.trash) + '</button></li>';
         }).join('') : '<li class="cs-empty">Chưa có chỉ báo nào. Chọn nhóm khác để thêm.</li>';
+        return;
+      }
+      if (cat === 'tpl') {
+        const msg = this._tplMsg || '';
+        ul.innerHTML = '<li class="cs-tpl-new"><label class="sr-only" for="cs-tpl-name">Tên mẫu</label>' +
+          '<input id="cs-tpl-name" class="cs-tpl-name" maxlength="40" placeholder="Tên mẫu, ví dụ: Lướt sóng" autocomplete="off">' +
+          '<button type="button" data-act="tsave"' + (this.studies.length ? '' : ' disabled') + '>Lưu ' + this.studies.length + ' chỉ báo đang dùng</button></li>' +
+          (msg ? '<li class="cs-tpl-msg" role="status">' + esc(msg) + '</li>' : '') +
+          (tpls.length ? tpls.map((t, i) =>
+            '<li class="cs-active"><span class="cs-name">' + esc(t.name) + '<small>' + t.studies.length + ' chỉ báo: ' +
+            esc(t.studies.map((x) => S.label(x)).join(', ')) + '</small></span>' +
+            '<button type="button" class="cs-tpl-apply" data-act="tapply" data-i="' + i + '">Áp dụng</button>' +
+            '<button type="button" data-act="tdel" data-i="' + i + '" title="Xóa mẫu" aria-label="Xóa mẫu ' + esc(t.name) + '">' + icon(ICON.trash) + '</button></li>').join('')
+            : '<li class="cs-empty">Chưa có mẫu nào. Thêm các chỉ báo hay dùng rồi lưu thành mẫu để áp dụng nhanh cho mã khác, ô khác.</li>');
         return;
       }
       const items = S.search(q).filter((s) => cat === 'all' || s.cat === cat);

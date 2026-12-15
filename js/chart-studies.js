@@ -960,7 +960,48 @@ VST.chartStudies = (function () {
     return out;
   }
 
+  // ---------- Mẫu chỉ báo (như "Indicator templates" của TradingView) ----------
+  // Lưu localStorage TPL_KEY: [{ name, studies: [{ id, params, colors, hidden }], at }], tối đa TPL_MAX, tên không trùng (không phân biệt hoa thường).
+  const TPL_KEY = 'vst.chart.templates.v1';
+  const TPL_MAX = 30;
+  const TPL_NAME = 40;
+  function tplStudies(list) {
+    return normalizeList(list).map((x) => ({ id: x.id, params: x.params, colors: x.colors, hidden: !!x.hidden }));
+  }
+  function cleanTemplates(list) {
+    const out = [];
+    (Array.isArray(list) ? list : []).forEach(function (t) {
+      if (!t || typeof t.name !== 'string' || out.length >= TPL_MAX) return;
+      const name = t.name.trim().replace(/\s+/g, ' ').slice(0, TPL_NAME);
+      const studies = tplStudies(t.studies);
+      if (!name || !studies.length) return;
+      if (out.some((o) => o.name.toLowerCase() === name.toLowerCase())) return;
+      out.push({ name: name, studies: studies, at: +t.at || 0 });
+    });
+    return out;
+  }
+  // Lưu bộ chỉ báo đang dùng thành mẫu (cùng tên thì ghi đè, mẫu mới lên đầu) → { list, error }.
+  function saveTemplate(list, name, studies, now) {
+    list = cleanTemplates(list);
+    name = String(name || '').trim().replace(/\s+/g, ' ').slice(0, TPL_NAME);
+    if (!name) return { list: list, error: 'Nhập tên mẫu.' };
+    const st = tplStudies(studies);
+    if (!st.length) return { list: list, error: 'Biểu đồ chưa có chỉ báo nào để lưu.' };
+    const rest = list.filter((t) => t.name.toLowerCase() !== name.toLowerCase());
+    if (rest.length === list.length && list.length >= TPL_MAX) return { list: list, error: 'Tối đa ' + TPL_MAX + ' mẫu, hãy xóa bớt.' };
+    return { list: [{ name: name, studies: st, at: now || Date.now() }].concat(rest), error: null };
+  }
+  function removeTemplate(list, name) {
+    return cleanTemplates(list).filter((t) => t.name !== name);
+  }
+  // Danh sách chỉ báo để áp lên biểu đồ (uid mới cho từng chỉ báo).
+  function applyTemplate(t) {
+    const tag = Date.now().toString(36);
+    return normalizeList(((t && t.studies) || []).map((x, i) => Object.assign({}, x, { uid: 't' + tag + i })));
+  }
+
   return {
+    templates: { KEY: TPL_KEY, MAX: TPL_MAX, clean: cleanTemplates, save: saveTemplate, remove: removeTemplate, apply: applyTemplate },
     CATS: CATS, LIST: LIST, SOURCES: SOURCES, PALETTE: PALETTE,
     get: get, defaults: defaults, cleanParams: cleanParams, defaultColors: defaultColors,
     normalize: normalize, normalizeList: normalizeList, create: create, label: label, compute: compute,
