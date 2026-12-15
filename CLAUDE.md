@@ -259,7 +259,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     Kiểm thử: `node tests/signals.test.js` (phải đạt hết nếu sửa `signals.js` hoặc `backtest.js`).
     **Cảnh báo giá** (như TradingView, thẻ `.sg-price`, lớp CSS tiền tố `sga-`): hàm thuần `js/price-alerts.js` (`VST.priceAlerts`: `OPS` giá ≥ / ≤ / cắt lên / cắt xuống /
     % tăng / giảm từ tham chiếu, `clean`, `normalize`, `check(a, giá trước, tin)`, `describe`; tối đa 50), lưu `localStorage` `vst.pricealerts.v1`; chỉ cổ phiếu có giá realtime SSI,
-    mã có cảnh báo chờ được theo dõi trước, báo 1 lần + thông báo trình duyệt, chỉ khi trang Cảnh báo đang mở. Kiểm thử: `node tests/price-alerts.test.js`.
+    mã có cảnh báo chờ được theo dõi trước, báo 1 lần + thông báo trình duyệt, chỉ khi trang Cảnh báo đang mở. Đồ thị kỹ thuật có nút `#alert-btn` "Báo giá" (hộp `#alert-panel`, lớp `alw-`, `dashboard.html` nạp `price-alerts.js`) tạo / xóa cảnh báo của mã ô đang chọn, điền sẵn giá đóng cửa cuối, dùng chung khóa `vst.pricealerts.v1`; trang Cảnh báo đọc lại khi khóa đổi (sự kiện `storage`). Kiểm thử: `node tests/price-alerts.test.js`.
   - `js/paper.js` — danh mục giả lập thuần (`normalize` cấu hình, `simulate` chia vốn đều và chạy `VST.backtest.run`
     cho từng mã, `summarize` lãi/lỗ đã chốt/tạm tính, có giá realtime). `js/paper-page.js` — logic `paper.html`;
     chỉ lưu cấu hình ở bảng `paper_portfolios` (Supabase, RLS theo chủ sở hữu), giao dịch tính lại từ dữ liệu giá.

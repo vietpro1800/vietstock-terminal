@@ -1654,6 +1654,16 @@ body.fa .notice { margin: 6px var(--gutter) 0; }
 .cmp-list li button:hover { color: var(--fa-text); }
 .cmp-list .cmp-empty { color: var(--fa-dim); font-weight: 400; }
 .cmp-note { margin: 6px 0 0; color: var(--fa-dim); font-size: 11px; line-height: 1.4; }
+#alert-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+#alert-btn.active { color: var(--fa-tab); }
+.alw-panel { width: 290px; }
+.alw-title { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
+.alw-form select {
+  min-height: 36px; max-width: 118px; padding: 0 4px; border: 1px solid var(--fa-line); border-radius: 4px;
+  background: var(--fa-bar); color: var(--fa-text); font: inherit; font-size: 12px;
+}
+.alw-form input { text-transform: none; }
+.alw-list li small { color: var(--fa-dim); font-weight: 400; }
 /* Nút "AI Art" (js/chart-auto.js): sáng màu khi đang bật ít nhất một mục, kèm số mục. */
 .fa-auto-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .fa-auto-btn.on { color: var(--fa-tab); }
