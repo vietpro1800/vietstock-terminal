@@ -14,6 +14,7 @@ VST.chartStudies = (function () {
   const UP = '#089981', DOWN = '#f23645';
 
   const CATS = [
+    { id: 'super', label: 'Siêu chỉ báo' },
     { id: 'ma', label: 'Trung bình động' },
     { id: 'band', label: 'Dải, kênh và xu hướng' },
     { id: 'osc', label: 'Dao động và động lượng' },
@@ -155,7 +156,18 @@ VST.chartStudies = (function () {
   // ZigZag: nối các đỉnh/đáy đảo chiều ít nhất `dev` %. Giá trị giữa 2 điểm nội suy tuyến tính (vẽ thành đường gấp khúc).
   function zigzag(high, low, dev) {
     const n = high.length, out = nulls(n);
-    if (n < 2) return out;
+    const piv = zigzagPivots(high, low, dev);
+    for (let k = 1; k < piv.length; k++) {
+      const a = piv[k - 1], b = piv[k];
+      for (let i = a.i; i <= b.i; i++) out[i] = b.i === a.i ? b.v : a.v + ((b.v - a.v) * (i - a.i)) / (b.i - a.i);
+    }
+    return out;
+  }
+
+  // Các điểm xoay của ZigZag [{ i, v }]: điểm cuối là cực trị của nhịp đang chạy (chưa xác nhận).
+  function zigzagPivots(high, low, dev) {
+    const n = high.length;
+    if (n < 2) return [];
     const r = dev / 100;
     const piv = [];
     let dir = 0, hiI = 0, loI = 0, ext = 0, extV = null;
@@ -174,11 +186,7 @@ VST.chartStudies = (function () {
       }
     }
     if (dir !== 0) piv.push({ i: ext, v: extV });
-    for (let k = 1; k < piv.length; k++) {
-      const a = piv[k - 1], b = piv[k];
-      for (let i = a.i; i <= b.i; i++) out[i] = b.i === a.i ? b.v : a.v + ((b.v - a.v) * (i - a.i)) / (b.i - a.i);
-    }
-    return out;
+    return piv;
   }
 
   function momentum(values, p) {
@@ -203,6 +211,307 @@ VST.chartStudies = (function () {
 
   // Dấu cột histogram: 1 tăng / −1 giảm. MACD tô 4 màu như thường gặp: dương tăng, dương giảm, âm giảm, âm tăng.
   const sign = (v) => (v == null ? 0 : v >= 0 ? 1 : -1);
+
+  // ---------- Siêu chỉ báo: hồ sơ khối lượng / TPO theo phiên, dải băng MA, bong bóng, Squeeze ----------
+
+  // Chia danh sách nến thành các phiên liên tiếp theo kỳ (ngày / tuần / tháng / quý / năm, giờ Việt Nam) → [[đầu, cuối]].
+  function sessionRanges(time, anchor) {
+    const out = [];
+    let key = null;
+    for (let i = 0; i < time.length; i++) {
+      const k = periodKey(time[i], anchor);
+      if (k !== key) { out.push([i, i]); key = k; } else out[out.length - 1][1] = i;
+    }
+    return out;
+  }
+
+  // Kỳ của hồ sơ theo phiên: "Tự động" = ngày với khung trong ngày, tháng với khung ngày, năm với khung tuần / tháng.
+  function profilePeriod(time, period) {
+    if (period && period !== 'auto') return period;
+    const s = barSpacing(time);
+    if (s < 20 * 3600000) return 'session';
+    if (s < 4 * 86400000) return 'month';
+    return 'year';
+  }
+
+  // Vùng giá trị: mở rộng từ hàng POC sang phía có giá trị lớn hơn cho tới khi đủ `pct` % tổng.
+  function valueArea(tot, poc, pct) {
+    const sum = tot.reduce((a, b) => a + b, 0);
+    let lo = poc, hi = poc, acc = tot[poc] || 0;
+    const need = sum * pct / 100;
+    while (acc < need && (lo > 0 || hi < tot.length - 1)) {
+      const up = hi < tot.length - 1 ? tot[hi + 1] : -1, dn = lo > 0 ? tot[lo - 1] : -1;
+      if (up >= dn) { hi++; acc += up; } else { lo--; acc += dn; }
+    }
+    return { lo: lo, hi: hi };
+  }
+
+  // Hàng có giá trị lớn nhất; bằng nhau thì lấy hàng gần giữa hồ sơ hơn (như TradingView).
+  function argmaxMid(tot) {
+    let k = 0;
+    const mid = (tot.length - 1) / 2;
+    for (let r = 1; r < tot.length; r++) {
+      if (tot[r] > tot[k] || (tot[r] === tot[k] && Math.abs(r - mid) < Math.abs(k - mid))) k = r;
+    }
+    return k;
+  }
+
+  function priceGrid(c, from, to, rows) {
+    let lo = Infinity, hi = -Infinity;
+    for (let i = from; i <= to; i++) { if (c.low[i] < lo) lo = c.low[i]; if (c.high[i] > hi) hi = c.high[i]; }
+    if (!isFinite(lo) || !isFinite(hi)) return null;
+    if (!(hi > lo)) { const d = Math.abs(lo) * 0.001 || 0.001; lo -= d; hi += d; }
+    return { lo: lo, step: (hi - lo) / rows, rows: rows };
+  }
+  const rowOf = (g, v) => Math.max(0, Math.min(g.rows - 1, Math.floor((v - g.lo) / g.step)));
+
+  // Hồ sơ khối lượng của nến from..to: khối lượng mỗi nến chia đều cho các hàng giá nó đi qua (cao → thấp),
+  // tách mua (nến tăng) / bán (nến giảm). Trả hàng POC (khối lượng lớn nhất) và vùng giá trị `va` %.
+  function volumeProfile(c, from, to, rows, va) {
+    const g = priceGrid(c, from, to, rows);
+    if (!g) return null;
+    const up = new Array(rows).fill(0), down = new Array(rows).fill(0), tot = new Array(rows).fill(0);
+    for (let i = from; i <= to; i++) {
+      const a = rowOf(g, c.low[i]), b = rowOf(g, c.high[i]);
+      const share = (c.volume[i] || 0) / (b - a + 1);
+      const arr = c.close[i] >= c.open[i] ? up : down;
+      for (let r = a; r <= b; r++) { arr[r] += share; tot[r] += share; }
+    }
+    const poc = argmaxMid(tot);
+    const v = valueArea(tot, poc, va == null ? 70 : va);
+    return {
+      lo: g.lo, step: g.step, rows: rows, up: up, down: down, tot: tot, poc: poc, vaLo: v.lo, vaHi: v.hi,
+      pocPrice: g.lo + (poc + 0.5) * g.step, vah: g.lo + (v.hi + 1) * g.step, val: g.lo + v.lo * g.step,
+    };
+  }
+
+  // TPO (Market Profile) của nến from..to: mỗi khung con (bracket) là một chữ A, B, C…; mỗi hàng giá giữ danh sách khung con
+  // mà giá đi qua. bracket(i) = số thứ tự khung con của nến i (tăng dần). POC = hàng nhiều chữ nhất, vùng giá trị theo số chữ.
+  function tpoProfile(c, from, to, rows, bracket, va) {
+    const g = priceGrid(c, from, to, rows);
+    if (!g) return null;
+    const cells = [];
+    for (let r = 0; r < rows; r++) cells.push([]);
+    let nb = 0;
+    for (let i = from; i <= to; i++) {
+      const b = bracket(i);
+      nb = Math.max(nb, b + 1);
+      const r0 = rowOf(g, c.low[i]), r1 = rowOf(g, c.high[i]);
+      for (let r = r0; r <= r1; r++) { const row = cells[r]; if (row[row.length - 1] !== b) row.push(b); }
+    }
+    const tot = cells.map((x) => x.length);
+    const poc = argmaxMid(tot);
+    const v = valueArea(tot, poc, va == null ? 70 : va);
+    // Giá mở cửa / đóng cửa của phiên để đánh dấu như TradingView.
+    return {
+      lo: g.lo, step: g.step, rows: rows, cells: cells, brackets: nb, poc: poc, vaLo: v.lo, vaHi: v.hi,
+      pocPrice: g.lo + (poc + 0.5) * g.step, vah: g.lo + (v.hi + 1) * g.step, val: g.lo + v.lo * g.step,
+      open: c.open[from], close: c.close[to],
+    };
+  }
+
+  // Chữ của khung con thứ k: A…Z rồi a…z, lặp lại.
+  function tpoLetter(k) {
+    const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+    return L[((k % L.length) + L.length) % L.length];
+  }
+
+  // Các phiên TPO trên toàn bộ nến. Khung trong ngày: khung con dài `bracket` phút (đánh số liên tục, bỏ giờ nghỉ trưa);
+  // khung ngày trở lên: mỗi nến là một khung con trong tháng (hoặc năm).
+  function tpoSessions(c, p, from, to) {
+    const anchor = profilePeriod(c.time, p.period);
+    const spacing = barSpacing(c.time);
+    const ms = Math.max(spacing, (p.bracket || 30) * 60000);
+    const intraday = spacing < 20 * 3600000;
+    const out = [];
+    sessionRanges(c.time, anchor).forEach(function (r) {
+      if (from != null && (r[1] < from || r[0] > to)) return;
+      let key = null, k = -1;
+      const map = {};
+      for (let i = r[0]; i <= r[1]; i++) {
+        const kk = intraday ? Math.floor((c.time[i] - c.time[r[0]]) / ms) : i;
+        if (kk !== key) { key = kk; k++; }
+        map[i] = k;
+      }
+      const prof = tpoProfile(c, r[0], r[1], p.rows, (i) => map[i], p.va);
+      if (prof) out.push({ from: r[0], to: r[1], prof: prof });
+    });
+    return out;
+  }
+
+  function profileSessions(c, p, from, to) {
+    const anchor = profilePeriod(c.time, p.period);
+    const out = [];
+    sessionRanges(c.time, anchor).forEach(function (r) {
+      if (from != null && (r[1] < from || r[0] > to)) return;
+      const prof = volumeProfile(c, r[0], r[1], p.rows, p.va);
+      if (prof) out.push({ from: r[0], to: r[1], prof: prof });
+    });
+    return out;
+  }
+
+  // Giá trị VAH / POC / VAL của phiên chứa từng nến (để hiện số trên nhãn chỉ báo và trục giá).
+  function sessionLevels(n, sessions) {
+    const o = { vah: nulls(n), poc: nulls(n), val: nulls(n) };
+    sessions.forEach(function (s) {
+      for (let i = s.from; i <= s.to; i++) { o.vah[i] = s.prof.vah; o.poc[i] = s.prof.pocPrice; o.val[i] = s.prof.val; }
+    });
+    return o;
+  }
+
+  // Độ dài các đường của dải băng MA: từ `start`, mỗi đường cách nhau `step`, `count` đường (tối đa 12).
+  function ribbonLengths(p) {
+    const n = Math.max(2, Math.min(12, p.count | 0));
+    const out = [];
+    for (let k = 0; k < n; k++) out.push(Math.max(1, Math.round(p.start + k * p.step)));
+    return out;
+  }
+
+  // Fibonacci tự động: 2 điểm xoay ZigZag cuối cùng (điểm cuối = cực trị nhịp đang chạy). Null nếu chưa đủ.
+  function autoFib(high, low, dev) {
+    const piv = zigzagPivots(high, low, dev);
+    if (piv.length < 2) return null;
+    return { a: piv[piv.length - 2], b: piv[piv.length - 1] };
+  }
+
+  // Các "bong bóng" của dao động quanh mức giữa: mỗi đoạn giữa hai lần cắt mức giữa là một bong bóng,
+  // cao bằng điểm xa nhất, đậm nhạt theo khối lượng trung bình của đoạn so với cả chuỗi.
+  function bubbles(values, volume, mid) {
+    const out = [];
+    let cur = null;
+    let vs = 0, vn = 0;
+    for (let i = 0; i < values.length; i++) { if (values[i] != null) { vs += volume[i] || 0; vn++; } }
+    const avg = vn ? vs / vn : 0;
+    const close = function () {
+      if (!cur) return;
+      cur.vol = cur.n ? cur.vsum / cur.n : 0;
+      cur.weight = avg > 0 ? Math.max(0.25, Math.min(2.5, cur.vol / avg)) : 1;
+      delete cur.vsum; delete cur.n;
+      out.push(cur);
+    };
+    for (let i = 0; i < values.length; i++) {
+      const v = values[i];
+      if (v == null) continue;
+      const side = v >= mid ? 1 : -1;
+      if (!cur || cur.side !== side) {
+        close();
+        cur = { side: side, from: i, to: i, peak: v, peakI: i, vsum: 0, n: 0 };
+      }
+      cur.to = i;
+      cur.vsum += volume[i] || 0; cur.n++;
+      if (side > 0 ? v > cur.peak : v < cur.peak) { cur.peak = v; cur.peakI = i; }
+    }
+    close();
+    return out;
+  }
+
+  // Giá trị cuối của đường hồi quy tuyến tính `len` phần tử gần nhất (như linreg(x, len, 0) của Pine).
+  function linregValue(values, len) {
+    const n = values.length, out = nulls(n);
+    for (let i = len - 1; i < n; i++) {
+      let sx = 0, sy = 0, sxy = 0, sxx = 0, ok = true;
+      for (let k = 0; k < len; k++) {
+        const y = values[i - len + 1 + k];
+        if (y == null) { ok = false; break; }
+        sx += k; sy += y; sxy += k * y; sxx += k * k;
+      }
+      if (!ok) continue;
+      const d = len * sxx - sx * sx;
+      const b = d ? (len * sxy - sx * sy) / d : 0;
+      const a = (sy - b * sx) / len;
+      out[i] = a + b * (len - 1);
+    }
+    return out;
+  }
+
+  // Squeeze Momentum (theo ý tưởng của LazyBear): "nén" khi dải Bollinger nằm trong kênh Keltner;
+  // động lượng = hồi quy của giá − trung bình (giữa kênh Donchian, SMA).
+  function squeeze(c, p) {
+    const n = c.close.length;
+    const bb = I().bollinger(c.close, p.len, p.bb);
+    const ma = I().sma(c.close, p.len);
+    const tr = c.close.map((_, i) => (i ? Math.max(c.high[i] - c.low[i], Math.abs(c.high[i] - c.close[i - 1]), Math.abs(c.low[i] - c.close[i - 1])) : c.high[i] - c.low[i]));
+    const rng = I().sma(tr, p.len);
+    const hh = I().highest(c.high, p.len), ll = I().lowest(c.low, p.len);
+    const src = c.close.map((v, i) => (hh[i] != null && ll[i] != null && ma[i] != null ? v - ((hh[i] + ll[i]) / 2 + ma[i]) / 2 : null));
+    const mom = linregValue(src, p.len);
+    const sq = nulls(n), sqS = nulls(n), momS = nulls(n);
+    for (let i = 0; i < n; i++) {
+      if (bb.upper[i] != null && ma[i] != null && rng[i] != null) {
+        const ku = ma[i] + p.kc * rng[i], kl = ma[i] - p.kc * rng[i];
+        sq[i] = 0;
+        sqS[i] = bb.lower[i] > kl && bb.upper[i] < ku ? -1 : 1; // −1 = đang nén (chấm đỏ)
+      }
+      if (mom[i] != null) {
+        const d = mom[i] >= 0 ? 1 : -1, prev = mom[i - 1];
+        momS[i] = prev != null && Math.abs(mom[i]) < Math.abs(prev) ? 2 * d : d;
+      }
+    }
+    return { mom: mom, _s_mom: momS, sq: sq, _s_sq: sqS };
+  }
+
+  const PERIODS = [
+    { value: 'auto', label: 'Tự động' }, { value: 'session', label: 'Ngày' }, { value: 'week', label: 'Tuần' },
+    { value: 'month', label: 'Tháng' }, { value: 'quarter', label: 'Quý' }, { value: 'year', label: 'Năm' },
+  ];
+  const ONOFF = [{ value: 'on', label: 'Bật' }, { value: 'off', label: 'Tắt' }];
+
+  const SUPER = [
+    {
+      id: 'tpo', name: 'TPO – Market Profile', short: 'TPO', cat: 'super', overlay: true, custom: 'tpo',
+      desc: 'market profile time price opportunity chu thoi gian vung gia tri vah poc val',
+      params: [pick('period', 'Phiên', 'auto', PERIODS), num('bracket', 'Khung con (phút, khung trong ngày)', 30, 1, 240),
+        num('rows', 'Số hàng giá mỗi phiên', 24, 6, 120), num('va', 'Vùng giá trị %', 70, 10, 100),
+        pick('letters', 'Hiện chữ', 'on', ONOFF)],
+      plots: [line('vah', 'VAH', '#26a69a'), line('poc', 'POC', '#ff5252', { width: 2 }), line('val', 'VAL', '#26a69a')],
+      calc: (c, p) => sessionLevels(c.close.length, tpoSessions(c, p)),
+    },
+    {
+      id: 'svp', name: 'Hồ sơ khối lượng theo phiên', short: 'HSKL', cat: 'super', overlay: true, custom: 'svp',
+      desc: 'session volume profile ho so khoi luong theo phien vah poc val',
+      params: [pick('period', 'Phiên', 'auto', PERIODS), num('rows', 'Số hàng giá mỗi phiên', 24, 6, 120),
+        num('width', 'Độ rộng % phiên', 70, 10, 100), num('va', 'Vùng giá trị %', 70, 10, 100)],
+      plots: [line('vah', 'VAH', '#2962ff'), line('poc', 'POC', '#fb8c00', { width: 2 }), line('val', 'VAL', '#2962ff')],
+      calc: (c, p) => sessionLevels(c.close.length, profileSessions(c, p)),
+    },
+    {
+      id: 'ribbon', name: 'Dải băng MA + Fibonacci tự động', short: 'Dải băng MA', cat: 'super', overlay: true, custom: 'ribbon',
+      desc: 'ma ribbon moving average day bang trung binh fibonacci tu dong auto fib',
+      params: [pick('type', 'Loại MA', 'ema', [{ value: 'ema', label: 'EMA' }, { value: 'sma', label: 'SMA' }]),
+        num('start', 'Độ dài đầu', 8, 1, 200), num('step', 'Bước', 8, 1, 100), num('count', 'Số đường', 8, 2, 12),
+        pick('fib', 'Fibonacci tự động', 'on', ONOFF), num('dev', 'Độ lệch ZigZag %', 5, 0.5, 50, 0.1)],
+      plots: [line('f', 'Nhanh', '#e040fb'), line('s', 'Chậm', '#2979ff')],
+      calc: (c, p) => {
+        const L = ribbonLengths(p), fn = p.type === 'sma' ? I().sma : I().ema, n = c.close.length;
+        const o = {};
+        L.forEach((len, k) => { o[k === 0 ? 'f' : k === L.length - 1 ? 's' : 'e' + k] = fn(c.close, len); });
+        if (p.fib === 'on') {
+          const piv = nulls(n);
+          zigzagPivots(c.high, c.low, p.dev).forEach((x) => { piv[x.i] = x.v; });
+          o.piv = piv;
+        }
+        return o;
+      },
+    },
+    {
+      id: 'bubble', name: 'Dao động bong bóng (RSI)', short: 'Bong bóng', cat: 'super', custom: 'bubble',
+      desc: 'bubble oscillator bong bong rsi chu ky khoi luong',
+      params: [len(14), src(), num('smooth', 'Làm mượt', 3, 1, 50)],
+      plots: [line('v', 'Dao động', '#26c6da', { width: 2 })],
+      levels: [70, 50, 30], min: 0, max: 100,
+      calc: (c, p) => {
+        const r = I().rsi(source(c, p.src), p.len);
+        return { v: p.smooth > 1 ? I().smaSkip(r, p.smooth) : r };
+      },
+    },
+    {
+      id: 'sqz', name: 'Squeeze Momentum (nén biến động)', short: 'Squeeze', cat: 'super', desc: 'squeeze momentum lazybear ttm nen bien dong bollinger keltner',
+      params: [len(20), num('bb', 'Hệ số Bollinger', 2, 0.1, 10, 0.1), num('kc', 'Hệ số Keltner', 1.5, 0.1, 10, 0.1)],
+      plots: [bar('mom', 'Động lượng', '#26a69a', '#ef5350'), { key: 'sq', title: 'Nén', color: '#43a047', down: '#f23645', type: 'circle' }],
+      levels: [0],
+      calc: (c, p) => squeeze(c, p),
+    },
+  ];
 
   // ---------- Danh mục ----------
 
@@ -473,6 +782,7 @@ VST.chartStudies = (function () {
     },
   ];
 
+  LIST.unshift.apply(LIST, SUPER); // Siêu chỉ báo đứng đầu danh sách
   const BY_ID = {};
   LIST.forEach((s) => { BY_ID[s.id] = s; });
 
@@ -627,7 +937,9 @@ VST.chartStudies = (function () {
     normalize: normalize, normalizeList: normalizeList, create: create, label: label, compute: compute,
     search: search, fold: fold, fromLegacy: fromLegacy,
     // để kiểm thử
-    _: { zigzag: zigzag, pivots: pivots, anchoredVwap: anchoredVwap, periodKey: periodKey, vwma: vwma, dema: dema, tema: tema, columns: columns },
+    profileSessions: profileSessions, tpoSessions: tpoSessions, tpoLetter: tpoLetter, ribbonLengths: ribbonLengths,
+    autoFib: autoFib, bubbles: bubbles, volumeProfile: volumeProfile, columns: columns,
+    _: { zigzag: zigzag, zigzagPivots: zigzagPivots, pivots: pivots, valueArea: valueArea, tpoProfile: tpoProfile, linregValue: linregValue, sessionRanges: sessionRanges, profilePeriod: profilePeriod, anchoredVwap: anchoredVwap, periodKey: periodKey, vwma: vwma, dema: dema, tema: tema, columns: columns },
   };
 })();
 

@@ -53,6 +53,103 @@ VST.chartDraw = (function () {
       if (lo > 0 && Math.abs(list[lo - 1].timestamp - ts) < Math.abs(list[lo].timestamp - ts)) lo--;
       return lo;
     },
+    // ---------- Bổ sung cho bộ công cụ mở rộng (hàm thuần, tọa độ điểm ảnh {x, y}) ----------
+    // Đường gấp khúc xấp xỉ elip nội tiếp hình chữ nhật 2 góc a, b.
+    ellipse: function (a, b, n) {
+      n = n || 64;
+      const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2, rx = Math.abs(b.x - a.x) / 2, ry = Math.abs(b.y - a.y) / 2;
+      const out = [];
+      for (let k = 0; k <= n; k++) { const t = (k / n) * Math.PI * 2; out.push({ x: cx + rx * Math.cos(t), y: cy + ry * Math.sin(t) }); }
+      return out;
+    },
+    // Cung tròn tâm c, bán kính r, từ góc a0 tới a1 (radian, chiều kim đồng hồ trên màn hình).
+    arcPoints: function (c, r, a0, a1, n) {
+      n = n || Math.max(8, Math.ceil(Math.abs(a1 - a0) / (Math.PI / 24)));
+      const out = [];
+      for (let k = 0; k <= n; k++) { const t = a0 + ((a1 - a0) * k) / n; out.push({ x: c.x + r * Math.cos(t), y: c.y + r * Math.sin(t) }); }
+      return out;
+    },
+    // Đường cong bậc 2 (q = điểm điều khiển) hoặc bậc 3 (q, q2).
+    bezier: function (a, q, b, q2, n) {
+      n = n || 40;
+      const out = [];
+      for (let k = 0; k <= n; k++) {
+        const t = k / n, u = 1 - t;
+        if (q2) out.push({ x: u * u * u * a.x + 3 * u * u * t * q.x + 3 * u * t * t * q2.x + t * t * t * b.x, y: u * u * u * a.y + 3 * u * u * t * q.y + 3 * u * t * t * q2.y + t * t * t * b.y });
+        else out.push({ x: u * u * a.x + 2 * u * t * q.x + t * t * b.x, y: u * u * a.y + 2 * u * t * q.y + t * t * b.y });
+      }
+      return out;
+    },
+    // Xoắn ốc vàng: đi qua b, tâm a, bán kính nhân φ mỗi 1/4 vòng; từ rất nhỏ tới `turns` vòng ra ngoài.
+    goldenSpiral: function (a, b, turns, n) {
+      const r0 = Math.hypot(b.x - a.x, b.y - a.y);
+      if (!(r0 > 0)) return [];
+      const k = Math.log((1 + Math.sqrt(5)) / 2) / (Math.PI / 2), th0 = Math.atan2(b.y - a.y, b.x - a.x);
+      const from = -Math.log(r0 / 2) / k, to = Math.PI * 2 * (turns || 1);
+      n = n || 240;
+      const out = [];
+      for (let i = 0; i <= n; i++) {
+        const t = from + ((to - from) * i) / n, r = r0 * Math.exp(k * t);
+        out.push({ x: a.x + r * Math.cos(th0 + t), y: a.y + r * Math.sin(th0 + t) });
+      }
+      return out;
+    },
+    // Tỷ lệ giữa các nhịp của mẫu hình (độ dài theo giá): XABCD → AB/XA, BC/AB, CD/BC, AD/XA.
+    legRatio: (a, b, c, d) => { const den = Math.abs(b - a); return den ? Math.abs(d - c) / den : null; },
+    // Hệ số góc các tia quạt Gann (giá / thời gian so với đơn vị 1×1).
+    GANN: [[1, 8], [1, 4], [1, 3], [1, 2], [1, 1], [2, 1], [3, 1], [4, 1], [8, 1]],
+    // Chênh lệch giá, %, và chênh lệch theo bước nhỏ nhất (tick) giữa 2 mức giá.
+    priceRange: function (a, b, tick) {
+      const diff = b - a;
+      return { diff: diff, pct: a ? (diff / a) * 100 : 0, ticks: tick > 0 ? Math.round(diff / tick) : null };
+    },
+    // Số nến, số ngày, tổng khối lượng giữa 2 nến (gồm cả 2 đầu).
+    dateRange: function (list, i0, i1) {
+      if (i1 < i0) { const t = i0; i0 = i1; i1 = t; }
+      i0 = Math.max(0, i0); i1 = Math.min(list.length - 1, i1);
+      let vol = 0;
+      for (let i = i0; i <= i1; i++) vol += list[i].volume || 0;
+      return { bars: Math.max(0, i1 - i0), days: list.length ? (list[i1].timestamp - list[i0].timestamp) / 86400000 : 0, volume: vol };
+    },
+    // VWAP neo từ nến `from` tới cuối danh sách (giá điển hình (C + H + L) / 3, trọng số khối lượng).
+    anchoredVwap: function (list, from) {
+      const out = [];
+      let pv = 0, v = 0;
+      for (let i = Math.max(0, from); i < list.length; i++) {
+        const b = list[i], tp = (b.high + b.low + b.close) / 3, w = b.volume || 0;
+        pv += tp * w; v += w;
+        out.push({ i: i, v: v > 0 ? pv / v : tp });
+      }
+      return out;
+    },
+    // Hồ sơ khối lượng của các nến i0..i1: `rows` hàng giá, mỗi nến chia KL đều cho các hàng nó phủ; vùng giá trị 70%.
+    rangeProfile: function (list, i0, i1, rows) {
+      if (i1 < i0) { const t = i0; i0 = i1; i1 = t; }
+      i0 = Math.max(0, i0); i1 = Math.min(list.length - 1, i1);
+      if (i1 < i0) return null;
+      let lo = Infinity, hi = -Infinity;
+      for (let i = i0; i <= i1; i++) { lo = Math.min(lo, list[i].low); hi = Math.max(hi, list[i].high); }
+      if (!(hi > lo)) hi = lo + Math.max(1e-6, Math.abs(lo) * 0.001);
+      const step = (hi - lo) / rows, up = new Array(rows).fill(0), down = new Array(rows).fill(0);
+      for (let i = i0; i <= i1; i++) {
+        const b = list[i];
+        const r0 = Math.max(0, Math.min(rows - 1, Math.floor((b.low - lo) / step)));
+        const r1 = Math.max(0, Math.min(rows - 1, Math.floor((b.high - lo) / step)));
+        const share = (b.volume || 0) / (r1 - r0 + 1), isUp = b.close >= b.open;
+        for (let r = r0; r <= r1; r++) { if (isUp) up[r] += share; else down[r] += share; }
+      }
+      const tot = up.map((u, r) => u + down[r]);
+      let poc = 0;
+      for (let r = 1; r < rows; r++) if (tot[r] > tot[poc]) poc = r;
+      const all = tot.reduce((s, x) => s + x, 0);
+      let a = poc, b = poc, sum = tot[poc];
+      while (sum < all * 0.7 && (a > 0 || b < rows - 1)) {
+        const na = a > 0 ? tot[a - 1] : -1, nb = b < rows - 1 ? tot[b + 1] : -1;
+        if (nb >= na) { b++; sum += tot[b]; } else { a--; sum += tot[a]; }
+      }
+      return { lo: lo, step: step, rows: rows, up: up, down: down, tot: tot, poc: poc, vaLo: a, vaHi: b,
+        pocPrice: lo + (poc + 0.5) * step, val: lo + a * step, vah: lo + (b + 1) * step };
+    },
   };
 
   const defaults = { color: '#2962ff', up: '#089981', down: '#f23645', text: '#d1d4dc' };
@@ -353,11 +450,646 @@ VST.chartDraw = (function () {
   }
   OVERLAYS.push(positionOverlay('vstLong', 'long'), positionOverlay('vstShort', 'short'));
 
+
+  // ---------- Bộ công cụ mở rộng (như TradingView) ----------
+
+  const PT = { needDefaultPointFigure: true, needDefaultXAxisFigure: true, needDefaultYAxisFigure: true };
+  const fillFig = (coords, col, a, ev) => ({ type: 'polygon', ignoreEvent: !ev, attrs: { coordinates: coords }, styles: { style: 'fill', color: tint(col, a || '18') } });
+  const polyFig = (coords, o, extra) => lineFig({ coordinates: coords }, o, extra);
+  const strokeCircle = (c, r, col, o, ev) => ({ type: 'circle', ignoreEvent: !ev, attrs: { x: c.x, y: c.y, r: r },
+    styles: { style: 'stroke', borderColor: col, borderSize: sizeOf(o), borderStyle: dashOf(o), borderDashedValue: [4, 4] } });
+  const lvText = (lv) => String(lv).replace('.', ',');
+  const ptLabel = (c, s, col, up) => text(c.x, c.y + (up ? -8 : 8), s, '#ffffff', { bg: tint(col, 'dd'), align: 'center', baseline: up ? 'bottom' : 'top', pad: 4, weight: '600' });
+  // Nhãn đặt phía trên nếu điểm là đỉnh (cao hơn 2 điểm kề), phía dưới nếu là đáy.
+  const isPeak = (c, k) => {
+    const a = c[k - 1], b = c[k + 1];
+    if (a && b) return c[k].y <= a.y && c[k].y <= b.y ? true : c[k].y >= a.y && c[k].y >= b.y ? false : c[k].y < a.y;
+    const nb = a || b;
+    return nb ? c[k].y < nb.y : true;
+  };
+  const midPt = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+  const valOf = (o, k) => (o.points[k] && o.points[k].value != null ? o.points[k].value : null);
+  const ratioTxt = (r) => (r == null || !isFinite(r) ? '' : vi(r, 3));
+  const textOf = (o, def) => (o.extendData && typeof o.extendData.text === 'string' && o.extendData.text) || def;
+  const idxOf = (chart, pt) => (pt.dataIndex != null ? pt.dataIndex : calc.indexOf(chart.getDataList(), pt.timestamp));
+
+  function pitchforkFrom(origin, c, o, W) {
+    const mid = midPt(c[1], c[2]);
+    const d = { x: mid.x - origin.x, y: mid.y - origin.y };
+    const far = (a) => extendTo(a, { x: a.x + d.x, y: a.y + d.y }, W);
+    const col = colorOf(o);
+    return [
+      fillFig([c[1], far(c[1]), far(c[2]), c[2]], col, '14'),
+      lineFig([seg(origin, far(origin)), seg(c[1], far(c[1])), seg(c[2], far(c[2]))], o),
+      lineFig([seg(c[1], c[2]), seg(c[0], origin)], o, { style: 'dashed' }),
+    ];
+  }
+
+  // Mẫu hình nhiều điểm: đường gấp khúc + nhãn tại từng điểm; extra(c, o, p) thêm hình riêng (tỷ lệ, đường cổ…).
+  function patternOverlay(name, labels, extra, fill) {
+    return Object.assign({
+      name: name, totalStep: labels.length + 1,
+      createPointFigures: function (p) {
+        const c = p.coordinates, o = p.overlay, col = colorOf(o);
+        if (c.length < 2) return [];
+        const figs = [];
+        if (fill) fill(c).forEach((poly) => { if (poly.length >= 3) figs.push(fillFig(poly, col, '22')); });
+        figs.push(polyFig(c, o));
+        c.forEach((pt, k) => { if (labels[k]) figs.push(ptLabel(pt, labels[k], col, isPeak(c, k))); });
+        if (extra) extra(c, o, p).forEach((f) => figs.push(f));
+        return figs;
+      },
+    }, PT);
+  }
+
+  // Nhãn tỷ lệ ở giữa đoạn nối 2 điểm (nét đứt).
+  function ratioLine(a, b, r, o) {
+    const m = midPt(a, b), col = colorOf(o);
+    const out = [lineFig(seg(a, b), o, { style: 'dashed', color: tint(col, 'aa') })];
+    if (r) out.push(text(m.x, m.y, r, col, { bg: tint('#000000', '00'), align: 'center', baseline: 'middle', pad: 2 }));
+    return out;
+  }
+
+  // Sóng Elliott: chỉ đường gấp khúc + nhãn số / chữ trong ngoặc tròn.
+  const elliott = (name, labels) => patternOverlay(name, labels.map((s) => '(' + s + ')'));
+
+  function markerOverlay(name, draw) {
+    return { name: name, totalStep: 2, needDefaultPointFigure: false, needDefaultXAxisFigure: true, needDefaultYAxisFigure: true,
+      createPointFigures: function (p) { return p.coordinates.length ? draw(p.coordinates[0], p.overlay, p) : []; } };
+  }
+
+  const MORE = [
+    // --- Đường ---
+    Object.assign({
+      // Góc xu hướng: đoạn thẳng + cung đo góc so với phương ngang (góc trên màn hình, đổi khi thu / phóng).
+      name: 'vstTrendAngle', totalStep: 3,
+      createPointFigures: function (p) {
+        const c = p.coordinates, o = p.overlay;
+        if (c.length < 2) return [];
+        const dx = c[1].x - c[0].x, dy = c[1].y - c[0].y;
+        const ang = Math.atan2(-dy, Math.abs(dx) || 1e-9);
+        const dir = dx >= 0 ? 1 : -1, r = Math.min(40, Math.hypot(dx, dy) * 0.6);
+        const a0 = dir > 0 ? 0 : Math.PI, a1 = dir > 0 ? -ang : Math.PI + ang;
+        return [
+          lineFig(seg(c[0], c[1]), o),
+          lineFig(seg(c[0], { x: c[0].x + dir * Math.max(r + 14, 50), y: c[0].y }), o, { style: 'dashed', color: tint(colorOf(o), '99') }),
+          polyFig(calc.arcPoints(c[0], r, Math.min(a0, a1), Math.max(a0, a1)), o, { style: 'solid' }),
+          text(c[0].x + dir * (r + 6), c[0].y - (ang >= 0 ? 4 : -14), vi((ang * 180) / Math.PI, 1) + '°', colorOf(o), { align: dir > 0 ? 'left' : 'right' }),
+        ];
+      },
+    }, PT),
+
+    // --- Kênh ---
+    Object.assign({
+      // Kênh đáy (đỉnh) phẳng: đường xu hướng qua 2 điểm đầu + đường ngang qua điểm 3.
+      name: 'vstFlatChannel', totalStep: 4,
+      createPointFigures: function (p) {
+        const c = p.coordinates, o = p.overlay;
+        if (c.length < 2) return [];
+        if (c.length === 2) return [lineFig(seg(c[0], c[1]), o)];
+        const a = { x: c[0].x, y: c[2].y }, b = { x: c[1].x, y: c[2].y };
+        return [fillFig([c[0], c[1], b, a], colorOf(o), '18'), lineFig([seg(c[0], c[1]), seg(a, b)], o)];
+      },
+    }, PT),
+    Object.assign({
+      // Kênh rời: 2 đường đối xứng (loe ra / thu hẹp), đường thứ hai bắt đầu tại điểm 3.
+      name: 'vstDisjointChannel', totalStep: 4,
+      createPointFigures: function (p) {
+        const c = p.coordinates, o = p.overlay;
+        if (c.length < 2) return [];
+        if (c.length === 2) return [lineFig(seg(c[0], c[1]), o)];
+        const a = { x: c[0].x, y: c[2].y }, b = { x: c[1].x, y: c[2].y - (c[1].y - c[0].y) };
+        return [fillFig([c[0], c[1], b, a], colorOf(o), '18'), lineFig([seg(c[0], c[1]), seg(a, b)], o)];
+      },
+    }, PT),
+    Object.assign({
+      // Chĩa ba Schiff: gốc dời lên nửa khoảng giá giữa điểm 1 và 2 (cùng thời điểm điểm 1).
+      name: 'vstSchiff', totalStep: 4,
+      createPointFigures: function (p) {
+        const c = p.coordinates, o = p.overlay;
+        if (c.length < 2) return [];
+        if (c.length === 2) return [lineFig(seg(c[0], c[1]), o)];
+        return pitchforkFrom({ x: c[0].x, y: (c[0].y + c[1].y) / 2 }, c, o, p.bounding.width);
+      },
+    }, PT),
+    Object.assign({
+      // Chĩa ba Schiff cải tiến: gốc ở trung điểm điểm 1 – điểm 2.
+      name: 'vstModSchiff', totalStep: 4,
+      createPointFigures: function (p) {
+        const c = p.coordinates, o = p.overlay;
+        if (c.length < 2) return [];
+        if (c.length === 2) return [lineFig(seg(c[0], c[1]), o)];
+        return pitchforkFrom(midPt(c[0], c[1]), c, o, p.bounding.width);
+      },
+    }, PT),
+
+    // --- Fibonacci ---
+    Object.assign({
+      // Kênh Fibonacci: đường gốc qua 2 điểm, điểm 3 định độ rộng 1; kẻ song song tại các mức, kéo tới mép phải.
+      name: 'vstFibChannel', totalStep: 4,
+      createPointFigures: function (p) {
+        const c = p.coordinates, o = p.overlay, W = p.bounding.width;
+        if (c.length < 2) return [];
+        if (c.length === 2) return [lineFig(seg(c[0], c[1]), o)];
+        const off = c[2].y - (c[0].y + ((c[1].y - c[0].y) * (c[2].x - c[0].x)) / ((c[1].x - c[0].x) || 1e-9));
+        const LV = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1, 1.618];
+        const figs = [];
+        const lineAt = (lv) => { const a = { x: c[0].x, y: c[0].y + off * lv }, b = { x: c[1].x, y: c[1].y + off * lv }; return [a, extendTo(a, b, W)]; };
+        for (let k = 0; k < LV.length - 1; k++) {
+          const l0 = lineAt(LV[k]), l1 = lineAt(LV[k + 1]);
+          figs.push(fillFig([l0[0], l0[1], l1[1], l1[0]], FIB_COLORS[(k + 1) % FIB_COLORS.length], '12'));
+        }
+        LV.forEach((lv, k) => {
+          const l = lineAt(lv), col = FIB_COLORS[k % FIB_COLORS.length];
+          figs.push(lineFig(seg(l[0], l[1]), o, { color: col, style: 'solid' }));
+          figs.push(text(l[0].x - 4, l[0].y, lvText(lv), col, { align: 'right', baseline: 'middle' }));
+        });
+        return figs;
+      },
+    }, PT),
+    Object.assign({
+      // Quạt Fibonacci: từ điểm 1 các tia tới mức Fibonacci của đoạn giá điểm 1 – điểm 2 (tại thời điểm điểm 2).
+      name: 'vstFibFan', totalStep: 3,
+      createPointFigures: function (p) {
+        const c = p.coordinates, o = p.overlay, W = p.bounding.width;
+        if (c.length < 2) return [];
+        const LV = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
+        const figs = [lineFig(seg(c[0], c[1]), o, { style: 'dashed', color: tint(colorOf(o), '99') })];
+        LV.forEach((lv, k) => {
+          const b = { x: c[1].x, y: c[1].y + (c[0].y - c[1].y) * lv }, col = FIB_COLORS[k % FIB_COLORS.length];
+          const e = extendTo(c[0], b, W);
+          figs.push(lineFig(seg(c[0], e), o, { color: col, style: 'solid' }));
+          figs.push(text(c[1].x + 3, b.y, lvText(lv), col, { baseline: 'middle' }));
+        });
+        return figs;
+      },
+    }, PT),
+    Object.assign({
+      // Thời gian Fibonacci theo xu hướng: đơn vị = khoảng thời gian điểm 1 → 2, kẻ dọc từ điểm 3 tại các mức.
+      name: 'vstFibTrendTime', totalStep: 4, needDefaultYAxisFigure: false,
+      createPointFigures: function (p) {
+        const c = p.coordinates, o = p.overlay, b = p.bounding;
+        if (c.length < 2) return [];
+        const trend = { style: 'dashed', color: tint(colorOf(o), '99') };
+        const figs = [lineFig(seg(c[0], c[1]), o, trend)];
+        if (c.length < 3) return figs;
+        figs.push(lineFig(seg(c[1], c[2]), o, trend));
+        const u = c[1].x - c[0].x;
+        if (Math.abs(u) < 2) return figs;
+        [0, 0.382, 0.5, 0.618, 1, 1.382, 1.618, 2, 2.618, 3.618, 4.236].forEach((lv, k) => {
+          const x = c[2].x + lv * u, col = FIB_COLORS[k % FIB_COLORS.length];
+          if (x < -1 || x > b.width + 1) return;
+          figs.push(lineFig(seg({ x: x, y: 0 }, { x: x, y: b.height }), o, { color: col, style: 'solid' }));
+          figs.push(text(x + 3, b.height - 4, lvText(lv), col));
+        });
+        return figs;
+      },
+    }, PT, { needDefaultYAxisFigure: false }),
+    Object.assign({
+      // Vòng tròn Fibonacci: tâm điểm 1, bán kính = khoảng cách tới điểm 2 × mức.
+      name: 'vstFibCircle', totalStep: 3,
+      createPointFigures: function (p) {
+        const c = p.coordinates, o = p.overlay;
+        if (c.length < 2) return [];
+        const R = Math.hypot(c[1].x - c[0].x, c[1].y - c[0].y);
+        const figs = [lineFig(seg(c[0], c[1]), o, { style: 'dashed', color: tint(colorOf(o), '99') })];
+        [0.236, 0.382, 0.5, 0.618, 0.786, 1, 1.618, 2.618].forEach((lv, k) => {
+          const col = FIB_COLORS[(k + 1) % FIB_COLORS.length];
+          figs.push(strokeCircle(c[0], R * lv, col, o, lv === 1));
+          figs.push(text(c[0].x, c[0].y - R * lv - 2, lvText(lv), col, { align: 'center' }));
+        });
+        return figs;
+      },
+    }, PT),
+    Object.assign({
+      // Xoắn ốc Fibonacci (xoắn ốc vàng): tâm điểm 1, đi qua điểm 2.
+      name: 'vstFibSpiral', totalStep: 3,
+      createPointFigures: function (p) {
+        const c = p.coordinates, o = p.overlay;
+        if (c.length < 2) return [];
+        return [lineFig(seg(c[0], c[1]), o, { style: 'dashed', color: tint(colorOf(o), '99') }), polyFig(calc.goldenSpiral(c[0], c[1], 1.25), o)];
+      },
+    }, PT),
+    Object.assign({
+      // Cung kháng cự Fibonacci: tâm điểm 2, bán kính = khoảng cách điểm 1 – 2 × mức, nửa vòng quay về phía điểm 1.
+      name: 'vstFibArc', totalStep: 3,
+      createPointFigures: function (p) {
+        const c = p.coordinates, o = p.overlay;
+        if (c.length < 2) return [];
+        const R = Math.hypot(c[1].x - c[0].x, c[1].y - c[0].y), th = Math.atan2(c[0].y - c[1].y, c[0].x - c[1].x);
+        const figs = [lineFig(seg(c[0], c[1]), o, { style: 'dashed', color: tint(colorOf(o), '99') })];
+        [0.236, 0.382, 0.5, 0.618, 0.786, 1].forEach((lv, k) => {
+          const col = FIB_COLORS[(k + 1) % FIB_COLORS.length], r = R * lv;
+          figs.push(polyFig(calc.arcPoints(c[1], r, th - Math.PI / 2, th + Math.PI / 2), o, { color: col, style: 'solid' }));
+          figs.push(text(c[1].x + r * Math.cos(th), c[1].y + r * Math.sin(th), lvText(lv), col, { align: 'center', baseline: 'middle' }));
+        });
+        return figs;
+      },
+    }, PT),
+    Object.assign({
+      // Nêm Fibonacci: tâm điểm 1, 2 cạnh qua điểm 2 và 3; cung tại các mức của bán kính điểm 1 – 2.
+      name: 'vstFibWedge', totalStep: 4,
+      createPointFigures: function (p) {
+        const c = p.coordinates, o = p.overlay;
+        if (c.length < 2) return [];
+        if (c.length === 2) return [lineFig(seg(c[0], c[1]), o)];
+        const R = Math.hypot(c[1].x - c[0].x, c[1].y - c[0].y);
+        let a0 = Math.atan2(c[1].y - c[0].y, c[1].x - c[0].x), a1 = Math.atan2(c[2].y - c[0].y, c[2].x - c[0].x);
+        if (a1 - a0 > Math.PI) a1 -= Math.PI * 2; else if (a0 - a1 > Math.PI) a1 += Math.PI * 2;
+        const e2 = { x: c[0].x + R * Math.cos(a1), y: c[0].y + R * Math.sin(a1) };
+        const figs = [fillFig([c[0]].concat(calc.arcPoints(c[0], R, a0, a1)), colorOf(o), '14'), lineFig([seg(c[0], c[1]), seg(c[0], e2)], o)];
+        [0.236, 0.382, 0.5, 0.618, 0.786, 1].forEach((lv, k) => {
+          const col = FIB_COLORS[(k + 1) % FIB_COLORS.length];
+          figs.push(polyFig(calc.arcPoints(c[0], R * lv, a0, a1), o, { color: col, style: 'solid' }));
+          figs.push(text(c[0].x + R * lv * Math.cos(a0), c[0].y + R * lv * Math.sin(a0), lvText(lv), col, { baseline: 'middle' }));
+        });
+        return figs;
+      },
+    }, PT),
+
+    // --- Gann ---
+    Object.assign({
+      // Hộp Gann: lưới theo các mức 0 / 0,25 / 0,382 / 0,5 / 0,618 / 0,75 / 1 cả giá lẫn thời gian, kèm 2 đường chéo.
+      name: 'vstGannBox', totalStep: 3,
+      createPointFigures: function (p) {
+        const c = p.coordinates, o = p.overlay, col = colorOf(o);
+        if (c.length < 2) return [];
+        const LV = [0, 0.25, 0.382, 0.5, 0.618, 0.75, 1];
+        const X = (t) => c[0].x + (c[1].x - c[0].x) * t, Y = (t) => c[0].y + (c[1].y - c[0].y) * t;
+        const figs = [{ type: 'rect', ignoreEvent: true, attrs: { x: Math.min(c[0].x, c[1].x), y: Math.min(c[0].y, c[1].y), width: Math.abs(c[1].x - c[0].x), height: Math.abs(c[1].y - c[0].y) }, styles: { style: 'fill', color: tint(col, '10') } }];
+        LV.forEach((lv, k) => {
+          const lc = FIB_COLORS[k % FIB_COLORS.length];
+          figs.push(lineFig([seg({ x: X(lv), y: c[0].y }, { x: X(lv), y: c[1].y }), seg({ x: c[0].x, y: Y(lv) }, { x: c[1].x, y: Y(lv) })], o, { color: lc, style: 'solid' }));
+          figs.push(text(X(lv), Math.max(c[0].y, c[1].y) + 3, lvText(lv), lc, { align: 'center', baseline: 'top' }));
+          figs.push(text(Math.min(c[0].x, c[1].x) - 3, Y(lv), lvText(lv), lc, { align: 'right', baseline: 'middle' }));
+        });
+        figs.push(lineFig([seg(c[0], c[1]), seg({ x: c[0].x, y: c[1].y }, { x: c[1].x, y: c[0].y })], o, { style: 'dashed' }));
+        return figs;
+      },
+    }, PT),
+    Object.assign({
+      // Hình vuông Gann: chia 1/3 – 2/3 theo cả 2 chiều, đường chéo và các tia từ góc điểm 1.
+      name: 'vstGannSquare', totalStep: 3,
+      createPointFigures: function (p) {
+        const c = p.coordinates, o = p.overlay, col = colorOf(o);
+        if (c.length < 2) return [];
+        const X = (t) => c[0].x + (c[1].x - c[0].x) * t, Y = (t) => c[0].y + (c[1].y - c[0].y) * t;
+        const figs = [{ type: 'rect', attrs: { x: Math.min(c[0].x, c[1].x), y: Math.min(c[0].y, c[1].y), width: Math.abs(c[1].x - c[0].x), height: Math.abs(c[1].y - c[0].y) },
+          styles: { style: 'stroke_fill', color: tint(col, '10'), borderColor: col, borderSize: sizeOf(o) } }];
+        const grid = [];
+        [1 / 3, 2 / 3].forEach((t) => { grid.push(seg({ x: X(t), y: c[0].y }, { x: X(t), y: c[1].y }), seg({ x: c[0].x, y: Y(t) }, { x: c[1].x, y: Y(t) })); });
+        figs.push(lineFig(grid, o, { style: 'dashed', color: tint(col, '88') }));
+        const fan = [seg(c[0], c[1]), seg({ x: c[0].x, y: c[1].y }, { x: c[1].x, y: c[0].y })];
+        [0.25, 1 / 3, 0.5, 2 / 3, 0.75].forEach((t) => { fan.push(seg(c[0], { x: c[1].x, y: Y(t) }), seg(c[0], { x: X(t), y: c[1].y })); });
+        figs.push(lineFig(fan, o, { color: tint(col, 'cc') }));
+        return figs;
+      },
+    }, PT),
+    Object.assign({
+      // Quạt Gann: điểm 2 xác định góc 1×1; các tia 1×8 … 8×1 từ điểm 1 kéo tới mép phải.
+      name: 'vstGannFan', totalStep: 3,
+      createPointFigures: function (p) {
+        const c = p.coordinates, o = p.overlay, W = p.bounding.width;
+        if (c.length < 2) return [];
+        const dx = c[1].x - c[0].x, dy = c[1].y - c[0].y;
+        const figs = [];
+        calc.GANN.forEach((g, k) => {
+          // Tia g[0]×g[1] = g[0] / g[1] lần hệ số góc 1×1 (giá theo thời gian).
+          const slope = (dy / (dx || 1e-9)) * (g[0] / g[1]);
+          const b = { x: c[0].x + dx, y: c[0].y + slope * dx };
+          const e = extendTo(c[0], b, W), col = FIB_COLORS[k % FIB_COLORS.length];
+          figs.push(lineFig(seg(c[0], e), o, { color: g[0] === g[1] ? colorOf(o) : col, style: 'solid', size: g[0] === g[1] ? sizeOf(o) + 1 : sizeOf(o) }));
+          const lx = c[0].x + dx * 1.6, ly = c[0].y + slope * dx * 1.6;
+          figs.push(text(lx, ly, g[0] + '×' + g[1], col, { baseline: 'middle' }));
+        });
+        return figs;
+      },
+    }, PT),
+
+    // --- Mẫu hình ---
+    patternOverlay('vstXabcd', ['X', 'A', 'B', 'C', 'D'], function (c, o) {
+      const v = (k) => c[k].y, figs = [];
+      if (c.length >= 3) figs.push.apply(figs, ratioLine(c[0], c[2], ratioTxt(calc.legRatio(v(0), v(1), v(1), v(2))), o));
+      if (c.length >= 4) figs.push.apply(figs, ratioLine(c[1], c[3], ratioTxt(calc.legRatio(v(1), v(2), v(2), v(3))), o));
+      if (c.length >= 5) {
+        figs.push.apply(figs, ratioLine(c[2], c[4], ratioTxt(calc.legRatio(v(2), v(3), v(3), v(4))), o));
+        figs.push.apply(figs, ratioLine(c[0], c[4], ratioTxt(calc.legRatio(v(0), v(1), v(1), v(4))), o));
+      }
+      return figs;
+    }, (c) => [c.slice(0, 3), c.slice(2, 5)]),
+    patternOverlay('vstCypher', ['X', 'A', 'B', 'C', 'D'], function (c, o) {
+      const v = (k) => c[k].y, figs = [];
+      if (c.length >= 3) figs.push.apply(figs, ratioLine(c[0], c[2], ratioTxt(calc.legRatio(v(0), v(1), v(1), v(2))), o));
+      if (c.length >= 4) figs.push.apply(figs, ratioLine(c[1], c[3], ratioTxt(calc.legRatio(v(0), v(1), v(2), v(3))), o));
+      if (c.length >= 5) figs.push.apply(figs, ratioLine(c[2], c[4], ratioTxt(calc.legRatio(v(0), v(3), v(3), v(4))), o));
+      return figs;
+    }, (c) => [c.slice(0, 3), c.slice(2, 5)]),
+    patternOverlay('vstAbcd', ['A', 'B', 'C', 'D'], function (c, o) {
+      const v = (k) => c[k].y, figs = [];
+      if (c.length >= 3) figs.push.apply(figs, ratioLine(c[0], c[2], ratioTxt(calc.legRatio(v(0), v(1), v(1), v(2))), o));
+      if (c.length >= 4) figs.push.apply(figs, ratioLine(c[1], c[3], ratioTxt(calc.legRatio(v(1), v(2), v(2), v(3))), o));
+      return figs;
+    }),
+    patternOverlay('vstHeadShoulders', ['', 'Vai trái', '', 'Đầu', '', 'Vai phải', ''], function (c, o, p) {
+      if (c.length < 5) return [];
+      const a = c[2], b = c[4];
+      return [lineFig(seg(a, extendTo(a, b, p.bounding.width)), o, { style: 'dashed', size: sizeOf(o) + 1 }),
+        text(b.x + 6, b.y, 'Đường cổ', colorOf(o), { baseline: 'middle' })];
+    }, (c) => (c.length >= 5 ? [c.slice(0, Math.min(c.length, 7))] : [])),
+    patternOverlay('vstTrianglePattern', ['A', 'B', 'C', 'D'], function (c, o, p) {
+      const figs = [], W = p.bounding.width;
+      if (c.length >= 3) figs.push(lineFig(seg(c[0], extendTo(c[0], c[2], Math.min(W, c[2].x + (c[2].x - c[0].x)))), o, { style: 'dashed' }));
+      if (c.length >= 4) figs.push(lineFig(seg(c[1], extendTo(c[1], c[3], Math.min(W, c[3].x + (c[3].x - c[1].x)))), o, { style: 'dashed' }));
+      return figs;
+    }, (c) => (c.length >= 4 ? [[c[0], c[2], c[3], c[1]]] : [])),
+    patternOverlay('vstThreeDrives', ['', '1', 'A', '2', 'B', '3', ''], function (c, o) {
+      const v = (k) => c[k].y, figs = [];
+      if (c.length >= 4) figs.push.apply(figs, ratioLine(c[1], c[3], ratioTxt(calc.legRatio(v(1), v(2), v(2), v(3))), o));
+      if (c.length >= 6) figs.push.apply(figs, ratioLine(c[3], c[5], ratioTxt(calc.legRatio(v(3), v(4), v(4), v(5))), o));
+      return figs;
+    }),
+    elliott('vstElliottImpulse', ['0', '1', '2', '3', '4', '5']),
+    elliott('vstElliottCorrection', ['0', 'A', 'B', 'C']),
+    elliott('vstElliottTriangle', ['0', 'A', 'B', 'C', 'D', 'E']),
+    elliott('vstElliottDouble', ['0', 'W', 'X', 'Y']),
+    elliott('vstElliottTriple', ['0', 'W', 'X', 'Y', 'X', 'Z']),
+
+    // --- Chu kỳ ---
+    Object.assign({
+      // Đường chu kỳ: kẻ dọc cách đều nhau (khoảng = điểm 1 → 2), lặp tới hết khung.
+      name: 'vstCycleLines', totalStep: 3, needDefaultYAxisFigure: false,
+      createPointFigures: function (p) {
+        const c = p.coordinates, o = p.overlay, b = p.bounding;
+        if (c.length < 2) return [];
+        const u = c[1].x - c[0].x;
+        if (Math.abs(u) < 3) return [];
+        const lines = [];
+        for (let k = 0, x = c[0].x; k < 400 && x >= -1 && x <= b.width + 1; k++, x = c[0].x + k * u) lines.push(seg({ x: x, y: 0 }, { x: x, y: b.height }));
+        return [lineFig(lines, o)];
+      },
+    }, PT, { needDefaultYAxisFigure: false }),
+    Object.assign({
+      // Chu kỳ thời gian: chuỗi bán nguyệt nối tiếp, mỗi cái rộng bằng khoảng điểm 1 → 2, cao theo điểm 2.
+      name: 'vstTimeCycles', totalStep: 3,
+      createPointFigures: function (p) {
+        const c = p.coordinates, o = p.overlay, b = p.bounding, col = colorOf(o);
+        if (c.length < 2) return [];
+        const u = c[1].x - c[0].x, h = Math.abs(c[1].y - c[0].y) || Math.abs(u) / 2;
+        if (Math.abs(u) < 3) return [];
+        const up = c[1].y <= c[0].y ? -1 : 1;
+        const figs = [lineFig(seg({ x: 0, y: c[0].y }, { x: b.width, y: c[0].y }), o, { style: 'dashed', color: tint(col, '66') })];
+        for (let k = 0; k < 200; k++) {
+          const x0 = c[0].x + k * u, x1 = x0 + u;
+          if (Math.min(x0, x1) > b.width || Math.max(x0, x1) < 0) break;
+          const pts = [];
+          for (let j = 0; j <= 24; j++) { const t = j / 24; pts.push({ x: x0 + u * t, y: c[0].y + up * h * Math.sin(Math.PI * t) }); }
+          figs.push(fillFig(pts, col, '14'));
+          figs.push(polyFig(pts, o));
+        }
+        return figs;
+      },
+    }, PT),
+    Object.assign({
+      // Sóng sin: nửa chu kỳ = khoảng điểm 1 → 2, biên độ = chênh lệch giá 2 điểm, lặp tới hết khung.
+      name: 'vstSine', totalStep: 3,
+      createPointFigures: function (p) {
+        const c = p.coordinates, o = p.overlay, b = p.bounding;
+        if (c.length < 2) return [];
+        const u = c[1].x - c[0].x, A = (c[1].y - c[0].y) / 2, mid = (c[0].y + c[1].y) / 2;
+        if (Math.abs(u) < 3) return [lineFig(seg(c[0], c[1]), o)];
+        const pts = [];
+        const k0 = Math.floor((0 - c[0].x) / Math.abs(u)) * Math.abs(u), x0 = Math.min(c[0].x, c[0].x + k0);
+        for (let x = Math.max(-2, x0); x <= b.width + 2; x += 3) pts.push({ x: x, y: mid - A * Math.cos((Math.PI * (x - c[0].x)) / u) });
+        return pts.length > 1 ? [polyFig(pts, o)] : [];
+      },
+    }, PT),
+
+    // --- Hình vẽ ---
+    Object.assign({
+      name: 'vstEllipse', totalStep: 3,
+      createPointFigures: function (p) {
+        const c = p.coordinates, o = p.overlay, col = colorOf(o);
+        if (c.length < 2) return [];
+        const pts = calc.ellipse(c[0], c[1]);
+        return [{ type: 'polygon', attrs: { coordinates: pts }, styles: { style: 'stroke_fill', color: tint(col, '22'), borderColor: col, borderSize: sizeOf(o), borderStyle: dashOf(o), borderDashedValue: [4, 4] } }];
+      },
+    }, PT),
+    Object.assign({
+      // Hình chữ nhật xoay: cạnh điểm 1 – 2, điểm 3 định bề rộng (vuông góc).
+      name: 'vstRotRect', totalStep: 4,
+      createPointFigures: function (p) {
+        const c = p.coordinates, o = p.overlay, col = colorOf(o);
+        if (c.length < 2) return [];
+        if (c.length === 2) return [lineFig(seg(c[0], c[1]), o)];
+        const dx = c[1].x - c[0].x, dy = c[1].y - c[0].y, L = Math.hypot(dx, dy) || 1;
+        const nx = -dy / L, ny = dx / L, d = (c[2].x - c[0].x) * nx + (c[2].y - c[0].y) * ny;
+        const pts = [c[0], c[1], { x: c[1].x + nx * d, y: c[1].y + ny * d }, { x: c[0].x + nx * d, y: c[0].y + ny * d }];
+        return [{ type: 'polygon', attrs: { coordinates: pts }, styles: { style: 'stroke_fill', color: tint(col, '22'), borderColor: col, borderSize: sizeOf(o), borderStyle: dashOf(o), borderDashedValue: [4, 4] } }];
+      },
+    }, PT),
+    Object.assign({
+      // Cung: 2 đầu là điểm 1, 2; đỉnh cung đi qua điểm 3.
+      name: 'vstArc', totalStep: 4,
+      createPointFigures: function (p) {
+        const c = p.coordinates, o = p.overlay, col = colorOf(o);
+        if (c.length < 2) return [];
+        if (c.length === 2) return [lineFig(seg(c[0], c[1]), o)];
+        const m = midPt(c[0], c[1]), q = { x: 2 * c[2].x - m.x, y: 2 * c[2].y - m.y };
+        const pts = calc.bezier(c[0], q, c[1]);
+        return [fillFig(pts, col, '22'), polyFig(pts, o)];
+      },
+    }, PT),
+    Object.assign({
+      // Đường cong: từ điểm 1 tới điểm 2, uốn theo điểm 3.
+      name: 'vstCurve', totalStep: 4,
+      createPointFigures: function (p) {
+        const c = p.coordinates, o = p.overlay;
+        if (c.length < 2) return [];
+        if (c.length === 2) return [lineFig(seg(c[0], c[1]), o)];
+        const m = midPt(c[0], c[1]), q = { x: 2 * c[2].x - m.x, y: 2 * c[2].y - m.y };
+        return [polyFig(calc.bezier(c[0], q, c[1]), o)];
+      },
+    }, PT),
+    Object.assign({
+      // Đường cong kép (chữ S): từ điểm 1 tới điểm 2, uốn theo điểm 3 rồi điểm 4.
+      name: 'vstDoubleCurve', totalStep: 5,
+      createPointFigures: function (p) {
+        const c = p.coordinates, o = p.overlay;
+        if (c.length < 2) return [];
+        if (c.length === 2) return [lineFig(seg(c[0], c[1]), o)];
+        return [polyFig(calc.bezier(c[0], c[2], c[1], c[3] || c[2]), o)];
+      },
+    }, PT),
+    {
+      // Bút đánh dấu: như bút vẽ tự do nhưng nét to, trong suốt.
+      name: 'vstHighlighter', totalStep: 2, drawingMode: 'continuous',
+      needDefaultPointFigure: false, needDefaultXAxisFigure: false, needDefaultYAxisFigure: false,
+      createPointFigures: function (p) {
+        const c = p.coordinates, o = p.overlay;
+        if (c.length < 2) return [];
+        return [{ type: 'line', attrs: { coordinates: c }, styles: { color: tint(colorOf(o) === defaults.color ? '#ffeb3b' : colorOf(o), '66'), size: 8 + 4 * sizeOf(o), style: 'solid', smooth: false, lineCap: 'round', lineJoin: 'round' } }];
+      },
+    },
+    markerOverlay('vstArrowUp', function (c, o) {
+      const col = lineStyle(o).color || defaults.up, s = 7 + 2 * sizeOf(o);
+      return [{ type: 'polygon', attrs: { coordinates: [{ x: c.x, y: c.y }, { x: c.x + s, y: c.y + s }, { x: c.x + s / 2.5, y: c.y + s }, { x: c.x + s / 2.5, y: c.y + 2.4 * s }, { x: c.x - s / 2.5, y: c.y + 2.4 * s }, { x: c.x - s / 2.5, y: c.y + s }, { x: c.x - s, y: c.y + s }] },
+        styles: { style: 'fill', color: col } }];
+    }),
+    markerOverlay('vstArrowDown', function (c, o) {
+      const col = lineStyle(o).color || defaults.down, s = 7 + 2 * sizeOf(o);
+      return [{ type: 'polygon', attrs: { coordinates: [{ x: c.x, y: c.y }, { x: c.x + s, y: c.y - s }, { x: c.x + s / 2.5, y: c.y - s }, { x: c.x + s / 2.5, y: c.y - 2.4 * s }, { x: c.x - s / 2.5, y: c.y - 2.4 * s }, { x: c.x - s / 2.5, y: c.y - s }, { x: c.x - s, y: c.y - s }] },
+        styles: { style: 'fill', color: col } }];
+    }),
+    markerOverlay('vstFlag', function (c, o) {
+      const col = colorOf(o);
+      return [lineFig(seg(c, { x: c.x, y: c.y - 28 }), o, { style: 'solid', size: 2 }),
+        { type: 'polygon', attrs: { coordinates: [{ x: c.x, y: c.y - 28 }, { x: c.x + 18, y: c.y - 22 }, { x: c.x, y: c.y - 16 }] }, styles: { style: 'fill', color: col } }];
+    }),
+
+    // --- Chữ và ghi chú ---
+    markerOverlay('vstNote', function (c, o) {
+      const col = colorOf(o);
+      return [{ type: 'circle', attrs: { x: c.x, y: c.y - 10, r: 6 }, styles: { style: 'fill', color: col } },
+        lineFig(seg({ x: c.x, y: c.y - 4 }, c), o, { style: 'solid', size: 2 }),
+        text(c.x + 10, c.y - 10, textOf(o, 'Ghi chú'), defaults.text, { event: true, bg: tint(col, '33'), baseline: 'middle', pad: 6 })];
+    }),
+    Object.assign({
+      // Chú thích có mũi chỉ: điểm 1 = chỗ được chỉ, điểm 2 = hộp chữ.
+      name: 'vstCallout', totalStep: 3,
+      createPointFigures: function (p) {
+        const c = p.coordinates, o = p.overlay, col = colorOf(o);
+        if (!c.length) return [];
+        const b = c[1] || { x: c[0].x + 40, y: c[0].y - 40 };
+        return [lineFig(seg(c[0], b), o), { type: 'circle', attrs: { x: c[0].x, y: c[0].y, r: 3 }, styles: { style: 'fill', color: col } },
+          text(b.x, b.y, textOf(o, 'Chú thích'), '#ffffff', { event: true, bg: tint(col, 'dd'), align: 'center', baseline: 'middle', pad: 6, weight: '600' })];
+      },
+    }, PT),
+    markerOverlay('vstPriceLabel', function (c, o, p) {
+      const col = colorOf(o), v = valOf(o, 0);
+      if (v == null) return [];
+      const d = precisionOf(p.chart, o, p.yAxis);
+      return [{ type: 'polygon', ignoreEvent: true, attrs: { coordinates: [c, { x: c.x + 8, y: c.y - 9 }, { x: c.x + 8, y: c.y + 9 }] }, styles: { style: 'fill', color: col } },
+        text(c.x + 8, c.y, vi(v, d), '#ffffff', { event: true, bg: col, baseline: 'middle', pad: 5, weight: '600' })];
+    }),
+    Object.assign({
+      // Ghi chú giá: đường từ mức giá (điểm 1) tới hộp chữ (điểm 2) ghi giá và nội dung.
+      name: 'vstPriceNote', totalStep: 3,
+      createPointFigures: function (p) {
+        const c = p.coordinates, o = p.overlay, col = colorOf(o), v = valOf(o, 0);
+        if (!c.length || v == null) return [];
+        const b = c[1] || { x: c[0].x + 60, y: c[0].y - 30 };
+        const d = precisionOf(p.chart, o, p.yAxis);
+        const t = o.extendData && o.extendData.text ? vi(v, d) + ' · ' + o.extendData.text : vi(v, d);
+        return [lineFig(seg(c[0], b), o), { type: 'circle', attrs: { x: c[0].x, y: c[0].y, r: 3 }, styles: { style: 'fill', color: col } },
+          text(b.x, b.y, t, '#ffffff', { event: true, bg: tint(col, 'dd'), baseline: 'middle', pad: 5 })];
+      },
+    }, PT),
+    markerOverlay('vstSignpost', function (c, o) {
+      const col = colorOf(o), top = c.y - 44;
+      return [lineFig(seg(c, { x: c.x, y: top }), o, { style: 'solid' }), { type: 'circle', attrs: { x: c.x, y: c.y, r: 3 }, styles: { style: 'fill', color: col } },
+        text(c.x, top, textOf(o, 'Mốc'), '#ffffff', { event: true, bg: tint(col, 'dd'), align: 'center', baseline: 'bottom', pad: 6, weight: '600' })];
+    }),
+    markerOverlay('vstEmoji', function (c, o) {
+      return [text(c.x, c.y, textOf(o, '⭐'), defaults.text, { event: true, size: 18 + 6 * sizeOf(o), align: 'center', baseline: 'middle', pad: 2 })];
+    }),
+
+    // --- Đo và dự báo ---
+    Object.assign({
+      // Khoảng giá: chênh lệch giá, % và số bước giá giữa 2 điểm.
+      name: 'vstPriceRange', totalStep: 3,
+      createPointFigures: function (p) {
+        const c = p.coordinates, o = p.overlay;
+        if (c.length < 2 || valOf(o, 0) == null || valOf(o, 1) == null) return [];
+        const d = precisionOf(p.chart, o, p.yAxis);
+        const r = calc.priceRange(valOf(o, 0), valOf(o, 1), Math.pow(10, -d));
+        const col = r.diff >= 0 ? defaults.up : defaults.down;
+        const x0 = Math.min(c[0].x, c[1].x), x1 = Math.max(c[0].x, c[1].x), cx = (x0 + x1) / 2, up = c[1].y < c[0].y;
+        return [
+          { type: 'rect', ignoreEvent: true, attrs: { x: x0, y: Math.min(c[0].y, c[1].y), width: x1 - x0, height: Math.abs(c[1].y - c[0].y) }, styles: { style: 'fill', color: tint(col, '22') } },
+          lineFig([seg({ x: x0, y: c[0].y }, { x: x1, y: c[0].y }), seg({ x: x0, y: c[1].y }, { x: x1, y: c[1].y }), seg({ x: cx, y: c[0].y }, { x: cx, y: c[1].y })], o, { color: col, style: 'solid' }),
+          { type: 'polygon', ignoreEvent: true, attrs: { coordinates: [{ x: cx, y: c[1].y }, { x: cx - 5, y: c[1].y + (up ? 8 : -8) }, { x: cx + 5, y: c[1].y + (up ? 8 : -8) }] }, styles: { style: 'fill', color: col } },
+          text(cx, c[1].y + (up ? -6 : 6), signed(r.diff, d) + ' (' + signed(r.pct, 2) + '%)' + (r.ticks != null ? ' · ' + vi(Math.abs(r.ticks), 0) + ' bước' : ''), '#ffffff',
+            { bg: tint(col, 'ee'), align: 'center', baseline: up ? 'bottom' : 'top', pad: 5 }),
+        ];
+      },
+    }, PT),
+    Object.assign({
+      // Khoảng thời gian: số nến, số ngày, tổng khối lượng giữa 2 điểm.
+      name: 'vstDateRange', totalStep: 3,
+      createPointFigures: function (p) {
+        const c = p.coordinates, o = p.overlay, pts = o.points, col = colorOf(o);
+        if (c.length < 2) return [];
+        const r = calc.dateRange(p.chart.getDataList(), idxOf(p.chart, pts[0]), idxOf(p.chart, pts[1]));
+        const y0 = Math.min(c[0].y, c[1].y), y1 = Math.max(c[0].y, c[1].y), cy = (y0 + y1) / 2, right = c[1].x >= c[0].x;
+        const days = Math.round(Math.abs(r.days));
+        const vol = r.volume >= 1e6 ? vi(r.volume / 1e6, 2) + ' tr' : vi(r.volume, 0);
+        return [
+          { type: 'rect', ignoreEvent: true, attrs: { x: Math.min(c[0].x, c[1].x), y: y0, width: Math.abs(c[1].x - c[0].x), height: y1 - y0 }, styles: { style: 'fill', color: tint(col, '22') } },
+          lineFig([seg({ x: c[0].x, y: y0 }, { x: c[0].x, y: y1 }), seg({ x: c[1].x, y: y0 }, { x: c[1].x, y: y1 }), seg({ x: c[0].x, y: cy }, { x: c[1].x, y: cy })], o, { style: 'solid' }),
+          { type: 'polygon', ignoreEvent: true, attrs: { coordinates: [{ x: c[1].x, y: cy }, { x: c[1].x + (right ? -8 : 8), y: cy - 5 }, { x: c[1].x + (right ? -8 : 8), y: cy + 5 }] }, styles: { style: 'fill', color: col } },
+          text((c[0].x + c[1].x) / 2, y1 + 6, r.bars + ' nến' + (days ? ', ' + days + ' ngày' : '') + ' · KL ' + vol, '#ffffff', { bg: tint(col, 'ee'), align: 'center', baseline: 'top', pad: 5 }),
+        ];
+      },
+    }, PT),
+    Object.assign({
+      // Hồ sơ khối lượng vùng chọn (FRVP): các nến giữa 2 điểm, cột mua / bán theo giá, POC, VAH, VAL.
+      name: 'vstFrvp', totalStep: 3, needDefaultYAxisFigure: false,
+      createPointFigures: function (p) {
+        const c = p.coordinates, o = p.overlay, pts = o.points;
+        if (c.length < 2 || !p.yAxis) return [];
+        const list = p.chart.getDataList();
+        const pr = calc.rangeProfile(list, idxOf(p.chart, pts[0]), idxOf(p.chart, pts[1]), 24);
+        if (!pr) return [];
+        const Y = (v) => p.yAxis.convertToPixel(v);
+        const x0 = Math.min(c[0].x, c[1].x), x1 = Math.max(c[0].x, c[1].x), w = (x1 - x0) * 0.7;
+        const max = Math.max.apply(null, pr.tot) || 1;
+        const figs = [{ type: 'rect', attrs: { x: x0, y: Y(pr.lo + pr.rows * pr.step), width: x1 - x0, height: Math.abs(Y(pr.lo) - Y(pr.lo + pr.rows * pr.step)) },
+          styles: { style: 'stroke_fill', color: tint(colorOf(o), '0a'), borderColor: tint(colorOf(o), '66'), borderSize: 1, borderStyle: 'dashed', borderDashedValue: [3, 3] } }];
+        for (let r = 0; r < pr.rows; r++) {
+          const ya = Y(pr.lo + r * pr.step), yb = Y(pr.lo + (r + 1) * pr.step), top = Math.min(ya, yb), h = Math.max(1, Math.abs(ya - yb) - 1);
+          const inVa = r >= pr.vaLo && r <= pr.vaHi, a = inVa ? '99' : '44';
+          const wu = (pr.up[r] / max) * w, wd = (pr.down[r] / max) * w;
+          figs.push({ type: 'rect', ignoreEvent: true, attrs: { x: x0, y: top, width: wu, height: h }, styles: { style: 'fill', color: tint(defaults.up, a) } });
+          figs.push({ type: 'rect', ignoreEvent: true, attrs: { x: x0 + wu, y: top, width: wd, height: h }, styles: { style: 'fill', color: tint(defaults.down, a) } });
+        }
+        const d = precisionOf(p.chart, o, p.yAxis);
+        figs.push(lineFig(seg({ x: x0, y: Y(pr.pocPrice) }, { x: x1, y: Y(pr.pocPrice) }), o, { color: '#ff9800', style: 'solid', size: 2 }));
+        figs.push(lineFig([seg({ x: x0, y: Y(pr.vah) }, { x: x1, y: Y(pr.vah) }), seg({ x: x0, y: Y(pr.val) }, { x: x1, y: Y(pr.val) })], o, { color: '#2962ff', style: 'dashed' }));
+        figs.push(text(x1 + 3, Y(pr.pocPrice), 'POC ' + vi(pr.pocPrice, d), '#ff9800', { baseline: 'middle' }));
+        figs.push(text(x1 + 3, Y(pr.vah), 'VAH ' + vi(pr.vah, d), '#2962ff', { baseline: 'middle' }));
+        figs.push(text(x1 + 3, Y(pr.val), 'VAL ' + vi(pr.val, d), '#2962ff', { baseline: 'middle' }));
+        return figs;
+      },
+    }, PT, { needDefaultYAxisFigure: false }),
+    {
+      // VWAP neo: từ nến được chạm tới nến cuối.
+      name: 'vstAnchoredVwap', totalStep: 2, needDefaultPointFigure: true, needDefaultXAxisFigure: true, needDefaultYAxisFigure: false,
+      createPointFigures: function (p) {
+        const c = p.coordinates, o = p.overlay;
+        if (!c.length || !p.yAxis || !p.xAxis) return [];
+        const list = p.chart.getDataList(), i0 = idxOf(p.chart, o.points[0]);
+        if (i0 < 0 || i0 >= list.length) return [];
+        const vw = calc.anchoredVwap(list, i0);
+        const vr = p.chart.getVisibleRange ? p.chart.getVisibleRange() : { from: 0, to: list.length };
+        const pts = vw.filter((x) => x.i >= vr.from - 1 && x.i <= vr.to + 1).map((x) => ({ x: p.xAxis.convertToPixel(x.i), y: p.yAxis.convertToPixel(x.v) }));
+        const figs = [];
+        if (pts.length > 1) figs.push(polyFig(pts, o, { size: sizeOf(o) + 1 }));
+        const last = vw[vw.length - 1];
+        if (last && pts.length) {
+          const d = precisionOf(p.chart, o, p.yAxis), q = pts[pts.length - 1];
+          figs.push(text(q.x + 4, q.y, 'VWAP ' + vi(last.v, d), colorOf(o), { baseline: 'middle' }));
+        }
+        return figs;
+      },
+    },
+  ];
+  MORE.forEach((o) => OVERLAYS.push(o));
+
   OVERLAYS.forEach((o) => KC.registerOverlay(o));
 
   return {
     calc: calc, defaults: defaults, FIB_LEVELS: FIB_LEVELS, FIB_EXT_LEVELS: FIB_EXT_LEVELS, FIB_TIME: FIB_TIME,
-    names: OVERLAYS.map((o) => o.name),
+    names: OVERLAYS.map((o) => o.name), _overlays: OVERLAYS,
   };
 })();
 

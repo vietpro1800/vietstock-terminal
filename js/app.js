@@ -159,6 +159,17 @@ VST.auth.guard().then(function (ctx) {
 
   // ---------- Giao diện ----------
 
+  // Phím có mở ô tìm mã không: chữ cái / chữ số, không kèm Ctrl / Alt / ⌘ (giữ phím tắt Alt+…), không đang gõ trong ô nhập,
+  // không có hộp thoại, menu công cụ vẽ hay hộp AI Art đang mở.
+  function typeToSearch(e) {
+    if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return false;
+    if (typeof e.key !== 'string' || e.key.length !== 1 || !/^[a-z0-9]$/i.test(e.key)) return false;
+    const t = e.target;
+    if (t && t.closest && (t.isContentEditable || t.closest('input, textarea, select, [contenteditable]'))) return false;
+    if (document.querySelector('dialog[open], .tool-menu:not([hidden]), .ca-panel:not([hidden])')) return false;
+    return true;
+  }
+
   function buildControls() {
     $('symbol-list').innerHTML = cfg.boardSymbols.map((s) => '<option value="' + s + '">').join('') +
       cfg.globalAssets.map((a) => '<option value="' + a.symbol + '" label="' + esc(a.name) + '">').join('') +
@@ -169,6 +180,21 @@ VST.auth.guard().then(function (ctx) {
       if (!v) return;
       $('symbol-input').blur();
       selectSymbol(v);
+    });
+    // Gõ chữ / số ở bất cứ đâu trên trang (không phải đang gõ trong ô khác) → tự mở ô tìm mã và điền luôn, như TradingView.
+    document.addEventListener('keydown', function (e) {
+      if (!typeToSearch(e)) return;
+      const input = $('symbol-input');
+      e.preventDefault();
+      input.value = e.key.toUpperCase();
+      input.focus();
+      try { input.setSelectionRange(1, 1); } catch (err) { /* bỏ qua */ }
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    $('symbol-input').addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      this.value = '';
+      this.blur();
     });
 
     $('recent-tabs').addEventListener('click', function (e) {
