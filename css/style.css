@@ -690,6 +690,20 @@ html.auth-checking::after {
 .auth-text { color: var(--lux-text-dim); margin: 0 0 12px; line-height: 1.55; }
 .auth-text b { color: var(--lux-text); word-break: break-all; }
 .auth-note { margin: 16px 0 0; font-size: 12px; color: var(--lux-text-dim); text-align: center; }
+.field-caps { margin: -4px 0 0; font-size: var(--fs-xs); color: var(--gold-light); }
+.field-caps[hidden] { display: none; }
+.auth-legal { margin: 18px 0 0; padding-top: 12px; border-top: 1px solid var(--lux-glass-border); font-size: var(--fs-xs); color: var(--lux-text-dim); text-align: center; }
+.btn.is-busy { position: relative; color: transparent !important; pointer-events: none; }
+.btn.is-busy::after {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px;
+  border: 2px solid var(--tint); border-top-color: currentColor; border-radius: 50%; color: var(--text); animation: spin 0.8s linear infinite;
+}
+.hero-feats { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-2); margin: var(--sp-4) auto 0; padding: 0; list-style: none; max-width: 620px; }
+.hero-feats li {
+  padding: 6px 12px; border: 1px solid var(--lux-glass-border); border-radius: var(--radius-pill); background: var(--lux-glass);
+  font-size: var(--fs-sm); color: var(--lux-text); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+.hero-feats li::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 8px; border-radius: 50%; background: var(--gold-light); vertical-align: middle; }
 .auth-icon { display: flex; justify-content: center; margin-bottom: 8px; color: var(--gold); }
 .auth-icon svg { width: 44px; height: 44px; }
 
@@ -791,6 +805,7 @@ html.auth-checking::after {
   .hero-head { text-align: left; padding-top: 20px; } /* mép trên tiêu đề ngang mép trên thẻ đăng nhập; mặt trời mọc ở khoảng trống dưới tiêu đề */
   .hero-title { font-size: clamp(44px, 4.6vw, 68px); }
   .hero-sub { margin-left: 0; }
+  .hero-feats { justify-content: flex-start; margin-left: 0; }
   .auth-hero .auth-card { margin-top: 0; }
 }
 

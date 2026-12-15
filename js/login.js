@@ -220,10 +220,30 @@
 
   function hideMsg() { $('#msg').hidden = true; }
 
+  // Báo Caps Lock đang bật dưới ô mật khẩu (tránh gõ sai mật khẩu mà không biết).
+  document.querySelectorAll('input[name="password"], input[name="password2"]').forEach(function (input) {
+    const label = input.closest('.field');
+    if (!label) return;
+    const note = document.createElement('p');
+    note.className = 'field-caps';
+    note.setAttribute('role', 'status');
+    note.textContent = 'Caps Lock đang bật';
+    note.hidden = true;
+    label.insertAdjacentElement('afterend', note);
+    function check(e) {
+      if (e && typeof e.getModifierState === 'function') note.hidden = !e.getModifierState('CapsLock');
+    }
+    input.addEventListener('keydown', check);
+    input.addEventListener('keyup', check);
+    input.addEventListener('blur', function () { note.hidden = true; });
+  });
+
   async function busy(form, fn) {
     const btn = form.querySelector('button[type="submit"]');
     const label = btn.textContent;
     btn.disabled = true;
+    btn.classList.add('is-busy');
+    btn.setAttribute('aria-busy', 'true');
     btn.textContent = 'Đang xử lý…';
     try {
       await fn();
@@ -231,6 +251,8 @@
       showMsg(auth.errorMessage(err), 'error');
     } finally {
       btn.disabled = false;
+      btn.classList.remove('is-busy');
+      btn.removeAttribute('aria-busy');
       btn.textContent = label;
     }
   }
