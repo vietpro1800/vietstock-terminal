@@ -134,5 +134,22 @@ test('Sổ linh nghiệm: dọn, chống ghi trùng, đối chiếu giá', funct
   ok(L2.total === 0 && L2.rate === null && L2.avg === null && L2.rows[0].pct === null);
 });
 
+test('hotSymbols: điện đông khách', function () {
+  const h = tp.hotSymbols([
+    { symbol: 'HPG', kind: 'pray', user_id: 'a' },
+    { symbol: 'HPG', kind: 'incense', user_id: 'a' },
+    { symbol: 'VNM', kind: 'pray', user_id: 'a' },
+    { symbol: 'VNM', kind: 'pray', user_id: 'b' },
+    { symbol: 'FPT', kind: 'pray', user_id: 'c' },
+    { symbol: 'SSI', kind: 'x', user_id: 'c' },
+    { symbol: '', kind: 'pray' },
+    null,
+  ], 2);
+  ok(h.length === 2, 'giới hạn số mã');
+  ok(h[0].symbol === 'VNM' && h[0].people === 2 && h[0].total === 2, 'bằng lượt thì đông người hơn lên trước');
+  ok(h[1].symbol === 'HPG' && h[1].pray === 1 && h[1].incense === 1 && h[1].people === 1);
+  ok(tp.hotSymbols(null).length === 0);
+});
+
 console.log((fail ? '✗' : '✓') + ' temple: ' + pass + ' đạt, ' + fail + ' lỗi');
 if (fail) process.exit(1);

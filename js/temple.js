@@ -156,7 +156,26 @@
     };
   }
 
+  // Điện đông khách: gom lời khấn / nhang của mọi mã → [{ symbol, pray, incense, people, total }]
+  // xếp theo tổng lượt rồi số người, tối đa `max` mã. rows: [{ symbol, kind, user_id }].
+  function hotSymbols(rows, max) {
+    const by = {};
+    (rows || []).forEach(function (r) {
+      if (!r || typeof r.symbol !== 'string' || !r.symbol) return;
+      const g = by[r.symbol] || (by[r.symbol] = { symbol: r.symbol, pray: 0, incense: 0, users: {} });
+      if (r.kind === 'incense') g.incense++; else if (r.kind === 'pray') g.pray++; else return;
+      if (r.user_id) g.users[r.user_id] = 1;
+    });
+    return Object.keys(by).map(function (k) {
+      const g = by[k];
+      return { symbol: g.symbol, pray: g.pray, incense: g.incense, people: Object.keys(g.users).length, total: g.pray + g.incense };
+    }).filter((g) => g.total > 0)
+      .sort((a, b) => b.total - a.total || b.people - a.people || (a.symbol < b.symbol ? -1 : 1))
+      .slice(0, max || 10);
+  }
+
   VST.temple = {
+    hotSymbols: hotSymbols,
     cleanWishes: cleanWishes,
     addWish: addWish,
     ledger: ledger,

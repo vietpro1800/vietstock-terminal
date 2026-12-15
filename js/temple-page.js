@@ -117,6 +117,11 @@ VST.auth.guard().then(function (ctx) {
       if (b) removeRow(b.dataset.del);
     });
     $('tp-ledger').addEventListener('toggle', function () { if (this.open) loadLedgerPrices(); });
+    $('tp-hot').addEventListener('toggle', function () { if (this.open) loadHot(); });
+    $('tp-hot-list').addEventListener('click', function (e) {
+      const b = e.target.closest('button[data-sym]');
+      if (b && validSymbol(b.dataset.sym)) { enter(b.dataset.sym, false); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+    });
     $('tp-ledger-clear').addEventListener('click', function () {
       if (!window.confirm('Xóa toàn bộ sổ linh nghiệm trên máy này?')) return;
       saveWishes([]);
@@ -459,6 +464,36 @@ VST.auth.guard().then(function (ctx) {
     addRow(res.data, false);
     recordWish(sym, kind);
     return true;
+  }
+
+  // ---------- Điện đông khách ----------
+
+  // Mã được khấn / thắp nhang nhiều nhất 24 giờ qua (đọc bảng temple_prayers, tối đa 1000 lượt gần nhất; demo offline: lời khấn trên máy này).
+  async function loadHot() {
+    const list = $('tp-hot-list');
+    list.innerHTML = '<li class="dim">Đang tải…</li>';
+    const since = Date.now() - cfg.prayerHours * 3600000;
+    let rows = [];
+    if (state.offline || !client) {
+      const all = loadLocal();
+      Object.keys(all).forEach(function (sym) {
+        (all[sym] || []).forEach(function (r) { if (Date.parse(r.created_at) >= since) rows.push(r); });
+      });
+    } else {
+      let res;
+      try {
+        res = await client.from('temple_prayers').select('symbol, kind, user_id')
+          .gte('created_at', new Date(since).toISOString()).order('created_at', { ascending: false }).limit(1000);
+      } catch (err) { res = { error: err }; }
+      if (res.error) { list.innerHTML = '<li class="dim">' + esc(messageOf(res.error)) + '</li>'; return; }
+      rows = res.data || [];
+    }
+    const hot = tp.hotSymbols(rows, 10);
+    list.innerHTML = hot.length ? hot.map(function (h, i) {
+      return '<li><button type="button" class="tp-hot-b' + (h.symbol === state.symbol ? ' on' : '') + '" data-sym="' + esc(h.symbol) + '">' +
+        '<span class="tp-hot-i">' + (i + 1) + '</span><b>' + esc(h.symbol) + '</b>' +
+        '<span class="tp-hot-n">🙏 ' + h.pray + ' · 🪔 ' + h.incense + ' · ' + h.people + ' đạo hữu</span></button></li>';
+    }).join('') : '<li class="dim">Chưa có ai khấn trong ' + cfg.prayerHours + ' giờ qua.</li>';
   }
 
   // ---------- Sổ linh nghiệm ----------
