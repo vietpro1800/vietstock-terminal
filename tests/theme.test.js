@@ -104,7 +104,7 @@ test('màu nhấn: CSS đè --accent hex 6 ký tự cho cả bản tối và sá
   });
   const css = e.theme.accentCss('cyan');
   eq(css.indexOf(':root:root { --accent: #22b8e6;') === 0, true, 'bản tối');
-  eq(css.indexOf('html[data-theme="light"]:root:root { --accent: #0284c7;') > 0, true, 'bản sáng');
+  eq(css.indexOf('html[data-theme="light"]:root:root { --accent: #0369a1;') > 0, true, 'bản sáng');
   eq(/--ring: 0 0 0 3px rgba\(34, 184, 230, 0\.28\)/.test(css), true, 'vòng tiêu điểm theo màu');
   e.theme.setAccent('cyan');
   eq(e.store['vst.accent'], 'cyan');
