@@ -584,6 +584,53 @@
     return null;
   }
 
+  // ---------- Thống kê một cặp (hộp chi tiết) ----------
+  // Trên chuỗi ECB (+ giá live nếu có): cao / thấp 52 tuần (~260 phiên), vị trí giá trong khoảng (0–1),
+  // biến động năm hóa (độ lệch chuẩn lợi suất log 60 phiên × √252, %), biên độ TB ngày 20 phiên (pip), % từ đầu năm.
+  function pairStats(pair, series, live) {
+    const pts = pairSeries(pair, series);
+    if (pts.length < 2) return null;
+    const c = changes(pair, series, live);
+    const now = c.price != null ? c.price : pts[pts.length - 1][1];
+    const yr = pts.slice(-260);
+    let hi = -Infinity, lo = Infinity, hiDate = '', loDate = '';
+    yr.forEach(function (x) {
+      if (x[1] > hi) { hi = x[1]; hiDate = x[0]; }
+      if (x[1] < lo) { lo = x[1]; loDate = x[0]; }
+    });
+    if (now > hi) { hi = now; hiDate = ''; }
+    if (now < lo) { lo = now; loDate = ''; }
+    const rets = [];
+    for (let i = Math.max(1, pts.length - 60); i < pts.length; i++) rets.push(Math.log(pts[i][1] / pts[i - 1][1]));
+    let vol = null;
+    if (rets.length >= 10) {
+      const m = rets.reduce((t, x) => t + x, 0) / rets.length;
+      const v = rets.reduce((t, x) => t + (x - m) * (x - m), 0) / (rets.length - 1);
+      vol = Math.sqrt(v) * Math.sqrt(252) * 100;
+    }
+    let mv = 0, k = 0;
+    for (let i = Math.max(1, pts.length - 20); i < pts.length; i++) { mv += Math.abs(pts[i][1] - pts[i - 1][1]); k++; }
+    const year = pts[pts.length - 1][0].slice(0, 4);
+    let base = null;
+    for (let i = pts.length - 1; i >= 0; i--) { if (pts[i][0].slice(0, 4) < year) { base = pts[i][1]; break; } }
+    return {
+      now: now, hi: hi, lo: lo, hiDate: hiDate, loDate: loDate,
+      pos: hi > lo ? (now - lo) / (hi - lo) : null,
+      vol: vol,
+      avgPips: k ? mv / k / pip(pair) : null,
+      ytd: base ? pct(now, base) : null,
+      n: yr.length,
+    };
+  }
+
+  // Cặp có tương quan mạnh nhất với `pair` trong danh sách `others` (60 phiên): [{ pair, r }] theo |r| giảm dần.
+  function related(pair, others, series, max) {
+    const list = [pair].concat((others || []).filter((p) => p !== pair));
+    const c = correlation(list, series, 60);
+    return list.slice(1).map((p, i) => ({ pair: p, r: c.m[0][i + 1] }))
+      .filter((x) => x.r != null).sort((a, b) => Math.abs(b.r) - Math.abs(a.r)).slice(0, max || 4);
+  }
+
   // ---------- Biểu đồ nhỏ, định dạng ----------
 
   function sparkPath(values, w, h) {
@@ -642,6 +689,7 @@
   }
 
   VST.forex = {
+    pairStats: pairStats, related: related,
     MAJORS: MAJORS, NAMES: NAMES, GROUPS: GROUPS, PAIRS: PAIRS, CURRENCIES: CURRENCIES, PERIODS: PERIODS, PERIOD_LABEL: PERIOD_LABEL,
     SESSIONS: SESSIONS, STEPS: STEPS, OZ_GRAM: OZ_GRAM, LUONG_GRAM: LUONG_GRAM,
     parts: parts, label: label, rate: rate, decimals: decimals, pip: pip,
