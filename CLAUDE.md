@@ -18,7 +18,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   Trang có bảng màu riêng (`body.pbpage`, `.fa`, `.hmpage`, `.tppage`) đặt
   `--shadow: none; --sheen: none` để giữ kiểu cũ. `--bg-panel`, `--grid`, `--accent` phải là hex 6 ký tự (JS biểu đồ đọc).
   **Giao diện sáng**: `js/theme.js` nạp trong `<head>` mọi trang (ngay sau `<meta name="theme-color">`, tiếp theo là `js/clock.js`), đặt `<html data-theme="dark|light">`
-  theo `localStorage` `vst.theme` = `dark` (mặc định) | `light` | `system`; CSS đổi biến ở khối `html[data-theme="light"]` (màu giá đậm hơn).
+  theo `localStorage` `vst.theme` = `dark` (mặc định) | `light` | `system`; CSS đổi biến ở khối `html[data-theme="light"]` (màu giá đậm hơn): màu chữ `--text-dim`, `--up/--down/--ref`, `--ssi-*`, `--fa-up/down/ref/dim` của bản sáng giữ tương phản ≥ 4,5:1 trên nền trắng — đổi màu thì kiểm lại; trang Forex & Vàng, Coin dùng `--fs-*`/`--sp-*`.
   Nút `#shell-theme-btn` trên thanh khung xoay vòng Tối → Sáng → Theo hệ thống; trang con đổi theo qua sự kiện `storage`.
   **Màu nhấn**: nút chấm màu `.ub-accent-btn` cạnh Đăng xuất (menu tài khoản, `setupAccent` trong `shell.js`) mở hàng ô màu `VST.theme.ACCENTS` (Lam mặc định, Chàm, Ngọc lam, Tím, Hồng — tránh xanh lá / đỏ / vàng của màu giá);
   lưu `localStorage` `vst.accent`; `theme.js` chèn `<style id="vst-accent">` đè `--accent`, `--accent-2`, `--accent-soft`, `--ring` (bản tối `:root:root`, bản sáng `html[data-theme="light"]:root:root`, hex 6 ký tự), báo `onChange` để biểu đồ đọc lại; trang `data-theme-fixed` giữ màu gốc.
