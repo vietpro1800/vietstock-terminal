@@ -59,7 +59,9 @@ VST.auth.guard().then(function (ctx) {
     events: [],
     calErr: '',
     bis: null,
-    group: F.GROUPS.some((g) => g.id === prefs.group) ? prefs.group : 'major',
+    group: prefs.group === 'watch' || F.GROUPS.some((g) => g.id === prefs.group) ? prefs.group : 'major',
+    // Danh mục theo dõi cặp tiền (nhóm "★ Theo dõi"), chỉ cặp có trong F.PAIRS.
+    watch: Array.isArray(prefs.watch) ? prefs.watch.filter((p) => F.PAIRS.indexOf(p) >= 0).slice(0, 40) : ['EURUSD', 'USDJPY', 'GBPUSD', 'AUDUSD'],
     strP: ['d1', 'w1', 'm1'].indexOf(prefs.strP) >= 0 ? prefs.strP : 'w1',
     heatP: F.PERIODS[prefs.heatP] ? prefs.heatP : 'd1',
     calRange: prefs.calRange === 'today' ? 'today' : 'week',
@@ -132,7 +134,7 @@ VST.auth.guard().then(function (ctx) {
   function savePrefs() {
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify({
-        group: state.group, strP: state.strP, heatP: state.heatP, calRange: state.calRange, calImp: state.calImp, ps: state.ps, cv: state.cv,
+        group: state.group, watch: state.watch, strP: state.strP, heatP: state.heatP, calRange: state.calRange, calImp: state.calImp, ps: state.ps, cv: state.cv,
       }));
     } catch (e) { /* bỏ qua */ }
   }
@@ -182,6 +184,7 @@ VST.auth.guard().then(function (ctx) {
       }
       renderLiveBadge();
       renderAll();
+      checkAlerts();
       if (res[0].status === 'rejected' && !state.live) {
         showNotice('Chưa lấy được tỷ giá: ' + res[0].reason.message);
         throw res[0].reason;
@@ -289,7 +292,8 @@ VST.auth.guard().then(function (ctx) {
 
   function buildControls() {
     $('notice-close').addEventListener('click', function () { $('notice').hidden = true; });
-    $('fxp-group').innerHTML = F.GROUPS.map((g) => '<button type="button" data-v="' + g.id + '">' + esc(g.name) + '</button>').join('');
+    $('fxp-group').innerHTML = '<button type="button" data-v="watch">★ Theo dõi</button>' +
+      F.GROUPS.map((g) => '<button type="button" data-v="' + g.id + '">' + esc(g.name) + '</button>').join('');
     segHandler('fxp-group', function (v) { state.group = v; renderTable(); });
     segHandler('fxp-str-period', function (v) { state.strP = v; renderStrength(); });
     segHandler('fxp-heat-period', function (v) { state.heatP = v; renderHeat(); });
@@ -297,12 +301,20 @@ VST.auth.guard().then(function (ctx) {
     segHandler('fxp-cal-imp', function (v) { state.calImp = +v; renderCal(); });
 
     $('fxp-rows').addEventListener('click', function (e) {
+      const star = e.target.closest('button[data-star]');
+      if (star) {
+        const p = star.dataset.star, i = state.watch.indexOf(p);
+        if (i >= 0) state.watch.splice(i, 1); else if (state.watch.length < 40) state.watch.push(p);
+        savePrefs();
+        renderTable();
+        return;
+      }
       const tr = e.target.closest('tr[data-sym]');
       if (tr) openChart(tr.dataset.sym);
     });
     $('fxp-rows').addEventListener('keydown', function (e) {
       const tr = e.target.closest('tr[data-sym]');
-      if (tr && e.key === 'Enter') openChart(tr.dataset.sym);
+      if (tr && e.key === 'Enter' && !e.target.closest('button')) openChart(tr.dataset.sym);
     });
     ['fxp-strip', 'fxp-heat'].forEach(function (id) {
       $(id).addEventListener('click', function (e) {
@@ -442,14 +454,20 @@ VST.auth.guard().then(function (ctx) {
 
   function renderTable() {
     syncSeg('fxp-group', state.group);
-    const g = F.GROUPS.filter((x) => x.id === state.group)[0] || F.GROUPS[0];
+    const g = state.group === 'watch' ? { pairs: state.watch } : F.GROUPS.filter((x) => x.id === state.group)[0] || F.GROUPS[0];
     if (!state.live && !state.series) return;
+    if (!g.pairs.length) {
+      $('fxp-rows').innerHTML = '<tr><td colspan="7" class="dim">Chưa theo dõi cặp nào. Bấm ☆ ở nhóm khác để thêm.</td></tr>';
+      return;
+    }
     $('fxp-rows').innerHTML = g.pairs.map(function (p) {
+      const on = state.watch.indexOf(p) >= 0;
       const c = F.changes(p, state.series, liveArg());
       const x = F.parts(p);
       const vals = lastN(p, 60);
       return '<tr data-sym="' + p + '" tabindex="0">' +
-        '<td class="fxp-left"><span class="fxp-pair"><b>' + F.label(p) + '</b><span class="dim">' + esc(F.NAMES[x.base === 'USD' ? x.quote : x.base] || '') + '</span></span></td>' +
+        '<td class="fxp-left"><button type="button" class="fxp-star' + (on ? ' on' : '') + '" data-star="' + p + '" aria-pressed="' + on +
+          '" aria-label="' + (on ? 'Bỏ theo dõi ' : 'Theo dõi ') + F.label(p) + '">' + (on ? '★' : '☆') + '</button><span class="fxp-pair"><b>' + F.label(p) + '</b><span class="dim">' + esc(F.NAMES[x.base === 'USD' ? x.quote : x.base] || '') + '</span></span></td>' +
         '<td class="fxp-num fxp-price">' + F.fmtRate(p, c.price) + '</td>' +
         '<td class="fxp-num">' + pctHtml(c.d1) + '</td>' +
         '<td class="fxp-num fxp-opt">' + pctHtml(c.w1) + '</td>' +
@@ -738,5 +756,89 @@ VST.auth.guard().then(function (ctx) {
       return '<li>' + (link ? '<a href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">' + title + '</a>' : '<span>' + title + '</span>') +
         '<span class="fxp-news-m dim">' + esc(it.source || '') + (t ? ' · ' + ago(t) : '') + '</span></li>';
     }).join('');
+  }
+
+  // ---------- Cảnh báo giá cặp tiền / vàng ----------
+  // Hàm thuần VST.priceAlerts, lưu riêng localStorage ALERT_KEY; kiểm mỗi lần tải tỷ giá (60 giây) khi trang đang mở,
+  // % tính so với tỷ giá tham chiếu ECB phiên trước (cột "1 ngày").
+  const ALERT_KEY = 'vst.forex.alerts.v1';
+  const pa = VST.priceAlerts;
+  const alerts = { list: [], prev: {} };
+  if (pa && $('fxp-al-form')) buildAlerts();
+  else if ($('fxp-al')) $('fxp-al').hidden = true;
+
+  function saveAlerts() { try { localStorage.setItem(ALERT_KEY, JSON.stringify(alerts.list)); } catch (e) { /* bỏ qua */ } }
+  function alertText(a) {
+    const o = pa.op(a.op);
+    return F.label(a.symbol) + ' ' + o.label.replace(' (%)', '') + ' ' + (o.unit === 'pct' ? F.fmtNum(a.value, 2) + '%' : F.fmtRate(a.symbol, a.value));
+  }
+  function quoteOf(p) {
+    const c = F.changes(p, state.series, liveArg());
+    return c.price != null ? { price: c.price, pct: c.d1 } : null;
+  }
+
+  function buildAlerts() {
+    try { alerts.list = pa.normalize(JSON.parse(localStorage.getItem(ALERT_KEY) || '[]')); } catch (e) { alerts.list = []; }
+    $('fxp-al-pair').innerHTML = CALC_PAIRS.map((p) => '<option value="' + p + '">' + esc(F.label(p)) + '</option>').join('');
+    $('fxp-al-op').innerHTML = pa.OPS.map((o) => '<option value="' + o.id + '">' + esc(o.label) + '</option>').join('');
+    const fill = function () {
+      const o = pa.op($('fxp-al-op').value), q = quoteOf($('fxp-al-pair').value);
+      $('fxp-al-val').value = o && o.unit === 'pct' ? '0,5' : q ? String(+q.price.toPrecision(6)).replace('.', ',') : '';
+    };
+    $('fxp-al-pair').addEventListener('change', fill);
+    $('fxp-al-op').addEventListener('change', fill);
+    $('fxp-al-val').addEventListener('focus', function () { if (!this.value) fill(); });
+    $('fxp-al-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const p = $('fxp-al-pair').value;
+      const a = pa.clean({ symbol: p, op: $('fxp-al-op').value, value: F.parseNum($('fxp-al-val').value), created: Date.now() });
+      if (!a) { $('fxp-al-msg').textContent = 'Nhập mức giá hoặc % lớn hơn 0.'; return; }
+      if (alerts.list.length >= pa.MAX) { $('fxp-al-msg').textContent = 'Đã đủ ' + pa.MAX + ' cảnh báo, hãy xóa bớt.'; return; }
+      a.id = p + '-' + a.op + '-' + a.value + '-' + a.created;
+      alerts.list.unshift(a);
+      const q = quoteOf(p);
+      if (q) alerts.prev[p] = q.price;
+      saveAlerts();
+      $('fxp-al-msg').textContent = 'Đã thêm. Cảnh báo chỉ chạy khi trang Forex & Vàng đang mở.';
+      renderAlerts();
+      try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (err) { /* bỏ qua */ }
+    });
+    $('fxp-al-list').addEventListener('click', function (e) {
+      const b = e.target.closest('button[data-al]');
+      if (!b) return;
+      const id = b.dataset.al;
+      if (b.dataset.act === 'del') alerts.list = alerts.list.filter((a) => a.id !== id);
+      else alerts.list.forEach(function (a) { if (a.id === id) { a.firedAt = 0; a.firedPrice = 0; } });
+      saveAlerts();
+      renderAlerts();
+    });
+    renderAlerts();
+  }
+
+  function checkAlerts() {
+    if (!pa || !alerts.list.length || !state.live) return;
+    let fired = false;
+    const seen = {};
+    alerts.list.forEach(function (a) {
+      if (a.firedAt) return;
+      const q = seen[a.symbol] || (seen[a.symbol] = quoteOf(a.symbol));
+      if (!q || !pa.check(a, alerts.prev[a.symbol], q)) return;
+      a.firedAt = Date.now(); a.firedPrice = q.price;
+      fired = true;
+      const msg = 'Cảnh báo giá: ' + alertText(a) + ' (giá ' + F.fmtRate(a.symbol, q.price) + ').';
+      showNotice(msg);
+      try { if (window.Notification && Notification.permission === 'granted') new Notification('ThảoChi Stock', { body: msg }); } catch (e) { /* bỏ qua */ }
+    });
+    Object.keys(seen).forEach(function (p) { if (seen[p]) alerts.prev[p] = seen[p].price; });
+    if (fired) { saveAlerts(); renderAlerts(); }
+  }
+
+  function renderAlerts() {
+    $('fxp-al-list').innerHTML = alerts.list.length ? alerts.list.map(function (a) {
+      return '<li class="' + (a.firedAt ? 'fired' : '') + '"><span>' + esc(alertText(a)) +
+        (a.firedAt ? ' <span class="dim">đã báo lúc ' + new Date(a.firedAt).toLocaleString('vi-VN') + '</span>' : '') + '</span>' +
+        (a.firedAt ? '<button type="button" class="btn btn-sm" data-al="' + esc(a.id) + '" data-act="on">Bật lại</button>' : '') +
+        '<button type="button" class="btn btn-sm" data-al="' + esc(a.id) + '" data-act="del" aria-label="Xóa cảnh báo">×</button></li>';
+    }).join('') : '<li class="dim">Chưa có cảnh báo.</li>';
   }
 });
