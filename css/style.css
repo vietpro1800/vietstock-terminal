@@ -4600,3 +4600,15 @@ a.ov-ix:hover { border-color: var(--border-strong); transform: translateY(-1px);
   .ss-ex { display: block; text-align: right; }
 }
 .ov-risk-note { margin: 6px 0 0; font-size: 12px; }
+
+/* Tổng quan mã: bảng Cùng ngành (js/overview-symbol.js renderPeers) */
+.ov-peer-wrap { overflow-x: auto; }
+.ov-peer { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ov-peer th, .ov-peer td { padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+.ov-peer th { color: var(--text-dim); font-weight: 600; font-size: 12px; }
+.ov-peer .num { text-align: right; font-variant-numeric: tabular-nums; }
+.ov-peer tr.me td { background: var(--tint); font-weight: 700; }
+.ov-peer tr.med td { color: var(--text-dim); font-style: italic; }
+.ov-peer a { color: inherit; text-decoration: none; }
+.ov-peer a:hover { color: var(--accent); }
+@media (min-width: 768px) { .ov-tile.ov-s-peers { grid-column: span 4; } }

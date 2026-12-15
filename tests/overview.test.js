@@ -332,5 +332,18 @@ test('risk: biến động, beta, sụt giảm tối đa', function () {
   eq(ov.risk(st.slice(0, 10)), null);
 });
 
+test('peers: cùng ngành theo vốn hóa, trung vị, thứ hạng', function () {
+  const syms = ['A', 'B', 'C', 'D', 'E'];
+  const ratios = { A: { shares: 1e9, roe: 0.2 }, B: { shares: 2e9, roe: 0.1 }, C: { shares: 5e8, roe: 0.3 }, D: { shares: 1e9, roe: 0.05 }, E: { roe: 0.4 } };
+  const prices = { A: 10, B: 10, C: 10, D: 5 };
+  const p = ov.peers('D', syms, ratios, prices, 3);
+  eq(p.rows.map((x) => x.symbol).join(','), 'B,A,D');
+  eq(p.rank, 4); eq(p.count, 4);
+  near(p.median.roe, 0.2);
+  eq(p.rows[0].mcap, 2e13);
+  eq(ov.peers('E', syms, ratios, prices, 3).rank, null);
+  eq(ov.peers('E', syms, ratios, prices, 3).rows.slice(-1)[0].symbol, 'E');
+});
+
 console.log('\n' + pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);

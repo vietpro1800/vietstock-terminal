@@ -462,9 +462,46 @@
     return out;
   }
 
+
+  // Doanh nghiệp cùng ngành (kiểu Vietstock / Simply Wall St): syms = mã cùng ngành ICB cấp 2 (VST.universe),
+  // ratios = { mã → dòng ratios.json }, prices = { mã → giá nghìn đồng } (phiên cuối). Vốn hóa = số CP × giá.
+  // → { rows (vốn hóa giảm dần, tối đa max, luôn có mã đang xem), median { roe, roa, grossMargin, debtToEquity, dividendYield },
+  //     rank (thứ hạng vốn hóa của mã trong ngành, null nếu không tính được), count (số mã có vốn hóa) }.
+  function peers(symbol, syms, ratios, prices, max) {
+    max = max || 8;
+    ratios = ratios || {}; prices = prices || {};
+    const fin = (v) => (v != null && isFinite(v) ? +v : null);
+    const all = (syms || []).map(function (s) {
+      const r = ratios[s] || {};
+      const px = fin(prices[s]);
+      return {
+        symbol: s, price: px,
+        mcap: r.shares > 0 && px > 0 ? r.shares * px * 1000 : null,
+        roe: fin(r.roe), roa: fin(r.roa),
+        grossMargin: fin(r.grossMargin) || null,
+        debtToEquity: fin(r.debtToEquity), dividendYield: fin(r.dividendYield),
+      };
+    });
+    const ranked = all.filter((x) => x.mcap != null).sort((a, b) => b.mcap - a.mcap);
+    const pos = ranked.findIndex((x) => x.symbol === symbol);
+    let rows = ranked.slice(0, max);
+    const me = all.find((x) => x.symbol === symbol);
+    if (me && rows.indexOf(me) < 0) rows = rows.slice(0, max - 1).concat([me]);
+    const med = function (key) {
+      const v = all.map((x) => x[key]).filter((x) => x != null).sort((a, b) => a - b);
+      if (v.length < 3) return null;
+      const m = v.length >> 1;
+      return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
+    };
+    return {
+      rows: rows, count: ranked.length, rank: pos >= 0 ? pos + 1 : null,
+      median: { roe: med('roe'), roa: med('roa'), grossMargin: med('grossMargin'), debtToEquity: med('debtToEquity'), dividendYield: med('dividendYield') },
+    };
+  }
+
   VST.overview = { quote: quote, withLive: withLive, movers: movers, breadth: breadth, spark: spark, session: session, greeting: greeting,
     PERIODS: PERIODS, periodStart: periodStart, perf: perf, periodBars: periodBars, range52: range52, volume: volume,
     foreign: foreign, fundamentals: fundamentals, boardRows: boardRows, breadthBy: breadthBy, dateKey: dateKey,
     flow: flow, barTrades: barTrades,
-    fillTicks: fillTicks, mergeFlow: mergeFlow, tape: tape, rowWindow: rowWindow, foreignDays: foreignDays, sessionPos: sessionPos, sessionBars: sessionBars, risk: risk };
+    fillTicks: fillTicks, mergeFlow: mergeFlow, tape: tape, rowWindow: rowWindow, foreignDays: foreignDays, sessionPos: sessionPos, sessionBars: sessionBars, risk: risk, peers: peers };
 })(typeof window !== 'undefined' ? window : globalThis);
