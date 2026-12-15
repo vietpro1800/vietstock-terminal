@@ -110,7 +110,12 @@ VST.auth.guard().then(function (ctx) {
   const PA = VST.priceAlerts || null;
   const WL = VST.watchlist;
   const wl = { list: WL.clean(loadJson(WL.KEY), cfg.boardSymbols), feed: VST.SsiBoardFeed ? new VST.SsiBoardFeed() : null };
-  const board = new VST.PriceBoard($('board-body'), source, selectSymbol, { onRemove: removeWatch });
+  const board = new VST.PriceBoard($('board-body'), source, selectSymbol, {
+    onRemove: removeWatch,
+    head: $('board-head'),
+    sort: (function () { try { return JSON.parse(localStorage.getItem(WL.SORT_KEY)); } catch (e) { return null; } })(),
+    onSortChange: function (s) { try { localStorage.setItem(WL.SORT_KEY, JSON.stringify(s)); } catch (e) { /* bỏ qua */ } },
+  });
   // Sổ lệnh realtime (nguồn WebSocket trong data.js) và thảo luận theo mã.
   const feed = new VST.SsiRealtimeFeed();
   const book = new VST.OrderBook($('orderbook'));
