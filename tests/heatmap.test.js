@@ -105,5 +105,26 @@ test('avgValue: GTGD bình quân (tỷ đồng)', function () {
   ok(hm.avgValue([], 5) === 0);
 });
 
+test('sectorStats: hiệu suất ngành có trọng số theo diện tích', function () {
+  const r = hm.sectorStats([
+    { sector: 'Ngân hàng', pct: 2, size: 300 },
+    { sector: 'Ngân hàng', pct: -1, size: 100 },
+    { sector: 'Ngân hàng', pct: 0, size: 100 },
+    { sector: 'Bất động sản', pct: -3, size: 50 },
+    { sector: 'Bất động sản', pct: null, size: 10 },
+    { sector: 'Thép', pct: null, size: 20 },
+    { sector: 'Dầu khí', pct: 5, size: 0 },
+  ]);
+  ok(r.length === 4);
+  ok(r[0].sector === 'Ngân hàng', 'ngành tăng mạnh nhất lên đầu');
+  near(r[0].pct, (2 * 300 - 1 * 100) / 500, 1e-9);
+  ok(r[0].up === 1 && r[0].down === 1 && r[0].flat === 1 && r[0].n === 3);
+  ok(r[1].sector === 'Bất động sản' && r[1].pct === -3 && r[1].n === 2);
+  ok(r[2].pct == null && r[3].pct == null, 'ngành không có trọng số xếp cuối');
+  ok(r[2].sector === 'Thép', 'ngành chưa có giá xếp theo diện tích');
+  ok(r[3].sector === 'Dầu khí' && r[3].up === 1);
+  ok(hm.sectorStats(null).length === 0);
+});
+
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);
