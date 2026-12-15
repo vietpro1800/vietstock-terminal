@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20270406"></script>
-  <script src="js/clock.js?v=20270406"></script>
+  <script src="js/theme.js?v=20270407"></script>
+  <script src="js/clock.js?v=20270407"></script>
   <title>Cảnh báo Mua/Bán · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270406">
+  <link rel="stylesheet" href="css/style.css?v=20270407">
 </head>
 <body>
   <header class="topbar">
@@ -76,6 +76,21 @@
       <p class="form-hint">Lãi/lỗ: Mua = % giá tăng từ giá đóng cửa ngày báo đến giá hiện tại; Bán = % giá giảm từ ngày báo
         (bán rồi giá giảm là có lợi). T+ = số phiên kể từ phiên báo (T+0 = phiên gần nhất; mua ở T+0 thì từ T+2 mới bán được).</p>
     </section>
+
+    <section class="panel sg-price" aria-labelledby="sga-title">
+      <h2 id="sga-title">Cảnh báo giá</h2>
+      <form id="sga-form" class="sga-form" autocomplete="off">
+        <label class="form-field"><span>Mã</span><input id="sga-symbol" class="input" type="text" placeholder="HPG" maxlength="10" autocapitalize="characters" spellcheck="false" required></label>
+        <label class="form-field"><span>Điều kiện</span><select id="sga-op" class="input"></select></label>
+        <label class="form-field"><span id="sga-unit">Giá (nghìn đồng)</span><input id="sga-value" class="input" type="number" step="0.01" min="0.01" inputmode="decimal" required></label>
+        <label class="form-field sga-note"><span>Ghi chú (không bắt buộc)</span><input id="sga-note" class="input" type="text" maxlength="120"></label>
+        <button type="submit" class="btn btn-sm btn-primary">Thêm cảnh báo</button>
+      </form>
+      <p id="sga-msg" class="form-hint" hidden></p>
+      <ul id="sga-list" class="sga-list"></ul>
+      <p class="form-hint">Báo một lần khi giá khớp realtime chạm điều kiện (chỉ cổ phiếu, khi trang Cảnh báo đang mở), có thông báo trình duyệt nếu đã bật.
+        "Cắt lên / cắt xuống" cần giá đi qua mức đó; "Tăng / Giảm từ" tính theo % so với tham chiếu. Lưu trên máy này.</p>
+    </section>
   </main>
 
   <footer class="footer">
@@ -84,13 +99,14 @@
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20270406"></script>
-  <script src="js/universe.js?v=20270406"></script>
-  <script src="js/auth.js?v=20270406"></script>
-  <script src="js/data.js?v=20270406"></script>
-  <script src="js/indicators.js?v=20270406"></script>
-  <script src="js/backtest.js?v=20270406"></script>
-  <script src="js/signals.js?v=20270406"></script>
-  <script src="js/signals-page.js?v=20270406"></script>
+  <script src="js/config.js?v=20270407"></script>
+  <script src="js/universe.js?v=20270407"></script>
+  <script src="js/auth.js?v=20270407"></script>
+  <script src="js/data.js?v=20270407"></script>
+  <script src="js/indicators.js?v=20270407"></script>
+  <script src="js/backtest.js?v=20270407"></script>
+  <script src="js/signals.js?v=20270407"></script>
+  <script src="js/price-alerts.js?v=20270407"></script>
+  <script src="js/signals-page.js?v=20270407"></script>
 </body>
 </html>

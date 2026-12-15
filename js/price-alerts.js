@@ -1,0 +1,71 @@
+// Cảnh báo theo mức giá (như cảnh báo giá của TradingView), hàm thuần — không DOM, không mạng.
+// Mỗi cảnh báo: { id, symbol, op, value, note, created, firedAt, firedPrice }. Kích hoạt một lần rồi dừng (bật lại được).
+// Giá theo nghìn đồng như bảng giá; kiểm tra trên từng tin giá realtime (trang Cảnh báo đang mở).
+window.VST = window.VST || {};
+
+VST.priceAlerts = (function () {
+  const MAX = 50;
+  const SYMBOL_RE = /^[A-Z0-9]{2,10}$/;
+  // pct: theo % thay đổi so với tham chiếu trong phiên (value là số %, dương).
+  const OPS = [
+    { id: 'gte', label: 'Giá ≥', unit: 'price' },
+    { id: 'lte', label: 'Giá ≤', unit: 'price' },
+    { id: 'up', label: 'Giá cắt lên', unit: 'price' },
+    { id: 'down', label: 'Giá cắt xuống', unit: 'price' },
+    { id: 'pctUp', label: 'Tăng từ (%)', unit: 'pct' },
+    { id: 'pctDown', label: 'Giảm từ (%)', unit: 'pct' },
+  ];
+  const BY_ID = {};
+  OPS.forEach((o) => { BY_ID[o.id] = o; });
+
+  function clean(a) {
+    if (!a || typeof a !== 'object') return null;
+    const symbol = String(a.symbol || '').trim().toUpperCase();
+    const value = Number(a.value);
+    if (!SYMBOL_RE.test(symbol) || !BY_ID[a.op] || !(value > 0) || !Number.isFinite(value)) return null;
+    return {
+      id: String(a.id || symbol + '-' + a.op + '-' + value + '-' + (a.created || 0)).slice(0, 80),
+      symbol: symbol, op: a.op, value: value,
+      note: String(a.note || '').slice(0, 120),
+      created: Number(a.created) || 0,
+      firedAt: Number(a.firedAt) || 0,
+      firedPrice: Number(a.firedPrice) || 0,
+    };
+  }
+
+  function normalize(list) {
+    const seen = {};
+    return (Array.isArray(list) ? list : []).map(clean).filter(function (a) {
+      if (!a || seen[a.id]) return false;
+      seen[a.id] = true;
+      return true;
+    }).slice(0, MAX);
+  }
+
+  // prev: giá khớp trước đó của mã (null nếu chưa có); q: { price, pct }. Cảnh báo đã kích hoạt thì không báo nữa.
+  function check(a, prev, q) {
+    if (!a || a.firedAt || !q || !(q.price > 0)) return false;
+    const p = q.price, v = a.value;
+    switch (a.op) {
+      case 'gte': return p >= v;
+      case 'lte': return p <= v;
+      case 'up': return prev > 0 && prev < v && p >= v;
+      case 'down': return prev > 0 && prev > v && p <= v;
+      case 'pctUp': return Number.isFinite(q.pct) && q.pct >= v;
+      case 'pctDown': return Number.isFinite(q.pct) && q.pct <= -v;
+      default: return false;
+    }
+  }
+
+  function fmt(v, d) { return v.toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d }); }
+
+  function describe(a) {
+    const o = BY_ID[a.op];
+    if (!o) return '';
+    return a.symbol + ' ' + o.label.replace(' (%)', '') + ' ' + (o.unit === 'pct' ? fmt(a.value, 2) + '%' : fmt(a.value, 2));
+  }
+
+  return { OPS: OPS, MAX: MAX, clean: clean, normalize: normalize, check: check, describe: describe, op: (id) => BY_ID[id] || null };
+})();
+
+if (typeof module !== 'undefined') module.exports = VST.priceAlerts;

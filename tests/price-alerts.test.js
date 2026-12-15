@@ -1,0 +1,48 @@
+// Kiểm thử cảnh báo theo mức giá (js/price-alerts.js). Chạy: node tests/price-alerts.test.js
+const path = require('path');
+global.window = global;
+require(path.join(__dirname, '..', 'js', 'price-alerts.js'));
+const A = VST.priceAlerts;
+
+let pass = 0, fail = 0;
+function test(name, fn) {
+  try { fn(); pass++; console.log('  ✓ ' + name); } catch (e) { fail++; console.log('  ✗ ' + name + '\n    ' + e.message); }
+}
+function eq(a, b) { if (a !== b) throw new Error('mong ' + b + ', nhận ' + a); }
+
+test('normalize: bỏ cảnh báo sai, viết hoa mã, bỏ trùng id, tối đa MAX', function () {
+  const list = A.normalize([
+    { id: 'a', symbol: 'hpg', op: 'gte', value: '30' },
+    { id: 'a', symbol: 'FPT', op: 'gte', value: 100 },
+    { symbol: 'X', op: 'gte', value: 1 },
+    { symbol: 'VNM', op: 'nope', value: 1 },
+    { symbol: 'VNM', op: 'lte', value: -1 },
+    null,
+  ]);
+  eq(list.length, 1); eq(list[0].symbol, 'HPG'); eq(list[0].value, 30);
+  const many = []; for (let i = 0; i < 80; i++) many.push({ id: 'k' + i, symbol: 'HPG', op: 'gte', value: i + 1 });
+  eq(A.normalize(many).length, A.MAX);
+});
+
+test('check: ≥, ≤, cắt lên / xuống cần giá trước, % thay đổi, đã kích hoạt thì thôi', function () {
+  const a = (op, value, firedAt) => A.clean({ id: 'x', symbol: 'HPG', op: op, value: value, firedAt: firedAt });
+  eq(A.check(a('gte', 30), null, { price: 30 }), true);
+  eq(A.check(a('gte', 30), null, { price: 29.95 }), false);
+  eq(A.check(a('lte', 30), null, { price: 29.5 }), true);
+  eq(A.check(a('up', 30), null, { price: 31 }), false);   // chưa có giá trước: không coi là cắt
+  eq(A.check(a('up', 30), 29.9, { price: 30 }), true);
+  eq(A.check(a('up', 30), 30.1, { price: 30.5 }), false); // đã ở trên từ trước
+  eq(A.check(a('down', 30), 30.2, { price: 29.9 }), true);
+  eq(A.check(a('pctUp', 5), null, { price: 31, pct: 5.2 }), true);
+  eq(A.check(a('pctDown', 5), null, { price: 28, pct: -4.9 }), false);
+  eq(A.check(a('pctDown', 5), null, { price: 28, pct: -6.9 }), true);
+  eq(A.check(a('gte', 30, 123), null, { price: 40 }), false);
+});
+
+test('describe: câu ngắn tiếng Việt', function () {
+  eq(A.describe(A.clean({ symbol: 'HPG', op: 'up', value: 30.5 })), 'HPG Giá cắt lên 30,50');
+  eq(A.describe(A.clean({ symbol: 'HPG', op: 'pctDown', value: 3 })), 'HPG Giảm từ 3,00%');
+});
+
+console.log('\n' + pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
+if (fail) process.exit(1);
