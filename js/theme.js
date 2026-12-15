@@ -7,6 +7,8 @@
 // Khung và các trang con dùng chung localStorage: đổi ở khung thì trang con nhận sự kiện 'storage' và đổi theo.
 // VST.theme = { MODES, mode(), resolved(), set(mode), next(), onChange(fn), lock(on) } — fn(resolved) khi màu thực tế đổi
 // (biểu đồ vẽ bằng canvas đọc lại biến màu).
+// Màu nhấn: localStorage 'vst.accent' = id trong ACCENTS ('blue' mặc định = giữ màu của style.css). Chèn thẻ <style id="vst-accent">
+// đè --accent, --accent-2, --accent-soft, --ring (bản tối + bản sáng riêng; --accent giữ hex 6 ký tự). VST.theme.accent(), setAccent(id).
 (function () {
   const VST = window.VST = window.VST || {};
   const KEY = 'vst.theme';
@@ -18,6 +20,15 @@
   const mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
   const listeners = [];
   let current = null;
+  const ACCENT_KEY = 'vst.accent';
+  // [tối: accent, accent-2] / [sáng: accent, accent-2] — tránh xanh lá / đỏ / vàng (màu giá).
+  const ACCENTS = [
+    { id: 'blue', label: 'Lam', dark: ['#4f8cff', '#8b6cff'], light: ['#2563eb', '#7c3aed'] },
+    { id: 'indigo', label: 'Chàm', dark: ['#7c83ff', '#b26cff'], light: ['#4f46e5', '#9333ea'] },
+    { id: 'cyan', label: 'Ngọc lam', dark: ['#22b8e6', '#4f8cff'], light: ['#0284c7', '#2563eb'] },
+    { id: 'violet', label: 'Tím', dark: ['#a77bff', '#e26cff'], light: ['#7c3aed', '#c026d3'] },
+    { id: 'pink', label: 'Hồng', dark: ['#f062b0', '#a77bff'], light: ['#db2777', '#7c3aed'] },
+  ];
   let locked = false; // khung: trang đang mở có bảng màu riêng → thanh khung theo màu trang đó ('dark' | 'light')
 
   function mode() {
@@ -42,6 +53,48 @@
       if (changed) listeners.slice().forEach((fn) => { try { fn(r); } catch (e) { /* bỏ qua */ } });
     }
   }
+  function rgba(hex, a) {
+    const n = parseInt(hex.slice(1), 16);
+    return 'rgba(' + (n >> 16) + ', ' + ((n >> 8) & 255) + ', ' + (n & 255) + ', ' + a + ')';
+  }
+  function accentOf(id) { return ACCENTS.filter((x) => x.id === id)[0] || null; }
+  function accent() {
+    let a = null;
+    try { a = localStorage.getItem(ACCENT_KEY); } catch (e) { /* bị chặn lưu trữ */ }
+    return accentOf(a) ? a : 'blue';
+  }
+  // CSS của màu nhấn (chuỗi rỗng = mặc định). :root:root thắng html[data-theme="light"] của style.css.
+  function accentCss(id) {
+    const x = accentOf(id);
+    if (!x || x.id === 'blue') return '';
+    const block = (sel, c, soft, ring) => sel + ' { --accent: ' + c[0] + '; --accent-2: ' + c[1] +
+      '; --accent-soft: ' + rgba(c[0], soft) + '; --ring: 0 0 0 3px ' + rgba(c[0], ring) + '; }';
+    return block(':root:root', x.dark, 0.14, 0.28) + '\n' + block('html[data-theme="light"]:root:root', x.light, 0.10, 0.25);
+  }
+  let accentNow = null;
+  function applyAccent() {
+    const id = accent();
+    if (id === accentNow) return;
+    const first = accentNow === null;
+    accentNow = id;
+    const css = accentCss(id);
+    let el = document.getElementById ? document.getElementById('vst-accent') : null;
+    if (!css) { if (el && el.parentNode) el.parentNode.removeChild(el); }
+    else {
+      if (!el && document.createElement) {
+        el = document.createElement('style');
+        el.id = 'vst-accent';
+        (document.head || root).appendChild(el);
+      }
+      if (el) el.textContent = css;
+    }
+    if (!first) listeners.slice().forEach((fn) => { try { fn(current); } catch (e) { /* bỏ qua */ } });
+  }
+  function setAccent(id) {
+    if (!accentOf(id)) return;
+    try { localStorage.setItem(ACCENT_KEY, id); } catch (e) { /* bỏ qua */ }
+    applyAccent();
+  }
   function set(m) {
     if (MODES.indexOf(m) < 0) return;
     try { localStorage.setItem(KEY, m); } catch (e) { /* bỏ qua */ }
@@ -50,7 +103,11 @@
   function next() { return MODES[(MODES.indexOf(mode()) + 1) % MODES.length]; }
 
   apply();
-  window.addEventListener('storage', function (e) { if (e.key === KEY || e.key === null) apply(); });
+  if (!fixed) applyAccent();
+  window.addEventListener('storage', function (e) {
+    if (e.key === KEY || e.key === null) apply();
+    if (!fixed && (e.key === ACCENT_KEY || e.key === null)) applyAccent();
+  });
   if (mq) {
     if (mq.addEventListener) mq.addEventListener('change', apply); else if (mq.addListener) mq.addListener(apply);
   }
@@ -65,6 +122,10 @@
     set: set,
     next: next,
     onChange: function (fn) { listeners.push(fn); },
+    ACCENTS: ACCENTS,
+    accent: accent,
+    accentCss: accentCss,
+    setAccent: function (id) { if (!fixed) setAccent(id); else if (accentOf(id)) { try { localStorage.setItem(ACCENT_KEY, id); } catch (e) { /* bỏ qua */ } } },
     // Khung gọi khi đổi tab: lock('dark' | 'light') theo data-theme-fixed của trang con (true = 'dark'), lock(false) bỏ khóa.
     lock: function (on) { locked = on === 'light' ? 'light' : on ? 'dark' : false; apply(); },
   };

@@ -618,6 +618,25 @@ html.auth-checking::after {
   background: var(--tint); color: var(--text); font-size: 13px; text-decoration: none; cursor: pointer; white-space: nowrap;
 }
 .ub-link:hover, .ub-btn:hover { background: var(--bg-hover); }
+/* Màu nhấn (js/shell.js setupAccent, js/theme.js ACCENTS) */
+.ub-accent { position: relative; display: inline-flex; }
+.ub-accent-btn { width: 34px; padding: 0; justify-content: center; }
+.ub-dot { width: 16px; height: 16px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), var(--accent-2)); box-shadow: 0 0 0 2px var(--border); }
+.ub-accent-pop {
+  position: absolute; top: calc(100% + var(--sp-2)); right: 0; z-index: 60;
+  display: flex; flex-direction: column; gap: var(--sp-1); min-width: 150px; padding: var(--sp-2);
+  background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--pop-shadow);
+}
+.ub-accent-pop[hidden] { display: none; }
+.ub-sw {
+  display: flex; align-items: center; gap: var(--sp-2); min-height: var(--tap); padding: 0 var(--sp-2);
+  border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text); font: inherit; font-size: var(--fs-md); cursor: pointer; text-align: left;
+}
+.ub-sw::before { content: ''; flex: none; width: 18px; height: 18px; border-radius: 50%; background: linear-gradient(135deg, var(--sw-a), var(--sw-b)); }
+.ub-sw:hover { background: var(--bg-hover); }
+.ub-sw:focus-visible { outline: none; box-shadow: var(--ring); }
+.ub-sw[aria-pressed="true"] { background: var(--accent-soft); font-weight: 600; }
+.ub-sw[aria-pressed="true"]::after { content: '✓'; margin-left: auto; color: var(--accent); }
 
 /* ---------- Nút chung ---------- */
 .btn {

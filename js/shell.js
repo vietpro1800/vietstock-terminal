@@ -32,10 +32,14 @@
     setupDock();
     $('shell-user').innerHTML =
       '<span class="ub-email" title="' + VST.escapeHtml(ctx.profile.email) + '">' + VST.escapeHtml(ctx.profile.email) + '</span>' +
+      '<span class="ub-accent"><button type="button" class="ub-btn ub-accent-btn" aria-haspopup="true" aria-expanded="false" ' +
+      'title="Màu nhấn" aria-label="Chọn màu nhấn"><i class="ub-dot" aria-hidden="true"></i></button>' +
+      '<span class="ub-accent-pop" role="group" aria-label="Màu nhấn" hidden></span></span>' +
       '<button type="button" class="ub-btn ub-signout" data-action="signout" title="Đăng xuất" aria-label="Đăng xuất">' +
       '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l-4-4 4-4M6 12h10"/></svg>' +
       '<span>Đăng xuất</span></button>';
     $('shell-user').querySelector('[data-action="signout"]').addEventListener('click', VST.auth.signOut);
+    setupAccent($('shell-user'));
 
     VST.spider = new VST.Spider($('shell-fx'), {
       stage: $('shell-frames'),
@@ -60,10 +64,10 @@
     $('shell-theme-btn').addEventListener('click', function () {
       VST.theme.set(VST.theme.next());
       renderThemeButton();
+    });
 
     // Tải sẵn tin tức ngay khi vào web (bộ nhớ đệm chung, xem VST.preloadNews trong data.js) — chờ trang đầu tiên nạp xong.
     setTimeout(function () { VST.preloadNews({ newsDays: 7 }); }, 1500);
-    });
     VST.theme.onChange(renderThemeButton);
     renderThemeButton();
 
@@ -364,6 +368,33 @@
     light: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
     system: '<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M8.5 20h7M12 16.5V20"/>',
   };
+  // Màu nhấn (js/theme.js ACCENTS, lưu máy 'vst.accent'): nút chấm màu cạnh Đăng xuất → hàng ô màu.
+  function setupAccent(host) {
+    const btn = host.querySelector('.ub-accent-btn'), pop = host.querySelector('.ub-accent-pop');
+    if (!btn || !pop || !VST.theme.ACCENTS) return;
+    function render() {
+      const cur = VST.theme.accent();
+      pop.innerHTML = VST.theme.ACCENTS.map((x) =>
+        '<button type="button" class="ub-sw" data-accent="' + x.id + '" aria-pressed="' + (x.id === cur) + '" title="' + x.label + '" ' +
+        'style="--sw-a:' + x.dark[0] + ';--sw-b:' + x.dark[1] + '"><span>' + x.label + '</span></button>').join('');
+    }
+    function close() { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); }
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (!pop.hidden) { close(); return; }
+      render(); pop.hidden = false; btn.setAttribute('aria-expanded', 'true');
+    });
+    pop.addEventListener('click', function (e) {
+      const b = e.target.closest('[data-accent]');
+      if (!b) return;
+      e.stopPropagation();
+      VST.theme.setAccent(b.getAttribute('data-accent'));
+      render();
+    });
+    document.addEventListener('click', function (e) { if (!pop.hidden && !host.querySelector('.ub-accent').contains(e.target)) close(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !pop.hidden) { close(); btn.focus(); } });
+  }
+
   function renderThemeButton() {
     const t = VST.theme, m = t.mode(), b = $('shell-theme-btn');
     b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + THEME_ICONS[m] + '</svg>' +

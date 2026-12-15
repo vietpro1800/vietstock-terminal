@@ -90,5 +90,28 @@ test('khung đổi giao diện → trang con nhận sự kiện storage và đ�
   eq(e.attrs['data-theme'], 'light');
 });
 
+test('màu nhấn: mặc định Lam, không chèn CSS; id lạ cũng là Lam', function () {
+  const e = load(null);
+  eq(e.theme.accent(), 'blue');
+  eq(e.theme.accentCss('blue'), '');
+  eq(load(null, false, false, { store: { 'vst.accent': 'xyz' } }).theme.accent(), 'blue');
+});
+
+test('màu nhấn: CSS đè --accent hex 6 ký tự cho cả bản tối và sáng, lưu localStorage', function () {
+  const e = load(null);
+  e.theme.ACCENTS.forEach(function (x) {
+    [x.dark, x.light].forEach(function (c) { c.forEach(function (h) { eq(/^#[0-9a-f]{6}$/.test(h), true, x.id + ' ' + h); }); });
+  });
+  const css = e.theme.accentCss('cyan');
+  eq(css.indexOf(':root:root { --accent: #22b8e6;') === 0, true, 'bản tối');
+  eq(css.indexOf('html[data-theme="light"]:root:root { --accent: #0284c7;') > 0, true, 'bản sáng');
+  eq(/--ring: 0 0 0 3px rgba\(34, 184, 230, 0\.28\)/.test(css), true, 'vòng tiêu điểm theo màu');
+  e.theme.setAccent('cyan');
+  eq(e.store['vst.accent'], 'cyan');
+  eq(e.theme.accent(), 'cyan');
+  e.theme.setAccent('khong-co');
+  eq(e.store['vst.accent'], 'cyan');
+});
+
 console.log('\n' + pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);
