@@ -255,8 +255,12 @@
       el.className = 'shell-frame';
       el.title = page.label;
       el.src = frameUrl(id, search);
-      f = frames[id] = { el: el, search: search, obs: null };
-      el.addEventListener('load', function () { watch(id); });
+      f = frames[id] = { el: el, search: search, obs: null, loading: true };
+      el.addEventListener('load', function () {
+        f.loading = false;
+        if (current === id) progress(false);
+        watch(id);
+      });
       $('shell-frames').appendChild(el);
     } else if (search) {
       // Dashboard đang mở: đổi mã ngay, không tải lại trang.
@@ -265,7 +269,7 @@
       let dash = null;
       try { dash = f.el.contentWindow.VST && f.el.contentWindow.VST.dashboard; } catch (e) { /* bỏ qua */ }
       if (id === 'dashboard' && sym && dash) dash.selectSymbol(sym.trim().toUpperCase(), qs.get('tab'));
-      else if (search !== f.search) f.el.src = frameUrl(id, search);
+      else if (search !== f.search) { f.loading = true; f.el.src = frameUrl(id, search); }
       f.search = search;
     }
     activate(id);
@@ -280,8 +284,28 @@
     return true;
   }
 
+  // Vạch tiến trình mảnh trên cùng vùng trang khi một trang đang tải (iframe mới / đổi địa chỉ).
+  let progressTimer = 0;
+  function progress(on) {
+    const el = $('shell-progress');
+    if (!el) return;
+    clearTimeout(progressTimer);
+    if (on) {
+      if (el.classList.contains('run') && !el.hidden) return;
+      el.hidden = false;
+      el.classList.remove('done');
+      void el.offsetWidth;
+      el.classList.add('run');
+      progressTimer = setTimeout(function () { progress(false); }, 20000); // trang không báo nạp xong thì vẫn tắt vạch
+    } else if (!el.hidden) {
+      el.classList.add('done');
+      progressTimer = setTimeout(function () { el.hidden = true; el.classList.remove('run', 'done'); }, 450);
+    }
+  }
+
   function activate(id) {
     current = id;
+    progress(!!(frames[id] && frames[id].loading));
     Object.keys(frames).forEach(function (k) { frames[k].el.classList.toggle('active', k === id); });
     $('shell-nav').querySelectorAll('a[data-id]').forEach(function (a) {
       if (a.dataset.id === id) {

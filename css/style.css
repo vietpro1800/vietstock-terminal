@@ -2234,6 +2234,17 @@ body.shell {
 .shell-tab:hover { color: var(--text); background: var(--tint); }
 .shell-tab[aria-current="page"] { color: var(--text); background: var(--accent-soft); font-weight: 600; }
 .shell-frames { position: relative; flex: 1; min-height: 0; }
+/* Vạch tiến trình khi trang trong khung đang tải (#shell-progress, js/shell.js). */
+.shell-progress { position: absolute; top: 0; left: 0; right: 0; height: 2px; z-index: 4; pointer-events: none; overflow: hidden; }
+.shell-progress[hidden] { display: none; }
+.shell-progress::before {
+  content: ''; position: absolute; inset: 0; transform: scaleX(0); transform-origin: left;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2)); box-shadow: 0 0 8px var(--accent);
+}
+.shell-progress.run::before { animation: shell-prog 9s cubic-bezier(0.08, 0.7, 0.2, 1) forwards; }
+.shell-progress.done::before { animation: none; transform: scaleX(1); opacity: 0; transition: opacity 0.3s 0.12s; }
+@keyframes shell-prog { from { transform: scaleX(0); } to { transform: scaleX(0.92); } }
+@media (prefers-reduced-motion: reduce) { .shell-progress.run::before { animation: none; transform: scaleX(0.6); } }
 /* Thanh "Đã có phiên bản mới" dưới thanh trên cùng. */
 .shell-update {
   flex: none; display: flex; align-items: center; gap: 8px; padding: 4px var(--gutter);
