@@ -1158,6 +1158,7 @@ window.VST = window.VST || {};
       this._bindKeys();
       this._renderAutoBtn();
       this._buildLookDom();
+      this._buildTouch();
       VIEWS.add(this);
     }
 
@@ -1247,6 +1248,101 @@ window.VST = window.VST || {};
         }, true);
       }
       this._applyLookDom();
+    }
+
+    // Cảm ứng kiểu TradingView trên điện thoại. Thư viện đã có sẵn: chạm giữ = con trỏ dọc/ngang kèm nhãn giá, hai ngón = thu/phóng,
+    // kéo trục thời gian / trục giá bằng ngón, chạm đúp trục giá = thang giá tự động. Thêm ở đây: chạm đúp trục thời gian = về khung mặc định,
+    // kính lúp `.cs-loupe` (phóng 2 lần quanh ngón tay) khi đang vẽ hoặc kéo hình vẽ bằng ngón.
+    _buildTouch() {
+      const root = this.els.main;
+      const xa = this.chart.getDom('x_axis_pane', 'main');
+      if (xa) {
+        xa.addEventListener('dblclick', () => { if (!this._dead) this.resetView(); });
+        let down = null, last = null;
+        xa.addEventListener('pointerdown', (e) => {
+          if (e.pointerType !== 'mouse' && e.isPrimary) down = { t: e.timeStamp, x: e.clientX, y: e.clientY };
+        }, true);
+        xa.addEventListener('pointerup', (e) => {
+          if (e.pointerType === 'mouse' || !down || !e.isPrimary) return;
+          const tap = e.timeStamp - down.t < 300 && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 10;
+          down = null;
+          if (!tap) { last = null; return; }
+          if (last && e.timeStamp - last.t < 350 && Math.abs(e.clientX - last.x) < 30) {
+            last = null;
+            if (!this._dead) this.resetView();
+          } else last = { t: e.timeStamp, x: e.clientX };
+        }, true);
+      }
+      const lp = document.createElement('canvas');
+      lp.className = 'cs-loupe';
+      lp.hidden = true;
+      lp.setAttribute('aria-hidden', 'true');
+      root.appendChild(lp);
+      this._loupe = lp;
+      const R = 56, Z = 2;
+      let id = null, raf = 0, pt = null;
+      const hide = () => { id = null; pt = null; lp.hidden = true; if (raf) cancelAnimationFrame(raf); raf = 0; };
+      const paint = () => {
+        raf = 0;
+        if (!pt || this._dead) return;
+        const box = root.getBoundingClientRect();
+        const x = pt.x - box.left, y = pt.y - box.top;
+        const dpr = window.devicePixelRatio || 1, size = R * 2;
+        if (lp.width !== Math.round(size * dpr)) {
+          lp.width = lp.height = Math.round(size * dpr);
+          lp.style.width = lp.style.height = size + 'px';
+        }
+        const ctx = lp.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, size, size);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(R, R, R - 1, 0, Math.PI * 2);
+        ctx.clip();
+        let bg = getComputedStyle(root).backgroundColor;
+        if (!bg || bg === 'transparent' || /rgba\(.*,\s*0\)$/.test(bg)) bg = getComputedStyle(document.body).backgroundColor || '#000';
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, size, size);
+        ctx.translate(R, R);
+        ctx.scale(Z, Z);
+        ctx.translate(-x, -y);
+        root.querySelectorAll('canvas').forEach((c) => {
+          if (c === lp || !c.width || c.classList.contains('ca-draw')) return;
+          const r = c.getBoundingClientRect();
+          if (!r.width || !r.height) return;
+          try { ctx.drawImage(c, r.left - box.left, r.top - box.top, r.width, r.height); } catch (err) { /* canvas lỗi thì bỏ */ }
+        });
+        ctx.restore();
+        ctx.strokeStyle = C.text || '#d1d4dc';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(R - 7, R); ctx.lineTo(R + 7, R);
+        ctx.moveTo(R, R - 7); ctx.lineTo(R, R + 7);
+        ctx.stroke();
+        // Đặt trên ngón tay (không đủ chỗ thì dưới), trong khung biểu đồ; tọa độ theo khối chứa của kính lúp.
+        let top = y - size - 28;
+        if (top < 0) top = y + 28;
+        top = Math.max(0, Math.min(box.height - size, top));
+        const left = Math.max(0, Math.min(box.width - size, x - R));
+        const op = lp.offsetParent, ob = op ? op.getBoundingClientRect() : box;
+        const ox = op ? op.clientLeft : 0, oy = op ? op.clientTop : 0;
+        lp.style.left = (box.left - ob.left - ox + left) + 'px';
+        lp.style.top = (box.top - ob.top - oy + top) + 'px';
+        lp.hidden = false;
+      };
+      root.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' || !e.isPrimary) { hide(); return; }
+        id = e.pointerId;
+        pt = { x: e.clientX, y: e.clientY };
+      }, true);
+      root.addEventListener('pointermove', (e) => {
+        if (e.pointerId !== id) return;
+        pt = { x: e.clientX, y: e.clientY };
+        // Chỉ khi đang vẽ dở hoặc đang kéo một hình vẽ đã chọn.
+        if (!this._drawing && !this._selected) { lp.hidden = true; return; }
+        if (!raf) raf = requestAnimationFrame(paint);
+      }, true);
+      ['pointerup', 'pointercancel'].forEach((t) => root.addEventListener(t, (e) => { if (e.pointerId === id) hide(); }, true));
     }
 
     _dblSettings() {
