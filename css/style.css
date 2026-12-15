@@ -2404,6 +2404,31 @@ body.hmpage { background: var(--hm-bg); --shadow: none; --sheen: none; }
 .hm-scale i { display: inline-block; width: 14px; height: 10px; border-radius: 1px; }
 .hm-scale i:first-child { margin-left: 4px; }
 
+/* Hiệu suất ngành dưới bản đồ: bấm ngành (hoặc tên ngành trên bản đồ) để phóng to. */
+.hm-group-name { pointer-events: auto; cursor: zoom-in; }
+.hm-secs { display: grid; gap: 6px; padding-top: 4px; }
+.hm-secs-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.hm-secs-head h3 { font-size: 14px; }
+.hm-secs-head .dim { font-size: 11px; flex: 1 1 auto; }
+.hm-sec-list { display: grid; gap: 2px 16px; grid-template-columns: 1fr; }
+.hm-sec {
+  display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(40px, 1fr) 64px 52px; align-items: center; gap: 8px;
+  min-height: 40px; padding: 0 8px; border: 1px solid transparent; border-radius: var(--radius-sm);
+  background: none; color: var(--text); font: inherit; font-size: 12px; text-align: left; cursor: pointer;
+}
+.hm-sec:hover { background: var(--row-hover); }
+.hm-sec.on { border-color: var(--accent); background: var(--tint); }
+.hm-sec:focus-visible { outline: none; box-shadow: var(--ring); }
+.hm-sec-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.hm-sec-bar { height: 8px; border-radius: 2px; background: var(--tint); overflow: hidden; }
+.hm-sec-bar i { display: block; height: 100%; border-radius: 2px; }
+.hm-sec-bar i.up { background: var(--up); } .hm-sec-bar i.down { background: var(--down); } .hm-sec-bar i.ref { background: var(--ref); }
+.hm-sec-pct { text-align: right; font-variant-numeric: tabular-nums; }
+.hm-sec-pct.na { color: var(--text-dim); font-weight: 400; }
+.hm-sec-cnt { text-align: right; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--text-dim); }
+@media (min-width: 900px) { .hm-sec-list { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 1400px) { .hm-sec-list { grid-template-columns: 1fr 1fr 1fr; } }
+
 .hm-tip {
   position: absolute; z-index: 5; max-width: min(280px, calc(100% - 8px));
   padding: 8px 10px; display: grid; gap: 2px;

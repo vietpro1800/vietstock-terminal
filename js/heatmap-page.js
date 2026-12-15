@@ -37,6 +37,8 @@ VST.auth.guard().then(function (ctx) {
     size: '',
     rtStatus: '',
     dirty: new Set(),  // mã có giá realtime mới, chờ vẽ lại
+    sector: null,      // tên ngành đang phóng to (null = mọi ngành); không lưu
+    secAt: 0,          // lần vẽ bảng hiệu suất ngành gần nhất (giới hạn khi giá realtime về liên tục)
   };
 
   VST.auth.mountUserBar($('user-bar'), ctx.profile, 'heatmap');
@@ -54,6 +56,7 @@ VST.auth.guard().then(function (ctx) {
     $('hm-scope').value = state.scope;
     $('hm-scope').addEventListener('change', function () {
       state.scope = this.value;
+      state.sector = null;
       savePrefs();
       load();
     });
@@ -87,6 +90,8 @@ VST.auth.guard().then(function (ctx) {
 
     const map = $('hm-map');
     map.addEventListener('click', function (e) {
+      const head = e.target.closest('.hm-group-name');
+      if (head) { hideTip(); setSector(state.sector ? null : head.title); return; }
       const tile = e.target.closest('.hm-tile');
       if (!tile) { hideTip(); return; }
       if (canHover) VST.nav.open(chartUrl(tile.dataset.sym));
@@ -102,6 +107,11 @@ VST.auth.guard().then(function (ctx) {
     document.addEventListener('click', function (e) {
       if (!e.target.closest('#hm-map, #hm-tip')) hideTip();
     });
+    $('hm-sectors').addEventListener('click', function (e) {
+      const b = e.target.closest('[data-sec]');
+      if (b) setSector(b.dataset.sec === state.sector ? null : b.dataset.sec);
+    });
+    $('hm-sector-clear').addEventListener('click', function () { setSector(null); });
 
     if (window.ResizeObserver) {
       let timer = null;
@@ -248,6 +258,7 @@ VST.auth.guard().then(function (ctx) {
     });
     state.dirty.clear();
     renderSummary();
+    if (Date.now() - state.secAt > 3000) renderSectors();
   }
 
   function onFeedStatus(s) {
@@ -302,13 +313,17 @@ VST.auth.guard().then(function (ctx) {
       const v = r && r.value > 0 ? sizeOf(sym) : 0;
       if (v > 0) bySector[uni.info[sym].sector].items.push({ id: sym, value: v });
     });
-    const L = hm.layout(groups, W, H, { header: HEADER_H, gap: 3 });
+    const shown = state.sector && bySector[state.sector] && bySector[state.sector].items.length
+      ? [bySector[state.sector]] : groups;
+    if (shown === groups) state.sector = null;
+    const L = hm.layout(shown, W, H, { header: HEADER_H, gap: 3 });
     const px = (v) => Math.round(v * 10) / 10 + 'px';
     const box = (r) => 'left:' + px(r.x) + ';top:' + px(r.y) + ';width:' + px(r.w) + ';height:' + px(r.h);
 
     let html = L.groups.map(function (g) {
       return '<div class="hm-group" style="' + box(g) + '">' +
-        (g.header ? '<span class="hm-group-name" title="' + esc(g.group.name) + '">' + esc(g.group.name) + '</span>' : '') + '</div>';
+        (g.header ? '<span class="hm-group-name" title="' + esc(g.group.name) + '">' + esc(g.group.name) +
+          (state.sector ? ' · bấm để xem mọi ngành' : '') + '</span>' : '') + '</div>';
     }).join('');
     html += L.tiles.map(function (t) {
       const sym = t.item.id;
@@ -337,6 +352,45 @@ VST.auth.guard().then(function (ctx) {
     Object.keys(state.tiles).forEach((sym) => paintTile(state.tiles[sym], sym));
     renderSummary();
     renderLegend();
+    renderSectors();
+  }
+
+  // ---------- Hiệu suất ngành ----------
+
+  // Phóng to một ngành trên bản đồ (null = mọi ngành).
+  function setSector(name) {
+    state.sector = name || null;
+    hideTip();
+    render();
+  }
+
+  // Bảng xếp hạng ngành của phạm vi đang chọn: % thay đổi trung bình theo diện tích ô (GTGD hoặc vốn hóa), số mã tăng / giảm.
+  function renderSectors() {
+    state.secAt = Date.now();
+    const per = period();
+    const items = [];
+    scopeSymbols(state.scope).forEach(function (sym) {
+      const r = state.rows[sym];
+      if (!r || !(r.value > 0)) return;
+      const ch = hm.change(r, per.n, todayKey());
+      items.push({ sector: uni.info[sym].sector, pct: ch ? ch.pct : null, size: sizeOf(sym) });
+    });
+    const list = hm.sectorStats(items);
+    const max = list.reduce((m, g) => (g.pct == null ? m : Math.max(m, Math.abs(g.pct))), 0) || 1;
+    $('hm-sector-clear').hidden = !state.sector;
+    $('hm-sec-sub').textContent = per.label + ' · trung bình theo ' + (state.sizeBy === 'cap' && state.shares ? 'vốn hóa' : 'GTGD');
+    $('hm-sectors').innerHTML = list.length ? list.map(function (g) {
+      const cls = g.pct == null ? 'na' : g.pct >= 0.005 ? 'up' : g.pct <= -0.005 ? 'down' : 'ref';
+      const w = g.pct == null ? 0 : Math.max(2, Math.abs(g.pct) / max * 100);
+      const on = g.sector === state.sector;
+      return '<button type="button" class="hm-sec' + (on ? ' on' : '') + '" data-sec="' + esc(g.sector) + '" aria-pressed="' + on + '"' +
+        ' title="' + esc(g.sector) + ': ' + g.up + ' tăng, ' + g.down + ' giảm, ' + g.flat + ' đứng · bấm để ' + (on ? 'xem mọi ngành' : 'phóng to ngành này') + '">' +
+        '<span class="hm-sec-name">' + esc(g.sector) + '</span>' +
+        '<span class="hm-sec-bar"><i class="' + cls + '" style="width:' + w.toFixed(1) + '%"></i></span>' +
+        '<b class="hm-sec-pct ' + cls + '">' + (g.pct == null ? '–' : fmtPct(g.pct)) + '</b>' +
+        '<span class="hm-sec-cnt"><span class="up">' + g.up + '</span>/<span class="down">' + g.down + '</span></span>' +
+        '</button>';
+    }).join('') : '<p class="dim">Chưa có dữ liệu.</p>';
   }
 
   // Màu: trần/sàn (chỉ kỳ 1 phiên), tăng/giảm theo mức, đứng giá.

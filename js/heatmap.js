@@ -131,7 +131,36 @@
     return v / m / 1e6;
   }
 
+  // Hiệu suất theo ngành: items = [{ sector, pct, size }] (pct null = chưa có giá, chỉ đếm vào n).
+  // pct ngành = trung bình % thay đổi có trọng số theo diện tích ô (size), nên cùng cách đo với bản đồ.
+  // Trả về mảng { sector, n, up, down, flat, pct, size } xếp từ tăng mạnh nhất; ngành không có mã nào có giá xếp cuối (pct null).
+  function sectorStats(items) {
+    const by = new Map();
+    (items || []).forEach(function (it) {
+      if (!it || !it.sector) return;
+      let g = by.get(it.sector);
+      if (!g) { g = { sector: it.sector, n: 0, up: 0, down: 0, flat: 0, pct: null, size: 0, w: 0, sum: 0 }; by.set(it.sector, g); }
+      g.n++;
+      const size = it.size > 0 ? it.size : 0;
+      g.size += size;
+      if (it.pct == null || !isFinite(it.pct)) return;
+      if (it.pct >= 0.005) g.up++; else if (it.pct <= -0.005) g.down++; else g.flat++;
+      if (size > 0) { g.w += size; g.sum += it.pct * size; }
+    });
+    const out = [];
+    by.forEach(function (g) {
+      if (g.w > 0) g.pct = g.sum / g.w;
+      out.push({ sector: g.sector, n: g.n, up: g.up, down: g.down, flat: g.flat, pct: g.pct, size: g.size });
+    });
+    out.sort(function (a, b) {
+      if (a.pct == null || b.pct == null) return a.pct == null ? (b.pct == null ? b.size - a.size : 1) : -1;
+      return b.pct - a.pct;
+    });
+    return out;
+  }
+
   VST.heatmap = {
+    sectorStats: sectorStats,
     dayKey: dayKey,
     squarify: squarify,
     layout: layout,
