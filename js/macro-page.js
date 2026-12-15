@@ -599,63 +599,188 @@ VST.auth.guard().then(function (ctx) {
   });
 
   // ---------- Hộp biểu đồ lịch sử ----------
+  // Mỗi biểu đồ đã mở trong phiên được nhớ (tiêu đề → hàm tải) để so sánh tối đa MAX_CMP chỉ tiêu khác trên cùng biểu đồ
+  // (mỗi chuỗi một thang riêng, thang chuỗi so sánh đầu tiên ở trục phải); "Tải CSV" xuất mọi chuỗi đang vẽ.
   let chartToken = 0;
+  const MAX_CMP = 2;
+  const seen = new Map(); // tiêu đề → load
+  const loaded = new Map(); // tiêu đề → Promise dữ liệu (giữ trong phiên)
+  const dlg = { title: '', data: null, extras: [] };
+
+  function loadOnce(title, load) { // giữ 30 phút (trang mở lâu trong khung thì tải lại)
+    const c = loaded.get(title);
+    if (c && Date.now() - c.at < 30 * 60000) return c.p;
+    const p = load();
+    loaded.set(title, { p: p, at: Date.now() });
+    p.catch(function () { loaded.delete(title); });
+    return p;
+  }
+  function slug(t) {
+    return String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')
+      .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'chi-tieu';
+  }
+  function freqOf(d) { return d && (d.freq === 'A' || d.freq === 'Q' || d.freq === 'M') ? d.freq : 'D'; }
+  function actual(d) { // bỏ phần dự báo khi tóm tắt
+    return d.forecastFrom ? d.series.filter(function (p) { return p[0] < d.forecastFrom; }) : d.series;
+  }
 
   function buildDialog() {
     $('mc-dlg-close').addEventListener('click', function () { $('mc-dialog').close(); });
     $('mc-dialog').addEventListener('click', function (e) { if (e.target === $('mc-dialog')) $('mc-dialog').close(); });
+    $('mc-dlg-cmp').addEventListener('change', function () {
+      const t = this.value;
+      this.value = '';
+      if (!t || !seen.has(t) || dlg.extras.length >= MAX_CMP) return;
+      const my = chartToken;
+      $('mc-dlg-note').textContent = 'Đang tải ' + t + '…';
+      loadOnce(t, seen.get(t)).then(function (d) {
+        if (my !== chartToken) return;
+        if (!d.series || !d.series.length) throw new Error('“' + t + '” không có số liệu.');
+        if (!dlg.extras.some(function (x) { return x.title === t; })) dlg.extras.push({ title: t, data: d });
+        renderDialog();
+      }).catch(function (e) {
+        if (my !== chartToken) return;
+        $('mc-dlg-note').textContent = e.message || 'Không tải được số liệu để so sánh.';
+      });
+    });
+    $('mc-dlg-legend').addEventListener('click', function (e) {
+      const b = e.target.closest('[data-rm]');
+      if (!b) return;
+      dlg.extras = dlg.extras.filter(function (x) { return x.title !== b.dataset.rm; });
+      renderDialog();
+    });
+    $('mc-dlg-csv').addEventListener('click', function () {
+      if (!dlg.data || !dlg.data.series || !dlg.data.series.length) return;
+      const list = [{ title: dlg.title, data: dlg.data }].concat(dlg.extras).map(function (x) {
+        return { title: x.title, series: x.data.series, freq: freqOf(x.data), unit: x.data.unit };
+      });
+      const blob = new Blob([mc.seriesCsv(list)], { type: 'text/csv;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'vi-mo-' + slug(dlg.title) + '.csv';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+    });
   }
 
   // load() → Promise<{ series, freq, dp, unit, bars, forecastFrom, note }>.
   function openChart(title, load) {
     const my = ++chartToken;
+    seen.delete(title); seen.set(title, load);
+    while (seen.size > 30) seen.delete(seen.keys().next().value);
+    dlg.title = title; dlg.data = null; dlg.extras = [];
     $('mc-dlg-title').textContent = title;
     $('mc-dlg-chart').innerHTML = '<p class="dim">Đang tải…</p>';
     $('mc-dlg-note').textContent = '';
+    $('mc-dlg-sum').textContent = '';
+    $('mc-dlg-legend').innerHTML = '';
+    $('mc-dlg-tools').hidden = true;
     if (!$('mc-dialog').open) $('mc-dialog').showModal();
-    load().then(function (d) {
+    const p = load(); // biểu đồ chính luôn tải mới (cùng tiêu đề có thể là hàm tải khác), lưu lại cho so sánh
+    loaded.set(title, { p: p, at: Date.now() });
+    p.catch(function () { if (loaded.get(title) && loaded.get(title).p === p) loaded.delete(title); });
+    p.then(function (d) {
       if (my !== chartToken) return;
-      $('mc-dlg-note').textContent = d.note || '';
-      if (!d.series || !d.series.length) { $('mc-dlg-chart').innerHTML = '<p class="dim">Không có số liệu.</p>'; return; }
-      drawChart($('mc-dlg-chart'), d);
+      dlg.data = d;
+      renderDialog();
     }).catch(function (e) {
       if (my !== chartToken) return;
       $('mc-dlg-chart').innerHTML = '<p class="dim">' + esc(e.message || 'Không tải được số liệu.') + '</p>';
     });
   }
 
+  function renderDialog() {
+    const d = dlg.data;
+    $('mc-dlg-note').textContent = d.note || '';
+    if (!d.series || !d.series.length) {
+      $('mc-dlg-chart').innerHTML = '<p class="dim">Không có số liệu.</p>';
+      $('mc-dlg-tools').hidden = true;
+      return;
+    }
+    $('mc-dlg-tools').hidden = false;
+    // Tóm tắt kỳ mới nhất so với kỳ trước.
+    const sm = mc.seriesSummary(actual(d));
+    const dp = d.dp == null ? 1 : d.dp, unit = d.unit || '', fq = freqOf(d);
+    const sign = function (v) { return v > 0 ? '+' : ''; };
+    $('mc-dlg-sum').innerHTML = !sm ? '' :
+      '<span>Kỳ mới nhất <b>' + esc(mc.periodLabel(sm.lastT, fq)) + '</b>: ' + fmt(sm.last, dp) + esc(unit) + '</span>' +
+      (sm.prev != null ? '<span>Kỳ trước ' + esc(mc.periodLabel(sm.prevT, fq)) + ': ' + fmt(sm.prev, dp) + esc(unit) +
+        ' (<b class="' + (sm.chg > 0 ? 'up' : sm.chg < 0 ? 'down' : '') + '">' + sign(sm.chg) + fmt(sm.chg, dp) +
+        (sm.pct != null && Math.abs(sm.last) > 0 && !/%/.test(unit) ? ', ' + sign(sm.pct) + fmt(sm.pct * 100, 1) + '%' : '') + '</b>)</span>' : '') +
+      '<span>Cao nhất ' + fmt(sm.hi, dp) + ' (' + esc(mc.periodLabel(sm.hiT, fq)) + '), thấp nhất ' + fmt(sm.lo, dp) + ' (' + esc(mc.periodLabel(sm.loT, fq)) + ')</span>';
+    // Danh sách so sánh: biểu đồ khác đã mở trong phiên.
+    const used = [dlg.title].concat(dlg.extras.map(function (x) { return x.title; }));
+    const opts = Array.from(seen.keys()).reverse().filter(function (t) { return used.indexOf(t) < 0; });
+    const sel = $('mc-dlg-cmp');
+    sel.disabled = !opts.length || dlg.extras.length >= MAX_CMP;
+    sel.innerHTML = '<option value="">' + (dlg.extras.length >= MAX_CMP ? 'Tối đa ' + MAX_CMP + ' chỉ tiêu so sánh' :
+      opts.length ? 'So sánh với…' : 'Mở thêm biểu đồ khác để so sánh') + '</option>' +
+      opts.map(function (t) { return '<option value="' + esc(t) + '">' + esc(t) + '</option>'; }).join('');
+    $('mc-dlg-legend').innerHTML = !dlg.extras.length ? '' :
+      '<span class="mc-lg"><i class="k0"></i>' + esc(dlg.title) + '</span>' +
+      dlg.extras.map(function (x, k) {
+        return '<span class="mc-lg"><i class="k' + (k + 1) + '"></i>' + esc(x.title) +
+          ' <button type="button" class="mc-lg-x" data-rm="' + esc(x.title) + '" aria-label="Bỏ so sánh ' + esc(x.title) + '">×</button></span>';
+      }).join('');
+    drawChart($('mc-dlg-chart'), d, dlg.extras);
+  }
+
   // Biểu đồ SVG: đường (hoặc cột cho số năm / tăng giảm), trục 0 nếu có số âm, rê chuột hiện giá trị.
-  function drawChart(box, d) {
+  // extras (so sánh): đường thêm, mỗi chuỗi một thang; khi có so sánh, chuỗi chính vẽ đường và trục thời gian chung.
+  function drawChart(box, d, extras) {
+    extras = extras || [];
+    const cmp = extras.length > 0;
     const s = d.series;
-    const W = 640, H = 300, L = 52, R = 12, T = 12, B = 28;
-    let lo = Math.min.apply(null, s.map(function (p) { return p[1]; }));
-    let hi = Math.max.apply(null, s.map(function (p) { return p[1]; }));
-    if (d.bars) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
-    if (hi === lo) { hi += 1; lo -= 1; }
-    const padY = (hi - lo) * 0.08;
-    hi += padY; if (!(d.bars && lo === 0)) lo -= padY;
-    const t0 = s[0][0], t1 = s[s.length - 1][0];
+    const bars = d.bars && !cmp;
+    const W = 640, H = 300, L = 52, R = cmp ? 52 : 12, T = 12, B = 28;
+    const scale = function (ser, withZero) {
+      let lo = Math.min.apply(null, ser.map(function (p) { return p[1]; }));
+      let hi = Math.max.apply(null, ser.map(function (p) { return p[1]; }));
+      if (withZero) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
+      if (hi === lo) { hi += 1; lo -= 1; }
+      const pad = (hi - lo) * 0.08;
+      hi += pad; if (!(withZero && lo === 0)) lo -= pad;
+      return { lo: lo, hi: hi, y: function (v) { return T + (hi - v) / (hi - lo) * (H - T - B); } };
+    };
+    const main = scale(s, bars);
+    const lo = main.lo, hi = main.hi, y = main.y;
+    const all = [s].concat(extras.map(function (x) { return x.data.series; }));
+    const t0 = Math.min.apply(null, all.map(function (q) { return q[0][0]; }));
+    const t1 = Math.max.apply(null, all.map(function (q) { return q[q.length - 1][0]; }));
     const n = s.length;
-    const x = d.bars
+    const xt = function (t) { return t1 === t0 ? (L + W - R) / 2 : L + (t - t0) / (t1 - t0) * (W - L - R); };
+    const x = bars
       ? function (i) { return L + (i + 0.5) * (W - L - R) / n; }
-      : function (i) { return t1 === t0 ? (L + W - R) / 2 : L + (s[i][0] - t0) / (t1 - t0) * (W - L - R); };
-    const y = function (v) { return T + (hi - v) / (hi - lo) * (H - T - B); };
+      : function (i) { return xt(s[i][0]); };
     const dp = d.dp == null ? 1 : d.dp;
     const unit = d.unit || '';
     let g = '';
-    // Lưới ngang 5 mức.
+    const ex = extras.map(function (it) { return scale(it.data.series, false); });
+    // Lưới ngang 5 mức (trục trái = chuỗi chính, trục phải = chuỗi so sánh đầu tiên).
     for (let k = 0; k <= 4; k++) {
       const v = lo + (hi - lo) * k / 4;
       g += '<line class="mc-grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v).toFixed(1) + '" y2="' + y(v).toFixed(1) + '"/>' +
         '<text class="mc-axis" x="' + (L - 6) + '" y="' + (y(v) + 4).toFixed(1) + '" text-anchor="end">' + fmt(v, Math.min(dp, 2)) + '</text>';
+      if (cmp) {
+        const e0 = ex[0], v2 = e0.lo + (e0.hi - e0.lo) * k / 4, dp2 = extras[0].data.dp == null ? 1 : extras[0].data.dp;
+        g += '<text class="mc-axis k1" x="' + (W - R + 6) + '" y="' + (e0.y(v2) + 4).toFixed(1) + '" text-anchor="start">' + fmt(v2, Math.min(dp2, 2)) + '</text>';
+      }
     }
     if (lo < 0 && hi > 0) g += '<line class="mc-zero" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(0).toFixed(1) + '" y2="' + y(0).toFixed(1) + '"/>';
     // Nhãn trục thời gian: tối đa 6 mốc.
-    const step = Math.max(1, Math.ceil(n / 6));
-    for (let i = 0; i < n; i += step) {
-      g += '<text class="mc-axis" x="' + x(i).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle">' + mc.periodLabel(s[i][0], d.freq === 'D' ? 'M' : d.freq) + '</text>';
+    const tf = d.freq === 'D' ? 'M' : d.freq;
+    if (cmp) {
+      for (let k = 0; k <= 5; k++) {
+        const t = t0 + (t1 - t0) * k / 5;
+        g += '<text class="mc-axis" x="' + xt(t).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle">' + mc.periodLabel(t, tf === 'A' ? 'A' : 'M') + '</text>';
+      }
+    } else {
+      const step = Math.max(1, Math.ceil(n / 6));
+      for (let i = 0; i < n; i += step) {
+        g += '<text class="mc-axis" x="' + x(i).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle">' + mc.periodLabel(s[i][0], tf) + '</text>';
+      }
     }
-    if (d.bars) {
+    if (bars) {
       const bw = Math.max(2, (W - L - R) / n * 0.7);
       s.forEach(function (p, i) {
         const y0 = y(0), y1 = y(p[1]);
@@ -666,12 +791,22 @@ VST.auth.guard().then(function (ctx) {
     } else {
       g += '<path class="mc-line" d="' + s.map(function (p, i) { return (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(p[1]).toFixed(1); }).join('') + '"/>';
     }
+    extras.forEach(function (it, k) {
+      g += '<path class="mc-line k' + (k + 1) + '" d="' + it.data.series.map(function (p, i) {
+        return (i ? 'L' : 'M') + xt(p[0]).toFixed(1) + ' ' + ex[k].y(p[1]).toFixed(1);
+      }).join('') + '"/>';
+    });
     g += '<line id="mc-hl" class="mc-hl" y1="' + T + '" y2="' + (H - B) + '" x1="-10" x2="-10"/><circle id="mc-hp" class="mc-hp" r="3.5" cx="-10" cy="-10"/>';
     box.innerHTML = '<div class="mc-tip" id="mc-tip"></div><svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="Biểu đồ lịch sử">' + g + '</svg>';
     const tip = box.querySelector('#mc-tip');
     const show = function (i) {
       const p = s[i];
-      tip.textContent = mc.periodLabel(p[0], d.freq === 'D' ? 'D' : d.freq) + ': ' + fmt(p[1], dp) + unit + (d.forecastFrom && p[0] >= d.forecastFrom ? ' (dự báo)' : '');
+      let txt = mc.periodLabel(p[0], d.freq === 'D' ? 'D' : d.freq) + ': ' + fmt(p[1], dp) + unit + (d.forecastFrom && p[0] >= d.forecastFrom ? ' (dự báo)' : '');
+      extras.forEach(function (it) {
+        const q = mc.valueAt(it.data.series, p[0]);
+        txt += ' · ' + it.title + ': ' + (q ? fmt(q[1], it.data.dp == null ? 1 : it.data.dp) + (it.data.unit || '') : '—');
+      });
+      tip.textContent = txt;
       box.querySelector('#mc-hl').setAttribute('x1', x(i)); box.querySelector('#mc-hl').setAttribute('x2', x(i));
       box.querySelector('#mc-hp').setAttribute('cx', x(i)); box.querySelector('#mc-hp').setAttribute('cy', y(p[1]));
     };
