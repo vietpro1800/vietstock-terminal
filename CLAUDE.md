@@ -164,7 +164,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     **Công cụ vẽ** (77 công cụ, `GROUPS` 7 nhóm: Đường, Kênh và chĩa ba, Fibonacci và Gann, Mẫu hình (XABCD, Cypher, ABCD, vai đầu vai, tam giác, ba nhịp đẩy,
     sóng Elliott, chu kỳ), Hình vẽ, Chữ và ghi chú, Đo và dự báo (khoảng giá / thời gian, hồ sơ KL vùng chọn `vstFrvp`, VWAP neo); overlay riêng ở `js/chart-drawings.js`;
     tùy chọn công cụ `sec` = tiêu đề mục con `.tool-menu-sec` trong menu, `def`/`ask` = chữ mặc định / câu hỏi khi nhập lần đầu (biểu tượng cảm xúc), `optional` = để trống chữ vẫn giữ hình): nút nhóm + menu `.tool-menu`,
-    nam châm, vẽ liên tục, khóa / ẩn tất cả, hoàn tác / làm lại (60 bước), xóa; chọn hình → thanh `.dw-bar` (màu, độ dày, nét đứt, sửa chữ, khóa,
+    nam châm, vẽ liên tục, khóa / ẩn tất cả, **Danh sách hình vẽ** (nút `data-act="tree"`, như Object tree của TradingView: `openDrawingList()` = hộp `.cs-tree` liệt kê mọi hình vẽ của mã đang xem (tên công cụ, chữ, ngày điểm đầu; hàm thuần `drawingRows`), ẩn từng hình (chỉ lúc xem, không lưu) / khóa / xóa từng hình, khóa / ẩn / xóa tất cả; khóa và xóa lưu và hoàn tác được), hoàn tác / làm lại (60 bước), xóa; chọn hình → thanh `.dw-bar` (màu, độ dày, nét đứt, sửa chữ, khóa,
     nhân bản, xóa). Phím: Esc, Delete, Ctrl+Z, Ctrl+Shift+Z / Ctrl+Y, Alt+T/H/J/V/C/F. Hình vẽ lưu `localStorage` `vst.drawings.v1` theo mã
     (đọc lại qua `cleanDrawing`: tên đã biết, ≤500 điểm, màu hex, chữ ≤300 ký tự), trạng thái thanh công cụ ở `vst.drawtools.v1`.
     **Phát lại nến** (Bar Replay như TradingView): nút `#replay-btn` "Phát lại" trên thanh công cụ → `startReplay()` ẩn nến sau mốc `replayStart` (2/3 vùng đang nhìn),

@@ -1895,6 +1895,21 @@ body.fa .notice { margin: 6px var(--gutter) 0; }
 .cs-dialog[open] { display: flex; flex-direction: column; }
 .cs-dialog::backdrop { background: var(--overlay); }
 .cs-settings { width: min(420px, calc(100vw - 16px)); }
+/* Danh sách hình vẽ (Object tree) */
+.cs-tree { width: min(440px, calc(100vw - 16px)); max-height: min(80vh, 640px); }
+.cs-tree-list { list-style: none; margin: 0; padding: 4px 6px; overflow-y: auto; }
+.cs-tree-row { display: flex; align-items: center; gap: 2px; padding: 4px 4px 4px 8px; border-radius: 4px; }
+.cs-tree-row:hover { background: var(--fa-row-a); }
+.cs-tree-row.sel { box-shadow: inset 3px 0 0 var(--fa-tab); }
+.cs-tree-row.off .cs-tree-name { opacity: .5; }
+.cs-tree-name { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; font-size: 13px; }
+.cs-tree-name b { font-weight: 600; color: var(--fa-text); }
+.cs-tree-name em { font-style: normal; font-size: 11px; padding: 0 5px; border-radius: 8px; background: var(--fa-row-a); color: var(--fa-dim); }
+.cs-tree-name small { flex-basis: 100%; font-size: 12px; color: var(--fa-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-tree-row button { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 4px; background: none; color: var(--fa-dim); cursor: pointer; }
+.cs-tree-row button:hover { background: var(--fa-row-a); color: var(--fa-text); }
+.cs-tree-row button.on { color: var(--fa-tab); }
+.cs-tree-row .cs-tree-del:hover { color: var(--fa-candle-down); }
 .cs-dialog svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .cs-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 8px 8px 14px; border-bottom: 1px solid var(--fa-line); }
 .cs-head h3 { display: flex; flex-direction: column; min-width: 0; font-size: 15px; font-weight: 600; }
