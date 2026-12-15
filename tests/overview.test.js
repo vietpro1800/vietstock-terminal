@@ -311,5 +311,26 @@ test('rowWindow: cuộn ảo chỉ vẽ dòng nhìn thấy ± overscan, start ch
   eq(ov.rowWindow(0, 0, 260, 26).end, 0);
 });
 
+test('risk: biến động, beta, sụt giảm tối đa', function () {
+  const ok = (c, m) => { if (!c) throw new Error(m || 'sai'); };
+  const day = 86400, t0 = Date.UTC(2025, 0, 1) / 1000;
+  const ix = [], st = [];
+  let a = 1000, b = 20;
+  for (let i = 0; i < 300; i++) {
+    const r = (i % 2 ? 0.01 : -0.008);
+    a *= 1 + r; b *= 1 + 2 * r;
+    ix.push({ time: t0 + i * day, close: a });
+    st.push({ time: t0 + i * day, close: b });
+  }
+  const r = ov.risk(st, ix);
+  ok(Math.abs(r.beta - 2) < 0.01, 'beta ≈ 2: ' + r.beta);
+  ok(r.annVol > 0 && r.weekVol >= 0, 'có biến động');
+  ok(r.maxDrawdown <= 0 && r.maxDrawdown > -0.05, 'sụt giảm nhỏ: ' + r.maxDrawdown);
+  eq(r.sessions, 250);
+  const dd = st.slice(0, 40).map((x, i) => ({ time: x.time, close: i < 20 ? 10 + i : 29 - (i - 20) }));
+  ok(Math.abs(ov.risk(dd).maxDrawdown - (10 / 29 - 1)) < 1e-9, 'sụt giảm từ đỉnh 29 về 10');
+  eq(ov.risk(st.slice(0, 10)), null);
+});
+
 console.log('\n' + pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);

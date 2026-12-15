@@ -4599,3 +4599,4 @@ a.ov-ix:hover { border-color: var(--border-strong); transform: translateY(-1px);
   .ss-row { grid-template-columns: minmax(80px, auto) 1fr auto 64px; }
   .ss-ex { display: block; text-align: right; }
 }
+.ov-risk-note { margin: 6px 0 0; font-size: 12px; }
