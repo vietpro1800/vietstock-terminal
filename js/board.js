@@ -121,6 +121,21 @@ window.VST = window.VST || {};
       return { list: [v].concat(list), error: null };
     },
     remove: function (list, sym) { return list.filter(function (s) { return s !== sym; }); },
+    // Thêm nhiều mã (vd. kết quả Lọc mã) lên đầu theo thứ tự đưa vào, bỏ mã đã có / không hợp lệ, dừng khi đủ MAX.
+    // Trả { list, added: [mã đã thêm], skipped: số mã đã có sẵn, full: số mã không thêm được vì đầy }.
+    addMany: function (list, syms) {
+      const base = Array.isArray(list) ? list.slice() : [];
+      const added = [];
+      let skipped = 0, full = 0;
+      (syms || []).forEach(function (s) {
+        const v = String(s || '').trim().toUpperCase();
+        if (!WL_RE.test(v) || added.indexOf(v) >= 0) return;
+        if (base.indexOf(v) >= 0) { skipped++; return; }
+        if (base.length + added.length >= WL_MAX) { full++; return; }
+        added.push(v);
+      });
+      return { list: added.concat(base), added: added, skipped: skipped, full: full };
+    },
   };
 
   VST.PriceBoard = PriceBoard;

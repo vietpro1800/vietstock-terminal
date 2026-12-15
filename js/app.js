@@ -767,7 +767,15 @@ VST.auth.guard().then(function (ctx) {
     });
     document.addEventListener('click', function (e) { if (!panel.hidden && !panel.contains(e.target) && e.target !== btn) close(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !panel.hidden) close(); });
-    window.addEventListener('storage', function (e) { if (e.key === ALERT_KEY) renderAlertBtn(); });
+    window.addEventListener('storage', function (e) {
+      if (e.key === ALERT_KEY) renderAlertBtn();
+      // Trang khác (vd. Lọc mã) thêm mã vào danh mục theo dõi → vẽ lại bảng, không ghi đè.
+      if (e.key === WL.KEY) {
+        wl.list = WL.clean(loadJson(WL.KEY), cfg.boardSymbols);
+        refreshBoard();
+        watchBoardRealtime();
+      }
+    });
     renderAlertBtn();
   }
 
