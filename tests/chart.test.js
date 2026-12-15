@@ -113,5 +113,19 @@ test('compareSeries: khớp theo thời gian, thiếu phiên lấy giá trước
   near(r2.value[3], 13); near(r2.value[1], 13 / 1.1);
 });
 
+test('drawingRows: tên công cụ, chữ rút gọn, khóa / ẩn, AI Art', function () {
+  const name = Object.keys(T.TOOLS)[0];
+  const rows = T.drawingRows([
+    { id: 'a', name: name, points: [{ timestamp: 1000, value: 1 }], lock: true },
+    { id: 'b', name: 'vstAutoLine', points: [], extendData: { obj: 'Kháng cự   xu hướng', src: 'trend' }, visible: false },
+    { id: 'c', name: 'không-có', points: [], extendData: 'x'.repeat(60) },
+  ]);
+  eq(rows.length, 3);
+  eq(rows[0].label, T.TOOLS[name].label); eq(rows[0].lock, true); eq(rows[0].visible, true); eq(rows[0].time, 1000);
+  eq(rows[1].label, 'Hình AI Art'); eq(rows[1].auto, true); eq(rows[1].text, 'Kháng cự xu hướng'); eq(rows[1].visible, false); eq(rows[1].time, null);
+  eq(rows[2].label, 'không-có'); eq(rows[2].text.length, 40);
+  eq(T.drawingRows(null).length, 0);
+});
+
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);
