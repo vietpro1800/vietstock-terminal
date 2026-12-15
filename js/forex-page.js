@@ -3,6 +3,21 @@
 // lịch kinh tế tuần, công cụ khối lượng lệnh / quy đổi, tin tức.
 // Hàm thuần ở js/forex.js (VST.forex) và js/macro.js (VST.macro); dữ liệu qua VST.FxSource, VST.MacroSource, VST.NewsSource (data.js).
 VST.auth.guard().then(function (ctx) {
+
+  // Nút "?" giải thích từng khối (js/help-tips.js).
+  if (VST.helpTips) VST.helpTips.mount({
+    'fxp-strip-title': 'DXY là chỉ số sức mạnh đồng USD so với rổ 6 đồng tiền (EUR, JPY, GBP, CAD, SEK, CHF), tính theo công thức ICE từ tỷ giá hiện tại. Cạnh đó là các cặp chính, vàng XAU/USD (theo giá PAXG) và USD/VND giá bán của Vietcombank.',
+    'fxp-table-title': 'Tỷ giá = số đơn vị đồng thứ hai đổi được 1 đơn vị đồng thứ nhất (EUR/USD 1,08 nghĩa là 1 EUR đổi 1,08 USD). Cột % so với tỷ giá tham chiếu ECB của phiên 1 ngày, 1 tuần, 1 tháng, 1 năm trước. Bấm một dòng để xem chi tiết cặp, bấm ☆ để thêm vào nhóm Theo dõi.',
+    'fxp-str-title': 'Mỗi đồng tiền chính được chấm bằng trung bình % thay đổi so với 7 đồng chính còn lại. Số dương là đồng tiền đang mạnh lên, số âm là đang yếu đi.',
+    'fxp-ses-title': 'Giờ mở cửa của 4 phiên Sydney, Tokyo, London, New York, đổi sang giờ Việt Nam (đã tính giờ mùa hè). Lúc hai phiên chồng nhau, nhất là London và New York, tỷ giá thường biến động mạnh nhất.',
+    'fxp-heat-title': 'Mỗi ô là % thay đổi của cặp tiền tạo bởi đồng tiền ở hàng và đồng tiền ở cột. Xanh là tăng, đỏ là giảm; nhìn theo hàng để thấy đồng tiền nào mạnh hay yếu trên diện rộng.',
+    'fxp-corr-title': 'Hệ số tương quan của lợi suất hằng ngày trong 60 phiên, từ −1 đến 1. Gần 1 là hai cặp hay đi cùng chiều, gần −1 là hay đi ngược chiều, gần 0 là ít liên quan.',
+    'fxp-gold-title': 'Giá vàng thế giới quy đổi ra đồng/lượng (1 lượng = 37,5 g) theo tỷ giá Vietcombank, đặt cạnh giá vàng trong nước của PNJ. Chênh lệch = giá trong nước trừ giá thế giới quy đổi.',
+    'fxp-rates-title': 'Lãi suất điều hành của các ngân hàng trung ương (số liệu BIS) và các buổi họp Fed, ECB sắp tới. Chênh lãi suất giữa hai đồng tiền ảnh hưởng tới lãi hay lỗ khi giữ vị thế qua đêm (carry trade).',
+    'fxp-cal-title': 'Sự kiện kinh tế trong tuần của 8 đồng tiền chính, từ 2 sao, theo giờ Việt Nam. Sự kiện 3 sao dễ làm tỷ giá biến động mạnh; so số Thực tế với Dự báo để biết kết quả tốt hay xấu hơn kỳ vọng.',
+    'fxp-calc-title': 'Khối lượng lệnh: tính số lô theo vốn, % rủi ro chấp nhận và khoảng cắt lỗ tính bằng pip (1 lô chuẩn = 100.000 đơn vị tiền tệ, vàng = 100 ounce). Quy đổi tiền tệ theo tỷ giá hiện tại. Cảnh báo giá chỉ chạy khi trang đang mở.',
+    'fxp-news-title': 'Tin có nhắc tới ngoại hối, tỷ giá và vàng, lấy từ các báo tài chính tổng hợp.',
+  });
   const F = VST.forex;
   const mc = VST.macro;
   const esc = VST.escapeHtml || function (s) {
