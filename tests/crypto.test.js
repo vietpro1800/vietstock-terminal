@@ -252,5 +252,15 @@ test('định dạng số kiểu Việt Nam', function () {
   eq(cr.sign(1), 'up'); eq(cr.sign(-1), 'down'); eq(cr.sign(0), 'ref'); eq(cr.sign(null), '');
 });
 
+test('stats: FDV, % cung lưu hành, KL/vốn hóa, vị trí biên 24 giờ, % tới đỉnh', function () {
+  const st = cr.stats({ price: 50, high24: 60, low24: 40, ath: 100, supply: 15e6, maxSupply: 21e6, vol: 2e8, cap: 7.5e8 });
+  eq(st.fdv, 1.05e9); eq(st.range, 0.5); eq(st.toAth, 100);
+  ok(Math.abs(st.supplyPct - 15 / 21) < 1e-12); ok(Math.abs(st.volCap - 0.2 / 0.75) < 1e-12);
+  const n = cr.stats({ price: 120, high24: 120, low24: 120, ath: 110, maxSupply: null });
+  eq(n.fdv, null); eq(n.supplyPct, null); eq(n.range, null); eq(n.toAth, 0);
+  eq(cr.stats({ price: 70, high24: 60, low24: 40 }).range, 1);
+  eq(cr.stats(null), null);
+});
+
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);

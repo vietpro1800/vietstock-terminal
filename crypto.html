@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20270421"></script>
-  <script src="js/clock.js?v=20270421"></script>
+  <script src="js/theme.js?v=20270422"></script>
+  <script src="js/clock.js?v=20270422"></script>
   <title>Coin · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270421">
+  <link rel="stylesheet" href="css/style.css?v=20270422">
 </head>
 <body class="crpage">
   <header class="topbar">
@@ -162,14 +162,44 @@
     <p class="cr-foot dim">Nguồn dữ liệu: CoinGecko (vốn hóa, xếp hạng, xu hướng), Binance (giá realtime, phái sinh), alternative.me (chỉ số Sợ hãi &amp; Tham lam), Vietcombank (tỷ giá), tin tức tổng hợp. Không phải khuyến nghị đầu tư.</p>
   </main>
 
+  <dialog id="cr-detail" class="cs-dialog cr-dlg" aria-labelledby="cr-dt-title">
+    <div class="cr-dt-head">
+      <div><h3 id="cr-dt-title">Coin</h3><span id="cr-dt-rank" class="cr-note dim"></span></div>
+      <button id="cr-dt-close" type="button" class="btn btn-sm" aria-label="Đóng">×</button>
+    </div>
+    <div id="cr-dt-price" class="cr-dt-price"></div>
+    <div class="cr-dt-acts">
+      <button id="cr-dt-chart" type="button" class="btn btn-sm btn-primary">Mở Đồ thị kỹ thuật</button>
+      <button id="cr-dt-star" type="button" class="btn btn-sm" aria-pressed="false">☆ Theo dõi</button>
+    </div>
+    <div id="cr-dt-spark" class="cr-dt-spark"></div>
+    <dl id="cr-dt-stats" class="cr-dt-stats"></dl>
+    <section id="cr-dt-alerts" class="cr-dt-sec" aria-labelledby="cr-al-title">
+      <h4 id="cr-al-title" class="cr-h">Cảnh báo giá</h4>
+      <form id="cr-al-form" class="cr-al-form">
+        <select id="cr-al-op" aria-label="Điều kiện"></select>
+        <input id="cr-al-val" type="text" inputmode="decimal" autocomplete="off" aria-label="Mức giá (USD) hoặc %">
+        <button type="submit" class="btn btn-sm">Thêm</button>
+      </form>
+      <p id="cr-al-msg" class="cr-note dim" aria-live="polite"></p>
+      <ul id="cr-al-list" class="cr-al-list"></ul>
+      <p class="cr-note dim">Theo giá realtime Binance, chỉ kiểm khi trang Coin đang mở; % tính so với giá 24 giờ trước. Mỗi cảnh báo báo 1 lần.</p>
+    </section>
+    <section class="cr-dt-sec" aria-labelledby="cr-dt-news-title">
+      <h4 id="cr-dt-news-title" class="cr-h">Tin liên quan</h4>
+      <ul id="cr-dt-news" class="cr-news-list"></ul>
+    </section>
+  </dialog>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20270421"></script>
-  <script src="js/auth.js?v=20270421"></script>
-  <script src="js/data.js?v=20270421"></script>
-  <script src="js/news.js?v=20270421"></script>
-  <script src="js/macro.js?v=20270421"></script>
-  <script src="js/heatmap.js?v=20270421"></script>
-  <script src="js/crypto.js?v=20270421"></script>
-  <script src="js/crypto-page.js?v=20270421"></script>
+  <script src="js/config.js?v=20270422"></script>
+  <script src="js/auth.js?v=20270422"></script>
+  <script src="js/data.js?v=20270422"></script>
+  <script src="js/news.js?v=20270422"></script>
+  <script src="js/macro.js?v=20270422"></script>
+  <script src="js/heatmap.js?v=20270422"></script>
+  <script src="js/price-alerts.js?v=20270422"></script>
+  <script src="js/crypto.js?v=20270422"></script>
+  <script src="js/crypto-page.js?v=20270422"></script>
 </body>
 </html>

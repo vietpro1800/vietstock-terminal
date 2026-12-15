@@ -234,6 +234,7 @@ VST.auth.guard().then(function (ctx) {
     return run('news', async function () {
       try {
         const items = await newsSrc.getDays(0, 7, force);
+        state.newsAll = items;
         renderNews(items.filter((it) => newsMatch(it.title)).slice(0, 20));
       } catch (e) {
         $('cr-news').innerHTML = '<li class="dim">' + esc(e.message) + '</li>';
@@ -280,6 +281,8 @@ VST.auth.guard().then(function (ctx) {
     if (!state.rows.length) return;
     const changed = cr.applyTicker(state.rows, list);
     if (!changed.length) return;
+    checkAlerts(changed);
+    if (detail.id && changed.some(function (c) { return c.id === detail.id; })) renderDetailLive();
     changed.forEach(function (c) {
       const cell = state.cells[c.id];
       const row = state.byId[c.id];
@@ -356,13 +359,13 @@ VST.auth.guard().then(function (ctx) {
       const tr = e.target.closest('tr[data-id]');
       if (!tr || e.target.closest('a')) return;
       const row = state.byId[tr.dataset.id];
-      if (row && !openChart(row.symbol)) tr.classList.add('cr-nochart');
+      if (row) openDetail(row.id);
     });
     $('cr-rows').addEventListener('keydown', function (e) {
       if (e.key !== 'Enter' || e.target.closest('button')) return;
       const tr = e.target.closest('tr[data-id]');
       const row = tr && state.byId[tr.dataset.id];
-      if (row) openChart(row.symbol);
+      if (row) openDetail(row.id);
     });
 
     [$('cr-movers'), $('cr-trend')].forEach(function (box) {
@@ -764,5 +767,173 @@ VST.auth.guard().then(function (ctx) {
       return '<li>' + (link ? '<a href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">' + title + '</a>' : '<span>' + title + '</span>') +
         '<span class="cr-news-m dim">' + esc(it.source || '') + (t ? ' · ' + ago(t) : '') + '</span></li>';
     }).join('');
+  }
+
+  // ---------- Hộp chi tiết một coin + cảnh báo giá ----------
+  // Bấm dòng bảng → hộp chi tiết (giá realtime, thống kê, đường 7 ngày, tin liên quan, mở Đồ thị kỹ thuật, theo dõi).
+  // Cảnh báo giá dùng hàm thuần VST.priceAlerts, lưu riêng localStorage ALERT_KEY (không trộn với cảnh báo cổ phiếu);
+  // chỉ kiểm khi trang Coin đang mở, theo giá realtime Binance (tăng / giảm % so với giá 24 giờ trước).
+  const ALERT_KEY = 'vst.crypto.alerts.v1';
+  const pa = VST.priceAlerts;
+  const detail = { id: null };
+  state.alerts = loadAlerts();
+  state.alertPrev = {};
+  buildDetail();
+
+  function loadAlerts() {
+    if (!pa) return [];
+    try { return pa.normalize(JSON.parse(localStorage.getItem(ALERT_KEY) || '[]')); } catch (e) { return []; }
+  }
+  function saveAlerts() {
+    try { localStorage.setItem(ALERT_KEY, JSON.stringify(state.alerts)); } catch (e) { /* bỏ qua */ }
+  }
+  function alertText(a) {
+    const o = pa.op(a.op);
+    return o.label.replace(' (%)', '') + ' ' + (o.unit === 'pct' ? cr.fmtNum(a.value, 2) + '%' : cr.fmtUsd(a.value));
+  }
+
+  function checkAlerts(changed) {
+    if (!pa || !state.alerts.length) return;
+    let fired = false;
+    changed.forEach(function (c) {
+      const row = state.byId[c.id];
+      if (!row) return;
+      const prev = state.alertPrev[row.symbol];
+      state.alertPrev[row.symbol] = row.price;
+      state.alerts.forEach(function (a) {
+        if (a.symbol !== row.symbol || !pa.check(a, prev, { price: row.price, pct: row.chg24h })) return;
+        a.firedAt = Date.now(); a.firedPrice = row.price;
+        fired = true;
+        const msg = 'Cảnh báo giá ' + row.symbol + ': ' + alertText(a) + ' (giá ' + cr.fmtUsd(row.price) + ').';
+        $('notice-text').textContent = msg;
+        $('notice').hidden = false;
+        try {
+          if (window.Notification && Notification.permission === 'granted') new Notification('ThảoChi Stock', { body: msg });
+        } catch (e) { /* bỏ qua */ }
+      });
+    });
+    if (fired) { saveAlerts(); if (detail.id) renderAlerts(); }
+  }
+
+  function buildDetail() {
+    const dlg = $('cr-detail');
+    if (!dlg) return;
+    $('cr-dt-close').addEventListener('click', function () { dlg.close(); });
+    dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
+    dlg.addEventListener('close', function () { detail.id = null; });
+    $('cr-dt-chart').addEventListener('click', function () {
+      const row = state.byId[detail.id];
+      if (row && openChart(row.symbol)) dlg.close();
+    });
+    $('cr-dt-star').addEventListener('click', function () {
+      const id = detail.id;
+      if (!id) return;
+      if (state.watch.has(id)) state.watch.delete(id); else state.watch.add(id);
+      savePrefs();
+      renderTable();
+      renderDetailHead();
+    });
+    if (!pa) { $('cr-dt-alerts').hidden = true; return; }
+    $('cr-al-op').innerHTML = pa.OPS.map(function (o) { return '<option value="' + o.id + '">' + esc(o.label) + '</option>'; }).join('');
+    $('cr-al-op').addEventListener('change', function () { fillAlertValue(); });
+    $('cr-al-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const row = state.byId[detail.id];
+      if (!row) return;
+      const v = cr.parseNum($('cr-al-val').value);
+      const a = pa.clean({ symbol: row.symbol, op: $('cr-al-op').value, value: v, created: Date.now() });
+      if (!a) { $('cr-al-msg').textContent = 'Nhập mức giá hoặc % lớn hơn 0.'; return; }
+      if (state.alerts.length >= pa.MAX) { $('cr-al-msg').textContent = 'Đã đủ ' + pa.MAX + ' cảnh báo, hãy xóa bớt.'; return; }
+      a.id = row.symbol + '-' + a.op + '-' + a.value + '-' + a.created;
+      state.alerts.unshift(a);
+      state.alertPrev[row.symbol] = row.price;
+      saveAlerts();
+      $('cr-al-msg').textContent = 'Đã thêm. Cảnh báo chỉ chạy khi trang Coin đang mở.';
+      renderAlerts();
+      try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (err) { /* bỏ qua */ }
+    });
+    $('cr-al-list').addEventListener('click', function (e) {
+      const b = e.target.closest('button[data-al]');
+      if (!b) return;
+      const id = b.dataset.al;
+      if (b.dataset.act === 'del') state.alerts = state.alerts.filter(function (a) { return a.id !== id; });
+      else state.alerts.forEach(function (a) { if (a.id === id) { a.firedAt = 0; a.firedPrice = 0; } });
+      saveAlerts();
+      renderAlerts();
+    });
+  }
+
+  function fillAlertValue() {
+    const row = state.byId[detail.id];
+    const o = pa && pa.op($('cr-al-op').value);
+    if (!row || !o) return;
+    $('cr-al-val').value = o.unit === 'pct' ? '5' : String(+row.price.toPrecision(6)).replace('.', ','); // dấu phẩy thập phân: parseNum hiểu "1.234" là 1234
+  }
+
+  function openDetail(id) {
+    const row = state.byId[id];
+    const dlg = $('cr-detail');
+    if (!row || !dlg) { if (row) openChart(row.symbol); return; }
+    detail.id = id;
+    renderDetailHead();
+    renderDetailLive();
+    // Đường 7 ngày (CoinGecko).
+    const path = cr.sparkPath(row.spark, 600, 120, 200);
+    const up = row.spark.length > 1 && row.spark[row.spark.length - 1] >= row.spark[0];
+    $('cr-dt-spark').innerHTML = path ? '<svg viewBox="0 0 600 120" preserveAspectRatio="none" role="img" aria-label="Giá 7 ngày">' +
+      '<path class="cr-dt-line ' + (up ? 'up' : 'down') + '" d="' + path + '"/></svg><span class="cr-note dim">7 ngày gần nhất</span>' : '';
+    // Tin có nhắc tới coin (theo mã và tên).
+    const m = VST.news.matcher(null, [row.symbol, row.name]);
+    const items = (state.newsAll || []).filter(function (it) { return m(it.title || ''); }).slice(0, 6);
+    $('cr-dt-news').innerHTML = items.length ? items.map(function (it) {
+      const link = /^https?:\/\//.test(it.link || '') ? it.link : '';
+      const title = esc(it.title || '');
+      return '<li>' + (link ? '<a href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">' + title + '</a>' : title) +
+        '<span class="cr-news-m dim">' + esc(it.source || '') + (it.time ? ' · ' + ago(it.time * 1000) : '') + '</span></li>';
+    }).join('') : '<li class="dim">Chưa có tin nhắc tới ' + esc(row.name) + ' trong 7 ngày gần nhất.</li>';
+    $('cr-dt-chart').disabled = !chartOf(row.symbol);
+    $('cr-al-msg').textContent = '';
+    if (pa) { fillAlertValue(); renderAlerts(); }
+    if (!$('cr-detail').open) $('cr-detail').showModal();
+  }
+
+  function renderDetailHead() {
+    const row = state.byId[detail.id];
+    if (!row) return;
+    $('cr-dt-title').textContent = row.name + ' (' + row.symbol + ')';
+    $('cr-dt-rank').textContent = row.rank ? 'Hạng #' + row.rank + ' theo vốn hóa' : '';
+    const on = state.watch.has(row.id);
+    $('cr-dt-star').textContent = on ? '★ Đang theo dõi' : '☆ Theo dõi';
+    $('cr-dt-star').setAttribute('aria-pressed', on);
+  }
+
+  function renderDetailLive() {
+    const row = state.byId[detail.id];
+    if (!row) return;
+    const st = cr.stats(row);
+    $('cr-dt-price').innerHTML = '<b>' + cr.fmtUsd(row.price) + '</b>' + (row.live ? ' <span class="cr-note dim">realtime</span>' : '') +
+      '<span class="cr-dt-chg">1 giờ ' + pctHtml(row.chg1h) + ' · 24 giờ ' + pctHtml(row.chg24h) + ' · 7 ngày ' + pctHtml(row.chg7d) + '</span>';
+    const cell = function (k, v) { return '<div><dt>' + k + '</dt><dd>' + v + '</dd></div>'; };
+    $('cr-dt-stats').innerHTML =
+      cell('Biên 24 giờ', st.range != null ? cr.fmtUsd(row.low24) + ' – ' + cr.fmtUsd(row.high24) +
+        '<span class="cr-dt-range"><i style="left:' + (st.range * 100).toFixed(1) + '%"></i></span>' : '—') +
+      cell('Vốn hóa', cr.fmtBig(row.cap, 'USD')) +
+      cell('KL 24 giờ', cr.fmtBig(row.vol, 'USD') + (st.volCap != null ? ' <span class="dim">(' + cr.fmtNum(st.volCap * 100, 1) + '% vốn hóa)</span>' : '')) +
+      cell('Định giá pha loãng', st.fdv != null ? cr.fmtBig(st.fdv, 'USD') : '—') +
+      cell('Cung lưu hành', cr.fmtQty(row.supply) + (st.supplyPct != null ? ' <span class="dim">(' + cr.fmtNum(st.supplyPct * 100, 1) + '% tối đa)</span>' : '')) +
+      cell('Cung tối đa', row.maxSupply ? cr.fmtQty(row.maxSupply) : 'Không giới hạn') +
+      cell('Đỉnh lịch sử', cr.fmtUsd(row.ath) + (st.toAth ? ' <span class="dim">(cần +' + cr.fmtNum(st.toAth, 1) + '%)</span>' : ''));
+  }
+
+  function renderAlerts() {
+    const row = state.byId[detail.id];
+    if (!row || !pa) return;
+    const list = state.alerts.filter(function (a) { return a.symbol === row.symbol; });
+    $('cr-al-list').innerHTML = list.length ? list.map(function (a) {
+      return '<li class="' + (a.firedAt ? 'fired' : '') + '"><span>' + esc(alertText(a)) +
+        (a.firedAt ? ' <span class="dim">đã báo lúc ' + new Date(a.firedAt).toLocaleString('vi-VN') + '</span>' : '') + '</span>' +
+        (a.firedAt ? '<button type="button" class="btn btn-sm" data-al="' + esc(a.id) + '" data-act="on">Bật lại</button>' : '') +
+        '<button type="button" class="btn btn-sm" data-al="' + esc(a.id) + '" data-act="del" aria-label="Xóa cảnh báo">×</button></li>';
+    }).join('') : '<li class="dim">Chưa có cảnh báo cho ' + esc(row.symbol) + '.</li>';
   }
 });
