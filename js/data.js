@@ -1175,7 +1175,7 @@ window.VST = window.VST || {};
     }
   }
 
-  // { data: [{ code, floor, type, date, basicPrice, ceilingPrice, floorPrice, open, high, low, close, adClose, nmVolume, nmValue }] }
+  // { data: [{ code, floor, type, date, basicPrice, ceilingPrice, floorPrice, open, high, low, close, adClose, nmVolume, nmValue, ptVolume, ptValue }] }
   // → { mã → dòng } (hàm thuần). Chỉ lấy cổ phiếu (type STOCK, không có type cũng nhận). Giá trả theo nghìn đồng; nếu
   // trung vị giá đóng cửa > 1.000 thì nguồn đang trả theo đồng → tự chia 1.000.
   function parseVndPrices(json, floor) {
@@ -1192,6 +1192,9 @@ window.VST = window.VST || {};
         ref: n(o.basicPrice), ceil: n(o.ceilingPrice), floor: n(o.floorPrice),
         open: n(o.open), high: n(o.high), low: n(o.low), close: n(o.close), adClose: n(o.adClose),
         vol: +o.nmVolume || 0, value: valueDong(+o.nmValue, +o.nmVolume, n(o.close)),
+        // Giao dịch thỏa thuận cả phiên (ptVolume / ptValue); nguồn không có trường này → null (khác 0 = không có lệnh).
+        ptVol: o.ptVolume == null ? null : +o.ptVolume || 0,
+        ptValue: o.ptVolume == null ? null : valueDong(+o.ptValue, +o.ptVolume, n(o.close)),
       };
     });
     return out;

@@ -84,7 +84,43 @@ window.VST = window.VST || {};
     return idx.map((o) => o.r.symbol);
   }
 
-  VST.priceboard = { tickSize: tickSize, priceLimits: priceLimits, priceClass: priceClass, normExchange: normExchange, sortOrder: sortOrder };
+  // Giao dịch thỏa thuận cả phiên (hàm thuần). rows: { mã → dòng MarketSnapshotSource } có ptVol, ptValue (đồng), vol, value, ref.
+  // exchange: 'all' | 'hose' | 'hnx' | 'upcom'. Trả { has (nguồn có trường thỏa thuận), items (mã có lệnh, GT giảm dần),
+  // totals: { sàn → { vol, value, count, match (GTGD khớp lệnh), share (thỏa thuận / (khớp + thỏa thuận)) } } (có cả 'all') }.
+  // Giá TB = GT / KL (nghìn đồng), so với tham chiếu %.
+  function putThrough(rows, exchange) {
+    const ex = exchange || 'all';
+    const totals = {};
+    ['all', 'hose', 'hnx', 'upcom'].forEach((k) => { totals[k] = { vol: 0, value: 0, count: 0, match: 0, share: null }; });
+    const items = [];
+    let has = false;
+    Object.keys(rows || {}).forEach(function (s) {
+      const r = rows[s];
+      if (!r) return;
+      const e = normExchange(r.exchange) || 'hose';
+      const add = (t) => { t.match += r.value || 0; };
+      add(totals.all); add(totals[e]);
+      if (r.ptVol == null) return;
+      has = true;
+      if (!(r.ptVol > 0) || !(r.ptValue > 0)) return;
+      [totals.all, totals[e]].forEach((t) => { t.vol += r.ptVol; t.value += r.ptValue; t.count++; });
+      if (ex !== 'all' && e !== ex) return;
+      const avg = r.ptValue / r.ptVol / 1000;
+      items.push({
+        symbol: r.symbol || s, exchange: e, vol: r.ptVol, value: r.ptValue, avg: avg,
+        vsRef: r.ref > 0 ? (avg / r.ref - 1) * 100 : null,
+        ofVol: r.vol > 0 ? r.ptVol / r.vol : null,
+      });
+    });
+    Object.keys(totals).forEach((k) => {
+      const t = totals[k];
+      t.share = t.value + t.match > 0 ? t.value / (t.value + t.match) : null;
+    });
+    items.sort((a, b) => b.value - a.value || (a.symbol < b.symbol ? -1 : 1));
+    return { has: has, items: items, totals: totals };
+  }
+
+  VST.priceboard = { tickSize: tickSize, priceLimits: priceLimits, priceClass: priceClass, normExchange: normExchange, sortOrder: sortOrder, putThrough: putThrough };
 
   class PriceTable {
     // opts: { onOpen(symbol), onPin(symbol), isPinned(symbol) }

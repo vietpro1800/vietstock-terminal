@@ -66,6 +66,28 @@
     eq(pb.sortOrder(rows, null).join(','), 'BBB,AAA,CCC,DDD', 'không sắp');
   });
 
+  test('putThrough: tổng theo sàn, sắp theo GT, giá TB và so tham chiếu', function () {
+    const rows = {
+      AAA: { symbol: 'AAA', exchange: 'hose', ref: 20, vol: 1000000, value: 20e9, ptVol: 500000, ptValue: 11e9 },
+      BBB: { symbol: 'BBB', exchange: 'hnx', ref: 10, vol: 0, value: 0, ptVol: 100000, ptValue: 0.9e9 },
+      CCC: { symbol: 'CCC', exchange: 'hose', ref: 5, vol: 100, value: 1e9, ptVol: 0, ptValue: 0 },
+      DDD: { symbol: 'DDD', exchange: 'upcom', ref: 7, vol: 100, value: 2e9, ptVol: null, ptValue: null },
+    };
+    const r = pb.putThrough(rows, 'all');
+    eq(r.has, true, 'có trường thỏa thuận');
+    eq(r.items.map((x) => x.symbol).join(','), 'AAA,BBB', 'chỉ mã có lệnh, GT giảm dần');
+    eq(r.items[0].avg, 22, 'giá TB nghìn đồng');
+    eq(Math.round(r.items[0].vsRef), 10, 'so tham chiếu +10%');
+    eq(r.items[0].ofVol, 0.5, 'KL thỏa thuận / KL khớp');
+    eq(r.items[1].ofVol, null, 'không có khớp lệnh');
+    eq(r.totals.all.value, 11.9e9, 'tổng GT');
+    eq(r.totals.hose.count, 1, 'số mã HOSE');
+    eq(r.totals.all.match, 23e9, 'tổng khớp lệnh');
+    eq(Math.round(r.totals.hose.share * 1000), Math.round(11 / 32 * 1000), 'tỷ trọng HOSE');
+    eq(pb.putThrough(rows, 'hnx').items.map((x) => x.symbol).join(','), 'BBB', 'lọc sàn');
+    eq(pb.putThrough({ X: { symbol: 'X', exchange: 'hose', value: 1, ptVol: null } }, 'all').has, false, 'nguồn không có trường');
+  });
+
   const failed = results.filter((r) => !r.ok);
   if (isNode) {
     results.forEach((r) => console.log((r.ok ? '✓ ' : '✗ ') + r.name + (r.ok ? '' : ' — ' + r.err)));
