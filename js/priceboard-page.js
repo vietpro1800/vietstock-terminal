@@ -45,10 +45,11 @@ VST.auth.guard().then(function (ctx) {
     sort: prefs.sort || null,
     ptEx: ['all', 'hose', 'hnx', 'upcom'].indexOf(prefs.ptEx) >= 0 ? prefs.ptEx : 'all',
     pt: null, // { date, rows, isToday, at }
+    detail: null, // mã đang mở trong hộp chi tiết
   };
 
   const table = new VST.PriceTable($('pb-table'), {
-    onOpen: (s) => { VST.nav.open('dashboard.html?symbol=' + encodeURIComponent(s)); },
+    onOpen: (s) => openDetail(s),
     onPin: togglePin,
     isPinned: (s) => state.watchlist.indexOf(s) >= 0,
     sort: prefs.sort || null,
@@ -108,6 +109,7 @@ VST.auth.guard().then(function (ctx) {
     $('pb-search-list').innerHTML = allSymbols().map((s) => '<option value="' + s + '">').join('');
 
     $('notice-close').addEventListener('click', hideNotice);
+    bindDetail();
 
     $('pb-pt-ex').addEventListener('click', function (e) {
       const b = e.target.closest('button[data-ptex]');
@@ -166,7 +168,10 @@ VST.auth.guard().then(function (ctx) {
     }
     const symbols = groupSymbols();
     table.setSymbols(symbols, g.exchange || 'hose');
-    feed.watch(symbols, (q) => table.pushQuote(q), setRealtime);
+    feed.watch(symbols, (q) => {
+      table.pushQuote(q);
+      if (state.detail === q.symbol) scheduleDetail();
+    }, setRealtime);
     if (!symbols.length) setRealtime(state.rt);
     if (state.lastRefresh === 0) refreshAll(); else loadDaily();
   }
@@ -236,6 +241,65 @@ VST.auth.guard().then(function (ctx) {
     if (!rows) return false;
     symbols.forEach(function (s) { if (rows[s]) table.setSnap(s, rows[s], isToday); });
     return true;
+  }
+
+  // ---------- Hộp chi tiết mã (bấm một dòng, như SSI iBoard) ----------
+
+  let detailTimer = 0;
+  function scheduleDetail() {
+    if (detailTimer) return;
+    detailTimer = setTimeout(function () { detailTimer = 0; renderDetail(); }, 250);
+  }
+
+  function openDetail(s) {
+    const d = $('pb-detail');
+    if (!table.detail(s) || typeof d.showModal !== 'function') { VST.nav.open('dashboard.html?symbol=' + encodeURIComponent(s)); return; }
+    state.detail = s;
+    renderDetail();
+    if (!d.open) d.showModal();
+  }
+
+  function renderDetail() {
+    const d = $('pb-detail');
+    const s = state.detail;
+    const r = s && table.detail(s);
+    if (!r) { if (d.open) d.close(); return; }
+    const v = r.view;
+    const t = (k) => esc((v[k] && v[k][0]) || '—');
+    const c = (k) => (v[k] && v[k][1]) || '';
+    const info = U && U.info[s];
+    const EXN = { hose: 'HOSE', hnx: 'HNX', upcom: 'UPCoM' };
+    const cell = (label, k, cls) => '<div><span>' + label + '</span><b class="' + (cls != null ? cls : c(k)) + '">' + t(k) + '</b></div>';
+    const pinned = state.watchlist.indexOf(s) >= 0;
+    d.innerHTML =
+      '<div class="pbd-head"><div class="pbd-title"><b class="pbd-sym">' + esc(s) + '</b><span class="pbd-ex">' + (EXN[r.exchange] || '') + '</span>' +
+      (info ? '<small>' + esc(info.industry) + '</small>' : '') + '</div>' +
+      '<button type="button" class="pbd-x" data-act="close" aria-label="Đóng">×</button></div>' +
+      '<div class="pbd-price"><b class="' + c('price') + '">' + t('price') + '</b><span class="' + c('chg') + '">' + t('chg') + ' (' + t('pct') + ')</span></div>' +
+      '<div class="pbd-grid">' + cell('Trần', 'ceil', 'ceil') + cell('TC', 'ref', 'ref') + cell('Sàn', 'floor', 'floor') +
+      cell('Cao', 'high') + cell('Thấp', 'low') + cell('Tổng KL', 'total', '') +
+      cell('KL khớp cuối', 'vol', '') + cell('NN mua (KL)', 'fbuy', '') + cell('NN bán (KL)', 'fsell', '') + '</div>' +
+      '<table class="pbd-book"><thead><tr><th>KL mua</th><th>Giá mua</th><th>Giá bán</th><th>KL bán</th></tr></thead><tbody>' +
+      [1, 2, 3].map((i) => '<tr><td>' + t('bv' + i) + '</td><td class="' + c('b' + i) + '">' + t('b' + i) + '</td>' +
+        '<td class="' + c('a' + i) + '">' + t('a' + i) + '</td><td>' + t('av' + i) + '</td></tr>').join('') + '</tbody></table>' +
+      '<div class="pbd-actions"><button type="button" class="btn btn-sm btn-primary" data-act="chart">Đồ thị kỹ thuật</button>' +
+      '<button type="button" class="btn btn-sm" data-act="overview">Tổng quan mã</button>' +
+      '<button type="button" class="btn btn-sm" data-act="pin">' + (pinned ? 'Bỏ khỏi danh mục' : 'Thêm vào danh mục') + '</button></div>';
+  }
+
+  function bindDetail() {
+    const d = $('pb-detail');
+    d.addEventListener('click', function (e) {
+      if (e.target === d) { d.close(); return; }
+      const b = e.target.closest('[data-act]');
+      if (!b) return;
+      const s = state.detail;
+      if (b.dataset.act === 'close') d.close();
+      else if (b.dataset.act === 'chart') { d.close(); VST.nav.open('dashboard.html?symbol=' + encodeURIComponent(s)); }
+      else if (b.dataset.act === 'overview') { d.close(); VST.nav.open('overview.html?symbol=' + encodeURIComponent(s)); }
+      else if (b.dataset.act === 'pin') { togglePin(s); if (table.detail(s)) renderDetail(); else d.close(); }
+    });
+    d.addEventListener('close', function () { state.detail = null; });
   }
 
   // ---------- Giao dịch thỏa thuận ----------
