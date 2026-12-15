@@ -132,6 +132,13 @@ window.VST = window.VST || {};
       const fp = (v) => VST.fmtPrice(v, this.decimals);
       last.textContent = price != null ? fp(price) : '—';
       last.className = 'ob-last ' + cls;
+      // Nháy màu khi giá khớp đổi (cùng mã): xanh lá = lên, đỏ = xuống.
+      if (price != null && this._flashSym === this.symbol && this._flashPx != null && price !== this._flashPx) {
+        void last.offsetWidth;
+        last.classList.add(price > this._flashPx ? 'px-flash-up' : 'px-flash-down');
+      }
+      this._flashSym = this.symbol;
+      this._flashPx = price;
       const chg = this.q('.ob-chg');
       chg.className = 'ob-chg ' + cls;
       chg.textContent = price != null

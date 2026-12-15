@@ -51,7 +51,11 @@ window.VST = window.VST || {};
       const cls = q.change > 0 ? 'up' : q.change < 0 ? 'down' : 'ref';
       const sign = q.change > 0 ? '+' : '';
       const vals = [VST.fmtPrice(q.price), sign + VST.fmtPrice(q.change), sign + VST.fmtPct(q.pct) + '%'];
+      const prev = Number(tr.dataset.px);
       tds.forEach((td, i) => { if (i < 3) { td.className = 'num ' + cls; td.textContent = vals[i]; } });
+      // Nháy màu ô giá khi giá khớp đổi: xanh lá = lên, đỏ = xuống.
+      if (prev > 0 && q.price !== prev) { void tds[0].offsetWidth; tds[0].classList.add(q.price > prev ? 'px-flash-up' : 'px-flash-down'); }
+      tr.dataset.px = q.price;
     }
 
     setActive(symbol) {
