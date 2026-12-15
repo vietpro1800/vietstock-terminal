@@ -271,7 +271,17 @@ VST.auth.guard().then(function (ctx) {
     const EXN = { hose: 'HOSE', hnx: 'HNX', upcom: 'UPCoM' };
     const cell = (label, k, cls) => '<div><span>' + label + '</span><b class="' + (cls != null ? cls : c(k)) + '">' + t(k) + '</b></div>';
     const pinned = state.watchlist.indexOf(s) >= 0;
-    d.innerHTML =
+    // Khung tĩnh (ô cảnh báo giá giữ chữ đang gõ) dựng lại chỉ khi đổi mã; phần giá cập nhật theo realtime.
+    if (d.dataset.sym !== s || !d.querySelector('.pbd-live')) {
+      d.dataset.sym = s;
+      d.innerHTML = '<div class="pbd-live"></div>' + alertForm() +
+        '<div class="pbd-actions"><button type="button" class="btn btn-sm btn-primary" data-act="chart">Đồ thị kỹ thuật</button>' +
+        '<button type="button" class="btn btn-sm" data-act="overview">Tổng quan mã</button>' +
+        '<button type="button" class="btn btn-sm" data-act="pin"></button></div>';
+      renderDetailAlerts();
+    }
+    d.querySelector('[data-act="pin"]').textContent = pinned ? 'Bỏ khỏi danh mục' : 'Thêm vào danh mục';
+    d.querySelector('.pbd-live').innerHTML =
       '<div class="pbd-head"><div class="pbd-title"><b class="pbd-sym">' + esc(s) + '</b><span class="pbd-ex">' + (EXN[r.exchange] || '') + '</span>' +
       (info ? '<small>' + esc(info.industry) + '</small>' : '') + '</div>' +
       '<button type="button" class="pbd-x" data-act="close" aria-label="Đóng">×</button></div>' +
@@ -281,10 +291,47 @@ VST.auth.guard().then(function (ctx) {
       cell('KL khớp cuối', 'vol', '') + cell('NN mua (KL)', 'fbuy', '') + cell('NN bán (KL)', 'fsell', '') + '</div>' +
       '<table class="pbd-book"><thead><tr><th>KL mua</th><th>Giá mua</th><th>Giá bán</th><th>KL bán</th></tr></thead><tbody>' +
       [1, 2, 3].map((i) => '<tr><td>' + t('bv' + i) + '</td><td class="' + c('b' + i) + '">' + t('b' + i) + '</td>' +
-        '<td class="' + c('a' + i) + '">' + t('a' + i) + '</td><td>' + t('av' + i) + '</td></tr>').join('') + '</tbody></table>' +
-      '<div class="pbd-actions"><button type="button" class="btn btn-sm btn-primary" data-act="chart">Đồ thị kỹ thuật</button>' +
-      '<button type="button" class="btn btn-sm" data-act="overview">Tổng quan mã</button>' +
-      '<button type="button" class="btn btn-sm" data-act="pin">' + (pinned ? 'Bỏ khỏi danh mục' : 'Thêm vào danh mục') + '</button></div>';
+        '<td class="' + c('a' + i) + '">' + t('a' + i) + '</td><td>' + t('av' + i) + '</td></tr>').join('') + '</tbody></table>';
+  }
+
+  // ---------- Cảnh báo giá trong hộp chi tiết mã (chung danh sách với tab Cảnh báo: js/price-alerts.js, vst.pricealerts.v1) ----------
+  const PA = VST.priceAlerts;
+  const ALERT_KEY = 'vst.pricealerts.v1';
+
+  function readAlerts() {
+    try { return PA.normalize(JSON.parse(localStorage.getItem(ALERT_KEY))); } catch (e) { return []; }
+  }
+
+  function alertForm() {
+    if (!PA) return '';
+    return '<form class="pbd-alert" novalidate><div class="pbd-alert-h">Cảnh báo giá</div>' +
+      '<div class="pbd-alert-row"><select aria-label="Điều kiện">' + PA.OPS.map((o) => '<option value="' + o.id + '">' + esc(o.label) + '</option>').join('') + '</select>' +
+      '<input type="text" inputmode="decimal" autocomplete="off" aria-label="Mức giá" placeholder="Giá, nghìn đồng">' +
+      '<button type="submit" class="btn btn-sm">Đặt</button></div>' +
+      '<ul class="pbd-alert-list"></ul><p class="pbd-alert-note">Báo một lần khi giá khớp chạm điều kiện, khi tab Cảnh báo đã được mở trong web.</p></form>';
+  }
+
+  function renderDetailAlerts() {
+    const d = $('pb-detail'), s = state.detail;
+    const ul = d.querySelector('.pbd-alert-list');
+    if (!ul || !s) return;
+    const mine = readAlerts().filter((a) => a.symbol === s);
+    ul.innerHTML = mine.map((a) => '<li><span>' + esc(PA.describe(a).replace(s + ' ', '')) + (a.firedAt ? ' <small>đã báo</small>' : '') + '</span>' +
+      '<button type="button" data-alert-del="' + esc(a.id) + '" aria-label="Xóa cảnh báo" title="Xóa">×</button></li>').join('');
+  }
+
+  function addDetailAlert(form) {
+    const s = state.detail, note = form.querySelector('.pbd-alert-note');
+    const sel = form.querySelector('select'), inp = form.querySelector('input');
+    const a = PA.clean({ id: s + '-' + Date.now(), symbol: s, op: sel.value, value: String(inp.value).trim().replace(',', '.'), created: Date.now() });
+    if (!a) { note.textContent = PA.op(sel.value).unit === 'pct' ? 'Nhập mức % hợp lệ, vd. 5.' : 'Nhập mức giá hợp lệ (số lớn hơn 0).'; return; }
+    const list = readAlerts();
+    if (list.length >= PA.MAX) { note.textContent = 'Tối đa ' + PA.MAX + ' cảnh báo giá.'; return; }
+    list.unshift(a);
+    try { localStorage.setItem(ALERT_KEY, JSON.stringify(list)); } catch (e) { /* bộ nhớ đầy */ }
+    inp.value = '';
+    note.textContent = 'Đã đặt: ' + PA.describe(a) + '. Xem, sửa ở tab Cảnh báo.';
+    renderDetailAlerts();
   }
 
   function bindDetail() {
@@ -299,7 +346,21 @@ VST.auth.guard().then(function (ctx) {
       else if (b.dataset.act === 'overview') { d.close(); VST.nav.open('overview.html?symbol=' + encodeURIComponent(s)); }
       else if (b.dataset.act === 'pin') { togglePin(s); if (table.detail(s)) renderDetail(); else d.close(); }
     });
-    d.addEventListener('close', function () { state.detail = null; });
+    d.addEventListener('click', function (e) {
+      const del = e.target.closest('[data-alert-del]');
+      if (!del) return;
+      const list = readAlerts().filter((a) => a.id !== del.dataset.alertDel);
+      try { localStorage.setItem(ALERT_KEY, JSON.stringify(list)); } catch (err) { /* bỏ qua */ }
+      renderDetailAlerts();
+    });
+    d.addEventListener('submit', function (e) { e.preventDefault(); if (PA && state.detail) addDetailAlert(e.target); });
+    d.addEventListener('change', function (e) {
+      if (!PA || e.target.tagName !== 'SELECT' || !e.target.closest('.pbd-alert')) return;
+      const inp = e.target.closest('.pbd-alert').querySelector('input');
+      inp.placeholder = PA.op(e.target.value).unit === 'pct' ? 'Mức %, vd. 5' : 'Giá, nghìn đồng';
+    });
+    window.addEventListener('storage', function (e) { if (e.key === ALERT_KEY && d.open) renderDetailAlerts(); });
+    d.addEventListener('close', function () { state.detail = null; d.dataset.sym = ''; });
   }
 
   // ---------- Giao dịch thỏa thuận ----------
