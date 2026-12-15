@@ -1509,6 +1509,19 @@ body.pbpage .ub-link:hover, body.pbpage .ub-btn:hover { background: var(--ssi-ho
 .pbd-book td { padding: 5px 6px; text-align: center; border-top: 1px solid var(--ssi-line); }
 .pbd-actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px; }
 .pbd-actions .btn { flex: 1 1 auto; min-height: 40px; }
+.pbd-alert { margin: 12px 12px 0; padding: 10px; border: 1px solid var(--ssi-line); border-radius: 6px; background: var(--ssi-bg); }
+.pbd-alert-h { margin-bottom: 6px; font-size: 12px; font-weight: 600; color: var(--ssi-head-text); }
+.pbd-alert-row { display: flex; gap: 6px; }
+.pbd-alert-row select, .pbd-alert-row input { min-width: 0; min-height: 40px; padding: 0 8px; border: 1px solid var(--ssi-line); border-radius: 4px; background: var(--ssi-bar); color: var(--ssi-text); font: inherit; font-size: 13px; }
+.pbd-alert-row select { flex: 1 1 45%; }
+.pbd-alert-row input { flex: 1 1 35%; }
+.pbd-alert-row .btn { flex: none; min-height: 40px; }
+.pbd-alert-list { list-style: none; margin: 6px 0 0; padding: 0; }
+.pbd-alert-list li { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 13px; border-top: 1px solid var(--ssi-line); }
+.pbd-alert-list small { color: var(--ssi-dim); }
+.pbd-alert-list button { width: 40px; height: 36px; border: 0; background: none; color: var(--ssi-dim); font-size: 18px; cursor: pointer; }
+.pbd-alert-list button:hover { color: var(--ssi-strong); }
+.pbd-alert-note { margin: 6px 0 0; font-size: 12px; color: var(--ssi-dim); }
 /* Giao dịch thỏa thuận (tab "Thỏa thuận" của bảng giá), lớp tiền tố pbt- */
 .pb-table[hidden], .pbt[hidden] { display: none; }
 .pbt { padding: 10px; color: var(--ssi-text); }
