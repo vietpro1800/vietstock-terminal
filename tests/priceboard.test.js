@@ -55,6 +55,17 @@
     eq(pb.normExchange('xyz'), null);
   });
 
+  test('sortOrder: sắp theo số, ô trống xuống cuối, CK theo chữ', function () {
+    const rows = [
+      { symbol: 'BBB', n: { pct: 1.5 } }, { symbol: 'AAA', n: { pct: null } },
+      { symbol: 'CCC', n: { pct: -2 } }, { symbol: 'DDD', n: { pct: 3 } },
+    ];
+    eq(pb.sortOrder(rows, { k: 'pct', dir: -1 }).join(','), 'DDD,BBB,CCC,AAA', 'giảm dần');
+    eq(pb.sortOrder(rows, { k: 'pct', dir: 1 }).join(','), 'CCC,BBB,DDD,AAA', 'tăng dần');
+    eq(pb.sortOrder(rows, { k: 'sym', dir: 1 }).join(','), 'AAA,BBB,CCC,DDD', 'CK A → Z');
+    eq(pb.sortOrder(rows, null).join(','), 'BBB,AAA,CCC,DDD', 'không sắp');
+  });
+
   const failed = results.filter((r) => !r.ok);
   if (isNode) {
     results.forEach((r) => console.log((r.ok ? '✓ ' : '✗ ') + r.name + (r.ok ? '' : ' — ' + r.err)));

@@ -17,8 +17,15 @@ VST.auth.guard().then(function (ctx) {
   const feed = new VST.SsiBoardFeed();
 
   // Nhóm: danh mục của tôi, các rổ chỉ số, rồi các ngành (cùng danh sách với trang RRG / Lọc mã).
+  // Cả sàn HOSE / HNX / UPCoM (như tab sàn của SSI): mã lấy từ VST.universe, giá phiên qua 1 lệnh gọi mỗi sàn.
+  const U = VST.universe;
+  const exGroups = U ? [['hose', 'HOSE'], ['hnx', 'HNX'], ['upcom', 'UPCoM']].map(function (e) {
+    return { id: 'ex-' + e[0], name: e[1], exchange: e[0], bulk: true, symbols: U.all.filter((s) => U.info[s].exchange === e[0]).sort() };
+  }) : [];
+  const snapSrc = VST.MarketSnapshotSource ? new VST.MarketSnapshotSource() : null;
   const groups = [{ id: 'mine', name: 'Danh mục của tôi' }]
     .concat(cfg.groups)
+    .concat(exGroups)
     .concat(VST.config.priceboard.sectors.map((s) => ({ id: 'sec-' + s.id, name: s.name, symbols: s.symbols, sector: true })));
   const groupById = {};
   groups.forEach((g) => { groupById[g.id] = g; });
@@ -32,12 +39,15 @@ VST.auth.guard().then(function (ctx) {
     refreshing: false,
     lastRefresh: 0,
     rt: 'connecting',
+    sort: prefs.sort || null,
   };
 
   const table = new VST.PriceTable($('pb-table'), {
     onOpen: (s) => { VST.nav.open('dashboard.html?symbol=' + encodeURIComponent(s)); },
     onPin: togglePin,
     isPinned: (s) => state.watchlist.indexOf(s) >= 0,
+    sort: prefs.sort || null,
+    onSort: (s) => { state.sort = s; savePrefs(); },
   });
   table.compact = state.compact;
 
@@ -144,6 +154,7 @@ VST.auth.guard().then(function (ctx) {
   }
 
   function allSymbols() {
+    if (U) return U.all.slice().sort();
     const seen = {};
     groups.forEach((g) => (g.symbols || []).forEach((s) => { seen[s] = 1; }));
     return Object.keys(seen).sort();
@@ -156,6 +167,16 @@ VST.auth.guard().then(function (ctx) {
     const token = ++state.loadToken;
     const symbols = groupSymbols();
     if (!symbols.length) return true;
+    const g = groupById[state.group];
+    if (g.bulk) {
+      // Cả sàn: tối đa 1 lần / 5 phút (giá trong phiên cập nhật realtime). Lỗi nguồn cả sàn → tải nến từng mã (chậm).
+      if (g.loadedAt && Date.now() - g.loadedAt < 300000) return true;
+      const r = snapSrc ? await loadSnapshot(token, symbols) : false;
+      if (r === true) { g.loadedAt = Date.now(); return true; }
+      if (token !== state.loadToken) return true;
+      g.loadedAt = Date.now();
+    }
+
     const res = await source.getHistoryBatch(symbols, DAILY_TF);
     if (token !== state.loadToken) return true; // đã đổi nhóm
     const errors = [];
@@ -172,6 +193,29 @@ VST.auth.guard().then(function (ctx) {
       return 'partial';
     }
     return true;
+  }
+
+  // Cả sàn: giá phiên hôm nay (hoặc phiên gần nhất, lùi tối đa 7 ngày) của mọi mã trong 1 lệnh gọi mỗi sàn.
+  async function loadSnapshot(token, symbols) {
+    let rows = null, isToday = false;
+    try {
+      for (let i = 0; i < 8 && !rows; i++) {
+        const d = await snapSrc.getDay(vnDate(i));
+        if (token !== state.loadToken) return true;
+        if (d && d.rows && Object.keys(d.rows).length) { rows = d.rows; isToday = i === 0; }
+      }
+    } catch (e) {
+      return false;
+    }
+    if (!rows) return false;
+    symbols.forEach(function (s) { if (rows[s]) table.setSnap(s, rows[s], isToday); });
+    return true;
+  }
+
+  // Ngày 'YYYY-MM-DD' theo giờ VN, lùi back ngày.
+  function vnDate(back) {
+    const d = new Date(Date.now() + VN_OFFSET * 1000 - back * 86400000);
+    return d.toISOString().slice(0, 10);
   }
 
   async function refreshAll() {
@@ -339,7 +383,7 @@ VST.auth.guard().then(function (ctx) {
 
   function savePrefs() {
     try {
-      localStorage.setItem(STORE_KEY, JSON.stringify({ group: state.group, compact: state.compact, watchlist: state.watchlist }));
+      localStorage.setItem(STORE_KEY, JSON.stringify({ group: state.group, compact: state.compact, watchlist: state.watchlist, sort: state.sort }));
     } catch (e) { /* bỏ qua: chế độ ẩn danh hoặc bị chặn lưu trữ */ }
   }
 });

@@ -221,7 +221,9 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     `js/backtest-chart.js` — biểu đồ trang backtest (Lightweight Charts), nạp sau `chart.js`.
   - `js/board.js` — danh mục theo dõi ở cột phải dashboard (Mã, Giá, +/-, %).
   - `js/priceboard.js` — bảng giá kiểu SSI iBoard (`VST.PriceTable`: Trần/Sàn/TC, 3 bước giá mua/bán, khớp lệnh,
-    tổng KL, cao/thấp; trần/sàn tính bằng hàm thuần `VST.priceboard.priceLimits`). `js/priceboard-page.js` — logic trang
+    tổng KL, cao/thấp, ĐTNN mua/bán (KL, `q.foreign`); trần/sàn tính bằng hàm thuần `VST.priceboard.priceLimits`; bấm tiêu đề cột để sắp xếp
+    (`sortOrder` hàm thuần, sắp lại tối đa 1 lần/2 giây khi giá đổi, lưu `sort` trong `vst.priceboard.v1`)). Tab cả sàn HOSE / HNX / UPCoM
+    (mã từ `VST.universe`, giá phiên qua `MarketSnapshotSource` 1 lệnh/sàn, tối đa 1 lần/5 phút; lỗi thì tải nến từng mã). `js/priceboard-page.js` — logic trang
     `priceboard.html` (thẻ chỉ số trong ngày, nhóm Danh mục của tôi/VN30/HNX30/ngành). Rổ chỉ số và nhóm ngành rút gọn ở `VST.config.priceboard`
     (không dùng `VST.universe` vì bảng giá làm mới realtime, nhóm ngành phải gọn).
     Realtime nhiều mã qua `VST.SsiBoardFeed` trong `data.js`. Kiểm thử: `node tests/priceboard.test.js` (phải đạt hết nếu sửa `priceboard.js`).
