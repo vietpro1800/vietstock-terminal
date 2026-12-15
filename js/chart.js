@@ -55,10 +55,22 @@ window.VST = window.VST || {};
       ma20: color('--ma20'), ma50: color('--ma50'), ma200: color('--ma200'),
       rsiBand: color('--chart-rsi-band'), // nền vùng giữa hai mức của RSI, Stochastic… (bỏ trống = tô nhạt theo màu đường)
       markText: chartColor('--chart-mark-text', '--text'), // chữ trên nhãn giá trị chỉ báo
+      bg: color('--chart-bg') || color('--fa-chart-bg') || color('--bg-panel'), // nền vùng biểu đồ (hộp Cài đặt)
     });
   }
   readColors();
   const HEX = /^#[0-9a-f]{6}$/i;
+  // Cài đặt giao diện biểu đồ (js/chart-settings.js, tùy chọn: trang không nạp file này thì giữ kiểu cũ).
+  const LK = () => VST.chartLook || null;
+  // Trộn sâu b vào bản sao a (đối tượng thường; mảng và giá trị khác thì b đè).
+  function deepMerge(a, b) {
+    const out = Object.assign({}, a);
+    Object.keys(b || {}).forEach((k) => {
+      const x = b[k];
+      out[k] = x && typeof x === 'object' && !Array.isArray(x) && out[k] && typeof out[k] === 'object' && !Array.isArray(out[k]) ? deepMerge(out[k], x) : x;
+    });
+    return out;
+  }
   const alpha = (hex, a) => (HEX.test(hex) ? hex + a : hex); // màu dạng hex 6 ký tự + độ trong suốt
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const icon = (d, cls) => '<svg viewBox="0 0 20 20" aria-hidden="true"' + (cls ? ' class="' + cls + '"' : '') + '><path d="' + d + '"/></svg>';
@@ -214,9 +226,9 @@ window.VST = window.VST || {};
     return v.toLocaleString('vi-VN');
   }
 
-  // t: Unix giây (UTC). Trả về ngày (và giờ nếu khung trong ngày) theo giờ Việt Nam.
-  function fmtTime(t, tf) {
-    const d = new Date((t + VN_OFFSET) * 1000);
+  // t: Unix giây (UTC). Trả về ngày (và giờ nếu khung trong ngày) theo giờ Việt Nam (off: độ lệch giây của múi giờ khác).
+  function fmtTime(t, tf, off) {
+    const d = new Date((t + (off == null ? VN_OFFSET : off)) * 1000);
     const p = (n) => String(n).padStart(2, '0');
     const date = p(d.getUTCDate()) + '/' + p(d.getUTCMonth() + 1) + '/' + d.getUTCFullYear();
     return tf && tf.intraday ? date + ' ' + p(d.getUTCHours()) + ':' + p(d.getUTCMinutes()) : date;
@@ -233,8 +245,8 @@ window.VST = window.VST || {};
   }
 
   // Ngày giờ theo kiểu Việt Nam. Trục thời gian dùng dạng gọn để không chồng chữ trên màn hẹp.
-  function formatDate(params) {
-    const d = new Date(params.timestamp + VN_OFFSET * 1000);
+  function formatDate(params, off) {
+    const d = new Date(params.timestamp + (off == null ? VN_OFFSET : off) * 1000);
     const p = (n) => String(n).padStart(2, '0');
     const day = p(d.getUTCDate()) + '/' + p(d.getUTCMonth() + 1);
     const year = String(d.getUTCFullYear());
@@ -1006,7 +1018,11 @@ window.VST = window.VST || {};
     constructor(els, opts) {
       this.els = els;
       this.opts = opts || {};
-      this.decimals = 2;
+      // Cài đặt giao diện (hộp Cài đặt): opts.look của ô, không có thì "Lưu làm mặc định", không có nữa thì mặc định gốc.
+      const lk = LK();
+      this._look = lk ? lk.clean(this.opts.look || lk.loadDefault() || lk.DEFAULTS) : null;
+      this._assetDecimals = 2;
+      this.decimals = lk ? lk.decimals(this._look, 2) : 2;
       this.symbol = null;
       this.tf = null;
       this.studies = [];
@@ -1038,9 +1054,9 @@ window.VST = window.VST || {};
 
       this.chart = KC.init(els.main, {
         locale: 'vi-VN',
-        timezone: TIMEZONE,
-        styles: chartStyles(this.opts.valueMarks),
-        formatter: { formatDate: formatDate, formatBigNumber: (v) => fmtVolume(+v) },
+        timezone: this._look ? this._look.tz : TIMEZONE,
+        styles: this._styles(),
+        formatter: { formatDate: (p) => formatDate(p, this._tzOff(p.timestamp)), formatBigNumber: (v) => fmtVolume(+v) },
         thousandsSeparator: { sign: '.', format: viNumber },
         decimalFold: { threshold: 99 },
       });
@@ -1051,7 +1067,7 @@ window.VST = window.VST || {};
         subscribeBar: (p) => { this._push = p.callback; },
         unsubscribeBar: () => { this._push = null; },
       });
-      this.chart.setOffsetRightDistance(12);
+      this.chart.setOffsetRightDistance(this._look ? this._look.scales.rightGap : 12);
       this.chart.subscribeAction('onCrosshairChange', (c) => this._updateLegend(c));
       this.chart.subscribeAction('onIndicatorTooltipFeatureClick', (e) => this._onFeature(e));
       this.chart.subscribeAction('onPaneDrag', () => this._onPaneDrag());
@@ -1064,15 +1080,138 @@ window.VST = window.VST || {};
       this._buildLegendBtn();
       this._bindKeys();
       this._renderAutoBtn();
+      this._buildLookDom();
       VIEWS.add(this);
+    }
+
+    // ---------- Cài đặt giao diện (hộp "Cài đặt" kiểu TradingView, js/chart-settings.js) ----------
+
+    _styles() {
+      const base = chartStyles(this.opts.valueMarks);
+      return this._look && LK() ? deepMerge(base, LK().styles(this._look, C, this.opts.valueMarks)) : base;
+    }
+
+    _tzOff(ms) {
+      return this._look && LK() ? LK().offset(this._look.tz, ms) : VN_OFFSET;
+    }
+
+    getLook() { return this._look ? JSON.parse(JSON.stringify(this._look)) : null; }
+    lookColors() { return Object.assign({}, C); }
+
+    // Áp thử (hộp đang mở, Hủy bỏ thì gọi lại với bản cũ).
+    previewLook(look) { this._setLook(look); }
+
+    // Ok trong hộp: áp và báo app lưu theo ô (opts.onLookChange).
+    commitLook(look) {
+      this._setLook(look);
+      if (this.opts.onLookChange) this.opts.onLookChange(this.getLook());
+    }
+
+    openSettings(tab) {
+      if (!LK() || this._dead) return;
+      LK().open(this, { tab: tab });
+    }
+
+    _setLook(look) {
+      const lk = LK();
+      if (!lk || this._dead) return;
+      const prev = this._look;
+      this._look = lk.clean(look);
+      const L = this._look;
+      this.chart.setStyles(this._styles());
+      this._applyLegend();
+      this.chart.setOffsetRightDistance(L.scales.rightGap);
+      if (!prev || prev.tz !== L.tz) { try { this.chart.setTimezone(L.tz); } catch (e) { /* bỏ qua */ } }
+      this._applyDecimals();
+      this._applyLookDom();
+      this._updateLegend(null);
+    }
+
+    // Độ chính xác: theo cài đặt hoặc theo tài sản; đổi thì nạp lại dữ liệu với số chữ số mới.
+    _applyDecimals() {
+      const lk = LK();
+      const d = lk && this._look ? lk.decimals(this._look, this._assetDecimals) : this._assetDecimals;
+      if (d === this.decimals) return;
+      this.decimals = d;
+      this.studies.forEach((x) => this.chart.overrideIndicator({ id: indId(x.uid), precision: this._precision(S.get(x.id)) }));
+      if (this.symbol && this._raw.length) {
+        this._pending = this._view(this._raw);
+        this.chart.setSymbol({ ticker: this.symbol, pricePrecision: this.decimals, volumePrecision: 0 });
+      }
+    }
+
+    // Chữ mờ + nhấn đúp mở hộp Cài đặt (chỉ vùng nến của khung giá, không tính trục và khung chỉ báo dưới).
+    _buildLookDom() {
+      if (!LK()) return;
+      const wm = document.createElement('div');
+      wm.className = 'cst-wm';
+      wm.setAttribute('aria-hidden', 'true');
+      this.els.main.insertBefore(wm, this.els.main.firstChild);
+      this._wm = wm;
+      const dom = this.chart.getDom(CANDLE_PANE, 'main');
+      if (dom) {
+        dom.addEventListener('dblclick', (e) => this._dblSettings(e));
+        // Cảm ứng: thư viện chặn sự kiện chuột mô phỏng nên tự nhận hai lần chạm nhanh liền nhau.
+        let down = null, last = null;
+        dom.addEventListener('pointerdown', (e) => {
+          if (e.pointerType === 'mouse') return;
+          down = e.isPrimary ? { t: e.timeStamp, x: e.clientX, y: e.clientY } : null;
+          if (!e.isPrimary) last = null;
+        }, true);
+        dom.addEventListener('pointerup', (e) => {
+          if (e.pointerType === 'mouse' || !down || !e.isPrimary) return;
+          const tap = e.timeStamp - down.t < 300 && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 10;
+          down = null;
+          if (!tap) { last = null; return; }
+          if (last && e.timeStamp - last.t < 350 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 30) {
+            last = null;
+            this._dblSettings(e);
+          } else last = { t: e.timeStamp, x: e.clientX, y: e.clientY };
+        }, true);
+      }
+      this._applyLookDom();
+    }
+
+    _dblSettings() {
+      // Đang vẽ hoặc đang chọn hình vẽ: nhấn đúp thuộc về hình vẽ.
+      if (this._dead || this._drawing || this._selected || LK().isOpen()) return;
+      setTimeout(() => this.openSettings(), 0);
+    }
+
+    _applyLookDom() {
+      const lk = LK();
+      if (!lk || !this._look) return;
+      const L = this._look;
+      this.els.main.style.background = lk.background(L);
+      const head = this.els.legend && this.els.legend.parentElement;
+      if (head) head.classList.toggle('lk-nosym', !L.status.symbol);
+      this._placeWatermark();
+    }
+
+    _placeWatermark() {
+      const wm = this._wm;
+      if (!wm || !this._look) return;
+      const text = LK().watermarkText(this._look, this.symbol, this.tf && this.tf.label);
+      wm.hidden = !text;
+      if (!text) return;
+      wm.textContent = text;
+      wm.style.color = this._look.watermark.color || C.dim;
+      const b = this.chart.getSize(CANDLE_PANE, 'main');
+      if (b && b.width) {
+        // Khối chứa của chữ mờ là .chart-wrap (vùng nến tính từ góc khung biểu đồ).
+        const m = this.els.main;
+        Object.assign(wm.style, { left: (m.offsetLeft + b.left) + 'px', top: (m.offsetTop + b.top) + 'px', width: b.width + 'px', height: b.height + 'px' });
+        wm.style.fontSize = Math.round(Math.max(28, Math.min(96, b.width / Math.max(4, text.length) * 1.1))) + 'px';
+      }
     }
 
     // Đổi giao diện sáng / tối: đọc lại màu (readColors đã chạy) rồi áp vào biểu đồ.
     _applyTheme() {
       if (this._dead) return;
       if (VST.chartDraw) Object.assign(VST.chartDraw.defaults, { color: C.accent, up: C.up, down: C.down, text: C.text });
-      this.chart.setStyles(chartStyles(this.opts.valueMarks));
+      this.chart.setStyles(this._styles());
       this._applyLegend();
+      this._applyLookDom();
       this._scheduleAuto();
     }
 
@@ -1174,6 +1313,7 @@ window.VST = window.VST || {};
       this.resetView();
       if (symbolChanged) this._restoreDrawings();
       this._updateLegend(null);
+      this._placeWatermark();
       this._scheduleAuto();
     }
 
@@ -1213,8 +1353,11 @@ window.VST = window.VST || {};
 
     // Số chữ số thập phân của giá (cổ phiếu VN, vàng, BTC: 2; tỷ giá: 4). Gọi trước setData.
     setPrecision(decimals) {
-      if (decimals === this.decimals) return;
-      this.decimals = decimals;
+      this._assetDecimals = decimals;
+      const lk = LK();
+      const d = lk && this._look ? lk.decimals(this._look, decimals) : decimals;
+      if (d === this.decimals) return;
+      this.decimals = d;
       this.studies.forEach((x) => this.chart.overrideIndicator({ id: indId(x.uid), precision: this._precision(S.get(x.id)) }));
     }
 
@@ -1253,7 +1396,8 @@ window.VST = window.VST || {};
 
     // Ảnh PNG của biểu đồ (kèm hình vẽ) → tải về máy.
     screenshot() {
-      const bg = getComputedStyle(this.els.main).backgroundColor;
+      const own = this._look && (this._look.bg.c1 || this._look.bg.c2);
+      const bg = own || getComputedStyle(this.els.main).backgroundColor;
       const url = this.chart.getConvertPictureUrl(true, 'png', bg && bg !== 'rgba(0, 0, 0, 0)' ? bg : '#ffffff');
       const a = document.createElement('a');
       const d = new Date(Date.now() + VN_OFFSET * 1000).toISOString().slice(0, 10);
@@ -1393,7 +1537,7 @@ window.VST = window.VST || {};
       box.addEventListener('pointerup', end);
       box.addEventListener('pointercancel', end);
       if (window.ResizeObserver) {
-        this._ro = new ResizeObserver(() => requestAnimationFrame(() => this._layoutHandles()));
+        this._ro = new ResizeObserver(() => requestAnimationFrame(() => { this._layoutHandles(); this._placeWatermark(); }));
         this._ro.observe(this.els.main);
       }
     }
@@ -1604,15 +1748,16 @@ window.VST = window.VST || {};
       const pct = prev && prev.close ? (chg / prev.close) * 100 : 0;
       const cls = chg > 0 ? 'up' : chg < 0 ? 'down' : 'ref';
       const fp = (v) => fmtPrice(v, this.decimals);
+      const st = this._look ? this._look.status : { ohlc: true, change: true, vol: true };
       el.innerHTML =
-        '<span class="lg-time">' + fmtTime(b.timestamp / 1000, this.tf) + '</span>' +
+        '<span class="lg-time">' + fmtTime(b.timestamp / 1000, this.tf, this._tzOff(b.timestamp)) + '</span>' +
         // Như TradingView: giá M/C/T/Đ cùng màu với thay đổi so với phiên trước.
-        '<span>M <b class="' + cls + '">' + fp(b.open) + '</b></span>' +
+        (st.ohlc ? '<span>M <b class="' + cls + '">' + fp(b.open) + '</b></span>' +
         '<span>C <b class="' + cls + '">' + fp(b.high) + '</b></span>' +
         '<span>T <b class="' + cls + '">' + fp(b.low) + '</b></span>' +
-        '<span>Đ <b class="' + cls + '">' + fp(b.close) + '</b></span>' +
-        '<span class="' + cls + '">' + (chg > 0 ? '+' : '') + fp(chg) + ' (' + (chg > 0 ? '+' : '') + VST.fmtPct(pct) + '%)</span>' +
-        '<span>KL <b>' + fmtVolume(b.volume || 0) + '</b></span>';
+        '<span>Đ <b class="' + cls + '">' + fp(b.close) + '</b></span>' : '') +
+        (st.change ? '<span class="' + cls + '">' + (chg > 0 ? '+' : '') + fp(chg) + ' (' + (chg > 0 ? '+' : '') + VST.fmtPct(pct) + '%)</span>' : '') +
+        (st.vol ? '<span>KL <b>' + fmtVolume(b.volume || 0) + '</b></span>' : '');
     }
 
     // ---------- Thanh công cụ vẽ ----------

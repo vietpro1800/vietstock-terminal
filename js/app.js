@@ -72,6 +72,8 @@ VST.auth.guard().then(function (ctx) {
       chartType: CHART_TYPES.some((t) => t[0] === c.chartType) ? c.chartType : 'candle_solid',
       scale: ['normal', 'logarithm', 'percentage'].indexOf(c.scale) >= 0 ? c.scale : 'normal',
       legendHidden: !!c.legendHidden,
+      // Cài đặt giao diện của ô (hộp "Cài đặt", js/chart-settings.js). null = mặc định đã lưu / mặc định gốc.
+      look: c.look && VST.chartLook ? VST.chartLook.clean(c.look) : null,
     };
   }
   // Tùy chọn cũ (1 biểu đồ) nằm ở các trường gốc; bản mới thêm cells/layout/active.
@@ -282,6 +284,8 @@ VST.auth.guard().then(function (ctx) {
       renderScale();
     });
     $('shot-btn').addEventListener('click', function () { if (activeView()) activeView().screenshot(); });
+    const setBtn = $('settings-btn');
+    if (setBtn) setBtn.addEventListener('click', function () { if (activeView()) activeView().openSettings(); });
 
     // Chia ô biểu đồ: 1, 2, 3, 4 ô.
     const layoutSel = $('layout-sel');
@@ -405,6 +409,9 @@ VST.auth.guard().then(function (ctx) {
         // Nút thu gọn tên chỉ báo (góc trên trái ô): nhớ theo từng ô.
         legendHidden: !!c.legendHidden,
         onLegendChange: function (hidden) { state.cells[+el.dataset.i].legendHidden = hidden; savePrefs(); },
+        // Nhấn đúp vùng nến → hộp Cài đặt; Ok thì lưu theo ô.
+        look: c.look,
+        onLookChange: function (look) { state.cells[+el.dataset.i].look = look; savePrefs(); },
       });
       if (c.studies) view.setStudies(c.studies);
       else { view.setIndicators(Object.assign({}, cfg.defaultIndicators, i === 0 ? prefs.indicators : null)); c.studies = view.getStudies(); }
