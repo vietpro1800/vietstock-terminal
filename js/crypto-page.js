@@ -1,0 +1,768 @@
+// Trang Coin (tiền mã hóa): toàn thị trường + chỉ số Sợ hãi & Tham lam, bảng top 100 (giá realtime Binance, danh sách theo dõi),
+// tăng/giảm mạnh, coin đang được quan tâm, bản đồ nhiệt, phái sinh (funding, OI), quy đổi coin ↔ USD ↔ VND, tin tức.
+// Hàm thuần ở js/crypto.js (VST.crypto), lấy dữ liệu qua VST.CryptoSource (data.js). Chạy sau khi xác nhận đã đăng nhập.
+VST.auth.guard().then(function (ctx) {
+  const cr = VST.crypto;
+  const hm = VST.heatmap;
+  const esc = VST.escapeHtml;
+  const $ = (id) => document.getElementById(id);
+  const STORE_KEY = 'vst.crypto.v1';
+  const src = new VST.CryptoSource();
+  const fx = VST.MacroSource ? new VST.MacroSource() : null;
+  const newsSrc = new VST.NewsSource();
+  const NEWS_KW = ['bitcoin', 'BTC', 'ethereum', 'ETH', 'tiền số', 'tiền mã hóa', 'tiền mã hoá', 'tiền điện tử', 'tiền ảo', 'crypto',
+    'blockchain', 'stablecoin', 'tài sản số', 'tài sản mã hóa', 'tài sản mã hoá', 'Binance', 'Coinbase', 'altcoin', 'USDT', 'Solana', 'XRP'];
+  const newsMatch = VST.news.matcher(null, NEWS_KW);
+  const DERIV = ['BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'DOGE', 'ADA', 'AVAX', 'LINK', 'SUI'];
+  const MOVER_N = 6;
+  const MOVER_MIN_VOL = 5e6;     // USD
+  const HEAT_N = 60;
+  const HEADER_H = 16;
+  const REFRESH = { markets: 120000, global: 120000, fng: 1800000, trending: 600000, deriv: 60000, news: 900000, fx: 1800000 };
+  const HEAT_LABEL = { chg1h: '1 giờ', chg24h: '24 giờ', chg7d: '7 ngày' };
+  const BLOCK_LABEL = { markets: 'bảng coin', global: 'toàn thị trường', fng: 'Sợ hãi & Tham lam', trending: 'xu hướng',
+    deriv: 'phái sinh', news: 'tin tức', fx: 'tỷ giá' };
+  const canHover = window.matchMedia && window.matchMedia('(hover: hover)').matches;
+
+  const prefs = loadPrefs();
+  const state = {
+    rows: [],
+    byId: {},
+    view: prefs.view === 'watch' ? 'watch' : 'all',
+    sortKey: prefs.sortKey || 'rank',
+    sortDir: prefs.sortDir === -1 ? -1 : 1,
+    heat: HEAT_LABEL[prefs.heat] ? prefs.heat : 'chg24h',
+    watch: new Set(Array.isArray(prefs.watch) ? prefs.watch.filter((x) => typeof x === 'string').slice(0, 200) : []),
+    conv: Object.assign({ coin: 'bitcoin', amount: '1', unit: 'coin' }, prefs.conv || {}),
+    userRate: cr.parseNum(prefs.rate),
+    vcbRate: null,
+    vcbAt: 0,
+    q: '',
+    cells: {},         // id → { price, c24, cap }
+    flash: {},         // id → hẹn giờ bỏ nháy
+    known: new Set(),  // cặp Binance đã nhận giá
+    streamSince: 0,
+    dirty: false,
+    tipId: null,
+    heatSize: '',
+    last: {},          // khối → lần tải gần nhất (ms)
+    errors: {},
+    loading: 0,
+  };
+
+  VST.auth.mountUserBar($('user-bar'), ctx.profile, 'crypto');
+  buildControls();
+  loadAll();
+  startStream();
+  setInterval(tick, 15000);
+  setInterval(function () { if (state.dirty) { state.dirty = false; renderMovers(); paintHeat(); renderConv(); } }, 5000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) tick(); });
+
+  // ---------- Trạng thái ----------
+
+  function begin() { state.loading++; setStatus('loading', 'Đang tải số liệu…'); }
+  function end() {
+    state.loading = Math.max(0, state.loading - 1);
+    if (state.loading) return;
+    const bad = Object.keys(state.errors);
+    if (bad.length) {
+      setStatus('error', 'Thiếu ' + bad.length + ' nhóm số liệu');
+      $('status-text').title = bad.map((b) => BLOCK_LABEL[b] + ': ' + state.errors[b]).join('\n');
+    } else {
+      setStatus('ok', 'Cập nhật ' + clock(Date.now()));
+      $('status-text').title = '';
+    }
+  }
+  function fail(block, e) { state.errors[block] = (e && e.message) || 'lỗi'; }
+  function okBlock(block) { delete state.errors[block]; }
+
+  function setStatus(kind, text) {
+    $('status-dot').className = 'dot ' + kind;
+    $('status-text').textContent = text;
+  }
+
+  function showNotice(msg) {
+    $('notice-text').textContent = msg;
+    $('notice').hidden = false;
+  }
+
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function clock(ms) { const d = new Date(ms); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+  function dayMonth(ms) { const d = new Date(ms); return pad(d.getDate()) + '/' + pad(d.getMonth() + 1); }
+  function ago(ms) {
+    const m = Math.max(0, Math.round((Date.now() - ms) / 60000));
+    if (m < 1) return 'vừa xong';
+    if (m < 60) return m + ' phút trước';
+    const h = Math.round(m / 60);
+    if (h < 24) return h + ' giờ trước';
+    return dayMonth(ms);
+  }
+  function pctHtml(v, dp) { return '<span class="' + cr.sign(v) + '">' + cr.fmtPct(v, dp) + '</span>'; }
+  function safeImg(url, cls) {
+    return /^https:\/\//.test(url || '') ? '<img class="' + cls + '" src="' + esc(url) + '" alt="" width="20" height="20" loading="lazy" decoding="async">' : '<i class="' + cls + ' cr-noimg"></i>';
+  }
+
+  function loadPrefs() {
+    try { return JSON.parse(localStorage.getItem(STORE_KEY) || '{}') || {}; } catch (e) { return {}; }
+  }
+  function savePrefs() {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify({
+        view: state.view, sortKey: state.sortKey, sortDir: state.sortDir, heat: state.heat,
+        watch: Array.from(state.watch), conv: state.conv, rate: state.userRate,
+      }));
+    } catch (e) { /* bỏ qua */ }
+  }
+
+  // ---------- Tải dữ liệu ----------
+
+  function loadAll() {
+    loadMarkets(false);
+    loadGlobal(false);
+    loadFng(false);
+    loadTrending(false);
+    loadDeriv(false);
+    loadNews(false);
+    loadFx(false);
+  }
+
+  // Làm mới khối đến hạn (bỏ qua khi tab ẩn).
+  function tick() {
+    if (document.hidden) return;
+    const now = Date.now();
+    const due = (b) => now - (state.last[b] || 0) >= REFRESH[b];
+    if (due('markets')) loadMarkets(true);
+    if (due('global')) loadGlobal(true);
+    if (due('fng')) loadFng(true);
+    if (due('trending')) loadTrending(true);
+    if (due('deriv')) loadDeriv(true);
+    if (due('news')) loadNews(true);
+    if (due('fx')) loadFx(true);
+  }
+
+  async function run(block, fn) {
+    state.last[block] = Date.now();
+    begin();
+    try { await fn(); okBlock(block); } catch (e) { fail(block, e); }
+    end();
+  }
+
+  function loadMarkets(force) {
+    return run('markets', async function () {
+      try {
+        const r = await src.markets(force);
+        // Giữ giá realtime mới hơn nếu luồng Binance đang chạy (CoinGecko cập nhật chậm vài phút).
+        const old = state.byId;
+        r.rows.forEach(function (row) {
+          const o = old[row.id];
+          if (o && o.live && o.price > 0 && row.price > 0 && Math.abs(o.price / row.price - 1) < 0.25) {
+            if (row.cap > 0) row.cap = row.cap * o.price / row.price;
+            row.price = o.price;
+            if (o.chg24h != null) row.chg24h = o.chg24h;
+            row.live = true;
+          }
+        });
+        state.rows = r.rows;
+        state.byId = {};
+        r.rows.forEach((row) => { state.byId[row.id] = row; });
+        $('cr-table-note').textContent = (r.stale ? 'Đang hiện số liệu cũ lúc ' + clock(r.at) + ' (CoinGecko tạm không phản hồi). ' : '') +
+          'Giá cập nhật realtime theo cặp USDT trên Binance; vốn hóa, % 1 giờ, 7 ngày theo CoinGecko. Bấm vào dòng để mở Đồ thị kỹ thuật.';
+      } catch (e) {
+        if (!state.rows.length) {
+          $('cr-rows').innerHTML = '<tr><td colspan="10" class="cr-empty dim">' + esc(e.message) + '</td></tr>';
+          $('cr-movers').innerHTML = '<p class="cr-wait dim">' + esc(e.message) + '</p>';
+          $('cr-heat').innerHTML = '<p class="cr-wait dim">' + esc(e.message) + '</p>';
+          showNotice('Chưa tải được danh sách coin: ' + e.message);
+        }
+        throw e;
+      }
+      renderTable();
+      renderMovers();
+      renderHeat();
+      fillConvCoins();
+      renderConv();
+    });
+  }
+
+  function loadGlobal(force) {
+    return run('global', async function () {
+      try {
+        renderGlobal(await src.global(force));
+      } catch (e) {
+        if (!state.global) $('cr-global').innerHTML = '<p class="cr-wait dim">' + esc(e.message) + '</p>';
+        throw e;
+      }
+    });
+  }
+
+  function loadFng(force) {
+    return run('fng', async function () {
+      try {
+        renderFng(await src.fearGreed(30, force));
+      } catch (e) {
+        $('cr-fng').innerHTML = '<p class="cr-wait dim">' + esc(e.message) + '</p>';
+        throw e;
+      }
+    });
+  }
+
+  function loadTrending(force) {
+    return run('trending', async function () {
+      try {
+        renderTrending(await src.trending(force));
+      } catch (e) {
+        $('cr-trend').innerHTML = '<li class="dim">' + esc(e.message) + '</li>';
+        throw e;
+      }
+    });
+  }
+
+  function loadDeriv(force) {
+    return run('deriv', async function () {
+      const pairs = DERIV.map((s) => s + 'USDT');
+      try {
+        const res = await Promise.all([src.funding(pairs, force), src.openInterest(pairs, force).catch(() => ({}))]);
+        renderDeriv(res[0], res[1], pairs);
+      } catch (e) {
+        $('cr-deriv').innerHTML = '<p class="cr-wait dim">Chưa lấy được dữ liệu phái sinh. Trình duyệt hoặc mạng có thể đang chặn truy cập Binance Futures; sẽ thử lại sau.</p>';
+        throw e;
+      }
+    });
+  }
+
+  function loadNews(force) {
+    return run('news', async function () {
+      try {
+        const items = await newsSrc.getDays(0, 7, force);
+        renderNews(items.filter((it) => newsMatch(it.title)).slice(0, 20));
+      } catch (e) {
+        $('cr-news').innerHTML = '<li class="dim">' + esc(e.message) + '</li>';
+        throw e;
+      }
+    });
+  }
+
+  function loadFx() {
+    if (!fx) return Promise.resolve();
+    return run('fx', async function () {
+      try {
+        const v = await fx.vcb();
+        const usd = v.rates.USD || {};
+        state.vcbRate = usd.sell || usd.transfer || usd.buy || null;
+        state.vcbAt = v.time > 0 ? v.time : v.at;
+      } catch (e) {
+        state.vcbRate = null;
+        renderConv();
+        throw e;
+      }
+      renderConv();
+    });
+  }
+
+  // ---------- Giá realtime (Binance) ----------
+
+  function startStream() {
+    src.stream(onTicks, function (s) {
+      const el = $('cr-live');
+      if (s === 'open') {
+        if (!state.streamSince) state.streamSince = Date.now();
+        el.textContent = 'Realtime';
+        el.className = 'cr-live on';
+      } else {
+        el.textContent = document.hidden ? 'Tạm dừng' : 'Mất kết nối realtime';
+        el.className = 'cr-live off';
+      }
+    });
+  }
+
+  function onTicks(list) {
+    list.forEach(function (t) { if (t && t.s) state.known.add(t.s); });
+    if (!state.rows.length) return;
+    const changed = cr.applyTicker(state.rows, list);
+    if (!changed.length) return;
+    changed.forEach(function (c) {
+      const cell = state.cells[c.id];
+      const row = state.byId[c.id];
+      if (!cell || !row) return;
+      cell.price.textContent = cr.fmtPrice(row.price);
+      cell.c24.innerHTML = pctHtml(row.chg24h);
+      if (cell.cap) cell.cap.textContent = cr.fmtBig(row.cap);
+      if (c.dir) flash(c.id, cell.price, c.dir);
+    });
+    state.dirty = true;
+  }
+
+  function flash(id, el, dir) {
+    clearTimeout(state.flash[id]);
+    el.classList.remove('cr-flash-up', 'cr-flash-down');
+    void el.offsetWidth; // chạy lại hiệu ứng
+    el.classList.add(dir > 0 ? 'cr-flash-up' : 'cr-flash-down');
+    state.flash[id] = setTimeout(function () { el.classList.remove('cr-flash-up', 'cr-flash-down'); }, 900);
+  }
+
+  // Mã mở ở Đồ thị kỹ thuật. Sau 20 giây nhận giá, coin chưa có giá Binance coi như không có cặp USDT.
+  function chartOf(symbol) {
+    const s = cr.chartSymbol(symbol);
+    if (!s || s === 'BTCUSD' || s === 'ETHUSD') return s;
+    if (state.streamSince && Date.now() - state.streamSince > 20000 && state.known.size > 50 && !state.known.has(s)) return null;
+    return s;
+  }
+
+  function openChart(symbol) {
+    const s = chartOf(symbol);
+    if (s) VST.nav.open('dashboard.html?symbol=' + encodeURIComponent(s));
+    return !!s;
+  }
+
+  // ---------- Điều khiển ----------
+
+  function buildControls() {
+    $('notice-close').addEventListener('click', function () { $('notice').hidden = true; });
+
+    $('cr-view').addEventListener('click', function (e) {
+      const b = e.target.closest('button[data-v]');
+      if (!b || b.dataset.v === state.view) return;
+      state.view = b.dataset.v;
+      savePrefs();
+      renderTable();
+    });
+    let searchTimer = null;
+    $('cr-search').addEventListener('input', function () {
+      clearTimeout(searchTimer);
+      const v = this.value;
+      searchTimer = setTimeout(function () { state.q = v; renderTable(); }, 120);
+    });
+
+    document.querySelector('.cr-table thead').addEventListener('click', function (e) {
+      const th = e.target.closest('th[data-sort]');
+      if (!th) return;
+      const k = th.dataset.sort;
+      if (k === state.sortKey) state.sortDir = -state.sortDir;
+      else { state.sortKey = k; state.sortDir = k === 'rank' || k === 'name' ? 1 : -1; }
+      savePrefs();
+      renderTable();
+    });
+
+    $('cr-rows').addEventListener('click', function (e) {
+      const star = e.target.closest('button[data-star]');
+      if (star) {
+        const id = star.dataset.star;
+        if (state.watch.has(id)) state.watch.delete(id); else state.watch.add(id);
+        savePrefs();
+        if (state.view === 'watch') renderTable();
+        else { star.classList.toggle('on', state.watch.has(id)); star.setAttribute('aria-pressed', state.watch.has(id)); star.textContent = state.watch.has(id) ? '★' : '☆'; }
+        return;
+      }
+      const tr = e.target.closest('tr[data-id]');
+      if (!tr || e.target.closest('a')) return;
+      const row = state.byId[tr.dataset.id];
+      if (row && !openChart(row.symbol)) tr.classList.add('cr-nochart');
+    });
+    $('cr-rows').addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' || e.target.closest('button')) return;
+      const tr = e.target.closest('tr[data-id]');
+      const row = tr && state.byId[tr.dataset.id];
+      if (row) openChart(row.symbol);
+    });
+
+    [$('cr-movers'), $('cr-trend')].forEach(function (box) {
+      box.addEventListener('click', function (e) {
+        const b = e.target.closest('[data-sym]');
+        if (b) openChart(b.dataset.sym);
+      });
+    });
+
+    $('cr-heat-period').addEventListener('click', function (e) {
+      const b = e.target.closest('button[data-v]');
+      if (!b || b.dataset.v === state.heat) return;
+      state.heat = b.dataset.v;
+      savePrefs();
+      paintHeat();
+      hideTip();
+    });
+    const map = $('cr-heat');
+    map.addEventListener('click', function (e) {
+      const tile = e.target.closest('.cr-hm-tile');
+      if (!tile) { hideTip(); return; }
+      const row = state.byId[tile.dataset.id];
+      if (!row) return;
+      if (canHover) openChart(row.symbol);
+      else showTip(tile, null);
+    });
+    if (canHover) {
+      map.addEventListener('mousemove', function (e) {
+        const tile = e.target.closest('.cr-hm-tile');
+        if (tile) showTip(tile, e); else hideTip();
+      });
+      map.addEventListener('mouseleave', hideTip);
+    }
+    $('cr-heat-tip').addEventListener('click', function (e) {
+      const b = e.target.closest('button[data-sym]');
+      if (b) openChart(b.dataset.sym);
+    });
+    document.addEventListener('click', function (e) {
+      if (!e.target.closest('#cr-heat, #cr-heat-tip')) hideTip();
+    });
+    const sizeKey = () => map.clientWidth + 'x' + map.clientHeight;
+    let rt = null;
+    const onResize = function () {
+      clearTimeout(rt);
+      rt = setTimeout(function () { if (sizeKey() !== state.heatSize) renderHeat(); }, 120);
+    };
+    if (window.ResizeObserver) new ResizeObserver(onResize).observe(map);
+    else window.addEventListener('resize', onResize);
+
+    $('cr-conv-amount').value = state.conv.amount;
+    $('cr-conv-unit').value = ['coin', 'USD', 'VND'].indexOf(state.conv.unit) >= 0 ? state.conv.unit : 'coin';
+    $('cr-conv-amount').addEventListener('input', function () { state.conv.amount = this.value; savePrefs(); renderConv(); });
+    $('cr-conv-coin').addEventListener('change', function () { state.conv.coin = this.value; savePrefs(); renderConv(); });
+    $('cr-conv-unit').addEventListener('change', function () { state.conv.unit = this.value; savePrefs(); renderConv(); });
+    $('cr-conv-rate').addEventListener('input', function () {
+      const v = cr.parseNum(this.value);
+      state.userRate = v > 0 ? v : null;
+      savePrefs();
+      renderConv(true);
+    });
+    if (state.userRate) $('cr-conv-rate').value = cr.fmtNum(state.userRate, 0);
+
+    syncSeg($('cr-view'), state.view);
+    syncSeg($('cr-heat-period'), state.heat);
+  }
+
+  function syncSeg(el, v) {
+    el.querySelectorAll('button[data-v]').forEach(function (b) {
+      const on = b.dataset.v === v;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on);
+    });
+  }
+
+  // ---------- Toàn thị trường ----------
+
+  function renderGlobal(g) {
+    state.global = g;
+    const stat = (label, value, extra, cls) =>
+      '<div class="cr-stat' + (cls ? ' ' + cls : '') + '"><span class="cr-stat-k dim">' + label + '</span><b class="cr-stat-v">' + value + '</b>' +
+      (extra ? '<span class="cr-stat-x">' + extra + '</span>' : '') + '</div>';
+    const dom = (v) => '<span class="cr-dom"><i style="width:' + Math.max(0, Math.min(100, v || 0)).toFixed(1) + '%"></i></span>';
+    $('cr-global').innerHTML =
+      stat('Tổng vốn hóa', cr.fmtBig(g.cap, 'USD'), pctHtml(g.capChg24h) + ' <span class="dim">24 giờ</span>', 'cr-stat-main') +
+      stat('Khối lượng 24 giờ', cr.fmtBig(g.vol, 'USD'), g.cap > 0 && g.vol > 0 ? '<span class="dim">bằng ' + cr.fmtNum(g.vol / g.cap * 100, 1) + '% vốn hóa</span>' : '') +
+      stat('Tỷ trọng Bitcoin', g.btcDom != null ? cr.fmtNum(g.btcDom, 1) + '%' : '—', dom(g.btcDom)) +
+      stat('Tỷ trọng Ethereum', g.ethDom != null ? cr.fmtNum(g.ethDom, 1) + '%' : '—', dom(g.ethDom)) +
+      stat('Số coin', cr.fmtNum(g.coins, 0), g.markets ? '<span class="dim">' + cr.fmtNum(g.markets, 0) + ' sàn giao dịch</span>' : '') +
+      (g.stale ? '<p class="cr-note dim cr-stat-stale">Số liệu lúc ' + clock(g.at) + ' (CoinGecko tạm không phản hồi).</p>' : '');
+  }
+
+  // ---------- Sợ hãi & Tham lam ----------
+
+  function renderFng(r) {
+    const list = r.list;
+    const now = list[0];
+    const cx = 100, cy = 100, R = 80;
+    const pt = (v, rad) => {
+      const a = Math.PI * (1 - v / 100);
+      return (cx + rad * Math.cos(a)).toFixed(2) + ' ' + (cy - rad * Math.sin(a)).toFixed(2);
+    };
+    const bounds = [0, 25, 45, 56, 76, 100];
+    let arcs = '';
+    cr.FNG_LEVELS.forEach(function (lv, i) {
+      const a = bounds[i] + (i ? 0.8 : 0), b = bounds[i + 1] - (i < 4 ? 0.8 : 0);
+      arcs += '<path class="cr-fg-' + lv.level + '" d="M' + pt(a, R) + ' A' + R + ' ' + R + ' 0 0 1 ' + pt(b, R) + '"/>';
+    });
+    const needle = '<line class="cr-fng-needle" x1="' + cx + '" y1="' + cy + '" x2="' + pt(now.value, R - 18).replace(' ', '" y2="') + '"/>' +
+      '<circle class="cr-fng-hub" cx="' + cx + '" cy="' + cy + '" r="5"/>';
+    const gauge = '<svg class="cr-fng-gauge" viewBox="0 0 200 112" role="img" aria-label="Chỉ số ' + now.value + ' – ' + esc(now.label) + '">' +
+      '<g class="cr-fng-arcs">' + arcs + '</g>' + needle + '</svg>';
+
+    const at = (days) => list.find((x) => now.time - x.time >= days * 86400000 - 3600000);
+    const past = [['Hôm qua', at(1)], ['Tuần trước', at(7)], ['Tháng trước', at(29)]].map(function (p) {
+      const x = p[1];
+      return '<div class="cr-fng-past"><span class="dim">' + p[0] + '</span>' +
+        (x ? '<b class="cr-fgt-' + x.level + '">' + x.value + '</b><span class="cr-fng-lbl">' + esc(x.label) + '</span>' : '<b>—</b>') + '</div>';
+    }).join('');
+
+    const hist = list.slice().reverse();
+    const bw = 200 / Math.max(hist.length, 1);
+    const bars = hist.map(function (x, i) {
+      const h = Math.max(2, x.value / 100 * 36);
+      return '<rect class="cr-fg-' + x.level + '" x="' + (i * bw + 0.5).toFixed(2) + '" y="' + (38 - h).toFixed(2) + '" width="' + Math.max(1, bw - 1).toFixed(2) +
+        '" height="' + h.toFixed(2) + '"><title>' + dayMonth(x.time) + ': ' + x.value + ' – ' + esc(x.label) + '</title></rect>';
+    }).join('');
+
+    $('cr-fng').innerHTML =
+      '<div class="cr-fng-top">' + gauge +
+      '<div class="cr-fng-now"><b class="cr-fng-val cr-fgt-' + now.level + '">' + now.value + '</b><span class="cr-fng-lbl cr-fgt-' + now.level + '">' + esc(now.label) + '</span></div></div>' +
+      '<div class="cr-fng-pasts">' + past + '</div>' +
+      '<svg class="cr-fng-hist" viewBox="0 0 200 40" preserveAspectRatio="none" role="img" aria-label="Diễn biến ' + hist.length + ' ngày">' + bars + '</svg>' +
+      '<p class="cr-note dim">' + hist.length + ' ngày gần nhất · cập nhật ' + dayMonth(now.time) + (r.stale ? ' (số liệu cũ)' : '') +
+      ' · 0 = sợ hãi tột độ, 100 = tham lam tột độ.</p>';
+  }
+
+  // ---------- Bảng coin ----------
+
+  function renderTable() {
+    syncSeg($('cr-view'), state.view);
+    document.querySelectorAll('.cr-table th[data-sort]').forEach(function (th) {
+      const on = th.dataset.sort === state.sortKey;
+      th.classList.toggle('cr-sorted', on);
+      th.classList.toggle('asc', on && state.sortDir === 1);
+      th.classList.toggle('desc', on && state.sortDir === -1);
+      th.setAttribute('aria-sort', on ? (state.sortDir === 1 ? 'ascending' : 'descending') : 'none');
+    });
+    const list = cr.sortRows(cr.filterRows(state.rows, state.q, state.watch, state.view === 'watch'), state.sortKey, state.sortDir);
+    state.cells = {};
+    const body = $('cr-rows');
+    if (!state.rows.length) return;
+    if (!list.length) {
+      body.innerHTML = '<tr><td colspan="10" class="cr-empty dim">' +
+        (state.view === 'watch' && !state.watch.size ? 'Chưa có coin theo dõi. Bấm ☆ ở đầu dòng để thêm.' : 'Không có coin phù hợp.') + '</td></tr>';
+      return;
+    }
+    body.innerHTML = list.map(function (r) {
+      const on = state.watch.has(r.id);
+      const spark = cr.sparkPath(r.spark, 100, 32, 56);
+      return '<tr data-id="' + esc(r.id) + '" tabindex="0">' +
+        '<td class="cr-star-col"><button type="button" class="cr-star' + (on ? ' on' : '') + '" data-star="' + esc(r.id) + '" aria-pressed="' + on +
+          '" aria-label="Theo dõi ' + esc(r.name) + '">' + (on ? '★' : '☆') + '</button></td>' +
+        '<td class="cr-num cr-opt dim">' + (r.rank || '—') + '</td>' +
+        '<td class="cr-left"><span class="cr-coin">' + safeImg(r.image, 'cr-logo') +
+          '<span class="cr-coin-t"><b>' + esc(r.symbol) + '</b><span class="cr-coin-n dim">' + esc(r.name) + '</span></span></span></td>' +
+        '<td class="cr-num cr-price">' + cr.fmtPrice(r.price) + '</td>' +
+        '<td class="cr-num cr-opt">' + pctHtml(r.chg1h) + '</td>' +
+        '<td class="cr-num cr-c24">' + pctHtml(r.chg24h) + '</td>' +
+        '<td class="cr-num cr-opt">' + pctHtml(r.chg7d) + '</td>' +
+        '<td class="cr-num cr-opt cr-cap">' + cr.fmtBig(r.cap) + '</td>' +
+        '<td class="cr-num cr-opt2">' + cr.fmtBig(r.vol) + '</td>' +
+        '<td class="cr-opt2 cr-spark-col">' + (spark ? '<svg class="cr-spark ' + (r.chg7d >= 0 ? 'up' : 'down') +
+          '" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true"><path d="' + spark + '"/></svg>' : '') + '</td>' +
+        '</tr>';
+    }).join('');
+    body.querySelectorAll('tr[data-id]').forEach(function (tr) {
+      state.cells[tr.dataset.id] = { price: tr.querySelector('.cr-price'), c24: tr.querySelector('.cr-c24'), cap: tr.querySelector('.cr-cap') };
+    });
+  }
+
+  // ---------- Tăng / giảm mạnh ----------
+
+  function renderMovers() {
+    if (!state.rows.length) return;
+    const m = cr.movers(state.rows, MOVER_N, MOVER_MIN_VOL);
+    const item = (r) => '<li><button type="button" class="cr-mv" data-sym="' + esc(r.symbol) + '">' + safeImg(r.image, 'cr-logo') +
+      '<span class="cr-mv-s"><b>' + esc(r.symbol) + '</b><span class="dim">' + cr.fmtUsd(r.price) + '</span></span>' +
+      '<span class="cr-mv-p ' + cr.sign(r.chg24h) + '">' + cr.fmtPct(r.chg24h) + '</span></button></li>';
+    const col = (title, cls, list) => '<div class="cr-mv-col"><h3 class="cr-sub ' + cls + '">' + title + '</h3>' +
+      (list.length ? '<ul class="cr-mv-list">' + list.map(item).join('') + '</ul>' : '<p class="dim cr-wait">Không có coin nào.</p>') + '</div>';
+    $('cr-movers').innerHTML = col('Tăng mạnh', 'up', m.up) + col('Giảm mạnh', 'down', m.down);
+  }
+
+  // ---------- Đang được quan tâm ----------
+
+  function renderTrending(r) {
+    const list = r.coins.slice(0, 10);
+    if (!list.length) { $('cr-trend').innerHTML = '<li class="dim">Chưa có dữ liệu.</li>'; return; }
+    $('cr-trend').innerHTML = list.map(function (c, i) {
+      return '<li><button type="button" class="cr-tr" data-sym="' + esc(c.symbol) + '"><span class="cr-tr-i dim">' + (i + 1) + '</span>' +
+        safeImg(c.thumb, 'cr-logo') +
+        '<span class="cr-tr-n"><b>' + esc(c.symbol) + '</b><span class="dim">' + esc(c.name) + (c.rank ? ' · #' + c.rank : '') + '</span></span>' +
+        '<span class="cr-tr-p"><span>' + (c.price != null ? cr.fmtUsd(c.price) : '') + '</span>' + (c.chg24h != null ? pctHtml(c.chg24h) : '') + '</span>' +
+        '</button></li>';
+    }).join('');
+  }
+
+  // ---------- Bản đồ nhiệt ----------
+
+  function renderHeat() {
+    const map = $('cr-heat');
+    const W = map.clientWidth, H = map.clientHeight;
+    state.heatSize = W + 'x' + H;
+    if (!state.rows.length || !(W > 0) || !(H > 0)) return;
+    const L = hm.layout(cr.heatmapGroups(state.rows, { n: HEAT_N }), W, H, { header: HEADER_H, gap: 3 });
+    const px = (v) => Math.round(v * 10) / 10 + 'px';
+    const box = (r) => 'left:' + px(r.x) + ';top:' + px(r.y) + ';width:' + px(r.w) + ';height:' + px(r.h);
+    let html = L.groups.map(function (g) {
+      return '<div class="cr-hm-group" style="' + box(g) + '">' +
+        (g.header ? '<span class="cr-hm-gname">' + esc(g.group.name) + '</span>' : '') + '</div>';
+    }).join('');
+    html += L.tiles.map(function (t) {
+      const r = t.item.row;
+      const sym = r.symbol;
+      const fs = Math.max(9, Math.min(28, t.w / (sym.length * 0.72 + 1.2), t.h / 2.6));
+      let inner = '';
+      if (t.w >= 26 && t.h >= 14) {
+        inner = '<b class="cr-hm-sym" style="font-size:' + fs.toFixed(1) + 'px">' + esc(sym) + '</b>';
+        if (t.h >= fs * 2.3 && t.w >= 40) inner += '<span class="cr-hm-pct" style="font-size:' + Math.max(9, fs * 0.62).toFixed(1) + 'px"></span>';
+      }
+      return '<div class="cr-hm-tile" data-id="' + esc(r.id) + '" style="' + box(t) + '">' + inner + '</div>';
+    }).join('');
+    map.innerHTML = html;
+    paintHeat();
+  }
+
+  function paintHeat() {
+    syncSeg($('cr-heat-period'), state.heat);
+    const key = state.heat;
+    $('cr-heat').querySelectorAll('.cr-hm-tile').forEach(function (el) {
+      const r = state.byId[el.dataset.id];
+      const v = r ? r[key] : null;
+      const b = cr.bucket(v, key);
+      el.className = 'cr-hm-tile cr-b-' + (b || 'na');
+      const p = el.querySelector('.cr-hm-pct');
+      if (p) p.textContent = cr.fmtPct(v);
+    });
+    renderLegend();
+    if (state.tipId && !$('cr-heat-tip').hidden) {
+      const el = $('cr-heat').querySelector('.cr-hm-tile[data-id="' + state.tipId + '"]');
+      if (el) fillTip(el);
+    }
+  }
+
+  function renderLegend() {
+    const steps = cr.STEPS[state.heat];
+    const lv = steps.length + 1;
+    const f = (x) => cr.fmtNum(x, Number.isInteger(x) ? 0 : 1);
+    const range = (k) => {
+      const lo = k === 1 ? 0 : steps[k - 2], hi = steps[k - 1];
+      return hi == null ? '≥ ' + f(lo) + '%' : f(lo) + '–' + f(hi) + '%';
+    };
+    let sw = '';
+    for (let k = lv; k >= 1; k--) sw += '<i class="cr-b-d' + k + '" title="Giảm ' + range(k) + '"></i>';
+    sw += '<i class="cr-b-z" title="Đứng giá"></i>';
+    for (let k = 1; k <= lv; k++) sw += '<i class="cr-b-u' + k + '" title="Tăng ' + range(k) + '"></i>';
+    $('cr-heat-legend').innerHTML = '<span class="cr-scale">Giảm ' + sw + ' Tăng</span>' +
+      '<span class="dim">Top ' + HEAT_N + ' theo vốn hóa (không tính stablecoin, token gói) · diện tích ô = vốn hóa · màu = % thay đổi ' +
+      HEAT_LABEL[state.heat] + (canHover ? ' · nhấn vào ô để xem biểu đồ' : ' · chạm vào ô để xem chi tiết') + '</span>';
+  }
+
+  function fillTip(tile) {
+    const r = state.byId[tile.dataset.id];
+    if (!r) return false;
+    const c = cr.category(r.symbol);
+    const chart = chartOf(r.symbol);
+    $('cr-heat-tip').innerHTML =
+      '<div class="cr-tip-h">' + safeImg(r.image, 'cr-logo') + '<b>' + esc(r.name) + '</b> <span class="dim">' + esc(r.symbol) + ' · ' + esc(c.name) + '</span></div>' +
+      '<div>Giá <b>' + cr.fmtUsd(r.price) + '</b>' + (r.live ? ' <span class="dim">· realtime</span>' : '') + '</div>' +
+      '<div class="cr-tip-g"><span class="dim">1 giờ</span>' + pctHtml(r.chg1h) + '<span class="dim">24 giờ</span>' + pctHtml(r.chg24h) +
+        '<span class="dim">7 ngày</span>' + pctHtml(r.chg7d) + '</div>' +
+      '<div class="dim">Vốn hóa ' + cr.fmtBig(r.cap, 'USD') + ' · hạng ' + (r.rank || '—') + '</div>' +
+      '<div class="dim">KL 24 giờ ' + cr.fmtBig(r.vol, 'USD') + '</div>' +
+      (!canHover && chart ? '<button type="button" class="btn btn-sm cr-tip-open" data-sym="' + esc(r.symbol) + '">Xem biểu đồ ' + esc(r.symbol) + '</button>' : '');
+    return true;
+  }
+
+  function showTip(tile, ev) {
+    const tip = $('cr-heat-tip');
+    if (!fillTip(tile)) return;
+    state.tipId = tile.dataset.id;
+    tip.hidden = false;
+    const wrap = tip.parentElement.getBoundingClientRect();
+    const tw = tip.offsetWidth, th = tip.offsetHeight;
+    let x, y;
+    if (ev) {
+      x = ev.clientX - wrap.left + 14;
+      y = ev.clientY - wrap.top + 14;
+      if (x + tw > wrap.width) x = ev.clientX - wrap.left - tw - 14;
+      if (y + th > wrap.height) y = ev.clientY - wrap.top - th - 14;
+    } else {
+      const r = tile.getBoundingClientRect();
+      x = r.left - wrap.left + r.width / 2 - tw / 2;
+      y = r.bottom - wrap.top + 6;
+      if (y + th > wrap.height) y = r.top - wrap.top - th - 6;
+    }
+    tip.style.left = Math.max(4, Math.min(x, wrap.width - tw - 4)) + 'px';
+    tip.style.top = Math.max(4, Math.min(y, wrap.height - th - 4)) + 'px';
+  }
+
+  function hideTip() { $('cr-heat-tip').hidden = true; state.tipId = null; }
+
+  // ---------- Phái sinh ----------
+
+  function renderDeriv(f, oi, pairs) {
+    const rows = pairs.filter((p) => f.map[p]);
+    let sum = 0, n = 0;
+    const body = rows.map(function (p) {
+      const x = f.map[p];
+      const o = oi[p];
+      const ratePct = x.rate != null ? x.rate * 100 : null;
+      if (ratePct != null) { sum += ratePct; n++; }
+      const oiUsd = o && x.mark > 0 ? o.oi * x.mark : null;
+      const basis = x.mark > 0 && x.index > 0 ? (x.mark / x.index - 1) * 100 : null;
+      return '<tr><td class="cr-left"><button type="button" class="cr-link" data-sym="' + esc(p.replace(/USDT$/, '')) + '"><b>' + esc(p.replace(/USDT$/, '')) +
+          '</b><span class="dim">/USDT</span></button></td>' +
+        '<td class="cr-num">' + cr.fmtPrice(x.mark) + '</td>' +
+        '<td class="cr-num cr-opt">' + pctHtml(basis, 3) + '</td>' +
+        '<td class="cr-num"><span class="' + cr.sign(ratePct == null ? null : ratePct * 100) + '">' + (ratePct == null ? '—' : (ratePct > 0 ? '+' : '') + cr.fmtNum(ratePct, 4) + '%') + '</span></td>' +
+        '<td class="cr-num cr-opt2">' + (ratePct == null ? '—' : pctHtml(ratePct * 3 * 365, 1)) + '</td>' +
+        '<td class="cr-num">' + cr.fmtBig(oiUsd) + '</td>' +
+        '<td class="cr-num cr-opt">' + (x.nextTime ? clock(x.nextTime) : '—') + '</td></tr>';
+    }).join('');
+    const avg = n ? sum / n : null;
+    $('cr-deriv').innerHTML =
+      '<div class="cr-table-wrap cr-deriv-wrap"><table class="cr-table cr-deriv-table"><thead><tr>' +
+      '<th class="cr-left">Hợp đồng</th><th class="cr-num">Giá đánh dấu</th><th class="cr-num cr-opt" title="Giá đánh dấu so với giá chỉ số giao ngay">Chênh lệch</th>' +
+      '<th class="cr-num">Funding</th><th class="cr-num cr-opt2" title="Funding × 3 lần/ngày × 365 ngày">Năm hóa</th>' +
+      '<th class="cr-num" title="Khối lượng hợp đồng mở quy ra USD">OI (USD)</th><th class="cr-num cr-opt">Trả lúc</th></tr></thead>' +
+      '<tbody>' + body + '</tbody></table></div>' +
+      (avg != null ? '<p class="cr-note">Funding trung bình: <b class="' + cr.sign(avg * 100) + '">' + (avg > 0 ? '+' : '') + cr.fmtNum(avg, 4) + '%</b> ' +
+        '<span class="dim">— ' + (avg > 0.02 ? 'bên mua đang trả phí cao, dễ có nhịp xả đòn bẩy' : avg > 0 ? 'nghiêng nhẹ về mua' : avg < -0.005 ? 'bên bán chiếm ưu thế, dễ có nhịp ép bán khống' : 'cân bằng') +
+        (f.stale ? ' · số liệu lúc ' + clock(f.at) : '') + '</span></p>' : '');
+    $('cr-deriv').querySelectorAll('button[data-sym]').forEach(function (b) {
+      b.addEventListener('click', function () { openChart(b.dataset.sym); });
+    });
+  }
+
+  // ---------- Quy đổi ----------
+
+  function fillConvCoins() {
+    const sel = $('cr-conv-coin');
+    const cur = state.byId[state.conv.coin] ? state.conv.coin : (state.rows[0] && state.rows[0].id);
+    sel.innerHTML = state.rows.map((r) => '<option value="' + esc(r.id) + '">' + esc(r.symbol) + ' – ' + esc(r.name) + '</option>').join('');
+    if (cur) { sel.value = cur; state.conv.coin = cur; }
+  }
+
+  function rate() { return state.userRate || state.vcbRate || null; }
+
+  function renderConv(fromRateInput) {
+    const out = $('cr-conv-out');
+    const row = state.byId[state.conv.coin];
+    const usdVnd = rate();
+    if (!fromRateInput && !state.userRate && state.vcbRate && document.activeElement !== $('cr-conv-rate')) {
+      $('cr-conv-rate').value = cr.fmtNum(state.vcbRate, 0);
+    }
+    $('cr-conv-note').textContent = state.userRate
+      ? 'Đang dùng tỷ giá tự nhập.' + (state.vcbRate ? ' Tỷ giá bán Vietcombank: ' + cr.fmtNum(state.vcbRate, 0) + ' (xóa ô để dùng).' : '')
+      : state.vcbRate ? 'Tỷ giá bán USD của Vietcombank' + (state.vcbAt ? ' lúc ' + clock(state.vcbAt) + ' ' + dayMonth(state.vcbAt) : '') + '.'
+        : 'Chưa lấy được tỷ giá Vietcombank — nhập tỷ giá để quy đổi sang VND.';
+    if (!row) { out.innerHTML = '<p class="cr-wait dim">Đang chờ giá coin…</p>'; return; }
+    const prices = { USD: 1, VND: usdVnd || null };
+    prices[row.symbol] = row.price;
+    const amount = cr.parseNum(state.conv.amount);
+    const unit = state.conv.unit === 'USD' || state.conv.unit === 'VND' ? state.conv.unit : row.symbol;
+    if (amount == null) { out.innerHTML = '<p class="cr-wait dim">Nhập số lượng.</p>'; return; }
+    const line = (k, v) => '<div class="cr-conv-row"><span class="dim">' + k + '</span><b>' + v + '</b></div>';
+    let html = '';
+    const unitLabel = unit === row.symbol ? esc(row.symbol) : unit;
+    html += '<div class="cr-conv-from">' + esc(cr.fmtQty(amount)) + ' ' + unitLabel + ' =</div>';
+    if (unit !== row.symbol) {
+      const c = cr.convert(amount, unit, row.symbol, prices);
+      html += line(esc(row.symbol), c == null ? '—' : cr.fmtQty(c) + ' ' + esc(row.symbol));
+    }
+    if (unit !== 'USD') html += line('USD', cr.fmtUsd(cr.convert(amount, unit, 'USD', prices)));
+    if (unit !== 'VND') html += line('VND', usdVnd ? cr.fmtVnd(cr.convert(amount, unit, 'VND', prices)) : '<span class="dim">cần tỷ giá</span>');
+    html += '<p class="cr-note dim">Giá 1 ' + esc(row.symbol) + ' = ' + cr.fmtUsd(row.price) + (row.live ? ' (realtime)' : '') + '</p>';
+    out.innerHTML = html;
+  }
+
+  // ---------- Tin tức ----------
+
+  function renderNews(items) {
+    if (!items.length) { $('cr-news').innerHTML = '<li class="dim">Chưa có tin tiền mã hóa trong 7 ngày gần nhất.</li>'; return; }
+    $('cr-news').innerHTML = items.map(function (it) {
+      const link = /^https?:\/\//.test(it.link || '') ? it.link : '';
+      const t = it.time ? it.time * 1000 : 0;
+      const title = esc(it.title || '');
+      return '<li>' + (link ? '<a href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">' + title + '</a>' : '<span>' + title + '</span>') +
+        '<span class="cr-news-m dim">' + esc(it.source || '') + (t ? ' · ' + ago(t) : '') + '</span></li>';
+    }).join('');
+  }
+});

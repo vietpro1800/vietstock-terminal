@@ -11,7 +11,7 @@ VST.auth.guard().then(function (ctx) {
   const $ = (id) => document.getElementById(id);
   const STORE_KEY = 'vst.prefs.v1';
   const MAX_RECENT = 6;
-  const SYMBOL_RE = /^[A-Z0-9]{2,10}$/;
+  const SYMBOL_RE = /^[A-Z0-9]{2,15}$/;
 
   // Khoảng thời gian hiển thị: khung nến cần dùng và số ngày nhìn thấy.
   // Thứ tự tăng dần như TradingView; 'ytd' = từ đầu năm (số ngày tính lúc bấm).
@@ -35,18 +35,18 @@ VST.auth.guard().then(function (ctx) {
     ['candle_solid', 'Nến'], ['candle_stroke', 'Nến rỗng'], ['heikin_ashi', 'Heikin Ashi'], ['ohlc', 'Thanh OHLC'], ['area', 'Vùng'],
   ];
 
-  // Đổi nguồn dữ liệu tại đây. Cổ phiếu VN: VNDirect; vàng, tiền số, ngoại hối: Binance.
+  // Đổi nguồn dữ liệu tại đây. Cổ phiếu VN: VNDirect; tài sản thế giới (VST.assets: vàng, coin, Forex, dầu): VST.WorldSource.
   const source = new VST.MarketRouter(
     new VST.VndirectSource({ batchSize: cfg.batchSize }),
-    new VST.BinanceSource(cfg.globalAssets));
+    new VST.WorldSource(cfg.globalAssets));
 
-  // Tra tài sản thế giới theo mã hoặc tên gọi tắt (BTC, GOLD, VANG…).
-  const globalAssets = {};
-  cfg.globalAssets.forEach(function (a) {
-    globalAssets[a.symbol] = a;
-    (a.aliases || []).forEach(function (k) { globalAssets[k] = a; });
-  });
-  const canonical = (s) => (globalAssets[s] ? globalAssets[s].symbol : s);
+  // Tài sản thế giới theo mã (null với cổ phiếu, chỉ số, phái sinh VN); số lẻ theo tài sản (coin: theo giá sau khi tải nến).
+  const assetOf = (s) => (VST.assets ? VST.assets.world(s) : null);
+  const decOf = (s) => { const a = assetOf(s); return (a && a.decimals) || 2; };
+  const isVnSymbol = (s) => !!(derivatives[s] || (VST.universe && VST.universe.info && VST.universe.info[s]) ||
+    /^(VNINDEX|VN30|HNX|HNX30|UPCOM|VN100)$/.test(s));
+  // Gõ tắt / kiểu TradingView → mã chuẩn: "EUR/USD" → EURUSD, GOLD → XAUUSD, SOL → SOLUSDT, BINANCE:BTCUSDT → BTCUSD.
+  const canonical = (s) => (VST.assets ? VST.assets.canonical(s, isVnSymbol) : s);
   // Hợp đồng tương lai VN30 (dữ liệu nến VNDirect như cổ phiếu, giá theo điểm; không có sổ lệnh SSI theo mã này).
   const derivatives = {};
   cfg.derivatives.contracts.forEach(function (c) { derivatives[c.symbol] = c; });
@@ -128,7 +128,7 @@ VST.auth.guard().then(function (ctx) {
   // Hội chẩn 6 vai trò cho mã đang xem (nến ngày, tính khi mở khung Phân tích).
   const analysis = new VST.StockAnalysis($('analysis'), source, {
     refreshMs: cfg.refreshMs,
-    decimals: (s) => (globalAssets[s] ? globalAssets[s].decimals : 2),
+    decimals: (s) => decOf(s),
   });
   // Bông tuyết điểm cơ bản (tab Cơ bản, js/snowflake-view.js): admin dùng bộ FiinPro đã lưu, tài khoản khác bản miễn phí.
   const snow = new VST.SnowflakeView($('fund-snow'), {
@@ -183,12 +183,22 @@ VST.auth.guard().then(function (ctx) {
   }
 
   function buildControls() {
+    // Gợi ý cho ô thêm mã của hộp So sánh.
     $('symbol-list').innerHTML = cfg.boardSymbols.map((s) => '<option value="' + s + '">').join('') +
       cfg.globalAssets.map((a) => '<option value="' + a.symbol + '" label="' + esc(a.name) + '">').join('') +
       cfg.derivatives.contracts.map((c) => '<option value="' + c.symbol + '" label="' + esc(c.name) + '">').join('');
+    // Ô tìm mã kiểu TradingView: mọi cổ phiếu, chỉ số, phái sinh, Forex, hàng hóa, coin (js/symbol-search.js).
+    if (VST.SymbolSearch) {
+      VST.SymbolSearch.attach($('symbol-input'), {
+        catalog: () => VST.assets.catalog({ universe: VST.universe, derivatives: cfg.derivatives.contracts }),
+        popular: () => [].concat(state.recent || [], cfg.boardSymbols || []),
+        onPick: function (sym) { $('symbol-input').blur(); selectSymbol(canonical(sym)); },
+        loadCrypto: () => source.global.cryptoList(),
+      });
+    }
     $('symbol-form').addEventListener('submit', function (e) {
       e.preventDefault();
-      const v = canonical($('symbol-input').value.trim().toUpperCase().replace(/[\s/]/g, ''));
+      const v = canonical($('symbol-input').value.trim());
       if (!v) return;
       $('symbol-input').blur();
       selectSymbol(v);
@@ -438,8 +448,7 @@ VST.auth.guard().then(function (ctx) {
       else { view.setIndicators(Object.assign({}, cfg.defaultIndicators, i === 0 ? prefs.indicators : null)); c.studies = view.getStudies(); }
       view.setChartType(c.chartType);
       view.setScale(c.scale);
-      const asset = globalAssets[c.symbol];
-      view.setPrecision(asset ? asset.decimals : 2);
+      view.setPrecision(decOf(c.symbol));
       cell.view = view;
     }
     rt[i] = cell;
@@ -451,7 +460,7 @@ VST.auth.guard().then(function (ctx) {
   function renderCellHead(i) {
     const r = rt[i], c = state.cells[i];
     if (!r) return;
-    const asset = globalAssets[c.symbol] || null, deriv = derivatives[c.symbol] || null;
+    const asset = assetOf(c.symbol), deriv = derivatives[c.symbol] || null;
     r.el.querySelector('.fa-c-sym').textContent = c.symbol;
     r.el.querySelector('.fa-name').textContent = asset ? asset.name : deriv ? deriv.name : '';
     r.el.querySelector('.fa-c-tf').textContent = cfg.timeframes[c.tfKey].label;
@@ -516,10 +525,9 @@ VST.auth.guard().then(function (ctx) {
   // Đổi mã của ô đang chọn.
   function selectSymbol(symbol) {
     const c = cur();
-    const asset = globalAssets[symbol] || null;
     c.symbol = symbol;
     state.recent = [symbol].concat(state.recent.filter((s) => s !== symbol)).slice(0, MAX_RECENT);
-    if (activeView()) activeView().setPrecision(asset ? asset.decimals : 2);
+    if (activeView()) activeView().setPrecision(decOf(symbol));
     renderActive();
     syncSide(symbol);
     savePrefs();
@@ -535,10 +543,10 @@ VST.auth.guard().then(function (ctx) {
   function syncSide(symbol) {
     if (state.sideSymbol === symbol) return;
     state.sideSymbol = symbol;
-    const asset = globalAssets[symbol] || null;
+    const asset = assetOf(symbol);
     const deriv = derivatives[symbol] || null;
     board.setActive(symbol);
-    book.reset(symbol, asset ? asset.decimals : 2);
+    book.reset(symbol, decOf(symbol));
     if (asset || deriv) {
       // Sổ lệnh realtime chỉ có cho cổ phiếu VN (bảng giá SSI).
       feed.pause();
@@ -603,6 +611,9 @@ VST.auth.guard().then(function (ctx) {
     try {
       const bars = await source.getHistory(symbol, tf);
       if (token !== r.loadToken || rt[i] !== r) return; // đã có yêu cầu mới hơn / ô đã gỡ
+      // Coin chưa biết số lẻ (giá từ vài chục nghìn USD tới phần triệu USD) → theo giá đóng cửa cuối.
+      const wa = assetOf(symbol);
+      if (wa && !wa.decimals && bars.length) r.view.setPrecision(VST.assets.decimalsFor(bars[bars.length - 1].close));
       r.view.setData(symbol, bars, tf, keepView);
       loadCompare(i);
       if (bars.length) {
@@ -642,8 +653,7 @@ VST.auth.guard().then(function (ctx) {
       if (hit && now - hit.at < 60000) return hit.item;
       try {
         const bars = await source.getHistory(sym, tf);
-        const asset = globalAssets[sym];
-        const item = { symbol: sym, bars: bars, decimals: asset ? asset.decimals : 2 };
+        const item = { symbol: sym, bars: bars, decimals: decOf(sym) };
         r.cmpCache[key] = { at: now, item: item };
         return item;
       } catch (e) {
@@ -762,7 +772,7 @@ VST.auth.guard().then(function (ctx) {
 
   // Chỉ cổ phiếu niêm yết mới có giá realtime SSI theo mã.
   function alertable(sym) {
-    if (globalAssets[sym] || /^VN30F/.test(sym) || cfg.priceboard.indices.some((ix) => ix.symbol === sym)) return false;
+    if (assetOf(sym) || /^VN30F/.test(sym) || cfg.priceboard.indices.some((ix) => ix.symbol === sym)) return false;
     return !VST.universe || !VST.universe.info || !!VST.universe.info[sym];
   }
 
@@ -814,7 +824,7 @@ VST.auth.guard().then(function (ctx) {
 
   // Mã nhận giá realtime SSI: cổ phiếu niêm yết (không phải chỉ số, phái sinh, tài sản thế giới).
   function isStock(s) {
-    if (globalAssets[s] || /^VN30F/.test(s) || /INDEX$|^VN30$|^HNX30$|^VN100$/.test(s)) return false;
+    if (assetOf(s) || /^VN30F/.test(s) || /INDEX$|^VN30$|^HNX30$|^VN100$/.test(s)) return false;
     return VST.universe && VST.universe.info ? !!VST.universe.info[s] : /^[A-Z0-9]{3}$/.test(s);
   }
 
@@ -832,7 +842,7 @@ VST.auth.guard().then(function (ctx) {
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       const sym = canonical(String(input.value || '').trim().toUpperCase());
-      const known = !VST.universe || !VST.universe.info || VST.universe.info[sym] || globalAssets[sym] || /^VN30F/.test(sym) ||
+      const known = !VST.universe || !VST.universe.info || VST.universe.info[sym] || assetOf(sym) || /^VN30F/.test(sym) ||
         cfg.priceboard.indices.some((ix) => ix.symbol === sym);
       const r = known ? WL.add(wl.list, sym) : { list: wl.list, error: 'Không tìm thấy mã ' + sym + '.' };
       msg.hidden = !r.error;

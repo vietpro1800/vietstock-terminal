@@ -171,6 +171,8 @@ window.VST = window.VST || {};
     { id: 'paper', label: 'Danh mục giả lập', desc: 'Giao dịch giả lập theo chiến lược' },
     { id: 'reader', label: 'Đọc báo', desc: 'Tin tài chính trong và ngoài nước' },
     { id: 'macro', label: 'Vĩ mô', desc: 'Lịch kinh tế, tin và số liệu vĩ mô thế giới' },
+    { id: 'forex', label: 'Forex & Vàng', desc: 'Tỷ giá, sức mạnh tiền tệ, vàng, lãi suất, lịch kinh tế' },
+    { id: 'crypto', label: 'Coin', desc: 'Tiền mã hóa: giá realtime, sợ hãi tham lam, bản đồ nhiệt, funding' },
     { id: 'temple', label: 'Khấn mã', desc: 'Thắp nhang, gõ mõ, xin quẻ' },
     { id: 'admin', label: 'Quản trị', desc: 'Duyệt, khóa và cấp quyền tài khoản', admin: true },
   ];

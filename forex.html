@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="vi" data-page="forex" class="auth-checking">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <script src="js/theme.js?v=20270413"></script>
+  <script src="js/clock.js?v=20270413"></script>
+  <title>Forex &amp; Vàng · ThảoChi Stock</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="css/style.css?v=20270413">
+</head>
+<body class="fxpage">
+  <header class="topbar">
+    <h1 class="brand"><a href="dashboard.html">ThảoChi<span>Stock</span></a></h1>
+    <span class="page-tag">Forex &amp; Vàng</span>
+    <div class="status">
+      <span id="status-dot" class="dot"></span>
+      <span id="status-text">Đang tải…</span>
+    </div>
+    <div id="user-bar" class="user-bar"></div>
+  </header>
+
+  <div id="notice" class="notice" role="alert" hidden>
+    <span id="notice-text"></span>
+    <button id="notice-close" type="button" aria-label="Đóng thông báo">×</button>
+  </div>
+
+  <main class="fxp">
+    <section class="panel fxp-tile fxp-strip-tile" aria-labelledby="fxp-strip-title">
+      <div class="fxp-head">
+        <h2 id="fxp-strip-title" class="fxp-h">Ngoại hối &amp; vàng</h2>
+        <span id="fxp-live" class="fxp-live">Đang tải…</span>
+      </div>
+      <div id="fxp-strip" class="fxp-strip" aria-live="polite">
+        <div class="fxp-card skeleton"></div><div class="fxp-card skeleton"></div><div class="fxp-card skeleton"></div>
+        <div class="fxp-card skeleton"></div><div class="fxp-card skeleton"></div><div class="fxp-card skeleton"></div>
+      </div>
+    </section>
+
+    <section class="panel fxp-tile fxp-table-tile" aria-labelledby="fxp-table-title">
+      <div class="fxp-head">
+        <h2 id="fxp-table-title" class="fxp-h">Bảng tỷ giá</h2>
+        <div id="fxp-group" class="seg fxp-seg-scroll" role="group" aria-label="Nhóm cặp tiền"></div>
+      </div>
+      <div class="fxp-table-wrap">
+        <table class="fxp-table">
+          <thead>
+            <tr>
+              <th class="fxp-left">Cặp</th>
+              <th class="fxp-num">Giá</th>
+              <th class="fxp-num">1 ngày</th>
+              <th class="fxp-num fxp-opt">1 tuần</th>
+              <th class="fxp-num fxp-opt">1 tháng</th>
+              <th class="fxp-num fxp-opt2">1 năm</th>
+              <th class="fxp-opt2 fxp-spark-col">60 phiên</th>
+            </tr>
+          </thead>
+          <tbody id="fxp-rows"><tr><td colspan="7" class="fxp-empty dim">Đang tải…</td></tr></tbody>
+        </table>
+      </div>
+      <p id="fxp-table-note" class="fxp-note dim"></p>
+    </section>
+
+    <section class="panel fxp-tile fxp-strength" aria-labelledby="fxp-str-title">
+      <div class="fxp-head">
+        <h2 id="fxp-str-title" class="fxp-h">Sức mạnh tiền tệ</h2>
+        <div id="fxp-str-period" class="seg" role="group" aria-label="Kỳ so sánh">
+          <button type="button" data-v="d1">1 ngày</button>
+          <button type="button" data-v="w1">1 tuần</button>
+          <button type="button" data-v="m1">1 tháng</button>
+        </div>
+      </div>
+      <div id="fxp-str" class="fxp-str-body"><p class="fxp-wait dim">Đang tải…</p></div>
+      <p class="fxp-note dim">Mỗi đồng = trung bình % thay đổi so với 7 đồng chính còn lại.</p>
+    </section>
+
+    <section class="panel fxp-tile fxp-sessions" aria-labelledby="fxp-ses-title">
+      <div class="fxp-head">
+        <h2 id="fxp-ses-title" class="fxp-h">Phiên giao dịch</h2>
+        <span id="fxp-ses-clock" class="dim fxp-clock"></span>
+      </div>
+      <div id="fxp-ses" class="fxp-ses-body"></div>
+    </section>
+
+    <section class="panel fxp-tile fxp-heat" aria-labelledby="fxp-heat-title">
+      <div class="fxp-head">
+        <h2 id="fxp-heat-title" class="fxp-h">Bản đồ nhiệt tỷ giá chéo</h2>
+        <div id="fxp-heat-period" class="seg" role="group" aria-label="Kỳ so sánh">
+          <button type="button" data-v="d1">1 ngày</button>
+          <button type="button" data-v="w1">1 tuần</button>
+          <button type="button" data-v="m1">1 tháng</button>
+          <button type="button" data-v="y1">1 năm</button>
+        </div>
+      </div>
+      <div class="fxp-scroll"><div id="fxp-heat" class="fxp-matrix"><p class="fxp-wait dim">Đang tải…</p></div></div>
+      <p class="fxp-note dim">Ô = % thay đổi của cặp (đồng ở hàng / đồng ở cột). Bấm ô để mở biểu đồ cặp đó.</p>
+    </section>
+
+    <section class="panel fxp-tile fxp-corr" aria-labelledby="fxp-corr-title">
+      <div class="fxp-head">
+        <h2 id="fxp-corr-title" class="fxp-h">Tương quan 60 phiên</h2>
+      </div>
+      <div class="fxp-scroll"><div id="fxp-corr" class="fxp-matrix"><p class="fxp-wait dim">Đang tải…</p></div></div>
+      <p class="fxp-note dim">Hệ số tương quan Pearson của lợi suất ngày (tỷ giá tham chiếu ECB, vàng theo PAXG). Gần +1: đi cùng chiều; gần −1: ngược chiều.</p>
+    </section>
+
+    <section class="panel fxp-tile fxp-gold" aria-labelledby="fxp-gold-title">
+      <div class="fxp-head">
+        <h2 id="fxp-gold-title" class="fxp-h">Vàng</h2>
+        <button id="fxp-gold-chart" type="button" class="btn btn-sm">Biểu đồ XAU/USD</button>
+      </div>
+      <div id="fxp-gold" class="fxp-gold-body"><p class="fxp-wait dim">Đang tải…</p></div>
+    </section>
+
+    <section class="panel fxp-tile fxp-rates" aria-labelledby="fxp-rates-title">
+      <div class="fxp-head">
+        <h2 id="fxp-rates-title" class="fxp-h">Lãi suất ngân hàng trung ương</h2>
+      </div>
+      <div id="fxp-rates" class="fxp-rates-body"><p class="fxp-wait dim">Đang tải…</p></div>
+      <div id="fxp-meet" class="fxp-meet"></div>
+    </section>
+
+    <section class="panel fxp-tile fxp-cal" aria-labelledby="fxp-cal-title">
+      <div class="fxp-head">
+        <h2 id="fxp-cal-title" class="fxp-h">Lịch kinh tế tuần</h2>
+        <div class="fxp-tools">
+          <div id="fxp-cal-range" class="seg" role="group" aria-label="Khoảng thời gian">
+            <button type="button" data-v="today">Hôm nay</button>
+            <button type="button" data-v="week">Cả tuần</button>
+          </div>
+          <div id="fxp-cal-imp" class="seg" role="group" aria-label="Mức ảnh hưởng">
+            <button type="button" data-v="2">★★ trở lên</button>
+            <button type="button" data-v="3">★★★</button>
+          </div>
+        </div>
+      </div>
+      <div id="fxp-next" class="fxp-next" hidden></div>
+      <div id="fxp-cal" class="fxp-cal-body"><p class="fxp-wait dim">Đang tải…</p></div>
+      <p class="fxp-note dim">Chỉ sự kiện của 8 đồng tiền chính, giờ Việt Nam.</p>
+    </section>
+
+    <section class="panel fxp-tile fxp-calc" aria-labelledby="fxp-calc-title">
+      <div class="fxp-head">
+        <h2 id="fxp-calc-title" class="fxp-h">Công cụ</h2>
+      </div>
+      <h3 class="fxp-sub">Khối lượng lệnh theo rủi ro</h3>
+      <div class="fxp-form">
+        <label class="fxp-field"><span class="dim">Vốn (USD)</span>
+          <input id="fxp-ps-bal" class="input" type="text" inputmode="decimal" autocomplete="off" value="10.000"></label>
+        <label class="fxp-field"><span class="dim">Rủi ro mỗi lệnh (%)</span>
+          <input id="fxp-ps-risk" class="input" type="text" inputmode="decimal" autocomplete="off" value="1"></label>
+        <label class="fxp-field"><span class="dim">Dừng lỗ (pip)</span>
+          <input id="fxp-ps-stop" class="input" type="text" inputmode="decimal" autocomplete="off" value="30"></label>
+        <label class="fxp-field"><span class="dim">Cặp</span>
+          <select id="fxp-ps-pair" class="input"></select></label>
+      </div>
+      <div id="fxp-ps-out" class="fxp-out" aria-live="polite"></div>
+      <h3 class="fxp-sub">Quy đổi tiền tệ</h3>
+      <div class="fxp-form">
+        <label class="fxp-field fxp-wide"><span class="dim">Số tiền</span>
+          <input id="fxp-cv-amt" class="input" type="text" inputmode="decimal" autocomplete="off" value="1.000"></label>
+        <label class="fxp-field"><span class="dim">Từ</span><select id="fxp-cv-from" class="input"></select></label>
+        <label class="fxp-field"><span class="dim">Sang</span><select id="fxp-cv-to" class="input"></select></label>
+      </div>
+      <div id="fxp-cv-out" class="fxp-out" aria-live="polite"></div>
+    </section>
+
+    <section class="panel fxp-tile fxp-news" aria-labelledby="fxp-news-title">
+      <div class="fxp-head">
+        <h2 id="fxp-news-title" class="fxp-h">Tin Forex &amp; Vàng</h2>
+      </div>
+      <ul id="fxp-news" class="fxp-news-list"><li class="dim">Đang tải…</li></ul>
+    </section>
+
+    <p class="fxp-foot dim">Nguồn dữ liệu: tỷ giá gần thời gian thực Coinbase; lịch sử tỷ giá tham chiếu ECB (Frankfurter); vàng thế giới Binance (PAXG); tỷ giá USD/VND Vietcombank; lãi suất BIS; lịch kinh tế Forex Factory; giá vàng trong nước PNJ (khi lấy được); tin tức tổng hợp. Không phải khuyến nghị đầu tư.</p>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
+  <script src="js/config.js?v=20270413"></script>
+  <script src="js/auth.js?v=20270413"></script>
+  <script src="js/data.js?v=20270413"></script>
+  <script src="js/news.js?v=20270413"></script>
+  <script src="js/macro.js?v=20270413"></script>
+  <script src="js/forex.js?v=20270413"></script>
+  <script src="js/forex-page.js?v=20270413"></script>
+</body>
+</html>

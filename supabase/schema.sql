@@ -174,7 +174,7 @@ alter table public.profiles add column if not exists pages text[];
 -- Lần đầu thêm cột: tài khoản đang có giữ nguyên quyền cũ (mọi mục).
 update public.profiles
 set pages = array['overview','dashboard','priceboard','heatmap','scan','powerrank','rrg','backtest',
-                  'quant','signals','paper','reader','macro','temple']
+                  'quant','signals','paper','reader','macro','forex','crypto','temple']
 where pages is null;
 
 alter table public.profiles alter column pages set not null;
@@ -193,7 +193,7 @@ comment on table public.page_defaults is 'Các mục chức năng tài khoản m
 
 insert into public.page_defaults (id, pages)
 values (true, array['overview','dashboard','priceboard','heatmap','scan','powerrank','rrg','backtest',
-                    'quant','signals','paper','reader','macro','temple'])
+                    'quant','signals','paper','reader','macro','forex','crypto','temple'])
 on conflict (id) do nothing;
 
 alter table public.page_defaults enable row level security;

@@ -80,7 +80,8 @@
     async load(sym) {
       const uni = VST.universe && VST.universe.info ? VST.universe.info[sym] : null;
       const c = VST.config || {};
-      const other = [].concat(c.globalAssets || [], (c.derivatives && c.derivatives.contracts) || []).some((a) => a && a.symbol === sym);
+      const other = [].concat(c.globalAssets || [], (c.derivatives && c.derivatives.contracts) || []).some((a) => a && a.symbol === sym) ||
+        !!(VST.assets && VST.assets.world(sym));
       if (other || /^VN30F/.test(sym) || /INDEX$|^VN30$|^HNX30$|^VN100$/.test(sym)) return { na: true };
       let fiinData = null;
       if (this.fiin) {
