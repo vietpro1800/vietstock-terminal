@@ -670,7 +670,7 @@ VST.auth.guard().then(function (ctx) {
     while (seen.size > 30) seen.delete(seen.keys().next().value);
     dlg.title = title; dlg.data = null; dlg.extras = [];
     $('mc-dlg-title').textContent = title;
-    $('mc-dlg-chart').innerHTML = '<p class="dim">Đang tải…</p>';
+    $('mc-dlg-chart').innerHTML = '<p class="state-msg is-loading">Đang tải…</p>';
     $('mc-dlg-note').textContent = '';
     $('mc-dlg-sum').textContent = '';
     $('mc-dlg-legend').innerHTML = '';

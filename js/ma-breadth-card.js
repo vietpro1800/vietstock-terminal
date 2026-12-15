@@ -131,9 +131,9 @@ window.VST = window.VST || {};
       const el = this.body, note = this.o.note;
       if (!this.data) {
         note.textContent = '';
-        if (this.error) el.innerHTML = '<p class="ov-err">' + esc(this.error) + '</p>';
+        if (this.error) el.innerHTML = '<p class="ov-err state-msg is-error">' + esc(this.error) + '</p>';
         else if (this.progress) {
-          el.innerHTML = '<p class="dim">Đang tải lịch sử giá toàn thị trường: ' + fmtInt(this.progress[0]) + '/' + fmtInt(this.progress[1]) +
+          el.innerHTML = '<p class="state-msg is-loading">Đang tải lịch sử giá toàn thị trường: ' + fmtInt(this.progress[0]) + '/' + fmtInt(this.progress[1]) +
             ' mã. Lần sau chỉ cập nhật phiên mới.</p><div class="ov-breadth-bar"><i class="bg-up" style="width:' +
             (this.progress[0] / Math.max(1, this.progress[1]) * 100).toFixed(1) + '%"></i></div>';
         } else el.innerHTML = '<div class="skeleton ov-sk-line"></div><div class="skeleton ov-sk-line"></div>';

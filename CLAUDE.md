@@ -13,7 +13,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   thẻ `.panel` = `--sheen` + `--bg-panel` + viền mờ `--border` + bóng `--shadow`; ô con trong thẻ (ô số liệu, thẻ chiến lược…) dùng `--bg-elev`
   và `--radius-sm`; bảng trong thẻ có hàng chẵn tối hơn (đen – xanh than đan xen); thanh trên (`.topbar`, `.shell-bar`) kính mờ `--glass` + `backdrop-filter`; nút chính dải màu `--accent` → `--accent-2`;
   tiêu điểm `--ring`; tab khung dạng viên thuốc; phủ nhẹ/hàng bảng/lớp phủ/bóng nổi dùng `--tint`, `--row-alt`, `--row-hover`, `--overlay`, `--pop-shadow`
-  (không viết `rgba(255,255,255,…)`/`rgba(0,0,0,…)` trong quy tắc chung); `.loading` có vòng xoay, `.skeleton` cho khung giữ chỗ nhấp nháy; phông `--font`
+  (không viết `rgba(255,255,255,…)`/`rgba(0,0,0,…)` trong quy tắc chung); `.loading` có vòng xoay, `.skeleton` cho khung giữ chỗ nhấp nháy, `.state-msg` + `is-loading` / `is-empty` / `is-error` cho dòng báo đang tải / chưa có dữ liệu / lỗi trong một ô (dùng cho trạng thái mới thay `<p class="dim">`); phông `--font`
   (Be Vietnam Pro qua Google Fonts, nạp ở mọi trang). Bảng giá (`--ssi-*`), Đồ thị kỹ thuật (`--fa-*`), Bản đồ nhiệt (`--hm-bg`) cũng dùng nền đen tuyền + xanh than `#0a131c` đan xen; RRG có vùng vẽ nền `--bg`.
   Trang có bảng màu riêng (`body.pbpage`, `.fa`, `.hmpage`, `.tppage`) đặt
   `--shadow: none; --sheen: none` để giữ kiểu cũ. `--bg-panel`, `--grid`, `--accent` phải là hex 6 ký tự (JS biểu đồ đọc).

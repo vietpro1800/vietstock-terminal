@@ -56,8 +56,8 @@
     } catch (err) {
       notice(auth.errorMessage(err));
       if (!state.rows.length) {
-        $('list').innerHTML = '<p class="dim center">Không tải được danh sách tài khoản.</p>';
-        $('perm').innerHTML = '<p class="dim center">Không tải được bảng quyền.</p>';
+        $('list').innerHTML = '<p class="state-msg is-error">Không tải được danh sách tài khoản.</p>';
+        $('perm').innerHTML = '<p class="state-msg is-error">Không tải được bảng quyền.</p>';
       }
     } finally {
       $('reload').disabled = false;

@@ -22,7 +22,7 @@ window.VST = window.VST || {};
       this.unread = 0;
 
       root.innerHTML =
-        '<div class="chat-list" aria-live="polite"><p class="dim center">Đang tải…</p></div>' +
+        '<div class="chat-list" aria-live="polite"><p class="state-msg is-loading">Đang tải…</p></div>' +
         '<p class="chat-error" role="alert" hidden></p>' +
         '<form class="chat-form" autocomplete="off">' +
           '<label class="sr-only" for="chat-input">Nội dung bình luận</label>' +
@@ -65,7 +65,7 @@ window.VST = window.VST || {};
       if (this.channel) { this.client.removeChannel(this.channel); this.channel = null; }
       if (!this.client) { this._fatal('Không tải được thư viện Supabase.'); return; }
 
-      this.list.innerHTML = '<p class="dim center">Đang tải…</p>';
+      this.list.innerHTML = '<p class="state-msg is-loading">Đang tải…</p>';
       try {
         const res = await this.client.from('stock_comments')
           .select('id, symbol, user_id, author_name, body, created_at')
@@ -167,7 +167,7 @@ window.VST = window.VST || {};
     }
 
     _fatal(msg) {
-      this.list.innerHTML = '<p class="dim center">' + esc(msg) + '</p>';
+      this.list.innerHTML = '<p class="state-msg is-error">' + esc(msg) + '</p>';
     }
   }
 

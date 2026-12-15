@@ -734,7 +734,7 @@ VST.auth.guard().then(function (ctx) {
     $('pr-report-reset').disabled = true;
     $('pr-report-kind').disabled = true;
     $('pr-report-title').textContent = 'Báo cáo ' + sym;
-    $('pr-report-body').innerHTML = '<p class="pr-report-msg">Đang tải dữ liệu giá ' + esc(sym) + ' và VN-Index…</p>';
+    $('pr-report-body').innerHTML = '<p class="pr-report-msg state-msg is-loading">Đang tải dữ liệu giá ' + esc(sym) + ' và VN-Index…</p>';
     $('pr-report-print').disabled = true;
     $('pr-report-docx').disabled = true;
     $('pr-report').hidden = false;

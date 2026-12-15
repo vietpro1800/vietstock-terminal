@@ -3572,6 +3572,20 @@ html.pr-report-open, html.pr-report-open body { overflow: hidden; }
 
 /* ---------- Giao diện 2026: tiện ích chung ---------- */
 /* Khung xám nhấp nháy thay chữ "Đang tải…": thêm class .skeleton vào phần tử giữ chỗ. */
+/* Trạng thái đang tải / trống / lỗi dùng chung (<p class="state-msg is-loading|is-empty|is-error">). */
+.state-msg {
+  display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; min-height: 56px; padding: 14px 12px;
+  color: var(--text-dim); font-size: 13px; line-height: 1.45; text-align: center;
+}
+.state-msg::before { flex: none; content: ''; box-sizing: border-box; width: 16px; height: 16px; border-radius: 50%; }
+.state-msg.is-loading::before { border: 2px solid var(--border-strong); border-top-color: var(--accent); animation: spin 0.8s linear infinite; }
+.state-msg.is-empty::before { border: 1.5px dashed var(--text-dim); opacity: 0.7; }
+.state-msg.is-error { color: var(--down); }
+.state-msg.is-error::before {
+  content: '!'; display: grid; place-items: center; border: 1.5px solid currentColor; font-size: 11px; font-weight: 700; line-height: 1;
+}
+@media (prefers-reduced-motion: reduce) { .state-msg.is-loading::before { animation-duration: 2.4s; } }
+.pr-report-msg.state-msg { margin: 40px auto; }
 .skeleton {
   position: relative; overflow: hidden; border-radius: var(--radius-sm);
   background: var(--bg-elev); color: transparent !important;

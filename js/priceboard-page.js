@@ -337,7 +337,7 @@ VST.auth.guard().then(function (ctx) {
       b.setAttribute('aria-pressed', on);
     });
     const P = state.pt;
-    if (!P) { $('pb-pt-date').textContent = ''; $('pb-pt-body').innerHTML = '<p class="pbt-empty">Đang tải…</p>'; return; }
+    if (!P) { $('pb-pt-date').textContent = ''; $('pb-pt-body').innerHTML = '<p class="pbt-empty state-msg is-loading">Đang tải…</p>'; return; }
     const d = P.date.split('-');
     $('pb-pt-date').textContent = 'Phiên ' + d[2] + '/' + d[1] + '/' + d[0] + (P.isToday ? ' (đang cập nhật)' : '');
     const r = VST.priceboard.putThrough(P.rows, state.ptEx);
@@ -399,7 +399,7 @@ VST.auth.guard().then(function (ctx) {
   function buildIndexCards() {
     $('pb-indices').innerHTML = cfg.indices.map((ix, i) =>
       '<article class="pb-ix" data-i="' + i + '">' +
-        '<div class="pb-ix-chart"><span class="dim">Đang tải…</span></div>' +
+        '<div class="pb-ix-chart skeleton" aria-label="Đang tải…"></div>' +
         '<div class="pb-ix-info">' +
           '<b class="pb-ix-name">' + esc(ix.name) + '</b>' +
           '<span class="pb-ix-value"></span>' +
@@ -424,6 +424,7 @@ VST.auth.guard().then(function (ctx) {
   function renderIndex(i, r) {
     const card = $('pb-indices').querySelector('[data-i="' + i + '"]');
     const box = card.querySelector('.pb-ix-chart');
+    box.classList.remove('skeleton');
     if (r.error || !r.bars.length) {
       if (!card.classList.contains('has-data')) box.innerHTML = '<span class="dim">Không tải được dữ liệu</span>';
       card.title = r.error ? r.error.message : '';

@@ -390,7 +390,7 @@ VST.auth.guard().then(function (ctx) {
         '<b class="hm-sec-pct ' + cls + '">' + (g.pct == null ? '–' : fmtPct(g.pct)) + '</b>' +
         '<span class="hm-sec-cnt"><span class="up">' + g.up + '</span>/<span class="down">' + g.down + '</span></span>' +
         '</button>';
-    }).join('') : '<p class="dim">Chưa có dữ liệu.</p>';
+    }).join('') : '<p class="state-msg is-empty">Chưa có dữ liệu.</p>';
   }
 
   // Màu: trần/sàn (chỉ kỳ 1 phiên), tăng/giảm theo mức, đứng giá.
