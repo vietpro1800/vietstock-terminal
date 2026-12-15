@@ -187,7 +187,29 @@ window.VST = window.VST || {};
   function fetchJson(url) { return fetchBody(url, 'json'); }
   function fetchText(url) { return fetchBody(url, 'text'); }
 
-  async function fetchBody(url, as, headers) {
+  // Gộp request trùng: cùng một địa chỉ GET (không header riêng) đang chờ thì dùng chung một lượt tải
+  // (giữa các trang trong khung qua sharedMap). Bên đến sau nhận bản sao JSON (structuredClone) để không bên nào
+  // sửa nhầm dữ liệu của bên kia. Xong (thành công hay lỗi) là bỏ khỏi danh sách: không giữ kết quả.
+  let inflight = null;
+  function inflightMap() { return inflight || (inflight = sharedMap('__vstInflight')); }
+  function fetchBody(url, as, headers) {
+    if (headers) return fetchOnce(url, as, headers);
+    const map = inflightMap();
+    const key = as + ' ' + url;
+    const p = map.get(key);
+    if (p) {
+      return p.then(function (v) {
+        return as === 'json' && v && typeof v === 'object' && typeof structuredClone === 'function' ? structuredClone(v) : v;
+      });
+    }
+    const q = fetchOnce(url, as);
+    map.set(key, q);
+    const done = function () { if (map.get(key) === q) map.delete(key); };
+    q.then(done, done);
+    return q;
+  }
+
+  async function fetchOnce(url, as, headers) {
     const ctrl = new AbortController();
     const timer = setTimeout(function () { ctrl.abort(); }, TIMEOUT_MS);
     let res;
