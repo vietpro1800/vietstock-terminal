@@ -79,6 +79,7 @@ window.VST = window.VST || {};
   // Phím tắt ô tìm nhanh của khung (Ctrl/⌘+K, hoặc "/" khi không gõ trong ô nhập) — bấm trong trang con cũng mở được.
   if (embedded) {
     document.addEventListener('keydown', function (e) {
+      if (shell.help && isHelpKey(e)) { e.preventDefault(); shell.help(); return; }
       if (!shell.palette || !isPaletteKey(e)) return;
       e.preventDefault();
       shell.palette();
@@ -87,6 +88,13 @@ window.VST = window.VST || {};
   function isPaletteKey(e) {
     if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'k' || e.key === 'K')) return true;
     if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return false;
+    const t = e.target;
+    return !(t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)));
+  }
+
+  // Phím "?" (ngoài ô nhập) → bảng phím tắt của khung.
+  function isHelpKey(e) {
+    if (e.key !== '?' || e.ctrlKey || e.metaKey || e.altKey) return false;
     const t = e.target;
     return !(t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)));
   }
@@ -295,6 +303,7 @@ window.VST = window.VST || {};
     canOpen: canOpen,
     allowedPages: allowedPages,
     isPaletteKey: isPaletteKey,
+    isHelpKey: isHelpKey,
   };
   // Điều hướng trong ứng dụng: VST.nav.open('dashboard.html?symbol=HPG'). VST.nav.palette() mở ô tìm nhanh của khung
   // (trả về false nếu trang không chạy trong khung).

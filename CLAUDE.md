@@ -50,6 +50,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   Thanh tab `#shell-nav` (trong vỏ `#shell-navwrap`) cuộn ngang: mép mờ khi còn tab khuất (`.can-l`/`.can-r`), con lăn chuột dọc cuộn ngang; từ 900px khi tab tràn (`.over`) có nút `<` `>` (`#shell-nav-prev`/`#shell-nav-next`, mờ khi hết chỗ cuộn); 900–1599px nút Đăng xuất chỉ còn biểu tượng.
   **Điện thoại (< 768px)**: thanh điều hướng dưới `#shell-dock` (lớp `body.has-dock`, ẩn hàng tab trên `#shell-navwrap`): 4 trang chính Tổng quan / Bảng giá / Đồ thị / Đọc báo (`DOCK_MAIN` trong `shell.js`, trang đang mở ngoài 4 trang này thay ô cuối) + nút "Tất cả" mở bảng `#shell-more` mọi trang được cấp (có nút mở ô tìm nhanh).
   Trang trong khung đang tải (iframe mới / đổi địa chỉ, `frames[id].loading`) → vạch tiến trình mảnh `#shell-progress` trên cùng vùng trang (tự tắt sau 20 giây nếu trang không báo nạp xong).
+  **Bảng phím tắt**: phím "?" (ngoài ô nhập, cả trong trang con — `auth.js` `isHelpKey` gọi `VST.shell.help`) → hộp `#shell-help` (tạo bằng JS, danh sách `HELP` trong `shell.js`; thêm phím tắt mới thì ghi vào đây).
   Trang mặc định của khung = `overview` (Tổng quan); `index.html?symbol=` (link cũ) mở `dashboard`.
   **Ô tìm nhanh** (không có nút trên thanh khung): `Ctrl/⌘+K` hoặc "/" (cả khi đang ở trong trang con — `auth.js` bắt phím,
   `VST.nav.palette()` mở từ trang con) → lớp phủ `#shell-palette`; kết quả từ hàm thuần `VST.palette.search` (`js/palette.js`:

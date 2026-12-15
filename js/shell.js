@@ -17,7 +17,7 @@
   let allowed = null; // các trang người dùng được mở (sau khi đăng nhập)
   let current = null;
 
-  VST.shell = { open: open, palette: openPalette };
+  VST.shell = { open: open, palette: openPalette, help: openHelp };
 
   // Đồng hồ chuẩn (js/clock.js): đo độ lệch giờ máy so với máy chủ web ngay khi vào và mỗi lần kiểm phiên bản;
   // trang con nhận độ lệch mới qua sự kiện storage.
@@ -438,7 +438,56 @@
     document.addEventListener('keydown', function (e) {
       if (!$('shell-palette').hidden) { if (e.key === 'Escape') closePalette(); return; }
       if (VST.auth.isPaletteKey(e)) { e.preventDefault(); openPalette(); }
+      else if (VST.auth.isHelpKey && VST.auth.isHelpKey(e)) { e.preventDefault(); openHelp(); }
     });
+  }
+
+  // ---------- Bảng phím tắt (phím "?") ----------
+  const HELP = [
+    { title: 'Chung', keys: [
+      [['Ctrl', 'K'], 'Tìm nhanh mã hoặc trang (⌘ K trên Mac)'], [['/'], 'Tìm nhanh mã hoặc trang'],
+      [['?'], 'Mở bảng phím tắt này'], [['Esc'], 'Đóng hộp đang mở'] ] },
+    { title: 'Ô tìm nhanh', keys: [[['↑', '↓'], 'Chọn kết quả'], [['Enter'], 'Mở kết quả đang chọn']] },
+    { title: 'Đồ thị kỹ thuật', keys: [
+      [['A–Z', '0–9'], 'Gõ thẳng để tìm mã, Enter đổi mã ô đang chọn'],
+      [['Alt', 'T'], 'Đường xu hướng'], [['Alt', 'H'], 'Đường ngang'], [['Alt', 'J'], 'Tia ngang'],
+      [['Alt', 'V'], 'Đường dọc'], [['Alt', 'C'], 'Đường chữ thập'], [['Alt', 'F'], 'Fibonacci thoái lui'],
+      [['Ctrl', 'Z'], 'Hoàn tác hình vẽ'], [['Ctrl', 'Y'], 'Làm lại hình vẽ'], [['Delete'], 'Xóa hình đang chọn'],
+      [['Esc'], 'Hủy hình đang vẽ'] ] },
+  ];
+
+  function openHelp() {
+    let box = $('shell-help');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'shell-help';
+      box.className = 'shell-help';
+      box.setAttribute('role', 'dialog');
+      box.setAttribute('aria-modal', 'true');
+      box.setAttribute('aria-label', 'Phím tắt');
+      box.innerHTML = '<div class="shell-help-box"><div class="shell-more-head"><b>Phím tắt</b>' +
+        '<button type="button" class="shell-more-x" data-act="close" aria-label="Đóng">×</button></div><div class="shell-help-body">' +
+        HELP.map(function (g) {
+          return '<section><h3>' + g.title + '</h3><dl>' + g.keys.map(function (k) {
+            return '<dt>' + k[0].map(function (x) { return '<kbd>' + VST.escapeHtml(x) + '</kbd>'; }).join('<i>+</i>') + '</dt><dd>' + VST.escapeHtml(k[1]) + '</dd>';
+          }).join('') + '</dl></section>';
+        }).join('') + '</div></div>';
+      document.body.appendChild(box);
+      box.addEventListener('click', function (e) {
+        if (e.target === box || e.target.closest('[data-act="close"]')) closeHelp();
+      });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !box.hidden) closeHelp(); });
+    }
+    box.hidden = false;
+    const x = box.querySelector('[data-act="close"]');
+    if (x) x.focus();
+  }
+
+  function closeHelp() {
+    const box = $('shell-help');
+    if (box) box.hidden = true;
+    const f = frames[current];
+    if (f) { try { f.el.contentWindow.focus(); } catch (e) { /* bỏ qua */ } }
   }
 
   function openPalette() {

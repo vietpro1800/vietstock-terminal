@@ -2247,6 +2247,20 @@ body.shell {
 .shell-tab:hover { color: var(--text); background: var(--tint); }
 .shell-tab[aria-current="page"] { color: var(--text); background: var(--accent-soft); font-weight: 600; }
 .shell-frames { position: relative; flex: 1; min-height: 0; }
+/* Bảng phím tắt (phím "?", js/shell.js tạo #shell-help). */
+.shell-help { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; padding: var(--gutter); background: var(--overlay); }
+.shell-help[hidden] { display: none; }
+.shell-help-box {
+  width: 100%; max-width: 640px; max-height: 86vh; max-height: 86dvh; display: flex; flex-direction: column; gap: 10px; padding: 14px 18px;
+  background: var(--sheen), var(--bg-panel); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--pop-shadow);
+}
+.shell-help-body { overflow-y: auto; display: grid; gap: 14px; }
+.shell-help-body h3 { margin: 0 0 6px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-dim); }
+.shell-help-body dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; align-items: center; font-size: 13px; }
+.shell-help-body dt { display: flex; align-items: center; gap: 3px; white-space: nowrap; }
+.shell-help-body dt i { font-style: normal; color: var(--text-dim); font-size: 11px; }
+.shell-help-body dd { margin: 0; color: var(--text); }
+@media (min-width: 720px) { .shell-help-body { grid-template-columns: 1fr 1fr; } .shell-help-body section:last-child { grid-column: 2; grid-row: 1 / span 2; } }
 /* Vạch tiến trình khi trang trong khung đang tải (#shell-progress, js/shell.js). */
 .shell-progress { position: absolute; top: 0; left: 0; right: 0; height: 2px; z-index: 4; pointer-events: none; overflow: hidden; }
 .shell-progress[hidden] { display: none; }
