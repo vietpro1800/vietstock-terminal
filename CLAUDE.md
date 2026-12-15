@@ -46,7 +46,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   (giữ nguyên khi chuyển trang, không tải lại). Trang chức năng đặt `data-page="<id>"` trên `<html>`; mở thẳng sẽ tự chuyển
   về `index.html#<id>`. Trong khung, `<html>` có class `embedded` và `.topbar` của trang bị ẩn (khung hiện tiêu đề và
   `#status-dot`/`#status-text` của trang). Thêm trang mới: thêm vào `PAGES` trong `js/auth.js`. Chuyển trang trong code
-  dùng `VST.nav.open('dashboard.html?symbol=HPG')` (link `<a href>` nội bộ được chặn và đi qua khung tự động).
+  dùng `VST.nav.open('dashboard.html?symbol=HPG')` (link `<a href>` nội bộ được chặn và đi qua khung tự động; link `blob:`/`data:` để tải file thì không).
   Thanh tab `#shell-nav` (trong vỏ `#shell-navwrap`) cuộn ngang: mép mờ khi còn tab khuất (`.can-l`/`.can-r`), con lăn chuột dọc cuộn ngang; từ 900px khi tab tràn (`.over`) có nút `<` `>` (`#shell-nav-prev`/`#shell-nav-next`, mờ khi hết chỗ cuộn); 900–1599px nút Đăng xuất chỉ còn biểu tượng.
   Trang mặc định của khung = `overview` (Tổng quan); `index.html?symbol=` (link cũ) mở `dashboard`.
   **Ô tìm nhanh** (không có nút trên thanh khung): `Ctrl/⌘+K` hoặc "/" (cả khi đang ở trong trang con — `auth.js` bắt phím,
@@ -247,6 +247,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     Thanh công cụ trên điện thoại 2 hàng: nhóm tài sản `#asset-group` co lại và cuộn ngang (mép mờ `.can-r`).
   - `js/shell.js` — khung ứng dụng (`index.html`): thanh điều hướng, tạo/giữ iframe từng trang, đồng bộ `#hash`.
   - `js/heatmap.js` — bản đồ nhiệt thuần (`layout` treemap squarified 2 cấp, `change`, `bucket`, `avgValue`).
+    Nút `#hm-sizeby` GTGD | Vốn hóa (lưu `sizeBy` trong `vst.heatmap.v1`): vốn hóa = số CP ratios.json (`FundamentalSource.getAllRatios`) × giá đóng cửa cuối; lỗi thì quay về GTGD.
     `js/heatmap-page.js` — logic `heatmap.html` (cấu hình `VST.config.heatmap`, màu `--hm-*`, giá realtime qua `VST.SsiBoardFeed`).
     Kiểm thử: `node tests/heatmap.test.js` (phải đạt hết nếu sửa `heatmap.js`).
   - `js/signals.js` — cảnh báo Mua/Bán thuần (`find` tín hiệu của các chiến lược `VST.backtest.STRATEGIES` trong N phiên,
@@ -403,7 +404,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     Kiểm thử: `node tests/rrg.test.js` (phải đạt hết nếu sửa `rrg.js` hoặc `indicators.js`).
   - `js/scan.js` — bộ lọc cổ phiếu thuần (`metrics(bars)` tính chỉ số một lần, `run(rows, filters)` lọc; danh sách
     tiêu chí `CRITERIA` và bộ lọc mẫu `PRESETS`). `js/scan-page.js` — logic trang `scan.html`; danh sách mã lấy từ
-    `VST.universe` (phạm vi lọc theo sàn hoặc ngành). Kiểm thử: `node tests/scan.test.js` (phải đạt hết nếu sửa `scan.js` hoặc `indicators.js`).
+    `VST.universe` (phạm vi lọc theo sàn hoặc ngành). Nút `#scan-export` "Xuất CSV" tải kết quả đang hiện (đúng thứ tự sắp xếp) bằng hàm thuần `VST.scan.toCsv` (BOM UTF-8, dấu phẩy). Kiểm thử: `node tests/scan.test.js` (phải đạt hết nếu sửa `scan.js` hoặc `indicators.js`).
   - `js/auth.js` — Supabase client, `VST.auth.guard()`, thanh người dùng, dịch lỗi sang tiếng Việt.
   - `js/login.js`, `js/reset.js`, `js/admin.js` — logic riêng của `login.html`,
     `reset-password.html`, `admin.html`. `login.html` kiểu trang mở đầu: tiêu đề lớn + thẻ đăng nhập trên nền video

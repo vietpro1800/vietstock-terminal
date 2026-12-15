@@ -102,6 +102,7 @@ VST.auth.guard().then(function (ctx) {
 
     $('scan-reset').addEventListener('click', function () { state.on = {}; syncCriteria(); changed(); });
     $('scan-reload').addEventListener('click', load);
+    $('scan-export').addEventListener('click', exportCsv);
     $('notice-close').addEventListener('click', function () { $('notice').hidden = true; });
   }
 
@@ -288,6 +289,10 @@ VST.auth.guard().then(function (ctx) {
     });
 
     sortRows(matches, cols);
+    state.lastMatches = matches;
+    state.lastCols = cols;
+    const ex = $('scan-export');
+    if (ex) ex.disabled = !matches.length;
     renderSummary(matches.length, pool.length, nActive, miss);
     renderList(matches, cols, nActive);
   }
@@ -322,6 +327,27 @@ VST.auth.guard().then(function (ctx) {
       state.cachedAt ? 'tải lúc ' + fmtClock(state.cachedAt) : '',
     ];
     $('scan-summary').innerHTML = parts.filter(Boolean).join(' · ');
+  }
+
+  // Xuất kết quả đang hiện ra file CSV (mở bằng Excel / Google Sheets).
+  function exportCsv() {
+    const rows = state.lastMatches || [];
+    if (!rows.length) { showNotice('Chưa có mã nào trong kết quả để xuất.'); return; }
+    const cols = state.lastCols || COLUMNS;
+    const header = cols.map((c) => c.label);
+    const body = rows.map((r) => cols.map(function (c) {
+      if (c.key === 'passed') return r.passed;
+      if (c.key === 'sector') return r.industry;
+      return c.get(r);
+    }));
+    const blob = new Blob([scan.toCsv(header, body)], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'loc-ma_' + new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10) + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
 
   function renderList(rows, cols, nActive) {
