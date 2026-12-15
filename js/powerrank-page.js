@@ -57,6 +57,18 @@ VST.auth.guard().then(function (ctx) {
     unsaved: {},     // tên file → File đã nạp nhưng chưa lưu lên máy chủ (chỉ admin)
     storeMsg: '',    // dòng trạng thái lưu/tải bản lưu (chỉ admin)
   };
+  // Bộ lọc nhanh / so sánh mã (khai báo trước bind() để tránh dùng trước khi khởi tạo).
+  const scr = VST.prScreen;
+  const SCR_KEY = 'vst.powerrank.filters.v1';
+  const scrState = (function () {
+    let o = {};
+    try { o = JSON.parse(localStorage.getItem(SCR_KEY)) || {}; } catch (e) { o = {}; }
+    return { filter: scr.clean(o.filter), saved: scr.saved.clean(o.saved), cmp: scr.parseSymbols(Array.isArray(o.cmp) ? o.cmp.join(',') : '') };
+  })();
+  function saveScreen() {
+    try { localStorage.setItem(SCR_KEY, JSON.stringify({ filter: scrState.filter, saved: scrState.saved, cmp: scrState.cmp })); } catch (e) { /* bỏ qua */ }
+  }
+
   const store = ctx.profile && ctx.profile.role === 'admin' ? new VST.PowerrankStore() : null;
   let saveChain = Promise.resolve();
 
@@ -121,6 +133,7 @@ VST.auth.guard().then(function (ctx) {
       state.shown = PAGE_SIZE;
       render();
     });
+    bindScreen();
     $('pr-head').addEventListener('click', function (e) {
       const th = e.target.closest('th[data-sort]');
       if (!th) return;
@@ -218,6 +231,7 @@ VST.auth.guard().then(function (ctx) {
     renderInfo();
     render();
     renderDetail();
+    renderCompare();
   }
 
   // ---------- Đọc file ----------
@@ -545,6 +559,7 @@ VST.auth.guard().then(function (ctx) {
     if (sc.indexOf('ex:') === 0) rows = rows.filter((r) => r.exchange === sc.slice(3));
     else if (sc.indexOf('s:') === 0) rows = rows.filter((r) => r.sector === sc.slice(2));
     if (state.search) rows = rows.filter((r) => r.symbol.indexOf(state.search) === 0);
+    rows = scr.apply(rows, scrState.filter);
     const sort = view().sort;
     const col = cols.find((c) => c.key === sort.key) || cols[0];
     const dir = col.key === sort.key ? sort.dir : 1;
@@ -554,6 +569,125 @@ VST.auth.guard().then(function (ctx) {
       if (col.text) return dir * String(x).localeCompare(String(y), 'vi') || a.rank - b.rank;
       return dir * (x - y) || a.rank - b.rank;
     });
+  }
+
+  // ---------- Bộ lọc nhanh, bộ lọc đã lưu, so sánh mã, xuất CSV ----------
+
+  function bindScreen() {
+    $('pr-scr-presets').innerHTML = scr.PRESETS.map((p, i) => '<button type="button" class="btn btn-sm" data-preset="' + i + '" title="' +
+      esc(scr.describe(p.f)) + '">' + esc(p.name) + '</button>').join('');
+    $('pr-scr-fields').innerHTML = scr.FIELDS.map(function (d) {
+      if (d.type === 'flag') return '<label class="pr-scr-flag"><input type="checkbox" data-f="' + d.key + '"> ' + esc(d.label) + '</label>';
+      return '<label class="form-field"><span>' + esc(d.label) + '</span><input class="input" type="text" inputmode="decimal" data-f="' + d.key + '"></label>';
+    }).join('');
+    const setFilter = function (f) {
+      scrState.filter = scr.clean(f);
+      saveScreen();
+      fillScreen();
+      state.shown = PAGE_SIZE;
+      render();
+    };
+    $('pr-scr-presets').addEventListener('click', function (e) {
+      const b = e.target.closest('button[data-preset]');
+      if (b) setFilter(scr.PRESETS[+b.dataset.preset].f);
+    });
+    $('pr-scr-fields').addEventListener('change', function () {
+      const f = {};
+      Array.prototype.forEach.call(this.querySelectorAll('[data-f]'), function (inp) {
+        f[inp.dataset.f] = inp.type === 'checkbox' ? inp.checked : inp.value;
+      });
+      setFilter(f);
+    });
+    $('pr-scr-clear').addEventListener('click', function () { setFilter({}); });
+    $('pr-scr-save').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const name = $('pr-scr-name').value.trim();
+      if (!name) { $('pr-scr-name').focus(); return; }
+      if (scr.isEmpty(scrState.filter)) { showNotice('Chưa có tiêu chí lọc nào để lưu.'); return; }
+      scrState.saved = scr.saved.save(scrState.saved, name, scrState.filter);
+      $('pr-scr-name').value = '';
+      saveScreen();
+      fillScreen();
+    });
+    $('pr-scr-saved').addEventListener('click', function (e) {
+      const x = e.target.closest('button[data-del]');
+      if (x) { scrState.saved = scr.saved.remove(scrState.saved, x.dataset.del); saveScreen(); fillScreen(); return; }
+      const b = e.target.closest('button[data-saved]');
+      const it = b && scrState.saved.find((s) => s.name === b.dataset.saved);
+      if (it) setFilter(it.f);
+    });
+    $('pr-csv').addEventListener('click', exportCsv);
+    $('pr-cmp-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      scrState.cmp = scr.parseSymbols($('pr-cmp-input').value);
+      saveScreen();
+      renderCompare();
+    });
+    $('pr-cmp-add').addEventListener('click', function () {
+      if (!state.selected) { showNotice('Chọn một mã trong bảng trước.'); return; }
+      scrState.cmp = scr.parseSymbols(scrState.cmp.filter((s) => s !== state.selected).concat(state.selected).slice(-scr.MAX_CMP).join(','));
+      saveScreen();
+      renderCompare();
+    });
+    $('pr-cmp-out').addEventListener('click', function (e) {
+      const x = e.target.closest('button[data-cmp-del]');
+      if (x) { scrState.cmp = scrState.cmp.filter((s) => s !== x.dataset.cmpDel); saveScreen(); renderCompare(); return; }
+      const a = e.target.closest('button[data-cmp-sym]');
+      if (a) select(a.dataset.cmpSym, true);
+    });
+    if (!scr.isEmpty(scrState.filter)) $('pr-scr').open = true;
+    fillScreen();
+  }
+
+  function fillScreen() {
+    const f = scrState.filter;
+    Array.prototype.forEach.call($('pr-scr-fields').querySelectorAll('[data-f]'), function (inp) {
+      if (inp.type === 'checkbox') inp.checked = !!f[inp.dataset.f];
+      else inp.value = f[inp.dataset.f] != null ? String(f[inp.dataset.f]).replace('.', ',') : '';
+    });
+    $('pr-scr-on').textContent = scr.isEmpty(f) ? '' : '· đang lọc';
+    $('pr-scr-saved').innerHTML = scrState.saved.length ? '<span class="dim">Bộ lọc của tôi:</span>' + scrState.saved.map((s) =>
+      '<span class="pr-scr-item"><button type="button" class="btn btn-sm" data-saved="' + esc(s.name) + '" title="' + esc(scr.describe(s.f)) + '">' + esc(s.name) + '</button>' +
+      '<button type="button" class="btn btn-sm pr-scr-x" data-del="' + esc(s.name) + '" aria-label="Xóa bộ lọc ' + esc(s.name) + '">×</button></span>').join('') : '';
+    $('pr-cmp-input').value = scrState.cmp.join(', ');
+  }
+
+  function renderCompare() {
+    const out = $('pr-cmp-out');
+    $('pr-cmp-input').value = scrState.cmp.join(', ');
+    const d = cur();
+    if (!scrState.cmp.length) { out.innerHTML = ''; return; }
+    if (!d || !d.result) { out.innerHTML = '<p class="state-msg is-empty">Nạp file FiinPro để so sánh.</p>'; return; }
+    const c = scr.compare(d.result.rows, scrState.cmp, model().GROUPS);
+    const miss = c.missing.length ? '<p class="dim">Không có trong tab ' + (state.kind === 'bank' ? 'Ngân hàng' : 'Doanh nghiệp') + ': ' + esc(c.missing.join(', ')) + '</p>' : '';
+    if (!c.symbols.length) { out.innerHTML = miss; return; }
+    const f = { int: (v) => String(v), d1: (v) => fmtNum(v, 1), d2: (v) => fmtNum(v, 2), mark: fmtMark,
+      pct: (v) => (v > 0 ? '+' : '') + fmtNum(v * 100, 1) + '%' };
+    out.innerHTML = miss + '<div class="table-scroll"><table class="board pr-cmp-table"><thead><tr><th>Chỉ tiêu</th>' +
+      c.symbols.map((s, i) => '<th class="num"><button type="button" class="pr-sym" data-cmp-sym="' + esc(s) + '">' + esc(s) + '</button>' +
+        '<button type="button" class="pr-scr-x" data-cmp-del="' + esc(s) + '" aria-label="Bỏ ' + esc(s) + '">×</button>' +
+        '<small class="dim">' + esc(c.info[i].exchange || '') + '</small></th>').join('') + '</tr></thead><tbody>' +
+      c.rows.map((r) => '<tr><td>' + esc(r.label) + '</td>' + r.values.map((v, i) =>
+        '<td class="num' + (i === r.best ? ' pr-cmp-best' : '') + '">' + (v == null ? '–' : f[r.fmt](v)) + '</td>').join('') + '</tr>').join('') +
+      '</tbody></table></div><p class="form-hint">Ô tô đậm là mã tốt nhất ở chỉ tiêu đó (điểm, tiềm năng cao hơn; P/E, P/B, hạng thấp hơn).</p>';
+  }
+
+  function exportCsv() {
+    const cols = columns();
+    const rows = visibleRows(cols);
+    if (!rows.length) return;
+    const csvCols = cols.map(function (c) {
+      if (c.key === 'iv') return { label: 'Giá trị nội tại (nghìn đồng)', get: c.get };
+      if (c.key === 'price') return { label: 'Giá (nghìn đồng)', get: c.get };
+      return { label: c.label, get: c.get };
+    });
+    const blob = new Blob([scr.toCsv(rows, csvCols)], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'XepHang_' + (state.kind === 'bank' ? 'NganHang' : 'DoanhNghiep') + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
 
   function renderHead(cols) {
@@ -583,6 +717,7 @@ VST.auth.guard().then(function (ctx) {
     const scopeLabel = $('pr-scope').selectedOptions[0] ? $('pr-scope').selectedOptions[0].textContent.replace(/ \(\d+ mã\)$/, '') : '';
     $('pr-summary').innerHTML = '<b>' + rows.length + '</b> mã · ' + esc(scopeLabel) +
       (state.search ? ' · tìm "' + esc(state.search) + '"' : '') +
+      (scr.isEmpty(scrState.filter) ? '' : ' · lọc: ' + esc(scr.describe(scrState.filter))) +
       ' · thang tổng điểm 0–100, vĩ mô ' + fmtNum(state.macro, 2) + '/10';
     if (!rows.length) {
       $('pr-list').innerHTML = '<tr><td colspan="' + cols.length + '" class="dim center pr-empty">Không có mã nào khớp.</td></tr>';
@@ -606,6 +741,7 @@ VST.auth.guard().then(function (ctx) {
           }).join('') + '</tr>';
       }).join('');
     }
+    $('pr-csv').disabled = !rows.length;
     $('pr-more').hidden = rows.length <= shown.length;
     $('pr-more').textContent = 'Hiện thêm (' + (rows.length - shown.length) + ' mã)';
   }

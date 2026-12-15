@@ -284,7 +284,9 @@ VST.auth.guard().then(function (ctx) {
     d.querySelector('.pbd-live').innerHTML =
       '<div class="pbd-head"><div class="pbd-title"><b class="pbd-sym">' + esc(s) + '</b><span class="pbd-ex">' + (EXN[r.exchange] || '') + '</span>' +
       (info ? '<small>' + esc(info.industry) + '</small>' : '') + '</div>' +
-      '<button type="button" class="pbd-x" data-act="close" aria-label="Đóng">×</button></div>' +
+      '<div class="pbd-nav"><button type="button" class="pbd-x" data-act="prev" title="Mã phía trên trong bảng (phím ↑)" aria-label="Mã phía trên">‹</button>' +
+      '<button type="button" class="pbd-x" data-act="next" title="Mã phía dưới trong bảng (phím ↓)" aria-label="Mã phía dưới">›</button>' +
+      '<button type="button" class="pbd-x" data-act="close" aria-label="Đóng">×</button></div></div>' +
       '<div class="pbd-price"><b class="' + c('price') + '">' + t('price') + '</b><span class="' + c('chg') + '">' + t('chg') + ' (' + t('pct') + ')</span></div>' +
       '<div class="pbd-grid">' + cell('Trần', 'ceil', 'ceil') + cell('TC', 'ref', 'ref') + cell('Sàn', 'floor', 'floor') +
       cell('Cao', 'high') + cell('Thấp', 'low') + cell('Tổng KL', 'total', '') +
@@ -334,6 +336,17 @@ VST.auth.guard().then(function (ctx) {
     renderDetailAlerts();
   }
 
+  // Mã kế tiếp theo đúng thứ tự đang hiện trên bảng (kể cả khi đang sắp xếp); hết bảng thì vòng lại.
+  function stepDetail(dir) {
+    const list = Array.from(table.tbody.querySelectorAll('tr[data-symbol]')).map((tr) => tr.dataset.symbol);
+    if (list.length < 2 || !state.detail) return;
+    let i = list.indexOf(state.detail);
+    for (let k = 0; k < list.length; k++) {
+      i = i < 0 ? (dir > 0 ? 0 : list.length - 1) : (i + dir + list.length) % list.length;
+      if (table.detail(list[i])) { state.detail = list[i]; renderDetail(); return; }
+    }
+  }
+
   function bindDetail() {
     const d = $('pb-detail');
     d.addEventListener('click', function (e) {
@@ -342,6 +355,7 @@ VST.auth.guard().then(function (ctx) {
       if (!b) return;
       const s = state.detail;
       if (b.dataset.act === 'close') d.close();
+      else if (b.dataset.act === 'prev' || b.dataset.act === 'next') stepDetail(b.dataset.act === 'next' ? 1 : -1);
       else if (b.dataset.act === 'chart') { d.close(); VST.nav.open('dashboard.html?symbol=' + encodeURIComponent(s)); }
       else if (b.dataset.act === 'overview') { d.close(); VST.nav.open('overview.html?symbol=' + encodeURIComponent(s)); }
       else if (b.dataset.act === 'pin') { togglePin(s); if (table.detail(s)) renderDetail(); else d.close(); }
@@ -361,6 +375,13 @@ VST.auth.guard().then(function (ctx) {
     });
     window.addEventListener('storage', function (e) { if (e.key === ALERT_KEY && d.open) renderDetailAlerts(); });
     d.addEventListener('close', function () { state.detail = null; d.dataset.sym = ''; });
+    // ↑ / ↓ (ngoài ô nhập) chuyển sang mã phía trên / dưới trong bảng, như lướt bảng giá.
+    d.addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+      if (e.target.closest('input, select, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
+      e.preventDefault();
+      stepDetail(e.key === 'ArrowDown' ? 1 : -1);
+    });
   }
 
   // ---------- Giao dịch thỏa thuận ----------

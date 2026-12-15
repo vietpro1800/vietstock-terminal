@@ -2,6 +2,19 @@
 // tăng/giảm mạnh, coin đang được quan tâm, bản đồ nhiệt, phái sinh (funding, OI), quy đổi coin ↔ USD ↔ VND, tin tức.
 // Hàm thuần ở js/crypto.js (VST.crypto), lấy dữ liệu qua VST.CryptoSource (data.js). Chạy sau khi xác nhận đã đăng nhập.
 VST.auth.guard().then(function (ctx) {
+
+  // Nút "?" giải thích từng khối (js/help-tips.js).
+  if (VST.helpTips) VST.helpTips.mount({
+    'cr-stats-title': 'Tổng vốn hóa và khối lượng giao dịch 24 giờ của toàn thị trường tiền mã hóa, cùng tỷ trọng vốn hóa của BTC và ETH (dominance), theo CoinGecko.',
+    'cr-fng-title': 'Chỉ số 0–100 của alternative.me đo tâm lý thị trường từ biến động giá, khối lượng, mạng xã hội và xu hướng tìm kiếm. Dưới 25 là sợ hãi tột độ, trên 75 là tham lam tột độ.',
+    'cr-table-title': '100 đồng coin có vốn hóa lớn nhất. Vốn hóa = giá × lượng coin đang lưu hành. Cột % là thay đổi trong 1 giờ, 24 giờ, 7 ngày; giá cập nhật liên tục từ Binance. Bấm một dòng để xem chi tiết, bấm ★ để theo dõi.',
+    'cr-movers-title': 'Coin tăng và giảm mạnh nhất 24 giờ trong top 100, chỉ tính coin có khối lượng 24 giờ từ 5 triệu USD để bỏ coin ít giao dịch.',
+    'cr-trend-title': 'Coin được tìm kiếm nhiều nhất trên CoinGecko trong 24 giờ qua. Đây là mức độ quan tâm, không phải khuyến nghị mua.',
+    'cr-heat-title': 'Mỗi ô là một coin, ô càng lớn vốn hóa càng lớn. Màu theo % thay đổi của khung thời gian đang chọn: xanh là tăng, đỏ là giảm.',
+    'cr-conv-title': 'Quy đổi giữa coin, USD và VND theo giá hiện tại và tỷ giá bán USD của Vietcombank (có thể nhập tỷ giá khác).',
+    'cr-deriv-title': 'Funding là phí trả định kỳ giữa bên mua và bên bán hợp đồng vĩnh cửu trên Binance: dương là bên mua trả bên bán (thị trường đang nghiêng về mua), âm là ngược lại. Chênh lệch là giá hợp đồng so với giá chỉ số. OI (hợp đồng mở) là tổng giá trị các hợp đồng chưa đóng.',
+    'cr-news-title': 'Tin có nhắc tới tiền mã hóa, lấy từ các báo tài chính tổng hợp.',
+  });
   const cr = VST.crypto;
   const hm = VST.heatmap;
   const esc = VST.escapeHtml;
