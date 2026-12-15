@@ -266,7 +266,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     Kiểm thử: `node tests/signals.test.js` (phải đạt hết nếu sửa `signals.js` hoặc `backtest.js`).
     **Cảnh báo giá** (như TradingView, thẻ `.sg-price`, lớp CSS tiền tố `sga-`): hàm thuần `js/price-alerts.js` (`VST.priceAlerts`: `OPS` giá ≥ / ≤ / cắt lên / cắt xuống /
     % tăng / giảm từ tham chiếu, `clean`, `normalize`, `check(a, giá trước, tin)`, `describe`; tối đa 50), lưu `localStorage` `vst.pricealerts.v1`; chỉ cổ phiếu có giá realtime SSI,
-    mã có cảnh báo chờ được theo dõi trước, báo 1 lần + thông báo trình duyệt, chỉ khi trang Cảnh báo đang mở. Đồ thị kỹ thuật có nút `#alert-btn` "Báo giá" (hộp `#alert-panel`, lớp `alw-`, `dashboard.html` nạp `price-alerts.js`) tạo / xóa cảnh báo của mã ô đang chọn, điền sẵn giá đóng cửa cuối, dùng chung khóa `vst.pricealerts.v1`; trang Cảnh báo đọc lại khi khóa đổi (sự kiện `storage`). Kiểm thử: `node tests/price-alerts.test.js`.
+    mã có cảnh báo chờ được theo dõi trước, báo 1 lần + thông báo trình duyệt, chỉ khi trang Cảnh báo đang mở. Đồ thị kỹ thuật có nút `#alert-btn` "Báo giá" (hộp `#alert-panel`, lớp `alw-`, `dashboard.html` nạp `price-alerts.js`) tạo / xóa cảnh báo của mã ô đang chọn, điền sẵn giá đóng cửa cuối, dùng chung khóa `vst.pricealerts.v1`; trang Cảnh báo đọc lại khi khóa đổi (sự kiện `storage`). Cảnh báo theo mức giá (≥ / ≤ / cắt lên / cắt xuống) chưa báo hiện thành **đường nét đứt màu đứng giá** có nhãn "Báo giá: …" trên biểu đồ mọi ô cùng mã (`ChartView.setAlertLines([{ price, label }])`, nhóm overlay `alerts` dùng `vstAutoLine` chỉ xem, không vào danh sách hình vẽ; app.js `syncAlertLines`). Kiểm thử: `node tests/price-alerts.test.js`.
   - `js/paper.js` — danh mục giả lập thuần (`normalize` cấu hình, `simulate` chia vốn đều và chạy `VST.backtest.run`
     cho từng mã, `summarize` lãi/lỗ đã chốt/tạm tính, có giá realtime). `js/paper-page.js` — logic `paper.html`;
     chỉ lưu cấu hình ở bảng `paper_portfolios` (Supabase, RLS theo chủ sở hữu), giao dịch tính lại từ dữ liệu giá; bảng "Lợi nhuận theo tháng" `#pp-monthly` (`VST.backtest.monthlyReturns` trên giá trị danh mục) và nút `#pp-export` "Xuất CSV" (giao dịch đã đóng + vị thế đang nắm, `VST.backtest.toCsv`).
@@ -347,7 +347,9 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     `quoteState` trần/sàn + % tới trần qua `VST.priceboard`, `burning` số nén nhang còn cháy). `js/temple-page.js` — logic
     `temple.html` (cấu hình `VST.config.temple`, màu `--tp-*`; bảng giá rổ VN30 + mã đang khấn, giá realtime qua `VST.SsiBoardFeed`;
     lời khấn/nhang ở bảng `temple_prayers` (Supabase realtime + presence đếm đạo hữu), thiếu bảng thì "demo offline" lưu `localStorage`;
-    công đức gõ mõ chỉ lưu `localStorage`; âm thanh Web Audio tự tổng hợp). Kiểm thử: `node tests/temple.test.js`.
+    công đức gõ mõ chỉ lưu `localStorage`; âm thanh Web Audio tự tổng hợp). **Sổ linh nghiệm** (`#tp-ledger`): mỗi lần khấn / thắp nhang thành công ghi giá lúc đó
+    (`localStorage` `vst.temple.wishes.v1`, tối đa 100, cùng mã cùng loại trong 10 phút ghi 1 lần; hàm thuần `tp.cleanWishes`, `tp.addWish`, `tp.ledger`), mở sổ thì đối chiếu giá hiện tại
+    (bảng giá trong điện, mã khác tải nến ngày) → % từ lúc khấn, "Linh" khi giá cao hơn, tỷ lệ linh nghiệm. Kiểm thử: `node tests/temple.test.js`.
   - `js/powerrank.js` — xếp hạng cơ bản thuần, phỏng theo MBS Power Rank, 2 mô hình trong `VST.powerrank.MODELS`:
     `corp` (doanh nghiệp, 23 tiêu chí so với TB ngành ICB cấp 2) và `bank` (ngân hàng, 41 tiêu chí kiểu CAMELS so với
     TB các ngân hàng niêm yết). `parseTable` đọc bảng xuất FiinPro theo tiêu đề cột "chỉ tiêu + Quý/Năm" và tự nhận loại

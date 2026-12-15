@@ -3171,6 +3171,11 @@ button.tp-tile:hover { border-color: var(--tp-gold-dim); }
 .tp-row.mine .tp-row-meta b { color: var(--tp-gold); }
 .tp-row-meta { color: var(--tp-dim); font-size: 12px; display: flex; align-items: center; gap: 4px; }
 .tp-row-body { overflow-wrap: anywhere; }
+.tp-log + .tp-log { margin-top: 6px; }
+.tp-ledger-sum { margin: 0 0 6px; font-size: 13px; color: var(--tp-dim); }
+.tp-ledger-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; margin: 0 0 8px; font-size: 11px; color: var(--tp-dim); }
+.tp-del-all { min-height: 32px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: none; color: var(--tp-dim); font: inherit; cursor: pointer; }
+.tp-del-all:hover { color: var(--down); border-color: var(--down); }
 .tp-del { margin-left: auto; min-width: 32px; min-height: 28px; background: none; border: 0; color: var(--tp-dim); font-size: 18px; cursor: pointer; }
 
 .tp-compose {

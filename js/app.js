@@ -614,6 +614,7 @@ VST.auth.guard().then(function (ctx) {
       // Coin chưa biết số lẻ (giá từ vài chục nghìn USD tới phần triệu USD) → theo giá đóng cửa cuối.
       const wa = assetOf(symbol);
       if (wa && !wa.decimals && bars.length) r.view.setPrecision(VST.assets.decimalsFor(bars[bars.length - 1].close));
+      syncAlertLines(); // đường cảnh báo giá theo mã mới (vẽ cùng dữ liệu)
       r.view.setData(symbol, bars, tf, keepView);
       loadCompare(i);
       if (bars.length) {
@@ -776,7 +777,20 @@ VST.auth.guard().then(function (ctx) {
     return !VST.universe || !VST.universe.info || !!VST.universe.info[sym];
   }
 
+  // Đường mức cảnh báo giá (Giá ≥ / ≤ / cắt lên / cắt xuống, chưa báo) trên biểu đồ mỗi ô.
+  function syncAlertLines() {
+    if (!PA) return;
+    const all = readAlerts();
+    rt.forEach(function (r, i) {
+      if (!r || !r.view || !r.view.setAlertLines) return;
+      const sym = state.cells[i].symbol;
+      r.view.setAlertLines(all.filter((a) => a.symbol === sym && !a.firedAt && PA.op(a.op).unit === 'price')
+        .map((a) => ({ price: +a.value, label: 'Báo giá: ' + PA.describe(a).replace(sym + ' ', '') })));
+    });
+  }
+
   function renderAlertBtn() {
+    syncAlertLines();
     const btn = $('alert-btn');
     if (!btn || !PA) return;
     const n = readAlerts().filter((a) => a.symbol === cur().symbol && !a.firedAt).length;
