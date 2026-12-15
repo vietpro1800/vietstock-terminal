@@ -276,7 +276,8 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     thì lưu `localStorage`. Chỉ chiến lược có sẵn mới đẩy được sang `paper_portfolios`.
     Kiểm thử: `node tests/quant.test.js` (phải đạt hết nếu sửa `quant.js` hoặc `backtest.js`).
   - `js/reader.js` — đọc báo thuần (`parseFeed` RSS/Atom bằng regex, `fromRss2Json`, `tag`, `merge` gộp tin trùng theo
-    link/tiêu đề, `filter` theo chuyên mục/báo/từ khóa không dấu). `js/reader-page.js` — logic `reader.html`; danh sách báo,
+    link/tiêu đề, `filter` theo chuyên mục/báo/từ khóa không dấu; `toggleSaved`/`cleanSaved`/`markRead` = tin lưu đọc sau (nút ☆ `.rd-save`, mục "★ Đã lưu", tối đa 200)
+    và tin đã đọc (tiêu đề mờ `.rd-read`, tối đa 500), lưu `localStorage` `vst.reader.saved.v1`). `js/reader-page.js` — logic `reader.html`; danh sách báo,
     feed RSS, chuyên mục, proxy CORS ở `VST.config.reader`. Dữ liệu: `VST.FeedSource` (qua proxy, thử lần lượt) và
     `VST.NewsSource` (news-crawler) trong `data.js`. Kiểm thử: `node tests/reader.test.js` (phải đạt hết nếu sửa `reader.js`).
   - `js/macro.js` — trang **Vĩ mô** thuần (`VST.macro`): quốc gia (`COUNTRIES` mã tiền tệ / IMF / World Bank / BIS), lịch kinh tế

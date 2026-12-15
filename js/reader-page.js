@@ -9,6 +9,8 @@ VST.auth.guard().then(function (ctx) {
   const STORE_KEY = 'vst.reader.v1';
   const CAT_LABEL = {};
   rcfg.categories.forEach((c) => { CAT_LABEL[c.id] = c.label; });
+  CAT_LABEL.saved = 'Đã lưu';
+  const MINE_KEY = 'vst.reader.saved.v1'; // { saved: [tin gọn], read: [link] }
 
   const feeds = new VST.FeedSource({ proxies: rcfg.proxies, cacheMs: rcfg.cacheMinutes * 60000 });
 
@@ -24,7 +26,15 @@ VST.auth.guard().then(function (ctx) {
     loading: false,
     token: 0,
     lastLoad: 0,
+    saved: [],
+    read: [],
   };
+  (function () {
+    let m = {};
+    try { m = JSON.parse(localStorage.getItem(MINE_KEY)) || {}; } catch (e) { /* dữ liệu hỏng: bỏ */ }
+    state.saved = rd.cleanSaved(m.saved);
+    state.read = rd.markRead(m.read, null);
+  })();
 
   VST.auth.mountUserBar($('user-bar'), ctx.profile, 'reader');
   buildControls();
@@ -36,7 +46,27 @@ VST.auth.guard().then(function (ctx) {
 
   function buildControls() {
     $('rd-cats').innerHTML = rcfg.categories.map((c) =>
-      '<button type="button" data-cat="' + c.id + '">' + esc(c.label) + '</button>').join('');
+      '<button type="button" data-cat="' + c.id + '">' + esc(c.label) + '</button>').join('') +
+      '<button type="button" data-cat="saved">★ Đã lưu <span id="rd-saved-n" class="count"></span></button>';
+    $('rd-list').addEventListener('click', function (e) {
+      const btn = e.target.closest('.rd-save');
+      if (btn) {
+        e.preventDefault();
+        const link = btn.dataset.link;
+        const it = state.items.find((x) => x.link === link) || state.saved.find((x) => x.link === link);
+        state.saved = rd.toggleSaved(state.saved, it);
+        saveMine();
+        renderList();
+        return;
+      }
+      const a = e.target.closest('a.rd-link');
+      if (a) {
+        state.read = rd.markRead(state.read, a.getAttribute('href'));
+        saveMine();
+        const art = a.closest('.rd-item');
+        if (art) art.classList.add('rd-read');
+      }
+    });
     $('rd-cats').addEventListener('click', function (e) {
       const b = e.target.closest('button[data-cat]');
       if (!b) return;
@@ -161,7 +191,8 @@ VST.auth.guard().then(function (ctx) {
       b.setAttribute('aria-pressed', on);
     });
 
-    const inCat = rd.filter(state.items, { cat: state.cat });
+    const isSaved = state.cat === 'saved';
+    const inCat = rd.filter(isSaved ? state.saved : state.items, { cat: isSaved ? 'all' : state.cat });
     const counts = {};
     inCat.forEach((it) => { counts[it.sourceId] = (counts[it.sourceId] || 0) + 1; });
     rcfg.sources.forEach(function (s) {
@@ -180,10 +211,19 @@ VST.auth.guard().then(function (ctx) {
 
   function renderList() {
     const sources = new Set(rcfg.sources.filter((s) => !state.off.has(s.id)).map((s) => s.id));
-    const hits = rd.filter(state.items, { cat: state.cat, sources: sources, q: state.q });
+    const isSaved = state.cat === 'saved';
+    const hits = isSaved ? rd.filter(state.saved, { q: state.q })
+      : rd.filter(state.items, { cat: state.cat, sources: sources, q: state.q });
     const page = hits.slice(0, state.shown);
+    const savedSet = new Set(state.saved.map((x) => x.link));
+    const readSet = new Set(state.read);
+    $('rd-saved-n').textContent = state.saved.length ? state.saved.length : '';
 
-    if (!state.items.length) {
+    if (isSaved) {
+      $('rd-summary').textContent = state.saved.length
+        ? hits.length + ' tin đã lưu' + (state.q.trim() ? ' khớp “' + state.q.trim() + '”' : '') + ' (lưu trên máy này)'
+        : 'Chưa lưu tin nào. Bấm ☆ ở góc tin để lưu đọc sau.';
+    } else if (!state.items.length) {
       $('rd-summary').textContent = state.loading ? 'Đang tải tin…' : 'Chưa có tin.';
     } else {
       $('rd-summary').textContent = hits.length
@@ -192,8 +232,11 @@ VST.auth.guard().then(function (ctx) {
     }
 
     $('rd-list').innerHTML = page.map(function (it) {
-      const cat = state.cat === 'all' ? CAT_LABEL[it.cats[0]] : '';
-      return '<article class="rd-item">' +
+      const cat = state.cat === 'all' || isSaved ? CAT_LABEL[it.cats[0]] || '' : '';
+      const on = savedSet.has(it.link);
+      return '<article class="rd-item' + (readSet.has(it.link) ? ' rd-read' : '') + '">' +
+        '<button type="button" class="rd-save' + (on ? ' on' : '') + '" data-link="' + esc(it.link) + '" aria-pressed="' + on + '" title="' +
+          (on ? 'Bỏ lưu' : 'Lưu đọc sau') + '" aria-label="' + (on ? 'Bỏ lưu tin' : 'Lưu tin đọc sau') + '">' + (on ? '★' : '☆') + '</button>' +
         '<a class="rd-link" href="' + esc(it.link) + '" target="_blank" rel="noopener noreferrer">' +
           (it.image ? '<span class="rd-thumb"><img src="' + esc(it.image) + '" alt="" loading="lazy" referrerpolicy="no-referrer"></span>' : '') +
           '<span class="rd-body">' +
@@ -207,6 +250,10 @@ VST.auth.guard().then(function (ctx) {
 
     $('rd-more').hidden = hits.length <= state.shown;
     $('rd-more').textContent = 'Xem thêm (còn ' + (hits.length - page.length) + ' tin)';
+  }
+
+  function saveMine() {
+    try { localStorage.setItem(MINE_KEY, JSON.stringify({ saved: state.saved, read: state.read })); } catch (e) { /* bộ nhớ đầy */ }
   }
 
   // ---------- Tiện ích ----------

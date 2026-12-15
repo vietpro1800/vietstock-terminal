@@ -172,7 +172,37 @@
     });
   }
 
+  // Tin đã lưu (đọc sau) và tin đã đọc, lưu trên máy. Tin lưu giữ bản gọn để vẫn xem được khi tin đã rơi khỏi feed.
+  const SAVED_MAX = 200, READ_MAX = 500;
+  function slim(it) {
+    return {
+      link: String(it.link || ''), title: String(it.title || ''), source: String(it.source || ''), sourceId: String(it.sourceId || ''),
+      time: +it.time || 0, summary: String(it.summary || '').slice(0, 400), image: it.image ? String(it.image) : '',
+      cats: Array.isArray(it.cats) ? it.cats.slice(0, 5).map(String) : [],
+    };
+  }
+  // Bật / tắt lưu một tin (theo link); tin mới lưu lên đầu, tối đa SAVED_MAX.
+  function toggleSaved(saved, it) {
+    const list = Array.isArray(saved) ? saved : [];
+    if (!it || !it.link) return list;
+    if (list.some((x) => x.link === it.link)) return list.filter((x) => x.link !== it.link);
+    return [slim(it)].concat(list).slice(0, SAVED_MAX);
+  }
+  function cleanSaved(saved) {
+    if (!Array.isArray(saved)) return [];
+    const seen = new Set();
+    return saved.filter((x) => x && typeof x.link === 'string' && /^https?:\/\//.test(x.link) && x.title && !seen.has(x.link) && seen.add(x.link))
+      .map(slim).slice(0, SAVED_MAX);
+  }
+  // Đánh dấu đã đọc: link mới nhất lên đầu, tối đa READ_MAX.
+  function markRead(read, link) {
+    const list = Array.isArray(read) ? read.filter((x) => typeof x === 'string') : [];
+    if (!link) return list;
+    return [link].concat(list.filter((x) => x !== link)).slice(0, READ_MAX);
+  }
+
   VST.reader = {
+    toggleSaved: toggleSaved, cleanSaved: cleanSaved, markRead: markRead, SAVED_MAX: SAVED_MAX, READ_MAX: READ_MAX,
     decode: decode, stripHtml: stripHtml, parseDate: parseDate, parseFeed: parseFeed, fromRss2Json: fromRss2Json,
     tag: tag, fold: fold, merge: merge, filter: filter,
   };
