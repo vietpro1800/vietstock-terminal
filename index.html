@@ -70,6 +70,17 @@
     <span class="mt-clock" title="Giờ Việt Nam"></span>
   </footer>
 
+  <!-- Thanh điều hướng dưới cho điện thoại (< 768px, js/shell.js): 4 trang chính + "Tất cả" mở bảng mọi chức năng. -->
+  <nav id="shell-dock" class="shell-dock" aria-label="Điều hướng nhanh" hidden></nav>
+  <div id="shell-more" class="shell-more" role="dialog" aria-modal="true" aria-label="Tất cả chức năng" hidden>
+    <div class="shell-more-box">
+      <div class="shell-more-head"><b>Tất cả chức năng</b>
+        <button type="button" class="shell-more-x" data-act="close" aria-label="Đóng">×</button></div>
+      <div id="shell-more-grid" class="shell-more-grid"></div>
+      <button type="button" class="btn btn-sm shell-more-search" data-act="search">Tìm mã hoặc trang…</button>
+    </div>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
   <script src="js/config.js?v=20270438"></script>
   <script src="js/auth.js?v=20270438"></script>
