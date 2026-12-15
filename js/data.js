@@ -1965,6 +1965,19 @@ window.VST = window.VST || {};
       this.geckoBlockUntil = 0; // CoinGecko trả 429 → thôi gọi một lúc, dùng bản cũ
     }
 
+    // Gọi qua proxy CORS công khai của trang Đọc báo (VST.config.reader.proxies, bỏ rss2json); hết proxy thì ném lỗi gốc.
+    async _viaProxy(url, err) {
+      const list = ((VST.config && VST.config.reader && VST.config.reader.proxies) || []).filter(function (p) { return p.type !== 'rss2json'; });
+      for (const px of list) {
+        try {
+          const t = await fetchText(px.url + encodeURIComponent(url));
+          const j = JSON.parse(t);
+          if (j && (Array.isArray(j) || typeof j === 'object') && !j.code) return j;
+        } catch (e) { /* thử proxy sau */ }
+      }
+      throw err;
+    }
+
     // Trả về { data, at, stale }. kind: khóa ttl; gecko: true nếu là CoinGecko (tôn trọng giới hạn lượt gọi).
     _get(key, url, kind, force, gecko) {
       const ttl = CRYPTO_TTL[kind] || 120000;
@@ -1988,6 +2001,7 @@ window.VST = window.VST || {};
             if (gecko) self.geckoBlockUntil = Date.now() + 60000;
             throw e;
           }
+          if (url.indexOf(self.futures) === 0) return self._viaProxy(url, e); // Binance Futures chặn trình duyệt → qua proxy công khai
           if (!e.retryable) throw e;
           await sleep(1200);
           return fetchJson(url);

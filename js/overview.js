@@ -408,9 +408,63 @@
     });
   }
 
+
+  // Biến động và rủi ro 1 năm (kiểu Simply Wall St): biến động tuần = độ lệch chuẩn lợi suất 5 phiên (mỗi 5 phiên một mẫu,
+  // tính từ phiên cuối lùi lại), biến động năm = độ lệch chuẩn lợi suất ngày × √250, beta = cov / var theo lợi suất ngày khớp ngày
+  // với chỉ số, sụt giảm tối đa từ đỉnh trong cửa sổ. n = số phiên (mặc định 250). Thiếu dữ liệu → null.
+  function risk(bars, indexBars, n) {
+    n = n || 250;
+    if (!Array.isArray(bars) || bars.length < 30) return null;
+    const list = bars.slice(-(n + 1));
+    const closes = list.map((b) => b.close);
+    const rets = [];
+    for (let i = 1; i < closes.length; i++) if (closes[i - 1] > 0 && closes[i] > 0) rets.push(closes[i] / closes[i - 1] - 1);
+    const sd = function (a) {
+      if (a.length < 2) return null;
+      const m = a.reduce((x, y) => x + y, 0) / a.length;
+      return Math.sqrt(a.reduce((x, y) => x + (y - m) * (y - m), 0) / (a.length - 1));
+    };
+    const weekly = function (c) {
+      const out = [];
+      for (let i = c.length - 1; i - 5 >= 0; i -= 5) if (c[i - 5] > 0 && c[i] > 0) out.push(c[i] / c[i - 5] - 1);
+      return out;
+    };
+    let peak = -Infinity, mdd = 0;
+    closes.forEach(function (c) { if (c > peak) peak = c; if (peak > 0 && c / peak - 1 < mdd) mdd = c / peak - 1; });
+    const out = {
+      sessions: list.length - 1,
+      weekVol: sd(weekly(closes)),
+      annVol: sd(rets) == null ? null : sd(rets) * Math.sqrt(250),
+      maxDrawdown: mdd,
+      beta: null, idxWeekVol: null, idxMaxDrawdown: null,
+    };
+    if (Array.isArray(indexBars) && indexBars.length > 30) {
+      const ix = {};
+      indexBars.forEach(function (b) { ix[dateKey(b.time)] = b.close; });
+      const a = [], b = [];
+      for (let i = 1; i < list.length; i++) {
+        const p0 = ix[dateKey(list[i - 1].time)], p1 = ix[dateKey(list[i].time)];
+        if (p0 > 0 && p1 > 0 && list[i - 1].close > 0 && list[i].close > 0) { a.push(list[i].close / list[i - 1].close - 1); b.push(p1 / p0 - 1); }
+      }
+      if (a.length >= 30) {
+        const ma = a.reduce((x, y) => x + y, 0) / a.length, mb = b.reduce((x, y) => x + y, 0) / b.length;
+        let cov = 0, vb = 0;
+        for (let i = 0; i < a.length; i++) { cov += (a[i] - ma) * (b[i] - mb); vb += (b[i] - mb) * (b[i] - mb); }
+        out.beta = vb > 0 ? cov / vb : null;
+      }
+      const t0 = list[0].time;
+      const ic = indexBars.filter((x) => x.time >= t0).map((x) => x.close);
+      out.idxWeekVol = sd(weekly(ic));
+      let pk = -Infinity, dd = 0;
+      ic.forEach(function (c) { if (c > pk) pk = c; if (pk > 0 && c / pk - 1 < dd) dd = c / pk - 1; });
+      out.idxMaxDrawdown = ic.length > 1 ? dd : null;
+    }
+    return out;
+  }
+
   VST.overview = { quote: quote, withLive: withLive, movers: movers, breadth: breadth, spark: spark, session: session, greeting: greeting,
     PERIODS: PERIODS, periodStart: periodStart, perf: perf, periodBars: periodBars, range52: range52, volume: volume,
     foreign: foreign, fundamentals: fundamentals, boardRows: boardRows, breadthBy: breadthBy, dateKey: dateKey,
     flow: flow, barTrades: barTrades,
-    fillTicks: fillTicks, mergeFlow: mergeFlow, tape: tape, rowWindow: rowWindow, foreignDays: foreignDays, sessionPos: sessionPos, sessionBars: sessionBars };
+    fillTicks: fillTicks, mergeFlow: mergeFlow, tape: tape, rowWindow: rowWindow, foreignDays: foreignDays, sessionPos: sessionPos, sessionBars: sessionBars, risk: risk };
 })(typeof window !== 'undefined' ? window : globalThis);

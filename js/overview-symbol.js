@@ -599,7 +599,29 @@ window.VST = window.VST || {};
           return '<tr><td>' + esc(p.label) + '</td><td class="num ' + dirClass(p.pct) + '">' + pct(p.pct) + '</td>' +
             '<td class="ov-perf-bar"><i class="' + (p.pct < 0 ? 'down' : 'up') + '" style="width:' + w.toFixed(1) + '%"></i></td>' +
             (ix ? '<td class="num dim" title="' + (rel == null ? '' : 'Chênh lệch ' + pct(rel)) + '">' + pct(ix[k].pct) + '</td>' : '') + '</tr>';
-        }).join('') + '</tbody></table>';
+        }).join('') + '</tbody></table>' + this.riskHtml(isIndex);
+    }
+
+    // Biến động và rủi ro 1 năm (kiểu Simply Wall St): biến động tuần, năm hóa, beta, sụt giảm tối đa, so với VN-Index.
+    riskHtml(isIndex) {
+      const r = ov.risk ? ov.risk(this.bars, this.index && !isIndex ? this.index.bars : null) : null;
+      if (!r) return '';
+      const v = (x) => (x == null ? '–' : num(x * 100, 1) + '%');
+      const vsIx = (x) => (x == null ? '' : ' <span class="dim">(VN-Index ' + v(x) + ')</span>');
+      let note = '';
+      if (r.weekVol != null && r.idxWeekVol > 0) {
+        const k = r.weekVol / r.idxWeekVol;
+        note = k >= 1.5 ? 'Giá dao động mạnh hơn hẳn thị trường (gấp ' + num(k, 1) + ' lần biến động tuần của VN-Index).'
+          : k <= 0.8 ? 'Giá ổn định hơn thị trường (biến động tuần bằng ' + num(k, 1) + ' lần VN-Index).'
+            : 'Mức dao động gần với thị trường.';
+      }
+      return '<h3 class="ov-sub-h">Biến động và rủi ro (' + r.sessions + ' phiên)</h3>' +
+        '<dl class="ov-kv">' +
+        '<div><dt>Biến động tuần (độ lệch chuẩn)</dt><dd>' + v(r.weekVol) + vsIx(r.idxWeekVol) + '</dd></div>' +
+        '<div><dt>Biến động năm hóa</dt><dd>' + v(r.annVol) + '</dd></div>' +
+        (r.beta != null ? '<div><dt>Beta so với VN-Index</dt><dd>' + num(r.beta, 2) + '</dd></div>' : '') +
+        '<div><dt>Sụt giảm tối đa từ đỉnh</dt><dd class="down">' + v(r.maxDrawdown) + vsIx(r.idxMaxDrawdown) + '</dd></div>' +
+        '</dl>' + (note ? '<p class="dim ov-risk-note">' + note + '</p>' : '');
     }
 
     renderRange() {
