@@ -57,7 +57,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   mã trong `VST.universe` + phái sinh → "Đồ thị kỹ thuật"/"Phân tích mã" (= `dashboard.html?symbol=…&tab=analysis`), mã phổ biến (danh mục theo dõi, rổ chỉ số) lên trước;
   trang theo nhãn/`desc` trong `PAGES`, không dấu). Mỗi trang trong `PAGES` nên có `desc` (hiện ở ô tìm và lối tắt Tổng quan).
   **Trang Tổng quan** (`overview.html`, lưới bento `.ov` 1 → 4 → 6 cột): `js/overview.js` hàm thuần (`quote`, `withLive`, `movers`,
-  `breadth`, `spark` đường SVG nhỏ, `session` trạng thái phiên HOSE, `greeting`, `boardRows`/`breadthBy` độ rộng theo sàn, `dateKey`), `js/overview-page.js` logic trang (cấu hình
+  `breadth`, `spark` đường SVG nhỏ, `session` trạng thái phiên HOSE (ngày lễ theo `VST.marketClock` nếu trang nạp `market-clock.js` — overview.html có nạp — thì "Nghỉ lễ …", Radar không chạy), `greeting`, `boardRows`/`breadthBy` độ rộng theo sàn, `dateKey`), `js/overview-page.js` logic trang (cấu hình
   `VST.config.overview`): chỉ số + đường giá, **Độ rộng** HOSE/HNX/UPCoM + VN30 (tăng/đứng/giảm, số mã trần/sàn, GTGD; giá cả sàn = `VST.MarketSnapshotSource`
   của phiên nến VN-Index cuối, chưa có dữ liệu ngày đó (trong phiên) → giá đóng cửa phiên trước làm tham chiếu + giá realtime SSI cho mọi mã HOSE và HNX/UPCoM theo GTGD, `board.realtimeMax`),
   **Tác động chỉ số** (`js/impact.js`, nút VN-Index | VN30 lưu `vst.overview.v1` `impact`): VN-Index = VNINDEX_tc × ΔP × Q / Σ(P_tc × Q) toàn HOSE (Q = `shares` của ratios.json,
