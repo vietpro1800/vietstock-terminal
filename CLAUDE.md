@@ -262,7 +262,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     mã có cảnh báo chờ được theo dõi trước, báo 1 lần + thông báo trình duyệt, chỉ khi trang Cảnh báo đang mở. Đồ thị kỹ thuật có nút `#alert-btn` "Báo giá" (hộp `#alert-panel`, lớp `alw-`, `dashboard.html` nạp `price-alerts.js`) tạo / xóa cảnh báo của mã ô đang chọn, điền sẵn giá đóng cửa cuối, dùng chung khóa `vst.pricealerts.v1`; trang Cảnh báo đọc lại khi khóa đổi (sự kiện `storage`). Kiểm thử: `node tests/price-alerts.test.js`.
   - `js/paper.js` — danh mục giả lập thuần (`normalize` cấu hình, `simulate` chia vốn đều và chạy `VST.backtest.run`
     cho từng mã, `summarize` lãi/lỗ đã chốt/tạm tính, có giá realtime). `js/paper-page.js` — logic `paper.html`;
-    chỉ lưu cấu hình ở bảng `paper_portfolios` (Supabase, RLS theo chủ sở hữu), giao dịch tính lại từ dữ liệu giá.
+    chỉ lưu cấu hình ở bảng `paper_portfolios` (Supabase, RLS theo chủ sở hữu), giao dịch tính lại từ dữ liệu giá; bảng "Lợi nhuận theo tháng" `#pp-monthly` (`VST.backtest.monthlyReturns` trên giá trị danh mục) và nút `#pp-export` "Xuất CSV" (giao dịch đã đóng + vị thế đang nắm, `VST.backtest.toCsv`).
     Kiểm thử: `node tests/paper.test.js` (phải đạt hết nếu sửa `paper.js` hoặc `backtest.js`).
   - `js/quant.js` — Quant thuần (`VST.quant`): bộ ghép quy tắc (`OPERANDS`, `OPS`, `cleanRules`, `ruleSignals`; đỉnh/đáy và
     KL trung bình N phiên tính trên các phiên TRƯỚC phiên i), 4 mẫu `TEMPLATES` cho cùng tín hiệu với chiến lược có sẵn,
