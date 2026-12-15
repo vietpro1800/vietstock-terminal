@@ -133,6 +133,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   - `js/config.js` — hằng số cấu hình (danh sách mã, chu kỳ làm mới, khung thời gian).
   - `js/data.js` — lớp lấy dữ liệu. **Mọi lệnh gọi mạng chỉ nằm ở đây.** Đổi nguồn dữ liệu
     = viết lớp mới cùng giao diện (`getHistory`, `getHistoryBatch`) rồi đổi một dòng trong `app.js`. `MarketRouter.getHistoryRange` chuyển tới nguồn VN.
+    **Gộp request trùng**: `fetchBody` (GET không header riêng) giữ lượt tải đang chờ theo địa chỉ trong `sharedMap('__vstInflight')` → nhiều ô / nhiều trang trong khung gọi cùng địa chỉ cùng lúc chỉ tải 1 lần (bên sau nhận bản sao JSON); xong là bỏ, không phải bộ nhớ đệm.
     `TradeHistorySource` lỗi mạng/HTTP (trình duyệt chặn) thì thôi thử `blockMs` (30 phút). `ForeignSource`: ngày có file mà không có mã = khối ngoại không giao dịch (dòng 0, `none`). `ForeignSource.getMarket(n)` = khối ngoại toàn thị trường (tổng mọi mã mỗi ngày).
   - `js/indicators.js` — hàm tính chỉ báo thuần (không đụng DOM): SMA, EMA, Bollinger, RSI, MACD, ATR, Supertrend,
     DMI/ADX (Wilder), và bộ bổ sung cho 50 chiến lược (highest/lowest, WMA, Hull, KAMA, Stochastic, Stochastic RSI, Williams %R,
