@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="vi" data-page="crypto" class="auth-checking">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <script src="js/theme.js?v=20270413"></script>
+  <script src="js/clock.js?v=20270413"></script>
+  <title>Coin · ThảoChi Stock</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="css/style.css?v=20270413">
+</head>
+<body class="crpage">
+  <header class="topbar">
+    <h1 class="brand"><a href="dashboard.html">ThảoChi<span>Stock</span></a></h1>
+    <span class="page-tag">Coin</span>
+    <div class="status">
+      <span id="status-dot" class="dot"></span>
+      <span id="status-text">Đang tải…</span>
+    </div>
+    <div id="user-bar" class="user-bar"></div>
+  </header>
+
+  <div id="notice" class="notice" role="alert" hidden>
+    <span id="notice-text"></span>
+    <button id="notice-close" type="button" aria-label="Đóng thông báo">×</button>
+  </div>
+
+  <main class="cr">
+    <section class="panel cr-tile cr-stats" aria-labelledby="cr-stats-title">
+      <div class="cr-head">
+        <h2 id="cr-stats-title" class="cr-h">Thị trường tiền mã hóa</h2>
+        <span id="cr-live" class="cr-live" title="Giá realtime từ Binance">Đang kết nối…</span>
+      </div>
+      <div id="cr-global" class="cr-global" aria-live="polite">
+        <div class="cr-stat skeleton"></div><div class="cr-stat skeleton"></div><div class="cr-stat skeleton"></div>
+        <div class="cr-stat skeleton"></div><div class="cr-stat skeleton"></div>
+      </div>
+    </section>
+
+    <section class="panel cr-tile cr-fng" aria-labelledby="cr-fng-title">
+      <div class="cr-head">
+        <h2 id="cr-fng-title" class="cr-h">Chỉ số Sợ hãi &amp; Tham lam</h2>
+      </div>
+      <div id="cr-fng" class="cr-fng-body"><p class="cr-wait dim">Đang tải…</p></div>
+    </section>
+
+    <section class="panel cr-tile cr-table-tile" aria-labelledby="cr-table-title">
+      <div class="cr-head cr-table-head">
+        <h2 id="cr-table-title" class="cr-h">Top 100 theo vốn hóa</h2>
+        <div class="cr-tools">
+          <div id="cr-view" class="seg" role="group" aria-label="Danh sách">
+            <button type="button" data-v="all">Tất cả</button>
+            <button type="button" data-v="watch">★ Theo dõi</button>
+          </div>
+          <label for="cr-search" class="sr-only">Tìm coin</label>
+          <input id="cr-search" class="input cr-search" type="search" placeholder="Tìm coin…" autocomplete="off" spellcheck="false">
+        </div>
+      </div>
+      <div class="cr-table-wrap">
+        <table class="cr-table">
+          <thead>
+            <tr>
+              <th class="cr-star-col"><span class="sr-only">Theo dõi</span></th>
+              <th data-sort="rank" class="cr-num cr-opt">#</th>
+              <th data-sort="name" class="cr-left">Coin</th>
+              <th data-sort="price" class="cr-num">Giá (USD)</th>
+              <th data-sort="chg1h" class="cr-num cr-opt">1 giờ</th>
+              <th data-sort="chg24h" class="cr-num">24 giờ</th>
+              <th data-sort="chg7d" class="cr-num cr-opt">7 ngày</th>
+              <th data-sort="cap" class="cr-num cr-opt">Vốn hóa</th>
+              <th data-sort="vol" class="cr-num cr-opt2">KL 24 giờ</th>
+              <th class="cr-opt2 cr-spark-col">7 ngày qua</th>
+            </tr>
+          </thead>
+          <tbody id="cr-rows"><tr><td colspan="10" class="cr-empty dim">Đang tải…</td></tr></tbody>
+        </table>
+      </div>
+      <p id="cr-table-note" class="cr-note dim"></p>
+    </section>
+
+    <section class="panel cr-tile cr-movers" aria-labelledby="cr-movers-title">
+      <div class="cr-head">
+        <h2 id="cr-movers-title" class="cr-h">Tăng / giảm mạnh 24 giờ</h2>
+      </div>
+      <div id="cr-movers" class="cr-movers-body"><p class="cr-wait dim">Đang tải…</p></div>
+      <p class="cr-note dim">Trong top 100 vốn hóa, KL 24 giờ ≥ 5 triệu USD, không tính stablecoin và token gói.</p>
+    </section>
+
+    <section class="panel cr-tile cr-trend" aria-labelledby="cr-trend-title">
+      <div class="cr-head">
+        <h2 id="cr-trend-title" class="cr-h">Đang được quan tâm</h2>
+      </div>
+      <ol id="cr-trend" class="cr-list"><li class="dim">Đang tải…</li></ol>
+      <p class="cr-note dim">Coin được tìm nhiều nhất trên CoinGecko trong 24 giờ.</p>
+    </section>
+
+    <section class="panel cr-tile cr-heat" aria-labelledby="cr-heat-title">
+      <div class="cr-head">
+        <h2 id="cr-heat-title" class="cr-h">Bản đồ nhiệt</h2>
+        <div id="cr-heat-period" class="seg" role="group" aria-label="Kỳ so sánh">
+          <button type="button" data-v="chg1h">1 giờ</button>
+          <button type="button" data-v="chg24h">24 giờ</button>
+          <button type="button" data-v="chg7d">7 ngày</button>
+        </div>
+      </div>
+      <div class="cr-heat-wrap">
+        <div id="cr-heat" class="cr-heat-map" aria-label="Bản đồ nhiệt tiền mã hóa"><p class="cr-wait dim">Đang tải…</p></div>
+        <div id="cr-heat-tip" class="cr-tip" role="tooltip" hidden></div>
+      </div>
+      <div id="cr-heat-legend" class="cr-legend"></div>
+    </section>
+
+    <section class="panel cr-tile cr-conv" aria-labelledby="cr-conv-title">
+      <div class="cr-head">
+        <h2 id="cr-conv-title" class="cr-h">Quy đổi</h2>
+      </div>
+      <div class="cr-conv-form">
+        <label class="cr-field">
+          <span class="dim">Số lượng</span>
+          <input id="cr-conv-amount" class="input" type="text" inputmode="decimal" value="1" autocomplete="off">
+        </label>
+        <label class="cr-field">
+          <span class="dim">Coin</span>
+          <select id="cr-conv-coin" class="input"></select>
+        </label>
+        <label class="cr-field">
+          <span class="dim">Số lượng tính theo</span>
+          <select id="cr-conv-unit" class="input">
+            <option value="coin">Coin</option>
+            <option value="USD">USD</option>
+            <option value="VND">VND</option>
+          </select>
+        </label>
+      </div>
+      <div id="cr-conv-out" class="cr-conv-out" aria-live="polite"></div>
+      <label class="cr-field cr-rate">
+        <span class="dim">Tỷ giá USD/VND</span>
+        <input id="cr-conv-rate" class="input" type="text" inputmode="decimal" autocomplete="off" placeholder="Nhập tỷ giá, ví dụ 26.300">
+      </label>
+      <p id="cr-conv-note" class="cr-note dim"></p>
+    </section>
+
+    <section class="panel cr-tile cr-deriv" aria-labelledby="cr-deriv-title">
+      <div class="cr-head">
+        <h2 id="cr-deriv-title" class="cr-h">Phái sinh (hợp đồng vĩnh cửu)</h2>
+      </div>
+      <div id="cr-deriv" class="cr-deriv-body"><p class="cr-wait dim">Đang tải…</p></div>
+      <p class="cr-note dim">Funding dương: bên mua (long) trả phí cho bên bán (short) — thị trường đang nghiêng về mua; âm thì ngược lại. Trả mỗi 8 giờ trên Binance USDⓈ-M.</p>
+    </section>
+
+    <section class="panel cr-tile cr-news" aria-labelledby="cr-news-title">
+      <div class="cr-head">
+        <h2 id="cr-news-title" class="cr-h">Tin tiền mã hóa</h2>
+      </div>
+      <ul id="cr-news" class="cr-news-list"><li class="dim">Đang tải…</li></ul>
+    </section>
+
+    <p class="cr-foot dim">Nguồn dữ liệu: CoinGecko (vốn hóa, xếp hạng, xu hướng), Binance (giá realtime, phái sinh), alternative.me (chỉ số Sợ hãi &amp; Tham lam), Vietcombank (tỷ giá), tin tức tổng hợp. Không phải khuyến nghị đầu tư.</p>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
+  <script src="js/config.js?v=20270413"></script>
+  <script src="js/auth.js?v=20270413"></script>
+  <script src="js/data.js?v=20270413"></script>
+  <script src="js/news.js?v=20270413"></script>
+  <script src="js/macro.js?v=20270413"></script>
+  <script src="js/heatmap.js?v=20270413"></script>
+  <script src="js/crypto.js?v=20270413"></script>
+  <script src="js/crypto-page.js?v=20270413"></script>
+</body>
+</html>

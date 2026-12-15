@@ -294,6 +294,31 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     mà còn bản cũ thì dùng bản cũ. Kiểm thử: `node tests/macro.test.js`.
     Nút **Thế giới / Việt Nam** (`#mc-view`, lưu `localStorage` `vst.macro.view`, `macro.html#vn` mở thẳng) đổi `data-view` của `main.mc`; khối Việt Nam là
     các `section.vn-sec` (lớp CSS tiền tố `vn-`), chỉ khởi chạy khi mở lần đầu.
+  - `js/forex.js` — trang **Forex & Vàng** thuần (`VST.forex`): bảng tỷ giá "theo USD" (1 USD = r[CCY], `rate('EURUSD', r)` = r.USD/r.EUR, XAU = ounce/USD), `GROUPS`/`PAIRS` (Chính, Chéo, Châu Á & mới nổi, Bắc Âu), `decimals`, `pip` (yên 0,01, vàng 0,1),
+    `seriesFromEcb` (Frankfurter → `{ dates, rates }` gốc USD), `withGold` (ghép nến ngày PAXG), `changes` (1 ngày / tuần / tháng / năm: giá live so với phiên ECB trước ngày của giá live), `snapshot`, `strength` (8 đồng chính, TB % so với 7 đồng còn lại),
+    `matrix` 8×8, `correlation` (Pearson lợi suất log 60 phiên), `sessions` (Sydney/Tokyo/London/New York 9 tiếng giờ địa phương, giờ mùa hè EU/Mỹ/Úc theo luật, giờ VN, giao thoa; nghỉ từ thứ Sáu 17:00 New York đến khi Sydney mở),
+    `positionSize` (1 lô = 100.000, vàng 100 oz, tài khoản USD), `goldVnd` (1 lượng = 37,5 g, 1 oz = 31,1034768 g), `parseVnGold`/`vnGoldRows` (JSON giá vàng bất kỳ dạng, đơn vị tự chọn theo vàng thế giới quy đổi), `carry`, `lastMove`.
+    `js/forex-page.js` — logic `forex.html` (`data-page="forex"`, lớp CSS tiền tố `fxp-` vì `--fx-*` là màu con nhện): dải DXY (`VST.macro.dxy` từ tỷ giá live) / EUR/USD / USD/JPY / GBP/USD / XAU/USD / USD/VND (Vietcombank), bảng tỷ giá theo nhóm,
+    sức mạnh tiền tệ, bản đồ nhiệt chéo, tương quan, phiên giao dịch, vàng (thế giới quy đổi + PNJ trong nước, chênh lệch), lãi suất BIS + họp Fed/ECB (`VST.config.macro.meetings`), lịch Forex Factory (8 đồng chính, ≥ 2 sao, đếm ngược sự kiện 3 sao),
+    khối lượng lệnh, quy đổi, tin; bấm cặp → `dashboard.html?symbol=EURUSD` (XAUUSD cho vàng). Dữ liệu `VST.FxSource` (`data.js`): Coinbase `exchange-rates` (live 60 giây, lỗi thì ECB latest), Frankfurter chuỗi 400 ngày (3 giờ),
+    Binance `PAXGUSDT` ticker 24 giờ + nến ngày, PNJ `get-gold-price` (gọi thẳng, lỗi thì qua proxy `VST.config.reader.proxies`); bộ nhớ `sharedMap('__vstFxCache')` + `localStorage` `vst.forex.cache.v1`, lựa chọn trang `vst.forex.v1`.
+    Kiểm thử: `node tests/forex.test.js`.
+  - `js/crypto.js` — trang **Coin** (tiền mã hóa) thuần (`VST.crypto`): đọc CoinGecko `normalizeMarkets` (/coins/markets) / `parseGlobal` / `parseTrending`, alternative.me `parseFearGreed` + `fearGreedLabel` (Sợ hãi tột độ … Tham lam tột độ, mức `xf f n g xg`),
+    Binance USDⓈ-M `parseFunding` (premiumIndex) / `parseOpenInterest`; `binancePair` / `chartSymbol` (BTC → BTCUSD, ETH → ETHUSD, coin khác → cặp `…USDT`; stablecoin `STABLE`, token gói `WRAPPED` → null),
+    `applyTicker` (áp miniTicker Binance, bỏ giá lệch > 25% vì trùng ký hiệu, vốn hóa đổi theo giá), `movers`, `heatmapGroups` (nhóm `CATEGORIES` cho `VST.heatmap.layout`, diện tích = vốn hóa), `bucket` (ngưỡng `STEPS` theo 1 giờ / 24 giờ / 7 ngày),
+    `filterRows` (không dấu, danh mục theo dõi), `sortRows`, `convert` (coin ↔ USD ↔ VND), `parseNum` (số kiểu VN), `sparkPath`, định dạng `fmtPrice/fmtBig/fmtPct/fmtQty/fmtVnd` tự viết (không phụ thuộc ICU). Kiểm thử: `node tests/crypto.test.js`.
+    `js/crypto-page.js` — logic `crypto.html` (lưới bento `.cr` 1 → 2 → 4 cột, lớp CSS tiền tố `cr-`, màu `--cr-*` suy từ `--up/--down/--ref` bằng `color-mix`): toàn thị trường + Sợ hãi & Tham lam (đồng hồ SVG, 30 ngày), bảng top 100 (sắp xếp, tìm, ★ theo dõi lưu `localStorage` `vst.crypto.v1`, giá realtime nháy màu, bấm dòng → Đồ thị kỹ thuật),
+    tăng/giảm mạnh 24 giờ (top 100, KL ≥ 5 triệu USD), đang được quan tâm, bản đồ nhiệt top 60, phái sinh (funding, chênh lệch, OI 10 hợp đồng), quy đổi (tỷ giá bán USD Vietcombank qua `MacroSource.vcb()`, nhập tay được), tin coin (`NewsSource` lọc từ khóa); trang ghi nguồn dữ liệu ở chân.
+    Dữ liệu: `VST.CryptoSource` (`data.js`): CoinGecko (gói miễn phí, giữ 2 phút; 429 → nghỉ 1 phút dùng bản cũ), alternative.me, Binance spot `data-api.binance.vision` + WebSocket `!miniTicker@arr` (`stream`, tự nối lại, ngắt khi tab ẩn), Binance Futures `fapi.binance.com` (trình duyệt chặn thì khối phái sinh báo lỗi, trang vẫn chạy);
+    bộ nhớ đệm chung khung `sharedMap('__vstCryptoCache')` + `localStorage` `vst.crypto.cache.v1` (lỗi mà còn bản cũ thì trả bản cũ). `crypto.html` nạp thêm `news.js`, `macro.js` (đọc XML Vietcombank), `heatmap.js`.
+  - `js/assets.js` — danh mục tài sản ngoài cổ phiếu VN thuần (`VST.assets`): `TYPES` (Tất cả / Cổ phiếu / Chỉ số / Phái sinh / Forex / Hàng hóa / Coin), `INDICES`, `FX_PAIRS` (39 cặp, tên tiếng Việt `CCY`),
+    `COMMODITIES` (XAUUSD = Binance PAXGUSDT; USOIL / UKOIL / NATGAS = FRED DCOILWTICO / DCOILBRENTEU / DHHNGSP, chỉ nến ngày), `TOP_COINS`; `world(mã)` → `{ symbol, name, type, src: binance|ecb|fred, pair, news }`
+    (gộp nhãn / từ khóa tin của `VST.config.globalAssets`; null = cổ phiếu / chỉ số / phái sinh VN), `canonical(nhập, isVnSymbol)` (bỏ tiền tố `BINANCE:`, dấu `/`; BTCUSDT → BTCUSD, coin khác → `<coin>USDT`,
+    "vàng"/"gold" → XAUUSD, "dầu" → USOIL; mã VN giữ nguyên), `catalog({ universe, derivatives })`, `setCryptoList(cặp Binance)`, `search(q, list, { type, max, popular })` (không dấu, đúng mã → đầu mã → tên),
+    `decimalsFor`, `closesToBars`, `ecbSeries`. Cặp ECB (trừ EURUSD = Binance EURUSDT có nến phút) và dầu khí chỉ có khung ngày / tuần / tháng. Kiểm thử: `node tests/assets.test.js`.
+    Dữ liệu: `VST.WorldSource` (`data.js`, thay vị trí `BinanceSource` trong `MarketRouter` của `app.js`): Binance klines / Frankfurter `api.frankfurter.dev` / `MacroSource.fred`; `cryptoList()` = mọi cặp …USDT của Binance (lưu `vst.assets.crypto.v1` 1 ngày).
+  - `js/symbol-search.js` — ô tìm mã kiểu TradingView của Đồ thị kỹ thuật (`VST.SymbolSearch.attach(#symbol-input, { catalog, popular, onPick, loadCrypto })`): danh sách thả xuống `#ss-pop` gắn vào body
+    (lớp CSS tiền tố `ss-`, màu `--fa-*`), hàng nút nhóm, dòng mã / tên / nhóm / sàn, ↑ ↓ Enter Esc, Tab đổi nhóm; mở ô lần đầu thì nạp danh sách coin Binance. Hộp So sánh vẫn dùng `datalist#symbol-list`. Dashboard nạp `js/macro.js` để đọc CSV FRED (dầu, khí).
   - `js/macro-vn.js` — số liệu tháng Việt Nam thuần (`VST.macroVn`): kho `toStore` từ bảng `vn_macro` (chuỗi `<chỉ tiêu>.<m|ytd|yoy|ytd_yoy|mom|avg|ytd_plan>`,
     kỳ `YYYY-MM`), `monthly`, `balance`, `ytdCurve`, `summary`, `ranked`, `pendingFiles` (file mới nhất mỗi kỳ chưa đọc; file lỗi thử lại sau 7 ngày) và
     các **ước tính bằng công thức** (ghi rõ "ước tính" trên trang): `holt`/`forecastSeries` (Holt giảm dần xu hướng, khoảng 80%), `cpiNext` (CPI tháng tới
@@ -443,7 +468,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
 ## Đăng nhập & phân quyền (Supabase Auth)
 
 - Mọi trang dashboard (hiện là `index.html` (khung), `overview.html`, `dashboard.html`, `priceboard.html`, `heatmap.html`, `scan.html`, `powerrank.html`, `rrg.html`,
-  `backtest.html`, `signals.html`, `paper.html`, `reader.html`, `macro.html`, `temple.html`, `admin.html`) phải: đặt `class="auth-checking"` trên `<html>`,
+  `backtest.html`, `signals.html`, `paper.html`, `reader.html`, `macro.html`, `forex.html`, `crypto.html`, `temple.html`, `admin.html`) phải: đặt `class="auth-checking"` trên `<html>`,
   nạp supabase-js + `config.js` + `auth.js`, và chỉ chạy code trang bên trong `VST.auth.guard().then(...)`
   (`guard({ admin: true })` cho trang quản trị). Chưa đăng nhập / chưa `active` → tự chuyển về `login.html`.
 - Bảng `profiles`: `role` ∈ admin/user, `status` ∈ pending/active/locked. Người mới luôn là `pending`.

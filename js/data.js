@@ -1944,7 +1944,411 @@ window.VST = window.VST || {};
     }
   }
 
+  // ---------- Tiền mã hóa (trang Coin) ----------
+  // Nguồn công khai, không khóa: CoinGecko (vốn hóa, xếp hạng, xu hướng; gói miễn phí ~10–30 lệnh/phút → giữ kết quả theo ttl),
+  // alternative.me (chỉ số Sợ hãi & Tham lam), Binance spot data-api (giá realtime qua WebSocket), Binance USDⓈ-M (funding, OI).
+  // Kết quả giữ trong bộ nhớ chung khung (sharedMap) + localStorage 'vst.crypto.cache.v1'; lỗi mà còn bản cũ thì trả bản cũ (stale: true).
+  // Hàm đọc dữ liệu thuần ở VST.crypto (js/crypto.js).
+  const CRYPTO_TTL = { markets: 110000, global: 110000, trending: 600000, fng: 1800000, funding: 60000, oi: 60000 };
+
+  class CryptoSource {
+    constructor(opts) {
+      opts = opts || {};
+      this.gecko = opts.gecko || 'https://api.coingecko.com/api/v3';
+      this.fng = opts.fng || 'https://api.alternative.me/fng/';
+      this.spot = opts.spot || 'https://data-api.binance.vision/api/v3';
+      this.futures = opts.futures || 'https://fapi.binance.com/fapi/v1';
+      this.wsUrl = opts.wsUrl || 'wss://data-stream.binance.vision/ws/!miniTicker@arr';
+      this.storeKey = opts.storeKey === undefined ? 'vst.crypto.cache.v1' : opts.storeKey;
+      this.storeMax = opts.storeMax || 1200000;
+      this.mem = typeof window !== 'undefined' ? sharedMap('__vstCryptoCache') : new Map(); // khóa → { at, p }
+      this.geckoBlockUntil = 0; // CoinGecko trả 429 → thôi gọi một lúc, dùng bản cũ
+    }
+
+    // Trả về { data, at, stale }. kind: khóa ttl; gecko: true nếu là CoinGecko (tôn trọng giới hạn lượt gọi).
+    _get(key, url, kind, force, gecko) {
+      const ttl = CRYPTO_TTL[kind] || 120000;
+      const hit = this.mem.get(key);
+      if (hit && !force && Date.now() - hit.at < ttl) return hit.p;
+      const stored = this._stored(key);
+      if (stored && !force && Date.now() - stored.at < ttl) {
+        const p0 = Promise.resolve({ data: stored.data, at: stored.at, stale: false });
+        this.mem.set(key, { at: stored.at, p: p0 });
+        return p0;
+      }
+      const self = this;
+      const load = async function () {
+        if (gecko && Date.now() < self.geckoBlockUntil) {
+          const e = new Error('http'); e.kind = 'http'; e.status = 429; throw e;
+        }
+        try {
+          return await fetchJson(url);
+        } catch (e) {
+          if (e.kind === 'http' && e.status === 429) {
+            if (gecko) self.geckoBlockUntil = Date.now() + 60000;
+            throw e;
+          }
+          if (!e.retryable) throw e;
+          await sleep(1200);
+          return fetchJson(url);
+        }
+      };
+      const p = load().then(function (data) {
+        const at = Date.now();
+        self._store(key, data, at);
+        return { data: data, at: at, stale: false };
+      }, function (e) {
+        const old = stored || self._stored(key);
+        if (old) return { data: old.data, at: old.at, stale: true };
+        throw toDataError(e);
+      });
+      p.catch(function () { const h = self.mem.get(key); if (h && h.p === p) self.mem.delete(key); });
+      this.mem.set(key, { at: Date.now(), p: p });
+      return p;
+    }
+
+    _readStore() {
+      try {
+        if (!this.storeKey || typeof localStorage === 'undefined') return {};
+        return JSON.parse(localStorage.getItem(this.storeKey) || '{}') || {};
+      } catch (e) { return {}; }
+    }
+
+    _stored(key) { const o = this._readStore()[key]; return o && o.data !== undefined ? o : null; }
+
+    _store(key, data, at) {
+      if (!this.storeKey || typeof localStorage === 'undefined') return;
+      let body;
+      try { body = JSON.stringify(data); } catch (e) { return; }
+      if (body.length > this.storeMax / 2) return;
+      const o = this._readStore();
+      o[key] = { at: at, data: data };
+      const size = function (k) { try { return JSON.stringify(o[k]).length; } catch (e) { return 0; } };
+      let keys = Object.keys(o).sort(function (a, b) { return o[a].at - o[b].at; });
+      let total = keys.reduce(function (s, k) { return s + size(k); }, 0);
+      while (total > this.storeMax && keys.length > 1) { total -= size(keys[0]); delete o[keys[0]]; keys = keys.slice(1); }
+      try { localStorage.setItem(this.storeKey, JSON.stringify(o)); } catch (e) { /* đầy: bỏ qua */ }
+    }
+
+    // Top coin theo vốn hóa (USD) kèm đường giá 7 ngày → { rows, at, stale }.
+    async markets(force, perPage) {
+      const n = Math.min(250, perPage || 100);
+      const url = this.gecko + '/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=' + n +
+        '&page=1&sparkline=true&price_change_percentage=1h%2C24h%2C7d';
+      const r = await this._get('markets:' + n, url, 'markets', force, true);
+      const rows = VST.crypto.normalizeMarkets(r.data);
+      if (!rows.length) throw new DataError('Không đọc được danh sách coin.');
+      return { rows: rows, at: r.at, stale: r.stale };
+    }
+
+    // Toàn thị trường (CoinGecko /global) → { cap, vol, capChg24h, btcDom, ethDom, coins, markets, at, stale }.
+    async global(force) {
+      const r = await this._get('global', this.gecko + '/global', 'global', force, true);
+      const g = VST.crypto.parseGlobal(r.data);
+      if (!g) throw new DataError('Không đọc được số liệu toàn thị trường tiền mã hóa.');
+      g.at = r.at; g.stale = r.stale;
+      return g;
+    }
+
+    // Coin đang được tìm nhiều trên CoinGecko → { coins, at, stale }.
+    async trending(force) {
+      const r = await this._get('trending', this.gecko + '/search/trending', 'trending', force, true);
+      return { coins: VST.crypto.parseTrending(r.data), at: r.at, stale: r.stale };
+    }
+
+    // Chỉ số Sợ hãi & Tham lam (alternative.me) → { list (mới nhất trước), at, stale }.
+    async fearGreed(limit, force) {
+      const n = limit || 30;
+      const r = await this._get('fng:' + n, this.fng + '?limit=' + n + '&format=json', 'fng', force, false);
+      const list = VST.crypto.parseFearGreed(r.data);
+      if (!list.length) throw new DataError('Không đọc được chỉ số Sợ hãi & Tham lam.');
+      return { list: list, at: r.at, stale: r.stale };
+    }
+
+    // Funding, giá đánh dấu của hợp đồng vĩnh cửu Binance USDⓈ-M → { map: { 'BTCUSDT': {...} }, at, stale }.
+    // pairs (tùy chọn): chỉ giữ các cặp này. Trình duyệt có thể bị chặn (CORS) → ném DataError, trang tự ẩn khối.
+    async funding(pairs, force) {
+      const r = await this._get('funding', this.futures + '/premiumIndex', 'funding', force, false);
+      const all = VST.crypto.parseFunding(r.data);
+      const map = {};
+      (pairs || Object.keys(all)).forEach(function (p) { if (all[p]) map[p] = all[p]; });
+      if (!Object.keys(map).length) throw new DataError('Không đọc được dữ liệu phái sinh.');
+      return { map: map, at: r.at, stale: r.stale };
+    }
+
+    // Khối lượng hợp đồng mở (OI, số coin) từng cặp → { 'BTCUSDT': { oi, time } } (cặp lỗi thì thiếu, không ném lỗi).
+    async openInterest(pairs, force) {
+      const self = this;
+      const res = await Promise.allSettled((pairs || []).map(function (p) {
+        return self._get('oi:' + p, self.futures + '/openInterest?symbol=' + encodeURIComponent(p), 'oi', force, false);
+      }));
+      const out = {};
+      res.forEach(function (r) {
+        if (r.status !== 'fulfilled') return;
+        const v = VST.crypto.parseOpenInterest(r.value.data);
+        if (v) out[v.symbol] = v;
+      });
+      return out;
+    }
+
+    // Giá realtime mọi cặp spot Binance (miniTicker, ~1 giây/lần, chỉ cặp vừa đổi). onTicks(mảng tin), onState('open'|'closed').
+    // Tự nối lại (chờ 2 s → tối đa 60 s), ngắt khi tab ẩn, nối lại khi hiện. Trả về hàm dừng.
+    stream(onTicks, onState) {
+      if (typeof WebSocket === 'undefined') { if (onState) onState('closed'); return function () {}; }
+      const url = this.wsUrl;
+      let ws = null, timer = null, wait = 2000, stopped = false;
+      const state = function (s) { if (onState) try { onState(s); } catch (e) { /* bỏ qua */ } };
+      const connect = function () {
+        clearTimeout(timer);
+        if (stopped || (typeof document !== 'undefined' && document.hidden) || ws) return;
+        try { ws = new WebSocket(url); } catch (e) { ws = null; schedule(); return; }
+        ws.onopen = function () { wait = 2000; state('open'); };
+        ws.onmessage = function (ev) {
+          let data;
+          try { data = JSON.parse(ev.data); } catch (e) { return; }
+          if (data) onTicks(Array.isArray(data) ? data : [data]);
+        };
+        ws.onclose = function () { ws = null; state('closed'); schedule(); };
+        ws.onerror = function () { try { ws && ws.close(); } catch (e) { /* bỏ qua */ } };
+      };
+      const schedule = function () {
+        if (stopped || (typeof document !== 'undefined' && document.hidden)) return;
+        clearTimeout(timer);
+        timer = setTimeout(connect, wait);
+        wait = Math.min(60000, wait * 2);
+      };
+      const close = function () {
+        clearTimeout(timer);
+        if (ws) { const w = ws; ws = null; w.onclose = null; try { w.close(); } catch (e) { /* bỏ qua */ } state('closed'); }
+      };
+      const onVis = function () { if (document.hidden) close(); else { wait = 2000; connect(); } };
+      if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVis);
+      connect();
+      return function stop() {
+        stopped = true;
+        close();
+        if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVis);
+      };
+    }
+  }
+
+  VST.CryptoSource = CryptoSource;
+
+  // ---------- Ngoại hối & vàng (trang Forex & Vàng) ----------
+  // Nguồn công khai, không khóa: Coinbase (tỷ giá gần thời gian thực theo USD, có XAU), Frankfurter (tỷ giá tham chiếu ECB, lịch sử),
+  // Binance spot data-api (PAXGUSDT đại diện XAU/USD: giá 24 giờ, nến ngày), PNJ (giá vàng trong nước; không bật CORS → thử qua proxy công khai).
+  // Kết quả giữ trong bộ nhớ chung khung (sharedMap) + localStorage 'vst.forex.cache.v1'; lỗi mà còn bản cũ thì trả bản cũ (stale: true).
+  // Hàm đọc dữ liệu thuần ở VST.forex (js/forex.js).
+  const FX_TTL = { live: 50000, ecb: 3 * 3600000, gold: 50000, goldHist: 3 * 3600000, vnGold: 10 * 60000 };
+
+  class FxSource {
+    constructor(opts) {
+      opts = opts || {};
+      this.coinbase = opts.coinbase || 'https://api.coinbase.com/v2/exchange-rates?currency=USD';
+      this.frankfurter = opts.frankfurter || 'https://api.frankfurter.dev/v1';
+      this.spot = opts.spot || 'https://data-api.binance.vision/api/v3';
+      this.pnj = opts.pnj || 'https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=00';
+      this.proxies = opts.proxies || ((VST.config && VST.config.reader && VST.config.reader.proxies) || []).filter(function (p) { return p.type !== 'rss2json'; });
+      this.storeKey = opts.storeKey === undefined ? 'vst.forex.cache.v1' : opts.storeKey;
+      this.storeMax = opts.storeMax || 1500000;
+      this.mem = typeof window !== 'undefined' ? sharedMap('__vstFxCache') : new Map(); // khóa → { at, p }
+    }
+
+    // load(): Promise dữ liệu (đã đọc JSON). Trả về { data, at, stale }.
+    _get(key, kind, load, force) {
+      const ttl = FX_TTL[kind] || 120000;
+      const hit = this.mem.get(key);
+      if (hit && !force && Date.now() - hit.at < ttl) return hit.p;
+      const stored = this._stored(key);
+      if (stored && !force && Date.now() - stored.at < ttl) {
+        const p0 = Promise.resolve({ data: stored.data, at: stored.at, stale: false });
+        this.mem.set(key, { at: stored.at, p: p0 });
+        return p0;
+      }
+      const self = this;
+      const p = load().then(function (data) {
+        const at = Date.now();
+        self._store(key, data, at);
+        return { data: data, at: at, stale: false };
+      }, function (e) {
+        const old = stored || self._stored(key);
+        if (old) return { data: old.data, at: old.at, stale: true };
+        throw toDataError(e);
+      });
+      p.catch(function () { const h = self.mem.get(key); if (h && h.p === p) self.mem.delete(key); });
+      this.mem.set(key, { at: Date.now(), p: p });
+      return p;
+    }
+
+    static async retry(url) {
+      try { return await fetchJson(url); } catch (e) {
+        if (!e.retryable) throw e;
+        await sleep(1200);
+        return fetchJson(url);
+      }
+    }
+
+    _readStore() {
+      try {
+        if (!this.storeKey || typeof localStorage === 'undefined') return {};
+        return JSON.parse(localStorage.getItem(this.storeKey) || '{}') || {};
+      } catch (e) { return {}; }
+    }
+
+    _stored(key) { const o = this._readStore()[key]; return o && o.data !== undefined ? o : null; }
+
+    _store(key, data, at) {
+      if (!this.storeKey || typeof localStorage === 'undefined') return;
+      let body;
+      try { body = JSON.stringify(data); } catch (e) { return; }
+      if (body.length > this.storeMax / 2) return;
+      const o = this._readStore();
+      o[key] = { at: at, data: data };
+      const size = function (k) { try { return JSON.stringify(o[k]).length; } catch (e) { return 0; } };
+      let keys = Object.keys(o).sort(function (a, b) { return o[a].at - o[b].at; });
+      let total = keys.reduce(function (s, k) { return s + size(k); }, 0);
+      while (total > this.storeMax && keys.length > 1) { total -= size(keys[0]); delete o[keys[0]]; keys = keys.slice(1); }
+      try { localStorage.setItem(this.storeKey, JSON.stringify(o)); } catch (e) { /* đầy: bỏ qua */ }
+    }
+
+    // Tỷ giá gần thời gian thực theo USD → { rates (1 USD = r[CCY]; có XAU nếu nguồn có), at, src: 'coinbase' | 'ecb', stale }.
+    // Coinbase lỗi → bản mới nhất của ECB (Frankfurter, cập nhật 1 lần/ngày).
+    async live(force) {
+      const self = this;
+      try {
+        const r = await this._get('live', 'live', function () { return FxSource.retry(self.coinbase); }, force);
+        const rates = VST.forex.parseCoinbase(r.data);
+        if (rates && rates.EUR > 0) return { rates: rates, at: r.at, src: 'coinbase', stale: r.stale };
+      } catch (e) { /* thử ECB */ }
+      const r2 = await this._get('latest', 'live', function () { return FxSource.retry(self.frankfurter + '/latest?base=USD'); }, force);
+      const s = VST.forex.seriesFromEcb(r2.data);
+      const rates = VST.forex.ratesAt(s, s.dates.length - 1);
+      if (!rates || !(rates.EUR > 0)) throw new DataError('Không đọc được tỷ giá.');
+      return { rates: rates, at: r2.at, src: 'ecb', date: s.dates[s.dates.length - 1], stale: r2.stale };
+    }
+
+    // Lịch sử tỷ giá tham chiếu ECB từ ngày from (YYYY-MM-DD) đến nay, mọi đồng, gốc USD → { series: { dates, rates }, at, stale }.
+    async ecb(from, force) {
+      const url = this.frankfurter + '/' + from + '..?base=USD';
+      const r = await this._get('ecb:' + from, 'ecb', function () { return FxSource.retry(url); }, force);
+      const s = VST.forex.seriesFromEcb(r.data);
+      if (!s.dates.length) throw new DataError('Không đọc được lịch sử tỷ giá.');
+      return { series: s, at: r.at, stale: r.stale };
+    }
+
+    // Giá vàng ngày (PAXGUSDT, đại diện XAU/USD) → { points: [[ms, giá đóng cửa]], at, stale }.
+    async goldHistory(days, force) {
+      const n = Math.max(2, Math.min(1000, days || 400));
+      const url = this.spot + '/klines?symbol=PAXGUSDT&interval=1d&limit=' + n;
+      const r = await this._get('goldHist:' + n, 'goldHist', function () { return FxSource.retry(url); }, force);
+      const pts = VST.forex.parseKlines(r.data);
+      if (!pts.length) throw new DataError('Không đọc được lịch sử giá vàng.');
+      return { points: pts, at: r.at, stale: r.stale };
+    }
+
+    // Giá vàng 24 giờ (PAXGUSDT) → { price, chg, high, low, open, at, stale }.
+    async goldTicker(force) {
+      const url = this.spot + '/ticker/24hr?symbol=PAXGUSDT';
+      const r = await this._get('goldTicker', 'gold', function () { return FxSource.retry(url); }, force);
+      const t = VST.forex.parseTicker(r.data);
+      if (!t) throw new DataError('Không đọc được giá vàng thế giới.');
+      t.at = r.at; t.stale = r.stale;
+      return t;
+    }
+
+    // Giá vàng trong nước (PNJ): gọi thẳng, lỗi (thường do CORS) thì qua proxy công khai → { items: [{ name, buy, sell }], time, at, stale }.
+    // Giá thô theo đơn vị của nguồn; trang quy về VND/lượng bằng VST.forex.vnGoldRows.
+    async vnGold(force) {
+      const self = this;
+      const load = async function () {
+        const errs = [];
+        try { return await fetchJson(self.pnj); } catch (e) { errs.push(e); }
+        for (const px of self.proxies) {
+          try {
+            const t = await fetchText(px.url + encodeURIComponent(self.pnj));
+            if (t && !/^\s*</.test(t)) return JSON.parse(t);
+          } catch (e) { errs.push(e); }
+        }
+        throw errs[0] || new Error('network');
+      };
+      const r = await this._get('vnGold', 'vnGold', load, force);
+      const p = VST.forex.parseVnGold(r.data);
+      if (!p.items.length) throw new DataError('Chưa lấy được giá vàng trong nước.');
+      p.at = r.at; p.stale = r.stale;
+      return p;
+    }
+  }
+
+  VST.FxSource = FxSource;
+
+
+  // ---------- Tài sản thế giới cho Đồ thị kỹ thuật (ô tìm mã kiểu TradingView) ----------
+  // Định tuyến theo VST.assets.world(mã): Binance (vàng PAXG, EUR/USD, mọi coin cặp …USDT, có nến phút),
+  // ECB qua Frankfurter (cặp tiền khác, chỉ nến ngày tạo từ giá tham chiếu), FRED qua MacroSource (dầu WTI/Brent, khí, chỉ nến ngày).
+  class WorldSource {
+    constructor(assets) {
+      this.binance = new BinanceSource(assets || []);
+      this.macro = null;
+      this.listKey = 'vst.assets.crypto.v1';
+    }
+
+    has(symbol) { return !!(VST.assets && VST.assets.world(symbol)); }
+
+    async getHistory(symbol, tf) {
+      const a = VST.assets.world(symbol);
+      if (!a) throw new DataError('Không hỗ trợ mã ' + symbol + '.', symbol);
+      if (a.src === 'binance') {
+        if (!this.binance.has(symbol)) this.binance.bySymbol[symbol] = { symbol: symbol, pair: a.pair };
+        try {
+          return await this.binance.getHistory(symbol, tf);
+        } catch (e) {
+          if (e instanceof DataError && /mã \S+ không có|Không có dữ liệu/.test(e.message)) throw e;
+          if (e && e.message && /400/.test(e.message)) throw new DataError('Binance không có cặp ' + a.pair + '.', symbol);
+          throw e;
+        }
+      }
+      if (tf.intraday || (tf.resolution && tf.resolution !== 'D')) {
+        throw new DataError(a.name + ' chỉ có dữ liệu theo ngày (' + (a.src === 'ecb' ? 'tỷ giá tham chiếu ECB' : 'FRED') +
+          '). Hãy chọn khung Ngày, Tuần hoặc Tháng.', symbol);
+      }
+      const from = new Date(Date.now() - (tf.days || 365) * 86400000).toISOString().slice(0, 10);
+      let series;
+      if (a.src === 'ecb') {
+        const url = 'https://api.frankfurter.dev/v1/' + from + '..?base=' + a.base + '&symbols=' + a.quote;
+        let json;
+        try { json = await fetchJson(url); } catch (e) {
+          if (!e.retryable) throw toDataError(e, symbol);
+          await sleep(800);
+          json = await fetchJson(url).catch(function (e2) { throw toDataError(e2, symbol); });
+        }
+        series = VST.assets.ecbSeries(json, a.quote);
+      } else if (a.src === 'fred') {
+        if (!this.macro) this.macro = new MacroSource();
+        series = await this.macro.fred(a.fred, from);
+      }
+      let bars = VST.assets.closesToBars(series || []);
+      if (!bars.length) throw new DataError('Không có dữ liệu cho mã ' + symbol + '.', symbol);
+      if (tf.aggregate === 'week') bars = toWeekly(bars);
+      else if (tf.aggregate === 'month') bars = toMonthly(bars);
+      return bars;
+    }
+
+    // Mọi cặp …USDT đang giao dịch trên Binance (để ô tìm mã tìm được mọi coin). Giữ 1 ngày trong localStorage.
+    async cryptoList() {
+      try {
+        const o = JSON.parse(localStorage.getItem(this.listKey) || 'null');
+        if (o && Array.isArray(o.pairs) && Date.now() - o.at < 86400000) return o.pairs;
+      } catch (e) { /* bỏ qua */ }
+      const rows = await fetchJson('https://data-api.binance.vision/api/v3/ticker/price').catch(function (e) { throw toDataError(e); });
+      if (!Array.isArray(rows)) throw new DataError('Dữ liệu nhận về không đúng định dạng.');
+      const pairs = rows.map(function (r) { return r.symbol; }).filter(function (s) { return /USDT$/.test(s); });
+      try { localStorage.setItem(this.listKey, JSON.stringify({ at: Date.now(), pairs: pairs })); } catch (e) { /* đầy: bỏ qua */ }
+      return pairs;
+    }
+  }
+
   VST.VersionSource = VersionSource;
+  VST.WorldSource = WorldSource;
   VST.MacroSource = MacroSource;
   VST.PowerrankStore = PowerrankStore;
   VST.SnowflakeSource = SnowflakeSource;
