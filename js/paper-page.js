@@ -224,7 +224,7 @@ VST.auth.guard().then(function (ctx) {
     if (!p.config) {
       $('pp-desc').textContent = '';
       showMsg('Cấu hình danh mục không hợp lệ: ' + p.invalid + ' Nhấn "Sửa" để chỉnh lại.');
-      ['pp-stats', 'pp-chart', 'pp-pending', 'pp-positions', 'pp-trades'].forEach((id) => { $(id).innerHTML = ''; });
+      ['pp-stats', 'pp-chart', 'pp-pending', 'pp-positions', 'pp-trades', 'pp-monthly'].forEach((id) => { $(id).innerHTML = ''; });
       return;
     }
     const c = p.config;
@@ -235,6 +235,7 @@ VST.auth.guard().then(function (ctx) {
       $('pp-pending').innerHTML = '';
       $('pp-positions').innerHTML = '';
       $('pp-trades').innerHTML = '';
+      $('pp-monthly').innerHTML = '';
       $('pp-chart').innerHTML = '';
       return;
     }
@@ -245,6 +246,7 @@ VST.auth.guard().then(function (ctx) {
     renderMessages(sum, sim);
     renderPending(sum, sim);
     renderTrades(sum);
+    renderMonthly(sum);
     drawChart($('pp-chart'), sum);
   }
 
@@ -372,6 +374,47 @@ VST.auth.guard().then(function (ctx) {
           '<td class="num ' + cls(t.pnl) + '">' + fmtPct(t.pnlPct) + '</td>' +
           '<td class="dim">' + esc(REASONS[t.reason] || '') + '</td></tr>';
       }).join('') + '</tbody>';
+  }
+
+  // Lợi nhuận từng tháng của giá trị danh mục (theo giờ VN), năm mới nhất trên cùng.
+  function renderMonthly(s) {
+    const years = bt.monthlyReturns(s.equity);
+    const el = $('pp-monthly');
+    if (!years.length) { el.innerHTML = '<tbody><tr><td class="dim">Chưa đủ dữ liệu.</td></tr></tbody>'; return; }
+    const cell = (v, extra) => (v == null ? '<td class="num dim">—</td>'
+      : '<td class="num ' + cls(v) + (extra || '') + '">' + fmtPct(v) + '</td>');
+    el.innerHTML = '<thead><tr><th>Năm</th>' +
+      ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'T10', 'T11', 'T12'].map((m) => '<th class="num">' + m + '</th>').join('') +
+      '<th class="num">Cả năm</th></tr></thead><tbody>' +
+      years.slice().reverse().map((y) => '<tr><td>' + y.year + '</td>' + y.months.map((v) => cell(v)).join('') +
+        cell(y.total, ' pp-m-total') + '</tr>').join('') + '</tbody>';
+  }
+
+  // Tải lịch sử giao dịch đã đóng + vị thế đang nắm của danh mục đang xem (CSV, mở bằng Excel / Google Sheets).
+  function exportTrades() {
+    const p = byId(state.selected);
+    const sim = p && state.sims[p.id];
+    if (!sim) { showMsg('Chưa có dữ liệu danh mục để xuất.'); return; }
+    const s = paper.summarize(sim, state.prices);
+    const list = s.trades.concat(s.positions.map((x) => Object.assign({ open: true }, x)));
+    if (!list.length) { showMsg('Danh mục chưa có giao dịch nào để xuất.'); return; }
+    const day = (t) => (t ? new Date((t + 7 * 3600) * 1000).toISOString().slice(0, 10) : '');
+    const r2 = (v) => (v == null || !isFinite(v) ? '' : Math.round(v * 100) / 100);
+    const header = ['Mã', 'Chiều', 'Ngày mở', 'Giá mở', 'Ngày đóng', 'Giá đóng', 'Số lượng', 'Lãi/lỗ (đ)', 'Lãi/lỗ (%)', 'Lý do'];
+    const rows = list.map((t) => [
+      t.symbol, t.side === 'short' ? 'Bán khống' : 'Mua', day(t.entryTime), r2(t.entryPrice),
+      t.open ? 'Chưa đóng' : day(t.exitTime), r2(t.open ? (t.price != null ? t.price : t.exitPrice) : t.exitPrice), t.shares,
+      t.pnl == null ? '' : Math.round(t.pnl), t.pnlPct == null ? '' : r2(t.pnlPct * 100),
+      t.open ? REASONS.open : (REASONS[t.reason] || ''),
+    ]);
+    const blob = new Blob([bt.toCsv(header, rows)], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'danh-muc_' + (p.name || 'gia-lap').replace(/[^\w\u00C0-\u1EF9-]+/g, '_').slice(0, 40) + '_' + day(Date.now() / 1000) + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
 
   // Biểu đồ đường SVG: giá trị danh mục và VN-Index quy về cùng số vốn.
@@ -546,6 +589,7 @@ VST.auth.guard().then(function (ctx) {
     $('pp-edit').addEventListener('click', function () { openForm(state.selected); });
     $('pp-delete').addEventListener('click', remove);
     $('pp-reload').addEventListener('click', function () { if (state.selected) refresh(state.selected, true); });
+    $('pp-export').addEventListener('click', exportTrades);
     $('pp-form').addEventListener('submit', save);
     $('pp-cancel').addEventListener('click', closeForm);
     $('notice-close').addEventListener('click', function () { $('notice').hidden = true; });

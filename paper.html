@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20270413"></script>
-  <script src="js/clock.js?v=20270413"></script>
+  <script src="js/theme.js?v=20270414"></script>
+  <script src="js/clock.js?v=20270414"></script>
   <title>Danh mục giả lập · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270413">
+  <link rel="stylesheet" href="css/style.css?v=20270414">
 </head>
 <body>
   <header class="topbar">
@@ -62,7 +62,10 @@
       <div id="pp-pending"></div>
       <h3 class="pp-h3">Cổ phiếu đang nắm giữ</h3>
       <div class="pp-table-wrap"><table class="pp-table" id="pp-positions"></table></div>
-      <h3 class="pp-h3">Lịch sử giao dịch đã đóng</h3>
+      <h3 class="pp-h3">Lợi nhuận theo tháng</h3>
+      <div class="pp-table-wrap"><table class="pp-table pp-monthly" id="pp-monthly"></table></div>
+      <div class="pp-h3row"><h3 class="pp-h3">Lịch sử giao dịch đã đóng</h3>
+        <button id="pp-export" type="button" class="btn btn-sm">Xuất CSV</button></div>
       <div class="pp-table-wrap"><table class="pp-table" id="pp-trades"></table></div>
     </section>
 
@@ -110,13 +113,13 @@
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20270413"></script>
-  <script src="js/universe.js?v=20270413"></script>
-  <script src="js/auth.js?v=20270413"></script>
-  <script src="js/data.js?v=20270413"></script>
-  <script src="js/indicators.js?v=20270413"></script>
-  <script src="js/backtest.js?v=20270413"></script>
-  <script src="js/paper.js?v=20270413"></script>
-  <script src="js/paper-page.js?v=20270413"></script>
+  <script src="js/config.js?v=20270414"></script>
+  <script src="js/universe.js?v=20270414"></script>
+  <script src="js/auth.js?v=20270414"></script>
+  <script src="js/data.js?v=20270414"></script>
+  <script src="js/indicators.js?v=20270414"></script>
+  <script src="js/backtest.js?v=20270414"></script>
+  <script src="js/paper.js?v=20270414"></script>
+  <script src="js/paper-page.js?v=20270414"></script>
 </body>
 </html>

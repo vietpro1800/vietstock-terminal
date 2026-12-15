@@ -2307,6 +2307,10 @@ body.hmpage { background: var(--hm-bg); --shadow: none; --sheen: none; }
 .pp-chart-empty { padding-top: 80px; margin: 0; font-size: 13px; }
 
 .pp-h3 { margin: 6px 0 0; font-size: 14px; font-weight: 600; }
+.pp-h3row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
+.pp-h3row .pp-h3 { margin: 0; }
+.pp-monthly th, .pp-monthly td { padding: 4px 6px; font-size: 12px; }
+.pp-monthly .pp-m-total { font-weight: 600; }
 .pp-pending { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; }
 .pp-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .pp-table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
