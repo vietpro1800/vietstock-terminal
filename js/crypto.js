@@ -406,6 +406,23 @@
 
   function sign(v) { return v == null || !isFinite(v) ? '' : v > 0.005 ? 'up' : v < -0.005 ? 'down' : 'ref'; }
 
+  // Thống kê chi tiết một coin (hộp chi tiết): định giá pha loãng hoàn toàn, % cung lưu hành, KL/vốn hóa,
+  // vị trí giá trong biên 24 giờ (0 = thấp nhất, 1 = cao nhất), cần tăng bao nhiêu % để về đỉnh lịch sử.
+  function stats(row) {
+    if (!row) return null;
+    const ok = (v) => v != null && isFinite(v);
+    const price = row.price;
+    const range = ok(row.high24) && ok(row.low24) && row.high24 > row.low24 && ok(price)
+      ? Math.max(0, Math.min(1, (price - row.low24) / (row.high24 - row.low24))) : null;
+    return {
+      fdv: ok(row.maxSupply) && row.maxSupply > 0 && ok(price) ? row.maxSupply * price : null,
+      supplyPct: ok(row.supply) && ok(row.maxSupply) && row.maxSupply > 0 ? Math.min(1, row.supply / row.maxSupply) : null,
+      volCap: ok(row.vol) && ok(row.cap) && row.cap > 0 ? row.vol / row.cap : null,
+      range: range,
+      toAth: ok(row.ath) && ok(price) && price > 0 && row.ath > price ? (row.ath / price - 1) * 100 : ok(row.ath) && ok(price) ? 0 : null,
+    };
+  }
+
   VST.crypto = {
     STABLE: STABLE, WRAPPED: WRAPPED, CATEGORIES: CATEGORIES, STEPS: STEPS, FNG_LEVELS: FNG_LEVELS,
     isStable: isStable, isWrapped: isWrapped, category: category,
@@ -413,7 +430,7 @@
     fearGreedLabel: fearGreedLabel, parseFearGreed: parseFearGreed, parseFunding: parseFunding, parseOpenInterest: parseOpenInterest,
     binancePair: binancePair, chartSymbol: chartSymbol, applyTicker: applyTicker,
     movers: movers, heatmapGroups: heatmapGroups, bucket: bucket, fold: fold, filterRows: filterRows, sortRows: sortRows,
-    convert: convert, parseNum: parseNum, sparkPath: sparkPath,
+    convert: convert, parseNum: parseNum, sparkPath: sparkPath, stats: stats,
     fmtNum: fmtNum, fmtPrice: fmtPrice, fmtUsd: fmtUsd, fmtQty: fmtQty, fmtBig: fmtBig, fmtPct: fmtPct, fmtVnd: fmtVnd, priceDecimals: priceDecimals, sign: sign,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

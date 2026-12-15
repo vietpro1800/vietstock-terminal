@@ -4428,6 +4428,32 @@ a.ov-ix:hover { border-color: var(--border-strong); transform: translateY(-1px);
 .cr-news-list li:last-child { border-bottom: 0; }
 .cr-news-list a { color: var(--text); text-decoration: none; }
 .cr-news-list a:hover { color: var(--accent); }
+.cr-dlg { width: min(640px, calc(100vw - 24px)); padding: 14px; }
+.cr-dt-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.cr-dt-head h3 { margin: 0; font-size: 17px; }
+.cr-dt-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 8px 0; font-variant-numeric: tabular-nums; }
+.cr-dt-price b { font-size: 22px; }
+.cr-dt-chg { width: 100%; font-size: 13px; color: var(--text-dim); }
+.cr-dt-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.cr-dt-acts .btn { min-height: 40px; }
+.cr-dt-spark svg { display: block; width: 100%; height: 110px; }
+.cr-dt-line { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.cr-dt-line.up { stroke: var(--up); } .cr-dt-line.down { stroke: var(--down); }
+.cr-dt-stats { display: grid; grid-template-columns: 1fr; gap: 6px 16px; margin: 10px 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+.cr-dt-stats div { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--border); }
+.cr-dt-stats dt { color: var(--text-dim); }
+.cr-dt-stats dd { margin: 0; text-align: right; }
+.cr-dt-range { position: relative; display: block; height: 4px; margin-top: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--down), var(--ref), var(--up)); }
+.cr-dt-range i { position: absolute; top: -3px; width: 2px; height: 10px; background: var(--text); }
+.cr-dt-sec { margin-top: 12px; }
+.cr-dt-sec .cr-h { margin-bottom: 6px; }
+.cr-al-form { display: flex; flex-wrap: wrap; gap: 6px; }
+.cr-al-form select, .cr-al-form input { flex: 1 1 120px; min-width: 0; min-height: 40px; }
+.cr-al-list li { display: flex; align-items: center; gap: 6px; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+.cr-al-list li > span { flex: 1; }
+.cr-al-list li.fired > span:first-child { color: var(--text-dim); }
+.cr-dlg .cr-news-list { max-height: 220px; }
+@media (min-width: 600px) { .cr-dt-stats { grid-template-columns: 1fr 1fr; } }
 .cr-news-m { display: block; margin-top: 2px; font-size: 12px; }
 
 @media (min-width: 600px) {
