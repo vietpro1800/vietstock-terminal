@@ -191,6 +191,7 @@ window.VST = window.VST || {};
     undo: 'M7 5L3 9l4 4M3 9h9a5 5 0 0 1 0 10h-2',
     redo: 'M13 5l4 4-4 4M17 9H8a5 5 0 0 0 0 10h2',
     trash: 'M4 6h12M8 6V4h4v2M6 6l1 11h6l1-11',
+    tree: 'M3 5h2M8 5h9M3 10h2M8 10h9M3 15h2M8 15h9',
     clone: 'M7 7h10v10H7zM3 13V3h10',
     text: 'M4 4h12M10 4v13',
     gear: 'M10 7a3 3 0 1 0 0 6a3 3 0 1 0 0-6zM10 2v3M10 15v3M2 10h3M15 10h3M4.3 4.3l2.1 2.1M13.6 13.6l2.1 2.1M4.3 15.7l2.1-2.1M13.6 6.4l2.1-2.1',
@@ -1354,7 +1355,7 @@ window.VST = window.VST || {};
       this._stopAutoAnim();
       if (this._replay) clearInterval(this._replay.timer);
       if (this._ro) this._ro.disconnect();
-      [this._menu, this._auto.panel, this._bar, this._rplBar, this._picker, this._settings, this._handles, this._legendBtn].forEach((el) => { if (el && el.remove) el.remove(); });
+      [this._menu, this._auto.panel, this._bar, this._rplBar, this._picker, this._settings, this._tree, this._handles, this._legendBtn].forEach((el) => { if (el && el.remove) el.remove(); });
       if (this.els.tools) this.els.tools.innerHTML = '';
       this._applying = true; // gỡ biểu đồ không tính là người dùng xóa hình
       this._auto.quiet = true;
@@ -2039,6 +2040,59 @@ window.VST = window.VST || {};
       if (!d.open) d.showModal();
     }
 
+    // Danh sách hình vẽ (Object tree như TradingView): mọi hình vẽ của mã đang xem, ẩn / khóa / xóa từng hình.
+    // Ẩn từng hình chỉ trong lúc xem (không lưu); khóa và xóa được lưu, hoàn tác được.
+    openDrawingList() {
+      if (!this.chart) return;
+      if (!this._tree) {
+        const d = document.createElement('dialog');
+        d.className = 'cs-dialog cs-tree';
+        d.setAttribute('aria-labelledby', 'cs-tree-title');
+        document.body.appendChild(d);
+        this._tree = d;
+        d.addEventListener('click', (e) => {
+          if (e.target === d) { d.close(); return; }
+          const b = e.target.closest('[data-act]');
+          if (!b) return;
+          const id = b.closest('[data-id]') ? b.closest('[data-id]').dataset.id : null;
+          const o = id ? this.chart.getOverlays({ id: id })[0] : null;
+          switch (b.dataset.act) {
+            case 'close': d.close(); return;
+            case 'vis': if (o) this.chart.overrideOverlay({ id: id, visible: o.visible === false }); break;
+            case 'lock': if (o) { this.chart.overrideOverlay({ id: id, lock: !o.lock }); this._saveDrawings(); } break;
+            case 'del':
+              if (o) { this.chart.removeOverlay({ id: id }); if (this._selected === id) this._selected = null; this._saveDrawings(); }
+              break;
+            case 'lockall': this._toggleLockAll(); break;
+            case 'hideall': this._toggleHideAll(); break;
+            case 'clear': this._selected = null; this._clearDrawings(); break;
+          }
+          if (d.open) this.openDrawingList();
+        });
+      }
+      const d = this._tree;
+      const all = this.chart.getOverlays({ groupId: DRAW_GROUP }).filter((o) => !this._drawing || o.id !== this._drawing.id);
+      const rows = drawingRows(all);
+      const when = (ts) => ts == null ? '' : fmtTime(ts / 1000, this.tf, this._tzOff(ts));
+      const locked = all.length > 0 && all.every((o) => o.lock);
+      d.innerHTML =
+        '<div class="cs-head"><h3 id="cs-tree-title">Danh sách hình vẽ<small>' + esc(this.symbol || '') + ' · ' + rows.length + ' hình</small></h3>' +
+        '<button type="button" class="cs-x" data-act="close" aria-label="Đóng">' + icon(ICON.close) + '</button></div>' +
+        '<div class="cs-body"><ul class="cs-tree-list">' + (rows.length ? rows.map((r) =>
+          '<li class="cs-tree-row' + (r.visible ? '' : ' off') + (r.id === this._selected ? ' sel' : '') + '" data-id="' + esc(r.id) + '">' +
+          '<span class="cs-tree-name"><b>' + esc(r.label) + '</b>' + (r.auto ? '<em>AI Art</em>' : '') +
+          '<small>' + esc(r.text ? '“' + r.text + '” · ' : '') + esc(when(r.time)) + '</small></span>' +
+          '<button type="button" data-act="vis" title="' + (r.visible ? 'Ẩn hình này' : 'Hiện hình này') + '" aria-label="' + (r.visible ? 'Ẩn hình này' : 'Hiện hình này') + '">' + icon(r.visible ? ICON.eye : ICON.eyeOff) + '</button>' +
+          '<button type="button" data-act="lock" class="' + (r.lock ? 'on' : '') + '" title="' + (r.lock ? 'Mở khóa' : 'Khóa') + '" aria-label="' + (r.lock ? 'Mở khóa' : 'Khóa') + '" aria-pressed="' + r.lock + '">' + icon(r.lock ? ICON.lock : ICON.unlock) + '</button>' +
+          '<button type="button" data-act="del" class="cs-tree-del" title="Xóa hình này" aria-label="Xóa hình này">' + icon(ICON.trash) + '</button></li>').join('')
+          : '<li class="cs-empty">Mã này chưa có hình vẽ. Chọn một công cụ vẽ để bắt đầu.</li>') + '</ul></div>' +
+        '<div class="cs-foot">' + (rows.length ? '<button type="button" data-act="clear" class="cs-danger">Xóa tất cả</button>' +
+        '<button type="button" data-act="lockall">' + (locked ? 'Mở khóa tất cả' : 'Khóa tất cả') + '</button>' +
+        '<button type="button" data-act="hideall">' + (this._hidden ? 'Hiện tất cả' : 'Ẩn tất cả') + '</button>' : '') +
+        '<button type="button" data-act="close" class="cs-primary">Xong</button></div>';
+      if (!d.open) d.showModal();
+    }
+
     _updateLegend(crosshair) {
       const el = this.els.legend;
       const list = this.chart.getDataList();
@@ -2086,6 +2140,7 @@ window.VST = window.VST || {};
         btn('keep', ICON.keep, 'Vẽ liên tục: giữ công cụ sau khi vẽ xong', ' aria-pressed="false"') +
         btn('lock', ICON.lock, 'Khóa tất cả hình vẽ', ' aria-pressed="false"') +
         btn('hide', ICON.eye, 'Ẩn tất cả hình vẽ', ' aria-pressed="false"') +
+        btn('tree', ICON.tree, 'Danh sách hình vẽ') +
         btn('undo', ICON.undo, 'Hoàn tác (Ctrl+Z)') +
         btn('redo', ICON.redo, 'Làm lại (Ctrl+Y)') +
         '<button type="button" class="tool tool-clear" data-act="clear" title="Xóa hình vẽ đang chọn, hoặc tất cả hình vẽ của mã này">' +
@@ -2125,6 +2180,7 @@ window.VST = window.VST || {};
           case 'keep': this._toolPrefs.keep = !this._toolPrefs.keep; this._saveToolPrefs(); this._renderTools(); break;
           case 'lock': this._toggleLockAll(); break;
           case 'hide': this._toggleHideAll(); break;
+          case 'tree': this.openDrawingList(); break;
           case 'undo': this.undo(); break;
           case 'redo': this.redo(); break;
           case 'clear': this._clearDrawings(); break;
@@ -3001,9 +3057,28 @@ window.VST = window.VST || {};
   VST.fmtVolume = fmtVolume;
   VST.fmtDate = function (t) { return fmtTime(t); };
   VST.ChartView = ChartView;
+  // Dòng cho hộp "Danh sách hình vẽ": tên công cụ, chữ (nếu có), khóa / ẩn, thời điểm điểm đầu. Hàm thuần.
+  function drawingRows(list) {
+    return (list || []).map((o, i) => {
+      const t = toolOf(o.name);
+      const ext = o.extendData;
+      let text = typeof ext === 'string' ? ext : ext && typeof ext === 'object' ? (ext.text || ext.title || ext.obj || '') : '';
+      if (typeof text !== 'string') text = '';
+      text = text.replace(/\s+/g, ' ').trim();
+      if (text.length > 40) text = text.slice(0, 39) + '…';
+      const auto = !!(AUTO_TOOLS[o.name] || (ext && typeof ext === 'object' && ext.src));
+      return {
+        id: o.id, index: i,
+        label: TOOLS[o.name] ? TOOLS[o.name].label : AUTO_TOOLS[o.name] ? 'Hình AI Art' : t ? (t.label || o.name) : o.name,
+        text: text, auto: auto, lock: !!o.lock, visible: o.visible !== false,
+        time: o.points && o.points[0] && o.points[0].timestamp != null ? o.points[0].timestamp : null,
+      };
+    });
+  }
+
   VST.chartTools = {
     GROUPS: GROUPS, TOOLS: TOOLS, cleanDrawing: cleanDrawing, heikinAshi: heikinAshi, periodOf: periodOf,
     volRange: volRange, yZoomFactor: yZoomFactor, paneHeightFor: paneHeightFor, patchYZoom: patchYZoom,
-    autoSig: autoSig, clipStroke: clipStroke, AUTO_STROKE: AUTO_STROKE, replayStart: replayStart, compareSeries: compareSeries,
+    autoSig: autoSig, clipStroke: clipStroke, drawingRows: drawingRows, AUTO_STROKE: AUTO_STROKE, replayStart: replayStart, compareSeries: compareSeries,
   };
 })();
