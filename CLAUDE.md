@@ -403,7 +403,9 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     `info[mã]` = sàn/ngành, `all`). **File sinh tự động** bằng `python3 tools/build_universe.py` (nguồn: dữ liệu
     `symbols.json` của vnstock-js) — không sửa tay; chạy lại script để cập nhật mã mới niêm yết/hủy niêm yết.
     Chỉ nạp ở `rrg.html`, `scan.html`, `heatmap.html`, `signals.html`, `paper.html`, `temple.html`, `overview.html` (sau `config.js`).
-  - `js/rrg.js` — tính RRG thuần (chỉ số ngành, RS-Ratio, RS-Momentum). `js/rrg-chart.js` — vẽ RRG bằng SVG.
+  - `js/rrg.js` — tính RRG thuần (chỉ số ngành, RS-Ratio, RS-Momentum; `summarize(points, tail, back)` cắt đuôi lùi `back` kỳ). `js/rrg-chart.js` — vẽ RRG bằng SVG.
+    Thanh thời gian dưới biểu đồ (`.rrg-time`: nút ▶ `#rrg-play`, thanh trượt `#rrg-date`) xem lùi / chạy lại các ngày như RRG của StockCharts (`VST.config.rrg` `maxBack`, `playFrom`, `playMs`);
+    trang giữ cả chuỗi điểm `it.full` nên kéo thanh chỉ cắt lại, không tính lại chỉ số ngành.
     `js/rrg-page.js` — logic trang `rrg.html`. Ngành và mã lấy từ `VST.universe.sectors`; lọc thanh khoản
     (GTGD TB20) và số mã bật sẵn khi xem một ngành ở `VST.config.rrg`.
     Kiểm thử: `node tests/rrg.test.js` (phải đạt hết nếu sửa `rrg.js` hoặc `indicators.js`).
