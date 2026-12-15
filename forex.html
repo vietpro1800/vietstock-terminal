@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20270433"></script>
-  <script src="js/clock.js?v=20270433"></script>
+  <script src="js/theme.js?v=20270434"></script>
+  <script src="js/clock.js?v=20270434"></script>
   <title>Forex &amp; Vàng · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270433">
+  <link rel="stylesheet" href="css/style.css?v=20270434">
 </head>
 <body class="fxpage">
   <header class="topbar">
@@ -167,6 +167,19 @@
         <label class="fxp-field"><span class="dim">Sang</span><select id="fxp-cv-to" class="input"></select></label>
       </div>
       <div id="fxp-cv-out" class="fxp-out" aria-live="polite"></div>
+      <div id="fxp-al">
+        <h3 class="fxp-sub">Cảnh báo giá</h3>
+        <form id="fxp-al-form" class="fxp-form">
+          <label class="fxp-field"><span class="dim">Cặp</span><select id="fxp-al-pair" class="input"></select></label>
+          <label class="fxp-field"><span class="dim">Điều kiện</span><select id="fxp-al-op" class="input"></select></label>
+          <label class="fxp-field"><span class="dim">Mức giá / %</span>
+            <input id="fxp-al-val" class="input" type="text" inputmode="decimal" autocomplete="off"></label>
+          <button type="submit" class="btn btn-sm fxp-al-add">Thêm</button>
+        </form>
+        <p id="fxp-al-msg" class="fxp-note dim" aria-live="polite"></p>
+        <ul id="fxp-al-list" class="fxp-al-list"></ul>
+        <p class="fxp-note dim">Kiểm mỗi lần tải tỷ giá (khoảng 1 phút) khi trang đang mở; % so với tỷ giá tham chiếu phiên trước. Mỗi cảnh báo báo 1 lần.</p>
+      </div>
     </section>
 
     <section class="panel fxp-tile fxp-news" aria-labelledby="fxp-news-title">
@@ -180,12 +193,13 @@
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20270433"></script>
-  <script src="js/auth.js?v=20270433"></script>
-  <script src="js/data.js?v=20270433"></script>
-  <script src="js/news.js?v=20270433"></script>
-  <script src="js/macro.js?v=20270433"></script>
-  <script src="js/forex.js?v=20270433"></script>
-  <script src="js/forex-page.js?v=20270433"></script>
+  <script src="js/config.js?v=20270434"></script>
+  <script src="js/auth.js?v=20270434"></script>
+  <script src="js/data.js?v=20270434"></script>
+  <script src="js/news.js?v=20270434"></script>
+  <script src="js/macro.js?v=20270434"></script>
+  <script src="js/price-alerts.js?v=20270434"></script>
+  <script src="js/forex.js?v=20270434"></script>
+  <script src="js/forex-page.js?v=20270434"></script>
 </body>
 </html>

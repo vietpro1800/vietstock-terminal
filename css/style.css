@@ -4572,6 +4572,10 @@ a.ov-ix:hover { border-color: var(--border-strong); transform: translateY(-1px);
 .fxp-pair span { max-width: 140px; overflow: hidden; text-overflow: ellipsis; font-size: 11px; }
 .fxp-star { min-width: 32px; min-height: 40px; margin-right: 4px; padding: 0; border: 0; background: none; color: var(--text-dim); font-size: 16px; cursor: pointer; vertical-align: middle; }
 .fxp-star.on { color: var(--ref); }
+.fxp-al-add { min-height: 40px; align-self: end; }
+.fxp-al-list li { display: flex; align-items: center; gap: 6px; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+.fxp-al-list li > span { flex: 1; }
+.fxp-al-list li.fired > span:first-child { color: var(--text-dim); }
 .fxp-star + .fxp-pair { display: inline-flex; vertical-align: middle; }
 .fxp-price { font-weight: 600; }
 .fxp-spark-col { width: 112px; }
