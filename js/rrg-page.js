@@ -72,6 +72,7 @@ VST.auth.guard().then(function (ctx) {
     $('rrg-play').addEventListener('click', function () { if (state.playTimer) stopPlay(); else startPlay(); });
     $('notice-close').addEventListener('click', function () { $('notice').hidden = true; });
 
+    $('rrg-export').addEventListener('click', exportCsv);
     $('rrg-list').addEventListener('change', function (e) {
       const cb = e.target.closest('input[data-toggle]');
       if (!cb) return;
@@ -126,6 +127,25 @@ VST.auth.guard().then(function (ctx) {
     if (!state.sector) { go(id); return; }
     chart.setPinned(chart.pinned === id ? null : id);
     markPinnedRow();
+  }
+
+  // Bảng xếp hạng đang hiện ra CSV (BOM UTF-8 để Excel đọc đúng tiếng Việt), theo ngày đang xem trên thanh thời gian.
+  function exportCsv() {
+    const rows = (state.lastList || []).filter((it) => it.summary);
+    if (!rows.length) { showNotice('Chưa có dữ liệu để xuất.'); return; }
+    const cell = (v) => { const t = v == null ? '' : String(v); return /[",\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+    const r2 = (v) => (v == null || !isFinite(v) ? '' : Math.round(v * 100) / 100);
+    const day = $('rrg-date-text').textContent.replace(/\s*\(.*\)$/, '');
+    const lines = [[state.sector ? 'Mã' : 'Ngành', 'Vùng', 'RS-Ratio', 'RS-Momentum', '% giá', 'Ngày']].concat(rows.map((it) =>
+      [it.name, rrg.QUADRANTS[it.summary.quadrant], r2(it.summary.ratio), r2(it.summary.momentum), r2(it.summary.change * 100), day]));
+    const blob = new Blob(['\ufeff' + lines.map((l) => l.map(cell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'rrg_' + (state.sector ? 'nganh' : 'cac-nganh') + '_' + new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10) + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
 
   // Mã/ngành đang ẩn trên biểu đồ. Lần đầu xem một ngành: chỉ bật sẵn cfg.maxShown mã thanh khoản cao nhất
@@ -361,6 +381,8 @@ VST.auth.guard().then(function (ctx) {
         '<td>' + link + '</td></tr>';
     }).join('');
     markPinnedRow();
+    state.lastList = rows;
+    $('rrg-export').disabled = !rows.some((it) => it.summary);
   }
 
   function markPinnedRow() {
