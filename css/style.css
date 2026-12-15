@@ -2311,6 +2311,8 @@ body.shell {
 @media (max-width: 767px) {
   body.shell.has-dock .shell-navwrap { display: none; }
   body.shell.has-dock .shell-ticker { padding-bottom: 0; }
+  /* Thông báo nổi của khung nằm trên menu dưới + thanh trạng thái thị trường, không bị che. */
+  body.shell.has-dock .toast { bottom: calc(108px + env(safe-area-inset-bottom)); }
   .shell-dock:not([hidden]) {
     flex: none; display: flex; justify-content: space-around; gap: 2px; padding: 4px 6px;
     padding-bottom: calc(4px + env(safe-area-inset-bottom));
