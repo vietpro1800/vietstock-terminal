@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#1a0806">
-  <script src="js/theme.js?v=20270440"></script>
-  <script src="js/clock.js?v=20270440"></script>
+  <script src="js/theme.js?v=20270441"></script>
+  <script src="js/clock.js?v=20270441"></script>
   <title>Khấn mã · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270440">
+  <link rel="stylesheet" href="css/style.css?v=20270441">
 </head>
 <body class="tppage">
   <header class="topbar">
@@ -113,6 +113,14 @@
       <ul id="tp-list" class="tp-list" aria-live="polite"></ul>
     </details>
 
+    <details id="tp-ledger" class="tp-log">
+      <summary>Sổ linh nghiệm của bạn (<span id="tp-ledger-n">0</span>)</summary>
+      <p id="tp-ledger-sum" class="tp-ledger-sum"></p>
+      <ul id="tp-ledger-list" class="tp-list"></ul>
+      <p class="tp-ledger-foot"><span>Giá lúc khấn so với giá hiện tại, lưu trên máy này. Chỉ để vui.</span>
+        <button id="tp-ledger-clear" type="button" class="tp-del-all" hidden>Xóa sổ</button></p>
+    </details>
+
     <section class="tp-compose" aria-label="Khấn">
       <div id="tp-presets" class="tp-presets"></div>
       <form id="tp-form" class="tp-form" autocomplete="off">
@@ -134,12 +142,12 @@
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20270440"></script>
-  <script src="js/universe.js?v=20270440"></script>
-  <script src="js/auth.js?v=20270440"></script>
-  <script src="js/data.js?v=20270440"></script>
-  <script src="js/priceboard.js?v=20270440"></script>
-  <script src="js/temple.js?v=20270440"></script>
-  <script src="js/temple-page.js?v=20270440"></script>
+  <script src="js/config.js?v=20270441"></script>
+  <script src="js/universe.js?v=20270441"></script>
+  <script src="js/auth.js?v=20270441"></script>
+  <script src="js/data.js?v=20270441"></script>
+  <script src="js/priceboard.js?v=20270441"></script>
+  <script src="js/temple.js?v=20270441"></script>
+  <script src="js/temple-page.js?v=20270441"></script>
 </body>
 </html>

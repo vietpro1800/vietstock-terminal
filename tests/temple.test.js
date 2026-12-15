@@ -107,5 +107,32 @@ test('cleanPrayer: gọn khoảng trắng, cắt theo ký tự Unicode', functio
   ok(tp.cleanPrayer(null) === '');
 });
 
+test('Sổ linh nghiệm: dọn, chống ghi trùng, đối chiếu giá', function () {
+  const raw = [
+    { sym: 'HPG', price: 25, at: 3000, kind: 'pray' },
+    { sym: 'bad', price: 1, at: 1, kind: 'pray' },
+    { sym: 'VNM', price: 0, at: 2, kind: 'pray' },
+    { sym: 'FPT', price: 100, at: 1000, kind: 'incense' },
+    { sym: 'SSI', price: 30, at: 2000, kind: 'x' },
+    null,
+  ];
+  const c = tp.cleanWishes(raw, 10);
+  ok(c.length === 2 && c[0].sym === 'FPT' && c[1].sym === 'HPG', 'bỏ dòng hỏng, xếp theo thời gian');
+  ok(tp.cleanWishes(raw, 1).length === 1 && tp.cleanWishes(raw, 1)[0].sym === 'HPG', 'giữ dòng mới nhất');
+  const a = tp.addWish(c, { sym: 'HPG', price: 26, at: 3000 + 5 * 60000, kind: 'pray' }, 10);
+  ok(a.length === 2, 'cùng mã cùng loại trong 10 phút không ghi thêm');
+  const b = tp.addWish(c, { sym: 'HPG', price: 26, at: 3000 + 11 * 60000, kind: 'pray' }, 10);
+  ok(b.length === 3);
+  ok(tp.addWish(c, { sym: 'HPG', price: 26, at: 3001, kind: 'incense' }, 10).length === 3, 'khác loại vẫn ghi');
+  const L = tp.ledger(b, (s) => ({ HPG: 27.5, FPT: 95 })[s]);
+  ok(L.rows[0].price === 26 && L.rows.length === 3, 'mới nhất đầu');
+  ok(L.total === 3 && L.hit === 2);
+  ok(Math.abs(L.rows[1].pct - 10) < 1e-9 && L.rows[1].hit === true);
+  ok(Math.abs(L.rows[2].pct + 5) < 1e-9 && L.rows[2].hit === false);
+  ok(Math.abs(L.rate - 2 / 3) < 1e-9);
+  const L2 = tp.ledger(b, () => null);
+  ok(L2.total === 0 && L2.rate === null && L2.avg === null && L2.rows[0].pct === null);
+});
+
 console.log((fail ? '✗' : '✓') + ' temple: ' + pass + ' đạt, ' + fail + ' lỗi');
 if (fail) process.exit(1);

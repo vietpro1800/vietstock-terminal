@@ -11,6 +11,8 @@ VST.auth.guard().then(function (ctx) {
   const $ = (id) => document.getElementById(id);
   const STORE_KEY = 'vst.temple.v1';
   const LOCAL_KEY = 'vst.temple.local.v1'; // lời khấn khi chưa bật bảng temple_prayers (chỉ máy này)
+  const WISH_KEY = 'vst.temple.wishes.v1'; // sổ linh nghiệm: giá lúc khấn / thắp nhang (chỉ máy này)
+  const WISH_MAX = 100;
   const MAX_STICKS = 9;
   const group = (VST.config.priceboard.groups.find((g) => g.id === cfg.boardGroup) || { symbols: [] });
 
@@ -37,6 +39,8 @@ VST.auth.guard().then(function (ctx) {
     dirty: new Set(),
     omenKey: '',
     sending: false,
+    ledgerPx: {},      // { [mã]: giá đóng cửa gần nhất } cho mã trong sổ linh nghiệm không có trên bảng giá
+    ledgerLoading: false,
   };
   const audio = { ctx: null, music: null };
 
@@ -112,6 +116,13 @@ VST.auth.guard().then(function (ctx) {
       const b = e.target.closest('button[data-del]');
       if (b) removeRow(b.dataset.del);
     });
+    $('tp-ledger').addEventListener('toggle', function () { if (this.open) loadLedgerPrices(); });
+    $('tp-ledger-clear').addEventListener('click', function () {
+      if (!window.confirm('Xóa toàn bộ sổ linh nghiệm trên máy này?')) return;
+      saveWishes([]);
+      renderLedger();
+    });
+    renderLedger();
 
     document.addEventListener('visibilitychange', syncMusic);
   }
@@ -207,6 +218,7 @@ VST.auth.guard().then(function (ctx) {
     state.dirty.clear();
     renderFoot();
     renderTarget();
+    if ($('tp-ledger').open) renderLedger();
   }
 
   function onFeedStatus(s) {
@@ -425,6 +437,7 @@ VST.auth.guard().then(function (ctx) {
       all[sym] = (all[sym] || []).concat(row).slice(-cfg.prayerLimit);
       saveLocal(all);
       addRow(row, false);
+      recordWish(sym, kind);
       return true;
     }
     state.sending = true;
@@ -444,7 +457,67 @@ VST.auth.guard().then(function (ctx) {
       return false;
     }
     addRow(res.data, false);
+    recordWish(sym, kind);
     return true;
+  }
+
+  // ---------- Sổ linh nghiệm ----------
+
+  // Ghi giá lúc khấn / thắp nhang để sau này đối chiếu (chỉ khi có giá của mã).
+  function recordWish(sym, kind) {
+    const q = state.quotes[sym];
+    if (!q || !(q.price > 0)) return;
+    saveWishes(tp.addWish(loadWishes(), { sym: sym, price: q.price, at: Date.now(), kind: kind }, WISH_MAX));
+    renderLedger();
+  }
+
+  function priceOf(sym) {
+    const q = state.quotes[sym];
+    return q && q.price > 0 ? q.price : state.ledgerPx[sym] || null;
+  }
+
+  // Mã trong sổ không có trên bảng giá: tải giá đóng cửa gần nhất khi mở sổ (tối đa 20 mã mỗi lần).
+  async function loadLedgerPrices() {
+    renderLedger();
+    if (state.ledgerLoading) return;
+    const need = Array.from(new Set(loadWishes().map((w) => w.sym)))
+      .filter((s) => !priceOf(s) && uni.info[s]).slice(0, 20);
+    if (!need.length) return;
+    state.ledgerLoading = true;
+    try {
+      const res = await source.getHistoryBatch(need, TF);
+      need.forEach(function (sym) {
+        const q = res[sym] && res[sym].bars ? tp.fromBars(res[sym].bars) : null;
+        if (q && q.price > 0) state.ledgerPx[sym] = q.price;
+      });
+    } catch (err) { /* giữ "–" cho mã chưa có giá */ }
+    state.ledgerLoading = false;
+    renderLedger();
+  }
+
+  function renderLedger() {
+    const L = tp.ledger(loadWishes(), priceOf);
+    $('tp-ledger-n').textContent = L.rows.length;
+    $('tp-ledger-clear').hidden = !L.rows.length;
+    $('tp-ledger-sum').textContent = !L.rows.length ? 'Khấn hoặc thắp nhang, giá lúc đó sẽ được ghi vào sổ để xem lời khấn có linh không.'
+      : L.total ? 'Linh nghiệm ' + L.hit + '/' + L.total + ' lần (' + Math.round(L.rate * 100) + '%) · trung bình ' + sign(L.avg / 100) + fmt2(L.avg) + '% từ lúc khấn'
+        : (state.ledgerLoading ? 'Đang tải giá…' : 'Chưa có giá hiện tại để đối chiếu.');
+    $('tp-ledger-list').innerHTML = L.rows.slice(0, 50).map(function (r) {
+      const cls = r.pct == null ? '' : r.pct >= 0.005 ? 'up' : r.pct <= -0.005 ? 'down' : 'ref';
+      return '<li class="tp-row"><span class="tp-row-meta"><b>' + esc(r.sym) + '</b> · ' +
+        (r.kind === 'incense' ? '🪔 Thắp nhang' : '🙏 Khấn') + ' · ' + fmtTime(new Date(r.at).toISOString()) + '</span>' +
+        '<span class="tp-row-body">' + fmt2(r.price) + ' → ' + (r.now ? fmt2(r.now) : '–') +
+        (r.pct == null ? '' : ' <b class="' + cls + '">' + sign(r.pct / 100) + fmt2(r.pct) + '%</b> ' + (r.hit ? '✨ Linh' : '· chưa linh')) +
+        '</span></li>';
+    }).join('');
+  }
+
+  function loadWishes() {
+    try { return tp.cleanWishes(JSON.parse(localStorage.getItem(WISH_KEY)), WISH_MAX); } catch (e) { return []; }
+  }
+
+  function saveWishes(list) {
+    try { localStorage.setItem(WISH_KEY, JSON.stringify(list)); } catch (e) { /* bỏ qua */ }
   }
 
   async function removeRow(id) {

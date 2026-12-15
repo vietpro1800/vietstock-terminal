@@ -347,7 +347,9 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     `quoteState` trần/sàn + % tới trần qua `VST.priceboard`, `burning` số nén nhang còn cháy). `js/temple-page.js` — logic
     `temple.html` (cấu hình `VST.config.temple`, màu `--tp-*`; bảng giá rổ VN30 + mã đang khấn, giá realtime qua `VST.SsiBoardFeed`;
     lời khấn/nhang ở bảng `temple_prayers` (Supabase realtime + presence đếm đạo hữu), thiếu bảng thì "demo offline" lưu `localStorage`;
-    công đức gõ mõ chỉ lưu `localStorage`; âm thanh Web Audio tự tổng hợp). Kiểm thử: `node tests/temple.test.js`.
+    công đức gõ mõ chỉ lưu `localStorage`; âm thanh Web Audio tự tổng hợp). **Sổ linh nghiệm** (`#tp-ledger`): mỗi lần khấn / thắp nhang thành công ghi giá lúc đó
+    (`localStorage` `vst.temple.wishes.v1`, tối đa 100, cùng mã cùng loại trong 10 phút ghi 1 lần; hàm thuần `tp.cleanWishes`, `tp.addWish`, `tp.ledger`), mở sổ thì đối chiếu giá hiện tại
+    (bảng giá trong điện, mã khác tải nến ngày) → % từ lúc khấn, "Linh" khi giá cao hơn, tỷ lệ linh nghiệm. Kiểm thử: `node tests/temple.test.js`.
   - `js/powerrank.js` — xếp hạng cơ bản thuần, phỏng theo MBS Power Rank, 2 mô hình trong `VST.powerrank.MODELS`:
     `corp` (doanh nghiệp, 23 tiêu chí so với TB ngành ICB cấp 2) và `bank` (ngân hàng, 41 tiêu chí kiểu CAMELS so với
     TB các ngân hàng niêm yết). `parseTable` đọc bảng xuất FiinPro theo tiêu đề cột "chỉ tiêu + Quý/Năm" và tự nhận loại
