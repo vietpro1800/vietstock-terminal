@@ -2218,6 +2218,54 @@ body.shell {
   .shell-user { order: 0; margin-left: 0; }
 }
 
+/* Thanh trạng thái thị trường dưới cùng khung (js/market-bar.js, lớp tiền tố mt-): phiên + đếm ngược | chỉ số chạy chữ | giờ VN. */
+.shell-ticker {
+  flex: none; display: flex; align-items: center; gap: 10px; min-height: 30px; padding: 0 var(--gutter);
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--glass); border-top: 1px solid var(--glass-border);
+  -webkit-backdrop-filter: blur(18px) saturate(150%); backdrop-filter: blur(18px) saturate(150%);
+  font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text-dim); position: relative; z-index: 5;
+}
+.shell-ticker[hidden] { display: none; }
+.mt-phase { flex: none; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.mt-phase-label { color: var(--text); font-weight: 600; }
+.mt-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-dim); }
+.shell-ticker[data-phase="open"] .mt-dot, .shell-ticker[data-phase="ato"] .mt-dot, .shell-ticker[data-phase="atc"] .mt-dot {
+  background: var(--up); box-shadow: 0 0 0 0 var(--up); animation: mt-pulse 1.8s ease-out infinite;
+}
+.shell-ticker[data-phase="lunch"] .mt-dot, .shell-ticker[data-phase="pt"] .mt-dot { background: var(--ref); }
+@keyframes mt-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--up) 60%, transparent); } 100% { box-shadow: 0 0 0 7px transparent; } }
+.mt-track {
+  flex: 1 1 auto; min-width: 0; overflow: hidden; align-self: stretch; display: flex; align-items: center;
+  -webkit-mask-image: linear-gradient(90deg, transparent, black 24px, black calc(100% - 24px), transparent);
+  mask-image: linear-gradient(90deg, transparent, black 24px, black calc(100% - 24px), transparent);
+}
+.mt-reel { display: flex; width: max-content; animation: mt-scroll 45s linear infinite; }
+.mt-track:hover .mt-reel, .mt-track:focus-within .mt-reel { animation-play-state: paused; }
+@keyframes mt-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.mt-run { display: flex; flex: none; }
+.mt-item {
+  display: inline-flex; align-items: baseline; gap: 6px; min-height: 30px; padding: 0 14px; border: 0; background: none;
+  color: var(--text-dim); font: inherit; white-space: nowrap; cursor: pointer; border-radius: var(--radius-sm);
+}
+.mt-item:hover { background: var(--tint); }
+.mt-item:focus-visible { outline: none; box-shadow: var(--ring); }
+.mt-item b { color: var(--text); font-weight: 600; }
+.mt-px { color: var(--text); }
+.mt-item.up .mt-chg { color: var(--up); }
+.mt-item.down .mt-chg { color: var(--down); }
+.mt-item.ref .mt-chg { color: var(--ref); }
+.mt-clock { flex: none; color: var(--text); font-weight: 600; letter-spacing: 0.02em; }
+@media (max-width: 599px) {
+  .mt-phase-next, .mt-clock { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mt-reel { animation: none; }
+  .mt-run + .mt-run { display: none; }
+  .mt-track { overflow-x: auto; scrollbar-width: none; }
+  .shell-ticker .mt-dot { animation: none !important; }
+}
+
 /* Trang chức năng chạy trong khung: thanh trên của trang do khung đảm nhận. */
 html.embedded .topbar { display: none; }
 
