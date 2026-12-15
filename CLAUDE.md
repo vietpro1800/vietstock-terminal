@@ -48,6 +48,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   `#status-dot`/`#status-text` của trang). Thêm trang mới: thêm vào `PAGES` trong `js/auth.js`. Chuyển trang trong code
   dùng `VST.nav.open('dashboard.html?symbol=HPG')` (link `<a href>` nội bộ được chặn và đi qua khung tự động; link `blob:`/`data:` để tải file thì không).
   Thanh tab `#shell-nav` (trong vỏ `#shell-navwrap`) cuộn ngang: mép mờ khi còn tab khuất (`.can-l`/`.can-r`), con lăn chuột dọc cuộn ngang; từ 900px khi tab tràn (`.over`) có nút `<` `>` (`#shell-nav-prev`/`#shell-nav-next`, mờ khi hết chỗ cuộn); 900–1599px nút Đăng xuất chỉ còn biểu tượng.
+  **Điện thoại (< 768px)**: thanh điều hướng dưới `#shell-dock` (lớp `body.has-dock`, ẩn hàng tab trên `#shell-navwrap`): 4 trang chính Tổng quan / Bảng giá / Đồ thị / Đọc báo (`DOCK_MAIN` trong `shell.js`, trang đang mở ngoài 4 trang này thay ô cuối) + nút "Tất cả" mở bảng `#shell-more` mọi trang được cấp (có nút mở ô tìm nhanh).
   Trang mặc định của khung = `overview` (Tổng quan); `index.html?symbol=` (link cũ) mở `dashboard`.
   **Ô tìm nhanh** (không có nút trên thanh khung): `Ctrl/⌘+K` hoặc "/" (cả khi đang ở trong trang con — `auth.js` bắt phím,
   `VST.nav.palette()` mở từ trang con) → lớp phủ `#shell-palette`; kết quả từ hàm thuần `VST.palette.search` (`js/palette.js`:
