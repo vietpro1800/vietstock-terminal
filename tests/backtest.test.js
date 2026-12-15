@@ -579,6 +579,27 @@
     eq(b.total, 2500000 + 3750);
   });
 
+  test('monthlyReturns: lợi nhuận từng tháng theo giờ VN, tổng năm tích lũy', function () {
+    // 2025-11-28 00:00 giờ VN, +1%/ngày trong 70 ngày.
+    const t0 = Date.UTC(2025, 10, 28) / 1000 - 7 * 3600;
+    const eq0 = [];
+    let v = 100;
+    for (let i = 0; i < 70; i++) { v *= 1.01; eq0.push({ time: t0 + i * 86400, value: v }); }
+    const r = bt.monthlyReturns(eq0);
+    eq(r.length, 2);
+    eq(r[0].year, 2025);
+    eq(r[0].months[9], null);
+    near(r[0].months[10], 1.01 * 1.01 - 1, 1e-9); // 28→30/11 so với giá trị đầu (101)
+    near(r[0].months[11], Math.pow(1.01, 31) - 1, 1e-9);
+    near(r[0].total, (1 + r[0].months[10]) * (1 + r[0].months[11]) - 1, 1e-9);
+    near(r[1].months[0], Math.pow(1.01, 31) - 1, 1e-9);
+    eq(bt.monthlyReturns([{ time: t0, value: 1 }]).length, 0);
+  });
+
+  test('toCsv: BOM, bọc ngoặc kép ô có dấu phẩy / ngoặc kép', function () {
+    eq(bt.toCsv(['a', 'b'], [['x,y', 'q"z'], [1, null]]), '\ufeffa,b\r\n"x,y","q""z"\r\n1,');
+  });
+
   // ---------- Báo cáo ----------
   const failed = results.filter(function (r) { return !r.ok; });
   if (isNode) {

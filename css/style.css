@@ -894,6 +894,9 @@ select.input { appearance: none; padding-right: 32px;
 .bt-result { display: grid; gap: var(--gutter); min-width: 0; }
 .bt-result[hidden] { display: none; }
 .bt-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; margin-bottom: 8px; }
+.bt-export { margin-left: auto; }
+.bt-monthly th, .bt-monthly td { padding: 0 6px; font-size: 12px; }
+.bt-monthly .bt-m-total { font-weight: 600; }
 /* Bảng xếp hạng 50 chiến lược (backtest.html). */
 .bt-rank-run { margin-top: 8px; }
 .bt-rank[hidden] { display: none; }
