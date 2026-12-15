@@ -2708,6 +2708,19 @@ span.sg-sell { color: var(--down); border: 1px solid var(--down); }
 .mc-bar.fc { opacity: 0.4; }
 .mc-hl { stroke: var(--text-dim); stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
 .mc-hp { fill: var(--text); }
+.mc-dlg-sum { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-bottom: 6px; font-size: 13px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.mc-dlg-sum b { color: var(--text); font-weight: 600; }
+.mc-dlg-sum b.up { color: var(--up); } .mc-dlg-sum b.down { color: var(--down); }
+.mc-dlg-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 6px; }
+.mc-dlg-tools select { flex: 1 1 200px; min-width: 0; min-height: 40px; }
+.mc-dlg-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; margin-bottom: 4px; }
+.mc-dlg-legend:empty { display: none; }
+.mc-lg { display: inline-flex; align-items: center; gap: 5px; }
+.mc-lg i { width: 12px; height: 3px; border-radius: 2px; background: var(--accent); }
+.mc-lg i.k1, .mc-line.k1 { background: var(--accent-2); stroke: var(--accent-2); }
+.mc-lg i.k2, .mc-line.k2 { background: var(--ref); stroke: var(--ref); }
+.mc-axis.k1 { fill: var(--accent-2); }
+.mc-lg-x { min-width: 28px; min-height: 28px; padding: 0 6px; border: 0; background: none; color: var(--text-dim); cursor: pointer; font-size: 15px; }
 
 @media (min-width: 600px) {
   .mc-quotes { grid-template-columns: repeat(3, minmax(0, 1fr)); }

@@ -594,6 +594,49 @@
     return out;
   }
 
+  // ---------- Hộp biểu đồ: tóm tắt, so sánh, CSV ----------
+  // seriesSummary([[t, v]…]) → { last, prev, chg, pct, lastT, prevT, hi, lo, hiT, loT, n } (kỳ mới nhất so với kỳ ngay trước; null nếu rỗng).
+  function seriesSummary(s) {
+    const pts = (s || []).filter(function (p) { return p && isFinite(p[0]) && isFinite(p[1]); });
+    if (!pts.length) return null;
+    const a = pts[pts.length - 1], b = pts.length > 1 ? pts[pts.length - 2] : null;
+    let hi = pts[0], lo = pts[0];
+    pts.forEach(function (p) { if (p[1] > hi[1]) hi = p; if (p[1] < lo[1]) lo = p; });
+    return { last: a[1], lastT: a[0], prev: b ? b[1] : null, prevT: b ? b[0] : null,
+      chg: b ? a[1] - b[1] : null, pct: b && b[1] !== 0 ? (a[1] - b[1]) / Math.abs(b[1]) : null,
+      hi: hi[1], hiT: hi[0], lo: lo[1], loT: lo[0], n: pts.length };
+  }
+  // Giá trị gần nhất tại hoặc trước thời điểm t (chuỗi tăng dần theo thời gian); null nếu t trước điểm đầu.
+  function valueAt(s, t) {
+    let lo = 0, hi = (s || []).length - 1, out = null;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (s[mid][0] <= t) { out = s[mid]; lo = mid + 1; } else hi = mid - 1;
+    }
+    return out;
+  }
+  // CSV nhiều chuỗi (BOM UTF-8, dấu phẩy): cột Kỳ + mỗi chuỗi một cột, ghép theo nhãn kỳ (khác tần suất thì ô trống).
+  // list: [{ title, series, freq, unit }].
+  function seriesCsv(list) {
+    const cell = function (v) { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    const rows = new Map();
+    list.forEach(function (it, k) {
+      (it.series || []).forEach(function (p) {
+        if (!p || !isFinite(p[0]) || !isFinite(p[1])) return;
+        const key = periodLabel(p[0], it.freq === 'A' || it.freq === 'Q' || it.freq === 'M' ? it.freq : 'D');
+        let r = rows.get(key);
+        if (!r) { r = { t: p[0], v: [] }; rows.set(key, r); }
+        if (p[0] < r.t) r.t = p[0];
+        r.v[k] = p[1];
+      });
+    });
+    const head = ['Kỳ'].concat(list.map(function (it) { return it.title + (it.unit ? ' (' + String(it.unit).trim() + ')' : ''); }));
+    const body = Array.from(rows.entries()).sort(function (a, b) { return a[1].t - b[1].t; }).map(function (e) {
+      return [e[0]].concat(list.map(function (_, k) { return e[1].v[k] == null ? '' : e[1].v[k]; }));
+    });
+    return '\ufeff' + [head].concat(body).map(function (r) { return r.map(cell).join(','); }).join('\r\n') + '\r\n';
+  }
+
   VST.macro = {
     COUNTRIES: COUNTRIES, BY_CUR: BY_CUR, BY_ID: BY_ID, CAL_GROUPS: CAL_GROUPS, INDICATORS: INDICATORS, TABLE_COUNTRIES: TABLE_COUNTRIES,
     TOPICS: TOPICS, US_ACTUALS: US_ACTUALS,
@@ -604,5 +647,6 @@
     periodMs: periodMs, dxy: dxy, dxySeries: dxySeries, transform: transform, latest: latest, since: since, periodLabel: periodLabel,
     usActualSpec: usActualSpec, usActual: usActual, historyFor: historyFor, annualCell: annualCell, seriesCell: seriesCell,
     topicsOf: topicsOf, mergeNews: mergeNews, ago: ago, nextMeetings: nextMeetings,
+    seriesSummary: seriesSummary, valueAt: valueAt, seriesCsv: seriesCsv,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

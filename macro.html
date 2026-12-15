@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20270419"></script>
-  <script src="js/clock.js?v=20270419"></script>
+  <script src="js/theme.js?v=20270420"></script>
+  <script src="js/clock.js?v=20270420"></script>
   <title>Vĩ mô · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270419">
+  <link rel="stylesheet" href="css/style.css?v=20270420">
 </head>
 <body>
   <header class="topbar">
@@ -204,8 +204,15 @@
       <h3 id="mc-dlg-title">Lịch sử</h3>
       <button id="mc-dlg-close" type="button" class="btn btn-sm" aria-label="Đóng">×</button>
     </div>
+    <div id="mc-dlg-sum" class="mc-dlg-sum" aria-live="polite"></div>
+    <div id="mc-dlg-tools" class="mc-dlg-tools" hidden>
+      <select id="mc-dlg-cmp" aria-label="So sánh với chỉ tiêu khác"></select>
+      <button id="mc-dlg-csv" type="button" class="btn btn-sm">Tải CSV</button>
+    </div>
+    <div id="mc-dlg-legend" class="mc-dlg-legend"></div>
     <div id="mc-dlg-chart" class="mc-chart"></div>
     <p id="mc-dlg-note" class="form-hint"></p>
+    <p class="form-hint">So sánh: mở thêm biểu đồ khác trên trang (ô chỉ số, lịch, bảng số liệu, khối Việt Nam) rồi chọn ở ô "So sánh với…"; mỗi đường một thang riêng.</p>
   </dialog>
 
   <footer class="footer">
@@ -215,13 +222,13 @@
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20270419"></script>
-  <script src="js/auth.js?v=20270419"></script>
-  <script src="js/data.js?v=20270419"></script>
-  <script src="js/reader.js?v=20270419"></script>
-  <script src="js/macro.js?v=20270419"></script>
-  <script src="js/macro-vn.js?v=20270419"></script>
-  <script src="js/macro-vn-page.js?v=20270419"></script>
-  <script src="js/macro-page.js?v=20270419"></script>
+  <script src="js/config.js?v=20270420"></script>
+  <script src="js/auth.js?v=20270420"></script>
+  <script src="js/data.js?v=20270420"></script>
+  <script src="js/reader.js?v=20270420"></script>
+  <script src="js/macro.js?v=20270420"></script>
+  <script src="js/macro-vn.js?v=20270420"></script>
+  <script src="js/macro-vn-page.js?v=20270420"></script>
+  <script src="js/macro-page.js?v=20270420"></script>
 </body>
 </html>

@@ -184,5 +184,21 @@ test('lịch họp NHTW kế tiếp', function () {
   eq(m.Fed.t, Date.UTC(2027, 0, 27, 19)); eq(m.ECB.t, Date.UTC(2026, 11, 17, 13, 15));
 });
 
+test('hộp biểu đồ: tóm tắt kỳ mới nhất, giá trị tại thời điểm, CSV nhiều chuỗi', function () {
+  const M = (y, m) => Date.UTC(y, m - 1, 1);
+  const s = [[M(2026, 1), 3], [M(2026, 2), 5], [M(2026, 3), -1], [M(2026, 4), 4]];
+  const r = mc.seriesSummary(s);
+  eq(r.last, 4); eq(r.prev, -1); eq(r.chg, 5); eq(r.pct, 5); eq(r.hi, 5); eq(r.hiT, M(2026, 2)); eq(r.lo, -1); eq(r.n, 4);
+  eq(mc.seriesSummary([]), null);
+  eq(mc.seriesSummary([[M(2026, 1), 2]]).chg, null);
+  eq(mc.valueAt(s, M(2026, 2) + 5)[1], 5); eq(mc.valueAt(s, M(2025, 1)), null); eq(mc.valueAt(s, M(2027, 1))[1], 4);
+  const csv = mc.seriesCsv([{ title: 'CPI, %', series: s.slice(0, 2), freq: 'M', unit: ' %' },
+    { title: 'Lãi suất', series: [[M(2026, 2), 4.5]], freq: 'M' }]);
+  eq(csv.charCodeAt(0), 0xfeff);
+  const lines = csv.slice(1).trim().split('\r\n');
+  eq(lines[0], 'Kỳ,"CPI, % (%)",Lãi suất');
+  eq(lines[1], 'T1/2026,3,'); eq(lines[2], 'T2/2026,5,4.5'); eq(lines.length, 3);
+});
+
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);
