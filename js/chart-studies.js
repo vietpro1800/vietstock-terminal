@@ -782,6 +782,13 @@ VST.chartStudies = (function () {
     },
   ];
 
+  // Siêu chỉ báo bổ sung ở js/chart-super.js (nạp ngay sau file này): VST.chartSuper(kit) → danh sách chỉ báo cùng dạng.
+  const KIT = {
+    num: num, pick: pick, len: len, src: src, line: line, bar: bar, nulls: nulls, source: source, I: I, UP: UP, DOWN: DOWN,
+    ONOFF: ONOFF, PERIODS: PERIODS, periodKey: periodKey, autoPeriod: autoPeriod, barSpacing: barSpacing,
+    zigzagPivots: zigzagPivots, linregValue: linregValue, squeeze: squeeze,
+  };
+  if (typeof VST.chartSuper === 'function') SUPER.push.apply(SUPER, VST.chartSuper(KIT));
   LIST.unshift.apply(LIST, SUPER); // Siêu chỉ báo đứng đầu danh sách
   const BY_ID = {};
   LIST.forEach((s) => { BY_ID[s.id] = s; });
@@ -883,12 +890,34 @@ VST.chartStudies = (function () {
   }
 
   // Tính chỉ báo trên danh sách nến (KLineData hoặc nến {time,…}). Trả mảng object theo từng nến (bỏ khóa null).
+  // Kết quả tính gần nhất theo chỉ báo + tham số (để lấy hình vẽ thêm mà không tính lại). Khóa '__shapes' không theo từng nến.
+  const CACHE = {};
+  const sigOf = (list) => {
+    const d = list[list.length - 1];
+    return list.length + ':' + (d.timestamp != null ? d.timestamp : d.time) + ':' + d.open + ':' + d.high + ':' + d.low + ':' + d.close + ':' + d.volume + ':' + (list[0].timestamp != null ? list[0].timestamp : list[0].time);
+  };
+  function calcRaw(s, list, params) {
+    const p = cleanParams(s.id, params);
+    const key = s.id + '|' + JSON.stringify(p), sig = sigOf(list);
+    const hit = CACHE[key];
+    if (hit && hit.sig === sig) return hit.r;
+    const r = s.calc(columns(list), p) || {};
+    if (s.shapes) CACHE[key] = { sig: sig, r: r };
+    return r;
+  }
+
+  // Hình vẽ thêm của chỉ báo (vùng, đường mức, nhãn Mua/Bán…): { boxes, lines, segs, labels } hoặc null.
+  function shapes(id, list, params) {
+    const s = get(id);
+    if (!s || !s.shapes || !list || !list.length) return null;
+    return calcRaw(s, list, params).__shapes || null;
+  }
+
   function compute(id, list, params) {
     const s = get(id);
     if (!s || !list || !list.length) return (list || []).map(() => ({}));
-    const c = columns(list);
-    const r = s.calc(c, cleanParams(id, params)) || {};
-    const keys = Object.keys(r);
+    const r = calcRaw(s, list, params);
+    const keys = Object.keys(r).filter((k) => k.slice(0, 2) !== '__');
     return list.map((_, i) => {
       const o = {};
       keys.forEach((k) => { const v = r[k][i]; if (v != null && isFinite(v)) o[k] = v; });
@@ -935,7 +964,7 @@ VST.chartStudies = (function () {
     CATS: CATS, LIST: LIST, SOURCES: SOURCES, PALETTE: PALETTE,
     get: get, defaults: defaults, cleanParams: cleanParams, defaultColors: defaultColors,
     normalize: normalize, normalizeList: normalizeList, create: create, label: label, compute: compute,
-    search: search, fold: fold, fromLegacy: fromLegacy,
+    search: search, fold: fold, fromLegacy: fromLegacy, shapes: shapes, kit: KIT,
     // để kiểm thử
     profileSessions: profileSessions, tpoSessions: tpoSessions, tpoLetter: tpoLetter, ribbonLengths: ribbonLengths,
     autoFib: autoFib, bubbles: bubbles, volumeProfile: volumeProfile, columns: columns,

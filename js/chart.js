@@ -253,7 +253,7 @@ window.VST = window.VST || {};
 
   // ---------- Chỉ báo: mỗi chỉ báo trong danh mục là một mẫu VSTS_<id>; mỗi lần thêm là một instance có id riêng ----------
 
-  const BIG = { vol: true, obv: true, adl: true, pvt: true }; // số lớn → rút gọn (tr, tỷ)
+  const BIG = { vol: true, obv: true, adl: true, pvt: true, cvd: true, weis: true }; // số lớn → rút gọn (tr, tỷ)
   const indId = (uid) => 'vsts_' + uid;
   const paneOf = (uid) => 'pane_' + uid;
   const plotColor = (ind, pl) => (ind.extendData && ind.extendData.colors && ind.extendData.colors[pl.key]) || pl.color;
@@ -267,7 +267,7 @@ window.VST = window.VST || {};
       f.styles = function (p) {
         const d = p.data.current;
         const sg = d ? d['_s_' + pl.key] || 0 : 0;
-        const c = sg < 0 ? pl.down : plotColor(p.indicator, pl);
+        const c = pl.states && pl.states[sg] ? pl.states[sg] : sg < 0 ? pl.down : plotColor(p.indicator, pl);
         const a = s.series === 'volume' ? '88' : Math.abs(sg) === 2 ? '66' : 'dd';
         return { style: 'fill', color: alpha(c, a), borderColor: alpha(c, a) };
       };
@@ -275,7 +275,8 @@ window.VST = window.VST || {};
       f.type = 'circle';
       f.styles = function (p) {
         const d = p.data.current;
-        const c = d && d['_s_' + pl.key] < 0 ? pl.down : plotColor(p.indicator, pl);
+        const sg = d ? d['_s_' + pl.key] : null;
+        const c = pl.states && pl.states[sg] ? pl.states[sg] : sg < 0 ? pl.down : plotColor(p.indicator, pl);
         return { style: 'fill', color: c, borderColor: c };
       };
     } else {
@@ -351,6 +352,7 @@ window.VST = window.VST || {};
     if (s.custom === 'svp') { drawSessionProfile(p, paramsOf(s, ind.calcParams)); return true; }
     if (s.custom === 'ribbon') { drawRibbon(p, paramsOf(s, ind.calcParams)); return true; }
     if (s.custom === 'bubble') drawBubbles(p);
+    if (s.shapes && ind.visible) drawShapes(s, p);
     if (s.band) {
       const y1 = Y(s.band[1]), y0 = Y(s.band[0]);
       ctx.fillStyle = C.rsiBand || alpha(plotColor(ind, s.plots[0]), '14');
@@ -389,6 +391,60 @@ window.VST = window.VST || {};
       });
     }
     return false;
+  }
+
+  // Hình vẽ thêm của Siêu chỉ báo (js/chart-super.js): vùng (order block, cung cầu, Darvas…), đường mức, đoạn BOS / CHoCH, nhãn Mua / Bán.
+  function drawShapes(s, p) {
+    const list = p.chart.getDataList();
+    const sh = S.shapes(s.id, list, paramsOf(s, p.indicator.calcParams));
+    if (!sh) return;
+    const ctx = p.ctx, W = p.bounding.width, X = (i) => p.xAxis.convertToPixel(i), Y = (v) => p.yAxis.convertToPixel(v);
+    const vr = p.chart.getVisibleRange(), lo = vr.realFrom - 1, hi = vr.realTo + 1, last = list.length - 1;
+    const bar = p.chart.getBarSpace().bar;
+    const col = (side) => (side > 0 ? C.up : side < 0 ? C.down : C.accent);
+    const seen = (a, b) => b >= lo && a <= hi;
+    ctx.save();
+    (sh.boxes || []).forEach(function (b) {
+      const to = b.to == null ? last : b.to;
+      if (!seen(b.from, b.to == null ? Infinity : to)) return;
+      const x0 = X(b.from) - bar / 2, x1 = b.to == null ? W : X(to) + bar / 2;
+      const y0 = Y(b.top), y1 = Y(b.bot), c = col(b.side);
+      ctx.fillStyle = alpha(c, b.light ? '14' : '26');
+      ctx.fillRect(x0, Math.min(y0, y1), x1 - x0, Math.abs(y1 - y0));
+      ctx.strokeStyle = alpha(c, b.light ? '66' : 'aa'); ctx.lineWidth = 1;
+      ctx.setLineDash(b.dash ? [4, 3] : []);
+      ctx.strokeRect(x0 + 0.5, Math.min(y0, y1) + 0.5, x1 - x0 - 1, Math.max(1, Math.abs(y1 - y0) - 1));
+      ctx.setLineDash([]);
+      if (b.text && x1 - x0 > 30 && Math.abs(y1 - y0) > 8) smallLabel(ctx, Math.max(x0, 0) + 3, Math.min(y0, y1) + 7, b.text, c);
+    });
+    (sh.lines || []).forEach(function (l) {
+      const to = l.to == null ? last : l.to;
+      if (!seen(l.from, l.to == null ? Infinity : to)) return;
+      levelLine(ctx, X(l.from), l.to == null ? W : X(to), Y(l.price), col(l.side), 1, l.dash);
+      if (l.text) smallLabel(ctx, (l.to == null ? W : X(to)) - 2, Y(l.price) - 7, l.text, col(l.side), 'right');
+    });
+    (sh.segs || []).forEach(function (g) {
+      if (!seen(g.i0, g.i1)) return;
+      const x0 = X(g.i0), x1 = X(g.i1), y0 = Y(g.p0), y1 = Y(g.p1), c = col(g.side);
+      ctx.strokeStyle = c; ctx.lineWidth = 1; ctx.setLineDash(g.dash ? [4, 3] : []);
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      ctx.setLineDash([]);
+      if (g.text) smallLabel(ctx, (x0 + x1) / 2, (y0 + y1) / 2 + (g.side > 0 ? -7 : 7), g.text, c, 'center');
+    });
+    ctx.font = '600 10px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    (sh.labels || []).forEach(function (m) {
+      if (m.i < lo || m.i > hi) return;
+      const x = X(m.i), below = m.pos === 'below', c = col(m.side);
+      const y = Y(m.price) + (below ? 6 : -6);
+      const w = Math.max(16, ctx.measureText(m.text).width + 8), h = 15, top = below ? y + 5 : y - 5 - h;
+      ctx.fillStyle = c;
+      ctx.beginPath();
+      ctx.moveTo(x, y); ctx.lineTo(x - 4, below ? y + 5 : y - 5); ctx.lineTo(x + 4, below ? y + 5 : y - 5); ctx.closePath(); ctx.fill();
+      ctx.fillRect(x - w / 2, top, w, h);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(m.text, x, top + h / 2 + 0.5);
+    });
+    ctx.restore();
   }
 
   // Volume profile: khối lượng theo vùng giá của các nến đang nhìn thấy, cột ngang sát mép phải (tăng / giảm xếp chồng).
@@ -1465,7 +1521,7 @@ window.VST = window.VST || {};
       this.studies.forEach((x) => { count[x.id] = (count[x.id] || 0) + 1; });
       ul.innerHTML = items.length ? items.map((s) =>
         '<li><button type="button" class="cs-item' + (s.cat === 'super' ? ' cs-super' : '') + '" data-act="add" data-id="' + s.id + '">' +
-        '<span class="cs-name">' + (s.cat === 'super' ? '<span><b class="cs-badge">Siêu</b>' + esc(s.name) + '</span>' : esc(s.name)) + '<small>' + esc(s.short) + (s.overlay ? ' · trên biểu đồ giá' : ' · khung riêng') +
+        '<span class="cs-name">' + (s.cat === 'super' ? '<span><b class="cs-badge">Siêu</b>' + esc(s.name) + '</span>' : esc(s.name)) + '<small>' + esc(s.short) + (s.author ? ' · ' + esc(s.author) : '') + (s.overlay ? ' · trên biểu đồ giá' : ' · khung riêng') +
         (count[s.id] ? ' · đang dùng ' + count[s.id] : '') + '</small></span><span class="cs-add">+ Thêm</span></button></li>').join('')
         : '<li class="cs-empty">Không tìm thấy chỉ báo phù hợp.</li>';
     }
