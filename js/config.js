@@ -114,6 +114,10 @@ VST.config = {
     maxShown: 30, // khi xem một ngành: chỉ bật sẵn trên biểu đồ N mã thanh khoản cao nhất
     tails: [4, 8, 12, 20],
     defaultTail: 8,
+    // Thanh thời gian (xem lùi như RRG của StockCharts): lùi tối đa maxBack kỳ; nút ▶ bắt đầu từ playFrom kỳ trước, mỗi kỳ playMs ms.
+    maxBack: 120,
+    playFrom: 40,
+    playMs: 600,
     // ratio: chu kỳ SMA của RS-Ratio; momentum: số kỳ so sánh RS-Momentum; smooth: EMA làm mượt RS.
     timeframes: {
       D: { label: 'Ngày', ratio: 50, momentum: 10, smooth: 5 },

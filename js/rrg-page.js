@@ -28,6 +28,9 @@ VST.auth.guard().then(function (ctx) {
     value: {},          // { [mã]: GTGD trung bình 20 phiên, tỷ đồng }
     loadToken: 0,
     items: [],
+    back: 0,            // xem lùi bao nhiêu kỳ (0 = mới nhất)
+    maxBack: 0,
+    playTimer: null,
   };
 
   const chart = new VST.RrgChart($('rrg-chart'), { onSelect: onSelect, fmtTip: fmtTip });
@@ -49,7 +52,7 @@ VST.auth.guard().then(function (ctx) {
     $('rrg-tf').innerHTML = Object.keys(cfg.timeframes).map((k) =>
       '<button type="button" data-v="' + k + '">' + cfg.timeframes[k].label + '</button>').join('');
     $('rrg-tail').innerHTML = cfg.tails.map((n) => '<button type="button" data-v="' + n + '">' + n + '</button>').join('');
-    segHandler('rrg-tf', function (v) { state.tf = v; });
+    segHandler('rrg-tf', function (v) { state.tf = v; state.back = 0; });
     segHandler('rrg-tail', function (v) { state.tail = Number(v); });
     $('rrg-liq').innerHTML = cfg.liquidity.map((n) =>
       '<button type="button" data-v="' + n + '">' + (n ? '≥' + n + ' tỷ' : 'Tất cả') + '</button>').join('');
@@ -63,6 +66,10 @@ VST.auth.guard().then(function (ctx) {
     });
 
     $('rrg-reload').addEventListener('click', load);
+    $('rrg-date').addEventListener('input', function () { stopPlay(); setBack(state.maxBack - Number(this.value)); });
+    // Thả thanh trượt → khung nhìn vừa đủ các đuôi của ngày đang xem (lúc kéo / chạy giữ trục cố định cho dễ theo dõi).
+    $('rrg-date').addEventListener('change', function () { renderChart(false); });
+    $('rrg-play').addEventListener('click', function () { if (state.playTimer) stopPlay(); else startPlay(); });
     $('notice-close').addEventListener('click', function () { $('notice').hidden = true; });
 
     $('rrg-list').addEventListener('change', function (e) {
@@ -191,7 +198,11 @@ VST.auth.guard().then(function (ctx) {
   function computeItems() {
     const params = cfg.timeframes[state.tf];
     const benchC = rrg.toCloses(state.benchBars, state.tf);
-    const run = function (series, bench) { return rrg.summarize(rrg.compute(series, bench, params), state.tail); };
+    // Giữ toàn bộ chuỗi điểm (full) để thanh trượt ngày chỉ cần cắt lại, không tính lại chỉ số ngành.
+    const run = function (series, bench) {
+      const full = rrg.compute(series, bench, params);
+      return { full: full, summary: rrg.summarize(full, state.tail, state.back) };
+    };
     // Thành viên ngành đủ thanh khoản, xếp theo GTGD giảm dần.
     const members = (s) => s.symbols.filter((sym) => state.bars[sym] && state.value[sym] >= state.liq)
       .sort((a, b) => state.value[b] - state.value[a]);
@@ -200,9 +211,9 @@ VST.auth.guard().then(function (ctx) {
       return sectors.map(function (s) {
         const ok = members(s);
         const base = { id: s.id, name: s.name, count: ok.length, total: s.symbols.length };
-        if (!ok.length) return Object.assign(base, { summary: null });
+        if (!ok.length) return Object.assign(base, { summary: null, full: [] });
         const idx = rrg.sectorIndex(ok.map((sym) => state.bars[sym]), state.benchBars);
-        return Object.assign(base, { summary: run(rrg.toCloses(idx, state.tf), benchC) });
+        return Object.assign(base, run(rrg.toCloses(idx, state.tf), benchC));
       });
     }
 
@@ -213,7 +224,7 @@ VST.auth.guard().then(function (ctx) {
       bench = rrg.toCloses(rrg.sectorIndex(ok.map((sym) => state.bars[sym]), state.benchBars), state.tf);
     }
     return ok.map(function (sym) {
-      return { id: sym, name: sym, value: state.value[sym], summary: run(rrg.toCloses(state.bars[sym], state.tf), bench) };
+      return Object.assign({ id: sym, name: sym, value: state.value[sym] }, run(rrg.toCloses(state.bars[sym], state.tf), bench));
     });
   }
 
@@ -235,10 +246,60 @@ VST.auth.guard().then(function (ctx) {
     document.title = (s ? s.name + ' · ' : '') + 'RRG ngành · ThảoChi Stock';
     if (!state.benchBars) return;
 
+    stopPlay();
     state.items = computeItems();
+    // Lùi tối đa: chuỗi dài nhất trừ 1 điểm, không quá cfg.maxBack kỳ.
+    const longest = state.items.reduce((m, it) => Math.max(m, it.full ? it.full.length : 0), 0);
+    state.maxBack = Math.max(0, Math.min(cfg.maxBack || 120, longest - 1));
+    if (state.back > state.maxBack) { state.back = state.maxBack; state.items.forEach(resum); }
     renderSummary();
     renderList();
     renderChart(false);
+    renderDate();
+  }
+
+  // ---------- Xem lùi theo ngày ----------
+
+  function resum(it) { it.summary = it.full && it.full.length ? rrg.summarize(it.full, state.tail, state.back) : null; }
+
+  function setBack(n) {
+    state.back = Math.max(0, Math.min(state.maxBack, n));
+    state.items.forEach(resum);
+    renderSummary();
+    renderList();
+    renderChart(true);
+    renderDate();
+  }
+
+  function renderDate() {
+    const r = $('rrg-date');
+    r.max = String(state.maxBack);
+    r.value = String(state.maxBack - state.back);
+    r.disabled = !state.maxBack;
+    const last = state.items.reduce((t, it) => Math.max(t, it.summary ? it.summary.time : 0), 0);
+    $('rrg-date-text').textContent = last ? fmtDate(last) + (state.back ? ' (lùi ' + state.back + ' kỳ)' : ' (mới nhất)') : '—';
+    $('rrg-play').textContent = state.playTimer ? '⏸' : '▶';
+    $('rrg-play').setAttribute('aria-label', state.playTimer ? 'Dừng' : 'Chạy lại theo thời gian');
+    $('rrg-play').disabled = !state.maxBack;
+  }
+
+  // Chạy: đang ở mới nhất thì quay về mốc xa nhất của thanh trượt rồi tiến dần tới hiện tại.
+  function startPlay() {
+    if (!state.maxBack) return;
+    if (state.back === 0) setBack(Math.min(state.maxBack, cfg.playFrom || 40));
+    state.playTimer = setInterval(function () {
+      if (state.back <= 0) { stopPlay(); return; }
+      setBack(state.back - 1);
+    }, cfg.playMs || 600);
+    renderDate();
+  }
+
+  function stopPlay() {
+    if (!state.playTimer) return;
+    clearInterval(state.playTimer);
+    state.playTimer = null;
+    renderChart(false);
+    renderDate();
   }
 
   function renderSummary() {
@@ -257,7 +318,7 @@ VST.auth.guard().then(function (ctx) {
       '<span class="q-weakening">Suy yếu ' + count.weakening + '</span>',
       '<span class="q-lagging">Tụt hậu ' + count.lagging + '</span>',
       '<span class="q-improving">Cải thiện ' + count.improving + '</span>',
-      last ? 'dữ liệu đến ' + fmtDate(last) : '',
+      last ? (state.back ? 'đang xem ngày ' : 'dữ liệu đến ') + fmtDate(last) : '',
     ].filter(Boolean).join(' · ');
   }
 

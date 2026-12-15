@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20270409"></script>
-  <script src="js/clock.js?v=20270409"></script>
+  <script src="js/theme.js?v=20270410"></script>
+  <script src="js/clock.js?v=20270410"></script>
   <title>RRG ngành · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270409">
+  <link rel="stylesheet" href="css/style.css?v=20270410">
 </head>
 <body>
   <header class="topbar">
@@ -68,7 +68,13 @@
           </div>
         </div>
       </div>
-      <p class="form-hint rrg-hint">Rê chuột hoặc chạm vào điểm đầu để xem chi tiết; nhấn vào ngành để xem các mã trong ngành.
+      <div class="rrg-time">
+        <button id="rrg-play" type="button" class="btn btn-sm rrg-play" aria-label="Chạy lại theo thời gian" title="Chạy lại theo thời gian" disabled>▶</button>
+        <input id="rrg-date" type="range" min="0" max="0" value="0" step="1" aria-label="Xem lùi theo ngày" disabled>
+        <span id="rrg-date-text" class="rrg-date-text">—</span>
+      </div>
+      <p class="form-hint rrg-hint">Kéo thanh thời gian hoặc bấm ▶ để xem các ngành di chuyển qua từng kỳ.
+        Rê chuột hoặc chạm vào điểm đầu để xem chi tiết; nhấn vào ngành để xem các mã trong ngành.
         Lăn chuột hoặc dùng nút +/− để phóng to, kéo để di chuyển, nhấp đúp để về khung gốc.</p>
     </section>
 
@@ -106,13 +112,13 @@
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20270409"></script>
-  <script src="js/universe.js?v=20270409"></script>
-  <script src="js/auth.js?v=20270409"></script>
-  <script src="js/data.js?v=20270409"></script>
-  <script src="js/indicators.js?v=20270409"></script>
-  <script src="js/rrg.js?v=20270409"></script>
-  <script src="js/rrg-chart.js?v=20270409"></script>
-  <script src="js/rrg-page.js?v=20270409"></script>
+  <script src="js/config.js?v=20270410"></script>
+  <script src="js/universe.js?v=20270410"></script>
+  <script src="js/auth.js?v=20270410"></script>
+  <script src="js/data.js?v=20270410"></script>
+  <script src="js/indicators.js?v=20270410"></script>
+  <script src="js/rrg.js?v=20270410"></script>
+  <script src="js/rrg-chart.js?v=20270410"></script>
+  <script src="js/rrg-page.js?v=20270410"></script>
 </body>
 </html>

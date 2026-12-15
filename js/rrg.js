@@ -103,9 +103,11 @@
   }
 
   // Gói kết quả cho một nhóm: n kỳ cuối (đuôi) + góc phần tư + % thay đổi giá trong đuôi.
-  function summarize(points, tail) {
-    if (!points.length) return null;
-    const pts = points.slice(-(tail + 1));
+  // back (tùy chọn) = xem lùi về quá khứ back kỳ (thanh trượt / chạy lại theo ngày như RRG của StockCharts).
+  function summarize(points, tail, back) {
+    const end = points.length - (back > 0 ? back : 0);
+    if (end <= 0) return null;
+    const pts = points.slice(Math.max(0, end - (tail + 1)), end);
     const head = pts[pts.length - 1];
     return {
       points: pts,

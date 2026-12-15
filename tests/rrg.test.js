@@ -69,6 +69,19 @@
     eq(s.ratio > 100 && s.momentum > 100, true);
   });
 
+  test('summarize(back): xem lùi về quá khứ, hết dữ liệu thì null', function () {
+    const pts = [];
+    for (let i = 0; i < 10; i++) pts.push({ time: i, close: 100 + i, ratio: 100 + i, momentum: 100 });
+    const s0 = rrg.summarize(pts, 3);
+    const s2 = rrg.summarize(pts, 3, 2);
+    eq(s0.time, 9);
+    eq(s2.time, 7);
+    eq(s2.points.length, 4);
+    eq(s2.points[0].time, 4);
+    eq(rrg.summarize(pts, 3, 8).points.length, 2, 'đầu chuỗi: đuôi ngắn hơn');
+    eq(rrg.summarize(pts, 3, 10), null);
+  });
+
   test('Mã giảm so với chỉ số nằm ở vùng Tụt hậu', function () {
     const idx = [], stock = [];
     for (let i = 0; i < 60; i++) { idx.push(100); stock.push(100 * Math.pow(0.99, i * i / 30)); }
