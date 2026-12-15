@@ -125,6 +125,7 @@ VST.auth.guard().then(function (ctx) {
     $('scan-reset').addEventListener('click', function () { state.on = {}; syncCriteria(); changed(); });
     $('scan-reload').addEventListener('click', load);
     $('scan-export').addEventListener('click', exportCsv);
+    $('scan-watch').addEventListener('click', addToWatchlist);
     $('notice-close').addEventListener('click', function () { $('notice').hidden = true; });
   }
 
@@ -337,6 +338,8 @@ VST.auth.guard().then(function (ctx) {
     state.lastCols = cols;
     const ex = $('scan-export');
     if (ex) ex.disabled = !matches.length;
+    const wb = $('scan-watch');
+    if (wb) wb.disabled = !matches.length || !VST.watchlist;
     renderSummary(matches.length, pool.length, nActive, miss);
     renderList(matches, cols, nActive);
   }
@@ -392,6 +395,30 @@ VST.auth.guard().then(function (ctx) {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+
+  // Thêm tối đa WATCH_ADD mã đầu của kết quả vào Danh mục theo dõi (localStorage vst.board.v1, chung với Đồ thị kỹ thuật).
+  const WATCH_ADD = 20;
+  function addToWatchlist() {
+    const W = VST.watchlist;
+    const rows = state.lastMatches || [];
+    if (!W || !rows.length) { showNotice('Chưa có mã nào trong kết quả để thêm.'); return; }
+    let saved = null;
+    try { const v = JSON.parse(localStorage.getItem(W.KEY)); saved = v && Array.isArray(v.list) ? v.list : null; } catch (e) { saved = null; }
+    const cur = W.clean(saved, VST.config.boardSymbols || []);
+    // addMany giữ thứ tự kết quả: mã đứng đầu kết quả nằm trên cùng danh mục.
+    const pick = rows.slice(0, WATCH_ADD).map((r) => r.symbol);
+    const r = W.addMany(cur, pick);
+    if (r.added.length) {
+      try { localStorage.setItem(W.KEY, JSON.stringify({ list: r.list })); } catch (e) { showNotice('Không lưu được danh mục (bộ nhớ trình duyệt đầy).'); return; }
+    }
+    const parts = [];
+    if (r.added.length) parts.push('Đã thêm ' + r.added.length + ' mã vào Danh mục theo dõi: ' + r.added.join(', ') + '.');
+    if (r.skipped) parts.push(r.skipped + ' mã đã có sẵn.');
+    if (r.full) parts.push(r.full + ' mã chưa thêm được vì danh mục tối đa ' + W.MAX + ' mã.');
+    if (!r.added.length && !r.skipped && !r.full) parts.push('Không có mã hợp lệ để thêm.');
+    if (rows.length > WATCH_ADD) parts.push('Chỉ lấy ' + WATCH_ADD + ' mã đầu của kết quả.');
+    showNotice(parts.join(' '));
   }
 
   function renderList(rows, cols, nActive) {
