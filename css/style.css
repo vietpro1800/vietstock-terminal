@@ -1498,6 +1498,11 @@ body.pbpage .ub-link:hover, body.pbpage .ub-btn:hover { background: var(--ssi-ho
 .pb-table td.pb-c-sym { font-weight: 600; }
 .pb-table th.pb-c-sym, .pb-table td.pb-c-sym { position: sticky; left: 0; z-index: 1; text-align: left; }
 .pb-table th.pb-c-sym { z-index: 3; }
+.pb-table th[data-sort] { cursor: pointer; user-select: none; }
+.pb-table th[data-sort]:hover { color: var(--ssi-strong); }
+.pb-table th.pb-sorted { color: var(--ssi-strong); }
+.pb-table th.pb-sorted::after { content: attr(data-dir); margin-left: 3px; font-size: 9px; color: var(--ssi-tab); }
+.pb-table tbody tr td.pb-c-fbuy, .pb-table tbody tr td.pb-c-fsell { color: var(--ssi-soft); }
 .pb-table tbody tr[data-symbol] { cursor: pointer; }
 .pb-table tbody tr[data-symbol]:hover td { background: var(--ssi-hover); }
 .pb-table tbody tr.pb-found td { animation: pb-flash 1.6s ease-out 2; }

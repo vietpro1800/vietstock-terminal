@@ -43,8 +43,7 @@ window.VST = window.VST || {};
     return d > r ? 'up' : d < r ? 'down' : 'ref';
   }
 
-  VST.priceboard = { tickSize: tickSize, priceLimits: priceLimits, priceClass: priceClass, normExchange: normExchange };
-
+  
   // ---------- Bảng (DOM) ----------
 
   // group: tiêu đề nhóm cột; ext: cột chỉ hiện ở chế độ "Đầy đủ".
@@ -64,8 +63,28 @@ window.VST = window.VST || {};
     { k: 'total', label: 'Tổng KL' },
     { k: 'high', label: 'Cao', ext: true },
     { k: 'low', label: 'Thấp', ext: true },
+    { k: 'fbuy', label: 'Mua', group: 'foreign', ext: true }, { k: 'fsell', label: 'Bán', group: 'foreign', ext: true },
   ];
-  const GROUPS = { buy: 'Bên mua', match: 'Khớp lệnh', sell: 'Bên bán' };
+  const GROUPS = { buy: 'Bên mua', match: 'Khớp lệnh', sell: 'Bên bán', foreign: 'ĐTNN (KL)' };
+  // Cột sắp xếp được (bấm tiêu đề: giảm dần → tăng dần → bỏ sắp xếp; cột CK: A → Z → Z → A → bỏ).
+  const SORTABLE = { sym: 1, ref: 1, price: 1, chg: 1, pct: 1, total: 1, high: 1, low: 1, fbuy: 1, fsell: 1, vol: 1 };
+
+  // Thứ tự dòng theo cột sắp xếp (hàm thuần). rows: [{ symbol, n: { khóa → số } }]; sort: { k, dir: 1 | -1 } | null.
+  // Ô chưa có số luôn xuống cuối; bằng nhau giữ thứ tự gốc.
+  function sortOrder(rows, sort) {
+    if (!sort || !sort.k) return rows.map((r) => r.symbol);
+    const idx = rows.map((r, i) => ({ r: r, i: i }));
+    idx.sort(function (a, b) {
+      if (sort.k === 'sym') return sort.dir * (a.r.symbol < b.r.symbol ? -1 : a.r.symbol > b.r.symbol ? 1 : 0) || a.i - b.i;
+      const x = a.r.n[sort.k], y = b.r.n[sort.k];
+      const nx = x == null || !isFinite(x), ny = y == null || !isFinite(y);
+      if (nx || ny) return nx && ny ? a.i - b.i : nx ? 1 : -1;
+      return sort.dir * (x - y) || a.i - b.i;
+    });
+    return idx.map((o) => o.r.symbol);
+  }
+
+  VST.priceboard = { tickSize: tickSize, priceLimits: priceLimits, priceClass: priceClass, normExchange: normExchange, sortOrder: sortOrder };
 
   class PriceTable {
     // opts: { onOpen(symbol), onPin(symbol), isPinned(symbol) }
@@ -80,6 +99,18 @@ window.VST = window.VST || {};
       this.compact = false;
       this.dirty = new Set();
       this.frame = 0;
+      this.sort = (opts && opts.sort) || null;
+      this.sortTimer = 0;
+      this.thead.addEventListener('click', (e) => {
+        const th = e.target.closest('th[data-sort]');
+        if (!th) return;
+        const k = th.dataset.sort, cur = this.sort && this.sort.k === k ? this.sort.dir : 0;
+        const first = k === 'sym' ? 1 : -1;
+        this.sort = cur === 0 ? { k: k, dir: first } : cur === first ? { k: k, dir: -first } : null;
+        this._renderSortHead();
+        this._resort();
+        if (this.opts.onSort) this.opts.onSort(this.sort);
+      });
       this.tbody.addEventListener('click', (e) => {
         const pin = e.target.closest('button[data-pin]');
         if (pin) { this.opts.onPin(pin.dataset.pin); return; }
@@ -116,6 +147,20 @@ window.VST = window.VST || {};
         ref: prev ? prev.close : last.open, close: last.close,
         high: last.high, low: last.low, volume: last.volume,
       };
+      this._mark(symbol);
+    }
+
+    // Giá một phiên của cả sàn (VST.MarketSnapshotSource): today = phiên đang xem là hôm nay;
+    // phiên trước → giá đóng cửa làm tham chiếu hôm nay, chưa có cao/thấp/KL.
+    setSnap(symbol, row, today) {
+      const m = this.models[symbol];
+      if (!m || !row) return;
+      const close = row.close || row.ref;
+      if (!close) return;
+      if (row.exchange) m.exchange = m.exchange || row.exchange;
+      m.daily = today
+        ? { ref: row.ref || close, close: close, high: row.high, low: row.low, volume: row.vol }
+        : { ref: close, close: close, high: null, low: null, volume: null };
       this._mark(symbol);
     }
 
@@ -162,14 +207,15 @@ window.VST = window.VST || {};
       let top = '', sub = '';
       for (let i = 0; i < cols.length; i++) {
         const c = cols[i];
-        if (!c.group) { top += '<th rowspan="2" class="pb-c-' + c.k + '">' + c.label + '</th>'; continue; }
+        if (!c.group) { top += '<th rowspan="2" class="pb-c-' + c.k + '"' + sortAttr(c) + '>' + c.label + '</th>'; continue; }
         let n = 0;
         while (cols[i + n] && cols[i + n].group === c.group) n++;
         top += '<th colspan="' + n + '" class="pb-g pb-g-' + c.group + '">' + GROUPS[c.group] + '</th>';
-        for (let j = 0; j < n; j++) sub += '<th class="pb-c-' + cols[i + j].k + (j === 0 ? ' pb-gs' : '') + '">' + cols[i + j].label + '</th>';
+        for (let j = 0; j < n; j++) sub += '<th class="pb-c-' + cols[i + j].k + (j === 0 ? ' pb-gs' : '') + '"' + sortAttr(cols[i + j]) + '>' + cols[i + j].label + '</th>';
         i += n - 1;
       }
       this.thead.innerHTML = '<tr>' + top + '</tr><tr>' + sub + '</tr>';
+      this._renderSortHead();
 
       this.rows = {};
       if (!this.symbols.length) {
@@ -203,6 +249,33 @@ window.VST = window.VST || {};
       });
       this.tbody.replaceChildren(frag);
       this.refreshPins();
+      if (this.sort) this._resort();
+    }
+
+    setSort(sort) {
+      this.sort = sort && SORTABLE[sort.k] && (sort.dir === 1 || sort.dir === -1) ? { k: sort.k, dir: sort.dir } : null;
+      this._renderSortHead();
+      this._resort();
+    }
+
+    _renderSortHead() {
+      this.thead.querySelectorAll('th[data-sort]').forEach((th) => {
+        const on = this.sort && this.sort.k === th.dataset.sort;
+        th.classList.toggle('pb-sorted', !!on);
+        th.setAttribute('aria-sort', on ? (this.sort.dir > 0 ? 'ascending' : 'descending') : 'none');
+        th.dataset.dir = on ? (this.sort.dir > 0 ? '▲' : '▼') : '';
+      });
+    }
+
+    // Sắp lại dòng theo cột đang chọn (bỏ sắp xếp → về thứ tự gốc của nhóm).
+    _resort() {
+      clearTimeout(this.sortTimer);
+      this.sortTimer = 0;
+      if (!this.symbols.length || !Object.keys(this.rows).length) return;
+      const order = sortOrder(this.symbols.map((s) => ({ symbol: s, n: viewOf(this.models[s]).n })), this.sort);
+      const frag = document.createDocumentFragment();
+      order.forEach((s) => { if (this.rows[s]) frag.appendChild(this.rows[s].tr); });
+      this.tbody.appendChild(frag);
     }
 
     _mark(symbol) {
@@ -211,6 +284,8 @@ window.VST = window.VST || {};
         this.frame = 0;
         this.dirty.forEach((s) => this._update(s, false));
         this.dirty.clear();
+        // Giá đổi khi đang sắp xếp: sắp lại tối đa 1 lần / 2 giây (như bảng giá SSI).
+        if (this.sort && !this.sortTimer) this.sortTimer = setTimeout(() => this._resort(), 2000);
       });
     }
 
@@ -281,9 +356,18 @@ window.VST = window.VST || {};
     v.vol = [live && q.vol > 0 ? fv(q.vol) : '', pc];
     v.chg = [chg == null ? '' : (chg > 0.0005 ? '+' : '') + fp(chg), pc];
     v.pct = [chg == null ? '' : (chg > 0.0005 ? '+' : '') + fpct((chg / ref) * 100) + '%', pc];
+    const f = q && q.foreign;
+    v.fbuy = [f && f.buyVol > 0 ? fv(f.buyVol) : '', ''];
+    v.fsell = [f && f.sellVol > 0 ? fv(f.sellVol) : '', ''];
+    // Số thô cho sắp xếp.
+    v.n = {
+      ref: ref, price: price, chg: chg, pct: chg != null && ref ? (chg / ref) * 100 : null, total: total,
+      high: high, low: low, vol: live ? q.vol : null, fbuy: f ? f.buyVol : null, fsell: f ? f.sellVol : null,
+    };
     return v;
   }
 
+  function sortAttr(c) { return SORTABLE[c.k] ? ' data-sort="' + c.k + '" title="Bấm để sắp xếp"' : ''; }
   function round2(x) { return Math.round(x * 100) / 100; }
   function maxOf(a, b) { return a == null ? b : b == null ? a : Math.max(a, b); }
   function minOf(a, b) { return a == null ? b : b == null ? a : Math.min(a, b); }
