@@ -158,7 +158,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     bằng `draw`; **Siêu chỉ báo** vẽ trên canvas trong `drawExtras`: `drawTpo` (chữ A, B, C… mỗi khung con, khối màu khi ô hẹp), `drawSessionProfile`, `drawRibbon`
     (tô giữa các MA, Fibonacci từ 2 điểm xoay cuối `piv`), `drawBubbles` (elip trên khung RSI, sau đó vẫn vẽ đường); kết quả theo vùng nhìn nhớ ở `indicator.__vstMemo`;
     hộp chọn có huy hiệu "Siêu" `.cs-badge`); chú thích có nút mắt / bánh răng / × (`vst_vis`, `vst_set`, `vst_del`). `setStudies(list)` / `getStudies()` / `addStudy` (tối đa 25) /
-    `removeStudy` / `updateStudy`; chỉ báo khung riêng nằm ở pane `pane_<uid>`. `openStudyPicker()` = hộp `.cs-picker` (tìm không dấu, nhóm, "Đang dùng"),
+    `removeStudy` / `updateStudy`; chỉ báo khung riêng nằm ở pane `pane_<uid>`. `openStudyPicker()` = hộp `.cs-picker` (tìm không dấu, nhóm, "Đang dùng", **"Mẫu đã lưu"** = mẫu chỉ báo như TradingView: lưu bộ chỉ báo đang dùng thành mẫu có tên, áp dụng cho ô / mã khác (thay toàn bộ chỉ báo ô đang chọn), xóa; hàm thuần `VST.chartStudies.templates` (`clean`, `save`, `remove`, `apply`; tối đa 30, tên ≤ 40 ký tự, trùng tên thì ghi đè), lưu `localStorage` `vst.chart.templates.v1`, lớp CSS `cs-tpl-`),
     `openStudySettings(uid)` = hộp `.cs-settings` (tham số, màu, ẩn; áp ngay). `setIndicators(cũ)` vẫn nhận cấu hình bật/tắt cũ (qua `fromLegacy`).
     **Công cụ vẽ** (77 công cụ, `GROUPS` 7 nhóm: Đường, Kênh và chĩa ba, Fibonacci và Gann, Mẫu hình (XABCD, Cypher, ABCD, vai đầu vai, tam giác, ba nhịp đẩy,
     sóng Elliott, chu kỳ), Hình vẽ, Chữ và ghi chú, Đo và dự báo (khoảng giá / thời gian, hồ sơ KL vùng chọn `vstFrvp`, VWAP neo); overlay riêng ở `js/chart-drawings.js`;
