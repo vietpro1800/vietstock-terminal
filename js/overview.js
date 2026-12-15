@@ -247,6 +247,7 @@
       let ref = sameDay ? r.ref : r.close;
       let price = sameDay ? r.close : null;
       let value = sameDay ? r.value || 0 : 0;
+      let vol = sameDay ? r.vol || 0 : 0;
       let ceil = sameDay ? r.ceil : null, floor = sameDay ? r.floor : null;
       const q = live && live[sym];
       if (q && q.price > 0) {
@@ -255,14 +256,14 @@
           if (lr > 0 && lr !== ref) { ref = lr; ceil = null; floor = null; }
         }
         price = q.price;
-        if (q.totalVol > 0) value = Math.max(value, q.totalVol * q.price * 1000);
+        if (q.totalVol > 0) { value = Math.max(value, q.totalVol * q.price * 1000); vol = Math.max(vol, q.totalVol); }
       }
       if (!(ref > 0)) return;
       if ((ceil == null || floor == null) && limits) {
         const lim = limits(ref, r.exchange);
         ceil = lim.ceil; floor = lim.floor;
       }
-      out.push({ symbol: sym, exchange: r.exchange, ref: ref, price: price > 0 ? price : null, ceil: ceil, floor: floor, value: value });
+      out.push({ symbol: sym, exchange: r.exchange, ref: ref, price: price > 0 ? price : null, ceil: ceil, floor: floor, value: value, vol: vol });
     });
     return out;
   }
@@ -284,6 +285,47 @@
       if (r.ceil > 0 && p >= Math.round(r.ceil * 1000)) b.ceil++;
       else if (r.floor > 0 && p <= Math.round(r.floor * 1000)) b.floor++;
     });
+    return out;
+  }
+
+  // ---------- Nổi bật phiên (thẻ "Nổi bật phiên" ở Tổng quan thị trường) ----------
+
+  // rows từ boardRows → danh sách nổi bật (hàm thuần). kind: 'value' (GTGD lớn nhất) | 'vol' (KL lớn nhất) |
+  //   'ceil' (mã đang ở giá trần) | 'floor' (giá sàn); trần/sàn xếp theo GTGD. Chỉ mã đã khớp (price > 0).
+  // → [{ symbol, exchange, price, ref, pct (tỷ lệ, 0.05 = 5%), value, vol }], tối đa n dòng.
+  function hotList(rows, kind, n) {
+    const ok = (rows || []).filter((r) => r && r.price > 0 && r.ref > 0);
+    const atCeil = (r) => r.ceil > 0 && Math.round(r.price * 1000) >= Math.round(r.ceil * 1000);
+    const atFloor = (r) => r.floor > 0 && Math.round(r.price * 1000) <= Math.round(r.floor * 1000);
+    let list;
+    if (kind === 'ceil') list = ok.filter(atCeil);
+    else if (kind === 'floor') list = ok.filter(atFloor);
+    else list = ok.filter((r) => (kind === 'vol' ? r.vol : r.value) > 0);
+    const key = kind === 'vol' ? 'vol' : 'value';
+    list = list.slice().sort((a, b) => (b[key] || 0) - (a[key] || 0) || (a.symbol < b.symbol ? -1 : 1));
+    return list.slice(0, n > 0 ? n : 10).map((r) => ({ symbol: r.symbol, exchange: r.exchange, price: r.price, ref: r.ref,
+      pct: (r.price - r.ref) / r.ref, value: r.value || 0, vol: r.vol || 0 }));
+  }
+
+  // Thanh khoản phiên so với trung bình n phiên đã chốt trước đó (hàm thuần).
+  // today: breadthBy(rows) của phiên đang xem; daily: [{ date, ex: { hose|hnx|upcom: { value } } }] cũ → mới
+  //   (VST.TurnoverSource.getMarket); session: 'YYYY-MM-DD' phiên đang xem (các phiên ≥ session trong daily bị bỏ).
+  // → { hose|hnx|upcom|all: { today, avg (null nếu thiếu), ratio (null nếu thiếu), n } }.
+  function liquidity(today, daily, session, n) {
+    n = n > 0 ? n : 20;
+    const exs = ['hose', 'hnx', 'upcom'];
+    const prev = (daily || []).filter((d) => d && d.date && (!session || d.date < session) && d.ex).slice(-n);
+    const out = {};
+    let tAll = 0, aAll = 0, allOk = prev.length > 0;
+    exs.forEach(function (e) {
+      const t = (today && today[e] && today[e].value) || 0;
+      const vals = prev.map((d) => (d.ex[e] ? +d.ex[e].value || 0 : 0)).filter((v) => v > 0);
+      const avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+      out[e] = { today: t, avg: avg, ratio: avg > 0 && t > 0 ? t / avg : null, n: vals.length };
+      tAll += t;
+      if (avg == null) allOk = false; else aAll += avg;
+    });
+    out.all = { today: tAll, avg: allOk ? aAll : null, ratio: allOk && aAll > 0 && tAll > 0 ? tAll / aAll : null, n: prev.length };
     return out;
   }
 
@@ -501,7 +543,7 @@
 
   VST.overview = { quote: quote, withLive: withLive, movers: movers, breadth: breadth, spark: spark, session: session, greeting: greeting,
     PERIODS: PERIODS, periodStart: periodStart, perf: perf, periodBars: periodBars, range52: range52, volume: volume,
-    foreign: foreign, fundamentals: fundamentals, boardRows: boardRows, breadthBy: breadthBy, dateKey: dateKey,
+    foreign: foreign, fundamentals: fundamentals, boardRows: boardRows, breadthBy: breadthBy, dateKey: dateKey, hotList: hotList, liquidity: liquidity,
     flow: flow, barTrades: barTrades,
     fillTicks: fillTicks, mergeFlow: mergeFlow, tape: tape, rowWindow: rowWindow, foreignDays: foreignDays, sessionPos: sessionPos, sessionBars: sessionBars, risk: risk, peers: peers };
 })(typeof window !== 'undefined' ? window : globalThis);

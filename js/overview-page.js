@@ -56,6 +56,7 @@ VST.auth.guard().then(function (ctx) {
     sharesError: false,
     vn30Fit: null,  // trọng số VN30 ước lượng (VST.impact.fitWeights)
     impactIx: loadPrefs().impact === 'VN30' ? 'VN30' : 'VNINDEX',
+    hotKind: ['value', 'vol', 'ceil', 'floor'].indexOf(loadPrefs().hot) >= 0 ? loadPrefs().hot : 'value',
     radarSyms: [],  // mã Radar đang quét (A→Z)
     radarBars: {},  // mã → nến ngày riêng cho mốc nền Radar (mã ngoài VN30/danh mục)
     radarDay: null, // ngày (số ngày giờ VN) đã tính mốc nền / trạng thái Radar
@@ -136,6 +137,21 @@ VST.auth.guard().then(function (ctx) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
   $('ov-impact').addEventListener('click', function (e) {
+    const a = e.target.closest('a[data-open]');
+    if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    openSymbol(a.dataset.open);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+  // Nổi bật phiên: đổi danh sách Top GTGD / Top KL / Trần / Sàn; bấm mã → tổng quan mã.
+  $('ov-hot-seg').addEventListener('click', function (e) {
+    const b = e.target.closest('button[data-hot]');
+    if (!b || b.dataset.hot === state.hotKind) return;
+    state.hotKind = b.dataset.hot;
+    saveRecent();
+    renderHot();
+  });
+  $('ov-hot').addEventListener('click', function (e) {
     const a = e.target.closest('a[data-open]');
     if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
@@ -227,7 +243,7 @@ VST.auth.guard().then(function (ctx) {
   }
   function saveRecent() {
     try {
-      localStorage.setItem(STORE_KEY, JSON.stringify({ recent: state.recent, impact: state.impactIx }));
+      localStorage.setItem(STORE_KEY, JSON.stringify({ recent: state.recent, impact: state.impactIx, hot: state.hotKind }));
     } catch (e) { /* bỏ qua */ }
   }
 
@@ -460,6 +476,7 @@ VST.auth.guard().then(function (ctx) {
 
   function renderMarket() {
     renderBreadth();
+    renderHot();
     renderImpact();
     renderRadar();
     renderForeign();
@@ -538,6 +555,57 @@ VST.auth.guard().then(function (ctx) {
         '<span class="ref">■ <b>' + br.flat + '</b></span>' +
         '<span class="down">▼ <b>' + br.down + '</b>' + (br.floor ? ' <small class="floor">(' + br.floor + ' sàn)</small>' : '') + '</span></div>' +
       '</div>';
+  }
+
+  // ---------- Nổi bật phiên ----------
+
+  const HOT_N = 10;
+  const HOT_NAMES = { value: 'GTGD lớn nhất', vol: 'KL lớn nhất', ceil: 'Mã tăng trần', floor: 'Mã giảm sàn' };
+
+  function renderHot() {
+    const seg = $('ov-hot-seg');
+    Array.prototype.forEach.call(seg.querySelectorAll('button'), function (b) {
+      b.classList.toggle('active', b.dataset.hot === state.hotKind);
+      b.setAttribute('aria-pressed', String(b.dataset.hot === state.hotKind));
+    });
+    const b = state.board;
+    const el = $('ov-hot'), liqEl = $('ov-liq'), note = $('ov-hot-note');
+    if (!b) {
+      if (state.lastLoad && !state.boardLoading) { el.innerHTML = '<p class="state-msg is-empty">Chưa có dữ liệu</p>'; liqEl.innerHTML = ''; }
+      return;
+    }
+    const rows = boardRows();
+    const approx = !b.sameDay;
+    note.textContent = b.sameDay ? 'Phiên ' + shortDate(b.date) : rows.some((r) => state.live[r.symbol]) ? 'Realtime, chỉ mã đang nhận giá' : '';
+    // Thanh khoản phiên so với TB 20 phiên đã chốt trước đó (GTGD khớp lệnh theo sàn của thẻ Vòng quay vốn hóa).
+    const daily = state.turn && state.turn.daily;
+    const liq = ov.liquidity(ov.breadthBy(rows), daily, b.session, 20);
+    const cell = (name, x) => {
+      const r = x.ratio;
+      const cls = r == null ? '' : r >= 1.2 ? ' up' : r <= 0.8 ? ' down' : ' ref';
+      return '<div class="ov-liq-cell"><span class="ov-liq-name">' + esc(name) + '</span>' +
+        '<b>' + (x.today > 0 ? (approx ? '≈ ' : '') + num(x.today / 1e9, 0) + ' tỷ' : '–') + '</b>' +
+        '<span class="ov-liq-sub' + cls + '">' + (r != null ? '× ' + num(r, 2) + ' TB20' : x.avg != null ? 'TB20 ' + num(x.avg / 1e9, 0) + ' tỷ' : daily ? 'Chưa đủ số liệu' : 'Đang tải TB20…') + '</span></div>';
+    };
+    liqEl.innerHTML = cell('3 sàn', liq.all) + cell('HOSE', liq.hose) + cell('HNX', liq.hnx) + cell('UPCoM', liq.upcom);
+    if (b.error && !rows.length) { el.innerHTML = '<p class="state-msg is-error">' + esc(b.error) + '</p>'; return; }
+    const kind = state.hotKind;
+    const list = ov.hotList(rows, kind, HOT_N);
+    if (!list.length) {
+      el.innerHTML = '<p class="state-msg is-empty">' + (kind === 'ceil' ? 'Chưa có mã nào ở giá trần.' : kind === 'floor' ? 'Chưa có mã nào ở giá sàn.'
+        : 'Chưa có mã khớp lệnh trong phiên ' + shortDate(b.session) + '.') + '</p>';
+      return;
+    }
+    const exName = { hose: 'HOSE', hnx: 'HNX', upcom: 'UPCoM' };
+    const total = kind === 'ceil' || kind === 'floor' ? ov.hotList(rows, kind, 1e6).length : 0;
+    el.innerHTML = '<h3 class="ov-sub-h">' + esc(HOT_NAMES[kind]) + (total > HOT_N ? ' (' + total + ' mã, hiện ' + HOT_N + ' mã GTGD lớn nhất)' : total ? ' (' + total + ' mã)' : '') + '</h3>' +
+      '<ol class="ov-hot-list">' + list.map(function (r) {
+        const cls = kind === 'ceil' ? 'ceil' : kind === 'floor' ? 'floor' : dirClass(r.pct);
+        return '<li><a href="overview.html?symbol=' + encodeURIComponent(r.symbol) + '" data-open="' + esc(r.symbol) + '">' +
+          '<b class="ov-hot-sym">' + esc(r.symbol) + '</b><span class="ov-hot-ex dim">' + esc(exName[r.exchange] || '') + '</span>' +
+          '<span class="ov-hot-px ' + cls + '">' + num(r.price, 2) + ' <small>' + pct(r.pct) + '</small></span>' +
+          '<span class="ov-hot-val">' + (kind === 'vol' ? num(r.vol / 1e6, 2) + ' tr CP' : num(r.value / 1e9, 1) + ' tỷ') + '</span></a></li>';
+      }).join('') + '</ol>';
   }
 
   // ---------- Tác động chỉ số ----------
@@ -685,6 +753,7 @@ VST.auth.guard().then(function (ctx) {
     }
     const names = { hose: 'HOSE', hnx: 'HNX', upcom: 'UPCoM' };
     const miss = (t.missing || []).map((e) => names[e] || e);
+    if (t.daily) renderHot(); // thanh khoản so TB 20 phiên dùng chung số liệu GTGD theo sàn
     turnCard.set({
       loading: state.turnLoading, error: t.error, daily: t.daily, span: t.span, extra: extra,
       note: 'Giá trị khớp lệnh chia vốn hóa ' + (miss.length ? 'các sàn còn lại (thiếu ' + miss.join(', ') + ')' : '3 sàn') +
