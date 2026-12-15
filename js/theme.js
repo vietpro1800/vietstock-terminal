@@ -25,9 +25,9 @@
   const ACCENTS = [
     { id: 'blue', label: 'Lam', dark: ['#4f8cff', '#8b6cff'], light: ['#2563eb', '#7c3aed'] },
     { id: 'indigo', label: 'Chàm', dark: ['#7c83ff', '#b26cff'], light: ['#4f46e5', '#9333ea'] },
-    { id: 'cyan', label: 'Ngọc lam', dark: ['#22b8e6', '#4f8cff'], light: ['#0284c7', '#2563eb'] },
+    { id: 'cyan', label: 'Ngọc lam', dark: ['#22b8e6', '#4f8cff'], light: ['#0369a1', '#2563eb'] },
     { id: 'violet', label: 'Tím', dark: ['#a77bff', '#e26cff'], light: ['#7c3aed', '#c026d3'] },
-    { id: 'pink', label: 'Hồng', dark: ['#f062b0', '#a77bff'], light: ['#db2777', '#7c3aed'] },
+    { id: 'pink', label: 'Hồng', dark: ['#f062b0', '#a77bff'], light: ['#be185d', '#7c3aed'] },
   ];
   let locked = false; // khung: trang đang mở có bảng màu riêng → thanh khung theo màu trang đó ('dark' | 'light')
 
