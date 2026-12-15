@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20270455"></script>
-  <script src="js/clock.js?v=20270455"></script>
+  <script src="js/theme.js?v=20270456"></script>
+  <script src="js/clock.js?v=20270456"></script>
   <title>Forex &amp; Vàng · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270455">
+  <link rel="stylesheet" href="css/style.css?v=20270456">
 </head>
 <body class="fxpage">
   <header class="topbar">
@@ -192,14 +192,37 @@
     <p class="fxp-foot dim">Nguồn dữ liệu: tỷ giá gần thời gian thực Coinbase; lịch sử tỷ giá tham chiếu ECB (Frankfurter); vàng thế giới Binance (PAXG); tỷ giá USD/VND Vietcombank; lãi suất BIS; lịch kinh tế Forex Factory; giá vàng trong nước PNJ (khi lấy được); tin tức tổng hợp. Không phải khuyến nghị đầu tư.</p>
   </main>
 
+  <dialog id="fxp-detail" class="cs-dialog fxp-dlg" aria-labelledby="fxp-dt-title">
+    <div class="fxp-dt-head">
+      <div><h3 id="fxp-dt-title">Cặp tiền</h3><span id="fxp-dt-sub" class="fxp-note dim"></span></div>
+      <button id="fxp-dt-close" type="button" class="btn btn-sm" aria-label="Đóng">×</button>
+    </div>
+    <div id="fxp-dt-price" class="fxp-dt-price"></div>
+    <div class="fxp-dt-acts">
+      <button id="fxp-dt-chart" type="button" class="btn btn-sm btn-primary">Mở Đồ thị kỹ thuật</button>
+      <button id="fxp-dt-star" type="button" class="btn btn-sm" aria-pressed="false">☆ Theo dõi</button>
+      <button id="fxp-dt-alert" type="button" class="btn btn-sm">Đặt cảnh báo giá</button>
+    </div>
+    <div id="fxp-dt-spark" class="fxp-dt-spark"></div>
+    <dl id="fxp-dt-stats" class="fxp-dt-stats"></dl>
+    <section class="fxp-dt-sec" aria-labelledby="fxp-dt-rel-title">
+      <h4 id="fxp-dt-rel-title" class="fxp-sub">Tương quan mạnh nhất (60 phiên)</h4>
+      <ul id="fxp-dt-rel" class="fxp-dt-rel"></ul>
+    </section>
+    <section class="fxp-dt-sec" aria-labelledby="fxp-dt-news-title">
+      <h4 id="fxp-dt-news-title" class="fxp-sub">Tin liên quan</h4>
+      <ul id="fxp-dt-news" class="fxp-news-list"></ul>
+    </section>
+  </dialog>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20270455"></script>
-  <script src="js/auth.js?v=20270455"></script>
-  <script src="js/data.js?v=20270455"></script>
-  <script src="js/news.js?v=20270455"></script>
-  <script src="js/macro.js?v=20270455"></script>
-  <script src="js/price-alerts.js?v=20270455"></script>
-  <script src="js/forex.js?v=20270455"></script>
-  <script src="js/forex-page.js?v=20270455"></script>
+  <script src="js/config.js?v=20270456"></script>
+  <script src="js/auth.js?v=20270456"></script>
+  <script src="js/data.js?v=20270456"></script>
+  <script src="js/news.js?v=20270456"></script>
+  <script src="js/macro.js?v=20270456"></script>
+  <script src="js/price-alerts.js?v=20270456"></script>
+  <script src="js/forex.js?v=20270456"></script>
+  <script src="js/forex-page.js?v=20270456"></script>
 </body>
 </html>
