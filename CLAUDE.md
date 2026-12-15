@@ -292,7 +292,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     `transform` mom/yoy/diff, `historyFor` (chuỗi lịch sử cho một sự kiện), `INDICATORS` (cột bảng số liệu + nguồn + ghi chú; PMI để trống vì không có nguồn
     miễn phí), `annualCell`, `TOPICS`/`mergeNews` (gắn chủ đề tin, bỏ trùng), `nextMeetings`. `js/macro-page.js` — logic `macro.html` (ô chỉ số DXY,
     USD/VND, lợi suất Mỹ 10 năm, Brent, vàng; lịch họp Fed/ECB; lịch tuần có đếm ngược; tin theo chủ đề; bảng 8 nước; khối Việt Nam; hộp biểu đồ SVG
-    lịch sử); lọc lưu `localStorage` `vst.macro.v1`; cấu hình (feed tin, lịch họp NHTW theo UTC — cập nhật mỗi năm) ở `VST.config.macro`; lớp CSS tiền tố `mc-`.
+    lịch sử: dòng tóm tắt kỳ mới nhất / kỳ trước / cao – thấp (`seriesSummary`, bỏ phần dự báo), ô `#mc-dlg-cmp` "So sánh với…" thêm tối đa 2 biểu đồ đã mở trong phiên (mỗi đường một thang, thang đường so sánh đầu ở trục phải, `valueAt` cho hộp giá trị), nút `#mc-dlg-csv` "Tải CSV" mọi chuỗi đang vẽ (`seriesCsv`)); lọc lưu `localStorage` `vst.macro.v1`; cấu hình (feed tin, lịch họp NHTW theo UTC — cập nhật mỗi năm) ở `VST.config.macro`; lớp CSS tiền tố `mc-`.
     Dữ liệu: `VST.MacroSource` (`data.js`) qua edge function `vst-macro` (gửi access token + publishable key), lỗi thì gọi thẳng nguồn có CORS (IMF,
     World Bank, Frankfurter) hoặc qua proxy công khai; bộ nhớ đệm chung khung + `localStorage` `vst.macro.cache.v1` theo thời hạn từng nguồn, nguồn lỗi
     mà còn bản cũ thì dùng bản cũ. Kiểm thử: `node tests/macro.test.js`.
