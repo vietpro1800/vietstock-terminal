@@ -87,6 +87,10 @@ VST.auth.guard().then(function (ctx) {
       load();
     });
     $('notice-close').addEventListener('click', function () { $('notice').hidden = true; });
+    $('hm-find').addEventListener('submit', function (e) {
+      e.preventDefault();
+      findTile($('hm-find-input').value);
+    });
 
     const map = $('hm-map');
     map.addEventListener('click', function (e) {
@@ -519,6 +523,25 @@ VST.auth.guard().then(function (ctx) {
 
   function messageOf(err) {
     return err && err.name === 'DataError' ? err.message : 'Đã xảy ra lỗi không mong muốn. Vui lòng thử lại.';
+  }
+
+  // Tô viền và hiện hộp thông tin ô của một mã (ô tìm mã). Mã ở ngành khác khi đang phóng to ngành → trở về mọi ngành.
+  function findTile(q) {
+    const sym = String(q || '').trim().toUpperCase();
+    if (!sym) return;
+    if (!state.tiles[sym] && state.sector && uni.info[sym]) setSector(null);
+    const tile = state.tiles[sym];
+    if (!tile) {
+      hideTip();
+      showNotice(uni.info[sym] ? 'Mã ' + sym + ' không có trên bản đồ (ngoài phạm vi đang chọn hoặc chưa có dữ liệu giao dịch).' : 'Không tìm thấy mã ' + sym + '.');
+      return;
+    }
+    $('notice').hidden = true;
+    Object.keys(state.tiles).forEach(function (k) { state.tiles[k].classList.remove('hm-found'); });
+    void tile.offsetWidth;
+    tile.classList.add('hm-found');
+    tile.scrollIntoView({ block: 'nearest' });
+    showTip(tile, null);
   }
 
   function showNotice(msg) {

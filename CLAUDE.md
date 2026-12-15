@@ -263,6 +263,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   - `js/heatmap.js` — bản đồ nhiệt thuần (`layout` treemap squarified 2 cấp, `change`, `bucket`, `avgValue`).
     Nút `#hm-sizeby` GTGD | Vốn hóa (lưu `sizeBy` trong `vst.heatmap.v1`): vốn hóa = số CP ratios.json (`FundamentalSource.getAllRatios`) × giá đóng cửa cuối; lỗi thì quay về GTGD.
     `js/heatmap-page.js` — logic `heatmap.html` (cấu hình `VST.config.heatmap`, màu `--hm-*`, giá realtime qua `VST.SsiBoardFeed`).
+    Ô **Tìm mã** `#hm-find` (Enter): tô viền ô `.hm-found` (nhấp nháy 3 lần) và mở hộp thông tin ô (`findTile`); đang phóng to ngành khác thì trở về mọi ngành; mã ngoài phạm vi / không có dữ liệu thì báo.
     Dưới bản đồ: **Hiệu suất ngành** (`#hm-sectors`, lớp `.hm-sec*`): hàm thuần `VST.heatmap.sectorStats([{ sector, pct, size }])` = % thay đổi trung bình theo diện tích ô
     (GTGD hoặc vốn hóa), số mã tăng / giảm, xếp từ tăng mạnh nhất; bấm một ngành (hoặc tên ngành trên bản đồ) → phóng to ngành đó (`state.sector`, không lưu), bấm lại / "Xem mọi ngành" → trở về.
     Kiểm thử: `node tests/heatmap.test.js` (phải đạt hết nếu sửa `heatmap.js`).
