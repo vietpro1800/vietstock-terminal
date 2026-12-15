@@ -52,6 +52,8 @@ window.VST = window.VST || {};
     if (!embedded) return false;
     let u;
     try { u = new URL(url, window.location.href); } catch (e) { return false; }
+    // Link tải file (blob:, data:) không phải trang: để trình duyệt tự xử lý.
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
     // Chỉ các trang .html cùng thư mục với ứng dụng.
     if (new URL('.', u).href !== new URL('.', window.location.href).href) return false;
     const file = u.pathname.split('/').pop() || 'index.html';

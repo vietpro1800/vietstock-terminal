@@ -234,8 +234,20 @@ VST.scan = (function () {
     return out;
   }
 
+  // Bảng → chuỗi CSV (phân cách dấu phẩy, số dùng dấu chấm thập phân, chữ có dấu phẩy / ngoặc kép / xuống dòng
+  // được bọc ngoặc kép). Có BOM UTF-8 để Excel đọc đúng tiếng Việt.
+  function toCsv(header, rows) {
+    const cell = function (v) {
+      if (v == null || (typeof v === 'number' && !Number.isFinite(v))) return '';
+      if (typeof v === 'number') return String(Math.round(v * 1e6) / 1e6);
+      const t = String(v);
+      return /[",\r\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+    };
+    return '\ufeff' + [header].concat(rows).map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n';
+  }
+
   return {
-    CRITERIA: CRITERIA, PRESETS: PRESETS, PERF_PERIODS: PERF_PERIODS,
+    CRITERIA: CRITERIA, PRESETS: PRESETS, PERF_PERIODS: PERF_PERIODS, toCsv: toCsv,
     metrics: metrics, run: run, defaults: defaults, normalize: normalize,
     criterion: (id) => BY_ID[id] || null,
   };

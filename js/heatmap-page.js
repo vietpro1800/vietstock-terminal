@@ -16,6 +16,7 @@ VST.auth.guard().then(function (ctx) {
 
   // Đổi nguồn dữ liệu tại đây (cùng lớp với dashboard).
   const source = new VST.VndirectSource({ batchSize: cfg.batchSize });
+  const fund = new VST.FundamentalSource();
   const feed = new VST.SsiBoardFeed();
   const LOAD_TF = { label: 'Ngày', resolution: 'D', days: cfg.days };
   const canHover = window.matchMedia && window.matchMedia('(hover: hover)').matches;
@@ -24,6 +25,10 @@ VST.auth.guard().then(function (ctx) {
   const state = {
     scope: cfg.scopes.some((s) => s.id === prefs.scope) ? prefs.scope : cfg.defaultScope,
     period: cfg.periods.some((p) => p.id === prefs.period) ? prefs.period : cfg.periods[0].id,
+    // Diện tích ô: 'value' = GTGD bình quân, 'cap' = vốn hóa (số cổ phiếu ratios.json × giá đóng cửa cuối).
+    sizeBy: prefs.sizeBy === 'cap' ? 'cap' : 'value',
+    shares: null,      // { mã → số cổ phiếu } khi chọn vốn hóa
+    sharesError: false,
     rows: {},          // { [mã]: { closes, lastDay, value, rt } }
     failed: new Set(), // mã không có dữ liệu (bỏ qua tới khi Tải lại)
     loadedAt: 0,
@@ -63,6 +68,17 @@ VST.auth.guard().then(function (ctx) {
       paintAll();
     });
 
+    $('hm-sizeby').addEventListener('click', function (e) {
+      const b = e.target.closest('button[data-v]');
+      if (!b || b.dataset.v === state.sizeBy) return;
+      state.sizeBy = b.dataset.v;
+      savePrefs();
+      renderSizeBy();
+      if (state.sizeBy === 'cap') ensureShares(); else render();
+    });
+    renderSizeBy();
+    if (state.sizeBy === 'cap') ensureShares();
+
     $('hm-reload').addEventListener('click', function () {
       scopeSymbols(state.scope).forEach(function (s) { delete state.rows[s]; state.failed.delete(s); });
       load();
@@ -99,6 +115,49 @@ VST.auth.guard().then(function (ctx) {
   }
 
   function period() { return cfg.periods.find((p) => p.id === state.period) || cfg.periods[0]; }
+
+  function renderSizeBy() {
+    $('hm-sizeby').querySelectorAll('button').forEach(function (b) {
+      const on = b.dataset.v === state.sizeBy;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on);
+    });
+  }
+
+  // Số cổ phiếu lưu hành (một lần mỗi lần mở trang); lỗi thì quay về GTGD.
+  async function ensureShares() {
+    if (state.shares) { render(); return; }
+    if (state.sharesLoading) return;
+    state.sharesLoading = true;
+    try {
+      const all = await fund.getAllRatios();
+      const sh = {};
+      Object.keys(all || {}).forEach((k) => { if (all[k] && all[k].shares > 0) sh[k] = all[k].shares; });
+      if (!Object.keys(sh).length) throw new Error('empty');
+      state.shares = sh;
+    } catch (e) {
+      state.sizeBy = 'value';
+      renderSizeBy();
+      showNotice('Chưa tải được số cổ phiếu lưu hành nên chưa vẽ theo vốn hóa được, đang vẽ theo GTGD.');
+    } finally {
+      state.sharesLoading = false;
+    }
+    render();
+  }
+
+  // Vốn hóa (tỷ đồng) = số CP × giá đóng cửa cuối (nghìn đồng); không có số CP thì null (ô không vẽ).
+  function capOf(sym) {
+    const r = state.rows[sym], n = state.shares && state.shares[sym];
+    if (!r || !n || !r.closes || !r.closes.length) return null;
+    return n * r.closes[r.closes.length - 1] / 1e6;
+  }
+
+  function sizeOf(sym) {
+    const r = state.rows[sym];
+    if (!r) return 0;
+    if (state.sizeBy === 'cap' && state.shares) return capOf(sym) || 0;
+    return r.value;
+  }
 
   function scopeSymbols(id) {
     if (id === 'featured') return cfg.featured.filter((s) => uni.info[s]);
@@ -240,7 +299,8 @@ VST.auth.guard().then(function (ctx) {
     });
     scopeSymbols(state.scope).forEach(function (sym) {
       const r = state.rows[sym];
-      if (r && r.value > 0) bySector[uni.info[sym].sector].items.push({ id: sym, value: r.value });
+      const v = r && r.value > 0 ? sizeOf(sym) : 0;
+      if (v > 0) bySector[uni.info[sym].sector].items.push({ id: sym, value: v });
     });
     const L = hm.layout(groups, W, H, { header: HEADER_H, gap: 3 });
     const px = (v) => Math.round(v * 10) / 10 + 'px';
@@ -338,7 +398,7 @@ VST.auth.guard().then(function (ctx) {
     $('hm-legend').innerHTML =
       '<span class="hm-scale">Giảm ' + sw + ' Tăng</span>' +
       (per.n === 1 ? '<span class="hm-scale"><i class="hm-ceil"></i> Trần <i class="hm-floor"></i> Sàn</span>' : '') +
-      '<span class="dim">Diện tích ô = GTGD bình quân ' + cfg.valueDays + ' phiên · ' +
+      '<span class="dim">Diện tích ô = ' + (state.sizeBy === 'cap' && state.shares ? 'vốn hóa' : 'GTGD bình quân ' + cfg.valueDays + ' phiên') + ' · ' +
       (per.n === 1 ? 'so với giá tham chiếu' : 'so với ' + per.n + ' phiên trước') + ' · giá khớp realtime' +
       (canHover ? ' · nhấn vào ô để xem biểu đồ' : ' · chạm vào ô để xem chi tiết') + '</span>';
   }
@@ -361,7 +421,8 @@ VST.auth.guard().then(function (ctx) {
         ? '<div>Giá <b class="' + cls + '">' + fmtNum(ch.price) + '</b> <b class="' + cls + '">' + fmtPct(ch.pct) + '</b></div>' +
           '<div class="dim">' + (per.n === 1 ? 'Tham chiếu ' : 'Giá ' + per.n + ' phiên trước ') + fmtNum(ch.base) + (row.rt ? ' · realtime' : '') + '</div>'
         : '<div class="dim">Chưa đủ dữ liệu cho kỳ ' + esc(per.label) + '</div>') +
-      '<div class="dim">GTGD TB' + cfg.valueDays + ': ' + fmtNum(row.value) + ' tỷ</div>' +
+      '<div class="dim">GTGD TB' + cfg.valueDays + ': ' + fmtNum(row.value) + ' tỷ' +
+        (capOf(sym) ? ' · Vốn hóa: ' + fmtNum(capOf(sym)) + ' tỷ' : '') + '</div>' +
       (canHover ? '' : '<a class="btn btn-sm hm-tip-open" href="' + chartUrl(sym) + '">Xem biểu đồ ' + sym + '</a>');
     tip.hidden = false;
 
@@ -417,7 +478,7 @@ VST.auth.guard().then(function (ctx) {
 
   function savePrefs() {
     try {
-      localStorage.setItem(STORE_KEY, JSON.stringify({ scope: state.scope, period: state.period }));
+      localStorage.setItem(STORE_KEY, JSON.stringify({ scope: state.scope, period: state.period, sizeBy: state.sizeBy }));
     } catch (e) { /* bỏ qua: chế độ ẩn danh hoặc bị chặn lưu trữ */ }
   }
 });

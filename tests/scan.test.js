@@ -36,6 +36,12 @@
   // 260 phiên giảm đều.
   const down = scan.metrics(mkBars(range(260, (i) => 50 - i * 0.1)));
 
+  test('toCsv: BOM, phân cách dấu phẩy, bọc ngoặc kép khi cần, ô trống', function () {
+    const t = scan.toCsv(['Mã', 'Ngành', 'Giá'], [['HPG', 'Thép, kim loại', 27.5], ['AB"C', null, NaN]]);
+    eq(t.charCodeAt(0), 0xfeff);
+    eq(t.slice(1), 'Mã,Ngành,Giá\r\nHPG,"Thép, kim loại",27.5\r\n"AB""C",,\r\n');
+  });
+
   test('Quá ít dữ liệu thì không tính', function () {
     eq(scan.metrics(mkBars(range(20, () => 10))), null);
     eq(scan.metrics(null), null);
