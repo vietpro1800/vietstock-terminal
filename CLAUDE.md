@@ -235,6 +235,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     (mã từ `VST.universe`, giá phiên qua `MarketSnapshotSource` 1 lệnh/sàn, tối đa 1 lần/5 phút; lỗi thì tải nến từng mã). `js/priceboard-page.js` — logic trang
     `priceboard.html` (thẻ chỉ số trong ngày, nhóm Danh mục của tôi/VN30/HNX30/ngành). Rổ chỉ số và nhóm ngành rút gọn ở `VST.config.priceboard`
     (không dùng `VST.universe` vì bảng giá làm mới realtime, nhóm ngành phải gọn).
+    Tab **Thỏa thuận** (`#pb-pt`, lớp CSS tiền tố `pbt-`): giao dịch thỏa thuận cả 3 sàn của phiên gần nhất có số liệu (lùi tối đa 7 ngày; phiên đang diễn ra thường chưa có) = trường `ptVolume`/`ptValue` của `MarketSnapshotSource` (`ptVol`, `ptValue` theo đồng); nguồn chỉ có tổng cả phiên mỗi mã nên giá TT = GT / KL bình quân; hàm thuần `js/putthrough.js` (`VST.putThrough`: `rows`, `summary`, `sort`, `tone`), nút sàn Tất cả/HOSE/HNX/UPCoM, bấm tiêu đề sắp xếp, bấm dòng mở Đồ thị kỹ thuật. Kiểm thử: `node tests/putthrough.test.js`.
     Realtime nhiều mã qua `VST.SsiBoardFeed` trong `data.js`. Kiểm thử: `node tests/priceboard.test.js` (phải đạt hết nếu sửa `priceboard.js`).
   - `js/orderbook.js` — khung chi tiết mã + sổ lệnh/khớp lệnh (chỉ hiển thị; dữ liệu từ `VST.SsiRealtimeFeed` trong `data.js`; KL TB 20 phiên từ nến ngày `setFallback`).
     Khớp lệnh **từ đầu phiên**: `app.js` `loadTape` → `book.setHistory` (lịch sử `TradeHistorySource`, lỗi thì nến 1 phút gộp theo phút `VST.overview.barTrades`;

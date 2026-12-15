@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#1c1a29">
-  <script src="js/theme.js?v=20270415"></script>
-  <script src="js/clock.js?v=20270415"></script>
+  <script src="js/theme.js?v=20270416"></script>
+  <script src="js/clock.js?v=20270416"></script>
   <title>Bảng giá · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270415">
+  <link rel="stylesheet" href="css/style.css?v=20270416">
 </head>
 <body class="pbpage">
   <header class="topbar">
@@ -55,25 +55,30 @@
     <span class="pb-rt"><span id="pb-rt-dot" class="dot loading"></span><span id="pb-rt-text">Đang kết nối realtime…</span></span>
   </div>
 
-  <main class="pb-wrap">
+  <main id="pb-main" class="pb-wrap">
     <table id="pb-table" class="pb-table">
       <tbody><tr><td class="pb-empty">Đang tải…</td></tr></tbody>
     </table>
   </main>
 
+  <!-- Tab "Thỏa thuận": giao dịch thỏa thuận cả 3 sàn (js/putthrough.js + js/priceboard-page.js). -->
+  <section id="pb-pt" class="pbt" aria-label="Giao dịch thỏa thuận" hidden></section>
+
   <footer class="footer">
     Giá × 1.000 đồng. Khối lượng × 1 cổ phiếu. Trần/sàn tính từ giá tham chiếu theo biên độ (HOSE ±7%, HNX ±10%, UPCoM ±15%).
+    Tab Thỏa thuận: tổng KL / GT giao dịch thỏa thuận từng mã trong phiên, giá bình quân = GT / KL (nguồn không có từng lệnh).
     Nhấn ☆ để thêm vào danh mục, nhấn vào dòng để mở biểu đồ kỹ thuật, nhấn tiêu đề cột để sắp xếp. ĐTNN = khối lượng nhà đầu tư nước ngoài mua/bán trong phiên.
     Dữ liệu: nến ngày và chỉ số VNDirect (dchart); sổ lệnh/khớp lệnh realtime từ bảng giá SSI (không chính thức, có thể gián đoạn).
     Chỉ mang tính tham khảo, không phải khuyến nghị đầu tư.
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20270415"></script>
-  <script src="js/auth.js?v=20270415"></script>
-  <script src="js/universe.js?v=20270415"></script>
-  <script src="js/data.js?v=20270415"></script>
-  <script src="js/priceboard.js?v=20270415"></script>
-  <script src="js/priceboard-page.js?v=20270415"></script>
+  <script src="js/config.js?v=20270416"></script>
+  <script src="js/auth.js?v=20270416"></script>
+  <script src="js/universe.js?v=20270416"></script>
+  <script src="js/data.js?v=20270416"></script>
+  <script src="js/priceboard.js?v=20270416"></script>
+  <script src="js/putthrough.js?v=20270416"></script>
+  <script src="js/priceboard-page.js?v=20270416"></script>
 </body>
 </html>

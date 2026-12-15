@@ -1175,7 +1175,7 @@ window.VST = window.VST || {};
     }
   }
 
-  // { data: [{ code, floor, type, date, basicPrice, ceilingPrice, floorPrice, open, high, low, close, adClose, nmVolume, nmValue }] }
+  // { data: [{ code, floor, type, date, basicPrice, ceilingPrice, floorPrice, open, high, low, close, adClose, nmVolume, nmValue, ptVolume, ptValue }] }
   // → { mã → dòng } (hàm thuần). Chỉ lấy cổ phiếu (type STOCK, không có type cũng nhận). Giá trả theo nghìn đồng; nếu
   // trung vị giá đóng cửa > 1.000 thì nguồn đang trả theo đồng → tự chia 1.000.
   function parseVndPrices(json, floor) {
@@ -1192,9 +1192,17 @@ window.VST = window.VST || {};
         ref: n(o.basicPrice), ceil: n(o.ceilingPrice), floor: n(o.floorPrice),
         open: n(o.open), high: n(o.high), low: n(o.low), close: n(o.close), adClose: n(o.adClose),
         vol: +o.nmVolume || 0, value: valueDong(+o.nmValue, +o.nmVolume, n(o.close)),
+        // Giao dịch thỏa thuận cả phiên (tab "Thỏa thuận" của bảng giá); tên trường thử lần lượt các biến thể của nguồn.
+        ptVol: ptNum(o, PT_VOL), ptValue: ptNum(o, PT_VOL) ? valueDong(ptNum(o, PT_VAL), ptNum(o, PT_VOL), n(o.close) || n(o.basicPrice)) : 0,
       };
     });
     return out;
+  }
+  const PT_VOL = ['ptVolume', 'ptVol', 'ptMatchVolume', 'ptMatchedVolume', 'ptTotalVolume'];
+  const PT_VAL = ['ptValue', 'ptVal', 'ptMatchValue', 'ptMatchedValue', 'ptTotalValue'];
+  function ptNum(o, keys) {
+    for (const k of keys) if (o[k] != null && isFinite(+o[k]) && +o[k] > 0) return +o[k];
+    return 0;
   }
   // GTGD theo đồng: nếu nguồn trả theo nghìn đồng (≈ KL × giá nghìn đồng) thì nhân 1.000; thiếu thì ước = KL × giá.
   function valueDong(value, vol, close) {

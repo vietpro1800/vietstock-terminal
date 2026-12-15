@@ -23,9 +23,12 @@ VST.auth.guard().then(function (ctx) {
     return { id: 'ex-' + e[0], name: e[1], exchange: e[0], bulk: true, symbols: U.all.filter((s) => U.info[s].exchange === e[0]).sort() };
   }) : [];
   const snapSrc = VST.MarketSnapshotSource ? new VST.MarketSnapshotSource() : null;
+  // Giao dịch thỏa thuận cả 3 sàn (như tab "Thỏa thuận" của SSI iBoard): tổng KL / GT thỏa thuận từng mã trong phiên gần nhất.
+  const ptGroup = snapSrc && VST.putThrough ? [{ id: 'pt', name: 'Thỏa thuận', pt: true, symbols: [] }] : [];
   const groups = [{ id: 'mine', name: 'Danh mục của tôi' }]
     .concat(cfg.groups)
     .concat(exGroups)
+    .concat(ptGroup)
     .concat(VST.config.priceboard.sectors.map((s) => ({ id: 'sec-' + s.id, name: s.name, symbols: s.symbols, sector: true })));
   const groupById = {};
   groups.forEach((g) => { groupById[g.id] = g; });
@@ -40,6 +43,7 @@ VST.auth.guard().then(function (ctx) {
     lastRefresh: 0,
     rt: 'connecting',
     sort: prefs.sort || null,
+    pt: { ex: 'all', sort: 'ptValue', dir: -1, data: null, at: 0, note: '' },
   };
 
   const table = new VST.PriceTable($('pb-table'), {
@@ -139,6 +143,9 @@ VST.auth.guard().then(function (ctx) {
   function showGroup() {
     renderGroupTabs();
     const g = groupById[state.group];
+    $('pb-main').hidden = !!g.pt;
+    $('pb-pt').hidden = !g.pt;
+    if (g.pt) renderPutThrough();
     const symbols = groupSymbols();
     table.setSymbols(symbols, g.exchange || 'hose');
     feed.watch(symbols, (q) => table.pushQuote(q), setRealtime);
@@ -166,8 +173,9 @@ VST.auth.guard().then(function (ctx) {
   async function loadDaily() {
     const token = ++state.loadToken;
     const symbols = groupSymbols();
-    if (!symbols.length) return true;
     const g = groupById[state.group];
+    if (!symbols.length && !g.pt) return true;
+    if (g.pt) return loadPutThrough(token);
     if (g.bulk) {
       // Cả sàn: tối đa 1 lần / 5 phút (giá trong phiên cập nhật realtime). Lỗi nguồn cả sàn → tải nến từng mã (chậm).
       if (g.loadedAt && Date.now() - g.loadedAt < 300000) return true;
@@ -211,6 +219,119 @@ VST.auth.guard().then(function (ctx) {
     symbols.forEach(function (s) { if (rows[s]) table.setSnap(s, rows[s], isToday); });
     return true;
   }
+
+  // ---------- Giao dịch thỏa thuận ----------
+
+  // Phiên gần nhất có số liệu thỏa thuận (lùi tối đa 7 ngày), giữ 5 phút. Nguồn chỉ có tổng cả phiên của từng mã,
+  // phiên đang diễn ra thường chưa có → hiện phiên trước và ghi rõ ngày.
+  async function loadPutThrough(token) {
+    const P = state.pt;
+    if (P.data && Date.now() - P.at < 300000) { renderPutThrough(); return true; }
+    if (!P.data) renderPutThrough(true);
+    let found = null, todayEmpty = false, lastErr = null;
+    for (let i = 0; i < 8 && !found; i++) {
+      let d = null;
+      try { d = await snapSrc.getDay(vnDate(i)); } catch (e) { lastErr = e; continue; }
+      if (token !== state.loadToken) return true;
+      const rows = (d && d.rows) || {};
+      const has = Object.keys(rows).some((k) => rows[k].ptVol > 0);
+      if (has) found = { date: d.date || vnDate(i), rows: rows, today: i === 0 };
+      else if (i === 0 && Object.keys(rows).length) todayEmpty = true;
+    }
+    if (token !== state.loadToken) return true;
+    if (!found) {
+      if (!P.data) {
+        P.note = lastErr ? 'Không tải được số liệu thỏa thuận. ' + messageOf(lastErr) : 'Chưa có số liệu giao dịch thỏa thuận trong 7 ngày gần nhất.';
+        renderPutThrough();
+      }
+      return lastErr && !P.data ? false : true;
+    }
+    P.data = found; P.at = Date.now();
+    P.note = todayEmpty || !found.today ? 'Phiên hôm nay chưa có số liệu thỏa thuận, đang hiện phiên gần nhất.' : '';
+    renderPutThrough();
+    return true;
+  }
+
+  function renderPutThrough(loading) {
+    const box = $('pb-pt');
+    if (!box.dataset.ready) {
+      box.dataset.ready = '1';
+      box.addEventListener('click', onPtClick);
+      box.addEventListener('keydown', function (e) {
+        if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('tr[data-sym], th[data-k]')) { e.preventDefault(); onPtClick(e); }
+      });
+    }
+    const P = state.pt, PT = VST.putThrough;
+    const EX = [['all', 'Tất cả'], ['hose', 'HOSE'], ['hnx', 'HNX'], ['upcom', 'UPCoM']];
+    const tabs = '<div class="seg pbt-ex" role="group" aria-label="Sàn">' + EX.map((e) =>
+      '<button type="button" data-ex="' + e[0] + '" class="' + (P.ex === e[0] ? 'active' : '') + '" aria-pressed="' + (P.ex === e[0]) + '">' + e[1] + '</button>').join('') + '</div>';
+    if (!P.data) {
+      box.innerHTML = '<div class="pbt-bar">' + tabs + '</div>' + (loading
+        ? '<div class="pbt-sum">' + '<div class="pbt-tile skeleton"></div>'.repeat(4) + '</div><div class="pbt-empty"><span class="loading">Đang tải giao dịch thỏa thuận…</span></div>'
+        : '<div class="pbt-empty">' + esc(P.note || 'Chưa có số liệu giao dịch thỏa thuận.') + '</div>');
+      return;
+    }
+    const list = PT.sort(PT.rows(P.data.rows, P.ex), P.sort, P.dir);
+    const sum = PT.summary(list, P.data.rows, P.ex);
+    const dd = P.data.date.split('-');
+    const tile = (label, value, sub, cls) => '<div class="pbt-tile"><span class="pbt-k">' + label + '</span><b class="pbt-v' + (cls ? ' ' + cls : '') + '">' + value + '</b>' +
+      (sub ? '<span class="pbt-s">' + sub + '</span>' : '') + '</div>';
+    const head = [['symbol', 'Mã'], ['exchange', 'Sàn'], ['ref', 'TC', true], ['ptPrice', 'Giá TT TB'], ['ptPct', '+/- so TC'],
+      ['ptVol', 'KL thỏa thuận'], ['ptValue', 'GT thỏa thuận (tỷ)'], ['value', 'GT khớp lệnh (tỷ)'], ['share', 'TT / tổng GT']];
+    const th = head.map((h) => {
+      const on = P.sort === h[0];
+      const attr = h[2] ? '' : ' data-k="' + h[0] + '" tabindex="0" aria-sort="' + (on ? (P.dir === 1 ? 'ascending' : 'descending') : 'none') + '"';
+      return '<th class="pbt-c-' + h[0] + (on ? ' sorted' : '') + '"' + attr + '>' + h[1] + (on ? (P.dir === 1 ? ' ▲' : ' ▼') : '') + '</th>';
+    }).join('');
+    const EXN = { hose: 'HOSE', hnx: 'HNX', upcom: 'UPCoM' };
+    const body = list.length ? list.map(function (r) {
+      const t = PT.tone(r.ptPct);
+      const sign = r.ptPct > 0 ? '+' : '';
+      return '<tr data-sym="' + esc(r.symbol) + '" tabindex="0" title="Mở biểu đồ ' + esc(r.symbol) + '">' +
+        '<td class="pbt-c-symbol ' + t + '">' + esc(r.symbol) + '</td>' +
+        '<td class="pbt-c-exchange dim">' + (EXN[r.exchange] || '') + '</td>' +
+        '<td class="ref">' + (r.ref ? fmtPx(r.ref) : '—') + '</td>' +
+        '<td class="' + t + '">' + fmtPx(r.ptPrice) + '</td>' +
+        '<td class="' + t + '">' + (r.ptPct == null ? '—' : sign + fmt2(r.ptPct) + '%') + '</td>' +
+        '<td>' + Math.round(r.ptVol).toLocaleString('vi-VN') + '</td>' +
+        '<td class="pbt-strong">' + fmtBn(r.ptValue) + '</td>' +
+        '<td>' + fmtBn(r.value) + '</td>' +
+        '<td class="pbt-c-share"><span class="pbt-meter"><i style="width:' + Math.max(2, Math.min(100, r.share)).toFixed(1) + '%"></i></span>' + fmt2(r.share) + '%</td>' +
+        '</tr>';
+    }).join('') : '<tr><td class="pb-empty" colspan="9">Không có giao dịch thỏa thuận trên sàn này.</td></tr>';
+    box.innerHTML = '<div class="pbt-bar">' + tabs +
+        '<span class="pbt-date">Phiên ' + dd[2] + '/' + dd[1] + '/' + dd[0] + '</span>' +
+        (P.note ? '<span class="pbt-note">' + esc(P.note) + '</span>' : '') + '</div>' +
+      '<div class="pbt-sum">' +
+        tile('GT thỏa thuận', fmtBn(sum.ptValue) + ' tỷ', fmt2(sum.share) + '% tổng GTGD') +
+        tile('KL thỏa thuận', fmtVol(sum.ptVol), 'cổ phiếu') +
+        tile('Số mã', String(sum.count), 'GT khớp lệnh ' + fmtBn(sum.value) + ' tỷ') +
+        '<div class="pbt-tile"><span class="pbt-k">Giá TT so với TC</span><b class="pbt-v pbt-tone">' +
+          '<span class="up">▲ ' + sum.up + '</span><span class="ref">■ ' + sum.ref + '</span><span class="down">▼ ' + sum.down + '</span></b>' +
+          '<span class="pbt-s">giá bình quân = GT / KL</span></div>' +
+      '</div>' +
+      '<div class="pbt-wrap"><table class="pb-table pbt-table"><thead><tr>' + th + '</tr></thead><tbody>' + body + '</tbody></table></div>';
+  }
+
+  function onPtClick(e) {
+    const P = state.pt;
+    const ex = e.target.closest('button[data-ex]');
+    if (ex) { P.ex = ex.dataset.ex; renderPutThrough(); return; }
+    const h = e.target.closest('th[data-k]');
+    if (h) {
+      const k = h.dataset.k;
+      if (P.sort === k) P.dir = -P.dir; else { P.sort = k; P.dir = k === 'symbol' || k === 'exchange' ? 1 : -1; }
+      renderPutThrough();
+      const again = $('pb-pt').querySelector('th[data-k="' + k + '"]');
+      if (again && e.type === 'keydown') again.focus();
+      return;
+    }
+    const tr = e.target.closest('tr[data-sym]');
+    if (tr) VST.nav.open('dashboard.html?symbol=' + encodeURIComponent(tr.dataset.sym));
+  }
+
+  function fmtPx(v) { return v.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function fmtBn(v) { return (v / 1e9).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 
   // Ngày 'YYYY-MM-DD' theo giờ VN, lùi back ngày.
   function vnDate(back) {
