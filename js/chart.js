@@ -66,44 +66,99 @@ window.VST = window.VST || {};
   // ---------- Công cụ vẽ ----------
   // name: tên overlay (có sẵn của KLineChart hoặc vst* trong chart-drawings.js); hint: cách vẽ; key: phím tắt Alt+phím; text: có nội dung chữ.
   const T = (name, label, hint, ic, o) => Object.assign({ name: name, label: label, hint: hint, icon: ic }, o || {});
+  // sec: tên mục con hiện trong menu, ngay trước công cụ đó. def / ask: chữ mặc định và câu hỏi khi nhập chữ lần đầu.
   const GROUPS = [
     { id: 'line', label: 'Đường', tools: [
       T('segment', 'Đường xu hướng', 'chạm 2 điểm', 'M4 16L16 4', { key: 't' }),
       T('rayLine', 'Tia', 'chạm điểm gốc rồi điểm hướng', 'M4 16L17 3M13 3h4v4'),
       T('vstInfoLine', 'Đường thông tin', 'chạm 2 điểm, hiện chênh lệch giá, % và số nến', 'M3 16L12 7M11 3h7v5h-7z'),
       T('straightLine', 'Đường thẳng mở rộng', 'chạm 2 điểm', 'M2 18L18 2'),
-      T('horizontalStraightLine', 'Đường ngang', 'chạm 1 điểm (hỗ trợ / kháng cự)', 'M2 10h16', { key: 'h' }),
+      T('vstTrendAngle', 'Góc xu hướng', 'chạm 2 điểm, hiện góc so với phương ngang', 'M3 16h14M3 16L15 5M9 16a6 6 0 0 0-1.7-4.2'),
+      T('horizontalStraightLine', 'Đường ngang', 'chạm 1 điểm (hỗ trợ / kháng cự)', 'M2 10h16', { key: 'h', sec: 'Ngang và dọc' }),
       T('horizontalRayLine', 'Tia ngang', 'chạm 1 điểm', 'M5 10h13M5 7v6', { key: 'j' }),
+      T('horizontalSegment', 'Đoạn ngang', 'chạm 2 điểm', 'M4 10h12M4 7v6M16 7v6'),
       T('verticalStraightLine', 'Đường dọc', 'chạm 1 điểm', 'M10 2v16', { key: 'v' }),
+      T('verticalRayLine', 'Tia dọc', 'chạm điểm gốc rồi điểm hướng', 'M10 18V3M7 15h6'),
+      T('verticalSegment', 'Đoạn dọc', 'chạm 2 điểm', 'M10 4v12M7 4h6M7 16h6'),
       T('vstCrossLine', 'Đường chữ thập', 'chạm 1 điểm', 'M10 2v16M2 10h16', { key: 'c' }),
       T('priceLine', 'Mốc giá', 'chạm 1 điểm', 'M2 13h9M11 10h7v6h-7z'),
     ] },
-    { id: 'channel', label: 'Kênh', tools: [
+    { id: 'channel', label: 'Kênh và chĩa ba', tools: [
       T('parallelStraightLine', 'Kênh song song', 'chạm 3 điểm', 'M2 13L13 2M7 18L18 7'),
       T('priceChannelLine', 'Kênh giá', 'chạm 3 điểm', 'M2 14L14 2M6 18L18 6M4 16L16 4'),
       T('vstRegression', 'Kênh hồi quy tuyến tính', 'chạm điểm đầu rồi điểm cuối', 'M2 12L18 5M2 17L18 10M2 7L18 0'),
-      T('vstPitchfork', 'Chĩa ba Andrews', 'chạm 3 điểm', 'M2 10L9 10M9 10L18 4M9 10L18 10M9 10L18 16M9 4L9 16'),
+      T('vstFlatChannel', 'Kênh đáy / đỉnh phẳng', 'chạm 2 điểm đường xu hướng, rồi mức ngang', 'M2 12L18 4M2 16h16'),
+      T('vstDisjointChannel', 'Kênh rời', 'chạm 2 điểm đường thứ nhất, rồi điểm đầu đường thứ hai', 'M2 9L18 3M2 13L18 18'),
+      T('vstPitchfork', 'Chĩa ba Andrews', 'chạm 3 điểm', 'M2 10L9 10M9 10L18 4M9 10L18 10M9 10L18 16M9 4L9 16', { sec: 'Chĩa ba' }),
+      T('vstSchiff', 'Chĩa ba Schiff', 'chạm 3 điểm (gốc dời lên nửa khoảng giá)', 'M2 16L5 10M5 10L18 4M5 10L18 10M5 10L18 16'),
+      T('vstModSchiff', 'Chĩa ba Schiff cải tiến', 'chạm 3 điểm (gốc ở trung điểm điểm 1 – 2)', 'M2 16L7 10M7 10L18 4M7 10L18 10M7 10L18 16'),
     ] },
-    { id: 'fib', label: 'Fibonacci', tools: [
+    { id: 'fib', label: 'Fibonacci và Gann', tools: [
       T('vstFib', 'Fibonacci thoái lui', 'chạm đỉnh rồi đáy (hoặc ngược lại)', 'M2 4h16M2 8h16M2 12h16M2 16h16M4 16L16 4', { key: 'f' }),
       T('vstFibExt', 'Fibonacci mở rộng theo xu hướng', 'chạm 3 điểm: đầu sóng, cuối sóng, điểm hồi', 'M2 16L8 6L12 11M12 4h6M12 8h6M12 14h6'),
+      T('vstFibChannel', 'Kênh Fibonacci', 'chạm 2 điểm đường gốc, rồi điểm định độ rộng', 'M2 10L12 2M2 14L16 4M2 18L18 6'),
+      T('vstFibFan', 'Quạt Fibonacci', 'chạm 2 điểm', 'M3 17L17 3M3 17L17 8M3 17L17 12M3 17L17 16'),
       T('vstFibTime', 'Vùng thời gian Fibonacci', 'chạm 2 điểm (một đơn vị thời gian)', 'M3 3v14M5 3v14M8 3v14M13 3v14'),
+      T('vstFibTrendTime', 'Thời gian Fibonacci theo xu hướng', 'chạm 3 điểm: đầu, cuối nhịp, điểm bắt đầu đếm', 'M2 14L6 6L9 10M9 3v14M12 3v14M17 3v14'),
+      T('vstFibCircle', 'Vòng tròn Fibonacci', 'chạm tâm rồi mép', 'M10 7a3 3 0 1 0 0 6a3 3 0 1 0 0-6zM10 3a7 7 0 1 0 0 14a7 7 0 1 0 0-14z'),
+      T('vstFibSpiral', 'Xoắn ốc Fibonacci', 'chạm tâm rồi một điểm trên xoắn ốc', 'M10 10a1.5 1.5 0 0 1 3 0a3 3 0 0 1-6 0a5 5 0 0 1 10 0a7 7 0 0 1-14 0'),
+      T('vstFibArc', 'Cung Fibonacci', 'chạm điểm đầu rồi điểm cuối nhịp', 'M17 17a8 8 0 0 0-8-8M17 17a5 5 0 0 0-5-5M3 3l14 14'),
+      T('vstFibWedge', 'Nêm Fibonacci', 'chạm tâm, rồi 2 điểm cạnh nêm', 'M3 17L17 5M3 17L17 14M11 10a6 6 0 0 1 1 5M15 8a9 9 0 0 1 1 7'),
+      T('vstGannBox', 'Hộp Gann', 'chạm 2 góc đối nhau', 'M3 3h14v14H3zM3 3l14 14M17 3L3 17M10 3v14M3 10h14', { sec: 'Gann' }),
+      T('vstGannSquare', 'Hình vuông Gann', 'chạm 2 góc đối nhau', 'M3 3h14v14H3zM3 17L17 3M3 17L17 10M3 17L10 3'),
+      T('vstGannFan', 'Quạt Gann', 'chạm gốc rồi điểm xác định góc 1×1', 'M3 17L17 3M3 17L17 10M3 17L10 3M3 17L17 14M3 17L6 3'),
+    ] },
+    { id: 'pattern', label: 'Mẫu hình', tools: [
+      T('vstXabcd', 'Mẫu hình XABCD', 'chạm 5 điểm X, A, B, C, D', 'M2 14L6 5L9 11L13 4L18 15'),
+      T('vstCypher', 'Mẫu hình Cypher', 'chạm 5 điểm X, A, B, C, D', 'M2 15L6 6L9 11L14 3L18 13'),
+      T('vstAbcd', 'Mẫu hình ABCD', 'chạm 4 điểm A, B, C, D', 'M2 16L7 6L11 11L18 3'),
+      T('vstHeadShoulders', 'Vai – đầu – vai', 'chạm 7 điểm: đáy, vai trái, cổ, đầu, cổ, vai phải, đáy', 'M1 16L4 9L7 12L10 4L13 12L16 9L19 16M3 12h15'),
+      T('vstTrianglePattern', 'Mẫu hình tam giác', 'chạm 4 điểm A, B, C, D', 'M2 4L6 16L10 7L14 13L18 10'),
+      T('vstThreeDrives', 'Ba nhịp đẩy', 'chạm 7 điểm', 'M1 17L4 12L7 14L10 8L13 10L16 3L19 6'),
+      T('vstElliottImpulse', 'Sóng đẩy Elliott (1-2-3-4-5)', 'chạm 6 điểm: gốc rồi đỉnh / đáy sóng 1 → 5', 'M1 17L4 11L6 14L11 4L13 9L18 2', { sec: 'Sóng Elliott' }),
+      T('vstElliottCorrection', 'Sóng điều chỉnh Elliott (A-B-C)', 'chạm 4 điểm: gốc, A, B, C', 'M2 3L8 13L12 8L18 17'),
+      T('vstElliottTriangle', 'Tam giác Elliott (A-B-C-D-E)', 'chạm 6 điểm', 'M1 4L5 16L9 7L13 13L16 9L19 11'),
+      T('vstElliottDouble', 'Sóng kép Elliott (W-X-Y)', 'chạm 4 điểm', 'M2 4L8 12L12 8L18 16'),
+      T('vstElliottTriple', 'Sóng ba Elliott (W-X-Y-X-Z)', 'chạm 6 điểm', 'M1 3L5 10L8 7L12 13L15 10L19 17'),
+      T('vstCycleLines', 'Đường chu kỳ', 'chạm 2 điểm (độ dài một chu kỳ)', 'M3 3v14M8 3v14M13 3v14M18 3v14', { sec: 'Chu kỳ' }),
+      T('vstTimeCycles', 'Chu kỳ thời gian', 'chạm 2 điểm (độ rộng một chu kỳ)', 'M1 15a4 4 0 0 1 8 0a4 4 0 0 1 8 0M1 15h18'),
+      T('vstSine', 'Sóng sin', 'chạm đỉnh rồi đáy kế tiếp', 'M1 10c2-6 4-6 6 0s4 6 6 0s4-6 6 0'),
     ] },
     { id: 'shape', label: 'Hình vẽ', tools: [
       T('vstRect', 'Hình chữ nhật', 'chạm 2 góc đối nhau', 'M3 5h14v10H3z'),
+      T('vstRotRect', 'Hình chữ nhật xoay', 'chạm 2 điểm một cạnh, rồi điểm định bề rộng', 'M3 11L11 3L17 9L9 17z'),
       T('vstCircle', 'Hình tròn', 'chạm tâm rồi mép', 'M10 3a7 7 0 1 0 0 14a7 7 0 1 0 0-14z'),
+      T('vstEllipse', 'Hình elip', 'chạm 2 góc khung bao', 'M10 5c4.4 0 8 2.2 8 5s-3.6 5-8 5s-8-2.2-8-5s3.6-5 8-5z'),
       T('vstTriangle', 'Tam giác', 'chạm 3 đỉnh', 'M10 3L18 17H2z'),
+      T('vstArc', 'Cung', 'chạm 2 đầu, rồi đỉnh cung', 'M2 15c3-10 13-10 16 0'),
+      T('vstCurve', 'Đường cong', 'chạm 2 đầu, rồi điểm uốn', 'M2 16C6 2 12 2 18 10'),
+      T('vstDoubleCurve', 'Đường cong kép', 'chạm 2 đầu, rồi 2 điểm uốn', 'M2 10c3-8 6-8 8 0s5 8 8 0'),
       T('vstArrow', 'Mũi tên', 'chạm điểm đầu rồi điểm cuối', 'M3 17L16 4M10 4h6v6'),
+      T('vstArrowUp', 'Dấu mũi tên lên', 'chạm 1 điểm', 'M10 3l6 6h-4v8H8V9H4z'),
+      T('vstArrowDown', 'Dấu mũi tên xuống', 'chạm 1 điểm', 'M10 17l6-6h-4V3H8v8H4z'),
+      T('vstFlag', 'Cờ đánh dấu', 'chạm 1 điểm', 'M5 18V3M5 3l10 3l-10 4'),
       T('brush', 'Bút vẽ tự do', 'nhấn giữ và kéo để vẽ', 'M3 16c3-1 3-6 6-6s2 5 5 4 3-8 3-8'),
+      T('vstHighlighter', 'Bút đánh dấu', 'nhấn giữ và kéo để tô', 'M4 16l3-1 8-8-2-2-8 8zM3 18h8'),
     ] },
     { id: 'text', label: 'Chữ và ghi chú', tools: [
       T('vstText', 'Chữ', 'chạm vị trí rồi nhập nội dung', 'M4 4h12M10 4v13', { text: 'obj' }),
       T('simpleAnnotation', 'Chú thích', 'chạm vị trí rồi nhập nội dung', 'M3 3h14v9H9l-4 4v-4H3z', { text: 'plain' }),
+      T('vstCallout', 'Chú thích có mũi chỉ', 'chạm chỗ cần chỉ, rồi vị trí hộp chữ', 'M2 18l5-5M7 7h11v6H7z', { text: 'obj' }),
+      T('vstNote', 'Ghi chú', 'chạm vị trí rồi nhập nội dung', 'M6 3a3 3 0 1 0 0 6a3 3 0 1 0 0-6zM6 9v9M11 5h7M11 9h5', { text: 'obj' }),
+      T('vstSignpost', 'Biển mốc', 'chạm vị trí rồi nhập nội dung', 'M10 18V8M4 3h12v5H4z', { text: 'obj' }),
+      T('vstPriceLabel', 'Nhãn giá', 'chạm 1 điểm, hiện giá tại đó', 'M2 10l4-4h12v8H6z'),
+      T('vstPriceNote', 'Ghi chú giá', 'chạm mức giá, rồi vị trí hộp chữ', 'M2 15h5l4-4M11 5h7v6h-7z', { text: 'obj', optional: true }),
+      T('vstEmoji', 'Biểu tượng cảm xúc', 'chạm vị trí rồi chọn biểu tượng', 'M10 3a7 7 0 1 0 0 14a7 7 0 1 0 0-14zM7 12c1.5 2 4.5 2 6 0M7.5 8h.01M12.5 8h.01',
+        { text: 'obj', def: '⭐', ask: 'Nhập biểu tượng (ví dụ 🚀 ⭐ 🔥 ✅ ❌ 📈 📉 💰)' }),
     ] },
     { id: 'measure', label: 'Đo và dự báo', tools: [
-      T('vstMeasure', 'Thước đo', 'chạm 2 điểm: hiện chênh lệch giá, %, số nến, số ngày', 'M3 17h14M3 17V3M7 17v-3M11 17v-3M15 17v-3M3 7h3M3 11h3'),
+      T('vstMeasure', 'Thước đo (giá và thời gian)', 'chạm 2 điểm: hiện chênh lệch giá, %, số nến, số ngày', 'M3 17h14M3 17V3M7 17v-3M11 17v-3M15 17v-3M3 7h3M3 11h3'),
+      T('vstPriceRange', 'Khoảng giá', 'chạm 2 mức giá: hiện chênh lệch, %, số bước giá', 'M5 3h10M5 17h10M10 3v14M7 6l3-3l3 3'),
+      T('vstDateRange', 'Khoảng thời gian', 'chạm 2 thời điểm: hiện số nến, số ngày, tổng KL', 'M3 5v10M17 5v10M3 10h14M14 7l3 3l-3 3'),
       T('vstLong', 'Vị thế mua', 'chạm giá vào, mục tiêu, rồi cắt lỗ', 'M3 3h14v7H3zM3 10h14v6H3z'),
       T('vstShort', 'Vị thế bán', 'chạm giá vào, mục tiêu, rồi cắt lỗ', 'M3 4h14v6H3zM3 10h14v7H3z'),
+      T('vstFrvp', 'Hồ sơ khối lượng vùng chọn', 'chạm nến đầu rồi nến cuối của vùng', 'M3 3v14M3 5h6M3 8h10M3 11h13M3 14h7M17 3v14', { sec: 'Khối lượng' }),
+      T('vstAnchoredVwap', 'VWAP neo', 'chạm nến bắt đầu tính', 'M3 14c4 0 5-8 9-8s3 4 6 4M3 17h2'),
     ] },
   ];
   const TOOLS = {};
@@ -112,7 +167,7 @@ window.VST = window.VST || {};
   const AUTO_TOOLS = { vstAutoLine: { text: 'obj' }, vstAutoZone: { text: 'obj' }, vstAutoMark: { text: 'obj' }, vstAutoPath: { text: 'title' } };
   const toolOf = (name) => TOOLS[name] || AUTO_TOOLS[name] || null;
   // Tên hình đã lưu từ phiên bản cũ vẫn khôi phục được.
-  const LEGACY = { fibonacciLine: 'Fibonacci', horizontalSegment: 'Đoạn ngang', verticalSegment: 'Đoạn dọc', verticalRayLine: 'Tia dọc', simpleTag: 'Nhãn' };
+  const LEGACY = { fibonacciLine: 'Fibonacci', simpleTag: 'Nhãn' };
   const ICON = {
     chevron: 'M8 6l4 4-4 4',
     magnet: 'M5 3v7a5 5 0 0 0 10 0V3M5 7h3M12 7h3M8 3v7a2 2 0 0 0 4 0V3',
@@ -292,6 +347,10 @@ window.VST = window.VST || {};
     const ind = p.indicator, ctx = p.ctx, W = p.bounding.width;
     const Y = (v) => p.yAxis.convertToPixel(v);
     if (s.custom === 'vp') { drawVolumeProfile(p, paramsOf(s, ind.calcParams), plotColor); return true; }
+    if (s.custom === 'tpo') { drawTpo(p, paramsOf(s, ind.calcParams)); return true; }
+    if (s.custom === 'svp') { drawSessionProfile(p, paramsOf(s, ind.calcParams)); return true; }
+    if (s.custom === 'ribbon') { drawRibbon(p, paramsOf(s, ind.calcParams)); return true; }
+    if (s.custom === 'bubble') drawBubbles(p);
     if (s.band) {
       const y1 = Y(s.band[1]), y0 = Y(s.band[0]);
       ctx.fillStyle = C.rsiBand || alpha(plotColor(ind, s.plots[0]), '14');
@@ -364,6 +423,244 @@ window.VST = window.VST || {};
       ctx.fillStyle = alpha(C.down, k === poc ? 'aa' : '66');
       ctx.fillRect(W - wd, Math.min(y0, y1), wd, h);
     }
+  }
+
+
+  // ---------- Siêu chỉ báo: vẽ trên canvas (phần tính ở js/chart-studies.js) ----------
+
+  const FONT = '"Be Vietnam Pro", system-ui, sans-serif';
+  const FIB_COLORS = ['#787b86', '#f23645', '#ff9800', '#4caf50', '#089981', '#00bcd4', '#787b86'];
+  const RIBBON_FIB = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
+
+  // Trộn 2 màu hex (t = 0 → a, 1 → b).
+  function mixHex(a, b, t) {
+    if (!HEX.test(a) || !HEX.test(b)) return a;
+    const p = (h, k) => parseInt(h.slice(1 + 2 * k, 3 + 2 * k), 16);
+    let out = '#';
+    for (let k = 0; k < 3; k++) out += Math.round(p(a, k) + (p(b, k) - p(a, k)) * t).toString(16).padStart(2, '0');
+    return out;
+  }
+
+  // Màu chữ TPO theo thứ tự khung con: xanh ngọc → xanh dương → tím → hồng (như bảng màu TradingView).
+  function tpoColor(k, n) {
+    const t = n > 1 ? k / (n - 1) : 0;
+    return 'hsl(' + Math.round(175 + 150 * t) + ', 75%, 58%)';
+  }
+
+  // Cột dữ liệu của danh sách nến, giữ lại cho tới khi nến đổi (mỗi lần vẽ không phải dựng lại).
+  const COLS = { list: null, n: 0, last: null, c: null };
+  function colsOf(list) {
+    const last = list.length ? list[list.length - 1] : null;
+    const sig = last ? last.timestamp + ':' + last.close + ':' + last.high + ':' + last.low + ':' + last.volume : '';
+    if (COLS.list !== list || COLS.n !== list.length || COLS.last !== sig) {
+      COLS.list = list; COLS.n = list.length; COLS.last = sig; COLS.c = S.columns(list);
+    }
+    return COLS.c;
+  }
+
+  // Kết quả tính theo vùng đang nhìn, nhớ theo chỉ báo; tính lại khi nến, vùng nhìn hoặc tham số đổi.
+  function memoOn(ind, key, fn) {
+    const m = ind.__vstMemo || (ind.__vstMemo = {});
+    if (m.key !== key) { m.key = key; m.val = fn(); }
+    return m.val;
+  }
+
+  function visibleIdx(p) {
+    const list = p.chart.getDataList();
+    const vr = p.chart.getVisibleRange();
+    return { list: list, from: Math.max(0, vr.realFrom), to: Math.min(list.length, vr.realTo) - 1 };
+  }
+
+  function levelLine(ctx, x0, x1, y, color, width, dash) {
+    ctx.save();
+    ctx.strokeStyle = color; ctx.lineWidth = width || 1;
+    ctx.setLineDash(dash ? [4, 3] : []);
+    ctx.beginPath(); ctx.moveTo(x0, Math.round(y) + 0.5); ctx.lineTo(x1, Math.round(y) + 0.5); ctx.stroke();
+    ctx.restore();
+  }
+
+  function smallLabel(ctx, x, y, text, color, align) {
+    ctx.save();
+    ctx.font = '600 10px ' + FONT;
+    ctx.textAlign = align || 'left'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = color;
+    ctx.fillText(text, x, y);
+    ctx.restore();
+  }
+
+  // TPO: mỗi phiên một khối chữ A, B, C… xếp từ mép trái phiên; trong vùng giá trị đậm, ngoài nhạt; POC, VAH, VAL kẻ ngang.
+  function drawTpo(p, params) {
+    const v = visibleIdx(p);
+    if (v.to - v.from < 1) return;
+    const c = colsOf(v.list);
+    const sessions = memoOn(p.indicator, 'tpo|' + COLS.last + '|' + v.from + '|' + v.to + '|' + JSON.stringify(params),
+      () => S.tpoSessions(c, params, v.from, v.to));
+    const ind = p.indicator, s = S.get('tpo');
+    const ctx = p.ctx, X = (i) => p.xAxis.convertToPixel(i), Y = (x) => p.yAxis.convertToPixel(x);
+    const bar = p.chart.getBarSpace().bar;
+    const colVa = plotColor(ind, s.plots[0]), colPoc = plotColor(ind, s.plots[1]), colVal = plotColor(ind, s.plots[2]);
+    sessions.forEach(function (ss) {
+      const pr = ss.prof;
+      const x0 = X(ss.from) - bar / 2, x1 = X(ss.to) + bar / 2, sw = x1 - x0;
+      if (sw < 4) return;
+      const cw = Math.max(1.5, Math.min(16, sw / Math.max(1, pr.brackets)));
+      const rowH = Math.abs(Y(pr.lo) - Y(pr.lo + pr.step));
+      const size = Math.floor(Math.min(cw, rowH) * 0.92);
+      const letters = params.letters !== 'off' && size >= 7;
+      if (letters) { ctx.font = '600 ' + size + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; }
+      for (let r = 0; r < pr.rows; r++) {
+        const row = pr.cells[r];
+        if (!row.length) continue;
+        const yTop = Math.min(Y(pr.lo + (r + 1) * pr.step), Y(pr.lo + r * pr.step));
+        const inVa = r >= pr.vaLo && r <= pr.vaHi;
+        if (r === pr.poc) { ctx.fillStyle = alpha(colPoc, '33'); ctx.fillRect(x0, yTop, Math.min(sw, row.length * cw), rowH); }
+        ctx.globalAlpha = inVa ? 0.95 : 0.4;
+        for (let k = 0; k < row.length; k++) {
+          const x = x0 + k * cw;
+          if (x > x1) break;
+          ctx.fillStyle = tpoColor(row[k], pr.brackets);
+          if (letters) ctx.fillText(S.tpoLetter(row[k]), x + cw / 2, yTop + rowH / 2);
+          else ctx.fillRect(x, yTop + (rowH > 3 ? 0.5 : 0), Math.max(1, cw - (cw > 3 ? 1 : 0)), Math.max(1, rowH - (rowH > 3 ? 1 : 0)));
+        }
+        ctx.globalAlpha = 1;
+      }
+      levelLine(ctx, x0, x1, Y(pr.pocPrice), colPoc, 1.5);
+      levelLine(ctx, x0, x1, Y(pr.vah), colVa, 1, true);
+      levelLine(ctx, x0, x1, Y(pr.val), colVal, 1, true);
+      if (sw > 70) {
+        smallLabel(ctx, x1 - 2, Y(pr.vah) - 7, 'VAH', colVa, 'right');
+        smallLabel(ctx, x1 - 2, Y(pr.pocPrice) - 7, 'POC', colPoc, 'right');
+        smallLabel(ctx, x1 - 2, Y(pr.val) + 7, 'VAL', colVal, 'right');
+      }
+    });
+  }
+
+  // Hồ sơ khối lượng theo phiên: cột ngang mua / bán từ mép trái mỗi phiên, vùng giá trị đậm, POC + VAH / VAL.
+  function drawSessionProfile(p, params) {
+    const v = visibleIdx(p);
+    if (v.to - v.from < 1) return;
+    const c = colsOf(v.list);
+    const sessions = memoOn(p.indicator, 'svp|' + COLS.last + '|' + v.from + '|' + v.to + '|' + JSON.stringify(params),
+      () => S.profileSessions(c, params, v.from, v.to));
+    const ind = p.indicator, s = S.get('svp');
+    const ctx = p.ctx, X = (i) => p.xAxis.convertToPixel(i), Y = (x) => p.yAxis.convertToPixel(x);
+    const bar = p.chart.getBarSpace().bar;
+    const colVa = plotColor(ind, s.plots[0]), colPoc = plotColor(ind, s.plots[1]), colVal = plotColor(ind, s.plots[2]);
+    sessions.forEach(function (ss) {
+      const pr = ss.prof;
+      const x0 = X(ss.from) - bar / 2, x1 = X(ss.to) + bar / 2, sw = x1 - x0;
+      if (sw < 4) return;
+      const maxW = sw * params.width / 100;
+      const max = Math.max.apply(null, pr.tot);
+      if (!(max > 0)) return;
+      for (let r = 0; r < pr.rows; r++) {
+        const y0 = Y(pr.lo + r * pr.step), y1 = Y(pr.lo + (r + 1) * pr.step);
+        const h = Math.max(1, Math.abs(y0 - y1) - 1), top = Math.min(y0, y1);
+        const a = r >= pr.vaLo && r <= pr.vaHi ? 'aa' : '44';
+        const wu = (pr.up[r] / max) * maxW, wd = (pr.down[r] / max) * maxW;
+        ctx.fillStyle = alpha(C.up, a); ctx.fillRect(x0, top, wu, h);
+        ctx.fillStyle = alpha(C.down, a); ctx.fillRect(x0 + wu, top, wd, h);
+      }
+      levelLine(ctx, x0, x1, Y(pr.pocPrice), colPoc, 1.5);
+      levelLine(ctx, x0, x1, Y(pr.vah), colVa, 1, true);
+      levelLine(ctx, x0, x1, Y(pr.val), colVal, 1, true);
+      if (sw > 70) {
+        smallLabel(ctx, x1 - 2, Y(pr.vah) - 7, 'VAH', colVa, 'right');
+        smallLabel(ctx, x1 - 2, Y(pr.pocPrice) - 7, 'POC', colPoc, 'right');
+        smallLabel(ctx, x1 - 2, Y(pr.val) + 7, 'VAL', colVal, 'right');
+      }
+    });
+  }
+
+  // Dải băng MA: các đường trung bình chuyển màu từ "Nhanh" sang "Chậm", tô nhạt giữa 2 đường kề nhau;
+  // Fibonacci tự động từ 2 điểm xoay ZigZag cuối (đường nối nét đứt + các mức kéo tới mép phải).
+  function drawRibbon(p, params) {
+    const ind = p.indicator, s = S.get('ribbon');
+    const res = ind.result || [];
+    const v = visibleIdx(p);
+    const from = Math.max(0, v.from - 1), to = Math.min(res.length - 1, v.to + 1);
+    if (to - from < 1) return;
+    const L = S.ribbonLengths(params);
+    const keys = L.map((_, k) => (k === 0 ? 'f' : k === L.length - 1 ? 's' : 'e' + k));
+    const ca = plotColor(ind, s.plots[0]), cb = plotColor(ind, s.plots[1]);
+    const cols = keys.map((_, k) => mixHex(ca, cb, k / (keys.length - 1)));
+    const ctx = p.ctx, X = (i) => p.xAxis.convertToPixel(i), Y = (x) => p.yAxis.convertToPixel(x);
+    for (let k = 0; k < keys.length - 1; k++) {
+      const a = keys[k], b = keys[k + 1];
+      const idx = [];
+      for (let i = from; i <= to; i++) if (res[i] && res[i][a] != null && res[i][b] != null) idx.push(i);
+      if (idx.length < 2) continue;
+      ctx.beginPath();
+      idx.forEach((i, j) => { const x = X(i), y = Y(res[i][a]); if (j) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+      for (let j = idx.length - 1; j >= 0; j--) ctx.lineTo(X(idx[j]), Y(res[idx[j]][b]));
+      ctx.closePath();
+      ctx.fillStyle = alpha(cols[k], '22');
+      ctx.fill();
+    }
+    keys.forEach((key, k) => {
+      ctx.beginPath();
+      let started = false;
+      for (let i = from; i <= to; i++) {
+        const d = res[i];
+        if (!d || d[key] == null) { started = false; continue; }
+        const x = X(i), y = Y(d[key]);
+        if (started) ctx.lineTo(x, y); else { ctx.moveTo(x, y); started = true; }
+      }
+      ctx.strokeStyle = cols[k]; ctx.lineWidth = k === 0 || k === keys.length - 1 ? 1.5 : 1;
+      ctx.stroke();
+    });
+    if (params.fib !== 'on') return;
+    // Hai điểm xoay cuối (điểm sau là cực trị của nhịp đang chạy).
+    const piv = [];
+    for (let i = res.length - 1; i >= 0 && piv.length < 2; i--) if (res[i] && res[i].piv != null) piv.unshift({ i: i, v: res[i].piv });
+    if (piv.length < 2) return;
+    const A = piv[0], B = piv[1], W = p.bounding.width;
+    const xa = X(A.i), xb = X(B.i);
+    ctx.save();
+    ctx.setLineDash([5, 4]); ctx.strokeStyle = alpha(C.dim, 'cc'); ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(xa, Y(A.v)); ctx.lineTo(xb, Y(B.v)); ctx.stroke();
+    ctx.restore();
+    const d = p.chart.getSymbol && p.chart.getSymbol() && p.chart.getSymbol().pricePrecision != null ? p.chart.getSymbol().pricePrecision : 2;
+    const price = (lv) => B.v + (A.v - B.v) * lv; // 0 tại điểm cuối, 1 tại điểm đầu (thoái lui của nhịp cuối)
+    for (let k = 0; k < RIBBON_FIB.length - 1; k++) {
+      const y0 = Y(price(RIBBON_FIB[k])), y1 = Y(price(RIBBON_FIB[k + 1]));
+      ctx.fillStyle = alpha(FIB_COLORS[(k + 1) % FIB_COLORS.length], '12');
+      ctx.fillRect(xa, Math.min(y0, y1), W - xa, Math.abs(y1 - y0));
+    }
+    RIBBON_FIB.forEach((lv, k) => {
+      const y = Y(price(lv)), col = FIB_COLORS[k % FIB_COLORS.length];
+      levelLine(ctx, xa, W, y, col, 1);
+      smallLabel(ctx, xa + 3, y - 7, String(lv).replace('.', ',') + ' (' + fmtPrice(price(lv), d) + ')', col);
+    });
+  }
+
+  // Bong bóng: mỗi nhịp trên / dưới mức 50 là một hình elip tô chuyển sắc, đậm hơn khi khối lượng nhịp đó lớn.
+  function drawBubbles(p) {
+    const ind = p.indicator, res = ind.result || [];
+    const list = p.chart.getDataList();
+    const v = visibleIdx(p);
+    const cyc = memoOn(ind, 'bub|' + COLS.last + '|' + res.length + '|' + (res.length ? res[res.length - 1].v : ''), () =>
+      S.bubbles(res.map((d) => (d && d.v != null ? d.v : null)), list.map((b) => b.volume || 0), 50));
+    const ctx = p.ctx, X = (i) => p.xAxis.convertToPixel(i), Y = (x) => p.yAxis.convertToPixel(x);
+    const bar = p.chart.getBarSpace().bar, ym = Y(50);
+    cyc.forEach(function (b) {
+      if (b.to < v.from - 1 || b.from > v.to + 1) return;
+      const x0 = X(b.from) - bar / 2, x1 = X(b.to) + bar / 2;
+      const rx = (x1 - x0) / 2, ry = Math.abs(Y(b.peak) - ym);
+      if (rx < 1 || ry < 1) return;
+      const cx = x0 + rx;
+      const col = b.side > 0 ? '#00e5c0' : '#d500f9';
+      const g = ctx.createRadialGradient(cx, ym - b.side * ry * 0.35, Math.min(rx, ry) * 0.1, cx, ym, Math.max(rx, ry));
+      g.addColorStop(0, alpha(col, '99'));
+      g.addColorStop(0.7, alpha(col, '33'));
+      g.addColorStop(1, alpha(col, '08'));
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, 0.35 + 0.3 * b.weight);
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.ellipse(cx, ym, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = alpha(col, '55'); ctx.lineWidth = 1; ctx.stroke();
+      ctx.restore();
+    });
   }
 
   function registerAll() {
@@ -1167,8 +1464,8 @@ window.VST = window.VST || {};
       const count = {};
       this.studies.forEach((x) => { count[x.id] = (count[x.id] || 0) + 1; });
       ul.innerHTML = items.length ? items.map((s) =>
-        '<li><button type="button" class="cs-item" data-act="add" data-id="' + s.id + '">' +
-        '<span class="cs-name">' + esc(s.name) + '<small>' + esc(s.short) + (s.overlay ? ' · trên biểu đồ giá' : ' · khung riêng') +
+        '<li><button type="button" class="cs-item' + (s.cat === 'super' ? ' cs-super' : '') + '" data-act="add" data-id="' + s.id + '">' +
+        '<span class="cs-name">' + (s.cat === 'super' ? '<span><b class="cs-badge">Siêu</b>' + esc(s.name) + '</span>' : esc(s.name)) + '<small>' + esc(s.short) + (s.overlay ? ' · trên biểu đồ giá' : ' · khung riêng') +
         (count[s.id] ? ' · đang dùng ' + count[s.id] : '') + '</small></span><span class="cs-add">+ Thêm</span></button></li>').join('')
         : '<li class="cs-empty">Không tìm thấy chỉ báo phù hợp.</li>';
     }
@@ -1336,6 +1633,7 @@ window.VST = window.VST || {};
       const cur = this._groupTool(group).name;
       this._menu.dataset.group = group.id;
       this._menu.innerHTML = '<div class="tool-menu-title">' + esc(group.label) + '</div>' + group.tools.map((t) =>
+        (t.sec ? '<div class="tool-menu-sec" role="presentation">' + esc(t.sec) + '</div>' : '') +
         '<button type="button" role="menuitem" data-tool="' + t.name + '"' + (t.name === cur ? ' class="cur"' : '') + ' title="' + esc(t.label + ': ' + t.hint) + '">' +
         icon(t.icon) + '<span>' + esc(t.label) + '</span>' + (t.key ? '<kbd>Alt+' + t.key.toUpperCase() + '</kbd>' : '') + '</button>').join('');
       this._menu.hidden = false;
@@ -1466,10 +1764,12 @@ window.VST = window.VST || {};
       const t = o && toolOf(o.name);
       if (!t || !t.text) return false;
       const field = t.text === 'title' ? 'title' : 'text';
-      const cur = t.text === 'plain' ? (typeof o.extendData === 'string' ? o.extendData : '') : (o.extendData && o.extendData[field]) || '';
-      const v = window.prompt(isNew ? 'Nhập nội dung chữ' : 'Sửa nội dung chữ', cur);
+      const cur = t.text === 'plain' ? (typeof o.extendData === 'string' ? o.extendData : '') : (o.extendData && o.extendData[field]) || (isNew && t.def) || '';
+      const v = window.prompt(t.ask || (isNew ? 'Nhập nội dung chữ' : 'Sửa nội dung chữ'), cur);
       if (v == null || !v.trim()) {
-        if (isNew) { this.chart.removeOverlay({ id: id }); return false; }
+        // optional: hình vẫn có nghĩa khi không có chữ (ghi chú giá chỉ hiện giá).
+        if (isNew && !t.optional) { this.chart.removeOverlay({ id: id }); return false; }
+        if (isNew && t.optional && v != null) { this.chart.overrideOverlay({ id: id, extendData: null }); this._saveDrawings(); }
         return true;
       }
       const text = v.trim().slice(0, 300);

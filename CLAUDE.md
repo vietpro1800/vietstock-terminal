@@ -151,10 +151,14 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     lưu theo loại chỉ báo ở `localStorage` `vst.chart.paneh.v1`. **Thu gọn tên chỉ báo**: nút `.cs-legend-btn` ở mép trái mỗi ô, ngay dưới dòng tên chỉ báo cuối của khung giá (như TradingView; `patchLegendBottom` bọc `drawIndicatorTooltip` của tooltip khung giá để lấy đáy danh sách, `_placeLegendBtn`; thu gọn thì nút ở đầu danh sách)
     ẩn / hiện tên mọi chỉ báo (`indicator.tooltip.showRule` none/always), thu gọn thì hiện mũi tên + số chỉ báo; `opts.legendHidden` / `onLegendChange`, `setLegendHidden`; app.js nhớ theo ô (`cells[i].legendHidden`). Kiểm thử hàm thuần: `node tests/chart.test.js`.
     **Chỉ báo**: mỗi chỉ báo trong `VST.chartStudies` đăng ký thành indicator `VSTS_<id>` (tính bằng `S.compute`, vẽ thêm dải/mức/tô vùng/volume profile
-    bằng `draw`); chú thích có nút mắt / bánh răng / × (`vst_vis`, `vst_set`, `vst_del`). `setStudies(list)` / `getStudies()` / `addStudy` (tối đa 25) /
+    bằng `draw`; **Siêu chỉ báo** vẽ trên canvas trong `drawExtras`: `drawTpo` (chữ A, B, C… mỗi khung con, khối màu khi ô hẹp), `drawSessionProfile`, `drawRibbon`
+    (tô giữa các MA, Fibonacci từ 2 điểm xoay cuối `piv`), `drawBubbles` (elip trên khung RSI, sau đó vẫn vẽ đường); kết quả theo vùng nhìn nhớ ở `indicator.__vstMemo`;
+    hộp chọn có huy hiệu "Siêu" `.cs-badge`); chú thích có nút mắt / bánh răng / × (`vst_vis`, `vst_set`, `vst_del`). `setStudies(list)` / `getStudies()` / `addStudy` (tối đa 25) /
     `removeStudy` / `updateStudy`; chỉ báo khung riêng nằm ở pane `pane_<uid>`. `openStudyPicker()` = hộp `.cs-picker` (tìm không dấu, nhóm, "Đang dùng"),
     `openStudySettings(uid)` = hộp `.cs-settings` (tham số, màu, ẩn; áp ngay). `setIndicators(cũ)` vẫn nhận cấu hình bật/tắt cũ (qua `fromLegacy`).
-    **Công cụ vẽ** (`GROUPS`: đường, kênh, Fibonacci, hình, chữ, đo lường; overlay riêng ở `js/chart-drawings.js`): nút nhóm + menu `.tool-menu`,
+    **Công cụ vẽ** (77 công cụ, `GROUPS` 7 nhóm: Đường, Kênh và chĩa ba, Fibonacci và Gann, Mẫu hình (XABCD, Cypher, ABCD, vai đầu vai, tam giác, ba nhịp đẩy,
+    sóng Elliott, chu kỳ), Hình vẽ, Chữ và ghi chú, Đo và dự báo (khoảng giá / thời gian, hồ sơ KL vùng chọn `vstFrvp`, VWAP neo); overlay riêng ở `js/chart-drawings.js`;
+    tùy chọn công cụ `sec` = tiêu đề mục con `.tool-menu-sec` trong menu, `def`/`ask` = chữ mặc định / câu hỏi khi nhập lần đầu (biểu tượng cảm xúc), `optional` = để trống chữ vẫn giữ hình): nút nhóm + menu `.tool-menu`,
     nam châm, vẽ liên tục, khóa / ẩn tất cả, hoàn tác / làm lại (60 bước), xóa; chọn hình → thanh `.dw-bar` (màu, độ dày, nét đứt, sửa chữ, khóa,
     nhân bản, xóa). Phím: Esc, Delete, Ctrl+Z, Ctrl+Shift+Z / Ctrl+Y, Alt+T/H/J/V/C/F. Hình vẽ lưu `localStorage` `vst.drawings.v1` theo mã
     (đọc lại qua `cleanDrawing`: tên đã biết, ≤500 điểm, màu hex, chữ ≤300 ký tự), trạng thái thanh công cụ ở `vst.drawtools.v1`.
@@ -163,12 +167,19 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     Trang có thể đặt màu vùng biểu đồ riêng qua biến `--chart-*` trên `<html>` (chart.js đọc khi nạp).
     `app.js` lưu `prefs` gồm `studies`, `chartType`, `scale`; khung thời gian `VST.config.timeframes` = 1, 5, 15, 30 phút, 1 giờ, ngày, tuần, tháng
     (tháng gộp từ nến ngày bằng `toMonthly`, xuất ở `VST.aggregateBars`).
-  - `js/chart-studies.js` — `VST.chartStudies`, hàm thuần: 43 chỉ báo theo nhóm `CATS` (trung bình, dải, dao động, xu hướng, khối lượng…),
+  - `js/chart-studies.js` — `VST.chartStudies`, hàm thuần: 48 chỉ báo theo nhóm `CATS` (**Siêu chỉ báo** đứng đầu: TPO / Market Profile `tpo`, hồ sơ khối lượng theo phiên `svp`,
+    dải băng MA + Fibonacci tự động `ribbon`, dao động bong bóng RSI `bubble`, Squeeze Momentum `sqz`; phiên `period` auto = ngày với khung phút, tháng với khung ngày, năm với tuần / tháng;
+    hàm `volumeProfile`, `tpoSessions`, `profileSessions`, `bubbles`, `autoFib`, `ribbonLengths`, `columns`; không có Footprint vì thiếu dữ liệu từng lệnh khớp theo giá;
+    trung bình, dải, dao động, xu hướng, khối lượng…),
     mỗi chỉ báo có `params`, `plots` (line / bar / circle), tùy chọn `levels`, `band`, `fills`, `custom: 'vp'`. API: `get`, `defaults`, `cleanParams`,
     `create`, `normalizeList` (dọn dữ liệu đọc lại), `label`, `compute(id, bars, params)`, `search`, `fromLegacy`.
   - `js/chart-drawings.js` — `VST.chartDraw`: overlay vẽ riêng (`vstRect`, `vstCircle`, `vstTriangle`, `vstArrow`, `vstText`, `vstCrossLine`,
     `vstInfoLine`, `vstMeasure`, `vstFib`, `vstFibExt`, `vstFibTime`, `vstPitchfork`, `vstRegression`, `vstLong`, `vstShort`) + hàm tính thuần `calc`
-    (Fibonacci, thước đo, vị thế, hồi quy). Kiểm thử chỉ báo + công cụ vẽ + nến tháng: `node tests/chart-studies.test.js`.
+    (Fibonacci, thước đo, vị thế, hồi quy, elip, cung, bezier, xoắn ốc vàng, tỷ lệ nhịp `legRatio`, `GANN`, `priceRange`, `dateRange`, `anchoredVwap`, `rangeProfile`);
+    bộ mở rộng `MORE` (kênh phẳng / rời, Schiff, kênh / quạt / vòng / cung / nêm / xoắn ốc / thời gian theo xu hướng Fibonacci, hộp / hình vuông / quạt Gann, mẫu hình, Elliott,
+    chu kỳ, elip, chữ nhật xoay, cung, đường cong, bút đánh dấu `drawingMode: 'continuous'`, dấu mũi tên, cờ, ghi chú, biển mốc, nhãn giá, biểu tượng cảm xúc…).
+    Kiểm thử chỉ báo + công cụ vẽ + nến tháng: `node tests/chart-studies.test.js`; mọi hình vẽ được ở mọi bước chạm: `node tests/chart-drawings.test.js`;
+    phần vẽ Siêu chỉ báo trên canvas giả: `node tests/chart-super.test.js`.
   - `js/chart-auto.js` — `VST.chartAuto`, nút **"AI Art"** (trước là "Tự vẽ"; `#auto-btn`, chỉ dashboard nạp file này; chart.js bỏ qua nếu không có):
     thuật toán quy tắc cố định bằng code, không gọi mô hình AI (hộp ghi rõ). Hàm thuần `analyze(bars, { only, rsi, macd })` tìm đỉnh / đáy (fractal, zigzag theo ATR) rồi trả
     `trend` (đường hỗ trợ / kháng cự xu hướng + kênh), `fib`, `fibExt` (Fibonacci mở rộng A–B–C: sóng ≥ 3 ATR, C hồi 23,6–88,6% chưa bị phá, mức 1 / 1,272 / 1,618 / 2),
@@ -206,6 +217,8 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     HCM/CEO cần ngữ cảnh) + khung `VST.StockNews`. Dữ liệu: `VST.NewsSource` trong `data.js`. Từ khóa tin cho tài sản
     thế giới ở `VST.config.globalAssets[].news`. Kiểm thử: `node tests/news.test.js`.
   - `js/app.js` — dashboard: khởi tạo, gắn sự kiện, tự làm mới, các ô biểu đồ (`state.cells`, `rt[i]`), thu gọn cột phải; `VST.dashboard.selectSymbol()` cho khung đổi mã (ô đang chọn).
+    **Gõ để tìm mã** (`typeToSearch`): gõ chữ / số khi không ở trong ô nhập, không kèm Ctrl/Alt/⌘, không có hộp thoại / menu công cụ vẽ / hộp AI Art đang mở → điền vào `#symbol-input`
+    và mở gợi ý, Enter đổi mã ô đang chọn, Esc xóa (trên điện thoại vẫn phải chạm ô tìm vì không có bàn phím).
     Thanh công cụ trên điện thoại 2 hàng: nhóm tài sản `#asset-group` co lại và cuộn ngang (mép mờ `.can-r`).
   - `js/shell.js` — khung ứng dụng (`index.html`): thanh điều hướng, tạo/giữ iframe từng trang, đồng bộ `#hash`.
   - `js/heatmap.js` — bản đồ nhiệt thuần (`layout` treemap squarified 2 cấp, `change`, `bucket`, `avgValue`).

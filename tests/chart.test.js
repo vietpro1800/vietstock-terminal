@@ -78,5 +78,18 @@ test('nét bàn tay: đường kéo dài tới mép phải, vùng là khung ch�
   eq(T.AUTO_STROKE.vstAutoLine([{ x: NaN, y: 1 }, { x: 2, y: 2 }], {}, 100), null);
 });
 
+test('công cụ vẽ: 7 nhóm, ≥ 75 công cụ, tên không trùng, hình mới lưu / khôi phục được', function () {
+  eq(T.GROUPS.length, 7);
+  const names = [].concat.apply([], T.GROUPS.map((g) => g.tools.map((t) => t.name)));
+  if (names.length < 75) throw new Error('chỉ có ' + names.length + ' công cụ');
+  eq(new Set(names).size, names.length);
+  ['vstGannFan', 'vstXabcd', 'vstElliottImpulse', 'vstFrvp', 'vstAnchoredVwap', 'horizontalSegment'].forEach((n) => { if (!T.TOOLS[n]) throw new Error('thiếu ' + n); });
+  const e = T.cleanDrawing({ name: 'vstEmoji', points: [{ timestamp: 1, value: 2 }], extendData: { text: '🚀', x: 1 } });
+  eq(e.extendData.text, '🚀'); eq(e.extendData.x, undefined);
+  const h = T.cleanDrawing({ name: 'vstHeadShoulders', points: [1, 2, 3, 4, 5, 6, 7].map((k) => ({ timestamp: k, value: k })) });
+  eq(h.points.length, 7);
+  eq(T.cleanDrawing({ name: 'verticalRayLine', points: [{ timestamp: 1, value: 2 }] }).name, 'verticalRayLine'); // tên cũ vẫn đọc được
+});
+
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);

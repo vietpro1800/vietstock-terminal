@@ -170,5 +170,54 @@ test('Gộp nến tháng theo giờ Việt Nam', function () {
   eq(m[1].open, 4); eq(m[1].low, 1);
 });
 
+test('Siêu chỉ báo: nhóm riêng đứng đầu, đủ 5 chỉ báo', function () {
+  eq(S.CATS[0].id, 'super');
+  const ids = S.LIST.filter((s) => s.cat === 'super').map((s) => s.id).join(',');
+  eq(ids, 'tpo,svp,ribbon,bubble,sqz');
+});
+
+test('hồ sơ khối lượng: tổng KL bảo toàn, VAL ≤ POC ≤ VAH, vùng giá trị ≥ 70%', function () {
+  const c = S.columns(bars);
+  const pr = S.volumeProfile(c, 0, 99, 24, 70);
+  const total = bars.slice(0, 100).reduce((t, b) => t + b.volume, 0);
+  near(pr.tot.reduce((t, x) => t + x, 0), total, 'tổng KL', 1e-3);
+  if (!(pr.val <= pr.pocPrice && pr.pocPrice <= pr.vah)) throw new Error('thứ tự mức');
+  let va = 0;
+  for (let r = pr.vaLo; r <= pr.vaHi; r++) va += pr.tot[r];
+  if (va < total * 0.7 - 1e-6) throw new Error('vùng giá trị < 70%');
+  const sess = S.profileSessions(c, { period: 'month', rows: 24, va: 70 }, 0, bars.length - 1);
+  if (sess.length < 12) throw new Error('chia phiên theo tháng sai: ' + sess.length);
+  eq(sess[0].from, 0); eq(sess[sess.length - 1].to, bars.length - 1);
+});
+
+test('TPO: mỗi ô là một khung con, chữ A…Z rồi a…z', function () {
+  const c = S.columns(bars);
+  const sess = S.tpoSessions(c, { period: 'month', bracket: 30, rows: 20, va: 70 }, 0, bars.length - 1);
+  const s0 = sess[0], n = s0.to - s0.from + 1;
+  eq(s0.prof.brackets, n); // khung ngày: mỗi nến một khung con
+  const cells = s0.prof.cells.reduce((t, r) => t + r.length, 0);
+  if (cells < n) throw new Error('thiếu ô');
+  eq(S.tpoLetter(0), 'A'); eq(S.tpoLetter(25), 'Z'); eq(S.tpoLetter(26), 'a');
+});
+
+test('dải băng MA: độ dài các đường, Fibonacci tự động từ 2 điểm xoay cuối', function () {
+  eq(S.ribbonLengths({ start: 8, step: 8, count: 4 }).join(','), '8,16,24,32');
+  eq(S.ribbonLengths({ start: 5, step: 5, count: 40 }).length, 12);
+  const c = S.columns(bars);
+  const f = S.autoFib(c.high, c.low, 5);
+  if (!f || !(f.a.i < f.b.i)) throw new Error('không có 2 điểm xoay');
+  const r = S.compute('ribbon', bars, S.defaults('ribbon'));
+  const last = r[r.length - 1];
+  if (!isFinite(last.f) || !isFinite(last.s)) throw new Error('thiếu đường');
+});
+
+test('bong bóng: đổi phía khi cắt mức giữa, độ đậm theo KL trong 0,25–2,5', function () {
+  const b = S.bubbles([60, 70, 55, 40, 30, 45, 52], [1, 1, 1, 9, 9, 9, 1], 50);
+  eq(b.length, 3);
+  eq(b[0].side, 1); eq(b[0].peak, 70); eq(b[1].side, -1); eq(b[1].peak, 30); eq(b[1].from, 3); eq(b[1].to, 5);
+  if (!(b[1].weight > b[0].weight)) throw new Error('KL lớn phải đậm hơn');
+  b.forEach((x) => { if (x.weight < 0.25 || x.weight > 2.5) throw new Error('độ đậm ngoài khoảng'); });
+});
+
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);

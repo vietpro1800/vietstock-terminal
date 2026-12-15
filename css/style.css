@@ -1681,6 +1681,7 @@ body.fa .notice { margin: 6px var(--gutter) 0; }
 }
 .tool-menu[hidden] { display: none; }
 .tool-menu-title { padding: 6px 10px 4px; font-size: 11px; color: var(--fa-dim); text-transform: uppercase; letter-spacing: 0.04em; }
+.tool-menu-sec { margin-top: 4px; padding: 6px 10px 2px; border-top: 1px solid var(--fa-line, var(--border)); font-size: 11px; color: var(--fa-dim); }
 .tool-menu button {
   display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0 10px; border: 0; border-radius: 4px;
   background: none; color: inherit; font-size: 13px; text-align: left; cursor: pointer;
@@ -1798,6 +1799,12 @@ body.fa .notice { margin: 6px var(--gutter) 0; }
 .cs-name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .cs-name small { font-size: 12px; color: var(--fa-dim); }
 .cs-add { flex: none; font-size: 12px; font-weight: 600; color: var(--fa-tab); }
+.cs-badge {
+  display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 999px; vertical-align: 1px;
+  font-size: 10px; font-weight: 700; line-height: 16px; color: #fff;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+}
+.cs-super .cs-name > span:first-child { font-weight: 600; }
 .cs-active { display: flex; align-items: center; gap: 2px; min-height: 46px; padding: 2px 4px 2px 8px; border-radius: 4px; }
 .cs-active:hover { background: var(--fa-row-a); }
 .cs-active.off .cs-name { opacity: 0.5; }
