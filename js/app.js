@@ -74,6 +74,9 @@ VST.auth.guard().then(function (ctx) {
       legendHidden: !!c.legendHidden,
       // Cài đặt giao diện của ô (hộp "Cài đặt", js/chart-settings.js). null = mặc định đã lưu / mặc định gốc.
       look: c.look && VST.chartLook ? VST.chartLook.clean(c.look) : null,
+      // So sánh mã khác (tối đa 3 mã) trên khung giá của ô.
+      compare: Array.isArray(c.compare) ? c.compare.filter((x) => SYMBOL_RE.test(x || '')).map(canonical)
+        .filter((x, k, a) => a.indexOf(x) === k).slice(0, 3) : [],
     };
   }
   // Tùy chọn cũ (1 biểu đồ) nằm ở các trường gốc; bản mới thêm cells/layout/active.
@@ -284,6 +287,7 @@ VST.auth.guard().then(function (ctx) {
       renderScale();
     });
     $('shot-btn').addEventListener('click', function () { if (activeView()) activeView().screenshot(); });
+    bindCompare();
     const rplBtn = $('replay-btn');
     if (rplBtn) rplBtn.addEventListener('click', function () {
       const v = activeView();
@@ -404,7 +408,7 @@ VST.auth.guard().then(function (ctx) {
     tools.className = 'fa-tset';
     tools.hidden = i !== state.active;
     $('draw-tools').appendChild(tools);
-    const cell = { el: el, tools: tools, view: null, loadToken: 0, lastClose: null };
+    const cell = { el: el, tools: tools, view: null, loadToken: 0, cmpToken: 0, lastClose: null };
     // Chạm vào ô (kể cả lúc kéo / vẽ) → chọn ô đó.
     el.addEventListener('pointerdown', function () { setActive(+el.dataset.i); }, true);
     el.addEventListener('focusin', function () { setActive(+el.dataset.i); });
@@ -497,6 +501,7 @@ VST.auth.guard().then(function (ctx) {
     renderScale();
     renderTf();
     renderReplayBtn();
+    renderCompare();
   }
 
   // Đổi mã của ô đang chọn.
@@ -590,6 +595,7 @@ VST.auth.guard().then(function (ctx) {
       const bars = await source.getHistory(symbol, tf);
       if (token !== r.loadToken || rt[i] !== r) return; // đã có yêu cầu mới hơn / ô đã gỡ
       r.view.setData(symbol, bars, tf, keepView);
+      loadCompare(i);
       if (bars.length) {
         r.lastClose = { symbol: symbol, c: bars[bars.length - 1].c };
         if (i === state.active) snow.rerender(); // bản FiinPro: P/E, P/B theo giá mới
@@ -609,6 +615,101 @@ VST.auth.guard().then(function (ctx) {
     } finally {
       if (token === r.loadToken) loading.hidden = true;
     }
+  }
+
+  // Nến của các mã so sánh (cùng khung với ô), giữ 60 giây để không tải lại mỗi lượt làm mới.
+  async function loadCompare(i) {
+    const r = rt[i];
+    if (!r || !r.view) return;
+    const c = state.cells[i];
+    const tf = cfg.timeframes[c.tfKey];
+    const list = c.compare.filter((x) => x !== c.symbol);
+    const token = ++r.cmpToken;
+    r.cmpCache = r.cmpCache || {};
+    const now = Date.now();
+    const got = await Promise.all(list.map(async function (sym) {
+      const key = sym + '|' + c.tfKey;
+      const hit = r.cmpCache[key];
+      if (hit && now - hit.at < 60000) return hit.item;
+      try {
+        const bars = await source.getHistory(sym, tf);
+        const asset = globalAssets[sym];
+        const item = { symbol: sym, bars: bars, decimals: asset ? asset.decimals : 2 };
+        r.cmpCache[key] = { at: now, item: item };
+        return item;
+      } catch (e) {
+        showNotice('Không tải được mã so sánh ' + sym + '. ' + messageOf(e));
+        return null;
+      }
+    }));
+    if (token !== r.cmpToken || rt[i] !== r || !r.view) return;
+    r.view.setCompare(got.filter(Boolean));
+    if (i === state.active) renderCompare();
+  }
+
+  // Hộp "So sánh": thêm / bỏ mã so sánh của ô đang chọn.
+  function renderCompare() {
+    const btn = $('cmp-btn'), panel = $('cmp-panel');
+    if (!btn) return;
+    const list = cur().compare;
+    btn.classList.toggle('active', list.length > 0);
+    const cnt = btn.querySelector('.cmp-count');
+    if (cnt) { cnt.textContent = list.length; cnt.hidden = !list.length; }
+    if (!panel) return;
+    panel.querySelector('.cmp-list').innerHTML = list.length
+      ? list.map((x, k) => '<li><i style="background:' + ['#ff9800', '#e040fb', '#00bcd4'][k] + '"></i><span>' + x +
+        '</span><button type="button" data-cmp-del="' + x + '" title="Bỏ so sánh ' + x + '" aria-label="Bỏ so sánh ' + x + '">×</button></li>').join('')
+      : '<li class="cmp-empty">Chưa so sánh mã nào.</li>';
+    const full = list.length >= 3;
+    panel.querySelector('input').disabled = full;
+    panel.querySelector('.cmp-note').textContent = full ? 'Tối đa 3 mã.' :
+      'Đường so sánh bắt đầu cùng giá với mã chính; bấm % ở dưới biểu đồ để xem tăng / giảm theo %.';
+  }
+
+  function setCompareList(list) {
+    const c = cur();
+    c.compare = list.filter((x, k, a) => a.indexOf(x) === k).slice(0, 3);
+    savePrefs();
+    renderCompare();
+    loadCompare(state.active);
+  }
+
+  function bindCompare() {
+    const btn = $('cmp-btn'), panel = $('cmp-panel');
+    if (!btn || !panel) return;
+    const close = function () { panel.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      const open = panel.hidden;
+      panel.hidden = !open;
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) { renderCompare(); const inp = panel.querySelector('input'); if (!inp.disabled && window.matchMedia('(pointer: fine)').matches) inp.focus(); }
+    });
+    panel.addEventListener('click', function (e) {
+      e.stopPropagation();
+      const del = e.target.closest('[data-cmp-del]');
+      if (del) { setCompareList(cur().compare.filter((x) => x !== del.dataset.cmpDel)); return; }
+      const q = e.target.closest('[data-cmp-add]');
+      if (q) addCompare(q.dataset.cmpAdd);
+    });
+    panel.querySelector('form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const inp = panel.querySelector('input');
+      if (addCompare(inp.value)) inp.value = '';
+    });
+    document.addEventListener('click', function (e) { if (!panel.hidden && !panel.contains(e.target) && e.target !== btn) close(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !panel.hidden) close(); });
+  }
+
+  function addCompare(raw) {
+    const sym = canonical(String(raw || '').trim().toUpperCase());
+    const msg = $('cmp-panel').querySelector('.cmp-note');
+    if (!SYMBOL_RE.test(sym)) { msg.textContent = 'Mã không hợp lệ.'; return false; }
+    if (sym === cur().symbol) { msg.textContent = sym + ' là mã đang xem.'; return false; }
+    if (cur().compare.indexOf(sym) >= 0) { msg.textContent = sym + ' đã có trong danh sách.'; return false; }
+    if (cur().compare.length >= 3) return false;
+    setCompareList(cur().compare.concat([sym]));
+    return true;
   }
 
   async function refreshBoard() {

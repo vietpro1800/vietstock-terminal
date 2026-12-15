@@ -165,6 +165,10 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     **Phát lại nến** (Bar Replay như TradingView): nút `#replay-btn` "Phát lại" trên thanh công cụ → `startReplay()` ẩn nến sau mốc `replayStart` (2/3 vùng đang nhìn),
     thanh nổi `.rpl-bar` (lớp CSS tiền tố `rpl-`; `rp-` là báo cáo) lùi / chạy–dừng / tiến 1 nến, tốc độ 1x/3x/10x, thanh trượt chọn mốc, ✕ = `stopReplay()`; trong lúc phát lại
     `setData` cùng mã + khung chỉ cập nhật bản đầy đủ (không lộ nến tương lai), đổi mã / khung thì thoát; `isReplaying()`, `opts.onReplayChange`. Không lưu trạng thái.
+    **So sánh mã** (Compare như TradingView): nút `#cmp-btn` "So sánh" → hộp `#cmp-panel` (`.cmp-*`) thêm tối đa 3 mã (ô nhập dùng `#symbol-list`, nút nhanh VN-Index / VN30 / HNX-Index), lưu theo ô
+    `cells[i].compare`; app.js `loadCompare` tải nến cùng khung (giữ 60 giây) → `ChartView.setCompare([{ symbol, bars, decimals }])` = chỉ báo `VST_CMP` (id `vst_cmp`) trên khung giá:
+    hàm thuần `compareSeries(main, bars, base)` khớp theo thời gian (thiếu phiên lấy giá trước) và đặt cùng giá mã chính ở nến đầu vùng đang nhìn (`onVisibleRangeChange` → tính lại),
+    chú thích "So sánh" ghi giá thật từng mã. Đường tắt bằng tham số cùng tên = 0 (MA của KL / RSI) không hiện "MA: n/a" (`regenerateFigures`).
     **Biểu đồ**: `setChartType` (nến, nến rỗng, Heikin Ashi, thanh OHLC, vùng), `setScale` (`percentage` / `log`), `resetView`, `screenshot()`.
     `setVisibleDays(n)` thu/phóng theo số ngày. Xuất thêm `VST.chartTools` (`GROUPS`, `TOOLS`, `cleanDrawing`, `heikinAshi`, `periodOf`).
     Trang có thể đặt màu vùng biểu đồ riêng qua biến `--chart-*` trên `<html>` (chart.js đọc khi nạp).
