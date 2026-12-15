@@ -218,6 +218,21 @@ VST.auth.guard().then(function (ctx) {
       try { input.setSelectionRange(1, 1); } catch (err) { /* bỏ qua */ }
       input.dispatchEvent(new Event('input', { bubbles: true }));
     });
+    // Phím tắt kiểu TradingView cho ô đang chọn: Alt+R về khung nhìn mặc định, Alt+I chỉ báo, Alt+A báo giá,
+    // Alt+S chụp ảnh, Alt+P phát lại nến (Alt+T/H/J/V/C/F là công cụ vẽ trong chart.js). Dùng e.code để chạy cả trên Mac (Option đổi ký tự).
+    const ALT_KEYS = { KeyR: '#scale-group [data-act="reset"]', KeyI: '#ind-btn', KeyA: '#alert-btn', KeyS: '#shot-btn', KeyP: '#replay-btn' };
+    document.addEventListener('keydown', function (e) {
+      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing || e.defaultPrevented) return;
+      const sel = ALT_KEYS[e.code];
+      if (!sel) return;
+      const t = e.target;
+      if (t && t.closest && (t.isContentEditable || t.closest('input, textarea, select, [contenteditable]'))) return;
+      if (document.querySelector('dialog[open]')) return;
+      const b = document.querySelector(sel);
+      if (!b || b.disabled || !b.offsetParent) return;
+      e.preventDefault();
+      b.click();
+    });
     $('symbol-input').addEventListener('keydown', function (e) {
       if (e.key !== 'Escape') return;
       this.value = '';
