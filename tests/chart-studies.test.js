@@ -3,6 +3,7 @@
 const path = require('path');
 globalThis.window = globalThis;
 require(path.join(__dirname, '..', 'js', 'indicators.js'));
+require(path.join(__dirname, '..', 'js', 'chart-super.js'));
 require(path.join(__dirname, '..', 'js', 'chart-studies.js'));
 require(path.join(__dirname, '..', 'js', 'chart-drawings.js'));
 require(path.join(__dirname, '..', 'js', 'data.js'));
@@ -41,7 +42,7 @@ test('danh mục: hơn 40 chỉ báo, id không trùng, đủ trường', functi
 
 test('mọi chỉ báo đều tính ra giá trị hữu hạn ở nến cuối', function () {
   S.LIST.forEach((s) => {
-    if (s.custom) return;
+    if (s.custom || !s.plots.length) return; // chỉ vẽ hình (vùng, nhãn) kiểm ở bài riêng
     const r = S.compute(s.id, bars, S.defaults(s.id));
     eq(r.length, bars.length, 'độ dài ' + s.id);
     const last = r[r.length - 1];
@@ -170,10 +171,91 @@ test('Gộp nến tháng theo giờ Việt Nam', function () {
   eq(m[1].open, 4); eq(m[1].low, 1);
 });
 
-test('Siêu chỉ báo: nhóm riêng đứng đầu, đủ 5 chỉ báo', function () {
+test('Siêu chỉ báo: nhóm riêng đứng đầu, 30 chỉ báo, có tên tác giả', function () {
   eq(S.CATS[0].id, 'super');
-  const ids = S.LIST.filter((s) => s.cat === 'super').map((s) => s.id).join(',');
-  eq(ids, 'tpo,svp,ribbon,bubble,sqz');
+  const sup = S.LIST.filter((s) => s.cat === 'super');
+  eq(sup.length, 30, 'số Siêu chỉ báo');
+  eq(sup.slice(0, 5).map((s) => s.id).join(','), 'tpo,svp,ribbon,bubble,sqz');
+  sup.slice(5).forEach((s) => eq(typeof s.author === 'string' && s.author.length > 3, true, 'tác giả ' + s.id));
+  eq(S.LIST.findIndex((s) => s.cat !== 'super'), 30, 'Siêu chỉ báo đứng liền đầu danh sách');
+  eq(S.search('lorentzian')[0].id, 'lorentzian');
+  eq(S.search('smart money')[0].id, 'smc');
+});
+
+// Nến có cú bứt phá để các vùng / tín hiệu xuất hiện.
+const jumpy = [];
+(function () {
+  let q = 40;
+  for (let i = 0; i < 600; i++) {
+    const o = q;
+    q = Math.max(5, q * (1 + Math.sin(i / 9) * 0.02 + Math.cos(i / 4) * 0.01 + (i % 41 === 0 ? 0.06 : i % 53 === 0 ? -0.06 : 0)));
+    jumpy.push({ timestamp: t0 + i * 86400000, open: o, close: q, high: Math.max(o, q) * 1.008, low: Math.min(o, q) * 0.992, volume: 2e5 + (i % 11) * 4e4 });
+  }
+})();
+const NEW_SUPER = S.LIST.filter((s) => s.cat === 'super').slice(5);
+
+test('Siêu chỉ báo mới: tính được với ít / nhiều nến, khung ngày và khung phút', function () {
+  const intra = jumpy.slice(0, 300).map((b, i) => Object.assign({}, b, { timestamp: Date.UTC(2026, 0, 5 + Math.floor(i / 50), 2) + (i % 50) * 300000 }));
+  NEW_SUPER.forEach((s) => {
+    [0, 1, 2, 5, 30].forEach((n) => { const r = S.compute(s.id, jumpy.slice(0, n), S.defaults(s.id)); eq(r.length, n, s.id + ' độ dài'); });
+    [jumpy, intra].forEach((list) => {
+      const r = S.compute(s.id, list, S.defaults(s.id));
+      if (s.plots.length) {
+        const ok = s.plots.some((pl) => r.slice(-60).some((d) => d[pl.key] != null && isFinite(d[pl.key])));
+        eq(ok, true, s.id + ' có số ở cuối chuỗi');
+      }
+      if (s.shapes) {
+        const sh = S.shapes(s.id, list, S.defaults(s.id));
+        eq(!!sh, true, s.id + ' có hình');
+        ['boxes', 'lines', 'segs', 'labels'].forEach((k) => (sh[k] || []).forEach((x) => {
+          const nums = [x.from, x.i, x.i0, x.i1, x.top, x.bot, x.price, x.p0, x.p1].filter((v) => v !== undefined);
+          nums.forEach((v) => eq(isFinite(v), true, s.id + ' ' + k + ' tọa độ'));
+          if (x.to != null) eq(x.to >= x.from, true, s.id + ' vùng kết thúc sau khi bắt đầu');
+          if (x.top != null) eq(x.top >= x.bot, true, s.id + ' nóc ≥ đáy');
+        }));
+      }
+    });
+  });
+});
+
+test('Siêu chỉ báo mới: có tín hiệu / vùng trên dữ liệu bứt phá', function () {
+  const has = (id, k) => { const sh = S.shapes(id, jumpy, S.defaults(id)); return sh[k].length; };
+  ['utbot', 'ssl', 'chandelier', 'halftrend', 'rngf', 'trendmagic', 'coral', 'lorentzian', 'mama'].forEach((id) => eq(has(id, 'labels') > 0, true, id + ' nhãn Mua/Bán'));
+  eq(has('smc', 'segs') > 0, true, 'SMC có BOS / CHoCH');
+  eq(has('liqswing', 'boxes') > 0, true, 'vùng thanh khoản');
+  eq(has('darvas', 'boxes') > 0, true, 'hộp Darvas');
+  const sh = S.shapes('utbot', jumpy, Object.assign(S.defaults('utbot'), { sig: 'off' }));
+  eq(sh.labels.length, 0, 'tắt nhãn');
+});
+
+test('Siêu chỉ báo mới: đường vẽ không dùng dữ liệu tương lai', function () {
+  NEW_SUPER.filter((s) => s.plots.length).forEach((s) => {
+    const full = S.compute(s.id, jumpy, S.defaults(s.id));
+    [120, 333, 480].forEach((k) => {
+      const part = S.compute(s.id, jumpy.slice(0, k + 1), S.defaults(s.id));
+      s.plots.forEach((pl) => {
+        const a = full[k][pl.key], b = part[k][pl.key];
+        if (a == null && b == null) return;
+        if (a == null || b == null || Math.abs(a - b) > 1e-6 * Math.max(1, Math.abs(a))) throw new Error(s.id + '.' + pl.key + ' nến ' + k + ': ' + a + ' ≠ ' + b);
+      });
+    });
+  });
+});
+
+test('Siêu chỉ báo mới: công thức mẫu', function () {
+  // Laguerre RSI và Minervini trong khoảng, Fisher đối xứng, Weis cộng dồn KL, RVOL khung ngày = KL / TB N nến trước.
+  const l = S.compute('lrsi', jumpy, S.defaults('lrsi'));
+  l.forEach((d) => { if (d.v != null && (d.v < 0 || d.v > 100)) throw new Error('LRSI ngoài 0–100'); });
+  const m = S.compute('minervini', jumpy, S.defaults('minervini'));
+  m.forEach((d) => { if (d.v != null && (d.v < 0 || d.v > 7 || d.v !== Math.round(d.v))) throw new Error('Minervini ngoài 0–7'); });
+  const r = S.compute('rvol', jumpy, S.defaults('rvol'));
+  const k = 200, avg = jumpy.slice(k - 10, k).reduce((t, b) => t + b.volume, 0) / 10;
+  near(r[k].v, jumpy[k].volume / avg, 'RVOL', 1e-9);
+  const w = S.compute('weis', jumpy, S.defaults('weis'));
+  eq(w[10].v >= jumpy[10].volume, true, 'Weis cộng dồn');
+  const c = S.compute('cvd', jumpy.slice(0, 3), { period: 'none', ma: 0 });
+  const delta = (b) => b.volume * (2 * b.close - b.high - b.low) / (b.high - b.low);
+  near(c[2].v, delta(jumpy[0]) + delta(jumpy[1]) + delta(jumpy[2]), 'CVD', 1e-6);
 });
 
 test('hồ sơ khối lượng: tổng KL bảo toàn, VAL ≤ POC ≤ VAH, vùng giá trị ≥ 70%', function () {

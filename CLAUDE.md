@@ -167,18 +167,25 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     Trang có thể đặt màu vùng biểu đồ riêng qua biến `--chart-*` trên `<html>` (chart.js đọc khi nạp).
     `app.js` lưu `prefs` gồm `studies`, `chartType`, `scale`; khung thời gian `VST.config.timeframes` = 1, 5, 15, 30 phút, 1 giờ, ngày, tuần, tháng
     (tháng gộp từ nến ngày bằng `toMonthly`, xuất ở `VST.aggregateBars`).
-  - `js/chart-studies.js` — `VST.chartStudies`, hàm thuần: 48 chỉ báo theo nhóm `CATS` (**Siêu chỉ báo** đứng đầu: TPO / Market Profile `tpo`, hồ sơ khối lượng theo phiên `svp`,
+  - `js/chart-studies.js` — `VST.chartStudies`, hàm thuần: 73 chỉ báo theo nhóm `CATS` (**Siêu chỉ báo** 30 cái đứng đầu, 25 cái ở `js/chart-super.js`: TPO / Market Profile `tpo`, hồ sơ khối lượng theo phiên `svp`,
     dải băng MA + Fibonacci tự động `ribbon`, dao động bong bóng RSI `bubble`, Squeeze Momentum `sqz`; phiên `period` auto = ngày với khung phút, tháng với khung ngày, năm với tuần / tháng;
     hàm `volumeProfile`, `tpoSessions`, `profileSessions`, `bubbles`, `autoFib`, `ribbonLengths`, `columns`; không có Footprint vì thiếu dữ liệu từng lệnh khớp theo giá;
     trung bình, dải, dao động, xu hướng, khối lượng…),
-    mỗi chỉ báo có `params`, `plots` (line / bar / circle), tùy chọn `levels`, `band`, `fills`, `custom: 'vp'`. API: `get`, `defaults`, `cleanParams`,
-    `create`, `normalizeList` (dọn dữ liệu đọc lại), `label`, `compute(id, bars, params)`, `search`, `fromLegacy`.
+    mỗi chỉ báo có `params`, `plots` (line / bar / circle; `states` = màu theo giá trị `_s_<key>`), tùy chọn `levels`, `band`, `fills`, `custom: 'vp'`, `author`
+    (tác giả, hiện trong hộp chọn), `shapes: true` (calc trả thêm `__shapes` = `{ boxes, lines, segs, labels }`, side 1 mua / −1 bán; `S.shapes(id, list, params)` lấy từ kết quả tính gần nhất,
+    chart.js `drawShapes` vẽ vùng, mức, đoạn BOS / CHoCH, nhãn Mua / Bán). API: `get`, `defaults`, `cleanParams`,
+    `create`, `normalizeList` (dọn dữ liệu đọc lại), `label`, `compute(id, bars, params)`, `search`, `fromLegacy`, `shapes`, `kit` (hàm dựng tham số / đường cho file bổ sung).
+  - `js/chart-super.js` — `VST.chartSuper(kit)`, nạp **trước** `chart-studies.js` (dashboard + kiểm thử): 25 Siêu chỉ báo bổ sung (tổng 30) của TradingView / trader nổi tiếng, chỉ từ OHLCV,
+    công thức tự viết theo mô tả công khai, tác giả ở `author`: trên khung giá UT Bot, kênh SSL, Chandelier Exit, Half Trend, Range Filter, Nadaraya-Watson (bản không vẽ lại),
+    Hull Suite, Trend Magic, Coral Trend, Smart Money Concepts (BOS / CHoCH, order block, FVG), vùng thanh khoản, vùng cung cầu, phân loại Lorentzian (k-NN rút gọn), MAMA / FAMA, hộp Darvas;
+    khung riêng WaveTrend, QQE Mod, Waddah Attar Explosion, Squeeze Pro, Fisher, RSI Laguerre, RVOL theo thời điểm, CVD xấp xỉ, sóng Weis, mẫu xu hướng Minervini (7 điều kiện, không có RS).
+    Đường đổi màu theo hướng = 2 đường `up` / `dn` (`split`, không dùng dữ liệu tương lai). Không làm: Footprint / order flow thật, Market Cipher (trả phí, chỉ có WaveTrend nền).
   - `js/chart-drawings.js` — `VST.chartDraw`: overlay vẽ riêng (`vstRect`, `vstCircle`, `vstTriangle`, `vstArrow`, `vstText`, `vstCrossLine`,
     `vstInfoLine`, `vstMeasure`, `vstFib`, `vstFibExt`, `vstFibTime`, `vstPitchfork`, `vstRegression`, `vstLong`, `vstShort`) + hàm tính thuần `calc`
     (Fibonacci, thước đo, vị thế, hồi quy, elip, cung, bezier, xoắn ốc vàng, tỷ lệ nhịp `legRatio`, `GANN`, `priceRange`, `dateRange`, `anchoredVwap`, `rangeProfile`);
     bộ mở rộng `MORE` (kênh phẳng / rời, Schiff, kênh / quạt / vòng / cung / nêm / xoắn ốc / thời gian theo xu hướng Fibonacci, hộp / hình vuông / quạt Gann, mẫu hình, Elliott,
     chu kỳ, elip, chữ nhật xoay, cung, đường cong, bút đánh dấu `drawingMode: 'continuous'`, dấu mũi tên, cờ, ghi chú, biển mốc, nhãn giá, biểu tượng cảm xúc…).
-    Kiểm thử chỉ báo + công cụ vẽ + nến tháng: `node tests/chart-studies.test.js`; mọi hình vẽ được ở mọi bước chạm: `node tests/chart-drawings.test.js`;
+    Kiểm thử chỉ báo (kể cả Siêu chỉ báo không dùng dữ liệu tương lai) + công cụ vẽ + nến tháng: `node tests/chart-studies.test.js`; mọi hình vẽ được ở mọi bước chạm: `node tests/chart-drawings.test.js`;
     phần vẽ Siêu chỉ báo trên canvas giả: `node tests/chart-super.test.js`.
   - `js/chart-auto.js` — `VST.chartAuto`, nút **"AI Art"** (trước là "Tự vẽ"; `#auto-btn`, chỉ dashboard nạp file này; chart.js bỏ qua nếu không có):
     thuật toán quy tắc cố định bằng code, không gọi mô hình AI (hộp ghi rõ). Hàm thuần `analyze(bars, { only, rsi, macd })` tìm đỉnh / đáy (fractal, zigzag theo ATR) rồi trả

@@ -9,6 +9,7 @@ globalThis.klinecharts = {
   registerIndicator(o) { IND[o.name] = o; },
 };
 require(path.join(__dirname, '..', 'js', 'indicators.js'));
+require(path.join(__dirname, '..', 'js', 'chart-super.js'));
 require(path.join(__dirname, '..', 'js', 'chart-studies.js'));
 require(path.join(__dirname, '..', 'js', 'chart.js'));
 const S = VST.chartStudies;
@@ -101,6 +102,22 @@ test('Squeeze Momentum: tính được ở nến cuối', function () {
   const r = IND.VSTS_sqz.calc(daily, { calcParams: IND.VSTS_sqz.calcParams });
   const l = r[r.length - 1];
   if (!isFinite(l.mom) || !isFinite(l.sq)) throw new Error('không ra số');
+});
+
+test('Siêu chỉ báo có hình (vùng, mức, nhãn Mua/Bán): vẽ được, chấm nén nhiều màu', function () {
+  const ids = S.LIST.filter((s) => s.shapes).map((s) => s.id);
+  if (ids.length < 12) throw new Error('thiếu chỉ báo có hình: ' + ids.length);
+  let labels = 0, boxes = 0;
+  ids.forEach((id) => {
+    const a = run(id, daily);
+    labels += a.ctx.calls.fillText || 0;
+    boxes += a.ctx.calls.strokeRect || 0;
+  });
+  if (!(labels > 20)) throw new Error('thiếu nhãn: ' + labels);
+  if (!(boxes > 3)) throw new Error('thiếu vùng: ' + boxes);
+  const dot = IND.VSTS_sqzpro.figures.find((f) => f.key === 'dot');
+  const col = dot.styles({ data: { current: { dot: 0, _s_dot: 3 } }, indicator: { extendData: null } }).color;
+  if (col !== '#ff9800') throw new Error('màu nén mạnh: ' + col);
 });
 
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
