@@ -1465,6 +1465,71 @@
     return rows;
   }
 
+  // ---------- Tối ưu tham số (quét lưới 1–2 tham số số của một chiến lược) ----------
+  const OPT_MAX = 400; // tối đa số tổ hợp một lần chạy
+
+  // ranges: [{ key, from, to, step }] (1–2 tham số số, không phải ô chọn). Trả về danh sách tổ hợp { key: giá trị }.
+  // Giá trị kẹp trong [min, max] của tham số, tham số nguyên (step ≥ 1) được làm tròn, bỏ giá trị trùng. Sai thì ném BacktestError.
+  function optGrid(strategy, ranges) {
+    const st = STRATEGIES[strategy];
+    if (!st) throw new BacktestError('Chiến lược không tồn tại.');
+    if (st.intraday) throw new BacktestError('Chưa tối ưu được chiến lược chạy trên nến trong ngày.');
+    ranges = (ranges || []).filter(Boolean);
+    if (!ranges.length) throw new BacktestError('Chọn ít nhất 1 tham số để tối ưu.');
+    if (ranges.length > 2) throw new BacktestError('Tối ưu tối đa 2 tham số một lần.');
+    const axes = ranges.map(function (r) {
+      const p = st.params.find(function (x) { return x.key === r.key; });
+      if (!p || p.options) throw new BacktestError('Tham số không tối ưu được.');
+      const from = Math.max(p.min, Math.min(+r.from, +r.to)), to = Math.min(p.max, Math.max(+r.from, +r.to));
+      const step = +r.step;
+      if (!isFinite(from) || !isFinite(to) || !(step > 0)) throw new BacktestError('Tham số "' + p.label + '": nhập đủ từ, đến và bước (> 0).');
+      const vals = [];
+      for (let k = 0; from + k * step <= to + 1e-9; k++) {
+        if (vals.length > OPT_MAX) break;
+        let v = +(from + k * step).toFixed(6);
+        if (p.step >= 1) v = Math.round(v);
+        if (vals[vals.length - 1] !== v) vals.push(v);
+      }
+      return { key: p.key, vals: vals };
+    });
+    const n = axes.reduce(function (a, x) { return a * x.vals.length; }, 1);
+    if (n > OPT_MAX) throw new BacktestError('Quá nhiều tổ hợp (' + n + '), tối đa ' + OPT_MAX + '. Tăng bước hoặc thu hẹp khoảng.');
+    let combos = [{}];
+    axes.forEach(function (ax) {
+      const next = [];
+      combos.forEach(function (c) { ax.vals.forEach(function (v) { const o = Object.assign({}, c); o[ax.key] = v; next.push(o); }); });
+      combos = next;
+    });
+    return combos;
+  }
+
+  // Chạy chiến lược opts.strategy với mọi tổ hợp của optGrid; opts như run() (params = tham số nền cho các tham số không quét), by: khóa RANK_KEYS.
+  // Mỗi dòng: { no, params (chỉ tham số quét), metrics, closed, open, error, rank }; tổ hợp không hợp lệ (validate) ghi lỗi, xếp cuối.
+  function optimize(bars, opts, ranges) {
+    opts = opts || {};
+    const st = STRATEGIES[opts.strategy];
+    const combos = optGrid(opts.strategy, ranges);
+    const by = RANK_KEYS[opts.by] ? opts.by : 'totalReturn';
+    const base = Object.assign(defaultParams(opts.strategy), opts.params || {});
+    const rows = combos.map(function (c, i) {
+      const row = { no: i + 1, params: c, metrics: null, closed: 0, open: false, error: '' };
+      const params = Object.assign({}, base, c);
+      const bad = st.validate && st.validate(params);
+      if (bad) { row.error = bad; return row; }
+      try {
+        const res = run(bars, Object.assign({}, opts, { params: params, signals: null }));
+        row.metrics = metrics(res.equity, res.trades);
+        row.closed = row.metrics.trades;
+        row.open = res.trades.some(function (t) { return t.open; });
+      } catch (e) {
+        row.error = e && e.name === 'BacktestError' ? e.message : 'Lỗi khi chạy chiến lược.';
+      }
+      return row;
+    });
+    sortRank(rows, by);
+    return rows;
+  }
+
   // Mua và giữ: mua tối đa ở giá mở cửa phiên đầu tiên, giữ đến cuối (cùng phí, lô).
   function buyAndHold(bars, startIndex, capital, costs) {
     costs = costsOf(costs);
@@ -1619,6 +1684,9 @@
     resolutionOf: resolutionOf,
     selectOptions: selectOptions,
     sortRank: sortRank,
+    OPT_MAX: OPT_MAX,
+    optGrid: optGrid,
+    optimize: optimize,
     alignIndex: alignIndex,
     BacktestError: BacktestError,
     buyCost: buyCost,

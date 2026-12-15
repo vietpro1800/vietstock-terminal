@@ -450,6 +450,27 @@
     eq(ps.dir[6], -1, 'SAR lật xuống khi giá giảm');
   });
 
+  test('Tối ưu tham số: lưới, kẹp min/max, giới hạn tổ hợp, khớp với run()', function () {
+    const g = bt.optGrid('maCross', [{ key: 'fast', from: 5, to: 15, step: 5 }, { key: 'slow', from: 20, to: 40, step: 10 }]);
+    eq(g.length, 9);
+    eq(JSON.stringify(g[0]), '{"fast":5,"slow":20}');
+    eq(bt.optGrid('maCross', [{ key: 'fast', from: 0, to: 3, step: 1 }]).map(function (x) { return x.fast; }).join(), '2,3', 'kẹp theo min');
+    ['type'].forEach(function (k) {
+      try { bt.optGrid('maCross', [{ key: k, from: 1, to: 2, step: 1 }]); throw new Error('phải lỗi'); } catch (e) { if (e.name !== 'BacktestError') throw e; }
+    });
+    try { bt.optGrid('maCross', [{ key: 'fast', from: 2, to: 250, step: 1 }, { key: 'slow', from: 3, to: 400, step: 1 }]); throw new Error('phải lỗi'); }
+    catch (e) { if (!/Quá nhiều tổ hợp/.test(e.message)) throw e; }
+    try { bt.optGrid('maCross', []); throw new Error('phải lỗi'); } catch (e) { if (e.name !== 'BacktestError') throw e; }
+    const rows = bt.optimize(RB, { strategy: 'maCross', params: { type: 'sma' }, capital: 100e6, startIndex: 300, by: 'totalReturn' },
+      [{ key: 'fast', from: 5, to: 25, step: 10 }, { key: 'slow', from: 10, to: 30, step: 10 }]);
+    eq(rows.length, 9);
+    const ranked = rows.filter(function (r) { return r.rank != null; });
+    for (let i = 1; i < ranked.length; i++) if (ranked[i].metrics.totalReturn > ranked[i - 1].metrics.totalReturn) throw new Error('sai thứ tự');
+    const top = ranked[0];
+    const direct = bt.run(RB, { strategy: 'maCross', params: Object.assign({ type: 'sma' }, top.params), capital: 100e6, startIndex: 300 });
+    eq(top.metrics.finalValue, bt.metrics(direct.equity, direct.trades).finalValue, 'cùng kết quả với run()');
+  });
+
   test('Xếp hạng: đủ 52 dòng, sắp đúng chiều theo từng tiêu chí', function () {
     const rows = bt.rank(RB, { capital: 100e6, startIndex: 300, index: RI });
     eq(rows.length, 52);
