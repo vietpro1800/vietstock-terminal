@@ -116,7 +116,50 @@
     return Array.from(s).slice(0, maxLen || 200).join('');
   }
 
+  // Sổ linh nghiệm: mỗi lần khấn / thắp nhang ghi { sym, price, at, kind } (giá lúc khấn, nghìn đồng; at = ms).
+  // Dọn dữ liệu đọc lại từ localStorage: bỏ dòng hỏng, giữ `max` dòng mới nhất (mới nhất cuối).
+  function cleanWishes(list, max) {
+    const out = (Array.isArray(list) ? list : []).filter(function (w) {
+      return w && typeof w.sym === 'string' && /^[A-Z0-9]{2,12}$/.test(w.sym) &&
+        w.price > 0 && isFinite(w.price) && w.at > 0 && isFinite(w.at) && (w.kind === 'pray' || w.kind === 'incense');
+    }).map((w) => ({ sym: w.sym, price: +w.price, at: +w.at, kind: w.kind }));
+    out.sort((a, b) => a.at - b.at);
+    return out.slice(-(max || 100));
+  }
+
+  // Thêm một lần khấn; cùng mã, cùng loại trong `gapMs` (mặc định 10 phút) chỉ ghi một lần để sổ không bị dồn.
+  function addWish(list, w, max, gapMs) {
+    const all = cleanWishes(list, max);
+    const gap = gapMs == null ? 600000 : gapMs;
+    const dup = all.some((x) => x.sym === w.sym && x.kind === w.kind && Math.abs(w.at - x.at) < gap);
+    return dup ? all : cleanWishes(all.concat(w), max);
+  }
+
+  // Đối chiếu giá lúc khấn với giá hiện tại. priceOf(mã) → giá hiện tại hoặc null.
+  // Lần khấn "linh" khi giá hiện tại cao hơn giá lúc khấn (≥ 0,005%); chỉ dòng có giá mới tính tỷ lệ.
+  // Trả về { rows (mới nhất đầu): { sym, kind, at, price, now, pct, hit }, total, hit, rate, avg }.
+  function ledger(list, priceOf) {
+    const rows = cleanWishes(list, 1e6).reverse().map(function (w) {
+      const now = priceOf ? priceOf(w.sym) : null;
+      const pct = now > 0 ? (now / w.price - 1) * 100 : null;
+      return { sym: w.sym, kind: w.kind, at: w.at, price: w.price, now: now > 0 ? now : null, pct: pct,
+        hit: pct == null ? null : pct >= 0.005 };
+    });
+    const priced = rows.filter((r) => r.pct != null);
+    const hit = priced.filter((r) => r.hit).length;
+    return {
+      rows: rows,
+      total: priced.length,
+      hit: hit,
+      rate: priced.length ? hit / priced.length : null,
+      avg: priced.length ? priced.reduce((t, r) => t + r.pct, 0) / priced.length : null,
+    };
+  }
+
   VST.temple = {
+    cleanWishes: cleanWishes,
+    addWish: addWish,
+    ledger: ledger,
     NAMES: NAMES,
     FORTUNES: FORTUNES,
     hash: hash,
