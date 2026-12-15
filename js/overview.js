@@ -72,8 +72,13 @@
   }
 
   // Giờ giao dịch HOSE (giờ VN): ATO 9:00–9:15, liên tục 9:15–11:30, nghỉ trưa 11:30–13:00, liên tục 13:00–14:30,
-  // ATC 14:30–14:45. Không tính ngày lễ.
+  // ATC 14:30–14:45. Ngày lễ: theo VST.marketClock (js/market-clock.js) nếu trang có nạp → "Nghỉ lễ …", không chạy realtime.
   function session(ms) {
+    const mc = typeof VST !== 'undefined' && VST.marketClock;
+    if (mc && typeof mc.isTradingDay === 'function' && !mc.isTradingDay(ms)) {
+      const p = mc.phase(ms);
+      if (p && p.holiday) return { id: 'closed', label: 'Nghỉ lễ ' + p.holiday, live: false, holiday: p.holiday };
+    }
     const d = new Date(ms + 7 * 3600 * 1000);
     const day = d.getUTCDay(), m = d.getUTCHours() * 60 + d.getUTCMinutes();
     const at = (h, mm) => h * 60 + (mm || 0);

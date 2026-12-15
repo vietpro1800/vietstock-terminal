@@ -3858,6 +3858,15 @@ kbd {
 .ov-note { margin: -4px 0 0; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .ov-hero { flex-direction: column; justify-content: space-between; gap: 12px; padding: 14px 16px; }
+/* Thẻ lời chào nổi bật hơn: vầng sáng màu nhấn ở góc trái, lời chào chữ dải màu (chữ thường nếu trình duyệt không hỗ trợ). */
+.panel.ov-hero { background: radial-gradient(60% 140% at 0% 0%, var(--accent-soft), transparent 70%), var(--sheen), var(--bg-panel); }
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .ov-hero h2 {
+    background: linear-gradient(90deg, var(--text), var(--accent)); -webkit-background-clip: text; background-clip: text;
+    color: transparent; -webkit-text-fill-color: transparent;
+  }
+}
+.ov-session.closed i { background: var(--text-dim); }
 /* Lời chào bên trái, ngày + trạng thái phiên chữ nhỏ xếp 2 dòng ngay bên phải (xuống dòng nếu hẹp). */
 .ov-hello { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; min-width: 0; }
 .ov-hero h2 { font-size: 20px; line-height: 1.25; margin: 0; overflow-wrap: anywhere; }
