@@ -483,6 +483,8 @@
       [['A–Z', '0–9'], 'Gõ thẳng để tìm mã, Enter đổi mã ô đang chọn'],
       [['Alt', 'T'], 'Đường xu hướng'], [['Alt', 'H'], 'Đường ngang'], [['Alt', 'J'], 'Tia ngang'],
       [['Alt', 'V'], 'Đường dọc'], [['Alt', 'C'], 'Đường chữ thập'], [['Alt', 'F'], 'Fibonacci thoái lui'],
+      [['Alt', 'R'], 'Về khung nhìn mặc định'], [['Alt', 'I'], 'Thêm chỉ báo'], [['Alt', 'A'], 'Đặt cảnh báo giá'],
+      [['Alt', 'S'], 'Chụp ảnh biểu đồ'], [['Alt', 'P'], 'Phát lại nến'],
       [['Ctrl', 'Z'], 'Hoàn tác hình vẽ'], [['Ctrl', 'Y'], 'Làm lại hình vẽ'], [['Delete'], 'Xóa hình đang chọn'],
       [['Esc'], 'Hủy hình đang vẽ'] ] },
   ];
