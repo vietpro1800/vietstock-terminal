@@ -298,5 +298,27 @@ test('định dạng số', function () {
   eq(fx.sparkPath([1], 100, 20), '');
 });
 
+test('pairStats, related: thống kê một cặp', function () {
+  // EURUSD: EUR theo USD = 1 / giá; dựng giá 1,00 → 1,20 qua 2 năm lịch.
+  const dates = [], eur = [], jpy = [];
+  for (let i = 0; i < 300; i++) {
+    const d = new Date(Date.UTC(2025, 5, 1) + i * 2 * 86400000).toISOString().slice(0, 10);
+    dates.push(d);
+    const px = 1 + 0.2 * i / 299 + (i % 2 ? 0.002 : -0.002);
+    eur.push(1 / px);
+    jpy.push(150 - 10 * i / 299);
+  }
+  const series = { dates: dates, rates: { EUR: eur, JPY: jpy } };
+  const st = fx.pairStats('EURUSD', series, null);
+  ok(st && Math.abs(st.now - (1.2 + 0.002)) < 1e-9, 'giá hiện tại = điểm cuối');
+  ok(Math.abs(st.hi - st.now) < 1e-9 && st.pos === 1, 'đang ở đỉnh 52 tuần');
+  ok(st.n === 260 && st.lo < st.hi);
+  ok(st.vol > 0 && st.avgPips > 30 && st.avgPips < 50, 'biên độ TB ~40 pip');
+  ok(st.ytd > 0, 'tăng từ đầu năm');
+  ok(fx.pairStats('EURUSD', { dates: [], rates: {} }, null) === null);
+  const rel = fx.related('EURUSD', ['USDJPY', 'EURUSD'], series, 3);
+  ok(rel.length === 1 && rel[0].pair === 'USDJPY' && rel[0].r != null);
+});
+
 console.log((fail ? '✗' : '✓') + ' forex: ' + pass + ' đạt, ' + fail + ' lỗi');
 if (fail) process.exit(1);
