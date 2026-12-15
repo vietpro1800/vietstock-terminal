@@ -104,7 +104,13 @@
           if (s !== sym && i && i.sector === uni.sector && all[s]) peers.push(all[s]);
         });
       }
-      return { free: { symbol: sym, sector: uni ? uni.sector : null, ratio: ratio, val: val, peers: peers }, uni: uni,
+      // P/E, P/B các mã cùng ngành (tối đa 60 mã nhiều cổ phiếu nhất) → trung vị ngành cho mục Định giá.
+      let peerVals = null;
+      if (peers.length >= 3 && this.fund.getValuations) {
+        const list = peers.slice().sort((a, b) => (+b.shares || 0) - (+a.shares || 0)).slice(0, 60).map((p) => p.symbol);
+        peerVals = await this.fund.getValuations(list).catch(() => null);
+      }
+      return { free: { symbol: sym, sector: uni ? uni.sector : null, ratio: ratio, val: val, peers: peers, peerVals: peerVals }, uni: uni,
         adminNoFiin: this.admin, fiinSaved: !!unpacked };
     }
 

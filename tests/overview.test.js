@@ -345,5 +345,17 @@ test('peers: cùng ngành theo vốn hóa, trung vị, thứ hạng', function (
   eq(ov.peers('E', syms, ratios, prices, 3).rows.slice(-1)[0].symbol, 'E');
 });
 
+test('FundamentalSource.parseVndMulti: P/E, P/B nhiều mã theo trường code', function () {
+  const m = globalThis.VST.FundamentalSource.parseVndMulti({ data: [
+    { code: 'hpg', itemCode: '51006', value: 12, reportDate: '2026-12-10' },
+    { code: 'HPG', itemCode: '51012', value: 1.4, reportDate: '2026-12-11' },
+    { code: 'FPT', itemCode: '51006', value: 20, reportDate: '2026-12-11' },
+    { code: 'VNM', itemCode: '99999', value: 3 }, { itemCode: '51006', value: 9 } ] });
+  eq(m.HPG.pe, 12); eq(m.HPG.pb, 1.4); eq(m.HPG.date, '2026-12-11');
+  eq(m.FPT.pe, 20); eq(m.FPT.pb, null);
+  eq(m.VNM, undefined, 'không có P/E, P/B thì vắng');
+  eq(Object.keys(m).length, 2);
+});
+
 console.log('\n' + pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);
