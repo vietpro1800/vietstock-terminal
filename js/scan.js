@@ -246,7 +246,43 @@ VST.scan = (function () {
     return '\ufeff' + [header].concat(rows).map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n';
   }
 
+  // ---------- Bộ lọc của tôi (người dùng lưu, như "Saved screens" của TradingView) ----------
+  // [{ name, filters: { id tiêu chí → tham số } }], cùng dạng PRESETS.filters; tối đa SAVED_MAX, tên không trùng (không phân biệt hoa thường).
+  const SAVED_KEY = 'vst.scan.saved.v1';
+  const SAVED_MAX = 20;
+  function cleanFilters(f) {
+    const out = {};
+    Object.keys(f || {}).forEach(function (id) { if (BY_ID[id]) out[id] = normalize(id, f[id]); });
+    return out;
+  }
+  function cleanSaved(list) {
+    const out = [];
+    (Array.isArray(list) ? list : []).forEach(function (x) {
+      if (!x || typeof x.name !== 'string' || out.length >= SAVED_MAX) return;
+      const name = x.name.trim().replace(/\s+/g, ' ').slice(0, 40);
+      const filters = cleanFilters(x.filters);
+      if (!name || !Object.keys(filters).length) return;
+      if (out.some((o) => o.name.toLowerCase() === name.toLowerCase())) return;
+      out.push({ name: name, filters: filters });
+    });
+    return out;
+  }
+  // on: { id → true }, params: { id → tham số } (trạng thái trang) → { list, error }. Cùng tên thì ghi đè, mới lên đầu.
+  function saveFilter(list, name, on, params) {
+    list = cleanSaved(list);
+    name = String(name || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+    if (!name) return { list: list, error: 'Nhập tên bộ lọc.' };
+    const f = {};
+    Object.keys(on || {}).forEach(function (id) { if (on[id] && BY_ID[id]) f[id] = normalize(id, (params || {})[id]); });
+    if (!Object.keys(f).length) return { list: list, error: 'Chưa bật tiêu chí nào để lưu.' };
+    const rest = list.filter((x) => x.name.toLowerCase() !== name.toLowerCase());
+    if (rest.length === list.length && list.length >= SAVED_MAX) return { list: list, error: 'Tối đa ' + SAVED_MAX + ' bộ lọc, hãy xóa bớt.' };
+    return { list: [{ name: name, filters: f }].concat(rest), error: null };
+  }
+  function removeFilter(list, name) { return cleanSaved(list).filter((x) => x.name !== name); }
+
   return {
+    saved: { KEY: SAVED_KEY, MAX: SAVED_MAX, clean: cleanSaved, save: saveFilter, remove: removeFilter },
     CRITERIA: CRITERIA, PRESETS: PRESETS, PERF_PERIODS: PERF_PERIODS, toCsv: toCsv,
     metrics: metrics, run: run, defaults: defaults, normalize: normalize,
     criterion: (id) => BY_ID[id] || null,

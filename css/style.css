@@ -1164,6 +1164,12 @@ body.qt-modal-open { overflow: hidden; }
 .scan-presets { display: flex; flex-wrap: wrap; gap: 6px; }
 .scan-presets .chip { min-height: 40px; background: none; font: inherit; font-size: 12px; }
 .scan-presets .chip:hover { color: var(--text); background: var(--bg-hover); }
+.scan-save { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.scan-save .input { flex: 1 1 160px; min-width: 0; }
+.scan-saved-chip { display: inline-flex; align-items: center; }
+.scan-saved-chip .chip { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.scan-saved-del { min-width: 32px; min-height: 40px; border: 1px solid var(--border); border-left: 0; border-radius: 0 999px 999px 0; background: none; color: var(--text-dim); cursor: pointer; }
+.scan-saved-del:hover { color: var(--down); background: var(--bg-hover); }
 
 .scan-criteria { display: grid; gap: 6px; }
 .scan-crit { border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-elev); }

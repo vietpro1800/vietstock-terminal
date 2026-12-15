@@ -67,6 +67,28 @@ VST.auth.guard().then(function (ctx) {
       if (b) applyPreset(b.dataset.preset);
     });
 
+    renderSaved();
+    $('scan-saved').addEventListener('click', function (e) {
+      const del = e.target.closest('button[data-sdel]');
+      const list = readSaved();
+      if (del) {
+        const x = list[+del.dataset.sdel];
+        if (x && window.confirm('Xóa bộ lọc "' + x.name + '"?')) { writeSaved(scan.saved.remove(list, x.name)); renderSaved(''); }
+        return;
+      }
+      const b = e.target.closest('button[data-saved]');
+      const x = b && list[+b.dataset.saved];
+      if (x) { applyFilters(x.filters); renderSaved('Đã áp dụng "' + x.name + '".'); }
+    });
+    $('scan-save').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const r = scan.saved.save(readSaved(), $('scan-save-name').value, state.on, state.params);
+      if (r.error) { renderSaved(r.error); return; }
+      writeSaved(r.list);
+      $('scan-save-name').value = '';
+      renderSaved('Đã lưu "' + r.list[0].name + '".');
+    });
+
     const opt = (s) => '<option value="' + esc(s.id) + '">' + esc(s.label) + ' (' + (s.count || universe.length) + ' mã)</option>';
     $('scan-universe').innerHTML = opt(SCOPES[0]) +
       '<optgroup label="Theo sàn">' + SCOPES.filter((s) => s.id.indexOf('ex:') === 0).map(opt).join('') + '</optgroup>' +
@@ -169,14 +191,36 @@ VST.auth.guard().then(function (ctx) {
 
   function applyPreset(id) {
     const ps = scan.PRESETS.find((p) => p.id === id);
-    if (!ps) return;
+    if (ps) applyFilters(ps.filters);
+  }
+
+  function applyFilters(filters) {
     state.on = {};
-    Object.keys(ps.filters).forEach(function (cid) {
+    Object.keys(filters).forEach(function (cid) {
+      if (!scan.criterion(cid)) return;
       state.on[cid] = true;
-      state.params[cid] = scan.normalize(cid, Object.assign(scan.defaults(cid), ps.filters[cid]));
+      state.params[cid] = scan.normalize(cid, Object.assign(scan.defaults(cid), filters[cid]));
     });
     syncCriteria();
     changed();
+  }
+
+  function readSaved() {
+    try { return scan.saved.clean(JSON.parse(localStorage.getItem(scan.saved.KEY))); } catch (e) { return []; }
+  }
+
+  function writeSaved(list) {
+    try { localStorage.setItem(scan.saved.KEY, JSON.stringify(list)); } catch (e) { /* bỏ qua */ }
+  }
+
+  function renderSaved(msg) {
+    const list = readSaved();
+    $('scan-saved').innerHTML = list.length ? list.map((x, i) =>
+      '<span class="scan-saved-chip"><button type="button" class="chip" data-saved="' + i + '" title="' +
+        esc(Object.keys(x.filters).map((id) => scan.criterion(id).label).join(', ')) + '">' + esc(x.name) + '</button>' +
+      '<button type="button" class="scan-saved-del" data-sdel="' + i + '" aria-label="Xóa bộ lọc ' + esc(x.name) + '">×</button></span>').join('')
+      : '<span class="dim small">Chưa có. Bật các tiêu chí rồi đặt tên để lưu.</span>';
+    if (msg != null) $('scan-save-msg').textContent = msg;
   }
 
   function changed() {
