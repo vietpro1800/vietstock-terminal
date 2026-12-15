@@ -32,5 +32,14 @@ test('remove: bỏ đúng mã', function () {
   eq(W.remove(['HPG'], 'XXX'), ['HPG']);
 });
 
+test('addMany: thêm nhiều mã lên đầu, bỏ trùng, dừng khi đầy', function () {
+  let r = W.addMany(['FPT'], ['hpg', 'FPT', 'VNM', 'HPG', '#']);
+  eq(r.list, ['HPG', 'VNM', 'FPT']); eq(r.added, ['HPG', 'VNM']); eq(r.skipped, 1); eq(r.full, 0);
+  const near = []; for (let i = 0; i < W.MAX - 1; i++) near.push('M' + (100 + i));
+  r = W.addMany(near, ['AAA', 'BBB', 'CCC']);
+  eq(r.added, ['AAA']); eq(r.full, 2); eq(r.list.length, W.MAX);
+  r = W.addMany(null, ['SSI']); eq(r.list, ['SSI']);
+});
+
 console.log(pass + ' đạt, ' + fail + ' lỗi');
 process.exit(fail ? 1 : 0);
