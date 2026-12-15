@@ -254,7 +254,12 @@
 
   --radius: 16px;
   --radius-sm: 10px;
+  --radius-pill: 999px;
   --gutter: 12px;
+  /* Hệ thiết kế chung: thang khoảng cách (bội 4px) và cỡ chữ — dùng cho thành phần mới thay vì số rải rác. */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px;
+  --fs-xs: 11px; --fs-sm: 12px; --fs-md: 13px; --fs-base: 14px; --fs-lg: 16px; --fs-xl: 20px; --fs-2xl: 26px;
+  --tap: 40px;                 /* vùng bấm tối thiểu */
   color-scheme: dark;
 }
 
@@ -289,7 +294,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 8px; }
 ::-webkit-scrollbar-track { background: transparent; }
-.num, td.num, .tabular { font-variant-numeric: tabular-nums; }
+/* Số canh cột thẳng hàng ở mọi bảng, ô số liệu và thời gian. */
+.num, td.num, .tabular, table, time, kbd { font-variant-numeric: tabular-nums; }
 
 .sr-only {
   position: absolute; width: 1px; height: 1px; overflow: hidden;
@@ -2256,7 +2262,7 @@ body.shell {
 }
 .shell-help-body { overflow-y: auto; display: grid; gap: 14px; }
 .shell-help-body h3 { margin: 0 0 6px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-dim); }
-.shell-help-body dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; align-items: center; font-size: 13px; }
+.shell-help-body dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; align-items: center; font-size: var(--fs-md); }
 .shell-help-body dt { display: flex; align-items: center; gap: 3px; white-space: nowrap; }
 .shell-help-body dt i { font-style: normal; color: var(--text-dim); font-size: 11px; }
 .shell-help-body dd { margin: 0; color: var(--text); }
@@ -2313,9 +2319,9 @@ body.shell {
   }
 }
 .shell-dock-btn {
-  flex: 1 1 0; min-width: 0; min-height: 46px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  flex: 1 1 0; min-width: 0; min-height: calc(var(--tap) + 6px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   padding: 4px 2px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-dim);
-  font: inherit; font-size: 11px; line-height: 1.2; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  font: inherit; font-size: var(--fs-xs); line-height: 1.2; cursor: pointer; -webkit-tap-highlight-color: transparent;
   transition: color 0.15s, background 0.15s;
 }
 .shell-dock-btn span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2332,7 +2338,7 @@ body.shell {
   background: var(--sheen), var(--bg-panel); border: 1px solid var(--border); border-radius: 18px 18px 0 0; box-shadow: var(--pop-shadow);
 }
 .shell-more-head { display: flex; align-items: center; justify-content: space-between; font-size: 15px; }
-.shell-more-x { width: 40px; height: 40px; border: 0; border-radius: 999px; background: none; color: var(--text-dim); font-size: 22px; cursor: pointer; }
+.shell-more-x { width: var(--tap); height: var(--tap); border: 0; border-radius: 999px; background: none; color: var(--text-dim); font-size: 22px; cursor: pointer; }
 .shell-more-x:hover { background: var(--tint); color: var(--text); }
 .shell-more-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; overflow-y: auto; }
 .shell-more-item {
@@ -3623,8 +3629,8 @@ html.pr-report-open, html.pr-report-open body { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .px-flash-up, .px-flash-down { animation: none; } }
 /* Trạng thái đang tải / trống / lỗi dùng chung (<p class="state-msg is-loading|is-empty|is-error">). */
 .state-msg {
-  display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; min-height: 56px; padding: 14px 12px;
-  color: var(--text-dim); font-size: 13px; line-height: 1.45; text-align: center;
+  display: flex; align-items: center; justify-content: center; gap: var(--sp-2); margin: 0; min-height: 56px; padding: 14px var(--sp-3);
+  color: var(--text-dim); font-size: var(--fs-md); line-height: 1.45; text-align: center;
 }
 .state-msg::before { flex: none; content: ''; box-sizing: border-box; width: 16px; height: 16px; border-radius: 50%; }
 .state-msg.is-loading::before { border: 2px solid var(--border-strong); border-top-color: var(--accent); animation: spin 0.8s linear infinite; }
