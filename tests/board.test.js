@@ -41,5 +41,27 @@ test('addMany: thêm nhiều mã lên đầu, bỏ trùng, dừng khi đầy', f
   r = W.addMany(null, ['SSI']); eq(r.list, ['SSI']);
 });
 
+test('sắp xếp danh mục theo cột', function () {
+  eq(W.cleanSort(null), { key: '', dir: -1 });
+  eq(W.cleanSort({ key: 'xx', dir: 1 }), { key: '', dir: -1 });
+  let s = W.nextSort(null, 'pct'); eq(s, { key: 'pct', dir: -1 });
+  s = W.nextSort(s, 'pct'); eq(s, { key: 'pct', dir: 1 });
+  s = W.nextSort(s, 'pct'); eq(s, { key: '', dir: -1 });
+  eq(W.nextSort(null, 'symbol'), { key: 'symbol', dir: 1 });
+  eq(W.nextSort({ key: 'pct', dir: 1 }, 'price'), { key: 'price', dir: -1 });
+  const rows = [
+    { symbol: 'HPG', i: 0, price: 25, chg: 0.5, pct: 2 },
+    { symbol: 'FPT', i: 1, price: 120, chg: -1, pct: -0.8 },
+    { symbol: 'XXX', i: 2, price: null, chg: null, pct: null },
+    { symbol: 'ACB', i: 3, price: 24, chg: 0.7, pct: 3 },
+  ];
+  const sym = (l) => l.map((r) => r.symbol);
+  eq(sym(W.sortRows(rows, { key: 'pct', dir: -1 })), ['ACB', 'HPG', 'FPT', 'XXX']);
+  eq(sym(W.sortRows(rows, { key: 'pct', dir: 1 })), ['FPT', 'HPG', 'ACB', 'XXX']);
+  eq(sym(W.sortRows(rows, { key: 'price', dir: -1 })), ['FPT', 'HPG', 'ACB', 'XXX']);
+  eq(sym(W.sortRows(rows, { key: 'symbol', dir: 1 })), ['ACB', 'FPT', 'HPG', 'XXX']);
+  eq(sym(W.sortRows(rows.slice().reverse(), { key: '', dir: -1 })), ['HPG', 'FPT', 'XXX', 'ACB']);
+});
+
 console.log(pass + ' đạt, ' + fail + ' lỗi');
 process.exit(fail ? 1 : 0);

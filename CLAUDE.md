@@ -239,7 +239,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     bỏ qua khi `prefers-reduced-motion`. Kiểm thử: `node tests/chart-auto.test.js`.
     `js/backtest-chart.js` — biểu đồ trang backtest (Lightweight Charts), nạp sau `chart.js`.
   - `js/board.js` — danh mục theo dõi ở cột phải dashboard (Mã, Giá, +/-, %), sửa được như TradingView: ô `#wl-form` thêm mã lên đầu (chỉ mã có trong `VST.universe`,
-    tài sản thế giới, phái sinh, chỉ số), nút × từng dòng bỏ mã; lưu `localStorage` `vst.board.v1` (chưa lưu = `VST.config.boardSymbols`, tối đa 50; hàm thuần `VST.watchlist`);
+    tài sản thế giới, phái sinh, chỉ số), nút × từng dòng bỏ mã; lưu `localStorage` `vst.board.v1` (chưa lưu = `VST.config.boardSymbols`, tối đa 50; hàm thuần `VST.watchlist`); chạm tiêu đề cột Mã / Giá / +/- / % (`#board-head`) để sắp xếp như TradingView: giảm dần → tăng dần → thứ tự danh mục (Mã: tăng → giảm → bỏ), hàm thuần `watchlist.nextSort` / `sortRows`, lưu `vst.board.sort.v1`, giá realtime xếp lại tối đa 1 lần / 2 giây; danh mục đổi ở trang khác (vd. Lọc mã thêm mã) thì vẽ lại qua sự kiện `storage`;
     giá cổ phiếu cập nhật realtime qua `VST.SsiBoardFeed` (`PriceBoard.pushQuote`; ô giá nháy xanh / đỏ khi giá đổi bằng lớp chung `.px-flash-up` / `.px-flash-down`, sổ lệnh `.ob-last` cũng vậy). Kiểm thử: `node tests/board.test.js`.
   - `js/priceboard.js` — bảng giá kiểu SSI iBoard (`VST.PriceTable`: Trần/Sàn/TC, 3 bước giá mua/bán, khớp lệnh,
     tổng KL, cao/thấp, ĐTNN mua/bán (KL, `q.foreign`); trần/sàn tính bằng hàm thuần `VST.priceboard.priceLimits`; bấm tiêu đề cột để sắp xếp

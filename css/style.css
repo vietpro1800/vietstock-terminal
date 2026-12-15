@@ -468,6 +468,16 @@ body:not(.pbpage):not(.fa):not(.tppage):not(.hmpage) .panel tbody tr:hover { bac
 .board .sym { font-weight: 600; }
 .board .vol { color: var(--text-dim); }
 .board tbody tr[data-symbol] { cursor: pointer; }
+/* Tiêu đề danh mục theo dõi bấm để sắp xếp (giảm dần → tăng dần → thứ tự danh mục). */
+.board th .wl-sort {
+  all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 2px; min-height: 28px;
+  font: inherit; color: inherit;
+}
+.board th.num .wl-sort { justify-content: flex-end; width: 100%; }
+.board th .wl-sort:hover { text-decoration: underline; }
+.board th .wl-sort:focus-visible { box-shadow: var(--ring); border-radius: 4px; }
+.board th[aria-sort="ascending"], .board th[aria-sort="descending"] { font-weight: 600; }
+.board th .wl-arrow { font-size: 9px; min-width: 0; }
 .board tbody tr[data-symbol]:hover { background: var(--bg-hover); }
 .board tbody tr.active { background: var(--bg-active); }
 
