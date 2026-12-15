@@ -100,7 +100,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   (mã HOSE/HNX có tham chiếu lệch giá đóng cửa trước > 1,5% và mã mới niêm yết thì tải lại nến riêng; UPCoM chờ lần tải lại tuần). Trang chỉ bắt đầu tải sau lượt tải đầu của Tổng quan.
   Kiểm thử: `node tests/ma-breadth.test.js`.
   **Thanh trạng thái thị trường** dưới cùng khung (`#shell-ticker`, lớp CSS tiền tố `mt-`, `js/market-bar.js`, nạp sau `shell.js`; chỉ chạy khi `<html>` bỏ `auth-checking`): trạng thái phiên HOSE + đếm ngược tới giai đoạn kế tiếp
-  (hàm thuần `js/market-clock.js` `VST.marketClock`: `phase` pre/ato/open/lunch/atc/pt (thỏa thuận 14:45–15:00)/closed, không tính ngày lễ; `countdown`, `vnTime`; kiểm thử `node tests/market-clock.test.js`),
+  (hàm thuần `js/market-clock.js` `VST.marketClock`: `phase` pre/ato/open/lunch/atc/pt (thỏa thuận 14:45–15:00)/closed, ngày lễ `holidays(năm)` ước tính theo luật (Tết Dương lịch, Tết Nguyên đán cuối năm âm → mùng 4, Giỗ Tổ, 30/4, 1/5, 2/9 + 1 ngày, rơi cuối tuần thì bù; lịch âm thuật toán Hồ Ngọc Đức), sửa theo lịch công bố bằng `VST.config.marketHolidays = { add, remove }`; `countdown`, `vnTime`; kiểm thử `node tests/market-clock.test.js`),
   dải chỉ số chạy chữ VN-Index / VN30 / HNX / UPCoM / VN30F1M (nến ngày `VndirectSource`, 60 giây trong phiên, 10 phút ngoài phiên, dừng khi tab ẩn; rê chuột dừng chạy, `prefers-reduced-motion` thì đứng yên), bấm → Đồ thị kỹ thuật; giờ VN.
   Biểu tượng trang `img/favicon.svg` (`<link rel="icon">` ở mọi trang, ngay sau preconnect fonts.gstatic).
   Con nhện hiệu ứng (`VST.spider`, `js/spider.js`): canvas `#shell-fx` phủ vùng trang (pointer-events: none), nhảy liên tục

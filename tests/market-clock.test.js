@@ -33,6 +33,29 @@ test('phase: sau 15:00 → mở cửa sáng hôm sau; thứ Sáu → thứ Hai; 
   eq(C.phase(vn('2026-12-21T00:30:00')).id, 'pre', 'thứ Hai rạng sáng (UTC còn Chủ nhật)');
 });
 
+test('ngày lễ: lịch âm (Tết, Giỗ Tổ) và nghỉ bù', function () {
+  const k = C._;
+  eq(k.key(k.jdToMs(k.lunarToJd(1, 1, 2025))), '2025-01-29', 'Tết 2025');
+  eq(k.key(k.jdToMs(k.lunarToJd(1, 1, 2026))), '2026-02-17', 'Tết 2026');
+  eq(k.key(k.jdToMs(k.lunarToJd(1, 1, 2027))), '2027-02-06', 'Tết 2027');
+  eq(k.key(k.jdToMs(k.lunarToJd(10, 3, 2026))), '2026-04-26', 'Giỗ Tổ 2026');
+  const h26 = C.holidays(2026);
+  ['2026-01-01', '2026-02-16', '2026-02-20', '2026-04-27', '2026-04-30', '2026-05-01', '2026-09-02'].forEach(function (d) { eq(!!h26[d], true, d); });
+  eq(!!h26['2026-04-26'], false, 'Giỗ Tổ Chủ nhật bù sang thứ Hai');
+  eq(C.holidays(2027)['2027-05-03'], 'Quốc tế Lao động', '1/5/2027 thứ Bảy bù thứ Hai');
+  const p = C.phase(vn('2026-02-18T10:00:00'));
+  eq(p.id, 'closed'); eq(p.label, 'Nghỉ lễ Tết Nguyên đán'); eq(p.next.at, vn('2026-02-23T09:00:00'));
+  eq(C.phase(vn('2026-12-31T16:00:00')).next.at, vn('2027-01-04T09:00:00'), '1/1/2027 thứ Sáu');
+  eq(C.isTradingDay(vn('2026-12-15T10:00:00')), true); eq(C.isTradingDay(vn('2026-04-30T10:00:00')), false);
+});
+
+test('ngày lễ: sửa bằng VST.config.marketHolidays', function () {
+  globalThis.VST.config = { marketHolidays: { add: ['2028-03-15'], remove: ['2028-01-03'] } };
+  const h = C.holidays(2028);
+  eq(h['2028-03-15'], 'Nghỉ lễ'); eq(!!h['2028-01-03'], false);
+  delete globalThis.VST.config;
+});
+
 test('countdown, vnTime', function () {
   eq(C.countdown(65000), '01:05'); eq(C.countdown(3 * 3600000 + 61000), '3:01:01'); eq(C.countdown(-5), '00:00');
   eq(C.vnTime(vn('2026-12-15T09:07:03')), '09:07:03');
