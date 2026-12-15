@@ -19,6 +19,7 @@ window.VST = window.VST || {};
   const DRAW_GROUP = 'drawings';
   const DRAW_KEY = 'vst.drawings.v1';
   const TOOL_PREFS_KEY = 'vst.drawtools.v1';
+  const ALERT_GROUP = 'alerts'; // đường mức cảnh báo giá của mã (chỉ xem, không lưu như hình vẽ)
   const AUTO_GROUP = 'auto'; // hình do nút "AI Art" tạo (js/chart-auto.js), tách khỏi hình người dùng vẽ; hình đã sửa chuyển sang nhóm hình vẽ và được lưu
   const AUTO_KEY = 'vst.autodraw.v1';
   const AUTO_RIGHT = 230; // khoảng trống tối đa bên phải nến cuối khi bật kịch bản (px); màn hẹp dùng 35% bề ngang
@@ -2433,7 +2434,32 @@ window.VST = window.VST || {};
       this._renderAutoBtn();
     }
 
+    // Đường mức cảnh báo giá (nút "Báo giá" / trang Cảnh báo): list = [{ price, label }]; nét đứt màu đứng giá, nhãn ở mép phải.
+    // Vẽ bằng overlay vstAutoLine (js/chart-auto.js), chỉ xem: không chọn / kéo được, không vào danh sách hình vẽ.
+    setAlertLines(list) {
+      this._alertLines = (list || []).filter((a) => a && isFinite(a.price) && a.price > 0).slice(0, 20);
+      this._drawAlertLines();
+    }
+
+    _drawAlertLines() {
+      if (!this.chart || this._dead || !VST.chartAuto) return;
+      const lines = this._alertLines || [];
+      if (!lines.length && !this._alertDrawn) return;
+      this.chart.removeOverlay({ groupId: ALERT_GROUP });
+      this._alertDrawn = false;
+      const data = this.chart.getDataList();
+      if (!lines.length || data.length < 2) return;
+      const t0 = data[0].timestamp, t1 = data[data.length - 1].timestamp;
+      this.chart.createOverlay(lines.map((a) => ({
+        name: 'vstAutoLine', groupId: ALERT_GROUP, lock: true,
+        points: [{ timestamp: t0, value: a.price }, { timestamp: t1, value: a.price }],
+        extendData: { color: C.ref || '#f0b90b', dash: true, size: 1, extend: 'right', text: a.label, textAt: 'edge', fixed: true, edge: this._auto.room || 0 },
+      })));
+      this._alertDrawn = true;
+    }
+
     _scheduleAuto() {
+      this._drawAlertLines();
       if (!VST.chartAuto) return;
       // Đang vẽ hiệu ứng: dữ liệu làm mới (nến mới, giá realtime) chờ vẽ xong mới vẽ lại; đổi mã / khung thì dừng hiệu ứng.
       const a = this._auto.anim;
