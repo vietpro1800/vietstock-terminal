@@ -1,0 +1,36 @@
+// Kiểm thử danh mục theo dõi sửa được của Đồ thị kỹ thuật (VST.watchlist trong js/board.js). Chạy: node tests/board.test.js
+const path = require('path');
+global.window = global;
+require(path.join(__dirname, '..', 'js', 'board.js'));
+const W = VST.watchlist;
+
+let pass = 0, fail = 0;
+function test(name, fn) {
+  try { fn(); pass++; console.log('  ✓ ' + name); } catch (e) { fail++; console.log('  ✗ ' + name + '\n    ' + e.message); }
+}
+function eq(a, b) { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error('mong ' + JSON.stringify(b) + ', nhận ' + JSON.stringify(a)); }
+
+test('clean: chưa lưu → mặc định; viết hoa, bỏ trùng, bỏ mã sai, tối đa MAX', function () {
+  eq(W.clean(null, ['HPG', 'FPT']), ['HPG', 'FPT']);
+  eq(W.clean(['hpg', 'HPG', 'x', '', null, 'VN30F1M', 'a-b'], ['FPT']), ['HPG', 'VN30F1M']);
+  eq(W.clean([], ['FPT']), []);
+  const many = []; for (let i = 0; i < 80; i++) many.push('M' + (100 + i));
+  eq(W.clean(many).length, W.MAX);
+});
+
+test('add: thêm lên đầu, báo trùng / sai / đầy', function () {
+  let r = W.add(['FPT'], ' hpg ');
+  eq(r, { list: ['HPG', 'FPT'], error: null });
+  r = W.add(['FPT'], 'fpt'); eq(r.list, ['FPT']); eq(!!r.error, true);
+  r = W.add(['FPT'], '#'); eq(!!r.error, true);
+  const full = []; for (let i = 0; i < W.MAX; i++) full.push('M' + (100 + i));
+  r = W.add(full, 'HPG'); eq(r.list.length, W.MAX); eq(!!r.error, true);
+});
+
+test('remove: bỏ đúng mã', function () {
+  eq(W.remove(['HPG', 'FPT', 'VNM'], 'FPT'), ['HPG', 'VNM']);
+  eq(W.remove(['HPG'], 'XXX'), ['HPG']);
+});
+
+console.log(pass + ' đạt, ' + fail + ' lỗi');
+process.exit(fail ? 1 : 0);

@@ -105,7 +105,10 @@ VST.auth.guard().then(function (ctx) {
   if (!hasCharts) showNotice('Không tải được thư viện biểu đồ. Kiểm tra kết nối Internet rồi tải lại trang.');
   const activeView = () => (rt[state.active] && rt[state.active].view) || null;
 
-  const board = new VST.PriceBoard($('board-body'), source, selectSymbol);
+  // Danh mục theo dõi sửa được (thêm ở ô trên bảng, × ở từng dòng), lưu localStorage vst.board.v1; giá cổ phiếu cập nhật realtime SSI.
+  const WL = VST.watchlist;
+  const wl = { list: WL.clean(loadJson(WL.KEY), cfg.boardSymbols), feed: VST.SsiBoardFeed ? new VST.SsiBoardFeed() : null };
+  const board = new VST.PriceBoard($('board-body'), source, selectSymbol, { onRemove: removeWatch });
   // Sổ lệnh realtime (nguồn WebSocket trong data.js) và thảo luận theo mã.
   const feed = new VST.SsiRealtimeFeed();
   const book = new VST.OrderBook($('orderbook'));
@@ -154,6 +157,8 @@ VST.auth.guard().then(function (ctx) {
       else savePrefs();
     },
   };
+  bindWatch();
+  watchBoardRealtime();
   setInterval(tick, cfg.refreshMs);
   setInterval(renderClock, 1000);
   renderClock();
@@ -712,10 +717,65 @@ VST.auth.guard().then(function (ctx) {
     return true;
   }
 
+  function loadJson(key) {
+    try { const v = JSON.parse(localStorage.getItem(key)); return v && Array.isArray(v.list) ? v.list : null; } catch (e) { return null; }
+  }
+
+  function saveWatch() {
+    try { localStorage.setItem(WL.KEY, JSON.stringify({ list: wl.list })); } catch (e) { /* bộ nhớ đầy: bỏ qua */ }
+  }
+
+  // Mã nhận giá realtime SSI: cổ phiếu niêm yết (không phải chỉ số, phái sinh, tài sản thế giới).
+  function isStock(s) {
+    if (globalAssets[s] || /^VN30F/.test(s) || /INDEX$|^VN30$|^HNX30$|^VN100$/.test(s)) return false;
+    return VST.universe && VST.universe.info ? !!VST.universe.info[s] : /^[A-Z0-9]{3}$/.test(s);
+  }
+
+  function watchBoardRealtime() {
+    if (!wl.feed) return;
+    const syms = wl.list.filter(isStock);
+    if (!syms.length) { wl.feed.watch([], null, null); return; }
+    wl.feed.watch(syms, (q) => board.pushQuote(q), function () {});
+  }
+
+  function bindWatch() {
+    const form = $('wl-form');
+    if (!form) return;
+    const input = $('wl-input'), msg = $('wl-msg');
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      const sym = canonical(String(input.value || '').trim().toUpperCase());
+      const known = !VST.universe || !VST.universe.info || VST.universe.info[sym] || globalAssets[sym] || /^VN30F/.test(sym) ||
+        cfg.priceboard.indices.some((ix) => ix.symbol === sym);
+      const r = known ? WL.add(wl.list, sym) : { list: wl.list, error: 'Không tìm thấy mã ' + sym + '.' };
+      msg.hidden = !r.error;
+      msg.textContent = r.error || '';
+      if (r.error) return;
+      wl.list = r.list;
+      input.value = '';
+      saveWatch();
+      refreshBoard();
+      watchBoardRealtime();
+    });
+    input.addEventListener('input', function () { msg.hidden = true; });
+  }
+
+  function removeWatch(sym) {
+    wl.list = WL.remove(wl.list, sym);
+    saveWatch();
+    const tr = $('board-body').querySelector('tr[data-symbol="' + sym + '"]');
+    if (tr) tr.remove();
+    refreshBoard(); // lượt tải đang chạy (danh mục cũ) bị bỏ qua
+    watchBoardRealtime();
+  }
+
   async function refreshBoard() {
     try {
-      const errors = await board.refresh(cfg.boardSymbols);
-      if (errors.length === cfg.boardSymbols.length) {
+      const syms = wl.list.slice();
+      const errors = await board.refresh(syms);
+      // Giá realtime đã nhận mới hơn nến ngày vừa tải → giữ lại.
+      if (wl.feed) syms.forEach((x) => { if (wl.feed.last[x]) board.pushQuote(wl.feed.last[x]); });
+      if (syms.length && errors.length === syms.length) {
         showNotice('Không tải được bảng giá. ' + messageOf(errors[0]));
         return false;
       }
