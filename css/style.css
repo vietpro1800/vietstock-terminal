@@ -2516,6 +2516,12 @@ body.hmpage { background: var(--hm-bg); --shadow: none; --sheen: none; }
 .hm-tile.hm-z .hm-pct { color: var(--ref); }
 .hm-tile.hm-flash { animation: hm-flash 0.8s ease-out; }
 @keyframes hm-flash { from { filter: brightness(1.6); } to { filter: none; } }
+.hm-find { flex: 0 1 120px; min-width: 96px; }
+.hm-find .input { width: 100%; height: 40px; font-size: 14px; text-transform: uppercase; }
+/* Ô vừa tìm: viền sáng + nhấp nháy 3 lần, giữ viền đến lần tìm sau. */
+.hm-tile.hm-found { box-shadow: inset 0 0 0 3px var(--hm-text); z-index: 2; animation: hm-found 0.6s ease-in-out 3; }
+@keyframes hm-found { 50% { filter: brightness(1.8); } }
+@media (prefers-reduced-motion: reduce) { .hm-tile.hm-found { animation: none; } }
 
 .hm-d5 { background: var(--hm-d5); } .hm-d4 { background: var(--hm-d4); } .hm-d3 { background: var(--hm-d3); }
 .hm-d2 { background: var(--hm-d2); } .hm-d1 { background: var(--hm-d1); } .hm-z { background: var(--hm-z); }
@@ -5082,3 +5088,14 @@ a.ov-ix:hover { border-color: var(--border-strong); transform: translateY(-1px);
   font-size: var(--fs-sm); line-height: 1.5;
 }
 .hlp-tip[hidden] { display: none; }
+
+/* ===== Vĩ mô: Thị trường tài chính Việt Nam (lớp mc-vnf-) ===== */
+.mc-vnf-h { margin: var(--sp-3) 0 var(--sp-2); font-size: var(--fs-sm); font-weight: 600; color: var(--text-dim); }
+.mc-vnf-wrap { overflow-x: auto; }
+.mc-vnf-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.mc-vnf-table th, .mc-vnf-table td { padding: 6px var(--sp-2); border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+.mc-vnf-table th { font-weight: 600; color: var(--text-dim); font-size: var(--fs-xs); }
+.mc-vnf-table .num { text-align: right; }
+.mc-vnf-table tbody tr:nth-child(even) { background: var(--row-alt); }
+.mc-vnf-rates { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 768px) { .mc-vnf-rates { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

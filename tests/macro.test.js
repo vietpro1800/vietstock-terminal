@@ -200,5 +200,16 @@ test('hộp biểu đồ: tóm tắt kỳ mới nhất, giá trị tại thời 
   eq(lines[1], 'T1/2026,3,'); eq(lines[2], 'T2/2026,5,4.5'); eq(lines.length, 3);
 });
 
+test('bảng tỷ giá Vietcombank: thứ tự, bỏ mã thiếu, chênh lệch mua bán', function () {
+  const v = { rates: { EUR: { buy: 27000, transfer: 27100, sell: 28000 }, USD: { buy: 25000, transfer: 25100, sell: 25500 },
+    KRW: { buy: null, transfer: 17, sell: 20 }, XYZ: { buy: 1, transfer: 1, sell: 2 }, JPY: { buy: 160, transfer: null, sell: 170 }, GBP: { buy: 1, transfer: 1, sell: null } } };
+  const r = mc.vcbRows(v);
+  eq(r.map(x => x.code).join(','), 'USD,EUR,JPY,KRW');
+  eq(r[0].name, 'Đô la Mỹ'); eq(+r[0].spread.toFixed(4), +((400 / 25500) * 100).toFixed(4));
+  eq(+r[2].spread.toFixed(4), +((10 / 170) * 100).toFixed(4));
+  eq(mc.vcbRows(null).length, 0);
+  eq(mc.vcbRows(v, ['EUR']).length, 1);
+});
+
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);

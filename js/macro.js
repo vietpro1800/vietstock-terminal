@@ -356,6 +356,21 @@
     return out;
   }
 
+  // Bảng tỷ giá Vietcombank cho khối "Thị trường tài chính Việt Nam": các mã trong codes theo thứ tự, bỏ mã không có;
+  // spread = (bán − mua chuyển khoản) / bán × 100 (%), lấy mua tiền mặt nếu không có mua chuyển khoản.
+  const VCB_CODES = ['USD', 'EUR', 'JPY', 'CNY', 'GBP', 'AUD', 'SGD', 'KRW', 'THB', 'CHF', 'CAD', 'HKD'];
+  const CCY_NAMES = { USD: 'Đô la Mỹ', EUR: 'Euro', JPY: 'Yên Nhật', CNY: 'Nhân dân tệ', GBP: 'Bảng Anh', AUD: 'Đô la Úc', SGD: 'Đô la Singapore',
+    KRW: 'Won Hàn Quốc', THB: 'Baht Thái', CHF: 'Franc Thụy Sĩ', CAD: 'Đô la Canada', HKD: 'Đô la Hồng Kông' };
+  function vcbRows(v, codes) {
+    const rates = (v && v.rates) || {};
+    return (codes || VCB_CODES).filter(function (c) { return rates[c] && rates[c].sell > 0; }).map(function (c) {
+      const r = rates[c];
+      const b = r.transfer || r.buy;
+      return { code: c, name: CCY_NAMES[c] || c, buy: r.buy, transfer: r.transfer, sell: r.sell,
+        spread: b > 0 ? (r.sell - b) / r.sell * 100 : null };
+    });
+  }
+
   // ---------- DXY ----------
   // Công thức ICE: DXY = 50,14348112 × EURUSD^-0,576 × USDJPY^0,136 × GBPUSD^-0,119 × USDCAD^0,091 × USDSEK^0,042 × USDCHF^0,036.
   // r = tỷ giá theo USD (1 USD = r[EUR] EUR …) như Frankfurter/ECB trả về → EURUSD = 1/r.EUR, GBPUSD = 1/r.GBP.
@@ -643,7 +658,7 @@
     groupOf: groupOf, parseNum: parseNum, surprise: surprise, isInverse: isInverse,
     vnDayKey: vnDayKey, vnTime: vnTime, vnDayLabel: vnDayLabel, countdown: countdown,
     parseCalendar: parseCalendar, filterCalendar: filterCalendar, groupByDay: groupByDay, nextEvent: nextEvent, viTitle: viTitle,
-    parseFredCsv: parseFredCsv, parseCsv: parseCsv, parseBisCsv: parseBisCsv, parseImf: parseImf, parseWb: parseWb, parseVcb: parseVcb,
+    parseFredCsv: parseFredCsv, parseCsv: parseCsv, parseBisCsv: parseBisCsv, parseImf: parseImf, parseWb: parseWb, parseVcb: parseVcb, vcbRows: vcbRows, VCB_CODES: VCB_CODES,
     periodMs: periodMs, dxy: dxy, dxySeries: dxySeries, transform: transform, latest: latest, since: since, periodLabel: periodLabel,
     usActualSpec: usActualSpec, usActual: usActual, historyFor: historyFor, annualCell: annualCell, seriesCell: seriesCell,
     topicsOf: topicsOf, mergeNews: mergeNews, ago: ago, nextMeetings: nextMeetings,

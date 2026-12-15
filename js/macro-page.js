@@ -39,6 +39,7 @@ VST.auth.guard().then(function (ctx) {
     loadNews();
     loadTable();
     loadVietnam();
+    loadVnMarket();
   }
 
   // ---------- Trạng thái ----------
@@ -595,6 +596,67 @@ VST.auth.guard().then(function (ctx) {
     openChart('Việt Nam: ' + it.label, function () {
       return Promise.resolve({ series: it.big ? s.map(function (p) { return [p[0], p[1] / 1e9]; }) : s, freq: 'A', bars: true,
         dp: it.big ? 1 : it.dp == null ? 1 : it.dp, unit: it.big ? ' tỷ USD' : it.unit, note: 'World Bank (' + it.ind + '), theo năm.' });
+    });
+  });
+
+  // ---------- Thị trường tài chính Việt Nam ----------
+  // Tỷ giá Vietcombank (cùng nguồn ô USD/VND phía trên, đã có bộ nhớ đệm) + lãi suất cho vay / huy động / chênh lệch / thực theo năm của World Bank.
+  // Tỷ giá trung tâm NHNN, lãi suất liên ngân hàng, lợi suất trái phiếu Chính phủ: chưa có nguồn miễn phí đọc được từ trình duyệt → ghi chú, không tự đặt số.
+  const VNF_RATES = [
+    { id: 'lend', label: 'Lãi suất cho vay', ind: 'FR.INR.LEND' },
+    { id: 'dep', label: 'Lãi suất huy động', ind: 'FR.INR.DPST' },
+    { id: 'gap', label: 'Chênh lệch cho vay – huy động', ind: 'FR.INR.LNDP' },
+    { id: 'real', label: 'Lãi suất thực', ind: 'FR.INR.RINR' },
+  ];
+  const vnf = { fx: null, fxErr: null, rates: {} };
+
+  function loadVnMarket() {
+    renderVnMarket();
+    begin();
+    const jobs = [src.vcb().then(function (v) { vnf.fx = v; vnf.fxErr = null; }, function (e) { vnf.fxErr = e; throw e; })]
+      .concat(VNF_RATES.map(function (it) {
+        return src.wb(it.ind, ['VNM'], 20).then(function (o) { vnf.rates[it.id] = o.VNM || []; });
+      }));
+    Promise.allSettled(jobs).then(function (rs) {
+      const bad = rs.filter(function (r) { return r.status === 'rejected'; });
+      if (bad.length === rs.length) fail('vnmarket', bad[0].reason); else okBlock('vnmarket');
+      renderVnMarket();
+      end();
+    });
+  }
+
+  function renderVnMarket() {
+    const rows = mc.vcbRows(vnf.fx);
+    $('mc-vnf-time').textContent = vnf.fx && isFinite(vnf.fx.time) ? 'Cập nhật ' + vnDateTime(vnf.fx.time) : '';
+    $('mc-vnf-fx').innerHTML = rows.length ? rows.map(function (r) {
+      const dp = r.sell < 1000 ? 2 : 0;
+      return '<tr><td><b>' + esc(r.code) + '</b> <span class="dim">' + esc(r.name) + '</span></td>' +
+        '<td class="num">' + fmt(r.buy, dp) + '</td><td class="num">' + fmt(r.transfer, dp) + '</td><td class="num">' + fmt(r.sell, dp) + '</td>' +
+        '<td class="num">' + (r.spread == null ? '—' : fmt(r.spread, 2) + '%') + '</td></tr>';
+    }).join('') : '<tr><td colspan="5" class="state-msg ' + (vnf.fxErr ? 'is-error">Không tải được tỷ giá Vietcombank.' : vnf.fx ? 'is-empty">Chưa có số liệu.' : 'is-loading">Đang tải tỷ giá…') + '</td></tr>';
+    $('mc-vnf-rates').innerHTML = VNF_RATES.map(function (it) {
+      const s = vnf.rates[it.id];
+      const l = mc.latest(s);
+      const val = !s ? '…' : !l ? '—' : fmt(l.v, 2) + '%';
+      const chg = l && l.prev != null ? '<span class="mc-q-chg ' + sign(l.chg) + '">' + (l.chg > 0 ? '+' : '') + fmt(l.chg, 2) + ' điểm % so năm trước</span>' : '';
+      return '<button type="button" class="mc-vn-item" data-vnf="' + it.id + '"' + (l ? '' : ' disabled') + '>' +
+        '<span class="mc-q-label">' + esc(it.label) + '</span><span class="mc-q-val">' + esc(val) + '</span>' + chg +
+        '<span class="mc-q-sub">' + (l ? 'Năm ' + mc.periodLabel(l.t, 'A') + ' · World Bank' : 'World Bank') + '</span></button>';
+    }).join('');
+    $('mc-vnf-notes').innerHTML = [
+      'Nguồn: tỷ giá niêm yết của Vietcombank (cập nhật vài lần trong ngày); lãi suất bình quân năm của World Bank (FR.INR.LEND, FR.INR.DPST, FR.INR.LNDP, FR.INR.RINR), thường trễ 1–2 năm.',
+      'Chênh mua bán = (giá bán − giá mua chuyển khoản) / giá bán.',
+      'Tỷ giá trung tâm NHNN, lãi suất liên ngân hàng và lợi suất trái phiếu Chính phủ 10 năm: chưa có nguồn miễn phí đọc được từ trình duyệt (trang NHNN, HNX không cho đọc chéo) nên để trống, không tự đặt số.',
+    ].map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('');
+  }
+
+  $('mc-vnf-rates').addEventListener('click', function (e) {
+    const b = e.target.closest('[data-vnf]');
+    if (!b) return;
+    const it = VNF_RATES.find(function (x) { return x.id === b.dataset.vnf; });
+    const s = vnf.rates[it.id] || [];
+    openChart('Việt Nam: ' + it.label, function () {
+      return Promise.resolve({ series: s, freq: 'A', bars: true, dp: 2, unit: '%', note: 'World Bank (' + it.ind + '), theo năm.' });
     });
   });
 
