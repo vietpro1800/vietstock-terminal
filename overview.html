@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20270461"></script>
-  <script src="js/clock.js?v=20270461"></script>
+  <script src="js/theme.js?v=20270462"></script>
+  <script src="js/clock.js?v=20270462"></script>
   <title>Tổng quan · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270461">
+  <link rel="stylesheet" href="css/style.css?v=20270462">
 </head>
 <body>
   <header class="topbar">
@@ -230,32 +230,48 @@
       <div class="ov-news-wrap"><ul id="ov-news" class="ov-news-list"></ul></div>
     </section>
 
+    <!-- Nổi bật phiên: thanh khoản so TB 20 phiên (ov.liquidity) + top GTGD / KL, mã trần / sàn (ov.hotList) từ giá cả sàn + realtime SSI. -->
+    <section class="ov-mkt panel ov-tile ov-hot-tile" aria-labelledby="ov-hot-title">
+      <div class="ov-head">
+        <h2 id="ov-hot-title" class="ov-h">Nổi bật phiên</h2>
+        <span id="ov-hot-note" class="ov-tag dim"></span>
+      </div>
+      <div id="ov-liq" class="ov-liq"><div class="skeleton ov-sk-line"></div></div>
+      <div id="ov-hot-seg" class="ov-seg ov-hot-seg" role="group" aria-label="Danh sách">
+        <button type="button" data-hot="value" aria-pressed="true">Top GTGD</button>
+        <button type="button" data-hot="vol" aria-pressed="false">Top KL</button>
+        <button type="button" data-hot="ceil" aria-pressed="false">Trần</button>
+        <button type="button" data-hot="floor" aria-pressed="false">Sàn</button>
+      </div>
+      <div id="ov-hot" class="ov-hot"><div class="skeleton ov-sk-line"></div><div class="skeleton ov-sk-line"></div></div>
+    </section>
+
     <section class="ov-mkt ov-shortcuts" aria-label="Lối tắt" id="ov-shortcuts"></section>
   </main>
 
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20270461"></script>
-  <script src="js/auth.js?v=20270461"></script>
-  <script src="js/data.js?v=20270461"></script>
-  <script src="js/indicators.js?v=20270461"></script>
-  <script src="js/backtest.js?v=20270461"></script>
-  <script src="js/signals.js?v=20270461"></script>
-  <script src="js/universe.js?v=20270461"></script>
-  <script src="js/priceboard.js?v=20270461"></script>
-  <script src="js/consult.js?v=20270461"></script>
-  <script src="js/news.js?v=20270461"></script>
-  <script src="js/overview.js?v=20270461"></script>
-  <script src="js/turnover.js?v=20270461"></script>
-  <script src="js/turnover-card.js?v=20270461"></script>
-  <script src="js/impact.js?v=20270461"></script>
-  <script src="js/radar.js?v=20270461"></script>
-  <script src="js/ma-breadth.js?v=20270461"></script>
-  <script src="js/ma-breadth-card.js?v=20270461"></script>
-  <script src="js/snowflake.js?v=20270461"></script>
-  <script src="js/snowflake-build.js?v=20270461"></script>
-  <script src="js/snowflake-view.js?v=20270461"></script>
-  <script src="js/overview-symbol.js?v=20270461"></script>
-  <script src="js/overview-page.js?v=20270461"></script>
+  <script src="js/config.js?v=20270462"></script>
+  <script src="js/auth.js?v=20270462"></script>
+  <script src="js/data.js?v=20270462"></script>
+  <script src="js/indicators.js?v=20270462"></script>
+  <script src="js/backtest.js?v=20270462"></script>
+  <script src="js/signals.js?v=20270462"></script>
+  <script src="js/universe.js?v=20270462"></script>
+  <script src="js/priceboard.js?v=20270462"></script>
+  <script src="js/consult.js?v=20270462"></script>
+  <script src="js/news.js?v=20270462"></script>
+  <script src="js/overview.js?v=20270462"></script>
+  <script src="js/turnover.js?v=20270462"></script>
+  <script src="js/turnover-card.js?v=20270462"></script>
+  <script src="js/impact.js?v=20270462"></script>
+  <script src="js/radar.js?v=20270462"></script>
+  <script src="js/ma-breadth.js?v=20270462"></script>
+  <script src="js/ma-breadth-card.js?v=20270462"></script>
+  <script src="js/snowflake.js?v=20270462"></script>
+  <script src="js/snowflake-build.js?v=20270462"></script>
+  <script src="js/snowflake-view.js?v=20270462"></script>
+  <script src="js/overview-symbol.js?v=20270462"></script>
+  <script src="js/overview-page.js?v=20270462"></script>
 </body>
 </html>
