@@ -29,6 +29,7 @@
     $('shell-nav').innerHTML = allowed.map((p) =>
       '<a class="shell-tab" href="#' + p.id + '" data-id="' + p.id + '">' + VST.escapeHtml(p.label) + '</a>').join('');
     setupNavScroll();
+    setupDock();
     $('shell-user').innerHTML =
       '<span class="ub-email" title="' + VST.escapeHtml(ctx.profile.email) + '">' + VST.escapeHtml(ctx.profile.email) + '</span>' +
       '<button type="button" class="ub-btn ub-signout" data-action="signout" title="Đăng xuất" aria-label="Đăng xuất">' +
@@ -71,6 +72,64 @@
     openFromUrl();
     watchVersion();
   });
+
+  // ---------- Thanh điều hướng dưới (điện thoại) ----------
+  // 4 trang chính (trang đang mở nếu không nằm trong 4 trang này thì thay ô cuối) + nút "Tất cả" mở bảng mọi chức năng.
+  const DOCK_MAIN = ['overview', 'priceboard', 'dashboard', 'reader'];
+  const DOCK_ICON = {
+    overview: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>',
+    priceboard: '<path d="M4 5h16M4 10h16M4 15h16M4 20h16M9 5v15"/>',
+    dashboard: '<path d="M7 4v16M17 4v16"/><rect x="5" y="8" width="4" height="7" rx="0.8"/><rect x="15" y="6" width="4" height="9" rx="0.8"/>',
+    reader: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M9 9h6M9 13h6"/>',
+    more: '<circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/>',
+    page: '<rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 9h6M9 13h6M9 17h3"/>',
+  };
+  function dockIcon(id) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + (DOCK_ICON[id] || DOCK_ICON.page) + '</svg>'; }
+  function shortLabel(p) { return p.id === 'dashboard' ? 'Đồ thị' : p.label; }
+
+  function setupDock() {
+    const dock = $('shell-dock');
+    if (!dock || !allowed || !allowed.length) return;
+    document.body.classList.add('has-dock');
+    dock.hidden = false;
+    dock.addEventListener('click', function (e) {
+      const b = e.target.closest('[data-id]');
+      if (!b) return;
+      if (b.dataset.id === '__more') openMore(); else open(b.dataset.id);
+    });
+    $('shell-more-grid').innerHTML = allowed.map(function (p) {
+      return '<button type="button" class="shell-more-item" data-id="' + p.id + '">' + dockIcon(p.id) +
+        '<b>' + VST.escapeHtml(p.label) + '</b>' + (p.desc ? '<small>' + VST.escapeHtml(p.desc) + '</small>' : '') + '</button>';
+    }).join('');
+    $('shell-more').addEventListener('click', function (e) {
+      const it = e.target.closest('[data-id]');
+      const act = e.target.closest('[data-act]');
+      if (it) { closeMore(); open(it.dataset.id); }
+      else if (act && act.dataset.act === 'search') { closeMore(); openPalette(); }
+      else if (e.target === this || (act && act.dataset.act === 'close')) closeMore();
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('shell-more').hidden) closeMore(); });
+    renderDock();
+  }
+
+  function renderDock() {
+    const dock = $('shell-dock');
+    if (!dock || dock.hidden || !allowed) return;
+    const ids = DOCK_MAIN.filter(function (id) { return allowed.some(function (p) { return p.id === id; }); });
+    allowed.forEach(function (p) { if (ids.length < 4 && ids.indexOf(p.id) < 0) ids.push(p.id); });
+    if (current && ids.indexOf(current) < 0 && ids.length) ids[ids.length - 1] = current;
+    dock.innerHTML = ids.map(function (id) {
+      const p = allowed.find(function (x) { return x.id === id; });
+      return '<button type="button" class="shell-dock-btn" data-id="' + id + '"' + (id === current ? ' aria-current="page"' : '') + '>' +
+        dockIcon(id) + '<span>' + VST.escapeHtml(shortLabel(p)) + '</span></button>';
+    }).join('') + '<button type="button" class="shell-dock-btn" data-id="__more" aria-haspopup="dialog">' + dockIcon('more') + '<span>Tất cả</span></button>';
+    $('shell-more-grid').querySelectorAll('[data-id]').forEach(function (b) {
+      if (b.dataset.id === current) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+  }
+
+  function openMore() { $('shell-more').hidden = false; const b = $('shell-more').querySelector('[aria-current]') || $('shell-more').querySelector('button'); if (b) b.focus(); }
+  function closeMore() { $('shell-more').hidden = true; }
 
   // Địa chỉ iframe của trang id, kèm số phiên bản.
   function frameUrl(id, search) {
@@ -233,6 +292,7 @@
       }
     });
     renderMeta();
+    renderDock();
     lockTheme();
     requestAnimationFrame(navFade);
     // Đổi tab: kết thúc hiệu ứng đang chạy ở tab cũ, nhện chuyển sang các khung của tab mới.
