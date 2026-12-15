@@ -116,6 +116,7 @@ VST.auth.guard().then(function (ctx) {
       savePrefs();
       compute();
     });
+    $('sg-export').addEventListener('click', exportCsv);
     $('sg-side-filter').addEventListener('click', function (e) {
       const b = e.target.closest('button[data-v]');
       if (!b) return;
@@ -497,6 +498,8 @@ VST.auth.guard().then(function (ctx) {
     });
 
     renderSummary(state.rows.map((r) => Object.assign({}, r, sg.evaluate(r.sig, state.bars[r.symbol], state.prices[r.symbol]))));
+    state.lastRows = rows;
+    $('sg-export').disabled = !rows.length;
     if (!rows.length) {
       $('sg-list').innerHTML = '<tr><td colspan="' + (COLUMNS.length + 1) + '" class="dim">' +
         (enabled().length ? 'Không có tín hiệu nào trong ' + state.window + ' phiên gần nhất.' : 'Hãy chọn ít nhất một chiến lược.') + '</td></tr>';
@@ -519,6 +522,24 @@ VST.auth.guard().then(function (ctx) {
           (buy ? '' : '; với tín hiệu Bán, giá giảm là có lợi') + '"><b>' + fmtPct(r.pnl, true) + '</b></td>' +
         '<td class="num"><b>T+' + r.sessions + '</b></td></tr>';
     }).join('');
+  }
+
+  // Tải danh sách tín hiệu đang hiện (đúng lọc Mua/Bán và thứ tự sắp xếp) về máy dạng CSV.
+  function exportCsv() {
+    const rows = state.lastRows || [];
+    if (!rows.length) { showNotice('Chưa có tín hiệu nào để xuất.'); return; }
+    const r2 = (v, d) => (v == null || !isFinite(v) ? '' : Math.round(v * Math.pow(10, d)) / Math.pow(10, d));
+    const header = ['Mã', 'Tín hiệu', 'Chiến lược', 'Ngày báo', 'Giá báo', 'Giá hiện tại', 'Lãi/lỗ (%)', 'Số phiên (T+)'];
+    const body = rows.map((r) => [r.symbol, SIDE[r.sig.side], bt.STRATEGIES[r.sig.strategy].name, fmtDate(r.sig.time),
+      r2(r.sig.price, 4), r2(r.price, 4), r.pnl == null ? '' : r2(r.pnl * 100, 2), r.sessions]);
+    const blob = new Blob([bt.toCsv(header, body)], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'tin-hieu_' + new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10) + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
 
   function renderHead() {

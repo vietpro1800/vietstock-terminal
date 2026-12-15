@@ -272,7 +272,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   - `js/signals.js` — cảnh báo Mua/Bán thuần (`find` tín hiệu của các chiến lược `VST.backtest.STRATEGIES` trong N phiên,
     mỗi đợt liên tiếp chỉ tính phiên đầu; `evaluate` % lãi/lỗ từ giá đóng cửa ngày báo và số phiên T+).
     `js/signals-page.js` — logic `signals.html` (cấu hình `VST.config.signals`, thiết lập lưu `localStorage`, giá realtime
-    qua `VST.SsiBoardFeed`, thông báo trình duyệt khi có tín hiệu mới — chỉ khi web đang mở).
+    qua `VST.SsiBoardFeed`, thông báo trình duyệt khi có tín hiệu mới — chỉ khi web đang mở; nút `#sg-export` "Xuất CSV" tải danh sách tín hiệu đang hiện theo lọc Mua/Bán và thứ tự sắp xếp, `VST.backtest.toCsv`).
     Kiểm thử: `node tests/signals.test.js` (phải đạt hết nếu sửa `signals.js` hoặc `backtest.js`).
     **Cảnh báo giá** (như TradingView, thẻ `.sg-price`, lớp CSS tiền tố `sga-`): hàm thuần `js/price-alerts.js` (`VST.priceAlerts`: `OPS` giá ≥ / ≤ / cắt lên / cắt xuống /
     % tăng / giảm từ tham chiếu, `clean`, `normalize`, `check(a, giá trước, tin)`, `describe`; tối đa 50), lưu `localStorage` `vst.pricealerts.v1`; chỉ cổ phiếu có giá realtime SSI,
