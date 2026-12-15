@@ -259,6 +259,12 @@ window.VST = window.VST || {};
       if (!bank) m.ind.de = median(peers.map((p) => num(p.debtToEquity)).filter((x) => x != null && x >= 0));
       m.ind.dy = median(peers.map((p) => num(p.dividendYield)).filter((x) => x != null && x > 0));
     }
+    // P/E, P/B cùng ngành (FundamentalSource.getValuations): trung vị các số dương, cần ≥ 3 mã.
+    const pv = input.peerVals ? Object.keys(input.peerVals).filter((s) => s !== input.symbol).map((s) => input.peerVals[s]) : [];
+    const pes = pv.map((x) => num(x && x.pe)).filter((x) => x != null && x > 0 && x < 200);
+    const pbs = pv.map((x) => num(x && x.pb)).filter((x) => x != null && x > 0 && x < 50);
+    if (pes.length >= 3) m.ind.pe = median(pes);
+    if (pbs.length >= 3) m.ind.pb = median(pbs);
     return m;
   }
   function periodLabel(p) {

@@ -114,6 +114,19 @@
     eq(r.axes.find((a) => a.id === 'growth').known, 0);
   });
 
+  test('Nguồn miễn phí: trung vị P/E, P/B ngành từ peerVals (bỏ chính mã, số âm, quá lớn)', function () {
+    const ratio = { symbol: 'AAA', period: '2026Q3', roe: 0.2, roa: 0.1, debtToEquity: 0.5, dividendYield: 0.02, shares: 1e9 };
+    const peerVals = { AAA: { pe: 5, pb: 1 }, BBB: { pe: 10, pb: 1.5 }, CCC: { pe: 14, pb: 2 }, DDD: { pe: 20, pb: 3 },
+      EEE: { pe: -4, pb: 0.8 }, FFF: { pe: 900, pb: 99 } };
+    const m = SF.fromFree({ symbol: 'AAA', sector: 'Công nghệ Thông tin', ratio: ratio, val: { pe: 8, pb: 1.2 }, peers: [], peerVals: peerVals });
+    near(m.ind.pe, 14, 1e-12); near(m.ind.pb, 1.75, 1e-12, 'P/B âm vẫn bị bỏ, P/B của mã P/E âm vẫn dùng');
+    const r = SF.score(m);
+    eq(check(r, 'value', 'peInd').pass, true);
+    eq(check(r, 'value', 'pbInd').pass, true);
+    const m2 = SF.fromFree({ symbol: 'AAA', sector: 'Công nghệ Thông tin', ratio: ratio, val: { pe: 8, pb: 1.2 }, peers: [], peerVals: { BBB: { pe: 10, pb: 1 } } });
+    eq(m2.ind.pe == null, true, 'dưới 3 mã thì không có trung vị');
+  });
+
   test('Nguồn miễn phí, ngân hàng: VCSH / tổng tài sản từ nợ / VCSH, bỏ ROIC và thanh toán', function () {
     const m = SF.fromFree({ symbol: 'VVV', sector: 'Ngân hàng', ratio: { roe: 0.17, roa: 0.016, roic: 0, currentRatio: 0, quickRatio: 0,
       debtToEquity: 9, dividendYield: 0 }, val: { pe: 14, pb: 2.3 }, peers: [] });

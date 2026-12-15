@@ -412,7 +412,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     Sức khỏe / Cổ tức × 6 mục đạt–không đạt (0–6 mỗi trục, tổng 0–30; doanh nghiệp và ngân hàng có bộ mục riêng), màu hình theo tỷ lệ mục đạt / mục có số liệu
     (mức 1–5 đỏ → vàng → xanh, `--sf-1..5` suy từ màu giá). Mục thiếu số liệu không tính điểm, ghi "Cần tài khoản Pro" (bản miễn phí không có chỉ tiêu đó) hoặc "Thiếu dữ liệu".
     Số liệu chuẩn hóa `m` dựng bằng `fromFree` (mọi tài khoản: ratios.json quý gần nhất + P/E, P/B `FundamentalSource`, trung vị ngành ICB cấp 2 từ `VST.universe`;
-    không có tăng trưởng nhiều năm, giá trị hợp lý, chỉ tiêu ngân hàng ngoài VCSH/tổng tài sản) hoặc `fromFiin`/`buildFiin` (file FiinPro của Xếp hạng cơ bản + giá trị hợp lý
+    trung vị P/E, P/B ngành = `input.peerVals` từ `FundamentalSource.getValuations` (60 mã cùng ngành nhiều CP nhất, VNDirect 30 mã/lệnh, bỏ chính mã, P/E ≤ 0 hoặc ≥ 200, P/B ≤ 0 hoặc ≥ 50, cần ≥ 3 mã); không có tăng trưởng nhiều năm, giá trị hợp lý, chỉ tiêu ngân hàng ngoài VCSH/tổng tài sản) hoặc `fromFiin`/`buildFiin` (file FiinPro của Xếp hạng cơ bản + giá trị hợp lý
     `VST.valuation`; tăng trưởng kép 3 năm tới 12 tháng gần nhất, trung vị ngành / các ngân hàng trong file); `withPrice` tính lại P/E, P/B, lợi suất cổ tức theo giá;
     `pack`/`unpack` gói bộ số liệu; `score`, `svg`, `html` (lớp CSS tiền tố `sf-`). Ngưỡng ở `DEFAULTS` (ghi đè bằng `VST.config.snowflake` nếu đặt). Kiểm thử: `node tests/snowflake.test.js`.
     `js/snowflake-view.js` — khung một mã (`VST.SnowflakeView(el, { fund, admin, priceOf, lazy })`, dùng ở tab Cơ bản Đồ thị kỹ thuật và Tổng quan mã): tài khoản thường

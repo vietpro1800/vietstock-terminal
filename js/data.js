@@ -1078,6 +1078,36 @@ window.VST = window.VST || {};
       this.cache[symbol] = { at: Date.now(), data: data };
       return data;
     }
+
+    // P/E, P/B của nhiều mã (trung vị ngành cho bông tuyết bản miễn phí): mỗi nhóm 30 mã một lệnh VNDirect
+    // (where=code:A,B,C), mã đã có trong bộ nhớ thì bỏ qua. → { mã → { pe, pb, date, source } } (mã không có số thì vắng mặt).
+    async getValuations(symbols) {
+      const out = {};
+      const need = [];
+      (symbols || []).forEach((s) => {
+        s = String(s || '').trim().toUpperCase();
+        if (!/^[A-Z0-9]{3,10}$/.test(s)) return;
+        const c = this.cache[s];
+        if (c && Date.now() - c.at < this.ttlMs) out[s] = c.data; else need.push(s);
+      });
+      for (let i = 0; i < need.length; i += 30) {
+        const group = need.slice(i, i + 30);
+        for (const base of this.vndUrls) {
+          try {
+            const map = parseVndRatiosMulti(await fetchJson(base + '?filter=itemCode:51006,51012&where=code:' + group.join(',') +
+              '&order=reportDate&size=' + group.length * 4));
+            Object.keys(map).forEach((s) => {
+              if (group.indexOf(s) < 0) return;
+              map[s].source = 'VNDirect';
+              this.cache[s] = { at: Date.now(), data: map[s] };
+              out[s] = map[s];
+            });
+            break;
+          } catch (e) { /* thử nguồn sau */ }
+        }
+      }
+      return out;
+    }
   }
 
   // { data: [{ itemCode, itemName?, value, reportDate }] } → { pe, pb, date } hoặc null (hàm thuần, kiểm thử trong Node).
@@ -1093,6 +1123,22 @@ window.VST = window.VST || {};
       if (o.reportDate && (!out.date || o.reportDate > out.date)) out.date = String(o.reportDate).slice(0, 10);
     });
     return out.pe != null || out.pb != null ? out : null;
+  }
+
+  // Như parseVndRatios nhưng nhiều mã một lần (trường code của từng dòng) → { mã → { pe, pb, date } }.
+  function parseVndRatiosMulti(json) {
+    const by = {};
+    ((json && json.data) || []).forEach(function (o) {
+      const code = o && String(o.code || '').toUpperCase();
+      if (!code) return;
+      (by[code] = by[code] || []).push(o);
+    });
+    const out = {};
+    Object.keys(by).forEach(function (code) {
+      const r = parseVndRatios({ data: by[code] });
+      if (r) out[code] = r;
+    });
+    return out;
   }
 
   // TCBS: mảng các quý, mới nhất trước (hoặc { data: [...] }).
@@ -2382,6 +2428,7 @@ window.VST = window.VST || {};
   VST.kvStore = kvStore;
   MarketSnapshotSource.parse = parseVndPrices;
   FundamentalSource.parseVnd = parseVndRatios;
+  FundamentalSource.parseVndMulti = parseVndRatiosMulti;
   FundamentalSource.parseTcbs = parseTcbsRatios;
   VST.VndirectSource = VndirectSource;
   VST.BinanceSource = BinanceSource;
