@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20270460"></script>
-  <script src="js/clock.js?v=20270460"></script>
+  <script src="js/theme.js?v=20270461"></script>
+  <script src="js/clock.js?v=20270461"></script>
   <title>Backtest · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270460">
+  <link rel="stylesheet" href="css/style.css?v=20270461">
 </head>
 <body>
   <header class="topbar">
@@ -101,6 +101,15 @@
       <button id="bt-rank-run" type="button" class="btn btn-block bt-rank-run">Xếp hạng cả 52 chiến lược</button>
       <p class="form-hint">Xếp hạng: chạy mọi chiến lược trên cùng mã, khoảng thời gian, vốn, cắt lỗ/chốt lời và phí ở trên
         (tham số từng chiến lược lấy theo lần chạy gần nhất của bạn, chưa chạy thì mặc định). Nhóm G chỉ chạy với hợp đồng tương lai.</p>
+      <details id="bt-opt" class="bt-opt">
+        <summary>Tối ưu tham số</summary>
+        <div id="bt-opt-rows" class="bt-opt-rows"></div>
+        <p class="form-hint"><span id="bt-opt-count"></span></p>
+        <button id="bt-opt-run" type="button" class="btn btn-block">Chạy tối ưu</button>
+        <p class="form-hint">Chạy chiến lược đang chọn với mọi tổ hợp (tối đa 400) của 1–2 tham số đã tích, cùng mã, thời gian, vốn, cắt lỗ/chốt lời, phí ở trên;
+          tham số không tích giữ như ô nhập. Tổ hợp tốt nhất trên dữ liệu quá khứ thường nhờ may mắn (quá khớp): nên chọn vùng mà các ô lân cận cũng tốt
+          và kiểm lại ở khoảng thời gian, mã khác.</p>
+      </details>
     </form>
 
     <div class="bt-out">
@@ -123,6 +132,22 @@
       <p class="form-hint">Bấm tên chiến lược để chạy backtest chi tiết. Số GD = số lệnh đã đóng, "+1" là còn một vị thế đang mở.
         Bấm tiêu đề cột để đổi tiêu chí xếp hạng. Lưu ý: thử nhiều chiến lược trên cùng dữ liệu thì luôn có vài cái
         trông rất tốt nhờ may mắn — nên kiểm tra lại chiến lược đứng đầu trên khoảng thời gian khác và trên các mã khác trước khi dùng.</p>
+    </section>
+
+    <section id="bt-opt-res" class="panel bt-rank" hidden aria-live="polite">
+      <div class="bt-head">
+        <h2 id="bt-opt-title">Tối ưu tham số</h2>
+        <span id="bt-opt-range" class="unit"></span>
+      </div>
+      <p id="bt-opt-sum" class="bt-rank-sum"></p>
+      <div id="bt-opt-heat" class="bt-opt-heat" hidden></div>
+      <div class="table-scroll">
+        <table class="board bt-table bt-rank-table">
+          <thead id="bt-opt-head"></thead>
+          <tbody id="bt-opt-body"></tbody>
+        </table>
+      </div>
+      <p class="form-hint">Bấm "Dùng" để điền tham số vào ô và chạy backtest chi tiết. Bấm tiêu đề cột để đổi tiêu chí xếp hạng.</p>
     </section>
 
     <section id="bt-result" class="bt-result" hidden aria-live="polite">
@@ -186,13 +211,13 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
   <script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
-  <script src="js/config.js?v=20270460"></script>
-  <script src="js/auth.js?v=20270460"></script>
-  <script src="js/data.js?v=20270460"></script>
-  <script src="js/indicators.js?v=20270460"></script>
-  <script src="js/chart.js?v=20270460"></script>
-  <script src="js/backtest-chart.js?v=20270460"></script>
-  <script src="js/backtest.js?v=20270460"></script>
-  <script src="js/backtest-page.js?v=20270460"></script>
+  <script src="js/config.js?v=20270461"></script>
+  <script src="js/auth.js?v=20270461"></script>
+  <script src="js/data.js?v=20270461"></script>
+  <script src="js/indicators.js?v=20270461"></script>
+  <script src="js/chart.js?v=20270461"></script>
+  <script src="js/backtest-chart.js?v=20270461"></script>
+  <script src="js/backtest.js?v=20270461"></script>
+  <script src="js/backtest-page.js?v=20270461"></script>
 </body>
 </html>
