@@ -100,5 +100,18 @@ test('replayStart: bắt đầu ở 2/3 vùng nhìn, luôn còn nến trước v
   eq(T.replayStart(1), 0);
 });
 
+test('compareSeries: khớp theo thời gian, thiếu phiên lấy giá trước, bắt đầu cùng giá mã chính', function () {
+  const main = [1, 2, 3, 4].map((d) => ({ timestamp: d * 86400000, close: [10, 11, 12, 13][d - 1] }));
+  const bars = [{ time: 2 * 86400, close: 1000 }, { time: 4 * 86400, close: 1100 }, { time: 3 * 86400 + 3600, close: 1050 }];
+  const r = T.compareSeries(main, bars);
+  eq(r.value[0], null); eq(r.raw[0], null);  // chưa có dữ liệu so sánh
+  near(r.value[1], 11);                       // nến chung đầu tiên = giá mã chính
+  eq(r.raw[2], 1000);                         // phiên 3 chưa có (nến 3h sau) → giữ giá trước
+  near(r.value[3], 11 * 1.1);                 // +10% như mã so sánh
+  eq(T.compareSeries(main, []).value.every((v) => v === null), true);
+  const r2 = T.compareSeries(main, bars, 3);  // đặt gốc ở nến 4 (đầu vùng nhìn)
+  near(r2.value[3], 13); near(r2.value[1], 13 / 1.1);
+});
+
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);

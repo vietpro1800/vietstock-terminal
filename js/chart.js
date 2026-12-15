@@ -745,6 +745,13 @@ window.VST = window.VST || {};
         minValue: s.min != null ? s.min : null, maxValue: s.max != null ? s.max : null,
         shouldFormatBigNumber: !!BIG[s.id],
         figures: s.plots.map((pl) => figureOf(s, pl)),
+        // Đường tắt bằng tham số cùng tên = 0 (vd. MA của KL / RSI) thì không ghi "MA: n/a" ở chú thích.
+        regenerateFigures: (cp) => s.plots.map((pl) => {
+          const f = figureOf(s, pl);
+          const k = s.params.findIndex((x) => x.key === pl.key);
+          if (k >= 0 && +cp[k] === 0) delete f.title;
+          return f;
+        }),
         calc: (list, ind) => S.compute(s.id, list, paramsOf(s, ind.calcParams)),
         draw: (p) => drawExtras(s, p),
         createTooltipDataSource: (p) => ({
@@ -753,6 +760,35 @@ window.VST = window.VST || {};
           features: p.indicator.visible ? FEATURES_ON : FEATURES_OFF,
         }),
       });
+    });
+    // So sánh mã khác: một chỉ báo trên khung giá, tối đa CMP_MAX đường (extendData.series = [{ symbol, bars }]).
+    KC.registerIndicator({
+      name: 'VST_CMP', shortName: 'So sánh', series: 'price', precision: 2, calcParams: [],
+      shouldUpdate: () => ({ calc: true, draw: true }), // đổi gốc (extendData.base) khi cuộn → tính lại
+      figures: CMP_COLORS.map((col, k) => ({ key: 'c' + k, type: 'line', styles: () => ({ color: col, size: 2 }) })),
+      calc: (list, ind) => {
+        const base = (ind.extendData && ind.extendData.base) || 0;
+        const ser = ((ind.extendData && ind.extendData.series) || []).slice(0, CMP_MAX).map((x) => compareSeries(list, x.bars, base));
+        return list.map((_, i) => {
+          const o = {};
+          ser.forEach((r, k) => { o['c' + k] = r.value[i]; o['r' + k] = r.raw[i]; });
+          return o;
+        });
+      },
+      createTooltipDataSource: (p) => {
+        const ind = p.indicator, res = ind.result || [];
+        let i = p.crosshair && Number.isInteger(p.crosshair.dataIndex) ? p.crosshair.dataIndex : res.length - 1;
+        if (i >= res.length) i = res.length - 1;
+        const d = res[i] || {};
+        const ser = (ind.extendData && ind.extendData.series) || [];
+        return {
+          name: 'So sánh', calcParamsText: '', features: [],
+          legends: ser.slice(0, CMP_MAX).map((x, k) => ({
+            title: { text: x.symbol + ': ', color: CMP_COLORS[k] },
+            value: { text: d['r' + k] != null ? fmtPrice(d['r' + k], x.decimals != null ? x.decimals : 2) : '–', color: CMP_COLORS[k] },
+          })),
+        };
+      },
     });
   }
 
@@ -826,6 +862,32 @@ window.VST = window.VST || {};
     if (r === 'M') return { type: 'month', span: 1 };
     const m = parseInt(r, 10) || 1;
     return m >= 60 && m % 60 === 0 ? { type: 'hour', span: m / 60 } : { type: 'minute', span: m };
+  }
+
+  // So sánh mã khác (như "Compare" của TradingView): giá đóng cửa mã so sánh khớp theo thời gian với nến chính
+  // (thiếu phiên thì lấy giá gần nhất trước đó), rồi nhân hệ số để bằng giá mã chính ở nến chung đầu tiên —
+  // đường so sánh đi cùng thang giá; bật thang % thì đọc được ngay mức tăng giảm của hai mã từ đầu vùng nhìn.
+  // main: [{ timestamp (ms), close }]; bars: [{ time (giây), close }]. Trả { value: [], raw: [] } dài bằng main.
+  const CMP_MAX = 3;
+  const CMP_COLORS = ['#ff9800', '#e040fb', '#00bcd4'];
+  // base: chỉ số nến (thường là nến đầu vùng đang nhìn) bắt đầu đặt hệ số; trước đó dùng hệ số của nến chung đầu tiên từ base.
+  function compareSeries(main, bars, base) {
+    const n = main.length, value = new Array(n).fill(null), raw = new Array(n).fill(null);
+    base = Math.max(0, Math.min(n - 1, base | 0));
+    const b = (bars || []).filter((x) => x && Number.isFinite(x.close) && x.close > 0).slice().sort((x, y) => x.time - y.time);
+    let j = 0, last = null, factor = null;
+    for (let i = 0; i < n; i++) {
+      const t = main[i].timestamp;
+      while (j < b.length && b[j].time * 1000 <= t) { last = b[j].close; j++; }
+      if (last == null) continue;
+      raw[i] = last;
+      if (factor == null && i >= base && main[i].close > 0) factor = main[i].close / last;
+    }
+    if (factor == null) { // không có nến chung từ base: lấy nến chung cuối cùng trước đó
+      for (let i = n - 1; i >= 0; i--) if (raw[i] != null && main[i].close > 0) { factor = main[i].close / raw[i]; break; }
+    }
+    if (factor != null) for (let i = 0; i < n; i++) if (raw[i] != null) value[i] = raw[i] * factor;
+    return { value: value, raw: raw };
   }
 
   // Phát lại: tốc độ (ms mỗi nến: 1x, 3x, 10x) và vị trí bắt đầu = 2/3 vùng đang nhìn
@@ -1082,6 +1144,8 @@ window.VST = window.VST || {};
       this.chart.subscribeAction('onCrosshairChange', (c) => this._updateLegend(c));
       this.chart.subscribeAction('onIndicatorTooltipFeatureClick', (e) => this._onFeature(e));
       this.chart.subscribeAction('onPaneDrag', () => this._onPaneDrag());
+      // So sánh: đường so sánh bắt đầu cùng giá mã chính ở nến đầu vùng đang nhìn (như TradingView) → cuộn / thu phóng thì tính lại.
+      this.chart.subscribeAction('onVisibleRangeChange', () => this._rebaseCompare());
       patchYZoom(this.chart);
       this._legendY = null;
       this._legendTracked = patchLegendBottom(this.chart, (y) => this._placeLegendBtn(y));
@@ -1434,6 +1498,39 @@ window.VST = window.VST || {};
     // Ẩn các nến sau một mốc rồi cho chạy lại từng nến (tay hoặc tự động) để luyện đọc biểu đồ.
     // Trong lúc phát lại, dữ liệu mới từ setData chỉ cập nhật bản đầy đủ, không làm lộ nến tương lai.
     isReplaying() { return !!this._replay; }
+
+    _cmpBase() {
+      const vr = this.chart.getVisibleRange ? this.chart.getVisibleRange() : null;
+      return vr && Number.isFinite(vr.realFrom) ? Math.max(0, Math.floor(vr.realFrom)) : 0;
+    }
+
+    _rebaseCompare() {
+      if (!this._cmp || !this._cmp.length || this._cmpRaf) return;
+      this._cmpRaf = requestAnimationFrame(() => {
+        this._cmpRaf = 0;
+        if (this._dead || !this._cmp || !this._cmp.length) return;
+        const base = this._cmpBase();
+        if (base === this._cmpBaseIdx) return;
+        this._cmpBaseIdx = base;
+        this.chart.overrideIndicator({ id: 'vst_cmp', extendData: { series: this._cmp, base: base } });
+      });
+    }
+
+    // So sánh: list = [{ symbol, bars, decimals }] (tối đa 3); rỗng = bỏ so sánh.
+    setCompare(list) {
+      const ser = (list || []).filter((x) => x && x.symbol && x.bars && x.bars.length).slice(0, CMP_MAX)
+        .map((x) => ({ symbol: x.symbol, bars: x.bars.map((b) => ({ time: b.time, close: b.close })), decimals: x.decimals }));
+      const id = 'vst_cmp';
+      const has = this.chart.getIndicators && this.chart.getIndicators({ id: id }).length > 0;
+      if (!ser.length) { if (has) this.chart.removeIndicator({ id: id }); this._cmp = []; this._cmpSig = ''; return; }
+      const sig = ser.map((x) => { const l = x.bars[x.bars.length - 1]; return x.symbol + ':' + x.bars.length + ':' + l.time + ':' + l.close; }).join('|');
+      if (has && sig === this._cmpSig) return; // không đổi: khỏi tính lại
+      this._cmp = ser;
+      this._cmpSig = sig;
+      if (has) this.chart.removeIndicator({ id: id }); // tạo lại để chắc chắn tính lại với dữ liệu mới
+      this._cmpBaseIdx = this._cmpBase();
+      this.chart.createIndicator({ name: 'VST_CMP', id: id, paneId: CANDLE_PANE, extendData: { series: ser, base: this._cmpBaseIdx } }, true);
+    }
 
     startReplay() {
       if (this._replay) return;
@@ -2863,6 +2960,6 @@ window.VST = window.VST || {};
   VST.chartTools = {
     GROUPS: GROUPS, TOOLS: TOOLS, cleanDrawing: cleanDrawing, heikinAshi: heikinAshi, periodOf: periodOf,
     volRange: volRange, yZoomFactor: yZoomFactor, paneHeightFor: paneHeightFor, patchYZoom: patchYZoom,
-    autoSig: autoSig, clipStroke: clipStroke, AUTO_STROKE: AUTO_STROKE, replayStart: replayStart,
+    autoSig: autoSig, clipStroke: clipStroke, AUTO_STROKE: AUTO_STROKE, replayStart: replayStart, compareSeries: compareSeries,
   };
 })();

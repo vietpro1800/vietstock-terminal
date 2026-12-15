@@ -1619,6 +1619,33 @@ body.fa .notice { margin: 6px var(--gutter) 0; }
 }
 .fa-ind-btn:hover { background: var(--fa-row-a); }
 .fa-ind-btn i { font-style: italic; font-weight: 700; font-family: Georgia, serif; }
+/* So sánh mã (hộp dưới nút "So sánh" trên thanh công cụ Đồ thị kỹ thuật). */
+.cmp-wrap { position: relative; flex: none; }
+#cmp-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+#cmp-btn.active { color: var(--fa-tab); }
+.cmp-count { margin-left: 2px; padding: 0 5px; border-radius: 8px; background: var(--fa-tab); color: #fff; font-size: 10px; font-weight: 700; }
+.cmp-panel {
+  position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; width: 260px; max-width: calc(100vw - 16px); padding: 8px;
+  background: var(--fa-nav); border: 1px solid var(--fa-line); border-radius: 6px; box-shadow: var(--pop-shadow); color: var(--fa-text);
+}
+.cmp-form { display: flex; gap: 4px; }
+.cmp-form input {
+  flex: 1; min-width: 0; min-height: 36px; padding: 0 8px; border: 1px solid var(--fa-line); border-radius: 4px;
+  background: var(--fa-bar); color: var(--fa-text); font: inherit; text-transform: uppercase;
+}
+.cmp-form button, .cmp-quick button {
+  min-height: 36px; padding: 0 10px; border: 1px solid var(--fa-line); border-radius: 4px; background: none; color: var(--fa-text); font: inherit; font-size: 12px; cursor: pointer;
+}
+.cmp-form button:hover, .cmp-quick button:hover { background: var(--fa-row-a); }
+.cmp-quick { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.cmp-list { margin: 8px 0 0; padding: 0; list-style: none; }
+.cmp-list li { display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: 13px; font-weight: 600; }
+.cmp-list li i { width: 14px; height: 3px; border-radius: 2px; }
+.cmp-list li span { flex: 1; }
+.cmp-list li button { min-width: 36px; min-height: 36px; border: 0; background: none; color: var(--fa-dim); font-size: 18px; cursor: pointer; }
+.cmp-list li button:hover { color: var(--fa-text); }
+.cmp-list .cmp-empty { color: var(--fa-dim); font-weight: 400; }
+.cmp-note { margin: 6px 0 0; color: var(--fa-dim); font-size: 11px; line-height: 1.4; }
 /* Nút "AI Art" (js/chart-auto.js): sáng màu khi đang bật ít nhất một mục, kèm số mục. */
 .fa-auto-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .fa-auto-btn.on { color: var(--fa-tab); }
