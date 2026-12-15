@@ -1,0 +1,27 @@
+{
+  "name": "ThảoChi Stock",
+  "short_name": "ThảoChi",
+  "description": "Bảng giá, đồ thị kỹ thuật và phân tích chứng khoán Việt Nam",
+  "lang": "vi",
+  "dir": "ltr",
+  "id": "./index.html",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "orientation": "any",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "categories": ["finance"],
+  "icons": [
+    { "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "img/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "img/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "Bảng giá", "url": "./index.html#priceboard", "icons": [{ "src": "img/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Đồ thị kỹ thuật", "url": "./index.html#dashboard", "icons": [{ "src": "img/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Tổng quan", "url": "./index.html#overview", "icons": [{ "src": "img/icon-192.png", "sizes": "192x192" }] }
+  ]
+}
