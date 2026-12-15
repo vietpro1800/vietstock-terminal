@@ -772,7 +772,7 @@ VST.auth.guard().then(function (ctx) {
 
   // Chỉ cổ phiếu niêm yết mới có giá realtime SSI theo mã.
   function alertable(sym) {
-    if (globalAssets[sym] || /^VN30F/.test(sym) || cfg.priceboard.indices.some((ix) => ix.symbol === sym)) return false;
+    if (assetOf(sym) || /^VN30F/.test(sym) || cfg.priceboard.indices.some((ix) => ix.symbol === sym)) return false;
     return !VST.universe || !VST.universe.info || !!VST.universe.info[sym];
   }
 
