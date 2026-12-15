@@ -5063,3 +5063,14 @@ a.ov-ix:hover { border-color: var(--border-strong); transform: translateY(-1px);
   font-size: var(--fs-sm); line-height: 1.5;
 }
 .hlp-tip[hidden] { display: none; }
+
+/* ===== Vĩ mô: Thị trường tài chính Việt Nam (lớp mc-vnf-) ===== */
+.mc-vnf-h { margin: var(--sp-3) 0 var(--sp-2); font-size: var(--fs-sm); font-weight: 600; color: var(--text-dim); }
+.mc-vnf-wrap { overflow-x: auto; }
+.mc-vnf-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.mc-vnf-table th, .mc-vnf-table td { padding: 6px var(--sp-2); border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+.mc-vnf-table th { font-weight: 600; color: var(--text-dim); font-size: var(--fs-xs); }
+.mc-vnf-table .num { text-align: right; }
+.mc-vnf-table tbody tr:nth-child(even) { background: var(--row-alt); }
+.mc-vnf-rates { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 768px) { .mc-vnf-rates { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
