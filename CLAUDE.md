@@ -165,6 +165,15 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     **Biểu đồ**: `setChartType` (nến, nến rỗng, Heikin Ashi, thanh OHLC, vùng), `setScale` (`percentage` / `log`), `resetView`, `screenshot()`.
     `setVisibleDays(n)` thu/phóng theo số ngày. Xuất thêm `VST.chartTools` (`GROUPS`, `TOOLS`, `cleanDrawing`, `heikinAshi`, `periodOf`).
     Trang có thể đặt màu vùng biểu đồ riêng qua biến `--chart-*` trên `<html>` (chart.js đọc khi nạp).
+    **Hộp "Cài đặt"** kiểu TradingView (`js/chart-settings.js`, `VST.chartLook`, nạp trước `chart.js`; trang không nạp file này thì biểu đồ giữ kiểu cũ): nhấn đúp vùng nến của khung giá
+    (chuột `dblclick`; cảm ứng tự nhận 2 lần chạm nhanh bằng pointer events vì thư viện chặn sự kiện chuột mô phỏng; bỏ qua khi đang vẽ / đang chọn hình vẽ; trục giá và khung chỉ báo dưới giữ hành vi cũ)
+    hoặc nút `#settings-btn` "Cài đặt" cạnh Chụp ảnh → `ChartView.openSettings()`. 4 mục: Mã (màu nến so với đóng cửa phiên trước, Thân / Đường viền / Bóng nến bật tắt + màu tăng / giảm,
+    độ chính xác 'auto' = theo tài sản hoặc 0–5 chữ số, múi giờ — `formatDate` / `fmtTime` nhận độ lệch `LK.offset(zone, ms)`), Dòng trạng thái (tên mã + khung `.lk-nosym`, M/C/T/Đ, thay đổi, KL, tên / tham số chỉ báo),
+    Thang đo (nhãn / đường giá cuối, cao / thấp, giá trị chỉ báo, khoảng trống bên phải), Giao diện (nền đơn sắc / gradient trên `.fa-chart-main`, lưới dọc / ngang màu + nét liền / gạch / chấm,
+    đường con trỏ, chữ mờ `.cst-wm` Mã / Mã và khung, chữ trục màu + cỡ, màu đường trục). Đổi là xem trước ngay (`previewLook`), Hủy bỏ / × / Esc hoàn lại, Ok → `commitLook` → `opts.onLookChange`
+    (app.js lưu `cells[i].look`, mỗi ô riêng). Nút "⋯": Đặt lại mặc định (gốc), Dùng mặc định đã lưu, Lưu làm mặc định (`localStorage` `vst.chart.look.v1`, dùng cho ô chưa chỉnh riêng).
+    Màu để trống (null) = theo giao diện sáng / tối chung, nên nút đổi nền vẫn áp được; `LK.styles(look, C, valueMarks)` trộn đè lên `chartStyles` (`_styles()`). Lớp CSS tiền tố `cst-`.
+    Kiểm thử: `node tests/chart-settings.test.js`.
     `app.js` lưu `prefs` gồm `studies`, `chartType`, `scale`; khung thời gian `VST.config.timeframes` = 1, 5, 15, 30 phút, 1 giờ, ngày, tuần, tháng
     (tháng gộp từ nến ngày bằng `toMonthly`, xuất ở `VST.aggregateBars`).
   - `js/chart-studies.js` — `VST.chartStudies`, hàm thuần: 73 chỉ báo theo nhóm `CATS` (**Siêu chỉ báo** 30 cái đứng đầu, 25 cái ở `js/chart-super.js`: TPO / Market Profile `tpo`, hồ sơ khối lượng theo phiên `svp`,

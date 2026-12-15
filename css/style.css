@@ -1827,6 +1827,54 @@ body.fa .notice { margin: 6px var(--gutter) 0; }
 .cs-foot button:hover { background: var(--fa-row-a); }
 .cs-foot .cs-danger { margin-right: auto; color: var(--fa-candle-down); }
 .cs-foot .cs-primary { border-color: var(--fa-tab); background: var(--fa-tab); color: #fff; font-weight: 600; }
+/* Hộp "Cài đặt" giao diện biểu đồ (js/chart-settings.js): nhấn đúp vùng nến hoặc nút Cài đặt. Điện thoại: mục ở hàng trên; từ 600px: cột biểu tượng bên trái. */
+.cst { width: min(640px, calc(100vw - 16px)); height: min(86vh, 640px); }
+.cst-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.cst-tabs { flex: none; display: flex; gap: 4px; padding: 8px 10px 0; overflow-x: auto; scrollbar-width: none; }
+.cst-tabs::-webkit-scrollbar { display: none; }
+.cst-tabs button {
+  flex: none; display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 10px; border: 0; border-radius: 6px;
+  background: none; color: var(--fa-dim); font-size: 13px; white-space: nowrap; cursor: pointer;
+}
+.cst-tabs button:hover { background: var(--fa-row-a); color: var(--fa-text); }
+.cst-tabs button[aria-selected="true"] { background: var(--fa-row-a); color: var(--fa-text); font-weight: 600; }
+.cst-tabs svg { width: 20px; height: 20px; }
+.cst-pane { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 14px 14px; }
+.cst-sec { margin: 14px 0 6px; font-size: 11px; font-weight: 600; color: var(--fa-dim); text-transform: uppercase; letter-spacing: 0.04em; }
+.cst-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; min-height: 44px; font-size: 14px; }
+.cst-row .cs-check { flex: 1 1 140px; }
+.cst-lbl { flex: 1 1 120px; }
+.cst-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cst-ctl select {
+  height: 40px; max-width: 220px; padding: 0 8px; border: 1px solid var(--fa-line); border-radius: 4px;
+  background: var(--fa-bar); color: var(--fa-text); font-size: 16px;
+}
+.cst-ctl input[type="color"] { flex: none; width: 44px; height: 40px; padding: 2px; border: 1px solid var(--fa-line); border-radius: 6px; background: none; cursor: pointer; }
+.cst-c2 { display: contents; }
+.cst-c2[hidden] { display: none; }
+.cst .cs-foot { align-items: center; }
+.cst-more { position: relative; margin-right: auto; }
+.cst-more-btn { display: grid; place-items: center; width: 48px; padding: 0 !important; }
+.cst-menu {
+  position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 2; display: flex; flex-direction: column; min-width: 220px; padding: 4px;
+  border: 1px solid var(--fa-line); border-radius: 6px; background: var(--fa-nav); box-shadow: var(--pop-shadow);
+}
+.cst-menu[hidden] { display: none; }
+.cst-menu button { border: 0 !important; text-align: left; }
+.cst-note { flex: 1 1 100%; order: -1; font-size: 12px; color: var(--fa-dim); }
+.cst-note:empty { display: none; }
+/* Chữ mờ giữa vùng nến (nằm dưới các lớp vẽ của thư viện). */
+.cst-wm {
+  position: absolute; left: 0; top: 0; display: flex; align-items: center; justify-content: center; overflow: hidden;
+  font-weight: 700; line-height: 1; white-space: nowrap; opacity: 0.18; pointer-events: none; user-select: none;
+}
+.cst-wm[hidden] { display: none; }
+.lk-nosym > h2 { display: none; }
+@media (min-width: 600px) {
+  .cst-body { flex-direction: row; }
+  .cst-tabs { flex-direction: column; width: 172px; padding: 10px 6px 10px 10px; overflow: visible; }
+  .cst-note { flex: 0 1 auto; order: 0; }
+}
 @media (min-width: 600px) {
   .cs-body { flex-direction: row; }
   .cs-cats { flex-direction: column; width: 190px; padding: 0 6px 10px 12px; overflow: visible; }
