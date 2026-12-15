@@ -1482,6 +1482,27 @@ body.pbpage .ub-link:hover, body.pbpage .ub-btn:hover { background: var(--ssi-ho
 
 /* Bảng cuộn cả hai chiều bên trong khung (trang không cuộn ngang); tiêu đề và cột CK dính lại. */
 .pb-wrap { margin: 0; max-height: 75vh; overflow: auto; background: var(--ssi-row-even); overscroll-behavior: contain; }
+/* Hộp chi tiết mã của bảng giá (bấm một dòng), lớp tiền tố pbd- */
+.pbd { width: min(420px, calc(100vw - 24px)); max-height: calc(100vh - 24px); padding: 0; border: 1px solid var(--ssi-line); border-radius: 8px; background: var(--ssi-bar); color: var(--ssi-text); overflow: auto; }
+.pbd::backdrop { background: var(--overlay); }
+.pbd-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 12px 12px 4px; }
+.pbd-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; min-width: 0; }
+.pbd-sym { font-size: 20px; color: var(--ssi-strong); }
+.pbd-ex { font-size: 12px; padding: 1px 6px; border: 1px solid var(--ssi-line); border-radius: 4px; color: var(--ssi-head-text); }
+.pbd-title small { flex-basis: 100%; font-size: 12px; color: var(--ssi-dim); }
+.pbd-x { flex: none; width: 40px; height: 40px; border: 0; border-radius: 4px; background: none; color: var(--ssi-dim); font-size: 22px; cursor: pointer; }
+.pbd-x:hover { background: var(--ssi-hover); color: var(--ssi-strong); }
+.pbd-price { display: flex; align-items: baseline; gap: 10px; padding: 0 12px 10px; }
+.pbd-price b { font-size: 26px; }
+.pbd-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; margin: 0 12px; background: var(--ssi-line); border: 1px solid var(--ssi-line); border-radius: 6px; overflow: hidden; }
+.pbd-grid div { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; background: var(--ssi-bg); }
+.pbd-grid span { font-size: 11px; color: var(--ssi-dim); }
+.pbd-grid b { font-size: 14px; font-weight: 600; }
+.pbd-book { width: calc(100% - 24px); margin: 10px 12px 0; border-collapse: collapse; font-size: 13px; }
+.pbd-book th { padding: 4px 6px; font-size: 11px; font-weight: 600; color: var(--ssi-head-text); text-align: center; background: var(--ssi-col); }
+.pbd-book td { padding: 5px 6px; text-align: center; border-top: 1px solid var(--ssi-line); }
+.pbd-actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px; }
+.pbd-actions .btn { flex: 1 1 auto; min-height: 40px; }
 /* Giao dịch thỏa thuận (tab "Thỏa thuận" của bảng giá), lớp tiền tố pbt- */
 .pb-table[hidden], .pbt[hidden] { display: none; }
 .pbt { padding: 10px; color: var(--ssi-text); }

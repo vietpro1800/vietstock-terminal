@@ -213,6 +213,13 @@ window.VST = window.VST || {};
       this._mark(q.symbol);
     }
 
+    // Số liệu đang hiện của một mã (cho hộp chi tiết mã): { symbol, exchange, view: { khóa → [chữ, lớp màu] } } | null.
+    detail(symbol) {
+      const m = this.models[symbol];
+      if (!m) return null;
+      return { symbol: symbol, exchange: m.exchange || m.defaultExchange, view: viewOf(m) };
+    }
+
     // Làm mới biểu tượng ghim (sau khi danh mục thay đổi).
     refreshPins() {
       Object.keys(this.rows).forEach((s) => {
