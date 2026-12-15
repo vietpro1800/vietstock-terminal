@@ -828,6 +828,17 @@ window.VST = window.VST || {};
     return m >= 60 && m % 60 === 0 ? { type: 'hour', span: m / 60 } : { type: 'minute', span: m };
   }
 
+  // Phát lại: tốc độ (ms mỗi nến: 1x, 3x, 10x) và vị trí bắt đầu = 2/3 vùng đang nhìn
+  // (không nhìn thấy gì thì 2/3 dữ liệu), luôn để lại ít nhất 1 nến phía sau và 1 nến phía trước.
+  const REPLAY_SPEEDS = [1000, 333, 100];
+  function replayStart(len, from, to) {
+    if (!(len > 2)) return Math.max(0, (len || 0) - 1);
+    let i;
+    if (Number.isFinite(from) && Number.isFinite(to) && to > from) i = Math.floor(from + (Math.min(to, len) - from) * 2 / 3);
+    else i = Math.floor(len * 2 / 3);
+    return Math.max(1, Math.min(len - 2, i));
+  }
+
   // Chiều cao mới của khung chỉ báo khi kéo tay kéo lên dy px (âm = kéo xuống); room = phần khung giá còn nhường được.
   function paneHeightFor(h0, dy, room) {
     const max = Math.min(PANE_H_MAX, h0 + Math.max(0, room));
@@ -1277,8 +1288,9 @@ window.VST = window.VST || {};
       VIEWS.delete(this);
       clearTimeout(this._auto.timer);
       this._stopAutoAnim();
+      if (this._replay) clearInterval(this._replay.timer);
       if (this._ro) this._ro.disconnect();
-      [this._menu, this._auto.panel, this._bar, this._picker, this._settings, this._handles, this._legendBtn].forEach((el) => { if (el && el.remove) el.remove(); });
+      [this._menu, this._auto.panel, this._bar, this._rplBar, this._picker, this._settings, this._handles, this._legendBtn].forEach((el) => { if (el && el.remove) el.remove(); });
       if (this.els.tools) this.els.tools.innerHTML = '';
       this._applying = true; // gỡ biểu đồ không tính là người dùng xóa hình
       this._auto.quiet = true;
@@ -1291,6 +1303,14 @@ window.VST = window.VST || {};
       const raw = bars.map((b) => ({
         timestamp: b.time * 1000, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume,
       }));
+      if (this._replay) {
+        // Đang phát lại: cùng mã + khung thì chỉ cập nhật bản đầy đủ; đổi mã / khung thì thoát phát lại.
+        if (symbol === this._replay.symbol && tf === this._replay.tf) { this._replay.full = raw; this._renderReplayBar(); return; }
+        clearInterval(this._replay.timer);
+        this._replay = null;
+        if (this._rplBar) { this._rplBar.remove(); this._rplBar = null; }
+        if (this.opts.onReplayChange) this.opts.onReplayChange(false);
+      }
       const same = symbol === this.symbol && tf === this.tf;
       this._raw = raw;
       const data = this._view(raw);
@@ -1409,6 +1429,150 @@ window.VST = window.VST || {};
     }
 
     resize() { this.chart.resize(); this._layoutHandles(); }
+
+    // ---------- Phát lại (Bar Replay, như TradingView) ----------
+    // Ẩn các nến sau một mốc rồi cho chạy lại từng nến (tay hoặc tự động) để luyện đọc biểu đồ.
+    // Trong lúc phát lại, dữ liệu mới từ setData chỉ cập nhật bản đầy đủ, không làm lộ nến tương lai.
+    isReplaying() { return !!this._replay; }
+
+    startReplay() {
+      if (this._replay) return;
+      const full = this._raw.slice();
+      if (full.length < 3) return;
+      const vr = this.chart.getVisibleRange ? this.chart.getVisibleRange() : null;
+      const idx = replayStart(full.length, vr && vr.from, vr && vr.to);
+      this._replay = { full: full, idx: idx, timer: 0, speed: 1000, symbol: this.symbol, tf: this.tf };
+      this._buildReplayBar();
+      this._showReplay(true);
+      if (this.opts.onReplayChange) this.opts.onReplayChange(true);
+    }
+
+    stopReplay() {
+      const r = this._replay;
+      if (!r) return;
+      clearInterval(r.timer);
+      this._replay = null;
+      if (this._rplBar) { this._rplBar.remove(); this._rplBar = null; }
+      this._raw = r.full;
+      this._pending = this._view(this._raw);
+      this.chart.resetData();
+      this.chart.scrollToRealTime();
+      this._updateLegend(null);
+      this._scheduleAuto();
+      if (this.opts.onReplayChange) this.opts.onReplayChange(false);
+    }
+
+    // Vẽ lại các nến đến vị trí phát lại. full = true: nạp lại toàn bộ (lùi, kéo thanh trượt);
+    // false: chỉ thêm nến cuối (tiến một nến).
+    _showReplay(full) {
+      const r = this._replay;
+      const vis = r.full.slice(0, r.idx + 1);
+      this._raw = vis;
+      const data = this._view(vis);
+      if (full || !this._push) {
+        this._pending = data;
+        this.chart.resetData();
+      } else {
+        this._push(data[data.length - 1]);
+      }
+      this.chart.scrollToRealTime();
+      this._updateLegend(null);
+      this._scheduleAuto();
+      this._renderReplayBar();
+    }
+
+    replayStep(n) {
+      const r = this._replay;
+      if (!r) return;
+      const next = Math.max(1, Math.min(r.full.length - 1, r.idx + n));
+      if (next === r.idx) { if (n > 0) this._replayPause(); return; }
+      const forward = next === r.idx + 1;
+      r.idx = next;
+      this._showReplay(!forward);
+      if (r.idx >= r.full.length - 1) this._replayPause();
+    }
+
+    _replayPlay() {
+      const r = this._replay;
+      if (!r || r.timer) return;
+      if (r.idx >= r.full.length - 1) return;
+      r.timer = setInterval(() => {
+        if (this._dead || !this._replay) return;
+        this.replayStep(1);
+      }, r.speed);
+      this._renderReplayBar();
+    }
+
+    _replayPause() {
+      const r = this._replay;
+      if (!r) return;
+      clearInterval(r.timer);
+      r.timer = 0;
+      this._renderReplayBar();
+    }
+
+    _buildReplayBar() {
+      const host = this.els.main.parentElement;
+      if (!host) return;
+      const bar = document.createElement('div');
+      bar.className = 'rpl-bar';
+      bar.setAttribute('role', 'toolbar');
+      bar.setAttribute('aria-label', 'Phát lại nến');
+      bar.innerHTML =
+        '<span class="rpl-title">Phát lại</span>' +
+        '<button type="button" data-rpl="back" title="Lùi 1 nến">⏮</button>' +
+        '<button type="button" data-rpl="play" title="Chạy / tạm dừng"></button>' +
+        '<button type="button" data-rpl="fwd" title="Tiến 1 nến">⏭</button>' +
+        '<button type="button" data-rpl="speed" title="Tốc độ"></button>' +
+        '<input type="range" data-rpl="pos" min="1" step="1" aria-label="Vị trí phát lại">' +
+        '<span class="rpl-date"></span>' +
+        '<button type="button" data-rpl="exit" title="Thoát phát lại, hiện lại toàn bộ nến">✕</button>';
+      host.appendChild(bar);
+      this._rplBar = bar;
+      bar.addEventListener('pointerdown', (e) => e.stopPropagation());
+      bar.addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-rpl]');
+        if (!b || !this._replay) return;
+        const a = b.dataset.rpl, r = this._replay;
+        if (a === 'back') { this._replayPause(); this.replayStep(-1); }
+        else if (a === 'fwd') { this._replayPause(); this.replayStep(1); }
+        else if (a === 'play') { if (r.timer) this._replayPause(); else this._replayPlay(); }
+        else if (a === 'speed') {
+          const i = REPLAY_SPEEDS.indexOf(r.speed);
+          r.speed = REPLAY_SPEEDS[(i + 1) % REPLAY_SPEEDS.length];
+          if (r.timer) { this._replayPause(); this._replayPlay(); } else this._renderReplayBar();
+        } else if (a === 'exit') this.stopReplay();
+      });
+      bar.addEventListener('input', (e) => {
+        if (e.target.dataset.rpl !== 'pos' || !this._replay) return;
+        this._replayPause();
+        this._replay.idx = Math.max(1, Math.min(this._replay.full.length - 1, +e.target.value || 1));
+        this._showReplay(true);
+      });
+    }
+
+    _renderReplayBar() {
+      const r = this._replay, bar = this._rplBar;
+      if (!r || !bar) return;
+      bar.querySelector('[data-rpl="play"]').textContent = r.timer ? '⏸' : '▶';
+      bar.querySelector('[data-rpl="play"]').classList.toggle('active', !!r.timer);
+      bar.querySelector('[data-rpl="speed"]').textContent = (1000 / r.speed) + 'x';
+      const pos = bar.querySelector('[data-rpl="pos"]');
+      pos.max = String(r.full.length - 1);
+      pos.value = String(r.idx);
+      const t = r.full[r.idx] && r.full[r.idx].timestamp;
+      bar.querySelector('.rpl-date').textContent = t ? this._fmtReplayTime(t) : '';
+      bar.querySelector('[data-rpl="fwd"]').disabled = r.idx >= r.full.length - 1;
+      bar.querySelector('[data-rpl="back"]').disabled = r.idx <= 1;
+    }
+
+    _fmtReplayTime(ms) {
+      const d = new Date(ms + VN_OFFSET * 1000).toISOString();
+      const day = d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(2, 4);
+      const p = this.tf ? periodOf(this.tf) : null;
+      return p && (p.type === 'minute' || p.type === 'hour') ? day + ' ' + d.slice(11, 16) : day;
+    }
+
 
     // ---------- Chỉ báo ----------
 
@@ -2699,6 +2863,6 @@ window.VST = window.VST || {};
   VST.chartTools = {
     GROUPS: GROUPS, TOOLS: TOOLS, cleanDrawing: cleanDrawing, heikinAshi: heikinAshi, periodOf: periodOf,
     volRange: volRange, yZoomFactor: yZoomFactor, paneHeightFor: paneHeightFor, patchYZoom: patchYZoom,
-    autoSig: autoSig, clipStroke: clipStroke, AUTO_STROKE: AUTO_STROKE,
+    autoSig: autoSig, clipStroke: clipStroke, AUTO_STROKE: AUTO_STROKE, replayStart: replayStart,
   };
 })();

@@ -162,6 +162,9 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     nam châm, vẽ liên tục, khóa / ẩn tất cả, hoàn tác / làm lại (60 bước), xóa; chọn hình → thanh `.dw-bar` (màu, độ dày, nét đứt, sửa chữ, khóa,
     nhân bản, xóa). Phím: Esc, Delete, Ctrl+Z, Ctrl+Shift+Z / Ctrl+Y, Alt+T/H/J/V/C/F. Hình vẽ lưu `localStorage` `vst.drawings.v1` theo mã
     (đọc lại qua `cleanDrawing`: tên đã biết, ≤500 điểm, màu hex, chữ ≤300 ký tự), trạng thái thanh công cụ ở `vst.drawtools.v1`.
+    **Phát lại nến** (Bar Replay như TradingView): nút `#replay-btn` "Phát lại" trên thanh công cụ → `startReplay()` ẩn nến sau mốc `replayStart` (2/3 vùng đang nhìn),
+    thanh nổi `.rpl-bar` (lớp CSS tiền tố `rpl-`; `rp-` là báo cáo) lùi / chạy–dừng / tiến 1 nến, tốc độ 1x/3x/10x, thanh trượt chọn mốc, ✕ = `stopReplay()`; trong lúc phát lại
+    `setData` cùng mã + khung chỉ cập nhật bản đầy đủ (không lộ nến tương lai), đổi mã / khung thì thoát; `isReplaying()`, `opts.onReplayChange`. Không lưu trạng thái.
     **Biểu đồ**: `setChartType` (nến, nến rỗng, Heikin Ashi, thanh OHLC, vùng), `setScale` (`percentage` / `log`), `resetView`, `screenshot()`.
     `setVisibleDays(n)` thu/phóng theo số ngày. Xuất thêm `VST.chartTools` (`GROUPS`, `TOOLS`, `cleanDrawing`, `heikinAshi`, `periodOf`).
     Trang có thể đặt màu vùng biểu đồ riêng qua biến `--chart-*` trên `<html>` (chart.js đọc khi nạp).

@@ -91,5 +91,14 @@ test('công cụ vẽ: 7 nhóm, ≥ 75 công cụ, tên không trùng, hình m�
   eq(T.cleanDrawing({ name: 'verticalRayLine', points: [{ timestamp: 1, value: 2 }] }).name, 'verticalRayLine'); // tên cũ vẫn đọc được
 });
 
+test('replayStart: bắt đầu ở 2/3 vùng nhìn, luôn còn nến trước và sau', function () {
+  eq(T.replayStart(300, 180, 300), 260);
+  eq(T.replayStart(300), 200);            // không có vùng nhìn: 2/3 dữ liệu
+  eq(T.replayStart(300, 299, 400), 298);  // không vượt nến áp cuối
+  eq(T.replayStart(300, 0, 1), 1);        // ít nhất 1 nến hiện
+  eq(T.replayStart(3), 1);
+  eq(T.replayStart(1), 0);
+});
+
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);

@@ -284,6 +284,13 @@ VST.auth.guard().then(function (ctx) {
       renderScale();
     });
     $('shot-btn').addEventListener('click', function () { if (activeView()) activeView().screenshot(); });
+    const rplBtn = $('replay-btn');
+    if (rplBtn) rplBtn.addEventListener('click', function () {
+      const v = activeView();
+      if (!v) return;
+      if (v.isReplaying()) v.stopReplay(); else v.startReplay();
+      renderReplayBtn();
+    });
     const setBtn = $('settings-btn');
     if (setBtn) setBtn.addEventListener('click', function () { if (activeView()) activeView().openSettings(); });
 
@@ -412,6 +419,8 @@ VST.auth.guard().then(function (ctx) {
         // Nhấn đúp vùng nến → hộp Cài đặt; Ok thì lưu theo ô.
         look: c.look,
         onLookChange: function (look) { state.cells[+el.dataset.i].look = look; savePrefs(); },
+        // Phát lại nến: nút trên thanh công cụ sáng khi ô đang chọn đang phát lại.
+        onReplayChange: function () { renderReplayBtn(); },
       });
       if (c.studies) view.setStudies(c.studies);
       else { view.setIndicators(Object.assign({}, cfg.defaultIndicators, i === 0 ? prefs.indicators : null)); c.studies = view.getStudies(); }
@@ -455,6 +464,14 @@ VST.auth.guard().then(function (ctx) {
     savePrefs();
   }
 
+  function renderReplayBtn() {
+    const b = $('replay-btn'), v = activeView();
+    if (!b) return;
+    const on = !!(v && v.isReplaying && v.isReplaying());
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+
   // Thanh công cụ, công cụ vẽ, nút AI Art, tab mã gần đây theo ô đang chọn.
   function renderActive() {
     const c = cur();
@@ -479,6 +496,7 @@ VST.auth.guard().then(function (ctx) {
     document.title = c.symbol + ' · ThảoChi Stock';
     renderScale();
     renderTf();
+    renderReplayBtn();
   }
 
   // Đổi mã của ô đang chọn.
