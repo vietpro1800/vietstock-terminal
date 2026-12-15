@@ -357,5 +357,39 @@ test('FundamentalSource.parseVndMulti: P/E, P/B nhiều mã theo trường code'
   eq(Object.keys(m).length, 2);
 });
 
+test('hotList: top GTGD / KL, mã trần / sàn; boardRows có KL', function () {
+  const lim = (ref) => ({ ceil: Math.round(ref * 1.07 * 100) / 100, floor: Math.round(ref * 0.93 * 100) / 100 });
+  const snap = {
+    A: { exchange: 'hose', ref: 10, close: 10.7, ceil: 10.7, floor: 9.3, vol: 1000, value: 1.07e7 },
+    B: { exchange: 'hose', ref: 20, close: 18.6, ceil: 21.4, floor: 18.6, vol: 5000, value: 9.3e7 },
+    C: { exchange: 'hnx', ref: 5, close: 5.1, ceil: 5.5, floor: 4.5, vol: 90000, value: 4.59e8 },
+    D: { exchange: 'upcom', ref: 8, close: null, ceil: 9.2, floor: 6.8, vol: 0, value: 0 },
+  };
+  const rows = ov.boardRows(snap, { A: { price: 10.7, change: 0.7, totalVol: 3000 } }, true, lim);
+  eq(rows.find((r) => r.symbol === 'A').vol, 3000, 'KL realtime lớn hơn thì dùng');
+  eq(rows.find((r) => r.symbol === 'C').vol, 90000);
+  eq(ov.hotList(rows, 'value', 2).map((r) => r.symbol).join(','), 'C,B');
+  eq(ov.hotList(rows, 'vol', 5).map((r) => r.symbol).join(','), 'C,B,A');
+  eq(ov.hotList(rows, 'ceil').map((r) => r.symbol).join(','), 'A');
+  eq(ov.hotList(rows, 'floor').map((r) => r.symbol).join(','), 'B');
+  near(ov.hotList(rows, 'floor')[0].pct, -0.07);
+  eq(ov.hotList(rows, 'value').some((r) => r.symbol === 'D'), false, 'chưa khớp thì bỏ');
+  eq(ov.hotList([], 'ceil').length, 0);
+});
+
+test('liquidity: GTGD phiên so với TB 20 phiên trước, bỏ phiên đang xem', function () {
+  const daily = [];
+  for (let i = 1; i <= 25; i++) daily.push({ date: '2026-11-' + String(i).padStart(2, '0'), ex: { hose: { value: i <= 5 ? 1 : 100 }, hnx: { value: 10 }, upcom: { value: 5 } } });
+  daily.push({ date: '2026-11-26', ex: { hose: { value: 999 }, hnx: { value: 999 }, upcom: { value: 999 } } });
+  const today = { hose: { value: 150 }, hnx: { value: 5 }, upcom: { value: 0 } };
+  const l = ov.liquidity(today, daily, '2026-11-26', 20);
+  eq(l.hose.avg, 100); near(l.hose.ratio, 1.5); eq(l.hose.n, 20);
+  near(l.hnx.ratio, 0.5);
+  eq(l.upcom.ratio, null, 'hôm nay chưa có GTGD');
+  eq(l.all.today, 155); eq(l.all.avg, 115); near(l.all.ratio, 155 / 115);
+  const e = ov.liquidity(today, [], '2026-11-26');
+  eq(e.hose.avg, null); eq(e.all.avg, null); eq(e.all.ratio, null);
+});
+
 console.log('\n' + pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);

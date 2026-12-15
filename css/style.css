@@ -4223,6 +4223,28 @@ a.ov-ix:hover { border-color: var(--border-strong); transform: translateY(-1px);
 .ov-ma-chart .ov-ftip { bottom: calc(100% + 4px); }
 
 /* --- Tác động chỉ số --- */
+/* Nổi bật phiên (Tổng quan thị trường): thanh khoản so TB 20 phiên + top GTGD / KL, mã trần / sàn. */
+.ov-liq { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); margin-bottom: var(--sp-3); }
+.ov-liq-cell { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-sm); background: var(--bg-elev); }
+.ov-liq-name { font-size: var(--fs-xs); color: var(--text-dim); }
+.ov-liq-cell b { font-size: var(--fs-lg); font-variant-numeric: tabular-nums; }
+.ov-liq-sub { font-size: var(--fs-xs); color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.ov-liq-sub.up { color: var(--up); } .ov-liq-sub.down { color: var(--down); } .ov-liq-sub.ref { color: var(--ref); }
+.ov-hot-seg { align-self: flex-start; margin-bottom: var(--sp-2); }
+.ov-hot .ov-sub-h { margin-top: 0; }
+.ov-hot-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); column-gap: var(--sp-4); }
+.ov-hot-list a { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--tap); padding: 0 var(--sp-1); border-bottom: 1px solid var(--border); color: var(--text); text-decoration: none; }
+.ov-hot-list a:hover { background: var(--row-hover); }
+.ov-hot-sym { min-width: 3.2em; }
+.ov-hot-ex { font-size: var(--fs-xs); }
+.ov-hot-px { margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ov-hot-px small { font-size: var(--fs-xs); }
+.ov-hot-val { min-width: 6.5em; text-align: right; font-variant-numeric: tabular-nums; color: var(--text-dim); white-space: nowrap; }
+@media (min-width: 768px) {
+  .ov-tile.ov-hot-tile { grid-column: 1 / -1; }
+  .ov-liq { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ov-hot-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .ov-impact { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .ov-imp-col { min-width: 0; }
 .ov-imp-h { margin: 0 0 4px; font-size: 12px; font-weight: 600; }
