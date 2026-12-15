@@ -184,6 +184,7 @@ VST.auth.guard().then(function (ctx) {
       }
       renderLiveBadge();
       renderAll();
+      checkAlerts();
       if (res[0].status === 'rejected' && !state.live) {
         showNotice('Chưa lấy được tỷ giá: ' + res[0].reason.message);
         throw res[0].reason;
@@ -755,5 +756,89 @@ VST.auth.guard().then(function (ctx) {
       return '<li>' + (link ? '<a href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">' + title + '</a>' : '<span>' + title + '</span>') +
         '<span class="fxp-news-m dim">' + esc(it.source || '') + (t ? ' · ' + ago(t) : '') + '</span></li>';
     }).join('');
+  }
+
+  // ---------- Cảnh báo giá cặp tiền / vàng ----------
+  // Hàm thuần VST.priceAlerts, lưu riêng localStorage ALERT_KEY; kiểm mỗi lần tải tỷ giá (60 giây) khi trang đang mở,
+  // % tính so với tỷ giá tham chiếu ECB phiên trước (cột "1 ngày").
+  const ALERT_KEY = 'vst.forex.alerts.v1';
+  const pa = VST.priceAlerts;
+  const alerts = { list: [], prev: {} };
+  if (pa && $('fxp-al-form')) buildAlerts();
+  else if ($('fxp-al')) $('fxp-al').hidden = true;
+
+  function saveAlerts() { try { localStorage.setItem(ALERT_KEY, JSON.stringify(alerts.list)); } catch (e) { /* bỏ qua */ } }
+  function alertText(a) {
+    const o = pa.op(a.op);
+    return F.label(a.symbol) + ' ' + o.label.replace(' (%)', '') + ' ' + (o.unit === 'pct' ? F.fmtNum(a.value, 2) + '%' : F.fmtRate(a.symbol, a.value));
+  }
+  function quoteOf(p) {
+    const c = F.changes(p, state.series, liveArg());
+    return c.price != null ? { price: c.price, pct: c.d1 } : null;
+  }
+
+  function buildAlerts() {
+    try { alerts.list = pa.normalize(JSON.parse(localStorage.getItem(ALERT_KEY) || '[]')); } catch (e) { alerts.list = []; }
+    $('fxp-al-pair').innerHTML = CALC_PAIRS.map((p) => '<option value="' + p + '">' + esc(F.label(p)) + '</option>').join('');
+    $('fxp-al-op').innerHTML = pa.OPS.map((o) => '<option value="' + o.id + '">' + esc(o.label) + '</option>').join('');
+    const fill = function () {
+      const o = pa.op($('fxp-al-op').value), q = quoteOf($('fxp-al-pair').value);
+      $('fxp-al-val').value = o && o.unit === 'pct' ? '0,5' : q ? String(+q.price.toPrecision(6)).replace('.', ',') : '';
+    };
+    $('fxp-al-pair').addEventListener('change', fill);
+    $('fxp-al-op').addEventListener('change', fill);
+    $('fxp-al-val').addEventListener('focus', function () { if (!this.value) fill(); });
+    $('fxp-al-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const p = $('fxp-al-pair').value;
+      const a = pa.clean({ symbol: p, op: $('fxp-al-op').value, value: F.parseNum($('fxp-al-val').value), created: Date.now() });
+      if (!a) { $('fxp-al-msg').textContent = 'Nhập mức giá hoặc % lớn hơn 0.'; return; }
+      if (alerts.list.length >= pa.MAX) { $('fxp-al-msg').textContent = 'Đã đủ ' + pa.MAX + ' cảnh báo, hãy xóa bớt.'; return; }
+      a.id = p + '-' + a.op + '-' + a.value + '-' + a.created;
+      alerts.list.unshift(a);
+      const q = quoteOf(p);
+      if (q) alerts.prev[p] = q.price;
+      saveAlerts();
+      $('fxp-al-msg').textContent = 'Đã thêm. Cảnh báo chỉ chạy khi trang Forex & Vàng đang mở.';
+      renderAlerts();
+      try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (err) { /* bỏ qua */ }
+    });
+    $('fxp-al-list').addEventListener('click', function (e) {
+      const b = e.target.closest('button[data-al]');
+      if (!b) return;
+      const id = b.dataset.al;
+      if (b.dataset.act === 'del') alerts.list = alerts.list.filter((a) => a.id !== id);
+      else alerts.list.forEach(function (a) { if (a.id === id) { a.firedAt = 0; a.firedPrice = 0; } });
+      saveAlerts();
+      renderAlerts();
+    });
+    renderAlerts();
+  }
+
+  function checkAlerts() {
+    if (!pa || !alerts.list.length || !state.live) return;
+    let fired = false;
+    const seen = {};
+    alerts.list.forEach(function (a) {
+      if (a.firedAt) return;
+      const q = seen[a.symbol] || (seen[a.symbol] = quoteOf(a.symbol));
+      if (!q || !pa.check(a, alerts.prev[a.symbol], q)) return;
+      a.firedAt = Date.now(); a.firedPrice = q.price;
+      fired = true;
+      const msg = 'Cảnh báo giá: ' + alertText(a) + ' (giá ' + F.fmtRate(a.symbol, q.price) + ').';
+      showNotice(msg);
+      try { if (window.Notification && Notification.permission === 'granted') new Notification('ThảoChi Stock', { body: msg }); } catch (e) { /* bỏ qua */ }
+    });
+    Object.keys(seen).forEach(function (p) { if (seen[p]) alerts.prev[p] = seen[p].price; });
+    if (fired) { saveAlerts(); renderAlerts(); }
+  }
+
+  function renderAlerts() {
+    $('fxp-al-list').innerHTML = alerts.list.length ? alerts.list.map(function (a) {
+      return '<li class="' + (a.firedAt ? 'fired' : '') + '"><span>' + esc(alertText(a)) +
+        (a.firedAt ? ' <span class="dim">đã báo lúc ' + new Date(a.firedAt).toLocaleString('vi-VN') + '</span>' : '') + '</span>' +
+        (a.firedAt ? '<button type="button" class="btn btn-sm" data-al="' + esc(a.id) + '" data-act="on">Bật lại</button>' : '') +
+        '<button type="button" class="btn btn-sm" data-al="' + esc(a.id) + '" data-act="del" aria-label="Xóa cảnh báo">×</button></li>';
+    }).join('') : '<li class="dim">Chưa có cảnh báo.</li>';
   }
 });
