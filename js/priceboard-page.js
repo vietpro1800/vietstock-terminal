@@ -23,9 +23,12 @@ VST.auth.guard().then(function (ctx) {
     return { id: 'ex-' + e[0], name: e[1], exchange: e[0], bulk: true, symbols: U.all.filter((s) => U.info[s].exchange === e[0]).sort() };
   }) : [];
   const snapSrc = VST.MarketSnapshotSource ? new VST.MarketSnapshotSource() : null;
+  // Thỏa thuận: tổng giao dịch thỏa thuận cả phiên theo mã (cùng lệnh gọi cả sàn), không phải bảng giá.
+  const ptGroup = snapSrc ? [{ id: 'pt', name: 'Thỏa thuận', pt: true, symbols: [] }] : [];
   const groups = [{ id: 'mine', name: 'Danh mục của tôi' }]
     .concat(cfg.groups)
     .concat(exGroups)
+    .concat(ptGroup)
     .concat(VST.config.priceboard.sectors.map((s) => ({ id: 'sec-' + s.id, name: s.name, symbols: s.symbols, sector: true })));
   const groupById = {};
   groups.forEach((g) => { groupById[g.id] = g; });
@@ -40,6 +43,8 @@ VST.auth.guard().then(function (ctx) {
     lastRefresh: 0,
     rt: 'connecting',
     sort: prefs.sort || null,
+    ptEx: ['all', 'hose', 'hnx', 'upcom'].indexOf(prefs.ptEx) >= 0 ? prefs.ptEx : 'all',
+    pt: null, // { date, rows, isToday, at }
   };
 
   const table = new VST.PriceTable($('pb-table'), {
@@ -103,6 +108,18 @@ VST.auth.guard().then(function (ctx) {
     $('pb-search-list').innerHTML = allSymbols().map((s) => '<option value="' + s + '">').join('');
 
     $('notice-close').addEventListener('click', hideNotice);
+
+    $('pb-pt-ex').addEventListener('click', function (e) {
+      const b = e.target.closest('button[data-ptex]');
+      if (!b) return;
+      state.ptEx = b.dataset.ptex;
+      savePrefs();
+      renderPt();
+    });
+    $('pb-pt-body').addEventListener('click', function (e) {
+      const tr = e.target.closest('tr[data-symbol]');
+      if (tr) VST.nav.open('dashboard.html?symbol=' + encodeURIComponent(tr.dataset.symbol));
+    });
   }
 
   function setGroup(id) {
@@ -139,6 +156,14 @@ VST.auth.guard().then(function (ctx) {
   function showGroup() {
     renderGroupTabs();
     const g = groupById[state.group];
+    $('pb-table').hidden = !!g.pt;
+    $('pb-pt').hidden = !g.pt;
+    if (g.pt) {
+      feed.watch([], () => {}, setRealtime);
+      renderPt();
+      loadDaily(); // không chờ lượt làm mới đang chạy (lượt đó có thể đang tải nhóm trước)
+      return;
+    }
     const symbols = groupSymbols();
     table.setSymbols(symbols, g.exchange || 'hose');
     feed.watch(symbols, (q) => table.pushQuote(q), setRealtime);
@@ -165,9 +190,10 @@ VST.auth.guard().then(function (ctx) {
   // Nến ngày cho TC, cao, thấp, KL (và giá khi chưa có realtime).
   async function loadDaily() {
     const token = ++state.loadToken;
+    const g = groupById[state.group];
+    if (g.pt) return loadPt(token);
     const symbols = groupSymbols();
     if (!symbols.length) return true;
-    const g = groupById[state.group];
     if (g.bulk) {
       // Cả sàn: tối đa 1 lần / 5 phút (giá trong phiên cập nhật realtime). Lỗi nguồn cả sàn → tải nến từng mã (chậm).
       if (g.loadedAt && Date.now() - g.loadedAt < 300000) return true;
@@ -210,6 +236,74 @@ VST.auth.guard().then(function (ctx) {
     if (!rows) return false;
     symbols.forEach(function (s) { if (rows[s]) table.setSnap(s, rows[s], isToday); });
     return true;
+  }
+
+  // ---------- Giao dịch thỏa thuận ----------
+
+  // Phiên gần nhất có dữ liệu cả sàn (lùi tối đa 7 ngày); đọc lại tối đa 1 lần / 2 phút.
+  async function loadPt(token) {
+    if (state.pt && Date.now() - state.pt.at < 120000) { renderPt(); return true; }
+    let got = null;
+    try {
+      for (let i = 0; i < 8 && !got; i++) {
+        const date = vnDate(i);
+        const d = await snapSrc.getDay(date);
+        if (token !== state.loadToken) return true;
+        if (d && d.rows && Object.keys(d.rows).length) got = { date: date, rows: d.rows, isToday: i === 0, at: Date.now() };
+      }
+    } catch (e) {
+      if (token !== state.loadToken) return true;
+      $('pb-pt-body').innerHTML = '<p class="pbt-empty">Không tải được số liệu thỏa thuận. ' + esc(messageOf(e)) + '</p>';
+      return false;
+    }
+    if (token !== state.loadToken) return true;
+    if (!got) {
+      $('pb-pt-body').innerHTML = '<p class="pbt-empty">Chưa có số liệu phiên nào trong 7 ngày gần đây.</p>';
+      return false;
+    }
+    state.pt = got;
+    renderPt();
+    return true;
+  }
+
+  function renderPt() {
+    $('pb-pt-ex').querySelectorAll('button[data-ptex]').forEach(function (b) {
+      const on = b.dataset.ptex === state.ptEx;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on);
+    });
+    const P = state.pt;
+    if (!P) { $('pb-pt-date').textContent = ''; $('pb-pt-body').innerHTML = '<p class="pbt-empty">Đang tải…</p>'; return; }
+    const d = P.date.split('-');
+    $('pb-pt-date').textContent = 'Phiên ' + d[2] + '/' + d[1] + '/' + d[0] + (P.isToday ? ' (đang cập nhật)' : '');
+    const r = VST.priceboard.putThrough(P.rows, state.ptEx);
+    if (!r.has) {
+      $('pb-pt-body').innerHTML = '<p class="pbt-empty">Nguồn dữ liệu chưa có số liệu thỏa thuận cho phiên này.</p>';
+      return;
+    }
+    const bn = (v) => (v / 1e9).toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    const pct = (v) => (v == null ? '—' : (v * 100).toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%');
+    const EX = { all: 'Toàn thị trường', hose: 'HOSE', hnx: 'HNX', upcom: 'UPCoM' };
+    const cards = ['all', 'hose', 'hnx', 'upcom'].map(function (k) {
+      const t = r.totals[k];
+      return '<div class="pbt-card' + (k === state.ptEx ? ' active' : '') + '"><span class="pbt-k">' + EX[k] + '</span>' +
+        '<b>' + bn(t.value) + ' tỷ</b><span class="pbt-sub">' + fmtVol(t.vol) + ' CP · ' + t.count + ' mã · ' + pct(t.share) + ' GTGD</span></div>';
+    }).join('');
+    const rows = r.items.map(function (it, i) {
+      const c = it.vsRef == null ? '' : it.vsRef > 0.05 ? 'up' : it.vsRef < -0.05 ? 'down' : 'ref';
+      return '<tr data-symbol="' + esc(it.symbol) + '"><td class="pbt-n">' + (i + 1) + '</td><td class="pbt-sym">' + esc(it.symbol) + '</td>' +
+        '<td>' + EX[it.exchange] + '</td><td class="num">' + fmtVol(it.vol) + '</td><td class="num">' + bn(it.value) + '</td>' +
+        '<td class="num ' + c + '">' + fmt2(it.avg) + '</td>' +
+        '<td class="num ' + c + '">' + (it.vsRef == null ? '—' : (it.vsRef > 0 ? '+' : '') + fmt2(it.vsRef) + '%') + '</td>' +
+        '<td class="num">' + pct(it.ofVol) + '</td></tr>';
+    }).join('');
+    $('pb-pt-body').innerHTML = '<div class="pbt-cards">' + cards + '</div>' +
+      (r.items.length
+        ? '<div class="pbt-scroll"><table class="pbt-table"><thead><tr><th>#</th><th>Mã</th><th>Sàn</th><th class="num">KL</th>' +
+          '<th class="num">GT (tỷ)</th><th class="num">Giá TB</th><th class="num">So TC</th><th class="num">KL/khớp</th></tr></thead><tbody>' +
+          rows + '</tbody></table></div>'
+        : '<p class="pbt-empty">Không có giao dịch thỏa thuận ở sàn này trong phiên.</p>') +
+      '<p class="pbt-note">Tổng thỏa thuận cả phiên theo mã. Giá TB = giá trị / khối lượng thỏa thuận; KL/khớp = KL thỏa thuận so với KL khớp lệnh. Bấm mã để mở đồ thị.</p>';
   }
 
   // Ngày 'YYYY-MM-DD' theo giờ VN, lùi back ngày.
@@ -383,7 +477,7 @@ VST.auth.guard().then(function (ctx) {
 
   function savePrefs() {
     try {
-      localStorage.setItem(STORE_KEY, JSON.stringify({ group: state.group, compact: state.compact, watchlist: state.watchlist, sort: state.sort }));
+      localStorage.setItem(STORE_KEY, JSON.stringify({ group: state.group, compact: state.compact, watchlist: state.watchlist, sort: state.sort, ptEx: state.ptEx }));
     } catch (e) { /* bỏ qua: chế độ ẩn danh hoặc bị chặn lưu trữ */ }
   }
 });

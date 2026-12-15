@@ -232,7 +232,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   - `js/priceboard.js` — bảng giá kiểu SSI iBoard (`VST.PriceTable`: Trần/Sàn/TC, 3 bước giá mua/bán, khớp lệnh,
     tổng KL, cao/thấp, ĐTNN mua/bán (KL, `q.foreign`); trần/sàn tính bằng hàm thuần `VST.priceboard.priceLimits`; bấm tiêu đề cột để sắp xếp
     (`sortOrder` hàm thuần, sắp lại tối đa 1 lần/2 giây khi giá đổi, lưu `sort` trong `vst.priceboard.v1`)). Tab cả sàn HOSE / HNX / UPCoM
-    (mã từ `VST.universe`, giá phiên qua `MarketSnapshotSource` 1 lệnh/sàn, tối đa 1 lần/5 phút; lỗi thì tải nến từng mã). `js/priceboard-page.js` — logic trang
+    (mã từ `VST.universe`, giá phiên qua `MarketSnapshotSource` 1 lệnh/sàn, tối đa 1 lần/5 phút; lỗi thì tải nến từng mã). Tab **Thỏa thuận** (nhóm `pt`, khung `#pb-pt`, lớp CSS tiền tố `pbt-`): tổng giao dịch thỏa thuận cả phiên theo mã của phiên gần nhất có dữ liệu = trường `ptVolume`/`ptValue` của cùng lệnh gọi `MarketSnapshotSource` (`ptVol`, `ptValue` đồng; nguồn không có trường thì `null` → báo chưa có số liệu), hàm thuần `VST.priceboard.putThrough(rows, sàn)` (thẻ tổng 3 sàn, tỷ trọng so với GTGD khớp lệnh, bảng mã: KL, GT, giá TB, so TC, KL/khớp; nút lọc sàn lưu `ptEx`); không có danh sách từng lệnh thỏa thuận vì không có nguồn miễn phí gọi được từ trình duyệt. `js/priceboard-page.js` — logic trang
     `priceboard.html` (thẻ chỉ số trong ngày, nhóm Danh mục của tôi/VN30/HNX30/ngành). Rổ chỉ số và nhóm ngành rút gọn ở `VST.config.priceboard`
     (không dùng `VST.universe` vì bảng giá làm mới realtime, nhóm ngành phải gọn).
     Realtime nhiều mã qua `VST.SsiBoardFeed` trong `data.js`. Kiểm thử: `node tests/priceboard.test.js` (phải đạt hết nếu sửa `priceboard.js`).

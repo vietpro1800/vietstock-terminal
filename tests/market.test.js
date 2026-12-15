@@ -25,6 +25,10 @@ test('MarketSnapshotSource.parse: chỉ lấy cổ phiếu, giá nghìn đồng,
   eq(Object.keys(rows).join(), 'HPG,SHS');
   eq(rows.HPG.exchange, 'hose'); eq(rows.HPG.ref, 26.5); eq(rows.HPG.value, 2.7e10);
   eq(rows.SHS.exchange, 'hnx'); eq(rows.SHS.value, 2.9e10, 'GTGD theo nghìn đồng → nhân 1.000');
+  eq(rows.HPG.ptVol, null, 'không có trường thỏa thuận → null');
+  const pt = VST.MarketSnapshotSource.parse({ data: [{ code: 'VIC', floor: 'HOSE', type: 'STOCK', basicPrice: 40, close: 40, nmVolume: 1e6, nmValue: 4e10, ptVolume: 2e5, ptValue: 8.2e9 },
+    { code: 'MSN', floor: 'HOSE', type: 'STOCK', basicPrice: 60, close: 60, nmVolume: 1e6, nmValue: 6e10, ptVolume: 0, ptValue: 0 }] }, 'HOSE');
+  eq(pt.VIC.ptVol, 2e5); eq(pt.VIC.ptValue, 8.2e9, 'GT thỏa thuận theo đồng'); eq(pt.MSN.ptVol, 0, 'không có lệnh = 0');
   const dong = VST.MarketSnapshotSource.parse({ data: [{ code: 'AAA', basicPrice: 26500, close: 27000 }, { code: 'BBB', basicPrice: 15000, close: 15000 }] }, 'UPCOM');
   eq(dong.AAA.close, 27, 'giá theo đồng → chia 1.000'); eq(dong.AAA.exchange, 'upcom');
 });

@@ -1482,6 +1482,31 @@ body.pbpage .ub-link:hover, body.pbpage .ub-btn:hover { background: var(--ssi-ho
 
 /* Bảng cuộn cả hai chiều bên trong khung (trang không cuộn ngang); tiêu đề và cột CK dính lại. */
 .pb-wrap { margin: 0; max-height: 75vh; overflow: auto; background: var(--ssi-row-even); overscroll-behavior: contain; }
+/* Giao dịch thỏa thuận (tab "Thỏa thuận" của bảng giá), lớp tiền tố pbt- */
+.pb-table[hidden], .pbt[hidden] { display: none; }
+.pbt { padding: 10px; color: var(--ssi-text); }
+.pbt-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.pbt-head h2 { margin: 0; font-size: 15px; font-weight: 700; color: var(--ssi-strong); }
+.pbt-date { margin-left: 6px; font-size: 12px; font-weight: 400; color: var(--ssi-dim); }
+.pbt-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
+.pbt-card { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; background: var(--ssi-row-odd); border: 1px solid var(--ssi-line); border-radius: 6px; min-width: 0; }
+.pbt-card.active { border-color: var(--ssi-tab); }
+.pbt-card b { font-size: 16px; color: var(--ssi-strong); }
+.pbt-k { font-size: 12px; color: var(--ssi-head-text); }
+.pbt-sub { font-size: 11px; color: var(--ssi-dim); }
+.pbt-scroll { overflow-x: auto; }
+.pbt-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.pbt-table th { position: sticky; top: 0; background: var(--ssi-col); color: var(--ssi-head-text); font-weight: 600; text-align: left; padding: 6px 8px; white-space: nowrap; }
+.pbt-table td { padding: 6px 8px; border-top: 1px solid var(--ssi-line); white-space: nowrap; }
+.pbt-table th.num, .pbt-table td.num { text-align: right; }
+.pbt-table tbody tr:nth-child(odd) { background: var(--ssi-row-odd); }
+.pbt-table tbody tr { cursor: pointer; }
+.pbt-table tbody tr:hover { background: var(--ssi-hover); }
+.pbt-n { color: var(--ssi-dim); }
+.pbt-sym { font-weight: 700; color: var(--ssi-strong); }
+.pbt-empty { padding: 16px 4px; color: var(--ssi-dim); }
+.pbt-note { margin: 8px 0 0; font-size: 11px; color: var(--ssi-dim); }
+@media (min-width: 768px) { .pbt-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .pb-table {
   width: 100%; border-collapse: separate; border-spacing: 0;
   font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ssi-text);
