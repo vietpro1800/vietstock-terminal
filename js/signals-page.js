@@ -11,6 +11,8 @@ VST.auth.guard().then(function (ctx) {
   const $ = (id) => document.getElementById(id);
   const STORE_KEY = 'vst.signals.v1';
   const SEEN_KEY = 'vst.signals.seen.v1';
+  const ALERT_KEY = 'vst.pricealerts.v1';
+  const PA = VST.priceAlerts;
   const MAX_SEEN = 3000;
   const SIDE = { buy: 'Mua', sell: 'Bán' };
   const maxWindow = Math.max.apply(null, scfg.windows);
@@ -36,6 +38,8 @@ VST.auth.guard().then(function (ctx) {
     lastScan: 0,
     loadToken: 0,
     dirty: false,
+    alerts: loadAlerts(), // cảnh báo giá (js/price-alerts.js)
+    lastPx: {},           // mã → giá khớp trước đó (cho "cắt lên / cắt xuống")
   };
   Object.keys(bt.STRATEGIES).forEach(function (id) {
     const p = prefs.strategies && prefs.strategies[id];
@@ -58,6 +62,8 @@ VST.auth.guard().then(function (ctx) {
 
   VST.auth.mountUserBar($('user-bar'), ctx.profile, 'signals');
   buildControls();
+  bindAlerts();
+  if (state.alerts.some((a) => !a.firedAt)) watchRealtime();
   load(false);
   setInterval(autoRefresh, 60000);
 
@@ -291,8 +297,97 @@ VST.auth.guard().then(function (ctx) {
     render();
   }
 
+  // ---------- Cảnh báo giá ----------
+
+  function loadAlerts() {
+    try { return PA.normalize(JSON.parse(localStorage.getItem(ALERT_KEY))); } catch (e) { return []; }
+  }
+
+  function saveAlerts() {
+    try { localStorage.setItem(ALERT_KEY, JSON.stringify(state.alerts)); } catch (e) { /* bỏ qua */ }
+  }
+
+  function bindAlerts() {
+    $('sga-op').innerHTML = PA.OPS.map((o) => '<option value="' + o.id + '">' + esc(o.label) + '</option>').join('');
+    $('sga-op').addEventListener('change', function () {
+      const o = PA.op(this.value);
+      $('sga-unit').textContent = o && o.unit === 'pct' ? 'Mức % (vd. 5)' : 'Giá (nghìn đồng)';
+    });
+    $('sga-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const symbol = $('sga-symbol').value.trim().toUpperCase();
+      const a = PA.clean({ id: symbol + '-' + Date.now(), symbol: symbol, op: $('sga-op').value,
+        value: String($('sga-value').value).replace(',', '.'), note: $('sga-note').value, created: Date.now() });
+      const msg = $('sga-msg');
+      if (!a) { msg.hidden = false; msg.textContent = 'Kiểm tra lại mã và mức giá.'; return; }
+      if (bt.isDerivative(a.symbol, cfg.derivatives) || (uni && uni.info && !uni.info[a.symbol])) {
+        msg.hidden = false; msg.textContent = a.symbol + ' không có giá realtime theo mã trên bảng giá SSI (chỉ cảnh báo được cổ phiếu niêm yết).'; return;
+      }
+      if (state.alerts.length >= PA.MAX) { msg.hidden = false; msg.textContent = 'Tối đa ' + PA.MAX + ' cảnh báo giá.'; return; }
+      msg.hidden = true;
+      state.alerts.unshift(a);
+      saveAlerts();
+      $('sga-value').value = '';
+      $('sga-note').value = '';
+      $('sga-symbol').value = '';
+      renderAlerts();
+      watchRealtime();
+      if (canNotify() && Notification.permission === 'default') enableNotify();
+    });
+    $('sga-list').addEventListener('click', function (e) {
+      const b = e.target.closest('button[data-act]');
+      if (!b) return;
+      const a = state.alerts.find((x) => x.id === b.dataset.id);
+      if (!a) return;
+      if (b.dataset.act === 'del') state.alerts = state.alerts.filter((x) => x !== a);
+      else if (b.dataset.act === 'rearm') { a.firedAt = 0; a.firedPrice = 0; }
+      saveAlerts();
+      renderAlerts();
+      watchRealtime();
+    });
+    renderAlerts();
+  }
+
+  function renderAlerts() {
+    const el = $('sga-list');
+    if (!state.alerts.length) { el.innerHTML = '<li class="sga-empty">Chưa có cảnh báo giá.</li>'; return; }
+    el.innerHTML = state.alerts.map(function (a) {
+      const px = state.prices[a.symbol];
+      const sub = a.firedAt
+        ? 'Đã báo lúc ' + fmtTime(a.firedAt) + ' · giá ' + fmtNum(a.firedPrice, 2)
+        : 'Đang chờ' + (px > 0 ? ' · giá hiện tại ' + fmtNum(px, 2) : '');
+      return '<li class="' + (a.firedAt ? 'fired' : '') + '"><span class="sga-text"><b>' + esc(PA.describe(a)) + '</b>' +
+        '<span class="sga-sub">' + esc(sub) + (a.note ? ' · ' + esc(a.note) : '') + '</span></span>' +
+        (a.firedAt ? '<button type="button" data-act="rearm" data-id="' + esc(a.id) + '" title="Bật lại cảnh báo này">Bật lại</button>' : '') +
+        '<button type="button" data-act="del" data-id="' + esc(a.id) + '" title="Xóa cảnh báo" aria-label="Xóa cảnh báo ' + esc(PA.describe(a)) + '">×</button></li>';
+    }).join('');
+  }
+
+  function checkAlerts(q) {
+    const prev = state.lastPx[q.symbol];
+    state.lastPx[q.symbol] = q.price;
+    let hit = false;
+    state.alerts.forEach(function (a) {
+      if (a.symbol !== q.symbol || !PA.check(a, prev, q)) return;
+      a.firedAt = Date.now();
+      a.firedPrice = q.price;
+      hit = true;
+      if (canNotify() && Notification.permission === 'granted') {
+        try { new Notification('Cảnh báo giá ' + a.symbol, { body: PA.describe(a) + ' · khớp ' + fmtNum(q.price, 2) + (a.note ? ' · ' + a.note : ''), tag: 'pa-' + a.id }); } catch (e) { /* bỏ qua */ }
+      }
+    });
+    if (hit) { saveAlerts(); renderAlerts(); }
+  }
+
+  function fmtTime(ms) {
+    const d = new Date(ms + 7 * 3600000).toISOString();
+    return d.slice(11, 16) + ' ' + d.slice(8, 10) + '/' + d.slice(5, 7);
+  }
+
   function watchRealtime() {
     const syms = [];
+    // Mã có cảnh báo giá đang chờ đứng trước để không bị cắt bởi giới hạn số mã.
+    state.alerts.forEach((a) => { if (!a.firedAt && syms.indexOf(a.symbol) < 0) syms.push(a.symbol); });
     // Phái sinh không có trên bảng giá SSI theo mã VN30F1M → giữ giá nến ngày.
     state.rows.forEach((r) => { if (syms.indexOf(r.symbol) < 0 && !bt.isDerivative(r.symbol, cfg.derivatives)) syms.push(r.symbol); });
     feed.watch(syms.slice(0, scfg.realtimeMax), onQuote, function () {});
@@ -301,9 +396,15 @@ VST.auth.guard().then(function (ctx) {
   function onQuote(q) {
     if (!(q.price > 0)) return;
     state.prices[q.symbol] = q.price;
+    if (state.alerts.length) checkAlerts(q);
     if (!state.dirty) {
       state.dirty = true;
-      requestAnimationFrame(function () { state.dirty = false; render(); });
+      requestAnimationFrame(function () {
+        state.dirty = false;
+        render();
+        // Giá hiện tại trong danh sách cảnh báo giá: tối đa 2 giây/lần (không vẽ lại liên tục dưới ngón tay đang bấm).
+        if (state.alerts.length && Date.now() - (state.alertsAt || 0) > 2000) { state.alertsAt = Date.now(); renderAlerts(); }
+      });
     }
   }
 
