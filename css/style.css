@@ -1972,6 +1972,26 @@ body.fa .notice { margin: 6px var(--gutter) 0; }
 .fa-pane-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
 .fa-pane-head h2 { font-size: 14px; font-weight: 600; color: var(--fa-text); }
 .fa-pane-head .unit { font-size: 11px; color: var(--fa-dim); }
+.wl-form { display: flex; gap: 6px; margin-bottom: 6px; }
+.wl-form input {
+  flex: 1; min-width: 0; height: 36px; padding: 0 10px; border-radius: var(--radius-sm);
+  border: 1px solid var(--fa-line); background: var(--fa-row-b); color: var(--fa-text); font: inherit; font-size: 13px; text-transform: uppercase;
+}
+.wl-form input::placeholder { text-transform: none; color: var(--fa-dim); }
+.wl-form input:focus { outline: none; border-color: var(--fa-tab); box-shadow: var(--ring); }
+.wl-add {
+  width: 40px; height: 36px; flex: none; border-radius: var(--radius-sm); border: 1px solid var(--fa-line);
+  background: var(--fa-row-b); color: var(--fa-text); font-size: 20px; line-height: 1; cursor: pointer;
+}
+.wl-add:hover { border-color: var(--fa-tab); color: var(--fa-tab); }
+.wl-msg { margin: 0 0 6px; font-size: 12px; color: var(--down); }
+.board .wl-x { width: 28px; padding: 0; text-align: center; }
+.wl-del {
+  width: 28px; height: 28px; border: 0; border-radius: 6px; background: transparent; color: var(--fa-dim);
+  font-size: 16px; line-height: 1; cursor: pointer; opacity: .55;
+}
+.board tr:hover .wl-del, .wl-del:focus-visible { opacity: 1; }
+.wl-del:hover { color: var(--down); background: var(--tint); }
 .fa-side .board th { color: var(--fa-dim); font-weight: 500; border-bottom-color: var(--fa-line); }
 .fa-side .board td { height: 34px; border-bottom-color: var(--fa-line); }
 .fa-side .board .sym { color: var(--fa-text); }
