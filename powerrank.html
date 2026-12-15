@@ -4,15 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20270476"></script>
-  <script src="js/clock.js?v=20270476"></script>
+  <script src="js/theme.js?v=20270477"></script>
+  <script src="js/clock.js?v=20270477"></script>
   <title>Xếp hạng cơ bản · ThảoChi Stock</title>
   <!-- Phông báo cáo kỹ thuật: dùng SVN-Gilroy nếu máy đã cài, không thì Be Vietnam Pro (Google Fonts, giấy phép mở). -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270476">
+  <link rel="stylesheet" href="css/style.css?v=20270477">
 </head>
 <body class="prpage">
   <header class="topbar">
@@ -93,6 +93,7 @@
       <div class="rrg-head">
         <h2>Bảng xếp hạng</h2>
         <button id="pr-reprice" type="button" class="btn btn-sm" disabled>Cập nhật giá</button>
+        <button id="pr-csv" type="button" class="btn btn-sm" disabled>Xuất CSV</button>
       </div>
       <div id="pr-tabs" class="seg pr-tabs" role="group" aria-label="Nhóm chấm điểm">
         <button type="button" data-kind="corp">Doanh nghiệp<span class="count"></span></button>
@@ -108,6 +109,29 @@
           <input id="pr-search" class="input upper" type="search" placeholder="VD: HPG" autocomplete="off" spellcheck="false" maxlength="10">
         </label>
       </div>
+      <!-- Bộ lọc nhanh, bộ lọc đã lưu, so sánh mã (js/powerrank-screen.js, lưu vst.powerrank.filters.v1). -->
+      <details id="pr-scr" class="pr-scr">
+        <summary>Bộ lọc nhanh <span id="pr-scr-on" class="dim"></span></summary>
+        <div id="pr-scr-presets" class="pr-scr-chips" role="group" aria-label="Bộ lọc mẫu"></div>
+        <div id="pr-scr-fields" class="pr-scr-fields"></div>
+        <div class="pr-scr-row">
+          <button id="pr-scr-clear" type="button" class="btn btn-sm">Bỏ lọc</button>
+          <form id="pr-scr-save" class="pr-scr-save" autocomplete="off">
+            <input id="pr-scr-name" class="input" type="text" maxlength="40" placeholder="Tên bộ lọc" aria-label="Tên bộ lọc">
+            <button type="submit" class="btn btn-sm">Lưu bộ lọc</button>
+          </form>
+        </div>
+        <div id="pr-scr-saved" class="pr-scr-chips" aria-label="Bộ lọc của tôi"></div>
+      </details>
+      <details id="pr-cmp" class="pr-scr">
+        <summary>So sánh 2–4 mã</summary>
+        <form id="pr-cmp-form" class="pr-scr-save" autocomplete="off">
+          <input id="pr-cmp-input" class="input upper" type="text" placeholder="VD: HPG, HSG, NKG" aria-label="Mã cần so sánh, cách nhau dấu phẩy">
+          <button type="submit" class="btn btn-sm btn-primary">So sánh</button>
+          <button id="pr-cmp-add" type="button" class="btn btn-sm">Thêm mã đang chọn</button>
+        </form>
+        <div id="pr-cmp-out" class="pr-cmp-out"></div>
+      </details>
       <p id="pr-summary" class="rrg-summary dim">Chưa có dữ liệu.</p>
 
       <div class="scan-table-wrap">
@@ -186,19 +210,20 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20270476"></script>
-  <script src="js/auth.js?v=20270476"></script>
-  <script src="js/data.js?v=20270476"></script>
-  <script src="js/indicators.js?v=20270476"></script>
-  <script src="js/priceboard.js?v=20270476"></script>
-  <script src="js/powerrank.js?v=20270476"></script>
-  <script src="js/powerrank-review.js?v=20270476"></script>
-  <script src="js/asset-quality.js?v=20270476"></script>
-  <script src="js/valuation.js?v=20270476"></script>
-  <script src="js/snowflake.js?v=20270476"></script>
-  <script src="js/tech-report.js?v=20270476"></script>
-  <script src="js/report-docx.js?v=20270476"></script>
-  <script src="js/report-edit.js?v=20270476"></script>
-  <script src="js/powerrank-page.js?v=20270476"></script>
+  <script src="js/config.js?v=20270477"></script>
+  <script src="js/auth.js?v=20270477"></script>
+  <script src="js/data.js?v=20270477"></script>
+  <script src="js/indicators.js?v=20270477"></script>
+  <script src="js/priceboard.js?v=20270477"></script>
+  <script src="js/powerrank.js?v=20270477"></script>
+  <script src="js/powerrank-review.js?v=20270477"></script>
+  <script src="js/asset-quality.js?v=20270477"></script>
+  <script src="js/valuation.js?v=20270477"></script>
+  <script src="js/snowflake.js?v=20270477"></script>
+  <script src="js/tech-report.js?v=20270477"></script>
+  <script src="js/report-docx.js?v=20270477"></script>
+  <script src="js/report-edit.js?v=20270477"></script>
+  <script src="js/powerrank-screen.js?v=20270477"></script>
+  <script src="js/powerrank-page.js?v=20270477"></script>
 </body>
 </html>
