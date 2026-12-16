@@ -17,11 +17,18 @@
   globalThis.fetch = async function (url) { fetchCalls.push(url); throw new TypeError('Failed to fetch'); };
   let nativeCalls = [];
   let nativeReply = null;
+  let browserCalls = [];
   function setApp(on) {
     if (!on) { delete globalThis.Capacitor; return; }
     globalThis.Capacitor = {
       isNativePlatform: () => true,
-      Plugins: { CapacitorHttp: { request: async (o) => { nativeCalls.push(o); return nativeReply(o); } } },
+      // Như cầu nối thật trong app: không có @capacitor/core nên Plugins trống, chỉ có nativePromise.
+      Plugins: {},
+      nativePromise: async (plugin, method, o) => {
+        if (plugin === 'Browser') { browserCalls.push({ method: method, o: o }); return; }
+        if (plugin !== 'CapacitorHttp' || method !== 'request') throw new Error('plugin lạ');
+        nativeCalls.push(o); return nativeReply(o);
+      },
     };
   }
   function reset() { fetchCalls = []; nativeCalls = []; }
@@ -81,6 +88,59 @@
     const fs = require('fs');
     const src = fs.readFileSync(path.join(__dirname, '../js/pwa.js'), 'utf8');
     ok(/ThaoChiApp/.test(src), 'thiếu kiểm user agent ThaoChiApp');
+  });
+
+  // auth.js chạy trong một ngữ cảnh riêng (trang giả) để bắt sự kiện click.
+  function loadAuth(inApp) {
+    const vm = require('vm');
+    const fs = require('fs');
+    const calls = [];
+    const listeners = {};
+    const opened = [];
+    const sb = {
+      location: { href: 'https://vietpro1800.github.io/vietstock-terminal/reader.html' },
+      document: {
+        documentElement: { dataset: {}, classList: { add() {}, remove() {} } },
+        addEventListener(t, fn) { (listeners[t] = listeners[t] || []).push(fn); },
+      },
+      VST: { config: { supabase: { url: '', publishableKey: '' } } },
+      URL: URL,
+      open: function (u) { opened.push(u); return 'win'; },
+    };
+    sb.window = sb; sb.top = sb;
+    if (inApp) sb.Capacitor = { isNativePlatform: () => true, nativePromise: async (p, m, o) => { calls.push({ p: p, m: m, o: o }); } };
+    vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../js/auth.js'), 'utf8'), sb);
+    function click(href, extra) {
+      const a = Object.assign({ href: new URL(href, sb.location.href).href, hasAttribute: (n) => !!(extra && extra[n]) }, extra);
+      const e = { button: 0, defaultPrevented: false, target: { closest: () => a }, preventDefault() { this.defaultPrevented = true; } };
+      (listeners.click || []).forEach((fn) => fn(e));
+      return e.defaultPrevented;
+    }
+    return { sb: sb, calls: calls, click: click, opened: opened };
+  }
+
+  await test('Trong app: link ra trang ngoài mở bằng khung nổi Browser, link trong web giữ nguyên', async function () {
+    const t = loadAuth(true);
+    eq(t.sb.VST.app.inApp(), true);
+    ok(t.click('https://vnexpress.net/bai-viet.html'), 'link ngoài phải bị chặn');
+    eq(t.calls[0].p, 'Browser'); eq(t.calls[0].m, 'open');
+    eq(t.calls[0].o.url, 'https://vnexpress.net/bai-viet.html');
+    ok(!t.click('dashboard.html?symbol=HPG'), 'link trong web không bị chặn');
+    ok(!t.click('blob:https://vietpro1800.github.io/abc'), 'link blob không bị chặn');
+    ok(!t.click('mailto:a@b.c'), 'mailto không bị chặn');
+    ok(!t.click('https://x.example/f.csv', { download: true }), 'link tải file không bị chặn');
+    eq(t.calls.length, 1);
+    eq(t.sb.window.open('https://cafef.vn/x'), null);
+    eq(t.calls.length, 2);
+    eq(t.sb.window.open('blob:https://vietpro1800.github.io/pdf'), 'win', 'blob vẫn mở cửa sổ như cũ');
+  });
+
+  await test('Ngoài app: link ngoài không bị chặn, window.open giữ nguyên', async function () {
+    const t = loadAuth(false);
+    eq(t.sb.VST.app.inApp(), false);
+    ok(!t.click('https://vnexpress.net/bai-viet.html'));
+    eq(t.sb.window.open('https://cafef.vn/x'), 'win');
+    eq(t.calls.length, 0);
   });
 
   setApp(false);

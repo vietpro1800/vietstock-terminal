@@ -213,12 +213,16 @@ window.VST = window.VST || {};
 
   // App Android (vỏ Capacitor trong android-app/, mở web GitHub Pages): plugin HTTP gốc CapacitorHttp gọi được các nguồn
   // mà trình duyệt chặn vì CORS. Trang con trong khung dùng Capacitor của trang trên cùng (cùng nguồn).
-  // Ngoài app trả null → web giữ nguyên hành vi.
+  // Ngoài app trả null → web giữ nguyên hành vi. Trang mở từ server.url không nạp @capacitor/core nên Capacitor.Plugins
+  // trống: gọi plugin qua cầu nối gốc Capacitor.nativePromise (cầu nối app tự chèn vào mọi trang HTML).
   function nativeHttp() {
     if (typeof window === 'undefined') return null;
     let C = null;
     try { C = (window.top && window.top.Capacitor) || window.Capacitor; } catch (e) { C = window.Capacitor; }
     if (!C || typeof C.isNativePlatform !== 'function' || !C.isNativePlatform()) return null;
+    if (typeof C.nativePromise === 'function') {
+      return { request: function (o) { return C.nativePromise('CapacitorHttp', 'request', o); } };
+    }
     return (C.Plugins && C.Plugins.CapacitorHttp && typeof C.Plugins.CapacitorHttp.request === 'function') ? C.Plugins.CapacitorHttp : null;
   }
 

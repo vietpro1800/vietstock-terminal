@@ -76,6 +76,46 @@ window.VST = window.VST || {};
     });
   }
 
+  // ---------- App Android (vỏ Capacitor trong android-app/) ----------
+  // Link ra trang ngoài (bài báo gốc, trang nguồn…) mở trong khung nổi Custom Tabs ngay trong app (plugin @capacitor/browser)
+  // thay vì nhảy sang Chrome. Trang trong app không nạp @capacitor/core → gọi qua cầu nối gốc Capacitor.nativePromise.
+  // Ngoài app không làm gì; link trong email xác nhận / quên mật khẩu mở từ app thư nên không đi qua đây.
+  function appBridge() {
+    let C = null;
+    try { C = (window.top && window.top.Capacitor) || window.Capacitor; } catch (e) { C = window.Capacitor; }
+    return C && typeof C.isNativePlatform === 'function' && C.isNativePlatform() && typeof C.nativePromise === 'function' ? C : null;
+  }
+  // Link http(s) sang nguồn khác với web (blob:, data:, mailto:, tel:… và trang của web giữ nguyên).
+  function isExternal(url, base) {
+    let u;
+    try { u = new URL(url, base || window.location.href); } catch (e) { return false; }
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
+    return u.origin !== new URL(base || window.location.href).origin;
+  }
+  // Mở trong khung nổi; trả về true nếu app đã nhận.
+  function openExternal(url) {
+    const C = appBridge();
+    if (!C || !isExternal(url)) return false;
+    const href = new URL(url, window.location.href).href;
+    C.nativePromise('Browser', 'open', { url: href, toolbarColor: '#000000' }).catch(function () {
+      window.location.href = href; // plugin lỗi → để app mở như cũ (trình duyệt ngoài)
+    });
+    return true;
+  }
+  if (appBridge()) {
+    document.addEventListener('click', function (e) {
+      if (e.defaultPrevented || e.button !== 0) return;
+      const a = e.target.closest && e.target.closest('a[href]');
+      if (!a || a.hasAttribute('download')) return;
+      if (openExternal(a.href)) e.preventDefault();
+    });
+    const nativeOpen = window.open;
+    window.open = function (url) {
+      if (url && openExternal(String(url))) return null;
+      return nativeOpen.apply(window, arguments);
+    };
+  }
+
   // Phím tắt ô tìm nhanh của khung (Ctrl/⌘+K, hoặc "/" khi không gõ trong ô nhập) — bấm trong trang con cũng mở được.
   if (embedded) {
     document.addEventListener('keydown', function (e) {
@@ -305,6 +345,8 @@ window.VST = window.VST || {};
     isPaletteKey: isPaletteKey,
     isHelpKey: isHelpKey,
   };
+  // App Android: VST.app.openExternal(url) mở link ngoài trong khung nổi (false = không ở trong app).
+  VST.app = { inApp: function () { return !!appBridge(); }, isExternal: isExternal, openExternal: openExternal };
   // Điều hướng trong ứng dụng: VST.nav.open('dashboard.html?symbol=HPG'). VST.nav.palette() mở ô tìm nhanh của khung
   // (trả về false nếu trang không chạy trong khung).
   VST.nav = {
