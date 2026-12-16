@@ -2478,6 +2478,35 @@ window.VST = window.VST || {};
       return bars;
     }
 
+    // Nến ngày trong khoảng [from, to] (Unix giây) — cho Backtest / Quant / Lọc / Cảnh báo của Forex & Vàng, Coin.
+    async getHistoryRange(symbol, from, to, resolution) {
+      const days = Math.ceil((Date.now() / 1000 - from) / 86400) + 2;
+      const bars = await this.getHistory(symbol, { resolution: resolution || 'D', days: Math.max(5, days) });
+      const out = bars.filter(function (b) { return b.time >= from && b.time <= to; });
+      if (!out.length) throw new DataError('Không có dữ liệu cho mã ' + symbol + ' trong khoảng đã chọn.', symbol);
+      return out;
+    }
+
+    // Tải nhiều mã, tối đa batchSize (mặc định 4) cùng lúc. Trả { mã: {bars} | {error} }, không bao giờ reject.
+    async getHistoryBatch(symbols, tf, onProgress, batchSize) {
+      const out = {};
+      const total = symbols.length;
+      let next = 0, done = 0, lastReport = 0;
+      const worker = async () => {
+        while (next < total) {
+          const sym = symbols[next++];
+          try { out[sym] = { bars: await this.getHistory(sym, tf) }; } catch (err) { out[sym] = { error: err }; }
+          done++;
+          const now = Date.now();
+          if (onProgress && (done === total || now - lastReport > 100)) { lastReport = now; onProgress(done, total); }
+        }
+      };
+      const workers = [];
+      for (let k = 0; k < Math.min(batchSize || 4, total); k++) workers.push(worker());
+      await Promise.all(workers);
+      return out;
+    }
+
     // Mọi cặp …USDT đang giao dịch trên Binance (để ô tìm mã tìm được mọi coin). Giữ 1 ngày trong localStorage.
     async cryptoList() {
       try {

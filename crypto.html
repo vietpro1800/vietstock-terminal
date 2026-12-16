@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20270496"></script>
-  <script src="js/clock.js?v=20270496"></script>
+  <script src="js/theme.js?v=20270497"></script>
+  <script src="js/clock.js?v=20270497"></script>
   <title>Coin · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270496">
+  <link rel="stylesheet" href="css/style.css?v=20270497">
 </head>
 <body class="crpage">
   <header class="topbar">
@@ -173,49 +173,6 @@
       <p id="cr-conv-note" class="cr-note dim"></p>
     </section>
 
-    <section class="panel cr-tile cr-scan" aria-labelledby="cr-scan-title">
-      <div class="cr-head">
-        <h2 id="cr-scan-title" class="cr-h">Lọc coin</h2>
-        <div id="crs-presets" class="seg crs-presets" role="group" aria-label="Bộ lọc mẫu"></div>
-      </div>
-      <div id="crs-crit" class="crs-crit"></div>
-      <div class="crs-bar">
-        <p id="crs-msg" class="crs-msg state-msg" role="status" aria-live="polite"></p>
-        <div class="crs-actions">
-          <button id="crs-clear" type="button" class="btn btn-sm">Bỏ mọi tiêu chí</button>
-          <button id="crs-quant" type="button" class="btn btn-sm btn-primary">Chạy Quant với kết quả</button>
-        </div>
-      </div>
-      <div class="cr-table-wrap crs-wrap">
-        <table class="cr-table crs-table">
-          <thead>
-            <tr>
-              <th data-ssort="name" class="cr-left">Coin</th>
-              <th class="cr-num">Giá (USD)</th>
-              <th data-ssort="chg24h" class="cr-num">24 giờ</th>
-              <th data-ssort="chg30" class="cr-num cr-opt">30 ngày</th>
-              <th data-ssort="rsi" class="cr-num">RSI 14</th>
-              <th data-ssort="d50" class="cr-num cr-opt">So với MA50</th>
-              <th data-ssort="vol30" class="cr-num cr-opt2">Biến động</th>
-              <th data-ssort="volRatio" class="cr-num cr-opt2">KL / TB 20</th>
-              <th data-ssort="funding" class="cr-num cr-opt2">Funding</th>
-              <th data-ssort="cap" class="cr-num cr-opt">Vốn hóa</th>
-              <th class="go-chart-col"><span class="sr-only">Đồ thị</span></th>
-            </tr>
-          </thead>
-          <tbody id="crs-rows"><tr><td colspan="11" class="cr-empty dim">Đang tải…</td></tr></tbody>
-        </table>
-      </div>
-      <p class="cr-note dim">Lọc trong top 100 (bỏ stablecoin, token gói). Chỉ số kỹ thuật tính từ nến ngày Binance (giờ UTC), biến động = độ lệch chuẩn lợi suất 30 ngày năm hóa, KL / TB 20 = khối lượng phiên đã đóng gần nhất so với trung bình 20 phiên trước, funding = kỳ gần nhất của hợp đồng vĩnh cửu Binance. Coin thiếu số liệu của một tiêu chí thì không đạt tiêu chí đó.</p>
-    </section>
-
-    <section class="panel cr-tile cr-quant" aria-labelledby="cr-quant-title">
-      <div class="cr-head">
-        <h2 id="cr-quant-title" class="cr-h">Quant coin</h2>
-      </div>
-      <div id="cr-quant" class="aqv"></div>
-    </section>
-
     <section class="panel cr-tile cr-deriv" aria-labelledby="cr-deriv-title">
       <div class="cr-head">
         <h2 id="cr-deriv-title" class="cr-h">Phái sinh (hợp đồng vĩnh cửu)</h2>
@@ -264,21 +221,17 @@
   </dialog>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20270496"></script>
-  <script src="js/auth.js?v=20270496"></script>
-  <script src="js/data.js?v=20270496"></script>
-  <script src="js/news.js?v=20270496"></script>
-  <script src="js/macro.js?v=20270496"></script>
-  <script src="js/heatmap.js?v=20270496"></script>
-  <script src="js/price-alerts.js?v=20270496"></script>
-  <script src="js/crypto.js?v=20270496"></script>
-  <script src="js/help-tips.js?v=20270496"></script>
-  <script src="js/assets.js?v=20270496"></script>
-  <script src="js/indicators.js?v=20270496"></script>
-  <script src="js/backtest.js?v=20270496"></script>
-  <script src="js/asset-quant.js?v=20270496"></script>
-  <script src="js/asset-quant-view.js?v=20270496"></script>
-  <script src="js/crypto-scan.js?v=20270496"></script>
-  <script src="js/crypto-page.js?v=20270496"></script>
+  <script src="js/config.js?v=20270497"></script>
+  <script src="js/auth.js?v=20270497"></script>
+  <script src="js/data.js?v=20270497"></script>
+  <script src="js/news.js?v=20270497"></script>
+  <script src="js/macro.js?v=20270497"></script>
+  <script src="js/heatmap.js?v=20270497"></script>
+  <script src="js/price-alerts.js?v=20270497"></script>
+  <script src="js/crypto.js?v=20270497"></script>
+  <script src="js/help-tips.js?v=20270497"></script>
+  <script src="js/assets.js?v=20270497"></script>
+  <script src="js/markets.js?v=20270497"></script>
+  <script src="js/crypto-page.js?v=20270497"></script>
 </body>
 </html>

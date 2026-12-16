@@ -1,58 +1,87 @@
 // Trang lọc cổ phiếu: tải nến ngày toàn bộ mã HOSE/HNX/UPCoM (VST.universe), tính chỉ số một lần (VST.scan.metrics),
 // rồi lọc tức thì mỗi khi đổi tiêu chí. Chỉ chạy sau khi xác nhận đã đăng nhập và tài khoản đang hoạt động.
+// Trang có <html data-market="fx"> (fx-scan.html) dùng chung bộ máy cho cặp tiền + vàng (VST.markets, nến VST.WorldSource):
+// bỏ tiêu chí cần khối lượng / vùng giá vì tỷ giá ECB không có khối lượng và mỗi cặp một thang giá.
 VST.auth.guard().then(function (ctx) {
   const cfg = VST.config.scan;
-  const uni = VST.universe;
-  const sectors = uni.sectors;
+  const M = VST.markets;
+  const MK = M ? M.current() : null;
+  const uni = MK ? null : VST.universe;
+  const sectors = uni ? uni.sectors : [];
   const scan = VST.scan;
+  // Thị trường không có khối lượng (Forex & Vàng): bỏ tiêu chí cần khối lượng và Vùng giá (mỗi cặp một thang giá).
+  const HAS_VOL = !MK || MK.id === 'cr';
+  const SKIP = MK ? (HAS_VOL ? ['price'] : ['price', 'liquidity', 'volSpike']) : [];
+  const CRITS = scan.CRITERIA.filter((c) => SKIP.indexOf(c.id) < 0);
+  const CRIT_OK = (id) => CRITS.some((c) => c.id === id);
+  const PRESETS = scan.PRESETS.filter((p) => !(MK && !HAS_VOL && p.filters.volSpike)).map(function (p) {
+    const f = {};
+    Object.keys(p.filters).forEach(function (k) { if (CRIT_OK(k)) f[k] = p.filters[k]; });
+    return Object.assign({}, p, { filters: f });
+  });
+  const SAVED_KEY = MK ? 'vst.scan.' + MK.id + '.saved.v1' : scan.saved.KEY;
   const esc = VST.escapeHtml;
   const $ = (id) => document.getElementById(id);
-  const STORE_KEY = 'vst.scan.v1';
-  const CACHE_KEY = 'vst.scan.cache.v2';
-  const SYMBOL_RE = /^[A-Z0-9]{2,10}$/;
+  const STORE_KEY = MK ? 'vst.scan.' + MK.id + '.v1' : 'vst.scan.v1';
+  const CACHE_KEY = MK ? 'vst.scan.' + MK.id + '.cache.v1' : 'vst.scan.cache.v2';
+  const SYMBOL_RE = /^[A-Z0-9]{2,12}$/;
 
   // Đổi nguồn dữ liệu tại đây (cùng lớp với dashboard).
-  const source = new VST.VndirectSource({ batchSize: cfg.batchSize });
+  const source = MK ? new VST.WorldSource(VST.config.globalAssets || []) : new VST.VndirectSource({ batchSize: cfg.batchSize });
   const LOAD_TF = { label: 'Ngày', resolution: 'D', days: cfg.days };
 
-  const universe = uni.all;
+  const MK_UNI = MK ? MK.universes.map((u) => M.universe(MK, u.id)) : [];
+  const universe = MK ? Array.from(new Set([].concat.apply([], MK_UNI.map((u) => u.symbols)))) : uni.all;
+  const IN_UNI = new Set(universe);
   const EXCHANGES = [['hose', 'HOSE'], ['hnx', 'HNX'], ['upcom', 'UPCoM']];
   const EX_LABEL = { hose: 'HOSE', hnx: 'HNX', upcom: 'UPCoM' };
-  // Phạm vi lọc: '' = tất cả, 'ex:<sàn>' hoặc id ngành.
-  const SCOPES = [{ id: '', label: 'Toàn thị trường', test: () => true }]
-    .concat(EXCHANGES.map((e) => ({ id: 'ex:' + e[0], label: 'Sàn ' + e[1], count: uni.count[e[0]], test: (r) => r.exchange === e[0] })))
-    .concat(sectors.map((s) => ({ id: s.id, label: s.name, count: s.symbols.length, test: (r) => r.sector === s.name })));
+  // Phạm vi lọc: '' = tất cả, 'ex:<sàn>' hoặc id ngành. Thị trường khác: các nhóm của VST.markets.
+  const SCOPES = MK
+    ? [{ id: '', label: (MK_UNI.find((u) => u.symbols.length === universe.length) || { label: 'Mọi mã' }).label, test: () => true }].concat(MK_UNI.filter((u) => u.symbols.length < universe.length).map(function (u) {
+      const set = new Set(u.symbols);
+      return { id: u.id, label: u.label, count: u.symbols.length, test: (r) => set.has(r.symbol) };
+    }))
+    : [{ id: '', label: 'Toàn thị trường', test: () => true }]
+      .concat(EXCHANGES.map((e) => ({ id: 'ex:' + e[0], label: 'Sàn ' + e[1], count: uni.count[e[0]], test: (r) => r.exchange === e[0] })))
+      .concat(sectors.map((s) => ({ id: s.id, label: s.name, count: s.symbols.length, test: (r) => r.sector === s.name })));
 
-  const COLUMNS = [
+  const COLUMNS = (MK ? [
+    { key: 'symbol', label: 'Mã', get: (r) => r.symbol, text: true },
+    { key: 'name', label: 'Tên', get: (r) => r.name, text: true },
+    { key: 'price', label: 'Giá', get: (r) => r.m.price, fmt: (v, r) => fmtNum(v, M.decimals(r.symbol, v)) },
+  ] : [
     { key: 'symbol', label: 'Mã', get: (r) => r.symbol, text: true },
     { key: 'exchange', label: 'Sàn', get: (r) => EX_LABEL[r.exchange], text: true },
     { key: 'sector', label: 'Ngành', get: (r) => r.industry, text: true },
     { key: 'price', label: 'Giá', get: (r) => r.m.price, fmt: (v) => fmtNum(v, 2) },
+  ]).concat([
     { key: 'chg1', label: '% ngày', get: (r) => r.m.chg1, fmt: fmtPct, color: true },
     { key: 'chg20', label: '% 20 phiên', get: (r) => r.m.chg[20], fmt: fmtPct, color: true },
     { key: 'rsi', label: 'RSI', get: (r) => r.m.rsi, fmt: (v) => fmtNum(v, 1) },
-    { key: 'volRatio', label: 'KL/TB20', get: (r) => r.m.volRatio, fmt: (v) => fmtNum(v, 2) + '×' },
-    { key: 'value20', label: 'GTGD TB20 (tỷ)', get: (r) => r.m.value20, fmt: (v) => fmtNum(v, 1) },
+    { key: 'volRatio', label: 'KL/TB20', get: (r) => r.m.volRatio, fmt: (v) => fmtNum(v, 2) + '×', vol: true },
+    { key: 'value20', label: MK ? 'GTGD TB20 (triệu USD)' : 'GTGD TB20 (tỷ)', get: (r) => r.m.value20, fmt: (v) => fmtNum(v, 1), vol: true },
     { key: 'fromHigh52', label: 'Cách đỉnh 52T', get: (r) => r.m.fromHigh52, fmt: fmtPct },
-  ];
+  ]).filter((c) => HAS_VOL || !c.vol);
+  const TEXT_COLS = ['symbol', 'sector', 'exchange', 'name'];
   const PASSED_COL = { key: 'passed', label: 'Đạt', get: (r) => r.passed };
 
   const prefs = loadPrefs();
   const state = {
-    on: prefs.on && typeof prefs.on === 'object' ? prefs.on : { liquidity: true, aboveMa: true, rsi: true },
+    on: prefs.on && typeof prefs.on === 'object' ? prefs.on : (HAS_VOL ? { liquidity: true, aboveMa: true, rsi: true } : { aboveMa: true, rsi: true }),
     params: {},
     universe: SCOPES.some((s) => s.id === prefs.universe) ? prefs.universe : '',
     miss: [0, 1, 2].indexOf(prefs.miss) >= 0 ? prefs.miss : 0,
-    sort: prefs.sort && prefs.sort.key ? prefs.sort : { key: 'value20', dir: -1 },
+    sort: prefs.sort && COLUMNS.some((c) => c.key === prefs.sort.key) ? prefs.sort : { key: HAS_VOL ? 'value20' : 'chg20', dir: -1 },
     rows: null,       // [{ symbol, exchange, sector, industry, m }]
     failed: [],
     loadToken: 0,
   };
-  scan.CRITERIA.forEach(function (c) {
+  CRITS.forEach(function (c) {
     state.params[c.id] = scan.normalize(c.id, prefs.params && prefs.params[c.id]);
   });
+  Object.keys(state.on).forEach(function (id) { if (!CRIT_OK(id)) delete state.on[id]; });
 
-  VST.auth.mountUserBar($('user-bar'), ctx.profile, 'scan');
+  VST.auth.mountUserBar($('user-bar'), ctx.profile, MK ? MK.id + '-scan' : 'scan');
   buildControls();
   render();
   if (!restoreCache()) load();
@@ -60,7 +89,7 @@ VST.auth.guard().then(function (ctx) {
   // ---------- Điều khiển ----------
 
   function buildControls() {
-    $('scan-presets').innerHTML = scan.PRESETS.map((p) =>
+    $('scan-presets').innerHTML = PRESETS.map((p) =>
       '<button type="button" class="chip" data-preset="' + p.id + '">' + esc(p.label) + '</button>').join('');
     $('scan-presets').addEventListener('click', function (e) {
       const b = e.target.closest('button[data-preset]');
@@ -90,7 +119,7 @@ VST.auth.guard().then(function (ctx) {
     });
 
     const opt = (s) => '<option value="' + esc(s.id) + '">' + esc(s.label) + ' (' + (s.count || universe.length) + ' mã)</option>';
-    $('scan-universe').innerHTML = opt(SCOPES[0]) +
+    $('scan-universe').innerHTML = MK ? SCOPES.map(opt).join('') : opt(SCOPES[0]) +
       '<optgroup label="Theo sàn">' + SCOPES.filter((s) => s.id.indexOf('ex:') === 0).map(opt).join('') + '</optgroup>' +
       '<optgroup label="Theo ngành">' + SCOPES.slice(1 + EXCHANGES.length).map(opt).join('') + '</optgroup>';
     $('scan-universe').value = state.universe;
@@ -112,7 +141,7 @@ VST.auth.guard().then(function (ctx) {
       const th = e.target.closest('th[data-sort]');
       if (!th) return;
       const key = th.dataset.sort;
-      const textCol = key === 'symbol' || key === 'sector' || key === 'exchange';
+      const textCol = TEXT_COLS.indexOf(key) >= 0;
       state.sort = state.sort.key === key ? { key: key, dir: -state.sort.dir } : { key: key, dir: textCol ? 1 : -1 };
       changed();
     });
@@ -130,7 +159,7 @@ VST.auth.guard().then(function (ctx) {
   }
 
   function buildCriteria() {
-    $('scan-criteria').innerHTML = scan.CRITERIA.map(function (c) {
+    $('scan-criteria').innerHTML = CRITS.map(function (c) {
       const fields = c.params.map(function (p) {
         const id = 'sc-' + c.id + '-' + p.key;
         const ctrl = p.type === 'select'
@@ -144,15 +173,21 @@ VST.auth.guard().then(function (ctx) {
       return '<div class="scan-crit" data-id="' + c.id + '">' +
         '<label class="scan-crit-head"><input type="checkbox" data-on="' + c.id + '">' +
           '<span class="scan-crit-name">' + esc(c.label) + '</span><span class="scan-count" data-count="' + c.id + '"></span></label>' +
-        '<div class="scan-crit-body"><p class="form-hint">' + esc(c.hint) + '</p><div class="scan-params">' + fields + '</div></div>' +
+        '<div class="scan-crit-body"><p class="form-hint">' + esc(hintOf(c)) + '</p><div class="scan-params">' + fields + '</div></div>' +
       '</div>';
     }).join('');
     syncCriteria();
   }
 
+  // Thị trường khác: đổi đơn vị trong lời giải thích (GTGD theo triệu USD, cổ phiếu → mã).
+  function hintOf(c) {
+    if (!MK) return c.hint;
+    return String(c.hint || '').replace(/tỷ đồng/g, 'triệu USD').replace(/cổ phiếu/g, 'mã');
+  }
+
   // Đưa trạng thái (bật/tắt, tham số) lên các ô nhập.
   function syncCriteria() {
-    scan.CRITERIA.forEach(function (c) {
+    CRITS.forEach(function (c) {
       const card = $('scan-criteria').querySelector('.scan-crit[data-id="' + c.id + '"]');
       card.querySelector('[data-on]').checked = !!state.on[c.id];
       card.classList.toggle('on', !!state.on[c.id]);
@@ -191,14 +226,14 @@ VST.auth.guard().then(function (ctx) {
   }
 
   function applyPreset(id) {
-    const ps = scan.PRESETS.find((p) => p.id === id);
+    const ps = PRESETS.find((p) => p.id === id);
     if (ps) applyFilters(ps.filters);
   }
 
   function applyFilters(filters) {
     state.on = {};
     Object.keys(filters).forEach(function (cid) {
-      if (!scan.criterion(cid)) return;
+      if (!CRIT_OK(cid)) return;
       state.on[cid] = true;
       state.params[cid] = scan.normalize(cid, Object.assign(scan.defaults(cid), filters[cid]));
     });
@@ -207,18 +242,18 @@ VST.auth.guard().then(function (ctx) {
   }
 
   function readSaved() {
-    try { return scan.saved.clean(JSON.parse(localStorage.getItem(scan.saved.KEY))); } catch (e) { return []; }
+    try { return scan.saved.clean(JSON.parse(localStorage.getItem(SAVED_KEY))); } catch (e) { return []; }
   }
 
   function writeSaved(list) {
-    try { localStorage.setItem(scan.saved.KEY, JSON.stringify(list)); } catch (e) { /* bỏ qua */ }
+    try { localStorage.setItem(SAVED_KEY, JSON.stringify(list)); } catch (e) { /* bỏ qua */ }
   }
 
   function renderSaved(msg) {
     const list = readSaved();
     $('scan-saved').innerHTML = list.length ? list.map((x, i) =>
       '<span class="scan-saved-chip"><button type="button" class="chip" data-saved="' + i + '" title="' +
-        esc(Object.keys(x.filters).map((id) => scan.criterion(id).label).join(', ')) + '">' + esc(x.name) + '</button>' +
+        esc(Object.keys(x.filters).filter(CRIT_OK).map((id) => scan.criterion(id).label).join(', ')) + '">' + esc(x.name) + '</button>' +
       '<button type="button" class="scan-saved-del" data-sdel="' + i + '" aria-label="Xóa bộ lọc ' + esc(x.name) + '">×</button></span>').join('')
       : '<span class="dim small">Chưa có. Bật các tiêu chí rồi đặt tên để lưu.</span>';
     if (msg != null) $('scan-save-msg').textContent = msg;
@@ -244,9 +279,9 @@ VST.auth.guard().then(function (ctx) {
       const rows = [];
       const failed = [];
       universe.forEach(function (sym) {
-        const m = res[sym].bars ? scan.metrics(res[sym].bars) : null;
-        const info = uni.info[sym];
-        if (m) rows.push({ symbol: sym, exchange: info.exchange, sector: info.sector, industry: info.industry, m: m });
+        const m = res[sym] && res[sym].bars ? scan.metrics(res[sym].bars) : null;
+        if (m && MK) rows.push({ symbol: sym, name: M.label(sym), m: m });
+        else if (m) { const info = uni.info[sym]; rows.push({ symbol: sym, exchange: info.exchange, sector: info.sector, industry: info.industry, m: m }); }
         else failed.push(sym);
       });
       state.rows = rows;
@@ -256,7 +291,7 @@ VST.auth.guard().then(function (ctx) {
         showNotice('Không tải được dữ liệu các mã. ' + messageOf(err));
       } else {
         if (failed.length) showNotice('Không tải được hoặc thiếu dữ liệu ' + failed.length + ' mã (đã bỏ qua' +
-          (failed.length > 3 ? ', thường là mã mới niêm yết hoặc tạm ngừng giao dịch' : '') + '): ' +
+          (failed.length > 3 && !MK ? ', thường là mã mới niêm yết hoặc tạm ngừng giao dịch' : '') + '): ' +
           failed.slice(0, 40).join(', ') + (failed.length > 40 ? ', …' : '.'));
         else $('notice').hidden = true;
         saveCache();
@@ -283,7 +318,7 @@ VST.auth.guard().then(function (ctx) {
     try {
       const c = JSON.parse(sessionStorage.getItem(CACHE_KEY));
       if (!c || !Array.isArray(c.rows) || Date.now() - c.at > cfg.cacheMinutes * 60000) return false;
-      state.rows = c.rows.filter((r) => uni.info[r.symbol] && r.exchange);
+      state.rows = c.rows.filter((r) => MK ? IN_UNI.has(r.symbol) && r.name : uni.info[r.symbol] && r.exchange);
       state.failed = c.failed || [];
       state.cachedAt = c.at;
       $('scan-loading').hidden = true;
@@ -305,7 +340,7 @@ VST.auth.guard().then(function (ctx) {
 
   function activeFilters() {
     const f = {};
-    scan.CRITERIA.forEach(function (c) { if (state.on[c.id]) f[c.id] = state.params[c.id]; });
+    CRITS.forEach(function (c) { if (state.on[c.id]) f[c.id] = state.params[c.id]; });
     return f;
   }
 
@@ -327,7 +362,7 @@ VST.auth.guard().then(function (ctx) {
     const matches = scan.run(pool, filters, miss);
 
     // Số mã đạt riêng từng tiêu chí (trong phạm vi đang xem): giúp biết tiêu chí nào đang quá chặt.
-    scan.CRITERIA.forEach(function (c) {
+    CRITS.forEach(function (c) {
       const n = scan.run(pool, { [c.id]: state.params[c.id] }).length;
       const el = $('scan-criteria').querySelector('[data-count="' + c.id + '"]');
       el.textContent = n + ' mã';
@@ -348,13 +383,13 @@ VST.auth.guard().then(function (ctx) {
     $('scan-head').innerHTML = '<tr>' + cols.map(function (c) {
       const on = state.sort.key === c.key;
       const arrow = on ? (state.sort.dir > 0 ? ' ▲' : ' ▼') : '';
-      return '<th class="' + (c.text ? '' : 'num') + (c.key === 'sector' || c.key === 'exchange' ? ' scan-sector' : '') + (on ? ' sorted' : '') + '" data-sort="' + c.key + '" aria-sort="' +
+      return '<th class="' + (c.text ? '' : 'num') + (c.key === 'sector' || c.key === 'exchange' || c.key === 'name' ? ' scan-sector' : '') + (on ? ' sorted' : '') + '" data-sort="' + c.key + '" aria-sort="' +
         (on ? (state.sort.dir > 0 ? 'ascending' : 'descending') : 'none') + '"><button type="button">' + esc(c.label) + arrow + '</button></th>';
     }).join('') + '</tr>';
   }
 
   function sortRows(rows, cols) {
-    const col = cols.find((c) => c.key === state.sort.key) || COLUMNS.find((c) => c.key === 'value20');
+    const col = cols.find((c) => c.key === state.sort.key) || COLUMNS.find((c) => c.key === (HAS_VOL ? 'value20' : 'chg20'));
     const dir = col.key === state.sort.key ? state.sort.dir : -1;
     rows.sort(function (a, b) {
       if (state.miss > 0 && col.key !== 'passed' && a.passed !== b.passed) return b.passed - a.passed;
@@ -390,7 +425,7 @@ VST.auth.guard().then(function (ctx) {
     const blob = new Blob([scan.toCsv(header, body)], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'loc-ma_' + new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10) + '.csv';
+    a.download = (MK ? 'loc-' + MK.id : 'loc-ma') + '_' + new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10) + '.csv';
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -434,6 +469,7 @@ VST.auth.guard().then(function (ctx) {
         }
         if (c.key === 'sector') return '<td class="dim scan-sector" title="' + esc(r.sector) + '">' + esc(r.industry) + '</td>';
         if (c.key === 'exchange') return '<td class="dim scan-sector">' + esc(EX_LABEL[r.exchange]) + '</td>';
+        if (c.key === 'name') return '<td class="dim scan-sector">' + esc(r.name) + '</td>';
         if (c.key === 'passed') {
           const names = r.failed.map((id) => scan.criterion(id).label).join(', ');
           return '<td class="num' + (r.failed.length ? ' ref' : ' up') + '"' + (names ? ' title="Chưa đạt: ' + esc(names) + '"' : '') + '>' +
@@ -441,7 +477,7 @@ VST.auth.guard().then(function (ctx) {
         }
         const v = c.get(r);
         const cls = c.color && v != null ? (v > 0 ? ' up' : v < 0 ? ' down' : ' ref') : '';
-        return '<td class="num' + cls + '">' + (v == null ? '–' : c.fmt(v)) + '</td>';
+        return '<td class="num' + cls + '">' + (v == null ? '–' : c.fmt(v, r)) + '</td>';
       }).join('') + '</tr>';
     }).join('');
   }

@@ -205,9 +205,12 @@ window.VST = window.VST || {};
 
   // Các trang chức năng, theo thứ tự trên thanh điều hướng. admin: chỉ hiện với quản trị viên.
   // desc: mô tả ngắn cho ô tìm nhanh (Ctrl+K) và ô lối tắt trên trang Tổng quan.
+  // markets: thị trường có tab này (MARKETS, mặc định ['vn']); tab: nhãn ngắn trên hàng tab (mặc định = label).
+  // perm: mở được khi tài khoản được cấp mục này (trang con của Forex & Vàng / Coin dùng chung quyền của trang tổng quan,
+  // không hiện cột riêng ở bảng cấp quyền).
   const PAGES = [
     { id: 'overview', label: 'Tổng quan', desc: 'Chỉ số, top tăng giảm, tín hiệu mới' },
-    { id: 'dashboard', label: 'Đồ thị kỹ thuật', desc: 'Biểu đồ nến, chỉ báo, sổ lệnh' },
+    { id: 'dashboard', label: 'Đồ thị kỹ thuật', desc: 'Biểu đồ nến, chỉ báo, sổ lệnh', markets: ['vn', 'fx', 'cr'] },
     { id: 'priceboard', label: 'Bảng giá', desc: 'Giá realtime, VN30, ngành' },
     { id: 'heatmap', label: 'Bản đồ nhiệt', desc: 'Toàn cảnh thị trường theo ngành' },
     { id: 'scan', label: 'Lọc mã', desc: 'Bộ lọc cổ phiếu theo tiêu chí' },
@@ -217,22 +220,40 @@ window.VST = window.VST || {};
     { id: 'quant', label: 'Quant', desc: 'Ghép chiến lược, backtest cả rổ, xoay vòng nhân tố' },
     { id: 'signals', label: 'Cảnh báo', desc: 'Tín hiệu mua bán theo chiến lược' },
     { id: 'paper', label: 'Danh mục giả lập', desc: 'Giao dịch giả lập theo chiến lược' },
-    { id: 'reader', label: 'Đọc báo', desc: 'Tin tài chính trong và ngoài nước' },
-    { id: 'macro', label: 'Vĩ mô', desc: 'Lịch kinh tế, tin và số liệu vĩ mô thế giới' },
-    { id: 'forex', label: 'Forex & Vàng', desc: 'Tỷ giá, sức mạnh tiền tệ, vàng, lãi suất, lịch kinh tế' },
-    { id: 'crypto', label: 'Coin', desc: 'Tiền mã hóa: giá realtime, sợ hãi tham lam, bản đồ nhiệt, funding' },
+    { id: 'reader', label: 'Đọc báo', desc: 'Tin tài chính trong và ngoài nước', markets: ['vn', 'fx', 'cr'] },
+    { id: 'macro', label: 'Vĩ mô', desc: 'Lịch kinh tế, tin và số liệu vĩ mô thế giới', markets: ['vn', 'fx'] },
+    { id: 'forex', label: 'Forex & Vàng', tab: 'Tổng quan', desc: 'Tỷ giá, sức mạnh tiền tệ, vàng, lãi suất, lịch kinh tế', markets: ['fx'] },
+    { id: 'fx-scan', label: 'Lọc Forex & Vàng', tab: 'Lọc cặp', desc: 'Lọc cặp tiền, vàng theo xu hướng, RSI, biến động', markets: ['fx'], perm: 'forex' },
+    { id: 'fx-backtest', label: 'Backtest Forex & Vàng', tab: 'Backtest', desc: 'Thử và xếp hạng chiến lược trên cặp tiền, vàng', markets: ['fx'], perm: 'forex' },
+    { id: 'fx-quant', label: 'Quant Forex & Vàng', tab: 'Quant', desc: 'Backtest cả rổ cặp tiền, xoay vòng nhân tố, chiến lược nổi tiếng', markets: ['fx'], perm: 'forex' },
+    { id: 'fx-signals', label: 'Cảnh báo Forex & Vàng', tab: 'Cảnh báo', desc: 'Tín hiệu mua bán theo chiến lược trên cặp tiền, vàng', markets: ['fx'], perm: 'forex' },
+    { id: 'crypto', label: 'Coin', tab: 'Tổng quan', desc: 'Tiền mã hóa: giá realtime, sợ hãi tham lam, bản đồ nhiệt, funding', markets: ['cr'] },
+    { id: 'cr-scan', label: 'Lọc coin', tab: 'Lọc coin', desc: 'Lọc coin theo kỹ thuật, khối lượng, biến động, vốn hóa, funding', markets: ['cr'], perm: 'crypto' },
+    { id: 'cr-backtest', label: 'Backtest Coin', tab: 'Backtest', desc: 'Thử và xếp hạng chiến lược trên coin', markets: ['cr'], perm: 'crypto' },
+    { id: 'cr-quant', label: 'Quant Coin', tab: 'Quant', desc: 'Backtest cả rổ coin, xoay vòng nhân tố, chiến lược nổi tiếng', markets: ['cr'], perm: 'crypto' },
+    { id: 'cr-signals', label: 'Cảnh báo Coin', tab: 'Cảnh báo', desc: 'Tín hiệu mua bán theo chiến lược trên coin', markets: ['cr'], perm: 'crypto' },
     { id: 'temple', label: 'Khấn mã', desc: 'Thắp nhang, gõ mõ, xin quẻ' },
     { id: 'admin', label: 'Quản trị', desc: 'Duyệt, khóa và cấp quyền tài khoản', admin: true },
   ];
 
-  // Tài khoản được mở trang id không. Admin mở mọi trang; người dùng thường: id nằm trong profile.pages
-  // (admin cấp ở trang Quản trị; quyền thật do RLS / edge function kiểm, đây chỉ để hiển thị).
+  // Ba thị trường trên thanh trên cùng của khung. home: trang mở khi bấm lần đầu; dock: 4 ô thanh dưới điện thoại;
+  // chart: mã mở ở Đồ thị kỹ thuật khi vào từ thị trường này mà mã đang xem thuộc thị trường khác.
+  const MARKETS = [
+    { id: 'vn', label: 'Chứng khoán VN', short: 'Chứng khoán', home: 'overview', dock: ['overview', 'priceboard', 'dashboard', 'reader'], chart: 'VNINDEX' },
+    { id: 'fx', label: 'Forex & Vàng', short: 'Forex & Vàng', home: 'forex', dock: ['forex', 'dashboard', 'fx-quant', 'fx-signals'], chart: 'XAUUSD' },
+    { id: 'cr', label: 'Coin', short: 'Coin', home: 'crypto', dock: ['crypto', 'dashboard', 'cr-scan', 'cr-quant'], chart: 'BTCUSD' },
+  ];
+  function marketsOf(page) { return (page && page.markets) || ['vn']; }
+
+  // Tài khoản được mở trang id không. Admin mở mọi trang; người dùng thường: id (hoặc mục quyền `perm` của trang)
+  // nằm trong profile.pages (admin cấp ở trang Quản trị; quyền thật do RLS / edge function kiểm, đây chỉ để hiển thị).
   function canOpen(profile, id) {
     if (!profile) return false;
     if (profile.role === 'admin') return true;
     const page = PAGES.find((p) => p.id === id);
     if (page && page.admin) return false;
-    return Array.isArray(profile.pages) && profile.pages.indexOf(id) >= 0;
+    const pid = (page && page.perm) || id;
+    return Array.isArray(profile.pages) && profile.pages.indexOf(pid) >= 0;
   }
 
   // Các trang trong PAGES tài khoản được mở, theo thứ tự thanh điều hướng.
@@ -340,6 +361,8 @@ window.VST = window.VST || {};
     enhancePasswordFields: enhancePasswordFields,
     errorMessage: errorMessage,
     PAGES: PAGES,
+    MARKETS: MARKETS,
+    marketsOf: marketsOf,
     canOpen: canOpen,
     allowedPages: allowedPages,
     isPaletteKey: isPaletteKey,

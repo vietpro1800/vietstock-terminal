@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="vi" data-page="cr-quant" data-market="cr" class="auth-checking">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <script src="js/theme.js?v=20270497"></script>
+  <script src="js/clock.js?v=20270497"></script>
+  <title>Quant Coin · ThảoChi Stock</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="css/style.css?v=20270497">
+</head>
+<body>
+  <header class="topbar">
+    <h1 class="brand"><a href="dashboard.html">ThảoChi<span>Stock</span></a></h1>
+    <span class="page-tag">Quant Coin</span>
+    <div class="status">
+      <span id="status-dot" class="dot"></span>
+      <span id="status-text">Sẵn sàng</span>
+    </div>
+    <div id="user-bar" class="user-bar"></div>
+  </header>
+
+  <div id="notice" class="notice" role="alert" hidden>
+    <span id="notice-text"></span>
+    <button id="notice-close" type="button" aria-label="Đóng thông báo">×</button>
+  </div>
+
+  <main class="qt">
+    <aside class="bt-disclaimer qt-disclaimer" role="note">
+      <b>Lưu ý:</b> Chạy trên nến ngày, giá theo USD, chỉ mua, không đòn bẩy. Chưa tính phí qua đêm (swap) / funding, chênh lệch giá mua bán.
+      Danh sách top coin là danh sách <b>hiện tại</b>, không phải tại từng thời điểm trong quá khứ (thiên lệch sống sót). Kết quả trong quá khứ <b>không đảm bảo</b>
+      cho tương lai. Chỉ mang tính tham khảo, không phải khuyến nghị đầu tư.
+    </aside>
+
+    <nav id="qt-tabs" class="tabs qt-tabs" role="tablist">
+      <button type="button" role="tab" data-tab="strategy" class="active" aria-selected="true">Chiến lược</button>
+      <button type="button" role="tab" data-tab="factor" aria-selected="false">Xoay vòng nhân tố</button>
+      <button type="button" role="tab" data-tab="library" aria-selected="false">Chiến lược nổi tiếng</button>
+    </nav>
+
+    <!-- ===== Tab Chiến lược nổi tiếng ===== -->
+    <section class="panel qt-lib" data-pane="library" hidden>
+      <h2>Chiến lược nổi tiếng</h2>
+      <p class="form-hint">Chiến lược đã được tác giả, quỹ hoặc nghiên cứu công bố, viết lại cho công cụ này. Phần lớn được viết cho cổ phiếu;
+        ở đây chạy trên dữ liệu Coin nên mẫu nào cần báo cáo tài chính thì bị khóa. Trang không ghi lại kết quả họ công bố:
+        bấm "Dùng mẫu này" rồi tự backtest.</p>
+      <h3 class="qt-lib-group">Theo tín hiệu mua bán <small>mở trong bộ ghép quy tắc ở tab Chiến lược</small></h3>
+      <div id="qt-lib-rules" class="qt-lib-grid"></div>
+      <h3 class="qt-lib-group">Theo nhân tố <small>mở ở tab Xoay vòng nhân tố</small></h3>
+      <div id="qt-lib-factor" class="qt-lib-grid"></div>
+    </section>
+
+    <!-- ===== Tab Chiến lược ===== -->
+    <form id="qt-form" class="panel bt-form qt-form" data-pane="strategy" autocomplete="off" novalidate>
+      <h2>Tạo chiến lược</h2>
+
+      <div class="form-field">
+        <span id="qt-mode-label">Cách tạo</span>
+        <div id="qt-mode" class="seg qt-seg2" role="group" aria-labelledby="qt-mode-label">
+          <button type="button" data-mode="preset" class="active">Mẫu có sẵn</button>
+          <button type="button" data-mode="rules">Tự ghép quy tắc</button>
+        </div>
+      </div>
+
+      <div id="qt-lib-note" class="qt-lib-note" role="status" hidden></div>
+
+      <div id="qt-preset">
+        <div id="qt-templates" class="qt-templates" role="group" aria-label="Mẫu chiến lược"></div>
+        <label class="form-field">
+          <span>Hoặc chọn trong 52 chiến lược của trang Backtest</span>
+          <select id="qt-strategy" class="input"></select>
+        </label>
+        <p id="qt-strategy-desc" class="form-hint"></p>
+        <div id="qt-params" class="form-row"></div>
+        <button id="qt-to-rules" type="button" class="btn btn-block qt-small-btn">Mở mẫu này trong bộ ghép quy tắc</button>
+      </div>
+
+      <div id="qt-rules" hidden>
+        <div class="qt-rule-side">
+          <div class="qt-rule-head"><b>Điều kiện mua</b>
+            <select id="qt-entry-join" class="input qt-join" aria-label="Cách ghép điều kiện mua">
+              <option value="and">Thỏa tất cả (VÀ)</option><option value="or">Thỏa một (HOẶC)</option>
+            </select>
+          </div>
+          <div id="qt-entry" class="qt-conds"></div>
+          <button type="button" class="btn qt-small-btn" data-add="entry">+ Thêm điều kiện mua</button>
+        </div>
+        <div class="qt-rule-side">
+          <div class="qt-rule-head"><b>Điều kiện bán</b>
+            <select id="qt-exit-join" class="input qt-join" aria-label="Cách ghép điều kiện bán">
+              <option value="and">Thỏa tất cả (VÀ)</option><option value="or">Thỏa một (HOẶC)</option>
+            </select>
+          </div>
+          <div id="qt-exit" class="qt-conds"></div>
+          <button type="button" class="btn qt-small-btn" data-add="exit">+ Thêm điều kiện bán</button>
+        </div>
+        <p class="form-hint">Tín hiệu tính theo giá đóng cửa, khớp ở giá mở cửa phiên sau. "Đỉnh/Đáy N phiên trước" không gồm phiên hiện tại.
+          Ô "×" bên phải là hệ số nhân, ví dụ 1,5 × KL trung bình 20.</p>
+      </div>
+
+      <div class="form-row">
+        <label class="form-field">
+          <span>Cắt lỗ (%)</span>
+          <input id="qt-sl" class="input" type="number" inputmode="decimal" min="0" max="99" step="0.5" placeholder="Tắt">
+        </label>
+        <label class="form-field">
+          <span>Chốt lời (%)</span>
+          <input id="qt-tp" class="input" type="number" inputmode="decimal" min="0" max="1000" step="0.5" placeholder="Tắt">
+        </label>
+      </div>
+
+      <div class="form-row">
+        <label class="form-field">
+          <span>Phạm vi</span>
+          <select id="qt-universe" class="input"></select>
+        </label>
+        <label id="qt-symbol-field" class="form-field">
+          <span>Mã coin</span>
+          <input id="qt-symbol" class="input upper" maxlength="14" placeholder="Ví dụ BTC, ETH, SOL" autocapitalize="characters" spellcheck="false">
+        </label>
+        <label id="qt-minvalue-field" class="form-field">
+          <span>GTGD TB 20 phiên tối thiểu (triệu USD)</span>
+          <input id="qt-minvalue" class="input" type="number" inputmode="decimal" min="0" max="10000" step="0.5">
+        </label>
+      </div>
+
+      <div class="form-row">
+        <label class="form-field">
+          <span>Vốn ban đầu (USD)</span>
+          <input id="qt-capital" class="input" type="number" inputmode="numeric" min="100" step="100">
+        </label>
+        <div class="form-field">
+          <span id="qt-period-label">Thời gian</span>
+          <div id="qt-period" class="seg qt-seg3" role="group" aria-labelledby="qt-period-label">
+            <button type="button" data-period="1">1 năm</button>
+            <button type="button" data-period="3" class="active">3 năm</button>
+            <button type="button" data-period="5">5 năm</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="qt-sizing" class="form-row form-row-3">
+        <label class="form-field">
+          <span>Tối đa số mã</span>
+          <input id="qt-maxpos" class="input" type="number" inputmode="numeric" min="1" max="30" step="1">
+        </label>
+        <label class="form-field">
+          <span>Tỷ trọng mỗi lệnh (%)</span>
+          <input id="qt-pospct" class="input" type="number" inputmode="decimal" min="1" max="100" step="1">
+        </label>
+        <label class="form-field">
+          <span>Ưu tiên khi nhiều mã</span>
+          <select id="qt-rankby" class="input">
+            <option value="momentum">Tăng mạnh 20 phiên</option>
+            <option value="liquidity">Thanh khoản cao</option>
+          </select>
+        </label>
+      </div>
+
+      <details class="bt-costs">
+        <summary>Phí giao dịch</summary>
+        <div class="form-row">
+          <label class="form-field"><span>Phí mua (%)</span><input id="qt-buy-fee" class="input" type="number" inputmode="decimal" min="0" max="5" step="0.001"></label>
+          <label class="form-field"><span>Phí bán (%)</span><input id="qt-sell-fee" class="input" type="number" inputmode="decimal" min="0" max="5" step="0.001"></label>
+        </div>
+        <p class="form-hint">Mua bán trong ngày được (T+0), không thuế bán, khối lượng lẻ; không áp lô 100, T+2 của chứng khoán Việt Nam. Chỉ mua, không bán khống,
+          không đòn bẩy (muốn bán khống hoặc đòn bẩy, dùng tab Backtest). Vốn dùng chung cho cả rổ: mỗi lệnh mua tối đa
+          "tỷ trọng mỗi lệnh" × giá trị danh mục, giữ tối đa "số mã" cùng lúc.</p>
+      </details>
+
+      <button id="qt-run" type="submit" class="btn btn-primary btn-block">Chạy backtest</button>
+      <div class="qt-form-actions">
+        <button id="qt-save" type="button" class="btn">Lưu chiến lược</button>
+        <button id="qt-wf-run" type="button" class="btn">Kiểm chứng</button>
+      </div>
+      <p id="qt-progress" class="form-hint" hidden></p>
+    </form>
+
+    <div class="qt-out" data-pane="strategy">
+      <section id="qt-empty" class="panel qt-empty">
+        <h2>Kết quả backtest</h2>
+        <p class="dim">Chọn mẫu hoặc tự ghép quy tắc ở bên trái rồi bấm "Chạy backtest". Có thể chạy cho một mã hoặc cả rổ top coin.</p>
+      </section>
+
+      <section id="qt-result" class="qt-result" hidden aria-live="polite">
+        <div id="qt-warn" class="bt-warn" role="status" hidden></div>
+        <section class="panel">
+          <div class="bt-head"><h2 id="qt-title">Kết quả</h2><span id="qt-range" class="unit"></span></div>
+          <p id="qt-desc" class="qt-desc dim"></p>
+          <div id="qt-tiles" class="qt-tiles"></div>
+        </section>
+        <section class="panel">
+          <div class="bt-head"><h2>Đường vốn</h2><span class="unit">USD</span></div>
+          <div class="bt-legend">
+            <span><i class="sw sw-strategy"></i>Chiến lược</span>
+            <span><i class="sw sw-index"></i>Bitcoin</span>
+          </div>
+          <div id="qt-equity" class="qt-chart-equity"></div>
+          <div class="bt-head qt-dd-head"><h2>Sụt giảm từ đỉnh</h2><span class="unit">%</span></div>
+          <div id="qt-dd" class="qt-chart-dd"></div>
+        </section>
+        <section class="panel">
+          <div class="bt-head"><h2>Lợi nhuận theo năm</h2></div>
+          <div class="table-scroll"><table id="qt-years" class="board bt-table"></table></div>
+        </section>
+        <section class="panel">
+          <div class="bt-head"><h2>Giao dịch</h2><span id="qt-trade-count" class="unit"></span></div>
+          <div class="table-scroll">
+            <table class="board bt-table qt-trades">
+              <thead><tr><th>Mã</th><th>Ngày mua</th><th class="num">Giá mua</th><th>Ngày bán</th><th class="num">Giá bán</th>
+                <th class="num">Số lượng</th><th class="num">Lãi/lỗ (USD)</th><th class="num">%</th><th class="num">Phiên</th><th>Lý do</th></tr></thead>
+              <tbody id="qt-trades"></tbody>
+            </table>
+          </div>
+          <p class="form-hint">Bấm một giao dịch để xem điểm mua bán trên đồ thị.</p>
+        </section>
+      </section>
+
+      <section id="qt-wf" class="panel qt-wf" hidden aria-live="polite">
+        <div class="bt-head"><h2>Kiểm chứng độ tin cậy</h2><span id="qt-wf-range" class="unit"></span></div>
+        <div class="qt-wf-ctrl">
+          <label class="form-field"><span>Phần chạy thử</span>
+            <select id="qt-wf-ratio" class="input"><option value="0.6">60%</option><option value="0.7" selected>70%</option><option value="0.8">80%</option></select>
+          </label>
+          <label class="form-field"><span>Số đoạn liên tiếp</span>
+            <select id="qt-wf-folds" class="input"><option>3</option><option selected>4</option><option>5</option><option>6</option></select>
+          </label>
+        </div>
+        <p id="qt-wf-verdict" class="qt-verdict"></p>
+        <div class="table-scroll"><table id="qt-wf-table" class="board bt-table"></table></div>
+        <p class="form-hint">Giai đoạn chạy thử và giai đoạn kiểm chứng chạy riêng với cùng vốn và cùng tham số. Nếu bạn chỉnh tham số
+          cho đến khi giai đoạn chạy thử đẹp thì giai đoạn kiểm chứng mới là thước đo thật. Các đoạn liên tiếp cho biết lãi có đều
+          qua thời gian hay chỉ đến từ một quãng ngắn.</p>
+      </section>
+    </div>
+
+    <!-- ===== Tab Xoay vòng nhân tố ===== -->
+    <form id="qf-form" class="panel bt-form qt-form" data-pane="factor" autocomplete="off" novalidate hidden>
+      <h2>Xoay vòng nhân tố</h2>
+      <p class="form-hint">Đầu mỗi tháng chọn top N mã có điểm nhân tố cao nhất, chia đều vốn, bán mã rời top.</p>
+      <div id="qf-lib-note" class="qt-lib-note" role="status" hidden></div>
+      <div id="qf-weights" class="qf-weights"></div>
+      <div class="form-row">
+        <label class="form-field">
+          <span>Phạm vi</span>
+          <select id="qf-universe" class="input"></select>
+        </label>
+        <label class="form-field">
+          <span>Số mã nắm giữ (top N)</span>
+          <input id="qf-topn" class="input" type="number" inputmode="numeric" min="2" max="30" step="1">
+        </label>
+      </div>
+      <div class="form-row">
+        <label id="qf-minvalue-field" class="form-field">
+          <span>GTGD TB 20 phiên tối thiểu (triệu USD)</span>
+          <input id="qf-minvalue" class="input" type="number" inputmode="decimal" min="0" max="10000" step="0.5">
+        </label>
+        <label class="form-field">
+          <span>Vốn ban đầu (USD)</span>
+          <input id="qf-capital" class="input" type="number" inputmode="numeric" min="100" step="100">
+        </label>
+      </div>
+      <div class="form-field">
+        <span id="qf-period-label">Thời gian</span>
+        <div id="qf-period" class="seg qt-seg3" role="group" aria-labelledby="qf-period-label">
+          <button type="button" data-period="1">1 năm</button>
+          <button type="button" data-period="3" class="active">3 năm</button>
+          <button type="button" data-period="5">5 năm</button>
+        </div>
+      </div>
+      <button id="qf-run" type="submit" class="btn btn-primary btn-block">Chạy xoay vòng</button>
+      <p id="qf-progress" class="form-hint" hidden></p>
+    </form>
+
+    <div class="qt-out" data-pane="factor" hidden>
+      <section id="qf-empty" class="panel qt-empty">
+        <h2>Kết quả xoay vòng</h2>
+        <p class="dim">Đặt trọng số cho các nhân tố rồi bấm "Chạy xoay vòng". Các nhân tố đều tính từ lịch sử giá nên backtest được.
+          Không có nhân tố giá trị, chất lượng, ROIC vì không có báo cáo tài chính.</p>
+      </section>
+      <section id="qf-result" class="qt-result" hidden aria-live="polite">
+        <div id="qf-warn" class="bt-warn" role="status" hidden></div>
+        <section class="panel" data-perf>
+          <div class="bt-head"><h2 id="qf-title">Kết quả</h2><span id="qf-range" class="unit"></span></div>
+          <div id="qf-tiles" class="qt-tiles"></div>
+          <div class="bt-legend">
+            <span><i class="sw sw-strategy"></i>Xoay vòng nhân tố</span>
+            <span><i class="sw sw-index"></i>Bitcoin</span>
+          </div>
+          <div id="qf-equity" class="qt-chart-equity"></div>
+        </section>
+        <section class="panel" data-perf>
+          <div class="bt-head"><h2>Lợi nhuận theo năm</h2></div>
+          <div class="table-scroll"><table id="qf-years" class="board bt-table"></table></div>
+        </section>
+        <section class="panel">
+          <div class="bt-head"><h2>Danh mục top <span id="qf-topn-label">10</span> hôm nay</h2><span id="qf-now-date" class="unit"></span></div>
+          <div class="table-scroll"><table id="qf-now" class="board bt-table"></table></div>
+          <p id="qf-now-note" class="form-hint"></p>
+        </section>
+        <section class="panel" data-perf>
+          <div class="bt-head"><h2>Các lần đổi danh mục gần đây</h2></div>
+          <div class="table-scroll"><table id="qf-rebal" class="board bt-table"></table></div>
+        </section>
+      </section>
+    </div>
+
+    <!-- ===== Theo dõi ===== -->
+    <aside class="qt-side">
+      <section class="panel">
+        <div class="bt-head"><h2>Chiến lược đã lưu</h2><span id="qt-saved-count" class="unit"></span></div>
+        <ul id="qt-saved" class="qt-saved"></ul>
+        <p id="qt-saved-note" class="form-hint" hidden></p>
+      </section>
+      <section class="panel">
+        <div class="bt-head"><h2>Tín hiệu hôm nay</h2><span id="qt-today-date" class="unit"></span></div>
+        <div id="qt-today" class="qt-today"><p class="dim small">Chạy backtest để xem mã nào vừa có tín hiệu theo chiến lược đang chọn.</p></div>
+        <div class="qt-side-actions">
+          <a class="btn btn-block" href="cr-signals.html">Mở trang Cảnh báo Coin</a>
+        </div>
+        <p id="qt-paper-note" class="form-hint"></p>
+      </section>
+    </aside>
+  </main>
+
+  <div id="qt-modal" class="qt-modal" hidden>
+    <div class="qt-modal-box panel" role="dialog" aria-modal="true" aria-labelledby="qt-modal-title">
+      <div class="bt-head">
+        <h2 id="qt-modal-title">Giao dịch</h2>
+        <button id="qt-modal-close" type="button" class="btn qt-modal-x" aria-label="Đóng">×</button>
+      </div>
+      <p id="qt-modal-info" class="dim small"></p>
+      <div id="qt-modal-chart" class="qt-chart-trade"></div>
+      <button id="qt-modal-open" type="button" class="btn btn-block">Mở Đồ thị kỹ thuật mã này</button>
+    </div>
+  </div>
+
+  <footer class="footer">
+    Dữ liệu: Binance (nến ngày cặp …USDT). Biểu đồ: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts</a>.
+    Tính toán chạy ngay trên trình duyệt của bạn.
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
+  <script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
+  <script src="js/config.js?v=20270497"></script>
+  <script src="js/auth.js?v=20270497"></script>
+  <script src="js/data.js?v=20270497"></script>
+  <script src="js/indicators.js?v=20270497"></script>
+  <script src="js/backtest.js?v=20270497"></script>
+  <script src="js/assets.js?v=20270497"></script>
+  <script src="js/asset-quant.js?v=20270497"></script>
+  <script src="js/markets.js?v=20270497"></script>
+  <script src="js/quant.js?v=20270497"></script>
+  <script src="js/quant-page.js?v=20270497"></script>
+</body>
+</html>

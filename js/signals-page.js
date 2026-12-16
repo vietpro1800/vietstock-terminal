@@ -1,30 +1,49 @@
 // Trang cảnh báo Mua/Bán: quét nến ngày các mã trong phạm vi đã chọn, tìm tín hiệu của các chiến lược (VST.signals),
 // theo dõi % lãi/lỗ và số phiên T+ kể từ ngày báo; giá hiện tại cập nhật realtime từ bảng giá SSI.
 // Chỉ chạy sau khi xác nhận đã đăng nhập và tài khoản đang hoạt động.
+// Trang có <html data-market="fx|cr"> (fx-signals.html, cr-signals.html) dùng chung bộ máy cho cặp tiền + vàng / coin
+// (VST.markets, nến VST.WorldSource): chỉ các chiến lược của VST.assetQuant.strategies (không phái sinh, trong ngày,
+// so với VN-Index / VN30); chiến lược theo khối lượng chỉ quét mã có khối lượng (Binance). Không có bảng giá SSI:
+// giá hiện tại = giá đóng cửa nến ngày mới nhất, quét lại định kỳ. Cảnh báo giá dùng chung danh sách với trang
+// Forex & Vàng (vst.forex.alerts.v1, mã cặp) / Coin (vst.crypto.alerts.v1, mã coin như BTC).
 VST.auth.guard().then(function (ctx) {
   const cfg = VST.config;
   const scfg = cfg.signals;
   const bt = VST.backtest;
   const sg = VST.signals;
-  const uni = VST.universe;
+  const M = VST.markets;
+  const MK = M ? M.current() : null;
+  const AQ = VST.assetQuant;
+  const uni = MK ? null : VST.universe;
   const esc = VST.escapeHtml;
   const $ = (id) => document.getElementById(id);
-  const STORE_KEY = 'vst.signals.v1';
-  const SEEN_KEY = 'vst.signals.seen.v1';
-  const ALERT_KEY = 'vst.pricealerts.v1';
+  const STORE_KEY = MK ? 'vst.signals.' + MK.id + '.v1' : 'vst.signals.v1';
+  const SEEN_KEY = MK ? 'vst.signals.' + MK.id + '.seen.v1' : 'vst.signals.seen.v1';
+  const ALERT_KEY = MK ? (MK.id === 'cr' ? 'vst.crypto.alerts.v1' : 'vst.forex.alerts.v1') : 'vst.pricealerts.v1';
   const PA = VST.priceAlerts;
   const MAX_SEEN = 3000;
   const SIDE = { buy: 'Mua', sell: 'Bán' };
   const maxWindow = Math.max.apply(null, scfg.windows);
+  // Chiến lược hiện trên trang; với thị trường khác: bộ của VST.assetQuant, NO_VOL = bộ dùng được khi mã không có khối lượng.
+  const ALLOWED = MK ? AQ.strategies(true) : Object.keys(bt.STRATEGIES);
+  const NO_VOL = MK ? AQ.strategies(false) : null;
+  const STRATS = {};
+  ALLOWED.forEach(function (id) { STRATS[id] = bt.STRATEGIES[id]; });
+  // Phạm vi quét: thị trường khác = các nhóm của VST.markets + danh sách theo dõi của trang Forex & Vàng / Coin.
+  const SCOPES = MK
+    ? MK.universes.map((u) => ({ id: u.id, label: u.label })).concat([{ id: 'watch', label: '★ Theo dõi (trang ' + MK.name + ')' }])
+    : scfg.scopes;
+  const DEFAULT_SCOPE = MK ? MK.universes[0].id : scfg.defaultScope;
+  const UNIT = MK ? (MK.id === 'cr' ? 'Giá (USD)' : 'Giá (theo đồng định giá của cặp)') : 'Giá (nghìn đồng)';
 
   // Đổi nguồn dữ liệu tại đây (cùng lớp với dashboard).
-  const source = new VST.VndirectSource({ batchSize: scfg.batchSize });
-  const feed = new VST.SsiBoardFeed();
+  const source = MK ? new VST.WorldSource(cfg.globalAssets || []) : new VST.VndirectSource({ batchSize: scfg.batchSize });
+  const feed = MK ? null : new VST.SsiBoardFeed();
 
   const prefs = loadPrefs();
   const state = {
     strategies: {},     // id → { on, params }
-    scope: scfg.scopes.some((s) => s.id === prefs.scope) ? prefs.scope : scfg.defaultScope,
+    scope: SCOPES.some((s) => s.id === prefs.scope) ? prefs.scope : DEFAULT_SCOPE,
     window: scfg.windows.indexOf(prefs.window) >= 0 ? prefs.window : scfg.defaultWindow,
     side: ['all', 'buy', 'sell'].indexOf(prefs.side) >= 0 ? prefs.side : 'all',
     sort: prefs.sort && prefs.sort.key ? prefs.sort : { key: 'time', dir: -1 },
@@ -40,11 +59,12 @@ VST.auth.guard().then(function (ctx) {
     dirty: false,
     alerts: loadAlerts(), // cảnh báo giá (js/price-alerts.js)
     lastPx: {},           // mã → giá khớp trước đó (cho "cắt lên / cắt xuống")
+    coinIds: {},          // Coin: id CoinGecko → mã coin (cho phạm vi ★ Theo dõi)
   };
-  Object.keys(bt.STRATEGIES).forEach(function (id) {
+  Object.keys(STRATS).forEach(function (id) {
     const p = prefs.strategies && prefs.strategies[id];
     state.strategies[id] = {
-      on: !bt.STRATEGIES[id].intraday && (p ? !!p.on : scfg.defaultStrategies.indexOf(id) >= 0),
+      on: !STRATS[id].intraday && (p ? !!p.on : scfg.defaultStrategies.indexOf(id) >= 0),
       params: Object.assign(bt.defaultParams(id), p && p.params),
     };
   });
@@ -60,12 +80,19 @@ VST.auth.guard().then(function (ctx) {
     { key: 'sessions', label: 'T+' },
   ];
 
-  VST.auth.mountUserBar($('user-bar'), ctx.profile, 'signals');
+  VST.auth.mountUserBar($('user-bar'), ctx.profile, MK ? MK.id + '-signals' : 'signals');
   buildControls();
   bindAlerts();
   if (state.alerts.some((a) => !a.firedAt)) watchRealtime();
   load(false);
   setInterval(autoRefresh, 60000);
+  if (MK) setInterval(pollAlerts, 60000);
+  if (MK && MK.id === 'cr' && VST.CryptoSource && VST.crypto) {
+    new VST.CryptoSource().markets(false).then(function (r) {
+      r.rows.forEach((c) => { state.coinIds[c.id] = c.symbol; });
+      if (state.scope === 'watch') { buildScopeOptions(); load(false); }
+    }).catch(function () { /* dùng tên top coin */ });
+  }
 
   // ---------- Điều khiển ----------
 
@@ -73,7 +100,7 @@ VST.auth.guard().then(function (ctx) {
     // Các chiến lược gom theo nhóm A–G (mỗi nhóm một khối thu gọn, mở sẵn nhóm có chiến lược đang bật).
     // Chiến lược trong ngày (nến phút) không quét ở đây: hiện nhưng không bật được.
     const item = function (id) {
-      const st = bt.STRATEGIES[id];
+      const st = STRATS[id];
       const s = state.strategies[id];
       const fields = st.params.map(function (d) {
         const v = s.params[d.key];
@@ -85,7 +112,8 @@ VST.auth.guard().then(function (ctx) {
         return '<label class="form-field"><span>' + esc(d.label) + '</span>' + ctrl + '</label>';
       }).join('');
       const note = st.intraday ? 'Chỉ chạy ở Backtest và Danh mục giả lập (cần nến trong ngày).'
-        : st.derivativeOnly ? 'Chỉ quét các mã phái sinh (phạm vi "Phái sinh").' : '';
+        : st.derivativeOnly ? 'Chỉ quét các mã phái sinh (phạm vi "Phái sinh").'
+        : MK && MK.id === 'fx' && NO_VOL.indexOf(id) < 0 ? 'Cần khối lượng: chỉ quét vàng và EUR/USD (Binance), các cặp lấy giá ECB không có khối lượng.' : '';
       return '<div class="sg-strat">' +
         '<label class="sg-strat-head"><input type="checkbox" data-on="' + id + '"' + (s.on ? ' checked' : '') + (st.intraday ? ' disabled' : '') + '>' +
           '<span><b>' + st.no + '. ' + esc(st.name) + '</b><small class="dim">' + esc(st.desc) + '</small>' +
@@ -94,7 +122,8 @@ VST.auth.guard().then(function (ctx) {
           '<p class="sg-param-err auth-msg error" data-err="' + id + '" hidden></p></details></div>';
     };
     $('sg-strategies').innerHTML = bt.GROUPS.map(function (g) {
-      const ids = Object.keys(bt.STRATEGIES).filter((id) => bt.STRATEGIES[id].group === g.id);
+      const ids = Object.keys(STRATS).filter((id) => STRATS[id].group === g.id);
+      if (!ids.length) return '';
       const on = ids.some((id) => state.strategies[id].on);
       return '<details class="sg-group" data-group="' + g.id + '"' + (on ? ' open' : '') + '><summary>' + esc(g.name) +
         ' <span class="dim small" data-count="' + g.id + '"></span></summary><div class="sg-strategies">' +
@@ -103,9 +132,7 @@ VST.auth.guard().then(function (ctx) {
     renderGroupCounts();
     $('sg-strategies').addEventListener('change', onStrategyInput);
 
-    $('sg-scope').innerHTML = scfg.scopes.map((s) =>
-      '<option value="' + s.id + '">' + esc(s.label) + ' (' + scopeSymbols(s.id).length + ' mã)</option>').join('');
-    $('sg-scope').value = state.scope;
+    buildScopeOptions();
     $('sg-scope').addEventListener('change', function () { state.scope = this.value; savePrefs(); load(false); });
 
     $('sg-window').innerHTML = scfg.windows.map((n) => '<button type="button" data-v="' + n + '">' + n + ' phiên</button>').join('');
@@ -140,10 +167,17 @@ VST.auth.guard().then(function (ctx) {
     renderNotifyButton();
   }
 
+  function buildScopeOptions() {
+    $('sg-scope').innerHTML = SCOPES.map((s) =>
+      '<option value="' + s.id + '">' + esc(s.label) + ' (' + scopeSymbols(s.id).length + ' mã)</option>').join('');
+    $('sg-scope').value = state.scope;
+  }
+
   // Số chiến lược đang bật trong từng nhóm.
   function renderGroupCounts() {
     bt.GROUPS.forEach(function (g) {
-      const ids = Object.keys(bt.STRATEGIES).filter((id) => bt.STRATEGIES[id].group === g.id);
+      const ids = Object.keys(STRATS).filter((id) => STRATS[id].group === g.id);
+      if (!ids.length) return;
       const n = ids.filter((id) => state.strategies[id].on).length;
       $('sg-strategies').querySelector('[data-count="' + g.id + '"]').textContent = '(bật ' + n + '/' + ids.length + ')';
     });
@@ -181,11 +215,12 @@ VST.auth.guard().then(function (ctx) {
   }
 
   function enabled() {
-    return Object.keys(state.strategies).filter((id) => state.strategies[id].on && !bt.STRATEGIES[id].intraday)
+    return Object.keys(state.strategies).filter((id) => state.strategies[id].on && !STRATS[id].intraday)
       .map((id) => ({ id: id, params: state.strategies[id].params }));
   }
 
   function scopeSymbols(id) {
+    if (MK) return marketScope(id);
     const valid = (s) => !!uni.info[s];
     if (id === 'featured') return cfg.heatmap.featured.filter(valid);
     if (id === 'vn30' || id === 'hnx30') {
@@ -202,10 +237,31 @@ VST.auth.guard().then(function (ctx) {
     return uni.all.filter((s) => uni.info[s].exchange === id);
   }
 
+  // Mã của một phạm vi ở trang thị trường khác. 'watch' = danh sách ★ của trang Forex & Vàng (cặp) / Coin (id CoinGecko → mã).
+  function marketScope(id) {
+    if (id !== 'watch') return M.universe(MK, id).symbols;
+    let w = null;
+    try { w = (JSON.parse(localStorage.getItem(MK.id === 'cr' ? 'vst.crypto.v1' : 'vst.forex.v1')) || {}).watch; } catch (e) { /* bỏ qua */ }
+    if (!Array.isArray(w)) return [];
+    const out = [];
+    w.forEach(function (x) {
+      let sym = null;
+      if (MK.id === 'cr') {
+        // Trang Coin lưu id CoinGecko (bitcoin…): đổi ra mã qua danh sách coin (state.coinIds), dự phòng theo tên top coin.
+        const base = state.coinIds[x] || ((VST.assets.TOP_COINS || []).find((t) => t[1].toLowerCase().replace(/\s+/g, '-') === x) || [])[0];
+        sym = base ? VST.assets.cryptoSymbol(base) : null;
+      } else {
+        sym = M.normSymbol(MK, x);
+      }
+      if (sym && out.indexOf(sym) < 0) out.push(sym);
+    });
+    return out;
+  }
+
   // Số ngày lịch sử cần: đủ cho chỉ báo dài nhất + cửa sổ tín hiệu lớn nhất.
   function daysNeeded() {
     const look = enabled().reduce(function (m, s) {
-      return Math.max(m, bt.STRATEGIES[s.id].lookback(s.params));
+      return Math.max(m, STRATS[s.id].lookback(s.params));
     }, 20);
     return Math.ceil((look + maxWindow + 10) * 1.5) + 10;
   }
@@ -225,12 +281,18 @@ VST.auth.guard().then(function (ctx) {
     const need = symbols.filter((s) => force || !state.bars[s] || state.days[s] < days);
     // Chiến lược so với thị trường (needsIndex) cần thêm nến VN-Index.
     const idxSym = cfg.backtest.indexSymbol;
-    if (enabled().some((s) => bt.STRATEGIES[s.id].needsIndex) && need.indexOf(idxSym) < 0 &&
+    if (!MK && enabled().some((s) => STRATS[s.id].needsIndex) && need.indexOf(idxSym) < 0 &&
       (force || !state.bars[idxSym] || state.days[idxSym] < days)) need.push(idxSym);
     // Basis (needsVn30) cần chỉ số VN30 khi phạm vi có mã phái sinh.
     const vn30Sym = cfg.derivatives.underlying;
-    if (enabled().some((s) => bt.STRATEGIES[s.id].needsVn30) && symbols.some((s) => bt.isDerivative(s, cfg.derivatives)) &&
+    if (!MK && enabled().some((s) => STRATS[s.id].needsVn30) && symbols.some((s) => bt.isDerivative(s, cfg.derivatives)) &&
       need.indexOf(vn30Sym) < 0 && (force || !state.bars[vn30Sym] || state.days[vn30Sym] < days)) need.push(vn30Sym);
+    if (!symbols.length) {
+      state.rows = [];
+      render();
+      setStatus('ok', MK ? 'Danh sách theo dõi trống' : 'Không có mã');
+      return;
+    }
     if (need.length) {
       $('sg-reload').disabled = true;
       $('sg-loading').hidden = false;
@@ -239,7 +301,7 @@ VST.auth.guard().then(function (ctx) {
       try {
         const res = await source.getHistoryBatch(need, { label: 'Ngày', resolution: 'D', days: days }, function (done, total) {
           if (token === state.loadToken) progress(done, total);
-        });
+        }, MK ? 6 : undefined);
         if (token !== state.loadToken) return;
         need.forEach(function (s) {
           if (res[s].bars && res[s].bars.length) {
@@ -277,6 +339,12 @@ VST.auth.guard().then(function (ctx) {
 
   // Trong giờ giao dịch: quét lại định kỳ để bắt tín hiệu mới của phiên hôm nay.
   function autoRefresh() {
+    if (MK) {
+      // Coin giao dịch 24/7; Forex & Vàng nghỉ thứ Bảy, Chủ nhật (giờ UTC).
+      const wd = new Date().getUTCDay();
+      if ((MK.id === 'cr' || (wd >= 1 && wd <= 5)) && !document.hidden && Date.now() - state.lastScan >= scfg.refreshMs) load(true);
+      return;
+    }
     const vn = new Date(Date.now() + 7 * 3600000);
     const day = vn.getUTCDay(), min = vn.getUTCHours() * 60 + vn.getUTCMinutes();
     const trading = day >= 1 && day <= 5 && min >= 9 * 60 && min <= 15 * 60 + 5;
@@ -285,11 +353,16 @@ VST.auth.guard().then(function (ctx) {
 
   function compute() {
     const all = enabled();
-    const stocks = all.filter((s) => !bt.STRATEGIES[s.id].derivativeOnly);
+    const stocks = all.filter((s) => !STRATS[s.id].derivativeOnly);
+    const noVol = MK ? all.filter((s) => NO_VOL.indexOf(s.id) >= 0) : null;
     const rows = [];
     scopeSymbols(state.scope).forEach(function (sym) {
       const bars = state.bars[sym];
       if (!bars) return;
+      if (MK) {
+        sg.find(bars, M.hasVolume(sym) ? all : noVol, state.window, {}).forEach((sig) => rows.push({ symbol: sym, sig: sig }));
+        return;
+      }
       const deriv = bt.isDerivative(sym, cfg.derivatives);
       const ctx = { index: state.bars[cfg.backtest.indexSymbol], vn30: deriv ? state.bars[cfg.derivatives.underlying] : null };
       sg.find(bars, deriv ? all : stocks, state.window, ctx).forEach((sig) => rows.push({ symbol: sym, sig: sig }));
@@ -319,16 +392,23 @@ VST.auth.guard().then(function (ctx) {
     $('sga-op').innerHTML = PA.OPS.map((o) => '<option value="' + o.id + '">' + esc(o.label) + '</option>').join('');
     $('sga-op').addEventListener('change', function () {
       const o = PA.op(this.value);
-      $('sga-unit').textContent = o && o.unit === 'pct' ? 'Mức % (vd. 5)' : 'Giá (nghìn đồng)';
+      $('sga-unit').textContent = o && o.unit === 'pct' ? 'Mức % (vd. 5)' : UNIT;
     });
+    $('sga-unit').textContent = UNIT;
     $('sga-form').addEventListener('submit', function (e) {
       e.preventDefault();
-      const symbol = $('sga-symbol').value.trim().toUpperCase();
+      const raw = $('sga-symbol').value.trim();
+      const msg = $('sga-msg');
+      let symbol = raw.toUpperCase();
+      if (MK) {
+        const ms = M.normSymbol(MK, raw);
+        if (!ms) { msg.hidden = false; msg.textContent = MK.id === 'cr' ? 'Nhập mã coin hợp lệ, ví dụ BTC hoặc ETH.' : 'Nhập cặp tiền hợp lệ, ví dụ EURUSD hoặc XAUUSD (vàng).'; return; }
+        symbol = alertSym(ms);
+      }
       const a = PA.clean({ id: symbol + '-' + Date.now(), symbol: symbol, op: $('sga-op').value,
         value: String($('sga-value').value).replace(',', '.'), note: $('sga-note').value, created: Date.now() });
-      const msg = $('sga-msg');
       if (!a) { msg.hidden = false; msg.textContent = 'Kiểm tra lại mã và mức giá.'; return; }
-      if (bt.isDerivative(a.symbol, cfg.derivatives) || (uni && uni.info && !uni.info[a.symbol])) {
+      if (!MK && bt.isDerivative(a.symbol, cfg.derivatives) || (uni && uni.info && !uni.info[a.symbol])) {
         msg.hidden = false; msg.textContent = a.symbol + ' không có giá realtime theo mã trên bảng giá SSI (chỉ cảnh báo được cổ phiếu niêm yết).'; return;
       }
       if (state.alerts.length >= PA.MAX) { msg.hidden = false; msg.textContent = 'Tối đa ' + PA.MAX + ' cảnh báo giá.'; return; }
@@ -340,6 +420,7 @@ VST.auth.guard().then(function (ctx) {
       $('sga-symbol').value = '';
       renderAlerts();
       watchRealtime();
+      if (MK) pollAlerts();
       if (canNotify() && Notification.permission === 'default') enableNotify();
     });
     $('sga-list').addEventListener('click', function (e) {
@@ -362,8 +443,8 @@ VST.auth.guard().then(function (ctx) {
     el.innerHTML = state.alerts.map(function (a) {
       const px = state.prices[a.symbol];
       const sub = a.firedAt
-        ? 'Đã báo lúc ' + fmtTime(a.firedAt) + ' · giá ' + fmtNum(a.firedPrice, 2)
-        : 'Đang chờ' + (px > 0 ? ' · giá hiện tại ' + fmtNum(px, 2) : '');
+        ? 'Đã báo lúc ' + fmtTime(a.firedAt) + ' · giá ' + fmtPx(a.symbol, a.firedPrice)
+        : 'Đang chờ' + (px > 0 ? ' · giá hiện tại ' + fmtPx(a.symbol, px) : '');
       return '<li class="' + (a.firedAt ? 'fired' : '') + '"><span class="sga-text"><b>' + esc(PA.describe(a)) + '</b>' +
         '<span class="sga-sub">' + esc(sub) + (a.note ? ' · ' + esc(a.note) : '') + '</span></span>' +
         (a.firedAt ? '<button type="button" data-act="rearm" data-id="' + esc(a.id) + '" title="Bật lại cảnh báo này">Bật lại</button>' : '') +
@@ -381,10 +462,35 @@ VST.auth.guard().then(function (ctx) {
       a.firedPrice = q.price;
       hit = true;
       if (canNotify() && Notification.permission === 'granted') {
-        try { new Notification('Cảnh báo giá ' + a.symbol, { body: PA.describe(a) + ' · khớp ' + fmtNum(q.price, 2) + (a.note ? ' · ' + a.note : ''), tag: 'pa-' + a.id }); } catch (e) { /* bỏ qua */ }
+        try { new Notification('Cảnh báo giá ' + a.symbol, { body: PA.describe(a) + ' · khớp ' + fmtPx(a.symbol, q.price) + (a.note ? ' · ' + a.note : ''), tag: 'pa-' + a.id }); } catch (e) { /* bỏ qua */ }
       }
     });
-    if (hit) { saveAlerts(); renderAlerts(); }
+    if (hit) {
+      saveAlerts();
+      renderAlerts();
+      if (MK) showNotice('Cảnh báo giá: ' + state.alerts.filter((a) => a.firedAt && a.firedPrice === q.price && a.symbol === q.symbol).map((a) => PA.describe(a)).join('; ') + '.');
+    }
+  }
+
+  // ---------- Cảnh báo giá ở trang Forex & Vàng / Coin ----------
+  // Mã trong danh sách cảnh báo: cặp tiền giữ nguyên (EURUSD, XAUUSD), coin theo mã coin (BTC) như trang Coin.
+  function alertSym(sym) { return MK && MK.id === 'cr' ? sym.replace(/USDT?$/, '') : sym; }
+  function marketSym(a) { return MK.id === 'cr' ? VST.assets.cryptoSymbol(a) : a; }
+
+  // Mỗi phút: tải nến ngày các mã có cảnh báo chờ, giá = giá đóng cửa nến cuối, % = so với nến ngày trước (giờ UTC).
+  async function pollAlerts() {
+    if (!MK || document.hidden) return;
+    const syms = [];
+    state.alerts.forEach((a) => { if (!a.firedAt && syms.indexOf(a.symbol) < 0) syms.push(a.symbol); });
+    if (!syms.length) return;
+    const res = await source.getHistoryBatch(syms.map(marketSym), { label: 'Ngày', resolution: 'D', days: 5 }, null, 4).catch(() => ({}));
+    syms.forEach(function (s) {
+      const r = res[marketSym(s)];
+      const b = r && r.bars;
+      if (!b || !b.length) return;
+      const last = b[b.length - 1], prev = b.length > 1 ? b[b.length - 2].close : null;
+      onQuote({ symbol: s, price: last.close, pct: prev > 0 ? (last.close / prev - 1) * 100 : NaN });
+    });
   }
 
   function fmtTime(ms) {
@@ -393,6 +499,7 @@ VST.auth.guard().then(function (ctx) {
   }
 
   function watchRealtime() {
+    if (!feed) return;
     const syms = [];
     // Mã có cảnh báo giá đang chờ đứng trước để không bị cắt bởi giới hạn số mã.
     state.alerts.forEach((a) => { if (!a.firedAt && syms.indexOf(a.symbol) < 0) syms.push(a.symbol); });
@@ -450,7 +557,7 @@ VST.auth.guard().then(function (ctx) {
       fresh.slice(0, 5).forEach(function (r) {
         try {
           new Notification('Cảnh báo ' + SIDE[r.sig.side].toUpperCase() + ' ' + r.symbol, {
-            body: bt.STRATEGIES[r.sig.strategy].name + ' · giá ' + fmtNum(r.sig.price, 2),
+            body: bt.STRATEGIES[r.sig.strategy].name + ' · giá ' + fmtPx(r.symbol, r.sig.price),
             tag: sg.key(r.symbol, r.sig),
           });
         } catch (e) { /* một số trình duyệt di động chỉ cho thông báo qua service worker */ }
@@ -505,19 +612,19 @@ VST.auth.guard().then(function (ctx) {
         (enabled().length ? 'Không có tín hiệu nào trong ' + state.window + ' phiên gần nhất.' : 'Hãy chọn ít nhất một chiến lược.') + '</td></tr>';
       return;
     }
-    const provisional = vnMinutes() < 15 * 60;
+    const provisional = MK ? true : vnMinutes() < 15 * 60;
     $('sg-list').innerHTML = rows.map(function (r) {
       const buy = r.sig.side === 'buy';
       const isNew = state.fresh.has(r.key);
       const today = r.sessions === 0;
       return '<tr class="' + (isNew ? 'sg-new' : '') + '">' +
         '<td class="sym"><a href="dashboard.html?symbol=' + encodeURIComponent(r.symbol) + '" title="Xem đồ thị ' + esc(r.symbol) + '">' + esc(r.symbol) + '</a>' +
-          (isNew ? ' <span class="sg-badge">Mới</span>' : '') + '</td>' +
+          (isNew ? ' <span class="sg-badge">Mới</span>' : '') + (MK ? '<small class="dim sg-name">' + esc(M.label(r.symbol)) + '</small>' : '') + '</td>' +
         '<td><span class="sg-side sg-' + r.sig.side + '">' + SIDE[r.sig.side] + '</span></td>' +
         '<td class="dim">' + esc(bt.STRATEGIES[r.sig.strategy].name) + '</td>' +
         '<td>' + fmtDate(r.sig.time) + (today && provisional && isTodayBar(r.sig.time) ? ' <span class="dim" title="Tín hiệu theo giá trong phiên, chỉ chắc chắn khi đóng cửa">(tạm)</span>' : '') + '</td>' +
-        '<td class="num">' + fmtNum(r.sig.price, 2) + '</td>' +
-        '<td class="num ' + cls(r.change) + '">' + fmtNum(r.price, 2) + '</td>' +
+        '<td class="num">' + fmtPx(r.symbol, r.sig.price) + '</td>' +
+        '<td class="num ' + cls(r.change) + '">' + fmtPx(r.symbol, r.price) + '</td>' +
         '<td class="num ' + cls(r.pnl) + '" title="Giá ' + (r.change >= 0 ? 'tăng ' : 'giảm ') + fmtPct(Math.abs(r.change)) + ' từ ngày báo' +
           (buy ? '' : '; với tín hiệu Bán, giá giảm là có lợi') + '"><b>' + fmtPct(r.pnl, true) + '</b></td>' +
         '<td class="num"><b>T+' + r.sessions + '</b></td></tr>';
@@ -535,7 +642,7 @@ VST.auth.guard().then(function (ctx) {
     const blob = new Blob([bt.toCsv(header, body)], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'tin-hieu_' + new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10) + '.csv';
+    a.download = 'tin-hieu' + (MK ? '-' + MK.id : '') + '_' + new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10) + '.csv';
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -561,7 +668,7 @@ VST.auth.guard().then(function (ctx) {
       const avg = v.reduce((t, r) => t + r.pnl, 0) / v.length;
       return label + ': ' + win + '/' + v.length + ' đang có lợi, TB <b class="' + cls(avg) + '">' + fmtPct(avg, true) + '</b>';
     };
-    const scope = scfg.scopes.find((s) => s.id === state.scope);
+    const scope = SCOPES.find((s) => s.id === state.scope) || SCOPES[0];
     const failed = state.failed.filter((s) => scopeSymbols(state.scope).indexOf(s) >= 0).length;
     $('sg-summary').innerHTML = [
       '<b>' + rows.length + '</b> tín hiệu (' + buys.length + ' Mua, ' + sells.length + ' Bán) trong ' + state.window + ' phiên',
@@ -576,6 +683,12 @@ VST.auth.guard().then(function (ctx) {
 
   function cls(v) { return v > 0 ? 'up' : v < 0 ? 'down' : 'ref'; }
   function fmtNum(v, d) { return Number(v).toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d }); }
+  // Giá theo số chữ số của mã (cặp tiền 4–5 chữ số, coin theo mức giá); cổ phiếu 2 chữ số.
+  function fmtPx(sym, v) {
+    if (v == null || !isFinite(v)) return '–';
+    if (!MK) return fmtNum(v, 2);
+    return fmtNum(v, M.decimals(MK.id === 'cr' && !/USDT?$/.test(sym) ? marketSym(sym) : sym, v));
+  }
   function fmtPct(v, signed) { return (signed && v > 0 ? '+' : '') + fmtNum(v * 100, 2) + '%'; }
   function fmtDate(t) {
     const d = new Date((t + 7 * 3600) * 1000);

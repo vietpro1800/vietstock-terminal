@@ -7,6 +7,8 @@
 (function () {
   const $ = (id) => document.getElementById(id);
   const PAGES = VST.auth.PAGES;
+  const MARKETS = VST.auth.MARKETS;
+  const MARKET_KEY = 'vst.shell.market.v1'; // { market, last: { thị trường: trang mở gần nhất } }
   const DEFAULT_PAGE = 'overview';   // mở index.html không có #trang
   const LEGACY_PAGE = 'dashboard';   // link cũ index.html?symbol=HPG
   const DEFAULT_TITLE = 'ThảoChi Stock';
@@ -16,6 +18,7 @@
   const VERSION = (/[?&]v=(\d+)/.exec((document.currentScript && document.currentScript.src) || '') || [])[1] || '';
   let allowed = null; // các trang người dùng được mở (sau khi đăng nhập)
   let current = null;
+  const mk = loadMarket(); // thị trường đang chọn trên thanh trên cùng + trang mở gần nhất của từng thị trường
 
   VST.shell = { open: open, palette: openPalette, help: openHelp };
 
@@ -26,8 +29,8 @@
 
   VST.auth.guard().then(function (ctx) {
     allowed = VST.auth.allowedPages(ctx.profile);
-    $('shell-nav').innerHTML = allowed.map((p) =>
-      '<a class="shell-tab" href="#' + p.id + '" data-id="' + p.id + '">' + VST.escapeHtml(p.label) + '</a>').join('');
+    setupMarkets();
+    renderNav();
     setupNavScroll();
     setupDock();
     $('shell-user').innerHTML =
@@ -77,19 +80,105 @@
     watchVersion();
   });
 
+  // ---------- Ba thị trường (Chứng khoán VN | Forex & Vàng | Coin) ----------
+  // Thanh trên cùng chỉ có 3 nút thị trường; hàng tab bên dưới là các trang của thị trường đang chọn (PAGES[].markets).
+  // Bấm một thị trường → mở lại trang đã xem gần nhất của thị trường đó (chưa có thì trang chủ MARKETS[].home).
+  function loadMarket() {
+    let v = null;
+    try { v = JSON.parse(localStorage.getItem(MARKET_KEY)); } catch (e) { v = null; }
+    v = v && typeof v === 'object' ? v : {};
+    return {
+      market: MARKETS.some((m) => m.id === v.market) ? v.market : 'vn',
+      last: v.last && typeof v.last === 'object' ? v.last : {},
+    };
+  }
+  function saveMarket() {
+    try { localStorage.setItem(MARKET_KEY, JSON.stringify(mk)); } catch (e) { /* bỏ qua */ }
+  }
+  function marketDef(id) { return MARKETS.find((m) => m.id === id) || MARKETS[0]; }
+  function pagesOf(market) { return (allowed || []).filter((p) => VST.auth.marketsOf(p).indexOf(market) >= 0); }
+  // Thị trường có ít nhất một trang tài khoản được mở.
+  function openMarkets() { return MARKETS.filter((m) => pagesOf(m.id).length); }
+
+  function setupMarkets() {
+    const box = $('shell-mkt');
+    const list = openMarkets();
+    if (!list.some((m) => m.id === mk.market) && list.length) mk.market = list[0].id;
+    box.hidden = list.length < 2;
+    box.innerHTML = list.map((m) =>
+      '<button type="button" class="shell-mkt-btn" role="tab" data-market="' + m.id + '" aria-selected="' + (m.id === mk.market) + '">' +
+      '<span class="shell-mkt-long">' + VST.escapeHtml(m.label) + '</span><span class="shell-mkt-short">' + VST.escapeHtml(m.short) + '</span></button>').join('');
+    box.addEventListener('click', function (e) {
+      const b = e.target.closest('[data-market]');
+      if (b) gotoMarket(b.dataset.market);
+    });
+  }
+
+  function gotoMarket(id) {
+    const pages = pagesOf(id);
+    if (!pages.length) return;
+    const last = mk.last[id];
+    const target = pages.some((p) => p.id === last) ? last
+      : pages.some((p) => p.id === marketDef(id).home) ? marketDef(id).home : pages[0].id;
+    setMarket(id);
+    open(target, '', { market: id });
+  }
+
+  function setMarket(id) {
+    if (mk.market === id) return;
+    mk.market = id;
+    saveMarket();
+    $('shell-mkt').querySelectorAll('[data-market]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.market === id)));
+    renderNav();
+    renderMoreGrid();
+  }
+
+  function renderNav() {
+    $('shell-nav').innerHTML = pagesOf(mk.market).map((p) =>
+      '<a class="shell-tab" href="#' + p.id + '" data-id="' + p.id + '"' + (p.id === current ? ' aria-current="page"' : '') + ' title="' +
+      VST.escapeHtml(p.desc || p.label) + '">' + VST.escapeHtml(p.tab || p.label) + '</a>').join('');
+    $('shell-nav').setAttribute('aria-label', 'Chức năng ' + marketDef(mk.market).label);
+    requestAnimationFrame(navFade);
+  }
+
+  // Đồ thị kỹ thuật dùng chung 3 thị trường: vào từ Forex & Vàng / Coin mà mã đang xem thuộc thị trường khác → mở mã mặc định
+  // của thị trường (MARKETS[].chart). Trả về chuỗi truy vấn cho lần mở đầu (iframe chưa có), hoặc '' nếu đã đổi tại chỗ.
+  function chartFor(market, search) {
+    if (search && /[?&]symbol=/.test(search)) return search;
+    const f = frames.dashboard;
+    let dash = null;
+    try { dash = f && f.el.contentWindow.VST && f.el.contentWindow.VST.dashboard; } catch (e) { dash = null; }
+    const want = marketDef(market).chart;
+    if (dash && dash.marketOf) {
+      if (dash.marketOf() !== market) dash.selectSymbol(want);
+      return search || '';
+    }
+    if (f) return search || '';
+    // Chưa mở dashboard: thị trường VN giữ mã đã lưu, thị trường khác mở mã mặc định.
+    return market === 'vn' ? (search || '') : '?symbol=' + encodeURIComponent(want);
+  }
+
   // ---------- Thanh điều hướng dưới (điện thoại) ----------
-  // 4 trang chính (trang đang mở nếu không nằm trong 4 trang này thì thay ô cuối) + nút "Tất cả" mở bảng mọi chức năng.
-  const DOCK_MAIN = ['overview', 'priceboard', 'dashboard', 'reader'];
+  // 4 trang chính của thị trường đang chọn (trang đang mở nếu không nằm trong 4 trang này thì thay ô cuối)
+  // + nút "Tất cả" mở bảng mọi chức năng (nhóm theo thị trường).
   const DOCK_ICON = {
     overview: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>',
     priceboard: '<path d="M4 5h16M4 10h16M4 15h16M4 20h16M9 5v15"/>',
     dashboard: '<path d="M7 4v16M17 4v16"/><rect x="5" y="8" width="4" height="7" rx="0.8"/><rect x="15" y="6" width="4" height="9" rx="0.8"/>',
     reader: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M9 9h6M9 13h6"/>',
+    forex: '<circle cx="12" cy="12" r="8.5"/><path d="M14.8 8.6c-.6-.8-1.6-1.2-2.8-1.2-1.6 0-2.8.8-2.8 2.1 0 2.9 5.8 1.6 5.8 4.6 0 1.3-1.3 2.2-3 2.2-1.3 0-2.4-.5-3-1.4M12 5.5v13"/>',
+    crypto: '<path d="M8 5v14M11 5v2M11 17v2M8 7h5a2.5 2.5 0 0 1 0 5H8M8 12h6a2.5 2.5 0 0 1 0 5H8"/>',
+    quant: '<path d="M4 19h16M6 16l4-5 3 3 5-7"/><circle cx="18" cy="7" r="1.4"/>',
+    signals: '<path d="M12 4a5 5 0 0 1 5 5v4l1.5 3h-13L7 13V9a5 5 0 0 1 5-5zM10 19a2 2 0 0 0 4 0"/>',
+    scan: '<path d="M4 6h16M7 12h10M10 18h4"/>',
     more: '<circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/>',
     page: '<rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 9h6M9 13h6M9 17h3"/>',
   };
-  function dockIcon(id) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + (DOCK_ICON[id] || DOCK_ICON.page) + '</svg>'; }
-  function shortLabel(p) { return p.id === 'dashboard' ? 'Đồ thị' : p.label; }
+  function dockIcon(id) {
+    const key = DOCK_ICON[id] ? id : String(id).replace(/^(fx|cr)-/, '');
+    return '<svg viewBox="0 0 24 24" aria-hidden="true">' + (DOCK_ICON[key] || DOCK_ICON.page) + '</svg>';
+  }
+  function shortLabel(p) { return p.id === 'dashboard' ? 'Đồ thị' : p.tab || p.label; }
 
   function setupDock() {
     const dock = $('shell-dock');
@@ -101,14 +190,11 @@
       if (!b) return;
       if (b.dataset.id === '__more') openMore(); else open(b.dataset.id);
     });
-    $('shell-more-grid').innerHTML = allowed.map(function (p) {
-      return '<button type="button" class="shell-more-item" data-id="' + p.id + '">' + dockIcon(p.id) +
-        '<b>' + VST.escapeHtml(p.label) + '</b>' + (p.desc ? '<small>' + VST.escapeHtml(p.desc) + '</small>' : '') + '</button>';
-    }).join('');
+    renderMoreGrid();
     $('shell-more').addEventListener('click', function (e) {
       const it = e.target.closest('[data-id]');
       const act = e.target.closest('[data-act]');
-      if (it) { closeMore(); open(it.dataset.id); }
+      if (it) { closeMore(); if (it.dataset.market) setMarket(it.dataset.market); open(it.dataset.id, '', { market: it.dataset.market }); }
       else if (act && act.dataset.act === 'search') { closeMore(); openPalette(); }
       else if (e.target === this || (act && act.dataset.act === 'close')) closeMore();
     });
@@ -116,20 +202,40 @@
     renderDock();
   }
 
+  // Bảng "Tất cả": thị trường đang chọn lên đầu, mỗi thị trường một nhóm.
+  function renderMoreGrid() {
+    const grid = $('shell-more-grid');
+    if (!grid || !allowed) return;
+    const order = [marketDef(mk.market)].concat(MARKETS.filter((m) => m.id !== mk.market));
+    grid.innerHTML = order.map(function (m) {
+      const pages = pagesOf(m.id);
+      if (!pages.length) return '';
+      return '<h3 class="shell-more-sec">' + VST.escapeHtml(m.label) + '</h3>' + pages.map(function (p) {
+        return '<button type="button" class="shell-more-item" data-id="' + p.id + '" data-market="' + m.id + '">' + dockIcon(p.id) +
+          '<b>' + VST.escapeHtml(p.tab || p.label) + '</b>' + (p.desc ? '<small>' + VST.escapeHtml(p.desc) + '</small>' : '') + '</button>';
+      }).join('');
+    }).join('');
+    markMoreGrid();
+  }
+  function markMoreGrid() {
+    $('shell-more-grid').querySelectorAll('[data-id]').forEach(function (b) {
+      if (b.dataset.id === current && b.dataset.market === mk.market) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+  }
+
   function renderDock() {
     const dock = $('shell-dock');
     if (!dock || dock.hidden || !allowed) return;
-    const ids = DOCK_MAIN.filter(function (id) { return allowed.some(function (p) { return p.id === id; }); });
-    allowed.forEach(function (p) { if (ids.length < 4 && ids.indexOf(p.id) < 0) ids.push(p.id); });
+    const mine = pagesOf(mk.market);
+    const ids = marketDef(mk.market).dock.filter(function (id) { return mine.some(function (p) { return p.id === id; }); });
+    mine.forEach(function (p) { if (ids.length < 4 && ids.indexOf(p.id) < 0) ids.push(p.id); });
     if (current && ids.indexOf(current) < 0 && ids.length) ids[ids.length - 1] = current;
     dock.innerHTML = ids.map(function (id) {
       const p = allowed.find(function (x) { return x.id === id; });
       return '<button type="button" class="shell-dock-btn" data-id="' + id + '"' + (id === current ? ' aria-current="page"' : '') + '>' +
         dockIcon(id) + '<span>' + VST.escapeHtml(shortLabel(p)) + '</span></button>';
     }).join('') + '<button type="button" class="shell-dock-btn" data-id="__more" aria-haspopup="dialog">' + dockIcon('more') + '<span>Tất cả</span></button>';
-    $('shell-more-grid').querySelectorAll('[data-id]').forEach(function (b) {
-      if (b.dataset.id === current) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
-    });
+    markMoreGrid();
   }
 
   function openMore() { $('shell-more').hidden = false; const b = $('shell-more').querySelector('[aria-current]') || $('shell-more').querySelector('button'); if (b) b.focus(); }
@@ -236,7 +342,9 @@
   }
 
   // Mở trang id với chuỗi truy vấn search ('?symbol=HPG'). Trả về true nếu là trang của ứng dụng.
-  function open(id, search) {
+  // o.market: thị trường muốn mở trang trong đó (trang dùng chung như Đồ thị kỹ thuật); bỏ trống thì giữ thị trường đang chọn
+  // nếu trang có ở đó, không thì thị trường đầu tiên của trang.
+  function open(id, search, o) {
     if (id === 'index') id = DEFAULT_PAGE;
     if (id === 'analysis') { // link cũ: trang Phân tích mã đã gộp vào Đồ thị kỹ thuật
       const qs = new URLSearchParams(search || '');
@@ -252,6 +360,11 @@
       return known;
     }
     search = search || '';
+    const ms = VST.auth.marketsOf(page);
+    const market = o && o.market && ms.indexOf(o.market) >= 0 ? o.market : ms.indexOf(mk.market) >= 0 ? mk.market : ms[0];
+    setMarket(market);
+    if (id === 'dashboard') search = chartFor(market, search);
+    if (mk.last[market] !== id) { mk.last[market] = id; saveMarket(); }
 
     let f = frames[id];
     if (!f) {

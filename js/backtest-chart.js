@@ -18,7 +18,7 @@ window.VST = window.VST || {};
   }
   let C = readColors();
 
-  function baseOptions(extra) {
+  function baseOptions(extra, decimals) {
     return Object.assign({
       autoSize: true,
       layout: { background: { type: 'solid', color: C.bg }, textColor: C.text, fontSize: 11 },
@@ -26,15 +26,17 @@ window.VST = window.VST || {};
       rightPriceScale: { borderColor: C.grid, minimumWidth: 56 },
       timeScale: { borderColor: C.grid, rightOffset: 3 },
       crosshair: { mode: LWC.CrosshairMode.Normal },
-      localization: { locale: 'vi-VN', priceFormatter: (p) => VST.fmtPrice(p) },
+      localization: { locale: 'vi-VN', priceFormatter: (p) => VST.fmtPrice(p, decimals) },
       handleScale: { axisPressedMouseMove: { time: true, price: false } },
     }, extra || {});
   }
 
   class BacktestChartView {
-    constructor(els) {
+    // opts.decimals: số chữ số lẻ của giá (cặp tiền 4–5, coin theo giá); mặc định 2 (nghìn đồng).
+    constructor(els, opts) {
       this.els = els; // { candles, equity }
-      this.main = LWC.createChart(els.candles, baseOptions());
+      this.decimals = opts && opts.decimals != null ? opts.decimals : undefined;
+      this.main = LWC.createChart(els.candles, baseOptions(null, this.decimals));
       this.candles = this.main.addCandlestickSeries({
         upColor: C.up, downColor: C.down, borderUpColor: C.up, borderDownColor: C.down,
         wickUpColor: C.up, wickDownColor: C.down,
@@ -54,7 +56,7 @@ window.VST = window.VST || {};
 
     applyTheme() {
       C = readColors();
-      const o = baseOptions();
+      const o = baseOptions(null, this.decimals);
       [this.main, this.eqChart].forEach((ch) => ch.applyOptions({ layout: o.layout, grid: o.grid, rightPriceScale: o.rightPriceScale, timeScale: o.timeScale }));
       this.candles.applyOptions({
         upColor: C.up, downColor: C.down, borderUpColor: C.up, borderDownColor: C.down, wickUpColor: C.up, wickDownColor: C.down,
@@ -63,6 +65,12 @@ window.VST = window.VST || {};
       this.eqHold.applyOptions({ color: C.btHold });
       this.eqStrategy.applyOptions({ color: C.btStrategy });
       if (this.data) this.setData(this.data); // mũi tên mua/bán lấy màu mới
+    }
+
+    setDecimals(d) {
+      if (d === this.decimals) return;
+      this.decimals = d;
+      this.main.applyOptions({ localization: { locale: 'vi-VN', priceFormatter: (p) => VST.fmtPrice(p, d) } });
     }
 
     // data: { bars, trades, strategy, hold, index } — bars và các đường vốn chỉ trong khoảng backtest.
