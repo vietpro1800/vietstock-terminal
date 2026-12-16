@@ -262,5 +262,43 @@ test('stats: FDV, % cung lưu hành, KL/vốn hóa, vị trí biên 24 giờ, % 
   eq(cr.stats(null), null);
 });
 
+test('capHistory: vốn hóa theo giờ từ đường giá, canh điểm cuối', function () {
+  const rows = [
+    { symbol: 'AAA', cap: 100, price: 10, spark: [5, 8, 10] },
+    { symbol: 'BBB', cap: 50, price: 2, spark: [1, 2] },
+    { symbol: 'CCC', cap: 0, price: 1, spark: [1, 1] },
+    { symbol: 'DDD', cap: 10, price: 1, spark: [1] },
+  ];
+  const h = cr.capHistory(rows, 1e9, 1000);
+  eq(h.coins, 2);
+  eq(h.values.length, 4);
+  // AAA: 10 coin × [5,8,10]; BBB: 25 coin × [1(đầu thiếu → giá đầu),1,2]
+  eq(h.values[0], 50 + 25); eq(h.values[1], 80 + 25); eq(h.values[2], 100 + 50); eq(h.values[3], 150);
+  eq(h.times[2], 1e9); eq(h.times[0], 1e9 - 2000); eq(h.times[3], 1e9);
+  eq(cr.capHistory([], 1), null);
+});
+
+test('composition: BTC, ETH, stablecoin, altcoin, phần còn lại = 100', function () {
+  const rows = [{ symbol: 'BTC', cap: 500 }, { symbol: 'USDT', cap: 50 }, { symbol: 'SOL', cap: 30 }, { symbol: 'ETH', cap: 100 }];
+  const c = cr.composition(rows, { cap: 1000, btcDom: 50, ethDom: 10 });
+  eq(c.map((x) => x.id).join(), 'btc,eth,stable,alt,rest');
+  near(c[2].pct, 5); near(c[3].pct, 3); near(c[4].pct, 32);
+  near(c.reduce((s, x) => s + x.pct, 0), 100);
+  eq(cr.composition(rows, null).length, 0);
+});
+
+test('breadth và categoryPerf', function () {
+  const rows = [
+    { symbol: 'SOL', cap: 300, chg24h: 2, chg7d: -4 }, { symbol: 'ADA', cap: 100, chg24h: -2, chg7d: 4 },
+    { symbol: 'USDT', cap: 999, chg24h: 0.01 }, { symbol: 'WBTC', cap: 99, chg24h: 3 },
+    { symbol: 'DOGE', cap: 50, chg24h: 0 }, { symbol: 'PEPE', cap: 50, chg24h: 10, chg7d: 1 }, { symbol: 'BTC', cap: 1e4, chg24h: 1 },
+  ];
+  const b = cr.breadth(rows);
+  eq(b.total, 5); eq(b.up, 3); eq(b.down, 1); eq(b.flat, 1);
+  const cp = cr.categoryPerf(rows);
+  eq(cp.map((x) => x.id).join(), 'meme,l1');
+  near(cp[1].chg24h, 1); near(cp[1].chg7d, -2); near(cp[0].chg24h, 5); eq(cp[0].n, 2);
+});
+
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);
