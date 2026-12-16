@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20270492"></script>
-  <script src="js/clock.js?v=20270492"></script>
+  <script src="js/theme.js?v=20270493"></script>
+  <script src="js/clock.js?v=20270493"></script>
   <title>Coin · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270492">
+  <link rel="stylesheet" href="css/style.css?v=20270493">
 </head>
 <body class="crpage">
   <header class="topbar">
@@ -39,11 +39,39 @@
         <div class="cr-stat skeleton"></div><div class="cr-stat skeleton"></div><div class="cr-stat skeleton"></div>
         <div class="cr-stat skeleton"></div><div class="cr-stat skeleton"></div>
       </div>
+      <div class="cr-mkt">
+        <div class="cr-mkt-chart">
+          <div class="cr-mkt-hd">
+            <h3 class="cr-sub">Vốn hóa top 100 · 7 ngày</h3>
+            <span id="cr-cap-chg" class="cr-mkt-chg"></span>
+          </div>
+          <div id="cr-cap" class="cr-ch cr-ch-cap"><p class="cr-wait dim">Đang tải…</p></div>
+        </div>
+        <div class="cr-mkt-side">
+          <div>
+            <h3 class="cr-sub">Cơ cấu vốn hóa</h3>
+            <div id="cr-comp" class="cr-comp"></div>
+          </div>
+          <div>
+            <h3 class="cr-sub">Độ rộng top 100</h3>
+            <div id="cr-breadth" class="cr-breadth"></div>
+          </div>
+          <div>
+            <h3 class="cr-sub">Theo nhóm</h3>
+            <ul id="cr-cats" class="cr-cats"></ul>
+          </div>
+        </div>
+      </div>
     </section>
 
     <section class="panel cr-tile cr-fng" aria-labelledby="cr-fng-title">
       <div class="cr-head">
         <h2 id="cr-fng-title" class="cr-h">Chỉ số Sợ hãi &amp; Tham lam</h2>
+        <div id="cr-fng-days" class="seg cr-fng-seg" role="group" aria-label="Khoảng thời gian">
+          <button type="button" data-d="30">30 ngày</button>
+          <button type="button" data-d="90">90 ngày</button>
+          <button type="button" data-d="365">1 năm</button>
+        </div>
       </div>
       <div id="cr-fng" class="cr-fng-body"><p class="cr-wait dim">Đang tải…</p></div>
     </section>
@@ -192,15 +220,15 @@
   </dialog>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20270492"></script>
-  <script src="js/auth.js?v=20270492"></script>
-  <script src="js/data.js?v=20270492"></script>
-  <script src="js/news.js?v=20270492"></script>
-  <script src="js/macro.js?v=20270492"></script>
-  <script src="js/heatmap.js?v=20270492"></script>
-  <script src="js/price-alerts.js?v=20270492"></script>
-  <script src="js/crypto.js?v=20270492"></script>
-  <script src="js/help-tips.js?v=20270492"></script>
-  <script src="js/crypto-page.js?v=20270492"></script>
+  <script src="js/config.js?v=20270493"></script>
+  <script src="js/auth.js?v=20270493"></script>
+  <script src="js/data.js?v=20270493"></script>
+  <script src="js/news.js?v=20270493"></script>
+  <script src="js/macro.js?v=20270493"></script>
+  <script src="js/heatmap.js?v=20270493"></script>
+  <script src="js/price-alerts.js?v=20270493"></script>
+  <script src="js/crypto.js?v=20270493"></script>
+  <script src="js/help-tips.js?v=20270493"></script>
+  <script src="js/crypto-page.js?v=20270493"></script>
 </body>
 </html>

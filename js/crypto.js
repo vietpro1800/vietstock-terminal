@@ -423,6 +423,89 @@
     };
   }
 
+  // ---------- Toàn thị trường (thẻ đầu trang Coin) ----------
+  // Vốn hóa cộng dồn của các coin trong bảng theo từng giờ 7 ngày qua, dựng từ đường giá 7 ngày (sparkline) của CoinGecko:
+  // vốn hóa coin lúc t ≈ vốn hóa hiện tại × giá lúc t / giá hiện tại (lượng coin lưu hành coi như không đổi trong 7 ngày).
+  // Các đường giá dài ngắn khác nhau được canh theo điểm cuối; coin thiếu điểm đầu lấy giá đầu tiên có. Điểm cuối = tổng vốn hóa hiện tại.
+  // → { values, times (ms), coins } hoặc null nếu không đủ dữ liệu. endMs: thời điểm cuối đường giá (lúc tải bảng).
+  function capHistory(rows, endMs, stepMs) {
+    const step = stepMs || 3600000;
+    const list = (rows || []).filter(function (r) {
+      return r && r.cap > 0 && r.price > 0 && Array.isArray(r.spark) && r.spark.length >= 2;
+    });
+    if (!list.length) return null;
+    const L = list.reduce((m, r) => Math.max(m, r.spark.length), 0);
+    const values = new Array(L + 1).fill(0);
+    list.forEach(function (r) {
+      const n = r.spark.length, off = L - n, k = r.cap / r.price;
+      for (let j = 0; j < L; j++) {
+        const p = r.spark[Math.max(0, j - off)];
+        if (p > 0) values[j] += k * p;
+      }
+      values[L] += r.cap;
+    });
+    const end = endMs || Date.now();
+    const times = values.map((v, j) => j === L ? end : end - (L - 1 - j) * step);
+    times[L] = Math.max(times[L], times[L - 1]);
+    return { values: values, times: times, coins: list.length };
+  }
+
+  // Cơ cấu tổng vốn hóa thị trường: Bitcoin, Ethereum (tỷ trọng CoinGecko), stablecoin và altcoin khác trong bảng, phần ngoài bảng.
+  // → [{ id, name, pct }] (tổng 100) hoặc [] nếu thiếu tổng vốn hóa.
+  function composition(rows, g) {
+    if (!g || !(g.cap > 0)) return [];
+    let stable = 0, alt = 0;
+    (rows || []).forEach(function (r) {
+      if (!r || !(r.cap > 0) || r.symbol === 'BTC' || r.symbol === 'ETH') return;
+      if (isStable(r.symbol)) stable += r.cap; else alt += r.cap;
+    });
+    const btc = Math.max(0, g.btcDom || 0), eth = Math.max(0, g.ethDom || 0);
+    const st = Math.min(Math.max(0, 100 - btc - eth), stable / g.cap * 100);
+    const al = Math.min(Math.max(0, 100 - btc - eth - st), alt / g.cap * 100);
+    const rest = Math.max(0, 100 - btc - eth - st - al);
+    return [
+      { id: 'btc', name: 'Bitcoin', pct: btc },
+      { id: 'eth', name: 'Ethereum', pct: eth },
+      { id: 'stable', name: 'Stablecoin', pct: st },
+      { id: 'alt', name: 'Altcoin trong top', pct: al },
+      { id: 'rest', name: 'Coin còn lại', pct: rest },
+    ];
+  }
+
+  // Độ rộng thị trường trong bảng (bỏ stablecoin, token gói): số coin tăng / giảm / gần như đứng theo key (chg24h, chg7d…).
+  function breadth(rows, key) {
+    const k = key || 'chg24h';
+    const out = { up: 0, down: 0, flat: 0, total: 0 };
+    (rows || []).forEach(function (r) {
+      if (!r || isStable(r.symbol) || isWrapped(r.symbol)) return;
+      const v = r[k];
+      if (v == null || !isFinite(v)) return;
+      out.total++;
+      if (v > 0.05) out.up++; else if (v < -0.05) out.down++; else out.flat++;
+    });
+    return out;
+  }
+
+  // Hiệu suất theo nhóm (CATEGORIES, bỏ Bitcoin / Ethereum / vàng mã hóa vì một mã): % thay đổi trung bình theo vốn hóa
+  // của 24 giờ và 7 ngày, số coin trong bảng. Chỉ nhóm có ≥ minCoins coin. Xếp từ tăng mạnh nhất (24 giờ).
+  function categoryPerf(rows, minCoins) {
+    const min = minCoins || 2;
+    const acc = {};
+    (rows || []).forEach(function (r) {
+      if (!r || !(r.cap > 0)) return;
+      const id = CAT_OF[String(r.symbol || '').toUpperCase()];
+      if (!id || id === 'btc' || id === 'eth' || id === 'gold') return;
+      const a = acc[id] || (acc[id] = { w24: 0, s24: 0, w7: 0, s7: 0, n: 0 });
+      a.n++;
+      if (r.chg24h != null && isFinite(r.chg24h)) { a.w24 += r.cap; a.s24 += r.cap * r.chg24h; }
+      if (r.chg7d != null && isFinite(r.chg7d)) { a.w7 += r.cap; a.s7 += r.cap * r.chg7d; }
+    });
+    return CATEGORIES.filter((c) => acc[c.id] && acc[c.id].n >= min).map(function (c) {
+      const a = acc[c.id];
+      return { id: c.id, name: c.name, n: a.n, chg24h: a.w24 > 0 ? a.s24 / a.w24 : null, chg7d: a.w7 > 0 ? a.s7 / a.w7 : null };
+    }).sort((a, b) => (b.chg24h == null ? -1e9 : b.chg24h) - (a.chg24h == null ? -1e9 : a.chg24h));
+  }
+
   VST.crypto = {
     STABLE: STABLE, WRAPPED: WRAPPED, CATEGORIES: CATEGORIES, STEPS: STEPS, FNG_LEVELS: FNG_LEVELS,
     isStable: isStable, isWrapped: isWrapped, category: category,
@@ -431,6 +514,7 @@
     binancePair: binancePair, chartSymbol: chartSymbol, applyTicker: applyTicker,
     movers: movers, heatmapGroups: heatmapGroups, bucket: bucket, fold: fold, filterRows: filterRows, sortRows: sortRows,
     convert: convert, parseNum: parseNum, sparkPath: sparkPath, stats: stats,
+    capHistory: capHistory, composition: composition, breadth: breadth, categoryPerf: categoryPerf,
     fmtNum: fmtNum, fmtPrice: fmtPrice, fmtUsd: fmtUsd, fmtQty: fmtQty, fmtBig: fmtBig, fmtPct: fmtPct, fmtVnd: fmtVnd, priceDecimals: priceDecimals, sign: sign,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

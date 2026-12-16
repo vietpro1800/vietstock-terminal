@@ -5,8 +5,8 @@ VST.auth.guard().then(function (ctx) {
 
   // Nút "?" giải thích từng khối (js/help-tips.js).
   if (VST.helpTips) VST.helpTips.mount({
-    'cr-stats-title': 'Tổng vốn hóa và khối lượng giao dịch 24 giờ của toàn thị trường tiền mã hóa, cùng tỷ trọng vốn hóa của BTC và ETH (dominance), theo CoinGecko.',
-    'cr-fng-title': 'Chỉ số 0–100 của alternative.me đo tâm lý thị trường từ biến động giá, khối lượng, mạng xã hội và xu hướng tìm kiếm. Dưới 25 là sợ hãi tột độ, trên 75 là tham lam tột độ.',
+    'cr-stats-title': 'Tổng vốn hóa và khối lượng giao dịch 24 giờ của toàn thị trường tiền mã hóa, cùng tỷ trọng vốn hóa của BTC và ETH (dominance), theo CoinGecko. Biểu đồ 7 ngày cộng vốn hóa 100 coin lớn nhất theo đường giá từng giờ (coi lượng coin lưu hành không đổi). Độ rộng là số coin tăng / giảm; Theo nhóm là % thay đổi trung bình theo vốn hóa của từng nhóm coin.',
+    'cr-fng-title': 'Chỉ số 0–100 của alternative.me đo tâm lý thị trường từ biến động giá, khối lượng, mạng xã hội và xu hướng tìm kiếm. Dưới 25 là sợ hãi tột độ, trên 75 là tham lam tột độ. Biểu đồ cột tô màu theo vùng; chạm, kéo ngang hoặc rê chuột để xem từng ngày.',
     'cr-table-title': '100 đồng coin có vốn hóa lớn nhất. Vốn hóa = giá × lượng coin đang lưu hành. Cột % là thay đổi trong 1 giờ, 24 giờ, 7 ngày; giá cập nhật liên tục từ Binance. Bấm một dòng để xem chi tiết, bấm ★ để theo dõi.',
     'cr-movers-title': 'Coin tăng và giảm mạnh nhất 24 giờ trong top 100, chỉ tính coin có khối lượng 24 giờ từ 5 triệu USD để bỏ coin ít giao dịch.',
     'cr-trend-title': 'Coin được tìm kiếm nhiều nhất trên CoinGecko trong 24 giờ qua. Đây là mức độ quan tâm, không phải khuyến nghị mua.',
@@ -47,6 +47,9 @@ VST.auth.guard().then(function (ctx) {
     heat: HEAT_LABEL[prefs.heat] ? prefs.heat : 'chg24h',
     watch: new Set(Array.isArray(prefs.watch) ? prefs.watch.filter((x) => typeof x === 'string').slice(0, 200) : []),
     conv: Object.assign({ coin: 'bitcoin', amount: '1', unit: 'coin' }, prefs.conv || {}),
+    fngDays: [30, 90, 365].indexOf(prefs.fngDays) >= 0 ? prefs.fngDays : 30,
+    fng: null,
+    marketsAt: 0,
     userRate: cr.parseNum(prefs.rate),
     vcbRate: null,
     vcbAt: 0,
@@ -122,7 +125,7 @@ VST.auth.guard().then(function (ctx) {
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify({
         view: state.view, sortKey: state.sortKey, sortDir: state.sortDir, heat: state.heat,
-        watch: Array.from(state.watch), conv: state.conv, rate: state.userRate,
+        watch: Array.from(state.watch), conv: state.conv, rate: state.userRate, fngDays: state.fngDays,
       }));
     } catch (e) { /* bỏ qua */ }
   }
@@ -176,6 +179,7 @@ VST.auth.guard().then(function (ctx) {
           }
         });
         state.rows = r.rows;
+        state.marketsAt = r.at;
         state.byId = {};
         r.rows.forEach((row) => { state.byId[row.id] = row; });
         $('cr-table-note').textContent = (r.stale ? 'Đang hiện số liệu cũ lúc ' + clock(r.at) + ' (CoinGecko tạm không phản hồi). ' : '') +
@@ -192,6 +196,7 @@ VST.auth.guard().then(function (ctx) {
       renderTable();
       renderMovers();
       renderHeat();
+      renderMarket();
       fillConvCoins();
       renderConv();
     });
@@ -201,6 +206,7 @@ VST.auth.guard().then(function (ctx) {
     return run('global', async function () {
       try {
         renderGlobal(await src.global(force));
+        renderMarket();
       } catch (e) {
         if (!state.global) $('cr-global').innerHTML = '<p class="cr-wait dim">' + esc(e.message) + '</p>';
         throw e;
@@ -211,7 +217,7 @@ VST.auth.guard().then(function (ctx) {
   function loadFng(force) {
     return run('fng', async function () {
       try {
-        renderFng(await src.fearGreed(30, force));
+        renderFng(await src.fearGreed(state.fngDays, force));
       } catch (e) {
         $('cr-fng').innerHTML = '<p class="cr-wait dim">' + esc(e.message) + '</p>';
         throw e;
@@ -334,6 +340,16 @@ VST.auth.guard().then(function (ctx) {
 
   function buildControls() {
     $('notice-close').addEventListener('click', function () { $('notice').hidden = true; });
+
+    $('cr-fng-days').addEventListener('click', function (e) {
+      const b = e.target.closest('button[data-d]');
+      if (!b || +b.dataset.d === state.fngDays) return;
+      state.fngDays = +b.dataset.d;
+      savePrefs();
+      syncFngDays();
+      loadFng(false);
+    });
+    syncFngDays();
 
     $('cr-view').addEventListener('click', function (e) {
       const b = e.target.closest('button[data-v]');
@@ -470,9 +486,152 @@ VST.auth.guard().then(function (ctx) {
       (g.stale ? '<p class="cr-note dim cr-stat-stale">Số liệu lúc ' + clock(g.at) + ' (CoinGecko tạm không phản hồi).</p>' : '');
   }
 
+  // ---------- Biểu đồ nhỏ dùng chung (vốn hóa 7 ngày, Sợ hãi & Tham lam) ----------
+  // Vùng vẽ SVG co giãn theo khung (viewBox 1000 × H, preserveAspectRatio none, nét không giãn), nhãn trục là HTML.
+  // Rê chuột / chạm / kéo ngang / phím mũi tên → vạch dò + dòng đọc số ở trên; rời khỏi biểu đồ → về điểm mới nhất.
+  // cfg: { n, H, x(i) → 0..1000, y(i) → 0..H (chấm, tùy chọn), body (SVG), grid [{ y, text }], ticks [{ x, text }], read(i) → HTML, label }
+  const CH_W = 1000;
+  function chartHtml(cfg) {
+    const pctX = (x) => (x / CH_W * 100).toFixed(2) + '%';
+    const pctY = (y) => (y / cfg.H * 100).toFixed(2) + '%';
+    const grid = (cfg.grid || []).map((g) => '<line class="cr-ch-grid" x1="0" x2="' + CH_W + '" y1="' + g.y.toFixed(2) + '" y2="' + g.y.toFixed(2) + '"/>').join('');
+    const ylab = (cfg.grid || []).map((g) => g.text ? '<span class="cr-ch-yl" style="top:' + pctY(g.y) + '">' + esc(g.text) + '</span>' : '').join('');
+    const xlab = (cfg.ticks || []).map((t) => '<span style="left:' + pctX(t.x) + '">' + esc(t.text) + '</span>').join('');
+    return '<div class="cr-ch-read" aria-live="polite"></div>' +
+      '<div class="cr-ch-plot" tabindex="0" role="img" aria-label="' + esc(cfg.label || '') + '">' +
+      '<svg viewBox="0 0 ' + CH_W + ' ' + cfg.H + '" preserveAspectRatio="none" aria-hidden="true">' + grid + cfg.body + '</svg>' +
+      ylab + '<i class="cr-ch-cur" hidden></i><i class="cr-ch-dot" hidden></i></div>' +
+      '<div class="cr-ch-x" aria-hidden="true">' + xlab + '</div>';
+  }
+
+  function mountChart(box, cfg) {
+    box.innerHTML = chartHtml(cfg);
+    box._ch = cfg;
+    const plot = box.querySelector('.cr-ch-plot');
+    const show = function (i) {
+      const c = box._ch;
+      if (!c || !c.n) return;
+      i = Math.max(0, Math.min(c.n - 1, i));
+      c.idx = i;
+      const cur = box.querySelector('.cr-ch-cur'), dot = box.querySelector('.cr-ch-dot');
+      cur.hidden = false;
+      cur.style.left = (c.x(i) / CH_W * 100).toFixed(2) + '%';
+      if (c.y) {
+        dot.hidden = false;
+        dot.style.left = cur.style.left;
+        dot.style.top = (c.y(i) / c.H * 100).toFixed(2) + '%';
+      }
+      box.querySelector('.cr-ch-read').innerHTML = c.read(i);
+    };
+    const pick = function (ev) {
+      const c = box._ch, r = plot.getBoundingClientRect();
+      if (!c || !r.width) return;
+      const fx = (ev.clientX - r.left) / r.width * CH_W;
+      let best = 0, d = Infinity;
+      for (let i = 0; i < c.n; i++) { const e = Math.abs(c.x(i) - fx); if (e < d) { d = e; best = i; } }
+      show(best);
+    };
+    plot.addEventListener('pointermove', pick);
+    plot.addEventListener('pointerdown', pick);
+    plot.addEventListener('pointerleave', function (ev) { if (ev.pointerType === 'mouse') show(box._ch.n - 1); });
+    plot.addEventListener('keydown', function (ev) {
+      const c = box._ch;
+      const step = { ArrowLeft: -1, ArrowRight: 1, Home: -1e9, End: 1e9 }[ev.key];
+      if (!c || step == null) return;
+      ev.preventDefault();
+      show((c.idx == null ? c.n - 1 : c.idx) + step);
+    });
+    show(cfg.n - 1);
+  }
+
+  // Mốc nửa đêm (giờ máy) trong khoảng [t0, t1] → nhãn ngày trên trục thời gian.
+  function dayTicks(t0, t1, xOf, max) {
+    const out = [];
+    const d = new Date(t0);
+    d.setHours(24, 0, 0, 0);
+    for (let t = d.getTime(); t < t1; t += 86400000) out.push({ x: xOf(t), text: dayMonth(t) });
+    const keep = out.filter((k) => k.x > 30 && k.x < CH_W - 30);
+    if (keep.length <= max) return keep;
+    const every = Math.ceil(keep.length / max);
+    return keep.filter((k, i) => i % every === 0);
+  }
+
+  // ---------- Toàn thị trường: vốn hóa 7 ngày, cơ cấu, độ rộng, theo nhóm ----------
+
+  function renderMarket() {
+    const rows = state.rows;
+    if (!rows.length) return;
+    renderCapChart(cr.capHistory(rows, state.marketsAt || Date.now()));
+    const comp = cr.composition(rows, state.global);
+    $('cr-comp').innerHTML = comp.length
+      ? '<div class="cr-comp-bar" role="img" aria-label="' + esc(comp.map((c) => c.name + ' ' + cr.fmtNum(c.pct, 1) + '%').join(', ')) + '">' +
+        comp.map((c) => c.pct > 0 ? '<i class="cr-cp-' + c.id + '" style="width:' + c.pct.toFixed(2) + '%"></i>' : '').join('') + '</div>' +
+        '<ul class="cr-comp-leg">' + comp.map((c) =>
+          '<li><i class="cr-cp-' + c.id + '"></i><span>' + esc(c.name) + '</span><b>' + cr.fmtNum(c.pct, 1) + '%</b></li>').join('') + '</ul>'
+      : '<p class="cr-note dim">Đang chờ số liệu toàn thị trường…</p>';
+    const bar = function (label, b) {
+      if (!b.total) return '';
+      const w = (v) => (v / b.total * 100).toFixed(2) + '%';
+      return '<div class="cr-br-row"><span class="cr-br-k dim">' + label + '</span>' +
+        '<div class="cr-br-bar" role="img" aria-label="' + b.up + ' coin tăng, ' + b.down + ' coin giảm, ' + b.flat + ' coin đứng giá">' +
+        '<i class="cr-br-up" style="width:' + w(b.up) + '"></i><i class="cr-br-flat" style="width:' + w(b.flat) + '"></i><i class="cr-br-down" style="width:' + w(b.down) + '"></i></div>' +
+        '<span class="cr-br-n"><b class="up">' + b.up + '</b> <span class="dim">/</span> <b class="down">' + b.down + '</b></span></div>';
+    };
+    $('cr-breadth').innerHTML = bar('24 giờ', cr.breadth(rows, 'chg24h')) + bar('7 ngày', cr.breadth(rows, 'chg7d')) +
+      '<p class="cr-note dim">Số coin tăng / giảm, không tính stablecoin và token gói.</p>';
+    const cats = cr.categoryPerf(rows);
+    $('cr-cats').innerHTML = cats.length ? '<li class="cr-cat-h dim"><span>Nhóm</span><span>24 giờ</span><span>7 ngày</span></li>' +
+      cats.map((c) => '<li><span>' + esc(c.name) + ' <span class="dim">· ' + c.n + '</span></span>' + pctHtml(c.chg24h) + pctHtml(c.chg7d) + '</li>').join('')
+      : '<li class="dim">Chưa đủ số liệu.</li>';
+  }
+
+  function renderCapChart(h) {
+    const box = $('cr-cap');
+    if (!h || h.values.length < 3) {
+      box.innerHTML = '<p class="cr-wait dim">Chưa đủ số liệu để vẽ.</p>';
+      $('cr-cap-chg').innerHTML = '';
+      return;
+    }
+    const v = h.values, n = v.length, H = 200, t0 = h.times[0], t1 = h.times[n - 1];
+    let lo = Math.min.apply(null, v), hi = Math.max.apply(null, v);
+    const mg = (hi - lo) * 0.12 || hi * 0.01 || 1;
+    lo -= mg; hi += mg;
+    const xOf = (t) => t1 > t0 ? (t - t0) / (t1 - t0) * CH_W : 0;
+    const x = (i) => xOf(h.times[i]);
+    const y = (i) => H - (v[i] - lo) / (hi - lo) * H;
+    let line = '';
+    for (let i = 0; i < n; i++) line += (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(i).toFixed(1);
+    const chg = (v[n - 1] / v[0] - 1) * 100;
+    const cls = cr.sign(chg) || 'ref';
+    const grid = [0.2, 0.5, 0.8].map(function (f) { const val = lo + (hi - lo) * (1 - f); return { y: H * f, text: cr.fmtBig(val, 'USD') }; });
+    mountChart(box, {
+      n: n, H: H, x: x, y: y, grid: grid,
+      ticks: dayTicks(t0, t1, xOf, 7),
+      label: 'Vốn hóa cộng dồn ' + h.coins + ' coin lớn nhất trong 7 ngày, thay đổi ' + cr.fmtPct(chg),
+      body: '<path class="cr-ch-area cr-ch-' + cls + '" d="' + line + 'L' + x(n - 1).toFixed(1) + ' ' + H + 'L' + x(0).toFixed(1) + ' ' + H + 'Z"/>' +
+        '<path class="cr-ch-line cr-ch-' + cls + '" d="' + line + '"/>',
+      read: function (i) {
+        const d = new Date(h.times[i]);
+        const when = i === n - 1 ? 'Hiện tại' : dayMonth(h.times[i]) + ' ' + pad(d.getHours()) + ':00';
+        return '<span class="dim">' + when + '</span> <b>' + cr.fmtBig(v[i], 'USD') + '</b> ' +
+          (i ? pctHtml((v[i] / v[0] - 1) * 100) + ' <span class="dim">so với đầu kỳ</span>' : '<span class="dim">đầu kỳ</span>');
+      },
+    });
+    $('cr-cap-chg').innerHTML = pctHtml(chg) + ' <span class="dim">7 ngày</span>';
+  }
+
   // ---------- Sợ hãi & Tham lam ----------
 
+  function syncFngDays() {
+    document.querySelectorAll('#cr-fng-days button').forEach(function (b) {
+      const on = +b.dataset.d === state.fngDays;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on);
+    });
+  }
+
   function renderFng(r) {
+    state.fng = r;
     const list = r.list;
     const now = list[0];
     const cx = 100, cy = 100, R = 80;
@@ -498,21 +657,51 @@ VST.auth.guard().then(function (ctx) {
         (x ? '<b class="cr-fgt-' + x.level + '">' + x.value + '</b><span class="cr-fng-lbl">' + esc(x.label) + '</span>' : '<b>—</b>') + '</div>';
     }).join('');
 
-    const hist = list.slice().reverse();
-    const bw = 200 / Math.max(hist.length, 1);
-    const bars = hist.map(function (x, i) {
-      const h = Math.max(2, x.value / 100 * 36);
-      return '<rect class="cr-fg-' + x.level + '" x="' + (i * bw + 0.5).toFixed(2) + '" y="' + (38 - h).toFixed(2) + '" width="' + Math.max(1, bw - 1).toFixed(2) +
-        '" height="' + h.toFixed(2) + '"><title>' + dayMonth(x.time) + ': ' + x.value + ' – ' + esc(x.label) + '</title></rect>';
-    }).join('');
-
+    const hist = list.filter((x) => now.time - x.time < state.fngDays * 86400000 - 3600000).reverse();
     $('cr-fng').innerHTML =
       '<div class="cr-fng-top">' + gauge +
       '<div class="cr-fng-now"><b class="cr-fng-val cr-fgt-' + now.level + '">' + now.value + '</b><span class="cr-fng-lbl cr-fgt-' + now.level + '">' + esc(now.label) + '</span></div></div>' +
       '<div class="cr-fng-pasts">' + past + '</div>' +
-      '<svg class="cr-fng-hist" viewBox="0 0 200 40" preserveAspectRatio="none" role="img" aria-label="Diễn biến ' + hist.length + ' ngày">' + bars + '</svg>' +
+      '<div id="cr-fng-ch" class="cr-ch cr-ch-fng"></div>' +
       '<p class="cr-note dim">' + hist.length + ' ngày gần nhất · cập nhật ' + dayMonth(now.time) + (r.stale ? ' (số liệu cũ)' : '') +
-      ' · 0 = sợ hãi tột độ, 100 = tham lam tột độ.</p>';
+      ' · Chạm hoặc rê chuột vào biểu đồ để xem từng ngày.</p>';
+    renderFngChart(hist);
+  }
+
+  // Cột theo ngày (0–100), màu theo vùng; nền 5 dải vùng mờ; lưới 25 / 50 / 75.
+  function renderFngChart(hist) {
+    const box = $('cr-fng-ch');
+    const n = hist.length, H = 100;
+    if (!n) { box.innerHTML = ''; return; }
+    const bw = CH_W / n, gap = n > 120 ? 0 : Math.min(bw * 0.25, 4);
+    const x = (i) => (i + 0.5) * bw;
+    const zones = [[0, 25, 'xf'], [25, 45, 'f'], [45, 56, 'n'], [56, 76, 'g'], [76, 100, 'xg']].map((z) =>
+      '<rect class="cr-fng-zone cr-fg-' + z[2] + '" x="0" width="' + CH_W + '" y="' + (H - z[1]) + '" height="' + (z[1] - z[0]) + '"/>').join('');
+    const bars = hist.map(function (d, i) {
+      const h = Math.max(1.5, d.value);
+      return '<rect class="cr-fg-' + d.level + '" x="' + (i * bw + gap / 2).toFixed(2) + '" y="' + (H - h).toFixed(2) +
+        '" width="' + Math.max(0.6, bw - gap).toFixed(2) + '" height="' + h.toFixed(2) + '"/>';
+    }).join('');
+    const t0 = hist[0].time, t1 = hist[n - 1].time;
+    const step = n > 1 ? (t1 - t0) / (n - 1) : 86400000;
+    const xOf = (t) => (t - t0) / (step || 1) * bw + bw / 2;
+    const marks = n <= 31 ? [0, Math.round((n - 1) / 3), Math.round((n - 1) * 2 / 3), n - 1] : [0, Math.round((n - 1) / 2), n - 1];
+    const ticks = marks.filter((v, i, a) => a.indexOf(v) === i).map((i) => ({ x: Math.min(CH_W - 20, Math.max(20, xOf(hist[i].time))), text: dayMonth(hist[i].time) }));
+    mountChart(box, {
+      n: n, H: H, x: x,
+      grid: [{ y: 25, text: '75' }, { y: 50, text: '50' }, { y: 75, text: '25' }],
+      ticks: ticks,
+      label: 'Chỉ số Sợ hãi & Tham lam ' + n + ' ngày gần nhất',
+      body: '<g class="cr-fng-zones">' + zones + '</g><g class="cr-fng-bars">' + bars + '</g>',
+      read: function (i) {
+        const d = hist[i];
+        const prev = i ? hist[i - 1] : null;
+        const diff = prev ? d.value - prev.value : null;
+        return '<span class="dim">' + dayMonth(d.time) + (i === n - 1 ? ' (mới nhất)' : '') + '</span> <b class="cr-fgt-' + d.level + '">' + d.value + '</b> ' +
+          '<span class="cr-fgt-' + d.level + '">' + esc(d.label) + '</span>' +
+          (diff != null ? ' <span class="dim">' + (diff > 0 ? '+' : '') + diff + ' so với hôm trước</span>' : '');
+      },
+    });
   }
 
   // ---------- Bảng coin ----------
