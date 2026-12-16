@@ -4,6 +4,8 @@
   'use strict';
   if (!('serviceWorker' in navigator)) return;
   if (window.top !== window) return;
+  // App Android (vỏ Capacitor) tự nạp trang qua mạng và chèn cầu nối app vào HTML; service worker trả bản lưu sẽ làm mất cầu nối.
+  if (/ThaoChiApp/.test(navigator.userAgent || '')) return;
   var h = location.hostname;
   if (location.protocol !== 'https:' && h !== 'localhost' && h !== '127.0.0.1') return;
   window.addEventListener('load', function () {
