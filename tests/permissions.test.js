@@ -49,7 +49,31 @@ test('id trang khớp danh sách cấp sẵn trong supabase/schema.sql', functio
   const m = /update public\.profiles\s+set pages = array\[([^\]]+)\]/.exec(sql);
   if (!m) throw new Error('không thấy câu cấp quyền ban đầu');
   const ids = m[1].replace(/['\s]/g, '').split(',');
-  eq(ids.join(','), auth.PAGES.filter((p) => !p.admin).map((p) => p.id).join(','));
+  eq(ids.join(','), auth.PAGES.filter((p) => !p.admin && !p.perm).map((p) => p.id).join(','));
+});
+
+test('trang con Forex & Vàng / Coin dùng chung quyền của trang tổng quan', function () {
+  const u = { role: 'user', pages: ['forex'] };
+  eq(auth.canOpen(u, 'fx-quant'), true);
+  eq(auth.canOpen(u, 'fx-backtest'), true);
+  eq(auth.canOpen(u, 'cr-quant'), false);
+  eq(auth.canOpen({ role: 'user', pages: ['fx-quant'] }, 'fx-quant'), false, 'id trang con không phải mục quyền');
+  auth.PAGES.filter((p) => p.perm).forEach((p) => {
+    if (!auth.PAGES.some((x) => x.id === p.perm && !x.perm)) throw new Error(p.id + ': perm ' + p.perm + ' không phải trang gốc');
+  });
+});
+
+test('mỗi trang thuộc ít nhất một thị trường, mỗi thị trường có trang chủ và ô thanh dưới hợp lệ', function () {
+  const ids = auth.MARKETS.map((m) => m.id);
+  eq(ids.join(','), 'vn,fx,cr');
+  auth.PAGES.forEach((p) => auth.marketsOf(p).forEach((m) => { if (ids.indexOf(m) < 0) throw new Error(p.id + ': thị trường lạ ' + m); }));
+  auth.MARKETS.forEach((m) => {
+    [m.home].concat(m.dock).forEach((id) => {
+      const p = auth.PAGES.find((x) => x.id === id);
+      if (!p || auth.marketsOf(p).indexOf(m.id) < 0) throw new Error(m.id + ': trang ' + id + ' không thuộc thị trường');
+    });
+  });
+  eq(auth.marketsOf(auth.PAGES.find((p) => p.id === 'overview')).join(','), 'vn');
 });
 
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');

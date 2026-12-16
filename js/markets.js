@@ -1,0 +1,150 @@
+// Thị trường của các trang dùng chung cho Forex & Vàng và Coin (VST.markets, thuần, không DOM, không mạng).
+// Trang đặt <html data-market="fx|cr">; trang Backtest / Quant / Lọc / Cảnh báo của hai thị trường đọc mọi khác biệt ở đây:
+// danh sách mã, đơn vị tiền (USD), vốn mặc định, phí (VST.assetQuant: T+0, bán khống được, không thuế, lô lẻ),
+// số phiên một năm, mốc so sánh (Coin: Bitcoin; Forex: không có chỉ số chung), có khối lượng hay không.
+(function (root) {
+  'use strict';
+  const VST = root.VST = root.VST || {};
+
+  const FX_MAJORS = ['EURUSD', 'GBPUSD', 'USDJPY', 'USDCHF', 'AUDUSD', 'USDCAD', 'NZDUSD'];
+
+  function assets() { return VST.assets; }
+
+  function fxAll() {
+    const A = assets();
+    return ['XAUUSD'].concat(A ? A.FX_PAIRS : FX_MAJORS);
+  }
+
+  // Coin top theo vốn hóa (TOP_COINS, bỏ PAXG = vàng, bỏ stablecoin).
+  function coins(n) {
+    const A = assets();
+    if (!A) return [];
+    return A.TOP_COINS.filter(function (c) { return c[0] !== 'PAXG'; }).slice(0, n).map(function (c) { return A.cryptoSymbol(c[0]); });
+  }
+
+  const DEFS = {
+    fx: {
+      id: 'fx', name: 'Forex & Vàng', currency: 'USD', capital: 10000, minCapital: 100, maxCapital: 1e9,
+      defaultSymbol: 'XAUUSD', benchmark: null, benchmarkLabel: null, ppy: 260,
+      home: 'forex',
+      universes: [
+        { id: 'majors', label: '7 cặp chính + vàng', symbols: function () { return ['XAUUSD'].concat(FX_MAJORS); } },
+        { id: 'crosses', label: 'Cặp chéo', symbols: function () { return fxAll().filter(function (s) { return s !== 'XAUUSD' && FX_MAJORS.indexOf(s) < 0 && !/^USD/.test(s); }); } },
+        { id: 'all', label: 'Mọi cặp + vàng', symbols: fxAll },
+      ],
+    },
+    cr: {
+      id: 'cr', name: 'Coin', currency: 'USD', capital: 10000, minCapital: 100, maxCapital: 1e9,
+      defaultSymbol: 'BTCUSD', benchmark: 'BTCUSD', benchmarkLabel: 'Bitcoin', ppy: 365,
+      home: 'crypto',
+      universes: [
+        { id: 'top10', label: 'Top 10 coin', symbols: function () { return coins(10); } },
+        { id: 'top20', label: 'Top 20 coin', symbols: function () { return coins(20); } },
+        { id: 'top40', label: 'Top 40 coin', symbols: function () { return coins(40); } },
+      ],
+    },
+  };
+
+  function get(id) { return DEFS[id] || null; }
+
+  function current(doc) {
+    const d = doc || (typeof document !== 'undefined' ? document : null);
+    const id = d && d.documentElement && d.documentElement.dataset ? d.documentElement.dataset.market : null;
+    return get(id);
+  }
+
+  // Mã có thuộc thị trường không (sau khi chuẩn hóa).
+  function has(def, sym) {
+    const A = assets();
+    const w = A && A.world(sym);
+    if (!w) return false;
+    if (def.id === 'cr') return w.type === 'crypto';
+    return w.type === 'fx' || sym === 'XAUUSD';
+  }
+
+  // Chuẩn hóa chữ người dùng nhập (btc, BTC/USDT, vàng, EUR/USD…). null nếu không thuộc thị trường.
+  function normSymbol(def, raw) {
+    const A = assets();
+    const s = String(raw || '').trim();
+    if (!s || !A) return null;
+    const c = A.canonical(s, function () { return false; }) || s.toUpperCase();
+    return has(def, c) ? c : null;
+  }
+
+  // Có khối lượng thật (Binance) hay chỉ giá đóng cửa (ECB, FRED).
+  function hasVolume(sym) {
+    const A = assets();
+    const w = A && A.world(sym);
+    return !!(w && w.src === 'binance');
+  }
+
+  function label(sym) {
+    const A = assets();
+    const w = A && A.world(sym);
+    if (!w) return sym;
+    if (w.type === 'crypto') return sym.replace(/USDT?$/, '') + ' – ' + w.name.replace(/ \/ USDT$/, '');
+    if (sym === 'XAUUSD') return 'XAU/USD – Vàng';
+    return sym.slice(0, 3) + '/' + sym.slice(3);
+  }
+
+  function kindOf(def, sym) {
+    if (def.id === 'cr') return 'coin';
+    return /^XA[UG]/.test(sym) ? 'gold' : 'forex';
+  }
+
+  // Số chữ số thập phân của giá: cặp tiền theo cặp (assets.world), còn lại theo mức giá.
+  function decimals(sym, price) {
+    const A = assets();
+    const w = A && A.world(sym);
+    if (w && w.decimals != null) return w.decimals;
+    return A ? A.decimalsFor(price) : 2;
+  }
+
+  // Phí, ký quỹ, lô cho VST.backtest.run (VST.assetQuant.costs). o: { fee (tỷ lệ mỗi chiều), leverage, price, capital }.
+  function costs(def, sym, o) {
+    return VST.assetQuant.costs(kindOf(def, sym), o || {});
+  }
+
+  // Phí mặc định mỗi chiều (%) theo loại tài sản.
+  function defaultFeePct(def, sym) {
+    const k = VST.assetQuant && VST.assetQuant.KINDS[kindOf(def, sym)];
+    return k ? +(k.fee * 100).toFixed(4) : 0.1;
+  }
+
+  function universe(def, id) {
+    const u = def.universes.filter(function (x) { return x.id === id; })[0] || def.universes[0];
+    return { id: u.id, label: u.label, symbols: u.symbols() };
+  }
+
+  // Mọi mã gợi ý cho ô nhập (datalist).
+  function suggestions(def) {
+    if (def.id === 'cr') return coins(44);
+    return fxAll();
+  }
+
+  function fmtMoney(v) {
+    if (v == null || !isFinite(v)) return '–';
+    const a = Math.abs(v);
+    const s = a >= 1e9 ? (v / 1e9).toFixed(2) + ' tỷ' : a >= 1e6 ? (v / 1e6).toFixed(2) + ' tr' : null;
+    if (s) return s.replace('.', ',') + ' USD';
+    return v.toLocaleString('vi-VN', { maximumFractionDigits: 2 }) + ' USD';
+  }
+
+  // Số lượng (có thể rất lẻ với coin giá cao).
+  function fmtQty(q) {
+    if (q == null || !isFinite(q)) return '–';
+    return q.toLocaleString('vi-VN', { maximumFractionDigits: 8 });
+  }
+
+  // Trang tương ứng của thị trường: page('backtest') → 'fx-backtest'.
+  function page(def, base) { return def.id + '-' + base; }
+
+  // Biểu tượng nút mở Đồ thị kỹ thuật (bảng tỷ giá Forex, bảng coin, Lọc coin).
+  VST.CHART_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 19h16M6 15l4-5 3 3 5-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+  VST.markets = {
+    DEFS: DEFS, FX_MAJORS: FX_MAJORS, get: get, current: current, has: has, normSymbol: normSymbol, hasVolume: hasVolume,
+    label: label, kindOf: kindOf, decimals: decimals, costs: costs, defaultFeePct: defaultFeePct, universe: universe,
+    suggestions: suggestions, fmtMoney: fmtMoney, fmtQty: fmtQty, page: page, coins: coins,
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

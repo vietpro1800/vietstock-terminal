@@ -11,7 +11,7 @@
   const state = { me: null, rows: [], filter: null, search: '', defaults: null, saving: {} };
   const COLS = 'id, email, role, status, created_at, pages';
   // Các mục cấp được (trừ trang Quản trị, chỉ admin).
-  const PERM_PAGES = auth.PAGES.filter((p) => !p.admin);
+  const PERM_PAGES = auth.PAGES.filter((p) => !p.admin && !p.perm);
   const DEFAULT_KEY = '__default';
 
   auth.guard({ admin: true }).then(function (ctx) {

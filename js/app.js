@@ -163,6 +163,12 @@ VST.auth.guard().then(function (ctx) {
       if (SYMBOL_RE.test(s) && s !== cur().symbol) selectSymbol(s);
       else savePrefs();
     },
+    symbol: function () { return cur().symbol; },
+    // Thị trường của mã ô đang chọn (khung chọn mã mặc định khi vào Đồ thị kỹ thuật từ Forex & Vàng / Coin).
+    marketOf: function () {
+      const a = assetOf(cur().symbol);
+      return !a ? 'vn' : a.type === 'crypto' ? 'cr' : 'fx';
+    },
   };
   bindWatch();
   watchBoardRealtime();

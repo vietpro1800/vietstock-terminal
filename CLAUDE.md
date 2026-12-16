@@ -50,7 +50,13 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   `#status-dot`/`#status-text` của trang). Thêm trang mới: thêm vào `PAGES` trong `js/auth.js`. Chuyển trang trong code
   dùng `VST.nav.open('dashboard.html?symbol=HPG')` (link `<a href>` nội bộ được chặn và đi qua khung tự động; link `blob:`/`data:` để tải file thì không).
   Thanh tab `#shell-nav` (trong vỏ `#shell-navwrap`, nền khi rê chuột chỉ áp với `@media (hover: hover)` để màn cảm ứng không giữ tab vừa chạm trông như đang mở) cuộn ngang: mép mờ khi còn tab khuất (`.can-l`/`.can-r`), con lăn chuột dọc cuộn ngang; từ 900px khi tab tràn (`.over`) có nút `<` `>` (`#shell-nav-prev`/`#shell-nav-next`, mờ khi hết chỗ cuộn); 900–1599px nút Đăng xuất chỉ còn biểu tượng.
-  **Điện thoại (< 768px)**: thanh điều hướng dưới `#shell-dock` (lớp `body.has-dock`, ẩn hàng tab trên `#shell-navwrap`): 4 trang chính Tổng quan / Bảng giá / Đồ thị / Đọc báo (`DOCK_MAIN` trong `shell.js`, trang đang mở ngoài 4 trang này thay ô cuối) + nút "Tất cả" mở bảng `#shell-more` mọi trang được cấp (có nút mở ô tìm nhanh).
+  **Ba thị trường**: thanh trên cùng có 3 nút `#shell-mkt` (lớp CSS `shell-mkt-`) Chứng khoán VN | Forex & Vàng | Coin (`VST.auth.MARKETS`: `home` trang mở lần đầu, `dock` 4 ô thanh dưới điện thoại, `chart` mã mở ở Đồ thị kỹ thuật khi mã đang xem thuộc thị trường khác);
+  hàng tab `#shell-nav` chỉ hiện các trang của thị trường đang chọn (`PAGES[].markets`, mặc định `['vn']`, hàm `VST.auth.marketsOf`; nhãn ngắn trên tab = `PAGES[].tab`). Bấm một thị trường → mở lại trang đã xem gần nhất của thị trường đó
+  (lưu `localStorage` `vst.shell.market.v1` = `{ market, last }`); tài khoản chỉ được mở trang của 1 thị trường thì ẩn hàng nút. Đồ thị kỹ thuật, Đọc báo dùng chung mọi thị trường (`VST.dashboard.marketOf()` cho biết mã đang xem thuộc thị trường nào).
+  Trang của Forex & Vàng / Coin có `PAGES[].perm` = `forex` / `crypto`: dùng chung quyền của trang tổng quan thị trường đó (`canOpen` kiểm `perm || id`; trang Quản trị không hiện cột riêng cho các trang này), không cần đổi Supabase.
+  Forex & Vàng: Tổng quan (`forex`), Lọc cặp (`fx-scan`), Backtest (`fx-backtest`), Quant (`fx-quant`), Cảnh báo (`fx-signals`), Đồ thị kỹ thuật, Vĩ mô, Đọc báo.
+  Coin: Tổng quan (`crypto`), Lọc coin (`cr-scan`), Backtest (`cr-backtest`), Quant (`cr-quant`), Cảnh báo (`cr-signals`), Đồ thị kỹ thuật, Đọc báo.
+  **Điện thoại (< 768px)**: thanh điều hướng dưới `#shell-dock` (lớp `body.has-dock`, ẩn hàng tab trên `#shell-navwrap`): 4 trang chính của thị trường đang chọn (`MARKETS[].dock`; Chứng khoán: Tổng quan / Bảng giá / Đồ thị / Đọc báo; trang đang mở ngoài 4 trang này thay ô cuối) + nút "Tất cả" mở bảng `#shell-more` mọi trang được cấp, nhóm theo thị trường (có nút mở ô tìm nhanh).
   Trang trong khung đang tải (iframe mới / đổi địa chỉ, `frames[id].loading`) → vạch tiến trình mảnh `#shell-progress` trên cùng vùng trang (tự tắt sau 20 giây nếu trang không báo nạp xong).
   **Bảng phím tắt**: phím "?" (ngoài ô nhập, cả trong trang con — `auth.js` `isHelpKey` gọi `VST.shell.help`) → hộp `#shell-help` (tạo bằng JS, danh sách `HELP` trong `shell.js`; thêm phím tắt mới thì ghi vào đây).
   Trang mặc định của khung = `overview` (Tổng quan); `index.html?symbol=` (link cũ) mở `dashboard`.
@@ -248,7 +254,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     **Hiệu ứng bàn tay vẽ** (`_animateAuto`): chỉ khi bấm trong hộp (mục vừa bật, Chọn tất cả, AI vẽ lại), canvas `.ca-draw` + bàn tay `.ca-hand` (✍️) phủ khung giá,
     vẽ từng nét theo `AUTO_STROKE` rồi hiện hình thật, tổng 2–4 giây; hình ngoài khung nhìn / khung chỉ báo dưới hiện ngay; dữ liệu làm mới trong lúc vẽ chờ vẽ xong;
     bỏ qua khi `prefers-reduced-motion`. Kiểm thử: `node tests/chart-auto.test.js`.
-    `js/backtest-chart.js` — biểu đồ trang backtest (Lightweight Charts), nạp sau `chart.js`.
+    `js/backtest-chart.js` — biểu đồ trang backtest (Lightweight Charts), nạp sau `chart.js`; `opts.decimals` = số chữ số lẻ của giá (cặp tiền, coin), mặc định 2.
   - `js/board.js` — danh mục theo dõi ở cột phải dashboard (Mã, Giá, +/-, %), sửa được như TradingView: ô `#wl-form` thêm mã lên đầu (chỉ mã có trong `VST.universe`,
     tài sản thế giới, phái sinh, chỉ số), nút × từng dòng bỏ mã; lưu `localStorage` `vst.board.v1` (chưa lưu = `VST.config.boardSymbols`, tối đa 50; hàm thuần `VST.watchlist`); chạm tiêu đề cột Mã / Giá / +/- / % (`#board-head`) để sắp xếp như TradingView: giảm dần → tăng dần → thứ tự danh mục (Mã: tăng → giảm → bỏ), hàm thuần `watchlist.nextSort` / `sortRows`, lưu `vst.board.sort.v1`, giá realtime xếp lại tối đa 1 lần / 2 giây; danh mục đổi ở trang khác (vd. Lọc mã thêm mã) thì vẽ lại qua sự kiện `storage`;
     giá cổ phiếu cập nhật realtime qua `VST.SsiBoardFeed` (`PriceBoard.pushQuote`; ô giá nháy xanh / đỏ khi giá đổi bằng lớp chung `.px-flash-up` / `.px-flash-down`, sổ lệnh `.ob-last` cũng vậy). Kiểm thử: `node tests/board.test.js`.
@@ -346,25 +352,32 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     `stateOf` (tín hiệu phiên tới: Mua phiên tới / Bán phiên tới / Đảo sang … / Đang nắm mua / Đang bán khống / Đứng ngoài), `rankAll` (mọi chiến lược trên 1 tài sản), `sortRows`, `summary`,
     `normalize`/`toRunOpts` (cấu hình lưu). `js/backtest.js`: `leveraged(costs)` = ký quỹ < 1 **hoặc** `shortable` (để lãi lỗ bán khống không đòn bẩy đúng), `metrics(..., { periodsPerYear })`
     cho Sharpe (mặc định 252). Kiểm thử: `node tests/asset-quant.test.js`.
-    `js/asset-quant-view.js` — khối Quant dùng chung (`VST.AssetQuantView(root, { kind, storeKey, hasVolume, max, groups(), defaults, labelOf, load(mã, ngày), kindOf, openChart, note })`,
-    lớp CSS tiền tố `aqv-`): chọn chiến lược + tham số, hướng (chỉ mua / chỉ bán / hai chiều), khoảng, phí, đòn bẩy, cắt lỗ / chốt lời; chip chọn tối đa `max` tài sản theo nhóm;
-    nút "Chạy kiểm định" → bảng Tín hiệu / Lợi nhuận / So với mua và giữ / Sụt giảm / Sharpe / Tỷ lệ thắng / Số lệnh (bấm tiêu đề sắp xếp), bấm dòng → 8 giao dịch gần nhất +
-    "Xếp hạng cả N chiến lược" (nút "Dùng" áp chiến lược và chạy lại); `setSymbols`, `refreshGroups`, `run`; nến giữ 30 phút. Xuất `VST.CHART_ICON` (biểu tượng nút Đồ thị).
-    **Nút Đồ thị** (`button.go-chart` trong cột `.go-chart-col` / `.aqv-go-col`): mỗi dòng bảng tỷ giá Forex, bảng top 100 / Lọc coin / bảng Quant → `VST.nav.open('dashboard.html?symbol=…')`
-    (dùng chung Đồ thị kỹ thuật). Forex & Vàng: khối **Quant Forex & Vàng** (`#fxp-quant`, `buildQuant` trong `forex-page.js`, nhóm ★ Theo dõi / Chính / Vàng / Chéo…, lưu `vst.forex.quant.v1`,
-    nến `WorldSource`: EUR/USD, vàng PAXG Binance; cặp khác ECB chỉ giá đóng cửa → ẩn chiến lược cần khối lượng; chưa tính swap, cháy tài khoản).
+    **Nút Đồ thị** (`button.go-chart` trong cột `.go-chart-col`, biểu tượng `VST.CHART_ICON` ở `js/markets.js`): mỗi dòng bảng tỷ giá Forex, bảng top 100 coin → `VST.nav.open('dashboard.html?symbol=…')`
+    (dùng chung Đồ thị kỹ thuật). Khối Quant / Lọc nhỏ cũ trong trang Forex & Vàng, Coin (`asset-quant-view.js`, lớp `aqv-`) đã bỏ: thay bằng các trang riêng ở mục `js/markets.js`.
     `js/crypto-scan.js` — **Lọc coin** thuần (`VST.cryptoScan`): `metrics(bars)` (RSI 14, MA20/50/200 và % cách, % 30/90 ngày, biến động 30 ngày năm hóa √365, KL phiên trước / TB 20,
     vượt đỉnh 20 phiên, % cách đỉnh 1 năm), `CRITERIA` (vốn hóa, KL 24 giờ, % 24 giờ / 7 ngày / 30 ngày, RSI, trên / dưới MA, trên MA200, vượt đỉnh, KL đột biến, gần đỉnh 1 năm,
     biến động, funding), `PRESETS` (Xu hướng tăng, Quá bán, Bứt phá, Gần đỉnh 1 năm, Biến động thấp, Funding âm…), `clean`, `run`, `match`, `needs` (cần nến / funding), `sortRows`, `describe`.
-    Trang Coin: khối **Lọc coin** (`.cr-scan`, lớp CSS `crs-`; top 100 trừ stablecoin / token gói, nến ngày 420 phiên tải 6 song song chỉ khi khối hiện trên màn hình, funding toàn bộ
-    `CryptoSource.funding(null)`, lưu `vst.crypto.scan.v1`, tối đa 50 dòng) + khối **Quant coin** (`#cr-quant`, nhóm Top 20 / ★ Theo dõi / Kết quả lọc, nút "Chạy Quant với kết quả" đưa
-    kết quả lọc sang, lưu `vst.crypto.quant.v1`, chưa tính funding / cháy tài khoản).
+    Trang **Lọc coin** riêng `cr-scan.html` (`data-page="cr-scan"`, `js/crypto-scan-page.js`, lớp CSS `crs-`; top 100 trừ stablecoin / token gói, nến ngày 420 phiên `WorldSource` tải 6 song song, funding toàn bộ
+    `CryptoSource.funding(null)`, lưu `vst.crypto.scan.v1`, tối đa 100 dòng, nút "Tải lại dữ liệu", bấm dòng → Đồ thị kỹ thuật).
+  - `js/markets.js` — thị trường Forex & Vàng / Coin thuần (`VST.markets`, nạp sau `assets.js`, `asset-quant.js`): trang đặt `<html data-market="fx|cr">`, `current()` đọc thuộc tính này;
+    `DEFS` (nhóm mã `universes`: fx = 7 cặp chính + vàng / cặp chéo / mọi cặp + vàng; cr = top 10 / 20 / 40 coin theo `TOP_COINS`, bỏ PAXG), tiền USD, vốn mặc định 10.000, `ppy` (260 / 365), mốc so sánh (Coin = Bitcoin, Forex không có),
+    `normSymbol` (chữ người dùng gõ → mã, mã thị trường khác → null), `hasVolume` (Binance có, ECB không), `label`, `kindOf` (forex / gold / coin), `decimals`, `costs` / `defaultFeePct` (qua `VST.assetQuant`: T+0, bán khống, không thuế, lô lẻ),
+    `universe`, `suggestions`, `fmtMoney`, `page`; xuất `VST.CHART_ICON`. Kiểm thử: `node tests/markets.test.js`.
+    **Trang riêng của hai thị trường dùng chung file JS của trang chứng khoán** (đọc `VST.markets.current()`, đổi nguồn sang `VST.WorldSource`, khóa `localStorage` riêng theo thị trường):
+    `fx-backtest.html` / `cr-backtest.html` (`js/backtest-page.js`: chiến lược `assetQuant.strategies(hasVolume)`, phí theo loại, đòn bẩy, bán khống, mốc so sánh Bitcoin cho Coin),
+    `fx-quant.html` / `cr-quant.html` (`js/quant-page.js`: backtest cả rổ có đồ thị hiệu suất, kiểm chứng walk-forward, xoay vòng nhân tố chỉ với nhân tố có lịch sử giá (động lượng, xu hướng, biến động thấp, thanh khoản khi có khối lượng),
+    chiến lược nổi tiếng trừ loại cần số liệu cơ bản (Greenblatt, Dogs khóa); chỉ mua; chiến lược đã lưu ở `localStorage`, không đẩy sang Danh mục giả lập),
+    `fx-scan.html` (`js/scan-page.js`: bỏ tiêu chí Vùng giá, thanh khoản, KL đột biến vì ECB không có khối lượng; cột Tên), `cr-scan.html` (xem trên),
+    `fx-signals.html` / `cr-signals.html` (`js/signals-page.js`: chiến lược theo khối lượng chỉ quét mã có khối lượng, phạm vi = nhóm mã + ★ Theo dõi của trang Forex & Vàng (`vst.forex.v1`) / Coin (`vst.crypto.v1`, id CoinGecko đổi ra mã qua `CryptoSource.markets`),
+    giá hiện tại = giá đóng cửa nến ngày mới nhất, quét lại 5 phút/lần (Forex thứ Hai–thứ Sáu, Coin cả tuần); Cảnh báo giá dùng chung danh sách `vst.forex.alerts.v1` / `vst.crypto.alerts.v1` với trang tổng quan, kiểm 1 phút/lần theo nến ngày, % so với nến ngày trước).
+    Chưa tính swap qua đêm, funding, cháy tài khoản; Coin dùng danh sách top hiện tại (thiên lệch sống sót).
   - `js/assets.js` — danh mục tài sản ngoài cổ phiếu VN thuần (`VST.assets`): `TYPES` (Tất cả / Cổ phiếu / Chỉ số / Phái sinh / Forex / Hàng hóa / Coin), `INDICES`, `FX_PAIRS` (39 cặp, tên tiếng Việt `CCY`),
     `COMMODITIES` (XAUUSD = Binance PAXGUSDT; USOIL / UKOIL / NATGAS = FRED DCOILWTICO / DCOILBRENTEU / DHHNGSP, chỉ nến ngày), `TOP_COINS`; `world(mã)` → `{ symbol, name, type, src: binance|ecb|fred, pair, news }`
     (gộp nhãn / từ khóa tin của `VST.config.globalAssets`; null = cổ phiếu / chỉ số / phái sinh VN), `canonical(nhập, isVnSymbol)` (bỏ tiền tố `BINANCE:`, dấu `/`; BTCUSDT → BTCUSD, coin khác → `<coin>USDT`,
     "vàng"/"gold" → XAUUSD, "dầu" → USOIL; mã VN giữ nguyên), `catalog({ universe, derivatives })`, `setCryptoList(cặp Binance)`, `search(q, list, { type, max, popular })` (không dấu, đúng mã → đầu mã → tên),
     `decimalsFor`, `closesToBars`, `ecbSeries`. Cặp ECB (trừ EURUSD = Binance EURUSDT có nến phút) và dầu khí chỉ có khung ngày / tuần / tháng. Kiểm thử: `node tests/assets.test.js`.
-    Dữ liệu: `VST.WorldSource` (`data.js`, thay vị trí `BinanceSource` trong `MarketRouter` của `app.js`): Binance klines / Frankfurter `api.frankfurter.dev` / `MacroSource.fred`; `cryptoList()` = mọi cặp …USDT của Binance (lưu `vst.assets.crypto.v1` 1 ngày).
+    Dữ liệu: `VST.WorldSource` (`data.js`, thay vị trí `BinanceSource` trong `MarketRouter` của `app.js`): Binance klines / Frankfurter `api.frankfurter.dev` / `MacroSource.fred`; `cryptoList()` = mọi cặp …USDT của Binance (lưu `vst.assets.crypto.v1` 1 ngày);
+    `getHistoryRange(mã, from, to)` và `getHistoryBatch(mã[], tf, onProgress, batchSize)` cho các trang Backtest / Quant / Lọc / Cảnh báo của Forex & Vàng, Coin.
   - `js/symbol-search.js` — ô tìm mã kiểu TradingView của Đồ thị kỹ thuật (`VST.SymbolSearch.attach(#symbol-input, { catalog, popular, onPick, loadCrypto })`): danh sách thả xuống `#ss-pop` gắn vào body
     (lớp CSS tiền tố `ss-`, màu `--fa-*`), hàng nút nhóm, dòng mã / tên / nhóm / sàn, ↑ ↓ Enter Esc, Tab đổi nhóm; mở ô lần đầu thì nạp danh sách coin Binance. Hộp So sánh vẫn dùng `datalist#symbol-list`. Dashboard nạp `js/macro.js` để đọc CSV FRED (dầu, khí).
   - `js/macro-vn.js` — số liệu tháng Việt Nam thuần (`VST.macroVn`): kho `toStore` từ bảng `vn_macro` (chuỗi `<chỉ tiêu>.<m|ytd|yoy|ytd_yoy|mom|avg|ytd_plan>`,
@@ -521,7 +534,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
 ## Đăng nhập & phân quyền (Supabase Auth)
 
 - Mọi trang dashboard (hiện là `index.html` (khung), `overview.html`, `dashboard.html`, `priceboard.html`, `heatmap.html`, `scan.html`, `powerrank.html`, `rrg.html`,
-  `backtest.html`, `signals.html`, `paper.html`, `reader.html`, `macro.html`, `forex.html`, `crypto.html`, `temple.html`, `admin.html`) phải: đặt `class="auth-checking"` trên `<html>`,
+  `backtest.html`, `signals.html`, `paper.html`, `reader.html`, `macro.html`, `forex.html`, `crypto.html`, `temple.html`, `admin.html`, `fx-*.html`, `cr-*.html`) phải: đặt `class="auth-checking"` trên `<html>`,
   nạp supabase-js + `config.js` + `auth.js`, và chỉ chạy code trang bên trong `VST.auth.guard().then(...)`
   (`guard({ admin: true })` cho trang quản trị). Chưa đăng nhập / chưa `active` → tự chuyển về `login.html`.
 - Bảng `profiles`: `role` ∈ admin/user, `status` ∈ pending/active/locked. Người mới luôn là `pending`.
