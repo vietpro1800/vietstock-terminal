@@ -55,8 +55,9 @@
     };
   }
 
-  // Ký quỹ trả đủ (cổ phiếu) hay một phần (phái sinh).
-  function leveraged(costs) { return costs.margin < 1; }
+  // Ký quỹ trả đủ (cổ phiếu) hay một phần (phái sinh). Tài sản bán khống được (phái sinh, forex, coin) luôn tính
+  // lãi/lỗ theo chênh lệch giá trên tiền ký quỹ, kể cả khi không dùng đòn bẩy (margin = 1), để vị thế short đúng chiều.
+  function leveraged(costs) { return costs.margin < 1 || !!costs.shortable; }
 
   // Tiền phải trả khi mua `shares` cổ phiếu/hợp đồng ở giá `price`.
   // value: giá trị theo giá; deposit: tiền bỏ ra (bằng value nếu trả đủ, ký quỹ nếu phái sinh).
@@ -1434,7 +1435,7 @@
           }
         }
         const res = run(b, Object.assign({}, opts, o));
-        row.metrics = metrics(res.equity, res.trades);
+        row.metrics = metrics(res.equity, res.trades, opts);
         row.closed = row.metrics.trades;
         row.open = res.trades.some(function (t) { return t.open; });
       } catch (e) {
@@ -1518,7 +1519,7 @@
       if (bad) { row.error = bad; return row; }
       try {
         const res = run(bars, Object.assign({}, opts, { params: params, signals: null }));
-        row.metrics = metrics(res.equity, res.trades);
+        row.metrics = metrics(res.equity, res.trades, opts);
         row.closed = row.metrics.trades;
         row.open = res.trades.some(function (t) { return t.open; });
       } catch (e) {
@@ -1574,7 +1575,8 @@
   }
 
   // equity: [{time, value}]; trades: chỉ tính các giao dịch đã đóng.
-  function metrics(equity, trades) {
+  // opts.periodsPerYear: số phiên mỗi năm để năm hóa Sharpe (mặc định 252; coin giao dịch cả tuần = 365).
+  function metrics(equity, trades, opts) {
     const out = { totalReturn: null, cagr: null, maxDrawdown: null, sharpe: null,
       winRate: null, profitFactor: null, trades: 0, finalValue: null };
     if (!equity || equity.length < 2) return out;
@@ -1601,7 +1603,7 @@
     if (rets.length > 1) {
       const mean = rets.reduce(function (a, b) { return a + b; }, 0) / rets.length;
       const sd = Math.sqrt(rets.reduce(function (a, r) { return a + (r - mean) * (r - mean); }, 0) / (rets.length - 1));
-      if (sd > 0) out.sharpe = (mean / sd) * Math.sqrt(252);
+      if (sd > 0) out.sharpe = (mean / sd) * Math.sqrt((opts && opts.periodsPerYear) || 252);
     }
 
     if (trades) {

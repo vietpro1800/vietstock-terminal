@@ -332,6 +332,26 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     **cảnh báo giá coin** dùng hàm thuần `VST.priceAlerts` (crypto.html nạp `price-alerts.js`) nhưng lưu riêng `localStorage` `vst.crypto.alerts.v1`, kiểm theo giá realtime Binance khi trang Coin mở (% so với giá 24 giờ trước), báo bằng thanh `#notice` + thông báo trình duyệt; ô giá điền sẵn dấu phẩy thập phân (`parseNum` hiểu "1.234" là 1234).
     Dữ liệu: `VST.CryptoSource` (`data.js`): CoinGecko (gói miễn phí, giữ 2 phút; 429 → nghỉ 1 phút dùng bản cũ), alternative.me, Binance spot `data-api.binance.vision` + WebSocket `!miniTicker@arr` (`stream`, tự nối lại, ngắt khi tab ẩn), Binance Futures `fapi.binance.com` (bị chặn thì thử qua proxy `VST.config.reader.proxies` — `_viaProxy`; vẫn lỗi thì khối phái sinh báo lỗi, trang vẫn chạy);
     bộ nhớ đệm chung khung `sharedMap('__vstCryptoCache')` + `localStorage` `vst.crypto.cache.v1` (lỗi mà còn bản cũ thì trả bản cũ). `crypto.html` nạp thêm `news.js`, `macro.js` (đọc XML Vietcombank), `heatmap.js`.
+  - `js/asset-quant.js` — Quant cho Forex & Vàng / Coin thuần (`VST.assetQuant`): chạy `VST.backtest.run` trên nến ngày với phí riêng từng loại `KINDS`
+    (forex 0,01% / gold 0,02% mỗi chiều, 260 phiên/năm; coin 0,1%, 365 phiên/năm), `costs(kind, { fee, leverage, price, capital })` = T+0, bán khống được, không thuế bán,
+    lô lẻ `lotFor` (vốn giả định 10.000 USD), ký quỹ = 1 / đòn bẩy `LEVERAGES` — **không áp T+2, lô 100, biên độ của chứng khoán VN**; `strategies(hasVolume)` = các chiến lược của
+    `VST.backtest.STRATEGIES` trừ phái sinh / trong ngày / cần VN-Index, VN30 (không có khối lượng thì bỏ cả nhóm D và Minervini); `PERIODS` 1/2/3/5 năm, `runOne`, `runMany` (lỗi ghi ở dòng),
+    `stateOf` (tín hiệu phiên tới: Mua phiên tới / Bán phiên tới / Đảo sang … / Đang nắm mua / Đang bán khống / Đứng ngoài), `rankAll` (mọi chiến lược trên 1 tài sản), `sortRows`, `summary`,
+    `normalize`/`toRunOpts` (cấu hình lưu). `js/backtest.js`: `leveraged(costs)` = ký quỹ < 1 **hoặc** `shortable` (để lãi lỗ bán khống không đòn bẩy đúng), `metrics(..., { periodsPerYear })`
+    cho Sharpe (mặc định 252). Kiểm thử: `node tests/asset-quant.test.js`.
+    `js/asset-quant-view.js` — khối Quant dùng chung (`VST.AssetQuantView(root, { kind, storeKey, hasVolume, max, groups(), defaults, labelOf, load(mã, ngày), kindOf, openChart, note })`,
+    lớp CSS tiền tố `aqv-`): chọn chiến lược + tham số, hướng (chỉ mua / chỉ bán / hai chiều), khoảng, phí, đòn bẩy, cắt lỗ / chốt lời; chip chọn tối đa `max` tài sản theo nhóm;
+    nút "Chạy kiểm định" → bảng Tín hiệu / Lợi nhuận / So với mua và giữ / Sụt giảm / Sharpe / Tỷ lệ thắng / Số lệnh (bấm tiêu đề sắp xếp), bấm dòng → 8 giao dịch gần nhất +
+    "Xếp hạng cả N chiến lược" (nút "Dùng" áp chiến lược và chạy lại); `setSymbols`, `refreshGroups`, `run`; nến giữ 30 phút. Xuất `VST.CHART_ICON` (biểu tượng nút Đồ thị).
+    **Nút Đồ thị** (`button.go-chart` trong cột `.go-chart-col` / `.aqv-go-col`): mỗi dòng bảng tỷ giá Forex, bảng top 100 / Lọc coin / bảng Quant → `VST.nav.open('dashboard.html?symbol=…')`
+    (dùng chung Đồ thị kỹ thuật). Forex & Vàng: khối **Quant Forex & Vàng** (`#fxp-quant`, `buildQuant` trong `forex-page.js`, nhóm ★ Theo dõi / Chính / Vàng / Chéo…, lưu `vst.forex.quant.v1`,
+    nến `WorldSource`: EUR/USD, vàng PAXG Binance; cặp khác ECB chỉ giá đóng cửa → ẩn chiến lược cần khối lượng; chưa tính swap, cháy tài khoản).
+    `js/crypto-scan.js` — **Lọc coin** thuần (`VST.cryptoScan`): `metrics(bars)` (RSI 14, MA20/50/200 và % cách, % 30/90 ngày, biến động 30 ngày năm hóa √365, KL phiên trước / TB 20,
+    vượt đỉnh 20 phiên, % cách đỉnh 1 năm), `CRITERIA` (vốn hóa, KL 24 giờ, % 24 giờ / 7 ngày / 30 ngày, RSI, trên / dưới MA, trên MA200, vượt đỉnh, KL đột biến, gần đỉnh 1 năm,
+    biến động, funding), `PRESETS` (Xu hướng tăng, Quá bán, Bứt phá, Gần đỉnh 1 năm, Biến động thấp, Funding âm…), `clean`, `run`, `match`, `needs` (cần nến / funding), `sortRows`, `describe`.
+    Trang Coin: khối **Lọc coin** (`.cr-scan`, lớp CSS `crs-`; top 100 trừ stablecoin / token gói, nến ngày 420 phiên tải 6 song song chỉ khi khối hiện trên màn hình, funding toàn bộ
+    `CryptoSource.funding(null)`, lưu `vst.crypto.scan.v1`, tối đa 50 dòng) + khối **Quant coin** (`#cr-quant`, nhóm Top 20 / ★ Theo dõi / Kết quả lọc, nút "Chạy Quant với kết quả" đưa
+    kết quả lọc sang, lưu `vst.crypto.quant.v1`, chưa tính funding / cháy tài khoản).
   - `js/assets.js` — danh mục tài sản ngoài cổ phiếu VN thuần (`VST.assets`): `TYPES` (Tất cả / Cổ phiếu / Chỉ số / Phái sinh / Forex / Hàng hóa / Coin), `INDICES`, `FX_PAIRS` (39 cặp, tên tiếng Việt `CCY`),
     `COMMODITIES` (XAUUSD = Binance PAXGUSDT; USOIL / UKOIL / NATGAS = FRED DCOILWTICO / DCOILBRENTEU / DHHNGSP, chỉ nến ngày), `TOP_COINS`; `world(mã)` → `{ symbol, name, type, src: binance|ecb|fred, pair, news }`
     (gộp nhãn / từ khóa tin của `VST.config.globalAssets`; null = cổ phiếu / chỉ số / phái sinh VN), `canonical(nhập, isVnSymbol)` (bỏ tiền tố `BINANCE:`, dấu `/`; BTCUSDT → BTCUSD, coin khác → `<coin>USDT`,
