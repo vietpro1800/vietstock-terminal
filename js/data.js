@@ -185,6 +185,8 @@ window.VST = window.VST || {};
   }
 
   function fetchJson(url) { return fetchBody(url, 'json'); }
+  // Dùng chung (và cho kiểm thử): inApp() = đang chạy trong app Android có HTTP gốc.
+  VST.http = { fetchJson: fetchJson, fetchText: function (url) { return fetchBody(url, 'text'); }, inApp: function () { return !!nativeHttp(); } };
   function fetchText(url) { return fetchBody(url, 'text'); }
 
   // Gộp request trùng: cùng một địa chỉ GET (không header riêng) đang chờ thì dùng chung một lượt tải
@@ -209,6 +211,49 @@ window.VST = window.VST || {};
     return q;
   }
 
+  // App Android (vỏ Capacitor trong android-app/, mở web GitHub Pages): plugin HTTP gốc CapacitorHttp gọi được các nguồn
+  // mà trình duyệt chặn vì CORS. Trang con trong khung dùng Capacitor của trang trên cùng (cùng nguồn).
+  // Ngoài app trả null → web giữ nguyên hành vi.
+  function nativeHttp() {
+    if (typeof window === 'undefined') return null;
+    let C = null;
+    try { C = (window.top && window.top.Capacitor) || window.Capacitor; } catch (e) { C = window.Capacitor; }
+    if (!C || typeof C.isNativePlatform !== 'function' || !C.isNativePlatform()) return null;
+    return (C.Plugins && C.Plugins.CapacitorHttp && typeof C.Plugins.CapacitorHttp.request === 'function') ? C.Plugins.CapacitorHttp : null;
+  }
+
+  // GET qua HTTP gốc của app; lỗi đổi về dạng { kind, status, retryable } như fetchOnce.
+  async function fetchNative(http, url, as, headers) {
+    let res;
+    try {
+      res = await http.request({
+        url: url, method: 'GET', headers: headers || {}, responseType: as === 'text' ? 'text' : 'json',
+        connectTimeout: TIMEOUT_MS, readTimeout: TIMEOUT_MS,
+      });
+    } catch (e) {
+      const err = new Error('network');
+      err.kind = 'network';
+      err.retryable = true;
+      throw err;
+    }
+    const status = Number(res && res.status) || 0;
+    if (status < 200 || status >= 300) {
+      const err = new Error('http');
+      err.kind = 'http';
+      err.status = status;
+      err.retryable = status >= 500 || status === 429;
+      throw err;
+    }
+    const d = res.data;
+    if (as === 'text') return typeof d === 'string' ? d : JSON.stringify(d);
+    if (typeof d !== 'string') return d;
+    try { return JSON.parse(d); } catch (e) {
+      const err = new Error('parse');
+      err.kind = 'parse';
+      throw err;
+    }
+  }
+
   async function fetchOnce(url, as, headers) {
     const ctrl = new AbortController();
     const timer = setTimeout(function () { ctrl.abort(); }, TIMEOUT_MS);
@@ -216,6 +261,9 @@ window.VST = window.VST || {};
     try {
       res = await fetch(url, headers ? { signal: ctrl.signal, cache: 'no-store', headers: headers } : { signal: ctrl.signal, cache: 'no-store' });
     } catch (e) {
+      // Trong app: trình duyệt chặn (thường do CORS) → gọi lại bằng HTTP gốc của app.
+      const http = e.name !== 'AbortError' && /^https?:/i.test(url) ? nativeHttp() : null;
+      if (http) { clearTimeout(timer); return fetchNative(http, url, as, headers); }
       const err = new Error(e.name === 'AbortError' ? 'timeout' : 'network');
       err.kind = err.message;
       err.retryable = true;
@@ -548,6 +596,14 @@ window.VST = window.VST || {};
     async _load(url) {
       const n = this.proxies.length;
       let firstErr = null;
+      // Trong app Android: đọc thẳng feed bằng HTTP gốc trước, không cần proxy công khai.
+      if (nativeHttp()) {
+        try {
+          const text = await fetchText(url);
+          const items = /<(rss|feed|rdf:RDF)[\s>]/i.test(text) ? VST.reader.parseFeed(text) : null;
+          if (items) return items;
+        } catch (e) { firstErr = e; }
+      }
       for (let k = 0; k < n; k++) {
         const i = (this.best + k) % n;
         const px = this.proxies[i];
@@ -1924,7 +1980,7 @@ window.VST = window.VST || {};
         }
       }
       const d = MacroSource.direct(src, p);
-      if (d && d.cors) {
+      if (d && (d.cors || nativeHttp())) { // trong app gọi thẳng được cả nguồn không bật CORS
         try { return await fetchText(d.url); } catch (e) { errs.push(e); }
       }
       if (d) {

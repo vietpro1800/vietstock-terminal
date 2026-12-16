@@ -111,6 +111,13 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   **Cài lên điện thoại (PWA)**: `manifest.webmanifest` (tên, màu nền đen, biểu tượng `img/icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png` vẽ lại từ favicon, lối tắt Bảng giá / Đồ thị / Tổng quan) + `sw.js` ở gốc,
   đăng ký bằng `js/pwa.js` (chỉ `index.html`, `login.html`, trang trên cùng, https/localhost). Service worker chỉ chạm tệp tĩnh cùng nguồn: CSS/JS/ảnh có `?v=` lấy bộ nhớ trước (mỗi tệp giữ bản mới nhất), HTML và tệp không `?v=` lấy mạng trước, mất mạng dùng bản đã lưu;
   **không bao giờ** lưu dữ liệu giá / Supabase / yêu cầu khác nguồn, bỏ qua `_check`/`_clock`, video, JSON. Đổi cách lưu thì tăng `CACHE` trong `sw.js`. Kiểm thử: `node tests/pwa.test.js`.
+  **App Android (APK cài ngoài)**: thư mục `android-app/` = vỏ Capacitor (ghim `@capacitor/*@9.2.0`, cần Node 24; **chỉ dùng để build APK, web vẫn không npm**): `capacitor.config.json` mở thẳng
+  `server.url` = trang GitHub Pages (sửa web là app có ngay), user agent thêm `ThaoChiApp` (`pwa.js` không đăng ký service worker trong app để HTML luôn đi qua cầu nối app), `www/offline.html` = trang báo mất mạng;
+  `android/` là dự án Android đã sinh (chỉ quyền INTERNET, `allowBackup=false`, biểu tượng vẽ từ `img/icon-maskable-512.png`); tệp sinh lại bởi `npx cap sync android` nằm trong `.gitignore`.
+  Trong app, `data.js` `fetchOnce` gặp lỗi mạng (thường do CORS) thì gọi lại bằng plugin gốc `CapacitorHttp` (`nativeHttp()` lấy `Capacitor` của trang trên cùng; không bật vá `fetch` toàn cục), Đọc báo đọc thẳng RSS, Vĩ mô gọi thẳng nguồn không bật CORS;
+  ngoài app web giữ nguyên hành vi (`VST.http.inApp()`). Kiểm thử: `node tests/app-native.test.js`.
+  Build: `.github/workflows/android-apk.yml` (push main có đổi `android-app/`, tag `app-v*`, hoặc chạy tay) → APK ký bằng khóa trong mục bí mật `ANDROID_KEYSTORE_BASE64` + `ANDROID_KEYSTORE_PASSWORD` (bí danh `thaochi`),
+  đăng Releases (link cố định `releases/latest/download/ThaoChiStock.apk`); pull request chỉ build thử. **Không commit keystore/mật khẩu**; mất khóa thì bản mới không cài đè được bản cũ.
   Biểu tượng trang `img/favicon.svg` (`<link rel="icon">` ở mọi trang, ngay sau preconnect fonts.gstatic).
   Con nhện hiệu ứng (`VST.spider`, `js/spider.js`): canvas `#shell-fx` phủ vùng trang (pointer-events: none), nhảy liên tục
   giữa các khung của tab đang mở (danh sách `SELECTOR` trong `spider.js`), chỉ vẽ lúc nhảy, ngừng khi tab ẩn; nút bật/tắt

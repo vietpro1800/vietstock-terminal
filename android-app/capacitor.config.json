@@ -1,0 +1,18 @@
+{
+  "appId": "io.github.vietpro1800.thaochistock",
+  "appName": "ThảoChi Stock",
+  "webDir": "www",
+  "server": {
+    "url": "https://vietpro1800.github.io/vietstock-terminal/index.html",
+    "androidScheme": "https",
+    "errorPath": "offline.html"
+  },
+  "android": {
+    "appendUserAgent": "ThaoChiApp",
+    "backgroundColor": "#000000",
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "CapacitorHttp": { "enabled": false }
+  }
+}

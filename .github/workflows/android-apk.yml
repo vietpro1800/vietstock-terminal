@@ -1,0 +1,102 @@
+# Đóng gói app Android (file APK cài ngoài, không qua Google Play) từ thư mục android-app/.
+# - Push lên main có đổi android-app/ (hoặc bấm "Run workflow", hoặc đẩy tag app-v*) → build APK đã ký và đăng lên Releases.
+#   Link tải cố định: https://github.com/vietpro1800/vietstock-terminal/releases/latest/download/ThaoChiStock.apk
+# - Pull request đổi android-app/ → chỉ build thử (không đăng).
+# Khóa ký lấy từ mục bí mật của repo: ANDROID_KEYSTORE_BASE64 (file .jks mã hóa base64) và ANDROID_KEYSTORE_PASSWORD.
+# Chưa có khóa thì chỉ build bản debug để kiểm tra, không đăng Releases.
+name: App Android (APK)
+
+on:
+  push:
+    branches: [main]
+    paths: ['android-app/**', '.github/workflows/android-apk.yml']
+    tags: ['app-v*']
+  pull_request:
+    paths: ['android-app/**', '.github/workflows/android-apk.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android-app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: android-app/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Cài Capacitor và chép cấu hình vào dự án Android
+        run: |
+          npm ci --no-audit --no-fund
+          npx cap sync android
+
+      - name: Giải mã khóa ký (nếu đã đặt trong mục bí mật)
+        id: key
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ]; then
+            printf '%s' "$KS_B64" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/thaochi.jks"
+            echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/thaochi.jks" >> "$GITHUB_ENV"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Chưa có khóa ký (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD) → chỉ build bản debug, không đăng Releases."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build APK
+        working-directory: android-app/android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          APP_VERSION_CODE: ${{ github.run_number }}
+          APP_VERSION_NAME: 1.0.${{ github.run_number }}
+        run: |
+          chmod +x gradlew
+          if [ "${{ steps.key.outputs.signed }}" = "true" ]; then
+            ./gradlew --no-daemon assembleRelease
+            cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/ThaoChiStock.apk"
+          else
+            ./gradlew --no-daemon assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/ThaoChiStock.apk"
+          fi
+          ls -l "$RUNNER_TEMP/ThaoChiStock.apk"
+
+      - name: Lưu APK (tải ở trang lượt chạy này)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ThaoChiStock-1.0.${{ github.run_number }}
+          path: ${{ runner.temp }}/ThaoChiStock.apk
+          retention-days: 14
+
+      - name: Đăng lên Releases
+        if: steps.key.outputs.signed == 'true' && github.event_name != 'pull_request'
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VER: 1.0.${{ github.run_number }}
+        run: |
+          cp "$RUNNER_TEMP/ThaoChiStock.apk" "$RUNNER_TEMP/ThaoChiStock-$VER.apk"
+          gh release create "app-v$VER" "$RUNNER_TEMP/ThaoChiStock.apk" "$RUNNER_TEMP/ThaoChiStock-$VER.apk" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+            --title "App Android $VER" \
+            --notes "File APK app ThảoChi Stock. Tải ThaoChiStock.apk về điện thoại Android rồi mở để cài (cho phép cài từ nguồn này nếu máy hỏi). App mở thẳng web nên sửa web là app có ngay; chỉ cần cài lại khi có bản app mới."
