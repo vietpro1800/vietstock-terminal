@@ -17,6 +17,7 @@ VST.auth.guard().then(function (ctx) {
     'fxp-cal-title': 'Sự kiện kinh tế trong tuần của 8 đồng tiền chính, từ 2 sao, theo giờ Việt Nam. Sự kiện 3 sao dễ làm tỷ giá biến động mạnh; so số Thực tế với Dự báo để biết kết quả tốt hay xấu hơn kỳ vọng.',
     'fxp-calc-title': 'Khối lượng lệnh: tính số lô theo vốn, % rủi ro chấp nhận và khoảng cắt lỗ tính bằng pip (1 lô chuẩn = 100.000 đơn vị tiền tệ, vàng = 100 ounce). Quy đổi tiền tệ theo tỷ giá hiện tại. Cảnh báo giá chỉ chạy khi trang đang mở.',
     'fxp-news-title': 'Tin có nhắc tới ngoại hối, tỷ giá và vàng, lấy từ các báo tài chính tổng hợp.',
+    'fxp-quant-title': 'Chạy một chiến lược vào lệnh (cùng bộ chiến lược của trang Backtest) trên các cặp tiền và vàng đã chọn, dùng giá ngày. Cột Tín hiệu cho biết phiên tới chiến lược mua, bán hay đang giữ vị thế. Lệnh khớp ở giá mở cửa phiên sau tín hiệu, không có quy tắc T+2 hay biên độ như chứng khoán Việt Nam; bán khống được. Chưa tính phí qua đêm (swap) và cháy tài khoản khi dùng đòn bẩy. Bấm một dòng để xem giao dịch và xếp hạng mọi chiến lược trên cặp đó.',
   });
   const F = VST.forex;
   const mc = VST.macro;
@@ -90,6 +91,7 @@ VST.auth.guard().then(function (ctx) {
 
   VST.auth.mountUserBar($('user-bar'), ctx.profile, 'forex');
   buildControls();
+  buildQuant();
   renderSessions();
   loadAll();
   setInterval(tick, 15000);
@@ -157,6 +159,31 @@ VST.auth.guard().then(function (ctx) {
   function openChart(sym) {
     if (!sym || sym === 'DXY' || sym === 'USDVND') return;
     VST.nav.open('dashboard.html?symbol=' + encodeURIComponent(sym));
+  }
+
+  // ---------- Quant ----------
+
+  function buildQuant() {
+    if (!VST.AssetQuantView || !VST.WorldSource) return;
+    const world = new VST.WorldSource(VST.config.globalAssets || []);
+    const groups = F.GROUPS.map(function (g) {
+      return { id: g.id, name: g.name, items: g.pairs.map(function (p) { return { symbol: p, label: F.label(p) }; }) };
+    });
+    groups.splice(1, 0, { id: 'gold', name: 'Vàng', items: [{ symbol: 'XAUUSD', label: 'XAU/USD (vàng)' }] });
+    state.quant = new VST.AssetQuantView($('fxp-quant'), {
+      kind: 'forex', storeKey: 'vst.forex.quant.v1', hasVolume: false, max: 12,
+      groups: function () {
+        return [{ id: 'watch', name: '★ Theo dõi', items: state.watch.map(function (p) { return { symbol: p, label: F.label(p) }; }),
+          empty: 'Chưa theo dõi cặp nào (bấm ☆ ở bảng tỷ giá).' }].concat(groups);
+      },
+      defaults: ['EURUSD', 'GBPUSD', 'USDJPY', 'AUDUSD', 'USDCHF', 'USDCAD', 'XAUUSD'],
+      labelOf: function (s) { return s === 'XAUUSD' ? 'XAU/USD (vàng)' : F.label(s); },
+      load: function (s, days) { return world.getHistory(s, { resolution: 'D', days: days }); },
+      kindOf: function (s) { return VST.assetQuant.kindOf(s, false); },
+      openChart: openChart,
+      note: 'Giá ngày: EUR/USD và vàng (PAXG) từ Binance, các cặp khác theo tỷ giá tham chiếu ECB (chỉ có giá đóng cửa, nên ẩn các chiến lược cần khối lượng). ' +
+        'Vốn giả định 10.000 USD, lệnh khớp ở giá mở cửa phiên sau tín hiệu, phí = chênh lệch mua bán mỗi chiều. Chưa tính phí qua đêm (swap) và cháy tài khoản khi dùng đòn bẩy. Kết quả quá khứ không bảo đảm lặp lại.',
+    });
   }
 
   // ---------- Tải dữ liệu ----------
@@ -317,12 +344,15 @@ VST.auth.guard().then(function (ctx) {
     segHandler('fxp-cal-imp', function (v) { state.calImp = +v; renderCal(); });
 
     $('fxp-rows').addEventListener('click', function (e) {
+      const go = e.target.closest('button[data-chart]');
+      if (go) { openChart(go.dataset.chart); return; }
       const star = e.target.closest('button[data-star]');
       if (star) {
         const p = star.dataset.star, i = state.watch.indexOf(p);
         if (i >= 0) state.watch.splice(i, 1); else if (state.watch.length < 40) state.watch.push(p);
         savePrefs();
         renderTable();
+        if (state.quant) state.quant.refreshGroups();
         return;
       }
       const tr = e.target.closest('tr[data-sym]');
@@ -474,7 +504,7 @@ VST.auth.guard().then(function (ctx) {
     const g = state.group === 'watch' ? { pairs: state.watch } : F.GROUPS.filter((x) => x.id === state.group)[0] || F.GROUPS[0];
     if (!state.live && !state.series) return;
     if (!g.pairs.length) {
-      $('fxp-rows').innerHTML = '<tr><td colspan="7" class="dim">Chưa theo dõi cặp nào. Bấm ☆ ở nhóm khác để thêm.</td></tr>';
+      $('fxp-rows').innerHTML = '<tr><td colspan="8" class="dim">Chưa theo dõi cặp nào. Bấm ☆ ở nhóm khác để thêm.</td></tr>';
       return;
     }
     $('fxp-rows').innerHTML = g.pairs.map(function (p) {
@@ -490,7 +520,9 @@ VST.auth.guard().then(function (ctx) {
         '<td class="fxp-num fxp-opt">' + pctHtml(c.w1) + '</td>' +
         '<td class="fxp-num fxp-opt">' + pctHtml(c.m1) + '</td>' +
         '<td class="fxp-num fxp-opt2">' + pctHtml(c.y1) + '</td>' +
-        '<td class="fxp-opt2 fxp-spark-col">' + spark(vals, vals.length > 1 && vals[vals.length - 1] >= vals[0] ? 'up' : 'down') + '</td></tr>';
+        '<td class="fxp-opt2 fxp-spark-col">' + spark(vals, vals.length > 1 && vals[vals.length - 1] >= vals[0] ? 'up' : 'down') + '</td>' +
+        '<td class="go-chart-col"><button type="button" class="go-chart" data-chart="' + p + '" aria-label="Mở Đồ thị kỹ thuật ' + F.label(p) +
+          '" title="Mở Đồ thị kỹ thuật">' + VST.CHART_ICON + '</button></td></tr>';
     }).join('');
     const ecbDate = state.series && state.series.dates.length ? state.series.dates[state.series.dates.length - 1] : '';
     $('fxp-table-note').textContent = (state.live
@@ -873,6 +905,7 @@ VST.auth.guard().then(function (ctx) {
       savePrefs();
       renderTable();
       renderDetailStar();
+      if (state.quant) state.quant.refreshGroups();
     });
     $('fxp-dt-alert').addEventListener('click', function () {
       const sel = $('fxp-al-pair');
