@@ -63,9 +63,19 @@ test('trang con Forex & Vàng / Coin dùng chung quyền của trang tổng quan
   });
 });
 
+test('Danh mục giả lập Mỹ cần cả quyền danh mục giả lập lẫn Chứng khoán Mỹ', function () {
+  eq(auth.canOpen({ role: 'user', pages: ['paper'] }, 'us-paper'), false);
+  eq(auth.canOpen({ role: 'user', pages: ['us'] }, 'us-paper'), false);
+  eq(auth.canOpen({ role: 'user', pages: ['us', 'paper'] }, 'us-paper'), true);
+  eq(auth.canOpen({ role: 'user', pages: ['us'] }, 'us-heatmap'), true);
+  auth.PAGES.filter((p) => p.also).forEach((p) => {
+    if (!auth.PAGES.some((x) => x.id === p.also && !x.perm)) throw new Error(p.id + ': also ' + p.also + ' không phải trang gốc');
+  });
+});
+
 test('mỗi trang thuộc ít nhất một thị trường, mỗi thị trường có trang chủ và ô thanh dưới hợp lệ', function () {
   const ids = auth.MARKETS.map((m) => m.id);
-  eq(ids.join(','), 'vn,fx,cr');
+  eq(ids.join(','), 'vn,fx,cr,us');
   auth.PAGES.forEach((p) => auth.marketsOf(p).forEach((m) => { if (ids.indexOf(m) < 0) throw new Error(p.id + ': thị trường lạ ' + m); }));
   auth.MARKETS.forEach((m) => {
     [m.home].concat(m.dock).forEach((id) => {

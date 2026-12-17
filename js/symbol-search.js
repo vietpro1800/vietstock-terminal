@@ -34,7 +34,7 @@
       '<div class="ss-tabs" role="tablist">' + A.TYPES.map((t) =>
         '<button type="button" role="tab" data-type="' + t.id + '">' + esc(t.label) + '</button>').join('') + '</div>' +
       '<ul class="ss-list" role="listbox"></ul>' +
-      '<p class="ss-foot">Gõ mã hoặc tên: HPG, VN30, EURUSD, vàng, dầu, BTC, SOL…</p>';
+      '<p class="ss-foot">Gõ mã hoặc tên: HPG, VN30, EURUSD, vàng, dầu, BTC, SOL, AAPL, NVDA, S&P 500…</p>';
     document.body.appendChild(pop);
     const ul = pop.querySelector('.ss-list');
 

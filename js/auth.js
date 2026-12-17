@@ -263,7 +263,8 @@ window.VST = window.VST || {};
   // desc: mô tả ngắn cho ô tìm nhanh (Ctrl+K) và ô lối tắt trên trang Tổng quan.
   // markets: thị trường có tab này (MARKETS, mặc định ['vn']); tab: nhãn ngắn trên hàng tab (mặc định = label).
   // perm: mở được khi tài khoản được cấp mục này (trang con của Forex & Vàng / Coin / Chứng khoán Mỹ dùng chung quyền của trang tổng quan,
-  // không hiện cột riêng ở bảng cấp quyền). Danh mục giả lập Mỹ dùng quyền 'paper' vì lưu chung bảng paper_portfolios (RLS has_page('paper')).
+  // không hiện cột riêng ở bảng cấp quyền). also: cần thêm mục quyền này nữa. Danh mục giả lập Mỹ cần cả 'paper' (lưu chung bảng
+  // paper_portfolios, RLS has_page('paper')) lẫn 'us' (để tab Chứng khoán Mỹ không hiện với tài khoản chưa được cấp).
   const PAGES = [
     { id: 'overview', label: 'Tổng quan', desc: 'Chỉ số, top tăng giảm, tín hiệu mới' },
     { id: 'dashboard', label: 'Đồ thị kỹ thuật', desc: 'Biểu đồ nến, chỉ báo, sổ lệnh', markets: ['vn', 'fx', 'cr', 'us'] },
@@ -295,7 +296,7 @@ window.VST = window.VST || {};
     { id: 'us-backtest', label: 'Backtest Chứng khoán Mỹ', tab: 'Backtest', desc: 'Thử và xếp hạng chiến lược trên cổ phiếu, ETF Mỹ', markets: ['us'], perm: 'us' },
     { id: 'us-quant', label: 'Quant Chứng khoán Mỹ', tab: 'Quant', desc: 'Backtest cả rổ cổ phiếu Mỹ, xoay vòng nhân tố, chiến lược nổi tiếng', markets: ['us'], perm: 'us' },
     { id: 'us-signals', label: 'Cảnh báo Chứng khoán Mỹ', tab: 'Cảnh báo', desc: 'Tín hiệu mua bán theo chiến lược, cảnh báo giá cổ phiếu Mỹ', markets: ['us'], perm: 'us' },
-    { id: 'us-paper', label: 'Danh mục giả lập Mỹ', tab: 'Danh mục giả lập', desc: 'Giao dịch giả lập cổ phiếu, ETF Mỹ theo chiến lược', markets: ['us'], perm: 'paper' },
+    { id: 'us-paper', label: 'Danh mục giả lập Mỹ', tab: 'Danh mục giả lập', desc: 'Giao dịch giả lập cổ phiếu, ETF Mỹ theo chiến lược', markets: ['us'], perm: 'paper', also: 'us' },
     { id: 'temple', label: 'Khấn mã', desc: 'Thắp nhang, gõ mõ, xin quẻ' },
     { id: 'admin', label: 'Quản trị', desc: 'Duyệt, khóa và cấp quyền tài khoản', admin: true },
   ];
@@ -320,7 +321,8 @@ window.VST = window.VST || {};
     const page = PAGES.find((p) => p.id === id);
     if (page && page.admin) return false;
     const pid = (page && page.perm) || id;
-    return Array.isArray(profile.pages) && profile.pages.indexOf(pid) >= 0;
+    const has = (x) => Array.isArray(profile.pages) && profile.pages.indexOf(x) >= 0;
+    return has(pid) && (!page || !page.also || has(page.also));
   }
 
   // Các trang trong PAGES tài khoản được mở, theo thứ tự thanh điều hướng.
