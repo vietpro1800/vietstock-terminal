@@ -41,6 +41,62 @@ window.VST = window.VST || {};
     window.location.replace(pageUrl('index.html') + '#' + PAGE + window.location.search);
   }
 
+  // ---------- Trang chạy ngầm trong khung ----------
+  // Khung giữ mọi trang đã mở trong iframe riêng và chỉ ẩn bằng class, nên trình duyệt vẫn coi trang ngầm là "đang hiện":
+  // hẹn giờ làm mới, kết nối giá realtime SSI, quét lại tín hiệu… vẫn chạy và làm máy chậm, giật.
+  // Ở đây trang ngầm báo document.hidden = true (như tab trình duyệt bị ẩn), khung phát 'visibilitychange' khi đổi tab
+  // (shell.js activate) → mọi code đã có sẵn nhánh "tab bị ẩn" tự dừng, quay lại thì tự chạy tiếp.
+  // Không dừng: trang Cảnh báo (báo tín hiệu / giá khi web đang mở) và Forex & Vàng / Coin khi còn cảnh báo giá chưa báo.
+  const KEEP_ALIVE = { signals: true, 'fx-signals': true, 'cr-signals': true };
+  const ALERT_PAGES = { crypto: 'vst.crypto.alerts.v1', forex: 'vst.forex.alerts.v1' };
+  function pendingAlerts(raw) {
+    try {
+      const list = JSON.parse(raw || '[]');
+      return Array.isArray(list) && list.some(function (a) { return a && !a.firedAt; });
+    } catch (e) { return false; }
+  }
+  // Hàm thuần: trang `page` có được dừng khi chạy ngầm không. getItem = đọc localStorage (để kiểm thử).
+  function pausable(page, getItem) {
+    if (!page || KEEP_ALIVE[page]) return false;
+    const key = ALERT_PAGES[page];
+    if (key) {
+      let raw = null;
+      try { raw = getItem ? getItem(key) : null; } catch (e) { raw = null; }
+      if (pendingAlerts(raw)) return false;
+    }
+    return true;
+  }
+  (function setupBackgroundPause() {
+    if (!embedded) return;
+    let fe = null;
+    try { fe = window.frameElement; } catch (e) { fe = null; }
+    if (!fe || !fe.classList) return;
+    function realGetter(name) {
+      for (let o = Object.getPrototypeOf(document); o; o = Object.getPrototypeOf(o)) {
+        const d = Object.getOwnPropertyDescriptor(o, name);
+        if (d && d.get) return d.get;
+      }
+      return null;
+    }
+    const hiddenGet = realGetter('hidden');
+    const stateGet = realGetter('visibilityState');
+    if (!hiddenGet || !stateGet) return;
+    function background() {
+      return !fe.classList.contains('active') &&
+        pausable(PAGE, function (k) { return window.localStorage.getItem(k); });
+    }
+    try {
+      Object.defineProperty(document, 'hidden', {
+        configurable: true,
+        get: function () { return hiddenGet.call(document) || background(); },
+      });
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get: function () { return background() ? 'hidden' : stateGet.call(document); },
+      });
+    } catch (e) { /* trình duyệt không cho đè: giữ hành vi cũ */ }
+  })();
+
   // Chuyển trang ở cấp cửa sổ trên cùng (trong iframe thì đổi cả khung, ví dụ khi phải đăng nhập lại).
   function redirect(url) {
     (embedded ? window.top : window).location.replace(url);
@@ -367,6 +423,7 @@ window.VST = window.VST || {};
     allowedPages: allowedPages,
     isPaletteKey: isPaletteKey,
     isHelpKey: isHelpKey,
+    pausable: pausable,
   };
   // App Android: VST.app.openExternal(url) mở link ngoài trong khung nổi (false = không ở trong app).
   VST.app = { inApp: function () { return !!appBridge(); }, isExternal: isExternal, openExternal: openExternal };

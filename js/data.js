@@ -79,15 +79,35 @@ window.VST = window.VST || {};
     // Tải nhiều mã, tối đa batchSize request cùng lúc (hàng đợi: xong mã nào gọi tiếp mã sau, không chờ cả nhóm).
     // Trả về { [symbol]: {bars} | {error} } — không bao giờ reject.
     // onProgress(đã xong, tổng) — tùy chọn, gọi sau mỗi mã (tối đa ~10 lần/giây).
+    // Lô lớn nến ngày (≥ DailyBarCache.MIN mã: Lọc mã, RRG, Bản đồ nhiệt, Cảnh báo, Quant…) dùng chung bộ nhớ DailyBarCache:
+    // mã đã tải ở trang khác (hoặc lần mở web trước, ngoài giờ giao dịch) không tải lại.
     async getHistoryBatch(symbols, tf, onProgress) {
       const out = {};
       const total = symbols.length;
       let next = 0, done = 0, lastReport = 0;
+      const useCache = DailyBarCache.usable(tf, total);
+      const fetched = {};
+      let list = symbols;
+      if (useCache) {
+        const now = Date.now();
+        const from = Math.floor(now / 1000) - tf.days * 86400;
+        const hit = await DailyBarCache.lookup(symbols, from, now);
+        list = symbols.filter(function (sym) {
+          if (!hit[sym]) return true;
+          out[sym] = { bars: hit[sym] };
+          return false;
+        });
+        done = total - list.length;
+        if (onProgress && done) onProgress(done, total);
+      }
+      const count = list.length;
       const worker = async () => {
-        while (next < total) {
-          const sym = symbols[next++];
+        while (next < count) {
+          const sym = list[next++];
           try {
+            const at = Date.now();
             out[sym] = { bars: await this.getHistory(sym, tf) };
+            if (useCache) fetched[sym] = { at: at, from: Math.floor(at / 1000) - tf.days * 86400, bars: out[sym].bars };
           } catch (err) {
             out[sym] = { error: err };
           }
@@ -100,11 +120,113 @@ window.VST = window.VST || {};
         }
       };
       const workers = [];
-      for (let k = 0; k < Math.min(this.batchSize, total); k++) workers.push(worker());
+      for (let k = 0; k < Math.min(this.batchSize, count); k++) workers.push(worker());
       await Promise.all(workers);
+      if (useCache) DailyBarCache.store(fetched);
       return out;
     }
   }
+
+  // ---------- Bộ nhớ nến ngày dùng chung (DailyBarCache) ----------
+  // Các trang lọc tải nến ngày của ~1.550 mã, mỗi mã 1 lệnh VNDirect. Bộ nhớ này giữ kết quả cho mọi trang trong khung
+  // (sharedMap) và cả lần mở web sau (IndexedDB vst-cache/kv, khóa 'dbars.v1.<MÃ>'), nên chuyển Lọc mã → RRG → Bản đồ nhiệt
+  // → Cảnh báo chỉ tải một lần. Dữ liệu y hệt tải thẳng (cắt đúng từ ngày được hỏi), chỉ dùng lại khi còn "tươi":
+  //   - 8:30–15:30 thứ Hai–Sáu giờ VN (giá có thể đổi): chỉ dùng trong LIVE_TTL_MS kể từ lúc tải;
+  //   - ngoài giờ: tải sau 15:30 phiên gần nhất thì dùng tới 8:30 ngày làm việc kế tiếp (ngày lễ coi như ngày làm việc → chỉ tải lại sớm hơn).
+  // Mã lỗi không lưu. Mảng số Float64Array (giữ đúng từng chữ số của giá).
+  const DailyBarCache = (function () {
+    const MIN = 100;           // chỉ lô ≥ 100 mã (thanh chỉ số, danh mục nhỏ luôn tải mới)
+    const LIVE_TTL_MS = 4 * 60000;
+    const MAX_AGE_MS = 4 * 86400000;
+    const KEY = 'dbars.v1.';
+    const VN = 7 * 3600000;
+    let kv = null;
+    function store() { return kv || (kv = kvStore('vst-cache', 'kv')); }
+    function mem() { return sharedMap('__vstDailyBars'); }
+
+    // Giờ có thể đổi giá ngày: 8:30–15:30 thứ Hai–Sáu giờ VN.
+    function live(ms) {
+      const d = new Date(ms + VN);
+      const wd = d.getUTCDay(), m = d.getUTCHours() * 60 + d.getUTCMinutes();
+      return wd >= 1 && wd <= 5 && m >= 510 && m < 930;
+    }
+    // Hàm thuần: dữ liệu tải lúc `at` còn dùng được lúc `now` không.
+    function fresh(at, now) {
+      if (!(at > 0) || at > now + 60000) return false;
+      if (now - at < LIVE_TTL_MS) return true;
+      if (now - at > MAX_AGE_MS || live(now) || live(at)) return false;
+      // Không có khung 8:30 ngày làm việc nào nằm giữa lúc tải và bây giờ.
+      const dayMs = 86400000;
+      for (let day = Math.floor((at + VN) / dayMs); day <= Math.floor((now + VN) / dayMs); day++) {
+        const wd = new Date(day * dayMs).getUTCDay();
+        const open = day * dayMs - VN + 510 * 60000;
+        if (wd >= 1 && wd <= 5 && open > at && open < now) return false;
+      }
+      return true;
+    }
+    function encode(e) {
+      const n = e.bars.length;
+      const r = { at: e.at, from: e.from, t: new Float64Array(n), o: new Float64Array(n), h: new Float64Array(n),
+        l: new Float64Array(n), c: new Float64Array(n), v: new Float64Array(n) };
+      e.bars.forEach(function (b, i) {
+        r.t[i] = b.time; r.o[i] = b.open; r.h[i] = b.high; r.l[i] = b.low; r.c[i] = b.close; r.v[i] = b.volume;
+      });
+      return r;
+    }
+    // Nến từ ngày `from` (Unix giây) trở đi; null nếu bản lưu không phủ tới ngày đó.
+    function decode(r, from) {
+      if (!r || !r.t || !(r.from <= from)) return null;
+      const out = [];
+      for (let i = 0; i < r.t.length; i++) {
+        if (r.t[i] < from) continue;
+        out.push({ time: r.t[i], open: r.o[i], high: r.h[i], low: r.l[i], close: r.c[i], volume: r.v[i] });
+      }
+      return out.length ? out : null;
+    }
+    function usable(tf, n) {
+      return !!tf && (tf.resolution || 'D') === 'D' && !tf.aggregate && tf.days > 0 && n >= MIN;
+    }
+    async function lookup(symbols, from, now) {
+      const m = mem();
+      const out = {};
+      const missing = [];
+      symbols.forEach(function (s) {
+        const r = m.get(s);
+        if (r && fresh(r.at, now)) { const b = decode(r, from); if (b) { out[s] = b; return; } }
+        missing.push(s);
+      });
+      if (!missing.length) return out;
+      try {
+        const got = await store().getMany(missing.map((s) => KEY + s));
+        missing.forEach(function (s) {
+          const r = got[KEY + s];
+          if (!r || !fresh(r.at, now)) return;
+          const prev = m.get(s);
+          if (!prev || prev.at < r.at) m.set(s, r);
+          const b = decode(r, from);
+          if (b) out[s] = b;
+        });
+      } catch (e) { /* không đọc được IndexedDB: tải mới */ }
+      return out;
+    }
+    function store_(fetched) {
+      const m = mem();
+      const rows = {};
+      Object.keys(fetched).forEach(function (s) {
+        const e = fetched[s];
+        if (!e || !e.bars || !e.bars.length) return;
+        const prev = m.get(s);
+        // Giữ bản phủ dài hơn nếu bản cũ còn tươi (vd. RRG 550 ngày, sau đó Bản đồ nhiệt 130 ngày).
+        if (prev && fresh(prev.at, e.at) && prev.from < e.from) return;
+        const r = encode(e);
+        m.set(s, r);
+        rows[KEY + s] = r;
+      });
+      if (Object.keys(rows).length) store().setMany(rows);
+    }
+    return { MIN: MIN, LIVE_TTL_MS: LIVE_TTL_MS, live: live, fresh: fresh, encode: encode, decode: decode,
+      usable: usable, lookup: lookup, store: store_ };
+  })();
 
   // Vàng, tiền số, ngoại hối từ API thị trường công khai của Binance (cho phép CORS, không cần khóa).
   // assets: VST.config.globalAssets. Giá trả về theo USD (không chia 1000 như cổ phiếu VN).
@@ -1677,6 +1799,28 @@ window.VST = window.VST || {};
     return {
       get: function (k) { return req('readonly', (s) => s.get(k)).catch(() => mem[k]); },
       set: function (k, v) { mem[k] = v; return req('readwrite', (s) => s.put(v, k)).catch(() => {}); },
+      // Đọc / ghi nhiều khóa trong một giao dịch (không giữ bản sao trong bộ nhớ). getMany → { khóa: giá trị } (khóa thiếu bỏ qua).
+      getMany: function (keys) {
+        return open().then((db) => new Promise(function (resolve) {
+          const out = {};
+          const tx = db.transaction(storeName, 'readonly');
+          const st = tx.objectStore(storeName);
+          keys.forEach(function (k) {
+            const q = st.get(k);
+            q.onsuccess = function () { if (q.result !== undefined) out[k] = q.result; };
+          });
+          tx.oncomplete = function () { resolve(out); };
+          tx.onerror = tx.onabort = function () { resolve(out); };
+        })).catch(() => ({}));
+      },
+      setMany: function (obj) {
+        return open().then((db) => new Promise(function (resolve) {
+          const tx = db.transaction(storeName, 'readwrite');
+          const st = tx.objectStore(storeName);
+          Object.keys(obj).forEach(function (k) { st.put(obj[k], k); });
+          tx.oncomplete = tx.onerror = tx.onabort = function () { resolve(); };
+        })).catch(() => {});
+      },
     };
   }
 
@@ -2537,6 +2681,7 @@ window.VST = window.VST || {};
   VST.TurnoverSource = TurnoverSource;
   VST.MaBreadthSource = MaBreadthSource;
   VST.kvStore = kvStore;
+  VST.DailyBarCache = DailyBarCache;
   MarketSnapshotSource.parse = parseVndPrices;
   FundamentalSource.parseVnd = parseVndRatios;
   FundamentalSource.parseVndMulti = parseVndRatiosMulti;

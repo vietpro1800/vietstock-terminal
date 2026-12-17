@@ -57,6 +57,9 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   Forex & Vàng: Tổng quan (`forex`), Lọc cặp (`fx-scan`), Backtest (`fx-backtest`), Quant (`fx-quant`), Cảnh báo (`fx-signals`), Đồ thị kỹ thuật, Vĩ mô, Đọc báo.
   Coin: Tổng quan (`crypto`), Lọc coin (`cr-scan`), Backtest (`cr-backtest`), Quant (`cr-quant`), Cảnh báo (`cr-signals`), Đồ thị kỹ thuật, Đọc báo.
   **Điện thoại (< 768px)**: thanh điều hướng dưới `#shell-dock` (lớp `body.has-dock`, ẩn hàng tab trên `#shell-navwrap`): 4 trang chính của thị trường đang chọn (`MARKETS[].dock`; Chứng khoán: Tổng quan / Bảng giá / Đồ thị / Đọc báo; trang đang mở ngoài 4 trang này thay ô cuối) + nút "Tất cả" mở bảng `#shell-more` mọi trang được cấp, nhóm theo thị trường (có nút mở ô tìm nhanh).
+  **Trang chạy ngầm tự dừng**: `auth.js` đè `document.hidden` / `visibilityState` trong iframe không có class `active` (coi như tab bị ẩn), `shell.js` `activate()` phát `visibilitychange` cho iframe đổi trạng thái →
+  hẹn giờ làm mới, giá realtime SSI, Radar… của trang ngầm dừng, quay lại thì chạy tiếp. Không dừng (`VST.auth.pausable`): `signals`, `fx-signals`, `cr-signals`, và `crypto` / `forex` khi còn cảnh báo giá chưa báo.
+  Trang Xếp hạng cơ bản lấy giá cuối bằng `MarketSnapshotSource` (3 lệnh) khi phiên cuối đã có số liệu cả sàn, mã thiếu / trong phiên mới tải nến từng mã.
   Trang trong khung đang tải (iframe mới / đổi địa chỉ, `frames[id].loading`) → vạch tiến trình mảnh `#shell-progress` trên cùng vùng trang (tự tắt sau 20 giây nếu trang không báo nạp xong).
   **Bảng phím tắt**: phím "?" (ngoài ô nhập, cả trong trang con — `auth.js` `isHelpKey` gọi `VST.shell.help`) → hộp `#shell-help` (tạo bằng JS, danh sách `HELP` trong `shell.js`; thêm phím tắt mới thì ghi vào đây).
   Trang mặc định của khung = `overview` (Tổng quan); `index.html?symbol=` (link cũ) mở `dashboard`.
@@ -149,6 +152,10 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   - `js/data.js` — lớp lấy dữ liệu. **Mọi lệnh gọi mạng chỉ nằm ở đây.** Đổi nguồn dữ liệu
     = viết lớp mới cùng giao diện (`getHistory`, `getHistoryBatch`) rồi đổi một dòng trong `app.js`. `MarketRouter.getHistoryRange` chuyển tới nguồn VN.
     **Gộp request trùng**: `fetchBody` (GET không header riêng) giữ lượt tải đang chờ theo địa chỉ trong `sharedMap('__vstInflight')` → nhiều ô / nhiều trang trong khung gọi cùng địa chỉ cùng lúc chỉ tải 1 lần (bên sau nhận bản sao JSON); xong là bỏ, không phải bộ nhớ đệm.
+    **Bộ nhớ nến ngày dùng chung** `VST.DailyBarCache`: `VndirectSource.getHistoryBatch` với lô nến ngày ≥ 100 mã (Lọc mã, RRG, Bản đồ nhiệt, Cảnh báo, Quant…) dùng lại nến đã tải ở trang khác (`sharedMap('__vstDailyBars')`)
+    hoặc lần mở web trước (IndexedDB `vst-cache`/`kv`, khóa `dbars.v1.<MÃ>`, Float64Array; `kvStore` có `getMany`/`setMany`); trả đúng nến từ ngày được hỏi. Còn tươi (`fresh`): 8:30–15:30 thứ Hai–Sáu giờ VN chỉ 4 phút,
+    ngoài giờ thì bản tải sau 15:30 dùng tới 8:30 ngày làm việc kế tiếp; lô nhỏ (thanh chỉ số, danh mục) luôn tải mới. Kiểm thử: `node tests/daily-cache.test.js`.
+    GitHub Actions / máy chủ không tính sẵn được từ VNDirect (VNDirect trả lỗi 406 cho yêu cầu từ máy chủ).
     `TradeHistorySource` lỗi mạng/HTTP (trình duyệt chặn) thì thôi thử `blockMs` (30 phút). `ForeignSource`: ngày có file mà không có mã = khối ngoại không giao dịch (dòng 0, `none`). `ForeignSource.getMarket(n)` = khối ngoại toàn thị trường (tổng mọi mã mỗi ngày).
   - `js/indicators.js` — hàm tính chỉ báo thuần (không đụng DOM): SMA, EMA, Bollinger, RSI, MACD, ATR, Supertrend,
     DMI/ADX (Wilder), và bộ bổ sung cho 50 chiến lược (highest/lowest, WMA, Hull, KAMA, Stochastic, Stochastic RSI, Williams %R,
