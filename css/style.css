@@ -5292,6 +5292,96 @@ a.ov-ix:hover { border-color: var(--border-strong); transform: translateY(-1px);
   .fxp-calc .fxp-form .fxp-wide { grid-column: span 2; }
 }
 
+/* ===== Chứng khoán Mỹ: Tổng quan (us.html, js/us-page.js) — dùng lưới và thẻ của trang Forex (.fxp), thêm phần riêng .usp-* ===== */
+.usp .usp-sm { display: none; }
+.usp.sym-mode .usp-mk { display: none; }
+.usp.sym-mode .usp-sm { display: flex; }
+.usp-hero { gap: 12px; }
+.usp-chart-sum { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; min-height: 22px; font-size: var(--fs-md); font-variant-numeric: tabular-nums; }
+.usp-chart-sum b { font-size: 20px; }
+.usp-chart { position: relative; height: 240px; min-height: 0; touch-action: pan-y; }
+.usp-chart svg { display: block; width: 100%; height: 100%; }
+.usp-grid { stroke: var(--grid); stroke-width: 1; }
+.usp-base { stroke: var(--text-dim); stroke-width: 1; stroke-dasharray: 3 3; }
+.usp-axis { fill: var(--text-dim); font-size: 11px; font-variant-numeric: tabular-nums; }
+.usp-line { fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linejoin: round; }
+.usp-line.up { stroke: var(--up); }
+.usp-line.down { stroke: var(--down); }
+.usp-line.bench { stroke: var(--text-dim); stroke-width: 1.4; opacity: 0.8; }
+.usp-area { stroke: none; opacity: 0.12; }
+.usp-area.up { fill: var(--up); }
+.usp-area.down { fill: var(--down); }
+.usp-cross { stroke: var(--text-dim); stroke-width: 1; stroke-dasharray: 2 3; }
+.usp-dot { fill: var(--text); }
+.usp-tip {
+  position: absolute; top: 0; display: flex; flex-direction: column; gap: 1px; padding: 4px 8px; pointer-events: none;
+  background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  font-size: var(--fs-sm); font-variant-numeric: tabular-nums; white-space: nowrap; box-shadow: var(--shadow, none);
+}
+
+.usp-breadth { display: grid; gap: 14px; }
+.usp-br { display: grid; gap: 6px; }
+.usp-br-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; font-size: var(--fs-md); }
+.usp-br-head span { font-size: var(--fs-sm); }
+.usp-br-bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--grid); }
+.usp-br-bar i { display: block; height: 100%; }
+.usp-br-bar i.up { background: var(--up); }
+.usp-br-bar i.ref { background: var(--ref); }
+.usp-br-bar i.down { background: var(--down); }
+.usp-br-nums { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.usp-br-nums .dim { margin-left: auto; }
+
+.usp-bars { display: grid; gap: 2px; }
+.usp-bar-row {
+  display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 64px; align-items: center; gap: 8px; width: 100%; min-height: 36px;
+  padding: 2px 6px; border: 0; border-radius: var(--radius-sm); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.usp-bar-row:hover { background: var(--row-hover); }
+.usp-bar-row.active { background: var(--bg-active); box-shadow: inset 0 0 0 1px var(--border-strong); }
+.usp-bar-row:focus-visible { outline: none; box-shadow: var(--ring); }
+.usp-bar-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-md); }
+.usp-bar-name .dim { font-size: var(--fs-xs); }
+.usp-bar-track { position: relative; height: 12px; }
+.usp-bar-track::before { content: ''; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--border-strong); }
+.usp-bar-fill { position: absolute; top: 0; height: 100%; border-radius: 2px; background: var(--ref); }
+.usp-bar-fill.up { background: var(--up); }
+.usp-bar-fill.down { background: var(--down); }
+.usp-bar-bench { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--text); opacity: 0.7; z-index: 1; }
+.usp-bar-v { text-align: right; font-size: var(--fs-md); font-variant-numeric: tabular-nums; }
+.usp-bar-foot { padding: 6px 6px 0; font-size: var(--fs-sm); }
+
+.usp-s-title { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 16px; }
+.usp-s-sym { margin: 0; font-size: 24px; line-height: 1.2; }
+.usp-s-name { margin: 2px 0 0; font-size: var(--fs-md); }
+.usp-s-price { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-variant-numeric: tabular-nums; }
+.usp-s-price b { font-size: 24px; }
+.usp-s-price span { font-size: var(--fs-md); }
+.usp-s-price .dim { font-size: var(--fs-sm); }
+.fxp-table tbody tr.usp-cur { box-shadow: inset 3px 0 0 var(--accent); }
+.usp-movers-tile .fxp-table-wrap, .usp-s-peers-tile .fxp-table-wrap { max-height: 560px; }
+.usp-watch-tile .fxp-table-wrap { max-height: 420px; }
+#usp-mov-note .btn { min-height: 32px; }
+
+@media (min-width: 768px) {
+  .usp-hero, .usp-chart-tile, .usp-movers-tile, .usp-news-tile, .usp-s-head, .usp-s-chart-tile, .usp-s-news-tile { grid-column: 1 / -1; }
+  .usp-chart { height: 300px; }
+  .usp-alert-tile .fxp-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (min-width: 1200px) {
+  .usp-hero { grid-column: 1 / -1; }
+  .usp-chart-tile { grid-column: span 3; }
+  .usp-breadth-tile { grid-column: span 1; }
+  .usp-sector-tile, .usp-movers-tile, .usp-watch-tile, .usp-alert-tile { grid-column: span 2; }
+  .usp-movers-tile { grid-row: span 2; }
+  .usp-news-tile { grid-column: span 2; }
+  .usp-alert-tile .fxp-form { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .usp-s-chart-tile { grid-column: span 3; }
+  .usp-s-stats-tile { grid-column: span 1; }
+  .usp-s-consult-tile, .usp-s-peers-tile { grid-column: span 2; }
+  .usp-s-news-tile { grid-column: 1 / -1; }
+}
+
 /* ===== Nút mở Đồ thị kỹ thuật trên dòng bảng (Forex & Vàng, Coin) ===== */
 .go-chart-col { width: var(--tap); padding-left: 0 !important; padding-right: var(--sp-1) !important; text-align: center !important; }
 .go-chart {

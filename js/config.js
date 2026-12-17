@@ -625,3 +625,8 @@ VST.config.supabase = {
 // (supabase/functions/vst-ticks, triển khai theo supabase/functions/README.md). url mặc định = <supabase.url>/functions/v1/vst-ticks.
 // enabled: false = không gọi máy chủ trung gian; direct: false = không thử gọi thẳng TCBS.
 VST.config.ticks = { enabled: true, direct: true, blockMs: 30 * 60000, retryMs: 2 * 60000 };
+
+// Chứng khoán Mỹ (VST.UsSource): máy chủ trung gian Supabase Edge Function `vst-us` (supabase/functions/vst-us) lấy nến, giá
+// từ Yahoo Finance và bảng giá toàn thị trường từ Nasdaq. url mặc định = <supabase.url>/functions/v1/vst-us.
+// enabled: false = không gọi máy chủ trung gian (chỉ thử gọi thẳng / qua proxy công khai, thường bị chặn trên trình duyệt).
+VST.config.us = { enabled: true };
