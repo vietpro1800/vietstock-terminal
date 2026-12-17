@@ -31,6 +31,14 @@
   --font: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 
+  /* Dải định giá kiểu Price Bands (js/pe-bands-card.js): đường giá + 5 dải TB ± 1σ, ± 2σ. */
+  --vb-price: #e6e9ef;
+  --vb-p2: #4f8cff;
+  --vb-p1: #f59e0b;
+  --vb-m: #a78bfa;
+  --vb-n1: #eab308;
+  --vb-n2: #22d3ee;
+
   /* Hiệu ứng con nhện "hội chẩn" trang Phân tích mã (js/consult-fx.js). */
   --fx-leg: #38d6f0;
   --fx-joint: #b8f3ff;
@@ -3826,6 +3834,12 @@ tbody tr { transition: background-color 0.12s; }
    Chỉ trang Đăng nhập / Đặt lại mật khẩu đặt <html data-theme-fixed> nên luôn tối. --bg-panel, --grid, --accent vẫn là hex 6 ký tự. */
 html[data-theme="light"] {
   --bg: #f3f5f9;
+  --vb-price: #111827;
+  --vb-p2: #1d4ed8;
+  --vb-p1: #c2410c;
+  --vb-m: #7c3aed;
+  --vb-n1: #a16207;
+  --vb-n2: #0e7490;
   --bg-panel: #ffffff;
   --bg-elev: #f5f7fb;
   --bg-hover: #edf1f7;
@@ -4422,6 +4436,55 @@ a.ov-ix:hover { border-color: var(--border-strong); transform: translateY(-1px);
 .ov-fg-how p, .ov-fg-how ul { margin: var(--sp-1) 0 var(--sp-2); }
 .ov-fg-how ul { padding-left: var(--sp-5); }
 
+/* --- Dải định giá kiểu Price Bands (js/pe-bands.js, js/pe-bands-card.js); lớp CSS tiền tố ov-vb- --- */
+.ov-tile.ov-vb-tile { min-width: 0; }
+.ov-vb { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
+.ov-vb-ctrl { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.ov-vb-ctrl .ov-seg { max-width: 100%; overflow-x: auto; }
+.ov-vb-tblwrap { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.ov-vb-tbl { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ov-vb-tbl th, .ov-vb-tbl td { padding: 4px var(--sp-2); text-align: right; border-bottom: 1px solid var(--border); }
+.ov-vb-tbl thead th { font-size: var(--fs-xs); font-weight: 600; color: var(--text-dim); }
+.ov-vb-tbl th:first-child, .ov-vb-tbl td:first-child { text-align: left; }
+.ov-vb-tbl tbody th { position: sticky; left: 0; z-index: 1; padding: 0; background: var(--bg-panel); }
+.ov-vb-tbl tbody tr:nth-child(even) td { background: var(--row-alt); }
+.ov-vb-tbl tr.is-sel td { background: var(--accent-soft); }
+.ov-vb-tbl tr.is-missing td { text-align: left; }
+.ov-vb-mbtn { min-height: var(--tap); min-width: 56px; padding: 0 var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: transparent; color: var(--text); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.ov-vb-mbtn:hover:not(:disabled) { background: var(--tint); }
+.ov-vb-mbtn.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.ov-vb-mbtn:disabled { cursor: default; color: var(--text-dim); }
+.ov-vb-mbtn:focus-visible { outline: none; box-shadow: var(--ring); }
+.ov-vb-legend { display: flex; flex-wrap: wrap; gap: 6px var(--sp-4); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+.ov-vb-lg { display: inline-flex; align-items: center; gap: 6px; }
+.ov-vb-lg i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; }
+.ov-vb-lg.l-price { font-weight: 600; }
+.ov-vb-chart { position: relative; height: 220px; margin-left: 44px; border-radius: var(--radius-sm); outline: none; cursor: crosshair; touch-action: pan-y; }
+.ov-vb-chart:focus-visible { box-shadow: var(--ring); }
+.ov-vb-svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: visible; }
+.ov-vb-grid line { stroke: var(--border); stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.ov-vb-lines path { fill: none; stroke-width: 1.4; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.ov-vb-lines path.b-price { stroke-width: 1.8; }
+.ov-vb-svg line.cur { stroke: var(--text); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.ov-vb-y { position: absolute; left: -44px; width: 40px; transform: translateY(-50%); text-align: right; font-size: 10px; color: var(--text-dim);
+  font-variant-numeric: tabular-nums; pointer-events: none; }
+.ov-vb-x { display: flex; justify-content: space-between; margin: 2px 0 0 44px; font-size: 11px; font-variant-numeric: tabular-nums; }
+.ov-vb-chart .ov-ftip { bottom: calc(100% + 4px); }
+.ov-vb .l-price, .ov-vb-lines .b-price { color: var(--vb-price); stroke: var(--vb-price); }
+.ov-vb .l-p2, .ov-vb-lines .b-p2 { color: var(--vb-p2); stroke: var(--vb-p2); }
+.ov-vb .l-p1, .ov-vb-lines .b-p1 { color: var(--vb-p1); stroke: var(--vb-p1); }
+.ov-vb .l-m, .ov-vb-lines .b-m { color: var(--vb-m); stroke: var(--vb-m); }
+.ov-vb .l-n1, .ov-vb-lines .b-n1 { color: var(--vb-n1); stroke: var(--vb-n1); }
+.ov-vb .l-n2, .ov-vb-lines .b-n2 { color: var(--vb-n2); stroke: var(--vb-n2); }
+.ov-vb .ov-vb-lg { color: var(--text); }
+.ov-vb-lg.l-price i { background: var(--vb-price); }
+.ov-vb-lg.l-p2 i { background: var(--vb-p2); }
+.ov-vb-lg.l-p1 i { background: var(--vb-p1); }
+.ov-vb-lg.l-m i { background: var(--vb-m); }
+.ov-vb-lg.l-n1 i { background: var(--vb-n1); }
+.ov-vb-lg.l-n2 i { background: var(--vb-n2); }
+
 /* --- Tác động chỉ số --- */
 /* Nổi bật phiên (Tổng quan thị trường): thanh khoản so TB 20 phiên + top GTGD / KL, mã trần / sàn. */
 .ov-liq { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); margin-bottom: var(--sp-3); }
@@ -4544,6 +4607,9 @@ a.ov-ix:hover { border-color: var(--border-strong); transform: translateY(-1px);
   .ov-radar-tile, .ov-news-tile { grid-column: span 4; }
   /* Sợ hãi & Tham lam rộng hết hàng, ngay dưới dải chỉ số. */
   .ov-tile.ov-fg-tile { grid-column: 1 / -1; }
+  /* Dải định giá rộng hết hàng (biểu đồ dài như Bloomberg). */
+  .ov-tile.ov-vb-tile { grid-column: 1 / -1; }
+  .ov-vb-chart { height: 280px; }
   .ov-fg { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .ov-fg-hist { grid-column: 1 / -1; }
 }

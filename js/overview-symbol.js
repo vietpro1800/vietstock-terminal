@@ -60,6 +60,9 @@ window.VST = window.VST || {};
       // Sợ hãi & Tham lam của một mã (js/fear-greed-card.js, chế độ 'symbol'): dùng nến 5 năm đã tải, khung 5 năm / Toàn bộ tải thêm khi bấm.
       this.fgCard = VST.FearGreedCard && $('ov-s-fgbody') ? new VST.FearGreedCard({ body: $('ov-s-fgbody'), note: $('ov-s-fgnote'),
         source: opts.source, mode: 'symbol', indexSymbol: this.cfg.backtest.indexSymbol }) : null;
+      // Dải định giá kiểu Price Bands (js/pe-bands-card.js, chế độ 'symbol'): cổ phiếu và VN-Index; tự tải nến từ 2000 + lịch sử P/E, P/B.
+      this.vbCard = VST.PeBandsCard && $('ov-s-vbbody') ? new VST.PeBandsCard({ body: $('ov-s-vbbody'), note: $('ov-s-vbnote'),
+        source: opts.source, vals: opts.vals, fiin: opts.fiin, mode: 'symbol', indexSymbol: this.cfg.backtest.indexSymbol }) : null;
     }
 
     kind(sym) {
@@ -100,6 +103,7 @@ window.VST = window.VST || {};
       $('ov-s-consult-more').href = 'dashboard.html?symbol=' + link + '&tab=analysis';
       this.renderAll();
       if (this.fgCard) this.fgCard.reset(symbol);
+      if (this.vbCard) this.vbCard.reset(symbol, this.kind(symbol));
       if (this.o.snow) this.o.snow.setSymbol(symbol); // bông tuyết điểm cơ bản (js/snowflake-view.js)
       this.newsView.setSymbol(symbol, this.kind() === 'deriv' ? ['phái sinh', 'VN30F', 'hợp đồng tương lai'] : null, symbol);
       this.newsView.setVisible(true);

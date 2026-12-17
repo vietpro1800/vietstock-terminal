@@ -1362,6 +1362,119 @@ window.VST = window.VST || {};
     return Date.UTC(p[0], p[1] - 1, p[2]) / 1000 - 7 * 3600;
   }
 
+  // ---------- Lịch sử định giá (thẻ Dải định giá kiểu Bloomberg, js/pe-bands-card.js) ----------
+  // get(mã) → { symbol, quarterly: [{ year, quarter, eps, bvps }] | null (đồng mỗi cổ phiếu, EPS 4 quý gần nhất),
+  //             daily: { pe: [{ date, v }], pb: [...] } | null (bội số theo ngày), sources: [tên nguồn] }.
+  // Thử lần lượt (CHƯA KIỂM CHỨNG gọi được từ trình duyệt — máy làm tính năng không gọi được các nguồn này):
+  //   1. API finfo VNDirect /v4/ratios (lịch sử theo ngày của itemCode 51006 = P/E, 51012 = P/B, cùng hệ thống ratios/latest;
+  //      2 tên miền, 2 kiểu tham số); VN-Index dùng mã VNINDEX. Bội số theo ngày → số liệu mỗi cổ phiếu = giá điều chỉnh / bội số,
+  //      khớp với giá đã điều chỉnh của biểu đồ.
+  //   2. Cổ phiếu: API công khai TCBS financialratio isAll=true (mọi quý: earningPerShare, bookValuePerShare; EPS các kỳ cũ
+  //      có thể chưa điều chỉnh theo chia tách / cổ tức bằng cổ phiếu).
+  //   3. TCBS evaluation/historical-chart (P/E, P/B theo ngày 5 năm của mã và của VN-Index: indexPe, indexPb) — VN-Index đọc qua
+  //      mã đại diện `indexProxy`.
+  // Không nguồn nào được → DataError. Kết quả giữ chung khung (sharedMap) ttlMs; lỗi giữ 10 phút để không gọi lại liên tục.
+  class ValuationHistorySource {
+    constructor(opts) {
+      opts = opts || {};
+      this.vndUrls = opts.vndUrls || ['https://api-finfo.vndirect.com.vn/v4/ratios', 'https://finfo-api.vndirect.com.vn/v4/ratios'];
+      this.tcbsUrl = opts.tcbsUrl || 'https://apipubaws.tcbs.com.vn/tcanalysis/v1/';
+      this.indexSymbol = opts.indexSymbol || 'VNINDEX';
+      this.indexProxy = opts.indexProxy || 'VNM';
+      this.ttlMs = opts.ttlMs || 6 * 3600000;
+      this.mem = opts.cache || (typeof window !== 'undefined' ? sharedMap('__vstValHist') : new Map());
+    }
+
+    get(symbol) {
+      symbol = String(symbol || '').trim().toUpperCase();
+      const hit = this.mem.get(symbol);
+      if (hit && Date.now() - hit.at < (hit.failed ? 600000 : this.ttlMs)) return hit.p;
+      const entry = { at: Date.now(), failed: false };
+      entry.p = this.load(symbol).catch((e) => { entry.failed = true; throw e; });
+      this.mem.set(symbol, entry);
+      return entry.p;
+    }
+
+    async load(symbol) {
+      const isIndex = symbol === this.indexSymbol;
+      const out = { symbol: symbol, quarterly: null, daily: null, sources: [] };
+      const qs = [
+        '?q=code:' + encodeURIComponent(symbol) + '~itemCode:51006,51012&sort=reportDate:asc&size=10000',
+        '?filter=itemCode:51006,51012&where=code:' + encodeURIComponent(symbol) + '&order=reportDate&size=10000',
+      ];
+      outer: for (const base of this.vndUrls) {
+        for (const q of qs) {
+          try {
+            const d = parseVndRatioHistory(await fetchJson(base + q));
+            if (d) { out.daily = d; out.sources.push('VNDirect'); break outer; }
+          } catch (e) { /* thử cách gọi sau */ }
+        }
+      }
+      if (!out.daily && !isIndex) {
+        try {
+          const q = parseTcbsHistory(await fetchJson(this.tcbsUrl + 'finance/' + encodeURIComponent(symbol) + '/financialratio?yearly=0&isAll=true'));
+          if (q.length >= 4) { out.quarterly = q; out.sources.push('TCBS'); }
+        } catch (e) { /* thử nguồn sau */ }
+      }
+      if (!out.quarterly && !out.daily) {
+        try {
+          const sym = isIndex ? this.indexProxy : symbol;
+          const d = parseTcbsEvaluation(await fetchJson(this.tcbsUrl + 'evaluation/' + encodeURIComponent(sym) + '/historical-chart?period=5&tWindow=D'), isIndex);
+          if (d) { out.daily = d; out.sources.push('TCBS'); }
+        } catch (e) { /* hết nguồn */ }
+      }
+      if (!out.quarterly && !out.daily) throw new DataError('Chưa lấy được lịch sử P/E, P/B của ' + (isIndex ? 'VN-Index' : 'mã ' + symbol) + '.', symbol);
+      return out;
+    }
+  }
+
+  // TCBS financialratio (mảng quý mới nhất trước, hoặc { data }) → [{ year, quarter, eps, bvps, pe, pb }] cũ → mới (hàm thuần).
+  function parseTcbsHistory(json) {
+    const list = Array.isArray(json) ? json : (json && json.data) || [];
+    const n = (r, k) => (r[k] != null && r[k] !== '' && isFinite(+r[k]) ? +r[k] : null);
+    const out = [];
+    list.forEach(function (r) {
+      if (!r || !(+r.year > 1990)) return;
+      const q = r.quarter == null || r.quarter === '' || +r.quarter === 5 ? null : +r.quarter;
+      const row = { year: +r.year, quarter: q, eps: n(r, 'earningPerShare'), bvps: n(r, 'bookValuePerShare'), pe: n(r, 'priceToEarning'), pb: n(r, 'priceToBook') };
+      if (row.eps != null || row.bvps != null) out.push(row);
+    });
+    out.sort((a, b) => a.year - b.year || (a.quarter || 4) - (b.quarter || 4));
+    return out;
+  }
+
+  // VNDirect /v4/ratios: { data: [{ itemCode | ratioCode | itemName, value, reportDate }] } → { pe: [{ date, v }], pb } | null
+  // (mỗi chỉ tiêu cần ≥ 20 ngày; hàm thuần).
+  function parseVndRatioHistory(json) {
+    const by = { pe: {}, pb: {} };
+    ((json && json.data) || []).forEach(function (o) {
+      const v = Number(o && o.value);
+      const date = o && String(o.reportDate || o.date || '').slice(0, 10);
+      if (!isFinite(v) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+      const code = String(o.itemCode || ''), name = String(o.ratioCode || o.itemName || '');
+      const k = code === '51006' || /^P\/?E$|PRICE_TO_EARNINGS/i.test(name) ? 'pe' : code === '51012' || /^P\/?B$|PRICE_TO_BOOK/i.test(name) ? 'pb' : null;
+      if (k) by[k][date] = v;
+    });
+    const list = (m) => Object.keys(m).sort().map((d) => ({ date: d, v: m[d] }));
+    const out = { pe: list(by.pe), pb: list(by.pb) };
+    return out.pe.length >= 20 || out.pb.length >= 20 ? out : null;
+  }
+
+  // TCBS evaluation/historical-chart: { data: [{ pe, pb, indexPe, indexPb, from: 'YYYY-MM-DD' }] } → { pe, pb } | null (hàm thuần).
+  function parseTcbsEvaluation(json, useIndex) {
+    const list = (json && json.data) || (Array.isArray(json) ? json : []);
+    const pe = [], pb = [];
+    list.forEach(function (r) {
+      const date = r && String(r.from || r.date || '').slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+      const e = Number(useIndex ? r.indexPe : r.pe), b = Number(useIndex ? r.indexPb : r.pb);
+      if (r[useIndex ? 'indexPe' : 'pe'] != null && isFinite(e)) pe.push({ date: date, v: e });
+      if (r[useIndex ? 'indexPb' : 'pb'] != null && isFinite(b)) pb.push({ date: date, v: b });
+    });
+    const sort = (a) => a.sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0));
+    return pe.length >= 20 || pb.length >= 20 ? { pe: sort(pe), pb: sort(pb) } : null;
+  }
+
   // ---------- Tải sẵn tin tức khi vào web (khung index.html gọi sau khi đăng nhập) ----------
   // Tin news-crawler newsDays ngày (thẻ Tin tức ở Tổng quan, tab Tin tức của Đồ thị kỹ thuật) + RSS mọi báo của trang Đọc báo
   // (VST.config.reader). Kết quả vào bộ nhớ đệm chung (sharedMap) nên các trang con mở ra là có tin ngay. Lỗi thì bỏ qua:
@@ -2686,6 +2799,10 @@ window.VST = window.VST || {};
   FundamentalSource.parseVnd = parseVndRatios;
   FundamentalSource.parseVndMulti = parseVndRatiosMulti;
   FundamentalSource.parseTcbs = parseTcbsRatios;
+  VST.ValuationHistorySource = ValuationHistorySource;
+  ValuationHistorySource.parseTcbs = parseTcbsHistory;
+  ValuationHistorySource.parseVnd = parseVndRatioHistory;
+  ValuationHistorySource.parseTcbsEval = parseTcbsEvaluation;
   VST.VndirectSource = VndirectSource;
   VST.BinanceSource = BinanceSource;
   VST.MarketRouter = MarketRouter;
