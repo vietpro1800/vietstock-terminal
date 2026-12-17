@@ -79,7 +79,7 @@
       if (active >= rows.length) active = rows.length - 1;
       ul.innerHTML = rows.map((a, i) =>
         '<li role="option" data-i="' + i + '" class="ss-row' + (i === active ? ' on' : '') + '" aria-selected="' + (i === active) + '">' +
-          '<b class="ss-sym">' + esc(a.symbol) + '</b>' +
+          '<b class="ss-sym">' + esc(a.display || a.symbol) + '</b>' +
           '<span class="ss-name">' + esc(a.name || '') + '</span>' +
           '<span class="ss-type ss-t-' + esc(a.type) + '">' + esc(typeLabel(a.type)) + '</span>' +
           '<span class="ss-ex">' + esc(a.exchange || '') + '</span>' +

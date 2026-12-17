@@ -49,6 +49,8 @@ VST.auth.guard().then(function (ctx) {
     /^(VNINDEX|VN30|HNX|HNX30|UPCOM|VN100)$/.test(s));
   // Gõ tắt / kiểu TradingView → mã chuẩn: "EUR/USD" → EURUSD, GOLD → XAUUSD, SOL → SOLUSDT, BINANCE:BTCUSDT → BTCUSD.
   const canonical = (s) => (VST.assets ? VST.assets.canonical(s, isVnSymbol) : s);
+  // Mã hiển thị: cổ phiếu Mỹ trùng mã VN lưu nội bộ khác (CATUS = CAT, BRKB = BRK.B), hiện lại mã gốc.
+  const shown = (s) => (VST.assets && VST.assets.display ? VST.assets.display(s) : s);
   // Hợp đồng tương lai VN30 (dữ liệu nến VNDirect như cổ phiếu, giá theo điểm; không có sổ lệnh SSI theo mã này).
   const derivatives = {};
   cfg.derivatives.contracts.forEach(function (c) { derivatives[c.symbol] = c; });
@@ -166,10 +168,10 @@ VST.auth.guard().then(function (ctx) {
       else savePrefs();
     },
     symbol: function () { return cur().symbol; },
-    // Thị trường của mã ô đang chọn (khung chọn mã mặc định khi vào Đồ thị kỹ thuật từ Forex & Vàng / Coin).
+    // Thị trường của mã ô đang chọn (khung chọn mã mặc định khi vào Đồ thị kỹ thuật từ Forex & Vàng / Coin / CK Mỹ).
     marketOf: function () {
       const a = assetOf(cur().symbol);
-      return !a ? 'vn' : a.type === 'crypto' ? 'cr' : 'fx';
+      return !a ? 'vn' : a.type === 'crypto' ? 'cr' : a.type === 'us' ? 'us' : 'fx';
     },
   };
   bindWatch();
@@ -506,7 +508,7 @@ VST.auth.guard().then(function (ctx) {
     const r = rt[i], c = state.cells[i];
     if (!r) return;
     const asset = assetOf(c.symbol), deriv = derivatives[c.symbol] || null;
-    r.el.querySelector('.fa-c-sym').textContent = c.symbol;
+    r.el.querySelector('.fa-c-sym').textContent = shown(c.symbol);
     r.el.querySelector('.fa-name').textContent = asset ? asset.name : deriv ? deriv.name : '';
     r.el.querySelector('.fa-c-tf').textContent = cfg.timeframes[c.tfKey].label;
   }
@@ -552,10 +554,10 @@ VST.auth.guard().then(function (ctx) {
       }
     });
     $('symbol-input').value = '';
-    $('symbol-input').placeholder = c.symbol;
+    $('symbol-input').placeholder = shown(c.symbol);
     $('chart-type').value = c.chartType;
     $('layout-sel').value = String(state.layout);
-    document.title = c.symbol + ' · ThảoChi Stock';
+    document.title = shown(c.symbol) + ' · ThảoChi Stock';
     renderScale();
     renderTf();
     renderReplayBtn();

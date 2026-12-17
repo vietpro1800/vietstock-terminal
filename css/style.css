@@ -5356,6 +5356,7 @@ select.crs-in { flex-basis: 92px; width: 92px; }
 .ss-t-crypto { color: var(--fa-ref); }
 .ss-t-commodity { color: var(--fa-bb); }
 .ss-t-index, .ss-t-deriv { color: var(--fa-up); }
+.ss-t-us { color: var(--fa-tab); }
 .ss-empty { padding: 14px 10px; color: var(--fa-dim); }
 .ss-foot { margin: 0; padding: 6px 10px; color: var(--fa-dim); font-size: 11px; border-top: 1px solid var(--fa-line); flex: none; }
 @media (min-width: 560px) {

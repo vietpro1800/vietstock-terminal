@@ -90,6 +90,8 @@
     SPX: ['SP500', 'S&P500', 'GSPC', 'US500'], NASDAQ: ['IXIC', 'COMP', 'NASDAQCOMPOSITE'], NDXUS: ['NDX', 'NASDAQ100', 'US100'],
     DJI: ['DOW', 'DOWJONES', 'US30', 'DJIA'], RUT: ['RUSSELL', 'RUSSELL2000'], VIXUS: ['VIX'], SOX: ['PHLX'],
   };
+  // Chỉ số có mã nội bộ khác tên quen gọi (NDX, VIX trùng/gần mã VN nên lưu thêm đuôi US).
+  const US_INDEX_TICKER = { NDXUS: 'NDX', VIXUS: 'VIX' };
   function usData() {
     const U = VST.usUniverse;
     if (!U) return null;
@@ -99,7 +101,8 @@
     (U.sectors || []).forEach(function (x) { sectorName[x.id] = x.name; });
     const add = function (e) { by[e.symbol] = e; if (!byTicker[e.ticker]) byTicker[e.ticker] = e.symbol; list.push(e); };
     (U.indices || []).forEach(function (r) {
-      add({ symbol: r[0], ticker: r[0], display: r[0], yahoo: r[1], name: r[2], type: 'us', kind: 'index', exchange: 'Chỉ số Mỹ',
+      const t = US_INDEX_TICKER[r[0]] || r[0];
+      add({ symbol: r[0], ticker: t, display: t, yahoo: r[1], name: r[2], type: 'us', kind: 'index', exchange: 'Chỉ số Mỹ',
         src: 'us', decimals: 2, aliases: US_INDEX_ALIASES[r[0]] || [] });
     });
     (U.stocks || []).forEach(function (r) {

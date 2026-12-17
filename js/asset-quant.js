@@ -1,4 +1,4 @@
-// Quant cho tài sản thế giới (Forex, vàng, coin) — hàm thuần, không DOM, không mạng; chạy được trong Node.
+// Quant cho tài sản thế giới (Forex, vàng, coin, chứng khoán Mỹ) — hàm thuần, không DOM, không mạng; chạy được trong Node.
 // Dùng lại công cụ backtest chung (VST.backtest.run / metrics / rank) với quy tắc giao dịch riêng:
 //   - không T+2 (khớp phiên sau khi có tín hiệu), không biên độ trần/sàn, không thuế bán, không lô 100;
 //   - bán khống được (forex, vàng, coin đều có cả 2 chiều qua CFD / hợp đồng vĩnh cửu), đòn bẩy tùy chọn;
@@ -13,6 +13,7 @@
     forex: { fee: 0.0001, ppy: 260, label: 'Forex' },  // ~1 pip EUR/USD
     gold: { fee: 0.0002, ppy: 260, label: 'Vàng' },
     coin: { fee: 0.001, ppy: 365, label: 'Coin' },     // phí taker Binance spot 0,1%
+    usstock: { fee: 0.0005, ppy: 252, label: 'Chứng khoán Mỹ' }, // không hoa hồng, ~0,05% chênh lệch giá + phí SEC/FINRA
   };
   const LEVERAGES = [1, 2, 3, 5, 10];
   const PERIODS = [

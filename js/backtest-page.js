@@ -169,7 +169,7 @@ VST.auth.guard().then(function (ctx) {
     let symbol = $('bt-symbol').value.trim().toUpperCase();
     if (MK) {
       symbol = M.normSymbol(MK, symbol);
-      if (!symbol) throw new Error(MK.id === 'cr' ? 'Vui lòng nhập coin hợp lệ, ví dụ BTC, ETH, SOL.' : 'Vui lòng nhập cặp tiền hoặc vàng hợp lệ, ví dụ EURUSD, XAUUSD.');
+      if (!symbol) throw new Error(MK.symbolHint);
     } else if (!/^[A-Z0-9]{2,10}$/.test(symbol)) throw new Error('Vui lòng nhập mã chứng khoán hợp lệ, ví dụ HPG.');
     if ($('bt-symbol').value !== symbol) { $('bt-symbol').value = symbol; if (MK) fillStrategies($('bt-strategy').value); }
 
@@ -293,7 +293,7 @@ VST.auth.guard().then(function (ctx) {
         const lot = s.costs.lotSize;
         warnings.push('Phí ' + fmtNum(s.fee * 100, 4) + '% mỗi chiều, không thuế, mua bán trong ngày (T+0), bán khống được' +
           (s.leverage > 1 ? ', đòn bẩy ' + s.leverage + 'x (lãi/lỗ đã nhân đòn bẩy)' : '') + ', khối lượng làm tròn theo bước ' + M.fmtQty(lot) +
-          '. Chưa tính ' + (MK.id === 'cr' ? 'phí funding của hợp đồng vĩnh cửu' : 'phí qua đêm (swap)') + ', chênh lệch giá mua bán, gọi ký quỹ và cháy tài khoản.');
+          '. Chưa tính ' + MK.carryNote + ', chênh lệch giá mua bán, gọi ký quỹ và cháy tài khoản.');
         if (!M.hasVolume(s.symbol)) warnings.push(M.label(s.symbol) + ' lấy từ tỷ giá tham chiếu ECB (mỗi ngày 1 giá, không có khối lượng): giá mở cửa = giá phiên trước, nên các chiến lược theo khối lượng bị ẩn.');
       }
       if (bars[startIndex].time - s.start > 15 * DAY) {
