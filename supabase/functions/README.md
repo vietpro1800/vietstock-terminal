@@ -66,3 +66,19 @@ npx supabase functions deploy vst-macro --project-ref vrotlzkbcedsodbvhbqn --no-
   Tài khoản thường chỉ đọc bảng.
 - Kiểm tra: `…/vst-macro?vncheck=list` (danh sách file), `…/vst-macro?vncheck=1&u=<địa chỉ file>&post=<id bài>` (số dòng đọc được).
   File đổi bố cục: thêm `&dump=titles` hoặc `&dump=<tên sheet>` rồi xem log của hàm.
+
+## `vst-us` — dữ liệu chứng khoán Mỹ
+
+Trình duyệt không gọi thẳng được Yahoo Finance / Nasdaq (bị chặn CORS). Hàm này gọi hộ và trả nến (ngày, giờ, phút), giá gần nhất
+nhiều mã một lượt, và bảng screener Nasdaq (giá, % ngày, khối lượng, vốn hóa, ngành của mọi cổ phiếu niêm yết Mỹ) cho các trang Chứng khoán Mỹ.
+
+- Chỉ người dùng đã đăng nhập, đang `active` và được cấp mục `us` hoặc `dashboard` gọi được (hàm tự kiểm như `vst-ticks`); CORS theo `ALLOWED_ORIGINS`.
+- Không dùng khóa bí mật nào; tắt "Verify JWT" như `vst-ticks`. Chỉ nhận mã hợp lệ, giới hạn số mã mỗi lượt.
+- Có bộ nhớ đệm trong hàm: nến phút 60 giây, nến ngày 5 phút, giá 30 giây, screener 3 phút.
+- Nguồn miễn phí, không chính thức: có thể đổi định dạng hoặc chặn bất cứ lúc nào; giá chậm khoảng 15 phút.
+- Triển khai như `vst-ticks` (tên hàm `vst-us`, dán cả `index.ts` và `us.ts`), hoặc:
+
+```bash
+npx supabase functions deploy vst-us --project-ref vrotlzkbcedsodbvhbqn --no-verify-jwt
+```
+
