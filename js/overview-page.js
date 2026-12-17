@@ -9,6 +9,7 @@ VST.auth.guard().then(function (ctx) {
 
   // Nút "?" giải thích thẻ Nổi bật phiên (js/help-tips.js).
   if (VST.helpTips) VST.helpTips.mount({
+    'ov-fg-title': 'Chỉ số tự tính 0–100 đo tâm lý thị trường chứng khoán Việt Nam, theo cách của CNN Fear & Greed: gộp 6 thành phần (đà tăng VN-Index, biến động kiểu VIX, khối lượng phiên tăng/giảm, số mã lập đỉnh/đáy 52 tuần, số mã tăng/giảm, % mã trên MA50), mỗi thành phần chấm theo vị trí so với 250 phiên gần nhất rồi lấy trung bình. Dưới 25 là sợ hãi tột độ, trên 75 là tham lam tột độ. Không phải số liệu chính thức; xem mục Cách tính trong thẻ.',
     'ov-hot-title': 'Thanh khoản: giá trị khớp lệnh hôm nay so với trung bình 20 phiên trước. Từ × 1,2 (xanh) là sôi động hơn bình thường, từ × 0,8 trở xuống (đỏ) là trầm lắng. Số có dấu ≈ là tạm tính trong phiên theo các mã đang nhận giá realtime. Top GTGD, Top KL: 10 mã có giá trị hoặc khối lượng khớp lệnh lớn nhất. Trần, Sàn: mã đang ở giá trần hoặc giá sàn, xếp theo giá trị giao dịch.',
   });
   const cfg = VST.config;
@@ -39,7 +40,10 @@ VST.auth.guard().then(function (ctx) {
   const TURN_REFRESH_MS = 3600000;
   // % mã trên đường MA (js/ma-breadth-card.js): toàn bộ mã 3 sàn trong VST.universe.
   const maCard = new VST.MaBreadthCard({ body: $('ov-ma'), sel: $('ov-ma-sel'), note: $('ov-ma-note'),
-    source: new VST.MaBreadthSource(), symbols: maSymbols, priceOf: livePrice });
+    source: new VST.MaBreadthSource(), symbols: maSymbols, priceOf: livePrice,
+    onData: function (store, err) { fgCard.setStore(store, err); } });
+  // Sợ hãi & Tham lam (js/fear-greed.js, js/fear-greed-card.js): nến VN-Index + bảng giá toàn thị trường của thẻ MA ở trên.
+  const fgCard = new VST.FearGreedCard({ body: $('ov-fg'), note: $('ov-fg-note'), source: source });
 
   const group = cfg.priceboard.groups.find((g) => g.id === ocfg.group) || cfg.priceboard.groups[0];
   const watchlist = loadWatchlist();
@@ -209,6 +213,7 @@ VST.auth.guard().then(function (ctx) {
     loadForeign(); // tự bỏ qua nếu chưa tới FOREIGN_REFRESH_MS
     loadTurnover(); // tự bỏ qua nếu chưa tới TURN_REFRESH_MS
     maCard.tick();  // tự bỏ qua nếu chưa tới hạn
+    fgCard.tick();  // nến VN-Index: đọc lại mỗi giờ
   }, 15000);
   setInterval(function () { if (!document.hidden && state.news) renderNews(); }, 60000); // "x phút trước"
   setInterval(function () { if (!document.hidden) renderRadarState(); }, 5000);
@@ -312,6 +317,7 @@ VST.auth.guard().then(function (ctx) {
       watchRealtime();
       loadBoard();
       renderForeign(); // đã có nến VN-Index: đánh dấu phiên thiếu số liệu, phiên đang diễn ra
+      fgCard.start(); // 1 lệnh nến VN-Index ~3 năm
       maCard.start(); // sau lượt tải đầu để không tranh mạng với các thẻ khác
     } catch (err) {
       showNotice(messageOf(err));

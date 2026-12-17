@@ -1,7 +1,8 @@
 // Thẻ "% mã trên đường MA" (Tổng quan thị trường): nút chọn MA10/20/50/100/200 (chọn nhiều = mã nằm trên tất cả đường đã chọn),
 // tỷ lệ từng sàn HOSE/HNX/UPCoM + 3 sàn, bảng tỷ lệ từng đường, biểu đồ diễn biến 20/60/120 phiên (rê chuột / chạm / phím mũi tên).
 // Hàm tính ở js/ma-breadth.js, dữ liệu VST.MaBreadthSource (js/data.js). Lựa chọn lưu localStorage `vst.overview.ma.v1` = { sel, span }.
-// new VST.MaBreadthCard({ body, sel, note, source, symbols: () => [{ symbol, exchange }], priceOf: (mã) => giá realtime | null })
+// new VST.MaBreadthCard({ body, sel, note, source, symbols: () => [{ symbol, exchange }], priceOf: (mã) => giá realtime | null,
+//   onData: (bảng giá | null, lỗi) => … — thẻ Sợ hãi & Tham lam dùng lại bảng giá, không tải thêm })
 //   start()  tải lần đầu; tick() gọi định kỳ (tự tải lại khi tới hạn); render() vẽ lại (giá realtime mới).
 window.VST = window.VST || {};
 
@@ -84,8 +85,10 @@ window.VST = window.VST || {};
         this.data = M().compute(r, { days: SPANS[SPANS.length - 1][0] });
         this.pending = r.pending;
         this.liveRes = null;
+        if (this.o.onData) this.o.onData(r, '');
       } catch (e) {
         this.error = (e && e.message) || 'Không tải được dữ liệu.';
+        if (this.o.onData) this.o.onData(null, this.error);
       } finally {
         this.loading = false;
         this.progress = null;
