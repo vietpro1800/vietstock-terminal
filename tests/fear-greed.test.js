@@ -131,9 +131,8 @@
     near(r.raw.momentum[199], (bars[199].close / (s / 125) - 1) * 100, 1e-9, 'momentum');
     const ret = [];
     for (let j = 180; j <= 199; j++) ret.push(Math.log(bars[j].close / bars[j - 1].close));
-    const m = ret.reduce((a, b) => a + b, 0) / 20;
-    const sd = Math.sqrt(ret.reduce((a, b) => a + (b - m) * (b - m), 0) / 19);
-    near(r.vix[199], sd * Math.sqrt(252) * 100, 1e-6, 'vix');
+    const rms = Math.sqrt(ret.reduce((a, b) => a + b * b, 0) / 20); // không trừ trung bình: giảm đều mỗi phiên vẫn là biến động lớn
+    near(r.vix[199], rms * Math.sqrt(252) * 100, 1e-6, 'vix');
     ok(r.raw.vol[199] != null && r.raw.vol[68] == null, 'vol cần 20 + 50 phiên');
     let up = 0, tot = 0;
     for (let j = 180; j <= 199; j++) {
@@ -275,11 +274,12 @@
     const dates = sessions('2023-01-02', 600);
     const idx = indexBars(dates, 5);
     const st = indexBars(dates, 9);
-    const full = F.computeSymbol({ bars: st, index: idx, symbol: 'FPT' });
+    const full = F.computeSymbol({ bars: st, index: idx, symbol: 'FPT', exchange: 'hose' });
     const cut = 520;
-    const part = F.computeSymbol({ bars: st.slice(0, cut), index: idx.slice(0, cut), symbol: 'FPT' });
+    const part = F.computeSymbol({ bars: st.slice(0, cut), index: idx.slice(0, cut), symbol: 'FPT', exchange: 'hose' });
     for (let i = 0; i < cut; i++) {
       eq(part.value[i], full.value[i], 'phiên ' + i);
+      eq(part.streak[i], full.streak[i], 'khóa phiên ' + i);
       F.SYMBOL_COMPONENTS.forEach((c) => eq(part.comps[c.id].score[i], full.comps[c.id].score[i], c.id + ' phiên ' + i));
     }
     const self = F.computeSymbol({ bars: idx, index: idx, symbol: 'VNINDEX', isIndex: true });
@@ -288,6 +288,64 @@
     eq(self.n[599], 5);
     const noIdx = F.computeSymbol({ bars: st, index: null, symbol: 'FPT' });
     eq(noIdx.n[599], 5);
+  });
+
+  // Mã bình thường 300 phiên rồi khóa sàn (hoặc trần) `k` phiên liền, khớp rất ít (như DCL tháng 12/2026).
+  function lockedBars(dates, n, k, dir, band) {
+    const r = rng(41), out = [];
+    let p = 30;
+    for (let i = 0; i < n; i++) {
+      const lock = i >= n - k;
+      const ref = p;
+      p = lock ? Math.round(ref * (1 + dir * band) * 100) / 100 : Math.round(ref * (1 + (r() - 0.5) * 0.04) * 100) / 100;
+      const v = lock ? 200 + Math.round(r() * 500) : 500000 + Math.round(r() * 500000);
+      out.push({ time: unix(dates[i]), open: lock ? p : ref, high: lock ? p : Math.max(ref, p) * 1.005, low: lock ? p : Math.min(ref, p) * 0.995, close: p, volume: v });
+    }
+    return out;
+  }
+
+  test('locks: nhận phiên khóa sàn / trần theo biên độ sàn', function () {
+    const c = [10, 9.3, 8.65, 8.7, 9.3, 9.0];
+    const h = [10, 9.6, 8.65, 8.8, 9.3, 9.5];
+    const l = [10, 9.3, 8.65, 8.6, 9.0, 9.0];
+    same(F.locks(c, h, l, 0.07, F.DEFAULTS), [0, -1, -1, 0, 1, 0]);
+    same(F.locks(c, h, l, null, F.DEFAULTS), [0, 0, 0, 0, 0, 0], 'không biết sàn → không nhận');
+    same(F.locks(c, h, l, 0.10, F.DEFAULTS), [0, 0, 0, 0, 0, 0], 'HNX biên độ 10%');
+    same(F.locks([10, 9.3], [10, 9.6], [10, 9.2], 0.07, F.DEFAULTS), [0, 0], 'đóng cửa trên giá thấp nhất → không phải khóa');
+  });
+
+  test('computeSymbol: giảm sàn liên tiếp → chỉ số giảm dần về 0, không nhích lên', function () {
+    const dates = sessions('2025-01-01', 320);
+    const idx = indexBars(dates, 3);
+    const bars = lockedBars(dates, 320, 15, -1, 0.07);
+    const res = F.computeSymbol({ bars: bars, index: idx, symbol: 'DCL', exchange: 'hose' });
+    const v = res.value.slice(305);
+    eq(res.streak[319], -15);
+    eq(res.streak[304], 0);
+    for (let j = 1; j < v.length; j++) ok(v[j] <= v[j - 1], 'không tăng lên khi tiếp tục giảm sàn: ' + v.join(', '));
+    ok(v[0] <= 20, 'phiên khóa sàn đầu ≤ 20');
+    eq(v[v.length - 1], 0);
+    // Không có giới hạn (chỉ nhờ các thành phần) cũng phải ở mức sợ hãi tột độ sau vài phiên.
+    const free = F.computeSymbol({ bars: bars, index: idx, symbol: 'DCL', exchange: 'hose' }, { lockCap: 100, lockStep: 0 });
+    ok(free.value.slice(310).every((x) => x <= 10), 'thành phần đã phản ánh: ' + free.value.slice(310).join(', '));
+    ok(free.comps.volume.raw[319] < -40, 'phiên khóa sàn tính KL bình thường');
+    eq(free.comps.range52.score[319], 0, 'nằm ở đáy 52 tuần = 0 điểm, không nhích lên vì bằng nhau');
+    ok(res.vix[319] > 100, 'biến động lớn dù giảm đều mỗi phiên');
+    // Không biết sàn → không giới hạn; thông tin khóa rỗng.
+    const unk = F.computeSymbol({ bars: bars, index: idx, symbol: 'DCL' });
+    ok(unk.streak.every((x) => x === 0));
+    ok(F.describe('volume', -50, res, 319).indexOf('phiên khóa sàn/trần') > 0);
+  });
+
+  test('computeSymbol: tăng trần liên tiếp → chỉ số lên tham lam tột độ', function () {
+    const dates = sessions('2025-01-01', 320);
+    const idx = indexBars(dates, 3);
+    const bars = lockedBars(dates, 320, 8, 1, 0.15);
+    const res = F.computeSymbol({ bars: bars, index: idx, symbol: 'ABC', exchange: 'upcom' });
+    eq(res.streak[319], 8);
+    const v = res.value.slice(312);
+    for (let j = 1; j < v.length; j++) ok(v[j] >= v[j - 1], 'không giảm khi tiếp tục tăng trần: ' + v.join(', '));
+    ok(v[0] >= 80 && v[v.length - 1] === 100, v.join(', '));
   });
 
   test('buckets: gộp cột khi quá nhiều phiên, nhóm cuối kết thúc ở phiên mới nhất', function () {

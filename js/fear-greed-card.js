@@ -172,7 +172,9 @@ window.VST = window.VST || {};
     recompute() {
       if (this.mode === 'symbol') {
         const s = this.sym;
-        this.res = s && s.bars && s.bars.length ? F().computeSymbol({ bars: s.bars, index: this.index, symbol: s.symbol, isIndex: s.isIndex }) : null;
+        const info = s && VST.universe && VST.universe.info && VST.universe.info[s.symbol];
+        this.res = s && s.bars && s.bars.length ? F().computeSymbol({ bars: s.bars, index: this.index, symbol: s.symbol, isIndex: s.isIndex,
+          exchange: info ? info.exchange : '' }) : null;
       } else {
         this.res = this.index && this.index.length ? F().compute({ index: this.index, store: this.store }) : null;
       }
@@ -237,7 +239,12 @@ window.VST = window.VST || {};
         } else if (r.n[i] < total) {
           notes.push('Thành phần thiếu lịch sử không tính vào phiên đó; các phiên cũ có thể ít thành phần hơn.');
         }
-      } else if (r.n[i] < total) {
+      } else {
+        const k = r.streak ? r.streak[i] : 0;
+        if (k) notes.push('Phiên này ' + (k < 0 ? 'đóng cửa giảm sàn' : 'đóng cửa tăng trần') + (Math.abs(k) > 1 ? ' ' + Math.abs(k) + ' phiên liên tiếp' : '') +
+          (r.capped && r.capped[i] ? ', nên chỉ số được giới hạn ' + (k < 0 ? 'tối đa ' : 'tối thiểu ') + r.value[i] + ' điểm.' : '.'));
+      }
+      if (this.mode === 'symbol' && r.n[i] < total) {
         notes.push('Mã chưa đủ lịch sử cho mọi thành phần (cần khoảng 1 năm giao dịch); chỉ số tính trên các thành phần đã có điểm.');
       }
       if (this.error) notes.push('Lần cập nhật gần nhất lỗi: ' + esc(this.error));
@@ -256,7 +263,10 @@ window.VST = window.VST || {};
         'biến động càng cao điểm càng thấp.</p>';
       const diff = this.mode === 'symbol' ?
         '<p>Khác bản thị trường: một mã không có độ rộng thị trường, nên 3 thành phần đỉnh/đáy 52 tuần, mã tăng/giảm, % mã trên MA50 được thay bằng ' +
-        'vị trí trong biên độ 52 tuần, RSI 14 và mức mạnh/yếu so với VN-Index. Điểm so với lịch sử của chính mã, nên 2 mã cùng 70 điểm chưa chắc giống nhau về mức tăng.</p>' :
+        'vị trí trong biên độ 52 tuần, RSI 14 và mức mạnh/yếu so với VN-Index. Điểm so với lịch sử của chính mã, nên 2 mã cùng 70 điểm chưa chắc giống nhau về mức tăng.</p>' +
+        '<p>Phiên khóa sàn (giảm hết biên độ, đóng cửa ở giá thấp nhất): giảm sàn liên tiếp thì chỉ số không vượt 20, 15, 10, 5 rồi 0 điểm; tăng trần liên tiếp thì không dưới 80, 85, 90, 95 rồi 100. ' +
+        'Phiên khóa thường khớp rất ít, nên khi tính khối lượng tăng/giảm, phiên đó được tính bằng khối lượng trung bình các phiên bình thường trước đó. ' +
+        'Nếu cả phiên không khớp lệnh nào, nguồn dữ liệu ghi giá đứng yên nên không nhận ra được.</p>' :
         '<p>Khung 3 năm, 5 năm, Toàn bộ: VN-Index có lịch sử từ năm 2000 nên 3 thành phần VN-Index tính được cho cả giai đoạn; ' +
         '3 thành phần toàn thị trường chỉ có trong khoảng kho giá cả sàn (khoảng 330 phiên gần nhất). Các phiên trước đó tính trên 3 thành phần VN-Index, ' +
         'vạch đứt trên biểu đồ là phiên đầu tiên có thành phần toàn thị trường (đỉnh/đáy 52 tuần cần thêm 250 phiên nên có điểm muộn nhất). Khi quá nhiều phiên, mỗi cột là trung bình vài phiên liền nhau.</p>';

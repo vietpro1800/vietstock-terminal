@@ -3,8 +3,9 @@
 // Đây là chỉ số TỰ TÍNH, phỏng theo cách làm của CNN Fear & Greed: 6 thành phần, mỗi thành phần chấm 0–100 theo vị trí của giá trị
 // hôm nay so với chính nó trong 250 phiên gần nhất (phân vị: 80 = cao hơn 80% số phiên), rồi lấy trung bình cộng (tỷ trọng bằng nhau).
 // Việt Nam không có quyền chọn chỉ số nên không tính được VIX thật (biến động kỳ vọng từ giá quyền chọn); thành phần "Biến động" dùng
-// biến động thực tế của VN-Index (độ lệch chuẩn lợi suất 20 phiên, năm hóa) so với trung bình 50 phiên của chính nó — như CNN so VIX
-// với đường trung bình 50 ngày. Biến động cao hơn bình thường = sợ hãi (điểm đảo ngược).
+// biến động thực tế của VN-Index (căn trung bình bình phương lợi suất ngày 20 phiên, năm hóa — không trừ trung bình, nên chuỗi giảm đều
+// mỗi phiên vẫn là biến động lớn) so với trung bình 50 phiên của chính nó — như CNN so VIX với đường trung bình 50 ngày.
+// Biến động cao hơn bình thường = sợ hãi (điểm đảo ngược).
 //
 // Thành phần (dữ liệu chỉ đến phiên đang tính, không dùng dữ liệu tương lai):
 //   momentum  Đà tăng VN-Index: giá đóng cửa so với SMA125 (%).
@@ -15,7 +16,12 @@
 //   ma50      % mã có giá đóng cửa trên SMA50, 3 sàn.
 // Bản MỘT MÃ (thẻ ở Tổng quan một mã, computeSymbol): không có độ rộng thị trường nên dùng 6 thành phần tính từ chính nến ngày của mã
 // (SYMBOL_COMPONENTS): đà so MA125, biến động kiểu VIX của chính mã, KL phiên tăng/giảm, vị trí trong biên độ 52 tuần, RSI 14, mạnh/yếu so với
-// VN-Index 20 phiên. Cùng cách chấm (phân vị 250 phiên của chính mã), cùng 5 mức.
+// VN-Index 20 phiên. Cùng cách chấm (phân vị 250 phiên của chính mã; riêng biên độ 52 tuần lấy thẳng vị trí 0–100 vì nằm ở đáy nhiều
+// phiên liền thì phân vị có giá trị bằng nhau lại nhích lên), cùng 5 mức.
+// Khóa sàn / khóa trần (cần biết sàn để có biên độ giá: input.exchange): phiên giảm ≥ biên độ − 0,8 điểm % và đóng cửa ở giá thấp nhất
+// phiên = giảm sàn (ngược lại là tăng trần). Phiên khóa sàn thường gần như không khớp (trắng bên mua) nên KL nhỏ làm thành phần KL
+// tăng/giảm gần như bỏ qua phiên đó → KL tính cho phiên khóa = max(KL, TB KL 20 phiên không khóa trước đó). Chỉ số của phiên khóa sàn
+// thứ k liên tiếp không quá max(0, 25 − 5k) (20, 15, 10, 5, 0); khóa trần thứ k liên tiếp không dưới min(100, 75 + 5k).
 // Lịch sử dài (3 năm, 5 năm, toàn bộ): thành phần VN-Index / một mã có lịch sử từ năm 2000; 3 thành phần toàn thị trường chỉ có trong
 // khoảng của kho giá (~330 phiên) → các phiên cũ hơn tính trên những thành phần có điểm (≥ minComps), số thành phần ghi ở n[i].
 // Giá cổ phiếu: bảng giá đóng cửa theo lịch phiên (VST.MaBreadthSource: { dates, syms: { mã: { ex, c: [giá | null] } } }),
@@ -34,7 +40,7 @@ window.VST = window.VST || {};
     { id: 'momentum', name: 'Đà tăng VN-Index', src: 'index',
       how: 'Giá đóng cửa VN-Index so với đường trung bình 125 phiên. Càng cao hơn đường này càng tham lam.' },
     { id: 'vol', name: 'Biến động (kiểu VIX)', src: 'index', invert: true,
-      how: 'Độ lệch chuẩn lợi suất ngày 20 phiên của VN-Index, năm hóa, so với trung bình 50 phiên của chính nó. Biến động tăng vọt là sợ hãi.' },
+      how: 'Độ lớn biến động ngày của VN-Index 20 phiên (căn trung bình bình phương lợi suất), năm hóa, so với trung bình 50 phiên của chính nó. Biến động tăng vọt là sợ hãi.' },
     { id: 'volume', name: 'Khối lượng tăng/giảm', src: 'index',
       how: 'Khối lượng các phiên VN-Index tăng trừ các phiên giảm, chia tổng khối lượng 20 phiên. Tiền vào mạnh ở phiên tăng là tham lam.' },
     { id: 'strength', name: 'Đỉnh/đáy 52 tuần', src: 'market',
@@ -49,11 +55,11 @@ window.VST = window.VST || {};
     { id: 'momentum', name: 'Đà tăng', src: 'symbol',
       how: 'Giá đóng cửa so với đường trung bình 125 phiên của chính mã. Càng cao hơn đường này càng tham lam.' },
     { id: 'vol', name: 'Biến động (kiểu VIX)', src: 'symbol', invert: true,
-      how: 'Độ lệch chuẩn lợi suất ngày 20 phiên của mã, năm hóa, so với trung bình 50 phiên của chính nó. Biến động tăng vọt là sợ hãi.' },
+      how: 'Độ lớn biến động ngày của mã 20 phiên (căn trung bình bình phương lợi suất, nên giảm sàn đều mỗi phiên vẫn là biến động lớn), năm hóa, so với trung bình 50 phiên của chính nó. Biến động tăng vọt là sợ hãi.' },
     { id: 'volume', name: 'Khối lượng tăng/giảm', src: 'symbol',
-      how: 'Khối lượng các phiên mã tăng trừ các phiên giảm, chia tổng khối lượng 20 phiên.' },
-    { id: 'range52', name: 'Vị trí trong biên độ 52 tuần', src: 'symbol',
-      how: 'Giá đóng cửa nằm ở đâu giữa giá thấp nhất (0%) và cao nhất (100%) của 250 phiên gần nhất.' },
+      how: 'Khối lượng các phiên mã tăng trừ các phiên giảm, chia tổng khối lượng 20 phiên. Phiên khóa sàn / trần (trắng bên mua / bán, khớp rất ít) tính bằng khối lượng trung bình các phiên bình thường trước đó.' },
+    { id: 'range52', name: 'Vị trí trong biên độ 52 tuần', src: 'symbol', direct: true,
+      how: 'Giá đóng cửa nằm ở đâu giữa giá thấp nhất (0) và cao nhất (100) của 250 phiên gần nhất; điểm lấy thẳng vị trí này.' },
     { id: 'rsi', name: 'Sức mạnh giá (RSI 14)', src: 'symbol',
       how: 'Chỉ báo RSI 14 phiên (Wilder). RSI cao là lực mua áp đảo.' },
     { id: 'rel', name: 'Mạnh/yếu so với VN-Index', src: 'symbol',
@@ -65,6 +71,9 @@ window.VST = window.VST || {};
     minComps: 3,     // cần ít nhất ngần này thành phần để có chỉ số
     maLen: 125, volLen: 20, volAvg: 50, volumeLen: 20, sumLen: 10, hiLoLen: 250, breadthMa: 50, stale: 20,
     annual: 252, rsiLen: 14, relLen: 20,
+    bands: { hose: 0.07, hnx: 0.10, upcom: 0.15 }, // biên độ giá theo sàn (khóa sàn / trần)
+    lockTol: 0.008,  // phiên giảm ≥ biên độ − 0,8 điểm % (bước giá, giá điều chỉnh) và đóng cửa ở giá thấp nhất = khóa sàn
+    lockCap: 25, lockStep: 5, // chỉ số phiên khóa sàn thứ k ≤ lockCap − lockStep × k (khóa trần đối xứng)
   };
   const GAUGE_BOUNDS = [0, 25, 45, 56, 76, 100];
 
@@ -117,27 +126,50 @@ window.VST = window.VST || {};
     return s / k;
   }
 
-  // Nến ngày VN-Index (đã bỏ phiên đang diễn ra) → { dates, close, vix (biến động 20 phiên năm hóa, %), raw: { momentum, vol, volume } }.
+  // Khóa sàn (−1) / khóa trần (1) / không (0) mỗi phiên; band = biên độ (0,07…) | null (chỉ số: không có).
+  function locks(close, high, low, band, o) {
+    const out = new Array(close.length).fill(0);
+    if (!(band > 0)) return out;
+    const lim = band - o.lockTol;
+    for (let i = 1; i < close.length; i++) {
+      const r = close[i] / close[i - 1] - 1, c = close[i];
+      if (r <= -lim && !(low[i] > 0 && c > low[i] * (1 + 1e-9))) out[i] = -1;
+      else if (r >= lim && !(high[i] > 0 && c < high[i] * (1 - 1e-9))) out[i] = 1;
+    }
+    return out;
+  }
+
+  // Nến ngày VN-Index (đã bỏ phiên đang diễn ra) → { dates, close, vix (biến động 20 phiên năm hóa, %), lock, raw: { momentum, vol, volume } }.
+  // o.band = biên độ giá của mã (bản một mã) để nhận phiên khóa sàn / trần; không có thì không nhận.
   function indexRaw(bars, o) {
     o = Object.assign({}, DEFAULTS, o);
     const list = (bars || []).filter((b) => b && b.close > 0).slice().sort((a, b) => a.time - b.time);
-    const dates = [], close = [], volu = [];
+    const dates = [], close = [], volu = [], high = [], low = [];
     list.forEach(function (b) {
       const d = dateKey(b.time);
-      if (dates.length && dates[dates.length - 1] === d) { close[close.length - 1] = +b.close; volu[volu.length - 1] = +b.volume || 0; return; }
+      if (dates.length && dates[dates.length - 1] === d) dates.pop(), close.pop(), volu.pop(), high.pop(), low.pop();
       dates.push(d);
       close.push(+b.close);
       volu.push(+b.volume || 0);
+      high.push(+b.high || 0);
+      low.push(+b.low || 0);
     });
     const n = dates.length;
     const ret = close.map((c, i) => (i ? Math.log(c / close[i - 1]) : null));
     const vix = new Array(n).fill(null);
     for (let i = o.volLen; i < n; i++) {
-      let s = 0, s2 = 0;
-      for (let j = i - o.volLen + 1; j <= i; j++) { s += ret[j]; s2 += ret[j] * ret[j]; }
-      const m = s / o.volLen;
-      const v = Math.max(0, (s2 - o.volLen * m * m) / (o.volLen - 1));
-      vix[i] = Math.sqrt(v) * Math.sqrt(o.annual) * 100;
+      let s2 = 0;
+      for (let j = i - o.volLen + 1; j <= i; j++) s2 += ret[j] * ret[j];
+      vix[i] = Math.sqrt(s2 / o.volLen) * Math.sqrt(o.annual) * 100;
+    }
+    const lock = locks(close, high, low, o.band, o);
+    // KL dùng cho thành phần KL: phiên khóa = max(KL, TB KL ≤ volumeLen phiên không khóa trước đó, tìm lùi tối đa 3 × volumeLen phiên).
+    const w = volu.slice();
+    for (let i = 0; i < n; i++) {
+      if (!lock[i]) continue;
+      let s = 0, k = 0;
+      for (let j = i - 1; j >= 0 && j >= i - 3 * o.volumeLen && k < o.volumeLen; j--) if (!lock[j]) { s += volu[j] || 0; k++; }
+      if (k) w[i] = Math.max(volu[i] || 0, s / k);
     }
     const hasVol = volu.some((v) => v > 0);
     const momentum = [], vol = [], volume = [], vixAvg = [];
@@ -150,14 +182,14 @@ window.VST = window.VST || {};
       if (!hasVol || i < o.volumeLen) { volume.push(null); continue; }
       let up = 0, tot = 0;
       for (let j = i - o.volumeLen + 1; j <= i; j++) {
-        const v = volu[j] || 0;
+        const v = w[j] || 0;
         tot += v;
         if (close[j] > close[j - 1]) up += v;
         else if (close[j] < close[j - 1]) up -= v;
       }
       volume.push(tot > 0 ? up / tot * 100 : null);
     }
-    return { dates: dates, close: close, volu: volu, vix: vix, vixAvg: vixAvg, raw: { momentum: momentum, vol: vol, volume: volume } };
+    return { dates: dates, close: close, volu: volu, vix: vix, vixAvg: vixAvg, lock: lock, raw: { momentum: momentum, vol: vol, volume: volume } };
   }
 
   // Bảng giá đóng cửa toàn thị trường → đếm mỗi phiên: { dates, adv, dec, hi, lo, hiLoN (số mã đủ 250 phiên), up50, n50 }.
@@ -311,10 +343,13 @@ window.VST = window.VST || {};
 
   // Bản một mã. input = { bars: nến ngày của mã (không có phiên đang diễn ra), index: nến ngày VN-Index | null, symbol, isIndex }
   // → cùng dạng kết quả với compute (components = SYMBOL_COMPONENTS, label = mã, counts = null, partial = false).
-  // isIndex = mã chính là VN-Index → bỏ thành phần so với VN-Index (luôn 0).
+  // isIndex = mã chính là VN-Index → bỏ thành phần so với VN-Index (luôn 0). input.exchange = 'hose' | 'hnx' | 'upcom' → nhận khóa sàn / trần.
+  // Trả thêm lock (−1 / 0 / 1 mỗi phiên), streak (số phiên khóa liên tiếp tới phiên đó, âm = sàn), capped (chỉ số đã bị giới hạn).
   function computeSymbol(input, opts) {
     const o = Object.assign({}, DEFAULTS, opts);
-    const sx = indexRaw(input && input.bars, o);
+    const ex = input && input.exchange ? String(input.exchange).toLowerCase() : '';
+    const band = input && input.isIndex ? null : (o.bands[ex] || null);
+    const sx = indexRaw(input && input.bars, Object.assign({}, o, { band: band }));
     const D = sx.dates.length;
     const range52 = new Array(D).fill(null);
     const L = o.hiLoLen;
@@ -338,17 +373,28 @@ window.VST = window.VST || {};
     }
     const raw = { momentum: sx.raw.momentum, vol: sx.raw.vol, volume: sx.raw.volume, range52: range52, rsi: rs, rel: rel };
     const comps = {};
-    SYMBOL_COMPONENTS.forEach(function (c) { comps[c.id] = { raw: raw[c.id], score: scoreSeries(raw[c.id], o, c.invert) }; });
-    const value = [], n = [];
+    SYMBOL_COMPONENTS.forEach(function (c) {
+      comps[c.id] = { raw: raw[c.id], score: c.direct ? raw[c.id].map((v) => (v == null ? null : Math.max(0, Math.min(100, v)))) : scoreSeries(raw[c.id], o, c.invert) };
+    });
+    const value = [], n = [], streak = [], capped = [];
+    let run = 0;
     for (let i = 0; i < D; i++) {
+      const lk = sx.lock[i];
+      run = lk === 0 ? 0 : (run && Math.sign(run) === lk ? run + lk : lk);
+      streak.push(run);
       let s = 0, k = 0;
       SYMBOL_COMPONENTS.forEach(function (c) { const sc = comps[c.id].score[i]; if (sc != null) { s += sc; k++; } });
       n.push(k);
-      value.push(k >= o.minComps ? Math.round(s / k) : null);
+      let v = k >= o.minComps ? Math.round(s / k) : null, cap = false;
+      if (v != null && run < 0) { const m = Math.max(0, o.lockCap + o.lockStep * run); if (v > m) { v = m; cap = true; } }
+      if (v != null && run > 0) { const m = Math.min(100, 100 - o.lockCap + o.lockStep * run); if (v < m) { v = m; cap = true; } }
+      value.push(v);
+      capped.push(cap);
     }
     const label = (input && input.symbol) || 'Mã';
     return { dates: sx.dates, value: value, n: n, comps: comps, vix: sx.vix, vixAvg: sx.vixAvg, close: sx.close, counts: null,
-      partial: false, components: SYMBOL_COMPONENTS, label: label, marketFrom: null, noRel: !!(input && input.isIndex) };
+      partial: false, components: SYMBOL_COMPONENTS, label: label, marketFrom: null, noRel: !!(input && input.isIndex),
+      lock: sx.lock, streak: streak, capped: capped, band: band };
   }
 
   // Giá trị phiên lùi `back` phiên từ phiên cuối có chỉ số (0 = mới nhất) → { date, value, level, label } | null.
@@ -390,7 +436,11 @@ window.VST = window.VST || {};
         const v = res && res.vix[i], a = res && res.vixAvg[i];
         return (v != null ? 'Biến động ' + g(v, 1) + '%/năm' : 'Biến động') + (a != null ? ', TB 50 phiên ' + g(a, 1) + '%' : '') + ' (' + f(raw, 0) + '%)';
       }
-      case 'volume': return 'Chênh KL phiên tăng − giảm ' + f(raw, 0) + '% (20 phiên)';
+      case 'volume': {
+        let nl = 0;
+        if (res && res.lock && i != null) for (let j = Math.max(0, i - DEFAULTS.volumeLen + 1); j <= i; j++) if (res.lock[j]) nl++;
+        return 'Chênh KL phiên tăng − giảm ' + f(raw, 0) + '% (20 phiên' + (nl ? ', ' + nl + ' phiên khóa sàn/trần tính theo KL bình thường' : '') + ')';
+      }
       case 'strength': {
         const c = res && res.counts;
         if (c && i != null) {
@@ -420,6 +470,6 @@ window.VST = window.VST || {};
   VST.fearGreed = {
     LEVELS: LEVELS, COMPONENTS: COMPONENTS, SYMBOL_COMPONENTS: SYMBOL_COMPONENTS, DEFAULTS: DEFAULTS, GAUGE_BOUNDS: GAUGE_BOUNDS,
     level: level, pctRank: pctRank, scoreSeries: scoreSeries, indexRaw: indexRaw, marketCounts: marketCounts,
-    marketRaw: marketRaw, compute: compute, computeSymbol: computeSymbol, rsi: rsi, buckets: buckets, at: at, describe: describe, dateKey: dateKey,
+    marketRaw: marketRaw, compute: compute, computeSymbol: computeSymbol, rsi: rsi, locks: locks, buckets: buckets, at: at, describe: describe, dateKey: dateKey,
   };
 })();
