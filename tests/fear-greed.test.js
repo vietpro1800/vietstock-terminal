@@ -169,13 +169,26 @@
       index: idx.filter((b) => F.dateKey(b.time) <= d),
       store: { dates: dates.slice(0, cut), syms: Object.fromEntries(Object.entries(store.syms).map(([k, v]) => [k, { ex: v.ex, c: v.c.slice(0, cut) }])) },
     }, { hiLoLen: 60 });
-    eq(part.dates.length, cut);
-    for (let i = 0; i < cut; i++) {
-      eq(part.value[i], full.value[i], 'chỉ số phiên ' + dates[i]);
-      F.COMPONENTS.forEach((c) => eq(part.comps[c.id].score[i], full.comps[c.id].score[i], c.id + ' phiên ' + dates[i]));
+    eq(part.dates[part.dates.length - 1], d);
+    ok(part.dates.length < full.dates.length);
+    for (let i = 0; i < part.dates.length; i++) {
+      const fi = full.dates.indexOf(part.dates[i]);
+      eq(fi, i, 'cùng lịch phiên ' + part.dates[i]);
+      eq(part.value[i], full.value[fi], 'chỉ số phiên ' + part.dates[i]);
+      F.COMPONENTS.forEach((c) => eq(part.comps[c.id].score[i], full.comps[c.id].score[fi], c.id + ' phiên ' + part.dates[i]));
     }
-    ok(full.value[329] != null && full.n[329] === 6, 'phiên cuối đủ 6 thành phần');
+    const last = full.dates.length - 1;
+    eq(full.dates[last], dates[329], 'lịch dừng ở phiên cuối của bảng giá');
+    ok(full.value[last] != null && full.n[last] === 6, 'phiên cuối đủ 6 thành phần');
     eq(full.partial, false);
+    // Lịch = hợp lịch VN-Index và bảng giá: phiên trước bảng giá chỉ có 3 thành phần VN-Index, marketFrom = phiên đầu đủ 6.
+    const first = full.dates.indexOf(dates[0]);
+    ok(first > 100, 'lịch có các phiên VN-Index trước bảng giá');
+    for (let i = 0; i < first; i++) ok(full.n[i] <= 3, 'phiên ' + full.dates[i] + ' chỉ có thành phần VN-Index');
+    ok(full.marketFrom && full.marketFrom >= dates[0], 'marketFrom nằm trong bảng giá');
+    const mf = full.dates.indexOf(full.marketFrom);
+    eq(full.n[mf] >= 4, true);
+    for (let i = 0; i < mf; i++) ok(full.n[i] <= 3, 'trước marketFrom chỉ có thành phần VN-Index');
   });
 
   test('compute: chỉ số = trung bình làm tròn các điểm thành phần, cần ≥ 3', function () {
@@ -211,6 +224,90 @@
     ok(F.describe('momentum', -2).indexOf('thấp hơn') > 0);
     eq(F.describe('ma50', null), 'Chưa đủ dữ liệu');
     ok(F.describe('ma50', 41.25).indexOf('% mã trên MA50') > 0);
+  });
+
+
+  test('rsi: Wilder, đúng như cách tính chậm', function () {
+    const c = walk(120, 77, 30, 0.08);
+    const got = F.rsi(c, 14);
+    for (let i = 0; i < 14; i++) eq(got[i], null);
+    let g = 0, l = 0;
+    for (let i = 1; i <= 14; i++) { const d = c[i] - c[i - 1]; g += Math.max(d, 0); l += Math.max(-d, 0); }
+    g /= 14; l /= 14;
+    for (let i = 14; i < c.length; i++) {
+      if (i > 14) { const d = c[i] - c[i - 1]; g = (g * 13 + Math.max(d, 0)) / 14; l = (l * 13 + Math.max(-d, 0)) / 14; }
+      near(got[i], 100 - 100 / (1 + g / l), 1e-9, 'RSI phiên ' + i);
+    }
+    eq(F.rsi([5, 5, 5, 5], 2)[3], 50);
+    eq(F.rsi([1, 2, 3, 4], 2)[3], 100);
+  });
+
+  test('computeSymbol: 6 thành phần của một mã, công thức, trung bình', function () {
+    const dates = sessions('2023-01-02', 700);
+    const idx = indexBars(dates, 11);
+    const st = indexBars(dates, 23).map((b) => Object.assign({}, b, { close: Math.round(b.close / 40 * 100) / 100 }));
+    const res = F.computeSymbol({ bars: st, index: idx, symbol: 'HPG' });
+    eq(res.label, 'HPG');
+    eq(res.components, F.SYMBOL_COMPONENTS);
+    eq(res.partial, false);
+    eq(res.dates.length, 700);
+    const i = 650, close = st.map((b) => b.close), ic = idx.map((b) => b.close);
+    const win = close.slice(i - 249, i + 1);
+    const hi = Math.max.apply(null, win), lo = Math.min.apply(null, win);
+    near(res.comps.range52.raw[i], (close[i] - lo) / (hi - lo) * 100, 1e-9, 'vị trí 52 tuần');
+    eq(res.comps.range52.raw[248], null);
+    near(res.comps.rel.raw[i], (close[i] / close[i - 20] - ic[i] / ic[i - 20]) * 100, 1e-9, 'so với VN-Index');
+    near(res.comps.rsi.raw[i], F.rsi(close, 14)[i], 1e-12);
+    let full = 0;
+    res.dates.forEach(function (d, k) {
+      const sc = F.SYMBOL_COMPONENTS.map((c) => res.comps[c.id].score[k]).filter((v) => v != null);
+      eq(res.n[k], sc.length);
+      eq(res.value[k], sc.length >= 3 ? Math.round(sc.reduce((a, b) => a + b, 0) / sc.length) : null, d);
+      if (sc.length === 6) full++;
+    });
+    ok(full > 350, 'đa số phiên cuối đủ 6 thành phần');
+    ok(F.describe('range52', 72.4, res, i).indexOf('72% biên độ 52 tuần') > 0);
+    ok(F.describe('rel', -3.25, res, i).indexOf('Yếu hơn VN-Index 3,3') === 0 || F.describe('rel', -3.25, res, i).indexOf('Yếu hơn VN-Index 3,2') === 0);
+    ok(F.describe('momentum', 2, res, i).indexOf('HPG cao hơn MA125') === 0);
+  });
+
+  test('computeSymbol: không dùng dữ liệu tương lai; mã là VN-Index bỏ thành phần so sánh', function () {
+    const dates = sessions('2023-01-02', 600);
+    const idx = indexBars(dates, 5);
+    const st = indexBars(dates, 9);
+    const full = F.computeSymbol({ bars: st, index: idx, symbol: 'FPT' });
+    const cut = 520;
+    const part = F.computeSymbol({ bars: st.slice(0, cut), index: idx.slice(0, cut), symbol: 'FPT' });
+    for (let i = 0; i < cut; i++) {
+      eq(part.value[i], full.value[i], 'phiên ' + i);
+      F.SYMBOL_COMPONENTS.forEach((c) => eq(part.comps[c.id].score[i], full.comps[c.id].score[i], c.id + ' phiên ' + i));
+    }
+    const self = F.computeSymbol({ bars: idx, index: idx, symbol: 'VNINDEX', isIndex: true });
+    ok(self.comps.rel.raw.every((v) => v == null), 'không so VN-Index với chính nó');
+    eq(self.noRel, true);
+    eq(self.n[599], 5);
+    const noIdx = F.computeSymbol({ bars: st, index: null, symbol: 'FPT' });
+    eq(noIdx.n[599], 5);
+  });
+
+  test('buckets: gộp cột khi quá nhiều phiên, nhóm cuối kết thúc ở phiên mới nhất', function () {
+    const pts = sessions('2020-01-01', 1003).map((d, i) => ({ date: d, value: i % 100, n: i === 2 ? 3 : 6, close: i }));
+    const same3 = F.buckets(pts.slice(0, 3), 10);
+    eq(same3.length, 3);
+    eq(same3[2].end, pts[2].date);
+    eq(same3[0].count, 1);
+    const b = F.buckets(pts, 400);
+    eq(b.length, Math.ceil(1003 / 3));
+    eq(b[b.length - 1].end, pts[1002].date);
+    eq(b[b.length - 1].close, 1002);
+    eq(b[b.length - 1].count, 3);
+    eq(b[0].count, 1); // 1003 = 334 × 3 + 1
+    eq(b.reduce((a, x) => a + x.count, 0), 1003);
+    const g = b.find((x) => x.date <= pts[2].date && x.end >= pts[2].date);
+    eq(g.n, 3);
+    const one = b[b.length - 1];
+    eq(one.value, Math.round((pts[1000].value + pts[1001].value + pts[1002].value) / 3));
+    same(F.buckets([], 10), []);
   });
 
   const fail = results.filter((r) => !r.ok);

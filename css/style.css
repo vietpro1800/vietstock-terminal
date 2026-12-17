@@ -4380,6 +4380,9 @@ a.ov-ix:hover { border-color: var(--border-strong); transform: translateY(-1px);
 .ov-fg-grid line { stroke: var(--border); stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
 .ov-fg-grid line.mid { stroke: var(--border-strong); }
 .ov-fg-svg line.cur { stroke: var(--text); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.ov-fg-bars rect.part { opacity: 0.6; } /* phiên chưa đủ mọi thành phần */
+.ov-fg-svg line.ov-fg-div { stroke: var(--text-dim); stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+.ov-fg-cnote { margin: 0; font-size: var(--fs-xs); }
 .ov-fg-how { font-size: var(--fs-sm); line-height: 1.5; }
 .ov-fg-how summary { min-height: var(--tap); display: flex; align-items: center; cursor: pointer; color: var(--text-dim); font-weight: 600; }
 .ov-fg-how p, .ov-fg-how ul { margin: var(--sp-1) 0 var(--sp-2); }
