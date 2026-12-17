@@ -1365,7 +1365,11 @@ window.VST = window.VST || {};
   // ---------- Lịch sử định giá (thẻ Dải định giá kiểu Bloomberg, js/pe-bands-card.js) ----------
   // get(mã) → { symbol, quarterly: [{ year, quarter, eps, bvps }] | null (đồng mỗi cổ phiếu, EPS 4 quý gần nhất),
   //             daily: { pe: [{ date, v }], pb: [...] } | null (bội số theo ngày), sources: [tên nguồn] }.
-  // Thử lần lượt (CHƯA KIỂM CHỨNG gọi được từ trình duyệt — máy làm tính năng không gọi được các nguồn này):
+  // Thử lần lượt:
+  //   0. Máy chủ trung gian Supabase Edge Function `vst-val` (supabase/functions/vst-val, gọi hộ Vietcap IQ; cần đăng nhập, gửi
+  //      access token + publishable key như vst-ticks; VST.config.valHistory). Cổ phiếu: bội số 4 quý gần nhất cuối mỗi quý từ ~2018
+  //      → EPS, BVPS, SPS, CFPS mỗi cổ phiếu (theo số CP hiện tại, `parseVietcap`); VN-Index: P/E theo ngày từ 2009, P/B từ ~2016.
+  // Các nguồn sau CHƯA KIỂM CHỨNG gọi được từ trình duyệt (TCBS đã đóng API công khai cuối 2026), giữ làm dự phòng:
   //   1. API finfo VNDirect /v4/ratios (lịch sử theo ngày của itemCode 51006 = P/E, 51012 = P/B, cùng hệ thống ratios/latest;
   //      2 tên miền, 2 kiểu tham số); VN-Index dùng mã VNINDEX. Bội số theo ngày → số liệu mỗi cổ phiếu = giá điều chỉnh / bội số,
   //      khớp với giá đã điều chỉnh của biểu đồ.
@@ -1383,6 +1387,11 @@ window.VST = window.VST || {};
       this.indexProxy = opts.indexProxy || 'VNM';
       this.ttlMs = opts.ttlMs || 6 * 3600000;
       this.mem = opts.cache || (typeof window !== 'undefined' ? sharedMap('__vstValHist') : new Map());
+      const sb = (VST.config && VST.config.supabase) || {};
+      const vc = (VST.config && VST.config.valHistory) || {};
+      this.proxyUrl = opts.proxyUrl !== undefined ? opts.proxyUrl : vc.enabled === false ? null : (vc.url || (sb.url ? sb.url + '/functions/v1/vst-val' : null));
+      this.apikey = opts.apikey || sb.publishableKey || '';
+      this.token = opts.token || defaultToken;
     }
 
     get(symbol) {
@@ -1398,6 +1407,16 @@ window.VST = window.VST || {};
     async load(symbol) {
       const isIndex = symbol === this.indexSymbol;
       const out = { symbol: symbol, quarterly: null, daily: null, sources: [] };
+      if (this.proxyUrl) {
+        try {
+          const token = await this.token();
+          if (token) {
+            const r = parseVietcapVal(await fetchBody(this.proxyUrl + '?symbol=' + encodeURIComponent(symbol), 'json',
+              { Authorization: 'Bearer ' + token, apikey: this.apikey }));
+            if (r) { out.quarterly = r.quarterly; out.daily = r.daily; out.sources.push('Vietcap'); return out; }
+          }
+        } catch (e) { /* thử nguồn sau */ }
+      }
       const qs = [
         '?q=code:' + encodeURIComponent(symbol) + '~itemCode:51006,51012&sort=reportDate:asc&size=10000',
         '?filter=itemCode:51006,51012&where=code:' + encodeURIComponent(symbol) + '&order=reportDate&size=10000',
@@ -1426,6 +1445,33 @@ window.VST = window.VST || {};
       if (!out.quarterly && !out.daily) throw new DataError('Chưa lấy được lịch sử P/E, P/B của ' + (isIndex ? 'VN-Index' : 'mã ' + symbol) + '.', symbol);
       return out;
     }
+  }
+
+  // Phản hồi vst-val (hàm thuần):
+  //   { quarterly: [[năm, quý, vốn hóa (đồng), số CP, P/E, P/B, P/S, P/CF]] } → { quarterly: [{ year, quarter, eps, bvps, sps, cfps }], daily: null }
+  //     số liệu mỗi cổ phiếu (đồng) = vốn hóa / bội số / số CP của quý mới nhất (quy về số cổ phiếu hiện tại như giá đã điều chỉnh
+  //     theo chia tách; tổng lợi nhuận, vốn chủ… không đổi khi chia tách). Bội số trống → null; cần ≥ 4 quý.
+  //   { daily: { pe: [['YYYY-MM-DD', v]], pb } } → { quarterly: null, daily: { pe: [{ date, v }], pb } } (cần ≥ 20 ngày).
+  //   Khác → null.
+  function parseVietcapVal(json) {
+    if (!json) return null;
+    if (Array.isArray(json.quarterly)) {
+      const rows = json.quarterly.filter((r) => Array.isArray(r) && +r[0] > 1990 && +r[1] >= 1 && +r[1] <= 4 && +r[2] > 0 && +r[3] > 0)
+        .sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      if (rows.length < 4) return null;
+      const shares = +rows[rows.length - 1][3];
+      const per = (cap, m) => (m != null && m !== '' && isFinite(+m) && +m !== 0 ? cap / +m / shares : null);
+      const quarterly = rows.map((r) => ({ year: +r[0], quarter: +r[1], eps: per(+r[2], r[4]), bvps: per(+r[2], r[5]), sps: per(+r[2], r[6]), cfps: per(+r[2], r[7]) }));
+      return { quarterly: quarterly, daily: null };
+    }
+    const d = json.daily;
+    if (d) {
+      const list = (a) => (Array.isArray(a) ? a : []).filter((r) => Array.isArray(r) && /^\d{4}-\d{2}-\d{2}$/.test(String(r[0])) && +r[1] > 0)
+        .map((r) => ({ date: String(r[0]), v: +r[1] }));
+      const out = { pe: list(d.pe), pb: list(d.pb) };
+      if (out.pe.length >= 20 || out.pb.length >= 20) return { quarterly: null, daily: out };
+    }
+    return null;
   }
 
   // TCBS financialratio (mảng quý mới nhất trước, hoặc { data }) → [{ year, quarter, eps, bvps, pe, pb }] cũ → mới (hàm thuần).
@@ -3106,6 +3152,7 @@ window.VST = window.VST || {};
   ValuationHistorySource.parseTcbs = parseTcbsHistory;
   ValuationHistorySource.parseVnd = parseVndRatioHistory;
   ValuationHistorySource.parseTcbsEval = parseTcbsEvaluation;
+  ValuationHistorySource.parseVietcap = parseVietcapVal;
   VST.VndirectSource = VndirectSource;
   VST.BinanceSource = BinanceSource;
   VST.MarketRouter = MarketRouter;

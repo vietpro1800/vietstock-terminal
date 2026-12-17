@@ -4,7 +4,7 @@
 // Hai chế độ:
 //   mode 'market' (Tổng quan thị trường): VN-Index. start() tải nến ngày từ năm 2000 (1 lệnh) + lịch sử P/E, P/B; tick() gọi định kỳ.
 //   mode 'symbol' (Tổng quan một mã): reset(mã, loại) khi đổi mã (loại 'stock', hoặc 'index' chỉ VN-Index); tự tải nến từ 2000 + lịch sử.
-// Dữ liệu: opts.source (VndirectSource) cho nến, opts.vals (VST.ValuationHistorySource) cho lịch sử P/E, P/B / EPS, BVPS miễn phí;
+// Dữ liệu: opts.source (VndirectSource) cho nến, opts.vals (VST.ValuationHistorySource) cho lịch sử P/E, P/B / EPS, BVPS, SPS, CFPS (máy chủ vst-val gọi Vietcap);
 // admin (opts.fiin = VST.SnowflakeSource) thêm số liệu mỗi cổ phiếu từ bộ file FiinPro đã lưu (đủ 4 chỉ tiêu, cổ phiếu có trong file).
 // Lựa chọn khung / chỉ tiêu lưu localStorage opts.prefKey = { span, metric }.
 window.VST = window.VST || {};
@@ -121,6 +121,8 @@ window.VST = window.VST || {};
         if (v.quarterly) {
           this.free.pe = B().fromQuarterly(v.quarterly, 'eps', { lag: lag, scale: 1 / 1000 });
           this.free.pb = B().fromQuarterly(v.quarterly, 'bvps', { lag: lag, scale: 1 / 1000 });
+          this.free.ps = B().fromQuarterly(v.quarterly, 'sps', { lag: lag, scale: 1 / 1000 });
+          this.free.pcf = B().fromQuarterly(v.quarterly, 'cfps', { lag: lag, scale: 1 / 1000 });
         } else if (v.daily) {
           this.free.pe = B().fromRatios(this.bars, v.daily.pe);
           this.free.pb = B().fromRatios(this.bars, v.daily.pb);
@@ -202,7 +204,7 @@ window.VST = window.VST || {};
           (r.missing ? ' disabled' : '') + ' title="' + esc(r.missing ? (r.short ? 'Chưa đủ lịch sử trong khung này' : 'Chưa có số liệu') : 'Vẽ dải theo ' + r.label) + '">' +
           esc(r.label) + '</button>';
         if (r.missing) return '<tr class="is-missing"><th scope="row">' + btn + '</th><td colspan="9" class="dim">' +
-          (r.short ? 'Chưa đủ lịch sử trong khung này' : r.id === 'pe' || r.id === 'pb' || idx ? 'Chưa có số liệu' : this.o.fiin ? 'Thiếu dữ liệu' : 'Cần tài khoản Pro') + '</td></tr>';
+          (r.short ? 'Chưa đủ lịch sử trong khung này' : r.id === 'pe' || r.id === 'pb' || idx || !this.o.fiin ? 'Chưa có số liệu' : 'Thiếu dữ liệu') + '</td></tr>';
         return '<tr class="' + (sel ? 'is-sel' : '') + '"><th scope="row">' + btn + '</th>' +
           '<td><b>' + fmtX(r.current) + '</b></td><td>' + fmtX(r.mean) + '</td><td>' + fmtX(r.sd) + '</td><td>' + fmtX(r.plus) + '</td><td>' + fmtX(r.minus) + '</td>' +
           '<td>' + fmtFund(r.fund, idx) + ' <span class="dim">' + esc(r.fundLabel) + '</span></td>' +
@@ -286,7 +288,8 @@ window.VST = window.VST || {};
         'Giá trong chú thích = số liệu hiện tại × từng mức bội số, tức mức giá nếu thị trường định giá lại về mức đó. Phiên lỗ (số liệu âm) hoặc bội số quá cao ' +
         '(P/E trên 100, P/B trên 20) không tính vào trung bình.</p>' +
         '<p>Không có dải "12 tháng tới" vì cần lợi nhuận dự phóng của các công ty chứng khoán, chưa có nguồn miễn phí. Giá trên biểu đồ đã điều chỉnh theo cổ tức, chia tách. ' +
-        'Khi nguồn chỉ có số liệu theo quý, các kỳ trước một đợt chia tách hoặc trả cổ tức bằng cổ phiếu có thể làm bội số cũ lệch đôi chút.</p></details>';
+        'Số liệu mỗi cổ phiếu quy về số cổ phiếu hiện tại cho khớp giá đã điều chỉnh; trả cổ tức tiền mặt vẫn có thể làm bội số các năm cũ lệch đôi chút.</p>' +
+        '<p>Lịch sử bội số của cổ phiếu có từ khoảng năm 2018; của VN-Index: P/E từ 2009, P/B từ khoảng 2016. Khung dài hơn lịch sử chỉ tính phần đã có.</p></details>';
     }
 
     pick(e) {

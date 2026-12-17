@@ -139,7 +139,9 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   Thẻ **Dải định giá** kiểu Bloomberg Price Bands (lớp CSS tiền tố `ov-vb-`, màu `--vb-*`; thị trường `.ov-vb-tile` `#ov-vb` "Dải định giá VN-Index" ngay dưới Sợ hãi & Tham lam, một mã `.ov-s-vb` `#ov-s-vbbody` sau Sợ hãi & Tham lam của mã; rộng hết hàng từ 768px):
   hàm thuần `js/pe-bands.js` (`VST.peBands`: `METRICS` P/E, P/B, P/CF, P/S; `SPANS` 3T / 6T / 1N / 3N / 5N / 10N / Toàn bộ; `fromQuarterly` (số liệu mỗi cổ phiếu 4 quý gần nhất, có hiệu lực sau ngày kết thúc quý + `powerrank.report.histLagDays`), `fromRatios` (bội số theo ngày → số liệu = giá điều chỉnh / bội số, đi bậc),
   `fromFiin`, `compute` (bội số mỗi phiên, TB và σ trong khung, 5 dải = số liệu × (TB ± 2σ, ± σ), bỏ phiên lỗ / bội số quá cao), `table`, `zone`, `bandAt`, `downsample`); giao diện `js/pe-bands-card.js` (`VST.PeBandsCard`: bảng Hiện tại / TB / σ / TB ± σ / mỗi cổ phiếu / giá tại TB ± σ, bấm dòng đổi dải,
-  chú thích "Giá = … @ P/E …x", biểu đồ SVG giá + 5 dải, hộp `.ov-ftip`; khung + chỉ tiêu lưu `vst.overview.pb.v1` / `vst.overview.pbsym.v1`). Không có "12M Fwd" (cần dự phóng). Dữ liệu: nến từ 2000 + `VST.ValuationHistorySource` (`data.js`, **chưa kiểm chứng gọi được từ trình duyệt**:
+  chú thích "Giá = … @ P/E …x", biểu đồ SVG giá + 5 dải, hộp `.ov-ftip`; khung + chỉ tiêu lưu `vst.overview.pb.v1` / `vst.overview.pbsym.v1`). Không có "12M Fwd" (cần dự phóng). Dữ liệu: nến từ 2000 + `VST.ValuationHistorySource` (`data.js`): trước hết máy chủ trung gian `vst-val` (gọi hộ Vietcap IQ, `VST.config.valHistory`, gửi access token + publishable key;
+  cổ phiếu: bội số 4 quý gần nhất cuối mỗi quý từ ~2018 → hàm thuần `parseVietcap` = EPS, BVPS, SPS, CFPS đồng mỗi cổ phiếu = vốn hóa / bội số / số CP quý mới nhất → đủ P/E, P/B, P/S, P/CF cho mọi tài khoản;
+  VN-Index: P/E theo ngày từ 2009, P/B từ ~2016); lỗi thì dự phòng (**chưa kiểm chứng gọi được từ trình duyệt**, TCBS đã đóng API công khai):
   VNDirect `/v4/ratios` lịch sử itemCode 51006/51012 → TCBS `financialratio` theo quý → TCBS `evaluation/historical-chart` (VN-Index dùng `indexPe`/`indexPb`); lỗi hết thì thẻ báo lỗi); admin thêm P/CF, P/S (và P/E, P/B dài hơn) từ bảng `vh` mỗi mã trong snowflake.json
   (`VST.snowflake.perShareHistory`: [[kỳ, EPS, BVPS, CFPS, SPS]] nghìn đồng, 4 quý gần nhất / số cổ phiếu hiện tại; gói thiếu `vh` thì `snowflakeBuild.isFresh` coi là cũ và dựng lại). Kiểm thử: `node tests/pe-bands.test.js`.
   **Thanh trạng thái thị trường** dưới cùng khung (`#shell-ticker`, lớp CSS tiền tố `mt-`, `js/market-bar.js`, nạp sau `shell.js`; chỉ chạy khi `<html>` bỏ `auth-checking`): trạng thái phiên HOSE + đếm ngược tới giai đoạn kế tiếp
@@ -560,6 +562,10 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     Excel bằng `npm:xlsx` + lời văn báo cáo, ghi qua RPC `vn_macro_put` bằng access token của admin), `?vncheck=list|1&u=…[&dump=titles|<sheet>]` (không cần
     đăng nhập, chỉ báo số dòng đọc được, `dump` ghi log bố cục để gỡ lỗi). Hàm đọc thuần ở `supabase/functions/vst-macro/vn.ts`
     (kiểm thử `node tests/vn-macro.test.js`, Node 22 tự bỏ kiểu TypeScript). Bảng `vn_macro`, `vn_macro_files`: mục 11 của `supabase/schema.sql`.
+  - `supabase/functions/vst-val/index.ts` — máy chủ trung gian lịch sử định giá cho thẻ Dải định giá: GET `?symbol=<mã>` → `{ source: 'vietcap', quarterly: [[năm, quý, vốn hóa, số CP, P/E, P/B, P/S, P/CF]] }`
+    (Vietcap IQ `company/<mã>/statistics-financial`, RATIO_TTM) hoặc `?symbol=VNINDEX` → `{ daily: { pe, pb: [['YYYY-MM-DD', v]] } }` (`market-watch/index-valuation`, `timeFrame=ALL`);
+    `?health=1` không cần đăng nhập. Đăng nhập + `active` + mục `overview` hoặc `dashboard` (admin mọi mục), CORS như `vst-ticks`, `--no-verify-jwt`, không khóa bí mật, bộ nhớ đệm 6 giờ/mã.
+    Hàm đọc thuần `supabase/functions/vst-val/val.ts` (kiểm thử `node tests/vst-val.test.js`).
   - Các file JS dùng chung namespace `window.VST`, nạp theo thứ tự trong từng file HTML.
 - **Không bao giờ đưa khóa bí mật vào code**: không API key, token, mật khẩu, chuỗi kết nối
   trong bất kỳ file nào được commit. Web tĩnh thì mọi thứ trong code đều công khai.
@@ -579,7 +585,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   (bảng `#perm`: mỗi tài khoản một dòng, mỗi mục một cột, dòng đầu = mặc định; lưu ngay khi bấm). Trình duyệt: `VST.auth.canOpen(profile, id)`,
   `VST.auth.allowedPages(profile)` (thanh điều hướng, tìm nhanh, lối tắt Tổng quan; `guard()` đẩy trang chưa được cấp về khung, khung báo bằng `.toast`).
   Máy chủ: hàm `public.has_page('<id>')` trong RLS — `stock_comments` = `dashboard`, `paper_portfolios` = `paper`, `quant_strategies` = `quant`,
-  `temple_prayers` = `temple`, `vn_macro` = `macro`; edge function `vst-ticks` cần `overview` hoặc `dashboard`, `vst-macro` cần `macro`.
+  `temple_prayers` = `temple`, `vn_macro` = `macro`; edge function `vst-ticks`, `vst-val` cần `overview` hoặc `dashboard`, `vst-macro` cần `macro`.
   Dữ liệu lấy thẳng từ nguồn công khai (VNDirect, SSI…) không chặn được ở máy chủ, chỉ ẩn trang.
   **Thêm trang mới vào `PAGES`**: tài khoản thường chưa thấy cho đến khi admin tích cấp (hoặc thêm id vào `pages`/`page_defaults` bằng migration);
   bảng/hàm Supabase riêng của trang mới phải kiểm `has_page('<id>')`. Kiểm thử: `node tests/permissions.test.js`.

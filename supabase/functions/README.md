@@ -82,3 +82,20 @@ nhiều mã một lượt, và bảng screener Nasdaq (giá, % ngày, khối lư
 npx supabase functions deploy vst-us --project-ref vrotlzkbcedsodbvhbqn --no-verify-jwt
 ```
 
+
+## `vst-val` — lịch sử P/E, P/B cho thẻ Dải định giá
+
+Trình duyệt không gọi thẳng được Vietcap IQ (cần Origin của Vietcap, chặn CORS); TCBS đã đóng API công khai. Hàm này gọi hộ và trả JSON gọn:
+
+- `?symbol=HPG` → `quarterly`: `[[năm, quý, vốn hóa (đồng), số CP, P/E, P/B, P/S, P/CF]]` (bội số 4 quý gần nhất cuối mỗi quý, từ khoảng 2018).
+- `?symbol=VNINDEX` → `daily: { pe, pb }`: `[['YYYY-MM-DD', bội số]]` (P/E từ 2009, P/B từ khoảng 2016).
+- Chỉ người dùng đã đăng nhập, đang `active` và được cấp mục `overview` hoặc `dashboard` gọi được (tự kiểm như `vst-ticks`); CORS theo `ALLOWED_ORIGINS`.
+- Không dùng khóa bí mật; tắt "Verify JWT". Bộ nhớ đệm trong hàm 6 giờ mỗi mã (lỗi giữ 5 phút, còn bản cũ thì trả bản cũ).
+- Nguồn miễn phí, không chính thức: có thể đổi định dạng hoặc chặn bất cứ lúc nào (web khi đó thử nguồn dự phòng VNDirect / TCBS).
+- Triển khai như `vst-ticks` (tên hàm `vst-val`, dán cả `index.ts` và `val.ts`), hoặc:
+
+```bash
+npx supabase functions deploy vst-val --project-ref vrotlzkbcedsodbvhbqn --no-verify-jwt
+```
+
+- Kiểm tra: `https://vrotlzkbcedsodbvhbqn.supabase.co/functions/v1/vst-val?health=1` (không cần đăng nhập) → `stock.ok` và `index.ok` là `true`.

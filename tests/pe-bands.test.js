@@ -197,6 +197,61 @@ test('ValuationHistorySource: thử VNDirect trước, lỗi thì sang TCBS, h�
   }
 });
 
+test('parseVietcap: quý → số liệu mỗi cổ phiếu theo số CP hiện tại; ngày → { date, v }', function () {
+  const q = VH.parseVietcap({ quarterly: [
+    [2024, 2, 2000e9, 200e6, 10, 2, 0, null],
+    [2024, 1, 1000e9, 100e6, 10, 2, 1, -5],
+    [2023, 4, 900e9, 100e6, -9, 1.5, 1, 9],
+    [2023, 3, 800e9, 100e6, 8, 1.6, 1, 8],
+    [2023, 2, 0, 100e6, 8, 1.6, 1, 8],
+  ] });
+  eq(q.daily, null);
+  eq(q.quarterly.length, 4);
+  eq(q.quarterly.map((r) => r.year * 10 + r.quarter), [20233, 20234, 20241, 20242]);
+  const last = q.quarterly[3];
+  eq(last.eps, 1000); eq(last.bvps, 5000); eq(last.sps, null); eq(last.cfps, null);
+  eq(q.quarterly[1].eps, -500);                 // lỗ giữ dấu âm (dải tự bỏ phiên lỗ)
+  eq(q.quarterly[2].cfps, -1000);
+  eq(VH.parseVietcap({ quarterly: [[2024, 1, 1, 1, 1, 1, 1, 1]] }), null);
+  const days = [];
+  for (let i = 1; i <= 21; i++) days.push(['2024-05-' + String(i).padStart(2, '0'), 12 + i / 100]);
+  const d = VH.parseVietcap({ daily: { pe: days.concat([['xx', 3], ['2024-06-01', 0]]), pb: [] } });
+  eq(d.quarterly, null); eq(d.daily.pe.length, 21); eq(d.daily.pe[0], { date: '2024-05-01', v: 12.01 }); eq(d.daily.pb, []);
+  eq(VH.parseVietcap({ daily: { pe: days.slice(0, 5) } }), null);
+  eq(VH.parseVietcap({ error: 'upstream' }), null);
+});
+
+test('ValuationHistorySource: máy chủ vst-val trước (gửi token + apikey), lỗi thì sang nguồn dự phòng', async function () {
+  const realFetch = globalThis.fetch;
+  const calls = [];
+  function res(body, status) {
+    return { ok: !status, status: status || 200, json: async () => body, text: async () => JSON.stringify(body) };
+  }
+  const rows = [1, 2, 3, 4].map((qq) => [2024, qq, 1000e9, 100e6, 10, 2, 1, 5]);
+  try {
+    globalThis.fetch = async function (url, init) {
+      calls.push({ url: url, h: (init && init.headers) || {} });
+      if (/vst-val\?symbol=HPG/.test(url)) return res({ symbol: 'HPG', source: 'vietcap', quarterly: rows });
+      if (/vst-val/.test(url)) return res({ error: 'upstream' }, 502);
+      return res({}, 404);
+    };
+    const src = new VH({ cache: new Map(), proxyUrl: 'https://x.supabase.co/functions/v1/vst-val', apikey: 'pk', token: async () => 'tok' });
+    const st = await src.get('HPG');
+    eq(st.sources, ['Vietcap']); eq(st.quarterly.length, 4); eq(st.quarterly[0].eps, 1000);
+    eq(calls[0].h.Authorization, 'Bearer tok'); eq(calls[0].h.apikey, 'pk');
+    let err = null;
+    try { await src.get('VNINDEX'); } catch (e) { err = e; }
+    ok(err && /VN-Index/.test(err.message), 'hết nguồn thì báo lỗi');
+    ok(calls.some((c) => /api-finfo/.test(c.url)), 'đã thử nguồn dự phòng');
+    const noTok = new VH({ cache: new Map(), proxyUrl: 'https://x.supabase.co/functions/v1/vst-val', token: async () => null });
+    calls.length = 0;
+    try { await noTok.get('HPG'); } catch (e) { /* dự phòng lỗi */ }
+    ok(!calls.some((c) => /vst-val/.test(c.url)), 'chưa đăng nhập thì không gọi máy chủ');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
 test('snowflake.perShareHistory: 4 quý gần nhất, số năm cho quý 4, sổ sách trừ CĐKKS', function () {
   const c = {
     shares: 1000000,
