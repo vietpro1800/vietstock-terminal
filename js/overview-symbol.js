@@ -57,6 +57,9 @@ window.VST = window.VST || {};
       this._bindForeign();
       this.turn = undefined; // vòng quay vốn hóa: undefined = đang tải, null = không áp dụng, { rows, shares, est, sector, error }
       this.turnCard = new VST.TurnoverCard({ body: $('ov-s-turnbody'), seg: $('ov-s-turnseg'), id: 'symbol', defaultRange: '1y' });
+      // Sợ hãi & Tham lam của một mã (js/fear-greed-card.js, chế độ 'symbol'): dùng nến 5 năm đã tải, khung 5 năm / Toàn bộ tải thêm khi bấm.
+      this.fgCard = VST.FearGreedCard && $('ov-s-fgbody') ? new VST.FearGreedCard({ body: $('ov-s-fgbody'), note: $('ov-s-fgnote'),
+        source: opts.source, mode: 'symbol', indexSymbol: this.cfg.backtest.indexSymbol }) : null;
     }
 
     kind(sym) {
@@ -96,6 +99,7 @@ window.VST = window.VST || {};
       $('ov-s-analysis-link').href = 'dashboard.html?symbol=' + link + '&tab=analysis';
       $('ov-s-consult-more').href = 'dashboard.html?symbol=' + link + '&tab=analysis';
       this.renderAll();
+      if (this.fgCard) this.fgCard.reset(symbol);
       if (this.o.snow) this.o.snow.setSymbol(symbol); // bông tuyết điểm cơ bản (js/snowflake-view.js)
       this.newsView.setSymbol(symbol, this.kind() === 'deriv' ? ['phái sinh', 'VN30F', 'hợp đồng tương lai'] : null, symbol);
       this.newsView.setVisible(true);
@@ -129,6 +133,7 @@ window.VST = window.VST || {};
         this.o.onStatus('error', 'Lỗi tải ' + sym);
       }
       this.renderAll();
+      if (this.fgCard) this.fgCard.setSeries(sym, this.bars, this.index && this.index.bars, sym === idx);
       if (this.o.snow) this.o.snow.rerender();
       if (!this.peers || this.peers.symbol !== sym) this.loadPeers(token);
     }

@@ -13,6 +13,11 @@
 //   strength  Đỉnh/đáy 52 tuần: (số lần mã lập đỉnh − số lần lập đáy 250 phiên) / tổng, cộng 10 phiên, 3 sàn.
 //   breadth   Tăng/giảm: (số mã tăng − số mã giảm) / tổng, cộng 10 phiên, 3 sàn.
 //   ma50      % mã có giá đóng cửa trên SMA50, 3 sàn.
+// Bản MỘT MÃ (thẻ ở Tổng quan một mã, computeSymbol): không có độ rộng thị trường nên dùng 6 thành phần tính từ chính nến ngày của mã
+// (SYMBOL_COMPONENTS): đà so MA125, biến động kiểu VIX của chính mã, KL phiên tăng/giảm, vị trí trong biên độ 52 tuần, RSI 14, mạnh/yếu so với
+// VN-Index 20 phiên. Cùng cách chấm (phân vị 250 phiên của chính mã), cùng 5 mức.
+// Lịch sử dài (3 năm, 5 năm, toàn bộ): thành phần VN-Index / một mã có lịch sử từ năm 2000; 3 thành phần toàn thị trường chỉ có trong
+// khoảng của kho giá (~330 phiên) → các phiên cũ hơn tính trên những thành phần có điểm (≥ minComps), số thành phần ghi ở n[i].
 // Giá cổ phiếu: bảng giá đóng cửa theo lịch phiên (VST.MaBreadthSource: { dates, syms: { mã: { ex, c: [giá | null] } } }),
 // phiên không khớp giữ giá trước; mã không khớp 20 phiên liền không tính (như thẻ Mã trên đường MA).
 window.VST = window.VST || {};
@@ -39,12 +44,27 @@ window.VST = window.VST || {};
     { id: 'ma50', name: 'Mã trên MA50', src: 'market',
       how: 'Tỷ lệ mã 3 sàn có giá đóng cửa trên đường trung bình 50 phiên.' },
   ];
+  // Bản một mã: thay 3 thành phần toàn thị trường bằng 3 thành phần của chính mã.
+  const SYMBOL_COMPONENTS = [
+    { id: 'momentum', name: 'Đà tăng', src: 'symbol',
+      how: 'Giá đóng cửa so với đường trung bình 125 phiên của chính mã. Càng cao hơn đường này càng tham lam.' },
+    { id: 'vol', name: 'Biến động (kiểu VIX)', src: 'symbol', invert: true,
+      how: 'Độ lệch chuẩn lợi suất ngày 20 phiên của mã, năm hóa, so với trung bình 50 phiên của chính nó. Biến động tăng vọt là sợ hãi.' },
+    { id: 'volume', name: 'Khối lượng tăng/giảm', src: 'symbol',
+      how: 'Khối lượng các phiên mã tăng trừ các phiên giảm, chia tổng khối lượng 20 phiên.' },
+    { id: 'range52', name: 'Vị trí trong biên độ 52 tuần', src: 'symbol',
+      how: 'Giá đóng cửa nằm ở đâu giữa giá thấp nhất (0%) và cao nhất (100%) của 250 phiên gần nhất.' },
+    { id: 'rsi', name: 'Sức mạnh giá (RSI 14)', src: 'symbol',
+      how: 'Chỉ báo RSI 14 phiên (Wilder). RSI cao là lực mua áp đảo.' },
+    { id: 'rel', name: 'Mạnh/yếu so với VN-Index', src: 'symbol',
+      how: 'Mức tăng giảm 20 phiên của mã trừ mức tăng giảm của VN-Index cùng kỳ (điểm %). Mạnh hơn thị trường là tham lam.' },
+  ];
   const DEFAULTS = {
     window: 250,     // số phiên so sánh khi chấm điểm (phân vị)
     minHist: 20,     // cần ít nhất ngần này giá trị để chấm
     minComps: 3,     // cần ít nhất ngần này thành phần để có chỉ số
     maLen: 125, volLen: 20, volAvg: 50, volumeLen: 20, sumLen: 10, hiLoLen: 250, breadthMa: 50, stale: 20,
-    annual: 252,
+    annual: 252, rsiLen: 14, relLen: 20,
   };
   const GAUGE_BOUNDS = [0, 25, 45, 56, 76, 100];
 
@@ -73,12 +93,18 @@ window.VST = window.VST || {};
   function scoreSeries(raw, o, invert) {
     const out = new Array(raw.length).fill(null);
     for (let i = 0; i < raw.length; i++) {
-      if (raw[i] == null) continue;
-      const win = raw.slice(Math.max(0, i - o.window + 1), i + 1);
-      let n = 0;
-      for (let k = 0; k < win.length; k++) if (win[k] != null) n++;
+      const x = raw[i];
+      if (x == null) continue;
+      let lt = 0, eq = 0, n = 0;
+      for (let k = Math.max(0, i - o.window + 1); k <= i; k++) {
+        const v = raw[k];
+        if (v == null) continue;
+        n++;
+        if (v < x) lt++;
+        else if (v === x) eq++;
+      }
       if (n < o.minHist) continue;
-      const p = pctRank(win, raw[i]);
+      const p = (lt + eq / 2) / n * 100;
       out[i] = invert ? 100 - p : p;
     }
     return out;
@@ -131,7 +157,7 @@ window.VST = window.VST || {};
       }
       volume.push(tot > 0 ? up / tot * 100 : null);
     }
-    return { dates: dates, close: close, vix: vix, vixAvg: vixAvg, raw: { momentum: momentum, vol: vol, volume: volume } };
+    return { dates: dates, close: close, volu: volu, vix: vix, vixAvg: vixAvg, raw: { momentum: momentum, vol: vol, volume: volume } };
   }
 
   // Bảng giá đóng cửa toàn thị trường → đếm mỗi phiên: { dates, adv, dec, hi, lo, hiLoN (số mã đủ 250 phiên), up50, n50 }.
@@ -213,33 +239,42 @@ window.VST = window.VST || {};
   }
 
   // Tổng hợp. input = { index: nến ngày VN-Index (không có phiên đang diễn ra), store: bảng giá toàn thị trường | null }
-  // → { dates, value: [0–100 | null], n: [số thành phần], comps: { id: { raw, score } }, vix, vixAvg, close, counts, partial }.
-  // Lịch = lịch bảng giá (khi có), không thì lịch VN-Index (chỉ 3 thành phần VN-Index, partial = true).
+  // → { dates, value: [0–100 | null], n: [số thành phần], comps: { id: { raw, score } }, vix, vixAvg, close, counts, partial, components, label }.
+  // Lịch = hợp lịch VN-Index và lịch bảng giá, đến phiên cuối của bảng giá: phiên trước bảng giá chỉ có 3 thành phần VN-Index (n = 3).
+  // Không có bảng giá → chỉ 3 thành phần VN-Index, partial = true. marketFrom = phiên đầu có điểm thành phần toàn thị trường
+  // (trước đó chỉ có 3 thành phần VN-Index).
   function compute(input, opts) {
     const o = Object.assign({}, DEFAULTS, opts);
     const ix = indexRaw(input && input.index, o);
     const ixScore = {};
     COMPONENTS.filter((c) => c.src === 'index').forEach(function (c) { ixScore[c.id] = scoreSeries(ix.raw[c.id], o, c.invert); });
     const store = input && input.store && input.store.dates && input.store.dates.length ? input.store : null;
-    let dates, counts = null, mRaw = null, mScore = {};
+    let counts = null, mRaw = null;
+    const mScore = {}, mAt = {};
+    let dates = ix.dates;
     if (store) {
       counts = marketCounts(store, o);
       mRaw = marketRaw(counts, o);
       COMPONENTS.filter((c) => c.src === 'market').forEach(function (c) { mScore[c.id] = scoreSeries(mRaw[c.id], o, c.invert); });
-      dates = counts.dates;
-    } else dates = ix.dates;
+      counts.dates.forEach((d, j) => { mAt[d] = j; });
+      // Không vượt phiên cuối của bảng giá (bảng giá có thể chậm hơn VN-Index 1 phiên: giữ đủ 6 thành phần cho phiên mới nhất).
+      const seen = {}, end = counts.dates[counts.dates.length - 1];
+      dates = ix.dates.concat(counts.dates).filter((d) => d <= end && (seen[d] ? false : (seen[d] = true))).sort();
+    }
     const at = {};
     ix.dates.forEach((d, i) => { at[d] = i; });
     const comps = {};
     COMPONENTS.forEach(function (c) { comps[c.id] = { raw: [], score: [] }; });
     const value = [], n = [], vix = [], vixAvg = [], close = [];
-    dates.forEach(function (d, j) {
-      const i = at[d];
+    let marketFrom = null;
+    const mIds = COMPONENTS.filter((c) => c.src === 'market').map((c) => c.id);
+    dates.forEach(function (d) {
+      const i = at[d], j = mAt[d];
       let s = 0, k = 0;
       COMPONENTS.forEach(function (c) {
         let raw = null, sc = null;
         if (c.src === 'index') { if (i != null) { raw = ix.raw[c.id][i]; sc = ixScore[c.id][i]; } }
-        else if (mRaw) { raw = mRaw[c.id][j]; sc = mScore[c.id][j]; }
+        else if (mRaw && j != null) { raw = mRaw[c.id][j]; sc = mScore[c.id][j]; }
         comps[c.id].raw.push(raw);
         comps[c.id].score.push(sc);
         if (sc != null) { s += sc; k++; }
@@ -249,8 +284,71 @@ window.VST = window.VST || {};
       vix.push(i != null ? ix.vix[i] : null);
       vixAvg.push(i != null ? ix.vixAvg[i] : null);
       close.push(i != null ? ix.close[i] : null);
+      if (marketFrom == null && mRaw && mIds.some((id) => comps[id].score[comps[id].score.length - 1] != null)) marketFrom = d;
     });
-    return { dates: dates, value: value, n: n, comps: comps, vix: vix, vixAvg: vixAvg, close: close, counts: counts, partial: !store };
+    return { dates: dates, value: value, n: n, comps: comps, vix: vix, vixAvg: vixAvg, close: close, counts: counts,
+      partial: !store, components: COMPONENTS, label: 'VN-Index', marketFrom: marketFrom };
+  }
+
+  // RSI Wilder (chu kỳ k) trên chuỗi giá đóng cửa.
+  function rsi(close, k) {
+    const out = new Array(close.length).fill(null);
+    let g = 0, l = 0;
+    for (let i = 1; i < close.length; i++) {
+      const d = close[i] - close[i - 1];
+      const up = d > 0 ? d : 0, dn = d < 0 ? -d : 0;
+      if (i <= k) {
+        g += up; l += dn;
+        if (i === k) { g /= k; l /= k; out[i] = l === 0 ? (g === 0 ? 50 : 100) : 100 - 100 / (1 + g / l); }
+        continue;
+      }
+      g = (g * (k - 1) + up) / k;
+      l = (l * (k - 1) + dn) / k;
+      out[i] = l === 0 ? (g === 0 ? 50 : 100) : 100 - 100 / (1 + g / l);
+    }
+    return out;
+  }
+
+  // Bản một mã. input = { bars: nến ngày của mã (không có phiên đang diễn ra), index: nến ngày VN-Index | null, symbol, isIndex }
+  // → cùng dạng kết quả với compute (components = SYMBOL_COMPONENTS, label = mã, counts = null, partial = false).
+  // isIndex = mã chính là VN-Index → bỏ thành phần so với VN-Index (luôn 0).
+  function computeSymbol(input, opts) {
+    const o = Object.assign({}, DEFAULTS, opts);
+    const sx = indexRaw(input && input.bars, o);
+    const D = sx.dates.length;
+    const range52 = new Array(D).fill(null);
+    const L = o.hiLoLen;
+    for (let i = L - 1; i < D; i++) {
+      let hi = -Infinity, lo = Infinity;
+      for (let j = i - L + 1; j <= i; j++) { const c = sx.close[j]; if (c > hi) hi = c; if (c < lo) lo = c; }
+      range52[i] = hi > lo ? (sx.close[i] - lo) / (hi - lo) * 100 : 50;
+    }
+    const rs = rsi(sx.close, o.rsiLen);
+    const rel = new Array(D).fill(null);
+    if (input && input.index && !input.isIndex) {
+      const ix = indexRaw(input.index, o);
+      const at = {};
+      ix.dates.forEach((d, i) => { at[d] = i; });
+      const R = o.relLen;
+      for (let i = R; i < D; i++) {
+        const a = at[sx.dates[i]], b = at[sx.dates[i - R]];
+        if (a == null || b == null) continue;
+        rel[i] = ((sx.close[i] / sx.close[i - R]) - (ix.close[a] / ix.close[b])) * 100;
+      }
+    }
+    const raw = { momentum: sx.raw.momentum, vol: sx.raw.vol, volume: sx.raw.volume, range52: range52, rsi: rs, rel: rel };
+    const comps = {};
+    SYMBOL_COMPONENTS.forEach(function (c) { comps[c.id] = { raw: raw[c.id], score: scoreSeries(raw[c.id], o, c.invert) }; });
+    const value = [], n = [];
+    for (let i = 0; i < D; i++) {
+      let s = 0, k = 0;
+      SYMBOL_COMPONENTS.forEach(function (c) { const sc = comps[c.id].score[i]; if (sc != null) { s += sc; k++; } });
+      n.push(k);
+      value.push(k >= o.minComps ? Math.round(s / k) : null);
+    }
+    const label = (input && input.symbol) || 'Mã';
+    return { dates: sx.dates, value: value, n: n, comps: comps, vix: sx.vix, vixAvg: sx.vixAvg, close: sx.close, counts: null,
+      partial: false, components: SYMBOL_COMPONENTS, label: label, marketFrom: null, noRel: !!(input && input.isIndex) };
   }
 
   // Giá trị phiên lùi `back` phiên từ phiên cuối có chỉ số (0 = mới nhất) → { date, value, level, label } | null.
@@ -264,13 +362,30 @@ window.VST = window.VST || {};
     return { index: i, date: res.dates[i], value: res.value[i], level: l.level, label: l.label };
   }
 
+  // Gộp điểm khi quá nhiều cột để vẽ (khung 3 năm, 5 năm, toàn bộ): mỗi nhóm k phiên liền nhau, nhóm xếp từ phiên mới nhất
+  // (nhóm cuối kết thúc ở phiên cuối; nhóm đầu có thể ít phiên hơn). points = [{ date, value, n, close }]
+  // → [{ date (phiên đầu), end (phiên cuối), value (TB làm tròn), n (ít nhất trong nhóm), close (phiên cuối), count }].
+  function buckets(points, max) {
+    const list = points || [];
+    if (!max || list.length <= max) return list.map((p) => Object.assign({}, p, { end: p.date, count: 1 }));
+    const k = Math.ceil(list.length / max);
+    const out = [];
+    for (let e = list.length; e > 0; e -= k) {
+      const g = list.slice(Math.max(0, e - k), e);
+      let s = 0, n = Infinity;
+      g.forEach((p) => { s += p.value; if (p.n < n) n = p.n; });
+      out.unshift({ date: g[0].date, end: g[g.length - 1].date, value: Math.round(s / g.length), n: n, close: g[g.length - 1].close, count: g.length });
+    }
+    return out;
+  }
+
   // Câu mô tả giá trị thô của một thành phần.
   function describe(id, raw, res, i) {
     if (raw == null) return 'Chưa đủ dữ liệu';
     const f = (v, d) => (v > 0 ? '+' : '') + v.toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d });
     const g = (v, d) => v.toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d });
     switch (id) {
-      case 'momentum': return 'VN-Index ' + (raw >= 0 ? 'cao hơn' : 'thấp hơn') + ' MA125 ' + g(Math.abs(raw), 1) + '%';
+      case 'momentum': return ((res && res.label) || 'VN-Index') + ' ' + (raw >= 0 ? 'cao hơn' : 'thấp hơn') + ' MA125 ' + g(Math.abs(raw), 1) + '%';
       case 'vol': {
         const v = res && res.vix[i], a = res && res.vixAvg[i];
         return (v != null ? 'Biến động ' + g(v, 1) + '%/năm' : 'Biến động') + (a != null ? ', TB 50 phiên ' + g(a, 1) + '%' : '') + ' (' + f(raw, 0) + '%)';
@@ -295,13 +410,16 @@ window.VST = window.VST || {};
         return 'Chênh ' + f(raw, 0) + '%';
       }
       case 'ma50': return g(raw, 1) + '% mã trên MA50';
+      case 'range52': return 'Ở ' + g(raw, 0) + '% biên độ 52 tuần';
+      case 'rsi': return 'RSI 14 = ' + g(raw, 0);
+      case 'rel': return (raw >= 0 ? 'Mạnh hơn' : 'Yếu hơn') + ' VN-Index ' + g(Math.abs(raw), 1) + ' điểm % (20 phiên)';
       default: return String(raw);
     }
   }
 
   VST.fearGreed = {
-    LEVELS: LEVELS, COMPONENTS: COMPONENTS, DEFAULTS: DEFAULTS, GAUGE_BOUNDS: GAUGE_BOUNDS,
+    LEVELS: LEVELS, COMPONENTS: COMPONENTS, SYMBOL_COMPONENTS: SYMBOL_COMPONENTS, DEFAULTS: DEFAULTS, GAUGE_BOUNDS: GAUGE_BOUNDS,
     level: level, pctRank: pctRank, scoreSeries: scoreSeries, indexRaw: indexRaw, marketCounts: marketCounts,
-    marketRaw: marketRaw, compute: compute, at: at, describe: describe, dateKey: dateKey,
+    marketRaw: marketRaw, compute: compute, computeSymbol: computeSymbol, rsi: rsi, buckets: buckets, at: at, describe: describe, dateKey: dateKey,
   };
 })();

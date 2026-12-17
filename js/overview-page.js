@@ -10,6 +10,7 @@ VST.auth.guard().then(function (ctx) {
   // Nút "?" giải thích thẻ Nổi bật phiên (js/help-tips.js).
   if (VST.helpTips) VST.helpTips.mount({
     'ov-fg-title': 'Chỉ số tự tính 0–100 đo tâm lý thị trường chứng khoán Việt Nam, theo cách của CNN Fear & Greed: gộp 6 thành phần (đà tăng VN-Index, biến động kiểu VIX, khối lượng phiên tăng/giảm, số mã lập đỉnh/đáy 52 tuần, số mã tăng/giảm, % mã trên MA50), mỗi thành phần chấm theo vị trí so với 250 phiên gần nhất rồi lấy trung bình. Dưới 25 là sợ hãi tột độ, trên 75 là tham lam tột độ. Không phải số liệu chính thức; xem mục Cách tính trong thẻ.',
+    'ov-s-fg-title': 'Chỉ số 0–100 đo tâm lý với riêng mã này, cùng cách chấm như bản thị trường nhưng 6 thành phần tính từ chính mã: đà so MA125, biến động kiểu VIX của mã, khối lượng phiên tăng/giảm, vị trí trong biên độ 52 tuần, RSI 14, mạnh/yếu so với VN-Index 20 phiên. Điểm so với lịch sử của chính mã. Không phải số liệu chính thức; xem mục Cách tính trong thẻ.',
     'ov-hot-title': 'Thanh khoản: giá trị khớp lệnh hôm nay so với trung bình 20 phiên trước. Từ × 1,2 (xanh) là sôi động hơn bình thường, từ × 0,8 trở xuống (đỏ) là trầm lắng. Số có dấu ≈ là tạm tính trong phiên theo các mã đang nhận giá realtime. Top GTGD, Top KL: 10 mã có giá trị hoặc khối lượng khớp lệnh lớn nhất. Trần, Sàn: mã đang ở giá trần hoặc giá sàn, xếp theo giá trị giao dịch.',
   });
   const cfg = VST.config;
