@@ -123,6 +123,13 @@ VST.config = {
       D: { label: 'Ngày', ratio: 50, momentum: 10, smooth: 5 },
       W: { label: 'Tuần', ratio: 26, momentum: 4, smooth: 3 },
     },
+    // Trang RRG Mỹ (us-rrg.html): ghi đè các mục trên. Lọc thanh khoản theo GTGD TB20 tính bằng triệu USD.
+    us: {
+      benchmark: 'SPX',
+      batchSize: 4,
+      liquidity: [0, 10, 50, 200],
+      defaultLiquidity: 10,
+    },
   },
 
   // Trang bảng giá (priceboard.html), kiểu bảng giá SSI iBoard.

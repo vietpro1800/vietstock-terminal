@@ -1,9 +1,15 @@
 // Trang RRG: sức mạnh tương đối của các ngành và các mã trong từng ngành so với VN-Index.
 // Danh sách ngành & mã: toàn bộ HOSE/HNX/UPCoM (VST.universe, js/universe.js).
+// Trang chứng khoán Mỹ (us-rrg.html, <html data-market="us">): 11 ngành GICS so với S&P 500; màn hình các ngành dùng
+// ETF ngành SPDR (XLK, XLF…) làm chỉ số ngành, xem một ngành thì là các cổ phiếu trong VST.usUniverse; dữ liệu VST.UsSource.
 // Chỉ chạy sau khi xác nhận đã đăng nhập và tài khoản đang hoạt động.
 VST.auth.guard().then(function (ctx) {
-  const cfg = VST.config.rrg;
-  const sectors = VST.universe.sectors;
+  const US = document.documentElement.dataset.market === 'us';
+  const cfg = US ? Object.assign({}, VST.config.rrg, VST.config.rrg.us) : VST.config.rrg;
+  const A = VST.assets;
+  const sectors = US ? usSectors() : VST.universe.sectors;
+  const BENCH_NAME = US ? 'S&P 500' : 'VN-Index';
+  const VALUE_UNIT = US ? ' tr USD' : ' tỷ';
   const rrg = VST.rrg;
   const esc = VST.escapeHtml;
   const $ = (id) => document.getElementById(id);
@@ -12,7 +18,7 @@ VST.auth.guard().then(function (ctx) {
   const SYMBOL_RE = /^[A-Z0-9]{2,10}$/;
 
   // Đổi nguồn dữ liệu tại đây (cùng lớp với dashboard).
-  const source = new VST.VndirectSource({ batchSize: cfg.batchSize });
+  const source = US ? new VST.UsSource() : new VST.VndirectSource({ batchSize: cfg.batchSize });
   const LOAD_TF = { label: 'Ngày', resolution: 'D', days: cfg.days };
 
   const prefs = loadPrefs();
@@ -20,7 +26,7 @@ VST.auth.guard().then(function (ctx) {
     tf: cfg.timeframes[prefs.tf] ? prefs.tf : 'D',
     tail: cfg.tails.indexOf(prefs.tail) >= 0 ? prefs.tail : cfg.defaultTail,
     bench: prefs.bench === 'sector' ? 'sector' : 'index',
-    liq: cfg.liquidity.indexOf(prefs.liq) >= 0 ? prefs.liq : cfg.defaultLiquidity, // GTGD TB20 tối thiểu (tỷ)
+    liq: cfg.liquidity.indexOf(prefs.liq) >= 0 ? prefs.liq : cfg.defaultLiquidity, // GTGD TB20 tối thiểu (tỷ đồng; trang Mỹ: triệu USD)
     sector: null,       // null = xem tất cả ngành
     hidden: {},         // { [khóa màn hình]: Set id bị ẩn }
     benchBars: null,
@@ -35,7 +41,7 @@ VST.auth.guard().then(function (ctx) {
 
   const chart = new VST.RrgChart($('rrg-chart'), { onSelect: onSelect, fmtTip: fmtTip });
 
-  VST.auth.mountUserBar($('user-bar'), ctx.profile, 'rrg');
+  VST.auth.mountUserBar($('user-bar'), ctx.profile, US ? 'us-rrg' : 'rrg');
   buildControls();
   readHash();
   window.addEventListener('hashchange', function () { readHash(); render(); });
@@ -55,7 +61,7 @@ VST.auth.guard().then(function (ctx) {
     segHandler('rrg-tf', function (v) { state.tf = v; state.back = 0; });
     segHandler('rrg-tail', function (v) { state.tail = Number(v); });
     $('rrg-liq').innerHTML = cfg.liquidity.map((n) =>
-      '<button type="button" data-v="' + n + '">' + (n ? '≥' + n + ' tỷ' : 'Tất cả') + '</button>').join('');
+      '<button type="button" data-v="' + n + '">' + (n ? '≥' + n + VALUE_UNIT : 'Tất cả') + '</button>').join('');
     segHandler('rrg-liq', function (v) { state.liq = Number(v); });
     $('rrg-bench').addEventListener('click', function (e) {
       const b = e.target.closest('button[data-bench]');
@@ -162,7 +168,7 @@ VST.auth.guard().then(function (ctx) {
 
   async function load() {
     const token = ++state.loadToken;
-    const symbols = VST.universe.all;
+    const symbols = US ? usSymbols() : VST.universe.all;
     $('rrg-reload').disabled = true;
     progress(0, symbols.length);
     $('rrg-loading').hidden = false;
@@ -171,7 +177,7 @@ VST.auth.guard().then(function (ctx) {
       if (token !== state.loadToken) return;
       const res = await source.getHistoryBatch(symbols, LOAD_TF, function (done, total) {
         if (token === state.loadToken) progress(done, total);
-      });
+      }, cfg.batchSize);
       if (token !== state.loadToken) return;
       state.benchBars = benchBars;
       state.bars = {};
@@ -179,7 +185,7 @@ VST.auth.guard().then(function (ctx) {
       state.hidden = {};
       const failed = [];
       symbols.forEach(function (sym) {
-        const bars = res[sym].bars;
+        const bars = res[sym] && res[sym].bars;
         if (!bars || !bars.length) { failed.push(sym); return; }
         let value = 0;
         const k = Math.min(20, bars.length);
@@ -188,17 +194,17 @@ VST.auth.guard().then(function (ctx) {
         state.bars[sym] = bars.map((b) => ({ time: b.time, close: b.close }));
       });
       if (failed.length === symbols.length) {
-        showNotice('Không tải được dữ liệu các mã. ' + messageOf(res[symbols[0]].error));
+        showNotice('Không tải được dữ liệu các mã. ' + messageOf(res[symbols[0]] && res[symbols[0]].error));
       } else if (failed.length) {
         showNotice('Không tải được ' + failed.length + ' mã (đã bỏ qua): ' +
-          failed.slice(0, 40).join(', ') + (failed.length > 40 ? ', …' : '.'));
+          failed.slice(0, 40).map(label).join(', ') + (failed.length > 40 ? ', …' : '.'));
       } else {
         $('notice').hidden = true;
       }
       render();
     } catch (err) {
       if (token !== state.loadToken) return;
-      showNotice('Không tải được VN-Index nên chưa tính được RRG. ' + messageOf(err));
+      showNotice('Không tải được ' + BENCH_NAME + ' nên chưa tính được RRG. ' + messageOf(err));
       $('rrg-summary').textContent = 'Chưa có dữ liệu.';
     } finally {
       if (token === state.loadToken) {
@@ -231,6 +237,8 @@ VST.auth.guard().then(function (ctx) {
       return sectors.map(function (s) {
         const ok = members(s);
         const base = { id: s.id, name: s.name, count: ok.length, total: s.symbols.length };
+        // Trang Mỹ: ETF ngành (vốn hóa, như RRG gốc) nếu tải được; không thì chỉ số đồng tỷ trọng các mã.
+        if (s.etf && state.bars[s.etf]) return Object.assign(base, { etf: s.etf }, run(rrg.toCloses(state.bars[s.etf], state.tf), benchC));
         if (!ok.length) return Object.assign(base, { summary: null, full: [] });
         const idx = rrg.sectorIndex(ok.map((sym) => state.bars[sym]), state.benchBars);
         return Object.assign(base, run(rrg.toCloses(idx, state.tf), benchC));
@@ -244,7 +252,7 @@ VST.auth.guard().then(function (ctx) {
       bench = rrg.toCloses(rrg.sectorIndex(ok.map((sym) => state.bars[sym]), state.benchBars), state.tf);
     }
     return ok.map(function (sym) {
-      return Object.assign({ id: sym, name: sym, value: state.value[sym] }, run(rrg.toCloses(state.bars[sym], state.tf), bench));
+      return Object.assign({ id: sym, name: label(sym), value: state.value[sym] }, run(rrg.toCloses(state.bars[sym], state.tf), bench));
     });
   }
 
@@ -263,7 +271,7 @@ VST.auth.guard().then(function (ctx) {
     $('rrg-list-title').textContent = s ? 'Các mã trong ngành' : 'Bảng xếp hạng ngành';
     $('rrg-col-name').textContent = s ? 'Mã' : 'Ngành';
     $('rrg-col-change').textContent = '% ' + state.tail + ' kỳ';
-    document.title = (s ? s.name + ' · ' : '') + 'RRG ngành · ThảoChi Stock';
+    document.title = (s ? s.name + ' · ' : '') + (US ? 'RRG Mỹ' : 'RRG ngành') + ' · ThảoChi Stock';
     if (!state.benchBars) return;
 
     stopPlay();
@@ -328,7 +336,7 @@ VST.auth.guard().then(function (ctx) {
     const count = { leading: 0, weakening: 0, lagging: 0, improving: 0 };
     valid.forEach((it) => { count[it.summary.quadrant]++; });
     const last = valid.reduce((t, it) => Math.max(t, it.summary.time), 0);
-    const benchName = s && state.bench === 'sector' ? 'chỉ số ngành' : 'VN-Index';
+    const benchName = s && state.bench === 'sector' ? 'chỉ số ngành' : BENCH_NAME;
     $('rrg-summary').innerHTML = [
       'Khung ' + cfg.timeframes[state.tf].label.toLowerCase(),
       valid.length + (s ? ' mã' : ' ngành'),
@@ -360,10 +368,10 @@ VST.auth.guard().then(function (ctx) {
     $('rrg-list').innerHTML = rows.map(function (it) {
       const m = it.summary;
       const name = s
-        ? '<b>' + esc(it.name) + '</b> <span class="dim small" title="GTGD trung bình 20 phiên">' + fmtNum(it.value) + ' tỷ</span>'
-        : '<b>' + esc(it.name) + '</b> <span class="dim small">' + it.count + (it.count < it.total ? '/' + it.total : '') + ' mã</span>';
+        ? '<b>' + esc(it.name) + '</b> <span class="dim small" title="GTGD trung bình 20 phiên">' + fmtNum(it.value) + VALUE_UNIT + '</span>'
+        : '<b>' + esc(it.name) + '</b> <span class="dim small">' + (it.etf ? esc(label(it.etf)) + ' · ' : '') + it.count + (it.count < it.total ? '/' + it.total : '') + ' mã</span>';
       const link = s && SYMBOL_RE.test(it.id)
-        ? '<a class="rrg-open" href="dashboard.html?symbol=' + encodeURIComponent(it.id) + '" title="Xem biểu đồ ' + esc(it.id) + '">Biểu đồ</a>'
+        ? '<a class="rrg-open" href="dashboard.html?symbol=' + encodeURIComponent(it.id) + '" title="Xem biểu đồ ' + esc(it.name) + '">Biểu đồ</a>'
         : (!s ? '<span class="rrg-open dim" aria-hidden="true">›</span>' : '');
       if (!m) {
         return '<tr data-id="' + esc(it.id) + '"><td></td><td>' + name + '</td><td colspan="4" class="dim">' +
@@ -396,12 +404,36 @@ VST.auth.guard().then(function (ctx) {
     const chg = m.change;
     return '<b>' + esc(it.name) + '</b> · <span class="q-' + m.quadrant + '">' + rrg.QUADRANTS[m.quadrant] + '</span><br>' +
       'RS-Ratio <b>' + fmtNum(m.ratio) + '</b> · RS-Momentum <b>' + fmtNum(m.momentum) + '</b><br>' +
-      (state.sector ? 'Giá' : 'Chỉ số ngành') + ' ' + state.tail + ' kỳ: <b class="' + (chg > 0 ? 'up' : chg < 0 ? 'down' : 'ref') + '">' +
+      (state.sector ? 'Giá' : it.etf ? 'ETF ' + esc(label(it.etf)) : 'Chỉ số ngành') + ' ' + state.tail + ' kỳ: <b class="' + (chg > 0 ? 'up' : chg < 0 ? 'down' : 'ref') + '">' +
       (chg > 0 ? '+' : '') + fmtNum(chg * 100) + '%</b> · ' + fmtDate(m.time) +
       (state.sector ? '' : '<br><span class="dim">Nhấn để xem các mã trong ngành</span>');
   }
 
   // ---------- Tiện ích ----------
+
+  // Mỹ: ngành GICS từ VST.usUniverse, mỗi ngành gồm các cổ phiếu trong danh sách và ETF ngành (mã nội bộ, ví dụ XLV → XLVUS).
+  function usSectors() {
+    const stocks = A.usList().filter((a) => a.kind === 'stock');
+    return VST.usUniverse.sectors.map(function (s) {
+      return {
+        id: s.id,
+        name: s.name,
+        etf: A.us(s.etf) ? s.etf : A.usFromTicker(s.etf),
+        symbols: stocks.filter((a) => a.sectorName === s.name).map((a) => a.symbol),
+      };
+    });
+  }
+
+  function usSymbols() {
+    const out = [];
+    sectors.forEach(function (s) {
+      if (s.etf) out.push(s.etf);
+      s.symbols.forEach((sym) => out.push(sym));
+    });
+    return out;
+  }
+
+  function label(sym) { return US ? A.display(sym) : sym; }
 
   function fmtNum(v) { return v.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function fmtDate(t) {
