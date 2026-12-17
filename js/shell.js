@@ -423,7 +423,18 @@
   function activate(id) {
     current = id;
     progress(!!(frames[id] && frames[id].loading));
-    Object.keys(frames).forEach(function (k) { frames[k].el.classList.toggle('active', k === id); });
+    Object.keys(frames).forEach(function (k) {
+      const el = frames[k].el;
+      const was = el.classList.contains('active');
+      el.classList.toggle('active', k === id);
+      // Báo trang con đổi trạng thái ẩn/hiện (auth.js: trang ngầm coi như tab bị ẩn → tự dừng làm mới, realtime).
+      if (was !== (k === id)) {
+        try {
+          const w = el.contentWindow;
+          if (w && w.document) w.document.dispatchEvent(new w.Event('visibilitychange'));
+        } catch (e) { /* trang đang tải hoặc khác nguồn gốc */ }
+      }
+    });
     $('shell-nav').querySelectorAll('a[data-id]').forEach(function (a) {
       if (a.dataset.id === id) {
         a.setAttribute('aria-current', 'page');

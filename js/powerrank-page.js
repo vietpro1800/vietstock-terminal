@@ -16,6 +16,7 @@ VST.auth.guard().then(function (ctx) {
 
   const source = new VST.VndirectSource({ batchSize: cfg.batchSize });
   const foreignSource = new VST.ForeignSource(cfg.report.foreign);
+  const snapshot = new VST.MarketSnapshotSource();
   const PRICE_TF = { label: 'Ngày', resolution: 'D', days: cfg.priceDays };
 
   // Thiết lập theo loại: doanh nghiệp dùng cfg gốc, ngân hàng dùng cfg.bank.
@@ -428,11 +429,20 @@ VST.auth.guard().then(function (ctx) {
     const prices = force ? {} : Object.assign({}, state.prices);
     let failed = 0;
     try {
-      const res = await source.getHistoryBatch(symbols, PRICE_TF, function (done, total) {
-        if (token === state.priceToken) renderInfo('Đang tải giá ' + done + '/' + total + ' mã…');
-      });
+      // Nhanh: giá đóng cửa cả 3 sàn trong 3 lệnh (chỉ khi phiên mới nhất đã có số liệu cả sàn),
+      // mã còn thiếu (hoặc đang trong phiên) mới tải nến từng mã như cũ.
+      renderInfo('Đang tải giá cả sàn…');
+      const snap = await snapshotPrices();
       if (token !== state.priceToken) return;
-      symbols.forEach(function (s) {
+      const rest = symbols.filter(function (s) {
+        if (snap[s] > 0) { prices[s] = snap[s]; return false; }
+        return true;
+      });
+      const res = rest.length ? await source.getHistoryBatch(rest, PRICE_TF, function (done, total) {
+        if (token === state.priceToken) renderInfo('Đang tải giá ' + done + '/' + total + ' mã…');
+      }) : {};
+      if (token !== state.priceToken) return;
+      rest.forEach(function (s) {
         const bars = res[s] && res[s].bars;
         const last = bars && bars.length ? bars[bars.length - 1] : null;
         if (last && last.close > 0) prices[s] = last.close;
@@ -444,7 +454,7 @@ VST.auth.guard().then(function (ctx) {
       KINDS.forEach(rescore);
       refresh();
       scheduleSnowSave();
-      if (failed === symbols.length) showNotice('Không tải được giá cổ phiếu, phần định giá tạm tính 0 điểm. ' + messageOf((res[symbols[0]] || {}).error));
+      if (rest.length && failed === symbols.length) showNotice('Không tải được giá cổ phiếu, phần định giá tạm tính 0 điểm. ' + messageOf((res[rest[0]] || {}).error));
     } catch (err) {
       if (token === state.priceToken) { showNotice(messageOf(err)); scheduleSnowSave(); }
     } finally {
@@ -452,6 +462,26 @@ VST.auth.guard().then(function (ctx) {
         $('pr-reprice').disabled = false;
         renderInfo();
       }
+    }
+  }
+
+  // Giá đóng cửa phiên mới nhất của mọi mã 3 sàn (VST.MarketSnapshotSource, 3 lệnh). Chỉ dùng khi phiên cuối của nến
+  // VN-Index đã có số liệu cả sàn (sau giờ đóng cửa / ngoài phiên); đang trong phiên thì trả {} để tải nến từng mã (giá mới nhất).
+  async function snapshotPrices() {
+    try {
+      const bars = await source.getHistory('VNINDEX', PRICE_TF);
+      const last = bars && bars.length ? bars[bars.length - 1] : null;
+      if (!last) return {};
+      const date = new Date((last.time + 7 * 3600) * 1000).toISOString().slice(0, 10);
+      const day = await snapshot.getDay(date);
+      const out = {};
+      Object.keys((day && day.rows) || {}).forEach(function (s) {
+        const r = day.rows[s];
+        if (r && r.close > 0) out[s] = r.close;
+      });
+      return out;
+    } catch (e) {
+      return {}; // lỗi: tải từng mã như cũ
     }
   }
 
