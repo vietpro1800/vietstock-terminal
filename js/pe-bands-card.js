@@ -180,7 +180,9 @@ window.VST = window.VST || {};
         return;
       }
       if (!this.funds[this.metric]) this.metric = ids[0];
-      const rows = B().table(this.bars, this.funds, this.span);
+      // Chỉ tiêu không có số liệu (VN-Index không có P/CF, P/S; ngân hàng thường thiếu P/S, P/CF) thì bỏ khỏi bảng;
+      // còn chỉ tiêu có số liệu nhưng khung đang chọn chưa đủ lịch sử thì vẫn hiện để biết lý do.
+      const rows = B().table(this.bars, this.funds, this.span).filter((x) => !x.missing || x.short);
       const m = B().metric(this.metric);
       const r = B().compute(this.bars, this.funds[this.metric], { span: this.span, metric: this.metric });
       this.res = r;
@@ -204,7 +206,7 @@ window.VST = window.VST || {};
           (r.missing ? ' disabled' : '') + ' title="' + esc(r.missing ? (r.short ? 'Chưa đủ lịch sử trong khung này' : 'Chưa có số liệu') : 'Vẽ dải theo ' + r.label) + '">' +
           esc(r.label) + '</button>';
         if (r.missing) return '<tr class="is-missing"><th scope="row">' + btn + '</th><td colspan="9" class="dim">' +
-          (r.short ? 'Chưa đủ lịch sử trong khung này' : r.id === 'pe' || r.id === 'pb' || idx || !this.o.fiin ? 'Chưa có số liệu' : 'Thiếu dữ liệu') + '</td></tr>';
+          'Chưa đủ lịch sử trong khung này</td></tr>';
         return '<tr class="' + (sel ? 'is-sel' : '') + '"><th scope="row">' + btn + '</th>' +
           '<td><b>' + fmtX(r.current) + '</b></td><td>' + fmtX(r.mean) + '</td><td>' + fmtX(r.sd) + '</td><td>' + fmtX(r.plus) + '</td><td>' + fmtX(r.minus) + '</td>' +
           '<td>' + fmtFund(r.fund, idx) + ' <span class="dim">' + esc(r.fundLabel) + '</span></td>' +
@@ -282,7 +284,8 @@ window.VST = window.VST || {};
     howHtml() {
       return '<details class="ov-fg-how"><summary>Cách tính</summary>' +
         '<p>Giống biểu đồ Price Bands của Bloomberg (bản 4 quý gần nhất). Mỗi phiên, bội số = giá đóng cửa chia số liệu mỗi cổ phiếu của 4 quý gần nhất ' +
-        '(P/E: lợi nhuận, P/B: giá trị sổ sách cuối quý, P/CF: dòng tiền kinh doanh, P/S: doanh thu). Số liệu một quý chỉ được dùng sau ngày kết thúc quý khoảng 45 ngày, ' +
+        '(P/E = giá / lợi nhuận, P/B = giá / giá trị sổ sách cuối quý, P/CF = giá / dòng tiền từ hoạt động kinh doanh, P/S = giá / doanh thu). ' +
+        'Chỉ tiêu nào không có số liệu thì không hiện: VN-Index chỉ có P/E, P/B; nhiều ngân hàng không có P/S, P/CF. Số liệu một quý chỉ được dùng sau ngày kết thúc quý khoảng 45 ngày, ' +
         'coi như ngày công bố, nên các dải đi bậc theo quý.</p>' +
         '<p>Trong khung đang chọn, lấy trung bình (TB) và độ lệch chuẩn (σ) của bội số. 5 dải = số liệu mỗi cổ phiếu × (TB + 2σ, TB + σ, TB, TB − σ, TB − 2σ). ' +
         'Giá trong chú thích = số liệu hiện tại × từng mức bội số, tức mức giá nếu thị trường định giá lại về mức đó. Phiên lỗ (số liệu âm) hoặc bội số quá cao ' +

@@ -6,7 +6,7 @@
 //              (bội số 4 quý gần nhất tại cuối mỗi quý, Vietcap IQ company/<mã>/statistics-financial, từ khoảng 2018)
 //   VNINDEX  → { symbol, source: 'vietcap', daily: { pe: [['YYYY-MM-DD', v]], pb: [...] } }
 //              (Vietcap IQ market-watch/index-valuation, P/E từ 2009, P/B từ khoảng 2016)
-// GET ?health=1 (không cần đăng nhập): chỉ báo từng nguồn gọi được không và số dòng (không trả số liệu).
+// GET ?health=1 (không cần đăng nhập): chỉ báo từng nguồn gọi được không, số dòng có từng bội số và tên trường (không trả số liệu).
 //
 // Chỉ người dùng đăng nhập + `active` + được cấp mục Tổng quan (`overview`) hoặc Đồ thị kỹ thuật (`dashboard`); admin mọi mục.
 // Không dùng khóa bí mật. ALLOWED_ORIGINS (tùy chọn, không bí mật) thêm origin được phép.
@@ -117,13 +117,22 @@ async function healthCheck(): Promise<string> {
   const one = async (sym: string) => {
     try {
       const d: any = await load(sym);
-      return { ok: true, rows: d.quarterly ? d.quarterly.length : d.daily.pe.length };
+      if (d.daily) return { ok: true, rows: d.daily.pe.length, pb: d.daily.pb.length };
+      // Số quý có từng bội số (P/E, P/B, P/S, P/CF) — chỉ đếm, không trả số liệu.
+      const has = (i: number) => d.quarterly.filter((r: unknown[]) => r[i] != null).length;
+      return { ok: true, rows: d.quarterly.length, pe: has(4), pb: has(5), ps: has(6), pcf: has(7) };
     } catch (e) {
       return { ok: false, error: String((e as Error).message || e).slice(0, 120) };
     }
   };
+  // Tên trường của một dòng RATIO_TTM (chỉ tên, không có giá trị) để phát hiện Vietcap đổi tên trường.
+  const keys = await iq('company/HPG/statistics-financial').then((j: any) => {
+    const list = Array.isArray(j?.data) ? j.data : [];
+    const r = list.find((x: any) => x && x.ratioType === 'RATIO_TTM') || list[0];
+    return r ? Object.keys(r).sort() : [];
+  }).catch(() => []);
   const [stock, index] = await Promise.all([one('HPG'), one('VNINDEX')]);
-  health = { at: Date.now(), body: JSON.stringify({ stock, index }) };
+  health = { at: Date.now(), body: JSON.stringify({ stock, index, keys }) };
   return health.body;
 }
 
