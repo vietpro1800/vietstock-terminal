@@ -1730,18 +1730,25 @@ body.fa .notice { margin: 6px var(--gutter) 0; }
 .fa-layout { display: grid; gap: 6px; padding: 6px 0 0; }
 .fa-main { display: flex; flex-direction: column; min-width: 0; background: var(--fa-bar); }
 
-/* Tab các mã đã xem gần đây. */
-.fa-recent { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; background: var(--fa-nav); }
-.fa-recent::-webkit-scrollbar { display: none; }
-.fa-recent:empty { display: none; }
-.fa-tab { flex: none; display: inline-flex; align-items: center; border-bottom: 2px solid transparent; }
-.fa-tab.active { background: var(--fa-bar); border-bottom-color: var(--fa-tab); }
+/* Ô "Mã đang mở" cạnh ô tìm mã (#recent-btn): bảng thả xuống các mã đã xem, mỗi dòng một mã + nút × đóng. */
+.fa-recent-btn svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.fa-recent-btn .fa-chev { width: 14px; height: 14px; color: var(--fa-dim); transition: transform 0.15s; }
+.fa-recent-btn[aria-expanded="true"] .fa-chev { transform: rotate(180deg); }
+.fa-recent-label { display: none; }
+.fa-recent { width: 220px; padding: 4px; }
+.fa-recent[hidden] { display: none; }
+.fa-recent-list { margin: 0; padding: 0; list-style: none; }
+.fa-tab { display: flex; align-items: center; border-radius: 4px; border-left: 2px solid transparent; }
+.fa-tab:hover { background: var(--fa-row-a); }
+.fa-tab.active { background: var(--fa-row-b); border-left-color: var(--fa-tab); }
 .fa-tab button { min-height: 36px; border: 0; background: none; color: var(--fa-dim); font-weight: 600; font-size: 13px; cursor: pointer; }
-.fa-tab button[data-symbol] { padding: 0 4px 0 10px; }
+.fa-tab button[data-symbol] { flex: 1; min-width: 0; padding: 0 8px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fa-tab.active button { color: var(--fa-text); }
-.fa-tab small { font-weight: 600; }
-.fa-tab-x { width: 30px; font-size: 16px !important; }
+.fa-tab small { font-weight: 600; color: var(--fa-dim); }
+.fa-tab-x { flex: none; width: 36px; font-size: 16px !important; }
 .fa-tab-x:hover { color: var(--fa-candle-down) !important; }
+.fa-recent .cmp-note { margin: 4px; }
+@media (min-width: 1200px) { .fa-recent-label { display: inline; } }
 
 .fa-toolbar {
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
@@ -1763,12 +1770,12 @@ body.fa .notice { margin: 6px var(--gutter) 0; }
 }
 .fa-seg button:hover, .fa-range button:hover { background: var(--fa-row-a); }
 .fa-seg button.active, .fa-range button.active { color: var(--fa-tab); font-weight: 700; }
-/* Nút tài sản thế giới (Vàng, Bitcoin…): tách khỏi khung thời gian bằng vạch dọc. */
+/* Nhóm nút Chụp ảnh / Phát lại / Cài đặt: tách bằng vạch dọc. */
 .fa-assets { border-left: 1px solid var(--fa-line); padding-left: 6px; }
-/* Điện thoại: thanh công cụ gọn 2 hàng — (mã, khung thời gian) rồi (chỉ báo, tài sản cuộn ngang, Phân tích). */
+/* Khung thời gian: 4 nút cố định (1p, 1G, Ngày, Tuần) + ô chọn khung khác (#tf-more) sáng màu khi đang dùng khung trong đó. */
 #tf-group { flex: none; }
-#asset-group { flex: 1 1 0; }
-#asset-group.can-r { -webkit-mask-image: linear-gradient(270deg, transparent, black 24px); mask-image: linear-gradient(270deg, transparent, black 24px); }
+.fa-tf-more select { min-width: 64px; }
+.fa-tf-more.active select { color: var(--fa-tab); font-weight: 700; }
 
 .fa-ind-btn {
   display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px; border: 0; border-radius: 4px;
@@ -2377,22 +2384,39 @@ body.shell {
 }
 .shell-frame.active { visibility: visible; opacity: 1; transition: opacity 0.18s var(--ease); }
 
-/* Chọn thị trường (#shell-mkt, js/shell.js): Chứng khoán VN | Forex & Vàng | Coin; hàng tab bên dưới chỉ là các trang của thị trường đang chọn. */
-.shell-mkt {
-  order: 3; flex: 1 1 100%; display: flex; gap: var(--sp-1); min-width: 0; padding: 0 0 var(--sp-2);
-  overflow-x: auto; scrollbar-width: none;
-}
-.shell-mkt::-webkit-scrollbar { display: none; }
+/* Chọn thị trường (#shell-mkt, js/shell.js): 1 ô hiện thị trường đang chọn, rê chuột / chạm → bảng nhỏ Chứng khoán VN | Forex & Vàng | Coin.
+   Hàng tab bên phải ô này chỉ là các trang của thị trường đang chọn. */
+.shell-mkt { order: 0; position: relative; flex: 1 1 0; min-width: 76px; max-width: 200px; }
 .shell-mkt[hidden] { display: none; }
-.shell-mkt-btn {
-  flex: 1 1 0; min-width: 0; min-height: var(--tap); padding: 0 var(--sp-3);
-  border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--tint);
-  color: var(--text-dim); font: inherit; font-size: var(--fs-md); font-weight: 600; white-space: nowrap; cursor: pointer;
-  transition: background 0.15s, color 0.15s, border-color 0.15s;
+.shell-mkt-cur {
+  width: 100%; min-height: var(--tap); display: inline-flex; align-items: center; justify-content: space-between; gap: var(--sp-1);
+  padding: 0 var(--sp-2) 0 var(--sp-3); border: 1px solid transparent; border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff;
+  font: inherit; font-size: var(--fs-md); font-weight: 600; white-space: nowrap; cursor: pointer;
 }
-.shell-mkt-btn:focus-visible { outline: none; box-shadow: var(--ring); }
-.shell-mkt-btn[aria-selected="true"] { color: #fff; border-color: transparent; background: linear-gradient(135deg, var(--accent), var(--accent-2)); }
-@media (hover: hover) { .shell-mkt-btn:hover:not([aria-selected="true"]) { color: var(--text); border-color: var(--accent); } }
+.shell-mkt-cur > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.shell-mkt-cur:focus-visible { outline: none; box-shadow: var(--ring); }
+.shell-mkt-chev { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.15s; }
+.shell-mkt.open .shell-mkt-chev { transform: rotate(180deg); }
+/* Bảng chọn: nằm ngay dưới ô (padding-top giữ liền vùng rê chuột). */
+.shell-mkt-menu { position: absolute; z-index: 40; top: 100%; left: 0; min-width: 100%; padding-top: var(--sp-1); }
+.shell-mkt-menu[hidden] { display: none; }
+.shell-mkt-menu::before {
+  content: ''; position: absolute; z-index: -1; inset: var(--sp-1) 0 0;
+  background: var(--sheen), var(--bg-panel); border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: var(--pop-shadow);
+}
+.shell-mkt-item {
+  display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-height: var(--tap); padding: 0 var(--sp-4) 0 var(--sp-3);
+  border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-dim);
+  font: inherit; font-size: var(--fs-md); font-weight: 600; white-space: nowrap; text-align: left; cursor: pointer;
+}
+.shell-mkt-item:first-child { margin-top: var(--sp-1); }
+.shell-mkt-item:last-child { margin-bottom: var(--sp-1); }
+.shell-mkt-item::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--text-dim); }
+.shell-mkt-item[aria-checked="true"] { color: var(--text); }
+.shell-mkt-item[aria-checked="true"]::before { border-color: var(--accent); background: var(--accent); }
+.shell-mkt-item:focus-visible { outline: none; box-shadow: var(--ring); }
+@media (hover: hover) { .shell-mkt-item:hover { color: var(--text); background: var(--tint); } }
 .shell-mkt-long { display: none; }
 .shell-navwrap { order: 4; }
 @media (min-width: 520px) {
@@ -2404,14 +2428,20 @@ body.shell {
 .shell-more-sec:first-child { margin-top: 0; }
 
 @media (min-width: 900px) {
-  /* Hàng 1: tên web | 3 thị trường | trạng thái, nút; hàng 2: tab chức năng của thị trường đang chọn. */
-  .shell-mkt { order: 0; flex: 0 1 auto; padding: 0; margin-left: var(--sp-2); }
-  .shell-mkt-btn { flex: none; padding: 0 var(--sp-4); }
-  .shell-navwrap { border-top: 1px solid var(--glass-border); }
+  /* Một hàng: tên web | ô thị trường | tab chức năng của thị trường đang chọn (co giãn, cuộn ngang) | trạng thái, nút. */
+  .shell-mkt { flex: none; width: auto; min-width: 0; max-width: none; }
+  .shell-mkt-cur { min-height: 36px; }
+  .shell-navwrap { order: 0; flex: 1 1 0; margin: 0 calc(-1 * var(--sp-1)); padding: 0; }
   .shell-navwrap.over .shell-nav-arrow { display: inline-flex; }
   .shell-tab { min-height: 36px; margin: 3px 2px; }
-  .shell-status { order: 0; margin-left: auto; }
+  .shell-status { order: 0; margin-left: 0; }
+  .shell-status span:last-child { max-width: 180px; }
   .shell-user { order: 0; margin-left: 0; }
+}
+/* Màn vừa: dòng trạng thái chỉ còn chấm màu (rê chuột xem chữ) để nhường chỗ cho các tab. */
+@media (min-width: 900px) and (max-width: 1499px) {
+  .shell-status span:last-child { display: none; }
+  .shell-status { padding: 0 4px; }
 }
 
 /* Thanh trạng thái thị trường dưới cùng khung (js/market-bar.js, lớp tiền tố mt-): phiên + đếm ngược | chỉ số chạy chữ | giờ VN. */

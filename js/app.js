@@ -11,6 +11,8 @@ VST.auth.guard().then(function (ctx) {
   const $ = (id) => document.getElementById(id);
   const STORE_KEY = 'vst.prefs.v1';
   const MAX_RECENT = 6;
+  // Khung thời gian luôn hiện thành nút; các khung còn lại nằm trong ô chọn #tf-more bên cạnh.
+  const TF_PINNED = ['1', '60', 'D', 'W'];
   const SYMBOL_RE = /^[A-Z0-9]{2,15}$/;
 
   // Khoảng thời gian hiển thị: khung nến cần dùng và số ngày nhìn thấy.
@@ -245,48 +247,29 @@ VST.auth.guard().then(function (ctx) {
       this.blur();
     });
 
-    $('recent-tabs').addEventListener('click', function (e) {
-      const close = e.target.closest('button[data-close]');
-      if (close) {
-        state.recent = state.recent.filter((s) => s !== close.dataset.close);
-        savePrefs();
-        renderRecent();
-        return;
-      }
-      const b = e.target.closest('button[data-symbol]');
-      if (b && b.dataset.symbol !== cur().symbol) selectSymbol(b.dataset.symbol);
-    });
-
-    const assetGroup = $('asset-group');
-    assetGroup.innerHTML = cfg.globalAssets.map((a) =>
-      '<button type="button" data-symbol="' + a.symbol + '" title="' + esc(a.name) + '">' + esc(a.label) + '</button>').join('') +
-      cfg.derivatives.contracts.slice(0, 1).map((c) =>
-        '<button type="button" data-symbol="' + c.symbol + '" title="' + esc(c.name) + '">' + esc(c.symbol) + '</button>').join('');
-    assetGroup.addEventListener('click', function (e) {
-      const b = e.target.closest('button[data-symbol]');
-      if (b && b.dataset.symbol !== cur().symbol) selectSymbol(b.dataset.symbol);
-    });
-    // Nhóm tài sản cuộn ngang khi hẹp: mép phải mờ dần nếu còn nút bị khuất.
-    const assetFade = function () {
-      assetGroup.classList.toggle('can-r', assetGroup.scrollLeft < assetGroup.scrollWidth - assetGroup.clientWidth - 2);
-    };
-    assetGroup.addEventListener('scroll', assetFade, { passive: true });
-    window.addEventListener('resize', assetFade);
-    assetFade();
+    bindRecent();
 
     const tfGroup = $('tf-group');
-    tfGroup.innerHTML = Object.keys(cfg.timeframes).map((k) =>
+    const tfPinned = TF_PINNED.filter((k) => cfg.timeframes[k]);
+    const tfOther = Object.keys(cfg.timeframes).filter((k) => tfPinned.indexOf(k) < 0);
+    tfGroup.innerHTML = tfPinned.map((k) =>
       '<button type="button" data-tf="' + k + '" title="' + cfg.timeframes[k].label + '">' + (cfg.timeframes[k].short || cfg.timeframes[k].label) + '</button>').join('');
-    tfGroup.addEventListener('click', function (e) {
-      const btn = e.target.closest('button[data-tf]');
+    $('tf-more').innerHTML = '<option value="" hidden>Khác</option>' +
+      tfOther.map((k) => '<option value="' + k + '">' + esc(cfg.timeframes[k].label) + '</option>').join('');
+    const setTf = function (k) {
       const c = cur();
-      if (!btn || btn.dataset.tf === c.tfKey) return;
-      c.tfKey = btn.dataset.tf;
+      if (!k || !cfg.timeframes[k] || k === c.tfKey) return;
+      c.tfKey = k;
       c.range = null;
       savePrefs();
       renderTf();
       loadChart(state.active, false);
+    };
+    tfGroup.addEventListener('click', function (e) {
+      const btn = e.target.closest('button[data-tf]');
+      if (btn) setTf(btn.dataset.tf);
     });
+    $('tf-more').addEventListener('change', function () { setTf(this.value); });
 
     $('range-group').innerHTML = RANGES.map((r) =>
       '<button type="button" data-range="' + r.key + '">' + r.label + '</button>').join('');
@@ -396,21 +379,57 @@ VST.auth.guard().then(function (ctx) {
       b.setAttribute('aria-pressed', on(b));
     });
     mark('#tf-group button', (b) => b.dataset.tf === c.tfKey);
+    const more = $('tf-more');
+    const inMore = Array.prototype.some.call(more.options, (o) => o.value && o.value === c.tfKey);
+    more.value = inMore ? c.tfKey : '';
+    more.parentNode.classList.toggle('active', inMore);
     mark('#range-group button', (b) => b.dataset.range === c.range);
     renderCellHead(state.active);
     renderRecent();
   }
 
+  // Ô "Mã đang mở" cạnh ô tìm mã: bảng thả xuống các mã đã xem (bấm để chuyển, × để đóng).
   function renderRecent() {
     const c = cur();
     const tf = cfg.timeframes[c.tfKey];
-    $('recent-tabs').innerHTML = state.recent.map((s) => {
+    const cnt = $('recent-btn').querySelector('.cmp-count');
+    cnt.textContent = state.recent.length;
+    cnt.hidden = !state.recent.length;
+    $('recent-tabs').innerHTML = state.recent.length ? '<ul class="fa-recent-list">' + state.recent.map((s) => {
       const on = s === c.symbol;
-      return '<span class="fa-tab' + (on ? ' active' : '') + '">' +
+      return '<li class="fa-tab' + (on ? ' active' : '') + '">' +
         '<button type="button" data-symbol="' + s + '" aria-pressed="' + on + '">' + s +
           (on ? ' <small>(' + esc(tf.label) + ')</small>' : '') + '</button>' +
-        '<button type="button" class="fa-tab-x" data-close="' + s + '" aria-label="Đóng tab ' + s + '">×</button></span>';
-    }).join('');
+        '<button type="button" class="fa-tab-x" data-close="' + s + '" aria-label="Đóng tab ' + s + '" title="Đóng ' + s + '">×</button></li>';
+    }).join('') + '</ul>' : '<p class="cmp-note">Chưa có mã nào. Gõ mã vào ô tìm kiếm để mở.</p>';
+  }
+
+  function bindRecent() {
+    const btn = $('recent-btn'), panel = $('recent-tabs');
+    const close = function () { panel.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      const open = panel.hidden;
+      panel.hidden = !open;
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) renderRecent();
+    });
+    panel.addEventListener('click', function (e) {
+      e.stopPropagation();
+      const x = e.target.closest('button[data-close]');
+      if (x) {
+        state.recent = state.recent.filter((s) => s !== x.dataset.close);
+        savePrefs();
+        renderRecent();
+        return;
+      }
+      const b = e.target.closest('button[data-symbol]');
+      if (!b) return;
+      close();
+      if (b.dataset.symbol !== cur().symbol) selectSymbol(b.dataset.symbol);
+    });
+    document.addEventListener('click', function (e) { if (!panel.hidden && !panel.contains(e.target) && !btn.contains(e.target)) close(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !panel.hidden) { close(); btn.focus(); } });
   }
 
   // ---------- Các ô biểu đồ ----------
@@ -536,10 +555,6 @@ VST.auth.guard().then(function (ctx) {
     $('symbol-input').placeholder = c.symbol;
     $('chart-type').value = c.chartType;
     $('layout-sel').value = String(state.layout);
-    $('asset-group').querySelectorAll('button[data-symbol]').forEach(function (b) {
-      b.classList.toggle('active', b.dataset.symbol === c.symbol);
-      b.setAttribute('aria-pressed', b.dataset.symbol === c.symbol);
-    });
     document.title = c.symbol + ' · ThảoChi Stock';
     renderScale();
     renderTf();

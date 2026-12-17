@@ -29,8 +29,9 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   Kiểm thử: `node tests/theme.test.js`.
 - **Ưu tiên điện thoại (mobile-first)**: CSS viết cho màn hình hẹp trước, mở rộng bằng
   `@media (min-width: ...)`. Không để trang bị cuộn ngang; vùng bấm tối thiểu ~40px.
-  Đồ thị kỹ thuật (tên trên thanh điều hướng; file `dashboard.html`, `<html class="fa-theme">`, `<body class="dash fa">`) bố cục kiểu TradingView: tab mã vừa xem,
-  thanh công cụ, công cụ vẽ dọc, biểu đồ nến xanh `#089981` / đỏ `#f23645`, đường giá cuối chấm chấm, dòng M/C/T/Đ tô màu theo thay đổi;
+  Đồ thị kỹ thuật (tên trên thanh điều hướng; file `dashboard.html`, `<html class="fa-theme">`, `<body class="dash fa">`) bố cục kiểu TradingView: thanh công cụ 1 hàng
+  (ô tìm mã | ô **Mã đang mở** `#recent-btn` → bảng thả xuống `#recent-tabs` các mã vừa xem, bấm để chuyển, × để đóng, `prefs.recent` tối đa 6 |
+  khung thời gian 4 nút cố định `TF_PINNED` 1p / 1G / Ngày / Tuần + ô chọn `#tf-more` các khung còn lại (5p, 15p, 30p, Tháng) | chỉ báo …; không còn hàng nút nhanh Vàng / Bitcoin… vì ô tìm mã đã tìm được mọi tài sản), công cụ vẽ dọc, biểu đồ nến xanh `#089981` / đỏ `#f23645`, đường giá cuối chấm chấm, dòng M/C/T/Đ tô màu theo thay đổi;
   dưới cùng nút khoảng thời gian tăng dần 1 ngày … Từ đầu năm … 5 năm + đồng hồ. Cột phải: dải biểu tượng `#side-tabs` (`.fa-rail`, sát mép phải từ 768px,
   hàng tab trên điện thoại, dưới 480px biểu tượng trên chữ) chọn khung `watch` (Danh mục theo dõi `board.js`: Mã/Giá/+/-/% + chi tiết mã/sổ lệnh `orderbook.js`: giá lớn,
   KL phiên so với KL TB 20 phiên), `analysis` (Phân tích: hội chẩn 6 vai trò `js/analysis-pane.js`, mở thẳng bằng
@@ -50,8 +51,8 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   `#status-dot`/`#status-text` của trang). Thêm trang mới: thêm vào `PAGES` trong `js/auth.js`. Chuyển trang trong code
   dùng `VST.nav.open('dashboard.html?symbol=HPG')` (link `<a href>` nội bộ được chặn và đi qua khung tự động; link `blob:`/`data:` để tải file thì không).
   Thanh tab `#shell-nav` (trong vỏ `#shell-navwrap`, nền khi rê chuột chỉ áp với `@media (hover: hover)` để màn cảm ứng không giữ tab vừa chạm trông như đang mở) cuộn ngang: mép mờ khi còn tab khuất (`.can-l`/`.can-r`), con lăn chuột dọc cuộn ngang; từ 900px khi tab tràn (`.over`) có nút `<` `>` (`#shell-nav-prev`/`#shell-nav-next`, mờ khi hết chỗ cuộn); 900–1599px nút Đăng xuất chỉ còn biểu tượng.
-  **Ba thị trường**: thanh trên cùng có 3 nút `#shell-mkt` (lớp CSS `shell-mkt-`) Chứng khoán VN | Forex & Vàng | Coin (`VST.auth.MARKETS`: `home` trang mở lần đầu, `dock` 4 ô thanh dưới điện thoại, `chart` mã mở ở Đồ thị kỹ thuật khi mã đang xem thuộc thị trường khác);
-  hàng tab `#shell-nav` chỉ hiện các trang của thị trường đang chọn (`PAGES[].markets`, mặc định `['vn']`, hàm `VST.auth.marketsOf`; nhãn ngắn trên tab = `PAGES[].tab`). Bấm một thị trường → mở lại trang đã xem gần nhất của thị trường đó
+  **Ba thị trường**: thanh trên cùng có 1 ô `#shell-mkt` (lớp CSS `shell-mkt-`: nút `.shell-mkt-cur` hiện thị trường đang chọn, rê chuột (`pointerType` mouse) hoặc chạm → bảng `.shell-mkt-menu` 3 mục `.shell-mkt-item` Chứng khoán VN | Forex & Vàng | Coin; `VST.auth.MARKETS`: `home` trang mở lần đầu, `dock` 4 ô thanh dưới điện thoại, `chart` mã mở ở Đồ thị kỹ thuật khi mã đang xem thuộc thị trường khác);
+  từ 900px tên web | ô thị trường | hàng tab `#shell-navwrap` (co giãn) | trạng thái, nút nằm cùng **1 dòng** (900–1499px trạng thái chỉ còn chấm màu); hàng tab `#shell-nav` chỉ hiện các trang của thị trường đang chọn (`PAGES[].markets`, mặc định `['vn']`, hàm `VST.auth.marketsOf`; nhãn ngắn trên tab = `PAGES[].tab`). Bấm một thị trường → mở lại trang đã xem gần nhất của thị trường đó
   (lưu `localStorage` `vst.shell.market.v1` = `{ market, last }`); tài khoản chỉ được mở trang của 1 thị trường thì ẩn hàng nút. Đồ thị kỹ thuật, Đọc báo dùng chung mọi thị trường (`VST.dashboard.marketOf()` cho biết mã đang xem thuộc thị trường nào).
   Trang của Forex & Vàng / Coin có `PAGES[].perm` = `forex` / `crypto`: dùng chung quyền của trang tổng quan thị trường đó (`canOpen` kiểm `perm || id`; trang Quản trị không hiện cột riêng cho các trang này), không cần đổi Supabase.
   Forex & Vàng: Tổng quan (`forex`), Lọc cặp (`fx-scan`), Backtest (`fx-backtest`), Quant (`fx-quant`), Cảnh báo (`fx-signals`), Đồ thị kỹ thuật, Vĩ mô, Đọc báo.
@@ -295,7 +296,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   - `js/app.js` — dashboard: khởi tạo, gắn sự kiện, tự làm mới, các ô biểu đồ (`state.cells`, `rt[i]`), thu gọn cột phải; `VST.dashboard.selectSymbol()` cho khung đổi mã (ô đang chọn).
     **Gõ để tìm mã** (`typeToSearch`): gõ chữ / số khi không ở trong ô nhập, không kèm Ctrl/Alt/⌘, không có hộp thoại / menu công cụ vẽ / hộp AI Art đang mở → điền vào `#symbol-input`
     và mở gợi ý, Enter đổi mã ô đang chọn, Esc xóa (trên điện thoại vẫn phải chạm ô tìm vì không có bàn phím).
-    Thanh công cụ trên điện thoại 2 hàng: nhóm tài sản `#asset-group` co lại và cuộn ngang (mép mờ `.can-r`).
+    Thanh công cụ tự xuống hàng khi hẹp.
   - `js/shell.js` — khung ứng dụng (`index.html`): thanh điều hướng, tạo/giữ iframe từng trang, đồng bộ `#hash`.
   - `js/heatmap.js` — bản đồ nhiệt thuần (`layout` treemap squarified 2 cấp, `change`, `bucket`, `avgValue`).
     Nút `#hm-sizeby` GTGD | Vốn hóa (lưu `sizeBy` trong `vst.heatmap.v1`): vốn hóa = số CP ratios.json (`FundamentalSource.getAllRatios`) × giá đóng cửa cuối; lỗi thì quay về GTGD.
