@@ -4335,6 +4335,56 @@ a.ov-ix:hover { border-color: var(--border-strong); transform: translateY(-1px);
 .ov-ma-legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; }
 .ov-ma-chart .ov-ftip { bottom: calc(100% + 4px); }
 
+/* --- Sợ hãi & Tham lam (js/fear-greed.js, js/fear-greed-card.js) ---
+   Màu 5 mức suy từ màu giá như trang Coin; lớp ov-fgt-* tô chữ, ov-fgf-* tô hình (currentColor). */
+.ov-fg-tile { --fg-xf: var(--down); --fg-f: color-mix(in srgb, var(--down) 55%, var(--ref)); --fg-n: var(--ref);
+  --fg-g: color-mix(in srgb, var(--up) 55%, var(--ref)); --fg-xg: var(--up); }
+.ov-fgt-xf, .ov-fgf-xf { color: var(--fg-xf); }
+.ov-fgt-f, .ov-fgf-f { color: var(--fg-f); }
+.ov-fgt-n, .ov-fgf-n { color: var(--fg-n); }
+.ov-fgt-g, .ov-fgf-g { color: var(--fg-g); }
+.ov-fgt-xg, .ov-fgf-xg { color: var(--fg-xg); }
+.ov-fg { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); }
+.ov-fg-main { display: flex; flex-direction: column; gap: var(--sp-3); }
+.ov-fg-top { display: flex; align-items: center; gap: var(--sp-3); }
+.ov-fg-gauge { flex: 0 0 auto; width: 170px; max-width: 55%; height: auto; overflow: visible; }
+.ov-fg-arcs path { fill: none; stroke: currentColor; stroke-width: 14; }
+.ov-fg-needle { stroke: var(--text); stroke-width: 3; stroke-linecap: round; }
+.ov-fg-hub { fill: var(--text); }
+.ov-fg-now { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ov-fg-val { font-size: var(--fs-2xl); font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.ov-fg-lbl { font-size: var(--fs-md); font-weight: 600; }
+.ov-fg-n { font-size: var(--fs-xs); }
+.ov-fg-pasts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); }
+.ov-fg-past { display: flex; flex-direction: column; gap: 2px; padding: var(--sp-2); border-radius: var(--radius-sm); background: var(--bg-elev);
+  font-size: var(--fs-xs); min-width: 0; }
+.ov-fg-past b { font-size: var(--fs-lg); font-variant-numeric: tabular-nums; }
+.ov-fg-plbl { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ov-fg-comps { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.ov-fg-comps .ov-sub-h { margin: 0; }
+.ov-fg-comp { display: grid; grid-template-columns: minmax(0, 1fr) 30px; grid-template-areas: "name val" "bar bar" "desc desc";
+  column-gap: var(--sp-2); row-gap: 3px; font-size: var(--fs-sm); }
+.ov-fg-cname { grid-area: name; font-weight: 600; }
+.ov-fg-cval { grid-area: val; text-align: right; font-variant-numeric: tabular-nums; }
+.ov-fg-cbar { grid-area: bar; display: block; height: 6px; overflow: hidden; border-radius: var(--radius-pill); background: var(--bg-elev); }
+.ov-fg-cbar i { display: block; height: 100%; border-radius: inherit; background: currentColor; transition: width 0.4s var(--ease); }
+.ov-fg-cdesc { grid-area: desc; font-size: var(--fs-xs); }
+.ov-fg-hist { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.ov-fg-chead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+.ov-fg-chead .ov-sub-h { margin: 0; }
+.ov-fg-chart { position: relative; height: 140px; margin-left: 34px; border-radius: var(--radius-sm); outline: none; cursor: crosshair; touch-action: pan-y; }
+.ov-fg-chart:focus-visible { box-shadow: var(--ring); }
+.ov-fg-svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: visible; }
+.ov-fg-zones rect { fill: currentColor; opacity: 0.08; }
+.ov-fg-bars rect { fill: currentColor; }
+.ov-fg-grid line { stroke: var(--border); stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.ov-fg-grid line.mid { stroke: var(--border-strong); }
+.ov-fg-svg line.cur { stroke: var(--text); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.ov-fg-how { font-size: var(--fs-sm); line-height: 1.5; }
+.ov-fg-how summary { min-height: var(--tap); display: flex; align-items: center; cursor: pointer; color: var(--text-dim); font-weight: 600; }
+.ov-fg-how p, .ov-fg-how ul { margin: var(--sp-1) 0 var(--sp-2); }
+.ov-fg-how ul { padding-left: var(--sp-5); }
+
 /* --- Tác động chỉ số --- */
 /* Nổi bật phiên (Tổng quan thị trường): thanh khoản so TB 20 phiên + top GTGD / KL, mã trần / sàn. */
 .ov-liq { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); margin-bottom: var(--sp-3); }
@@ -4455,6 +4505,10 @@ a.ov-ix:hover { border-color: var(--border-strong); transform: translateY(-1px);
   .ov-ma-tile .ov-ma { flex: 1 1 auto; }
   .ov-ma-tile .ov-ma-chart { flex: 1 1 auto; height: auto; min-height: 150px; }
   .ov-radar-tile, .ov-news-tile { grid-column: span 4; }
+  /* Sợ hãi & Tham lam rộng hết hàng, ngay dưới dải chỉ số. */
+  .ov-tile.ov-fg-tile { grid-column: 1 / -1; }
+  .ov-fg { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .ov-fg-hist { grid-column: 1 / -1; }
 }
 @media (min-width: 1200px) {
   .ov { grid-template-columns: repeat(6, minmax(0, 1fr)); max-width: 1600px; margin: 0 auto; }
@@ -4469,6 +4523,9 @@ a.ov-ix:hover { border-color: var(--border-strong); transform: translateY(-1px);
   .ov-s-chart .ov-s-plot { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
   .ov-s-chart .ov-plot { flex: 1 1 auto; height: auto; min-height: 220px; }
   .ov-kv-2 { grid-template-columns: minmax(0, 1fr); }
+  .ov-fg { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr) minmax(0, 1.2fr); }
+  .ov-fg-hist { grid-column: auto; }
+  .ov-fg-hist .ov-fg-chart { flex: 1 1 auto; height: auto; min-height: 140px; }
 }
 
 /* ---------- Bông tuyết điểm cơ bản (js/snowflake.js, js/snowflake-view.js) ----------

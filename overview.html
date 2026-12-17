@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20270498"></script>
-  <script src="js/clock.js?v=20270498"></script>
+  <script src="js/theme.js?v=20270499"></script>
+  <script src="js/clock.js?v=20270499"></script>
   <title>Tổng quan · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270498">
+  <link rel="stylesheet" href="css/style.css?v=20270499">
 </head>
 <body>
   <header class="topbar">
@@ -154,6 +154,15 @@
 
     <section class="ov-mkt ov-indices" aria-label="Chỉ số thị trường" id="ov-indices"></section>
 
+    <!-- Sợ hãi & Tham lam tự tính (js/fear-greed.js, js/fear-greed-card.js): 6 thành phần kiểu CNN, biến động kiểu VIX từ VN-Index. -->
+    <section class="ov-mkt panel ov-tile ov-fg-tile" aria-labelledby="ov-fg-title">
+      <div class="ov-head">
+        <h2 id="ov-fg-title" class="ov-h">Sợ hãi &amp; Tham lam</h2>
+        <span id="ov-fg-note" class="ov-tag dim"></span>
+      </div>
+      <div id="ov-fg" class="ov-fg-body"><div class="skeleton ov-sk-line"></div><div class="skeleton ov-sk-line"></div></div>
+    </section>
+
     <section class="ov-mkt panel ov-tile ov-breadth-tile" aria-labelledby="ov-breadth-title">
       <div class="ov-head">
         <h2 id="ov-breadth-title" class="ov-h">Độ rộng thị trường</h2>
@@ -251,29 +260,31 @@
 
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20270498"></script>
-  <script src="js/auth.js?v=20270498"></script>
-  <script src="js/data.js?v=20270498"></script>
-  <script src="js/indicators.js?v=20270498"></script>
-  <script src="js/backtest.js?v=20270498"></script>
-  <script src="js/signals.js?v=20270498"></script>
-  <script src="js/universe.js?v=20270498"></script>
-  <script src="js/priceboard.js?v=20270498"></script>
-  <script src="js/consult.js?v=20270498"></script>
-  <script src="js/news.js?v=20270498"></script>
-  <script src="js/market-clock.js?v=20270498"></script>
-  <script src="js/overview.js?v=20270498"></script>
-  <script src="js/turnover.js?v=20270498"></script>
-  <script src="js/turnover-card.js?v=20270498"></script>
-  <script src="js/impact.js?v=20270498"></script>
-  <script src="js/radar.js?v=20270498"></script>
-  <script src="js/ma-breadth.js?v=20270498"></script>
-  <script src="js/ma-breadth-card.js?v=20270498"></script>
-  <script src="js/snowflake.js?v=20270498"></script>
-  <script src="js/snowflake-build.js?v=20270498"></script>
-  <script src="js/snowflake-view.js?v=20270498"></script>
-  <script src="js/overview-symbol.js?v=20270498"></script>
-  <script src="js/help-tips.js?v=20270498"></script>
-  <script src="js/overview-page.js?v=20270498"></script>
+  <script src="js/config.js?v=20270499"></script>
+  <script src="js/auth.js?v=20270499"></script>
+  <script src="js/data.js?v=20270499"></script>
+  <script src="js/indicators.js?v=20270499"></script>
+  <script src="js/backtest.js?v=20270499"></script>
+  <script src="js/signals.js?v=20270499"></script>
+  <script src="js/universe.js?v=20270499"></script>
+  <script src="js/priceboard.js?v=20270499"></script>
+  <script src="js/consult.js?v=20270499"></script>
+  <script src="js/news.js?v=20270499"></script>
+  <script src="js/market-clock.js?v=20270499"></script>
+  <script src="js/overview.js?v=20270499"></script>
+  <script src="js/turnover.js?v=20270499"></script>
+  <script src="js/turnover-card.js?v=20270499"></script>
+  <script src="js/impact.js?v=20270499"></script>
+  <script src="js/radar.js?v=20270499"></script>
+  <script src="js/ma-breadth.js?v=20270499"></script>
+  <script src="js/ma-breadth-card.js?v=20270499"></script>
+  <script src="js/fear-greed.js?v=20270499"></script>
+  <script src="js/fear-greed-card.js?v=20270499"></script>
+  <script src="js/snowflake.js?v=20270499"></script>
+  <script src="js/snowflake-build.js?v=20270499"></script>
+  <script src="js/snowflake-view.js?v=20270499"></script>
+  <script src="js/overview-symbol.js?v=20270499"></script>
+  <script src="js/help-tips.js?v=20270499"></script>
+  <script src="js/overview-page.js?v=20270499"></script>
 </body>
 </html>
