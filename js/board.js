@@ -126,6 +126,9 @@ window.VST = window.VST || {};
       ' khỏi danh mục" aria-label="Bỏ ' + sym + ' khỏi danh mục">×</button></td>' : '';
   }
 
+  // Mã hiển thị (cổ phiếu Mỹ lưu nội bộ khác mã gốc, ví dụ CATUS = CAT).
+  function shownSym(sym) { return VST.assets && VST.assets.display ? VST.assets.display(sym) : sym; }
+
   function dataRow(sym, bars, del, i) {
     const last = bars[bars.length - 1];
     const prev = bars[bars.length - 2];
@@ -134,7 +137,7 @@ window.VST = window.VST || {};
     const cls = chg > 0 ? 'up' : chg < 0 ? 'down' : 'ref';
     const sign = chg > 0 ? '+' : '';
     return '<tr data-symbol="' + sym + '" data-i="' + (i || 0) + '" data-px="' + last.close + '" data-chg="' + chg + '" data-pct="' + pct + '">' +
-      '<td class="sym">' + sym + '</td>' +
+      '<td class="sym">' + shownSym(sym) + '</td>' +
       '<td class="num ' + cls + '">' + VST.fmtPrice(last.close) + '</td>' +
       '<td class="num ' + cls + '">' + sign + VST.fmtPrice(chg) + '</td>' +
       '<td class="num ' + cls + '">' + sign + VST.fmtPct(pct) + '%</td>' +
@@ -143,7 +146,7 @@ window.VST = window.VST || {};
 
   function errorRow(sym, err, del, i) {
     return '<tr data-symbol="' + sym + '" data-i="' + (i || 0) + '" title="' + escapeAttr(err.message) + '">' +
-      '<td class="sym">' + sym + '</td>' +
+      '<td class="sym">' + shownSym(sym) + '</td>' +
       '<td class="num dim" colspan="3">Lỗi tải dữ liệu</td>' +
       delCell(sym, del) + '</tr>';
   }

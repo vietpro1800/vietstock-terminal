@@ -1,8 +1,8 @@
 // Danh mục mọi tài sản tìm được ở ô tìm mã Đồ thị kỹ thuật (kiểu TradingView): cổ phiếu VN, chỉ số, phái sinh,
 // cặp tiền Forex, hàng hóa (vàng, dầu, khí), coin. Hàm thuần, không DOM, không mạng (chạy được trong Node).
 // Mỗi mục: { symbol, name, type, exchange, src, …} với
-//   type: 'stock' | 'index' | 'deriv' | 'fx' | 'commodity' | 'crypto'
-//   src:  'vn' (VNDirect) | 'binance' (nến Binance, pair = mã Binance) | 'ecb' (tỷ giá tham chiếu ECB qua Frankfurter, chỉ nến ngày)
+//   type: 'stock' | 'index' | 'deriv' | 'fx' | 'commodity' | 'crypto' | 'us' (chứng khoán Mỹ: cổ phiếu, ETF, chỉ số; kind cho biết loại)
+//   src:  'us' (chứng khoán Mỹ qua VST.UsSource, js/us-universe.js) | 'vn' (VNDirect) | 'binance' (nến Binance, pair = mã Binance) | 'ecb' (tỷ giá tham chiếu ECB qua Frankfurter, chỉ nến ngày)
 //         | 'fred' (chuỗi ngày FRED qua VST.MacroSource, chỉ nến ngày).
 // Coin: BTC → BTCUSD, ETH → ETHUSD (mã cũ trong VST.config.globalAssets), coin khác → mã cặp Binance "…USDT" (SOLUSDT).
 // Danh sách coin đầy đủ nạp sau từ Binance (VST.WorldSource.cryptoList → setCryptoList); trước đó dùng TOP_COINS.
@@ -17,6 +17,7 @@
     { id: 'fx', label: 'Forex' },
     { id: 'commodity', label: 'Hàng hóa' },
     { id: 'crypto', label: 'Coin' },
+    { id: 'us', label: 'Mỹ' },
   ];
   const TYPE_LABEL = {};
   TYPES.forEach(function (t) { TYPE_LABEL[t.id] = t.label; });
@@ -80,6 +81,80 @@
     return 5;
   }
 
+  // ---------- Chứng khoán Mỹ (js/us-universe.js) ----------
+  // Mục: { symbol (mã nội bộ, chỉ chữ và số), ticker (mã thật hiện cho người dùng), display, yahoo, name, type: 'us',
+  //        kind: 'stock' | 'etf' | 'index', sector, sp500, ndx, exchange, src: 'us', decimals: 2 }.
+  let usCache = null;
+  const US_POPULAR = ['AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA', 'AVGO'];
+  const US_INDEX_ALIASES = {
+    SPX: ['SP500', 'S&P500', 'GSPC', 'US500'], NASDAQ: ['IXIC', 'COMP', 'NASDAQCOMPOSITE'], NDXUS: ['NDX', 'NASDAQ100', 'US100'],
+    DJI: ['DOW', 'DOWJONES', 'US30', 'DJIA'], RUT: ['RUSSELL', 'RUSSELL2000'], VIXUS: ['VIX'], SOX: ['PHLX'],
+  };
+  // Chỉ số có mã nội bộ khác tên quen gọi (NDX, VIX trùng/gần mã VN nên lưu thêm đuôi US).
+  const US_INDEX_TICKER = { NDXUS: 'NDX', VIXUS: 'VIX' };
+  function usData() {
+    const U = VST.usUniverse;
+    if (!U) return null;
+    if (usCache && usCache.src === U) return usCache;
+    const by = {}, byTicker = {}, list = [];
+    const sectorName = {};
+    (U.sectors || []).forEach(function (x) { sectorName[x.id] = x.name; });
+    const add = function (e) { by[e.symbol] = e; if (!byTicker[e.ticker]) byTicker[e.ticker] = e.symbol; list.push(e); };
+    (U.indices || []).forEach(function (r) {
+      const t = US_INDEX_TICKER[r[0]] || r[0];
+      add({ symbol: r[0], ticker: t, display: t, yahoo: r[1], name: r[2], type: 'us', kind: 'index', exchange: 'Chỉ số Mỹ',
+        src: 'us', decimals: 2, aliases: US_INDEX_ALIASES[r[0]] || [] });
+    });
+    (U.stocks || []).forEach(function (r) {
+      add({ symbol: r[0], ticker: r[1], display: r[1], yahoo: r[1].replace(/\./g, '-'), name: r[2], type: 'us', kind: 'stock',
+        sector: r[3], sectorName: sectorName[r[3]] || '', sp500: !!(r[4] & 1), ndx: !!(r[4] & 2), exchange: 'Mỹ', src: 'us', decimals: 2,
+        aliases: r[0] !== r[1] ? [r[1].replace(/[.\-]/g, '')] : [] });
+    });
+    (U.etfs || []).forEach(function (r) {
+      add({ symbol: r[0], ticker: r[1], display: r[1], yahoo: r[1], name: r[2], type: 'us', kind: 'etf', exchange: 'ETF Mỹ',
+        src: 'us', decimals: 2, aliases: r[0] !== r[1] ? [r[1]] : [] });
+    });
+    Object.keys(US_INDEX_ALIASES).forEach(function (k) { US_INDEX_ALIASES[k].forEach(function (a) { if (!byTicker[a]) byTicker[a] = k; }); });
+    usCache = { src: U, by: by, byTicker: byTicker, list: list };
+    return usCache;
+  }
+  // Mục chứng khoán Mỹ theo mã nội bộ (null nếu không phải).
+  function us(symbol) {
+    const d = usData();
+    return d ? d.by[String(symbol || '').toUpperCase()] || null : null;
+  }
+  // Mã nội bộ của một ticker Mỹ (BRK.B, BRK-B, BRKB → BRKB; T → TUS; ^GSPC, SP500 → SPX). null nếu không có.
+  function usFromTicker(t) {
+    const d = usData();
+    if (!d) return null;
+    let s = String(t || '').toUpperCase().trim().replace(/^(NYSE|NASDAQ|AMEX|NYSEARCA|ARCA|BATS|US|CBOE|TVC|SP|DJ):/, '');
+    if (s.charAt(0) === '^') {
+      const y = s;
+      const hit = d.list.filter(function (e) { return e.yahoo === y; })[0];
+      return hit ? hit.symbol : null;
+    }
+    s = s.replace(/[\s/:\-_.&]/g, '');
+    if (d.by[s] && d.by[s].ticker.replace(/[.\-]/g, '') === s) return s;
+    return d.byTicker[s] || (d.by[s] ? s : null);
+  }
+  // Mã hiện cho người dùng: ticker thật với chứng khoán Mỹ (CATUS → CAT), còn lại giữ nguyên.
+  function display(symbol) {
+    const e = us(symbol);
+    return e ? e.ticker : symbol;
+  }
+  // Danh sách mục Mỹ theo thứ tự hiện ở ô tìm mã: chỉ số, cổ phiếu vốn hóa lớn, ETF, cổ phiếu còn lại.
+  function usList() {
+    const d = usData();
+    if (!d) return [];
+    const pop = {};
+    US_POPULAR.forEach(function (s) { pop[s] = 1; });
+    const idx = d.list.filter(function (e) { return e.kind === 'index'; });
+    const top = US_POPULAR.map(function (s) { return d.by[s]; }).filter(Boolean);
+    const etf = d.list.filter(function (e) { return e.kind === 'etf'; });
+    const rest = d.list.filter(function (e) { return e.kind === 'stock' && !pop[e.symbol]; });
+    return idx.concat(top, etf, rest);
+  }
+
   function cryptoSymbol(base) {
     if (base === 'BTC') return 'BTCUSD';
     if (base === 'ETH') return 'ETHUSD';
@@ -99,9 +174,10 @@
     // Từ khóa tin tức (tab Tin tức) và nhãn ngắn.
     const news = cfgA && cfgA.news ? cfgA.news
       : r.type === 'fx' ? ['tỷ giá', CCY[r.symbol.slice(0, 3)], CCY[r.symbol.slice(3)]].filter(Boolean).map(function (x) { return x.toLowerCase(); })
+        : r.type === 'us' ? [r.ticker, r.name.replace(/ \(.*\)$/, '').replace(/,? (Inc\.?|Corp\.?|Corporation|Company|Co\.|plc|Ltd\.?|Holdings?)$/i, '')].filter(Boolean)
         : r.type === 'crypto' ? [r.symbol.replace(/USDT?$/, ''), (coinName[r.symbol.replace(/USDT?$/, '')] || '').toLowerCase(), 'tiền số'].filter(Boolean)
           : /OIL/.test(r.symbol) ? ['giá dầu', 'dầu thô', 'Brent', 'WTI', 'OPEC'] : r.symbol === 'NATGAS' ? ['khí đốt', 'khí tự nhiên', 'LNG'] : [];
-    return Object.assign({ label: (cfgA && cfgA.label) || r.symbol, news: news }, r);
+    return Object.assign({ label: (cfgA && cfgA.label) || r.display || r.symbol, news: news }, r);
   }
 
   function worldRaw(symbol) {
@@ -118,6 +194,8 @@
       const base = symbol.slice(0, 3);
       return { symbol: symbol, name: (a && a.name) || coinName[base], type: 'crypto', exchange: 'Binance', src: 'binance', pair: base + 'USDT', decimals: 2 };
     }
+    const u = us(symbol);
+    if (u) return u;
     const m = /^([A-Z0-9]{2,15})USDT$/.exec(symbol);
     if (m && !STABLE[m[1]]) return cryptoEntry(m[1]);
     // Tài sản khác khai báo trong config (nếu thêm sau).
@@ -126,10 +204,16 @@
     return null;
   }
 
-  // Đổi cách gõ khác về mã chuẩn: "EUR/USD" → EURUSD, BTCUSDT → BTCUSD, GOLD → XAUUSD, SOL → SOLUSDT (khi không trùng mã VN).
-  function canonical(input, isVnSymbol) {
+  // Đổi cách gõ khác về mã chuẩn: "EUR/USD" → EURUSD, BTCUSDT → BTCUSD, GOLD → XAUUSD, SOL → SOLUSDT (khi không trùng mã VN),
+  // AAPL → AAPL, BRK.B → BRKB, NYSE:CAT → CATUS (mã Mỹ; mã trùng mã VN gõ trơn thì ra mã VN).
+  // prefer: 'crypto' (trang Coin: ưu tiên coin hơn mã Mỹ) | 'us' (trang Chứng khoán Mỹ: ưu tiên mã Mỹ, bỏ qua coin).
+  function canonical(input, isVnSymbol, prefer) {
+    const raw = String(input || '').toUpperCase().trim();
+    // Tiền tố sàn Mỹ (NYSE:, NASDAQ:…) hoặc mã Yahoo (^GSPC) → mã Mỹ.
+    if (/^(NYSE|NASDAQ|AMEX|NYSEARCA|ARCA|BATS|US|CBOE|TVC|SP|DJ):|^\^/.test(raw)) { const u0 = usFromTicker(raw); if (u0) return u0; }
     // Bỏ tiền tố sàn kiểu TradingView ("BINANCE:SOLUSDT", "FX:EURUSD") rồi bỏ dấu phân cách ("EUR/USD").
-    let s = String(input || '').toUpperCase().trim().replace(/^[A-Z_]+:/, '').replace(/[\s/:\-_.]/g, '');
+    if (prefer === 'us') { const u1 = usFromTicker(raw); if (u1) return u1; }
+    let s = raw.replace(/^[A-Z_]+:/, '').replace(/[\s/:\-_.]/g, '');
     if (!s) return '';
     if (s === 'BTCUSDT') return 'BTCUSD';
     if (s === 'ETHUSDT') return 'ETHUSD';
@@ -138,7 +222,12 @@
     }
     const cfgAssets = (VST.config && VST.config.globalAssets) || [];
     for (let i = 0; i < cfgAssets.length; i++) if ((cfgAssets[i].aliases || []).indexOf(s) >= 0) return cfgAssets[i].symbol;
-    if (isVnSymbol && isVnSymbol(s)) return s;
+    if (prefer !== 'us' && isVnSymbol && isVnSymbol(s)) return s;
+    if (prefer !== 'crypto') {
+      const u = usFromTicker(raw.replace(/^[A-Z_]+:/, ''));
+      if (u && (prefer === 'us' || !(isVnSymbol && isVnSymbol(s)))) return u;
+      if (prefer === 'us') return s;
+    }
     if (/^[A-Z]{3}USD$/.test(s) && FX_PAIRS.indexOf(s) < 0 && s !== 'EURUSD' && cryptoBases.indexOf(s.slice(0, 3)) >= 0) return cryptoSymbol(s.slice(0, 3));
     if (cryptoBases.indexOf(s) >= 0 && s.length >= 2 && !(isVnSymbol && isVnSymbol(s))) return cryptoSymbol(s);
     return s;
@@ -163,6 +252,7 @@
     });
     COMMODITIES.forEach(function (c) { out.push(Object.assign({ type: 'commodity' }, c)); });
     cryptoBases.forEach(function (b) { out.push(cryptoEntry(b)); });
+    usList().forEach(function (e) { out.push(e); });
     return out;
   }
 
@@ -191,7 +281,7 @@
     const q = fold(query);
     const code = String(query || '').toUpperCase().replace(/[\s/:\-_.]/g, '');
     const pop = opts.popular || {};
-    const typeRank = { index: 0, stock: 1, deriv: 2, fx: 3, commodity: 4, crypto: 5 };
+    const typeRank = { index: 0, stock: 1, deriv: 2, fx: 3, commodity: 4, crypto: 5, us: 6 };
     if (!q) {
       // Ô trống: giữ thứ tự danh mục (cặp chính, coin vốn hóa lớn đứng trước); mã phổ biến lên đầu; "Tất cả" bỏ cổ phiếu.
       const rows = list.filter(function (a) { return (type === 'all' ? a.type !== 'stock' || pop[a.symbol] : a.type === type); });
@@ -253,7 +343,7 @@
 
   VST.assets = {
     TYPES: TYPES, TYPE_LABEL: TYPE_LABEL, FX_PAIRS: FX_PAIRS, COMMODITIES: COMMODITIES, TOP_COINS: TOP_COINS, CCY: CCY,
-    world: world, canonical: canonical, catalog: catalog, search: search, setCryptoList: setCryptoList,
+    world: world, canonical: canonical, us: us, usFromTicker: usFromTicker, usList: usList, display: display, US_POPULAR: US_POPULAR, catalog: catalog, search: search, setCryptoList: setCryptoList,
     decimalsFor: decimalsFor, closesToBars: closesToBars, ecbSeries: ecbSeries, fold: fold, cryptoSymbol: cryptoSymbol,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

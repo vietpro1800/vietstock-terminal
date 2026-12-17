@@ -19,7 +19,7 @@ VST.auth.guard().then(function (ctx) {
   const $ = (id) => document.getElementById(id);
   const STORE_KEY = MK ? 'vst.signals.' + MK.id + '.v1' : 'vst.signals.v1';
   const SEEN_KEY = MK ? 'vst.signals.' + MK.id + '.seen.v1' : 'vst.signals.seen.v1';
-  const ALERT_KEY = MK ? (MK.id === 'cr' ? 'vst.crypto.alerts.v1' : 'vst.forex.alerts.v1') : 'vst.pricealerts.v1';
+  const ALERT_KEY = MK ? ({ cr: 'vst.crypto.alerts.v1', fx: 'vst.forex.alerts.v1', us: 'vst.us.alerts.v1' })[MK.id] : 'vst.pricealerts.v1';
   const PA = VST.priceAlerts;
   const MAX_SEEN = 3000;
   const SIDE = { buy: 'Mua', sell: 'Bán' };
@@ -34,7 +34,7 @@ VST.auth.guard().then(function (ctx) {
     ? MK.universes.map((u) => ({ id: u.id, label: u.label })).concat([{ id: 'watch', label: '★ Theo dõi (trang ' + MK.name + ')' }])
     : scfg.scopes;
   const DEFAULT_SCOPE = MK ? MK.universes[0].id : scfg.defaultScope;
-  const UNIT = MK ? (MK.id === 'cr' ? 'Giá (USD)' : 'Giá (theo đồng định giá của cặp)') : 'Giá (nghìn đồng)';
+  const UNIT = MK ? MK.priceUnit : 'Giá (nghìn đồng)';
 
   // Đổi nguồn dữ liệu tại đây (cùng lớp với dashboard).
   const source = MK ? new VST.WorldSource(cfg.globalAssets || []) : new VST.VndirectSource({ batchSize: scfg.batchSize });
@@ -241,7 +241,7 @@ VST.auth.guard().then(function (ctx) {
   function marketScope(id) {
     if (id !== 'watch') return M.universe(MK, id).symbols;
     let w = null;
-    try { w = (JSON.parse(localStorage.getItem(MK.id === 'cr' ? 'vst.crypto.v1' : 'vst.forex.v1')) || {}).watch; } catch (e) { /* bỏ qua */ }
+    try { w = (JSON.parse(localStorage.getItem(({ cr: 'vst.crypto.v1', fx: 'vst.forex.v1', us: 'vst.us.v1' })[MK.id])) || {}).watch; } catch (e) { /* bỏ qua */ }
     if (!Array.isArray(w)) return [];
     const out = [];
     w.forEach(function (x) {
@@ -342,7 +342,7 @@ VST.auth.guard().then(function (ctx) {
     if (MK) {
       // Coin giao dịch 24/7; Forex & Vàng nghỉ thứ Bảy, Chủ nhật (giờ UTC).
       const wd = new Date().getUTCDay();
-      if ((MK.id === 'cr' || (wd >= 1 && wd <= 5)) && !document.hidden && Date.now() - state.lastScan >= scfg.refreshMs) load(true);
+      if ((MK.weekend || (wd >= 1 && wd <= 5)) && !document.hidden && Date.now() - state.lastScan >= scfg.refreshMs) load(true);
       return;
     }
     const vn = new Date(Date.now() + 7 * 3600000);
@@ -402,7 +402,7 @@ VST.auth.guard().then(function (ctx) {
       let symbol = raw.toUpperCase();
       if (MK) {
         const ms = M.normSymbol(MK, raw);
-        if (!ms) { msg.hidden = false; msg.textContent = MK.id === 'cr' ? 'Nhập mã coin hợp lệ, ví dụ BTC hoặc ETH.' : 'Nhập cặp tiền hợp lệ, ví dụ EURUSD hoặc XAUUSD (vàng).'; return; }
+        if (!ms) { msg.hidden = false; msg.textContent = MK.symbolHint; return; }
         symbol = alertSym(ms);
       }
       const a = PA.clean({ id: symbol + '-' + Date.now(), symbol: symbol, op: $('sga-op').value,
@@ -618,7 +618,7 @@ VST.auth.guard().then(function (ctx) {
       const isNew = state.fresh.has(r.key);
       const today = r.sessions === 0;
       return '<tr class="' + (isNew ? 'sg-new' : '') + '">' +
-        '<td class="sym"><a href="dashboard.html?symbol=' + encodeURIComponent(r.symbol) + '" title="Xem đồ thị ' + esc(r.symbol) + '">' + esc(r.symbol) + '</a>' +
+        '<td class="sym"><a href="dashboard.html?symbol=' + encodeURIComponent(r.symbol) + '" title="Xem đồ thị ' + esc(MK ? M.display(r.symbol) : r.symbol) + '">' + esc(MK ? M.display(r.symbol) : r.symbol) + '</a>' +
           (isNew ? ' <span class="sg-badge">Mới</span>' : '') + (MK ? '<small class="dim sg-name">' + esc(M.label(r.symbol)) + '</small>' : '') + '</td>' +
         '<td><span class="sg-side sg-' + r.sig.side + '">' + SIDE[r.sig.side] + '</span></td>' +
         '<td class="dim">' + esc(bt.STRATEGIES[r.sig.strategy].name) + '</td>' +

@@ -1,0 +1,77 @@
+// Kiểm thử js/us-market.js (giờ giao dịch Mỹ, ngày nghỉ, % theo kỳ, độ rộng, top tăng giảm): node tests/us-market.test.js
+const path = require('path');
+globalThis.window = globalThis;
+require(path.join(__dirname, '..', 'js', 'us-market.js'));
+const M = globalThis.VST.usMarket;
+
+let pass = 0, fail = 0;
+function test(name, fn) {
+  try { fn(); pass++; } catch (e) { fail++; console.error('✗ ' + name + '\n  ' + e.message); }
+}
+function eq(a, b, msg) { if (a !== b) throw new Error((msg ? msg + ': ' : '') + 'mong đợi ' + b + ', nhận ' + a); }
+function near(a, b, msg) { if (Math.abs(a - b) > 1e-6) throw new Error((msg ? msg + ': ' : '') + 'mong đợi ' + b + ', nhận ' + a); }
+const at = (iso) => Date.parse(iso);
+
+test('phiên trong ngày (giờ mùa đông, UTC-5)', function () {
+  eq(M.session(at('2026-12-16T13:00:00Z')).state, 'pre', '8h00 New York');
+  eq(M.session(at('2026-12-16T15:00:00Z')).state, 'open', '10h00 New York');
+  eq(M.session(at('2026-12-16T21:30:00Z')).state, 'post', '16h30 New York');
+  eq(M.session(at('2026-12-17T02:00:00Z')).state, 'closed', '21h00 New York');
+  eq(M.session(at('2026-12-16T15:00:00Z')).nyDate, '2026-12-16');
+});
+
+test('giờ mùa hè (UTC-4): 13h45 UTC đã mở cửa', function () {
+  eq(M.session(at('2026-07-15T13:45:00Z')).state, 'open');
+  eq(M.session(at('2026-12-16T14:15:00Z')).state, 'pre', 'mùa đông 14h15 UTC = 9h15 New York');
+});
+
+test('cuối tuần và ngày nghỉ lễ', function () {
+  const sat = M.session(at('2026-12-19T16:00:00Z'));
+  eq(sat.state, 'closed');
+  eq(sat.reason, 'weekend');
+  const xmas = M.session(at('2026-12-25T16:00:00Z'));
+  eq(xmas.state, 'closed');
+  eq(xmas.reason, 'holiday');
+  eq(M.isTradingDay('2026-12-24'), true);
+  eq(M.isTradingDay('2026-12-25'), false);
+  eq(M.nextTradingDay('2026-12-24'), '2026-12-28');
+});
+
+const DAY = 86400;
+function bars(closes, startIso) {
+  const t0 = Date.parse(startIso) / 1000;
+  return closes.map((c, i) => ({ time: t0 + i * DAY, close: c, volume: 100 }));
+}
+
+test('% thay đổi n phiên và từ đầu năm', function () {
+  const b = bars([100, 110, 121], '2026-12-30T00:00:00Z'); // 30/12, 31/12, 01/01
+  near(M.change(b, 1), 10);
+  near(M.change(b, 2, 132), 32);
+  eq(M.change(b, 5), null);
+  near(M.ytd(b), 10, 'so với đóng cửa 31/12');
+  near(M.periodChange(b, 'ytd', 110), 0);
+});
+
+test('độ rộng thị trường', function () {
+  const r = M.breadth([{ pct: 6, mcap: 3 }, { pct: -1, mcap: 1 }, { pct: 0, mcap: 1 }, { pct: -7, mcap: 0 }]);
+  eq(r.total, 4);
+  eq(r.up, 1);
+  eq(r.down, 2);
+  eq(r.flat, 1);
+  eq(r.up5, 1);
+  eq(r.down5, 1);
+});
+
+test('top tăng giảm bỏ cổ phiếu dưới 1 USD', function () {
+  const rows = [
+    { ticker: 'A', price: 0.5, pct: 50, vol: 10, mcap: 1e10 },
+    { ticker: 'B', price: 20, pct: 8, vol: 10, mcap: 1e10 },
+    { ticker: 'C', price: 30, pct: -9, vol: 1000, mcap: 5e10 },
+  ];
+  eq(M.movers(rows, 'gainers', 5)[0].ticker, 'B');
+  eq(M.movers(rows, 'losers', 5)[0].ticker, 'C');
+  eq(M.movers(rows, 'mcap', 1)[0].ticker, 'C');
+});
+
+console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
+if (fail) process.exit(1);

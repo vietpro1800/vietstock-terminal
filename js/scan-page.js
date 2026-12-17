@@ -10,7 +10,7 @@ VST.auth.guard().then(function (ctx) {
   const sectors = uni ? uni.sectors : [];
   const scan = VST.scan;
   // Thị trường không có khối lượng (Forex & Vàng): bỏ tiêu chí cần khối lượng và Vùng giá (mỗi cặp một thang giá).
-  const HAS_VOL = !MK || MK.id === 'cr';
+  const HAS_VOL = !MK || MK.hasVol;
   const SKIP = MK ? (HAS_VOL ? ['price'] : ['price', 'liquidity', 'volSpike']) : [];
   const CRITS = scan.CRITERIA.filter((c) => SKIP.indexOf(c.id) < 0);
   const CRIT_OK = (id) => CRITS.some((c) => c.id === id);
@@ -465,7 +465,7 @@ VST.auth.guard().then(function (ctx) {
     $('scan-list').innerHTML = rows.map(function (r) {
       return '<tr data-symbol="' + esc(r.symbol) + '">' + cols.map(function (c) {
         if (c.key === 'symbol') {
-          return '<td class="sym"><a href="' + chartUrl(r.symbol) + '" title="Xem biểu đồ ' + esc(r.symbol) + '">' + esc(r.symbol) + '</a></td>';
+          return '<td class="sym"><a href="' + chartUrl(r.symbol) + '" title="Xem biểu đồ ' + esc(MK ? M.display(r.symbol) : r.symbol) + '">' + esc(MK ? M.display(r.symbol) : r.symbol) + '</a></td>';
         }
         if (c.key === 'sector') return '<td class="dim scan-sector" title="' + esc(r.sector) + '">' + esc(r.industry) + '</td>';
         if (c.key === 'exchange') return '<td class="dim scan-sector">' + esc(EX_LABEL[r.exchange]) + '</td>';

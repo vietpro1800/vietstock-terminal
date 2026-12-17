@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="vi" data-page="us" data-market="us" class="auth-checking">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <script src="js/theme.js?v=20270504"></script>
+  <script src="js/clock.js?v=20270504"></script>
+  <title>Chứng khoán Mỹ · ThảoChi Stock</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="css/style.css?v=20270504">
+</head>
+<body class="fxpage">
+  <header class="topbar">
+    <h1 class="brand"><a href="dashboard.html">ThảoChi<span>Stock</span></a></h1>
+    <span class="page-tag">Chứng khoán Mỹ</span>
+    <div class="status">
+      <span id="status-dot" class="dot"></span>
+      <span id="status-text">Đang tải…</span>
+    </div>
+    <div id="user-bar" class="user-bar"></div>
+  </header>
+
+  <div id="notice" class="notice" role="alert" hidden>
+    <span id="notice-text"></span>
+    <button id="notice-close" type="button" aria-label="Đóng thông báo">×</button>
+  </div>
+
+  <!-- Hai chế độ: Thị trường (.usp-mk) và Tổng quan một mã (.usp-sm, main có lớp sym-mode). js/us-page.js -->
+  <main id="usp" class="fxp usp">
+    <section class="panel fxp-tile ov-hero usp-hero" aria-labelledby="usp-greet">
+      <div class="ov-hello">
+        <h2 id="usp-greet">Phố Wall hôm nay</h2>
+        <div class="ov-meta">
+          <p id="usp-date" class="ov-eyebrow"></p>
+          <p id="usp-session" class="ov-session"><i></i><span>…</span></p>
+        </div>
+      </div>
+      <form id="usp-search" class="ov-search" role="search" autocomplete="off">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+        <label for="usp-search-input" class="sr-only">Mã cổ phiếu Mỹ</label>
+        <input id="usp-search-input" list="usp-symlist" maxlength="12" placeholder="Tìm mã Mỹ, ví dụ AAPL, NVDA, SPY"
+               autocapitalize="characters" spellcheck="false" enterkeyhint="go">
+        <datalist id="usp-symlist"></datalist>
+        <button type="submit" class="ov-search-go">Xem</button>
+      </form>
+      <nav id="usp-chips" class="ov-chips" aria-label="Chế độ xem"></nav>
+    </section>
+
+    <!-- ===== Thị trường ===== -->
+    <section class="panel fxp-tile fxp-strip-tile usp-mk" aria-labelledby="usp-strip-title">
+      <div class="fxp-head">
+        <h2 id="usp-strip-title" class="fxp-h">Chỉ số chính</h2>
+        <span id="usp-live" class="fxp-live">Đang tải…</span>
+      </div>
+      <div id="usp-strip" class="fxp-strip" aria-live="polite">
+        <div class="fxp-card skeleton"></div><div class="fxp-card skeleton"></div><div class="fxp-card skeleton"></div>
+        <div class="fxp-card skeleton"></div><div class="fxp-card skeleton"></div><div class="fxp-card skeleton"></div>
+      </div>
+    </section>
+
+    <section class="panel fxp-tile usp-chart-tile usp-mk" aria-labelledby="usp-chart-title">
+      <div class="fxp-head">
+        <h2 id="usp-chart-title" class="fxp-h">Diễn biến chỉ số</h2>
+        <div class="fxp-tools">
+          <div id="usp-chart-idx" class="seg fxp-seg-scroll" role="group" aria-label="Chỉ số"></div>
+          <div id="usp-chart-p" class="seg" role="group" aria-label="Khoảng thời gian"></div>
+        </div>
+      </div>
+      <div id="usp-chart-sum" class="usp-chart-sum"></div>
+      <div id="usp-chart" class="usp-chart"><p class="fxp-wait dim">Đang tải…</p></div>
+    </section>
+
+    <section class="panel fxp-tile usp-breadth-tile usp-mk" aria-labelledby="usp-breadth-title">
+      <div class="fxp-head">
+        <h2 id="usp-breadth-title" class="fxp-h">Độ rộng thị trường</h2>
+        <span id="usp-breadth-at" class="dim fxp-clock"></span>
+      </div>
+      <div id="usp-breadth" class="usp-breadth"><p class="fxp-wait dim">Đang tải…</p></div>
+    </section>
+
+    <section class="panel fxp-tile usp-sector-tile usp-mk" aria-labelledby="usp-sector-title">
+      <div class="fxp-head">
+        <h2 id="usp-sector-title" class="fxp-h">Hiệu suất 11 ngành</h2>
+        <div id="usp-sector-p" class="seg fxp-seg-scroll" role="group" aria-label="Kỳ so sánh"></div>
+      </div>
+      <ol id="usp-sectors" class="usp-bars"><li class="fxp-wait dim">Đang tải…</li></ol>
+      <p class="fxp-note dim">Theo quỹ SPDR của từng ngành trong S&amp;P 500; đường dọc là S&amp;P 500 (SPY) cùng kỳ. Bấm một ngành để xem các mã trong ngành.</p>
+    </section>
+
+    <section class="panel fxp-tile usp-movers-tile usp-mk" aria-labelledby="usp-movers-title">
+      <div class="fxp-head">
+        <h2 id="usp-movers-title" class="fxp-h">Cổ phiếu nổi bật</h2>
+        <div class="fxp-tools">
+          <div id="usp-mov-tab" class="seg fxp-seg-scroll" role="group" aria-label="Danh sách"></div>
+          <div id="usp-mov-scope" class="seg fxp-seg-scroll" role="group" aria-label="Phạm vi"></div>
+        </div>
+      </div>
+      <div class="fxp-table-wrap">
+        <table class="fxp-table">
+          <thead>
+            <tr>
+              <th class="fxp-left">Mã</th>
+              <th class="fxp-num">Giá ($)</th>
+              <th class="fxp-num">1 ngày</th>
+              <th class="fxp-num fxp-opt">GTGD</th>
+              <th class="fxp-num fxp-opt">Vốn hóa</th>
+            </tr>
+          </thead>
+          <tbody id="usp-movers"><tr><td colspan="5" class="fxp-empty dim">Đang tải…</td></tr></tbody>
+        </table>
+      </div>
+      <p id="usp-mov-note" class="fxp-note dim"></p>
+    </section>
+
+    <section class="panel fxp-tile usp-watch-tile usp-mk" aria-labelledby="usp-watch-title">
+      <div class="fxp-head">
+        <h2 id="usp-watch-title" class="fxp-h">Danh mục theo dõi</h2>
+      </div>
+      <div class="fxp-table-wrap">
+        <table class="fxp-table">
+          <thead>
+            <tr>
+              <th class="fxp-left">Mã</th>
+              <th class="fxp-num">Giá ($)</th>
+              <th class="fxp-num">1 ngày</th>
+              <th><span class="sr-only">Bỏ theo dõi</span></th>
+            </tr>
+          </thead>
+          <tbody id="usp-watch"><tr><td colspan="4" class="fxp-empty dim">Đang tải…</td></tr></tbody>
+        </table>
+      </div>
+      <p class="fxp-note dim">Mở một mã rồi bấm ☆ Theo dõi để thêm vào đây.</p>
+    </section>
+
+    <section id="usp-al" class="panel fxp-tile usp-alert-tile usp-mk" aria-labelledby="usp-al-title">
+      <div class="fxp-head">
+        <h2 id="usp-al-title" class="fxp-h">Cảnh báo giá</h2>
+      </div>
+      <form id="usp-al-form" class="fxp-form">
+        <label class="fxp-field"><span class="dim">Mã</span>
+          <input id="usp-al-sym" class="input" list="usp-symlist" maxlength="12" autocapitalize="characters" spellcheck="false" autocomplete="off" placeholder="AAPL"></label>
+        <label class="fxp-field"><span class="dim">Điều kiện</span><select id="usp-al-op" class="input"></select></label>
+        <label class="fxp-field"><span class="dim">Mức giá ($) / %</span>
+          <input id="usp-al-val" class="input" type="text" inputmode="decimal" autocomplete="off"></label>
+        <button type="submit" class="btn btn-sm fxp-al-add">Thêm</button>
+      </form>
+      <p id="usp-al-msg" class="fxp-note dim" aria-live="polite"></p>
+      <ul id="usp-al-list" class="fxp-al-list"></ul>
+      <p class="fxp-note dim">Kiểm mỗi lần tải giá (khoảng 1 phút) khi trang đang mở; % so với giá đóng cửa phiên trước. Mỗi cảnh báo báo 1 lần.</p>
+    </section>
+
+    <section class="panel fxp-tile usp-news-tile usp-mk" aria-labelledby="usp-news-title">
+      <div class="fxp-head">
+        <h2 id="usp-news-title" class="fxp-h">Tin chứng khoán Mỹ</h2>
+      </div>
+      <ul id="usp-news" class="fxp-news-list"><li class="dim">Đang tải…</li></ul>
+    </section>
+
+    <!-- ===== Tổng quan một mã ===== -->
+    <section class="panel fxp-tile usp-s-head usp-sm" aria-labelledby="usp-s-sym">
+      <div class="usp-s-title">
+        <div>
+          <h2 id="usp-s-sym" class="usp-s-sym">—</h2>
+          <p id="usp-s-name" class="usp-s-name dim"></p>
+        </div>
+        <div id="usp-s-price" class="usp-s-price"></div>
+      </div>
+      <div class="fxp-dt-acts">
+        <button id="usp-s-chart" type="button" class="btn btn-sm btn-primary">Mở Đồ thị kỹ thuật</button>
+        <button id="usp-s-star" type="button" class="btn btn-sm" aria-pressed="false">☆ Theo dõi</button>
+        <button id="usp-s-alert" type="button" class="btn btn-sm">Đặt cảnh báo giá</button>
+      </div>
+    </section>
+
+    <section class="panel fxp-tile usp-s-chart-tile usp-sm" aria-labelledby="usp-s-chart-title">
+      <div class="fxp-head">
+        <h2 id="usp-s-chart-title" class="fxp-h">Diễn biến giá</h2>
+        <div id="usp-s-p" class="seg" role="group" aria-label="Khoảng thời gian"></div>
+      </div>
+      <div id="usp-s-sum" class="usp-chart-sum"></div>
+      <div id="usp-s-chartbody" class="usp-chart"><p class="fxp-wait dim">Đang tải…</p></div>
+      <p class="fxp-note dim">Đường mờ: S&amp;P 500 quy về cùng điểm xuất phát để so sánh.</p>
+    </section>
+
+    <section class="panel fxp-tile usp-s-stats-tile usp-sm" aria-labelledby="usp-s-stats-title">
+      <div class="fxp-head">
+        <h2 id="usp-s-stats-title" class="fxp-h">Số liệu chính</h2>
+      </div>
+      <dl id="usp-s-stats" class="fxp-dt-stats"></dl>
+    </section>
+
+    <section class="panel fxp-tile usp-s-consult-tile usp-sm" aria-labelledby="usp-s-consult-title">
+      <div class="fxp-head">
+        <h2 id="usp-s-consult-title" class="fxp-h">Hội chẩn kỹ thuật</h2>
+      </div>
+      <div id="usp-s-consult"><p class="fxp-wait dim">Đang tải…</p></div>
+    </section>
+
+    <section class="panel fxp-tile usp-s-peers-tile usp-sm" aria-labelledby="usp-s-peers-title">
+      <div class="fxp-head">
+        <h2 id="usp-s-peers-title" class="fxp-h">Cùng ngành</h2>
+      </div>
+      <div class="fxp-table-wrap">
+        <table class="fxp-table">
+          <thead>
+            <tr>
+              <th class="fxp-left">Mã</th>
+              <th class="fxp-num">Giá ($)</th>
+              <th class="fxp-num">1 ngày</th>
+              <th class="fxp-num fxp-opt">Vốn hóa</th>
+            </tr>
+          </thead>
+          <tbody id="usp-s-peers"><tr><td colspan="4" class="fxp-empty dim">Đang tải…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel fxp-tile usp-s-news-tile usp-sm" aria-labelledby="usp-s-news-title">
+      <div class="fxp-head">
+        <h2 id="usp-s-news-title" class="fxp-h">Tin liên quan</h2>
+      </div>
+      <ul id="usp-s-news" class="fxp-news-list"><li class="dim">Đang tải…</li></ul>
+    </section>
+
+    <p class="fxp-foot dim">Nguồn dữ liệu: Yahoo Finance (chỉ số, giá, nến ngày; giá đã điều chỉnh chia tách, chưa cộng cổ tức) và bảng giá toàn thị trường của Nasdaq, có thể chậm khoảng 15 phút; danh sách S&amp;P 500 / Nasdaq 100 cập nhật cuối năm 2025; tin tức tổng hợp. Giờ giao dịch theo giờ New York, đã tính giờ mùa hè. Không phải khuyến nghị đầu tư.</p>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
+  <script src="js/config.js?v=20270504"></script>
+  <script src="js/auth.js?v=20270504"></script>
+  <script src="js/data.js?v=20270504"></script>
+  <script src="js/news.js?v=20270504"></script>
+  <script src="js/price-alerts.js?v=20270504"></script>
+  <script src="js/indicators.js?v=20270504"></script>
+  <script src="js/consult.js?v=20270504"></script>
+  <script src="js/help-tips.js?v=20270504"></script>
+  <script src="js/us-universe.js?v=20270504"></script>
+  <script src="js/assets.js?v=20270504"></script>
+  <script src="js/markets.js?v=20270504"></script>
+  <script src="js/us-market.js?v=20270504"></script>
+  <script src="js/us-page.js?v=20270504"></script>
+</body>
+</html>

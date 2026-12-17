@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="vi" data-page="us-heatmap" data-market="us" class="auth-checking">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <script src="js/theme.js?v=20270504"></script>
+  <script src="js/clock.js?v=20270504"></script>
+  <title>Bản đồ nhiệt Mỹ · ThảoChi Stock</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="css/style.css?v=20270504">
+</head>
+<body class="hmpage">
+  <header class="topbar">
+    <h1 class="brand"><a href="dashboard.html">ThảoChi<span>Stock</span></a></h1>
+    <span class="page-tag">Bản đồ nhiệt Mỹ</span>
+    <div class="status">
+      <span id="status-dot" class="dot"></span>
+      <span id="status-text">Đang tải…</span>
+    </div>
+    <div id="user-bar" class="user-bar"></div>
+  </header>
+
+  <div id="notice" class="notice" role="alert" hidden>
+    <span id="notice-text"></span>
+    <button id="notice-close" type="button" aria-label="Đóng thông báo">×</button>
+  </div>
+
+  <main class="hm">
+    <div class="hm-bar">
+      <h2 class="hm-title">Bản đồ nhiệt Mỹ <span class="dim">— S&amp;P 500, Nasdaq 100</span></h2>
+      <span id="hm-summary" class="hm-summary dim">Đang tải…</span>
+      <div class="hm-controls">
+        <label for="hm-scope" class="sr-only">Phạm vi</label>
+        <select id="hm-scope" class="input hm-scope"></select>
+        <div id="hm-period" class="seg" role="group" aria-label="Kỳ so sánh"></div>
+        <div id="hm-sizeby" class="seg" role="group" aria-label="Diện tích ô theo"><button type="button" data-v="cap" title="Diện tích ô theo vốn hóa thị trường">Vốn hóa</button><button type="button" data-v="value" title="Diện tích ô theo giá trị giao dịch phiên gần nhất (giá × khối lượng)">GTGD</button></div>
+        <form id="hm-find" class="hm-find" role="search"><label for="hm-find-input" class="sr-only">Tìm mã trên bản đồ</label><input id="hm-find-input" class="input" maxlength="12" placeholder="Tìm mã (AAPL)" autocomplete="off" autocapitalize="characters" spellcheck="false"></form>
+        <button id="hm-reload" type="button" class="btn btn-sm">Tải lại</button>
+      </div>
+    </div>
+
+    <div class="hm-wrap">
+      <div id="hm-map" class="hm-map" aria-label="Bản đồ nhiệt theo ngành"></div>
+      <div id="hm-tip" class="hm-tip" role="tooltip" hidden></div>
+      <div id="hm-loading" class="loading">
+        <div class="hm-progress">
+          <span id="hm-progress-text">Đang tải dữ liệu…</span>
+          <div class="bar"><i id="hm-progress-bar"></i></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="hm-legend" class="hm-legend"></div>
+
+    <section id="hm-secs" class="hm-secs" aria-labelledby="hm-sec-title">
+      <div class="hm-secs-head">
+        <h3 id="hm-sec-title">Hiệu suất ngành</h3>
+        <span id="hm-sec-sub" class="dim"></span>
+        <button id="hm-sector-clear" type="button" class="btn btn-sm" hidden>Xem mọi ngành</button>
+        <button id="hm-sec-toggle" type="button" class="btn btn-sm hm-sec-toggle" aria-controls="hm-sectors" aria-expanded="true" title="Ẩn bảng hiệu suất ngành để bản đồ nhiệt rộng hơn">Ẩn ▾</button>
+      </div>
+      <div id="hm-sectors" class="hm-sec-list"></div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
+  <script src="js/config.js?v=20270504"></script>
+  <script src="js/auth.js?v=20270504"></script>
+  <script src="js/data.js?v=20270504"></script>
+  <script src="js/us-universe.js?v=20270504"></script>
+  <script src="js/assets.js?v=20270504"></script>
+  <script src="js/us-market.js?v=20270504"></script>
+  <script src="js/heatmap.js?v=20270504"></script>
+  <script src="js/us-heatmap-page.js?v=20270504"></script>
+</body>
+</html>

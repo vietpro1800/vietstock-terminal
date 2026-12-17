@@ -2687,10 +2687,303 @@ window.VST = window.VST || {};
   // ---------- Tài sản thế giới cho Đồ thị kỹ thuật (ô tìm mã kiểu TradingView) ----------
   // Định tuyến theo VST.assets.world(mã): Binance (vàng PAXG, EUR/USD, mọi coin cặp …USDT, có nến phút),
   // ECB qua Frankfurter (cặp tiền khác, chỉ nến ngày tạo từ giá tham chiếu), FRED qua MacroSource (dầu WTI/Brent, khí, chỉ nến ngày).
+  // ---------- Chứng khoán Mỹ (mục Chứng khoán Mỹ, Đồ thị kỹ thuật) ----------
+  // Nguồn chính: edge function vst-us trên Supabase (supabase/functions/vst-us): Yahoo Finance (nến mọi khung, giá)
+  // và Nasdaq (bảng mọi cổ phiếu Mỹ: giá, % ngày, KL, vốn hóa, ngành), có bộ nhớ đệm, chỉ cho tài khoản được mở mục.
+  // vst-us chưa triển khai / lỗi → gọi thẳng Yahoo (trong app Android) hoặc qua proxy công khai (VST.config.reader.proxies),
+  // chậm và hay bị chặn hơn. Giá Mỹ là USD; nến ngày đặt mốc 0:00 UTC của ngày giao dịch ở New York.
+  // getHistory(mã nội bộ, tf) → nến; quotes([mã nội bộ]) → { mã: { price, prev, at } }; screener() → { at, rows: [{…}] }.
+  const US_TTL = { chart: 60000, chartDay: 300000, quotes: 30000, screener: 180000 };
+  class UsSource {
+    constructor(opts) {
+      opts = opts || {};
+      const sb = (VST.config && VST.config.supabase) || {};
+      const uc = (VST.config && VST.config.us) || {};
+      this.url = opts.url !== undefined ? opts.url : uc.enabled === false ? null : (uc.url || (sb.url ? sb.url + '/functions/v1/vst-us' : null));
+      this.apikey = opts.apikey || sb.publishableKey || '';
+      this.token = opts.token || defaultToken;
+      this.proxies = opts.proxies || ((VST.config && VST.config.reader && VST.config.reader.proxies) || []).filter(function (p) { return p.type !== 'rss2json'; });
+      this.mem = typeof window !== 'undefined' ? sharedMap('__vstUsCache') : new Map();
+      this.edgeDownUntil = 0;
+      this.via = null; // đường tải lần gần nhất: 'edge' | 'direct' | 'proxy'
+    }
+
+    has(symbol) { return !!(VST.assets && VST.assets.us && VST.assets.us(symbol)); }
+
+    _cached(key, ttl, load) {
+      const hit = this.mem.get(key);
+      if (hit && Date.now() - hit.at < ttl) return hit.p;
+      const self = this;
+      const p = load();
+      p.catch(function () { if (self.mem.get(key) && self.mem.get(key).p === p) self.mem.delete(key); });
+      this.mem.set(key, { at: Date.now(), p: p });
+      return p;
+    }
+
+    // Gọi vst-us; lỗi mạng / 401 / 403 / 404 (chưa triển khai, chưa đăng nhập) → thôi gọi 10 phút.
+    async _edge(qs) {
+      if (!this.url || Date.now() < this.edgeDownUntil) { const e = new Error('http'); e.kind = 'http'; e.status = 503; e.skip = true; throw e; }
+      try {
+        const token = await this.token();
+        if (!token) { const e = new Error('http'); e.kind = 'http'; e.status = 401; throw e; }
+        const json = await fetchBody(this.url + '?' + qs, 'json', { Authorization: 'Bearer ' + token, apikey: this.apikey });
+        this.via = 'edge';
+        return json;
+      } catch (e) {
+        if (e.kind === 'network' || (e.kind === 'http' && [401, 403].indexOf(e.status) >= 0) || (e.kind === 'http' && e.status === 404 && !/s=/.test(qs))) {
+          this.edgeDownUntil = Date.now() + 600000;
+        }
+        throw e;
+      }
+    }
+
+    // Gọi thẳng nguồn (app Android) hoặc qua proxy công khai.
+    async _direct(url) {
+      const errs = [];
+      if (nativeHttp()) {
+        try { const j = await fetchJson(url); this.via = 'direct'; return j; } catch (e) { errs.push(e); }
+      }
+      for (const px of this.proxies) {
+        try {
+          const t = await fetchText(px.url + encodeURIComponent(url));
+          if (t && !/^\s*</.test(t)) { this.via = 'proxy'; return JSON.parse(t); }
+        } catch (e) { errs.push(e); }
+      }
+      throw errs[0] || Object.assign(new Error('network'), { kind: 'network' });
+    }
+
+    async getHistory(symbol, tf) {
+      const a = VST.assets.us(symbol);
+      if (!a) throw new DataError('Không hỗ trợ mã ' + symbol + '.', symbol);
+      const p = UsSource.params(tf, Math.floor(Date.now() / 1000));
+      const key = 'c|' + a.yahoo + '|' + p.interval + '|' + Math.floor(p.from / 3600);
+      const self = this;
+      const bars0 = await this._cached(key, p.daily ? US_TTL.chartDay : US_TTL.chart, function () { return self._chart(a, p); });
+      let bars = bars0.slice();
+      if (tf.aggregate === 'week') bars = toWeekly(bars);
+      else if (tf.aggregate === 'month') bars = toMonthly(bars);
+      return bars;
+    }
+
+    async _chart(a, p) {
+      const qs = 'src=chart&s=' + encodeURIComponent(a.yahoo) + '&interval=' + p.interval + '&from=' + p.from + '&to=' + p.to;
+      let data = null;
+      const errs = [];
+      try { data = await this._edge(qs); } catch (e) { if (!e.skip) errs.push(e); }
+      if (!data || !Array.isArray(data.t)) {
+        const host = ['query1', 'query2'];
+        for (let i = 0; i < host.length && !(data && Array.isArray(data.t)); i++) {
+          try {
+            data = UsSource.parseChart(await this._direct('https://' + host[i] + '.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(a.yahoo) +
+              '?period1=' + p.from + '&period2=' + p.to + '&interval=' + p.interval + '&includePrePost=false'));
+          } catch (e) { errs.push(e); }
+        }
+      }
+      if (!data || !Array.isArray(data.t)) {
+        const e = errs.filter(function (x) { return x && x.kind === 'http' && x.status === 404; })[0];
+        if (e) throw new DataError('Không có dữ liệu cho mã ' + a.ticker + '.', a.symbol);
+        throw new DataError('Chưa tải được dữ liệu chứng khoán Mỹ (mã ' + a.ticker + '). Máy chủ trung gian vst-us chưa sẵn sàng hoặc nguồn Yahoo Finance đang chặn.', a.symbol);
+      }
+      const bars = UsSource.toBars(data, p.daily || data.note === 'daily');
+      if (!bars.length) throw new DataError('Không có dữ liệu cho mã ' + a.ticker + '.', a.symbol);
+      return bars;
+    }
+
+    async getHistoryRange(symbol, from, to, resolution) {
+      const days = Math.ceil((Date.now() / 1000 - from) / 86400) + 2;
+      const intraday = resolution && resolution !== 'D';
+      const bars = await this.getHistory(symbol, { resolution: resolution || 'D', days: Math.max(intraday ? 1 : 5, days), intraday: intraday });
+      const out = bars.filter(function (b) { return b.time >= from && b.time <= to; });
+      if (!out.length) throw new DataError('Không có dữ liệu cho mã ' + VST.assets.display(symbol) + ' trong khoảng đã chọn.', symbol);
+      return out;
+    }
+
+    async getHistoryBatch(symbols, tf, onProgress, batchSize) {
+      const out = {};
+      const total = symbols.length;
+      let next = 0, done = 0;
+      const worker = async () => {
+        while (next < total) {
+          const sym = symbols[next++];
+          try { out[sym] = { bars: await this.getHistory(sym, tf) }; } catch (err) { out[sym] = { error: err }; }
+          done++;
+          if (onProgress) onProgress(done, total);
+        }
+      };
+      const workers = [];
+      for (let k = 0; k < Math.min(batchSize || 4, total); k++) workers.push(worker());
+      await Promise.all(workers);
+      return out;
+    }
+
+    // Giá cuối và đóng cửa phiên trước của nhiều mã (tối đa 40 mã mỗi lượt gọi).
+    async quotes(symbols) {
+      const items = (symbols || []).map(function (s) { return VST.assets.us(s); }).filter(Boolean);
+      const out = {};
+      for (let i = 0; i < items.length; i += 40) {
+        const group = items.slice(i, i + 40);
+        const ys = group.map(function (a) { return a.yahoo; });
+        const self = this;
+        const rows = await this._cached('q|' + ys.join(','), US_TTL.quotes, function () { return self._quotes(ys); });
+        const byY = {};
+        rows.forEach(function (r) { byY[String(r[0]).replace(/\./g, '-')] = r; });
+        group.forEach(function (a) {
+          const r = byY[a.yahoo];
+          if (r && r[1] > 0) out[a.symbol] = { price: r[1], prev: r[2] > 0 ? r[2] : null, at: r[3] || null };
+        });
+      }
+      return out;
+    }
+
+    async _quotes(ys) {
+      try {
+        const j = await this._edge('src=quotes&s=' + ys.map(encodeURIComponent).join(','));
+        if (j && Array.isArray(j.rows)) return j.rows;
+      } catch (e) { /* thử đường khác */ }
+      const s = ys.map(encodeURIComponent).join(',');
+      const j2 = await this._direct('https://query1.finance.yahoo.com/v7/finance/spark?symbols=' + s + '&range=5d&interval=1d')
+        .catch(() => this._direct('https://query2.finance.yahoo.com/v8/finance/spark?symbols=' + s + '&range=5d&interval=1d'))
+        .catch(function (e) { throw toDataError(e); });
+      return UsSource.parseSpark(j2);
+    }
+
+    // Bảng mọi cổ phiếu Mỹ (Nasdaq screener). rows: [{ ticker, symbol (mã nội bộ nếu có trong danh sách), name, price, chg, pct, vol, mcap, sector, industry }].
+    screener() {
+      const self = this;
+      return this._cached('screener', US_TTL.screener, async function () {
+        let json = null;
+        try { json = await self._edge('src=screener'); } catch (e) { /* thử đường khác */ }
+        let rows = json && Array.isArray(json.rows) ? json.rows : null;
+        if (!rows) {
+          const raw = await self._direct('https://api.nasdaq.com/api/screener/stocks?tableonly=true&limit=25&offset=0&download=true')
+            .catch(function (e) { throw toDataError(e); });
+          rows = UsSource.parseScreener(raw);
+        }
+        if (!rows || rows.length < 100) throw new DataError('Không tải được bảng giá toàn thị trường Mỹ.');
+        return { at: (json && json.at) || Date.now(), rows: rows.map(UsSource.screenerRow) };
+      });
+    }
+  }
+
+  // Khung thời gian → tham số Yahoo: { interval, from, to (giây), daily }. Yahoo giữ nến 1 phút 7 ngày, 2–30 phút 60 ngày.
+  UsSource.params = function (tf, now) {
+    tf = tf || {};
+    const r = tf.aggregate ? 'D' : tf.resolution || 'D';
+    const map = { '1': ['1m', 7], '5': ['5m', 59], '15': ['15m', 59], '30': ['30m', 59], '60': ['60m', 720] };
+    const m = map[r];
+    const days = Math.max(1, tf.days || 365);
+    if (m) return { interval: m[0], from: now - Math.min(days, m[1]) * 86400, to: now + 3600, daily: false };
+    return { interval: '1d', from: Math.floor((now - days * 86400) / 86400) * 86400, to: now + 86400, daily: true };
+  };
+
+  function usRound(x, d) {
+    const v = Number(x);
+    if (x == null || !isFinite(v)) return null;
+    const k = Math.pow(10, d == null ? 4 : d);
+    return Math.round(v * k) / k;
+  }
+
+  // Kết quả Yahoo chart v8 gốc → dạng gọn như vst-us trả: { t, o, h, l, c, v, price, prev, gmt, name }.
+  UsSource.parseChart = function (json) {
+    const res = json && json.chart && json.chart.result && json.chart.result[0];
+    if (!res || !res.meta) return null;
+    const m = res.meta;
+    const ts = Array.isArray(res.timestamp) ? res.timestamp : [];
+    const q = (res.indicators && res.indicators.quote && res.indicators.quote[0]) || {};
+    const out = { s: m.symbol, name: m.longName || m.shortName || '', gmt: +m.gmtoffset || 0, price: usRound(m.regularMarketPrice),
+      prev: usRound(m.chartPreviousClose != null ? m.chartPreviousClose : m.previousClose), t: [], o: [], h: [], l: [], c: [], v: [] };
+    for (let i = 0; i < ts.length; i++) {
+      const c = usRound(q.close && q.close[i]);
+      if (c == null || !(c > 0)) continue;
+      const o = usRound(q.open && q.open[i]);
+      const oo = o != null && o > 0 ? o : c;
+      const h = usRound(q.high && q.high[i]);
+      const l = usRound(q.low && q.low[i]);
+      out.t.push(ts[i]); out.o.push(oo);
+      out.h.push(Math.max(h != null ? h : c, oo, c));
+      out.l.push(Math.min(l != null && l > 0 ? l : c, oo, c));
+      out.c.push(c);
+      out.v.push(Math.max(0, Math.round(+(q.volume && q.volume[i]) || 0)));
+    }
+    return out;
+  };
+
+  // Dạng gọn → nến { time, open, high, low, close, volume }; nến ngày đặt mốc 0:00 UTC của ngày giao dịch (giờ sàn).
+  UsSource.toBars = function (d, daily) {
+    const out = [];
+    const gmt = +d.gmt || 0;
+    for (let i = 0; i < (d.t || []).length; i++) {
+      let t = +d.t[i];
+      if (daily) {
+        const x = new Date((t + gmt) * 1000);
+        t = Date.UTC(x.getUTCFullYear(), x.getUTCMonth(), x.getUTCDate()) / 1000;
+      }
+      out.push({ time: t, open: +d.o[i], high: +d.h[i], low: +d.l[i], close: +d.c[i], volume: +d.v[i] || 0 });
+    }
+    return dedupe(out.sort(function (a, b) { return a.time - b.time; }));
+  };
+
+  // Yahoo spark (v7 / v8) gốc → [[mã, giá, đóng cửa trước, thời điểm]].
+  UsSource.parseSpark = function (j) {
+    const out = [];
+    const push = function (sym, closes, ts, price, prevMeta, at) {
+      const pts = [];
+      for (let i = 0; i < (closes || []).length; i++) { const c = usRound(closes[i]); if (c != null && c > 0) pts.push([ts[i] || 0, c]); }
+      const last = pts.length ? pts[pts.length - 1] : null;
+      const p = usRound(price) != null ? usRound(price) : last ? last[1] : null;
+      if (p == null) return;
+      const prev = pts.length >= 2 ? pts[pts.length - 2][1] : usRound(prevMeta);
+      out.push([String(sym).toUpperCase(), p, prev, +at || (last ? last[0] : null)]);
+    };
+    if (j && j.spark && Array.isArray(j.spark.result)) {
+      j.spark.result.forEach(function (r) {
+        const x = r && r.response && r.response[0];
+        if (!x) return;
+        const q = x.indicators && x.indicators.quote && x.indicators.quote[0];
+        push(r.symbol, (q && q.close) || [], x.timestamp || [], x.meta && x.meta.regularMarketPrice, x.meta && x.meta.chartPreviousClose, x.meta && x.meta.regularMarketTime);
+      });
+      return out;
+    }
+    if (j && typeof j === 'object') {
+      Object.keys(j).forEach(function (k) {
+        const x = j[k];
+        if (x && Array.isArray(x.close)) push(x.symbol || k, x.close, x.timestamp || [], null, x.chartPreviousClose != null ? x.chartPreviousClose : x.previousClose, null);
+      });
+    }
+    return out;
+  };
+
+  function usNum(x) {
+    if (typeof x === 'number') return isFinite(x) ? x : null;
+    const s = String(x == null ? '' : x).replace(/[$,%\s]/g, '');
+    if (!s || !/^[-+]?\d*\.?\d+$/.test(s)) return null;
+    return +s;
+  }
+
+  // Nasdaq screener gốc → [[mã, tên, giá, thay đổi, %, KL, vốn hóa, ngành, nhóm ngành]].
+  UsSource.parseScreener = function (json) {
+    const rows = (json && json.data && (json.data.rows || (json.data.table && json.data.table.rows))) || [];
+    const out = [];
+    (Array.isArray(rows) ? rows : []).forEach(function (r) {
+      const sym = String(r.symbol || '').trim().toUpperCase().replace(/[/^]/g, '.');
+      const price = usNum(r.lastsale);
+      if (!sym || !/^[A-Z0-9.-]{1,12}$/.test(sym) || price == null || !(price > 0)) return;
+      out.push([sym, String(r.name || '').trim().slice(0, 80), price, usNum(r.netchange), usNum(r.pctchange), usNum(r.volume), usNum(r.marketCap),
+        String(r.sector || '').trim(), String(r.industry || '').trim()]);
+    });
+    return out;
+  };
+
+  UsSource.screenerRow = function (r) {
+    const sym = VST.assets && VST.assets.usFromTicker ? VST.assets.usFromTicker(r[0]) : null;
+    return { ticker: r[0], symbol: sym, name: r[1], price: r[2], chg: r[3], pct: r[4], vol: r[5], mcap: r[6], sector: r[7], industry: r[8] };
+  };
+
   class WorldSource {
     constructor(assets) {
       this.binance = new BinanceSource(assets || []);
       this.macro = null;
+      this.us = null;
       this.listKey = 'vst.assets.crypto.v1';
     }
 
@@ -2699,6 +2992,10 @@ window.VST = window.VST || {};
     async getHistory(symbol, tf) {
       const a = VST.assets.world(symbol);
       if (!a) throw new DataError('Không hỗ trợ mã ' + symbol + '.', symbol);
+      if (a.src === 'us') {
+        if (!this.us) this.us = new UsSource();
+        return this.us.getHistory(symbol, tf);
+      }
       if (a.src === 'binance') {
         if (!this.binance.has(symbol)) this.binance.bySymbol[symbol] = { symbol: symbol, pair: a.pair };
         try {
@@ -2737,6 +3034,11 @@ window.VST = window.VST || {};
 
     // Nến ngày trong khoảng [from, to] (Unix giây) — cho Backtest / Quant / Lọc / Cảnh báo của Forex & Vàng, Coin.
     async getHistoryRange(symbol, from, to, resolution) {
+      const w = VST.assets.world(symbol);
+      if (w && w.src === 'us') {
+        if (!this.us) this.us = new UsSource();
+        return this.us.getHistoryRange(symbol, from, to, resolution);
+      }
       const days = Math.ceil((Date.now() / 1000 - from) / 86400) + 2;
       const bars = await this.getHistory(symbol, { resolution: resolution || 'D', days: Math.max(5, days) });
       const out = bars.filter(function (b) { return b.time >= from && b.time <= to; });
@@ -2780,6 +3082,7 @@ window.VST = window.VST || {};
 
   VST.VersionSource = VersionSource;
   VST.WorldSource = WorldSource;
+  VST.UsSource = UsSource;
   VST.MacroSource = MacroSource;
   VST.PowerrankStore = PowerrankStore;
   VST.SnowflakeSource = SnowflakeSource;

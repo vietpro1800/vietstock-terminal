@@ -35,11 +35,14 @@
   // Chuẩn hóa và kiểm tra cấu hình nhập từ form / đọc từ CSDL. Lỗi → PaperError (tiếng Việt).
   // opts: { maxSymbols, isSymbol(mã) → bool, isDerivative(mã) → bool, now (Unix giây) }
   //   isDerivative: có thì chiến lược chỉ dành cho phái sinh (nhóm G) từ chối mã cổ phiếu.
+  //   Danh mục chứng khoán Mỹ (us-paper.html): market 'us', allowStrategy(id) → bool, minCapital / maxCapital (USD mỗi mã / tổng),
+  //   fmtCapital(số) → chữ; cấu hình trả về có thêm market: 'us' (danh mục Việt Nam không có trường này).
   function normalize(raw, opts) {
     raw = raw || {};
     opts = opts || {};
     const st = bt.STRATEGIES[raw.strategy];
-    if (!st) throw new PaperError('Chưa chọn chiến lược hợp lệ.');
+    if (!st || (opts.allowStrategy && !opts.allowStrategy(raw.strategy))) throw new PaperError('Chưa chọn chiến lược hợp lệ.');
+    const us = opts.market === 'us';
 
     const params = bt.defaultParams(raw.strategy);
     st.params.forEach(function (d) {
@@ -64,10 +67,11 @@
       s = String(s || '').trim().toUpperCase();
       if (s && symbols.indexOf(s) < 0) symbols.push(s);
     });
-    if (!symbols.length) throw new PaperError('Nhập ít nhất một mã cổ phiếu hoặc hợp đồng phái sinh.');
+    if (!symbols.length) throw new PaperError(us ? 'Nhập ít nhất một mã cổ phiếu hoặc ETF.' : 'Nhập ít nhất một mã cổ phiếu hoặc hợp đồng phái sinh.');
     const max = opts.maxSymbols || 10;
     if (symbols.length > max) throw new PaperError('Mỗi danh mục tối đa ' + max + ' mã.');
-    const wrong = symbols.filter((s) => !/^[A-Z0-9]{3,10}$/.test(s) || (opts.isSymbol && !opts.isSymbol(s)));
+    const re = us ? /^[A-Z0-9]{2,10}$/ : /^[A-Z0-9]{3,10}$/;
+    const wrong = symbols.filter((s) => !re.test(s) || (opts.isSymbol && !opts.isSymbol(s)));
     if (wrong.length) throw new PaperError('Không tìm thấy mã: ' + wrong.join(', ') + '.');
     if (st.derivativeOnly && opts.isDerivative) {
       const stocks = symbols.filter((s) => !opts.isDerivative(s));
@@ -77,10 +81,19 @@
     }
 
     const capital = Math.round(Number(raw.capital));
-    if (!isFinite(capital) || capital < MIN_CAPITAL * symbols.length) {
-      throw new PaperError('Vốn tối thiểu 1 triệu đồng cho mỗi mã (' + symbols.length + ' mã).');
+    if (us) {
+      const min = opts.minCapital || 100, max = opts.maxCapital || 1e9;
+      const fmt = opts.fmtCapital || ((v) => v + ' USD');
+      if (!isFinite(capital) || capital < min * symbols.length) {
+        throw new PaperError('Vốn tối thiểu ' + fmt(min) + ' cho mỗi mã (' + symbols.length + ' mã).');
+      }
+      if (capital > max) throw new PaperError('Vốn tối đa ' + fmt(max) + '.');
+    } else {
+      if (!isFinite(capital) || capital < MIN_CAPITAL * symbols.length) {
+        throw new PaperError('Vốn tối thiểu 1 triệu đồng cho mỗi mã (' + symbols.length + ' mã).');
+      }
+      if (capital > MAX_CAPITAL) throw new PaperError('Vốn tối đa 1.000 tỷ đồng.');
     }
-    if (capital > MAX_CAPITAL) throw new PaperError('Vốn tối đa 1.000 tỷ đồng.');
 
     const start = dateToTime(raw.start);
     const now = opts.now || Math.floor(Date.now() / 1000);
@@ -95,7 +108,7 @@
       return n;
     };
 
-    return {
+    const out = {
       strategy: raw.strategy,
       params: params,
       symbols: symbols,
@@ -106,6 +119,8 @@
       // Hướng giao dịch cho mã phái sinh (cổ phiếu luôn chỉ mua). Cấu hình cũ không có → 'long'.
       direction: bt.DIRECTIONS.indexOf(raw.direction) >= 0 ? raw.direction : 'long',
     };
+    if (us) out.market = 'us';
+    return out;
   }
 
   // Số phiên lịch sử chiến lược cần trước ngày bắt đầu để chỉ báo có giá trị ngay.
@@ -118,6 +133,7 @@
   // indexBars: nến VN-Index để so sánh (có thể null). Trả về trạng thái để summarize() tính số liệu.
   // opts.derivatives: VST.config.derivatives — mã hợp đồng tương lai tính theo hợp đồng, ký quỹ (bt.costsFor).
   // opts.vn30: nến ngày chỉ số VN30 (chiến lược basis), chỉ dùng cho mã phái sinh.
+  // opts.costsFor(mã) → phí/lô riêng (danh mục Mỹ: VST.assetQuant.costs), ghi đè phí cổ phiếu Việt Nam mặc định.
   function simulate(cfg, barsBySymbol, indexBars, opts) {
     const deriv = opts && opts.derivatives;
     const start = dateToTime(cfg.start);
@@ -125,7 +141,8 @@
     const per = Math.floor(cfg.capital / n);
     const spare = cfg.capital - per * n; // phần lẻ không chia được, giữ ở tiền mặt
     const slices = cfg.symbols.map(function (sym) {
-      const costs = Object.assign({}, bt.DEFAULT_COSTS, bt.costsFor(sym, deriv));
+      const custom = opts && opts.costsFor ? opts.costsFor(sym) : null;
+      const costs = Object.assign({}, bt.DEFAULT_COSTS, custom || bt.costsFor(sym, deriv));
       const s = { symbol: sym, capital: per, cash: per, equity: [], trades: [], position: null, pending: null,
         lastPrice: null, lastTime: null, status: 'ok', error: '', costs: costs,
         derivative: bt.isDerivative(sym, deriv), short: false };

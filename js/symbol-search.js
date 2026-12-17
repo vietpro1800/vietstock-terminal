@@ -34,7 +34,7 @@
       '<div class="ss-tabs" role="tablist">' + A.TYPES.map((t) =>
         '<button type="button" role="tab" data-type="' + t.id + '">' + esc(t.label) + '</button>').join('') + '</div>' +
       '<ul class="ss-list" role="listbox"></ul>' +
-      '<p class="ss-foot">Gõ mã hoặc tên: HPG, VN30, EURUSD, vàng, dầu, BTC, SOL…</p>';
+      '<p class="ss-foot">Gõ mã hoặc tên: HPG, VN30, EURUSD, vàng, dầu, BTC, SOL, AAPL, NVDA, S&P 500…</p>';
     document.body.appendChild(pop);
     const ul = pop.querySelector('.ss-list');
 
@@ -79,7 +79,7 @@
       if (active >= rows.length) active = rows.length - 1;
       ul.innerHTML = rows.map((a, i) =>
         '<li role="option" data-i="' + i + '" class="ss-row' + (i === active ? ' on' : '') + '" aria-selected="' + (i === active) + '">' +
-          '<b class="ss-sym">' + esc(a.symbol) + '</b>' +
+          '<b class="ss-sym">' + esc(a.display || a.symbol) + '</b>' +
           '<span class="ss-name">' + esc(a.name || '') + '</span>' +
           '<span class="ss-type ss-t-' + esc(a.type) + '">' + esc(typeLabel(a.type)) + '</span>' +
           '<span class="ss-ex">' + esc(a.exchange || '') + '</span>' +

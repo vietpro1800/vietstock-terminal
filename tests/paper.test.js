@@ -168,5 +168,36 @@ test('Nhóm G: chiến lược chỉ phái sinh từ chối mã cổ phiếu; ba
   eq(ms.slices[0].status, 'ok');
 });
 
+// Danh mục chứng khoán Mỹ (us-paper.html): vốn USD, mã 2 ký tự, chiến lược giới hạn, config.market = 'us'.
+const US_OPTS = {
+  maxSymbols: 10, market: 'us', now: NOW, isSymbol: (s) => ['AAPL', 'BRKB', 'GE'].indexOf(s) >= 0, isDerivative: () => false,
+  allowStrategy: (id) => id !== 'basis', minCapital: 100, maxCapital: 1e9, fmtCapital: (v) => v + ' USD',
+};
+
+test('Mỹ: chuẩn hóa có market us, nhận mã 2 ký tự, vốn theo USD', function () {
+  const c = paper.normalize({ strategy: 'rsi', symbols: 'aapl ge', capital: 1000, start: '2026-10-01' }, US_OPTS);
+  eq(c.market, 'us');
+  eq(c.symbols.join(','), 'AAPL,GE');
+  eq(c.capital, 1000);
+  throwsMsg(() => paper.normalize({ strategy: 'rsi', symbols: 'AAPL GE', capital: 150, start: '2026-10-01' }, US_OPTS), /100 USD cho mỗi mã \(2 mã\)/);
+  throwsMsg(() => paper.normalize({ strategy: 'rsi', symbols: 'TSLA', capital: 1000, start: '2026-10-01' }, US_OPTS), /Không tìm thấy mã: TSLA/);
+  throwsMsg(() => paper.normalize({ strategy: 'basis', symbols: 'AAPL', capital: 1000, start: '2026-10-01' }, US_OPTS), /chiến lược hợp lệ/);
+});
+
+test('Việt Nam: cấu hình không có trường market', function () {
+  eq(paper.normalize(base, OPTS).market, undefined);
+});
+
+test('Mỹ: simulate dùng phí riêng (lô 1 cổ phiếu, không thuế)', function () {
+  const bars = [];
+  for (let i = 0; i < 120; i++) bars.push({ time: paper.dateToTime('2026-05-01') + i * 86400, open: 100 + i, high: 101 + i, low: 99 + i, close: 100 + i, volume: 1000 });
+  const cfg = paper.normalize({ strategy: 'maCross', symbols: 'AAPL', capital: 1000, start: '2026-06-01' }, US_OPTS);
+  const usCosts = { buyFee: 0.0005, sellFee: 0.0005, sellTax: 0, settleDays: 0, shortable: true, unit: 1, margin: 1, feePerUnit: 0, lotSize: 1 };
+  const sim = paper.simulate(cfg, { AAPL: bars }, null, { costsFor: () => usCosts });
+  eq(sim.slices[0].costs.lotSize, 1);
+  eq(sim.slices[0].costs.sellTax, 0);
+  eq(sim.slices[0].short, false, '1.000 USD đủ mua ít nhất 1 cổ phiếu');
+});
+
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);

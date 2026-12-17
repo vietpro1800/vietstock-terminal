@@ -262,11 +262,12 @@ window.VST = window.VST || {};
   // Các trang chức năng, theo thứ tự trên thanh điều hướng. admin: chỉ hiện với quản trị viên.
   // desc: mô tả ngắn cho ô tìm nhanh (Ctrl+K) và ô lối tắt trên trang Tổng quan.
   // markets: thị trường có tab này (MARKETS, mặc định ['vn']); tab: nhãn ngắn trên hàng tab (mặc định = label).
-  // perm: mở được khi tài khoản được cấp mục này (trang con của Forex & Vàng / Coin dùng chung quyền của trang tổng quan,
-  // không hiện cột riêng ở bảng cấp quyền).
+  // perm: mở được khi tài khoản được cấp mục này (trang con của Forex & Vàng / Coin / Chứng khoán Mỹ dùng chung quyền của trang tổng quan,
+  // không hiện cột riêng ở bảng cấp quyền). also: cần thêm mục quyền này nữa. Danh mục giả lập Mỹ cần cả 'paper' (lưu chung bảng
+  // paper_portfolios, RLS has_page('paper')) lẫn 'us' (để tab Chứng khoán Mỹ không hiện với tài khoản chưa được cấp).
   const PAGES = [
     { id: 'overview', label: 'Tổng quan', desc: 'Chỉ số, top tăng giảm, tín hiệu mới' },
-    { id: 'dashboard', label: 'Đồ thị kỹ thuật', desc: 'Biểu đồ nến, chỉ báo, sổ lệnh', markets: ['vn', 'fx', 'cr'] },
+    { id: 'dashboard', label: 'Đồ thị kỹ thuật', desc: 'Biểu đồ nến, chỉ báo, sổ lệnh', markets: ['vn', 'fx', 'cr', 'us'] },
     { id: 'priceboard', label: 'Bảng giá', desc: 'Giá realtime, VN30, ngành' },
     { id: 'heatmap', label: 'Bản đồ nhiệt', desc: 'Toàn cảnh thị trường theo ngành' },
     { id: 'scan', label: 'Lọc mã', desc: 'Bộ lọc cổ phiếu theo tiêu chí' },
@@ -288,16 +289,27 @@ window.VST = window.VST || {};
     { id: 'cr-backtest', label: 'Backtest Coin', tab: 'Backtest', desc: 'Thử và xếp hạng chiến lược trên coin', markets: ['cr'], perm: 'crypto' },
     { id: 'cr-quant', label: 'Quant Coin', tab: 'Quant', desc: 'Backtest cả rổ coin, xoay vòng nhân tố, chiến lược nổi tiếng', markets: ['cr'], perm: 'crypto' },
     { id: 'cr-signals', label: 'Cảnh báo Coin', tab: 'Cảnh báo', desc: 'Tín hiệu mua bán theo chiến lược trên coin', markets: ['cr'], perm: 'crypto' },
+    { id: 'us', label: 'Chứng khoán Mỹ', tab: 'Tổng quan', desc: 'Chỉ số Mỹ, độ rộng S&P 500, ngành, top tăng giảm, tổng quan từng mã', markets: ['us'] },
+    { id: 'us-heatmap', label: 'Bản đồ nhiệt Mỹ', tab: 'Bản đồ nhiệt', desc: 'S&P 500, Nasdaq 100 theo ngành, diện tích theo vốn hóa', markets: ['us'], perm: 'us' },
+    { id: 'us-rrg', label: 'RRG Mỹ', tab: 'RRG', desc: 'Sức mạnh tương đối 11 ngành và cổ phiếu Mỹ so với S&P 500', markets: ['us'], perm: 'us' },
+    { id: 'us-scan', label: 'Lọc cổ phiếu Mỹ', tab: 'Lọc mã', desc: 'Lọc cổ phiếu, ETF Mỹ theo xu hướng, RSI, khối lượng, biến động', markets: ['us'], perm: 'us' },
+    { id: 'us-backtest', label: 'Backtest Chứng khoán Mỹ', tab: 'Backtest', desc: 'Thử và xếp hạng chiến lược trên cổ phiếu, ETF Mỹ', markets: ['us'], perm: 'us' },
+    { id: 'us-quant', label: 'Quant Chứng khoán Mỹ', tab: 'Quant', desc: 'Backtest cả rổ cổ phiếu Mỹ, xoay vòng nhân tố, chiến lược nổi tiếng', markets: ['us'], perm: 'us' },
+    { id: 'us-signals', label: 'Cảnh báo Chứng khoán Mỹ', tab: 'Cảnh báo', desc: 'Tín hiệu mua bán theo chiến lược, cảnh báo giá cổ phiếu Mỹ', markets: ['us'], perm: 'us' },
+    { id: 'us-paper', label: 'Danh mục giả lập Mỹ', tab: 'Danh mục giả lập', desc: 'Giao dịch giả lập cổ phiếu, ETF Mỹ theo chiến lược', markets: ['us'], perm: 'paper', also: 'us' },
     { id: 'temple', label: 'Khấn mã', desc: 'Thắp nhang, gõ mõ, xin quẻ' },
     { id: 'admin', label: 'Quản trị', desc: 'Duyệt, khóa và cấp quyền tài khoản', admin: true },
   ];
 
-  // Ba thị trường trên thanh trên cùng của khung. home: trang mở khi bấm lần đầu; dock: 4 ô thanh dưới điện thoại;
-  // chart: mã mở ở Đồ thị kỹ thuật khi vào từ thị trường này mà mã đang xem thuộc thị trường khác.
+  // Các thị trường trên thanh trên cùng của khung. home: trang mở khi bấm lần đầu; dock: 4 ô thanh dưới điện thoại;
+  // chart: mã mở ở Đồ thị kỹ thuật khi vào từ thị trường này mà mã đang xem thuộc thị trường khác;
+  // order (tùy chọn): thứ tự tab của thị trường (mặc định theo thứ tự PAGES).
   const MARKETS = [
     { id: 'vn', label: 'Chứng khoán VN', short: 'Chứng khoán', home: 'overview', dock: ['overview', 'priceboard', 'dashboard', 'reader'], chart: 'VNINDEX' },
     { id: 'fx', label: 'Forex & Vàng', short: 'Forex & Vàng', home: 'forex', dock: ['forex', 'dashboard', 'fx-quant', 'fx-signals'], chart: 'XAUUSD' },
     { id: 'cr', label: 'Coin', short: 'Coin', home: 'crypto', dock: ['crypto', 'dashboard', 'cr-scan', 'cr-quant'], chart: 'BTCUSD' },
+    { id: 'us', label: 'Chứng khoán Mỹ', short: 'CK Mỹ', home: 'us', dock: ['us', 'dashboard', 'us-heatmap', 'us-scan'], chart: 'SPX',
+      order: ['us', 'dashboard', 'us-heatmap', 'us-rrg', 'us-scan', 'us-backtest', 'us-quant', 'us-signals', 'us-paper'] },
   ];
   function marketsOf(page) { return (page && page.markets) || ['vn']; }
 
@@ -309,7 +321,8 @@ window.VST = window.VST || {};
     const page = PAGES.find((p) => p.id === id);
     if (page && page.admin) return false;
     const pid = (page && page.perm) || id;
-    return Array.isArray(profile.pages) && profile.pages.indexOf(pid) >= 0;
+    const has = (x) => Array.isArray(profile.pages) && profile.pages.indexOf(x) >= 0;
+    return has(pid) && (!page || !page.also || has(page.also));
   }
 
   // Các trang trong PAGES tài khoản được mở, theo thứ tự thanh điều hướng.

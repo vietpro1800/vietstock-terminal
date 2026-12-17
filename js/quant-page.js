@@ -20,7 +20,7 @@ VST.auth.guard().then(function (ctx) {
   const BENCH = MK ? MK.benchmark : cfg.backtest.indexSymbol;          // mốc so sánh (Forex: không có)
   const BENCH_LABEL = MK ? MK.benchmarkLabel : 'VN-Index';
   const PPY = MK ? MK.ppy : 252;
-  const HAS_VOL = !MK || MK.id === 'cr';                                // cặp tiền ECB không có khối lượng
+  const HAS_VOL = !MK || MK.hasVol;                                // cặp tiền ECB không có khối lượng
   const ALLOWED = MK ? VST.assetQuant.strategies(HAS_VOL) : null;
   const TABLE = 'quant_strategies';
   const DAY = 86400;
@@ -226,7 +226,7 @@ VST.auth.guard().then(function (ctx) {
 
   // Phí mặc định mỗi chiều (tỷ lệ) của thị trường: Forex & Vàng lấy mức của vàng (cao hơn cặp tiền), Coin 0,1%.
   function marketFee() {
-    return M.defaultFeePct(MK, MK.id === 'cr' ? MK.defaultSymbol : 'XAUUSD') / 100;
+    return M.defaultFeePct(MK, MK.feeSymbol) / 100;
   }
 
   // Thư viện: mẫu có dùng được ở thị trường này không (cần khối lượng / chỉ có nhân tố tài chính).
@@ -530,7 +530,7 @@ VST.auth.guard().then(function (ctx) {
     delete c.symbol;
     if (u === 'symbol') {
       const s = M.normSymbol(MK, raw.symbol);
-      if (!s) throw new Q.QuantError(MK.id === 'cr' ? 'Nhập mã coin hợp lệ, ví dụ BTC hoặc ETH.' : 'Nhập cặp tiền hoặc vàng hợp lệ, ví dụ XAUUSD, EURUSD.');
+      if (!s) throw new Q.QuantError(MK.symbolHint);
       c.symbol = s;
     }
     const capital = Math.round(Number(raw.capital));
@@ -664,10 +664,12 @@ VST.auth.guard().then(function (ctx) {
   // Giới hạn của Quant khi chạy cho Forex & Vàng / Coin: nói rõ trên kết quả.
   function marketWarnings(conf, syms) {
     const out = ['Chỉ mua, không đòn bẩy, khớp ở giá mở cửa phiên sau tín hiệu, mua bán trong ngày được (T+0), khối lượng lẻ. ' +
-      'Chưa tính phí qua đêm (swap)' + (MK.id === 'cr' ? ' / funding' : '') + ', chênh lệch giá mua bán. Muốn bán khống hoặc dùng đòn bẩy, dùng tab Backtest.'];
+      'Chưa tính ' + (MK.id === 'us' ? 'cổ tức' : 'phí qua đêm (swap)' + (MK.id === 'cr' ? ' / funding' : '')) + ', chênh lệch giá mua bán. Muốn bán khống hoặc dùng đòn bẩy, dùng tab Backtest.'];
     if (MK.id === 'fx') {
       out.push('Lãi lỗ mỗi cặp tính theo % giá của chính cặp đó (đồng tiền định giá), chưa quy đổi về USD. Cặp tiền ngoài EUR/USD lấy tỷ giá tham chiếu ECB: chỉ có giá đóng cửa, ' +
         'không có khối lượng nên giá mở/cao/thấp bằng giá đóng cửa và không có chiến lược dùng khối lượng.');
+    } else if (conf.universe !== 'symbol' && MK.id === 'us') {
+      out.push('Rổ Nasdaq 100 / S&P 500 là danh sách thành phần hiện tại, không phải tại từng thời điểm trong quá khứ (thiên lệch sống sót). Giá Yahoo Finance đã điều chỉnh chia tách, chưa cộng cổ tức.');
     } else if (conf.universe !== 'symbol') {
       out.push('Danh sách top coin là danh sách theo vốn hóa hiện tại, không phải tại từng thời điểm trong quá khứ (thiên lệch sống sót). Coin mới niêm yết chỉ có dữ liệu từ ngày lên Binance.');
     }
@@ -1059,7 +1061,7 @@ VST.auth.guard().then(function (ctx) {
         (showQual ? '<th class="num">Điểm chất lượng</th>' : '') + (showRoic ? '<th class="num">ROIC</th>' : '') + '</tr></thead><tbody>' +
         top.map(function (r, i) {
           const f = r.factors || {};
-          return '<tr><td>' + (i + 1) + '</td><td><button type="button" class="qt-link" data-sym="' + esc(r.symbol) + '">' + esc(r.symbol) + '</button></td>' +
+          return '<tr><td>' + (i + 1) + '</td><td><button type="button" class="qt-link" data-sym="' + esc(r.symbol) + '">' + esc(MK ? M.display(r.symbol) : r.symbol) + '</button></td>' +
             '<td class="num">' + fmtNum(r.score, 2) + '</td><td class="num ' + tone(f.momentum) + '">' + signedPct(f.momentum) + '</td>' +
             (showTrend ? '<td class="num ' + tone(f.trend) + '">' + signedPct(f.trend) + '</td>' : '') +
             '<td class="num">' + (f.volatility == null ? '—' : fmtNum(f.volatility * 100, 2) + '%') + '</td>' +
