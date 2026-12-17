@@ -633,6 +633,10 @@ VST.config.supabase = {
 // enabled: false = không gọi máy chủ trung gian; direct: false = không thử gọi thẳng TCBS.
 VST.config.ticks = { enabled: true, direct: true, blockMs: 30 * 60000, retryMs: 2 * 60000 };
 
+// Lịch sử định giá (VST.ValuationHistorySource, thẻ Dải định giá): máy chủ trung gian Supabase Edge Function `vst-val`
+// (supabase/functions/vst-val, gọi hộ Vietcap IQ). url mặc định = <supabase.url>/functions/v1/vst-val; enabled: false = chỉ dùng nguồn dự phòng.
+VST.config.valHistory = { enabled: true };
+
 // Chứng khoán Mỹ (VST.UsSource): máy chủ trung gian Supabase Edge Function `vst-us` (supabase/functions/vst-us) lấy nến, giá
 // từ Yahoo Finance và bảng giá toàn thị trường từ Nasdaq. url mặc định = <supabase.url>/functions/v1/vst-us.
 // enabled: false = không gọi máy chủ trung gian (chỉ thử gọi thẳng / qua proxy công khai, thường bị chặn trên trình duyệt).
