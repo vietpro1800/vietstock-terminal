@@ -81,7 +81,7 @@
   });
 
   // ---------- Ba thị trường (Chứng khoán VN | Forex & Vàng | Coin) ----------
-  // Thanh trên cùng chỉ có 3 nút thị trường; hàng tab bên dưới là các trang của thị trường đang chọn (PAGES[].markets).
+  // Thanh trên cùng: 1 ô thị trường (bảng chọn 3 thị trường) + hàng tab các trang của thị trường đang chọn (PAGES[].markets) cùng 1 dòng.
   // Bấm một thị trường → mở lại trang đã xem gần nhất của thị trường đó (chưa có thì trang chủ MARKETS[].home).
   function loadMarket() {
     let v = null;
@@ -100,18 +100,60 @@
   // Thị trường có ít nhất một trang tài khoản được mở.
   function openMarkets() { return MARKETS.filter((m) => pagesOf(m.id).length); }
 
+  // Một ô thị trường đang chọn; di chuột vào (máy tính) hoặc chạm (điện thoại) → bảng nhỏ chọn 1 trong 3 thị trường.
+  const CHEVRON = '<svg class="shell-mkt-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+  function mktLabel(m) {
+    return '<span class="shell-mkt-long">' + VST.escapeHtml(m.label) + '</span><span class="shell-mkt-short">' + VST.escapeHtml(m.short) + '</span>';
+  }
+  function renderMarketBox() {
+    const box = $('shell-mkt');
+    const cur = box.querySelector('.shell-mkt-cur');
+    if (cur) cur.innerHTML = mktLabel(marketDef(mk.market)) + CHEVRON;
+    box.querySelectorAll('[data-market]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.market === mk.market)));
+  }
   function setupMarkets() {
     const box = $('shell-mkt');
     const list = openMarkets();
     if (!list.some((m) => m.id === mk.market) && list.length) mk.market = list[0].id;
     box.hidden = list.length < 2;
-    box.innerHTML = list.map((m) =>
-      '<button type="button" class="shell-mkt-btn" role="tab" data-market="' + m.id + '" aria-selected="' + (m.id === mk.market) + '">' +
-      '<span class="shell-mkt-long">' + VST.escapeHtml(m.label) + '</span><span class="shell-mkt-short">' + VST.escapeHtml(m.short) + '</span></button>').join('');
-    box.addEventListener('click', function (e) {
-      const b = e.target.closest('[data-market]');
-      if (b) gotoMarket(b.dataset.market);
+    box.innerHTML = '<button type="button" class="shell-mkt-cur" aria-haspopup="menu" aria-expanded="false" title="Chọn thị trường"></button>' +
+      '<div class="shell-mkt-menu" role="menu" aria-label="Thị trường" hidden>' + list.map((m) =>
+        '<button type="button" class="shell-mkt-item" role="menuitemradio" data-market="' + m.id + '" aria-checked="false">' +
+        VST.escapeHtml(m.label) + '</button>').join('') + '</div>';
+    renderMarketBox();
+    const btn = box.querySelector('.shell-mkt-cur'), menu = box.querySelector('.shell-mkt-menu');
+    let timer = 0, byHover = false;
+    const show = function (on) {
+      clearTimeout(timer);
+      if (!on) byHover = false;
+      menu.hidden = !on;
+      box.classList.toggle('open', on);
+      btn.setAttribute('aria-expanded', String(on));
+    };
+    // Bấm ngay sau khi rê chuột mở bảng thì giữ bảng mở (không đóng mất).
+    btn.addEventListener('click', function () {
+      if (byHover) { byHover = false; show(true); return; }
+      show(menu.hidden);
     });
+    // Chuột: rê vào là mở, rời ra một chút thì đóng. Cảm ứng / bút: chỉ chạm (pointerType khác 'mouse').
+    box.addEventListener('pointerenter', function (e) {
+      if (e.pointerType !== 'mouse') return;
+      if (menu.hidden) { show(true); byHover = true; } else clearTimeout(timer);
+    });
+    box.addEventListener('pointerleave', function (e) {
+      if (e.pointerType !== 'mouse') return;
+      clearTimeout(timer);
+      timer = setTimeout(function () { show(false); }, 200);
+    });
+    menu.addEventListener('click', function (e) {
+      const b = e.target.closest('[data-market]');
+      if (!b) return;
+      show(false);
+      gotoMarket(b.dataset.market);
+    });
+    document.addEventListener('click', function (e) { if (!menu.hidden && !box.contains(e.target)) show(false); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !menu.hidden) { show(false); btn.focus(); } });
+    window.addEventListener('blur', function () { show(false); });
   }
 
   function gotoMarket(id) {
@@ -128,7 +170,7 @@
     if (mk.market === id) return;
     mk.market = id;
     saveMarket();
-    $('shell-mkt').querySelectorAll('[data-market]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.market === id)));
+    renderMarketBox();
     renderNav();
     renderMoreGrid();
   }
