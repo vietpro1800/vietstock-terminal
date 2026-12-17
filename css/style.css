@@ -2602,6 +2602,10 @@ body.hmpage { background: var(--hm-bg); --shadow: none; --sheen: none; }
 .hm-secs-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .hm-secs-head h3 { font-size: 14px; }
 .hm-secs-head .dim { font-size: 11px; flex: 1 1 auto; }
+.hm-sec-toggle { margin-left: auto; min-width: 64px; }
+.hm-secs.is-collapsed { padding-top: 0; }
+.hm-secs.is-collapsed .hm-secs-head .dim { visibility: hidden; }
+.hm-sec-list[hidden] { display: none; }
 .hm-sec-list { display: grid; gap: 2px 16px; grid-template-columns: 1fr; }
 .hm-sec {
   display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(40px, 1fr) 64px 52px; align-items: center; gap: 8px;
