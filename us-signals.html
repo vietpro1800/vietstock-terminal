@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="vi" data-page="us-signals" data-market="us" class="auth-checking">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <script src="js/theme.js?v=20270503"></script>
+  <script src="js/clock.js?v=20270503"></script>
+  <title>Cảnh báo Chứng khoán Mỹ · ThảoChi Stock</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="css/style.css?v=20270503">
+</head>
+<body>
+  <header class="topbar">
+    <h1 class="brand"><a href="dashboard.html">ThảoChi<span>Stock</span></a></h1>
+    <span class="page-tag">Cảnh báo Chứng khoán Mỹ</span>
+    <div class="status">
+      <span id="status-dot" class="dot"></span>
+      <span id="status-text">Đang tải…</span>
+    </div>
+    <div id="user-bar" class="user-bar"></div>
+  </header>
+
+  <div id="notice" class="notice" role="alert" hidden>
+    <span id="notice-text"></span>
+    <button id="notice-close" type="button" aria-label="Đóng thông báo">×</button>
+  </div>
+
+  <main class="sg">
+    <section class="panel sg-set" aria-labelledby="sg-set-title">
+      <h2 id="sg-set-title">Thiết lập cảnh báo</h2>
+      <div class="form-field">
+        <span>Chiến lược</span>
+        <div id="sg-strategies" class="sg-strategies"></div>
+      </div>
+      <label class="form-field"><span>Phạm vi mã</span>
+        <select id="sg-scope" class="input"></select></label>
+      <div class="form-field">
+        <span id="sg-window-label">Tín hiệu trong</span>
+        <div id="sg-window" class="seg" role="group" aria-labelledby="sg-window-label"></div>
+      </div>
+      <div class="sg-set-actions">
+        <button id="sg-reload" type="button" class="btn btn-sm btn-primary">Quét lại</button>
+        <button id="sg-notify" type="button" class="btn btn-sm">Bật thông báo</button>
+      </div>
+      <p class="form-hint">Tín hiệu tính theo giá đóng cửa nến ngày (ngày giao dịch ở New York), cùng quy tắc với trang Backtest Chứng khoán Mỹ. Mỗi đợt tín hiệu liên tiếp chỉ báo một lần. Không có chiến lược phái sinh, trong ngày và so với VN-Index. Từ thứ Hai đến thứ Sáu trang tự quét lại 5 phút/lần; thông báo chỉ hiện khi web đang mở.</p>
+    </section>
+
+    <section class="panel sg-main" aria-labelledby="sg-title">
+      <div class="sg-head">
+        <h2 id="sg-title">Tín hiệu Mua/Bán</h2>
+        <div class="sg-tools">
+          <div id="sg-side-filter" class="seg" role="group" aria-label="Lọc theo loại tín hiệu">
+            <button type="button" data-v="all">Tất cả</button>
+            <button type="button" data-v="buy">Mua</button>
+            <button type="button" data-v="sell">Bán</button>
+          </div>
+          <button id="sg-export" type="button" class="btn btn-sm" disabled title="Tải danh sách tín hiệu đang hiện (đúng bộ lọc và thứ tự sắp xếp) về máy dạng CSV, mở bằng Excel / Google Sheets">Xuất CSV</button>
+        </div>
+      </div>
+      <p id="sg-summary" class="sg-summary dim">Đang tải…</p>
+      <div class="sg-wrap">
+        <div class="pp-table-wrap">
+          <table class="pp-table sg-table">
+            <thead id="sg-head"></thead>
+            <tbody id="sg-list"></tbody>
+          </table>
+        </div>
+        <div id="sg-loading" class="loading">
+          <div class="hm-progress">
+            <span id="sg-progress-text">Đang quét…</span>
+            <div class="bar"><i id="sg-progress-bar"></i></div>
+          </div>
+        </div>
+      </div>
+      <p class="form-hint">Lãi/lỗ: Mua = % giá tăng từ giá đóng cửa ngày báo đến giá hiện tại (giá nến ngày đang chạy); Bán = % giá giảm từ ngày báo. T+ = số phiên kể từ phiên báo. Nến hôm nay chưa đóng nên tín hiệu ngày hôm nay là tạm.</p>
+    </section>
+
+    <section class="panel sg-price" aria-labelledby="sga-title">
+      <h2 id="sga-title">Cảnh báo giá</h2>
+      <form id="sga-form" class="sga-form" autocomplete="off">
+        <label class="form-field"><span>Mã</span><input id="sga-symbol" class="input" type="text" placeholder="AAPL" maxlength="12" autocapitalize="characters" spellcheck="false" required></label>
+        <label class="form-field"><span>Điều kiện</span><select id="sga-op" class="input"></select></label>
+        <label class="form-field"><span id="sga-unit">Giá (nghìn đồng)</span><input id="sga-value" class="input" type="number" step="any" min="0" inputmode="decimal" required></label>
+        <label class="form-field sga-note"><span>Ghi chú (không bắt buộc)</span><input id="sga-note" class="input" type="text" maxlength="120"></label>
+        <button type="submit" class="btn btn-sm btn-primary">Thêm cảnh báo</button>
+      </form>
+      <p id="sga-msg" class="form-hint" hidden></p>
+      <ul id="sga-list" class="sga-list"></ul>
+      <p class="form-hint">Dùng chung danh sách với cảnh báo giá của trang Tổng quan Chứng khoán Mỹ. Ở trang này giá lấy từ nến ngày, kiểm 1 phút/lần khi trang đang mở; "Tăng / Giảm từ" tính theo % so với giá đóng cửa ngày trước. Báo một lần, có thông báo trình duyệt nếu đã bật. Lưu trên máy này.</p>
+    </section>
+  </main>
+
+  <footer class="footer">
+    Dữ liệu: Yahoo Finance (nến ngày, giá đã điều chỉnh chia tách, chưa cộng cổ tức), danh sách S&amp;P 500 / Nasdaq 100 cập nhật cuối năm 2025.
+    Tín hiệu kỹ thuật chỉ mang tính tham khảo, không phải khuyến nghị đầu tư.
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
+  <script src="js/config.js?v=20270503"></script>
+  <script src="js/auth.js?v=20270503"></script>
+  <script src="js/data.js?v=20270503"></script>
+  <script src="js/indicators.js?v=20270503"></script>
+  <script src="js/backtest.js?v=20270503"></script>
+  <script src="js/us-universe.js?v=20270503"></script>
+  <script src="js/assets.js?v=20270503"></script>
+  <script src="js/asset-quant.js?v=20270503"></script>
+  <script src="js/markets.js?v=20270503"></script>
+  <script src="js/signals.js?v=20270503"></script>
+  <script src="js/price-alerts.js?v=20270503"></script>
+  <script src="js/signals-page.js?v=20270503"></script>
+</body>
+</html>

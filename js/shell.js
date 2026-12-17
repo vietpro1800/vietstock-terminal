@@ -81,7 +81,7 @@
   });
 
   // ---------- Ba thị trường (Chứng khoán VN | Forex & Vàng | Coin) ----------
-  // Thanh trên cùng: 1 ô thị trường (bảng chọn 3 thị trường) + hàng tab các trang của thị trường đang chọn (PAGES[].markets) cùng 1 dòng.
+  // Thanh trên cùng: 1 ô thị trường (bảng chọn thị trường) + hàng tab các trang của thị trường đang chọn (PAGES[].markets) cùng 1 dòng.
   // Bấm một thị trường → mở lại trang đã xem gần nhất của thị trường đó (chưa có thì trang chủ MARKETS[].home).
   function loadMarket() {
     let v = null;
@@ -96,11 +96,17 @@
     try { localStorage.setItem(MARKET_KEY, JSON.stringify(mk)); } catch (e) { /* bỏ qua */ }
   }
   function marketDef(id) { return MARKETS.find((m) => m.id === id) || MARKETS[0]; }
-  function pagesOf(market) { return (allowed || []).filter((p) => VST.auth.marketsOf(p).indexOf(market) >= 0); }
+  function pagesOf(market) {
+    const list = (allowed || []).filter((p) => VST.auth.marketsOf(p).indexOf(market) >= 0);
+    const order = marketDef(market).order;
+    if (!order) return list;
+    const rank = (p) => { const k = order.indexOf(p.id); return k < 0 ? order.length : k; };
+    return list.map((p, i) => [p, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map((x) => x[0]);
+  }
   // Thị trường có ít nhất một trang tài khoản được mở.
   function openMarkets() { return MARKETS.filter((m) => pagesOf(m.id).length); }
 
-  // Một ô thị trường đang chọn; di chuột vào (máy tính) hoặc chạm (điện thoại) → bảng nhỏ chọn 1 trong 3 thị trường.
+  // Một ô thị trường đang chọn; di chuột vào (máy tính) hoặc chạm (điện thoại) → bảng nhỏ chọn thị trường.
   const CHEVRON = '<svg class="shell-mkt-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
   function mktLabel(m) {
     return '<span class="shell-mkt-long">' + VST.escapeHtml(m.label) + '</span><span class="shell-mkt-short">' + VST.escapeHtml(m.short) + '</span>';
@@ -183,7 +189,7 @@
     requestAnimationFrame(navFade);
   }
 
-  // Đồ thị kỹ thuật dùng chung 3 thị trường: vào từ Forex & Vàng / Coin mà mã đang xem thuộc thị trường khác → mở mã mặc định
+  // Đồ thị kỹ thuật dùng chung các thị trường: vào từ Forex & Vàng / Coin / CK Mỹ mà mã đang xem thuộc thị trường khác → mở mã mặc định
   // của thị trường (MARKETS[].chart). Trả về chuỗi truy vấn cho lần mở đầu (iframe chưa có), hoặc '' nếu đã đổi tại chỗ.
   function chartFor(market, search) {
     if (search && /[?&]symbol=/.test(search)) return search;
@@ -213,11 +219,12 @@
     quant: '<path d="M4 19h16M6 16l4-5 3 3 5-7"/><circle cx="18" cy="7" r="1.4"/>',
     signals: '<path d="M12 4a5 5 0 0 1 5 5v4l1.5 3h-13L7 13V9a5 5 0 0 1 5-5zM10 19a2 2 0 0 0 4 0"/>',
     scan: '<path d="M4 6h16M7 12h10M10 18h4"/>',
+    heatmap: '<rect x="3.5" y="4" width="10" height="9" rx="1"/><rect x="15.5" y="4" width="5" height="5" rx="1"/><rect x="15.5" y="11" width="5" height="9" rx="1"/><rect x="3.5" y="15" width="10" height="5" rx="1"/>',
     more: '<circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/>',
     page: '<rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 9h6M9 13h6M9 17h3"/>',
   };
   function dockIcon(id) {
-    const key = DOCK_ICON[id] ? id : String(id).replace(/^(fx|cr)-/, '');
+    const key = DOCK_ICON[id] ? id : id === 'us' ? 'overview' : String(id).replace(/^(fx|cr|us)-/, '');
     return '<svg viewBox="0 0 24 24" aria-hidden="true">' + (DOCK_ICON[key] || DOCK_ICON.page) + '</svg>';
   }
   function shortLabel(p) { return p.id === 'dashboard' ? 'Đồ thị' : p.tab || p.label; }
