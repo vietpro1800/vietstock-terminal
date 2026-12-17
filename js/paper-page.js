@@ -1,14 +1,23 @@
 // Trang danh mục giả lập: tạo/sửa/xóa danh mục (bảng paper_portfolios, Supabase), tính giao dịch theo chiến lược
 // bằng VST.paper (js/paper.js) trên nến ngày VNDirect, cập nhật giá vị thế realtime từ bảng giá SSI.
+// Trang chứng khoán Mỹ (us-paper.html, <html data-market="us">): cùng bảng paper_portfolios, cấu hình có market: 'us'
+// (mỗi trang chỉ hiện danh mục của thị trường mình); nến ngày và giá từ VST.UsSource (Yahoo Finance), so với S&P 500,
+// phí VST.assetQuant (cổ phiếu Mỹ ~0,05%/chiều, lô 1 cổ phiếu, T+0, được bán khống khi chọn hướng có short).
 // Chỉ chạy sau khi xác nhận đã đăng nhập và tài khoản đang hoạt động.
 VST.auth.guard().then(function (ctx) {
+  const US = document.documentElement.dataset.market === 'us';
+  const MK = US ? VST.markets.get('us') : null;
   const cfg = VST.config;
-  const pcfg = cfg.paper;
+  const pcfg = US ? Object.assign({}, cfg.paper, { defaultCapital: MK.capital }) : cfg.paper;
   const bt = VST.backtest;
   const paper = VST.paper;
   const uni = VST.universe;
   const deriv = cfg.derivatives;
-  const isDeriv = (s) => bt.isDerivative(s, deriv);
+  const isDeriv = (s) => !US && bt.isDerivative(s, deriv);
+  const US_STRATEGIES = US ? VST.assetQuant.strategies(true) : null;
+  const BENCH = US ? MK.benchmark : cfg.backtest.indexSymbol;
+  const BENCH_NAME = US ? MK.benchmarkLabel : 'VN-Index';
+  const disp = (s) => (US ? VST.assets.display(s) : s);
   const esc = VST.escapeHtml;
   const client = VST.auth.client;
   const $ = (id) => document.getElementById(id);
@@ -19,8 +28,8 @@ VST.auth.guard().then(function (ctx) {
   const REASONS = { signal: 'Tín hiệu chiến lược', stop: 'Cắt lỗ', take: 'Chốt lời', eod: 'Đóng cuối phiên', open: 'Đang nắm giữ' };
 
   // Đổi nguồn dữ liệu tại đây (cùng lớp với trang backtest).
-  const source = new VST.VndirectSource({ batchSize: cfg.batchSize });
-  const feed = new VST.SsiBoardFeed();
+  const source = US ? new VST.UsSource() : new VST.VndirectSource({ batchSize: cfg.batchSize });
+  const feed = US ? usFeed() : new VST.SsiBoardFeed();
 
   const state = {
     list: null,       // [{ id, name, config (đã chuẩn hóa) | null, invalid }]
@@ -33,7 +42,7 @@ VST.auth.guard().then(function (ctx) {
     dirty: false,
   };
 
-  VST.auth.mountUserBar($('user-bar'), ctx.profile, 'paper');
+  VST.auth.mountUserBar($('user-bar'), ctx.profile, US ? 'us-paper' : 'paper');
   buildForm();
   bindEvents();
   loadList();
@@ -61,7 +70,8 @@ VST.auth.guard().then(function (ctx) {
       setStatus('error', 'Lỗi tải danh mục');
       return;
     }
-    state.list = res.data.map(fromRow);
+    // Mỗi trang chỉ hiện danh mục của thị trường mình (danh mục Việt Nam không có config.market).
+    state.list = res.data.filter((r) => ((r.config && r.config.market) === 'us') === US).map(fromRow);
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(STORE_KEY)); } catch (e) { /* bỏ qua */ }
     const first = state.list.find((p) => p.id === (saved && saved.selected)) || state.list[0];
@@ -77,7 +87,7 @@ VST.auth.guard().then(function (ctx) {
 
   function fromRow(r) {
     let c = null, invalid = '';
-    try { c = paper.normalize(r.config, { maxSymbols: pcfg.maxSymbols, now: Math.floor(Date.now() / 1000) + 400 * DAY }); }
+    try { c = paper.normalize(r.config, Object.assign(normOpts(), { isSymbol: null, now: Math.floor(Date.now() / 1000) + 400 * DAY })); }
     catch (e) { invalid = e.message; }
     return { id: r.id, name: r.name, raw: r.config, config: c, invalid: invalid };
   }
@@ -111,8 +121,8 @@ VST.auth.guard().then(function (ctx) {
       const symFrom = res0 === 'D' ? startT - warm * DAY
         : Math.max(startT, Math.floor(Date.now() / 1000) - deriv.intradayDays * DAY) - 5 * DAY;
       const jobs = c.symbols.map((s) => barsFor(s, symFrom, force, res0));
-      // VN-Index: so sánh hiệu suất và cho chiến lược cần chỉ số (tải cùng độ dài lịch sử).
-      jobs.push(barsFor(cfg.backtest.indexSymbol, startT - warm * DAY, force));
+      // VN-Index (Mỹ: S&P 500): so sánh hiệu suất và cho chiến lược cần chỉ số (tải cùng độ dài lịch sử).
+      jobs.push(barsFor(BENCH, startT - warm * DAY, force));
       // Chỉ số VN30 cho chiến lược basis (chỉ khi danh mục có mã phái sinh).
       const needVn30 = st.needsVn30 && c.symbols.some(isDeriv);
       if (needVn30) jobs.push(barsFor(deriv.underlying, startT - warm * DAY, force));
@@ -123,7 +133,8 @@ VST.auth.guard().then(function (ctx) {
       });
       const idx = res[c.symbols.length];
       const vn30 = needVn30 && res[c.symbols.length + 1].status === 'fulfilled' ? res[c.symbols.length + 1].value : null;
-      state.sims[p.id] = paper.simulate(c, bars, idx.status === 'fulfilled' ? idx.value : null, { derivatives: deriv, vn30: vn30 });
+      state.sims[p.id] = paper.simulate(c, bars, idx.status === 'fulfilled' ? idx.value : null,
+        { derivatives: deriv, vn30: vn30, costsFor: US ? function () { return VST.assetQuant.costs('usstock', {}); } : null });
       return state.sims[p.id];
     })();
     state.computing[p.id] = job;
@@ -210,7 +221,7 @@ VST.auth.guard().then(function (ctx) {
       return '<button type="button" class="pp-card' + (p.id === state.selected ? ' active' : '') + '" data-id="' + p.id + '"' +
         (p.id === state.selected ? ' aria-current="true"' : '') + '>' +
         '<span class="pp-card-main"><b>' + esc(p.name) + '</b><span class="dim small">' + esc(st) +
-          (p.config ? ' · ' + esc(p.config.symbols.join(', ')) : '') + '</span></span>' +
+          (p.config ? ' · ' + esc(p.config.symbols.map(disp).join(', ')) : '') + '</span></span>' +
         '<span class="pp-card-num">' + right + '</span></button>';
     }).join('');
   }
@@ -261,8 +272,9 @@ VST.auth.guard().then(function (ctx) {
     if (c.stopLoss) extra.push('cắt lỗ ' + fmtNum(c.stopLoss, 0, 1) + '%');
     if (c.takeProfit) extra.push('chốt lời ' + fmtNum(c.takeProfit, 0, 1) + '%');
     if (c.symbols.some(isDeriv)) extra.push('phái sinh: ' + bt.DIRECTION_LABELS[c.direction || 'long'].toLowerCase());
+    if (US && c.direction && c.direction !== 'long') extra.push(bt.DIRECTION_LABELS[c.direction].toLowerCase());
     return st.name + ' (' + params + ')' + (extra.length ? ', ' + extra.join(', ') : '') +
-      ' · ' + c.symbols.join(', ') + ' · vốn ' + fmtMoney(c.capital) + ' · từ ' + fmtDate(paper.dateToTime(c.start));
+      ' · ' + c.symbols.map(disp).join(', ') + ' · vốn ' + fmtMoney(c.capital) + ' · từ ' + fmtDate(paper.dateToTime(c.start));
   }
 
   function renderStats(s) {
@@ -273,7 +285,7 @@ VST.auth.guard().then(function (ctx) {
       ['Tạm tính (đang giữ)', fmtSigned(s.unrealized), cls(s.unrealized)],
       ['Tiền mặt', fmtMoney(s.cash), ''],
       ['Giá trị đang nắm giữ', fmtMoney(s.marketValue), ''],
-      ['VN-Index cùng kỳ', s.benchPct == null ? '–' : fmtPct(s.benchPct), s.benchPct == null ? '' : cls(s.benchPct)],
+      [BENCH_NAME + ' cùng kỳ', s.benchPct == null ? '–' : fmtPct(s.benchPct), s.benchPct == null ? '' : cls(s.benchPct)],
       ['Lệnh đã đóng', s.trades.length + (s.winRate == null ? '' : ' · thắng ' + fmtNum(s.winRate * 100, 0, 0) + '%'), ''],
     ];
     $('pp-stats').innerHTML = items.map((x) =>
@@ -283,16 +295,16 @@ VST.auth.guard().then(function (ctx) {
   function renderMessages(s, sim) {
     const parts = [];
     if (s.waiting.length) {
-      parts.push('Chưa có phiên giao dịch nào kể từ ngày bắt đầu cho: ' + s.waiting.join(', ') +
+      parts.push('Chưa có phiên giao dịch nào kể từ ngày bắt đầu cho: ' + s.waiting.map(disp).join(', ') +
         '. Danh mục sẽ bắt đầu giao dịch từ phiên tới.');
     }
-    s.errors.forEach((e) => parts.push(e.symbol + ': ' + e.message));
+    s.errors.forEach((e) => parts.push(disp(e.symbol) + ': ' + e.message));
     if (s.short.length) {
-      parts.push('Vốn chia cho ' + s.short.join(', ') + ' không đủ mua 1 lô/1 hợp đồng nên mã này sẽ không có giao dịch' +
+      parts.push('Vốn chia cho ' + s.short.map(disp).join(', ') + ' không đủ mua ' + (US ? '1 cổ phiếu' : '1 lô/1 hợp đồng') + ' nên mã này sẽ không có giao dịch' +
         (s.short.some(isDeriv) ? ' (phái sinh cần khoảng ' + fmtMoney(contractMargin(sim, s.short.find(isDeriv))) +
           ' ký quỹ mỗi hợp đồng)' : '') + '. Hãy tăng vốn hoặc bớt số mã.');
     }
-    if (!sim.bench.length && sim.equity.length) parts.push('Không tải được VN-Index để so sánh.');
+    if (!sim.bench.length && sim.equity.length) parts.push('Không tải được ' + BENCH_NAME + ' để so sánh.');
     if (parts.length) showMsg(parts.join(' ')); else hideMsg();
   }
 
@@ -307,13 +319,14 @@ VST.auth.guard().then(function (ctx) {
 
   // Nhãn hướng vị thế cho mã phái sinh (Long / Short), cổ phiếu không ghi.
   function sideTag(x) {
-    if (!isDeriv(x.symbol)) return '';
+    if (!isDeriv(x.symbol) && !(US && x.side === 'short')) return '';
     const short = x.side === 'short';
     return ' <small class="' + (short ? 'down' : 'up') + '">' + (short ? 'Short' : 'Long') + '</small>';
   }
 
   function renderPending(s, sim) {
-    const intraday = sim.slices.some((x) => x.lastTime && isToday(x.lastTime)) && vnHour() < 15;
+    const intraday = US ? VST.usMarket.session(Date.now()).state === 'open'
+      : sim.slices.some((x) => x.lastTime && isToday(x.lastTime)) && vnHour() < 15;
     if (!s.pendings.length) {
       $('pp-pending').innerHTML = '<p class="dim small">Không có lệnh chờ. ' +
         (intraday ? 'Tín hiệu được xét lại khi phiên hôm nay đóng cửa.' : 'Tín hiệu được xét theo giá đóng cửa mỗi phiên.') + '</p>';
@@ -323,7 +336,7 @@ VST.auth.guard().then(function (ctx) {
       const buy = x.side === 'buy';
       const what = buy ? 'MUA' : 'BÁN';
       let note;
-      if (isDeriv(x.symbol)) {
+      if (isDeriv(x.symbol) || (US && (x.open || x.close))) {
         const acts = [];
         if (x.close) acts.push((x.close === 'short' ? 'đóng vị thế bán khống (mua lại)' : 'đóng vị thế mua') + ' — ' + REASONS[x.reason]);
         if (x.open) acts.push(x.open === 'short' ? 'mở vị thế bán khống (short)' : 'mở vị thế mua (long)');
@@ -333,7 +346,7 @@ VST.auth.guard().then(function (ctx) {
           : x.waiting ? REASONS[x.reason] + ' — chờ cổ phiếu về tài khoản (T+2) mới bán được'
             : REASONS[x.reason] + ' — khớp ở giá mở cửa phiên tới';
       }
-      return '<li><b class="' + (buy ? 'up' : 'down') + '">' + what + ' ' + esc(x.symbol) + '</b> <span class="dim">' + esc(note) + '</span></li>';
+      return '<li><b class="' + (buy ? 'up' : 'down') + '">' + what + ' ' + esc(disp(x.symbol)) + '</b> <span class="dim">' + esc(note) + '</span></li>';
     }).join('') + '</ul>' +
       (intraday ? '<p class="dim small">Tín hiệu đang tính theo giá trong phiên hôm nay, chỉ chắc chắn khi đóng cửa.</p>' : '');
   }
@@ -346,7 +359,7 @@ VST.auth.guard().then(function (ctx) {
     $('pp-positions').innerHTML = '<thead><tr><th>Mã</th><th class="num">KL</th><th class="num">Giá vốn</th><th class="num">Giá hiện tại</th>' +
       '<th class="num">Giá trị</th><th class="num">Lãi/lỗ</th><th class="num">%</th><th>Ngày mở</th><th>Đóng được từ</th></tr></thead><tbody>' +
       s.positions.map(function (p) {
-        return '<tr><td class="sym"><a href="dashboard.html?symbol=' + encodeURIComponent(p.symbol) + '">' + esc(p.symbol) + '</a>' + sideTag(p) + '</td>' +
+        return '<tr><td class="sym"><a href="dashboard.html?symbol=' + encodeURIComponent(p.symbol) + '">' + esc(disp(p.symbol)) + '</a>' + sideTag(p) + '</td>' +
           '<td class="num">' + fmtQty(p.symbol, p.shares) + '</td>' +
           '<td class="num">' + fmtNum(p.entryPrice, 2, 2) + '</td>' +
           '<td class="num ' + cls(p.price - p.entryPrice) + '">' + fmtNum(p.price, 2, 2) + '</td>' +
@@ -354,7 +367,7 @@ VST.auth.guard().then(function (ctx) {
           '<td class="num ' + cls(p.pnl) + '">' + fmtSigned(p.pnl) + '</td>' +
           '<td class="num ' + cls(p.pnl) + '">' + fmtPct(p.pnlPct) + '</td>' +
           '<td>' + fmtWhen(p.entryTime) + '</td>' +
-          '<td>' + (p.derivative ? 'Đóng được ngay' : p.sellableTime ? fmtDate(p.sellableTime) : 'Chưa đủ T+2') + '</td></tr>';
+          '<td>' + (p.derivative || US ? 'Đóng được ngay' : p.sellableTime ? fmtDate(p.sellableTime) : 'Chưa đủ T+2') + '</td></tr>';
       }).join('') + '</tbody>';
   }
 
@@ -367,7 +380,7 @@ VST.auth.guard().then(function (ctx) {
     $('pp-trades').innerHTML = '<thead><tr><th>Mã</th><th>Ngày mở</th><th class="num">Giá mở</th><th>Ngày đóng</th><th class="num">Giá đóng</th>' +
       '<th class="num">KL</th><th class="num">Lãi/lỗ</th><th class="num">%</th><th>Lý do đóng</th></tr></thead><tbody>' +
       s.trades.map(function (t) {
-        return '<tr><td class="sym">' + esc(t.symbol) + sideTag(t) + '</td><td>' + fmtWhen(t.entryTime) + '</td>' +
+        return '<tr><td class="sym">' + esc(disp(t.symbol)) + sideTag(t) + '</td><td>' + fmtWhen(t.entryTime) + '</td>' +
           '<td class="num">' + fmtNum(t.entryPrice, 2, 2) + '</td><td>' + fmtWhen(t.exitTime) + '</td>' +
           '<td class="num">' + fmtNum(t.exitPrice, 2, 2) + '</td><td class="num">' + fmtQty(t.symbol, t.shares) + '</td>' +
           '<td class="num ' + cls(t.pnl) + '">' + fmtSigned(t.pnl) + '</td>' +
@@ -400,11 +413,11 @@ VST.auth.guard().then(function (ctx) {
     if (!list.length) { showMsg('Danh mục chưa có giao dịch nào để xuất.'); return; }
     const day = (t) => (t ? new Date((t + 7 * 3600) * 1000).toISOString().slice(0, 10) : '');
     const r2 = (v) => (v == null || !isFinite(v) ? '' : Math.round(v * 100) / 100);
-    const header = ['Mã', 'Chiều', 'Ngày mở', 'Giá mở', 'Ngày đóng', 'Giá đóng', 'Số lượng', 'Lãi/lỗ (đ)', 'Lãi/lỗ (%)', 'Lý do'];
+    const header = ['Mã', 'Chiều', 'Ngày mở', 'Giá mở', 'Ngày đóng', 'Giá đóng', 'Số lượng', US ? 'Lãi/lỗ (USD)' : 'Lãi/lỗ (đ)', 'Lãi/lỗ (%)', 'Lý do'];
     const rows = list.map((t) => [
-      t.symbol, t.side === 'short' ? 'Bán khống' : 'Mua', day(t.entryTime), r2(t.entryPrice),
+      disp(t.symbol), t.side === 'short' ? 'Bán khống' : 'Mua', day(t.entryTime), r2(t.entryPrice),
       t.open ? 'Chưa đóng' : day(t.exitTime), r2(t.open ? (t.price != null ? t.price : t.exitPrice) : t.exitPrice), t.shares,
-      t.pnl == null ? '' : Math.round(t.pnl), t.pnlPct == null ? '' : r2(t.pnlPct * 100),
+      t.pnl == null ? '' : US ? r2(t.pnl) : Math.round(t.pnl), t.pnlPct == null ? '' : r2(t.pnlPct * 100),
       t.open ? REASONS.open : (REASONS[t.reason] || ''),
     ]);
     const blob = new Blob([bt.toCsv(header, rows)], { type: 'text/csv;charset=utf-8' });
@@ -456,7 +469,7 @@ VST.auth.guard().then(function (ctx) {
   // ---------- Form tạo / sửa ----------
 
   function buildForm() {
-    $('pp-f-strategy').innerHTML = bt.selectOptions(esc);
+    $('pp-f-strategy').innerHTML = US ? VST.assetQuant.selectOptions(US_STRATEGIES, esc) : bt.selectOptions(esc);
     $('pp-f-strategy').addEventListener('change', function () { renderParams(this.value, null); });
     $('pp-f-capital').addEventListener('input', capitalHint);
     $('pp-f-direction').innerHTML = bt.DIRECTIONS.map((d) =>
@@ -482,12 +495,13 @@ VST.auth.guard().then(function (ctx) {
     const p = id != null ? byId(id) : null;
     state.editing = p ? p.id : 'new';
     const raw = p ? (p.config || p.raw || {}) : {};
-    const strategy = bt.STRATEGIES[raw.strategy] ? raw.strategy : Object.keys(bt.STRATEGIES)[0];
+    const ok = (id) => bt.STRATEGIES[id] && (!US || US_STRATEGIES.indexOf(id) >= 0);
+    const strategy = ok(raw.strategy) ? raw.strategy : US ? US_STRATEGIES[0] : Object.keys(bt.STRATEGIES)[0];
     $('pp-form-title').textContent = p ? 'Sửa danh mục' : 'Tạo danh mục giả lập';
     $('pp-f-name').value = p ? p.name : '';
     $('pp-f-strategy').value = strategy;
     renderParams(strategy, raw.params);
-    $('pp-f-symbols').value = Array.isArray(raw.symbols) ? raw.symbols.join(', ') : '';
+    $('pp-f-symbols').value = Array.isArray(raw.symbols) ? raw.symbols.map(disp).join(', ') : '';
     $('pp-f-capital').value = raw.capital || pcfg.defaultCapital;
     const today = paper.timeToDate(Math.floor(Date.now() / 1000));
     $('pp-f-start').value = raw.start || today;
@@ -517,6 +531,11 @@ VST.auth.guard().then(function (ctx) {
 
   // Gợi ý mã phái sinh hỗ trợ và cách tính (1 hợp đồng = điểm × hệ số nhân, ký quỹ theo tỷ lệ).
   function derivHint() {
+    if (US) {
+      $('pp-f-deriv-hint').textContent = 'Cổ phiếu và ETF Mỹ, ví dụ AAPL, NVDA, BRK.B, SPY, QQQ. Phí ~0,05% mỗi chiều, mua bán từng cổ phiếu, ' +
+        'bán được ngay phiên sau (giả lập T+0).';
+      return;
+    }
     $('pp-f-deriv-hint').textContent = 'Phái sinh: ' + deriv.contracts.map((c) => c.symbol + ' (' + c.name + ')').join(', ') +
       '. 1 hợp đồng = điểm × ' + fmtMoney(deriv.multiplier) + ', ký quỹ ' + fmtNum(deriv.margin * 100, 0, 1) +
       '% giá trị, phí ~' + fmtMoney(deriv.feePerContract) + '/hợp đồng/chiều.';
@@ -533,13 +552,13 @@ VST.auth.guard().then(function (ctx) {
       config = paper.normalize({
         strategy: $('pp-f-strategy').value,
         params: params,
-        symbols: $('pp-f-symbols').value,
+        symbols: US ? usSymbols($('pp-f-symbols').value) : $('pp-f-symbols').value,
         capital: $('pp-f-capital').value,
         start: $('pp-f-start').value,
         stopLoss: $('pp-f-sl').value,
         takeProfit: $('pp-f-tp').value,
         direction: $('pp-f-direction').value,
-      }, { maxSymbols: pcfg.maxSymbols, isSymbol: (s) => !!uni.info[s] || isDeriv(s), isDerivative: isDeriv });
+      }, normOpts());
     } catch (err) {
       formError(err.name === 'PaperError' ? err.message : 'Dữ liệu chưa hợp lệ.');
       return;
@@ -602,13 +621,54 @@ VST.auth.guard().then(function (ctx) {
 
   // ---------- Tiện ích ----------
 
+  // Tùy chọn kiểm tra cấu hình theo thị trường của trang.
+  function normOpts() {
+    if (!US) return { maxSymbols: pcfg.maxSymbols, isSymbol: (s) => !!uni.info[s] || isDeriv(s), isDerivative: isDeriv };
+    return {
+      maxSymbols: pcfg.maxSymbols, market: 'us', isSymbol: (s) => !!VST.assets.us(s) && VST.assets.us(s).kind !== 'index', isDerivative: () => false,
+      allowStrategy: (id) => US_STRATEGIES.indexOf(id) >= 0, minCapital: MK.minCapital, maxCapital: MK.maxCapital, fmtCapital: fmtMoney,
+    };
+  }
+
+  // Mỹ: chữ người dùng gõ (aapl, BRK.B, cat) → mã nội bộ; chữ không nhận ra giữ nguyên để báo "Không tìm thấy mã".
+  function usSymbols(text) {
+    return String(text || '').split(/[\s,;]+/).filter(Boolean).map(function (t) {
+      return VST.markets.normSymbol(MK, t) || t.toUpperCase();
+    });
+  }
+
+  // Mỹ: không có luồng giá realtime, hỏi giá các mã đang nắm giữ mỗi phút (cùng giao diện watch của SsiBoardFeed).
+  function usFeed() {
+    let syms = [], cb = null, timer = null;
+    async function poll() {
+      if (!syms.length || !cb || document.hidden) return;
+      try {
+        const q = await source.quotes(syms);
+        Object.keys(q || {}).forEach(function (k) { if (cb && q[k] && q[k].price > 0) cb({ symbol: k, price: q[k].price }); });
+      } catch (e) { /* bỏ qua: lần sau thử lại, giá vẫn theo nến ngày */ }
+    }
+    return {
+      watch(list, onQuote) {
+        syms = list || [];
+        cb = onQuote;
+        clearInterval(timer);
+        timer = null;
+        if (syms.length && cb) { poll(); timer = setInterval(poll, 60000); }
+      },
+    };
+  }
+
   function cls(v) { return v > 0 ? 'up' : v < 0 ? 'down' : 'ref'; }
   function fmtNum(v, min, max) { return Number(v).toLocaleString('vi-VN', { minimumFractionDigits: min, maximumFractionDigits: max }); }
-  function fmtMoney(v) { return Math.round(v).toLocaleString('vi-VN') + ' đ'; }
+  function fmtMoney(v) {
+    return US ? Number(v).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' USD'
+      : Math.round(v).toLocaleString('vi-VN') + ' đ';
+  }
   function fmtSigned(v) { return (v > 0 ? '+' : '') + fmtMoney(v); }
   function fmtPct(v) { return (v > 0 ? '+' : '') + fmtNum(v * 100, 2, 2) + '%'; }
   function fmtMoneyShort(v) {
     const a = Math.abs(v);
+    if (US) return a >= 1e6 ? fmtNum(v / 1e6, 0, 2) + ' tr USD' : a >= 1e4 ? fmtNum(v / 1e3, 0, 1) + ' nghìn USD' : fmtNum(v, 0, 0) + ' USD';
     if (a >= 1e9) return fmtNum(v / 1e9, 0, 2) + ' tỷ';
     if (a >= 1e6) return fmtNum(v / 1e6, 0, 1) + ' tr';
     return fmtNum(v, 0, 0);

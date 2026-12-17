@@ -263,7 +263,7 @@ window.VST = window.VST || {};
   // desc: mô tả ngắn cho ô tìm nhanh (Ctrl+K) và ô lối tắt trên trang Tổng quan.
   // markets: thị trường có tab này (MARKETS, mặc định ['vn']); tab: nhãn ngắn trên hàng tab (mặc định = label).
   // perm: mở được khi tài khoản được cấp mục này (trang con của Forex & Vàng / Coin / Chứng khoán Mỹ dùng chung quyền của trang tổng quan,
-  // không hiện cột riêng ở bảng cấp quyền).
+  // không hiện cột riêng ở bảng cấp quyền). Danh mục giả lập Mỹ dùng quyền 'paper' vì lưu chung bảng paper_portfolios (RLS has_page('paper')).
   const PAGES = [
     { id: 'overview', label: 'Tổng quan', desc: 'Chỉ số, top tăng giảm, tín hiệu mới' },
     { id: 'dashboard', label: 'Đồ thị kỹ thuật', desc: 'Biểu đồ nến, chỉ báo, sổ lệnh', markets: ['vn', 'fx', 'cr', 'us'] },
@@ -295,7 +295,7 @@ window.VST = window.VST || {};
     { id: 'us-backtest', label: 'Backtest Chứng khoán Mỹ', tab: 'Backtest', desc: 'Thử và xếp hạng chiến lược trên cổ phiếu, ETF Mỹ', markets: ['us'], perm: 'us' },
     { id: 'us-quant', label: 'Quant Chứng khoán Mỹ', tab: 'Quant', desc: 'Backtest cả rổ cổ phiếu Mỹ, xoay vòng nhân tố, chiến lược nổi tiếng', markets: ['us'], perm: 'us' },
     { id: 'us-signals', label: 'Cảnh báo Chứng khoán Mỹ', tab: 'Cảnh báo', desc: 'Tín hiệu mua bán theo chiến lược, cảnh báo giá cổ phiếu Mỹ', markets: ['us'], perm: 'us' },
-    { id: 'us-paper', label: 'Danh mục giả lập Mỹ', tab: 'Danh mục giả lập', desc: 'Giao dịch giả lập cổ phiếu, ETF Mỹ theo chiến lược', markets: ['us'], perm: 'us' },
+    { id: 'us-paper', label: 'Danh mục giả lập Mỹ', tab: 'Danh mục giả lập', desc: 'Giao dịch giả lập cổ phiếu, ETF Mỹ theo chiến lược', markets: ['us'], perm: 'paper' },
     { id: 'temple', label: 'Khấn mã', desc: 'Thắp nhang, gõ mõ, xin quẻ' },
     { id: 'admin', label: 'Quản trị', desc: 'Duyệt, khóa và cấp quyền tài khoản', admin: true },
   ];
