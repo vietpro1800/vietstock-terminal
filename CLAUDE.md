@@ -304,6 +304,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     Ô **Tìm mã** `#hm-find` (Enter): tô viền ô `.hm-found` (nhấp nháy 3 lần) và mở hộp thông tin ô (`findTile`); đang phóng to ngành khác thì trở về mọi ngành; mã ngoài phạm vi / không có dữ liệu thì báo.
     Dưới bản đồ: **Hiệu suất ngành** (`#hm-sectors`, lớp `.hm-sec*`): hàm thuần `VST.heatmap.sectorStats([{ sector, pct, size }])` = % thay đổi trung bình theo diện tích ô
     (GTGD hoặc vốn hóa), số mã tăng / giảm, xếp từ tăng mạnh nhất; bấm một ngành (hoặc tên ngành trên bản đồ) → phóng to ngành đó (`state.sector`, không lưu), bấm lại / "Xem mọi ngành" → trở về.
+    Nút `#hm-sec-toggle` "Ẩn ▾" / "Hiện ▴" ở dòng tiêu đề thu gọn bảng Hiệu suất ngành (chỉ còn dòng tiêu đề, `.hm-secs.is-collapsed`) để bản đồ chiếm hết chỗ; lưu `secHidden` trong `vst.heatmap.v1`, bản đồ tự vẽ lại theo kích thước mới (ResizeObserver).
     Kiểm thử: `node tests/heatmap.test.js` (phải đạt hết nếu sửa `heatmap.js`).
   - `js/signals.js` — cảnh báo Mua/Bán thuần (`find` tín hiệu của các chiến lược `VST.backtest.STRATEGIES` trong N phiên,
     mỗi đợt liên tiếp chỉ tính phiên đầu; `evaluate` % lãi/lỗ từ giá đóng cửa ngày báo và số phiên T+).

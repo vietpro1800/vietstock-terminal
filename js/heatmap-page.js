@@ -27,6 +27,8 @@ VST.auth.guard().then(function (ctx) {
     period: cfg.periods.some((p) => p.id === prefs.period) ? prefs.period : cfg.periods[0].id,
     // Diện tích ô: 'value' = GTGD bình quân, 'cap' = vốn hóa (số cổ phiếu ratios.json × giá đóng cửa cuối).
     sizeBy: prefs.sizeBy === 'cap' ? 'cap' : 'value',
+    // Ẩn bảng Hiệu suất ngành (chỉ còn dòng tiêu đề) để bản đồ chiếm hết chỗ; lưu trong vst.heatmap.v1.
+    secHidden: prefs.secHidden === true,
     shares: null,      // { mã → số cổ phiếu } khi chọn vốn hóa
     sharesError: false,
     rows: {},          // { [mã]: { closes, lastDay, value, rt } }
@@ -116,6 +118,13 @@ VST.auth.guard().then(function (ctx) {
       if (b) setSector(b.dataset.sec === state.sector ? null : b.dataset.sec);
     });
     $('hm-sector-clear').addEventListener('click', function () { setSector(null); });
+    $('hm-sec-toggle').addEventListener('click', function () {
+      state.secHidden = !state.secHidden;
+      savePrefs();
+      renderSecToggle();
+      if (!window.ResizeObserver && sizeKey() !== state.size) render();
+    });
+    renderSecToggle();
 
     if (window.ResizeObserver) {
       let timer = null;
@@ -549,13 +558,24 @@ VST.auth.guard().then(function (ctx) {
     $('notice').hidden = false;
   }
 
+  // Ẩn / hiện bảng Hiệu suất ngành; bản đồ tự vẽ lại theo kích thước mới qua ResizeObserver.
+  function renderSecToggle() {
+    const hidden = state.secHidden;
+    $('hm-secs').classList.toggle('is-collapsed', hidden);
+    $('hm-sectors').hidden = hidden;
+    const b = $('hm-sec-toggle');
+    b.textContent = hidden ? 'Hiện ▴' : 'Ẩn ▾';
+    b.setAttribute('aria-expanded', String(!hidden));
+    b.title = hidden ? 'Hiện bảng hiệu suất ngành' : 'Ẩn bảng hiệu suất ngành để bản đồ nhiệt rộng hơn';
+  }
+
   function loadPrefs() {
     try { return JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch (e) { return {}; }
   }
 
   function savePrefs() {
     try {
-      localStorage.setItem(STORE_KEY, JSON.stringify({ scope: state.scope, period: state.period, sizeBy: state.sizeBy }));
+      localStorage.setItem(STORE_KEY, JSON.stringify({ scope: state.scope, period: state.period, sizeBy: state.sizeBy, secHidden: state.secHidden }));
     } catch (e) { /* bỏ qua: chế độ ẩn danh hoặc bị chặn lưu trữ */ }
   }
 });
