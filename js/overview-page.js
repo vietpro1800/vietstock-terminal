@@ -11,6 +11,8 @@ VST.auth.guard().then(function (ctx) {
   if (VST.helpTips) VST.helpTips.mount({
     'ov-fg-title': 'Chỉ số tự tính 0–100 đo tâm lý thị trường chứng khoán Việt Nam, theo cách của CNN Fear & Greed: gộp 6 thành phần (đà tăng VN-Index, biến động kiểu VIX, khối lượng phiên tăng/giảm, số mã lập đỉnh/đáy 52 tuần, số mã tăng/giảm, % mã trên MA50), mỗi thành phần chấm theo vị trí so với 250 phiên gần nhất rồi lấy trung bình. Dưới 25 là sợ hãi tột độ, trên 75 là tham lam tột độ. Không phải số liệu chính thức; xem mục Cách tính trong thẻ.',
     'ov-s-fg-title': 'Chỉ số 0–100 đo tâm lý với riêng mã này, cùng cách chấm như bản thị trường nhưng 6 thành phần tính từ chính mã: đà so MA125, biến động kiểu VIX của mã, khối lượng phiên tăng/giảm, vị trí trong biên độ 52 tuần, RSI 14, mạnh/yếu so với VN-Index 20 phiên. Điểm so với lịch sử của chính mã. Không phải số liệu chính thức; xem mục Cách tính trong thẻ.',
+    'ov-vb-title': 'Giống biểu đồ Price Bands của Bloomberg: mỗi phiên lấy giá chia số liệu 4 quý gần nhất để ra P/E (hoặc P/B), rồi vẽ 5 dải = số liệu hiện tại × (trung bình, ± 1 và ± 2 độ lệch chuẩn) trong khung đang chọn. Giá nằm gần dải trên là đang đắt so với lịch sử, gần dải dưới là rẻ. Bấm P/E hoặc P/B trong bảng để đổi dải. Không có bản dự phóng 12 tháng tới.',
+    'ov-s-vb-title': 'Như thẻ Dải định giá VN-Index nhưng cho riêng mã này: P/E, P/B (và P/CF, P/S khi có số liệu) so với trung bình ± độ lệch chuẩn của chính mã trong khung đang chọn, cùng mức giá tương ứng. Bấm một dòng trong bảng để vẽ dải theo chỉ số đó.',
     'ov-hot-title': 'Thanh khoản: giá trị khớp lệnh hôm nay so với trung bình 20 phiên trước. Từ × 1,2 (xanh) là sôi động hơn bình thường, từ × 0,8 trở xuống (đỏ) là trầm lắng. Số có dấu ≈ là tạm tính trong phiên theo các mã đang nhận giá realtime. Top GTGD, Top KL: 10 mã có giá trị hoặc khối lượng khớp lệnh lớn nhất. Trần, Sàn: mã đang ở giá trần hoặc giá sàn, xếp theo giá trị giao dịch.',
   });
   const cfg = VST.config;
@@ -45,6 +47,9 @@ VST.auth.guard().then(function (ctx) {
     onData: function (store, err) { fgCard.setStore(store, err); } });
   // Sợ hãi & Tham lam (js/fear-greed.js, js/fear-greed-card.js): nến VN-Index + bảng giá toàn thị trường của thẻ MA ở trên.
   const fgCard = new VST.FearGreedCard({ body: $('ov-fg'), note: $('ov-fg-note'), source: source });
+  // Dải định giá VN-Index kiểu Price Bands (js/pe-bands-card.js): nến VN-Index từ 2000 + lịch sử P/E, P/B.
+  const valHist = new VST.ValuationHistorySource();
+  const vbCard = VST.PeBandsCard ? new VST.PeBandsCard({ body: $('ov-vb'), note: $('ov-vb-note'), source: source, vals: valHist }) : null;
 
   const group = cfg.priceboard.groups.find((g) => g.id === ocfg.group) || cfg.priceboard.groups[0];
   const watchlist = loadWatchlist();
@@ -90,6 +95,8 @@ VST.auth.guard().then(function (ctx) {
   });
   const symView = new VST.SymbolOverview({
     snow: snow,
+    vals: valHist,
+    fiin: ctx.profile && ctx.profile.role === 'admin' && VST.SnowflakeSource ? new VST.SnowflakeSource() : null,
     source: source,
     foreign: foreignSrc,
     turnover: turnSrc,
@@ -215,6 +222,7 @@ VST.auth.guard().then(function (ctx) {
     loadTurnover(); // tự bỏ qua nếu chưa tới TURN_REFRESH_MS
     maCard.tick();  // tự bỏ qua nếu chưa tới hạn
     fgCard.tick();  // nến VN-Index: đọc lại mỗi giờ
+    if (vbCard) vbCard.tick();
   }, 15000);
   setInterval(function () { if (!document.hidden && state.news) renderNews(); }, 60000); // "x phút trước"
   setInterval(function () { if (!document.hidden) renderRadarState(); }, 5000);
@@ -319,6 +327,7 @@ VST.auth.guard().then(function (ctx) {
       loadBoard();
       renderForeign(); // đã có nến VN-Index: đánh dấu phiên thiếu số liệu, phiên đang diễn ra
       fgCard.start(); // 1 lệnh nến VN-Index ~3 năm
+      if (vbCard) vbCard.start(); // nến VN-Index từ 2000 + lịch sử P/E, P/B
       maCard.start(); // sau lượt tải đầu để không tranh mạng với các thẻ khác
     } catch (err) {
       showNotice(messageOf(err));

@@ -407,12 +407,60 @@ window.VST = window.VST || {};
     (items || []).forEach(function (it) {
       try {
         const m = fromFiin({ row: it.row, company: it.company, result: result, kind: kind, fair: it.fair });
+        const vh = perShareHistory(it.company, kind);
+        if (vh) m.vh = vh; // lịch sử mỗi cổ phiếu cho thẻ Dải định giá (js/pe-bands.js)
         if (m.symbol) { out[m.symbol] = m; list.push(m); }
       } catch (e) { /* bỏ mã lỗi */ }
     });
     fillIndustry(list, kind);
     return out;
   }
+  // Lịch sử số liệu mỗi cổ phiếu theo kỳ cho thẻ Dải định giá (P/E, P/B, P/CF, P/S kiểu Bloomberg):
+  // → [[kỳ 'YYYYQn', EPS, BVPS, CFPS, SPS], …] cũ → mới, nghìn đồng mỗi cổ phiếu theo số CP hiện tại (khớp giá đã điều chỉnh),
+  // tối đa 48 kỳ; null khi thiếu. EPS = LNST công ty mẹ (thiếu thì LNST) 4 quý gần nhất, CFPS = lưu chuyển tiền thuần HĐKD 4 quý,
+  // SPS = doanh thu thuần (ngân hàng: tổng thu nhập hoạt động) 4 quý — kỳ chỉ có số năm thì dùng số năm cho quý 4;
+  // BVPS = VCSH − lợi ích CĐKKS cuối kỳ.
+  function perShareHistory(c, kind) {
+    if (!c || !c.v || !(c.shares > 0)) return null;
+    const v = c.v;
+    const has = (k) => v[k] && Object.keys(v[k]).length;
+    const flows = [has('niP') ? 'niP' : 'ni', 'cfo', kind === 'bank' ? 'toi' : 'rev'];
+    const keys = {};
+    flows.concat(['eq']).forEach(function (k) {
+      Object.keys(v[k] || {}).forEach(function (pk) {
+        const a = /^(\d{4})(?:Q([1-4]))?$/.exec(pk);
+        if (a) keys[a[1] + 'Q' + (a[2] || 4)] = 1;
+      });
+    });
+    const ttm = function (k, y, q) {
+      const m = v[k] || {};
+      let sum = 0;
+      for (let i = 0; i < 4; i++) {
+        let yy = y, qq = q - i;
+        while (qq <= 0) { qq += 4; yy--; }
+        const x = m[yy + 'Q' + qq];
+        if (x == null || !isFinite(x)) return q === 4 && m[String(y)] != null && isFinite(m[String(y)]) ? m[String(y)] : null;
+        sum += x;
+      }
+      return sum;
+    };
+    const stock = function (k, y, q) {
+      const m = v[k] || {};
+      const x = m[y + 'Q' + q];
+      return x != null && isFinite(x) ? x : q === 4 && m[String(y)] != null && isFinite(m[String(y)]) ? m[String(y)] : null;
+    };
+    const ps = function (x) { return x == null ? null : round(x / c.shares / 1000); };
+    const out = [];
+    Object.keys(keys).sort().forEach(function (pk) {
+      const y = +pk.slice(0, 4), q = +pk.slice(5);
+      const e = stock('eq', y, q), mi = stock('mi', y, q);
+      const book = e != null && mi > 0 && mi < e ? e - mi : e;
+      const row = [pk, ps(ttm(flows[0], y, q)), ps(book), ps(ttm(flows[1], y, q)), ps(ttm(flows[2], y, q))];
+      if (row.slice(1).some((x) => x != null)) out.push(row);
+    });
+    return out.length ? out.slice(-48) : null;
+  }
+
   function fillIndustry(list, kind) {
     const groups = {};
     list.forEach(function (m) {
@@ -452,7 +500,7 @@ window.VST = window.VST || {};
       });
       items[sym] = o;
     });
-    return Object.assign({ v: 1 }, meta || {}, { items: items });
+    return Object.assign({ v: 1, vh: 1 }, meta || {}, { items: items }); // vh: 1 = có lịch sử mỗi cổ phiếu (m.vh)
   }
   function round(v) { return v === 0 ? 0 : Number(v.toPrecision(5)); }
   // Đọc lại gói đã lưu; sai định dạng → null.
@@ -559,6 +607,7 @@ window.VST = window.VST || {};
     fromFree: fromFree,
     fromFiin: fromFiin,
     buildFiin: buildFiin,
+    perShareHistory: perShareHistory,
     withPrice: withPrice,
     pack: pack,
     unpack: unpack,

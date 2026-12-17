@@ -206,10 +206,11 @@
 
   test('Bản đã lưu còn dùng được khi tính từ bộ file hiện tại', function () {
     eq(SB.isFresh(null, { savedAt: 5 }), false);
-    eq(SB.isFresh({ items: {}, manifestAt: 5, savedAt: 9 }, { savedAt: 5 }), true);
-    eq(SB.isFresh({ items: {}, manifestAt: 4, savedAt: 9 }, { savedAt: 5 }), false, 'bộ file mới hơn');
-    eq(SB.isFresh({ items: {}, savedAt: 9 }, { savedAt: 5 }), true, 'bản cũ không có manifestAt: so thời điểm lưu');
-    eq(SB.isFresh({ items: {}, savedAt: 3 }, { savedAt: 5 }), false);
+    eq(SB.isFresh({ items: {}, vh: 1, manifestAt: 5, savedAt: 9 }, { savedAt: 5 }), true);
+    eq(SB.isFresh({ items: {}, manifestAt: 5, savedAt: 9 }, { savedAt: 5 }), false, 'bản lưu chưa có lịch sử mỗi cổ phiếu (vh)');
+    eq(SB.isFresh({ items: {}, vh: 1, manifestAt: 4, savedAt: 9 }, { savedAt: 5 }), false, 'bộ file mới hơn');
+    eq(SB.isFresh({ items: {}, vh: 1, savedAt: 9 }, { savedAt: 5 }), true, 'bản cũ không có manifestAt: so thời điểm lưu');
+    eq(SB.isFresh({ items: {}, vh: 1, savedAt: 3 }, { savedAt: 5 }), false);
     eq(SB.isFresh({ items: {} }, null), true);
   });
 

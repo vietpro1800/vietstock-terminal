@@ -139,6 +139,7 @@
   function isFresh(snow, manifest) {
     if (!snow || !snow.items) return false;
     if (!manifest) return true;
+    if (!snow.vh) return false; // bản lưu trước khi có lịch sử mỗi cổ phiếu (thẻ Dải định giá): dựng lại một lần
     const at = Number(snow.manifestAt) || Number(snow.savedAt) || 0;
     return at >= (Number(manifest.savedAt) || 0);
   }
