@@ -24,7 +24,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   lưu `localStorage` `vst.accent`; `theme.js` chèn `<style id="vst-accent">` đè `--accent`, `--accent-2`, `--accent-soft`, `--ring` (bản tối `:root:root`, bản sáng `html[data-theme="light"]:root:root`, hex 6 ký tự), báo `onChange` để biểu đồ đọc lại; trang `data-theme-fixed` giữ màu gốc.
   Chỉ `login`, `reset-password` đặt `<html data-theme-fixed>` (luôn tối); khi đang mở các trang này thanh khung cũng tối (`VST.theme.lock`).
   Đồ thị kỹ thuật, Bảng giá, Bản đồ nhiệt, Khấn mã đổi theo nút chung: bảng màu riêng có bản sáng (`--fa-*` ở `html.fa-theme[data-theme="light"]` kiểu TradingView trắng;
-  `--ssi-*`, `--hm-*`, `--tp-*` ở khối `html[data-theme="light"]` cạnh cuối phần bảng giá; bảng LED Khấn mã `.tp-board` giữ nền tối). Biểu đồ canvas đọc biến màu lúc tạo → đăng ký
+  `--ssi-*`, `--hm-*`, `--tp-*` ở khối `html[data-theme="light"]` cạnh cuối phần bảng giá). Biểu đồ canvas đọc biến màu lúc tạo → đăng ký
   `VST.theme.onChange(fn)` để đọc lại (đã làm ở `backtest-chart.js`, `spider.js`, `chart.js` — mọi `ChartView` đang mở vẽ lại màu). Trang mới dùng bảng màu chung thì tự có giao diện sáng.
   Kiểm thử: `node tests/theme.test.js`.
 - **Khung cố định (chuẩn trang Xếp hạng cơ bản)**: trang nhiều khung đặt `<body class="fitpage">` (từ 1000px, cao ≥ 560px), `fitpage-xl` (từ 1200px) hoặc `fitpage-2xl` (từ 1400px):
@@ -468,12 +468,21 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     xem mục khung ứng dụng; không đáp vào `#pane-analysis`).
   - `js/temple.js` — trang Khấn mã thuần (`dharmaName` pháp danh theo id, `fortune` quẻ theo người/mã/ngày, `session` giờ giao dịch,
     `quoteState` trần/sàn + % tới trần qua `VST.priceboard`, `burning` số nén nhang còn cháy). `js/temple-page.js` — logic
-    `temple.html` (cấu hình `VST.config.temple`, màu `--tp-*`; bảng giá rổ VN30 + mã đang khấn, giá realtime qua `VST.SsiBoardFeed`;
-    lời khấn/nhang ở bảng `temple_prayers` (Supabase realtime + presence đếm đạo hữu), thiếu bảng thì "demo offline" lưu `localStorage`;
-    công đức gõ mõ chỉ lưu `localStorage`; âm thanh Web Audio tự tổng hợp). **Sổ linh nghiệm** (`#tp-ledger`): mỗi lần khấn / thắp nhang thành công ghi giá lúc đó
-    (`localStorage` `vst.temple.wishes.v1`, tối đa 100, cùng mã cùng loại trong 10 phút ghi 1 lần; hàm thuần `tp.cleanWishes`, `tp.addWish`, `tp.ledger`), mở sổ thì đối chiếu giá hiện tại
-    (bảng giá trong điện, mã khác tải nến ngày) → % từ lúc khấn, "Linh" khi giá cao hơn, tỷ lệ linh nghiệm. **Điện đông khách 24 giờ** (`#tp-hot`, lớp `tp-hot-`): mở mục thì đọc `temple_prayers` mọi mã trong `prayerHours` giờ (1000 lượt gần nhất; demo offline dùng lời khấn trên máy),
+    `temple.html` (giao diện làm lại 19/12/2026, `body.tppage.fitpage-xl`, 3 khung `.panel`: **Điện** `.tp-shrine` | **Gieo quẻ tử vi** `.tp-tuvi` |
+    tab `.tp-side` Lời khấn / Bảng giá / Đông khách / Sổ linh; từ 1200px gói trong 1 màn hình, mỗi khung tự cuộn). Cấu hình `VST.config.temple`, màu `--tp-*`
+    (vàng hương, nền theo hệ chung, có bản sáng). Điện: giá mã đang khấn realtime qua `VST.SsiBoardFeed`, thanh sàn–tham chiếu–trần, bàn thờ vẽ canvas
+    (`createAltar`: bát hương, tối đa 9 nén nhang cao theo phần còn cháy, khói, vòng sóng khi gõ mõ, cánh sen khi tím trần, hào quang theo màu giá; chỉ chạy khi trang hiển thị,
+    giảm chuyển động thì vẽ tĩnh, đọc lại màu khi đổi giao diện), thắp nhang / gõ mõ / xin xăm (lắc ống rồi rút quẻ). Bảng giá rổ VN30 + chỉ số nằm trong tab.
+    Lời khấn/nhang ở bảng `temple_prayers` (Supabase realtime + presence đếm đạo hữu), thiếu bảng thì lưu `localStorage` (huy hiệu "chỉ lưu trên máy này");
+    công đức gõ mõ chỉ lưu `localStorage`; âm thanh Web Audio tự tổng hợp. **Sổ linh nghiệm** (tab Sổ linh): mỗi lần khấn / thắp nhang thành công ghi giá lúc đó
+    (`localStorage` `vst.temple.wishes.v1`, tối đa 100, cùng mã cùng loại trong 10 phút ghi 1 lần; hàm thuần `tp.cleanWishes`, `tp.addWish`, `tp.ledger`), mở tab thì đối chiếu giá hiện tại
+    (bảng giá trong điện, mã khác tải nến ngày) → % từ lúc khấn, "linh" khi giá cao hơn, tỷ lệ linh nghiệm. **Đông khách 24 giờ** (tab, lớp `tp-hot-`): mở tab thì đọc `temple_prayers` mọi mã trong `prayerHours` giờ (1000 lượt gần nhất; offline dùng lời khấn trên máy),
     hàm thuần `tp.hotSymbols` xếp 10 mã nhiều lượt khấn + nhang nhất (bằng nhau thì đông người hơn), bấm mã → vào điện mã đó. Kiểm thử: `node tests/temple.test.js`.
+  - `js/tuvi.js` — Tử vi Đẩu số thuần cho phần gieo quẻ (`VST.tuvi`): đổi âm lịch (thuật toán Hồ Ngọc Đức, múi giờ +7), can chi năm/ngày, nạp âm,
+    `chart(birth)` lập lá số 12 cung (Mệnh/Thân, cục, 14 chính tinh, Văn Xương/Khúc, Tả Phù/Hữu Bật, Lộc Tồn/Kình Dương/Đà La, tứ hóa theo can năm),
+    `reading(chart, { sym, industry, nowMs })` cho điểm 3–97 + quẻ (Đại cát…Hung) từ ngũ hành mệnh × hành của ngành mã × can ngày, sao cung Tài Bạch/Mệnh,
+    giờ hoàng đạo trong ngày (giờ rơi vào phiên được tô). Trang lưu ngày giờ sinh ở `localStorage` `vst.temple.tuvi.v1` (chỉ máy này), đổi mã thì gieo lại ngay.
+    Lá số hiển thị vòng 4×4 (`.tv-chart`, Tỵ góc trên trái). Chỉ để vui. Kiểm thử: `node tests/tuvi.test.js`.
   - `js/powerrank.js` — xếp hạng cơ bản thuần, phỏng theo MBS Power Rank, 2 mô hình trong `VST.powerrank.MODELS`:
     `corp` (doanh nghiệp, 23 tiêu chí so với TB ngành ICB cấp 2) và `bank` (ngân hàng, 41 tiêu chí kiểu CAMELS so với
     TB các ngân hàng niêm yết). `parseTable` đọc bảng xuất FiinPro theo tiêu đề cột "chỉ tiêu + Quý/Năm" và tự nhận loại
