@@ -877,6 +877,7 @@ VST.auth.guard().then(function (ctx) {
       };
       $('qt-rank-empty').hidden = true;
       $('qt-rank').hidden = false;
+      outTop('qt-rank');
       renderRank();
       setStatus('ok', 'Đã xếp hạng xong');
     } catch (e) {
@@ -956,9 +957,16 @@ VST.auth.guard().then(function (ctx) {
     return !!(st && st.needsIndex);
   }
 
+  // Màn rộng (body.fitpage-2xl) cột kết quả .qt-out tự cuộn: có kết quả mới thì đưa cột về đầu.
+  function outTop(id) {
+    const out = $(id) && $(id).closest('.qt-out');
+    if (out) out.scrollTop = 0;
+  }
+
   function renderStrategy(conf, res, bench, warnings) {
     $('qt-empty').hidden = true;
     $('qt-result').hidden = false;
+    outTop('qt-result');
     const warn = $('qt-warn');
     warn.innerHTML = warnings.map((w) => '<p>' + esc(w) + '</p>').join('');
     warn.hidden = !warnings.length;
@@ -1299,6 +1307,7 @@ VST.auth.guard().then(function (ctx) {
   function renderFactor(res, bench, now, o) {
     $('qf-empty').hidden = true;
     $('qf-result').hidden = false;
+    outTop('qf-result');
     $('qf-warn').innerHTML = o.warnings.map((w) => '<p>' + esc(w) + '</p>').join('');
     $('qf-warn').hidden = !o.warnings.length;
     $('qf-result').querySelectorAll('[data-perf]').forEach((el) => { el.hidden = !res; });

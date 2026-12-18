@@ -4,16 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20270511"></script>
-  <script src="js/clock.js?v=20270511"></script>
+  <script src="js/theme.js?v=20270512"></script>
+  <script src="js/clock.js?v=20270512"></script>
   <title>Quant · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270511">
+  <link rel="stylesheet" href="css/style.css?v=20270512">
 </head>
-<body>
+<body class="fitpage-2xl">
   <header class="topbar">
     <h1 class="brand"><a href="dashboard.html">ThảoChi<span>Stock</span></a></h1>
     <span class="page-tag">Quant</span>
@@ -46,7 +46,7 @@
     </nav>
 
     <!-- ===== Tab Chiến lược nổi tiếng ===== -->
-    <section class="panel qt-lib" data-pane="library" hidden>
+    <section class="panel qt-lib fit-pane" data-pane="library" hidden>
       <h2>Chiến lược nổi tiếng</h2>
       <p class="form-hint">Chiến lược đã được tác giả, quỹ hoặc nghiên cứu công bố, viết lại cho công cụ này. Mỗi mẫu ghi nguồn gốc
         và chỗ đã phải điều chỉnh cho thị trường Việt Nam hoặc do thiếu dữ liệu. Trang không ghi lại kết quả họ công bố, vì kết quả
@@ -58,7 +58,7 @@
     </section>
 
     <!-- ===== Tab Chiến lược ===== -->
-    <form id="qt-form" class="panel bt-form qt-form" data-pane="strategy rank" autocomplete="off" novalidate>
+    <form id="qt-form" class="panel bt-form qt-form fit-pane" data-pane="strategy rank" autocomplete="off" novalidate>
       <h2 id="qt-form-title">Tạo chiến lược</h2>
       <p class="form-hint qt-rank-only">Chạy lần lượt mọi chiến lược có sẵn (tham số mặc định) trên phạm vi bên dưới, cùng vốn, tỷ trọng,
         phí và cắt lỗ / chốt lời, rồi xếp hạng. Phạm vi một mã giống xếp hạng của trang Backtest cũ; cả rổ hoặc toàn sàn dùng vốn chung như Quant.</p>
@@ -203,7 +203,7 @@
       <p id="qt-progress" class="form-hint" hidden></p>
     </form>
 
-    <div class="qt-out" data-pane="strategy">
+    <div class="qt-out fit-pane" data-pane="strategy">
       <section id="qt-empty" class="panel qt-empty">
         <h2>Kết quả backtest</h2>
         <p class="dim">Chọn mẫu hoặc tự ghép quy tắc ở bên trái rồi bấm "Chạy backtest". Có thể chạy cho một mã, cả rổ VN30
@@ -263,7 +263,7 @@
     </div>
 
     <!-- ===== Tab Xếp hạng chiến lược (thay trang Backtest) ===== -->
-    <div class="qt-out" data-pane="rank" hidden>
+    <div class="qt-out fit-pane" data-pane="rank" hidden>
       <section id="qt-rank-empty" class="panel qt-empty">
         <h2>Xếp hạng chiến lược</h2>
         <p class="dim">Chọn phạm vi (một mã, một rổ hoặc toàn sàn), kỳ và vốn ở bên trái rồi bấm "Xếp hạng". Trang chạy lần lượt từng
@@ -291,7 +291,7 @@
     </div>
 
     <!-- ===== Tab Xoay vòng nhân tố ===== -->
-    <form id="qf-form" class="panel bt-form qt-form" data-pane="factor" autocomplete="off" novalidate hidden>
+    <form id="qf-form" class="panel bt-form qt-form fit-pane" data-pane="factor" autocomplete="off" novalidate hidden>
       <h2>Xoay vòng nhân tố</h2>
       <p class="form-hint">Đầu mỗi tháng chọn top N mã có điểm nhân tố cao nhất, chia đều vốn, bán mã rời top.</p>
       <div id="qf-lib-note" class="qt-lib-note" role="status" hidden></div>
@@ -334,7 +334,7 @@
       <p id="qf-progress" class="form-hint" hidden></p>
     </form>
 
-    <div class="qt-out" data-pane="factor" hidden>
+    <div class="qt-out fit-pane" data-pane="factor" hidden>
       <section id="qf-empty" class="panel qt-empty">
         <h2>Kết quả xoay vòng</h2>
         <p class="dim">Đặt trọng số cho các nhân tố rồi bấm "Chạy xoay vòng". Động lượng, xu hướng mượt, biến động thấp, thanh khoản
@@ -369,7 +369,7 @@
     </div>
 
     <!-- ===== Tab Cảnh báo (thay trang Cảnh báo: tín hiệu nhiều chiến lược và cảnh báo giá, js/signals-page.js) ===== -->
-    <div class="sg qt-sg" data-pane="signals" hidden>
+    <div class="sg qt-sg fit-pane" data-pane="signals" hidden>
       <section class="panel sg-set" aria-labelledby="sg-set-title">
         <h2 id="sg-set-title">Thiết lập cảnh báo</h2>
         <div class="form-field">
@@ -438,7 +438,7 @@
     </div>
 
     <!-- ===== Theo dõi ===== -->
-    <aside class="qt-side" data-pane="strategy rank factor library">
+    <aside class="qt-side fit-pane" data-pane="strategy rank factor library">
       <section class="panel">
         <div class="bt-head"><h2>Chiến lược đã lưu</h2><span id="qt-saved-count" class="unit"></span></div>
         <ul id="qt-saved" class="qt-saved"></ul>
@@ -475,17 +475,17 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
   <script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
-  <script src="js/config.js?v=20270511"></script>
-  <script src="js/universe.js?v=20270511"></script>
-  <script src="js/auth.js?v=20270511"></script>
-  <script src="js/data.js?v=20270511"></script>
-  <script src="js/indicators.js?v=20270511"></script>
-  <script src="js/backtest.js?v=20270511"></script>
-  <script src="js/paper.js?v=20270511"></script>
-  <script src="js/quant.js?v=20270511"></script>
-  <script src="js/quant-page.js?v=20270511"></script>
-  <script src="js/signals.js?v=20270511"></script>
-  <script src="js/price-alerts.js?v=20270511"></script>
-  <script src="js/signals-page.js?v=20270511"></script>
+  <script src="js/config.js?v=20270512"></script>
+  <script src="js/universe.js?v=20270512"></script>
+  <script src="js/auth.js?v=20270512"></script>
+  <script src="js/data.js?v=20270512"></script>
+  <script src="js/indicators.js?v=20270512"></script>
+  <script src="js/backtest.js?v=20270512"></script>
+  <script src="js/paper.js?v=20270512"></script>
+  <script src="js/quant.js?v=20270512"></script>
+  <script src="js/quant-page.js?v=20270512"></script>
+  <script src="js/signals.js?v=20270512"></script>
+  <script src="js/price-alerts.js?v=20270512"></script>
+  <script src="js/signals-page.js?v=20270512"></script>
 </body>
 </html>

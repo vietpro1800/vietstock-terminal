@@ -27,12 +27,13 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   `--ssi-*`, `--hm-*`, `--tp-*` ở khối `html[data-theme="light"]` cạnh cuối phần bảng giá; bảng LED Khấn mã `.tp-board` giữ nền tối). Biểu đồ canvas đọc biến màu lúc tạo → đăng ký
   `VST.theme.onChange(fn)` để đọc lại (đã làm ở `backtest-chart.js`, `spider.js`, `chart.js` — mọi `ChartView` đang mở vẽ lại màu). Trang mới dùng bảng màu chung thì tự có giao diện sáng.
   Kiểm thử: `node tests/theme.test.js`.
-- **Khung cố định (chuẩn trang Xếp hạng cơ bản)**: trang nhiều khung đặt `<body class="fitpage">` (từ 1000px, cao ≥ 560px) hoặc `fitpage-xl` (từ 1200px):
+- **Khung cố định (chuẩn trang Xếp hạng cơ bản)**: trang nhiều khung đặt `<body class="fitpage">` (từ 1000px, cao ≥ 560px), `fitpage-xl` (từ 1200px) hoặc `fitpage-2xl` (từ 1400px):
   trang gói trong 1 màn hình (không cuộn trang), mỗi ô có kích thước cố định trong lưới của trang và tự cuộn bên trong để nội dung dài / đổi độ dài
   không xô các ô khác. Lớp dùng chung (`css/style.css`, mục "Khung cố định"): `.fit-pane` (cả ô cuộn dọc), `.fit-col` + con `.fit-grow`
   (đầu ô đứng yên, phần `.fit-grow` co giãn và cuộn), `.fit-sticky` (hàng tiêu đề bảng dính). Lưới của từng trang đặt trong khối
   `@media (min-width: 1000px) and (min-height: 560px) { body.fitpage .<trang> … }` (hàng `minmax(0, 1fr)`, `align-items: stretch`).
-  Đang dùng: Lọc mã (`scan`, `fx-scan`, `us-scan`), Lọc coin (`cr-scan`), Đọc báo, Danh mục giả lập (`paper`, `us-paper`), RRG (`rrg`, `us-rrg`, `fitpage-xl`);
+  Đang dùng: Lọc mã (`scan`, `fx-scan`, `us-scan`), Lọc coin (`cr-scan`), Đọc báo, Danh mục giả lập (`paper`, `us-paper`), RRG (`rrg`, `us-rrg`, `fitpage-xl`),
+  Quant (`quant`, `us-quant`, `fx-quant`, `cr-quant`, `fitpage-2xl` từ 1400px: form | kết quả | cột phụ, có kết quả mới thì `outTop()` đưa cột kết quả về đầu);
   Xếp hạng cơ bản giữ lớp riêng `body.prpage`. Màn hẹp: bảng kết quả Lọc mã / RRG, danh sách tài khoản và bảng quyền ở Quản trị có chiều cao tối đa, cuộn bên trong.
   Thẻ tin ở Đọc báo cao cố định (tiêu đề tối đa 3 dòng, tóm tắt 1 dòng, rê chuột xem đủ tiêu đề). Khung có thể cuộn riêng thì code đổi bộ lọc / chọn mục
   phải đưa khung đó về đầu (`scrollTop = 0`), vd. `listTop()` ở `reader-page.js`. Trang mới nhiều khung nên dùng các lớp này.
