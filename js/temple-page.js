@@ -1,20 +1,25 @@
-// Trang "Khấn mã" (temple.html): điện thờ vui cho một mã — bảng giá rổ VN30 + mã đang khấn (giá khớp realtime),
-// gõ mõ tích công đức (localStorage), thắp nhang và lời khấn chung (bảng temple_prayers, Supabase realtime),
-// đếm đạo hữu đang trong điện (Supabase presence), xin quẻ trong ngày. Chỉ để vui, không phải khuyến nghị đầu tư.
-// Chỉ chạy sau khi xác nhận đã đăng nhập và tài khoản đang hoạt động.
+// Trang "Khấn mã" (temple.html, giao diện 2026): 3 khung theo hệ thiết kế chung.
+//  1. Điện: giá mã đang khấn (realtime), thanh sàn–tham chiếu–trần, bàn thờ vẽ bằng canvas (bát hương, nén nhang cháy dần,
+//     khói, vòng sóng khi gõ mõ, cánh sen rơi khi tím trần), thắp nhang / gõ mõ / xin xăm, lời khấn mẫu và ô khấn.
+//  2. Gieo quẻ tử vi: ngày giờ sinh + giới tính → lá số Tử vi Đẩu số (VST.tuvi) và quẻ cho mã đang khấn.
+//  3. Tab Lời khấn (temple_prayers, Supabase realtime + presence; chưa có bảng thì lưu tạm trên máy) / Bảng giá VN30 /
+//     Đông khách (mã được khấn nhiều nhất 24h) / Sổ linh (giá lúc khấn so với giá hiện tại, lưu trên máy).
+// Chỉ để vui, không phải khuyến nghị đầu tư. Chỉ chạy sau khi xác nhận đã đăng nhập và tài khoản đang hoạt động.
 VST.auth.guard().then(function (ctx) {
   const cfg = VST.config.temple;
   const tp = VST.temple;
+  const tv = VST.tuvi;
   const uni = VST.universe;
   const esc = VST.escapeHtml;
   const client = VST.auth.client;
   const $ = (id) => document.getElementById(id);
   const STORE_KEY = 'vst.temple.v1';
-  const LOCAL_KEY = 'vst.temple.local.v1'; // lời khấn khi chưa bật bảng temple_prayers (chỉ máy này)
-  const WISH_KEY = 'vst.temple.wishes.v1'; // sổ linh nghiệm: giá lúc khấn / thắp nhang (chỉ máy này)
+  const LOCAL_KEY = 'vst.temple.local.v1';  // lời khấn khi chưa bật bảng temple_prayers (chỉ máy này)
+  const WISH_KEY = 'vst.temple.wishes.v1';  // sổ linh nghiệm: giá lúc khấn / thắp nhang (chỉ máy này)
+  const TUVI_KEY = 'vst.temple.tuvi.v1';    // ngày giờ sinh cho phần gieo quẻ tử vi (chỉ máy này)
   const WISH_MAX = 100;
   const MAX_STICKS = 9;
-  const group = (VST.config.priceboard.groups.find((g) => g.id === cfg.boardGroup) || { symbols: [] });
+  const group = (VST.config.priceboard.groups.find((g) => g.id === cfg.boardGroup) || { name: cfg.boardGroup, symbols: [] });
 
   // Đổi nguồn dữ liệu tại đây (cùng lớp với các trang khác).
   const source = new VST.VndirectSource({ batchSize: cfg.batchSize });
@@ -27,7 +32,7 @@ VST.auth.guard().then(function (ctx) {
   const state = {
     symbol: '',
     quotes: {},        // { [mã]: { price, ref, ex, rt } }
-    indices: [],       // [{ name, price, ref }]
+    indices: [],       // [{ name, q }]
     rows: [],          // lời khấn / nén nhang của mã đang xem (mới nhất cuối)
     offline: false,    // chưa có bảng temple_prayers → lưu tạm trên máy
     channel: null,
@@ -39,15 +44,20 @@ VST.auth.guard().then(function (ctx) {
     dirty: new Set(),
     omenKey: '',
     sending: false,
+    tab: 'log',
     ledgerPx: {},      // { [mã]: giá đóng cửa gần nhất } cho mã trong sổ linh nghiệm không có trên bảng giá
     ledgerLoading: false,
+    fresh: '',         // id lời khấn vừa thêm (hiệu ứng)
+    tvMale: true,
+    tvBusy: false,
   };
   const audio = { ctx: null, music: null };
+  const altar = createAltar($('tp-canvas'));
 
   $('tp-dharma').textContent = dharma;
   VST.auth.mountUserBar($('user-bar'), ctx.profile, 'temple');
   bindUi();
-  renderMonks();
+  initTuvi();
   renderMerit();
   renderToggles();
 
@@ -72,7 +82,6 @@ VST.auth.guard().then(function (ctx) {
       prefs.music = !prefs.music;
       savePrefs();
       renderToggles();
-      syncMusic();
     });
     $('tp-chart').addEventListener('click', function () {
       VST.nav.open('dashboard.html?symbol=' + encodeURIComponent(state.symbol));
@@ -88,8 +97,8 @@ VST.auth.guard().then(function (ctx) {
       this.setAttribute('aria-expanded', String(!f.hidden));
       if (!f.hidden) { $('tp-pick-input').value = ''; $('tp-pick-input').focus(); }
     });
-    $('tp-pick-list').innerHTML = group.symbols.concat(VST.config.boardSymbols)
-      .filter((s, i, a) => a.indexOf(s) === i).map((s) => '<option value="' + s + '">').join('');
+    $('tp-pick-list').innerHTML = group.symbols.concat(VST.config.boardSymbols || [])
+      .filter((s, i, a) => a.indexOf(s) === i).map((s) => '<option value="' + esc(s) + '">').join('');
     $('tp-pick').addEventListener('submit', function (e) {
       e.preventDefault();
       const sym = $('tp-pick-input').value.trim().toUpperCase();
@@ -116,11 +125,25 @@ VST.auth.guard().then(function (ctx) {
       const b = e.target.closest('button[data-del]');
       if (b) removeRow(b.dataset.del);
     });
-    $('tp-ledger').addEventListener('toggle', function () { if (this.open) loadLedgerPrices(); });
-    $('tp-hot').addEventListener('toggle', function () { if (this.open) loadHot(); });
+
+    // Tab khung phải (mũi tên trái/phải chuyển tab theo chuẩn tablist).
+    const tabs = Array.from(document.querySelectorAll('.tp-tabs [role="tab"]'));
+    tabs.forEach(function (b, i) {
+      b.tabIndex = b.getAttribute('aria-selected') === 'true' ? 0 : -1;
+      b.addEventListener('click', function () { selectTab(b.id.replace('tp-tab-', '')); });
+      b.addEventListener('keydown', function (e) {
+        const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+        if (!d) return;
+        e.preventDefault();
+        const next = tabs[(i + d + tabs.length) % tabs.length];
+        selectTab(next.id.replace('tp-tab-', ''));
+        next.focus();
+      });
+    });
+
     $('tp-hot-list').addEventListener('click', function (e) {
       const b = e.target.closest('button[data-sym]');
-      if (b && validSymbol(b.dataset.sym)) { enter(b.dataset.sym, false); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+      if (b && validSymbol(b.dataset.sym)) enter(b.dataset.sym, false);
     });
     $('tp-ledger-clear').addEventListener('click', function () {
       if (!window.confirm('Xóa toàn bộ sổ linh nghiệm trên máy này?')) return;
@@ -129,12 +152,25 @@ VST.auth.guard().then(function (ctx) {
     });
     renderLedger();
 
-    document.addEventListener('visibilitychange', syncMusic);
+    document.addEventListener('visibilitychange', function () { syncMusic(); altar.wake(); });
+    if (VST.theme && VST.theme.onChange) VST.theme.onChange(function () { altar.recolor(); });
+  }
+
+  function selectTab(id) {
+    state.tab = id;
+    document.querySelectorAll('.tp-tabs [role="tab"]').forEach(function (b) {
+      const on = b.id === 'tp-tab-' + id;
+      b.setAttribute('aria-selected', String(on));
+      b.tabIndex = on ? 0 : -1;
+    });
+    document.querySelectorAll('.tp-panes > .tp-pane').forEach(function (p) { p.hidden = p.id !== 'tp-pane-' + id; });
+    if (id === 'hot') loadHot();
+    if (id === 'ledger') loadLedgerPrices();
   }
 
   function validSymbol(s) { return s && uni.info[s] ? s : ''; }
 
-  // Vào điện của một mã: tải giá, lời khấn, theo dõi realtime.
+  // Vào điện của một mã: tải giá, lời khấn, theo dõi realtime, gieo lại quẻ tử vi nếu đã có ngày sinh.
   function enter(sym, badUrl) {
     if (badUrl) showNotice('Không tìm thấy mã trong địa chỉ, đã mở điện ' + sym + '.');
     state.symbol = sym;
@@ -144,12 +180,17 @@ VST.auth.guard().then(function (ctx) {
     const info = uni.info[sym];
     $('tp-sym').textContent = sym;
     $('tp-plaque').textContent = sym;
+    $('tp-ind').textContent = info ? info.industry + ' · ' + info.exchange.toUpperCase() : '';
     document.title = 'Khấn ' + sym + ' · ThảoChi Stock';
     $('tp-input').placeholder = 'Lời khấn cho ' + sym + '…';
     $('tp-presets').innerHTML = tp.presets(sym).map((t) =>
       '<button type="button" class="tp-chip" data-text="' + esc(t) + '">' + esc(t) + '</button>').join('');
-    $('tp-chart').title = 'Xem đồ thị kỹ thuật ' + sym + (info ? ' (' + info.exchange.toUpperCase() + ')' : '');
+    $('tp-chart').title = 'Xem đồ thị kỹ thuật ' + sym;
+    $('tv-sym-lbl').textContent = 'cho ' + sym;
+    $('tv-go-sym').textContent = sym;
+    if (state.tab === 'hot') loadHot();
     renderBoard();
+    renderTuviSaved();
     loadPrices();
     openChannel();
   }
@@ -157,8 +198,7 @@ VST.auth.guard().then(function (ctx) {
   // ---------- Giá ----------
 
   function boardSymbols() {
-    const list = group.symbols.filter((s) => s !== state.symbol);
-    return [state.symbol].concat(list);
+    return [state.symbol].concat(group.symbols.filter((s) => s !== state.symbol));
   }
 
   async function loadPrices() {
@@ -218,12 +258,12 @@ VST.auth.guard().then(function (ctx) {
       const el = state.tiles[sym];
       if (!el) return;
       paintTile(el, sym);
-      el.classList.remove('tp-flash'); void el.offsetWidth; el.classList.add('tp-flash');
+      el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
     });
+    if (state.dirty.has(state.symbol)) renderQuote();
     state.dirty.clear();
     renderFoot();
-    renderTarget();
-    if ($('tp-ledger').open) renderLedger();
+    if (state.tab === 'ledger') renderLedger();
   }
 
   function onFeedStatus(s) {
@@ -240,68 +280,27 @@ VST.auth.guard().then(function (ctx) {
     return q ? tp.quoteState(q.price, q.ref, q.ex) : null;
   }
 
-  // ---------- Bảng giá trong điện ----------
-
-  function renderBoard() {
-    renderIndices();
-    const syms = boardSymbols();
-    const info = uni.info[state.symbol];
-    $('tp-grid').innerHTML = syms.map(function (sym, i) {
-      if (i === 0) {
-        return '<div class="tp-tile tp-star" data-sym="' + sym + '">' +
-          '<b class="tp-t-sym">★ ' + sym + ' ★</b>' +
-          '<span class="tp-t-sub">' + esc(info ? info.industry : '') + '</span>' +
-          '<span class="tp-t-price"></span><span class="tp-t-chg"></span></div>';
-      }
-      return '<button type="button" class="tp-tile" data-sym="' + sym + '" title="Vào điện ' + sym + '">' +
-        '<b class="tp-t-sym">' + sym + '</b><span class="tp-t-price"></span><span class="tp-t-chg"></span></button>';
-    }).join('');
-    state.tiles = {};
-    $('tp-grid').querySelectorAll('.tp-tile').forEach(function (el) {
-      state.tiles[el.dataset.sym] = el;
-      paintTile(el, el.dataset.sym);
-    });
-    renderFoot();
-    renderTarget();
-  }
-
-  function paintTile(el, sym) {
-    const s = stateOf(sym);
-    const star = el.classList.contains('tp-star');
-    el.className = 'tp-tile' + (star ? ' tp-star' : '') + (s ? ' c-' + s.cls : '');
-    el.querySelector('.tp-t-price').textContent = s ? fmt2(s.price) : '—';
-    el.querySelector('.tp-t-chg').textContent = s ? arrow(s.chg) + ' ' + (star ? sign(s.chg) + fmt2(s.chg) + ' (' : '') +
-      sign(s.chg) + fmt2(s.pct) + '%' + (star ? ')' : '') : '';
-  }
-
-  function renderIndices() {
-    $('tp-ix').innerHTML = state.indices.map(function (x) {
-      if (!x.q) return '<div class="tp-ix-item"><b>' + esc(x.name) + '</b><span class="dim">—</span></div>';
-      const chg = x.q.price - x.q.ref;
-      const cls = chg > 0.005 ? 'up' : chg < -0.005 ? 'down' : 'ref';
-      return '<div class="tp-ix-item"><b>' + esc(x.name) + '</b>' +
-        '<span class="tp-ix-v ' + cls + '">' + fmt2(x.q.price) + '</span>' +
-        '<span class="tp-ix-c ' + cls + '">' + arrow(chg) + ' ' + sign(chg) + fmt2(chg) + ' (' + sign(chg) +
-        fmt2(x.q.ref ? (chg / x.q.ref) * 100 : 0) + '%)</span></div>';
-    }).join('');
-  }
-
-  function renderFoot() {
-    const now = new Date(Date.now() + 7 * 3600000);
-    const p = (n) => String(n).padStart(2, '0');
-    const t = p(now.getUTCHours()) + ':' + p(now.getUTCMinutes()) + ':' + p(now.getUTCSeconds());
-    $('tp-board-foot').textContent = '🙏 ' + state.rows.filter((r) => r.kind === 'pray').length + ' lời khấn · 🪔 ' +
-      tp.burning(state.rows, Date.now(), cfg.incenseMinutes) + ' nén nhang · ' + group.name + ' · cập nhật ' + t +
-      ' · Nguồn: ' + (state.rtStatus === 'open' ? 'SSI realtime' : 'VNDirect');
-  }
-
-  // Bảng "mục tiêu" trên bàn thờ: trần/sàn và còn bao nhiêu % tới trần; trần → linh nghiệm.
-  function renderTarget() {
+  // Đầu khung Điện: giá, thay đổi, thanh sàn–trần, điềm báo khi trần / sàn.
+  function renderQuote() {
     const s = stateOf(state.symbol);
     const sym = state.symbol;
+    $('tp-price').className = 'tp-price' + (s ? ' c-' + s.cls : '');
+    $('tp-chg').className = 'tp-chg' + (s ? ' c-' + s.cls : '');
+    $('tp-price').textContent = s ? fmt2(s.price) : '—';
+    $('tp-chg').textContent = s ? arrow(s.chg) + ' ' + sign(s.chg) + fmt2(s.chg) + ' (' + sign(s.chg) + fmt2(s.pct) + '%)' : '';
+    $('tp-floor').textContent = s && s.floor ? fmt2(s.floor) : '—';
+    $('tp-ref').textContent = s ? fmt2(s.ref) : '—';
+    $('tp-ceil').textContent = s && s.ceil ? fmt2(s.ceil) : '—';
+    const dot = $('tp-range-dot');
+    if (s && s.ceil && s.floor && s.ceil > s.floor) {
+      const x = Math.max(0, Math.min(1, (s.price - s.floor) / (s.ceil - s.floor)));
+      dot.style.left = (x * 100).toFixed(1) + '%';
+      dot.hidden = false;
+    } else dot.hidden = true;
+    altar.setMood(s ? s.cls : 'ref');
     if (!s) { $('tp-target').textContent = ''; $('tp-omen').hidden = true; return; }
-    $('tp-target').textContent = s.cls === 'ceil' ? 'Đã tím trần ' + fmt2(s.ceil) + ' 🟣'
-      : 'Trần ' + fmt2(s.ceil) + ' · còn +' + fmt2(s.toCeil) + '%';
+    $('tp-target').textContent = s.cls === 'ceil' ? 'Đã tím trần ' + fmt2(s.ceil)
+      : s.toCeil != null ? 'Còn +' + fmt2(s.toCeil) + '% nữa là chạm trần' : '';
     const omen = $('tp-omen');
     if (s.cls === 'ceil' || s.cls === 'floor') {
       omen.className = 'tp-omen ' + s.cls;
@@ -309,23 +308,53 @@ VST.auth.guard().then(function (ctx) {
         : 'Nam mô… ' + sym + ' nằm sàn ' + fmt2(s.floor) + '. Bình tâm, giữ đạo.';
       omen.hidden = false;
       const key = sym + '|' + s.cls + '|' + tp.dayKey(Date.now());
-      if (s.cls === 'ceil' && state.omenKey !== key) { state.omenKey = key; petals(); bell(); }
+      if (s.cls === 'ceil' && state.omenKey !== key) { state.omenKey = key; altar.petals(); bell(); }
     } else {
       omen.hidden = true;
     }
   }
 
-  // ---------- Nhà sư trang trí ----------
+  // ---------- Bảng giá trong điện (tab) ----------
 
-  function renderMonks() {
-    const names = tp.monkNames(10, dharma);
-    names.splice(4, 0, dharma); // người xem ngồi hàng đầu, giữa
-    $('tp-monks').innerHTML = names.map(function (n, i) {
-      const mine = n === dharma;
-      return '<div class="tp-monk' + (mine ? ' me' : '') + '" style="--i:' + i + '">' +
-        '<span class="tp-monk-name">' + esc(n) + (mine ? ' (bạn)' : '') + '</span>' +
-        '<i class="tp-monk-head"></i><i class="tp-monk-robe"></i></div>';
+  function renderBoard() {
+    renderIndices();
+    $('tp-grid').innerHTML = boardSymbols().map(function (sym, i) {
+      const star = i === 0;
+      return '<button type="button" class="tp-tile' + (star ? ' star' : '') + '" data-sym="' + esc(sym) + '"' +
+        (star ? ' aria-current="true"' : ' title="Vào điện ' + esc(sym) + '"') + '>' +
+        '<b>' + esc(sym) + '</b><span class="tp-t-price">—</span><span class="tp-t-chg"></span></button>';
     }).join('');
+    state.tiles = {};
+    $('tp-grid').querySelectorAll('.tp-tile').forEach(function (el) {
+      state.tiles[el.dataset.sym] = el;
+      paintTile(el, el.dataset.sym);
+    });
+    renderFoot();
+    renderQuote();
+  }
+
+  function paintTile(el, sym) {
+    const s = stateOf(sym);
+    el.className = 'tp-tile' + (sym === state.symbol ? ' star' : '') + (s ? ' c-' + s.cls : '');
+    el.querySelector('.tp-t-price').textContent = s ? fmt2(s.price) : '—';
+    el.querySelector('.tp-t-chg').textContent = s ? arrow(s.chg) + ' ' + sign(s.chg) + fmt2(s.pct) + '%' : '';
+  }
+
+  function renderIndices() {
+    $('tp-ix').innerHTML = state.indices.map(function (x) {
+      if (!x.q) return '<div class="tp-ix-item"><b>' + esc(x.name) + '</b><span class="dim">—</span></div>';
+      const chg = x.q.price - x.q.ref;
+      const cls = chg > 0.005 ? 'up' : chg < -0.005 ? 'down' : 'ref';
+      return '<div class="tp-ix-item"><b>' + esc(x.name) + '</b><span class="' + cls + '">' + fmt2(x.q.price) + '</span>' +
+        '<em class="' + cls + '">' + arrow(chg) + ' ' + sign(chg) + fmt2(x.q.ref ? (chg / x.q.ref) * 100 : 0) + '%</em></div>';
+    }).join('');
+  }
+
+  function renderFoot() {
+    const now = new Date(Date.now() + 7 * 3600000);
+    const p = (n) => String(n).padStart(2, '0');
+    $('tp-board-foot').textContent = group.name + ' · cập nhật ' + p(now.getUTCHours()) + ':' + p(now.getUTCMinutes()) + ':' +
+      p(now.getUTCSeconds()) + ' · Nguồn: ' + (state.rtStatus === 'open' ? 'SSI realtime' : 'VNDirect') + '. Bấm một mã để vào điện.';
   }
 
   // ---------- Gõ mõ ----------
@@ -336,7 +365,12 @@ VST.auth.guard().then(function (ctx) {
     renderMerit();
     const mo = $('tp-mo');
     mo.classList.remove('hit'); void mo.offsetWidth; mo.classList.add('hit');
-    floatText('+1 công đức', mo, 'tp-float-merit');
+    const rip = document.createElement('span');
+    rip.className = 'tp-ripple';
+    mo.appendChild(rip);
+    setTimeout(function () { rip.remove(); }, 650);
+    floatText('+1 công đức', mo);
+    altar.ring();
     woodblock();
   }
 
@@ -346,7 +380,7 @@ VST.auth.guard().then(function (ctx) {
 
   function renderSession() {
     const s = tp.session(Date.now());
-    $('tp-session').textContent = (s.id === 'open' ? '🟢 ' : '⏸ ') + s.label;
+    $('tp-session').textContent = s.label;
     $('tp-session').className = 'tp-session ' + s.id;
   }
 
@@ -377,6 +411,7 @@ VST.auth.guard().then(function (ctx) {
         state.offline = false;
         state.rows = res.data.reverse();
         renderRows();
+        renderOnline();
       }, function () { if (sym === state.symbol) goOffline(sym); });
 
     try {
@@ -408,10 +443,10 @@ VST.auth.guard().then(function (ctx) {
   }
 
   function renderOnline() {
-    $('tp-online').textContent = 'Kênh 1 · ' + state.online + ' đạo hữu';
+    $('tp-online').textContent = state.online;
     const b = $('tp-mode');
-    if (state.offline) { b.textContent = 'demo offline (chỉ lưu trên máy này)'; b.hidden = false; }
-    else if (state.channelState && state.channelState !== 'SUBSCRIBED') { b.textContent = 'mất kết nối'; b.hidden = false; }
+    if (state.offline) { b.textContent = 'chỉ lưu trên máy này'; b.title = 'Lời khấn chung chưa bật trên máy chủ, lời khấn đang lưu tạm trên máy này.'; b.hidden = false; }
+    else if (state.channelState && state.channelState !== 'SUBSCRIBED') { b.textContent = 'mất kết nối'; b.title = ''; b.hidden = false; }
     else b.hidden = true;
   }
 
@@ -421,14 +456,15 @@ VST.auth.guard().then(function (ctx) {
     const ok = await send('pray', body);
     if (!ok) return;
     $('tp-input').value = '';
-    floatText(body, $('tp-pray'), 'tp-float-pray');
+    floatText('🙏 ' + body, $('tp-pray'));
+    altar.puff();
     bell();
   }
 
   async function lightIncense() {
     const ok = await send('incense', '');
     if (!ok) return;
-    floatText('🪔 +1 nén nhang', $('tp-light'), 'tp-float-pray');
+    floatText('+1 nén nhang', $('tp-light'));
     bell();
   }
 
@@ -466,95 +502,6 @@ VST.auth.guard().then(function (ctx) {
     return true;
   }
 
-  // ---------- Điện đông khách ----------
-
-  // Mã được khấn / thắp nhang nhiều nhất 24 giờ qua (đọc bảng temple_prayers, tối đa 1000 lượt gần nhất; demo offline: lời khấn trên máy này).
-  async function loadHot() {
-    const list = $('tp-hot-list');
-    list.innerHTML = '<li class="dim">Đang tải…</li>';
-    const since = Date.now() - cfg.prayerHours * 3600000;
-    let rows = [];
-    if (state.offline || !client) {
-      const all = loadLocal();
-      Object.keys(all).forEach(function (sym) {
-        (all[sym] || []).forEach(function (r) { if (Date.parse(r.created_at) >= since) rows.push(r); });
-      });
-    } else {
-      let res;
-      try {
-        res = await client.from('temple_prayers').select('symbol, kind, user_id')
-          .gte('created_at', new Date(since).toISOString()).order('created_at', { ascending: false }).limit(1000);
-      } catch (err) { res = { error: err }; }
-      if (res.error) { list.innerHTML = '<li class="dim">' + esc(messageOf(res.error)) + '</li>'; return; }
-      rows = res.data || [];
-    }
-    const hot = tp.hotSymbols(rows, 10);
-    list.innerHTML = hot.length ? hot.map(function (h, i) {
-      return '<li><button type="button" class="tp-hot-b' + (h.symbol === state.symbol ? ' on' : '') + '" data-sym="' + esc(h.symbol) + '">' +
-        '<span class="tp-hot-i">' + (i + 1) + '</span><b>' + esc(h.symbol) + '</b>' +
-        '<span class="tp-hot-n">🙏 ' + h.pray + ' · 🪔 ' + h.incense + ' · ' + h.people + ' đạo hữu</span></button></li>';
-    }).join('') : '<li class="dim">Chưa có ai khấn trong ' + cfg.prayerHours + ' giờ qua.</li>';
-  }
-
-  // ---------- Sổ linh nghiệm ----------
-
-  // Ghi giá lúc khấn / thắp nhang để sau này đối chiếu (chỉ khi có giá của mã).
-  function recordWish(sym, kind) {
-    const q = state.quotes[sym];
-    if (!q || !(q.price > 0)) return;
-    saveWishes(tp.addWish(loadWishes(), { sym: sym, price: q.price, at: Date.now(), kind: kind }, WISH_MAX));
-    renderLedger();
-  }
-
-  function priceOf(sym) {
-    const q = state.quotes[sym];
-    return q && q.price > 0 ? q.price : state.ledgerPx[sym] || null;
-  }
-
-  // Mã trong sổ không có trên bảng giá: tải giá đóng cửa gần nhất khi mở sổ (tối đa 20 mã mỗi lần).
-  async function loadLedgerPrices() {
-    renderLedger();
-    if (state.ledgerLoading) return;
-    const need = Array.from(new Set(loadWishes().map((w) => w.sym)))
-      .filter((s) => !priceOf(s) && uni.info[s]).slice(0, 20);
-    if (!need.length) return;
-    state.ledgerLoading = true;
-    try {
-      const res = await source.getHistoryBatch(need, TF);
-      need.forEach(function (sym) {
-        const q = res[sym] && res[sym].bars ? tp.fromBars(res[sym].bars) : null;
-        if (q && q.price > 0) state.ledgerPx[sym] = q.price;
-      });
-    } catch (err) { /* giữ "–" cho mã chưa có giá */ }
-    state.ledgerLoading = false;
-    renderLedger();
-  }
-
-  function renderLedger() {
-    const L = tp.ledger(loadWishes(), priceOf);
-    $('tp-ledger-n').textContent = L.rows.length;
-    $('tp-ledger-clear').hidden = !L.rows.length;
-    $('tp-ledger-sum').textContent = !L.rows.length ? 'Khấn hoặc thắp nhang, giá lúc đó sẽ được ghi vào sổ để xem lời khấn có linh không.'
-      : L.total ? 'Linh nghiệm ' + L.hit + '/' + L.total + ' lần (' + Math.round(L.rate * 100) + '%) · trung bình ' + sign(L.avg / 100) + fmt2(L.avg) + '% từ lúc khấn'
-        : (state.ledgerLoading ? 'Đang tải giá…' : 'Chưa có giá hiện tại để đối chiếu.');
-    $('tp-ledger-list').innerHTML = L.rows.slice(0, 50).map(function (r) {
-      const cls = r.pct == null ? '' : r.pct >= 0.005 ? 'up' : r.pct <= -0.005 ? 'down' : 'ref';
-      return '<li class="tp-row"><span class="tp-row-meta"><b>' + esc(r.sym) + '</b> · ' +
-        (r.kind === 'incense' ? '🪔 Thắp nhang' : '🙏 Khấn') + ' · ' + fmtTime(new Date(r.at).toISOString()) + '</span>' +
-        '<span class="tp-row-body">' + fmt2(r.price) + ' → ' + (r.now ? fmt2(r.now) : '–') +
-        (r.pct == null ? '' : ' <b class="' + cls + '">' + sign(r.pct / 100) + fmt2(r.pct) + '%</b> ' + (r.hit ? '✨ Linh' : '· chưa linh')) +
-        '</span></li>';
-    }).join('');
-  }
-
-  function loadWishes() {
-    try { return tp.cleanWishes(JSON.parse(localStorage.getItem(WISH_KEY)), WISH_MAX); } catch (e) { return []; }
-  }
-
-  function saveWishes(list) {
-    try { localStorage.setItem(WISH_KEY, JSON.stringify(list)); } catch (e) { /* bỏ qua */ }
-  }
-
   async function removeRow(id) {
     if (!window.confirm('Xóa lời khấn này?')) return;
     if (state.offline) {
@@ -574,10 +521,11 @@ VST.auth.guard().then(function (ctx) {
     if (!row || row.symbol !== state.symbol || state.rows.some((r) => String(r.id) === String(row.id))) return;
     state.rows.push(row);
     if (state.rows.length > cfg.prayerLimit * 2) state.rows.shift();
+    state.fresh = String(row.id);
     renderRows();
+    if (row.kind === 'incense') altar.spark();
     if (fromOthers && row.user_id !== me.id) {
-      floatText(row.kind === 'incense' ? '🪔 ' + (row.author_name || 'Đạo hữu') + ' thắp nhang'
-        : '🙏 ' + row.body, $('tp-board'), 'tp-float-pray');
+      floatText(row.kind === 'incense' ? (row.author_name || 'Đạo hữu') + ' thắp nhang' : '🙏 ' + row.body, $('tp-plaque'));
     }
   }
 
@@ -589,87 +537,542 @@ VST.auth.guard().then(function (ctx) {
 
   function renderRows() {
     const prayers = state.rows.filter((r) => r.kind === 'pray');
-    $('tp-count').textContent = prayers.length + ' lời khấn';
+    $('tp-count').textContent = prayers.length;
     $('tp-log-n').textContent = state.rows.length;
     const admin = ctx.profile.role === 'admin';
     $('tp-list').innerHTML = state.rows.length ? state.rows.slice().reverse().map(function (r) {
       const mine = r.user_id === me.id;
-      const del = mine || admin ? '<button type="button" class="tp-del" data-del="' + esc(String(r.id)) + '" aria-label="Xóa" title="Xóa">×</button>' : '';
-      const who = mine ? 'Bạn' : esc(r.author_name || 'Đạo hữu');
-      return '<li class="tp-row' + (mine ? ' mine' : '') + '"><span class="tp-row-meta"><b>' + who + '</b> · ' +
-        fmtTime(r.created_at) + del + '</span><span class="tp-row-body">' +
-        (r.kind === 'incense' ? '🪔 Thắp một nén nhang' + (r.body ? ': ' + esc(r.body) : '') : '🙏 ' + esc(r.body)) +
-        '</span></li>';
-    }).join('') : '<li class="dim">Chưa có lời khấn nào cho ' + esc(state.symbol) + '. Hãy là người đầu tiên!</li>';
+      const name = mine ? dharma : (r.author_name || 'Đạo hữu');
+      const del = mine || admin ? '<button type="button" class="tp-del" data-del="' + esc(String(r.id)) + '" aria-label="Xóa lời khấn" title="Xóa">×</button>' : '';
+      const inc = r.kind === 'incense';
+      return '<li class="tp-row' + (mine ? ' mine' : '') + (String(r.id) === state.fresh ? ' fresh' : '') + '">' +
+        '<span class="tp-ava' + (inc ? ' incense' : '') + '" aria-hidden="true">' + (inc ? '🪔' : esc(initial(name))) + '</span>' +
+        '<span><span class="tp-row-meta"><b>' + (mine ? 'Bạn' : esc(name)) + '</b> · ' + fmtTime(r.created_at) + '</span>' +
+        '<span class="tp-row-body">' + (inc ? 'Thắp một nén nhang' + (r.body ? ': ' + esc(r.body) : '') : esc(r.body)) + '</span></span>' +
+        '<span class="tp-row-side">' + del + '</span></li>';
+    }).join('') : '<li class="tp-foot">Chưa có lời khấn nào cho ' + esc(state.symbol) + '. Hãy là người đầu tiên.</li>';
+    state.fresh = '';
     renderIncense();
-    renderFoot();
   }
 
-  // Nén nhang trong bát hương = lượt thắp trong N phút gần nhất (nhang tàn dần theo thời gian).
+  // Nén nhang = lượt thắp trong N phút gần nhất (nhang tàn dần theo thời gian).
   function renderIncense() {
     const now = Date.now();
+    const span = cfg.incenseMinutes * 60000;
     const lit = state.rows.filter(function (r) {
-      const t = Date.parse(r.created_at);
-      return r.kind === 'incense' && t >= now - cfg.incenseMinutes * 60000;
+      return r.kind === 'incense' && Date.parse(r.created_at) >= now - span;
     });
-    const n = lit.length;
-    $('tp-incense').textContent = n ? n + ' nén nhang đang cháy' : 'Chưa có nén nhang nào';
-    $('tp-sticks').innerHTML = lit.slice(-MAX_STICKS).map(function (r, i, a) {
-      const left = 1 - (now - Date.parse(r.created_at)) / (cfg.incenseMinutes * 60000); // phần nhang còn lại
-      const x = a.length === 1 ? 0 : (i / (a.length - 1) - 0.5) * 2;
-      return '<i style="--x:' + x.toFixed(2) + ';--h:' + Math.max(0.25, Math.min(1, left)).toFixed(2) + '"></i>';
-    }).join('');
-    $('tp-smoke').classList.toggle('on', n > 0);
+    $('tp-incense').textContent = lit.length;
+    altar.setSticks(lit.slice(-MAX_STICKS).map((r) => Math.max(0.2, Math.min(1, 1 - (now - Date.parse(r.created_at)) / span))));
   }
 
-  // ---------- Xin quẻ ----------
+  // ---------- Điện đông khách ----------
+
+  // Mã được khấn / thắp nhang nhiều nhất 24 giờ qua (tối đa 1000 lượt gần nhất; demo offline: lời khấn trên máy này).
+  async function loadHot() {
+    const list = $('tp-hot-list');
+    list.innerHTML = '<li class="tp-foot">Đang tải…</li>';
+    const since = Date.now() - cfg.prayerHours * 3600000;
+    let rows = [];
+    if (state.offline || !client) {
+      const all = loadLocal();
+      Object.keys(all).forEach(function (sym) {
+        (all[sym] || []).forEach(function (r) { if (Date.parse(r.created_at) >= since) rows.push(r); });
+      });
+    } else {
+      let res;
+      try {
+        res = await client.from('temple_prayers').select('symbol, kind, user_id')
+          .gte('created_at', new Date(since).toISOString()).order('created_at', { ascending: false }).limit(1000);
+      } catch (err) { res = { error: err }; }
+      if (res.error) {
+        if (missingTable(res.error)) { goOffline(state.symbol); return loadHot(); }
+        list.innerHTML = '<li class="tp-foot">' + esc(messageOf(res.error)) + '</li>';
+        return;
+      }
+      rows = res.data || [];
+    }
+    const hot = tp.hotSymbols(rows, 10);
+    const top = hot.length ? Math.max(1, hot[0].pray + hot[0].incense) : 1;
+    list.innerHTML = hot.length ? hot.map(function (h, i) {
+      const w = Math.max(6, Math.round(((h.pray + h.incense) / top) * 100));
+      return '<li><button type="button" class="tp-hot-b' + (h.symbol === state.symbol ? ' on' : '') + '" data-sym="' + esc(h.symbol) + '">' +
+        '<span class="tp-hot-i">' + (i + 1) + '</span><b>' + esc(h.symbol) + '</b>' +
+        '<span><span class="tp-hot-n">' + h.pray + ' lời khấn · ' + h.incense + ' nén nhang · ' + h.people + ' đạo hữu</span>' +
+        '<i class="tp-hot-bar" style="width:' + w + '%"></i></span></button></li>';
+    }).join('') : '<li class="tp-foot">Chưa có ai khấn trong ' + cfg.prayerHours + ' giờ qua.</li>';
+  }
+
+  // ---------- Sổ linh nghiệm ----------
+
+  function recordWish(sym, kind) {
+    const q = state.quotes[sym];
+    if (!q || !(q.price > 0)) return;
+    saveWishes(tp.addWish(loadWishes(), { sym: sym, price: q.price, at: Date.now(), kind: kind }, WISH_MAX));
+    renderLedger();
+  }
+
+  function priceOf(sym) {
+    const q = state.quotes[sym];
+    return q && q.price > 0 ? q.price : state.ledgerPx[sym] || null;
+  }
+
+  // Mã trong sổ không có trên bảng giá: tải giá đóng cửa gần nhất khi mở sổ (tối đa 20 mã mỗi lần).
+  async function loadLedgerPrices() {
+    renderLedger();
+    if (state.ledgerLoading) return;
+    const need = Array.from(new Set(loadWishes().map((w) => w.sym))).filter((s) => !priceOf(s) && uni.info[s]).slice(0, 20);
+    if (!need.length) return;
+    state.ledgerLoading = true;
+    try {
+      const res = await source.getHistoryBatch(need, TF);
+      need.forEach(function (sym) {
+        const q = res[sym] && res[sym].bars ? tp.fromBars(res[sym].bars) : null;
+        if (q && q.price > 0) state.ledgerPx[sym] = q.price;
+      });
+    } catch (err) { /* giữ "–" cho mã chưa có giá */ }
+    state.ledgerLoading = false;
+    renderLedger();
+  }
+
+  function renderLedger() {
+    const L = tp.ledger(loadWishes(), priceOf);
+    $('tp-ledger-n').textContent = L.rows.length;
+    $('tp-ledger-clear').hidden = !L.rows.length;
+    const sum = $('tp-ledger-sum');
+    if (!L.rows.length) {
+      sum.innerHTML = '<p class="tp-foot" style="grid-column:1/-1">Mỗi lần khấn hoặc thắp nhang, giá lúc đó được ghi vào sổ để xem lời khấn có linh không.</p>';
+    } else if (!L.total) {
+      sum.innerHTML = '<p class="tp-foot" style="grid-column:1/-1">' + (state.ledgerLoading ? 'Đang tải giá…' : 'Chưa có giá hiện tại để đối chiếu.') + '</p>';
+    } else {
+      const cls = L.avg >= 0.005 ? 'up' : L.avg <= -0.005 ? 'down' : 'ref';
+      sum.innerHTML = '<div><b>' + L.hit + '/' + L.total + '</b><span>lần linh</span></div>' +
+        '<div><b>' + Math.round(L.rate * 100) + '%</b><span>tỷ lệ linh</span></div>' +
+        '<div><b class="' + cls + '">' + sign(L.avg / 100) + fmt2(L.avg) + '%</b><span>bình quân từ lúc khấn</span></div>';
+    }
+    $('tp-ledger-list').innerHTML = L.rows.slice(0, 50).map(function (r) {
+      const cls = r.pct == null ? '' : r.pct >= 0.005 ? 'up' : r.pct <= -0.005 ? 'down' : 'ref';
+      return '<li class="tp-row"><span class="tp-ava' + (r.kind === 'incense' ? ' incense' : '') + '" aria-hidden="true">' +
+        (r.kind === 'incense' ? '🪔' : '🙏') + '</span>' +
+        '<span><span class="tp-row-meta"><b>' + esc(r.sym) + '</b> · ' + (r.kind === 'incense' ? 'thắp nhang' : 'khấn') + ' · ' +
+        fmtTime(new Date(r.at).toISOString()) + '</span><span class="tp-row-body">' + fmt2(r.price) + ' → ' + (r.now ? fmt2(r.now) : '–') +
+        (r.pct == null ? '' : r.hit ? ' · linh' : ' · chưa linh') + '</span></span>' +
+        '<span class="tp-row-side ' + cls + '">' + (r.pct == null ? '' : sign(r.pct / 100) + fmt2(r.pct) + '%') + '</span></li>';
+    }).join('');
+  }
+
+  function loadWishes() {
+    try { return tp.cleanWishes(JSON.parse(localStorage.getItem(WISH_KEY)), WISH_MAX); } catch (e) { return []; }
+  }
+
+  function saveWishes(list) {
+    try { localStorage.setItem(WISH_KEY, JSON.stringify(list)); } catch (e) { /* bỏ qua */ }
+  }
+
+  // ---------- Xin xăm (lắc ống, rút một que) ----------
 
   function showFortune() {
     const f = tp.fortune(me.id || dharma, state.symbol, tp.dayKey(Date.now()));
-    $('tp-dialog-title').textContent = 'Quẻ ' + state.symbol + ' hôm nay';
-    $('tp-dialog-body').innerHTML =
-      '<p class="tp-fortune-rank ' + f.rank + '">Quẻ ' + esc(f.title) + '</p>' +
-      '<p class="tp-fortune-text">' + esc(f.text) + '</p>' +
-      '<p class="tp-note">Mỗi ngày một quẻ cho mỗi mã. Quẻ chỉ để vui, không phải khuyến nghị đầu tư.</p>';
+    const tube = $('tp-tube');
+    $('tp-dialog-title').textContent = 'Đang lắc ống xăm…';
+    $('tp-dialog-body').innerHTML = '<p class="tp-note">Thành tâm nghĩ về ' + esc(state.symbol) + '.</p>';
+    tube.classList.remove('drawn');
+    tube.classList.add('shake');
     $('tp-dialog').hidden = false;
     $('tp-dialog-close').focus();
-    bell();
+    woodblock();
+    setTimeout(function () {
+      if ($('tp-dialog').hidden) return;
+      tube.classList.remove('shake');
+      tube.classList.add('drawn');
+      $('tp-dialog-title').textContent = 'Quẻ ' + state.symbol + ' hôm nay';
+      $('tp-dialog-body').innerHTML =
+        '<p class="tp-fortune-rank ' + f.rank + '">Quẻ ' + esc(f.title) + '</p>' +
+        '<p class="tp-fortune-text">' + esc(f.text) + '</p>' +
+        '<p class="tp-note">Mỗi ngày một quẻ cho mỗi mã. Chỉ để vui, không phải khuyến nghị đầu tư.</p>';
+      bell();
+    }, reducedMotion() ? 0 : 1100);
   }
 
   function closeDialog() { $('tp-dialog').hidden = true; $('tp-fortune').focus(); }
 
-  // ---------- Hiệu ứng ----------
+  // ---------- Gieo quẻ tử vi ----------
 
-  // Chữ bay lên từ một phần tử (công đức, lời khấn).
-  function floatText(text, from, cls) {
-    const fx = $('tp-fx');
-    const box = fx.getBoundingClientRect();
-    const r = from.getBoundingClientRect();
-    const el = document.createElement('span');
-    el.className = 'tp-float ' + (cls || '');
-    el.textContent = text;
-    const x = Math.max(8, Math.min(box.width - 8, r.left - box.left + r.width / 2));
-    const y = Math.min(box.height - 10, Math.max(20, r.top - box.top));
-    el.style.left = x + 'px';
-    el.style.top = y + 'px';
-    fx.appendChild(el);
-    setTimeout(function () { el.remove(); }, 1900);
+  function initTuvi() {
+    const sel = $('tv-hour');
+    sel.required = true;
+    const p = (n) => String(n).padStart(2, '0');
+    sel.innerHTML = '<option value="" disabled selected>Chọn giờ sinh</option>' + tv.HOURS.map(function (h) {
+      return '<option value="' + h.id + '">Giờ ' + h.name + ' (' + p(h.from) + 'h–' + p(h.to) + 'h)</option>';
+    }).join('');
+    const saved = loadTv();
+    if (saved) {
+      $('tv-date').value = saved.date;
+      sel.value = String(saved.hour);
+      state.tvMale = saved.male;
+    }
+    paintSex();
+    document.querySelectorAll('.tv-form .seg button').forEach(function (b) {
+      b.addEventListener('click', function () { state.tvMale = b.dataset.male === '1'; paintSex(); });
+    });
+    $('tv-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const birth = readBirth();
+      if (!birth) { showNotice('Ngày sinh chưa hợp lệ (từ 1900 đến 2100).'); return; }
+      saveTv({ date: $('tv-date').value, hour: birth.hour, male: birth.male });
+      castTuvi(birth, true);
+    });
   }
 
-  // Cánh sen rơi khi mã tím trần.
-  function petals() {
-    if (reducedMotion()) return;
-    const fx = $('tp-fx');
-    for (let i = 0; i < 24; i++) {
-      const el = document.createElement('span');
-      el.className = 'tp-petal';
-      el.textContent = i % 3 ? '🌸' : '🪷';
-      el.style.left = (Math.random() * 100).toFixed(1) + '%';
-      el.style.animationDelay = (Math.random() * 1.2).toFixed(2) + 's';
-      el.style.animationDuration = (2.6 + Math.random() * 1.6).toFixed(2) + 's';
-      fx.appendChild(el);
-      setTimeout(function () { el.remove(); }, 5000);
+  function paintSex() {
+    document.querySelectorAll('.tv-form .seg button').forEach(function (b) {
+      const on = (b.dataset.male === '1') === state.tvMale;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-checked', String(on));
+    });
+  }
+
+  function readBirth() {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec($('tv-date').value || '');
+    const hour = parseInt($('tv-hour').value, 10);
+    if (!m || !(hour >= 0 && hour <= 11)) return null;
+    const b = { y: +m[1], m: +m[2], d: +m[3], hour: hour, male: state.tvMale };
+    return tv.validDate(b.y, b.m, b.d) ? b : null;
+  }
+
+  // Đổi mã: gieo lại ngay (không hiệu ứng) nếu đã có ngày sinh lưu trên máy; chưa có thì hiện lời mời.
+  function renderTuviSaved() {
+    if (state.tvBusy) return;
+    const saved = loadTv();
+    const m = saved && /^(\d{4})-(\d{2})-(\d{2})$/.exec(saved.date);
+    if (m && tv.validDate(+m[1], +m[2], +m[3])) castTuvi({ y: +m[1], m: +m[2], d: +m[3], hour: saved.hour, male: saved.male }, false);
+    else $('tv-out').innerHTML = '<div class="tv-empty">' + baguaSvg() +
+      '<p>Nhập ngày giờ sinh để lập lá số và gieo quẻ cho <b>' + esc(state.symbol) + '</b>.</p></div>';
+  }
+
+  function castTuvi(birth, animate) {
+    const out = $('tv-out');
+    const sym = state.symbol;
+    const chart = tv.chart(birth);
+    if (!chart) { showNotice('Không lập được lá số cho ngày sinh này.'); return; }
+    const info = uni.info[sym];
+    const reading = tv.reading(chart, { sym: sym, industry: info ? info.industry : '', nowMs: Date.now() });
+    if (!animate || reducedMotion()) { out.innerHTML = tuviHtml(chart, reading); fillRing(); return; }
+    state.tvBusy = true;
+    $('tv-go').disabled = true;
+    out.innerHTML = '<div class="tv-coins" aria-label="Đang gieo quẻ"><i class="tv-coin"></i><i class="tv-coin"></i><i class="tv-coin"></i></div>' +
+      '<p class="tv-hint" style="text-align:center">Gieo ba đồng xu sáu lần…</p>';
+    woodblock();
+    setTimeout(function () {
+      state.tvBusy = false;
+      $('tv-go').disabled = false;
+      if (sym !== state.symbol) { renderTuviSaved(); return; }
+      out.innerHTML = tuviHtml(chart, reading);
+      out.scrollTop = 0;
+      fillRing();
+      bell(0.08);
+    }, 1300);
+  }
+
+  function fillRing() {
+    const fg = $('tv-out').querySelector('.tv-ring .fg');
+    if (!fg) return;
+    requestAnimationFrame(function () { requestAnimationFrame(function () { fg.style.strokeDashoffset = fg.dataset.to; }); });
+  }
+
+  function tuviHtml(c, r) {
+    const C = 2 * Math.PI * 46;
+    const rank = r.rank;
+    const hours = r.hours.all.map(function (h) {
+      const on = r.hours.trading.some((x) => x.id === h.id);
+      return '<span' + (on ? ' class="on"' : '') + '>' + esc(h.name) + ' ' + h.from + '–' + h.to + 'h</span>';
+    }).join('');
+    const parts = r.parts.map(function (p) {
+      return '<li><span class="num ' + (p.pts > 0 ? 'up' : p.pts < 0 ? 'down' : 'ref') + '">' + (p.pts > 0 ? '+' : '') + p.pts + '</span>' +
+        '<span>' + esc(p.text) + '</span></li>';
+    }).join('');
+    return '<div class="tv-result">' +
+        '<div class="tv-ring tv-rank-' + rank.id + '" role="img" aria-label="Điểm quẻ ' + r.score + ' trên 100">' +
+          '<svg viewBox="0 0 104 104" aria-hidden="true"><circle class="bg" cx="52" cy="52" r="46"/>' +
+          '<circle class="fg" cx="52" cy="52" r="46" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + C.toFixed(1) +
+          '" data-to="' + (C * (1 - r.score / 100)).toFixed(1) + '"/></svg>' +
+          '<b>' + r.score + '<small>/ 100</small></b></div>' +
+        '<div><p class="tv-title tv-rank-' + rank.id + '">Quẻ ' + esc(rank.title) + ' · ' + esc(r.sym) + '</p>' +
+          '<p class="tv-sub">' + esc(rank.text) + '</p>' +
+          '<p class="tv-hint">Mệnh ' + esc(r.userElement) + ' · ' + esc(r.sym) + ' hành ' + esc(r.symElement) + ' · ngày ' + esc(r.day.name) + ' (hành ' + esc(r.dayElement) + ')</p>' +
+          '<div class="tv-hex" aria-hidden="true">' + r.lines.map((b, i) => '<i' + (b ? ' class="yang"' : '') + ' style="animation-delay:' + (i * 0.12).toFixed(2) + 's"></i>').join('') + '</div>' +
+        '</div></div>' +
+      '<ul class="tv-parts">' + parts + '</ul>' +
+      '<div class="tv-card"><h3>Lời quẻ</h3><p>' + esc(r.advice) + '</p></div>' +
+      '<div class="tv-card"><h3>Giờ hoàng đạo hôm nay</h3><div class="tv-hours">' + hours + '</div>' +
+        '<p class="tv-hint">Tô vàng là giờ rơi vào phiên giao dịch.</p></div>' +
+      (r.trait.length ? '<div class="tv-card"><h3>Cung Mệnh: ' + esc(c.menhEmpty ? 'vô chính diệu' : r.menhStars.join(', ')) + '</h3>' +
+        r.trait.map((t) => '<p>' + esc(t) + '</p>').join('') + '</div>' : '') +
+      '<div class="tv-chart" role="img" aria-label="Lá số 12 cung">' + chartCells(c) + '</div>';
+  }
+
+  // Lá số dạng vòng 4×4 (Tỵ ở góc trên trái, đi theo chiều kim đồng hồ), giữa là thông tin người xem.
+  const POS = { 5: [1, 1], 6: [1, 2], 7: [1, 3], 8: [1, 4], 9: [2, 4], 10: [3, 4], 11: [4, 4], 0: [4, 3], 1: [4, 2], 2: [4, 1], 3: [3, 1], 4: [2, 1] };
+  const HOA_CLS = { 'Lộc': 'loc', 'Quyền': 'quyen', 'Khoa': 'khoa', 'Kỵ': 'ky' };
+  const KEY_CUNG = ['Mệnh', 'Tài Bạch', 'Quan Lộc'];
+
+  function chartCells(c) {
+    const star = (s) => '<span class="tv-star">' + esc(s.name) +
+      (s.hoa ? '<i class="tv-hoa ' + (HOA_CLS[s.hoa] || '') + '">' + esc(s.hoa) + '</i>' : '') + '</span>';
+    const cells = c.palaces.map(function (p) {
+      const pos = POS[p.chi];
+      const key = KEY_CUNG.indexOf(p.name) >= 0;
+      return '<div class="tv-cell' + (key ? ' key' : '') + (p.name === 'Mệnh' ? ' menh' : '') + '" style="grid-row:' + pos[0] + ';grid-column:' + pos[1] + '">' +
+        '<header><b>' + esc(p.name) + '</b><span>' + esc(p.can) + ' ' + esc(p.chiName) + (p.than ? '<i class="tv-than">Thân</i>' : '') + '</span></header>' +
+        (p.main.length ? p.main.map(star).join('') : '<span class="tv-minor">vô chính diệu</span>') +
+        (p.minor.length ? '<span class="tv-minor">' + p.minor.map((s) => esc(s.name) + (s.hoa ? ' (' + esc(s.hoa) + ')' : '')).join(' · ') + '</span>' : '') +
+        '</div>';
+    }).join('');
+    const b = c.birth, l = c.lunar;
+    const p2 = (n) => String(n).padStart(2, '0');
+    return cells + '<div class="tv-center"><b>' + esc(c.year.name) + '</b>' +
+      '<span>' + p2(b.d) + '/' + p2(b.m) + '/' + b.y + ' · âm ' + p2(l.day) + '/' + p2(l.month) + (l.leap ? ' nhuận' : '') + '</span>' +
+      '<span>Giờ ' + esc(c.hourName) + ' · ' + esc(c.yinYang) + '</span>' +
+      '<span>Bản mệnh ' + esc(c.napAm.name) + '</span><span>' + esc(c.cuc.name) + '</span></div>';
+  }
+
+  function baguaSvg() {
+    return '<svg viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">' +
+      '<circle cx="32" cy="32" r="12"/><path d="M32 20a6 6 0 0 1 0 12a6 6 0 0 0 0 12"/>' +
+      '<path d="M24 6h16M24 10h6M34 10h6M54 24v16M58 24v16M24 58h16M24 54h16M6 24v6M6 34v6M10 24v16"/></svg>';
+  }
+
+  function loadTv() {
+    try {
+      const v = JSON.parse(localStorage.getItem(TUVI_KEY));
+      if (!v || typeof v.date !== 'string' || !(v.hour >= 0 && v.hour <= 11)) return null;
+      return { date: v.date, hour: v.hour | 0, male: v.male !== false };
+    } catch (e) { return null; }
+  }
+
+  function saveTv(v) {
+    try { localStorage.setItem(TUVI_KEY, JSON.stringify(v)); } catch (e) { /* bỏ qua */ }
+  }
+
+  // ---------- Bàn thờ (canvas) ----------
+
+  // Vẽ bát hương, nén nhang (cao theo phần còn lại), đốm lửa, khói, vòng sóng khi gõ mõ, cánh sen khi tím trần.
+  // Chỉ chạy khi trang hiển thị; giảm chuyển động thì vẽ một khung tĩnh.
+  function createAltar(canvas) {
+    const g = canvas.getContext && canvas.getContext('2d');
+    const S = { w: 0, h: 0, dpr: 1, sticks: [], smoke: [], rings: [], petals: [], motes: [], mood: 'ref', col: {}, raf: 0, last: 0, t: 0 };
+    const noop = function () {};
+    if (!g) return { setSticks: noop, setMood: noop, ring: noop, puff: noop, spark: noop, petals: noop, recolor: noop, wake: noop };
+    for (let i = 0; i < 14; i++) S.motes.push({ x: Math.random(), y: Math.random(), r: 0.6 + Math.random() * 1.4, v: 0.004 + Math.random() * 0.01, p: Math.random() * 6.28 });
+    recolor();
+    if (window.ResizeObserver) new ResizeObserver(resize).observe(canvas);
+    else window.addEventListener('resize', resize);
+    resize();
+    // Khung ứng dụng ẩn/hiện iframe bằng class, không phát visibilitychange → hỏi lại định kỳ.
+    setInterval(wake, 2000);
+
+    function recolor() {
+      const cs = getComputedStyle(document.documentElement);
+      const v = (n, d) => (cs.getPropertyValue(n) || '').trim() || d;
+      S.col = {
+        gold: v('--tp-gold', '#f5b942'), gold2: v('--tp-gold-2', '#ff7a45'), hi: v('--tp-gold-hi', '#fff1b8'),
+        deep: v('--tp-gold-deep', '#9a6a12'), smoke: v('--tp-smoke', '#c9d1de'), up: v('--up', '#0ecb81'),
+        ceil: v('--ceil', '#d946ef'), floor: v('--floor', '#22d3ee'), down: v('--down', '#f6465d'), dim: v('--text-dim', '#8b93a7'),
+      };
+      draw();
     }
+
+    function resize() {
+      const r = canvas.getBoundingClientRect();
+      S.dpr = Math.min(2, window.devicePixelRatio || 1);
+      S.w = Math.max(1, r.width); S.h = Math.max(1, r.height);
+      canvas.width = Math.round(S.w * S.dpr); canvas.height = Math.round(S.h * S.dpr);
+      draw();
+      wake();
+    }
+
+    function geo() {
+      const bw = Math.min(150, S.w * 0.36);
+      const rimY = S.h - 58;
+      return { cx: S.w / 2, rimY: rimY, bw: bw, maxH: Math.max(40, rimY - 54) };
+    }
+
+    function tips() {
+      const G = geo(), n = S.sticks.length;
+      return S.sticks.map(function (left, i) {
+        const x = G.cx + (n === 1 ? 0 : (i / (n - 1) - 0.5) * G.bw * 0.62);
+        return { x: x + (x - G.cx) * 0.08, y: G.rimY - G.maxH * (0.45 + 0.55 * left), bx: x, by: G.rimY + 4 };
+      });
+    }
+
+    function step(dt) {
+      S.t += dt;
+      tips().forEach(function (q) {
+        if (Math.random() < dt * 9) S.smoke.push({ x: q.x, y: q.y - 2, vx: (Math.random() - 0.5) * 6, vy: -(14 + Math.random() * 10), r: 1.5, a: 0.32, ph: Math.random() * 6.28 });
+      });
+      S.smoke = S.smoke.filter(function (p) {
+        p.ph += dt * 1.6;
+        p.x += (p.vx + Math.sin(p.ph) * 7) * dt; p.y += p.vy * dt;
+        p.r += dt * 5.5; p.a -= dt * 0.085;
+        return p.a > 0 && p.y > -20;
+      });
+      if (S.smoke.length > 260) S.smoke.splice(0, S.smoke.length - 260);
+      S.rings = S.rings.filter(function (r) { r.k += dt / 0.9; return r.k < 1; });
+      S.petals = S.petals.filter(function (p) {
+        p.y += p.vy * dt; p.x += Math.sin(S.t * p.f + p.ph) * 18 * dt; p.rot += p.vr * dt;
+        return p.y < S.h + 20;
+      });
+      S.motes.forEach(function (m) { m.y -= m.v * dt * 3; if (m.y < -0.05) { m.y = 1.05; m.x = Math.random(); } });
+    }
+
+    function draw() {
+      if (!S.w || !S.col.gold) return;
+      const c = S.col, G = geo();
+      g.setTransform(S.dpr, 0, 0, S.dpr, 0, 0);
+      g.clearRect(0, 0, S.w, S.h);
+
+      // Vầng hào quang, màu theo trạng thái giá của mã.
+      const moodCol = S.mood === 'ceil' ? c.ceil : S.mood === 'floor' ? c.floor : S.mood === 'up' ? c.up : S.mood === 'down' ? c.down : c.gold;
+      const pulse = 0.5 + 0.5 * Math.sin(S.t * 1.3);
+      const hy = G.rimY - G.maxH * 0.55;
+      const halo = g.createRadialGradient(G.cx, hy, 4, G.cx, hy, Math.max(60, G.maxH * 0.95));
+      halo.addColorStop(0, alpha(moodCol, 0.2 + pulse * 0.06));
+      halo.addColorStop(1, alpha(moodCol, 0));
+      g.fillStyle = halo;
+      g.fillRect(0, 0, S.w, S.h);
+
+      // Bụi vàng lơ lửng.
+      S.motes.forEach(function (m) {
+        const k = Math.sin(S.t + m.p);
+        g.fillStyle = alpha(c.gold, 0.18 + 0.2 * k * k);
+        g.beginPath(); g.arc(m.x * S.w, m.y * S.h, m.r, 0, 6.283); g.fill();
+      });
+
+      // Vòng sóng khi gõ mõ.
+      S.rings.forEach(function (r) {
+        g.strokeStyle = alpha(c.gold, 0.5 * (1 - r.k));
+        g.lineWidth = 2;
+        g.beginPath(); g.ellipse(G.cx, G.rimY, G.bw * 0.5 + r.k * S.w * 0.45, 10 + r.k * 46, 0, 0, 6.283); g.stroke();
+      });
+
+      // Khói.
+      S.smoke.forEach(function (p) {
+        g.fillStyle = alpha(c.smoke, Math.max(0, p.a) * 0.55);
+        g.beginPath(); g.arc(p.x, p.y, p.r, 0, 6.283); g.fill();
+      });
+
+      // Nén nhang: chưa có ai thắp thì vẽ 3 nén chưa cháy, mờ.
+      const T = tips();
+      const unlit = !T.length;
+      const list = unlit ? [-1, 0, 1].map((k) => ({ x: G.cx + k * G.bw * 0.16, y: G.rimY - G.maxH * 0.75, bx: G.cx + k * G.bw * 0.16, by: G.rimY + 4 })) : T;
+      list.forEach(function (s, i) {
+        g.strokeStyle = unlit ? alpha(c.dim, 0.5) : alpha(c.deep, 0.95);
+        g.lineWidth = 2.4; g.lineCap = 'round';
+        g.beginPath(); g.moveTo(s.bx, s.by); g.lineTo(s.x, s.y); g.stroke();
+        if (unlit) return;
+        const fl = 0.75 + 0.25 * Math.sin(S.t * 9 + i * 1.7) * Math.sin(S.t * 5.3 + i);
+        const glow = g.createRadialGradient(s.x, s.y, 0, s.x, s.y, 11);
+        glow.addColorStop(0, alpha(c.hi, 0.95 * fl));
+        glow.addColorStop(0.35, alpha(c.gold2, 0.7 * fl));
+        glow.addColorStop(1, alpha(c.gold2, 0));
+        g.fillStyle = glow;
+        g.beginPath(); g.arc(s.x, s.y, 11, 0, 6.283); g.fill();
+      });
+
+      // Bát hương.
+      const bw = G.bw, y = G.rimY;
+      const body = g.createLinearGradient(G.cx - bw / 2, 0, G.cx + bw / 2, 0);
+      body.addColorStop(0, alpha(c.deep, 0.9)); body.addColorStop(0.45, alpha(c.gold, 0.95)); body.addColorStop(1, alpha(c.deep, 0.9));
+      g.fillStyle = body;
+      g.beginPath();
+      g.moveTo(G.cx - bw / 2, y);
+      g.bezierCurveTo(G.cx - bw / 2, y + 30, G.cx - bw * 0.3, y + 38, G.cx - bw * 0.22, y + 40);
+      g.lineTo(G.cx + bw * 0.22, y + 40);
+      g.bezierCurveTo(G.cx + bw * 0.3, y + 38, G.cx + bw / 2, y + 30, G.cx + bw / 2, y);
+      g.closePath(); g.fill();
+      g.fillStyle = alpha(c.deep, 0.95);
+      g.beginPath(); g.ellipse(G.cx, y, bw / 2, 8, 0, 0, 6.283); g.fill();
+      g.strokeStyle = alpha(c.hi, 0.6); g.lineWidth = 1.2;
+      g.beginPath(); g.ellipse(G.cx, y, bw / 2, 8, 0, 3.3, 6.12); g.stroke();
+      g.strokeStyle = alpha(c.hi, 0.35);
+      g.beginPath(); g.moveTo(G.cx - bw * 0.36, y + 18); g.quadraticCurveTo(G.cx, y + 26, G.cx + bw * 0.36, y + 18); g.stroke();
+
+      // Cánh sen rơi.
+      S.petals.forEach(function (p) {
+        g.save(); g.translate(p.x, p.y); g.rotate(p.rot);
+        g.fillStyle = alpha(p.c, 0.85);
+        g.beginPath(); g.ellipse(0, 0, p.s, p.s * 0.45, 0, 0, 6.283); g.fill();
+        g.restore();
+      });
+    }
+
+    function frame(ts) {
+      S.raf = 0;
+      if (!pageVisible()) return;
+      const dt = S.last ? Math.min(0.05, (ts - S.last) / 1000) : 0.016;
+      S.last = ts;
+      step(dt);
+      draw();
+      if (!reducedMotion()) S.raf = requestAnimationFrame(frame);
+    }
+
+    function wake() {
+      if (S.raf || !pageVisible()) return;
+      S.last = 0;
+      if (reducedMotion()) { draw(); return; }
+      S.raf = requestAnimationFrame(frame);
+    }
+
+    function alpha(col, a) {
+      const s = String(col).trim();
+      let r, gg, b;
+      if (s[0] === '#') {
+        const h = s.length === 4 ? s.slice(1).split('').map((x) => x + x).join('') : s.slice(1, 7);
+        r = parseInt(h.slice(0, 2), 16); gg = parseInt(h.slice(2, 4), 16); b = parseInt(h.slice(4, 6), 16);
+      } else {
+        const m = s.match(/[\d.]+/g) || [200, 200, 200];
+        r = +m[0]; gg = +m[1]; b = +m[2];
+      }
+      return 'rgba(' + r + ',' + gg + ',' + b + ',' + Math.max(0, Math.min(1, a)).toFixed(3) + ')';
+    }
+
+    return {
+      setSticks: function (arr) { S.sticks = arr; draw(); wake(); },
+      setMood: function (m) { S.mood = m || 'ref'; draw(); },
+      ring: function () { if (!reducedMotion()) { S.rings.push({ k: 0 }); wake(); } },
+      puff: function () {
+        if (reducedMotion()) return;
+        const G = geo();
+        for (let i = 0; i < 18; i++) S.smoke.push({ x: G.cx + (Math.random() - 0.5) * G.bw * 0.5, y: G.rimY - 6, vx: (Math.random() - 0.5) * 18, vy: -(20 + Math.random() * 18), r: 2, a: 0.4, ph: Math.random() * 6.28 });
+        wake();
+      },
+      spark: function () { if (!reducedMotion()) { S.rings.push({ k: 0.3 }); wake(); } },
+      petals: function () {
+        if (reducedMotion()) return;
+        const cols = [S.col.ceil, '#f9a8d4', S.col.gold];
+        for (let i = 0; i < 30; i++) {
+          S.petals.push({ x: Math.random() * S.w, y: -10 - Math.random() * S.h * 0.6, vy: 30 + Math.random() * 40, s: 4 + Math.random() * 4,
+            rot: Math.random() * 6.28, vr: (Math.random() - 0.5) * 3, f: 1 + Math.random(), ph: Math.random() * 6.28, c: cols[i % 3] });
+        }
+        wake();
+      },
+      recolor: recolor,
+      wake: wake,
+    };
+  }
+
+  // ---------- Hiệu ứng chữ bay ----------
+
+  function floatText(text, from) {
+    const fx = $('tp-fx');
+    const r = from.getBoundingClientRect();
+    const el = document.createElement('span');
+    el.className = 'tp-float';
+    el.textContent = text;
+    el.style.left = Math.max(12, Math.min(window.innerWidth - 12, r.left + r.width / 2)) + 'px';
+    el.style.top = Math.max(20, r.top) + 'px';
+    fx.appendChild(el);
+    setTimeout(function () { el.remove(); }, 1900);
   }
 
   // ---------- Âm thanh (Web Audio, tự tổng hợp — không tải file) ----------
@@ -684,20 +1087,20 @@ VST.auth.guard().then(function (ctx) {
     return audio.ctx;
   }
 
-  // Tiếng mõ gỗ: sóng sin tắt nhanh + chút nhiễu.
+  // Tiếng mõ gỗ: sóng sin tắt nhanh.
   function woodblock() {
     if (!soundOn()) return;
     const a = ac();
     if (!a) return;
     const t = a.currentTime;
     [[620, 0.5], [1240, 0.18]].forEach(function (p) {
-      const o = a.createOscillator(), g = a.createGain();
+      const o = a.createOscillator(), gn = a.createGain();
       o.type = 'sine';
       o.frequency.setValueAtTime(p[0], t);
       o.frequency.exponentialRampToValueAtTime(p[0] * 0.82, t + 0.12);
-      g.gain.setValueAtTime(p[1], t);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
-      o.connect(g).connect(a.destination);
+      gn.gain.setValueAtTime(p[1], t);
+      gn.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+      o.connect(gn).connect(a.destination);
       o.start(t);
       o.stop(t + 0.18);
     });
@@ -711,13 +1114,13 @@ VST.auth.guard().then(function (ctx) {
     const t = a.currentTime;
     const v = vol || 0.12;
     [[392, 1], [784, 0.45], [1047, 0.3], [1568, 0.15]].forEach(function (p) {
-      const o = a.createOscillator(), g = a.createGain();
+      const o = a.createOscillator(), gn = a.createGain();
       o.type = 'sine';
       o.frequency.value = p[0];
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(v * p[1], t + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 3.2);
-      o.connect(g).connect(a.destination);
+      gn.gain.setValueAtTime(0.0001, t);
+      gn.gain.exponentialRampToValueAtTime(v * p[1], t + 0.02);
+      gn.gain.exponentialRampToValueAtTime(0.0001, t + 3.2);
+      o.connect(gn).connect(a.destination);
       o.start(t);
       o.stop(t + 3.3);
     });
@@ -729,20 +1132,20 @@ VST.auth.guard().then(function (ctx) {
     if (want && !audio.music) {
       const a = ac();
       if (!a) return;
-      const g = a.createGain();
-      g.gain.setValueAtTime(0.0001, a.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.035, a.currentTime + 2);
-      g.connect(a.destination);
+      const gn = a.createGain();
+      gn.gain.setValueAtTime(0.0001, a.currentTime);
+      gn.gain.exponentialRampToValueAtTime(0.035, a.currentTime + 2);
+      gn.connect(a.destination);
       const oscs = [110, 164.8, 220.5].map(function (f) {
         const o = a.createOscillator();
         o.type = 'sine';
         o.frequency.value = f;
-        o.connect(g);
+        o.connect(gn);
         o.start();
         return o;
       });
       const timer = setInterval(function () { bell(0.05); }, 8000);
-      audio.music = { g: g, oscs: oscs, timer: timer };
+      audio.music = { g: gn, oscs: oscs, timer: timer };
     } else if (!want && audio.music) {
       const m = audio.music;
       audio.music = null;
@@ -757,9 +1160,10 @@ VST.auth.guard().then(function (ctx) {
 
   function renderToggles() {
     const s = soundOn();
-    $('tp-sound').setAttribute('aria-pressed', String(s));
-    $('tp-sound').firstChild.textContent = s ? '🔊' : '🔇';
-    $('tp-sound').title = 'Âm thanh: ' + (s ? 'Bật' : 'Tắt');
+    const snd = $('tp-sound');
+    snd.setAttribute('aria-pressed', String(s));
+    snd.querySelector('use').setAttribute('href', s ? '#i-sound' : '#i-mute');
+    snd.title = 'Âm thanh: ' + (s ? 'Bật' : 'Tắt');
     $('tp-music').setAttribute('aria-pressed', String(!!prefs.music));
     $('tp-music').title = 'Nhạc thiền: ' + (prefs.music ? 'Bật' : 'Tắt');
     syncMusic();
@@ -774,11 +1178,10 @@ VST.auth.guard().then(function (ctx) {
     } catch (e) { /* khác nguồn gốc */ }
     return true;
   }
-  // Khung ứng dụng ẩn/hiện iframe bằng class, không phát visibilitychange → kiểm tra định kỳ khi đang bật nhạc.
   setInterval(function () { if (prefs.music) syncMusic(); }, 1500);
 
   function reducedMotion() {
-    return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   }
 
   // ---------- Tiện ích ----------
@@ -787,6 +1190,7 @@ VST.auth.guard().then(function (ctx) {
   function fmtInt(v) { return v.toLocaleString('vi-VN'); }
   function sign(v) { return v > 0.0005 ? '+' : ''; }
   function arrow(v) { return v > 0.0005 ? '▲' : v < -0.0005 ? '▼' : '■'; }
+  function initial(name) { const w = String(name).trim().split(/\s+/); return (w[w.length - 1] || '?').charAt(0).toUpperCase(); }
 
   // Hôm nay: "13:20"; ngày khác: "29/09 13:20" (giờ Việt Nam).
   function fmtTime(iso) {

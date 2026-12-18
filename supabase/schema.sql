@@ -457,7 +457,8 @@ create table if not exists public.temple_prayers (
   kind         text not null default 'pray' check (kind in ('pray', 'incense')),
   body         text not null default '' check (char_length(body) <= 120),
   created_at   timestamptz not null default now(),
-  constraint temple_prayers_body_check check (kind = 'incense' or char_length(btrim(body)) >= 1)
+  -- Tên ràng buộc không được trùng "temple_prayers_body_check" (Postgres tự đặt tên đó cho check của cột body ở trên).
+  constraint temple_prayers_body_required check (kind = 'incense' or char_length(btrim(body)) >= 1)
 );
 
 comment on table public.temple_prayers is 'Lời khấn và lượt thắp nhang theo mã (trang Khấn mã, chỉ để vui).';
