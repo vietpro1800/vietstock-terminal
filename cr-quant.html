@@ -4,16 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20270511"></script>
-  <script src="js/clock.js?v=20270511"></script>
+  <script src="js/theme.js?v=20270512"></script>
+  <script src="js/clock.js?v=20270512"></script>
   <title>Quant Coin · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270511">
+  <link rel="stylesheet" href="css/style.css?v=20270512">
 </head>
-<body>
+<body class="fitpage-2xl">
   <header class="topbar">
     <h1 class="brand"><a href="dashboard.html">ThảoChi<span>Stock</span></a></h1>
     <span class="page-tag">Quant Coin</span>
@@ -43,7 +43,7 @@
     </nav>
 
     <!-- ===== Tab Chiến lược nổi tiếng ===== -->
-    <section class="panel qt-lib" data-pane="library" hidden>
+    <section class="panel qt-lib fit-pane" data-pane="library" hidden>
       <h2>Chiến lược nổi tiếng</h2>
       <p class="form-hint">Chiến lược đã được tác giả, quỹ hoặc nghiên cứu công bố, viết lại cho công cụ này. Phần lớn được viết cho cổ phiếu;
         ở đây chạy trên dữ liệu Coin nên mẫu nào cần báo cáo tài chính thì bị khóa. Trang không ghi lại kết quả họ công bố:
@@ -55,7 +55,7 @@
     </section>
 
     <!-- ===== Tab Chiến lược ===== -->
-    <form id="qt-form" class="panel bt-form qt-form" data-pane="strategy" autocomplete="off" novalidate>
+    <form id="qt-form" class="panel bt-form qt-form fit-pane" data-pane="strategy" autocomplete="off" novalidate>
       <h2>Tạo chiến lược</h2>
 
       <div class="form-field">
@@ -180,7 +180,7 @@
       <p id="qt-progress" class="form-hint" hidden></p>
     </form>
 
-    <div class="qt-out" data-pane="strategy">
+    <div class="qt-out fit-pane" data-pane="strategy">
       <section id="qt-empty" class="panel qt-empty">
         <h2>Kết quả backtest</h2>
         <p class="dim">Chọn mẫu hoặc tự ghép quy tắc ở bên trái rồi bấm "Chạy backtest". Có thể chạy cho một mã hoặc cả rổ top coin.</p>
@@ -239,7 +239,7 @@
     </div>
 
     <!-- ===== Tab Xoay vòng nhân tố ===== -->
-    <form id="qf-form" class="panel bt-form qt-form" data-pane="factor" autocomplete="off" novalidate hidden>
+    <form id="qf-form" class="panel bt-form qt-form fit-pane" data-pane="factor" autocomplete="off" novalidate hidden>
       <h2>Xoay vòng nhân tố</h2>
       <p class="form-hint">Đầu mỗi tháng chọn top N mã có điểm nhân tố cao nhất, chia đều vốn, bán mã rời top.</p>
       <div id="qf-lib-note" class="qt-lib-note" role="status" hidden></div>
@@ -276,7 +276,7 @@
       <p id="qf-progress" class="form-hint" hidden></p>
     </form>
 
-    <div class="qt-out" data-pane="factor" hidden>
+    <div class="qt-out fit-pane" data-pane="factor" hidden>
       <section id="qf-empty" class="panel qt-empty">
         <h2>Kết quả xoay vòng</h2>
         <p class="dim">Đặt trọng số cho các nhân tố rồi bấm "Chạy xoay vòng". Các nhân tố đều tính từ lịch sử giá nên backtest được.
@@ -310,7 +310,7 @@
     </div>
 
     <!-- ===== Theo dõi ===== -->
-    <aside class="qt-side">
+    <aside class="qt-side fit-pane">
       <section class="panel">
         <div class="bt-head"><h2>Chiến lược đã lưu</h2><span id="qt-saved-count" class="unit"></span></div>
         <ul id="qt-saved" class="qt-saved"></ul>
@@ -346,15 +346,15 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
   <script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
-  <script src="js/config.js?v=20270511"></script>
-  <script src="js/auth.js?v=20270511"></script>
-  <script src="js/data.js?v=20270511"></script>
-  <script src="js/indicators.js?v=20270511"></script>
-  <script src="js/backtest.js?v=20270511"></script>
-  <script src="js/assets.js?v=20270511"></script>
-  <script src="js/asset-quant.js?v=20270511"></script>
-  <script src="js/markets.js?v=20270511"></script>
-  <script src="js/quant.js?v=20270511"></script>
-  <script src="js/quant-page.js?v=20270511"></script>
+  <script src="js/config.js?v=20270512"></script>
+  <script src="js/auth.js?v=20270512"></script>
+  <script src="js/data.js?v=20270512"></script>
+  <script src="js/indicators.js?v=20270512"></script>
+  <script src="js/backtest.js?v=20270512"></script>
+  <script src="js/assets.js?v=20270512"></script>
+  <script src="js/asset-quant.js?v=20270512"></script>
+  <script src="js/markets.js?v=20270512"></script>
+  <script src="js/quant.js?v=20270512"></script>
+  <script src="js/quant-page.js?v=20270512"></script>
 </body>
 </html>
