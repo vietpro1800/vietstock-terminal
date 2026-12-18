@@ -274,6 +274,191 @@
     return c ? s / c : 0;
   }
 
+  // ---------- Ngắn hạn: nhóm ngành hút tiền + mã nổ trong phiên ----------
+
+  // Điều kiện "nổ" và luật giữ ngắn để kiểm chứng (luật thoát chỉ dùng chấm điểm, trang không hiện vùng mua/bán).
+  const SHORT = {
+    minChange: 0.03,      // giá tăng từ 3%…
+    breakoutLookback: 20, // …hoặc vượt đỉnh 20 phiên trước
+    volMult: 2,           // KL (ước tính cả phiên) ≥ 2 lần TB 20 phiên trước
+    minValue: 10e9,       // GTGD phiên ≥ 10 tỷ đồng
+    ma: 20,               // giá trên MA20
+    avgN: 20,
+    sectorTop: 3,         // số nhóm hút tiền lấy để lọc mã
+    sectorMinSymbols: 3,  // nhóm cần ít nhất 3 mã có giao dịch phiên đó
+    maxHold: 4,           // giữ tối đa 4 phiên (T+2: sớm nhất bán phiên thứ 2 sau ngày mua)
+    takeProfit: 0.06,
+    stopLoss: 0.03,
+  };
+
+  function barValue(b) { return b.close * bt.PRICE_UNIT * b.volume; }
+
+  // Chỉ số "nổ" của nến i. null khi chưa đủ dữ liệu.
+  function burstAt(bars, i, p) {
+    p = p || SHORT;
+    const need = Math.max(p.avgN, p.breakoutLookback, p.ma);
+    if (!bars || i < need || i >= bars.length) return null;
+    const b = bars[i], prev = bars[i - 1].close;
+    let vs = 0, hi = -Infinity, ms = 0;
+    for (let j = i - p.avgN; j < i; j++) vs += bars[j].volume;
+    for (let j = i - p.breakoutLookback; j < i; j++) hi = Math.max(hi, bars[j].high);
+    for (let j = i - p.ma + 1; j <= i; j++) ms += bars[j].close;
+    const avgVol = vs / p.avgN;
+    const change = prev > 0 ? b.close / prev - 1 : 0;
+    const volRatio = avgVol > 0 ? b.volume / avgVol : 0;
+    const value = barValue(b);
+    const breakout = b.close > hi;
+    const aboveMa = b.close > ms / p.ma;
+    const ok = change > 0 && (change >= p.minChange || breakout) && volRatio >= p.volMult && value >= p.minValue && aboveMa;
+    return { change: change, volRatio: volRatio, value: value, breakout: breakout, aboveMa: aboveMa, ok: ok };
+  }
+
+  // Chỉ mục nến theo thời gian của từng mã: { mã: { time: i } }.
+  function timeIndex(bars) {
+    const out = {};
+    Object.keys(bars).forEach(function (s) {
+      const m = {};
+      (bars[s] || []).forEach(function (b, i) { m[b.time] = i; });
+      out[s] = m;
+    });
+    return out;
+  }
+
+  // Dòng tiền theo ngành ở phiên t: GTGD phiên so với TB 20 phiên trước (cộng cả ngành), % giá bình quân theo thanh
+  // khoản, số mã tăng. data: { symbols, bars }; sectorOf(mã) → tên ngành; idx: timeIndex (tùy chọn).
+  // Trả về { rows: [{ sector, value, avg, ratio, change, up, n }] xếp theo ratio giảm dần, hot: [tên ngành] }.
+  function sectorFlow(data, sectorOf, t, opts, idx) {
+    const p = Object.assign({}, SHORT, opts || {});
+    const acc = {};
+    data.symbols.forEach(function (s) {
+      const sec = sectorOf(s);
+      const bars = data.bars[s];
+      if (!sec || !bars) return;
+      const i = idx ? idx[s][t] : (bars.length && bars[bars.length - 1].time === t ? bars.length - 1 : undefined);
+      if (i == null || i < p.avgN) return;
+      let av = 0;
+      for (let j = i - p.avgN; j < i; j++) av += barValue(bars[j]);
+      av /= p.avgN;
+      if (!(av > 0)) return;
+      const prev = bars[i - 1].close;
+      const ch = prev > 0 ? bars[i].close / prev - 1 : 0;
+      const a = acc[sec] || (acc[sec] = { sector: sec, value: 0, avg: 0, wch: 0, up: 0, n: 0 });
+      a.value += barValue(bars[i]);
+      a.avg += av;
+      a.wch += av * ch;
+      a.n++;
+      if (ch > 0) a.up++;
+    });
+    const rows = Object.keys(acc).map(function (k) {
+      const a = acc[k];
+      return { sector: a.sector, value: a.value, avg: a.avg, ratio: a.value / a.avg, change: a.wch / a.avg, up: a.up, n: a.n };
+    });
+    rows.sort(function (a, b) { return b.ratio - a.ratio || b.change - a.change || (a.sector < b.sector ? -1 : 1); });
+    const hot = rows.filter(function (r) { return r.n >= p.sectorMinSymbols && r.change > 0 && r.ratio >= 1; })
+      .slice(0, p.sectorTop).map(function (r) { return r.sector; });
+    return { rows: rows, hot: hot };
+  }
+
+  // Mã nổ ở phiên cuối trong các nhóm hút tiền. Chưa đủ `min` mã thì lấy thêm ở các nhóm đang tăng kế tiếp (đánh dấu
+  // extra). Xếp: nhóm hút tiền trước, vượt đỉnh trước, rồi KL đột biến hơn. Trả về { picks: [{ symbol, sector, extra,
+  // price, change, volRatio, value, breakout }], hot, extra: [ngành thêm] }.
+  function burstPicks(data, sectorOf, flow, opts) {
+    const p = Object.assign({}, SHORT, opts || {});
+    const max = p.max || 10, min = p.min || 5;
+    let lastT = 0;
+    data.symbols.forEach(function (s) { const b = data.bars[s]; if (b && b.length) lastT = Math.max(lastT, b[b.length - 1].time); });
+    const bySector = {};
+    data.symbols.forEach(function (s) {
+      const b = data.bars[s];
+      if (!b || !b.length || b[b.length - 1].time !== lastT) return;
+      const x = burstAt(b, b.length - 1, p);
+      if (!x || !x.ok) return;
+      const sec = sectorOf(s);
+      (bySector[sec] || (bySector[sec] = [])).push({
+        symbol: s, sector: sec, price: b[b.length - 1].close, change: x.change, volRatio: x.volRatio, value: x.value, breakout: x.breakout,
+      });
+    });
+    const order = function (a, b) {
+      return (b.breakout ? 1 : 0) - (a.breakout ? 1 : 0) || b.volRatio - a.volRatio || b.change - a.change || (a.symbol < b.symbol ? -1 : 1);
+    };
+    let picks = [];
+    flow.hot.forEach(function (sec) { picks = picks.concat((bySector[sec] || []).map(function (r) { return Object.assign(r, { extra: false }); })); });
+    picks.sort(function (a, b) { return flow.hot.indexOf(a.sector) - flow.hot.indexOf(b.sector) || order(a, b); });
+    const extra = [];
+    if (picks.length < min) {
+      flow.rows.filter(function (r) { return r.change > 0 && flow.hot.indexOf(r.sector) < 0; }).forEach(function (r) {
+        if (picks.length >= min || !bySector[r.sector]) return;
+        extra.push(r.sector);
+        picks = picks.concat(bySector[r.sector].slice().sort(order).map(function (x) { return Object.assign(x, { extra: true }); }));
+      });
+    }
+    return { picks: picks.slice(0, max), hot: flow.hot, extra: extra };
+  }
+
+  // Kiểm chứng 1 năm: mỗi phiên tìm nhóm hút tiền và mã nổ (nến đã chốt), mua giá đóng cửa phiên nổ, bán ở giá đóng cửa
+  // khi lãi ≥ takeProfit, lỗ ≥ stopLoss hoặc giữ đủ maxHold phiên (T+2: chỉ bán được từ phiên thứ 2 sau ngày mua),
+  // có phí và thuế. Mỗi mã 1 lệnh một lúc. Hai biến thể: 'hot' (chỉ mã trong nhóm hút tiền) và 'all' (mọi ngành).
+  // Trả về { hot: { w, m, y }, all: { w, m, y } } mỗi khung { trades, open, winRate, avgRet } theo ngày mua.
+  function shortCheck(data, sectorOf, opts) {
+    const p = Object.assign({}, SHORT, opts || {});
+    const costs = p.costs || bt.DEFAULT_COSTS;
+    const idx = timeIndex(data.bars);
+    const days = {};
+    data.symbols.forEach(function (s) { (data.bars[s] || []).forEach(function (b) { days[b.time] = 1; }); });
+    const cal = Object.keys(days).map(Number).sort(function (a, b) { return a - b; }).filter(function (t) { return t >= (p.start || 0); });
+    const trades = { hot: [], all: [] };
+    const busy = { hot: {}, all: {} };
+    cal.forEach(function (t, d) {
+      const flow = sectorFlow(data, sectorOf, t, p, idx);
+      data.symbols.forEach(function (s) {
+        const bars = data.bars[s], i = idx[s][t];
+        if (i == null) return;
+        const x = burstAt(bars, i, p);
+        if (!x || !x.ok) return;
+        const inHot = flow.hot.indexOf(sectorOf(s)) >= 0;
+        ['all', 'hot'].forEach(function (k) {
+          if (k === 'hot' && !inHot) return;
+          if (busy[k][s] != null && busy[k][s] >= i) return;
+          const tr = simulate(bars, i, p, costs);
+          tr.day = d;
+          busy[k][s] = tr.exitIndex;
+          trades[k].push(tr);
+        });
+      });
+    });
+    const n = cal.length;
+    const out = {};
+    Object.keys(trades).forEach(function (k) {
+      out[k] = {};
+      WINDOWS.forEach(function (w) {
+        const from = w.sessions == null ? 0 : Math.max(0, n - w.sessions);
+        const list = trades[k].filter(function (tr) { return tr.day >= from; });
+        const closed = list.filter(function (tr) { return !tr.open; });
+        out[k][w.key] = {
+          trades: list.length,
+          open: list.length - closed.length,
+          winRate: closed.length ? closed.filter(function (tr) { return tr.ret > 0; }).length / closed.length : null,
+          avgRet: list.length ? list.reduce(function (a, tr) { return a + tr.ret; }, 0) / list.length : null,
+        };
+      });
+    });
+    return out;
+  }
+
+  // Một lệnh: mua giá đóng cửa phiên i, bán theo luật giữ ngắn. Lệnh chưa đóng tính theo giá cuối (open: true).
+  function simulate(bars, i, p, costs) {
+    const entry = bars[i].close * (1 + costs.buyFee);
+    const settle = costs.settleDays == null ? 2 : costs.settleDays;
+    for (let k = i + 1; k < bars.length; k++) {
+      const r = bars[k].close / bars[i].close - 1;
+      if (k - i >= settle && (r >= p.takeProfit || r <= -p.stopLoss || k - i >= p.maxHold)) {
+        return { ret: bars[k].close * (1 - costs.sellFee - costs.sellTax) / entry - 1, exitIndex: k, open: false };
+      }
+    }
+    const last = bars.length - 1;
+    return { ret: bars[last].close * (1 - costs.sellFee - costs.sellTax) / entry - 1, exitIndex: Infinity, open: true };
+  }
+
   VST.daily = {
     WINDOWS: WINDOWS,
     PORTFOLIO: PORTFOLIO,
@@ -290,5 +475,12 @@
     rank: rank,
     entryRun: entryRun,
     picks: picks,
+    SHORT: SHORT,
+    burstAt: burstAt,
+    timeIndex: timeIndex,
+    sectorFlow: sectorFlow,
+    burstPicks: burstPicks,
+    shortCheck: shortCheck,
+    simulate: simulate,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20270507"></script>
-  <script src="js/clock.js?v=20270507"></script>
+  <script src="js/theme.js?v=20270508"></script>
+  <script src="js/clock.js?v=20270508"></script>
   <title>Chiến lược hôm nay · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270507">
+  <link rel="stylesheet" href="css/style.css?v=20270508">
 </head>
 <body>
   <header class="topbar">
@@ -35,11 +35,62 @@
       <div class="bar"><i id="dly-progress-bar"></i></div>
     </div>
 
-    <section class="panel dly-panel" aria-labelledby="dly-picks-title">
-      <div class="dly-head">
-        <h2 id="dly-picks-title">Mã có tín hiệu mua hôm nay</h2>
-        <button id="dly-refresh" type="button" class="btn btn-sm btn-primary">Lọc lại</button>
+    <div class="dly-bar">
+      <div id="dly-mode" class="seg" role="group" aria-label="Kiểu lọc mã">
+        <button type="button" data-v="short">Ngắn hạn</button>
+        <button type="button" data-v="long">Theo chiến lược</button>
       </div>
+      <button id="dly-refresh" type="button" class="btn btn-sm btn-primary">Lọc lại</button>
+    </div>
+
+    <div id="dly-short" class="dly-mode">
+    <section class="panel dly-panel" aria-labelledby="dly-burst-title">
+      <h2 id="dly-burst-title">Mã nổ trong nhóm hút tiền</h2>
+      <p id="dly-burst-note" class="dim small">Đang lọc…</p>
+      <div class="pp-table-wrap">
+        <table class="pp-table dly-table">
+          <thead><tr><th>Mã</th><th>Nhóm ngành</th><th class="num">Giá</th><th class="num">% hôm nay</th>
+            <th class="num" title="Khối lượng so với trung bình 20 phiên trước; phiên đang chạy dùng khối lượng ước tính cả phiên">KL / TB 20</th>
+            <th class="num" title="Giá trị giao dịch phiên (phiên đang chạy là ước tính cả phiên)">GTGD (tỷ)</th><th>Tín hiệu</th></tr></thead>
+          <tbody id="dly-burst"><tr><td colspan="7" class="state-msg is-loading">Đang lọc…</td></tr></tbody>
+        </table>
+      </div>
+      <p class="form-hint">Mỗi lần mở trang hoặc bấm F5 (và 5 phút/lần trong giờ giao dịch) web tìm tối đa 3 nhóm ngành đang hút tiền (giá trị giao dịch
+        cả nhóm cao hơn trung bình 20 phiên và giá cả nhóm đang tăng), rồi báo mã trong các nhóm đó đang nổ: giá tăng từ 3% hoặc vượt đỉnh 20 phiên,
+        khối lượng ước tính cả phiên gấp từ 2 lần trung bình 20 phiên, giá trị giao dịch từ 10 tỷ, giá trên MA20. Chưa đủ 5 mã thì lấy thêm ở nhóm
+        đang tăng kế tiếp. Giá trong phiên chậm vài phút. Bấm mã để xem tổng quan mã.</p>
+    </section>
+
+    <section class="panel dly-panel" aria-labelledby="dly-flow-title">
+      <h2 id="dly-flow-title">Dòng tiền theo nhóm ngành</h2>
+      <p id="dly-flow-note" class="dim small">Đang tính…</p>
+      <div class="pp-table-wrap">
+        <table class="pp-table dly-table">
+          <thead><tr><th>Nhóm ngành</th><th class="num" title="Giá trị giao dịch cả nhóm phiên này so với trung bình 20 phiên trước">GTGD / TB 20</th>
+            <th class="num" title="% giá bình quân của nhóm, trọng số theo thanh khoản">% giá</th><th class="num">Mã tăng</th></tr></thead>
+          <tbody id="dly-flow"><tr><td colspan="4" class="state-msg is-loading">Đang tính…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel dly-panel" aria-labelledby="dly-check-title">
+      <h2 id="dly-check-title">Kiểm chứng cách lọc này</h2>
+      <p id="dly-check-note" class="dim small">Đang kiểm chứng…</p>
+      <div class="pp-table-wrap">
+        <table class="pp-table dly-table">
+          <thead><tr><th>Cách lọc</th><th class="num">1 tuần</th><th class="num">1 tháng</th><th class="num">1 năm</th></tr></thead>
+          <tbody id="dly-check"><tr><td colspan="4" class="state-msg is-loading">Đang kiểm chứng…</td></tr></tbody>
+        </table>
+      </div>
+      <p class="form-hint">Giả định mua ở giá đóng cửa phiên nổ và bán khi lãi từ 6%, lỗ từ 3% hoặc đã giữ 4 phiên (T+2 nên sớm nhất bán sau 2 phiên),
+        tính cả phí và thuế. Mỗi ô: lãi trung bình mỗi lệnh, tỷ lệ lệnh thắng và số lệnh theo ngày mua trong khung đó. Luật bán chỉ để chấm điểm.
+        Bảng tính lại sau mỗi phiên đã chốt. Rổ mã là các mã đang thanh khoản hôm nay nên kết quả quá khứ có thể đẹp hơn thực tế.</p>
+    </section>
+    </div>
+
+    <div id="dly-long" class="dly-mode" hidden>
+    <section class="panel dly-panel" aria-labelledby="dly-picks-title">
+      <h2 id="dly-picks-title">Mã có tín hiệu mua hôm nay</h2>
       <p id="dly-picks-note" class="dim small">Đang lọc…</p>
       <div class="pp-table-wrap">
         <table class="pp-table dly-table">
@@ -81,6 +132,7 @@
         xếp hạng 1 tuần rất nhiễu. Bảng tính lại sau mỗi phiên đã chốt (sau 15:00) và lưu trên máy này. Hàng tô đậm là chiến lược đang dùng để lọc mã.
         Rổ mã là các mã đang thanh khoản hôm nay nên kết quả quá khứ có thể đẹp hơn thực tế.</p>
     </section>
+    </div>
   </main>
 
   <footer class="footer">
@@ -88,14 +140,14 @@
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20270507"></script>
-  <script src="js/universe.js?v=20270507"></script>
-  <script src="js/auth.js?v=20270507"></script>
-  <script src="js/data.js?v=20270507"></script>
-  <script src="js/indicators.js?v=20270507"></script>
-  <script src="js/backtest.js?v=20270507"></script>
-  <script src="js/quant.js?v=20270507"></script>
-  <script src="js/daily.js?v=20270507"></script>
-  <script src="js/daily-page.js?v=20270507"></script>
+  <script src="js/config.js?v=20270508"></script>
+  <script src="js/universe.js?v=20270508"></script>
+  <script src="js/auth.js?v=20270508"></script>
+  <script src="js/data.js?v=20270508"></script>
+  <script src="js/indicators.js?v=20270508"></script>
+  <script src="js/backtest.js?v=20270508"></script>
+  <script src="js/quant.js?v=20270508"></script>
+  <script src="js/daily.js?v=20270508"></script>
+  <script src="js/daily-page.js?v=20270508"></script>
 </body>
 </html>
