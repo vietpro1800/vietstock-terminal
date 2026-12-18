@@ -492,6 +492,36 @@ body:not(.pbpage):not(.fa):not(.tppage):not(.hmpage) .panel tbody tr:hover { bac
 .footer { padding: 4px var(--gutter) 20px; font-size: 11px; color: var(--text-dim); text-align: center; }
 .footer a { color: var(--text-dim); }
 
+/* ---------- Khung cố định (chuẩn trang Xếp hạng cơ bản) ----------
+   <body class="fitpage"> (từ 1000px, cao ≥ 560px) hoặc <body class="fitpage-xl"> (từ 1200px): trang gói trong đúng
+   1 màn hình, không cuộn trang; mỗi ô có kích thước cố định trong lưới của trang và tự cuộn bên trong nên nội dung
+   dài / đổi độ dài không làm xô các ô khác. Lớp dùng chung:
+   .fit-pane  ô cuộn dọc bên trong (cả ô cuộn);
+   .fit-col   ô dạng cột: phần đầu (tiêu đề, nút, bộ lọc) đứng yên, con .fit-grow co giãn và tự cuộn;
+   .fit-sticky bảng giữ hàng tiêu đề dính trên cùng khi cuộn trong ô.
+   Màn hẹp / thấp: trang cuộn như thường. */
+.fit-sticky thead th { position: sticky; top: 0; z-index: 1; background: var(--bg-panel); }
+@media (min-width: 1000px) and (min-height: 560px) {
+  body.fitpage { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; padding-bottom: 0; }
+  body.fitpage > * { flex: none; }
+  body.fitpage > main { flex: 1 1 auto; min-height: 0; width: 100%; max-width: none; margin: 0; }
+  body.fitpage > .footer { padding: 6px var(--gutter); }
+  body.fitpage .fit-pane { min-height: 0; overflow-y: auto; overscroll-behavior: contain; align-content: start; }
+  body.fitpage .fit-col { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  body.fitpage .fit-col > * { flex: none; }
+  body.fitpage .fit-col > .fit-grow { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+}
+@media (min-width: 1200px) and (min-height: 560px) {
+  body.fitpage-xl { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; padding-bottom: 0; }
+  body.fitpage-xl > * { flex: none; }
+  body.fitpage-xl > main { flex: 1 1 auto; min-height: 0; width: 100%; max-width: none; margin: 0; }
+  body.fitpage-xl > .footer { padding: 6px var(--gutter); }
+  body.fitpage-xl .fit-pane { min-height: 0; overflow-y: auto; overscroll-behavior: contain; align-content: start; }
+  body.fitpage-xl .fit-col { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  body.fitpage-xl .fit-col > * { flex: none; }
+  body.fitpage-xl .fit-col > .fit-grow { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+}
+
 /* ---------- Màn hình lớn hơn ---------- */
 @media (min-width: 600px) {
   .symbol-form { flex: 0 1 280px; order: 0; }
@@ -863,7 +893,8 @@ html.auth-checking::after {
 .seg-wrap button { min-height: 40px; }
 .seg .count { color: var(--text-dim); font-size: 11px; }
 .search { margin-bottom: 10px; }
-.user-list { display: grid; gap: 8px; }
+/* Danh sách tài khoản và bảng quyền có chiều cao cố định, cuộn bên trong (tiêu đề cột bảng quyền dính) → nhiều tài khoản không kéo dài trang. */
+.user-list { display: grid; gap: 8px; align-content: start; max-height: 60vh; max-height: 60dvh; overflow-y: auto; overscroll-behavior: contain; }
 .user-row {
   display: grid; gap: 10px; padding: 12px;
   background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius-sm);
@@ -888,7 +919,8 @@ html.auth-checking::after {
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 /* Trang Quản trị: bảng cấp quyền từng mục (cuộn ngang trong khung, cột tài khoản dính bên trái). */
 .perm-note { margin: -4px 0 10px; line-height: 1.5; }
-.perm-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); -webkit-overflow-scrolling: touch; }
+.perm-wrap { overflow: auto; max-height: 70vh; max-height: 70dvh; overscroll-behavior: contain; border: 1px solid var(--border); border-radius: var(--radius-sm); -webkit-overflow-scrolling: touch; }
+.perm-table thead th { position: sticky; top: 0; z-index: 1; background: var(--bg-panel); }
 .perm-table { border-collapse: collapse; width: 100%; font-size: 12px; }
 .perm-table th, .perm-table td { padding: 6px 4px; border-bottom: 1px solid var(--border); text-align: center; }
 .perm-table thead th { font-weight: 600; color: var(--text-dim); min-width: 64px; line-height: 1.25; vertical-align: bottom; }
@@ -898,6 +930,7 @@ html.auth-checking::after {
   position: sticky; left: 0; z-index: 1; text-align: left; min-width: 150px; max-width: 200px;
   padding-left: 10px; background: var(--bg-panel); font-weight: 500; color: var(--text);
 }
+.perm-table thead th.perm-acc { z-index: 2; } /* ô góc: dính cả trên lẫn trái */
 .perm-email { word-break: break-all; }
 .perm-default th, .perm-default td { border-bottom: 2px solid var(--border-strong); }
 .perm-table input[type="checkbox"] { width: 20px; height: 20px; margin: 0; cursor: pointer; accent-color: var(--accent); }
@@ -1253,6 +1286,25 @@ body.qt-modal-open { overflow: hidden; }
 @media (min-width: 1000px) {
   .rrg-chart { height: calc(100vh - 290px); min-height: 520px; }
 }
+/* Bảng xếp hạng có chiều cao cố định, cuộn bên trong (tiêu đề cột dính). */
+@media (max-width: 1199px), (max-height: 559px) {
+  .rrg-side .table-scroll { max-height: 70vh; max-height: 70dvh; overflow: auto; overscroll-behavior: contain; }
+}
+/* Màn rộng (body.fitpage-xl): Biểu đồ RRG | Bảng xếp hạng + Cách đọc, gói trong 1 màn hình như Xếp hạng cơ bản.
+   Biểu đồ giãn lấp phần còn lại của khung (tự vẽ lại theo kích thước), bảng và phần giải thích cuộn bên trong. */
+@media (min-width: 1200px) and (min-height: 560px) {
+  body.fitpage-xl .rrg { grid-template-columns: minmax(0, 1fr) 400px; grid-template-rows: minmax(0, 1fr) auto; align-items: stretch; }
+  body.fitpage-xl .rrg-pane { grid-column: 1; grid-row: 1 / span 2; }
+  body.fitpage-xl .rrg-side { grid-column: 2; grid-row: 1; }
+  body.fitpage-xl .rrg-explain { grid-column: 2; grid-row: 2; max-height: 28vh; padding: 8px 10px; font-size: 12px; }
+  body.fitpage-xl .rrg-controls { display: flex; flex-wrap: wrap; align-items: flex-end; }
+  body.fitpage-xl .rrg-view-field { flex: 1 1 180px; }
+  body.fitpage-xl .rrg-chart-wrap { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  body.fitpage-xl .rrg-chart { flex: 1 1 auto; height: auto; min-height: 0; }
+}
+@media (min-width: 1500px) and (min-height: 560px) {
+  body.fitpage-xl .rrg { grid-template-columns: minmax(0, 1fr) 460px; }
+}
 
 /* ---------- Trang lọc cổ phiếu ---------- */
 .scan { display: grid; gap: var(--gutter); padding: var(--gutter); max-width: 1400px; margin: 0 auto; }
@@ -1307,10 +1359,24 @@ body.qt-modal-open { overflow: hidden; }
   .scan-table .scan-sector { display: table-cell; }
 }
 
+/* Màn hẹp: bảng kết quả có chiều cao cố định, cuộn bên trong (tiêu đề cột dính) — danh sách dài không kéo dài trang. */
+@media (max-width: 999px) {
+  .scan-result .table-scroll { max-height: 72vh; max-height: 72dvh; overflow: auto; overscroll-behavior: contain; }
+}
 @media (min-width: 1000px) {
   .scan { grid-template-columns: 360px minmax(0, 1fr); align-items: start; }
   .scan > .bt-disclaimer { grid-column: 1 / -1; }
   .scan-form { position: sticky; top: 72px; max-height: calc(100vh - 84px); overflow-y: auto; }
+  html.embedded .scan-form { top: var(--gutter); max-height: calc(100vh - 2 * var(--gutter)); } /* trong khung: không có thanh trên của trang */
+}
+/* Màn rộng (body.fitpage): Tiêu chí lọc | Kết quả gói trong 1 màn hình như Xếp hạng cơ bản — cột tiêu chí tự cuộn,
+   khung kết quả giữ đầu (nút, tóm tắt, mức khớp) đứng yên, chỉ bảng cuộn. */
+@media (min-width: 1000px) and (min-height: 560px) {
+  body.fitpage .scan { grid-template-columns: 360px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; align-items: stretch; }
+  body.fitpage .scan-form, html.embedded body.fitpage .scan-form { position: static; max-height: none; }
+  body.fitpage .scan-result .scan-table-wrap { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  body.fitpage .scan-result .table-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+  body.fitpage .scan > .bt-disclaimer { padding: 6px 12px; font-size: 12px; }
 }
 
 /* ---------- Xếp hạng cơ bản (powerrank.html) ---------- */
@@ -2760,6 +2826,12 @@ body.hmpage { background: var(--hm-bg); --shadow: none; --sheen: none; }
   .pp { grid-template-columns: 320px minmax(0, 1fr); }
   .pp-side { position: sticky; top: var(--gutter); }
 }
+/* Màn rộng (body.fitpage): Danh mục của tôi | Chi tiết (hoặc khung tạo/sửa) cố định trong 1 màn hình, mỗi cột cuộn riêng. */
+@media (min-width: 1000px) and (min-height: 560px) {
+  body.fitpage .pp { grid-template-columns: 320px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+  body.fitpage .pp-side { position: static; grid-column: 1; grid-row: 1; }
+  body.fitpage .pp-detail, body.fitpage .pp-form-panel { grid-column: 2; grid-row: 1; }
+}
 
 /* ---------- Cảnh báo Mua/Bán (signals.html) ---------- */
 .sg { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gutter); padding: var(--gutter); align-items: start; }
@@ -2850,6 +2922,7 @@ span.sg-sell { color: var(--down); border: 1px solid var(--down); }
 }
 .rd-cats button:hover { color: var(--text); background: var(--bg-hover); }
 .rd-cats button.active { color: var(--text); background: var(--bg-active); border-color: var(--accent); }
+.rd-scroll { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-content: start; min-width: 0; }
 .rd-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .rd-item { position: relative; min-width: 0; background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius-sm); }
 .rd-item .rd-link { padding-right: 44px; }
@@ -2862,18 +2935,23 @@ span.sg-sell { color: var(--down); border: 1px solid var(--down); }
 .rd-item.rd-read .rd-title { color: var(--text-dim); font-weight: 500; }
 .rd-cats .count { margin-left: 4px; font-size: 11px; color: var(--text-dim); }
 .rd-item:hover { border-color: var(--text-dim); }
-.rd-link { display: flex; gap: 10px; padding: 10px; color: inherit; text-decoration: none; min-width: 0; }
+/* Mọi thẻ tin cao bằng nhau (tiêu đề tối đa 3 dòng, dòng nguồn 1 dòng, tóm tắt 1 dòng; rê chuột xem đủ tiêu đề)
+   để lưới tin thẳng hàng, không ô cao ô thấp. */
+.rd-link { display: flex; gap: 10px; height: 124px; padding: 10px; overflow: hidden; color: inherit; text-decoration: none; min-width: 0; }
 .rd-thumb { order: 2; flex: none; width: 96px; height: 64px; border-radius: 6px; overflow: hidden; background: var(--bg-hover); }
 .rd-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .rd-body { display: grid; gap: 4px; align-content: start; min-width: 0; flex: 1; }
-.rd-title { color: var(--text); font-weight: 600; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.rd-title {
+  color: var(--text); font-weight: 600; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
 .rd-link:hover .rd-title { color: var(--accent); }
 .rd-link:visited .rd-title { color: var(--text-dim); }
-.rd-meta { font-size: 11px; color: var(--text-dim); }
+.rd-meta { font-size: 11px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rd-meta b { color: var(--accent); font-weight: 600; }
 .rd-sum {
   font-size: 12px; line-height: 1.5; color: var(--text-dim); overflow-wrap: anywhere;
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden;
 }
 .rd-more { justify-self: center; min-height: 40px; }
 .rd-more[hidden] { display: none; }
@@ -2886,6 +2964,13 @@ span.sg-sell { color: var(--down); border: 1px solid var(--down); }
   .rd { grid-template-columns: 300px minmax(0, 1fr); }
   .rd-side { position: sticky; top: var(--gutter); }
   .rd-hint { display: block; }
+}
+/* Màn rộng (body.fitpage): cột nguồn báo và khung tin cố định trong 1 màn hình; hàng chuyên mục, dòng tóm tắt đứng yên,
+   chỉ danh sách tin cuộn (kèm nút Xem thêm ở cuối danh sách). */
+@media (min-width: 1000px) and (min-height: 560px) {
+  body.fitpage .rd { grid-template-columns: 300px minmax(0, 1fr); align-items: stretch; }
+  body.fitpage .rd-side { position: static; align-content: start; }
+  body.fitpage .rd-scroll { padding-bottom: 2px; }
 }
 @media (min-width: 1500px) {
   .rd-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -5443,6 +5528,12 @@ select.crs-in { flex-basis: 92px; width: 92px; }
 @media (min-width: 768px) {
   .cr-scan { grid-column: 1 / -1; }
 }
+/* Màn rộng (body.fitpage): Lọc coin gói trong 1 màn hình — tiêu chí, nút đứng yên, chỉ bảng kết quả cuộn. */
+@media (min-width: 1000px) and (min-height: 560px) {
+  body.fitpage .cr:has(> .cr-scan) { grid-template-rows: minmax(0, 1fr); }
+  body.fitpage .cr-scan .cr-table-wrap { max-height: none; }
+  body.fitpage .cr-scan .cr-note { margin: 0; }
+}
 
 /* ===== Ô tìm mã kiểu TradingView (Đồ thị kỹ thuật, js/symbol-search.js, tiền tố ss-) ===== */
 .ss-pop {
@@ -5526,8 +5617,9 @@ select.crs-in { flex-basis: 92px; width: 92px; }
 
 /* ---------- Hôm nay: mã báo điểm mua (daily.html, lớp tiền tố dly-) ---------- */
 .dly { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gutter); padding: var(--gutter); align-items: start; }
-.dly-progress { justify-self: center; margin: var(--sp-2) 0; font-size: var(--fs-sm); color: var(--text-dim); }
-.dly-progress[hidden] { display: none; }
+/* Thanh tiến trình nằm trong hàng tiêu đề và luôn giữ chỗ (ẩn bằng visibility) → hiện/ẩn không đẩy bảng xuống. */
+.dly-progress { flex: 1 1 160px; max-width: 280px; gap: 4px; justify-items: stretch; margin: 0; font-size: var(--fs-sm); color: var(--text-dim); }
+.dly-progress[hidden] { display: grid; visibility: hidden; }
 .dly-panel { display: grid; gap: 10px; min-width: 0; }
 .dly-head { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
 .dly-head .btn { min-height: 40px; }

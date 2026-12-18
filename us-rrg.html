@@ -4,16 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20270510"></script>
-  <script src="js/clock.js?v=20270510"></script>
+  <script src="js/theme.js?v=20270511"></script>
+  <script src="js/clock.js?v=20270511"></script>
   <title>RRG Mỹ · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270510">
+  <link rel="stylesheet" href="css/style.css?v=20270511">
 </head>
-<body>
+<body class="fitpage-xl">
   <header class="topbar">
     <h1 class="brand"><a href="dashboard.html">ThảoChi<span>Stock</span></a></h1>
     <span class="page-tag">RRG Mỹ</span>
@@ -26,7 +26,7 @@
   </div>
 
   <main class="rrg">
-    <section class="panel">
+    <section class="panel rrg-pane fit-col">
       <div class="rrg-head">
         <button id="rrg-back" type="button" class="btn btn-sm" hidden>← Tất cả ngành</button>
         <h2 id="rrg-title">Sức mạnh tương đối các ngành</h2>
@@ -79,14 +79,14 @@
         Lăn chuột hoặc dùng nút +/− để phóng to, kéo để di chuyển, nhấp đúp để về khung gốc.</p>
     </section>
 
-    <section class="panel">
+    <section class="panel rrg-side fit-col">
       <div class="bt-head">
         <h2 id="rrg-list-title">Bảng xếp hạng</h2>
         <span class="unit">Bỏ chọn ô để ẩn khỏi biểu đồ</span>
         <button id="rrg-export" type="button" class="btn btn-sm" disabled title="Tải bảng xếp hạng đang hiện (đúng ngày đang xem trên thanh thời gian) về máy dạng CSV, mở bằng Excel / Google Sheets">Xuất CSV</button>
       </div>
-      <div class="table-scroll">
-        <table class="board rrg-table">
+      <div class="table-scroll fit-grow">
+        <table class="board rrg-table fit-sticky">
           <thead>
             <tr>
               <th><span class="sr-only">Hiện</span></th><th id="rrg-col-name">Ngành</th><th>Vùng</th>
@@ -98,7 +98,7 @@
       </div>
     </section>
 
-    <aside class="bt-disclaimer rrg-explain" role="note">
+    <aside class="bt-disclaimer rrg-explain fit-pane" role="note">
       <p><b>Cách đọc RRG:</b> trục ngang (RS-Ratio) cho biết ngành/mã đang <b>mạnh hơn</b> (&gt;100) hay <b>yếu hơn</b> (&lt;100)
         chỉ số chuẩn; trục dọc (RS-Momentum) cho biết sức mạnh đó đang <b>tăng</b> (&gt;100) hay <b>giảm</b> (&lt;100).
         Các đường thường xoay theo chiều kim đồng hồ: <span class="q-improving">Cải thiện</span> →
@@ -115,14 +115,14 @@
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20270510"></script>
-  <script src="js/auth.js?v=20270510"></script>
-  <script src="js/data.js?v=20270510"></script>
-  <script src="js/us-universe.js?v=20270510"></script>
-  <script src="js/assets.js?v=20270510"></script>
-  <script src="js/indicators.js?v=20270510"></script>
-  <script src="js/rrg.js?v=20270510"></script>
-  <script src="js/rrg-chart.js?v=20270510"></script>
-  <script src="js/rrg-page.js?v=20270510"></script>
+  <script src="js/config.js?v=20270511"></script>
+  <script src="js/auth.js?v=20270511"></script>
+  <script src="js/data.js?v=20270511"></script>
+  <script src="js/us-universe.js?v=20270511"></script>
+  <script src="js/assets.js?v=20270511"></script>
+  <script src="js/indicators.js?v=20270511"></script>
+  <script src="js/rrg.js?v=20270511"></script>
+  <script src="js/rrg-chart.js?v=20270511"></script>
+  <script src="js/rrg-page.js?v=20270511"></script>
 </body>
 </html>

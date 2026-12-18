@@ -4,16 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20270510"></script>
-  <script src="js/clock.js?v=20270510"></script>
+  <script src="js/theme.js?v=20270511"></script>
+  <script src="js/clock.js?v=20270511"></script>
   <title>Danh mục giả lập · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270510">
+  <link rel="stylesheet" href="css/style.css?v=20270511">
 </head>
-<body>
+<body class="fitpage">
   <header class="topbar">
     <h1 class="brand"><a href="dashboard.html">ThảoChi<span>Stock</span></a></h1>
     <span class="page-tag">Danh mục giả lập</span>
@@ -30,7 +30,7 @@
   </div>
 
   <main class="pp">
-    <section class="panel pp-side" aria-labelledby="pp-list-title">
+    <section class="panel pp-side fit-pane" aria-labelledby="pp-list-title">
       <div class="pp-side-head">
         <h2 id="pp-list-title">Danh mục của tôi</h2>
         <button id="pp-new" type="button" class="btn btn-sm btn-primary">+ Tạo danh mục</button>
@@ -40,7 +40,7 @@
         phí mua/bán 0,15%, thuế bán 0,1%, lô 100, T+2 (giống trang Quant). Vốn chia đều cho các mã.</p>
     </section>
 
-    <section id="pp-detail" class="panel pp-detail" hidden>
+    <section id="pp-detail" class="panel pp-detail fit-pane" hidden>
       <div class="pp-head">
         <div class="pp-head-text">
           <h2 id="pp-name"></h2>
@@ -70,7 +70,7 @@
       <div class="pp-table-wrap"><table class="pp-table" id="pp-trades"></table></div>
     </section>
 
-    <section id="pp-form-panel" class="panel pp-form-panel" hidden>
+    <section id="pp-form-panel" class="panel pp-form-panel fit-pane" hidden>
       <h2 id="pp-form-title">Tạo danh mục giả lập</h2>
       <form id="pp-form" class="pp-form" autocomplete="off" novalidate>
         <label class="form-field"><span>Tên danh mục</span>
@@ -114,13 +114,13 @@
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20270510"></script>
-  <script src="js/universe.js?v=20270510"></script>
-  <script src="js/auth.js?v=20270510"></script>
-  <script src="js/data.js?v=20270510"></script>
-  <script src="js/indicators.js?v=20270510"></script>
-  <script src="js/backtest.js?v=20270510"></script>
-  <script src="js/paper.js?v=20270510"></script>
-  <script src="js/paper-page.js?v=20270510"></script>
+  <script src="js/config.js?v=20270511"></script>
+  <script src="js/universe.js?v=20270511"></script>
+  <script src="js/auth.js?v=20270511"></script>
+  <script src="js/data.js?v=20270511"></script>
+  <script src="js/indicators.js?v=20270511"></script>
+  <script src="js/backtest.js?v=20270511"></script>
+  <script src="js/paper.js?v=20270511"></script>
+  <script src="js/paper-page.js?v=20270511"></script>
 </body>
 </html>

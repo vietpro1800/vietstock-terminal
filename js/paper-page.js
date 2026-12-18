@@ -197,6 +197,7 @@ VST.auth.guard().then(function (ctx) {
     try { localStorage.setItem(STORE_KEY, JSON.stringify({ selected: id })); } catch (e) { /* bỏ qua */ }
     $('pp-form-panel').hidden = true;
     $('pp-detail').hidden = false;
+    $('pp-detail').scrollTop = 0; // màn rộng: khung chi tiết cuộn riêng → danh mục mới xem từ đầu
     hideMsg();
     renderList();
     renderDetail();
@@ -513,6 +514,7 @@ VST.auth.guard().then(function (ctx) {
     capitalHint();
     $('pp-detail').hidden = true;
     $('pp-form-panel').hidden = false;
+    $('pp-form-panel').scrollTop = 0;
     $('pp-cancel').hidden = !state.list || !state.list.length;
     $('pp-form-panel').scrollIntoView({ block: 'start', behavior: 'smooth' });
     $('pp-f-name').focus({ preventScroll: true });
