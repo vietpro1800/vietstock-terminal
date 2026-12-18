@@ -173,7 +173,7 @@ alter table public.profiles add column if not exists pages text[];
 
 -- Lần đầu thêm cột: tài khoản đang có giữ nguyên quyền cũ (mọi mục).
 update public.profiles
-set pages = array['overview','dashboard','priceboard','heatmap','scan','powerrank','rrg','backtest',
+set pages = array['overview','daily','dashboard','priceboard','heatmap','scan','powerrank','rrg','backtest',
                   'quant','signals','paper','reader','macro','forex','crypto','us','temple']
 where pages is null;
 
@@ -192,7 +192,7 @@ create table if not exists public.page_defaults (
 comment on table public.page_defaults is 'Các mục chức năng tài khoản mới được mở (admin chọn ở trang Quản trị).';
 
 insert into public.page_defaults (id, pages)
-values (true, array['overview','dashboard','priceboard','heatmap','scan','powerrank','rrg','backtest',
+values (true, array['overview','daily','dashboard','priceboard','heatmap','scan','powerrank','rrg','backtest',
                     'quant','signals','paper','reader','macro','forex','crypto','us','temple'])
 on conflict (id) do nothing;
 

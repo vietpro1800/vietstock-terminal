@@ -70,6 +70,21 @@ VST.config = {
     warmupDays: 450,          // tải thêm ~15 tháng trước ngày bắt đầu để MA200 có giá trị ngay
   },
 
+  // Trang "Chiến lược hôm nay" (daily.html, js/daily.js): xếp hạng chiến lược 1 tuần / 1 tháng / 1 năm và lọc 5–10 mã.
+  daily: {
+    rankDays: 760,          // nến ngày để xếp hạng: 1 năm chạy + ~1 năm khởi động (SMA 200, đỉnh/đáy 252 phiên)
+    pickDays: 420,          // nến ngày khi lọc mã (đủ cho chỉ báo dài nhất)
+    prefilterValue: 2e9,    // lọc sơ: GTGD phiên gần nhất từ 2 tỷ đồng (rổ chính thức: TB 20 phiên từ 5 tỷ)
+    useStrategies: 5,       // số chiến lược đứng đầu dùng để lọc mã (thêm dần nếu chưa đủ minPicks mã)
+    minPicks: 5,
+    maxPicks: 10,
+    freshMax: 3,            // tín hiệu mua bật trong 3 phiên gần nhất
+    minSessionFrac: 0.2,    // ước tính KL cả phiên: phần phiên đã qua tối thiểu 20%
+    rankShown: 10,
+    batchSize: 10,
+    refreshMs: 300000,      // tự lọc lại 5 phút/lần trong giờ giao dịch khi trang đang hiện
+  },
+
   // Trang cảnh báo Mua/Bán theo chiến lược (signals.html, js/signals.js). Chiến lược lấy từ js/backtest.js.
   signals: {
     // Phạm vi quét. featured = VST.config.heatmap.featured; vn30/hnx30 = rổ trong VST.config.priceboard.groups;

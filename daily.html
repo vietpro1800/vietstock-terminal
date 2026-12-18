@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="vi" data-page="daily" class="auth-checking">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <script src="js/theme.js?v=20270507"></script>
+  <script src="js/clock.js?v=20270507"></script>
+  <title>Chiến lược hôm nay · ThảoChi Stock</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="css/style.css?v=20270507">
+</head>
+<body>
+  <header class="topbar">
+    <h1 class="brand"><a href="dashboard.html">ThảoChi<span>Stock</span></a></h1>
+    <span class="page-tag">Chiến lược hôm nay</span>
+    <div class="status">
+      <span id="status-dot" class="dot"></span>
+      <span id="status-text">Đang tải…</span>
+    </div>
+    <div id="user-bar" class="user-bar"></div>
+  </header>
+
+  <div id="notice" class="notice" role="alert" hidden>
+    <span id="notice-text"></span>
+    <button id="notice-close" type="button" aria-label="Đóng thông báo">×</button>
+  </div>
+
+  <main class="dly">
+    <div id="dly-progress" class="hm-progress dly-progress" hidden>
+      <span id="dly-progress-text">Đang tải…</span>
+      <div class="bar"><i id="dly-progress-bar"></i></div>
+    </div>
+
+    <section class="panel dly-panel" aria-labelledby="dly-picks-title">
+      <div class="dly-head">
+        <h2 id="dly-picks-title">Mã có tín hiệu mua hôm nay</h2>
+        <button id="dly-refresh" type="button" class="btn btn-sm btn-primary">Lọc lại</button>
+      </div>
+      <p id="dly-picks-note" class="dim small">Đang lọc…</p>
+      <div class="pp-table-wrap">
+        <table class="pp-table dly-table">
+          <thead><tr><th>Mã</th><th class="num">Giá</th><th class="num">% hôm nay</th><th class="num" title="Khối lượng so với trung bình 20 phiên trước; phiên đang chạy dùng khối lượng ước tính cả phiên">KL / TB 20</th><th>Tín hiệu</th><th>Chiến lược chọn</th></tr></thead>
+          <tbody id="dly-picks"><tr><td colspan="6" class="state-msg is-loading">Đang lọc…</td></tr></tbody>
+        </table>
+      </div>
+      <p class="form-hint">Mỗi lần mở trang hoặc bấm F5 (và 5 phút/lần trong giờ giao dịch) web quét lại rổ mã bằng các chiến lược đứng đầu bảng
+        dưới, lấy tối đa 10 mã có tín hiệu mua vừa bật trong 3 phiên gần nhất, mã mới hôm nay lên trước. Giá trong phiên chậm vài phút.
+        Bấm mã để xem tổng quan mã.</p>
+    </section>
+
+    <section class="panel dly-panel" aria-labelledby="dly-rank-title">
+      <div class="dly-head">
+        <h2 id="dly-rank-title">Chiến lược hiệu quả nhất</h2>
+        <div id="dly-sort" class="seg" role="group" aria-label="Xếp theo">
+          <button type="button" data-v="score">Tổng hợp</button>
+          <button type="button" data-v="w">1 tuần</button>
+          <button type="button" data-v="m">1 tháng</button>
+          <button type="button" data-v="y">1 năm</button>
+        </div>
+      </div>
+      <p id="dly-rank-note" class="dim small">Đang xếp hạng…</p>
+      <div class="pp-table-wrap">
+        <table class="pp-table dly-table">
+          <thead><tr><th class="num">#</th><th>Chiến lược</th><th class="num">1 tuần</th><th class="num">1 tháng</th><th class="num">1 năm</th>
+            <th class="num" title="Tỷ lệ lệnh đã đóng có lãi trong 1 năm">Thắng</th><th class="num" title="Sụt giảm tối đa của danh mục trong 1 năm">Sụt giảm</th>
+            <th class="num" title="Điểm 0–100: thứ hạng ở khung 1 tuần (trọng số 1), 1 tháng (2), 1 năm (3)">Điểm</th></tr></thead>
+          <tbody id="dly-rank"><tr><td colspan="8" class="state-msg is-loading">Đang xếp hạng…</td></tr></tbody>
+        </table>
+      </div>
+      <div class="dly-actions">
+        <button id="dly-more" type="button" class="btn btn-sm" hidden>Xem cả</button>
+        <button id="dly-rerank" type="button" class="btn btn-sm">Tính lại xếp hạng</button>
+      </div>
+      <p class="form-hint">Mỗi chiến lược (50 chiến lược của Backtest, các chiến lược nổi tiếng của Quant và chiến lược bạn đã lưu ở Quant) được chạy
+        như một danh mục trong 1 năm gần nhất: vốn chung, tối đa 10 mã, mỗi mã 10% vốn, lô 100, phí, thuế, T+2, chỉ mua mã có giá trị giao dịch
+        TB 20 phiên từ 5 tỷ đồng. 1 tuần = 5 phiên, 1 tháng = 21 phiên gần nhất. Điểm tổng hợp ưu tiên chiến lược tốt đều ở cả 3 khung vì
+        xếp hạng 1 tuần rất nhiễu. Bảng tính lại sau mỗi phiên đã chốt (sau 15:00) và lưu trên máy này. Hàng tô đậm là chiến lược đang dùng để lọc mã.
+        Rổ mã là các mã đang thanh khoản hôm nay nên kết quả quá khứ có thể đẹp hơn thực tế.</p>
+    </section>
+  </main>
+
+  <footer class="footer">
+    Dữ liệu: nến ngày VNDirect (dchart). Kết quả quá khứ không bảo đảm kết quả tương lai. Tín hiệu chỉ mang tính tham khảo, không phải khuyến nghị đầu tư.
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
+  <script src="js/config.js?v=20270507"></script>
+  <script src="js/universe.js?v=20270507"></script>
+  <script src="js/auth.js?v=20270507"></script>
+  <script src="js/data.js?v=20270507"></script>
+  <script src="js/indicators.js?v=20270507"></script>
+  <script src="js/backtest.js?v=20270507"></script>
+  <script src="js/quant.js?v=20270507"></script>
+  <script src="js/daily.js?v=20270507"></script>
+  <script src="js/daily-page.js?v=20270507"></script>
+</body>
+</html>
