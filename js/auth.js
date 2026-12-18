@@ -46,9 +46,9 @@ window.VST = window.VST || {};
   // hẹn giờ làm mới, kết nối giá realtime SSI, quét lại tín hiệu… vẫn chạy và làm máy chậm, giật.
   // Ở đây trang ngầm báo document.hidden = true (như tab trình duyệt bị ẩn), khung phát 'visibilitychange' khi đổi tab
   // (shell.js activate) → mọi code đã có sẵn nhánh "tab bị ẩn" tự dừng, quay lại thì tự chạy tiếp.
-  // Không dừng: trang Quant (tab Cảnh báo báo tín hiệu / giá khi web đang mở), Cảnh báo Forex & Vàng / Coin, và
+  // Không dừng: trang Quant của cả 4 thị trường (tab Cảnh báo báo tín hiệu / giá khi web đang mở), và
   // Forex & Vàng / Coin khi còn cảnh báo giá chưa báo.
-  const KEEP_ALIVE = { quant: true, 'fx-signals': true, 'cr-signals': true };
+  const KEEP_ALIVE = { quant: true, 'us-quant': true, 'fx-quant': true, 'cr-quant': true };
   const ALERT_PAGES = { crypto: 'vst.crypto.alerts.v1', forex: 'vst.forex.alerts.v1' };
   function pendingAlerts(raw) {
     try {
@@ -268,32 +268,23 @@ window.VST = window.VST || {};
   // paper_portfolios, RLS has_page('paper')) lẫn 'us' (để tab Chứng khoán Mỹ không hiện với tài khoản chưa được cấp).
   const PAGES = [
     { id: 'overview', label: 'Tổng quan', desc: 'Chỉ số, top tăng giảm, tín hiệu mới' },
-    { id: 'daily', label: 'Mã báo mua hôm nay', tab: 'Hôm nay', desc: 'Top mã đang báo điểm mua trong phiên, lọc lại mỗi lần mở trang' },
     { id: 'dashboard', label: 'Đồ thị kỹ thuật', desc: 'Biểu đồ nến, chỉ báo, sổ lệnh', markets: ['vn', 'fx', 'cr', 'us'] },
     { id: 'priceboard', label: 'Bảng giá', desc: 'Giá realtime, VN30, ngành' },
     { id: 'heatmap', label: 'Bản đồ nhiệt', desc: 'Toàn cảnh thị trường theo ngành' },
-    { id: 'scan', label: 'Lọc mã', desc: 'Bộ lọc cổ phiếu theo tiêu chí' },
     { id: 'powerrank', label: 'Xếp hạng cơ bản', desc: 'Chấm điểm cơ bản, định giá, báo cáo' },
     { id: 'rrg', label: 'RRG', desc: 'Sức mạnh tương đối các ngành' },
-    { id: 'quant', label: 'Quant', desc: 'Backtest, xếp hạng 52 chiến lược, cảnh báo mua bán và cảnh báo giá, xoay vòng nhân tố' },
+    { id: 'quant', label: 'Quant', desc: 'Backtest, xếp hạng 52 chiến lược, cảnh báo mua bán và cảnh báo giá, mã báo mua hôm nay, lọc mã, xoay vòng nhân tố' },
     { id: 'paper', label: 'Danh mục giả lập', desc: 'Giao dịch giả lập theo chiến lược' },
     { id: 'reader', label: 'Đọc báo', desc: 'Tin tài chính trong và ngoài nước', markets: ['vn', 'fx', 'cr'] },
     { id: 'macro', label: 'Vĩ mô', desc: 'Lịch kinh tế, tin và số liệu vĩ mô thế giới', markets: ['vn', 'fx'] },
     { id: 'forex', label: 'Forex & Vàng', tab: 'Tổng quan', desc: 'Tỷ giá, sức mạnh tiền tệ, vàng, lãi suất, lịch kinh tế', markets: ['fx'] },
-    { id: 'fx-scan', label: 'Lọc Forex & Vàng', tab: 'Lọc cặp', desc: 'Lọc cặp tiền, vàng theo xu hướng, RSI, biến động', markets: ['fx'], perm: 'forex' },
-    { id: 'fx-backtest', label: 'Backtest Forex & Vàng', tab: 'Backtest', desc: 'Thử và xếp hạng chiến lược trên cặp tiền, vàng', markets: ['fx'], perm: 'forex' },
-    { id: 'fx-quant', label: 'Quant Forex & Vàng', tab: 'Quant', desc: 'Backtest cả rổ cặp tiền, xoay vòng nhân tố, chiến lược nổi tiếng', markets: ['fx'], perm: 'forex' },
-    { id: 'fx-signals', label: 'Cảnh báo Forex & Vàng', tab: 'Cảnh báo', desc: 'Tín hiệu mua bán theo chiến lược trên cặp tiền, vàng', markets: ['fx'], perm: 'forex' },
+    { id: 'fx-quant', label: 'Quant Forex & Vàng', tab: 'Quant', desc: 'Backtest cả rổ hoặc một cặp (đòn bẩy, bán khống), xếp hạng chiến lược, cảnh báo mua bán và cảnh báo giá, lọc cặp tiền và vàng, xoay vòng nhân tố', markets: ['fx'], perm: 'forex' },
     { id: 'crypto', label: 'Coin', tab: 'Tổng quan', desc: 'Tiền mã hóa: giá realtime, sợ hãi tham lam, bản đồ nhiệt, funding', markets: ['cr'] },
-    { id: 'cr-scan', label: 'Lọc coin', tab: 'Lọc coin', desc: 'Lọc coin theo kỹ thuật, khối lượng, biến động, vốn hóa, funding', markets: ['cr'], perm: 'crypto' },
-    { id: 'cr-backtest', label: 'Backtest Coin', tab: 'Backtest', desc: 'Thử và xếp hạng chiến lược trên coin', markets: ['cr'], perm: 'crypto' },
-    { id: 'cr-quant', label: 'Quant Coin', tab: 'Quant', desc: 'Backtest cả rổ coin, xoay vòng nhân tố, chiến lược nổi tiếng', markets: ['cr'], perm: 'crypto' },
-    { id: 'cr-signals', label: 'Cảnh báo Coin', tab: 'Cảnh báo', desc: 'Tín hiệu mua bán theo chiến lược trên coin', markets: ['cr'], perm: 'crypto' },
+    { id: 'cr-quant', label: 'Quant Coin', tab: 'Quant', desc: 'Backtest cả rổ hoặc một coin (đòn bẩy, bán khống), xếp hạng chiến lược, cảnh báo mua bán và cảnh báo giá, lọc coin, xoay vòng nhân tố', markets: ['cr'], perm: 'crypto' },
     { id: 'us', label: 'Chứng khoán Mỹ', tab: 'Tổng quan', desc: 'Chỉ số Mỹ, độ rộng S&P 500, ngành, top tăng giảm, tổng quan từng mã', markets: ['us'] },
     { id: 'us-heatmap', label: 'Bản đồ nhiệt Mỹ', tab: 'Bản đồ nhiệt', desc: 'S&P 500, Nasdaq 100 theo ngành, diện tích theo vốn hóa', markets: ['us'], perm: 'us' },
     { id: 'us-rrg', label: 'RRG Mỹ', tab: 'RRG', desc: 'Sức mạnh tương đối 11 ngành và cổ phiếu Mỹ so với S&P 500', markets: ['us'], perm: 'us' },
-    { id: 'us-scan', label: 'Lọc cổ phiếu Mỹ', tab: 'Lọc mã', desc: 'Lọc cổ phiếu, ETF Mỹ theo xu hướng, RSI, khối lượng, biến động', markets: ['us'], perm: 'us' },
-    { id: 'us-quant', label: 'Quant Chứng khoán Mỹ', tab: 'Quant', desc: 'Backtest, xếp hạng chiến lược, cảnh báo mua bán và cảnh báo giá cổ phiếu Mỹ, xoay vòng nhân tố', markets: ['us'], perm: 'us' },
+    { id: 'us-quant', label: 'Quant Chứng khoán Mỹ', tab: 'Quant', desc: 'Backtest, xếp hạng chiến lược, cảnh báo mua bán và cảnh báo giá, lọc cổ phiếu Mỹ, xoay vòng nhân tố', markets: ['us'], perm: 'us' },
     { id: 'us-paper', label: 'Danh mục giả lập Mỹ', tab: 'Danh mục giả lập', desc: 'Giao dịch giả lập cổ phiếu, ETF Mỹ theo chiến lược', markets: ['us'], perm: 'paper', also: 'us' },
     { id: 'temple', label: 'Khấn mã', desc: 'Thắp nhang, gõ mõ, xin quẻ' },
     { id: 'admin', label: 'Quản trị', desc: 'Duyệt, khóa và cấp quyền tài khoản', admin: true },
@@ -304,22 +295,34 @@ window.VST = window.VST || {};
   // order (tùy chọn): thứ tự tab của thị trường (mặc định theo thứ tự PAGES).
   const MARKETS = [
     { id: 'vn', label: 'Chứng khoán VN', short: 'Chứng khoán', home: 'overview', dock: ['overview', 'priceboard', 'dashboard', 'reader'], chart: 'VNINDEX' },
-    { id: 'fx', label: 'Forex & Vàng', short: 'Forex & Vàng', home: 'forex', dock: ['forex', 'dashboard', 'fx-quant', 'fx-signals'], chart: 'XAUUSD' },
-    { id: 'cr', label: 'Coin', short: 'Coin', home: 'crypto', dock: ['crypto', 'dashboard', 'cr-scan', 'cr-quant'], chart: 'BTCUSD' },
-    { id: 'us', label: 'Chứng khoán Mỹ', short: 'CK Mỹ', home: 'us', dock: ['us', 'dashboard', 'us-heatmap', 'us-scan'], chart: 'SPX',
-      order: ['us', 'dashboard', 'us-heatmap', 'us-rrg', 'us-scan', 'us-quant', 'us-paper'] },
+    { id: 'fx', label: 'Forex & Vàng', short: 'Forex & Vàng', home: 'forex', dock: ['forex', 'dashboard', 'fx-quant', 'reader'], chart: 'XAUUSD',
+      order: ['forex', 'dashboard', 'fx-quant', 'reader', 'macro'] },
+    { id: 'cr', label: 'Coin', short: 'Coin', home: 'crypto', dock: ['crypto', 'dashboard', 'cr-quant', 'reader'], chart: 'BTCUSD',
+      order: ['crypto', 'dashboard', 'cr-quant', 'reader'] },
+    { id: 'us', label: 'Chứng khoán Mỹ', short: 'CK Mỹ', home: 'us', dock: ['us', 'dashboard', 'us-heatmap', 'us-quant'], chart: 'SPX',
+      order: ['us', 'dashboard', 'us-heatmap', 'us-rrg', 'us-quant', 'us-paper'] },
   ];
 
   // Trang đã gộp vào trang khác: id cũ → { id trang mới, tab }. Link, lối tắt, trang mở lần cuối còn lưu id cũ đều mở trang mới
-  // (js/shell.js); file HTML cũ chỉ còn chuyển hướng. Backtest và Cảnh báo (VN, Mỹ) gộp vào Quant từ 18/12/2026.
+  // (js/shell.js); file HTML cũ chỉ còn chuyển hướng. Backtest và Cảnh báo (VN, Mỹ) gộp vào Quant từ 18/12/2026,
+  // Hôm nay (VN), Lọc mã (VN, Mỹ) và Backtest, Cảnh báo, Lọc của Forex & Vàng / Coin cũng gộp vào Quant cùng ngày.
   const PAGE_ALIAS = {
     backtest: { id: 'quant', tab: 'rank' },
     signals: { id: 'quant', tab: 'signals' },
+    daily: { id: 'quant', tab: 'daily' },
+    scan: { id: 'quant', tab: 'scan' },
     'us-backtest': { id: 'us-quant', tab: 'rank' },
     'us-signals': { id: 'us-quant', tab: 'signals' },
+    'us-scan': { id: 'us-quant', tab: 'scan' },
+    'fx-backtest': { id: 'fx-quant', tab: 'backtest' },
+    'fx-signals': { id: 'fx-quant', tab: 'signals' },
+    'fx-scan': { id: 'fx-quant', tab: 'scan' },
+    'cr-backtest': { id: 'cr-quant', tab: 'backtest' },
+    'cr-signals': { id: 'cr-quant', tab: 'signals' },
+    'cr-scan': { id: 'cr-quant', tab: 'scan' },
   };
-  // Mục quyền cũ vẫn mở được trang mới: tài khoản được cấp Backtest hoặc Cảnh báo (trước khi gộp) mở được Quant.
-  const LEGACY_PERMS = { quant: ['backtest', 'signals'] };
+  // Mục quyền cũ vẫn mở được trang mới: tài khoản được cấp Backtest, Cảnh báo, Hôm nay hoặc Lọc mã (trước khi gộp) mở được Quant.
+  const LEGACY_PERMS = { quant: ['backtest', 'signals', 'daily', 'scan'] };
   function marketsOf(page) { return (page && page.markets) || ['vn']; }
 
   // Tài khoản được mở trang id không. Admin mở mọi trang; người dùng thường: id (hoặc mục quyền `perm` của trang)

@@ -1,6 +1,9 @@
 // Trang Lọc coin (cr-scan.html, tab riêng của thị trường Coin): lọc top 100 coin theo vốn hóa, khối lượng, % thay đổi,
 // chỉ báo kỹ thuật từ nến ngày Binance và funding hợp đồng vĩnh cửu. Hàm thuần ở js/crypto-scan.js (VST.cryptoScan),
 // danh sách coin qua VST.CryptoSource, nến ngày qua VST.WorldSource (data.js). Chạy sau khi xác nhận đã đăng nhập.
+// Từ 18/12/2026 bộ máy này chạy trong tab "Lọc coin" của Quant Coin (cr-quant.html; cr-scan.html cũ chỉ còn chuyển hướng).
+// Ở đó (IN_QUANT) không gắn thanh tài khoản, trạng thái ghi vào #crs-status của tab, chỉ tải dữ liệu khi tab được mở lần đầu
+// (sự kiện vst:quant-tab từ js/quant-page.js).
 VST.auth.guard().then(function (ctx) {
   const cr = VST.crypto;
   const cs = VST.cryptoScan;
@@ -11,6 +14,7 @@ VST.auth.guard().then(function (ctx) {
   const MAX_ROWS = 100;
   const src = new VST.CryptoSource();
   const world = new VST.WorldSource(VST.config.globalAssets || []);
+  const IN_QUANT = /quant$/.test(document.documentElement.dataset.page || '');
   const kl = {};                   // mã Đồ thị kỹ thuật → { at, bars, m } | { at, err }
 
   if (VST.helpTips) VST.helpTips.mount({
@@ -28,12 +32,25 @@ VST.auth.guard().then(function (ctx) {
     marketsErr: '',
   };
 
-  VST.auth.mountUserBar($('user-bar'), ctx.profile, 'cr-scan');
+  if (!IN_QUANT) VST.auth.mountUserBar($('user-bar'), ctx.profile, 'cr-scan');
   build();
-  loadMarkets();
-  $('notice-close').addEventListener('click', function () { $('notice').hidden = true; });
+  if (IN_QUANT) {
+    let started = false;
+    const start = function () { if (started) return; started = true; loadMarkets(); };
+    document.addEventListener('vst:quant-tab', function (e) { if (e.detail && e.detail.tab === 'scan') start(); });
+    const pane = document.querySelector('[data-pane="scan"]');
+    if (pane && !pane.hidden) start();
+  } else {
+    loadMarkets();
+    $('notice-close').addEventListener('click', function () { $('notice').hidden = true; });
+  }
 
   function setStatus(kind, text) {
+    if (IN_QUANT) {
+      const el = $('crs-status');
+      if (el) { el.className = 'sg-status ' + kind; el.textContent = text; }
+      return;
+    }
     $('status-dot').className = 'dot ' + kind;
     $('status-text').textContent = text;
   }

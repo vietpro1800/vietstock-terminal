@@ -7,6 +7,9 @@ VST.auth.guard().then(function (ctx) {
   const $ = (id) => document.getElementById(id);
   // Trang Backtest của Forex & Vàng / Coin (<html data-market="fx|cr">) dùng chung file này: VST.markets cho
   // nguồn dữ liệu, mã, đơn vị USD, phí (T+0, bán khống, lô lẻ, đòn bẩy) và mốc so sánh.
+  // Từ 18/12/2026 trang Backtest Forex & Vàng / Coin chạy trong tab "Backtest" của Quant (fx-quant.html, cr-quant.html;
+  // fx-backtest.html / cr-backtest.html cũ chỉ còn chuyển hướng). Ở đó (IN_QUANT) không gắn thanh tài khoản; hộp thông báo dùng chung.
+  const IN_QUANT = /quant$/.test(document.documentElement.dataset.page || '');
   const MK = VST.markets ? VST.markets.current() : null;
   const M = VST.markets;
   const AQ = VST.assetQuant;
@@ -46,7 +49,7 @@ VST.auth.guard().then(function (ctx) {
   ];
   const rankState = { rows: null, hold: null, s: null, by: prefs.rankBy || 'totalReturn', group: '' };
 
-  VST.auth.mountUserBar($('user-bar'), ctx.profile, PAGE_ID);
+  if (!IN_QUANT) VST.auth.mountUserBar($('user-bar'), ctx.profile, PAGE_ID);
   buildForm();
 
   // ---------- Form ----------
@@ -118,7 +121,7 @@ VST.auth.guard().then(function (ctx) {
     });
     buildRank();
     buildOpt();
-    $('notice-close').addEventListener('click', hideNotice);
+    if (!IN_QUANT) $('notice-close').addEventListener('click', hideNotice);
     $('bt-export').addEventListener('click', exportTrades);
   }
 

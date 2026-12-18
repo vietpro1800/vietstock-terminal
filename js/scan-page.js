@@ -2,6 +2,9 @@
 // rồi lọc tức thì mỗi khi đổi tiêu chí. Chỉ chạy sau khi xác nhận đã đăng nhập và tài khoản đang hoạt động.
 // Trang có <html data-market="fx"> (fx-scan.html) dùng chung bộ máy cho cặp tiền + vàng (VST.markets, nến VST.WorldSource):
 // bỏ tiêu chí cần khối lượng / vùng giá vì tỷ giá ECB không có khối lượng và mỗi cặp một thang giá.
+// Chứng khoán Việt Nam và Mỹ: bộ máy này chạy trong tab "Lọc mã" của trang Quant (quant.html, us-quant.html; trang
+// scan.html / us-scan.html cũ chỉ còn chuyển hướng). Ở đó (IN_QUANT) không gắn thanh tài khoản và chỉ tải dữ liệu khi tab
+// Lọc mã được mở lần đầu (sự kiện vst:quant-tab từ js/quant-page.js).
 VST.auth.guard().then(function (ctx) {
   const cfg = VST.config.scan;
   const M = VST.markets;
@@ -25,6 +28,7 @@ VST.auth.guard().then(function (ctx) {
   const STORE_KEY = MK ? 'vst.scan.' + MK.id + '.v1' : 'vst.scan.v1';
   const CACHE_KEY = MK ? 'vst.scan.' + MK.id + '.cache.v1' : 'vst.scan.cache.v2';
   const SYMBOL_RE = /^[A-Z0-9]{2,12}$/;
+  const IN_QUANT = /quant$/.test(document.documentElement.dataset.page || '');
 
   // Đổi nguồn dữ liệu tại đây (cùng lớp với dashboard).
   const source = MK ? new VST.WorldSource(VST.config.globalAssets || []) : new VST.VndirectSource({ batchSize: cfg.batchSize });
@@ -81,10 +85,18 @@ VST.auth.guard().then(function (ctx) {
   });
   Object.keys(state.on).forEach(function (id) { if (!CRIT_OK(id)) delete state.on[id]; });
 
-  VST.auth.mountUserBar($('user-bar'), ctx.profile, MK ? MK.id + '-scan' : 'scan');
+  if (!IN_QUANT) VST.auth.mountUserBar($('user-bar'), ctx.profile, MK ? MK.id + '-scan' : 'scan');
   buildControls();
   render();
-  if (!restoreCache()) load();
+  let started = false;
+  const start = function () { if (started) return; started = true; if (!restoreCache()) load(); };
+  if (IN_QUANT) {
+    document.addEventListener('vst:quant-tab', function (e) { if (e.detail && e.detail.tab === 'scan') start(); });
+    const pane = document.querySelector('[data-pane="scan"]');
+    if (pane && !pane.hidden) start();
+  } else {
+    start();
+  }
 
   // ---------- Điều khiển ----------
 
@@ -155,7 +167,7 @@ VST.auth.guard().then(function (ctx) {
     $('scan-reload').addEventListener('click', load);
     $('scan-export').addEventListener('click', exportCsv);
     $('scan-watch').addEventListener('click', addToWatchlist);
-    $('notice-close').addEventListener('click', function () { $('notice').hidden = true; });
+    if (!IN_QUANT) $('notice-close').addEventListener('click', function () { $('notice').hidden = true; });
   }
 
   function buildCriteria() {
