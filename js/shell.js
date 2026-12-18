@@ -354,6 +354,7 @@
   function pageId(id) {
     if (id === 'index') return DEFAULT_PAGE;
     if (id === 'analysis') return 'dashboard';
+    if (VST.auth.PAGE_ALIAS[id]) return VST.auth.PAGE_ALIAS[id].id;
     return id;
   }
 
@@ -401,6 +402,13 @@
       id = 'dashboard';
       search = '?' + qs.toString();
     }
+    const alias = VST.auth.PAGE_ALIAS[id];
+    if (alias) { // trang đã gộp (Backtest, Cảnh báo → Quant): mở trang mới ở tab tương ứng
+      const qs = new URLSearchParams(search || '');
+      qs.set('tab', alias.tab);
+      id = alias.id;
+      search = '?' + qs.toString();
+    }
     if (!allowed) return PAGES.some((p) => p.id === id);
     const page = allowed.find((p) => p.id === id);
     if (!page) { // trang chưa được cấp (hoặc trang quản trị với người không có quyền): báo, không mở
@@ -432,9 +440,11 @@
       // Dashboard đang mở: đổi mã ngay, không tải lại trang.
       const qs = new URLSearchParams(search);
       const sym = qs.get('symbol');
-      let dash = null;
+      let dash = null, pageNav = null;
       try { dash = f.el.contentWindow.VST && f.el.contentWindow.VST.dashboard; } catch (e) { /* bỏ qua */ }
+      try { pageNav = f.el.contentWindow.VST && f.el.contentWindow.VST.pageNav; } catch (e) { /* bỏ qua */ }
       if (id === 'dashboard' && sym && dash) dash.selectSymbol(sym.trim().toUpperCase(), qs.get('tab'));
+      else if (pageNav && !f.loading && /^\?tab=[a-z-]+$/.test(search)) pageNav(search); // chỉ đổi tab (Quant): không tải lại
       else if (search !== f.search) { f.loading = true; f.el.src = frameUrl(id, search); }
       f.search = search;
     }

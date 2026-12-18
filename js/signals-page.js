@@ -6,6 +6,10 @@
 // so với VN-Index / VN30); chiến lược theo khối lượng chỉ quét mã có khối lượng (Binance). Không có bảng giá SSI:
 // giá hiện tại = giá đóng cửa nến ngày mới nhất, quét lại định kỳ. Cảnh báo giá dùng chung danh sách với trang
 // Forex & Vàng (vst.forex.alerts.v1, mã cặp) / Coin (vst.crypto.alerts.v1, mã coin như BTC).
+// Chứng khoán Việt Nam và Mỹ: bộ máy này chạy trong tab "Cảnh báo" của trang Quant (quant.html, us-quant.html; trang
+// signals.html / us-signals.html cũ chỉ còn chuyển hướng). Ở đó (IN_QUANT) không gắn thanh tài khoản, trạng thái ghi vào
+// #sg-status của tab, chỉ bắt đầu quét tín hiệu khi tab Cảnh báo được mở lần đầu (sự kiện vst:quant-tab từ js/quant-page.js);
+// cảnh báo giá vẫn chạy ngay khi trang mở.
 VST.auth.guard().then(function (ctx) {
   const cfg = VST.config;
   const scfg = cfg.signals;
@@ -17,6 +21,7 @@ VST.auth.guard().then(function (ctx) {
   const uni = MK ? null : VST.universe;
   const esc = VST.escapeHtml;
   const $ = (id) => document.getElementById(id);
+  const IN_QUANT = /quant$/.test(document.documentElement.dataset.page || '');
   const STORE_KEY = MK ? 'vst.signals.' + MK.id + '.v1' : 'vst.signals.v1';
   const SEEN_KEY = MK ? 'vst.signals.' + MK.id + '.seen.v1' : 'vst.signals.seen.v1';
   const ALERT_KEY = MK ? ({ cr: 'vst.crypto.alerts.v1', fx: 'vst.forex.alerts.v1', us: 'vst.us.alerts.v1' })[MK.id] : 'vst.pricealerts.v1';
@@ -56,6 +61,7 @@ VST.auth.guard().then(function (ctx) {
     fresh: new Set(),   // tín hiệu chưa thấy ở lần mở trước
     lastScan: 0,
     loadToken: 0,
+    started: !IN_QUANT,   // trong trang Quant: đã mở tab Cảnh báo lần nào chưa
     dirty: false,
     alerts: loadAlerts(), // cảnh báo giá (js/price-alerts.js)
     lastPx: {},           // mã → giá khớp trước đó (cho "cắt lên / cắt xuống")
@@ -80,11 +86,18 @@ VST.auth.guard().then(function (ctx) {
     { key: 'sessions', label: 'T+' },
   ];
 
-  VST.auth.mountUserBar($('user-bar'), ctx.profile, MK ? MK.id + '-signals' : 'signals');
+  if (!IN_QUANT) VST.auth.mountUserBar($('user-bar'), ctx.profile, MK ? MK.id + '-signals' : 'signals');
   buildControls();
   bindAlerts();
   if (state.alerts.some((a) => !a.firedAt)) watchRealtime();
-  load(false);
+  if (IN_QUANT) {
+    const startScan = function () { if (state.started) return; state.started = true; load(false); };
+    document.addEventListener('vst:quant-tab', function (e) { if (e.detail && e.detail.tab === 'signals') startScan(); });
+    const pane = document.querySelector('[data-pane="signals"]');
+    if (pane && !pane.hidden) startScan();
+  } else {
+    load(false);
+  }
   setInterval(autoRefresh, 60000);
   if (MK) setInterval(pollAlerts, 60000);
   if (MK && MK.id === 'cr' && VST.CryptoSource && VST.crypto) {
@@ -111,7 +124,7 @@ VST.auth.guard().then(function (ctx) {
             '" max="' + d.max + '" step="' + d.step + '" value="' + esc(v) + '">';
         return '<label class="form-field"><span>' + esc(d.label) + '</span>' + ctrl + '</label>';
       }).join('');
-      const note = st.intraday ? 'Chỉ chạy ở Backtest và Danh mục giả lập (cần nến trong ngày).'
+      const note = st.intraday ? (IN_QUANT ? 'Chỉ chạy ở Danh mục giả lập (cần nến trong ngày).' : 'Chỉ chạy ở Backtest và Danh mục giả lập (cần nến trong ngày).')
         : st.derivativeOnly ? 'Chỉ quét các mã phái sinh (phạm vi "Phái sinh").'
         : MK && MK.id === 'fx' && NO_VOL.indexOf(id) < 0 ? 'Cần khối lượng: chỉ quét vàng và EUR/USD (Binance), các cặp lấy giá ECB không có khối lượng.' : '';
       return '<div class="sg-strat">' +
@@ -339,6 +352,7 @@ VST.auth.guard().then(function (ctx) {
 
   // Trong giờ giao dịch: quét lại định kỳ để bắt tín hiệu mới của phiên hôm nay.
   function autoRefresh() {
+    if (!state.started) return;
     if (MK) {
       // Coin giao dịch 24/7; Forex & Vàng nghỉ thứ Bảy, Chủ nhật (giờ UTC).
       const wd = new Date().getUTCDay();
@@ -563,7 +577,7 @@ VST.auth.guard().then(function (ctx) {
         } catch (e) { /* một số trình duyệt di động chỉ cho thông báo qua service worker */ }
       });
       if (fresh.length > 5) {
-        try { new Notification('Có thêm ' + (fresh.length - 5) + ' tín hiệu mới', { body: 'Mở trang Cảnh báo để xem.' }); } catch (e) { /* bỏ qua */ }
+        try { new Notification('Có thêm ' + (fresh.length - 5) + ' tín hiệu mới', { body: IN_QUANT ? 'Mở tab Cảnh báo ở trang Quant để xem.' : 'Mở trang Cảnh báo để xem.' }); } catch (e) { /* bỏ qua */ }
       }
     }
     state.rows.forEach((r) => state.seen.keys.add(sg.key(r.symbol, r.sig)));
@@ -703,6 +717,12 @@ VST.auth.guard().then(function (ctx) {
   function isTodayBar(t) { return fmtDate(t) === fmtDate(Math.floor(Date.now() / 1000)); }
 
   function setStatus(kind, text) {
+    if (IN_QUANT) {
+      // Không ghi đè trạng thái chung của trang Quant: ghi vào dòng trạng thái riêng của tab Cảnh báo.
+      const el = $('sg-status');
+      if (el) { el.className = 'sg-status ' + kind; el.textContent = text; }
+      return;
+    }
     $('status-dot').className = 'dot ' + kind;
     $('status-text').textContent = text;
   }

@@ -342,6 +342,73 @@
     throws(function () { q.rotation({ symbols: syms, bars: bars }, { capital: 1e9, start: T0 + 300 * DAY, topN: 1, weights: { roic: 100 } }); }, /lịch sử/);
   });
 
+  // ---------- Chiến lược có sẵn trong bộ ghép, phạm vi mới, cảnh báo thang đo ----------
+
+  test('Điều kiện theo chiến lược có sẵn khớp tín hiệu của chính chiến lược đó', function () {
+    const bars = mk(walk(400, 7, 0.001));
+    const sig = bt.STRATEGIES.maCross.signals(bars, bt.defaultParams('maCross'), {});
+    const buy = q.ruleSignals(q.cleanRules({ entry: { conds: [{ s: 'maCross', when: 'buy' }] }, exit: { conds: [{ s: 'maCross', when: 'sell' }] } }), bars);
+    let nBuy = 0;
+    for (let i = 0; i < bars.length; i++) {
+      eq(buy.entry[i], !!sig.entry[i] && !sig.exit[i], 'mua phiên ' + i);
+      eq(buy.exit[i], !!sig.exit[i], 'bán phiên ' + i);
+      if (buy.entry[i]) nBuy++;
+    }
+    ok(nBuy > 0, 'có tín hiệu mua');
+    // "đang ở trạng thái mua": bật từ phiên báo mua tới trước phiên báo bán.
+    const hold = q.ruleSignals(q.cleanRules({ entry: { conds: [{ s: 'maCross', when: 'hold' }] }, exit: { conds: [{ s: 'maCross', when: 'sell' }] } }), bars);
+    let state = false;
+    for (let i = 0; i < bars.length; i++) {
+      if (sig.exit[i]) state = false; else if (sig.entry[i]) state = true;
+      eq(hold.entry[i], state, 'trạng thái phiên ' + i);
+    }
+  });
+
+  test('Ghép chiến lược có sẵn với chỉ báo bằng VÀ / HOẶC; lookback và mô tả', function () {
+    const bars = mk(walk(400, 3, 0.001));
+    const base = { s: 'maCross', when: 'hold' };
+    const rsi = { a: { k: 'rsi', n: 14 }, op: 'lt', b: { k: 'const', v: 70 } };
+    const and = q.ruleSignals(q.cleanRules({ entry: { join: 'and', conds: [base, rsi] }, exit: { conds: [{ s: 'maCross', when: 'sell' }] } }), bars);
+    const or = q.ruleSignals(q.cleanRules({ entry: { join: 'or', conds: [base, rsi] }, exit: { conds: [{ s: 'maCross', when: 'sell' }] } }), bars);
+    const one = q.ruleSignals(q.cleanRules({ entry: { conds: [base] }, exit: { conds: [{ s: 'maCross', when: 'sell' }] } }), bars);
+    for (let i = 0; i < bars.length; i++) {
+      if (and.entry[i]) ok(one.entry[i], 'VÀ chặt hơn phiên ' + i);
+      if (one.entry[i]) ok(or.entry[i], 'HOẶC rộng hơn phiên ' + i);
+    }
+    const rules = q.cleanRules({ entry: { conds: [base, rsi] }, exit: { conds: [{ s: 'maCross', when: 'sell' }] } });
+    ok(q.rulesLookback(rules) >= bt.STRATEGIES.maCross.lookback(bt.defaultParams('maCross')), 'lookback đủ cho chiến lược');
+    ok(/Chiến lược \d+\. .* đang ở trạng thái mua/.test(q.describe({ mode: 'rules', rules: rules, universe: 'vn30', capital: 1e8 })), 'mô tả');
+    const sf = q.signalFn({ mode: 'rules', rules: rules });
+    eq(sf.needsIndex, false);
+  });
+
+  test('Chiến lược phái sinh / trong ngày không dùng được trong bộ ghép', function () {
+    const bad = Object.keys(bt.STRATEGIES).filter(function (id) { return bt.STRATEGIES[id].derivativeOnly || bt.STRATEGIES[id].intraday; });
+    ok(bad.length > 0);
+    bad.forEach(function (id) {
+      throws(function () { q.cleanRules({ entry: { conds: [{ s: id, when: 'buy' }] }, exit: { conds: [{ s: 'maCross', when: 'sell' }] } }); }, /chiến lược/i);
+    });
+    throws(function () { q.cleanRules({ entry: { conds: [{ s: 'khongco', when: 'buy' }] }, exit: { conds: [{ s: 'maCross', when: 'sell' }] } }); });
+    const idx = Object.keys(bt.STRATEGIES).find(function (id) { const st = bt.STRATEGIES[id]; return st.needsIndex && !st.derivativeOnly && !st.intraday; });
+    if (idx) eq(q.signalFn({ mode: 'rules', rules: { entry: { conds: [{ s: idx, when: 'buy' }] }, exit: { conds: [{ s: idx, when: 'sell' }] } } }).needsIndex, true, 'cần VN-Index');
+  });
+
+  test('Phạm vi UPCoM và toàn bộ 3 sàn', function () {
+    eq(q.UNIVERSES.indexOf('upcom') >= 0 && q.UNIVERSES.indexOf('all') >= 0, true);
+    eq(q.normalizeConfig({ mode: 'preset', strategy: 'maCross', universe: 'upcom', capital: 1e8 }).universe, 'upcom');
+    eq(q.normalizeConfig({ mode: 'preset', strategy: 'maCross', universe: 'all', capital: 1e8 }).universe, 'all');
+    eq(q.normalizeConfig({ mode: 'preset', strategy: 'maCross', universe: 'xyz', capital: 1e8 }).universe, 'vn30');
+  });
+
+  test('Cảnh báo so hai đại lượng khác thang đo', function () {
+    const w = q.scaleWarnings({ entry: { conds: [{ a: { k: 'macd' }, op: 'xup', b: { k: 'sma', n: 50 } }] }, exit: { conds: [{ a: { k: 'close' }, op: 'lt', b: { k: 'sma', n: 50 } }] } });
+    eq(w.length, 1);
+    ok(/MACD/.test(w[0]) && /mua/.test(w[0]));
+    eq(q.scaleWarnings({ entry: { conds: [{ a: { k: 'macd' }, op: 'xup', b: { k: 'macdsig' } }, { a: { k: 'rsi', n: 14 }, op: 'lt', b: { k: 'const', v: 30 } }, { s: 'maCross', when: 'buy' }] },
+      exit: { conds: [{ a: { k: 'volume' }, op: 'gt', b: { k: 'volsma', n: 20, m: 1.5 } }] } }).length, 0, 'cùng thang đo / số cố định');
+    eq(q.scaleWarnings({ entry: { conds: [{ a: { k: 'rsi', n: 14 }, op: 'gt', b: { k: 'close' } }] }, exit: { conds: [] } }).length, 1, 'RSI so với giá');
+  });
+
   // ---------- Báo cáo ----------
   const failed = results.filter(function (r) { return !r.ok; });
   if (isNode) {

@@ -1173,6 +1173,32 @@ body.qt-modal-open { overflow: hidden; }
   .qt-lib-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
+/* Quant: tab Xếp hạng dùng chung form Chiến lược (ẩn phần chọn chiến lược), tab Cảnh báo (bộ máy trang Cảnh báo cũ, .sg). */
+.qt-form.is-rank .qt-strat-only { display: none !important; }
+.qt-form:not(.is-rank) .qt-rank-only { display: none !important; }
+.qt-add-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.qt-cond-st { grid-template-columns: minmax(0, 1fr) 40px; }
+.qt-cond-st > .qt-st, .qt-cond-st > .qt-when { grid-column: 1; min-width: 0; }
+.qt-cond-st > .qt-del { grid-column: 2; grid-row: 1 / span 2; align-self: center; padding: 0; min-width: 40px; }
+.qt-rule-warn p { margin: 0; font-size: 12px; line-height: 1.5; }
+.qt-rule-warn p + p { margin-top: 6px; }
+.qt-sg { padding: 0; grid-column: 1 / -1; }
+.sg-status { margin-left: 6px; font-size: 12px; font-weight: 400; color: var(--text-dim); }
+.sg-status.error { color: var(--down); }
+@media (min-width: 600px) {
+  .qt-cond-st { grid-template-columns: minmax(0, 1fr) minmax(0, 200px) 40px; }
+  .qt-cond-st > .qt-st, .qt-cond-st > .qt-when, .qt-cond-st > .qt-del { grid-column: auto; grid-row: auto; }
+}
+@media (min-width: 1000px) {
+  .qt-cond-st { grid-template-columns: minmax(0, 1fr) 40px; }
+  .qt-cond-st > .qt-st, .qt-cond-st > .qt-when { grid-column: 1; }
+  .qt-cond-st > .qt-del { grid-column: 2; grid-row: 1 / span 2; }
+  .qt.qt-wide .qt-sg { grid-column: 1 / -1; }
+}
+@media (min-width: 1400px) {
+  .qt-sg { grid-column: 1 / -1; grid-row: 3; }
+}
+
 /* ---------- Trang RRG ---------- */
 .rrg { display: grid; gap: var(--gutter); padding: var(--gutter); max-width: 1400px; margin: 0 auto; }
 .rrg-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

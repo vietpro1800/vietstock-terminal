@@ -173,8 +173,8 @@ alter table public.profiles add column if not exists pages text[];
 
 -- Lần đầu thêm cột: tài khoản đang có giữ nguyên quyền cũ (mọi mục).
 update public.profiles
-set pages = array['overview','daily','dashboard','priceboard','heatmap','scan','powerrank','rrg','backtest',
-                  'quant','signals','paper','reader','macro','forex','crypto','us','temple']
+set pages = array['overview','daily','dashboard','priceboard','heatmap','scan','powerrank','rrg',
+                  'quant','paper','reader','macro','forex','crypto','us','temple']
 where pages is null;
 
 alter table public.profiles alter column pages set not null;
@@ -192,9 +192,19 @@ create table if not exists public.page_defaults (
 comment on table public.page_defaults is 'Các mục chức năng tài khoản mới được mở (admin chọn ở trang Quản trị).';
 
 insert into public.page_defaults (id, pages)
-values (true, array['overview','daily','dashboard','priceboard','heatmap','scan','powerrank','rrg','backtest',
-                    'quant','signals','paper','reader','macro','forex','crypto','us','temple'])
+values (true, array['overview','daily','dashboard','priceboard','heatmap','scan','powerrank','rrg',
+                    'quant','paper','reader','macro','forex','crypto','us','temple'])
 on conflict (id) do nothing;
+
+-- 18/12/2026: trang Backtest và Cảnh báo gộp vào Quant (tab Xếp hạng chiến lược, tab Cảnh báo). Tài khoản và quyền mặc định
+-- đang có 'backtest' hoặc 'signals' được thêm 'quant' (giữ nguyên mục cũ; js/auth.js cũng coi mục cũ là quyền mở Quant).
+update public.profiles
+set pages = array_append(pages, 'quant')
+where pages && array['backtest','signals'] and not ('quant' = any(pages));
+
+update public.page_defaults
+set pages = array_append(pages, 'quant')
+where pages && array['backtest','signals'] and not ('quant' = any(pages));
 
 alter table public.page_defaults enable row level security;
 revoke all on public.page_defaults from anon, authenticated;

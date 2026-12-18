@@ -68,7 +68,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   Coin: Tổng quan (`crypto`), Lọc coin (`cr-scan`), Backtest (`cr-backtest`), Quant (`cr-quant`), Cảnh báo (`cr-signals`), Đồ thị kỹ thuật, Đọc báo.
   **Chứng khoán Mỹ** (thị trường thứ tư, `MARKETS` id `us`, trang có `data-market="us"`): Tổng quan (`us`, `us.html` + `js/us-page.js`, lớp CSS `usp-`: chỉ số Mỹ, độ rộng S&P 500,
   11 ngành theo ETF SPDR, top tăng giảm, tổng quan từng mã `us.html?symbol=AAPL`), Bản đồ nhiệt (`us-heatmap`, `js/us-heatmap-page.js`), RRG (`us-rrg`, dùng chung `js/rrg-page.js`, `VST.config.rrg.us`),
-  Lọc mã (`us-scan`), Backtest (`us-backtest`), Quant (`us-quant`), Cảnh báo (`us-signals`), Danh mục giả lập (`us-paper`, dùng chung `js/paper-page.js`), Đồ thị kỹ thuật, Đọc báo.
+  Lọc mã (`us-scan`), Quant (`us-quant`, có tab Xếp hạng chiến lược và Cảnh báo), Danh mục giả lập (`us-paper`, dùng chung `js/paper-page.js`), Đồ thị kỹ thuật, Đọc báo.
   Trang con dùng quyền `perm: 'us'`; riêng `us-paper` có `perm: 'paper'` + `also: 'us'` (cần cả hai mục, vì lưu chung bảng `paper_portfolios` với RLS `has_page('paper')`; dòng Mỹ có `config.market = 'us'`, trang VN bỏ qua các dòng này).
   Mã Mỹ: `js/us-universe.js` (`VST.usUniverse`, sinh bằng `tools/build_us_universe.py`: S&P 500 + Nasdaq 100 cuối 2025, ETF, chỉ số, 11 ngành); mã nội bộ trùng mã VN thêm đuôi `US` (CAT → `CATUS`, BRK.B → `BRKB`),
   hiển thị bằng `VST.assets.display(mã)`; `VST.assets.us(mã)` / `usFromTicker` / `usList`; ô tìm mã (`A.search`) tìm chung VN, Forex & Vàng, Coin, Mỹ. `js/us-market.js` (`VST.usMarket`) thuần:
@@ -76,7 +76,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   Dữ liệu `VST.UsSource` (`data.js`) qua edge function `vst-us` (Yahoo Finance nến + giá, Nasdaq screener; giá chậm ~15 phút, điều chỉnh tách cổ phiếu nhưng không điều chỉnh cổ tức). Kiểm thử: `node tests/us-market.test.js`.
   **Điện thoại (< 768px)**: thanh điều hướng dưới `#shell-dock` (lớp `body.has-dock`, ẩn hàng tab trên `#shell-navwrap`): 4 trang chính của thị trường đang chọn (`MARKETS[].dock`; Chứng khoán: Tổng quan / Bảng giá / Đồ thị / Đọc báo; trang đang mở ngoài 4 trang này thay ô cuối) + nút "Tất cả" mở bảng `#shell-more` mọi trang được cấp, nhóm theo thị trường (có nút mở ô tìm nhanh).
   **Trang chạy ngầm tự dừng**: `auth.js` đè `document.hidden` / `visibilityState` trong iframe không có class `active` (coi như tab bị ẩn), `shell.js` `activate()` phát `visibilitychange` cho iframe đổi trạng thái →
-  hẹn giờ làm mới, giá realtime SSI, Radar… của trang ngầm dừng, quay lại thì chạy tiếp. Không dừng (`VST.auth.pausable`): `signals`, `fx-signals`, `cr-signals`, và `crypto` / `forex` khi còn cảnh báo giá chưa báo.
+  hẹn giờ làm mới, giá realtime SSI, Radar… của trang ngầm dừng, quay lại thì chạy tiếp. Không dừng (`VST.auth.pausable`): `quant` (vì tab Cảnh báo), `fx-signals`, `cr-signals`, và `crypto` / `forex` khi còn cảnh báo giá chưa báo.
   Trang Xếp hạng cơ bản lấy giá cuối bằng `MarketSnapshotSource` (3 lệnh) khi phiên cuối đã có số liệu cả sàn, mã thiếu / trong phiên mới tải nến từng mã.
   Trang trong khung đang tải (iframe mới / đổi địa chỉ, `frames[id].loading`) → vạch tiến trình mảnh `#shell-progress` trên cùng vùng trang (tự tắt sau 20 giây nếu trang không báo nạp xong).
   **Bảng phím tắt**: phím "?" (ngoài ô nhập, cả trong trang con — `auth.js` `isHelpKey` gọi `VST.shell.help`) → hộp `#shell-help` (tạo bằng JS, danh sách `HELP` trong `shell.js`; thêm phím tắt mới thì ghi vào đây).
@@ -215,7 +215,9 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     Tín hiệu phiên i chỉ được dùng dữ liệu đến phiên i (kiểm thử "không dùng dữ liệu tương lai" chạy cho mọi chiến lược).
     Xếp hạng: `VST.backtest.rank(bars, opts)` chạy mọi chiến lược cùng thiết lập → bảng xếp theo `RANK_KEYS`
     (tổng LN, CAGR, Sharpe, sụt giảm tối đa, tỷ lệ thắng, profit factor; chiến lược không có giao dịch xếp cuối), `sortRank` đổi tiêu chí;
-    trang Backtest có nút "Xếp hạng cả N chiến lược" (`#bt-rank`, số lấy theo `STRATEGIES`).
+    trang Backtest Forex / Coin có nút "Xếp hạng cả N chiến lược" (`#bt-rank`). Chứng khoán VN / Mỹ: tab **Xếp hạng chiến lược** của Quant
+    (`?tab=rank`, `runRank` trong `quant-page.js`): chạy mọi chiến lược trừ phái sinh / trong ngày (`Q.ruleStrategyOk`) qua `Q.portfolio`
+    trên phạm vi đang chọn với tham số mặc định, lọc trước theo GTGD TB 20 phiên, bấm tên → mở tab Chiến lược ở chế độ mẫu và chạy.
   - `js/chart.js` — biểu đồ kỹ thuật dashboard (KLineChart `klinecharts@10.0.3`, Apache-2.0), làm theo tính năng TradingView
     nhưng giữ giao diện riêng; hàm định dạng dùng chung `VST.fmt*`. `new VST.ChartView(els, { valueMarks: true, onStudiesChange, isActive })`, `destroy()` gỡ biểu đồ.
     **Khối lượng** (chỉ báo `vol`) nằm chung khung giá: trục riêng không hiện thang `vst_vol_axis` (`volRange`: cột cao nhất = 20% dưới cùng), trục giá chừa khoảng dưới
@@ -350,7 +352,14 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     hằng tháng (chỉ nhân tố có lịch sử giá: động lượng, xu hướng mượt kiểu Clenow, biến động thấp, thanh khoản; giá trị/chất
     lượng/ROIC chỉ có số liệu hiện tại nên chỉ dùng ở `currentScores`), `LIBRARY` 15 chiến lược nổi tiếng có nguồn (tác giả,
     sách/bài nghiên cứu, lưu ý điều chỉnh cho Việt Nam; không ghi số hiệu quả họ quảng cáo), `todaySignals`, `normalizeConfig`,
-    `toPaperConfig`. `js/quant-page.js` — logic
+    `toPaperConfig`. Điều kiện chiến lược trong quy tắc: `{ s: id, when: 'buy'|'sell'|'hold' }` (`WHEN`, `ruleStrategyOk`,
+    `ruleSignals(rules, bars, { index })`, `rulesNeedIndex`), `scaleWarnings(rules)` báo so sánh 2 vế khác thang đo
+    (giá với khối lượng, RSI với giá…; "SMA 50 × 1" = hệ số nhân của vế phải). `UNIVERSES` thêm `upcom`, `all` (toàn bộ 3 sàn).
+    Trang Quant VN / Mỹ gộp trang Backtest và Cảnh báo cũ: tab `rank` và `signals` (`?tab=` hoặc `VST.pageNav('?tab=…')`),
+    tab Cảnh báo chạy `signals-page.js` trong `.qt-sg` (`IN_QUANT`, chỉ tải khi mở tab, sự kiện `vst:quant-tab`).
+    `backtest.html`, `signals.html`, `us-backtest.html`, `us-signals.html` chỉ còn là trang chuyển hướng; `auth.js` `PAGE_ALIAS`
+    đổi id cũ sang `quant`/`us-quant` + tab, `LEGACY_PERMS` cho tài khoản có quyền cũ `backtest`/`signals` mở được `quant`.
+    `js/quant-page.js` — logic
     `quant.html`; lưu chiến lược ở bảng `quant_strategies` (Supabase, RLS theo chủ sở hữu, tối đa 30/tài khoản), thiếu bảng
     thì lưu `localStorage`. Chỉ chiến lược có sẵn mới đẩy được sang `paper_portfolios`.
     Kiểm thử: `node tests/quant.test.js` (phải đạt hết nếu sửa `quant.js` hoặc `backtest.js`).
@@ -553,7 +562,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   - `js/universe.js` — danh sách ~1500 cổ phiếu toàn 3 sàn (HOSE/HNX/UPCoM) theo ngành ICB (`VST.universe`: `sectors`,
     `info[mã]` = sàn/ngành, `all`). **File sinh tự động** bằng `python3 tools/build_universe.py` (nguồn: dữ liệu
     `symbols.json` của vnstock-js) — không sửa tay; chạy lại script để cập nhật mã mới niêm yết/hủy niêm yết.
-    Chỉ nạp ở `rrg.html`, `scan.html`, `heatmap.html`, `signals.html`, `paper.html`, `temple.html`, `overview.html` (sau `config.js`).
+    Chỉ nạp ở `rrg.html`, `scan.html`, `heatmap.html`, `quant.html`, `paper.html`, `temple.html`, `overview.html` (sau `config.js`).
   - `js/rrg.js` — tính RRG thuần (chỉ số ngành, RS-Ratio, RS-Momentum; `summarize(points, tail, back)` cắt đuôi lùi `back` kỳ). `js/rrg-chart.js` — vẽ RRG bằng SVG.
     Thanh thời gian dưới biểu đồ (`.rrg-time`: nút ▶ `#rrg-play`, thanh trượt `#rrg-date`) xem lùi / chạy lại các ngày như RRG của StockCharts (`VST.config.rrg` `maxBack`, `playFrom`, `playMs`);
     trang giữ cả chuỗi điểm `it.full` nên kéo thanh chỉ cắt lại, không tính lại chỉ số ngành. Nút `#rrg-export` "Xuất CSV" tải bảng xếp hạng đang hiện (vùng, RS-Ratio, RS-Momentum, % giá, ngày đang xem trên thanh thời gian).
@@ -597,7 +606,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
 ## Đăng nhập & phân quyền (Supabase Auth)
 
 - Mọi trang dashboard (hiện là `index.html` (khung), `overview.html`, `daily.html`, `dashboard.html`, `priceboard.html`, `heatmap.html`, `scan.html`, `powerrank.html`, `rrg.html`,
-  `backtest.html`, `signals.html`, `paper.html`, `reader.html`, `macro.html`, `forex.html`, `crypto.html`, `temple.html`, `admin.html`, `fx-*.html`, `cr-*.html`, `us.html`, `us-*.html`) phải: đặt `class="auth-checking"` trên `<html>`,
+  `quant.html`, `paper.html`, `reader.html`, `macro.html`, `forex.html`, `crypto.html`, `temple.html`, `admin.html`, `fx-*.html`, `cr-*.html`, `us.html`, `us-*.html`) phải: đặt `class="auth-checking"` trên `<html>`,
   nạp supabase-js + `config.js` + `auth.js`, và chỉ chạy code trang bên trong `VST.auth.guard().then(...)`
   (`guard({ admin: true })` cho trang quản trị). Chưa đăng nhập / chưa `active` → tự chuyển về `login.html`.
 - Bảng `profiles`: `role` ∈ admin/user, `status` ∈ pending/active/locked. Người mới luôn là `pending`.

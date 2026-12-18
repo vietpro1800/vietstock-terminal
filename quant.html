@@ -39,6 +39,8 @@
 
     <nav id="qt-tabs" class="tabs qt-tabs" role="tablist">
       <button type="button" role="tab" data-tab="strategy" class="active" aria-selected="true">Chiến lược</button>
+      <button type="button" role="tab" data-tab="rank" aria-selected="false">Xếp hạng chiến lược</button>
+      <button type="button" role="tab" data-tab="signals" aria-selected="false">Cảnh báo</button>
       <button type="button" role="tab" data-tab="factor" aria-selected="false">Xoay vòng nhân tố</button>
       <button type="button" role="tab" data-tab="library" aria-selected="false">Chiến lược nổi tiếng</button>
     </nav>
@@ -56,10 +58,12 @@
     </section>
 
     <!-- ===== Tab Chiến lược ===== -->
-    <form id="qt-form" class="panel bt-form qt-form" data-pane="strategy" autocomplete="off" novalidate>
-      <h2>Tạo chiến lược</h2>
+    <form id="qt-form" class="panel bt-form qt-form" data-pane="strategy rank" autocomplete="off" novalidate>
+      <h2 id="qt-form-title">Tạo chiến lược</h2>
+      <p class="form-hint qt-rank-only">Chạy lần lượt mọi chiến lược có sẵn (tham số mặc định) trên phạm vi bên dưới, cùng vốn, tỷ trọng,
+        phí và cắt lỗ / chốt lời, rồi xếp hạng. Phạm vi một mã giống xếp hạng của trang Backtest cũ; cả rổ hoặc toàn sàn dùng vốn chung như Quant.</p>
 
-      <div class="form-field">
+      <div class="form-field qt-strat-only">
         <span id="qt-mode-label">Cách tạo</span>
         <div id="qt-mode" class="seg qt-seg2" role="group" aria-labelledby="qt-mode-label">
           <button type="button" data-mode="preset" class="active">Mẫu có sẵn</button>
@@ -67,12 +71,12 @@
         </div>
       </div>
 
-      <div id="qt-lib-note" class="qt-lib-note" role="status" hidden></div>
+      <div id="qt-lib-note" class="qt-lib-note qt-strat-only" role="status" hidden></div>
 
-      <div id="qt-preset">
+      <div id="qt-preset" class="qt-strat-only">
         <div id="qt-templates" class="qt-templates" role="group" aria-label="Mẫu chiến lược"></div>
         <label class="form-field">
-          <span>Hoặc chọn trong 52 chiến lược của trang Backtest</span>
+          <span>Hoặc chọn trong các chiến lược có sẵn</span>
           <select id="qt-strategy" class="input"></select>
         </label>
         <p id="qt-strategy-desc" class="form-hint"></p>
@@ -80,7 +84,7 @@
         <button id="qt-to-rules" type="button" class="btn btn-block qt-small-btn">Mở mẫu này trong bộ ghép quy tắc</button>
       </div>
 
-      <div id="qt-rules" hidden>
+      <div id="qt-rules" class="qt-strat-only" hidden>
         <div class="qt-rule-side">
           <div class="qt-rule-head"><b>Điều kiện mua</b>
             <select id="qt-entry-join" class="input qt-join" aria-label="Cách ghép điều kiện mua">
@@ -88,7 +92,10 @@
             </select>
           </div>
           <div id="qt-entry" class="qt-conds"></div>
-          <button type="button" class="btn qt-small-btn" data-add="entry">+ Thêm điều kiện mua</button>
+          <div class="qt-add-row">
+            <button type="button" class="btn qt-small-btn" data-add="entry">+ Điều kiện chỉ báo</button>
+            <button type="button" class="btn qt-small-btn" data-add-st="entry">+ Chiến lược có sẵn</button>
+          </div>
         </div>
         <div class="qt-rule-side">
           <div class="qt-rule-head"><b>Điều kiện bán</b>
@@ -97,10 +104,17 @@
             </select>
           </div>
           <div id="qt-exit" class="qt-conds"></div>
-          <button type="button" class="btn qt-small-btn" data-add="exit">+ Thêm điều kiện bán</button>
+          <div class="qt-add-row">
+            <button type="button" class="btn qt-small-btn" data-add="exit">+ Điều kiện chỉ báo</button>
+            <button type="button" class="btn qt-small-btn" data-add-st="exit">+ Chiến lược có sẵn</button>
+          </div>
         </div>
+        <div id="qt-rule-warn" class="bt-warn qt-rule-warn" role="status" hidden></div>
         <p class="form-hint">Tín hiệu tính theo giá đóng cửa, khớp ở giá mở cửa phiên sau. "Đỉnh/Đáy N phiên trước" không gồm phiên hiện tại.
-          Ô "×" bên phải là hệ số nhân, ví dụ 1,5 × KL trung bình 20.</p>
+          Ô "×" bên phải là hệ số nhân: "SMA 50 × 1" là đúng đường SMA 50 của giá, "KL TB 20 × 1,5" là gấp rưỡi khối lượng trung bình.
+          Chỉ so hai đại lượng cùng thang đo (giá với giá, MACD với đường tín hiệu MACD hoặc số 0, RSI với số).
+          "+ Chiến lược có sẵn" dùng một trong các chiến lược có sẵn (tham số mặc định) làm điều kiện: báo mua, báo bán hoặc đang ở trạng thái mua.
+          Ghép nhiều điều kiện bằng "Thỏa tất cả (VÀ)" hoặc "Thỏa một (HOẶC)".</p>
       </div>
 
       <div class="form-row">
@@ -122,6 +136,8 @@
             <option value="vn30">VN30</option>
             <option value="hose">Toàn sàn HOSE</option>
             <option value="hnx">Toàn sàn HNX</option>
+            <option value="upcom">Toàn sàn UPCoM</option>
+            <option value="all">Toàn bộ 3 sàn</option>
           </select>
         </label>
         <label id="qt-symbol-field" class="form-field">
@@ -178,8 +194,9 @@
           "tỷ trọng mỗi lệnh" × giá trị danh mục, giữ tối đa "số mã" cùng lúc.</p>
       </details>
 
-      <button id="qt-run" type="submit" class="btn btn-primary btn-block">Chạy backtest</button>
-      <div class="qt-form-actions">
+      <button id="qt-run" type="submit" class="btn btn-primary btn-block qt-strat-only">Chạy backtest</button>
+      <button id="qt-rank-run" type="submit" class="btn btn-primary btn-block qt-rank-only">Xếp hạng chiến lược</button>
+      <div class="qt-form-actions qt-strat-only">
         <button id="qt-save" type="button" class="btn">Lưu chiến lược</button>
         <button id="qt-wf-run" type="button" class="btn">Kiểm chứng</button>
       </div>
@@ -245,6 +262,34 @@
       </section>
     </div>
 
+    <!-- ===== Tab Xếp hạng chiến lược (thay trang Backtest) ===== -->
+    <div class="qt-out" data-pane="rank" hidden>
+      <section id="qt-rank-empty" class="panel qt-empty">
+        <h2>Xếp hạng chiến lược</h2>
+        <p class="dim">Chọn phạm vi (một mã, một rổ hoặc toàn sàn), kỳ và vốn ở bên trái rồi bấm "Xếp hạng". Trang chạy lần lượt từng
+          chiến lược có sẵn với tham số mặc định và xếp theo chỉ số bạn chọn. Toàn sàn cần tải dữ liệu nhiều mã nên chạy lâu hơn.</p>
+      </section>
+      <section id="qt-rank" class="panel bt-rank" hidden aria-live="polite">
+        <div class="bt-head">
+          <h2 id="qt-rank-title">Xếp hạng chiến lược</h2>
+          <span id="qt-rank-range" class="unit"></span>
+        </div>
+        <div class="bt-rank-ctrl">
+          <label class="form-field"><span>Xếp theo</span><select id="qt-rank-by" class="input"></select></label>
+          <label class="form-field"><span>Nhóm</span><select id="qt-rank-group" class="input"></select></label>
+        </div>
+        <p id="qt-rank-sum" class="bt-rank-sum"></p>
+        <div class="table-scroll">
+          <table class="board bt-table bt-rank-table">
+            <thead id="qt-rank-head"></thead>
+            <tbody id="qt-rank-body"></tbody>
+          </table>
+        </div>
+        <p class="form-hint">Bấm tiêu đề cột để xếp theo cột đó, bấm tên chiến lược để mở ở tab Chiến lược và xem chi tiết giao dịch.
+          Số GD: số giao dịch đã đóng, "+n" là số vị thế còn mở cuối kỳ.</p>
+      </section>
+    </div>
+
     <!-- ===== Tab Xoay vòng nhân tố ===== -->
     <form id="qf-form" class="panel bt-form qt-form" data-pane="factor" autocomplete="off" novalidate hidden>
       <h2>Xoay vòng nhân tố</h2>
@@ -258,6 +303,8 @@
             <option value="vn30">VN30</option>
             <option value="hose">Toàn sàn HOSE</option>
             <option value="hnx">Toàn sàn HNX</option>
+            <option value="upcom">Toàn sàn UPCoM</option>
+            <option value="all">Toàn bộ 3 sàn</option>
           </select>
         </label>
         <label class="form-field">
@@ -321,8 +368,77 @@
       </section>
     </div>
 
+    <!-- ===== Tab Cảnh báo (thay trang Cảnh báo: tín hiệu nhiều chiến lược và cảnh báo giá, js/signals-page.js) ===== -->
+    <div class="sg qt-sg" data-pane="signals" hidden>
+      <section class="panel sg-set" aria-labelledby="sg-set-title">
+        <h2 id="sg-set-title">Thiết lập cảnh báo</h2>
+        <div class="form-field">
+          <span>Chiến lược</span>
+          <div id="sg-strategies" class="sg-strategies"></div>
+        </div>
+        <label class="form-field"><span>Phạm vi mã</span>
+          <select id="sg-scope" class="input"></select></label>
+        <div class="form-field">
+          <span id="sg-window-label">Tín hiệu trong</span>
+          <div id="sg-window" class="seg" role="group" aria-labelledby="sg-window-label"></div>
+        </div>
+        <div class="sg-set-actions">
+          <button id="sg-reload" type="button" class="btn btn-sm btn-primary">Quét lại</button>
+          <button id="sg-notify" type="button" class="btn btn-sm">Bật thông báo</button>
+        </div>
+        <p class="form-hint">Tín hiệu tính theo giá đóng cửa của phiên báo, cùng quy tắc với tab Chiến lược. Mỗi đợt tín hiệu
+          liên tiếp chỉ báo một lần. Trong giờ giao dịch trang tự quét lại 5 phút/lần; quét khi đã mở tab này, thông báo chỉ hiện khi web đang mở.</p>
+      </section>
+
+      <section class="panel sg-main" aria-labelledby="sg-title">
+        <div class="sg-head">
+          <h2 id="sg-title">Tín hiệu Mua/Bán <small id="sg-status" class="sg-status"></small></h2>
+          <div class="sg-tools">
+            <div id="sg-side-filter" class="seg" role="group" aria-label="Lọc theo loại tín hiệu">
+              <button type="button" data-v="all">Tất cả</button>
+              <button type="button" data-v="buy">Mua</button>
+              <button type="button" data-v="sell">Bán</button>
+            </div>
+            <button id="sg-export" type="button" class="btn btn-sm" disabled title="Tải danh sách tín hiệu đang hiện (đúng bộ lọc và thứ tự sắp xếp) về máy dạng CSV, mở bằng Excel / Google Sheets">Xuất CSV</button>
+          </div>
+        </div>
+        <p id="sg-summary" class="sg-summary dim">Đang tải…</p>
+        <div class="sg-wrap">
+          <div class="pp-table-wrap">
+            <table class="pp-table sg-table">
+              <thead id="sg-head"></thead>
+              <tbody id="sg-list"></tbody>
+            </table>
+          </div>
+          <div id="sg-loading" class="loading">
+            <div class="hm-progress">
+              <span id="sg-progress-text">Đang quét…</span>
+              <div class="bar"><i id="sg-progress-bar"></i></div>
+            </div>
+          </div>
+        </div>
+        <p class="form-hint">Lãi/lỗ: Mua = % giá tăng từ giá đóng cửa ngày báo đến giá hiện tại; Bán = % giá giảm từ ngày báo
+          (bán rồi giá giảm là có lợi). T+ = số phiên kể từ phiên báo (T+0 = phiên gần nhất; mua ở T+0 thì từ T+2 mới bán được).</p>
+      </section>
+
+      <section class="panel sg-price" aria-labelledby="sga-title">
+        <h2 id="sga-title">Cảnh báo giá</h2>
+        <form id="sga-form" class="sga-form" autocomplete="off">
+          <label class="form-field"><span>Mã</span><input id="sga-symbol" class="input" type="text" placeholder="HPG" maxlength="10" autocapitalize="characters" spellcheck="false" required></label>
+          <label class="form-field"><span>Điều kiện</span><select id="sga-op" class="input"></select></label>
+          <label class="form-field"><span id="sga-unit">Giá (nghìn đồng)</span><input id="sga-value" class="input" type="number" step="0.01" min="0.01" inputmode="decimal" required></label>
+          <label class="form-field sga-note"><span>Ghi chú (không bắt buộc)</span><input id="sga-note" class="input" type="text" maxlength="120"></label>
+          <button type="submit" class="btn btn-sm btn-primary">Thêm cảnh báo</button>
+        </form>
+        <p id="sga-msg" class="form-hint" hidden></p>
+        <ul id="sga-list" class="sga-list"></ul>
+        <p class="form-hint">Báo một lần khi giá khớp realtime chạm điều kiện (chỉ cổ phiếu, khi trang Quant đang mở), có thông báo trình duyệt nếu đã bật.
+          "Cắt lên / cắt xuống" cần giá đi qua mức đó; "Tăng / Giảm từ" tính theo % so với tham chiếu. Lưu trên máy này.</p>
+      </section>
+    </div>
+
     <!-- ===== Theo dõi ===== -->
-    <aside class="qt-side">
+    <aside class="qt-side" data-pane="strategy rank factor library">
       <section class="panel">
         <div class="bt-head"><h2>Chiến lược đã lưu</h2><span id="qt-saved-count" class="unit"></span></div>
         <ul id="qt-saved" class="qt-saved"></ul>
@@ -333,7 +449,7 @@
         <div id="qt-today" class="qt-today"><p class="dim small">Chạy backtest để xem mã nào vừa có tín hiệu theo chiến lược đang chọn.</p></div>
         <div class="qt-side-actions">
           <button id="qt-to-paper" type="button" class="btn btn-block" disabled>Đẩy sang Danh mục giả lập</button>
-          <a class="btn btn-block" href="signals.html">Mở trang Cảnh báo Mua/Bán</a>
+          <button type="button" class="btn btn-block" data-goto-tab="signals">Xem tab Cảnh báo Mua/Bán</button>
         </div>
         <p id="qt-paper-note" class="form-hint"></p>
       </section>
@@ -368,5 +484,8 @@
   <script src="js/paper.js?v=20270510"></script>
   <script src="js/quant.js?v=20270510"></script>
   <script src="js/quant-page.js?v=20270510"></script>
+  <script src="js/signals.js?v=20270510"></script>
+  <script src="js/price-alerts.js?v=20270510"></script>
+  <script src="js/signals-page.js?v=20270510"></script>
 </body>
 </html>
