@@ -99,10 +99,10 @@
     VST.config.supabase = VST.config.supabase || { url: '', publishableKey: '' };
     require(path.join(__dirname, '../js/auth.js'));
     const p = VST.auth.pausable;
-    eq(p('scan'), true, 'Lọc mã');
+    eq(p('paper'), true, 'Danh mục giả lập');
     eq(p('priceboard'), true, 'Bảng giá');
     eq(p('quant'), false, 'Quant (tab Cảnh báo) luôn chạy');
-    eq(p('cr-signals'), false);
+    ['us-quant', 'fx-quant', 'cr-quant'].forEach((id) => eq(p(id), false, id + ' (tab Cảnh báo) luôn chạy'));
     eq(p(''), false, 'khung');
     const store = { 'vst.crypto.alerts.v1': JSON.stringify([{ id: 1, firedAt: 5 }, { id: 2 }]), 'vst.forex.alerts.v1': JSON.stringify([{ id: 1, firedAt: 5 }]) };
     const get = (k) => store[k] || null;

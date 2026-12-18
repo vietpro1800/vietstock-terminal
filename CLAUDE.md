@@ -65,11 +65,13 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   từ 900px tên web | ô thị trường | hàng tab `#shell-navwrap` (co giãn) | trạng thái, nút nằm cùng **1 dòng** (900–1499px trạng thái chỉ còn chấm màu); hàng tab `#shell-nav` chỉ hiện các trang của thị trường đang chọn (`PAGES[].markets`, mặc định `['vn']`, hàm `VST.auth.marketsOf`; nhãn ngắn trên tab = `PAGES[].tab`). Bấm một thị trường → mở lại trang đã xem gần nhất của thị trường đó
   (lưu `localStorage` `vst.shell.market.v1` = `{ market, last }`); tài khoản chỉ được mở trang của 1 thị trường thì ẩn hàng nút. Đồ thị kỹ thuật, Đọc báo dùng chung mọi thị trường (`VST.dashboard.marketOf()` cho biết mã đang xem thuộc thị trường nào).
   Trang của Forex & Vàng / Coin có `PAGES[].perm` = `forex` / `crypto`: dùng chung quyền của trang tổng quan thị trường đó (`canOpen` kiểm `perm || id`; trang Quản trị không hiện cột riêng cho các trang này), không cần đổi Supabase.
-  Forex & Vàng: Tổng quan (`forex`), Lọc cặp (`fx-scan`), Backtest (`fx-backtest`), Quant (`fx-quant`), Cảnh báo (`fx-signals`), Đồ thị kỹ thuật, Vĩ mô, Đọc báo.
-  Coin: Tổng quan (`crypto`), Lọc coin (`cr-scan`), Backtest (`cr-backtest`), Quant (`cr-quant`), Cảnh báo (`cr-signals`), Đồ thị kỹ thuật, Đọc báo.
+  Forex & Vàng: Tổng quan (`forex`), Đồ thị kỹ thuật, Quant (`fx-quant`), Đọc báo, Vĩ mô. Coin: Tổng quan (`crypto`), Đồ thị kỹ thuật, Quant (`cr-quant`), Đọc báo.
+  Thứ tự tab mọi thị trường theo Chứng khoán VN (`MARKETS[].order`, kiểm ở `tests/permissions.test.js`). Từ 18/12/2026 Quant Forex & Vàng / Coin có tab Xếp hạng chiến lược, Cảnh báo
+  (`js/signals-page.js`), Lọc cặp (`js/scan-page.js`) / Lọc coin (`js/crypto-scan-page.js`, lớp `.qt-crs`), Backtest (`js/backtest-page.js`, lớp `.qt-bt`: một mã, đòn bẩy, bán khống, tối ưu tham số);
+  `fx-scan`, `fx-backtest`, `fx-signals`, `cr-scan`, `cr-backtest`, `cr-signals` chỉ còn file chuyển hướng + `PAGE_ALIAS`. Các bộ máy nhúng nhận `IN_QUANT = /quant$/.test(data-page)`.
   **Chứng khoán Mỹ** (thị trường thứ tư, `MARKETS` id `us`, trang có `data-market="us"`): Tổng quan (`us`, `us.html` + `js/us-page.js`, lớp CSS `usp-`: chỉ số Mỹ, độ rộng S&P 500,
   11 ngành theo ETF SPDR, top tăng giảm, tổng quan từng mã `us.html?symbol=AAPL`), Bản đồ nhiệt (`us-heatmap`, `js/us-heatmap-page.js`), RRG (`us-rrg`, dùng chung `js/rrg-page.js`, `VST.config.rrg.us`),
-  Lọc mã (`us-scan`), Quant (`us-quant`, có tab Xếp hạng chiến lược và Cảnh báo), Danh mục giả lập (`us-paper`, dùng chung `js/paper-page.js`), Đồ thị kỹ thuật, Đọc báo.
+  Quant (`us-quant`, có tab Xếp hạng chiến lược, Cảnh báo, Lọc mã; `us-scan.html` chỉ còn chuyển hướng), Danh mục giả lập (`us-paper`, dùng chung `js/paper-page.js`), Đồ thị kỹ thuật, Đọc báo.
   Trang con dùng quyền `perm: 'us'`; riêng `us-paper` có `perm: 'paper'` + `also: 'us'` (cần cả hai mục, vì lưu chung bảng `paper_portfolios` với RLS `has_page('paper')`; dòng Mỹ có `config.market = 'us'`, trang VN bỏ qua các dòng này).
   Mã Mỹ: `js/us-universe.js` (`VST.usUniverse`, sinh bằng `tools/build_us_universe.py`: S&P 500 + Nasdaq 100 cuối 2025, ETF, chỉ số, 11 ngành); mã nội bộ trùng mã VN thêm đuôi `US` (CAT → `CATUS`, BRK.B → `BRKB`),
   hiển thị bằng `VST.assets.display(mã)`; `VST.assets.us(mã)` / `usFromTicker` / `usList`; ô tìm mã (`A.search`) tìm chung VN, Forex & Vàng, Coin, Mỹ. `js/us-market.js` (`VST.usMarket`) thuần:
@@ -77,7 +79,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   Dữ liệu `VST.UsSource` (`data.js`) qua edge function `vst-us` (Yahoo Finance nến + giá, Nasdaq screener; giá chậm ~15 phút, điều chỉnh tách cổ phiếu nhưng không điều chỉnh cổ tức). Kiểm thử: `node tests/us-market.test.js`.
   **Điện thoại (< 768px)**: thanh điều hướng dưới `#shell-dock` (lớp `body.has-dock`, ẩn hàng tab trên `#shell-navwrap`): 4 trang chính của thị trường đang chọn (`MARKETS[].dock`; Chứng khoán: Tổng quan / Bảng giá / Đồ thị / Đọc báo; trang đang mở ngoài 4 trang này thay ô cuối) + nút "Tất cả" mở bảng `#shell-more` mọi trang được cấp, nhóm theo thị trường (có nút mở ô tìm nhanh).
   **Trang chạy ngầm tự dừng**: `auth.js` đè `document.hidden` / `visibilityState` trong iframe không có class `active` (coi như tab bị ẩn), `shell.js` `activate()` phát `visibilitychange` cho iframe đổi trạng thái →
-  hẹn giờ làm mới, giá realtime SSI, Radar… của trang ngầm dừng, quay lại thì chạy tiếp. Không dừng (`VST.auth.pausable`): `quant` (vì tab Cảnh báo), `fx-signals`, `cr-signals`, và `crypto` / `forex` khi còn cảnh báo giá chưa báo.
+  hẹn giờ làm mới, giá realtime SSI, Radar… của trang ngầm dừng, quay lại thì chạy tiếp. Không dừng (`VST.auth.pausable`): Quant của 4 thị trường (vì tab Cảnh báo), và `crypto` / `forex` khi còn cảnh báo giá chưa báo.
   Trang Xếp hạng cơ bản lấy giá cuối bằng `MarketSnapshotSource` (3 lệnh) khi phiên cuối đã có số liệu cả sàn, mã thiếu / trong phiên mới tải nến từng mã.
   Trang trong khung đang tải (iframe mới / đổi địa chỉ, `frames[id].loading`) → vạch tiến trình mảnh `#shell-progress` trên cùng vùng trang (tự tắt sau 20 giây nếu trang không báo nạp xong).
   **Bảng phím tắt**: phím "?" (ngoài ô nhập, cả trong trang con — `auth.js` `isHelpKey` gọi `VST.shell.help`) → hộp `#shell-help` (tạo bằng JS, danh sách `HELP` trong `shell.js`; thêm phím tắt mới thì ghi vào đây).
@@ -364,7 +366,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     `quant.html`; lưu chiến lược ở bảng `quant_strategies` (Supabase, RLS theo chủ sở hữu, tối đa 30/tài khoản), thiếu bảng
     thì lưu `localStorage`. Chỉ chiến lược có sẵn mới đẩy được sang `paper_portfolios`.
     Kiểm thử: `node tests/quant.test.js` (phải đạt hết nếu sửa `quant.js` hoặc `backtest.js`).
-  - **Hôm nay – mã báo mua** (`daily.html`, id `daily`, nhãn quyền "Mã báo mua hôm nay", tab "Hôm nay" ngay sau Tổng quan;
+  - **Hôm nay – mã báo mua** (từ 18/12/2026 là tab "Hôm nay" của Quant VN, `quant.html?tab=daily`; `daily.html` chỉ còn chuyển hướng, quyền cũ `daily` / `scan` vẫn mở Quant qua `LEGACY_PERMS`;
     lớp CSS `dly-`): một bảng duy nhất, top 5–10 mã đang báo điểm mua cho kiểu mua nhanh giữ ngắn. Không có vùng mua/cắt lỗ/mục
     tiêu, không xếp hạng chiến lược (Việt bỏ ý đó). `js/daily.js` hàm thuần `VST.daily`: `sessionFraction`/`projectToday` quy KL phiên
     đang chạy ra ước tính cả phiên (sàn 20%); `metricsAt` theo `BUY`: điểm mua = giá tăng, trên MA20, cách MA20 ≤ 15%, không sát trần

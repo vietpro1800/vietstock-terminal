@@ -1,87 +1,23 @@
 <!DOCTYPE html>
-<html lang="vi" data-page="cr-scan" data-market="cr" class="auth-checking">
+<html lang="vi">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20270512"></script>
-  <script src="js/clock.js?v=20270512"></script>
-  <title>Lọc coin · ThảoChi Stock</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270512">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Lọc coin đã chuyển vào Quant Coin · ThảoChi Stock</title>
+  <!-- Trang Lọc coin đã gộp vào trang Quant Coin (tab "Lọc coin"). File này chỉ còn chuyển hướng để link và dấu trang cũ không lỗi 404.
+       Trong khung ứng dụng (iframe) mở thẳng trang mới; mở riêng thì về khung index.html#cr-quant?tab=scan. -->
+  <script>
+    (function () {
+      var inFrame;
+      try { inFrame = window.self !== window.top; } catch (e) { inFrame = true; }
+      var qs = new URLSearchParams(window.location.search);
+      qs.set('tab', 'scan');
+      window.location.replace(inFrame ? 'cr-quant.html?' + qs.toString() : 'index.html#cr-quant?' + qs.toString());
+    })();
+  </script>
 </head>
-<body class="crpage fitpage">
-  <header class="topbar">
-    <h1 class="brand"><a href="dashboard.html">ThảoChi<span>Stock</span></a></h1>
-    <span class="page-tag">Lọc coin</span>
-    <div class="status">
-      <span id="status-dot" class="dot"></span>
-      <span id="status-text">Đang tải…</span>
-    </div>
-    <div id="user-bar" class="user-bar"></div>
-  </header>
-
-  <div id="notice" class="notice" role="alert" hidden>
-    <span id="notice-text"></span>
-    <button id="notice-close" type="button" aria-label="Đóng thông báo">×</button>
-  </div>
-
-
-  <main class="cr">
-    <section class="panel cr-tile cr-scan fit-col" aria-labelledby="cr-scan-title">
-      <div class="cr-head">
-        <h2 id="cr-scan-title" class="cr-h">Lọc coin</h2>
-        <div id="crs-presets" class="seg crs-presets" role="group" aria-label="Bộ lọc mẫu"></div>
-      </div>
-      <div id="crs-crit" class="crs-crit"></div>
-      <div class="crs-bar">
-        <p id="crs-msg" class="crs-msg state-msg" role="status" aria-live="polite"></p>
-        <div class="crs-actions">
-          <button id="crs-clear" type="button" class="btn btn-sm">Bỏ mọi tiêu chí</button>
-          <button id="crs-reload" type="button" class="btn btn-sm">Tải lại dữ liệu</button>
-        </div>
-      </div>
-      <div class="cr-table-wrap crs-wrap fit-grow">
-        <table class="cr-table crs-table">
-          <thead>
-            <tr>
-              <th data-ssort="name" class="cr-left">Coin</th>
-              <th class="cr-num">Giá (USD)</th>
-              <th data-ssort="chg24h" class="cr-num">24 giờ</th>
-              <th data-ssort="chg30" class="cr-num cr-opt">30 ngày</th>
-              <th data-ssort="rsi" class="cr-num">RSI 14</th>
-              <th data-ssort="d50" class="cr-num cr-opt">So với MA50</th>
-              <th data-ssort="vol30" class="cr-num cr-opt2">Biến động</th>
-              <th data-ssort="volRatio" class="cr-num cr-opt2">KL / TB 20</th>
-              <th data-ssort="funding" class="cr-num cr-opt2">Funding</th>
-              <th data-ssort="cap" class="cr-num cr-opt">Vốn hóa</th>
-              <th class="go-chart-col"><span class="sr-only">Đồ thị</span></th>
-            </tr>
-          </thead>
-          <tbody id="crs-rows"><tr><td colspan="11" class="cr-empty dim">Đang tải…</td></tr></tbody>
-        </table>
-      </div>
-      <p class="cr-note dim">Lọc trong top 100 (bỏ stablecoin, token gói). Chỉ số kỹ thuật tính từ nến ngày Binance (giờ UTC), biến động = độ lệch chuẩn lợi suất 30 ngày năm hóa, KL / TB 20 = khối lượng phiên đã đóng gần nhất so với trung bình 20 phiên trước, funding = kỳ gần nhất của hợp đồng vĩnh cửu Binance. Coin thiếu số liệu của một tiêu chí thì không đạt tiêu chí đó. Bấm một dòng để mở Đồ thị kỹ thuật; muốn chạy chiến lược trên các coin, dùng tab Quant hoặc Backtest.</p>
-    </section>
-  </main>
-
-  <footer class="footer">
-    Dữ liệu: CoinGecko (danh sách top 100), Binance (nến ngày, funding hợp đồng vĩnh cửu). Chỉ mang tính tham khảo, không phải khuyến nghị đầu tư.
-  </footer>
-
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20270512"></script>
-  <script src="js/auth.js?v=20270512"></script>
-  <script src="js/data.js?v=20270512"></script>
-  <script src="js/crypto.js?v=20270512"></script>
-  <script src="js/help-tips.js?v=20270512"></script>
-  <script src="js/assets.js?v=20270512"></script>
-  <script src="js/markets.js?v=20270512"></script>
-  <script src="js/indicators.js?v=20270512"></script>
-  <script src="js/crypto-scan.js?v=20270512"></script>
-  <script src="js/crypto-scan-page.js?v=20270512"></script>
+<body>
+  <p>Trang Lọc coin đã chuyển vào trang Quant Coin, tab "Lọc coin". <a href="index.html#cr-quant?tab=scan">Mở Quant</a></p>
 </body>
 </html>

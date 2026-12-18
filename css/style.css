@@ -1400,6 +1400,39 @@ body.qt-modal-open { overflow: hidden; }
   body.fitpage .scan > .bt-disclaimer { padding: 6px 12px; font-size: 12px; }
 }
 
+/* Quant: tab Hôm nay (.qt-dly, chỉ VN) và Lọc mã (.qt-scan) = bộ máy trang Hôm nay / Lọc mã cũ, gộp vào Quant 18/12/2026.
+   Màn hẹp xếp chồng như trang cũ; từ 1400px (body.fitpage-2xl) tab chiếm cả hàng dưới thanh tab, mỗi ô cuộn bên trong. */
+.qt .qt-dly, .qt .qt-scan { padding: 0; max-width: none; margin: 0; grid-column: 1 / -1; min-width: 0; }
+.qt .dly-progress[hidden] { display: grid !important; visibility: hidden; } /* giữ chỗ thanh tiến trình (.qt [hidden] ẩn hẳn) */
+.dly-disc { margin: 0; }
+@media (min-width: 1400px) {
+  .qt .qt-dly, .qt .qt-scan { grid-row: 3; }
+}
+@media (min-width: 1400px) and (min-height: 560px) {
+  body.fitpage-2xl .qt .qt-dly { grid-template-rows: minmax(0, 1fr) auto; align-items: stretch; min-height: 0; }
+  body.fitpage-2xl .qt .qt-scan { grid-template-columns: 360px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; align-items: stretch; min-height: 0; }
+  body.fitpage-2xl .qt-scan .scan-form, html.embedded body.fitpage-2xl .qt-scan .scan-form { position: static; max-height: none; }
+  body.fitpage-2xl .qt-scan .scan-result .scan-table-wrap { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  body.fitpage-2xl .qt-scan .scan-result .table-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+  body.fitpage-2xl .qt-scan > .bt-disclaimer, body.fitpage-2xl .dly-disc { padding: 6px 12px; font-size: 12px; }
+}
+
+/* Quant Forex & Vàng / Coin: tab Backtest (.qt-bt = trang Backtest cũ, giữ đòn bẩy, bán khống, tối ưu tham số) và
+   tab Lọc coin (.qt-crs = trang Lọc coin cũ), gộp vào Quant 18/12/2026. Từ 1400px mỗi ô cuộn bên trong như các tab khác. */
+.qt .qt-bt, .qt .qt-crs { padding: 0; grid-column: 1 / -1; min-width: 0; }
+@media (min-width: 1400px) {
+  .qt .qt-bt, .qt .qt-crs { grid-row: 3; }
+}
+@media (min-width: 1400px) and (min-height: 560px) {
+  body.fitpage-2xl .qt .qt-bt { grid-template-rows: auto minmax(0, 1fr); align-items: stretch; min-height: 0; }
+  body.fitpage-2xl .qt-bt .bt-form { position: static; }
+  body.fitpage-2xl .qt-bt .bt-out { padding-bottom: 2px; }
+  body.fitpage-2xl .qt-bt > .bt-disclaimer { padding: 6px 12px; font-size: 12px; }
+  body.fitpage-2xl .qt .qt-crs { grid-template-rows: minmax(0, 1fr); min-height: 0; }
+  body.fitpage-2xl .qt-crs .cr-scan { grid-column: 1 / -1; }
+  body.fitpage-2xl .qt-crs .cr-table-wrap { max-height: none; }
+}
+
 /* ---------- Xếp hạng cơ bản (powerrank.html) ---------- */
 .pr { display: grid; gap: var(--gutter); padding: var(--gutter); max-width: 1400px; margin: 0 auto; }
 .pr h2 { font-size: 16px; }

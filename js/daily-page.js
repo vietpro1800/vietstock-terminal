@@ -2,6 +2,9 @@
 // trong giờ giao dịch khi trang đang hiện) tải nến ngày mới nhất của rổ mã thanh khoản, quy KL phiên đang chạy ra ước
 // tính cả phiên rồi chấm điểm bằng VST.daily.buyPoints (luật ở js/daily.js). Không có vùng mua, cắt lỗ, mục tiêu.
 // Chỉ chạy sau khi xác nhận đã đăng nhập.
+// Từ 18/12/2026 bộ máy này chạy trong tab "Hôm nay" của trang Quant (quant.html; daily.html cũ chỉ còn chuyển hướng).
+// Ở đó (IN_QUANT) không gắn thanh tài khoản, trạng thái ghi vào #dly-status của tab, chỉ lọc khi tab Hôm nay đang mở:
+// lần đầu mở tab, mỗi lần quay lại tab sau hơn 5 phút, và 5 phút/lần trong giờ giao dịch khi tab đang hiện.
 VST.auth.guard().then(function (ctx) {
   const dcfg = VST.config.daily;
   const D = VST.daily;
@@ -16,20 +19,34 @@ VST.auth.guard().then(function (ctx) {
   const source = new VST.VndirectSource({ batchSize: dcfg.batchSize });
   const snap = new VST.MarketSnapshotSource();
   const state = { busy: false, pending: false, lastRun: 0 };
+  const IN_QUANT = /quant$/.test(document.documentElement.dataset.page || '');
+  const pane = IN_QUANT ? document.querySelector('[data-pane="daily"]') : null;
+  // Trang đang hiện và (trong Quant) tab Hôm nay đang mở.
+  const shown = () => !document.hidden && (!pane || !pane.hidden);
 
-  VST.auth.mountUserBar($('user-bar'), ctx.profile, 'daily');
-  $('notice-close').addEventListener('click', () => { $('notice').hidden = true; });
+  if (!IN_QUANT) {
+    VST.auth.mountUserBar($('user-bar'), ctx.profile, 'daily');
+    $('notice-close').addEventListener('click', () => { $('notice').hidden = true; });
+  }
   $('dly-refresh').addEventListener('click', () => { if (state.busy) state.pending = true; else refresh(); });
   $('dly-picks').addEventListener('click', openSymbol);
   $('dly-picks').addEventListener('keydown', (e) => { if (e.key === 'Enter') openSymbol(e); });
 
-  refresh();
-  // Trong giờ giao dịch tự lọc lại định kỳ khi trang đang hiện.
+  if (shown()) refresh();
+  if (IN_QUANT) {
+    // Mở tab Hôm nay: lần đầu thì lọc, quay lại sau hơn 5 phút thì lọc lại (giá đã khác).
+    document.addEventListener('vst:quant-tab', (e) => {
+      if (!e.detail || e.detail.tab !== 'daily' || state.busy) return;
+      if (!state.lastRun || Date.now() - state.lastRun > dcfg.refreshMs) refresh();
+    });
+  }
+  // Trong giờ giao dịch tự lọc lại định kỳ khi trang (tab) đang hiện.
   setInterval(() => {
-    if (!document.hidden && liveNow() && !state.busy) refresh();
+    if (shown() && liveNow() && !state.busy) refresh();
   }, dcfg.refreshMs);
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && liveNow() && !state.busy && Date.now() - state.lastRun > dcfg.refreshMs) refresh();
+    if (!shown() || state.busy) return;
+    if (!state.lastRun || (liveNow() && Date.now() - state.lastRun > dcfg.refreshMs)) refresh();
   });
 
   async function refresh() {
@@ -172,6 +189,12 @@ VST.auth.guard().then(function (ctx) {
     $('dly-progress-bar').style.width = Math.round((frac || 0) * 100) + '%';
   }
   function setStatus(kind, text) {
+    if (IN_QUANT) {
+      // Không ghi đè trạng thái chung của trang Quant: ghi vào dòng trạng thái riêng của tab Hôm nay.
+      const el = $('dly-status');
+      if (el) { el.className = 'sg-status ' + kind; el.textContent = text; }
+      return;
+    }
     $('status-dot').className = 'dot ' + kind;
     $('status-text').textContent = text;
   }

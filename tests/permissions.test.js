@@ -55,7 +55,7 @@ test('id trang khớp danh sách cấp sẵn trong supabase/schema.sql', functio
 test('trang con Forex & Vàng / Coin dùng chung quyền của trang tổng quan', function () {
   const u = { role: 'user', pages: ['forex'] };
   eq(auth.canOpen(u, 'fx-quant'), true);
-  eq(auth.canOpen(u, 'fx-backtest'), true);
+  eq(auth.canOpen(u, 'reader'), false, 'Đọc báo vẫn cần quyền riêng');
   eq(auth.canOpen(u, 'cr-quant'), false);
   eq(auth.canOpen({ role: 'user', pages: ['fx-quant'] }, 'fx-quant'), false, 'id trang con không phải mục quyền');
   auth.PAGES.filter((p) => p.perm).forEach((p) => {
@@ -97,6 +97,36 @@ test('Backtest và Cảnh báo đã gộp vào Quant: quyền cũ vẫn mở đ�
   eq(auth.PAGE_ALIAS['us-backtest'].id + '?' + auth.PAGE_ALIAS['us-backtest'].tab, 'us-quant?rank');
   eq(auth.PAGE_ALIAS['us-signals'].id + '?' + auth.PAGE_ALIAS['us-signals'].tab, 'us-quant?signals');
   Object.keys(auth.PAGE_ALIAS).forEach((id) => eq(auth.PAGES.some((p) => p.id === auth.PAGE_ALIAS[id].id), true, id));
+});
+
+test('Hôm nay, Lọc mã và các tab Forex & Vàng / Coin đã gộp vào Quant của từng thị trường', function () {
+  ['daily', 'scan', 'us-scan', 'fx-scan', 'fx-backtest', 'fx-signals', 'cr-scan', 'cr-backtest', 'cr-signals']
+    .forEach((id) => eq(auth.PAGES.some((p) => p.id === id), false, id + ' không còn là trang'));
+  eq(auth.canOpen({ role: 'user', pages: ['daily'] }, 'quant'), true, 'quyền Hôm nay cũ');
+  eq(auth.canOpen({ role: 'user', pages: ['scan'] }, 'quant'), true, 'quyền Lọc mã cũ');
+  eq(auth.canOpen({ role: 'user', pages: ['forex'] }, 'fx-quant'), true, 'Forex & Vàng vẫn dùng quyền trang tổng quan');
+  eq(auth.canOpen({ role: 'user', pages: ['crypto'] }, 'cr-quant'), true, 'Coin vẫn dùng quyền trang tổng quan');
+  const want = {
+    daily: 'quant?daily', scan: 'quant?scan', 'us-scan': 'us-quant?scan',
+    'fx-backtest': 'fx-quant?backtest', 'fx-signals': 'fx-quant?signals', 'fx-scan': 'fx-quant?scan',
+    'cr-backtest': 'cr-quant?backtest', 'cr-signals': 'cr-quant?signals', 'cr-scan': 'cr-quant?scan',
+  };
+  Object.keys(want).forEach((id) => eq(auth.PAGE_ALIAS[id].id + '?' + auth.PAGE_ALIAS[id].tab, want[id], id));
+});
+
+test('thứ tự tab Forex & Vàng, Coin, Chứng khoán Mỹ theo thứ tự Chứng khoán VN', function () {
+  const vn = auth.PAGES.filter((p) => auth.marketsOf(p).indexOf('vn') >= 0).map((p) => p.id);
+  // Trang tương ứng của từng thị trường với trang VN (Tổng quan, Bản đồ nhiệt, RRG, Quant, Danh mục giả lập).
+  const twin = { forex: 'overview', crypto: 'overview', us: 'overview', 'us-heatmap': 'heatmap', 'us-rrg': 'rrg',
+    'fx-quant': 'quant', 'cr-quant': 'quant', 'us-quant': 'quant', 'us-paper': 'paper' };
+  ['fx', 'cr', 'us'].forEach((m) => {
+    const def = auth.MARKETS.find((x) => x.id === m);
+    const ids = auth.PAGES.filter((p) => auth.marketsOf(p).indexOf(m) >= 0).map((p) => p.id);
+    const order = def.order || ids;
+    eq(order.slice().sort().join(','), ids.slice().sort().join(','), m + ': order đủ mọi trang');
+    const pos = order.map((id) => vn.indexOf(twin[id] || id));
+    pos.forEach((v, i) => { if (v < 0 || (i && v < pos[i - 1])) throw new Error(m + ': ' + order.join(',') + ' lệch thứ tự VN'); });
+  });
 });
 
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
