@@ -267,6 +267,7 @@ window.VST = window.VST || {};
   // paper_portfolios, RLS has_page('paper')) lẫn 'us' (để tab Chứng khoán Mỹ không hiện với tài khoản chưa được cấp).
   const PAGES = [
     { id: 'overview', label: 'Tổng quan', desc: 'Chỉ số, top tăng giảm, tín hiệu mới' },
+    { id: 'daily', label: 'Chiến lược hôm nay', tab: 'Hôm nay', desc: 'Chiến lược hiệu quả nhất 1 tuần, 1 tháng, 1 năm và 5–10 mã có tín hiệu mua trong phiên' },
     { id: 'dashboard', label: 'Đồ thị kỹ thuật', desc: 'Biểu đồ nến, chỉ báo, sổ lệnh', markets: ['vn', 'fx', 'cr', 'us'] },
     { id: 'priceboard', label: 'Bảng giá', desc: 'Giá realtime, VN30, ngành' },
     { id: 'heatmap', label: 'Bản đồ nhiệt', desc: 'Toàn cảnh thị trường theo ngành' },

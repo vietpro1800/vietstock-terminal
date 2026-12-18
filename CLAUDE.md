@@ -345,6 +345,16 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     `quant.html`; lưu chiến lược ở bảng `quant_strategies` (Supabase, RLS theo chủ sở hữu, tối đa 30/tài khoản), thiếu bảng
     thì lưu `localStorage`. Chỉ chiến lược có sẵn mới đẩy được sang `paper_portfolios`.
     Kiểm thử: `node tests/quant.test.js` (phải đạt hết nếu sửa `quant.js` hoặc `backtest.js`).
+  - **Chiến lược hôm nay** (`daily.html`, id `daily`, tab "Hôm nay" ngay sau Tổng quan; lớp CSS `dly-`): `js/daily.js` hàm thuần
+    `VST.daily` (`strategies` = 52 chiến lược Backtest trừ phái sinh/trong ngày + chiến lược quy tắc và nhân tố có lịch sử giá của
+    `quant.LIBRARY` + chiến lược đã lưu ở Quant; `completedBars` bỏ nến phiên chưa chốt (trước 15:00); `sessionFraction`/`projectToday`
+    quy KL phiên đang chạy ra ước tính cả phiên (sàn 20%); `liquidSymbols`; `evaluate` chạy `quant.portfolio`/`rotation` 1 năm;
+    `windowReturns` 1 tuần (5 phiên) / 1 tháng (21) / 1 năm; `rank` điểm 0–100 = thứ hạng phần trăm có trọng số 1/2/3; `picks` lọc
+    5–10 mã có tín hiệu mua bật trong ≤3 phiên từ 5 chiến lược tín hiệu đứng đầu, thêm dần chiến lược nếu chưa đủ 5 mã).
+    `js/daily-page.js` — logic trang: xếp hạng tính 1 lần cho mỗi phiên đã chốt, lưu `localStorage` `vst.daily.rank.v1`
+    (dùng đến 15:00 ngày làm việc kế tiếp; nút "Tính lại xếp hạng"); lọc mã chạy lại mỗi lần mở/F5, nút "Lọc lại", tự lọc 5 phút/lần
+    trong giờ giao dịch khi trang đang hiện. Chỉ báo mã, không có vùng mua/cắt lỗ/mục tiêu. Cấu hình `VST.config.daily`.
+    Kiểm thử: `node tests/daily.test.js`.
   - `js/reader.js` — đọc báo thuần (`parseFeed` RSS/Atom bằng regex, `fromRss2Json`, `tag`, `merge` gộp tin trùng theo
     link/tiêu đề, `filter` theo chuyên mục/báo/từ khóa không dấu; `toggleSaved`/`cleanSaved`/`markRead` = tin lưu đọc sau (nút ☆ `.rd-save`, mục "★ Đã lưu", tối đa 200)
     và tin đã đọc (tiêu đề mờ `.rd-read`, tối đa 500), lưu `localStorage` `vst.reader.saved.v1`). `js/reader-page.js` — logic `reader.html`; danh sách báo,
@@ -575,7 +585,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
 
 ## Đăng nhập & phân quyền (Supabase Auth)
 
-- Mọi trang dashboard (hiện là `index.html` (khung), `overview.html`, `dashboard.html`, `priceboard.html`, `heatmap.html`, `scan.html`, `powerrank.html`, `rrg.html`,
+- Mọi trang dashboard (hiện là `index.html` (khung), `overview.html`, `daily.html`, `dashboard.html`, `priceboard.html`, `heatmap.html`, `scan.html`, `powerrank.html`, `rrg.html`,
   `backtest.html`, `signals.html`, `paper.html`, `reader.html`, `macro.html`, `forex.html`, `crypto.html`, `temple.html`, `admin.html`, `fx-*.html`, `cr-*.html`, `us.html`, `us-*.html`) phải: đặt `class="auth-checking"` trên `<html>`,
   nạp supabase-js + `config.js` + `auth.js`, và chỉ chạy code trang bên trong `VST.auth.guard().then(...)`
   (`guard({ admin: true })` cho trang quản trị). Chưa đăng nhập / chưa `active` → tự chuyển về `login.html`.
