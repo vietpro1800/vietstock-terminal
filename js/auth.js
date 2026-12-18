@@ -46,8 +46,9 @@ window.VST = window.VST || {};
   // hẹn giờ làm mới, kết nối giá realtime SSI, quét lại tín hiệu… vẫn chạy và làm máy chậm, giật.
   // Ở đây trang ngầm báo document.hidden = true (như tab trình duyệt bị ẩn), khung phát 'visibilitychange' khi đổi tab
   // (shell.js activate) → mọi code đã có sẵn nhánh "tab bị ẩn" tự dừng, quay lại thì tự chạy tiếp.
-  // Không dừng: trang Cảnh báo (báo tín hiệu / giá khi web đang mở) và Forex & Vàng / Coin khi còn cảnh báo giá chưa báo.
-  const KEEP_ALIVE = { signals: true, 'fx-signals': true, 'cr-signals': true };
+  // Không dừng: trang Quant (tab Cảnh báo báo tín hiệu / giá khi web đang mở), Cảnh báo Forex & Vàng / Coin, và
+  // Forex & Vàng / Coin khi còn cảnh báo giá chưa báo.
+  const KEEP_ALIVE = { quant: true, 'fx-signals': true, 'cr-signals': true };
   const ALERT_PAGES = { crypto: 'vst.crypto.alerts.v1', forex: 'vst.forex.alerts.v1' };
   function pendingAlerts(raw) {
     try {
@@ -274,9 +275,7 @@ window.VST = window.VST || {};
     { id: 'scan', label: 'Lọc mã', desc: 'Bộ lọc cổ phiếu theo tiêu chí' },
     { id: 'powerrank', label: 'Xếp hạng cơ bản', desc: 'Chấm điểm cơ bản, định giá, báo cáo' },
     { id: 'rrg', label: 'RRG', desc: 'Sức mạnh tương đối các ngành' },
-    { id: 'backtest', label: 'Backtest', desc: 'Thử và xếp hạng 52 chiến lược' },
-    { id: 'quant', label: 'Quant', desc: 'Ghép chiến lược, backtest cả rổ, xoay vòng nhân tố' },
-    { id: 'signals', label: 'Cảnh báo', desc: 'Tín hiệu mua bán theo chiến lược' },
+    { id: 'quant', label: 'Quant', desc: 'Backtest, xếp hạng 52 chiến lược, cảnh báo mua bán và cảnh báo giá, xoay vòng nhân tố' },
     { id: 'paper', label: 'Danh mục giả lập', desc: 'Giao dịch giả lập theo chiến lược' },
     { id: 'reader', label: 'Đọc báo', desc: 'Tin tài chính trong và ngoài nước', markets: ['vn', 'fx', 'cr'] },
     { id: 'macro', label: 'Vĩ mô', desc: 'Lịch kinh tế, tin và số liệu vĩ mô thế giới', markets: ['vn', 'fx'] },
@@ -294,9 +293,7 @@ window.VST = window.VST || {};
     { id: 'us-heatmap', label: 'Bản đồ nhiệt Mỹ', tab: 'Bản đồ nhiệt', desc: 'S&P 500, Nasdaq 100 theo ngành, diện tích theo vốn hóa', markets: ['us'], perm: 'us' },
     { id: 'us-rrg', label: 'RRG Mỹ', tab: 'RRG', desc: 'Sức mạnh tương đối 11 ngành và cổ phiếu Mỹ so với S&P 500', markets: ['us'], perm: 'us' },
     { id: 'us-scan', label: 'Lọc cổ phiếu Mỹ', tab: 'Lọc mã', desc: 'Lọc cổ phiếu, ETF Mỹ theo xu hướng, RSI, khối lượng, biến động', markets: ['us'], perm: 'us' },
-    { id: 'us-backtest', label: 'Backtest Chứng khoán Mỹ', tab: 'Backtest', desc: 'Thử và xếp hạng chiến lược trên cổ phiếu, ETF Mỹ', markets: ['us'], perm: 'us' },
-    { id: 'us-quant', label: 'Quant Chứng khoán Mỹ', tab: 'Quant', desc: 'Backtest cả rổ cổ phiếu Mỹ, xoay vòng nhân tố, chiến lược nổi tiếng', markets: ['us'], perm: 'us' },
-    { id: 'us-signals', label: 'Cảnh báo Chứng khoán Mỹ', tab: 'Cảnh báo', desc: 'Tín hiệu mua bán theo chiến lược, cảnh báo giá cổ phiếu Mỹ', markets: ['us'], perm: 'us' },
+    { id: 'us-quant', label: 'Quant Chứng khoán Mỹ', tab: 'Quant', desc: 'Backtest, xếp hạng chiến lược, cảnh báo mua bán và cảnh báo giá cổ phiếu Mỹ, xoay vòng nhân tố', markets: ['us'], perm: 'us' },
     { id: 'us-paper', label: 'Danh mục giả lập Mỹ', tab: 'Danh mục giả lập', desc: 'Giao dịch giả lập cổ phiếu, ETF Mỹ theo chiến lược', markets: ['us'], perm: 'paper', also: 'us' },
     { id: 'temple', label: 'Khấn mã', desc: 'Thắp nhang, gõ mõ, xin quẻ' },
     { id: 'admin', label: 'Quản trị', desc: 'Duyệt, khóa và cấp quyền tài khoản', admin: true },
@@ -310,8 +307,19 @@ window.VST = window.VST || {};
     { id: 'fx', label: 'Forex & Vàng', short: 'Forex & Vàng', home: 'forex', dock: ['forex', 'dashboard', 'fx-quant', 'fx-signals'], chart: 'XAUUSD' },
     { id: 'cr', label: 'Coin', short: 'Coin', home: 'crypto', dock: ['crypto', 'dashboard', 'cr-scan', 'cr-quant'], chart: 'BTCUSD' },
     { id: 'us', label: 'Chứng khoán Mỹ', short: 'CK Mỹ', home: 'us', dock: ['us', 'dashboard', 'us-heatmap', 'us-scan'], chart: 'SPX',
-      order: ['us', 'dashboard', 'us-heatmap', 'us-rrg', 'us-scan', 'us-backtest', 'us-quant', 'us-signals', 'us-paper'] },
+      order: ['us', 'dashboard', 'us-heatmap', 'us-rrg', 'us-scan', 'us-quant', 'us-paper'] },
   ];
+
+  // Trang đã gộp vào trang khác: id cũ → { id trang mới, tab }. Link, lối tắt, trang mở lần cuối còn lưu id cũ đều mở trang mới
+  // (js/shell.js); file HTML cũ chỉ còn chuyển hướng. Backtest và Cảnh báo (VN, Mỹ) gộp vào Quant từ 18/12/2026.
+  const PAGE_ALIAS = {
+    backtest: { id: 'quant', tab: 'rank' },
+    signals: { id: 'quant', tab: 'signals' },
+    'us-backtest': { id: 'us-quant', tab: 'rank' },
+    'us-signals': { id: 'us-quant', tab: 'signals' },
+  };
+  // Mục quyền cũ vẫn mở được trang mới: tài khoản được cấp Backtest hoặc Cảnh báo (trước khi gộp) mở được Quant.
+  const LEGACY_PERMS = { quant: ['backtest', 'signals'] };
   function marketsOf(page) { return (page && page.markets) || ['vn']; }
 
   // Tài khoản được mở trang id không. Admin mở mọi trang; người dùng thường: id (hoặc mục quyền `perm` của trang)
@@ -323,7 +331,8 @@ window.VST = window.VST || {};
     if (page && page.admin) return false;
     const pid = (page && page.perm) || id;
     const has = (x) => Array.isArray(profile.pages) && profile.pages.indexOf(x) >= 0;
-    return has(pid) && (!page || !page.also || has(page.also));
+    const hasPerm = has(pid) || (LEGACY_PERMS[pid] || []).some(has);
+    return hasPerm && (!page || !page.also || has(page.also));
   }
 
   // Các trang trong PAGES tài khoản được mở, theo thứ tự thanh điều hướng.
@@ -431,6 +440,7 @@ window.VST = window.VST || {};
     enhancePasswordFields: enhancePasswordFields,
     errorMessage: errorMessage,
     PAGES: PAGES,
+    PAGE_ALIAS: PAGE_ALIAS,
     MARKETS: MARKETS,
     marketsOf: marketsOf,
     canOpen: canOpen,

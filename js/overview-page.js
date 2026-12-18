@@ -933,7 +933,7 @@ VST.auth.guard().then(function (ctx) {
 
   // ---------- Tín hiệu ----------
 
-  // Chiến lược đang bật ở trang Cảnh báo (localStorage vst.signals.v1), bỏ chiến lược trong ngày / chỉ cho phái sinh.
+  // Chiến lược đang bật ở tab Cảnh báo của trang Quant (localStorage vst.signals.v1), bỏ chiến lược trong ngày / chỉ cho phái sinh.
   function loadStrategies() {
     let prefs = {};
     try { prefs = JSON.parse(localStorage.getItem('vst.signals.v1')) || {}; } catch (e) { /* bỏ qua */ }

@@ -101,7 +101,7 @@
     const p = VST.auth.pausable;
     eq(p('scan'), true, 'Lọc mã');
     eq(p('priceboard'), true, 'Bảng giá');
-    eq(p('signals'), false, 'Cảnh báo luôn chạy');
+    eq(p('quant'), false, 'Quant (tab Cảnh báo) luôn chạy');
     eq(p('cr-signals'), false);
     eq(p(''), false, 'khung');
     const store = { 'vst.crypto.alerts.v1': JSON.stringify([{ id: 1, firedAt: 5 }, { id: 2 }]), 'vst.forex.alerts.v1': JSON.stringify([{ id: 1, firedAt: 5 }]) };

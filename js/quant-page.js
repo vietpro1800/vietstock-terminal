@@ -31,7 +31,8 @@ VST.auth.guard().then(function (ctx) {
   const fund = !MK && VST.FundamentalSource ? new VST.FundamentalSource() : null;
 
   const REASON = { signal: 'Tín hiệu bán', stop: 'Cắt lỗ', take: 'Chốt lời', open: 'Đang nắm giữ', rebalance: 'Rời top', end: 'Cuối kỳ' };
-  const UNIVERSE_LABEL = MK ? marketUniverseLabels() : { symbol: 'một mã', vn30: 'rổ VN30', hose: 'toàn sàn HOSE', hnx: 'toàn sàn HNX' };
+  const UNIVERSE_LABEL = MK ? marketUniverseLabels()
+    : { symbol: 'một mã', vn30: 'rổ VN30', hose: 'toàn sàn HOSE', hnx: 'toàn sàn HNX', upcom: 'toàn sàn UPCoM', all: 'toàn bộ 3 sàn' };
   const UNIVERSE_IDS = MK ? ['symbol'].concat(MK.universes.map((u) => u.id)) : Q.UNIVERSES;
   const FACTOR_IDS = Object.keys(Q.FACTORS).filter((k) => !MK || (Q.FACTORS[k].history && (k !== 'liquidity' || HAS_VOL)));
   const OPERAND_KEYS = Object.keys(Q.OPERANDS).filter((k) => HAS_VOL || (k !== 'volume' && k !== 'volsma'));
@@ -43,6 +44,8 @@ VST.auth.guard().then(function (ctx) {
   }
 
   const prefs = loadPrefs();
+  // Tab của trang (Xếp hạng chiến lược thay trang Backtest, Cảnh báo thay trang Cảnh báo cũ; thị trường khác không có tab Cảnh báo).
+  const TABS = ['strategy', 'rank', 'factor', 'library', 'signals'].filter((t) => !!document.querySelector('#qt-tabs [data-tab="' + t + '"]'));
   const state = {
     tab: 'strategy',
     mode: prefs.mode === 'rules' ? 'rules' : 'preset',
@@ -69,6 +72,24 @@ VST.auth.guard().then(function (ctx) {
     return !ALLOWED || ALLOWED.indexOf(id) >= 0;
   }
 
+  // Chiến lược dùng được ở bảng xếp hạng và trong bộ ghép quy tắc (bỏ phái sinh, trong ngày, chiến lược thị trường này không dùng được).
+  const RANK_IDS = Object.keys(bt.STRATEGIES).filter(okStrategy).sort((a, b) => bt.STRATEGIES[a].no - bt.STRATEGIES[b].no);
+  const RANK_COLS = [
+    { key: 'totalReturn', label: 'Tổng LN', fmt: (m) => signedPct(m.totalReturn) },
+    { key: 'cagr', label: 'CAGR', fmt: (m) => signedPct(m.cagr) },
+    { key: 'maxDrawdown', label: 'Sụt giảm tối đa', fmt: (m) => (m.maxDrawdown == null ? '—' : '−' + fmtNum(m.maxDrawdown * 100, 1) + '%') },
+    { key: 'sharpe', label: 'Sharpe', fmt: (m) => fmtNum(m.sharpe, 2) },
+    { key: 'winRate', label: 'Tỷ lệ thắng', fmt: (m) => (m.winRate == null ? '—' : fmtNum(m.winRate * 100, 1) + '%') },
+    { key: 'profitFactor', label: 'Profit factor', fmt: (m) => (m.profitFactor == null ? '—' : isFinite(m.profitFactor) ? fmtNum(m.profitFactor, 2) : '∞') },
+  ];
+  const rankState = { rows: null, by: bt.RANK_KEYS[prefs.rankSort] ? prefs.rankSort : 'totalReturn', group: '', info: null };
+
+  // Tab từ địa chỉ: ?tab=strategy|rank|factor|library|signals (trang Backtest / Cảnh báo cũ chuyển về đây với tab tương ứng).
+  function tabFromSearch(search) {
+    const t = new URLSearchParams(search || '').get('tab');
+    return TABS.indexOf(t) >= 0 ? t : null;
+  }
+
   // ---------- Khởi tạo ----------
 
   function init() {
@@ -78,6 +99,11 @@ VST.auth.guard().then(function (ctx) {
     $('qt-tabs').querySelectorAll('[data-tab]').forEach(function (b) {
       b.addEventListener('click', function () { setTab(b.dataset.tab); });
     });
+    document.querySelectorAll('[data-goto-tab]').forEach(function (b) {
+      b.addEventListener('click', function () { setTab(b.dataset.gotoTab); window.scrollTo(0, 0); });
+    });
+    // Khung trang (js/shell.js) gọi khi mở lại trang này với ?tab=… mà không tải lại.
+    VST.pageNav = function (search) { const t = tabFromSearch(search); if (t) setTab(t); };
 
     // Cách tạo chiến lược
     $('qt-mode').querySelectorAll('[data-mode]').forEach(function (b) {
@@ -116,6 +142,9 @@ VST.auth.guard().then(function (ctx) {
     $('qt-rules').querySelectorAll('[data-add]').forEach(function (b) {
       b.addEventListener('click', function () { addCond(b.dataset.add); });
     });
+    $('qt-rules').querySelectorAll('[data-add-st]').forEach(function (b) {
+      b.addEventListener('click', function () { addStrategyCond(b.dataset.addSt); });
+    });
     $('qt-entry-join').addEventListener('change', function () { state.rules.entry.join = this.value; });
     $('qt-exit-join').addEventListener('change', function () { state.rules.exit.join = this.value; });
     renderRules();
@@ -149,7 +178,8 @@ VST.auth.guard().then(function (ctx) {
     segInit('qt-period', 'period', state.period, function (v) { state.period = v; });
     setMode(state.mode, true);
 
-    $('qt-form').addEventListener('submit', function (e) { e.preventDefault(); runStrategy(); });
+    $('qt-form').addEventListener('submit', function (e) { e.preventDefault(); if (state.tab === 'rank') runRank(); else runStrategy(); });
+    initRank();
     $('qt-wf-run').addEventListener('click', runWalkForward);
     $('qt-wf-ratio').addEventListener('change', function () { if (!$('qt-wf').hidden) runWalkForward(); });
     $('qt-wf-folds').addEventListener('change', function () { if (!$('qt-wf').hidden) runWalkForward(); });
@@ -183,6 +213,8 @@ VST.auth.guard().then(function (ctx) {
 
     if (VST.theme) VST.theme.onChange(applyTheme);
     loadSaved();
+    const t0 = tabFromSearch(location.search) || (TABS.indexOf(prefs.tab) >= 0 ? prefs.tab : 'strategy');
+    if (t0 !== 'strategy') setTab(t0, true);
   }
 
   function segInit(id, key, value, set) {
@@ -196,14 +228,22 @@ VST.auth.guard().then(function (ctx) {
     });
   }
 
-  function setTab(tab) {
+  function setTab(tab, quiet) {
+    if (TABS.indexOf(tab) < 0) tab = 'strategy';
     state.tab = tab;
     $('qt-tabs').querySelectorAll('[data-tab]').forEach(function (b) {
       const on = b.dataset.tab === tab;
       b.classList.toggle('active', on);
       b.setAttribute('aria-selected', on ? 'true' : 'false');
     });
-    document.querySelectorAll('[data-pane]').forEach(function (el) { el.hidden = el.dataset.pane !== tab; });
+    // data-pane có thể ghi nhiều tab, cách nhau bằng dấu cách (form chiến lược dùng chung cho tab Xếp hạng).
+    document.querySelectorAll('[data-pane]').forEach(function (el) { el.hidden = el.dataset.pane.split(' ').indexOf(tab) < 0; });
+    const form = $('qt-form');
+    form.classList.toggle('is-rank', tab === 'rank');
+    if ($('qt-form-title')) $('qt-form-title').textContent = tab === 'rank' ? 'Xếp hạng chiến lược' : 'Tạo chiến lược';
+    document.querySelector('main.qt').classList.toggle('qt-wide', tab === 'signals');
+    if (!quiet) prefsPatch({ tab: tab });
+    document.dispatchEvent(new CustomEvent('vst:quant-tab', { detail: { tab: tab } }));
     // Biểu đồ vẽ khi khung đang ẩn có thể sai kích thước: vẽ lại khi hiện.
     if (tab === 'strategy' && charts.strategy) charts.strategy.eq.timeScale().fitContent();
     if (tab === 'factor' && charts.factor) charts.factor.eq.timeScale().fitContent();
@@ -394,6 +434,7 @@ VST.auth.guard().then(function (ctx) {
       $('qt-' + side + '-join').value = s.join === 'or' ? 'or' : 'and';
       const box = $('qt-' + side);
       box.innerHTML = s.conds.map(function (c, i) {
+        if (c.s != null) return strategyCondHtml(c, side, i, s.conds.length);
         return '<div class="qt-cond" data-side="' + side + '" data-i="' + i + '">' +
           operandHtml(c.a, 'a', false) +
           '<select class="input qt-op" data-f="op" aria-label="Phép so sánh">' + Object.keys(Q.OPS).map((o) =>
@@ -402,8 +443,9 @@ VST.auth.guard().then(function (ctx) {
           '<button type="button" class="btn qt-del" data-del="1" aria-label="Xóa điều kiện"' + (s.conds.length <= 1 ? ' disabled' : '') + '>×</button>' +
           '</div>';
       }).join('');
-      box.parentNode.querySelector('[data-add]').disabled = s.conds.length >= Q.MAX_CONDS;
+      box.parentNode.querySelectorAll('[data-add], [data-add-st]').forEach((b) => { b.disabled = s.conds.length >= Q.MAX_CONDS; });
     });
+    showRuleWarnings();
     document.querySelectorAll('.qt-cond').forEach(function (row) {
       row.querySelectorAll('select, input').forEach(function (el) {
         el.addEventListener('change', function () { readCond(row, el.dataset.f === 'ak' || el.dataset.f === 'bk'); });
@@ -414,6 +456,31 @@ VST.auth.guard().then(function (ctx) {
         renderRules();
       });
     });
+  }
+
+  // Điều kiện theo chiến lược có sẵn: chọn chiến lược + lúc nào (báo mua / báo bán / đang ở trạng thái mua).
+  function strategyCondHtml(c, side, i, count) {
+    const groups = bt.GROUPS.map(function (g) {
+      const ids = RANK_IDS.filter((id) => bt.STRATEGIES[id].group === g.id);
+      if (!ids.length) return '';
+      return '<optgroup label="' + esc(g.name) + '">' + ids.map((id) => '<option value="' + id + '"' + (id === c.s ? ' selected' : '') + '>' +
+        bt.STRATEGIES[id].no + '. ' + esc(bt.STRATEGIES[id].name) + '</option>').join('') + '</optgroup>';
+    }).join('');
+    return '<div class="qt-cond qt-cond-st" data-side="' + side + '" data-i="' + i + '">' +
+      '<select class="input qt-st" data-f="s" aria-label="Chiến lược có sẵn">' + groups + '</select>' +
+      '<select class="input qt-when" data-f="when" aria-label="Lúc nào">' + Object.keys(Q.WHEN).map((w) =>
+        '<option value="' + w + '"' + (w === c.when ? ' selected' : '') + '>' + esc(Q.WHEN[w]) + '</option>').join('') + '</select>' +
+      '<button type="button" class="btn qt-del" data-del="1" aria-label="Xóa điều kiện"' + (count <= 1 ? ' disabled' : '') + '>×</button>' +
+      '</div>';
+  }
+
+  // Cảnh báo dưới bộ ghép khi so hai đại lượng khác thang đo (ví dụ MACD với đường SMA của giá).
+  function showRuleWarnings() {
+    const el = $('qt-rule-warn');
+    if (!el) return;
+    const w = Q.scaleWarnings(state.rules);
+    el.innerHTML = w.map((x) => '<p>' + esc(x) + '</p>').join('');
+    el.hidden = !w.length;
   }
 
   // Một toán hạng: chọn loại, ô chu kỳ (nếu có), ô số (nếu là hằng số), ô hệ số nhân (vế phải).
@@ -439,6 +506,11 @@ VST.auth.guard().then(function (ctx) {
   function readCond(row, rerender) {
     const side = row.dataset.side, i = Number(row.dataset.i);
     const get = (f) => { const el = row.querySelector('[data-f="' + f + '"]'); return el ? el.value : null; };
+    if (row.querySelector('[data-f="s"]')) {
+      state.rules[side].conds[i] = { s: get('s'), when: get('when') };
+      showRuleWarnings();
+      return;
+    }
     const operand = function (f) {
       const k = get(f + 'k');
       const def = Q.OPERANDS[k] || {};
@@ -451,6 +523,15 @@ VST.auth.guard().then(function (ctx) {
     };
     state.rules[side].conds[i] = { a: operand('a'), op: get('op'), b: operand('b') };
     if (rerender) renderRules();
+    else showRuleWarnings();
+  }
+
+  function addStrategyCond(side) {
+    const s = state.rules[side];
+    if (s.conds.length >= Q.MAX_CONDS) return;
+    const cur = $('qt-strategy').value;
+    s.conds.push({ s: RANK_IDS.indexOf(cur) >= 0 ? cur : RANK_IDS[0], when: side === 'entry' ? 'buy' : 'sell' });
+    renderRules();
   }
 
   function addCond(side) {
@@ -515,6 +596,7 @@ VST.auth.guard().then(function (ctx) {
     if (universe === 'symbol') return [symbol];
     if (MK) return M.universe(MK, universe).symbols;
     if (universe === 'vn30') return vn30();
+    if (universe === 'all') return uni.all.slice();
     return uni.all.filter((s) => uni.info[s].exchange === universe);
   }
 
@@ -525,6 +607,9 @@ VST.auth.guard().then(function (ctx) {
     raw = raw || {};
     const u = UNIVERSE_IDS.indexOf(raw.universe) >= 0 ? raw.universe : MK.universes[0].id;
     if (raw.mode !== 'rules' && !okStrategy(raw.strategy)) throw new Q.QuantError('Chiến lược này không dùng được cho ' + MK.name + '.');
+    if (raw.mode === 'rules' && raw.rules && ['entry', 'exit'].some((sd) => ((raw.rules[sd] && raw.rules[sd].conds) || []).some((c) => c && c.s != null && !okStrategy(c.s)))) {
+      throw new Q.QuantError('Quy tắc có chiến lược không dùng được cho ' + MK.name + '.');
+    }
     const c = Q.normalizeConfig(Object.assign({}, raw, { universe: u === 'symbol' ? 'symbol' : 'vn30', symbol: 'AAA', capital: 1e6, minValue: 0 }));
     c.universe = u;
     delete c.symbol;
@@ -646,6 +731,7 @@ VST.auth.guard().then(function (ctx) {
       }
       if (BENCH && !indexBars) warnings.push('Không tải được ' + BENCH_LABEL + ' nên không có đường so sánh.');
       if (needsIndexMissing(conf, indexBars)) warnings.push('Chiến lược này so với VN-Index nhưng không tải được VN-Index, tín hiệu có thể thiếu.');
+      if (conf.mode === 'rules') Q.scaleWarnings(conf.rules).forEach((w) => warnings.push(w));
       if (MK) marketWarnings(conf, okSyms).forEach((w) => warnings.push(w));
       state.last = { conf: conf, data: data, res: res, opts: opts, start: start, bench: bench };
       renderStrategy(conf, res, bench, warnings);
@@ -661,10 +747,194 @@ VST.auth.guard().then(function (ctx) {
     }
   }
 
+  // ---------- Xếp hạng chiến lược (thay trang Backtest) ----------
+  // Chạy lần lượt mọi chiến lược có sẵn (tham số mặc định) với cùng phạm vi, kỳ, vốn, tỷ trọng, phí, cắt lỗ / chốt lời
+  // của form Chiến lược, bằng Q.portfolio, rồi xếp theo chỉ số chọn (VST.backtest.sortRank).
+
+  function initRank() {
+    if (!$('qt-rank')) return;
+    $('qt-rank-run').textContent = 'Xếp hạng cả ' + RANK_IDS.length + ' chiến lược';
+    $('qt-rank-by').innerHTML = Object.keys(bt.RANK_KEYS).map((k) => '<option value="' + k + '">' + esc(bt.RANK_KEYS[k].label) + '</option>').join('');
+    $('qt-rank-by').value = rankState.by;
+    $('qt-rank-group').innerHTML = '<option value="">Tất cả</option>' + bt.GROUPS.filter((g) => RANK_IDS.some((id) => bt.STRATEGIES[id].group === g.id))
+      .map((g) => '<option value="' + g.id + '">' + esc(g.name) + '</option>').join('');
+    $('qt-rank-by').addEventListener('change', function () { setRankBy(this.value); });
+    $('qt-rank-group').addEventListener('change', function () { rankState.group = this.value; renderRank(); });
+    $('qt-rank-head').addEventListener('click', function (e) {
+      const th = e.target.closest('[data-sort]');
+      if (th) setRankBy(th.dataset.sort);
+    });
+    $('qt-rank-body').addEventListener('click', function (e) {
+      const b = e.target.closest('[data-strategy]');
+      if (b) openRanked(b.dataset.strategy);
+    });
+  }
+
+  function setRankBy(by) {
+    if (!bt.RANK_KEYS[by]) return;
+    rankState.by = by;
+    $('qt-rank-by').value = by;
+    prefsPatch({ rankSort: by });
+    if (rankState.rows) bt.sortRank(rankState.rows, by);
+    renderRank();
+  }
+
+  // Mở chiến lược vừa bấm trong bảng xếp hạng ở tab Chiến lược (mẫu có sẵn, tham số mặc định) và chạy lại để xem chi tiết.
+  function openRanked(id) {
+    if (!okStrategy(id)) return;
+    setTab('strategy');
+    setMode('preset');
+    $('qt-strategy').value = id;
+    state.params[id] = {};
+    state.template = null;
+    renderParams();
+    markTemplate();
+    window.scrollTo(0, 0);
+    runStrategy();
+  }
+
+  // Mã có lúc nào trong kỳ đạt GTGD trung bình 20 phiên tối thiểu (bỏ trước mã không bao giờ đủ thanh khoản cho nhanh).
+  function reachesValue(bars, minValue, start) {
+    for (let i = bars.length - 1; i >= 19 && bars[i].time >= start; i--) {
+      if (Q.avgValue(bars, i, 20) >= minValue) return true;
+    }
+    return false;
+  }
+
+  async function runRank() {
+    if (state.running || !$('qt-rank')) return;
+    hideNotice();
+    let conf, costs;
+    try {
+      if (!RANK_IDS.length) throw new Q.QuantError('Không có chiến lược nào để xếp hạng.');
+      conf = normConf(Object.assign(readRaw(), { mode: 'preset', strategy: RANK_IDS[0], params: {} }));
+      costs = readCosts();
+    } catch (e) {
+      showNotice(messageOf(e));
+      return;
+    }
+    savePrefs();
+    const N = RANK_IDS.length;
+    setRunning(true, 'qt-rank-run', 'Đang xếp hạng…');
+    try {
+      const symbols = universeSymbols(conf.universe, conf.symbol);
+      const look = Math.max.apply(null, RANK_IDS.map((id) => bt.STRATEGIES[id].lookback(bt.defaultParams(id))));
+      const warm = Math.max(cfg.backtest.warmupDays, Math.ceil(look * 1.5) + 30);
+      const days = Math.ceil(conf.period * 365.25) + warm;
+      const withBench = BENCH && symbols.indexOf(BENCH) < 0;
+      const loaded = await loadBars(withBench ? symbols.concat([BENCH]) : symbols, days, $('qt-progress'), 'Dữ liệu giá');
+      const indexBars = BENCH ? loaded.bars[BENCH] || null : null;
+      if (withBench) delete loaded.bars[BENCH];
+      const failed = loaded.failed.filter((s) => !withBench || s !== BENCH);
+      const start = Math.floor(Date.now() / 1000) - Math.round(conf.period * 365.25) * DAY;
+      const minValue = conf.universe === 'symbol' ? 0 : minValueOf(conf.minValue);
+      let okSyms = symbols.filter((s) => loaded.bars[s]);
+      if (!okSyms.length) {
+        throw new Q.QuantError(conf.universe === 'symbol'
+          ? 'Không tải được dữ liệu của mã ' + conf.symbol + '. Kiểm tra lại mã hoặc thử lại sau.'
+          : 'Không tải được dữ liệu giá. Kiểm tra kết nối mạng rồi thử lại.');
+      }
+      const loadedCount = okSyms.length;
+      if (minValue) okSyms = okSyms.filter((s) => reachesValue(loaded.bars[s], minValue, start));
+      if (!okSyms.length) throw new Q.QuantError('Không mã nào đạt giá trị giao dịch tối thiểu đã chọn trong kỳ. Hạ mức này rồi thử lại.');
+      const data = { symbols: okSyms, bars: loaded.bars, index: MK ? null : indexBars };
+      const base = {
+        capital: conf.capital, costs: costs, start: start,
+        maxPositions: conf.maxPositions, positionPct: conf.positionPct / 100,
+        stopLoss: conf.stopLoss / 100, takeProfit: conf.takeProfit / 100, minValue: minValue, rankBy: conf.rankBy,
+      };
+      const rows = [];
+      let times = null;
+      const prog = $('qt-progress');
+      for (let k = 0; k < N; k++) {
+        const id = RANK_IDS[k], st = bt.STRATEGIES[id];
+        prog.hidden = false;
+        prog.textContent = 'Đang chạy chiến lược ' + (k + 1) + '/' + N + ': ' + st.no + '. ' + st.name + '…';
+        setStatus('loading', 'Xếp hạng ' + (k + 1) + '/' + N);
+        await tick();
+        const row = { id: id, no: st.no, group: st.group, name: st.name, metrics: null, closed: 0, open: false, error: '' };
+        try {
+          const res = Q.portfolio(data, Object.assign({ def: { mode: 'preset', strategy: id, params: {} } }, base));
+          const m = summaryOf(res);
+          row.metrics = m;
+          row.closed = m.trades || 0;
+          row.open = m.openPositions > 0;
+          if (!times && res.equity.length > 1) times = res.equity.map((e) => e.time);
+        } catch (e) {
+          row.error = messageOf(e);
+        }
+        rows.push(row);
+      }
+      bt.sortRank(rows, rankState.by);
+      // Mốc so sánh: một mã → mua và giữ chính mã đó; cả rổ → chỉ số (VN-Index / mốc của thị trường).
+      const holdBars = conf.universe === 'symbol' ? loaded.bars[conf.symbol] : indexBars;
+      const hold = holdBars && times ? bt.metrics(bt.benchmark(holdBars, times, conf.capital), [], { periodsPerYear: PPY }) : null;
+      rankState.rows = rows;
+      rankState.info = {
+        conf: conf, hold: hold, holdLabel: conf.universe === 'symbol' ? 'Mua và giữ ' + conf.symbol : BENCH_LABEL,
+        symbols: okSyms.length, loaded: loadedCount, failed: failed.length, noIndex: !MK && !indexBars,
+        from: times ? times[0] : start, to: times ? times[times.length - 1] : Math.floor(Date.now() / 1000),
+      };
+      $('qt-rank-empty').hidden = true;
+      $('qt-rank').hidden = false;
+      renderRank();
+      setStatus('ok', 'Đã xếp hạng xong');
+    } catch (e) {
+      showNotice(messageOf(e));
+      setStatus('error', 'Lỗi');
+    } finally {
+      setRunning(false, 'qt-rank-run', 'Xếp hạng cả ' + N + ' chiến lược');
+      $('qt-progress').hidden = true;
+    }
+  }
+
+  function renderRank() {
+    const rs = rankState, info = rs.info;
+    if (!rs.rows || !info) return;
+    const conf = info.conf;
+    const scope = conf.universe === 'symbol' ? 'mã ' + conf.symbol : UNIVERSE_LABEL[conf.universe] + ' (' + info.symbols + ' mã)';
+    $('qt-rank-title').textContent = 'Xếp hạng chiến lược · ' + scope;
+    $('qt-rank-range').textContent = fmtDate(info.from) + ' – ' + fmtDate(info.to);
+    const key = rs.by;
+    $('qt-rank-head').innerHTML = '<tr><th class="num">Hạng</th><th>Chiến lược</th>' + RANK_COLS.map((c) =>
+      '<th class="num' + (c.key === key ? ' bt-sorted' : '') + '" data-sort="' + c.key + '" title="Xếp theo ' + esc(bt.RANK_KEYS[c.key].label) + '">' +
+      esc(c.label) + (c.key === key ? (bt.RANK_KEYS[c.key].better === 'high' ? ' ↓' : ' ↑') : '') + '</th>').join('') +
+      '<th class="num">Số GD</th></tr>';
+    const ranked = rs.rows.filter((r) => r.rank != null);
+    const best = ranked[0];
+    const hold = info.hold ? info.hold.totalReturn : null;
+    let sum = best ? 'Đứng đầu theo ' + esc(bt.RANK_KEYS[key].label.toLowerCase()) + ': <b>' + best.no + '. ' + esc(best.name) + '</b>. '
+      : 'Không chiến lược nào có giao dịch trong khoảng này. ';
+    if (hold != null) {
+      const beat = ranked.filter((r) => r.metrics.totalReturn > hold).length;
+      sum += esc(info.holdLabel) + ': <b class="' + tone(hold) + '">' + signedPct(hold) + '</b>, ' + beat + '/' + ranked.length + ' chiến lược có tổng lợi nhuận cao hơn. ';
+    }
+    const notes = ['Tham số mặc định, cùng vốn, tỷ trọng, phí và cắt lỗ / chốt lời như form bên trái. Bấm tên chiến lược để xem chi tiết.'];
+    if (conf.universe !== 'symbol' && info.loaded > info.symbols) notes.push((info.loaded - info.symbols) + ' mã chưa lúc nào đạt giá trị giao dịch tối thiểu nên đã bỏ.');
+    if (info.failed) notes.push('Không tải được ' + info.failed + ' mã.');
+    if (info.noIndex) notes.push('Không tải được VN-Index nên chiến lược cần VN-Index không có tín hiệu.');
+    $('qt-rank-sum').innerHTML = sum + '<span class="dim">' + esc(notes.join(' ')) + '</span>';
+    const rows = rs.rows.filter((r) => !rs.group || r.group === rs.group);
+    $('qt-rank-body').innerHTML = rows.map(function (r) {
+      const m = r.metrics;
+      const name = '<button type="button" class="bt-rank-name" data-strategy="' + r.id + '">' + r.no + '. ' + esc(r.name) + '</button>';
+      if (r.error || !m) {
+        return '<tr class="dim"><td class="num">—</td><td>' + name + '</td><td colspan="' + (RANK_COLS.length + 1) + '">' + esc(r.error || '') + '</td></tr>';
+      }
+      const none = r.rank == null;
+      return '<tr' + (none ? ' class="dim"' : r.rank <= 3 ? ' class="bt-top"' : '') + '><td class="num">' + (none ? '—' : r.rank) + '</td>' +
+        '<td>' + name + '</td>' +
+        (none ? '<td colspan="' + RANK_COLS.length + '">Không có giao dịch</td>'
+          : RANK_COLS.map((c) => '<td class="num ' + (c.key === 'totalReturn' || c.key === 'cagr' ? tone(m[c.key]) : '') + '">' + c.fmt(m) + '</td>').join('')) +
+        '<td class="num">' + r.closed + (r.open ? '+' + m.openPositions : '') + '</td></tr>';
+    }).join('');
+  }
+
   // Giới hạn của Quant khi chạy cho Forex & Vàng / Coin: nói rõ trên kết quả.
   function marketWarnings(conf, syms) {
     const out = ['Chỉ mua, không đòn bẩy, khớp ở giá mở cửa phiên sau tín hiệu, mua bán trong ngày được (T+0), khối lượng lẻ. ' +
-      'Chưa tính ' + (MK.id === 'us' ? 'cổ tức' : 'phí qua đêm (swap)' + (MK.id === 'cr' ? ' / funding' : '')) + ', chênh lệch giá mua bán. Muốn bán khống hoặc dùng đòn bẩy, dùng tab Backtest.'];
+      'Chưa tính ' + (MK.id === 'us' ? 'cổ tức' : 'phí qua đêm (swap)' + (MK.id === 'cr' ? ' / funding' : '')) + ', chênh lệch giá mua bán.' +
+      (MK.id === 'us' ? '' : ' Muốn bán khống hoặc dùng đòn bẩy, dùng tab Backtest.')];
     if (MK.id === 'fx') {
       out.push('Lãi lỗ mỗi cặp tính theo % giá của chính cặp đó (đồng tiền định giá), chưa quy đổi về USD. Cặp tiền ngoài EUR/USD lấy tỷ giá tham chiếu ECB: chỉ có giá đóng cửa, ' +
         'không có khối lượng nên giá mở/cao/thấp bằng giá đóng cửa và không có chiến lược dùng khối lượng.');
@@ -680,7 +950,8 @@ VST.auth.guard().then(function (ctx) {
   }
 
   function needsIndexMissing(conf, indexBars) {
-    if (MK || indexBars || conf.mode !== 'preset') return false;
+    if (MK || indexBars) return false;
+    if (conf.mode === 'rules') return Q.rulesNeedIndex(conf.rules);
     const st = bt.STRATEGIES[conf.strategy];
     return !!(st && st.needsIndex);
   }
@@ -1365,7 +1636,7 @@ VST.auth.guard().then(function (ctx) {
 
   function setRunning(on, btnId, label) {
     state.running = on;
-    ['qt-run', 'qf-run', 'qt-wf-run'].forEach((id) => { $(id).disabled = on; });
+    ['qt-run', 'qf-run', 'qt-wf-run', 'qt-rank-run'].forEach((id) => { if ($(id)) $(id).disabled = on; });
     $(btnId).textContent = label;
   }
 

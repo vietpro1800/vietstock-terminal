@@ -86,5 +86,18 @@ test('mỗi trang thuộc ít nhất một thị trường, mỗi thị trườn
   eq(auth.marketsOf(auth.PAGES.find((p) => p.id === 'overview')).join(','), 'vn');
 });
 
+test('Backtest và Cảnh báo đã gộp vào Quant: quyền cũ vẫn mở được Quant, id cũ chuyển sang tab của Quant', function () {
+  ['backtest', 'signals', 'us-backtest', 'us-signals'].forEach((id) => eq(auth.PAGES.some((p) => p.id === id), false, id + ' không còn là trang'));
+  eq(auth.canOpen({ role: 'user', pages: ['backtest'] }, 'quant'), true, 'quyền Backtest cũ');
+  eq(auth.canOpen({ role: 'user', pages: ['signals'] }, 'quant'), true, 'quyền Cảnh báo cũ');
+  eq(auth.canOpen({ role: 'user', pages: ['overview'] }, 'quant'), false);
+  eq(auth.canOpen({ role: 'user', pages: ['backtest'] }, 'us-quant'), false, 'Quant Mỹ vẫn cần quyền Chứng khoán Mỹ');
+  eq(auth.PAGE_ALIAS.backtest.id + '?' + auth.PAGE_ALIAS.backtest.tab, 'quant?rank');
+  eq(auth.PAGE_ALIAS.signals.id + '?' + auth.PAGE_ALIAS.signals.tab, 'quant?signals');
+  eq(auth.PAGE_ALIAS['us-backtest'].id + '?' + auth.PAGE_ALIAS['us-backtest'].tab, 'us-quant?rank');
+  eq(auth.PAGE_ALIAS['us-signals'].id + '?' + auth.PAGE_ALIAS['us-signals'].tab, 'us-quant?signals');
+  Object.keys(auth.PAGE_ALIAS).forEach((id) => eq(auth.PAGES.some((p) => p.id === auth.PAGE_ALIAS[id].id), true, id));
+});
+
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);
