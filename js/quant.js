@@ -19,6 +19,8 @@
   // ---------- Bộ ghép quy tắc ----------
   // Toán hạng: { k: loại, n?: chu kỳ, v?: hằng số, m?: hệ số nhân }.
   // Điều kiện: { a: toán hạng, op: 'gt' | 'lt' | 'xup' | 'xdn', b: toán hạng }.
+  // Điều kiện theo chiến lược có sẵn (VST.backtest.STRATEGIES, tham số mặc định): { s: id chiến lược, when: 'buy' | 'sell' | 'hold' }
+  //   buy = phiên chiến lược báo mua, sell = phiên báo bán, hold = đang ở trạng thái mua (đã báo mua, chưa báo bán).
   // Quy tắc: { entry: { join: 'and' | 'or', conds: [...] }, exit: { join, conds: [...] } }.
   // Mọi giá trị ở phiên i chỉ dùng dữ liệu đến phiên i (đỉnh/đáy N phiên tính trên các phiên TRƯỚC phiên i).
   const OPERANDS = {
@@ -43,6 +45,7 @@
     const: { label: 'Số cố định', isConst: true },
   };
   const OPS = { gt: 'lớn hơn', lt: 'nhỏ hơn', xup: 'cắt lên', xdn: 'cắt xuống' };
+  const WHEN = { buy: 'báo mua', sell: 'báo bán', hold: 'đang ở trạng thái mua' };
   const MAX_CONDS = 6;
   const MAX_PERIOD = 400;
 
@@ -70,6 +73,17 @@
     return out;
   }
 
+  // Chiến lược có sẵn dùng được trong bộ ghép quy tắc (không phái sinh, không nến trong ngày).
+  function ruleStrategyOk(id) {
+    const st = bt.STRATEGIES[id];
+    return !!st && !st.derivativeOnly && !st.intraday;
+  }
+
+  function cleanStrategyCond(c) {
+    if (!ruleStrategyOk(c.s)) throw new QuantError('Có chiến lược không hợp lệ trong quy tắc (chỉ dùng được chiến lược cổ phiếu, không phải phái sinh hay trong ngày).');
+    return { s: c.s, when: WHEN[c.when] ? c.when : 'buy' };
+  }
+
   function cleanSide(s, label) {
     s = s || {};
     const conds = Array.isArray(s.conds) ? s.conds : [];
@@ -78,6 +92,7 @@
     return {
       join: s.join === 'or' ? 'or' : 'and',
       conds: conds.map(function (c) {
+        if (c && c.s != null) return cleanStrategyCond(c);
         if (!OPS[c && c.op]) throw new QuantError('Có phép so sánh không hợp lệ trong quy tắc.');
         return { a: cleanOperand(c.a), op: c.op, b: cleanOperand(c.b) };
       }),
@@ -96,8 +111,15 @@
     if (o.m) s = String(o.m).replace('.', ',') + ' × ' + s;
     return s;
   }
+  function condLabel(c) {
+    if (c.s != null) {
+      const st = bt.STRATEGIES[c.s];
+      return 'Chiến lược ' + (st ? st.no + '. ' + st.name : c.s) + ' ' + WHEN[c.when];
+    }
+    return operandLabel(c.a) + ' ' + OPS[c.op] + ' ' + operandLabel(c.b);
+  }
   function describeSide(s) {
-    return s.conds.map(function (c) { return operandLabel(c.a) + ' ' + OPS[c.op] + ' ' + operandLabel(c.b); })
+    return s.conds.map(condLabel)
       .join(s.join === 'or' ? ' HOẶC ' : ' VÀ ');
   }
 
@@ -106,6 +128,11 @@
     let n = 2;
     ['entry', 'exit'].forEach(function (side) {
       rules[side].conds.forEach(function (c) {
+        if (c.s != null) {
+          const st = bt.STRATEGIES[c.s];
+          if (st) n = Math.max(n, st.lookback(bt.defaultParams(c.s)) + 1);
+          return;
+        }
         [c.a, c.b].forEach(function (o) {
           if (o.n) n = Math.max(n, o.n + 1);
           if (o.k.indexOf('macd') === 0) n = Math.max(n, 40);
@@ -170,9 +197,34 @@
     return s;
   }
 
-  function evalSide(side, bars, cache) {
+  // Tín hiệu của chiến lược có sẵn (tham số mặc định) dưới dạng chuỗi true/false theo `when`.
+  function strategySeries(c, bars, cache, ctx) {
+    const key = 's:' + c.s;
+    let sig = cache[key];
+    if (!sig) {
+      const st = bt.STRATEGIES[c.s];
+      sig = cache[key] = st.signals(bars, bt.defaultParams(c.s), { index: ctx && ctx.index });
+    }
+    const n = bars.length;
+    const out = new Array(n).fill(false);
+    let holding = false;
+    for (let i = 0; i < n; i++) {
+      const en = !!sig.entry[i], ex = !!sig.exit[i];
+      if (c.when === 'buy') out[i] = en && !ex;
+      else if (c.when === 'sell') out[i] = ex;
+      else {
+        if (ex) holding = false;
+        else if (en) holding = true;
+        out[i] = holding;
+      }
+    }
+    return out;
+  }
+
+  function evalSide(side, bars, cache, ctx) {
     const n = bars.length;
     const parts = side.conds.map(function (c) {
+      if (c.s != null) return strategySeries(c, bars, cache, ctx);
       const a = operandSeries(c.a, bars, cache), b = operandSeries(c.b, bars, cache);
       const out = new Array(n).fill(false);
       for (let i = 0; i < n; i++) {
@@ -195,10 +247,47 @@
     return res;
   }
 
-  // Tín hiệu { entry, exit } của bộ quy tắc trên nến.
-  function ruleSignals(rules, bars) {
+  // Tín hiệu { entry, exit } của bộ quy tắc trên nến. ctx.index = nến VN-Index (cho chiến lược có sẵn cần VN-Index).
+  function ruleSignals(rules, bars, ctx) {
     const cache = {};
-    return { entry: evalSide(rules.entry, bars, cache), exit: evalSide(rules.exit, bars, cache) };
+    return { entry: evalSide(rules.entry, bars, cache, ctx), exit: evalSide(rules.exit, bars, cache, ctx) };
+  }
+
+  // Quy tắc có dùng chiến lược cần VN-Index không.
+  function rulesNeedIndex(rules) {
+    return ['entry', 'exit'].some(function (side) {
+      return rules[side].conds.some(function (c) { return c.s != null && bt.STRATEGIES[c.s] && !!bt.STRATEGIES[c.s].needsIndex; });
+    });
+  }
+
+  // ---------- Cảnh báo thang đo ----------
+  // So hai toán hạng khác thang đo (giá với MACD, RSI với giá, khối lượng với giá…) thì điều kiện hầu như luôn đúng
+  // hoặc luôn sai. Trả về danh sách câu cảnh báo (tiếng Việt) cho các điều kiện như vậy.
+  const SCALE = {
+    close: 'price', open: 'price', high: 'price', low: 'price', sma: 'price', ema: 'price', hh: 'price', ll: 'price',
+    bbu: 'price', bbl: 'price', volume: 'volume', volsma: 'volume', rsi: 'rsi', roc: 'pct', atr: 'range',
+    macd: 'macd', macdsig: 'macd', macdhist: 'macd',
+  };
+  const SCALE_HINT = {
+    macd: 'MACD dao động quanh 0: muốn MACD dương thì so với Số cố định 0, muốn MACD cắt lên thì so với Đường tín hiệu MACD.',
+    rsi: 'RSI nằm trong khoảng 0–100: thường so với Số cố định như 30 hoặc 70.',
+    pct: 'ROC là phần trăm thay đổi giá: thường so với Số cố định như 0 hoặc 5.',
+    volume: 'Khối lượng chỉ nên so với khối lượng, ví dụ 1,5 × KL TB 20 phiên trước.',
+    range: 'ATR là biên độ giá: so với ATR khác hoặc Số cố định.',
+  };
+  function scaleWarnings(rules) {
+    const out = [];
+    ['entry', 'exit'].forEach(function (side) {
+      ((rules && rules[side] && rules[side].conds) || []).forEach(function (c) {
+        if (c.s != null || !c.a || !c.b) return;
+        const x = SCALE[c.a.k], y = SCALE[c.b.k];
+        if (!x || !y || x === y) return;
+        const odd = x === 'price' ? y : x;
+        out.push('Điều kiện ' + (side === 'entry' ? 'mua' : 'bán') + ' "' + operandLabel(c.a) + ' ' + OPS[c.op] + ' ' + operandLabel(c.b) +
+          '" so hai đại lượng khác thang đo nên hầu như luôn đúng hoặc luôn sai. ' + (SCALE_HINT[odd] || SCALE_HINT[x] || ''));
+      });
+    });
+    return out;
   }
 
   // ---------- Mẫu chiến lược ----------
@@ -417,7 +506,11 @@
   function signalFn(def) {
     if (def.mode === 'rules') {
       const rules = cleanRules(def.rules);
-      return { fn: function (bars) { return ruleSignals(rules, bars); }, lookback: rulesLookback(rules) };
+      return {
+        fn: function (bars, ctx) { return ruleSignals(rules, bars, ctx); },
+        lookback: rulesLookback(rules),
+        needsIndex: rulesNeedIndex(rules),
+      };
     }
     const st = bt.STRATEGIES[def.strategy];
     if (!st) throw new QuantError('Chiến lược không hợp lệ.');
@@ -956,7 +1049,8 @@
   }
 
   // ---------- Chiến lược đã lưu ----------
-  const UNIVERSES = ['symbol', 'vn30', 'hose', 'hnx'];
+  // all = toàn bộ 3 sàn (HOSE, HNX, UPCoM).
+  const UNIVERSES = ['symbol', 'vn30', 'hose', 'hnx', 'upcom', 'all'];
   const PERIODS = [1, 3, 5];
 
   // Chuẩn hóa cấu hình lưu (Supabase cột config hoặc localStorage). Lỗi → QuantError.
@@ -1028,7 +1122,12 @@
     QuantError: QuantError,
     OPERANDS: OPERANDS,
     OPS: OPS,
+    WHEN: WHEN,
     MAX_CONDS: MAX_CONDS,
+    ruleStrategyOk: ruleStrategyOk,
+    rulesNeedIndex: rulesNeedIndex,
+    scaleWarnings: scaleWarnings,
+    condLabel: condLabel,
     TEMPLATES: TEMPLATES,
     LIBRARY: LIBRARY,
     FACTORS: FACTORS,

@@ -146,9 +146,9 @@ admin.html          Quản trị tài khoản (chỉ admin)
 scan.html           Lọc cổ phiếu theo nhiều tiêu chí kỹ thuật (cần đăng nhập)
 powerrank.html      Xếp hạng cơ bản từ file FiinPro (kiểu MBS Power Rank, cần đăng nhập)
 rrg.html            RRG: sức mạnh tương đối các ngành và các mã trong ngành (cần đăng nhập)
-backtest.html       Backtest chiến lược (cần đăng nhập)
-quant.html          Quant: ghép chiến lược, 15 chiến lược nổi tiếng, backtest cả rổ VN30/toàn sàn, xoay vòng nhân tố, kiểm chứng (cần đăng nhập)
-signals.html        Cảnh báo Mua/Bán theo chiến lược, theo dõi % lãi/lỗ và T+ (cần đăng nhập)
+backtest.html       Chuyển sang tab Xếp hạng chiến lược của Quant (trang cũ)
+quant.html          Quant: ghép chiến lược (cả 52 chiến lược có sẵn làm điều kiện), 15 chiến lược nổi tiếng, backtest cả rổ VN30/HOSE/HNX/UPCoM/toàn bộ 3 sàn, xếp hạng chiến lược, cảnh báo Mua/Bán, xoay vòng nhân tố, kiểm chứng (cần đăng nhập)
+signals.html        Chuyển sang tab Cảnh báo của Quant (trang cũ)
 paper.html          Danh mục giả lập: mua/bán theo chiến lược, theo dõi lãi/lỗ (cần đăng nhập)
 reader.html         Đọc báo: tin tổng hợp VnEconomy, CafeF, Vietstock, Investing, Reuters, Bloomberg theo chuyên mục (cần đăng nhập)
 temple.html         Khấn mã: điện thờ vui — bảng giá VN30 + mã đang khấn, gõ mõ, thắp nhang, lời khấn chung (cần đăng nhập)
@@ -205,6 +205,8 @@ nên quay lại không phải tải lại dữ liệu. Địa chỉ dạng `inde
 `index.html?symbol=HPG` đều tự chuyển về khung đúng trang.
 
 ## Cảnh báo Mua/Bán
+
+Đã gộp vào trang Quant, tab "Cảnh báo" (`quant.html?tab=signals`).
 
 Trang `signals.html`: chọn chiến lược (MA cắt nhau, Bắt đáy, Breakout, RSI, Supertrend, MACD, DMI/ADX — chỉnh được tham số), phạm vi mã (mã nổi bật,
 VN30, HNX30, danh mục của tôi trên Bảng giá, cả sàn) và cửa sổ 5/10/20/60 phiên. Bảng liệt kê từng tín hiệu: mã, Mua/Bán,
@@ -266,6 +268,8 @@ các mã trong ngành (so với VN-Index hoặc với chỉ số ngành). Khung 
 - Sửa danh sách ngành/mã trong `VST.config.rrg.sectors` (`js/config.js`).
 
 ## Backtest
+
+Chứng khoán VN / Mỹ: backtest một mã ở tab Chiến lược của Quant, xếp hạng mọi chiến lược ở tab "Xếp hạng chiến lược" (`quant.html?tab=rank`). Trang Backtest riêng chỉ còn cho Forex & Vàng, Coin.
 
 Trang `backtest.html` mô phỏng chiến lược ngay trên trình duyệt theo quy tắc thị trường VN:
 lô 100 cổ phiếu, phí mua/bán 0,15%, thuế bán 0,1% (chỉnh được), T+2 mới được bán,
