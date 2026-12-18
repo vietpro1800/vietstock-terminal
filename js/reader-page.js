@@ -74,6 +74,7 @@ VST.auth.guard().then(function (ctx) {
       state.shown = rcfg.pageSize;
       savePrefs();
       render();
+      listTop();
       b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     });
 
@@ -87,6 +88,7 @@ VST.auth.guard().then(function (ctx) {
       state.shown = rcfg.pageSize;
       savePrefs();
       render();
+      listTop();
     });
     $('rd-all').addEventListener('click', function () {
       state.off.clear();
@@ -102,6 +104,7 @@ VST.auth.guard().then(function (ctx) {
         state.q = $('rd-search').value;
         state.shown = rcfg.pageSize;
         render();
+        listTop();
       }, 200);
     });
 
@@ -112,6 +115,12 @@ VST.auth.guard().then(function (ctx) {
     $('rd-list').addEventListener('error', function (e) {
       if (e.target.tagName === 'IMG') e.target.closest('.rd-thumb').remove();
     }, true);
+  }
+
+  // Màn rộng: danh sách tin cuộn trong khung riêng → đổi chuyên mục / nguồn / từ khóa thì về đầu danh sách.
+  function listTop() {
+    const box = $('rd-scroll');
+    if (box) box.scrollTop = 0;
   }
 
   // ---------- Tải tin ----------
@@ -237,7 +246,7 @@ VST.auth.guard().then(function (ctx) {
       return '<article class="rd-item' + (readSet.has(it.link) ? ' rd-read' : '') + '">' +
         '<button type="button" class="rd-save' + (on ? ' on' : '') + '" data-link="' + esc(it.link) + '" aria-pressed="' + on + '" title="' +
           (on ? 'Bỏ lưu' : 'Lưu đọc sau') + '" aria-label="' + (on ? 'Bỏ lưu tin' : 'Lưu tin đọc sau') + '">' + (on ? '★' : '☆') + '</button>' +
-        '<a class="rd-link" href="' + esc(it.link) + '" target="_blank" rel="noopener noreferrer">' +
+        '<a class="rd-link" href="' + esc(it.link) + '" title="' + esc(it.title) + '" target="_blank" rel="noopener noreferrer">' +
           (it.image ? '<span class="rd-thumb"><img src="' + esc(it.image) + '" alt="" loading="lazy" referrerpolicy="no-referrer"></span>' : '') +
           '<span class="rd-body">' +
             '<span class="rd-title">' + esc(it.title) + '</span>' +
