@@ -5504,7 +5504,7 @@ select.crs-in { flex-basis: 92px; width: 92px; }
 .dly-progress[hidden] { display: none; }
 .dly-panel { display: grid; gap: 10px; min-width: 0; }
 .dly-head { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
-.dly-head h2 { font-size: var(--fs-lg); }
+.dly-panel h2 { font-size: var(--fs-lg); }
 .dly-table td, .dly-table th { white-space: nowrap; }
 .dly-table td.dly-name { white-space: normal; min-width: 180px; }
 .dly-table td.dly-by { white-space: normal; min-width: 180px; font-size: var(--fs-sm); }
@@ -5521,3 +5521,7 @@ select.crs-in { flex-basis: 92px; width: 92px; }
 .dly-actions { display: flex; gap: var(--sp-2); flex-wrap: wrap; justify-content: flex-end; }
 .dly-actions .btn { min-height: 40px; }
 @media (min-width: 1200px) { .dly { max-width: 1280px; margin: 0 auto; } }
+.dly-bar { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
+.dly-mode { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gutter); min-width: 0; }
+.dly-mode[hidden] { display: none; }
+.dly-hot td { background: var(--up-soft); }

@@ -1,4 +1,6 @@
-// Trang "Chiến lược hôm nay" (daily.html): xếp hạng chiến lược theo hiệu suất 1 tuần / 1 tháng / 1 năm (tính 1 lần sau
+// Trang "Chiến lược hôm nay" (daily.html), 2 chế độ. Ngắn hạn: mỗi lần mở trang / F5 tìm nhóm ngành hút tiền trong phiên và
+// báo mã đang nổ trong các nhóm đó (VST.daily.sectorFlow / burstPicks), kèm kiểm chứng 1 năm với luật giữ ngắn (tính 1 lần
+// sau mỗi phiên đã chốt). Theo chiến lược: xếp hạng chiến lược theo hiệu suất 1 tuần / 1 tháng / 1 năm (tính 1 lần sau
 // mỗi phiên đã chốt, lưu localStorage) và lọc 5–10 mã bằng các chiến lược đứng đầu mỗi lần mở trang / F5 (giá phiên
 // đang chạy). Hàm thuần ở js/daily.js; chiến lược và bộ máy backtest dùng chung với Backtest (js/backtest.js) và Quant
 // (js/quant.js). Chỉ chạy sau khi xác nhận đã đăng nhập.
@@ -14,6 +16,9 @@ VST.auth.guard().then(function (ctx) {
   const DAY = 86400;
   const RANK_KEY = 'vst.daily.rank.v1';
   const PREF_KEY = 'vst.daily.v1';
+  const CHECK_KEY = 'vst.daily.short.v1';
+  const SYMS_KEY = 'vst.daily.syms.v1';
+  const sectorOf = (s) => (uni.info[s] && uni.info[s].sector) || '';
   const SOURCE_LABEL = { backtest: 'Backtest', library: 'Nổi tiếng', saved: 'Của bạn' };
 
   const source = new VST.VndirectSource({ batchSize: dcfg.batchSize });
@@ -22,6 +27,8 @@ VST.auth.guard().then(function (ctx) {
   const prefs = loadPrefs();
   const state = {
     sort: ['score', 'w', 'm', 'y'].indexOf(prefs.sort) >= 0 ? prefs.sort : 'score',
+    mode: prefs.mode === 'long' ? 'long' : 'short',
+    pending: false,
     showAll: false,
     strats: [],        // định nghĩa chiến lược (VST.daily.strategies)
     rank: null,        // { at, day, rows, symbols, bench }
@@ -37,8 +44,20 @@ VST.auth.guard().then(function (ctx) {
   $('dly-sort').querySelectorAll('button').forEach((b) => {
     b.addEventListener('click', () => { state.sort = b.dataset.v; savePrefs(); renderRank(); });
   });
-  $('dly-picks').addEventListener('click', openSymbol);
-  $('dly-picks').addEventListener('keydown', (e) => { if (e.key === 'Enter') openSymbol(e); });
+  $('dly-mode').querySelectorAll('button').forEach((b) => {
+    b.addEventListener('click', () => {
+      if (b.dataset.v === state.mode) return;
+      state.mode = b.dataset.v;
+      savePrefs();
+      showMode();
+      if (state.busy) state.pending = true; else refresh(false);
+    });
+  });
+  ['dly-picks', 'dly-burst'].forEach((id) => {
+    $(id).addEventListener('click', openSymbol);
+    $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') openSymbol(e); });
+  });
+  showMode();
 
   start();
 
@@ -46,6 +65,8 @@ VST.auth.guard().then(function (ctx) {
     state.strats = D.strategies(await loadSaved());
     const cached = readRank();
     if (cached) { state.rank = cached; renderRank(); }
+    const chk = readStored(CHECK_KEY);
+    if (chk) renderCheck(chk);
     await refresh(false);
     // Trong giờ giao dịch tự lọc lại định kỳ khi trang đang hiện.
     state.timer = setInterval(() => {
@@ -66,6 +87,11 @@ VST.auth.guard().then(function (ctx) {
     $('notice').hidden = true;
     try {
       const now = Math.floor(Date.now() / 1000);
+      if (state.mode === 'short') {
+        await runShort(now, force);
+        setStatus('ok', liveNow() ? 'Đã lọc lúc ' + clock(new Date()) : 'Đã cập nhật');
+        return;
+      }
       let rank = force ? null : readRank();
       const missing = rank ? state.strats.filter((s) => !rank.rows.some((r) => r.id === s.id)) : [];
       if (!rank || missing.length) {
@@ -86,7 +112,57 @@ VST.auth.guard().then(function (ctx) {
       state.busy = false;
       setButtons(false);
       progress(null);
+      if (state.pending) { state.pending = false; refresh(false); }
     }
+  }
+
+  // Ngắn hạn: nhóm hút tiền + mã nổ trên nến có phiên đang chạy; kiểm chứng 1 năm trên nến đã chốt (lưu đến phiên sau).
+  async function runShort(now, force) {
+    setStatus('loading', 'Đang tìm nhóm hút tiền…');
+    const symbols = await shortSymbols(now, force);
+    const loaded = await loadBars(symbols, dcfg.pickDays, 'Tải giá mới nhất');
+    const syms = Object.keys(loaded);
+    if (syms.length < 20) throw new Error('Không tải đủ dữ liệu giá. Thử lại sau ít phút.');
+    const bars = {};
+    let live = false, lastT = 0;
+    syms.forEach((s) => {
+      const p = D.projectToday(loaded[s], now, dcfg.minSessionFrac);
+      bars[s] = p.bars;
+      if (p.live) live = true;
+      lastT = Math.max(lastT, p.bars[p.bars.length - 1].time);
+    });
+    const data = { symbols: syms, bars: bars };
+    const flow = D.sectorFlow(data, sectorOf, lastT);
+    const res = D.burstPicks(data, sectorOf, flow, { max: dcfg.maxPicks, min: dcfg.minPicks });
+    state.lastPick = Date.now();
+    renderFlow(flow, lastT, live);
+    renderBurst(res, live, syms.length);
+
+    let chk = force ? null : readStored(CHECK_KEY);
+    if (!chk) {
+      setStatus('loading', 'Đang kiểm chứng…');
+      progress('Đang kiểm chứng cách lọc trên 1 năm…', 0.5);
+      await tick();
+      const done = {};
+      let doneT = 0;
+      syms.forEach((s) => {
+        done[s] = D.completedBars(loaded[s], now);
+        if (done[s].length) doneT = Math.max(doneT, done[s][done[s].length - 1].time);
+      });
+      const check = D.shortCheck({ symbols: syms, bars: done }, sectorOf, { start: doneT - 365 * DAY });
+      chk = { v: 1, at: Date.now(), lastT: doneT, n: syms.length, check: check };
+      writeStored(CHECK_KEY, chk);
+    }
+    renderCheck(chk);
+  }
+
+  // Rổ mã cho chế độ Ngắn hạn (lọc sơ theo GTGD phiên gần nhất), dùng lại tới phiên sau.
+  async function shortSymbols(now, force) {
+    const c = force ? null : readStored(SYMS_KEY);
+    if (c && Array.isArray(c.list) && c.list.length) return c.list;
+    const list = await candidateSymbols(now);
+    writeStored(SYMS_KEY, { v: 1, at: Date.now(), list: list });
+    return list;
   }
 
   // Xếp hạng: rổ mã thanh khoản (lọc sơ bằng giá trị giao dịch phiên gần nhất), nến ngày ~2 năm, chạy mọi chiến lược
@@ -245,6 +321,59 @@ VST.auth.guard().then(function (ctx) {
     }).join('');
   }
 
+  function showMode() {
+    $('dly-mode').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.v === state.mode));
+    $('dly-short').hidden = state.mode !== 'short';
+    $('dly-long').hidden = state.mode !== 'long';
+  }
+
+  function renderFlow(flow, lastT, live) {
+    const rows = flow.rows.filter((r) => r.n >= D.SHORT.sectorMinSymbols);
+    $('dly-flow-note').textContent = 'Phiên ' + fmtDay(lastT) + (live ? ' (đang diễn ra, giá trị giao dịch đã quy ra ước tính cả phiên)' : '') +
+      '. ' + (flow.hot.length ? 'Nhóm hút tiền: ' + flow.hot.join(', ') + '.' : 'Chưa có nhóm nào vừa hút tiền hơn bình thường vừa tăng giá.');
+    if (!rows.length) {
+      $('dly-flow').innerHTML = '<tr><td colspan="4" class="state-msg is-empty">Chưa có dữ liệu phiên này.</td></tr>';
+      return;
+    }
+    $('dly-flow').innerHTML = rows.map((r) => '<tr' + (flow.hot.indexOf(r.sector) >= 0 ? ' class="dly-hot"' : '') + '>' +
+      '<td>' + esc(r.sector) + '</td>' +
+      '<td class="num">' + num(r.ratio, 2) + ' lần</td>' +
+      '<td class="num">' + pct(r.change) + '</td>' +
+      '<td class="num">' + r.up + '/' + r.n + '</td></tr>').join('');
+  }
+
+  function renderBurst(res, live, scanned) {
+    $('dly-burst-note').textContent = 'Lọc lúc ' + clock(new Date()) + ' trên ' + scanned + ' mã. ' +
+      (live ? 'Phiên đang diễn ra: giá mới nhất, khối lượng và giá trị giao dịch đã quy ra ước tính cả phiên.' : 'Theo giá đóng cửa phiên gần nhất.') +
+      (res.extra.length ? ' Lấy thêm ở nhóm ' + res.extra.join(', ') + ' vì nhóm hút tiền chưa đủ 5 mã.' : '');
+    if (!res.picks.length) {
+      $('dly-burst').innerHTML = '<tr><td colspan="7" class="state-msg is-empty">Chưa có mã nào đang nổ trong các nhóm đang tăng. Bấm Lọc lại sau ít phút.</td></tr>';
+      return;
+    }
+    $('dly-burst').innerHTML = res.picks.map((p) => {
+      const cls = p.change > 0 ? 'up' : p.change < 0 ? 'down' : 'ref';
+      const tag = p.breakout ? '<span class="dly-tag dly-new">Vượt đỉnh 20 phiên</span>' : '<span class="dly-tag">Tăng mạnh</span>';
+      return '<tr class="dly-pick" tabindex="0" role="button" data-sym="' + esc(p.symbol) + '">' +
+        '<td class="sym">' + esc(p.symbol) + '</td>' +
+        '<td class="dly-by">' + esc(p.sector) + (p.extra ? ' <span class="dly-tag">Nhóm thêm</span>' : '') + '</td>' +
+        '<td class="num ' + cls + '">' + num(p.price, 2) + '</td>' +
+        '<td class="num">' + pct(p.change) + '</td>' +
+        '<td class="num">' + num(p.volRatio, 1) + ' lần</td>' +
+        '<td class="num">' + num(p.value / 1e9, 0) + '</td>' +
+        '<td>' + tag + '</td></tr>';
+    }).join('');
+  }
+
+  function renderCheck(chk) {
+    const c = chk.check;
+    $('dly-check-note').textContent = 'Tính đến phiên ' + fmtDay(chk.lastT) + ' trên ' + chk.n + ' mã.';
+    const cell = (x) => x.trades ? pct(x.avgRet) + '<br><span class="dim small">' +
+      (x.winRate == null ? '' : 'thắng ' + num(x.winRate * 100, 0) + '% · ') + x.trades + ' lệnh</span>' : '<span class="dim">Không có lệnh</span>';
+    const row = (name, x, cls) => '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td class="dly-name">' + name + '</td>' +
+      D.WINDOWS.map((w) => '<td class="num">' + cell(x[w.key]) + '</td>').join('') + '</tr>';
+    $('dly-check').innerHTML = row('Nổ trong nhóm hút tiền (đang dùng)', c.hot, 'dly-top') + row('Nổ ở mọi nhóm ngành (để so sánh)', c.all, '');
+  }
+
   function openSymbol(e) {
     const tr = e.target.closest('tr[data-sym]');
     if (tr) VST.nav.open('overview.html?symbol=' + encodeURIComponent(tr.dataset.sym));
@@ -263,6 +392,15 @@ VST.auth.guard().then(function (ctx) {
   function writeRank(r) {
     try { localStorage.setItem(RANK_KEY, JSON.stringify(r)); } catch (e) { /* đầy bộ nhớ */ }
   }
+  function readStored(key) {
+    try {
+      const r = JSON.parse(localStorage.getItem(key) || 'null');
+      return r && r.v === 1 && rankFresh(r.at, Date.now()) ? r : null;
+    } catch (e) { return null; }
+  }
+  function writeStored(key, r) {
+    try { localStorage.setItem(key, JSON.stringify(r)); } catch (e) { /* đầy bộ nhớ */ }
+  }
   function rankFresh(at, nowMs) {
     if (!(at > 0) || nowMs - at > 4 * DAY * 1000) return false;
     const VN = 7 * 3600000, dayMs = DAY * 1000;
@@ -277,7 +415,7 @@ VST.auth.guard().then(function (ctx) {
     try { return JSON.parse(localStorage.getItem(PREF_KEY) || '{}') || {}; } catch (e) { return {}; }
   }
   function savePrefs() {
-    try { localStorage.setItem(PREF_KEY, JSON.stringify({ sort: state.sort })); } catch (e) { /* bỏ qua */ }
+    try { localStorage.setItem(PREF_KEY, JSON.stringify({ sort: state.sort, mode: state.mode })); } catch (e) { /* bỏ qua */ }
   }
 
   // ---------- Tiện ích ----------

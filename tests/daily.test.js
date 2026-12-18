@@ -171,6 +171,84 @@
     ok(row.ret.y != null, 'có lợi nhuận 1 năm');
   });
 
+  // ---------- Ngắn hạn ----------
+
+  // 30 phiên đi ngang giá 10, KL 1 triệu; phiên cuối theo tham số.
+  function base(lastClose, lastVol) {
+    const b = mk(new Array(29).fill(10).concat([lastClose]), T0, 1e6);
+    b[29].volume = lastVol;
+    return b;
+  }
+
+  test('Mã nổ: tăng từ 3% hoặc vượt đỉnh 20 phiên, KL gấp 2, GTGD từ 10 tỷ, trên MA20', function () {
+    const x = d.burstAt(base(10.5, 3e6), 29);
+    ok(x.ok, 'tăng 5%, KL gấp 3, GTGD 31,5 tỷ');
+    near(x.volRatio, 3);
+    ok(x.breakout, 'vượt đỉnh 20 phiên (10,1)');
+    ok(!d.burstAt(base(10.5, 1.5e6), 29).ok, 'KL chỉ gấp 1,5');
+    ok(d.burstAt(base(10.5, 1.5e6), 29, Object.assign({}, d.SHORT, { volMult: 1 })).ok, 'nới KL thì đạt');
+    const small = mk(new Array(29).fill(1).concat([1.05]), T0, 1e6);
+    small[29].volume = 3e6;
+    ok(!d.burstAt(small, 29).ok, 'GTGD 3,15 tỷ < 10 tỷ');
+    eq(d.burstAt(base(10.5, 3e6), 10), null, 'chưa đủ 20 phiên');
+  });
+
+  test('Dòng tiền theo ngành: GTGD so với TB 20 phiên và % giá, chọn nhóm vừa hút tiền vừa tăng', function () {
+    const bars = {
+      A1: base(10.5, 3e6), A2: base(10.2, 2e6), A3: base(10, 1e6),
+      B1: base(9.5, 4e6), B2: base(9.5, 4e6), B3: base(9.5, 4e6),
+      C1: base(10.1, 1e6), C2: base(10.1, 1e6), C3: base(10.1, 1e6),
+    };
+    const sec = function (s) { return s[0]; };
+    const data = { symbols: Object.keys(bars), bars: bars };
+    const f = d.sectorFlow(data, sec, bars.A1[29].time);
+    eq(f.rows[0].sector, 'B', 'B hút tiền nhất nhưng giảm giá');
+    ok(f.hot.indexOf('B') < 0, 'B giảm giá nên không chọn');
+    eq(f.hot.join(','), 'A,C');
+    const a = f.rows.filter(function (r) { return r.sector === 'A'; })[0];
+    near(a.ratio, (31.5e9 + 20.4e9 + 10e9) / 30e9);
+    eq(a.up, 2);
+    const r = d.burstPicks(data, sec, f, { min: 1, max: 10 });
+    eq(r.picks.map(function (p) { return p.symbol; }).join(','), 'A1,A2', 'A1 tăng 5%, A2 vượt đỉnh 20 phiên; A3 đứng giá');
+    eq(r.picks[0].sector, 'A');
+    const r2 = d.burstPicks(data, sec, { rows: f.rows, hot: ['C'] }, { min: 1, max: 10 });
+    eq(r2.extra.join(','), 'A', 'nhóm hút tiền không có mã nổ thì lấy thêm nhóm đang tăng');
+    ok(r2.picks[0].extra, 'đánh dấu nhóm thêm');
+  });
+
+  test('Lệnh ngắn hạn: chốt lời, cắt lỗ, giữ tối đa, T+2', function () {
+    const costs = { buyFee: 0, sellFee: 0, sellTax: 0, settleDays: 2 };
+    const p = d.SHORT;
+    const up = mk([10, 10.7, 10.8, 10.9, 11]);
+    const t1 = d.simulate(up, 0, p, costs);
+    eq(t1.exitIndex, 2, 'lãi 7% ở phiên 1 nhưng T+2 nên bán phiên 2');
+    near(t1.ret, 0.08);
+    const flat = mk([10, 10.1, 10.1, 10.1, 10.1, 10.1]);
+    eq(d.simulate(flat, 0, p, costs).exitIndex, 4, 'giữ đủ 4 phiên');
+    const down = mk([10, 9.9, 9.6]);
+    eq(d.simulate(down, 0, p, costs).exitIndex, 2, 'cắt lỗ 4%');
+    ok(d.simulate(mk([10, 10.1]), 0, p, costs).open, 'chưa đủ phiên thì lệnh còn mở');
+  });
+
+  test('Kiểm chứng ngắn hạn chạy trên dữ liệu giả lập và nhóm hút tiền là tập con', function () {
+    const syms = [];
+    const bars = {};
+    for (let k = 0; k < 12; k++) {
+      const s = 'S' + k;
+      syms.push(s);
+      const cl = walk(200, 3 + k * 11, 0.001);
+      bars[s] = cl.map(function (c, i) {
+        const o = i ? cl[i - 1] : c;
+        return { time: T0 + i * DAY, open: o, close: c, high: Math.max(o, c), low: Math.min(o, c), volume: (c > o * 1.02 ? 6e6 : 2e6) };
+      });
+    }
+    const sec = function (s) { return 'N' + (Number(s.slice(1)) % 3); };
+    const c = d.shortCheck({ symbols: syms, bars: bars }, sec, { start: T0 + 50 * DAY });
+    ok(c.all.y.trades > 0, 'có lệnh');
+    ok(c.hot.y.trades <= c.all.y.trades, 'nhóm hút tiền ít lệnh hơn');
+    ok(c.all.w.trades <= c.all.m.trades && c.all.m.trades <= c.all.y.trades, 'khung dài có nhiều lệnh hơn');
+  });
+
   const failed = results.filter(function (r) { return !r.ok; });
   if (isNode) {
     results.forEach(function (r) { console.log((r.ok ? '  ✓ ' : '  ✗ ') + r.name + (r.ok ? '' : ' — ' + r.err)); });

@@ -354,6 +354,12 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     `js/daily-page.js` — logic trang: xếp hạng tính 1 lần cho mỗi phiên đã chốt, lưu `localStorage` `vst.daily.rank.v1`
     (dùng đến 15:00 ngày làm việc kế tiếp; nút "Tính lại xếp hạng"); lọc mã chạy lại mỗi lần mở/F5, nút "Lọc lại", tự lọc 5 phút/lần
     trong giờ giao dịch khi trang đang hiện. Chỉ báo mã, không có vùng mua/cắt lỗ/mục tiêu. Cấu hình `VST.config.daily`.
+    Hai chế độ (nút `#dly-mode`, lưu `vst.daily.v1`.mode, mặc định Ngắn hạn): **Ngắn hạn** = `sectorFlow` (ngành theo
+    `VST.universe.info[mã].sector`: GTGD phiên / TB 20 phiên trước, % giá bình quân theo thanh khoản; nhóm hút tiền = tối đa 3 nhóm
+    ≥ 3 mã, tỷ lệ ≥ 1 và đang tăng) + `burstPicks` (mã nổ theo `SHORT`: tăng ≥ 3% hoặc vượt đỉnh 20 phiên, KL ≥ 2 lần TB 20, GTGD
+    ≥ 10 tỷ, trên MA20; chưa đủ 5 mã lấy thêm nhóm đang tăng kế tiếp) chạy mỗi lần mở/F5; `shortCheck` kiểm chứng 1 năm (mua giá
+    đóng cửa phiên nổ, bán khi lãi 6% / lỗ 3% / giữ 4 phiên, T+2, phí thuế) lưu `vst.daily.short.v1`, rổ mã lưu `vst.daily.syms.v1`.
+    **Theo chiến lược** = bảng xếp hạng + lọc theo chiến lược đứng đầu ở trên.
     Kiểm thử: `node tests/daily.test.js`.
   - `js/reader.js` — đọc báo thuần (`parseFeed` RSS/Atom bằng regex, `fromRss2Json`, `tag`, `merge` gộp tin trùng theo
     link/tiêu đề, `filter` theo chuyên mục/báo/từ khóa không dấu; `toggleSaved`/`cleanSaved`/`markRead` = tin lưu đọc sau (nút ☆ `.rd-save`, mục "★ Đã lưu", tối đa 200)
