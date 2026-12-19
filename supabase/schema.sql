@@ -447,6 +447,209 @@ create policy "Xóa danh mục giả lập của mình"
   to authenticated
   using (user_id = (select auth.uid()) and (select public.has_page('paper')));
 
+-- 8b. Giải đấu đầu tư giả lập (tab "Giải đấu" của Danh mục giả lập) -----
+-- Mỗi mùa = 1 tháng (giờ VN với 'vn', giờ New York với 'us'). Người chơi tham gia mùa hiện tại rồi tự đặt lệnh;
+-- máy chủ chỉ ghi mã, chiều, số lượng và GIỜ ĐẶT LỆNH. Giá khớp do trình duyệt tính lại từ nến ngày công khai
+-- (js/contest.js: đặt trước giờ chốt thì khớp giá đóng cửa phiên đó, sau đó thì phiên kế tiếp), nên không ai sửa được giá khớp.
+-- Mọi tài khoản có mục 'paper' xem được bảng xếp hạng và lịch sử lệnh của mọi người chơi (công khai trong giải).
+create table if not exists public.paper_contest_entries (
+  id          bigint generated always as identity primary key,
+  market      text not null check (market in ('vn', 'us')),
+  season      text not null check (season ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'),
+  user_id     uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  nickname    text not null check (char_length(btrim(nickname)) between 2 and 30 and nickname !~ '[<>]'),
+  created_at  timestamptz not null default now(),
+  constraint paper_contest_entries_once unique (market, season, user_id)
+);
+
+comment on table public.paper_contest_entries is 'Người chơi tham gia từng mùa giải đấu đầu tư giả lập.';
+
+create table if not exists public.paper_contest_orders (
+  id           bigint generated always as identity primary key,
+  entry_id     bigint not null references public.paper_contest_entries (id) on delete cascade,
+  user_id      uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  symbol       text not null check (symbol ~ '^[A-Z0-9.]{1,12}$'),
+  side         text not null check (side in ('buy', 'sell')),
+  qty          bigint not null check (qty > 0 and qty <= 100000000),
+  created_at   timestamptz not null default now(),
+  canceled_at  timestamptz
+);
+
+comment on table public.paper_contest_orders is 'Lệnh mua/bán của người chơi giải đấu; giá khớp tính lại từ giờ đặt lệnh và nến ngày.';
+
+create index if not exists paper_contest_entries_user_idx on public.paper_contest_entries (user_id);
+create index if not exists paper_contest_orders_entry_idx on public.paper_contest_orders (entry_id, created_at);
+create index if not exists paper_contest_orders_user_idx on public.paper_contest_orders (user_id);
+
+-- Mùa hiện tại của thị trường (giờ VN / New York).
+create or replace function public.contest_season(m text)
+returns text
+language sql
+stable
+set search_path = ''
+as $$
+  select to_char(now() at time zone (case when m = 'us' then 'America/New_York' else 'Asia/Ho_Chi_Minh' end), 'YYYY-MM');
+$$;
+
+grant execute on function public.contest_season(text) to authenticated;
+
+-- Tham gia: chủ sở hữu, giờ do máy chủ ghi; chỉ được vào mùa đang diễn ra. Sửa: chỉ đổi tên hiển thị.
+create or replace function public.prepare_contest_entry()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if tg_op = 'INSERT' then
+    new.user_id := coalesce((select auth.uid()), new.user_id);
+    new.created_at := now();
+    if new.season is distinct from public.contest_season(new.market) then
+      raise exception 'Chỉ tham gia được mùa giải đang diễn ra.';
+    end if;
+  else
+    new.user_id := old.user_id;
+    new.market := old.market;
+    new.season := old.season;
+    new.created_at := old.created_at;
+  end if;
+  new.nickname := btrim(regexp_replace(new.nickname, '\s+', ' ', 'g'));
+  return new;
+end;
+$$;
+
+revoke execute on function public.prepare_contest_entry() from public, anon, authenticated;
+
+drop trigger if exists paper_contest_entries_prepare on public.paper_contest_entries;
+create trigger paper_contest_entries_prepare
+  before insert or update on public.paper_contest_entries
+  for each row execute function public.prepare_contest_entry();
+
+-- Lệnh: chủ sở hữu và giờ đặt do máy chủ ghi; chỉ đặt cho lượt tham gia của mình ở mùa đang diễn ra;
+-- tối đa 50 lệnh mỗi ngày, 1.000 lệnh mỗi mùa. Sửa: chỉ để hủy (canceled_at = giờ máy chủ, hủy một lần).
+create or replace function public.prepare_contest_order()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  e record;
+  today_count int;
+  total int;
+begin
+  if tg_op = 'INSERT' then
+    new.user_id := coalesce((select auth.uid()), new.user_id);
+    new.created_at := now();
+    new.canceled_at := null;
+    new.symbol := upper(btrim(new.symbol));
+    select market, season, user_id into e from public.paper_contest_entries where id = new.entry_id;
+    if not found or e.user_id is distinct from new.user_id then
+      raise exception 'Bạn chưa tham gia mùa giải này.';
+    end if;
+    if e.season is distinct from public.contest_season(e.market) then
+      raise exception 'Mùa giải đã kết thúc, không đặt thêm lệnh được.';
+    end if;
+    select count(*) into total from public.paper_contest_orders where entry_id = new.entry_id;
+    if total >= 1000 then
+      raise exception 'Mỗi mùa tối đa 1.000 lệnh.';
+    end if;
+    select count(*) into today_count from public.paper_contest_orders
+      where entry_id = new.entry_id and created_at > now() - interval '24 hours';
+    if today_count >= 50 then
+      raise exception 'Tối đa 50 lệnh trong 24 giờ.';
+    end if;
+  else
+    new.id := old.id;
+    new.entry_id := old.entry_id;
+    new.user_id := old.user_id;
+    new.symbol := old.symbol;
+    new.side := old.side;
+    new.qty := old.qty;
+    new.created_at := old.created_at;
+    new.canceled_at := coalesce(old.canceled_at, case when new.canceled_at is not null then now() end);
+  end if;
+  return new;
+end;
+$$;
+
+revoke execute on function public.prepare_contest_order() from public, anon, authenticated;
+
+drop trigger if exists paper_contest_orders_prepare on public.paper_contest_orders;
+create trigger paper_contest_orders_prepare
+  before insert or update on public.paper_contest_orders
+  for each row execute function public.prepare_contest_order();
+
+alter table public.paper_contest_entries enable row level security;
+alter table public.paper_contest_orders enable row level security;
+
+revoke all on public.paper_contest_entries from anon, authenticated;
+revoke all on public.paper_contest_orders from anon, authenticated;
+grant select, delete on public.paper_contest_entries to authenticated;
+grant insert (market, season, nickname), update (nickname) on public.paper_contest_entries to authenticated;
+grant select, delete on public.paper_contest_orders to authenticated;
+grant insert (entry_id, symbol, side, qty), update (canceled_at) on public.paper_contest_orders to authenticated;
+
+drop policy if exists "Xem người chơi giải đấu" on public.paper_contest_entries;
+create policy "Xem người chơi giải đấu"
+  on public.paper_contest_entries
+  for select
+  to authenticated
+  using ((select public.has_page('paper')));
+
+drop policy if exists "Tham gia giải đấu" on public.paper_contest_entries;
+create policy "Tham gia giải đấu"
+  on public.paper_contest_entries
+  for insert
+  to authenticated
+  with check (user_id = (select auth.uid()) and (select public.has_page('paper'))
+              and (market = 'vn' or (select public.has_page('us'))));
+
+drop policy if exists "Đổi tên hiển thị giải đấu" on public.paper_contest_entries;
+create policy "Đổi tên hiển thị giải đấu"
+  on public.paper_contest_entries
+  for update
+  to authenticated
+  using (user_id = (select auth.uid()) and (select public.has_page('paper')))
+  with check (user_id = (select auth.uid()) and (select public.has_page('paper')));
+
+-- Người chơi không tự rút khỏi mùa (tránh xóa kết quả xấu); admin xóa được.
+drop policy if exists "Admin xóa người chơi giải đấu" on public.paper_contest_entries;
+create policy "Admin xóa người chơi giải đấu"
+  on public.paper_contest_entries
+  for delete
+  to authenticated
+  using ((select public.is_admin()));
+
+drop policy if exists "Xem lệnh giải đấu" on public.paper_contest_orders;
+create policy "Xem lệnh giải đấu"
+  on public.paper_contest_orders
+  for select
+  to authenticated
+  using ((select public.has_page('paper')));
+
+drop policy if exists "Đặt lệnh giải đấu" on public.paper_contest_orders;
+create policy "Đặt lệnh giải đấu"
+  on public.paper_contest_orders
+  for insert
+  to authenticated
+  with check (user_id = (select auth.uid()) and (select public.has_page('paper')));
+
+drop policy if exists "Hủy lệnh giải đấu của mình" on public.paper_contest_orders;
+create policy "Hủy lệnh giải đấu của mình"
+  on public.paper_contest_orders
+  for update
+  to authenticated
+  using (user_id = (select auth.uid()) and (select public.has_page('paper')))
+  with check (user_id = (select auth.uid()) and (select public.has_page('paper')));
+
+drop policy if exists "Admin xóa lệnh giải đấu" on public.paper_contest_orders;
+create policy "Admin xóa lệnh giải đấu"
+  on public.paper_contest_orders
+  for delete
+  to authenticated
+  using ((select public.is_admin()));
+
 -- 9. Khấn mã (temple.html) --------------------------------------------
 -- Lời khấn và lượt thắp nhang theo mã. kind: pray (có lời) | incense (thắp nhang, lời có thể trống).
 create table if not exists public.temple_prayers (
