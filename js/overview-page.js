@@ -51,6 +51,9 @@ VST.auth.guard().then(function (ctx) {
   const valHist = new VST.ValuationHistorySource();
   const vbCard = VST.PeBandsCard ? new VST.PeBandsCard({ body: $('ov-vb'), note: $('ov-vb-note'), source: source, vals: valHist }) : null;
 
+  // Dòng tiền theo ngành (js/flow-card.js): dùng chung giá cả sàn + realtime của thẻ Độ rộng; nút mở Bản đồ dòng tiền nếu được cấp trang.
+  const flowCard = VST.FlowCard ? new VST.FlowCard({ body: $('ov-flow'), note: $('ov-flow-note'),
+    canOpen: VST.auth.canOpen(ctx.profile, 'heatmap') }) : null;
   const group = cfg.priceboard.groups.find((g) => g.id === ocfg.group) || cfg.priceboard.groups[0];
   const watchlist = loadWatchlist();
   const strategies = loadStrategies();
@@ -501,6 +504,7 @@ VST.auth.guard().then(function (ctx) {
     renderImpact();
     renderRadar();
     renderForeign();
+    if (flowCard && state.board) flowCard.render(boardRows(), state.live, state.board);
     if (maCard.pending) maCard.render(); // phiên đang diễn ra: tính tạm theo giá realtime
   }
 

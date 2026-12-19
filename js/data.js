@@ -1011,6 +1011,24 @@ window.VST = window.VST || {};
       return acc.symbols ? acc : null;
     }
 
+    // Khối ngoại từng mã của một phiên (bản đồ dòng tiền theo ngành): { mã → { buyVal, sellVal, net } } (đồng).
+    // Ngày nghỉ / VNDirect chưa có số → {}. Ngày đã qua giữ trong bộ nhớ đệm của lớp.
+    async getDaySymbols(date) {
+      const today = ForeignSource.vnToday();
+      const out = {};
+      let pages = 1;
+      for (let p = 1; p <= pages && p <= this.maxPages; p++) {
+        const json = await this._vnd('q=tradingDate:' + date + '&size=' + this.pageSize + '&page=' + p, date < today.date);
+        ((json && json.data) || []).forEach(function (o) {
+          const x = ForeignSource.parseVnd(o);
+          if (!x || x.date !== date || x.zero || !x.code) return;
+          out[x.code] = { buyVal: x.buyVal, sellVal: x.sellVal, net: x.net };
+        });
+        pages = Math.max(1, +(json && json.totalPages) || 1);
+      }
+      return out;
+    }
+
     _loadStore() {
       try {
         if (!this.storeKey || typeof localStorage === 'undefined') return {};

@@ -3107,6 +3107,113 @@ body.hmpage { background: var(--hm-bg); --shadow: none; --sheen: none; }
   body.hmpage .hm-map { flex: 1; height: auto; min-height: 0; }
 }
 
+/* ---------- Bản đồ dòng tiền theo ngành (heatmap.html chế độ "Dòng tiền ngành", js/flow-page.js; lớp tiền tố mf-) ----------
+   Ô ngành dùng bảng màu --hm-*; điện thoại xếp dọc (bản đồ → khối ngoại → tiền đang vào → thanh thời gian);
+   từ 1000px và cao ≥ 560px gói 1 màn hình: bản đồ | cột phải (khối ngoại, tiền đang vào, mỗi khung tự cuộn), thanh thời gian dưới cùng. */
+.mf[hidden], .hm[hidden] { display: none; }
+.mf { display: flex; flex-direction: column; gap: 6px; padding: 8px var(--gutter) 10px; }
+.mf-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.hm-modes button { min-height: 34px; padding: 0 10px; }
+.mf-summary { font-size: 12px; min-width: 0; }
+.mf-controls { display: flex; align-items: center; gap: 6px; flex: 1 1 100%; }
+.mf-scope { width: auto; flex: 1 1 140px; height: 40px; font-size: 14px; }
+.mf-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-height: 0; }
+.mf-box {
+  display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 8px;
+  background: var(--bg-panel); border: 1px solid var(--border); border-radius: var(--radius);
+}
+.mf-head { display: flex; align-items: center; gap: 8px; min-height: 30px; margin-bottom: 4px; }
+.mf-h { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mf-note { margin-left: auto; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mf-wrap { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.mf-map { position: relative; overflow: hidden; height: max(340px, 58vh); background: var(--hm-bg); border-radius: var(--radius-sm); user-select: none; -webkit-user-select: none; }
+.mf-tile {
+  position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  overflow: hidden; padding: 2px; box-shadow: inset 0 0 0 1px var(--hm-bg); background: var(--hm-na);
+  color: var(--hm-text); line-height: 1.15; text-align: center; cursor: pointer;
+}
+.mf-tile:hover { box-shadow: inset 0 0 0 2px var(--hm-text); z-index: 1; }
+.mf-name { font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; }
+.mf-pct { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.mf-val { font-size: 11px; opacity: 0.85; font-variant-numeric: tabular-nums; }
+.mf-nn { font-size: 11px; font-variant-numeric: tabular-nums; padding: 0 5px; border-radius: var(--radius-pill); background: var(--overlay); }
+.mf-tile.hm-z .mf-pct { color: var(--ref); }
+.mf-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; }
+.mf-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: 2px; }
+.mf-ftot { font-size: 12px; color: var(--text-dim); padding: 0 6px 4px; }
+.mf-frow, .mf-hrow {
+  display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(60px, 1fr) 74px; align-items: center; gap: 8px;
+  min-height: 34px; padding: 0 6px; border: 1px solid transparent; border-radius: var(--radius-sm);
+  background: none; color: var(--text); font: inherit; font-size: 12px; text-align: left; cursor: pointer;
+}
+.mf-hrow { grid-template-columns: minmax(0, 1.2fr) minmax(50px, 1fr) 96px; }
+.mf-frow:hover, .mf-hrow:hover { background: var(--row-hover); }
+.mf-frow.on { border-color: var(--accent); background: var(--tint); }
+.mf-frow:focus-visible, .mf-hrow:focus-visible { outline: none; box-shadow: var(--ring); }
+.mf-fname { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.mf-fbar { position: relative; height: 10px; border-radius: 2px; background: var(--tint); }
+.mf-fbar::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--border); }
+.mf-fbar i { position: absolute; top: 0; height: 100%; border-radius: 2px; }
+.mf-fbar i.buy { background: var(--up); } .mf-fbar i.sell { background: var(--down); }
+.mf-fval, .mf-hval { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mf-hval { color: var(--text-dim); font-size: 11px; }
+.mf-hbar { height: 8px; border-radius: 2px; background: var(--tint); overflow: hidden; }
+.mf-hbar i { display: block; height: 100%; border-radius: 2px; }
+.mf-hbar i.up { background: var(--up); } .mf-hbar i.down { background: var(--down); } .mf-hbar i.ref { background: var(--ref); }
+.mf-time { flex-direction: row; align-items: center; gap: 10px; }
+.mf-play { min-width: var(--tap); min-height: var(--tap); font-size: 14px; }
+.mf-track { position: relative; flex: 1 1 auto; min-width: 0; padding-bottom: 14px; }
+.mf-spark { height: 40px; cursor: pointer; }
+.mf-spark svg { display: block; width: 100%; height: 100%; }
+.mf-spark rect { fill: var(--accent); opacity: 0.85; }
+.mf-spark rect.after { opacity: 0.25; }
+.mf-spark .mf-cursor { stroke: var(--text); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.mf-spark .mf-lunch { stroke: var(--border); stroke-width: 1; stroke-dasharray: 2 2; vector-effect: non-scaling-stroke; }
+.mf-range { display: block; width: 100%; margin: 2px 0 0; accent-color: var(--accent); height: 20px; }
+.mf-ticks { position: absolute; left: 0; right: 0; bottom: 0; height: 14px; font-size: 10px; }
+.mf-ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.mf-ticks span:first-child { transform: none; }
+.mf-ticks span:last-child { transform: translateX(-100%); }
+.mf-clock { font-size: var(--fs-lg); font-variant-numeric: tabular-nums; min-width: 3.2em; text-align: center; }
+.mf-now { min-height: var(--tap); }
+.mf-now.on { border-color: var(--accent); color: var(--accent); }
+@media (max-width: 599px) {
+  .mf-time { flex-wrap: wrap; }
+  .mf-track { flex-basis: 100%; order: 3; }
+}
+@media (min-width: 768px) {
+  .mf-controls { flex: 0 1 auto; margin-left: auto; }
+  .mf-scope { flex: 0 0 140px; }
+  .mf-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .mf-mapbox, .mf-time { grid-column: 1 / -1; }
+  .mf-fbox .mf-list, .mf-hbox .mf-list { max-height: 420px; }
+}
+@media (min-width: 1000px) and (min-height: 560px) {
+  body.hmpage .mf { flex: 1; min-height: 0; }
+  body.hmpage .mf-grid { flex: 1; grid-template-columns: minmax(0, 1fr) minmax(300px, 360px); grid-template-rows: minmax(0, 1.15fr) minmax(0, 1fr) auto; }
+  body.hmpage .mf-mapbox { grid-column: 1; grid-row: 1 / 3; }
+  body.hmpage .mf-fbox { grid-column: 2; grid-row: 1; }
+  body.hmpage .mf-hbox { grid-column: 2; grid-row: 2; }
+  body.hmpage .mf-time { grid-column: 1 / -1; grid-row: 3; }
+  body.hmpage .mf-map { flex: 1; height: auto; min-height: 0; }
+  body.hmpage .mf-fbox .mf-list, body.hmpage .mf-hbox .mf-list { max-height: none; }
+}
+
+/* Thẻ xem nhanh dòng tiền ở Tổng quan (js/flow-card.js, lớp ov-flow-): ô ngành nhỏ + khối ngoại ròng theo ngành. */
+.ov-flow { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); }
+.ov-flow-map { position: relative; height: 220px; overflow: hidden; border-radius: var(--radius-sm); background: var(--hm-bg); }
+.ov-flow-map .mf-tile { cursor: pointer; }
+.ov-flow-map .mf-name { font-size: 11px; }
+.ov-flow-side { display: grid; gap: var(--sp-2); align-content: start; min-width: 0; }
+.ov-flow-h { margin: 0; font-size: var(--fs-xs); font-weight: 600; color: var(--text-dim); }
+.ov-flow-side .mf-frow { cursor: default; }
+.ov-flow-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+@media (min-width: 768px) {
+  .ov-tile.ov-flow-tile { grid-column: 1 / -1; }
+  .ov-flow { grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); }
+  .ov-flow-map { height: 240px; }
+}
+
 /* ---------- Danh mục giả lập (paper.html) ---------- */
 .pp { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gutter); padding: var(--gutter); align-items: start; }
 .pp-side, .pp-detail, .pp-form-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }

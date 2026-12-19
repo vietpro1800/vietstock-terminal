@@ -270,7 +270,7 @@ window.VST = window.VST || {};
     { id: 'overview', label: 'Tổng quan', desc: 'Chỉ số, top tăng giảm, tín hiệu mới' },
     { id: 'dashboard', label: 'Đồ thị kỹ thuật', desc: 'Biểu đồ nến, chỉ báo, sổ lệnh', markets: ['vn', 'fx', 'cr', 'us'] },
     { id: 'priceboard', label: 'Bảng giá', desc: 'Giá realtime, VN30, ngành' },
-    { id: 'heatmap', label: 'Bản đồ nhiệt', desc: 'Toàn cảnh thị trường theo ngành' },
+    { id: 'heatmap', label: 'Bản đồ dòng tiền', tab: 'Dòng tiền', desc: 'Dòng tiền theo ngành trong phiên, khối ngoại theo ngành, phát lại phiên, bản đồ nhiệt từng mã' },
     { id: 'powerrank', label: 'Xếp hạng cơ bản', desc: 'Chấm điểm cơ bản, định giá, báo cáo' },
     { id: 'rrg', label: 'RRG', desc: 'Sức mạnh tương đối các ngành' },
     { id: 'quant', label: 'Quant', desc: 'Backtest, xếp hạng 52 chiến lược, cảnh báo mua bán và cảnh báo giá, mã báo mua hôm nay, lọc mã, xoay vòng nhân tố' },
