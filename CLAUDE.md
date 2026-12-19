@@ -364,6 +364,13 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     cho từng mã, `summarize` lãi/lỗ đã chốt/tạm tính, có giá realtime). `js/paper-page.js` — logic `paper.html`;
     chỉ lưu cấu hình ở bảng `paper_portfolios` (Supabase, RLS theo chủ sở hữu), giao dịch tính lại từ dữ liệu giá; bảng "Lợi nhuận theo tháng" `#pp-monthly` (`VST.backtest.monthlyReturns` trên giá trị danh mục) và nút `#pp-export` "Xuất CSV" (giao dịch đã đóng + vị thế đang nắm, `VST.backtest.toCsv`).
     Kiểm thử: `node tests/paper.test.js` (phải đạt hết nếu sửa `paper.js` hoặc `backtest.js`).
+  - **Giải đấu đầu tư giả lập** (tab "Giải đấu" của Danh mục giả lập `paper.html` / `us-paper.html`, `?tab=contest`, `VST.pageNav`; `main.pp[data-tab="mine|contest"]` ẩn/hiện bằng CSS; lớp CSS tiền tố `ct-`):
+    `js/contest.js` (`VST.contest`, thuần): mùa = 1 tháng (giờ VN / giờ New York, `seasonOf`, `seasonRange`, `seasonFinished`; mùa đầu 12/2026), luật `RULES.vn` (1 tỷ đ, lô 100, phí 0,15%, thuế 0,1%, T+2) / `RULES.us` (100.000 USD, lô 1, phí 0,05%, T+0);
+    người chơi tự đặt lệnh mua/bán; **khớp giá đóng cửa**: đặt trước giờ chốt (VN 14:30, Mỹ 15:50 giờ New York) của ngày giao dịch thì khớp phiên đó, sau thì phiên kế tiếp (`candidateDate`), hủy có hiệu lực nếu trước giờ chốt của phiên khớp (`cancelEffective`, `cancelable`);
+    `replay` tính lại cả mùa của một người từ giờ đặt lệnh (máy chủ ghi) + nến ngày (bán trước mua sau trong phiên, thiếu tiền khớp một phần, T+2, lệnh chờ ước tính theo giá realtime, hết mùa thì từ chối), `leaderboard`, `available`, `badges` (12 huy hiệu `BADGES`).
+    `js/contest-page.js` (`VST.contestPage(ctx)`, gọi từ `paper-page.js`): 3 ô Tài khoản & đặt lệnh | Bảng xếp hạng | Hồ sơ nhà đầu tư (chỉ số, huy hiệu, biểu đồ giá trị, đang giữ, lịch sử lệnh công khai, các mùa đã chơi). Cấu hình `VST.config.contest`.
+    Supabase (mục 8b `schema.sql`): `paper_contest_entries` (market, season, nickname; chỉ vào được mùa đang diễn ra, không tự rút) và `paper_contest_orders` (mã, chiều, số lượng; giờ đặt và giờ hủy do trigger ghi, chỉ cập nhật được `canceled_at`; 50 lệnh/24 giờ, 1.000 lệnh/mùa);
+    mọi tài khoản có `has_page('paper')` xem được mọi người chơi và lệnh; tham gia Mỹ cần thêm `has_page('us')`. Kiểm thử: `node tests/contest.test.js`.
   - `js/quant.js` — Quant thuần (`VST.quant`): bộ ghép quy tắc (`OPERANDS`, `OPS`, `cleanRules`, `ruleSignals`; đỉnh/đáy và
     KL trung bình N phiên tính trên các phiên TRƯỚC phiên i), 4 mẫu `TEMPLATES` cho cùng tín hiệu với chiến lược có sẵn,
     `portfolio` backtest cả rổ với vốn dùng chung (tối đa N mã, tỷ trọng mỗi lệnh, ưu tiên động lượng/thanh khoản, lô 100,
@@ -646,7 +653,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   Tài khoản mới nhận `page_defaults.pages` (một dòng, trigger `profiles_default_pages`). Admin tích chọn ở trang Quản trị
   (bảng `#perm`: mỗi tài khoản một dòng, mỗi mục một cột, dòng đầu = mặc định; lưu ngay khi bấm). Trình duyệt: `VST.auth.canOpen(profile, id)`,
   `VST.auth.allowedPages(profile)` (thanh điều hướng, tìm nhanh, lối tắt Tổng quan; `guard()` đẩy trang chưa được cấp về khung, khung báo bằng `.toast`).
-  Máy chủ: hàm `public.has_page('<id>')` trong RLS — `stock_comments` = `dashboard`, `paper_portfolios` = `paper`, `quant_strategies` = `quant`,
+  Máy chủ: hàm `public.has_page('<id>')` trong RLS — `stock_comments` = `dashboard`, `paper_portfolios`, `paper_contest_entries`, `paper_contest_orders` = `paper`, `quant_strategies` = `quant`,
   `temple_prayers` = `temple`, `vn_macro` = `macro`; edge function `vst-ticks`, `vst-val` cần `overview` hoặc `dashboard`, `vst-macro` cần `macro`.
   Dữ liệu lấy thẳng từ nguồn công khai (VNDirect, SSI…) không chặn được ở máy chủ, chỉ ẩn trang.
   **Thêm trang mới vào `PAGES`**: tài khoản thường chưa thấy cho đến khi admin tích cấp (hoặc thêm id vào `pages`/`page_defaults` bằng migration);

@@ -47,6 +47,7 @@ VST.auth.guard().then(function (ctx) {
   bindEvents();
   loadList();
   setInterval(function () { if (!document.hidden && state.selected) refresh(state.selected, false); }, pcfg.refreshMs);
+  if (VST.contestPage) VST.contestPage(ctx); // tab Giải đấu (js/contest-page.js)
 
   // ---------- Cơ sở dữ liệu ----------
 

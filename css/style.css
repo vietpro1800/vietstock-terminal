@@ -3293,9 +3293,86 @@ body.hmpage { background: var(--hm-bg); --shadow: none; --sheen: none; }
 }
 /* Màn rộng (body.fitpage): Danh mục của tôi | Chi tiết (hoặc khung tạo/sửa) cố định trong 1 màn hình, mỗi cột cuộn riêng. */
 @media (min-width: 1000px) and (min-height: 560px) {
-  body.fitpage .pp { grid-template-columns: 320px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); align-items: stretch; }
-  body.fitpage .pp-side { position: static; grid-column: 1; grid-row: 1; }
-  body.fitpage .pp-detail, body.fitpage .pp-form-panel { grid-column: 2; grid-row: 1; }
+  body.fitpage .pp { grid-template-columns: 320px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); align-items: stretch; }
+  body.fitpage .pp-side { position: static; grid-column: 1; grid-row: 2; }
+  body.fitpage .pp-detail, body.fitpage .pp-form-panel { grid-column: 2; grid-row: 2; }
+}
+
+/* Hai tab của Danh mục giả lập: Danh mục chiến lược | Giải đấu (main.pp[data-tab], js/contest-page.js). */
+.pp-tabs { grid-column: 1 / -1; margin-bottom: 0; overflow-x: auto; }
+.pp[data-tab="contest"] > .pp-side, .pp[data-tab="contest"] > .pp-detail, .pp[data-tab="contest"] > .pp-form-panel { display: none; }
+.pp[data-tab="mine"] > .ct { display: none; }
+
+/* ---------- Giải đấu đầu tư giả lập (lớp tiền tố ct-) ---------- */
+.ct { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gutter); grid-column: 1 / -1; min-width: 0; align-items: start; }
+.ct-me, .ct-board, .ct-profile { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }
+.ct-season { display: flex; align-items: center; gap: 8px; }
+.ct-season-text { flex: 1 1 auto; min-width: 0; text-align: center; }
+.ct-season h2 { font-size: 16px; }
+.ct-season p { margin: 2px 0 0; }
+.ct-nav { min-width: var(--tap); font-size: var(--fs-lg); }
+.ct-nav:disabled { opacity: 0.35; cursor: default; }
+.ct-join, .ct-order { display: grid; gap: 10px; }
+.ct-join[hidden], .ct-order[hidden], .ct-account[hidden], #ct-pending-wrap[hidden] { display: none; }
+.ct-join p { margin: 0; line-height: 1.5; }
+.ct-account { display: grid; gap: 8px; }
+.ct-acc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ct-acc-head b { font-size: var(--fs-md); overflow-wrap: anywhere; }
+.ct-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ct-side { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.ct-side-btn {
+  min-height: var(--tap); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--bg-elev); color: var(--text-dim); font-weight: 600; cursor: pointer;
+}
+.ct-side-btn.buy.active { border-color: var(--up); color: var(--up); background: var(--tint); }
+.ct-side-btn.sell.active { border-color: var(--down); color: var(--down); background: var(--tint); }
+.ct-order-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 8px; }
+.ct-order-grid .form-field { margin: 0; }
+.ct-qty-row { display: flex; gap: 6px; }
+.ct-qty-row .input { flex: 1 1 auto; min-width: 0; }
+.ct-order .form-hint { margin: 0; }
+.ct-pending { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.ct-pending li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px;
+  background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: var(--fs-sm); }
+.ct-pending li span { min-width: 0; }
+.ct-rules { font-size: var(--fs-sm); color: var(--text-dim); }
+.ct-rules summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; color: var(--text); font-weight: 600; }
+.ct-rules ul { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 4px; line-height: 1.5; }
+.ct-board-head { display: flex; align-items: center; gap: 8px; }
+.ct-board-head h2 { font-size: 16px; }
+.ct-board-head .btn { margin-left: auto; }
+.ct-board-body { overflow-x: auto; }
+.ct-table tbody tr { cursor: pointer; }
+.ct-table tbody tr:hover { background: var(--row-hover); }
+.ct-table tbody tr.active { background: var(--bg-active); }
+.ct-table tbody tr.me td:nth-child(2) { color: var(--accent); }
+.ct-table .ct-rank { width: 44px; font-weight: 700; }
+.ct-table .ct-name { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+.ct-empty { padding: var(--sp-4) 0; text-align: center; }
+.ct-pf-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.ct-pf-head h2 { font-size: 17px; overflow-wrap: anywhere; }
+.ct-pf-head p { margin: 2px 0 0; }
+.ct-pf-rank { font-size: var(--fs-xl); font-weight: 700; font-variant-numeric: tabular-nums; }
+.ct-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.ct-badge {
+  display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: var(--radius-pill);
+  background: var(--bg-elev); border: 1px solid var(--border); font-size: var(--fs-sm);
+}
+.ct-badge.off { opacity: 0.35; }
+.ct-profile .pp-chart { height: 180px; }
+.ct-status-fill { color: var(--up); }
+.ct-status-wait { color: var(--ref); }
+.ct-status-off { color: var(--text-dim); }
+
+@media (min-width: 700px) {
+  .ct-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1000px) {
+  .ct { grid-template-columns: 300px minmax(0, 1fr) minmax(0, 1.15fr); }
+}
+/* Màn rộng: 3 ô cố định (Tài khoản & đặt lệnh | Bảng xếp hạng | Hồ sơ), mỗi ô cuộn riêng. */
+@media (min-width: 1000px) and (min-height: 560px) {
+  body.fitpage .ct { grid-row: 2; grid-template-rows: minmax(0, 1fr); align-items: stretch; min-height: 0; }
 }
 
 /* ---------- Cảnh báo Mua/Bán (signals.html) ---------- */

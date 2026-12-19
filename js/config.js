@@ -112,6 +112,12 @@ VST.config = {
     refreshMs: 120000,       // tải lại nến ngày (giá vị thế cập nhật realtime qua bảng giá SSI)
   },
 
+  // Tab Giải đấu của Danh mục giả lập (js/contest.js luật chơi, js/contest-page.js giao diện).
+  contest: {
+    refreshMs: 120000,       // tải lại người chơi, lệnh và nến ngày của mùa đang diễn ra
+    pastSeasons: 12,         // số mùa cũ tối đa tính hạng/huy hiệu trong hồ sơ nhà đầu tư
+  },
+
   // Trang RRG (sức mạnh tương đối ngành).
   rrg: {
     benchmark: 'VNINDEX',

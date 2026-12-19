@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20270517"></script>
-  <script src="js/clock.js?v=20270517"></script>
+  <script src="js/theme.js?v=20270518"></script>
+  <script src="js/clock.js?v=20270518"></script>
   <title>Danh mục giả lập Mỹ · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270517">
+  <link rel="stylesheet" href="css/style.css?v=20270518">
 </head>
 <body class="fitpage">
   <header class="topbar">
@@ -29,7 +29,12 @@
     <button id="notice-close" type="button" aria-label="Đóng thông báo">×</button>
   </div>
 
-  <main class="pp">
+  <main class="pp" data-tab="mine">
+    <nav id="pp-tabs" class="tabs pp-tabs" role="tablist" aria-label="Danh mục giả lập">
+      <button type="button" role="tab" data-tab="mine" class="active" aria-selected="true">Danh mục chiến lược</button>
+      <button type="button" role="tab" data-tab="contest" aria-selected="false">Giải đấu</button>
+    </nav>
+
     <section class="panel pp-side fit-pane" aria-labelledby="pp-list-title">
       <div class="pp-side-head">
         <h2 id="pp-list-title">Danh mục của tôi</h2>
@@ -105,6 +110,79 @@
         </div>
       </form>
     </section>
+    <!-- ===== Tab Giải đấu (js/contest-page.js) ===== -->
+    <div class="ct" data-pane="contest">
+      <section class="panel ct-me fit-pane" aria-labelledby="ct-season-title">
+        <div class="ct-season">
+          <button id="ct-prev" type="button" class="btn btn-sm ct-nav" aria-label="Mùa trước">‹</button>
+          <div class="ct-season-text">
+            <h2 id="ct-season-title">Giải đấu</h2>
+            <p id="ct-season-sub" class="dim small"></p>
+          </div>
+          <button id="ct-next" type="button" class="btn btn-sm ct-nav" aria-label="Mùa sau">›</button>
+        </div>
+        <div id="ct-msg" class="pp-msg" hidden></div>
+
+        <form id="ct-join" class="ct-join" autocomplete="off" novalidate hidden>
+          <p class="small">Tham gia mùa này với <b id="ct-join-capital"></b> vốn ảo, tự đặt lệnh mua bán và so tài với mọi người trên bảng xếp hạng.</p>
+          <label class="form-field"><span>Tên hiển thị trên bảng xếp hạng</span>
+            <input id="ct-nick" class="input" maxlength="30" required placeholder="Ví dụ: Sói già phố Huế"></label>
+          <button type="submit" id="ct-join-btn" class="btn btn-primary">Tham gia mùa này</button>
+        </form>
+
+        <div id="ct-account" class="ct-account" hidden>
+          <div class="ct-acc-head">
+            <b id="ct-acc-name"></b>
+            <button id="ct-rename" type="button" class="btn btn-sm">Đổi tên</button>
+          </div>
+          <div id="ct-acc-stats" class="pp-stats ct-stats"></div>
+        </div>
+
+        <form id="ct-order" class="ct-order" autocomplete="off" novalidate hidden>
+          <h3 class="pp-h3">Đặt lệnh</h3>
+          <div class="ct-side" role="radiogroup" aria-label="Chiều lệnh">
+            <button type="button" class="ct-side-btn buy active" data-side="buy" role="radio" aria-checked="true">Mua</button>
+            <button type="button" class="ct-side-btn sell" data-side="sell" role="radio" aria-checked="false">Bán</button>
+          </div>
+          <div class="ct-order-grid">
+            <label class="form-field"><span>Mã</span>
+              <input id="ct-sym" class="input pp-upper" required autocapitalize="characters" spellcheck="false"></label>
+            <label class="form-field"><span>Số lượng</span>
+              <span class="ct-qty-row">
+                <input id="ct-qty" class="input" type="number" inputmode="numeric" min="1" required>
+                <button id="ct-max" type="button" class="btn btn-sm">Tối đa</button>
+              </span></label>
+          </div>
+          <p id="ct-est" class="form-hint"></p>
+          <p id="ct-order-error" class="auth-msg error" role="alert" hidden></p>
+          <button type="submit" id="ct-submit" class="btn btn-primary">Đặt lệnh mua</button>
+          <p id="ct-when" class="form-hint"></p>
+        </form>
+
+        <div id="ct-pending-wrap" hidden>
+          <h3 class="pp-h3">Lệnh chờ khớp</h3>
+          <div id="ct-pending"></div>
+        </div>
+
+        <details class="ct-rules">
+          <summary>Luật chơi</summary>
+          <ul id="ct-rules"></ul>
+        </details>
+      </section>
+
+      <section class="panel ct-board fit-col" aria-labelledby="ct-board-title">
+        <div class="ct-board-head">
+          <h2 id="ct-board-title">Bảng xếp hạng</h2>
+          <span id="ct-count" class="dim small"></span>
+          <button id="ct-reload" type="button" class="btn btn-sm">Tải lại</button>
+        </div>
+        <div class="fit-grow ct-board-body"><table id="ct-board" class="pp-table ct-table fit-sticky"></table></div>
+      </section>
+
+      <section id="ct-profile" class="panel ct-profile fit-pane" aria-live="polite">
+        <p class="dim">Chọn một nhà đầu tư trên bảng xếp hạng để xem hồ sơ.</p>
+      </section>
+    </div>
   </main>
 
   <footer class="footer">
@@ -114,17 +192,19 @@
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20270517"></script>
-  <script src="js/auth.js?v=20270517"></script>
-  <script src="js/data.js?v=20270517"></script>
-  <script src="js/us-universe.js?v=20270517"></script>
-  <script src="js/assets.js?v=20270517"></script>
-  <script src="js/markets.js?v=20270517"></script>
-  <script src="js/us-market.js?v=20270517"></script>
-  <script src="js/indicators.js?v=20270517"></script>
-  <script src="js/backtest.js?v=20270517"></script>
-  <script src="js/asset-quant.js?v=20270517"></script>
-  <script src="js/paper.js?v=20270517"></script>
-  <script src="js/paper-page.js?v=20270517"></script>
+  <script src="js/config.js?v=20270518"></script>
+  <script src="js/auth.js?v=20270518"></script>
+  <script src="js/data.js?v=20270518"></script>
+  <script src="js/us-universe.js?v=20270518"></script>
+  <script src="js/assets.js?v=20270518"></script>
+  <script src="js/markets.js?v=20270518"></script>
+  <script src="js/us-market.js?v=20270518"></script>
+  <script src="js/indicators.js?v=20270518"></script>
+  <script src="js/backtest.js?v=20270518"></script>
+  <script src="js/asset-quant.js?v=20270518"></script>
+  <script src="js/paper.js?v=20270518"></script>
+  <script src="js/contest.js?v=20270518"></script>
+  <script src="js/paper-page.js?v=20270518"></script>
+  <script src="js/contest-page.js?v=20270518"></script>
 </body>
 </html>
