@@ -4011,6 +4011,143 @@ span.sg-sell { color: var(--down); border: 1px solid var(--down); }
   body.fitpage-xl .tp-shrine > .tp-altar { flex: 1 1 150px; }
 }
 
+/* ---------- Hồ sơ doanh nghiệp (powerrank.html, js/powerrank-profile.js, lớp prf-) ----------
+   Lớp phủ #pr-profile dùng chung khung .pr-report (thanh trên + vùng cuộn). Điện thoại / màn thấp: các thẻ xếp chồng, cuộn cả vùng;
+   từ 1200px (cao ≥ 560px) khung cố định 4 cột × 2 hàng gói trong 1 màn hình, mỗi thẻ tự cuộn bên trong (chuẩn Xếp hạng cơ bản). */
+html.pr-profile-open, html.pr-profile-open body { overflow: hidden; }
+.pr-profile { background: var(--bg); }
+#pr-profile-close { font-size: 18px; order: -1; }
+@media (min-width: 600px) { #pr-profile-close { order: 0; } }
+.pr-profile-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: var(--sp-3) var(--gutter) var(--sp-6); }
+.prf { display: flex; flex-direction: column; gap: var(--sp-3); max-width: 1800px; margin: 0 auto; }
+.prf-head, .prf-card {
+  min-width: 0; background: var(--sheen), var(--bg-panel); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow);
+}
+.prf-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-2) var(--sp-3); align-items: center; padding: var(--sp-3) var(--sp-4); }
+.prf-id h2 { font-size: var(--fs-2xl); font-weight: 800; line-height: 1.15; }
+.prf-id h2 small { font-size: var(--fs-sm); font-weight: 500; color: var(--text-dim); }
+.prf-id p { font-size: var(--fs-sm); color: var(--text-dim); }
+.prf-rec { padding: 6px 14px; border-radius: var(--radius-sm); background: var(--bg-elev); text-align: center; }
+.prf-rec span { display: block; font-size: var(--fs-xs); color: var(--text-dim); }
+.prf-rec b { display: block; font-size: var(--fs-lg); font-weight: 800; white-space: nowrap; }
+.prf-stats { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); }
+.prf-stat { min-width: 0; padding: 6px 10px; border-radius: var(--radius-sm); background: var(--bg-elev); }
+.prf-stat span { display: block; font-size: var(--fs-xs); color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prf-stat b { font-size: var(--fs-md); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.prf-stat small, .prf-score span { font-weight: 400; color: var(--text-dim); }
+@media (min-width: 600px) { .prf-stats { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@media (min-width: 1200px) {
+  .prf-head { grid-template-columns: minmax(180px, 0.9fr) auto minmax(0, 4fr); }
+  .prf-stats { grid-column: auto; grid-template-columns: repeat(9, minmax(0, 1fr)); }
+}
+.prf-grid { display: grid; gap: var(--sp-3); grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 768px) {
+  .prf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .prf-c-fin, .prf-c-peers { grid-column: 1 / -1; }
+}
+.prf-card { display: flex; flex-direction: column; }
+.prf-chead { flex: none; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+.prf-chead h3 { font-size: var(--fs-md); font-weight: 700; }
+.prf-cbody { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; padding: 12px 14px; }
+.prf-cbody h4 { font-size: var(--fs-sm); font-weight: 700; }
+.prf-cbody .pr-snow { margin: 0; }
+.prf-note, .prf-foot { font-size: var(--fs-xs); color: var(--text-dim); }
+.prf-foot { text-align: center; }
+.prf-score { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; }
+.prf-score > b { font-size: 40px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.prf-score p { flex-basis: 100%; font-size: var(--fs-sm); color: var(--text-dim); }
+.prf-chart { display: flex; flex-direction: column; gap: 4px; }
+.prf-bars, .prf-price { display: block; width: 100%; height: 120px; }
+.prf-axis { stroke: var(--border); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.prf-bar-0 { fill: var(--accent); }
+.prf-bar-1 { fill: var(--up); }
+.prf-bars .prf-neg { fill: var(--down); }
+.prf-bars-x { display: flex; }
+.prf-bars-x span { flex: 1; min-width: 0; text-align: center; font-size: var(--fs-xs); color: var(--text-dim); }
+.prf-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: var(--fs-xs); }
+.prf-legend span::before, .prf-rkey span::before {
+  content: ''; display: inline-block; width: 10px; height: 3px; margin-right: 5px; vertical-align: middle; border-radius: 2px; background: currentColor;
+}
+.prf-legend .prf-lg-0::before, .prf-legend .prf-lg-50::before { background: var(--accent); }
+.prf-legend .prf-lg-1::before, .prf-rkey .prf-k-fair::before { background: var(--up); }
+.prf-legend .prf-lg-200::before { background: var(--ref); }
+.prf-legend .dim::before { display: none; }
+.prf-price polyline { fill: none; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.prf-price .prf-close.up { stroke: var(--up); }
+.prf-price .prf-close.down { stroke: var(--down); }
+.prf-price .prf-ma50 { stroke: var(--accent); stroke-width: 1.2; }
+.prf-price .prf-ma200 { stroke: var(--ref); stroke-width: 1.2; stroke-dasharray: 4 3; }
+.prf-table { width: 100%; font-size: var(--fs-sm); }
+.prf-table th, .prf-table td { padding: 4px 6px; white-space: nowrap; }
+.prf-table .prf-sec th { text-align: left; color: var(--accent); font-weight: 700; background: var(--tint); }
+.prf-table tr.prf-self td { background: var(--accent-soft); }
+.prf-table tr.prf-med td { color: var(--text-dim); font-style: italic; border-top: 1px solid var(--border); }
+.prf-table .pr-sym { min-height: 0; }
+.prf-vlead { display: flex; align-items: baseline; gap: var(--sp-2); }
+.prf-vlead b { font-size: 28px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.prf-vlead span { font-size: var(--fs-sm); color: var(--text-dim); }
+.prf-range { display: flex; flex-direction: column; gap: 4px; padding-top: 6px; }
+.prf-rtrack { position: relative; height: 8px; border-radius: var(--radius-pill); background: var(--border); }
+.prf-rtrack i { position: absolute; top: 0; bottom: 0; border-radius: var(--radius-pill); background: var(--accent-soft); outline: 1px solid var(--accent); }
+.prf-rtrack b { position: absolute; top: -4px; width: 3px; height: 16px; border-radius: 2px; transform: translateX(-50%); }
+.prf-rtrack .prf-rprice { background: var(--text); }
+.prf-rtrack .prf-rfair { background: var(--up); }
+.prf-rlab, .prf-rkey { display: flex; justify-content: space-between; gap: var(--sp-2); font-size: var(--fs-xs); color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.prf-rkey .prf-k-price::before { background: var(--text); }
+.prf-facts, .prf-perf, .prf-divs { display: grid; gap: 6px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.prf-perf { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.prf-divs { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
+.prf-levels { grid-template-columns: minmax(0, 1fr); }
+.prf-facts > div, .prf-perf > div, .prf-divs > div { min-width: 0; padding: 6px 8px; border-radius: var(--radius-sm); background: var(--bg-elev); }
+.prf-facts span, .prf-perf span, .prf-divs span { display: block; font-size: var(--fs-xs); color: var(--text-dim); }
+.prf-facts b, .prf-perf b, .prf-divs b { font-size: var(--fs-sm); font-weight: 700; font-variant-numeric: tabular-nums; }
+.prf-tstate b { font-size: var(--fs-lg); font-weight: 800; }
+.prf-tstate span { margin-left: 6px; font-size: var(--fs-sm); color: var(--text-dim); }
+.prf-stance { font-size: var(--fs-sm); font-weight: 600; }
+.prf-roombar { height: 8px; border-radius: var(--radius-pill); background: var(--border); overflow: hidden; }
+.prf-roombar i { display: block; height: 100%; background: var(--accent); }
+.prf-fbars { display: flex; align-items: flex-end; gap: 2px; height: 56px; }
+.prf-fbars i { flex: 1; min-width: 0; border-radius: 2px 2px 0 0; background: currentColor; }
+@media (min-width: 1200px) and (min-height: 560px) {
+  .pr-profile .pr-profile-scroll { display: flex; overflow: hidden; padding-bottom: var(--sp-3); }
+  .pr-profile #pr-profile-body { display: flex; flex: 1; min-width: 0; min-height: 0; }
+  .pr-profile .prf { flex: 1; min-height: 0; width: 100%; }
+  .pr-profile .prf > * { flex: none; }
+  .pr-profile .prf-grid {
+    flex: 1 1 auto; min-height: 0; align-items: stretch;
+    grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+  .pr-profile .prf-c-score { grid-area: 1 / 1; }
+  .pr-profile .prf-c-fin { grid-area: 1 / 2 / 2 / 4; }
+  .pr-profile .prf-c-val { grid-area: 1 / 4; }
+  .pr-profile .prf-c-tech { grid-area: 2 / 1; }
+  .pr-profile .prf-c-peers { grid-area: 2 / 2 / 3 / 4; }
+  .pr-profile .prf-c-own { grid-area: 2 / 4; }
+  .pr-profile .prf-card { min-height: 0; overflow: hidden; }
+  .pr-profile .prf-cbody { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .pr-profile .prf-cbody > * { flex: none; }
+  .pr-profile .prf-c-fin .prf-bars { height: 96px; }
+}
+/* Bản PDF (tab riêng do printProfile mở): giao diện sáng, 2 cột, thẻ không bị cắt giữa trang. */
+html.prf-doc, html.prf-doc body { height: auto; overflow: visible; background: var(--bg); }
+html.prf-doc body { padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+html.prf-doc .prf { max-width: none; padding: var(--sp-2); }
+html.prf-doc .prf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+html.prf-doc .prf-c-fin, html.prf-doc .prf-c-peers { grid-column: 1 / -1; }
+html.prf-doc .prf-head, html.prf-doc .prf-card { box-shadow: none; break-inside: avoid; }
+html.prf-doc .prf-stats { grid-column: 1 / -1; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+html.prf-doc .table-scroll { overflow: visible; }
+html.prf-doc .pr-sym { padding: 0; border: 0; background: none; color: inherit; font: inherit; }
+@media print {
+  html.prf-doc .prf { padding: 0; font-size: 10px; }
+  html.prf-printing, html.prf-printing body { height: auto; overflow: visible; }
+  html.prf-printing body > *:not(#pr-profile) { display: none !important; }
+  html.prf-printing .pr-profile { position: static; display: block; }
+  html.prf-printing .pr-report-bar { display: none; }
+  html.prf-printing .pr-profile-scroll { overflow: visible; }
+  html.prf-printing .prf-card, html.prf-printing .prf-head { break-inside: avoid; box-shadow: none; }
+}
+
 /* ---------- Báo cáo phân tích kỹ thuật (powerrank.html → "Đánh giá chi tiết") ---------- */
 .pr-report { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; background: var(--rp-overlay); }
 .pr-report[hidden] { display: none; }

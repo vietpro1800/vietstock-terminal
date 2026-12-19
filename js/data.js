@@ -830,8 +830,11 @@ window.VST = window.VST || {};
       buyVol = buyVol || 0; sellVol = sellVol || 0; buyVal = buyVal || 0; sellVal = sellVal || 0;
       const nv = num('buyVol') != null || num('sellVol') != null ? buyVol - sellVol : (netVol || 0);
       const n = num('buyVal') != null || num('sellVal') != null ? buyVal - sellVal : (netVal || 0);
-      return { code: String(o.code || '').toUpperCase(), date: date, buyVol: buyVol, sellVol: sellVol, buyVal: buyVal, sellVal: sellVal,
+      const out = { code: String(o.code || '').toUpperCase(), date: date, buyVol: buyVol, sellVol: sellVol, buyVal: buyVal, sellVal: sellVal,
         netVol: nv, net: n, zero: !buyVol && !sellVol && !buyVal && !sellVal && !nv && !n };
+      // Room nước ngoài (số CP được phép sở hữu / còn được mua) nếu bản ghi có: hồ sơ doanh nghiệp tính tỷ lệ sở hữu nước ngoài.
+      if (num('totalRoom') != null && num('currentRoom') != null) { out.totalRoom = num('totalRoom'); out.currentRoom = num('currentRoom'); }
+      return out;
     }
 
     // Ngày giao dịch hiện tại theo giờ VN và đã hết phiên chưa (15:00 đóng cửa, chờ thêm để VNDirect chốt số).
@@ -865,6 +868,7 @@ window.VST = window.VST || {};
       recs.forEach(function (x) {
         if (!x.zero && done(x.date) && !out[x.date]) {
           out[x.date] = { time: dayTime(x.date), buyVol: x.buyVol, sellVol: x.sellVol, buyVal: x.buyVal, sellVal: x.sellVal, netVol: x.netVol, net: x.net };
+          if (x.totalRoom != null) { out[x.date].totalRoom = x.totalRoom; out[x.date].currentRoom = x.currentRoom; }
         }
       });
       if (!Object.keys(out).length) return [];

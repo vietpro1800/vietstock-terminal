@@ -43,6 +43,7 @@ VST.auth.guard().then(function (ctx) {
     prices: loadPriceCache(),
     pricedAt: null,
     selected: null,
+    profile: null,     // mã đang mở hồ sơ doanh nghiệp (lớp phủ #pr-profile)
     reviewOpen: false, // khung đánh giá đang mở (tự viết lại khi đổi mã / chấm lại)
     valOpen: false,    // khung định giá cơ bản đang mở (hiện dưới khung đánh giá; mở được cả hai)
     noteEdits: {},     // mã → { concl: [đoạn], thesis: [đoạn] } người dùng sửa (chỉ trong bộ nhớ trang), dùng cho báo cáo chi tiết
@@ -148,13 +149,17 @@ VST.auth.guard().then(function (ctx) {
     $('pr-list').addEventListener('click', function (e) {
       if (e.target.closest('a')) return;
       const tr = e.target.closest('tr[data-symbol]');
-      if (tr) select(tr.dataset.symbol, true);
+      if (!tr) return;
+      // Bấm vào mã → hồ sơ doanh nghiệp (vẫn chọn dòng để khung chi tiết theo); chỗ khác trên dòng → khung chi tiết như cũ.
+      if (e.target.closest('.pr-sym')) openProfile(tr.dataset.symbol);
+      else select(tr.dataset.symbol, true);
     });
     $('pr-more').addEventListener('click', function () { state.shown += PAGE_SIZE; render(); });
     $('pr-reprice').addEventListener('click', function () { loadPrices(true); });
     $('pr-detail').addEventListener('click', function (e) {
       if (e.target.closest('[data-action="close"]')) { state.selected = null; state.reviewOpen = false; state.valOpen = false; renderDetail(); render(); }
       if (e.target.closest('[data-action="review"]')) openReview();
+      if (e.target.closest('[data-action="profile"]') && state.selected) openProfile(state.selected);
       if (e.target.closest('[data-action="valuation"]')) openValuation();
     });
     $('pr-val-close').addEventListener('click', function () { state.valOpen = false; renderValuation(); });
@@ -205,11 +210,23 @@ VST.auth.guard().then(function (ctx) {
     $('pr-report-kind').value = cfg.report.defaultKind;
     $('pr-report-kind').addEventListener('change', function () { if (state.report) showReport(); });
     $('pr-report-reset').addEventListener('click', resetReportEdits);
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('pr-report').hidden) closeReport(); });
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      if (!$('pr-report').hidden) closeReport(); // báo cáo mở đè lên hồ sơ: đóng báo cáo trước
+      else if (!$('pr-profile').hidden) closeProfile();
+    });
+    $('pr-profile-close').addEventListener('click', closeProfile);
+    $('pr-profile-report').addEventListener('click', openReport);
+    $('pr-profile-print').addEventListener('click', printProfile);
+    $('pr-profile-body').addEventListener('click', function (e) {
+      const b = e.target.closest('[data-profile]');
+      if (b) openProfile(b.dataset.profile);
+    });
     $('notice-close').addEventListener('click', function () { $('notice').hidden = true; });
   }
 
   function switchKind(kind) {
+    if (state.profile) closeProfile();
     state.kind = kind;
     state.selected = null;
     state.reviewOpen = false;
@@ -233,6 +250,7 @@ VST.auth.guard().then(function (ctx) {
     render();
     renderDetail();
     renderCompare();
+    renderProfile(); // chấm lại / đổi giá khi hồ sơ đang mở
   }
 
   // ---------- Đọc file ----------
@@ -797,10 +815,10 @@ VST.auth.guard().then(function (ctx) {
       // Chưa nạp file: 3 bước sử dụng.
       box.hidden = false;
       box.classList.add('empty');
-      box.innerHTML = r ? '<p class="pr-dempty">Nhấn vào một mã trong bảng xếp hạng để xem điểm từng tiêu chí.</p>'
+      box.innerHTML = r ? '<p class="pr-dempty">Nhấn vào một dòng trong bảng xếp hạng để xem điểm từng tiêu chí, nhấn vào mã để mở hồ sơ doanh nghiệp.</p>'
         : '<ol class="pr-steps">' +
           '<li><b>Nạp file FiinPro</b><span>Doanh nghiệp hoặc ngân hàng, chọn nhiều file một lúc được. Xem "Mẫu xuất FiinPro cần có".</span></li>' +
-          '<li><b>Chọn một mã</b><span>Nhấn vào dòng trong bảng xếp hạng để xem điểm từng tiêu chí.</span></li>' +
+          '<li><b>Chọn một mã</b><span>Nhấn vào mã trong bảng xếp hạng để mở hồ sơ doanh nghiệp, nhấn vào dòng để xem điểm từng tiêu chí.</span></li>' +
           '<li><b>Đánh giá, định giá, báo cáo</b><span>Nút trong khung chi tiết: đoạn đánh giá, định giá cơ bản (DCF, P/E, P/B…), xuất PDF / Word.</span></li>' +
           '</ol>';
       renderReview();
@@ -844,7 +862,8 @@ VST.auth.guard().then(function (ctx) {
       '<div class="pr-dhead">' +
         '<div><h2>' + esc(x.symbol) + ' <small class="dim">' + esc(x.exchange) + '</small></h2>' +
         '<p class="dim pr-dname">' + esc(x.name) + ' · ' + esc(x.sector) + '</p></div>' +
-        '<div class="pr-dact"><button type="button" class="btn btn-sm btn-primary" data-action="review">Đánh giá</button>' +
+        '<div class="pr-dact"><button type="button" class="btn btn-sm btn-primary" data-action="profile">Hồ sơ</button>' +
+        '<button type="button" class="btn btn-sm" data-action="review">Đánh giá</button>' +
         '<button type="button" class="btn btn-sm" data-action="valuation">Định giá cơ bản</button>' +
         '<button type="button" class="btn btn-sm" data-action="close" aria-label="Đóng">×</button></div>' +
       '</div>' +
@@ -927,6 +946,129 @@ VST.auth.guard().then(function (ctx) {
       if (token !== reportToken) return;
       $('pr-report-body').innerHTML = '<p class="pr-report-msg">' + esc(err && err.name === 'DataError' ? err.message : (err && err.message) || 'Không lập được báo cáo. Vui lòng thử lại.') + '</p>';
     }
+  }
+
+  // ---------- Hồ sơ doanh nghiệp (js/powerrank-profile.js) ----------
+  // Mở ngay với số liệu file FiinPro + kết quả chấm; nến ngày (kỹ thuật, beta, giá mới nhất) và khối ngoại tải sau rồi vẽ lại.
+  const PROFILE_FOREIGN = 20; // số phiên khối ngoại trong hồ sơ
+  const profileData = {};     // mã → { techState, tech, techRaw, techError, bars, ownState, foreign }
+  let profileToken = 0;
+
+  function openProfile(sym) {
+    const d = cur();
+    if (!d || !d.result || !d.result.rows.some((y) => y.symbol === sym)) return;
+    if (state.selected !== sym) select(sym, false);
+    state.profile = sym;
+    $('pr-profile').hidden = false;
+    document.documentElement.classList.add('pr-profile-open');
+    renderProfile(true);
+    loadProfile(sym);
+  }
+
+  function closeProfile() {
+    profileToken++;
+    state.profile = null;
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    $('pr-profile').hidden = true;
+    document.documentElement.classList.remove('pr-profile-open');
+  }
+
+  async function loadProfile(sym) {
+    const token = ++profileToken;
+    const pd = profileData[sym] || (profileData[sym] = {});
+    const fresh = pd.at && Date.now() - pd.at <= cfg.cacheMinutes * 60000;
+    if (fresh && pd.techState !== 'error' && pd.ownState !== 'error') return;
+    pd.techState = 'loading';
+    pd.ownState = 'loading';
+    renderProfile();
+    const d = cur();
+    const row = d.result.rows.find((y) => y.symbol === sym);
+    const company = d.companies.find((c) => c.symbol === sym);
+    const barsJob = loadBars(sym).then(function (pair) {
+      pd.bars = pair.bars;
+      betaOf[sym] = { info: VST.valuation.beta(pair.bars, pair.index, cfg.valuation.beta) };
+      pd.techRaw = VST.techReport.analyze(pair.bars, { symbol: sym, name: row.name, exchange: row.exchange, index: pair.index, company: company, row: row, cfg: cfg.report });
+      pd.tech = VST.prProfile.techSummary(pd.techRaw);
+      pd.techState = 'ok';
+    }).catch(function (err) {
+      pd.techState = 'error';
+      pd.techError = (err && err.message) || 'Không tải được dữ liệu giá.';
+    }).then(function () { if (token === profileToken) renderProfile(); });
+    const foreignJob = foreignSource.getHistory(sym, PROFILE_FOREIGN).then(function (fr) {
+      pd.foreign = fr && fr.rows;
+      pd.ownState = 'ok';
+    }).catch(function () { pd.ownState = 'error'; }).then(function () { if (token === profileToken) renderProfile(); });
+    await Promise.all([barsJob, foreignJob]);
+    pd.at = Date.now();
+  }
+
+  // Số liệu hồ sơ của mã đang mở: giá, P/E, P/B, vốn hóa theo giá đóng cửa mới nhất của nến vừa tải (như báo cáo chi tiết).
+  function profileModel(sym) {
+    const d = cur();
+    if (!d || !d.result) return null;
+    const row0 = d.result.rows.find((y) => y.symbol === sym);
+    const company = d.companies.find((c) => c.symbol === sym);
+    if (!row0 || !company) return null;
+    const pd = profileData[sym] || {};
+    const lastClose = pd.bars && pd.bars.length ? pd.bars[pd.bars.length - 1].close : null;
+    let row = row0;
+    if (lastClose > 0) {
+      const pVnd = lastClose * 1000;
+      row = Object.assign({}, row0, { price: lastClose, pe: row0.eps > 0 ? pVnd / row0.eps : null, pb: row0.bvps > 0 ? pVnd / row0.bvps : null,
+        cap: company.shares > 0 ? pVnd * company.shares : row0.cap });
+    }
+    const b = betaOf[sym];
+    let val = null;
+    try { val = valuationOf(row, company, b ? b.info : null); } catch (e) { val = null; }
+    return {
+      row: row, kind: state.kind, count: d.result.rows.length, colors: cfg.colors,
+      groups: model().GROUPS.map((g) => ({ label: g.label, v: row0.groups[g.id] })),
+      snow: snowHtml(row0), val: val, rec: VST.prProfile.recOf(val, pd.techRaw, cfg.report.valuationRecs),
+      tech: pd.tech || null, techState: pd.techState || 'loading', techError: pd.techError,
+      peers: VST.prProfile.peers(row0, d.result, state.kind, 10),
+      own: VST.prProfile.ownership(pd.foreign, company.shares), ownState: pd.ownState || 'loading',
+      minority: VST.prProfile.minority(company), betaPending: !b,
+    };
+  }
+
+  function renderProfile(top) {
+    if (!state.profile || $('pr-profile').hidden) return;
+    const m = profileModel(state.profile);
+    const body = $('pr-profile-body');
+    $('pr-profile-title').textContent = 'Hồ sơ ' + state.profile + (m && m.row.name ? ' · ' + m.row.name : '');
+    if (!m) {
+      body.innerHTML = '<p class="pr-report-msg">Mã ' + esc(state.profile) + ' không còn trong kết quả chấm điểm.</p>';
+      $('pr-profile-print').disabled = true;
+      return;
+    }
+    // Giữ vị trí cuộn của từng khung khi vẽ lại (số liệu tải xong sau).
+    const keep = top ? null : Array.prototype.map.call(body.querySelectorAll('.prf-cbody'), (el) => el.scrollTop);
+    const outer = body.parentNode.scrollTop;
+    body.innerHTML = VST.prProfile.render(m);
+    if (keep) {
+      body.querySelectorAll('.prf-cbody').forEach((el, i) => { if (keep[i]) el.scrollTop = keep[i]; });
+      body.parentNode.scrollTop = outer;
+    } else body.parentNode.scrollTop = 0;
+    $('pr-profile-print').disabled = false;
+  }
+
+  // Xuất PDF hồ sơ: như báo cáo, mở tab riêng (Blob URL) chỉ chứa hồ sơ, giao diện sáng, khổ A4, rồi tự in; chặn pop-up thì in tại chỗ.
+  function printProfile() {
+    const el = $('pr-profile-body').querySelector('.prf');
+    if (!el || !state.profile) return;
+    const name = 'HoSo_' + state.profile + '_' + fileDate(Math.floor(Date.now() / 1000));
+    const css = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).map((n) => '<link rel="stylesheet" href="' + esc(n.href) + '">').join('');
+    const boot = 'window.addEventListener("load",function(){var f=document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve();' +
+      'f.then(function(){setTimeout(function(){window.addEventListener("afterprint",function(){window.close();});window.print();},300);});});';
+    const html = '<!DOCTYPE html><html lang="vi" data-theme="light" class="prf-doc"><head><meta charset="utf-8"><base href="' + esc(document.baseURI) + '">' +
+      '<title>' + esc(name) + '</title>' + css + '<style>@page { size: A4; margin: 10mm; }</style></head><body>' + el.outerHTML +
+      '<script>' + boot + '<\/script></body></html>';
+    const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+    const w = window.open(url, '_blank');
+    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+    if (w) return;
+    document.documentElement.classList.add('prf-printing');
+    printHere(name, function () { document.documentElement.classList.remove('prf-printing'); });
   }
 
   // Phân tích kỹ thuật + định giá cho báo cáo (và cho kết luận / luận điểm trong khung đánh giá).
