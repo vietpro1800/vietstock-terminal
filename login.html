@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#05060a">
-  <script src="js/theme.js?v=20270514"></script>
-  <script src="js/clock.js?v=20270514"></script>
+  <script src="js/theme.js?v=20270515"></script>
+  <script src="js/clock.js?v=20270515"></script>
   <title>Đăng nhập · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -17,7 +17,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="ThảoChi">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270514">
+  <link rel="stylesheet" href="css/style.css?v=20270515">
 </head>
 <body>
   <!-- Bộ icon dùng chung (nét vẽ theo màu chữ) -->
@@ -177,12 +177,193 @@
       </section>
       <p class="auth-legal">Dữ liệu chỉ để tham khảo, không phải khuyến nghị đầu tư.</p>
     </div>
+
+    <!-- Dải số liệu thị trường chạy trực tiếp (js/landing.js) + lối cuộn xuống phần giới thiệu. -->
+    <div class="lp-live" aria-label="Thị trường trực tiếp">
+      <div class="lp-phase"><span class="lp-dot" aria-hidden="true"></span><b data-lp-phase>Thị trường</b><span class="lp-next" data-lp-next></span></div>
+      <div class="lp-track-wrap"><div id="lp-track" class="lp-track"></div></div>
+    </div>
+    <a class="lp-cue" href="#lp-market">Khám phá ThảoChi Stock
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></a>
   </main>
 
+  <!-- Thanh trên cùng của phần giới thiệu: hiện khi cuộn qua màn đầu. -->
+  <header id="lp-bar" class="lp-bar">
+    <a class="lp-bar-brand" href="#">ThảoChi<span>Stock</span></a>
+    <nav class="lp-bar-nav" aria-label="Phần giới thiệu">
+      <a href="#lp-market">Thị trường hôm nay</a><a href="#lp-markets">4 thị trường</a><a href="#lp-features">Tính năng</a><a href="#lp-devices">Mọi thiết bị</a>
+    </nav>
+    <button type="button" class="lp-btn lp-btn-gold lp-btn-sm" data-goto="login">Đăng nhập</button>
+  </header>
+
+  <!-- Phần giới thiệu dưới màn đăng nhập (js/landing.js). -->
+  <div id="lp" class="lp">
+    <section id="lp-market" class="lp-sec lp-reveal" aria-labelledby="lp-market-h">
+      <div class="lp-sec-head">
+        <p class="lp-eyebrow"><span class="lp-phase lp-phase-inline"><span class="lp-dot" aria-hidden="true"></span><span data-lp-phase>Thị trường</span></span> <span class="lp-stamp" data-lp-stamp></span></p>
+        <h2 id="lp-market-h" class="lp-h2">Thị trường hôm nay</h2>
+        <p class="lp-lead">Số liệu chạy trực tiếp, tự cập nhật mỗi phút trong phiên. Đây mới là phần nhỏ nhất bạn thấy sau khi đăng nhập.</p>
+      </div>
+      <div class="lp-market">
+        <article id="lp-vni" class="lp-panel lp-vni">
+          <div class="lp-vni-head">
+            <div><h3>VN-Index</h3><p class="lp-vni-date">Đang tải…</p></div>
+            <div class="lp-vni-num"><div class="lp-vni-px num">—</div><div class="lp-vni-chg num"></div></div>
+          </div>
+          <div class="lp-vni-box">
+            <svg class="lp-vni-chart" viewBox="0 0 640 240" preserveAspectRatio="none" role="img" aria-label="Diễn biến VN-Index trong phiên"></svg>
+            <div class="lp-vni-tip" hidden></div>
+          </div>
+        </article>
+        <div id="lp-cards" class="lp-cards"></div>
+        <article class="lp-panel lp-heat-panel">
+          <div class="lp-heat-head"><h3>Rổ VN30</h3><p id="lp-heat-sum" class="lp-heat-sum">Đang tải…</p></div>
+          <div id="lp-heat" class="lp-heat"></div>
+        </article>
+      </div>
+    </section>
+
+    <section class="lp-sec lp-stats lp-reveal" aria-label="Con số">
+      <div><b data-count="4">0</b><span>thị trường trong một web</span></div>
+      <div><b data-count="1500" data-suffix="+">0</b><span>mã chứng khoán Việt Nam</span></div>
+      <div><b data-count="52">0</b><span>chiến lược giao dịch</span></div>
+      <div><b data-count="500" data-suffix="+">0</b><span>cổ phiếu Mỹ</span></div>
+    </section>
+
+    <section id="lp-markets" class="lp-sec lp-reveal" aria-labelledby="lp-markets-h">
+      <div class="lp-sec-head">
+        <p class="lp-eyebrow">Một tài khoản</p>
+        <h2 id="lp-markets-h" class="lp-h2">Bốn thị trường, một chỗ xem</h2>
+        <p class="lp-lead">Chuyển thị trường bằng một nút trên thanh trên cùng, cùng một bộ công cụ cho mọi nơi.</p>
+      </div>
+      <div class="lp-mkts">
+        <article class="lp-mkt" style="--i:0"><span class="lp-mkt-ico" aria-hidden="true">VN</span><h3>Chứng khoán Việt Nam</h3>
+          <p>Hơn 1.500 mã trên HOSE, HNX, UPCoM và hợp đồng tương lai VN30, bảng giá realtime, khối ngoại, độ rộng thị trường.</p></article>
+        <article class="lp-mkt" style="--i:1"><span class="lp-mkt-ico" aria-hidden="true">Au</span><h3>Forex &amp; Vàng</h3>
+          <p>Tỷ giá, giá vàng thế giới, lịch kinh tế và các chỉ báo kỹ thuật cho từng cặp tiền.</p></article>
+        <article class="lp-mkt" style="--i:2"><span class="lp-mkt-ico" aria-hidden="true">₿</span><h3>Coin</h3>
+          <p>Top 100 đồng tiền số, chỉ số sợ hãi và tham lam, bản đồ nhiệt và số liệu phái sinh.</p></article>
+        <article class="lp-mkt" style="--i:3"><span class="lp-mkt-ico" aria-hidden="true">US</span><h3>Chứng khoán Mỹ</h3>
+          <p>Hơn 500 cổ phiếu S&amp;P 500 và Nasdaq 100, quỹ ETF, 11 ngành, bản đồ nhiệt và RRG.</p></article>
+      </div>
+    </section>
+
+    <section id="lp-features" class="lp-sec" aria-labelledby="lp-features-h">
+      <div class="lp-sec-head lp-reveal">
+        <p class="lp-eyebrow">Tính năng</p>
+        <h2 id="lp-features-h" class="lp-h2">Đủ công cụ như phòng phân tích</h2>
+      </div>
+
+      <article class="lp-feat lp-reveal">
+        <div class="lp-feat-txt">
+          <p class="lp-eyebrow">Đồ thị kỹ thuật</p>
+          <h3>Biểu đồ nến chuyên nghiệp cho mọi mã</h3>
+          <p>Nhiều chỉ báo, công cụ vẽ, chia tới 4 biểu đồ một lúc, sổ lệnh và khớp lệnh từ đầu phiên, phân tích hội chẩn 6 góc nhìn cho từng mã.</p>
+          <ul class="lp-ticks"><li>Khung từ 1 phút tới 1 tháng</li><li>Báo cáo phân tích kỹ thuật xuất ra Word</li><li>Tìm nhanh mọi mã bằng Ctrl+K</li></ul>
+        </div>
+        <figure class="lp-art" data-art="candles"><figcaption class="lp-art-cap">Hình minh họa</figcaption></figure>
+      </article>
+
+      <article class="lp-feat lp-feat-rev lp-reveal">
+        <div class="lp-feat-txt">
+          <p class="lp-eyebrow">Quant</p>
+          <h3>52 chiến lược, xếp hạng theo lợi nhuận</h3>
+          <p>Mọi chiến lược được chạy lại trên dữ liệu thật và xếp hạng, có cảnh báo khi xuất hiện tín hiệu mua bán, lọc mã và danh sách mã báo mua trong ngày.</p>
+          <ul class="lp-ticks"><li>Tự ghép quy tắc từ nhiều chiến lược</li><li>Backtest trên cả 3 sàn</li><li>Tính đủ phí, thuế và T+2</li></ul>
+        </div>
+        <figure class="lp-art" data-art="rank"><figcaption class="lp-art-cap">Hình minh họa</figcaption></figure>
+      </article>
+
+      <article class="lp-feat lp-reveal">
+        <div class="lp-feat-txt">
+          <p class="lp-eyebrow">Xếp hạng cơ bản</p>
+          <h3>Chấm điểm doanh nghiệp toàn thị trường</h3>
+          <p>Chấm điểm 0 đến 100 theo 23 tiêu chí so với trung bình ngành, có mô hình riêng 41 tiêu chí cho ngân hàng, kèm bông tuyết điểm cơ bản cho từng mã.</p>
+          <ul class="lp-ticks"><li>So sánh với các mã cùng ngành</li><li>Dải định giá P/E, P/B nhiều năm</li><li>Báo cáo phân tích từng mã</li></ul>
+        </div>
+        <figure class="lp-art" data-art="snow"><figcaption class="lp-art-cap">Hình minh họa</figcaption></figure>
+      </article>
+
+      <article class="lp-feat lp-feat-rev lp-reveal">
+        <div class="lp-feat-txt">
+          <p class="lp-eyebrow">Bảng giá &amp; Bản đồ nhiệt</p>
+          <h3>Thấy dòng tiền chảy vào đâu</h3>
+          <p>Bảng giá realtime, bản đồ nhiệt theo ngành, Radar báo lệnh lớn và tiền đột biến, khối ngoại mua bán ròng, RRG xoay vòng ngành.</p>
+          <ul class="lp-ticks"><li>Tác động của từng mã lên chỉ số</li><li>Tỷ lệ mã trên các đường trung bình</li><li>Dòng tiền chủ động trong phiên</li></ul>
+        </div>
+        <figure class="lp-art" data-art="heat"><figcaption class="lp-art-cap">Hình minh họa</figcaption></figure>
+      </article>
+
+      <article class="lp-feat lp-reveal">
+        <div class="lp-feat-txt">
+          <p class="lp-eyebrow">Vĩ mô</p>
+          <h3>Bối cảnh kinh tế trong một trang</h3>
+          <p>Lịch kinh tế trong tuần, lãi suất các ngân hàng trung ương, tỷ giá và số liệu kinh tế Việt Nam theo tháng.</p>
+          <ul class="lp-ticks"><li>Lãi suất, lạm phát, tăng trưởng</li><li>Đọc báo tổng hợp nhiều nguồn tin</li></ul>
+        </div>
+        <figure class="lp-art" data-art="macro"><figcaption class="lp-art-cap">Hình minh họa</figcaption></figure>
+      </article>
+
+      <article class="lp-feat lp-feat-rev lp-reveal">
+        <div class="lp-feat-txt">
+          <p class="lp-eyebrow">Danh mục giả lập</p>
+          <h3>Luyện tay trước khi dùng tiền thật</h3>
+          <p>Mua bán ảo theo giá thị trường, theo dõi lãi lỗ và so sánh với VN-Index, cho cả chứng khoán Việt Nam và Mỹ.</p>
+          <ul class="lp-ticks"><li>Lưu danh mục trên tài khoản</li><li>Tính phí và thuế như giao dịch thật</li></ul>
+        </div>
+        <figure class="lp-art" data-art="paper"><figcaption class="lp-art-cap">Hình minh họa</figcaption></figure>
+      </article>
+
+      <div class="lp-more lp-reveal">
+        <div style="--i:0"><b>Mã báo mua hôm nay</b><span>Danh sách mã có điểm mua, lọc lại mỗi lần mở trang.</span></div>
+        <div style="--i:1"><b>Tổng quan một mã</b><span>Giá, dòng tiền, khối ngoại, cùng ngành trên một màn.</span></div>
+        <div style="--i:2"><b>Đọc báo</b><span>Tin từ nhiều báo tài chính trong và ngoài nước.</span></div>
+        <div style="--i:3"><b>Khấn mã</b><span>Thắp nhang, gieo quẻ cho vui trước giờ mở cửa.</span></div>
+      </div>
+    </section>
+
+    <section id="lp-devices" class="lp-sec lp-devices lp-reveal" aria-labelledby="lp-devices-h">
+      <div class="lp-phone" aria-hidden="true">
+        <div class="lp-phone-screen">
+          <div class="lp-phone-bar"><b>ThảoChi</b><span class="lp-phone-dot"></span></div>
+          <div class="lp-phone-card"><small>VN-Index</small><b class="num" data-lp-mirror="VNINDEX">—</b><svg viewBox="0 0 120 40" preserveAspectRatio="none"><path class="lp-sp-line" d="M2 30 L14 26 L26 28 L38 20 L50 22 L62 14 L74 17 L86 10 L98 12 L118 4"/></svg></div>
+          <div class="lp-phone-rows"><i></i><i></i><i></i><i></i></div>
+          <div class="lp-phone-dock"><i></i><i></i><i></i><i></i></div>
+        </div>
+      </div>
+      <div class="lp-devices-txt">
+        <p class="lp-eyebrow">Mọi thiết bị</p>
+        <h2 id="lp-devices-h" class="lp-h2">Trên máy tính, điện thoại, cả khi đang di chuyển</h2>
+        <ul class="lp-ticks">
+          <li>Cài lên màn hình chính điện thoại như một ứng dụng, có bản cho Android</li>
+          <li>Giao diện tối, sáng và 5 màu nhấn tùy chọn</li>
+          <li>Bố cục tự xếp lại cho màn hình nhỏ, thanh điều hướng dưới cùng</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="lp-sec lp-cta lp-reveal" aria-labelledby="lp-cta-h">
+      <h2 id="lp-cta-h" class="lp-h2">Sẵn sàng nhìn rõ thị trường?</h2>
+      <p class="lp-lead">Tài khoản mới cần quản trị viên duyệt trước khi sử dụng.</p>
+      <div class="lp-cta-btns">
+        <button type="button" class="lp-btn lp-btn-gold" data-goto="login">Đăng nhập</button>
+        <button type="button" class="lp-btn" data-goto="signup">Tạo tài khoản</button>
+      </div>
+    </section>
+
+    <footer class="lp-foot">
+      <span>ThảoChi Stock</span>
+      <span>Dữ liệu chỉ để tham khảo, không phải khuyến nghị đầu tư.</span>
+    </footer>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20270514"></script>
-  <script src="js/auth.js?v=20270514"></script>
-  <script src="js/login.js?v=20270514"></script>
-  <script src="js/pwa.js?v=20270514"></script>
+  <script src="js/config.js?v=20270515"></script>
+  <script src="js/auth.js?v=20270515"></script>
+  <script src="js/login.js?v=20270515"></script>
+  <script src="js/data.js?v=20270515"></script>
+  <script src="js/market-clock.js?v=20270515"></script>
+  <script src="js/landing.js?v=20270515"></script>
+  <script src="js/pwa.js?v=20270515"></script>
 </body>
 </html>
