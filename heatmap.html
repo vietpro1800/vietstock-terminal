@@ -4,19 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20270515"></script>
-  <script src="js/clock.js?v=20270515"></script>
-  <title>Bản đồ nhiệt · ThảoChi Stock</title>
+  <script src="js/theme.js?v=20270516"></script>
+  <script src="js/clock.js?v=20270516"></script>
+  <title>Bản đồ dòng tiền · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270515">
+  <link rel="stylesheet" href="css/style.css?v=20270516">
 </head>
 <body class="hmpage">
   <header class="topbar">
     <h1 class="brand"><a href="dashboard.html">ThảoChi<span>Stock</span></a></h1>
-    <span class="page-tag">Bản đồ nhiệt</span>
+    <span class="page-tag">Bản đồ dòng tiền</span>
     <div class="status">
       <span id="status-dot" class="dot"></span>
       <span id="status-text">Đang tải…</span>
@@ -29,9 +29,73 @@
     <button id="notice-close" type="button" aria-label="Đóng thông báo">×</button>
   </div>
 
-  <main class="hm">
+  <!-- Chế độ "Dòng tiền ngành" (js/flow.js, js/flow-page.js): ô ngành theo GTGD trong phiên, khối ngoại theo ngành, tiền đang vào, phát lại phiên. -->
+  <main id="mf" class="mf" hidden>
+    <div class="mf-bar">
+      <div class="seg hm-modes" data-hm-mode role="group" aria-label="Chế độ xem"><button type="button" data-v="flow">Dòng tiền ngành</button><button type="button" data-v="stock">Từng mã</button></div>
+      <span id="mf-summary" class="mf-summary dim">Đang tải…</span>
+      <div class="mf-controls">
+        <label for="mf-scope" class="sr-only">Phạm vi</label>
+        <select id="mf-scope" class="input mf-scope"></select>
+        <button id="mf-reload" type="button" class="btn btn-sm">Tải lại</button>
+      </div>
+    </div>
+
+    <div class="mf-grid">
+      <section class="mf-box mf-mapbox" aria-labelledby="mf-map-title">
+        <div class="mf-head">
+          <button id="mf-back" type="button" class="btn btn-sm" hidden>‹ Mọi ngành</button>
+          <h2 id="mf-map-title" class="mf-h">Ô ngành</h2>
+        </div>
+        <div class="mf-wrap">
+          <div id="mf-map" class="mf-map" aria-label="Ô ngành theo giá trị giao dịch"></div>
+          <div id="mf-tip" class="hm-tip" role="tooltip" hidden></div>
+          <div id="mf-loading" class="loading">
+            <div class="hm-progress">
+              <span id="mf-progress-text">Đang tải dữ liệu…</span>
+              <div class="bar"><i id="mf-progress-bar"></i></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="mf-box mf-fbox" aria-labelledby="mf-foreign-title">
+        <div class="mf-head">
+          <h2 id="mf-foreign-title" class="mf-h">Khối ngoại theo ngành</h2>
+          <span id="mf-foreign-note" class="mf-note dim"></span>
+        </div>
+        <div id="mf-foreign" class="mf-list"></div>
+      </section>
+
+      <section class="mf-box mf-hbox" aria-labelledby="mf-hot-title">
+        <div class="mf-head">
+          <h2 id="mf-hot-title" class="mf-h">Tiền đang vào</h2>
+          <span id="mf-hot-note" class="mf-note dim"></span>
+        </div>
+        <div id="mf-hot" class="mf-list"></div>
+      </section>
+
+      <section class="mf-box mf-time" aria-label="Phát lại phiên">
+        <button id="mf-play" type="button" class="btn btn-sm mf-play" aria-label="Phát lại phiên">▶</button>
+        <div class="mf-track">
+          <div id="mf-spark" class="mf-spark" title="Giá trị giao dịch từng phút; bấm để xem mốc đó"></div>
+          <label for="mf-range" class="sr-only">Mốc thời gian trong phiên</label>
+          <input id="mf-range" class="mf-range" type="range" min="0" max="241" step="1" value="241">
+          <div class="mf-ticks dim" aria-hidden="true"><span style="left:0">9:15</span><span style="left:18.7%">10:00</span><span style="left:43.6%">11:00</span><span style="left:56.2%">11:30·13:00</span><span style="left:81.3%">14:00</span><span style="left:100%">14:45</span></div>
+        </div>
+        <b id="mf-clock" class="mf-clock">--:--</b>
+        <button id="mf-now" type="button" class="btn btn-sm mf-now">Trực tiếp</button>
+      </section>
+    </div>
+
+    <div id="mf-legend" class="hm-legend"></div>
+  </main>
+
+  <!-- Chế độ "Từng mã": bản đồ nhiệt cũ (js/heatmap.js, js/heatmap-page.js), chỉ tải khi mở lần đầu. -->
+  <main id="hm" class="hm" hidden>
     <div class="hm-bar">
-      <h2 class="hm-title">Bản đồ nhiệt <span class="dim">— Market Watch</span></h2>
+      <div class="seg hm-modes" data-hm-mode role="group" aria-label="Chế độ xem"><button type="button" data-v="flow">Dòng tiền ngành</button><button type="button" data-v="stock">Từng mã</button></div>
+      <h2 class="hm-title">Bản đồ nhiệt <span class="dim">— từng mã</span></h2>
       <span id="hm-summary" class="hm-summary dim">Đang tải…</span>
       <div class="hm-controls">
         <label for="hm-scope" class="sr-only">Phạm vi</label>
@@ -68,12 +132,14 @@
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20270515"></script>
-  <script src="js/universe.js?v=20270515"></script>
-  <script src="js/auth.js?v=20270515"></script>
-  <script src="js/data.js?v=20270515"></script>
-  <script src="js/priceboard.js?v=20270515"></script>
-  <script src="js/heatmap.js?v=20270515"></script>
-  <script src="js/heatmap-page.js?v=20270515"></script>
+  <script src="js/config.js?v=20270516"></script>
+  <script src="js/universe.js?v=20270516"></script>
+  <script src="js/auth.js?v=20270516"></script>
+  <script src="js/data.js?v=20270516"></script>
+  <script src="js/priceboard.js?v=20270516"></script>
+  <script src="js/heatmap.js?v=20270516"></script>
+  <script src="js/flow.js?v=20270516"></script>
+  <script src="js/flow-page.js?v=20270516"></script>
+  <script src="js/heatmap-page.js?v=20270516"></script>
 </body>
 </html>

@@ -1,7 +1,13 @@
 // Trang bản đồ nhiệt: ô theo ngành (VST.universe), diện tích = GTGD bình quân N phiên, màu = % thay đổi giá.
 // Nến ngày từ VNDirect (tải một lần, giữ trong phiên trình duyệt), giá khớp realtime từ bảng giá SSI.
 // Chỉ chạy sau khi xác nhận đã đăng nhập và tài khoản đang hoạt động.
+// Từ 19/12/2026 trang có 2 chế độ (js/flow-page.js giữ nút chọn): "Dòng tiền ngành" (mặc định) và "Từng mã" (phần này).
+// Phần này chỉ chạy khi chế độ "Từng mã" được mở lần đầu (VST.hmTab.when), để không tải nến cả sàn khi không cần.
 VST.auth.guard().then(function (ctx) {
+  if (!ctx) return null;
+  return (VST.hmTab ? VST.hmTab.when('stock') : Promise.resolve()).then(function () { return ctx; });
+}).then(function (ctx) {
+  if (!ctx) return;
   const cfg = VST.config.heatmap;
   const uni = VST.universe;
   const hm = VST.heatmap;
@@ -22,6 +28,7 @@ VST.auth.guard().then(function (ctx) {
   const canHover = window.matchMedia && window.matchMedia('(hover: hover)').matches;
 
   const prefs = loadPrefs();
+  let lastStatus = null; // trạng thái cuối trên thanh khung (ghi lại khi quay về chế độ này)
   const state = {
     scope: cfg.scopes.some((s) => s.id === prefs.scope) ? prefs.scope : cfg.defaultScope,
     period: cfg.periods.some((p) => p.id === prefs.period) ? prefs.period : cfg.periods[0].id,
@@ -43,7 +50,7 @@ VST.auth.guard().then(function (ctx) {
     secAt: 0,          // lần vẽ bảng hiệu suất ngành gần nhất (giới hạn khi giá realtime về liên tục)
   };
 
-  VST.auth.mountUserBar($('user-bar'), ctx.profile, 'heatmap');
+  if (!VST.hmTab) VST.auth.mountUserBar($('user-bar'), ctx.profile, 'heatmap'); // có VST.hmTab: js/flow-page.js đã gắn
   buildControls();
   restoreCache();
   load();
@@ -525,10 +532,14 @@ VST.auth.guard().then(function (ctx) {
     return p(d.getUTCDate()) + '/' + p(d.getUTCMonth() + 1) + '/' + d.getUTCFullYear();
   }
 
+  // Trạng thái trên thanh khung: chỉ ghi khi chế độ "Từng mã" đang mở; quay lại chế độ này thì ghi lại trạng thái cuối.
   function setStatus(kind, text) {
+    lastStatus = [kind, text];
+    if (VST.hmTab && VST.hmTab.current() !== 'stock') return;
     $('status-dot').className = 'dot ' + kind;
     $('status-text').textContent = text;
   }
+  if (VST.hmTab) VST.hmTab.onChange(function (id) { if (id === 'stock' && lastStatus) setStatus(lastStatus[0], lastStatus[1]); });
 
   function messageOf(err) {
     return err && err.name === 'DataError' ? err.message : 'Đã xảy ra lỗi không mong muốn. Vui lòng thử lại.';

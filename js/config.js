@@ -298,6 +298,25 @@ VST.config = {
     ).split(' '),
   },
 
+  // Bản đồ dòng tiền theo ngành (heatmap.html, chế độ "Dòng tiền ngành"; hàm thuần js/flow.js, trang js/flow-page.js)
+  // và thẻ xem nhanh ở Tổng quan (js/flow-card.js).
+  flow: {
+    symbols: 250,       // số mã GTGD lớn nhất (phiên trước) trong phạm vi đưa vào bản đồ, nhận giá realtime + tải nến 1 phút
+    batchSize: 8,       // số request nến 1 phút song song
+    steps: [0.5, 1, 2, 3], // ngưỡng % đổi mức màu ô ngành (ô mã dùng heatmap.steps)
+    windowMin: 15,      // "Tiền đang vào": GTGD tăng thêm trong N phút trước mốc đang xem
+    playMs: 120,        // phát lại: mỗi phút phiên chạy trong N mili giây
+    renderMs: 1000,     // giá realtime về liên tục: vẽ lại tối đa 1 lần mỗi N mili giây
+    recKey: 'vst.flow.rec.v1', // localStorage: khối ngoại theo ngành từng phút khi trang đang mở (phát lại)
+    scopes: [
+      { id: 'all', label: '3 sàn' },
+      { id: 'hose', label: 'HOSE' },
+      { id: 'hnx', label: 'HNX' },
+      { id: 'upcom', label: 'UPCoM' },
+    ],
+    defaultScope: 'all',
+  },
+
   // Trang lọc cổ phiếu. Danh sách mã = toàn bộ HOSE/HNX/UPCoM trong js/universe.js (VST.universe).
   scan: {
     days: 420,       // số ngày lịch sử tải về (đủ ~250 phiên cho MA200 và đỉnh 52 tuần)

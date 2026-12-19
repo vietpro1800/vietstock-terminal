@@ -328,6 +328,22 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     và mở gợi ý, Enter đổi mã ô đang chọn, Esc xóa (trên điện thoại vẫn phải chạm ô tìm vì không có bàn phím).
     Thanh công cụ tự xuống hàng khi hẹp.
   - `js/shell.js` — khung ứng dụng (`index.html`): thanh điều hướng, tạo/giữ iframe từng trang, đồng bộ `#hash`.
+  - **Bản đồ dòng tiền** (`heatmap.html`, id trang `heatmap`, nhãn "Bản đồ dòng tiền", tab "Dòng tiền"; từ 19/12/2026): 2 chế độ chọn bằng nút `[data-hm-mode]`
+    "Dòng tiền ngành" (mặc định, `<main id="mf" class="mf">`, lớp CSS tiền tố `mf-`) | "Từng mã" (`<main id="hm" class="hm">` = bản đồ nhiệt cũ bên dưới);
+    lưu `localStorage` `vst.flow.v1` = `{ view, scope }`, mở thẳng `heatmap.html?view=stock|flow`. `js/flow-page.js` tạo `VST.hmTab` (`current`, `show`, `when(id)`, `onChange`):
+    `heatmap-page.js` chỉ chạy khi chế độ "Từng mã" mở lần đầu (`VST.hmTab.when('stock')`), trạng thái trên thanh khung chỉ ghi bởi chế độ đang mở.
+    Hàm thuần `js/flow.js` (`VST.flow`): trục phiên 242 mốc phút 9:15 → 11:30, 13:00 → 14:45 (`indexOfTime`, `label`; ATO gộp mốc đầu, nghỉ trưa gộp 11:30),
+    `series(nến 1 phút, dayKey)` → `{ val (GTGD cộng dồn, đồng, ước = KL × giá đóng cửa từng phút), vol, px }`, `at`, `scale`, `push` (nối tin realtime: KL tăng thêm × giá),
+    `sectorAgg` (GTGD, % bình quân theo GTGD, tăng/giảm, khối ngoại mua/bán/ròng), `flowWindow` (tiền vào giữa 2 mốc), `record`/`recAt` (khối ngoại theo ngành từng phút), `bucket`.
+    Trang (`VST.config.flow`): phiên = nến ngày cuối VN-Index; trong phiên (8:45–15:00 cùng ngày) giá realtime SSI cho `flow.symbols` (250) mã GTGD lớn nhất phiên trước trong phạm vi
+    (3 sàn / HOSE / HNX / UPCoM), tham chiếu = giá SSI − thay đổi; phiên đã xong lấy giá cả sàn chốt (`MarketSnapshotSource`, chuỗi phút nhân hệ số cho khớp GTGD chốt) + khối ngoại từng mã
+    `ForeignSource.getDaySymbols(ngày)`. Nến 1 phút (`getHistoryRange(mã, …, '1')`, `flow.batchSize` song song) tải sau khi bản đồ đã vẽ, tiến độ ở dòng tóm tắt.
+    Khung: Ô ngành (squarify theo GTGD, màu `--hm-*` theo `flow.steps`; bấm ngành → các mã của ngành, nút "‹ Mọi ngành"), Khối ngoại theo ngành (thanh 2 phía),
+    Tiền đang vào (GTGD tăng thêm `flow.windowMin` phút trước mốc), thanh thời gian (cột GTGD từng phút SVG, `input[type=range]`, nút phát lại `flow.playMs`/phút, "Trực tiếp"/"Cuối phiên").
+    Khối ngoại khi phát lại chỉ có ở các phút trang đã mở trong phiên (`localStorage` `flow.recKey` = `vst.flow.rec.v1`, theo ngày). **Không có tự doanh** (chưa có nguồn công khai đáng tin theo mã trong phiên).
+    Từ 1000px và cao ≥ 560px gói 1 màn hình (`body.hmpage .mf-grid`: bản đồ trái 2 hàng | khối ngoại, tiền đang vào phải, mỗi khung tự cuộn | thanh thời gian dưới), điện thoại xếp dọc.
+    Thẻ xem nhanh ở Tổng quan: `.ov-flow-tile` (`#ov-flow`, rộng hết hàng từ 768px, ngay trước Radar), `js/flow-card.js` (`VST.FlowCard.render(boardRows, state.live, state.board)`:
+    dùng chung giá cả sàn + realtime của thẻ Độ rộng; phiên đã xong tải khối ngoại từng mã 1 lần), nút "Mở bản đồ dòng tiền" chỉ hiện khi tài khoản được mở `heatmap`. Kiểm thử: `node tests/flow.test.js`.
   - `js/heatmap.js` — bản đồ nhiệt thuần (`layout` treemap squarified 2 cấp, `change`, `bucket`, `avgValue`).
     Nút `#hm-sizeby` GTGD | Vốn hóa (lưu `sizeBy` trong `vst.heatmap.v1`): vốn hóa = số CP ratios.json (`FundamentalSource.getAllRatios`) × giá đóng cửa cuối; lỗi thì quay về GTGD.
     `js/heatmap-page.js` — logic `heatmap.html` (cấu hình `VST.config.heatmap`, màu `--hm-*`, giá realtime qua `VST.SsiBoardFeed`).
