@@ -178,6 +178,26 @@ test('tin vĩ mô: gắn chủ đề, bỏ trùng, bỏ tin ngoài chủ đề',
   eq(mc.ago(100, 100 + 7200), '2 giờ trước');
 });
 
+test('tin vĩ mô: số tiền không phải tỷ giá, tin Trung Quốc phải có ngữ cảnh kinh tế, một chữ trong tóm tắt không đủ', function () {
+  const t = (title, summary) => (mc.mergeNews([{ title: title, summary: summary, link: 'https://x.vn/a', time: 1, source: 'X' }], 5)[0] || { topics: null }).topics;
+  eq(t('Ukraine chi 35 triệu euro, thao luyện đánh cầu Crimea ở châu Âu'), null);
+  eq(t('Elon Musk đăng ảnh 2 cổ phiếu SpaceX trị giá 308 USD trong tài khoản trẻ em'), null);
+  eq(t('Paraguay plans $2 billion global bond sale').join(), 'rates');
+  eq(t('Điểm bất thường trong ba ca mắc MERS ở Trung Quốc'), null);
+  eq(t('Vì sao xuất khẩu của Trung Quốc tăng mạnh').join(), 'china');
+  eq(t('Trả lương theo giá trị', 'Chính sách mới hỗ trợ tăng trưởng'), null);
+  eq(t('Dollar slips ahead of data').join(), 'fx');
+  eq(t('Tỷ giá USD/VND hôm nay: 26.270 đồng').join(), 'fx');
+  eq(t('USD giảm giá').join(), 'fx');
+});
+
+test('transform mom: thiếu một tháng thì bỏ điểm ngay sau chỗ trống', function () {
+  const M = (m) => Date.UTC(2025, m, 1);
+  const s = [[M(5), 100], [M(6), 101], [M(7), 102], [M(8), 103], [M(10), 105], [M(11), 106]];
+  const r = mc.transform(s, 'mom');
+  eq(r.length, 4); ok(!r.some((p) => p[0] === M(10)));
+});
+
 test('lịch họp NHTW kế tiếp', function () {
   const m = mc.nextMeetings([{ bank: 'Fed', at: '2027-01-27T19:00:00Z' }, { bank: 'Fed', at: '2027-03-17T18:00:00Z' },
     { bank: 'ECB', at: '2026-12-17T13:15:00Z' }], Date.UTC(2026, 11, 12));

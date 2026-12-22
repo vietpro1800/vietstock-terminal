@@ -395,11 +395,17 @@
 
   // ---------- Biến đổi chuỗi ----------
   // mom: % so kỳ trước, yoy: % so cùng kỳ (12 kỳ tháng / 4 kỳ quý theo ngày), diff: chênh lệch kỳ trước, level: giữ nguyên.
-  function transform(series, tf, freq) {
+  // Chuỗi tháng / quý thiếu một kỳ (vd. CPI Mỹ tháng 10/2025 không công bố): bỏ điểm mom / diff ngay sau chỗ trống, không so 2 tháng.
+  function transform(series, tf) {
     if (!series || !series.length || !tf || tf === 'level') return (series || []).slice();
     const out = [];
     if (tf === 'mom' || tf === 'diff') {
+      const steps = [];
+      for (let i = 1; i < series.length; i++) steps.push(series[i][0] - series[i - 1][0]);
+      const usual = steps.slice().sort(function (x, y) { return x - y; })[Math.floor(steps.length / 2)] || 0;
+      const maxGap = usual > 20 * 86400000 ? usual * 1.5 : Infinity; // chỉ xét chuỗi tháng trở lên
       for (let i = 1; i < series.length; i++) {
+        if (series[i][0] - series[i - 1][0] > maxGap) continue;
         const a = series[i - 1][1], b = series[i][1];
         out.push([series[i][0], tf === 'diff' ? b - a : (a ? (b / a - 1) * 100 : NaN)]);
       }
@@ -563,9 +569,23 @@
     { id: 'china', label: 'Trung Quốc', re: /\bChina\b|Chinese|Beijing|Trung Quốc|Bắc Kinh/i },
   ];
 
+  // Số tiền trong bài ("35 triệu euro", "308 USD", "$2 billion") không phải tin tỷ giá.
+  const AMOUNT = /[$€¥£]\s?\d[\d.,]*\s*(tỷ|tỉ|triệu|nghìn|billion|million|trillion|bn|mn)?|\d[\d.,]*[\s-]*(tỷ|tỉ|triệu|nghìn|ngàn|billion|million|trillion|bn|mn)?\s*(USD|EUR|euros?|yên|yen|yuan|đô la|dollars?)(?![\p{L}\p{N}\/])/giu;
+  // Tin nhắc Trung Quốc chỉ là tin vĩ mô khi có ngữ cảnh kinh tế.
+  const ECON = /kinh tế|xuất khẩu|nhập khẩu|thương mại|\bchip|bán dẫn|đất hiếm|tín dụng|ngân hàng|bất động sản|công nghiệp|sản xuất|nhu cầu|vay nợ|econom|export|import|\btrade|semiconductor|rare.earth|stimulus|property|factory|industr|demand|\bdebt|market|invest/i;
+
   function topicsOf(text) {
     const s = String(text || '');
-    return TOPICS.filter(function (t) { return t.re.test(s); }).map(function (t) { return t.id; });
+    const noAmount = s.replace(AMOUNT, ' ');
+    const out = TOPICS.filter(function (t) { return t.re.test(t.id === 'fx' ? noAmount : s); }).map(function (t) { return t.id; });
+    return out.length === 1 && out[0] === 'china' && !ECON.test(s) ? [] : out;
+  }
+
+  // Bài có liên quan không: tiêu đề phải thuộc một chủ đề, hoặc phần tóm tắt nhắc tới ít nhất 2 chủ đề
+  // (một chữ "tăng trưởng" lẫn trong tóm tắt không đủ).
+  function newsTopics(title, summary) {
+    const all = topicsOf(title + ' ' + (summary || ''));
+    return topicsOf(title).length || all.length >= 2 ? all : [];
   }
 
   // Gộp tin nhiều nguồn: bỏ trùng link/tiêu đề, gắn chủ đề (theo tiêu đề + tóm tắt), bỏ tin không có chủ đề nào
@@ -579,7 +599,7 @@
       const k2 = it.title.toLowerCase().replace(/\s+/g, ' ').trim();
       if (seen[k1] || seen[k2]) return;
       seen[k1] = seen[k2] = 1;
-      const topics = topicsOf(it.title + ' ' + (it.summary || ''));
+      const topics = newsTopics(it.title, it.summary);
       if (!topics.length && !it.always) return;
       out.push({ title: it.title, link: it.link, summary: it.summary || '', time: it.time, source: it.source || '', topics: topics });
     });
