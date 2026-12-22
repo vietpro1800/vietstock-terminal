@@ -1,0 +1,66 @@
+// Trang xem thử AI Art (tests/aiart.html): vẽ biểu đồ thật bằng ChartView, không đăng nhập; xem ghi chú trong aiart.html.
+(function () {
+  const qs = new URLSearchParams(location.search);
+  const st = document.getElementById('st'), out = document.getElementById('eval');
+  const clean = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+  const E = window.AIART_EVAL;
+  // Bản trước nâng cấp (23/12/2026) để so sánh: đúng một phiên bản cố định của chính kho mã này.
+  const OLD = 'https://cdn.jsdelivr.net/gh/vietpro1800/vietstock-terminal@f5f1e1b8f6e34aa048e181df8796940dbc2f6761/js/chart-auto.js';
+  const vn = new VST.VndirectSource(), world = VST.WorldSource ? new VST.WorldSource() : null;
+  const toKc = (b) => b.map((x) => ({ timestamp: x.time * 1000, open: x.open, high: x.high, low: x.low, close: x.close, volume: x.volume }));
+  const isWorld = (s) => !!(VST.assets && VST.assets.world(s));
+  const src = (s) => (isWorld(s) && world ? world : vn);
+  if (qs.get('theme') === 'light') document.documentElement.dataset.theme = 'light';
+
+  async function evalPage() {
+    document.getElementById('cell').hidden = true;
+    out.hidden = false;
+    const say = (t) => { out.textContent += t + '\n'; };
+    const syms = (qs.get('symbols') || 'HPG,FPT,VCB,SSI,MWG,VNM,DIG,GAS,TCB,VIC').split(',').map(clean).filter(Boolean).slice(0, 60);
+    const to = Math.floor(Date.now() / 1000), from = to - (Math.min(10, +qs.get('years') || 5)) * 365 * 86400;
+    const series = [];
+    if (qs.get('sim')) for (let k = 1; k <= Math.min(60, +qs.get('sim')); k++) series.push({ symbol: 'SIM' + k, bars: E.sim(900, k) });
+    else for (const s of syms) {
+      try { const b = await src(s).getHistoryRange(s, from, to); series.push({ symbol: s, bars: toKc(b) }); } catch (e) { say(s + ': ' + e.message); }
+      st.textContent = 'Đã tải ' + series.length + '/' + syms.length;
+    }
+    say('Số mã: ' + series.length + ', tổng nến: ' + series.reduce((a, x) => a + x.bars.length, 0));
+    const run = async (name, A) => {
+      const parts = [];
+      for (let k = 0; k < series.length; k++) { parts.push(series[k]); if (k % 5 === 4) { st.textContent = name + ' ' + (k + 1); await new Promise((r) => setTimeout(r, 0)); } }
+      say('\n== ' + name + ' ==\n' + E.text(E.evaluate(A, parts, { step: +qs.get('step') || 10 })));
+      await new Promise((r) => setTimeout(r, 0));
+    };
+    if (qs.get('old') !== '0') {
+      try {
+        const code = await (await fetch(OLD)).text(), w = {}, V = { indicators: VST.indicators };
+        new Function('window', 'VST', 'module', code)(w, V, undefined);
+        await run('Bản trước', V.chartAuto);
+      } catch (e) { say('Không tải được bản trước: ' + e.message); }
+    }
+    await run('Bản hiện tại', VST.chartAuto);
+    st.textContent = 'XONG';
+  }
+
+  async function chartPage() {
+    const tfKey = /^(1|5|15|30|60|D|W|M)$/.test(qs.get('tf') || '') ? qs.get('tf') : 'D';
+    const tf = VST.config.timeframes[tfKey], sym = clean(qs.get('symbol'));
+    let bars;
+    if (sym) bars = await src(sym).getHistory(sym, tf);
+    else bars = E.sim(+qs.get('n') || 600, +qs.get('demo') || 1).map((b) => Object.assign({ time: b.timestamp / 1000 }, b));
+    const el = document.getElementById('cell');
+    const view = new VST.ChartView({ main: el.querySelector('.fa-chart-main'), legend: el.querySelector('.fa-legend'), tools: document.getElementById('tools'), autoBtn: document.getElementById('auto-btn') }, { valueMarks: true, isActive: () => true });
+    if (view.setIndicators) view.setIndicators({ vol: true });
+    view.setPrecision(2);
+    view.setData(sym || 'DEMO', bars, tf, false);
+    view.setVisibleDays(+qs.get('days') || 250);
+    const on = (qs.get('on') || '').split(',').filter(Boolean);
+    const t0 = performance.now();
+    view.setAutoDraw(on.length ? on : VST.chartAuto.KEYS);
+    st.textContent = (sym || 'Giả lập') + ' · ' + bars.length + ' nến · vẽ ' + Math.round(performance.now() - t0) + ' ms';
+    document.getElementById('auto-btn').addEventListener('click', (e) => view.openAutoPanel(e.currentTarget));
+    if (qs.get('panel')) view.openAutoPanel(document.getElementById('auto-btn'));
+    window.view = view;
+  }
+  (qs.get('eval') ? evalPage() : chartPage()).catch((e) => { st.textContent = 'Lỗi: ' + e.message; console.error(e); });
+})();

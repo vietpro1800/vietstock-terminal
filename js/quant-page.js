@@ -189,6 +189,8 @@ VST.auth.guard().then(function (ctx) {
     $('qt-sl').value = prefs.stopLoss || '';
     $('qt-tp').value = prefs.takeProfit || '';
     $('qt-trail').value = prefs.trailStop || '';
+    $('qt-sizemode').value = prefs.sizing === 'vol' ? 'vol' : 'equal';
+    $('qt-atrstop').value = prefs.atrStop || '';
     if (BENCH) {
       ['qt-mkt', 'qf-mkt'].forEach((id) => $(id).querySelectorAll('option').forEach((o) => { if (o.value !== '0') o.textContent = 'Chỉ mua khi ' + BENCH_LABEL + ' trên MA' + o.value; }));
       ['qt-mkt-exit', 'qf-mkt-exit'].forEach((id) => { $(id).closest('.form-field').querySelector('span').textContent = 'Khi ' + BENCH_LABEL + ' dưới MA'; });
@@ -230,6 +232,7 @@ VST.auth.guard().then(function (ctx) {
     $('qt-form').addEventListener('submit', function (e) { e.preventDefault(); if (state.tab === 'rank') runRank(); else runStrategy(); });
     initRank();
     $('qt-wf-run').addEventListener('click', runWalkForward);
+    $('qt-wfo-run').addEventListener('click', runWfo);
     $('qt-wf-ratio').addEventListener('change', function () { if (!$('qt-wf').hidden) runWalkForward(); });
     $('qt-wf-folds').addEventListener('change', function () { if (!$('qt-wf').hidden) runWalkForward(); });
     $('qt-save').addEventListener('click', saveStrategy);
@@ -615,6 +618,8 @@ VST.auth.guard().then(function (ctx) {
       stopLoss: $('qt-sl').value,
       takeProfit: $('qt-tp').value,
       trailStop: $('qt-trail').value,
+      sizing: $('qt-sizemode').value,
+      atrStop: $('qt-atrstop').value,
       marketMa: BENCH ? $('qt-mkt').value : 0,
       marketExit: $('qt-mkt-exit').value,
       period: state.period,
@@ -670,6 +675,7 @@ VST.auth.guard().then(function (ctx) {
       slippage: ex.slippage, maxParticipation: conf && conf.universe === 'symbol' ? 0 : ex.maxParticipation,
       bands: bandsOf(symbols), settleAfternoon: !MK,
       trailStop: conf ? (conf.trailStop || 0) / 100 : 0,
+      sizing: conf && conf.sizing === 'vol' ? 'vol' : 'equal', atrStop: conf ? conf.atrStop || 0 : 0,
       marketMa: conf ? conf.marketMa || 0 : 0, marketExit: !!(conf && conf.marketExit),
     };
   }
@@ -835,6 +841,8 @@ VST.auth.guard().then(function (ctx) {
       renderStrategy(conf, res, bench, warnings);
       renderToday(conf, data);
       $('qt-wf').hidden = true;
+      $('qt-wfo-verdict').hidden = true;
+      $('qt-wfo-table').innerHTML = '';
       setStatus('ok', 'Đã chạy xong');
     } catch (e) {
       showNotice(messageOf(e));
@@ -1146,6 +1154,12 @@ VST.auth.guard().then(function (ctx) {
       if (b.market) bl.push(fmtInt(b.market) + ' tín hiệu mua bỏ vì thị trường dưới MA');
       if (bl.length) parts.push('<span class="dim">' + esc(bl.join(', ')) + '.</span>');
     }
+    const conf = state.last && state.last.conf;
+    const mc = Q.monteCarlo(res.trades, { runs: 1000, fraction: conf ? (conf.universe === 'symbol' ? 1 : conf.positionPct / 100) : 0.1 });
+    if (mc) {
+      parts.push('<span class="dim">Xáo trộn thứ tự ' + fmtInt(mc.trades) + ' lệnh 1.000 lần (gần đúng): 90% số lần lợi nhuận từ ' + signedPct(mc.ret.p5) +
+        ' đến ' + signedPct(mc.ret.p95) + ', sụt giảm tối đa có thể tới −' + fmtNum(mc.dd.p95 * 100, 1) + '%, xác suất lỗ ' + fmtNum(mc.lossProb * 100, 0) + '%.</span>');
+    }
     if (e.level !== 'edge') parts.push('<span class="dim">Bấm "Kiểm chứng" để xem kết quả từng đoạn thời gian.</span>');
     el.innerHTML = parts.join(' ');
     el.className = 'qt-verdict ' + EDGE_CLASS[e.level];
@@ -1225,6 +1239,97 @@ VST.auth.guard().then(function (ctx) {
       $('qt-wf-verdict').textContent = messageOf(e);
       $('qt-wf-verdict').className = 'qt-verdict qt-v-error';
       setStatus('error', 'Lỗi');
+    }
+  }
+
+  // ---------- Tối ưu tham số có kiểm chứng (walk-forward neo) ----------
+
+  async function runWfo() {
+    if (state.running || !state.last) return;
+    const L = state.last;
+    const v = $('qt-wfo-verdict');
+    v.hidden = false;
+    $('qt-wfo-table').innerHTML = '';
+    if (L.conf.mode !== 'preset') {
+      v.textContent = 'Tối ưu tham số chỉ dùng cho chiến lược có sẵn (chế độ mẫu). Chiến lược tự ghép hãy dùng bảng kiểm chứng phía trên.';
+      v.className = 'qt-verdict qt-v-few';
+      return;
+    }
+    const btn = $('qt-wfo-run');
+    btn.disabled = true;
+    state.running = true;
+    const yieldUi = () => new Promise((r) => setTimeout(r, 0));
+    try {
+      const end = L.res.equity.length ? L.res.equity[L.res.equity.length - 1].time : Math.floor(Date.now() / 1000);
+      const cands = Q.optCandidates(L.conf.strategy, L.conf.params);
+      const splits = Q.wfoSplits(L.start, end, 5);
+      const st = bt.STRATEGIES[L.conf.strategy];
+      const keys = st.params.filter((d) => !d.options).slice(0, 2);
+      const total = cands.length * splits.length + splits.length * 2;
+      let done = 0;
+      const run = (params, a, b) => {
+        try { return Q.portfolio(L.data, Object.assign({}, L.opts, { def: { mode: 'preset', strategy: L.conf.strategy, params: params }, start: a, end: b })); }
+        catch (e) { return null; }
+      };
+      const rows = [];
+      for (const sp of splits) {
+        let best = null, bestScore = -Infinity;
+        for (const c of cands) {
+          const r = run(c, sp.trainFrom, sp.trainTo);
+          const sc = r ? Q.optScore(summaryOf(r), 5) : -Infinity;
+          if (sc > bestScore) { bestScore = sc; best = c; }
+          if (++done % 4 === 0) { v.textContent = 'Đang tối ưu ' + done + '/' + total + ' lần chạy…'; setStatus('loading', 'Tối ưu ' + done + '/' + total); await yieldUi(); }
+        }
+        const chosen = best || L.conf.params;
+        const test = run(chosen, sp.testFrom, sp.testTo);
+        const base = run(L.conf.params, sp.testFrom, sp.testTo);
+        done += 2;
+        rows.push({ sp: sp, params: chosen, found: !!best, test: test, base: base,
+          mt: test ? summaryOf(test) : null, mb: base ? summaryOf(base) : null });
+        await yieldUi();
+      }
+      const chain = (k) => {
+        const segs = rows.map((r) => (r[k] ? r[k].equity : null)).filter(Boolean);
+        const eq = Q.chainEquity(segs, L.conf.capital);
+        const trades = [].concat.apply([], rows.map((r) => (r[k] ? r[k].trades : [])));
+        return eq.length > 1 ? bt.metrics(eq, trades, { periodsPerYear: PPY }) : null;
+      };
+      const opt = chain('test'), def = chain('base');
+      const label = (p) => keys.map((d) => d.label + ' ' + p[d.key]).join(', ');
+      const distinct = new Set(rows.map((r) => label(r.params))).size;
+      let level = 'ok', text;
+      if (!opt) { level = 'error'; text = 'Không chạy được các đoạn kiểm chứng.'; }
+      else if ((opt.cagr || 0) <= 0) {
+        level = 'error';
+        text = 'Kể cả khi mỗi đoạn đều chọn tham số tốt nhất trên dữ liệu trước đó, ghép các đoạn kiểm chứng vẫn lỗ (LN năm hóa ' + signedPct(opt.cagr) +
+          '). Chiến lược này không có lợi thế ổn định; chỉnh tham số trên quá khứ sẽ không giúp ra tiền.';
+      } else if (def && (opt.cagr || 0) < (def.cagr || 0)) {
+        level = 'weak';
+        text = 'Tham số tối ưu theo quá khứ cho kết quả tương lai kém hơn tham số mặc định (LN năm hóa ' + signedPct(opt.cagr) + ' so với ' + signedPct(def.cagr) +
+          '): tối ưu đang khớp nhiễu. Nên giữ tham số mặc định.';
+      } else {
+        text = 'Ghép các đoạn kiểm chứng: LN năm hóa ' + signedPct(opt.cagr) + ', Sharpe ' + (opt.sharpe == null ? '—' : fmtNum(opt.sharpe, 2)) +
+          ', sụt giảm tối đa −' + fmtNum((opt.maxDrawdown || 0) * 100, 1) + '%' + (def ? ' (tham số mặc định: ' + signedPct(def.cagr) + ')' : '') + '.';
+      }
+      if (opt && distinct > Math.ceil(rows.length / 2)) text += ' Tham số được chọn thay đổi nhiều giữa các đoạn (' + distinct + '/' + rows.length + ' bộ khác nhau): kết quả kém ổn định.';
+      v.textContent = text;
+      v.className = 'qt-verdict qt-v-' + level;
+      $('qt-wfo-table').innerHTML = '<thead><tr><th>Đoạn kiểm chứng</th><th>Tham số chọn</th><th class="num">LN (chọn)</th><th class="num">Sharpe</th>' +
+        '<th class="num">LN (mặc định)</th><th class="num">Lệnh</th></tr></thead><tbody>' +
+        rows.map((r, i) => '<tr><td class="small">' + (i + 1) + '. ' + fmtDate(r.sp.testFrom) + ' – ' + fmtDate(r.sp.testTo) + '</td>' +
+          '<td class="small">' + esc(r.found ? label(r.params) : 'Không bộ nào đủ lệnh, dùng mặc định') + '</td>' +
+          '<td class="num ' + (r.mt ? tone(r.mt.totalReturn) : '') + '">' + (r.mt ? signedPct(r.mt.totalReturn) : '—') + '</td>' +
+          '<td class="num">' + (r.mt && r.mt.sharpe != null ? fmtNum(r.mt.sharpe, 2) : '—') + '</td>' +
+          '<td class="num ' + (r.mb ? tone(r.mb.totalReturn) : '') + '">' + (r.mb ? signedPct(r.mb.totalReturn) : '—') + '</td>' +
+          '<td class="num">' + (r.mt ? fmtInt(r.mt.trades + r.mt.openPositions) : '—') + '</td></tr>').join('') + '</tbody>';
+      setStatus('ok', 'Đã tối ưu có kiểm chứng');
+    } catch (e) {
+      v.textContent = messageOf(e);
+      v.className = 'qt-verdict qt-v-error';
+      setStatus('error', 'Lỗi');
+    } finally {
+      state.running = false;
+      btn.disabled = false;
     }
   }
 
@@ -1768,6 +1873,8 @@ VST.auth.guard().then(function (ctx) {
     $('qt-sl').value = c.stopLoss || '';
     $('qt-tp').value = c.takeProfit || '';
     $('qt-trail').value = c.trailStop || '';
+    $('qt-sizemode').value = c.sizing === 'vol' ? 'vol' : 'equal';
+    $('qt-atrstop').value = c.atrStop || '';
     $('qt-mkt').value = String(c.marketMa || 0);
     $('qt-mkt-exit').value = c.marketExit ? '1' : '';
     $('qt-minvalue').value = c.minValue;
@@ -1798,6 +1905,7 @@ VST.auth.guard().then(function (ctx) {
       capital: Number($('qt-capital').value) || undefined, maxPositions: Number($('qt-maxpos').value) || undefined,
       positionPct: Number($('qt-pospct').value) || undefined, stopLoss: $('qt-sl').value, takeProfit: $('qt-tp').value,
       trailStop: $('qt-trail').value, marketMa: Number($('qt-mkt').value) || 0, marketExit: $('qt-mkt-exit').value === '1',
+      sizing: $('qt-sizemode').value, atrStop: $('qt-atrstop').value,
       period: state.period, minValue: Number($('qt-minvalue').value), rankBy: $('qt-rankby').value,
     }, costs, execPrefs()));
   }
@@ -1806,7 +1914,7 @@ VST.auth.guard().then(function (ctx) {
 
   function setRunning(on, btnId, label) {
     state.running = on;
-    ['qt-run', 'qf-run', 'qt-wf-run', 'qt-rank-run'].forEach((id) => { if ($(id)) $(id).disabled = on; });
+    ['qt-run', 'qf-run', 'qt-wf-run', 'qt-rank-run', 'qt-wfo-run'].forEach((id) => { if ($(id)) $(id).disabled = on; });
     $(btnId).textContent = label;
   }
 

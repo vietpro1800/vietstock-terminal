@@ -204,10 +204,14 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   - `js/tips.js` — **chú thích nổi** (`VST.tips`): nạp sau `clock.js` (ngay sau `pane-max.js`) ở mọi trang; trên máy có chuột thay chú thích xám mặc định của thuộc tính `title`
     bằng hộp `.vst-tip` (màu `--tip-*`, hiện sau 380 ms, Tab tới phần tử cũng hiện; đuôi "(Alt+S)" / "(Ctrl+K)" / "(?)" vẽ thành `<kbd>`).
     Lúc rê chuột `title` được cất tạm vào `data-vst-tip` và trả lại ở `pointerdown`, nên code đọc `el.title` khi bấm vẫn đúng — nhưng muốn chắc thì lưu giá trị
-    vào `data-*` riêng (vd. `data-sector` ở Bản đồ nhiệt). `data-native-tip` trên phần tử / tổ tiên = giữ chú thích gốc. Kiểm thử: `node tests/tips.test.js`.
+    vào `data-*` riêng (vd. `data-sector` ở Bản đồ nhiệt). `data-native-tip` trên phần tử / tổ tiên = giữ chú thích gốc.
+    Chữ bị cắt "…" (`text-overflow: ellipsis`) không có `title` cũng tự hiện đủ chữ khi rê chuột (`data-vst-auto`). Đổi sáng / tối có chuyển màu mượt (`html.theme-anim`). Kiểm thử: `node tests/tips.test.js`.
   - `js/pane-max.js` — **phóng to khung** (`VST.paneMax`): nạp ngay trước `tips.js`; máy tính có chuột từ 900px, nhấn đúp vào h2 đầu tiên của một `.panel` → khung `.pane-maxed` phủ vùng trang
     (chỗ cũ giữ bằng `.pane-ph` chép vị trí lưới / kích thước), nút `.pane-max-x` "Thu nhỏ" / Esc / nhấn đúp lần nữa để trả lại; phát `resize` cho biểu đồ đo lại.
     Không áp ở Đồ thị kỹ thuật (`body.fa`) và khung có `data-no-max`.
+  - `js/sym-menu.js` — **menu chuột phải trên mã** (`VST.symMenu`): nạp ngay sau `tips.js`; máy tính có chuột, chuột phải / phím menu vào phần tử có `data-sym` hoặc `data-symbol`
+    → Đồ thị kỹ thuật, Tổng quan mã (VN `overview.html`, Mỹ `us.html`), Phân tích hội chẩn, Thêm vào danh mục theo dõi (`vst.board.v1`), Sao chép mã; Shift + chuột phải = menu gốc.
+    Trang Coin (`data-market="cr"`) bỏ qua; Forex chỉ Đồ thị + Sao chép. Mã mới hiện trên trang nên gắn `data-sym` để có menu. Kiểm thử: `node tests/sym-menu.test.js`.
     Tiêu đề cột sắp xếp được: đặt `data-sort` (+ `aria-sort` khi đang xếp) trên `th` trong `.panel` là tự có con trỏ tay, màu nhấn cột đang xếp, ↕ khi rê chuột.
     Trạng thái đang tải / trống / lỗi trong ô dùng `.state-msg is-loading|is-empty|is-error` (thay `<p class="dim">Đang tải…`).
   - `js/config.js` — hằng số cấu hình (danh sách mã, chu kỳ làm mới, khung thời gian).
@@ -414,6 +418,10 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     từ khi mua (`#qt-trail`, lý do `trail`), `marketMa` + `marketExit` bộ lọc xu hướng thị trường (`#qt-mkt`, `#qt-mkt-exit`, `#qf-mkt`, `#qf-mkt-exit`: chỉ mua khi chỉ số `data.market`
     trên SMA 50/100/200, tùy chọn bán hết / giữ tiền, lý do `market`); kết quả có `stats` (số lệnh bị chặn, phí + thuế + trượt giá, thời gian có vốn) và `marketUp`.
     `summary(res, ppy)` thêm Sortino, Calmar, lãi/lỗ TB, kỳ vọng mỗi lệnh, `exposure`, `costsPaid`; `sliceMetrics(res, from)` chỉ số giai đoạn kiểm chứng (30% thời gian cuối);
+    `sizing: 'vol'` chia vốn theo biến động (rủi ro `riskPct` 1% vốn trên 2 × ATR 20 phiên, tối đa tỷ trọng mỗi lệnh; ô `#qt-sizemode`), `atrStop` cắt lỗ dưới giá vốn − k × ATR 20 (`#qt-atrstop`);
+    `monteCarlo(trades, { fraction })` xáo trộn lệnh 1.000 lần (dòng cuối ô `#qt-edge`), `tstat` của lãi mỗi lệnh (< 1,5 → `weak`);
+    **Tối ưu tham số có kiểm chứng** (nút `#qt-wfo-run` trong khung Kiểm chứng, `runWfo`): `optCandidates` lưới tối đa 2 tham số số quanh mặc định (× 0,5–2), `wfoSplits` 5 đoạn neo,
+    mỗi đoạn chọn bộ Sharpe tốt nhất trên dữ liệu trước (`optScore`, ≥ 5 lệnh) rồi chạy đoạn sau, `chainEquity` ghép các đoạn, so với tham số mặc định.
     `edge(m, oos, bench)` → `edge` / `weak` / `none` / `few` (ô `#qt-edge` dưới mô tả kết quả, cột "Đánh giá" của Xếp hạng chiến lược, mặc định xếp theo Sharpe giai đoạn kiểm chứng `oosSharpe`).
     Kiểm thử: `node tests/quant.test.js` (phải đạt hết nếu sửa `quant.js` hoặc `backtest.js`).
   - **Hôm nay – mã báo mua** (từ 18/12/2026 là tab "Hôm nay" của Quant VN, `quant.html?tab=daily`; `daily.html` chỉ còn chuyển hướng, quyền cũ `daily` / `scan` vẫn mở Quant qua `LEGACY_PERMS`;
@@ -427,6 +435,9 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     `buyPoints` trả picks kèm lý do; `simulate`/`check` = kiểm chứng nội bộ để chỉnh luật (lãi 6% / lỗ 3% / giữ 4 phiên, T+2), không
     hiện trên trang. `js/daily-page.js`: rổ mã = GTGD phiên gần nhất ≥ 2 tỷ (ảnh chụp thị trường, lưu `vst.daily.syms.v1` đến phiên
     chốt kế tiếp), tải 150 ngày nến, lọc lại mỗi lần mở/F5, nút "Lọc lại", tự lọc 5 phút/lần trong giờ giao dịch khi trang đang hiện.
+    Từ 23/12/2026 tab có dòng **trạng thái VN-Index** `#dly-market` (`D.marketState`: trên/dưới MA20, MA50) và **kiểm chứng luật** `#dly-check` (`D.replay` chạy lại luật trên
+    `checkSessions` (120) phiên gần nhất của rổ vừa tải: mua giá mở cửa phiên sau + 0,1% trượt giá, bỏ khi mở cửa ở trần, sớm nhất bán giá đóng cửa T+2, sau phí thuế,
+    so với VN-Index cùng thời gian giữ, tách nhóm điểm ≥ 70 / dưới 70); `days` tăng lên 260 ngày lịch.
     Cấu hình `VST.config.daily`. Kiểm thử: `node tests/daily.test.js`.
   - `js/reader.js` — đọc báo thuần (`parseFeed` RSS/Atom bằng regex, `fromRss2Json`, `tag`, `merge` gộp tin trùng theo
     link/tiêu đề, `filter` theo chuyên mục/báo/từ khóa không dấu; `toggleSaved`/`cleanSaved`/`markRead` = tin lưu đọc sau (nút ☆ `.rd-save`, mục "★ Đã lưu", tối đa 200)
@@ -492,6 +503,13 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     `fx-signals.html` / `cr-signals.html` (`js/signals-page.js`: chiến lược theo khối lượng chỉ quét mã có khối lượng, phạm vi = nhóm mã + ★ Theo dõi của trang Forex & Vàng (`vst.forex.v1`) / Coin (`vst.crypto.v1`, id CoinGecko đổi ra mã qua `CryptoSource.markets`),
     giá hiện tại = giá đóng cửa nến ngày mới nhất, quét lại 5 phút/lần (Forex thứ Hai–thứ Sáu, Coin cả tuần); Cảnh báo giá dùng chung danh sách `vst.forex.alerts.v1` / `vst.crypto.alerts.v1` với trang tổng quan, kiểm 1 phút/lần theo nến ngày, % so với nến ngày trước).
     Chưa tính swap qua đêm, funding, cháy tài khoản; Coin dùng danh sách top hiện tại (thiên lệch sống sót).
+  - **Phòng phân tích** (`lab.html` id `lab`, quyền `perm: 'quant'`; `fx-lab.html`, `cr-lab.html`, `us-lab.html` quyền `forex` / `crypto` / `us`; `body.fitpage-xl`, lớp CSS tiền tố `lab-` ở file riêng `css/lab.css` chỉ các trang này nạp):
+    `js/lab-core.js` (`VST.lab`, nạp trước các công cụ) = định dạng số `fmt`, `parseNum`, chuẩn hóa mã, bộ nhớ nến `makeData`: `load(mã, năm | 0 = từ 2000)`, `many`, lưu lựa chọn `localStorage` `vst.lab.<thị trường>.v1`; `js/lab-page.js` (nạp sau cùng) = khung trang, tab, ô tìm mã; mở thẳng `lab.html?tab=<id>&symbol=HPG`.
+    Mỗi công cụ một file `js/lab-<tên>.js` tự đăng ký vào `VST.labTools` (`{ id, label, markets?, mount(pane, env) }`); thứ tự nạp kiểm bằng `node tests/lab-load.test.js`; phép tính để ở file thuần riêng. Biểu đồ dùng chung `js/lab-chart.js` (`VST.labChart`: `bars`, `lines`, `scatter`, `hist`, `heat`, `hbars`; hộp `.lab-tip`; màu phân loại `--lab-c1..8` đã kiểm mù màu, dùng theo thứ tự).
+    Xem thử bố cục bằng dữ liệu giả, không cần đăng nhập: `tests/lab-preview.html?page=lab&tab=season&theme=light&w=390`.
+    **Mùa vụ** (`js/season.js` `VST.season` + `js/lab-season.js`): lợi suất theo tháng (bản đồ nhiệt năm × tháng, tháng đang chạy không tính), đường đi trong năm, ngày trong tuần, cuối / đầu tháng, quanh sự kiện `EVENTS` (Tết theo lịch âm `VST.marketClock._`, đáo hạn phái sinh thứ Năm tuần 3, 30/4, NFP…),
+    kiểm định t (p < 5% đánh dấu ●), tùy chọn trừ VN-Index. Kiểm thử: `node tests/season.test.js`.
+    **Tương quan** (`js/correl.js` `VST.correl` + `js/lab-correl.js`): tối đa 20 mã / rổ ngành trọng số đều (`S:<id>` = `VST.config.priceboard.sectors`), lợi suất ngày / tuần / tháng khớp theo từng cặp, ma trận xếp cụm, "phân tán thực tế" N / (1 + (N − 1)·r̄), tương quan trượt, phân tán, lệch pha, beta (khi tăng / khi giảm) so với chỉ số. Kiểm thử: `node tests/correl.test.js`.
   - `js/assets.js` — danh mục tài sản ngoài cổ phiếu VN thuần (`VST.assets`): `TYPES` (Tất cả / Cổ phiếu / Chỉ số / Phái sinh / Forex / Hàng hóa / Coin), `INDICES`, `FX_PAIRS` (39 cặp, tên tiếng Việt `CCY`),
     `COMMODITIES` (XAUUSD = Binance PAXGUSDT; USOIL / UKOIL / NATGAS = FRED DCOILWTICO / DCOILBRENTEU / DHHNGSP, chỉ nến ngày), `TOP_COINS`; `world(mã)` → `{ symbol, name, type, src: binance|ecb|fred, pair, news }`
     (gộp nhãn / từ khóa tin của `VST.config.globalAssets`; null = cổ phiếu / chỉ số / phái sinh VN), `canonical(nhập, isVnSymbol)` (bỏ tiền tố `BINANCE:`, dấu `/`; BTCUSDT → BTCUSD, coin khác → `<coin>USDT`,
@@ -533,6 +551,16 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     `reading(chart, { sym, industry, nowMs })` cho điểm 3–97 + quẻ (Đại cát…Hung) từ ngũ hành mệnh × hành của ngành mã × can ngày, sao cung Tài Bạch/Mệnh,
     giờ hoàng đạo trong ngày (giờ rơi vào phiên được tô). Trang lưu ngày giờ sinh ở `localStorage` `vst.temple.tuvi.v1` (chỉ máy này), đổi mã thì gieo lại ngay.
     Lá số hiển thị vòng 4×4 (`.tv-chart`, Tỵ góc trên trái). Chỉ để vui. Kiểm thử: `node tests/tuvi.test.js`.
+  - `js/tuvi-pro.js` — **Tử vi chuyên sâu** thuần (`VST.tuviPro`, nạp sau `tuvi.js`): lịch vạn niên `day(d, m, y)` / `month(y, m)` (can chi năm/tháng/ngày/giờ, tháng theo âm lịch,
+    24 tiết khí theo kinh độ mặt trời cuối ngày giờ VN, thập nhị trực theo tháng tiết khí (ngày giao tiết lặp trực), nhị thập bát tú theo chu kỳ 28 ngày khớp thứ (mốc 1/1/2025 = Sâm),
+    12 thần hoàng đạo/hắc đạo theo tháng âm, giờ hoàng đạo, Hỷ thần/Tài thần, Tam nương, Nguyệt kỵ, tuổi xung; đã đối chiếu lịch vạn niên ngày 1/1/2025), `chartPro(birth, { nowMs, year })`
+    (thêm Khôi Việt, Không Kiếp, Hỏa Linh, Thiên Mã, Hồng Loan/Hỷ, Đào Hoa, Hình, Diêu, Cô Quả, Khốc Hư, Long Phượng, Thai Tọa; vòng Tràng Sinh, Bác Sĩ, Thái Tuế; Tuần, Triệt;
+    đại vận, tiểu hạn, lưu Thái Tuế/Lộc Tồn/tứ hóa của năm xem), `interpret` (luận giải từng cung bằng văn mẫu tự viết), `age` (cung phi Bát trạch + 8 hướng, màu/số hợp kỵ,
+    tam hợp/lục hợp/xung/hại, tuổi hợp làm ăn, sao hạn Cửu Diệu, Thái Tuế, Tam tai, Kim Lâu), `industryFit`/`symbolFit`/`tradeDays` (ngày hợp mua/bán trong 30 ngày, bỏ ngày nghỉ
+    qua `VST.marketClock.isTradingDay`). Không có độ sáng (miếu/hãm) của sao và ngày niêm yết của mã (chưa có nguồn). Kiểm thử: `node tests/tuvi-pro.test.js`.
+    `js/tuvi-view.js` — giao diện (`VST.TuviView`): khung Tử vi của Khấn mã có tab Quẻ mã (vẫn do `temple-page.js` vẽ) | Lá số (bấm cung xem luận giải, ‹ › đổi năm xem) | Lịch
+    (lưới tháng, chi tiết ngày) | Tuổi | Ngày giao dịch (rổ mã theo độ hợp mệnh, bấm → vào điện); đã có ngày sinh thì form thu thành dòng `#tv-who` + nút Sửa;
+    nút `#tv-wide` mở khung thành lớp phủ lớn (`.tp-tuvi.is-wide`, Esc thu lại). Lớp CSS tiền tố `tv-`. Kiểm thử khói với DOM giả: `node tests/tuvi-view.test.js`.
   - `js/powerrank.js` — xếp hạng cơ bản thuần, phỏng theo MBS Power Rank, 2 mô hình trong `VST.powerrank.MODELS`:
     `corp` (doanh nghiệp, 23 tiêu chí so với TB ngành ICB cấp 2) và `bank` (ngân hàng, 41 tiêu chí kiểu CAMELS so với
     TB các ngân hàng niêm yết). `parseTable` đọc bảng xuất FiinPro theo tiêu đề cột "chỉ tiêu + Quý/Năm" và tự nhận loại
