@@ -438,6 +438,15 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     Xoay vòng nhân tố: `rebalance` ('week' | 'month' | 'quarter', ô `#qf-rebal`), `absMomentum` chỉ giữ mã động lượng 12-1 tháng dương (ô `#qf-absmom`).
     `edge(m, oos, bench)` → `edge` / `weak` / `none` / `few` (ô `#qt-edge` dưới mô tả kết quả, cột "Đánh giá" của Xếp hạng chiến lược, mặc định xếp theo Sharpe giai đoạn kiểm chứng `oosSharpe`).
     Kiểm thử: `node tests/quant.test.js` (phải đạt hết nếu sửa `quant.js` hoặc `backtest.js`).
+  - **Chứng quyền & Phái sinh** (`warrants.html`, id trang `warrants`, `perm: 'quant'`, tab "CW & Phái sinh", CSS riêng `css/warrants.css`: `cwp-` khung trang, `cwd-` hộp chi tiết, `cwt-` hộp cập nhật số liệu,
+    `fup-` tab phái sinh, `mch-` biểu đồ nhỏ; `body.fitpage-xl`): 2 tab `?tab=cw|futures`, mở thẳng một mã `?cw=CHPG2640`.
+    **Điều khoản chứng quyền** (giá thực hiện, tỷ lệ, đáo hạn) chỉ bảng giá SSI có đủ mà SSI không bật CORS và trả 403 cho GitHub Actions → lưu sẵn `js/warrants-data.js` (510 mã, 22/12/2026) +
+    nút "Cập nhật số liệu" cho người dùng dán bảng SSI / Excel (`localStorage` `vst.warrants.terms.v1`, khối lượng mở phái sinh `vst.futures.snap.v1`); app Android đọc thẳng SSI (`VST.WarrantSource`, `VST.http.inApp()`).
+    Mã mới trong danh sách VNDirect mà chưa có điều khoản thì báo ở dòng đầu trang. Giá = nến ngày VNDirect (cả mã CW, VN30F1M / F2M / F1Q / F2Q) + realtime SSI trong phiên.
+    Hàm thuần `js/warrants.js` (`VST.warrants`: Black-Scholes quyền mua kiểu Âu, `impliedVol`, `histVol`, `analyze` hòa vốn / trạng thái / đòn bẩy / Greeks / xác suất, `payoff`, `scenario`, `ivHistory`, `filter`, `PRESETS`, `byGroup`, `expiries`, `alternatives`, `notes`, `parsePaste`, `toCsv`;
+    giá CW theo đồng), `js/futures.js` (`VST.futures`: `contracts` 4 hợp đồng + mã KRX, `lastTradingDay` thứ Năm tuần thứ 3 (nghỉ lễ lùi), `basisSeries`, `basisStats`, `byExpiry`, `fairValue`, `trade`, `sizing`, `hedge`, `parseSsi`),
+    `js/mini-chart.js` (`VST.miniChart(el, opts)`: đường / cột / mốc, 2 trục, vạch dò, không phụ thuộc trang), logic `js/warrants-page.js`, `js/futures-page.js`; cấu hình `VST.config.warrants`.
+    Xem bố cục không cần đăng nhập: `tests/warrants-preview.html`. Kiểm thử: `node tests/warrants.test.js`.
   - **Hôm nay – mã báo mua** (từ 18/12/2026 là tab "Hôm nay" của Quant VN, `quant.html?tab=daily`; `daily.html` chỉ còn chuyển hướng, quyền cũ `daily` / `scan` vẫn mở Quant qua `LEGACY_PERMS`;
     lớp CSS `dly-`): một bảng duy nhất, top 5–10 mã đang báo điểm mua cho kiểu mua nhanh giữ ngắn. Không có vùng mua/cắt lỗ/mục
     tiêu, không xếp hạng chiến lược (Việt bỏ ý đó). `js/daily.js` hàm thuần `VST.daily`: `sessionFraction`/`projectToday` quy KL phiên
