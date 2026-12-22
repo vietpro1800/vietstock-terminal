@@ -151,6 +151,41 @@
     eq(x.n.single, 150);
   });
 
+  await test('Mỹ: nối giá mới vào nến đã chốt, lệch giá hoặc thiếu phiên thì tải lại', function () {
+    const P = VST.UsSource.patchQuote;
+    const T = (d) => Date.UTC(2026, 11, d) / 1000;
+    const bars = [18, 21].map((d, i) => ({ time: T(d), open: 100, high: 101, low: 99, close: 100 + i, volume: 5 }));
+    const at = T(22) + 18.5 * 3600;
+    const r = P(bars, { price: 103, prev: 101, at: at });
+    eq(r.length, 3); eq(r[2].time, T(22)); eq(r[2].close, 103); eq(r[2].est, true); eq(bars.length, 2, 'không sửa mảng gốc');
+    eq(P(bars, { price: 51, prev: 50.5, at: at }), null, 'chia tách 2:1');
+    eq(P(bars, { price: 103, prev: 101, at: T(24) + 66600 }), null, 'thiếu hai phiên');
+    eq(P(bars, { price: 101, prev: 100, at: T(21) + 75600 }), bars, 'đã đủ phiên cuối');
+    eq(P(bars, null), null);
+  });
+
+  await test('Mỹ: lần hai trong phiên chỉ gọi bảng giá, không tải lại từng mã', async function () {
+    const realNow = Date.now;
+    const syms = Array.from({ length: 60 }, (_, i) => 'Z' + i);
+    let hist = 0, quotes = 0;
+    const src = new VST.UsSource({ url: null });
+    let days = [17, 18, 21];
+    src.getHistory = async function () { hist++; return days.map((d) => ({ time: Date.UTC(2026, 11, d) / 1000, open: d, high: d, low: d, close: d, volume: 9 })); };
+    src.quotes = async function (list) { quotes++; const o = {}; list.forEach((s) => { o[s] = { price: 22, prev: 21, at: Date.UTC(2026, 11, 22, 18) / 1000 }; }); return o; };
+    const tf = { resolution: 'D', days: 30, quick: true };
+    try {
+      Date.now = () => Date.UTC(2026, 11, 21, 23, 0);
+      await src.getHistoryBatch(syms, tf); eq(hist, 60, 'lần đầu');
+      await src.getHistoryBatch(syms, tf); eq(hist, 60, 'ngoài giờ dùng lại');
+      Date.now = () => Date.UTC(2026, 11, 22, 18, 0);
+      const r = await src.getHistoryBatch(syms, tf);
+      eq(hist, 60, 'trong phiên không tải lại'); eq(quotes, 1);
+      eq(r.Z5.bars.length, 4); eq(r.Z5.bars[3].close, 22);
+      await src.getHistoryBatch(syms, { resolution: 'D', days: 30 }); eq(hist, 120, 'trang cần khối lượng thì tải đủ');
+      days = [17, 18, 21, 22];
+    } finally { Date.now = realNow; }
+  });
+
   await test('trang ngầm: chỉ dừng trang không cần chạy nền', function () {
     globalThis.top = globalThis;
     globalThis.location = { href: 'https://example.github.io/app/index.html' };
