@@ -821,7 +821,7 @@
       score = Math.max(10, Math.min(95, Math.round(score)));
       rows.push({ year: y, name: cp.view.name, tuoi: cp.view.tuoi, tieuHan: cp.palaces[cp.view.tieuHan].name,
         daiVan: dvz >= 0 ? cp.palaces[dvz].name : '', cuuDieu: a.view.cuuDieu, tamTai: a.view.tamTai, kimLau: a.view.kimLau,
-        thaiTue: a.view.thaiTue.map((t) => t.split(':')[0]), score: score, tone: score >= 62 ? 'good' : score <= 42 ? 'bad' : 'mid' });
+        thaiTue: a.view.thaiTue.map((t) => t.split(':')[0]), hoangOc: hoangOc(cp.view.tuoi), score: score, tone: score >= 62 ? 'good' : score <= 42 ? 'bad' : 'mid' });
     }
     return rows;
   }
@@ -1007,6 +1007,37 @@
       year: { y: nowY, name: T.canChiName(vy.can, vy.chi), god: thapThan(z.dayCan, vy.can) } };
   }
 
+
+  // ---------- Đợt 11: tuổi làm nhà (Kim Lâu, Hoang Ốc, Tam tai), tiết khí trong năm ----------
+  // Hoang Ốc: 10 tuổi ở Nhất Cát, mỗi chục tiến một cung, rồi đếm tiếp số lẻ (vd. 29 = Nhì Nghi + 9 → Ngũ Thọ Tử).
+  const HOANG_OC = [['Nhất Cát', 1], ['Nhì Nghi', 1], ['Tam Địa Sát', 0], ['Tứ Tấn Tài', 1], ['Ngũ Thọ Tử', 0], ['Lục Hoang Ốc', 0]];
+  function hoangOc(tuoi) {
+    if (!(tuoi >= 10)) return null;
+    const h = HOANG_OC[mod(INT(tuoi / 10) - 1 + tuoi % 10, 6)];
+    return { name: h[0], good: !!h[1] };
+  }
+  function buildYear(birth, year) {
+    const a = age(birth, { year: year });
+    if (!a) return null;
+    const ho = hoangOc(a.view.tuoi);
+    const bad = [];
+    if (a.view.kimLau) bad.push('Kim Lâu');
+    if (ho && !ho.good) bad.push(ho.name);
+    if (a.view.tamTai) bad.push('Tam tai');
+    return { year: year, name: a.view.name, tuoi: a.view.tuoi, kimLau: a.view.kimLau, hoangOc: ho, tamTai: a.view.tamTai,
+      ok: !bad.length && !!ho, bad: bad };
+  }
+  // Ngày giao 24 tiết khí trong một năm dương lịch.
+  function solarTerms(yy) {
+    const out = [];
+    let d = day(1, 1, yy);
+    while (d.y === yy) {
+      if (d.tiet.start) out.push({ name: d.tiet.name, d: d.d, m: d.m, jd: d.jd });
+      d = addDays(d, 1);
+    }
+    return out;
+  }
+
   VST.tuviPro = {
     TIET_KHI: TIET_KHI, TRUC: TRUC, TU: TU, THAN: THAN, WEEKDAYS: WEEKDAYS, TRANG_SINH: TRANG_SINH, BAC_SI: BAC_SI, THAI_TUE: THAI_TUE,
     GOOD_STARS: GOOD_STARS, BAD_STARS: BAD_STARS, CUNG_Y: CUNG_Y, STAR_Y: STAR_Y, GUA: GUA, BT_NAMES: BT_NAMES,
@@ -1014,6 +1045,7 @@
     jdToDate: jdToDate, day: day, dayFromMs: dayFromMs, addDays: addDays, month: month,
     chartPro: chartPro, interpret: interpret, chiLink: chiLink, kuaOf: kuaOf, pair: pair, age: age,
     industryFit: industryFit, symbolFit: symbolFit, tradeDays: tradeDays,
+    hoangOc: hoangOc, buildYear: buildYear, solarTerms: solarTerms,
     bazi: bazi, baziLuck: baziLuck, thapThan: thapThan, THAP_THAN_Y: THAP_THAN_Y, TANG_CAN: TANG_CAN,
     people: people, PEOPLE_MAX: PEOPLE_MAX,
     basketToday: basketToday,
