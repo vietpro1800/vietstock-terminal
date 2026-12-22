@@ -59,7 +59,7 @@
 
 /* Cột tổng hợp */
 .cwp-side-tabs { margin-bottom: var(--sp-2); }
-.cwp-side-tabs button { flex: 1; min-height: 34px; }
+.cwp-side-tabs button { flex: 1 1 auto; min-height: 34px; padding: 0 6px; white-space: nowrap; }
 .cwp-gt td { height: 34px; }
 .cwp-barcell { position: relative; }
 .cwp-barcell i { position: absolute; right: 4px; bottom: 4px; height: 3px; border-radius: 2px; background: var(--accent); opacity: 0.7; }
@@ -106,9 +106,9 @@
 .cwd-matrix .neg { background: color-mix(in srgb, var(--down) var(--k), transparent); }
 .cwd-terms { width: min(620px, 100vw); }
 .cwd-news { width: min(820px, 100vw); }
-.cwd-news textarea { width: 100%; margin: var(--sp-2) 0; padding: 12px 14px; font: inherit; font-size: var(--fs-base); line-height: 1.6; resize: vertical; }
+.cwd-news textarea { width: 100%; height: min(60vh, 620px); margin: var(--sp-2) 0; padding: 12px 14px; font: inherit; font-size: var(--fs-base); line-height: 1.6; resize: vertical; }
 .cwt-steps { margin: var(--sp-2) 0; padding-left: 20px; display: grid; gap: 6px; font-size: var(--fs-md); line-height: 1.5; }
-.cwd-terms textarea { width: 100%; padding: 8px 10px; font-family: ui-monospace, monospace; font-size: var(--fs-sm); resize: vertical; }
+.cwd-terms textarea { width: 100%; height: 120px; padding: 8px 10px; font-family: ui-monospace, monospace; font-size: var(--fs-sm); resize: vertical; }
 .cwd-terms p { font-size: var(--fs-md); line-height: 1.5; }
 
 /* Tab phái sinh */
