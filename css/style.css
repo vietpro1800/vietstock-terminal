@@ -3039,6 +3039,13 @@ body.shell {
   .swl-table tbody tr[data-sym]:hover { background: var(--row-hover); }
   .swl-table tbody tr:focus-visible { outline: none; box-shadow: inset var(--ring); }
   .swl-s { font-weight: 600; }
+  .swl-add { display: flex; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+  .swl-add .input { flex: 1; min-width: 0; height: 32px; font-size: var(--fs-md); text-transform: uppercase; }
+  .swl-add .btn { min-height: 32px; }
+  .swl-table td.swl-del-c { width: 26px; padding: 0 4px 0 0; }
+  .swl-del { width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-dim); font-size: 15px; line-height: 1; cursor: pointer; opacity: 0; }
+  .swl-table tr:hover .swl-del, .swl-del:focus-visible { opacity: 1; }
+  .swl-del:hover { background: var(--down-soft); color: var(--down); }
   .swl-foot { margin: 0; padding: 6px 12px; border-top: 1px solid var(--border); font-size: var(--fs-xs); }
 }
 
