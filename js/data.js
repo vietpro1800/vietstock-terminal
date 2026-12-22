@@ -104,6 +104,13 @@ window.VST = window.VST || {};
         });
         done = total - list.length;
         if (onProgress && done) onProgress(done, total);
+        // Trong phiên, trang không cần giá mở cửa của phiên đang chạy (tf.quick: Lọc mã, RRG, Bản đồ nhiệt): các phiên đã chốt lấy từ
+        // bộ nhớ / tải theo lô, phiên hôm nay lấy từ một lượt tin giá SSI. Mã nào không khớp thì tải riêng như cũ.
+        if (tf.quick && list.length >= BULK_MIN && inTrading(now)) {
+          await this._quickLive(list, tf.days, from, function (sym, bars) { out[sym] = { bars: bars }; done++; },
+            function () { if (onProgress) onProgress(done, total); }).catch(function () { /* tải từng mã bên dưới */ });
+          list = list.filter((sym) => !out[sym]);
+        }
         // Ngoài giờ giao dịch: tải theo lô vài chục mã một lệnh (nhanh gấp ~5–10 lần); mã nào thiếu thì tải riêng như cũ.
         if (list.length >= BULK_MIN && !DailyBarCache.live(now)) {
           const at = Date.now();
@@ -142,6 +149,33 @@ window.VST = window.VST || {};
       return out;
     }
 
+    // Nến ngày trong phiên = các phiên đã chốt + phiên hôm nay từ tin giá SSI. onBars(mã, nến) cho mã khớp được.
+    async _quickLive(symbols, days, from, onBars, onStep) {
+      const now = Date.now();
+      const today = Math.floor((now + 7 * 3600000) / 86400000) * 86400; // 0 giờ hôm nay (nến ngày ghi theo ngày VN, giờ 0 UTC)
+      const prevEnd = await this._fetchBars('VNINDEX', 'D', today - 20 * 86400, Math.floor(now / 1000))
+        .then((l) => l.filter((b) => b.time < today)).then((l) => l[l.length - 1].time);
+      const settledAt = prevEnd * 1000 + (930 - 420) * 60000; // 15:30 của phiên trước
+      const quotes = this.snapshot(symbols);
+      const old = await DailyBarCache.settled(symbols, from, now, settledAt);
+      const need = symbols.filter((s) => !old[s]);
+      const keep = {};
+      if (need.length) {
+        await this._bulkDaily(need, days, function (sym, bars) {
+          if (!bars) return;
+          old[sym] = bars;
+          keep[sym] = { at: settledAt, from: from, bars: bars };
+        }, onStep, today);
+        DailyBarCache.store(keep);
+      }
+      const q = await quotes;
+      Object.keys(old).forEach(function (sym) {
+        const bars = patchSsi(old[sym], q[sym], today);
+        if (bars) onBars(sym, bars);
+      });
+      onStep();
+    }
+
     // Lô lớn: một lệnh bị treo không được bắt cả trang chờ. Quá HEDGE_MS chưa trả lời thì hỏi thêm một lần nữa, lấy bên nào xong trước.
     _hedged(symbol, tf) {
       const self = this;
@@ -162,7 +196,8 @@ window.VST = window.VST || {};
     // với dchart (đo 240 mã × 550 ngày: chỉ lệch khối lượng lô lẻ < 100 cp ở 0,3% số nến; tests/vnd-bulk.html). onBars(mã, nến) cho mã có số
     // (nến null = mã đã hủy niêm yết: nguồn này có dòng cho mọi phiên kể cả phiên không khớp, nên phiên cuối cũ quá 10 ngày là đã nghỉ hẳn),
     // onStep() sau mỗi lô. Không ném lỗi: lô lỗi, hoặc nguồn chưa có phiên cuối (so với nến VN-Index) thì bỏ, bên gọi tải từng mã.
-    async _bulkDaily(symbols, days, onBars, onStep) {
+    // until (giây, tùy chọn): chỉ cần các phiên trước mốc này (đang trong phiên thì mốc = 0 giờ hôm nay).
+    async _bulkDaily(symbols, days, onBars, onStep, until) {
       const now = Math.floor(Date.now() / 1000);
       const from = now - days * 86400;
       const n = Math.max(10, Math.min(120, Math.floor(BULK_ROWS / Math.max(1, days * 0.69))));
@@ -176,7 +211,7 @@ window.VST = window.VST || {};
           '~date:gte:' + new Date(from * 1000).toISOString().slice(0, 10);
         for (const base of this.bulkUrls) {
           try {
-            const by = parseBulkDaily(await fetchJson(base + qs), from);
+            const by = parseBulkDaily(await fetchJson(base + qs), from, until);
             if (by) return by;
           } catch (e) { /* tên miền kế tiếp */ }
         }
@@ -196,7 +231,7 @@ window.VST = window.VST || {};
       // Lô đầu + nến VN-Index: nguồn này chưa cập nhật phiên cuối thì thôi.
       const first = await Promise.all([load(groups[0]),
         this._fetchBars('VNINDEX', 'D', now - 20 * 86400, now).catch(() => null)]);
-      const ix = first[1];
+      const ix = first[1] && (until ? first[1].filter((b) => b.time < until) : first[1]);
       if (!first[0] || !ix || !ix.length || first[0].last < ix[ix.length - 1].time) return;
       lastDay = ix[ix.length - 1].time;
       put(first[0]);
@@ -211,12 +246,18 @@ window.VST = window.VST || {};
     }
   }
 
+  // Giờ có khớp lệnh (từ 9:16, sau khi HOSE khớp xong ATO) → 15:30 thứ Hai–Sáu giờ VN.
+  function inTrading(ms) {
+    const d = new Date(ms + 7 * 3600000), m = d.getUTCHours() * 60 + d.getUTCMinutes();
+    return DailyBarCache.live(ms) && m >= 556;
+  }
+
   const HEDGE_MS = 4000;    // lô lớn: chờ quá ngần này thì hỏi lại song song
   const BULK_MIN = 60;      // ít mã hơn thì tải từng mã
   const BULK_ROWS = 15000;  // số dòng tối đa một lô (~1,6 MB chữ, máy chủ trả trong ~2 giây)
 
   // Hàm thuần: { data: [{ code, date, adOpen, adHigh, adLow, adClose, nmVolume }] } → { bars: { mã: nến cũ → mới }, last (giây) } | null.
-  function parseBulkDaily(json, from) {
+  function parseBulkDaily(json, from, until) {
     const rows = json && Array.isArray(json.data) ? json.data : null;
     if (!rows || !rows.length) return null;
     const bars = {};
@@ -225,7 +266,7 @@ window.VST = window.VST || {};
     rows.forEach(function (o) {
       const t = times[o.date] || (times[o.date] = Date.parse(o.date + 'T00:00:00Z') / 1000);
       const b = { time: t, open: +o.adOpen, high: +o.adHigh, low: +o.adLow, close: +o.adClose, volume: +o.nmVolume || 0 };
-      if (!(t >= from) || !(b.open > 0) || !(b.close > 0) || !(b.high > 0) || !(b.low > 0)) return;
+      if (!(t >= from) || (until && t >= until) || !(b.open > 0) || !(b.close > 0) || !(b.high > 0) || !(b.low > 0)) return;
       (bars[o.code] = bars[o.code] || []).push(b);
       if (t > last) last = t;
     });
@@ -322,14 +363,14 @@ window.VST = window.VST || {};
       return out;
     }
     // Phần đã chốt của bản lưu không còn tươi: bỏ nến của ngày đang chạy lúc tải → { mã: nến }. Dùng khi có giá mới để ghép (UsSource).
-    async function settled(symbols, from, now) {
+    async function settled(symbols, from, now, minAt) {
       const out = {};
       const m = mem();
       let got = {};
       try { got = await store().getMany(symbols.filter((s) => !m.has(s)).map((s) => KEY + s)); } catch (e) { got = {}; }
       symbols.forEach(function (s) {
         const r = m.get(s) || got[KEY + s];
-        if (!r || !(r.at > 0) || r.at > now + 60000 || now - r.at > MAX_AGE_MS) return;
+        if (!r || !(r.at > 0) || r.at > now + 60000 || now - r.at > MAX_AGE_MS || (minAt && r.at < minAt)) return;
         let b = decode(r, from);
         if (b && live(r.at)) {
           const day = Math.floor((r.at + VN) / 86400000) * 86400;
@@ -774,6 +815,8 @@ window.VST = window.VST || {};
       asks: [level(22), level(24), level(26)],
       price: price,
       vol: num(43),
+      high: num(44) / 1000, low: num(46) / 1000, // cao, thấp trong phiên (trường 47 = giá bình quân)
+      floor: (p[45] || '').toLowerCase(), // sàn: hose | hnx | upcom
       change: change,
       pct: ref > 0 ? (change / ref) * 100 : 0,
       totalVol: num(54),
@@ -784,6 +827,54 @@ window.VST = window.VST || {};
       // lastUpdated có thể là mili giây hoặc giây; không rõ thì lấy giờ máy.
       time: t > 1e12 ? t / 1000 : t > 1e9 ? t : Date.now() / 1000,
     };
+  }
+
+  // Một lượt tin giá của nhiều mã: đăng ký, nhận tin đầu tiên của từng mã rồi đóng. → { mã: tin }. Xong khi đủ mã,
+  // hoặc lặng SNAP_QUIET_MS sau tin mới cuối, hoặc quá SNAP_MAX_MS. Không bao giờ reject.
+  function ssiSnapshot(symbols, opts) {
+    opts = opts || {};
+    return new Promise(function (resolve) {
+      if (typeof WebSocket === 'undefined') { resolve({}); return; }
+      const got = {};
+      let n = 0, quiet = null;
+      const feed = new SsiBoardFeed(opts);
+      const end = function () {
+        clearTimeout(quiet); clearTimeout(max);
+        clearTimeout(feed.timer);
+        const ws = feed.socket;
+        feed.socket = null; // không nối lại
+        feed.onQuote = null;
+        try { if (ws) ws.close(); } catch (e) { /* đã đóng */ }
+        resolve(got);
+      };
+      const max = setTimeout(end, opts.max || SNAP_MAX_MS);
+      feed.watch(symbols, function (q) {
+        if (!got[q.symbol]) {
+          n++;
+          clearTimeout(quiet);
+          quiet = setTimeout(end, opts.quiet || SNAP_QUIET_MS);
+        }
+        got[q.symbol] = q;
+        if (n >= symbols.length) end();
+      });
+    });
+  }
+  const SNAP_QUIET_MS = 1500, SNAP_MAX_MS = 9000;
+
+  // Hàm thuần: nối phiên hôm nay (tin giá SSI) vào nến đã chốt. null = không chắc (thiếu tin, giá tham chiếu lệch vì chia tách / cổ tức)
+  // → bên gọi tải riêng mã đó. Mã chưa khớp lệnh hôm nay: trả nến cũ (nguồn dchart cũng không có nến hôm nay).
+  // Tin SSI không có giá mở cửa: open = tham chiếu, nến có est: true.
+  function patchSsi(bars, q, today) {
+    const last = bars && bars[bars.length - 1];
+    if (!last || !q || last.time >= today) return null;
+    if (!(q.totalVol > 0) || !(q.price > 0)) return bars;
+    const ref = q.price - q.change;
+    // HOSE, HNX: tham chiếu = đóng cửa phiên trước. UPCoM: giá bình quân phiên trước, phải nằm trong biên độ phiên đó.
+    const near = Math.abs(ref - last.close) <= Math.max(0.011, last.close * 0.001);
+    if (!near && !(q.floor === 'upcom' && ref >= last.low - 0.101 && ref <= last.high + 0.101)) return null;
+    const hi = q.high > 0 ? Math.max(q.high, q.price) : 0, lo = q.low > 0 ? Math.min(q.low, q.price) : 0;
+    if (!hi || !lo) return null;
+    return bars.concat([{ time: today, open: Math.min(hi, Math.max(lo, ref)), high: hi, low: lo, close: q.price, volume: q.totalVol, est: true }]);
   }
 
   // Suy phía chủ động của lệnh khớp mới (quy tắc Lee–Ready) từ tin trước của cùng mã:
@@ -3743,6 +3834,9 @@ window.VST = window.VST || {};
   VST.SsiBoardFeed = SsiBoardFeed;
   SsiBoardFeed.parse = parseSsi;
   SsiBoardFeed.inferSide = inferSide;
+  SsiBoardFeed.snapshot = ssiSnapshot;
+  VndirectSource.patchSsi = patchSsi;
+  VndirectSource.prototype.snapshot = function (symbols) { return ssiSnapshot(symbols); };
   VST.SsiRealtimeFeed = SsiRealtimeFeed;
   VST.NewsSource = NewsSource;
   VST.preloadNews = preloadNews;

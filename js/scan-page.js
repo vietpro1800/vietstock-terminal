@@ -32,7 +32,7 @@ VST.auth.guard().then(function (ctx) {
 
   // Đổi nguồn dữ liệu tại đây (cùng lớp với dashboard).
   const source = MK ? new VST.WorldSource(VST.config.globalAssets || []) : new VST.VndirectSource({ batchSize: cfg.batchSize });
-  const LOAD_TF = { label: 'Ngày', resolution: 'D', days: cfg.days };
+  const LOAD_TF = { label: 'Ngày', resolution: 'D', days: cfg.days, quick: !MK };
 
   const MK_UNI = MK ? MK.universes.map((u) => M.universe(MK, u.id)) : [];
   const universe = MK ? Array.from(new Set([].concat.apply([], MK_UNI.map((u) => u.symbols)))) : uni.all;
