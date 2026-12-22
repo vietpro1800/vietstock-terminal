@@ -124,6 +124,21 @@ VST.auth.guard().then(function (ctx) {
     onError: function (msg) { if (state.symbol) showNotice(msg); },
   });
   window.addEventListener('pagehide', function () { symView.saveFlow(true); });
+  // Báo cáo danh mục theo dõi (js/watch-report.js): danh mục của Đồ thị kỹ thuật (vst.board.v1), chưa có thì danh mục ở Bảng giá.
+  if ($('ov-watch-report') && VST.symbolReportView) $('ov-watch-report').addEventListener('click', function () {
+    VST.symbolReportView.open('danh mục theo dõi', async function () {
+      let list = [];
+      try { list = (JSON.parse(localStorage.getItem('vst.board.v1')) || {}).list || []; } catch (e) { /* bỏ qua */ }
+      const info = VST.universe ? VST.universe.info : {};
+      const stocks = (l) => (Array.isArray(l) ? l : []).filter((s, i) => typeof s === 'string' && info[s] && l.indexOf(s) === i);
+      list = stocks(list).length ? stocks(list) : stocks(loadWatchlist());
+      if (!list.length) throw new Error('Danh mục theo dõi chưa có cổ phiếu Việt Nam nào. Thêm mã ở Đồ thị kỹ thuật hoặc Bảng giá rồi bấm lại.');
+      const want = list.slice(0, 30), res = await source.getHistoryBatch(['VNINDEX'].concat(want), { label: 'Ngày', resolution: 'D', days: 550 });
+      const ix = res.VNINDEX && res.VNINDEX.bars, items = want.filter((s) => res[s] && res[s].bars && res[s].bars.length);
+      if (!items.length) throw new Error('Không tải được giá của danh mục. Kiểm tra mạng rồi thử lại.');
+      return { items: items.map((s) => ({ symbol: s, exchange: info[s].exchange, industry: info[s].sector, bars: res[s].bars })).concat(list.slice(30).map((s) => ({ symbol: s }))), index: ix, missing: want.filter((s) => items.indexOf(s) < 0), created: Math.floor(Date.now() / 1000) };
+    }, { script: 'watch-report.js', api: 'watchReport', file: 'DanhMuc', empty: 'Các mã trong danh mục chưa đủ 60 phiên giao dịch.' });
+  });
   // Báo cáo mã 1 trang (js/symbol-report-view.js): dùng số liệu các thẻ đã tải.
   if ($('ov-s-report') && VST.symbolReportView) $('ov-s-report').addEventListener('click', function () {
     if (state.symbol) VST.symbolReportView.open(state.symbol, function () { return symView.reportData(); });

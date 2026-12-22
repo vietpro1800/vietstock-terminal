@@ -31,3 +31,12 @@ VST.sampleReport = function (o) {
     foreign: bars.slice(-20).map((b) => ({ time: b.time, net: nrm() * 9e10 + 1e10 })), created: Date.UTC(2026, 11, 22, 9) / 1000,
   };
 };
+// Danh mục giả lập n mã cho js/watch-report.js.
+VST.sampleWatch = function (n) {
+  const NAMES = ['HPG', 'FPT', 'VCB', 'MWG', 'SSI', 'VHM', 'GAS', 'VNM', 'MBB', 'TCB', 'DGC', 'REE', 'PNJ', 'KBC', 'GMD', 'VIX', 'STB', 'HSG', 'NLG', 'PVD', 'CTG', 'VND', 'DCM', 'ACB', 'BID', 'MSN', 'VRE', 'HDB', 'TPB', 'SAB'];
+  const SEC = ['Thép', 'Công nghệ', 'Ngân hàng', 'Bán lẻ', 'Chứng khoán'];
+  const o = [];
+  let index = null;
+  for (let i = 0; i < n; i++) { const d = VST.sampleReport({ seed: 11 + i * 97, drift: (i % 7 - 3) * 0.0007 }); index = index || d.index; o.push({ symbol: NAMES[i % 30], exchange: 'hose', industry: SEC[i % 5], bars: d.bars }); }
+  return { items: o, index: index, missing: ['XYZ'], created: Date.UTC(2026, 11, 22, 9) / 1000 };
+};
