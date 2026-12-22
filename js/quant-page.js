@@ -1184,7 +1184,14 @@ VST.auth.guard().then(function (ctx) {
       { label: 'Số mã đã giao dịch', value: fmtInt(m.symbolsTraded) },
       { label: 'Giữ trung bình', value: m.avgSessions == null ? '—' : fmtNum(m.avgSessions, 0) + ' phiên' },
     ]);
-    edgeHtml($('qt-edge'), res, m, mi);
+    // Một mã: so lợi thế với việc mua và giữ chính mã đó (thước đo đúng hơn VN-Index).
+    let holdM = null;
+    if (conf.universe === 'symbol' && res.equity.length > 1) {
+      const sb = state.last && state.last.data && state.last.data.bars[conf.symbol];
+      if (sb) holdM = bt.metrics(bt.benchmark(sb, res.equity.map((e) => e.time), conf.capital), [], { periodsPerYear: PPY });
+    }
+    edgeHtml($('qt-edge'), res, m, holdM || mi, holdM ? Object.assign({ conf: state.last.conf, gross: state.last.gross, market: state.last.data.market,
+      holdLabel: 'mua và giữ ' + (MK ? M.display(conf.symbol) : conf.symbol), hold: holdM }) : null);
 
     drawCharts('strategy', 'qt-equity', 'qt-dd', eq, bench);
     $('qt-years').innerHTML = yearsHtml(eq, bench);
@@ -1215,7 +1222,8 @@ VST.auth.guard().then(function (ctx) {
     const from = oosFrom(res.equity);
     const oos = from ? Q.sliceMetrics(res, from, PPY) : null;
     const e = Q.edge(m, oos, mi);
-    const parts = ['<b>' + esc(e.label) + ':</b> ' + esc(e.reasons.join('; ')) + '.'];
+    const parts = ['<b>' + esc(e.label) + ':</b> ' + esc(e.reasons.join('; ').replace('mua và giữ chỉ số', ctx.holdLabel || 'mua và giữ chỉ số')) + '.'];
+    if (ctx.hold && ctx.hold.cagr != null) parts[0] += ' ' + esc(ctx.holdLabel.charAt(0).toUpperCase() + ctx.holdLabel.slice(1)) + ': LN năm hóa ' + signedPct(ctx.hold.cagr) + '.';
     if (oos) {
       parts.push('Giai đoạn kiểm chứng (từ ' + fmtDate(from) + '): LN năm hóa <b class="' + tone(oos.cagr) + '">' + signedPct(oos.cagr) + '</b>, Sharpe ' +
         (oos.sharpe == null ? '—' : fmtNum(oos.sharpe, 2)) + ', ' + fmtInt(oos.trades + oos.openPositions) + ' lệnh.');
@@ -1547,11 +1555,11 @@ VST.auth.guard().then(function (ctx) {
     }
     const st = bt.STRATEGIES[L.conf.strategy];
     const name = ('Quant: ' + st.name).slice(0, 60);
-    const extra = [L.conf.trailStop ? 'cắt lỗ động' : '', L.conf.atrStop ? 'cắt lỗ ATR' : '', L.conf.sizing === 'vol' ? 'chia vốn theo biến động' : '',
+    const extra = [L.conf.sizing === 'vol' ? 'chia vốn theo biến động' : '',
       L.conf.marketMa ? 'lọc thị trường' : ''].filter(Boolean);
     const ok = window.confirm('Tạo danh mục giả lập "' + name + '" với ' + symbols.length + ' mã (' + symbols.join(', ') + '), vốn ' +
       fmtMoney(capital) + ' đ chia đều, theo dõi từ hôm nay?' +
-      (extra.length ? '\n\nDanh mục giả lập chỉ dùng chiến lược, cắt lỗ % và chốt lời; chưa áp dụng ' + extra.join(', ') + '.' : ''));
+      (extra.length ? '\n\nDanh mục giả lập dùng chiến lược, cắt lỗ (%, động, ATR) và chốt lời; chưa áp dụng ' + extra.join(', ') + '.' : ''));
     if (!ok) return;
     $('qt-to-paper').disabled = true;
     try {
