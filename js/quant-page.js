@@ -293,6 +293,11 @@ VST.auth.guard().then(function (ctx) {
       const on = b.dataset.tab === tab;
       b.classList.toggle('active', on);
       b.setAttribute('aria-selected', on ? 'true' : 'false');
+      // Màn hẹp: hàng tab cuộn ngang → đưa tab đang mở vào tầm nhìn (chỉ cuộn hàng tab, không cuộn trang).
+      if (on && b.parentElement.scrollWidth > b.parentElement.clientWidth) {
+        const bar = b.parentElement, left = b.offsetLeft - bar.offsetLeft;
+        if (left < bar.scrollLeft || left + b.offsetWidth > bar.scrollLeft + bar.clientWidth) bar.scrollLeft = left - 16;
+      }
     });
     // data-pane có thể ghi nhiều tab, cách nhau bằng dấu cách (form chiến lược dùng chung cho tab Xếp hạng).
     document.querySelectorAll('[data-pane]').forEach(function (el) { el.hidden = el.dataset.pane.split(' ').indexOf(tab) < 0; });

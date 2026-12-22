@@ -228,3 +228,10 @@ html[data-theme="light"] {
 .lab-warn.bad { border-left-color: var(--down); }
 .lab-table .btn-sm { min-height: 32px; }
 .lab-h3 { margin: var(--sp-4) 0 var(--sp-2); font-size: var(--fs-base); }
+/* Màn hẹp: vùng bấm ≥ 36px, chữ trục không nhỏ hơn 11px. */
+@media (max-width: 767px) {
+  .lab-head .lab-seg button { min-height: 36px; }
+  .lab-chip button { width: 36px; height: 36px; }
+  .lab-sub { font-size: var(--fs-xs); }
+}
+

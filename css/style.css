@@ -1398,22 +1398,24 @@ select.input { appearance: none; padding-right: 32px;
 /* Màn hẹp (< 900px): bảng cuộn ngang giữ cột đầu (thường là Mã) đứng yên. Bảng có cột hẹp đứng trước (Hạng, ô tích)
    giữ cả 2 cột đầu: cột 1 rộng cố định --stick-w, cột 2 dính ở left: --stick-w. Nền ô dính đục, hàng chẵn phủ thêm --row-alt. */
 @media (max-width: 899px) {
-  .table-scroll > table.board, .pp-table-wrap > table, .fxp-table-wrap > table { --stick-bg: var(--bg-panel); }
-  :is(.table-scroll > table.board, .pp-table-wrap > table, .fxp-table-wrap > table) > :is(thead, tbody) > tr > :first-child:not([colspan]),
-  :is(.pr-table, .rrg-table, .bt-rank-table) > :is(thead, tbody) > tr > :nth-child(2):not([colspan]) {
+  .table-scroll > table.board, .pp-table-wrap > table, .fxp-table-wrap > table, .ptn-scroll > table, .table-scroll > table.lab-table, .ct-board-body > table { --stick-bg: var(--bg-panel); }
+  :is(.table-scroll > table.board, .pp-table-wrap > table, .fxp-table-wrap > table, .ptn-scroll > table, .table-scroll > table.lab-table, .ct-board-body > table) > :is(thead, tbody) > tr > :first-child:not([colspan]),
+  :is(.pr-table, .rrg-table, .bt-rank-table, .ct-board-body > table) > :is(thead, tbody) > tr > :nth-child(2):not([colspan]) {
     position: sticky; left: 0; z-index: 1; background: var(--stick-bg); box-shadow: inset -1px 0 0 var(--border);
   }
-  :is(.table-scroll > table.board, .pp-table-wrap > table, .fxp-table-wrap > table) > thead > tr > :is(th, td) { z-index: 2; }
-  :is(.table-scroll > table.board, .pp-table-wrap > table, .fxp-table-wrap > table) > thead > tr > :first-child { z-index: 3; }
-  body:not(.pbpage):not(.fa):not(.hmpage) .panel :is(.table-scroll > table.board, .pp-table-wrap > table, .fxp-table-wrap > table) > tbody > tr:nth-child(even) > :is(:first-child, :nth-child(2)) {
+  :is(.table-scroll > table.board, .pp-table-wrap > table, .fxp-table-wrap > table, .ptn-scroll > table, .table-scroll > table.lab-table, .ct-board-body > table) > thead > tr > :is(th, td) { z-index: 2; }
+  :is(.table-scroll > table.board, .pp-table-wrap > table, .fxp-table-wrap > table, .ptn-scroll > table, .table-scroll > table.lab-table, .ct-board-body > table) > thead > tr > :first-child { z-index: 3; }
+  body:not(.pbpage):not(.fa):not(.hmpage) .panel :is(.table-scroll > table.board, .pp-table-wrap > table, .fxp-table-wrap > table, .ptn-scroll > table, .table-scroll > table.lab-table, .ct-board-body > table) > tbody > tr:nth-child(even) > :is(:first-child, :nth-child(2)) {
     --stick-bg: linear-gradient(var(--row-alt), var(--row-alt)), var(--bg-panel);
   }
   .pr-table, .bt-rank-table { --stick-w: 64px; }
   .rrg-table { --stick-w: 40px; }
-  :is(.pr-table, .rrg-table, .bt-rank-table) > :is(thead, tbody) > tr > :first-child:not([colspan]) {
+  .ct-board-body > table { --stick-w: 44px; }
+  .table-scroll > .lab-table tr.hl > :first-child { --stick-bg: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--bg-panel); }
+  :is(.pr-table, .rrg-table, .bt-rank-table, .ct-board-body > table) > :is(thead, tbody) > tr > :first-child:not([colspan]) {
     width: var(--stick-w); min-width: var(--stick-w); box-sizing: border-box; box-shadow: none;
   }
-  :is(.pr-table, .rrg-table, .bt-rank-table) > :is(thead, tbody) > tr > :nth-child(2):not([colspan]) { left: var(--stick-w); }
+  :is(.pr-table, .rrg-table, .bt-rank-table, .ct-board-body > table) > :is(thead, tbody) > tr > :nth-child(2):not([colspan]) { left: var(--stick-w); }
 }
 .bt-table td { height: 36px; }
 .bt-table tr.bt-open td { background: var(--bg-hover); }
@@ -6826,4 +6828,22 @@ select.crs-in { flex-basis: 92px; width: 92px; }
 @media (min-width: 768px) and (max-height: 559px) {
   .fa-chart-main { height: calc(clamp(220px, 100svh - 110px, 420px) + var(--subs-h, 0px)); }
   .fa-grid:not([data-layout="1"]) .fa-chart-main { height: calc(clamp(200px, 100svh - 110px, 420px) + var(--subs-h, 0px)); }
+}
+/* Khấn mã trên màn hẹp: chữ lá số không nhỏ hơn 10–11px, sao dài xuống dòng thay vì mất nhãn tứ hóa, vùng bấm ≥ 36px. */
+@media (max-width: 899px) {
+  .tv-pc { font-size: var(--fs-xs); }
+  .tv-subs, .tv-pc footer, .tv-luu, .tv-tag, .tv-hoa { font-size: 10px; }
+}
+@media (max-width: 767px) {
+  .tv-purpose button, .tv-edit { min-height: 36px; }
+  .tp-del { width: 36px; height: 36px; }
+  .tv-all summary { min-height: var(--tap); }
+  .tp-tuvi.is-wide .tp-note { display: none; }
+}
+@media (max-width: 479px) {
+  .tv-chart { gap: 2px; }
+  .tv-cell { padding: var(--sp-1); }
+  .tv-star, .tv-minor { white-space: normal; overflow-wrap: anywhere; }
+  .tv-cal-d em { display: none; }
+  .tv-cal-d small { font-size: var(--fs-xs); }
 }
