@@ -3434,7 +3434,7 @@ window.VST = window.VST || {};
     // Bảng mọi cổ phiếu Mỹ (Nasdaq screener). rows: [{ ticker, symbol (mã nội bộ nếu có trong danh sách), name, price, chg, pct, vol, mcap, sector, industry }].
     screener() {
       const self = this;
-      return this._cached('screener', US_TTL.screener, async function () {
+      const p = this._cached('screener', US_TTL.screener, async function () {
         let json = null, err = null;
         for (let k = 0; k < 2 && !json; k++) { // Nasdaq hay ngắt kết nối từng lúc: thử lại một lần
           if (k) await sleep(1500);
@@ -3456,6 +3456,10 @@ window.VST = window.VST || {};
         self.kv.set('us.screener.v1', { at: out.at, rows: keep }).catch(function () { /* không lưu được cũng không sao */ });
         return out;
       });
+      // Bản tạm (giá Yahoo) chỉ giữ 45 giây để sớm hỏi lại bảng Nasdaq.
+      const hit = this.mem.get('screener');
+      p.then(function (r) { if (r && r.partial && hit && hit.p === p) hit.at = Math.min(hit.at, Date.now() - US_TTL.screener + 45000); }, function () {});
+      return p;
     }
 
     // Dự phòng khi bảng giá Nasdaq lỗi: → { at, rows, partial: true } hoặc null (lấy được quá ít mã).

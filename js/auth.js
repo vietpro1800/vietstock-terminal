@@ -182,6 +182,8 @@ window.VST = window.VST || {};
       const n = tabKey(e);
       if (n && shell.tab) { e.preventDefault(); shell.tab(n); return; }
       if (isSplitKey(e) && shell.split) { e.preventDefault(); shell.split(); return; }
+      const mkk = marketKey(e);
+      if (mkk && shell.market) { e.preventDefault(); shell.market(mkk); return; }
       if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyW' && shell.watch) { e.preventDefault(); shell.watch(); return; }
       if (!shell.palette || !isPaletteKey(e)) return;
       e.preventDefault();
@@ -210,6 +212,12 @@ window.VST = window.VST || {};
     return m ? Number(m[1]) : 0;
   }
 
+  // Alt + Shift + 1…4 → thị trường thứ n (Chứng khoán VN, Forex & Vàng, Coin, Chứng khoán Mỹ). Trả 0 nếu không phải.
+  function marketKey(e) {
+    if (!e.altKey || !e.shiftKey || e.ctrlKey || e.metaKey) return 0;
+    const m = /^Digit([1-4])$/.exec(e.code || '');
+    return m ? Number(m[1]) : 0;
+  }
   // Alt + \ → bật / tắt chia đôi màn hình (ghim trang đang mở bên phải).
   function isSplitKey(e) { return !!(e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'Backslash'); }
 
@@ -529,6 +537,7 @@ window.VST = window.VST || {};
     isHelpKey: isHelpKey,
     tabKey: tabKey,
     isSplitKey: isSplitKey,
+    marketKey: marketKey,
     pausable: pausable,
   };
   // Màn cảm ứng (không rê chuột được): chạm vào chữ / ô / chấm có title (không phải nút, link, ô nhập) → hiện lời giải thích
