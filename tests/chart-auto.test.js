@@ -386,9 +386,31 @@ test('kịch bản: lời/lỗ dưới 1,5 thì không vẽ lệnh mua và nói 
   for (let s = 1; s <= 60; s++) {
     const r = A.analyze(walk(300, s), { only: ['plan'] });
     if (r.plan.trade) ok(r.plan.trade.rr >= 1.5, 'rr ' + r.plan.trade.rr);
-    else { none++; ok(A.summary(r, 'plan').indexOf('Chưa có điểm mua') > 0); }
+    else { none++; ok(/Chưa có điểm mua|Chưa vẽ lệnh mua/.test(A.summary(r, 'plan'))); }
   }
   ok(none > 0);
+});
+
+test('kịch bản: ưu tiên mua khi vượt kháng cự, không gợi ý mua về hỗ trợ khi xu hướng giảm', function () {
+  let brk = 0, skip = 0;
+  for (let s = 1; s <= 80; s++) {
+    const b = walk(300, s), p = A.analyze(b, { only: ['plan'] }).plan, c = b.map((x) => x.close);
+    const ma = (e) => c.slice(e - 49, e + 1).reduce((x, y) => x + y, 0) / 50, down = c[299] < ma(299) && ma(299) < ma(289);
+    if (p.trade && p.trade.kind === 'pullback') { ok(!down, 'mua về hỗ trợ khi đang giảm, hạt ' + s); ok(!p.alt.some((t) => t.kind === 'breakout' && t.rr >= 1.5)); }
+    if (p.trade && p.trade.kind === 'breakout') brk++;
+    if (p.skip) { skip++; ok(down && !p.trade); }
+  }
+  ok(brk > 0 && skip > 0, brk + ' ' + skip);
+});
+
+test('chỉnh độ tin cậy theo số đo: thuận xu hướng cao hơn ngược xu hướng, Búa bị hạ', function () {
+  const g = { up: [], down: [] };
+  for (let s = 1; s <= 60; s++) {
+    const r = A.analyze(walk(300, s), { only: ['struct', 'candles', 'volx', 'darvas', 'liq'] });
+    if (r.struct) r.struct.events.forEach((e) => { ok(e.conf >= 40 && e.conf <= 70); (e.conf === 70 ? g.up : g.down).push(e); });
+    (r.candles || []).forEach((k) => { ok(k.conf >= 0 && k.conf <= 100); if (k.type === 'hammer') ok(k.conf <= 70 && /Búa/.test(k.why.join()), 'Búa ' + k.conf); });
+  }
+  ok(g.up.length > 10 && g.up.every((e) => /MA50/.test(e.why.join())));
 });
 
 test('phân kỳ ẩn: giá đáy cao hơn, RSI đáy thấp hơn', function () {
