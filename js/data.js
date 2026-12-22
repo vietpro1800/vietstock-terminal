@@ -2579,6 +2579,7 @@ window.VST = window.VST || {};
       opts = opts || {};
       this.gecko = opts.gecko || 'https://api.coingecko.com/api/v3';
       this.fng = opts.fng || 'https://api.alternative.me/fng/';
+      this.lore = opts.lore || 'https://api.coinlore.net/api'; // dự phòng khi CoinGecko từ chối
       this.spot = opts.spot || 'https://data-api.binance.vision/api/v3';
       this.futures = opts.futures || 'https://fapi.binance.com/fapi/v1';
       this.wsUrl = opts.wsUrl || 'wss://data-stream.binance.vision/ws/!miniTicker@arr';
@@ -2672,16 +2673,36 @@ window.VST = window.VST || {};
       const n = Math.min(250, perPage || 100);
       const url = this.gecko + '/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=' + n +
         '&page=1&sparkline=true&price_change_percentage=1h%2C24h%2C7d';
-      const r = await this._get('markets:' + n, url, 'markets', force, true);
+      let r = null, err = null;
+      try { r = await this._get('markets:' + n, url, 'markets', force, true); } catch (e) { err = e; }
+      // CoinGecko từ chối (gói miễn phí hay báo quá nhiều lượt gọi) và bản đã lưu không có hoặc quá 30 phút → CoinLore.
+      if (!r || (r.stale && Date.now() - r.at > 1800000)) {
+        try {
+          const b = await this._get('lore:' + n, this.lore + '/tickers/?start=0&limit=' + Math.min(100, n), 'markets', force, false);
+          const alt = VST.crypto.normalizeCoinlore(b.data);
+          if (alt.length && !b.stale) return { rows: alt, at: b.at, stale: false, src: 'coinlore' };
+        } catch (e) { /* dùng bản cũ hoặc báo lỗi CoinGecko */ }
+      }
+      if (!r) throw err;
       const rows = VST.crypto.normalizeMarkets(r.data);
       if (!rows.length) throw new DataError('Không đọc được danh sách coin.');
-      return { rows: rows, at: r.at, stale: r.stale };
+      return { rows: rows, at: r.at, stale: r.stale, src: 'coingecko' };
     }
 
     // Toàn thị trường (CoinGecko /global) → { cap, vol, capChg24h, btcDom, ethDom, coins, markets, at, stale }.
     async global(force) {
-      const r = await this._get('global', this.gecko + '/global', 'global', force, true);
-      const g = VST.crypto.parseGlobal(r.data);
+      let r = null, err = null;
+      try { r = await this._get('global', this.gecko + '/global', 'global', force, true); } catch (e) { err = e; }
+      let g = null;
+      if (!r || (r.stale && Date.now() - r.at > 1800000)) {
+        try {
+          const b = await this._get('loreGlobal', this.lore + '/global/', 'global', force, false);
+          g = VST.crypto.parseCoinloreGlobal(b.data);
+          if (g) r = b;
+        } catch (e) { /* dùng bản cũ hoặc báo lỗi CoinGecko */ }
+      }
+      if (!r) throw err;
+      if (!g) g = VST.crypto.parseGlobal(r.data);
       if (!g) throw new DataError('Không đọc được số liệu toàn thị trường tiền mã hóa.');
       g.at = r.at; g.stale = r.stale;
       return g;
@@ -2939,6 +2960,7 @@ window.VST = window.VST || {};
       this.token = opts.token || defaultToken;
       this.proxies = opts.proxies || ((VST.config && VST.config.reader && VST.config.reader.proxies) || []).filter(function (p) { return p.type !== 'rss2json'; });
       this.mem = typeof window !== 'undefined' ? sharedMap('__vstUsCache') : new Map();
+      this.kv = opts.kv || kvStore('vst-cache', 'kv');
       this.edgeDownUntil = 0;
       this.via = null; // đường tải lần gần nhất: 'edge' | 'direct' | 'proxy'
     }
@@ -3055,10 +3077,11 @@ window.VST = window.VST || {};
     async quotes(symbols) {
       const items = (symbols || []).map(function (s) { return VST.assets.us(s); }).filter(Boolean);
       const out = {};
-      for (let i = 0; i < items.length; i += 40) {
-        const group = items.slice(i, i + 40);
+      const self = this;
+      const groups = [];
+      for (let i = 0; i < items.length; i += 40) groups.push(items.slice(i, i + 40));
+      const one = async function (group) {
         const ys = group.map(function (a) { return a.yahoo; });
-        const self = this;
         const rows = await this._cached('q|' + ys.join(','), US_TTL.quotes, function () { return self._quotes(ys); });
         const byY = {};
         rows.forEach(function (r) { byY[String(r[0]).replace(/\./g, '-')] = r; });
@@ -3066,7 +3089,12 @@ window.VST = window.VST || {};
           const r = byY[a.yahoo];
           if (r && r[1] > 0) out[a.symbol] = { price: r[1], prev: r[2] > 0 ? r[2] : null, at: r[3] || null };
         });
-      }
+      };
+      // Tối đa 4 nhóm cùng lúc; một nhóm lỗi thì các nhóm khác vẫn dùng được.
+      let next = 0, lastErr = null;
+      const work = async function () { while (next < groups.length) { try { await one(groups[next++]); } catch (e) { lastErr = e; } } };
+      await Promise.all([work(), work(), work(), work()]);
+      if (lastErr && !Object.keys(out).length) throw lastErr;
       return out;
     }
 
@@ -3086,17 +3114,38 @@ window.VST = window.VST || {};
     screener() {
       const self = this;
       return this._cached('screener', US_TTL.screener, async function () {
-        let json = null;
-        try { json = await self._edge('src=screener'); } catch (e) { /* thử đường khác */ }
+        let json = null, err = null;
+        for (let k = 0; k < 2 && !json; k++) { // Nasdaq hay ngắt kết nối từng lúc: thử lại một lần
+          if (k) await sleep(1500);
+          try { json = await self._edge('src=screener'); } catch (e) { err = e; if (e.skip || (e.kind === 'http' && e.status < 500)) break; }
+        }
         let rows = json && Array.isArray(json.rows) ? json.rows : null;
         if (!rows) {
+          // Giá S&P 500 / Nasdaq 100 từ Yahoo ghép vốn hóa, khối lượng của bảng Nasdaq lưu lần trước (nếu có).
+          const part = await self._screenerFromQuotes();
+          if (part) return part;
           const raw = await self._direct('https://api.nasdaq.com/api/screener/stocks?tableonly=true&limit=25&offset=0&download=true')
-            .catch(function (e) { throw toDataError(e); });
+            .catch(function (e) { throw toDataError(err || e); });
           rows = UsSource.parseScreener(raw);
         }
         if (!rows || rows.length < 100) throw new DataError('Không tải được bảng giá toàn thị trường Mỹ.');
-        return { at: (json && json.at) || Date.now(), rows: rows.map(UsSource.screenerRow) };
+        const out = { at: (json && json.at) || Date.now(), rows: rows.map(UsSource.screenerRow) };
+        const keep = {};
+        out.rows.forEach(function (r) { if (r.symbol) keep[r.symbol] = [r.price, r.mcap, r.vol, r.name, r.sector, r.industry]; });
+        self.kv.set('us.screener.v1', { at: out.at, rows: keep }).catch(function () { /* không lưu được cũng không sao */ });
+        return out;
       });
+    }
+
+    // Dự phòng khi bảng giá Nasdaq lỗi: → { at, rows, partial: true } hoặc null (lấy được quá ít mã).
+    async _screenerFromQuotes() {
+      const list = ((VST.usUniverse && VST.usUniverse.stocks) || []).map(function (r) { return r[0]; });
+      if (!list.length) return null;
+      let quotes = {}, old = null;
+      try { quotes = await this.quotes(list); } catch (e) { return null; }
+      try { old = await this.kv.get('us.screener.v1'); } catch (e) { old = null; }
+      const rows = UsSource.rowsFromQuotes(list, quotes, old);
+      return rows.length >= list.length / 2 ? { at: Date.now(), rows: rows, partial: true, capAt: old ? old.at : null } : null;
     }
   }
 
@@ -3207,6 +3256,19 @@ window.VST = window.VST || {};
         String(r.sector || '').trim(), String(r.industry || '').trim()]);
     });
     return out;
+  };
+
+  // Giá realtime (quotes) + bảng Nasdaq lưu trước { rows: { mã: [giá, vốn hóa, KL, tên, ngành, nhóm] } } → dòng như screenerRow.
+  // Vốn hóa đổi theo giá; khối lượng là của phiên đã lưu.
+  UsSource.rowsFromQuotes = function (list, quotes, old) {
+    const base = (old && old.rows) || {};
+    return list.filter(function (s) { return quotes[s] && quotes[s].price > 0; }).map(function (s) {
+      const q = quotes[s], b = base[s] || [];
+      const a = VST.assets.us(s) || {};
+      const chg = q.prev > 0 ? q.price - q.prev : null;
+      return { ticker: a.ticker || s, symbol: s, name: b[3] || a.name || '', price: q.price, chg: chg, pct: chg == null ? null : chg / q.prev * 100,
+        vol: b[2] || null, mcap: b[1] > 0 && b[0] > 0 ? b[1] * q.price / b[0] : null, sector: b[4] || '', industry: b[5] || '' };
+    });
   };
 
   UsSource.screenerRow = function (r) {

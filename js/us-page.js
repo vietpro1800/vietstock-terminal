@@ -112,7 +112,10 @@ VST.auth.guard().then(function () {
   async function run(block, fn) {
     state.last[block] = Date.now();
     begin();
-    try { await fn(); delete state.errors[block]; } catch (e) { state.errors[block] = (e && e.message) || 'lỗi'; }
+    try { await fn(); delete state.errors[block]; } catch (e) {
+      state.errors[block] = (e && e.message) || 'lỗi';
+      if (REFRESH[block]) state.last[block] = Math.min(state.last[block], Date.now() - REFRESH[block] + 90000); // lỗi: thử lại sớm
+    }
     end();
   }
 
@@ -699,7 +702,7 @@ VST.auth.guard().then(function () {
     const el = $('usp-breadth');
     if (!state.screener) { el.innerHTML = '<p class="fxp-wait dim">' + esc(err || 'Đang tải…') + '</p>'; return; }
     $('usp-breadth-at').textContent = 'Lúc ' + clock(state.screener.at);
-    const groups = [['S&P 500', scopeRows('sp500')], ['Nasdaq 100', scopeRows('ndx')], ['Toàn thị trường', scopeRows('all')]];
+    const groups = [['S&P 500', scopeRows('sp500')], ['Nasdaq 100', scopeRows('ndx')], ['Toàn thị trường', state.screener.partial ? [] : scopeRows('all')]];
     el.innerHTML = groups.map(function (g) {
       const b = M.breadth(g[1]);
       if (!b.total) return '';
@@ -711,7 +714,7 @@ VST.auth.guard().then(function () {
           '<i class="up" style="width:' + w(b.up) + '%"></i><i class="ref" style="width:' + w(b.flat) + '%"></i><i class="down" style="width:' + w(b.down) + '%"></i></div>' +
         '<div class="usp-br-nums"><span class="up">▲ ' + num(b.up, 0) + '</span><span class="ref">■ ' + num(b.flat, 0) + '</span><span class="down">▼ ' + num(b.down, 0) + '</span>' +
           '<span class="dim">≥ +5%: ' + num(b.up5, 0) + ' · ≤ −5%: ' + num(b.down5, 0) + '</span></div></div>';
-    }).join('');
+    }).join('') + (state.screener.partial ? '<p class="fxp-note dim">Bảng giá Nasdaq tạm không phản hồi: tính theo giá Yahoo của các mã S&amp;P 500 và Nasdaq 100.</p>' : '');
   }
 
   // ---------- 11 ngành ----------
@@ -755,6 +758,8 @@ VST.auth.guard().then(function () {
     if (!state.screener) { body.innerHTML = '<tr><td colspan="5" class="fxp-empty dim">' + esc(err || 'Đang tải…') + '</td></tr>'; return; }
     let rows = scopeRows(state.movScope);
     if (state.sector) rows = rows.filter((r) => r.symbol && STOCK[r.symbol] && STOCK[r.symbol].sector === state.sector);
+    if (state.movTab === 'value') rows = rows.filter((r) => r.vol > 0);
+    if (state.movTab === 'mcap') rows = rows.filter((r) => r.mcap > 0);
     const list = M.movers(rows, state.movTab, 20, { minMcap: state.movScope === 'all' ? 2e9 : 0 });
     body.innerHTML = list.length ? list.map(function (r) {
       const open = r.symbol ? ' data-sym="' + esc(r.symbol) + '" tabindex="0"' : '';
@@ -764,7 +769,7 @@ VST.auth.guard().then(function () {
     }).join('') : '<tr><td colspan="5" class="fxp-empty dim">Không có mã phù hợp.</td></tr>';
     const sec = state.sector ? SECTOR_NAME[state.sector] : '';
     $('usp-mov-note').innerHTML = (sec ? 'Đang lọc ngành <b>' + esc(sec) + '</b>. <button type="button" class="btn btn-sm" data-clear="1">Bỏ lọc</button> ' : '') +
-      'Bảng giá Nasdaq lúc ' + clock(state.screener.at) + (state.movScope === 'all' ? '; mã ngoài S&P 500 / Nasdaq 100 chưa mở được tổng quan.' : '.');
+      (state.screener.partial ? 'Giá Yahoo (bảng Nasdaq tạm không phản hồi, vốn hóa và khối lượng ước theo lần tải trước) lúc ' : 'Bảng giá Nasdaq lúc ') + clock(state.screener.at) + (state.movScope === 'all' ? '; mã ngoài S&P 500 / Nasdaq 100 chưa mở được tổng quan.' : '.');
   }
 
   // ---------- Danh mục theo dõi ----------

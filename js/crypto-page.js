@@ -159,7 +159,10 @@ VST.auth.guard().then(function (ctx) {
   async function run(block, fn) {
     state.last[block] = Date.now();
     begin();
-    try { await fn(); okBlock(block); } catch (e) { fail(block, e); }
+    try { await fn(); okBlock(block); } catch (e) {
+      fail(block, e);
+      state.last[block] = Math.min(state.last[block], Date.now() - REFRESH[block] + 65000); // lỗi: thử lại sau khoảng 1 phút
+    }
     end();
   }
 
@@ -183,7 +186,7 @@ VST.auth.guard().then(function (ctx) {
         state.byId = {};
         r.rows.forEach((row) => { state.byId[row.id] = row; });
         $('cr-table-note').textContent = (r.stale ? 'Đang hiện số liệu cũ lúc ' + clock(r.at) + ' (CoinGecko tạm không phản hồi). ' : '') +
-          'Giá cập nhật realtime theo cặp USDT trên Binance; vốn hóa, % 1 giờ, 7 ngày theo CoinGecko. Bấm vào dòng để xem chi tiết, bấm biểu tượng đồ thị để mở Đồ thị kỹ thuật.';
+          'Giá cập nhật realtime theo cặp USDT trên Binance; vốn hóa, % 1 giờ, 7 ngày theo ' + (r.src === 'coinlore' ? 'CoinLore (CoinGecko đang quá tải nên tạm không có đường 7 ngày)' : 'CoinGecko') + '. Bấm vào dòng để xem chi tiết, bấm biểu tượng đồ thị để mở Đồ thị kỹ thuật.';
       } catch (e) {
         if (!state.rows.length) {
           $('cr-rows').innerHTML = '<tr><td colspan="11" class="cr-empty dim">' + esc(e.message) + '</td></tr>';
