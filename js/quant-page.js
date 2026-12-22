@@ -339,7 +339,7 @@ VST.auth.guard().then(function (ctx) {
   function libUsable(it) {
     if (!MK) return true;
     if (it.kind === 'factor') return FACTOR_IDS.some((k) => it.weights[k] > 0);
-    return HAS_VOL || !/"k":"(volume|volsma)"/.test(JSON.stringify(it.rules));
+    return HAS_VOL || !/"k":"(volume|volsma|value|valsma)"/.test(JSON.stringify(it.rules));
   }
 
   // ---------- Thư viện chiến lược nổi tiếng ----------
@@ -384,7 +384,10 @@ VST.auth.guard().then(function (ctx) {
     const it = Q.LIBRARY.find((x) => x.id === id);
     if (!it || !libUsable(it)) return;
     if (it.kind === 'rules') {
-      state.rules = Q.cleanRules(JSON.parse(JSON.stringify(it.rules)));
+      const raw = JSON.parse(JSON.stringify(it.rules));
+      // Thị trường khác chứng khoán VN: bỏ điều kiện "mạnh hơn VN-Index" (không có VN-Index để so).
+      if (MK) ['entry', 'exit'].forEach((sd) => { raw[sd].conds = raw[sd].conds.filter((c) => c.s != null || ![c.a, c.b].some((o) => o && Q.OPERANDS[o.k] && Q.OPERANDS[o.k].index)); });
+      state.rules = Q.cleanRules(raw);
       state.template = null;
       state.libId = it.id;
       renderRules();
