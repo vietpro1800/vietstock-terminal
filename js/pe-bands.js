@@ -170,7 +170,8 @@ window.VST = window.VST || {};
     out.sd = st.sd;
     out.levels = LEVELS.map((L) => {
       const mult = st.mean + L.k * st.sd;
-      return { k: L.k, id: L.id, label: L.label, mult: mult, px: lastPt.fund != null ? lastPt.fund * mult : null };
+      // Độ lệch chuẩn lớn hơn trung bình → bội số âm, không có nghĩa: để trống.
+      return { k: L.k, id: L.id, label: L.label, mult: mult > 0 ? mult : null, px: lastPt.fund > 0 && mult > 0 ? lastPt.fund * mult : null };
     });
     return out;
   }
@@ -184,10 +185,10 @@ window.VST = window.VST || {};
       const r = f && f.length ? compute(bars, f, { span: spanId, metric: m.id }) : null;
       if (!r || !r.enough) return Object.assign(base, { missing: true, short: !!r });
       return Object.assign(base, {
-        current: r.current, mean: r.mean, sd: r.sd, plus: r.mean + r.sd, minus: r.mean - r.sd, fund: r.fund, n: r.n,
-        pxMean: r.fund != null ? r.fund * r.mean : null,
-        pxPlus: r.fund != null ? r.fund * (r.mean + r.sd) : null,
-        pxMinus: r.fund != null ? r.fund * (r.mean - r.sd) : null,
+        current: r.current, mean: r.mean, sd: r.sd, plus: r.mean + r.sd, minus: r.mean > r.sd ? r.mean - r.sd : null, fund: r.fund, n: r.n,
+        pxMean: r.fund > 0 ? r.fund * r.mean : null,
+        pxPlus: r.fund > 0 ? r.fund * (r.mean + r.sd) : null,
+        pxMinus: r.fund > 0 && r.mean > r.sd ? r.fund * (r.mean - r.sd) : null,
       });
     });
   }
@@ -199,9 +200,11 @@ window.VST = window.VST || {};
     return z >= 2 ? 'p2' : z >= 1 ? 'p1' : z > -1 ? 'm' : z > -2 ? 'n1' : 'n2';
   }
 
-  // Giá trị của dải k tại một điểm (fund × mức bội số); null khi điểm chưa có fund.
+  // Giá trị của dải k tại một điểm (fund × mức bội số); null khi điểm chưa có fund, đang lỗ hoặc mức bội số ≤ 0.
   function bandAt(r, p, k) {
-    return p && p.fund != null && r && r.enough ? p.fund * (r.mean + k * r.sd) : null;
+    if (!p || !(p.fund > 0) || !r || !r.enough) return null;
+    const m = r.mean + k * r.sd;
+    return m > 0 ? p.fund * m : null;
   }
 
   // Bớt điểm để vẽ (giữ điểm đầu, cuối và mọi phiên fund đổi bậc để các dải vẫn đi bậc đúng chỗ).

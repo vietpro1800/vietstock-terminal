@@ -63,5 +63,6 @@
     if (q.get('report')) { document.querySelector('main').textContent = ''; show(); return; }
   }
   if ($('bav')) new VST.BreadthAdvCard({ body: $('bav'), note: $('bav-note'), source: source }).setStore({ dates: dates, syms: syms });
+  if ($('rsr')) new VST.RsRatingCard({ body: $('rsr'), note: $('rsr-note'), values: () => { const o = {}; U.all.forEach((s, i) => { o[s] = (i * 7919 % 300) * 1e8; }); return o; }, index: () => index.map((b, i) => ({ date: dates[i], close: b.close })) }).setStore({ dates: dates, syms: syms });
   if ($('sfl')) new VST.SectorFlowCard({ body: $('sfl'), note: $('sfl-note'), source: { load: async () => days }, dates: () => dates }).start();
 })();

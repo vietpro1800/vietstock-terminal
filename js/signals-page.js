@@ -720,7 +720,7 @@ VST.auth.guard().then(function (ctx) {
     if (!MK) return fmtNum(v, 2);
     return fmtNum(v, M.decimals(MK.id === 'cr' && !/USDT?$/.test(sym) ? marketSym(sym) : sym, v));
   }
-  function fmtPct(v, signed) { return (signed && v > 0 ? '+' : '') + fmtNum(v * 100, 2) + '%'; }
+  function fmtPct(v, signed) { return ((signed && v > 0 ? '+' : '') + fmtNum(v * 100, 2)).replace(/^[+-](?=[0.,]+$)/, '') + '%'; }
   function fmtDate(t) {
     const d = new Date((t + 7 * 3600) * 1000);
     const p = (n) => String(n).padStart(2, '0');

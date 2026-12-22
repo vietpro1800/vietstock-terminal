@@ -486,7 +486,7 @@ VST.auth.guard().then(function (ctx) {
 
   function chartUrl(sym) { return 'dashboard.html?symbol=' + encodeURIComponent(sym); }
   function fmtNum(v) { return Number(v).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
-  function fmtPct(v) { return (v > 0 ? '+' : '') + fmtNum(v) + '%'; }
+  function fmtPct(v) { return ((v > 0 ? '+' : '') + fmtNum(v)).replace(/^[+-](?=[0.,]+$)/, '') + '%'; }
   function fmtBig(v) {
     if (v >= 1e12) return fmtNum(v / 1e12) + ' nghìn tỷ USD';
     if (v >= 1e9) return fmtNum(v / 1e9) + ' tỷ USD';

@@ -196,12 +196,23 @@ window.VST = window.VST || {};
       try {
         const r = await this.o.foreign.getHistory(this.symbol, 20);
         if (token !== this.token) return;
-        this.foreign = { source: r.source, rows: r.rows, sum: ov.foreign(r.rows) };
+        this.foreign = { source: r.source, rows: r.rows, sum: ov.foreign(r.rows), backup: !!r.backup };
+        if (r.backup) this.retryForeign(token); // nguồn chính đang nghẽn: số dự phòng thiếu phiên → thử lại sau
       } catch (err) {
         if (token !== this.token) return;
         this.foreign = { error: messageOf(err) };
+        this.retryForeign(token);
       }
       this.renderForeign();
+      this.renderFlow(); // ngoài giờ: dòng Khối ngoại lấy số của phiên đã xong
+    }
+
+    // Thử lại tối đa 3 lần cho mỗi mã, cách nhau 45 giây.
+    retryForeign(token) {
+      if (this.foreignTry && this.foreignTry.token === token) this.foreignTry.n++;
+      else this.foreignTry = { token: token, n: 1 };
+      if (this.foreignTry.n > 3) return;
+      setTimeout(() => { if (token === this.token) this.loadForeign(token); }, 45000);
     }
 
     // Nến phút của phiên gần nhất (biểu đồ trong phiên ở thẻ Biên độ giá).
@@ -332,7 +343,7 @@ window.VST = window.VST || {};
         // Ngày của lệnh khớp = ngày phiên của nến phút (trước giờ mở cửa API trả phiên trước).
         const trades = await this.o.trades.getDay(this.symbol, bars[bars.length - 1].time);
         if (token !== this.token) return;
-        const own = trades.filter((t) => ov.dateKey(t.time) === day && t.side);
+        const own = trades.filter((t) => ov.dateKey(t.time) === day);
         if (!own.length) throw new Error('empty');
         this.ticks = { day: day, trades: own, at: ov.dateKey(at) === day ? at : Infinity };
       } catch (err) {
@@ -473,7 +484,7 @@ window.VST = window.VST || {};
       const snow = this.o.snow && this.o.snow.res && this.o.snow.res.forSymbol === sym && !this.o.snow.res.none ? this.o.snow.res : null;
       const fr = this.fgCard && this.fgCard.res, fg = fr ? VST.fearGreed.at(fr) : null;
       return {
-        symbol: sym, exchange: info ? info.exchange.toUpperCase().replace('UPCOM', 'UPCoM') : '', industry: info ? info.industry : '', bars: bars, index: ix, quote: q,
+        rs: VST.RsRatingCard ? VST.RsRatingCard.saved(sym) : null, symbol: sym, exchange: info ? info.exchange.toUpperCase().replace('UPCOM', 'UPCoM') : '', industry: info ? info.industry : '', bars: bars, index: ix, quote: q,
         tech: VST.techReport.analyze(bars, { symbol: sym, exchange: info ? info.exchange : 'hose', index: ix, cfg: { chartBars: 180 } }),
         fund: this.fund ? ov.fundamentals(good(this.fund.ratio), good(this.fund.val), q.price) : null,
         snow: snow, ind: snow && snow.ind ? { pe: snow.ind.pe, pb: snow.ind.pb } : null, bands: { pe: band('pe'), pb: band('pb') },
@@ -513,6 +524,8 @@ window.VST = window.VST || {};
       $('ov-s-info').textContent = kind === 'index' ? 'Chỉ số' : kind === 'deriv' ? 'Hợp đồng tương lai VN30'
         : info ? info.exchange.toUpperCase() + ' · ' + info.industry : '';
       $('ov-s-live').hidden = !this.rt;
+      const rs = kind === 'stock' && VST.RsRatingCard ? VST.RsRatingCard.saved(this.symbol) : null, rsEl = $('ov-s-rs');
+      if (rsEl) { rsEl.hidden = !rs; if (rs) rsEl.innerHTML = 'RS <b class="' + (rs.rs >= 80 ? 'up' : rs.rs < 40 ? 'down' : 'ref') + '">' + rs.rs + '</b>'; }
       const q = this.quote();
       const statsEl = $('ov-s-stats');
       if (!q) {
@@ -574,6 +587,7 @@ window.VST = window.VST || {};
         note = label + ' · từ đầu phiên' + (upto ? '; trước ' + upto + ' ước tính từ nến 1 phút, lệnh lớn/siêu lớn tính từ ' + upto
           : '; ước tính từ nến 1 phút (không tính lệnh lớn/siêu lớn)');
       } else note = label + ' · ' + num(a.count, 0) + ' lệnh khớp từ lúc mở trang';
+      const fr = this.dayForeign(day);
       const top = '<div class="ov-flow-top"><div class="ov-flow-legend"><span class="up">Mua chủ động <b>' + share(a.buyPct) + '</b></span>' +
         '<span class="down"><b>' + share(a.buyPct == null ? null : 1 - a.buyPct) + '</b> Bán chủ động</span></div>' + flowBar(a.buyPct, true) +
         '<p class="ov-s-sub dim">' + note + '</p></div>';
@@ -588,8 +602,16 @@ window.VST = window.VST || {};
       el.innerHTML = top +
         row('Lệnh lớn', bn(fc.big) + ' – ' + bn(fc.huge) + '/lệnh', f.big, 'Chưa có lệnh trong phiên') +
         row('Siêu lớn', '≥ ' + bn(fc.huge) + '/lệnh', f.huge, 'Chưa có lệnh trong phiên') +
-        foreignRow(this.rt && this.rt.foreign) +
-        flowSummary(f, this.rt && this.rt.foreign);
+        foreignRow(fr) + flowSummary(f, fr);
+    }
+
+    // Khối ngoại của phiên đang hiện: realtime SSI trước; ngoài giờ thì số đã chốt của đúng phiên đó.
+    dayForeign(day) {
+      const live = this.rt && this.rt.foreign;
+      if (live && (live.buyVal > 0 || live.sellVal > 0)) return live;
+      const rows = this.foreign && this.foreign.rows;
+      const row = rows && !this.foreign.backup && rows.find((r) => ov.dateKey(r.time) === day);
+      return row && (row.buyVal > 0 || row.sellVal > 0) ? row : live;
     }
 
     // ---------- Biểu đồ đường ----------
@@ -876,7 +898,8 @@ window.VST = window.VST || {};
           '<div class="ov-ftip" role="status" hidden></div></div>' +
         '<p class="ov-s-sub dim">' + (streak ? esc(streak) + ' · ' : '') + 'Giá trị mua − bán ròng ' + n + ' phiên gần nhất' +
           (s.last.live ? ', phiên hôm nay cập nhật trong phiên' : '') +
-          (missing.length ? ' · thiếu dữ liệu ' + missing.join(', ') : '') + '</p>';
+          (missing.length ? ' · thiếu dữ liệu ' + missing.join(', ') : '') +
+          (this.foreign.backup ? ' · nguồn chính đang nghẽn, tạm dùng số dự phòng, tự tải lại' : '') + '</p>';
       if (this.fTip != null && this.fTip >= rows.length) this.fTip = null;
       this.showForeignTip();
     }
@@ -981,7 +1004,7 @@ window.VST = window.VST || {};
       const est = base && all.some((t) => t.est);
       const estTo = base && base.kind === 'ticks' ? base.from : base && base.until;
       el.querySelector('.ov-tape-note').textContent = !all.length ? ''
-        : num(all.length, 0) + ' dòng từ đầu phiên' +
+        : num(all.length, 0) + (est ? ' dòng từ đầu phiên' : ' lệnh khớp từ đầu phiên') +
           (est && estTo ? ' · trước ' + hhmm(estTo) + ' gộp theo phút (ước tính, chữ nghiêng)' : '');
     }
 
@@ -1100,8 +1123,8 @@ window.VST = window.VST || {};
   }
   function dirClass(v) { return v == null || !isFinite(v) ? '' : v > 1e-9 ? 'up' : v < -1e-9 ? 'down' : 'ref'; }
   function num(v, d) { return v == null || !isFinite(v) ? '–' : v.toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d }); }
-  function signed(v, d) { return v == null ? '–' : (v > 0 ? '+' : '') + num(v, d); }
-  function pct(r) { return r == null || !isFinite(r) ? '–' : (r > 0 ? '+' : '') + num(r * 100, 2) + '%'; }
+  function signed(v, d) { return v == null ? '–' : ((v > 0 ? '+' : '') + num(v, d)).replace(/^[+-](?=[0.,]+$)/, ''); }
+  function pct(r) { return r == null || !isFinite(r) ? '–' : ((r > 0 ? '+' : '') + num(r * 100, 2)).replace(/^[+-](?=[0.,]+$)/, '') + '%'; } // 0,00% không kèm dấu
   function ratioPct(r) { return r == null ? '–' : num(r * 100, 1) + '%'; }
   // Khối lượng: 1,23 tr / 45,6 N.
   function vol(v) {

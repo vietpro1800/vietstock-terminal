@@ -648,7 +648,7 @@ VST.auth.guard().then(function (ctx) {
   function shortDate(d) { return d ? d.slice(8, 10) + '/' + d.slice(5, 7) : ''; }
   function chartUrl(sym) { return 'dashboard.html?symbol=' + encodeURIComponent(sym); }
   function fmtNum(v) { return v.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
-  function fmtPct(v) { return (v > 0 ? '+' : '') + fmtNum(v) + '%'; }
+  function fmtPct(v) { return ((v > 0 ? '+' : '') + fmtNum(v)).replace(/^[+-](?=[0.,]+$)/, '') + '%'; }
   function pctHtml(p) {
     if (p == null) return '<span class="dim">–</span>';
     return '<b class="' + (p >= 0.005 ? 'up' : p <= -0.005 ? 'down' : 'ref') + '">' + fmtPct(p) + '</b>';

@@ -13,6 +13,7 @@ VST.auth.guard().then(function (ctx) {
   const $ = (id) => document.getElementById(id);
   const DAY = 86400;
   const SYMS_KEY = 'vst.daily.syms.v1';
+  const WEAK_MIN = 75; // thị trường giảm: điểm tối thiểu để vẫn giữ hạng "Điểm mua"
   const sectorOf = (s) => (uni.info[s] && uni.info[s].sector) || '';
   const exchangeOf = (s) => (uni.info[s] && uni.info[s].exchange) || 'hose';
 
@@ -74,10 +75,13 @@ VST.auth.guard().then(function (ctx) {
       });
       const res = D.buyPoints({ symbols: syms, bars: bars }, sectorOf, exchangeOf, { min: dcfg.minPicks, max: dcfg.maxPicks });
       state.lastRun = Date.now();
+      const ms = D.marketState(indexBars && live ? indexBars.slice(0, -1) : indexBars);
+      // Thị trường đang giảm: chỉ giữ hạng "Điểm mua" cho mã điểm từ WEAK_MIN, còn lại hạ xuống "Theo dõi".
+      if (ms && ms.level === 'weak') res.picks.forEach((p) => { if (p.tier === 'buy' && p.score < WEAK_MIN) { p.tier = 'watch'; p.demoted = true; } });
       render(res, live, syms.length);
       progress('Đang kiểm chứng luật trên dữ liệu vừa tải…', 1);
       await new Promise((r) => setTimeout(r, 20));
-      renderMarket(D.marketState(indexBars && live ? indexBars.slice(0, -1) : indexBars));
+      renderMarket(ms, res.picks.some((p) => p.demoted));
       renderCheck(syms, loaded, indexBars, live);
       setStatus('ok', 'Đã lọc lúc ' + clock(new Date()));
     } catch (e) {
@@ -133,7 +137,8 @@ VST.auth.guard().then(function (ctx) {
     }
     $('dly-picks').innerHTML = res.picks.map((p) => {
       const cls = p.change > 0 ? 'up' : p.change < 0 ? 'down' : 'ref';
-      const tag = p.tier === 'buy' ? '<span class="dly-tag dly-buy">Điểm mua</span>' : '<span class="dly-tag">Theo dõi</span>';
+      const tag = p.tier === 'buy' ? '<span class="dly-tag dly-buy">Điểm mua</span>'
+        : '<span class="dly-tag"' + (p.demoted ? ' title="Đạt điểm mua nhưng thị trường đang giảm và điểm dưới ' + WEAK_MIN + '"' : '') + '>Theo dõi</span>';
       return '<tr class="dly-pick" tabindex="0" role="button" data-sym="' + esc(p.symbol) + '">' +
         '<td class="sym">' + esc(p.symbol) + '</td>' +
         '<td class="num ' + cls + '">' + num(p.price, 2) + '</td>' +
@@ -145,14 +150,15 @@ VST.auth.guard().then(function (ctx) {
   }
 
   // Trạng thái VN-Index (đóng cửa phiên đã xong): mua đuổi điểm phá vỡ thường thất bại nhiều hơn khi thị trường đang giảm.
-  function renderMarket(ms) {
+  function renderMarket(ms, demoted) {
     const el = $('dly-market');
     if (!el) return;
     if (!ms) { el.hidden = true; return; }
     const cls = ms.level === 'strong' ? 'up' : ms.level === 'weak' ? 'down' : 'ref';
     el.innerHTML = 'VN-Index: <b class="' + cls + '">' + esc(ms.label) + '</b> (' + num(ms.close, 2) + ', MA20 ' + num(ms.ma20, 2) + ', MA50 ' + num(ms.ma50, 2) +
       (ms.ret20 != null ? ', 20 phiên ' + pct(ms.ret20) : '') + '). ' +
-      (ms.level === 'weak' ? 'Thị trường đang giảm: điểm mua phá vỡ dễ thất bại, nên giảm tỷ trọng hoặc chỉ quan sát.'
+      (ms.level === 'weak' ? 'Thị trường đang giảm: điểm mua phá vỡ dễ thất bại, nên giảm tỷ trọng hoặc chỉ quan sát.' +
+        (demoted ? ' Mã điểm dưới ' + WEAK_MIN + ' đã được hạ xuống "Theo dõi".' : '')
         : ms.level === 'neutral' ? 'Thị trường chưa rõ xu hướng: nên giải ngân từng phần, cắt lỗ chặt.' : 'Thị trường thuận lợi cho điểm mua.');
     el.hidden = false;
   }
