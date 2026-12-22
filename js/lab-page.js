@@ -46,6 +46,9 @@
       symbolBox: symbolBox, seg: seg, catalog: catalog, open: setTab,
     };
 
+    // Bỏ công cụ đã mở để lần sau dựng lại từ đầu (đổi mã chung).
+    function reset(id) { delete inst[id]; const old = $('lab-pane-' + id); old.replaceWith(old.cloneNode(false)); }
+
     // ---------- Trang chọn công cụ ----------
     // [nhóm, mô tả, nét vẽ biểu tượng 24×24, xem một mã?]
     function mountHome(pane) {
@@ -64,7 +67,7 @@
         return '<button type="button" class="lab-tool" data-go="' + t.id + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + x[2] + '"/></svg><b>' + esc(t.label) + '</b><small>' + esc(x[1]) + '</small></button>';
       };
       pane.classList.add('lab-home');
-      pane.innerHTML = '<div class="panel lab-homebar"><div><h2>Phòng phân tích</h2><p>Gõ một mã để dùng cho mọi công cụ, hoặc chọn thẳng công cụ bên dưới.</p></div><form class="lab-add"><input class="input" type="text" placeholder="Gõ mã hoặc tên…" autocomplete="off" aria-label="Mã dùng cho mọi công cụ"><button class="btn btn-primary btn-sm" type="submit">Dùng mã này</button></form><p class="lab-homesym" hidden></p></div>' +
+      pane.innerHTML = '<div class="panel lab-homebar"><div><h2>Phòng phân tích</h2><p>Gõ một mã để khám nhanh và dùng cho mọi công cụ, hoặc chọn thẳng công cụ bên dưới.</p></div><form class="lab-add"><input class="input" type="text" placeholder="Gõ mã hoặc tên…" autocomplete="off" aria-label="Mã dùng cho mọi công cụ"><button class="btn btn-primary btn-sm" type="submit">Khám nhanh</button></form><p class="lab-homesym" hidden></p></div><div class="lab-check-box"></div>' +
         groups.map(function (g, i) {
           const l = tools.filter(function (t) { return t.id !== 'home' && (INFO[t.id] ? INFO[t.id][0] : 2) === i; });
           return l.length ? '<section><h3>' + g + '</h3><div class="lab-tools">' + l.map(card).join('') + '</div></section>' : '';
@@ -73,11 +76,43 @@
       symbolBox(pane.querySelector('form'), function (s) {
         forced = s;
         // Công cụ xem một mã đã mở thì dựng lại với mã mới.
-        tools.forEach(function (t) { if (INFO[t.id] && INFO[t.id][3] && inst[t.id]) { delete inst[t.id]; const old = $('lab-pane-' + t.id), fresh = old.cloneNode(false); old.replaceWith(fresh); } });
+        tools.forEach(function (t) { if (INFO[t.id] && INFO[t.id][3] && inst[t.id]) reset(t.id); });
         const p = pane.querySelector('.lab-homesym');
         p.hidden = false;
-        p.innerHTML = 'Đang dùng <b>' + esc(nameOf(s)) + '</b>. Chọn một công cụ để xem.';
+        p.innerHTML = 'Đang dùng <b>' + esc(nameOf(s)) + '</b> cho mọi công cụ.';
+        check(s);
       });
+      const box = pane.querySelector('.lab-check-box');
+      let run = 0;
+      if (forced || qs.get('symbol')) check(env.querySymbol());
+
+      // Khám nhanh: vài dòng kết luận từ các công cụ, bấm để mở công cụ đó (js/quick-check.js).
+      async function check(sym) {
+        const id = ++run, bench = L.INDEX_NAME[sym];
+        if (!sym || !VST.quickCheck) return;
+        box.innerHTML = '<div class="panel lab-card"><p class="state-msg is-loading">Đang khám nhanh ' + esc(nameOf(sym)) + '…</p></div>';
+        try {
+          const vnStock = mk === 'vn' && !bench && !data.isWorld(sym);
+          const got = await Promise.all([data.load(sym, 0), vnStock && VST.ValuationHistorySource ? new VST.ValuationHistorySource().get(sym).catch(function () { return null; }) : null]);
+          if (id !== run) return;
+          const bars = got[0], K = VST.calc, h = got[1] && got[1].quarterly ? K.fromHistory(got[1].quarterly) : null;
+          let value = null;
+          if (h && h.eps > 0) {
+            const price = bars[bars.length - 1].close * 1000, pe = K.peSeries(bars.filter(function (b) { return b.time > Date.now() / 1000 - 5 * 365.25 * 86400; }), got[1].quarterly, 1000, 45);
+            const list = K.valueAll({ price: price, eps: h.eps, bvps: h.bvps, dps: null, roe: h.roe, g: h.g, gL: 0.04, r: 0.13, n: 5, pe: pe ? Math.min(30, pe.median) : null, peLo: pe && pe.p25, peHi: pe && pe.p75, y: 0.08 });
+            const b = K.blend(list, list.map(function (m) { return m.id; }), price, 0.25);
+            if (b) value = { upside: b.upside, n: b.n };
+          }
+          const info = vnStock && VST.universe && VST.universe.info[sym];
+          const items = VST.quickCheck.run({ bars: bars, ppy: env.ppy, today: VST.season.dayOf(Date.now() / 1000), limit: info ? { hose: 0.07, hnx: 0.1, upcom: 0.15 }[info.exchange] : null, value: value, hasVol: !def || def.hasVol,
+            px: function (v) { return vnStock ? fmt.num(Math.round(v * 100) * 10, 0) : fmt.trim(v, v < 1 ? 5 : v < 100 ? 3 : 2); } });
+          box.innerHTML = items.length ? '<div class="panel lab-card"><div class="lab-title"><h2>Khám nhanh ' + esc(nameOf(sym)) + '</h2><span>đến ' + VST.season.fmtDay(VST.season.dayOf(bars[bars.length - 1].time)) + '</span></div><div class="lab-cards lab-checks">' + items.map(function (x, i) {
+            return '<button type="button" class="lab-opt" data-go="' + x.tool + '" data-i="' + i + '"><small>' + esc(x.title) + '</small><b class="' + x.cls + '">' + esc(x.value) + '</b><p>' + esc(x.text) + '</p></button>'; }).join('') + '</div></div>'
+            : '<div class="panel lab-card"><p class="state-msg is-empty">Mã này chưa đủ một năm dữ liệu để khám.</p></div>';
+          // Ô "Đang xảy ra": mở đúng tình huống đó.
+          items.forEach(function (x, i) { if (x.cond) box.querySelector('[data-i="' + i + '"]').addEventListener('click', function () { store.set('event.list', x.cond); if (inst.event) reset('event'); }); });
+        } catch (e) { if (id === run) box.innerHTML = '<div class="panel lab-card"><p class="state-msg is-error">' + esc(env.errorText(e)) + '</p></div>'; }
+      }
     }
 
     function catalog() {
@@ -159,6 +194,6 @@
       setTab(tools[(i + d + tools.length) % tools.length].id, true);
     });
     VST.pageNav = function (search) { const t = new URLSearchParams(search).get('tab'); if (t) setTab(t); };
-    setTab(qs.get('tab') || (qs.get('symbol') ? 'profile' : store.get('tab', 'home')));
+    setTab(qs.get('tab') || (qs.get('symbol') ? 'home' : store.get('tab', 'home')));
   });
 })(typeof window !== 'undefined' ? window : globalThis);
