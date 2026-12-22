@@ -212,7 +212,49 @@ VST.chartAutoCheck = (function () {
     return Object.keys(rows).sort().map((k) => { const v = verdict(rows[k]); return v ? k + ': ' + pc(v.p) + ' / ' + pc(v.base) + ' n=' + v.n + ' z=' + v.z.toFixed(1) : ''; }).filter(Boolean).join('\n');
   }
 
-  return { runner: runner, run: run, verdict: verdict, describe: describe, text: text, bandOf: bandOf, rng: rng };
+  // Kết quả đo sẵn trên cổ phiếu Việt Nam, nến ngày (chạy tests/aiart.html?eval=1 ngày 23/12/2026): 4 mẫu độc lập = 3 nhóm 30 mã 2021–2026
+  // và 50 mã 2016–2021, tổng ~174 nghìn nến. [số lần, % đúng, % của mốc ngẫu nhiên, kết luận]; kết luận 1 / −1 chỉ khi cả 4 mẫu cùng chiều
+  // và lệch ≥ 3 lần sai số, còn lại 0. Sửa thuật toán ở js/chart-auto*.js thì đo lại rồi cập nhật bảng này.
+  const MEASURED = {
+    label: '90 mã, nến ngày 2016–2026',
+    rows: {
+      avwap: [23125, 44.2, 43.7, 0],
+      candles: [10112, 46.9, 49.4, -1],
+      conf: [36099, 45.2, 46.4, -1],
+      darvas: [5495, 54.1, 49.9, 1],
+      div: [13160, 49.9, 49.9, 0],
+      fib: [25447, 43.6, 44.5, 0],
+      harmonic: [404, 50.2, 50.2, 0],
+      keylv: [43055, 41.3, 43.2, -1],
+      liq: [7051, 42.1, 46.3, -1],
+      patterns: [13874, 28.4, 27.4, 0],
+      pitch: [23623, 41.7, 42.7, 0],
+      pivot: [56255, 42.4, 43.0, 0],
+      plan: [8801, 31.7, 33.1, 0],
+      reg: [23714, 41.4, 42.7, 0],
+      sd: [5665, 49.7, 49.3, 0],
+      smc: [24902, 48.3, 48.2, 0],
+      sr: [34677, 46.7, 47.5, 0],
+      struct: [6142, 54.4, 50.1, 1],
+      trend: [19425, 40.2, 41.7, -1],
+      volx: [4899, 53.4, 51.2, 0],
+      vp: [14985, 43.2, 42.4, 0],
+    },
+  };
+  // Nhãn ngắn và câu giải thích cho hộp AI Art; mục chưa đo → null.
+  function measured(key) {
+    const m = MEASURED.rows[key];
+    if (!m) return null;
+    const vi = (v) => v.toFixed(1).replace('.', ','), gap = m[1] - m[2];
+    return {
+      level: m[3] > 0 ? 'better' : m[3] < 0 ? 'worse' : 'same',
+      text: m[3] > 0 ? '▲ ' + vi(gap) : m[3] < 0 ? '▼ ' + vi(-gap) : '≈',
+      title: 'Đo ' + String(m[0]).replace(/\B(?=(\d{3})+$)/g, '.') + ' lần trên ' + MEASURED.label + ': đúng ' + vi(m[1]) + '%, đặt ngẫu nhiên ' + vi(m[2]) + '% → ' +
+        (m[3] > 0 ? 'hơn ngẫu nhiên' : m[3] < 0 ? 'kém ngẫu nhiên' : 'không khác ngẫu nhiên rõ rệt') + '. Kết quả quá khứ, không bảo đảm cho tương lai.',
+    };
+  }
+
+  return { MEASURED: MEASURED, measured: measured, runner: runner, run: run, verdict: verdict, describe: describe, text: text, bandOf: bandOf, rng: rng };
 })();
 
 if (typeof module !== 'undefined') module.exports = VST.chartAutoCheck;

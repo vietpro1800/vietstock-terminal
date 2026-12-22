@@ -604,6 +604,20 @@ test('xếp nhãn: không chồng nhau, giữ thứ tự, bỏ nhãn ưu tiên t
   ok(many.every((v) => v >= 8 && v <= 292), 'trong khung');
 });
 
+test('bảng đo sẵn: đúng khóa mục, số hợp lệ, kết luận khớp số', function () {
+  require(path.join(__dirname, '..', 'js', 'chart-auto-check.js'));
+  const M = globalThis.VST.chartAutoCheck;
+  Object.keys(M.MEASURED.rows).forEach((k) => {
+    ok(A.KEYS.indexOf(k) >= 0, k);
+    const r = M.MEASURED.rows[k], m = M.measured(k);
+    ok(r[0] > 100 && r[1] > 0 && r[1] < 100 && r[2] > 0 && r[2] < 100);
+    if (r[3]) ok(Math.sign(r[1] - r[2]) === r[3], k);
+    ok(m.title.indexOf('%') > 0 && !/NaN|undefined/.test(m.title + m.text));
+  });
+  eq(M.measured('elliott'), null);
+  A.PRESETS.find((p) => p.id === 'momentum').keys.forEach((k) => ok(M.MEASURED.rows[k][1] > M.MEASURED.rows[k][2], k));
+});
+
 test('nhãn tại nến: đè nhau thì dời xa nến, quá đông thì bỏ chữ, nhãn ưu tiên cao giữ chỗ', function () {
   const M = A.placeMarks, at = (x, pr) => ({ x: x, y: 100, k: 1, text: 'Búa', pr: pr });
   const y = M([at(50, 10), at(52, 90), at(300, 10)]);
