@@ -4,7 +4,8 @@
 //   - Gõ mã (chữ/số): mã khớp đầu → mỗi mã 2 lệnh "Đồ thị kỹ thuật" và "Phân tích mã"; thứ tự: mã khớp đúng,
 //     mã phổ biến (popular: VN30, danh mục theo dõi…), mã ngắn hơn, A→Z.
 //   - Gõ chữ: trang có nhãn/mô tả chứa từ khóa (không dấu, không phân biệt hoa thường).
-// Mỗi kết quả: { kind: 'page' | 'symbol', id, label, hint, url } — url là đường dẫn trang con (VST.nav.open / VST.shell.open).
+// Mỗi kết quả: { kind: 'page' | 'symbol' | 'cmd', id, label, hint, url | cmd } — 'cmd' = lệnh của khung (src.commands), gõ ">" để chỉ tìm lệnh.
+// — url là đường dẫn trang con (VST.nav.open / VST.shell.open).
 (function (root) {
   const VST = root.VST = root.VST || {};
 
@@ -21,10 +22,27 @@
     return 0;
   }
 
+  // Lệnh (src.commands: [{ id, label, hint, words }]): khớp nhãn / từ khóa không dấu. Gõ ">" đứng đầu = chỉ tìm lệnh.
+  function cmdScore(c, q) {
+    const label = fold(c.label), words = fold(c.words);
+    if (label.indexOf(q) === 0) return 3;
+    if (label.split(/\s+/).some((w) => w.indexOf(q) === 0) || words.split(/\s+/).some((w) => w.indexOf(q) === 0)) return 2;
+    if (label.indexOf(q) >= 0 || words.indexOf(q) >= 0) return 1;
+    return 0;
+  }
+  function cmdItem(c) { return { kind: 'cmd', id: c.id, label: c.label, hint: c.hint || 'Lệnh', cmd: c.id }; }
+  function matchCommands(list, q) {
+    return list.map((c, i) => ({ c: c, i: i, s: q ? cmdScore(c, q) : 1 })).filter((x) => x.s > 0)
+      .sort((a, b) => b.s - a.s || a.i - b.i).map((x) => cmdItem(x.c));
+  }
+
   function search(query, src) {
     src = src || {};
     const max = src.max || 8;
     const pages = src.pages || [];
+    const commands = src.commands || [];
+    const raw = String(query || '').trim();
+    if (raw.charAt(0) === '>') return matchCommands(commands, fold(raw.slice(1))).slice(0, Math.max(max, 12));
     const q = fold(query);
     const pageItem = (p) => ({ kind: 'page', id: p.id, label: p.label, hint: p.desc || 'Mở trang', url: p.id + '.html' });
     if (!q) return pages.slice(0, max).map(pageItem);
@@ -51,6 +69,8 @@
     pages.map((p) => ({ p: p, s: pageScore(p, q) })).filter((x) => x.s > 0)
       .sort((a, b) => b.s - a.s)
       .forEach((x) => out.push(pageItem(x.p)));
+    // Lệnh chỉ khi gõ từ ≥ 2 ký tự, xếp sau mã / trang.
+    if (q.length >= 2) matchCommands(commands, q).forEach((it) => out.push(it));
     return out.slice(0, max);
   }
 
