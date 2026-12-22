@@ -126,7 +126,7 @@
       if (p.error) { box.innerHTML = '<p class="state-msg is-error">' + esc(p.error) + '</p>'; return; }
       const zero = p.qty <= 0;
       const warn = [];
-      if (zero) warn.push(['bad', 'Với mức chịu lỗ này, vốn chưa đủ cho ' + (vn ? 'một lô 100 cổ phiếu' : 'khối lượng nhỏ nhất') + '. Cần khoảng <b>' + $m(p.minCapital) + '</b> hoặc cắt lỗ gần hơn.']);
+      if (zero) warn.push(['bad', 'Với mức chịu lỗ và giới hạn mỗi mã này, vốn chưa đủ cho ' + (vn ? 'một lô 100 cổ phiếu' : 'khối lượng nhỏ nhất') + '. Cần khoảng <b>' + $m(p.minCapital) + '</b>, hoặc nới giới hạn, hoặc cắt lỗ gần hơn.']);
       else if (p.limited === 'cash') warn.push(['', 'Số lượng đang bị chặn bởi giới hạn ' + F.trim(st.max, 1) + '% vốn mỗi mã, nên nếu sai chỉ mất ' + F.pct(p.lossPct, 2) + ' vốn.']);
       if (p.r != null && p.r < 1.5) warn.push(['bad', 'Lãi chỉ gấp ' + F.dec(p.r, 1) + ' lần lỗ: phải thắng hơn ' + F.pct(p.winNeed, 0) + ' số lệnh mới hòa.']);
       if (vn && !zero && st.limit) {

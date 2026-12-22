@@ -33,7 +33,32 @@
     return { list: [s].concat(cur), msg: 'Đã thêm ' + s + ' vào danh mục theo dõi.' };
   }
 
-  VST.symMenu = { items: items, addWatch: addWatch };
+  // Tóm tắt nến ngày cho thẻ xem nhanh: giá cuối, thay đổi so với phiên trước, % 1 tháng / 3 tháng, KL so với TB 20 phiên. Hàm thuần.
+  function summary(bars) {
+    const b = (bars || []).filter((x) => x && isFinite(x.close) && x.close > 0);
+    if (!b.length) return null;
+    const last = b[b.length - 1], prev = b.length > 1 ? b[b.length - 2] : null;
+    const back = (n) => (b.length > n ? b[b.length - 1 - n].close : null);
+    const pct = (a) => (a ? (last.close / a - 1) * 100 : null);
+    const vols = b.slice(-21, -1).map((x) => x.volume || 0);
+    const avg = vols.length ? vols.reduce((a, v) => a + v, 0) / vols.length : 0;
+    return {
+      time: last.time, close: last.close,
+      chg: prev ? last.close - prev.close : null, pct: prev ? pct(prev.close) : null,
+      m1: pct(back(21)), m3: pct(back(63)),
+      volRatio: avg > 0 ? (last.volume || 0) / avg : null,
+      closes: b.slice(-63).map((x) => x.close),
+    };
+  }
+  // Đường giá SVG (viewBox 0 0 w h). Hàm thuần.
+  function spark(closes, w, h) {
+    const c = (closes || []).filter((x) => isFinite(x));
+    if (c.length < 2) return '';
+    const lo = Math.min.apply(null, c), hi = Math.max.apply(null, c), r = hi - lo || 1;
+    return c.map((v, i) => (i ? 'L' : 'M') + (i / (c.length - 1) * w).toFixed(1) + ' ' + (h - 2 - (v - lo) / r * (h - 4)).toFixed(1)).join(' ');
+  }
+
+  VST.symMenu = { items: items, addWatch: addWatch, summary: summary, spark: spark };
   if (typeof document === 'undefined' || typeof window.matchMedia !== 'function') return;
   const fine = window.matchMedia('(hover: hover) and (pointer: fine)');
 
@@ -126,6 +151,91 @@
     if (!x && !y) { const r = el.getBoundingClientRect(); x = r.left + 8; y = r.bottom + 2; } // mở bằng phím menu
     if (open(el, x, y)) e.preventDefault();
   });
+  // ---------- Thẻ xem nhanh khi rê chuột vào mã (cổ phiếu / chỉ số VN, máy tính) ----------
+  // Giữ chuột ~0,65 giây trên phần tử có data-sym / data-symbol → thẻ nhỏ: giá cuối, thay đổi, 1T / 3T, KL so với TB20, đường giá 3 tháng.
+  // Nến ngày tải bằng VST.VndirectSource (nếu trang có data.js), nhớ 5 phút. Tắt: localStorage 'vst.symPreview' = 'off' (lệnh trong ô tìm nhanh).
+  // Bỏ qua: Đồ thị kỹ thuật, Bảng giá, Bản đồ nhiệt / dòng tiền (đã có chú thích riêng), phần tử có title, vùng data-no-preview.
+  const PREV_KEY = 'vst.symPreview';
+  const cache = new Map();
+  let card = null, pvTimer = 0, pvEl = null, pvSeq = 0, pvX = 0;
+  function previewOn() { try { return localStorage.getItem(PREV_KEY) !== 'off'; } catch (e) { return true; } }
+  function hideCard() { clearTimeout(pvTimer); pvEl = null; pvSeq++; if (card) card.hidden = true; }
+  function fmt(v, d) { return v == null || !isFinite(v) ? '–' : Number(v).toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d }); }
+  function signed(v, d) { return v == null || !isFinite(v) ? '–' : (v > 0 ? '+' : '') + fmt(v, d); }
+  function cls(v) { return v == null || !isFinite(v) || Math.abs(v) < 1e-9 ? 'ref' : v > 0 ? 'up' : 'down'; }
+  async function bars(sym) {
+    const hit = cache.get(sym);
+    if (hit && Date.now() - hit.at < 300000) return hit.p;
+    const src = new VST.VndirectSource();
+    const p = src.getHistory(sym, { resolution: 'D', days: 140 });
+    cache.set(sym, { at: Date.now(), p: p });
+    p.catch(() => cache.delete(sym));
+    return p;
+  }
+  function placeCard(el) {
+    const r = el.getBoundingClientRect(), w = card.offsetWidth, h = card.offsetHeight;
+    let top = r.bottom + 6;
+    if (top + h > window.innerHeight - 4) top = Math.max(4, r.top - h - 6);
+    const left = Math.max(4, Math.min(pvX ? pvX - 24 : r.left, window.innerWidth - w - 4));
+    card.style.left = Math.round(left) + 'px'; card.style.top = Math.round(top) + 'px';
+  }
+  function renderCard(sym, sm) {
+    const info = VST.universe && VST.universe.info && VST.universe.info[sym];
+    const d = sm && sm.close >= 1000 ? 0 : 2;
+    const path = sm ? spark(sm.closes, 200, 44) : '';
+    const tone = sm ? cls(sm.closes.length > 1 ? sm.close - sm.closes[0] : 0) : 'ref';
+    card.innerHTML = '<div class="sym-pv-h"><b>' + esc(sym) + '</b>' + (info ? '<span>' + esc(String(info.exchange || '').toUpperCase() + (info.sector ? ' · ' + info.sector : '')) + '</span>' : '') + '</div>' +
+      (!sm ? '<p class="state-msg is-loading">Đang tải…</p>' :
+        '<div class="sym-pv-px"><b class="' + cls(sm.chg) + '">' + fmt(sm.close, d) + '</b><span class="' + cls(sm.chg) + '">' + signed(sm.chg, d) + ' (' + signed(sm.pct, 2) + '%)</span></div>' +
+        (path ? '<svg class="sym-pv-sp ' + tone + '" viewBox="0 0 200 44" preserveAspectRatio="none" aria-hidden="true"><path d="' + path + '"/></svg>' : '') +
+        '<dl class="sym-pv-st"><div><dt>1 tháng</dt><dd class="' + cls(sm.m1) + '">' + signed(sm.m1, 1) + '%</dd></div>' +
+        '<div><dt>3 tháng</dt><dd class="' + cls(sm.m3) + '">' + signed(sm.m3, 1) + '%</dd></div>' +
+        '<div><dt>KL/TB20</dt><dd>' + (sm.volRatio == null ? '–' : fmt(sm.volRatio, 1) + 'x') + '</dd></div></dl>' +
+        '<p class="sym-pv-f">Phiên ' + new Date(sm.time * 1000 + 7 * 3600000).toISOString().slice(0, 10).split('-').reverse().join('/') + ' · chuột phải để mở menu</p>');
+  }
+  async function showCard(el) {
+    const sym = String(symOf(el)).trim().toUpperCase();
+    if (!/^[A-Z0-9]{2,10}$/.test(sym)) return;
+    const my = pvSeq;
+    if (!card) { card = document.createElement('div'); card.className = 'sym-pv'; card.setAttribute('role', 'tooltip'); document.body.appendChild(card); }
+    renderCard(sym, null); card.hidden = false; placeCard(el);
+    try {
+      const sm = summary(await bars(sym));
+      if (my !== pvSeq || pvEl !== el) return;
+      if (!sm) { hideCard(); return; }
+      renderCard(sym, sm); placeCard(el);
+    } catch (e) { if (my === pvSeq) hideCard(); }
+  }
+  function previewable(el) {
+    if (!el || !previewOn() || !VST.VndirectSource || market() !== 'vn') return false;
+    const b = document.body;
+    if (!b || b.classList.contains('fa') || b.classList.contains('pbpage') || b.classList.contains('auth-page')) return false;
+    if (el.closest('.hm-map, .mf-map, .ov-flow-map, [data-no-preview], .sym-menu, .palette, dialog')) return false;
+    if (el.hasAttribute('title') || el.hasAttribute('data-vst-tip')) return false;
+    return !!symOf(el);
+  }
+  document.addEventListener('pointerover', (e) => {
+    if (e.pointerType !== 'mouse' || !fine.matches || menu) return;
+    const el = e.target && e.target.closest ? e.target.closest('[data-sym], [data-symbol]') : null;
+    if (el === pvEl) return;
+    hideCard();
+    if (!previewable(el)) return;
+    pvEl = el;
+    pvX = e.clientX;
+    const my = pvSeq;
+    pvTimer = setTimeout(() => { if (my === pvSeq && pvEl === el && el.isConnected) showCard(el); }, 650);
+  }, true);
+  document.addEventListener('pointerout', (e) => {
+    if (!pvEl) return;
+    const to = e.relatedTarget;
+    if (to && (pvEl.contains(to))) return;
+    hideCard();
+  }, true);
+  document.addEventListener('pointerdown', hideCard, true);
+  document.addEventListener('contextmenu', hideCard, true);
+  window.addEventListener('scroll', hideCard, true);
+  window.addEventListener('blur', hideCard);
+
   // Bảng có dòng bấm được (tr[tabindex]): mũi tên lên / xuống chuyển dòng đang chọn, Home / End về đầu / cuối.
   document.addEventListener('keydown', (e) => {
     if (menu || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.defaultPrevented) return;
