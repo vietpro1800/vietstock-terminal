@@ -3,6 +3,7 @@
 const path = require('path');
 globalThis.window = globalThis;
 require(path.join(__dirname, '..', 'js', 'indicators.js'));
+require(path.join(__dirname, '..', 'js', 'chart-auto-tools.js'));
 require(path.join(__dirname, '..', 'js', 'chart-auto.js'));
 const A = globalThis.VST.chartAuto;
 
@@ -44,10 +45,11 @@ function walk(n, seed) {
 }
 const types = (r) => (r.patterns || []).map((p) => p.type);
 
-test('danh mục: 16 mục, khóa không trùng, có nhãn tiếng Việt', function () {
-  eq(A.ITEMS.length, 16);
-  eq(new Set(A.KEYS).size, 16);
-  A.ITEMS.forEach((it) => ok(it.label && it.hint, it.key));
+test('danh mục: 27 mục, khóa không trùng, có nhãn tiếng Việt và nhóm; bộ chọn nhanh chỉ dùng khóa có thật', function () {
+  eq(A.ITEMS.length, 27);
+  eq(new Set(A.KEYS).size, 27);
+  A.ITEMS.forEach((it) => ok(it.label && it.hint && it.g, it.key));
+  A.PRESETS.forEach((p) => p.keys.forEach((k) => ok(A.KEYS.indexOf(k) >= 0, k)));
 });
 
 test('ít hơn 30 nến: không phân tích, tóm tắt báo cần thêm nến', function () {
@@ -298,7 +300,7 @@ test('Harmonic: mô hình Gartley tăng theo đúng tỷ lệ', function () {
 test('Harmonic: giá đi ngẫu nhiên không báo lỗi, tỷ lệ đúng khoảng', function () {
   for (let s = 1; s <= 12; s++) {
     const r = A.analyze(walk(400, s), { only: ['harmonic'] });
-    (r.harmonic || []).forEach((p) => { ok(p.points.length === 5); ok(isFinite(p.ratios.xd)); });
+    (r.harmonic || []).forEach((p) => { ok(p.points.length === (p.type === 'abcd' || p.status === 'projected' ? 4 : 5)); ok(p.prz.hi > p.prz.lo && p.conf >= 0 && p.conf <= 100); });
   }
 });
 
@@ -413,6 +415,171 @@ test('mẫu nến: ba lính trắng, xuyên thấu, mây đen, có độ tin c�
   const c3 = mk([[49.9, 50.65, 49.8, 50.6], [50.6, 51.35, 50.5, 51.3], [51.3, 52.05, 51.2, 52]], dn);
   ok(c3.some((x) => x.type === 'threeSoldiers'), c3.map((x) => x.type).join());
   c1.concat(c2, c3).forEach((x) => ok(x.conf >= 0 && x.conf <= 100 && Array.isArray(x.why) && x.name));
+});
+
+// ---------- Công cụ bổ sung (js/chart-auto-tools.js) ----------
+
+const only = (b, k) => A.analyze(b, { only: [k] })[k];
+
+test('cấu trúc thị trường: đỉnh đáy cao dần, thủng đáy gần nhất là CHoCH giảm', function () {
+  const up = shape([[0, 50], [12, 60], [22, 55], [36, 68], [46, 62], [60, 76], [70, 70], [80, 78]], { noise: 0.002 });
+  const a = only(up, 'struct');
+  eq(a.bias, 'up');
+  ok(a.labels.every((l) => l.label === 'HH' || l.label === 'HL'), a.labels.map((l) => l.label).join());
+  ok(a.hold && a.hold.price < up[up.length - 1].close, 'mốc giữ xu hướng ở dưới giá');
+  const b = only(shape([[0, 50], [12, 60], [22, 55], [36, 68], [46, 62], [60, 76], [70, 70], [80, 78], [92, 66]], { noise: 0.002 }), 'struct');
+  const e = b.events[b.events.length - 1];
+  eq(e.type + e.dir, 'CHoCHdown');
+  eq(b.bias, 'down');
+});
+
+test('cấu trúc thị trường không dùng dữ liệu tương lai: sự kiện cũ giữ nguyên khi có thêm nến', function () {
+  const b = walk(260, 17);
+  const long = only(b, 'struct').events, cut = only(b.slice(0, 220), 'struct').events;
+  // Cùng cửa sổ 300 nến nên mọi sự kiện của bản ngắn phải có trong bản dài (bản dài chỉ giữ 5 sự kiện cuối).
+  const first = long[0].i;
+  cut.filter((x) => x.i >= first).forEach((x) => ok(long.some((y) => y.i === x.i && y.type === x.type && y.dir === x.dir), 'mất sự kiện ' + x.i));
+});
+
+test('thanh khoản: hai đỉnh bằng nhau chưa bị vượt; phiên quét đáy có râu dài', function () {
+  const b = shape([[0, 50], [15, 60], [25, 54], [40, 60], [50, 55], [60, 57]], { noise: 0.001 });
+  const x = only(b, 'liq');
+  const h = x.eq.find((e) => e.kind === 'high');
+  ok(h && Math.abs(h.price - 60) < 0.3 && h.n === 2, JSON.stringify(x.eq));
+  const c = shape([[0, 60], [20, 50], [32, 57], [44, 51]], { noise: 0.001 });
+  const low = Math.min.apply(null, c.map((q) => q.low));
+  c.push({ timestamp: c[c.length - 1].timestamp + 86400000, open: 51, high: 51.5, low: low - 0.8, close: 51.3, volume: 5e5 });
+  const w = only(c, 'liq').sweeps;
+  ok(w.some((k) => k.i === c.length - 1 && k.dir === 'up'), 'phải thấy quét đáy');
+});
+
+test('mốc giá quan trọng: đỉnh / đáy tháng trước đúng, gộp mốc trùng giá', function () {
+  const b = walk(300, 21);
+  const x = only(b, 'keylv');
+  const mo = (t) => { const q = new Date(t + 7 * 3600000); return q.getUTCFullYear() * 12 + q.getUTCMonth(); };
+  const cur = mo(b[b.length - 1].timestamp), prev = b.filter((q) => mo(q.timestamp) === cur - 1);
+  const hi = Math.max.apply(null, prev.map((q) => q.high));
+  const m = x.find((l) => /tháng trước/i.test(l.name) && /đỉnh/i.test(l.name));
+  ok(m && Math.abs(m.price - hi) < 1e-9 || x.some((l) => Math.abs(l.price - hi) < 0.1 * A.analyze(b).atr), 'đỉnh tháng trước');
+  ok(x.some((l) => /52 tuần/.test(l.name)));
+  for (let i = 0; i < x.length; i++) for (let j = 0; j < i; j++) ok(Math.abs(x[i].price - x[j].price) > 1e-6, 'trùng');
+});
+
+test('VWAP neo: đúng công thức từ nến neo tới nến cuối; không có khối lượng thì bỏ', function () {
+  const b = walk(200, 8);
+  only(b, 'avwap').forEach((v) => {
+    let pv = 0, q = 0;
+    for (let j = v.i; j < b.length; j++) { pv += ((b[j].high + b[j].low + b[j].close) / 3) * b[j].volume; q += b[j].volume; }
+    ok(Math.abs(v.value - pv / q) < 1e-9);
+  });
+  eq(only(b.map((x) => Object.assign({}, x, { volume: 0 })), 'avwap').length, 0);
+});
+
+test('chĩa ba Andrews: giá đi trong kênh tăng đều thì tìm được, 3 điểm xen kẽ', function () {
+  let n = 0;
+  for (let s = 1; s <= 60; s++) {
+    const x = only(walk(300, s), 'pitch');
+    if (!x) continue;
+    n++;
+    eq(x.points.length, 3);
+    ok(x.points[0].i < x.points[1].i && x.points[1].i < x.points[2].i);
+    ok(x.lower < x.median && x.median < x.upper);
+    ok(['vstPitchfork', 'vstSchiff', 'vstModSchiff'].indexOf(x.tool) >= 0);
+  }
+  ok(n > 5, 'quá ít: ' + n);
+});
+
+test('hộp Darvas: đi ngang trong hộp rồi vượt lên', function () {
+  const b = shape([[0, 40], [20, 50], [24, 47], [30, 49.5], [36, 47.2], [42, 49.4], [48, 47.5], [52, 53]], { noise: 0.001 });
+  const x = only(b, 'darvas');
+  const h = x.find((q) => q.status === 'up' && Math.abs(q.hi - 50) < 0.5);
+  ok(h, JSON.stringify(x));
+  ok(b[h.i1].close > h.hi && b[h.i1 - 1].close <= h.hi, 'kết thúc đúng nến phá hộp');
+});
+
+test('Wyckoff: nhịp giảm + phiên bán tháo khối lượng lớn + đi ngang + thủng giả + vượt lên', function () {
+  const b = shape([[0, 80], [30, 78], [50, 60], [58, 68], [68, 61.5], [80, 67.5], [90, 61.8], [98, 67], [106, 75]], { noise: 0.002 });
+  b[49].volume = 9e5; b[49].low = 59; b[104].volume = 5e5;
+  b[84].low = 58.6;
+  const x = only(b, 'wyckoff');
+  ok(x, 'phải tìm thấy');
+  eq(x.kind, 'accumulation');
+  ['SC', 'AR', 'Spring', 'SOS'].forEach((l) => ok(x.marks.some((m) => m.label === l), l + ' trong ' + x.marks.map((m) => m.label).join()));
+});
+
+test('phiên khối lượng đột biến: so với trung bình 20 phiên TRƯỚC, phân loại theo giá', function () {
+  const b = walk(100, 3).map((x) => Object.assign(x, { volume: 1e5 }));
+  const p = b[79];
+  b[80] = { timestamp: b[80].timestamp, open: p.close, high: p.close * 1.08, low: p.close, close: p.close * 1.07, volume: 5e5 };
+  const x = only(b, 'volx').find((k) => k.i === 80);
+  ok(x, 'phải thấy');
+  eq(x.name, 'Bùng nổ mua');
+  ok(Math.abs(x.rv - 5) < 1e-9);
+});
+
+test('vùng hội tụ: từ 3 họ phương pháp khác nhau, đúng phía so với giá', function () {
+  let n = 0;
+  for (let s = 1; s <= 30; s++) {
+    const b = walk(300, s), close = b[b.length - 1].close, r = A.analyze(b);
+    r.conf.forEach((z) => { n++; ok(z.n >= 3 && z.names.length === z.n && z.hi > z.lo); eq(z.kind, (z.lo + z.hi) / 2 >= close ? 'resistance' : 'support'); });
+  }
+  ok(n > 20, 'quá ít: ' + n);
+});
+
+test('Harmonic: Cypher, Shark, AB=CD theo đúng tỷ lệ; X-A-B-C đúng thì chiếu trước vùng D', function () {
+  const run = (w) => only(shape(w, { noise: 0.001 }), 'harmonic');
+  // Cypher: X 100, A 150, B = A − 0,5·50 = 125, C = X + 1,34·50 = 167, D = C − 0,786·67 = 114,3
+  const cy = run([[0, 118], [25, 100], [55, 150], [75, 125], [100, 167], [130, 114.3], [136, 119]]);
+  ok(cy.some((p) => p.type === 'cypher'), cy.map((p) => p.type).join());
+  // AB=CD: A 100 → B 80, C 90, D 70
+  const ab = run([[0, 85], [20, 100], [40, 80], [52, 90], [72, 70], [77, 74]]);
+  ok(ab.some((p) => p.type === 'abcd' && p.dir === 'up'), ab.map((p) => p.type).join());
+  // Bat thiếu D: X 100, A 150, B 127, C 142 rồi giá đang đi xuống về D = 105,7
+  const pj = run([[0, 118], [25, 100], [60, 150], [80, 127], [95, 142], [108, 118]]);
+  const q = pj.find((p) => p.status === 'projected');
+  ok(q, pj.map((p) => p.type + p.status).join());
+  ok(q.prz.hi < 118, 'vùng D ở phía dưới');
+});
+
+test('Elliott: mới xong sóng 4 thì chiếu mục tiêu sóng 5 trên đỉnh sóng 3', function () {
+  const x = only(shape([[0, 60], [10, 50], [30, 70], [42, 58], [70, 95], [84, 83], [88, 86]], { noise: 0.002 }), 'elliott');
+  ok(x, 'phải có');
+  eq(x.waves.length, 5);
+  ok(x.next && x.next.hi > 95 && x.next.lo < x.next.hi, JSON.stringify(x.next));
+});
+
+test('mọi mục: điểm tin cậy trong 0–100, tóm tắt là chữ, vị trí nến hợp lệ (nhiều độ dài, có và không có khối lượng)', function () {
+  [30, 45, 90, 300, 800].forEach((n) => [0, 1].forEach((vol) => {
+    const b = walk(n, n + 3).map((x) => (vol ? x : Object.assign(x, { volume: 0 })));
+    const r = A.analyze(b, { limit: 0.07 });
+    A.KEYS.forEach((k) => {
+      const c = A.topConf(r, k);
+      ok(c == null || (c >= 0 && c <= 100), k + ' ' + c);
+      const t = A.summary(r, k);
+      ok(typeof t === 'string' && t.length > 0 && !/undefined|NaN|null/.test(t), k + ': ' + t);
+    });
+    (function scan(o, path) {
+      if (!o || typeof o !== 'object') return;
+      Object.keys(o).forEach((q) => {
+        const v = o[q];
+        if (typeof v === 'number') { ok(!Number.isNaN(v), path + '.' + q); if (/^(i|i0|i1|ci|vi|first|last)$/.test(q)) ok(v >= 0 && v < n && Number.isInteger(v), path + '.' + q + '=' + v); } else scan(v, path + '.' + q);
+      });
+    })(r, 'r');
+  }));
+});
+
+test('xếp nhãn: không chồng nhau, giữ thứ tự, bỏ nhãn ưu tiên thấp khi hết chỗ', function () {
+  const L = A.layoutLabels;
+  const y = L([{ y: 100, pr: 1 }, { y: 101, pr: 1 }, { y: 103, pr: 1 }, { y: 300, pr: 1 }], 400, 17, 20);
+  ok(y[1] - y[0] >= 17 - 1e-9 && y[2] - y[1] >= 17 - 1e-9, y.join());
+  eq(y[3], 300);
+  ok(Math.abs((y[0] + y[1] + y[2]) / 3 - 304 / 3) < 1e-6, 'lệch đều quanh vị trí thật');
+  const z = L([{ y: 5, pr: 9 }, { y: 6, pr: 1 }, { y: 7, pr: 5 }], 400, 17, 2);
+  eq(z[1], null);
+  ok(z[0] >= 8 && z[2] - z[0] >= 17 - 1e-9);
+  eq(L([{ y: -5, pr: 9 }, { y: NaN, pr: 9 }], 400, 17, 5).join(), ',');
+  const many = L(Array.from({ length: 60 }, (_, i) => ({ y: i * 5, pr: i })), 300, 17, 40).filter((v) => v != null);
+  ok(many.every((v) => v >= 8 && v <= 292), 'trong khung');
 });
 
 console.log((fail ? '✗' : '✓') + ' chart-auto: ' + pass + ' đạt, ' + fail + ' lỗi');
