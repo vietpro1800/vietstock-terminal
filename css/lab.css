@@ -164,7 +164,8 @@ html[data-theme="light"] {
 }
 
 /* Thẻ lựa chọn (cách chia tỷ trọng, phương pháp) */
-.lab-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--sp-2); }
+.lab-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: var(--sp-2); }
+@media (min-width: 900px) { .lab-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .lab-opt { display: grid; align-content: start; gap: 3px; padding: 11px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-elev); text-align: left; font-size: var(--fs-sm); cursor: pointer; transition: border-color 0.15s, background 0.15s; }
 .lab-opt:hover { border-color: var(--border-strong); }
 .lab-opt.active { border-color: var(--accent); background: var(--accent-soft); }
@@ -208,3 +209,22 @@ html[data-theme="light"] {
   .lab-ff-row { grid-template-columns: 178px minmax(0, 1fr) auto; grid-template-areas: "l t v"; }
   .lab-ff-row.off .lab-ff-why { grid-area: 1 / 2 / 2 / 4; text-align: left; }
 }
+
+/* Vị thế & rủi ro: thang giá, câu báo, bảng chọn mức cắt lỗ */
+.lab-ladder { position: relative; height: 74px; margin: 26px 8px 4px; }
+.lab-ladder .bar { position: absolute; top: 30px; height: 10px; }
+.lab-ladder .bar.loss { background: var(--down); border-radius: 5px 0 0 5px; }
+.lab-ladder .bar.win { background: var(--up); border-radius: 0 5px 5px 0; }
+.lab-ladder .bar.loss.rev { border-radius: 0 5px 5px 0; }
+.lab-ladder .bar.win.rev { border-radius: 5px 0 0 5px; }
+.lab-ladder i { position: absolute; top: 24px; width: 2px; height: 22px; margin-left: -1px; background: var(--text); font-style: normal; }
+.lab-ladder i span { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: var(--fs-xs); color: var(--text-dim); text-align: center; line-height: 1.35; }
+.lab-ladder i span b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.lab-ladder i.top span { bottom: 25px; }
+.lab-ladder i.bot span { top: 25px; }
+.lab-ladder i.first span { left: 0; transform: none; text-align: left; }
+.lab-ladder i.last span { left: auto; right: 0; transform: none; text-align: right; }
+.lab-warn { margin: var(--sp-2) 0 0; padding: 9px 12px; border-left: 3px solid var(--ref); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; background: var(--bg-elev); font-size: var(--fs-md); line-height: 1.5; }
+.lab-warn.bad { border-left-color: var(--down); }
+.lab-table .btn-sm { min-height: 32px; }
+.lab-h3 { margin: var(--sp-4) 0 var(--sp-2); font-size: var(--fs-base); }

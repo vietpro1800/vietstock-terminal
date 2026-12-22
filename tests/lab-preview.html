@@ -24,6 +24,9 @@
         .replace(/(<script src="js\/lab-page\.js[^>]*><\/script>)/, function (m) { return '<script>(' + stub + ')()<\/script>' + m; });
       const d = document.getElementById('f').contentDocument;
       d.open(); d.write(html); d.close();
+      // &zoom=0.7 thu nhỏ, &y=900 cuộn cột kết quả xuống.
+      if (+qs.get('zoom')) d.documentElement.style.zoom = qs.get('zoom');
+      if (+qs.get('y')) setTimeout(function () { const m = d.querySelector('.lab-pane:not([hidden]) .lab-main'); if (m) m.scrollTop = +qs.get('y'); d.defaultView.scrollTo(0, +qs.get('y')); }, 2500);
       const t = qs.get('theme');
       if (t) setTimeout(function () { d.documentElement.dataset.theme = t; }, 300);
 
