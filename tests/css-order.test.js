@@ -1,0 +1,31 @@
+// Kiểm thử thứ tự CSS: nền mặc định của ô bản đồ (.mf-tile, .hm-tile) không được khai báo SAU các lớp màu .hm-d5 … .hm-u5
+// (cùng độ ưu tiên → quy tắc sau thắng → ô mất màu). node tests/css-order.test.js
+const fs = require('fs');
+const path = require('path');
+const css = fs.readFileSync(path.join(__dirname, '..', 'css', 'style.css'), 'utf8');
+let fail = 0;
+function ok(cond, msg) { if (!cond) { fail++; console.error('✗', msg); } else console.log('✓', msg); }
+const colorAt = css.indexOf('.hm-d5 { background: var(--hm-d5); }');
+ok(colorAt > 0, 'có nhóm lớp màu .hm-d5');
+// Mọi quy tắc sau nhóm màu mà bộ chọn kết thúc bằng .mf-tile / .hm-tile (không kèm lớp màu) thì không được đặt background.
+const re = /([^{}]+)\{([^{}]*)\}/g;
+let m, bad = [];
+while ((m = re.exec(css))) {
+  if (m.index < colorAt) continue;
+  const sels = m[1].split(',').map((x) => x.trim().replace(/^\/\*[\s\S]*?\*\/\s*/, ''));
+  const hit = sels.some((sel) => /\.(mf|hm)-tile(:hover|:focus-visible)?$/.test(sel) && !/\.hm-(d|u)\d|\.hm-(z|ceil|floor)/.test(sel));
+  if (hit && /(^|;)\s*background(-color)?\s*:/.test(m[2])) bad.push(m[1].trim().slice(-60));
+}
+ok(bad.length === 0, 'không có nền .mf-tile / .hm-tile đè lớp màu: ' + bad.join(' | '));
+// Các file CSS nạp sau style.css cũng không được đặt nền cho .mf-tile / .hm-tile.
+fs.readdirSync(path.join(__dirname, '..', 'css')).filter((f) => f !== 'style.css' && f.endsWith('.css')).forEach(function (f) {
+  const c = fs.readFileSync(path.join(__dirname, '..', 'css', f), 'utf8');
+  let mm, b = 0;
+  const r2 = /([^{}]+)\{([^{}]*)\}/g;
+  while ((mm = r2.exec(c))) {
+    if (/\.(mf|hm)-tile\s*$/.test(mm[1].trim()) && /background/.test(mm[2])) b++;
+  }
+  ok(b === 0, f + ': không đặt nền cho ô bản đồ');
+});
+if (fail) { console.error(fail + ' lỗi'); process.exit(1); }
+console.log('Tất cả đạt.');
