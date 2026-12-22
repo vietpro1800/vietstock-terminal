@@ -14,7 +14,7 @@
       const v = '_t=' + Date.now();
       const stub = '<script>(function(){const V=window.VST=window.VST||{};' +
         'V.escapeHtml=(s)=>String(s==null?"":s).replace(/[&<>"\']/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",\'"\':"&quot;","\'":"&#39;"}[c]));' +
-        'V.auth={guard:()=>Promise.resolve({profile:{}}),mountUserBar:()=>{}};V.nav={open:(u)=>alert(u)};})();<\/script>';
+        'V.auth={guard:()=>Promise.resolve({profile:{}}),mountUserBar:()=>{}};V.previewRows=8;V.nav={open:(u)=>alert(u)};})();<\/script>';
       html = html.replace(/ class="auth-checking"/, theme ? ' data-theme="' + theme + '"' : '')
         .replace(/<head>/, '<head><base href="../">')
         .replace(/<script src="https:[^>]*supabase[^>]*><\/script>/, '')
