@@ -4474,6 +4474,21 @@ span.sg-sell { color: var(--down); border: 1px solid var(--down); }
 @media (max-width: 480px) { .tv-hexrow { grid-template-columns: minmax(0, 1fr); } .tv-hexcard { grid-template-columns: auto minmax(0, 1fr); justify-items: start; text-align: left; }
   .tv-hexcard .tv-hexsvg { grid-row: span 4; } .tv-hexcard .tp-kicker { grid-column: 2; } }
 
+/* In lá số (tab riêng, html.tv-print-doc) */
+.tv-chart-tools { display: flex; justify-content: flex-end; }
+html.tv-print-doc body { background: var(--bg); }
+.tv-print { display: grid; gap: var(--sp-3); max-width: 900px; margin: 0 auto; padding: var(--sp-3); }
+.tv-print h1 { font-size: var(--fs-2xl); color: var(--tp-gold-deep); }
+.tv-print .tv-chart-pro { grid-template-rows: repeat(4, minmax(150px, auto)); }
+.tv-print .tv-pc { font-size: 11.5px; cursor: default; }
+.tv-print .tv-subs { font-size: 10.5px; }
+.tv-print .tv-mo { cursor: default; }
+@media print {
+  .tv-print { padding: 0; max-width: none; }
+  .tv-print .tv-card, .tv-print .tv-all section, .tv-print .tv-chartwrap { break-inside: avoid; }
+  .tv-print .tv-all { break-inside: auto; }
+}
+
 /* Mở rộng: khung Tử vi thành lớp phủ lớn */
 .tp-tuvi.is-wide { position: fixed; inset: var(--sp-2); z-index: 55; max-width: 1360px; margin: 0 auto; overflow: hidden;
   box-shadow: 0 0 0 100vmax var(--overlay), var(--pop-shadow); }

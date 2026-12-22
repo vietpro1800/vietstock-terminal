@@ -160,7 +160,8 @@
           return '<section><h4>' + esc(name) + ' <span class="tv-tone ' + x.tone + '"></span></h4><p class="tv-hint">' + esc(x.meaning) + '</p>' +
             '<ul class="tv-lines">' + x.lines.map((y) => '<li>' + esc(y) + '</li>').join('') + '</ul></section>';
         }).join('') + '</details>';
-      return '<div class="tv-chartwrap"><div class="tv-chart tv-chart-pro" aria-label="Lá số 12 cung, bấm một cung để xem luận giải">' + cells + center + '</div>' +
+      return '<div class="tv-chart-tools"><button type="button" class="btn btn-sm" data-print="chart">In / lưu PDF lá số</button></div>' +
+        '<div class="tv-chartwrap"><div class="tv-chart tv-chart-pro" aria-label="Lá số 12 cung, bấm một cung để xem luận giải">' + cells + center + '</div>' +
         '<div class="tv-side">' + detail + year + '</div></div>' + patHtml + moHtml + sum + all +
         '<p class="tv-hint">Màu phụ tinh: xanh là cát tinh, đỏ là sát tinh. Số ở góc dưới là tuổi bắt đầu đại vận của cung.</p>';
     }
@@ -394,6 +395,26 @@
           '<p class="tv-hint">Phép Mai Hoa Dịch số của Thiệu Khang Tiết; lời quẻ tóm tắt tự viết.</p></div>';
     }
 
+    // In lá số: mở tab riêng (Blob URL) chỉ chứa lá số, giao diện sáng, khổ A4, rồi tự in (in từ iframe khung dễ ra file rỗng).
+    function printChart() {
+      if (!S.birth) return;
+      const body = chartHtml().replace('<details class="tv-card tv-all">', '<details class="tv-card tv-all" open>')
+        .replace(/<div class="tv-chart-tools">[\s\S]*?<\/div>/, '').replace(/<div class="tv-yearnav">[\s\S]*?<\/div>/, '');
+      const b = S.birth;
+      const title = 'LaSo_' + b.y + p2(b.m) + p2(b.d);
+      const css = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).map((n) => '<link rel="stylesheet" href="' + esc(n.href) + '">').join('');
+      const boot = 'window.addEventListener("load",function(){var f=document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve();' +
+        'f.then(function(){setTimeout(function(){window.addEventListener("afterprint",function(){window.close();});window.print();},300);});});';
+      const html = '<!DOCTYPE html><html lang="vi" data-theme="light" class="tv-print-doc"><head><meta charset="utf-8"><base href="' + esc(document.baseURI) + '">' +
+        '<title>' + esc(title) + '</title>' + css + '<style>@page { size: A4; margin: 10mm; }</style></head><body><main class="tv-print">' +
+        '<h1>Lá số tử vi</h1>' + body + '<p class="tv-hint">Lập trên ThảoChi Stock. Nội dung tham khảo giải trí.</p></main>' +
+        '<script>' + boot + '<\/script></body></html>';
+      const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+      const w = window.open(url, '_blank');
+      setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+      if (!w && opts.notice) opts.notice('Trình duyệt chặn cửa sổ mới. Hãy cho phép cửa sổ bật lên để in lá số.');
+    }
+
     // ---------- Sự kiện trong các tab ----------
     $('tv-panes').addEventListener('click', function (e) {
       const cung = e.target.closest('[data-cung]');
@@ -419,6 +440,7 @@
         markDirty(['cal']);
         return;
       }
+      if (e.target.closest('[data-print]')) { printChart(); return; }
       const dm = e.target.closest('[data-dmode]');
       if (dm) { S.dichMode = dm.dataset.dmode; markDirty(['dich']); return; }
       if (e.target.closest('[data-dcast]')) { S.dichAt = Date.now(); markDirty(['dich']); return; }
