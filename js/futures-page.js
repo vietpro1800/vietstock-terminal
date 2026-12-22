@@ -4,16 +4,17 @@
 VST.futuresPage = function (ctx) {
   const F = VST.futures, cfg = VST.config.warrants, D = VST.config.derivatives;
   const $ = (id) => document.getElementById(id);
-  const VN = 7 * 3600, DAY = 86400, STORE = 'vst.futures.v1', SNAP = 'vst.futures.snap.v1';
+  const VN = 7 * 3600, DAY = 86400, STORE = 'vst.futures.v1', SNAP = 'vst.futures.snap.v1', OI = 'vst.futures.oi.v1';
   const SPANS = [['d', 'Trong phiên'], ['60', '3T'], ['120', '6T'], ['250', '1N'], ['750', '3N']];
   let prefs = {}; try { prefs = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; } catch (e) { prefs = {}; }
   const st = { at: 0, loading: false, bars: {}, daily: [], intra: null, intraAt: 0, span: SPANS.some((s) => s[0] === prefs.span) ? prefs.span : '120', calc: ['pnl', 'size', 'hedge'].indexOf(prefs.calc) >= 0 ? prefs.calc : 'pnl',
+    kind: prefs.kind === 'roll' ? 'roll' : 'basis', roll: [], oi: F.addOi({}, VST.futuresSnapshot),
     snap: VST.futuresSnapshot, chart: null, conv: null, form: prefs.form || {} };
-  try { const s = JSON.parse(localStorage.getItem(SNAP) || 'null'); if (s && s.contracts && s.date > st.snap.date) st.snap = s; } catch (e) { /* bỏ qua */ }
+  try { const s = JSON.parse(localStorage.getItem(SNAP) || 'null'); if (s && s.contracts && s.date > st.snap.date) st.snap = s; const h = JSON.parse(localStorage.getItem(OI) || 'null'); if (h) st.oi = Object.assign(st.oi, h); } catch (e) { /* bỏ qua */ }
 
   const nf = (d) => ({ minimumFractionDigits: d, maximumFractionDigits: d });
   const num = (v, d) => (v == null || !isFinite(v) ? '—' : v.toLocaleString('vi-VN', nf(d || 0)));
-  const sg = (v, d) => (v == null || !isFinite(v) ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + num(Math.abs(v), d));
+  const sg = (v, d) => (v == null || !isFinite(v) ? '—' : (Math.abs(v) < 0.5 * Math.pow(10, -(d || 0)) ? '' : v > 0 ? '+' : '−') + num(Math.abs(v), d));
   const pct = (v, d) => (v == null || !isFinite(v) ? '—' : sg(v * 100, d == null ? 2 : d) + '%');
   const cls = (v) => (v == null ? '' : v > 1e-9 ? 'up' : v < -1e-9 ? 'down' : 'ref');
   const vnd = (v) => { const a = Math.abs(v), s = v < 0 ? '−' : ''; return s + (a >= 1e9 ? num(a / 1e9, 2) + ' tỷ' : a >= 1e6 ? num(a / 1e6, 1) + ' tr' : num(a) + ' đ'); };
@@ -25,13 +26,14 @@ VST.futuresPage = function (ctx) {
 
   $('fup-span').innerHTML = SPANS.map((s) => '<button type="button" data-span="' + s[0] + '">' + s[1] + '</button>').join('');
   $('fup-span').addEventListener('click', function (e) { const b = e.target.closest('[data-span]'); if (!b) return; st.span = b.dataset.span; save(); if (st.span === 'd') loadIntra(); renderBasis(); });
+  $('fup-kind').addEventListener('click', function (e) { const b = e.target.closest('[data-kind]'); if (!b) return; st.kind = b.dataset.kind; if (st.kind === 'roll' && st.span === 'd') st.span = '60'; save(); renderBasis(); });
   $('fup-calc-tabs').addEventListener('click', function (e) { const b = e.target.closest('[data-calc]'); if (!b) return; st.calc = b.dataset.calc; save(); renderCalc(); });
   $('fup-calc-body').addEventListener('input', onForm);
   $('fup-calc-body').addEventListener('click', function (e) { const b = e.target.closest('[data-side]'); if (!b) return; st.form.side = b.dataset.side; save(); renderCalc(); });
   setInterval(function () { if (ctx.active() && !document.hidden && phase().live && !st.loading && Date.now() - st.at > 60000) refresh(); }, 15000);
   renderCalc();
 
-  function save() { try { localStorage.setItem(STORE, JSON.stringify({ span: st.span, calc: st.calc, form: st.form })); } catch (e) { /* bỏ qua */ } }
+  function save() { try { localStorage.setItem(STORE, JSON.stringify({ kind: st.kind, span: st.span, calc: st.calc, form: st.form })); } catch (e) { /* bỏ qua */ } }
   function show() { ctx.line('Basis là chênh lệch giữa giá hợp đồng tương lai và chỉ số VN30, luôn về gần 0 vào ngày đáo hạn.'); if (!st.at || Date.now() - st.at > 600000) refresh(); else { ctx.status('ok', label()); renderAll(); } }
   function label() { const b = st.bars.VN30F1M; return phase().live ? 'Cập nhật ' + hm(Date.now() / 1000) : b ? 'Phiên ' + dm(b[b.length - 1].time) : 'Đã tải'; }
 
@@ -44,8 +46,9 @@ VST.futuresPage = function (ctx) {
       syms.forEach((s) => { if (r[s].bars) st.bars[s] = r[s].bars; });
       if (!st.bars.VN30 || !st.bars.VN30F1M) throw r.VN30F1M.error || r.VN30.error;
       st.daily = F.basisSeries(st.bars.VN30F1M, st.bars.VN30, true);
+      st.roll = st.bars.VN30F2M ? F.basisSeries(st.bars.VN30F2M, st.bars.VN30F1M, true) : [];
       const w = new VST.WarrantSource();
-      if (w.canReadSsi()) { try { const s = F.parseSsi(await w.getSsiFutures()); if (s) st.snap = s; } catch (e) { /* giữ bản có sẵn */ } }
+      if (w.canReadSsi()) { try { const s = F.parseSsi(await w.getSsiFutures()); if (s) keepSnap(s); } catch (e) { /* giữ bản có sẵn */ } }
       st.at = Date.now();
       if (ctx.active()) ctx.status('ok', label());
       if (st.span === 'd') loadIntra(true);
@@ -66,7 +69,20 @@ VST.futuresPage = function (ctx) {
     renderBasis();
   }
 
-  function renderAll() { renderContracts(); renderBasis(); renderConv(); renderCalc(); }
+  function keepSnap(s) { st.snap = s; st.oi = F.addOi(st.oi, s); try { localStorage.setItem(SNAP, JSON.stringify(s)); localStorage.setItem(OI, JSON.stringify(st.oi)); } catch (e) { /* bỏ qua */ } }
+  function renderAll() { renderContracts(); renderBasis(); renderConv(); renderExpiry(); renderOi(); renderCalc(); }
+  function renderExpiry() {
+    const s = F.expiryStudy(st.bars.VN30, 36), el = $('fup-expiry');
+    if (!s) { el.innerHTML = '<p class="state-msg is-empty">Chưa đủ lịch sử.</p>'; return; }
+    const r = s.avg.range / s.normal.range;
+    el.innerHTML = '<p class="cwp-hint fup-first">' + s.list.length + ' kỳ gần nhất: VN30 tăng ' + num(s.avg.up * 100) + '% số lần, biên độ trong ngày trung bình ' + num(s.avg.range * 100, 2) + '%, ' + (r > 1.1 ? 'rộng hơn ngày thường ' + num((r - 1) * 100) + '%' : r < 0.9 ? 'hẹp hơn ngày thường ' + num((1 - r) * 100) + '%' : 'tương đương ngày thường') + '. Năm phiên sau đó thay đổi trung bình ' + pct(s.avg.next5) + '.</p>' +
+      '<div class="table-scroll"><table class="board fup-mv"><thead><tr><th>Ngày đáo hạn</th><th class="num">VN30</th><th class="num">Biên độ</th><th class="num">5 phiên sau</th></tr></thead><tbody>' + s.list.slice(0, 12).map((x) => '<tr><td>' + iso2(x.date) + '</td><td class="num ' + cls(x.chg) + '">' + pct(x.chg) + '</td><td class="num">' + num(x.range * 100, 2) + '%</td><td class="num ' + cls(x.next5) + '">' + pct(x.next5) + '</td></tr>').join('') + '</tbody></table></div>';
+  }
+  function renderOi() {
+    const days = Object.keys(st.oi).sort(), code = F.contracts(Date.now())[0].code, a = days.filter((d) => st.oi[d][code] != null).slice(-15).reverse(), el = $('fup-oi');
+    if (a.length < 2) { el.innerHTML = ''; return; }
+    el.innerHTML = '<h3 class="fup-sub">Khối lượng mở đã lưu</h3><div class="table-scroll"><table class="board fup-mv"><thead><tr><th>Phiên</th><th class="num">KL mở</th><th class="num">Thay đổi</th></tr></thead><tbody>' + a.map((d, i) => { const v = st.oi[d][code], p = a[i + 1] ? st.oi[a[i + 1]][code] : null; return '<tr><td>' + iso2(d) + '</td><td class="num">' + num(v) + '</td><td class="num ' + (p == null ? '' : cls(v - p)) + '">' + (p == null ? '—' : sg(v - p, 0)) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+  }
 
   function renderContracts() {
     const now = Date.now(), list = F.contracts(now), v = st.bars.VN30, S = v[v.length - 1].close, pv = v[v.length - 2].close, day = dayOf(v[v.length - 1].time);
@@ -87,17 +103,21 @@ VST.futuresPage = function (ctx) {
 
   function renderBasis() {
     $('fup-span').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.span === st.span));
+    const roll = st.kind === 'roll';
+    $('fup-kind').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.kind === st.kind));
+    $('fup-span').querySelector('[data-span="d"]').hidden = roll;
+    $('fup-ctitle').textContent = roll ? 'VN30F2M − VN30F1M' : 'Basis VN30F1M − VN30';
     if (!st.at) return;
-    const intra = st.span === 'd', a = intra ? st.intra : st.daily.slice(-(+st.span)), el = $('fup-chart');
-    const s = F.basisStats(st.daily, intra ? 60 : +st.span), last = st.daily[st.daily.length - 1];
+    const src = roll ? st.roll : st.daily, intra = !roll && st.span === 'd', a = intra ? st.intra : src.slice(-(+st.span)), el = $('fup-chart');
+    const s = F.basisStats(src, intra ? 60 : +st.span), last = src[src.length - 1];
     const cell = (l, v, t) => '<div' + (t ? ' title="' + t + '"' : '') + '><span>' + l + '</span><b>' + v + '</b></div>';
     $('fup-stats').innerHTML = s ? cell('Hiện tại', '<i class="' + cls(s.last) + '">' + sg(s.last, 1) + '</i>') + cell('Trung bình', sg(s.mean, 1)) + cell('Cao / thấp', sg(s.max, 1) + ' / ' + sg(s.min, 1)) + cell('Lệch chuẩn (z)', sg(s.z, 1), 'Basis hiện tại cách trung bình bao nhiêu lần độ lệch chuẩn. Trên 2 hoặc dưới −2 là bất thường') + cell('Phiên dương', num(s.positive * 100) + '%') : '';
-    $('fup-read').textContent = last ? F.describeBasis(last.basis, last.s) + (s && Math.abs(s.z) >= 2 ? ' Mức này lệch bất thường so với ' + s.n + ' phiên gần đây.' : '') : '';
+    $('fup-read').textContent = last ? (roll ? (last.basis >= 0 ? 'Hợp đồng tháng sau cao hơn tháng gần: thị trường chấp nhận trả thêm để giữ vị thế mua sang kỳ sau.' : 'Hợp đồng tháng sau thấp hơn tháng gần: chuyển vị thế mua sang kỳ sau đang có lợi, tâm lý trung hạn thận trọng.') : F.describeBasis(last.basis, last.s)) + (s && Math.abs(s.z) >= 2 ? ' Mức này lệch bất thường so với ' + s.n + ' phiên gần đây.' : '') : '';
     if (!a) { el.innerHTML = '<p class="state-msg is-loading">Đang tải nến phút…</p>'; if (st.chart) { st.chart.destroy(); st.chart = null; } return; }
     const fold = a.length > 260 ? a.filter((x, i) => (a.length - 1 - i) % Math.ceil(a.length / 260) === 0) : a;
     const o = { h: 250, xs: fold.map((x) => x.time), series: [{ type: 'bar', ys: fold.map((x) => x.basis), clsOf: (v) => (v >= 0 ? 'mch-up' : 'mch-down') }, { type: 'line', axis: 'r', ys: fold.map((x) => x.s), cls: 'mch-b' }],
-      hlines: s && !intra ? [{ y: s.mean, cls: 'mch-dim', label: 'Trung bình' }] : [], xFmt: (t) => (intra ? hm(t) : dm(t, +st.span > 120)), yFmt: (v) => num(v, Math.abs(v) < 5 && v % 1 ? 1 : 0), rFmt: (v) => num(v), label: 'Basis VN30F1M', empty: 'Không có nến phút của phiên này.',
-      tip: (i) => { const x = fold[i]; return '<b>' + (intra ? hm(x.time) : dm(x.time, true)) + '</b><span>Basis <i class="' + cls(x.basis) + '">' + sg(x.basis, 1) + ' (' + pct(x.pct) + ')</i></span><span>VN30F1M <i>' + num(x.f, 1) + '</i></span><span>VN30 <i>' + num(x.s, 1) + '</i></span><span>KL <i>' + num(x.vol) + '</i></span>'; } };
+      hlines: s && !intra ? [{ y: s.mean, cls: 'mch-dim', label: 'Trung bình' }] : [], xFmt: (t) => (intra ? hm(t) : dm(t, +st.span > 120)), yFmt: (v) => num(v, Math.abs(v) < 5 && v % 1 ? 1 : 0), rFmt: (v) => num(v), label: roll ? 'Chênh lệch kỳ hạn' : 'Basis VN30F1M', empty: 'Không có nến phút của phiên này.',
+      tip: (i) => { const x = fold[i]; return '<b>' + (intra ? hm(x.time) : dm(x.time, true)) + '</b><span>' + (roll ? 'Chênh lệch' : 'Basis') + ' <i class="' + cls(x.basis) + '">' + sg(x.basis, 1) + ' (' + pct(x.pct) + ')</i></span><span>' + (roll ? 'VN30F2M' : 'VN30F1M') + ' <i>' + num(x.f, 1) + '</i></span><span>' + (roll ? 'VN30F1M' : 'VN30') + ' <i>' + num(x.s, 1) + '</i></span><span>KL <i>' + num(x.vol) + '</i></span>'; } };
     if (st.chart) st.chart.update(o); else { el.innerHTML = ''; st.chart = VST.miniChart(el, o); }
   }
 
@@ -161,5 +181,5 @@ VST.futuresPage = function (ctx) {
     return { name: c.name, bars: b, index: st.bars.VN30, sessions: F.sessionsLeft(c.last, now), oi: s && s.oi, foreign: s ? s.fBuy - s.fSell : 0 };
   }
 
-  return { bulletin: bulletin, show: show, refresh: refresh, setSnapshot: function (s) { if (!s || !s.date) return false; st.snap = s; try { localStorage.setItem(SNAP, JSON.stringify(s)); } catch (e) { /* bỏ qua */ } if (st.at) renderContracts(); return true; } };
+  return { bulletin: bulletin, show: show, refresh: refresh, setSnapshot: function (s) { if (!s || !s.date) return false; keepSnap(s); if (st.at) { renderContracts(); renderOi(); } return true; } };
 };

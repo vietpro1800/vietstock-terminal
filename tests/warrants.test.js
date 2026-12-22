@@ -153,6 +153,13 @@ test('đọc bảng giá phái sinh SSI', function () {
   const r = F.parseSsi('{"data":[{"stockSymbol":"41I1H1000","openInterest":31908,"tradingDate":"20261222","matchedPrice":1705,"vn30Value":1712.07},{"stockSymbol":"41B5H3000"}]}');
   eq(r.contracts.length, 1); eq(r.contracts[0].oi, 31908); eq(r.date, '2026-12-22'); eq(F.parseSsi('x'), null);
 });
+test('ngày đáo hạn trong quá khứ và lưu khối lượng mở', function () {
+  const bars = []; let p = 1700;
+  for (let t = Date.UTC(2026, 0, 5); t <= Date.UTC(2026, 11, 22); t += 86400000) { const d = new Date(t), wd = d.getUTCDay(); if (!wd || wd === 6) continue; const x = wd === 4 && d.getUTCDate() >= 15 && d.getUTCDate() <= 21; p *= x ? 1.02 : 1; bars.push({ time: t / 1000, open: p, high: p * 1.005, low: p * 0.995, close: p, volume: 1 }); }
+  const s = F.expiryStudy(bars, 36); if (!(s.list.length >= 10 && s.list.length <= 12)) throw new Error('số kỳ ' + s.list.length); near(s.avg.up, 1, 0.2); if (!(s.avg.abs > s.normal.abs * 5)) throw new Error('so ngày thường');
+  eq(F.expiryStudy(bars.slice(0, 10)), null);
+  const h = F.addOi({ '2026-12-21': { a: 1 } }, { date: '2026-12-22', contracts: [{ code: 'b', oi: 5 }, { code: 'c', oi: null }] }); eq(h['2026-12-22'].b, 5); eq(Object.keys(h).length, 2); eq('c' in h['2026-12-22'], false);
+});
 test('chọn chứng quyền theo nhận định', function () {
   const now = Date.parse('2026-12-22T08:00:00Z');
   const terms = W.parseTerms('CHPG2640|SSI|21000|2|20270405|20270401|20260901\nCHPG2653|VPBANKS|20600|3|20270426|20270422|20260901\nCHPG2601|SSI|20000|2|20270105|20270101|20260901');
