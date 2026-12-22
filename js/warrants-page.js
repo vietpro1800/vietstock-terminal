@@ -55,6 +55,7 @@ VST.auth.guard().then(function (ctx) {
     effLev: { label: 'Đòn bẩy', title: 'Đòn bẩy hiệu dụng: cổ phiếu tăng 1% thì chứng quyền tăng khoảng bấy nhiêu %', html: (r) => (r.effLev == null ? '—' : num(r.effLev, 1)) },
     theo: { label: 'Giá lý thuyết', title: 'Black-Scholes theo biến động lịch sử (đồng)', html: (r) => num(r.theo) },
     diff: { label: 'So lý thuyết', title: 'Giá thị trường cao (đắt) hay thấp (rẻ) hơn giá lý thuyết', html: (r) => (r.ivWeak ? '<span class="dim">—</span>' : '<span class="' + (r.diff == null ? '' : r.diff <= -0.05 ? 'up' : r.diff >= 0.05 ? 'down' : '') + '">' + (r.diff > 9.99 ? '> 999%' : pct(r.diff, 0, true)) + '</span>') },
+    peer: { label: 'So cùng cơ sở', title: 'Đắt hay rẻ hơn mức các chứng quyền cùng cổ phiếu đang giao dịch (theo đường biến động ngụ ý chung)', html: (r) => (r.peer == null ? '—' : '<span class="' + (r.peer <= -0.05 ? 'up' : r.peer >= 0.05 ? 'down' : '') + '">' + pct(r.peer, 0, true) + '</span>') },
     iv: { label: 'BĐ ngụ ý', title: 'Biến động ngụ ý: mức biến động mà giá thị trường đang trả tiền', html: (r) => (r.iv == null ? '—' : (r.ivWeak ? '<span class="dim" title="Giá ở mức thấp nhất 10 đồng nên số này chỉ là cận trên">≤ ' : '<span>') + pct(r.iv, 0) + '</span>') },
     sigma: { label: 'BĐ lịch sử', title: 'Biến động lịch sử của cổ phiếu cơ sở, năm hóa', html: (r) => pct(r.sigma, 0) },
     delta: { label: 'Delta', title: 'Giá trị quyền của 1 cổ phiếu thay đổi bao nhiêu khi cổ phiếu tăng 1 đồng', html: (r) => num(r.delta, 2) },
@@ -65,7 +66,7 @@ VST.auth.guard().then(function (ctx) {
   };
   const COLSETS = {
     trade: { label: 'Giao dịch', cols: ['sym', 'under', 'issuer', 'price', 'chg', 'vol', 'value', 'S', 'strike', 'ratio', 'days', 'state', 'toBreakeven', 'effLev', 'diff'] },
-    value: { label: 'Định giá', cols: ['sym', 'under', 'price', 'chg', 'theo', 'diff', 'iv', 'sigma', 'S', 'strike', 'breakeven', 'toBreakeven', 'probBe', 'days', 'value'] },
+    value: { label: 'Định giá', cols: ['sym', 'under', 'price', 'chg', 'theo', 'diff', 'peer', 'iv', 'sigma', 'S', 'strike', 'breakeven', 'toBreakeven', 'probBe', 'days', 'value'] },
     risk: { label: 'Rủi ro', cols: ['sym', 'under', 'price', 'chg', 'state', 'moneyness', 'effLev', 'delta', 'gamma', 'thetaPct', 'vega', 'probBe', 'days', 'value'] },
   };
   if (!COLSETS[state.cols]) state.cols = 'trade';
@@ -265,6 +266,7 @@ VST.auth.guard().then(function (ctx) {
       return Object.assign({}, t, W.analyze(t, { price: price, S: u.S, sigma: state.hv === 20 ? u.hv20 || u.hv60 : u.hv60 || u.hv20, r: cfg.rate, now: now }),
         { chg: chg, vol: vol, value: vol != null && price ? vol * price : null, avgValue: avg, underChg: u.chg, hv20: u.hv20, hv60: u.hv60 });
     });
+    W.peerGaps(state.rows, cfg.rate);
   }
 
   // ---------- Vẽ ----------

@@ -16,6 +16,7 @@
     { id: 'days', label: 'Thời gian còn lại', groups: [['short', 'Dưới 45 ngày'], ['mid', '45–120 ngày'], ['long', 'Trên 120 ngày']], of: (x) => (x.days < 45 ? 'short' : x.days <= 120 ? 'mid' : 'long') },
     { id: 'rich', label: 'Biến động ngụ ý so với lịch sử', groups: [['low', 'Dưới 1,2 lần'], ['mid', '1,2–1,8 lần'], ['high', 'Trên 1,8 lần']], of: (x) => (x.rich == null ? null : x.rich < 1.2 ? 'low' : x.rich <= 1.8 ? 'mid' : 'high') },
     { id: 'self', label: 'Biến động ngụ ý so với chính mã 20 phiên', groups: [['cheap', 'Rẻ hơn thường lệ'], ['usual', 'Như thường lệ'], ['dear', 'Đắt hơn thường lệ']], of: (x) => (x.self == null ? null : x.self < -0.03 ? 'cheap' : x.self > 0.03 ? 'dear' : 'usual') },
+    { id: 'peer', label: 'Giá so với mã cùng cơ sở', groups: [['cheap', 'Rẻ hơn từ 10%'], ['fair', 'Ngang nhau'], ['dear', 'Đắt hơn từ 10%']], of: (x) => (x.peer == null ? null : x.peer <= -0.1 ? 'cheap' : x.peer >= 0.1 ? 'dear' : 'fair') },
     { id: 'spike', label: 'Khối lượng chứng quyền', groups: [['yes', 'Từ 2 lần trung bình 20 phiên'], ['no', 'Bình thường']], of: (x) => (x.spike == null ? null : x.spike >= 2 ? 'yes' : 'no') },
     { id: 'price', label: 'Thị giá chứng quyền', groups: [['low', 'Dưới 200 đồng'], ['mid', '200–1.000 đồng'], ['high', 'Trên 1.000 đồng']], of: (x) => (x.price < 200 ? 'low' : x.price <= 1000 ? 'mid' : 'high') },
   ];
@@ -53,7 +54,7 @@
       const prev = ivs.slice(-20).filter((x) => x != null);
       ivs.push(iv);
       if (k == null || i < 5 || !(b.volume > 0) || price < 30 || days < 3) continue;
-      out.push({ sym: term.sym, under: term.under, i: i, day: d, time: b.time, price: price, S: S, trend: u.trend[k], mom: u.mom[k], money: S / term.strike - 1, days: days, iv: iv,
+      out.push({ sym: term.sym, under: term.under, strike: term.strike, ratio: term.ratio, type: term.type, i: i, day: d, time: b.time, price: price, S: S, trend: u.trend[k], mom: u.mom[k], money: S / term.strike - 1, days: days, iv: iv,
         rich: iv != null && u.hv[k] ? iv / u.hv[k] : null, self: iv != null && prev.length >= 10 ? iv - prev.reduce((a, x) => a + x, 0) / prev.length : null,
         spike: spike, avgValue: val / Math.min(20, i + 1), last: i === bars.length - 1 });
     }
@@ -71,13 +72,16 @@
         const end = Date.now() + (ms || 30);
         while (at < terms.length) {
           const t = terms[at++], u = us[t.under] || (us[t.under] = underSeries(data.under[t.under]));
-          rowsOf(t, data.bars[t.sym], u, o).forEach((x) => rows.push(tag(x)));
+          rowsOf(t, data.bars[t.sym], u, o).forEach((x) => rows.push(x));
           if (Date.now() > end) break;
         }
         return at >= terms.length;
       },
       progress: () => (terms.length ? at / terms.length : 1),
       result: function () {
+        const by = {}; rows.forEach((x) => { (by[x.day] = by[x.day] || []).push(x); });
+        Object.keys(by).forEach((d) => VST.warrants.peerGaps(by[d], o.rate));   // so từng ngày với các mã cùng cơ sở của chính ngày đó
+        rows.forEach(tag);
         let s = 0; Object.keys(data.under).forEach((k) => { const b = data.under[k]; if (b && b.length) s = Math.max(s, dayOf(b[b.length - 1].time)); });
         return { rows: rows, bars: data.bars, under: data.under, umap: Object.keys(us).reduce((m, k) => { m[k] = us[k].map; return m; }, {}), session: s, count: terms.length };
       },

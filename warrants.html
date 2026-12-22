@@ -4,18 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20270620"></script>
-  <script src="js/clock.js?v=20270620"></script>
-  <script src="js/pane-max.js?v=20270620"></script>
-  <script src="js/tips.js?v=20270620"></script>
-  <script src="js/sym-menu.js?v=20270620"></script>
+  <script src="js/theme.js?v=20270621"></script>
+  <script src="js/clock.js?v=20270621"></script>
+  <script src="js/pane-max.js?v=20270621"></script>
+  <script src="js/tips.js?v=20270621"></script>
+  <script src="js/sym-menu.js?v=20270621"></script>
   <title>Chứng quyền &amp; Phái sinh · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270620">
-  <link rel="stylesheet" href="css/warrants.css?v=20270620">
+  <link rel="stylesheet" href="css/style.css?v=20270621">
+  <link rel="stylesheet" href="css/warrants.css?v=20270621">
 </head>
 <body class="fitpage-xl">
   <header class="topbar">
@@ -100,9 +100,9 @@
           <label class="cwp-f cwk-range"><span id="cwk-target"></span><input type="range" min="-20" max="40" step="1" data-k="moveR" aria-label="Thay đổi giá cổ phiếu cơ sở"></label>
         </div>
         <div id="cwk-sum" aria-live="polite"></div>
-        <h3 class="fup-sub">Lãi nếu đúng (dọc) và lỗ nếu đứng yên (ngang)</h3>
+        <div id="cwk-view" class="seg cwk-view" role="group" aria-label="Biểu đồ"><button type="button" data-view="win" title="Dọc: lãi nếu đúng. Ngang: lãi lỗ nếu cổ phiếu đứng yên">Lãi và rủi ro</button><button type="button" data-view="iv" title="Dọc: biến động ngụ ý. Ngang: giá thực hiện so với giá hiện tại">Mã nào đang rẻ</button></div>
         <div id="cwk-chart"></div>
-        <p class="cwp-hint">Giả định biến động ngụ ý giữ nguyên, đã trừ phí mua bán và thuế. Chấm càng cao và càng về bên phải càng tốt.</p>
+        <p id="cwk-hint" class="cwp-hint"></p>
       </section>
       <section class="panel cwk-list fit-col">
         <h2>Xếp hạng</h2>
@@ -192,20 +192,20 @@
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20270620"></script>
-  <script src="js/auth.js?v=20270620"></script>
-  <script src="js/data.js?v=20270620"></script>
-  <script src="js/market-clock.js?v=20270620"></script>
-  <script src="js/warrants-data.js?v=20270620"></script>
-  <script src="js/warrants.js?v=20270620"></script>
-  <script src="js/futures.js?v=20270620"></script>
-  <script src="js/mini-chart.js?v=20270620"></script>
-  <script src="js/cw-bulletin.js?v=20270620"></script>
-  <script src="js/futures-page.js?v=20270620"></script>
-  <script src="js/warrants-pick.js?v=20270620"></script>
-  <script src="js/cw-study.js?v=20270620"></script>
-  <script src="js/cw-study-view.js?v=20270620"></script>
-  <script src="js/price-alerts.js?v=20270620"></script>
-  <script src="js/warrants-page.js?v=20270620"></script>
+  <script src="js/config.js?v=20270621"></script>
+  <script src="js/auth.js?v=20270621"></script>
+  <script src="js/data.js?v=20270621"></script>
+  <script src="js/market-clock.js?v=20270621"></script>
+  <script src="js/warrants-data.js?v=20270621"></script>
+  <script src="js/warrants.js?v=20270621"></script>
+  <script src="js/futures.js?v=20270621"></script>
+  <script src="js/mini-chart.js?v=20270621"></script>
+  <script src="js/cw-bulletin.js?v=20270621"></script>
+  <script src="js/futures-page.js?v=20270621"></script>
+  <script src="js/warrants-pick.js?v=20270621"></script>
+  <script src="js/cw-study.js?v=20270621"></script>
+  <script src="js/cw-study-view.js?v=20270621"></script>
+  <script src="js/price-alerts.js?v=20270621"></script>
+  <script src="js/warrants-page.js?v=20270621"></script>
 </body>
 </html>

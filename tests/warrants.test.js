@@ -170,5 +170,11 @@ test('chọn chứng quyền theo nhận định', function () {
   p.forEach(function (x) { if (!(x.flat < 0 && x.down < x.flat)) throw new Error('đứng yên / đi ngược'); near(W.pick([x.row], Object.assign({}, o, { target: x.need }))[0].win, 0, 1e-6, 'giá hòa vốn'); });
   eq(W.pick(rows, Object.assign({}, o, { valueMin: 2e9 })).length, 0);
 });
+test('so với mã cùng cơ sở: mã bị định giá thấp / cao hơn đường chung được nhận ra', function () {
+  const rows = []; for (let i = 0; i < 12; i++) { const K = 16000 + i * 800, iv = 0.5 + 0.3 * Math.pow(Math.log(K / 20000), 2) + (i === 4 ? -0.12 : i === 8 ? 0.12 : 0), t = { sym: 'C' + i, under: 'HPG', strike: K, ratio: 2, type: 'C', days: 120, S: 20000, avgValue: 1e8 }; t.price = W.bs({ S: 20000, K: K, T: 120 / 365, r: 0.045, sigma: iv }).price / 2; t.iv = iv; rows.push(t); }
+  W.peerGaps(rows, 0.045); if (!(rows[4].peer < -0.1)) throw new Error('mã rẻ ' + rows[4].peer); if (!(rows[8].peer > 0.1)) throw new Error('mã đắt ' + rows[8].peer);
+  rows.forEach((r, i) => { if (i !== 4 && i !== 8 && Math.abs(r.peer) > 0.03) throw new Error(i + ' ' + r.peer); });
+  const few = rows.slice(0, 5); W.peerGaps(few, 0.045); if (few.some((r) => r.peer !== null)) throw new Error('dưới 6 mã phải để trống');
+});
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);
