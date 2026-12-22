@@ -4,18 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20270642"></script>
-  <script src="js/clock.js?v=20270642"></script>
-  <script src="js/pane-max.js?v=20270642"></script>
-  <script src="js/tips.js?v=20270642"></script>
-  <script src="js/sym-menu.js?v=20270642"></script>
+  <script src="js/theme.js?v=20270643"></script>
+  <script src="js/clock.js?v=20270643"></script>
+  <script src="js/pane-max.js?v=20270643"></script>
+  <script src="js/tips.js?v=20270643"></script>
+  <script src="js/sym-menu.js?v=20270643"></script>
   <title>Chứng quyền &amp; Phái sinh · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270642">
-  <link rel="stylesheet" href="css/warrants.css?v=20270642">
+  <link rel="stylesheet" href="css/style.css?v=20270643">
+  <link rel="stylesheet" href="css/warrants.css?v=20270643">
 </head>
 <body class="fitpage-xl">
   <header class="topbar">
@@ -40,6 +40,7 @@
         <button type="button" role="tab" data-tab="pick">Chọn theo nhận định</button>
         <button type="button" role="tab" data-tab="study">Kiểm chứng</button>
         <button type="button" role="tab" data-tab="futures">Phái sinh VN30</button>
+        <button type="button" role="tab" data-tab="strat">Chiến lược phái sinh</button>
       </div>
       <p id="cwp-line" class="cwp-line dim">Đang tải…</p>
       <button id="cwp-news-btn" type="button" class="btn btn-sm" title="Viết sẵn bản tin chứng quyền và phái sinh từ số liệu phiên gần nhất">Soạn bản tin</button>
@@ -106,7 +107,7 @@
       </section>
       <section class="panel cwk-list fit-col">
         <h2>Xếp hạng</h2>
-        <div class="table-scroll fit-grow cwp-scroll"><table class="board fit-sticky cwp-table cwk-table"><thead><tr><th>Mã</th><th class="num">Giá</th><th class="num">Giá ước tính</th><th class="num">Nếu đúng</th><th class="num">Nếu đứng yên</th><th class="num">Nếu đi ngược 5%</th><th class="num" title="Lãi nếu đúng chia cho lỗ nếu đi ngược 5%">Lời/lỗ</th><th class="num" title="Giá cổ phiếu cơ sở cần có vào ngày đó để hòa vốn">Hòa vốn lúc đó</th><th class="num">Ngày còn</th><th class="num">GTGD</th><th><span class="sr-only">So sánh</span></th></tr></thead><tbody id="cwk-body"></tbody></table></div>
+        <div class="table-scroll fit-grow cwp-scroll"><table class="board fit-sticky cwp-table cwk-table"><thead><tr><th>Mã</th><th class="num">Giá</th><th class="num">Giá ước tính</th><th class="num">Nếu đúng</th><th class="num">Nếu đứng yên</th><th class="num">Nếu đi ngược 5%</th><th class="num" title="Lãi nếu đúng chia cho lỗ nếu đi ngược 5%">Lời/lỗ</th><th class="num" title="Giá cổ phiếu cơ sở cần có vào ngày đó để hòa vốn">Hòa vốn lúc đó</th><th class="num">Ngày còn</th><th class="num" title="Giá trị giao dịch trung bình 20 phiên">GTGD TB</th><th><span class="sr-only">So sánh</span></th></tr></thead><tbody id="cwk-body"></tbody></table></div>
       </section>
     </div>
     <!-- ===== Kiểm chứng ===== -->
@@ -169,6 +170,25 @@
         <div id="fup-calc-body"></div>
       </section>
     </div>
+
+    <!-- ===== Chiến lược phái sinh ===== -->
+    <div class="cwp-pane fsl" data-pane="strat" hidden>
+      <section class="panel fsl-list fit-col">
+        <div id="fsl-form" class="fsl-form"></div>
+        <div id="fsl-sum" aria-live="polite"></div>
+        <div class="table-scroll fit-grow cwp-scroll"><table class="board fit-sticky cwp-table cws-table fsl-table"><thead><tr><th>Chiến lược</th><th class="num" title="Tổng điểm sau phí, 1 hợp đồng">Điểm</th><th class="num" title="Lãi so với độ dao động, trên 1 là tốt">Sharpe</th><th class="num" title="Mức lỗ lớn nhất tính từ đỉnh, theo điểm">Sụt giảm</th><th class="num">Số lệnh</th><th class="num">Thắng</th><th class="num" title="Điểm ở 30% thời gian cuối">30% cuối</th><th>Trạng thái</th><th title="Có lợi thế: lãi ở cả 70% đầu và 30% cuối, t từ 2, ít nhất 15 lệnh">Kết luận</th></tr></thead><tbody id="fsl-body"></tbody></table></div>
+        <p class="cwp-hint">Tham số mặc định, tín hiệu cuối phiên, khớp giá mở cửa phiên sau. Giá đã nối qua các kỳ đáo hạn, giữ qua kỳ tính thêm hai lần phí. Thử hơn 50 chiến lược thì một vài cái đẹp do may rủi.</p>
+      </section>
+      <section class="panel fsl-detail fit-pane">
+        <h2 id="fsl-title">Chọn một chiến lược</h2>
+        <p id="fsl-desc" class="cwp-hint fup-first"></p>
+        <p class="mch-legend"><span class="mch-a">Chiến lược</span><span class="mch-c">Luôn giữ mua</span></p>
+        <div id="fsl-chart"></div>
+        <div id="fsl-stats" class="fup-stats cws-stats"></div>
+        <h3 class="fup-sub">Lệnh gần nhất (điểm sau phí)</h3>
+        <div class="table-scroll"><table class="board fup-mv"><thead><tr><th>Chiều</th><th>Vào</th><th>Ra</th><th class="num">Giá vào</th><th class="num">Giá ra</th><th class="num">Điểm</th></tr></thead><tbody id="fsl-trades"></tbody></table></div>
+      </section>
+    </div>
   </main>
 
   <dialog id="cwp-detail" class="cwd" aria-labelledby="cwd-sym"></dialog>
@@ -203,20 +223,21 @@
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20270642"></script>
-  <script src="js/auth.js?v=20270642"></script>
-  <script src="js/data.js?v=20270642"></script>
-  <script src="js/market-clock.js?v=20270642"></script>
-  <script src="js/warrants-data.js?v=20270642"></script>
-  <script src="js/warrants.js?v=20270642"></script>
-  <script src="js/futures.js?v=20270642"></script>
-  <script src="js/mini-chart.js?v=20270642"></script>
-  <script src="js/cw-bulletin.js?v=20270642"></script>
-  <script src="js/futures-page.js?v=20270642"></script>
-  <script src="js/warrants-pick.js?v=20270642"></script>
-  <script src="js/cw-study.js?v=20270642"></script>
-  <script src="js/cw-study-view.js?v=20270642"></script>
-  <script src="js/price-alerts.js?v=20270642"></script>
-  <script src="js/warrants-page.js?v=20270642"></script>
+  <script src="js/config.js?v=20270643"></script>
+  <script src="js/auth.js?v=20270643"></script>
+  <script src="js/data.js?v=20270643"></script>
+  <script src="js/market-clock.js?v=20270643"></script>
+  <script src="js/warrants-data.js?v=20270643"></script>
+  <script src="js/warrants.js?v=20270643"></script>
+  <script src="js/futures.js?v=20270643"></script>
+  <script src="js/mini-chart.js?v=20270643"></script>
+  <script src="js/cw-bulletin.js?v=20270643"></script>
+  <script src="js/futures-page.js?v=20270643"></script>
+  <script src="js/futures-lab-page.js?v=20270643"></script>
+  <script src="js/warrants-pick.js?v=20270643"></script>
+  <script src="js/cw-study.js?v=20270643"></script>
+  <script src="js/cw-study-view.js?v=20270643"></script>
+  <script src="js/price-alerts.js?v=20270643"></script>
+  <script src="js/warrants-page.js?v=20270643"></script>
 </body>
 </html>
