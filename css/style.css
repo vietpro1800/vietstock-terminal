@@ -3012,6 +3012,34 @@ body.shell {
 @media (min-width: 768px) { .shell-boot-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .shell-boot-grid i:nth-child(n+3) { display: block; } .shell-boot-grid i:first-child { grid-column: span 2; } }
 .shell-frame.booting { background: transparent; }
 
+/* Danh mục theo dõi nổi ở khung (js/shell-watch.js, từ 1200px): .shell-body bọc vùng trang + ngăn bên phải. */
+.shell-body { flex: 1; min-height: 0; display: flex; }
+.shell-body > .shell-frames { flex: 1; min-width: 0; }
+.shell-wl, .shell-wl-btn { display: none; }
+@media (min-width: 1200px) {
+  .shell-wl-btn { display: inline-flex; }
+  .shell-wl-btn svg { fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .shell-wl-btn[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+  .shell-wl:not([hidden]) {
+    display: flex; flex-direction: column; flex: none; width: 272px; min-height: 0;
+    background: var(--sheen), var(--bg-panel); border-left: 1px solid var(--border);
+  }
+  .swl-head { display: flex; align-items: center; gap: var(--sp-2); padding: 8px 6px 8px 12px; border-bottom: 1px solid var(--border); }
+  .swl-head b { flex: 1; font-size: var(--fs-md); }
+  .swl-x { width: 32px; height: 32px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-dim); font-size: 20px; cursor: pointer; }
+  .swl-x:hover { background: var(--tint); color: var(--text); }
+  .swl-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .swl-table { width: 100%; border-collapse: collapse; font-size: var(--fs-md); }
+  .swl-table th { position: sticky; top: 0; z-index: 1; padding: 6px 10px; background: var(--bg-panel); color: var(--text-dim); font-size: var(--fs-xs); font-weight: 600; text-align: left; }
+  .swl-table td { padding: 6px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  .swl-table .num { text-align: right; }
+  .swl-table tbody tr[data-sym] { cursor: pointer; }
+  .swl-table tbody tr[data-sym]:hover { background: var(--row-hover); }
+  .swl-table tbody tr:focus-visible { outline: none; box-shadow: inset var(--ring); }
+  .swl-s { font-weight: 600; }
+  .swl-foot { margin: 0; padding: 6px 12px; border-top: 1px solid var(--border); font-size: var(--fs-xs); }
+}
+
 /* Chia đôi màn hình (js/shell.js setupSplit, từ 1200px): trang đang mở nửa trái, trang ghim (.split-r) nửa phải, vạch kéo ở giữa. */
 .shell-split-btn, .shell-split-bar, .shell-split-drop { display: none; }
 @media (min-width: 1200px) {

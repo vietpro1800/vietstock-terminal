@@ -98,6 +98,9 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   chọn trang khác thì trang đó nửa trái; bấm tab trang ghim = xem cả màn hình; vạch `.shell-split-bar` kéo đổi tỷ lệ 25–75% (`--split`, `localStorage` `vst.shell.split.v1`), nhấn đúp chia đều. `auth.js` coi `.split-r` là đang hiện (không tự dừng).
   Kéo một tab của thanh thả vào ô `.shell-split-drop` (nửa phải) hoặc lệnh "Ghim bên phải: <trang>" trong ô tìm nhanh → `pinPage(id)` (trang chưa mở thì tạo khung rồi trả trang trái); trang ghim nhớ ở `vst.shell.split.v1` `{ pos, id }`, mở lại sau 2,5 giây (`restoreSplit`).
   Phím `Alt+\\` (`auth.js` `isSplitKey`, `VST.shell.split`) bật / tắt chia đôi; lệnh "Đổi bên hai trang" (`swapSplit`).
+  **Danh mục theo dõi nổi** (`js/shell-watch.js`, chỉ `index.html`, nạp sau `shell.js`; `VST.shellWatch`): từ 1200px nút `#shell-wl-btn` / `Alt+W` / lệnh trong ô tìm nhanh mở ngăn `#shell-wl` bên phải (JS bọc `#shell-frames` + ngăn trong `.shell-body`),
+  danh sách = `vst.board.v1` (chung Đồ thị kỹ thuật), giá nến ngày `VndirectSource` + realtime `SsiBoardFeed` khi ngăn mở và tab hiện; bấm mã → Đồ thị kỹ thuật (liên kết mã khi chia đôi). Trạng thái mở `vst.shell.wl.v1`. Kiểm thử: `node tests/shell-watch.test.js`.
+  `auth.js` `route()` ở chính khung dùng `VST.shell` (menu chuột phải trên thanh trạng thái dưới không tải lại web).
   **Tự xếp tab** (từ 1200px): kéo tab thả lên tab khác trên thanh → đổi thứ tự, lưu theo thị trường ở `vst.shell.order.v1` (`pagesOf` xếp theo danh sách này sau `MARKETS[].order`); lệnh "Đặt lại thứ tự tab".
   **Liên kết mã**: khi chia đôi, `VST.nav.open('<trang ghim>.html?symbol=…')` từ trang bên trái chỉ đổi mã ở trang ghim (viền `.split-flash`), không chuyển trang bên trái (bấm tab vẫn mở cả màn hình).
   **Chuyển tab bằng phím**: `Alt+1…9` (theo `e.code` Digit1–9, cả trong trang con — `auth.js` `tabKey` gọi `VST.shell.tab(n)`) mở tab thứ n của hàng tab thị trường đang chọn; chú thích tab ghi "(Alt+n)".
