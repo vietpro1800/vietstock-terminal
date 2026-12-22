@@ -978,6 +978,35 @@
     };
   }
 
+
+  // Đại vận Tứ trụ: dương nam / âm nữ đi thuận (đếm ngày đến tiết sau), ngược lại đi nghịch (đếm ngày về tiết trước);
+  // tuổi khởi vận = số ngày / 3 (làm tròn, tối thiểu 1). Mỗi vận 10 năm, can chi tháng tiến / lùi một bậc.
+  function baziLuck(birth, opts) {
+    const z = bazi(birth);
+    if (!z) return null;
+    opts = opts || {};
+    const jd = T.jdFromDate(birth.d, birth.m, birth.y);
+    const yearCan = z.pillars[3].can;
+    const fwd = (yearCan % 2 === 0) === (birth.male !== false);
+    const m0 = tietMonthChi(jd);
+    let n = 0;
+    if (fwd) { while (tietMonthChi(jd + n + 1) === m0 && n < 40) n++; n++; } else { while (tietMonthChi(jd - n - 1) === m0 && n < 40) n++; n++; }
+    const start = Math.max(1, Math.round(n / 3));
+    const mp = z.pillars[2];
+    const nowY = opts.year || dayFromMs(opts.nowMs != null ? opts.nowMs : Date.now()).y;
+    const age = nowY - birth.y; // tuổi tròn theo năm dương
+    const list = [];
+    for (let i = 1; i <= 8; i++) {
+      const c = mod(mp.can + (fwd ? i : -i), 10), ch = mod(mp.chi + (fwd ? i : -i), 12);
+      const from = start + (i - 1) * 10;
+      list.push({ i: i, can: c, chi: ch, name: T.canChiName(c, ch), from: from, to: from + 9, year: birth.y + from,
+        god: thapThan(z.dayCan, c), el: CAN_EL[c], now: age >= from && age < from + 10 });
+    }
+    const vy = T.yearCanChi(nowY);
+    return { forward: fwd, days: n, start: start, list: list, age: age,
+      year: { y: nowY, name: T.canChiName(vy.can, vy.chi), god: thapThan(z.dayCan, vy.can) } };
+  }
+
   VST.tuviPro = {
     TIET_KHI: TIET_KHI, TRUC: TRUC, TU: TU, THAN: THAN, WEEKDAYS: WEEKDAYS, TRANG_SINH: TRANG_SINH, BAC_SI: BAC_SI, THAI_TUE: THAI_TUE,
     GOOD_STARS: GOOD_STARS, BAD_STARS: BAD_STARS, CUNG_Y: CUNG_Y, STAR_Y: STAR_Y, GUA: GUA, BT_NAMES: BT_NAMES,
@@ -985,7 +1014,7 @@
     jdToDate: jdToDate, day: day, dayFromMs: dayFromMs, addDays: addDays, month: month,
     chartPro: chartPro, interpret: interpret, chiLink: chiLink, kuaOf: kuaOf, pair: pair, age: age,
     industryFit: industryFit, symbolFit: symbolFit, tradeDays: tradeDays,
-    bazi: bazi, thapThan: thapThan, THAP_THAN_Y: THAP_THAN_Y, TANG_CAN: TANG_CAN,
+    bazi: bazi, baziLuck: baziLuck, thapThan: thapThan, THAP_THAN_Y: THAP_THAN_Y, TANG_CAN: TANG_CAN,
     people: people, PEOPLE_MAX: PEOPLE_MAX,
     basketToday: basketToday,
     NAP_AM_Y: NAP_AM_Y, lyThuanPhong: lyThuanPhong, dayLuck: dayLuck,
