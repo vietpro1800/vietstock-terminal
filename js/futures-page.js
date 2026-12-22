@@ -151,5 +151,15 @@ VST.futuresPage = function (ctx) {
     }
   }
 
-  return { show: show, refresh: refresh, setSnapshot: function (s) { if (!s || !s.date) return false; st.snap = s; try { localStorage.setItem(SNAP, JSON.stringify(s)); } catch (e) { /* bỏ qua */ } if (st.at) renderContracts(); return true; } };
+  // Số liệu cho bản tin (js/cw-bulletin.js); tải nếu chưa có.
+  async function bulletin() {
+    if (!st.at) await refresh();
+    while (st.loading) await new Promise((r) => setTimeout(r, 200));
+    if (!st.at) return null;
+    const now = Date.now(), b = st.bars.VN30F1M, c = F.contracts(b[b.length - 1].time * 1000 + 5 * 3600000)[0], day = dayOf(b[b.length - 1].time);
+    const s = Date.parse(st.snap.date) / 86400000 === day ? st.snap.contracts.find((x) => x.code === c.code) : null;
+    return { name: c.name, bars: b, index: st.bars.VN30, sessions: F.sessionsLeft(c.last, now), oi: s && s.oi, foreign: s ? s.fBuy - s.fSell : 0 };
+  }
+
+  return { bulletin: bulletin, show: show, refresh: refresh, setSnapshot: function (s) { if (!s || !s.date) return false; st.snap = s; try { localStorage.setItem(SNAP, JSON.stringify(s)); } catch (e) { /* bỏ qua */ } if (st.at) renderContracts(); return true; } };
 };

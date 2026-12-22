@@ -12,11 +12,17 @@
   const src = (s) => (isWorld(s) && world ? world : vn);
   if (qs.get('theme') === 'light') document.documentElement.dataset.theme = 'light';
 
+  // Hai nhóm mã không trùng nhau: chỉnh thuật toán theo nhóm a, kiểm lại ở nhóm b.
+  const SETS = {
+    a: 'HPG,FPT,VCB,SSI,MWG,VNM,DIG,GAS,TCB,VIC,PVD,HSG,DGC,REE,KBC,NLG,VND,STB,PNJ,DPM,GEX,VCI,CTD,BSR,HAG,PC1,ANV,SHS,IDC,CEO',
+    b: 'MBB,ACB,BID,CTG,VPB,HDB,VHM,VRE,NVL,PDR,DXG,HCM,VIX,DCM,PVS,PVT,NKG,VHC,GMD,POW,HVN,VJC,SAB,MSN,BCM,FRT,DGW,TCH,HDG,MBS',
+  };
+
   async function evalPage() {
     document.getElementById('cell').hidden = true;
     out.hidden = false;
     const say = (t) => { out.textContent += t + '\n'; };
-    const syms = (qs.get('symbols') || 'HPG,FPT,VCB,SSI,MWG,VNM,DIG,GAS,TCB,VIC').split(',').map(clean).filter(Boolean).slice(0, 60);
+    const syms = (qs.get('symbols') || SETS[qs.get('set')] || SETS.a).split(',').map(clean).filter(Boolean).slice(0, 60);
     const to = Math.floor(Date.now() / 1000), from = to - (Math.min(10, +qs.get('years') || 5)) * 365 * 86400;
     const series = [];
     if (qs.get('sim')) for (let k = 1; k <= Math.min(60, +qs.get('sim')); k++) series.push({ symbol: 'SIM' + k, bars: E.sim(900, k) });
@@ -28,11 +34,17 @@
     const tune = {};
     (qs.get('tune') || '').split(',').forEach((t) => { const p = t.split(':'); if (/^[a-zA-Z]+$/.test(p[0]) && isFinite(p[1])) tune[p[0]] = +p[1]; });
     series.forEach((x) => { const u = VST.universe && VST.universe.info[x.symbol]; x.limit = u ? { hose: 0.07, hnx: 0.1, upcom: 0.15 }[u.exchange] : 0; });
+    const CK = VST.chartAutoCheck;
     const run = async (name, A) => {
-      const parts = [];
-      for (let k = 0; k < series.length; k++) { parts.push(series[k]); if (k % 5 === 4) { st.textContent = name + ' ' + (k + 1); await new Promise((r) => setTimeout(r, 0)); } }
-      say('\n== ' + name + ' ==\n' + E.text(E.evaluate(A, parts, { step: +qs.get('step') || 10, tune: tune })));
-      await new Promise((r) => setTimeout(r, 0));
+      const rows = {};
+      let t = 0;
+      for (let k = 0; k < series.length; k++) {
+        const q = CK.runner(A, series[k].bars, { limit: series[k].limit, tune: tune, rows: rows, bands: qs.get('bands') !== '0', detail: qs.get('detail') !== '0', step: +qs.get('step') || 5 }), t0 = performance.now();
+        while (!q.next(200)) await new Promise((r) => setTimeout(r, 0));
+        t += performance.now() - t0;
+        st.textContent = name + ' ' + (k + 1) + '/' + series.length;
+      }
+      say('\n== ' + name + ' == ' + Math.round(t / series.length) + ' ms/mã\n' + CK.text(rows));
     };
     if (qs.get('old') !== '0') {
       try {

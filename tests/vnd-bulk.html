@@ -58,7 +58,7 @@
     } catch (e) { serr++; }
   }), 10);
   log('Từng mã (10 song song): ' + Math.round(performance.now() - t0) + ' ms cho ' + syms.length + ' mã, lỗi ' + serr);
-  let same = 0, diff = 0, only1 = 0, only2 = 0; const ex = [];
+  let priceDiff = 0, same = 0, diff = 0, only1 = 0, only2 = 0; const ex = [], more = [];
   syms.forEach((s) => {
     const j = single[s], b = bulk[s] || {};
     if (!j || !j.t) { if (Object.keys(b).length) only2 += Object.keys(b).length; return; }
@@ -69,12 +69,15 @@
       if (!x) { only1++; if (ex.length < 12) ex.push(s + ' ' + d + ' chỉ có ở dchart'); return; }
       const y = [j.o[i], j.h[i], j.l[i], j.c[i], j.v[i]];
       const ok = y.every((v, k) => Math.abs(v - x[k]) <= (k === 4 ? 1 : 0.0011));
-      if (ok) same++; else { diff++; if (ex.length < 12) ex.push(s + ' ' + d + ' dchart ' + y.join('/') + ' lô ' + x.join('/')); }
+      if (ok) same++; else { diff++; if (y.slice(0, 4).some((v, k) => Math.abs(v - x[k]) > 0.0011)) priceDiff++; if (ex.length < 6) ex.push(s + ' ' + d + ' dchart ' + y.join('/') + ' lô ' + x.join('/')); }
     });
-    Object.keys(b).forEach((d) => { if (!seen[d]) { only2++; if (ex.length < 12) ex.push(s + ' ' + d + ' chỉ có ở lô'); } });
+    const extra = Object.keys(b).filter((d) => !seen[d] && d !== day).sort(); // ngày đầu lệch giờ thì bỏ qua
+    only2 += extra.length;
+    if (extra.length) more.push(s + ' ' + extra.length + ' phiên ' + extra[0] + ' → ' + extra[extra.length - 1] + ' (KL ' + extra.reduce((a, d) => a + (b[d][4] || 0), 0) + ', giá ' + b[extra[0]].join('/') + ')');
   });
-  log('So từng nến: giống ' + same + ', khác ' + diff + ', chỉ có ở dchart ' + only1 + ', chỉ có ở lô ' + only2);
+  log('So từng nến: giống ' + same + ', khác ' + diff + ' (khác giá ' + priceDiff + ')' + ', chỉ có ở dchart ' + only1 + ', chỉ có ở lô ' + only2);
   log(ex.join('\n'));
+  log('Chỉ có ở lô, theo mã:\n' + more.join('\n'));
   log('XONG');
 })();
 </script>

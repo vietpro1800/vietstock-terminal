@@ -4,18 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20270570"></script>
-  <script src="js/clock.js?v=20270570"></script>
-  <script src="js/pane-max.js?v=20270570"></script>
-  <script src="js/tips.js?v=20270570"></script>
-  <script src="js/sym-menu.js?v=20270570"></script>
+  <script src="js/theme.js?v=20270572"></script>
+  <script src="js/clock.js?v=20270572"></script>
+  <script src="js/pane-max.js?v=20270572"></script>
+  <script src="js/tips.js?v=20270572"></script>
+  <script src="js/sym-menu.js?v=20270572"></script>
   <title>Chứng quyền &amp; Phái sinh · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270570">
-  <link rel="stylesheet" href="css/warrants.css?v=20270570">
+  <link rel="stylesheet" href="css/style.css?v=20270572">
+  <link rel="stylesheet" href="css/warrants.css?v=20270572">
 </head>
 <body class="fitpage-xl">
   <header class="topbar">
@@ -40,6 +40,7 @@
         <button type="button" role="tab" data-tab="futures">Phái sinh VN30</button>
       </div>
       <p id="cwp-line" class="cwp-line dim">Đang tải…</p>
+      <button id="cwp-news-btn" type="button" class="btn btn-sm" title="Viết sẵn bản tin chứng quyền và phái sinh từ số liệu phiên gần nhất">Soạn bản tin</button>
       <button id="cwp-terms-btn" type="button" class="btn btn-sm">Cập nhật số liệu</button>
       <button id="cwp-reload" type="button" class="btn btn-sm">Tải lại</button>
     </div>
@@ -78,6 +79,7 @@
           <button type="button" role="tab" data-side="under">Mã cơ sở</button>
           <button type="button" role="tab" data-side="issuer">Phát hành</button>
           <button type="button" role="tab" data-side="expiry">Đáo hạn</button>
+          <button type="button" role="tab" data-side="fresh">Mới</button>
         </div>
         <div id="cwp-side-body" class="fit-grow"></div>
       </section>
@@ -127,20 +129,30 @@
     </div>
   </dialog>
 
+  <dialog id="cwp-news" class="cwd cwd-news" aria-labelledby="cwb-title">
+    <div class="cwd-head"><h2 id="cwb-title">Bản tin chứng quyền và phái sinh</h2><button type="button" class="cwd-x" data-close aria-label="Đóng">×</button></div>
+    <div class="cwd-pad">
+      <p id="cwb-msg" class="cwp-hint" aria-live="polite"></p>
+      <textarea id="cwb-text" class="input" rows="22" spellcheck="false" aria-label="Nội dung bản tin, sửa được"></textarea>
+      <div class="cwd-actions"><button id="cwb-copy" type="button" class="btn btn-primary">Sao chép</button><button id="cwb-next" type="button" class="btn">Đổi cách viết</button></div>
+    </div>
+  </dialog>
+
   <footer class="footer">
     Điều khoản: bảng giá SSI. Giá: VNDirect, SSI. Giá lý thuyết theo mô hình Black-Scholes, chỉ để tham khảo.
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20270570"></script>
-  <script src="js/auth.js?v=20270570"></script>
-  <script src="js/data.js?v=20270570"></script>
-  <script src="js/market-clock.js?v=20270570"></script>
-  <script src="js/warrants-data.js?v=20270570"></script>
-  <script src="js/warrants.js?v=20270570"></script>
-  <script src="js/futures.js?v=20270570"></script>
-  <script src="js/mini-chart.js?v=20270570"></script>
-  <script src="js/futures-page.js?v=20270570"></script>
-  <script src="js/warrants-page.js?v=20270570"></script>
+  <script src="js/config.js?v=20270572"></script>
+  <script src="js/auth.js?v=20270572"></script>
+  <script src="js/data.js?v=20270572"></script>
+  <script src="js/market-clock.js?v=20270572"></script>
+  <script src="js/warrants-data.js?v=20270572"></script>
+  <script src="js/warrants.js?v=20270572"></script>
+  <script src="js/futures.js?v=20270572"></script>
+  <script src="js/mini-chart.js?v=20270572"></script>
+  <script src="js/cw-bulletin.js?v=20270572"></script>
+  <script src="js/futures-page.js?v=20270572"></script>
+  <script src="js/warrants-page.js?v=20270572"></script>
 </body>
 </html>
