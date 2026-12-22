@@ -62,7 +62,7 @@ VST.auth.guard().then(function (ctx) {
     days: oneOf(saved.days, DAYS, DAYS[0]),
     view: saved.view === 'cards' ? 'cards' : 'table',
     sort: saved.sort && typeof saved.sort.key === 'string' ? { key: saved.sort.key, dir: saved.sort.dir === 1 ? 1 : -1 } : { key: 'score', dir: -1 },
-    h: oneOf(saved.h, P.HORIZONS, 10), sdir: saved.sdir === -1 ? -1 : 1, ssort: { key: 'edge', dir: -1 },
+    h: oneOf(saved.h, P.HORIZONS, 10), sdir: saved.sdir === -1 ? -1 : 1, rg: oneOf(saved.rg, ['', 'up', 'dn'], ''), ssort: { key: 'edge', dir: -1 },
     rows: [], bySym: {}, cols: {}, failed: [], stats: null, statsLive: false,
     run: 0, loading: false, loaded: new Set(), loadedAt: 0,
     list: [], shown: 0, sel: null, selHit: null, selPat: null, own: {},
@@ -122,6 +122,7 @@ VST.auth.guard().then(function (ctx) {
     seg('ptn-view', (v) => { state.view = v; changed(); });
     seg('ptn-h', (v) => { state.h = +v; changed(true); });
     seg('ptn-sdir', (v) => { state.sdir = +v; changed(true); });
+    seg('ptn-rg', (v) => { state.rg = v; changed(true); });
     const box = (id, key, fn) => $(id).addEventListener('change', function () { state[key] = this.checked; if (fn) fn(this.checked); changed(); });
     box('ptn-forming', 'forming', (v) => { if (!v) state.onlyForming = false; });
     box('ptn-only-forming', 'onlyForming', (v) => { if (v) state.forming = true; });
@@ -199,7 +200,7 @@ VST.auth.guard().then(function (ctx) {
   function syncForm() {
     const on = (id, v) => $(id).querySelectorAll('button').forEach((b) => { const a = b.dataset.v === String(v); b.classList.toggle('active', a); b.setAttribute('aria-pressed', a); });
     $('ptn-presets').querySelectorAll('button').forEach((b) => { const a = b.dataset.preset === state.preset; b.classList.toggle('active', a); b.setAttribute('aria-pressed', a); });
-    on('ptn-within', state.onlyForming ? '' : state.within); on('ptn-liq', state.liq); on('ptn-view', state.view); on('ptn-h', state.h); on('ptn-sdir', state.sdir);
+    on('ptn-within', state.onlyForming ? '' : state.within); on('ptn-liq', state.liq); on('ptn-view', state.view); on('ptn-h', state.h); on('ptn-sdir', state.sdir); on('ptn-rg', state.rg);
     $('ptn-scope').value = state.scope;
     $('ptn-days').value = String(state.days);
     $('ptn-forming').checked = state.forming; $('ptn-only-forming').checked = state.onlyForming; $('ptn-live').checked = state.live; $('ptn-edge').checked = state.edge;
@@ -352,7 +353,7 @@ VST.auth.guard().then(function (ctx) {
       }
       finish();
     };
-    eng = engine({ keep: cfg.keep, minValue: mc.statMin * UNIT, minPct: mc.minPct, vol: HAS_VOL ? undefined : false }, onRows, onStats);
+    eng = engine({ keep: cfg.keep, minValue: mc.statMin * UNIT, minPct: mc.minPct, cuts: mc.cuts ? mc.cuts.map((x) => x * UNIT) : null, vol: HAS_VOL ? undefined : false }, onRows, onStats);
     const mine = eng;
     // Chia đều để mọi lô đều đủ lớn cho DailyBarCache.
     const parts = Math.max(1, Math.round(total / cfg.chunk)), size = Math.ceil(total / parts);
@@ -484,7 +485,7 @@ VST.auth.guard().then(function (ctx) {
     const last = state.rows.reduce((t, r) => Math.max(t, r.ctx.time), 0);
     const live = !MK && VST.DailyBarCache && VST.DailyBarCache.live(Date.now());
     el.innerHTML = ['<b>' + state.list.length + '</b> mã khớp' + (state.list.length ? ' (' + up + ' báo tăng, ' + (state.list.length - up) + ' báo giảm)' : ''),
-      'đã quét ' + state.rows.length.toLocaleString('vi-VN') + ' mã', last ? 'dữ liệu đến ' + date(last) : '',
+      'đã quét ' + state.rows.length.toLocaleString('vi-VN') + ' mã', state.statsLive && state.stats.regime && state.stats.regime.share != null ? num(state.stats.regime.share * 100, 0) + '% mã trên MA50' : '', last ? 'dữ liệu đến ' + date(last) : '',
       live ? 'phiên đang chạy, tín hiệu có thể đổi tới lúc đóng cửa' : ''].filter(Boolean).join(' · ');
   }
 
@@ -652,7 +653,14 @@ VST.auth.guard().then(function (ctx) {
       weak: 'Chênh lệch nghiêng về phía ' + (p.dir > 0 ? 'mua' : 'bán') + ' nhưng chưa chắc.',
       none: 'Chênh lệch nằm trong mức nhiễu, mẫu này không tự nó tạo lợi thế.',
       against: 'Thực tế đi ngược điều sách vở nói, đừng dùng riêng mẫu này.',
-    })[v];
+    })[v] + nowText(mk);
+  }
+
+  // Kết quả của mẫu trong đúng trạng thái thị trường hiện nay.
+  function nowText(mk) {
+    const g = state.stats && state.stats.regime, x = g && g.now && mk.rg && mk.rg[g.now][10];
+    if (!x) return '';
+    return ' Hiện ' + num(g.share * 100, 0) + '% mã trên MA50 (thị trường ' + (g.now === 'up' ? 'tốt' : 'xấu') + ')' + (x.n < 30 ? '; mẫu này mới có ' + x.n + ' lần trong hoàn cảnh như vậy.' : '; trong hoàn cảnh như vậy mẫu này ' + (x.ex >= 0 ? 'hơn' : 'kém') + ' trung bình ' + num(Math.abs(x.ex) * 100, 2) + ' điểm % (' + num(x.n, 0) + ' lần).');
   }
 
   async function loadOwn(sym) {
@@ -742,13 +750,20 @@ VST.auth.guard().then(function (ctx) {
       $('ptn-stats-body').innerHTML = '<tr><td colspan="7" class="ptn-empty">Đang quét…</td></tr>';
       return;
     }
-    const b = s.base[h];
-    $('ptn-stats-note').innerHTML = 'Mỗi lần mẫu xuất hiện: giả định mua giá mở cửa phiên sau, bán giá đóng cửa sau <b>' + h + ' phiên</b>, chưa trừ phí. Mua đại một mã bất kỳ trong thời gian này: <b>' + num(b.up * 100, 1) + '%</b> số lần tăng, lãi trung bình <b>' + pctText(b.avg * 100) +
+    const rg = s.baseRg && state.rg ? state.rg : '';
+    $('ptn-rg').hidden = !s.baseRg;
+    const b = rg ? s.baseRg[rg][h] : s.base[h];
+    if (!b.n) {
+      $('ptn-stats-note').innerHTML = 'Trong thời gian đã tải chưa có ngày nào thị trường ' + (rg === 'up' ? 'tốt' : 'xấu') + '. Chọn dữ liệu 3 năm ở Bộ lọc để có đủ cả hai giai đoạn.';
+      $('ptn-stats-body').innerHTML = '<tr><td colspan="7" class="ptn-empty">Chưa có số liệu.</td></tr>';
+      return;
+    }
+    $('ptn-stats-note').innerHTML = (rg ? 'Chỉ tính các ngày thị trường <b>' + (rg === 'up' ? 'tốt</b> (ít nhất nửa số mã trên MA50)' : 'xấu</b> (dưới nửa số mã trên MA50)') + ', có ' + s.regime[rg] + ' phiên như vậy. ' : '') + 'Mỗi lần mẫu xuất hiện: giả định mua giá mở cửa phiên sau, bán giá đóng cửa sau <b>' + h + ' phiên</b>, chưa trừ phí. Mua đại một mã bất kỳ trong thời gian này: <b>' + num(b.up * 100, 1) + '%</b> số lần tăng, lãi trung bình <b>' + pctText(b.avg * 100) +
       '</b>. Cột "Hơn thị trường" so với trung bình các mã cùng ngày nên đã loại phần cả thị trường cùng lên. Chỉ đếm mã đủ thanh khoản' + (mc.statMin ? ' (GTGD từ ' + mc.statMin + ' ' + UNIT_LABEL + ')' : '') +
-      '. Độ chắc từ 2 trở lên mới đáng để ý; thử ' + USABLE.length + ' mẫu thì vài mẫu vẫn vượt 2 do may rủi.';
+      '. Độ chắc từ 2 trở lên mới đáng để ý; thử ' + USABLE.length + ' mẫu thì vài mẫu vẫn vượt 2 do may rủi.' + confHtml(s, h);
     const rank = { edge: 4, weak: 3, none: 2, against: 1, few: 0 };
     const rows = USABLE.filter((p) => p.dir === dir).map(function (p) {
-      const x = s.byId[p.id], q = x && x.h[h];
+      const x0 = s.byId[p.id], x = x0 && rg ? { h: x0.rg[rg] } : x0, q = x && x.h[h];
       const v = P.verdict(p.id, x, h);
       return { p: p, q: q, v: v, label: p.label, n: q ? q.n : 0, up: q && q.n ? dir * q.up : null, avg: q && q.n ? dir * q.avg : null, ex: q && q.n ? dir * q.ex : null, t: q && q.t != null ? dir * q.t : null,
         edge: rank[v] * 1000 + (q && q.t != null ? dir * q.t : -99) };
@@ -762,6 +777,17 @@ VST.auth.guard().then(function (ctx) {
           : '<td class="num">–</td><td class="num ptn-hide-s">–</td><td class="num">–</td><td class="num ptn-hide-s">–</td>') +
         '<td><span class="ptn-verdict ' + r.v + '">' + VERDICT[r.v] + '</span></td></tr>';
     }).join('');
+  }
+
+  // Nhiều mẫu báo tăng cùng lúc (trong 3 phiên) có hơn một mẫu lẻ không.
+  function confHtml(s, h) {
+    if (!s.conf || !s.conf[0][h].n) return '';
+    const lab = ['1 mẫu', '2 mẫu', 'Từ 3 mẫu'];
+    return '<details class="ptn-conf"><summary>Nhiều mẫu báo tăng cùng lúc có tốt hơn không?</summary><table class="board ptn-prob"><thead><tr><th>Trong 3 phiên có</th><th class="num">Số lần</th><th class="num">Tỷ lệ tăng</th><th class="num">Hơn thị trường</th><th class="num">Độ chắc (t)</th></tr></thead><tbody>' +
+      s.conf.map(function (c, i) {
+        const q = c[h];
+        return '<tr><td>' + lab[i] + '</td><td class="num">' + num(q.n, 0) + '</td><td class="num">' + (q.n ? num(q.up * 100, 1) + '%' : '–') + '</td><td class="num ' + tone(q.ex) + '">' + (q.n ? pctText(q.ex * 100) : '–') + '</td><td class="num">' + num(q.t, 1) + '</td></tr>';
+      }).join('') + '</tbody></table></details>';
   }
 
   function openPattern(id, overlay) {
@@ -782,9 +808,21 @@ VST.auth.guard().then(function (ctx) {
       '<h3>Kết quả trong quá khứ</h3><table class="board ptn-prob"><thead><tr><th></th>' + P.HORIZONS.map((h) => '<th class="num">' + h + ' phiên</th>').join('') + '</tr></thead><tbody>' +
         line('Số lần đếm được', (q) => q.n.toLocaleString('vi-VN')) + line('Tỷ lệ tăng', (q) => num(q.up * 100, 1) + '%') + line('Lãi trung bình', (q) => pc(q.avg)) + line('Lãi ở giữa (trung vị)', (q) => pc(q.med)) +
         line('10% lần xấu nhất dưới', (q) => pc(q.p10)) + line('10% lần tốt nhất trên', (q) => pc(q.p90)) + line('Hơn thị trường', (q) => pc(q.ex)) + line('Nửa đầu thời gian', (q) => pc(q.ex1)) + line('Nửa sau thời gian', (q) => pc(q.ex2)) + '</tbody></table>' +
-      (x ? '<p class="ptn-desc-p">' + verdictText(id, x) + '</p>' : '') +
+      (x ? '<p class="ptn-desc-p">' + verdictText(id, x) + '</p>' : '') + splitHtml(x) +
       '<h3>Mã đang có mẫu này (5 phiên gần nhất)</h3>' + (now.length ? '<div class="ptn-past">' + now.slice(0, 40).map((q) => '<button type="button" class="ptn-tag ' + (p.dir > 0 ? 'up' : 'down') + (q.best.hit.forming ? ' wait' : '') + '" style="border:0;cursor:pointer;min-height:32px" data-sym="' + esc(q.row.s) + '">' + esc(display(q.row.s)) + '</button>').join('') + '</div>' : '<p class="ptn-desc-p">Chưa có mã nào.</p>') +
       '<div class="ptn-acts"><button type="button" class="btn btn-primary" data-act="only">Lọc riêng mẫu này</button>' + (p.dir > 0 ? '<button type="button" class="btn" data-act="sim">Chạy thử mua theo mẫu này</button>' : '') + '</div>';
+  }
+
+  // Mẫu này hợp với lúc nào, mã cỡ nào: phần hơn trung bình thị trường (và số lần) theo từng nhóm.
+  function splitHtml(x) {
+    if (!x || !x.rg) return '';
+    const cell = (q) => '<td class="num">' + (q && q.n >= 10 ? '<b class="' + tone(q.ex) + '">' + pctText(q.ex * 100) + '</b> <small>' + num(q.n, 0) + '</small>' : '–') + '</td>';
+    const row = (lab, o) => '<tr><td>' + lab + '</td>' + P.HORIZONS.map((h) => cell(o[h])).join('') + '</tr>';
+    const c = mc.cuts, u = ' ' + UNIT_LABEL;
+    return '<h3>Hợp với lúc nào, mã cỡ nào</h3><table class="board ptn-prob"><thead><tr><th>Hơn thị trường, số lần</th>' + P.HORIZONS.map((h) => '<th class="num">' + h + ' phiên</th>').join('') + '</tr></thead><tbody>' +
+      row('Thị trường tốt', x.rg.up) + row('Thị trường xấu', x.rg.dn) +
+      (x.liq && c ? row('GTGD dưới ' + c[0] + u, x.liq[0]) + row(c[0] + ' đến ' + c[1] + u, x.liq[1]) + row('Từ ' + c[1] + u, x.liq[2]) : '') + '</tbody></table>' +
+      '<p class="ptn-desc-p">Thị trường tốt là ngày có ít nhất nửa số mã trên MA50.</p>';
   }
 
   // ---------- CSV ----------
@@ -828,7 +866,7 @@ VST.auth.guard().then(function (ctx) {
   function write(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
   function save() {
     write(KEY, { preset: state.preset, ids: Array.from(state.ids), scope: state.scope, within: state.within, forming: state.forming, onlyForming: state.onlyForming, live: state.live, edge: state.edge,
-      liq: state.liq, conf: state.conf, days: state.days, view: state.view, sort: state.sort, h: state.h, sdir: state.sdir });
+      liq: state.liq, conf: state.conf, days: state.days, view: state.view, sort: state.sort, h: state.h, sdir: state.sdir, rg: state.rg });
   }
 
   // ---------- Khởi chạy ----------
