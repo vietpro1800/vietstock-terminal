@@ -1557,13 +1557,15 @@ VST.chartAuto = (function () {
 
   const wide10 = (str) => String(str).length * 5.8 + 8; // bề rộng ước tính của nhãn cỡ 10
   // Nhãn tại nến (mẫu nến, quét, khối lượng, HH / HL…) đè nhau thì dời ra xa nến từng nấc; quá 4 nấc thì chỉ giữ hình, bỏ chữ.
-  function placeMarks(items) {
+  // taken = [{ x (tâm), y, w (nửa bề rộng) }]: nhãn mép phải đã đặt; cố tránh, hết chỗ thì chấp nhận nằm chung vùng với chúng.
+  function placeMarks(items, taken) {
     const box = [], out = items.map(() => null);
     items.map((x, k) => ({ x: x, k: k })).filter((q) => isFinite(q.x.x) && isFinite(q.x.y)).sort((a, b) => b.x.pr - a.x.pr || a.k - b.k).forEach((q) => {
       const w = wide10(q.x.text) / 2;
-      for (let t = 0; t < 5; t++) {
-        const y = q.x.y + q.x.k * 15 * t;
-        if (box.some((b) => Math.abs(b.x - q.x.x) < b.w + w && Math.abs(b.y - y) < 14)) continue;
+      const hit = (l, y) => l.some((b) => Math.abs(b.x - q.x.x) < b.w + w && Math.abs(b.y - y) < 14);
+      for (let t = 0; t < (taken && taken.length ? 10 : 5); t++) {
+        const y = q.x.y + q.x.k * 15 * (t % 5);
+        if (hit(box, y) || (t < 5 && taken && hit(taken, y))) continue;
         box.push({ x: q.x.x, y: y, w: w });
         out[q.k] = y;
         break;
@@ -1620,7 +1622,7 @@ VST.chartAuto = (function () {
     const list = specs.filter((s) => !s.paneId && s.extendData.text && ((s.name === 'vstAutoZone' && s.extendData.toEdge) || (s.name === 'vstAutoLine' && s.extendData.textAt === 'edge')))
       .map((s) => ({
         sig: s._sig, zone: s.name === 'vstAutoZone', i0: idx[s.points[0].timestamp], i1: idx[s.points[1].timestamp], v0: s.points[0].value, v1: s.points[1].value,
-        dy: s.extendData.plain && s.name === 'vstAutoLine' ? s.extendData.textDy || -9 : 0, // chữ trơn không nền: nằm trên đường, không để đường gạch ngang chữ
+        e: s.extendData, dy: s.extendData.plain && s.name === 'vstAutoLine' ? s.extendData.textDy || -9 : 0, // chữ trơn không nền: nằm trên đường, không để đường gạch ngang chữ
         pr: (s._m && s._m.conf != null ? s._m.conf : 50) + ({ plan: 60, conf: 30, trend: 25, sr: 25, patterns: 25 }[s._k] || 0),
       }));
     const marks = specs.filter((s) => !s.paneId && s.extendData.text && idx[s.points[0].timestamp] != null && (s.name === 'vstAutoMark' || (s.name === 'vstAutoLine' && s.extendData.textAt !== 'edge')))
@@ -1654,7 +1656,8 @@ VST.chartAuto = (function () {
     return rec.y[sig];
   }
   const small = (p) => p.bounding.width < 620;
-  const textOf = (e, p) => (e.short && small(p) ? e.short : e.text);
+  // Nhãn mép phải quá dài (giá nhiều chữ số như Bitcoin): dùng nhãn ngắn để không lấn lên nến.
+  const textOf = (e, p) => (e.short && (small(p) || ((e.toEdge || e.textAt === 'edge') && String(e.text).length > 30)) ? e.short : e.text);
   // Nhãn canh giữa không bị cắt ở mép trái / phải khung giá.
   const keepIn = (x, str, W) => { const w = wide10(str) / 2 + 2; return x < -w || x > W + w ? x : Math.max(w, Math.min(W - w, x)); };
   const markY = (y, e) => y + (e.pos === 'above' ? -1 : 1) * (e.shape === 'none' ? 12 : 24);
@@ -1665,12 +1668,18 @@ VST.chartAuto = (function () {
     const v0 = rec.marks[0].v, view = [X(0), X(100), Y(v0), Y(v0 * 1.1)].map((v) => Math.round(v * 10)).join(); // cả nhóm chỉ xếp lại khi khung nhìn đổi
     if (rec.mkey !== view) {
       rec.mkey = view;
+      if (rec.list.length) slot(p, rec.list[0].sig, 0);
+      const right = p.bounding.width - rec.edge - 4;
+      const taken = rec.list.filter((x) => rec.y[x.sig] != null).map((x) => { const w = wide10(textOf(x.e, p)) / 2 + 4; return { x: right - w, y: rec.y[x.sig], w: w }; });
       const pos = placeMarks(rec.marks.map((m) => {
-        if (!m.line) return { x: X(m.i), y: markY(Y(m.v), m.e), k: m.e.pos === 'above' ? -1 : 1, text: m.e.text, pr: m.pr };
+        if (!m.line) {
+          const y = markY(Y(m.v), m.e), top = y < 10 && Y(m.v) > -4; // sát mép trên khung: đặt ngay mép rồi xếp xuống dưới
+          return { x: X(m.i), y: top ? 10 : y, k: top || m.e.pos !== 'above' ? 1 : -1, text: m.e.text, pr: m.pr };
+        }
         // Chữ dọc theo đường (tên mô hình, phân kỳ, BOS): đặt đúng như overlay vstAutoLine rồi tính tâm chữ.
         const x = (X(m.i) + X(m.j)) / 2, tx = textOf(m.e, p), dy = m.e.textDy || -9, h = wide10(tx) / 2 + 4;
         return { x: x > p.bounding.width - 120 ? Math.min(x, p.bounding.width) - h : x + h, y: (Y(m.v) + Y(m.w)) / 2 + dy, k: dy < 0 ? -1 : 1, text: tx, pr: m.pr };
-      }));
+      }), taken);
       rec.my = {};
       rec.marks.forEach((m, k) => { rec.my[m.sig] = pos[k]; });
     }
