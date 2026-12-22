@@ -1087,7 +1087,8 @@ VST.auth.guard().then(function (ctx) {
     sum += good.length
       ? '<b class="up">' + good.length + '</b>/' + rs.rows.length + ' chiến lược có lợi thế sau phí và vẫn lãi ở giai đoạn kiểm chứng' +
         (good.length <= 5 ? ' (' + good.map((r) => r.no + '. ' + esc(r.name)).join(', ') + ')' : '') + '. '
-      : '<b class="down">Không chiến lược nào</b> có lợi thế rõ sau phí trong khoảng này: tín hiệu kỹ thuật đơn lẻ thường bị phí, thuế và T+2 ăn mất. ';
+      : '<b class="down">Không chiến lược nào</b> có lợi thế rõ sau phí trong khoảng này: tín hiệu kỹ thuật đơn lẻ thường bị ' +
+        (MK ? 'phí, trượt giá ăn mất hoặc thua việc mua và giữ. ' : 'phí, thuế và T+2 ăn mất hoặc thua việc mua và giữ VN-Index. ');
     const notes = ['Tham số mặc định, cùng vốn, tỷ trọng, phí, trượt giá, cắt lỗ / chốt lời và bộ lọc thị trường như form bên trái.',
       'Giai đoạn kiểm chứng = 30% thời gian cuối' + (info.oos ? ' (từ ' + fmtDate(info.oos) + ')' : '') + '. Rê chuột lên cột Đánh giá để xem lý do. Bấm tên chiến lược để xem chi tiết.'];
     if (conf.universe !== 'symbol' && info.loaded > info.symbols) notes.push((info.loaded - info.symbols) + ' mã chưa lúc nào đạt giá trị giao dịch tối thiểu nên đã bỏ.');
@@ -1734,7 +1735,7 @@ VST.auth.guard().then(function (ctx) {
     ].filter(Boolean).join(' ');
 
     const rb = res ? res.rebalances.slice(-12).reverse() : [];
-    $('qf-rebal').innerHTML = rb.length
+    $('qf-rebal-list').innerHTML = rb.length
       ? '<thead><tr><th>Ngày</th><th class="num">Đủ điều kiện</th><th>Danh mục</th></tr></thead><tbody>' +
         rb.map((r) => '<tr><td>' + fmtDate(r.time) + '</td><td class="num">' + fmtInt(r.eligible) + '</td><td class="small qt-picks">' +
           esc((r.held || r.picks).join(', ') || '—') + '</td></tr>').join('') + '</tbody>'
