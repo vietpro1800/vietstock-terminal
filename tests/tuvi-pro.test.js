@@ -250,5 +250,21 @@ test('ý nghĩa sao phụ và vận 10 năm', function () {
   rows.forEach((r) => ok(r.score >= 10 && r.score <= 95));
 });
 
+test('giờ Lý Thuần Phong, vận ngày, nghĩa nạp âm', function () {
+  eq(P.lyThuanPhong(1, 1, 0).name, 'Đại An'); // tháng Giêng, mùng 1, giờ Tý
+  eq(P.lyThuanPhong(1, 1, 1).name, 'Lưu Niên');
+  eq(P.lyThuanPhong(1, 6, 0).name, 'Không Vong');
+  const d = P.day(22, 12, 2026);
+  eq(d.hours.length, 12);
+  ok(d.hours.every((h) => h.ltp && h.ltp.name));
+  const lk = P.dayLuck({ y: 1998, m: 3, d: 15, hour: 4, male: false }, d);
+  ok(lk && lk.cung && lk.theme);
+  // Ngày kế tiếp lưu nhật đi thuận một cung.
+  const lk2 = P.dayLuck({ y: 1998, m: 3, d: 15, hour: 4, male: false }, P.addDays(d, 1));
+  eq(lk2.chi, (lk.chi + 1) % 12);
+  eq(Object.keys(P.NAP_AM_Y).length, 30);
+  T.NAP_AM.forEach((n) => ok(P.NAP_AM_Y[n], 'có nghĩa ' + n));
+});
+
 console.log((fail ? '✗' : '✓') + ' tuvi-pro: ' + pass + ' đạt, ' + fail + ' lỗi');
 if (fail) process.exit(1);

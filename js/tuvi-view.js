@@ -221,6 +221,8 @@
         const cl = P.chiLink(d.dayCc.chi, c.year.chi);
         const rel = T.relation(c.napAm.element, d.dayCc.napAm.element);
         personal.push('Chi ngày ' + T.CHI[d.dayCc.chi] + ' với tuổi ' + c.year.name + ': ' + cl.text + '.');
+        const lk = P.dayLuck(S.birth, d);
+        if (lk) personal.push('Vận ngày (lưu nhật) ở cung ' + lk.cung + ', ' + ({ good: 'thuận', mid: 'bình', bad: 'cần giữ gìn' })[lk.tone] + ': ' + lk.theme.replace(/\.$/, '').toLowerCase() + '. Tháng này lưu nguyệt ở cung ' + lk.monthCung + '.');
         personal.push('Nạp âm ngày ' + d.dayCc.napAm.name + ' ' + ({ 'duoc-sinh': 'sinh cho', hoa: 'cùng hành với', khac: 'bị mệnh bạn khắc', sinh: 'được mệnh bạn sinh', 'bi-khac': 'khắc' })[rel] + ' mệnh ' + c.napAm.element + ' của bạn.');
       }
       let trade = '';
@@ -244,6 +246,8 @@
           (d.fest.length ? row('Lễ, Tết', esc(d.fest.join(', '))) : '') + (marketHoliday(d) ? row('Sàn nghỉ', esc(marketHoliday(d))) : '') +
         '</dl>' +
         '<h4>Giờ trong ngày</h4><div class="tv-hours">' + hours + '</div><p class="tv-hint">Tô vàng là giờ hoàng đạo, rê chuột để xem tên thần.</p>' +
+        (d.hours[0].ltp ? '<h4>Giờ xuất hành Lý Thuần Phong</h4><div class="tv-ltp">' + d.hours.map((h) => '<span class="' + (h.ltp.good ? 'on' : '') + '" title="' + esc(h.ltp.text) + '"><b>' + esc(h.name) + '</b> ' + esc(h.ltp.name) + '</span>').join('') + '</div>' +
+          '<p class="tv-hint">Đại An, Tốc Hỷ, Tiểu Cát là giờ tốt để ra ngoài, gặp gỡ, khởi việc.</p>' : '') +
         '<h4>Chứng khoán</h4><p>' + esc(trade) + '</p>' +
         (personal.length ? '<h4>Với tuổi bạn</h4><ul class="tv-lines">' + personal.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '') +
         '</div>';
@@ -268,7 +272,8 @@
       if (v.tamTai) warn.push('Đang hạn Tam tai (' + v.tamTai + '): cẩn trọng việc lớn, tránh vay mượn.');
       if (v.kimLau) warn.push('Phạm Kim Lâu (tuổi mụ ' + v.tuoi + '): kiêng cưới hỏi, làm nhà theo quan niệm dân gian.');
       return '<div class="tv-card tv-hero2"><div><span class="tp-kicker">Bản mệnh</span><b class="tv-big">' + esc(a.name) + '</b>' +
-          '<span>' + esc(a.napAm.name) + ' · hành ' + esc(a.element) + '</span></div>' +
+          '<span>' + esc(a.napAm.name) + ' · hành ' + esc(a.element) + '</span>' +
+          (P.NAP_AM_Y[a.napAm.name] ? '<p class="tv-napy">' + esc(P.NAP_AM_Y[a.napAm.name]) + '.</p>' : '') + '</div>' +
           '<div class="tv-el tv-el-' + elCls(a.element) + '">' + esc(a.element) + '</div></div>' +
         '<div class="tv-card"><h3>Màu sắc và con số</h3>' +
           '<p>Hợp: <span class="tv-chips">' + chip(a.colors.good, 'ok') + '</span></p>' +
