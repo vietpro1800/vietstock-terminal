@@ -545,6 +545,16 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     `reading(chart, { sym, industry, nowMs })` cho điểm 3–97 + quẻ (Đại cát…Hung) từ ngũ hành mệnh × hành của ngành mã × can ngày, sao cung Tài Bạch/Mệnh,
     giờ hoàng đạo trong ngày (giờ rơi vào phiên được tô). Trang lưu ngày giờ sinh ở `localStorage` `vst.temple.tuvi.v1` (chỉ máy này), đổi mã thì gieo lại ngay.
     Lá số hiển thị vòng 4×4 (`.tv-chart`, Tỵ góc trên trái). Chỉ để vui. Kiểm thử: `node tests/tuvi.test.js`.
+  - `js/tuvi-pro.js` — **Tử vi chuyên sâu** thuần (`VST.tuviPro`, nạp sau `tuvi.js`): lịch vạn niên `day(d, m, y)` / `month(y, m)` (can chi năm/tháng/ngày/giờ, tháng theo âm lịch,
+    24 tiết khí theo kinh độ mặt trời cuối ngày giờ VN, thập nhị trực theo tháng tiết khí (ngày giao tiết lặp trực), nhị thập bát tú theo chu kỳ 28 ngày khớp thứ (mốc 1/1/2025 = Sâm),
+    12 thần hoàng đạo/hắc đạo theo tháng âm, giờ hoàng đạo, Hỷ thần/Tài thần, Tam nương, Nguyệt kỵ, tuổi xung; đã đối chiếu lịch vạn niên ngày 1/1/2025), `chartPro(birth, { nowMs, year })`
+    (thêm Khôi Việt, Không Kiếp, Hỏa Linh, Thiên Mã, Hồng Loan/Hỷ, Đào Hoa, Hình, Diêu, Cô Quả, Khốc Hư, Long Phượng, Thai Tọa; vòng Tràng Sinh, Bác Sĩ, Thái Tuế; Tuần, Triệt;
+    đại vận, tiểu hạn, lưu Thái Tuế/Lộc Tồn/tứ hóa của năm xem), `interpret` (luận giải từng cung bằng văn mẫu tự viết), `age` (cung phi Bát trạch + 8 hướng, màu/số hợp kỵ,
+    tam hợp/lục hợp/xung/hại, tuổi hợp làm ăn, sao hạn Cửu Diệu, Thái Tuế, Tam tai, Kim Lâu), `industryFit`/`symbolFit`/`tradeDays` (ngày hợp mua/bán trong 30 ngày, bỏ ngày nghỉ
+    qua `VST.marketClock.isTradingDay`). Không có độ sáng (miếu/hãm) của sao và ngày niêm yết của mã (chưa có nguồn). Kiểm thử: `node tests/tuvi-pro.test.js`.
+    `js/tuvi-view.js` — giao diện (`VST.TuviView`): khung Tử vi của Khấn mã có tab Quẻ mã (vẫn do `temple-page.js` vẽ) | Lá số (bấm cung xem luận giải, ‹ › đổi năm xem) | Lịch
+    (lưới tháng, chi tiết ngày) | Tuổi | Ngày giao dịch (rổ mã theo độ hợp mệnh, bấm → vào điện); đã có ngày sinh thì form thu thành dòng `#tv-who` + nút Sửa;
+    nút `#tv-wide` mở khung thành lớp phủ lớn (`.tp-tuvi.is-wide`, Esc thu lại). Lớp CSS tiền tố `tv-`. Kiểm thử khói với DOM giả: `node tests/tuvi-view.test.js`.
   - `js/powerrank.js` — xếp hạng cơ bản thuần, phỏng theo MBS Power Rank, 2 mô hình trong `VST.powerrank.MODELS`:
     `corp` (doanh nghiệp, 23 tiêu chí so với TB ngành ICB cấp 2) và `bank` (ngân hàng, 41 tiêu chí kiểu CAMELS so với
     TB các ngân hàng niêm yết). `parseTable` đọc bảng xuất FiinPro theo tiêu đề cột "chỉ tiêu + Quý/Năm" và tự nhận loại
