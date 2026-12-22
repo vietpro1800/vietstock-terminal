@@ -53,6 +53,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   (`prefs.cells`, `layout`, `active`; các trường gốc của prefs = ô đang chọn để tương thích bản cũ), chạm ô → ô đang chọn (viền `--fa-tab` khi > 1 ô); thanh công cụ,
   công cụ vẽ (mỗi ô một `.fa-tset` trong `#draw-tools`), nút AI Art, phím tắt (`opts.isActive`) và cột phải (`syncSide`) theo ô đang chọn; ô mới lấy mã đầu tiên chưa dùng
   trong VNINDEX, VN30, VN30F1M, HPG…; chỉ ô trong bố cục được tải dữ liệu, ô bị bỏ gỡ biểu đồ (`ChartView.destroy`) nhưng giữ cấu hình.
+  **Màn hẹp (< 900px)**: thanh công cụ gọn 2 hàng (ô tìm mã | Mã đang mở | nút **Thêm** `#tb-more` → hàng 2: khung thời gian | Chỉ báo); các nút phụ có lớp `.tb-extra` chỉ hiện khi bấm Thêm (`.fa-toolbar.tb-open`, `bindToolbarMore` trong `app.js`), hộp thả xuống trải rộng hết thanh; nút mới phụ thì gắn `.tb-extra`. Điện thoại: biểu đồ cao `clamp(300px, 100svh − 250px, 620px)`.
   Từ 768px chia 2 cột — biểu đồ 3/4 trái, cột phải 1/4; nếu cao ≥ 560px thì gói trong 1 màn hình (không cuộn trang), các khung danh sách tự co giãn và cuộn bên trong.
   `chart.html` chỉ còn chuyển hướng về `index.html` (link cũ).
 - **Khung ứng dụng (`index.html` + `js/shell.js`)**: thanh trên cùng cố định, mỗi trang chức năng chạy trong iframe riêng

@@ -2744,6 +2744,45 @@ body.fa .footer { padding: 6px var(--gutter) 14px; }
   body.fa .footer { padding: 2px var(--gutter) 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 
+/* Đồ thị kỹ thuật trên điện thoại / máy tính bảng (< 900px): thanh công cụ gọn 2 hàng
+   — hàng 1: ô tìm mã | Mã đang mở | nút "Thêm" (#tb-more); hàng 2: khung thời gian | khung khác | Chỉ báo.
+   Các nút phụ (.tb-extra: So sánh, Báo giá, AI Art, kiểu biểu đồ, Chụp ảnh / Phát lại / Cài đặt, chia ô) chỉ hiện khi bấm "Thêm"
+   (.fa-toolbar.tb-open, js/app.js bindToolbarMore). Hộp thả xuống trải rộng hết thanh công cụ để không tràn ngang. */
+.fa-tb-more { display: none; }
+.fa-tb-more svg { width: 18px; height: 18px; fill: currentColor; }
+@media (max-width: 899px) {
+  .fa-toolbar { position: relative; gap: 2px 4px; padding: 2px 6px; }
+  .fa-toolbar::before { content: ''; order: 1; flex: 0 0 100%; height: 0; }
+  .fa-toolbar.tb-open::after { content: ''; order: 3; flex: 0 0 100%; height: 0; border-top: 1px solid var(--fa-line); margin: 2px 0; }
+  .fa-symbol { order: 0; flex: 1 1 auto; max-width: none; }
+  .fa-recent-wrap { order: 0; }
+  .fa-tb-more { order: 0; display: flex; position: relative; padding: 0 8px; min-width: var(--tap); justify-content: center; }
+  .fa-tb-more[aria-expanded="true"] { color: var(--fa-tab); background: var(--fa-row-a); }
+  /* Chấm nhắc khi đang bật một công cụ phụ (so sánh, báo giá, AI Art) mà hàng phụ đang ẩn. */
+  .fa-toolbar:not(.tb-open):has(.tb-extra .cmp-count:not([hidden]), .fa-auto-btn.on) .fa-tb-more::after {
+    content: ''; position: absolute; top: 6px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--fa-tab);
+  }
+  #tf-group, .fa-tf-more, #ind-btn { order: 2; }
+  #ind-btn { margin-left: auto; }
+  .tb-extra { order: 4; }
+  .fa-toolbar:not(.tb-open) .tb-extra { display: none; }
+  .fa-toolbar .cmp-wrap { position: static; }
+  .fa-toolbar .cmp-panel { left: 6px; right: 6px; width: auto; max-width: none; }
+  .fa-toolbar .fa-assets { border-left: 0; padding-left: 0; }
+  .fa-toolbar .fa-type select { min-height: var(--tap); }
+}
+@media (max-width: 767px) {
+  /* Biểu đồ cao theo màn hình (svh: không giật khi thanh địa chỉ ẩn / hiện), danh sách bên dưới cuộn theo trang. */
+  .fa-chart-main { height: calc(clamp(300px, 100svh - 250px, 620px) + var(--subs-h, 0px)); }
+  .fa-grid:not([data-layout="1"]) .fa-chart-main { height: calc(clamp(240px, 50svh, 420px) + var(--subs-h, 0px)); }
+  .fa-bottom { gap: 4px; padding: 2px 6px; }
+  .fa-range button { padding: 0 7px; }
+}
+@media (max-width: 479px) {
+  .fa-clock { display: none; }
+  .fa-tb-more span { display: none; }
+}
+
 /* ---------- Khung ứng dụng (index.html, js/shell.js) ---------- */
 /* Thanh trên cùng cố định; mỗi trang chức năng là một iframe chiếm phần còn lại, trang ẩn vẫn giữ trạng thái. */
 body.shell {
