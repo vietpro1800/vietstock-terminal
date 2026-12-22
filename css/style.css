@@ -679,6 +679,42 @@ html.auth-checking::after {
 .ub-sw:focus-visible { outline: none; box-shadow: var(--ring); }
 .ub-sw[aria-pressed="true"] { background: var(--accent-soft); font-weight: 600; }
 .ub-sw[aria-pressed="true"]::after { content: '✓'; margin-left: auto; color: var(--accent); }
+.ub-pop-h { padding: 2px var(--sp-2) 0; font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-dim); }
+.ub-den-h { margin-top: var(--sp-1); padding-top: var(--sp-2); border-top: 1px solid var(--border); }
+.ub-den { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 3px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.ub-den button {
+  min-height: 32px; border: 0; border-radius: 6px; background: none; color: var(--text-dim); font: inherit; font-size: var(--fs-md); cursor: pointer;
+}
+.ub-den button:hover { color: var(--text); }
+.ub-den button[aria-pressed="true"] { background: var(--bg-active); color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 1px var(--border-strong); }
+.ub-den button:focus-visible { outline: none; box-shadow: var(--ring); }
+
+/* Mật độ "Gọn" (js/theme.js đặt <html data-density="compact">, chọn trong menu màu nhấn): chỉ từ 900px, màn hẹp giữ vùng bấm lớn.
+   Khoảng cách, bo góc, nút, ô nhập, dòng bảng nhỏ lại để thấy nhiều số liệu hơn như terminal. */
+@media (min-width: 900px) {
+  html[data-density="compact"] { --gutter: 8px; --radius: 10px; --radius-sm: 7px; --tap: 32px; }
+  html[data-density="compact"] body { font-size: 13px; }
+  html[data-density="compact"] .panel { padding: 10px 11px; }
+  html[data-density="compact"] .panel h2 { font-size: 15px; }
+  html[data-density="compact"] .btn { min-height: 32px; padding: 0 12px; font-size: 13px; }
+  html[data-density="compact"] .btn-sm { min-height: 28px; padding: 0 10px; }
+  html[data-density="compact"] .input { height: 32px; padding: 0 10px; font-size: 13px; }
+  html[data-density="compact"] .seg { padding: 2px; }
+  html[data-density="compact"] .seg button { min-height: 28px; padding: 0 8px; font-size: 12px; }
+  html[data-density="compact"] .chip { min-height: 26px; }
+  html[data-density="compact"] .state-msg { min-height: 40px; padding: 10px; }
+  html[data-density="compact"] body:not(.pbpage):not(.fa):not(.hmpage) .panel :is(td, th):not(.vt-pad td) { padding-top: 3px; padding-bottom: 3px; }
+  html[data-density="compact"] .shell-tab { min-height: 32px; margin: 3px 1px; padding: 0 10px; font-size: 13px; }
+  html[data-density="compact"] .shell-mkt-cur { min-height: 32px; }
+  html[data-density="compact"] .ub-link, html[data-density="compact"] .ub-btn { min-height: 30px; }
+  html[data-density="compact"] .ub-accent-btn { width: 30px; }
+  html[data-density="compact"] .shell-fx-btn { width: 32px; height: 32px; }
+  html[data-density="compact"] .shell-user .ub-signout { min-height: 30px; }
+  html[data-density="compact"] .shell-bar .brand { padding: 5px 0; }
+}
+@media (min-width: 900px) and (max-width: 1599px) {
+  html[data-density="compact"] .shell-user .ub-signout { width: 30px; }
+}
 
 /* ---------- Nút chung ---------- */
 .btn {
@@ -4619,6 +4655,31 @@ html.pr-report-open, html.pr-report-open body { overflow: hidden; }
 @keyframes px-flash-up { from { background: color-mix(in srgb, var(--up) 32%, transparent); } to { background: transparent; } }
 @keyframes px-flash-down { from { background: color-mix(in srgb, var(--down) 32%, transparent); } to { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { .px-flash-up, .px-flash-down { animation: none; } }
+/* Phóng to một khung ra cả màn hình (js/pane-max.js: nhấn đúp tiêu đề h2 của .panel, máy tính từ 900px).
+   Bóng 100vmax màu nền che phần còn lại của trang; .pane-ph giữ chỗ cũ để lưới không xô lệch. */
+.pane-ph { visibility: hidden; pointer-events: none; }
+.panel.pane-maxed {
+  position: fixed !important; inset: var(--gutter) !important; z-index: 45 !important;
+  width: auto !important; height: auto !important; max-width: none !important; max-height: none !important; min-height: 0 !important;
+  margin: 0 !important; overflow: auto !important;
+  box-shadow: 0 0 0 100vmax var(--bg), var(--pop-shadow) !important;
+  animation: pane-max-in 0.16s var(--ease);
+}
+@keyframes pane-max-in { from { opacity: 0.5; } }
+html.pane-has-max, html.pane-has-max body { overflow: hidden; }
+.pane-max-x {
+  position: fixed; z-index: 46; right: calc(var(--gutter) + 12px); bottom: calc(var(--gutter) + 12px);
+  display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-pill);
+  background: var(--bg-elev); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer;
+  box-shadow: var(--pop-shadow);
+}
+.pane-max-x:hover { background: var(--bg-hover); }
+.pane-max-x:focus-visible { outline: none; box-shadow: var(--ring); }
+.pane-max-x svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.panel h2[data-pane-hint] { cursor: zoom-in; }
+.panel.pane-maxed h2[data-pane-hint] { cursor: zoom-out; }
+
 /* Chú thích nổi thay chú thích mặc định của trình duyệt (js/tips.js, chỉ máy có chuột). */
 .vst-tip {
   position: fixed; z-index: 2147483000; left: 0; top: 0; max-width: 300px; pointer-events: none;

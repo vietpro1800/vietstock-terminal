@@ -22,6 +22,9 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   Nút `#shell-theme-btn` trên thanh khung xoay vòng Tối → Sáng → Theo hệ thống; trang con đổi theo qua sự kiện `storage`.
   **Màu nhấn**: nút chấm màu `.ub-accent-btn` cạnh Đăng xuất (menu tài khoản, `setupAccent` trong `shell.js`) mở hàng ô màu `VST.theme.ACCENTS` (Lam mặc định, Chàm, Ngọc lam, Tím, Hồng — tránh xanh lá / đỏ / vàng của màu giá);
   lưu `localStorage` `vst.accent`; `theme.js` chèn `<style id="vst-accent">` đè `--accent`, `--accent-2`, `--accent-soft`, `--ring` (bản tối `:root:root`, bản sáng `html[data-theme="light"]:root:root`, hex 6 ký tự), báo `onChange` để biểu đồ đọc lại; trang `data-theme-fixed` giữ màu gốc.
+  **Mật độ hiển thị**: cùng menu màu nhấn có nút Thoáng | Gọn (`VST.theme.DENSITIES`, `density()`, `setDensity()`), lưu `localStorage` `vst.density`; `theme.js` đặt `<html data-density="compact">`
+  (trang con đổi theo qua `storage`, phát `resize` để biểu đồ đo lại). CSS khối `html[data-density="compact"]` **chỉ từ 900px**: `--gutter` 8px, bo góc nhỏ hơn, `.panel`, `.btn`, `.input`, `.seg`, dòng bảng trong thẻ
+  (trừ `.vt-pad` của cuộn ảo), tab khung nhỏ lại. Thành phần mới dùng `--gutter`, `--radius*`, `--tap` là tự theo.
   Chỉ `login`, `reset-password` đặt `<html data-theme-fixed>` (luôn tối); khi đang mở các trang này thanh khung cũng tối (`VST.theme.lock`).
   Đồ thị kỹ thuật, Bảng giá, Bản đồ nhiệt, Khấn mã đổi theo nút chung: bảng màu riêng có bản sáng (`--fa-*` ở `html.fa-theme[data-theme="light"]` kiểu TradingView trắng;
   `--ssi-*`, `--hm-*`, `--tp-*` ở khối `html[data-theme="light"]` cạnh cuối phần bảng giá). Biểu đồ canvas đọc biến màu lúc tạo → đăng ký
@@ -197,10 +200,13 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     (giờ phiên, Radar, Dòng tiền, thư viện biểu đồ, Supabase) tự dùng giờ đúng, không cần sửa từng chỗ. Độ lệch lưu `localStorage` `vst.clock.v1`
     (áp ngay khi nạp trang, trang con nhận qua `storage`); khung đo lại bằng `VST.ClockSource` (`data.js`, HEAD `index.html` đọc tiêu đề `Date`)
     khi vào web và mỗi lần kiểm phiên bản; lệch < 2 giây bỏ qua. Giờ máy thật: `VST.clock.realNow()`. Kiểm thử: `node tests/clock.test.js`.
-  - `js/tips.js` — **chú thích nổi** (`VST.tips`): nạp ngay sau `clock.js` ở mọi trang; trên máy có chuột thay chú thích xám mặc định của thuộc tính `title`
+  - `js/tips.js` — **chú thích nổi** (`VST.tips`): nạp sau `clock.js` (ngay sau `pane-max.js`) ở mọi trang; trên máy có chuột thay chú thích xám mặc định của thuộc tính `title`
     bằng hộp `.vst-tip` (màu `--tip-*`, hiện sau 380 ms, Tab tới phần tử cũng hiện; đuôi "(Alt+S)" / "(Ctrl+K)" / "(?)" vẽ thành `<kbd>`).
     Lúc rê chuột `title` được cất tạm vào `data-vst-tip` và trả lại ở `pointerdown`, nên code đọc `el.title` khi bấm vẫn đúng — nhưng muốn chắc thì lưu giá trị
     vào `data-*` riêng (vd. `data-sector` ở Bản đồ nhiệt). `data-native-tip` trên phần tử / tổ tiên = giữ chú thích gốc. Kiểm thử: `node tests/tips.test.js`.
+  - `js/pane-max.js` — **phóng to khung** (`VST.paneMax`): nạp ngay trước `tips.js`; máy tính có chuột từ 900px, nhấn đúp vào h2 đầu tiên của một `.panel` → khung `.pane-maxed` phủ vùng trang
+    (chỗ cũ giữ bằng `.pane-ph` chép vị trí lưới / kích thước), nút `.pane-max-x` "Thu nhỏ" / Esc / nhấn đúp lần nữa để trả lại; phát `resize` cho biểu đồ đo lại.
+    Không áp ở Đồ thị kỹ thuật (`body.fa`) và khung có `data-no-max`.
     Tiêu đề cột sắp xếp được: đặt `data-sort` (+ `aria-sort` khi đang xếp) trên `th` trong `.panel` là tự có con trỏ tay, màu nhấn cột đang xếp, ↕ khi rê chuột.
     Trạng thái đang tải / trống / lỗi trong ô dùng `.state-msg is-loading|is-empty|is-error` (thay `<p class="dim">Đang tải…`).
   - `js/config.js` — hằng số cấu hình (danh sách mã, chu kỳ làm mới, khung thời gian).
