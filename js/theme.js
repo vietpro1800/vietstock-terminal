@@ -20,6 +20,7 @@
   const mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
   const listeners = [];
   let current = null;
+  let animTimer = 0;
   const ACCENT_KEY = 'vst.accent';
   // [tối: accent, accent-2] / [sáng: accent, accent-2] — tránh xanh lá / đỏ / vàng (màu giá).
   const ACCENTS = [
@@ -53,6 +54,12 @@
     if (r !== current) {
       const changed = current !== null;
       current = r;
+      // Đổi sáng / tối sau lần đầu: chuyển màu mượt trong 0,35 giây (CSS html.theme-anim).
+      if (changed && root.classList && root.classList.add && root.classList.remove) {
+        root.classList.add('theme-anim');
+        clearTimeout(animTimer);
+        animTimer = setTimeout(function () { root.classList.remove('theme-anim'); }, 380);
+      }
       if (changed) listeners.slice().forEach((fn) => { try { fn(r); } catch (e) { /* bỏ qua */ } });
     }
   }

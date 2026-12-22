@@ -203,7 +203,8 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   - `js/tips.js` — **chú thích nổi** (`VST.tips`): nạp sau `clock.js` (ngay sau `pane-max.js`) ở mọi trang; trên máy có chuột thay chú thích xám mặc định của thuộc tính `title`
     bằng hộp `.vst-tip` (màu `--tip-*`, hiện sau 380 ms, Tab tới phần tử cũng hiện; đuôi "(Alt+S)" / "(Ctrl+K)" / "(?)" vẽ thành `<kbd>`).
     Lúc rê chuột `title` được cất tạm vào `data-vst-tip` và trả lại ở `pointerdown`, nên code đọc `el.title` khi bấm vẫn đúng — nhưng muốn chắc thì lưu giá trị
-    vào `data-*` riêng (vd. `data-sector` ở Bản đồ nhiệt). `data-native-tip` trên phần tử / tổ tiên = giữ chú thích gốc. Kiểm thử: `node tests/tips.test.js`.
+    vào `data-*` riêng (vd. `data-sector` ở Bản đồ nhiệt). `data-native-tip` trên phần tử / tổ tiên = giữ chú thích gốc.
+    Chữ bị cắt "…" (`text-overflow: ellipsis`) không có `title` cũng tự hiện đủ chữ khi rê chuột (`data-vst-auto`). Đổi sáng / tối có chuyển màu mượt (`html.theme-anim`). Kiểm thử: `node tests/tips.test.js`.
   - `js/pane-max.js` — **phóng to khung** (`VST.paneMax`): nạp ngay trước `tips.js`; máy tính có chuột từ 900px, nhấn đúp vào h2 đầu tiên của một `.panel` → khung `.pane-maxed` phủ vùng trang
     (chỗ cũ giữ bằng `.pane-ph` chép vị trí lưới / kích thước), nút `.pane-max-x` "Thu nhỏ" / Esc / nhấn đúp lần nữa để trả lại; phát `resize` cho biểu đồ đo lại.
     Không áp ở Đồ thị kỹ thuật (`body.fa`) và khung có `data-no-max`.
