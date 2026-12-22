@@ -311,6 +311,22 @@
     });
   }
   // Bảng kịch bản: moves = [−0.1 … 0.1] thay đổi cơ sở, days = [0, 7, 14…] số ngày trôi qua → rows[i][j] = { S, left, price, pnl }
+  // Chọn CW theo nhận định: cơ sở đi tới target (đồng) sau `after` ngày thì mã nào lời nhiều nhất.
+  // o = { under, target, after, r, now, fee, tax, valueMin (đồng, theo GTGD TB 20 phiên hoặc phiên cuối), priceMin }
+  // Biến động giữ nguyên mức ngụ ý hiện tại (giá sát sàn thì dùng biến động lịch sử). Trả [{ row, sigma, est, win, flat, down, need, ratio }] xếp theo lãi khi đúng;
+  // win / flat / down = tỷ suất sau phí thuế nếu đúng nhận định / cơ sở đứng yên / cơ sở đi ngược 5% (sau cùng số ngày); need = cơ sở phải tới giá nào để hòa vốn lúc đó.
+  function pick(rows, o) {
+    const net = (est, buy) => (est * (1 - (o.fee || 0) - (o.tax || 0)) - buy * (1 + (o.fee || 0))) / (buy * (1 + (o.fee || 0)));
+    return rows.filter((r) => r.under === o.under && !r.expired && r.price >= (o.priceMin || 20) && r.S > 0 && r.tradeDays >= o.after && Math.max(r.value || 0, r.avgValue || 0) >= (o.valueMin || 0)).map(function (r) {
+      const sigma = r.ivWeak || r.iv == null ? r.sigma : r.iv, left = r.days - o.after;
+      if (!(sigma > 0)) return null;
+      const at = (S) => net(theoAt(r, S, left, sigma, o.r), r.price), dir = o.target >= r.S ? 1 : -1;
+      let lo = r.S * 0.3, hi = r.S * 3; // giá cơ sở hòa vốn tại thời điểm đó (CW mua: hàm tăng theo S)
+      if (r.type !== 'P') for (let i = 0; i < 50; i++) { const m = (lo + hi) / 2; if (at(m) < 0) lo = m; else hi = m; }
+      const win = at(o.target), flat = at(r.S), down = at(r.S * (1 - 0.05 * dir));
+      return { row: r, sigma: sigma, est: theoAt(r, o.target, left, sigma, o.r), win: win, flat: flat, down: down, need: r.type === 'P' ? null : hi, ratio: win > 0 && down < 0 ? win / -down : null };
+    }).filter(Boolean).sort((a, b) => b.win - a.win);
+  }
   function scenario(t, o) {
     const left = daysTo(t.maturity, o.now);
     return o.moves.map((m) => o.days.map(function (d) {
@@ -470,7 +486,7 @@
     cdf: cdf, bs: bs, impliedVol: impliedVol, histVol: histVol, daysTo: daysTo, iso: iso, fmtDate: fmtDate, dayMs: dayMs, today: today,
     issuerOf: issuerOf, parseTerms: parseTerms, parsePaste: parsePaste, parseSsi: parseSsi, mergeTerms: mergeTerms, parseVndList: parseVndList,
     analyze: analyze, theoAt: theoAt, payoff: payoff, scenario: scenario, ivHistory: ivHistory,
-    cleanFilter: cleanFilter, filter: filter, sortRows: sortRows, median: median, summary: summary, byGroup: byGroup, expiries: expiries,
+    cleanFilter: cleanFilter, filter: filter, pick: pick, sortRows: sortRows, median: median, summary: summary, byGroup: byGroup, expiries: expiries,
     alternatives: alternatives, notes: notes, toCsv: toCsv,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

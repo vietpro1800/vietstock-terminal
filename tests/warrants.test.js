@@ -153,5 +153,15 @@ test('đọc bảng giá phái sinh SSI', function () {
   const r = F.parseSsi('{"data":[{"stockSymbol":"41I1H1000","openInterest":31908,"tradingDate":"20261222","matchedPrice":1705,"vn30Value":1712.07},{"stockSymbol":"41B5H3000"}]}');
   eq(r.contracts.length, 1); eq(r.contracts[0].oi, 31908); eq(r.date, '2026-12-22'); eq(F.parseSsi('x'), null);
 });
+test('chọn chứng quyền theo nhận định', function () {
+  const now = Date.parse('2026-12-22T08:00:00Z');
+  const terms = W.parseTerms('CHPG2640|SSI|21000|2|20270405|20270401|20260901\nCHPG2653|VPBANKS|20600|3|20270426|20270422|20260901\nCHPG2601|SSI|20000|2|20270105|20270101|20260901');
+  const px = { CHPG2640: 350, CHPG2653: 380, CHPG2601: 200 };
+  const rows = Object.keys(terms).map((s) => Object.assign({}, terms[s], W.analyze(terms[s], { price: px[s], S: 19250, sigma: 0.23, r: 0.045, now: now }), { value: 1e9 }));
+  const o = { under: 'HPG', target: 22000, after: 30, r: 0.045, fee: 0.0015, tax: 0.001 }, p = W.pick(rows, o);
+  eq(p.length, 2); if (!(p[0].win >= p[1].win && p[0].win > 0)) throw new Error('thứ tự');
+  p.forEach(function (x) { if (!(x.flat < 0 && x.down < x.flat)) throw new Error('đứng yên / đi ngược'); near(W.pick([x.row], Object.assign({}, o, { target: x.need }))[0].win, 0, 1e-6, 'giá hòa vốn'); });
+  eq(W.pick(rows, Object.assign({}, o, { valueMin: 2e9 })).length, 0);
+});
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);
