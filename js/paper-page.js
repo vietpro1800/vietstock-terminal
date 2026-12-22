@@ -273,6 +273,8 @@ VST.auth.guard().then(function (ctx) {
     const extra = [];
     if (c.stopLoss) extra.push('cắt lỗ ' + fmtNum(c.stopLoss, 0, 1) + '%');
     if (c.takeProfit) extra.push('chốt lời ' + fmtNum(c.takeProfit, 0, 1) + '%');
+    if (c.trailStop) extra.push('cắt lỗ động ' + fmtNum(c.trailStop, 0, 1) + '%');
+    if (c.atrStop) extra.push('cắt lỗ ' + fmtNum(c.atrStop, 0, 1) + ' ATR');
     if (c.symbols.some(isDeriv)) extra.push('phái sinh: ' + bt.DIRECTION_LABELS[c.direction || 'long'].toLowerCase());
     if (US && c.direction && c.direction !== 'long') extra.push(bt.DIRECTION_LABELS[c.direction].toLowerCase());
     return st.name + ' (' + params + ')' + (extra.length ? ', ' + extra.join(', ') : '') +
@@ -497,6 +499,7 @@ VST.auth.guard().then(function (ctx) {
     const p = id != null ? byId(id) : null;
     state.editing = p ? p.id : 'new';
     const raw = p ? (p.config || p.raw || {}) : {};
+    state.formRaw = raw; // giữ các mức không có ô nhập (cắt lỗ động, cắt lỗ ATR đẩy từ Quant) khi lưu lại
     const ok = (id) => bt.STRATEGIES[id] && (!US || US_STRATEGIES.indexOf(id) >= 0);
     const strategy = ok(raw.strategy) ? raw.strategy : US ? US_STRATEGIES[0] : Object.keys(bt.STRATEGIES)[0];
     $('pp-form-title').textContent = p ? 'Sửa danh mục' : 'Tạo danh mục giả lập';
@@ -560,6 +563,8 @@ VST.auth.guard().then(function (ctx) {
         start: $('pp-f-start').value,
         stopLoss: $('pp-f-sl').value,
         takeProfit: $('pp-f-tp').value,
+        trailStop: state.formRaw ? state.formRaw.trailStop : 0,
+        atrStop: state.formRaw ? state.formRaw.atrStop : 0,
         direction: $('pp-f-direction').value,
       }, normOpts());
     } catch (err) {

@@ -117,7 +117,18 @@ VST.auth.guard().then(function (ctx) {
   const PA = VST.priceAlerts || null;
   const WL = VST.watchlist;
   const wl = { list: WL.clean(loadJson(WL.KEY), cfg.boardSymbols), feed: VST.SsiBoardFeed ? new VST.SsiBoardFeed() : null };
-  const board = new VST.PriceBoard($('board-body'), source, selectSymbol, {
+  // Điện thoại (< 768px): danh mục theo dõi nằm dưới biểu đồ → chọn mã xong cuộn biểu đồ lên trong tầm nhìn.
+  const pickFromBoard = function (sym) {
+    selectSymbol(sym);
+    if (window.matchMedia('(max-width: 767px)').matches) {
+      const main = document.querySelector('.fa-main');
+      if (main && main.getBoundingClientRect().top < 0) {
+        const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        main.scrollIntoView({ block: 'start', behavior: smooth ? 'smooth' : 'auto' });
+      }
+    }
+  };
+  const board = new VST.PriceBoard($('board-body'), source, pickFromBoard, {
     onRemove: removeWatch,
     head: $('board-head'),
     sort: (function () { try { return JSON.parse(localStorage.getItem(WL.SORT_KEY)); } catch (e) { return null; } })(),
