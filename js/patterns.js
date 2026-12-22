@@ -964,6 +964,11 @@
     return out;
   }
 
+  // Hình đang xem → bản ghi localStorage vst.pattern.mark.v1 để Đồ thị kỹ thuật vẽ lại (js/app.js, ChartView.setPatternMark).
+  function markOf(symbol, h) {
+    return { symbol: symbol, at: Date.now(), id: h.id, label: get(h.id).label + (h.forming ? ' (đang hình thành)' : ''), dir: h.dir, forming: h.forming, t: h.t, entry: h.entry, stop: h.stop, target: h.target, geo: h.geo };
+  }
+
   // Một lượt quét nhiều mã (chạy trong Web Worker hoặc ngay trên trang nếu trình duyệt không cho tạo worker).
   // opts: { keep: số phiên gần nhất giữ tín hiệu, minValue: GTGD tối thiểu khi tính thống kê, … tùy chọn của scan }.
   function session(opts) {
@@ -1054,7 +1059,7 @@
     PRESETS: PRESETS, pack: pack, session: session, slim: slim, filterRows: filterRows,
     HORIZONS: HORIZONS, GROUPS: GROUPS, LIST: LIST, WEIGHTS: WEIGHTS, get: get,
     columns: columns, prepare: prepare, zigzag: zigzag, scan: scan, forward: forward, ownStats: ownStats, Market: Market,
-    verdict: verdict, histScore: histScore, confidence: confidence,
+    markOf: markOf, verdict: verdict, histScore: histScore, confidence: confidence,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = VST.patterns;
 })(typeof window !== 'undefined' ? window : typeof self !== 'undefined' ? self : globalThis);

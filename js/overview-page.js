@@ -127,6 +127,7 @@ VST.auth.guard().then(function (ctx) {
     priceOf: function (s) { const q = symView.symbol === s ? symView.quote() : null; return q ? q.price : null; },
   });
   const symView = new VST.SymbolOverview({
+    canScan: VST.auth.canOpen(ctx.profile, 'patterns'),
     snow: snow,
     vals: valHist,
     fiin: ctx.profile && ctx.profile.role === 'admin' && VST.SnowflakeSource ? new VST.SnowflakeSource() : null,

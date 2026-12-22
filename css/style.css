@@ -2399,6 +2399,11 @@ body.fa .notice { margin: 6px var(--gutter) 0; }
 .ca-group { padding: 8px 8px 2px; font-size: 11px; font-weight: 600; color: var(--fa-dim); }
 .ca-conf { display: inline-block; min-width: 24px; padding: 0 5px; border: 1px solid currentColor; border-radius: 8px; font-size: 10.5px; font-style: normal; font-weight: 600; line-height: 15px; text-align: center; }
 .ca-conf[hidden] { display: none; }
+.ca-text .ca-chk { color: var(--fa-text); }
+.ca-chk[hidden] { display: none; }
+.ca-chk.is-better { color: var(--fa-up); }
+.ca-chk.is-worse { color: var(--fa-down); }
+.ca-chk.is-few { color: var(--fa-dim); }
 .ca-hi { color: var(--fa-up); }
 .ca-mid { color: var(--fa-ref); }
 .ca-lo { color: var(--fa-dim); }
