@@ -58,6 +58,14 @@ test('evaluate: % lãi/lỗ và T+', function () {
   near(e.change, -0.1); near(e.pnl, 0.1, 'bán rồi giá giảm là có lợi'); eq(e.sessions, 0);
 });
 
+test('evaluate có phí: vào giá mở cửa phiên sau, trừ phí khứ hồi với tín hiệu Mua', function () {
+  const bars = [10, 10, 10, 10, 10].map(function (c, i) { return { time: i, open: i === 2 ? 10.5 : c, high: c, low: c, close: c }; });
+  const e = sg.evaluate({ side: 'buy', index: 1, price: 10 }, bars, 11, { nextOpen: true, cost: 0.004 });
+  near(e.entry, 10.5); near(e.change, 0.1); near(e.pnl, 11 / 10.5 - 1 - 0.004);
+  const last = sg.evaluate({ side: 'buy', index: 4, price: 10 }, bars, 10, { nextOpen: true, cost: 0.004 });
+  near(last.entry, 10); near(last.pnl, -0.004);
+});
+
 test('key ổn định', function () {
   eq(sg.key('HPG', { strategy: 'rsi', side: 'buy', time: 5 }), 'HPG:rsi:buy:5');
 });

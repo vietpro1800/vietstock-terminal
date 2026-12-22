@@ -420,7 +420,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     Nút `#hm-sec-toggle` "Ẩn ▾" / "Hiện ▴" ở dòng tiêu đề thu gọn bảng Hiệu suất ngành (chỉ còn dòng tiêu đề, `.hm-secs.is-collapsed`) để bản đồ chiếm hết chỗ; lưu `secHidden` trong `vst.heatmap.v1`, bản đồ tự vẽ lại theo kích thước mới (ResizeObserver).
     Kiểm thử: `node tests/heatmap.test.js` (phải đạt hết nếu sửa `heatmap.js`).
   - `js/signals.js` — cảnh báo Mua/Bán thuần (`find` tín hiệu của các chiến lược `VST.backtest.STRATEGIES` trong N phiên,
-    mỗi đợt liên tiếp chỉ tính phiên đầu; `evaluate` % lãi/lỗ từ giá đóng cửa ngày báo và số phiên T+).
+    mỗi đợt liên tiếp chỉ tính phiên đầu; `evaluate(sig, bars, giá, { nextOpen, cost })` % lãi/lỗ tính từ giá mở cửa phiên sau ngày báo, tín hiệu Mua trừ phí + thuế khứ hồi (trang Cảnh báo dùng VN 0,4%, Forex/Coin 2 × phí, Mỹ 0,1%), và số phiên T+).
     `js/signals-page.js` — logic `signals.html` (cấu hình `VST.config.signals`, thiết lập lưu `localStorage`, giá realtime
     qua `VST.SsiBoardFeed`, thông báo trình duyệt khi có tín hiệu mới — chỉ khi web đang mở; nút `#sg-export` "Xuất CSV" tải danh sách tín hiệu đang hiện theo lọc Mua/Bán và thứ tự sắp xếp, `VST.backtest.toCsv`).
     Kiểm thử: `node tests/signals.test.js` (phải đạt hết nếu sửa `signals.js` hoặc `backtest.js`).
