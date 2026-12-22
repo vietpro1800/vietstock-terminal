@@ -108,6 +108,7 @@ VST.auth.guard().then(function (ctx) {
       $('bt-fee').value = c.fee != null ? c.fee : M.defaultFeePct(MK, $('bt-symbol').value.trim().toUpperCase() || MK.defaultSymbol);
       $('bt-lev').innerHTML = AQ.LEVERAGES.map((l) => '<option value="' + l + '">' + (l === 1 ? 'Không (1x)' : l + 'x') + '</option>').join('');
       $('bt-lev').value = AQ.LEVERAGES.indexOf(+c.leverage) >= 0 ? String(c.leverage) : '1';
+      if ($('bt-slip')) $('bt-slip').value = c.slip != null ? c.slip : (MK.id === 'fx' ? 0.02 : 0.05);
     } else {
       const d = bt.DEFAULT_COSTS;
       $('bt-buy-fee').value = c.buyFee != null ? c.buyFee : round(d.buyFee * 100, 4);
@@ -222,10 +223,11 @@ VST.auth.guard().then(function (ctx) {
       if (!forRank && allowedIds(symbol).indexOf(strategy) < 0) throw new Error('Chiến lược này không dùng được cho ' + symbol + '.');
       const fee = pct('bt-fee', 'Phí mỗi chiều', 5);
       const leverage = AQ.LEVERAGES.indexOf(+$('bt-lev').value) >= 0 ? +$('bt-lev').value : 1;
+      const slip = $('bt-slip') ? pct('bt-slip', 'Trượt giá', 5) : 0;
       state.params[strategy] = params;
       return {
         symbol: symbol, capital: capital, start: start, end: end, strategy: strategy, params: params, sl: sl, tp: tp,
-        costsPct: { fee: fee, leverage: leverage }, fee: fee / 100, leverage: leverage, derivative: false, market: true,
+        costsPct: { fee: fee, leverage: leverage, slip: slip }, fee: fee / 100, leverage: leverage, slip: slip / 100, derivative: false, market: true,
         direction: bt.DIRECTIONS.indexOf($('bt-direction').value) >= 0 ? $('bt-direction').value : 'long',
         costs: null, lookback: st.lookback(params), resolution: 'D',
       };
@@ -381,7 +383,7 @@ VST.auth.guard().then(function (ctx) {
     if (startIndex < 0 || startIndex >= bars.length - 1) {
       throw new bt.BacktestError('Không có đủ phiên giao dịch của ' + s.symbol + ' trong khoảng thời gian đã chọn.');
     }
-    s.costs = M.costs(MK, s.symbol, { fee: s.fee, leverage: s.leverage, price: bars[startIndex].close, capital: s.capital });
+    s.costs = Object.assign(M.costs(MK, s.symbol, { fee: s.fee, leverage: s.leverage, price: bars[startIndex].close, capital: s.capital }), { slippage: s.slip || 0 });
     s.decimals = M.decimals(s.symbol, bars[bars.length - 1].close);
     const indexBars = MK.benchmark === s.symbol ? bars : (benchRes.status === 'fulfilled' ? benchRes.value : null);
     return { bars: bars, indexBars: indexBars, indexRes: benchRes, startIndex: startIndex, vn30Bars: null };
