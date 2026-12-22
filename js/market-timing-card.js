@@ -9,7 +9,7 @@ window.VST = window.VST || {};
   const YEARS = 10, W = 1000, H = 230, VH = 52;
   const T = () => VST.marketTiming;
   const nf = (v, d) => v.toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d });
-  const pc = (v, d) => (v == null ? '–' : (v > 0 ? '+' : v < 0 ? '−' : '') + nf(Math.abs(v) * 100, d == null ? 1 : d) + '%');
+  const pc = (v, d) => (v == null ? '–' : (Math.abs(v) * 100 < 0.5 * Math.pow(10, -(d == null ? 1 : d)) ? '' : v > 0 ? '+' : '−') + nf(Math.abs(v) * 100, d == null ? 1 : d) + '%');
   const cls = (v) => (v > 0 ? 'up' : v < 0 ? 'down' : 'ref');
   const esc = (s) => (VST.escapeHtml ? VST.escapeHtml(s) : String(s));
   function dm(t, y) { const d = new Date((t + 7 * 3600) * 1000), p = (n) => String(n).padStart(2, '0'); return p(d.getUTCDate()) + '/' + p(d.getUTCMonth() + 1) + (y ? '/' + d.getUTCFullYear() : ''); }

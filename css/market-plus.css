@@ -105,6 +105,7 @@
 .bul-blocks { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3) var(--sp-6); }
 .bul-blocks h3 { margin: 0 0 2px; font-size: var(--fs-md); font-weight: 600; color: var(--accent); }
 .bul-blocks p, .bul-p, .bul-list { margin: 0; font-size: var(--fs-md); line-height: 1.65; }
+#ov-bul .ov-foot, #bul .ov-foot { margin-top: var(--sp-3); }
 .bul-p { margin-bottom: var(--sp-3); max-width: 90ch; }
 .bul-list { padding-left: var(--sp-5); display: grid; gap: var(--sp-1); }
 
@@ -132,7 +133,7 @@
 .rsr-b { display: inline-block; min-width: 30px; padding: 2px 6px; border-radius: 6px; font-weight: 700; text-align: center; background: color-mix(in srgb, var(--rsr) 18%, transparent); color: var(--rsr); }
 .rsr-b.l1 { --rsr: var(--down); } .rsr-b.l2 { --rsr: color-mix(in srgb, var(--down) 55%, var(--ref)); } .rsr-b.l3 { --rsr: var(--ref); } .rsr-b.l4 { --rsr: color-mix(in srgb, var(--up) 55%, var(--ref)); } .rsr-b.l5 { --rsr: var(--up); }
 .rsr-sp { display: block; width: 70px; height: 20px; } .rsr-sp path { fill: none; stroke: var(--up); stroke-width: 1.4; } .rsr-sp.down path { stroke: var(--down); }
-.rsr-more { margin-top: var(--sp-2); min-height: var(--tap); }
+.rsr-more { margin: var(--sp-2) 0; min-height: var(--tap); }
 .rsr-sb { max-width: 180px; min-height: 36px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: 600; text-align: left; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .rsr-sect tbody tr { cursor: pointer; }
 .rsr-sect th.h { padding: var(--sp-2) 0; font-size: 10px; font-weight: 500; overflow: visible; text-align: center; }

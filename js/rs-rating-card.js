@@ -13,7 +13,7 @@ window.VST = window.VST || {};
     lead: 'Tỷ số giá / VN-Index lập đỉnh 52 tuần trong khi giá còn thấp hơn đỉnh trên 3%: mã khỏe hơn thị trường trước khi bứt phá.', low: 'Mã yếu hơn phần lớn thị trường.', sector: 'Bấm một ngành để xem các mã của ngành.' };
   const esc = (s) => (VST.escapeHtml ? VST.escapeHtml(s) : String(s));
   const nf = (v, d) => v.toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d });
-  const pc = (v) => (v == null ? '–' : (v > 0 ? '+' : v < 0 ? '−' : '') + nf(Math.abs(v) * 100, 1) + '%');
+  const pc = (v) => (v == null ? '–' : Math.abs(v) < 0.0005 ? '0,0%' : (v > 0 ? '+' : v < 0 ? '−' : '') + nf(Math.abs(v) * 100, 1) + '%');
   const cls = (v) => (v > 0 ? 'up' : v < 0 ? 'down' : 'dim');
   const lv = (v) => (v >= 80 ? 5 : v >= 60 ? 4 : v >= 40 ? 3 : v >= 20 ? 2 : 1);
 

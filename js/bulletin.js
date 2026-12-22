@@ -16,7 +16,7 @@ window.VST = window.VST || {};
 (function () {
   const nf = (v, d) => v.toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d });
   const pts = (v) => nf(Math.abs(v), 2);
-  const pc = (r, d) => (r > 0 ? '+' : r < 0 ? '−' : '') + nf(Math.abs(r) * 100, d == null ? 2 : d) + '%';
+  const pc = (r, d) => (Math.abs(r) * 100 < 0.5 * Math.pow(10, -(d == null ? 2 : d)) ? '' : r > 0 ? '+' : '−') + nf(Math.abs(r) * 100, d == null ? 2 : d) + '%';
   const dm = (k) => k.slice(8, 10) + '/' + k.slice(5, 7);
   const dmy = (k) => dm(k) + '/' + k.slice(0, 4);
   function ty(v) {
