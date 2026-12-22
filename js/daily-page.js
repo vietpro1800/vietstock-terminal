@@ -58,7 +58,10 @@ VST.auth.guard().then(function (ctx) {
     try {
       const now = Math.floor(Date.now() / 1000);
       const symbols = await candidates(now);
-      const loaded = await loadBars(symbols);
+      const IDX = VST.config.backtest.indexSymbol;
+      const loaded = await loadBars(symbols.indexOf(IDX) < 0 ? symbols.concat([IDX]) : symbols);
+      const indexBars = loaded[IDX] || null;
+      delete loaded[IDX];
       const syms = Object.keys(loaded);
       if (syms.length < 20) throw new Error('Không tải đủ dữ liệu giá. Thử lại sau ít phút.');
       progress('Đang chấm điểm…', 1);
@@ -72,6 +75,10 @@ VST.auth.guard().then(function (ctx) {
       const res = D.buyPoints({ symbols: syms, bars: bars }, sectorOf, exchangeOf, { min: dcfg.minPicks, max: dcfg.maxPicks });
       state.lastRun = Date.now();
       render(res, live, syms.length);
+      progress('Đang kiểm chứng luật trên dữ liệu vừa tải…', 1);
+      await new Promise((r) => setTimeout(r, 20));
+      renderMarket(D.marketState(indexBars && live ? indexBars.slice(0, -1) : indexBars));
+      renderCheck(syms, loaded, indexBars, live);
       setStatus('ok', 'Đã lọc lúc ' + clock(new Date()));
     } catch (e) {
       showNotice(messageOf(e));
@@ -135,6 +142,55 @@ VST.auth.guard().then(function (ctx) {
         '<td class="num"><b>' + p.score + '</b></td>' +
         '<td class="dly-by">' + tag + ' ' + esc(p.reasons.join(', ')) + '</td></tr>';
     }).join('');
+  }
+
+  // Trạng thái VN-Index (đóng cửa phiên đã xong): mua đuổi điểm phá vỡ thường thất bại nhiều hơn khi thị trường đang giảm.
+  function renderMarket(ms) {
+    const el = $('dly-market');
+    if (!el) return;
+    if (!ms) { el.hidden = true; return; }
+    const cls = ms.level === 'strong' ? 'up' : ms.level === 'weak' ? 'down' : 'ref';
+    el.innerHTML = 'VN-Index: <b class="' + cls + '">' + esc(ms.label) + '</b> (' + num(ms.close, 2) + ', MA20 ' + num(ms.ma20, 2) + ', MA50 ' + num(ms.ma50, 2) +
+      (ms.ret20 != null ? ', 20 phiên ' + pct(ms.ret20) : '') + '). ' +
+      (ms.level === 'weak' ? 'Thị trường đang giảm: điểm mua phá vỡ dễ thất bại, nên giảm tỷ trọng hoặc chỉ quan sát.'
+        : ms.level === 'neutral' ? 'Thị trường chưa rõ xu hướng: nên giải ngân từng phần, cắt lỗ chặt.' : 'Thị trường thuận lợi cho điểm mua.');
+    el.hidden = false;
+  }
+
+  // Chạy lại luật trên ~120 phiên gần nhất của rổ mã vừa tải (VST.daily.replay) để biết luật đang hiệu quả hay không.
+  function renderCheck(syms, loaded, indexBars, live) {
+    const el = $('dly-check');
+    if (!el) return;
+    const data = { symbols: syms, bars: {} };
+    let maxLen = 0;
+    syms.forEach((s) => { const b = live ? loaded[s].slice(0, -1) : loaded[s]; data.bars[s] = b; maxLen = Math.max(maxLen, b.length); });
+    const from = Math.max(D.BUY.longLookback, maxLen - (dcfg.checkSessions || 120));
+    const r = D.replay(data, exchangeOf, { from: from, index: indexBars, slippage: 0.001 });
+    const p = D.BUY;
+    if (!r.trades) {
+      el.innerHTML = '<b>Kiểm chứng luật:</b> chưa có lệnh nào đã đóng trong ' + (dcfg.checkSessions || 120) + ' phiên gần đây để đánh giá.';
+      el.className = 'qt-verdict qt-v-few';
+      el.hidden = false;
+      return;
+    }
+    const good = r.avgRet > 0 && (r.avgAlpha == null || r.avgAlpha > 0) && r.trades >= 20;
+    const bad = r.avgRet <= 0 || (r.avgAlpha != null && r.avgAlpha <= 0);
+    const seg = (st, label) => st.trades ? label + ': ' + st.trades + ' lệnh, thắng ' + num(st.winRate * 100, 0) + '%, TB ' + pct(st.avgRet) : '';
+    const parts = [
+      '<b>Kiểm chứng luật ' + (dcfg.checkSessions || 120) + ' phiên gần đây</b> trên rổ mã hiện tại: ' + r.trades + ' lệnh đã đóng' +
+        (r.open ? ' (+' + r.open + ' đang mở)' : '') + ', thắng ' + num(r.winRate * 100, 0) + '%, lãi TB mỗi lệnh ' + pct(r.avgRet) +
+        ' (trung vị ' + pct(r.medianRet) + ')' + (r.avgAlpha != null ? ', so với VN-Index cùng thời gian ' + pct(r.avgAlpha) : '') +
+        ', giữ TB ' + num(r.avgHold, 1) + ' phiên.',
+      [seg(r.high, 'Điểm từ 70'), seg(r.low, 'Điểm dưới 70')].filter(Boolean).join('; ') + (r.blocked ? '; ' + r.blocked + ' lần mở cửa ở trần không mua được.' : '.'),
+      good ? 'Luật đang có lợi thế trong giai đoạn này.'
+        : bad ? 'Luật đang <b>không hiệu quả</b> trong giai đoạn này (sau phí, thuế, trượt giá): nên đứng ngoài hoặc chỉ mua mã điểm cao khi thị trường tăng.'
+          : 'Kết quả chưa rõ ràng (ít lệnh hoặc lãi mỏng).',
+      '<span class="dim">Cách tính: mua giá mở cửa phiên sau tín hiệu (+0,1% trượt giá), bán giá đóng cửa khi lãi ' + num(p.takeProfit * 100, 0) + '% / lỗ ' +
+        num(p.stopLoss * 100, 0) + '% / giữ đủ ' + p.maxHold + ' phiên, sớm nhất T+2, đã trừ phí 0,15% mỗi chiều và thuế 0,1%. Rổ mã là mã thanh khoản hôm nay nên kết quả có thể đẹp hơn thực tế.</span>',
+    ];
+    el.innerHTML = parts.join(' ');
+    el.className = 'qt-verdict ' + (good ? 'qt-v-ok' : bad ? 'qt-v-error' : 'qt-v-few');
+    el.hidden = false;
   }
 
   function openSymbol(e) {

@@ -426,6 +426,9 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     `buyPoints` trả picks kèm lý do; `simulate`/`check` = kiểm chứng nội bộ để chỉnh luật (lãi 6% / lỗ 3% / giữ 4 phiên, T+2), không
     hiện trên trang. `js/daily-page.js`: rổ mã = GTGD phiên gần nhất ≥ 2 tỷ (ảnh chụp thị trường, lưu `vst.daily.syms.v1` đến phiên
     chốt kế tiếp), tải 150 ngày nến, lọc lại mỗi lần mở/F5, nút "Lọc lại", tự lọc 5 phút/lần trong giờ giao dịch khi trang đang hiện.
+    Từ 23/12/2026 tab có dòng **trạng thái VN-Index** `#dly-market` (`D.marketState`: trên/dưới MA20, MA50) và **kiểm chứng luật** `#dly-check` (`D.replay` chạy lại luật trên
+    `checkSessions` (120) phiên gần nhất của rổ vừa tải: mua giá mở cửa phiên sau + 0,1% trượt giá, bỏ khi mở cửa ở trần, sớm nhất bán giá đóng cửa T+2, sau phí thuế,
+    so với VN-Index cùng thời gian giữ, tách nhóm điểm ≥ 70 / dưới 70); `days` tăng lên 260 ngày lịch.
     Cấu hình `VST.config.daily`. Kiểm thử: `node tests/daily.test.js`.
   - `js/reader.js` — đọc báo thuần (`parseFeed` RSS/Atom bằng regex, `fromRss2Json`, `tag`, `merge` gộp tin trùng theo
     link/tiêu đề, `filter` theo chuyên mục/báo/từ khóa không dấu; `toggleSaved`/`cleanSaved`/`markRead` = tin lưu đọc sau (nút ☆ `.rd-save`, mục "★ Đã lưu", tối đa 200)

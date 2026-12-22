@@ -254,6 +254,90 @@
     };
   }
 
+  // Kiểm chứng sát thực tế hơn (hiện trên tab Hôm nay): tín hiệu theo giá đóng cửa phiên i, mua ở giá mở cửa phiên i + 1
+  // (cộng trượt giá; mở cửa ở trần thì coi như không mua được), cổ phiếu về chiều T+2 nên sớm nhất bán ở giá đóng cửa
+  // phiên i + 3; bán khi lãi ≥ takeProfit, lỗ ≥ stopLoss hoặc đã giữ maxHold phiên; sàn trắng bên mua thì chờ phiên sau.
+  // Lãi lỗ sau phí, thuế, trượt giá. index: nến VN-Index (tùy chọn) → lãi so với VN-Index cùng thời gian giữ.
+  // opts: như BUY + { from (chỉ số nến bắt đầu xét), costs, slippage, index }.
+  // Trả về { trades, open, blocked, winRate, avgRet, medianRet, profitFactor, avgAlpha, avgHold, high, low }
+  // (high / low: thống kê riêng nhóm điểm ≥ 70 / dưới 70, điểm tính không có phần nhóm ngành).
+  function replay(data, exchangeOf, opts) {
+    const p = Object.assign({}, BUY, opts || {});
+    const costs = Object.assign({}, bt.DEFAULT_COSTS, p.costs || {});
+    const slip = p.slippage == null ? 0.001 : p.slippage;
+    const settle = costs.settleDays == null ? 2 : costs.settleDays;
+    const idx = p.index && p.index.length ? p.index : null;
+    const idxMap = new Map();
+    if (idx) idx.forEach(function (b, k) { idxMap.set(vnDay(b.time), k); });
+    const list = [];
+    let blocked = 0;
+    data.symbols.forEach(function (s) {
+      const bars = data.bars[s] || [];
+      const ex = exchangeOf(s);
+      const limit = p.limits[ex] || p.limits.hose;
+      let busy = -1;
+      for (let i = Math.max(p.from || 0, 1); i < bars.length - 1; i++) {
+        if (i <= busy) continue;
+        const m = metricsAt(bars, i, ex, p);
+        if (!m || !m.buy) continue;
+        const k = i + 1, ref = bars[i].close;
+        if (bars[k].open >= ref * (1 + limit) * 0.995) { blocked++; continue; }
+        const entry = bars[k].open * (1 + slip);
+        const paid = entry * (1 + costs.buyFee);
+        let exit = -1;
+        for (let j = k + settle; j < bars.length; j++) {
+          const b = bars[j], pc = bars[j - 1].close;
+          const locked = b.close <= pc * (1 - limit) * 1.005 && b.high - b.low <= b.close * 1e-6;
+          const r = b.close / entry - 1;
+          if ((r >= p.takeProfit || r <= -p.stopLoss || j - k >= p.maxHold) && !locked) { exit = j; break; }
+        }
+        const j = exit >= 0 ? exit : bars.length - 1;
+        const ret = bars[j].close * (1 - slip) * (1 - costs.sellFee - costs.sellTax) / paid - 1;
+        let alpha = null;
+        if (idx) {
+          const a = idxMap.get(vnDay(bars[k].time)), b2 = idxMap.get(vnDay(bars[j].time));
+          if (a != null && b2 != null && idx[a].open > 0) alpha = ret - (idx[b2].close / idx[a].open - 1);
+        }
+        list.push({ symbol: s, time: bars[i].time, ret: ret, alpha: alpha, hold: j - k, open: exit < 0, score: score(m, false, false) });
+        busy = j;
+      }
+    });
+    const stats = function (arr) {
+      const closed = arr.filter(function (t) { return !t.open; });
+      const rets = closed.map(function (t) { return t.ret; }).sort(function (a, b) { return a - b; });
+      const al = closed.filter(function (t) { return t.alpha != null; });
+      let gp = 0, gl = 0;
+      rets.forEach(function (r) { if (r > 0) gp += r; else gl -= r; });
+      return {
+        trades: closed.length, open: arr.length - closed.length,
+        winRate: rets.length ? rets.filter(function (r) { return r > 0; }).length / rets.length : null,
+        avgRet: rets.length ? rets.reduce(function (a, r) { return a + r; }, 0) / rets.length : null,
+        medianRet: rets.length ? (rets.length % 2 ? rets[(rets.length - 1) / 2] : (rets[rets.length / 2 - 1] + rets[rets.length / 2]) / 2) : null,
+        profitFactor: gl > 0 ? gp / gl : (gp > 0 ? Infinity : null),
+        avgAlpha: al.length ? al.reduce(function (a, t) { return a + t.alpha; }, 0) / al.length : null,
+        avgHold: closed.length ? closed.reduce(function (a, t) { return a + t.hold; }, 0) / closed.length : null,
+      };
+    };
+    const out = stats(list);
+    out.blocked = blocked;
+    out.high = stats(list.filter(function (t) { return t.score >= 70; }));
+    out.low = stats(list.filter(function (t) { return t.score < 70; }));
+    out.list = list;
+    return out;
+  }
+
+  // Trạng thái thị trường từ nến VN-Index: { close, ma20, ma50, ret20, level: 'strong' | 'neutral' | 'weak', label }.
+  // strong: trên cả MA20 và MA50, MA20 > MA50; weak: dưới cả MA20 và MA50; còn lại neutral.
+  function marketState(index) {
+    if (!index || index.length < 50) return null;
+    const i = index.length - 1, c = index[i].close;
+    const ma20 = sma(index, i, 20), ma50 = sma(index, i, 50);
+    const ret20 = index[i - 20].close > 0 ? c / index[i - 20].close - 1 : null;
+    const level = c > ma20 && c > ma50 && ma20 > ma50 ? 'strong' : c < ma20 && c < ma50 ? 'weak' : 'neutral';
+    const label = level === 'strong' ? 'Xu hướng tăng' : level === 'weak' ? 'Xu hướng giảm' : 'Đi ngang / giằng co';
+    return { close: c, ma20: ma20, ma50: ma50, ret20: ret20, level: level, label: label, time: index[i].time };
+  }
+
   VST.daily = {
     BUY: BUY,
     vnDay: vnDay,
@@ -266,5 +350,7 @@
     buyPoints: buyPoints,
     simulate: simulate,
     check: check,
+    replay: replay,
+    marketState: marketState,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
