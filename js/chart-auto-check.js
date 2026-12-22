@@ -130,7 +130,7 @@ VST.chartAutoCheck = (function () {
       if (x.reg) { level('reg', 'biên', x.reg.conf, T, atr, x.reg.upper); level('reg', 'biên', x.reg.conf, T, atr, x.reg.lower); }
       if (x.pitch) [x.pitch.lower, x.pitch.median, x.pitch.upper].forEach((v) => level('pitch', '', x.pitch.conf, T, atr, v));
       (x.patterns || []).forEach((p) => {
-        if (p.status === 'done') return;
+        if (p.status === 'done' || p.status === 'faded') return;
         const first = p.points.length ? p.points[0].i : p.upper.p1.i, size = Math.abs(p.target - p.breakout);
         if (once(p.type + p.status + Math.round(abs(first) / 6))) dirT('patterns', p.status === 'forming' ? 'đang hình thành' : 'đã phá vỡ', p.conf, T, p.dir, p.target, p.stop != null ? p.stop : p.breakout - (p.dir === 'up' ? 1 : -1) * 0.5 * size, 60);
       });

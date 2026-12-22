@@ -2381,7 +2381,9 @@ body.fa .notice { margin: 6px var(--gutter) 0; }
 }
 .ca-panel[hidden] { display: none; }
 .ca-head { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 4px 4px 4px 12px; border-bottom: 1px solid var(--fa-line); }
-.ca-head h3 { flex: 1; font-size: 15px; font-weight: 600; }
+.ca-head h3 { flex: 1 1 calc(100% - 44px); font-size: 15px; font-weight: 600; }
+.ca-head button:not(.cs-x) { order: 2; }
+.ca-head button:not(.cs-x):first-of-type { margin-left: -8px; }
 .ca-head button:not(.cs-x) { min-height: 36px; padding: 0 8px; border: 0; border-radius: 4px; background: none; color: var(--fa-tab); font-size: 12px; cursor: pointer; }
 .ca-head button:not(.cs-x):hover { background: var(--fa-row-a); }
 .ca-head .cs-x svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
