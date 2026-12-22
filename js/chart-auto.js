@@ -1615,8 +1615,11 @@ VST.chartAuto = (function () {
         dy: s.extendData.plain && s.name === 'vstAutoLine' ? s.extendData.textDy || -9 : 0, // chữ trơn không nền: nằm trên đường, không để đường gạch ngang chữ
         pr: (s._m && s._m.conf != null ? s._m.conf : 50) + ({ plan: 60, conf: 30, trend: 25, sr: 25, patterns: 25 }[s._k] || 0),
       }));
-    const marks = specs.filter((s) => !s.paneId && s.name === 'vstAutoMark' && s.extendData.text && idx[s.points[0].timestamp] != null)
-      .map((s) => ({ sig: s._sig, i: idx[s.points[0].timestamp], v: s.points[0].value, e: s.extendData, pr: s.extendData.plain ? 90 : s._m && s._m.conf != null ? s._m.conf : 50 }));
+    const marks = specs.filter((s) => !s.paneId && s.extendData.text && idx[s.points[0].timestamp] != null && (s.name === 'vstAutoMark' || (s.name === 'vstAutoLine' && s.extendData.textAt !== 'edge')))
+      .map((s) => {
+        const e = s.extendData, p0 = s.points[0], p1 = s.points[1] || p0, a = e.textAt === 'start' || s.name === 'vstAutoMark' ? p0 : p1, b = e.textAt === 'mid' ? p0 : a;
+        return { sig: s._sig, line: s.name === 'vstAutoLine', i: idx[a.timestamp], j: idx[b.timestamp], v: a.value, w: b.value, e: e, pr: ({ patterns: 95 }[s._k]) || (e.plain ? 90 : s._m && s._m.conf != null ? s._m.conf : 50) };
+      });
     const rec = { list: list, marks: marks, edge: edge, max: wide ? 26 : 10, key: '', y: {} };
     LABELS.set(chart, rec);
     lastSet = rec;
@@ -1654,12 +1657,22 @@ VST.chartAuto = (function () {
     const v0 = rec.marks[0].v, view = [X(0), X(100), Y(v0), Y(v0 * 1.1)].map((v) => Math.round(v * 10)).join(); // cả nhóm chỉ xếp lại khi khung nhìn đổi
     if (rec.mkey !== view) {
       rec.mkey = view;
-      const pos = placeMarks(rec.marks.map((m) => ({ x: X(m.i), y: markY(Y(m.v), m.e), k: m.e.pos === 'above' ? -1 : 1, text: m.e.text, pr: m.pr })));
+      const pos = placeMarks(rec.marks.map((m) => {
+        if (!m.line) return { x: X(m.i), y: markY(Y(m.v), m.e), k: m.e.pos === 'above' ? -1 : 1, text: m.e.text, pr: m.pr };
+        // Chữ dọc theo đường (tên mô hình, phân kỳ, BOS): đặt đúng như overlay vstAutoLine rồi tính tâm chữ.
+        const x = (X(m.i) + X(m.j)) / 2, tx = textOf(m.e, p), dy = m.e.textDy || -9, h = wide10(tx) / 2 + 4;
+        return { x: x > p.bounding.width - 120 ? Math.min(x, p.bounding.width) - h : x + h, y: (Y(m.v) + Y(m.w)) / 2 + dy, k: dy < 0 ? -1 : 1, text: tx, pr: m.pr };
+      }));
       rec.my = {};
       rec.marks.forEach((m, k) => { rec.my[m.sig] = pos[k]; });
     }
     return rec.my[e.src];
   }
+  // Nhãn bị dời khỏi mức giá thật hơn 12px: nét chấm nối nhãn với mức đó.
+  const lead = (figs, x, sy, y, col) => {
+    if (Math.abs(sy - y) <= 12) return;
+    figs.push({ type: 'line', ignoreEvent: true, attrs: { coordinates: [{ x: x, y: sy }, { x: x + 12, y: y }] }, styles: { color: tint(col, 'aa'), size: 1, style: 'dashed', dashedValue: [2, 2] } });
+  };
   // Hình AI Art chọn / kéo / đổi màu được như hình vẽ tay: chỉ nét chính (đường, cạnh vùng, tam giác nhãn nến) nhận chuột,
   // phần tô nền và nhãn chữ bỏ qua sự kiện (ignoreEvent) để không chặn thao tác kéo biểu đồ.
   // extendData.fixed = chỉ xem (hồ sơ khối lượng, sóng Elliott, kịch bản, đường trên khung chỉ báo dưới): mọi nét bỏ qua chuột.
@@ -1727,7 +1740,8 @@ VST.chartAuto = (function () {
           const atEdge = e.textAt === 'edge' ? (end.x > edgeX && c[1].x < edgeX ? farPoint(c[0], c[1], edgeX) : end) : null;
           const at = e.textAt === 'start' ? c[0] : e.textAt === 'mid' ? { x: (c[0].x + c[1].x) / 2, y: (c[0].y + c[1].y) / 2 } : atEdge || c[1];
           const right = !!atEdge || at.x > p.bounding.width - 120;
-          const sy = atEdge ? slot(p, e.src, at.y + (e.textDy || -9)) : at.y + (e.textDy || -9);
+          const sy = atEdge ? slot(p, e.src, at.y + (e.textDy || -9)) : markSlot(p, e, at.y + (e.textDy || -9));
+          if (atEdge && sy != null) lead(figs, at.x - 4, sy, at.y, col);
           if (sy != null) figs.push(label(right ? Math.min(at.x, p.bounding.width) - 4 : at.x + 4, sy, textOf(e, p), col, { size: small(p) ? 10 : 11, align: right ? 'right' : 'left', bg: e.plain ? false : undefined, fg: e.plain ? col : undefined }));
         }
         return figs;
@@ -1748,6 +1762,7 @@ VST.chartAuto = (function () {
           { dash: e.dash, size: e.size, ev: live(e) }));
         if (e.text && e.toEdge) {
           const sy = slot(p, e.src, y0 + h / 2);
+          if (sy != null) lead(figs, Math.max(x0 + 60, x1 - (e.edge || 0)) - 4, sy, y0 + h / 2, col);
           if (sy != null) figs.push(label(Math.max(x0 + 60, x1 - (e.edge || 0)) - 4, sy, textOf(e, p), col, { align: 'right', size: small(p) ? 10 : 11 }));
         } else if (e.text) figs.push(label(x0 + 3, y0 + 9, textOf(e, p), col, { size: 10 })); // hộp có điểm cuối: tên ở góc trên trái
         return figs;

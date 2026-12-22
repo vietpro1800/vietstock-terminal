@@ -34,7 +34,7 @@ test('bật cả 27 mục: mọi hình có tọa độ hợp lệ, chữ không 
 
 test('nhãn mép phải và nhãn tại nến không đè nhau trong cùng nhóm', function () {
   DATA.forEach((b, s) => [340, 1200].forEach((W) => {
-    const d = draw(b, ['trend', 'sr', 'conf', 'keylv', 'sd', 'smc', 'candles', 'liq', 'volx', 'struct'], W);
+    const d = draw(b, ['trend', 'sr', 'conf', 'keylv', 'sd', 'smc', 'candles', 'liq', 'volx', 'struct', 'div', 'patterns'], W);
     const texts = d.figs.filter((q) => q.fig.type === 'text');
     ['vstAutoZone', 'vstAutoMark'].forEach((nm) => {
       const l = texts.filter((q) => q.name === nm).map((q) => box(q.fig)).filter((p) => p.x1 > 0 && p.x0 < W && p.y1 > 0 && p.y0 < d.H);
