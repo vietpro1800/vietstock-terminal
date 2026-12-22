@@ -565,7 +565,12 @@
         (VST.theme.DENSITIES ? '<span class="ub-pop-h ub-den-h">Mật độ (màn rộng)</span><span class="ub-den" role="group" aria-label="Mật độ hiển thị">' +
           VST.theme.DENSITIES.map((x) => '<button type="button" data-density="' + x.id + '" aria-pressed="' + (x.id === den) + '" title="' +
             (x.id === 'compact' ? 'Khoảng cách, nút và dòng bảng nhỏ hơn để thấy nhiều số liệu hơn (từ 900px)' : 'Khoảng cách mặc định') + '">' +
-            x.label + '</button>').join('') + '</span>' : '');
+            x.label + '</button>').join('') + '</span>' : '') +
+        (document.fullscreenEnabled && document.documentElement.requestFullscreen
+          ? '<button type="button" class="ub-sw ub-fs" data-act="fullscreen" aria-pressed="' + !!document.fullscreenElement + '">' +
+            '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + (document.fullscreenElement ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5') + '"/></svg>' +
+            '<span>' + (document.fullscreenElement ? 'Thoát toàn màn hình' : 'Toàn màn hình') + '</span></button>'
+          : '');
     }
     function close() { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); }
     btn.addEventListener('click', function (e) {
@@ -574,6 +579,13 @@
       render(); pop.hidden = false; btn.setAttribute('aria-expanded', 'true');
     });
     pop.addEventListener('click', function (e) {
+      if (e.target.closest('[data-act="fullscreen"]')) {
+        e.stopPropagation();
+        const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+        if (p && p.catch) p.catch(function () { toast('Trình duyệt không cho mở toàn màn hình.'); });
+        close();
+        return;
+      }
       const d = e.target.closest('[data-density]');
       if (d) { e.stopPropagation(); VST.theme.setDensity(d.getAttribute('data-density')); render(); return; }
       const b = e.target.closest('[data-accent]');
