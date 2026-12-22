@@ -58,7 +58,13 @@
     return c.map((v, i) => (i ? 'L' : 'M') + (i / (c.length - 1) * w).toFixed(1) + ' ' + (h - 2 - (v - lo) / r * (h - 4)).toFixed(1)).join(' ');
   }
 
-  VST.symMenu = { items: items, addWatch: addWatch, summary: summary, spark: spark };
+  // Bảng (mảng hàng, mỗi hàng mảng ô chữ) → TSV (tab, xuống dòng; dán thẳng vào Excel) / CSV (dấu phẩy, ngoặc kép khi cần). Hàm thuần.
+  function toTsv(rows) { return rows.map((r) => r.map((c) => String(c).replace(/[\t\n\r]+/g, ' ')).join('\t')).join('\n'); }
+  function toCsv(rows) {
+    return rows.map((r) => r.map((c) => { const v = String(c); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(',')).join('\r\n');
+  }
+
+  VST.symMenu = { items: items, addWatch: addWatch, summary: summary, spark: spark, toTsv: toTsv, toCsv: toCsv };
   if (typeof document === 'undefined' || typeof window.matchMedia !== 'function') return;
   const fine = window.matchMedia('(hover: hover) and (pointer: fine)');
 
@@ -113,13 +119,17 @@
     const sym = String(symOf(el)).trim().toUpperCase();
     const list = items(sym, market());
     if (!list.length) return false;
+    return showMenu(VST.assets && VST.assets.display ? VST.assets.display(sym) : sym, list, x, y, el, (it) => run(it, sym));
+  }
+
+  function showMenu(title, list, x, y, el, pick) {
     close(false);
     back = el;
     menu = document.createElement('div');
     menu.className = 'sym-menu';
     menu.setAttribute('role', 'menu');
-    menu.setAttribute('aria-label', 'Mã ' + sym);
-    menu.innerHTML = '<div class="sym-menu-h">' + esc(VST.assets && VST.assets.display ? VST.assets.display(sym) : sym) + '</div>' +
+    menu.setAttribute('aria-label', title);
+    menu.innerHTML = '<div class="sym-menu-h">' + esc(title) + '</div>' +
       list.map((it, i) => '<button type="button" role="menuitem" data-i="' + i + '" tabindex="-1">' + esc(it.label) + '</button>').join('');
     document.body.appendChild(menu);
     const w = menu.offsetWidth, h = menu.offsetHeight;
@@ -127,7 +137,7 @@
     menu.style.top = Math.max(4, Math.min(y, window.innerHeight - h - 4)) + 'px';
     menu.addEventListener('click', (e) => {
       const b = e.target.closest('[data-i]');
-      if (b) run(list[Number(b.getAttribute('data-i'))], sym);
+      if (b) { const it = list[Number(b.getAttribute('data-i'))]; close(false); pick(it); }
     });
     menu.addEventListener('keydown', (e) => {
       const btns = Array.prototype.slice.call(menu.querySelectorAll('[data-i]'));
@@ -143,8 +153,45 @@
     return true;
   }
 
+  // Chuột phải vào hàng tiêu đề của một bảng trong thẻ → sao chép cả bảng (dán vào Excel) hoặc tải CSV.
+  function tableMenu(e) {
+    const th = e.target.closest && e.target.closest('thead');
+    const table = th && th.closest('table');
+    if (!table || !table.closest('.panel, .fa-side, .pb-wrap, main') || table.closest('[data-no-copy]')) return false;
+    const rows = tableRows(table);
+    if (rows.length < 2) return false;
+    const list = [
+      { id: 'tsv', label: 'Sao chép bảng (dán vào Excel)' },
+      { id: 'csv', label: 'Tải bảng thành CSV' },
+    ];
+    const title = 'Bảng · ' + (rows.length - 1) + ' dòng';
+    return showMenu(title, list, e.clientX, e.clientY, th, (it) => {
+      if (it.id === 'tsv') {
+        const text = toTsv(rows);
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => toast('Đã sao chép ' + (rows.length - 1) + ' dòng.'), () => toast('Không sao chép được.'));
+        else toast('Trình duyệt không cho sao chép.');
+      } else {
+        const blob = new Blob(['\ufeff' + toCsv(rows)], { type: 'text/csv;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'bang-' + (document.documentElement.getAttribute('data-page') || 'du-lieu') + '.csv';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      }
+    });
+  }
+  function tableRows(table) {
+    const out = [];
+    Array.prototype.forEach.call(table.rows, (tr) => {
+      if (tr.classList.contains('vt-pad') || tr.offsetParent === null) return;
+      out.push(Array.prototype.map.call(tr.cells, (c) => (c.innerText || c.textContent || '').replace(/\s+/g, ' ').trim()));
+    });
+    return out;
+  }
+
   document.addEventListener('contextmenu', (e) => {
     if (e.shiftKey || !fine.matches) return;
+    if (e.target && e.target.closest && !e.target.closest('[data-sym], [data-symbol]') && tableMenu(e)) { e.preventDefault(); return; }
     const el = e.target && e.target.closest ? e.target.closest('[data-sym], [data-symbol]') : null;
     if (!el || el.closest('input, textarea, [contenteditable="true"]')) return;
     let x = e.clientX, y = e.clientY;
