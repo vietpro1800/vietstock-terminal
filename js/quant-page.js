@@ -1194,7 +1194,9 @@ VST.auth.guard().then(function (ctx) {
 
   // Đánh giá lợi thế sau phí: chỉ số cả kỳ, 30% thời gian cuối (kiểm chứng), so với mua và giữ chỉ số; kèm số lệnh bị chặn
   // do trần / sàn / thanh khoản / bộ lọc thị trường.
-  function edgeHtml(el, res, m, mi) {
+  // ctx (tùy chọn): { conf, gross, market } — mặc định lấy từ lần chạy chiến lược gần nhất (state.last).
+  function edgeHtml(el, res, m, mi, ctx) {
+    ctx = ctx || { conf: state.last && state.last.conf, gross: state.last && state.last.gross, market: state.last && state.last.data && state.last.data.market };
     if (!el) return;
     const from = oosFrom(res.equity);
     const oos = from ? Q.sliceMetrics(res, from, PPY) : null;
@@ -1213,13 +1215,13 @@ VST.auth.guard().then(function (ctx) {
       if (b.market) bl.push(fmtInt(b.market) + ' tín hiệu mua bỏ vì thị trường dưới MA');
       if (bl.length) parts.push('<span class="dim">' + esc(bl.join(', ')) + '.</span>');
     }
-    const conf = state.last && state.last.conf;
-    const gross = state.last && state.last.gross;
+    const conf = ctx.conf;
+    const gross = ctx.gross;
     if (gross && gross.cagr != null && m.cagr != null) {
       parts.push('Nếu không có phí, thuế, trượt giá: LN năm hóa <b class="' + tone(gross.cagr) + '">' + signedPct(gross.cagr) + '</b>, tức chi phí giao dịch ăn mất ' +
         fmtNum(Math.max(0, gross.cagr - m.cagr) * 100, 1) + ' điểm %/năm.' + (gross.cagr > 0 && m.cagr <= 0 ? ' Chiến lược có lãi trước phí nhưng giao dịch quá nhiều: thử chu kỳ dài hơn để ít lệnh hơn.' : ''));
     }
-    const mkBars = state.last && state.last.data && state.last.data.market;
+    const mkBars = ctx.market;
     const rg = mkBars ? Q.regimeSplit(res.equity, mkBars, 200, PPY) : null;
     if (rg && (rg.up.ann != null || rg.down.ann != null)) {
       const f = (x) => (x.ann == null ? '— (ít phiên)' : '<b class="' + tone(x.ann) + '">' + signedPct(x.ann) + '</b>/năm (' + fmtInt(x.days) + ' phiên)');
@@ -1651,7 +1653,8 @@ VST.auth.guard().then(function (ctx) {
           'Chỉ có nhân tố giá; không có nhân tố giá trị, chất lượng, ROIC vì không có báo cáo tài chính.');
         if (MK.id === 'fx') warnings.push('Lãi lỗ mỗi cặp tính theo % giá của chính cặp đó, chưa quy đổi đồng tiền định giá về USD; chưa tính swap.');
       }
-      renderFactor(res, bench, now, { universe: universe, topN: topN, weights: weights, snapNote: snapNote, warnings: warnings, symbols: okSyms });
+      renderFactor(res, bench, now, { universe: universe, topN: topN, weights: weights, snapNote: snapNote, warnings: warnings, symbols: okSyms,
+        marketMa: fMa, market: indexBars });
       setStatus('ok', 'Đã chạy xong');
     } catch (e) {
       showNotice(messageOf(e));
@@ -1684,6 +1687,7 @@ VST.auth.guard().then(function (ctx) {
         { label: 'Thời gian có vốn', value: m.exposure == null ? '—' : fmtNum(m.exposure * 100, 0) + '%' },
         { label: 'Phí, thuế, trượt giá', value: m.costsPaid == null ? '—' : fmtMoneyShort(m.costsPaid) + (MK ? ' USD' : '') + (m.costsPct != null ? ' (' + fmtNum(m.costsPct * 100, 1) + '% vốn)' : '') },
       ].concat(res.marketUp == null ? [] : [{ label: BENCH_LABEL + ' hôm nay', value: res.marketUp ? 'Trên MA' : 'Dưới MA (giữ tiền / không mua mới)', cls: res.marketUp ? 'up' : 'down' }]));
+      edgeHtml($('qf-edge'), res, m, mi, { conf: { universe: o.universe, positionPct: 100 / o.topN, marketMa: o.marketMa }, gross: null, market: o.market });
       drawCharts('factor', 'qf-equity', null, eq, bench);
       $('qf-years').innerHTML = yearsHtml(eq, bench);
     }
