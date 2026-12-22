@@ -16,7 +16,7 @@ VST.auth.guard().then(function (ctx) {
   const prefs = load(STORE) || {};
   const saved = load(TERMS);
   const state = {
-    tab: 'cw', side: ['under', 'issuer', 'expiry'].indexOf(prefs.side) >= 0 ? prefs.side : 'under',
+    tab: 'cw', side: ['under', 'issuer', 'expiry', 'fresh'].indexOf(prefs.side) >= 0 ? prefs.side : 'under',
     cols: prefs.cols, sort: prefs.sort || { key: 'value', dir: 'desc' }, hv: prefs.hv === 20 ? 20 : 60,
     filter: { q: '', under: '', issuer: '', state: '', f: {} }, preset: 'all', limit: PAGE_ROWS,
     base: W.parseTerms(VST.warrantTerms.text), terms: {}, termsDate: VST.warrantTerms.date, custom: null,
@@ -46,12 +46,12 @@ VST.auth.guard().then(function (ctx) {
     S: { label: 'Giá cơ sở', title: 'Giá cổ phiếu cơ sở (đồng)', html: (r) => '<span class="' + cls(r.underChg) + '">' + num(r.S) + '</span>' },
     strike: { label: 'Giá thực hiện', title: 'Đã điều chỉnh theo cổ tức (đồng)', html: (r) => num(r.strike) },
     ratio: { label: 'Tỷ lệ', title: 'Số chứng quyền đổi 1 cổ phiếu', html: (r) => num(r.ratio, r.ratio % 1 ? 2 : 0) + ':1' },
-    days: { label: 'Còn', title: 'Số ngày lịch tới ngày đáo hạn', html: (r) => '<span class="' + (r.days <= 21 ? 'down' : '') + '" title="Giao dịch cuối ' + W.fmtDate(r.last) + ', đáo hạn ' + W.fmtDate(r.maturity) + '">' + r.days + ' ngày</span>' },
+    days: { label: 'Ngày còn', title: 'Số ngày lịch tới ngày đáo hạn', html: (r) => '<span class="' + (r.days <= 21 ? 'down' : '') + '" title="Giao dịch cuối ' + W.fmtDate(r.last) + ', đáo hạn ' + W.fmtDate(r.maturity) + '">' + r.days + '</span>' },
     state: { label: 'Trạng thái', title: 'Trong giá: giá cơ sở cao hơn giá thực hiện quá 2%', html: (r) => stateTag(r.state) },
     moneyness: { label: 'So giá thực hiện', title: 'Giá cơ sở cao / thấp hơn giá thực hiện bao nhiêu %', html: (r) => '<span class="' + cls(r.moneyness) + '">' + pct(r.moneyness, 1, true) + '</span>' },
     breakeven: { label: 'Hòa vốn', title: 'Giá cơ sở cần đạt khi đáo hạn để hòa vốn (đồng)', html: (r) => num(r.breakeven) },
     toBreakeven: { label: 'Cần tăng', title: '% giá cơ sở phải tăng để hòa vốn khi đáo hạn', html: (r) => '<span class="' + (r.toBreakeven == null ? '' : r.toBreakeven <= 0 ? 'up' : r.toBreakeven > 0.2 ? 'down' : '') + '">' + pct(r.toBreakeven, 1, true) + '</span>' },
-    effLev: { label: 'Đòn bẩy', title: 'Đòn bẩy hiệu dụng: cổ phiếu tăng 1% thì chứng quyền tăng khoảng bấy nhiêu %', html: (r) => (r.effLev == null ? '—' : num(r.effLev, 1) + ' lần') },
+    effLev: { label: 'Đòn bẩy', title: 'Đòn bẩy hiệu dụng: cổ phiếu tăng 1% thì chứng quyền tăng khoảng bấy nhiêu %', html: (r) => (r.effLev == null ? '—' : num(r.effLev, 1)) },
     theo: { label: 'Giá lý thuyết', title: 'Black-Scholes theo biến động lịch sử (đồng)', html: (r) => num(r.theo) },
     diff: { label: 'So lý thuyết', title: 'Giá thị trường cao (đắt) hay thấp (rẻ) hơn giá lý thuyết', html: (r) => (r.ivWeak ? '<span class="dim">—</span>' : '<span class="' + (r.diff == null ? '' : r.diff <= -0.05 ? 'up' : r.diff >= 0.05 ? 'down' : '') + '">' + (r.diff > 9.99 ? '> 999%' : pct(r.diff, 0, true)) + '</span>') },
     iv: { label: 'BĐ ngụ ý', title: 'Biến động ngụ ý: mức biến động mà giá thị trường đang trả tiền', html: (r) => (r.iv == null ? '—' : (r.ivWeak ? '<span class="dim" title="Giá ở mức thấp nhất 10 đồng nên số này chỉ là cận trên">≤ ' : '<span>') + pct(r.iv, 0) + '</span>') },
@@ -126,12 +126,12 @@ VST.auth.guard().then(function (ctx) {
       state.filter[k] = state.filter[k] === v ? '' : v;
       $('cwp-' + k).value = state.filter[k]; top(); renderSide();
     });
-    ['cwp-detail', 'cwp-terms'].forEach(function (id) {
+    ['cwp-detail', 'cwp-terms', 'cwp-news'].forEach(function (id) {
       const d = $(id);
       d.addEventListener('click', function (e) { if (e.target === d || e.target.closest('[data-close]')) d.close(); });
     });
     $('cwp-detail').addEventListener('close', function () { closeDetail(); });
-    bindTerms();
+    bindTerms(); bindNews();
   }
 
   function setTab(t) {
@@ -207,7 +207,7 @@ VST.auth.guard().then(function (ctx) {
       const a = W.parseVndList(await list.getList());
       const now = Date.now();
       state.extra = a.filter((x) => !state.terms[x.sym] && x.delisted && W.daysTo(x.delisted, now) >= 0);
-      updateLine();
+      updateLine(); if (state.side === 'fresh') renderSide();
     } catch (e) { /* không bắt buộc */ }
   }
 
@@ -265,6 +265,7 @@ VST.auth.guard().then(function (ctx) {
   function renderTiles() {
     const s = W.summary(state.rows), ready = Object.keys(state.bars).length > 0;
     const g = W.byGroup(state.rows, 'under')[0];
+    const ratio = W.median(state.rows.filter((r) => !r.ivWeak && r.iv > 0 && r.sigma > 0 && r.days >= 14).map((r) => r.iv / r.sigma));
     const best = state.rows.filter((r) => r.vol > 0 && r.price >= 50 && r.value >= 5e7).sort((a, b) => b.chg - a.chg)[0];
     const tile = (label, val, sub, c) => '<div class="cwp-tile"><span>' + label + '</span><b class="' + (c || '') + '">' + val + '</b><small>' + (sub || '&nbsp;') + '</small></div>';
     const wait = '<i class="skeleton cwp-sk"></i>';
@@ -272,8 +273,8 @@ VST.auth.guard().then(function (ctx) {
       tile('Đang niêm yết', num(s.total) + ' mã', ready ? num(s.traded) + ' mã có giao dịch' : '') +
       tile('Giá trị giao dịch', ready ? money(s.value) : wait, ready ? 'phiên ' + dayText(state.session) : '') +
       tile('Tăng / giảm', ready ? '<i class="up">' + s.up + '</i> / <i class="down">' + s.down + '</i>' : wait, ready ? s.flat + ' mã đứng giá' : '') +
-      tile('Trong giá', state.session ? num(s.itm) + ' mã' : wait, state.session ? s.atm + ' ngang giá, ' + s.otm + ' ngoài giá' : '') +
-      tile('Biến động ngụ ý', ready ? pct(s.iv, 0) : wait, ready && s.diff != null ? 'giá ' + (s.diff >= 0 ? 'cao' : 'thấp') + ' hơn lý thuyết ' + pct(Math.abs(s.diff), 0) : '') +
+      tile('Trong giá', state.session ? num(s.itm) + ' mã' : wait, state.session ? s.atm + ' ngang, ' + s.otm + ' ngoài giá' : '') +
+      tile('Biến động ngụ ý', ready ? pct(s.iv, 0) : wait, ready && ratio ? 'gấp ' + num(ratio, 1) + ' lần lịch sử' : '') +
       tile('Sôi động nhất', ready && g ? g.key : wait, ready && g ? pct(g.share, 0) + ' giá trị giao dịch' : '') +
       tile('Tăng mạnh nhất', ready ? (best ? '<button type="button" class="cwp-link" data-cw="' + best.sym + '">' + best.sym + '</button>' : '—') : wait, best ? pct(best.chg, 1, true) + ', ' + money(best.value) : '', '') +
       tile('Đáo hạn trong 21 ngày', num(s.soon) + ' mã', ready ? s.floor10 + ' mã ở giá 10 đồng' : '');
@@ -306,6 +307,15 @@ VST.auth.guard().then(function (ctx) {
       el.innerHTML = e.length ? e.map((x) => '<div class="cwp-exp"><div class="cwp-exp-h"><b>' + W.fmtDate(x.date) + '</b><span class="' + (x.days <= 7 ? 'down' : 'dim') + '">' + (x.days === 0 ? 'hôm nay' : 'còn ' + x.days + ' ngày') + ', ' + x.items.length + ' mã</span></div><div class="cwp-exp-l">' +
         x.items.map((r) => '<button type="button" data-cw="' + r.sym + '" class="cwp-chip cwp-st-' + (r.state || 'na') + '" title="' + (W.STATE[r.state] || '') + ', giá ' + num(r.price) + ' đồng">' + r.sym + '</button>').join('') + '</div></div>').join('') + '<p class="cwp-hint">Ngày giao dịch cuối cùng trong 60 ngày tới.</p>'
         : '<p class="state-msg is-empty">Không có chứng quyền nào hết hạn trong 60 ngày tới.</p>';
+      return;
+    }
+    if (state.side === 'fresh') {
+      const now = Date.now(), recent = state.rows.filter((r) => r.first && W.daysTo(r.first, now) >= -30).sort((a, b) => (a.first < b.first ? 1 : a.first > b.first ? -1 : (b.value || 0) - (a.value || 0)));
+      const g = {}; recent.forEach((r) => { (g[r.first] = g[r.first] || []).push(r); });
+      el.innerHTML = (state.extra.length ? '<div class="cwp-exp"><div class="cwp-exp-h"><b>Chưa có giá thực hiện</b><span class="dim">' + state.extra.length + ' mã</span></div><div class="cwp-exp-l">' +
+        state.extra.map((x) => '<span class="cwp-chip cwp-st-na" title="' + esc(x.issuer) + (x.months ? ', kỳ hạn ' + x.months + ' tháng' : '') + (x.listed ? ', lên sàn ' + W.fmtDate(x.listed) : '') + '">' + x.sym + '</span>').join('') + '</div><p class="cwp-hint">Bấm Cập nhật số liệu và dán bảng SSI để các mã này vào bảng.</p></div>' : '') +
+        Object.keys(g).map((d) => '<div class="cwp-exp"><div class="cwp-exp-h"><b>Lên sàn ' + W.fmtDate(d) + '</b><span class="dim">' + g[d].length + ' mã</span></div><div class="cwp-exp-l">' + g[d].map((r) => '<button type="button" data-cw="' + r.sym + '" class="cwp-chip cwp-st-' + (r.state || 'na') + '">' + r.sym + '</button>').join('') + '</div></div>').join('') ||
+        '<p class="state-msg is-empty">Không có mã nào lên sàn trong 30 ngày qua.</p>';
       return;
     }
     const k = state.side, g = W.byGroup(state.rows, k), max = g.length ? g[0].share || 0 : 0;
@@ -418,6 +428,28 @@ VST.auth.guard().then(function (ctx) {
       hlines: r.hv60 ? [{ y: r.hv60 * 100, axis: 'r', cls: 'mch-dim', label: 'Biến động lịch sử', fit: true }] : [], xFmt: dayText, yFmt: (v) => num(v), rFmt: (v) => num(v) + '%', label: 'Lịch sử giá và biến động ngụ ý',
       tip: (i) => '<b>' + dayText(h[i].time) + '</b><span>Giá <i>' + num(h[i].price) + ' đ</i></span><span>' + r.under + ' <i>' + num(h[i].S) + '</i></span><span>Biến động ngụ ý <i>' + pct(h[i].iv, 0) + '</i></span><span>KL <i>' + num(h[i].vol) + '</i></span>' });
     el.insertAdjacentHTML('afterend', '<p class="mch-legend"><span class="mch-a">Giá chứng quyền</span><span class="mch-b">Biến động ngụ ý (trục phải)</span></p>');
+  }
+
+  // ---------- Soạn bản tin ----------
+  function bindNews() {
+    let variant = 0;
+    async function write() {
+      const msg = $('cwb-msg'), box = $('cwb-text');
+      msg.textContent = 'Đang tổng hợp số liệu…'; box.value = '';
+      if (!state.at && !state.loading) refresh();
+      while (state.loading) await new Promise((r) => setTimeout(r, 300));
+      const ps = await futures.bulletin().catch(() => null);
+      if (!state.session || !Object.keys(state.bars).length) { msg.textContent = 'Chưa tải được giá chứng quyền nên chưa viết được bản tin. Bấm Tải lại rồi thử lần nữa.'; return; }
+      box.value = VST.cwBulletin.build({ session: state.session, rows: state.rows, history: VST.cwBulletin.history(state.bars), ps: ps }, { variant: variant }).text;
+      msg.textContent = (phase().live || phase().id === 'lunch' ? 'Phiên hôm nay chưa kết thúc, số liệu còn thay đổi. ' : '') + (ps ? '' : 'Chưa tải được giá phái sinh nên bản tin chỉ có phần chứng quyền. ') + 'Sửa trực tiếp trong ô rồi bấm Sao chép.';
+    }
+    $('cwp-news-btn').addEventListener('click', function () { $('cwp-news').showModal(); write(); });
+    $('cwb-next').addEventListener('click', function () { variant++; write(); });
+    $('cwb-copy').addEventListener('click', async function () {
+      const box = $('cwb-text'); let done = false;
+      try { await navigator.clipboard.writeText(box.value); done = true; } catch (e) { box.focus(); box.select(); try { done = document.execCommand('copy'); } catch (x) { done = false; } }
+      $('cwb-msg').textContent = done ? 'Đã sao chép bản tin.' : 'Trình duyệt chặn sao chép: bấm vào ô, Ctrl + A rồi Ctrl + C.';
+    });
   }
 
   // ---------- Cập nhật điều khoản ----------
