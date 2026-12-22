@@ -118,7 +118,8 @@ test('thứ tự tab Forex & Vàng, Coin, Chứng khoán Mỹ theo thứ tự Ch
   const vn = auth.PAGES.filter((p) => auth.marketsOf(p).indexOf('vn') >= 0).map((p) => p.id);
   // Trang tương ứng của từng thị trường với trang VN (Tổng quan, Bản đồ nhiệt, RRG, Quant, Danh mục giả lập).
   const twin = { forex: 'overview', crypto: 'overview', us: 'overview', 'us-heatmap': 'heatmap', 'us-rrg': 'rrg',
-    'fx-quant': 'quant', 'cr-quant': 'quant', 'us-quant': 'quant', 'us-paper': 'paper' };
+    'fx-quant': 'quant', 'cr-quant': 'quant', 'us-quant': 'quant', 'us-paper': 'paper',
+    'fx-lab': 'lab', 'cr-lab': 'lab', 'us-lab': 'lab' };
   ['fx', 'cr', 'us'].forEach((m) => {
     const def = auth.MARKETS.find((x) => x.id === m);
     const ids = auth.PAGES.filter((p) => auth.marketsOf(p).indexOf(m) >= 0).map((p) => p.id);

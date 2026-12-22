@@ -130,6 +130,13 @@ window.VST = window.VST || {};
       this.show();
     }
 
+    // Số liệu 3 sàn của phiên cuối cho bản tin: { mcc, ma50 } hoặc null khi không phải phiên `date`.
+    last(date) {
+      if (!this.cnt || this.cnt.dates[this.cnt.dates.length - 1] !== date) return null;
+      const s = B().series(this.cnt, 'all', {}), i = s.dates.length - 1;
+      return { mcc: s.mcc[i], ma50: s.ma[50][i] };
+    }
+
     box(id, title, svg, extra) {
       return '<section class="bav-box" data-id="' + id + '"><div class="bav-bh"><h3>' + esc(title) + '</h3>' + (extra || '') + '</div>' +
         '<p class="bav-val" aria-live="off"></p>' +
