@@ -39,7 +39,9 @@
     const step = opts.step || 10, r = rng(11), M = {};
     const cell = (k) => (M[k] = M[k] || { n: 0, ok: 0, base: 0, bn: 0 });
     const seen = {};
-    const zoneTest = (key, sym, b, T, z, atr) => {
+    const band = (c) => (c == null ? '' : c >= 65 ? ' cao' : c >= 45 ? ' vừa' : ' thấp');
+    const zoneTest = (key, sym, b, T, z, atr, conf) => {
+      if (conf != null) zoneTest(key + band(conf), sym, b, T, z, atr);
       const close = b[T].close;
       const mid = z.midAt ? z.midAt(T) : (z.lo + z.hi) / 2;
       if (Math.abs(mid - close) > 6 * atr) return;
@@ -52,7 +54,8 @@
       let m = mid + s;
       if (sup ? m + w >= close : m - w <= close) m = mid - s;
       if (sup ? m + w >= close : m - w <= close) return;
-      const q = holds(b, T, { kind: z.kind, lo: m - w, hi: m + w }, atr);
+      // Đường xu hướng: vùng giả cũng dốc y như đường thật để so sánh công bằng.
+      const q = holds(b, T, z.midAt ? { kind: z.kind, loAt: (j) => z.midAt(j) + (m - mid) - w, hiAt: (j) => z.midAt(j) + (m - mid) + w } : { kind: z.kind, lo: m - w, hi: m + w }, atr);
       if (q != null) { c.bn++; c.base += q; }
     };
     let ms = 0, runs = 0;
@@ -64,25 +67,26 @@
         if (T < 60) continue;
         const slice = b.slice(Math.max(0, T - 749), T + 1), off = Math.max(0, T - 749);
         const t0 = Date.now();
-        const x = A.analyze(slice, { limit: s.limit });
+        const x = A.analyze(slice, { limit: s.limit, tune: opts.tune });
         ms += Date.now() - t0; runs++;
         const atr = x.atr, abs = (i) => i + off;
-        (x.sr || []).forEach((z) => zoneTest('sr', s.symbol, b, T, z, atr));
-        (x.sd || []).forEach((z) => zoneTest('sd', s.symbol, b, T, { lo: z.lo, hi: z.hi, kind: z.kind === 'demand' ? 'support' : 'resistance' }, atr));
+        (x.sr || []).forEach((z) => zoneTest('sr', s.symbol, b, T, z, atr, z.conf));
+        (x.sd || []).forEach((z) => zoneTest('sd', s.symbol, b, T, { lo: z.lo, hi: z.hi, kind: z.kind === 'demand' ? 'support' : 'resistance' }, atr, z.conf));
         if (x.smc) {
-          x.smc.ob.forEach((z) => zoneTest('ob', s.symbol, b, T, { lo: z.lo, hi: z.hi, kind: z.kind === 'bull' ? 'support' : 'resistance' }, atr));
-          x.smc.fvg.forEach((z) => zoneTest('fvg', s.symbol, b, T, { lo: z.lo, hi: z.hi, kind: z.kind === 'bull' ? 'support' : 'resistance' }, atr));
+          x.smc.ob.forEach((z) => zoneTest('ob', s.symbol, b, T, { lo: z.lo, hi: z.hi, kind: z.kind === 'bull' ? 'support' : 'resistance' }, atr, z.conf));
+          x.smc.fvg.forEach((z) => zoneTest('fvg', s.symbol, b, T, { lo: z.lo, hi: z.hi, kind: z.kind === 'bull' ? 'support' : 'resistance' }, atr, z.conf));
         }
-        if (Array.isArray(x.conf)) x.conf.forEach((z) => zoneTest('conf', s.symbol, b, T, z, atr));
+        if (Array.isArray(x.conf)) x.conf.forEach((z) => zoneTest('conf', s.symbol, b, T, z, atr, z.conf));
         ((x.trend && x.trend.lines) || []).forEach((l) => {
           const m = (l.p2.price - l.p1.price) / (l.p2.i - l.p1.i);
           const at = (j) => l.p1.price + m * (j - abs(l.p1.i)), w = 0.35 * atr;
           const v = at(T);
           if (l.kind === 'support' ? v >= b[T].close : v <= b[T].close) return;
-          zoneTest('trend', s.symbol, b, T, { kind: l.kind, lo: v - w, hi: v + w, loAt: (j) => at(j) - w, hiAt: (j) => at(j) + w, midAt: at }, atr);
+          zoneTest('trend', s.symbol, b, T, { kind: l.kind, lo: v - w, hi: v + w, loAt: (j) => at(j) - w, hiAt: (j) => at(j) + w, midAt: at }, atr, l.conf);
         });
         const once = (k) => { const q = s.symbol + '|' + k; if (seen[q]) return false; seen[q] = 1; return true; };
-        const dirTest = (key, dir, target, stop, look) => {
+        const dirTest = (key, dir, target, stop, look, conf) => {
+          if (conf != null) dirTest(key + band(conf), dir, target, stop, look);
           const h = reach(b, T, dir, target, stop, look);
           if (h) { const c = cell(key); c.n++; c.ok += h.hit; c.bn++; c.base += h.p0; }
         };
@@ -91,7 +95,7 @@
           const first = p.points.length ? p.points[0].i : p.upper.p1.i;
           if (!once(p.type + p.status + Math.round(abs(first) / 5))) return;
           const size = Math.abs(p.target - p.breakout);
-          dirTest('pat ' + p.status, p.dir, p.target, p.stop != null ? p.stop : p.breakout - (p.dir === 'up' ? 1 : -1) * 0.5 * size, 60);
+          dirTest('pat ' + p.status, p.dir, p.target, p.stop != null ? p.stop : p.breakout - (p.dir === 'up' ? 1 : -1) * 0.5 * size, 60, p.conf);
         });
         (x.harmonic || []).forEach((h) => {
           const D = h.points[4];
@@ -100,9 +104,9 @@
           dirTest('harmonic', h.dir, h.targets[0], D.price - k * atr, 40);
         });
         // Tín hiệu có hướng không kèm mục tiêu: thử ±1,5 ATR đối xứng (ngẫu nhiên = 50%).
-        const sym = (key, dir) => { const k = dir === 'up' ? 1 : -1, c = b[T].close; dirTest(key, dir, c + k * 1.5 * atr, c - k * 1.5 * atr, 20); };
-        (x.div || []).forEach((v) => { if (T - abs(v.b.i) <= step + 4 && once('div' + v.ind + (v.type || '') + abs(v.b.i))) sym('div' + (v.type === 'hidden' ? ' ẩn' : ''), v.dir === 'bull' ? 'up' : 'down'); });
-        (x.candles || []).forEach((k) => { if (T - abs(k.i) <= 1 && once('c' + abs(k.i))) sym('candles', k.dir); });
+        const sym = (key, dir, conf) => { const k = dir === 'up' ? 1 : -1, c = b[T].close; dirTest(key, dir, c + k * 1.5 * atr, c - k * 1.5 * atr, 20, conf); };
+        (x.div || []).forEach((v) => { if (T - abs(v.b.i) <= step + 4 && once('div' + v.ind + (v.type || '') + abs(v.b.i))) sym('div' + (v.type === 'hidden' ? ' ẩn' : ''), v.dir === 'bull' ? 'up' : 'down', v.conf); });
+        (x.candles || []).forEach((k) => { if (T - abs(k.i) <= 1 && once('c' + abs(k.i))) sym('candles', k.dir, k.conf); });
         if (x.struct && x.struct.bias && x.struct.bias !== 'flat') sym('struct', x.struct.bias);
         if (x.trend) x.trend.lines.length;
         if (x.plan && x.plan.trade) {
@@ -120,7 +124,7 @@
         }
         // Độ ổn định: phân tích lại sau 1 nến, bao nhiêu vùng / đường còn nguyên.
         if (opts.stability !== false && runs % 3 === 0) {
-          const y = A.analyze(b.slice(off, T + 2), { only: ['sr', 'trend'], limit: s.limit });
+          const y = A.analyze(b.slice(off, T + 2), { only: ['sr', 'trend'], limit: s.limit, tune: opts.tune });
           (x.sr || []).forEach((z) => { stab.sr[1]++; if ((y.sr || []).some((q) => Math.abs(q.lo + q.hi - z.lo - z.hi) / 2 <= 0.3 * atr)) stab.sr[0]++; });
           x.trend.lines.forEach((l) => { stab.trend[1]++; if (y.trend.lines.some((q) => q.kind === l.kind && Math.abs(q.p1.price + (q.p2.price - q.p1.price) / (q.p2.i - q.p1.i) * (slice.length - q.p1.i) - (l.p1.price + (l.p2.price - l.p1.price) / (l.p2.i - l.p1.i) * (slice.length - l.p1.i))) <= 0.3 * atr)) stab.trend[0]++; });
         }
