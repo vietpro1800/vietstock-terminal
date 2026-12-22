@@ -832,7 +832,8 @@ window.VST = window.VST || {};
         '<ul class="ov-cs">' + r.cards.slice(0, -1).map(function (c) {
           const lv = VST.consult.level(c.score, ccfg);
           return '<li title="' + esc(c.note) + '"><span>' + esc(c.label) + '</span><span class="an-bar"><i class="lv-' + lv + '" style="width:' +
-            Math.round(c.score * 100) + '%"></i></span><b class="an-score lv-' + lv + '">' + num(c.score, 2) + '</b></li>';
+            Math.round(c.score * 100) + '%"></i></span><b class="an-score lv-' + lv + '">' + num(c.score, 2) + '</b>' +
+            (c.note ? '<small class="ov-cs-note">' + esc(c.note) + '</small>' : '') + '</li>';
         }).join('') + '</ul>';
     }
 

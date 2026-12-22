@@ -307,5 +307,113 @@ test('các mục mới có tóm tắt', function () {
   ['fibExt', 'reg', 'pivot', 'harmonic', 'smc'].forEach((k) => { ok(A.KEYS.indexOf(k) >= 0, k); ok(typeof A.summary(r, k) === 'string', k); });
 });
 
+test('mô hình: mục tiêu luôn cùng phía với hướng, điểm hỏng ở phía ngược lại (200 chuỗi ngẫu nhiên)', function () {
+  let n = 0;
+  for (let s = 1; s <= 200; s++) {
+    (A.analyze(walk(300, s * 13), { only: ['patterns'] }).patterns || []).forEach((p) => {
+      n++;
+      const k = p.dir === 'up' ? 1 : -1;
+      ok(k * (p.target - p.breakout) > 0, p.type + ' ' + p.dir + ' mục tiêu ' + p.target + ' phá ' + p.breakout);
+      ok(k * (p.breakout - p.stop) > 0, p.type + ' điểm hỏng ' + p.stop + ' phá ' + p.breakout);
+      ok(p.target > 0 && p.conf >= 0 && p.conf <= 100 && A.STATUS[p.status], p.type);
+    });
+  }
+  ok(n > 50, 'quá ít mô hình: ' + n);
+});
+
+test('tam giác tăng bị thủng xuống: hướng và mục tiêu đổi theo chiều giảm', function () {
+  const r = A.analyze(shape([[0, 80], [20, 100], [35, 88], [50, 100], [62, 92], [74, 100], [84, 95], [90, 97], [96, 91]], { noise: 0.002 }), { only: ['patterns'] });
+  const p = r.patterns.find((x) => x.type === 'ascTriangle');
+  ok(p, 'phải còn nhận ra tam giác: ' + types(r));
+  eq(p.dir, 'down');
+  ok(p.target < p.breakout, 'mục tiêu ' + p.target);
+});
+
+test('hình chữ nhật và mô hình mở rộng', function () {
+  const a = A.analyze(shape([[0, 80], [20, 100], [30, 90], [40, 100], [50, 90], [60, 100], [70, 90], [78, 97]], { noise: 0.002 }), { only: ['patterns'] });
+  ok(types(a).indexOf('rectangle') >= 0, types(a).join());
+  const b = A.analyze(shape([[0, 80], [20, 100], [30, 95], [42, 104], [56, 90], [72, 109], [88, 85], [95, 95]], { noise: 0.002 }), { only: ['patterns'] });
+  ok(types(b).indexOf('broadening') >= 0, types(b).join());
+});
+
+test('cốc tay cầm và cốc ngược', function () {
+  const cup = [[0, 70], [20, 100], [30, 88], [40, 81], [60, 80], [70, 86], [82, 100], [88, 95], [92, 97]];
+  const u = A.analyze(shape(cup, { noise: 0.002 }), { only: ['patterns'] });
+  const c = u.patterns.find((p) => p.type === 'cupHandle');
+  ok(c, types(u).join());
+  eq(c.dir, 'up');
+  const v = A.analyze(shape(cup.map((x) => [x[0], 180 - x[1]]), { noise: 0.002 }), { only: ['patterns'] });
+  const w = v.patterns.find((p) => p.type === 'invCupHandle');
+  ok(w, types(v).join());
+  ok(w.target < w.breakout && w.stop > w.breakout, 'chiều giảm');
+});
+
+test('đường xu hướng: đáy nâng đều 4 lần cho đường 4 lần chạm, độ tin cậy cao hơn đường 2 lần chạm', function () {
+  const b = shape([[0, 60], [10, 50], [20, 62], [30, 55], [40, 67], [50, 60], [60, 72], [70, 65], [80, 74]], { noise: 0.002 });
+  const l = A.analyze(b, { only: ['trend'] }).trend.lines.find((x) => x.kind === 'support' && !x.minor);
+  ok(l && l.touches >= 4, 'chạm ' + (l && l.touches));
+  ok(l.conf >= 65, 'độ tin cậy ' + l.conf);
+  // Dốc đúng: 5 điểm giá mỗi 20 nến.
+  ok(Math.abs((l.p2.price - l.p1.price) / (l.p2.i - l.p1.i) - 0.25) < 0.03);
+  const two = A.analyze(shape([[0, 60], [10, 50], [40, 67], [50, 60], [62, 68]], { noise: 0.002 }), { only: ['trend'] }).trend.lines.find((x) => x.kind === 'support');
+  ok(!two || two.conf < l.conf);
+});
+
+test('đường xu hướng vừa bị thủng được báo riêng, không còn là hỗ trợ', function () {
+  const b = shape([[0, 60], [10, 50], [20, 62], [30, 55], [40, 67], [50, 60], [60, 72], [70, 65], [78, 71], [85, 63]], { noise: 0.002 });
+  const t = A.analyze(b, { only: ['trend'] }).trend;
+  ok(t.broken.some((l) => l.kind === 'support' && l.touches >= 3), 'phải báo thủng');
+});
+
+test('giá nhảy do chia tách chưa điều chỉnh: chỉ phân tích phần sau, vị trí nến vẫn đúng', function () {
+  const b = walk(260, 9);
+  for (let i = 0; i < 100; i++) ['open', 'high', 'low', 'close'].forEach((k) => { b[i][k] *= 2; });
+  const r = A.analyze(b, { limit: 0.07 });
+  eq(r.jump, 100);
+  eq(r.n, 260);
+  const hi = Math.max.apply(null, b.slice(100).map((x) => x.high));
+  r.sr.forEach((z) => { ok(z.first >= 100 && z.hi <= hi * 1.05); });
+  r.trend.lines.forEach((l) => { ok(l.p1.i >= 100); ok(Math.abs(b[l.p1.i][l.kind === 'support' ? 'low' : 'high'] - l.p1.price) < 1e-9, 'điểm neo đúng nến'); });
+  ok(!r.gaps.some((g) => g.i === 100), 'không coi là gap');
+  ok(Math.abs(r.reg.end) < hi * 1.2, 'giá kênh hồi quy không bị cộng vị trí');
+  eq(A.analyze(walk(260, 9), { limit: 0.07 }).jump, undefined);
+});
+
+test('kịch bản: lời/lỗ dưới 1,5 thì không vẽ lệnh mua và nói rõ', function () {
+  let none = 0;
+  for (let s = 1; s <= 60; s++) {
+    const r = A.analyze(walk(300, s), { only: ['plan'] });
+    if (r.plan.trade) ok(r.plan.trade.rr >= 1.5, 'rr ' + r.plan.trade.rr);
+    else { none++; ok(A.summary(r, 'plan').indexOf('Chưa có điểm mua') > 0); }
+  }
+  ok(none > 0);
+});
+
+test('phân kỳ ẩn: giá đáy cao hơn, RSI đáy thấp hơn', function () {
+  let n = 0;
+  for (let s = 1; s <= 40; s++) (A.analyze(walk(300, s), { only: ['div'] }).div || []).forEach((v) => {
+    const k = v.dir === 'bull' ? 1 : -1, dp = k * (v.b.price - v.a.price), dv = k * (v.b.val - v.a.val);
+    ok(v.type === 'hidden' ? dp > 0 && dv < 0 : dp < 0 && dv > 0, v.type + ' ' + v.dir);
+    if (v.type === 'hidden') n++;
+  });
+  ok(n > 0);
+});
+
+test('mẫu nến: ba lính trắng, xuyên thấu, mây đen, có độ tin cậy và lý do', function () {
+  const mk = (tail, p0) => {
+    const b = shape(p0, { noise: 0.002 });
+    tail.forEach((x) => b.push({ timestamp: b[b.length - 1].timestamp + 86400000, open: x[0], high: x[1], low: x[2], close: x[3], volume: 3e5 }));
+    return A.analyze(b, { only: ['candles'] }).candles;
+  };
+  const dn = [[0, 60], [50, 50]], up = [[0, 40], [50, 50]];
+  const c1 = mk([[50, 50.1, 48.9, 49], [48.8, 49.9, 48.7, 49.7]], dn);
+  ok(c1.some((x) => x.type === 'piercing'), c1.map((x) => x.type).join());
+  const c2 = mk([[50, 51.1, 49.9, 51], [51.2, 51.3, 50.1, 50.3]], up);
+  ok(c2.some((x) => x.type === 'darkCloud'), c2.map((x) => x.type).join());
+  const c3 = mk([[49.9, 50.65, 49.8, 50.6], [50.6, 51.35, 50.5, 51.3], [51.3, 52.05, 51.2, 52]], dn);
+  ok(c3.some((x) => x.type === 'threeSoldiers'), c3.map((x) => x.type).join());
+  c1.concat(c2, c3).forEach((x) => ok(x.conf >= 0 && x.conf <= 100 && Array.isArray(x.why) && x.name));
+});
+
 console.log((fail ? '✗' : '✓') + ' chart-auto: ' + pass + ' đạt, ' + fail + ' lỗi');
 if (fail) process.exit(1);

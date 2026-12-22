@@ -169,7 +169,7 @@ VST.auth.guard().then(function (ctx) {
   function sizeOf(sym) {
     const q = state.quotes[sym];
     if (!q) return 0;
-    return (state.sizeBy === 'cap' ? q.mcap : q.value) || 0;
+    return (state.sizeBy === 'cap' ? q.mcap : q.value) || (state.noSize ? 1 : 0); // không mã nào có số → ô bằng nhau
   }
 
   // % thay đổi theo kỳ đang chọn: 1 phiên từ bảng Nasdaq, kỳ dài từ nến ngày (giá hiện tại lấy từ bảng Nasdaq).
@@ -217,7 +217,7 @@ VST.auth.guard().then(function (ctx) {
       state.quotes = q;
       state.quotesAt = (res.at ? res.at * (res.at < 1e12 ? 1000 : 1) : Date.now());
       $('notice').hidden = true;
-      setStatus('ok', 'Cập nhật ' + timeText(state.quotesAt) + ' (giờ VN) · trễ ~15 phút');
+      setStatus('ok', 'Cập nhật ' + timeText(state.quotesAt) + ' (giờ VN)' + (res.partial ? ' · giá Yahoo, bảng Nasdaq tạm lỗi' : ' · trễ ~15 phút'));
     } catch (err) {
       if (!Object.keys(state.quotes).length) showNotice('Chưa tải được bảng giá Mỹ. ' + messageOf(err));
       setStatus('error', 'Lỗi tải dữ liệu');
@@ -272,6 +272,8 @@ VST.auth.guard().then(function (ctx) {
     const map = $('hm-map');
     const W = map.clientWidth, H = map.clientHeight;
     state.size = sizeKey();
+    const qs = Object.keys(state.quotes);
+    state.noSize = qs.length > 0 && !qs.some((s) => (state.sizeBy === 'cap' ? state.quotes[s].mcap : state.quotes[s].value) > 0);
     const bySector = {};
     const groups = sectors.map(function (s) {
       const g = { id: s.id, name: s.name, items: [] };

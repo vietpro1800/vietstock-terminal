@@ -89,6 +89,37 @@
     return out;
   }
 
+  // CoinLore /tickers (dự phòng khi CoinGecko từ chối) → cùng dạng normalizeMarkets; không có ảnh, đường 7 ngày, đỉnh lịch sử.
+  // id đổi về id CoinGecko cho các coin lớn để danh mục theo dõi và cảnh báo giá đã lưu vẫn khớp.
+  const LORE_ID = { BNB: 'binancecoin', XRP: 'ripple', AVAX: 'avalanche-2', TON: 'the-open-network', HBAR: 'hedera-hashgraph', NEAR: 'near',
+    SHIB: 'shiba-inu', LINK: 'chainlink', DOT: 'polkadot', POL: 'polygon-ecosystem-token', LEO: 'leo-token', OKB: 'okb', CRO: 'crypto-com-chain',
+    ICP: 'internet-computer', TRX: 'tron', XLM: 'stellar', WBTC: 'wrapped-bitcoin', DAI: 'dai', ATOM: 'cosmos', FIL: 'filecoin', INJ: 'injective-protocol',
+    ARB: 'arbitrum', OP: 'optimism', IMX: 'immutable-x', APT: 'aptos', SUI: 'sui', TAO: 'bittensor', HYPE: 'hyperliquid', ENA: 'ethena', ONDO: 'ondo-finance',
+    WLD: 'worldcoin-wld', RENDER: 'render-token', FET: 'fetch-ai', KAS: 'kaspa', BGB: 'bitget-token', GT: 'gatechain-token', XTZ: 'tezos', ALGO: 'algorand' };
+  function normalizeCoinlore(json) {
+    const list = (json && json.data) || [];
+    if (!Array.isArray(list)) return [];
+    const n = (v) => (v == null || v === '' ? null : num(Number(v)));
+    const seen = {};
+    return list.filter((c) => c && c.symbol && n(c.price_usd) > 0).map(function (c, i) {
+      const symbol = String(c.symbol).toUpperCase();
+      let id = (!seen[symbol] && LORE_ID[symbol]) || String(c.nameid || symbol.toLowerCase());
+      seen[symbol] = true;
+      return {
+        id: id, symbol: symbol, name: String(c.name || symbol), image: '', rank: n(c.rank) || i + 1, price: n(c.price_usd),
+        chg1h: n(c.percent_change_1h), chg24h: n(c.percent_change_24h), chg7d: n(c.percent_change_7d), cap: n(c.market_cap_usd), vol: n(c.volume24),
+        spark: [], high24: null, low24: null, ath: null, athChg: null, supply: n(c.csupply), maxSupply: n(c.msupply),
+      };
+    });
+  }
+  function parseCoinloreGlobal(json) {
+    const d = Array.isArray(json) ? json[0] : null;
+    if (!d || !(Number(d.total_mcap) > 0)) return null;
+    const n = (v) => (v == null || v === '' ? null : num(Number(v)));
+    return { cap: n(d.total_mcap), vol: n(d.total_volume), capChg24h: n(d.mcap_change), btcDom: n(d.btc_d), ethDom: n(d.eth_d),
+      coins: n(d.coins_count), markets: null, time: null };
+  }
+
   // CoinGecko /global → tổng vốn hóa, KL 24h, tỷ trọng BTC/ETH (%), số coin, số sàn.
   function parseGlobal(json) {
     const d = json && json.data ? json.data : json;
@@ -399,7 +430,7 @@
   function fmtPct(v, dp) {
     if (v == null || !isFinite(v)) return '—';
     const d = dp == null ? 2 : dp;
-    return (v > 0 ? '+' : '') + fmtNum(v, d) + '%';
+    return (v > 0 && Number(v.toFixed(d)) > 0 ? '+' : '') + fmtNum(Number(v.toFixed(d)) === 0 ? 0 : v, d) + '%'; // 0,00% không kèm dấu
   }
 
   function fmtVnd(v) { return v == null || !isFinite(v) ? '—' : fmtNum(v, v !== 0 && Math.abs(v) < 1 ? 4 : 0) + ' đ'; }
@@ -509,7 +540,7 @@
   VST.crypto = {
     STABLE: STABLE, WRAPPED: WRAPPED, CATEGORIES: CATEGORIES, STEPS: STEPS, FNG_LEVELS: FNG_LEVELS,
     isStable: isStable, isWrapped: isWrapped, category: category,
-    normalizeMarkets: normalizeMarkets, parseGlobal: parseGlobal, parseTrending: parseTrending,
+    normalizeMarkets: normalizeMarkets, normalizeCoinlore: normalizeCoinlore, parseCoinloreGlobal: parseCoinloreGlobal, parseGlobal: parseGlobal, parseTrending: parseTrending,
     fearGreedLabel: fearGreedLabel, parseFearGreed: parseFearGreed, parseFunding: parseFunding, parseOpenInterest: parseOpenInterest,
     binancePair: binancePair, chartSymbol: chartSymbol, applyTicker: applyTicker,
     movers: movers, heatmapGroups: heatmapGroups, bucket: bucket, fold: fold, filterRows: filterRows, sortRows: sortRows,
