@@ -1,9 +1,10 @@
-// AI Art (trước là "Tự vẽ") trên Đồ thị kỹ thuật: tìm đỉnh / đáy rồi suy ra đường xu hướng, kênh giá, Fibonacci thoái lui / mở rộng,
+// AI Art (trước là "Tự vẽ") trên Đồ thị kỹ thuật: tìm đỉnh / đáy rồi suy ra 27 loại hình: đường xu hướng, kênh giá, Fibonacci thoái lui / mở rộng,
 // hỗ trợ / kháng cự, điểm xoay Pivot, mô hình giá, mô hình Harmonic, vùng cung cầu, Order block / FVG, khoảng trống giá, kênh hồi quy,
 // phân kỳ RSI / MACD, sóng Elliott (gợi ý), vùng khối lượng lớn, mô hình nến và kịch bản giao dịch.
 // Toàn bộ là thuật toán quy tắc cố định viết bằng code (không gọi mô hình ngôn ngữ), chạy trên máy người xem.
 // Phần tính (VST.chartAuto.analyze và các hàm con) là hàm thuần để kiểm thử bằng Node: tests/chart-auto.test.js.
 // Phần vẽ (overlay vstAuto*) chỉ đăng ký khi thư viện KLineChart đã nạp; chart.js tạo các hình theo kết quả phân tích.
+// Độ tin cậy được chỉnh theo kết quả đo trên giá thật (hàm calibrate); cách đo và bảng kết quả ở js/chart-auto-check.js.
 // Nến đầu vào: [{ timestamp, open, high, low, close, volume }] tăng dần theo thời gian. Mọi chỉ số `i` là vị trí nến trong mảng đó.
 window.VST = window.VST || {};
 
@@ -1563,6 +1564,7 @@ VST.chartAuto = (function () {
 
   const api = {
     topConf: topConf, layoutLabels: layoutLabels, placeMarks: placeMarks,
+    REV: '2026-12-23.6', // đổi khi sửa thuật toán, hiện ở trang xem thử tests/aiart.html
     ITEMS: ITEMS, KEYS: KEYS, PRESETS: PRESETS, HARMONICS: HARMONICS, NAMES: NAMES, STATUS: STATUS, CONF_LEVELS: CONF_LEVELS, confName: confName, TUNE: TUNE, CANDLE_NAMES: CANDLE_NAMES,
     analyze: analyze, summary: summary,
     // Xuất để kiểm thử.

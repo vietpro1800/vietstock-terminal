@@ -3131,6 +3131,11 @@ window.VST = window.VST || {};
         el.setAttribute('role', 'dialog');
         el.setAttribute('aria-label', 'AI Art');
         el.hidden = true;
+        // Kết quả đo sẵn trên giá quá khứ của từng mục (js/chart-auto-check.js MEASURED).
+        const past = (k) => {
+          const m = VST.chartAutoCheck && VST.chartAutoCheck.measured(k);
+          return m ? ' <i class="ca-ms is-' + m.level + '" title="' + esc(m.title) + '">' + m.text + '</i>' : '';
+        };
         el.innerHTML =
           '<div class="ca-head"><h3>AI Art</h3>' +
           (VST.chartAutoCheck ? '<button type="button" data-act="check" title="Đo trên giá quá khứ của mã đang xem: từng loại hình đúng bao nhiêu lần, so với đặt ngẫu nhiên">Kiểm chứng</button>' : '') +
@@ -3142,10 +3147,10 @@ window.VST = window.VST || {};
           '<ul class="ca-list" role="list">' + A.ITEMS.map((it, k) =>
             (!k || A.ITEMS[k - 1].g !== it.g ? '<li class="ca-group">' + esc(it.g) + '</li>' : '') +
             '<li><label class="ca-item" title="' + esc(it.hint) + '"><input type="checkbox" data-key="' + it.key + '">' +
-            '<span class="ca-text"><span>' + esc(it.label) + ' <i class="ca-conf" data-conf="' + it.key + '" hidden></i></span><small data-sum="' + it.key + '"></small><small class="ca-chk" data-chk="' + it.key + '" hidden></small></span></label></li>').join('') + '</ul>' +
-          '<p class="ca-note">Độ tin cậy 0–100 là điểm chấm theo quy tắc (số lần chạm, độ khớp, độ mới, khối lượng…), không phải xác suất thắng. ' +
-          'Rê chuột hoặc chạm vào hình để xem lý do; hình kéo, đổi màu, sửa chữ, xóa được như hình vẽ tay. ' +
-          'Thuật toán quy tắc cố định trong code (không dùng mô hình AI), chỉ để tham khảo, không phải khuyến nghị mua bán.</p>';
+            '<span class="ca-text"><span>' + esc(it.label) + ' <i class="ca-conf" data-conf="' + it.key + '" hidden></i>' + past(it.key) + '</span><small data-sum="' + it.key + '"></small><small class="ca-chk" data-chk="' + it.key + '" hidden></small></span></label></li>').join('') + '</ul>' +
+          '<p class="ca-note">Số trong khung là độ khớp quy tắc 0–100, không phải xác suất thắng.' +
+          (VST.chartAutoCheck ? ' ▲ hơn, ▼ kém, ≈ không khác đặt ngẫu nhiên (điểm %), đo trên ' + esc(VST.chartAutoCheck.MEASURED.label) + '.' : '') +
+          ' Chạm vào hình để xem lý do. Thuật toán quy tắc cố định, không dùng mô hình AI, chỉ để tham khảo.</p>';
         document.body.appendChild(el);
         this._auto.panel = el;
         el.addEventListener('change', (e) => {
