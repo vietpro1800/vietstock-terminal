@@ -133,6 +133,29 @@
 
       <div class="form-row">
         <label class="form-field">
+          <span>Cắt lỗ động (%)</span>
+          <input id="qt-trail" class="input" type="number" inputmode="decimal" min="0" max="99" step="0.5" placeholder="Tắt">
+        </label>
+        <label class="form-field qt-mkt-field">
+          <span>Lọc xu hướng thị trường</span>
+          <select id="qt-mkt" class="input">
+            <option value="0">Tắt</option>
+            <option value="50">Chỉ mua khi chỉ số trên MA50</option>
+            <option value="100">Chỉ mua khi chỉ số trên MA100</option>
+            <option value="200">Chỉ mua khi chỉ số trên MA200</option>
+          </select>
+        </label>
+        <label class="form-field qt-mkt-field">
+          <span>Khi chỉ số dưới MA</span>
+          <select id="qt-mkt-exit" class="input">
+            <option value="">Giữ mã đang có</option>
+            <option value="1">Bán hết, giữ tiền</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="form-row">
+        <label class="form-field">
           <span>Phạm vi</span>
           <select id="qt-universe" class="input">
             <option value="symbol">Một mã</option>
@@ -195,6 +218,12 @@
         </div>
         <p class="form-hint">Mua theo lô 100 cổ phiếu, về tài khoản sau T+2 mới được bán. Vốn dùng chung cho cả rổ: mỗi lệnh mua tối đa
           "tỷ trọng mỗi lệnh" × giá trị danh mục, giữ tối đa "số mã" cùng lúc.</p>
+        <div class="form-row">
+          <label class="form-field"><span>Trượt giá mỗi chiều (%)</span><input id="qt-slip" class="input" type="number" inputmode="decimal" min="0" max="5" step="0.01"></label>
+          <label id="qt-part-field" class="form-field"><span>Mỗi lệnh tối đa (% GTGD TB 20 phiên)</span><input id="qt-part" class="input" type="number" inputmode="decimal" min="0" max="100" step="1" placeholder="Tắt"></label>
+        </div>
+        <p id="qt-realism-hint" class="form-hint">Khớp ở giá mở cửa phiên sau tín hiệu, cộng trượt giá. Chứng khoán Việt Nam: mở cửa ở trần thì coi như không mua được,
+          sàn trắng bên mua thì chưa bán được; cổ phiếu về tài khoản chiều T+2 nên bán sớm nhất ở giá đóng cửa phiên T+2.</p>
       </details>
 
       <button id="qt-run" type="submit" class="btn btn-primary btn-block qt-strat-only">Chạy backtest</button>
@@ -218,6 +247,7 @@
         <section class="panel">
           <div class="bt-head"><h2 id="qt-title">Kết quả</h2><span id="qt-range" class="unit"></span></div>
           <p id="qt-desc" class="qt-desc dim"></p>
+          <p id="qt-edge" class="qt-verdict" hidden></p>
           <div id="qt-tiles" class="qt-tiles"></div>
         </section>
         <section class="panel">
@@ -313,6 +343,24 @@
         <label class="form-field">
           <span>Số mã nắm giữ (top N)</span>
           <input id="qf-topn" class="input" type="number" inputmode="numeric" min="2" max="30" step="1">
+        </label>
+      </div>
+      <div class="form-row qt-mkt-field">
+        <label class="form-field">
+          <span>Lọc xu hướng thị trường</span>
+          <select id="qf-mkt" class="input">
+            <option value="0">Tắt</option>
+            <option value="50">Chỉ mua khi chỉ số trên MA50</option>
+            <option value="100">Chỉ mua khi chỉ số trên MA100</option>
+            <option value="200">Chỉ mua khi chỉ số trên MA200</option>
+          </select>
+        </label>
+        <label class="form-field">
+          <span>Khi chỉ số dưới MA</span>
+          <select id="qf-mkt-exit" class="input">
+            <option value="">Giữ mã còn trong top</option>
+            <option value="1">Bán hết, giữ tiền</option>
+          </select>
         </label>
       </div>
       <div class="form-row">
