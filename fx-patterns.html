@@ -45,6 +45,9 @@
       </div>
       <button id="ptn-toggle" type="button" class="btn btn-sm ptn-toggle" aria-expanded="false" aria-controls="ptn-adv">Thêm bộ lọc ▾</button>
       <div id="ptn-adv" class="ptn-adv">
+      <label class="form-field"><span>Xem như đang ở</span><select id="ptn-back" class="input" title="Cắt dữ liệu tới ngày đó rồi quét, để xem trang đã báo mã nào và từ đó đến nay ra sao">
+        <option value="0">Hôm nay</option><option value="5">5 phiên trước</option><option value="10">10 phiên trước</option><option value="20">20 phiên trước</option><option value="40">40 phiên trước</option><option value="60">60 phiên trước</option>
+      </select></label>
       <div class="form-field">
         <span id="ptn-within-label">Báo trong</span>
         <div id="ptn-within" class="seg" role="group" aria-labelledby="ptn-within-label">
@@ -85,6 +88,7 @@
       </div>
       <div id="ptn-progress" class="ptn-progress" hidden><span id="ptn-progress-text"></span><div class="bar"><i id="ptn-progress-bar"></i></div></div>
       <p id="ptn-summary" class="ptn-summary dim" aria-live="polite">Đang tải…</p>
+      <p id="ptn-main-note" class="ptn-note ptn-back" hidden></p>
       <div id="ptn-pane-scan" class="ptn-scroll fit-grow">
         <table id="ptn-table" class="board ptn-table fit-sticky"><thead id="ptn-thead"></thead><tbody id="ptn-tbody"></tbody></table>
         <div id="ptn-cards" class="ptn-cards" hidden></div>

@@ -147,6 +147,34 @@
     return { n: wk.length, t: f((x) => x.k * 86400), t0: f((x) => x.t0), o: f((x) => x.o), h: f((x) => x.h), l: f((x) => x.l), c: f((x) => x.c), v: f((x) => x.v / x.n) };
   }
 
+  // ----- Nhìn lại ngày cũ -----
+  const vnDay = (t) => Math.floor((t + 25200) / 86400);
+  // Ngày cách phiên cuối `back` phiên, theo lịch chung của các mã đưa vào (bỏ ngày chỉ có ít mã).
+  function cutDay(list, back) {
+    const cnt = new Map();
+    list.slice(0, 80).forEach((c) => { for (let i = Math.max(0, c.n - back - 40); i < c.n; i++) { const k = vnDay(c.t[i]); cnt.set(k, (cnt.get(k) || 0) + 1); } });
+    const need = Math.min(list.length, 80) * 0.3, days = Array.from(cnt.keys()).filter((k) => cnt.get(k) >= need).sort((a, b) => a - b);
+    return days.length ? days[Math.max(0, days.length - 1 - back)] : null;
+  }
+  function lastAt(c, day) { let a = 0, b = c.n; while (a < b) { const m = (a + b) >> 1; if (vnDay(c.t[m]) <= day) a = m + 1; else b = m; } return a; }
+  // Bỏ mọi nến sau `day`.
+  function cutAt(c, day) {
+    const n = day == null ? c.n : lastAt(c, day), out = { n: n };
+    ['t', 't0', 'o', 'h', 'l', 'c', 'v'].forEach((k) => { if (c[k]) out[k] = c[k].slice(0, n); });
+    return out;
+  }
+  // Mua mở cửa phiên ngay sau `day`, tính tới giá đóng cửa mới nhất: { ret, bars, hit: 'target' | 'stop' | null (mức nào chạm trước theo hình h) }.
+  function after(c, day, h) {
+    const i = lastAt(c, day);
+    if (i < 1 || i >= c.n || !(c.o[i] > 0)) return null;
+    const out = { ret: c.c[c.n - 1] / c.o[i] - 1, bars: c.n - i, hit: null };
+    if (h) for (let k = i; k < c.n && !out.hit; k++) {
+      if (h.dir > 0 ? c.l[k] <= h.stop : c.h[k] >= h.stop) out.hit = 'stop';
+      else if (h.dir > 0 ? c.h[k] >= h.target : c.l[k] <= h.target) out.hit = 'target';
+    }
+    return out;
+  }
+
   // Trung bình trượt nhanh (tổng dồn); null khi chưa đủ phiên.
   function smaFast(a, p) {
     const n = a.length, out = new Array(n).fill(null);
@@ -1131,7 +1159,7 @@
   VST.patterns = {
     PRESETS: PRESETS, pack: pack, session: session, slim: slim, filterRows: filterRows,
     HORIZONS: HORIZONS, GROUPS: GROUPS, LIST: LIST, WEIGHTS: WEIGHTS, get: get,
-    columns: columns, weekly: weekly, prepare: prepare, zigzag: zigzag, scan: scan, forward: forward, ownStats: ownStats, Market: Market,
+    columns: columns, weekly: weekly, cutDay: cutDay, cutAt: cutAt, after: after, prepare: prepare, zigzag: zigzag, scan: scan, forward: forward, ownStats: ownStats, Market: Market,
     markOf: markOf, verdict: verdict, histScore: histScore, confidence: confidence,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = VST.patterns;

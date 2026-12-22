@@ -96,6 +96,11 @@
 .ptn-stats-bar .seg { flex: 1 1 200px; max-width: 340px; }
 .ptn-note { margin-bottom: var(--sp-2); font-size: var(--fs-sm); line-height: 1.55; color: var(--text-dim); }
 .ptn-note b { color: var(--text); }
+.ptn-back { padding: 10px 12px; border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: var(--radius-sm); background: var(--bg-elev); }
+.ptn-back b.up { color: var(--up); }
+.ptn-back b.down { color: var(--down); }
+.ptn-back .btn { margin-left: 4px; }
+.ptn-hit { display: block; font-size: var(--fs-xs); color: var(--text-dim); }
 .ptn-conf summary { display: flex; align-items: center; min-height: 40px; cursor: pointer; color: var(--accent); }
 .ptn-conf .up { color: var(--up); }
 .ptn-conf .down { color: var(--down); }

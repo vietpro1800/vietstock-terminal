@@ -72,6 +72,7 @@ VST.auth.guard().then(function (ctx) {
     h: oneOf(saved.h, P.HORIZONS, 10), sdir: saved.sdir === -1 ? -1 : 1, rg: oneOf(saved.rg, ['', 'up', 'dn'], ''), ssort: { key: 'edge', dir: -1 },
     rows: [], bySym: {}, cols: {}, failed: [], stats: null, statsLive: false,
     run: 0, loading: false, loaded: new Set(), loadedAt: 0,
+    back: 0, cut: null, // nhìn lại ngày cũ: số phiên lùi và ngày cắt (ngày thứ mấy từ 1970)
     list: [], shown: 0, sel: null, selHit: null, selPat: null, own: {},
   };
   if (state.preset) applyPreset(state.preset, true);
@@ -138,6 +139,8 @@ VST.auth.guard().then(function (ctx) {
     box('ptn-edge', 'edge');
     $('ptn-conf').addEventListener('input', function () { state.conf = +this.value; $('ptn-conf-val').textContent = this.value; });
     $('ptn-conf').addEventListener('change', () => changed());
+    $('ptn-back').addEventListener('change', function () { state.back = +this.value; changed(); rescan(); });
+    $('ptn-main-note').addEventListener('click', (e) => { if (e.target.closest('button')) { state.back = 0; changed(); rescan(); } });
     $('ptn-days').addEventListener('change', function () { state.days = +this.value; changed(); load(true); });
     $('ptn-groups').addEventListener('change', function (e) {
       const t = e.target;
@@ -212,6 +215,7 @@ VST.auth.guard().then(function (ctx) {
     words(); on('ptn-view', state.view); on('ptn-h', state.h); on('ptn-sdir', state.sdir); on('ptn-rg', state.rg);
     $('ptn-scope').value = state.scope;
     $('ptn-days').value = String(state.days);
+    $('ptn-back').value = String(state.back);
     $('ptn-forming').checked = state.forming; $('ptn-only-forming').checked = state.onlyForming; $('ptn-live').checked = state.live; $('ptn-edge').checked = state.edge;
     $('ptn-conf').value = state.conf; $('ptn-conf-val').textContent = state.conf;
     $('ptn-groups').querySelectorAll('[data-pat]').forEach((c) => { c.checked = state.ids.has(c.dataset.pat); });
@@ -224,7 +228,7 @@ VST.auth.guard().then(function (ctx) {
 
   // Chữ tĩnh trong trang (nút, nhãn, chú thích) theo khung ngày / tuần.
   function words() {
-    document.querySelectorAll('#ptn-within button, #ptn-h button, #ptn-liq-label, #ptn-groups .ptn-pat, #ptn-groups .ptn-pname').forEach(function (el) {
+    document.querySelectorAll('#ptn-within button, #ptn-h button, #ptn-liq-label, #ptn-back option, #ptn-groups .ptn-pat, #ptn-groups .ptn-pname').forEach(function (el) {
       const k = el.classList.contains('ptn-pat') ? 'title' : 'textContent';
       if (el.dataset.w === undefined) el.dataset.w = el[k] || '';
       el[k] = T(el.dataset.w);
@@ -251,6 +255,7 @@ VST.auth.guard().then(function (ctx) {
     if (t === 'stats') { renderStats(); if (!state.selPat) emptyDetail(); }
     if (t === 'sim') simView().show();
     summary();
+    backNote();
     renderDetail();
   }
 
@@ -342,7 +347,6 @@ VST.auth.guard().then(function (ctx) {
   async function load(force) {
     const run = ++state.run;
     ixCache = null;
-    if (eng) eng.stop();
     const symbols = scopeSymbols();
     const tf = { label: 'Ngày', resolution: 'D', days: span() };
     state.loading = true;
@@ -352,29 +356,9 @@ VST.auth.guard().then(function (ctx) {
     setStatus('loading', 'Đang quét…');
     progress(0, symbols.length);
     render();
-    let scanned = 0, sent = 0, allSent = false;
     const total = symbols.length;
-    const onRows = function (rows) {
-      if (run !== state.run) return;
-      rows.forEach(function (r) {
-        scanned++;
-        if (!r.ctx) return;
-        state.rows.push(r); state.bySym[r.s] = r;
-      });
-      later();
-      if (allSent && scanned >= sent) eng.done = true;
-    };
-    const onStats = function (stats) {
-      if (run !== state.run) return;
-      if (stats && stats.symbols) {
-        state.stats = stats; state.statsLive = true;
-        stats.at = Date.now(); stats.days = span();
-        write(statKey(), stats);
-      }
-      finish();
-    };
-    eng = engine(Object.assign(scanOpts(), { keep: cfg.keep, minValue: mc.statMin * UNIT, cuts: mc.cuts ? mc.cuts.map((x) => x * UNIT) : null }), onRows, onStats);
-    const mine = eng;
+    state.cut = null;
+    const job = begin(run);
     // Chia đều để mọi lô đều đủ lớn cho DailyBarCache.
     const parts = Math.max(1, Math.round(total / cfg.chunk)), size = Math.ceil(total / parts);
     let done = 0, firstErr = null;
@@ -397,12 +381,10 @@ VST.auth.guard().then(function (ctx) {
         state.cols[s] = c;
         out.push([s, c]);
       });
-      sent += out.length;
-      if (out.length) mine.rows(out);
+      job.rows(out);
     }
-    allSent = true;
     state.loadedAt = Date.now();
-    if (!sent) {
+    if (!Object.keys(state.cols).length) {
       state.loading = false;
       $('ptn-progress').hidden = true;
       $('ptn-reload').disabled = false;
@@ -412,18 +394,64 @@ VST.auth.guard().then(function (ctx) {
       if (sim) sim.loaded();
       return;
     }
-    $('ptn-progress-text').textContent = 'Đang tính thống kê từng mẫu…';
-    mine.finish();
+    job.end();
+  }
+
+  // Một lượt quét trên nến đã tải: { rows(lô), end() }. Nhìn lại ngày cũ thì cắt nến tới ngày đó trước khi quét, nên kết quả, thống kê và
+  // điểm tin cậy đều chỉ biết những gì đã xảy ra tới hôm ấy.
+  function begin(run) {
+    if (eng) eng.stop();
+    const total = scopeSymbols().length;
+    const onRows = function (rows) {
+      if (run !== state.run) return;
+      rows.forEach(function (r) { if (r.ctx) { state.rows.push(r); state.bySym[r.s] = r; } });
+      later();
+    };
+    const onStats = function (stats) {
+      if (run !== state.run) return;
+      if (stats && stats.symbols) {
+        state.stats = stats; state.statsLive = true;
+        if (!state.back) { stats.at = Date.now(); stats.days = span(); write(statKey(), stats); }
+      }
+      finish();
+    };
+    const mine = eng = engine(Object.assign(scanOpts(), { keep: cfg.keep, minValue: mc.statMin * UNIT, cuts: mc.cuts ? mc.cuts.map((x) => x * UNIT) : null }), onRows, onStats);
+    return {
+      rows: function (list) {
+        if (state.back && state.cut == null) state.cut = P.cutDay(list.map((x) => x[1]), state.back);
+        const out = state.back ? list.map((x) => [x[0], P.cutAt(x[1], state.cut)]).filter((x) => x[1].n >= 60) : list;
+        if (out.length) mine.rows(out);
+      },
+      end: function () { $('ptn-progress-text').textContent = 'Đang tính thống kê từng mẫu…'; mine.finish(); },
+    };
 
     function finish() {
       state.loading = false;
       $('ptn-progress').hidden = true;
       $('ptn-reload').disabled = false;
-      setStatus('ok', 'Đã quét lúc ' + clock(state.loadedAt || Date.now()));
+      setStatus('ok', state.back && state.cut != null ? 'Đang xem lại ' + (isW() ? 'tuần ' : 'ngày ') + dayText(state.cut) : 'Đã quét lúc ' + clock(state.loadedAt || Date.now()));
       if (state.failed.length > total * 0.2) notice('Có ' + state.failed.length + ' mã không tải được hoặc chưa đủ 60 ' + T('phiên') + ' nên không quét.');
       render();
       if (sim) sim.loaded();
     }
+  }
+
+  // Đổi mốc nhìn lại: quét lại trên nến đã tải, không tải thêm.
+  function rescan() {
+    const all = Object.keys(state.cols);
+    if (state.loading || !all.length) { load(); return; }
+    const run = ++state.run;
+    state.rows = []; state.bySym = {}; state.own = {}; state.cut = null; state.loading = true;
+    state.sel = null; state.selHit = null;
+    if (state.back) { state.stats = null; state.statsLive = false; } else useOldStats();
+    setStatus('loading', 'Đang quét lại…');
+    $('ptn-reload').disabled = true;
+    progress(1, 1);
+    $('ptn-progress-text').textContent = 'Đang quét lại trên giá đã tải…';
+    render();
+    const job = begin(run);
+    for (let k = 0; k < all.length; k += cfg.chunk) job.rows(all.slice(k, k + cfg.chunk).map((s) => [s, state.cols[s]]));
+    job.end();
   }
 
   let lateT = 0;
@@ -440,7 +468,7 @@ VST.auth.guard().then(function (ctx) {
   function filter(over) {
     const scope = SCOPES.find((s) => s.id === state.scope);
     return Object.assign({
-      ids: state.ids, dir: 0, within: state.within, forming: state.forming || state.onlyForming, signals: !state.onlyForming, live: state.live, edge: state.edge,
+      ids: state.ids, dir: 0, within: state.within, forming: state.forming || state.onlyForming, signals: !state.onlyForming, live: state.live && !state.back, edge: state.edge,
       minConf: state.conf, minValue: state.liq * UNIT, test: scope.test,
     }, over || {});
   }
@@ -448,6 +476,7 @@ VST.auth.guard().then(function (ctx) {
   const SORTS = {
     symbol: (x) => display(x.row.s), score: (x) => x.score, when: (x) => (x.best.hit.forming ? 100 + Math.abs(x.best.hit.dist) : x.best.hit.ago),
     price: (x) => x.row.ctx.price, chg1: (x) => x.row.ctx.chg1, vol: (x) => x.row.ctx.volRatio, value: (x) => x.row.ctx.value20, hits: (x) => x.hits.length,
+    after: (x) => { const q = afterOf(x.row.s, x.best.hit); return q ? q.ret : null; },
     hist: (x) => { const q = statOf(x.best.hit.id, 10); return q && q.up != null ? x.best.hit.dir * (q.up - 0.5) : null; },
   };
 
@@ -462,6 +491,7 @@ VST.auth.guard().then(function (ctx) {
     });
     counts();
     summary();
+    backNote();
     $('ptn-export').disabled = !state.list.length;
     $('ptn-table').hidden = state.view !== 'table';
     $('ptn-cards').hidden = state.view !== 'cards';
@@ -506,13 +536,13 @@ VST.auth.guard().then(function (ctx) {
     const last = state.rows.reduce((t, r) => Math.max(t, r.ctx.time), 0);
     const live = isW() ? Date.now() / 86400000 - last / 86400 < 4.6 : !MK && VST.DailyBarCache && VST.DailyBarCache.live(Date.now());
     el.innerHTML = T(['<b>' + state.list.length + '</b> mã khớp' + (state.list.length ? ' (' + up + ' báo tăng, ' + (state.list.length - up) + ' báo giảm)' : ''),
-      'đã quét ' + state.rows.length.toLocaleString('vi-VN') + ' mã', state.statsLive && state.stats.regime && state.stats.regime.share != null ? num(state.stats.regime.share * 100, 0) + '% mã trên MA50' : '', last ? 'dữ liệu đến ' + date(last) : '',
-      live ? (isW() ? 'tuần này chưa đóng, tín hiệu có thể đổi tới cuối tuần' : 'phiên đang chạy, tín hiệu có thể đổi tới lúc đóng cửa') : ''].filter(Boolean).join(' · '));
+      'đã quét ' + state.rows.length.toLocaleString('vi-VN') + ' mã', state.statsLive && state.stats.regime && state.stats.regime.share != null ? num(state.stats.regime.share * 100, 0) + '% mã trên MA50' : '', last && !state.back ? 'dữ liệu đến ' + date(last) : '',
+      live && !state.back ? (isW() ? 'tuần này chưa đóng, tín hiệu có thể đổi tới cuối tuần' : 'phiên đang chạy, tín hiệu có thể đổi tới lúc đóng cửa') : ''].filter(Boolean).join(' · '));
   }
 
   function head() {
     const cols = [['symbol', 'Mã'], ['hits', 'Mẫu hình'], ['when', 'Khi nào'], ['score', 'Tin cậy'], ['price', 'Giá', 'num'], ['chg1', '% ngày', 'num'],
-      ['vol', 'KL/TB20', 'num ptn-hide-s', HAS_VOL], ['value', 'GTGD TB20', 'num ptn-hide-s', HAS_VOL], ['hist', 'Tăng sau 10 phiên', 'num ptn-hide-s']];
+      ['vol', 'KL/TB20', 'num ptn-hide-s', HAS_VOL], ['value', 'GTGD TB20', 'num ptn-hide-s', HAS_VOL], state.back ? ['after', 'Từ đó đến nay', 'num'] : ['hist', 'Tăng sau 10 phiên', 'num ptn-hide-s']];
     $('ptn-thead').innerHTML = T('<tr>' + cols.filter((c) => c[3] !== false).map(function (c) {
       const on = state.sort.key === c[0];
       return '<th class="' + (c[2] || '') + (on ? ' sorted' : '') + '" aria-sort="' + (on ? (state.sort.dir > 0 ? 'ascending' : 'descending') : 'none') + '"' +
@@ -552,7 +582,34 @@ VST.auth.guard().then(function (ctx) {
       '<td><span class="ptn-score">' + meter(x.score) + x.score + '</span></td>' +
       '<td class="num">' + price(r.s, c.price) + '</td><td class="num ' + tone(c.chg1) + '">' + pctText(c.chg1) + '</td>' +
       (HAS_VOL ? '<td class="num ptn-hide-s">' + (c.volRatio == null ? '–' : num(c.volRatio, 1) + '×') + '</td><td class="num ptn-hide-s">' + num(c.value20 / UNIT, c.value20 / UNIT < 10 ? 1 : 0) + '</td>' : '') +
-      '<td class="num ptn-hide-s">' + (q && q.n ? num(q.up * 100, 0) + '%' : '–') + '</td></tr>';
+      (state.back ? afterCell(r.s, h) : '<td class="num ptn-hide-s">' + (q && q.n ? num(q.up * 100, 0) + '%' : '–') + '</td>') + '</tr>';
+  }
+
+  // Nhìn lại ngày cũ: giá mở cửa phiên sau ngày đó → giá đóng cửa mới nhất, và chạm mức nào trước.
+  function afterOf(sym, h) {
+    if (!state.back || state.cut == null || !state.cols[sym]) return null;
+    return P.after(state.cols[sym], state.cut, h);
+  }
+  function afterCell(sym, h) {
+    const q = afterOf(sym, h);
+    if (!q) return '<td class="num">–</td>';
+    return '<td class="num ' + tone(q.ret) + '">' + pctText(q.ret * 100) + (h && !h.forming && q.hit ? '<small class="ptn-hit">' + (q.hit === 'target' ? 'chạm mục tiêu' : h.dir > 0 ? 'chạm cắt lỗ' : 'hỏng mẫu') + '</small>' : '') + '</td>';
+  }
+
+  // Dòng tổng kết khi nhìn lại: các mã báo tăng của danh sách so với mua đều mọi mã đủ thanh khoản cùng ngày.
+  function backNote() {
+    const el = $('ptn-main-note');
+    el.hidden = !state.back || state.tab !== 'scan';
+    if (el.hidden) return;
+    if (state.cut == null) { el.innerHTML = 'Đang quét lại…'; return; }
+    const mean = (l) => l.reduce((a, v) => a + v, 0) / l.length;
+    const mine = state.list.filter((x) => x.best.hit.dir > 0 && !x.best.hit.forming).map((x) => afterOf(x.row.s, x.best.hit)).filter(Boolean).map((q) => q.ret);
+    const all = state.rows.filter((r) => !state.liq || r.ctx.value20 >= state.liq * UNIT).map((r) => afterOf(r.s, null)).filter(Boolean).map((q) => q.ret);
+    const a = mine.length ? mean(mine) : null, b = all.length ? mean(all) : null;
+    el.innerHTML = 'Xem như đang ở ' + (isW() ? 'tuần từ ' : 'ngày ') + '<b>' + dayText(state.cut) + '</b>, trang không biết gì về các phiên sau đó. ' +
+      (a == null ? 'Danh sách này không có mã nào đã báo tăng. ' : 'Mua ' + mine.length + ' mã đã báo tăng ở phiên kế tiếp thì đến nay trung bình <b class="' + tone(a) + '">' + pctText(a * 100) + '</b>, ' + num((mine.filter((v) => v > 0).length / mine.length) * 100, 0) + '% số mã có lãi. ') +
+      (b == null ? '' : 'Mua đều mọi mã cùng mức thanh khoản: <b class="' + tone(b) + '">' + pctText(b * 100) + '</b>. ') + 'Chưa trừ phí. <button type="button" class="btn btn-sm">Về hôm nay</button>';
+    el.innerHTML = T(el.innerHTML);
   }
 
   function cardHtml(x) {
@@ -699,7 +756,7 @@ VST.auth.guard().then(function (ctx) {
     fill(frame(bars));
     refresh();
     function fill(cols) {
-      const res = P.scan(cols, scanOpts());
+      const res = P.scan(state.back && state.cut != null ? P.cutAt(cols, state.cut) : cols, scanOpts());
       o.stats = P.ownStats(res);
       o.events = res.events.map((e) => ({ id: e.id, t: cols.t[e.i], r10: P.forward(res.d, e.i, 10) }));
       o.cols = cols;
