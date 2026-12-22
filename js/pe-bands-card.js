@@ -235,10 +235,10 @@ window.VST = window.VST || {};
       pts.forEach((p) => {
         if (p.close < lo) lo = p.close;
         if (p.close > hi) hi = p.close;
-        if (p.fund != null) [2, -2].forEach((k) => { const v = B().bandAt(r, p, k); if (v < lo) lo = v; if (v > hi) hi = v; });
+        if (p.fund != null) [2, 1, 0, -1, -2].forEach((k) => { const v = B().bandAt(r, p, k); if (v == null) return; if (v < lo) lo = v; if (v > hi) hi = v; });
       });
       const pad = (hi - lo) * 0.05 || 1;
-      lo -= pad; hi += pad;
+      lo = Math.max(0, lo - pad); hi += pad;
       this.yr = [lo, hi];
       const X = (i) => (n > 1 ? i / (n - 1) * W : W / 2);
       const Y = (v) => H - (v - lo) / (hi - lo) * H;

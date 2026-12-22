@@ -668,7 +668,7 @@ VST.auth.guard().then(function (ctx) {
       : Math.round(v).toLocaleString('vi-VN') + ' đ';
   }
   function fmtSigned(v) { return (v > 0 ? '+' : '') + fmtMoney(v); }
-  function fmtPct(v) { return (v > 0 ? '+' : '') + fmtNum(v * 100, 2, 2) + '%'; }
+  function fmtPct(v) { return ((v > 0 ? '+' : '') + fmtNum(v * 100, 2, 2)).replace(/^[+-](?=[0.,]+$)/, '') + '%'; }
   function fmtMoneyShort(v) {
     const a = Math.abs(v);
     if (US) return a >= 1e6 ? fmtNum(v / 1e6, 0, 2) + ' tr USD' : a >= 1e4 ? fmtNum(v / 1e3, 0, 1) + ' nghìn USD' : fmtNum(v, 0, 0) + ' USD';

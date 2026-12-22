@@ -121,7 +121,7 @@
 
   function fmtPct(p) {
     if (p == null || !isFinite(p)) return '–';
-    return (p > 0 ? '+' : '') + p.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%';
+    return ((p > 0 ? '+' : '') + p.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })).replace(/^[+-](?=[0.,]+$)/, '') + '%';
   }
   function fmtTy(v) {
     const t = (v || 0) / 1e9;
