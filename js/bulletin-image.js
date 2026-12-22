@@ -52,8 +52,8 @@ window.VST = window.VST || {};
     // Đầu trang
     if (logo) x.drawImage(logo, M, 44, 56, 56);
     text(x, 'ThảoChi Stock', M + (logo ? 72 : 0), 84, { size: 30, weight: 700 });
-    text(x, b.title.replace(/^Bản tin thị trường /, '').replace(/^phiên/, 'Phiên').replace(/^trong/, 'Trong'), W - M, 84, { size: 24, color: C.dim, align: 'right' });
-    text(x, 'BẢN TIN THỊ TRƯỜNG', M, 168, { size: 52, weight: 800 });
+    text(x, b.title.replace(/^Bản tin thị trường /, '').replace(/^Bản tin tuần/, 'Tuần').replace(/^phiên/, 'Phiên').replace(/^trong/, 'Trong'), W - M, 84, { size: 24, color: C.dim, align: 'right' });
+    text(x, d.week ? 'BẢN TIN TUẦN' : 'BẢN TIN THỊ TRƯỜNG', M, 168, { size: 52, weight: 800 });
     let y = 200;
     font(x, 27, 600);
     wrap(x, b.headline + '.', cw).forEach((l) => { y += 36; text(x, l, M, y, { size: 27, weight: 600, color: '#c9d6ea' }); });
@@ -75,9 +75,9 @@ window.VST = window.VST || {};
       const n = t.up + t.down + t.flat;
       if (n) {
         rect(x, M, y, cw, 150, 16, C.card);
-        text(x, 'Độ rộng 3 sàn', M + 20, y + 40, { size: 22, weight: 700 });
+        text(x, d.week ? 'Độ rộng cả tuần, 3 sàn' : 'Độ rộng 3 sàn', M + 20, y + 40, { size: 22, weight: 700 });
         const v = d.value;
-        if (v && v.today > 0) text(x, 'Khớp lệnh ' + (d.live ? '≈ ' : '') + nf(v.today / 1e9, 0) + ' tỷ' + (!d.live && v.avg20 > 0 ? ', bằng ' + nf(v.today / v.avg20 * 100, 0) + '% TB 20 phiên' : ''), W - M - 20, y + 40, { size: 21, color: C.dim, align: 'right' });
+        if (v && v.today > 0) text(x, d.week ? 'Bình quân ' + nf(v.today / 1e9, 0) + ' tỷ mỗi phiên' + (v.prev > 0 ? ' (' + sg((v.today / v.prev - 1) * 100, 0, '%') + ' so tuần trước)' : '') : 'Khớp lệnh ' + (d.live ? '≈ ' : '') + nf(v.today / 1e9, 0) + ' tỷ' + (!d.live && v.avg20 > 0 ? ', bằng ' + nf(v.today / v.avg20 * 100, 0) + '% TB 20 phiên' : ''), W - M - 20, y + 40, { size: 21, color: C.dim, align: 'right' });
         let a = M + 20;
         const bw = cw - 40;
         [[t.ceil, C.ceil], [t.up - t.ceil, C.up], [t.flat, C.ref], [t.down - t.floor, C.down], [t.floor, C.floor]].forEach(function (p) {
@@ -86,9 +86,9 @@ window.VST = window.VST || {};
           x.fillRect(a, y + 62, w, 24);
           a += w;
         });
-        text(x, '▲ ' + nf(t.up, 0) + ' tăng (' + t.ceil + ' trần)', M + 20, y + 124, { size: 22, weight: 600, color: C.up });
+        text(x, '▲ ' + nf(t.up, 0) + ' tăng' + (d.week ? '' : ' (' + t.ceil + ' trần)'), M + 20, y + 124, { size: 22, weight: 600, color: C.up });
         text(x, '■ ' + nf(t.flat, 0) + ' đứng giá', W / 2, y + 124, { size: 22, weight: 600, color: C.ref, align: 'center' });
-        text(x, '▼ ' + nf(t.down, 0) + ' giảm (' + t.floor + ' sàn)', W - M - 20, y + 124, { size: 22, weight: 600, color: C.down, align: 'right' });
+        text(x, '▼ ' + nf(t.down, 0) + ' giảm' + (d.week ? '' : ' (' + t.floor + ' sàn)'), W - M - 20, y + 124, { size: 22, weight: 600, color: C.down, align: 'right' });
         y += 150 + G;
       }
     }
@@ -118,22 +118,22 @@ window.VST = window.VST || {};
     const f = d.foreign;
     if (f && f.net != null) {
       const top = f.top || { buy: [], sell: [] };
-      rect(x, M, y, cw, 150, 16, C.card);
-      text(x, 'Khối ngoại', M + 20, y + 40, { size: 22, weight: 700 });
+      rect(x, M, y, cw, d.week ? 64 : 150, 16, C.card);
+      text(x, d.week ? 'Khối ngoại cả tuần' : 'Khối ngoại', M + 20, y + 40, { size: 22, weight: 700 });
       text(x, (f.net > 0 ? 'Mua ròng ' : 'Bán ròng ') + nf(Math.abs(f.net) / 1e9, 0) + ' tỷ' + (d.live ? ' (tạm tính)' : ''), W - M - 20, y + 40, { size: 24, weight: 700, color: col(f.net), align: 'right' });
       const l = (a) => a.slice(0, 5).map((r) => r.symbol + ' ' + sg(r.net / 1e9, 0)).join('   ');
       if (top.buy.length) text(x, 'Mua:  ' + l(top.buy) + ' tỷ', M + 20, y + 84, { size: 21, color: C.up, max: cw - 40 });
       if (top.sell.length) text(x, 'Bán:  ' + l(top.sell) + ' tỷ', M + 20, y + 122, { size: 21, color: C.down, max: cw - 40 });
-      y += 150 + G;
+      y += (d.week ? 64 : 150) + G;
     }
     // Nhận định
-    const g = b.blocks.filter((t) => ['tech', 'mood'].indexOf(t.id) >= 0).map((t) => t.text).join(' ');
+    const g = b.blocks.filter((t) => (d.week ? ['tech', 'plan'] : ['tech', 'mood']).indexOf(t.id) >= 0).map((t) => t.text).join(' ');
     if (g) {
       font(x, 23, 400);
       const ls = wrap(x, g, cw - 40);
       const h = 58 + ls.length * 34 + 16;
       rect(x, M, y, cw, h, 16, C.card);
-      text(x, 'Góc nhìn kỹ thuật', M + 20, y + 40, { size: 22, weight: 700 });
+      text(x, d.week ? 'Kỹ thuật và chiến lược' : 'Góc nhìn kỹ thuật', M + 20, y + 40, { size: 22, weight: 700 });
       ls.forEach((t, i) => text(x, t, M + 20, y + 78 + i * 34, { size: 23, color: '#d7dfec' }));
       y += h + G;
     }
