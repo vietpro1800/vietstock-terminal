@@ -672,6 +672,16 @@ VST.auth.guard().then(function (ctx) {
     }).join('') + '</tr>';
   }
 
+  // Trạng thái VN-Index (chỉ chứng khoán VN, khi trang có VST.daily): tín hiệu Mua kém tin cậy hơn khi thị trường đang giảm.
+  function marketLine() {
+    const idx = !MK && VST.daily && state.bars[cfg.backtest.indexSymbol];
+    const ms = idx ? VST.daily.marketState(idx) : null;
+    if (!ms) return '';
+    const c = ms.level === 'strong' ? 'up' : ms.level === 'weak' ? 'down' : 'ref';
+    return '<br><span class="small">VN-Index: <b class="' + c + '">' + esc(ms.label) + '</b>' +
+      (ms.level === 'weak' ? ', tín hiệu Mua dễ thất bại hơn, nên giảm tỷ trọng.' : ms.level === 'neutral' ? ', nên giải ngân từng phần.' : '.') + '</span>';
+  }
+
   function renderSummary(rows) {
     const buys = rows.filter((r) => r.sig.side === 'buy');
     const sells = rows.filter((r) => r.sig.side === 'sell');
@@ -707,7 +717,7 @@ VST.auth.guard().then(function (ctx) {
       stat(buys, 'Mua'),
       stat(sells, 'Bán'),
       failed ? failed + ' mã không tải được' : '',
-    ].filter(Boolean).join(' · ') + (bestWorst ? '<br><span class="small">' + bestWorst + '.</span>' : '');
+    ].filter(Boolean).join(' · ') + (bestWorst ? '<br><span class="small">' + bestWorst + '.</span>' : '') + marketLine();
   }
 
   // ---------- Tiện ích ----------
