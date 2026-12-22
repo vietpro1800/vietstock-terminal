@@ -5022,6 +5022,16 @@ html.pr-report-open, html.pr-report-open body { overflow: hidden; }
   .rrg, .scan, .pr, .qt, body .ov { max-width: 2400px; }
 }
 
+/* In / Lưu PDF một trang (Ctrl+P trong trang, hoặc lệnh "In trang đang mở" của ô tìm nhanh): theme.js tạm đổi sang giao diện sáng;
+   ẩn thanh trên / lớp nổi, bỏ bóng, không cắt thẻ giữa trang. Báo cáo, hồ sơ doanh nghiệp có khối in riêng nên bỏ qua. */
+@media print {
+  html:not(.prf-doc):not(.prf-printing):not(.pr-report-open):not(.tv-print-doc) .topbar,
+  .vst-tip, .sym-pv, .sym-menu, .sym-note, .pane-max-x, .toast, .shell-boot { display: none !important; }
+  html:not(.prf-doc):not(.prf-printing):not(.pr-report-open):not(.tv-print-doc) .panel { box-shadow: none; break-inside: avoid; }
+  html:not(.prf-doc):not(.prf-printing):not(.pr-report-open):not(.tv-print-doc) body { background: var(--bg); }
+  .panel.pane-maxed { position: static !important; box-shadow: none !important; }
+}
+
 /* Đổi giao diện sáng / tối: chuyển màu mượt (js/theme.js gắn html.theme-anim trong 0,38 giây). */
 @media (prefers-reduced-motion: no-preference) {
   html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *::after {
