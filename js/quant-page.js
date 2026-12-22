@@ -884,6 +884,7 @@ VST.auth.guard().then(function (ctx) {
       .map((g) => '<option value="' + g.id + '">' + esc(g.name) + '</option>').join('');
     $('qt-rank-by').addEventListener('change', function () { setRankBy(this.value); });
     $('qt-rank-group').addEventListener('change', function () { rankState.group = this.value; renderRank(); });
+    $('qt-rank-edge').addEventListener('change', function () { rankState.edge = this.value; renderRank(); });
     $('qt-rank-head').addEventListener('click', function (e) {
       const th = e.target.closest('[data-sort]');
       if (th) setRankBy(th.dataset.sort);
@@ -1062,7 +1063,8 @@ VST.auth.guard().then(function (ctx) {
     if (info.failed) notes.push('Không tải được ' + info.failed + ' mã.');
     if (info.noIndex) notes.push('Không tải được VN-Index nên chiến lược cần VN-Index không có tín hiệu.');
     $('qt-rank-sum').innerHTML = sum + '<span class="dim">' + esc(notes.join(' ')) + '</span>';
-    const rows = rs.rows.filter((r) => !rs.group || r.group === rs.group);
+    const edgeOk = (r) => !rs.edge || (r.edge && (r.edge.level === 'edge' || (rs.edge === 'weak' && r.edge.level === 'weak')));
+    const rows = rs.rows.filter((r) => (!rs.group || r.group === rs.group) && edgeOk(r));
     $('qt-rank-body').innerHTML = rows.map(function (r) {
       const m = r.metrics;
       const name = '<button type="button" class="bt-rank-name" data-strategy="' + r.id + '">' + r.no + '. ' + esc(r.name) + '</button>';
@@ -1076,7 +1078,7 @@ VST.auth.guard().then(function (ctx) {
           : RANK_COLS.map((c) => '<td class="num ' + (c.key === 'totalReturn' || c.key === 'cagr' || c.tone ? tone(m[c.key]) : '') + '">' + c.fmt(m, r) + '</td>').join('')) +
         '<td class="num">' + r.closed + (r.open ? '+' + m.openPositions : '') + '</td>' +
         '<td class="' + (r.edge ? EDGE_TONE[r.edge.level] : '') + '" title="' + esc(r.edge ? r.edge.reasons.join('; ') : '') + '">' + esc(r.edge ? r.edge.label : '') + '</td></tr>';
-    }).join('');
+    }).join('') || '<tr><td colspan="' + (RANK_COLS.length + 4) + '" class="state-msg is-empty">Không có chiến lược nào khớp bộ lọc đang chọn.</td></tr>';
   }
 
   // Giới hạn của Quant khi chạy cho Forex & Vàng / Coin: nói rõ trên kết quả.
