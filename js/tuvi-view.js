@@ -125,6 +125,8 @@
           ' <span class="tv-tone ' + pi.tone + '">' + ({ good: 'sáng', mid: 'trung bình', bad: 'cần giữ gìn' })[pi.tone] + '</span></h3>' +
         '<p class="tv-hint">' + esc(pi.meaning) + '</p>' +
         '<ul class="tv-lines">' + pi.lines.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' +
+        '<details class="tv-notes"><summary>Ý nghĩa các sao phụ trong cung</summary><dl class="tv-dl">' + P.starNotes(cp, S.cung).map((x) =>
+          '<div><dt class="' + (x.tone ? 'st-' + x.tone : '') + '">' + esc(x.name) + '</dt><dd>' + esc(x.text) + '</dd></div>').join('') + '</dl></details>' +
         '<p class="tv-hint">Tam phương tứ chính: ' + tp3.slice(1).map((z) => esc(cp.palaces[z].name) + ' (' + esc(starsText(cp.palaces[z])) + ')').join('; ') + '.</p>' +
         '<p class="tv-hint">Đại vận ' + pp.daiVan + '–' + (pp.daiVan + 9) + ' tuổi · vòng Tràng Sinh: ' + esc(pp.trangSinh) + ' · Bác Sĩ: ' + esc(pp.bacSi) + ' · Thái Tuế: ' + esc(pp.thaiTue) + '</p></div>';
       const pats = P.patterns(cp);
@@ -285,10 +287,26 @@
           '<p><span class="tv-tone ' + v.cuuDieu.tone + '">Sao ' + esc(v.cuuDieu.name) + '</span> ' + esc(v.cuuDieu.text) + '</p>' +
           (warn.length ? '<ul class="tv-lines">' + warn.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '<p>Không phạm Thái Tuế, Tam tai hay Kim Lâu.</p>') +
           '<p class="tv-hint">Tam tai của tuổi rơi vào các năm ' + esc(v.tamTaiYears.join(', ')) + '.</p></div>' +
+        yearsHtml(v.year) +
         '<div class="tv-card tv-two"><div><h3>Tuổi hợp làm ăn</h3><ol class="tv-plist">' + partners(a.partners.best) + '</ol></div>' +
           '<div><h3>Tuổi nên dè chừng</h3><ol class="tv-plist">' + partners(a.partners.worst) + '</ol></div>' +
           '<p class="tv-hint tv-span">Xét tam hợp, lục hợp, xung, hại của chi; ngũ hành nạp âm; can hợp, can xung. Trong khoảng 12 năm trước và sau năm sinh.</p></div>' +
         coupleHtml();
+    }
+    function yearsHtml(from) {
+      const rows = P.years(S.birth, from, 10);
+      if (!rows.length) return '';
+      return '<div class="tv-card tv-years"><h3>Vận 10 năm tới</h3><div class="tv-tablewrap"><table class="tv-ytable"><thead><tr><th>Năm</th><th>Tuổi</th><th>Tiểu hạn</th><th>Sao hạn</th><th>Lưu ý</th><th>Điểm</th></tr></thead><tbody>' +
+        rows.map(function (r) {
+          const notes = [];
+          if (r.tamTai) notes.push('Tam tai');
+          if (r.kimLau) notes.push('Kim Lâu');
+          r.thaiTue.forEach((t) => notes.push(t));
+          return '<tr><td><b>' + r.year + '</b><small>' + esc(r.name) + '</small></td><td class="num">' + r.tuoi + '</td><td>' + esc(r.tieuHan) + '</td>' +
+            '<td class="st-' + r.cuuDieu.tone + '">' + esc(r.cuuDieu.name) + '</td><td>' + esc(notes.join(', ') || '—') + '</td>' +
+            '<td class="num"><span class="tv-tone ' + r.tone + '">' + r.score + '</span></td></tr>';
+        }).join('') + '</tbody></table></div>' +
+        '<p class="tv-hint">Điểm gộp tiểu hạn, đại vận, sao hạn Cửu Diệu, Tam tai và Thái Tuế. Năm âm lịch.</p></div>';
     }
     function coupleHtml() {
       const pb = S.partner;
