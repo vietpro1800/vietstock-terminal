@@ -292,8 +292,10 @@
       const d = new Date((b.time + VN) * 1000);
       tip.innerHTML = '<b class="num">' + String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0') + '</b> ' +
         '<span class="num">' + fmt(b.close, 2) + '</span> <span class="num ' + tone(b.close - m.ref, 0.005) + '">' + signed(b.close - m.ref, 2) + '</span>';
-      tip.style.left = Math.min(Math.max(x / m.W * 100, 12), 88) + '%';
       tip.hidden = false;
+      // Kẹp theo px để hộp số (canh giữa bằng translateX(-50%)) không lấn ra ngoài khung ở màn hẹp.
+      const boxW = (tip.offsetParent || svg).clientWidth || r.width, half = tip.offsetWidth / 2;
+      tip.style.left = Math.min(Math.max(x / m.W * boxW, half), Math.max(half, boxW - half)) + 'px';
     });
     svg.addEventListener('pointerleave', hide);
   }

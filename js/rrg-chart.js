@@ -139,6 +139,7 @@ window.VST = window.VST || {};
       svg.addEventListener('dblclick', (e) => { e.preventDefault(); this.resetView(); });
       svg.addEventListener('pointerdown', (e) => {
         if (e.button !== 0 || e.target.closest('[data-id]')) return;
+        if (e.pointerType !== 'mouse' && this.focus) this._hover(null);
         drag = { x: e.clientX, y: e.clientY, view: Object.assign({}, this.view) };
         this._dragged = false;
       });
@@ -271,7 +272,8 @@ window.VST = window.VST || {};
       labels.forEach((lb) => {
         const hit = el('circle', { cx: lb.x, cy: lb.y, r: 14, class: 'rrg-hit', 'data-id': lb.it.id }, hits);
         hit.addEventListener('pointerenter', () => this._hover(lb.it, [lb.x, lb.y]));
-        hit.addEventListener('pointerleave', () => this._hover(null));
+        // Cảm ứng: nhấc ngón cũng phát pointerleave → giữ hộp số, chạm vào nền biểu đồ mới ẩn.
+        hit.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') this._hover(null); });
       });
 
       const zoom = (this.base.x1 - this.base.x0) / (v.x1 - v.x0);
