@@ -10,7 +10,13 @@
     num: function (v, d) { return v == null || !isFinite(v) ? '–' : v.toLocaleString('vi-VN', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); },
     // v là tỷ lệ (0,05 = 5%).
     pct: function (v, d) { return v == null || !isFinite(v) ? '–' : (v * 100).toFixed(d == null ? 1 : d).replace('.', ',') + '%'; },
-    signed: function (v, d) { return v == null || !isFinite(v) ? '–' : (v > 0 ? '+' : v < 0 ? '−' : '') + (Math.abs(v) * 100).toFixed(d == null ? 1 : d).replace('.', ',') + '%'; },
+    signed: function (v, d) {
+      if (v == null || !isFinite(v)) return '–';
+      const t = (Math.abs(v) * 100).toFixed(d == null ? 1 : d);
+      return (Number(t) === 0 ? '' : v > 0 ? '+' : '−') + t.replace('.', ',') + '%';
+    },
+    // Nhãn trục phần trăm: thêm 1 chữ số lẻ khi mốc không tròn (2,5%).
+    axis: function (v) { return fmt.signed(v, Math.abs(v * 100 - Math.round(v * 100)) > 0.01 ? 1 : 0); },
     dec: function (v, d) { return v == null || !isFinite(v) ? '–' : (v < 0 ? '−' : '') + Math.abs(v).toFixed(d == null ? 2 : d).replace('.', ','); },
     cls: function (v) { return v == null || !isFinite(v) || v === 0 ? '' : v > 0 ? 'up' : 'down'; },
     // Tiền đồng rút gọn: 1.250.000.000 → 1,25 tỷ.
@@ -24,6 +30,14 @@
     trim: function (v, d) { return v.toLocaleString('vi-VN', { maximumFractionDigits: d }); },
   };
 
+  // Đơn vị tiền theo thị trường: VN = đồng, còn lại = USD.
+  function money(mk, v) {
+    if (mk === 'vn') return fmt.vnd(v);
+    if (v == null || !isFinite(v)) return '–';
+    const a = Math.abs(v);
+    return (a >= 1e6 ? fmt.trim(v / 1e6, 2) + ' triệu' : v.toLocaleString('vi-VN', { maximumFractionDigits: a < 100 ? 2 : 0 })) + ' USD';
+  }
+
   // Đọc số người dùng gõ: "1.250.000,5" (kiểu VN) hoặc "1250000.5"; rỗng / sai → null.
   function parseNum(s) {
     s = String(s == null ? '' : s).trim().replace(/\s|đ|%|usd/gi, '').replace(/−/g, '-');
@@ -32,6 +46,28 @@
     else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
     const v = Number(s);
     return isFinite(v) ? v : null;
+  }
+
+  // Ô nhập số: hiện dấu chấm nghìn khi rời ô, gọi fn(giá trị) khi đổi hợp lệ; sai thì trả lại số cũ. opts: { min, max, d (số chữ số lẻ), empty (cho để trống) }.
+  function bindNumber(input, value, opts, fn) {
+    opts = opts || {};
+    let cur = value;
+    const show = function () { input.value = cur == null ? '' : cur.toLocaleString('vi-VN', { maximumFractionDigits: opts.d == null ? 2 : opts.d }); };
+    input.setAttribute('inputmode', 'decimal');
+    show();
+    const commit = function () {
+      let v = parseNum(input.value);
+      if (v == null && !(opts.empty && !input.value.trim())) { show(); return; }
+      if (v != null && opts.min != null) v = Math.max(opts.min, v);
+      if (v != null && opts.max != null) v = Math.min(opts.max, v);
+      const ch = v !== cur;
+      cur = v;
+      show();
+      if (ch) fn(v);
+    };
+    input.addEventListener('change', commit);
+    input.addEventListener('focus', function () { setTimeout(function () { input.select(); }, 0); });
+    return function (v) { cur = v; show(); };
   }
 
   // ---------- Kho nhớ lựa chọn (localStorage, mỗi thị trường một khóa) ----------
@@ -117,5 +153,5 @@
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
   }
 
-  VST.lab = { download: download, fmt: fmt, parseNum: parseNum, normSymbol: normSymbol, nameOf: nameOf, isVn: isVn, makeStore: makeStore, makeData: makeData, INDEX_NAME: INDEX_NAME };
+  VST.lab = { download: download, fmt: fmt, money: money, bindNumber: bindNumber, parseNum: parseNum, normSymbol: normSymbol, nameOf: nameOf, isVn: isVn, makeStore: makeStore, makeData: makeData, INDEX_NAME: INDEX_NAME };
 })(typeof window !== 'undefined' ? window : globalThis);
