@@ -4502,6 +4502,9 @@ html.tv-print-doc body { background: var(--bg); }
 .tv-ytable td small { display: block; color: var(--text-dim); font-size: 10px; }
 .tv-ytable tbody tr:nth-child(even) { background: var(--row-alt); }
 .tv-ytable .num { text-align: right; }
+.tv-symbtn { min-height: 28px; padding: 0; border: 0; background: none; color: var(--text); font: 600 var(--fs-sm) var(--font); cursor: pointer; }
+.tv-symbtn:hover { color: var(--tp-gold); }
+.tv-symbtn:focus-visible { outline: none; box-shadow: var(--ring); border-radius: 4px; }
 
 /* Giờ Lý Thuần Phong, nghĩa nạp âm */
 .tv-ltp { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 4px; }

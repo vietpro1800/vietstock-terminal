@@ -266,5 +266,15 @@ test('giờ Lý Thuần Phong, vận ngày, nghĩa nạp âm', function () {
   T.NAP_AM.forEach((n) => ok(P.NAP_AM_Y[n], 'có nghĩa ' + n));
 });
 
+test('quẻ hôm nay cho rổ mã', function () {
+  const rows = P.basketToday({ y: 1998, m: 3, d: 15, hour: 4, male: false },
+    [{ sym: 'HPG', industry: 'Kim loại' }, { sym: 'FPT', industry: 'Phần mềm & Dịch vụ Máy tính' }, { sym: 'VNM', industry: 'Sản xuất thực phẩm' }], NOW);
+  eq(rows.length, 3);
+  ok(rows[0].score >= rows[1].score && rows[1].score >= rows[2].score, 'xếp giảm dần');
+  rows.forEach((r) => { ok(r.hex && r.verdict.title); ok(r.score >= 5 && r.score <= 95); });
+  const anon = P.basketToday(null, [{ sym: 'HPG', industry: 'Kim loại' }], NOW);
+  eq(anon[0].fit, null);
+});
+
 console.log((fail ? '✗' : '✓') + ' tuvi-pro: ' + pass + ' đạt, ' + fail + ' lỗi');
 if (fail) process.exit(1);

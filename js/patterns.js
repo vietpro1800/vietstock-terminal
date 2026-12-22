@@ -832,9 +832,12 @@
   // mua cùng ngày, giữ cùng số phiên → loại phần "cả thị trường cùng tăng". Độ tin cậy t tính trên trung bình theo NGÀY (nhiều mã cùng báo
   // một ngày chỉ là một quan sát), chia thêm √(h / 5) vì các đợt giữ chồng lên nhau.
   // o.minValue: GTGD TB 20 phiên tối thiểu tại ngày báo (đồng đơn vị giá × KL) để được tính.
+  // Tách thêm: rg = thị trường tốt ('up': ít nhất nửa số mã trên MA50 vào ngày báo) / xấu ('dn'); liq = nhóm GTGD theo o.cuts (2 mốc) → 0 nhỏ, 1 vừa, 2 lớn;
+  // conf = số mẫu báo tăng khác nhau của mã trong 3 phiên (1, 2, 3+), để thấy nhiều mẫu cùng báo có hơn không.
   function Market(o) {
     const minValue = (o && o.minValue) || 0;
-    const base = {}, ev = {};
+    const base = {}, ev = {}, width = new Map(), conf = [[], [], []];
+    const cuts = (o && o.cuts) || null;
     HORIZONS.forEach((h) => { base[h] = new Map(); });
     const dayOf = (t) => Math.floor((t + 25200) / 86400);
     let symbols = 0;
@@ -855,11 +858,30 @@
           if (q) { q[0] += r; q[1]++; if (r > 0) q[2]++; } else m.set(k, [r, 1, r > 0 ? 1 : 0]);
         }
       });
+      // Độ rộng: số mã trên MA50 mỗi ngày.
+      let s50 = 0;
+      for (let i = 0; i < d.n; i++) {
+        s50 += d.c[i]; if (i >= 50) s50 -= d.c[i - 50];
+        if (i < 49 || !ok(i)) continue;
+        const k = dayOf(d.t[i]), q = width.get(k), a = d.c[i] > s50 / 50 ? 1 : 0;
+        if (q) { q[0] += a; q[1]++; } else width.set(k, [a, 1]);
+      }
+      const at = new Map(); // chỉ số phiên → các mẫu báo tăng của phiên đó
       res.events.forEach((e) => {
+        if (e.dir > 0) { const l = at.get(e.i); if (l) l.push(e.id); else at.set(e.i, [e.id]); }
         if (e.i < 30 || !ok(e.i)) return;
         const row = [dayOf(d.t[e.i])];
         HORIZONS.forEach((h) => row.push(forward(d, e.i, h)));
+        row.push(cuts ? (val[e.i] < cuts[0] ? 0 : val[e.i] < cuts[1] ? 1 : 2) : -1);
         (ev[e.id] || (ev[e.id] = [])).push(row);
+      });
+      at.forEach((l, i) => {
+        if (i < 30 || !ok(i)) return;
+        const set = new Set(l);
+        [i - 1, i - 2].forEach((k) => (at.get(k) || []).forEach((id) => set.add(id)));
+        const row = [dayOf(d.t[i])];
+        HORIZONS.forEach((h) => row.push(forward(d, i, h)));
+        conf[Math.min(set.size, 3) - 1].push(row);
       });
     }
 
@@ -873,37 +895,55 @@
         base[h].forEach((q) => { sum += q[0]; n += q[1]; up += q[2]; });
         out.base[h] = { n: n, avg: n ? sum / n : null, up: n ? up / n : null };
       });
+      // Thị trường tốt / xấu theo ngày; ngày cuối cho biết đang ở trạng thái nào.
+      const good = (k) => { const q = width.get(k); return q && q[1] ? q[0] / q[1] >= 0.5 : null; };
+      const wd = Array.from(width.keys()).sort((x, y) => x - y), lastW = wd.length ? width.get(wd[wd.length - 1]) : null;
+      out.regime = { now: lastW ? (lastW[0] / lastW[1] >= 0.5 ? 'up' : 'dn') : null, share: lastW ? lastW[0] / lastW[1] : null, up: wd.filter((k) => good(k)).length, dn: wd.filter((k) => good(k) === false).length };
+      out.baseRg = { up: {}, dn: {} };
+      HORIZONS.forEach((h) => ['up', 'dn'].forEach((g) => {
+        let n = 0, sum = 0, up = 0;
+        base[h].forEach((q, k) => { if (good(k) === (g === 'up')) { sum += q[0]; n += q[1]; up += q[2]; } });
+        out.baseRg[g][h] = { n: n, avg: n ? sum / n : null, up: n ? up / n : null };
+      }));
+
+      // Thống kê một nhóm lần xuất hiện ở kỳ h (cột j + 1).
+      const stat = function (rows, h, j) {
+        const q = blank(), per = new Map();
+        let ex = 0, beat = 0;
+        rows.forEach((x) => {
+          const v = x[j + 1];
+          if (v == null) return;
+          const b = base[h].get(x[0]);
+          const e = v - (b ? b[0] / b[1] : 0);
+          q.n++; q.sum += v; if (v > 0) q.up++; q.list.push(v);
+          ex += e; if (e > 0) beat++;
+          const g = per.get(x[0]);
+          if (g) { g[0] += e; g[1]++; } else per.set(x[0], [e, 1]);
+        });
+        const f = finish(q);
+        f.ex = q.n ? ex / q.n : null;
+        f.beat = q.n ? beat / q.n : null;
+        const dm = []; let a1 = 0, n1 = 0, a2 = 0, n2 = 0;
+        per.forEach((g, k) => { const m = g[0] / g[1]; dm.push(m); if (k <= midDay) { a1 += g[0]; n1 += g[1]; } else { a2 += g[0]; n2 += g[1]; } });
+        const mean = dm.length ? dm.reduce((x, y) => x + y, 0) / dm.length : 0;
+        const sd = dm.length > 1 ? Math.sqrt(dm.reduce((x, y) => x + (y - mean) * (y - mean), 0) / (dm.length - 1)) : 0;
+        f.t = sd > 0 ? (mean / (sd / Math.sqrt(dm.length))) / Math.sqrt(Math.max(1, h / 5)) : null;
+        f.days = dm.length;
+        f.ex1 = n1 >= 10 ? a1 / n1 : null; f.ex2 = n2 >= 10 ? a2 / n2 : null;
+        return f;
+      };
+      const all = (rows) => { const o1 = {}; HORIZONS.forEach((h, j) => { o1[h] = stat(rows, h, j); }); return o1; };
       LIST.forEach((p) => {
         const rows = ev[p.id];
         if (!rows) return;
-        const r = { n: rows.length, days: new Set(rows.map((x) => x[0])).size, h: {} };
-        HORIZONS.forEach((h, j) => {
-          const q = blank(), per = new Map();
-          let ex = 0, beat = 0;
-          rows.forEach((x) => {
-            const v = x[j + 1];
-            if (v == null) return;
-            const b = base[h].get(x[0]);
-            const e = v - (b ? b[0] / b[1] : 0);
-            q.n++; q.sum += v; if (v > 0) q.up++; q.list.push(v);
-            ex += e; if (e > 0) beat++;
-            const g = per.get(x[0]);
-            if (g) { g[0] += e; g[1]++; } else per.set(x[0], [e, 1]);
-          });
-          const f = finish(q);
-          f.ex = q.n ? ex / q.n : null;
-          f.beat = q.n ? beat / q.n : null;
-          const dm = []; let a1 = 0, n1 = 0, a2 = 0, n2 = 0;
-          per.forEach((g, k) => { const m = g[0] / g[1]; dm.push(m); if (k <= midDay) { a1 += g[0]; n1 += g[1]; } else { a2 += g[0]; n2 += g[1]; } });
-          const mean = dm.length ? dm.reduce((x, y) => x + y, 0) / dm.length : 0;
-          const sd = dm.length > 1 ? Math.sqrt(dm.reduce((x, y) => x + (y - mean) * (y - mean), 0) / (dm.length - 1)) : 0;
-          f.t = sd > 0 ? (mean / (sd / Math.sqrt(dm.length))) / Math.sqrt(Math.max(1, h / 5)) : null;
-          f.days = dm.length;
-          f.ex1 = n1 >= 10 ? a1 / n1 : null; f.ex2 = n2 >= 10 ? a2 / n2 : null;
-          r.h[h] = f;
-        });
+        const r = { n: rows.length, days: new Set(rows.map((x) => x[0])).size, h: all(rows), rg: { up: all(rows.filter((x) => good(x[0]) === true)), dn: all(rows.filter((x) => good(x[0]) === false)) } };
+        if (cuts) r.liq = [0, 1, 2].map((g) => all(rows.filter((x) => x[HORIZONS.length + 1] === g)));
+        // Phần hơn thị trường ứng với trạng thái hiện nay, co về số chung khi nhóm ít mẫu.
+        const now = out.regime.now && r.rg[out.regime.now][10], q10 = r.h[10];
+        if (now && now.n && q10.ex != null) q10.exNow = q10.ex + ((now.ex - q10.ex) * now.n) / (now.n + 300);
         out.byId[p.id] = r;
       });
+      out.conf = conf.map(all);
       return out;
     }
     return { add: add, result: result };
@@ -926,7 +966,8 @@
   function histScore(id, stat, scale) {
     const p = BY[id], q = stat && stat.h && stat.h[10];
     if (!p || !q || !q.n || q.ex == null) return null;
-    return Math.round(50 + 50 * clamp((p.dir * q.ex) / (scale || 0.02), -1, 1) * (q.n / (q.n + 150)));
+    const ex = q.exNow != null ? q.exNow : q.ex;
+    return Math.round(50 + 50 * clamp((p.dir * ex) / (scale || 0.02), -1, 1) * (q.n / (q.n + 150)));
   }
   function confidence(hit, stat, scale) {
     const parts = { shape: hit.shape, vol: hit.vol, trend: hit.trend, hist: histScore(hit.id, stat, scale) };
@@ -973,7 +1014,7 @@
   // opts: { keep: số phiên gần nhất giữ tín hiệu, minValue: GTGD tối thiểu khi tính thống kê, … tùy chọn của scan }.
   function session(opts) {
     opts = opts || {};
-    const market = Market({ minValue: opts.minValue || 0 });
+    const market = Market({ minValue: opts.minValue || 0, cuts: opts.cuts || null });
     const items = []; // giữ nến đã tính + tín hiệu cho tab Chạy thử (js/pattern-sim.js)
     return {
       sim: function (cfg) {
@@ -1003,14 +1044,16 @@
   // Bản gọn của thống kê để lưu lại (làm tròn, bỏ trường không dùng).
   function slim(r) {
     const f = (v, k) => (v == null || !isFinite(v) ? null : Math.round(v * k) / k);
-    const out = { symbols: r.symbols, from: r.from, to: r.to, base: {}, byId: {} };
-    HORIZONS.forEach((h) => { const b = r.base[h]; out.base[h] = { n: b.n, up: f(b.up, 1e4), avg: f(b.avg, 1e5) }; });
+    const full = (q) => ({ n: q.n, days: q.days, up: f(q.up, 1e4), avg: f(q.avg, 1e5), med: f(q.med, 1e5), pf: f(q.pf, 100), ex: f(q.ex, 1e5), beat: f(q.beat, 1e4), t: f(q.t, 100), ex1: f(q.ex1, 1e5), ex2: f(q.ex2, 1e5), p10: f(q.p10, 1e4), p90: f(q.p90, 1e4) });
+    const few = (q) => ({ n: q.n, days: q.days, up: f(q.up, 1e4), avg: f(q.avg, 1e5), ex: f(q.ex, 1e5), t: f(q.t, 100), ex1: f(q.ex1, 1e5), ex2: f(q.ex2, 1e5) });
+    const each = (o, fn) => { const y = {}; HORIZONS.forEach((h) => { y[h] = fn(o[h]); }); return y; };
+    const b3 = (b) => ({ n: b.n, up: f(b.up, 1e4), avg: f(b.avg, 1e5) });
+    const out = { v: 2, symbols: r.symbols, from: r.from, to: r.to, base: each(r.base, b3), baseRg: { up: each(r.baseRg.up, b3), dn: each(r.baseRg.dn, b3) },
+      regime: Object.assign({}, r.regime, { share: f(r.regime.share, 1e3) }), conf: r.conf.map((c) => each(c, few)), byId: {} };
     Object.keys(r.byId).forEach((id) => {
-      const x = r.byId[id], y = out.byId[id] = { n: x.n, days: x.days, h: {} };
-      HORIZONS.forEach((h) => {
-        const q = x.h[h];
-        y.h[h] = { n: q.n, days: q.days, up: f(q.up, 1e4), avg: f(q.avg, 1e5), med: f(q.med, 1e5), pf: f(q.pf, 100), ex: f(q.ex, 1e5), beat: f(q.beat, 1e4), t: f(q.t, 100), ex1: f(q.ex1, 1e5), ex2: f(q.ex2, 1e5), p10: f(q.p10, 1e4), p90: f(q.p90, 1e4) };
-      });
+      const x = r.byId[id], y = out.byId[id] = { n: x.n, days: x.days, h: each(x.h, full), rg: { up: each(x.rg.up, few), dn: each(x.rg.dn, few) } };
+      if (x.h[10].exNow != null) y.h[10].exNow = f(x.h[10].exNow, 1e5);
+      if (x.liq) y.liq = x.liq.map((c) => each(c, few));
     });
     return out;
   }

@@ -241,7 +241,9 @@
     dock.addEventListener('click', function (e) {
       const b = e.target.closest('[data-id]');
       if (!b) return;
-      if (b.dataset.id === '__more') openMore(); else open(b.dataset.id);
+      if (b.dataset.id === '__more') openMore();
+      else if (b.dataset.id === current && frames[current]) scrollFrameTop(frames[current]);
+      else open(b.dataset.id);
     });
     renderMoreGrid();
     $('shell-more').addEventListener('click', function (e) {
@@ -1047,6 +1049,16 @@
     const q = it.url.indexOf('?');
     const id = (q >= 0 ? it.url.slice(0, q) : it.url).replace(/\.html$/, '');
     open(id, q >= 0 ? it.url.slice(q) : '');
+  }
+
+  // Chạm lại ô đang mở ở thanh dưới (điện thoại) → cuộn trang đó về đầu (trong khung, chạm thanh trạng thái của máy không cuộn được iframe).
+  function scrollFrameTop(f) {
+    const doc = docOf(f);
+    if (!doc) return;
+    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const win = doc.defaultView;
+    if (win) win.scrollTo({ top: 0, behavior: smooth ? 'smooth' : 'auto' });
+    doc.querySelectorAll('.fit-grow, .fit-pane').forEach(function (el) { if (el.scrollTop) el.scrollTo({ top: 0, behavior: smooth ? 'smooth' : 'auto' }); });
   }
 
   function docOf(f) {

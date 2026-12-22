@@ -11,7 +11,7 @@ VST.auth.guard().then(function (ctx) {
   const $ = (id) => document.getElementById(id);
   const STORE_KEY = 'vst.usheatmap.v1';
   const HEADER_H = 16;
-  const HIST_TF = { label: 'Ngày', resolution: 'D', days: 400 }; // ~275 phiên: đủ cho kỳ 1 năm
+  const HIST_TF = { label: 'Ngày', resolution: 'D', days: 400, quick: true }; // ~275 phiên: đủ cho kỳ 1 năm
   const REFRESH_MS = 180000; // bảng Nasdaq (máy chủ trung gian giữ 3 phút)
   const STEPS = [1, 2, 3, 5]; // ngưỡng % đổi mức màu (× scale của kỳ)
   const PERIODS = [
