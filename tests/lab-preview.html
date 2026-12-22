@@ -18,6 +18,7 @@
       if (+qs.get('h')) document.getElementById('f').style.height = +qs.get('h') + 'px';
       // auth.js thấy trang nằm trong khung nên không chuyển hướng.
       window.VST = { shell: { open: function () { return true; }, palette: null, help: null } };
+      await new Promise(function (ok) { setTimeout(ok, 1500); }); // chờ trang ngoài nạp xong hẳn
       let html = await (await fetch('../' + page + '.html', { cache: 'no-store' })).text();
       html = html.replace(/<script src="https:\/\/cdn[^>]*><\/script>/, '')
         .replace('<head>', '<head><base href="' + new URL('..', location.href).href + '/">')
