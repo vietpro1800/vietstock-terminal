@@ -1,0 +1,165 @@
+// Kiểm thử tử vi chuyên sâu (js/tuvi-pro.js): node tests/tuvi-pro.test.js
+const path = require('path');
+globalThis.window = globalThis;
+require(path.join(__dirname, '..', 'js', 'tuvi.js'));
+require(path.join(__dirname, '..', 'js', 'tuvi-pro.js'));
+const T = globalThis.VST.tuvi;
+const P = globalThis.VST.tuviPro;
+
+let pass = 0, fail = 0;
+function test(name, fn) {
+  try { fn(); pass++; } catch (e) { fail++; console.error('✗ ' + name + '\n  ' + e.message); }
+}
+function eq(a, b, msg) { if (a !== b) throw new Error((msg ? msg + ': ' : '') + 'mong đợi ' + b + ', nhận ' + a); }
+function ok(v, msg) { if (!v) throw new Error(msg || 'sai'); }
+const NOW = Date.parse('2026-12-22T10:00:00Z');
+
+test('lịch 1/1/2025 khớp lịch vạn niên (can chi, trực, sao, tiết khí, hướng)', function () {
+  const d = P.day(1, 1, 2025);
+  eq(d.lunar.day + '/' + d.lunar.month + '/' + d.lunar.year, '2/12/2024');
+  eq(d.year.name, 'Giáp Thìn');
+  eq(d.month.name, 'Đinh Sửu');
+  eq(d.dayCc.name, 'Canh Ngọ');
+  eq(d.truc.name, 'Phá');
+  eq(d.tu.full, 'Sâm Thủy Viên');
+  eq(d.tiet.name, 'Đông chí');
+  eq(d.hyThan, 'Tây Bắc');
+  eq(d.taiThan, 'Tây Nam');
+  eq(d.weekdayName, 'Thứ Tư');
+  eq(d.goodHours.map((h) => h.name).join(','), 'Tý,Sửu,Mão,Ngọ,Thân,Dậu');
+  eq(d.firstHour, 'Bính Tý');
+});
+
+test('28 sao khớp thứ trong tuần (Giác luôn thứ Năm)', function () {
+  for (let i = 0; i < 60; i++) {
+    const d = P.addDays(P.day(1, 3, 2026), i);
+    const star = d.tu.star;
+    const want = { Mộc: 4, Kim: 5, Thổ: 6, Nhật: 0, Nguyệt: 1, Hỏa: 2, Thủy: 3 }[star];
+    eq(d.weekday, want, d.d + '/' + d.m + ' ' + d.tu.name);
+  }
+});
+
+test('tiết khí: Lập xuân 2026 ngày 4/2, Đông chí 2026 ngày 22/12', function () {
+  ok(P.day(4, 2, 2026).tiet.start && P.day(4, 2, 2026).tiet.name === 'Lập xuân', 'Lập xuân');
+  ok(!P.day(5, 2, 2026).tiet.start, 'ngày sau không phải ngày giao tiết');
+  const d = P.day(22, 12, 2026);
+  eq(d.tiet.name, 'Đông chí');
+  ok(d.tiet.start);
+});
+
+test('trực: ngày giao tiết lặp trực hôm trước', function () {
+  // Lập xuân 4/2/2026: trực ngày 3/2 và 4/2 giống nhau.
+  eq(P.day(4, 2, 2026).truc.name, P.day(3, 2, 2026).truc.name);
+  // Ngày thường trực tăng 1.
+  const a = P.TRUC.findIndex((t) => t.name === P.day(10, 2, 2026).truc.name);
+  const b = P.TRUC.findIndex((t) => t.name === P.day(11, 2, 2026).truc.name);
+  eq((a + 1) % 12, b);
+});
+
+test('can chi tháng, giờ; thần hoàng đạo theo tháng', function () {
+  eq(T.canChiName(P.monthCanChi(2026, 1).can, P.monthCanChi(2026, 1).chi), 'Canh Dần');
+  eq(T.canChiName(P.monthCanChi(2024, 12).can, P.monthCanChi(2024, 12).chi), 'Đinh Sửu');
+  eq(T.CAN[P.hourCan(0, 0)], 'Giáp'); // ngày Giáp → giờ Giáp Tý
+  eq(T.CAN[P.hourCan(1, 0)], 'Bính'); // ngày Ất → Bính Tý
+  eq(P.thanOf(2, 0).name, 'Thanh Long'); // tháng Dần: Thanh Long ở Tý
+  eq(P.thanOf(0, 8).name, 'Thanh Long'); // ngày Tý: giờ Thanh Long ở Thân
+  eq(P.day(22, 12, 2026).than.name, 'Tư Mệnh');
+});
+
+test('lưới tháng bắt đầu thứ Hai, đủ ngày', function () {
+  const m = P.month(2026, 12);
+  eq(m.days.length, 31);
+  eq(m.cells.length % 7, 0);
+  const first = m.cells.findIndex((x) => x);
+  eq(first, (m.days[0].weekday + 6) % 7);
+});
+
+test('lá số mở rộng: phụ tinh, vòng, đại vận, tiểu hạn, lưu niên', function () {
+  const b = { y: 1984, m: 2, d: 2, hour: 0, male: true }; // âm 1/1 Giáp Tý, giờ Tý
+  const cp = P.chartPro(b, { nowMs: NOW });
+  ok(cp, 'lập được');
+  eq(cp.year.name, 'Giáp Tý');
+  ok(cp.forward, 'dương nam đi thuận');
+  eq(cp.stars['Thiên Khôi'], 1); eq(cp.stars['Thiên Việt'], 7);
+  eq(cp.stars['Địa Kiếp'], 11); eq(cp.stars['Địa Không'], 11);
+  eq(cp.stars['Thiên Mã'], 2);
+  eq(cp.stars['Hồng Loan'], 3); eq(cp.stars['Thiên Hỷ'], 9);
+  eq(cp.stars['Đào Hoa'], 9);
+  eq(cp.stars['Long Trì'], 4); eq(cp.stars['Phượng Các'], 10);
+  eq(cp.stars['Cô Thần'], 2); eq(cp.stars['Quả Tú'], 10);
+  eq(cp.triet.join(','), '8,9');
+  eq(cp.tuan.join(','), '10,11');
+  // Mệnh ở Dần (tháng 1, giờ Tý), đại vận Mệnh = số Cục.
+  eq(cp.menh, 2);
+  eq(cp.palaces[2].daiVan, cp.cuc.n);
+  eq(cp.palaces[3].daiVan, cp.cuc.n + 10);
+  // Năm xem Bính Ngọ: tuổi 43, tiểu hạn từ Tuất đi thuận 42 cung → Thìn.
+  eq(cp.view.tuoi, 43);
+  eq(cp.view.tieuHan, (10 + 42) % 12);
+  eq(cp.palaces[6].luuThaiTue, true);
+  eq(cp.view.luuHoa['Thiên Đồng'], 'Lộc');
+  // Thái Tuế ở cung năm sinh.
+  eq(cp.palaces[0].thaiTue, 'Thái Tuế');
+  eq(cp.palaces[cp.stars['Lộc Tồn']].bacSi, 'Bác Sĩ');
+  // Mỗi cung có đúng một vị trí vòng Tràng Sinh khác nhau.
+  eq(new Set(cp.palaces.map((p) => p.trangSinh)).size, 12);
+});
+
+test('luận giải 12 cung có nội dung, cung vô chính diệu mượn cung đối', function () {
+  const cp = P.chartPro({ y: 1998, m: 3, d: 15, hour: 4, male: false }, { nowMs: NOW });
+  const it = P.interpret(cp);
+  eq(it.palaces.length, 12);
+  it.palaces.forEach((p) => { ok(p.meaning, 'có ý nghĩa cung ' + p.name); ok(p.lines.length, 'có lời luận ' + p.name); });
+  const empty = cp.palaces.find((p) => !p.main.length);
+  ok(empty, 'có cung vô chính diệu');
+  ok(it.palaces[empty.chi].borrowed, 'mượn cung đối');
+  ok(it.summary.length >= 2);
+});
+
+test('tuổi: cung phi, sao hạn, Kim Lâu, Tam tai, tuổi hợp', function () {
+  eq(P.kuaOf(1990, true), 1); // nam 1990 Khảm
+  eq(P.kuaOf(1990, false), 8); // nữ 1990 Cấn
+  eq(P.kuaOf(1985, true), 6); // nam 1985 Càn
+  eq(P.kuaOf(1998, false), 4);
+  const a = P.age({ y: 1998, m: 3, d: 15, hour: 4, male: false }, { nowMs: NOW });
+  eq(a.name, 'Mậu Dần');
+  eq(a.kua.name, 'Tốn');
+  eq(a.kua.group, 'Đông tứ mệnh');
+  eq(a.view.tuoi, 29);
+  eq(a.view.cuuDieu.name, 'Vân Hán');
+  eq(a.lucXung, 'Thân');
+  eq(a.tamHop.join(','), 'Ngọ,Tuất');
+  eq(a.view.tamTaiYears.join(','), 'Thân,Dậu,Tuất');
+  ok(a.partners.best[0].pts >= a.partners.worst[0].pts);
+  const m37 = P.age({ y: 1990, m: 6, d: 1, hour: 0, male: true }, { year: 2026 });
+  eq(m37.view.tuoi, 37);
+  eq(m37.view.cuuDieu.name, 'La Hầu');
+  ok(m37.view.kimLau, 'tuổi 37 chia 9 dư 1 → Kim Lâu');
+  const f17 = P.age({ y: 2010, m: 6, d: 1, hour: 0, male: false }, { year: 2026 });
+  eq(f17.view.cuuDieu.name, 'Thái Bạch');
+});
+
+test('quan hệ chi: tam hợp, lục hợp, xung, hại', function () {
+  eq(P.chiLink(0, 4).id, 'tam-hop');
+  eq(P.chiLink(0, 1).id, 'luc-hop');
+  eq(P.chiLink(0, 6).id, 'xung');
+  eq(P.chiLink(0, 7).id, 'hai');
+  eq(P.chiLink(2, 5).id, 'tu-xung');
+});
+
+test('ngày giao dịch: chỉ ngày thường, mua có thứ tự, mã hợp ngành', function () {
+  const r = P.tradeDays({ y: 1998, m: 3, d: 15, hour: 4, male: false }, { nowMs: NOW, days: 30, industry: 'Ngân hàng' });
+  ok(r.all.length >= 18 && r.all.length <= 23, 'số ngày làm việc ' + r.all.length);
+  r.all.forEach((x) => ok(x.day.weekday >= 1 && x.day.weekday <= 5));
+  eq(r.buy.length, 4);
+  ok(r.buy[0].day.jd <= r.buy[1].day.jd, 'xếp theo ngày');
+  const skip = P.tradeDays(null, { nowMs: NOW, days: 10, isTradingDay: () => false });
+  eq(skip.all.length, 0);
+  const fit = P.industryFit('Thổ');
+  ok(fit.best.indexOf('Điện tử & Thiết bị điện') >= 0, 'Hỏa sinh Thổ');
+  ok(fit.avoid.indexOf('Dược phẩm') >= 0, 'Mộc khắc Thổ');
+  eq(P.symbolFit('Thổ', 'Ngân hàng', 'VCB').rel, 'sinh');
+});
+
+console.log((fail ? '✗' : '✓') + ' tuvi-pro: ' + pass + ' đạt, ' + fail + ' lỗi');
+if (fail) process.exit(1);

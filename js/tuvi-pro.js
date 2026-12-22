@@ -1,0 +1,515 @@
+// Tử vi chuyên sâu cho trang Khấn mã (temple.html): hàm thuần (không DOM, không mạng), chạy được cả trong Node. Nạp sau js/tuvi.js.
+// Chỉ là nội dung tham khảo giải trí, không phải khuyến nghị đầu tư.
+//
+// 1. Lịch vạn niên (`day`, `month`): can chi năm / tháng / ngày / giờ (tháng theo âm lịch như lịch Hồ Ngọc Đức, tháng nhuận
+//    dùng can chi tháng trước), 24 tiết khí (kinh độ mặt trời cuối ngày, giờ VN), thập nhị trực (theo tháng tiết khí: ngày có chi
+//    trùng chi tháng tiết là Kiến, ngày giao tiết lặp trực hôm trước), nhị thập bát tú (chu kỳ 28 ngày khớp thứ trong tuần:
+//    Giác luôn là thứ Năm; mốc 1/1/2025 = Sâm), 12 thần hoàng đạo / hắc đạo theo tháng âm (Thanh Long khởi ở Tý với tháng Dần,
+//    Thân…), giờ hoàng đạo, hướng Hỷ thần / Tài thần theo can ngày, ngày Tam nương, Nguyệt kỵ, tuổi xung.
+// 2. Lá số mở rộng (`chartPro`): thêm phụ tinh theo Tử vi Việt Nam (Khôi Việt, Không Kiếp, Hỏa Linh theo âm dương nam nữ,
+//    Thiên Mã, Hồng Loan, Thiên Hỷ, Đào Hoa, Thiên Hình, Thiên Diêu, Cô Thần, Quả Tú, Khốc Hư, Long Trì, Phượng Các, Tam Thai,
+//    Bát Tọa), vòng Tràng Sinh theo Cục, vòng Bác Sĩ theo Lộc Tồn, vòng Thái Tuế, Tuần, Triệt, đại vận 10 năm (khởi từ số Cục,
+//    dương nam / âm nữ đi thuận), tiểu hạn (Dần Ngọ Tuất khởi Thìn, Thân Tý Thìn khởi Tuất, Tỵ Dậu Sửu khởi Mùi, Hợi Mão Mùi
+//    khởi Sửu; nam thuận nữ nghịch), lưu niên (lưu Thái Tuế, lưu Lộc Tồn, lưu tứ hóa theo can năm xem).
+// 3. Luận giải (`interpret`): mỗi cung = ý nghĩa cung + bản chất chính tinh theo nhóm việc + cát tinh / sát tinh trong cung;
+//    Mệnh – Cục sinh khắc, âm dương thuận nghịch lý, Thân cư cung nào. Văn mẫu tự viết, không chép sách.
+// 4. Tuổi (`age`): nạp âm, ngũ hành, màu / số hợp kỵ, cung phi Bát trạch (năm âm lịch, nam 11 − năm mod 9, nữ năm mod 9 + 4)
+//    và 8 hướng, tam hợp / lục hợp / tứ hành xung / lục hại, tuổi hợp làm ăn, năm xem: tuổi mụ, Thái Tuế, sao hạn Cửu Diệu,
+//    Tam tai, Kim Lâu.
+// 5. Chứng khoán vui (`industryFit`, `tradeDays`): ngành hợp mệnh theo ngũ hành, ngày giao dịch tốt cho mua / bán trong N ngày tới.
+// Kiểm thử: node tests/tuvi-pro.test.js
+(function (root) {
+  const VST = root.VST = root.VST || {};
+  const T = VST.tuvi;
+  if (!T) return;
+  const CAN = T.CAN, CHI = T.CHI;
+  const TZ = 7;
+  const INT = Math.floor;
+  const mod = (n, m) => ((n % m) + m) % m;
+  const DAY_MS = 86400000;
+
+  // ---------- Bảng tra ----------
+  const TIET_KHI = ['Xuân phân', 'Thanh minh', 'Cốc vũ', 'Lập hạ', 'Tiểu mãn', 'Mang chủng', 'Hạ chí', 'Tiểu thử', 'Đại thử',
+    'Lập thu', 'Xử thử', 'Bạch lộ', 'Thu phân', 'Hàn lộ', 'Sương giáng', 'Lập đông', 'Tiểu tuyết', 'Đại tuyết', 'Đông chí',
+    'Tiểu hàn', 'Đại hàn', 'Lập xuân', 'Vũ thủy', 'Kinh trập'];
+  const TRUC = [
+    { name: 'Kiến', tone: 'good', buy: 1, sell: 0, text: 'Khởi đầu, hợp mở việc mới.' },
+    { name: 'Trừ', tone: 'mid', buy: -1, sell: 2, text: 'Trừ bỏ cái cũ: hợp cắt lỗ, dọn danh mục.' },
+    { name: 'Mãn', tone: 'good', buy: 2, sell: 1, text: 'Đầy đủ, hợp cầu tài.' },
+    { name: 'Bình', tone: 'mid', buy: 0, sell: 0, text: 'Bình thường, việc nhỏ được.' },
+    { name: 'Định', tone: 'good', buy: 2, sell: 0, text: 'Yên định, hợp ký kết, giải ngân có kế hoạch.' },
+    { name: 'Chấp', tone: 'mid', buy: 0, sell: -1, text: 'Nắm giữ: hợp giữ vị thế, tích lũy.' },
+    { name: 'Phá', tone: 'bad', buy: -2, sell: 0, text: 'Phá vỡ, kỵ mở vị thế mới.' },
+    { name: 'Nguy', tone: 'bad', buy: -2, sell: 0, text: 'Nguy hiểm, nên thận trọng.' },
+    { name: 'Thành', tone: 'good', buy: 2, sell: 1, text: 'Thành tựu, mọi việc dễ xong.' },
+    { name: 'Thu', tone: 'mid', buy: -1, sell: 2, text: 'Thu hoạch: hợp chốt lời.' },
+    { name: 'Khai', tone: 'good', buy: 2, sell: 0, text: 'Khai mở, hợp khai trương, mua mới.' },
+    { name: 'Bế', tone: 'bad', buy: -2, sell: -1, text: 'Bế tắc, nên đứng ngoài.' },
+  ];
+  // [tên, ngũ tinh, con vật, cát?]
+  const TU = [
+    ['Giác', 'Mộc', 'Giao', 1], ['Cang', 'Kim', 'Long', 0], ['Đê', 'Thổ', 'Lạc', 0], ['Phòng', 'Nhật', 'Thố', 1],
+    ['Tâm', 'Nguyệt', 'Hồ', 0], ['Vĩ', 'Hỏa', 'Hổ', 1], ['Cơ', 'Thủy', 'Báo', 1], ['Đẩu', 'Mộc', 'Giải', 1],
+    ['Ngưu', 'Kim', 'Ngưu', 0], ['Nữ', 'Thổ', 'Bức', 0], ['Hư', 'Nhật', 'Thử', 0], ['Nguy', 'Nguyệt', 'Yến', 0],
+    ['Thất', 'Hỏa', 'Trư', 1], ['Bích', 'Thủy', 'Du', 1], ['Khuê', 'Mộc', 'Lang', 0], ['Lâu', 'Kim', 'Cẩu', 1],
+    ['Vị', 'Thổ', 'Trĩ', 1], ['Mão', 'Nhật', 'Kê', 0], ['Tất', 'Nguyệt', 'Ô', 1], ['Chủy', 'Hỏa', 'Hầu', 0],
+    ['Sâm', 'Thủy', 'Viên', 1], ['Tỉnh', 'Mộc', 'Hãn', 1], ['Quỷ', 'Kim', 'Dương', 0], ['Liễu', 'Thổ', 'Chương', 0],
+    ['Tinh', 'Nhật', 'Mã', 0], ['Trương', 'Nguyệt', 'Lộc', 1], ['Dực', 'Hỏa', 'Xà', 0], ['Chẩn', 'Thủy', 'Dẫn', 1],
+  ];
+  const TU_ANCHOR = { jd: 2460677, idx: 20 }; // 1/1/2025 (thứ Tư) là sao Sâm
+  // 12 thần trực nhật; hoàng đạo = Thanh Long, Minh Đường, Kim Quỹ, Kim Đường, Ngọc Đường, Tư Mệnh.
+  const THAN = [
+    ['Thanh Long', 1], ['Minh Đường', 1], ['Thiên Hình', 0], ['Chu Tước', 0], ['Kim Quỹ', 1], ['Kim Đường', 1],
+    ['Bạch Hổ', 0], ['Ngọc Đường', 1], ['Thiên Lao', 0], ['Huyền Vũ', 0], ['Tư Mệnh', 1], ['Câu Trận', 0],
+  ];
+  const HY_THAN = ['Đông Bắc', 'Tây Bắc', 'Tây Nam', 'Chính Nam', 'Đông Nam']; // theo can % 5
+  const TAI_THAN = ['Đông Nam', 'Đông Nam', 'Chính Đông', 'Chính Đông', 'Chính Bắc', 'Chính Nam', 'Tây Nam', 'Tây Nam', 'Chính Tây', 'Tây Bắc'];
+  const TAM_NUONG = [3, 7, 13, 18, 22, 27];
+  const NGUYET_KY = [5, 14, 23];
+  const WEEKDAYS = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+
+  // ---------- Lịch ----------
+  function sunLon(jdn) { // kinh độ mặt trời (độ) lúc 0h giờ VN của ngày jdn
+    const t = (jdn - 0.5 - TZ / 24 - 2451545.0) / 36525, t2 = t * t, dr = Math.PI / 180;
+    const M = 357.52910 + 35999.05030 * t - 0.0001559 * t2 - 0.00000048 * t * t2;
+    const L0 = 280.46645 + 36000.76983 * t + 0.0003032 * t2;
+    let DL = (1.914600 - 0.004817 * t - 0.000014 * t2) * Math.sin(dr * M);
+    DL += (0.019993 - 0.000101 * t) * Math.sin(dr * 2 * M) + 0.000290 * Math.sin(dr * 3 * M);
+    return mod(L0 + DL, 360);
+  }
+  const tietIndex = (jd) => INT(sunLon(jd + 1) / 15); // tiết khí có hiệu lực cuối ngày
+  // Chi của tháng tiết khí (Lập xuân 315° → Dần).
+  const tietMonthChi = (jd) => mod(INT(mod(sunLon(jd + 1) - 315, 360) / 30) + 2, 12);
+
+  function monthCanChi(lunarYear, lunarMonth) {
+    const yc = T.yearCanChi(lunarYear);
+    const canDan = mod((yc.can % 5) * 2 + 2, 10);
+    return { can: mod(canDan + lunarMonth - 1, 10), chi: mod(lunarMonth + 1, 12) };
+  }
+  // Can giờ: ngũ thử độn (Giáp/Kỷ → Giáp Tý).
+  const hourCan = (dayCan, chi) => mod((dayCan % 5) * 2 + chi, 10);
+  // Thần trực nhật của chi (ngày hoặc giờ) theo chi khởi (tháng hoặc ngày).
+  const thanStart = (baseChi) => mod(((baseChi % 6) - 2) * 2, 12);
+  function thanOf(baseChi, chi) { const t = THAN[mod(chi - thanStart(baseChi), 12)]; return { name: t[0], good: !!t[1] }; }
+  function tuOf(jd) {
+    const t = TU[mod(jd - TU_ANCHOR.jd + TU_ANCHOR.idx, 28)];
+    return { name: t[0], star: t[1], animal: t[2], good: !!t[3], full: t[0] + ' ' + t[1] + ' ' + t[2] };
+  }
+  const jdToDate = function (jd) {
+    let a = jd + 32044; const b = INT((4 * a + 3) / 146097); const c = a - INT(146097 * b / 4);
+    const d = INT((4 * c + 3) / 1461); const e = c - INT(1461 * d / 4); const m = INT((5 * e + 2) / 153);
+    return { d: e - INT((153 * m + 2) / 5) + 1, m: m + 3 - 12 * INT(m / 10), y: 100 * b + d - 4800 + INT(m / 10) };
+  };
+
+  // Một ngày dương lịch (d, m, y) → mọi thông tin lịch.
+  function day(dd, mm, yy) {
+    const jd = T.jdFromDate(dd, mm, yy);
+    const L = T.lunar(dd, mm, yy);
+    const yc = T.yearCanChi(L.year);
+    const mc = monthCanChi(L.year, L.month);
+    const dc = T.dayCanChi(jd);
+    const ti = tietIndex(jd);
+    const tiStart = tietIndex(jd - 1) !== ti;
+    const truc = TRUC[mod(dc.chi - tietMonthChi(jd), 12)];
+    const than = thanOf(mc.chi, dc.chi);
+    const tu = tuOf(jd);
+    const hours = CHI.map(function (c, i) {
+      const h = thanOf(dc.chi, i);
+      return { chi: i, name: c, canChi: CAN[hourCan(dc.can, i)] + ' ' + c, from: (i * 2 + 23) % 24, to: (i * 2 + 1) % 24, good: h.good, than: h.name };
+    });
+    const ky = [];
+    if (TAM_NUONG.indexOf(L.day) >= 0) ky.push('Tam nương');
+    if (NGUYET_KY.indexOf(L.day) >= 0) ky.push('Nguyệt kỵ');
+    const xungChi = mod(dc.chi + 6, 12);
+    // Điểm ngày chung 0–100 (hoàng đạo, trực, sao, ngày kỵ).
+    let score = 50 + (than.good ? 14 : -10) + (truc.tone === 'good' ? 10 : truc.tone === 'bad' ? -10 : 0) + (tu.good ? 8 : -6) - ky.length * 10;
+    score = Math.max(5, Math.min(95, score));
+    return {
+      y: yy, m: mm, d: dd, jd: jd, weekday: mod(jd + 1, 7), weekdayName: WEEKDAYS[mod(jd + 1, 7)],
+      lunar: L,
+      year: { can: yc.can, chi: yc.chi, name: T.canChiName(yc.can, yc.chi) },
+      month: { can: mc.can, chi: mc.chi, name: T.canChiName(mc.can, mc.chi) + (L.leap ? ' (nhuận)' : '') },
+      dayCc: { can: dc.can, chi: dc.chi, name: T.canChiName(dc.can, dc.chi), napAm: T.napAm(dc.can, dc.chi) },
+      firstHour: CAN[hourCan(dc.can, 0)] + ' Tý',
+      tiet: { name: TIET_KHI[ti], start: tiStart, index: ti },
+      truc: truc, than: than, tu: tu, hours: hours,
+      goodHours: hours.filter((h) => h.good),
+      hyThan: HY_THAN[dc.can % 5], taiThan: TAI_THAN[dc.can],
+      ky: ky, xung: { chi: xungChi, name: CHI[xungChi] },
+      score: score,
+    };
+  }
+  function dayFromMs(ms) { const t = new Date(ms + TZ * 3600000); return day(t.getUTCDate(), t.getUTCMonth() + 1, t.getUTCFullYear()); }
+  function addDays(d, n) { const x = jdToDate(d.jd + n); return day(x.d, x.m, x.y); }
+  // Lưới tháng dương lịch: tuần bắt đầu thứ Hai, ô null = ngoài tháng.
+  function month(yy, mm) {
+    const n = new Date(Date.UTC(yy, mm, 0)).getUTCDate();
+    const days = [];
+    for (let d = 1; d <= n; d++) days.push(day(d, mm, yy));
+    const lead = mod(days[0].weekday - 1, 7);
+    const cells = new Array(lead).fill(null).concat(days);
+    while (cells.length % 7) cells.push(null);
+    return { y: yy, m: mm, days: days, cells: cells };
+  }
+
+  // ---------- Lá số mở rộng ----------
+  const KHOI_VIET = [[1, 7], [0, 8], [11, 9], [11, 9], [1, 7], [0, 8], [1, 7], [6, 2], [3, 5], [3, 5]];
+  const TRIET = [[8, 9], [6, 7], [4, 5], [2, 3], [0, 1]]; // theo can % 5
+  const TRANG_SINH = ['Tràng Sinh', 'Mộc Dục', 'Quan Đới', 'Lâm Quan', 'Đế Vượng', 'Suy', 'Bệnh', 'Tử', 'Mộ', 'Tuyệt', 'Thai', 'Dưỡng'];
+  const TS_START = { Thủy: 8, Thổ: 8, Mộc: 11, Kim: 5, Hỏa: 2 };
+  const BAC_SI = ['Bác Sĩ', 'Lực Sĩ', 'Thanh Long', 'Tiểu Hao', 'Tướng Quân', 'Tấu Thư', 'Phi Liêm', 'Hỷ Thần', 'Bệnh Phù', 'Đại Hao', 'Phục Binh', 'Quan Phủ'];
+  const THAI_TUE = ['Thái Tuế', 'Thiếu Dương', 'Tang Môn', 'Thiếu Âm', 'Quan Phù', 'Tử Phù', 'Tuế Phá', 'Long Đức', 'Bạch Hổ', 'Phúc Đức', 'Điếu Khách', 'Trực Phù'];
+  const LOC_TON = [2, 3, 5, 6, 5, 6, 8, 9, 11, 0];
+  const TU_HOA = [
+    ['Liêm Trinh', 'Phá Quân', 'Vũ Khúc', 'Thái Dương'], ['Thiên Cơ', 'Thiên Lương', 'Tử Vi', 'Thái Âm'],
+    ['Thiên Đồng', 'Thiên Cơ', 'Văn Xương', 'Liêm Trinh'], ['Thái Âm', 'Thiên Đồng', 'Thiên Cơ', 'Cự Môn'],
+    ['Tham Lang', 'Thái Âm', 'Hữu Bật', 'Thiên Cơ'], ['Vũ Khúc', 'Tham Lang', 'Thiên Lương', 'Văn Khúc'],
+    ['Thái Dương', 'Vũ Khúc', 'Thái Âm', 'Thiên Đồng'], ['Cự Môn', 'Thái Dương', 'Văn Khúc', 'Văn Xương'],
+    ['Thiên Lương', 'Tử Vi', 'Tả Phù', 'Vũ Khúc'], ['Phá Quân', 'Cự Môn', 'Thái Âm', 'Tham Lang'],
+  ];
+  const HOA = ['Lộc', 'Quyền', 'Khoa', 'Kỵ'];
+  const GOOD_STARS = ['Tả Phù', 'Hữu Bật', 'Văn Xương', 'Văn Khúc', 'Thiên Khôi', 'Thiên Việt', 'Lộc Tồn', 'Thiên Mã',
+    'Long Trì', 'Phượng Các', 'Tam Thai', 'Bát Tọa', 'Hồng Loan', 'Thiên Hỷ'];
+  const BAD_STARS = ['Kình Dương', 'Đà La', 'Địa Không', 'Địa Kiếp', 'Hỏa Tinh', 'Linh Tinh', 'Thiên Hình', 'Cô Thần', 'Quả Tú', 'Thiên Khốc', 'Thiên Hư'];
+  // Nhóm tam hợp của chi: 0 Thân Tý Thìn, 1 Tỵ Dậu Sửu, 2 Dần Ngọ Tuất, 3 Hợi Mão Mùi.
+  const group = (z) => z % 4;
+  const THIEN_MA = [2, 11, 8, 5];
+  const DAO_HOA = [9, 6, 3, 0];
+  const HOA_TINH = [2, 3, 1, 9];
+  const LINH_TINH = [10, 10, 3, 10];
+  const CO_QUA = [[2, 10], [5, 1], [8, 4], [11, 7]]; // theo (chi + 1) / 3: Hợi Tý Sửu, Dần Mão Thìn, Tỵ Ngọ Mùi, Thân Dậu Tuất
+  const TIEU_HAN = [10, 7, 4, 1];
+
+  function chartPro(birth, opts) {
+    const c = T.chart(birth);
+    if (!c) return null;
+    opts = opts || {};
+    const yc = c.year, h = c.birth.hour, m = c.lunar.month, dd = c.lunar.day;
+    const male = c.birth.male;
+    const forward = (yc.can % 2 === 0) === male; // dương nam / âm nữ đi thuận
+    const S = Object.assign({}, c.stars);
+    const kv = KHOI_VIET[yc.can];
+    S['Thiên Khôi'] = kv[0]; S['Thiên Việt'] = kv[1];
+    S['Địa Kiếp'] = mod(11 + h, 12); S['Địa Không'] = mod(11 - h, 12);
+    const g = group(yc.chi);
+    S['Hỏa Tinh'] = mod(HOA_TINH[g] + (forward ? h : -h), 12);
+    S['Linh Tinh'] = mod(LINH_TINH[g] + (forward ? -h : h), 12);
+    S['Thiên Mã'] = THIEN_MA[g];
+    S['Đào Hoa'] = DAO_HOA[g];
+    S['Hồng Loan'] = mod(3 - yc.chi, 12); S['Thiên Hỷ'] = mod(S['Hồng Loan'] + 6, 12);
+    S['Thiên Hình'] = mod(9 + m - 1, 12); S['Thiên Diêu'] = mod(1 + m - 1, 12);
+    const cq = CO_QUA[INT(mod(yc.chi + 1, 12) / 3)];
+    S['Cô Thần'] = cq[0]; S['Quả Tú'] = cq[1];
+    S['Thiên Khốc'] = mod(6 - yc.chi, 12); S['Thiên Hư'] = mod(6 + yc.chi, 12);
+    S['Long Trì'] = mod(4 + yc.chi, 12); S['Phượng Các'] = mod(10 - yc.chi, 12);
+    S['Tam Thai'] = mod(S['Tả Phù'] + dd - 1, 12); S['Bát Tọa'] = mod(S['Hữu Bật'] - (dd - 1), 12);
+    const triet = TRIET[yc.can % 5];
+    const tuanStart = mod(yc.chi - yc.can, 12);
+    const tuan = [mod(tuanStart + 10, 12), mod(tuanStart + 11, 12)];
+    const dir = forward ? 1 : -1;
+    const ts0 = TS_START[c.cuc.element];
+    const loc = S['Lộc Tồn'];
+    // Đại vận: cung Mệnh giữ tuổi Cục…Cục+9, đi thuận (dương nam, âm nữ) hoặc nghịch.
+    const daiVan = {};
+    for (let i = 0; i < 12; i++) daiVan[mod(c.menh + dir * i, 12)] = c.cuc.n + 10 * i;
+    // Năm xem (âm lịch).
+    const nowDay = opts.nowMs != null ? dayFromMs(opts.nowMs) : dayFromMs(Date.now());
+    const viewYear = opts.year || nowDay.lunar.year;
+    const vy = T.yearCanChi(viewYear);
+    const tuoi = viewYear - c.lunar.year + 1;
+    const tieuHan = mod(TIEU_HAN[g] + (male ? 1 : -1) * (tuoi - 1), 12);
+    let daiNow = -1;
+    Object.keys(daiVan).forEach(function (z) { if (tuoi >= daiVan[z] && tuoi < daiVan[z] + 10) daiNow = +z; });
+    const luuHoa = {};
+    TU_HOA[vy.can].forEach(function (s, i) { luuHoa[s] = HOA[i]; });
+    const luuLoc = LOC_TON[vy.can];
+    const ring = (list, start, d, z) => list[mod((z - start) * d, 12)];
+    const palaces = c.palaces.map(function (p) {
+      const z = p.chi;
+      const subs = Object.keys(S).filter((s) => T.MAIN_STARS.indexOf(s) < 0 && S[s] === z);
+      return Object.assign({}, p, {
+        minor: subs.map((s) => ({ name: s, hoa: c.hoa[s] || '', tone: GOOD_STARS.indexOf(s) >= 0 ? 'good' : BAD_STARS.indexOf(s) >= 0 ? 'bad' : '' })),
+        trangSinh: ring(TRANG_SINH, ts0, dir, z),
+        bacSi: ring(BAC_SI, loc, dir, z),
+        thaiTue: ring(THAI_TUE, yc.chi, 1, z),
+        tuan: tuan.indexOf(z) >= 0, triet: triet.indexOf(z) >= 0,
+        daiVan: daiVan[z], daiNow: z === daiNow, tieuHan: z === tieuHan, luuThaiTue: z === vy.chi,
+        luuLoc: z === luuLoc,
+        luuHoa: Object.keys(luuHoa).filter((s) => S[s] === z).map((s) => ({ name: s, hoa: luuHoa[s] })),
+      });
+    });
+    const cucRel = T.relation(c.napAm.element, c.cuc.element);
+    const thuanLy = (yc.can % 2) === (c.menh % 2);
+    return Object.assign({}, c, {
+      stars: S, palaces: palaces, forward: forward, tuan: tuan, triet: triet,
+      view: { year: viewYear, name: T.canChiName(vy.can, vy.chi), can: vy.can, chi: vy.chi, tuoi: tuoi, daiVan: daiNow, tieuHan: tieuHan, luuHoa: luuHoa, luuLoc: luuLoc },
+      cucRel: cucRel, thuanLy: thuanLy, thanCung: T.CUNG[mod(c.than - c.menh, 12)],
+    });
+  }
+
+  // ---------- Luận giải ----------
+  const THEME = { 'Mệnh': 'ban', 'Phúc Đức': 'ban', 'Tài Bạch': 'tien', 'Điền Trạch': 'tien', 'Quan Lộc': 'nghiep', 'Nô Bộc': 'nghiep',
+    'Thiên Di': 'nghiep', 'Phụ Mẫu': 'nha', 'Phu Thê': 'nha', 'Tử Tức': 'nha', 'Huynh Đệ': 'nha', 'Tật Ách': 'khoe' };
+  const CUNG_Y = {
+    'Mệnh': 'Bản thân, tính cách, hướng đi chung của đời người.',
+    'Phụ Mẫu': 'Cha mẹ, người trên, giấy tờ, học hành.',
+    'Phúc Đức': 'Phúc phần, đời sống tinh thần, dòng họ, sự an vui.',
+    'Điền Trạch': 'Nhà cửa, đất đai, của để dành.',
+    'Quan Lộc': 'Công việc, sự nghiệp, danh vị.',
+    'Nô Bộc': 'Bạn bè, cộng sự, cấp dưới, khách hàng.',
+    'Thiên Di': 'Ra ngoài, đi xa, quan hệ xã hội, cơ hội bên ngoài.',
+    'Tật Ách': 'Sức khỏe, tai nạn nhỏ, điểm cần giữ gìn.',
+    'Tài Bạch': 'Tiền bạc, cách kiếm và giữ tiền.',
+    'Tử Tức': 'Con cái, học trò, sản phẩm mình tạo ra.',
+    'Phu Thê': 'Vợ chồng, người bạn đời, hợp tác thân thiết.',
+    'Huynh Đệ': 'Anh chị em, bạn đồng trang lứa.',
+  };
+  // Bản chất 14 chính tinh theo 5 nhóm cung: ban (bản thân), tien (tiền), nghiep (sự nghiệp), nha (gia đạo), khoe (sức khỏe).
+  const STAR_Y = {
+    'Tử Vi': { ban: 'đế tinh, có uy, thích làm chủ, tự trọng cao', tien: 'tiền đến từ vị trí và uy tín, giữ của tốt', nghiep: 'hợp vai lãnh đạo, quản lý', nha: 'người thân có địa vị, nhưng hay muốn mình quyết', khoe: 'chú ý tiêu hóa, huyết áp khi căng thẳng' },
+    'Thiên Cơ': { ban: 'thông minh, nhanh nhạy, hay suy tính', tien: 'kiếm tiền bằng mưu trí, dịch vụ, thu nhập hay thay đổi', nghiep: 'hợp tham mưu, kế hoạch, kỹ thuật', nha: 'gia đạo hòa nhã nhưng hay đổi thay', khoe: 'chú ý gan, thần kinh, mất ngủ' },
+    'Thái Dương': { ban: 'quang minh, rộng rãi, thích giúp người', tien: 'tiền đến từ danh tiếng, hay chi cho người khác', nghiep: 'hợp việc công khai, giao tiếp, giáo dục', nha: 'người nam trong nhà nổi bật', khoe: 'chú ý mắt, đầu, huyết áp' },
+    'Vũ Khúc': { ban: 'cương quyết, thực tế, giỏi tính toán', tien: 'tài tinh, nhạy tiền, hợp tài chính, kinh doanh', nghiep: 'hợp ngân hàng, tài chính, kỹ thuật', nha: 'quan hệ thẳng thắn, đôi khi khô khan', khoe: 'chú ý phổi, hô hấp' },
+    'Thiên Đồng': { ban: 'hiền hòa, lạc quan, thích an nhàn', tien: 'tiền đến muộn mà đều, ít phải tranh giành', nghiep: 'hợp việc ổn định, dịch vụ, chăm sóc', nha: 'gia đạo êm ấm', khoe: 'chú ý thận, đường tiểu' },
+    'Liêm Trinh': { ban: 'cá tính mạnh, nguyên tắc, nhiều cảm xúc', tien: 'tiền đến từ chuyên môn, cần tránh đầu cơ nóng vội', nghiep: 'hợp pháp lý, kỷ luật, kỹ thuật', nha: 'tình cảm sâu nhưng dễ va chạm', khoe: 'chú ý tim mạch, máu' },
+    'Thiên Phủ': { ban: 'điềm đạm, chắc chắn, biết giữ', tien: 'kho tiền, giỏi tích lũy và quản lý', nghiep: 'hợp quản lý tài sản, hành chính', nha: 'gia đạo vững, người thân hay đỡ đần', khoe: 'chú ý dạ dày, ăn uống' },
+    'Thái Âm': { ban: 'dịu dàng, kín đáo, giàu tưởng tượng', tien: 'tích lũy chậm mà chắc, hợp bất động sản', nghiep: 'hợp việc tỉ mỉ, sáng tạo, làm sau hậu trường', nha: 'người nữ trong nhà nổi bật', khoe: 'chú ý thận, nội tiết' },
+    'Tham Lang': { ban: 'đa tài, nhiều ham muốn, giao thiệp rộng', tien: 'kiếm nhanh tiêu nhanh, hợp kinh doanh năng động', nghiep: 'hợp ngoại giao, bán hàng, giải trí', nha: 'tình cảm nồng nhiệt nhưng nhiều biến động', khoe: 'chú ý gan, sinh lý' },
+    'Cự Môn': { ban: 'ăn nói sắc bén, hay hoài nghi, giỏi phân tích', tien: 'kiếm tiền bằng lời nói, chuyên môn', nghiep: 'hợp luật, giảng dạy, truyền thông', nha: 'dễ khẩu thiệt, nên nói nhẹ', khoe: 'chú ý miệng, dạ dày' },
+    'Thiên Tướng': { ban: 'chính trực, trọng nghĩa, có khiếu thẩm mỹ', tien: 'tiền đến nhờ người giúp, uy tín', nghiep: 'hợp phụ tá, hành chính, công vụ', nha: 'gia đạo có người che chở', khoe: 'chú ý da, đường tiết niệu' },
+    'Thiên Lương': { ban: 'nhân hậu, chín chắn, thích làm thầy', tien: 'tiền vừa đủ, hay gặp may lúc khó', nghiep: 'hợp y tế, giáo dục, bảo hiểm, tư vấn', nha: 'được người trên thương', khoe: 'sức đề kháng tốt, chú ý dạ dày' },
+    'Thất Sát': { ban: 'dũng mãnh, quyết liệt, thích thử thách', tien: 'tiền đến qua mạo hiểm, lúc lên lúc xuống', nghiep: 'hợp quân sự, khởi nghiệp, cạnh tranh', nha: 'cần nhường nhịn để tránh va chạm', khoe: 'chú ý tai nạn, phổi' },
+    'Phá Quân': { ban: 'thích đổi mới, phá cách, không chịu gò bó', tien: 'tiền vào ra mạnh, cần kỷ luật chi tiêu', nghiep: 'hợp tiên phong, cải tổ, công việc mới', nha: 'quan hệ hay có thay đổi lớn', khoe: 'chú ý thận, máu huyết' },
+  };
+  const CUC_REL = {
+    'duoc-sinh': 'Cục sinh Mệnh: được hoàn cảnh nâng đỡ, làm ít được nhiều.',
+    hoa: 'Mệnh và Cục cùng hành: hòa hợp, đi đúng nhịp của mình.',
+    khac: 'Mệnh khắc Cục: tự lực vượt hoàn cảnh, vất vả nhưng làm chủ được.',
+    sinh: 'Mệnh sinh Cục: hay lo cho người, hao sức, cần biết giữ mình.',
+    'bi-khac': 'Cục khắc Mệnh: hoàn cảnh hay thử thách, càng kiên trì càng vững.',
+  };
+  const THAN_CU = {
+    'Mệnh': 'Thân cư Mệnh: sống theo ý mình, tự lập từ sớm.',
+    'Phúc Đức': 'Thân cư Phúc Đức: trọng đời sống tinh thần, hưởng phúc ông bà.',
+    'Quan Lộc': 'Thân cư Quan Lộc: đặt nặng sự nghiệp, càng về sau càng chú tâm công việc.',
+    'Tài Bạch': 'Thân cư Tài Bạch: nhạy với tiền, tuổi trung niên lo tạo của.',
+    'Thiên Di': 'Thân cư Thiên Di: hay đi lại, thành công nhờ môi trường bên ngoài.',
+    'Phu Thê': 'Thân cư Phu Thê: gia đình, người bạn đời ảnh hưởng lớn đến đời mình.',
+  };
+  const HOA_Y = { 'Lộc': 'thêm tài lộc', 'Quyền': 'thêm quyền hành', 'Khoa': 'thêm danh tiếng, giấy tờ suôn sẻ', 'Kỵ': 'dễ vướng trở ngại, thị phi' };
+
+  function interpret(cp) {
+    if (!cp) return null;
+    const out = cp.palaces.map(function (p) {
+      const theme = THEME[p.name];
+      let stars = p.main, borrowed = false;
+      if (!stars.length) { stars = cp.palaces[mod(p.chi + 6, 12)].main; borrowed = true; }
+      const lines = [];
+      stars.forEach(function (s) {
+        const y = STAR_Y[s.name];
+        if (y) lines.push(s.name + (borrowed ? ' (chiếu từ cung đối)' : '') + ': ' + y[theme] + '.');
+        if (s.hoa && !borrowed) lines.push(s.name + ' hóa ' + s.hoa + ': ' + HOA_Y[s.hoa] + '.');
+      });
+      const good = p.minor.filter((s) => s.tone === 'good');
+      const bad = p.minor.filter((s) => s.tone === 'bad');
+      p.minor.filter((s) => s.hoa).forEach((s) => lines.push(s.name + ' hóa ' + s.hoa + ': ' + HOA_Y[s.hoa] + '.'));
+      if (good.length) lines.push('Cát tinh hội: ' + good.map((s) => s.name).join(', ') + '.');
+      if (bad.length) lines.push('Sát tinh: ' + bad.map((s) => s.name).join(', ') + ', cần tiết chế.');
+      if (p.tuan || p.triet) lines.push((p.triet ? 'Triệt' : 'Tuần') + ' án ngữ: việc của cung này hay đến muộn hoặc phải làm lại, bù lại giảm bớt sát tinh.');
+      const hoaPts = stars.concat(p.minor).reduce((t, s) => t + (s.hoa === 'Kỵ' ? -2 : s.hoa ? 1.5 : 0), 0);
+      const score = Math.round(good.length * 1.5 - bad.length * 1.5 + (borrowed ? -1 : 0.5 * stars.length) + hoaPts - (p.triet ? 1 : 0));
+      return {
+        chi: p.chi, name: p.name, meaning: CUNG_Y[p.name], lines: lines, borrowed: borrowed,
+        score: score, tone: score >= 2 ? 'good' : score <= -2 ? 'bad' : 'mid',
+      };
+    });
+    const summary = [CUC_REL[cp.cucRel], (cp.thuanLy ? 'Âm dương thuận lý: ' : 'Âm dương nghịch lý: ') + (cp.thuanLy ? 'việc thuận chiều, ít trắc trở.' : 'đời nhiều xoay chuyển, phải chủ động hơn người.')];
+    if (THAN_CU[cp.thanCung]) summary.push(THAN_CU[cp.thanCung]);
+    return { palaces: out, summary: summary };
+  }
+
+  // ---------- Tuổi ----------
+  const COLORS = { Kim: ['trắng', 'bạc', 'xám'], Mộc: ['xanh lá'], Thủy: ['đen', 'xanh dương'], Hỏa: ['đỏ', 'hồng', 'tím'], Thổ: ['vàng', 'nâu'] };
+  const NUMBERS = { Thủy: [1, 6], Hỏa: [2, 7], Mộc: [3, 8], Kim: [4, 9], Thổ: [5, 0] };
+  const GUA = { 1: 'Khảm', 2: 'Khôn', 3: 'Chấn', 4: 'Tốn', 6: 'Càn', 7: 'Đoài', 8: 'Cấn', 9: 'Ly' };
+  const GUA_EL = { 1: 'Thủy', 2: 'Thổ', 3: 'Mộc', 4: 'Mộc', 6: 'Kim', 7: 'Kim', 8: 'Thổ', 9: 'Hỏa' };
+  // [Sinh khí, Thiên y, Diên niên, Phục vị, Họa hại, Lục sát, Ngũ quỷ, Tuyệt mệnh]
+  const BAT_TRACH = {
+    1: ['Đông Nam', 'Đông', 'Nam', 'Bắc', 'Tây', 'Tây Bắc', 'Đông Bắc', 'Tây Nam'],
+    2: ['Đông Bắc', 'Tây', 'Tây Bắc', 'Tây Nam', 'Đông', 'Nam', 'Đông Nam', 'Bắc'],
+    3: ['Nam', 'Bắc', 'Đông Nam', 'Đông', 'Tây Nam', 'Đông Bắc', 'Tây Bắc', 'Tây'],
+    4: ['Bắc', 'Nam', 'Đông', 'Đông Nam', 'Tây Bắc', 'Tây', 'Tây Nam', 'Đông Bắc'],
+    6: ['Tây', 'Đông Bắc', 'Tây Nam', 'Tây Bắc', 'Đông Nam', 'Bắc', 'Đông', 'Nam'],
+    7: ['Tây Bắc', 'Tây Nam', 'Đông Bắc', 'Tây', 'Bắc', 'Đông Nam', 'Nam', 'Đông'],
+    8: ['Tây Nam', 'Tây Bắc', 'Tây', 'Đông Bắc', 'Nam', 'Đông', 'Bắc', 'Đông Nam'],
+    9: ['Đông', 'Đông Nam', 'Bắc', 'Nam', 'Đông Bắc', 'Tây Nam', 'Tây', 'Tây Bắc'],
+  };
+  const BT_NAMES = ['Sinh khí', 'Thiên y', 'Diên niên', 'Phục vị', 'Họa hại', 'Lục sát', 'Ngũ quỷ', 'Tuyệt mệnh'];
+  const BT_Y = ['tài lộc, thăng tiến', 'sức khỏe, quý nhân', 'bền vững, hòa thuận', 'bình yên, tĩnh tâm',
+    'thị phi nhỏ', 'kiện tụng, hao tài', 'mất mát, tranh cãi', 'tối kỵ'];
+  const CUU_DIEU_M = ['Mộc Đức', 'La Hầu', 'Thổ Tú', 'Thủy Diệu', 'Thái Bạch', 'Thái Dương', 'Vân Hán', 'Kế Đô', 'Thái Âm'];
+  const CUU_DIEU_F = ['Thủy Diệu', 'Kế Đô', 'Vân Hán', 'Mộc Đức', 'Thái Âm', 'Thổ Tú', 'La Hầu', 'Thái Dương', 'Thái Bạch'];
+  const CUU_DIEU_Y = {
+    'La Hầu': ['bad', 'Sao xấu: dễ thị phi, giấy tờ, kiện tụng; giữ lời ăn tiếng nói.'],
+    'Kế Đô': ['bad', 'Sao xấu: dễ buồn phiền, hao tài; tránh quyết định vội.'],
+    'Thái Bạch': ['bad', 'Sao xấu về tiền: dễ hao tài; hạn chế vay mượn, đánh lớn.'],
+    'Thổ Tú': ['mid', 'Sao trung bình: tiểu nhân quấy nhiễu, nên cẩn trọng giấy tờ.'],
+    'Vân Hán': ['mid', 'Sao trung bình: nóng nảy, dễ va chạm; nói ít làm nhiều.'],
+    'Thủy Diệu': ['good', 'Sao tốt: tài lộc, đi xa có lợi; cẩn thận sông nước.'],
+    'Thái Dương': ['good', 'Sao tốt: công danh hanh thông, nhất là nam giới.'],
+    'Thái Âm': ['good', 'Sao tốt: tiền bạc, danh vọng, hợp nữ giới.'],
+    'Mộc Đức': ['good', 'Sao tốt: gia đạo yên vui, sức khỏe ổn.'],
+  };
+  const TAM_TAI = { 0: [2, 3, 4], 2: [8, 9, 10], 1: [11, 0, 1], 3: [5, 6, 7] }; // theo nhóm tam hợp
+  const CAN_HOP = (a, b) => mod(a - b, 10) === 5;
+  // Can xung: Giáp–Canh, Ất–Tân, Bính–Nhâm, Đinh–Quý.
+  const CAN_XUNG = (a, b) => Math.abs(a - b) === 6 && Math.min(a, b) < 4;
+  const LUC_HAI = (a, b) => mod(a + b, 12) === 7;
+  const LUC_PHA = { 0: 9, 9: 0, 1: 4, 4: 1, 2: 11, 11: 2, 3: 6, 6: 3, 5: 8, 8: 5, 7: 10, 10: 7 };
+  function chiLink(a, b) {
+    if (a === b) return { id: 'dong', text: 'cùng tuổi', pts: 0 };
+    if (mod(a - b, 12) === 6) return { id: 'xung', text: 'lục xung', pts: -3 };
+    if (mod(a - b, 4) === 0) return { id: 'tam-hop', text: 'tam hợp', pts: 3 };
+    if (mod(a + b, 12) === 1) return { id: 'luc-hop', text: 'lục hợp', pts: 3 };
+    if (mod(a - b, 3) === 0) return { id: 'tu-xung', text: 'tứ hành xung', pts: -1 };
+    if (LUC_HAI(a, b)) return { id: 'hai', text: 'lục hại', pts: -2 };
+    return { id: '', text: 'bình thường', pts: 0 };
+  }
+  function kuaOf(lunarYear, male) {
+    let k = male ? 11 - mod(lunarYear, 9) : mod(lunarYear, 9) + 4;
+    k = mod(k - 1, 9) + 1;
+    if (k === 5) k = male ? 2 : 8;
+    return k;
+  }
+  function pair(c1, z1, c2, z2) {
+    const e1 = T.napAm(c1, z1).element, e2 = T.napAm(c2, z2).element;
+    const cl = chiLink(z1, z2);
+    const r = T.relation(e1, e2);
+    let pts = cl.pts + ({ 'duoc-sinh': 2, sinh: 1, hoa: 1, khac: -1, 'bi-khac': -2 })[r];
+    if (CAN_HOP(c1, c2)) pts += 2;
+    if (CAN_XUNG(c1, c2)) pts -= 1;
+    return { pts: pts, chi: cl, elRel: r };
+  }
+
+  function age(birth, opts) {
+    const c = T.chart(birth);
+    if (!c) return null;
+    opts = opts || {};
+    const by = c.lunar.year, yc = c.year;
+    const male = c.birth.male;
+    const el = c.napAm.element;
+    const sinhMe = T.ELEMENTS.find((e) => T.relation(el, e) === 'duoc-sinh');
+    const khacMe = T.ELEMENTS.find((e) => T.relation(el, e) === 'bi-khac');
+    const kua = kuaOf(by, male);
+    const dirs = BAT_TRACH[kua].map((d, i) => ({ dir: d, name: BT_NAMES[i], good: i < 4, text: BT_Y[i] }));
+    const nowDay = dayFromMs(opts.nowMs != null ? opts.nowMs : Date.now());
+    const vyear = opts.year || nowDay.lunar.year;
+    const vy = T.yearCanChi(vyear);
+    const tuoi = vyear - by + 1;
+    const cd = (male ? CUU_DIEU_M : CUU_DIEU_F)[mod(tuoi, 9)];
+    const g = group(yc.chi);
+    const tt = TAM_TAI[g];
+    const ttIdx = tt.indexOf(vy.chi);
+    const tue = [];
+    if (vy.chi === yc.chi) tue.push('Trực Thái Tuế (năm tuổi): nhiều biến động, nên chậm mà chắc.');
+    if (mod(vy.chi - yc.chi, 12) === 6) tue.push('Xung Thái Tuế: dễ thay đổi chỗ ở, công việc; tránh mạo hiểm lớn.');
+    if (LUC_HAI(vy.chi, yc.chi)) tue.push('Hại Thái Tuế: đề phòng tiểu nhân, giữ kín kế hoạch.');
+    if (LUC_PHA[yc.chi] === vy.chi) tue.push('Phá Thái Tuế: việc dễ dở dang, nên làm từng phần.');
+    const kimLau = [1, 3, 6, 8].indexOf(mod(tuoi, 9)) >= 0;
+    // Tuổi hợp làm ăn: các năm sinh trong ±12 năm.
+    const partners = [];
+    for (let y = by - 12; y <= by + 12; y++) {
+      if (y === by) continue;
+      const p = T.yearCanChi(y);
+      const r = pair(yc.can, yc.chi, p.can, p.chi);
+      partners.push({ year: y, name: T.canChiName(p.can, p.chi), napAm: T.napAm(p.can, p.chi).name, pts: r.pts, chi: r.chi.text });
+    }
+    partners.sort((a, b) => b.pts - a.pts || Math.abs(a.year - by) - Math.abs(b.year - by));
+    const chiGroup = (fn) => CHI.filter((_, z) => z !== yc.chi && fn(z));
+    return {
+      chart: c, lunarYear: by, name: yc.name, napAm: c.napAm, element: el, sinhMe: sinhMe, khacMe: khacMe,
+      colors: { good: COLORS[el].concat(COLORS[sinhMe]), bad: COLORS[khacMe] },
+      numbers: { good: NUMBERS[el].concat(NUMBERS[sinhMe]), bad: NUMBERS[khacMe] },
+      kua: { n: kua, name: GUA[kua], element: GUA_EL[kua], group: [1, 3, 4, 9].indexOf(kua) >= 0 ? 'Đông tứ mệnh' : 'Tây tứ mệnh', dirs: dirs },
+      tamHop: chiGroup((z) => mod(z - yc.chi, 4) === 0), lucHop: CHI[mod(1 - yc.chi, 12)],
+      tuXung: chiGroup((z) => mod(z - yc.chi, 3) === 0 && mod(z - yc.chi, 12) !== 0), lucXung: CHI[mod(yc.chi + 6, 12)],
+      lucHai: CHI[mod(7 - yc.chi, 12)],
+      view: {
+        year: vyear, name: T.canChiName(vy.can, vy.chi), tuoi: tuoi,
+        cuuDieu: { name: cd, tone: CUU_DIEU_Y[cd][0], text: CUU_DIEU_Y[cd][1] },
+        tamTai: ttIdx >= 0 ? ['năm đầu', 'năm giữa', 'năm cuối'][ttIdx] : '', tamTaiYears: tt.map((z) => CHI[z]),
+        thaiTue: tue, kimLau: kimLau,
+      },
+      partners: { best: partners.slice(0, 6), worst: partners.slice(-4).reverse() },
+    };
+  }
+
+  // ---------- Chứng khoán (vui) ----------
+  function industryFit(element) {
+    const all = T.INDUSTRY_ELEMENT;
+    const by = { 'duoc-sinh': [], hoa: [], khac: [], sinh: [], 'bi-khac': [] };
+    Object.keys(all).forEach(function (ind) { by[T.relation(element, all[ind])].push(ind); });
+    return {
+      best: by['duoc-sinh'], same: by.hoa, ok: by.khac, tiring: by.sinh, avoid: by['bi-khac'],
+      text: {
+        'duoc-sinh': 'Ngành sinh cho mệnh: hợp nắm giữ dài.', hoa: 'Cùng hành: dễ hiểu, dễ đi cùng nhịp.',
+        khac: 'Mệnh khắc ngành: cầm trịch được, hợp lướt có kỷ luật.', sinh: 'Mệnh sinh ngành: dễ "nuôi" lâu mà ít lời.',
+        'bi-khac': 'Ngành khắc mệnh: nên giữ tỷ trọng nhỏ, đặt dừng lỗ sẵn.',
+      },
+    };
+  }
+  // Điểm hợp tuổi của một mã (0–100) theo hành ngành, không ngẫu nhiên.
+  function symbolFit(element, industry, sym) {
+    const e = T.elementOf(industry, sym);
+    const pts = { 'duoc-sinh': 88, hoa: 74, khac: 58, sinh: 46, 'bi-khac': 28 }[T.relation(element, e)];
+    return { element: e, score: pts, rel: T.relation(element, e) };
+  }
+  // Ngày giao dịch tốt trong n ngày tới (bỏ thứ Bảy, Chủ nhật và ngày nghỉ nếu có isTradingDay).
+  function tradeDays(birth, opts) {
+    opts = opts || {};
+    const c = birth ? T.chart(birth) : null;
+    const n = opts.days || 30;
+    const start = dayFromMs(opts.nowMs != null ? opts.nowMs : Date.now());
+    const symEl = opts.industry != null || opts.sym ? T.elementOf(opts.industry, opts.sym) : null;
+    const list = [];
+    for (let i = 0; i < n; i++) {
+      const d = addDays(start, i);
+      if (d.weekday === 0 || d.weekday === 6) continue;
+      if (opts.isTradingDay && !opts.isTradingDay(Date.UTC(d.y, d.m - 1, d.d, 3))) continue;
+      let buy = (d.than.good ? 3 : -2) + d.truc.buy * 2 + (d.tu.good ? 2 : -1) - d.ky.length * 3;
+      let sell = (d.than.good ? 1 : 0) + d.truc.sell * 2 + (d.tu.good ? 1 : 0) - d.ky.length;
+      const notes = [];
+      if (c) {
+        const cl = chiLink(d.dayCc.chi, c.year.chi);
+        if (cl.id === 'xung') { buy -= 4; sell -= 1; notes.push('xung tuổi'); }
+        if (cl.id === 'tam-hop' || cl.id === 'luc-hop') { buy += 2; sell += 1; notes.push(cl.text + ' tuổi'); }
+        const r = T.relation(c.napAm.element, T.napAm(d.dayCc.can, d.dayCc.chi).element);
+        if (r === 'duoc-sinh') { buy += 2; notes.push('ngày sinh mệnh'); }
+        if (r === 'bi-khac') { buy -= 2; notes.push('ngày khắc mệnh'); }
+      }
+      if (symEl) {
+        const r = T.relation(symEl, ['Mộc', 'Mộc', 'Hỏa', 'Hỏa', 'Thổ', 'Thổ', 'Kim', 'Kim', 'Thủy', 'Thủy'][d.dayCc.can]);
+        if (r === 'duoc-sinh') { buy += 2; notes.push('can ngày sinh hành mã'); }
+        if (r === 'bi-khac') { buy -= 2; sell += 1; notes.push('can ngày khắc hành mã'); }
+      }
+      list.push({ day: d, buy: buy, sell: sell, notes: notes });
+    }
+    const byBuy = list.slice().sort((a, b) => b.buy - a.buy || a.day.jd - b.day.jd);
+    const bySell = list.slice().sort((a, b) => b.sell - a.sell || a.day.jd - b.day.jd);
+    return {
+      all: list,
+      buy: byBuy.slice(0, 4).sort((a, b) => a.day.jd - b.day.jd),
+      sell: bySell.slice(0, 3).sort((a, b) => a.day.jd - b.day.jd),
+      avoid: byBuy.slice(-3).sort((a, b) => a.day.jd - b.day.jd),
+    };
+  }
+
+  VST.tuviPro = {
+    TIET_KHI: TIET_KHI, TRUC: TRUC, TU: TU, THAN: THAN, WEEKDAYS: WEEKDAYS, TRANG_SINH: TRANG_SINH, BAC_SI: BAC_SI, THAI_TUE: THAI_TUE,
+    GOOD_STARS: GOOD_STARS, BAD_STARS: BAD_STARS, CUNG_Y: CUNG_Y, STAR_Y: STAR_Y, GUA: GUA, BT_NAMES: BT_NAMES,
+    sunLon: sunLon, tietIndex: tietIndex, tietMonthChi: tietMonthChi, monthCanChi: monthCanChi, hourCan: hourCan, thanOf: thanOf, tuOf: tuOf,
+    jdToDate: jdToDate, day: day, dayFromMs: dayFromMs, addDays: addDays, month: month,
+    chartPro: chartPro, interpret: interpret, chiLink: chiLink, kuaOf: kuaOf, pair: pair, age: age,
+    industryFit: industryFit, symbolFit: symbolFit, tradeDays: tradeDays,
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

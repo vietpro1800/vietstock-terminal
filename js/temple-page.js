@@ -57,6 +57,13 @@ VST.auth.guard().then(function (ctx) {
   $('tp-dharma').textContent = dharma;
   VST.auth.mountUserBar($('user-bar'), ctx.profile, 'temple');
   bindUi();
+  const tview = new VST.TuviView({
+    esc: esc,
+    industryOf: (sym) => (uni.info[sym] ? uni.info[sym].industry : ''),
+    basket: () => boardSymbols(),
+    isTradingDay: VST.marketClock ? VST.marketClock.isTradingDay : null,
+    onPick: function (sym) { if (validSymbol(sym) && sym !== state.symbol) enter(sym); },
+  });
   initTuvi();
   renderMerit();
   renderToggles();
@@ -127,7 +134,7 @@ VST.auth.guard().then(function (ctx) {
     });
 
     // Tab khung phải (mũi tên trái/phải chuyển tab theo chuẩn tablist).
-    const tabs = Array.from(document.querySelectorAll('.tp-tabs [role="tab"]'));
+    const tabs = Array.from(document.querySelectorAll('.tp-side .tp-tabs [role="tab"]'));
     tabs.forEach(function (b, i) {
       b.tabIndex = b.getAttribute('aria-selected') === 'true' ? 0 : -1;
       b.addEventListener('click', function () { selectTab(b.id.replace('tp-tab-', '')); });
@@ -158,7 +165,7 @@ VST.auth.guard().then(function (ctx) {
 
   function selectTab(id) {
     state.tab = id;
-    document.querySelectorAll('.tp-tabs [role="tab"]').forEach(function (b) {
+    document.querySelectorAll('.tp-side .tp-tabs [role="tab"]').forEach(function (b) {
       const on = b.id === 'tp-tab-' + id;
       b.setAttribute('aria-selected', String(on));
       b.tabIndex = on ? 0 : -1;
@@ -188,6 +195,7 @@ VST.auth.guard().then(function (ctx) {
     $('tp-chart').title = 'Xem đồ thị kỹ thuật ' + sym;
     $('tv-sym-lbl').textContent = 'cho ' + sym;
     $('tv-go-sym').textContent = sym;
+    tview.setSymbol(sym);
     if (state.tab === 'hot') loadHot();
     renderBoard();
     renderTuviSaved();
@@ -712,6 +720,9 @@ VST.auth.guard().then(function (ctx) {
       state.tvMale = saved.male;
     }
     paintSex();
+    const first = readBirth();
+    if (first) { tview.setBirth(first); showWho(first); }
+    $('tv-edit').addEventListener('click', function () { $('tv-who').hidden = true; $('tv-form').hidden = false; $('tv-date').focus(); });
     document.querySelectorAll('.tv-form .seg button').forEach(function (b) {
       b.addEventListener('click', function () { state.tvMale = b.dataset.male === '1'; paintSex(); });
     });
@@ -720,8 +731,22 @@ VST.auth.guard().then(function (ctx) {
       const birth = readBirth();
       if (!birth) { showNotice('Ngày sinh chưa hợp lệ (từ 1900 đến 2100).'); return; }
       saveTv({ date: $('tv-date').value, hour: birth.hour, male: birth.male });
+      tview.setBirth(birth);
+      showWho(birth);
+      if (tview.tab() !== 'que') tview.show('que');
       castTuvi(birth, true);
     });
+  }
+
+  // Đã có ngày sinh: thu gọn form thành một dòng tóm tắt + nút Sửa.
+  function showWho(b) {
+    const c = tv.chart(b);
+    if (!c) return;
+    const p = (n) => String(n).padStart(2, '0');
+    $('tv-who-text').innerHTML = 'Sinh <b>' + p(b.d) + '/' + p(b.m) + '/' + b.y + '</b> · giờ ' + esc(c.hourName) + ' · ' + (b.male ? 'Nam' : 'Nữ') +
+      ' · tuổi <b>' + esc(c.year.name) + '</b> · mệnh ' + esc(c.napAm.name);
+    $('tv-who').hidden = false;
+    $('tv-form').hidden = true;
   }
 
   function paintSex() {
@@ -768,7 +793,7 @@ VST.auth.guard().then(function (ctx) {
       $('tv-go').disabled = false;
       if (sym !== state.symbol) { renderTuviSaved(); return; }
       out.innerHTML = tuviHtml(chart, reading);
-      out.scrollTop = 0;
+      $('tv-panes').scrollTop = 0;
       fillRing();
       bell(0.08);
     }, 1300);
@@ -808,7 +833,8 @@ VST.auth.guard().then(function (ctx) {
         '<p class="tv-hint">Tô vàng là giờ rơi vào phiên giao dịch.</p></div>' +
       (r.trait.length ? '<div class="tv-card"><h3>Cung Mệnh: ' + esc(c.menhEmpty ? 'vô chính diệu' : r.menhStars.join(', ')) + '</h3>' +
         r.trait.map((t) => '<p>' + esc(t) + '</p>').join('') + '</div>' : '') +
-      '<div class="tv-chart" role="img" aria-label="Lá số 12 cung">' + chartCells(c) + '</div>';
+      '<div class="tv-chart" role="img" aria-label="Lá số 12 cung">' + chartCells(c) + '</div>' +
+      '<p class="tv-hint">Lá số đầy đủ phụ tinh, đại vận, luận giải từng cung ở tab Lá số; lịch vạn niên ở tab Lịch.</p>';
   }
 
   // Lá số dạng vòng 4×4 (Tỵ ở góc trên trái, đi theo chiều kim đồng hồ), giữa là thông tin người xem.
