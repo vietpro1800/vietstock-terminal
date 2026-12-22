@@ -52,7 +52,7 @@
       }));
       syms.forEach((s) => { if (got[s]) series.push({ symbol: s, bars: got[s] }); });
     }
-    say('Số mã: ' + series.length + ', tổng nến: ' + series.reduce((a, x) => a + x.bars.length, 0));
+    say('Bản ' + (VST.chartAuto.REV || 'cũ') + ' · Số mã: ' + series.length + ', tổng nến: ' + series.reduce((a, x) => a + x.bars.length, 0));
     const tune = {};
     (qs.get('tune') || '').split(',').forEach((t) => { const p = t.split(':'); if (/^[a-zA-Z]+$/.test(p[0]) && isFinite(p[1])) tune[p[0]] = +p[1]; });
     series.forEach((x) => { const u = VST.universe && VST.universe.info[x.symbol]; x.limit = u ? { hose: 0.07, hnx: 0.1, upcom: 0.15 }[u.exchange] : 0; });
@@ -96,7 +96,7 @@
     const on = (qs.get('on') || '').split(',').filter(Boolean);
     const t0 = performance.now();
     view.setAutoDraw(on.length ? on : VST.chartAuto.KEYS);
-    st.textContent = (sym || 'Giả lập') + ' · ' + bars.length + ' nến · vẽ ' + Math.round(performance.now() - t0) + ' ms';
+    st.textContent = (sym || 'Giả lập') + ' · ' + bars.length + ' nến · vẽ ' + Math.round(performance.now() - t0) + ' ms · bản ' + (VST.chartAuto.REV || 'cũ');
     document.getElementById('auto-btn').addEventListener('click', (e) => view.openAutoPanel(e.currentTarget));
     if (qs.get('panel')) view.openAutoPanel(document.getElementById('auto-btn'));
     window.view = view;
