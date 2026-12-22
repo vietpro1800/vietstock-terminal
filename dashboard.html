@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20270518"></script>
-  <script src="js/clock.js?v=20270518"></script>
+  <script src="js/theme.js?v=20270519"></script>
+  <script src="js/clock.js?v=20270519"></script>
   <title>Đồ thị kỹ thuật · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270518">
+  <link rel="stylesheet" href="css/style.css?v=20270519">
 </head>
 <body class="dash fa">
   <header class="topbar">
@@ -42,10 +42,11 @@
           <button id="recent-btn" type="button" class="fa-ind-btn fa-recent-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="recent-tabs" title="Mã đang mở: bấm để chuyển nhanh giữa các mã đã xem, × để đóng"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="6" width="14" height="11" rx="1.5"/><path d="M6 3.5h8"/></svg><span class="fa-recent-label">Mã đang mở</span><span class="cmp-count" hidden></span><svg class="fa-chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></button>
           <div id="recent-tabs" class="cmp-panel fa-recent" role="dialog" aria-label="Mã đang mở" hidden></div>
         </div>
+        <button id="tb-more" type="button" class="fa-ind-btn fa-tb-more" aria-expanded="false" title="Hiện / ẩn thêm công cụ: So sánh, Báo giá, AI Art, kiểu biểu đồ, Chụp ảnh, Phát lại, Cài đặt, chia ô"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="4.5" cy="10" r="1.3"/><circle cx="10" cy="10" r="1.3"/><circle cx="15.5" cy="10" r="1.3"/></svg><span>Thêm</span></button>
         <div id="tf-group" class="fa-seg" role="group" aria-label="Khung thời gian"></div>
         <label class="fa-type fa-tf-more"><span class="sr-only">Khung thời gian khác</span><select id="tf-more" title="Khung thời gian khác (5 phút, 15 phút, 30 phút, tháng)"></select></label>
         <button id="ind-btn" type="button" class="fa-ind-btn" title="Thêm, chỉnh, ẩn hoặc xóa chỉ báo kỹ thuật"><i>ƒx</i> Chỉ báo</button>
-        <div class="cmp-wrap">
+        <div class="cmp-wrap tb-extra">
           <button id="cmp-btn" type="button" class="fa-ind-btn" aria-haspopup="dialog" aria-expanded="false" title="So sánh với mã khác (chỉ số, cổ phiếu, vàng, tiền số…) trên cùng biểu đồ, tối đa 3 mã"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 15l4-5 3 3 6-8M13 5h3v3"/></svg> So sánh<span class="cmp-count" hidden></span></button>
           <div id="cmp-panel" class="cmp-panel" role="dialog" aria-label="So sánh mã" hidden>
             <form class="cmp-form"><input type="text" list="symbol-list" placeholder="Nhập mã, vd. VNINDEX" aria-label="Mã so sánh" autocomplete="off" autocapitalize="characters" spellcheck="false"><button type="submit">Thêm</button></form>
@@ -54,7 +55,7 @@
             <p class="cmp-note"></p>
           </div>
         </div>
-        <div class="cmp-wrap">
+        <div class="cmp-wrap tb-extra">
           <button id="alert-btn" type="button" class="fa-ind-btn" aria-haspopup="dialog" aria-expanded="false" title="Đặt cảnh báo khi giá cổ phiếu chạm một mức (như TradingView); chạy chung với tab Cảnh báo ở trang Quant"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3a4.5 4.5 0 0 0-4.5 4.5v3L4 13.5h12l-1.5-3v-3A4.5 4.5 0 0 0 10 3zM8.3 16a1.8 1.8 0 0 0 3.4 0"/></svg> Báo giá<span class="cmp-count" hidden></span></button>
           <div id="alert-panel" class="cmp-panel alw-panel" role="dialog" aria-label="Cảnh báo giá" hidden>
             <p class="alw-title"></p>
@@ -63,14 +64,14 @@
             <p class="cmp-note"></p>
           </div>
         </div>
-        <button id="auto-btn" type="button" class="fa-ind-btn fa-auto-btn" aria-haspopup="dialog" aria-expanded="false" aria-pressed="false" title="AI Art: tự vẽ xu hướng, Fibonacci, Pivot, hỗ trợ / kháng cự, Harmonic, Order block, kịch bản… bằng thuật toán quy tắc cố định; hình vẽ ra sửa được như vẽ tay"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M9 2.5l1.7 4.3L15 8.5l-4.3 1.7L9 14.5l-1.7-4.3L3 8.5l4.3-1.7zM15.5 12.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg> AI Art<span class="ca-count" hidden></span></button>
-        <label class="fa-type"><span class="sr-only">Kiểu biểu đồ</span><select id="chart-type" title="Kiểu biểu đồ"></select></label>
-        <div class="fa-seg fa-assets fa-actions">
+        <button id="auto-btn" type="button" class="fa-ind-btn fa-auto-btn tb-extra" aria-haspopup="dialog" aria-expanded="false" aria-pressed="false" title="AI Art: tự vẽ xu hướng, Fibonacci, Pivot, hỗ trợ / kháng cự, Harmonic, Order block, kịch bản… bằng thuật toán quy tắc cố định; hình vẽ ra sửa được như vẽ tay"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M9 2.5l1.7 4.3L15 8.5l-4.3 1.7L9 14.5l-1.7-4.3L3 8.5l4.3-1.7zM15.5 12.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg> AI Art<span class="ca-count" hidden></span></button>
+        <label class="fa-type tb-extra"><span class="sr-only">Kiểu biểu đồ</span><select id="chart-type" title="Kiểu biểu đồ"></select></label>
+        <div class="fa-seg fa-assets fa-actions tb-extra">
           <button id="shot-btn" type="button" title="Tải ảnh biểu đồ ô đang chọn (kèm hình vẽ) về máy">Chụp ảnh</button>
           <button id="replay-btn" type="button" aria-pressed="false" title="Phát lại: ẩn các nến sau một mốc rồi chạy lại từng nến (chạy / dừng, tiến / lùi 1 nến, tốc độ 1x 3x 10x, kéo thanh để chọn mốc) để luyện đọc biểu đồ">Phát lại</button>
           <button id="settings-btn" type="button" title="Cài đặt giao diện biểu đồ ô đang chọn: màu nến, nền, lưới, trục, chữ mờ… (hoặc nhấn đúp vào vùng nến)">Cài đặt</button>
         </div>
-        <label class="fa-type fa-layout-sel"><span class="sr-only">Chia ô biểu đồ</span><select id="layout-sel" title="Chia ô biểu đồ (mỗi ô một mã, khung, chỉ báo riêng)">
+        <label class="fa-type fa-layout-sel tb-extra"><span class="sr-only">Chia ô biểu đồ</span><select id="layout-sel" title="Chia ô biểu đồ (mỗi ô một mã, khung, chỉ báo riêng)">
           <option value="1">1 ô</option><option value="2">2 ô</option><option value="3">3 ô</option><option value="4">4 ô</option>
         </select></label>
       </div>
@@ -178,32 +179,32 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/klinecharts@10.0.3/dist/umd/klinecharts.min.js"></script>
-  <script src="js/config.js?v=20270518"></script>
-  <script src="js/universe.js?v=20270518"></script>
-  <script src="js/auth.js?v=20270518"></script>
-  <script src="js/us-universe.js?v=20270518"></script>
-  <script src="js/assets.js?v=20270518"></script>
-  <script src="js/data.js?v=20270518"></script>
-  <script src="js/indicators.js?v=20270518"></script>
-  <script src="js/chart-super.js?v=20270518"></script>
-  <script src="js/chart-studies.js?v=20270518"></script>
-  <script src="js/chart-drawings.js?v=20270518"></script>
-  <script src="js/chart-auto.js?v=20270518"></script>
-  <script src="js/chart-settings.js?v=20270518"></script>
-  <script src="js/chart.js?v=20270518"></script>
-  <script src="js/board.js?v=20270518"></script>
-  <script src="js/orderbook.js?v=20270518"></script>
-  <script src="js/chat.js?v=20270518"></script>
-  <script src="js/news.js?v=20270518"></script>
-  <script src="js/consult.js?v=20270518"></script>
-  <script src="js/analysis-pane.js?v=20270518"></script>
-  <script src="js/snowflake.js?v=20270518"></script>
-  <script src="js/snowflake-build.js?v=20270518"></script>
-  <script src="js/snowflake-view.js?v=20270518"></script>
-  <script src="js/overview.js?v=20270518"></script>
-  <script src="js/price-alerts.js?v=20270518"></script>
-  <script src="js/macro.js?v=20270518"></script>
-  <script src="js/symbol-search.js?v=20270518"></script>
-  <script src="js/app.js?v=20270518"></script>
+  <script src="js/config.js?v=20270519"></script>
+  <script src="js/universe.js?v=20270519"></script>
+  <script src="js/auth.js?v=20270519"></script>
+  <script src="js/us-universe.js?v=20270519"></script>
+  <script src="js/assets.js?v=20270519"></script>
+  <script src="js/data.js?v=20270519"></script>
+  <script src="js/indicators.js?v=20270519"></script>
+  <script src="js/chart-super.js?v=20270519"></script>
+  <script src="js/chart-studies.js?v=20270519"></script>
+  <script src="js/chart-drawings.js?v=20270519"></script>
+  <script src="js/chart-auto.js?v=20270519"></script>
+  <script src="js/chart-settings.js?v=20270519"></script>
+  <script src="js/chart.js?v=20270519"></script>
+  <script src="js/board.js?v=20270519"></script>
+  <script src="js/orderbook.js?v=20270519"></script>
+  <script src="js/chat.js?v=20270519"></script>
+  <script src="js/news.js?v=20270519"></script>
+  <script src="js/consult.js?v=20270519"></script>
+  <script src="js/analysis-pane.js?v=20270519"></script>
+  <script src="js/snowflake.js?v=20270519"></script>
+  <script src="js/snowflake-build.js?v=20270519"></script>
+  <script src="js/snowflake-view.js?v=20270519"></script>
+  <script src="js/overview.js?v=20270519"></script>
+  <script src="js/price-alerts.js?v=20270519"></script>
+  <script src="js/macro.js?v=20270519"></script>
+  <script src="js/symbol-search.js?v=20270519"></script>
+  <script src="js/app.js?v=20270519"></script>
 </body>
 </html>
