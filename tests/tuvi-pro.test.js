@@ -309,5 +309,20 @@ test('tứ trụ: năm đổi ở Lập xuân, tháng theo tiết, thập thần
   eq(P.bazi({ y: 1990, m: 2, d: 30, hour: 0 }), null);
 });
 
+test('đại vận Tứ trụ', function () {
+  // Nam sinh 20/8/1990 (Canh dương): đi thuận, tiết sau là Bạch lộ ~8/9.
+  const L = P.baziLuck({ y: 1990, m: 8, d: 20, hour: 7, male: true }, { year: 2026 });
+  ok(L.forward);
+  ok(L.days >= 15 && L.days <= 22, 'số ngày tới Bạch lộ ' + L.days);
+  eq(L.start, Math.round(L.days / 3));
+  eq(L.list[0].name, 'Ất Dậu'); // tháng Giáp Thân tiến 1
+  eq(L.list[1].from, L.start + 10);
+  eq(L.list.filter((x) => x.now).length, 1);
+  eq(L.year.name, 'Bính Ngọ');
+  const F = P.baziLuck({ y: 1990, m: 8, d: 20, hour: 7, male: false }, { year: 2026 });
+  ok(!F.forward);
+  eq(F.list[0].name, 'Quý Mùi'); // lùi 1
+});
+
 console.log((fail ? '✗' : '✓') + ' tuvi-pro: ' + pass + ' đạt, ' + fail + ' lỗi');
 if (fail) process.exit(1);

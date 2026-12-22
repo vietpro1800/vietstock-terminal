@@ -418,8 +418,20 @@
           '<p>Gợi ý hành cần bổ sung (dụng thần, cách tính đơn giản): <span class="tv-chips">' + z.dung.map((e) => '<span class="ok">' + esc(e) + '</span>').join('') + '</span></p>' +
           '<p class="tv-hint">' + (z.strong ? 'Thân vượng nên cần hành mình sinh ra (tiết khí) và hành mình khắc (tài) để cân bằng.' : 'Thân nhược nên cần hành sinh cho mình (ấn) và cùng hành (tỷ) để nâng đỡ.') + '</p>' +
           '<p>Ngành theo dụng thần ' + esc(z.dung[0]) + ': <span class="tv-chips">' + fi.same.slice(0, 8).map((x) => '<span>' + esc(x) + '</span>').join('') + '</span></p></div>' +
+        luckHtml(z) +
         '<div class="tv-card"><h3>Thập thần trong lá số</h3><dl class="tv-dl">' + Object.keys(gods).map((g) =>
           '<div><dt>' + esc(g) + '</dt><dd>' + esc(P.THAP_THAN_Y[g]) + '</dd></div>').join('') + '</dl></div>';
+    }
+
+    function luckHtml(z) {
+      const L = P.baziLuck(S.birth, { nowMs: Date.now() });
+      if (!L) return '';
+      return '<div class="tv-card"><h3>Đại vận Tứ trụ</h3>' +
+        '<p>Khởi vận năm ' + L.start + ' tuổi, đi ' + (L.forward ? 'thuận' : 'nghịch') + ' (' + L.days + ' ngày tới tiết ' + (L.forward ? 'sau' : 'trước') + ', chia 3). ' +
+          'Năm ' + L.year.y + ' (' + esc(L.year.name) + ') là năm <b>' + esc(L.year.god) + '</b> với bạn: ' + esc(P.THAP_THAN_Y[L.year.god]) + '.</p>' +
+        '<div class="tv-luck">' + L.list.map((x) => '<div class="tv-luck-c' + (x.now ? ' now' : '') + '"><small>' + x.from + '–' + x.to + ' tuổi</small>' +
+          '<b class="tve-' + elCls(x.el) + '">' + esc(x.name) + '</b><span>' + esc(x.god) + '</span><small>từ ' + x.year + '</small></div>').join('') + '</div>' +
+        '<p class="tv-hint">Ô viền vàng là đại vận đang đi (tính theo tuổi tròn năm dương lịch).</p></div>';
     }
 
     // ---------- Kinh Dịch (Mai Hoa Dịch số) ----------
