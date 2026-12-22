@@ -1,0 +1,161 @@
+/* Trang Phòng phân tích (lab.html, fx-lab.html, cr-lab.html, us-lab.html) — tiền tố lab-. Chỉ các trang này nạp file.
+   Màu giao diện lấy từ biến chung của css/style.css; dưới đây chỉ thêm bảng màu phân loại cho biểu đồ nhiều đường
+   (đã kiểm chứng mù màu + tương phản trên nền #0a131c và #ffffff, thứ tự cố định, không quay vòng). */
+:root {
+  --lab-c1: #338ced; --lab-c2: #e76624; --lab-c3: #00a888; --lab-c4: #d28e05;
+  --lab-c5: #e24d8b; --lab-c6: #0aac23; --lab-c7: #9887ef; --lab-c8: #eb6263;
+  --lab-cell: #101b28;
+}
+html[data-theme="light"] {
+  --lab-c1: #257de0; --lab-c2: #f47230; --lab-c3: #00b894; --lab-c4: #f2a600;
+  --lab-c5: #ee7fac; --lab-c6: #008a17; --lab-c7: #6a4ce2; --lab-c8: #ec4647;
+  --lab-cell: #f5f7fb;
+  /* Danh sách gợi ý mã (.ss-pop) dùng màu --fa-*: bản sáng như trang Đồ thị kỹ thuật. */
+  --fa-line: #e0e3eb; --fa-row-a: #f0f3fa; --fa-row-b: #f8f9fd; --fa-text: #131722; --fa-dim: #6b6e78; --fa-tab: #2962ff;
+  --fa-panel: #ffffff; --fa-up: #057a6a; --fa-down: #d1192a; --fa-ref: #946b00;
+}
+
+.lab { display: grid; gap: var(--gutter); padding: var(--gutter); }
+.lab-tabs { margin: 0; overflow-x: auto; scrollbar-width: none; }
+.lab-tabs::-webkit-scrollbar { display: none; }
+.lab-tabs button { flex: none; white-space: nowrap; }
+.lab-pane { display: grid; gap: var(--gutter); min-width: 0; align-content: start; }
+.lab-pane[hidden] { display: none; }
+.lab-side { display: grid; gap: var(--sp-3); align-content: start; }
+.lab-side h2 { font-size: 16px; }
+.lab-main { display: grid; gap: var(--gutter); min-width: 0; align-content: start; }
+.lab-side .form-hint { margin: 0; }
+.lab-row { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
+.lab-row > .input { flex: 1 1 130px; min-width: 0; }
+.lab-add { display: flex; gap: 6px; }
+.lab-add .input { flex: 1; min-width: 0; text-transform: uppercase; }
+.lab-add .input::placeholder { text-transform: none; }
+.lab-seg { flex-wrap: wrap; }
+.lab-seg button { flex: 1 1 auto; min-height: 36px; white-space: nowrap; }
+.lab-check { display: flex; align-items: center; gap: 8px; min-height: var(--tap); font-size: var(--fs-md); cursor: pointer; }
+.lab-check input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); flex: none; }
+
+/* Thẻ kết quả */
+.lab-card { min-width: 0; }
+.lab-card h2 { font-size: 15px; }
+.lab-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin-bottom: var(--sp-2); }
+.lab-head .lab-seg button { min-height: 30px; padding: 0 9px; font-size: var(--fs-sm); }
+.lab-note { margin: var(--sp-2) 0 0; font-size: var(--fs-sm); line-height: 1.55; color: var(--text-dim); }
+.lab-note b { color: var(--text); font-weight: 600; }
+.lab-lead { margin: 0; font-size: var(--fs-base); line-height: 1.6; }
+.lab-lead b.up, .lab-lead b.down { font-weight: 700; }
+.lab-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 6px; }
+.lab-title h2 { font-size: 20px; }
+.lab-title span { color: var(--text-dim); font-size: var(--fs-sm); }
+.lab-grid2 { display: grid; gap: var(--gutter); min-width: 0; }
+.lab-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 4px; font-size: var(--fs-sm); color: var(--text-dim); }
+.lab-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.lab-legend i { width: 14px; height: 3px; border-radius: 2px; background: currentColor; }
+.lab-legend i.dash { background: repeating-linear-gradient(90deg, currentColor 0 4px, transparent 4px 7px); }
+.lab-legend i.dot { width: 9px; height: 9px; border-radius: 50%; }
+.lab-legend i.area { height: 10px; border-radius: 3px; opacity: 0.35; }
+
+/* Ô số liệu */
+.lab-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); }
+.lab-kpi { padding: 10px 12px; background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius-sm); min-width: 0; }
+.lab-kpi span { display: block; font-size: var(--fs-sm); color: var(--text-dim); }
+.lab-kpi b { display: block; margin-top: 2px; font-size: 19px; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.lab-kpi small { display: block; font-size: var(--fs-xs); color: var(--text-dim); }
+
+/* Bảng số liệu */
+.lab-table { width: 100%; border-collapse: collapse; font-size: var(--fs-md); }
+.lab-table th, .lab-table td { padding: 6px 8px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--grid); }
+.lab-table th:first-child, .lab-table td:first-child { text-align: left; }
+.lab-table td.txt, .lab-table th.txt { text-align: left; }
+.lab-table tr.hl td { background: var(--accent-soft); }
+.lab-table .sig { color: var(--accent); }
+.lab-table input.input { height: 34px; font-size: 14px; padding: 0 8px; text-align: right; }
+
+/* Bảng nhiệt */
+.lab-heat-wrap { overflow: auto; -webkit-overflow-scrolling: touch; }
+.lab-heat { width: 100%; border-collapse: separate; border-spacing: 2px; font-size: var(--fs-sm); }
+.panel .lab-heat tbody tr:nth-child(even), .panel .lab-heat tbody tr:hover { background: none !important; }
+.lab-heat th { font-weight: 600; color: var(--text-dim); text-align: center; padding: 2px 4px; white-space: nowrap; }
+.lab-heat th.hl { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.lab-heat tbody th { position: sticky; left: 0; z-index: 1; text-align: left; background: var(--bg-panel); }
+.lab-heat td { min-width: 42px; height: 28px; padding: 0 4px; text-align: center; border-radius: 4px; background: var(--lab-cell); color: var(--text); white-space: nowrap; }
+.lab-heat td.na { background: none; color: var(--text-dim); }
+.lab-heat td.sum { font-weight: 700; }
+.lab-heat td.live { outline: 1px dashed var(--border-strong); outline-offset: -1px; }
+.lab-heat tr.foot td, .lab-heat tr.foot th { font-weight: 700; }
+.lab-heat td[data-tip] { cursor: default; }
+.lab-heat td[data-pair] { cursor: pointer; }
+.lab-heat td.sel { box-shadow: inset 0 0 0 2px var(--text); }
+@media (hover: hover) { .lab-heat td[data-tip]:hover { box-shadow: inset 0 0 0 1.5px var(--text-dim); } }
+
+/* Thanh ngang */
+.lab-hbars { display: grid; gap: 6px; }
+.lab-hb { display: grid; grid-template-columns: minmax(64px, 110px) minmax(0, 1fr) auto; align-items: center; gap: 8px; font-size: var(--fs-md); }
+.lab-hb-l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lab-hb-t { height: 12px; border-radius: 6px; background: var(--lab-cell); overflow: hidden; }
+.lab-hb-t i { display: block; height: 100%; border-radius: 6px; }
+.lab-hb b { min-width: 52px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Thẻ mã đã chọn */
+.lab-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.lab-chip { display: inline-flex; align-items: center; gap: 2px; min-height: 34px; padding: 0 4px 0 12px; border: 1px solid var(--border); border-radius: var(--radius-pill);
+  background: var(--bg-elev); font-size: var(--fs-md); font-weight: 600; }
+.lab-chip button { display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 50%; background: none; color: var(--text-dim); font-size: 17px; line-height: 1; cursor: pointer; }
+.lab-chip button:hover { color: var(--down); background: var(--tint); }
+.lab-pill { min-height: 34px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius-pill); background: none; color: var(--text-dim); font-size: var(--fs-md); cursor: pointer; }
+.lab-pill:hover { color: var(--text); border-color: var(--border-strong); }
+.lab-pill.active { color: var(--text); background: var(--accent-soft); border-color: transparent; }
+
+/* Biểu đồ SVG */
+.lab-chart { min-width: 0; }
+.lab-svg { display: block; max-width: 100%; touch-action: pan-y; }
+.lab-grid { stroke: var(--grid); stroke-width: 1; }
+.lab-grid.zero { stroke: var(--border-strong); }
+.lab-axis { fill: var(--text-dim); font-size: 11px; font-variant-numeric: tabular-nums; }
+.lab-axis.hl { fill: var(--text); font-weight: 700; }
+.lab-sub { fill: var(--text-dim); font-size: 10px; font-variant-numeric: tabular-nums; }
+.lab-val { fill: var(--text); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.lab-end { fill: var(--text); font-size: 11px; }
+.lab-bar.faded { opacity: 0.4; }
+.lab-focus { fill: var(--tint); pointer-events: none; }
+.lab-line { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.lab-line.faded { opacity: 0.35; }
+.lab-band { stroke: none; }
+.lab-hline, .lab-vline { stroke: var(--text-dim); stroke-dasharray: 4 4; stroke-width: 1; }
+.lab-cross { stroke: var(--text-dim); stroke-width: 1; pointer-events: none; }
+.lab-dot { stroke: var(--bg-panel); stroke-width: 1.5; }
+.lab-star { stroke: var(--bg-panel); stroke-width: 1.5; }
+.lab-ring { fill: none; stroke: var(--text); stroke-width: 1.5; pointer-events: none; }
+.lab-cloud { fill: none; stroke-linecap: round; }
+.lab-ptlabel { fill: var(--text); font-size: 11px; font-weight: 600; paint-order: stroke; stroke: var(--bg-panel); stroke-width: 3px; }
+
+.lab-tip { position: fixed; z-index: 80; max-width: 270px; padding: 8px 10px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--bg-elev);
+  box-shadow: var(--pop-shadow); font-size: var(--fs-sm); line-height: 1.5; pointer-events: none; font-variant-numeric: tabular-nums; }
+.lab-tip[hidden] { display: none; }
+.lab-tip b { display: block; }
+.lab-tip span { display: flex; justify-content: space-between; gap: 14px; }
+.lab-tip i { font-style: normal; color: var(--text-dim); }
+.lab-tip u { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; text-decoration: none; }
+.lab-tip p { margin: 4px 0 0; color: var(--text-dim); }
+
+.lab-details summary { display: flex; align-items: center; min-height: var(--tap); color: var(--text-dim); font-size: var(--fs-md); cursor: pointer; }
+.lab-details[open] summary { color: var(--text); }
+.lab-details ul { margin: 0; padding-left: 18px; font-size: var(--fs-sm); line-height: 1.6; color: var(--text-dim); }
+.lab-prog { height: 4px; border-radius: 2px; background: var(--lab-cell); overflow: hidden; }
+.lab-prog i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 0.2s; }
+.lab-load { display: grid; gap: 8px; padding: 18px 0; color: var(--text-dim); font-size: var(--fs-md); }
+.lab-skel { height: 180px; border-radius: var(--radius-sm); }
+
+@media (min-width: 600px) {
+  .lab-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (min-width: 900px) {
+  .lab-pane { grid-template-columns: 300px minmax(0, 1fr); align-items: start; }
+  .lab-grid2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lab-span { grid-column: 1 / -1; }
+}
+/* Từ 1200px (body.fitpage-xl): gói trong 1 màn hình, cột thiết lập và cột kết quả tự cuộn. */
+@media (min-width: 1200px) and (min-height: 560px) {
+  body.fitpage-xl .lab { grid-template-rows: auto minmax(0, 1fr); }
+  body.fitpage-xl .lab-pane { grid-template-columns: 320px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); align-items: stretch; min-height: 0; }
+}
