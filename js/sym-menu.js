@@ -126,6 +126,21 @@
     if (!x && !y) { const r = el.getBoundingClientRect(); x = r.left + 8; y = r.bottom + 2; } // mở bằng phím menu
     if (open(el, x, y)) e.preventDefault();
   });
+  // Bảng có dòng bấm được (tr[tabindex]): mũi tên lên / xuống chuyển dòng đang chọn, Home / End về đầu / cuối.
+  document.addEventListener('keydown', (e) => {
+    if (menu || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.defaultPrevented) return;
+    const tr = document.activeElement;
+    if (!tr || tr.tagName !== 'TR' || !tr.hasAttribute('tabindex')) return;
+    const k = e.key;
+    if (k !== 'ArrowDown' && k !== 'ArrowUp' && k !== 'Home' && k !== 'End') return;
+    const rows = Array.prototype.filter.call(tr.parentNode.children, (r) => r.tagName === 'TR' && r.hasAttribute('tabindex') && r.offsetParent !== null);
+    const i = rows.indexOf(tr);
+    const j = k === 'Home' ? 0 : k === 'End' ? rows.length - 1 : i + (k === 'ArrowDown' ? 1 : -1);
+    if (i < 0 || j < 0 || j >= rows.length || j === i) return;
+    e.preventDefault();
+    rows[j].focus();
+    if (rows[j].scrollIntoView) rows[j].scrollIntoView({ block: 'nearest' });
+  });
   document.addEventListener('pointerdown', (e) => { if (menu && !menu.contains(e.target)) close(false); }, true);
   window.addEventListener('scroll', () => close(false), true);
   window.addEventListener('blur', () => close(false));
