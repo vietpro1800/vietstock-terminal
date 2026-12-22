@@ -1021,6 +1021,7 @@
     const uni = VST.universe;
     pal.items = VST.palette.search($('palette-input').value, {
       commands: paletteCommands(),
+      notes: (function () { try { return JSON.parse(localStorage.getItem('vst.symnotes.v1')) || {}; } catch (e) { return {}; } })(),
       recent: paletteRecent().filter((r) => r.kind === 'symbol' || (r.id !== current && allowed.some((p) => p.id === r.id))),
       pages: allowed.filter((p) => p.id !== current),
       symbols: uni ? uni.all : [],
@@ -1032,7 +1033,7 @@
     $('palette-list').innerHTML = pal.items.length ? pal.items.map(function (it, i) {
       return '<li role="option" data-i="' + i + '" class="palette-item' + (i === pal.index ? ' active' : '') + '"' +
         (i === pal.index ? ' aria-selected="true"' : '') + '>' +
-        '<span class="palette-kind ' + it.kind + '">' + (it.kind === 'symbol' ? 'Mã' : it.kind === 'cmd' ? 'Lệnh' : 'Trang') + '</span>' +
+        '<span class="palette-kind ' + it.kind + '">' + (it.kind === 'symbol' ? 'Mã' : it.kind === 'cmd' ? 'Lệnh' : it.kind === 'note' ? 'Ghi chú' : 'Trang') + '</span>' +
         '<b>' + esc(it.label) + '</b><span class="palette-hint-text">' + esc(it.hint) + '</span>' +
         (it.recent ? '<span class="palette-recent">Gần đây</span>' : '') + '</li>';
     }).join('') : '<li class="palette-empty">Không tìm thấy. Gõ mã cổ phiếu (ví dụ HPG), tên trang, hoặc ">" để xem các lệnh.</li>';

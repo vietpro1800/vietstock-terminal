@@ -231,7 +231,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     → Đồ thị kỹ thuật, Tổng quan mã (VN `overview.html`, Mỹ `us.html`), Phân tích hội chẩn, Thêm vào danh mục theo dõi (`vst.board.v1`), Sao chép mã; Shift + chuột phải = menu gốc.
     Trang Coin (`data-market="cr"`) bỏ qua; Forex chỉ Đồ thị + Sao chép. Mã mới hiện trên trang nên gắn `data-sym` để có menu. Kiểm thử: `node tests/sym-menu.test.js`.
     Cùng file: **thẻ xem nhanh** `.sym-pv` khi giữ chuột ~0,65 giây trên mã (trang CK VN có `data.js`): giá cuối, thay đổi, 1T / 3T, KL/TB20, đường giá 3 tháng (`VndirectSource` nến ngày, nhớ 5 phút; hàm thuần `summary`, `spark`);
-    Mục "Ghi chú cho <mã>…" mở hộp `.sym-note` (Ctrl+Enter lưu, Esc đóng), lưu `localStorage` `vst.symnotes.v1` `{ MÃ: { text, at } }` (chỉ trên máy, ≤ 300 mã × 500 ký tự, hàm thuần `setNote`); thẻ xem nhanh hiện ghi chú.
+    Mục "Ghi chú cho <mã>…" mở hộp `.sym-note` (Ctrl+Enter lưu, Esc đóng), lưu `localStorage` `vst.symnotes.v1` `{ MÃ: { text, at } }` (chỉ trên máy, ≤ 300 mã × 500 ký tự, hàm thuần `setNote`); thẻ xem nhanh hiện ghi chú; ô tìm nhanh tìm cả trong nội dung ghi chú (`src.notes`, kết quả `kind: 'note'`).
     Chuột phải vào hàng tiêu đề (`thead`) của bảng → Sao chép bảng (TSV, dán vào Excel) / Tải CSV (hàm thuần `toTsv`, `toCsv`; chỉ các dòng đang hiện, bảng có `data-no-copy` bỏ qua).
     bỏ qua Đồ thị kỹ thuật, Bảng giá, bản đồ nhiệt / dòng tiền, phần tử có `title`, vùng `data-no-preview`; tắt bằng lệnh trong ô tìm nhanh (`localStorage` `vst.symPreview` = `off`).
     Tiêu đề cột sắp xếp được: đặt `data-sort` (+ `aria-sort` khi đang xếp) trên `th` trong `.panel` là tự có con trỏ tay, màu nhấn cột đang xếp, ↕ khi rê chuột.
