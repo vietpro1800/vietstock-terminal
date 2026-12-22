@@ -48,4 +48,9 @@ test('kết luận theo luật, phân bố đủ số lần, danh sách hôm nay
   const h = C.hist([-0.95, -0.6, -0.05, 0, 0.05, 0.69, 0.7, 3]); ok(h.reduce((a, x) => a + x.n, 0) === 8); ok(h[0].n === 1 && h[1].n === 1 && h[13].n === 3, JSON.stringify(h.map((x) => x.n)));
   const now = C.today(set, { days: 'mid' }, 0); ok(now.length > 0 && now.every((x) => x.day === set.session && x.g.days === 'mid'));
 });
+test('tự tìm bộ điều kiện: phần đo lại nằm sau phần chọn và cách ít nhất thời gian giữ', function () {
+  const r = C.returns(set, { hold: 5, fee: 0.0015, tax: 0.001 }), s = C.search(set, r, 5, 10);
+  ok(s.from > s.cut + 5, s.from + ' ' + s.cut); ok(s.list.length === 10 && s.tried > 200); ok(s.list.every((x, i) => !i || s.list[i - 1].a.t >= x.a.t));
+  const t = C.test(set, r, s.list[0].filter, 5); ok(t.n >= s.list[0].a.n + s.list[0].b.n); ok(t.under != null && Math.abs(t.under) < 0.1);
+});
 console.log(pass + ' đạt, ' + fail + ' lỗi'); process.exit(fail ? 1 : 0);

@@ -52,7 +52,7 @@
           for (let t = start - start % 86400; t <= NOW; t += 86400) {
             const wd = new Date(t * 1000).getUTCDay();
             if (!c && (!wd || wd === 6)) continue;
-            const o = p;
+            const o = p * (1 + gauss(r) * 0.004);
             p *= Math.exp(mu + beta * (market[t] || 0) + gauss(r) * vol);
             out.push({ time: t, open: o, high: Math.max(o, p) * 1.006, low: Math.min(o, p) * 0.994, close: p, volume: Math.round(1e6 * (0.5 + r())) });
           }
@@ -60,7 +60,24 @@
           if (VST.universe && VST.universe.info[sym]) { const f = (12 + Math.abs(hash(sym)) % 58) / p; out.forEach(function (b) { ['open', 'high', 'low', 'close'].forEach(function (k) { b[k] *= f; }); }); }
           return cache[sym] = out;
         }
-        const range = function (sym, from, to) {
+        // Nến phút giả: phiên 9:15 – 14:45 giờ VN (coin: cả ngày), khối lượng hình chữ U.
+        function minutes(sym, from, to, res) {
+          const step = +res * 60, r = rng(hash(sym) + 5), out = [], c = crypto(sym);
+          let p = bars(sym)[bars(sym).length - 1].close;
+          for (let d = Math.floor(from / 86400) * 86400; d <= to; d += 86400) {
+            const wd = new Date(d * 1000).getUTCDay();
+            if (!c && (!wd || wd === 6)) continue;
+            const a = c ? 0 : 2.25 * 3600, b = c ? 86400 : 7.75 * 3600;
+            for (let t = a; t < b; t += step) {
+              if (!c && t >= 4.5 * 3600 && t < 6 * 3600) continue;
+              const o = p, u = (t - a) / (b - a); p *= 1 + gauss(r) * 0.002 + (u < 0.1 ? 0.0004 : u > 0.9 ? -0.0003 : 0);
+              out.push({ time: d + t, open: o, high: Math.max(o, p) * 1.001, low: Math.min(o, p) * 0.999, close: p, volume: Math.round(1e5 * (0.5 + 4 * (u - 0.5) * (u - 0.5) + r() * 0.3)) });
+            }
+          }
+          return out;
+        }
+        const range = function (sym, from, to, res) {
+          if (res && res !== 'D') return Promise.resolve(minutes(sym, from, to, res));
           const b = bars(sym).filter(function (x) { return x.time >= from && x.time <= to; });
           return new Promise(function (ok, no) { setTimeout(function () { if (sym === 'ZZZ') no(new VST.DataError('Không có dữ liệu cho mã ZZZ.')); else ok(b); }, 60); });
         };

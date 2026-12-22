@@ -21,7 +21,7 @@
       cung: -1,                  // chi cung đang chọn trên lá số
       purpose: '',               // việc đang chọn ngày ở tab Lịch ('' = không lọc)
       partner: loadPartner(),    // ngày sinh người xem tuổi cùng (tab Tuổi), chỉ máy này
-      dirty: { chart: true, cal: true, age: true, trade: true, dich: true },
+      dirty: { chart: true, cal: true, age: true, trade: true, dich: true, bazi: true },
       dichMode: 'sym', dichAt: Date.now(),
     };
     const panel = $('tv-panel');
@@ -69,7 +69,7 @@
       if (tab === 'cal') { el.innerHTML = calHtml(); return; }
       if (tab === 'dich') { el.innerHTML = dichHtml(); return; }
       if (!S.birth) { el.innerHTML = askHtml(); return; }
-      el.innerHTML = tab === 'chart' ? chartHtml() : tab === 'age' ? ageHtml() : tradeHtml();
+      el.innerHTML = tab === 'chart' ? chartHtml() : tab === 'age' ? ageHtml() : tab === 'bazi' ? baziHtml() : tradeHtml();
     }
     function markDirty(list) { list.forEach((k) => { S.dirty[k] = true; }); render(S.tab); }
 
@@ -391,6 +391,49 @@
         '<p class="tv-hint">Gộp độ hợp tuổi, can ngày với hành của mã và quẻ Mai Hoa theo mã lúc này. Bấm mã để vào điện. Chỉ để vui.</p></div>';
     }
 
+    // ---------- Tứ trụ (Bát tự) ----------
+    function baziHtml() {
+      const z = P.bazi(S.birth);
+      if (!z) return askHtml();
+      const cols = z.pillars.map(function (p) {
+        return '<div class="tv-bz-col' + (p.label === 'Ngày' ? ' day' : '') + '"><span class="tv-bz-lbl">' + p.label + '</span>' +
+          '<span class="tv-bz-god">' + esc(p.god) + '</span>' +
+          '<b class="tv-bz-ch tve-' + elCls(p.canEl) + '">' + esc(T.CAN[p.can]) + '</b><b class="tv-bz-ch tve-' + elCls(p.chiEl) + '">' + esc(T.CHI[p.chi]) + '</b>' +
+          '<span class="tv-bz-hid">' + p.hidden.map((h) => '<i class="tve-' + elCls(h.el) + '" title="' + esc(h.god) + '">' + esc(h.name) + '</i>').join(' ') + '</span>' +
+          '<small>' + esc(p.napAm) + '</small></div>';
+      }).join('');
+      const maxW = Math.max.apply(null, T.ELEMENTS.map((e) => z.weight[e]));
+      const bars = T.ELEMENTS.map((e) => '<div class="tv-bz-bar"><span>' + e + '</span><i class="tve-' + elCls(e) + '" style="--w:' + Math.round(z.weight[e] / maxW * 100) + '%"></i>' +
+        '<b>' + z.count[e] + ' chữ · ' + String(z.weight[e]).replace('.', ',') + '</b></div>').join('');
+      const gods = {};
+      z.pillars.forEach((p) => { if (p.god !== 'Nhật chủ') gods[p.god] = 1; p.hidden.forEach((h) => { gods[h.god] = 1; }); });
+      const fi = P.industryFit(z.dung[0]);
+      return '<div class="tv-card"><h3>Tứ trụ năm ' + esc(z.pillars[3].name) + ' (năm tiết khí ' + z.solarYear + ')</h3><div class="tv-bz">' + cols + '</div>' +
+          '<p class="tv-hint">Thứ tự Giờ, Ngày, Tháng, Năm. Dòng trên mỗi trụ là thập thần so với nhật chủ; chữ nhỏ là can tàng trong chi. Năm đổi ở Lập xuân, tháng đổi theo tiết khí, tính theo cả ngày.</p></div>' +
+        '<div class="tv-card"><h3>Ngũ hành trong bát tự</h3><div class="tv-bz-bars">' + bars + '</div>' +
+          (z.missing.length ? '<p>Khuyết hành: <b>' + esc(z.missing.join(', ')) + '</b>.</p>' : '<p>Đủ cả năm hành.</p>') +
+          '<p class="tv-hint">Số đầu là số chữ trong 8 chữ; số sau tính cả can tàng và nhân đôi chi tháng (lệnh tháng).</p></div>' +
+        '<div class="tv-card"><h3>Nhật chủ ' + esc(T.CAN[z.dayCan]) + ' (' + esc(z.dayEl) + ')</h3>' +
+          '<p>Phe trợ giúp (cùng hành và hành sinh cho nhật chủ) chiếm <b>' + z.supportRatio + '%</b>: thân <b>' + (z.strong ? 'vượng' : 'nhược') + '</b>.</p>' +
+          '<p>Gợi ý hành cần bổ sung (dụng thần, cách tính đơn giản): <span class="tv-chips">' + z.dung.map((e) => '<span class="ok">' + esc(e) + '</span>').join('') + '</span></p>' +
+          '<p class="tv-hint">' + (z.strong ? 'Thân vượng nên cần hành mình sinh ra (tiết khí) và hành mình khắc (tài) để cân bằng.' : 'Thân nhược nên cần hành sinh cho mình (ấn) và cùng hành (tỷ) để nâng đỡ.') + '</p>' +
+          '<p>Ngành theo dụng thần ' + esc(z.dung[0]) + ': <span class="tv-chips">' + fi.same.slice(0, 8).map((x) => '<span>' + esc(x) + '</span>').join('') + '</span></p></div>' +
+        luckHtml(z) +
+        '<div class="tv-card"><h3>Thập thần trong lá số</h3><dl class="tv-dl">' + Object.keys(gods).map((g) =>
+          '<div><dt>' + esc(g) + '</dt><dd>' + esc(P.THAP_THAN_Y[g]) + '</dd></div>').join('') + '</dl></div>';
+    }
+
+    function luckHtml(z) {
+      const L = P.baziLuck(S.birth, { nowMs: Date.now() });
+      if (!L) return '';
+      return '<div class="tv-card"><h3>Đại vận Tứ trụ</h3>' +
+        '<p>Khởi vận năm ' + L.start + ' tuổi, đi ' + (L.forward ? 'thuận' : 'nghịch') + ' (' + L.days + ' ngày tới tiết ' + (L.forward ? 'sau' : 'trước') + ', chia 3). ' +
+          'Năm ' + L.year.y + ' (' + esc(L.year.name) + ') là năm <b>' + esc(L.year.god) + '</b> với bạn: ' + esc(P.THAP_THAN_Y[L.year.god]) + '.</p>' +
+        '<div class="tv-luck">' + L.list.map((x) => '<div class="tv-luck-c' + (x.now ? ' now' : '') + '"><small>' + x.from + '–' + x.to + ' tuổi</small>' +
+          '<b class="tve-' + elCls(x.el) + '">' + esc(x.name) + '</b><span>' + esc(x.god) + '</span><small>từ ' + x.year + '</small></div>').join('') + '</div>' +
+        '<p class="tv-hint">Ô viền vàng là đại vận đang đi (tính theo tuổi tròn năm dương lịch).</p></div>';
+    }
+
     // ---------- Kinh Dịch (Mai Hoa Dịch số) ----------
     function hexSvg(h, moving) {
       const rows = h.lines.map(function (b, i) {
@@ -510,10 +553,10 @@
       tab: () => S.tab,
       setBirth: function (b) {
         S.birth = b; S.cung = -1;
-        markDirty(['chart', 'cal', 'age', 'trade']);
+        markDirty(['chart', 'cal', 'age', 'trade', 'bazi']);
       },
       setSymbol: function (sym) { S.sym = sym; markDirty(['trade', 'dich']); },
-      refresh: function () { markDirty(['chart', 'cal', 'age', 'trade', 'dich']); },
+      refresh: function () { markDirty(['chart', 'cal', 'age', 'trade', 'dich', 'bazi']); },
     };
   }
 

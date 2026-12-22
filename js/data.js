@@ -122,7 +122,7 @@ window.VST = window.VST || {};
           const sym = list[next++];
           try {
             const at = Date.now();
-            out[sym] = { bars: await this.getHistory(sym, tf) };
+            out[sym] = { bars: useCache ? await this._hedged(sym, tf) : await this.getHistory(sym, tf) };
             if (useCache) fetched[sym] = { at: at, from: Math.floor(at / 1000) - tf.days * 86400, bars: out[sym].bars };
           } catch (err) {
             out[sym] = { error: err };
@@ -140,6 +140,22 @@ window.VST = window.VST || {};
       await Promise.all(workers);
       if (useCache) DailyBarCache.store(fetched);
       return out;
+    }
+
+    // Lô lớn: một lệnh bị treo không được bắt cả trang chờ. Quá HEDGE_MS chưa trả lời thì hỏi thêm một lần nữa, lấy bên nào xong trước.
+    _hedged(symbol, tf) {
+      const self = this;
+      return new Promise(function (resolve, reject) {
+        let pending = 1, timer = null;
+        const ok = function (bars) { clearTimeout(timer); resolve(bars); };
+        const fail = function (e) { if (--pending <= 0) { clearTimeout(timer); reject(e); } };
+        self.getHistory(symbol, tf).then(ok, fail);
+        timer = setTimeout(function () {
+          pending++;
+          const to = Math.floor(Date.now() / 1000) + 1;
+          self._fetchBars(symbol, 'D', to - tf.days * 86400, to).then(ok, fail);
+        }, HEDGE_MS);
+      });
     }
 
     // Nến ngày nhiều mã một lệnh: API finfo stock_prices, giá điều chỉnh (adOpen…adClose) và khối lượng khớp lệnh trùng từng con số
@@ -195,6 +211,7 @@ window.VST = window.VST || {};
     }
   }
 
+  const HEDGE_MS = 4000;    // lô lớn: chờ quá ngần này thì hỏi lại song song
   const BULK_MIN = 60;      // ít mã hơn thì tải từng mã
   const BULK_ROWS = 15000;  // số dòng tối đa một lô (~1,6 MB chữ, máy chủ trả trong ~2 giây)
 
@@ -3295,7 +3312,7 @@ window.VST = window.VST || {};
       for (let i = 0; i < items.length; i += 40) groups.push(items.slice(i, i + 40));
       const one = async function (group) {
         const ys = group.map(function (a) { return a.yahoo; });
-        const rows = await this._cached('q|' + ys.join(','), US_TTL.quotes, function () { return self._quotes(ys); });
+        const rows = await self._cached('q|' + ys.join(','), US_TTL.quotes, function () { return self._quotes(ys); });
         const byY = {};
         rows.forEach(function (r) { byY[String(r[0]).replace(/\./g, '-')] = r; });
         group.forEach(function (a) {
@@ -3607,7 +3624,92 @@ window.VST = window.VST || {};
 
   VST.VersionSource = VersionSource;
   VST.WorldSource = WorldSource;
+  // Kho giá đóng cửa ~330 phiên của S&P 500 và Nasdaq 100 cho các thẻ Nhiệt kế, Độ rộng, RS ở trang Chứng khoán Mỹ.
+  // → { dates, syms: { MÃ: { ex: 'sp500 ndx', c: [giá | null] } } } (cùng dạng kho của MaBreadthSource). Lần đầu tải nến từng mã (~540 lệnh, chỉ khi người dùng bấm);
+  // sau đó lưu IndexedDB `us.close.v1`, mỗi phiên mới chỉ thêm giá đóng cửa từ quotes() (~14 lệnh). Quá 14 ngày hoặc thiếu từ 2 phiên thì tải lại cả kho.
+  class UsCloseSource {
+    constructor(opts) {
+      opts = opts || {};
+      this.src = opts.src || new UsSource();
+      this.kv = opts.kv || kvStore('vst-cache', 'kv');
+      this.key = 'us.close.v1';
+      this.keep = 330;
+      this.busy = null;
+    }
+
+    // Có kho lưu dùng được không (để tự hiện thẻ, không cần bấm).
+    async has() {
+      const st = await this.kv.get(this.key).catch(() => null);
+      return !!(st && st.v === 1 && st.dates && st.dates.length > 100);
+    }
+
+    // list: [{ symbol, ex }]; cal: ngày các phiên đã chốt (YYYY-MM-DD, tăng dần) theo nến S&P 500.
+    load(list, cal, onProgress) {
+      if (!this.busy) this.busy = this._load(list, cal, onProgress).finally(() => { this.busy = null; });
+      return this.busy;
+    }
+
+    async _load(list, cal, onProgress) {
+      cal = cal.slice(-this.keep);
+      const end = cal[cal.length - 1];
+      let st = await this.kv.get(this.key).catch(() => null);
+      if (st && st.v === 1 && Date.now() - st.built < 14 * 86400000) {
+        const at = cal.indexOf(st.dates[st.dates.length - 1]);
+        if (at === cal.length - 1) return st;
+        if (at === cal.length - 2) {
+          const q = await this.src.quotes(Object.keys(st.syms)).catch(() => ({}));
+          const m = UsCloseSource.append(st, end, q);
+          if (m) {
+            if (m.redo.length) await this._bars(m.redo.map((s) => ({ symbol: s, ex: st.syms[s].ex })), m.store, null);
+            await this.kv.set(this.key, m.store);
+            return m.store;
+          }
+        }
+      }
+      st = { v: 1, built: Date.now(), dates: cal, syms: {} };
+      const bad = await this._bars(list, st, onProgress);
+      if (bad > list.length * 0.3) throw new DataError('Chỉ tải được ' + (list.length - bad) + ' trong ' + list.length + ' mã, chưa đủ để tính. Hãy thử lại sau.');
+      await this.kv.set(this.key, st);
+      return st;
+    }
+
+    async _bars(list, st, onProgress) {
+      const ex = {};
+      list.forEach((x) => { ex[x.symbol] = x.ex; });
+      const res = await this.src.getHistoryBatch(list.map((x) => x.symbol), { resolution: 'D', days: 500 }, onProgress, 8);
+      let bad = 0;
+      Object.keys(ex).forEach(function (s) {
+        const b = res[s] && res[s].bars;
+        if (!b || !b.length) { bad++; return; }
+        const m = {};
+        b.forEach((x) => { if (x.close > 0) m[new Date(x.time * 1000).toISOString().slice(0, 10)] = x.close; });
+        st.syms[s] = { ex: ex[s], c: st.dates.map((d) => m[d] || null) };
+      });
+      return bad;
+    }
+  }
+
+  // Thêm một phiên vào kho từ giá quotes(): giá khớp cuối đúng ngày `date`, hoặc giá đóng cửa trước nếu phiên sau đã bắt đầu.
+  // → { store, redo: mã có giá đóng cửa trước lệch > 1% (chia tách…) phải tải lại nến } | null khi quá ít mã có giá.
+  UsCloseSource.append = function (st, date, quotes) {
+    const nyDay = (s) => VST.usMarket.nyParts(s * 1000).date;
+    const out = { v: 1, built: st.built, dates: st.dates.slice(1).concat(date), syms: {} }, redo = [];
+    const last = st.dates[st.dates.length - 1];
+    let ok = 0;
+    Object.keys(st.syms).forEach(function (s) {
+      const o = st.syms[s], q = quotes[s], c = o.c;
+      const day = q && q.at ? nyDay(q.at) : null;
+      const same = day === date, p = same ? q.price : day > date && day != null ? q.prev : null;
+      if (p > 0) ok++;
+      const prev = c[c.length - 1];
+      if (same && prev > 0 && q.prev > 0 && Math.abs(q.prev / prev - 1) > 0.01) redo.push(s);
+      out.syms[s] = { ex: o.ex, c: c.slice(1).concat(p > 0 ? p : null) };
+    });
+    return last < date && ok >= Object.keys(st.syms).length * 0.9 ? { store: out, redo: redo } : null;
+  };
+
   VST.UsSource = UsSource;
+  VST.UsCloseSource = UsCloseSource;
   VST.MacroSource = MacroSource;
   VST.PowerrankStore = PowerrankStore;
   VST.SnowflakeSource = SnowflakeSource;

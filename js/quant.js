@@ -1097,6 +1097,38 @@
     });
   }
 
+  // Lưới cho chiến lược tự ghép: tối đa 2 chu kỳ khác nhau xuất hiện trong quy tắc (vd. SMA 50, đỉnh 20 phiên), mỗi chu kỳ
+  // × 0,5 / 0,75 / 1 / 1,5 / 2 (mọi toán hạng cùng chu kỳ đổi cùng nhau). Trả [{ rules, label }] (luôn có bộ gốc).
+  function optRuleCandidates(rules) {
+    const base = cleanRules(rules);
+    const periods = [];
+    ['entry', 'exit'].forEach(function (sd) {
+      base[sd].conds.forEach(function (c) {
+        if (c.s != null) return;
+        [c.a, c.b].forEach(function (o) { if (o.n && periods.indexOf(o.n) < 0) periods.push(o.n); });
+      });
+    });
+    const keys = periods.slice(0, 2);
+    let combos = [{}];
+    keys.forEach(function (n) {
+      const vals = [];
+      [0.5, 0.75, 1, 1.5, 2].forEach(function (m) { const v = Math.max(2, Math.min(MAX_PERIOD, Math.round(n * m))); if (vals.indexOf(v) < 0) vals.push(v); });
+      const next = [];
+      combos.forEach(function (c) { vals.forEach(function (v) { const o = Object.assign({}, c); o[n] = v; next.push(o); }); });
+      combos = next;
+    });
+    return combos.map(function (map) {
+      const r = JSON.parse(JSON.stringify(base));
+      ['entry', 'exit'].forEach(function (sd) {
+        r[sd].conds.forEach(function (c) {
+          if (c.s != null) return;
+          [c.a, c.b].forEach(function (o) { if (o.n && map[o.n] != null) o.n = map[o.n]; });
+        });
+      });
+      return { rules: r, label: keys.map(function (n) { return 'chu kỳ ' + n + ' → ' + map[n]; }).join(', ') || 'gốc' };
+    });
+  }
+
   // Chia [start, end] thành parts đoạn bằng nhau; mỗi đoạn kiểm chứng k (k ≥ 1) được tối ưu trên toàn bộ các đoạn trước nó
   // (cửa sổ neo). Trả về [{ trainFrom, trainTo, testFrom, testTo }].
   function wfoSplits(start, end, parts) {
@@ -1501,7 +1533,8 @@
 
   // ---------- Tín hiệu hôm nay ----------
   // Mã có tín hiệu mua / bán ở phiên cuối (trong `maxAgeDays` ngày gần nhất). Trả về { buy: [mã], sell: [mã], time }.
-  function todaySignals(def, data, maxAgeDays) {
+  // minValue (tùy chọn): bỏ tín hiệu mua của mã có GTGD TB 20 phiên dưới mức này, như backtest.
+  function todaySignals(def, data, maxAgeDays, minValue) {
     const sf = signalFn(def);
     let lastT = 0;
     data.symbols.forEach(function (s) { const b = data.bars[s]; if (b && b.length) lastT = Math.max(lastT, b[b.length - 1].time); });
@@ -1511,7 +1544,7 @@
       if (!b || b.length < 2 || lastT - b[b.length - 1].time > (maxAgeDays || 5) * DAY) return;
       const sig = sf.fn(b, { index: data.index });
       const i = b.length - 1;
-      if (sig.entry[i] && !sig.exit[i]) buy.push(s);
+      if (sig.entry[i] && !sig.exit[i]) { if (!(minValue > 0) || avgValue(b, i, 20) >= minValue) buy.push(s); }
       else if (sig.exit[i]) sell.push(s);
     });
     return { buy: buy, sell: sell, time: lastT };
@@ -1637,6 +1670,7 @@
     blend: blend,
     stockOk: stockOk,
     optCandidates: optCandidates,
+    optRuleCandidates: optRuleCandidates,
     wfoSplits: wfoSplits,
     optScore: optScore,
     chainEquity: chainEquity,

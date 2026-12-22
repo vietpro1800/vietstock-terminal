@@ -186,6 +186,38 @@
     } finally { Date.now = realNow; }
   });
 
+  await test('lô lớn: một lệnh treo thì hỏi lại, không bắt cả lô chờ', async function () {
+    const src = new VST.VndirectSource({ batchSize: 10 });
+    const bars = [{ time: 1, open: 1, high: 1, low: 1, close: 1, volume: 1 }];
+    const realSet = globalThis.setTimeout;
+    let again = 0;
+    src.getHistory = () => new Promise(() => {}); // treo mãi
+    src._fetchBars = async () => { again++; return bars; };
+    globalThis.setTimeout = (fn, ms) => realSet(fn, Math.min(ms, 5));
+    try {
+      eq((await src._hedged('HPG', { days: 30 })).length, 1); eq(again, 1);
+      src.getHistory = async () => { throw new Error('không có mã'); };
+      let msg = '';
+      await src._hedged('XXX', { days: 30 }).catch((e) => { msg = e.message; });
+      eq(msg, 'không có mã', 'lỗi thật thì báo ngay'); eq(again, 1, 'không hỏi lại');
+    } finally { globalThis.setTimeout = realSet; }
+  });
+
+  await test('Mỹ: bảng giá nhiều mã và bảng dự phòng khi Nasdaq lỗi chạy thật qua quotes()', async function () {
+    ['us-universe', 'assets'].forEach((f) => require(path.join(__dirname, '../js/' + f + '.js')));
+    const src = new VST.UsSource({ url: 'https://x.test', kv: { get: async () => null, set: async () => {} } });
+    src._edge = async function (qs) {
+      if (/src=quotes/.test(qs)) return { rows: decodeURIComponent(qs.split('s=').pop()).split(',').map((y) => [y, 10, 9, 1]) };
+      const e = new Error('http'); e.kind = 'http'; e.status = 502; throw e;
+    };
+    src._direct = async () => { throw new Error('không được gọi'); };
+    const list = VST.usUniverse.stocks.slice(0, 100).map((r) => r[0]);
+    const q = await src.quotes(list);
+    eq(Object.keys(q).length, 100); eq(q[list[70]].price, 10); eq(q[list[70]].prev, 9);
+    const r = await src.screener();
+    eq(r.partial, true); ok(r.rows.length > 400, 'đủ mã: ' + r.rows.length);
+  });
+
   await test('trang ngầm: chỉ dừng trang không cần chạy nền', function () {
     globalThis.top = globalThis;
     globalThis.location = { href: 'https://example.github.io/app/index.html' };

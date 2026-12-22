@@ -132,6 +132,49 @@
     return d;
   }
 
+  // Nến ngày → nến tuần. t = thứ Hai của tuần (mọi mã cùng mốc để so cùng tuần), t0 = phiên đầu tiên có giao dịch (mốc nến tuần của Đồ thị kỹ thuật),
+  // v = khối lượng TB mỗi phiên trong tuần nên tuần đang chạy vẫn so được với các tuần trước và GTGD vẫn tính theo ngày.
+  function weekly(cols) {
+    const s = columns(cols), wk = [];
+    let cur = null;
+    for (let i = 0; i < s.n; i++) {
+      const day = Math.floor((s.t[i] + 25200) / 86400), mon = day - ((day + 3) % 7); // ngày 0 (1/1/1970) là thứ Năm
+      if (!cur || cur.k !== mon) { cur = { k: mon, t0: s.t[i], o: s.o[i], h: s.h[i], l: s.l[i], c: s.c[i], v: s.v[i], n: 1 }; wk.push(cur); } else {
+        cur.h = Math.max(cur.h, s.h[i]); cur.l = Math.min(cur.l, s.l[i]); cur.c = s.c[i]; cur.v += s.v[i]; cur.n++;
+      }
+    }
+    const f = (g) => Float64Array.from(wk, g);
+    return { n: wk.length, t: f((x) => x.k * 86400), t0: f((x) => x.t0), o: f((x) => x.o), h: f((x) => x.h), l: f((x) => x.l), c: f((x) => x.c), v: f((x) => x.v / x.n) };
+  }
+
+  // ----- Nhìn lại ngày cũ -----
+  const vnDay = (t) => Math.floor((t + 25200) / 86400);
+  // Ngày cách phiên cuối `back` phiên, theo lịch chung của các mã đưa vào (bỏ ngày chỉ có ít mã).
+  function cutDay(list, back) {
+    const cnt = new Map();
+    list.slice(0, 80).forEach((c) => { for (let i = Math.max(0, c.n - back - 40); i < c.n; i++) { const k = vnDay(c.t[i]); cnt.set(k, (cnt.get(k) || 0) + 1); } });
+    const need = Math.min(list.length, 80) * 0.3, days = Array.from(cnt.keys()).filter((k) => cnt.get(k) >= need).sort((a, b) => a - b);
+    return days.length ? days[Math.max(0, days.length - 1 - back)] : null;
+  }
+  function lastAt(c, day) { let a = 0, b = c.n; while (a < b) { const m = (a + b) >> 1; if (vnDay(c.t[m]) <= day) a = m + 1; else b = m; } return a; }
+  // Bỏ mọi nến sau `day`.
+  function cutAt(c, day) {
+    const n = day == null ? c.n : lastAt(c, day), out = { n: n };
+    ['t', 't0', 'o', 'h', 'l', 'c', 'v'].forEach((k) => { if (c[k]) out[k] = c[k].slice(0, n); });
+    return out;
+  }
+  // Mua mở cửa phiên ngay sau `day`, tính tới giá đóng cửa mới nhất: { ret, bars, hit: 'target' | 'stop' | null (mức nào chạm trước theo hình h) }.
+  function after(c, day, h) {
+    const i = lastAt(c, day);
+    if (i < 1 || i >= c.n || !(c.o[i] > 0)) return null;
+    const out = { ret: c.c[c.n - 1] / c.o[i] - 1, bars: c.n - i, hit: null };
+    if (h) for (let k = i; k < c.n && !out.hit; k++) {
+      if (h.dir > 0 ? c.l[k] <= h.stop : c.h[k] >= h.stop) out.hit = 'stop';
+      else if (h.dir > 0 ? c.h[k] >= h.target : c.l[k] <= h.target) out.hit = 'target';
+    }
+    return out;
+  }
+
   // Trung bình trượt nhanh (tổng dồn); null khi chưa đủ phiên.
   function smaFast(a, p) {
     const n = a.length, out = new Array(n).fill(null);
@@ -146,6 +189,7 @@
     const n = d.n, ind = I();
     const c = Array.from(d.c), h = Array.from(d.h), l = Array.from(d.l);
     d.minPct = opts && opts.minPct != null ? opts.minPct : 0.02;
+    d.year = opts && opts.year ? opts.year : 250; // số nến của 1 năm (khung tuần: 52)
     const a = ind.atr(h, l, c, 14);
     d.atr = new Float64Array(n);
     let sum = 0;
@@ -432,7 +476,7 @@
     if (legs.length < 2) return null;
     const first = dep(legs[0][0], legs[0][1]), lastD = dep(H1, L1), ap = d.atr[i] / d.c[i];
     if (first < Math.min(0.08, 4 * ap) || first > 0.4 || lastD > 0.12) return null;
-    if (d.c[i] < 0.75 * maxIn(d.h, i - 250, i)) return null;
+    if (d.c[i] < 0.75 * maxIn(d.h, i - d.year, i)) return null;
     // Trước nền phải có nhịp tăng đáng kể (≥ 25% hoặc 10 ATR với tài sản ít biến động).
     const s0 = legs[0][0].i;
     if (H1.p / minIn(d.l, s0 - 120, s0) - 1 < Math.min(0.25, 10 * ap)) return null;
@@ -497,7 +541,7 @@
 
     // Phá đỉnh, phá đáy.
     if (i >= 200) {
-      const w0 = Math.max(0, i - 250);
+      const w0 = Math.max(0, i - d.year);
       const hh = maxIn(h, w0, p), ll = minIn(l, w0, p);
       if (c[i] > hh) fire('high52', pct(0.5 + 0.25 * clamp((c[i] - hh) / a, 0, 1) + 0.25 * pos), { level: hh, from: argMax(h, w0, p) }, 10);
       if (c[i] < ll) fire('low52', pct(0.5 + 0.25 * clamp((ll - c[i]) / a, 0, 1) + 0.25 * (1 - pos)), { level: ll, from: argMin(l, w0, p) }, 10);
@@ -626,7 +670,7 @@
     if (dir * (c - m5) > 0) s += 30;
     if (dir * (m2 - m5) > 0) s += 25;
     if (d.ma50[i - 10] != null && dir * (m5 - d.ma50[i - 10]) > 0) s += 25;
-    const w0 = Math.max(0, i - 250);
+    const w0 = Math.max(0, i - d.year);
     if (dir > 0 ? c >= 0.85 * maxIn(d.h, w0, i) : c <= 1.15 * minIn(d.l, w0, i)) s += 20;
     return s;
   }
@@ -737,7 +781,7 @@
     res.ctx = {
       time: d.t[last], price: c, chg1: (c / d.c[last - 1] - 1) * 100, chg20: n > 20 ? (c / d.c[last - 20] - 1) * 100 : null,
       rsi: d.rsi[last], volRatio: vr, value20: val / cnt, atrPct: (d.atr[last] / c) * 100,
-      fromHigh: (c / maxIn(d.h, n - 250, last) - 1) * 100,
+      fromHigh: (c / maxIn(d.h, n - d.year, last) - 1) * 100,
       over20: d.ma20[last] ? (c / d.ma20[last] - 1) * 100 : null, over50: d.ma50[last] ? (c / d.ma50[last] - 1) * 100 : null, over200: d.ma200[last] ? (c / d.ma200[last] - 1) * 100 : null,
     };
     return res;
@@ -1006,8 +1050,22 @@
   }
 
   // Hình đang xem → bản ghi localStorage vst.pattern.mark.v1 để Đồ thị kỹ thuật vẽ lại (js/app.js, ChartView.setPatternMark).
-  function markOf(symbol, h) {
-    return { symbol: symbol, at: Date.now(), id: h.id, label: get(h.id).label + (h.forming ? ' (đang hình thành)' : ''), dir: h.dir, forming: h.forming, t: h.t, entry: h.entry, stop: h.stop, target: h.target, geo: h.geo };
+  // Khung tuần: truyền thêm cột nến tuần để đổi mốc thứ Hai sang phiên đầu tuần, đúng mốc nến của đồ thị.
+  function markOf(symbol, h, week) {
+    let geo = h.geo, t = h.t;
+    if (week && week.t0) {
+      const at = new Map();
+      for (let i = 0; i < week.t.length; i++) at.set(week.t[i], week.t0[i]);
+      const m = (x) => (at.has(x) ? at.get(x) : x);
+      t = m(t);
+      geo = Object.assign({}, geo);
+      if (geo.path) geo.path = geo.path.map((q) => [m(q[0]), q[1], q[2]]);
+      if (geo.lines) geo.lines = geo.lines.map((q) => [m(q[0]), q[1], m(q[2]), q[3]]);
+      if (geo.from != null) geo.from = m(geo.from);
+      if (geo.mark) geo.mark = [m(geo.mark[0]), geo.mark[1], geo.mark[2]];
+      if (geo.div) geo.div = [m(geo.div[0]), geo.div[1], m(geo.div[2]), geo.div[3]];
+    }
+    return { tf: week ? 'W' : 'D', symbol: symbol, at: Date.now(), id: h.id, label: (week ? get(h.id).label.replace(/phiên/g, 'tuần') + ', khung tuần' : get(h.id).label) + (h.forming ? ' (đang hình thành)' : ''), dir: h.dir, forming: h.forming, t: t, entry: h.entry, stop: h.stop, target: h.target, geo: geo };
   }
 
   // Một lượt quét nhiều mã (chạy trong Web Worker hoặc ngay trên trang nếu trình duyệt không cho tạo worker).
@@ -1101,7 +1159,7 @@
   VST.patterns = {
     PRESETS: PRESETS, pack: pack, session: session, slim: slim, filterRows: filterRows,
     HORIZONS: HORIZONS, GROUPS: GROUPS, LIST: LIST, WEIGHTS: WEIGHTS, get: get,
-    columns: columns, prepare: prepare, zigzag: zigzag, scan: scan, forward: forward, ownStats: ownStats, Market: Market,
+    columns: columns, weekly: weekly, cutDay: cutDay, cutAt: cutAt, after: after, prepare: prepare, zigzag: zigzag, scan: scan, forward: forward, ownStats: ownStats, Market: Market,
     markOf: markOf, verdict: verdict, histScore: histScore, confidence: confidence,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = VST.patterns;

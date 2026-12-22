@@ -62,6 +62,14 @@
       draw();
     }
 
+    // Người về nhất có giữ được ngôi năm sau không.
+    function keepText(qs) {
+      const q = qs.filter(function (c) { return !c.live && c.cells.length > 1; });
+      let k = 0;
+      for (let i = 1; i < q.length; i++) if (q[i].cells[0].id === q[i - 1].cells[0].id) k++;
+      return q.length < 3 ? '' : k ? 'Trong ' + (q.length - 1) + ' lần sang năm mới, người về nhất giữ được ngôi ' + k + ' lần.' : 'Chưa lần nào người về nhất giữ được ngôi sang năm sau.';
+    }
+
     function draw() {
       if (!st.src) return;
       const y = Number(st.span), from = y ? Math.floor(Date.now() / 86400000 - y * 365.25) : 0, r = A.race(st.src, { from: from, rate: st.rate / 100 });
@@ -75,7 +83,7 @@
           (r.late.length && y ? '<p class="lab-note">Xuất phát bị lùi tới ngày này vì ' + r.late.map(function (s) { return esc(env.nameOf(s)); }).join(', ') + ' chưa có giá sớm hơn.</p>' : '') + '</div>' +
         '<div class="panel lab-card"><div class="lab-head"><h2>Chặng đường</h2></div><p class="lab-legend">' + r.rows.map(function (x) { return '<span style="color:' + colorOf(x.id) + '"><i' + (x.id === 'save' ? ' class="dash"' : '') + '></i><em class="dim">' + esc(nameOf(x.id)) + '</em></span>'; }).join('') + '</p><div class="lab-chart" data-r="race"></div></div>' +
         '<div class="panel lab-card"><div class="lab-head"><h2>Bảng xếp hạng từng năm</h2></div><div class="lab-heat-wrap"><div class="lab-quilt" style="grid-template-columns:repeat(' + qs.length + ',minmax(76px,1fr))">' + qs.map(function (c) {
-            return '<div><h4>' + c.year + (c.live ? '*' : '') + '</h4>' + c.cells.map(function (x) { return '<div class="lab-q" style="--q:' + colorOf(x.id) + '" title="' + esc(nameOf(x.id)) + ' năm ' + c.year + ': ' + F.signed(x.v, 1) + '"><span>' + esc(nameOf(x.id)) + '</span><b class="' + F.cls(x.v) + '">' + F.signed(x.v, 0) + '</b></div>'; }).join('') + '</div>'; }).join('') + '</div></div><p class="lab-note">Mỗi cột là một năm, ô trên cùng là tài sản lãi nhất năm đó. Người về nhất hiếm khi giữ ngôi hai năm liền. Dấu * là năm đang chạy.</p></div>' +
+            return '<div><h4>' + c.year + (c.live ? '*' : '') + '</h4>' + c.cells.map(function (x) { return '<div class="lab-q" style="--q:' + colorOf(x.id) + '" title="' + esc(nameOf(x.id)) + ' năm ' + c.year + ': ' + F.signed(x.v, 1) + '"><span>' + esc(nameOf(x.id)) + '</span><b class="' + F.cls(x.v) + '">' + F.signed(x.v, 0) + '</b></div>'; }).join('') + '</div>'; }).join('') + '</div></div><p class="lab-note">Mỗi cột là một năm, ô trên cùng là tài sản lãi nhất năm đó. ' + keepText(qs) + ' Dấu * là năm đang chạy.</p></div>' +
         '<div class="panel lab-card"><div class="lab-head"><h2>So cả lãi lẫn rủi ro</h2></div><div class="table-scroll"><table class="lab-table"><thead><tr><th>Tài sản</th><th>Tổng lãi</th><th>Lãi mỗi năm</th><th>Biến động</th><th>Sụt sâu nhất</th><th>Lãi mỗi đơn vị rủi ro</th></tr></thead><tbody>' + rank.map(function (x) {
             return '<tr><td>' + esc(nameOf(x.id)) + '</td><td class="' + F.cls(x.total) + '">' + F.signed(x.total, 0) + '</td><td class="' + F.cls(x.cagr) + '">' + F.signed(x.cagr, 1) + '</td><td>' + F.pct(x.vol, 0) + '</td><td>' + F.signed(x.dd, 0) + '</td><td>' + (x.id === 'save' || !(x.vol > 0.005) ? '–' : F.dec((x.cagr - st.rate / 100) / x.vol, 2)) + '</td></tr>'; }).join('') + '</tbody></table></div><p class="lab-note">Cột cuối là phần lãi hơn tiết kiệm chia cho mức biến động: càng cao thì càng đáng với những lần thót tim. Giá cổ phiếu là giá đã điều chỉnh của nguồn dữ liệu, chưa trừ phí, thuế.</p></div>';
       C.lines(q('race'), { series: r.rows.map(function (x) { return { name: nameOf(x.id), color: colorOf(x.id), w: x === win ? 3 : 1.9, dash: x.id === 'save' ? '5 4' : null, pts: x.curve.map(function (v, i) { return [r.grid[i], v * st.amount]; }) }; }), log: st.log, xTicks: C.dayTicks, tipX: S.fmtDay, padL: 66,

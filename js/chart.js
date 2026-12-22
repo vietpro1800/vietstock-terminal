@@ -2593,7 +2593,7 @@ window.VST = window.VST || {};
     }
 
     // Mẫu hình từ trang Quét mẫu hình (VST.patterns.pack + mã): { symbol, label, dir, t, stop, target, geo } (giờ tính bằng giây) hoặc null.
-    // Chỉ vẽ khi ô đang xem đúng mã ở khung Ngày (mẫu được nhận diện trên nến ngày).
+    // Chỉ vẽ khi ô đang xem đúng mã ở đúng khung đã nhận diện (m.tf: 'D' ngày, 'W' tuần).
     setPatternMark(m) {
       this._pattern = m || null;
       this._drawPattern();
@@ -2606,7 +2606,7 @@ window.VST = window.VST || {};
       this.chart.removeOverlay({ groupId: PATTERN_GROUP });
       this._patternDrawn = false;
       const data = this.chart.getDataList();
-      if (!m || m.symbol !== this.symbol || !this.tf || this.tf.resolution !== 'D' || this.tf.aggregate || data.length < 2) return;
+      if (!m || m.symbol !== this.symbol || !this.tf || this.tf.resolution !== 'D' || (this.tf.aggregate || '') !== (m.tf === 'W' ? 'week' : '') || data.length < 2) return;
       this.chart.createOverlay(patternShapes(m, data, { up: C.up, down: C.down, ref: C.ref, accent: C.accent || '#4f8cff', room: this._auto.room || 0 })
         .map((s) => ({ name: s.name, groupId: PATTERN_GROUP, lock: true, mode: 'normal', points: s.points, extendData: s.ext })));
       this._patternDrawn = true;

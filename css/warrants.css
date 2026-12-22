@@ -244,13 +244,16 @@ rect.mch-fill { fill: var(--accent); }
 }
 
 /* ===== Kiểm chứng ===== */
-.cws-h { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); margin-bottom: var(--sp-3); }
-.cws .cws-h h2 { margin: 0; }
+.cws-form { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; }
+.cws-picks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: var(--sp-3); font-size: var(--fs-sm); }
+.cws-pick { text-align: left; white-space: normal; }
 .cws-stats { margin-top: var(--sp-3); }
 .cws-today { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: var(--sp-4); }
 .cws-today .cwp-hint { margin: 0; }
 .cws-chip { font-variant-numeric: tabular-nums; }
-.cws-table tbody tr[data-g] { cursor: pointer; }
+.cws .fup-h h2 { margin: 0; }
+.cws-table .cws-cond { white-space: normal; line-height: 1.5; }
+.cws-table tbody tr[data-g], .cws-table tbody tr[data-set] { cursor: pointer; }
 .cws-table tr.is-on td { background: var(--accent-soft); }
 .cws-table tr.is-on td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 .cws-table .cws-gh th { padding-top: var(--sp-3); text-align: left; color: var(--text); font-size: var(--fs-sm); background: none; position: static; }
