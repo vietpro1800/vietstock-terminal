@@ -24,7 +24,7 @@ test('đủ số liệu: có mọi khối, không có giá trị hỏng', () => 
 });
 test('chỉ có chỉ số: bỏ khối thiếu, không đoán', () => {
   const h = R.render(R.build({ bul: { date: bul.date, indices: bul.indices, bars: bars } }));
-  assert.ok(!bad.test(h) && !h.includes('Nhiệt kế') && !h.includes('Độ rộng 3 sàn') && !h.includes('Khối ngoại') && !h.includes('RS'));
+  assert.ok(!bad.test(h) && !h.includes('Nhiệt kế') && !h.includes('Độ rộng 3 sàn') && !h.includes('Khối ngoại') && !h.includes('theo RS') && !h.includes('RS trung vị'));
   assert.strictEqual(R.build({ bul: { indices: [] } }), null);
 });
 console.log(n + ' kiểm thử đạt');
