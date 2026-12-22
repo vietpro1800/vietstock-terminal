@@ -91,6 +91,20 @@ test('công cụ vẽ: 7 nhóm, ≥ 75 công cụ, tên không trùng, hình m�
   eq(T.cleanDrawing({ name: 'verticalRayLine', points: [{ timestamp: 1, value: 2 }] }).name, 'verticalRayLine'); // tên cũ vẫn đọc được
 });
 
+test('patternShapes: mẫu hình từ trang Quét mẫu hình → đường, nhãn phiên báo, mục tiêu, cắt lỗ', function () {
+  const data = [1, 2, 3, 4, 5].map((d) => ({ timestamp: d * 86400000, open: 10, high: 11, low: 9, close: 10 }));
+  const m = { symbol: 'HPG', label: 'Hai đáy', dir: 1, t: 4 * 86400, stop: 9, target: 13,
+    geo: { path: [[86400, 9, 'Đáy 1'], [2 * 86400, 11, ''], [3 * 86400, 9, 'Đáy 2']], lines: [[2 * 86400, 11, 4 * 86400, 11]], level: 11 } };
+  const s = T.patternShapes(m, data, { up: '#00ff00', down: '#ff0000', ref: '#ffff00', accent: '#0000ff', room: 0 });
+  eq(s.map((x) => x.name).join(','), 'vstAutoLine,vstAutoPath,vstAutoMark,vstAutoLine,vstAutoLine');
+  eq(s[2].points[0].timestamp, 4 * 86400000); eq(s[2].points[0].value, 9); eq(s[2].ext.pos, 'below');
+  eq(s[3].ext.color, '#00ff00'); eq(s[4].ext.color, '#ff0000');
+  eq(s.every((x) => x.ext.fixed), true);
+  // Mẫu bắt đầu trước nến đầu của biểu đồ: kẹp về nến đầu, không văng ra ngoài.
+  m.geo.path[0][0] = -86400;
+  eq(T.patternShapes(m, data, {})[1].points[0].timestamp, 86400000);
+});
+
 test('replayStart: bắt đầu ở 2/3 vùng nhìn, luôn còn nến trước và sau', function () {
   eq(T.replayStart(300, 180, 300), 260);
   eq(T.replayStart(300), 200);            // không có vùng nhìn: 2/3 dữ liệu

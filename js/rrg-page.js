@@ -124,7 +124,8 @@ VST.auth.guard().then(function (ctx) {
   }
 
   function readHash() {
-    const id = decodeURIComponent(location.hash.slice(1));
+    let id = location.hash.slice(1);
+    try { id = decodeURIComponent(id); } catch (e) { /* địa chỉ có ký tự % sai */ }
     state.sector = sectors.find((s) => s.id === id) || null;
     chart.setPinned(null);
   }
@@ -206,6 +207,7 @@ VST.auth.guard().then(function (ctx) {
       if (token !== state.loadToken) return;
       showNotice('Không tải được ' + BENCH_NAME + ' nên chưa tính được RRG. ' + messageOf(err));
       $('rrg-summary').textContent = 'Chưa có dữ liệu.';
+      if (!state.benchBars) VST.ui.boxesFailed(['rrg-list'], 'Chưa tải được dữ liệu. Bấm "Tải lại" để thử lại.');
     } finally {
       if (token === state.loadToken) {
         $('rrg-loading').hidden = true;

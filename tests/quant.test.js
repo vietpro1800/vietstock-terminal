@@ -515,6 +515,49 @@
     ok(r.stats.market > 0);
   });
 
+  test('Chia vốn theo biến động và cắt lỗ theo ATR', function () {
+    const n = 80;
+    const calm = mk(Array.from({ length: n }, function (_, i) { return 20 + (i % 2) * 0.05; }));
+    const wild = mk(Array.from({ length: n }, function (_, i) { return 20 + (i % 2) * 2; }));
+    const sig = { entry: flags(n, [40]), exit: flags(n, []) };
+    const a = run1(calm, sig, { sizing: 'vol', riskPct: 0.01 });
+    const b = run1(wild, sig, { sizing: 'vol', riskPct: 0.01 });
+    ok(a.trades[0].cost > b.trades[0].cost * 5, 'mã biến động mạnh mua ít hơn nhiều');
+    ok(b.trades[0].cost < 1e8 * 0.2, 'rủi ro 1% vốn / (2 ATR ≈ 20%) ≈ 5% vốn');
+    const drop = mk([10, 10, 10.2, 9.8, 10.1, 9.9, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 9.5, 9, 9, 9, 9]);
+    const r = run1(drop, { entry: flags(30, [22]), exit: flags(30, []) }, { atrStop: 2 });
+    eq(r.trades[0].reason, 'stop', 'thủng giá vốn − 2 ATR');
+  });
+
+  test('t-stat, Monte Carlo, lưới tham số, chia đoạn walk-forward', function () {
+    const trades = [];
+    for (let k = 0; k < 40; k++) trades.push({ open: false, pnlPct: k % 3 === 0 ? -0.03 : 0.04, pnl: 1 });
+    const mc = q.monteCarlo(trades, { runs: 500, fraction: 0.2, seed: 7 });
+    ok(mc.ret.p5 <= mc.ret.p50 && mc.ret.p50 <= mc.ret.p95, 'phân vị tăng dần');
+    ok(mc.lossProb >= 0 && mc.lossProb <= 1);
+    eq(q.monteCarlo(trades.slice(0, 5)), null, 'ít lệnh');
+    const sm = q.summary({ equity: [{ time: 0, value: 1 }, { time: DAY * 400, value: 1.2 }], trades: trades.map(function (t, k) { return Object.assign({ symbol: 'A', sessions: 3, entryTime: k }, t); }), capital: 1 });
+    ok(sm.tstat > 2, 't-stat cao khi lãi đều: ' + sm.tstat);
+    const c = q.optCandidates('maCross');
+    ok(c.length >= 10 && c.length <= 25, 'số tổ hợp ' + c.length);
+    ok(c.every(function (p) { return p.fast < p.slow; }), 'bỏ tổ hợp sai (MA nhanh ≥ MA chậm)');
+    ok(c.some(function (p) { return p.fast === 20 && p.slow === 50; }), 'có bộ mặc định');
+    const sp = q.wfoSplits(T0, T0 + 1000 * DAY, 5);
+    eq(sp.length, 4);
+    eq(sp[0].trainFrom, T0);
+    ok(sp[1].trainTo < sp[1].testFrom && sp[3].testTo === T0 + 1000 * DAY);
+    const ch = q.chainEquity([[{ time: 1, value: 100 }, { time: 2, value: 110 }], [{ time: 3, value: 50 }, { time: 4, value: 55 }]], 1000);
+    eq(Math.round(ch[3].value), 1210, 'nối đường vốn');
+  });
+
+  test('Độ đều qua các năm', function () {
+    const y = function (yr, m) { return Date.UTC(yr, m, 15) / 1000; };
+    const curve = [{ time: y(2022, 0), value: 100 }, { time: y(2022, 11), value: 110 }, { time: y(2023, 11), value: 99 }, { time: y(2024, 11), value: 120 }];
+    const bn = [{ time: y(2022, 0), value: 100 }, { time: y(2022, 11), value: 105 }, { time: y(2023, 11), value: 110 }, { time: y(2024, 11), value: 112 }];
+    const c = q.consistency(curve, bn);
+    eq(c.years, 3); eq(c.positive, 2); eq(c.beat, 2);
+  });
+
   // ---------- Báo cáo ----------
   const failed = results.filter(function (r) { return !r.ok; });
   if (isNode) {

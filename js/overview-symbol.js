@@ -101,6 +101,7 @@ window.VST = window.VST || {};
       $('ov-s-chart-link').href = 'dashboard.html?symbol=' + link;
       $('ov-s-analysis-link').href = 'dashboard.html?symbol=' + link + '&tab=analysis';
       $('ov-s-consult-more').href = 'dashboard.html?symbol=' + link + '&tab=analysis';
+      if ($('ov-s-report')) $('ov-s-report').hidden = this.kind(symbol) !== 'stock';
       this.renderAll();
       if (this.fgCard) this.fgCard.reset(symbol);
       if (this.vbCard) this.vbCard.reset(symbol, this.kind(symbol));
@@ -448,6 +449,36 @@ window.VST = window.VST || {};
         this.flowBase.until = Math.min(this.flowBase.until, t);
       }
       this.saveFlow(false);
+    }
+
+    // Số liệu cho báo cáo mã 1 trang (js/symbol-report.js); chờ tối đa vài giây các phần đang tải, phần nào không có thì để trống.
+    async reportData() {
+      const sym = this.symbol, token = this.token;
+      const ready = () => this.bars && this.foreign !== undefined && this.fund !== undefined && (!this.peers || !this.peers.loading) &&
+        (!this.vbCard || !this.vbCard.loading) && (!this.o.snow || (this.o.snow.res && this.o.snow.res.forSymbol === sym));
+      for (let i = 0; i < 60 && !ready() && token === this.token; i++) await new Promise((r) => setTimeout(r, 200));
+      if (token !== this.token) throw new Error('Đã chuyển sang mã khác.');
+      if (!this.bars || this.bars.length < 60) throw new Error('Mã ' + sym + ' chưa đủ 60 phiên giao dịch để lập báo cáo.');
+      const info = VST.universe && VST.universe.info[sym];
+      const q = this.quote(), ix = this.index && this.index.bars;
+      const bars = this.bars.slice(), l = bars[bars.length - 1];
+      // Giá realtime ghi vào nến cuối để mọi con số trong báo cáo cùng một giá.
+      if (this.rt && q.price > 0 && ov.dateKey(l.time) === ov.dateKey(Math.floor(Date.now() / 1000))) {
+        bars[bars.length - 1] = Object.assign({}, l, { close: q.price, high: Math.max(l.high, q.price), low: Math.min(l.low, q.price), volume: Math.max(l.volume || 0, this.rt.totalVol || 0) });
+      }
+      const fRows = this.foreign && this.foreign.rows ? ov.foreignDays(this.foreign.rows, this.bars, this.rt && this.rt.foreign, 20).filter((r) => !r.missing) : null;
+      const good = (x) => (x && !x.error ? x : null);
+      const vb = this.vbCard && this.vbCard.bars && this.vbCard.funds ? this.vbCard : null;
+      const band = (m) => (vb && vb.funds[m] && vb.funds[m].length ? VST.peBands.compute(vb.bars, vb.funds[m], { span: '5Y', metric: m }) : null);
+      const snow = this.o.snow && this.o.snow.res && this.o.snow.res.forSymbol === sym && !this.o.snow.res.none ? this.o.snow.res : null;
+      const fr = this.fgCard && this.fgCard.res, fg = fr ? VST.fearGreed.at(fr) : null;
+      return {
+        symbol: sym, exchange: info ? info.exchange.toUpperCase().replace('UPCOM', 'UPCoM') : '', industry: info ? info.industry : '', bars: bars, index: ix, quote: q,
+        tech: VST.techReport.analyze(bars, { symbol: sym, exchange: info ? info.exchange : 'hose', index: ix, cfg: { chartBars: 180 } }),
+        fund: this.fund ? ov.fundamentals(good(this.fund.ratio), good(this.fund.val), q.price) : null,
+        snow: snow, ind: snow && snow.ind ? { pe: snow.ind.pe, pb: snow.ind.pb } : null, bands: { pe: band('pe'), pb: band('pb') },
+        fg: fg ? { value: fg.value, label: fg.label } : null, foreign: fRows, created: Math.floor(Date.now() / 1000),
+      };
     }
 
     // ---------- Giá ----------

@@ -124,6 +124,10 @@ VST.auth.guard().then(function (ctx) {
     onError: function (msg) { if (state.symbol) showNotice(msg); },
   });
   window.addEventListener('pagehide', function () { symView.saveFlow(true); });
+  // Báo cáo mã 1 trang (js/symbol-report-view.js): dùng số liệu các thẻ đã tải.
+  if ($('ov-s-report') && VST.symbolReportView) $('ov-s-report').addEventListener('click', function () {
+    if (state.symbol) VST.symbolReportView.open(state.symbol, function () { return symView.reportData(); });
+  });
 
   VST.auth.mountUserBar($('user-bar'), ctx.profile, 'overview');
   $('notice-close').addEventListener('click', () => { $('notice').hidden = true; });
@@ -245,6 +249,12 @@ VST.auth.guard().then(function (ctx) {
   setInterval(function () { if (!document.hidden) renderRadarState(); }, 5000);
 
   // ---------- Chế độ xem: Thị trường / một mã ----------
+
+  // Khung mở lại overview.html?symbol=HPG khi trang đang chạy: đổi mã ngay, không tải lại trang.
+  VST.pageNav = function (search) {
+    const s = (new URLSearchParams(search).get('symbol') || '').trim().toUpperCase();
+    if (/^[A-Z0-9]{2,12}$/.test(s)) openSymbol(s);
+  };
 
   function openSymbol(sym) {
     state.symbol = sym;

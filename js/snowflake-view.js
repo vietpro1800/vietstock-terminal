@@ -118,7 +118,7 @@
       const sym = this.symbol;
       const SF = VST.snowflake;
       const cfg = Object.assign({}, (VST.config && VST.config.snowflake) || {}, this.admin ? { noPro: true } : {});
-      if (d.na || d.empty) this.drawn = null;
+      if (d.na || d.empty) { this.drawn = null; this.res = { forSymbol: sym, none: true }; }
       if (d.na) {
         this.el.innerHTML = '<p class="sf-msg">Bông tuyết điểm cơ bản chỉ có cho cổ phiếu, không có cho chỉ số, phái sinh hay tài sản thế giới.</p>';
         return;
@@ -130,14 +130,16 @@
       }
       const price = this.o.priceOf ? this.o.priceOf(sym) : null;
       this.lastPrice = price;
-      let res, note, proNote = false;
+      let res, note, ind, proNote = false;
       if (d.fiin) {
         const m = SF.withPrice(d.fiin, price > 0 ? price : d.fiin.price);
         res = SF.score(m, cfg);
+        ind = m.ind;
         note = 'Theo dữ liệu FiinPro' + (m.period ? ' (' + esc(m.period) + ')' : '') + (d.savedAt ? ', lưu ngày ' + dateText(d.savedAt) : '') + '.';
       } else {
         const m = SF.fromFree(Object.assign({}, d.free, { price: price }));
         res = SF.score(m, cfg);
+        ind = m.ind;
         const src = d.free.val && d.free.val.source ? 'P/E, P/B ' + esc(d.free.val.source) : 'chưa lấy được P/E, P/B';
         note = 'Bản miễn phí: tỷ số ' + (m.period ? esc(m.period) : 'quý gần nhất') + ', ' + src + '.';
         if (d.adminNoFiin) {
@@ -147,6 +149,7 @@
           proNote = res.missingPro > 0;
         }
       }
+      this.res = Object.assign({ forSymbol: sym, ind: ind }, res); // báo cáo mã 1 trang dùng lại
       const uni = d.uni;
       // Vẽ lại cùng mã (giá mới, làm mới) thì giữ các trục đang mở.
       const opened = this.drawn === sym ? Array.from(this.el.querySelectorAll('details.sf-axis')).map((x) => x.open) : [];

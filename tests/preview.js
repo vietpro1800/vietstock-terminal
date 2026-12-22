@@ -22,6 +22,8 @@
     });
     syms[s] = { ex: inf.exchange, c: c };
   });
+  const only = new URLSearchParams(location.search).get('only'); // ?only=bul,bav: chỉ giữ các thẻ này
+  if (only) document.querySelectorAll('main > section').forEach((x) => { if (!only.split(',').some((k) => x.id === k || x.querySelector('#' + k))) x.remove(); });
   const $ = (id) => document.getElementById(id);
   const source = { getHistory: async () => index };
   window.PREVIEW = { dates: dates, index: index, syms: syms, days: days };
@@ -40,6 +42,15 @@
     new VST.BulletinCard({ body: $('bul'), note: $('bul-note'), collect: () => bul }).update();
     VST.bulletinImage.logo = '../img/icon-192.png';
     VST.bulletinImage.render(bul, VST.bulletin.build(bul)).then((b) => { const i = new Image(); i.src = URL.createObjectURL(b); i.style.maxWidth = '100%'; $('bul-img').appendChild(i); }, (e) => { $('bul-img').textContent = 'Lỗi ảnh: ' + e.message; });
+  }
+  // Báo cáo mã 1 trang: ?report=1 mở luôn, &doc=1 thay cả trang bằng tờ báo cáo (để xem đúng khổ A4).
+  if ($('srp')) {
+    const q = new URLSearchParams(location.search);
+    VST.escapeHtml = VST.escapeHtml || ((s) => String(s).replace(/[&<>"]/g, (c) => '&#' + c.charCodeAt(0) + ';'));
+    VST.symbolReportView.base = '../';
+    const show = () => VST.symbolReportView.open('ABC', async () => VST.sampleReport({ drift: q.get('drift') ? +q.get('drift') : undefined }));
+    $('srp').addEventListener('click', show);
+    if (q.get('report')) { document.querySelector('main').textContent = ''; show(); return; }
   }
   if ($('bav')) new VST.BreadthAdvCard({ body: $('bav'), note: $('bav-note'), source: source }).setStore({ dates: dates, syms: syms });
   if ($('sfl')) new VST.SectorFlowCard({ body: $('sfl'), note: $('sfl-note'), source: { load: async () => days }, dates: () => dates }).start();
