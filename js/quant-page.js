@@ -1525,7 +1525,32 @@ VST.auth.guard().then(function (ctx) {
           '<td class="num ' + tone(t.pnlPct) + '">' + signedPct(t.pnlPct) + '</td><td class="num">' + (t.stop ? fmtPrice(t.stop, t.symbol) : '—') + '</td>' +
           '<td class="num">' + (t.target ? fmtPrice(t.target, t.symbol) : '—') + '</td></tr>').join('') + '</tbody></table></div>'
       : '';
-    box.innerHTML = mNote + list(sig.buy, 'up', 'Tín hiệu mua') + list(sig.sell, 'down', 'Tín hiệu bán') + heldHtml +
+    // Kế hoạch lệnh cho tối đa 12 mã báo mua: khối lượng, mức cắt lỗ dự kiến theo cùng thiết lập với backtest.
+    const L0 = state.last;
+    let planHtml = '';
+    if (L0 && sig.buy.length && mUp !== false) { // bộ lọc thị trường đang chặn mua mới thì không lập kế hoạch
+      const eqv = L0.res.equity.length ? L0.res.equity[L0.res.equity.length - 1].value : conf.capital;
+      const bands = L0.opts.bands || {};
+      const rowsP = sig.buy.slice(0, 12).map((sym) => {
+        const p = Q.orderPlan(data.bars[sym], { equity: eqv, positionPct: conf.universe === 'symbol' ? 1 : conf.positionPct / 100, sizing: conf.sizing,
+          riskPct: 0.01, stopLoss: conf.stopLoss / 100, atrStop: conf.atrStop, costs: L0.opts.costs, band: bands[sym] || 0 });
+        return p ? { sym: sym, p: p } : null;
+      }).filter(Boolean);
+      if (rowsP.length) {
+        planHtml = '<p class="small"><b>Kế hoạch lệnh phiên tới</b> <span class="dim">(theo vốn hiện tại ' + fmtMoneyShort(eqv) + (MK ? ' USD' : '') +
+          ' của backtest; khớp giá mở cửa, mở cửa ở trần thì bỏ)</span>' +
+          (conf.universe !== 'symbol' && held.length >= conf.maxPositions
+            ? ' <span class="ref">Danh mục đã đủ ' + conf.maxPositions + ' mã: theo chiến lược chỉ mua khi có mã bán ra.</span>' : '') +
+          '</p><div class="table-scroll"><table class="board bt-table"><thead><tr>' +
+          '<th>Mã</th><th class="num">Giá đóng cửa</th><th class="num">Khối lượng</th><th class="num">Giá trị</th><th class="num">Cắt lỗ dự kiến</th>' +
+          (MK ? '' : '<th class="num">Trần phiên tới</th>') + '</tr></thead><tbody>' +
+          rowsP.map((r) => '<tr><td><button type="button" class="qt-link" data-sym="' + esc(r.sym) + '">' + esc(MK ? M.display(r.sym) : r.sym) + '</button></td>' +
+            '<td class="num">' + fmtPrice(r.p.price, r.sym) + '</td><td class="num">' + fmtQty(r.p.shares) + '</td><td class="num">' + fmtMoneyShort(r.p.value) + '</td>' +
+            '<td class="num">' + (r.p.stop ? fmtPrice(r.p.stop, r.sym) : '—') + '</td>' + (MK ? '' : '<td class="num">' + (r.p.ceiling ? fmtPrice(r.p.ceiling, r.sym) : '—') + '</td>') +
+            '</tr>').join('') + '</tbody></table></div>';
+      }
+    }
+    box.innerHTML = mNote + list(sig.buy, 'up', 'Tín hiệu mua') + planHtml + list(sig.sell, 'down', 'Tín hiệu bán') + heldHtml +
       '<p class="form-hint">Tín hiệu theo giá đóng cửa phiên gần nhất; nếu vào lệnh thì khớp ở phiên kế tiếp.</p>';
     box.querySelectorAll('[data-sym]').forEach(function (b) {
       b.addEventListener('click', function () { VST.nav.open('dashboard.html?symbol=' + encodeURIComponent(b.dataset.sym)); });

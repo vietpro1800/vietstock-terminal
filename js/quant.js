@@ -1550,6 +1550,28 @@
     return { buy: buy, sell: sell, time: lastT };
   }
 
+  // Kế hoạch lệnh cho một mã vừa báo mua (khớp ở phiên sau): khối lượng đề xuất và mức cắt lỗ dự kiến theo cùng thiết lập
+  // với backtest. opts: { equity (giá trị danh mục hiện tại), positionPct, sizing, riskPct, stopLoss, atrStop, costs, band }.
+  // Trả { price, shares, value, stop, ceiling } hoặc null (giá ≤ 0). ceiling = giá trần ước tính phiên sau (mở cửa ở trần thì
+  // backtest coi như không mua được).
+  function orderPlan(bars, opts) {
+    const i = bars.length - 1;
+    const b = bars[i];
+    if (!b || !(b.close > 0)) return null;
+    const costs = Object.assign({}, bt.DEFAULT_COSTS, opts.costs || {});
+    const eqv = opts.equity > 0 ? opts.equity : 0;
+    let budget = eqv * Math.min(1, Math.max(0.01, opts.positionPct || 0.1));
+    const atr = (opts.sizing === 'vol' || opts.atrStop > 0)
+      ? ind.atr(bars.map(function (x) { return x.high; }), bars.map(function (x) { return x.low; }), bars.map(function (x) { return x.close; }), 20)[i] : null;
+    if (opts.sizing === 'vol' && atr > 0) budget = Math.min(budget, eqv * (opts.riskPct || 0.01) / (2 * atr / b.close));
+    const shares = bt.maxShares(budget, b.close, costs);
+    const stops = [];
+    if (opts.stopLoss > 0) stops.push(b.close * (1 - opts.stopLoss));
+    if (opts.atrStop > 0 && atr > 0) stops.push(b.close - opts.atrStop * atr);
+    return { price: b.close, shares: shares, value: shares * b.close * costs.unit, stop: stops.length ? Math.max.apply(null, stops) : null,
+      ceiling: opts.band > 0 ? b.close * (1 + opts.band) : null };
+  }
+
   // ---------- Chiến lược đã lưu ----------
   // all = toàn bộ 3 sàn (HOSE, HNX, UPCoM).
   const UNIVERSES = ['symbol', 'vn30', 'hose', 'hnx', 'upcom', 'all'];
@@ -1691,6 +1713,7 @@
     rotation: rotation,
     currentScores: currentScores,
     todaySignals: todaySignals,
+    orderPlan: orderPlan,
     normalizeConfig: normalizeConfig,
     describe: describe,
     toPaperConfig: toPaperConfig,

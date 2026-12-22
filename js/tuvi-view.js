@@ -22,7 +22,7 @@
       purpose: '',               // việc đang chọn ngày ở tab Lịch ('' = không lọc)
       partner: loadPartner(),    // ngày sinh người xem tuổi cùng (tab Tuổi), chỉ máy này
       dirty: { chart: true, cal: true, age: true, trade: true, dich: true, bazi: true },
-      dichMode: 'sym', dichAt: Date.now(),
+      dichMode: 'sym', dichAt: Date.now(), coins: null,
     };
     const panel = $('tv-panel');
     const tabs = Array.from(document.querySelectorAll('.tv-tabs [role="tab"]'));
@@ -458,16 +458,38 @@
 
     // ---------- Kinh Dịch (Mai Hoa Dịch số) ----------
     function hexSvg(h, moving) {
+      const mvs = Array.isArray(moving) ? moving : [moving];
       const rows = h.lines.map(function (b, i) {
         const y = 4 + (5 - i) * 12;
-        const mv = moving === i + 1;
+        const mv = mvs.indexOf(i + 1) >= 0;
         const bar = b ? '<rect x="4" y="' + y + '" width="72" height="7" rx="2"/>'
           : '<rect x="4" y="' + y + '" width="31" height="7" rx="2"/><rect x="45" y="' + y + '" width="31" height="7" rx="2"/>';
         return '<g class="' + (mv ? 'mv' : '') + '">' + bar + (mv ? '<circle cx="86" cy="' + (y + 3.5) + '" r="3.5"/>' : '') + '</g>';
       }).join('');
       return '<svg class="tv-hexsvg" viewBox="0 0 94 78" aria-hidden="true">' + rows + '</svg>';
     }
+    function coinHtml() {
+      const c = S.coins;
+      const bar = '<div class="tv-dich-bar"><div class="seg" role="radiogroup" aria-label="Cách gieo">' +
+        '<button type="button" data-dmode="sym" role="radio" aria-checked="false">Theo mã ' + esc(S.sym) + '</button>' +
+        '<button type="button" data-dmode="time" role="radio" aria-checked="false">Theo giờ</button>' +
+        '<button type="button" data-dmode="coin" role="radio" aria-checked="true" class="active">Ba đồng xu</button></div>' +
+        '<button type="button" class="btn btn-sm btn-primary" data-dcoin="1">' + (c ? 'Gieo lại' : 'Gieo 6 lần') + '</button></div>';
+      if (!c) return bar + '<div class="tv-empty"><p>Tĩnh tâm nghĩ về điều muốn hỏi (ví dụ có nên mua ' + esc(S.sym) + ' không), rồi bấm Gieo 6 lần.</p></div>';
+      const nm = { 6: 'lão âm, động', 7: 'thiếu dương', 8: 'thiếu âm', 9: 'lão dương, động' };
+      const card = (label, h, mv) => '<div class="tv-hexcard"><span class="tp-kicker">' + label + '</span>' + hexSvg(h, mv) +
+        '<b>' + esc(h.name) + '</b><span class="tv-hint">' + esc(h.full) + ' · quẻ số ' + h.n + '</span><p>' + esc(h.text) + '</p></div>';
+      return bar + '<div class="tv-hexrow tv-hexrow-2">' + card('Quẻ chủ', c.main, c.moving) + (c.bien ? card('Quẻ biến', c.bien, []) : '<div class="tv-hexcard"><span class="tp-kicker">Không có hào động</span><p>Quẻ tĩnh: đọc lời quẻ chủ là đủ.</p></div>') + '</div>' +
+        '<div class="tv-card"><h3>Sáu lần gieo (từ dưới lên)</h3><ol class="tv-coins-list">' + c.throws.map((t, i) =>
+          '<li><span class="tv-coinrow">' + t.map((v) => '<i class="' + (v === 3 ? 'ngua' : 'sap') + '" title="' + (v === 3 ? 'ngửa' : 'sấp') + '"></i>').join('') + '</span> Hào ' + (i + 1) + ': ' + c.sums[i] + ' (' + nm[c.sums[i]] + ')</li>').join('') + '</ol>' +
+        '<p class="tv-hint">Ngửa tính 3, sấp tính 2. Hào 6 và 9 là hào động, đổi âm dương để ra quẻ biến. ' + (c.moving.length ? 'Hào động: ' + c.moving.join(', ') + '.' : '') + '</p></div>';
+    }
+    function secureRand() {
+      if (root.crypto && root.crypto.getRandomValues) { const a = new Uint32Array(1); root.crypto.getRandomValues(a); return a[0] / 4294967296; }
+      return Math.random();
+    }
     function dichHtml() {
+      if (S.dichMode === 'coin') return coinHtml();
       const sym = S.sym;
       const extra = S.dichMode === 'sym' ? P.symbolNumber(sym) : 0;
       const r = P.castMaiHoa(S.dichAt, extra);
@@ -480,7 +502,8 @@
         bad: 'Với ' + sym + ', quẻ khuyên chờ thêm, giảm rủi ro, chưa vội mở vị thế mới.' }[r.verdict.tone];
       return '<div class="tv-dich-bar"><div class="seg" role="radiogroup" aria-label="Cách gieo">' +
           '<button type="button" data-dmode="sym" role="radio" aria-checked="' + (S.dichMode === 'sym') + '"' + (S.dichMode === 'sym' ? ' class="active"' : '') + '>Theo mã ' + esc(sym) + '</button>' +
-          '<button type="button" data-dmode="time" role="radio" aria-checked="' + (S.dichMode === 'time') + '"' + (S.dichMode === 'time' ? ' class="active"' : '') + '>Theo giờ</button></div>' +
+          '<button type="button" data-dmode="time" role="radio" aria-checked="' + (S.dichMode === 'time') + '"' + (S.dichMode === 'time' ? ' class="active"' : '') + '>Theo giờ</button>' +
+          '<button type="button" data-dmode="coin" role="radio" aria-checked="false">Ba đồng xu</button></div>' +
           '<button type="button" class="btn btn-sm btn-primary" data-dcast="1">Gieo lại theo giờ hiện tại</button></div>' +
         '<div class="tv-card tv-dich-verdict"><span class="tv-tone ' + r.verdict.tone + '">' + esc(r.verdict.title) + '</span>' +
           '<p>' + esc(r.verdict.text) + '</p><p><b>' + esc(adv) + '</b></p>' +
@@ -544,6 +567,7 @@
       const dm = e.target.closest('[data-dmode]');
       if (dm) { S.dichMode = dm.dataset.dmode; markDirty(['dich']); return; }
       if (e.target.closest('[data-dcast]')) { S.dichAt = Date.now(); markDirty(['dich']); return; }
+      if (e.target.closest('[data-dcoin]')) { S.coins = P.castCoins(secureRand); markDirty(['dich']); return; }
       const pu = e.target.closest('[data-purpose]');
       if (pu) { S.purpose = S.purpose === pu.dataset.purpose ? '' : pu.dataset.purpose; markDirty(['cal']); return; }
       const pm = e.target.closest('[data-pmale]');

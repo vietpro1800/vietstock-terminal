@@ -648,6 +648,17 @@
     ok(c.every(function (x) { return x.rules.entry.conds[0].b.n === x.rules.exit.conds[0].b.n; }), 'cùng chu kỳ đổi cùng nhau');
   });
 
+  test('Kế hoạch lệnh: khối lượng theo tỷ trọng / biến động, cắt lỗ dự kiến', function () {
+    const bars = mk(Array.from({ length: 60 }, function (_, i) { return 20 + (i % 2) * 0.4; }));
+    const a = q.orderPlan(bars, { equity: 1e9, positionPct: 0.1, stopLoss: 0.07, band: 0.07 });
+    eq(a.shares % 100, 0, 'lô 100');
+    ok(a.value <= 1e8 && a.value > 0.9e8, 'gần 10% vốn');
+    ok(Math.abs(a.stop - a.price * 0.93) < 1e-9 && Math.abs(a.ceiling - a.price * 1.07) < 1e-9);
+    const b = q.orderPlan(bars, { equity: 1e9, positionPct: 0.5, sizing: 'vol', atrStop: 2 });
+    ok(b.value < 0.5e9, 'theo biến động mua ít hơn tỷ trọng tối đa');
+    ok(b.stop < b.price, 'cắt lỗ ATR dưới giá');
+  });
+
   // ---------- Báo cáo ----------
   const failed = results.filter(function (r) { return !r.ok; });
   if (isNode) {

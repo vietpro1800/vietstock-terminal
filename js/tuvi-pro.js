@@ -1038,6 +1038,21 @@
     return out;
   }
 
+
+  // Gieo quẻ ba đồng xu (Hỏa Châu Lâm): mỗi hào tung 3 đồng, ngửa = 3, sấp = 2; tổng 6 lão âm (động), 7 thiếu dương, 8 thiếu âm, 9 lão dương (động).
+  // rand() trả về số trong [0, 1); throws: mảng 6 hào từ dưới lên, mỗi hào 3 giá trị 2/3 (tùy chọn, để kiểm thử).
+  function castCoins(rand, throws) {
+    const r = rand || Math.random;
+    const t = throws || [0, 1, 2, 3, 4, 5].map(() => [0, 1, 2].map(() => (r() < 0.5 ? 2 : 3)));
+    const sums = t.map((x) => x[0] + x[1] + x[2]);
+    const lines = sums.map((v) => (v === 7 || v === 9 ? 1 : 0));
+    const moving = sums.map((v, i) => (v === 6 || v === 9 ? i + 1 : 0)).filter(Boolean);
+    const flip = lines.map((b, i) => (moving.indexOf(i + 1) >= 0 ? 1 - b : b));
+    const main = hexagram(triOfLines(lines.slice(3)), triOfLines(lines.slice(0, 3)));
+    const bien = moving.length ? hexagram(triOfLines(flip.slice(3)), triOfLines(flip.slice(0, 3))) : null;
+    return { throws: t, sums: sums, moving: moving, main: main, bien: bien };
+  }
+
   VST.tuviPro = {
     TIET_KHI: TIET_KHI, TRUC: TRUC, TU: TU, THAN: THAN, WEEKDAYS: WEEKDAYS, TRANG_SINH: TRANG_SINH, BAC_SI: BAC_SI, THAI_TUE: THAI_TUE,
     GOOD_STARS: GOOD_STARS, BAD_STARS: BAD_STARS, CUNG_Y: CUNG_Y, STAR_Y: STAR_Y, GUA: GUA, BT_NAMES: BT_NAMES,
@@ -1051,7 +1066,7 @@
     basketToday: basketToday,
     NAP_AM_Y: NAP_AM_Y, lyThuanPhong: lyThuanPhong, dayLuck: dayLuck,
     MINOR_Y: MINOR_Y, TS_Y: TS_Y, starNotes: starNotes, years: years,
-    TRIGRAMS: TRIGRAMS, HEX: HEX, hexagram: hexagram, castMaiHoa: castMaiHoa, symbolNumber: symbolNumber,
+    TRIGRAMS: TRIGRAMS, HEX: HEX, hexagram: hexagram, castMaiHoa: castMaiHoa, castCoins: castCoins, symbolNumber: symbolNumber,
     PURPOSES: PURPOSES, tamPhuong: tamPhuong, patterns: patterns, months: months, couple: couple, pickDays: pickDays,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
