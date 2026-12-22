@@ -146,6 +146,38 @@
 .rsr-sect .m6, .rsr-key .m6 { --m: color-mix(in srgb, var(--up) 32%, var(--bg-elev)); } .rsr-sect .m7, .rsr-key .m7 { --m: color-mix(in srgb, var(--up) 46%, var(--bg-elev)); }
 .rsr-sect .m8, .rsr-key .m8 { --m: color-mix(in srgb, var(--up) 62%, var(--bg-elev)); } .rsr-sect .m9, .rsr-key .m9 { --m: color-mix(in srgb, var(--up) 78%, var(--bg-elev)); }
 
+/* ---------- Nhịp thị trường (js/market-timing-card.js) ---------- */
+.mtm-top { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); }
+.mtm-now, .mtm-dist { padding: var(--sp-3) var(--sp-4); border-radius: var(--radius-sm); background: var(--bg-elev); }
+.mtm-now { border-left: 4px solid var(--mt); }
+.mtm-now b { display: block; font-size: var(--fs-xl); line-height: 1.3; color: var(--mt); }
+.mtm-now span { font-size: var(--fs-sm); color: var(--text-dim); }
+.mtm-now p { margin: var(--sp-2) 0 0; font-size: var(--fs-md); line-height: 1.55; }
+.mtm-now.up, .mtm-d.up { --mt: var(--up); } .mtm-now.press, .mtm-d.press { --mt: var(--ref); } .mtm-now.corr, .mtm-d.corr { --mt: var(--down); }
+.mtm-dist { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--sp-1) var(--sp-3); font-size: var(--fs-sm); }
+.mtm-dist > b { font-size: var(--fs-2xl); line-height: 1; } .mtm-dist > b.up { color: var(--up); } .mtm-dist > b.ref { color: var(--ref); } .mtm-dist > b.down { color: var(--down); }
+.mtm-dots { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(25, 1fr); gap: 3px; }
+.mtm-dots i { height: 18px; border-radius: 3px; background: var(--border-strong); } .mtm-dots i.on { background: var(--down); } .mtm-dots i.ftd { background: var(--up); }
+.mtm-dist small { grid-column: 1 / -1; font-size: var(--fs-xs); }
+.mtm-ch { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-1) var(--sp-3); margin: var(--sp-3) 0 var(--sp-1); }
+.mtm-val { margin: 0; font-size: var(--fs-sm); line-height: 1.5; } .mtm-val .up { color: var(--up); } .mtm-val .down { color: var(--down); }
+.mtm-plot { position: relative; height: 230px; border-radius: var(--radius-sm); background: var(--bg-elev); overflow: hidden; outline: none; cursor: crosshair; touch-action: pan-y; }
+.mtm-plot:focus-visible { box-shadow: var(--ring); }
+.mtm-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.mtm-plot .bg { opacity: 0.13; } .mtm-plot .bg.up { fill: var(--up); } .mtm-plot .bg.press { fill: var(--ref); } .mtm-plot .bg.corr { fill: var(--down); }
+.mtm-plot .v { fill: var(--text-dim); opacity: 0.35; } .mtm-plot .v.dd { fill: var(--down); opacity: 0.8; }
+.mtm-plot path { fill: none; vector-effect: non-scaling-stroke; } .mtm-plot .ln { stroke: var(--text); stroke-width: 1.8; } .mtm-plot .ma { stroke: var(--accent); stroke-width: 1.2; stroke-dasharray: 4 3; }
+.mtm-plot i { position: absolute; pointer-events: none; font-style: normal; } .mtm-plot .md { width: 5px; height: 5px; margin: 7px 0 0 -2.5px; border-radius: 50%; background: var(--down); }
+.mtm-plot .mf { width: 16px; margin-left: -8px; padding-top: 6px; font-size: 12px; line-height: 1; text-align: center; color: var(--up); }
+.mtm-plot .mtm-cur { top: 0; bottom: 0; width: 1px; background: var(--text); } .mtm-cur[hidden] { display: none; }
+.mtm-key { margin: var(--sp-1) 0 0; font-size: var(--fs-xs); }
+.mtm-d { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 3px; background: var(--mt); }
+.mtm-two { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4) var(--sp-6); margin-top: var(--sp-3); }
+.mtm-ev { list-style: none; margin: 0; padding: 0; font-size: var(--fs-sm); }
+.mtm-ev li { display: grid; grid-template-columns: 15px 76px minmax(0, 1fr); align-items: center; padding: 6px 0; border-bottom: 1px solid var(--border); } .mtm-ev li span { color: var(--text-dim); } .mtm-ev small { grid-column: 3; font-size: var(--fs-xs); }
+.mtm-t { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); } .mtm-t th, .mtm-t td { padding: 7px 4px; border-bottom: 1px solid var(--border); text-align: right; font-weight: 500; } .mtm-t th:first-child { text-align: left; } .mtm-t thead th { font-size: var(--fs-xs); color: var(--text-dim); }
+.mtm-t .up, .mtm-res .up { color: var(--up); } .mtm-t .down, .mtm-res .down { color: var(--down); } .mtm-res { margin: var(--sp-2) 0 0; font-size: var(--fs-sm); line-height: 1.6; }
+
 /* ---------- Lớp phủ báo cáo mã 1 trang (js/symbol-report-view.js) ---------- */
 html.srv-open, html.srv-open body { overflow: hidden; }
 .srv { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; background: var(--bg); }
@@ -160,7 +192,8 @@ html.srv-open, html.srv-open body { overflow: hidden; }
 .srv-body .state-msg { margin: var(--sp-6) auto; }
 
 @media (min-width: 768px) {
-  .ov-tile.ov-bul-tile, .ov-tile.ov-rsr-tile { grid-column: 1 / -1; }
+  .ov-tile.ov-bul-tile, .ov-tile.ov-rsr-tile, .ov-tile.ov-mtm-tile { grid-column: 1 / -1; }
+  .mtm-top, .mtm-two { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
   .bul-blocks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ov-tile.ov-bav-tile, .ov-tile.ov-sfl-tile { grid-column: 1 / -1; }
   .bav-kpis { grid-template-columns: repeat(5, minmax(0, 1fr)); }
