@@ -56,6 +56,15 @@
     VST.symbolReportView.base = '../';
     const show = () => VST.symbolReportView.open('ABC', async () => VST.sampleReport({ drift: q.get('drift') ? +q.get('drift') : undefined }));
     $('srp').addEventListener('click', show);
+    if (q.get('report') === 'market') {
+      document.querySelector('main').textContent = '';
+      const v = index.map((b, i) => Object.assign({}, b, { volume: 1e9 * (1 + (i * 37 % 10) / 10) })), tm = VST.marketTiming.run(v), val = {};
+      U.all.forEach((x, i) => { val[x] = (i * 7919 % 300) * 1e8; });
+      const store = { dates: dates, syms: syms };
+      VST.symbolReportView.open('thị trường', async () => ({ bul: Object.assign({}, bul, { bars: v }), timing: tm, health: VST.marketHealth.build({ index: v, series: VST.breadthAdv.series(VST.breadthAdv.counts(store), 'all', { hl: 250 }), timing: tm }),
+        rs: VST.rsRating.build(store, { info: U.info, value: val, index: index.map((b, i) => ({ date: dates[i], close: b.close })) }), created: Date.UTC(2026, 11, 22, 9) / 1000 }), { script: 'market-report.js', api: 'marketReport', file: 'ThiTruong' });
+      return;
+    }
     if (q.get('report') === 'watch') {
       document.querySelector('main').textContent = '';
       VST.symbolReportView.open('danh mục theo dõi', async () => VST.sampleWatch(+q.get('n') || 18), { script: 'watch-report.js', api: 'watchReport', file: 'DanhMuc' });

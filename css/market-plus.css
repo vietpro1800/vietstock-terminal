@@ -94,7 +94,8 @@
 .sfl-lists a span:last-child { grid-column: 1 / -1; font-size: var(--fs-xs); }
 
 /* ---------- Bản tin thị trường tự động (js/bulletin-card.js) ---------- */
-#ov-watch-report { margin-left: auto; }
+#ov-mkt-report { margin-left: auto; }
+.ov-bul-tile .ov-head { flex-wrap: wrap; gap: var(--sp-2); }
 .bul-ctrl { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); }
 .bul-ctrl .ov-seg { max-width: 100%; }
 .bul-segs { display: flex; flex-wrap: wrap; gap: var(--sp-2); min-width: 0; }
@@ -191,11 +192,11 @@
 .mtm-plot i { position: absolute; pointer-events: none; font-style: normal; } .mtm-plot .md { width: 5px; height: 5px; margin: 7px 0 0 -2.5px; border-radius: 50%; background: var(--down); }
 .mtm-plot .mf { width: 16px; margin-left: -8px; padding-top: 6px; font-size: 12px; line-height: 1; text-align: center; color: var(--up); }
 .mtm-plot .mtm-cur { top: 0; bottom: 0; width: 1px; background: var(--text); } .mtm-cur[hidden] { display: none; }
-.mtm-key { margin: var(--sp-1) 0 0; font-size: var(--fs-xs); }
+.mtm-key { margin: var(--sp-1) 0 0; font-size: var(--fs-xs); line-height: 1.7; } .mtm-key .mtm-d:not(:first-child) { margin-left: var(--sp-2); }
 .mtm-d { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 3px; background: var(--mt); }
 .mtm-two { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4) var(--sp-6); margin-top: var(--sp-3); }
 .mtm-ev { list-style: none; margin: 0; padding: 0; font-size: var(--fs-sm); }
-.mtm-ev li { display: grid; grid-template-columns: 15px 76px minmax(0, 1fr); align-items: center; padding: 6px 0; border-bottom: 1px solid var(--border); } .mtm-ev li span { color: var(--text-dim); } .mtm-ev small { grid-column: 3; font-size: var(--fs-xs); }
+.mtm-ev li { display: grid; grid-template-columns: 15px 86px minmax(0, 1fr); align-items: center; padding: 6px 0; border-bottom: 1px solid var(--border); } .mtm-ev li span { color: var(--text-dim); } .mtm-ev small { grid-column: 3; font-size: var(--fs-xs); }
 .mtm-t { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); } .mtm-t th, .mtm-t td { padding: 7px 4px; border-bottom: 1px solid var(--border); text-align: right; font-weight: 500; } .mtm-t th:first-child { text-align: left; } .mtm-t thead th { font-size: var(--fs-xs); color: var(--text-dim); }
 .mtm-t .up, .mtm-res .up { color: var(--up); } .mtm-t .down, .mtm-res .down { color: var(--down); } .mtm-res { margin: var(--sp-2) 0 0; font-size: var(--fs-sm); line-height: 1.6; }
 
