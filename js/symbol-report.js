@@ -108,6 +108,7 @@ window.VST = window.VST || {};
     a += '.';
     a += ' RSI ' + nf(t.rsi, 0) + ' (' + t.rsiZone + ')' + (ok(t.ind.hist) ? ', MACD ' + (t.ind.hist > 0 ? 'trên' : 'dưới') + ' đường tín hiệu' : '') + '.';
     if (ok(r.groups.tech.rel)) a += ' 60 phiên qua mã ' + (r.groups.tech.rel >= 0 ? 'mạnh hơn' : 'yếu hơn') + ' VN-Index ' + nf(Math.abs(r.groups.tech.rel) * 100, 1) + ' điểm %.';
+    if (r.rs) a += ' Hạng sức mạnh giá RS ' + r.rs.rs + ', mạnh hơn khoảng ' + r.rs.rs + '% số mã 3 sàn.';
     out.push({ head: 'Kỹ thuật', text: a });
     const b = [];
     if (r.snow && r.snow.known) {
@@ -143,16 +144,16 @@ window.VST = window.VST || {};
 
   // ---------- Hình vẽ ----------
   function chart(r) {
-    const c = r.tech.chart, bars = c.bars, n = bars.length, W = 640, H = 250, VH = 46, R = 52;
+    const c = r.tech.chart, bars = c.bars, n = bars.length, W = 640, H = 500, VH = 78, R = 52;
     const lines = [['m20', c.ma20], ['m50', c.ma50], ['m200', c.ma200]];
     let lo = Infinity, hi = -Infinity, vm = 1;
     bars.forEach((b) => { lo = Math.min(lo, b.low); hi = Math.max(hi, b.high); vm = Math.max(vm, b.volume || 0); });
     lines.forEach((l) => l[1].forEach((v) => { if (ok(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }));
-    const pad = (hi - lo) * 0.04; lo -= pad; hi += pad;
+    const pad = (hi - lo) * 0.05; lo -= pad; hi += pad;
     const pw = W - R, bw = pw / n, x = (i) => (i + 0.5) * bw, y = (v) => (hi - v) / (hi - lo) * (H - VH - 6) + 2;
     const f = (v) => v.toFixed(1);
     let s = '';
-    for (let i = 0; i <= 4; i++) { const v = lo + (hi - lo) * i / 4; s += '<line class="g" x1="0" x2="' + pw + '" y1="' + f(y(v)) + '" y2="' + f(y(v)) + '"/><text x="' + (pw + 5) + '" y="' + f(y(v) + 3) + '">' + px(v) + '</text>'; }
+    for (let i = 0; i <= 6; i++) { const v = lo + (hi - lo) * (0.03 + i * 0.156); s += '<line class="g" x1="0" x2="' + pw + '" y1="' + f(y(v)) + '" y2="' + f(y(v)) + '"/><text x="' + (pw + 5) + '" y="' + f(y(v) + 3) + '">' + px(v) + '</text>'; }
     let mth = -1;
     bars.forEach(function (b, i) {
       const up = b.close >= b.open, k = up ? 'u' : 'd';
@@ -167,7 +168,7 @@ window.VST = window.VST || {};
       l[1].forEach((v, i) => { if (!ok(v)) { pen = false; return; } d += (pen ? 'L' : 'M') + f(x(i)) + ' ' + f(y(v)); pen = true; });
       s += '<path class="ln ' + l[0] + '" d="' + d + '"/>';
     });
-    const lv = (q, k, name) => { if (q && q.p > lo && q.p < hi) s += '<line class="lv ' + k + '" x1="0" x2="' + pw + '" y1="' + f(y(q.p)) + '" y2="' + f(y(q.p)) + '"/><text class="lt ' + k + '" x="4" y="' + f(y(q.p) - 3) + '">' + name + ' ' + px(q.p) + '</text>'; };
+    const lv = (q, k, name) => { if (q && q.p > lo && q.p < hi) s += '<line class="lv ' + k + '" x1="0" x2="' + pw + '" y1="' + f(y(q.p)) + '" y2="' + f(y(q.p)) + '"/><text class="lt ' + k + '" x="4" y="' + f(y(q.p) + (k === 'r' ? -4 : 12)) + '">' + name + ' ' + px(q.p) + '</text>'; };
     lv(r.tech.kc1, 'r', 'Kháng cự'); lv(r.tech.supP && r.tech.supP[0], 's', 'Hỗ trợ');
     const cy = Math.max(8, Math.min(H - 4, y(r.tech.close)));
     s += '<rect class="tag" x="' + pw + '" y="' + f(cy - 7) + '" width="' + R + '" height="14"/><text class="tagt" x="' + (pw + 5) + '" y="' + f(cy + 3.5) + '">' + px(r.tech.close) + '</text>';
@@ -219,6 +220,7 @@ window.VST = window.VST || {};
           sig('RSI 14', nf(t.rsi, 0), t.rsi >= 70 || t.rsi <= 30 ? null : t.rsi >= 50, esc(t.rsiZone.charAt(0).toUpperCase() + t.rsiZone.slice(1))) +
           (ok(i.hist) ? sig('MACD', nf(i.macd, 2), i.hist > 0, i.hist > 0 ? 'Trên tín hiệu' : 'Dưới tín hiệu') : '') +
           (ok(i.adx) ? sig('ADX 14', nf(i.adx, 0), i.adx < 20 ? null : i.pdi > i.mdi, i.adx < 20 ? 'Xu hướng yếu' : i.pdi > i.mdi ? 'Bên mua mạnh' : 'Bên bán mạnh') : '') +
+          (r.rs ? sig('Sức mạnh RS', nf(r.rs.rs, 0), r.rs.rs >= 60 ? true : r.rs.rs < 40 ? false : null, r.rs.rs >= 80 ? 'Rất mạnh' : r.rs.rs >= 60 ? 'Mạnh' : r.rs.rs >= 40 ? 'Trung bình' : 'Yếu') : '') +
           (ok(t.volRatio) ? sig('KL / TB 20', nf(t.volRatio, 1) + ' lần', t.volRatio >= 1.2 ? t.chg1 >= 0 : null, t.volRatio >= 1.2 ? 'Sôi động' : t.volRatio <= 0.7 ? 'Trầm lắng' : 'Bình thường') : '') + '</table></section>' +
         '<section class="bx"><h2>Mốc giá</h2><table>' + lvl(t.res, 'Kháng cự') + lvl(t.sup, 'Hỗ trợ') + '</table>' +
           '<dl class="pl">' + li('Vùng mua', px(p.buyLo) + ' – ' + px(p.buyHi)) + li('Cắt lỗ', px(p.stop), 'dn') + li('Mục tiêu', px(p.t1) + ' – ' + px(p.t2), 'up') + '</dl></section></div>' +
@@ -236,5 +238,5 @@ window.VST = window.VST || {};
       '<footer>Tạo tự động ngày ' + date(r.created || t.created, true) + ' theo quy tắc cố định: kỹ thuật 40%, cơ bản 25%, định giá 20%, dòng tiền 15%' + (r.missing.length ? '; phần ' + r.missing.join(', ').toLowerCase() + ' chưa có số liệu nên không tính' : '') + '. Giá theo nghìn đồng. Chỉ để tham khảo, không phải lời khuyên mua bán.</footer></article>';
   }
 
-  VST.symbolReport = { build: build, render: render, WEIGHTS: WEIGHTS, grade: grade };
+  VST.symbolReport = { build: build, render: render, WEIGHTS: WEIGHTS, grade: grade, scoreTech: scoreTech };
 })();

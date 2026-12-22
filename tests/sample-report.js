@@ -23,11 +23,20 @@ VST.sampleReport = function (o) {
     val: { pe: 13.2, pb: 1.7 }, peers: [{ roe: 0.1, roa: 0.04, debtToEquity: 1.2, dividendYield: 0.03 }, { roe: 0.08, roa: 0.03, debtToEquity: 1.6, dividendYield: 0.02 }, { roe: 0.16, roa: 0.06, debtToEquity: 0.7, dividendYield: 0.01 }],
     peerVals: { A1: { pe: 15, pb: 1.3 }, A2: { pe: 17, pb: 1.9 }, A3: { pe: 12, pb: 1.5 } } }));
   return {
-    symbol: 'ABC', name: 'Mã giả lập', exchange: 'HOSE', industry: 'Thép', bars: bars, index: index,
+    rs: { rs: 87, date: '2026-12-22' }, symbol: 'ABC', name: 'Mã giả lập', exchange: 'HOSE', industry: 'Thép', bars: bars, index: index,
     quote: { price: l.close, chg: l.close - q.close, pct: l.close / q.close - 1 },
     tech: VST.techReport.analyze(bars, { symbol: 'ABC', exchange: 'hose', index: index, cfg: { chartBars: 180 } }),
     fund: { mcap: 1.93e14, pe: 13.2, pb: 1.7, eps: 2140, roe: 0.142, dividendYield: 0.021 }, snow: snow, ind: { pe: 15, pb: 1.5 },
     bands: { pe: band(13.2, 16.1, 3.9), pb: band(1.7, 1.62, 0.41) }, fg: { value: 61, label: 'Tham lam' },
     foreign: bars.slice(-20).map((b) => ({ time: b.time, net: nrm() * 9e10 + 1e10 })), created: Date.UTC(2026, 11, 22, 9) / 1000,
   };
+};
+// Danh mục giả lập n mã cho js/watch-report.js.
+VST.sampleWatch = function (n) {
+  const NAMES = ['HPG', 'FPT', 'VCB', 'MWG', 'SSI', 'VHM', 'GAS', 'VNM', 'MBB', 'TCB', 'DGC', 'REE', 'PNJ', 'KBC', 'GMD', 'VIX', 'STB', 'HSG', 'NLG', 'PVD', 'CTG', 'VND', 'DCM', 'ACB', 'BID', 'MSN', 'VRE', 'HDB', 'TPB', 'SAB'];
+  const SEC = ['Thép', 'Công nghệ', 'Ngân hàng', 'Bán lẻ', 'Chứng khoán'];
+  const o = [];
+  let index = null;
+  for (let i = 0; i < n; i++) { const d = VST.sampleReport({ seed: 11 + i * 97, drift: (i % 7 - 3) * 0.0007 }); index = index || d.index; o.push({ symbol: NAMES[i % 30], exchange: 'hose', industry: SEC[i % 5], bars: d.bars }); }
+  return { items: o, index: index, missing: ['XYZ'], created: Date.UTC(2026, 11, 22, 9) / 1000 };
 };

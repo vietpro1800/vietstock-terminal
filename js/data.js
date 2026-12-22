@@ -813,6 +813,25 @@ window.VST = window.VST || {};
     return out;
   }
 
+  // ---------- Chứng quyền ----------
+  // getList(): danh sách chứng quyền đang niêm yết của VNDirect (mã, tên, ngày niêm yết, ngày hủy; không có giá thực hiện).
+  // getSsi() / getSsiFutures(): bảng giá SSI đủ điều khoản, khối lượng mở. SSI không bật CORS nên chỉ gọi được trong app Android (HTTP gốc);
+  // trên trình duyệt người dùng dán tay (xem js/warrants-page.js).
+  class WarrantSource {
+    getList() {
+      const cache = sharedMap('__vstWarrants'), hit = cache.get('list');
+      if (hit && Date.now() - hit.at < 6 * 3600000) return Promise.resolve(hit.json);
+      return fetchJson('https://api-finfo.vndirect.com.vn/v4/stocks?q=' + encodeURIComponent('status:listed~type:COVERED_WARRANT') + '&size=900').then(function (json) {
+        cache.set('list', { at: Date.now(), json: json });
+        return json;
+      });
+    }
+    canReadSsi() { return VST.http.inApp(); }
+    getSsi() { return fetchJson('https://iboard-query.ssi.com.vn/stock/cw/hose'); }
+    getSsiFutures() { return fetchJson('https://iboard-query.ssi.com.vn/stock/exchange/fu'); }
+  }
+  VST.WarrantSource = WarrantSource;
+
   // Giao dịch khối ngoại theo ngày (một mã, hoặc cả thị trường).
   //   Nguồn chính: API finfo VNDirect /v4/foreigns (trình duyệt gọi được như stock_prices, ratios): bản ghi
   //   { code, floor, type, tradingDate, buyVol, sellVol, buyVal, sellVal, netVol, netVal, totalRoom, currentRoom }, giá trị theo đồng.
@@ -838,6 +857,7 @@ window.VST = window.VST || {};
       this.storeKey = opts.storeKey === undefined ? 'vst.foreign.market.v2' : opts.storeKey; // tổng theo ngày đã xong (localStorage); v1 cộng nhầm dòng chỉ số, bỏ
       this.storeDays = opts.storeDays || 60;
       this.ttlMs = opts.ttlMs || 3600000;
+      this.retryMs = opts.retryMs == null ? 1500 : opts.retryMs;
       this.cache = {}; // url → { at, data }
     }
 
@@ -852,8 +872,12 @@ window.VST = window.VST || {};
     // Gọi VNDirect với chuỗi truy vấn qs, thử lần lượt các tên miền → JSON. Mọi tên miền lỗi → ném lỗi cuối.
     async _vnd(qs, keep) {
       let lastErr = null;
-      for (const base of this.vndUrls) {
-        try { return await this._get(base + '?' + qs, keep); } catch (e) { lastErr = e; }
+      for (let turn = 0; turn < 2; turn++) {
+        for (const base of this.vndUrls) {
+          try { return await this._get(base + '?' + qs, keep); } catch (e) { lastErr = e; }
+        }
+        // Mở trang tải hàng trăm địa chỉ VNDirect cùng lúc nên có lúc bị từ chối: nghỉ một chút rồi thử lại 1 lần.
+        if (!turn) await new Promise((r) => setTimeout(r, this.retryMs));
       }
       throw lastErr || new Error('network');
     }
@@ -900,7 +924,7 @@ window.VST = window.VST || {};
       } catch (e) { /* thử kho */ }
       try {
         const rows = await this._fromGithub(symbol, sessions);
-        if (rows.length) return { source: 'vnstock-js (GitHub)', rows: rows };
+        if (rows.length) return { source: 'vnstock-js (GitHub)', rows: rows, backup: true };
       } catch (e) { /* hết nguồn */ }
       throw new DataError('Không lấy được dữ liệu khối ngoại của mã ' + symbol + '.', symbol);
     }
@@ -988,7 +1012,7 @@ window.VST = window.VST || {};
       if (rows.length) return { source: 'VNDirect', rows: rows };
       try { rows = await this._marketRows(sessions); } catch (e) { rows = []; }
       if (!rows.length) throw new DataError('Không lấy được dữ liệu khối ngoại toàn thị trường.');
-      return { source: 'vnstock-js (GitHub)', rows: rows };
+      return { source: 'vnstock-js (GitHub)', rows: rows, backup: true };
     }
 
     async _marketVnd(sessions, tradingDays, now) {
@@ -1147,21 +1171,40 @@ window.VST = window.VST || {};
       return out;
     }
 
+    // Phiên thật của một ngày trong kho = ngày giao dịch liền trước ngày ghi (không có VNDirect để ghép theo khối lượng).
+    static storeSession(date) {
+      const MC = VST.marketClock;
+      let d = date;
+      for (let i = 0; i < 15; i++) {
+        d = prevDay(d);
+        const wd = new Date(d + 'T00:00:00Z').getUTCDay();
+        if (wd === 0 || wd === 6) continue;
+        if (MC && MC.isTradingDay && !MC.isTradingDay(dayTime(d) * 1000 + 3600000)) continue;
+        return d;
+      }
+      return date;
+    }
+
     async _fromGithub(symbol, sessions) {
       const days = (await this._githubDays(sessions)).slice(-sessions);
       const out = days.map(function (d) {
         const r = (d.rows || []).find((x) => String(x[0]).toUpperCase() === symbol);
         // Kho chỉ ghi mã có giao dịch khối ngoại → ngày có file mà không có mã = khối ngoại không mua bán (0).
-        if (!r) return { time: dayTime(d.date), buyVol: 0, sellVol: 0, buyVal: 0, sellVal: 0, netVol: 0, net: 0, none: true };
+        const time = dayTime(ForeignSource.storeSession(d.date));
+        if (!r) return { time: time, buyVol: 0, sellVol: 0, buyVal: 0, sellVal: 0, netVol: 0, net: 0, none: true };
         const buyVol = +r[2] || 0, sellVol = +r[3] || 0, buyVal = +r[4] || 0, sellVal = +r[5] || 0;
-        return { time: dayTime(d.date), buyVol: buyVol, sellVol: sellVol, buyVal: buyVal, sellVal: sellVal, netVol: buyVol - sellVol, net: buyVal - sellVal };
+        return { time: time, buyVol: buyVol, sellVol: sellVol, buyVal: buyVal, sellVal: sellVal, netVol: buyVol - sellVol, net: buyVal - sellVal };
       });
       // Mã chưa từng có trong kho (sai mã / không có khối ngoại) → coi như không có dữ liệu.
       return out.some((r) => !r.none) ? out : [];
     }
 
     async _marketRows(sessions) {
-      return (await this._githubDays(sessions)).map(ForeignSource.sumDay).filter(Boolean).slice(-sessions);
+      return (await this._githubDays(sessions)).map(function (d) {
+        const r = ForeignSource.sumDay(d);
+        if (r) r.time = dayTime(ForeignSource.storeSession(d.date));
+        return r;
+      }).filter(Boolean).slice(-sessions);
     }
 
     // Cộng một ngày của kho ({ date, rows: [mã, sàn, KL mua, KL bán, GT mua, GT bán] }) thành 1 dòng; ngày không có dòng nào → null.

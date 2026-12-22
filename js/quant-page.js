@@ -202,6 +202,7 @@ VST.auth.guard().then(function (ctx) {
     $('qf-mkt-exit').value = prefs.fMarketExit ? '1' : '';
     $('qf-rebal').value = Q.REBALANCE.indexOf(prefs.fRebal) >= 0 ? prefs.fRebal : 'month';
     $('qf-absmom').value = prefs.fAbsMom ? '1' : '';
+    $('qf-stockflt').value = ['ma', 'magap'].indexOf(prefs.fStockFlt) >= 0 ? prefs.fStockFlt : '';
     $('qt-mkt').value = String(Q.MARKET_MAS.indexOf(Number(prefs.marketMa)) >= 0 ? Number(prefs.marketMa) : 0);
     $('qt-mkt-exit').value = prefs.marketExit ? '1' : '';
     $('qt-slip').value = prefs.slippage != null ? prefs.slippage : DEF_SLIP;
@@ -399,6 +400,7 @@ VST.auth.guard().then(function (ctx) {
       $('qf-mkt-exit').value = it.marketExit ? '1' : '';
       $('qf-rebal').value = it.rebalance || 'month';
       $('qf-absmom').value = it.absMomentum ? '1' : '';
+      $('qf-stockflt').value = it.stockFilter || '';
       setTab('factor');
       $('qf-lib-note').innerHTML = libNoteHtml(it) + (MK || Q.hasHistoryWeight(it.weights)
         ? '' : '<br><span>Mẫu này chỉ dùng số liệu tài chính hiện tại nên bấm chạy sẽ cho bảng xếp hạng hôm nay, không có backtest.</span>');
@@ -1186,13 +1188,32 @@ VST.auth.guard().then(function (ctx) {
       parts.push('Nếu không có phí, thuế, trượt giá: LN năm hóa <b class="' + tone(gross.cagr) + '">' + signedPct(gross.cagr) + '</b>, tức chi phí giao dịch ăn mất ' +
         fmtNum(Math.max(0, gross.cagr - m.cagr) * 100, 1) + ' điểm %/năm.' + (gross.cagr > 0 && m.cagr <= 0 ? ' Chiến lược có lãi trước phí nhưng giao dịch quá nhiều: thử chu kỳ dài hơn để ít lệnh hơn.' : ''));
     }
+    const mkBars = state.last && state.last.data && state.last.data.market;
+    const rg = mkBars ? Q.regimeSplit(res.equity, mkBars, 200, PPY) : null;
+    if (rg && (rg.up.ann != null || rg.down.ann != null)) {
+      const f = (x) => (x.ann == null ? '— (ít phiên)' : '<b class="' + tone(x.ann) + '">' + signedPct(x.ann) + '</b>/năm (' + fmtInt(x.days) + ' phiên)');
+      parts.push('Khi ' + esc(BENCH_LABEL) + ' trên MA200: ' + f(rg.up) + '; dưới MA200: ' + f(rg.down) + '.' +
+        (rg.down.ann != null && rg.down.ann < 0 && !(conf && conf.marketMa) ? ' Chiến lược lỗ khi thị trường xấu: thử bật "Lọc xu hướng thị trường".' : ''));
+    }
+    const bd = Q.breakdown(res.trades);
+    if (bd.byReason.length) {
+      parts.push('<span class="dim">Theo lý do bán: ' + bd.byReason.map((x) => esc(REASON[x.reason] || x.reason) + ' ' + fmtInt(x.n) + ' lệnh, TB ' +
+        signedPct(x.avg)).join('; ') + '.</span>');
+    }
+    if (bd.topShare != null && bd.topShare > 0.6) {
+      parts.push('Lãi phụ thuộc ít mã: 3 mã tốt nhất (' + bd.best.slice(0, 3).map((x) => esc(MK ? M.display(x.symbol) : x.symbol)).join(', ') + ') mang lại ' +
+        fmtNum(bd.topShare * 100, 0) + '% lãi ròng' + (bd.topShare > 1 ? ', các mã còn lại cộng lại đang lỗ' : '') + ', kết quả có thể do may mắn.');
+    }
     const mc = Q.monteCarlo(res.trades, { runs: 1000, fraction: conf ? (conf.universe === 'symbol' ? 1 : conf.positionPct / 100) : 0.1 });
     if (mc) {
       parts.push('<span class="dim">Xáo trộn thứ tự ' + fmtInt(mc.trades) + ' lệnh 1.000 lần (gần đúng): 90% số lần lợi nhuận từ ' + signedPct(mc.ret.p5) +
         ' đến ' + signedPct(mc.ret.p95) + ', sụt giảm tối đa có thể tới −' + fmtNum(mc.dd.p95 * 100, 1) + '%, xác suất lỗ ' + fmtNum(mc.lossProb * 100, 0) + '%.</span>');
     }
     if (e.level !== 'edge') parts.push('<span class="dim">Bấm "Kiểm chứng" để xem kết quả từng đoạn thời gian.</span>');
-    el.innerHTML = parts.join(' ');
+    // Hai dòng đầu (kết luận, giai đoạn kiểm chứng) luôn hiện; phần còn lại gói trong "Chi tiết đánh giá" cho gọn trên điện thoại.
+    const head = parts.slice(0, oos ? 2 : 1), rest = parts.slice(head.length);
+    el.innerHTML = head.join(' ') + (rest.length
+      ? '<details class="qt-edge-more"><summary>Chi tiết đánh giá</summary><ul>' + rest.map((x) => '<li>' + x + '</li>').join('') + '</ul></details>' : '');
     el.className = 'qt-verdict ' + EDGE_CLASS[e.level];
     el.hidden = false;
   }
@@ -1382,7 +1403,18 @@ VST.auth.guard().then(function (ctx) {
       ? '<p class="small"><b class="down">' + esc(BENCH_LABEL) + ' đang dưới MA' + conf.marketMa + '</b>: theo bộ lọc thị trường, chưa mua mới' +
         (conf.marketExit ? ' và nên giữ tiền.' : '.') + '</p>'
       : mUp === true ? '<p class="small"><b class="up">' + esc(BENCH_LABEL) + ' đang trên MA' + conf.marketMa + '</b>: bộ lọc thị trường cho phép mua.</p>' : '';
-    box.innerHTML = mNote + list(sig.buy, 'up', 'Tín hiệu mua') + list(sig.sell, 'down', 'Tín hiệu bán') +
+    const held = state.last && state.last.res ? state.last.res.trades.filter((t) => t.open) : [];
+    const heldHtml = held.length
+      ? '<p class="small"><b>Đang nắm giữ theo chiến lược (' + held.length + ')</b></p><div class="table-scroll"><table class="board bt-table"><thead><tr>' +
+        '<th>Mã</th><th>Ngày mua</th><th class="num">Giá vốn</th><th class="num">Giá cuối</th><th class="num">Lãi/lỗ</th><th class="num">Bán nếu đóng cửa dưới</th>' +
+        '<th class="num">Chốt lời</th></tr></thead><tbody>' +
+        held.slice(0, 40).map((t) => '<tr><td><button type="button" class="qt-link" data-sym="' + esc(t.symbol) + '">' + esc(MK ? M.display(t.symbol) : t.symbol) + '</button>' +
+          (t.pendingExit ? ' <span class="down small">chờ bán (' + esc(REASON[t.pendingExit] || t.pendingExit) + ')</span>' : '') + '</td>' +
+          '<td>' + fmtDate(t.entryTime) + '</td><td class="num">' + fmtPrice(t.entryPrice, t.symbol) + '</td><td class="num">' + fmtPrice(t.exitPrice, t.symbol) + '</td>' +
+          '<td class="num ' + tone(t.pnlPct) + '">' + signedPct(t.pnlPct) + '</td><td class="num">' + (t.stop ? fmtPrice(t.stop, t.symbol) : '—') + '</td>' +
+          '<td class="num">' + (t.target ? fmtPrice(t.target, t.symbol) : '—') + '</td></tr>').join('') + '</tbody></table></div>'
+      : '';
+    box.innerHTML = mNote + list(sig.buy, 'up', 'Tín hiệu mua') + list(sig.sell, 'down', 'Tín hiệu bán') + heldHtml +
       '<p class="form-hint">Tín hiệu theo giá đóng cửa phiên gần nhất; nếu vào lệnh thì khớp ở phiên kế tiếp.</p>';
     box.querySelectorAll('[data-sym]').forEach(function (b) {
       b.addEventListener('click', function () { VST.nav.open('dashboard.html?symbol=' + encodeURIComponent(b.dataset.sym)); });
@@ -1512,7 +1544,7 @@ VST.auth.guard().then(function (ctx) {
     const minValue = Number($('qf-minvalue').value);
     const capital = Math.round(Number($('qf-capital').value));
     const fMa = BENCH ? Number($('qf-mkt').value) || 0 : 0, fExit = $('qf-mkt-exit').value === '1';
-    const fRebal = $('qf-rebal').value, fAbsMom = $('qf-absmom').value === '1';
+    const fRebal = $('qf-rebal').value, fAbsMom = $('qf-absmom').value === '1', fStock = $('qf-stockflt').value;
     let costs, ex;
     try {
       costs = readCosts();
@@ -1533,7 +1565,7 @@ VST.auth.guard().then(function (ctx) {
       showNotice(messageOf(e));
       return;
     }
-    prefsPatch({ weights: weights, fUniverse: universe, topN: topN, fMinValue: minValue, fCapital: capital, fPeriod: state.fPeriod, fMarketMa: fMa, fMarketExit: fExit, fRebal: fRebal, fAbsMom: fAbsMom });
+    prefsPatch({ weights: weights, fUniverse: universe, topN: topN, fMinValue: minValue, fCapital: capital, fPeriod: state.fPeriod, fMarketMa: fMa, fMarketExit: fExit, fRebal: fRebal, fAbsMom: fAbsMom, fStockFlt: fStock });
     setRunning(true, 'qf-run', 'Đang chạy…');
     try {
       const symbols = universeSymbols(universe);
@@ -1552,7 +1584,7 @@ VST.auth.guard().then(function (ctx) {
       await tick();
       const res = rankingOnly ? null
         : Q.rotation(data, Object.assign({ capital: capital, costs: costs, start: start, topN: topN, weights: weights, minValue: minValueOf(minValue),
-          rebalance: fRebal, absMomentum: fAbsMom },
+          rebalance: fRebal, absMomentum: fAbsMom, stockFilter: fStock },
           execOpts({ universe: universe, marketMa: fMa, marketExit: fExit }, okSyms, ex)));
       const bench = res && indexBars ? bt.benchmark(indexBars, res.equity.map((e) => e.time), capital) : null;
 

@@ -829,12 +829,33 @@ VST.auth.guard().then(function (ctx) {
         '</div></div>' +
       '<ul class="tv-parts">' + parts + '</ul>' +
       '<div class="tv-card"><h3>Lời quẻ</h3><p>' + esc(r.advice) + '</p></div>' +
+      yearCard(c, r) +
       '<div class="tv-card"><h3>Giờ hoàng đạo hôm nay</h3><div class="tv-hours">' + hours + '</div>' +
         '<p class="tv-hint">Tô vàng là giờ rơi vào phiên giao dịch.</p></div>' +
       (r.trait.length ? '<div class="tv-card"><h3>Cung Mệnh: ' + esc(c.menhEmpty ? 'vô chính diệu' : r.menhStars.join(', ')) + '</h3>' +
         r.trait.map((t) => '<p>' + esc(t) + '</p>').join('') + '</div>' : '') +
       '<div class="tv-chart" role="img" aria-label="Lá số 12 cung">' + chartCells(c) + '</div>' +
       '<p class="tv-hint">Lá số đầy đủ phụ tinh, đại vận, luận giải từng cung ở tab Lá số; lịch vạn niên ở tab Lịch.</p>';
+  }
+
+  // Vận năm (đại vận, tiểu hạn ở cung Tài Bạch / Quan Lộc / Mệnh) và quẻ Kinh Dịch theo mã (VST.tuviPro).
+  function yearCard(c, r) {
+    const P = VST.tuviPro;
+    if (!P) return '';
+    const cp = P.chartPro(c.birth, { nowMs: Date.now() });
+    const ip = P.interpret(cp);
+    const v = cp.view;
+    const th = cp.palaces[v.tieuHan], ithT = ip.palaces[v.tieuHan];
+    const dv = v.daiVan >= 0 ? cp.palaces[v.daiVan] : null;
+    const tone = { good: 'thuận', mid: 'bình', bad: 'cần giữ gìn' };
+    const q = P.castMaiHoa(Date.now(), P.symbolNumber(r.sym));
+    const lines = [
+      'Năm ' + v.name + ' (' + v.tuoi + ' tuổi): tiểu hạn ở cung ' + th.name + ', ' + tone[ithT.tone] + '.',
+      dv ? 'Đại vận ' + dv.daiVan + '–' + (dv.daiVan + 9) + ' tuổi ở cung ' + dv.name + ', ' + tone[ip.palaces[dv.chi].tone] + '.' : '',
+      'Quẻ Dịch theo mã ' + r.sym + ' lúc này: ' + q.main.full + ' (' + q.verdict.title + '). ' + q.main.text,
+    ].filter(Boolean);
+    return '<div class="tv-card"><h3>Vận năm và quẻ Dịch</h3><ul class="tv-lines">' + lines.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' +
+      '<p class="tv-hint">Xem chi tiết ở tab Lá số và tab Kinh Dịch.</p></div>';
   }
 
   // Lá số dạng vòng 4×4 (Tỵ ở góc trên trái, đi theo chiều kim đồng hồ), giữa là thông tin người xem.

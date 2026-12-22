@@ -44,11 +44,11 @@ window.VST = window.VST || {};
     const cw = W - 2 * M;
     x.fillStyle = C.bg;
     x.fillRect(0, 0, W, 4000);
-    const gr = x.createLinearGradient(0, 0, W, 260);
+    const gr = x.createRadialGradient(120, 0, 0, 120, 0, 620);
     gr.addColorStop(0, 'rgba(79,140,255,0.28)');
     gr.addColorStop(1, 'rgba(79,140,255,0)');
     x.fillStyle = gr;
-    x.fillRect(0, 0, W, 260);
+    x.fillRect(0, 0, W, 620);
     // Đầu trang
     if (logo) x.drawImage(logo, M, 44, 56, 56);
     text(x, 'ThảoChi Stock', M + (logo ? 72 : 0), 84, { size: 30, weight: 700 });
