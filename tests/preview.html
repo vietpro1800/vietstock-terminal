@@ -7,8 +7,7 @@
   <script src="../js/theme.js"></script>
   <title>Xem thử thẻ (số liệu giả lập) · ThảoChi Stock</title>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="../css/style.css">
-  <link rel="stylesheet" href="../css/market-plus.css">
+  <script>['style', 'market-plus'].forEach((f) => document.write('<link rel="stylesheet" href="../css/' + f + '.css?t=' + Date.now() + '">'));</script>
 </head>
 <body>
   <!-- Trang kiểm tra bố cục các thẻ Tổng quan bằng SỐ LIỆU GIẢ LẬP (không đăng nhập, không gọi mạng lấy giá). Mở: tests/preview.html[?theme=light] -->
@@ -20,22 +19,10 @@
     <section class="panel ov-tile ov-bav-tile"><div class="ov-head"><h2 class="ov-h">Độ rộng nâng cao</h2><span id="bav-note" class="ov-tag dim"></span></div><div id="bav"></div></section>
     <section class="panel ov-tile ov-sfl-tile"><div class="ov-head"><h2 class="ov-h">Tiền vào / ra theo ngành</h2><span id="sfl-note" class="ov-tag dim"></span></div><div id="sfl"></div></section>
   </main>
-  <script src="../js/config.js"></script>
-  <script src="../js/data.js"></script>
-  <script src="../js/universe.js"></script>
-  <script src="../js/breadth-adv.js"></script>
-  <script src="../js/breadth-adv-card.js"></script>
-  <script src="../js/sector-flow.js"></script>
-  <script src="../js/sector-flow-card.js"></script>
-  <script src="../js/bulletin.js"></script>
-  <script src="../js/bulletin-image.js"></script>
-  <script src="../js/bulletin-card.js"></script>
-  <script src="../js/overview.js"></script>
-  <script src="../js/pe-bands.js"></script>
-  <script src="../js/fear-greed.js"></script>
-  <script src="../js/snowflake.js"></script>
-  <script src="../js/symbol-report-view.js"></script>
-  <script src="sample-report.js"></script>
-  <script src="preview.js"></script>
+  <script>
+    // Gắn mốc thời gian vào địa chỉ để luôn lấy bản mới nhất (trang này không có ?v=).
+    ['../js/config.js', '../js/data.js', '../js/universe.js', '../js/breadth-adv.js', '../js/breadth-adv-card.js', '../js/sector-flow.js', '../js/sector-flow-card.js', '../js/bulletin.js', '../js/bulletin-image.js', '../js/bulletin-card.js', '../js/overview.js', '../js/pe-bands.js', '../js/fear-greed.js', '../js/snowflake.js', '../js/symbol-report-view.js', 'sample-report.js', 'preview.js']
+      .forEach((f) => document.write('<script src="' + f + '?t=' + Date.now() + '"><\/script>'));
+  </script>
 </body>
 </html>
