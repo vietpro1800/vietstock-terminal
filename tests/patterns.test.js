@@ -268,5 +268,11 @@ test('chuỗi quá ngắn hoặc rỗng không lỗi', function () {
   eq(P.scan(walk(1, 40)).events.length, 0);
 });
 
+test('markOf: bản ghi cho Đồ thị kỹ thuật có đủ trường và chép được qua JSON', function () {
+  const h = { id: 'vcp', dir: 1, forming: true, t: 1700000000, entry: 10, stop: 9, target: 13, geo: { level: 10 } };
+  const m = JSON.parse(JSON.stringify(P.markOf('HPG', h)));
+  if (m.symbol !== 'HPG' || !/hình thành/.test(m.label) || m.entry !== 10 || m.geo.level !== 10 || !(m.at > 0)) throw new Error(JSON.stringify(m));
+});
+
 console.log(pass + ' đạt, ' + fail + ' lỗi');
 if (fail) process.exit(1);
