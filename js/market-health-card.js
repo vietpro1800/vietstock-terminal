@@ -13,6 +13,7 @@ window.VST = window.VST || {};
   class MarketHealthCard {
     constructor(o) {
       this.o = o;
+      this.ix = o.index || 'VN-Index'; // tên chỉ số (thị trường khác truyền vào)
       o.body.addEventListener('click', (e) => {
         const b = e.target.closest('button[data-go]');
         const t = b && document.getElementById(b.dataset.go);
@@ -48,14 +49,14 @@ window.VST = window.VST || {};
       this.o.note.textContent = 'Phiên ' + dm(v.date);
       this.view = r.days.slice(-N);
       const c = r.check, pc = (x) => (x > 0 ? '+' : x < 0 ? '−' : '') + nf(Math.abs(x) * 100, 1) + '%';
-      const chk = [c.high ? 'điểm từ 60 trở lên thì 10 phiên sau VN-Index trung bình ' + pc(c.high.avg) : '', c.low ? 'điểm dưới 40 thì ' + pc(c.low.avg) : ''].filter(Boolean).join(', ');
+      const chk = [c.high ? 'điểm từ 60 trở lên thì 10 phiên sau ' + this.ix + ' trung bình ' + pc(c.high.avg) : '', c.low ? 'điểm dưới 40 thì ' + pc(c.low.avg) : ''].filter(Boolean).join(', ');
       this.o.body.innerHTML = '<div class="mhl"><div class="mhl-now z-' + z.id + '">' + tube(v.score) + '<div><p class="mhl-sc"><b>' + v.score + '</b><span>/100</span></p><p class="mhl-lb">' + z.label + '</p>' +
           (ch == null ? '' : '<p class="mhl-ch dim">' + (Math.abs(ch) < 2 ? 'Gần như không đổi so với 5 phiên trước' : (ch > 0 ? 'Tăng ' : 'Giảm ') + Math.abs(ch) + ' điểm so với 5 phiên trước') + '</p>') +
           '<p class="mhl-al">Tỷ trọng cổ phiếu tham khảo <b>' + z.alloc + '</b></p><p class="mhl-ad">' + z.advice + '</p></div></div>' +
-        '<ul class="mhl-parts">' + H().PARTS.map((p) => { const s = v.parts[p[0]], g = this.o.target && this.o.target[p[0]]; return '<li><button type="button"' + (g ? ' data-go="' + g + '" title="Xem thẻ chi tiết"' : ' disabled') + '><span class="mhl-n">' + p[1] + ' <small class="dim">' + nf(p[2] * 100) + '%</small></span>' +
+        '<ul class="mhl-parts">' + H().PARTS.map((p) => { const s = v.parts[p[0]], g = this.o.target && this.o.target[p[0]]; return '<li><button type="button"' + (g ? ' data-go="' + g + '" title="Xem thẻ chi tiết"' : ' disabled') + '><span class="mhl-n">' + p[1].replace('VN-Index', this.ix) + ' <small class="dim">' + nf(p[2] * 100) + '%</small></span>' +
           '<b class="' + (s == null ? '' : 'z-' + H().zone(s).id) + '">' + (s == null ? '–' : nf(s)) + '</b><span class="mhl-bar"><i class="' + (s == null ? '' : 'z-' + H().zone(s).id) + '" style="width:' + (s == null ? 0 : s.toFixed(0)) + '%"></i></span><small class="dim">' + esc(s == null ? 'Chưa có số liệu' : H().describe(p[0], v)) + '</small></button></li>'; }).join('') + '</ul>' +
         '<div class="mhl-hist"><p class="mhl-val" aria-live="off"></p><div class="mhl-plot" tabindex="0" aria-label="Điểm nhiệt kế ' + this.view.length + ' phiên gần nhất. Rê chuột, chạm hoặc dùng phím mũi tên để xem từng phiên.">' + this.svg() + '<i class="mhl-cur" hidden></i></div>' +
-          '<div class="bav-x dim"><span>' + dm(this.view[0].date, true) + '</span><span>cột: điểm · đường: VN-Index</span><span>' + dm(v.date, true) + '</span></div></div></div>' +
+          '<div class="bav-x dim"><span>' + dm(this.view[0].date, true) + '</span><span>cột: điểm · đường: ' + this.ix + '</span><span>' + dm(v.date, true) + '</span></div></div></div>' +
         '<p class="ov-foot dim">Gộp 5 phần theo trọng số cố định, mỗi phần chấm 0 đến 100.' + (chk ? ' Trong ' + c.n + ' phiên gần đây: ' + chk + ' (mẫu ngắn, chỉ để tham khảo).' : '') + ' Không phải lời khuyên mua bán.</p>';
       this.show(null);
     }
@@ -73,7 +74,7 @@ window.VST = window.VST || {};
       const el = this.o.body.querySelector('.mhl-val'), c = this.o.body.querySelector('.mhl-cur');
       if (!el || !this.view) return;
       const n = this.view.length, d = this.view[i == null ? n - 1 : i], z = H().zone(d.score);
-      el.innerHTML = '<span class="dim">' + dm(d.date, true) + '</span> <b class="z-' + z.id + '">' + d.score + ' điểm, ' + z.label.toLowerCase() + '</b> · VN-Index <b>' + nf(d.close, 2) + '</b>';
+      el.innerHTML = '<span class="dim">' + dm(d.date, true) + '</span> <b class="z-' + z.id + '">' + d.score + ' điểm, ' + z.label.toLowerCase() + '</b> · ' + this.ix + ' <b>' + nf(d.close, 2) + '</b>';
       c.hidden = i == null;
       if (i != null) c.style.left = ((i + 0.5) / n * 100) + '%';
     }

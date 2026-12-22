@@ -293,5 +293,21 @@ test('sổ người xem tử vi', function () {
   eq(many.length, P.PEOPLE_MAX);
 });
 
+test('tứ trụ: năm đổi ở Lập xuân, tháng theo tiết, thập thần', function () {
+  const a = P.bazi({ y: 1990, m: 8, d: 20, hour: 7 });
+  eq(a.pillars.map((p) => p.name).join(','), 'Đinh Mùi,' + a.pillars[1].name + ',Giáp Thân,Canh Ngọ');
+  eq(a.pillars[1].name, T.canChiName(T.dayCanChi(T.jdFromDate(20, 8, 1990)).can, T.dayCanChi(T.jdFromDate(20, 8, 1990)).chi));
+  eq(a.pillars[2].god, 'Chính Ấn'); // Giáp (Mộc dương) sinh Đinh (Hỏa âm)
+  eq(a.pillars[3].god, 'Chính Tài'); // Đinh khắc Canh, khác dấu
+  const b = P.bazi({ y: 2026, m: 2, d: 3, hour: 0 });
+  eq(b.pillars[3].name, 'Ất Tỵ'); eq(b.pillars[2].name, 'Kỷ Sửu');
+  const c = P.bazi({ y: 2026, m: 2, d: 4, hour: 0 });
+  eq(c.pillars[3].name, 'Bính Ngọ'); eq(c.pillars[2].name, 'Canh Dần');
+  eq(T.ELEMENTS.reduce((t, e) => t + a.count[e], 0), 8);
+  eq(a.dung.length, 2);
+  eq(P.thapThan(0, 0), 'Tỷ Kiên'); eq(P.thapThan(0, 1), 'Kiếp Tài'); eq(P.thapThan(0, 6), 'Thất Sát'); eq(P.thapThan(0, 7), 'Chính Quan');
+  eq(P.bazi({ y: 1990, m: 2, d: 30, hour: 0 }), null);
+});
+
 console.log((fail ? '✗' : '✓') + ' tuvi-pro: ' + pass + ' đạt, ' + fail + ' lỗi');
 if (fail) process.exit(1);
