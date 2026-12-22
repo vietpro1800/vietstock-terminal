@@ -2891,6 +2891,8 @@ body.fa .footer { padding: 6px var(--gutter) 14px; }
   .fa-grid:not([data-layout="1"]) .fa-chart-main { height: calc(clamp(240px, 50svh, 420px) + var(--subs-h, 0px)); }
   .fa-bottom { gap: 4px; padding: 2px 6px; }
   .fa-range button { padding: 0 7px; }
+  /* Hàng tab cột phải (Theo dõi, Phân tích, Cơ bản…) dính trên khi cuộn danh sách dài bên dưới biểu đồ. */
+  .fa-rail { position: sticky; top: 0; z-index: 4; box-shadow: 0 1px 0 var(--fa-line); }
 }
 @media (max-width: 479px) {
   .fa-clock { display: none; }
