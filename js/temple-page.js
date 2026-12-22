@@ -134,7 +134,7 @@ VST.auth.guard().then(function (ctx) {
     });
 
     // Tab khung phải (mũi tên trái/phải chuyển tab theo chuẩn tablist).
-    const tabs = Array.from(document.querySelectorAll('.tp-tabs [role="tab"]'));
+    const tabs = Array.from(document.querySelectorAll('.tp-side .tp-tabs [role="tab"]'));
     tabs.forEach(function (b, i) {
       b.tabIndex = b.getAttribute('aria-selected') === 'true' ? 0 : -1;
       b.addEventListener('click', function () { selectTab(b.id.replace('tp-tab-', '')); });
@@ -165,7 +165,7 @@ VST.auth.guard().then(function (ctx) {
 
   function selectTab(id) {
     state.tab = id;
-    document.querySelectorAll('.tp-tabs [role="tab"]').forEach(function (b) {
+    document.querySelectorAll('.tp-side .tp-tabs [role="tab"]').forEach(function (b) {
       const on = b.id === 'tp-tab-' + id;
       b.setAttribute('aria-selected', String(on));
       b.tabIndex = on ? 0 : -1;
