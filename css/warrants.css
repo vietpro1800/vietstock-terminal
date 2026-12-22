@@ -258,7 +258,7 @@ rect.mch-fill { fill: var(--accent); }
 .cws-today .cwp-hint { margin: 0; }
 .cws-chip { font-variant-numeric: tabular-nums; }
 .cws .fup-h h2 { margin: 0; }
-.cws-table .cws-cond { white-space: normal; line-height: 1.5; }
+.cws-table .cws-cond { white-space: normal; line-height: 1.5; padding-top: 8px; padding-bottom: 8px; }
 .cws-table tbody tr[data-g], .cws-table tbody tr[data-set] { cursor: pointer; }
 .cws-table tr.is-on td { background: var(--accent-soft); }
 .cws-table tr.is-on td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
