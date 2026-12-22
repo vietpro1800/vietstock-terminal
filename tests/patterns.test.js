@@ -314,5 +314,20 @@ test('nhìn lại ngày cũ: cắt đúng ngày, kết quả quét trùng với 
   if (P.after(full, P.cutDay([full], 0), null) !== null) throw new Error('chưa có phiên sau thì phải null');
 });
 
+test('bộ lọc tự lưu: dọn dữ liệu lạ, trùng tên ghi đè, xóa; mốc lần xem trước', function () {
+  const S = P.saved, set = { ids: ['vcp', 'khongco', 'vcp'], scope: 'ex:hose', within: 5, liq: 5, conf: 60, edge: true };
+  let q = S.save([], '  Nền   chặt ', set);
+  if (q.error || q.list[0].name !== 'Nền chặt' || q.list[0].set.ids.join() !== 'vcp' || q.list[0].set.within !== 5) throw new Error(JSON.stringify(q));
+  q = S.save(q.list, 'nền chặt', Object.assign({}, set, { within: 99 }));
+  if (q.list.length !== 1 || q.list[0].set.within !== 3) throw new Error('ghi đè');
+  if (!S.save([], '', set).error || !S.save([], 'a', { ids: [] }).error) throw new Error('phải báo lỗi');
+  if (S.remove(q.list, 'nền chặt').length || S.clean('x').length || S.clean([{ name: 'a' }, null]).length) throw new Error('dọn');
+  if (S.save(Array.from({ length: 20 }, (_, i) => ({ name: 'b' + i, set: set })), 'mới', set).error === null) throw new Error('quá 20');
+  let k = P.seen(null, 100); if (k.cur !== 100 || k.prev !== null) throw new Error('lần đầu');
+  k = P.seen(k, 100); if (k.prev !== null) throw new Error('mở lại cùng ngày');
+  k = P.seen(k, 103); if (k.prev !== 100 || k.cur !== 103) throw new Error('sang phiên mới');
+  k = P.seen(k, 103); if (k.prev !== 100) throw new Error('giữ mốc');
+});
+
 console.log(pass + ' đạt, ' + fail + ' lỗi');
 if (fail) process.exit(1);

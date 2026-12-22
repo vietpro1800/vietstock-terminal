@@ -1128,9 +1128,47 @@
     { id: 'all', label: 'Tất cả', dir: 0, ids: null },
   ];
 
+  // Bộ lọc người dùng tự lưu: [{ name, set: { ids, scope, within, forming, onlyForming, live, edge, liq, conf } }], mới nhất trước, trùng tên ghi đè.
+  const SAVED_MAX = 20;
+  function cleanName(v) { return String(v || '').trim().replace(/\s+/g, ' ').slice(0, 40); }
+  function cleanSet(q) {
+    if (!q || !Array.isArray(q.ids)) return null;
+    const ids = q.ids.filter((id, i) => BY[id] && q.ids.indexOf(id) === i);
+    if (!ids.length) return null;
+    return { ids: ids, scope: typeof q.scope === 'string' ? q.scope.slice(0, 60) : '', within: [1, 3, 5, 10].indexOf(q.within) >= 0 ? q.within : 3, forming: q.forming !== false, onlyForming: !!q.onlyForming,
+      live: q.live !== false, edge: !!q.edge, liq: q.liq >= 0 ? +q.liq : 0, conf: q.conf >= 0 && q.conf <= 90 ? +q.conf : 0 };
+  }
+  const saved = {
+    MAX: SAVED_MAX,
+    clean: function (list) {
+      const out = [];
+      (Array.isArray(list) ? list : []).forEach(function (x) {
+        const name = x && cleanName(x.name), set = x && cleanSet(x.set);
+        if (name && set && out.length < SAVED_MAX && !out.some((o) => o.name.toLowerCase() === name.toLowerCase())) out.push({ name: name, set: set });
+      });
+      return out;
+    },
+    save: function (list, name, set) {
+      list = saved.clean(list); name = cleanName(name); set = cleanSet(set);
+      if (!name) return { list: list, error: 'Nhập tên bộ lọc.' };
+      if (!set) return { list: list, error: 'Chưa chọn mẫu nào để lưu.' };
+      const rest = list.filter((x) => x.name.toLowerCase() !== name.toLowerCase());
+      if (rest.length >= SAVED_MAX) return { list: list, error: 'Tối đa ' + SAVED_MAX + ' bộ lọc, hãy xóa bớt.' };
+      return { list: [{ name: name, set: set }].concat(rest), error: null };
+    },
+    remove: function (list, name) { return saved.clean(list).filter((x) => x.name !== name); },
+  };
+
+  // Ngày dữ liệu đã xem: { cur, prev } (ngày thứ mấy từ 1970). Dữ liệu sang phiên mới thì prev = lần xem trước → tín hiệu sau prev là mới.
+  function seen(old, day) {
+    const o = old && old.cur > 0 ? old : null;
+    if (!o) return { cur: day, prev: null };
+    return day > o.cur ? { cur: day, prev: o.cur } : { cur: o.cur, prev: o.prev > 0 ? o.prev : null };
+  }
+
   // rows: kết quả session().rows; stats: thống kê cả thị trường (có thể null). Trả [{ row, hits, best, score }] (hits xếp theo điểm tin cậy).
   // f: { ids: Set | null, dir: 0 | 1 | -1, within: số phiên gần nhất (1 = phiên cuối), forming: kèm mẫu đang hình thành, signals: kèm mẫu đã báo,
-  //      minConf, minValue, edge: chỉ mẫu có / nghiêng về có lợi thế, live: bỏ tín hiệu đã chạm cắt lỗ, test(row) }
+  //      minConf, minValue, newer: chỉ tín hiệu sau ngày này, edge: chỉ mẫu có / nghiêng về có lợi thế, live: bỏ tín hiệu đã chạm cắt lỗ, test(row) }
   function filterRows(rows, f, stats, scale) {
     const out = [];
     rows.forEach((row) => {
@@ -1142,6 +1180,7 @@
         if (f.ids && !f.ids.has(h.id)) return;
         if (f.dir && h.dir !== f.dir) return;
         if (h.forming ? f.forming === false : f.signals === false || h.ago >= (f.within || 1)) return;
+        if (f.newer != null && (h.forming || vnDay(h.t) <= f.newer)) return;
         if (f.live && h.state === 'stop') return;
         const st = stats && stats.byId[h.id];
         if (f.edge) { const v = verdict(h.id, st, 10); if (v !== 'edge' && v !== 'weak') return; }
@@ -1157,7 +1196,7 @@
   }
 
   VST.patterns = {
-    PRESETS: PRESETS, pack: pack, session: session, slim: slim, filterRows: filterRows,
+    saved: saved, seen: seen, dayOf: vnDay, PRESETS: PRESETS, pack: pack, session: session, slim: slim, filterRows: filterRows,
     HORIZONS: HORIZONS, GROUPS: GROUPS, LIST: LIST, WEIGHTS: WEIGHTS, get: get,
     columns: columns, weekly: weekly, cutDay: cutDay, cutAt: cutAt, after: after, prepare: prepare, zigzag: zigzag, scan: scan, forward: forward, ownStats: ownStats, Market: Market,
     markOf: markOf, verdict: verdict, histScore: histScore, confidence: confidence,

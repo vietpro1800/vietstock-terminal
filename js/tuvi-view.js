@@ -211,7 +211,15 @@
           '<p class="tv-hint">Ngày đạt: hoàng đạo, trực hợp với việc, không Tam nương hay Nguyệt kỵ' + (S.birth ? ', không xung tuổi bạn' : '') + '.</p></div>' : '') +
         '<p class="tv-hint"><i class="tv-dot hd"></i> ngày hoàng đạo · <i class="tv-dot moon"></i> mùng 1, rằm · <i class="tv-dot off"></i> sàn nghỉ lễ' +
           (birthYear ? ' · <i class="tv-dot xung"></i> ngày xung tuổi ' + esc(birthYear.year.name) : '') + '</p>' +
-        '</div>' + dayHtml(sel, birthYear);
+        '</div>' + dayHtml(sel, birthYear) + termsHtml(S.cal.y);
+    }
+    function termsHtml(yy) {
+      const list = P.solarTerms(yy);
+      const t = now();
+      const next = list.find((x) => x.jd >= t.jd);
+      return '<details class="tv-card tv-terms"><summary>24 tiết khí năm ' + yy + '</summary><div class="tv-terms-grid">' +
+        list.map((x) => '<button type="button" class="tv-term' + (next && x.jd === next.jd ? ' next' : '') + '" data-jd="' + x.jd + '"><b>' + esc(x.name) + '</b><span>' + x.d + '/' + x.m + '</span></button>').join('') +
+        '</div><p class="tv-hint">Ngày giao tiết theo giờ Việt Nam. Bấm để xem ngày.</p></details>';
     }
     function dayOfJd(jd) { const x = P.jdToDate(jd); return P.day(x.d, x.m, x.y); }
     function dayHtml(d, c) {
@@ -292,11 +300,24 @@
           '<p><span class="tv-tone ' + v.cuuDieu.tone + '">Sao ' + esc(v.cuuDieu.name) + '</span> ' + esc(v.cuuDieu.text) + '</p>' +
           (warn.length ? '<ul class="tv-lines">' + warn.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '<p>Không phạm Thái Tuế, Tam tai hay Kim Lâu.</p>') +
           '<p class="tv-hint">Tam tai của tuổi rơi vào các năm ' + esc(v.tamTaiYears.join(', ')) + '.</p></div>' +
+        buildHtml(v.year) +
         yearsHtml(v.year) +
         '<div class="tv-card tv-two"><div><h3>Tuổi hợp làm ăn</h3><ol class="tv-plist">' + partners(a.partners.best) + '</ol></div>' +
           '<div><h3>Tuổi nên dè chừng</h3><ol class="tv-plist">' + partners(a.partners.worst) + '</ol></div>' +
           '<p class="tv-hint tv-span">Xét tam hợp, lục hợp, xung, hại của chi; ngũ hành nạp âm; can hợp, can xung. Trong khoảng 12 năm trước và sau năm sinh.</p></div>' +
         coupleHtml();
+    }
+    function buildHtml(from) {
+      const list = [];
+      for (let y = from; y < from + 12; y++) { const b = P.buildYear(S.birth, y); if (b) list.push(b); }
+      if (!list.length) return '';
+      const cur = list[0];
+      const good = list.filter((b) => b.ok).map((b) => b.year);
+      return '<div class="tv-card"><h3>Tuổi làm nhà, động thổ</h3>' +
+        '<p>Năm ' + cur.year + ' (' + esc(cur.name) + ', ' + cur.tuoi + ' tuổi mụ): ' + (cur.ok ? '<b class="up">không phạm Kim Lâu, Hoang Ốc, Tam tai</b>, hợp làm nhà.' :
+          '<b class="down">phạm ' + esc(cur.bad.join(', ')) + '</b>, dân gian thường mượn tuổi người khác để động thổ.') + '</p>' +
+        '<p>Hoang Ốc năm nay: <b>' + esc(cur.hoangOc ? cur.hoangOc.name : '—') + '</b>. Các năm đẹp trong 12 năm tới: ' + (good.length ? '<b>' + good.join(', ') + '</b>' : 'không có') + '.</p>' +
+        '<p class="tv-hint">Xét theo tuổi mụ: Kim Lâu (chia 9 dư 1, 3, 6, 8), Hoang Ốc (Nhất Cát, Nhì Nghi, Tứ Tấn Tài là tốt), Tam tai. Chọn ngày động thổ ở tab Lịch.</p></div>';
     }
     function yearsHtml(from) {
       const rows = P.years(S.birth, from, 10);
@@ -306,6 +327,7 @@
           const notes = [];
           if (r.tamTai) notes.push('Tam tai');
           if (r.kimLau) notes.push('Kim Lâu');
+          if (r.hoangOc && !r.hoangOc.good) notes.push(r.hoangOc.name);
           r.thaiTue.forEach((t) => notes.push(t));
           return '<tr><td><b>' + r.year + '</b><small>' + esc(r.name) + '</small></td><td class="num">' + r.tuoi + '</td><td>' + esc(r.tieuHan) + '</td>' +
             '<td class="st-' + r.cuuDieu.tone + '">' + esc(r.cuuDieu.name) + '</td><td>' + esc(notes.join(', ') || '—') + '</td>' +
@@ -531,7 +553,13 @@
         return;
       }
       const jd = e.target.closest('[data-jd]');
-      if (jd) { S.calSel = +jd.dataset.jd; markDirty(['cal']); return; }
+      if (jd) {
+        S.calSel = +jd.dataset.jd;
+        const x = P.jdToDate(S.calSel);
+        S.cal = { y: x.y, m: x.m };
+        markDirty(['cal']);
+        return;
+      }
       const bk = e.target.closest('[data-sym]');
       if (bk && opts.onPick) opts.onPick(bk.dataset.sym);
     });

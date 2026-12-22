@@ -324,5 +324,21 @@ test('đại vận Tứ trụ', function () {
   eq(F.list[0].name, 'Quý Mùi'); // lùi 1
 });
 
+test('tuổi làm nhà và 24 tiết khí', function () {
+  eq(P.hoangOc(29).name, 'Ngũ Thọ Tử');
+  eq(P.hoangOc(10).name, 'Nhất Cát');
+  eq(P.hoangOc(32).name, 'Ngũ Thọ Tử'); // 30 Tam Địa Sát, 31 Tứ Tấn Tài, 32 Ngũ Thọ Tử
+  eq(P.hoangOc(33).name, 'Lục Hoang Ốc');
+  eq(P.hoangOc(41).name, 'Ngũ Thọ Tử'); // Tứ Tấn Tài + 1
+  eq(P.hoangOc(9), null);
+  const b = P.buildYear({ y: 1998, m: 3, d: 15, hour: 4, male: false }, 2026);
+  eq(b.tuoi, 29);
+  ok(!b.ok && b.bad.indexOf('Ngũ Thọ Tử') >= 0);
+  const t = P.solarTerms(2026);
+  eq(t.length, 24);
+  eq(t.find((x) => x.name === 'Lập xuân').m, 2);
+  eq(t.find((x) => x.name === 'Đông chí').d, 22);
+});
+
 console.log((fail ? '✗' : '✓') + ' tuvi-pro: ' + pass + ' đạt, ' + fail + ' lỗi');
 if (fail) process.exit(1);
