@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="vi" data-page="preview" class="fa-theme">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <script src="../js/theme.js"></script>
+  <title>Xem thử AI Art · ThảoChi Stock</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="../css/style.css">
+  <style>#eval { white-space: pre-wrap; font: 13px/1.5 monospace; padding: 12px; margin: 0; } .fa-cell { height: calc(100vh - 44px); display: flex; flex-direction: column; } .fa-chart-wrap { flex: 1; } .fa-chart-main { height: 100% !important; }</style>
+</head>
+<body class="dash fa">
+  <!-- Trang kiểm tra hình tự vẽ AI Art, không cần đăng nhập. Nến giả lập (?demo=1..99) hoặc nến thật từ nguồn công khai (?symbol=HPG, BTCUSD).
+       ?on=trend,sr chọn mục (trống = tất cả) · ?days=250 số ngày nhìn thấy · ?tf=D|60|W · ?theme=light · ?panel=1 mở hộp chọn
+       ?eval=1&symbols=HPG,FPT đo bản hiện tại (và bản trước nâng cấp) trên nến thật, xem tests/aiart-eval.js -->
+  <div style="height:40px;display:flex;gap:8px;align-items:center"><button id="auto-btn" class="fa-ind-btn fa-auto-btn" type="button">AI Art<span class="ca-count" hidden></span></button><span id="st"></span></div>
+  <section class="fa-chart fa-cell" id="cell">
+    <div class="fa-head"><div class="legend fa-legend"></div></div>
+    <div class="chart-wrap fa-chart-wrap"><div class="chart-main fa-chart-main"></div></div>
+  </section>
+  <div id="tools" class="fa-tset" hidden></div>
+  <pre id="eval" hidden></pre>
+  <script src="https://cdn.jsdelivr.net/npm/klinecharts@10.0.3/dist/umd/klinecharts.min.js"></script>
+  <script src="../js/config.js"></script>
+  <script src="../js/universe.js"></script>
+  <script src="../js/us-universe.js"></script>
+  <script src="../js/assets.js"></script>
+  <script src="../js/data.js"></script>
+  <script src="../js/indicators.js"></script>
+  <script src="../js/chart-super.js"></script>
+  <script src="../js/chart-studies.js"></script>
+  <script src="../js/chart-drawings.js"></script>
+  <script src="../js/chart-auto.js"></script>
+  <script src="../js/chart-settings.js"></script>
+  <script src="../js/chart.js"></script>
+  <script src="aiart-eval.js"></script>
+  <script src="aiart.js"></script>
+</body>
+</html>
