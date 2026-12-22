@@ -40,3 +40,14 @@ VST.sampleWatch = function (n) {
   for (let i = 0; i < n; i++) { const d = VST.sampleReport({ seed: 11 + i * 97, drift: (i % 7 - 3) * 0.0007 }); index = index || d.index; o.push({ symbol: NAMES[i % 30], exchange: 'hose', industry: SEC[i % 5], bars: d.bars }); }
   return { items: o, index: index, missing: ['XYZ'], created: Date.UTC(2026, 11, 22, 9) / 1000 };
 };
+
+// Mã Mỹ giả lập cho js/world-report.js. o = { price, vol (biến động một phiên), drift }.
+VST.sampleWorld = function (o) {
+  o = o || {};
+  const s = VST.sampleReport({ seed: 23, drift: o.drift }), v = (o.vol || 0.017) / 0.017;
+  let p = o.price || 187;
+  const bars = s.bars.map((b, i) => { const c = i ? Math.exp(Math.log(b.close / s.bars[i - 1].close) * v) : 1, op = p; p *= c; const u = b.high / Math.max(b.open, b.close), d = b.low / Math.min(b.open, b.close); return { time: b.time, open: op, high: Math.max(op, p) * (1 + (u - 1) * v), low: Math.min(op, p) * (1 - (1 - d) * v), close: p, volume: b.volume }; });
+  const names = [['MSFT', 'Microsoft'], ['NVDA', 'NVIDIA'], ['AAPL', 'Apple'], ['AVGO', 'Broadcom'], ['ORCL', 'Oracle']];
+  return VST.worldReport.prepare({ symbol: 'ABCD', name: 'Mã giả lập', sub: 'Công nghệ thông tin', bars: bars, index: s.index, indexName: 'S&P 500', ppy: 252, year: 252, dec: 2, rs: { rs: 83 }, rsNote: 'trong S&P 500 và Nasdaq 100', kv: [['Vốn hóa', '3,52 nghìn tỷ $'], ['GTGD TB 20', '8,1 tỷ $']],
+    peers: { title: 'Cùng ngành, vốn hóa lớn nhất', rows: [['ABCD', 'Mã giả lập']].concat(names).map((x, i) => ({ symbol: x[0], name: x[1], pct: (i - 2) * 0.007, cap: (3.5 - i * 0.4).toFixed(2).replace('.', ',') + ' nghìn tỷ $' })) }, note: 'Giá theo USD, đã điều chỉnh chia tách.', created: Date.UTC(2026, 11, 22, 9) / 1000 });
+};
