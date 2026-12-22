@@ -371,7 +371,7 @@
         const c = o.color ? o.color(b) : (b.x0 + b.x1) / 2 >= 0 ? 'var(--up)' : 'var(--down)';
         s += '<rect class="lab-bar" x="' + r1(bx) + '" y="' + r1(padT + H - bh) + '" width="' + r1(bw) + '" height="' + r1(bh) + '" rx="' + Math.min(2, bw / 2) + '" fill="' + c + '"/>';
       });
-      ticks(x0, x1, Math.max(3, Math.floor(W / 80))).forEach(function (t) { s += '<text class="lab-axis" x="' + r1(X(t)) + '" y="' + (h - 5) + '" text-anchor="middle">' + esc(fmt(t)) + '</text>'; });
+      ticks(x0, x1, Math.max(3, Math.floor(W / 80))).forEach(function (t) { s += '<text class="lab-axis" x="' + r1(X(t)) + '" y="' + (h - 5) + '" text-anchor="' + (X(t) > w - 22 ? 'end' : X(t) < 22 ? 'start' : 'middle') + '">' + esc(fmt(t)) + '</text>'; });
       s += '<line class="lab-grid zero" x1="' + padL + '" x2="' + (w - padR) + '" y1="' + (padT + H) + '" y2="' + (padT + H) + '"/>';
       (o.marks || []).forEach(function (m) {
         if (m.x < x0 || m.x > x1) return;

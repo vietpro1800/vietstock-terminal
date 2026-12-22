@@ -234,6 +234,11 @@ html[data-theme="light"] {
 .lab-maxh { max-height: 420px; overflow: auto; }
 .lab-maxh thead th { position: sticky; top: 0; z-index: 1; background: var(--bg-panel); }
 .lab-table tr.lab-click { cursor: pointer; }
+.lab-pairbox { display: grid; grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr); gap: 6px; align-items: center; }
+.lab-pairbtn { min-height: 48px; padding: 0 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-elev); color: var(--text); font: inherit; font-size: 18px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.lab-pairbtn.active { border-color: var(--accent); background: var(--accent-soft); }
+.lab-pairswap { height: 40px; border: 0; border-radius: 50%; background: none; color: var(--text-dim); font-size: 18px; cursor: pointer; }
+.lab-pairswap:hover { color: var(--text); background: var(--tint); }
 /* Màn hẹp: vùng bấm ≥ 36px, chữ trục không nhỏ hơn 11px. */
 @media (max-width: 767px) {
   .lab-head .lab-seg button { min-height: 36px; }
