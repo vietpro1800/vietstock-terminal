@@ -224,7 +224,7 @@ VST.auth.guard().then(function (ctx) {
     const token = ++state.token;
     stopPlay();
     feed.watch([], null, null);
-    Object.assign(state, { day: null, syms: [], ref: {}, fin: null, ser: {}, quote: {}, fday: null, pos: null, loading: true, barsDone: 0, barsTotal: 0 });
+    Object.assign(state, { day: null, syms: [], ref: {}, fin: null, ser: {}, quote: {}, fday: null, fwait: true, pos: null, loading: true, barsDone: 0, barsTotal: 0 });
     $('mf-reload').disabled = true;
     $('mf-loading').hidden = false;
     $('mf-progress-text').textContent = 'Đang tìm phiên giao dịch…';
@@ -274,9 +274,14 @@ VST.auth.guard().then(function (ctx) {
       if (!state.live) {
         foreignSrc.getDaySymbols(state.date).then(function (f) {
           if (token !== state.token) return;
+          state.fwait = false;
           state.fday = Object.keys(f).length ? f : null;
           render();
-        }, function () { /* không có khối ngoại */ });
+        }, function () { // không có khối ngoại
+          if (token !== state.token) return;
+          state.fwait = false;
+          render();
+        });
       }
       await loadBars(token);
       if (token !== state.token) return;
@@ -287,6 +292,7 @@ VST.auth.guard().then(function (ctx) {
     } catch (err) {
       if (token !== state.token) return;
       state.loading = false;
+      state.fwait = false;
       showNotice(messageOf(err));
       setStatus('error', 'Lỗi tải dữ liệu');
       render();
@@ -417,7 +423,7 @@ VST.auth.guard().then(function (ctx) {
     } else if (state.live) {
       fNote = agg.some((g) => g.hasForeign) ? 'Realtime' : 'Chờ giá realtime';
     } else {
-      fNote = state.fday ? 'Cả phiên ' + shortDate(state.date) : 'Chưa có số liệu';
+      fNote = state.fday ? 'Cả phiên ' + shortDate(state.date) : state.fwait ? 'Đang tải…' : 'Chưa có số liệu';
     }
     state.view_ = { i: i, atEnd: atEnd, items: items, agg: agg };
     renderMap();
@@ -433,7 +439,7 @@ VST.auth.guard().then(function (ctx) {
     const up = agg.filter((g) => g.pct != null && g.pct >= 0.005).length;
     const down = agg.filter((g) => g.pct != null && g.pct <= -0.005).length;
     const when = state.day == null ? '' : (state.live ? 'Hôm nay' : 'Phiên ' + shortDate(state.date)) + (atEnd ? '' : ' lúc ' + F.label(i));
-    $('mf-summary').innerHTML = state.day == null ? 'Đang tải…' : [
+    $('mf-summary').innerHTML = state.day == null || !state.syms.length ? (state.loading ? 'Đang tải…' : 'Chưa tải được dữ liệu.') : [
       esc(when),
       state.syms.length + ' mã',
       'GTGD ' + fmtTy(total),
@@ -500,9 +506,9 @@ VST.auth.guard().then(function (ctx) {
     $('mf-foreign-note').textContent = note;
     const list = agg.filter((g) => g.hasForeign && (g.fBuy || g.fSell)).sort((a, b) => b.net - a.net);
     if (!list.length) {
-      $('mf-foreign').innerHTML = '<p class="state-msg is-empty">' + (state.pos != null
+      $('mf-foreign').innerHTML = '<p class="state-msg ' + (state.fwait && state.pos == null && !state.live ? 'is-loading' : 'is-empty') + '">' + (state.pos != null
         ? 'Khối ngoại theo giờ chỉ có ở các phút trang này đang mở trong phiên.'
-        : state.live ? 'Số liệu hiện khi có giá realtime.' : 'Chưa có số liệu khối ngoại của phiên này.') + '</p>';
+        : state.live ? 'Số liệu hiện khi có giá realtime.' : state.fwait ? 'Đang tải khối ngoại…' : 'Chưa có số liệu khối ngoại của phiên này.') + '</p>';
       return;
     }
     const max = list.reduce((m, g) => Math.max(m, Math.abs(g.net)), 0) || 1;
@@ -525,7 +531,11 @@ VST.auth.guard().then(function (ctx) {
     $('mf-hot-note').textContent = i > 0 ? F.label(from) + ' → ' + F.label(i) : '';
     if (i <= 0) { $('mf-hot').innerHTML = '<p class="state-msg is-empty">Chưa đủ thời gian để so sánh.</p>'; return; }
     const rows = F.flowWindow(F.sectorAgg(itemsAt(from, false)), F.sectorAgg(itemsAt(i, false))).slice(0, 8);
-    if (!rows.length) { $('mf-hot').innerHTML = '<p class="state-msg is-empty">Không có giao dịch trong khoảng này.</p>'; return; }
+    if (!rows.length) {
+      const wait = state.loading && state.barsDone < Math.max(1, state.barsTotal);
+      $('mf-hot').innerHTML = '<p class="state-msg ' + (wait ? 'is-loading">Đang tải diễn biến trong phiên…' : 'is-empty">Không có giao dịch trong khoảng này.') + '</p>';
+      return;
+    }
     const max = rows[0].share || 1;
     $('mf-hot').innerHTML = rows.map(function (r) {
       const cls = r.pct == null ? 'ref' : r.pct >= 0.005 ? 'up' : r.pct <= -0.005 ? 'down' : 'ref';

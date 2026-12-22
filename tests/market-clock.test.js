@@ -56,6 +56,20 @@ test('ngày lễ: sửa bằng VST.config.marketHolidays', function () {
   delete globalThis.VST.config;
 });
 
+test('24/11 nghỉ hằng năm từ 2026; Tết 2027 theo lịch công bố', function () {
+  eq(C.holidays(2026)['2026-11-24'], 'Ngày Văn hóa Việt Nam'); eq(!!C.holidays(2025)['2025-11-24'], false);
+  const keep = globalThis.VST.config;
+  globalThis.window = globalThis;
+  require('../js/config.js');
+  delete require.cache[require.resolve('../js/market-clock.js')]; // bỏ ngày lễ đã nhớ ở bài trước
+  require('../js/market-clock.js');
+  const h = VST.marketClock.holidays(2027);
+  ['2027-02-04', '2027-02-05', '2027-02-08', '2027-02-09', '2027-02-10'].forEach(function (d) { eq(!!h[d], true, d); });
+  eq(h['2027-02-04'], 'Tết Nguyên đán');
+  eq(!!h['2027-02-11'], false, 'giao dịch lại 11/2/2027');
+  globalThis.VST.config = keep;
+});
+
 test('countdown, vnTime', function () {
   eq(C.countdown(65000), '01:05'); eq(C.countdown(3 * 3600000 + 61000), '3:01:01'); eq(C.countdown(-5), '00:00');
   eq(C.vnTime(vn('2026-12-15T09:07:03')), '09:07:03');

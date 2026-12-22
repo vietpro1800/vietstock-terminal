@@ -688,6 +688,9 @@ html.auth-checking::after {
 .ub-den button:hover { color: var(--text); }
 .ub-den button[aria-pressed="true"] { background: var(--bg-active); color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 1px var(--border-strong); }
 .ub-den button:focus-visible { outline: none; box-shadow: var(--ring); }
+.ub-fs { justify-content: flex-start; margin-top: var(--sp-1); border-top: 1px solid var(--border); border-radius: 0 0 var(--radius-sm) var(--radius-sm); }
+.ub-fs::before { display: none; }
+.ub-fs svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Mật độ "Gọn" (js/theme.js đặt <html data-density="compact">, chọn trong menu màu nhấn): chỉ từ 900px, màn hẹp giữ vùng bấm lớn.
    Khoảng cách, bo góc, nút, ô nhập, dòng bảng nhỏ lại để thấy nhiều số liệu hơn như terminal. */
@@ -717,6 +720,7 @@ html.auth-checking::after {
 }
 
 /* ---------- Nút chung ---------- */
+.btn[hidden], .status[hidden], .mc-dlg-tools[hidden] { display: none; }
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   min-height: 42px; padding: 0 16px;
@@ -3324,6 +3328,11 @@ body.hmpage { background: var(--hm-bg); --shadow: none; --sheen: none; }
   .ov-flow { grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); }
   .ov-flow-map { height: 240px; }
 }
+/* Thẻ Dòng tiền theo ngành trùng tên lớp .ov-flow / .ov-flow-h với thẻ Dòng tiền trong phiên của một mã (khai báo sau, thắng):
+   giới hạn trong #ov-flow để giữ lưới bản đồ | khối ngoại và tiêu đề nhỏ của thẻ ngành. */
+#ov-flow > .ov-flow { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); }
+#ov-flow .ov-flow-h { display: block; margin: 0; font-size: var(--fs-xs); font-weight: 600; color: var(--text-dim); }
+@media (min-width: 768px) { #ov-flow > .ov-flow { grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); } }
 
 /* ---------- Danh mục giả lập (paper.html) ---------- */
 .pp { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gutter); padding: var(--gutter); align-items: start; }
@@ -4802,6 +4811,16 @@ html.pr-report-open, html.pr-report-open body { overflow: hidden; }
 @keyframes px-flash-up { from { background: color-mix(in srgb, var(--up) 32%, transparent); } to { background: transparent; } }
 @keyframes px-flash-down { from { background: color-mix(in srgb, var(--down) 32%, transparent); } to { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { .px-flash-up, .px-flash-down { animation: none; } }
+/* Màn rất rộng (từ 1680px): nới giới hạn chiều rộng các trang để dùng hết màn hình như terminal. */
+@media (min-width: 1680px) {
+  .rrg, .scan, .pr { max-width: 1880px; }
+  .qt { max-width: 2080px; }
+  body .ov { max-width: 2080px; }
+}
+@media (min-width: 2200px) {
+  .rrg, .scan, .pr, .qt, body .ov { max-width: 2400px; }
+}
+
 /* Đổi giao diện sáng / tối: chuyển màu mượt (js/theme.js gắn html.theme-anim trong 0,38 giây). */
 @media (prefers-reduced-motion: no-preference) {
   html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *::after {
@@ -6590,3 +6609,99 @@ select.crs-in { flex-basis: 92px; width: 92px; }
 .dly-pick { cursor: pointer; }
 .dly-pick:hover td { background: var(--bg-hover); }
 @media (min-width: 1200px) { .dly { max-width: 1280px; margin: 0 auto; } }
+
+/* ---------- Màn hẹp (< 900px): sửa bố cục theo từng trang ----------
+   Chỉ nằm trong media query max-width, không đổi giao diện từ 900px. */
+/* Tổng quan 768–899px: lời chào dài đẩy ô tìm mã ra ngoài, hàng chip co về 0 → cho xuống hàng. */
+@media (min-width: 768px) and (max-width: 899px) {
+  .ov-hero { flex-wrap: wrap; }
+  .ov-hello { flex: 1 1 0; min-width: 0; }
+  .ov-chips { order: 3; flex: 1 1 100%; }
+  .ov-chips > :first-child { margin-left: 0; }
+}
+@media (max-width: 899px) {
+  /* Hàng nút cuộn ngang bị giấu nút cuối (Forex nhóm cặp, Mỹ ngành / top / chỉ số) → xuống hàng. */
+  .fxp-seg-scroll { flex-wrap: wrap; overflow: visible; }
+  /* RRG: 4 ô điều khiển 2 cột đều, ô dài chiếm cả hàng, nút không xuống dòng. */
+  .rrg-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rrg-controls > .rrg-view-field, .rrg-controls > .form-field:nth-child(4), #rrg-bench-field { grid-column: 1 / -1; }
+  .rrg-controls .seg button { white-space: nowrap; padding: 0 var(--sp-1); }
+  /* Quant: tab không bóp chữ thành 2–3 dòng, cuộn ngang. */
+  .qt-tabs { flex-wrap: nowrap; scrollbar-width: none; }
+  .qt-tabs button { flex: none; white-space: nowrap; padding: 0 var(--sp-3); }
+  /* Hồ sơ doanh nghiệp: số dài (Hạng · ngành, vốn hóa) xuống dòng thay vì tràn ô. */
+  .prf-stat b { white-space: normal; overflow-wrap: anywhere; }
+  /* Vùng bấm tối thiểu. */
+  .pr-scr-x { min-width: var(--tap); min-height: var(--tap); }
+  .qt-sg .seg button { min-height: var(--tap); }
+  .qt-lib-card summary, .ct-rules summary, .bt-opt summary { min-height: var(--tap); }
+}
+@media (max-width: 767px) {
+  /* Hôm nay (Quant): bảng thành thẻ — mã, giá, %, điểm ở hàng 1; ngành, lý do bên dưới. */
+  .dly-table thead { display: none; }
+  .dly-table, .dly-table tbody { display: block; }
+  body .pp-table-wrap > .dly-table.dly-table > tbody > tr.dly-pick {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; column-gap: var(--sp-2); align-items: baseline;
+    padding: var(--sp-2) 0; border-bottom: 1px solid var(--border);
+  }
+  body .pp-table-wrap > .dly-table.dly-table > tbody > tr.dly-pick > td { position: static; height: auto; padding: 0 var(--sp-1); border: 0; box-shadow: none; background: none; }
+  body .pp-table-wrap > .dly-table.dly-table > tbody > tr.dly-pick > td:nth-child(4) { grid-row: 2; grid-column: 1 / -1; min-width: 0; font-size: var(--fs-xs); color: var(--text-dim); }
+  body .pp-table-wrap > .dly-table.dly-table > tbody > tr.dly-pick > td:nth-child(5)::before { content: 'Điểm '; font-size: var(--fs-xs); color: var(--text-dim); }
+  body .pp-table-wrap > .dly-table.dly-table > tbody > tr.dly-pick > td:nth-child(6) { grid-row: 3; grid-column: 1 / -1; min-width: 0; white-space: normal; }
+  /* Xếp hạng cơ bản: đầu khung chi tiết mã (Hồ sơ / Đánh giá / Định giá / ×) xuống hàng thay vì đẩy nút ra ngoài. */
+  .pr-dhead { flex-wrap: wrap; }
+  .pr-dhead > div:first-child { flex: 1 1 0; min-width: 0; }
+  .pr-dact { flex: 1 1 100%; flex-wrap: wrap; }
+  /* Báo cáo chi tiết: dải tiêu đề xếp logo lên trên, chữ tiêu đề đủ rộng. */
+  .rp-banner { flex-wrap: wrap; }
+  .rp-banner-r { order: -1; }
+  .rp-banner-l { flex: 1 1 100%; }
+  /* Vĩ mô: đầu thẻ có hàng nút / dòng phụ dài → cho xuống hàng. */
+  .mc-head { flex-wrap: wrap; }
+  .mc-head > h2 { flex: 1 1 auto; }
+  .mc-head > .mc-sub { flex-basis: 100%; }
+  /* Đọc báo: hàng nguồn báo 1 dòng cuộn ngang để tin hiện sớm hơn. */
+  .rd-sources { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .rd-sources .chip { flex: none; }
+  /* Khung cuộn trong: tới đáy thì vuốt tiếp cuộn cả trang; không cao hơn màn hình. */
+  .fxp-table-wrap, .cr-table-wrap, .fxp-cal-body, .fxp-news-list, .cr-news-list, .mc-cal-list, .mc-news-list { overscroll-behavior-y: auto; }
+  .usp-movers-tile .fxp-table-wrap, .usp-s-peers-tile .fxp-table-wrap, .usp-watch-tile .fxp-table-wrap,
+  .fxp-cal-body, .fxp-news-list, .cr-news-list { max-height: 60vh; }
+  /* Ma trận Forex: tên đồng tiền đứng yên khi cuộn ngang. */
+  .fxp-mx tbody th, .fxp-mx thead th:first-child { position: sticky; left: 0; z-index: 1; background: var(--bg-panel); }
+  /* Hộp chi tiết coin vừa màn hình, tự cuộn. */
+  .cr-dlg { max-height: calc(100dvh - 24px); overflow-y: auto; }
+  /* Vùng bấm tối thiểu. */
+  .ov-seg button, .hm-modes button, .hm-controls .seg button { min-height: 36px; }
+  .ov-chip .ov-chip-x { min-width: 36px; padding: 0 var(--sp-2); }
+  .rdr-sym { min-height: var(--tap); padding: 0 var(--sp-2); }
+  .rdr-cell, .mf-frow, .mf-hrow { min-height: var(--tap); }
+  body.pbpage .pb-view button, .pb-sector { min-height: var(--tap); }
+  .cr-fng-seg button, .crs-in, #usp-mov-note .btn { min-height: var(--tap); }
+  .mc-lg-x { min-width: var(--tap); min-height: var(--tap); }
+  /* Chữ trục quá nhỏ. */
+  .ov-ma-y, .ov-vb-y, .ov-intra-tc { font-size: var(--fs-xs); }
+}
+/* Bảng giá trên điện thoại đủ cao: gói trong 1 màn hình, bảng co giãn và cuộn bên trong (tránh 2 thanh cuộn lồng nhau). */
+@media (max-width: 767px) and (min-height: 480px) {
+  body.pbpage { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; padding-bottom: 0; }
+  body.pbpage > * { flex: none; }
+  body.pbpage .pb-wrap { flex: 1; min-height: 220px; max-height: none; }
+  body.pbpage .footer { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-width: 479px) {
+  /* Bản đồ dòng tiền: nhãn trục thời gian đè nhau → bỏ 2 mốc, chữ 11px. */
+  .mf-ticks { font-size: var(--fs-xs); }
+  .mf-ticks span:nth-child(3), .mf-ticks span:nth-child(5) { display: none; }
+  /* Quant: ô tỷ trọng 2 cột, ô vế phải xuống dòng cho ô chọn đủ rộng. */
+  .qt-form .form-row { align-items: end; }
+  #qt-sizing { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #qt-sizing > :last-child { grid-column: 1 / -1; }
+  .qt-operand { flex-wrap: wrap; }
+  .qt-operand select { flex: 1 1 100%; }
+  .prf-perf { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pr-rhead { flex-wrap: wrap; }
+  .pr-rhead h2 { flex-basis: 100%; }
+  .vn-sum th[scope="row"] { min-width: 120px; }
+  .mc-chart svg { height: 220px; }
+}
