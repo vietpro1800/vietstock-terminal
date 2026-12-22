@@ -250,6 +250,12 @@ VST.auth.guard().then(function (ctx) {
 
   // ---------- Chế độ xem: Thị trường / một mã ----------
 
+  // Khung mở lại overview.html?symbol=HPG khi trang đang chạy: đổi mã ngay, không tải lại trang.
+  VST.pageNav = function (search) {
+    const s = (new URLSearchParams(search).get('symbol') || '').trim().toUpperCase();
+    if (/^[A-Z0-9]{2,12}$/.test(s)) openSymbol(s);
+  };
+
   function openSymbol(sym) {
     state.symbol = sym;
     $('notice').hidden = true;

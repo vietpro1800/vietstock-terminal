@@ -223,7 +223,9 @@ window.VST = window.VST || {};
     }
     let ctx;
     try {
-      ctx = await check(opts);
+      // Trang con: khung vừa kiểm hồ sơ xong thì dùng luôn (trang hiện ngay, không chờ máy chủ lần nữa); trang quản trị luôn kiểm lại.
+      const v = opts.admin ? null : fromShell(RECHECK_MS);
+      ctx = v ? accept(v.user, v.profile, opts) : await check(opts);
     } catch (err) {
       showGateError(errorMessage(err));
       return never();
@@ -235,10 +237,25 @@ window.VST = window.VST || {};
       if (event === 'SIGNED_OUT') redirect(pageUrl('login.html'));
     });
     // Kiểm tra lại định kỳ: tài khoản bị khóa/bỏ quyền trong lúc đang mở trang sẽ bị đẩy ra.
-    const recheck = function () { check(opts).catch(function () { /* lỗi mạng tạm thời: bỏ qua */ }); };
+    const recheck = function () {
+      const v = opts.admin ? null : fromShell(60000);
+      if (v) { accept(v.user, v.profile, opts); return; }
+      if (verified && Date.now() - verified.at < 60000) return; // đổi tab liên tục: không hỏi máy chủ mỗi lần
+      check(opts).catch(function () { /* lỗi mạng tạm thời: bỏ qua */ });
+    };
     setInterval(function () { if (!document.hidden) recheck(); }, RECHECK_MS);
     document.addEventListener('visibilitychange', function () { if (!document.hidden) recheck(); });
     return ctx;
+  }
+
+  // Lần kiểm hồ sơ gần nhất của trang này { at, user, profile }; trang con đọc bản của khung qua VST.auth.verified().
+  let verified = null;
+  function fromShell(maxAge) {
+    if (!embedded) return null;
+    try {
+      const v = window.top.VST.auth.verified();
+      return v && Date.now() - v.at < maxAge ? v : null;
+    } catch (e) { return null; }
   }
 
   async function check(opts) {
@@ -246,6 +263,12 @@ window.VST = window.VST || {};
     const session = s.data && s.data.session;
     if (!session) { redirect(pageUrl('login.html')); return null; }
     const profile = await getProfile(session.user.id);
+    verified = { at: Date.now(), user: session.user, profile: profile };
+    return accept(session.user, profile, opts);
+  }
+
+  // Hồ sơ hợp lệ với trang này → { user, profile }; không thì chuyển trang, trả null.
+  function accept(user, profile, opts) {
     if (!profile || profile.status !== 'active') {
       // Trang đăng nhập sẽ hiện thông báo "chờ duyệt" / "đã khóa".
       redirect(pageUrl('login.html'));
@@ -260,7 +283,7 @@ window.VST = window.VST || {};
       redirect(pageUrl('index.html'));
       return null;
     }
-    return { user: session.user, profile: profile };
+    return { user: user, profile: profile };
   }
 
   function never() { return new Promise(function () {}); }
@@ -447,11 +470,34 @@ window.VST = window.VST || {};
   }
 
   VST.escapeHtml = escapeHtml;
+  // Khối còn hiện "Đang tải…" (hoặc khung nhấp nháy, hoặc trống) mà nguồn lỗi → đổi thành dòng báo lỗi; khối đã có số liệu giữ nguyên.
+  function boxesFailed(ids, message) {
+    ids.forEach(function (id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const text = el.textContent.trim();
+      if (text && !/^Đang (tải|chờ|tính|kết nối)/.test(text)) return;
+      const tag = el.tagName;
+      const cell = tag === 'TBODY' ? document.createElement('td') : tag === 'UL' || tag === 'OL' ? document.createElement('li') : document.createElement('p');
+      cell.className = 'state-msg is-error';
+      cell.textContent = message || 'Chưa tải được số liệu, sẽ thử lại sau.';
+      el.textContent = '';
+      if (tag === 'TBODY') {
+        cell.colSpan = 20;
+        const tr = document.createElement('tr');
+        tr.appendChild(cell);
+        el.appendChild(tr);
+      } else el.appendChild(cell);
+    });
+  }
+  VST.ui = { boxesFailed: boxesFailed };
+
   VST.auth = {
     client: client,
     pageUrl: pageUrl,
     getProfile: getProfile,
     guard: guard,
+    verified: function () { return verified; },
     signOut: signOut,
     mountUserBar: mountUserBar,
     enhancePasswordFields: enhancePasswordFields,

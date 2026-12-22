@@ -678,3 +678,7 @@ VST.config.valHistory = { enabled: true };
 // từ Yahoo Finance và bảng giá toàn thị trường từ Nasdaq. url mặc định = <supabase.url>/functions/v1/vst-us.
 // enabled: false = không gọi máy chủ trung gian (chỉ thử gọi thẳng / qua proxy công khai, thường bị chặn trên trình duyệt).
 VST.config.us = { enabled: true };
+
+// Ngày nghỉ giao dịch chứng khoán VN lệch so với quy tắc tính sẵn trong js/market-clock.js (sửa theo lịch công bố hằng năm).
+// Tết Đinh Mùi 2027: Sở giao dịch nghỉ 04/02 – 10/02, giao dịch lại từ 11/02/2027.
+VST.config.marketHolidays = { add: ['2027-02-04 Tết Nguyên đán'], remove: ['2027-02-11'] };

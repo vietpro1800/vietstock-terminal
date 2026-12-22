@@ -224,6 +224,9 @@
     ok(F.describe('momentum', -2).indexOf('thấp hơn') > 0);
     eq(F.describe('ma50', null), 'Chưa đủ dữ liệu');
     ok(F.describe('ma50', 41.25).indexOf('% mã trên MA50') > 0);
+    // Lịch chung (VN-Index) dài hơn bảng giá: cộng đúng phiên của bảng giá.
+    const res = { dates: ['a', 'b', 'c', 'd'], counts: { dates: ['c', 'd'], hi: [3, 4], lo: [1, 0] } };
+    eq(F.describe('strength', 60, res, 3), '7 lượt lập đỉnh, 1 lượt lập đáy (10 phiên)');
   });
 
 
