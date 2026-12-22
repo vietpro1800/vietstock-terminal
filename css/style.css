@@ -688,6 +688,9 @@ html.auth-checking::after {
 .ub-den button:hover { color: var(--text); }
 .ub-den button[aria-pressed="true"] { background: var(--bg-active); color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 1px var(--border-strong); }
 .ub-den button:focus-visible { outline: none; box-shadow: var(--ring); }
+.ub-fs { justify-content: flex-start; margin-top: var(--sp-1); border-top: 1px solid var(--border); border-radius: 0 0 var(--radius-sm) var(--radius-sm); }
+.ub-fs::before { display: none; }
+.ub-fs svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Mật độ "Gọn" (js/theme.js đặt <html data-density="compact">, chọn trong menu màu nhấn): chỉ từ 900px, màn hẹp giữ vùng bấm lớn.
    Khoảng cách, bo góc, nút, ô nhập, dòng bảng nhỏ lại để thấy nhiều số liệu hơn như terminal. */
@@ -4807,6 +4810,16 @@ html.pr-report-open, html.pr-report-open body { overflow: hidden; }
 @keyframes px-flash-up { from { background: color-mix(in srgb, var(--up) 32%, transparent); } to { background: transparent; } }
 @keyframes px-flash-down { from { background: color-mix(in srgb, var(--down) 32%, transparent); } to { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { .px-flash-up, .px-flash-down { animation: none; } }
+/* Màn rất rộng (từ 1680px): nới giới hạn chiều rộng các trang để dùng hết màn hình như terminal. */
+@media (min-width: 1680px) {
+  .rrg, .scan, .pr { max-width: 1880px; }
+  .qt { max-width: 2080px; }
+  body .ov { max-width: 2080px; }
+}
+@media (min-width: 2200px) {
+  .rrg, .scan, .pr, .qt, body .ov { max-width: 2400px; }
+}
+
 /* Đổi giao diện sáng / tối: chuyển màu mượt (js/theme.js gắn html.theme-anim trong 0,38 giây). */
 @media (prefers-reduced-motion: no-preference) {
   html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *::after {

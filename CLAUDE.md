@@ -25,6 +25,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   **Mật độ hiển thị**: cùng menu màu nhấn có nút Thoáng | Gọn (`VST.theme.DENSITIES`, `density()`, `setDensity()`), lưu `localStorage` `vst.density`; `theme.js` đặt `<html data-density="compact">`
   (trang con đổi theo qua `storage`, phát `resize` để biểu đồ đo lại). CSS khối `html[data-density="compact"]` **chỉ từ 900px**: `--gutter` 8px, bo góc nhỏ hơn, `.panel`, `.btn`, `.input`, `.seg`, dòng bảng trong thẻ
   (trừ `.vt-pad` của cuộn ảo), tab khung nhỏ lại. Thành phần mới dùng `--gutter`, `--radius*`, `--tap` là tự theo.
+  Cuối menu có nút Toàn màn hình (Fullscreen API của trình duyệt). Màn từ 1680px / 2200px: Lọc mã, RRG, Xếp hạng cơ bản, Quant, Tổng quan nới giới hạn chiều rộng (1880–2400px).
   Chỉ `login`, `reset-password` đặt `<html data-theme-fixed>` (luôn tối); khi đang mở các trang này thanh khung cũng tối (`VST.theme.lock`).
   Đồ thị kỹ thuật, Bảng giá, Bản đồ nhiệt, Khấn mã đổi theo nút chung: bảng màu riêng có bản sáng (`--fa-*` ở `html.fa-theme[data-theme="light"]` kiểu TradingView trắng;
   `--ssi-*`, `--hm-*`, `--tp-*` ở khối `html[data-theme="light"]` cạnh cuối phần bảng giá). Biểu đồ canvas đọc biến màu lúc tạo → đăng ký
