@@ -20,10 +20,10 @@
   const isWorld = (s) => !!(VST.assets && VST.assets.world(s));
   const src = (s) => (isWorld(s) && world ? world : vn);
   if (/^(light|dark)$/.test(qs.get('theme') || '') && VST.theme) {
-    // Đổi giao diện chỉ cho trang này: đặt xong trả lại lựa chọn đã lưu của người dùng.
+    // Đổi giao diện chỉ cho trang này; theme.js đọc lại lựa chọn đã lưu lúc DOMContentLoaded nên trả lại sau mốc đó.
     const old = localStorage.getItem('vst.theme');
     VST.theme.set(qs.get('theme'));
-    if (old == null) localStorage.removeItem('vst.theme'); else localStorage.setItem('vst.theme', old);
+    addEventListener('load', () => { if (old == null) localStorage.removeItem('vst.theme'); else localStorage.setItem('vst.theme', old); });
   }
 
   // Hai nhóm mã không trùng nhau: chỉnh thuật toán theo nhóm a, kiểm lại ở nhóm b.

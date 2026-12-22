@@ -3052,7 +3052,7 @@ window.VST = window.VST || {};
           }
           if (p.neckline) add('vstAutoLine', [pt(p.neckline.p1.i, p.neckline.p1.price), pt(p.neckline.p2.i, p.neckline.p2.price)],
             { color: col, dash: true, text: /upHandle$/.test(p.type) ? 'Miệng cốc' : 'Đường cổ', textAt: 'mid', plain: true });
-          if (p.status === 'done') return; // đã đạt mục tiêu: chỉ giữ hình, không kéo mức mục tiêu / điểm hỏng nữa
+          if (p.status === 'done' || p.status === 'faded') return; // đã đạt mục tiêu / phá vỡ hụt: chỉ giữ hình, không kéo mức mục tiêu / điểm hỏng nữa
           const from = Math.min(p.end, last - 3);
           add('vstAutoLine', [pt(from, p.target), pt(last, p.target)], { color: col, dash: true, size: 1.5, extend: 'right',
             text: 'Mục tiêu ' + p.name.toLowerCase() + ' ' + fp(p.target), short: 'MT ' + fp(p.target), textAt: 'edge' });
