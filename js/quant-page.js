@@ -1195,6 +1195,15 @@ VST.auth.guard().then(function (ctx) {
       parts.push('Khi ' + esc(BENCH_LABEL) + ' trên MA200: ' + f(rg.up) + '; dưới MA200: ' + f(rg.down) + '.' +
         (rg.down.ann != null && rg.down.ann < 0 && !(conf && conf.marketMa) ? ' Chiến lược lỗ khi thị trường xấu: thử bật "Lọc xu hướng thị trường".' : ''));
     }
+    const bd = Q.breakdown(res.trades);
+    if (bd.byReason.length) {
+      parts.push('<span class="dim">Theo lý do bán: ' + bd.byReason.map((x) => esc(REASON[x.reason] || x.reason) + ' ' + fmtInt(x.n) + ' lệnh, TB ' +
+        signedPct(x.avg)).join('; ') + '.</span>');
+    }
+    if (bd.topShare != null && bd.topShare > 0.6) {
+      parts.push('Lãi phụ thuộc ít mã: 3 mã tốt nhất (' + bd.best.slice(0, 3).map((x) => esc(MK ? M.display(x.symbol) : x.symbol)).join(', ') + ') mang lại ' +
+        fmtNum(bd.topShare * 100, 0) + '% lãi ròng' + (bd.topShare > 1 ? ', các mã còn lại cộng lại đang lỗ' : '') + ', kết quả có thể do may mắn.');
+    }
     const mc = Q.monteCarlo(res.trades, { runs: 1000, fraction: conf ? (conf.universe === 'symbol' ? 1 : conf.positionPct / 100) : 0.1 });
     if (mc) {
       parts.push('<span class="dim">Xáo trộn thứ tự ' + fmtInt(mc.trades) + ' lệnh 1.000 lần (gần đúng): 90% số lần lợi nhuận từ ' + signedPct(mc.ret.p5) +

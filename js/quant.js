@@ -951,6 +951,25 @@
     return { n: n || 200, up: { days: acc.up.days, ann: ann(acc.up) }, down: { days: acc.down.days, ann: ann(acc.down) } };
   }
 
+  // Phân tích lệnh đã đóng: theo lý do bán ({ reason, n, avg (lãi% TB), pnl (tổng tiền) }) và theo mã (5 mã lãi nhiều nhất, 5 mã lỗ
+  // nhiều nhất), topShare = phần lãi ròng đến từ 3 mã tốt nhất (> 1 nghĩa là các mã khác cộng lại lỗ).
+  function breakdown(trades) {
+    const closed = (trades || []).filter(function (t) { return !t.open; });
+    const r = {}, sy = {};
+    closed.forEach(function (t) {
+      const a = r[t.reason] || (r[t.reason] = { reason: t.reason, n: 0, sumPct: 0, pnl: 0 });
+      a.n++; a.sumPct += t.pnlPct; a.pnl += t.pnl;
+      sy[t.symbol] = (sy[t.symbol] || 0) + t.pnl;
+    });
+    const byReason = Object.keys(r).map(function (k) { const a = r[k]; return { reason: k, n: a.n, avg: a.sumPct / a.n, pnl: a.pnl }; })
+      .sort(function (a, b) { return b.n - a.n; });
+    const syms = Object.keys(sy).map(function (k) { return { symbol: k, pnl: sy[k] }; }).sort(function (a, b) { return b.pnl - a.pnl; });
+    const total = syms.reduce(function (a, x) { return a + x.pnl; }, 0);
+    const top3 = syms.slice(0, 3).reduce(function (a, x) { return a + Math.max(0, x.pnl); }, 0);
+    return { byReason: byReason, best: syms.slice(0, 5), worst: syms.slice(-5).reverse().filter(function (x) { return x.pnl < 0; }),
+      symbols: syms.length, total: total, topShare: total > 0 && syms.length > 3 ? top3 / total : null };
+  }
+
   // ---------- Monte Carlo trên các lệnh đã đóng ----------
   // Lấy mẫu có hoàn lại `n` lần chuỗi lệnh (cùng số lệnh), mỗi lệnh làm vốn thay đổi fraction × lãi% của lệnh (fraction =
   // tỷ trọng mỗi lệnh). Gần đúng: bỏ qua việc nhiều lệnh chạy song song. Trả về phân vị lợi nhuận cuối, sụt giảm tối đa và
@@ -1541,6 +1560,7 @@
     monteCarlo: monteCarlo,
     consistency: consistency,
     regimeSplit: regimeSplit,
+    breakdown: breakdown,
     stockOk: stockOk,
     optCandidates: optCandidates,
     wfoSplits: wfoSplits,
