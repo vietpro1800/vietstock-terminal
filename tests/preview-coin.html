@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="vi" data-page="preview" data-market="cr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <script src="../js/theme.js"></script>
+  <title>Xem thử thẻ Coin · ThảoChi Stock</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+  <script>['style', 'market-plus'].forEach((f) => document.write('<link rel="stylesheet" href="../css/' + f + '.css?t=' + Date.now() + '">'));</script>
+</head>
+<body class="crpage">
+  <!-- Xem thẻ Mùa altcoin, Độ rộng coin và báo cáo 1 trang bằng GIÁ THẬT công khai (Binance, ECB), không đăng nhập. Mở: tests/preview-coin.html[?theme=light][?report=ETH | EURUSD | XAUUSD] -->
+  <main class="cr">
+    <section class="panel cr-tile als-tile"><div class="cr-head"><h2 class="cr-h">Mùa altcoin</h2><span id="alt-note" class="ov-tag dim"></span></div><div id="alt"><p class="state-msg is-loading">Đang tải…</p></div></section>
+    <section class="panel cr-tile ov-bav-tile"><div class="cr-head"><h2 class="cr-h">Độ rộng thị trường coin</h2><span id="bav-note" class="ov-tag dim"></span></div><div id="bav"><p class="state-msg is-loading">Đang tải…</p></div></section>
+  </main>
+  <script>
+    ['../js/config.js', '../js/data.js', '../js/assets.js', '../js/breadth-adv.js', '../js/breadth-adv-card.js', '../js/altseason.js', '../js/altseason-card.js', '../js/symbol-report-view.js', 'preview-coin.js']
+      .forEach((f) => document.write('<script src="' + f + '?t=' + Date.now() + '"><\/script>'));
+  </script>
+</body>
+</html>
