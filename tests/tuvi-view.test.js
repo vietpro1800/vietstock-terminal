@@ -162,4 +162,4 @@ test('in lá số mở tab riêng với HTML đầy đủ', function () {
 });
 
 console.log((fail ? '✗' : '✓') + ' tuvi-view: ' + pass + ' đạt, ' + fail + ' lỗi');
-if (fail) process.exit(1);
+process.exit(fail ? 1 : 0); // thoát ngay, không chờ hẹn giờ 60 giây của bản in

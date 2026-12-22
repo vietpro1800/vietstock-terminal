@@ -25,6 +25,8 @@
   const SETS = {
     a: 'HPG,FPT,VCB,SSI,MWG,VNM,DIG,GAS,TCB,VIC,PVD,HSG,DGC,REE,KBC,NLG,VND,STB,PNJ,DPM,GEX,VCI,CTD,BSR,HAG,PC1,ANV,SHS,IDC,CEO',
     b: 'MBB,ACB,BID,CTG,VPB,HDB,VHM,VRE,NVL,PDR,DXG,HCM,VIX,DCM,PVS,PVT,NKG,VHC,GMD,POW,HVN,VJC,SAB,MSN,BCM,FRT,DGW,TCH,HDG,MBS',
+    // Nhóm c chỉ dùng để kiểm chứng lần cuối, không dùng khi chỉnh.
+    c: 'TPB,VIB,LPB,SHB,EIB,MSB,OCB,FTS,CTS,BSI,AGR,ORS,KDH,HDC,SZC,LCG,HHV,FCN,VCG,CII,NT2,BWE,PLX,PHR,DPR,GVR,SBT,PAN,ASM,VGC',
   };
 
   async function evalPage() {
@@ -32,12 +34,18 @@
     out.hidden = false;
     const say = (t) => { out.textContent += t + '\n'; };
     const syms = (qs.get('symbols') || SETS[qs.get('set')] || SETS.a).split(',').map(clean).filter(Boolean).slice(0, 60);
-    const to = Math.floor(Date.now() / 1000), from = to - (Math.min(10, +qs.get('years') || 5)) * 365 * 86400;
+    const to = Math.floor(Date.now() / 1000) - (Math.min(12, +qs.get('skip') || 0)) * 365 * 86400, from = to - (Math.min(10, +qs.get('years') || 5)) * 365 * 86400;
     const series = [];
     if (qs.get('sim')) for (let k = 1; k <= Math.min(60, +qs.get('sim')); k++) series.push({ symbol: 'SIM' + k, bars: E.sim(900, k) });
-    else for (const s of syms) {
-      try { const b = await src(s).getHistoryRange(s, from, to); series.push({ symbol: s, bars: toKc(b) }); } catch (e) { say(s + ': ' + e.message); }
-      st.textContent = 'Đã tải ' + series.length + '/' + syms.length;
+    else {
+      const got = {}, queue = syms.slice();
+      await Promise.all([0, 1, 2, 3, 4].map(async () => {
+        for (let s; (s = queue.shift());) {
+          try { got[s] = toKc(await src(s).getHistoryRange(s, from, to)); } catch (e) { say(s + ': ' + e.message); }
+          st.textContent = 'Đã tải ' + Object.keys(got).length + '/' + syms.length;
+        }
+      }));
+      syms.forEach((s) => { if (got[s]) series.push({ symbol: s, bars: got[s] }); });
     }
     say('Số mã: ' + series.length + ', tổng nến: ' + series.reduce((a, x) => a + x.bars.length, 0));
     const tune = {};

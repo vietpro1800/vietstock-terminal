@@ -106,7 +106,7 @@
 .bul-blocks { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3) var(--sp-6); }
 .bul-blocks h3 { margin: 0 0 2px; font-size: var(--fs-md); font-weight: 600; color: var(--accent); }
 .bul-blocks p, .bul-p, .bul-list { margin: 0; font-size: var(--fs-md); line-height: 1.65; }
-#ov-bul .ov-foot, #bul .ov-foot { margin-top: var(--sp-3); }
+.ov-bul-tile .ov-foot, .ov-mhl-tile .ov-foot, .ov-mtm-tile .ov-foot, .ov-rsr-tile .ov-foot { margin-top: var(--sp-3); }
 .bul-p { margin-bottom: var(--sp-3); max-width: 90ch; }
 .bul-list { padding-left: var(--sp-5); display: grid; gap: var(--sp-1); }
 
@@ -226,7 +226,7 @@ html.srv-open, html.srv-open body { overflow: hidden; }
   .sfl-lists a span:last-child { grid-column: auto; text-align: right; font-size: inherit; }
 }
 @media (min-width: 1200px) {
-  .mhl { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr); } .mhl-hist { grid-column: auto; } .mhl-plot { height: 200px; }
+  .mhl { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr); } .mhl-hist { grid-column: auto; } .mhl-plot { height: 232px; }
   .bav-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .bav-read { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--sp-5); }
   .sfl-main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-5); }

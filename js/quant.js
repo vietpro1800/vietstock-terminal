@@ -1487,7 +1487,14 @@
         facts[e.s][k] = v != null ? v : null;
       });
     });
-    return combine(raw, cw.weights, el.map(function (e) { return e.s; })).map(function (r) {
+    // Cùng bộ lọc như backtest xoay vòng: chỉ giữ mã có động lượng dương / qua bộ lọc từng mã.
+    const iOf = {};
+    el.forEach(function (e) { iOf[e.s] = e.i; });
+    return combine(raw, cw.weights, el.map(function (e) { return e.s; })).filter(function (r) {
+      if (opts.absMomentum && !(raw.momentum[r.symbol] > 0)) return false;
+      if (opts.stockFilter && !stockOk(info[r.symbol].bars, iOf[r.symbol], opts.stockFilter)) return false;
+      return true;
+    }).map(function (r) {
       return { symbol: r.symbol, score: r.score, factors: facts[r.symbol] };
     });
   }
