@@ -54,4 +54,9 @@ test('quá ít phiên thì không lập báo cáo', () => {
   assert.strictEqual(W.prepare({ symbol: 'X', bars: VST.sampleWorld().bars.slice(0, 40) }), null);
   assert.strictEqual(W.build(null), null);
 });
+test('số chữ số lẻ theo giá và mốc giá ghi gọn', () => {
+  assert.deepStrictEqual([95000, 187.2, 1.08, 0.35, 0.00001234].map(W.decimals), [0, 2, 3, 4, 8]);
+  assert.strictEqual(VST.symbolReport._.basis('Trần nền 10, 20, 40, 60 và 120 phiên (21/12); MA20'), 'Đỉnh 120 phiên (21/12)');
+  assert.strictEqual(VST.symbolReport._.basis('Đáy nền 10 phiên (02/12)'), 'Đáy 10 phiên (02/12)');
+});
 console.log(n + ' kiểm thử đạt');

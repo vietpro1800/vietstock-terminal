@@ -121,7 +121,7 @@ window.VST = window.VST || {};
       const li = (a, b, c) => '<div><dt>' + a + '</dt><dd class="' + (c || '') + '">' + b + '</dd></div>';
       const tr = (a, b, c) => '<tr><td>' + a + '</td><td class="n ' + (c || '') + '">' + b + '</td></tr>';
       const score = (g) => { const v = r.groups[g]; return '<div class="sc"><span>' + NAMES[g] + '</span><i><b class="' + (v ? S().grade(v.score).id : '') + '" style="width:' + (v ? v.score : 0) + '%"></b></i><em>' + (v ? v.score : '–') + '</em></div>'; };
-      const lvl = (l, name) => (l || []).filter((v) => !v.lim).slice(0, 3).map((v, j) => '<tr><td>' + name + ' ' + (j + 1) + '</td><td class="n">' + px(v.p) + '</td><td class="n ' + cls(v.d) + '">' + pc(v.d) + '</td><td class="ba">' + esc(v.basis.split(';')[0].replace(/ — .*/, '')) + '</td></tr>').join('');
+      const lvl = (l, name) => (l || []).filter((v) => !v.lim).slice(0, 3).map((v, j) => '<tr><td>' + name + ' ' + (j + 1) + '</td><td class="n">' + px(v.p) + '</td><td class="n ' + cls(v.d) + '">' + pc(v.d) + '</td><td class="ba">' + esc(x.basis(v.basis)) + '</td></tr>').join('');
       const sig = (name, v, good, txt) => '<tr><td>' + name + '</td><td class="n">' + v + '</td><td class="sig ' + (good == null ? '' : good ? 'up' : 'dn') + '">' + txt + '</td></tr>';
       const maS = (n, v) => (x.ok(v) ? sig(n, px(v), t.close > v, t.close > v ? 'Giá trên' : 'Giá dưới') : '');
       const peers = r.peers && r.peers.rows.length ? '<section class="bx"><h2>' + esc(r.peers.title) + '</h2><table class="wpe">' + r.peers.rows.map((y) => '<tr' + (y.symbol === r.symbol ? ' class="me"' : '') + '><td><b>' + esc(y.symbol) + '</b> <span>' + esc(y.name || '') + '</span></td><td class="n">' + esc(y.cap || '') + '</td><td class="n ' + cls(y.pct) + '">' + pc(y.pct, 2) + '</td></tr>').join('') + '</table></section>' : '';
@@ -155,6 +155,9 @@ window.VST = window.VST || {};
     } finally { x.dec(2); }
   }
 
+  // Số chữ số lẻ khi in giá: gọn hơn đồ thị vì một dòng có nhiều giá (khoảng 4 chữ số có nghĩa).
+  function decimals(p) { return p >= 1000 ? 0 : p >= 10 ? 2 : p > 0 ? Math.min(8, Math.max(3, 3 - Math.floor(Math.log10(p)))) : 2; }
+
   // Gom đủ d cho build từ nến đã chốt phiên: thêm phân tích kỹ thuật, Sợ hãi & Tham lam, giá cuối. o = các trường của d trừ tech, quote, fg; bars = null / quá ngắn → null.
   function prepare(o) {
     const b = o.bars, n = b ? b.length : 0;
@@ -166,5 +169,5 @@ window.VST = window.VST || {};
       tech: VST.techReport.analyze(b, { symbol: o.symbol, exchange: '', index: ix, cfg: { chartBars: 180 } }) });
   }
 
-  VST.worldReport = { prepare: prepare, build: build, render: render, risk: risk, months: months, WEIGHTS: WEIGHTS, NAMES: NAMES };
+  VST.worldReport = { prepare: prepare, decimals: decimals, build: build, render: render, risk: risk, months: months, WEIGHTS: WEIGHTS, NAMES: NAMES };
 })();

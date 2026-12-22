@@ -1082,7 +1082,7 @@ VST.auth.guard().then(function (ctx) {
         const bars = done(got[0]), l = bars[bars.length - 1] || { close: 1 };
         const top = state.rows.filter(function (r) { return r.cap > 0 && chartOf(r.symbol); }).slice(0, 5);
         if (top.indexOf(row) < 0) top.push(row);
-        return VST.worldReport.prepare({ symbol: row.symbol, name: row.name, sub: row.rank ? 'Hạng ' + row.rank + ' theo vốn hóa' : 'Coin', bars: bars, index: got[1] ? done(got[1]) : null, indexName: 'Bitcoin', ppy: 365, year: 365, dec: Math.min(8, VST.assets.decimalsFor(l.close)),
+        return VST.worldReport.prepare({ symbol: row.symbol, name: row.name, sub: row.rank ? 'Hạng ' + row.rank + ' theo vốn hóa' : 'Coin', bars: bars, index: got[1] ? done(got[1]) : null, indexName: 'Bitcoin', ppy: 365, year: 365, dec: VST.worldReport.decimals(l.close),
           kv: [['Vốn hóa', cr.fmtBig(row.cap, 'USD')], ['KL 24 giờ', cr.fmtBig(row.vol, 'USD')]], note: 'Giá theo USD trên Binance, mỗi ngày chốt lúc 7 giờ sáng giờ Việt Nam.',
           peers: { title: 'Coin vốn hóa lớn, 24 giờ', rows: top.map(function (r) { return { symbol: r.symbol, name: r.name, pct: r.chg24h == null ? null : r.chg24h / 100, cap: cr.fmtBig(r.cap, 'USD') }; }) } });
       }, { script: 'world-report.js', api: 'worldReport', also: [['fear-greed.js', 'fearGreed']] });
