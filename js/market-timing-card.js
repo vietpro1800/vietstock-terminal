@@ -47,7 +47,7 @@ window.VST = window.VST || {};
       });
     }
 
-    start() { this.ready = true; this.load(); }
+    start(now) { this.ready = true; if (now) this.visible = true; this.load(); }
     tick() { if (this.ready && this.visible && !this.busy && Date.now() - this.at >= (this.error ? 300000 : 3600000)) this.load(); }
 
     async load() {
@@ -72,6 +72,7 @@ window.VST = window.VST || {};
       if (l.length < 120) { this.o.body.innerHTML = '<p class="state-msg is-empty">Chưa đủ lịch sử VN-Index.</p>'; return; }
       this.res = T().run(l);
       this.st = T().stats(this.res);
+      if (this.o.onData) this.o.onData();
       this.render();
     }
 

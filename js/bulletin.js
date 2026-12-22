@@ -189,7 +189,8 @@ window.VST = window.VST || {};
 
   function moodBlock(d) {
     const s = [];
-    if (d.fg && d.fg.value != null) s.push('Chỉ số Sợ hãi & Tham lam ở ' + nf(d.fg.value, 0) + ' điểm (' + d.fg.label.toLowerCase() + ')');
+    if (d.health) s.push('Nhiệt kế thị trường ở ' + d.health.score + ' trên 100 (' + d.health.label.toLowerCase() + ')');
+    if (d.fg && d.fg.value != null) s.push('chỉ số Sợ hãi & Tham lam ở ' + nf(d.fg.value, 0) + ' điểm (' + d.fg.label.toLowerCase() + ')');
     if (d.ma50 != null) s.push(nf(d.ma50, 0) + '% số mã nằm trên MA50');
     if (d.mcc != null) s.push('dao động McClellan ' + (d.mcc >= 0 ? 'dương' : 'âm') + ' (' + (d.mcc > 0 ? '+' : d.mcc < 0 ? '−' : '') + nf(Math.abs(d.mcc), 0) + ')');
     if (!s.length) return '';
