@@ -269,6 +269,7 @@
     const idx = p.index && p.index.length ? p.index : null;
     const idxMap = new Map();
     if (idx) idx.forEach(function (b, k) { idxMap.set(vnDay(b.time), k); });
+    const idxUp = idx ? idx.map(function (b, k) { const m = sma(idx, k, 50); return m == null ? null : b.close > m; }) : null;
     const list = [];
     let blocked = 0;
     data.symbols.forEach(function (s) {
@@ -298,7 +299,9 @@
           const a = idxMap.get(vnDay(bars[k].time)), b2 = idxMap.get(vnDay(bars[j].time));
           if (a != null && b2 != null && idx[a].open > 0) alpha = ret - (idx[b2].close / idx[a].open - 1);
         }
-        list.push({ symbol: s, time: bars[i].time, ret: ret, alpha: alpha, hold: j - k, open: exit < 0, score: score(m, false, false) });
+        const si = idx ? idxMap.get(vnDay(bars[i].time)) : null;
+        list.push({ symbol: s, time: bars[i].time, ret: ret, alpha: alpha, hold: j - k, open: exit < 0, score: score(m, false, false),
+          mUp: si != null ? idxUp[si] : null });
         busy = j;
       }
     });
@@ -322,6 +325,8 @@
     out.blocked = blocked;
     out.high = stats(list.filter(function (t) { return t.score >= 70; }));
     out.low = stats(list.filter(function (t) { return t.score < 70; }));
+    out.up = stats(list.filter(function (t) { return t.mUp === true; }));     // VN-Index trên MA50 ở phiên tín hiệu
+    out.down = stats(list.filter(function (t) { return t.mUp === false; }));
     out.list = list;
     return out;
   }
