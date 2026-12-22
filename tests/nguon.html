@@ -11,6 +11,9 @@
   <h1>Kiểm tra nguồn dữ liệu</h1>
   <pre id="out">Đang thử…</pre>
   <pre id="ws">WebSocket: đang thử…</pre>
+  <h2>Dán bảng giá chứng quyền SSI</h2>
+  <p>Mở https://iboard-query.ssi.com.vn/stock/cw/hose (hoặc /stock/exchange/fu), chọn tất cả, chép rồi dán vào ô dưới để rút gọn thành bảng điều khoản.</p>
+  <textarea id="paste" rows="4" cols="60" aria-label="Nội dung chép từ SSI"></textarea>
   <pre id="dump"></pre>
   <script>
     (function () {
@@ -43,10 +46,15 @@
         var rows = json && json.data && (json.data.coveredWarrantData || json.data);
         if (dumped || !Array.isArray(rows) || rows.length < 50) return;
         dumped = true;
-        document.getElementById('dump').textContent = rows.length + ' chứng quyền\n' + rows.map(function (o) {
-          return [o.stockSymbol, o.issuerName, o.exercisePrice, String(o.exerciseRatio || '').replace(':1', ''), o.maturityDate, o.lastTradingDate, o.coveredWarrantType].join('|');
+        document.getElementById('dump').textContent = rows.length + ' chứng quyền\n' + rows.slice().sort(function (a, b) { return a.stockSymbol < b.stockSymbol ? -1 : 1; }).map(function (o) {
+          return [o.stockSymbol, o.issuerName, o.exercisePrice, String(o.exerciseRatio || '').replace(':1', ''), o.maturityDate, o.lastTradingDate, o.firstTradingDate, o.coveredWarrantType === 'C' ? '' : o.coveredWarrantType].join('|');
         }).join('\n');
       }
+      document.getElementById('paste').addEventListener('input', function (e) {
+        var t = e.target.value;
+        dumped = false;
+        try { dump(JSON.parse(t.slice(t.indexOf('{')))); } catch (err) { document.getElementById('dump').textContent = 'Không đọc được (' + t.length + ' ký tự): ' + err.message; }
+      });
       list.forEach(function (it) {
         var t0 = Date.now();
         fetch(it[1]).then(function (r) {
