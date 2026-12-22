@@ -49,7 +49,7 @@ window.VST = window.VST || {};
       this.o.note.textContent = 'Phiên ' + dm(v.date);
       this.view = r.days.slice(-N);
       const c = r.check, pc = (x) => (x > 0 ? '+' : x < 0 ? '−' : '') + nf(Math.abs(x) * 100, 1) + '%';
-      const chk = [c.high ? 'điểm từ 60 trở lên thì 10 phiên sau ' + this.ix + ' trung bình ' + pc(c.high.avg) : '', c.low ? 'điểm dưới 40 thì ' + pc(c.low.avg) : ''].filter(Boolean).join(', ');
+      const chk = [c.high ? 'điểm từ 60 trở lên thì 10 phiên sau ' + this.ix + ' trung bình ' + pc(c.high.avg) : '', c.low ? 'điểm dưới 40 thì ' + (c.high ? '' : '10 phiên sau ' + this.ix + ' trung bình ') + pc(c.low.avg) : ''].filter(Boolean).join(', ');
       this.o.body.innerHTML = '<div class="mhl"><div class="mhl-now z-' + z.id + '">' + tube(v.score) + '<div><p class="mhl-sc"><b>' + v.score + '</b><span>/100</span></p><p class="mhl-lb">' + z.label + '</p>' +
           (ch == null ? '' : '<p class="mhl-ch dim">' + (Math.abs(ch) < 2 ? 'Gần như không đổi so với 5 phiên trước' : (ch > 0 ? 'Tăng ' : 'Giảm ') + Math.abs(ch) + ' điểm so với 5 phiên trước') + '</p>') +
           '<p class="mhl-al">Tỷ trọng cổ phiếu tham khảo <b>' + z.alloc + '</b></p><p class="mhl-ad">' + z.advice + '</p></div></div>' +
