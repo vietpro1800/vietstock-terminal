@@ -120,6 +120,8 @@
 .fup-table .cwp-link { display: block; text-align: left; }
 .fup-table th.num, .fup-mv th.num, .cwp-gt th.num, .cwd-alt th.num { text-align: right; }
 .fup-stats { margin-bottom: var(--sp-3); }
+.fup-first { margin: 0 0 var(--sp-2); }
+.fup-h h2 { margin-right: auto; }
 .fup-sub { margin: var(--sp-4) 0 var(--sp-2); font-size: var(--fs-md); }
 .fup-calc > .seg button { flex: 1; min-height: 36px; }
 .fup-form { margin-top: var(--sp-3); }
