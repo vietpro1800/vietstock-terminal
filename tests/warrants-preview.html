@@ -19,7 +19,7 @@
         .replace(/<head>/, '<head><base href="../">')
         .replace(/<script src="https:[^>]*supabase[^>]*><\/script>/, '')
         .replace(/<script src="js\/auth\.js[^>]*><\/script>/, stub)
-        .replace('table-scroll fit-grow cwp-scroll"', 'table-scroll fit-grow cwp-scroll" aria-hidden="true"').replace('id="cwp-side-body"', 'id="cwp-side-body" aria-hidden="true"')
+        .replace(/table-scroll( fit-grow cwp-scroll)?"/g, 'table-scroll$1" aria-hidden="true"').replace('id="cwp-side-body"', 'id="cwp-side-body" aria-hidden="true"')
         .replace(/\?v=[^"]*/g, '?' + v);
       document.open(); document.write(html); document.close();
       if (theme) document.documentElement.dataset.theme = theme;
