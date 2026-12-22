@@ -142,7 +142,7 @@ VST.auth.guard().then(function () {
     return Number(v).toLocaleString('vi-VN', { minimumFractionDigits: dp, maximumFractionDigits: dp });
   }
   function price(v) { return num(v, v != null && Math.abs(v) < 1 ? 4 : 2); }
-  function pct(v, dp) { return v == null || !isFinite(v) ? '–' : (v > 0 ? '+' : '') + num(v, dp == null ? 2 : dp) + '%'; }
+  function pct(v, dp) { return v == null || !isFinite(v) ? '–' : ((v > 0 ? '+' : '') + num(v, dp == null ? 2 : dp)).replace(/^[+-](?=[0.,]+$)/, '') + '%'; }
   function sign(v) { return v == null || !isFinite(v) ? '' : v > 0 ? 'up' : v < 0 ? 'down' : 'ref'; }
   function pctHtml(v, dp) { return '<span class="' + sign(v) + '">' + pct(v, dp) + '</span>'; }
   // Số tiền USD rút gọn: 3,52 nghìn tỷ $, 812 tỷ $, 45,3 triệu $.

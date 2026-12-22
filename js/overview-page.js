@@ -15,6 +15,8 @@ VST.auth.guard().then(function (ctx) {
     'ov-s-vb-title': 'Như thẻ Dải định giá VN-Index nhưng cho riêng mã này: P/E, P/B (và P/CF, P/S khi có số liệu) so với trung bình ± độ lệch chuẩn của chính mã trong khung đang chọn, cùng mức giá tương ứng. Bấm một dòng trong bảng để vẽ dải theo chỉ số đó.',
     'ov-bul-title': 'Bản tin viết sẵn từ chính số liệu trên trang: chỉ số, độ rộng, thanh khoản, mã dẫn dắt, ngành, khối ngoại, kỹ thuật và tâm lý. Câu chữ theo quy tắc cố định, không phải AI viết. Bấm Sao chép để lấy chữ thuần dán vào Word hoặc Zalo, bấm Tải ảnh để có ảnh bản tin PNG. Trong phiên là bản tạm tính, sau giờ đóng cửa là bản chốt.',
     'ov-bav-title': 'Đo sức khỏe bên trong thị trường: bao nhiêu mã thật sự tham gia nhịp tăng hay giảm. Đường tăng/giảm cộng dồn số mã tăng trừ số mã giảm; McClellan đo đà của độ rộng (trên 0 là phe mua chiếm ưu thế); đỉnh/đáy mới và % mã trên MA cho biết xu hướng lan rộng hay thu hẹp. Chỉ số tăng mà các thước đo này yếu đi là tín hiệu cần thận trọng. Rê chuột hoặc chạm một biểu đồ, cả 6 biểu đồ cùng hiện số của phiên đó.',
+    'ov-mtm-title': 'Đếm dấu chân tiền lớn trên VN-Index. Ngày phân phối là phiên giảm từ 0,2% với khối lượng cao hơn phiên trước; gom nhiều ngày trong 25 phiên là dấu hiệu bán ra. Sau nhịp giảm, phiên tăng từ 1,2% kèm khối lượng cao hơn, từ ngày thứ 4 của nhịp hồi, gọi là ngày bùng nổ theo đà và mở đầu xu hướng tăng mới.',
+    'ov-rsr-title': 'RS so sánh mức tăng giá 3 đến 12 tháng của một mã với mọi mã khác rồi xếp từ 1 đến 99. Mã dẫn dắt nhịp tăng thường có RS từ 80 trở lên. Mục RS dẫn trước giá tìm mã khỏe hơn VN-Index dù giá chưa vượt đỉnh. Mục Theo ngành cho biết ngành nào đang khỏe lên hay yếu đi.',
     'ov-sfl-title': 'Mỗi phiên, giá trị khớp lệnh của mã tăng giá tính là tiền vào, của mã giảm giá là tiền ra, cộng theo ngành. Thanh bên trái là số ròng trong số phiên đang chọn, lưới bên phải cho thấy tiền luân chuyển giữa các ngành qua từng phiên. Bấm một ngành để xem mã nào hút tiền, mã nào mất tiền.',
     'ov-hot-title': 'Thanh khoản: giá trị khớp lệnh hôm nay so với trung bình 20 phiên trước. Từ × 1,2 (xanh) là sôi động hơn bình thường, từ × 0,8 trở xuống (đỏ) là trầm lắng. Số có dấu ≈ là tạm tính trong phiên theo các mã đang nhận giá realtime. Top GTGD, Top KL: 10 mã có giá trị hoặc khối lượng khớp lệnh lớn nhất. Trần, Sàn: mã đang ở giá trần hoặc giá sàn, xếp theo giá trị giao dịch.',
   });
@@ -47,9 +49,16 @@ VST.auth.guard().then(function (ctx) {
   // % mã trên đường MA (js/ma-breadth-card.js): toàn bộ mã 3 sàn trong VST.universe.
   const maCard = new VST.MaBreadthCard({ body: $('ov-ma'), sel: $('ov-ma-sel'), note: $('ov-ma-note'),
     source: new VST.MaBreadthSource(), symbols: maSymbols, priceOf: livePrice,
-    onData: function (store, err) { state.maStore = store; fgCard.setStore(store, err); if (bavCard) bavCard.setStore(store, err); if (bulCard) bulCard.update(); } });
+    onData: function (store, err) { state.maStore = store; fgCard.setStore(store, err); if (bavCard) bavCard.setStore(store, err); if (rsCard) rsCard.setStore(store, err); if (bulCard) bulCard.update(); } });
   // Độ rộng nâng cao (js/breadth-adv-card.js): cùng bảng giá toàn thị trường, không tải thêm (chỉ nến chỉ số).
   const bavCard = VST.BreadthAdvCard ? new VST.BreadthAdvCard({ body: $('ov-bav'), note: $('ov-bav-note'), source: source, priceOf: livePrice }) : null;
+  // Nhịp thị trường (js/market-timing-card.js): nến VN-Index 10 năm, tải khi thẻ sắp vào khung nhìn.
+  const mtmCard = VST.MarketTimingCard ? new VST.MarketTimingCard({ body: $('ov-mtm'), note: $('ov-mtm-note'), source: source }) : null;
+  // Sức mạnh giá RS (js/rs-rating-card.js): cùng bảng giá toàn thị trường, GTGD phiên từ giá cả sàn để lọc thanh khoản.
+  const rsCard = VST.RsRatingCard ? new VST.RsRatingCard({ body: $('ov-rsr'), note: $('ov-rsr-note'),
+    values: function () { const o = {}; if (state.board) boardRows().forEach(function (r) { o[r.symbol] = r.value; }); return o; },
+    index: function () { return (state.bars.VNINDEX || []).map(function (b) { return { date: ov.dateKey(b.time), close: b.close }; }); },
+    onOpen: function (s) { openSymbol(s); window.scrollTo({ top: 0, behavior: 'smooth' }); } }) : null;
   // Tiền vào / ra theo ngành nhiều phiên (js/sector-flow-card.js): giá cả sàn từng phiên, lưu IndexedDB.
   const sflCard = VST.SectorFlowCard ? new VST.SectorFlowCard({ body: $('ov-sfl'), note: $('ov-sfl-note'), source: new VST.SectorFlowSource({ snap: snapSrc }),
     dates: closedDates, today: function () { const b = state.board; return b ? { date: b.session, rows: boardRows() } : null; },
@@ -259,6 +268,7 @@ VST.auth.guard().then(function (ctx) {
     if (vbCard) vbCard.tick();
     if (bavCard) bavCard.tick();
     if (sflCard) sflCard.tick();
+    if (mtmCard) mtmCard.tick();
   }, 15000);
   setInterval(function () { if (!document.hidden && state.news) renderNews(); }, 60000); // "x phút trước"
   setInterval(function () { if (!document.hidden) renderRadarState(); }, 5000);
@@ -371,6 +381,7 @@ VST.auth.guard().then(function (ctx) {
       fgCard.start(); // 1 lệnh nến VN-Index ~3 năm
       if (vbCard) vbCard.start(); // nến VN-Index từ 2000 + lịch sử P/E, P/B
       if (sflCard) sflCard.start();
+      if (mtmCard) mtmCard.start();
       maCard.start(); // sau lượt tải đầu để không tranh mạng với các thẻ khác
     } catch (err) {
       showNotice(messageOf(err));
@@ -547,6 +558,7 @@ VST.auth.guard().then(function (ctx) {
     if (flowCard && state.board) flowCard.render(boardRows(), state.live, state.board);
     if (maCard.pending) maCard.render(); // phiên đang diễn ra: tính tạm theo giá realtime
     if (bulCard && state.board) bulCard.update();
+    if (rsCard && state.board) rsCard.refreshValues();
   }
 
   // ---------- Bản tin thị trường: gom số liệu các thẻ khác cho VST.bulletin.build ----------
@@ -1133,8 +1145,8 @@ VST.auth.guard().then(function (ctx) {
   function uniq(arr) { return arr.filter((x, i) => x && arr.indexOf(x) === i); }
   function dirClass(chg) { return chg == null ? '' : chg > 1e-9 ? 'up' : chg < -1e-9 ? 'down' : 'ref'; }
   function num(v, d) { return v == null ? '–' : v.toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d }); }
-  function signed(v, d) { return v == null ? '–' : (v > 0 ? '+' : '') + num(v, d); }
-  function pct(r) { return r == null ? '–' : (r > 0 ? '+' : '') + num(r * 100, 2) + '%'; }
+  function signed(v, d) { return v == null ? '–' : ((v > 0 ? '+' : '') + num(v, d)).replace(/^[+-](?=[0.,]+$)/, ''); }
+  function pct(r) { return r == null ? '–' : ((r > 0 ? '+' : '') + num(r * 100, 2)).replace(/^[+-](?=[0.,]+$)/, '') + '%'; } // 0,00% không kèm dấu
   function day(t) {
     const d = new Date((t + 7 * 3600) * 1000);
     return String(d.getUTCDate()).padStart(2, '0') + '/' + String(d.getUTCMonth() + 1).padStart(2, '0');

@@ -23,7 +23,7 @@ VST.sampleReport = function (o) {
     val: { pe: 13.2, pb: 1.7 }, peers: [{ roe: 0.1, roa: 0.04, debtToEquity: 1.2, dividendYield: 0.03 }, { roe: 0.08, roa: 0.03, debtToEquity: 1.6, dividendYield: 0.02 }, { roe: 0.16, roa: 0.06, debtToEquity: 0.7, dividendYield: 0.01 }],
     peerVals: { A1: { pe: 15, pb: 1.3 }, A2: { pe: 17, pb: 1.9 }, A3: { pe: 12, pb: 1.5 } } }));
   return {
-    symbol: 'ABC', name: 'Mã giả lập', exchange: 'HOSE', industry: 'Thép', bars: bars, index: index,
+    rs: { rs: 87, date: '2026-12-22' }, symbol: 'ABC', name: 'Mã giả lập', exchange: 'HOSE', industry: 'Thép', bars: bars, index: index,
     quote: { price: l.close, chg: l.close - q.close, pct: l.close / q.close - 1 },
     tech: VST.techReport.analyze(bars, { symbol: 'ABC', exchange: 'hose', index: index, cfg: { chartBars: 180 } }),
     fund: { mcap: 1.93e14, pe: 13.2, pb: 1.7, eps: 2140, roe: 0.142, dividendYield: 0.021 }, snow: snow, ind: { pe: 15, pb: 1.5 },

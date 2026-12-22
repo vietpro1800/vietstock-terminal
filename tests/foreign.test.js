@@ -36,7 +36,7 @@
     routes[GH + '/index.json'] = { months: ['2026-10', '2026-11'] };
     routes[GH + '/2026/11.json'] = month(2026, 11, 6);
     routes[GH + '/2026/10.json'] = month(2026, 10, 20);
-    const fs = new VST.ForeignSource();
+    const fs = new VST.ForeignSource({ retryMs: 1 });
     const r = await fs.getHistory('vix', 10);
     eq(r.source, 'vnstock-js (GitHub)');
     eq(r.rows.length, 10);
@@ -55,7 +55,7 @@
       { code: 'VIX', tradingDate: '2026-11-04', buyVol: 100, sellVol: 0, buyVal: 1.3e6, sellVal: 0 },
     ] };
     // 06/11 14:00 giờ VN: phiên 06/11 chưa xong nhưng dòng đó toàn 0 → bỏ; còn 04/11, 05/11.
-    const r = await new VST.ForeignSource().getHistory('VIX', 10, Date.UTC(2026, 10, 6, 7, 0));
+    const r = await new VST.ForeignSource({ retryMs: 1 }).getHistory('VIX', 10, Date.UTC(2026, 10, 6, 7, 0));
     eq(r.source, 'VNDirect');
     eq(r.rows.length, 2);
     ok(!r.rows[0].unitUnknown, 'đơn vị đã biết');
@@ -65,7 +65,7 @@
   await test('Cả hai nguồn lỗi → DataError (báo cáo sẽ ghi "chưa có dữ liệu")', async function () {
     routes = {};
     let err = null;
-    try { await new VST.ForeignSource().getHistory('VIX', 10); } catch (e) { err = e; }
+    try { await new VST.ForeignSource({ retryMs: 1 }).getHistory('VIX', 10); } catch (e) { err = e; }
     ok(err && err.name === 'DataError', err && err.name);
   });
 
@@ -75,7 +75,7 @@
     routes[GH + '/2026/11.json'] = month(2026, 11, 3);
     routes[VND] = { data: [] };
     let err = null;
-    try { await new VST.ForeignSource().getHistory('ABC', 10); } catch (e) { err = e; }
+    try { await new VST.ForeignSource({ retryMs: 1 }).getHistory('ABC', 10); } catch (e) { err = e; }
     ok(err && err.name === 'DataError');
   });
 
@@ -100,17 +100,35 @@
       { date: '2026-12-01', rows: [['FPT', 'HOSE', 1, 1, 2e9, 1e9]] },
     ] };
     routes[B + '/2026/11.json'] = { days: [{ date: '2026-11-28', rows: [['VCB', 'HOSE', 3, 4, 4e9, 1e9]] }, { date: '2026-11-27', rows: [] }] };
-    const src = new VST.ForeignSource();
+    const src = new VST.ForeignSource({ retryMs: 1 });
     const r = await src.getMarket(3);
     eq(r.rows.length, 3);
-    eq(r.rows.map((x) => new Date((x.time + 7 * 3600) * 1000).toISOString().slice(0, 10)).join(), '2026-11-28,2026-12-01,2026-12-02');
+    eq(r.rows.map((x) => new Date((x.time + 7 * 3600) * 1000).toISOString().slice(0, 10)).join(), '2026-11-27,2026-11-30,2026-12-01', 'kho ghi lệch 1 phiên → dời về phiên trước');
     const last = r.rows[2];
     eq(last.buyVal, 1.5e9); eq(last.sellVal, 3e9); eq(last.net, -1.5e9); eq(last.netVol, -5); eq(last.symbols, 2);
     eq(VST.ForeignSource.sumDay({ date: '2026-11-27', rows: [] }), null, 'ngày rỗng');
     routes = {};
     let err = null;
-    try { await new VST.ForeignSource().getMarket(5); } catch (e) { err = e; }
+    try { await new VST.ForeignSource({ retryMs: 1 }).getMarket(5); } catch (e) { err = e; }
     ok(err && /toàn thị trường/.test(err.message), 'không có dữ liệu → lỗi tiếng Việt');
+  });
+
+  await test('VNDirect từ chối lượt đầu → nghỉ rồi thử lại, không rơi ngay về kho', async function () {
+    routes = {};
+    let n = 0;
+    const old = globalThis.fetch;
+    globalThis.fetch = async function (url) {
+      if (/vndirect/.test(url)) {
+        n++;
+        if (n <= 2) throw new TypeError('Failed to fetch'); // cả 2 tên miền lượt đầu
+        return { ok: true, status: 200, json: async () => ({ data: [{ code: 'HPG', tradingDate: '2026-12-21', buyVol: 10, sellVol: 4, buyVal: 10e9, sellVal: 4e9 }] }) };
+      }
+      return { ok: false, status: 404 };
+    };
+    try {
+      const r = await new VST.ForeignSource({ retryMs: 1 }).getHistory('HPG', 20, Date.UTC(2026, 11, 22, 12, 0));
+      eq(r.source, 'VNDirect'); ok(!r.backup, 'không phải số dự phòng'); eq(r.rows[0].net, 6e9);
+    } finally { globalThis.fetch = old; }
   });
 
   await test('dupDays: 2 ngày liền nhau giống hệt → bỏ cả hai', function () {
@@ -148,7 +166,7 @@
     routes = {};
     routes[GH + '/index.json'] = st.idx; routes[GH + '/2026/11.json'] = st.nov;
     routes[VND + '?q=code:HPG'] = vndNov();
-    const r = await new VST.ForeignSource().getHistory('HPG', 20, Date.UTC(2026, 11, 12, 3, 0));
+    const r = await new VST.ForeignSource({ retryMs: 1 }).getHistory('HPG', 20, Date.UTC(2026, 11, 12, 3, 0));
     eq(r.source, 'VNDirect');
     eq(r.rows.map(key).join(), '2026-11-20,2026-11-23,2026-11-25,2026-11-26');
     eq(r.rows[1].src, 'store'); eq(r.rows[1].buyVol, 1064400); eq(r.rows[1].sellVal, 58301425455);
@@ -160,9 +178,9 @@
     routes = {};
     routes[GH + '/index.json'] = st.idx; routes[GH + '/2026/11.json'] = st.nov;
     routes[VND] = 500;
-    const r = await new VST.ForeignSource().getHistory('HPG', 20);
+    const r = await new VST.ForeignSource({ retryMs: 1 }).getHistory('HPG', 20);
     eq(r.source, 'vnstock-js (GitHub)');
-    eq(r.rows.map(key).join(), '2026-11-23,2026-11-26');
+    eq(r.rows.map(key).join(), '2026-11-20,2026-11-25');
   });
 
   await test('getMarket: VNDirect theo ngày (nhiều trang), cộng mọi mã; 23/11 toàn 0 lấy kho; 24/11 nghỉ bỏ qua', async function () {
@@ -181,7 +199,7 @@
       { code: 'HPG', tradingDate: '2026-11-23', buyVol: 0, sellVol: 0, buyVal: 0, sellVal: 0 } ] };
     routes[VND + '?q=type:STOCK~tradingDate:'] = { data: [] };
     const days = ['2026-11-20', '2026-11-23', '2026-11-25', '2026-11-26'];
-    const r = await new VST.ForeignSource({ storeKey: null }).getMarket(20, days, Date.UTC(2026, 11, 12, 3, 0));
+    const r = await new VST.ForeignSource({ storeKey: null, retryMs: 1 }).getMarket(20, days, Date.UTC(2026, 11, 12, 3, 0));
     eq(r.source, 'VNDirect');
     // 20/11 VNDirect theo ngày trả rỗng → cũng lấy kho (ngày kho "23/11" khớp KL HPG phiên 20/11).
     eq(r.rows.map(key).join(), '2026-11-20,2026-11-23,2026-11-25,2026-11-26');
@@ -196,10 +214,10 @@
     routes = {};
     routes[VND + '?q=type:STOCK~tradingDate:2026-11-25'] = { totalPages: 1, data: [{ code: 'HPG', tradingDate: '2026-11-25', buyVol: 1, sellVol: 0, buyVal: 5e6, sellVal: 0 }] };
     const now = Date.UTC(2026, 11, 12, 3, 0);
-    await new VST.ForeignSource().getMarket(20, ['2026-11-25'], now);
+    await new VST.ForeignSource({ retryMs: 1 }).getMarket(20, ['2026-11-25'], now);
     ok(/2026-11-25/.test(mem['vst.foreign.market.v2'] || ''), 'đã lưu');
     routes = {};
-    const r = await new VST.ForeignSource().getMarket(20, ['2026-11-25'], now);
+    const r = await new VST.ForeignSource({ retryMs: 1 }).getMarket(20, ['2026-11-25'], now);
     eq(r.rows.length, 1); eq(r.rows[0].buyVal, 5e6);
     delete globalThis.localStorage;
   });
@@ -212,7 +230,7 @@
       row('VNINDEX', '2026-12-22', 999, 0, 'INDEX')] };
     routes[VND + '?q=type:STOCK~tradingDate:2026-12-21'] = { totalPages: 1, data: [
       row('HPG', '2026-12-21', 10, 30, 'STOCK'), row('VN30', '2026-12-21', 500, 1, 'INDEX'), row('41I1H1000', '2026-12-21', 500, 1, 'FU')] };
-    const r = await new VST.ForeignSource({ storeKey: null }).getMarket(20, ['2026-12-21', '2026-12-22'], Date.UTC(2026, 11, 22, 17, 0));
+    const r = await new VST.ForeignSource({ storeKey: null, retryMs: 1 }).getMarket(20, ['2026-12-21', '2026-12-22'], Date.UTC(2026, 11, 22, 17, 0));
     eq(r.rows.map(key).join(), '2026-12-21,2026-12-22');
     eq(r.rows[0].netVol, -20); eq(r.rows[1].buyVol, 106); eq(r.rows[1].net, 60 * 1e4);
     ok(VST.ForeignSource.isStock({ code: 'HPG' }) && !VST.ForeignSource.isStock({ code: 'STOCK_HOSE' }) && !VST.ForeignSource.isStock({ code: 'VN30F1M', type: 'FU' }), 'isStock');

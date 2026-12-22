@@ -404,9 +404,10 @@ window.VST = window.VST || {};
       }
       case 'breadth': {
         const c = res && res.counts;
-        if (c && i != null) {
+        const end = c && i != null ? c.dates.indexOf(res.dates[i]) : -1;
+        if (end >= 0) {
           let a = 0, d = 0;
-          for (let j = Math.max(0, i - DEFAULTS.sumLen + 1); j <= i; j++) { a += c.adv[j]; d += c.dec[j]; }
+          for (let j = Math.max(0, end - DEFAULTS.sumLen + 1); j <= end; j++) { a += c.adv[j]; d += c.dec[j]; }
           return a.toLocaleString('vi-VN') + ' lượt tăng, ' + d.toLocaleString('vi-VN') + ' lượt giảm (10 phiên)';
         }
         return 'Chênh ' + f(raw, 0) + '%';

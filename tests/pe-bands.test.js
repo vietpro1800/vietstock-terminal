@@ -252,6 +252,20 @@ test('ValuationHistorySource: máy chủ vst-val trước (gửi token + apikey)
   }
 });
 
+test('compute: σ lớn hơn trung bình hoặc đang lỗ → mức bội số / giá âm để trống', function () {
+  const bars = [], t0 = Date.UTC(2025, 0, 1) / 1000;
+  for (let i = 0; i < 120; i++) bars.push({ time: t0 + i * 86400, close: i % 10 === 0 ? 90 : 2 });
+  const r = B.compute(bars, [{ t: t0 - 86400, v: 1 }], { span: 'ALL', metric: 'pe' });
+  ok(r.sd > r.mean, 'dữ liệu mẫu có σ > TB');
+  const lo = r.levels.find((l) => l.k === -2);
+  eq(lo.mult, null); eq(lo.px, null);
+  eq(B.bandAt(r, r.points[5], -2), null);
+  ok(B.bandAt(r, r.points[5], 1) > 0);
+  eq(B.bandAt(r, { fund: -1 }, 1), null, 'đang lỗ');
+  const row = B.table(bars, { pe: [{ t: t0 - 86400, v: 1 }] }, 'ALL').find((x) => x.id === 'pe');
+  eq(row.minus, null); eq(row.pxMinus, null);
+});
+
 test('snowflake.perShareHistory: 4 quý gần nhất, số năm cho quý 4, sổ sách trừ CĐKKS', function () {
   const c = {
     shares: 1000000,
