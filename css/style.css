@@ -4404,6 +4404,23 @@ span.sg-sell { color: var(--down); border: 1px solid var(--down); }
 .tv-couple-list li { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: var(--sp-2); align-items: baseline; }
 .tv-couple-list .num { font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
 
+/* Kinh Dịch */
+.tv-dich-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.tv-dich-bar .seg button { min-height: 32px; padding: 0 12px; }
+.tv-dich-verdict .tv-tone { justify-self: start; font-size: var(--fs-sm); }
+.tv-hexrow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); }
+.tv-hexcard { display: grid; gap: 4px; justify-items: center; align-content: start; text-align: center; padding: var(--sp-2); border-radius: var(--radius-sm);
+  background: var(--bg-elev); border: 1px solid var(--border); }
+.tv-hexcard:first-child { border-color: var(--tp-gold-line); }
+.tv-hexcard b { font-size: var(--fs-md); }
+.tv-hexcard p { font-size: var(--fs-sm); }
+.tv-hexsvg { width: 86px; height: 72px; }
+.tv-hexsvg rect { fill: var(--tp-gold); }
+.tv-hexsvg .mv rect { fill: var(--tp-gold-2); }
+.tv-hexsvg circle { fill: var(--down); }
+@media (max-width: 480px) { .tv-hexrow { grid-template-columns: minmax(0, 1fr); } .tv-hexcard { grid-template-columns: auto minmax(0, 1fr); justify-items: start; text-align: left; }
+  .tv-hexcard .tv-hexsvg { grid-row: span 4; } .tv-hexcard .tp-kicker { grid-column: 2; } }
+
 /* Mở rộng: khung Tử vi thành lớp phủ lớn */
 .tp-tuvi.is-wide { position: fixed; inset: var(--sp-2); z-index: 55; max-width: 1360px; margin: 0 auto; overflow: hidden;
   box-shadow: 0 0 0 100vmax var(--overlay), var(--pop-shadow); }

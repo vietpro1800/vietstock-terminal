@@ -17,9 +17,9 @@ function el(id) {
   };
 }
 const ids = {};
-['tv-panel', 'tv-wide', 'tv-panes', 'tv-pane-que', 'tv-pane-chart', 'tv-pane-cal', 'tv-pane-age', 'tv-pane-trade'].forEach((i) => { ids[i] = el(i); });
-const tabEls = ['que', 'chart', 'cal', 'age', 'trade'].map((t) => { const e = el('tv-tab-' + t); ids[e.id] = e; return e; });
-const paneEls = ['que', 'chart', 'cal', 'age', 'trade'].map((t) => ids['tv-pane-' + t]);
+['tv-panel', 'tv-wide', 'tv-panes', 'tv-pane-que', 'tv-pane-chart', 'tv-pane-cal', 'tv-pane-age', 'tv-pane-trade', 'tv-pane-dich'].forEach((i) => { ids[i] = el(i); });
+const tabEls = ['que', 'chart', 'cal', 'age', 'trade', 'dich'].map((t) => { const e = el('tv-tab-' + t); ids[e.id] = e; return e; });
+const paneEls = ['que', 'chart', 'cal', 'age', 'trade', 'dich'].map((t) => ids['tv-pane-' + t]);
 const docLs = {};
 globalThis.document = {
   getElementById: (i) => ids[i],
@@ -80,7 +80,7 @@ test('chưa có ngày sinh: tab Lá số mời nhập, tab Lịch vẫn vẽ', f
 
 test('có ngày sinh: vẽ đủ 4 tab, HTML cân bằng', function () {
   view.setBirth({ y: 1998, m: 3, d: 15, hour: 4, male: false });
-  ['chart', 'cal', 'age', 'trade'].forEach(function (t) {
+  ['chart', 'cal', 'age', 'trade', 'dich'].forEach(function (t) {
     view.show(t);
     const h = ids['tv-pane-' + t].innerHTML;
     ok(h.length > 500, t + ' có nội dung');
@@ -118,6 +118,12 @@ test('bấm cung, đổi năm xem, đổi tháng, chọn ngày, chọn mã', fun
   ok(/tp3/.test(ids['tv-pane-chart'].innerHTML), 'tô tam phương');
   view.show('age');
   ok(/Xem tuổi hợp với một người/.test(ids['tv-pane-age'].innerHTML));
+  view.show('dich');
+  ok(/Quẻ chủ/.test(ids['tv-pane-dich'].innerHTML) && /Theo mã HPG/.test(ids['tv-pane-dich'].innerHTML));
+  click('dmode', 'time');
+  ok(!/số mã/.test(ids['tv-pane-dich'].innerHTML), 'theo giờ không cộng số mã');
+  click('dcast', 1);
+  balanced(ids['tv-pane-dich'].innerHTML, 'kinh dịch');
   view.show('trade');
   click('sym', 'FPT');
   ok(picked === 'FPT');
