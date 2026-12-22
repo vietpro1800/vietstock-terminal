@@ -215,6 +215,10 @@ VST.auth.guard().then(function (ctx) {
       });
       if (!Object.keys(q).length) throw dataError('Bảng giá Nasdaq chưa trả về mã nào.');
       state.quotes = q;
+      state.partial = !!res.partial;
+      // Bảng Nasdaq thường chỉ lỗi trong chốc lát: thử lại sớm hơn nhịp thường để có vốn hóa.
+      clearTimeout(state.retryTimer);
+      if (res.partial) state.retryTimer = setTimeout(function () { if (!document.hidden) loadQuotes(false); }, 50000);
       state.quotesAt = (res.at ? res.at * (res.at < 1e12 ? 1000 : 1) : Date.now());
       $('notice').hidden = true;
       setStatus('ok', 'Cập nhật ' + timeText(state.quotesAt) + ' (giờ VN)' + (res.partial ? ' · giá Yahoo, bảng Nasdaq tạm lỗi' : ' · trễ ~15 phút'));
@@ -345,7 +349,7 @@ VST.auth.guard().then(function (ctx) {
     const rows = hm.sectorStats(items);
     const max = rows.reduce((m, g) => (g.pct == null ? m : Math.max(m, Math.abs(g.pct))), 0) || 1;
     $('hm-sector-clear').hidden = !state.sector;
-    $('hm-sec-sub').textContent = per.label + ' · trung bình theo ' + (state.sizeBy === 'cap' ? 'vốn hóa' : 'GTGD');
+    $('hm-sec-sub').textContent = per.label + (state.noSize ? ' · trung bình cộng các mã' : ' · trung bình theo ' + (state.sizeBy === 'cap' ? 'vốn hóa' : 'GTGD'));
     $('hm-sectors').innerHTML = rows.length ? rows.map(function (g) {
       const cls = g.pct == null ? 'na' : g.pct >= 0.005 ? 'up' : g.pct <= -0.005 ? 'down' : 'ref';
       const w = g.pct == null ? 0 : Math.max(2, Math.abs(g.pct) / max * 100);
@@ -408,9 +412,9 @@ VST.auth.guard().then(function (ctx) {
     for (let k = 1; k <= lv; k++) sw += '<i class="hm-u' + k + '" title="Tăng ' + range(k) + '"></i>';
     $('hm-legend').innerHTML =
       '<span class="hm-scale">Giảm ' + sw + ' Tăng</span>' +
-      '<span class="dim">Diện tích ô = ' + (state.sizeBy === 'cap' ? 'vốn hóa' : 'GTGD phiên gần nhất') + ' · ' +
+      '<span class="dim">' + (state.noSize ? 'Các ô bằng nhau vì bảng Nasdaq đang lỗi, chưa có ' + (state.sizeBy === 'cap' ? 'vốn hóa' : 'khối lượng') : 'Diện tích ô = ' + (state.sizeBy === 'cap' ? 'vốn hóa' : 'GTGD phiên gần nhất')) + ' · ' +
       (per.id === 'd1' ? 'so với giá đóng cửa phiên trước' : per.id === 'ytd' ? 'so với giá đóng cửa cuối năm trước' : 'so với ' + per.label + ' trước') +
-      ' · giá Nasdaq trễ ~15 phút' +
+      (state.partial ? ' · giá Yahoo trễ ~15 phút' : ' · giá Nasdaq trễ ~15 phút') +
       (canHover ? ' · nhấn vào ô để xem biểu đồ' : ' · chạm vào ô để xem chi tiết') + '</span>';
   }
 
