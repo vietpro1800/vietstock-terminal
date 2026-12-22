@@ -207,6 +207,9 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   - `js/pane-max.js` — **phóng to khung** (`VST.paneMax`): nạp ngay trước `tips.js`; máy tính có chuột từ 900px, nhấn đúp vào h2 đầu tiên của một `.panel` → khung `.pane-maxed` phủ vùng trang
     (chỗ cũ giữ bằng `.pane-ph` chép vị trí lưới / kích thước), nút `.pane-max-x` "Thu nhỏ" / Esc / nhấn đúp lần nữa để trả lại; phát `resize` cho biểu đồ đo lại.
     Không áp ở Đồ thị kỹ thuật (`body.fa`) và khung có `data-no-max`.
+  - `js/sym-menu.js` — **menu chuột phải trên mã** (`VST.symMenu`): nạp ngay sau `tips.js`; máy tính có chuột, chuột phải / phím menu vào phần tử có `data-sym` hoặc `data-symbol`
+    → Đồ thị kỹ thuật, Tổng quan mã (VN `overview.html`, Mỹ `us.html`), Phân tích hội chẩn, Thêm vào danh mục theo dõi (`vst.board.v1`), Sao chép mã; Shift + chuột phải = menu gốc.
+    Trang Coin (`data-market="cr"`) bỏ qua; Forex chỉ Đồ thị + Sao chép. Mã mới hiện trên trang nên gắn `data-sym` để có menu. Kiểm thử: `node tests/sym-menu.test.js`.
     Tiêu đề cột sắp xếp được: đặt `data-sort` (+ `aria-sort` khi đang xếp) trên `th` trong `.panel` là tự có con trỏ tay, màu nhấn cột đang xếp, ↕ khi rê chuột.
     Trạng thái đang tải / trống / lỗi trong ô dùng `.state-msg is-loading|is-empty|is-error` (thay `<p class="dim">Đang tải…`).
   - `js/config.js` — hằng số cấu hình (danh sách mã, chu kỳ làm mới, khung thời gian).
@@ -426,6 +429,9 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     `buyPoints` trả picks kèm lý do; `simulate`/`check` = kiểm chứng nội bộ để chỉnh luật (lãi 6% / lỗ 3% / giữ 4 phiên, T+2), không
     hiện trên trang. `js/daily-page.js`: rổ mã = GTGD phiên gần nhất ≥ 2 tỷ (ảnh chụp thị trường, lưu `vst.daily.syms.v1` đến phiên
     chốt kế tiếp), tải 150 ngày nến, lọc lại mỗi lần mở/F5, nút "Lọc lại", tự lọc 5 phút/lần trong giờ giao dịch khi trang đang hiện.
+    Từ 23/12/2026 tab có dòng **trạng thái VN-Index** `#dly-market` (`D.marketState`: trên/dưới MA20, MA50) và **kiểm chứng luật** `#dly-check` (`D.replay` chạy lại luật trên
+    `checkSessions` (120) phiên gần nhất của rổ vừa tải: mua giá mở cửa phiên sau + 0,1% trượt giá, bỏ khi mở cửa ở trần, sớm nhất bán giá đóng cửa T+2, sau phí thuế,
+    so với VN-Index cùng thời gian giữ, tách nhóm điểm ≥ 70 / dưới 70); `days` tăng lên 260 ngày lịch.
     Cấu hình `VST.config.daily`. Kiểm thử: `node tests/daily.test.js`.
   - `js/reader.js` — đọc báo thuần (`parseFeed` RSS/Atom bằng regex, `fromRss2Json`, `tag`, `merge` gộp tin trùng theo
     link/tiêu đề, `filter` theo chuyên mục/báo/từ khóa không dấu; `toggleSaved`/`cleanSaved`/`markRead` = tin lưu đọc sau (nút ☆ `.rd-save`, mục "★ Đã lưu", tối đa 200)

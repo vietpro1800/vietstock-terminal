@@ -72,7 +72,8 @@ VST.config = {
 
   // Trang "Hôm nay" (daily.html, js/daily.js): top mã đang báo điểm mua trong phiên, lọc lại mỗi lần mở trang.
   daily: {
-    days: 150,              // nến ngày tải về (lịch): đủ MA50 và đỉnh 55 phiên
+    days: 260,              // nến ngày tải về (lịch): đủ MA50, đỉnh 55 phiên và ~120 phiên để kiểm chứng luật (VST.daily.replay)
+    checkSessions: 120,     // số phiên gần nhất dùng để kiểm chứng luật trên tab Hôm nay
     prefilterValue: 2e9,    // rổ mã: GTGD phiên gần nhất từ 2 tỷ đồng (luật điểm mua ở VST.daily.BUY, js/daily.js)
     minPicks: 5,            // ít hơn thì bù mã "Theo dõi"
     maxPicks: 10,
