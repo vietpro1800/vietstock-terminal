@@ -1525,6 +1525,7 @@ VST.chartAuto = (function () {
     const list = specs.filter((s) => !s.paneId && s.extendData.text && ((s.name === 'vstAutoZone' && s.extendData.toEdge) || (s.name === 'vstAutoLine' && s.extendData.textAt === 'edge')))
       .map((s) => ({
         sig: s._sig, zone: s.name === 'vstAutoZone', i0: idx[s.points[0].timestamp], i1: idx[s.points[1].timestamp], v0: s.points[0].value, v1: s.points[1].value,
+        dy: s.extendData.plain && s.name === 'vstAutoLine' ? s.extendData.textDy || -9 : 0, // chữ trơn không nền: nằm trên đường, không để đường gạch ngang chữ
         pr: (s._m && s._m.conf != null ? s._m.conf : 50) + ({ plan: 60, conf: 30, trend: 25, sr: 25, patterns: 25 }[s._k] || 0),
       }));
     const rec = { list: list, edge: edge, max: wide ? 26 : 10, key: '', y: {} };
@@ -1544,7 +1545,7 @@ VST.chartAuto = (function () {
         // Vùng bị cắt một phần: nhãn nằm giữa phần còn nhìn thấy.
         if (x.zone) { const t = Math.min(y0, y1), b = Math.max(y0, y1); return b < 0 || t > H ? NaN : (Math.max(0, t) + Math.min(H, b)) / 2; }
         const x0 = X(x.i0), x1 = X(x.i1);
-        return x1 > x0 && Math.abs(y1 - y0) > 0.01 ? y0 + ((y1 - y0) * (Math.max(x1, ex) - x0)) / (x1 - x0) : y1;
+        return x.dy + (x1 > x0 && Math.abs(y1 - y0) > 0.01 ? y0 + ((y1 - y0) * (Math.max(x1, ex) - x0)) / (x1 - x0) : y1);
       });
       const pos = layoutLabels(ys.map((v, k) => ({ y: v, pr: rec.list[k].pr })), H, 17, rec.max);
       rec.y = {};
