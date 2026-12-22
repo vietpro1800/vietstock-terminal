@@ -2,8 +2,9 @@
 // Cách đo "đi từng bước": tại phiên T chỉ đưa nến đến T cho thuật toán, rồi xem các phiên SAU T giá phản ứng ra sao.
 //  - Mức giá, vùng, đường (hỗ trợ / kháng cự, cung cầu, FVG…): khi giá chạm tới trong 20 phiên, "đúng" = bật lại ≥ 1,5 ATR trước khi đóng cửa xuyên qua.
 //    Mốc so sánh = 3 vùng giả cùng phía, cùng bề rộng (cùng độ dốc nếu là đường), dời ngẫu nhiên 1–3 ATR.
-//  - Mô hình, Harmonic, kịch bản: "đúng" = tới mục tiêu trước khi tới mức hỏng / cắt lỗ. Mốc so sánh = xác suất của bước đi ngẫu nhiên: lỗ / (lỗ + lời).
-//  - Tín hiệu có hướng (mẫu nến, phân kỳ, BOS / CHoCH, quét, khối lượng, Darvas): đi 1,5 ATR đúng hướng trước 1,5 ATR ngược hướng trong 20 phiên; ngẫu nhiên = 50%.
+//  - Mô hình, Harmonic, kịch bản: "đúng" = tới mục tiêu trước khi tới mức hỏng / cắt lỗ. Mốc so sánh = vào lệnh cùng chiều,
+//    cùng khoảng cách mục tiêu / cắt lỗ (tính theo ATR) ở 4 phiên bất kỳ của chính mã đó, nên đã trừ xu hướng chung của mã và cách tính thận trọng.
+//  - Tín hiệu có hướng (mẫu nến, phân kỳ, BOS / CHoCH, quét, khối lượng, Darvas): đi 1,5 ATR đúng hướng trước 1,5 ATR ngược hướng trong 20 phiên; cùng mốc so sánh trên.
 window.VST = window.VST || {};
 
 VST.chartAutoCheck = (function () {
@@ -33,8 +34,8 @@ VST.chartAutoCheck = (function () {
     const up = k * (target - c), dn = k * (c - stop);
     if (!(up > 0) || !(dn > 0)) return null;
     for (let j = T + 1; j <= Math.min(b.length - 1, T + look); j++) {
-      if (k > 0 ? b[j].low <= stop : b[j].high >= stop) return { hit: 0, p0: dn / (up + dn) };
-      if (k > 0 ? b[j].high >= target : b[j].low <= target) return { hit: 1, p0: dn / (up + dn) };
+      if (k > 0 ? b[j].low <= stop : b[j].high >= stop) return { hit: 0 };
+      if (k > 0 ? b[j].high >= target : b[j].low <= target) return { hit: 1 };
     }
     return null;
   }
@@ -55,6 +56,19 @@ VST.chartAutoCheck = (function () {
       if (T < 70) return 0;
       const m = (e) => (ma[e + 1] - ma[e - 49]) / 50, u = m(T) - m(T - 10);
       return b[T].close > m(T) && u > 0 ? 1 : b[T].close < m(T) && u < 0 ? -1 : 0;
+    };
+    // ATR 14 phiên (trung bình trượt) để đặt lệnh đối chứng ở phiên bất kỳ.
+    const tr = new Float64Array(b.length + 1);
+    b.forEach((x, i) => { tr[i + 1] = tr[i] + (i ? Math.max(x.high, b[i - 1].close) - Math.min(x.low, b[i - 1].close) : x.high - x.low); });
+    const atrAt = (T) => (tr[T + 1] - tr[T - 13]) / 14;
+    // Lệnh đối chứng: cùng chiều, cùng khoảng cách theo ATR, ở phiên bất kỳ. Trả { n, hit }.
+    const control = (dir, up, dn, look) => {
+      const k = dir === 'up' ? 1 : -1, g = { n: 0, hit: 0 };
+      for (let q = 0; q < 4; q++) {
+        const j = from + Math.floor(r() * (last - from + 1)), c = b[j].close, a = atrAt(j), h = a > 0 ? reach(b, j, dir, c + k * up * a, c - k * dn * a, look) : null;
+        if (h) { g.n++; g.hit += h.hit; }
+      }
+      return g;
     };
     let side = 0; // chiều kỳ vọng của hình đang đo × xu hướng: 1 thuận, −1 ngược
     const keysOf = (key, sub, conf) => {
@@ -89,7 +103,9 @@ VST.chartAutoCheck = (function () {
     const dirT = (key, sub, conf, T, dir, target, stop, look) => {
       const h = reach(b, T, dir, target, stop, look);
       side = trendAt(T) * (dir === 'up' ? 1 : -1);
-      if (h) keysOf(key, sub, conf).forEach((k) => { const c = cell(k); c.n++; c.ok += h.hit; c.bn++; c.base += h.p0; });
+      if (!h) return;
+      const a = atrAt(T), g = control(dir, Math.abs(target - b[T].close) / a, Math.abs(b[T].close - stop) / a, look);
+      keysOf(key, sub, conf).forEach((k) => { const c = cell(k); c.n++; c.ok += h.hit; c.bn += g.n; c.base += g.hit; });
     };
     const event = (key, sub, conf, T, atr, dir) => { const k = dir === 'up' ? 1 : -1, c = b[T].close; dirT(key, sub, conf, T, dir, c + k * 1.5 * atr, c - k * 1.5 * atr, 20); };
 
@@ -130,7 +146,10 @@ VST.chartAutoCheck = (function () {
           let res = null;
           for (let q = j + 1; q <= Math.min(b.length - 1, j + 40) && res == null; q++) { if (b[q].low <= t.stop) res = 0; else if (b[q].high >= t.target) res = 1; }
           side = trendAt(T);
-          if (res != null) keysOf('plan', t.kind === 'breakout' ? 'vượt cản' : 'về hỗ trợ', null).forEach((k) => { const c = cell(k); c.n++; c.ok += res; c.bn++; c.base += (t.entry - t.stop) / (t.target - t.stop); });
+          if (res != null) {
+            const a = atrAt(T), g = control('up', (t.target - t.entry) / a, (t.entry - t.stop) / a, 40);
+            keysOf('plan', t.kind === 'breakout' ? 'vượt cản' : 'về hỗ trợ', null).forEach((k) => { const c = cell(k); c.n++; c.ok += res; c.bn += g.n; c.base += g.hit; });
+          }
           break;
         }
       }
@@ -141,7 +160,11 @@ VST.chartAutoCheck = (function () {
       const off = Math.max(0, T - 320 + 1), abs = (i) => i + off, x = A.analyze(b.slice(off, T + 1), { limit: opts.limit, tune: opts.tune, only: EVENTS });
       const atr = x.atr;
       if (!(atr > 0)) return;
-      (x.candles || []).forEach((k) => { if (abs(k.i) === T) event('candles', k.name, k.conf, T, atr, k.dir); });
+      (x.candles || []).forEach((k) => { 
+        if (abs(k.i) === T) event('candles', k.name, k.conf, T, atr, k.dir);
+        // Thử thêm: chờ phiên sau đóng cửa vượt đỉnh / thủng đáy cây nến theo đúng hướng rồi mới tính.
+        else if (opts.detail && abs(k.i) === T - 1 && (k.dir === 'up' ? b[T].close > b[T - 1].high : b[T].close < b[T - 1].low)) event('nến có xác nhận', k.name, null, T, atr, k.dir);
+      });
       (x.div || []).forEach((v) => { if (T - abs(v.b.i) <= 6 && once('div' + v.ind + v.type + abs(v.b.i))) event('div', (v.type === 'hidden' ? 'ẩn ' : 'thường ') + v.ind, v.conf, T, atr, v.dir === 'bull' ? 'up' : 'down'); });
       if (x.struct) x.struct.events.forEach((e) => { if (abs(e.i) === T) event('struct', e.type + ' ' + e.dir, null, T, atr, e.dir); });
       if (x.liq) x.liq.sweeps.forEach((v) => { if (abs(v.i) === T) event('liq', 'quét', v.conf, T, atr, v.dir); });
@@ -172,7 +195,7 @@ VST.chartAutoCheck = (function () {
   // Nhận xét một dòng: so tỷ lệ đúng với mốc ngẫu nhiên, chỉ kết luận khi lệch từ 2,5 lần sai số chuẩn (đo nhiều mục cùng lúc nên phải chặt hơn 2).
   function verdict(c) {
     if (!c || c.n < 1 || !c.bn) return null;
-    const p = c.ok / c.n, q = c.base / c.bn, se = Math.sqrt((q * (1 - q)) / c.n + (c.bn > c.n ? (q * (1 - q)) / c.bn : 0));
+    const p = c.ok / c.n, q = c.base / c.bn, se = Math.sqrt((q * (1 - q)) / c.n + (q * (1 - q)) / c.bn);
     const z = se > 0 ? (p - q) / se : 0;
     return { p: p, base: q, n: c.n, z: z, level: c.n < 20 ? 'few' : z >= 2.5 ? 'better' : z <= -2.5 ? 'worse' : 'same' };
   }
