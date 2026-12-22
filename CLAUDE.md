@@ -83,6 +83,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   hẹn giờ làm mới, giá realtime SSI, Radar… của trang ngầm dừng, quay lại thì chạy tiếp. Không dừng (`VST.auth.pausable`): Quant của 4 thị trường (vì tab Cảnh báo), và `crypto` / `forex` khi còn cảnh báo giá chưa báo.
   Trang Xếp hạng cơ bản lấy giá cuối bằng `MarketSnapshotSource` (3 lệnh) khi phiên cuối đã có số liệu cả sàn, mã thiếu / trong phiên mới tải nến từng mã.
   Trang trong khung đang tải (iframe mới / đổi địa chỉ, `frames[id].loading`) → vạch tiến trình mảnh `#shell-progress` trên cùng vùng trang (tự tắt sau 20 giây nếu trang không báo nạp xong).
+  **Chuyển tab bằng phím**: `Alt+1…9` (theo `e.code` Digit1–9, cả trong trang con — `auth.js` `tabKey` gọi `VST.shell.tab(n)`) mở tab thứ n của hàng tab thị trường đang chọn; chú thích tab ghi "(Alt+n)".
   **Bảng phím tắt**: phím "?" (ngoài ô nhập, cả trong trang con — `auth.js` `isHelpKey` gọi `VST.shell.help`) → hộp `#shell-help` (tạo bằng JS, danh sách `HELP` trong `shell.js`; thêm phím tắt mới thì ghi vào đây).
   Trang mặc định của khung = `overview` (Tổng quan); `index.html?symbol=` (link cũ) mở `dashboard`.
   **Ô tìm nhanh** (không có nút trên thanh khung): `Ctrl/⌘+K` hoặc "/" (cả khi đang ở trong trang con — `auth.js` bắt phím,
@@ -195,6 +196,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     bằng hộp `.vst-tip` (màu `--tip-*`, hiện sau 380 ms, Tab tới phần tử cũng hiện; đuôi "(Alt+S)" / "(Ctrl+K)" / "(?)" vẽ thành `<kbd>`).
     Lúc rê chuột `title` được cất tạm vào `data-vst-tip` và trả lại ở `pointerdown`, nên code đọc `el.title` khi bấm vẫn đúng — nhưng muốn chắc thì lưu giá trị
     vào `data-*` riêng (vd. `data-sector` ở Bản đồ nhiệt). `data-native-tip` trên phần tử / tổ tiên = giữ chú thích gốc. Kiểm thử: `node tests/tips.test.js`.
+    Tiêu đề cột sắp xếp được: đặt `data-sort` (+ `aria-sort` khi đang xếp) trên `th` trong `.panel` là tự có con trỏ tay, màu nhấn cột đang xếp, ↕ khi rê chuột.
     Trạng thái đang tải / trống / lỗi trong ô dùng `.state-msg is-loading|is-empty|is-error` (thay `<p class="dim">Đang tải…`).
   - `js/config.js` — hằng số cấu hình (danh sách mã, chu kỳ làm mới, khung thời gian).
   - `js/data.js` — lớp lấy dữ liệu. **Mọi lệnh gọi mạng chỉ nằm ở đây.** Đổi nguồn dữ liệu
