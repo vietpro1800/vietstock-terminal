@@ -19,7 +19,7 @@ VST.auth.guard().then(function (ctx) {
 
   // Đổi nguồn dữ liệu tại đây (cùng lớp với dashboard).
   const source = US ? new VST.UsSource() : new VST.VndirectSource({ batchSize: cfg.batchSize });
-  const LOAD_TF = { label: 'Ngày', resolution: 'D', days: cfg.days };
+  const LOAD_TF = { label: 'Ngày', resolution: 'D', days: cfg.days, quick: true };
 
   const prefs = loadPrefs();
   const state = {
@@ -174,8 +174,20 @@ VST.auth.guard().then(function (ctx) {
     progress(0, symbols.length);
     $('rrg-loading').hidden = false;
     try {
-      const benchBars = await source.getHistory(cfg.benchmark, LOAD_TF);
+      // Trang Mỹ: 11 ETF ngành đủ để vẽ màn hình "Tất cả ngành" → hiện ngay, hơn 500 cổ phiếu tải tiếp phía sau.
+      const etfs = US ? sectors.map((s) => s.etf).filter(Boolean) : [];
+      const [benchBars, first] = await Promise.all([source.getHistory(cfg.benchmark, LOAD_TF),
+        etfs.length ? source.getHistoryBatch(etfs, LOAD_TF, null, 6) : null]);
       if (token !== state.loadToken) return;
+      if (first && !state.benchBars) {
+        etfs.forEach(function (sym) { const b = first[sym] && first[sym].bars; if (b) state.bars[sym] = b.map((x) => ({ time: x.time, close: x.close })); });
+        if (Object.keys(state.bars).length) {
+          state.benchBars = benchBars;
+          state.partial = true;
+          state.hidden = {};
+          render();
+        }
+      }
       const res = await source.getHistoryBatch(symbols, LOAD_TF, function (done, total) {
         if (token === state.loadToken) progress(done, total);
       }, cfg.batchSize);
@@ -184,13 +196,15 @@ VST.auth.guard().then(function (ctx) {
       state.bars = {};
       state.value = {};
       state.hidden = {};
+      state.partial = false;
       const failed = [];
       symbols.forEach(function (sym) {
         const bars = res[sym] && res[sym].bars;
         if (!bars || !bars.length) { failed.push(sym); return; }
         let value = 0;
-        const k = Math.min(20, bars.length);
-        for (let i = bars.length - k; i < bars.length; i++) value += bars[i].close * bars[i].volume;
+        const end = bars.length - (bars[bars.length - 1].est ? 1 : 0); // nến nối từ giá nhanh không có khối lượng
+        const k = Math.min(20, end);
+        for (let i = end - k; i < end; i++) value += bars[i].close * bars[i].volume;
         state.value[sym] = value / k / 1e6;
         state.bars[sym] = bars.map((b) => ({ time: b.time, close: b.close }));
       });
@@ -216,10 +230,22 @@ VST.auth.guard().then(function (ctx) {
     }
   }
 
+  // Đã vẽ được các ngành bằng ETF thì không che biểu đồ nữa, tiến độ ghi ở dòng tóm tắt; xem một ngành thì vẫn chờ.
+  function placeLoading() {
+    if (state.partial) $('rrg-loading').hidden = !state.sector;
+  }
+
   function progress(done, total) {
+    state.progress = done + '/' + total;
+    if (state.partial) {
+      const el = $('rrg-more');
+      if (el) el.textContent = moreText();
+    }
     $('rrg-progress-text').textContent = 'Đang tải dữ liệu ' + done + '/' + total + ' mã…';
     $('rrg-progress-bar').style.width = (total ? (100 * done) / total : 0) + '%';
   }
+
+  function moreText() { return 'đang tải thêm cổ phiếu từng ngành ' + (state.progress || '') + '…'; }
 
   // ---------- Tính toán ----------
 
@@ -275,6 +301,7 @@ VST.auth.guard().then(function (ctx) {
     $('rrg-col-change').textContent = '% ' + state.tail + ' kỳ';
     document.title = (s ? s.name + ' · ' : '') + (US ? 'RRG Mỹ' : 'RRG ngành') + ' · ThảoChi Stock';
     if (!state.benchBars) return;
+    placeLoading();
 
     stopPlay();
     state.items = computeItems();
@@ -349,6 +376,7 @@ VST.auth.guard().then(function (ctx) {
       '<span class="q-lagging">Tụt hậu ' + count.lagging + '</span>',
       '<span class="q-improving">Cải thiện ' + count.improving + '</span>',
       last ? (state.back ? 'đang xem ngày ' : 'dữ liệu đến ') + fmtDate(last) : '',
+      state.partial ? '<span class="dim" id="rrg-more">' + moreText() + '</span>' : '',
     ].filter(Boolean).join(' · ');
   }
 
@@ -371,7 +399,7 @@ VST.auth.guard().then(function (ctx) {
       const m = it.summary;
       const name = s
         ? '<b>' + esc(it.name) + '</b> <span class="dim small" title="GTGD trung bình 20 phiên">' + fmtNum(it.value) + VALUE_UNIT + '</span>'
-        : '<b>' + esc(it.name) + '</b> <span class="dim small">' + (it.etf ? esc(label(it.etf)) + ' · ' : '') + it.count + (it.count < it.total ? '/' + it.total : '') + ' mã</span>';
+        : '<b>' + esc(it.name) + '</b> <span class="dim small">' + (it.etf ? esc(label(it.etf)) + ' · ' : '') + (state.partial ? it.total : it.count + (it.count < it.total ? '/' + it.total : '')) + ' mã</span>';
       const link = s && SYMBOL_RE.test(it.id)
         ? '<a class="rrg-open" href="dashboard.html?symbol=' + encodeURIComponent(it.id) + '" title="Xem biểu đồ ' + esc(it.name) + '">Biểu đồ</a>'
         : (!s ? '<span class="rrg-open dim" aria-hidden="true">›</span>' : '');
