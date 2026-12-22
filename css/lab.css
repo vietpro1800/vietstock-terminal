@@ -254,6 +254,7 @@ html[data-theme="light"] {
 .lab-q { display: grid; gap: 1px; margin-bottom: 4px; padding: 6px 6px 5px; border-left: 3px solid var(--q); border-radius: 4px; background: color-mix(in srgb, var(--q) 13%, var(--lab-cell)); }
 .lab-q span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); }
 .lab-q b { font-size: var(--fs-md); font-variant-numeric: tabular-nums; }
+.lab-main > [data-r]:empty { display: none; }
 /* Trang chọn công cụ */
 .lab-pane.lab-home { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: none !important; gap: var(--sp-4); overflow: auto; }
 .lab-homebar { display: grid; gap: 12px; align-items: center; }

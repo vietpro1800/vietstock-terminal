@@ -52,6 +52,7 @@
       const INFO = {
         season: [0, 'Tháng nào, thứ mấy hay tăng; quanh Tết, đáo hạn', 'M4 20V10M9 20V5M14 20v-8M19 20V8', 1], event: [0, 'Giảm sốc, quá bán, đỉnh mới… sau đó giá đi đâu', 'M3 15h5l3-9 4 13 2-6h4', 1],
         analog: [0, 'Đoạn quá khứ có đường giá giống hiện tại nhất', 'M3 17c4 0 4-9 8-9s4 9 10 4M3 21c4 0 4-9 8-9', 1], profile: [0, 'Ngày xấu mất bao nhiêu, vùng giá sắp tới', 'M3 12h4M7 12l14-7M7 12l14 7M7 12h14', 1],
+        session: [0, 'Giờ nào hay tăng, lấp khoảng trống, lãi qua đêm', 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l4 2', 1],
         value: [0, '6 cách định giá, giá mua an toàn, giá đang kỳ vọng gì', 'M12 3v18M7 7h7a3 3 0 010 6H9a3 3 0 000 6h8', 1], correl: [1, 'Mã nào đi cùng nhau, beta, phân tán thật', 'M6 6h5v5H6zM13 6h5v5h-5zM6 13h5v5H6zM13 13h5v5h-5z', 0],
         pairs: [1, 'Hai mã cùng ngành, mã nào đang rẻ hơn', 'M3 9c5 0 5-4 9-4s4 4 9 4M3 15c5 0 5 4 9 4s4-4 9-4', 0], race: [1, 'Cổ phiếu, vàng, coin, tiết kiệm: ai về trước', 'M4 6h14M4 12h9M4 18h16', 0],
         folio: [2, 'Chia vốn cho nhiều mã, kiểm chứng và giả lập', 'M12 3a9 9 0 109 9h-9zM15 3.5A9 9 0 0120.5 9H15z', 0], risk: [2, 'Mua bao nhiêu, cắt lỗ ở đâu, Kelly, ký quỹ', 'M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z', 1],
