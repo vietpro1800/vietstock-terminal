@@ -434,10 +434,12 @@
       el.className = 'shell-frame';
       el.title = page.label;
       el.src = frameUrl(id, search);
-      f = frames[id] = { el: el, search: search, obs: null, loading: true };
+      f = frames[id] = { el: el, search: search, obs: null, loading: true, first: true };
       el.addEventListener('load', function () {
         f.loading = false;
-        if (current === id) progress(false);
+        f.first = false;
+        el.classList.remove('booting');
+        if (current === id) progress(false); else firstLoad();
         watch(id);
       });
       $('shell-frames').appendChild(el);
@@ -475,7 +477,30 @@
 
   // Vạch tiến trình mảnh trên cùng vùng trang khi một trang đang tải (iframe mới / đổi địa chỉ).
   let progressTimer = 0;
+  // Lần đầu mở một trang (iframe mới): khung giữ chỗ nhấp nháy + tên trang thay vì vùng đen trống.
+  function firstLoad() {
+    const f = frames[current];
+    let box = $('shell-boot');
+    const on = !!(f && f.first && f.loading);
+    if (!box && on) {
+      box = document.createElement('div');
+      box.id = 'shell-boot';
+      box.className = 'shell-boot';
+      box.setAttribute('aria-hidden', 'true');
+      $('shell-frames').insertBefore(box, $('shell-frames').firstChild); // đứng trước các iframe để iframe (trong suốt khi đang tải) phủ lên khi trang vẽ xong
+    }
+    Object.keys(frames).forEach(function (k) { frames[k].el.classList.toggle('booting', !!(frames[k].first && frames[k].loading)); });
+    if (!box) return;
+    if (on) {
+      const pg = PAGES.find((p) => p.id === current);
+      box.innerHTML = '<div class="shell-boot-h"><span class="shell-boot-spin"></span>Đang mở ' + VST.escapeHtml(pg ? pg.label : '') + '…</div>' +
+        '<div class="shell-boot-grid">' + '<i class="skeleton"></i>'.repeat(6) + '</div>';
+    }
+    box.hidden = !on;
+  }
+
   function progress(on) {
+    firstLoad();
     const el = $('shell-progress');
     if (!el) return;
     clearTimeout(progressTimer);
