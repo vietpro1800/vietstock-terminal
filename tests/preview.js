@@ -1,7 +1,8 @@
 // Số liệu giả lập cho tests/preview.html (lặp lại được, không phải giá thật).
 (function () {
   const th = new URLSearchParams(location.search).get('theme');
-  if (th) document.documentElement.dataset.theme = th;
+  // theme.js đặt lại theo lựa chọn đã lưu sau khi trang nạp nên đặt thêm lần nữa, không ghi localStorage.
+  if (th) { const set = () => { document.documentElement.dataset.theme = th; }; set(); addEventListener('load', () => setTimeout(set, 30)); }
   let seed = 11;
   const r = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
   const nrm = () => (r() + r() + r() + r() - 2);
