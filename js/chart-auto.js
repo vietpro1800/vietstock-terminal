@@ -1478,6 +1478,23 @@ VST.chartAuto = (function () {
     return l.length ? Math.max.apply(null, l) : null;
   }
 
+  const wide10 = (str) => String(str).length * 5.8 + 8; // bề rộng ước tính của nhãn cỡ 10
+  // Nhãn tại nến (mẫu nến, quét, khối lượng, HH / HL…) đè nhau thì dời ra xa nến từng nấc; quá 4 nấc thì chỉ giữ hình, bỏ chữ.
+  function placeMarks(items) {
+    const box = [], out = items.map(() => null);
+    items.map((x, k) => ({ x: x, k: k })).filter((q) => isFinite(q.x.x) && isFinite(q.x.y)).sort((a, b) => b.x.pr - a.x.pr || a.k - b.k).forEach((q) => {
+      const w = wide10(q.x.text) / 2;
+      for (let t = 0; t < 5; t++) {
+        const y = q.x.y + q.x.k * 15 * t;
+        if (box.some((b) => Math.abs(b.x - q.x.x) < b.w + w && Math.abs(b.y - y) < 14)) continue;
+        box.push({ x: q.x.x, y: y, w: w });
+        out[q.k] = y;
+        break;
+      }
+    });
+    return out;
+  }
+
   // Xếp nhãn theo chiều dọc không chồng nhau: items [{ y, pr }] → mảng vị trí y (null = bỏ nhãn vì hết chỗ, bỏ nhãn ưu tiên thấp trước).
   // Các nhãn sát nhau gộp thành khối, khối đặt ở vị trí trung bình nên nhãn lệch ít nhất so với mức giá của nó.
   function layoutLabels(items, height, gap, max) {
@@ -1503,7 +1520,7 @@ VST.chartAuto = (function () {
   }
 
   const api = {
-    topConf: topConf, layoutLabels: layoutLabels,
+    topConf: topConf, layoutLabels: layoutLabels, placeMarks: placeMarks,
     ITEMS: ITEMS, KEYS: KEYS, PRESETS: PRESETS, HARMONICS: HARMONICS, NAMES: NAMES, STATUS: STATUS, CONF_LEVELS: CONF_LEVELS, confName: confName, TUNE: TUNE, CANDLE_NAMES: CANDLE_NAMES,
     analyze: analyze, summary: summary,
     // Xuất để kiểm thử.
@@ -1557,25 +1574,8 @@ VST.chartAuto = (function () {
   }
   const small = (p) => p.bounding.width < 620;
   const textOf = (e, p) => (e.short && small(p) ? e.short : e.text);
-  const wide10 = (str) => String(str).length * 5.8 + 8; // bề rộng ước tính của nhãn cỡ 10
   // Nhãn canh giữa không bị cắt ở mép trái / phải khung giá.
   const keepIn = (x, str, W) => { const w = wide10(str) / 2 + 2; return x < -w || x > W + w ? x : Math.max(w, Math.min(W - w, x)); };
-  // Nhãn tại nến (mẫu nến, quét, khối lượng, HH / HL…) đè nhau thì dời ra xa nến từng nấc; quá 4 nấc thì chỉ giữ hình, bỏ chữ.
-  function placeMarks(items) {
-    const box = [], out = items.map(() => null);
-    items.map((x, k) => ({ x: x, k: k })).filter((q) => isFinite(q.x.x) && isFinite(q.x.y)).sort((a, b) => b.x.pr - a.x.pr || a.k - b.k).forEach((q) => {
-      const w = wide10(q.x.text) / 2;
-      for (let t = 0; t < 5; t++) {
-        const y = q.x.y + q.x.k * 15 * t;
-        if (box.some((b) => Math.abs(b.x - q.x.x) < b.w + w && Math.abs(b.y - y) < 14)) continue;
-        box.push({ x: q.x.x, y: y, w: w });
-        out[q.k] = y;
-        break;
-      }
-    });
-    return out;
-  }
-  api.placeMarks = placeMarks;
   const markY = (y, e) => y + (e.pos === 'above' ? -1 : 1) * (e.shape === 'none' ? 12 : 24);
   function markSlot(p, e, y) {
     const rec = LABELS.get(p.chart) || lastSet, me = rec && rec.marks.find((m) => m.sig === e.src);
