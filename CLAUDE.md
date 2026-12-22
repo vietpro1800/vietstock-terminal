@@ -103,7 +103,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   `auth.js` `route()` ở chính khung dùng `VST.shell` (menu chuột phải trên thanh trạng thái dưới không tải lại web).
   **Tự xếp tab** (từ 1200px): kéo tab thả lên tab khác trên thanh → đổi thứ tự, lưu theo thị trường ở `vst.shell.order.v1` (`pagesOf` xếp theo danh sách này sau `MARKETS[].order`); lệnh "Đặt lại thứ tự tab".
   **Liên kết mã**: khi chia đôi, `VST.nav.open('<trang ghim>.html?symbol=…')` từ trang bên trái chỉ đổi mã ở trang ghim (viền `.split-flash`), không chuyển trang bên trái (bấm tab vẫn mở cả màn hình).
-  **Chuyển tab bằng phím**: `Alt+1…9` (theo `e.code` Digit1–9, cả trong trang con — `auth.js` `tabKey` gọi `VST.shell.tab(n)`) mở tab thứ n của hàng tab thị trường đang chọn; chú thích tab ghi "(Alt+n)".
+  **Chuyển tab bằng phím**: `Alt+1…9` (theo `e.code` Digit1–9, cả trong trang con — `auth.js` `tabKey` gọi `VST.shell.tab(n)`) mở tab thứ n của hàng tab thị trường đang chọn; chú thích tab ghi "(Alt+n)". `Alt+Shift+1…4` (`marketKey`, `VST.shell.market`) đổi thị trường theo thứ tự `MARKETS`.
   **Bảng phím tắt**: phím "?" (ngoài ô nhập, cả trong trang con — `auth.js` `isHelpKey` gọi `VST.shell.help`) → hộp `#shell-help` (tạo bằng JS, danh sách `HELP` trong `shell.js`; thêm phím tắt mới thì ghi vào đây).
   **Kiểm tài khoản khi mở trang con**: `guard()` dùng hồ sơ khung vừa kiểm (`VST.auth.verified()`, ≤ 5 phút) nên trang hiện ngay; trang quản trị luôn hỏi máy chủ; đổi tab không hỏi lại quá 1 lần/phút. Khối còn "Đang tải…" mà nguồn lỗi: `VST.ui.boxesFailed([id], câu lỗi)` (`auth.js`).
   Khung mở lại `overview.html?symbol=` / `us.html?symbol=` khi trang đang chạy → `VST.pageNav` đổi mã, không tải lại trang.
