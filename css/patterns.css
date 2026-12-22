@@ -314,3 +314,8 @@
   .ptn[data-tab="sim"]:not(.has-sel) { grid-template-columns: minmax(0, 1fr); }
   .ptn[data-tab="sim"]:not(.has-sel) .ptn-detail { display: none; }
 }
+/* Màn máy tính vừa: bảng kết quả gọn lại để đủ cột, không phải cuộn ngang. */
+@media (min-width: 1200px) and (max-width: 1699px) {
+  .ptn-table .ptn-meter { display: none; }
+  .ptn-table th, .ptn-table td { padding-left: 4px; padding-right: 4px; }
+}
