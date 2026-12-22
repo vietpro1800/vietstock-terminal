@@ -143,6 +143,15 @@ VST.auth.guard().then(function (ctx) {
     onError: function (msg) { if (state.symbol) showNotice(msg); },
   });
   window.addEventListener('pagehide', function () { symView.saveFlow(true); });
+  // Báo cáo thị trường 1 trang (js/market-report.js): số liệu các thẻ đã tải.
+  if ($('ov-mkt-report') && VST.symbolReportView) $('ov-mkt-report').addEventListener('click', function () {
+    VST.symbolReportView.open('thị trường', async function () {
+      let d = null;
+      for (let i = 0; i < 40 && !(d = bulletinData()); i++) await new Promise((ok) => setTimeout(ok, 250));
+      if (!d) throw new Error('Số liệu phiên chưa tải xong. Chờ một chút rồi bấm lại.');
+      return { bul: d, health: hthCard && hthCard.res, timing: mtmCard && mtmCard.res, rs: rsCard && rsCard.res, created: Math.floor(Date.now() / 1000) };
+    }, { script: 'market-report.js', api: 'marketReport', file: 'ThiTruong', empty: 'Chưa đủ số liệu để lập báo cáo thị trường.' });
+  });
   // Báo cáo danh mục theo dõi (js/watch-report.js): danh mục của Đồ thị kỹ thuật (vst.board.v1), chưa có thì danh mục ở Bảng giá.
   if ($('ov-watch-report') && VST.symbolReportView) $('ov-watch-report').addEventListener('click', function () {
     VST.symbolReportView.open('danh mục theo dõi', async function () {
