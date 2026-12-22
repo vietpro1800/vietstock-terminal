@@ -31,8 +31,8 @@
       q('quick').querySelectorAll('[data-s]').forEach(function (b) { b.classList.toggle('active', b.dataset.s === st.sym); });
       loadIntra(); loadDaily();
     }
-    const wait = function (t) { return '<div class="panel lab-card"><p class="state-msg is-loading">' + t + '</p></div>'; };
-    const fail = function (t) { return '<div class="panel lab-card"><p class="state-msg is-empty">' + t + '</p></div>'; };
+    function wait(t) { return '<div class="panel lab-card"><p class="state-msg is-loading">' + t + '</p></div>'; }
+    function fail(t) { return '<div class="panel lab-card"><p class="state-msg is-empty">' + t + '</p></div>'; }
 
     async function loadIntra() {
       const token = st.token, range = st.range, sym = st.sym, box = q('intra'), now = Math.floor(Date.now() / 1000);

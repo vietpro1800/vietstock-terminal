@@ -3533,7 +3533,7 @@ body.hmpage { background: var(--hm-bg); --shadow: none; --sheen: none; }
 }
 
 /* Hai tab của Danh mục giả lập: Danh mục chiến lược | Giải đấu (main.pp[data-tab], js/contest-page.js). */
-.pp-tabs { grid-column: 1 / -1; margin-bottom: 0; overflow-x: auto; }
+.pp-tabs { grid-column: 1 / -1; margin-bottom: 0; overflow-x: auto; overflow-y: hidden; }
 .pp[data-tab="contest"] > .pp-side, .pp[data-tab="contest"] > .pp-detail, .pp[data-tab="contest"] > .pp-form-panel { display: none; }
 .pp[data-tab="mine"] > .ct { display: none; }
 
