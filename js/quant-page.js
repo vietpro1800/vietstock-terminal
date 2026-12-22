@@ -1186,6 +1186,13 @@ VST.auth.guard().then(function (ctx) {
       parts.push('Nếu không có phí, thuế, trượt giá: LN năm hóa <b class="' + tone(gross.cagr) + '">' + signedPct(gross.cagr) + '</b>, tức chi phí giao dịch ăn mất ' +
         fmtNum(Math.max(0, gross.cagr - m.cagr) * 100, 1) + ' điểm %/năm.' + (gross.cagr > 0 && m.cagr <= 0 ? ' Chiến lược có lãi trước phí nhưng giao dịch quá nhiều: thử chu kỳ dài hơn để ít lệnh hơn.' : ''));
     }
+    const mkBars = state.last && state.last.data && state.last.data.market;
+    const rg = mkBars ? Q.regimeSplit(res.equity, mkBars, 200, PPY) : null;
+    if (rg && (rg.up.ann != null || rg.down.ann != null)) {
+      const f = (x) => (x.ann == null ? '— (ít phiên)' : '<b class="' + tone(x.ann) + '">' + signedPct(x.ann) + '</b>/năm (' + fmtInt(x.days) + ' phiên)');
+      parts.push('Khi ' + esc(BENCH_LABEL) + ' trên MA200: ' + f(rg.up) + '; dưới MA200: ' + f(rg.down) + '.' +
+        (rg.down.ann != null && rg.down.ann < 0 && !(conf && conf.marketMa) ? ' Chiến lược lỗ khi thị trường xấu: thử bật "Lọc xu hướng thị trường".' : ''));
+    }
     const mc = Q.monteCarlo(res.trades, { runs: 1000, fraction: conf ? (conf.universe === 'symbol' ? 1 : conf.positionPct / 100) : 0.1 });
     if (mc) {
       parts.push('<span class="dim">Xáo trộn thứ tự ' + fmtInt(mc.trades) + ' lệnh 1.000 lần (gần đúng): 90% số lần lợi nhuận từ ' + signedPct(mc.ret.p5) +

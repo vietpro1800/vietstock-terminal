@@ -569,6 +569,16 @@
     ok(a.rebalances.some(function (r) { return r.picks.length < 4; }), 'bỏ mã động lượng âm');
   });
 
+  test('Kết quả theo trạng thái thị trường', function () {
+    const n = 300;
+    const idx = mk(Array.from({ length: n }, function (_, i) { return i < 150 ? 1000 + i * 3 : 1450 - (i - 150) * 3; }));
+    const curve = idx.map(function (b, i) { return { time: b.time, value: 100 * Math.pow(1.001, Math.min(i, 160)) }; });
+    const r = q.regimeSplit(curve, idx, 50);
+    ok(r.up.ann > 0, 'lãi khi chỉ số trên MA');
+    ok(r.down.days > 50 && Math.abs(r.down.ann) < 0.05, 'đứng yên khi dưới MA');
+    eq(q.regimeSplit(curve, idx.slice(0, 10), 50), null);
+  });
+
   // ---------- Báo cáo ----------
   const failed = results.filter(function (r) { return !r.ok; });
   if (isNode) {
