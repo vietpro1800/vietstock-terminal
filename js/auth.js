@@ -83,7 +83,7 @@ window.VST = window.VST || {};
     const stateGet = realGetter('visibilityState');
     if (!hiddenGet || !stateGet) return;
     function background() {
-      return !fe.classList.contains('active') &&
+      return !fe.classList.contains('active') && !fe.classList.contains('split-r') &&
         pausable(PAGE, function (k) { return window.localStorage.getItem(k); });
     }
     try {
@@ -309,6 +309,7 @@ window.VST = window.VST || {};
     { id: 'quant', label: 'Quant', desc: 'Backtest, xếp hạng 52 chiến lược, cảnh báo mua bán và cảnh báo giá, mã báo mua hôm nay, lọc mã, xoay vòng nhân tố' },
     { id: 'patterns', label: 'Quét mẫu hình', tab: 'Mẫu hình', desc: 'Quét cả sàn: cờ, cốc tay cầm, VCP, hai đáy, phân kỳ, mẫu nến, nổ khối lượng; xác suất quá khứ từng mẫu', perm: 'quant' },
     { id: 'lab', label: 'Phòng phân tích', desc: 'Mùa vụ theo tháng, quanh Tết; tương quan nhiều mã, ngành, beta; tối ưu danh mục, giả lập Monte Carlo', perm: 'quant' },
+    { id: 'warrants', label: 'Chứng quyền & Phái sinh', tab: 'CW & Phái sinh', desc: 'Bảng chứng quyền: hòa vốn, đòn bẩy, định giá Black-Scholes, tính kịch bản; hợp đồng tương lai VN30: basis, đáo hạn, ký quỹ', perm: 'quant' },
     { id: 'paper', label: 'Danh mục giả lập', desc: 'Giao dịch giả lập theo chiến lược' },
     { id: 'reader', label: 'Đọc báo', desc: 'Tin tài chính trong và ngoài nước', markets: ['vn', 'fx', 'cr'] },
     { id: 'macro', label: 'Vĩ mô', desc: 'Lịch kinh tế, tin và số liệu vĩ mô thế giới', markets: ['vn', 'fx'] },
