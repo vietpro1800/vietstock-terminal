@@ -785,6 +785,11 @@
     return list;
   }
 
+  const RECENT_KEY = 'vst.palette.recent.v1';
+  function paletteRecent() {
+    try { const v = JSON.parse(localStorage.getItem(RECENT_KEY)); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+  }
+
   function runCommand(id) {
     const T = VST.theme;
     const [k, v] = id.split(':');
@@ -803,6 +808,7 @@
     const uni = VST.universe;
     pal.items = VST.palette.search($('palette-input').value, {
       commands: paletteCommands(),
+      recent: paletteRecent().filter((r) => r.kind === 'symbol' || (r.id !== current && allowed.some((p) => p.id === r.id))),
       pages: allowed.filter((p) => p.id !== current),
       symbols: uni ? uni.all : [],
       derivatives: VST.config.derivatives.contracts.map((c) => c.symbol),
@@ -814,7 +820,8 @@
       return '<li role="option" data-i="' + i + '" class="palette-item' + (i === pal.index ? ' active' : '') + '"' +
         (i === pal.index ? ' aria-selected="true"' : '') + '>' +
         '<span class="palette-kind ' + it.kind + '">' + (it.kind === 'symbol' ? 'Mã' : it.kind === 'cmd' ? 'Lệnh' : 'Trang') + '</span>' +
-        '<b>' + esc(it.label) + '</b><span class="palette-hint-text">' + esc(it.hint) + '</span></li>';
+        '<b>' + esc(it.label) + '</b><span class="palette-hint-text">' + esc(it.hint) + '</span>' +
+        (it.recent ? '<span class="palette-recent">Gần đây</span>' : '') + '</li>';
     }).join('') : '<li class="palette-empty">Không tìm thấy. Gõ mã cổ phiếu (ví dụ HPG), tên trang, hoặc ">" để xem các lệnh.</li>';
     const act = $('palette-list').querySelector('.active');
     if (keepScroll && act && act.scrollIntoView) act.scrollIntoView({ block: 'nearest' });
@@ -825,6 +832,7 @@
     if (!it) return;
     closePalette();
     if (it.kind === 'cmd') { runCommand(it.cmd); return; }
+    try { localStorage.setItem(RECENT_KEY, JSON.stringify(VST.palette.remember(paletteRecent(), it))); } catch (e) { /* bỏ qua */ }
     const q = it.url.indexOf('?');
     const id = (q >= 0 ? it.url.slice(0, q) : it.url).replace(/\.html$/, '');
     open(id, q >= 0 ? it.url.slice(q) : '');
