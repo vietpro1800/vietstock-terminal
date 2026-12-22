@@ -7006,3 +7006,7 @@ select.crs-in { flex-basis: 92px; width: 92px; }
 }
 .touch-tip[hidden] { display: none; }
 
+/* Điện thoại xoay ngang (thấp < 480px): ẩn thanh chạy chỉ số dưới cùng khung để nhường chiều cao cho trang. */
+@media (max-height: 479px) and (max-width: 1099px) {
+  body.shell .shell-ticker { display: none; }
+}
