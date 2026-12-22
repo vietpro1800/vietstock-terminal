@@ -199,7 +199,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   Mỗi lần sửa CSS/JS phải **đổi số này ở tất cả file HTML** (cùng một giá trị), nếu không trình duyệt
   có thể chạy HTML mới với JS/CSS cũ (GitHub Pages cho cache 10 phút).
 - **Tách file rõ ràng**:
-  - `css/style.css` — toàn bộ style.
+  - `css/style.css` — toàn bộ style (riêng trang Quét mẫu hình có thêm `css/patterns.css`).
   - `js/clock.js` — **đồng hồ chuẩn**: nạp trong `<head>` mọi trang ngay sau `theme.js`, trước mọi script khác; thay `window.Date` bằng lớp con
     cộng độ lệch giờ máy so với máy chủ (máy người dùng chạy sai giờ, vd. nhanh 15 phút) cho `Date.now()` / `new Date()` không tham số → mọi code
     (giờ phiên, Radar, Dòng tiền, thư viện biểu đồ, Supabase) tự dùng giờ đúng, không cần sửa từng chỗ. Độ lệch lưu `localStorage` `vst.clock.v1`
@@ -663,6 +663,13 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     `info[mã]` = sàn/ngành, `all`). **File sinh tự động** bằng `python3 tools/build_universe.py` (nguồn: dữ liệu
     `symbols.json` của vnstock-js) — không sửa tay; chạy lại script để cập nhật mã mới niêm yết/hủy niêm yết.
     Chỉ nạp ở `rrg.html`, `scan.html`, `heatmap.html`, `quant.html`, `paper.html`, `temple.html`, `overview.html` (sau `config.js`).
+  - **Quét mẫu hình** (`patterns.html`, id `patterns`, tab "Mẫu hình", `perm: 'quant'` nên không cần đổi Supabase; CSS riêng `css/patterns.css`, tiền tố `ptn-` trang, `ptc-` biểu đồ SVG; từ 23/12/2026):
+    `js/patterns.js` (`VST.patterns`, thuần, chạy trong trình duyệt / Web Worker / Node): 62 mẫu `LIST` theo 6 nhóm `GROUPS` (giá, phá đỉnh đáy, khối lượng – dòng tiền, giao cắt MA, phân kỳ, nến). Đi từng phiên từ trái sang phải:
+    tín hiệu ở phiên i chỉ dùng dữ liệu đến phiên i (đỉnh / đáy zigzag chỉ dùng sau phiên xác nhận `at`; kiểm thử cắt chuỗi) — khác `chart-auto.js` (AI Art) nhìn lại cả chuỗi. Mẫu giá = "thế" chờ phá vỡ theo họ (`setups`): đóng cửa vượt đường phá vỡ → sự kiện, xuyên mức hỏng → bỏ, còn chờ ở phiên cuối → `forming`.
+    `scan` → `{ events, forming, ctx }`; `pack` → bản gọn theo thời gian (trạng thái `forming`/`live`/`target`/`stop`); `ownStats` (trên chính mã, kèm "ngày bất kỳ"); `Market` (cả thị trường: phần hơn trung bình các mã cùng ngày, t tính theo trung bình từng ngày, nửa đầu / nửa sau); `verdict`; `confidence` = hình dạng 30% + khối lượng 25% + xu hướng 20% + quá khứ thị trường 25%.
+    Kết quả đo: mua giá mở cửa phiên sau, bán đóng cửa sau 5 / 10 / 20 phiên, bỏ phiên trần trắng bên bán, chưa trừ phí. Thêm mẫu mới: thêm vào `LIST` + luật trong `instant` / hàm thế; `form: true` nếu có dạng đang hình thành, `ohlc` / `vol` nếu cần cao – thấp / khối lượng.
+    `js/pattern-worker.js` (Web Worker, nạp `indicators.js` + `patterns.js` cùng `?v=`; hỏng thì trang tự chạy tại chỗ), `js/pattern-chart.js` (`VST.patternChart.svg`), `js/patterns-page.js` (lô `VST.config.patterns.chunk` mã qua DailyBarCache, hiện dần; tab "Mẫu nào hiệu quả" `?tab=stats`; chi tiết tải 5 năm nến của mã; thống kê lần quét gần nhất lưu `vst.patterns.v1.stats`; đọc `VST.markets.current()` cho thị trường khác).
+    "Mở Đồ thị kỹ thuật" ghi `localStorage` `vst.pattern.mark.v1` → `app.js` (`readPattern`, `framePattern`, nút `#pattern-chip`) → `ChartView.setPatternMark` vẽ nhóm overlay `pattern` (hàm thuần `VST.chartTools.patternShapes`, chỉ khung Ngày). Kiểm thử: `node tests/patterns.test.js`.
   - `js/rrg.js` — tính RRG thuần (chỉ số ngành, RS-Ratio, RS-Momentum; `summarize(points, tail, back)` cắt đuôi lùi `back` kỳ). `js/rrg-chart.js` — vẽ RRG bằng SVG.
     Thanh thời gian dưới biểu đồ (`.rrg-time`: nút ▶ `#rrg-play`, thanh trượt `#rrg-date`) xem lùi / chạy lại các ngày như RRG của StockCharts (`VST.config.rrg` `maxBack`, `playFrom`, `playMs`);
     trang giữ cả chuỗi điểm `it.full` nên kéo thanh chỉ cắt lại, không tính lại chỉ số ngành. Nút `#rrg-export` "Xuất CSV" tải bảng xếp hạng đang hiện (vùng, RS-Ratio, RS-Momentum, % giá, ngày đang xem trên thanh thời gian).
@@ -706,7 +713,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
 ## Đăng nhập & phân quyền (Supabase Auth)
 
 - Mọi trang dashboard (hiện là `index.html` (khung), `overview.html`, `daily.html`, `dashboard.html`, `priceboard.html`, `heatmap.html`, `scan.html`, `powerrank.html`, `rrg.html`,
-  `quant.html`, `paper.html`, `reader.html`, `macro.html`, `forex.html`, `crypto.html`, `temple.html`, `admin.html`, `fx-*.html`, `cr-*.html`, `us.html`, `us-*.html`) phải: đặt `class="auth-checking"` trên `<html>`,
+  `quant.html`, `patterns.html`, `paper.html`, `reader.html`, `macro.html`, `forex.html`, `crypto.html`, `temple.html`, `admin.html`, `fx-*.html`, `cr-*.html`, `us.html`, `us-*.html`) phải: đặt `class="auth-checking"` trên `<html>`,
   nạp supabase-js + `config.js` + `auth.js`, và chỉ chạy code trang bên trong `VST.auth.guard().then(...)`
   (`guard({ admin: true })` cho trang quản trị). Chưa đăng nhập / chưa `active` → tự chuyển về `login.html`.
 - Bảng `profiles`: `role` ∈ admin/user, `status` ∈ pending/active/locked. Người mới luôn là `pending`.
