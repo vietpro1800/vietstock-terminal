@@ -48,15 +48,15 @@
     const s = cwStats(d), out = [], flow = s.prev ? s.value / s.prev - 1 : null, hot = s.groups[0];
     const money2 = flow == null ? 0 : flow > 0.1 ? 1 : flow < -0.1 ? -1 : 0;
     const H = {
-      '1,1': ['Chứng quyền khởi sắc, tiền vào mạnh', 'Sắc xanh lan rộng, thanh khoản tăng', 'Chứng quyền hồi phục cùng dòng tiền'],
-      '1,0': ['Chứng quyền nghiêng về phía tăng', 'Sắc xanh trở lại nhóm chứng quyền', 'Bên mua chiếm ưu thế nhẹ'],
-      '1,-1': ['Chứng quyền tăng, thanh khoản co lại', 'Giá hồi phục khi tiền thận trọng', 'Sắc xanh thiếu dòng tiền ủng hộ'],
-      '0,1': ['Chứng quyền phân hóa, thanh khoản cải thiện', 'Tiền vào mạnh, giá trái chiều', 'Giao dịch sôi động, giá giằng co'],
-      '0,0': ['Chứng quyền giằng co, phân hóa rõ', 'Thị trường chứng quyền thiếu động lực', 'Giá trái chiều, tiền đứng ngoài'],
-      '0,-1': ['Chứng quyền phân hóa, thanh khoản giảm', 'Dòng tiền thu hẹp, giá trái chiều', 'Giao dịch trầm lắng, giá giằng co'],
-      '-1,1': ['Áp lực bán lớn, thanh khoản tăng', 'Chứng quyền giảm trong phiên sôi động', 'Bên bán mạnh tay, tiền luân chuyển'],
-      '-1,0': ['Sắc đỏ bao trùm nhóm chứng quyền', 'Chứng quyền tiếp tục chịu sức ép', 'Áp lực giảm lan rộng nhiều mã'],
-      '-1,-1': ['Chứng quyền giảm, dòng tiền thận trọng', 'Sắc đỏ chiếm ưu thế, tiền rút', 'Thanh khoản co hẹp, giá suy yếu'],
+      '1,1': ['Chứng quyền tăng, tiền vào mạnh', 'Sắc xanh lan rộng, tiền vào', 'Tiền lớn kéo chứng quyền lên', 'Bên mua áp đảo rõ rệt'],
+      '1,0': ['Chứng quyền nghiêng về phía tăng', 'Bên mua chiếm ưu thế nhẹ', 'Sắc xanh trở lại chứng quyền', 'Số mã tăng dần áp đảo'],
+      '1,-1': ['Chứng quyền tăng, tiền dè dặt', 'Giá hồi phục, thanh khoản thấp', 'Sắc xanh thiếu dòng tiền', 'Giá tăng, người mua thận trọng'],
+      '0,1': ['Tiền vào mạnh, giá trái chiều', 'Phiên sôi động, giá giằng co', 'Thanh khoản tăng, giá phân hóa', 'Tiền trở lại, giá lưỡng lự'],
+      '0,0': ['Giá trái chiều, tiền đứng ngoài', 'Chứng quyền giằng co, thiếu lực', 'Chứng quyền phân hóa rõ nét', 'Hai chiều giá cân bằng'],
+      '0,-1': ['Phiên trầm lắng, giá giằng co', 'Tiền thu hẹp, giá trái chiều', 'Chứng quyền phân hóa, tiền yếu', 'Nhà đầu tư chọn đứng ngoài'],
+      '-1,1': ['Áp lực bán lớn, tiền tăng', 'Bán mạnh trong phiên sôi động', 'Chứng quyền giảm, tiền luân chuyển', 'Bên bán lấn át phiên lớn'],
+      '-1,0': ['Sắc đỏ bao trùm chứng quyền', 'Chứng quyền còn chịu sức ép', 'Áp lực giảm lan nhiều mã', 'Bên bán vẫn giữ thế trên'],
+      '-1,-1': ['Chứng quyền giảm, tiền thận trọng', 'Sắc đỏ lấn át, tiền rút', 'Thanh khoản co hẹp, giá yếu', 'Lực cầu yếu, giá lùi'],
     };
     const head = pick(H[s.tone + ',' + money2], v);
     const lead = pick(['Kết thúc phiên giao dịch ' + w + ', thị trường chứng quyền ghi nhận ', 'Khép lại phiên ' + w + ', thị trường chứng quyền có ', 'Phiên giao dịch ' + w + ' khép lại với '], v);
@@ -91,11 +91,15 @@
     const rng = last.high - last.low, pos = rng > 0 ? (last.close - last.low) / rng : 0.5;
     const tone = r > 0.002 ? 1 : r < -0.002 ? -1 : 0, bs = basis > 1 ? 1 : basis < -1 ? -1 : 0;
     const H = {
-      '1,1': ['Phe mua chiếm ưu thế rõ', 'Hợp đồng tháng gần tăng mạnh', 'Kỳ vọng tăng trở lại phái sinh'], '1,0': ['Phái sinh hồi phục theo chỉ số', 'Hợp đồng tương lai lấy lại đà', 'Phe mua dần giành lợi thế'],
-      '1,-1': ['Phái sinh tăng nhưng còn thận trọng', 'Giá hồi, basis vẫn âm', 'Phe mua chưa thật tự tin'], '0,1': ['Phái sinh giằng co, basis dương', 'Hai phe thăm dò lẫn nhau', 'Vị thế mua giữ lợi thế nhẹ'],
-      '0,0': ['Phái sinh đi ngang chờ tín hiệu', 'Hai phe giằng co quanh tham chiếu', 'Phái sinh cân bằng, biên độ hẹp'], '0,-1': ['Phái sinh lưỡng lự, basis âm', 'Tâm lý phòng thủ còn hiện hữu', 'Phe bán giữ lợi thế nhẹ'],
-      '-1,1': ['Phái sinh giảm, basis còn dương', 'Giá lùi nhưng kỳ vọng còn', 'Phe mua bị thử thách'], '-1,0': ['Phái sinh suy yếu cùng chỉ số', 'Phe bán đẩy giá xuống thấp', 'Hợp đồng tháng gần giảm điểm'],
-      '-1,-1': ['Phe bán áp đảo, basis âm', 'Áp lực bán đè nặng phái sinh', 'Phái sinh giảm sâu hơn chỉ số'],
+      '1,1': ['Phe mua chiếm ưu thế rõ', 'Hợp đồng tháng gần tăng mạnh', 'Kỳ vọng tăng trở lại', 'Phái sinh tăng, basis dương'],
+      '1,0': ['Phái sinh hồi phục cùng VN30', 'Phe mua dần giành lợi thế', 'Hợp đồng tương lai lấy đà', 'Lực mua quay lại phái sinh'],
+      '1,-1': ['Phái sinh tăng, còn thận trọng', 'Giá hồi, basis vẫn âm', 'Phe mua chưa thật tự tin', 'Giá tăng, phòng thủ vẫn còn'],
+      '0,1': ['Phái sinh giằng co, basis dương', 'Hai phe thăm dò lẫn nhau', 'Vị thế mua nhỉnh hơn', 'Giá đi ngang, kỳ vọng giữ'],
+      '0,0': ['Phái sinh đi ngang chờ tin', 'Hai phe giằng co tham chiếu', 'Phái sinh cân bằng, biên hẹp', 'Chưa phe nào chiếm ưu thế'],
+      '0,-1': ['Phái sinh lưỡng lự, basis âm', 'Tâm lý phòng thủ còn đó', 'Phe bán giữ lợi thế nhẹ', 'Basis âm, hai phe thăm dò'],
+      '-1,1': ['Phái sinh giảm, basis còn dương', 'Giá lùi nhưng kỳ vọng còn', 'Phe mua bị thử thách', 'Giá giảm, kỳ vọng chưa mất'],
+      '-1,0': ['Phái sinh yếu đi cùng VN30', 'Phe bán đẩy giá xuống thấp', 'Hợp đồng tháng gần giảm điểm', 'Lực bán lấn át phái sinh'],
+      '-1,-1': ['Phe bán áp đảo, basis âm', 'Áp lực bán đè phái sinh', 'Phái sinh giảm hơn VN30', 'Phòng thủ tăng, giá lùi sâu'],
     };
     const word = (x) => (x > 0 ? 'tăng ' : 'giảm ');
     let a = 'Trên thị trường phái sinh, hợp đồng ' + p.name + ' đóng cửa phiên ' + w + ' tại ' + num(last.close, 1) + ' điểm, ' + (Math.abs(chg) < 0.05 ? 'không đổi so với phiên trước' : word(chg) + num(chg, 1) + ' điểm (' + pct(Math.abs(r), 2) + ')') +
