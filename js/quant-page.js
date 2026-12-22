@@ -1735,7 +1735,7 @@ VST.auth.guard().then(function (ctx) {
     ].filter(Boolean).join(' ');
 
     const rb = res ? res.rebalances.slice(-12).reverse() : [];
-    $('qf-rebal').innerHTML = rb.length
+    $('qf-rebal-list').innerHTML = rb.length
       ? '<thead><tr><th>Ngày</th><th class="num">Đủ điều kiện</th><th>Danh mục</th></tr></thead><tbody>' +
         rb.map((r) => '<tr><td>' + fmtDate(r.time) + '</td><td class="num">' + fmtInt(r.eligible) + '</td><td class="small qt-picks">' +
           esc((r.held || r.picks).join(', ') || '—') + '</td></tr>').join('') + '</tbody>'

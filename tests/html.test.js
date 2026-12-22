@@ -14,7 +14,7 @@ pages.forEach(function (f) {
     if (m[2]) versions.add(m[2]); else fail(f + ': thiếu ?v= ở ' + m[1]);
   }
   const ids = Array.from(s.replace(/<script[\s\S]*?<\/script>/g, '').matchAll(/\sid="([^"]+)"/g), (m) => m[1]);
-  ids.forEach((id, i) => { if (ids.indexOf(id) !== i) console.warn('! ' + f + ': trùng id ' + id); });
+  ids.forEach((id, i) => { if (ids.indexOf(id) !== i) fail(f + ': trùng id ' + id); });
 });
 if (versions.size > 1) fail('nhiều số ?v= khác nhau: ' + Array.from(versions).join(', '));
 if (pages.length < 20) fail('thiếu trang HTML');
