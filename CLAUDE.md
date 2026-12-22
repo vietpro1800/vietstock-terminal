@@ -94,7 +94,8 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   **Kiểm tài khoản khi mở trang con**: `guard()` dùng hồ sơ khung vừa kiểm (`VST.auth.verified()`, ≤ 5 phút) nên trang hiện ngay; trang quản trị luôn hỏi máy chủ; đổi tab không hỏi lại quá 1 lần/phút. Khối còn "Đang tải…" mà nguồn lỗi: `VST.ui.boxesFailed([id], câu lỗi)` (`auth.js`).
   Khung mở lại `overview.html?symbol=` / `us.html?symbol=` khi trang đang chạy → `VST.pageNav` đổi mã, không tải lại trang.
   Trang mặc định của khung = `overview` (Tổng quan); `index.html?symbol=` (link cũ) mở `dashboard`.
-  **Lệnh trong ô tìm nhanh**: gõ ">" (hoặc ≥ 2 chữ tên lệnh) → lệnh của khung (`paletteCommands` / `runCommand` trong `shell.js`, kết quả `kind: 'cmd'` của `VST.palette.search` với `src.commands`): giao diện tối/sáng/hệ thống, mật độ, màu nhấn, toàn màn hình, hiệu ứng nhện, tải lại trang đang mở, bảng phím tắt. Kiểm thử: `node tests/palette-cmd.test.js`.
+  **Lệnh trong ô tìm nhanh**: gõ ">" (hoặc ≥ 2 chữ tên lệnh) → lệnh của khung (`paletteCommands` / `runCommand` trong `shell.js`, kết quả `kind: 'cmd'` của `VST.palette.search` với `src.commands`): giao diện tối/sáng/hệ thống, mật độ, màu nhấn, toàn màn hình, hiệu ứng nhện, tải lại trang đang mở, bảng phím tắt. Ô trống hiện tối đa 4 mục mở gần đây (`src.recent`, `VST.palette.remember`, `localStorage` `vst.palette.recent.v1`) rồi các trang. Kiểm thử: `node tests/palette-cmd.test.js`.
+  Bảng có dòng `tr[tabindex]`: mũi tên lên / xuống, Home / End chuyển dòng (`sym-menu.js`).
   **Ô tìm nhanh** (không có nút trên thanh khung): `Ctrl/⌘+K` hoặc "/" (cả khi đang ở trong trang con — `auth.js` bắt phím,
   `VST.nav.palette()` mở từ trang con) → lớp phủ `#shell-palette`; kết quả từ hàm thuần `VST.palette.search` (`js/palette.js`:
   mã trong `VST.universe` + phái sinh → "Đồ thị kỹ thuật"/"Phân tích mã" (= `dashboard.html?symbol=…&tab=analysis`), mã phổ biến (danh mục theo dõi, rổ chỉ số) lên trước;

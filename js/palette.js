@@ -45,7 +45,14 @@
     if (raw.charAt(0) === '>') return matchCommands(commands, fold(raw.slice(1))).slice(0, Math.max(max, 12));
     const q = fold(query);
     const pageItem = (p) => ({ kind: 'page', id: p.id, label: p.label, hint: p.desc || 'Mở trang', url: p.id + '.html' });
-    if (!q) return pages.slice(0, max).map(pageItem);
+    if (!q) {
+      // Ô trống: mục mở gần đây (src.recent, tối đa 4) rồi các trang còn lại.
+      const rec = (src.recent || []).filter((r) => r && r.url && r.label).slice(0, 4)
+        .map((r) => ({ kind: r.kind === 'symbol' ? 'symbol' : 'page', id: r.id, label: r.label, hint: r.hint || '', url: r.url, recent: true }));
+      const used = {};
+      rec.forEach((r) => { if (r.kind === 'page') used[r.id] = true; });
+      return rec.concat(pages.filter((p) => !used[p.id]).map(pageItem)).slice(0, max);
+    }
 
     const out = [];
     const code = q.toUpperCase().replace(/\s+/g, '');
@@ -74,5 +81,12 @@
     return out.slice(0, max);
   }
 
-  VST.palette = { search: search, fold: fold };
+  // Thêm một kết quả vào danh sách gần đây (mới nhất đầu, bỏ trùng theo url, tối đa 8). Hàm thuần.
+  function remember(list, it) {
+    if (!it || !it.url || it.kind === 'cmd') return (list || []).slice(0, 8);
+    const item = { kind: it.kind, id: it.id, label: it.label, hint: it.hint, url: it.url };
+    return [item].concat((list || []).filter((x) => x && x.url !== it.url)).slice(0, 8);
+  }
+
+  VST.palette = { search: search, fold: fold, remember: remember };
 })(typeof window !== 'undefined' ? window : globalThis);
