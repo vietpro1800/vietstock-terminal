@@ -117,6 +117,8 @@
       stopLoss: pct(raw.stopLoss, 'Cắt lỗ'),
       takeProfit: pct(raw.takeProfit, 'Chốt lời'),
       trailStop: pct(raw.trailStop, 'Cắt lỗ động'),
+      marketMa: [50, 100, 200].indexOf(Number(raw.marketMa)) >= 0 ? Number(raw.marketMa) : 0,
+      marketExit: !!(raw.marketExit && [50, 100, 200].indexOf(Number(raw.marketMa)) >= 0),
       atrStop: (function () {
         const v = raw.atrStop == null || raw.atrStop === '' ? 0 : Number(raw.atrStop);
         if (!isFinite(v) || v < 0 || v > 10) throw new PaperError('Cắt lỗ theo ATR phải từ 0 đến 10 lần.');
@@ -132,7 +134,7 @@
   // Số phiên lịch sử chiến lược cần trước ngày bắt đầu để chỉ báo có giá trị ngay.
   function lookback(cfg) {
     const st = bt.STRATEGIES[cfg.strategy];
-    return st.lookback(Object.assign(bt.defaultParams(cfg.strategy), cfg.params));
+    return Math.max(st.lookback(Object.assign(bt.defaultParams(cfg.strategy), cfg.params)), cfg.marketMa || 0);
   }
 
   // Chạy mô phỏng. barsBySymbol: { [mã]: nến (ngày, hoặc nến phút nếu chiến lược trong ngày), gồm cả lịch sử trước ngày bắt đầu } (thiếu = lỗi tải);
@@ -170,7 +172,7 @@
           strategy: cfg.strategy, params: cfg.params, capital: per, startIndex: si, costs: costs, direction: cfg.direction,
           index: indexBars, vn30: s.derivative ? opts && opts.vn30 : null,
           stopLoss: cfg.stopLoss / 100, takeProfit: cfg.takeProfit / 100,
-          trailStop: (cfg.trailStop || 0) / 100, atrStop: cfg.atrStop || 0,
+          trailStop: (cfg.trailStop || 0) / 100, atrStop: cfg.atrStop || 0, marketMa: cfg.marketMa || 0, marketExit: !!cfg.marketExit,
         });
       } catch (e) {
         if (!e || e.name !== 'BacktestError') throw e;

@@ -26,6 +26,16 @@
     return out;
   }
 
+  // Mã trong link nội bộ: 'dashboard.html?symbol=HPG&tab=x' → 'HPG' (chỉ trang .html cùng web). Hàm thuần.
+  function hrefSymbol(href) {
+    const m = /^(?:\.\/)?[a-z0-9-]+\.html\?(?:[^#]*&)?symbol=([^&#]+)/i.exec(String(href || ''));
+    if (!m) return '';
+    let v = '';
+    try { v = decodeURIComponent(m[1]); } catch (e) { v = m[1]; }
+    v = v.trim().toUpperCase();
+    return SYM_RE.test(v) ? v : '';
+  }
+
   // Thêm mã lên đầu danh mục; trả { list, msg }. Hàm thuần.
   function addWatch(list, sym) {
     const s = String(sym || '').toUpperCase();
@@ -80,14 +90,21 @@
     return rows.map((r) => r.map((c) => { const v = String(c); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(',')).join('\r\n');
   }
 
-  VST.symMenu = { items: items, addWatch: addWatch, summary: summary, spark: spark, toTsv: toTsv, toCsv: toCsv, setNote: setNote };
+  VST.symMenu = { items: items, addWatch: addWatch, summary: summary, spark: spark, toTsv: toTsv, toCsv: toCsv, setNote: setNote, hrefSymbol: hrefSymbol };
   if (typeof document === 'undefined' || typeof window.matchMedia !== 'function') return;
   const fine = window.matchMedia('(hover: hover) and (pointer: fine)');
 
   let menu = null, back = null, toastTimer = 0;
 
   function market() { return (document.documentElement.getAttribute('data-market') || 'vn').toLowerCase(); }
-  function symOf(el) { return el.getAttribute('data-sym') || el.getAttribute('data-symbol') || ''; }
+  // Phần tử chỉ một mã: data-sym / data-symbol, hoặc link tới trang có ?symbol= (vd. dashboard.html?symbol=HPG).
+  const SYM_SEL = '[data-sym], [data-symbol], a[href*="symbol="]';
+  function symOf(el) {
+    const v = el.getAttribute('data-sym') || el.getAttribute('data-symbol');
+    if (v) return v;
+    if (el.tagName === 'A') return hrefSymbol(el.getAttribute('href'));
+    return '';
+  }
 
   function toast(text) {
     let el = document.querySelector('.toast');
@@ -247,8 +264,8 @@
 
   document.addEventListener('contextmenu', (e) => {
     if (e.shiftKey || !fine.matches) return;
-    if (e.target && e.target.closest && !e.target.closest('[data-sym], [data-symbol]') && tableMenu(e)) { e.preventDefault(); return; }
-    const el = e.target && e.target.closest ? e.target.closest('[data-sym], [data-symbol]') : null;
+    if (e.target && e.target.closest && !e.target.closest(SYM_SEL) && tableMenu(e)) { e.preventDefault(); return; }
+    const el = e.target && e.target.closest ? e.target.closest(SYM_SEL) : null;
     if (!el || el.closest('input, textarea, [contenteditable="true"]')) return;
     let x = e.clientX, y = e.clientY;
     if (!x && !y) { const r = el.getBoundingClientRect(); x = r.left + 8; y = r.bottom + 2; } // mở bằng phím menu
@@ -320,7 +337,7 @@
   }
   document.addEventListener('pointerover', (e) => {
     if (e.pointerType !== 'mouse' || !fine.matches || menu) return;
-    const el = e.target && e.target.closest ? e.target.closest('[data-sym], [data-symbol]') : null;
+    const el = e.target && e.target.closest ? e.target.closest(SYM_SEL) : null;
     if (el === pvEl) return;
     hideCard();
     if (!previewable(el)) return;

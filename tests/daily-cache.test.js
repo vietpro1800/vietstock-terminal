@@ -218,6 +218,59 @@
     eq(r.partial, true); ok(r.rows.length > 400, 'đủ mã: ' + r.rows.length);
   });
 
+  await test('nối phiên hôm nay từ tin giá SSI: tham chiếu khớp mới nối', function () {
+    const P = VST.VndirectSource.patchSsi, T = Date.UTC(2026, 11, 23) / 1000;
+    const bars = [{ time: T - 86400, open: 26, high: 26.8, low: 25.9, close: 26.5, volume: 100 }];
+    const q = (o) => Object.assign({ price: 27, change: 0.5, high: 27.1, low: 26.4, totalVol: 9000, floor: 'hose' }, o);
+    const r = P(bars, q(), T);
+    eq(r.length, 2); eq([r[1].time === T, r[1].close, r[1].high, r[1].low, r[1].volume, r[1].est].join(), 'true,27,27.1,26.4,9000,true');
+    eq(P(bars, q({ change: 2 }), T), null, 'tham chiếu 25 khác đóng cửa 26,5 (chia cổ tức)');
+    eq(P(bars, q({ change: 0.8, floor: 'upcom' }), T).length, 2, 'UPCoM: tham chiếu 26,2 là giá bình quân');
+    eq(P(bars, q({ change: 3, floor: 'upcom' }), T), null, 'UPCoM lệch ngoài biên độ phiên trước');
+    eq(P(bars, q({ totalVol: 0 }), T), bars, 'chưa khớp lệnh');
+    eq(P(bars, null, T), null, 'không có tin'); eq(P(r, q(), T), null, 'đã có nến hôm nay');
+  });
+
+  await test('trong phiên, trang tf.quick: lô + tin SSI thay cho từng mã; mã lệch mới tải riêng; trang khác không bị lẫn', async function () {
+    const realNow = Date.now, T = Date.UTC(2026, 11, 23) / 1000;
+    const syms = Array.from({ length: 150 }, (_, i) => 'Q' + String.fromCharCode(65 + (i % 26)) + String.fromCharCode(65 + Math.floor(i / 26)));
+    const day = (d) => Date.UTC(2026, 11, d);
+    const src = new VST.VndirectSource({ batchSize: 10 });
+    let bulk = 0, single = 0, snaps = 0;
+    globalThis.fetch = async function (url) {
+      let body;
+      if (/stock_prices/.test(url)) {
+        bulk++;
+        const list = /code:([A-Z0-9,]+)/.exec(url)[1].split(',');
+        body = { data: [].concat.apply([], ['2026-12-21', '2026-12-22', '2026-12-23'].map((d) => list.map((c) => ({ code: c, date: d, adOpen: 10, adHigh: 10.5, adLow: 9.5, adClose: 10, nmVolume: 5 })))) };
+      } else {
+        const ix = /symbol=VNINDEX/.test(url); if (!ix) single++;
+        const t = [day(21) / 1000, day(22) / 1000, T];
+        body = { s: 'ok', t: t, o: [10, 10, 10], h: [11, 11, 11], l: [9, 9, 9], c: [10, 10, 10.2], v: [5, 5, 7] };
+      }
+      return { ok: true, status: 200, json: async () => body, text: async () => JSON.stringify(body) };
+    };
+    src.snapshot = async function (list) {
+      snaps++;
+      const o = {};
+      list.forEach((s, i) => { if (i !== 3) o[s] = { symbol: s, price: 10.4, change: i === 5 ? 1.4 : 0.4, high: 10.5, low: 10, totalVol: 70, floor: 'hose' }; });
+      return o;
+    };
+    try {
+      Date.now = () => vn(2026, 12, 23, 10, 30);
+      const tf = { resolution: 'D', days: 30, quick: true };
+      let r = await src.getHistoryBatch(syms, tf);
+      ok(bulk > 0, 'tải theo lô'); eq(single, 2, 'chỉ mã thiếu tin và mã lệch tham chiếu tải riêng');
+      eq(r[syms[0]].bars.length, 3); eq(r[syms[0]].bars[2].close, 10.4); eq(r[syms[5]].bars[2].close, 10.2);
+      const b0 = bulk;
+      r = await src.getHistoryBatch(syms, tf);
+      eq(bulk, b0 , 'lần hai không tải lại phiên cũ'); eq(snaps, 2); eq(r[syms[0]].bars.length, 3);
+      single = 0;
+      r = await src.getHistoryBatch(syms, { resolution: 'D', days: 30 });
+      eq(single, 146, 'trang cần giá mở cửa vẫn tải đủ từng mã (trừ 4 mã vừa tải riêng)'); ok(!r[syms[0]].bars[2].est, 'không lẫn nến ước tính');
+    } finally { Date.now = realNow; }
+  });
+
   await test('trang ngầm: chỉ dừng trang không cần chạy nền', function () {
     globalThis.top = globalThis;
     globalThis.location = { href: 'https://example.github.io/app/index.html' };

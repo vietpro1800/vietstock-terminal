@@ -1307,6 +1307,17 @@
     // tính đến phiên tín hiệu.
     const trail = opts.trailStop > 0 ? opts.trailStop : 0;
     const atrK = opts.atrStop > 0 ? opts.atrStop : 0;
+    // marketMa: chỉ mở vị thế mua khi chỉ số opts.market (mặc định opts.index) trên SMA n phiên; marketExit: dưới SMA thì đóng.
+    const mkt = opts.marketMa > 0 ? (opts.market || opts.index) : null;
+    let mUpOf = null;
+    if (mkt && mkt.length > opts.marketMa) {
+      const ms = ind.sma(mkt.map(function (b) { return b.close; }), opts.marketMa);
+      const dayOf = function (t) { return Math.floor((t + 7 * 3600) / 86400); };
+      const mm = new Map();
+      mkt.forEach(function (b, k) { if (ms[k] != null) mm.set(dayOf(b.time), b.close > ms[k]); });
+      let lastUp = true;
+      mUpOf = bars.map(function (b) { const d = dayOf(b.time); if (mm.has(d)) lastUp = mm.get(d); return lastUp; });
+    }
     const atr20 = atrK ? ind.atr(bars.map(function (b) { return b.high; }), bars.map(function (b) { return b.low; }), bars.map(function (b) { return b.close; }), 20) : null;
 
     let cash = capital;
@@ -1363,13 +1374,14 @@
           else if (trail && (long ? bar.close <= pos.best * (1 - trail) : bar.close >= pos.best * (1 + trail))) exitReason = 'trail';
           else if (tp && (long ? bar.close >= pos.price * (1 + tp) : bar.close <= pos.price * (1 - tp))) exitReason = 'take';
           else if (against) exitReason = 'signal';
+          else if (mUpOf && opts.marketExit && long && !mUpOf[i]) exitReason = 'market';
         }
         if (exitReason && canSell(pos.index, i + 1, costs.settleDays)) {
           pending = { close: exitReason, open: dir === 'both' && against && exitReason !== 'eod' ? -pos.side : 0 };
         }
       } else if (flat && flat[i]) {
         // gần hết phiên: không mở vị thế mới
-      } else if (sig.entry[i] && dir !== 'short') {
+      } else if (sig.entry[i] && dir !== 'short' && !(mUpOf && !mUpOf[i])) {
         pending = { open: 1 };
       } else if (sig.exit[i] && dir !== 'long') {
         pending = { open: -1 };

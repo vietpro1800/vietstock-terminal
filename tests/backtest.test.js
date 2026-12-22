@@ -646,6 +646,18 @@
     if (r2.trades[0].reason !== 'stop') throw new Error('mong đợi stop theo ATR, nhận ' + r2.trades[0].reason);
   });
 
+  test('Lọc thị trường trong run: không mua khi chỉ số dưới SMA, bán khi thủng (marketExit)', function () {
+    const n = 40;
+    const rows = []; for (let k = 0; k < n; k++) rows.push([10, 10]);
+    const bars = mkBars(rows);
+    const idx = mkBars(Array.from({ length: n }, function (_, k) { const v = k < 25 ? 1000 - k * 5 : 900 + (k - 25) * 20; return [v, v]; }));
+    const r = bt.run(bars, { signals: { entry: flags(n, [12, 30]), exit: flags(n, []) }, capital: 1e8, index: idx, marketMa: 10 });
+    if (r.trades.length !== 1 || r.trades[0].entryIndex !== 31) throw new Error('chỉ mua theo tín hiệu phiên 30, nhận ' + JSON.stringify(r.trades.map(function (t) { return t.entryIndex; })));
+    const idx2 = mkBars(Array.from({ length: n }, function (_, k) { const v = k < 20 ? 1000 + k * 10 : 1190 - (k - 20) * 20; return [v, v]; }));
+    const r2 = bt.run(bars, { signals: { entry: flags(n, [12]), exit: flags(n, []) }, capital: 1e8, index: idx2, marketMa: 5, marketExit: true });
+    if (r2.trades[0].reason !== 'market') throw new Error('mong đợi bán vì thị trường, nhận ' + r2.trades[0].reason);
+  });
+
   // ---------- Báo cáo ----------
   const failed = results.filter(function (r) { return !r.ok; });
   if (isNode) {
