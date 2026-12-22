@@ -96,6 +96,9 @@
 .ptn-stats-bar .seg { flex: 1 1 200px; max-width: 340px; }
 .ptn-note { margin-bottom: var(--sp-2); font-size: var(--fs-sm); line-height: 1.55; color: var(--text-dim); }
 .ptn-note b { color: var(--text); }
+.ptn-conf summary { display: flex; align-items: center; min-height: 40px; cursor: pointer; color: var(--accent); }
+.ptn-conf .up { color: var(--up); }
+.ptn-conf .down { color: var(--down); }
 .ptn-stats td { height: 42px; }
 .ptn-stats tbody tr { cursor: pointer; }
 .ptn-stats .ptn-sname { white-space: normal; min-width: 130px; font-weight: 500; }

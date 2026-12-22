@@ -90,7 +90,8 @@ test('có ngày sinh: vẽ đủ 4 tab, HTML cân bằng', function () {
   ok(/Cung Mệnh/.test(ids['tv-pane-chart'].innerHTML));
   ok(/Cung phi/.test(ids['tv-pane-age'].innerHTML));
   ok(/Ngày hợp mua HPG/.test(ids['tv-pane-trade'].innerHTML));
-  ok((ids['tv-pane-trade'].innerHTML.match(/data-sym="VCB"/g) || []).length === 1, 'bỏ mã trùng trong rổ');
+  ok((ids['tv-pane-trade'].innerHTML.match(/tv-bk[^"]*" data-sym="VCB"/g) || []).length === 1, 'bỏ mã trùng trong rổ');
+  ok(/Quẻ hôm nay cho rổ mã/.test(ids['tv-pane-trade'].innerHTML));
 });
 
 test('bấm cung, đổi năm xem, đổi tháng, chọn ngày, chọn mã', function () {
