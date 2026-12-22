@@ -44,6 +44,7 @@ html[data-theme="light"] {
 .lab-note { margin: var(--sp-2) 0 0; font-size: var(--fs-sm); line-height: 1.55; color: var(--text-dim); }
 .lab-note b { color: var(--text); font-weight: 600; }
 .lab-lead { margin: 0; font-size: var(--fs-base); line-height: 1.6; }
+.lab-lead + .lab-kpis { margin-top: var(--sp-3); }
 .lab-lead b.up, .lab-lead b.down { font-weight: 700; }
 .lab-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 6px; }
 .lab-title h2 { font-size: 20px; }
@@ -150,7 +151,7 @@ html[data-theme="light"] {
 .lab-skel { height: 180px; border-radius: var(--radius-sm); }
 
 @media (min-width: 600px) {
-  .lab-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .lab-kpis { grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); }
 }
 @media (min-width: 900px) {
   .lab-pane { grid-template-columns: 300px minmax(0, 1fr); align-items: start; }

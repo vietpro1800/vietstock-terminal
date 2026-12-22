@@ -176,7 +176,7 @@
         b.classList.toggle('active', on);
         b.setAttribute('aria-selected', on);
         b.tabIndex = on ? 0 : -1;
-        if (on && b.scrollIntoView) b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        if (on && b.scrollIntoView) b.scrollIntoView({ block: 'nearest', inline: 'center' });
         if (on && focus) b.focus();
       });
       tools.forEach(function (x) { $('lab-pane-' + x.id).hidden = x.id !== t.id; });

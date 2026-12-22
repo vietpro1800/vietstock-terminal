@@ -124,7 +124,8 @@
       if (hi === lo) hi = lo + 1;
       const showVal = o.values !== false && w / Math.max(1, items.length) >= (o.valueMin || 38);
       const hasSub = items.some(function (x) { return x.sub != null; });
-      const padT = showVal ? 18 : 8, padB = (hasSub ? 34 : 20) + (showVal && lo < 0 ? 14 : 0), padL = 44, padR = 4;
+      const padT = showVal ? 18 : 8, padB = (hasSub ? 34 : 20) + (showVal && lo < 0 ? 14 : 0), padR = 4;
+      const padL = Math.max(44, 10 + 6.4 * Math.max.apply(null, ticks(lo, hi, 4).map(function (t) { return String(fmt(t)).length; })));
       const H = h - padT - padB;
       const y = function (v) { return padT + (hi - v) / (hi - lo) * H; };
       const bw = (w - padL - padR) / Math.max(1, items.length);

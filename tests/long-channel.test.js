@@ -8,7 +8,7 @@ const near = (a, b, e) => { if (!(Math.abs(a - b) <= e)) throw new Error(a + ' �
 const ok = (c, m) => { if (!c) throw new Error(m || 'sai'); };
 const T0 = Date.UTC(2010, 0, 4) / 1000, N = 5000;
 const mk = (f) => Array.from({ length: N }, (_, i) => ({ time: T0 + i * 86400, close: f(i) }));
-const wave = (i) => Math.sin(i / 200) * 0.3;
+const wave = (i) => Math.cos(i / 1250 * 2 * Math.PI) * 0.3; // đủ 4 chu kỳ nên không làm nghiêng đường xu hướng
 test('weekly: mỗi tuần một điểm, giá cuối tuần', () => { const w = L.weekly(mk((i) => i + 1)); ok(w.length === Math.ceil(N / 7)); ok(w[0][1] === 7); });
 test('exp: tìm lại mức tăng 12% mỗi năm', () => {
   const f = L.fit(L.weekly(mk((i) => 100 * Math.pow(1.12, i / 365.25) * Math.exp(wave(i)))), 'exp');
