@@ -4305,6 +4305,13 @@ span.sg-sell { color: var(--down); border: 1px solid var(--down); }
 .tv-who b { color: var(--text); font-weight: 600; }
 .tv-who[hidden], .tv-form[hidden] { display: none; }
 .tv-edit { color: var(--tp-gold); flex: none; min-height: 32px; }
+.tv-who { flex-wrap: wrap; }
+.tv-who-acts { display: inline-flex; align-items: center; gap: 2px; flex-wrap: wrap; margin-left: auto; }
+.tv-person { width: auto; max-width: 180px; min-height: 32px; padding: 0 8px; font-size: var(--fs-sm); }
+.tv-drop { flex: none; min-height: 32px; }
+.tv-keep { display: flex; gap: var(--sp-2); }
+.tv-keep[hidden], .tv-person[hidden], .tv-who-acts [hidden] { display: none; }
+.tv-keep .input { flex: 1; min-width: 0; }
 .tv-tabs button { padding: 0 10px; }
 .tv-panes { display: grid; align-content: start; min-height: 0; }
 .tv-pane { display: grid; gap: var(--sp-3); align-content: start; }

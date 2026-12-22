@@ -114,8 +114,20 @@
       </div>
       <div id="tv-who" class="tv-who" hidden>
         <span id="tv-who-text"></span>
-        <button id="tv-edit" type="button" class="tp-linkbtn tv-edit">Sửa</button>
+        <span class="tv-who-acts">
+          <label class="sr-only" for="tv-person">Người trong sổ tử vi</label>
+          <select id="tv-person" class="input tv-person" hidden></select>
+          <button id="tv-keep" type="button" class="tp-linkbtn tv-edit">Lưu vào sổ</button>
+          <button id="tv-drop" type="button" class="tp-linkbtn tv-drop" hidden>Xóa khỏi sổ</button>
+          <button id="tv-edit" type="button" class="tp-linkbtn tv-edit">Sửa</button>
+        </span>
       </div>
+      <form id="tv-keep-form" class="tv-keep" autocomplete="off" hidden>
+        <label class="sr-only" for="tv-keep-name">Tên người này</label>
+        <input id="tv-keep-name" class="input" maxlength="30" placeholder="Tên, ví dụ: Mẹ, Chồng, Con" enterkeyhint="done" required>
+        <button type="submit" class="btn btn-sm btn-primary">Lưu</button>
+        <button id="tv-keep-cancel" type="button" class="btn btn-sm">Hủy</button>
+      </form>
       <form id="tv-form" class="tv-form" autocomplete="off">
         <label class="form-field"><span>Ngày sinh (dương lịch)</span>
           <input id="tv-date" class="input" type="date" min="1900-01-01" max="2100-12-31" required></label>
