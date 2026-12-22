@@ -1,0 +1,33 @@
+// Số liệu GIẢ LẬP cho báo cáo mã 1 trang, dùng chung cho tests/symbol-report.test.js và tests/preview.html (lặp lại được, không phải giá thật).
+window.VST = window.VST || {};
+VST.sampleReport = function (o) {
+  o = o || {};
+  let seed = o.seed || 5;
+  const r = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  const nrm = () => r() + r() + r() + r() - 2;
+  const make = (p, drift, vol, v0) => {
+    const out = [];
+    for (let t = Date.UTC(2023, 11, 25) / 1000; t <= Date.UTC(2026, 11, 22) / 1000; t += 86400) {
+      const w = new Date(t * 1000).getUTCDay();
+      if (!w || w > 5) continue;
+      const open = p * (1 + nrm() * vol * 0.3), close = p * (1 + drift + nrm() * vol + Math.sin(out.length / 28) * 0.003);
+      out.push({ time: t, open: open, high: Math.max(open, close) * (1 + r() * vol * 0.6), low: Math.min(open, close) * (1 - r() * vol * 0.6), close: close, volume: Math.round(v0 * (0.6 + r() * 0.8) * (close > open ? 1.25 : 0.9)) });
+      p = close;
+    }
+    return out;
+  };
+  const bars = make(24, o.drift == null ? 0.0006 : o.drift, 0.017, 9e6), index = make(1100, 0.0004, 0.008, 7e8);
+  const l = bars[bars.length - 1], q = bars[bars.length - 2];
+  const band = (cur, mean, sd) => ({ enough: true, current: cur, mean: mean, sd: sd });
+  const snow = VST.snowflake.score(VST.snowflake.fromFree({ symbol: 'ABC', sector: 'Thép', price: l.close, ratio: { period: '2026Q3', roe: 0.142, roa: 0.071, roic: 0.11, currentRatio: 1.4, quickRatio: 0.8, debtToEquity: 0.9, dividendYield: 0.021 },
+    val: { pe: 13.2, pb: 1.7 }, peers: [{ roe: 0.1, roa: 0.04, debtToEquity: 1.2, dividendYield: 0.03 }, { roe: 0.08, roa: 0.03, debtToEquity: 1.6, dividendYield: 0.02 }, { roe: 0.16, roa: 0.06, debtToEquity: 0.7, dividendYield: 0.01 }],
+    peerVals: { A1: { pe: 15, pb: 1.3 }, A2: { pe: 17, pb: 1.9 }, A3: { pe: 12, pb: 1.5 } } }));
+  return {
+    symbol: 'ABC', name: 'Mã giả lập', exchange: 'HOSE', industry: 'Thép', bars: bars, index: index,
+    quote: { price: l.close, chg: l.close - q.close, pct: l.close / q.close - 1 },
+    tech: VST.techReport.analyze(bars, { symbol: 'ABC', exchange: 'hose', index: index, cfg: { chartBars: 180 } }),
+    fund: { mcap: 1.93e14, pe: 13.2, pb: 1.7, eps: 2140, roe: 0.142, dividendYield: 0.021 }, snow: snow, ind: { pe: 15, pb: 1.5 },
+    bands: { pe: band(13.2, 16.1, 3.9), pb: band(1.7, 1.62, 0.41) }, fg: { value: 61, label: 'Tham lam' },
+    foreign: bars.slice(-20).map((b) => ({ time: b.time, net: nrm() * 9e10 + 1e10 })), created: Date.UTC(2026, 11, 22, 9) / 1000,
+  };
+};

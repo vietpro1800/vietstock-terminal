@@ -124,6 +124,10 @@ VST.auth.guard().then(function (ctx) {
     onError: function (msg) { if (state.symbol) showNotice(msg); },
   });
   window.addEventListener('pagehide', function () { symView.saveFlow(true); });
+  // Báo cáo mã 1 trang (js/symbol-report-view.js): dùng số liệu các thẻ đã tải.
+  if ($('ov-s-report') && VST.symbolReportView) $('ov-s-report').addEventListener('click', function () {
+    if (state.symbol) VST.symbolReportView.open(state.symbol, function () { return symView.reportData(); });
+  });
 
   VST.auth.mountUserBar($('user-bar'), ctx.profile, 'overview');
   $('notice-close').addEventListener('click', () => { $('notice').hidden = true; });
