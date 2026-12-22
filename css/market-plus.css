@@ -243,3 +243,8 @@ html.srv-open, html.srv-open body { overflow: hidden; }
 /* ---------- Các thẻ trên ở Tổng quan Chứng khoán Mỹ (us.html, js/us-health.js) ---------- */
 .fxp > .ov-mhl-tile, .fxp > .ov-mtm-tile, .fxp > .ov-bav-tile, .fxp > .ov-rsr-tile { grid-column: 1 / -1; }
 .us-ask { margin: 0 0 var(--sp-3); max-width: 70ch; font-size: var(--fs-md); line-height: 1.55; }
+/* Màn hẹp: bảng Chứng quyền ở Tổng quan mã giữ cột Mã khi cuộn ngang, nút Mã đủ cao để chạm. */
+@media (max-width: 899px) {
+  .ov-peer-wrap > .ov-cw > :is(thead, tbody) > tr > :first-child { position: sticky; left: 0; z-index: 1; background: var(--bg-panel); box-shadow: inset -1px 0 0 var(--border); }
+  .ov-cw .ov-more { min-height: 36px; }
+}

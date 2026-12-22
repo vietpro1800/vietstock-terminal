@@ -290,4 +290,8 @@ html[data-theme="light"] {
   .lab-table .btn-sm { min-height: 36px; }
   .lab-link { display: inline-flex; align-items: center; min-height: 36px; }
 }
-
+/* Điện thoại hẹp: Đua tài sản — thanh chạy xuống hàng riêng rộng hết, % không tràn cột. */
+@media (max-width: 479px) {
+  .lab-race-r { grid-template-columns: 16px minmax(0, 1fr) auto auto; row-gap: 4px; }
+  .lab-race-t { grid-column: 2 / -1; grid-row: 2; }
+}
