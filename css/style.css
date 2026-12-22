@@ -2964,6 +2964,25 @@ body.shell {
   visibility: hidden; background: var(--bg); opacity: 0;
 }
 .shell-frame.active { visibility: visible; opacity: 1; transition: opacity 0.18s var(--ease); }
+/* Chia đôi màn hình (js/shell.js setupSplit, từ 1200px): trang đang mở nửa trái, trang ghim (.split-r) nửa phải, vạch kéo ở giữa. */
+.shell-split-btn, .shell-split-bar { display: none; }
+@media (min-width: 1200px) {
+  .shell-split-btn { display: inline-flex; }
+  .shell-split-btn svg { fill: none; stroke-width: 1.7; }
+  .shell-split-btn svg rect { fill: none; }
+  .shell-split-btn[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+  .shell-frames.is-split > .shell-frame.active { width: auto; right: calc(100% - var(--split, 50%) + 3px); }
+  .shell-frames.is-split > .shell-frame.split-r { width: auto; left: calc(var(--split, 50%) + 3px); visibility: visible; opacity: 1; }
+  .shell-frames.is-split > .shell-split-bar {
+    display: block; position: absolute; top: 0; bottom: 0; z-index: 3; left: calc(var(--split, 50%) - 3px); width: 6px;
+    cursor: col-resize; background: var(--border); touch-action: none;
+  }
+  .shell-frames.is-split > .shell-split-bar:hover, .shell-frames.split-drag > .shell-split-bar { background: var(--accent); }
+  .shell-frames.split-drag > .shell-frame { pointer-events: none; }
+  .shell-tab.is-split::after {
+    content: ''; position: absolute; right: 5px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--accent);
+  }
+}
 
 /* Chọn thị trường (#shell-mkt, js/shell.js): 1 ô hiện thị trường đang chọn, rê chuột / chạm → bảng nhỏ Chứng khoán VN | Forex & Vàng | Coin.
    Hàng tab bên phải ô này chỉ là các trang của thị trường đang chọn. */

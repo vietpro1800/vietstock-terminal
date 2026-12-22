@@ -83,7 +83,7 @@ window.VST = window.VST || {};
     const stateGet = realGetter('visibilityState');
     if (!hiddenGet || !stateGet) return;
     function background() {
-      return !fe.classList.contains('active') &&
+      return !fe.classList.contains('active') && !fe.classList.contains('split-r') &&
         pausable(PAGE, function (k) { return window.localStorage.getItem(k); });
     }
     try {
