@@ -6982,3 +6982,11 @@ select.crs-in { flex-basis: 92px; width: 92px; }
   }
   .ca-list { overscroll-behavior: contain; }
 }
+/* Bong bóng lời giải thích khi chạm vào phần tử có title trên màn cảm ứng (js/auth.js setupTouchTips). */
+.touch-tip {
+  position: fixed; z-index: 90; max-width: min(320px, calc(100vw - 12px)); padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--bg-elev); color: var(--text);
+  box-shadow: var(--pop-shadow); font-size: var(--fs-sm); line-height: 1.4; pointer-events: none; white-space: pre-line;
+}
+.touch-tip[hidden] { display: none; }
+
