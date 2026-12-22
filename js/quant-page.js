@@ -1369,39 +1369,46 @@ VST.auth.guard().then(function (ctx) {
     const v = $('qt-wfo-verdict');
     v.hidden = false;
     $('qt-wfo-table').innerHTML = '';
-    if (L.conf.mode !== 'preset') {
-      v.textContent = 'Tối ưu tham số chỉ dùng cho chiến lược có sẵn (chế độ mẫu). Chiến lược tự ghép hãy dùng bảng kiểm chứng phía trên.';
-      v.className = 'qt-verdict qt-v-few';
-      return;
-    }
     const btn = $('qt-wfo-run');
     btn.disabled = true;
     state.running = true;
     const yieldUi = () => new Promise((r) => setTimeout(r, 0));
     try {
       const end = L.res.equity.length ? L.res.equity[L.res.equity.length - 1].time : Math.floor(Date.now() / 1000);
-      const cands = Q.optCandidates(L.conf.strategy, L.conf.params);
+      const isRules = L.conf.mode === 'rules';
+      // Mỗi ứng viên là một định nghĩa chiến lược (def) + nhãn để hiện.
+      let cands, baseDef, label;
+      if (isRules) {
+        const rc = Q.optRuleCandidates(L.conf.rules);
+        cands = rc.map((x) => ({ def: { mode: 'rules', rules: x.rules }, label: x.label }));
+        baseDef = { mode: 'rules', rules: L.conf.rules };
+      } else {
+        const st = bt.STRATEGIES[L.conf.strategy];
+        const keys = st.params.filter((d) => !d.options).slice(0, 2);
+        label = (p) => keys.map((d) => d.label + ' ' + p[d.key]).join(', ');
+        cands = Q.optCandidates(L.conf.strategy, L.conf.params).map((p) => ({ def: { mode: 'preset', strategy: L.conf.strategy, params: p }, label: label(p) }));
+        baseDef = { mode: 'preset', strategy: L.conf.strategy, params: L.conf.params };
+      }
+      if (cands.length < 2) throw new Q.QuantError('Chiến lược không có chu kỳ / tham số số nào để tối ưu.');
       const splits = Q.wfoSplits(L.start, end, 5);
-      const st = bt.STRATEGIES[L.conf.strategy];
-      const keys = st.params.filter((d) => !d.options).slice(0, 2);
       const total = cands.length * splits.length + splits.length * 2;
       let done = 0;
-      const run = (params, a, b) => {
-        try { return Q.portfolio(L.data, Object.assign({}, L.opts, { def: { mode: 'preset', strategy: L.conf.strategy, params: params }, start: a, end: b })); }
+      const run = (def, a, b) => {
+        try { return Q.portfolio(L.data, Object.assign({}, L.opts, { def: def, start: a, end: b })); }
         catch (e) { return null; }
       };
       const rows = [];
       for (const sp of splits) {
         let best = null, bestScore = -Infinity;
         for (const c of cands) {
-          const r = run(c, sp.trainFrom, sp.trainTo);
+          const r = run(c.def, sp.trainFrom, sp.trainTo);
           const sc = r ? Q.optScore(summaryOf(r), 5) : -Infinity;
           if (sc > bestScore) { bestScore = sc; best = c; }
           if (++done % 4 === 0) { v.textContent = 'Đang tối ưu ' + done + '/' + total + ' lần chạy…'; setStatus('loading', 'Tối ưu ' + done + '/' + total); await yieldUi(); }
         }
-        const chosen = best || L.conf.params;
-        const test = run(chosen, sp.testFrom, sp.testTo);
-        const base = run(L.conf.params, sp.testFrom, sp.testTo);
+        const chosen = best || { def: baseDef, label: 'gốc' };
+        const test = run(chosen.def, sp.testFrom, sp.testTo);
+        const base = run(baseDef, sp.testFrom, sp.testTo);
         done += 2;
         rows.push({ sp: sp, params: chosen, found: !!best, test: test, base: base,
           mt: test ? summaryOf(test) : null, mb: base ? summaryOf(base) : null });
@@ -1414,8 +1421,7 @@ VST.auth.guard().then(function (ctx) {
         return eq.length > 1 ? bt.metrics(eq, trades, { periodsPerYear: PPY }) : null;
       };
       const opt = chain('test'), def = chain('base');
-      const label = (p) => keys.map((d) => d.label + ' ' + p[d.key]).join(', ');
-      const distinct = new Set(rows.map((r) => label(r.params))).size;
+      const distinct = new Set(rows.map((r) => r.params.label)).size;
       let level = 'ok', text;
       if (!opt) { level = 'error'; text = 'Không chạy được các đoạn kiểm chứng.'; }
       else if ((opt.cagr || 0) <= 0) {
@@ -1436,7 +1442,7 @@ VST.auth.guard().then(function (ctx) {
       $('qt-wfo-table').innerHTML = '<thead><tr><th>Đoạn kiểm chứng</th><th>Tham số chọn</th><th class="num">LN (chọn)</th><th class="num">Sharpe</th>' +
         '<th class="num">LN (mặc định)</th><th class="num">Lệnh</th></tr></thead><tbody>' +
         rows.map((r, i) => '<tr><td class="small">' + (i + 1) + '. ' + fmtDate(r.sp.testFrom) + ' – ' + fmtDate(r.sp.testTo) + '</td>' +
-          '<td class="small">' + esc(r.found ? label(r.params) : 'Không bộ nào đủ lệnh, dùng mặc định') + '</td>' +
+          '<td class="small">' + esc(r.found ? r.params.label : 'Không bộ nào đủ lệnh, dùng mặc định') + '</td>' +
           '<td class="num ' + (r.mt ? tone(r.mt.totalReturn) : '') + '">' + (r.mt ? signedPct(r.mt.totalReturn) : '—') + '</td>' +
           '<td class="num">' + (r.mt && r.mt.sharpe != null ? fmtNum(r.mt.sharpe, 2) : '—') + '</td>' +
           '<td class="num ' + (r.mb ? tone(r.mb.totalReturn) : '') + '">' + (r.mb ? signedPct(r.mb.totalReturn) : '—') + '</td>' +

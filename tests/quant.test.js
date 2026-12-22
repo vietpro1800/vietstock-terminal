@@ -639,6 +639,15 @@
     eq(pos.map(function (r) { return r.symbol; }).sort().join(','), 'U1,U2', 'bỏ mã động lượng âm');
   });
 
+  test('Lưới tối ưu cho chiến lược tự ghép', function () {
+    const rules = { entry: { join: 'and', conds: [{ a: { k: 'close' }, op: 'gt', b: { k: 'hh', n: 20 } }, { a: { k: 'close' }, op: 'gt', b: { k: 'sma', n: 50 } }] },
+      exit: { join: 'and', conds: [{ a: { k: 'close' }, op: 'lt', b: { k: 'll', n: 20 } }] } };
+    const c = q.optRuleCandidates(rules);
+    eq(c.length, 25, '5 × 5 tổ hợp');
+    ok(c.some(function (x) { return x.rules.entry.conds[0].b.n === 20 && x.rules.entry.conds[1].b.n === 50; }), 'có bộ gốc');
+    ok(c.every(function (x) { return x.rules.entry.conds[0].b.n === x.rules.exit.conds[0].b.n; }), 'cùng chu kỳ đổi cùng nhau');
+  });
+
   // ---------- Báo cáo ----------
   const failed = results.filter(function (r) { return !r.ok; });
   if (isNode) {
