@@ -432,8 +432,8 @@
       source: 'Sách "Trade Like a Stock Market Wizard" (2013).',
       rule: 'Mua khi giá trên SMA 50, SMA 50 trên SMA 150, SMA 150 trên SMA 200, giá cao hơn đáy 52 tuần ít nhất 30% và cách đỉnh ' +
         '52 tuần không quá 25%. Bán khi giá đóng cửa dưới SMA 50, cắt lỗ 8%.',
-      vn: 'Chưa có hai tiêu chí: SMA 200 đi lên ít nhất 1 tháng và sức mạnh giá tương đối (RS) từ 70 trở lên, vì bộ ghép quy tắc chưa ' +
-        'có hai thông số này. Minervini còn chờ nền giá co hẹp (VCP) rồi mới mua, ở đây mua ngay khi đủ điều kiện. Điều kiện bán ' +
+      vn: 'Sức mạnh giá tương đối (RS từ 70) làm gần đúng bằng "mạnh hơn VN-Index 120 phiên" dương; chưa có tiêu chí SMA 200 đi lên ' +
+        'ít nhất 1 tháng. Minervini còn chờ nền giá co hẹp (VCP) rồi mới mua, ở đây mua ngay khi đủ điều kiện. Điều kiện bán ' +
         'dưới SMA 50 là cách đơn giản hóa.',
       stopLoss: 8, marketMa: 200,
       rules: { entry: { join: 'and', conds: [
@@ -441,14 +441,15 @@
         { a: P('sma', 50), op: 'gt', b: P('sma', 150) },
         { a: P('sma', 150), op: 'gt', b: P('sma', 200) },
         { a: P('close'), op: 'gt', b: { k: 'll', n: 252, m: 1.3 } },
-        { a: P('close'), op: 'gt', b: { k: 'hh', n: 252, m: 0.75 } }] },
+        { a: P('close'), op: 'gt', b: { k: 'hh', n: 252, m: 0.75 } },
+        { a: P('rs', 120), op: 'gt', b: C(0) }] },
       exit: { join: 'and', conds: [{ a: P('close'), op: 'lt', b: P('sma', 50) }] } },
     },
     {
       id: 'oneil', kind: 'rules', name: 'Phá nền kiểu CAN SLIM (phần kỹ thuật)',
       author: 'William O\'Neil',
       source: 'Sách "How to Make Money in Stocks" (1988).',
-      rule: 'Mua khi giá vượt đỉnh 50 phiên trước, khối lượng cao hơn trung bình 50 phiên ít nhất 40% và giá trên SMA 200. ' +
+      rule: 'Mua khi giá vượt đỉnh 50 phiên trước, khối lượng cao hơn trung bình 50 phiên ít nhất 40%, giá trên SMA 200 và mạnh hơn VN-Index 120 phiên. ' +
         'Cắt lỗ 8%, chốt lời 25%, hoặc bán khi giá đóng cửa dưới SMA 50.',
       vn: 'Chưa có phần cơ bản C, A, N, S, I (tăng trưởng lợi nhuận quý và năm, sản phẩm mới, cung cầu cổ phiếu, tổ chức mua vào) ' +
         'vì web chưa có lịch sử báo cáo tài chính. Phần M (xu hướng chung của thị trường) làm gần đúng bằng bộ lọc "chỉ mua khi ' +
@@ -457,7 +458,8 @@
       rules: { entry: { join: 'and', conds: [
         { a: P('close'), op: 'gt', b: P('hh', 50) },
         { a: P('volume'), op: 'gt', b: VM(50, 1.4) },
-        { a: P('close'), op: 'gt', b: P('sma', 200) }] },
+        { a: P('close'), op: 'gt', b: P('sma', 200) },
+        { a: P('rs', 120), op: 'gt', b: C(0) }] },
       exit: { join: 'and', conds: [{ a: P('close'), op: 'lt', b: P('sma', 50) }] } },
     },
     {

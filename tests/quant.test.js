@@ -292,15 +292,16 @@
       b.forEach(function (x, i) { x.volume = i % 9 === 0 ? 3e6 : 1e6; });
       bars[s] = b;
     });
+    const index = mk(Array.from({ length: 900 }, function () { return 1000; })); // VN-Index đứng yên cho toán hạng "mạnh hơn VN-Index"
     q.LIBRARY.filter(function (it) { return it.kind === 'rules'; }).forEach(function (it) {
       const rules = q.cleanRules(it.rules);
       eq(JSON.stringify(rules), JSON.stringify(q.cleanRules(rules)), it.id + ' chuẩn hóa ổn định');
-      const res = q.portfolio({ symbols: syms, bars: bars }, {
+      const res = q.portfolio({ symbols: syms, bars: bars, index: index }, {
         def: { mode: 'rules', rules: rules }, capital: 1e9, maxPositions: 4, positionPct: 0.25, start: T0 + 400 * DAY,
         stopLoss: (it.stopLoss || 0) / 100, takeProfit: (it.takeProfit || 0) / 100 });
       ok(res.equity.length > 100, it.id + ' đường vốn');
       let entries = 0;
-      syms.forEach(function (s) { entries += q.ruleSignals(rules, bars[s]).entry.filter(Boolean).length; });
+      syms.forEach(function (s) { entries += q.ruleSignals(rules, bars[s], { index: index }).entry.filter(Boolean).length; });
       ok(entries > 0, it.id + ' không có tín hiệu mua nào');
       ok(q.normalizeConfig({ mode: 'rules', rules: rules, capital: 1e8, stopLoss: it.stopLoss, takeProfit: it.takeProfit }), it.id + ' lưu được');
     });
