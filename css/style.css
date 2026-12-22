@@ -370,6 +370,17 @@ body:not(.pbpage):not(.fa):not(.hmpage) .panel thead th { font-weight: 600; lett
 /* Hàng chẵn tối hơn (đan xen đen – xanh than như bảng giá CTCK). */
 body:not(.pbpage):not(.fa):not(.hmpage) .panel tbody tr:nth-child(even) { background: var(--row-alt); }
 body:not(.pbpage):not(.fa):not(.hmpage) .panel tbody tr:hover { background: var(--row-hover); }
+/* Tiêu đề cột bấm để sắp xếp (th[data-sort]): con trỏ tay, rê chuột sáng lên, cột đang xếp màu nhấn; cột chưa xếp hiện ↕ mờ khi rê chuột. */
+body:not(.pbpage):not(.fa):not(.hmpage) .panel thead th[data-sort] { cursor: pointer; user-select: none; transition: color 0.12s; }
+body:not(.pbpage):not(.fa):not(.hmpage) .panel thead th[data-sort]:hover { color: var(--text); }
+body:not(.pbpage):not(.fa):not(.hmpage) .panel thead th[data-sort][aria-sort="ascending"],
+body:not(.pbpage):not(.fa):not(.hmpage) .panel thead th[data-sort][aria-sort="descending"],
+body:not(.pbpage):not(.fa):not(.hmpage) .panel thead th.bt-sorted { color: var(--accent); }
+@media (hover: hover) {
+  body:not(.pbpage):not(.fa):not(.hmpage) .panel thead th[data-sort]:not([aria-sort="ascending"]):not([aria-sort="descending"]):not(.bt-sorted):hover::after {
+    content: '↕'; margin-left: 3px; font-weight: 400; opacity: 0.55;
+  }
+}
 
 /* ---------- Biểu đồ ---------- */
 .seg { display: flex; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 3px; }

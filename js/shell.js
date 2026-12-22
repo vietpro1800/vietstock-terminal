@@ -20,7 +20,7 @@
   let current = null;
   const mk = loadMarket(); // thị trường đang chọn trên thanh trên cùng + trang mở gần nhất của từng thị trường
 
-  VST.shell = { open: open, palette: openPalette, help: openHelp };
+  VST.shell = { open: open, palette: openPalette, help: openHelp, tab: openTab };
 
   // Đồng hồ chuẩn (js/clock.js): đo độ lệch giờ máy so với máy chủ web ngay khi vào và mỗi lần kiểm phiên bản;
   // trang con nhận độ lệch mới qua sự kiện storage.
@@ -182,9 +182,9 @@
   }
 
   function renderNav() {
-    $('shell-nav').innerHTML = pagesOf(mk.market).map((p) =>
+    $('shell-nav').innerHTML = pagesOf(mk.market).map((p, i) =>
       '<a class="shell-tab" href="#' + p.id + '" data-id="' + p.id + '"' + (p.id === current ? ' aria-current="page"' : '') + ' title="' +
-      VST.escapeHtml(p.desc || p.label) + '">' + VST.escapeHtml(p.tab || p.label) + '</a>').join('');
+      VST.escapeHtml(p.desc || p.label) + (i < 9 ? ' (Alt+' + (i + 1) + ')' : '') + '">' + VST.escapeHtml(p.tab || p.label) + '</a>').join('');
     $('shell-nav').setAttribute('aria-label', 'Chức năng ' + marketDef(mk.market).label);
     requestAnimationFrame(navFade);
   }
@@ -653,14 +653,23 @@
       if (!$('shell-palette').hidden) { if (e.key === 'Escape') closePalette(); return; }
       if (VST.auth.isPaletteKey(e)) { e.preventDefault(); openPalette(); }
       else if (VST.auth.isHelpKey && VST.auth.isHelpKey(e)) { e.preventDefault(); openHelp(); }
+      else if (VST.auth.tabKey && VST.auth.tabKey(e)) { e.preventDefault(); openTab(VST.auth.tabKey(e)); }
     });
+  }
+
+  // Alt + n: mở tab thứ n trên hàng tab của thị trường đang chọn (thứ tự như trên thanh).
+  function openTab(n) {
+    if (!allowed) return;
+    const list = pagesOf(mk.market);
+    const p = list[n - 1];
+    if (p && p.id !== current) open(p.id);
   }
 
   // ---------- Bảng phím tắt (phím "?") ----------
   const HELP = [
     { title: 'Chung', keys: [
       [['Ctrl', 'K'], 'Tìm nhanh mã hoặc trang (⌘ K trên Mac)'], [['/'], 'Tìm nhanh mã hoặc trang'],
-      [['?'], 'Mở bảng phím tắt này'], [['Esc'], 'Đóng hộp đang mở'] ] },
+      [['?'], 'Mở bảng phím tắt này'], [['Alt', '1–9'], 'Mở tab thứ 1–9 trên thanh'], [['Esc'], 'Đóng hộp đang mở'] ] },
     { title: 'Ô tìm nhanh', keys: [[['↑', '↓'], 'Chọn kết quả'], [['Enter'], 'Mở kết quả đang chọn']] },
     { title: 'Đồ thị kỹ thuật', keys: [
       [['A–Z', '0–9'], 'Gõ thẳng để tìm mã, Enter đổi mã ô đang chọn'],

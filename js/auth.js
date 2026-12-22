@@ -177,6 +177,8 @@ window.VST = window.VST || {};
   if (embedded) {
     document.addEventListener('keydown', function (e) {
       if (shell.help && isHelpKey(e)) { e.preventDefault(); shell.help(); return; }
+      const n = tabKey(e);
+      if (n && shell.tab) { e.preventDefault(); shell.tab(n); return; }
       if (!shell.palette || !isPaletteKey(e)) return;
       e.preventDefault();
       shell.palette();
@@ -194,6 +196,14 @@ window.VST = window.VST || {};
     if (e.key !== '?' || e.ctrlKey || e.metaKey || e.altKey) return false;
     const t = e.target;
     return !(t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)));
+  }
+
+  // Alt + 1…9 (theo vị trí phím, không theo chữ: Option + số trên Mac ra ký tự lạ) → tab thứ n của thị trường đang chọn.
+  // Trả 0 nếu không phải phím này.
+  function tabKey(e) {
+    if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return 0;
+    const m = /^Digit([1-9])$/.exec(e.code || '');
+    return m ? Number(m[1]) : 0;
   }
 
   async function getProfile(userId) {
@@ -450,6 +460,7 @@ window.VST = window.VST || {};
     allowedPages: allowedPages,
     isPaletteKey: isPaletteKey,
     isHelpKey: isHelpKey,
+    tabKey: tabKey,
     pausable: pausable,
   };
   // App Android: VST.app.openExternal(url) mở link ngoài trong khung nổi (false = không ở trong app).
