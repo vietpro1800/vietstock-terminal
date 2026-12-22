@@ -22,6 +22,9 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   Nút `#shell-theme-btn` trên thanh khung xoay vòng Tối → Sáng → Theo hệ thống; trang con đổi theo qua sự kiện `storage`.
   **Màu nhấn**: nút chấm màu `.ub-accent-btn` cạnh Đăng xuất (menu tài khoản, `setupAccent` trong `shell.js`) mở hàng ô màu `VST.theme.ACCENTS` (Lam mặc định, Chàm, Ngọc lam, Tím, Hồng — tránh xanh lá / đỏ / vàng của màu giá);
   lưu `localStorage` `vst.accent`; `theme.js` chèn `<style id="vst-accent">` đè `--accent`, `--accent-2`, `--accent-soft`, `--ring` (bản tối `:root:root`, bản sáng `html[data-theme="light"]:root:root`, hex 6 ký tự), báo `onChange` để biểu đồ đọc lại; trang `data-theme-fixed` giữ màu gốc.
+  **Mật độ hiển thị**: cùng menu màu nhấn có nút Thoáng | Gọn (`VST.theme.DENSITIES`, `density()`, `setDensity()`), lưu `localStorage` `vst.density`; `theme.js` đặt `<html data-density="compact">`
+  (trang con đổi theo qua `storage`, phát `resize` để biểu đồ đo lại). CSS khối `html[data-density="compact"]` **chỉ từ 900px**: `--gutter` 8px, bo góc nhỏ hơn, `.panel`, `.btn`, `.input`, `.seg`, dòng bảng trong thẻ
+  (trừ `.vt-pad` của cuộn ảo), tab khung nhỏ lại. Thành phần mới dùng `--gutter`, `--radius*`, `--tap` là tự theo.
   Chỉ `login`, `reset-password` đặt `<html data-theme-fixed>` (luôn tối); khi đang mở các trang này thanh khung cũng tối (`VST.theme.lock`).
   Đồ thị kỹ thuật, Bảng giá, Bản đồ nhiệt, Khấn mã đổi theo nút chung: bảng màu riêng có bản sáng (`--fa-*` ở `html.fa-theme[data-theme="light"]` kiểu TradingView trắng;
   `--ssi-*`, `--hm-*`, `--tp-*` ở khối `html[data-theme="light"]` cạnh cuối phần bảng giá). Biểu đồ canvas đọc biến màu lúc tạo → đăng ký
