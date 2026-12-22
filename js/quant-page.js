@@ -1210,7 +1210,10 @@ VST.auth.guard().then(function (ctx) {
         ' đến ' + signedPct(mc.ret.p95) + ', sụt giảm tối đa có thể tới −' + fmtNum(mc.dd.p95 * 100, 1) + '%, xác suất lỗ ' + fmtNum(mc.lossProb * 100, 0) + '%.</span>');
     }
     if (e.level !== 'edge') parts.push('<span class="dim">Bấm "Kiểm chứng" để xem kết quả từng đoạn thời gian.</span>');
-    el.innerHTML = parts.join(' ');
+    // Hai dòng đầu (kết luận, giai đoạn kiểm chứng) luôn hiện; phần còn lại gói trong "Chi tiết đánh giá" cho gọn trên điện thoại.
+    const head = parts.slice(0, oos ? 2 : 1), rest = parts.slice(head.length);
+    el.innerHTML = head.join(' ') + (rest.length
+      ? '<details class="qt-edge-more"><summary>Chi tiết đánh giá</summary><ul>' + rest.map((x) => '<li>' + x + '</li>').join('') + '</ul></details>' : '');
     el.className = 'qt-verdict ' + EDGE_CLASS[e.level];
     el.hidden = false;
   }
