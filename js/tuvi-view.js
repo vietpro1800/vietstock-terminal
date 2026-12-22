@@ -19,7 +19,8 @@
       cung: -1,                  // chi cung đang chọn trên lá số
       purpose: '',               // việc đang chọn ngày ở tab Lịch ('' = không lọc)
       partner: loadPartner(),    // ngày sinh người xem tuổi cùng (tab Tuổi), chỉ máy này
-      dirty: { chart: true, cal: true, age: true, trade: true },
+      dirty: { chart: true, cal: true, age: true, trade: true, dich: true },
+      dichMode: 'sym', dichAt: Date.now(),
     };
     const panel = $('tv-panel');
     const tabs = Array.from(document.querySelectorAll('.tv-tabs [role="tab"]'));
@@ -64,6 +65,7 @@
       S.dirty[tab] = false;
       const el = $('tv-pane-' + tab);
       if (tab === 'cal') { el.innerHTML = calHtml(); return; }
+      if (tab === 'dich') { el.innerHTML = dichHtml(); return; }
       if (!S.birth) { el.innerHTML = askHtml(); return; }
       el.innerHTML = tab === 'chart' ? chartHtml() : tab === 'age' ? ageHtml() : tradeHtml();
     }
@@ -349,6 +351,45 @@
           '<p><b class="down">Khắc mệnh:</b> <span class="tv-chips">' + indChips(fi.avoid) + '</span></p></div>';
     }
 
+    // ---------- Kinh Dịch (Mai Hoa Dịch số) ----------
+    function hexSvg(h, moving) {
+      const rows = h.lines.map(function (b, i) {
+        const y = 4 + (5 - i) * 12;
+        const mv = moving === i + 1;
+        const bar = b ? '<rect x="4" y="' + y + '" width="72" height="7" rx="2"/>'
+          : '<rect x="4" y="' + y + '" width="31" height="7" rx="2"/><rect x="45" y="' + y + '" width="31" height="7" rx="2"/>';
+        return '<g class="' + (mv ? 'mv' : '') + '">' + bar + (mv ? '<circle cx="86" cy="' + (y + 3.5) + '" r="3.5"/>' : '') + '</g>';
+      }).join('');
+      return '<svg class="tv-hexsvg" viewBox="0 0 94 78" aria-hidden="true">' + rows + '</svg>';
+    }
+    function dichHtml() {
+      const sym = S.sym;
+      const extra = S.dichMode === 'sym' ? P.symbolNumber(sym) : 0;
+      const r = P.castMaiHoa(S.dichAt, extra);
+      const card = (label, h, mv) => '<div class="tv-hexcard"><span class="tp-kicker">' + label + '</span>' + hexSvg(h, mv) +
+        '<b>' + esc(h.name) + '</b><span class="tv-hint">' + esc(h.full) + ' · quẻ số ' + h.n + '</span><p>' + esc(h.text) + '</p></div>';
+      const tm = new Date(S.dichAt + 7 * 3600000);
+      const tri = (n) => P.TRIGRAMS[n];
+      const adv = { good: 'Nếu đã có kế hoạch với ' + sym + ', quẻ thuận để hành động; vẫn đặt điểm dừng lỗ.',
+        mid: 'Với ' + sym + ', làm vừa sức, giải ngân từng phần, đừng dồn hết vốn.',
+        bad: 'Với ' + sym + ', quẻ khuyên chờ thêm, giảm rủi ro, chưa vội mở vị thế mới.' }[r.verdict.tone];
+      return '<div class="tv-dich-bar"><div class="seg" role="radiogroup" aria-label="Cách gieo">' +
+          '<button type="button" data-dmode="sym" role="radio" aria-checked="' + (S.dichMode === 'sym') + '"' + (S.dichMode === 'sym' ? ' class="active"' : '') + '>Theo mã ' + esc(sym) + '</button>' +
+          '<button type="button" data-dmode="time" role="radio" aria-checked="' + (S.dichMode === 'time') + '"' + (S.dichMode === 'time' ? ' class="active"' : '') + '>Theo giờ</button></div>' +
+          '<button type="button" class="btn btn-sm btn-primary" data-dcast="1">Gieo lại theo giờ hiện tại</button></div>' +
+        '<div class="tv-card tv-dich-verdict"><span class="tv-tone ' + r.verdict.tone + '">' + esc(r.verdict.title) + '</span>' +
+          '<p>' + esc(r.verdict.text) + '</p><p><b>' + esc(adv) + '</b></p>' +
+          '<p class="tv-hint">Thể là quái ' + esc(r.the.name) + ' (' + esc(r.the.element) + '), Dụng là quái ' + esc(r.dung.name) + ' (' + esc(r.dung.element) + '), hào ' + r.moving + ' động.</p></div>' +
+        '<div class="tv-hexrow">' + card('Quẻ chủ', r.main, r.moving) + card('Quẻ hỗ', r.hu, 0) + card('Quẻ biến', r.bien, 0) + '</div>' +
+        '<div class="tv-card"><h3>Cách gieo</h3><ul class="tv-lines">' +
+          '<li>Gieo lúc ' + p2(tm.getUTCHours()) + ':' + p2(tm.getUTCMinutes()) + ' ngày ' + r.day.d + '/' + r.day.m + '/' + r.day.y + ' (âm ' + r.day.lunar.day + '/' + r.day.lunar.month + ' năm ' + esc(r.day.year.name) + ', giờ ' + esc(T.CHI[r.hourChi]) + ').</li>' +
+          '<li>Quái trên = (số chi năm ' + (r.day.year.chi + 1) + ' + tháng ' + r.day.lunar.month + ' + ngày ' + r.day.lunar.day + (r.extra ? ' + số mã ' + r.extra : '') + ') = ' + r.sums.a + ', chia 8 dư ra quái ' + esc(tri(r.main.upper).name) + ' (' + esc(tri(r.main.upper).nature) + ').</li>' +
+          '<li>Quái dưới = ' + r.sums.a + ' + số giờ ' + (r.hourChi + 1) + ' = ' + r.sums.b + ', chia 8 dư ra quái ' + esc(tri(r.main.lower).name) + ' (' + esc(tri(r.main.lower).nature) + '); chia 6 dư ra hào động ' + r.moving + '.</li>' +
+          (r.extra ? '<li>Số mã ' + esc(sym) + ' = tổng thứ tự chữ cái = ' + r.extra + '.</li>' : '') +
+          '<li>Quẻ hỗ lấy hào 2–4 và 3–5 của quẻ chủ; quẻ biến đổi hào động.</li></ul>' +
+          '<p class="tv-hint">Phép Mai Hoa Dịch số của Thiệu Khang Tiết; lời quẻ tóm tắt tự viết.</p></div>';
+    }
+
     // ---------- Sự kiện trong các tab ----------
     $('tv-panes').addEventListener('click', function (e) {
       const cung = e.target.closest('[data-cung]');
@@ -374,6 +415,9 @@
         markDirty(['cal']);
         return;
       }
+      const dm = e.target.closest('[data-dmode]');
+      if (dm) { S.dichMode = dm.dataset.dmode; markDirty(['dich']); return; }
+      if (e.target.closest('[data-dcast]')) { S.dichAt = Date.now(); markDirty(['dich']); return; }
       const pu = e.target.closest('[data-purpose]');
       if (pu) { S.purpose = S.purpose === pu.dataset.purpose ? '' : pu.dataset.purpose; markDirty(['cal']); return; }
       const pm = e.target.closest('[data-pmale]');
@@ -407,8 +451,8 @@
         S.birth = b; S.cung = -1;
         markDirty(['chart', 'cal', 'age', 'trade']);
       },
-      setSymbol: function (sym) { S.sym = sym; markDirty(['trade']); },
-      refresh: function () { markDirty(['chart', 'cal', 'age', 'trade']); },
+      setSymbol: function (sym) { S.sym = sym; markDirty(['trade', 'dich']); },
+      refresh: function () { markDirty(['chart', 'cal', 'age', 'trade', 'dich']); },
     };
   }
 

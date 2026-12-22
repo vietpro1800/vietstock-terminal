@@ -619,6 +619,138 @@
     });
   }
 
+
+  // ---------- Đợt 3: Kinh Dịch, gieo quẻ Mai Hoa Dịch số ----------
+  // Bát quái theo Tiên thiên số (1 Càn … 8 Khôn); vạch từ dưới lên, 1 = dương.
+  const TRIGRAMS = {
+    1: { name: 'Càn', nature: 'Thiên', element: 'Kim', lines: [1, 1, 1] }, 2: { name: 'Đoài', nature: 'Trạch', element: 'Kim', lines: [1, 1, 0] },
+    3: { name: 'Ly', nature: 'Hỏa', element: 'Hỏa', lines: [1, 0, 1] }, 4: { name: 'Chấn', nature: 'Lôi', element: 'Mộc', lines: [1, 0, 0] },
+    5: { name: 'Tốn', nature: 'Phong', element: 'Mộc', lines: [0, 1, 1] }, 6: { name: 'Khảm', nature: 'Thủy', element: 'Thủy', lines: [0, 1, 0] },
+    7: { name: 'Cấn', nature: 'Sơn', element: 'Thổ', lines: [0, 0, 1] }, 8: { name: 'Khôn', nature: 'Địa', element: 'Thổ', lines: [0, 0, 0] },
+  };
+  // 64 quẻ theo thứ tự Văn Vương: [tên đầy đủ (quái trên + quái dưới + tên), lời tóm tắt tự viết].
+  const HEX = [
+    ['Thuần Càn', 'Trời mạnh mẽ, tự cường không ngừng; thời cơ lớn nhưng chớ kiêu.'],
+    ['Thuần Khôn', 'Đất nhu thuận, bao dung; đi sau thì lợi, chớ tranh trước.'],
+    ['Thủy Lôi Truân', 'Khó khăn buổi đầu; kiên nhẫn gây dựng, tìm người giúp.'],
+    ['Sơn Thủy Mông', 'Còn non nớt, mờ mịt; nên học hỏi người hiểu biết.'],
+    ['Thủy Thiên Nhu', 'Chờ đợi đúng lúc; giữ lòng tin thì sau sẽ thông.'],
+    ['Thiên Thủy Tụng', 'Tranh chấp, kiện tụng; nên hòa giải, chớ theo đến cùng.'],
+    ['Địa Thủy Sư', 'Đội quân, kỷ luật; cần người dẫn dắt chính đáng.'],
+    ['Thủy Địa Tỷ', 'Gần gũi, liên kết; chọn bạn đồng hành đáng tin.'],
+    ['Phong Thiên Tiểu Súc', 'Tích lũy nhỏ, mây dày chưa mưa; nhẫn nại góp dần.'],
+    ['Thiên Trạch Lý', 'Bước đi như giẫm đuôi hổ; thận trọng, giữ lễ thì an.'],
+    ['Địa Thiên Thái', 'Trời đất giao hòa, hanh thông; thời thịnh nên mở rộng.'],
+    ['Thiên Địa Bĩ', 'Bế tắc, trên dưới không thông; nên thu mình, giữ sức.'],
+    ['Thiên Hỏa Đồng Nhân', 'Đồng lòng với người; hợp tác rộng rãi thì thành.'],
+    ['Hỏa Thiên Đại Hữu', 'Có lớn, sung túc; giữ khiêm cung để bền.'],
+    ['Địa Sơn Khiêm', 'Khiêm tốn; càng hạ mình càng được trọng.'],
+    ['Lôi Địa Dự', 'Vui vẻ, chuẩn bị sẵn sàng; chớ ham vui quên việc.'],
+    ['Trạch Lôi Tùy', 'Theo thời, thuận người; theo đúng chỗ thì có lợi.'],
+    ['Sơn Phong Cổ', 'Cái cũ hư hỏng cần sửa; chấn chỉnh lại từ gốc.'],
+    ['Địa Trạch Lâm', 'Tiến tới, lớn dần; thời cơ đến nhưng lo về sau.'],
+    ['Phong Địa Quán', 'Quan sát, xem xét; nhìn rõ rồi hãy làm.'],
+    ['Hỏa Lôi Phệ Hạp', 'Cắn hợp, trừ vật cản; cần quyết đoán, phân minh.'],
+    ['Sơn Hỏa Bí', 'Trang sức, vẻ ngoài; đẹp nhưng chớ quên thực chất.'],
+    ['Sơn Địa Bác', 'Bóc mòn, suy sụp; nên giữ, chờ thời, chớ tiến.'],
+    ['Địa Lôi Phục', 'Trở lại, phục hồi; khí dương vừa sinh, đi từng bước.'],
+    ['Thiên Lôi Vô Vọng', 'Không càn bậy; thành thật, tránh mưu cầu viển vông.'],
+    ['Sơn Thiên Đại Súc', 'Tích lớn, nuôi dưỡng tài năng; tích lũy để dùng lâu.'],
+    ['Sơn Lôi Di', 'Nuôi dưỡng; cẩn thận lời nói và những gì nạp vào.'],
+    ['Trạch Phong Đại Quá', 'Quá mức, gánh nặng; cần đổi trước khi gãy.'],
+    ['Thuần Khảm', 'Hiểm trở chồng chất; giữ lòng tin, vượt từng bước.'],
+    ['Thuần Ly', 'Sáng sủa, nương tựa; bám vào điều chính thì sáng.'],
+    ['Trạch Sơn Hàm', 'Cảm ứng, thu hút; lấy chân thành mà đối đãi.'],
+    ['Lôi Phong Hằng', 'Bền lâu; giữ đường lối nhất quán thì lợi.'],
+    ['Thiên Sơn Độn', 'Lui ẩn; biết rút đúng lúc là khôn.'],
+    ['Lôi Thiên Đại Tráng', 'Mạnh lớn; mạnh mà giữ chính, chớ húc bừa.'],
+    ['Hỏa Địa Tấn', 'Tiến lên như mặt trời mọc; thăng tiến thuận lợi.'],
+    ['Địa Hỏa Minh Di', 'Ánh sáng bị che; giấu tài, giữ mình qua lúc tối.'],
+    ['Phong Hỏa Gia Nhân', 'Người nhà; trong ấm thì ngoài êm.'],
+    ['Hỏa Trạch Khuê', 'Chống đối, chia lìa; việc nhỏ được, việc lớn khó.'],
+    ['Thủy Sơn Kiển', 'Gian nan trước mặt; dừng lại, tìm người giúp.'],
+    ['Lôi Thủy Giải', 'Cởi bỏ, tan nạn; giải quyết nhanh, chớ dây dưa.'],
+    ['Sơn Trạch Tổn', 'Bớt đi; chịu thiệt nhỏ để được lớn.'],
+    ['Phong Lôi Ích', 'Thêm lên, có lợi; thời tốt để làm việc lớn.'],
+    ['Trạch Thiên Quải', 'Quyết đoán, dứt bỏ; mạnh tay trừ điều xấu.'],
+    ['Thiên Phong Cấu', 'Gặp gỡ bất ngờ; cẩn thận cám dỗ, chớ khinh suất.'],
+    ['Trạch Địa Tụy', 'Tụ họp; đông người cần người đứng đầu chính đáng.'],
+    ['Địa Phong Thăng', 'Đi lên từ từ; tiến đều thì đạt.'],
+    ['Trạch Thủy Khốn', 'Khốn cùng; giữ vững lòng, nói ít người tin.'],
+    ['Thủy Phong Tỉnh', 'Giếng nước, nguồn nuôi; giữ cái gốc bền vững.'],
+    ['Trạch Hỏa Cách', 'Thay đổi; đúng thời thì đổi mới.'],
+    ['Hỏa Phong Đỉnh', 'Cái vạc, ổn định cái mới; trọng dụng người tài.'],
+    ['Thuần Chấn', 'Sấm động; sợ hãi rồi bình tâm thì yên.'],
+    ['Thuần Cấn', 'Dừng lại; biết dừng đúng chỗ.'],
+    ['Phong Sơn Tiệm', 'Tiến dần dần; chậm mà chắc.'],
+    ['Lôi Trạch Quy Muội', 'Việc không đúng chỗ; thận trọng, chớ vội vàng.'],
+    ['Lôi Hỏa Phong', 'Thịnh lớn; lúc đỉnh cao, lo giữ cho bền.'],
+    ['Hỏa Sơn Lữ', 'Khách đi đường, tạm bợ; nên khiêm nhường, cẩn trọng.'],
+    ['Thuần Tốn', 'Gió thuận theo; mềm mỏng mà thấm sâu.'],
+    ['Thuần Đoài', 'Vui vẻ, đẹp lòng; giao tiếp tốt nhưng giữ chính.'],
+    ['Phong Thủy Hoán', 'Tan tác, phân tán; gom lòng người lại.'],
+    ['Thủy Trạch Tiết', 'Tiết chế; có chừng mực thì hanh thông.'],
+    ['Phong Trạch Trung Phu', 'Lòng tin bên trong; thành thật cảm được người.'],
+    ['Lôi Sơn Tiểu Quá', 'Hơi quá; việc nhỏ được, việc lớn chớ làm.'],
+    ['Thủy Hỏa Ký Tế', 'Đã xong; lúc thành, lo phòng cái suy.'],
+    ['Hỏa Thủy Vị Tế', 'Chưa xong; sắp tới đích, cẩn thận bước cuối.'],
+  ];
+  const NATURE_TRI = { 'Thiên': 1, 'Trạch': 2, 'Hỏa': 3, 'Lôi': 4, 'Phong': 5, 'Thủy': 6, 'Sơn': 7, 'Địa': 8 };
+  const TRI_OF_NAME = { 'Càn': 1, 'Đoài': 2, 'Ly': 3, 'Chấn': 4, 'Tốn': 5, 'Khảm': 6, 'Cấn': 7, 'Khôn': 8 };
+  // Bảng (quái trên, quái dưới) → số quẻ Văn Vương, dựng từ tên quẻ.
+  const HEX_OF = {};
+  HEX.forEach(function (h, i) {
+    const w = h[0].split(' ');
+    const up = w[0] === 'Thuần' ? TRI_OF_NAME[w[1]] : NATURE_TRI[w[0]];
+    const lo = w[0] === 'Thuần' ? up : NATURE_TRI[w[1]];
+    HEX_OF[up * 10 + lo] = i + 1;
+  });
+  const triOfLines = (l) => +Object.keys(TRIGRAMS).find((k) => TRIGRAMS[k].lines.join('') === l.join(''));
+  function hexagram(upper, lower) {
+    const n = HEX_OF[upper * 10 + lower];
+    const h = HEX[n - 1];
+    const w = h[0].split(' ');
+    return { n: n, full: h[0], name: w[0] === 'Thuần' ? h[0] : w.slice(2).join(' '), text: h[1], upper: upper, lower: lower,
+      lines: TRIGRAMS[lower].lines.concat(TRIGRAMS[upper].lines) };
+  }
+  // Mai Hoa Dịch số theo thời điểm (giờ VN): quái trên = (chi năm + tháng âm + ngày âm) mod 8, quái dưới = (… + chi giờ) mod 8,
+  // hào động = tổng mod 6 (0 → 8 / 6). Số chi: Tý 1 … Hợi 12. extra cộng thêm vào cả hai (vd. số của mã) để mỗi mã một quẻ.
+  function castMaiHoa(ms, extra) {
+    const t = new Date(ms + TZ * 3600000);
+    const d = day(t.getUTCDate(), t.getUTCMonth() + 1, t.getUTCFullYear());
+    const yz = d.year.chi + 1, hz = T.hourChi(t.getUTCHours()) + 1;
+    const e = extra | 0;
+    const a = yz + d.lunar.month + d.lunar.day + e;
+    const b = a + hz;
+    const upper = mod(a - 1, 8) + 1, lower = mod(b - 1, 8) + 1, moving = mod(b - 1, 6) + 1;
+    const main = hexagram(upper, lower);
+    const L = main.lines;
+    const hu = hexagram(triOfLines([L[2], L[3], L[4]]), triOfLines([L[1], L[2], L[3]]));
+    const flip = L.slice(); flip[moving - 1] = 1 - flip[moving - 1];
+    const bien = hexagram(triOfLines(flip.slice(3)), triOfLines(flip.slice(0, 3)));
+    // Thể = quái không có hào động, Dụng = quái có hào động.
+    const theTri = moving <= 3 ? upper : lower, dungTri = moving <= 3 ? lower : upper;
+    const te = TRIGRAMS[theTri].element, de = TRIGRAMS[dungTri].element;
+    const rel = T.relation(te, de);
+    const V = {
+      'duoc-sinh': { tone: 'good', title: 'Dụng sinh Thể', text: 'Việc có người giúp, lợi đến từ bên ngoài: thuận để hành động.' },
+      khac: { tone: 'good', title: 'Thể khắc Dụng', text: 'Mình nắm thế chủ động, việc thành nhưng phải bỏ công.' },
+      hoa: { tone: 'good', title: 'Thể Dụng tỷ hòa', text: 'Hai bên hòa hợp, mọi việc êm thuận.' },
+      sinh: { tone: 'mid', title: 'Thể sinh Dụng', text: 'Mình phải bỏ sức, bỏ tiền ra trước; dễ hao, nên làm vừa sức.' },
+      'bi-khac': { tone: 'bad', title: 'Dụng khắc Thể', text: 'Hoàn cảnh bất lợi cho mình; nên chờ, giảm rủi ro.' },
+    }[rel];
+    return {
+      day: d, hourChi: hz - 1, extra: e, sums: { a: a, b: b }, moving: moving,
+      main: main, hu: hu, bien: bien,
+      the: { tri: theTri, name: TRIGRAMS[theTri].name, element: te }, dung: { tri: dungTri, name: TRIGRAMS[dungTri].name, element: de },
+      verdict: V,
+    };
+  }
+  // Số của mã cho quẻ: tổng thứ tự chữ cái (A = 1).
+  function symbolNumber(sym) {
+    return String(sym || '').toUpperCase().split('').reduce((t, ch) => t + (ch >= 'A' && ch <= 'Z' ? ch.charCodeAt(0) - 64 : ch >= '0' && ch <= '9' ? +ch : 0), 0);
+  }
+
   VST.tuviPro = {
     TIET_KHI: TIET_KHI, TRUC: TRUC, TU: TU, THAN: THAN, WEEKDAYS: WEEKDAYS, TRANG_SINH: TRANG_SINH, BAC_SI: BAC_SI, THAI_TUE: THAI_TUE,
     GOOD_STARS: GOOD_STARS, BAD_STARS: BAD_STARS, CUNG_Y: CUNG_Y, STAR_Y: STAR_Y, GUA: GUA, BT_NAMES: BT_NAMES,
@@ -626,6 +758,7 @@
     jdToDate: jdToDate, day: day, dayFromMs: dayFromMs, addDays: addDays, month: month,
     chartPro: chartPro, interpret: interpret, chiLink: chiLink, kuaOf: kuaOf, pair: pair, age: age,
     industryFit: industryFit, symbolFit: symbolFit, tradeDays: tradeDays,
+    TRIGRAMS: TRIGRAMS, HEX: HEX, hexagram: hexagram, castMaiHoa: castMaiHoa, symbolNumber: symbolNumber,
     PURPOSES: PURPOSES, tamPhuong: tamPhuong, patterns: patterns, months: months, couple: couple, pickDays: pickDays,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

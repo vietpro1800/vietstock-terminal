@@ -201,5 +201,32 @@ test('chọn ngày theo việc', function () {
   trade.filter((x) => x.ok).forEach((x) => { ok(x.day.weekday >= 1 && x.day.weekday <= 5); ok(x.day.xung.chi !== 2, 'không xung tuổi Dần'); });
 });
 
+test('Kinh Dịch: 64 quẻ khớp bảng Văn Vương, gieo Mai Hoa đúng công thức', function () {
+  // Bảng chuẩn [quái dưới][quái trên] theo thứ tự Càn, Chấn, Khảm, Cấn, Khôn, Tốn, Ly, Đoài.
+  const ORD = [1, 4, 6, 7, 8, 5, 3, 2];
+  const KW = [
+    [1, 34, 5, 26, 11, 9, 14, 43], [25, 51, 3, 27, 24, 42, 21, 17], [6, 40, 29, 4, 7, 59, 64, 47], [33, 62, 39, 52, 15, 53, 56, 31],
+    [12, 16, 8, 23, 2, 20, 35, 45], [44, 32, 48, 18, 46, 57, 50, 28], [13, 55, 63, 22, 36, 37, 30, 49], [10, 54, 60, 41, 19, 61, 38, 58],
+  ];
+  const seen = new Set();
+  for (let lo = 0; lo < 8; lo++) for (let up = 0; up < 8; up++) {
+    const h = P.hexagram(ORD[up], ORD[lo]);
+    eq(h.n, KW[lo][up], 'quái trên ' + ORD[up] + ' dưới ' + ORD[lo]);
+    seen.add(h.n);
+  }
+  eq(seen.size, 64);
+  const r = P.castMaiHoa(NOW, P.symbolNumber('HPG'));
+  eq(P.symbolNumber('HPG'), 8 + 16 + 7);
+  // 22/12/2026 âm 14/11 năm Ngọ (số 7), 17h giờ VN là giờ Dậu (số 10).
+  eq(r.sums.a, 7 + 11 + 14 + 31);
+  eq(r.sums.b, r.sums.a + r.hourChi + 1);
+  eq(r.main.upper, ((r.sums.a - 1) % 8) + 1);
+  eq(r.moving, ((r.sums.b - 1) % 6) + 1);
+  eq(r.main.full, 'Sơn Thiên Đại Súc');
+  eq(r.hu.full, 'Lôi Trạch Quy Muội');
+  eq(r.bien.full, 'Sơn Phong Cổ');
+  eq(r.verdict.title, 'Thể sinh Dụng');
+});
+
 console.log((fail ? '✗' : '✓') + ' tuvi-pro: ' + pass + ' đạt, ' + fail + ' lỗi');
 if (fail) process.exit(1);
