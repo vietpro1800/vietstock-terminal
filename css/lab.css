@@ -264,6 +264,19 @@ html[data-theme="light"] {
 .lab-tree .lab-hit { stroke: transparent; stroke-width: 16; cursor: pointer; }
 .lab-tree .lab-node { fill: var(--lab-c1); stroke: var(--bg-panel); stroke-width: 2; }
 .lab-tree .lab-node.root { fill: var(--lab-c4); }
+/* Phân bổ tài sản, kênh giá dài hạn */
+.lab-allocs { display: grid; gap: 4px; }
+.lab-alloc { display: grid; grid-template-columns: minmax(74px, 100px) minmax(0, 1fr) 42px 32px; align-items: center; gap: 6px; min-height: var(--tap); font-size: var(--fs-md); }
+.lab-alloc span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lab-alloc input { width: 100%; min-width: 0; height: 28px; margin: 0; accent-color: var(--accent); }
+.lab-alloc b { text-align: right; font-variant-numeric: tabular-nums; }
+.lab-alloc button { height: 36px; border: 0; background: none; color: var(--text-dim); font-size: 17px; cursor: pointer; }
+.lab-alloc button:hover { color: var(--down); }
+.lab-zone { position: relative; display: flex; gap: 2px; margin: 18px 0 4px; }
+.lab-zone i { height: 10px; border-radius: 3px; opacity: 0.45; }
+.lab-zone i.on { opacity: 1; }
+.lab-zone u { position: absolute; top: -6px; width: 4px; height: 22px; margin-left: -2px; border-radius: 2px; background: var(--text); box-shadow: 0 0 0 2px var(--bg-panel); }
+.lab-zonel { display: flex; justify-content: space-between; font-size: var(--fs-xs); color: var(--text-dim); }
 /* Trang chọn công cụ */
 .lab-pane.lab-home { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: none !important; gap: var(--sp-4); overflow: auto; }
 .lab-homebar { display: grid; gap: 12px; align-items: center; }
