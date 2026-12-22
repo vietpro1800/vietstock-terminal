@@ -388,7 +388,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     `portfolio` backtest cả rổ với vốn dùng chung (tối đa N mã, tỷ trọng mỗi lệnh, ưu tiên động lượng/thanh khoản, lô 100,
     phí, thuế, T+2, cắt lỗ/chốt lời), `walkForward` (chạy thử / kiểm chứng + các đoạn liên tiếp), `rotation` xoay vòng nhân tố
     hằng tháng (chỉ nhân tố có lịch sử giá: động lượng, xu hướng mượt kiểu Clenow, biến động thấp, thanh khoản; giá trị/chất
-    lượng/ROIC chỉ có số liệu hiện tại nên chỉ dùng ở `currentScores`), `LIBRARY` 15 chiến lược nổi tiếng có nguồn (tác giả,
+    lượng/ROIC chỉ có số liệu hiện tại nên chỉ dùng ở `currentScores`), `LIBRARY` 16 chiến lược nổi tiếng có nguồn (tác giả,
     sách/bài nghiên cứu, lưu ý điều chỉnh cho Việt Nam; không ghi số hiệu quả họ quảng cáo), `todaySignals`, `normalizeConfig`,
     `toPaperConfig`. Điều kiện chiến lược trong quy tắc: `{ s: id, when: 'buy'|'sell'|'hold' }` (`WHEN`, `ruleStrategyOk`,
     `ruleSignals(rules, bars, { index })`, `rulesNeedIndex`), `scaleWarnings(rules)` báo so sánh 2 vế khác thang đo
@@ -400,6 +400,13 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     `js/quant-page.js` — logic
     `quant.html`; lưu chiến lược ở bảng `quant_strategies` (Supabase, RLS theo chủ sở hữu, tối đa 30/tài khoản), thiếu bảng
     thì lưu `localStorage`. Chỉ chiến lược có sẵn mới đẩy được sang `paper_portfolios`.
+    **Khớp lệnh sát thực tế** (từ 23/12/2026, `portfolio` và `rotation`): `slippage` trượt giá mỗi chiều (ô `#qt-slip`, mặc định VN 0,1%), `maxParticipation`
+    (mỗi lệnh mua tối đa tỷ lệ × GTGD TB 20 phiên trước đó, ô `#qt-part`, VN 10%), `bands` biên độ theo sàn (HOSE 7%, HNX 10%, UPCoM 15%; mở cửa ở trần → bỏ lệnh mua,
+    sàn trắng bên mua `floorLocked` → chờ bán), `settleAfternoon` (cổ phiếu về chiều T+2: bán ở phiên sớm nhất lấy giá đóng cửa), `trailStop` cắt lỗ động theo đỉnh giá đóng cửa
+    từ khi mua (`#qt-trail`, lý do `trail`), `marketMa` + `marketExit` bộ lọc xu hướng thị trường (`#qt-mkt`, `#qt-mkt-exit`, `#qf-mkt`, `#qf-mkt-exit`: chỉ mua khi chỉ số `data.market`
+    trên SMA 50/100/200, tùy chọn bán hết / giữ tiền, lý do `market`); kết quả có `stats` (số lệnh bị chặn, phí + thuế + trượt giá, thời gian có vốn) và `marketUp`.
+    `summary(res, ppy)` thêm Sortino, Calmar, lãi/lỗ TB, kỳ vọng mỗi lệnh, `exposure`, `costsPaid`; `sliceMetrics(res, from)` chỉ số giai đoạn kiểm chứng (30% thời gian cuối);
+    `edge(m, oos, bench)` → `edge` / `weak` / `none` / `few` (ô `#qt-edge` dưới mô tả kết quả, cột "Đánh giá" của Xếp hạng chiến lược, mặc định xếp theo Sharpe giai đoạn kiểm chứng `oosSharpe`).
     Kiểm thử: `node tests/quant.test.js` (phải đạt hết nếu sửa `quant.js` hoặc `backtest.js`).
   - **Hôm nay – mã báo mua** (từ 18/12/2026 là tab "Hôm nay" của Quant VN, `quant.html?tab=daily`; `daily.html` chỉ còn chuyển hướng, quyền cũ `daily` / `scan` vẫn mở Quant qua `LEGACY_PERMS`;
     lớp CSS `dly-`): một bảng duy nhất, top 5–10 mã đang báo điểm mua cho kiểu mua nhanh giữ ngắn. Không có vùng mua/cắt lỗ/mục
