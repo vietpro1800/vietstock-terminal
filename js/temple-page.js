@@ -63,6 +63,7 @@ VST.auth.guard().then(function (ctx) {
     basket: () => boardSymbols(),
     isTradingDay: VST.marketClock ? VST.marketClock.isTradingDay : null,
     onPick: function (sym) { if (validSymbol(sym) && sym !== state.symbol) enter(sym); },
+    notice: function (t) { showNotice(t); },
   });
   initTuvi();
   renderMerit();
