@@ -145,5 +145,21 @@ test('nhiều ngày sinh, nam nữ, giờ khác nhau không lỗi', function () 
   }
 });
 
+test('in lá số mở tab riêng với HTML đầy đủ', function () {
+  let html = '', opened = 0, notice = '';
+  globalThis.Blob = function (parts) { html = parts.join(''); };
+  globalThis.URL = { createObjectURL: () => 'blob:x', revokeObjectURL: () => {} };
+  globalThis.open = () => { opened++; return {}; };
+  globalThis.document.baseURI = 'https://example.test/temple.html';
+  view.setBirth({ y: 1998, m: 3, d: 15, hour: 4, male: false });
+  view.show('chart');
+  click('print', 'chart');
+  ok(opened === 1, 'mở cửa sổ');
+  ok(/<h1>Lá số tử vi<\/h1>/.test(html) && /tv-all" open/.test(html), 'có tiêu đề và luận giải mở sẵn');
+  ok(!/data-print/.test(html) && !/tv-yearnav/.test(html), 'bỏ nút');
+  const body = html.slice(html.indexOf('<main'), html.indexOf('<script>'));
+  balanced(body, 'bản in');
+});
+
 console.log((fail ? '✗' : '✓') + ' tuvi-view: ' + pass + ' đạt, ' + fail + ' lỗi');
 if (fail) process.exit(1);

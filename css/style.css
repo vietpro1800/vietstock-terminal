@@ -2994,6 +2994,17 @@ body.shell {
   visibility: hidden; background: var(--bg); opacity: 0;
 }
 .shell-frame.active { visibility: visible; opacity: 1; transition: opacity 0.18s var(--ease); }
+/* Lần đầu mở một trang trong khung: khung giữ chỗ nhấp nháy nằm dưới iframe đang tải (js/shell.js firstLoad). */
+.shell-boot { position: absolute; inset: 0; display: flex; flex-direction: column; gap: var(--gutter); padding: var(--gutter); pointer-events: none; background: var(--bg); }
+.shell-boot[hidden] { display: none; }
+.shell-boot-h { display: flex; align-items: center; gap: var(--sp-2); color: var(--text-dim); font-size: var(--fs-md); }
+.shell-boot-spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--border-strong); border-top-color: var(--accent); animation: spin 0.8s linear infinite; }
+.shell-boot-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(120px, 1fr); gap: var(--gutter); }
+.shell-boot-grid i { border-radius: var(--radius); }
+.shell-boot-grid i:nth-child(n+3) { display: none; }
+@media (min-width: 768px) { .shell-boot-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .shell-boot-grid i:nth-child(n+3) { display: block; } .shell-boot-grid i:first-child { grid-column: span 2; } }
+.shell-frame.booting { background: transparent; }
+
 /* Chia đôi màn hình (js/shell.js setupSplit, từ 1200px): trang đang mở nửa trái, trang ghim (.split-r) nửa phải, vạch kéo ở giữa. */
 .shell-split-btn, .shell-split-bar, .shell-split-drop { display: none; }
 @media (min-width: 1200px) {
@@ -4462,6 +4473,21 @@ span.sg-sell { color: var(--down); border: 1px solid var(--down); }
 .tv-hexsvg circle { fill: var(--down); }
 @media (max-width: 480px) { .tv-hexrow { grid-template-columns: minmax(0, 1fr); } .tv-hexcard { grid-template-columns: auto minmax(0, 1fr); justify-items: start; text-align: left; }
   .tv-hexcard .tv-hexsvg { grid-row: span 4; } .tv-hexcard .tp-kicker { grid-column: 2; } }
+
+/* In lá số (tab riêng, html.tv-print-doc) */
+.tv-chart-tools { display: flex; justify-content: flex-end; }
+html.tv-print-doc body { background: var(--bg); }
+.tv-print { display: grid; gap: var(--sp-3); max-width: 900px; margin: 0 auto; padding: var(--sp-3); }
+.tv-print h1 { font-size: var(--fs-2xl); color: var(--tp-gold-deep); }
+.tv-print .tv-chart-pro { grid-template-rows: repeat(4, minmax(150px, auto)); }
+.tv-print .tv-pc { font-size: 11.5px; cursor: default; }
+.tv-print .tv-subs { font-size: 10.5px; }
+.tv-print .tv-mo { cursor: default; }
+@media print {
+  .tv-print { padding: 0; max-width: none; }
+  .tv-print .tv-card, .tv-print .tv-all section, .tv-print .tv-chartwrap { break-inside: avoid; }
+  .tv-print .tv-all { break-inside: auto; }
+}
 
 /* Mở rộng: khung Tử vi thành lớp phủ lớn */
 .tp-tuvi.is-wide { position: fixed; inset: var(--sp-2); z-index: 55; max-width: 1360px; margin: 0 auto; overflow: hidden;
