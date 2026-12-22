@@ -89,6 +89,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   **Trang chạy ngầm tự dừng**: `auth.js` đè `document.hidden` / `visibilityState` trong iframe không có class `active` (coi như tab bị ẩn), `shell.js` `activate()` phát `visibilitychange` cho iframe đổi trạng thái →
   hẹn giờ làm mới, giá realtime SSI, Radar… của trang ngầm dừng, quay lại thì chạy tiếp. Không dừng (`VST.auth.pausable`): Quant của 4 thị trường (vì tab Cảnh báo), và `crypto` / `forex` khi còn cảnh báo giá chưa báo.
   Trang Xếp hạng cơ bản lấy giá cuối bằng `MarketSnapshotSource` (3 lệnh) khi phiên cuối đã có số liệu cả sàn, mã thiếu / trong phiên mới tải nến từng mã.
+  Lần đầu mở một trang (iframe mới, `frames[id].first`): khung giữ chỗ `#shell-boot` ("Đang mở …" + ô nhấp nháy) nằm trước các iframe, iframe lớp `.booting` trong suốt đến khi trang vẽ xong (`firstLoad`).
   Trang trong khung đang tải (iframe mới / đổi địa chỉ, `frames[id].loading`) → vạch tiến trình mảnh `#shell-progress` trên cùng vùng trang (tự tắt sau 20 giây nếu trang không báo nạp xong).
   **Chia đôi màn hình** (từ 1200px, `setupSplit` / `applySplit` / `setSplit` trong `shell.js`): nút `#shell-split-btn` (tạo bằng JS cạnh nút giao diện, cũng có lệnh trong ô tìm nhanh) ghim trang đang mở sang nửa phải (iframe lớp `.split-r`, `.shell-frames.is-split`);
   chọn trang khác thì trang đó nửa trái; bấm tab trang ghim = xem cả màn hình; vạch `.shell-split-bar` kéo đổi tỷ lệ 25–75% (`--split`, `localStorage` `vst.shell.split.v1`), nhấn đúp chia đều. `auth.js` coi `.split-r` là đang hiện (không tự dừng).
