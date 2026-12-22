@@ -226,6 +226,8 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   - `js/sym-menu.js` — **menu chuột phải trên mã** (`VST.symMenu`): nạp ngay sau `tips.js`; máy tính có chuột, chuột phải / phím menu vào phần tử có `data-sym` hoặc `data-symbol`
     → Đồ thị kỹ thuật, Tổng quan mã (VN `overview.html`, Mỹ `us.html`), Phân tích hội chẩn, Thêm vào danh mục theo dõi (`vst.board.v1`), Sao chép mã; Shift + chuột phải = menu gốc.
     Trang Coin (`data-market="cr"`) bỏ qua; Forex chỉ Đồ thị + Sao chép. Mã mới hiện trên trang nên gắn `data-sym` để có menu. Kiểm thử: `node tests/sym-menu.test.js`.
+    Cùng file: **thẻ xem nhanh** `.sym-pv` khi giữ chuột ~0,65 giây trên mã (trang CK VN có `data.js`): giá cuối, thay đổi, 1T / 3T, KL/TB20, đường giá 3 tháng (`VndirectSource` nến ngày, nhớ 5 phút; hàm thuần `summary`, `spark`);
+    bỏ qua Đồ thị kỹ thuật, Bảng giá, bản đồ nhiệt / dòng tiền, phần tử có `title`, vùng `data-no-preview`; tắt bằng lệnh trong ô tìm nhanh (`localStorage` `vst.symPreview` = `off`).
     Tiêu đề cột sắp xếp được: đặt `data-sort` (+ `aria-sort` khi đang xếp) trên `th` trong `.panel` là tự có con trỏ tay, màu nhấn cột đang xếp, ↕ khi rê chuột.
     Trạng thái đang tải / trống / lỗi trong ô dùng `.state-msg is-loading|is-empty|is-error` (thay `<p class="dim">Đang tải…`).
   - `js/config.js` — hằng số cấu hình (danh sách mã, chu kỳ làm mới, khung thời gian).

@@ -23,5 +23,15 @@ eq(M.addWatch(['FPT', 'VNM'], 'hpg'), { list: ['HPG', 'FPT', 'VNM'], msg: 'Đã 
 eq(M.addWatch(['FPT', 'HPG'], 'HPG').msg, 'HPG đã có trong danh mục theo dõi.', 'đã có');
 eq(M.addWatch(Array.from({ length: 50 }, (_, i) => 'M' + String(i).padStart(2, '0')), 'HPG').msg, 'Danh mục theo dõi tối đa 50 mã.', 'đầy');
 eq(M.addWatch(null, 'HPG').list, ['HPG'], 'danh mục trống');
+const day = 86400;
+const mk = (n, f) => Array.from({ length: n }, (_, i) => ({ time: 1700000000 + i * day, close: f(i), volume: i === n - 1 ? 300 : 100 }));
+const sm = M.summary(mk(70, (i) => 10 + i * 0.1));
+eq([sm.close.toFixed(1), sm.chg.toFixed(1), sm.pct.toFixed(2), sm.volRatio], ['16.9', '0.1', '0.60', 3], 'tóm tắt: giá, thay đổi, KL/TB20');
+eq(sm.m1.toFixed(2), ((16.9 / (10 + 48 * 0.1) - 1) * 100).toFixed(2), 'tóm tắt: % 1 tháng (21 phiên)');
+eq(sm.closes.length, 63, 'đường giá 3 tháng');
+eq(M.summary([]), null, 'không có nến');
+eq(M.summary(mk(1, () => 5)).chg, null, 'một nến: không có thay đổi');
+eq(M.spark([1, 2, 3], 100, 20), 'M0.0 18.0 L50.0 10.0 L100.0 2.0', 'đường SVG');
+eq(M.spark([1], 100, 20), '', 'một điểm: không vẽ');
 if (fail) { console.error(fail + ' lỗi'); process.exit(1); }
 console.log('Tất cả đạt.');
