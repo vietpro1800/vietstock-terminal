@@ -4489,6 +4489,18 @@ html.tv-print-doc body { background: var(--bg); }
   .tv-print .tv-all { break-inside: auto; }
 }
 
+/* Ý nghĩa sao phụ, vận 10 năm */
+.tv-notes summary { cursor: pointer; font-size: var(--fs-sm); font-weight: 600; color: var(--text-dim); min-height: 28px; }
+.tv-notes .tv-dl > div { grid-template-columns: 92px minmax(0, 1fr); font-size: var(--fs-sm); }
+.tv-notes dt.st-good, .tv-ytable .st-good { color: var(--up); } .tv-notes dt.st-bad, .tv-ytable .st-bad { color: var(--down); } .tv-ytable .st-mid { color: var(--ref); }
+.tv-tablewrap { overflow-x: auto; }
+.tv-ytable { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.tv-ytable th { text-align: left; font-weight: 500; color: var(--text-dim); font-size: var(--fs-xs); padding: 4px 6px; border-bottom: 1px solid var(--border); }
+.tv-ytable td { padding: 5px 6px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.tv-ytable td small { display: block; color: var(--text-dim); font-size: 10px; }
+.tv-ytable tbody tr:nth-child(even) { background: var(--row-alt); }
+.tv-ytable .num { text-align: right; }
+
 /* Mở rộng: khung Tử vi thành lớp phủ lớn */
 .tp-tuvi.is-wide { position: fixed; inset: var(--sp-2); z-index: 55; max-width: 1360px; margin: 0 auto; overflow: hidden;
   box-shadow: 0 0 0 100vmax var(--overlay), var(--pop-shadow); }

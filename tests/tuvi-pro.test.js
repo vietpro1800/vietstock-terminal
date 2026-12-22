@@ -236,5 +236,19 @@ test('ngày lễ, Tết âm và dương lịch', function () {
   eq(P.day(10, 3, 2026).fest.length, 0);
 });
 
+test('ý nghĩa sao phụ và vận 10 năm', function () {
+  const b = { y: 1998, m: 3, d: 15, hour: 4, male: false };
+  const cp = P.chartPro(b, { nowMs: NOW });
+  cp.palaces.forEach((p) => P.starNotes(cp, p.chi).forEach((x) => ok(x.name && x.text, 'có nghĩa ' + x.name)));
+  P.GOOD_STARS.concat(P.BAD_STARS).forEach((s) => ok(P.MINOR_Y[s], 'có nghĩa sao ' + s));
+  const rows = P.years(b, 2026, 10);
+  eq(rows.length, 10);
+  eq(rows[0].tuoi, 29); eq(rows[9].tuoi, 38);
+  eq(rows[0].name, 'Bính Ngọ'); eq(rows[2].name, 'Mậu Thân');
+  eq(rows[2].tamTai, 'năm đầu'); // tuổi Dần: Tam tai Thân Dậu Tuất
+  ok(rows[2].thaiTue.some((t) => /Xung/.test(t)), 'Thân xung Dần');
+  rows.forEach((r) => ok(r.score >= 10 && r.score <= 95));
+});
+
 console.log((fail ? '✗' : '✓') + ' tuvi-pro: ' + pass + ' đạt, ' + fail + ' lỗi');
 if (fail) process.exit(1);
