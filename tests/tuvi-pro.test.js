@@ -340,5 +340,19 @@ test('tuổi làm nhà và 24 tiết khí', function () {
   eq(t.find((x) => x.name === 'Đông chí').d, 22);
 });
 
+test('gieo ba đồng xu', function () {
+  // Hào 1 = 9 (lão dương, động), 2..6 = 7 (thiếu dương) → Thuần Càn, biến hào 1 → Thiên Phong Cấu.
+  const c = P.castCoins(null, [[3, 3, 3], [3, 2, 2], [3, 2, 2], [3, 2, 2], [3, 2, 2], [3, 2, 2]]);
+  eq(c.main.full, 'Thuần Càn');
+  eq(c.moving.join(','), '1');
+  eq(c.bien.full, 'Thiên Phong Cấu');
+  const q = P.castCoins(null, [[2, 2, 3], [2, 2, 3], [2, 2, 3], [2, 2, 3], [2, 2, 3], [2, 2, 3]]); // toàn 7
+  eq(q.moving.length, 0); eq(q.bien, null);
+  let i = 0; const seq = [0.1, 0.9, 0.4, 0.6];
+  const r = P.castCoins(() => seq[i++ % 4]);
+  eq(r.throws.length, 6);
+  ok(r.sums.every((v) => v >= 6 && v <= 9));
+});
+
 console.log((fail ? '✗' : '✓') + ' tuvi-pro: ' + pass + ' đạt, ' + fail + ' lỗi');
 if (fail) process.exit(1);
