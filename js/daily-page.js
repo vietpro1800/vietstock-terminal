@@ -138,7 +138,7 @@ VST.auth.guard().then(function (ctx) {
         '<td class="sym">' + esc(p.symbol) + '</td>' +
         '<td class="num ' + cls + '">' + num(p.price, 2) + '</td>' +
         '<td class="num">' + pct(p.change) + '</td>' +
-        '<td class="dly-by">' + esc(p.sector) + '</td>' +
+        '<td class="dly-sector">' + esc(p.sector) + '</td>' +
         '<td class="num"><b>' + p.score + '</b></td>' +
         '<td class="dly-by">' + tag + ' ' + esc(p.reasons.join(', ')) + '</td></tr>';
     }).join('');
