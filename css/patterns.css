@@ -317,5 +317,9 @@
 /* Màn máy tính vừa: bảng kết quả gọn lại để đủ cột, không phải cuộn ngang. */
 @media (min-width: 1200px) and (max-width: 1699px) {
   .ptn-table .ptn-meter { display: none; }
-  .ptn-table th, .ptn-table td { padding-left: 4px; padding-right: 4px; }
+  .ptn-table td { padding-left: 4px; padding-right: 4px; }
+  .ptn-table th button { padding-left: 4px; padding-right: 4px; }
+  .ptn-table .ptn-tags { min-width: 0; }
+  .ptn-table .ptn-tags > * { max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+  .ptn-table .ptn-sym small { max-width: 112px; }
 }
