@@ -20,7 +20,7 @@
   let current = null;
   const mk = loadMarket(); // thị trường đang chọn trên thanh trên cùng + trang mở gần nhất của từng thị trường
 
-  VST.shell = { open: open, palette: openPalette, help: openHelp, tab: openTab, split: toggleSplit };
+  VST.shell = { open: open, palette: openPalette, help: openHelp, tab: openTab, split: toggleSplit, market: marketByIndex };
 
   // Đồng hồ chuẩn (js/clock.js): đo độ lệch giờ máy so với máy chủ web ngay khi vào và mỗi lần kiểm phiên bản;
   // trang con nhận độ lệch mới qua sự kiện storage.
@@ -178,6 +178,14 @@
     document.addEventListener('click', function (e) { if (!menu.hidden && !box.contains(e.target)) show(false); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !menu.hidden) { show(false); btn.focus(); } });
     window.addEventListener('blur', function () { show(false); });
+  }
+
+  // Alt+Shift+n: thị trường thứ n theo thứ tự MARKETS (bỏ qua nếu tài khoản không có trang ở đó).
+  function marketByIndex(n) {
+    const m = MARKETS[n - 1];
+    if (!m || !allowed) return;
+    if (!pagesOf(m.id).length) { toast('Tài khoản chưa được mở thị trường ' + m.label + '.'); return; }
+    if (m.id !== mk.market) gotoMarket(m.id);
   }
 
   function gotoMarket(id) {
@@ -911,6 +919,7 @@
       else if (VST.auth.isHelpKey && VST.auth.isHelpKey(e)) { e.preventDefault(); openHelp(); }
       else if (VST.auth.tabKey && VST.auth.tabKey(e)) { e.preventDefault(); openTab(VST.auth.tabKey(e)); }
       else if (VST.auth.isSplitKey && VST.auth.isSplitKey(e)) { e.preventDefault(); toggleSplit(); }
+      else if (VST.auth.marketKey && VST.auth.marketKey(e)) { e.preventDefault(); marketByIndex(VST.auth.marketKey(e)); }
     });
   }
 
@@ -926,7 +935,7 @@
   const HELP = [
     { title: 'Chung', keys: [
       [['Ctrl', 'K'], 'Tìm nhanh mã hoặc trang (⌘ K trên Mac)'], [['/'], 'Tìm nhanh mã hoặc trang'],
-      [['?'], 'Mở bảng phím tắt này'], [['Alt', '1–9'], 'Mở tab thứ 1–9 trên thanh'], [['Nhấn đúp tiêu đề'], 'Phóng to / thu nhỏ một khung (máy tính)'], [['Chuột phải vào mã'], 'Menu: Đồ thị, Tổng quan, Hội chẩn, Theo dõi, Sao chép'], [['Alt', '\\'], 'Chia đôi / bỏ chia đôi màn hình (từ 1200px)'], [['Alt', 'W'], 'Mở / đóng danh mục theo dõi nổi (từ 1200px)'], [['Chuột phải tiêu đề bảng'], 'Sao chép bảng (dán vào Excel) hoặc tải CSV'], [['Esc'], 'Đóng hộp đang mở'] ] },
+      [['?'], 'Mở bảng phím tắt này'], [['Alt', '1–9'], 'Mở tab thứ 1–9 trên thanh'], [['Alt', 'Shift', '1–4'], 'Đổi thị trường: CK VN, Forex & Vàng, Coin, CK Mỹ'], [['Nhấn đúp tiêu đề'], 'Phóng to / thu nhỏ một khung (máy tính)'], [['Chuột phải vào mã'], 'Menu: Đồ thị, Tổng quan, Hội chẩn, Theo dõi, Sao chép'], [['Alt', '\\'], 'Chia đôi / bỏ chia đôi màn hình (từ 1200px)'], [['Alt', 'W'], 'Mở / đóng danh mục theo dõi nổi (từ 1200px)'], [['Chuột phải tiêu đề bảng'], 'Sao chép bảng (dán vào Excel) hoặc tải CSV'], [['Esc'], 'Đóng hộp đang mở'] ] },
     { title: 'Ô tìm nhanh', keys: [[['↑', '↓'], 'Chọn kết quả'], [['Enter'], 'Mở kết quả đang chọn']] },
     { title: 'Đồ thị kỹ thuật', keys: [
       [['A–Z', '0–9'], 'Gõ thẳng để tìm mã, Enter đổi mã ô đang chọn'],
@@ -1026,6 +1035,9 @@
     try { pvOff = localStorage.getItem('vst.symPreview') === 'off'; } catch (e) { /* bỏ qua */ }
     list.push({ id: 'preview', label: (pvOff ? 'Bật' : 'Tắt') + ' xem nhanh mã khi rê chuột', hint: 'Thẻ giá nhỏ khi giữ chuột trên mã', words: 'preview xem nhanh hover the gia' });
     if (VST.shellWatch && VST.shellWatch.toggle) list.push({ id: 'watch', label: (VST.shellWatch.isOpen() ? 'Đóng' : 'Mở') + ' danh mục theo dõi nổi', hint: 'Ngăn bên phải, mọi trang (Alt+W, từ 1200px)', words: 'watchlist danh muc theo doi noi' });
+    layouts().forEach((L, i) => list.push({ id: 'layout:' + i, label: 'Bố cục: ' + L.name, hint: 'Mở bố cục đã lưu', words: 'bo cuc layout workspace' }));
+    list.push({ id: 'layout-save', label: 'Lưu bố cục hiện tại…', hint: 'Trang, chia đôi, danh mục nổi, mật độ', words: 'bo cuc layout workspace luu save' });
+    layouts().forEach((L, i) => list.push({ id: 'layout-del:' + i, label: 'Xóa bố cục: ' + L.name, hint: 'Bỏ bố cục đã lưu', words: 'bo cuc layout xoa delete' }));
     list.push({ id: 'print', label: 'In / Lưu PDF trang đang mở', hint: 'Giấy trắng, chỉ nội dung trang', words: 'print in pdf luu' });
     list.push({ id: 'reload', label: 'Tải lại trang đang mở', hint: 'Lấy lại dữ liệu trang hiện tại', words: 'reload refresh tai lai lam moi' });
     list.push({ id: 'help', label: 'Bảng phím tắt', hint: 'Phím ?', words: 'help phim tat shortcut' });
@@ -1035,6 +1047,65 @@
   const RECENT_KEY = 'vst.palette.recent.v1';
   function paletteRecent() {
     try { const v = JSON.parse(localStorage.getItem(RECENT_KEY)); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+  }
+
+  // ---------- Bố cục đã lưu (máy tính): trang bên trái, trang ghim bên phải + tỷ lệ, ngăn danh mục, mật độ ----------
+  // localStorage vst.shell.layouts.v1 = [{ name, left, split, pos, wl, density }], tối đa 12; lệnh trong ô tìm nhanh.
+  const LAYOUT_KEY = 'vst.shell.layouts.v1';
+  function layouts() { try { const v = JSON.parse(localStorage.getItem(LAYOUT_KEY)); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+  function saveLayouts(v) { try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(v.slice(0, 12))); } catch (e) { toast('Không lưu được bố cục (bộ nhớ trình duyệt đầy).'); } }
+  function currentLayout(name) {
+    let pos = 50;
+    try { const v = JSON.parse(localStorage.getItem(SPLIT_KEY)); if (v && v.pos) pos = v.pos; } catch (e) { /* bỏ qua */ }
+    return {
+      name: name, left: current, split: split && split !== current ? split : null, pos: pos,
+      wl: !!(VST.shellWatch && VST.shellWatch.isOpen && VST.shellWatch.isOpen()),
+      density: VST.theme.density ? VST.theme.density() : 'comfy',
+    };
+  }
+  function applyLayout(L) {
+    if (!L || !isAllowed(L.left)) { toast('Bố cục có trang tài khoản chưa được mở.'); return; }
+    if (VST.theme.setDensity && L.density) VST.theme.setDensity(L.density);
+    setSplit(null);
+    open(L.left, '');
+    if (L.split && isAllowed(L.split) && (!splitMq || splitMq.matches)) {
+      $('shell-frames').style.setProperty('--split', Math.max(25, Math.min(75, L.pos || 50)) + '%');
+      saveSplit(Math.max(25, Math.min(75, L.pos || 50)));
+      pinPage(L.split);
+    }
+    if (VST.shellWatch && VST.shellWatch.toggle) VST.shellWatch.toggle(!!L.wl);
+    toast('Đã mở bố cục "' + L.name + '".');
+  }
+  function askLayoutName() {
+    const dlg = document.createElement('div');
+    dlg.className = 'sym-note';
+    dlg.setAttribute('role', 'dialog');
+    dlg.setAttribute('aria-modal', 'true');
+    dlg.setAttribute('aria-label', 'Lưu bố cục');
+    const L = currentLayout('');
+    const lbl = (id) => { const p = PAGES.find((x) => x.id === id); return p ? p.label : id; };
+    dlg.innerHTML = '<form class="sym-note-box"><div class="sym-note-h"><b>Lưu bố cục hiện tại</b><span>Chỉ lưu trên máy này</span></div>' +
+      '<p class="dim" style="margin:0;font-size:var(--fs-sm)">' + VST.escapeHtml(lbl(L.left) + (L.split ? ' | ' + lbl(L.split) + ' (' + Math.round(L.pos) + '%)' : '') +
+        (L.wl ? ' · danh mục nổi' : '') + ' · mật độ ' + (L.density === 'compact' ? 'Gọn' : 'Thoáng')) + '</p>' +
+      '<input class="input" maxlength="40" placeholder="Tên bố cục, vd. Phiên sáng" aria-label="Tên bố cục">' +
+      '<div class="sym-note-act"><span class="sym-note-sp"></span><button type="button" class="btn btn-sm" data-act="cancel">Hủy</button>' +
+      '<button type="submit" class="btn btn-sm btn-primary">Lưu</button></div></form>';
+    document.body.appendChild(dlg);
+    const inp = dlg.querySelector('input');
+    const done = () => dlg.remove();
+    dlg.querySelector('form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const name = inp.value.trim().slice(0, 40);
+      if (!name) { inp.focus(); return; }
+      const v = layouts().filter((x) => x.name !== name);
+      v.unshift(currentLayout(name));
+      saveLayouts(v);
+      toast('Đã lưu bố cục "' + name + '". Mở lại bằng Ctrl+K → gõ tên bố cục.');
+      done();
+    });
+    dlg.addEventListener('click', function (e) { if (e.target === dlg || e.target.closest('[data-act="cancel"]')) done(); });
+    dlg.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); done(); } });
+    inp.focus();
   }
 
   function runCommand(id) {
@@ -1049,6 +1120,9 @@
     } else if (k === 'spider' && VST.Spider) { VST.Spider.setPref(!VST.Spider.prefOn()); VST.spider.setEnabled(VST.Spider.allowed()); renderFxButton(); }
     else if (k === 'reload') { const f = frames[current]; if (f) { try { f.el.contentWindow.location.reload(); } catch (e) { /* bỏ qua */ } } }
     else if (k === 'help') openHelp();
+    else if (k === 'layout') applyLayout(layouts()[Number(v)]);
+    else if (k === 'layout-save') askLayoutName();
+    else if (k === 'layout-del') { const all = layouts(); const L = all[Number(v)]; if (L) { saveLayouts(all.filter((x, i) => i !== Number(v))); toast('Đã xóa bố cục "' + L.name + '".'); } }
     else if (k === 'watch' && VST.shellWatch) VST.shellWatch.toggle();
     else if (k === 'print') { const f = frames[current]; try { f.el.contentWindow.focus(); f.el.contentWindow.print(); } catch (e) { window.print(); } }
     else if (k === 'split') setSplit(v === 'on' ? current : null);

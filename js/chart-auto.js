@@ -1450,7 +1450,33 @@ VST.chartAuto = (function () {
     const side = trendSide(d);
     if (want('plan')) out.plan = scenarios(d, atr, zones, 150, side(d.n - 1));
     calibrate(out, side);
+    out.side = side(d.n - 1);
     out.atr = atr[d.n - 1];
+    return out;
+  }
+
+  // "Đọc nhanh": 2–4 câu ghép từ kết quả đã tính (cần analyze đủ mục). at(i) → chữ ngày của nến i. Chỉ dùng loại tín hiệu đo được
+  // hơn ngẫu nhiên (phá cấu trúc, phá hộp, khối lượng thuận xu hướng) để nói về chiều; mức giá chỉ nêu là mốc theo dõi.
+  function brief(r, fp, at) {
+    if (!r || !r.n || r.n < 60) return [];
+    const out = [], n = r.n - 1, ago = (i) => (n - i === 0 ? 'phiên cuối' : at ? at(i) : 'cách ' + (n - i) + ' nến');
+    const sig = [];
+    if (r.struct) r.struct.events.forEach((e) => sig.push({ i: e.i, dir: e.dir, txt: (e.dir === 'up' ? 'vượt đỉnh ' : 'thủng đáy ') + fp(e.price) }));
+    (r.darvas || []).forEach((b) => { if (b.status !== 'open') sig.push({ i: b.i1, dir: b.status, txt: b.status === 'up' ? 'vượt hộp ' + fp(b.hi) : 'thủng hộp ' + fp(b.lo) }); });
+    (r.volx || []).forEach((v) => { if (v.name === 'Bùng nổ mua' || v.name === 'Xả mạnh') sig.push({ i: v.i, dir: v.dir, txt: v.name === 'Xả mạnh' ? 'xả mạnh khối lượng gấp ' + num(v.rv) + ' lần' : 'bùng nổ mua khối lượng gấp ' + num(v.rv) + ' lần' }); });
+    const near = sig.filter((x) => n - x.i <= 30).sort((a, b) => b.i - a.i), last = near[0];
+    const trend = r.side > 0 ? 'Xu hướng tăng: giá trên MA50 và MA50 đang lên' : r.side < 0 ? 'Xu hướng giảm: giá dưới MA50 và MA50 đang xuống' : 'Xu hướng chưa rõ: giá và MA50 chưa cùng chiều';
+    out.push(trend + '.');
+    if (last) {
+      const d = last.dir === 'up' ? 1 : -1, same = r.side * d;
+      const cnt = near.filter((x) => x.dir === last.dir).length;
+      out.push('Tín hiệu theo đà gần nhất: ' + last.txt + ' (' + ago(last.i) + '), ' + (same > 0 ? 'thuận xu hướng' : same < 0 ? 'ngược xu hướng nên độ tin thấp hơn' : 'chờ xu hướng xác nhận') +
+        (cnt > 1 ? '; ' + cnt + ' tín hiệu cùng chiều trong 30 nến' : '') + '.');
+    } else out.push('Chưa có tín hiệu theo đà trong 30 nến gần nhất.');
+    if (r.plan) {
+      const h = r.struct && r.struct.hold;
+      out.push('Mốc theo dõi: vượt ' + fp(r.plan.up.level) + ' hoặc thủng ' + fp(r.plan.down.level) + (h ? '; ' + (r.struct.bias === 'up' ? 'cấu trúc tăng hỏng nếu đóng cửa dưới ' : 'cấu trúc giảm hỏng nếu đóng cửa trên ') + fp(h.price) : '') + '.');
+    }
     return out;
   }
 
@@ -1564,9 +1590,9 @@ VST.chartAuto = (function () {
 
   const api = {
     topConf: topConf, layoutLabels: layoutLabels, placeMarks: placeMarks,
-    REV: '2026-12-23.6', // đổi khi sửa thuật toán, hiện ở trang xem thử tests/aiart.html
+    REV: '2026-12-23.7', // đổi khi sửa thuật toán, hiện ở trang xem thử tests/aiart.html
     ITEMS: ITEMS, KEYS: KEYS, PRESETS: PRESETS, HARMONICS: HARMONICS, NAMES: NAMES, STATUS: STATUS, CONF_LEVELS: CONF_LEVELS, confName: confName, TUNE: TUNE, CANDLE_NAMES: CANDLE_NAMES,
-    analyze: analyze, summary: summary,
+    analyze: analyze, summary: summary, brief: brief,
     // Xuất để kiểm thử.
     pivots: (bars, k) => pivots(columns(bars), 0, k),
     zigzag: (bars, mult) => { const d = columns(bars); const a = atrSeries(d); return zigzag(d, 0, (i) => mult * a[i]); },
@@ -1589,8 +1615,11 @@ VST.chartAuto = (function () {
         dy: s.extendData.plain && s.name === 'vstAutoLine' ? s.extendData.textDy || -9 : 0, // chữ trơn không nền: nằm trên đường, không để đường gạch ngang chữ
         pr: (s._m && s._m.conf != null ? s._m.conf : 50) + ({ plan: 60, conf: 30, trend: 25, sr: 25, patterns: 25 }[s._k] || 0),
       }));
-    const marks = specs.filter((s) => !s.paneId && s.name === 'vstAutoMark' && s.extendData.text && idx[s.points[0].timestamp] != null)
-      .map((s) => ({ sig: s._sig, i: idx[s.points[0].timestamp], v: s.points[0].value, e: s.extendData, pr: s.extendData.plain ? 90 : s._m && s._m.conf != null ? s._m.conf : 50 }));
+    const marks = specs.filter((s) => !s.paneId && s.extendData.text && idx[s.points[0].timestamp] != null && (s.name === 'vstAutoMark' || (s.name === 'vstAutoLine' && s.extendData.textAt !== 'edge')))
+      .map((s) => {
+        const e = s.extendData, p0 = s.points[0], p1 = s.points[1] || p0, a = e.textAt === 'start' || s.name === 'vstAutoMark' ? p0 : p1, b = e.textAt === 'mid' ? p0 : a;
+        return { sig: s._sig, line: s.name === 'vstAutoLine', i: idx[a.timestamp], j: idx[b.timestamp], v: a.value, w: b.value, e: e, pr: ({ patterns: 95 }[s._k]) || (e.plain ? 90 : s._m && s._m.conf != null ? s._m.conf : 50) };
+      });
     const rec = { list: list, marks: marks, edge: edge, max: wide ? 26 : 10, key: '', y: {} };
     LABELS.set(chart, rec);
     lastSet = rec;
@@ -1628,12 +1657,22 @@ VST.chartAuto = (function () {
     const v0 = rec.marks[0].v, view = [X(0), X(100), Y(v0), Y(v0 * 1.1)].map((v) => Math.round(v * 10)).join(); // cả nhóm chỉ xếp lại khi khung nhìn đổi
     if (rec.mkey !== view) {
       rec.mkey = view;
-      const pos = placeMarks(rec.marks.map((m) => ({ x: X(m.i), y: markY(Y(m.v), m.e), k: m.e.pos === 'above' ? -1 : 1, text: m.e.text, pr: m.pr })));
+      const pos = placeMarks(rec.marks.map((m) => {
+        if (!m.line) return { x: X(m.i), y: markY(Y(m.v), m.e), k: m.e.pos === 'above' ? -1 : 1, text: m.e.text, pr: m.pr };
+        // Chữ dọc theo đường (tên mô hình, phân kỳ, BOS): đặt đúng như overlay vstAutoLine rồi tính tâm chữ.
+        const x = (X(m.i) + X(m.j)) / 2, tx = textOf(m.e, p), dy = m.e.textDy || -9, h = wide10(tx) / 2 + 4;
+        return { x: x > p.bounding.width - 120 ? Math.min(x, p.bounding.width) - h : x + h, y: (Y(m.v) + Y(m.w)) / 2 + dy, k: dy < 0 ? -1 : 1, text: tx, pr: m.pr };
+      }));
       rec.my = {};
       rec.marks.forEach((m, k) => { rec.my[m.sig] = pos[k]; });
     }
     return rec.my[e.src];
   }
+  // Nhãn bị dời khỏi mức giá thật hơn 12px: nét chấm nối nhãn với mức đó.
+  const lead = (figs, x, sy, y, col) => {
+    if (Math.abs(sy - y) <= 12) return;
+    figs.push({ type: 'line', ignoreEvent: true, attrs: { coordinates: [{ x: x, y: sy }, { x: x + 12, y: y }] }, styles: { color: tint(col, 'aa'), size: 1, style: 'dashed', dashedValue: [2, 2] } });
+  };
   // Hình AI Art chọn / kéo / đổi màu được như hình vẽ tay: chỉ nét chính (đường, cạnh vùng, tam giác nhãn nến) nhận chuột,
   // phần tô nền và nhãn chữ bỏ qua sự kiện (ignoreEvent) để không chặn thao tác kéo biểu đồ.
   // extendData.fixed = chỉ xem (hồ sơ khối lượng, sóng Elliott, kịch bản, đường trên khung chỉ báo dưới): mọi nét bỏ qua chuột.
@@ -1701,7 +1740,8 @@ VST.chartAuto = (function () {
           const atEdge = e.textAt === 'edge' ? (end.x > edgeX && c[1].x < edgeX ? farPoint(c[0], c[1], edgeX) : end) : null;
           const at = e.textAt === 'start' ? c[0] : e.textAt === 'mid' ? { x: (c[0].x + c[1].x) / 2, y: (c[0].y + c[1].y) / 2 } : atEdge || c[1];
           const right = !!atEdge || at.x > p.bounding.width - 120;
-          const sy = atEdge ? slot(p, e.src, at.y + (e.textDy || -9)) : at.y + (e.textDy || -9);
+          const sy = atEdge ? slot(p, e.src, at.y + (e.textDy || -9)) : markSlot(p, e, at.y + (e.textDy || -9));
+          if (atEdge && sy != null) lead(figs, at.x - 4, sy, at.y, col);
           if (sy != null) figs.push(label(right ? Math.min(at.x, p.bounding.width) - 4 : at.x + 4, sy, textOf(e, p), col, { size: small(p) ? 10 : 11, align: right ? 'right' : 'left', bg: e.plain ? false : undefined, fg: e.plain ? col : undefined }));
         }
         return figs;
@@ -1722,6 +1762,7 @@ VST.chartAuto = (function () {
           { dash: e.dash, size: e.size, ev: live(e) }));
         if (e.text && e.toEdge) {
           const sy = slot(p, e.src, y0 + h / 2);
+          if (sy != null) lead(figs, Math.max(x0 + 60, x1 - (e.edge || 0)) - 4, sy, y0 + h / 2, col);
           if (sy != null) figs.push(label(Math.max(x0 + 60, x1 - (e.edge || 0)) - 4, sy, textOf(e, p), col, { align: 'right', size: small(p) ? 10 : 11 }));
         } else if (e.text) figs.push(label(x0 + 3, y0 + 9, textOf(e, p), col, { size: 10 })); // hộp có điểm cuối: tên ở góc trên trái
         return figs;
@@ -1751,17 +1792,21 @@ VST.chartAuto = (function () {
         if (c.length < 2) return [];
         const col = e.color || '#2962ff';
         const figs = [line(c.slice(0, -1).map((pt, k) => [pt, c[k + 1]]), col, { dash: e.dash, size: e.size || 1.5, ev: live(e) })];
+        // Nhãn từng điểm: điểm cao hơn hai bên (y nhỏ hơn) → phía trên; hai điểm sát nhau thì nhãn sau dời ra xa để không đè.
+        const marks = [];
         (e.labels || []).forEach((t, k) => {
           if (!t || !c[k]) return;
           const prev = c[k - 1], next = c[k + 1];
-          // Điểm cao hơn hai bên (y nhỏ hơn) → nhãn phía trên.
           const above = (!prev || c[k].y <= prev.y) && (!next || c[k].y <= next.y) ? true : (!prev || c[k].y >= prev.y) && (!next || c[k].y >= next.y) ? false : (prev ? c[k].y < prev.y : c[k].y < next.y);
-          figs.push(label(c[k].x, c[k].y + (above ? -12 : 12), t, col, { align: 'center', size: e.circle ? 12 : 10 }));
+          marks.push({ x: c[k].x, y: c[k].y + (above ? -12 : 12), k: above ? -1 : 1, text: t, pr: 1 });
         });
+        const ys = placeMarks(marks);
+        marks.forEach((m, k) => { if (ys[k] != null) figs.push(label(m.x, ys[k], m.text, col, { align: 'center', size: e.circle ? 12 : 10 })); });
         if (e.title) {
           const top = c.reduce((m, q) => (q.y < m.y ? q : m), c[0]);
           const tt = small(p) && e.short ? e.short : e.title;
-          figs.push(label(keepIn((c[0].x + c[c.length - 1].x) / 2, tt, p.bounding.width), top.y - 30, tt, col, { align: 'center', size: small(p) ? 10 : 11 }));
+          const ty = ys.reduce((m, y) => (y != null ? Math.min(m, y - 17) : m), top.y - 14);
+          figs.push(label(keepIn((c[0].x + c[c.length - 1].x) / 2, tt, p.bounding.width), ty, tt, col, { align: 'center', size: small(p) ? 10 : 11 }));
         }
         return figs;
       },

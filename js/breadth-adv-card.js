@@ -3,7 +3,7 @@
 // thì cả 6 cùng hiện số liệu của phiên đó. Hàm tính ở js/breadth-adv.js. Lựa chọn lưu localStorage `vst.overview.badv.v1` = { group, span, hl }.
 // new VST.BreadthAdvCard({ body, note, source: VndirectSource, priceOf: (mã) => giá hôm nay | null })
 //   setStore(bảng giá của MaBreadthSource | null, lỗi)  — dùng lại bảng giá của thẻ Mã trên đường MA, không tải thêm
-//   market: { groups: [[id, tên]], index: { id nhóm: [mã, tên] }, prefKey, foot } cho thị trường khác (Chứng khoán Mỹ); mặc định 3 sàn Việt Nam.
+//   market: { groups: [[id, tên]], index: { id nhóm: [mã, tên] }, prefKey, spans: [[số phiên, tên]], year (tên khung 250 phiên) } cho thị trường khác (Chứng khoán Mỹ); mặc định 3 sàn Việt Nam.
 //   tick()  gọi định kỳ: phiên đang diễn ra thì tính lại tối đa 1 lần / phút.
 window.VST = window.VST || {};
 
@@ -19,10 +19,10 @@ window.VST = window.VST || {};
   class BreadthAdvCard {
     constructor(o) {
       this.o = o;
-      this.m = Object.assign({ groups: B().GROUPS.map((g) => [g, B().NAMES[g]]), index: INDEX, prefKey: PREF_KEY }, o.market);
+      this.m = Object.assign({ groups: B().GROUPS.map((g) => [g, B().NAMES[g]]), index: INDEX, prefKey: PREF_KEY, spans: SPANS, year: '52 tuần', stale: 'không khớp lệnh 20 phiên liền' }, o.market);
       const p = loadPrefs(this.m.prefKey);
       this.group = this.m.groups.some((g) => g[0] === p.group) ? p.group : 'all';
-      this.span = SPANS.some((s) => s[0] === p.span) ? p.span : 120;
+      this.span = this.m.spans.some((s) => s[0] === p.span) ? p.span : this.m.spans[1][0];
       this.hl = B().HL.indexOf(p.hl) >= 0 ? p.hl : 250;
       this.store = null;
       this.cnt = null;
@@ -103,15 +103,15 @@ window.VST = window.VST || {};
       const tile = (name, val, cls, sub) => '<div class="bav-kpi"><span>' + name + '</span><b class="' + (cls || '') + '">' + val + '</b><small>' + (sub || '&nbsp;') + '</small></div>';
       const sg = (x) => (x > 0 ? 'up' : x < 0 ? 'down' : 'ref');
       const ad5 = i >= 5 ? s.ad[i] - s.ad[i - 5] : null;
-      const read = B().reading(s, ix, ixName);
+      const read = B().reading(s, ix, ixName, this.m.year);
       el.innerHTML =
         '<div class="bav-ctrl">' + seg('group', this.m.groups, this.group, 'Nhóm mã') +
-          seg('span', SPANS, this.span, 'Khoảng thời gian') + '</div>' +
+          seg('span', this.m.spans, this.span, 'Khoảng thời gian') + '</div>' +
         '<div class="bav-kpis">' +
           tile('Tăng / giảm', '<span class="up">' + int(s.adv[i]) + '</span> / <span class="down">' + int(s.dec[i]) + '</span>', '', int(s.flat[i]) + ' mã đứng giá') +
           tile('Đường tăng/giảm 5 phiên', ad5 == null ? '–' : signed(ad5, 0), ad5 == null ? '' : sg(ad5), 'cộng dồn tăng − giảm') +
           tile('McClellan', signed(s.mcc[i], 1), sg(s.mcc[i]), s.mcc[i - 1] != null ? 'phiên trước ' + signed(s.mcc[i - 1], 1) : '') +
-          tile('Đỉnh / đáy ' + (this.hl === 250 ? '52 tuần' : '20 phiên'), '<span class="up">' + int(s.hi[i]) + '</span> / <span class="down">' + int(s.lo[i]) + '</span>', '', 'theo giá đóng cửa') +
+          tile('Đỉnh / đáy ' + (this.hl === 250 ? this.m.year : '20 phiên'), '<span class="up">' + int(s.hi[i]) + '</span> / <span class="down">' + int(s.lo[i]) + '</span>', '', 'theo giá đóng cửa') +
           tile('Trên MA20 / 50 / 200', [20, 50, 200].map((k) => pc(s.ma[k][i], 0)).join(' / '), '', '% số mã') +
         '</div>' +
         (read.length ? '<ul class="bav-read">' + read.map((r) => '<li class="' + r.tone + '">' + esc(r.text) + '</li>').join('') + '</ul>' : '') +
@@ -119,7 +119,7 @@ window.VST = window.VST || {};
           this.box('ad', 'Đường tăng/giảm và ' + ixName, lineSvg([v.ix && { a: v.ix, cls: 'l-dim', own: true }, { a: v.ad, cls: 'l-a' }])) +
           this.box('mcc', 'Dao động McClellan', barSvg(v.mcc, [70, -70])) +
           this.box('sum', 'Chỉ số tổng McClellan', lineSvg([{ a: v.sum, cls: 'l-a', area: true }], { zero: true })) +
-          this.box('hl', 'Đỉnh / đáy mới', twoBarSvg(v.hi, v.lo), seg('hl', [[250, '52 tuần'], [20, '20 phiên']], this.hl, 'Số phiên so đỉnh đáy')) +
+          this.box('hl', 'Đỉnh / đáy mới', twoBarSvg(v.hi, v.lo), seg('hl', [[250, this.m.year], [20, '20 phiên']], this.hl, 'Số phiên so đỉnh đáy')) +
           this.box('ma', '% mã trên đường MA', lineSvg([{ a: v.m20, cls: 'l-20' }, { a: v.m50, cls: 'l-50' }, { a: v.m200, cls: 'l-200' }], { min: 0, max: 100, levels: [20, 50, 80] })) +
           this.box('zw', 'Tỷ lệ mã tăng, TB 10 phiên', lineSvg([{ a: v.thrust, cls: 'l-a' }], { min: 20, max: 80, levels: [40, 61.5], marks: v.th })) +
         '</div>' +
@@ -128,7 +128,7 @@ window.VST = window.VST || {};
           '<li><b>Dao động McClellan:</b> EMA19 trừ EMA39 của (tăng − giảm) / (tăng + giảm) × 1000. Trên 0 là phe mua chiếm ưu thế, quá ±70 thường là vùng quá mua hoặc quá bán ngắn hạn.</li>' +
           '<li><b>Chỉ số tổng:</b> cộng dồn dao động McClellan, cho biết xu hướng độ rộng trung hạn. Mốc 0 là phiên đầu có số liệu nên hãy nhìn hướng đi, không nhìn con số tuyệt đối.</li>' +
           '<li><b>Tỷ lệ mã tăng, TB 10 phiên:</b> đi từ dưới 40% lên trên 61,5% trong 10 phiên là tín hiệu Zweig Breadth Thrust (chấm xanh), hiếm gặp và thường mở đầu nhịp tăng mạnh.</li></ul></details>' +
-        '<p class="ov-foot dim">Tính từ giá đóng cửa điều chỉnh của ' + int(s.listed) + ' mã ' + ((g) => g[2] || g[1])(this.m.groups.find((g) => g[0] === this.group)) + '; bỏ mã không khớp lệnh 20 phiên liền.' +
+        '<p class="ov-foot dim">Tính từ giá đóng cửa điều chỉnh của ' + int(s.listed) + ' mã ' + ((g) => g[2] || g[1])(this.m.groups.find((g) => g[0] === this.group)) + '; bỏ mã ' + this.m.stale + '.' +
           (this.live ? ' Phiên ' + dm(s.dates[i]) + ' tạm tính theo giá realtime.' : '') + '</p>';
       this.show();
     }

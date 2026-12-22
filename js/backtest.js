@@ -1318,6 +1318,9 @@
       let lastUp = true;
       mUpOf = bars.map(function (b) { const d = dayOf(b.time); if (mm.has(d)) lastUp = mm.get(d); return lastUp; });
     }
+    // costs.carry: chi phí vay mỗi năm (tỷ lệ) — vị thế mua dùng đòn bẩy trả trên phần vay (giá trị × (1 − ký quỹ)),
+    // vị thế bán khống trả trên cả giá trị; tính theo số ngày lịch giữ lệnh, trừ vào tiền mặt mỗi phiên.
+    const carryRate = costs.carry > 0 ? Math.min(1, costs.carry) : 0;
     const atr20 = atrK ? ind.atr(bars.map(function (b) { return b.high; }), bars.map(function (b) { return b.low; }), bars.map(function (b) { return b.close; }), 20) : null;
 
     let cash = capital;
@@ -1339,8 +1342,8 @@
           entryIndex: pos.index, entryTime: bars[pos.index].time, entryPrice: pos.price,
           exitIndex: i, exitTime: bar.time, exitPrice: xp,
           shares: pos.shares, buyFee: pos.fee, sellFee: sp.fee, tax: sp.tax,
-          cost: pos.cost, proceeds: sp.net,
-          pnl: sp.net - pos.cost, pnlPct: (sp.net - pos.cost) / pos.cost,
+          cost: pos.cost, proceeds: sp.net, carry: pos.carry || 0,
+          pnl: sp.net - pos.cost - (pos.carry || 0), pnlPct: (sp.net - pos.cost - (pos.carry || 0)) / pos.cost,
           sessions: i - pos.index, reason: pending.close, open: false, side: pos.side > 0 ? 'long' : 'short',
         });
         pos = null;
@@ -1359,7 +1362,14 @@
       }
       pending = null;
 
-      // 2) Định giá cuối phiên.
+      // 2) Chi phí vay qua đêm (từ phiên sau phiên mở vị thế), rồi định giá cuối phiên.
+      if (carryRate && pos && i > pos.index) {
+        const days = Math.max(0, (bar.time - bars[i - 1].time) / 86400);
+        const value = pos.shares * bar.close * costs.unit;
+        const base = pos.side < 0 ? value : value * (1 - (leveraged(costs) ? costs.margin : 1));
+        const c = base * carryRate * days / 365;
+        if (c > 0) { cash -= c; pos.carry = (pos.carry || 0) + c; }
+      }
       equity.push({ time: bar.time, value: cash + (pos ? markValue(pos, bar.close, costs) : 0) });
 
       // 3) Xét tín hiệu theo giá đóng cửa. Lệnh đặt ở phiên cuối không khớp trong mô phỏng: trả về là `pending`.
@@ -1395,8 +1405,8 @@
       trades.push({
         entryIndex: pos.index, entryTime: bars[pos.index].time, entryPrice: pos.price,
         exitIndex: bars.length - 1, exitTime: last.time, exitPrice: last.close,
-        shares: pos.shares, buyFee: pos.fee, sellFee: 0, tax: 0, cost: pos.cost, proceeds: value,
-        pnl: value - pos.cost, pnlPct: (value - pos.cost) / pos.cost,
+        shares: pos.shares, buyFee: pos.fee, sellFee: 0, tax: 0, cost: pos.cost, proceeds: value, carry: pos.carry || 0,
+        pnl: value - pos.cost - (pos.carry || 0), pnlPct: (value - pos.cost - (pos.carry || 0)) / pos.cost,
         sessions: bars.length - 1 - pos.index, reason: 'open', open: true, side: pos.side > 0 ? 'long' : 'short',
       });
     }

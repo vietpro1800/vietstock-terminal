@@ -889,8 +889,8 @@ VST.auth.guard().then(function (ctx) {
         '<p class="tv-hint">Tô vàng là giờ rơi vào phiên giao dịch.</p></div>' +
       (r.trait.length ? '<div class="tv-card"><h3>Cung Mệnh: ' + esc(c.menhEmpty ? 'vô chính diệu' : r.menhStars.join(', ')) + '</h3>' +
         r.trait.map((t) => '<p>' + esc(t) + '</p>').join('') + '</div>' : '') +
-      '<div class="tv-chart" role="img" aria-label="Lá số 12 cung">' + chartCells(c) + '</div>' +
-      '<p class="tv-hint">Lá số đầy đủ phụ tinh, đại vận, luận giải từng cung ở tab Lá số; lịch vạn niên ở tab Lịch.</p>';
+      '<div class="tv-goto"><button type="button" class="btn btn-sm" data-tvgo="chart">Xem lá số đầy đủ</button>' +
+        '<button type="button" class="btn btn-sm" data-tvgo="bazi">Tứ trụ</button><button type="button" class="btn btn-sm" data-tvgo="dich">Gieo quẻ Kinh Dịch</button></div>';
   }
 
   // Vận năm (đại vận, tiểu hạn ở cung Tài Bạch / Quan Lộc / Mệnh) và quẻ Kinh Dịch theo mã (VST.tuviPro).
@@ -911,31 +911,6 @@ VST.auth.guard().then(function (ctx) {
     ].filter(Boolean);
     return '<div class="tv-card"><h3>Vận năm và quẻ Dịch</h3><ul class="tv-lines">' + lines.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' +
       '<p class="tv-hint">Xem chi tiết ở tab Lá số và tab Kinh Dịch.</p></div>';
-  }
-
-  // Lá số dạng vòng 4×4 (Tỵ ở góc trên trái, đi theo chiều kim đồng hồ), giữa là thông tin người xem.
-  const POS = { 5: [1, 1], 6: [1, 2], 7: [1, 3], 8: [1, 4], 9: [2, 4], 10: [3, 4], 11: [4, 4], 0: [4, 3], 1: [4, 2], 2: [4, 1], 3: [3, 1], 4: [2, 1] };
-  const HOA_CLS = { 'Lộc': 'loc', 'Quyền': 'quyen', 'Khoa': 'khoa', 'Kỵ': 'ky' };
-  const KEY_CUNG = ['Mệnh', 'Tài Bạch', 'Quan Lộc'];
-
-  function chartCells(c) {
-    const star = (s) => '<span class="tv-star">' + esc(s.name) +
-      (s.hoa ? '<i class="tv-hoa ' + (HOA_CLS[s.hoa] || '') + '">' + esc(s.hoa) + '</i>' : '') + '</span>';
-    const cells = c.palaces.map(function (p) {
-      const pos = POS[p.chi];
-      const key = KEY_CUNG.indexOf(p.name) >= 0;
-      return '<div class="tv-cell' + (key ? ' key' : '') + (p.name === 'Mệnh' ? ' menh' : '') + '" style="grid-row:' + pos[0] + ';grid-column:' + pos[1] + '">' +
-        '<header><b>' + esc(p.name) + '</b><span>' + esc(p.can) + ' ' + esc(p.chiName) + (p.than ? '<i class="tv-than">Thân</i>' : '') + '</span></header>' +
-        (p.main.length ? p.main.map(star).join('') : '<span class="tv-minor">vô chính diệu</span>') +
-        (p.minor.length ? '<span class="tv-minor">' + p.minor.map((s) => esc(s.name) + (s.hoa ? ' (' + esc(s.hoa) + ')' : '')).join(' · ') + '</span>' : '') +
-        '</div>';
-    }).join('');
-    const b = c.birth, l = c.lunar;
-    const p2 = (n) => String(n).padStart(2, '0');
-    return cells + '<div class="tv-center"><b>' + esc(c.year.name) + '</b>' +
-      '<span>' + p2(b.d) + '/' + p2(b.m) + '/' + b.y + ' · âm ' + p2(l.day) + '/' + p2(l.month) + (l.leap ? ' nhuận' : '') + '</span>' +
-      '<span>Giờ ' + esc(c.hourName) + ' · ' + esc(c.yinYang) + '</span>' +
-      '<span>Bản mệnh ' + esc(c.napAm.name) + '</span><span>' + esc(c.cuc.name) + '</span></div>';
   }
 
   function baguaSvg() {

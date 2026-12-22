@@ -1,4 +1,4 @@
-/* Thẻ bổ sung ở trang Tổng quan (nạp sau style.css, ở overview.html và us.html): Độ rộng nâng cao (bav-), Tiền vào / ra theo ngành (sfl-).
+/* Thẻ bổ sung ở trang Tổng quan (nạp sau style.css, ở overview.html, us.html, crypto.html, forex.html): Độ rộng nâng cao (bav-), Tiền vào / ra theo ngành (sfl-).
    Chỉ dùng biến màu / khoảng cách trong :root của style.css. */
 
 /* ---------- Độ rộng nâng cao (js/breadth-adv-card.js) ---------- */
@@ -243,3 +243,45 @@ html.srv-open, html.srv-open body { overflow: hidden; }
 /* ---------- Các thẻ trên ở Tổng quan Chứng khoán Mỹ (us.html, js/us-health.js) ---------- */
 .fxp > .ov-mhl-tile, .fxp > .ov-mtm-tile, .fxp > .ov-bav-tile, .fxp > .ov-rsr-tile { grid-column: 1 / -1; }
 .us-ask { margin: 0 0 var(--sp-3); max-width: 70ch; font-size: var(--fs-md); line-height: 1.55; }
+
+/* ---------- Mùa altcoin và Độ rộng ở trang Coin (js/altseason-card.js) ---------- */
+.cr > .als-tile, .cr > .ov-bav-tile { grid-column: 1 / -1; }
+.als-top { display: grid; gap: var(--sp-3); }
+.als-tile .t-alt { --z: var(--up); } .als-tile .t-lean { --z: color-mix(in srgb, var(--up) 50%, var(--ref)); } .als-tile .t-mid { --z: color-mix(in srgb, var(--ceil) 40%, var(--ref)); } .als-tile .t-btc { --z: var(--ref); }
+.als-tile b[class^="t-"], .als-sc b, .als-lb { color: var(--z); }
+.als-now { padding: var(--sp-3) var(--sp-4); border-radius: var(--radius-sm); background: var(--bg-elev); border-left: 3px solid var(--z); }
+.als-tile p { margin: 0; }
+.als-sc b { font-size: 34px; line-height: 1.1; font-variant-numeric: tabular-nums; } .als-sc span { color: var(--text-dim); }
+.als-lb { font-size: var(--fs-lg); font-weight: 700; } .als-tx { margin-top: var(--sp-1) !important; font-size: var(--fs-md); line-height: 1.5; }
+.als-bar { position: relative; height: 12px; margin-top: var(--sp-2); border-radius: 6px; background: linear-gradient(90deg, var(--ref) 0 25%, var(--bg-elev) 25% 75%, var(--up) 75%); box-shadow: inset 0 0 0 1px var(--border); }
+.als-bar i { position: absolute; top: -4px; width: 5px; height: 20px; margin-left: -2px; border-radius: 3px; background: var(--text); box-shadow: 0 0 0 2px var(--bg-panel); }
+.als-ax, .als-x { display: flex; justify-content: space-between; gap: var(--sp-2); margin-top: var(--sp-1) !important; font-size: 11px; }
+.als-cmp { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); margin-top: var(--sp-3) !important; }
+.als-cmp li { display: grid; gap: 2px; padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-sm); background: var(--bg-elev); } .als-cmp span { font-size: var(--fs-xs); } .als-cmp b { font-size: var(--fs-lg); font-variant-numeric: tabular-nums; }
+.als-ch { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); margin: var(--sp-3) 0 var(--sp-2); font-size: var(--fs-sm); }
+.als-plot { position: relative; height: 200px; border-radius: var(--radius-sm); background: var(--bg-elev); outline: none; cursor: crosshair; touch-action: pan-y; overflow: hidden; }
+.als-plot:focus-visible { box-shadow: var(--ring); } .als-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.als-plot path { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; } .als-plot .ln { stroke: var(--accent); stroke-width: 2; } .als-plot .bk { stroke: var(--text-dim); stroke-width: 1.2; opacity: 0.75; }
+.als-plot .za { fill: var(--up); opacity: 0.12; } .als-plot .zb { fill: var(--ref); opacity: 0.12; }
+.als-lv { position: absolute; right: 4px; transform: translateY(-50%); font-size: 10px; color: var(--text-dim); pointer-events: none; }
+.als-cur { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--text); pointer-events: none; } .als-cur[hidden] { display: none; }
+.als-sp { margin-top: var(--sp-2) !important; font-size: var(--fs-sm); line-height: 1.5; }
+.als-two { display: grid; gap: var(--sp-3) var(--sp-5); margin-top: var(--sp-2); }
+.als-two li button, .als-lh { display: grid; grid-template-columns: 62px minmax(0, 1fr) 74px 62px; align-items: center; gap: var(--sp-2); width: 100%; }
+.als-lh { grid-template-columns: minmax(0, 1fr) 74px 62px; font-size: 11px; padding: 0 var(--sp-2); } .als-lh span + span { text-align: right; }
+.als-two li button { min-height: 36px; padding: 0 var(--sp-2); border: 0; border-radius: var(--radius-sm); background: none; color: var(--text); font: inherit; font-size: var(--fs-md); text-align: left; cursor: pointer; }
+.als-two li:nth-child(odd) button { background: var(--row-alt); } .als-two li button:focus-visible { outline: none; box-shadow: var(--ring); }
+.als-nm { display: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); }
+.als-b { display: block; height: 7px; } .als-b b { display: block; height: 100%; border-radius: 4px; background: currentColor; opacity: 0.75; }
+.als-v { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.als-ft { margin-top: var(--sp-3) !important; font-size: 11px; line-height: 1.45; }
+@media (hover: hover) { .als-two li button:hover { background: var(--row-hover); } }
+@media (min-width: 768px) {
+  .als-top { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); } .als-cmp { grid-template-columns: repeat(4, minmax(0, 1fr)); } .als-two { grid-template-columns: repeat(2, minmax(0, 1fr)); } .als-plot { height: 230px; }
+}
+@media (min-width: 1200px) { .als-nm { display: block; } .als-two li button { grid-template-columns: 62px minmax(0, 0.9fr) minmax(0, 1.2fr) 74px 62px; } }
+/* Màn hẹp: bảng Chứng quyền ở Tổng quan mã giữ cột Mã khi cuộn ngang, nút Mã đủ cao để chạm. */
+@media (max-width: 899px) {
+  .ov-peer-wrap > .ov-cw > :is(thead, tbody) > tr > :first-child { position: sticky; left: 0; z-index: 1; background: var(--bg-panel); box-shadow: inset -1px 0 0 var(--border); }
+  .ov-cw .ov-more { min-height: 36px; }
+}

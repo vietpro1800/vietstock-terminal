@@ -658,6 +658,21 @@
     if (r2.trades[0].reason !== 'market') throw new Error('mong đợi bán vì thị trường, nhận ' + r2.trades[0].reason);
   });
 
+  test('Chi phí vay (costs.carry): trừ theo ngày cho vị thế đòn bẩy / bán khống, không trừ khi mua không đòn bẩy', function () {
+    const n = 30;
+    const rows = []; for (let k = 0; k < n; k++) rows.push([100, 100]);
+    const bars = mkBars(rows);
+    const base = { buyFee: 0, sellFee: 0, sellTax: 0, settleDays: 0, shortable: true, unit: 1, lotSize: 1, feePerUnit: 0 };
+    const sig = { entry: flags(n, [2]), exit: flags(n, [22]) };
+    const r1 = bt.run(bars, { signals: sig, capital: 10000, costs: Object.assign({ margin: 1, carry: 0.1 }, base) });
+    if (Math.abs(r1.trades[0].pnl) > 1e-6) throw new Error('không đòn bẩy không trừ chi phí vay, nhận ' + r1.trades[0].pnl);
+    const r2 = bt.run(bars, { signals: sig, capital: 10000, costs: Object.assign({ margin: 0.5, carry: 0.1 }, base) });
+    const t = r2.trades[0];
+    const days = (bars[t.exitIndex - 1].time - bars[t.entryIndex].time) / 86400;
+    const want = t.shares * 100 * 0.5 * 0.1 * days / 365;
+    if (!(t.carry > 0) || Math.abs(t.carry - want) > 1e-6 || Math.abs(t.pnl + t.carry) > 1e-6) throw new Error('chi phí vay sai: ' + t.carry + ' / ' + want);
+  });
+
   // ---------- Báo cáo ----------
   const failed = results.filter(function (r) { return !r.ok; });
   if (isNode) {

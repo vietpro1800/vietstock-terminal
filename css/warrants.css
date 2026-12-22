@@ -258,7 +258,7 @@ rect.mch-fill { fill: var(--accent); }
 .cws-today .cwp-hint { margin: 0; }
 .cws-chip { font-variant-numeric: tabular-nums; }
 .cws .fup-h h2 { margin: 0; }
-.cws-table .cws-cond { white-space: normal; line-height: 1.5; }
+.cws-table .cws-cond { white-space: normal; line-height: 1.5; padding-top: 8px; padding-bottom: 8px; }
 .cws-table tbody tr[data-g], .cws-table tbody tr[data-set] { cursor: pointer; }
 .cws-table tr.is-on td { background: var(--accent-soft); }
 .cws-table tr.is-on td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
@@ -268,3 +268,11 @@ rect.mch-fill { fill: var(--accent); }
   .cwp-top #cwp-tabs button { flex: none; white-space: nowrap; padding: 0 11px; }
 }
 @media (min-width: 900px) { .cws-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* Màn hẹp: dòng đang chọn ở Kiểm chứng giữ nền + vạch nhấn ở ô dính; chip mở chứng quyền đủ cao; 6 ô thống kê chia 3 cột ở 768–899px. */
+@media (max-width: 899px) {
+  .table-scroll > table.cws-table > tbody > tr.is-on > td:first-child {
+    background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--bg-panel); box-shadow: inset 3px 0 0 var(--accent), inset -1px 0 0 var(--border);
+  }
+}
+@media (max-width: 767px) { .cws-chip { min-height: 36px; } }
+@media (min-width: 768px) and (max-width: 899px) { .cws-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
