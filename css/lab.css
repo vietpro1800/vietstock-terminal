@@ -228,3 +228,9 @@ html[data-theme="light"] {
 .lab-warn.bad { border-left-color: var(--down); }
 .lab-table .btn-sm { min-height: 32px; }
 .lab-h3 { margin: var(--sp-4) 0 var(--sp-2); font-size: var(--fs-base); }
+.lab-conds { display: grid; gap: var(--sp-3); }
+.lab-cond { display: grid; gap: 8px; }
+.lab-link { padding: 4px 0; border: 0; background: none; color: var(--accent); font: inherit; cursor: pointer; }
+.lab-maxh { max-height: 420px; overflow: auto; }
+.lab-maxh thead th { position: sticky; top: 0; z-index: 1; background: var(--bg-panel); }
+.lab-table tr.lab-click { cursor: pointer; }

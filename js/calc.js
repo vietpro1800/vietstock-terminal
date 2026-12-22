@@ -193,7 +193,7 @@
     const out = {
       qty: qty, raw: raw, limited: byCash < byRisk ? 'cash' : 'risk', value: qty * o.entry * mult, weight: qty * o.entry * mult / o.capital,
       loss: qty * lossPer, lossPct: qty * lossPer / o.capital, stopPct: (o.stop / o.entry - 1), breakeven: be, costs: qty * o.entry * mult * (fIn + fOut),
-      perLot: lossPer * lot, minCapital: lossPer * lot / o.risk,
+      perLot: lossPer * lot, minCapital: Math.max(lossPer * lot / o.risk, o.entry * mult * lot * (1 + (lev > 1 ? 0 : fIn)) / ((o.maxWeight || 1) * lev)),
     };
     if (o.target > 0 && (o.target - o.entry) * side > 0) {
       const g = pnl(o.target);
