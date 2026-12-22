@@ -885,6 +885,9 @@
     list.push({ id: 'spider', label: (VST.Spider && VST.Spider.prefOn() ? 'Tắt' : 'Bật') + ' hiệu ứng nhện', hint: 'Hiệu ứng', words: 'spider nhen hieu ung' });
     list.push(split ? { id: 'split:off', label: 'Bỏ chia đôi màn hình', hint: 'Về một trang', words: 'split chia doi' }
       : { id: 'split:on', label: 'Chia đôi màn hình', hint: 'Ghim trang này bên phải (màn từ 1200px)', words: 'split chia doi song song ghim' });
+    let pvOff = false;
+    try { pvOff = localStorage.getItem('vst.symPreview') === 'off'; } catch (e) { /* bỏ qua */ }
+    list.push({ id: 'preview', label: (pvOff ? 'Bật' : 'Tắt') + ' xem nhanh mã khi rê chuột', hint: 'Thẻ giá nhỏ khi giữ chuột trên mã', words: 'preview xem nhanh hover the gia' });
     list.push({ id: 'reload', label: 'Tải lại trang đang mở', hint: 'Lấy lại dữ liệu trang hiện tại', words: 'reload refresh tai lai lam moi' });
     list.push({ id: 'help', label: 'Bảng phím tắt', hint: 'Phím ?', words: 'help phim tat shortcut' });
     return list;
@@ -908,6 +911,11 @@
     else if (k === 'reload') { const f = frames[current]; if (f) { try { f.el.contentWindow.location.reload(); } catch (e) { /* bỏ qua */ } } }
     else if (k === 'help') openHelp();
     else if (k === 'split') setSplit(v === 'on' ? current : null);
+    else if (k === 'preview') {
+      let off = false;
+      try { off = localStorage.getItem('vst.symPreview') === 'off'; localStorage.setItem('vst.symPreview', off ? 'on' : 'off'); } catch (e) { /* bỏ qua */ }
+      toast(off ? 'Đã bật xem nhanh mã khi rê chuột.' : 'Đã tắt xem nhanh mã khi rê chuột.');
+    }
   }
 
   function renderPalette(keepScroll) {

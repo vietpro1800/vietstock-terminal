@@ -272,3 +272,14 @@
   .ptn-prob td small { display: block; }
 }
 
+
+/* Thẻ Mẫu hình kỹ thuật ở Tổng quan mã (js/pattern-card.js, tiền tố ptk-) */
+.ptk-tile, .ov-tile.ptk-tile { grid-column: 1 / -1; }
+.ptk-tile .ptn-dtabs { margin-top: 0; }
+.ptk-grid { display: grid; gap: var(--sp-3); }
+.ptk-grid > * { min-width: 0; }
+.ptk-side .ptn-desc-p:first-child { margin: 0 0 var(--sp-2); }
+.ptk-side .ptn-prob { margin-top: var(--sp-2); }
+.ptk-side .ptn-acts { margin-top: var(--sp-3); }
+.ptk-side .ptn-acts .btn { flex: 0 1 auto; min-height: 38px; }
+@media (min-width: 900px) { .ptk-grid { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--sp-5); align-items: start; } }

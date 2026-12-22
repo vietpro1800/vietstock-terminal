@@ -75,6 +75,7 @@ t('Khối lượng: lỗ khi cắt không vượt mức cho phép, tròn lô, gi
   assert.ok(C.position(Object.assign({}, o, { stop: 26000 })).error);
   assert.strictEqual(C.position(Object.assign({}, o, { capital: 5e6 })).qty, 0);
   near(C.position(Object.assign({}, o, { capital: 5e6 })).minCapital, p.perLot / 0.01, 1e-6);
+  near(C.position(Object.assign({}, o, { capital: 5e6, maxWeight: 0.1 })).minCapital, 25000 * 100 * 1.0015 / 0.1, 1e-3);
 });
 t('Bán khống + đòn bẩy: chiều lãi lỗ và giá cháy', () => {
   const p = C.position({ capital: 1000, risk: 0.02, entry: 100, stop: 105, target: 85, side: -1, lot: 0.001, leverage: 10, feeBuy: 0.0005, feeSell: 0.0005 });

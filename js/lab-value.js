@@ -179,7 +179,7 @@
       if (!(p.eps > 0) || !st.price) return '<p class="state-msg is-empty">Cần giá và EPS dương.</p>';
       if (!imp) return '<p class="lab-lead">ROE (' + F.pct(p.roe, 1) + ') không cao hơn lợi suất đòi hỏi (' + F.pct(p.r, 1) + '), nên công ty càng lớn cũng không làm cổ phiếu đáng giá hơn.</p><p class="lab-note">Với mức đòi hỏi này, giá trị chỉ khoảng EPS chia lợi suất: ' + $m(p.eps / p.r) + '.</p>';
       const past = st.fh && st.fh.gEps;
-      const cmp = past ? 'EPS ' + past.y + ' năm qua tăng ' + F.signed(past.g, 1) + ' mỗi năm.' : '';
+      const cmp = past ? 'EPS ' + past.y + ' năm qua ' + (past.g >= 0 ? 'tăng ' : 'giảm ') + F.pct(Math.abs(past.g), 1) + ' mỗi năm.' : '';
       if (imp.out === 'low') return '<p class="lab-lead">Giá thấp đến mức kể cả lợi nhuận <b>giảm 30% mỗi năm</b> trong ' + p.n + ' năm vẫn được tính vào giá.</p><p class="lab-note">' + cmp + ' Thường là thị trường nghi ngờ con số EPS hiện tại, hãy kiểm tra lãi bất thường.</p>';
       if (imp.out === 'high') return '<p class="lab-lead">Ngay cả khi lợi nhuận tăng <b>60% mỗi năm</b> trong ' + p.n + ' năm vẫn chưa đủ cho mức giá này.</p><p class="lab-note">' + cmp + '</p>';
       const diff = past ? imp.g - past.g : null;

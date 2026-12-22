@@ -49,6 +49,9 @@ VST.auth.guard().then(function () {
   const STOCK = {};
   U.stocks.forEach((r) => { STOCK[r[0]] = { symbol: r[0], ticker: r[1], name: r[2], sector: r[3], sp500: !!(r[4] & 1), ndx: !!(r[4] & 2) }; });
 
+  // Mẫu hình kỹ thuật của mã (js/pattern-card.js), tính trên nến 5 năm đã tải.
+  const patCard = VST.PatternCard({ body: $('usp-s-patbody'), note: $('usp-s-patnote'), statKey: 'vst.us-patterns.v1.stats', scanPage: 'us-patterns.html', display: (s) => shown(s) });
+
   const prefs = loadPrefs();
   const state = {
     quotes: {},
@@ -470,6 +473,7 @@ VST.auth.guard().then(function () {
     savePrefs();
     state.symBars = null;
     state.symErr = '';
+    patCard.reset(sym);
     setMode(sym);
     renderSymAll();
     if (!initial) window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -480,9 +484,11 @@ VST.auth.guard().then(function () {
         const [bars] = await Promise.all([longBars(sym), longBars('SPX').catch(() => null)]);
         if (state.sym !== want) return;
         state.symBars = bars;
+        patCard.setBars(sym, bars, { minPct: VST.config.patterns.us.minPct });
       } catch (e) {
         if (state.sym !== want) return;
         state.symErr = e.message || 'Chưa tải được dữ liệu mã.';
+        patCard.setBars(sym, null);
         throw e;
       } finally {
         if (state.sym === want) renderSymAll();
