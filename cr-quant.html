@@ -202,6 +202,19 @@
           </select>
         </label>
       </div>
+      <div class="form-row">
+        <label class="form-field">
+          <span>Chia vốn mỗi lệnh</span>
+          <select id="qt-sizemode" class="input">
+            <option value="equal">Theo tỷ trọng cố định</option>
+            <option value="vol">Theo biến động (rủi ro 1% vốn mỗi lệnh)</option>
+          </select>
+        </label>
+        <label class="form-field">
+          <span>Cắt lỗ theo ATR (số lần ATR 20)</span>
+          <input id="qt-atrstop" class="input" type="number" inputmode="decimal" min="0" max="10" step="0.5" placeholder="Tắt">
+        </label>
+      </div>
 
       <details class="bt-costs">
         <summary>Phí giao dịch</summary>
@@ -282,6 +295,14 @@
         </div>
         <p id="qt-wf-verdict" class="qt-verdict"></p>
         <div class="table-scroll"><table id="qt-wf-table" class="board bt-table"></table></div>
+        <div class="qt-wfo-box">
+          <button id="qt-wfo-run" type="button" class="btn">Tối ưu tham số có kiểm chứng</button>
+          <p class="form-hint">Chia thời gian thành 5 đoạn. Ở mỗi đoạn, chọn tham số có Sharpe tốt nhất trên toàn bộ dữ liệu trước đó
+            (lưới quanh tham số mặc định), rồi chạy đoạn đó bằng tham số vừa chọn. Ghép các đoạn lại là kết quả "như thật": tham số luôn
+            được chọn trước khi biết tương lai. Chỉ dùng cho chiến lược có sẵn.</p>
+          <p id="qt-wfo-verdict" class="qt-verdict" hidden></p>
+          <div class="table-scroll"><table id="qt-wfo-table" class="board bt-table"></table></div>
+        </div>
         <p class="form-hint">Giai đoạn chạy thử và giai đoạn kiểm chứng chạy riêng với cùng vốn và cùng tham số. Nếu bạn chỉnh tham số
           cho đến khi giai đoạn chạy thử đẹp thì giai đoạn kiểm chứng mới là thước đo thật. Các đoạn liên tiếp cho biết lãi có đều
           qua thời gian hay chỉ đến từ một quãng ngắn.</p>

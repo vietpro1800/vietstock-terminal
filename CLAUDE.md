@@ -416,6 +416,10 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     từ khi mua (`#qt-trail`, lý do `trail`), `marketMa` + `marketExit` bộ lọc xu hướng thị trường (`#qt-mkt`, `#qt-mkt-exit`, `#qf-mkt`, `#qf-mkt-exit`: chỉ mua khi chỉ số `data.market`
     trên SMA 50/100/200, tùy chọn bán hết / giữ tiền, lý do `market`); kết quả có `stats` (số lệnh bị chặn, phí + thuế + trượt giá, thời gian có vốn) và `marketUp`.
     `summary(res, ppy)` thêm Sortino, Calmar, lãi/lỗ TB, kỳ vọng mỗi lệnh, `exposure`, `costsPaid`; `sliceMetrics(res, from)` chỉ số giai đoạn kiểm chứng (30% thời gian cuối);
+    `sizing: 'vol'` chia vốn theo biến động (rủi ro `riskPct` 1% vốn trên 2 × ATR 20 phiên, tối đa tỷ trọng mỗi lệnh; ô `#qt-sizemode`), `atrStop` cắt lỗ dưới giá vốn − k × ATR 20 (`#qt-atrstop`);
+    `monteCarlo(trades, { fraction })` xáo trộn lệnh 1.000 lần (dòng cuối ô `#qt-edge`), `tstat` của lãi mỗi lệnh (< 1,5 → `weak`);
+    **Tối ưu tham số có kiểm chứng** (nút `#qt-wfo-run` trong khung Kiểm chứng, `runWfo`): `optCandidates` lưới tối đa 2 tham số số quanh mặc định (× 0,5–2), `wfoSplits` 5 đoạn neo,
+    mỗi đoạn chọn bộ Sharpe tốt nhất trên dữ liệu trước (`optScore`, ≥ 5 lệnh) rồi chạy đoạn sau, `chainEquity` ghép các đoạn, so với tham số mặc định.
     `edge(m, oos, bench)` → `edge` / `weak` / `none` / `few` (ô `#qt-edge` dưới mô tả kết quả, cột "Đánh giá" của Xếp hạng chiến lược, mặc định xếp theo Sharpe giai đoạn kiểm chứng `oosSharpe`).
     Kiểm thử: `node tests/quant.test.js` (phải đạt hết nếu sửa `quant.js` hoặc `backtest.js`).
   - **Hôm nay – mã báo mua** (từ 18/12/2026 là tab "Hôm nay" của Quant VN, `quant.html?tab=daily`; `daily.html` chỉ còn chuyển hướng, quyền cũ `daily` / `scan` vẫn mở Quant qua `LEGACY_PERMS`;
