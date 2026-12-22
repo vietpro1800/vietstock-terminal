@@ -170,16 +170,16 @@
     routes = {};
     routes[GH + '/index.json'] = st.idx; routes[GH + '/2026/11.json'] = st.nov;
     routes[VND + '?q=code:HPG'] = vndNov();
-    routes[VND + '?q=tradingDate:2026-11-25&size=2000&page=1'] = { totalPages: 2, data: [
+    routes[VND + '?q=type:STOCK~tradingDate:2026-11-25&size=2000&page=1'] = { totalPages: 2, data: [
       { code: 'HPG', tradingDate: '2026-11-25', buyVol: 600, sellVol: 200, buyVal: 12e6, sellVal: 4e6 },
       { code: 'AAA', tradingDate: '2026-11-25', buyVol: 0, sellVol: 0, buyVal: 0, sellVal: 0 } ] };
-    routes[VND + '?q=tradingDate:2026-11-25&size=2000&page=2'] = { totalPages: 2, data: [
+    routes[VND + '?q=type:STOCK~tradingDate:2026-11-25&size=2000&page=2'] = { totalPages: 2, data: [
       { code: 'SHS', tradingDate: '2026-11-25', buyVol: 10, sellVol: 20, buyVal: 1e5, sellVal: 2e5 } ] };
-    routes[VND + '?q=tradingDate:2026-11-26'] = { totalPages: 1, data: [
+    routes[VND + '?q=type:STOCK~tradingDate:2026-11-26'] = { totalPages: 1, data: [
       { code: 'HPG', tradingDate: '2026-11-26', buyVol: 1, sellVol: 2, buyVal: 3e6, sellVal: 1e6 } ] };
-    routes[VND + '?q=tradingDate:2026-11-23'] = { totalPages: 1, data: [
+    routes[VND + '?q=type:STOCK~tradingDate:2026-11-23'] = { totalPages: 1, data: [
       { code: 'HPG', tradingDate: '2026-11-23', buyVol: 0, sellVol: 0, buyVal: 0, sellVal: 0 } ] };
-    routes[VND + '?q=tradingDate:'] = { data: [] };
+    routes[VND + '?q=type:STOCK~tradingDate:'] = { data: [] };
     const days = ['2026-11-20', '2026-11-23', '2026-11-25', '2026-11-26'];
     const r = await new VST.ForeignSource({ storeKey: null }).getMarket(20, days, Date.UTC(2026, 11, 12, 3, 0));
     eq(r.source, 'VNDirect');
@@ -194,14 +194,28 @@
     const mem = {};
     globalThis.localStorage = { getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); } };
     routes = {};
-    routes[VND + '?q=tradingDate:2026-11-25'] = { totalPages: 1, data: [{ code: 'HPG', tradingDate: '2026-11-25', buyVol: 1, sellVol: 0, buyVal: 5e6, sellVal: 0 }] };
+    routes[VND + '?q=type:STOCK~tradingDate:2026-11-25'] = { totalPages: 1, data: [{ code: 'HPG', tradingDate: '2026-11-25', buyVol: 1, sellVol: 0, buyVal: 5e6, sellVal: 0 }] };
     const now = Date.UTC(2026, 11, 12, 3, 0);
     await new VST.ForeignSource().getMarket(20, ['2026-11-25'], now);
-    ok(/2026-11-25/.test(mem['vst.foreign.market.v1'] || ''), 'đã lưu');
+    ok(/2026-11-25/.test(mem['vst.foreign.market.v2'] || ''), 'đã lưu');
     routes = {};
     const r = await new VST.ForeignSource().getMarket(20, ['2026-11-25'], now);
     eq(r.rows.length, 1); eq(r.rows[0].buyVal, 5e6);
     delete globalThis.localStorage;
+  });
+
+  await test('getMarket: dùng dòng tổng cổ phiếu 3 sàn (một lệnh), không cộng dòng chỉ số / phái sinh', async function () {
+    routes = {};
+    const row = (code, date, b, sl, type) => ({ code: code, type: type || 'SECURITIES', tradingDate: date, buyVol: b, sellVol: sl, buyVal: b * 1e4, sellVal: sl * 1e4 });
+    routes[VND + '?q=code:STOCK_HOSE,STOCK_HNX,STOCK_UPCOM~tradingDate:gte:2026-12-21'] = { data: [
+      row('STOCK_HOSE', '2026-12-22', 100, 40), row('STOCK_HNX', '2026-12-22', 5, 6), row('STOCK_UPCOM', '2026-12-22', 1, 0),
+      row('VNINDEX', '2026-12-22', 999, 0, 'INDEX')] };
+    routes[VND + '?q=type:STOCK~tradingDate:2026-12-21'] = { totalPages: 1, data: [
+      row('HPG', '2026-12-21', 10, 30, 'STOCK'), row('VN30', '2026-12-21', 500, 1, 'INDEX'), row('41I1H1000', '2026-12-21', 500, 1, 'FU')] };
+    const r = await new VST.ForeignSource({ storeKey: null }).getMarket(20, ['2026-12-21', '2026-12-22'], Date.UTC(2026, 11, 22, 17, 0));
+    eq(r.rows.map(key).join(), '2026-12-21,2026-12-22');
+    eq(r.rows[0].netVol, -20); eq(r.rows[1].buyVol, 106); eq(r.rows[1].net, 60 * 1e4);
+    ok(VST.ForeignSource.isStock({ code: 'HPG' }) && !VST.ForeignSource.isStock({ code: 'STOCK_HOSE' }) && !VST.ForeignSource.isStock({ code: 'VN30F1M', type: 'FU' }), 'isStock');
   });
 
   await test('vnToday: trước 15:30 giờ VN chưa hết phiên', function () {

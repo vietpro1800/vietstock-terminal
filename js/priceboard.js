@@ -88,6 +88,20 @@ window.VST = window.VST || {};
   // exchange: 'all' | 'hose' | 'hnx' | 'upcom'. Trả { has (nguồn có trường thỏa thuận), items (mã có lệnh, GT giảm dần),
   // totals: { sàn → { vol, value, count, match (GTGD khớp lệnh), share (thỏa thuận / (khớp + thỏa thuận)) } } (có cả 'all') }.
   // Giá TB = GT / KL (nghìn đồng), so với tham chiếu %.
+  // Từ nến ngày của chỉ số: { ref: giá đóng cửa phiên trước ngày day0, close: giá đóng cửa của chính ngày đó (chưa có → null) }.
+  // day0 = 0 giờ VN của phiên (Unix giây).
+  function dailyRef(daily, day0) {
+    const key = (t) => Math.floor((t + 7 * 3600) / 86400);
+    const k = key(day0);
+    const out = { ref: null, close: null };
+    (daily || []).forEach(function (b) {
+      if (!b || !(b.close > 0)) return;
+      if (key(b.time) < k) out.ref = b.close;
+      else if (key(b.time) === k) out.close = b.close;
+    });
+    return out;
+  }
+
   function putThrough(rows, exchange) {
     const ex = exchange || 'all';
     const totals = {};
@@ -120,7 +134,7 @@ window.VST = window.VST || {};
     return { has: has, items: items, totals: totals };
   }
 
-  VST.priceboard = { tickSize: tickSize, priceLimits: priceLimits, priceClass: priceClass, normExchange: normExchange, sortOrder: sortOrder, putThrough: putThrough };
+  VST.priceboard = { tickSize: tickSize, priceLimits: priceLimits, priceClass: priceClass, normExchange: normExchange, sortOrder: sortOrder, putThrough: putThrough, dailyRef: dailyRef };
 
   class PriceTable {
     // opts: { onOpen(symbol), onPin(symbol), isPinned(symbol) }

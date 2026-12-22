@@ -720,6 +720,7 @@ html.auth-checking::after {
 }
 
 /* ---------- Nút chung ---------- */
+.btn[hidden], .status[hidden], .mc-dlg-tools[hidden] { display: none; }
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   min-height: 42px; padding: 0 16px;

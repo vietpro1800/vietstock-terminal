@@ -1,7 +1,7 @@
 // Đồng hồ phiên giao dịch cổ phiếu HOSE (giờ VN) cho thanh trạng thái thị trường dưới cùng khung (js/market-bar.js).
 // Hàm thuần, không DOM, không mạng — chạy được trong Node. Nghỉ thứ Bảy, Chủ nhật và ngày lễ (ước tính theo luật, xem holidays()).
 //   holidays(năm) → { 'YYYY-MM-DD': tên } — Tết Dương lịch 1/1, Tết Nguyên đán (ngày cuối năm âm lịch → mùng 4, 5 ngày, rơi cuối tuần thì bù),
-//                 Giỗ Tổ 10/3 âm lịch, 30/4, 1/5, Quốc khánh 2/9 (+ 1/9); lễ rơi vào thứ Bảy / Chủ nhật thì nghỉ bù ngày làm việc kế tiếp.
+//                 Giỗ Tổ 10/3 âm lịch, 30/4, 1/5, Quốc khánh 2/9 (+ 1/9), Ngày Văn hóa Việt Nam 24/11 (từ 2026); lễ rơi vào thứ Bảy / Chủ nhật thì nghỉ bù ngày làm việc kế tiếp.
 //                 Lịch âm tính theo thuật toán Hồ Ngọc Đức (múi giờ +7). Lịch nghỉ thật do Bộ LĐ-TB-XH / Sở GDCK công bố hằng năm có thể khác:
 //                 sửa bằng VST.config.marketHolidays = { add: ['YYYY-MM-DD', …], remove: [...] } (nạp config.js trước thanh trạng thái).
 //   isTradingDay(ms) → true nếu ngày (giờ VN) có giao dịch.
@@ -115,8 +115,10 @@
     // Quốc khánh nghỉ 2 ngày (2/9 và 1/9 hoặc 3/9 do Chính phủ chọn): ước tính lấy ngày nối với cuối tuần nếu có, không thì 1/9.
     const qk = new Date(Date.UTC(year, 8, 2)).getUTCDay();
     add(Date.UTC(year, 8, qk === 4 ? 3 : 1), 'Quốc khánh', true);
+    // Ngày Văn hóa Việt Nam 24/11: nghỉ hưởng lương hằng năm từ 2026 (HOSE, HNX nghỉ giao dịch 24/11/2026).
+    if (year >= 2026) fixed(11, 24, 'Ngày Văn hóa Việt Nam');
     const cfg = (VST.config && VST.config.marketHolidays) || {};
-    (cfg.add || []).forEach(function (s) { if (String(s).slice(0, 4) === String(year)) out[s] = 'Nghỉ lễ'; });
+    (cfg.add || []).forEach(function (s) { if (String(s).slice(0, 4) === String(year)) out[String(s).slice(0, 10)] = String(s).slice(11) || 'Nghỉ lễ'; }); // 'YYYY-MM-DD Tên ngày lễ'
     (cfg.remove || []).forEach(function (s) { delete out[s]; });
     cache[year] = out;
     return out;

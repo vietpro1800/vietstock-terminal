@@ -229,8 +229,18 @@ VST.auth.guard().then(function () {
 
   function loadQuotes() {
     return run('quotes', async function () {
-      const q = await src.quotes(quoteSymbols());
-      if (!Object.keys(q).length) throw new Error('Chưa tải được giá');
+      let q = {};
+      try {
+        q = await src.quotes(quoteSymbols());
+        if (!Object.keys(q).length) throw new Error('Chưa tải được giá');
+      } catch (e) {
+        if (!state.quotesAt) {
+          $('usp-live').textContent = 'Chưa có giá';
+          if (state.histDone) marketFailed(e.message);
+          renderWatch();
+        }
+        throw e;
+      }
       Object.assign(state.quotes, q);
       state.quotesAt = Date.now();
       renderLive();
@@ -248,14 +258,18 @@ VST.auth.guard().then(function () {
       const syms = INDEX_TILES.map((t) => t.id).concat(CHART_IDX, U.sectors.map(sectorEtf), ['SPY']).filter((s, i, a) => s && a.indexOf(s) === i);
       const res = await src.getHistoryBatch(syms, { resolution: 'D', days: 400 }, null, 4);
       let ok = 0;
+      state.histDone = true;
       Object.keys(res).forEach(function (s) { if (res[s].bars) { state.hist[s] = res[s].bars; ok++; } });
       renderStrip();
       renderSectors();
       renderIndexChart();
       renderChartSum();
+      if (!ok && !state.quotesAt && state.errors.quotes) marketFailed(state.errors.quotes);
       if (!ok) throw new Error((res[syms[0]] && res[syms[0]].error && res[syms[0]].error.message) || 'Chưa tải được lịch sử');
     });
   }
+
+  function marketFailed(msg) { VST.ui.boxesFailed(['usp-strip', 'usp-sectors'], msg); }
 
   function loadScreener() {
     return run('screener', async function () {
@@ -441,6 +455,12 @@ VST.auth.guard().then(function () {
     document.title = (sym ? shown(sym) + ' · ' : '') + 'Chứng khoán Mỹ · ThảoChi Stock';
     if (!sym) { renderIndexChart(); window.scrollTo({ top: 0 }); }
   }
+
+  // Khung mở lại us.html?symbol=AAPL khi trang đang chạy: đổi mã ngay, không tải lại trang.
+  VST.pageNav = function (search) {
+    const s = toSymbol(new URLSearchParams(search).get('symbol') || '');
+    if (s) openSymbol(s);
+  };
 
   function openSymbol(sym, initial) {
     state.recent = [sym].concat(state.recent.filter((s) => s !== sym)).slice(0, 6);

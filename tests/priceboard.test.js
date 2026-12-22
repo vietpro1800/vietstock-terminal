@@ -88,6 +88,14 @@
     eq(pb.putThrough({ X: { symbol: 'X', exchange: 'hose', value: 1, ptVol: null } }, 'all').has, false, 'nguồn không có trường');
   });
 
+  test('dailyRef: tham chiếu và giá đóng cửa chính thức từ nến ngày', function () {
+    const day = (s) => Date.parse(s + 'T00:00:00+07:00') / 1000;
+    const daily = [{ time: day('2026-12-18'), close: 120 }, { time: day('2026-12-21'), close: 119.66 }, { time: day('2026-12-22') + 3600, close: 119.39 }];
+    eq(JSON.stringify(pb.dailyRef(daily, day('2026-12-22'))), JSON.stringify({ ref: 119.66, close: 119.39 }));
+    eq(JSON.stringify(pb.dailyRef(daily.slice(0, 2), day('2026-12-22'))), JSON.stringify({ ref: 119.66, close: null }), 'nến ngày chưa có phiên này');
+    eq(JSON.stringify(pb.dailyRef(null, day('2026-12-22'))), JSON.stringify({ ref: null, close: null }));
+  });
+
   const failed = results.filter((r) => !r.ok);
   if (isNode) {
     results.forEach((r) => console.log((r.ok ? '✓ ' : '✗ ') + r.name + (r.ok ? '' : ' — ' + r.err)));

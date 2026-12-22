@@ -190,6 +190,7 @@ VST.auth.guard().then(function (ctx) {
   function loadLive(force) {
     return run('live', async function () {
       const res = await Promise.allSettled([src.live(force), src.goldTicker(force)]);
+      state.liveDone = true;
       if (res[1].status === 'fulfilled') state.goldTick = res[1].value;
       if (res[0].status === 'fulfilled') {
         state.live = res[0].value;
@@ -202,6 +203,7 @@ VST.auth.guard().then(function (ctx) {
       checkAlerts();
       if (res[0].status === 'rejected' && !state.live) {
         showNotice('Chưa lấy được tỷ giá: ' + res[0].reason.message);
+        if (!state.series) VST.ui.boxesFailed(['fxp-rows'], 'Chưa tải được tỷ giá, sẽ thử lại sau.');
         throw res[0].reason;
       }
     });
@@ -210,7 +212,11 @@ VST.auth.guard().then(function (ctx) {
   function loadEcb(force) {
     return run('ecb', async function () {
       const from = dateStr(Date.now() - 400 * DAY);
-      const r = await src.ecb(from, force);
+      let r;
+      try { r = await src.ecb(from, force); } catch (e) {
+        if (!state.series) VST.ui.boxesFailed(['fxp-str', 'fxp-heat', 'fxp-corr'], 'Chưa tải được lịch sử tỷ giá ECB, sẽ thử lại sau.');
+        throw e;
+      }
       state.ecbSeries = r.series;
       mergeSeries();
       renderAll();
@@ -604,7 +610,7 @@ VST.auth.guard().then(function (ctx) {
     const xau = goldUsd();
     const usdVnd = state.vcb ? state.vcb.sell : null;
     if (xau == null) {
-      if (state.last.live && !state.loading) box.innerHTML = '<p class="fxp-wait dim">Chưa lấy được giá vàng thế giới.</p>';
+      if (state.liveDone) box.innerHTML = '<p class="fxp-wait dim">Chưa lấy được giá vàng thế giới.</p>';
       return;
     }
     const g = F.goldVnd(xau, usdVnd);

@@ -495,9 +495,11 @@ VST.auth.guard().then(function (ctx) {
 
   async function loadIndices() {
     const res = await Promise.all(cfg.indices.map(function (ix) {
-      return source.getHistory(ix.symbol, INTRADAY_TF)
-        .catch(() => source.getHistory(ix.symbol, INTRADAY_FALLBACK))
-        .then((bars) => ({ bars: bars }), (err) => ({ error: err }));
+      // Nến ngày: giá đóng cửa chính thức và tham chiếu (nến phút của UPCoM lệch với giá đóng cửa sàn công bố).
+      return Promise.all([
+        source.getHistory(ix.symbol, INTRADAY_TF).catch(() => source.getHistory(ix.symbol, INTRADAY_FALLBACK)),
+        source.getHistory(ix.symbol, { label: 'Ngày', resolution: 'D', days: 20 }).catch(() => null),
+      ]).then((x) => ({ bars: x[0], daily: x[1] }), (err) => ({ error: err }));
     }));
     res.forEach(function (r, i) { renderIndex(i, r); });
     return res.some((r) => r.bars) ? true : 'partial';
@@ -515,7 +517,11 @@ VST.auth.guard().then(function (ctx) {
     card.title = '';
     card.classList.add('has-data');
     const day = sessionOf(r.bars);
-    const last = day.bars[day.bars.length - 1].close;
+    const d = VST.priceboard.dailyRef(r.daily, day.day0);
+    if (d.ref > 0) day.ref = d.ref;
+    const end = day.bars[day.bars.length - 1];
+    const last = d.close > 0 ? d.close : end.close;
+    if (last !== end.close) day.bars = day.bars.slice(0, -1).concat(Object.assign({}, end, { close: last }));
     const chg = last - day.ref;
     const cls = chg > 0.005 ? 'up' : chg < -0.005 ? 'down' : 'ref';
     const sign = chg > 0.005 ? '+' : '';

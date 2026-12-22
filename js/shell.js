@@ -329,7 +329,8 @@
   }
 
   function parseUrl() {
-    const h = decodeURIComponent(location.hash.slice(1));
+    let h = location.hash.slice(1);
+    try { h = decodeURIComponent(h); } catch (e) { /* địa chỉ có ký tự % sai: dùng nguyên văn */ }
     const q = h.indexOf('?');
     let id = q >= 0 ? h.slice(0, q) : h;
     let search = q >= 0 ? h.slice(q) : '';
@@ -445,7 +446,9 @@
       try { dash = f.el.contentWindow.VST && f.el.contentWindow.VST.dashboard; } catch (e) { /* bỏ qua */ }
       try { pageNav = f.el.contentWindow.VST && f.el.contentWindow.VST.pageNav; } catch (e) { /* bỏ qua */ }
       if (id === 'dashboard' && sym && dash) dash.selectSymbol(sym.trim().toUpperCase(), qs.get('tab'));
-      else if (pageNav && !f.loading && /^\?tab=[a-z-]+$/.test(search)) pageNav(search); // chỉ đổi tab (Quant): không tải lại
+      else if (pageNav && !f.loading && (/^\?tab=[a-z-]+$/.test(search) || ((id === 'overview' || id === 'us') && /^\?symbol=[^&]+$/.test(search)))) {
+        pageNav(search); // chỉ đổi tab (Quant) hoặc mở mã (Tổng quan VN / Mỹ): không tải lại trang
+      }
       else if (search !== f.search) { f.loading = true; f.el.src = frameUrl(id, search); }
       f.search = search;
     }
