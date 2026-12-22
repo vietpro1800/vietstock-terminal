@@ -188,6 +188,7 @@ VST.auth.guard().then(function (ctx) {
         ' (trung vị ' + pct(r.medianRet) + ')' + (r.avgAlpha != null ? ', so với VN-Index cùng thời gian ' + pct(r.avgAlpha) : '') +
         ', giữ TB ' + num(r.avgHold, 1) + ' phiên.',
       [seg(r.high, 'Điểm từ 70'), seg(r.low, 'Điểm dưới 70')].filter(Boolean).join('; ') + (r.blocked ? '; ' + r.blocked + ' lần mở cửa ở trần không mua được.' : '.'),
+      [seg(r.up, 'Khi VN-Index trên MA50'), seg(r.down, 'dưới MA50')].filter(Boolean).join('; ') + (r.up.trades || r.down.trades ? '.' : ''),
       good ? 'Luật đang có lợi thế trong giai đoạn này.'
         : bad ? 'Luật đang <b>không hiệu quả</b> trong giai đoạn này (sau phí, thuế, trượt giá): nên đứng ngoài hoặc chỉ mua mã điểm cao khi thị trường tăng.'
           : 'Kết quả chưa rõ ràng (ít lệnh hoặc lãi mỏng).',

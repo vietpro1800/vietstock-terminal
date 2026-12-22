@@ -34,7 +34,7 @@
         }).join('') + '</div>' +
         '<div class="form-field"><span>Khoảng thống kê</span><div data-r="period"></div></div>' +
         '<label class="lab-check" data-r="exwrap"><input type="checkbox" data-r="ex"' + (st.ex ? ' checked' : '') + '><span data-r="exlabel"></span></label>' +
-        '<details class="lab-details" open><summary>Cách đọc</summary><ul>' +
+        '<details class="lab-details"><summary>Cách đọc</summary><ul>' +
           '<li><b>Trung bình</b>: lợi suất trung bình của tháng đó qua các năm. <b>Tỷ lệ tăng</b>: bao nhiêu phần trăm số năm tháng đó tăng.</li>' +
           '<li>Dấu <b class="sig">●</b> nghĩa là mức trung bình khác 0 rõ rệt về thống kê (p &lt; 5%). Không có dấu thì rất có thể chỉ là ngẫu nhiên.</li>' +
           '<li>Xem 12 tháng cùng lúc thì cứ 20 phép thử có 1 phép "có ý nghĩa" do may rủi, nên đừng mua bán chỉ vì một ô xanh.</li>' +
