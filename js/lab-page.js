@@ -1,129 +1,14 @@
 // Trang Phòng phân tích (lab.html: Chứng khoán VN; fx-lab.html, cr-lab.html, us-lab.html: Forex & Vàng, Coin, Chứng khoán Mỹ).
-// File này: khung trang (tab công cụ, dòng báo, ô tìm mã, bộ nhớ nến dùng chung). Mỗi công cụ ở một file js/lab-<tên>.js,
+// File này: khung trang (tab công cụ, dòng báo, ô tìm mã). Phần dùng chung ở js/lab-core.js; mỗi công cụ ở một file js/lab-<tên>.js
 // tự đăng ký vào VST.labTools: { id, label, markets?, mount(pane, env) → { show() } | undefined }.
-// env = { mk ('vn' | 'fx' | 'cr' | 'us'), def (VST.markets hoặc bản VN), data, profile, store, fmt, el, symbolBox, chips, seg }.
+// env = { mk ('vn' | 'fx' | 'cr' | 'us'), def (VST.markets, null với VN), data, profile, store, fmt, symbolBox, seg… }.
 // Mở thẳng công cụ: lab.html?tab=correl; kèm mã: ?tab=season&symbol=HPG.
 (function (root) {
   'use strict';
-  const VST = root.VST = root.VST || {};
-  VST.labTools = VST.labTools || [];
-  const esc = VST.escapeHtml || VST.labChart.esc;
-
-  // ---------- Định dạng số kiểu Việt Nam ----------
-  const fmt = {
-    num: function (v, d) { return v == null || !isFinite(v) ? '–' : v.toLocaleString('vi-VN', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); },
-    // v là tỷ lệ (0,05 = 5%).
-    pct: function (v, d) { return v == null || !isFinite(v) ? '–' : (v * 100).toFixed(d == null ? 1 : d).replace('.', ',') + '%'; },
-    signed: function (v, d) { return v == null || !isFinite(v) ? '–' : (v > 0 ? '+' : v < 0 ? '−' : '') + (Math.abs(v) * 100).toFixed(d == null ? 1 : d).replace('.', ',') + '%'; },
-    dec: function (v, d) { return v == null || !isFinite(v) ? '–' : (v < 0 ? '−' : '') + Math.abs(v).toFixed(d == null ? 2 : d).replace('.', ','); },
-    cls: function (v) { return v == null || !isFinite(v) || v === 0 ? '' : v > 0 ? 'up' : 'down'; },
-    // Tiền đồng rút gọn: 1.250.000.000 → 1,25 tỷ.
-    vnd: function (v) {
-      if (v == null || !isFinite(v)) return '–';
-      const a = Math.abs(v);
-      if (a >= 1e9) return fmt.trim(v / 1e9, 2) + ' tỷ';
-      if (a >= 1e6) return fmt.trim(v / 1e6, 1) + ' triệu';
-      return Math.round(v).toLocaleString('vi-VN') + ' đ';
-    },
-    trim: function (v, d) { return v.toLocaleString('vi-VN', { maximumFractionDigits: d }); },
-  };
-
-  // Đọc số người dùng gõ: "1.250.000,5" (kiểu VN) hoặc "1250000.5"; rỗng / sai → null.
-  function parseNum(s) {
-    s = String(s == null ? '' : s).trim().replace(/\s|đ|%|usd/gi, '').replace(/−/g, '-');
-    if (!s) return null;
-    if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');
-    else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
-    const v = Number(s);
-    return isFinite(v) ? v : null;
-  }
-
-  // ---------- Kho nhớ lựa chọn (localStorage, mỗi thị trường một khóa) ----------
-  function makeStore(mk) {
-    const KEY = 'vst.lab.' + mk + '.v1';
-    let o = null;
-    try { o = JSON.parse(localStorage.getItem(KEY)); } catch (e) { o = null; }
-    o = o && typeof o === 'object' ? o : {};
-    return {
-      get: function (k, d) { return o[k] === undefined || o[k] === null ? d : o[k]; },
-      set: function (k, v) { o[k] = v; try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { /* đầy: bỏ qua */ } },
-    };
-  }
-
-  // ---------- Nến ngày dùng chung cho mọi công cụ ----------
-  // load(mã, số năm | 0 = toàn bộ) → Promise<nến>; bản dài hơn đã tải thì cắt ra dùng. many(mã[], năm, onProgress) → { mã: { bars } | { error } }.
-  const MAX_FROM = Date.UTC(2000, 6, 1) / 1000;
-  function makeData() {
-    const vn = new VST.VndirectSource({ batchSize: 6 });
-    const world = VST.WorldSource && VST.assets ? new VST.WorldSource((VST.config && VST.config.globalAssets) || []) : null;
-    const mem = {}; // mã → { from, p, at }
-    function isWorld(sym) { return !!(world && world.has(sym)); }
-    function load(sym, years) {
-      const now = Math.floor(Date.now() / 1000);
-      const from = years ? Math.max(MAX_FROM, now - Math.round(years * 365.25) * 86400) : MAX_FROM;
-      const hit = mem[sym];
-      const cut = function (bars) { return bars.filter(function (b) { return b.time >= from - 86400; }); };
-      if (hit && hit.from <= from + 86400 && Date.now() - hit.at < 20 * 60000) return hit.p.then(cut);
-      const src = isWorld(sym) ? world : vn;
-      const p = src.getHistoryRange(sym, from, now + 3600);
-      mem[sym] = { from: from, p: p, at: Date.now() };
-      p.catch(function () { if (mem[sym] && mem[sym].p === p) delete mem[sym]; });
-      return p.then(cut);
-    }
-    async function many(symbols, years, onProgress) {
-      const out = {};
-      let next = 0, done = 0;
-      const worker = async function () {
-        while (next < symbols.length) {
-          const s = symbols[next++];
-          try { out[s] = { bars: await load(s, years) }; } catch (e) { out[s] = { error: e }; }
-          done++;
-          if (onProgress) onProgress(done, symbols.length);
-        }
-      };
-      await Promise.all(Array.from({ length: Math.min(6, symbols.length) }, worker));
-      return out;
-    }
-    return { load: load, many: many, isWorld: isWorld, vn: vn, world: world };
-  }
-
-  // ---------- Mã ----------
-  const INDEX_NAME = { VNINDEX: 'VN-Index', VN30: 'VN30', HNX: 'HNX-Index', HNX30: 'HNX30', UPCOM: 'UPCoM-Index', VN30F1M: 'VN30F1M', VN30F2M: 'VN30F2M' };
-  function isVn(s) { return !!INDEX_NAME[s] || !!(VST.universe && VST.universe.info[s]); }
-  function normSymbol(raw, prefer) {
-    const s = String(raw || '').trim();
-    if (!s) return null;
-    const A = VST.assets;
-    const up = s.toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (!prefer && isVn(up)) return up;
-    const c = A ? A.canonical(s, isVn, prefer || null) : up;
-    if (c && (isVn(c) || (A && A.world(c)))) return c;
-    return isVn(up) ? up : null;
-  }
-  function nameOf(sym) {
-    if (INDEX_NAME[sym]) return INDEX_NAME[sym];
-    const w = VST.assets && VST.assets.world(sym);
-    if (!w) return sym;
-    if (w.type === 'fx') return sym.slice(0, 3) + '/' + sym.slice(3);
-    if (w.type === 'crypto') return sym.replace(/USDT?$/, '');
-    if (sym === 'XAUUSD') return 'Vàng';
-    return w.type === 'us' ? (w.kind === 'index' ? w.name : w.ticker) : w.name.replace(/ \(.*\)$/, '');
-  }
-
-  // Tải chuỗi về máy thành file.
-  function download(name, text, type) {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([text], { type: type || 'text/csv;charset=utf-8' }));
-    a.download = name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
-  }
-
-  VST.lab = { download: download, fmt: fmt, parseNum: parseNum, normSymbol: normSymbol, nameOf: nameOf, isVn: isVn, makeStore: makeStore, makeData: makeData, INDEX_NAME: INDEX_NAME };
-
+  const VST = root.VST;
   if (typeof document === 'undefined' || !document.getElementById('lab')) return;
+  const esc = VST.labChart.esc;
+  const L = VST.lab, fmt = L.fmt, parseNum = L.parseNum, normSymbol = L.normSymbol, nameOf = L.nameOf, makeStore = L.makeStore, makeData = L.makeData;
 
   VST.auth.guard().then(function (ctx) {
     const page = document.documentElement.dataset.page || 'lab';
