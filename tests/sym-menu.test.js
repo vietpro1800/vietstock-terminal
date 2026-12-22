@@ -42,5 +42,9 @@ eq(M.setNote(N, 'HPG', '   ', 6), {}, 'ghi chú rỗng = xóa');
 eq(M.setNote({}, 'HPG', 'x'.repeat(900), 1).HPG.text.length, 500, 'ghi chú tối đa 500 ký tự');
 let big = {}; for (let i = 0; i < 301; i++) big = M.setNote(big, 'M' + String(i).padStart(3, '0'), 'a', i);
 eq([Object.keys(big).length, !!big.M000, !!big.M300], [300, false, true], 'quá 300 mã bỏ ghi chú cũ nhất');
+eq(M.hrefSymbol('dashboard.html?symbol=hpg'), 'HPG', 'mã trong link');
+eq(M.hrefSymbol('overview.html?tab=x&symbol=VN30F1M#a'), 'VN30F1M', 'mã sau tham số khác');
+eq(M.hrefSymbol('https://site.com/x.html?symbol=HPG'), '', 'link ngoài bỏ qua');
+eq(M.hrefSymbol('dashboard.html?tab=analysis'), '', 'không có mã');
 if (fail) { console.error(fail + ' lỗi'); process.exit(1); }
 console.log('Tất cả đạt.');
