@@ -450,6 +450,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     Hàm thuần `js/warrants.js` (`VST.warrants`: Black-Scholes quyền mua kiểu Âu, `impliedVol`, `histVol`, `analyze` hòa vốn / trạng thái / đòn bẩy / Greeks / xác suất, `payoff`, `scenario`, `ivHistory`, `filter`, `PRESETS`, `byGroup`, `expiries`, `alternatives`, `notes`, `parsePaste`, `toCsv`;
     giá CW theo đồng), `js/futures.js` (`VST.futures`: `contracts` 4 hợp đồng + mã KRX, `lastTradingDay` thứ Năm tuần thứ 3 (nghỉ lễ lùi), `basisSeries`, `basisStats`, `byExpiry`, `fairValue`, `trade`, `sizing`, `hedge`, `parseSsi`),
     `js/mini-chart.js` (`VST.miniChart(el, opts)`: đường / cột / mốc, 2 trục, vạch dò, không phụ thuộc trang), logic `js/warrants-page.js`, `js/futures-page.js`; cấu hình `VST.config.warrants`.
+    Nút **Soạn bản tin** (`js/cw-bulletin.js`, `VST.cwBulletin.build(d, { variant })`, hộp `#cwp-news`, lớp `cwd-news`): viết sẵn bản tin CW + PS theo văn báo cáo, gọi phiên là "hôm qua", tiêu đề 4–8 chữ đổi theo ngày, không ký hiệu định dạng, thiếu số thì bỏ câu; kiểm thử `node tests/cw-bulletin.test.js`.
     Xem bố cục không cần đăng nhập: `tests/warrants-preview.html`. Kiểm thử: `node tests/warrants.test.js`.
   - **Hôm nay – mã báo mua** (từ 18/12/2026 là tab "Hôm nay" của Quant VN, `quant.html?tab=daily`; `daily.html` chỉ còn chuyển hướng, quyền cũ `daily` / `scan` vẫn mở Quant qua `LEGACY_PERMS`;
     lớp CSS `dly-`): một bảng duy nhất, top 5–10 mã đang báo điểm mua cho kiểu mua nhanh giữ ngắn. Không có vùng mua/cắt lỗ/mục
