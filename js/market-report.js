@@ -23,7 +23,7 @@ window.VST = window.VST || {};
 
   // Đồ thị đường VN-Index 120 phiên + MA20 / MA50, nền theo nhịp thị trường, cột khối lượng.
   function chart(r) {
-    const all = r.bul.bars, bars = all.slice(-N), n = bars.length, W = 640, H = 250, VH = 44, R = 56, pw = W - R, bw = pw / n;
+    const all = r.bul.bars, bars = all.slice(-N), n = bars.length, W = 640, H = 470, VH = 72, R = 56, pw = W - R, bw = pw / n;
     const st = {};
     ((r.timing && r.timing.days) || []).forEach((x) => { st[key(x.time)] = x; });
     const sma = (k) => bars.map((b, i) => { const e = all.length - n + i + 1; if (e < k) return null; let s = 0; for (let j = e - k; j < e; j++) s += all[j].close; return s / k; });
