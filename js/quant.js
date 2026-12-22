@@ -816,6 +816,10 @@
         exitIndex: ei, exitTime: x.bars[ei].time, exitPrice: x.bars[ei].close, shares: p.shares,
         cost: p.cost, proceeds: v, pnl: v - p.cost, pnlPct: (v - p.cost) / p.cost, sessions: ei - p.index,
         reason: 'open', open: true,
+        // Mức bán bảo vệ hiện tại (giá đóng cửa dưới mức này thì bán): cao nhất trong cắt lỗ %, cắt lỗ ATR, cắt lỗ động.
+        stop: Math.max(sl ? p.price * (1 - sl) : 0, p.stopPx || 0, trail ? p.peak * (1 - trail) : 0) || null,
+        target: tp ? p.price * (1 + tp) : null,
+        pendingExit: p.exitReason || null,
       });
     });
     trades.sort(function (a, b) { return a.entryTime - b.entryTime || (a.symbol < b.symbol ? -1 : 1); });

@@ -1389,7 +1389,18 @@ VST.auth.guard().then(function (ctx) {
       ? '<p class="small"><b class="down">' + esc(BENCH_LABEL) + ' đang dưới MA' + conf.marketMa + '</b>: theo bộ lọc thị trường, chưa mua mới' +
         (conf.marketExit ? ' và nên giữ tiền.' : '.') + '</p>'
       : mUp === true ? '<p class="small"><b class="up">' + esc(BENCH_LABEL) + ' đang trên MA' + conf.marketMa + '</b>: bộ lọc thị trường cho phép mua.</p>' : '';
-    box.innerHTML = mNote + list(sig.buy, 'up', 'Tín hiệu mua') + list(sig.sell, 'down', 'Tín hiệu bán') +
+    const held = state.last && state.last.res ? state.last.res.trades.filter((t) => t.open) : [];
+    const heldHtml = held.length
+      ? '<p class="small"><b>Đang nắm giữ theo chiến lược (' + held.length + ')</b></p><div class="table-scroll"><table class="board bt-table"><thead><tr>' +
+        '<th>Mã</th><th>Ngày mua</th><th class="num">Giá vốn</th><th class="num">Giá cuối</th><th class="num">Lãi/lỗ</th><th class="num">Bán nếu đóng cửa dưới</th>' +
+        '<th class="num">Chốt lời</th></tr></thead><tbody>' +
+        held.slice(0, 40).map((t) => '<tr><td><button type="button" class="qt-link" data-sym="' + esc(t.symbol) + '">' + esc(MK ? M.display(t.symbol) : t.symbol) + '</button>' +
+          (t.pendingExit ? ' <span class="down small">chờ bán (' + esc(REASON[t.pendingExit] || t.pendingExit) + ')</span>' : '') + '</td>' +
+          '<td>' + fmtDate(t.entryTime) + '</td><td class="num">' + fmtPrice(t.entryPrice, t.symbol) + '</td><td class="num">' + fmtPrice(t.exitPrice, t.symbol) + '</td>' +
+          '<td class="num ' + tone(t.pnlPct) + '">' + signedPct(t.pnlPct) + '</td><td class="num">' + (t.stop ? fmtPrice(t.stop, t.symbol) : '—') + '</td>' +
+          '<td class="num">' + (t.target ? fmtPrice(t.target, t.symbol) : '—') + '</td></tr>').join('') + '</tbody></table></div>'
+      : '';
+    box.innerHTML = mNote + list(sig.buy, 'up', 'Tín hiệu mua') + list(sig.sell, 'down', 'Tín hiệu bán') + heldHtml +
       '<p class="form-hint">Tín hiệu theo giá đóng cửa phiên gần nhất; nếu vào lệnh thì khớp ở phiên kế tiếp.</p>';
     box.querySelectorAll('[data-sym]').forEach(function (b) {
       b.addEventListener('click', function () { VST.nav.open('dashboard.html?symbol=' + encodeURIComponent(b.dataset.sym)); });
