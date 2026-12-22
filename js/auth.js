@@ -314,14 +314,17 @@ window.VST = window.VST || {};
     { id: 'macro', label: 'Vĩ mô', desc: 'Lịch kinh tế, tin và số liệu vĩ mô thế giới', markets: ['vn', 'fx'] },
     { id: 'forex', label: 'Forex & Vàng', tab: 'Tổng quan', desc: 'Tỷ giá, sức mạnh tiền tệ, vàng, lãi suất, lịch kinh tế', markets: ['fx'] },
     { id: 'fx-quant', label: 'Quant Forex & Vàng', tab: 'Quant', desc: 'Backtest cả rổ hoặc một cặp (đòn bẩy, bán khống), xếp hạng chiến lược, cảnh báo mua bán và cảnh báo giá, lọc cặp tiền và vàng, xoay vòng nhân tố', markets: ['fx'], perm: 'forex' },
+    { id: 'fx-patterns', label: 'Quét mẫu hình Forex & Vàng', tab: 'Mẫu hình', desc: 'Quét mẫu hình giá, giao cắt MA, phân kỳ trên cặp tiền và vàng', markets: ['fx'], perm: 'forex' },
     { id: 'fx-lab', label: 'Phòng phân tích Forex & Vàng', tab: 'Phòng phân tích', desc: 'Mùa vụ, tương quan, tối ưu danh mục cặp tiền, vàng, dầu', markets: ['fx'], perm: 'forex' },
     { id: 'crypto', label: 'Coin', tab: 'Tổng quan', desc: 'Tiền mã hóa: giá realtime, sợ hãi tham lam, bản đồ nhiệt, funding', markets: ['cr'] },
     { id: 'cr-quant', label: 'Quant Coin', tab: 'Quant', desc: 'Backtest cả rổ hoặc một coin (đòn bẩy, bán khống), xếp hạng chiến lược, cảnh báo mua bán và cảnh báo giá, lọc coin, xoay vòng nhân tố', markets: ['cr'], perm: 'crypto' },
+    { id: 'cr-patterns', label: 'Quét mẫu hình Coin', tab: 'Mẫu hình', desc: 'Quét mẫu hình giá, nến, phân kỳ, khối lượng trên top coin; xác suất quá khứ', markets: ['cr'], perm: 'crypto' },
     { id: 'cr-lab', label: 'Phòng phân tích Coin', tab: 'Phòng phân tích', desc: 'Mùa vụ, tương quan, tối ưu danh mục coin', markets: ['cr'], perm: 'crypto' },
     { id: 'us', label: 'Chứng khoán Mỹ', tab: 'Tổng quan', desc: 'Chỉ số Mỹ, độ rộng S&P 500, ngành, top tăng giảm, tổng quan từng mã', markets: ['us'] },
     { id: 'us-heatmap', label: 'Bản đồ nhiệt Mỹ', tab: 'Bản đồ nhiệt', desc: 'S&P 500, Nasdaq 100 theo ngành, diện tích theo vốn hóa', markets: ['us'], perm: 'us' },
     { id: 'us-rrg', label: 'RRG Mỹ', tab: 'RRG', desc: 'Sức mạnh tương đối 11 ngành và cổ phiếu Mỹ so với S&P 500', markets: ['us'], perm: 'us' },
     { id: 'us-quant', label: 'Quant Chứng khoán Mỹ', tab: 'Quant', desc: 'Backtest, xếp hạng chiến lược, cảnh báo mua bán và cảnh báo giá, lọc cổ phiếu Mỹ, xoay vòng nhân tố', markets: ['us'], perm: 'us' },
+    { id: 'us-patterns', label: 'Quét mẫu hình Mỹ', tab: 'Mẫu hình', desc: 'Quét mẫu hình giá, nến, phân kỳ, khối lượng trên Nasdaq 100, S&P 500; xác suất quá khứ', markets: ['us'], perm: 'us' },
     { id: 'us-lab', label: 'Phòng phân tích Chứng khoán Mỹ', tab: 'Phòng phân tích', desc: 'Mùa vụ, tương quan, beta, tối ưu danh mục cổ phiếu, ETF Mỹ', markets: ['us'], perm: 'us' },
     { id: 'us-paper', label: 'Danh mục giả lập Mỹ', tab: 'Danh mục giả lập', desc: 'Giao dịch giả lập cổ phiếu, ETF Mỹ theo chiến lược', markets: ['us'], perm: 'paper', also: 'us' },
     { id: 'temple', label: 'Khấn mã', desc: 'Thắp nhang, gõ mõ, xin xăm, gieo quẻ tử vi' },
@@ -334,11 +337,11 @@ window.VST = window.VST || {};
   const MARKETS = [
     { id: 'vn', label: 'Chứng khoán VN', short: 'Chứng khoán', home: 'overview', dock: ['overview', 'priceboard', 'dashboard', 'reader'], chart: 'VNINDEX' },
     { id: 'fx', label: 'Forex & Vàng', short: 'Forex & Vàng', home: 'forex', dock: ['forex', 'dashboard', 'fx-quant', 'reader'], chart: 'XAUUSD',
-      order: ['forex', 'dashboard', 'fx-quant', 'fx-lab', 'reader', 'macro'] },
+      order: ['forex', 'dashboard', 'fx-quant', 'fx-patterns', 'fx-lab', 'reader', 'macro'] },
     { id: 'cr', label: 'Coin', short: 'Coin', home: 'crypto', dock: ['crypto', 'dashboard', 'cr-quant', 'reader'], chart: 'BTCUSD',
-      order: ['crypto', 'dashboard', 'cr-quant', 'cr-lab', 'reader'] },
+      order: ['crypto', 'dashboard', 'cr-quant', 'cr-patterns', 'cr-lab', 'reader'] },
     { id: 'us', label: 'Chứng khoán Mỹ', short: 'CK Mỹ', home: 'us', dock: ['us', 'dashboard', 'us-heatmap', 'us-quant'], chart: 'SPX',
-      order: ['us', 'dashboard', 'us-heatmap', 'us-rrg', 'us-quant', 'us-lab', 'us-paper'] },
+      order: ['us', 'dashboard', 'us-heatmap', 'us-rrg', 'us-quant', 'us-patterns', 'us-lab', 'us-paper'] },
   ];
 
   // Trang đã gộp vào trang khác: id cũ → { id trang mới, tab }. Link, lối tắt, trang mở lần cuối còn lưu id cũ đều mở trang mới
