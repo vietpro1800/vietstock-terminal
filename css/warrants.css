@@ -242,3 +242,20 @@ rect.mch-fill { fill: var(--accent); }
   .cwd-news .cwd-actions { position: sticky; bottom: 0; padding: var(--sp-2) 0; background: var(--bg-panel); }
   .cwp-chip { min-height: 36px; }
 }
+
+/* ===== Kiểm chứng ===== */
+.cws-h { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); margin-bottom: var(--sp-3); }
+.cws .cws-h h2 { margin: 0; }
+.cws-stats { margin-top: var(--sp-3); }
+.cws-today { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: var(--sp-4); }
+.cws-today .cwp-hint { margin: 0; }
+.cws-chip { font-variant-numeric: tabular-nums; }
+.cws-table tbody tr[data-g] { cursor: pointer; }
+.cws-table tr.is-on td { background: var(--accent-soft); }
+.cws-table tr.is-on td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.cws-table .cws-gh th { padding-top: var(--sp-3); text-align: left; color: var(--text); font-size: var(--fs-sm); background: none; position: static; }
+@media (max-width: 599px) {
+  .cwp-top #cwp-tabs { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .cwp-top #cwp-tabs button { flex: none; white-space: nowrap; padding: 0 11px; }
+}
+@media (min-width: 900px) { .cws-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
