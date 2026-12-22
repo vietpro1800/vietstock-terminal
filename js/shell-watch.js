@@ -1,0 +1,178 @@
+// Danh mục theo dõi nổi ở khung ứng dụng (máy tính từ 1200px): ngăn bên phải mở được ở mọi trang (nút trên thanh, Alt+W,
+// lệnh trong ô tìm nhanh). Danh sách = danh mục theo dõi của Đồ thị kỹ thuật (localStorage 'vst.board.v1' = { list },
+// chưa lưu thì VST.config.boardSymbols). Giá: nến ngày VndirectSource (giá cuối + so với phiên trước), cổ phiếu cập nhật
+// realtime qua VST.SsiBoardFeed khi ngăn đang mở và tab đang hiện. Bấm dòng → Đồ thị kỹ thuật (khi chia đôi màn hình mà
+// Đồ thị đang ghim bên phải thì chỉ đổi mã bên đó). Chuột phải / rê chuột: menu và thẻ xem nhanh của js/sym-menu.js.
+// Trạng thái mở lưu 'vst.shell.wl.v1'. Hàm thuần: VST.shellWatch.rows(list, quotes).
+(function () {
+  'use strict';
+  const VST = (window.VST = window.VST || {});
+  const KEY = 'vst.board.v1', OPEN_KEY = 'vst.shell.wl.v1', MAX = 50;
+  const RE = /^[A-Z0-9]{2,10}$/;
+
+  // Dòng hiển thị: [{ symbol, price, chg, pct }] theo thứ tự danh mục; mã chưa có giá giữ null. Hàm thuần.
+  function rows(list, quotes) {
+    const q = quotes || {};
+    return (list || []).map(function (s) {
+      const x = q[s] || {};
+      return { symbol: s, price: x.price == null ? null : x.price, chg: x.chg == null ? null : x.chg, pct: x.pct == null ? null : x.pct };
+    });
+  }
+  // Danh mục đọc từ localStorage (đã dọn): mã hợp lệ, không trùng, tối đa 50.
+  function clean(list) {
+    const out = [];
+    (Array.isArray(list) ? list : []).forEach(function (s) {
+      const v = String(s || '').trim().toUpperCase();
+      if (RE.test(v) && out.indexOf(v) < 0 && out.length < MAX) out.push(v);
+    });
+    return out;
+  }
+  VST.shellWatch = { rows: rows, clean: clean };
+  if (typeof document === 'undefined' || !document.body || !document.body.classList.contains('shell')) return;
+
+  const mq = window.matchMedia ? window.matchMedia('(min-width: 1200px)') : null;
+  const quotes = {};
+  let box = null, open = false, feed = null, loaded = {}, list = [];
+
+  function read() {
+    let v = null;
+    try { v = JSON.parse(localStorage.getItem(KEY)); } catch (e) { v = null; }
+    return v && Array.isArray(v.list) ? clean(v.list) : clean((VST.config && VST.config.boardSymbols) || []);
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+  function fmt(v, d) { return v == null || !isFinite(v) ? '–' : Number(v).toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d }); }
+  function cls(v) { return v == null || !isFinite(v) || Math.abs(v) < 1e-9 ? 'ref' : v > 0 ? 'up' : 'down'; }
+  function isStock(s) { return !!(VST.universe && VST.universe.info && VST.universe.info[s]); }
+
+  function render() {
+    if (!box) return;
+    const body = box.querySelector('tbody');
+    const rs = rows(list, quotes);
+    body.innerHTML = rs.length ? rs.map(function (r) {
+      const d = r.price != null && r.price >= 1000 ? 0 : 2;
+      return '<tr data-sym="' + esc(r.symbol) + '" tabindex="0"><td class="swl-s">' + esc(r.symbol) + '</td>' +
+        '<td class="num ' + cls(r.chg) + '">' + fmt(r.price, d) + '</td>' +
+        '<td class="num ' + cls(r.chg) + '">' + (r.pct == null ? '–' : (r.pct > 0 ? '+' : '') + fmt(r.pct, 2) + '%') + '</td></tr>';
+    }).join('') : '<tr><td colspan="3"><p class="state-msg is-empty">Danh mục trống. Thêm mã ở Đồ thị kỹ thuật hoặc chuột phải vào một mã → Thêm vào danh mục theo dõi.</p></td></tr>';
+  }
+
+  function flash(sym, up) {
+    const tr = box && box.querySelector('tr[data-sym="' + sym + '"]');
+    if (!tr) return;
+    tr.classList.remove('px-flash-up', 'px-flash-down');
+    void tr.offsetWidth;
+    tr.classList.add(up ? 'px-flash-up' : 'px-flash-down');
+  }
+
+  async function loadDaily() {
+    if (!VST.VndirectSource) return;
+    const src = new VST.VndirectSource();
+    const todo = list.filter((s) => !loaded[s] || Date.now() - loaded[s] > 300000);
+    for (let i = 0; i < todo.length; i += 4) {
+      await Promise.all(todo.slice(i, i + 4).map(async function (s) {
+        try {
+          const b = await src.getHistory(s, { resolution: 'D', days: 10 });
+          if (!b || !b.length) return;
+          const last = b[b.length - 1], prev = b.length > 1 ? b[b.length - 2] : null;
+          if (!quotes[s] || !quotes[s].live) quotes[s] = { price: last.close, chg: prev ? last.close - prev.close : null, pct: prev ? (last.close / prev.close - 1) * 100 : null };
+          loaded[s] = Date.now();
+        } catch (e) { /* mã không có dữ liệu: để trống */ }
+      }));
+      if (open) render();
+    }
+  }
+
+  function live(on) {
+    if (!VST.SsiBoardFeed) return;
+    if (!feed) feed = new VST.SsiBoardFeed();
+    const syms = on ? list.filter(isStock) : [];
+    feed.watch(syms, function (q) {
+      if (!q || !q.symbol || !(q.price > 0)) return;
+      const old = quotes[q.symbol];
+      quotes[q.symbol] = { price: q.price, chg: q.change, pct: q.pct, live: true };
+      if (!open) return;
+      render();
+      if (old && old.price != null && old.price !== q.price) flash(q.symbol, q.price > old.price);
+    });
+  }
+
+  function build() {
+    const frames = document.getElementById('shell-frames');
+    if (!frames || box) return;
+    const wrap = document.createElement('div');
+    wrap.className = 'shell-body';
+    frames.parentNode.insertBefore(wrap, frames);
+    wrap.appendChild(frames);
+    box = document.createElement('aside');
+    box.className = 'shell-wl';
+    box.id = 'shell-wl';
+    box.setAttribute('aria-label', 'Danh mục theo dõi');
+    box.hidden = true;
+    box.innerHTML = '<div class="swl-head"><b>Danh mục theo dõi</b><span class="swl-live dim"></span>' +
+      '<button type="button" class="swl-x" data-act="close" title="Đóng (Alt+W)" aria-label="Đóng danh mục">×</button></div>' +
+      '<div class="swl-scroll"><table class="swl-table"><thead><tr><th>Mã</th><th class="num">Giá</th><th class="num">%</th></tr></thead><tbody></tbody></table></div>' +
+      '<p class="swl-foot dim">Bấm mã để mở Đồ thị kỹ thuật · chuột phải để xem thêm.</p>';
+    wrap.appendChild(box);
+    box.addEventListener('click', function (e) {
+      if (e.target.closest('[data-act="close"]')) { toggle(false); return; }
+      const tr = e.target.closest('tr[data-sym]');
+      if (tr && VST.shell) VST.shell.open('dashboard', '?symbol=' + encodeURIComponent(tr.dataset.sym));
+    });
+    box.addEventListener('keydown', function (e) {
+      const tr = e.target.closest && e.target.closest('tr[data-sym]');
+      if (tr && e.key === 'Enter' && VST.shell) VST.shell.open('dashboard', '?symbol=' + encodeURIComponent(tr.dataset.sym));
+    });
+  }
+
+  function toggle(on) {
+    if (on == null) on = !open;
+    if (on && mq && !mq.matches) on = false;
+    build();
+    open = !!on;
+    box.hidden = !open;
+    document.body.classList.toggle('has-wl', open);
+    try { localStorage.setItem(OPEN_KEY, open ? '1' : '0'); } catch (e) { /* bỏ qua */ }
+    const b = document.getElementById('shell-wl-btn');
+    if (b) b.setAttribute('aria-pressed', open ? 'true' : 'false');
+    if (open) { list = read(); render(); loadDaily(); live(!document.hidden); } else live(false);
+    try { setTimeout(function () { window.dispatchEvent(new Event('resize')); }, 30); } catch (e) { /* bỏ qua */ }
+  }
+
+  function setupButton() {
+    const theme = document.getElementById('shell-theme-btn');
+    if (!theme || document.getElementById('shell-wl-btn')) return;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.id = 'shell-wl-btn';
+    b.className = 'shell-fx-btn shell-wl-btn';
+    b.title = 'Danh mục theo dõi nổi (Alt+W)';
+    b.setAttribute('aria-pressed', 'false');
+    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M4 12h10M4 18h7M17 8l2 2 3-4M17 17l1.5-3 1.5 3"/></svg><span class="sr-only">Danh mục theo dõi nổi</span>';
+    b.addEventListener('click', function () { toggle(); });
+    theme.parentNode.insertBefore(b, theme);
+  }
+
+  window.addEventListener('storage', function (e) {
+    if (e.key === KEY && open) { list = read(); render(); loadDaily(); live(!document.hidden); }
+  });
+  document.addEventListener('visibilitychange', function () { if (open) live(!document.hidden); });
+  if (mq) {
+    const onMq = function () { if (!mq.matches && open) toggle(false); };
+    if (mq.addEventListener) mq.addEventListener('change', onMq); else if (mq.addListener) mq.addListener(onMq);
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyW') { e.preventDefault(); toggle(); }
+  });
+  // Đợi khung đăng nhập xong (html bỏ auth-checking) rồi mới gắn nút / mở lại theo lần trước.
+  (function wait(n) {
+    if (document.documentElement.classList.contains('auth-checking') && n < 200) { setTimeout(function () { wait(n + 1); }, 150); return; }
+    if (document.documentElement.classList.contains('auth-checking')) return;
+    setupButton();
+    let was = false;
+    try { was = localStorage.getItem(OPEN_KEY) === '1'; } catch (e) { was = false; }
+    if (was) setTimeout(function () { toggle(true); }, 1200);
+  })(0);
+  VST.shellWatch.toggle = toggle;
+  if (VST.shell) VST.shell.watch = function () { toggle(); };
+  VST.shellWatch.isOpen = function () { return open; };
+})();

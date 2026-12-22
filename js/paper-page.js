@@ -275,6 +275,7 @@ VST.auth.guard().then(function (ctx) {
     if (c.takeProfit) extra.push('chốt lời ' + fmtNum(c.takeProfit, 0, 1) + '%');
     if (c.trailStop) extra.push('cắt lỗ động ' + fmtNum(c.trailStop, 0, 1) + '%');
     if (c.atrStop) extra.push('cắt lỗ ' + fmtNum(c.atrStop, 0, 1) + ' ATR');
+    if (c.marketMa) extra.push('chỉ mua khi chỉ số trên MA' + c.marketMa + (c.marketExit ? ', dưới thì bán' : ''));
     if (c.symbols.some(isDeriv)) extra.push('phái sinh: ' + bt.DIRECTION_LABELS[c.direction || 'long'].toLowerCase());
     if (US && c.direction && c.direction !== 'long') extra.push(bt.DIRECTION_LABELS[c.direction].toLowerCase());
     return st.name + ' (' + params + ')' + (extra.length ? ', ' + extra.join(', ') : '') +
@@ -565,6 +566,8 @@ VST.auth.guard().then(function (ctx) {
         takeProfit: $('pp-f-tp').value,
         trailStop: state.formRaw ? state.formRaw.trailStop : 0,
         atrStop: state.formRaw ? state.formRaw.atrStop : 0,
+        marketMa: state.formRaw ? state.formRaw.marketMa : 0,
+        marketExit: state.formRaw ? state.formRaw.marketExit : false,
         direction: $('pp-f-direction').value,
       }, normOpts());
     } catch (err) {

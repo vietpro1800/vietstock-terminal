@@ -190,6 +190,9 @@
   const LINH_TINH = [10, 10, 3, 10];
   const CO_QUA = [[2, 10], [5, 1], [8, 4], [11, 7]]; // theo (chi + 1) / 3: Hợi Tý Sửu, Dần Mão Thìn, Tỵ Ngọ Mùi, Thân Dậu Tuất
   const TIEU_HAN = [10, 7, 4, 1];
+  // Mệnh chủ theo chi cung Mệnh, Thân chủ theo chi năm sinh.
+  const MENH_CHU = ['Tham Lang', 'Cự Môn', 'Lộc Tồn', 'Văn Khúc', 'Liêm Trinh', 'Vũ Khúc', 'Phá Quân', 'Vũ Khúc', 'Liêm Trinh', 'Văn Khúc', 'Lộc Tồn', 'Cự Môn'];
+  const THAN_CHU = ['Hỏa Tinh', 'Thiên Tướng', 'Thiên Lương', 'Thiên Đồng', 'Văn Xương', 'Thiên Cơ', 'Hỏa Tinh', 'Thiên Tướng', 'Thiên Lương', 'Thiên Đồng', 'Văn Xương', 'Thiên Cơ'];
 
   function chartPro(birth, opts) {
     const c = T.chart(birth);
@@ -255,6 +258,7 @@
       stars: S, palaces: palaces, forward: forward, tuan: tuan, triet: triet,
       view: { year: viewYear, name: T.canChiName(vy.can, vy.chi), can: vy.can, chi: vy.chi, tuoi: tuoi, daiVan: daiNow, tieuHan: tieuHan, luuHoa: luuHoa, luuLoc: luuLoc },
       cucRel: cucRel, thuanLy: thuanLy, thanCung: T.CUNG[mod(c.than - c.menh, 12)],
+      menhChu: MENH_CHU[c.menh], thanChu: THAN_CHU[yc.chi],
     });
   }
 
