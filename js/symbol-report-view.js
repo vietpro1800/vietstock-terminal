@@ -66,6 +66,7 @@ window.VST = window.VST || {};
     document.documentElement.classList.add('srv-open');
     box.querySelector('[data-act="close"]').focus();
     try {
+      await need('indicators.js', () => !!VST.indicators);
       await need('tech-report.js', () => !!VST.techReport);
       await need('symbol-report.js', () => !!VST.symbolReport);
       const r = VST.symbolReport.build(await collect());
@@ -77,7 +78,9 @@ window.VST = window.VST || {};
       msg.hidden = true; fr.hidden = false; pb.disabled = false;
     } catch (e) {
       msg.className = 'state-msg is-error';
-      msg.textContent = (e && e.message) || 'Không lập được báo cáo.';
+      // Lỗi lập trình (TypeError…) không hiện nguyên văn tiếng Anh cho người dùng.
+      if (e instanceof TypeError || e instanceof ReferenceError) console.error(e);
+      msg.textContent = (e && e.message && !(e instanceof TypeError || e instanceof ReferenceError) && e.message) || 'Không lập được báo cáo này. Thử tải lại trang rồi bấm lại.';
     }
   }
 
