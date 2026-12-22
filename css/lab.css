@@ -33,6 +33,7 @@ html[data-theme="light"] {
 .lab-seg { flex-wrap: wrap; }
 .lab-seg button { flex: 1 1 auto; min-height: 36px; white-space: nowrap; }
 .lab-check { display: flex; align-items: center; gap: 8px; min-height: var(--tap); font-size: var(--fs-md); cursor: pointer; }
+.lab-check[hidden] { display: none; }
 .lab-check input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); flex: none; }
 
 /* Thẻ kết quả */
@@ -49,6 +50,7 @@ html[data-theme="light"] {
 .lab-title span { color: var(--text-dim); font-size: var(--fs-sm); }
 .lab-grid2 { display: grid; gap: var(--gutter); min-width: 0; }
 .lab-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 4px; font-size: var(--fs-sm); color: var(--text-dim); }
+.lab-legend em { font-style: normal; }
 .lab-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .lab-legend i { width: 14px; height: 3px; border-radius: 2px; background: currentColor; }
 .lab-legend i.dash { background: repeating-linear-gradient(90deg, currentColor 0 4px, transparent 4px 7px); }
@@ -60,6 +62,7 @@ html[data-theme="light"] {
 .lab-kpi { padding: 10px 12px; background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius-sm); min-width: 0; }
 .lab-kpi span { display: block; font-size: var(--fs-sm); color: var(--text-dim); }
 .lab-kpi b { display: block; margin-top: 2px; font-size: 19px; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.lab-kpi b b { display: inline; margin: 0; font-size: 12px; vertical-align: 3px; }
 .lab-kpi small { display: block; font-size: var(--fs-xs); color: var(--text-dim); }
 
 /* Bảng số liệu */
@@ -159,3 +162,21 @@ html[data-theme="light"] {
   body.fitpage-xl .lab { grid-template-rows: auto minmax(0, 1fr); }
   body.fitpage-xl .lab-pane { grid-template-columns: 320px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); align-items: stretch; min-height: 0; }
 }
+
+/* Thẻ lựa chọn (cách chia tỷ trọng, phương pháp) */
+.lab-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--sp-2); }
+.lab-opt { display: grid; align-content: start; gap: 3px; padding: 11px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-elev); text-align: left; font-size: var(--fs-sm); cursor: pointer; transition: border-color 0.15s, background 0.15s; }
+.lab-opt:hover { border-color: var(--border-strong); }
+.lab-opt.active { border-color: var(--accent); background: var(--accent-soft); }
+.lab-opt b { display: flex; align-items: center; gap: 7px; font-size: var(--fs-base); }
+.lab-opt b i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.lab-opt small { min-height: 32px; margin-bottom: 3px; font-size: var(--fs-xs); line-height: 1.45; color: var(--text-dim); }
+.lab-opt span { display: flex; justify-content: space-between; gap: 8px; font-variant-numeric: tabular-nums; font-weight: 600; }
+.lab-opt em { font-style: normal; font-weight: 400; color: var(--text-dim); }
+.lab-dbars { display: grid; gap: 9px; }
+.lab-db { display: grid; grid-template-columns: minmax(56px, 90px) minmax(0, 1fr); align-items: center; gap: 8px; font-size: var(--fs-md); }
+.lab-db > div { display: grid; grid-template-columns: minmax(0, 1fr) 52px; align-items: center; gap: 2px 8px; }
+.lab-db .lab-hb-t { height: 8px; }
+.lab-db b { text-align: right; font-size: var(--fs-sm); font-weight: 600; font-variant-numeric: tabular-nums; }
+.lab-form4 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; }
+@media (min-width: 900px) { .lab-form4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
