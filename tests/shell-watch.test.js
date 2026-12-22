@@ -13,5 +13,8 @@ eq(W.clean(null), [], 'không có danh mục');
 eq(W.clean(Array.from({ length: 60 }, (_, i) => 'M' + String(i).padStart(2, '0'))).length, 50, 'tối đa 50 mã');
 eq(W.rows(['HPG', 'FPT'], { HPG: { price: 27.5, chg: 0.5, pct: 1.85 } }),
   [{ symbol: 'HPG', price: 27.5, chg: 0.5, pct: 1.85 }, { symbol: 'FPT', price: null, chg: null, pct: null }], 'dòng theo thứ tự, mã chưa có giá để trống');
+eq(W.add(['FPT'], 'hpg'), { list: ['HPG', 'FPT'], error: null }, 'thêm mã lên đầu');
+eq(W.add(['HPG'], 'HPG').error, 'HPG đã có trong danh mục.', 'mã đã có');
+eq(W.add([], 'A-B').error, 'Mã không hợp lệ.', 'mã sai');
 if (fail) { console.error(fail + ' lỗi'); process.exit(1); }
 console.log('Tất cả đạt.');

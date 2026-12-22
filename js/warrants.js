@@ -316,10 +316,10 @@
   // Biến động giữ nguyên mức ngụ ý hiện tại (giá sát sàn thì dùng biến động lịch sử). Trả [{ row, sigma, est, win, flat, down, need, ratio }] xếp theo lãi khi đúng;
   // win / flat / down = tỷ suất sau phí thuế nếu đúng nhận định / cơ sở đứng yên / cơ sở đi ngược 5% (sau cùng số ngày); need = cơ sở phải tới giá nào để hòa vốn lúc đó.
   // So với các chứng quyền CÙNG CƠ SỞ: khớp đường cong biến động ngụ ý theo vị trí so với giá thực hiện (bậc 2, có trọng số thanh khoản), rồi tính giá mỗi mã theo đường cong đó.
-  // Ghi vào từng dòng: peerIv (biến động ngụ ý mà các mã cùng cơ sở đang trả), peer (giá cao / thấp hơn bao nhiêu %, thập phân). Cần ≥ 6 mã, bỏ mã giá sàn, dưới 14 ngày, dưới 30 đồng.
+  // Ghi vào từng dòng: peerIv (biến động ngụ ý mà các mã cùng cơ sở đang trả), peer (giá cao / thấp hơn bao nhiêu %, thập phân). Cần ≥ 6 mã, bỏ mã giá sàn, dưới 14 ngày, dưới 30 đồng, không khớp trong phiên (giá cũ).
   function peerGaps(rows, r) {
     const g = {};
-    rows.forEach((x) => { x.peer = null; x.peerIv = null; if (x.iv != null && !x.ivWeak && !x.expired && x.days >= 14 && x.price >= 30 && x.S > 0) (g[x.under] = g[x.under] || []).push(x); });
+    rows.forEach((x) => { x.peer = null; x.peerIv = null; if (x.iv != null && !x.ivWeak && !x.expired && x.days >= 14 && x.price >= 30 && x.S > 0 && (x.vol == null || x.vol > 0)) (g[x.under] = g[x.under] || []).push(x); });
     Object.keys(g).forEach(function (k) {
       let a = g[k]; if (a.length < 6) return;
       const X = (x) => Math.log(x.strike / x.S), W0 = (x) => Math.sqrt(1 + (x.avgValue || x.value || 0) / 1e7);

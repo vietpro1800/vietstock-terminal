@@ -287,6 +287,7 @@ VST.auth.guard().then(function (ctx) {
   function setTab(t) {
     state.tab = t;
     document.querySelector('.ptn').dataset.tab = t;
+    document.querySelector('.ptn').classList.toggle('has-sel', !!(state.sel || state.selPat));
     $('ptn-tabs').querySelectorAll('button').forEach((b) => { const a = b.dataset.tab === t; b.classList.toggle('active', a); b.setAttribute('aria-selected', a); });
     $('ptn-pane-scan').hidden = t !== 'scan';
     $('ptn-pane-stats').hidden = t !== 'stats';
@@ -680,11 +681,13 @@ VST.auth.guard().then(function (ctx) {
     const mine = state.list.find((x) => x.row.s === sym);
     const list = mine ? mine.hits.slice() : [];
     (all ? all.hits : []).forEach((q) => { if (!list.some((y) => y.hit === q.hit)) list.push(q); });
-    return list.slice(0, 10);
+    // Cùng một mẫu báo nhiều lần thì giữ lần đứng trước (khớp bộ lọc, điểm cao hơn).
+    return list.filter((q, i) => list.findIndex((y) => y.hit.id === q.hit.id && !!y.hit.forming === !!q.hit.forming) === i).slice(0, 10);
   }
 
   function openSymbol(sym, key, overlay) {
     state.sel = sym; state.selHit = key; state.selPat = null;
+    if (!document.querySelector('.ptn').classList.contains('has-sel')) { document.querySelector('.ptn').classList.add('has-sel'); if (state.tab === 'sim' && sim) setTimeout(() => sim.show(), 0); }
     document.querySelectorAll('#ptn-pane-scan [data-sym]').forEach((el) => el.classList.toggle('on', el.dataset.sym === sym));
     // Mở lớp phủ trước khi vẽ để biểu đồ đo đúng bề rộng (đang ẩn thì clientWidth = 0).
     if (overlay) $('ptn-detail').classList.add('open');
@@ -980,8 +983,8 @@ VST.auth.guard().then(function (ctx) {
   function arrow(d) { return '<span class="ptn-arrow ' + (d > 0 ? 'up' : 'down') + '" aria-label="' + (d > 0 ? 'báo tăng' : 'báo giảm') + '">' + (d > 0 ? '▲' : '▼') + '</span>'; }
   function meter(v) { return '<span class="ptn-meter"><i style="width:' + Math.max(0, Math.min(100, v)) + '%"></i></span>'; }
   function tone(v) { return v > 0 ? 'up' : v < 0 ? 'down' : 'ref'; }
-  function num(v, d) { return v == null || !isFinite(v) ? '–' : v.toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d }); }
-  function pctText(v) { return v == null || !isFinite(v) ? '–' : (v > 0 ? '+' : '') + num(v, Math.abs(v) >= 100 ? 0 : 1) + '%'; }
+  function num(v, d) { if (v < 0 && v > -0.5 / Math.pow(10, d || 0)) v = 0; return v == null || !isFinite(v) ? '–' : v.toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d }); }
+  function pctText(v) { if (Math.abs(v) < 0.05) v = 0; return v == null || !isFinite(v) ? '–' : (v > 0 ? '+' : '') + num(v, Math.abs(v) >= 100 ? 0 : 1) + '%'; }
   function decimals(s) { const r = state.bySym[s]; return MK ? M.decimals(s, r ? r.ctx.price : null) : 2; }
   function price(s, v) { return num(v, decimals(s)); }
   function date(t) { const d = new Date((t + 25200) * 1000), p = (n) => String(n).padStart(2, '0'); return p(d.getUTCDate()) + '/' + p(d.getUTCMonth() + 1) + '/' + d.getUTCFullYear(); }

@@ -26,6 +26,10 @@ test('cặp tiền: không khối lượng, không mốc so sánh → bỏ nhóm
   clean(h); clean(r.text.map((x) => x.text).join(' '));
   assert.ok(!/KL \/ TB|Beta/.test(h));
   assert.ok(/\d,\d{4}/.test(h));
+  // Đang giảm: kết luận không nhắc khối lượng vì cặp tiền không có.
+  const dn = W.build(W.prepare({ symbol: 'EUR/USD', name: 'Euro', sub: 'Forex', bars: bars.map((b, i) => { const c = 1.2 - i * 0.0004; return Object.assign({}, b, { open: c + 0.0003, high: c + 0.002, low: c - 0.002, close: c }); }), index: null, indexName: '', ppy: 260, year: 260, dec: 4, hasVol: false, kv: [] }));
+  assert.strictEqual(dn.verdict.id, 'neg');
+  assert.ok(!/khối lượng/.test(dn.text[dn.text.length - 1].text));
 });
 test('coin giá rất nhỏ: đủ chữ số lẻ, sau đó báo cáo VN vẫn 2 chữ số', () => {
   const d = VST.sampleWorld({ price: 0.00001234, vol: 0.05 });
@@ -53,5 +57,10 @@ test('lợi suất tháng: 12 tháng gần nhất, tính từ giá cuối tháng
 test('quá ít phiên thì không lập báo cáo', () => {
   assert.strictEqual(W.prepare({ symbol: 'X', bars: VST.sampleWorld().bars.slice(0, 40) }), null);
   assert.strictEqual(W.build(null), null);
+});
+test('số chữ số lẻ theo giá và mốc giá ghi gọn', () => {
+  assert.deepStrictEqual([95000, 187.2, 1.08, 0.35, 0.00001234].map(W.decimals), [0, 2, 3, 4, 8]);
+  assert.strictEqual(VST.symbolReport._.basis('Trần nền 10, 20, 40, 60 và 120 phiên (21/12); MA20'), 'Đỉnh 120 phiên (21/12)');
+  assert.strictEqual(VST.symbolReport._.basis('Đáy nền 10 phiên (02/12)'), 'Đáy 10 phiên (02/12)');
 });
 console.log(n + ' kiểm thử đạt');

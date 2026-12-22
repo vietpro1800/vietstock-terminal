@@ -4,6 +4,9 @@
 .ptn > * { min-width: 0; }
 .ptn .form-field { gap: 6px; }
 .ptn .seg button { flex: 1; min-height: 38px; padding: 0 8px; white-space: nowrap; }
+.ptn-form { overflow-x: hidden; }
+.ptn-form > *, .ptn-adv > * { min-width: 0; }
+#ptn-within button { padding: 0 4px; font-size: var(--fs-sm); }
 .ptn-form { display: grid; gap: var(--sp-3); align-content: start; }
 /* Điện thoại: chỉ hiện bộ chọn nhanh + phạm vi, phần còn lại mở bằng nút để kết quả không bị đẩy xuống xa. */
 .ptn-adv { display: none; gap: var(--sp-3); }
@@ -67,7 +70,9 @@
 .ptn-table th.sorted, .ptn-stats th.sorted { color: var(--text); }
 .ptn-table tbody tr { cursor: pointer; }
 .ptn-table tbody tr.on, body:not(.pbpage):not(.fa):not(.hmpage) .panel .ptn-table tbody tr.on { background: var(--bg-active); }
-.ptn-table td { height: 46px; }
+.ptn-table td { height: 46px; padding-left: 6px; padding-right: 6px; }
+.ptn-table th.num button { white-space: normal; line-height: 1.25; }
+.ptn-table .ptn-meter { width: 30px; }
 .ptn-sym { font-weight: 700; }
 .ptn-sym small { display: block; font-weight: 400; font-size: var(--fs-xs); color: var(--text-dim); max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ptn-tags { display: flex; flex-wrap: wrap; gap: 4px; min-width: 150px; }
@@ -151,7 +156,10 @@
 .ptn-prob { width: 100%; }
 .ptn-prob th { font-size: var(--fs-xs); }
 .ptn-prob td { height: 34px; }
-.ptn-prob td small { color: var(--text-dim); }
+.ptn-prob td small { display: block; font-size: var(--fs-xs); line-height: 1.3; color: var(--text-dim); }
+.ptn-prob th, .ptn-prob td { white-space: normal; padding: 3px 6px; }
+.ptn-prob td small.up { color: var(--up); }
+.ptn-prob td small.down { color: var(--down); }
 .ptn-past { display: flex; flex-wrap: wrap; gap: 6px; margin-top: var(--sp-2); }
 .ptn-past span { padding: 4px 8px; border-radius: var(--radius-sm); background: var(--bg-elev); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 .ptn-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: var(--sp-4); }
@@ -301,3 +309,17 @@
 .ptk-side .ptn-acts { margin-top: var(--sp-3); }
 .ptk-side .ptn-acts .btn { flex: 0 1 auto; min-height: 38px; }
 @media (min-width: 900px) { .ptk-grid { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--sp-5); align-items: start; } }
+/* Chưa chọn mã nào ở tab Chạy thử thì dùng hết chiều rộng cho kết quả. */
+@media (min-width: 1200px) {
+  .ptn[data-tab="sim"]:not(.has-sel) { grid-template-columns: minmax(0, 1fr); }
+  .ptn[data-tab="sim"]:not(.has-sel) .ptn-detail { display: none; }
+}
+/* Màn máy tính vừa: bảng kết quả gọn lại để đủ cột, không phải cuộn ngang. */
+@media (min-width: 1200px) and (max-width: 1699px) {
+  .ptn-table .ptn-meter { display: none; }
+  .ptn-table td { padding-left: 4px; padding-right: 4px; }
+  .ptn-table th button { padding-left: 4px; padding-right: 4px; }
+  .ptn-table .ptn-tags { min-width: 0; }
+  .ptn-table .ptn-tags > * { max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+  .ptn-table .ptn-sym small { max-width: 112px; }
+}

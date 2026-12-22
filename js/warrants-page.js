@@ -80,22 +80,23 @@ VST.auth.guard().then(function (ctx) {
   $('notice-close').addEventListener('click', function () { $('notice').hidden = true; });
   bind();
   const futures = VST.futuresPage({ source: source, status: setStatus, line: setLine, active: () => state.tab === 'futures' });
+  const lab = VST.futuresLabPage({ source: source, status: (k, t) => { if (state.tab === 'strat') setStatus(k, t); }, line: setLine });
   const picker = VST.warrantsPick({ rows: () => state.rows, cfg: cfg, open: (s) => openDetail(s), notice: notice });
   const study = VST.cwStudyView({ source: source, terms: activeTerms, cfg: cfg, open: (s) => openDetail(s), done: () => { if (!state.at) refresh(); } });
   VST.pageNav = nav;
   nav(location.search, true);
   setInterval(tick, 1000);
-  setInterval(function () { if (!document.hidden && state.tab !== 'futures' && phase().live && !state.loading && Date.now() - state.at > cfg.refreshMs) refresh(); }, 30000);
+  setInterval(function () { if (!document.hidden && !isFut() && phase().live && !state.loading && Date.now() - state.at > cfg.refreshMs) refresh(); }, 30000);
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) { feed.watch([], null, null); return; }
-    if (state.tab !== 'futures') { watch(); if (phase().live && Date.now() - state.at > cfg.refreshMs) refresh(); }
+    if (!isFut()) { watch(); if (phase().live && Date.now() - state.at > cfg.refreshMs) refresh(); }
   });
 
   function nav(search, first) {
     const q = new URLSearchParams(search || '');
     const t = q.get('tab') || (first ? prefs.tab : null);
     const cw = String(q.get('cw') || '').toUpperCase();
-    setTab(cw ? 'cw' : t === 'futures' || t === 'pick' || t === 'study' ? t : 'cw');
+    setTab(cw ? 'cw' : ['futures', 'pick', 'study', 'strat'].indexOf(t) >= 0 ? t : 'cw');
     if (cw) { state.detail = cw; if (state.at) openDetail(cw); }
     const under = String(q.get('under') || '').toUpperCase();
     if (/^[A-Z0-9]{3}$/.test(under)) { state.pending = under; if (state.at) applyUnder(); }
@@ -105,7 +106,7 @@ VST.auth.guard().then(function (ctx) {
 
   function bind() {
     $('cwp-tabs').addEventListener('click', function (e) { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); });
-    $('cwp-reload').addEventListener('click', function () { if (state.tab === 'futures') futures.refresh(true); else if (state.tab === 'study') study.reload(); else refresh(); });
+    $('cwp-reload').addEventListener('click', function () { if (state.tab === 'futures') futures.refresh(true); else if (state.tab === 'strat') lab.refresh(); else if (state.tab === 'study') study.reload(); else refresh(); });
     $('cwp-presets').innerHTML = '<button type="button" class="chip" data-preset="watch" title="Các mã đã bấm sao">★ Theo dõi</button>' + W.PRESETS.map((p) => '<button type="button" class="chip" data-preset="' + p.id + '"' + (p.hint ? ' title="' + esc(p.hint) + '"' : '') + '>' + p.label + '</button>').join('');
     $('cwp-presets').addEventListener('click', function (e) { const b = e.target.closest('[data-preset]'); if (b) applyPreset(b.dataset.preset); });
     $('cwp-cols').innerHTML = Object.keys(COLSETS).map((k) => '<button type="button" data-cols="' + k + '">' + COLSETS[k].label + '</button>').join('');
@@ -144,6 +145,8 @@ VST.auth.guard().then(function (ctx) {
     bindTerms(); bindNews();
   }
 
+  // Tab phái sinh dùng nguồn giá riêng, không cần giá chứng quyền.
+  function isFut() { return state.tab === 'futures' || state.tab === 'strat'; }
   function setTab(t) {
     state.tab = t; main.dataset.tab = t; save();
     $('cwp-tabs').querySelectorAll('button').forEach((b) => { const on = b.dataset.tab === t; b.classList.toggle('active', on); b.setAttribute('aria-selected', on); });
@@ -151,6 +154,8 @@ VST.auth.guard().then(function (ctx) {
     document.querySelectorAll('.cwp-only-cw').forEach((b) => { b.hidden = t !== 'cw'; });
     if (t === 'pick') picker.show(); else picker.hide();
     if (t === 'study') study.show(); else study.hide();
+    if (t === 'strat') { feed.watch([], null, null); lab.show(); return; }
+    lab.hide();
     if (t !== 'futures') { if (!state.at && !state.loading) { if (t !== 'study') refresh(); } else watch(); updateLine(); } else { feed.watch([], null, null); futures.show(); }
   }
   function top() { state.limit = PAGE_ROWS; const s = document.querySelector('.cwp-scroll'); if (s) s.scrollTop = 0; renderTable(); }
@@ -227,7 +232,7 @@ VST.auth.guard().then(function (ctx) {
   }
 
   function watch() {
-    if (document.hidden || state.tab === 'futures' || !state.session) return;
+    if (document.hidden || isFut() || !state.session) return;
     const p = phase();
     if (!p.live && p.id !== 'lunch') { feed.watch([], null, null); return; }
     const t = activeTerms();
@@ -238,7 +243,7 @@ VST.auth.guard().then(function (ctx) {
     }, function () {});
   }
   function tick() {
-    if (!state.dirty || document.hidden || state.tab === 'futures') return;
+    if (!state.dirty || document.hidden || isFut()) return;
     state.dirty = false; compute(); render(); refreshDetailPrice();
   }
 
@@ -345,7 +350,7 @@ VST.auth.guard().then(function (ctx) {
 
   function dayText(t) { if (!t) return '—'; const d = new Date((t + VN) * 1000); return String(d.getUTCDate()).padStart(2, '0') + '/' + String(d.getUTCMonth() + 1).padStart(2, '0'); }
   function updateLine() {
-    if (state.tab === 'futures') return;
+    if (isFut()) return;
     if (state.tab === 'pick') { setLine('Nhập nhận định về cổ phiếu, trang tính mã chứng quyền nào lời nhiều nhất và mất bao nhiêu nếu sai.'); return; }
     if (state.tab === 'study') { setLine('Đo trên giá quá khứ: mua theo từng kiểu rồi giữ vài phiên thì lãi hay lỗ, sau phí và thuế.'); return; }
     const x = state.extra.length;

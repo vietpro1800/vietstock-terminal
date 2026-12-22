@@ -27,7 +27,15 @@
     });
     return out;
   }
-  VST.shellWatch = { rows: rows, clean: clean };
+  // Thêm mã lên đầu (như TradingView); trả { list, error }. Hàm thuần.
+  function add(l, sym) {
+    const cur = clean(l), v = String(sym || '').trim().toUpperCase();
+    if (!RE.test(v)) return { list: cur, error: 'Mã không hợp lệ.' };
+    if (cur.indexOf(v) >= 0) return { list: cur, error: v + ' đã có trong danh mục.' };
+    if (cur.length >= MAX) return { list: cur, error: 'Danh mục tối đa ' + MAX + ' mã.' };
+    return { list: [v].concat(cur), error: null };
+  }
+  VST.shellWatch = { rows: rows, clean: clean, add: add };
   if (typeof document === 'undefined' || !document.body || !document.body.classList.contains('shell')) return;
 
   const mq = window.matchMedia ? window.matchMedia('(min-width: 1200px)') : null;
@@ -38,6 +46,11 @@
     let v = null;
     try { v = JSON.parse(localStorage.getItem(KEY)); } catch (e) { v = null; }
     return v && Array.isArray(v.list) ? clean(v.list) : clean((VST.config && VST.config.boardSymbols) || []);
+  }
+  function write(l) {
+    list = clean(l);
+    try { localStorage.setItem(KEY, JSON.stringify({ list: list })); } catch (e) { /* bỏ qua */ }
+    render(); loadDaily(); live(!document.hidden);
   }
   function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
   function fmt(v, d) { return v == null || !isFinite(v) ? '–' : Number(v).toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d }); }
@@ -52,8 +65,9 @@
       const d = r.price != null && r.price >= 1000 ? 0 : 2;
       return '<tr data-sym="' + esc(r.symbol) + '" tabindex="0"><td class="swl-s">' + esc(r.symbol) + '</td>' +
         '<td class="num ' + cls(r.chg) + '">' + fmt(r.price, d) + '</td>' +
-        '<td class="num ' + cls(r.chg) + '">' + (r.pct == null ? '–' : (r.pct > 0 ? '+' : '') + fmt(r.pct, 2) + '%') + '</td></tr>';
-    }).join('') : '<tr><td colspan="3"><p class="state-msg is-empty">Danh mục trống. Thêm mã ở Đồ thị kỹ thuật hoặc chuột phải vào một mã → Thêm vào danh mục theo dõi.</p></td></tr>';
+        '<td class="num ' + cls(r.chg) + '">' + (r.pct == null ? '–' : (r.pct > 0 ? '+' : '') + fmt(r.pct, 2) + '%') + '</td>' +
+        '<td class="swl-del-c"><button type="button" class="swl-del" data-del="' + esc(r.symbol) + '" aria-label="Bỏ ' + esc(r.symbol) + ' khỏi danh mục">×</button></td></tr>';
+    }).join('') : '<tr><td colspan="4"><p class="state-msg is-empty">Danh mục trống. Thêm mã ở Đồ thị kỹ thuật hoặc chuột phải vào một mã → Thêm vào danh mục theo dõi.</p></td></tr>';
   }
 
   function flash(sym, up) {
@@ -110,11 +124,24 @@
     box.hidden = true;
     box.innerHTML = '<div class="swl-head"><b>Danh mục theo dõi</b><span class="swl-live dim"></span>' +
       '<button type="button" class="swl-x" data-act="close" title="Đóng (Alt+W)" aria-label="Đóng danh mục">×</button></div>' +
-      '<div class="swl-scroll"><table class="swl-table"><thead><tr><th>Mã</th><th class="num">Giá</th><th class="num">%</th></tr></thead><tbody></tbody></table></div>' +
+      '<form class="swl-add" autocomplete="off"><input class="input" maxlength="10" placeholder="Thêm mã, vd. HPG" aria-label="Thêm mã vào danh mục" spellcheck="false">' +
+        '<button type="submit" class="btn btn-sm">Thêm</button></form>' +
+      '<div class="swl-scroll"><table class="swl-table"><thead><tr><th>Mã</th><th class="num">Giá</th><th class="num">%</th><th></th></tr></thead><tbody></tbody></table></div>' +
       '<p class="swl-foot dim">Bấm mã để mở Đồ thị kỹ thuật · chuột phải để xem thêm.</p>';
     wrap.appendChild(box);
+    box.querySelector('.swl-add').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const inp = this.querySelector('input');
+      const v = inp.value.trim().toUpperCase();
+      if (!RE.test(v)) { inp.focus(); return; }
+      const r = add(read(), v);
+      if (r.error) { inp.setCustomValidity(r.error); inp.reportValidity(); setTimeout(() => inp.setCustomValidity(''), 1500); return; }
+      write(r.list); inp.value = '';
+    });
     box.addEventListener('click', function (e) {
       if (e.target.closest('[data-act="close"]')) { toggle(false); return; }
+      const del = e.target.closest('[data-del]');
+      if (del) { e.stopPropagation(); write(read().filter((x) => x !== del.dataset.del)); return; }
       const tr = e.target.closest('tr[data-sym]');
       if (tr && VST.shell) VST.shell.open('dashboard', '?symbol=' + encodeURIComponent(tr.dataset.sym));
     });

@@ -59,6 +59,7 @@
         why: [0, 'Do thị trường, do ngành hay chuyện riêng của mã', 'M12 4v6M12 10l-7 9M12 10l7 9M9 4h6', 1], night: [0, 'Mỹ, vàng, dầu chạy đêm qua thì sáng nay ra sao', 'M20 14.5A8.5 8.5 0 019.5 4 8.5 8.5 0 1020 14.5z', 1],
         value: [0, '6 cách định giá, giá mua an toàn, giá đang kỳ vọng gì', 'M12 3v18M7 7h7a3 3 0 010 6H9a3 3 0 000 6h8', 1], correl: [1, 'Mã nào đi cùng nhau, beta, phân tán thật', 'M6 6h5v5H6zM13 6h5v5h-5zM6 13h5v5H6zM13 13h5v5h-5z', 0],
         pairs: [1, 'Hai mã cùng ngành, mã nào đang rẻ hơn', 'M3 9c5 0 5-4 9-4s4 4 9 4M3 15c5 0 5 4 9 4s4-4 9-4', 0], race: [1, 'Cổ phiếu, vàng, coin, tiết kiệm: ai về trước', 'M4 6h14M4 12h9M4 18h16', 0],
+        channel: [0, 'Giá đang rẻ hay đắt so với xu hướng nhiều năm', 'M3 20L21 9M3 14L21 3M3 17l5-1 4-5 4 1 5-6', 1], alloc: [2, 'Cổ phiếu, vàng, tiết kiệm theo tỷ lệ, cân bằng lại', 'M4 20h16M6 20V9h4v11M14 20V4h4v16', 0],
         folio: [2, 'Chia vốn cho nhiều mã, kiểm chứng và giả lập', 'M12 3a9 9 0 109 9h-9zM15 3.5A9 9 0 0120.5 9H15z', 0], risk: [2, 'Mua bao nhiêu, cắt lỗ ở đâu, Kelly, ký quỹ', 'M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z', 1],
         dca: [2, 'Mua đều mỗi tháng, lãi kép, kế hoạch dài hạn', 'M4 19c6 0 12-4 16-13M15 6h5v5', 1],
       };
@@ -175,7 +176,7 @@
         b.classList.toggle('active', on);
         b.setAttribute('aria-selected', on);
         b.tabIndex = on ? 0 : -1;
-        if (on && b.scrollIntoView) b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        if (on && b.scrollIntoView) b.scrollIntoView({ block: 'nearest', inline: 'center' });
         if (on && focus) b.focus();
       });
       tools.forEach(function (x) { $('lab-pane-' + x.id).hidden = x.id !== t.id; });

@@ -13,7 +13,7 @@ VST.auth.guard().then(function (ctx) {
     'ov-s-fg-title': 'Chỉ số 0–100 đo tâm lý với riêng mã này, cùng cách chấm như bản thị trường nhưng 6 thành phần tính từ chính mã: đà so MA125, biến động kiểu VIX của mã, khối lượng phiên tăng/giảm, vị trí trong biên độ 52 tuần, RSI 14, mạnh/yếu so với VN-Index 20 phiên. Điểm so với lịch sử của chính mã. Không phải số liệu chính thức; xem mục Cách tính trong thẻ.',
     'ov-vb-title': 'Giống biểu đồ Price Bands của Bloomberg: mỗi phiên lấy giá chia số liệu 4 quý gần nhất để ra P/E (hoặc P/B), rồi vẽ 5 dải = số liệu hiện tại × (trung bình, ± 1 và ± 2 độ lệch chuẩn) trong khung đang chọn. Giá nằm gần dải trên là đang đắt so với lịch sử, gần dải dưới là rẻ. Bấm P/E hoặc P/B trong bảng để đổi dải. Không có bản dự phóng 12 tháng tới.',
     'ov-s-vb-title': 'Như thẻ Dải định giá VN-Index nhưng cho riêng mã này: P/E, P/B (và P/CF, P/S khi có số liệu) so với trung bình ± độ lệch chuẩn của chính mã trong khung đang chọn, cùng mức giá tương ứng. Bấm một dòng trong bảng để vẽ dải theo chỉ số đó.',
-    'ov-bul-title': 'Bản tin viết sẵn từ chính số liệu trên trang: chỉ số, độ rộng, thanh khoản, mã dẫn dắt, ngành, khối ngoại, kỹ thuật và tâm lý. Câu chữ theo quy tắc cố định, không phải AI viết. Bấm Sao chép để lấy chữ thuần dán vào Word hoặc Zalo, bấm Tải ảnh để có ảnh bản tin PNG. Trong phiên là bản tạm tính, sau giờ đóng cửa là bản chốt.',
+    'ov-bul-title': 'Bản tin viết sẵn từ chính số liệu trên trang: chỉ số, độ rộng, thanh khoản, mã dẫn dắt, ngành, khối ngoại, kỹ thuật và tâm lý. Câu chữ theo quy tắc cố định, không phải AI viết. Bấm Sao chép để lấy chữ thuần dán vào Word hoặc Zalo, bấm Tải ảnh để có ảnh bản tin PNG. Trong phiên là bản tạm tính, sau giờ đóng cửa là bản chốt. Mục Trước phiên tóm tắt chứng khoán Mỹ, vàng, dầu, Bitcoin đêm qua và cho biết VN-Index từng phản ứng ra sao trong những lần tương tự.',
     'ov-bav-title': 'Đo sức khỏe bên trong thị trường: bao nhiêu mã thật sự tham gia nhịp tăng hay giảm. Đường tăng/giảm cộng dồn số mã tăng trừ số mã giảm; McClellan đo đà của độ rộng (trên 0 là phe mua chiếm ưu thế); đỉnh/đáy mới và % mã trên MA cho biết xu hướng lan rộng hay thu hẹp. Chỉ số tăng mà các thước đo này yếu đi là tín hiệu cần thận trọng. Rê chuột hoặc chạm một biểu đồ, cả 6 biểu đồ cùng hiện số của phiên đó.',
     'ov-mhl-title': 'Một con số từ 0 đến 100 gộp xu hướng VN-Index, nhịp thị trường, độ rộng, đà độ rộng và số mã lập đỉnh hoặc đáy. Từ 70 là khỏe, dưới 30 là rất yếu. Bấm từng phần để tới thẻ chi tiết.',
     'ov-mtm-title': 'Đếm dấu chân tiền lớn trên VN-Index. Ngày phân phối là phiên giảm từ 0,2% với khối lượng cao hơn phiên trước; gom nhiều ngày trong 25 phiên là dấu hiệu bán ra. Sau nhịp giảm, phiên tăng từ 1,2% kèm khối lượng cao hơn, từ ngày thứ 4 của nhịp hồi, gọi là ngày bùng nổ theo đà và mở đầu xu hướng tăng mới.',
@@ -79,7 +79,7 @@ VST.auth.guard().then(function (ctx) {
   const vbCard = VST.PeBandsCard ? new VST.PeBandsCard({ body: $('ov-vb'), note: $('ov-vb-note'), source: source, vals: valHist }) : null;
 
   // Bản tin thị trường tự sinh (js/bulletin.js, js/bulletin-card.js).
-  const bulCard = VST.BulletinCard ? new VST.BulletinCard({ body: $('ov-bul'), note: $('ov-bul-note'), collect: bulletinData, collectWeek: weekData }) : null;
+  const bulCard = VST.BulletinCard ? new VST.BulletinCard({ body: $('ov-bul'), note: $('ov-bul-note'), collect: bulletinData, collectWeek: weekData, collectMorning: morningData }) : null;
 
   // Dòng tiền theo ngành (js/flow-card.js): dùng chung giá cả sàn + realtime của thẻ Độ rộng; nút mở Bản đồ dòng tiền nếu được cấp trang.
   const flowCard = VST.FlowCard ? new VST.FlowCard({ body: $('ov-flow'), note: $('ov-flow-note'),
@@ -644,6 +644,54 @@ VST.auth.guard().then(function (ctx) {
       foreign: (state.fRows || []).filter((r) => !r.missing).map((r) => ({ date: ov.dateKey(r.time), net: r.net, buy: r.buyVal, sell: r.sellVal })),
       liquid: liquid, live: live, offset: offset,
     });
+  }
+
+  // Số liệu bản tin trước phiên (js/bulletin-morning.js): chứng khoán Mỹ, vàng, dầu, tiền số, lợi suất, tỷ giá, lịch kinh tế. Chỉ tải khi chọn "Trước phiên", giữ 15 phút;
+  // nguồn nào lỗi thì bỏ mục đó. Các tệp phụ chỉ nạp lúc này để trang Tổng quan không nặng thêm.
+  function morningData() {
+    const m = state.morning || (state.morning = { data: null, at: 0, busy: false, error: '' });
+    if (!m.busy && Date.now() - m.at > (m.data ? 900000 : 60000)) {
+      m.busy = true;
+      loadMorning().then(function (x) { m.data = x; m.error = ''; }, function (e) { m.error = (e && e.message) || 'Chưa lấy được số liệu quốc tế.'; })
+        .then(function () { m.busy = false; m.at = Date.now(); if (bulCard) bulCard.update(); });
+    }
+    if (!m.data) return m.error && !m.busy ? { error: m.error } : null;
+    const t = VST.ForeignSource.vnToday(), now = Date.now(), H = 3600000, DAY = 24 * H;
+    let ms = now + (new Date(now + 7 * H).getUTCHours() * 60 + new Date(now + 7 * H).getUTCMinutes() >= 14 * 60 + 45 ? DAY : 0);
+    for (let i = 0; i < 20 && !VST.marketClock.isTradingDay(ms); i++) ms += DAY;
+    const prev = bulletinData(), h = hthCard && hthCard.res;
+    return Object.assign({}, m.data, {
+      date: ov.dateKey(Math.floor(ms / 1000)), now: now, prev: prev && !prev.live ? prev : null,
+      vn: ((mtmCard && mtmCard.bars) || m.data.vn || []).filter((b) => t.closed || ov.dateKey(b.time) < t.date),
+      usLive: VST.usMarket.session(now).state === 'open', viTitle: VST.macro.viTitle,
+      health: h ? { score: h.last.score, label: h.zone.label, alloc: h.zone.alloc } : null,
+    });
+  }
+
+  async function loadMorning() {
+    const tag = document.querySelector('script[src*="js/overview-page.js"]');
+    const v = ((tag && tag.getAttribute('src')) || '').replace(/^[^?]*/, '');
+    const need = [['us-universe.js', () => VST.usUniverse], ['assets.js', () => VST.assets], ['us-market.js', () => VST.usMarket], ['macro.js', () => VST.macro]];
+    for (const f of need) {
+      if (!f[1]()) await new Promise(function (ok, bad) {
+        const s = document.createElement('script');
+        s.src = 'js/' + f[0] + v; s.onload = ok; s.onerror = () => bad(new Error('Chưa nạp được phần số liệu quốc tế. Tải lại trang để thử lại.'));
+        document.head.appendChild(s);
+      });
+    }
+    const day = (n) => ({ label: 'Ngày', resolution: 'D', days: n });
+    const us = new VST.UsSource(), wd = new VST.WorldSource(), mc = new VST.MacroSource();
+    const or = (p) => p.then((x) => x, () => null);
+    const get = (src, list) => Promise.all(list.map((s) => or(src.getHistory(s[0], day(s[1]))))).then((r) => { const o = {}; list.forEach((s, i) => { o[s[0]] = r[i]; }); return o; });
+    const r = await Promise.all([
+      get(us, [['SPX', 1900], ['NASDAQ', 20], ['DJI', 20], ['VIXUS', 20]]),
+      get(wd, [['XAUUSD', 20], ['BTCUSD', 20], ['ETHUSD', 20], ['EURUSD', 20], ['USOIL', 30]]),
+      or(mc.fred('DGS10', new Date(Date.now() - 40 * 86400000).toISOString().slice(0, 10))),
+      or(mc.vcb()), or(mc.calendar()),
+      mtmCard && mtmCard.bars ? null : or(source.getHistory('VNINDEX', day(1900))),
+    ]);
+    if (!r[0].SPX && !r[1].XAUUSD && !r[1].BTCUSD) throw new Error('Chưa lấy được số liệu quốc tế. Thử lại sau ít phút.');
+    return { us: r[0], world: r[1], y10: r[2], usd: r[3] && r[3].rates.USD ? r[3].rates.USD.sell : null, events: r[4] ? r[4].events : [], vn: r[5] };
   }
 
   // Mã khối ngoại mua / bán ròng nhiều nhất của phiên: trong phiên từ tin SSI, phiên đã xong tải theo ngày (1 lần).

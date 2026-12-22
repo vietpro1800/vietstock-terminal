@@ -814,7 +814,8 @@
           ? '<button type="button" class="ub-sw ub-fs" data-act="fullscreen" aria-pressed="' + !!document.fullscreenElement + '">' +
             '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + (document.fullscreenElement ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5') + '"/></svg>' +
             '<span>' + (document.fullscreenElement ? 'Thoát toàn màn hình' : 'Toàn màn hình') + '</span></button>'
-          : '');
+          : '') +
+        '<button type="button" class="ub-sw ub-fs ub-more" data-act="prefs"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><span>Thêm tùy chỉnh…</span></button>';
     }
     function close() { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); }
     btn.addEventListener('click', function (e) {
@@ -823,6 +824,7 @@
       render(); pop.hidden = false; btn.setAttribute('aria-expanded', 'true');
     });
     pop.addEventListener('click', function (e) {
+      if (e.target.closest('[data-act="prefs"]')) { e.stopPropagation(); close(); openPrefs(); return; }
       if (e.target.closest('[data-act="fullscreen"]')) {
         e.stopPropagation();
         const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
@@ -1038,6 +1040,7 @@
     layouts().forEach((L, i) => list.push({ id: 'layout:' + i, label: 'Bố cục: ' + L.name, hint: 'Mở bố cục đã lưu', words: 'bo cuc layout workspace' }));
     list.push({ id: 'layout-save', label: 'Lưu bố cục hiện tại…', hint: 'Trang, chia đôi, danh mục nổi, mật độ', words: 'bo cuc layout workspace luu save' });
     layouts().forEach((L, i) => list.push({ id: 'layout-del:' + i, label: 'Xóa bố cục: ' + L.name, hint: 'Bỏ bố cục đã lưu', words: 'bo cuc layout xoa delete' }));
+    list.push({ id: 'prefs', label: 'Tùy chỉnh hiển thị', hint: 'Giao diện, màu nhấn, mật độ, bố cục, sao lưu ghi chú', words: 'settings cai dat tuy chinh hien thi' });
     list.push({ id: 'print', label: 'In / Lưu PDF trang đang mở', hint: 'Giấy trắng, chỉ nội dung trang', words: 'print in pdf luu' });
     list.push({ id: 'reload', label: 'Tải lại trang đang mở', hint: 'Lấy lại dữ liệu trang hiện tại', words: 'reload refresh tai lai lam moi' });
     list.push({ id: 'help', label: 'Bảng phím tắt', hint: 'Phím ?', words: 'help phim tat shortcut' });
@@ -1108,6 +1111,113 @@
     inp.focus();
   }
 
+  // ---------- Tùy chỉnh hiển thị (một hộp gom mọi lựa chọn hiển thị + sao lưu ghi chú theo mã) ----------
+  function openPrefs() {
+    let box = $('shell-prefs');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'shell-prefs';
+      box.className = 'shell-help';
+      box.setAttribute('role', 'dialog');
+      box.setAttribute('aria-modal', 'true');
+      box.setAttribute('aria-label', 'Tùy chỉnh hiển thị');
+      document.body.appendChild(box);
+      box.addEventListener('click', prefsClick);
+      box.addEventListener('change', function (e) {
+        const f = e.target.closest('input[type="file"]');
+        if (f && f.files && f.files[0]) importNotes(f.files[0]);
+      });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !box.hidden) closePrefs(); });
+    }
+    renderPrefs();
+    box.hidden = false;
+    const x = box.querySelector('[data-act="close"]');
+    if (x) x.focus();
+  }
+  function closePrefs() { const b = $('shell-prefs'); if (b) b.hidden = true; }
+  function seg(name, opts, cur) {
+    return '<div class="seg prf-seg" role="group">' + opts.map((o) => '<button type="button" data-pref="' + name + '" data-v="' + o[0] + '" class="' + (o[0] === cur ? 'active' : '') +
+      '" aria-pressed="' + (o[0] === cur) + '">' + o[1] + '</button>').join('') + '</div>';
+  }
+  function renderPrefs() {
+    const T = VST.theme, esc = VST.escapeHtml;
+    let notes = {};
+    try { notes = JSON.parse(localStorage.getItem('vst.symnotes.v1')) || {}; } catch (e) { notes = {}; }
+    let pvOff = false;
+    try { pvOff = localStorage.getItem('vst.symPreview') === 'off'; } catch (e) { /* bỏ qua */ }
+    const nNotes = Object.keys(notes).length, L = layouts();
+    const row = (label, ctl, hint) => '<div class="sp-row"><div><b>' + label + '</b>' + (hint ? '<small>' + hint + '</small>' : '') + '</div><div class="sp-ctl">' + ctl + '</div></div>';
+    $('shell-prefs').innerHTML = '<div class="shell-help-box sp-box"><div class="shell-more-head"><b>Tùy chỉnh hiển thị</b>' +
+      '<button type="button" class="shell-more-x" data-act="close" aria-label="Đóng">×</button></div><div class="sp-body">' +
+      row('Giao diện', seg('theme', [['dark', 'Tối'], ['light', 'Sáng'], ['system', 'Hệ thống']], T.mode())) +
+      row('Màu nhấn', '<div class="sp-sw">' + (T.ACCENTS || []).map((x) => '<button type="button" data-pref="accent" data-v="' + x.id + '" title="' + x.label + '" aria-pressed="' + (x.id === T.accent()) +
+        '" style="--sw-a:' + x.dark[0] + ';--sw-b:' + x.dark[1] + '"><span class="sr-only">' + x.label + '</span></button>').join('') + '</div>') +
+      (T.DENSITIES ? row('Mật độ', seg('density', [['comfy', 'Thoáng'], ['compact', 'Gọn']], T.density()), 'Gọn: thấy nhiều số liệu hơn, từ 900px') : '') +
+      row('Xem nhanh mã', seg('preview', [['on', 'Bật'], ['off', 'Tắt']], pvOff ? 'off' : 'on'), 'Thẻ giá khi giữ chuột trên một mã') +
+      (VST.Spider ? row('Hiệu ứng nhện', seg('spider', [['on', 'Bật'], ['off', 'Tắt']], VST.Spider.prefOn() ? 'on' : 'off')) : '') +
+      row('Thứ tự tab', '<button type="button" class="btn btn-sm" data-act="order-reset"' + (tabOrder()[mk.market] ? '' : ' disabled') + '>Đặt lại</button>', 'Kéo tab trên thanh để tự xếp (từ 1200px)') +
+      row('Bố cục đã lưu', L.length ? '<ul class="sp-list">' + L.map((x, i) => '<li><span>' + esc(x.name) + '</span><button type="button" class="btn btn-sm" data-act="layout-open" data-i="' + i + '">Mở</button>' +
+        '<button type="button" class="btn btn-sm btn-danger" data-act="layout-del" data-i="' + i + '">Xóa</button></li>').join('') + '</ul>' : '<span class="dim">Chưa có. Ctrl+K → "Lưu bố cục hiện tại…"</span>') +
+      row('Ghi chú theo mã', '<span class="dim">' + nNotes + ' mã</span><button type="button" class="btn btn-sm" data-act="notes-export"' + (nNotes ? '' : ' disabled') + '>Tải về</button>' +
+        '<label class="btn btn-sm sp-file">Nhập từ file<input type="file" accept="application/json,.json" hidden></label>', 'Chỉ lưu trên máy này: tải về để sao lưu hoặc chuyển sang máy khác') +
+      '</div><p class="sp-foot dim">Phím tắt: bấm <kbd>?</kbd> · Tìm nhanh và lệnh: <kbd>Ctrl</kbd> <kbd>K</kbd></p></div>';
+  }
+  function prefsClick(e) {
+    const box = $('shell-prefs');
+    if (e.target === box || e.target.closest('[data-act="close"]')) { closePrefs(); return; }
+    const p = e.target.closest('[data-pref]');
+    const T = VST.theme;
+    if (p) {
+      const v = p.dataset.v, k = p.dataset.pref;
+      if (k === 'theme') { T.set(v); renderThemeButton(); }
+      else if (k === 'accent') T.setAccent(v);
+      else if (k === 'density' && T.setDensity) T.setDensity(v);
+      else if (k === 'preview') { try { localStorage.setItem('vst.symPreview', v); } catch (err) { /* bỏ qua */ } }
+      else if (k === 'spider' && VST.Spider) { VST.Spider.setPref(v === 'on'); VST.spider.setEnabled(VST.Spider.allowed()); renderFxButton(); }
+      renderPrefs();
+      return;
+    }
+    const a = e.target.closest('[data-act]');
+    if (!a) return;
+    const act = a.dataset.act, i = Number(a.dataset.i);
+    if (act === 'order-reset') { saveTabOrder(mk.market, null); renderNav(); applySplit(); toast('Đã đặt lại thứ tự tab.'); renderPrefs(); }
+    else if (act === 'layout-open') { closePrefs(); applyLayout(layouts()[i]); }
+    else if (act === 'layout-del') { saveLayouts(layouts().filter((x, j) => j !== i)); renderPrefs(); }
+    else if (act === 'notes-export') {
+      let raw = '{}';
+      try { raw = localStorage.getItem('vst.symnotes.v1') || '{}'; } catch (err) { /* bỏ qua */ }
+      const blob = new Blob([raw], { type: 'application/json' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = 'ghi-chu-ma-' + new Date().toISOString().slice(0, 10) + '.json';
+      document.body.appendChild(link); link.click(); link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 4000);
+    }
+  }
+  function importNotes(file) {
+    if (file.size > 500000) { toast('File quá lớn.'); return; }
+    const rd = new FileReader();
+    rd.onload = function () {
+      let data = null;
+      try { data = JSON.parse(String(rd.result)); } catch (e) { data = null; }
+      if (!data || typeof data !== 'object' || Array.isArray(data) || !VST.symMenu || !VST.symMenu.setNote) { toast('File không đúng định dạng ghi chú.'); return; }
+      let cur = {};
+      try { cur = JSON.parse(localStorage.getItem('vst.symnotes.v1')) || {}; } catch (e) { cur = {}; }
+      let n = 0;
+      Object.keys(data).forEach(function (sym) {
+        const x = data[sym];
+        const t = x && typeof x === 'object' ? x.text : x;
+        if (typeof t !== 'string' || !t.trim()) return;
+        const next = VST.symMenu.setNote(cur, sym, t, (x && x.at) || Date.now());
+        if (next[String(sym).toUpperCase()]) { cur = next; n++; }
+      });
+      try { localStorage.setItem('vst.symnotes.v1', JSON.stringify(cur)); } catch (e) { toast('Không lưu được (bộ nhớ trình duyệt đầy).'); return; }
+      toast('Đã nhập ' + n + ' ghi chú.');
+      renderPrefs();
+    };
+    rd.readAsText(file);
+  }
+
   function runCommand(id) {
     const T = VST.theme;
     const [k, v] = id.split(':');
@@ -1120,6 +1230,7 @@
     } else if (k === 'spider' && VST.Spider) { VST.Spider.setPref(!VST.Spider.prefOn()); VST.spider.setEnabled(VST.Spider.allowed()); renderFxButton(); }
     else if (k === 'reload') { const f = frames[current]; if (f) { try { f.el.contentWindow.location.reload(); } catch (e) { /* bỏ qua */ } } }
     else if (k === 'help') openHelp();
+    else if (k === 'prefs') openPrefs();
     else if (k === 'layout') applyLayout(layouts()[Number(v)]);
     else if (k === 'layout-save') askLayoutName();
     else if (k === 'layout-del') { const all = layouts(); const L = all[Number(v)]; if (L) { saveLayouts(all.filter((x, i) => i !== Number(v))); toast('Đã xóa bố cục "' + L.name + '".'); } }
