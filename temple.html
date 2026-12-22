@@ -4,17 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20270603"></script>
-  <script src="js/clock.js?v=20270603"></script>
-  <script src="js/pane-max.js?v=20270603"></script>
-  <script src="js/tips.js?v=20270603"></script>
-  <script src="js/sym-menu.js?v=20270603"></script>
+  <script src="js/theme.js?v=20270604"></script>
+  <script src="js/clock.js?v=20270604"></script>
+  <script src="js/pane-max.js?v=20270604"></script>
+  <script src="js/tips.js?v=20270604"></script>
+  <script src="js/sym-menu.js?v=20270604"></script>
   <title>Khấn mã · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270603">
+  <link rel="stylesheet" href="css/style.css?v=20270604">
 </head>
 <body class="tppage fitpage-xl">
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -114,8 +114,20 @@
       </div>
       <div id="tv-who" class="tv-who" hidden>
         <span id="tv-who-text"></span>
-        <button id="tv-edit" type="button" class="tp-linkbtn tv-edit">Sửa</button>
+        <span class="tv-who-acts">
+          <label class="sr-only" for="tv-person">Người trong sổ tử vi</label>
+          <select id="tv-person" class="input tv-person" hidden></select>
+          <button id="tv-keep" type="button" class="tp-linkbtn tv-edit">Lưu vào sổ</button>
+          <button id="tv-drop" type="button" class="tp-linkbtn tv-drop" hidden>Xóa khỏi sổ</button>
+          <button id="tv-edit" type="button" class="tp-linkbtn tv-edit">Sửa</button>
+        </span>
       </div>
+      <form id="tv-keep-form" class="tv-keep" autocomplete="off" hidden>
+        <label class="sr-only" for="tv-keep-name">Tên người này</label>
+        <input id="tv-keep-name" class="input" maxlength="30" placeholder="Tên, ví dụ: Mẹ, Chồng, Con" enterkeyhint="done" required>
+        <button type="submit" class="btn btn-sm btn-primary">Lưu</button>
+        <button id="tv-keep-cancel" type="button" class="btn btn-sm">Hủy</button>
+      </form>
       <form id="tv-form" class="tv-form" autocomplete="off">
         <label class="form-field"><span>Ngày sinh (dương lịch)</span>
           <input id="tv-date" class="input" type="date" min="1900-01-01" max="2100-12-31" required></label>
@@ -196,16 +208,16 @@
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20270603"></script>
-  <script src="js/universe.js?v=20270603"></script>
-  <script src="js/auth.js?v=20270603"></script>
-  <script src="js/data.js?v=20270603"></script>
-  <script src="js/priceboard.js?v=20270603"></script>
-  <script src="js/temple.js?v=20270603"></script>
-  <script src="js/market-clock.js?v=20270603"></script>
-  <script src="js/tuvi.js?v=20270603"></script>
-  <script src="js/tuvi-pro.js?v=20270603"></script>
-  <script src="js/tuvi-view.js?v=20270603"></script>
-  <script src="js/temple-page.js?v=20270603"></script>
+  <script src="js/config.js?v=20270604"></script>
+  <script src="js/universe.js?v=20270604"></script>
+  <script src="js/auth.js?v=20270604"></script>
+  <script src="js/data.js?v=20270604"></script>
+  <script src="js/priceboard.js?v=20270604"></script>
+  <script src="js/temple.js?v=20270604"></script>
+  <script src="js/market-clock.js?v=20270604"></script>
+  <script src="js/tuvi.js?v=20270604"></script>
+  <script src="js/tuvi-pro.js?v=20270604"></script>
+  <script src="js/tuvi-view.js?v=20270604"></script>
+  <script src="js/temple-page.js?v=20270604"></script>
 </body>
 </html>

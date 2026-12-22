@@ -884,6 +884,36 @@
     }).sort((a, b) => b.score - a.score || (a.sym < b.sym ? -1 : 1));
   }
 
+
+  // ---------- Đợt 9: sổ người xem tử vi (lưu trên máy) ----------
+  const PEOPLE_MAX = 12;
+  const people = {
+    clean: function (list) {
+      if (!Array.isArray(list)) return [];
+      const out = [];
+      list.forEach(function (p) {
+        if (!p || typeof p.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(p.date)) return;
+        const y = +p.date.slice(0, 4), m = +p.date.slice(5, 7), d = +p.date.slice(8, 10);
+        if (!T.validDate(y, m, d) || !(p.hour >= 0 && p.hour <= 11)) return;
+        const name = String(p.name || '').trim().slice(0, 30);
+        if (!name) return;
+        out.push({ id: String(p.id || (p.date + '-' + p.hour + '-' + (p.male === false ? 0 : 1))).slice(0, 40), name: name, date: p.date, hour: p.hour | 0, male: p.male !== false });
+      });
+      return out.slice(0, PEOPLE_MAX);
+    },
+    // Thêm hoặc thay (trùng ngày giờ giới tính, hoặc trùng tên); người mới lên đầu.
+    save: function (list, p) {
+      const one = people.clean([p])[0];
+      if (!one) return people.clean(list);
+      const rest = people.clean(list).filter((x) => x.id !== one.id && x.name.toLowerCase() !== one.name.toLowerCase());
+      return [one].concat(rest).slice(0, PEOPLE_MAX);
+    },
+    remove: function (list, id) { return people.clean(list).filter((x) => x.id !== id); },
+    find: function (list, b) {
+      return people.clean(list).find((x) => x.date === b.date && x.hour === b.hour && x.male === (b.male !== false)) || null;
+    },
+  };
+
   VST.tuviPro = {
     TIET_KHI: TIET_KHI, TRUC: TRUC, TU: TU, THAN: THAN, WEEKDAYS: WEEKDAYS, TRANG_SINH: TRANG_SINH, BAC_SI: BAC_SI, THAI_TUE: THAI_TUE,
     GOOD_STARS: GOOD_STARS, BAD_STARS: BAD_STARS, CUNG_Y: CUNG_Y, STAR_Y: STAR_Y, GUA: GUA, BT_NAMES: BT_NAMES,
@@ -891,6 +921,7 @@
     jdToDate: jdToDate, day: day, dayFromMs: dayFromMs, addDays: addDays, month: month,
     chartPro: chartPro, interpret: interpret, chiLink: chiLink, kuaOf: kuaOf, pair: pair, age: age,
     industryFit: industryFit, symbolFit: symbolFit, tradeDays: tradeDays,
+    people: people, PEOPLE_MAX: PEOPLE_MAX,
     basketToday: basketToday,
     NAP_AM_Y: NAP_AM_Y, lyThuanPhong: lyThuanPhong, dayLuck: dayLuck,
     MINOR_Y: MINOR_Y, TS_Y: TS_Y, starNotes: starNotes, years: years,
