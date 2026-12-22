@@ -97,6 +97,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   chọn trang khác thì trang đó nửa trái; bấm tab trang ghim = xem cả màn hình; vạch `.shell-split-bar` kéo đổi tỷ lệ 25–75% (`--split`, `localStorage` `vst.shell.split.v1`), nhấn đúp chia đều. `auth.js` coi `.split-r` là đang hiện (không tự dừng).
   Kéo một tab của thanh thả vào ô `.shell-split-drop` (nửa phải) hoặc lệnh "Ghim bên phải: <trang>" trong ô tìm nhanh → `pinPage(id)` (trang chưa mở thì tạo khung rồi trả trang trái); trang ghim nhớ ở `vst.shell.split.v1` `{ pos, id }`, mở lại sau 2,5 giây (`restoreSplit`).
   Phím `Alt+\\` (`auth.js` `isSplitKey`, `VST.shell.split`) bật / tắt chia đôi; lệnh "Đổi bên hai trang" (`swapSplit`).
+  **Tự xếp tab** (từ 1200px): kéo tab thả lên tab khác trên thanh → đổi thứ tự, lưu theo thị trường ở `vst.shell.order.v1` (`pagesOf` xếp theo danh sách này sau `MARKETS[].order`); lệnh "Đặt lại thứ tự tab".
   **Liên kết mã**: khi chia đôi, `VST.nav.open('<trang ghim>.html?symbol=…')` từ trang bên trái chỉ đổi mã ở trang ghim (viền `.split-flash`), không chuyển trang bên trái (bấm tab vẫn mở cả màn hình).
   **Chuyển tab bằng phím**: `Alt+1…9` (theo `e.code` Digit1–9, cả trong trang con — `auth.js` `tabKey` gọi `VST.shell.tab(n)`) mở tab thứ n của hàng tab thị trường đang chọn; chú thích tab ghi "(Alt+n)".
   **Bảng phím tắt**: phím "?" (ngoài ô nhập, cả trong trang con — `auth.js` `isHelpKey` gọi `VST.shell.help`) → hộp `#shell-help` (tạo bằng JS, danh sách `HELP` trong `shell.js`; thêm phím tắt mới thì ghi vào đây).
