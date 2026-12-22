@@ -56,7 +56,7 @@ window.VST = window.VST || {};
       const bars = T.buckets(daily, this.range);
       // Khung dài chưa đủ dữ liệu (đang tải thêm) → giữ khung chờ thay vì vẽ vài cột.
       if (!bars.length || (d.loading && rg.days > (d.span || 0))) {
-        el.innerHTML = d.error && !d.loading ? '<p class="dim">' + esc(d.error) + '</p>'
+        el.innerHTML = d.error && !d.loading ? '<p class="state-msg is-error">' + esc(d.error) + '</p>'
           : '<div class="skeleton ov-sk-line"></div><div class="skeleton ov-sk-line"></div><div class="skeleton ov-sk-line"></div>';
         return;
       }

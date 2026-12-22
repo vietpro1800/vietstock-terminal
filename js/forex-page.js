@@ -298,7 +298,7 @@ VST.auth.guard().then(function (ctx) {
         state.newsAll = items;
         renderNews(items.filter((it) => newsMatch(it.title)).slice(0, 20));
       } catch (e) {
-        $('fxp-news').innerHTML = '<li class="dim">' + esc(e.message) + '</li>';
+        $('fxp-news').innerHTML = '<li class="state-msg is-error">' + esc(e.message) + '</li>';
         throw e;
       }
     });
@@ -769,7 +769,7 @@ VST.auth.guard().then(function (ctx) {
   // ---------- Tin tức ----------
 
   function renderNews(items) {
-    if (!items.length) { $('fxp-news').innerHTML = '<li class="dim">Chưa có tin tỷ giá, vàng trong 7 ngày gần nhất.</li>'; return; }
+    if (!items.length) { $('fxp-news').innerHTML = '<li class="state-msg is-empty">Chưa có tin tỷ giá, vàng trong 7 ngày gần nhất.</li>'; return; }
     $('fxp-news').innerHTML = items.map(function (it) {
       const link = /^https?:\/\//.test(it.link || '') ? it.link : '';
       const t = it.time ? it.time * 1000 : 0;
@@ -860,7 +860,7 @@ VST.auth.guard().then(function (ctx) {
         (a.firedAt ? ' <span class="dim">đã báo lúc ' + new Date(a.firedAt).toLocaleString('vi-VN') + '</span>' : '') + '</span>' +
         (a.firedAt ? '<button type="button" class="btn btn-sm" data-al="' + esc(a.id) + '" data-act="on">Bật lại</button>' : '') +
         '<button type="button" class="btn btn-sm" data-al="' + esc(a.id) + '" data-act="del" aria-label="Xóa cảnh báo">×</button></li>';
-    }).join('') : '<li class="dim">Chưa có cảnh báo.</li>';
+    }).join('') : '<li class="state-msg is-empty">Chưa có cảnh báo.</li>';
   }
 
   // ---------- Hộp chi tiết một cặp tiền ----------
@@ -929,7 +929,7 @@ VST.auth.guard().then(function (ctx) {
       row('Biến động năm hóa', st.vol != null ? F.fmtNum(st.vol, 1) + '%' : '–'),
       row('Biên độ TB 1 phiên (20 phiên)', st.avgPips != null ? F.fmtNum(st.avgPips, 0) + ' pip' : '–'),
       row('1 pip', F.fmtNum(F.pip(p), F.decimals(p))),
-    ].join('') : '<div class="dim">Chưa có chuỗi tỷ giá.</div>';
+    ].join('') : '<div class="state-msg is-empty">Chưa có chuỗi tỷ giá.</div>';
     const others = (F.GROUPS[0] ? F.GROUPS[0].pairs : []).concat(state.watch);
     const rel = state.series ? F.related(p, Array.from(new Set(others)), state.series, 4) : [];
     $('fxp-dt-rel').innerHTML = rel.length ? rel.map(function (r) {
@@ -946,7 +946,7 @@ VST.auth.guard().then(function (ctx) {
       const title = esc(it.title || '');
       return '<li>' + (link ? '<a href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">' + title + '</a>' : '<span>' + title + '</span>') +
         '<span class="fxp-news-m dim">' + esc(it.source || '') + (it.time ? ' · ' + ago(it.time * 1000) : '') + '</span></li>';
-    }).join('') : '<li class="dim">Chưa có tin nhắc tới ' + esc(F.label(p)) + ' trong 7 ngày gần nhất.</li>';
+    }).join('') : '<li class="state-msg is-empty">Chưa có tin nhắc tới ' + esc(F.label(p)) + ' trong 7 ngày gần nhất.</li>';
   }
   if ($('fxp-dt-rel')) {
     $('fxp-dt-rel').addEventListener('click', function (e) {

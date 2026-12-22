@@ -104,7 +104,7 @@ VST.auth.guard().then(function (ctx) {
     const map = $('hm-map');
     map.addEventListener('click', function (e) {
       const head = e.target.closest('.hm-group-name');
-      if (head) { hideTip(); setSector(state.sector ? null : head.title); return; }
+      if (head) { hideTip(); setSector(state.sector ? null : (head.dataset.sector || head.title)); return; }
       const tile = e.target.closest('.hm-tile');
       if (!tile) { hideTip(); return; }
       if (canHover) VST.nav.open(chartUrl(tile.dataset.sym));
@@ -342,7 +342,7 @@ VST.auth.guard().then(function (ctx) {
 
     let html = L.groups.map(function (g) {
       return '<div class="hm-group" style="' + box(g) + '">' +
-        (g.header ? '<span class="hm-group-name" title="' + esc(g.group.name) + '">' + esc(g.group.name) +
+        (g.header ? '<span class="hm-group-name" data-sector="' + esc(g.group.name) + '" title="' + esc(g.group.name) + '">' + esc(g.group.name) +
           (state.sector ? ' · bấm để xem mọi ngành' : '') + '</span>' : '') + '</div>';
     }).join('');
     html += L.tiles.map(function (t) {

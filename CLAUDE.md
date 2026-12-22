@@ -35,6 +35,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   Đang dùng: Lọc mã (`scan`, `fx-scan`, `us-scan`), Lọc coin (`cr-scan`), Đọc báo, Danh mục giả lập (`paper`, `us-paper`), RRG (`rrg`, `us-rrg`, `fitpage-xl`),
   Quant (`quant`, `us-quant`, `fx-quant`, `cr-quant`, `fitpage-2xl` từ 1400px: form | kết quả | cột phụ, có kết quả mới thì `outTop()` đưa cột kết quả về đầu);
   Xếp hạng cơ bản giữ lớp riêng `body.prpage`. Màn hẹp: bảng kết quả Lọc mã / RRG, danh sách tài khoản và bảng quyền ở Quản trị có chiều cao tối đa, cuộn bên trong.
+  **Bảng cuộn ngang trên màn hẹp (< 900px)**: bảng trong `.table-scroll` (`table.board`), `.pp-table-wrap`, `.fxp-table-wrap` giữ cột đầu đứng yên (`position: sticky; left: 0`, nền `--stick-bg`); `.pr-table`, `.rrg-table`, `.bt-rank-table` giữ 2 cột đầu (cột 1 rộng `--stick-w`).
   Thẻ tin ở Đọc báo cao cố định (tiêu đề tối đa 3 dòng, tóm tắt 1 dòng, rê chuột xem đủ tiêu đề). Khung có thể cuộn riêng thì code đổi bộ lọc / chọn mục
   phải đưa khung đó về đầu (`scrollTop = 0`), vd. `listTop()` ở `reader-page.js`. Trang mới nhiều khung nên dùng các lớp này.
 - **Ưu tiên điện thoại (mobile-first)**: CSS viết cho màn hình hẹp trước, mở rộng bằng
@@ -53,6 +54,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   (`prefs.cells`, `layout`, `active`; các trường gốc của prefs = ô đang chọn để tương thích bản cũ), chạm ô → ô đang chọn (viền `--fa-tab` khi > 1 ô); thanh công cụ,
   công cụ vẽ (mỗi ô một `.fa-tset` trong `#draw-tools`), nút AI Art, phím tắt (`opts.isActive`) và cột phải (`syncSide`) theo ô đang chọn; ô mới lấy mã đầu tiên chưa dùng
   trong VNINDEX, VN30, VN30F1M, HPG…; chỉ ô trong bố cục được tải dữ liệu, ô bị bỏ gỡ biểu đồ (`ChartView.destroy`) nhưng giữ cấu hình.
+  **Màn hẹp (< 900px)**: thanh công cụ gọn 2 hàng (ô tìm mã | Mã đang mở | nút **Thêm** `#tb-more` → hàng 2: khung thời gian | Chỉ báo); các nút phụ có lớp `.tb-extra` chỉ hiện khi bấm Thêm (`.fa-toolbar.tb-open`, `bindToolbarMore` trong `app.js`), hộp thả xuống trải rộng hết thanh; nút mới phụ thì gắn `.tb-extra`. Điện thoại: biểu đồ cao `clamp(300px, 100svh − 250px, 620px)`.
   Từ 768px chia 2 cột — biểu đồ 3/4 trái, cột phải 1/4; nếu cao ≥ 560px thì gói trong 1 màn hình (không cuộn trang), các khung danh sách tự co giãn và cuộn bên trong.
   `chart.html` chỉ còn chuyển hướng về `index.html` (link cũ).
 - **Khung ứng dụng (`index.html` + `js/shell.js`)**: thanh trên cùng cố định, mỗi trang chức năng chạy trong iframe riêng
@@ -82,6 +84,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   hẹn giờ làm mới, giá realtime SSI, Radar… của trang ngầm dừng, quay lại thì chạy tiếp. Không dừng (`VST.auth.pausable`): Quant của 4 thị trường (vì tab Cảnh báo), và `crypto` / `forex` khi còn cảnh báo giá chưa báo.
   Trang Xếp hạng cơ bản lấy giá cuối bằng `MarketSnapshotSource` (3 lệnh) khi phiên cuối đã có số liệu cả sàn, mã thiếu / trong phiên mới tải nến từng mã.
   Trang trong khung đang tải (iframe mới / đổi địa chỉ, `frames[id].loading`) → vạch tiến trình mảnh `#shell-progress` trên cùng vùng trang (tự tắt sau 20 giây nếu trang không báo nạp xong).
+  **Chuyển tab bằng phím**: `Alt+1…9` (theo `e.code` Digit1–9, cả trong trang con — `auth.js` `tabKey` gọi `VST.shell.tab(n)`) mở tab thứ n của hàng tab thị trường đang chọn; chú thích tab ghi "(Alt+n)".
   **Bảng phím tắt**: phím "?" (ngoài ô nhập, cả trong trang con — `auth.js` `isHelpKey` gọi `VST.shell.help`) → hộp `#shell-help` (tạo bằng JS, danh sách `HELP` trong `shell.js`; thêm phím tắt mới thì ghi vào đây).
   Trang mặc định của khung = `overview` (Tổng quan); `index.html?symbol=` (link cũ) mở `dashboard`.
   **Ô tìm nhanh** (không có nút trên thanh khung): `Ctrl/⌘+K` hoặc "/" (cả khi đang ở trong trang con — `auth.js` bắt phím,
@@ -193,6 +196,12 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     (giờ phiên, Radar, Dòng tiền, thư viện biểu đồ, Supabase) tự dùng giờ đúng, không cần sửa từng chỗ. Độ lệch lưu `localStorage` `vst.clock.v1`
     (áp ngay khi nạp trang, trang con nhận qua `storage`); khung đo lại bằng `VST.ClockSource` (`data.js`, HEAD `index.html` đọc tiêu đề `Date`)
     khi vào web và mỗi lần kiểm phiên bản; lệch < 2 giây bỏ qua. Giờ máy thật: `VST.clock.realNow()`. Kiểm thử: `node tests/clock.test.js`.
+  - `js/tips.js` — **chú thích nổi** (`VST.tips`): nạp ngay sau `clock.js` ở mọi trang; trên máy có chuột thay chú thích xám mặc định của thuộc tính `title`
+    bằng hộp `.vst-tip` (màu `--tip-*`, hiện sau 380 ms, Tab tới phần tử cũng hiện; đuôi "(Alt+S)" / "(Ctrl+K)" / "(?)" vẽ thành `<kbd>`).
+    Lúc rê chuột `title` được cất tạm vào `data-vst-tip` và trả lại ở `pointerdown`, nên code đọc `el.title` khi bấm vẫn đúng — nhưng muốn chắc thì lưu giá trị
+    vào `data-*` riêng (vd. `data-sector` ở Bản đồ nhiệt). `data-native-tip` trên phần tử / tổ tiên = giữ chú thích gốc. Kiểm thử: `node tests/tips.test.js`.
+    Tiêu đề cột sắp xếp được: đặt `data-sort` (+ `aria-sort` khi đang xếp) trên `th` trong `.panel` là tự có con trỏ tay, màu nhấn cột đang xếp, ↕ khi rê chuột.
+    Trạng thái đang tải / trống / lỗi trong ô dùng `.state-msg is-loading|is-empty|is-error` (thay `<p class="dim">Đang tải…`).
   - `js/config.js` — hằng số cấu hình (danh sách mã, chu kỳ làm mới, khung thời gian).
   - `js/data.js` — lớp lấy dữ liệu. **Mọi lệnh gọi mạng chỉ nằm ở đây.** Đổi nguồn dữ liệu
     = viết lớp mới cùng giao diện (`getHistory`, `getHistoryBatch`) rồi đổi một dòng trong `app.js`. `MarketRouter.getHistoryRange` chuyển tới nguồn VN.

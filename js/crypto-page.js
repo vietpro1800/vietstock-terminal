@@ -230,7 +230,7 @@ VST.auth.guard().then(function (ctx) {
       try {
         renderTrending(await src.trending(force));
       } catch (e) {
-        $('cr-trend').innerHTML = '<li class="dim">' + esc(e.message) + '</li>';
+        $('cr-trend').innerHTML = '<li class="state-msg is-error">' + esc(e.message) + '</li>';
         throw e;
       }
     });
@@ -256,7 +256,7 @@ VST.auth.guard().then(function (ctx) {
         state.newsAll = items;
         renderNews(items.filter((it) => newsMatch(it.title)).slice(0, 20));
       } catch (e) {
-        $('cr-news').innerHTML = '<li class="dim">' + esc(e.message) + '</li>';
+        $('cr-news').innerHTML = '<li class="state-msg is-error">' + esc(e.message) + '</li>';
         throw e;
       }
     });
@@ -773,7 +773,7 @@ VST.auth.guard().then(function (ctx) {
 
   function renderTrending(r) {
     const list = r.coins.slice(0, 10);
-    if (!list.length) { $('cr-trend').innerHTML = '<li class="dim">Chưa có dữ liệu.</li>'; return; }
+    if (!list.length) { $('cr-trend').innerHTML = '<li class="state-msg is-empty">Chưa có dữ liệu.</li>'; return; }
     $('cr-trend').innerHTML = list.map(function (c, i) {
       return '<li><button type="button" class="cr-tr" data-sym="' + esc(c.symbol) + '"><span class="cr-tr-i dim">' + (i + 1) + '</span>' +
         safeImg(c.thumb, 'cr-logo') +
@@ -969,7 +969,7 @@ VST.auth.guard().then(function (ctx) {
   // ---------- Tin tức ----------
 
   function renderNews(items) {
-    if (!items.length) { $('cr-news').innerHTML = '<li class="dim">Chưa có tin tiền mã hóa trong 7 ngày gần nhất.</li>'; return; }
+    if (!items.length) { $('cr-news').innerHTML = '<li class="state-msg is-empty">Chưa có tin tiền mã hóa trong 7 ngày gần nhất.</li>'; return; }
     $('cr-news').innerHTML = items.map(function (it) {
       const link = /^https?:\/\//.test(it.link || '') ? it.link : '';
       const t = it.time ? it.time * 1000 : 0;
@@ -1100,7 +1100,7 @@ VST.auth.guard().then(function (ctx) {
       const title = esc(it.title || '');
       return '<li>' + (link ? '<a href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">' + title + '</a>' : title) +
         '<span class="cr-news-m dim">' + esc(it.source || '') + (it.time ? ' · ' + ago(it.time * 1000) : '') + '</span></li>';
-    }).join('') : '<li class="dim">Chưa có tin nhắc tới ' + esc(row.name) + ' trong 7 ngày gần nhất.</li>';
+    }).join('') : '<li class="state-msg is-empty">Chưa có tin nhắc tới ' + esc(row.name) + ' trong 7 ngày gần nhất.</li>';
     $('cr-dt-chart').disabled = !chartOf(row.symbol);
     $('cr-al-msg').textContent = '';
     if (pa) { fillAlertValue(); renderAlerts(); }
@@ -1144,6 +1144,6 @@ VST.auth.guard().then(function (ctx) {
         (a.firedAt ? ' <span class="dim">đã báo lúc ' + new Date(a.firedAt).toLocaleString('vi-VN') + '</span>' : '') + '</span>' +
         (a.firedAt ? '<button type="button" class="btn btn-sm" data-al="' + esc(a.id) + '" data-act="on">Bật lại</button>' : '') +
         '<button type="button" class="btn btn-sm" data-al="' + esc(a.id) + '" data-act="del" aria-label="Xóa cảnh báo">×</button></li>';
-    }).join('') : '<li class="dim">Chưa có cảnh báo cho ' + esc(row.symbol) + '.</li>';
+    }).join('') : '<li class="state-msg is-empty">Chưa có cảnh báo cho ' + esc(row.symbol) + '.</li>';
   }
 });

@@ -554,7 +554,7 @@ VST.auth.guard().then(function (ctx) {
     const b = state.board;
     const el = $('ov-breadth');
     const note = $('ov-breadth-note');
-    if (!b) { if (state.lastLoad && !state.boardLoading) el.innerHTML = '<p class="dim">Chưa có dữ liệu</p>'; return; }
+    if (!b) { if (state.lastLoad && !state.boardLoading) el.innerHTML = '<p class="state-msg is-empty">Chưa có dữ liệu</p>'; return; }
     const rows = boardRows();
     const by = ov.breadthBy(rows);
     // VN30: cùng nguồn nếu có, không thì theo nến ngày.
@@ -575,7 +575,7 @@ VST.auth.guard().then(function (ctx) {
       return;
     }
     if (!traded) {
-      el.innerHTML = '<p class="dim">Chưa có giá phiên ' + shortDate(b.session) + '. Số liệu hiện khi có giá khớp realtime ' +
+      el.innerHTML = '<p class="state-msg is-empty">Chưa có giá phiên ' + shortDate(b.session) + '. Số liệu hiện khi có giá khớp realtime ' +
         'hoặc khi VNDirect cập nhật dữ liệu cuối ngày.</p>';
       return;
     }
@@ -689,7 +689,7 @@ VST.auth.guard().then(function (ctx) {
     }
     const t = VST.impact.top(res.list, ocfg.impact.top);
     if (!t.up.length && !t.down.length) {
-      el.innerHTML = '<p class="dim">Chưa có giá phiên này.</p>';
+      el.innerHTML = '<p class="state-msg is-empty">Chưa có giá phiên này.</p>';
       foot.textContent = info;
       return;
     }
