@@ -235,7 +235,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   - `js/pane-max.js` — **phóng to khung** (`VST.paneMax`): nạp ngay trước `tips.js`; máy tính có chuột từ 900px, nhấn đúp vào h2 đầu tiên của một `.panel` → khung `.pane-maxed` phủ vùng trang
     (chỗ cũ giữ bằng `.pane-ph` chép vị trí lưới / kích thước), nút `.pane-max-x` "Thu nhỏ" / Esc / nhấn đúp lần nữa để trả lại; phát `resize` cho biểu đồ đo lại.
     Không áp ở Đồ thị kỹ thuật (`body.fa`) và khung có `data-no-max`.
-  - `js/sym-menu.js` — **menu chuột phải trên mã** (`VST.symMenu`): nạp ngay sau `tips.js`; máy tính có chuột, chuột phải / phím menu vào phần tử có `data-sym` hoặc `data-symbol`
+  - `js/sym-menu.js` — **menu chuột phải trên mã** (`VST.symMenu`): nạp ngay sau `tips.js`; máy tính có chuột, chuột phải / phím menu vào phần tử có `data-sym` hoặc `data-symbol` (hoặc link nội bộ có `?symbol=`, hàm thuần `hrefSymbol`)
     → Đồ thị kỹ thuật, Tổng quan mã (VN `overview.html`, Mỹ `us.html`), Phân tích hội chẩn, Thêm vào danh mục theo dõi (`vst.board.v1`), Sao chép mã; Shift + chuột phải = menu gốc.
     Trang Coin (`data-market="cr"`) bỏ qua; Forex chỉ Đồ thị + Sao chép. Mã mới hiện trên trang nên gắn `data-sym` để có menu. Kiểm thử: `node tests/sym-menu.test.js`.
     Cùng file: **thẻ xem nhanh** `.sym-pv` khi giữ chuột ~0,65 giây trên mã (trang CK VN có `data.js`): giá cuối, thay đổi, 1T / 3T, KL/TB20, đường giá 3 tháng (`VndirectSource` nến ngày, nhớ 5 phút; hàm thuần `summary`, `spark`);
