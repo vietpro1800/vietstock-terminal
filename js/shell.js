@@ -78,6 +78,7 @@
     setupPalette();
     window.addEventListener('hashchange', openFromUrl);
     openFromUrl();
+    setTimeout(restoreSplit, 2500);
     watchVersion();
   });
 
@@ -560,8 +561,26 @@
     }
   }
 
+  function saveSplit(pos) {
+    try {
+      const v = JSON.parse(localStorage.getItem(SPLIT_KEY)) || {};
+      if (pos != null) v.pos = pos;
+      v.id = split || null;
+      localStorage.setItem(SPLIT_KEY, JSON.stringify(v));
+    } catch (e) { /* bỏ qua */ }
+  }
+
+  // Ghim một trang bất kỳ sang nửa phải mà vẫn giữ trang đang mở bên trái (trang chưa mở thì tạo khung trước).
+  function pinPage(id) {
+    if (!id || !isAllowed(id)) return;
+    const prev = current;
+    if (!frames[id] && prev && prev !== id) { open(id, ''); open(prev, ''); }
+    setSplit(id);
+  }
+
   function setSplit(id) {
     split = id || null;
+    saveSplit(null);
     applySplit();
     if (split) {
       const pg = PAGES.find((p) => p.id === split);
@@ -592,7 +611,7 @@
     function setPos(p, save) {
       pos = Math.max(25, Math.min(75, Math.round(p * 10) / 10));
       box.style.setProperty('--split', pos + '%');
-      if (save) { try { localStorage.setItem(SPLIT_KEY, JSON.stringify({ pos: pos })); } catch (e) { /* bỏ qua */ } }
+      if (save) saveSplit(pos);
     }
     setPos(pos, false);
     bar.addEventListener('pointerdown', function (e) {
@@ -615,7 +634,39 @@
     });
     bar.addEventListener('dblclick', function () { setPos(50, true); });
     if (splitMq) { if (splitMq.addEventListener) splitMq.addEventListener('change', applySplit); else if (splitMq.addListener) splitMq.addListener(applySplit); }
+
+    // Kéo một tab trên thanh thả vào nửa phải vùng trang → ghim trang đó bên phải.
+    const drop = document.createElement('div');
+    drop.className = 'shell-split-drop';
+    drop.innerHTML = '<span>Thả vào đây để ghim bên phải</span>';
+    box.appendChild(drop);
+    let dragId = null;
+    const nav = $('shell-nav');
+    nav.addEventListener('dragstart', function (e) {
+      const a = e.target.closest && e.target.closest('a[data-id]');
+      if (!a || (splitMq && !splitMq.matches)) return;
+      dragId = a.dataset.id;
+      try { e.dataTransfer.setData('text/plain', a.href); e.dataTransfer.effectAllowed = 'copyLink'; } catch (err) { /* bỏ qua */ }
+      box.classList.add('split-dnd');
+    });
+    nav.addEventListener('dragend', function () { dragId = null; box.classList.remove('split-dnd'); drop.classList.remove('over'); });
+    drop.addEventListener('dragover', function (e) { if (dragId) { e.preventDefault(); drop.classList.add('over'); } });
+    drop.addEventListener('dragleave', function () { drop.classList.remove('over'); });
+    drop.addEventListener('drop', function (e) {
+      e.preventDefault();
+      const id = dragId;
+      dragId = null; box.classList.remove('split-dnd'); drop.classList.remove('over');
+      if (id) pinPage(id);
+    });
     applySplit();
+  }
+
+  // Mở lại trang đã ghim lần trước (sau khi trang đầu tiên nạp xong, chỉ khi màn đủ rộng).
+  function restoreSplit() {
+    let v = null;
+    try { v = JSON.parse(localStorage.getItem(SPLIT_KEY)); } catch (e) { v = null; }
+    if (!v || !v.id || v.id === current || (splitMq && !splitMq.matches) || !isAllowed(v.id)) return;
+    pinPage(v.id);
   }
 
   // Thanh tab: mép mờ khi còn tab bị khuất; con lăn chuột dọc cuộn ngang; nút "<" ">" cuộn ~1 trang tab.
@@ -885,6 +936,11 @@
     list.push({ id: 'spider', label: (VST.Spider && VST.Spider.prefOn() ? 'Tắt' : 'Bật') + ' hiệu ứng nhện', hint: 'Hiệu ứng', words: 'spider nhen hieu ung' });
     list.push(split ? { id: 'split:off', label: 'Bỏ chia đôi màn hình', hint: 'Về một trang', words: 'split chia doi' }
       : { id: 'split:on', label: 'Chia đôi màn hình', hint: 'Ghim trang này bên phải (màn từ 1200px)', words: 'split chia doi song song ghim' });
+    if (!splitMq || splitMq.matches) {
+      (allowed || []).filter((p) => p.id !== current && p.id !== split).forEach((p) => list.push({
+        id: 'pin:' + p.id, label: 'Ghim bên phải: ' + p.label, hint: 'Chia đôi màn hình với trang đang mở', words: 'ghim pin chia doi ' + (p.tab || ''),
+      }));
+    }
     let pvOff = false;
     try { pvOff = localStorage.getItem('vst.symPreview') === 'off'; } catch (e) { /* bỏ qua */ }
     list.push({ id: 'preview', label: (pvOff ? 'Bật' : 'Tắt') + ' xem nhanh mã khi rê chuột', hint: 'Thẻ giá nhỏ khi giữ chuột trên mã', words: 'preview xem nhanh hover the gia' });
@@ -911,6 +967,7 @@
     else if (k === 'reload') { const f = frames[current]; if (f) { try { f.el.contentWindow.location.reload(); } catch (e) { /* bỏ qua */ } } }
     else if (k === 'help') openHelp();
     else if (k === 'split') setSplit(v === 'on' ? current : null);
+    else if (k === 'pin') pinPage(v);
     else if (k === 'preview') {
       let off = false;
       try { off = localStorage.getItem('vst.symPreview') === 'off'; localStorage.setItem('vst.symPreview', off ? 'on' : 'off'); } catch (e) { /* bỏ qua */ }
