@@ -98,17 +98,23 @@
           dirTest('pat ' + p.status, p.dir, p.target, p.stop != null ? p.stop : p.breakout - (p.dir === 'up' ? 1 : -1) * 0.5 * size, 60, p.conf);
         });
         (x.harmonic || []).forEach((h) => {
-          const D = h.points[4];
+          if (h.status === 'projected') return;
+          const D = h.points[h.points.length - 1];
           if (!once('har' + abs(D.i))) return;
           const k = h.dir === 'up' ? 1 : -1;
-          dirTest('harmonic', h.dir, h.targets[0], D.price - k * atr, 40);
+          dirTest('harmonic', h.dir, h.targets[0], D.price - k * atr, 40, h.conf);
         });
         // Tín hiệu có hướng không kèm mục tiêu: thử ±1,5 ATR đối xứng (ngẫu nhiên = 50%).
         const sym = (key, dir, conf) => { const k = dir === 'up' ? 1 : -1, c = b[T].close; dirTest(key, dir, c + k * 1.5 * atr, c - k * 1.5 * atr, 20, conf); };
         (x.div || []).forEach((v) => { if (T - abs(v.b.i) <= step + 4 && once('div' + v.ind + (v.type || '') + abs(v.b.i))) sym('div' + (v.type === 'hidden' ? ' ẩn' : ''), v.dir === 'bull' ? 'up' : 'down', v.conf); });
         (x.candles || []).forEach((k) => { if (T - abs(k.i) <= 1 && once('c' + abs(k.i))) sym('candles', k.dir, k.conf); });
-        if (x.struct && x.struct.bias && x.struct.bias !== 'flat') sym('struct', x.struct.bias);
-        if (x.trend) x.trend.lines.length;
+        if (x.struct && x.struct.bias !== 'flat') { const e = x.struct.events[x.struct.events.length - 1]; if (e && T - abs(e.i) <= 2 && once('st' + abs(e.i))) sym('struct ' + e.type, e.dir); }
+        if (x.liq) x.liq.sweeps.forEach((v) => { if (T - abs(v.i) <= 2 && once('sw' + abs(v.i))) sym('quét', v.dir, v.conf); });
+        (x.volx || []).forEach((v) => { if (v.dir !== 'flat' && T - abs(v.i) <= 2 && once('vx' + abs(v.i))) sym('volx ' + v.name, v.dir); });
+        (x.darvas || []).forEach((v) => { if (v.status !== 'open' && T - abs(v.i1) <= 2 && once('dv' + abs(v.i1))) sym('darvas ' + v.status, v.status); });
+        (x.keylv || []).forEach((v) => { if (Math.abs(v.price - b[T].close) > 0.3 * atr) zoneTest('keylv', s.symbol, b, T, { kind: v.price < b[T].close ? 'support' : 'resistance', lo: v.price - 0.2 * atr, hi: v.price + 0.2 * atr }, atr); });
+        (x.avwap || []).forEach((v) => { if (Math.abs(v.value - b[T].close) > 0.3 * atr) zoneTest('avwap', s.symbol, b, T, { kind: v.above ? 'support' : 'resistance', lo: v.value - 0.2 * atr, hi: v.value + 0.2 * atr }, atr); });
+        if (x.fib && x.fib.levels) x.fib.levels.forEach((v) => { if (Math.abs(v.price - b[T].close) > 0.3 * atr) zoneTest('fib ' + v.lv, s.symbol, b, T, { kind: v.price < b[T].close ? 'support' : 'resistance', lo: v.price - 0.2 * atr, hi: v.price + 0.2 * atr }, atr); });
         if (x.plan && x.plan.trade) {
           const t = x.plan.trade;
           // Lệnh mua theo kịch bản: chờ khớp giá vào trong 10 phiên rồi mới xét mục tiêu / cắt lỗ.
