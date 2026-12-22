@@ -3,6 +3,7 @@
 // thì cả 6 cùng hiện số liệu của phiên đó. Hàm tính ở js/breadth-adv.js. Lựa chọn lưu localStorage `vst.overview.badv.v1` = { group, span, hl }.
 // new VST.BreadthAdvCard({ body, note, source: VndirectSource, priceOf: (mã) => giá hôm nay | null })
 //   setStore(bảng giá của MaBreadthSource | null, lỗi)  — dùng lại bảng giá của thẻ Mã trên đường MA, không tải thêm
+//   market: { groups: [[id, tên]], index: { id nhóm: [mã, tên] }, prefKey, foot } cho thị trường khác (Chứng khoán Mỹ); mặc định 3 sàn Việt Nam.
 //   tick()  gọi định kỳ: phiên đang diễn ra thì tính lại tối đa 1 lần / phút.
 window.VST = window.VST || {};
 
@@ -18,8 +19,9 @@ window.VST = window.VST || {};
   class BreadthAdvCard {
     constructor(o) {
       this.o = o;
-      const p = loadPrefs();
-      this.group = B().GROUPS.indexOf(p.group) >= 0 ? p.group : 'all';
+      this.m = Object.assign({ groups: B().GROUPS.map((g) => [g, B().NAMES[g]]), index: INDEX, prefKey: PREF_KEY }, o.market);
+      const p = loadPrefs(this.m.prefKey);
+      this.group = this.m.groups.some((g) => g[0] === p.group) ? p.group : 'all';
       this.span = SPANS.some((s) => s[0] === p.span) ? p.span : 120;
       this.hl = B().HL.indexOf(p.hl) >= 0 ? p.hl : 250;
       this.store = null;
@@ -35,7 +37,7 @@ window.VST = window.VST || {};
         const k = b.dataset.k, v = b.dataset.v;
         if (k === 'group') this.group = v; else if (k === 'span') this.span = +v; else if (k === 'hl') this.hl = +v;
         this.tip = null;
-        try { localStorage.setItem(PREF_KEY, JSON.stringify({ group: this.group, span: this.span, hl: this.hl })); } catch (err) { /* bỏ qua */ }
+        try { localStorage.setItem(this.m.prefKey, JSON.stringify({ group: this.group, span: this.span, hl: this.hl })); } catch (err) { /* bỏ qua */ }
         this.render();
         this.loadIndex();
       });
@@ -63,7 +65,7 @@ window.VST = window.VST || {};
     }
 
     async loadIndex() {
-      const s = INDEX[this.group][0];
+      const s = this.m.index[this.group][0];
       if (this.ix[s] || !this.store) return;
       this.ix[s] = [];
       try {
@@ -81,12 +83,12 @@ window.VST = window.VST || {};
       if (!this.cnt) {
         const st = this.store.pending && this.o.priceOf ? B().withLive(this.store, this.store.pending, this.o.priceOf) : this.store;
         this.live = !!st.live;
-        this.cnt = B().counts(st);
+        this.cnt = B().counts(st, this.m.groups.map((g) => g[0]));
         if (this.o.onData) setTimeout(this.o.onData, 0); // thẻ Nhiệt kế thị trường dùng lại
         this.cntAt = Date.now();
       }
       const s = B().series(this.cnt, this.group, { hl: this.hl });
-      const [ixSym, ixName] = INDEX[this.group];
+      const [ixSym, ixName] = this.m.index[this.group];
       const ixBars = this.ix[ixSym];
       const ix = ixBars && ixBars.length ? B().alignIndex(s.dates, ixBars) : null;
       const D = s.dates.length, n = Math.min(D, this.span), from = D - n;
@@ -103,7 +105,7 @@ window.VST = window.VST || {};
       const ad5 = i >= 5 ? s.ad[i] - s.ad[i - 5] : null;
       const read = B().reading(s, ix, ixName);
       el.innerHTML =
-        '<div class="bav-ctrl">' + seg('group', B().GROUPS.map((g) => [g, B().NAMES[g]]), this.group, 'Sàn') +
+        '<div class="bav-ctrl">' + seg('group', this.m.groups, this.group, 'Nhóm mã') +
           seg('span', SPANS, this.span, 'Khoảng thời gian') + '</div>' +
         '<div class="bav-kpis">' +
           tile('Tăng / giảm', '<span class="up">' + int(s.adv[i]) + '</span> / <span class="down">' + int(s.dec[i]) + '</span>', '', int(s.flat[i]) + ' mã đứng giá') +
@@ -126,7 +128,7 @@ window.VST = window.VST || {};
           '<li><b>Dao động McClellan:</b> EMA19 trừ EMA39 của (tăng − giảm) / (tăng + giảm) × 1000. Trên 0 là phe mua chiếm ưu thế, quá ±70 thường là vùng quá mua hoặc quá bán ngắn hạn.</li>' +
           '<li><b>Chỉ số tổng:</b> cộng dồn dao động McClellan, cho biết xu hướng độ rộng trung hạn. Mốc 0 là phiên đầu có số liệu nên hãy nhìn hướng đi, không nhìn con số tuyệt đối.</li>' +
           '<li><b>Tỷ lệ mã tăng, TB 10 phiên:</b> đi từ dưới 40% lên trên 61,5% trong 10 phiên là tín hiệu Zweig Breadth Thrust (chấm xanh), hiếm gặp và thường mở đầu nhịp tăng mạnh.</li></ul></details>' +
-        '<p class="ov-foot dim">Tính từ giá đóng cửa điều chỉnh của ' + int(s.listed) + ' mã ' + B().NAMES[this.group] + '; bỏ mã không khớp lệnh 20 phiên liền.' +
+        '<p class="ov-foot dim">Tính từ giá đóng cửa điều chỉnh của ' + int(s.listed) + ' mã ' + ((g) => g[2] || g[1])(this.m.groups.find((g) => g[0] === this.group)) + '; bỏ mã không khớp lệnh 20 phiên liền.' +
           (this.live ? ' Phiên ' + dm(s.dates[i]) + ' tạm tính theo giá realtime.' : '') + '</p>';
       this.show();
     }
@@ -244,7 +246,7 @@ window.VST = window.VST || {};
     return open + s + '</svg>';
   }
 
-  function loadPrefs() { try { return JSON.parse(localStorage.getItem(PREF_KEY)) || {}; } catch (e) { return {}; } }
+  function loadPrefs(key) { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch (e) { return {}; } }
   function num(v, d) { return v == null || !isFinite(v) ? '–' : v.toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d }); }
   function int(v) { return num(v, 0); }
   function signed(v, d) { return v == null ? '–' : (v > 0 ? '+' : '') + num(v, d); }

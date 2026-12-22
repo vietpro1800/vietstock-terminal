@@ -3539,7 +3539,92 @@ window.VST = window.VST || {};
 
   VST.VersionSource = VersionSource;
   VST.WorldSource = WorldSource;
+  // Kho giá đóng cửa ~330 phiên của S&P 500 và Nasdaq 100 cho các thẻ Nhiệt kế, Độ rộng, RS ở trang Chứng khoán Mỹ.
+  // → { dates, syms: { MÃ: { ex: 'sp500 ndx', c: [giá | null] } } } (cùng dạng kho của MaBreadthSource). Lần đầu tải nến từng mã (~540 lệnh, chỉ khi người dùng bấm);
+  // sau đó lưu IndexedDB `us.close.v1`, mỗi phiên mới chỉ thêm giá đóng cửa từ quotes() (~14 lệnh). Quá 14 ngày hoặc thiếu từ 2 phiên thì tải lại cả kho.
+  class UsCloseSource {
+    constructor(opts) {
+      opts = opts || {};
+      this.src = opts.src || new UsSource();
+      this.kv = opts.kv || kvStore('vst-cache', 'kv');
+      this.key = 'us.close.v1';
+      this.keep = 330;
+      this.busy = null;
+    }
+
+    // Có kho lưu dùng được không (để tự hiện thẻ, không cần bấm).
+    async has() {
+      const st = await this.kv.get(this.key).catch(() => null);
+      return !!(st && st.v === 1 && st.dates && st.dates.length > 100);
+    }
+
+    // list: [{ symbol, ex }]; cal: ngày các phiên đã chốt (YYYY-MM-DD, tăng dần) theo nến S&P 500.
+    load(list, cal, onProgress) {
+      if (!this.busy) this.busy = this._load(list, cal, onProgress).finally(() => { this.busy = null; });
+      return this.busy;
+    }
+
+    async _load(list, cal, onProgress) {
+      cal = cal.slice(-this.keep);
+      const end = cal[cal.length - 1];
+      let st = await this.kv.get(this.key).catch(() => null);
+      if (st && st.v === 1 && Date.now() - st.built < 14 * 86400000) {
+        const at = cal.indexOf(st.dates[st.dates.length - 1]);
+        if (at === cal.length - 1) return st;
+        if (at === cal.length - 2) {
+          const q = await this.src.quotes(Object.keys(st.syms)).catch(() => ({}));
+          const m = UsCloseSource.append(st, end, q);
+          if (m) {
+            if (m.redo.length) await this._bars(m.redo.map((s) => ({ symbol: s, ex: st.syms[s].ex })), m.store, null);
+            await this.kv.set(this.key, m.store);
+            return m.store;
+          }
+        }
+      }
+      st = { v: 1, built: Date.now(), dates: cal, syms: {} };
+      const bad = await this._bars(list, st, onProgress);
+      if (bad > list.length * 0.3) throw new DataError('Chỉ tải được ' + (list.length - bad) + ' trong ' + list.length + ' mã, chưa đủ để tính. Hãy thử lại sau.');
+      await this.kv.set(this.key, st);
+      return st;
+    }
+
+    async _bars(list, st, onProgress) {
+      const ex = {};
+      list.forEach((x) => { ex[x.symbol] = x.ex; });
+      const res = await this.src.getHistoryBatch(list.map((x) => x.symbol), { resolution: 'D', days: 500 }, onProgress, 8);
+      let bad = 0;
+      Object.keys(ex).forEach(function (s) {
+        const b = res[s] && res[s].bars;
+        if (!b || !b.length) { bad++; return; }
+        const m = {};
+        b.forEach((x) => { if (x.close > 0) m[new Date(x.time * 1000).toISOString().slice(0, 10)] = x.close; });
+        st.syms[s] = { ex: ex[s], c: st.dates.map((d) => m[d] || null) };
+      });
+      return bad;
+    }
+  }
+
+  // Thêm một phiên vào kho từ giá quotes(): giá khớp cuối đúng ngày `date`, hoặc giá đóng cửa trước nếu phiên sau đã bắt đầu.
+  // → { store, redo: mã có giá đóng cửa trước lệch > 1% (chia tách…) phải tải lại nến } | null khi quá ít mã có giá.
+  UsCloseSource.append = function (st, date, quotes) {
+    const nyDay = (s) => VST.usMarket.nyParts(s * 1000).date;
+    const out = { v: 1, built: st.built, dates: st.dates.slice(1).concat(date), syms: {} }, redo = [];
+    const last = st.dates[st.dates.length - 1];
+    let ok = 0;
+    Object.keys(st.syms).forEach(function (s) {
+      const o = st.syms[s], q = quotes[s], c = o.c;
+      const day = q && q.at ? nyDay(q.at) : null;
+      const same = day === date, p = same ? q.price : day > date && day != null ? q.prev : null;
+      if (p > 0) ok++;
+      const prev = c[c.length - 1];
+      if (same && prev > 0 && q.prev > 0 && Math.abs(q.prev / prev - 1) > 0.01) redo.push(s);
+      out.syms[s] = { ex: o.ex, c: c.slice(1).concat(p > 0 ? p : null) };
+    });
+    return last < date && ok >= Object.keys(st.syms).length * 0.9 ? { store: out, redo: redo } : null;
+  };
+
   VST.UsSource = UsSource;
+  VST.UsCloseSource = UsCloseSource;
   VST.MacroSource = MacroSource;
   VST.PowerrankStore = PowerrankStore;
   VST.SnowflakeSource = SnowflakeSource;

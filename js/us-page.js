@@ -10,6 +10,10 @@ VST.auth.guard().then(function () {
     'usp-sector-title': 'Hiệu suất 11 ngành của S&P 500 đo bằng quỹ ETF SPDR tương ứng (XLK công nghệ, XLF tài chính…). Ngành nằm bên phải đường dọc là mạnh hơn cả thị trường cùng kỳ.',
     'usp-movers-title': 'Mã tăng, giảm mạnh nhất, giá trị giao dịch lớn nhất hoặc vốn hóa lớn nhất phiên gần nhất. Ở phạm vi Toàn thị trường, danh sách tăng / giảm chỉ tính mã vốn hóa từ 2 tỷ USD và giá từ 1 USD để bỏ mã quá nhỏ.',
     'usp-watch-title': 'Các mã bạn đang theo dõi, lưu trên trình duyệt này. Bấm một dòng để xem tổng quan mã.',
+    'usp-mhl-title': 'Một con số từ 0 đến 100 gộp xu hướng S&P 500, nhịp thị trường, độ rộng, đà độ rộng và số mã lập đỉnh hoặc đáy. Từ 70 là khỏe, dưới 30 là rất yếu. Bấm từng phần để tới thẻ chi tiết.',
+    'usp-mtm-title': 'Đếm dấu chân tiền lớn trên S&P 500. Ngày phân phối là phiên giảm từ 0,2% với khối lượng cao hơn phiên trước; gom nhiều ngày trong 25 phiên là dấu hiệu bán ra. Sau nhịp giảm, phiên tăng từ 1,2% kèm khối lượng cao hơn, từ ngày thứ 4 của nhịp hồi, là ngày bùng nổ theo đà.',
+    'usp-bav-title': 'Bao nhiêu mã trong S&P 500 và Nasdaq 100 thật sự tham gia nhịp tăng hay giảm: đường tăng/giảm, dao động McClellan, đỉnh và đáy mới, % mã trên các đường trung bình. Chỉ số tăng mà các thước đo này yếu đi là tín hiệu cần thận trọng.',
+    'usp-rsr-title': 'RS so sánh mức tăng giá 3 đến 12 tháng của một mã với mọi mã khác trong S&P 500 và Nasdaq 100 rồi xếp từ 1 đến 99. Mã dẫn dắt nhịp tăng thường có RS từ 80 trở lên.',
     'usp-al-title': 'Báo khi giá chạm mức bạn đặt hoặc tăng / giảm quá một tỷ lệ % so với giá đóng cửa phiên trước. Chỉ chạy khi trang đang mở.',
     'usp-news-title': 'Tin có nhắc tới Phố Wall, các chỉ số và cổ phiếu Mỹ, lấy từ các báo tài chính tổng hợp.',
     'usp-s-stats-title': 'Cao / thấp 52 tuần theo nến ngày; vốn hóa và ngành theo Nasdaq. Biến động năm hóa tính từ lợi suất ngày 1 năm. Beta so với S&P 500: 1 là đi cùng thị trường, trên 1 là dao động mạnh hơn thị trường.',
@@ -78,6 +82,10 @@ VST.auth.guard().then(function () {
   const ALERT_KEY = 'vst.us.alerts.v1';
   const pa = VST.priceAlerts;
   const alerts = { list: [], prev: {} };
+
+  // Nhiệt kế, Nhịp thị trường, Độ rộng nâng cao, RS (js/us-health.js).
+  const health = VST.UsHealth ? new VST.UsHealth({ src: src, values: function () { const o = {}; scopeRows('sp500').concat(scopeRows('ndx')).forEach(function (r) { o[r.symbol] = r.price * r.vol || 0; }); return o; },
+    onOpen: function (s) { openSymbol(s); }, el: { mhl: $('usp-mhl'), mhlNote: $('usp-mhl-note'), mtm: $('usp-mtm'), mtmNote: $('usp-mtm-note'), bav: $('usp-bav'), bavNote: $('usp-bav-note'), rsr: $('usp-rsr'), rsrNote: $('usp-rsr-note') } }) : null;
 
   buildControls();
   if (pa) buildAlerts(); else $('usp-al').hidden = true;
@@ -231,6 +239,7 @@ VST.auth.guard().then(function () {
     if (due('hist')) loadHist();
     if (due('screener') && (live || now - (state.last.screener || 0) >= 900000)) loadScreener();
     if (due('news')) loadNews(true);
+    if (health) health.tick();
   }
 
   function loadQuotes() {
@@ -289,6 +298,7 @@ VST.auth.guard().then(function () {
       state.screener.rows.forEach((r) => { state.byTicker[r.ticker] = r; });
       renderBreadth();
       renderMovers();
+      if (health) health.refreshValues();
       if (state.sym) { renderSymHead(); renderSymStats(); renderPeers(); }
     });
   }
