@@ -142,6 +142,16 @@
     if (mq.addEventListener) mq.addEventListener('change', apply); else if (mq.addListener) mq.addListener(apply);
   }
   document.addEventListener('DOMContentLoaded', apply); // thẻ meta theme-color nằm sau script
+  // In / Lưu PDF: tạm dùng giao diện sáng (giấy trắng, tiết kiệm mực), in xong trả lại. Trang đã tự đặt data-theme="light" thì giữ.
+  let printPrev = null;
+  if (window.addEventListener) {
+    window.addEventListener('beforeprint', function () {
+      if (!root.getAttribute || root.getAttribute('data-theme') === 'light' || (root.classList && root.classList.contains('pr-report-open'))) return;
+      printPrev = root.getAttribute('data-theme');
+      root.setAttribute('data-theme', 'light');
+    });
+    window.addEventListener('afterprint', function () { if (printPrev !== null) { printPrev = null; apply(); } });
+  }
 
   VST.theme = {
     MODES: MODES,
