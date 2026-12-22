@@ -273,8 +273,8 @@
 
   // ---------- Thư viện chiến lược nổi tiếng ----------
 
-  test('Thư viện: 10–15 mục, mỗi mục có nguồn, quy tắc và lưu ý cho Việt Nam', function () {
-    ok(q.LIBRARY.length >= 10 && q.LIBRARY.length <= 15, 'số mục ' + q.LIBRARY.length);
+  test('Thư viện: 10–20 mục, mỗi mục có nguồn, quy tắc và lưu ý cho Việt Nam', function () {
+    ok(q.LIBRARY.length >= 10 && q.LIBRARY.length <= 20, 'số mục ' + q.LIBRARY.length);
     const ids = {};
     q.LIBRARY.forEach(function (it) {
       ok(!ids[it.id], 'trùng id ' + it.id); ids[it.id] = 1;
@@ -407,6 +407,112 @@
     eq(q.scaleWarnings({ entry: { conds: [{ a: { k: 'macd' }, op: 'xup', b: { k: 'macdsig' } }, { a: { k: 'rsi', n: 14 }, op: 'lt', b: { k: 'const', v: 30 } }, { s: 'maCross', when: 'buy' }] },
       exit: { conds: [{ a: { k: 'volume' }, op: 'gt', b: { k: 'volsma', n: 20, m: 1.5 } }] } }).length, 0, 'cùng thang đo / số cố định');
     eq(q.scaleWarnings({ entry: { conds: [{ a: { k: 'rsi', n: 14 }, op: 'gt', b: { k: 'close' } }] }, exit: { conds: [] } }).length, 1, 'RSI so với giá');
+  });
+
+
+  // ---------- Khớp lệnh sát thực tế, bộ lọc thị trường, đánh giá lợi thế ----------
+
+  function run1(bars, sig, extra) {
+    return q.portfolio({ symbols: ['AAA'], bars: { AAA: bars } },
+      Object.assign({ signals: { AAA: sig }, capital: 1e8, start: bars[0].time, maxPositions: 1, positionPct: 1 }, extra || {}));
+  }
+
+  test('Mở cửa ở trần thì không mua được (khi có biên độ)', function () {
+    const closes = [10, 10, 10, 10.7, 11.4, 11.4, 11.4, 11.4];
+    const bars = mk(closes); // phiên 3 mở 10 → đóng 10,7; sửa: phiên 3 mở ở trần
+    bars[3].open = 10.7; bars[3].low = 10.7;
+    const sig = { entry: flags(8, [2]), exit: flags(8, []) };
+    eq(run1(bars, sig).trades.length, 1, 'không biên độ: mua được');
+    const r = run1(bars, sig, { bands: { AAA: 0.07 } });
+    eq(r.trades.length, 0, 'có biên độ: bỏ tín hiệu');
+    eq(r.stats.ceiling, 1);
+  });
+
+  test('Sàn trắng bên mua: chưa bán được, bán ở phiên thoát sàn', function () {
+    const bars = mk([10, 10, 10, 10, 10, 10, 9.3, 8.65, 8.8, 8.8]);
+    bars[6].open = 9.3; bars[6].high = 9.3; bars[6].low = 9.3;
+    bars[7].open = 8.65; bars[7].high = 8.65; bars[7].low = 8.65;
+    const sig = { entry: flags(10, [1]), exit: flags(10, [5]) };
+    eq(run1(bars, sig).trades[0].exitIndex, 6, 'không biên độ: bán phiên 6');
+    const r = run1(bars, sig, { bands: { AAA: 0.07 } });
+    eq(r.trades[0].exitIndex, 8, 'có biên độ: bán phiên 8');
+    eq(r.stats.floor, 2);
+  });
+
+  test('T+2 về buổi chiều: bán ở phiên sớm nhất lấy giá đóng cửa', function () {
+    const bars = mk([10, 10, 10, 10, 10, 11, 11, 11]);
+    const sig = { entry: flags(8, [2]), exit: flags(8, [3]) };
+    const a = run1(bars, sig);
+    eq(a.trades[0].exitIndex, 5);
+    eq(a.trades[0].exitPrice, 10, 'giá mở cửa');
+    const b = run1(bars, sig, { settleAfternoon: true });
+    eq(b.trades[0].exitIndex, 5);
+    eq(b.trades[0].exitPrice, 11, 'giá đóng cửa');
+  });
+
+  test('Trượt giá làm giảm lợi nhuận, giới hạn theo thanh khoản', function () {
+    const bars = mk(walk(200, 5, 0.002));
+    const sig = { entry: flags(200, [10, 80]), exit: flags(200, [50, 150]) };
+    const a = run1(bars, sig), b = run1(bars, sig, { slippage: 0.002 });
+    ok(b.equity[b.equity.length - 1].value < a.equity[a.equity.length - 1].value, 'trượt giá');
+    ok(b.stats.slippage > 0);
+    const c = run1(bars, sig, { maxParticipation: 0.001 }); // 0,1% GTGD TB 20 phiên (~20 tỷ) ≈ 20 triệu
+    ok(c.trades[0].cost < 3e7, 'lệnh bị giới hạn theo thanh khoản');
+    ok(c.stats.liquidity > 0);
+  });
+
+  test('Cắt lỗ động theo đỉnh kể từ khi mua', function () {
+    const bars = mk([10, 10, 10, 11, 12, 13, 12.2, 11.5, 11, 11]);
+    const sig = { entry: flags(10, [1]), exit: flags(10, []) };
+    const r = run1(bars, sig, { trailStop: 0.1 });
+    eq(r.trades[0].reason, 'trail');
+    eq(r.trades[0].exitIndex, 8, 'đóng cửa 11,5 < 13 × 0,9 ở phiên 7, bán phiên 8');
+  });
+
+  test('Lọc thị trường: chỉ mua khi chỉ số trên SMA, bán hết khi thủng', function () {
+    const n = 40;
+    const bars = mk(Array.from({ length: n }, function () { return 10; }));
+    const idx = mk(Array.from({ length: n }, function (_, i) { return i < 25 ? 1000 - i * 5 : 900 + (i - 25) * 20; }));
+    const sig = { entry: flags(n, [12, 30]), exit: flags(n, []) };
+    const r = q.portfolio({ symbols: ['AAA'], bars: { AAA: bars }, market: idx },
+      { signals: { AAA: sig }, capital: 1e8, start: bars[0].time, maxPositions: 1, positionPct: 1, marketMa: 10 });
+    eq(r.trades.length, 1);
+    eq(r.trades[0].entryIndex, 31, 'tín hiệu phiên 12 bị bỏ (chỉ số dưới SMA), mua theo tín hiệu phiên 30');
+    eq(r.stats.market, 1);
+    const idx2 = mk(Array.from({ length: n }, function (_, i) { return i < 20 ? 1000 + i * 10 : 1190 - (i - 20) * 20; }));
+    const sig2 = { entry: flags(n, [12]), exit: flags(n, []) };
+    const r2 = q.portfolio({ symbols: ['AAA'], bars: { AAA: bars }, market: idx2 },
+      { signals: { AAA: sig2 }, capital: 1e8, start: bars[0].time, maxPositions: 1, positionPct: 1, marketMa: 5, marketExit: true });
+    eq(r2.trades[0].reason, 'market');
+    ok(!r2.trades[0].open, 'đã bán');
+  });
+
+  test('Chỉ số bổ sung, cắt ngoài mẫu, đánh giá lợi thế', function () {
+    const bars = mk(walk(300, 9, 0.002));
+    const e = [], x = [];
+    for (let i = 5; i < 290; i += 12) { e.push(i); x.push(i + 6); }
+    const r = run1(bars, { entry: flags(300, e), exit: flags(300, x) }, { slippage: 0.001 });
+    const m = q.summary(r);
+    ok(m.sortino != null && m.expectancy != null && m.exposure > 0 && m.exposure < 1, 'chỉ số bổ sung');
+    ok(m.costsPaid > 0 && m.costsPct > 0, 'phí đã trả');
+    const split = bars[200].time;
+    const o = q.sliceMetrics(r, split);
+    ok(o.trades < m.trades && o.trades > 0, 'lệnh ngoài mẫu');
+    eq(q.edge({ totalReturn: 0.1, cagr: 0.05, trades: 8 }, null, null).level, 'few');
+    eq(q.edge({ totalReturn: -0.1, cagr: -0.03, trades: 40, profitFactor: 0.8 }, null, null).level, 'none');
+    eq(q.edge({ totalReturn: 0.3, cagr: 0.09, trades: 40, profitFactor: 1.4, sharpe: 0.6 }, { cagr: -0.02, trades: 10, sharpe: -0.2 }, null).level, 'none', 'ngoài mẫu lỗ');
+    eq(q.edge({ totalReturn: 0.3, cagr: 0.09, trades: 40, profitFactor: 1.4, sharpe: 0.6 }, { cagr: 0.05, trades: 10, sharpe: 0.5 }, { cagr: 0.12, sharpe: 0.8 }).level, 'weak', 'thua chỉ số');
+    eq(q.edge({ totalReturn: 0.6, cagr: 0.18, trades: 40, profitFactor: 1.6, sharpe: 1.1 }, { cagr: 0.15, trades: 10, sharpe: 0.9 }, { cagr: 0.12, sharpe: 0.8 }).level, 'edge');
+  });
+
+  test('Xoay vòng: chỉ số dưới SMA thì giữ tiền (marketExit)', function () {
+    const n = 200, syms = ['A1', 'A2', 'A3'], bars = {};
+    syms.forEach(function (s, k) { bars[s] = mk(walk(n, 3 + k, 0.001 * (k + 1))); });
+    const idx = mk(Array.from({ length: n }, function (_, i) { return 1000 - i; })); // luôn giảm → luôn dưới SMA
+    const r = q.rotation({ symbols: syms, bars: bars, market: idx },
+      { capital: 1e8, start: bars.A1[90].time, topN: 2, weights: { momentum: 0, trend: 100 }, marketMa: 20, marketExit: true });
+    eq(r.trades.length, 0, 'không mua mã nào');
+    ok(r.stats.market > 0);
   });
 
   // ---------- Báo cáo ----------
