@@ -813,6 +813,25 @@ window.VST = window.VST || {};
     return out;
   }
 
+  // ---------- Chứng quyền ----------
+  // getList(): danh sách chứng quyền đang niêm yết của VNDirect (mã, tên, ngày niêm yết, ngày hủy; không có giá thực hiện).
+  // getSsi() / getSsiFutures(): bảng giá SSI đủ điều khoản, khối lượng mở. SSI không bật CORS nên chỉ gọi được trong app Android (HTTP gốc);
+  // trên trình duyệt người dùng dán tay (xem js/warrants-page.js).
+  class WarrantSource {
+    getList() {
+      const cache = sharedMap('__vstWarrants'), hit = cache.get('list');
+      if (hit && Date.now() - hit.at < 6 * 3600000) return Promise.resolve(hit.json);
+      return fetchJson('https://api-finfo.vndirect.com.vn/v4/stocks?q=' + encodeURIComponent('status:listed~type:COVERED_WARRANT') + '&size=900').then(function (json) {
+        cache.set('list', { at: Date.now(), json: json });
+        return json;
+      });
+    }
+    canReadSsi() { return VST.http.inApp(); }
+    getSsi() { return fetchJson('https://iboard-query.ssi.com.vn/stock/cw/hose'); }
+    getSsiFutures() { return fetchJson('https://iboard-query.ssi.com.vn/stock/exchange/fu'); }
+  }
+  VST.WarrantSource = WarrantSource;
+
   // Giao dịch khối ngoại theo ngày (một mã, hoặc cả thị trường).
   //   Nguồn chính: API finfo VNDirect /v4/foreigns (trình duyệt gọi được như stock_prices, ratios): bản ghi
   //   { code, floor, type, tradingDate, buyVol, sellVol, buyVal, sellVal, netVol, netVal, totalRoom, currentRoom }, giá trị theo đồng.

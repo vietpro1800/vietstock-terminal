@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="vi" data-page="preview">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex">
+  <title>Xem thử trang Chứng quyền &amp; Phái sinh · ThảoChi Stock</title>
+</head>
+<body>
+  <!-- Trang kiểm tra bố cục: dựng lại warrants.html với phần đăng nhập giả, chỉ dùng dữ liệu công khai (VNDirect). Không có dữ liệu tài khoản.
+       Mở: tests/warrants-preview.html[?theme=light&tab=futures&cw=CHPG2640] -->
+  <script>
+    const theme = new URLSearchParams(location.search).get('theme');
+    fetch('../warrants.html?_t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()).then(function (html) {
+      const v = '_t=' + Date.now();
+      const stub = '<script>(function(){const V=window.VST=window.VST||{};' +
+        'V.escapeHtml=(s)=>String(s==null?"":s).replace(/[&<>"\']/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",\'"\':"&quot;","\'":"&#39;"}[c]));' +
+        'V.auth={guard:()=>Promise.resolve({profile:{}}),mountUserBar:()=>{}};V.nav={open:(u)=>alert(u)};})();<\/script>';
+      html = html.replace(/ class="auth-checking"/, theme ? ' data-theme="' + theme + '"' : '')
+        .replace(/<head>/, '<head><base href="../">')
+        .replace(/<script src="https:[^>]*supabase[^>]*><\/script>/, '')
+        .replace(/<script src="js\/auth\.js[^>]*><\/script>/, stub)
+        .replace(/\?v=[^"]*/g, '?' + v);
+      document.open(); document.write(html); document.close();
+      if (theme) document.documentElement.dataset.theme = theme;
+    });
+  </script>
+</body>
+</html>

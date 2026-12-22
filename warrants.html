@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="vi" data-page="warrants" class="auth-checking">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <script src="js/theme.js?v=20270553"></script>
+  <script src="js/clock.js?v=20270553"></script>
+  <script src="js/pane-max.js?v=20270553"></script>
+  <script src="js/tips.js?v=20270553"></script>
+  <script src="js/sym-menu.js?v=20270553"></script>
+  <title>Chứng quyền &amp; Phái sinh · ThảoChi Stock</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="css/style.css?v=20270553">
+  <link rel="stylesheet" href="css/warrants.css?v=20270553">
+</head>
+<body class="fitpage-xl">
+  <header class="topbar">
+    <h1 class="brand"><a href="dashboard.html">ThảoChi<span>Stock</span></a></h1>
+    <span class="page-tag">Chứng quyền &amp; Phái sinh</span>
+    <div class="status">
+      <span id="status-dot" class="dot"></span>
+      <span id="status-text">Đang tải…</span>
+    </div>
+    <div id="user-bar" class="user-bar"></div>
+  </header>
+
+  <div id="notice" class="notice" role="alert" hidden>
+    <span id="notice-text"></span>
+    <button id="notice-close" type="button" aria-label="Đóng thông báo">×</button>
+  </div>
+
+  <main class="cwp" data-tab="cw">
+    <div class="cwp-top">
+      <div id="cwp-tabs" class="seg" role="tablist" aria-label="Chọn phần">
+        <button type="button" role="tab" data-tab="cw">Chứng quyền</button>
+        <button type="button" role="tab" data-tab="futures">Phái sinh VN30</button>
+      </div>
+      <p id="cwp-line" class="cwp-line dim">Đang tải…</p>
+      <button id="cwp-terms-btn" type="button" class="btn btn-sm">Cập nhật số liệu</button>
+      <button id="cwp-reload" type="button" class="btn btn-sm">Tải lại</button>
+    </div>
+
+    <!-- ===== Chứng quyền ===== -->
+    <div class="cwp-pane cwp-cw" data-pane="cw">
+      <div id="cwp-tiles" class="cwp-tiles" aria-live="polite"></div>
+
+      <section class="panel cwp-main fit-col">
+        <div id="cwp-presets" class="cwp-presets" role="group" aria-label="Bộ lọc mẫu"></div>
+        <div class="cwp-filter">
+          <label class="cwp-f cwp-f-q"><span>Tìm</span><input id="cwp-q" class="input" maxlength="12" placeholder="Mã CW, HPG, KIS…" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+          <label class="cwp-f"><span>Cơ sở</span><select id="cwp-under" class="input"></select></label>
+          <label class="cwp-f"><span>Tổ chức phát hành</span><select id="cwp-issuer" class="input"></select></label>
+          <label class="cwp-f"><span>Trạng thái</span><select id="cwp-state" class="input"><option value="">Tất cả</option><option value="itm">Trong giá</option><option value="atm">Ngang giá</option><option value="otm">Ngoài giá</option></select></label>
+          <label class="cwp-f"><span>Biến động dùng định giá</span><select id="cwp-hv" class="input"><option value="60">Lịch sử 60 phiên</option><option value="20">Lịch sử 20 phiên</option></select></label>
+          <button id="cwp-more-btn" type="button" class="btn btn-sm" aria-expanded="false" aria-controls="cwp-more">Lọc thêm</button>
+        </div>
+        <div id="cwp-more" class="cwp-more" hidden></div>
+        <div class="cwp-bar">
+          <div id="cwp-cols" class="seg" role="group" aria-label="Nhóm cột"></div>
+          <span id="cwp-count" class="dim"></span>
+          <button id="cwp-csv" type="button" class="btn btn-sm" disabled title="Tải các chứng quyền đang lọc về máy dạng CSV, mở bằng Excel">Xuất CSV</button>
+        </div>
+        <div class="table-scroll fit-grow cwp-scroll">
+          <table class="board fit-sticky cwp-table">
+            <thead id="cwp-head"></thead>
+            <tbody id="cwp-body"><tr><td class="dim center">Đang tải…</td></tr></tbody>
+          </table>
+          <button id="cwp-show-more" type="button" class="btn btn-sm cwp-show-more" hidden></button>
+        </div>
+      </section>
+
+      <section class="panel cwp-side fit-col">
+        <div id="cwp-side-tabs" class="seg cwp-side-tabs" role="tablist" aria-label="Tổng hợp">
+          <button type="button" role="tab" data-side="under">Mã cơ sở</button>
+          <button type="button" role="tab" data-side="issuer">Phát hành</button>
+          <button type="button" role="tab" data-side="expiry">Đáo hạn</button>
+        </div>
+        <div id="cwp-side-body" class="fit-grow"></div>
+      </section>
+    </div>
+
+    <!-- ===== Phái sinh ===== -->
+    <div class="cwp-pane fup" data-pane="futures" hidden>
+      <section class="panel fup-contracts">
+        <div class="fup-h"><h2>Hợp đồng tương lai VN30</h2><span id="fup-asof" class="dim"></span></div>
+        <div class="table-scroll"><table class="board fup-table"><thead><tr>
+          <th>Hợp đồng</th><th class="num">Giá</th><th class="num">+/−</th><th class="num">%</th><th class="num">KL</th><th class="num" title="Khối lượng mở: số hợp đồng đang còn hiệu lực">KL mở</th>
+          <th class="num" title="Giá hợp đồng trừ chỉ số VN30">Basis</th><th class="num" title="Giá theo chi phí vốn: VN30 × e^(lãi suất × thời gian)">Giá hợp lý</th><th class="num">Đáo hạn</th><th class="num">Còn</th></tr></thead>
+          <tbody id="fup-body"><tr><td colspan="10" class="dim center">Đang tải…</td></tr></tbody></table></div>
+        <p id="fup-note" class="cwp-hint"></p>
+      </section>
+      <section class="panel fup-basis fit-col">
+        <div class="fup-h"><h2>Basis VN30F1M − VN30</h2><div id="fup-span" class="seg" role="group" aria-label="Khoảng thời gian"></div></div>
+        <div id="fup-stats" class="fup-stats"></div>
+        <div id="fup-chart"></div>
+        <p id="fup-read" class="cwp-hint"></p>
+        <h3 class="fup-sub">Basis theo số phiên còn lại tới đáo hạn</h3>
+        <div id="fup-conv"></div>
+      </section>
+      <section class="panel fup-calc fit-pane">
+        <div id="fup-calc-tabs" class="seg" role="tablist" aria-label="Máy tính">
+          <button type="button" role="tab" data-calc="pnl">Lãi lỗ</button><button type="button" role="tab" data-calc="size">Số hợp đồng</button><button type="button" role="tab" data-calc="hedge">Phòng hộ</button>
+        </div>
+        <div id="fup-calc-body"></div>
+      </section>
+    </div>
+  </main>
+
+  <dialog id="cwp-detail" class="cwd" aria-labelledby="cwd-sym"></dialog>
+  <dialog id="cwp-terms" class="cwd cwd-terms" aria-labelledby="cwt-title">
+    <div class="cwd-head"><h2 id="cwt-title">Cập nhật số liệu từ SSI</h2><button type="button" class="cwd-x" data-close aria-label="Đóng">×</button></div>
+    <div class="cwd-pad">
+      <p id="cwt-now"></p>
+      <ol class="cwt-steps">
+        <li>Mở <a href="https://iboard-query.ssi.com.vn/stock/cw/hose" target="_blank" rel="noopener">bảng chứng quyền SSI</a> (giá thực hiện, tỷ lệ, đáo hạn) hoặc <a href="https://iboard-query.ssi.com.vn/stock/exchange/fu" target="_blank" rel="noopener">bảng phái sinh SSI</a> (khối lượng mở). Trang toàn chữ là đúng.</li>
+        <li>Bấm Ctrl + A để chọn tất cả, rồi Ctrl + C để chép (Mac: ⌘ A, ⌘ C).</li>
+        <li>Quay lại đây và dán vào ô dưới. Bảng Excel có cột Mã, Giá thực hiện, Tỷ lệ, Ngày đáo hạn cũng dán được.</li>
+      </ol>
+      <textarea id="cwt-text" class="input" rows="5" placeholder="Dán vào đây" spellcheck="false" aria-label="Nội dung dán"></textarea>
+      <p id="cwt-msg" class="cwp-hint" aria-live="polite"></p>
+      <div class="cwd-actions"><button id="cwt-apply" type="button" class="btn btn-primary" disabled>Áp dụng</button><button id="cwt-reset" type="button" class="btn">Về bảng gốc</button></div>
+      <p class="cwp-hint">Số liệu dán chỉ lưu trên trình duyệt này.</p>
+    </div>
+  </dialog>
+
+  <footer class="footer">
+    Điều khoản: bảng giá SSI. Giá: VNDirect, SSI. Giá lý thuyết theo mô hình Black-Scholes, chỉ để tham khảo.
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
+  <script src="js/config.js?v=20270553"></script>
+  <script src="js/auth.js?v=20270553"></script>
+  <script src="js/data.js?v=20270553"></script>
+  <script src="js/market-clock.js?v=20270553"></script>
+  <script src="js/warrants-data.js?v=20270553"></script>
+  <script src="js/warrants.js?v=20270553"></script>
+  <script src="js/futures.js?v=20270553"></script>
+  <script src="js/mini-chart.js?v=20270553"></script>
+  <script src="js/futures-page.js?v=20270553"></script>
+  <script src="js/warrants-page.js?v=20270553"></script>
+</body>
+</html>

@@ -49,6 +49,10 @@ VST.config = {
     intradayDays: 365,      // chiến lược trong ngày (52 ORB): tải nến phút tối đa N ngày gần nhất (nguồn giữ lịch sử phút có hạn)
   },
 
+  // Trang Chứng quyền & Phái sinh (warrants.html): days nến ngày tải cho mã CW và mã cơ sở (đủ tính biến động 60 phiên), rate lãi suất
+  // dùng định giá, fee / tax phí môi giới mỗi chiều và thuế bán của máy tính kịch bản, futuresDays lịch sử basis, dividend lợi suất cổ tức rổ VN30.
+  warrants: { days: 130, batchSize: 12, rate: 0.045, refreshMs: 300000, fee: 0.0015, tax: 0.001, futuresDays: 1130, futuresRate: 0.045, dividend: 0.015 },
+
   // Khung thời gian: resolution gửi lên API và số ngày lịch sử cần tải.
   timeframes: {
     // short: nhãn nút trên thanh công cụ Đồ thị kỹ thuật; label: tên đầy đủ.
