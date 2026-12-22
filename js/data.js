@@ -21,6 +21,7 @@ window.VST = window.VST || {};
     constructor(opts) {
       this.baseUrl = 'https://dchart-api.vndirect.com.vn/dchart/history';
       this.batchSize = (opts && opts.batchSize) || 4;
+      this.bulkUrls = (opts && opts.bulkUrls) || ['https://api-finfo.vndirect.com.vn/v4/stock_prices', 'https://finfo-api.vndirect.com.vn/v4/stock_prices'];
     }
 
     // Trả về mảng nến [{time, open, high, low, close, volume}], time là Unix UTC (giây).
@@ -103,6 +104,17 @@ window.VST = window.VST || {};
         });
         done = total - list.length;
         if (onProgress && done) onProgress(done, total);
+        // Ngoài giờ giao dịch: tải theo lô vài chục mã một lệnh (nhanh gấp ~5–10 lần); mã nào thiếu thì tải riêng như cũ.
+        if (list.length >= BULK_MIN && !DailyBarCache.live(now)) {
+          const at = Date.now();
+          await this._bulkDaily(list, tf.days, function (sym, bars) {
+            done++;
+            if (!bars) { out[sym] = { error: new DataError('Mã ' + sym + ' không còn giao dịch (đã hủy niêm yết).', sym) }; return; }
+            out[sym] = { bars: bars };
+            fetched[sym] = { at: at, from: from, bars: bars };
+          }, function () { if (onProgress) onProgress(done, total); });
+          list = list.filter((sym) => !out[sym]);
+        }
       }
       const count = list.length;
       const worker = async () => {
@@ -129,6 +141,84 @@ window.VST = window.VST || {};
       if (useCache) DailyBarCache.store(fetched);
       return out;
     }
+
+    // Nến ngày nhiều mã một lệnh: API finfo stock_prices, giá điều chỉnh (adOpen…adClose) và khối lượng khớp lệnh trùng từng con số
+    // với dchart (đo 240 mã × 550 ngày: chỉ lệch khối lượng lô lẻ < 100 cp ở 0,3% số nến; tests/vnd-bulk.html). onBars(mã, nến) cho mã có số
+    // (nến null = mã đã hủy niêm yết: nguồn này có dòng cho mọi phiên kể cả phiên không khớp, nên phiên cuối cũ quá 10 ngày là đã nghỉ hẳn),
+    // onStep() sau mỗi lô. Không ném lỗi: lô lỗi, hoặc nguồn chưa có phiên cuối (so với nến VN-Index) thì bỏ, bên gọi tải từng mã.
+    async _bulkDaily(symbols, days, onBars, onStep) {
+      const now = Math.floor(Date.now() / 1000);
+      const from = now - days * 86400;
+      const n = Math.max(10, Math.min(120, Math.floor(BULK_ROWS / Math.max(1, days * 0.69))));
+      const groups = [];
+      const list = symbols.filter((s) => /^[A-Z0-9]{3}$/.test(s));
+      for (let i = 0; i < list.length; i += n) groups.push(list.slice(i, i + n));
+      if (!groups.length) return;
+      const load = async (g) => {
+        const size = g.length * days + 10;
+        const qs = '?sort=date:asc&size=' + size + '&fields=code,date,adOpen,adHigh,adLow,adClose,nmVolume&q=code:' + g.join(',') +
+          '~date:gte:' + new Date(from * 1000).toISOString().slice(0, 10);
+        for (const base of this.bulkUrls) {
+          try {
+            const by = parseBulkDaily(await fetchJson(base + qs), from);
+            if (by) return by;
+          } catch (e) { /* tên miền kế tiếp */ }
+        }
+        return null;
+      };
+      const put = function (by) {
+        if (!by) return;
+        Object.keys(by.bars).forEach(function (s) {
+          const l = by.bars[s], end = l[l.length - 1].time;
+          if (end >= lastDay) onBars(s, l);
+          else if (lastDay - end > 10 * 86400) onBars(s, null);
+          // Thiếu vài phiên cuối: để bên gọi hỏi dchart.
+        });
+        onStep();
+      };
+      let lastDay = 0;
+      // Lô đầu + nến VN-Index: nguồn này chưa cập nhật phiên cuối thì thôi.
+      const first = await Promise.all([load(groups[0]),
+        this._fetchBars('VNINDEX', 'D', now - 20 * 86400, now).catch(() => null)]);
+      const ix = first[1];
+      if (!first[0] || !ix || !ix.length || first[0].last < ix[ix.length - 1].time) return;
+      lastDay = ix[ix.length - 1].time;
+      put(first[0]);
+      let next = 1, bad = 0;
+      const worker = async () => {
+        while (next < groups.length && bad < 3) {
+          const by = await load(groups[next++]);
+          if (by) put(by); else bad++;
+        }
+      };
+      await Promise.all([1, 2, 3, 4, 5, 6].map(worker));
+    }
+  }
+
+  const BULK_MIN = 60;      // ít mã hơn thì tải từng mã
+  const BULK_ROWS = 15000;  // số dòng tối đa một lô (~1,6 MB chữ, máy chủ trả trong ~2 giây)
+
+  // Hàm thuần: { data: [{ code, date, adOpen, adHigh, adLow, adClose, nmVolume }] } → { bars: { mã: nến cũ → mới }, last (giây) } | null.
+  function parseBulkDaily(json, from) {
+    const rows = json && Array.isArray(json.data) ? json.data : null;
+    if (!rows || !rows.length) return null;
+    const bars = {};
+    let last = 0;
+    const times = {};
+    rows.forEach(function (o) {
+      const t = times[o.date] || (times[o.date] = Date.parse(o.date + 'T00:00:00Z') / 1000);
+      const b = { time: t, open: +o.adOpen, high: +o.adHigh, low: +o.adLow, close: +o.adClose, volume: +o.nmVolume || 0 };
+      if (!(t >= from) || !(b.open > 0) || !(b.close > 0) || !(b.high > 0) || !(b.low > 0)) return;
+      (bars[o.code] = bars[o.code] || []).push(b);
+      if (t > last) last = t;
+    });
+    Object.keys(bars).forEach(function (s) {
+      const l = bars[s];
+      let sorted = true;
+      for (let i = 1; i < l.length && sorted; i++) if (l[i].time <= l[i - 1].time) sorted = false;
+      if (!sorted) bars[s] = dedupe(l.sort((a, b) => a.time - b.time));
+    });
+    return last ? { bars: bars, last: last } : null;
   }
 
   // ---------- Bộ nhớ nến ngày dùng chung (DailyBarCache) ----------

@@ -610,6 +610,25 @@
     eq(r[2].value, 500 * 1.5 + 500 * 0.5);
   });
 
+  test('Toán hạng mới: ADX, ATR %, GTGD, mạnh hơn VN-Index', function () {
+    const n = 120;
+    const bars = mk(Array.from({ length: n }, function (_, i) { return 10 + i * 0.1; }), T0, 2e6);
+    const idx = mk(Array.from({ length: n }, function () { return 1000; }));
+    const rules = { entry: { join: 'and', conds: [
+      { a: { k: 'rs', n: 20 }, op: 'gt', b: { k: 'const', v: 5 } },
+      { a: { k: 'adx', n: 14 }, op: 'gt', b: { k: 'const', v: 20 } },
+      { a: { k: 'valsma', n: 20 }, op: 'gt', b: { k: 'const', v: 1 } },
+      { a: { k: 'atrpct', n: 14 }, op: 'lt', b: { k: 'const', v: 10 } }] },
+      exit: { join: 'and', conds: [{ a: { k: 'value' }, op: 'lt', b: { k: 'const', v: 0 } }] } };
+    const cr = q.cleanRules(rules);
+    ok(q.rulesNeedIndex(cr), 'cần VN-Index');
+    const sig = q.ruleSignals(cr, bars, { index: idx });
+    ok(sig.entry.some(Boolean), 'có tín hiệu mua khi mã tăng mạnh hơn chỉ số đứng yên');
+    const none = q.ruleSignals(cr, bars, {});
+    ok(!none.entry.some(Boolean), 'thiếu VN-Index thì không báo');
+    eq(q.scaleWarnings(cr).length, 0, 'không cảnh báo thang đo');
+  });
+
   // ---------- Báo cáo ----------
   const failed = results.filter(function (r) { return !r.ok; });
   if (isNode) {

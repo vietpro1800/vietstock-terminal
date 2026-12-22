@@ -42,6 +42,11 @@
     macd: { label: 'MACD (12, 26)' },
     macdsig: { label: 'Đường tín hiệu MACD (9)' },
     macdhist: { label: 'Histogram MACD' },
+    adx: { label: 'ADX (sức mạnh xu hướng)', period: 14 },
+    atrpct: { label: 'ATR / giá (%)', period: 14 },
+    value: { label: 'GTGD phiên (tỷ đ)', vol: true },
+    valsma: { label: 'GTGD TB N phiên trước (tỷ đ)', period: 20, vol: true },
+    rs: { label: 'Mạnh hơn VN-Index N phiên (điểm %)', period: 60, index: true },
     const: { label: 'Số cố định', isConst: true },
   };
   const OPS = { gt: 'lớn hơn', lt: 'nhỏ hơn', xup: 'cắt lên', xdn: 'cắt xuống' };
@@ -136,6 +141,7 @@
         [c.a, c.b].forEach(function (o) {
           if (o.n) n = Math.max(n, o.n + 1);
           if (o.k.indexOf('macd') === 0) n = Math.max(n, 40);
+          if (o.k === 'adx') n = Math.max(n, 2 * o.n + 1);
         });
       });
     });
@@ -143,7 +149,7 @@
   }
 
   // Tính chuỗi giá trị của một toán hạng trên toàn bộ nến (có bộ nhớ đệm theo khóa).
-  function operandSeries(o, bars, cache) {
+  function operandSeries(o, bars, cache, ctx) {
     const key = o.k + ':' + (o.n || '') + ':' + (o.v != null ? o.v : '');
     let s = cache[key];
     if (!s) {
@@ -188,6 +194,39 @@
           }
           break;
         }
+        case 'adx': s = ind.dmi(col('high'), col('low'), close, o.n).adx; break;
+        case 'atrpct': {
+          const a = ind.atr(col('high'), col('low'), close, o.n);
+          s = a.map(function (v, i) { return v == null || !(close[i] > 0) ? null : v / close[i] * 100; });
+          break;
+        }
+        case 'value': s = bars.map(function (b) { return b.close * bt.PRICE_UNIT * b.volume / 1e9; }); break;
+        case 'valsma': {
+          // GTGD trung bình n phiên TRƯỚC phiên i (tỷ đồng).
+          const v = bars.map(function (b) { return b.close * bt.PRICE_UNIT * b.volume / 1e9; });
+          s = new Array(n).fill(null);
+          let sum = 0;
+          for (let i = 0; i < n; i++) {
+            if (i >= o.n) s[i] = sum / o.n;
+            sum += v[i];
+            if (i >= o.n) sum -= v[i - o.n];
+          }
+          break;
+        }
+        case 'rs': {
+          // % tăng n phiên của mã trừ % tăng n phiên của VN-Index (khớp theo ngày; thiếu VN-Index → null).
+          s = new Array(n).fill(null);
+          const idx = ctx && ctx.index;
+          if (!idx || !idx.length) break;
+          const im = new Map();
+          idx.forEach(function (b, k) { im.set(Math.floor((b.time + VN_OFFSET) / DAY), k); });
+          for (let i = o.n; i < n; i++) {
+            const a = im.get(Math.floor((bars[i].time + VN_OFFSET) / DAY)), b0 = im.get(Math.floor((bars[i - o.n].time + VN_OFFSET) / DAY));
+            if (a == null || b0 == null || !(bars[i - o.n].close > 0) || !(idx[b0].close > 0)) continue;
+            s[i] = (bars[i].close / bars[i - o.n].close - idx[a].close / idx[b0].close) * 100;
+          }
+          break;
+        }
         case 'const': s = new Array(n).fill(o.v); break;
         default: throw new QuantError('Toán hạng không hợp lệ.');
       }
@@ -225,7 +264,7 @@
     const n = bars.length;
     const parts = side.conds.map(function (c) {
       if (c.s != null) return strategySeries(c, bars, cache, ctx);
-      const a = operandSeries(c.a, bars, cache), b = operandSeries(c.b, bars, cache);
+      const a = operandSeries(c.a, bars, cache, ctx), b = operandSeries(c.b, bars, cache, ctx);
       const out = new Array(n).fill(false);
       for (let i = 0; i < n; i++) {
         const a1 = a[i], b1 = b[i];
@@ -256,7 +295,10 @@
   // Quy tắc có dùng chiến lược cần VN-Index không.
   function rulesNeedIndex(rules) {
     return ['entry', 'exit'].some(function (side) {
-      return rules[side].conds.some(function (c) { return c.s != null && bt.STRATEGIES[c.s] && !!bt.STRATEGIES[c.s].needsIndex; });
+      return rules[side].conds.some(function (c) {
+        if (c.s == null) return [c.a, c.b].some(function (o) { return o && OPERANDS[o.k] && OPERANDS[o.k].index; });
+        return bt.STRATEGIES[c.s] && !!bt.STRATEGIES[c.s].needsIndex;
+      });
     });
   }
 
@@ -266,7 +308,7 @@
   const SCALE = {
     close: 'price', open: 'price', high: 'price', low: 'price', sma: 'price', ema: 'price', hh: 'price', ll: 'price',
     bbu: 'price', bbl: 'price', volume: 'volume', volsma: 'volume', rsi: 'rsi', roc: 'pct', atr: 'range',
-    macd: 'macd', macdsig: 'macd', macdhist: 'macd',
+    macd: 'macd', macdsig: 'macd', macdhist: 'macd', adx: 'rsi', atrpct: 'pct', value: 'value', valsma: 'value', rs: 'pct',
   };
   const SCALE_HINT = {
     macd: 'MACD dao động quanh 0: muốn MACD dương thì so với Số cố định 0, muốn MACD cắt lên thì so với Đường tín hiệu MACD.',
@@ -274,6 +316,7 @@
     pct: 'ROC là phần trăm thay đổi giá: thường so với Số cố định như 0 hoặc 5.',
     volume: 'Khối lượng chỉ nên so với khối lượng, ví dụ 1,5 × KL TB 20 phiên trước.',
     range: 'ATR là biên độ giá: so với ATR khác hoặc Số cố định.',
+    value: 'GTGD tính theo tỷ đồng: so với GTGD TB hoặc Số cố định như 10.',
   };
   function scaleWarnings(rules) {
     const out = [];

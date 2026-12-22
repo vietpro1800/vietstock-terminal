@@ -39,7 +39,8 @@ VST.auth.guard().then(function (ctx) {
     : { symbol: 'một mã', vn30: 'rổ VN30', hose: 'toàn sàn HOSE', hnx: 'toàn sàn HNX', upcom: 'toàn sàn UPCoM', all: 'toàn bộ 3 sàn' };
   const UNIVERSE_IDS = MK ? ['symbol'].concat(MK.universes.map((u) => u.id)) : Q.UNIVERSES;
   const FACTOR_IDS = Object.keys(Q.FACTORS).filter((k) => !MK || (Q.FACTORS[k].history && (k !== 'liquidity' || HAS_VOL)));
-  const OPERAND_KEYS = Object.keys(Q.OPERANDS).filter((k) => HAS_VOL || (k !== 'volume' && k !== 'volsma'));
+  const OPERAND_KEYS = Object.keys(Q.OPERANDS).filter((k) => (HAS_VOL || (k !== 'volume' && k !== 'volsma' && !Q.OPERANDS[k].vol)) &&
+    (!MK || (!Q.OPERANDS[k].vol && !Q.OPERANDS[k].index)));
 
   function marketUniverseLabels() {
     const out = { symbol: 'một mã' };
@@ -239,6 +240,8 @@ VST.auth.guard().then(function (ctx) {
     initRank();
     $('qt-wf-run').addEventListener('click', runWalkForward);
     $('qt-wfo-run').addEventListener('click', runWfo);
+    $('qt-export').addEventListener('click', exportTrades);
+    $('qt-rank-export').addEventListener('click', exportRank);
     $('qt-wf-ratio').addEventListener('change', function () { if (!$('qt-wf').hidden) runWalkForward(); });
     $('qt-wf-folds').addEventListener('change', function () { if (!$('qt-wf').hidden) runWalkForward(); });
     $('qt-save').addEventListener('click', saveStrategy);
@@ -1087,7 +1090,8 @@ VST.auth.guard().then(function (ctx) {
     sum += good.length
       ? '<b class="up">' + good.length + '</b>/' + rs.rows.length + ' chiến lược có lợi thế sau phí và vẫn lãi ở giai đoạn kiểm chứng' +
         (good.length <= 5 ? ' (' + good.map((r) => r.no + '. ' + esc(r.name)).join(', ') + ')' : '') + '. '
-      : '<b class="down">Không chiến lược nào</b> có lợi thế rõ sau phí trong khoảng này: tín hiệu kỹ thuật đơn lẻ thường bị phí, thuế và T+2 ăn mất. ';
+      : '<b class="down">Không chiến lược nào</b> có lợi thế rõ sau phí trong khoảng này: tín hiệu kỹ thuật đơn lẻ thường bị ' +
+        (MK ? 'phí, trượt giá ăn mất hoặc thua việc mua và giữ. ' : 'phí, thuế và T+2 ăn mất hoặc thua việc mua và giữ VN-Index. ');
     const notes = ['Tham số mặc định, cùng vốn, tỷ trọng, phí, trượt giá, cắt lỗ / chốt lời và bộ lọc thị trường như form bên trái.',
       'Giai đoạn kiểm chứng = 30% thời gian cuối' + (info.oos ? ' (từ ' + fmtDate(info.oos) + ')' : '') + '. Rê chuột lên cột Đánh giá để xem lý do. Bấm tên chiến lược để xem chi tiết.'];
     if (conf.universe !== 'symbol' && info.loaded > info.symbols) notes.push((info.loaded - info.symbols) + ' mã chưa lúc nào đạt giá trị giao dịch tối thiểu nên đã bỏ.');
@@ -1425,6 +1429,44 @@ VST.auth.guard().then(function (ctx) {
     }
   }
 
+  // ---------- Xuất CSV ----------
+
+  function downloadCsv(name, header, body) {
+    const blob = new Blob([bt.toCsv(header, body)], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name + (MK ? '-' + MK.id : '') + '_' + new Date(Date.now() + VN_OFFSET * 1000).toISOString().slice(0, 10) + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+  const r4 = (v, d) => (v == null || !isFinite(v) ? '' : Math.round(v * Math.pow(10, d)) / Math.pow(10, d));
+
+  // Danh sách giao dịch của lần chạy chiến lược gần nhất.
+  function exportTrades() {
+    const L = state.last;
+    if (!L || !L.res.trades.length) { showNotice('Chưa có giao dịch nào để xuất. Chạy backtest trước.'); return; }
+    downloadCsv('quant-giao-dich', ['Mã', 'Ngày mua', 'Giá mua', 'Ngày bán', 'Giá bán', 'Khối lượng', 'Lãi/lỗ', 'Lãi/lỗ (%)', 'Số phiên', 'Lý do'],
+      L.res.trades.map((t) => [MK ? M.display(t.symbol) : t.symbol, fmtDate(t.entryTime), r4(t.entryPrice, 4), t.open ? '' : fmtDate(t.exitTime),
+        r4(t.exitPrice, 4), t.shares, Math.round(t.pnl), r4(t.pnlPct * 100, 2), t.sessions, REASON[t.reason] || t.reason]));
+  }
+
+  // Bảng xếp hạng chiến lược đang hiện (theo thứ tự và bộ lọc).
+  function exportRank() {
+    const rs = rankState;
+    if (!rs.rows) { showNotice('Chưa có bảng xếp hạng. Bấm "Xếp hạng" trước.'); return; }
+    const pc = (v) => (v == null ? '' : r4(v * 100, 2));
+    downloadCsv('quant-xep-hang', ['Hạng', 'Chiến lược', 'Tổng LN (%)', 'CAGR (%)', 'Sụt giảm tối đa (%)', 'Sharpe', 'Tỷ lệ thắng (%)', 'Profit factor',
+      'CAGR kiểm chứng (%)', 'Sharpe kiểm chứng', 'Năm có lãi', 'Số lệnh', 'Đánh giá', 'Lý do'],
+      rs.rows.map((r) => {
+        const m = r.metrics || {};
+        return [r.rank == null ? '' : r.rank, r.no + '. ' + r.name, pc(m.totalReturn), pc(m.cagr), pc(m.maxDrawdown), r4(m.sharpe, 2), pc(m.winRate),
+          m.profitFactor != null && isFinite(m.profitFactor) ? r4(m.profitFactor, 2) : '', pc(m.oosCagr), r4(m.oosSharpe, 2),
+          r.cons ? r.cons.positive + '/' + r.cons.years : '', r.closed, r.edge ? r.edge.label : (r.error || ''), r.edge ? r.edge.reasons.join('; ') : ''];
+      }));
+  }
+
   // ---------- Tín hiệu hôm nay ----------
 
   function renderToday(conf, data) {
@@ -1734,7 +1776,7 @@ VST.auth.guard().then(function (ctx) {
     ].filter(Boolean).join(' ');
 
     const rb = res ? res.rebalances.slice(-12).reverse() : [];
-    $('qf-rebal').innerHTML = rb.length
+    $('qf-rebal-list').innerHTML = rb.length
       ? '<thead><tr><th>Ngày</th><th class="num">Đủ điều kiện</th><th>Danh mục</th></tr></thead><tbody>' +
         rb.map((r) => '<tr><td>' + fmtDate(r.time) + '</td><td class="num">' + fmtInt(r.eligible) + '</td><td class="small qt-picks">' +
           esc((r.held || r.picks).join(', ') || '—') + '</td></tr>').join('') + '</tbody>'
