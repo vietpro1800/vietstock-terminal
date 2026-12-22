@@ -315,6 +315,38 @@
   // o = { under, target, after, r, now, fee, tax, valueMin (đồng, theo GTGD TB 20 phiên hoặc phiên cuối), priceMin }
   // Biến động giữ nguyên mức ngụ ý hiện tại (giá sát sàn thì dùng biến động lịch sử). Trả [{ row, sigma, est, win, flat, down, need, ratio }] xếp theo lãi khi đúng;
   // win / flat / down = tỷ suất sau phí thuế nếu đúng nhận định / cơ sở đứng yên / cơ sở đi ngược 5% (sau cùng số ngày); need = cơ sở phải tới giá nào để hòa vốn lúc đó.
+  // So với các chứng quyền CÙNG CƠ SỞ: khớp đường cong biến động ngụ ý theo vị trí so với giá thực hiện (bậc 2, có trọng số thanh khoản), rồi tính giá mỗi mã theo đường cong đó.
+  // Ghi vào từng dòng: peerIv (biến động ngụ ý mà các mã cùng cơ sở đang trả), peer (giá cao / thấp hơn bao nhiêu %, thập phân). Cần ≥ 6 mã, bỏ mã giá sàn, dưới 14 ngày, dưới 30 đồng.
+  function peerGaps(rows, r) {
+    const g = {};
+    rows.forEach((x) => { x.peer = null; x.peerIv = null; if (x.iv != null && !x.ivWeak && !x.expired && x.days >= 14 && x.price >= 30 && x.S > 0) (g[x.under] = g[x.under] || []).push(x); });
+    Object.keys(g).forEach(function (k) {
+      let a = g[k]; if (a.length < 6) return;
+      const X = (x) => Math.log(x.strike / x.S), W0 = (x) => Math.sqrt(1 + (x.avgValue || x.value || 0) / 1e7);
+      const med = median(a.map((x) => x.iv)); let use = a.filter((x) => x.iv < med * 2.5), c = null;
+      for (let pass = 0; pass < 2; pass++) {
+        c = fit2(use.map(X), use.map((x) => x.iv), use.map(W0)); if (!c) return;
+        const res = use.map((x) => Math.abs(x.iv - at(c, X(x)))), m = median(res);
+        const keep = use.filter((x, i) => res[i] <= 4 * m + 1e-9); if (keep.length < 6) break; use = keep;   // bỏ mã lệch quá xa khỏi đường khớp
+      }
+      const xs = use.map(X), lo = Math.min.apply(null, xs), hi = Math.max.apply(null, xs), c2 = fit2(xs, use.map((x) => x.iv), use.map(W0)) || c;
+      a.forEach(function (x) {
+        const v = at(c2, Math.max(lo, Math.min(hi, X(x)))); if (!(v > 0.05)) return;
+        const fair = theoAt(x, x.S, x.days, v, r); if (!(fair > 0)) return;
+        x.peerIv = v; x.peer = x.price / fair - 1;
+      });
+    });
+    return rows;
+  }
+  const at = (c, x) => c[0] + c[1] * x + c[2] * x * x;
+  // Bình phương tối thiểu bậc 2 có trọng số, ridge nhỏ cho hệ số bậc 1, 2 để không vẹo khi ít điểm.
+  function fit2(x, y, w) {
+    const A = [[0, 0, 0], [0, 0.02, 0], [0, 0, 0.02]], b = [0, 0, 0];
+    for (let i = 0; i < x.length; i++) { const f = [1, x[i], x[i] * x[i]]; for (let p = 0; p < 3; p++) { b[p] += w[i] * f[p] * y[i]; for (let q = 0; q < 3; q++) A[p][q] += w[i] * f[p] * f[q]; } }
+    for (let p = 0; p < 3; p++) { let m = p; for (let q = p + 1; q < 3; q++) if (Math.abs(A[q][p]) > Math.abs(A[m][p])) m = q; if (Math.abs(A[m][p]) < 1e-12) return null; const t = A[p]; A[p] = A[m]; A[m] = t; const u = b[p]; b[p] = b[m]; b[m] = u;
+      for (let q = 0; q < 3; q++) if (q !== p) { const k = A[q][p] / A[p][p]; for (let j = p; j < 3; j++) A[q][j] -= k * A[p][j]; b[q] -= k * b[p]; } }
+    return [b[0] / A[0][0], b[1] / A[1][1], b[2] / A[2][2]];
+  }
   function pick(rows, o) {
     const net = (est, buy) => (est * (1 - (o.fee || 0) - (o.tax || 0)) - buy * (1 + (o.fee || 0))) / (buy * (1 + (o.fee || 0)));
     return rows.filter((r) => r.under === o.under && !r.expired && r.price >= (o.priceMin || 20) && r.S > 0 && r.tradeDays >= o.after && Math.max(r.value || 0, r.avgValue || 0) >= (o.valueMin || 0)).map(function (r) {
@@ -356,6 +388,7 @@
     daysMax: { label: 'Còn nhiều nhất', unit: 'ngày', get: (r) => r.days, cmp: 'max' },
     beMax: { label: 'Cần tăng để hòa vốn tối đa', unit: '%', get: (r) => (r.toBreakeven == null ? null : r.toBreakeven * 100), cmp: 'max' },
     diffMax: { label: 'Giá so lý thuyết tối đa', unit: '%', get: (r) => (r.diff == null ? null : r.diff * 100), cmp: 'max' },
+    peerMax: { label: 'So mã cùng cơ sở tối đa', unit: '%', get: (r) => (r.peer == null ? null : r.peer * 100), cmp: 'max' },
     valueMin: { label: 'GTGD phiên từ', unit: 'triệu', get: (r) => (r.value == null ? null : r.value / 1e6), cmp: 'min' },
     priceMin: { label: 'Giá CW từ', unit: 'đ', get: (r) => r.price, cmp: 'min' },
     deltaMin: { label: 'Delta từ', unit: '', get: (r) => r.delta, cmp: 'min' },
@@ -365,6 +398,7 @@
     { id: 'near', label: 'Gần hòa vốn', hint: 'Cần tăng không quá 8% để hòa vốn, còn ít nhất 45 ngày, có thanh khoản', f: { beMax: 8, daysMin: 45, valueMin: 50 } },
     { id: 'lever', label: 'Đòn bẩy cao', hint: 'Đòn bẩy hiệu dụng từ 6 lần, delta từ 0,3, còn ít nhất 30 ngày', f: { effMin: 6, deltaMin: 0.3, daysMin: 30, valueMin: 50 } },
     { id: 'cheap', label: 'Rẻ hơn lý thuyết', hint: 'Giá thấp hơn giá lý thuyết từ 10%, còn ít nhất 45 ngày, giá từ 50 đồng', f: { diffMax: -10, daysMin: 45, priceMin: 50, valueMin: 20 } },
+    { id: 'peer', label: 'Rẻ hơn mã cùng cơ sở', hint: 'Giá thấp hơn từ 10% so với mức các chứng quyền cùng cổ phiếu đang giao dịch, còn ít nhất 30 ngày, có thanh khoản', f: { peerMax: -10, daysMin: 30, valueMin: 20, priceMin: 50 } },
     { id: 'long', label: 'Kỳ hạn dài, trong giá', hint: 'Còn ít nhất 120 ngày, đang trong giá', f: { daysMin: 120 }, state: 'itm' },
     { id: 'liquid', label: 'Thanh khoản tốt', hint: 'Giá trị giao dịch phiên từ 500 triệu đồng', f: { valueMin: 500 } },
     { id: 'risk', label: 'Sắp đáo hạn', hint: 'Còn không quá 21 ngày: phần lớn giá trị thời gian mất rất nhanh', f: { daysMax: 21 } },
@@ -486,7 +520,7 @@
     cdf: cdf, bs: bs, impliedVol: impliedVol, histVol: histVol, daysTo: daysTo, iso: iso, fmtDate: fmtDate, dayMs: dayMs, today: today,
     issuerOf: issuerOf, parseTerms: parseTerms, parsePaste: parsePaste, parseSsi: parseSsi, mergeTerms: mergeTerms, parseVndList: parseVndList,
     analyze: analyze, theoAt: theoAt, payoff: payoff, scenario: scenario, ivHistory: ivHistory,
-    cleanFilter: cleanFilter, filter: filter, pick: pick, sortRows: sortRows, median: median, summary: summary, byGroup: byGroup, expiries: expiries,
+    cleanFilter: cleanFilter, filter: filter, pick: pick, peerGaps: peerGaps, sortRows: sortRows, median: median, summary: summary, byGroup: byGroup, expiries: expiries,
     alternatives: alternatives, notes: notes, toCsv: toCsv,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

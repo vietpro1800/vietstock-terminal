@@ -5,7 +5,7 @@ VST.warrantsPick = function (ctx) {
   const STORE = 'vst.warrants.pick.v1', MAX = 4, COLORS = ['mch-a', 'mch-b', 'mch-e', 'mch-f'];
   let p = {}; try { p = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; } catch (e) { p = {}; }
   const f = { under: p.under || '', move: isFinite(p.move) && p.move !== null ? +p.move : 10, after: p.after > 0 ? +p.after : 30, cap: p.cap > 0 ? +p.cap : 20, min: p.min >= 0 && p.min !== null ? +p.min : 50 };
-  let cmp = [], chart = null, cmpChart = null, visible = false, list = [];
+  let cmp = [], chart = null, cmpChart = null, visible = false, list = [], view = 'win';
 
   const nf = (d) => ({ minimumFractionDigits: d, maximumFractionDigits: d });
   const num = (v, d) => (v == null || !isFinite(v) ? '—' : v.toLocaleString('vi-VN', nf(d || 0)));
@@ -21,6 +21,9 @@ VST.warrantsPick = function (ctx) {
     if (k === 'move') $('cwk-form').querySelector('[data-k="moveR"]').value = f.move;
     save(); render();
   });
+  $('cwk-view').addEventListener('click', function (e) { const b = e.target.closest('[data-view]'); if (!b) return; view = b.dataset.view; paintView(); if (chart) { chart.destroy(); chart = null; } render(); });
+  function paintView() { $('cwk-view').querySelectorAll('button').forEach((b) => { const on = b.dataset.view === view; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on); }); }
+  paintView();
   $('cwk-body').addEventListener('click', function (e) {
     const c = e.target.closest('[data-add]'); if (c) { toggle(c.dataset.add); return; }
     const r = e.target.closest('[data-cw]'); if (r) ctx.open(r.dataset.cw);
@@ -58,10 +61,22 @@ VST.warrantsPick = function (ctx) {
       : best.win <= 0 ? '<p class="cwk-lead">Với nhận định này <b>không mã nào có lãi</b>: ' + f.under + ' cần đi xa hơn hoặc nhanh hơn mới bù được giá trị thời gian. Mã lỗ ít nhất là <b>' + best.row.sym + '</b> (' + pct(best.win) + ').</p>'
         : '<p class="cwk-lead">Nếu đúng, <b>' + best.row.sym + '</b> lời nhiều nhất: ' + num(f.cap) + ' triệu đồng thành <b class="up">' + money(cap * (1 + best.win)).replace('+', '') + '</b> (' + pct(best.win) + '). Nếu ' + f.under + ' đứng yên thì ' + (best.flat < 0 ? 'mất ' + pct(best.flat).replace('−', '') : 'vẫn lời ' + pct(best.flat)) + '. Mua thẳng cổ phiếu lời ' + pct(f.move / 100) + '.</p>';
     $('cwk-body').innerHTML = list.map((x) => { const r = x.row; return '<tr data-cw="' + r.sym + '" tabindex="0"><td><b class="sym">' + r.sym + '</b><small class="dim">' + r.issuer + '</small></td><td class="num">' + num(r.price) + '</td><td class="num">' + num(x.est) + '</td><td class="num ' + cls(x.win) + '"><b>' + pct(x.win) + '</b></td><td class="num ' + cls(x.flat) + '">' + pct(x.flat) + '</td><td class="num ' + cls(x.down) + '">' + pct(x.down) + '</td><td class="num">' + (x.ratio == null ? '—' : num(x.ratio, 1)) + '</td><td class="num">' + num(x.need) + '</td><td class="num">' + r.days + '</td><td class="num">' + (r.avgValue || r.value ? money(r.avgValue || r.value).replace('+', '') : '—') + '</td><td><button type="button" class="cwp-star" data-add="' + r.sym + '" aria-pressed="' + has(r.sym) + '" title="' + (has(r.sym) ? 'Bỏ khỏi so sánh' : 'Thêm vào so sánh (tối đa 4 mã)') + '">' + (has(r.sym) ? '✓' : '+') + '</button></td></tr>'; }).join('');
-    const dots = list.slice().sort((a, b) => a.flat - b.flat), top = list.slice(0, 3).map((x) => x.row.sym);
-    const o = { h: 260, num: true, xs: dots.map((x) => x.flat * 100), series: [{ type: 'dot', ys: dots.map((x) => x.win * 100), clsOf: (v, i) => (top.indexOf(dots[i].row.sym) >= 0 ? 'mch-dot-a' : 'mch-dot'), text: (i) => (top.indexOf(dots[i].row.sym) >= 0 ? dots[i].row.sym : '') }], hlines: [{ y: 0, cls: 'mch-dim' }],
-      xFmt: (v) => num(v) + '%', yFmt: (v) => num(v) + '%', label: 'Lãi nếu đúng so với lỗ nếu đứng yên', empty: 'Chưa có mã phù hợp.', tip: (i) => '<b>' + dots[i].row.sym + '</b><span>Nếu đúng <i class="' + cls(dots[i].win) + '">' + pct(dots[i].win) + '</i></span><span>Nếu đứng yên <i class="' + cls(dots[i].flat) + '">' + pct(dots[i].flat) + '</i></span>' };
+    const o = view === 'iv' ? ivChart(rows) : winChart();
+    $('cwk-hint').textContent = view === 'iv' ? 'Mỗi chấm là một chứng quyền ' + f.under + '. Đường nét là mức chung; chấm xanh dưới đường là mã rẻ hơn các mã cùng cổ phiếu, chấm đỏ trên đường là mã đắt hơn (lệch từ 10% giá).' : 'Giả định biến động ngụ ý giữ nguyên, đã trừ phí mua bán và thuế. Chấm càng cao và càng về bên phải càng tốt.';
     if (chart) chart.update(o); else chart = VST.miniChart($('cwk-chart'), o);
+  }
+
+  function winChart() {
+    const dots = list.slice().sort((a, b) => a.flat - b.flat), top = list.slice(0, 3).map((x) => x.row.sym);
+    return { h: 260, num: true, xs: dots.map((x) => x.flat * 100), series: [{ type: 'dot', ys: dots.map((x) => x.win * 100), clsOf: (v, i) => (top.indexOf(dots[i].row.sym) >= 0 ? 'mch-dot-a' : 'mch-dot'), text: (i) => (top.indexOf(dots[i].row.sym) >= 0 ? dots[i].row.sym : '') }], hlines: [{ y: 0, cls: 'mch-dim' }],
+      xFmt: (v) => num(v) + '%', yFmt: (v) => num(v) + '%', label: 'Lãi nếu đúng so với lỗ nếu đứng yên', empty: 'Chưa có mã phù hợp.', tip: (i) => '<b>' + dots[i].row.sym + '</b><span>Nếu đúng <i class="' + cls(dots[i].win) + '">' + pct(dots[i].win) + '</i></span><span>Nếu đứng yên <i class="' + cls(dots[i].flat) + '">' + pct(dots[i].flat) + '</i></span>' };
+  }
+  // Biến động ngụ ý theo giá thực hiện: mã nào rẻ, mã nào đắt so với các mã cùng cơ sở.
+  function ivChart(rows) {
+    const a = rows.filter((r) => r.under === f.under && r.peer != null).sort((x, y) => x.strike - y.strike), ext = a.slice().sort((x, y) => x.peer - y.peer), mark = ext.filter((r) => r.peer <= -0.1).slice(0, 3).concat(ext.filter((r) => r.peer >= 0.1).slice(-2)).map((r) => r.sym);
+    return { h: 260, num: true, xs: a.map((r) => (r.strike / r.S - 1) * 100), vlines: [{ x: 0, label: 'Giá hiện tại', cls: 'mch-dim' }],
+      series: [{ type: 'line', cls: 'mch-a', ys: a.map((r) => r.peerIv * 100) }, { type: 'dot', ys: a.map((r) => r.iv * 100), clsOf: (v, i) => (a[i].peer <= -0.1 ? 'mch-up' : a[i].peer >= 0.1 ? 'mch-down' : 'mch-dot'), text: (i) => (mark.indexOf(a[i].sym) >= 0 ? a[i].sym : '') }],
+      xFmt: (v) => pct(v / 100), yFmt: (v) => num(v) + '%', label: 'Biến động ngụ ý theo giá thực hiện', empty: 'Cần ít nhất 6 chứng quyền có giá.', tip: (i) => '<b>' + a[i].sym + '</b><span>Giá thực hiện ' + num(a[i].strike) + '</span><span>Biến động ngụ ý ' + num(a[i].iv * 100) + '%</span><span>So cùng cơ sở <i class="' + cls(-a[i].peer) + '">' + pct(a[i].peer) + '</i></span>' };
   }
 
   // ---------- So sánh ----------
@@ -80,7 +95,7 @@ VST.warrantsPick = function (ctx) {
     const rs = cmp.map((s) => ctx.rows().find((r) => r.sym === s)).filter(Boolean); if (rs.length < 2) return;
     const LINES = [['Giá', (r) => num(r.price) + ' đ'], ['Cơ sở', (r) => r.under + ' ' + num(r.S)], ['Tổ chức phát hành', (r) => W.ISSUERS[r.issuer] || r.issuer], ['Giá thực hiện', (r) => num(r.strike)], ['Tỷ lệ', (r) => num(r.ratio, r.ratio % 1 ? 2 : 0) + ':1'],
       ['Ngày còn', (r) => r.days, (r) => r.days, 1], ['Trạng thái', (r) => W.STATE[r.state] || '—'], ['Hòa vốn', (r) => num(r.breakeven)], ['Cần tăng', (r) => pct(r.toBreakeven, 1), (r) => r.toBreakeven, -1], ['Đòn bẩy hiệu dụng', (r) => num(r.effLev, 1) + ' lần', (r) => r.effLev, 1],
-      ['Biến động ngụ ý', (r) => (r.ivWeak ? '≤ ' : '') + pct(r.iv).replace('+', ''), (r) => (r.ivWeak ? null : r.iv), -1], ['So lý thuyết', (r) => (r.ivWeak ? '—' : pct(r.diff)), (r) => (r.ivWeak ? null : r.diff), -1], ['Mất mỗi ngày', (r) => (r.ivWeak ? '—' : pct(r.thetaPct, 1)), (r) => (r.ivWeak ? null : r.thetaPct), 1], ['Xác suất hòa vốn', (r) => pct(r.probBe).replace('+', ''), (r) => r.probBe, 1], ['Giá trị giao dịch', (r) => (r.value ? money(r.value).replace('+', '') : '0'), (r) => r.value, 1]];
+      ['Biến động ngụ ý', (r) => (r.ivWeak ? '≤ ' : '') + pct(r.iv).replace('+', ''), (r) => (r.ivWeak ? null : r.iv), -1], ['So mã cùng cơ sở', (r) => pct(r.peer), (r) => r.peer, -1], ['So lý thuyết', (r) => (r.ivWeak ? '—' : pct(r.diff)), (r) => (r.ivWeak ? null : r.diff), -1], ['Mất mỗi ngày', (r) => (r.ivWeak ? '—' : pct(r.thetaPct, 1)), (r) => (r.ivWeak ? null : r.thetaPct), 1], ['Xác suất hòa vốn', (r) => pct(r.probBe).replace('+', ''), (r) => r.probBe, 1], ['Giá trị giao dịch', (r) => (r.value ? money(r.value).replace('+', '') : '0'), (r) => r.value, 1]];
     const same = rs.every((r) => r.under === rs[0].under);
     $('cwp-compare').innerHTML = '<div class="cwd-head"><h2 id="cwc-title">So sánh chứng quyền</h2><button type="button" class="cwd-x" data-close aria-label="Đóng">×</button></div><div class="cwd-pad"><div class="table-scroll"><table class="board cwc-table"><thead><tr><th></th>' + rs.map((r, i) => '<th class="num"><button type="button" class="cwp-link cwc-k ' + COLORS[i] + '" data-cw="' + r.sym + '">' + r.sym + '</button></th>').join('') + '</tr></thead><tbody>' +
       LINES.map(function (l) { let b = null; if (l[2]) { const v = rs.map(l[2]).filter((x) => x != null && isFinite(x)); if (v.length > 1) b = l[3] > 0 ? Math.max.apply(null, v) : Math.min.apply(null, v); } return '<tr><td>' + l[0] + '</td>' + rs.map((r) => '<td class="num' + (b != null && l[2](r) === b ? ' cwc-best' : '') + '">' + l[1](r) + '</td>').join('') + '</tr>'; }).join('') +
