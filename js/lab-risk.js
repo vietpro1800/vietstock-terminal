@@ -148,10 +148,13 @@
       const t = st.target > 0 && p.r != null ? st.target : st.entry + (st.entry - st.stop);
       const lo = Math.min(st.stop, t), hi = Math.max(st.stop, t), X = function (v) { return ((v - lo) / (hi - lo) * 100).toFixed(2) + '%'; };
       const up = Number(st.side) === 1;
+      // Giá vào sát Cắt lỗ / Chốt lời (dưới 22% chiều dài thang) → nhãn Giá vào nâng lên một tầng để không đè nhãn kia (màn hẹp, CSS).
+      const pos = function (v) { return (v - lo) / (hi - lo); };
+      const near = Math.abs(pos(st.entry) - pos(st.stop)) < 0.22 || (st.target > 0 && p.r != null && Math.abs(pos(st.entry) - pos(t)) < 0.22);
       const seg = function (a, b, c) { const x = Math.min(a, b), y = Math.max(a, b); return '<div class="bar ' + c + (up ? '' : ' rev') + '" style="left:' + X(x) + ';width:' + ((y - x) / (hi - lo) * 100).toFixed(2) + '%"></div>'; };
       const mark = function (v, label, pos, edge) { return '<i class="' + pos + ' ' + (edge || '') + '" style="left:' + X(v) + '"><span>' + label + '<br><b>' + px(v) + '</b></span></i>'; };
       return '<div class="lab-ladder" role="img" aria-label="Cắt lỗ ' + px(st.stop) + ', vào ' + px(st.entry) + ', chốt lời ' + px(t) + '">' + seg(st.stop, st.entry, 'loss') + seg(st.entry, t, 'win') +
-        mark(st.stop, 'Cắt lỗ', 'top', up ? 'first' : 'last') + mark(st.entry, 'Giá vào', 'top') + mark(round(p.breakeven), 'Hòa vốn', 'bot') + (st.target > 0 && p.r != null ? mark(t, 'Chốt lời', 'top', up ? 'last' : 'first') : '') + '</div>';
+        mark(st.stop, 'Cắt lỗ', 'top', up ? 'first' : 'last') + mark(st.entry, 'Giá vào', 'top', near ? 'hi' : '') + mark(round(p.breakeven), 'Hòa vốn', 'bot') + (st.target > 0 && p.r != null ? mark(t, 'Chốt lời', 'top', up ? 'last' : 'first') : '') + '</div>';
     }
 
     function drawStops() {
