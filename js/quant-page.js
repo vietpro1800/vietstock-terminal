@@ -39,7 +39,8 @@ VST.auth.guard().then(function (ctx) {
     : { symbol: 'một mã', vn30: 'rổ VN30', hose: 'toàn sàn HOSE', hnx: 'toàn sàn HNX', upcom: 'toàn sàn UPCoM', all: 'toàn bộ 3 sàn' };
   const UNIVERSE_IDS = MK ? ['symbol'].concat(MK.universes.map((u) => u.id)) : Q.UNIVERSES;
   const FACTOR_IDS = Object.keys(Q.FACTORS).filter((k) => !MK || (Q.FACTORS[k].history && (k !== 'liquidity' || HAS_VOL)));
-  const OPERAND_KEYS = Object.keys(Q.OPERANDS).filter((k) => HAS_VOL || (k !== 'volume' && k !== 'volsma'));
+  const OPERAND_KEYS = Object.keys(Q.OPERANDS).filter((k) => (HAS_VOL || (k !== 'volume' && k !== 'volsma' && !Q.OPERANDS[k].vol)) &&
+    (!MK || (!Q.OPERANDS[k].vol && !Q.OPERANDS[k].index)));
 
   function marketUniverseLabels() {
     const out = { symbol: 'một mã' };

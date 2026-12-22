@@ -422,7 +422,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     Supabase (mục 8b `schema.sql`): `paper_contest_entries` (market, season, nickname; chỉ vào được mùa đang diễn ra, không tự rút) và `paper_contest_orders` (mã, chiều, số lượng; giờ đặt và giờ hủy do trigger ghi, chỉ cập nhật được `canceled_at`; 50 lệnh/24 giờ, 1.000 lệnh/mùa);
     mọi tài khoản có `has_page('paper')` xem được mọi người chơi và lệnh; tham gia Mỹ cần thêm `has_page('us')`. Kiểm thử: `node tests/contest.test.js`.
   - `js/quant.js` — Quant thuần (`VST.quant`): bộ ghép quy tắc (`OPERANDS`, `OPS`, `cleanRules`, `ruleSignals`; đỉnh/đáy và
-    KL trung bình N phiên tính trên các phiên TRƯỚC phiên i), 4 mẫu `TEMPLATES` cho cùng tín hiệu với chiến lược có sẵn,
+    KL trung bình N phiên tính trên các phiên TRƯỚC phiên i), 4 mẫu `TEMPLATES` cho cùng tín hiệu với chiến lược có sẵn, toán hạng thêm `adx`, `atrpct`, `value`, `valsma` (tỷ đồng), `rs` (mạnh hơn VN-Index N phiên, cần `ctx.index`),
     `portfolio` backtest cả rổ với vốn dùng chung (tối đa N mã, tỷ trọng mỗi lệnh, ưu tiên động lượng/thanh khoản, lô 100,
     phí, thuế, T+2, cắt lỗ/chốt lời), `walkForward` (chạy thử / kiểm chứng + các đoạn liên tiếp), `rotation` xoay vòng nhân tố
     hằng tháng (chỉ nhân tố có lịch sử giá: động lượng, xu hướng mượt kiểu Clenow, biến động thấp, thanh khoản; giá trị/chất
