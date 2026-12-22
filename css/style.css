@@ -1398,14 +1398,14 @@ select.input { appearance: none; padding-right: 32px;
 /* Màn hẹp (< 900px): bảng cuộn ngang giữ cột đầu (thường là Mã) đứng yên. Bảng có cột hẹp đứng trước (Hạng, ô tích)
    giữ cả 2 cột đầu: cột 1 rộng cố định --stick-w, cột 2 dính ở left: --stick-w. Nền ô dính đục, hàng chẵn phủ thêm --row-alt. */
 @media (max-width: 899px) {
-  .table-scroll > table.board, .pp-table-wrap > table, .fxp-table-wrap > table, .ptn-scroll > table, .table-scroll > table.lab-table, .ct-board-body > table { --stick-bg: var(--bg-panel); }
-  :is(.table-scroll > table.board, .pp-table-wrap > table, .fxp-table-wrap > table, .ptn-scroll > table, .table-scroll > table.lab-table, .ct-board-body > table) > :is(thead, tbody) > tr > :first-child:not([colspan]),
+  .table-scroll > table.board, .pp-table-wrap > table, .fxp-table-wrap > table, .ptn-scroll > table, .table-scroll > table.lab-table, .ct-board-body > table, .pts-scroll > table, .pts-cols > div > table { --stick-bg: var(--bg-panel); }
+  :is(.table-scroll > table.board, .pp-table-wrap > table, .fxp-table-wrap > table, .ptn-scroll > table, .table-scroll > table.lab-table, .ct-board-body > table, .pts-scroll > table, .pts-cols > div > table) > :is(thead, tbody) > tr > :first-child:not([colspan]),
   :is(.pr-table, .rrg-table, .bt-rank-table, .ct-board-body > table) > :is(thead, tbody) > tr > :nth-child(2):not([colspan]) {
     position: sticky; left: 0; z-index: 1; background: var(--stick-bg); box-shadow: inset -1px 0 0 var(--border);
   }
-  :is(.table-scroll > table.board, .pp-table-wrap > table, .fxp-table-wrap > table, .ptn-scroll > table, .table-scroll > table.lab-table, .ct-board-body > table) > thead > tr > :is(th, td) { z-index: 2; }
-  :is(.table-scroll > table.board, .pp-table-wrap > table, .fxp-table-wrap > table, .ptn-scroll > table, .table-scroll > table.lab-table, .ct-board-body > table) > thead > tr > :first-child { z-index: 3; }
-  body:not(.pbpage):not(.fa):not(.hmpage) .panel :is(.table-scroll > table.board, .pp-table-wrap > table, .fxp-table-wrap > table, .ptn-scroll > table, .table-scroll > table.lab-table, .ct-board-body > table) > tbody > tr:nth-child(even) > :is(:first-child, :nth-child(2)) {
+  :is(.table-scroll > table.board, .pp-table-wrap > table, .fxp-table-wrap > table, .ptn-scroll > table, .table-scroll > table.lab-table, .ct-board-body > table, .pts-scroll > table, .pts-cols > div > table) > thead > tr > :is(th, td) { z-index: 2; }
+  :is(.table-scroll > table.board, .pp-table-wrap > table, .fxp-table-wrap > table, .ptn-scroll > table, .table-scroll > table.lab-table, .ct-board-body > table, .pts-scroll > table, .pts-cols > div > table) > thead > tr > :first-child { z-index: 3; }
+  body:not(.pbpage):not(.fa):not(.hmpage) .panel :is(.table-scroll > table.board, .pp-table-wrap > table, .fxp-table-wrap > table, .ptn-scroll > table, .table-scroll > table.lab-table, .ct-board-body > table, .pts-scroll > table, .pts-cols > div > table) > tbody > tr:nth-child(even) > :is(:first-child, :nth-child(2)) {
     --stick-bg: linear-gradient(var(--row-alt), var(--row-alt)), var(--bg-panel);
   }
   .pr-table, .bt-rank-table { --stick-w: 64px; }
@@ -2891,6 +2891,8 @@ body.fa .footer { padding: 6px var(--gutter) 14px; }
   .fa-grid:not([data-layout="1"]) .fa-chart-main { height: calc(clamp(240px, 50svh, 420px) + var(--subs-h, 0px)); }
   .fa-bottom { gap: 4px; padding: 2px 6px; }
   .fa-range button { padding: 0 7px; }
+  /* Hàng tab cột phải (Theo dõi, Phân tích, Cơ bản…) dính trên khi cuộn danh sách dài bên dưới biểu đồ. */
+  .fa-rail { position: sticky; top: 0; z-index: 4; box-shadow: 0 1px 0 var(--fa-line); }
 }
 @media (max-width: 479px) {
   .fa-clock { display: none; }
@@ -6924,6 +6926,7 @@ select.crs-in { flex-basis: 92px; width: 92px; }
   .tv-star, .tv-minor { white-space: normal; overflow-wrap: anywhere; }
   .tv-cal-d em { display: none; }
   .tv-cal-d small { font-size: var(--fs-xs); }
+  .tv-cal-d.fest b { text-decoration: underline 2px var(--tp-gold); text-underline-offset: 2px; }
 }
 /* Điện thoại (< 600px): hộp thoại (chỉ báo, cài đặt biểu đồ, chi tiết mã bảng giá, chi tiết cặp tiền / coin, biểu đồ Vĩ mô)
    thành tấm trượt lên từ đáy màn hình, rộng hết màn, có vạch kéo ở trên — dễ chạm bằng ngón cái. */
@@ -6939,3 +6942,19 @@ select.crs-in { flex-basis: 92px; width: 92px; }
 }
 @keyframes sheet-up { from { transform: translateY(32px); opacity: 0.6; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { dialog.cs-dialog[open], dialog.pbd[open] { animation: none; } }
+/* Màn hẹp: tên lễ trong lịch Khấn mã cắt có dấu …; AI Art: nút và nhãn độ tin cậy đủ lớn, trên điện thoại thành tấm trượt đáy;
+   ô "Xem thêm" của Đánh giá lợi thế (Quant) đủ cao để chạm. */
+@media (max-width: 899px) {
+  .tv-cal-d em { font-size: 10px; text-overflow: ellipsis; }
+}
+@media (max-width: 767px) {
+  .ca-bar button, .qt-edge-more summary { min-height: 36px; }
+  .ca-conf { font-size: var(--fs-xs); line-height: 16px; }
+}
+@media (max-width: 599px) {
+  .ca-panel {
+    left: 0 !important; right: 0; top: auto !important; bottom: 0; width: 100%; max-width: 100%;
+    max-height: 85vh; max-height: 85dvh; border-bottom: 0; border-radius: 16px 16px 0 0;
+  }
+  .ca-list { overscroll-behavior: contain; }
+}

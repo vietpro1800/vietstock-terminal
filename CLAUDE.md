@@ -450,6 +450,11 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     mỗi đoạn chọn bộ Sharpe tốt nhất trên dữ liệu trước (`optScore`, ≥ 5 lệnh) rồi chạy đoạn sau, `chainEquity` ghép các đoạn, so với tham số mặc định.
     Kết quả chiến lược còn chạy lại không phí / thuế / trượt giá (`state.last.gross`) để ghi chi phí ăn mất bao nhiêu điểm %/năm; Xếp hạng có cột "Năm có lãi" (`consistency`).
     Xoay vòng nhân tố: `rebalance` ('week' | 'month' | 'quarter', ô `#qf-rebal`), `absMomentum` chỉ giữ mã động lượng 12-1 tháng dương (ô `#qf-absmom`).
+    Ô đánh giá (`edgeHtml(el, res, m, mi, ctx)`, dùng cho cả Chiến lược `#qt-edge` và Xoay vòng `#qf-edge`): 2 dòng đầu luôn hiện, phần còn lại trong `<details class="qt-edge-more">`:
+    lệnh bị chặn, chi phí ăn mất, `regimeSplit` (theo chỉ số trên / dưới MA200), `breakdown` (theo lý do bán; cảnh báo khi 3 mã tốt nhất > 60% lãi ròng), Monte Carlo.
+    Xếp hạng: ô lọc `#qt-rank-edge`, "Danh mục 3 chiến lược" (`comboOf`: chọn theo Sharpe 70% đầu, `blend` chia đều vốn, chấm 30% cuối), nút `#qt-rank-export`; khung Giao dịch có `#qt-export`.
+    Khung "Tín hiệu hôm nay" có bảng vị thế đang mở với `stop` (mức bán bảo vệ), `target`, `pendingExit` từ `portfolio`.
+    Chạy thử luồng trang không cần trình duyệt: dựng DOM giả (Proxy) + nguồn dữ liệu giả lập rồi gọi các handler (cách đã dùng 23/12/2026).
     `edge(m, oos, bench)` → `edge` / `weak` / `none` / `few` (ô `#qt-edge` dưới mô tả kết quả, cột "Đánh giá" của Xếp hạng chiến lược, mặc định xếp theo Sharpe giai đoạn kiểm chứng `oosSharpe`).
     Kiểm thử: `node tests/quant.test.js` (phải đạt hết nếu sửa `quant.js` hoặc `backtest.js`).
   - **Chứng quyền & Phái sinh** (`warrants.html`, id trang `warrants`, `perm: 'quant'`, tab "CW & Phái sinh", CSS riêng `css/warrants.css`: `cwp-` khung trang, `cwd-` hộp chi tiết, `cwt-` hộp cập nhật số liệu,
@@ -698,7 +703,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     "Xuất PDF" (`printProfile`): tab riêng Blob URL `<html class="prf-doc" data-theme="light">` + `@page A4`, thẻ không cắt giữa trang; chặn pop-up thì in tại chỗ (`html.prf-printing`). Kiểm thử: `node tests/powerrank-profile.test.js`.
   - `js/help-tips.js` — nút "?" giải thích khối (`VST.helpTips.mount({ 'id h2': 'lời giải thích' })`, chỉ chữ thuần, lớp CSS `hlp-`): gọi đầu `guard().then` ở `forex-page.js`, `crypto-page.js`, `overview-page.js` (thẻ Nổi bật phiên); nạp ở `forex.html`, `crypto.html`, `overview.html`.
   - `js/backtest.js` — công cụ backtest thuần (không DOM, không mạng), chạy được cả trong Node.
-    `run` nhận `costs.slippage` (trượt giá mỗi chiều; Backtest Forex & Vàng / Coin có ô `#bt-slip`, mặc định 0,02% / 0,05%).
+    `run` nhận `trailStop`, `atrStop` (danh mục giả lập dùng khi đẩy từ Quant) và `costs.slippage` (trượt giá mỗi chiều; Backtest Forex & Vàng / Coin có ô `#bt-slip`, mặc định 0,02% / 0,05%).
     `js/backtest-page.js` — logic trang `backtest.html` (thêm bảng "Lợi nhuận theo tháng" `#bt-monthly` = `VST.backtest.monthlyReturns(equity)` theo giờ VN, nút `#bt-export` "Xuất CSV" danh sách giao dịch = `VST.backtest.toCsv`; khối **Tối ưu tham số** `#bt-opt` (`<details>` trong form, lớp CSS `bt-opt-`): tích 1–2 tham số số của chiến lược đang chọn + từ / đến / bước → hàm thuần `VST.backtest.optGrid(strategy, ranges)` (kẹp min/max, tối đa `OPT_MAX` 400 tổ hợp, không cho chiến lược trong ngày) và `optimize(bars, opts, ranges)` (chạy `run` mỗi tổ hợp, `validate` sai thì ghi lỗi, xếp bằng `sortRank`); kết quả `#bt-opt-res`: câu tóm tắt (tốt nhất, tham số đang nhập, so mua và giữ), bảng nhiệt 2 tham số `#bt-opt-heat` màu theo thứ hạng, bảng 100 tổ hợp đầu (bấm tiêu đề đổi tiêu chí), nút "Dùng" điền tham số và chạy backtest). Kiểm thử: `node tests/backtest.test.js`
     (phải đạt hết trước khi commit nếu sửa `backtest.js` hoặc `indicators.js`).
   - `js/universe.js` — danh sách ~1500 cổ phiếu toàn 3 sàn (HOSE/HNX/UPCoM) theo ngành ICB (`VST.universe`: `sectors`,
