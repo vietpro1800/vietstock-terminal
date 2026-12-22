@@ -93,6 +93,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   **Chia đôi màn hình** (từ 1200px, `setupSplit` / `applySplit` / `setSplit` trong `shell.js`): nút `#shell-split-btn` (tạo bằng JS cạnh nút giao diện, cũng có lệnh trong ô tìm nhanh) ghim trang đang mở sang nửa phải (iframe lớp `.split-r`, `.shell-frames.is-split`);
   chọn trang khác thì trang đó nửa trái; bấm tab trang ghim = xem cả màn hình; vạch `.shell-split-bar` kéo đổi tỷ lệ 25–75% (`--split`, `localStorage` `vst.shell.split.v1`), nhấn đúp chia đều. `auth.js` coi `.split-r` là đang hiện (không tự dừng).
   Kéo một tab của thanh thả vào ô `.shell-split-drop` (nửa phải) hoặc lệnh "Ghim bên phải: <trang>" trong ô tìm nhanh → `pinPage(id)` (trang chưa mở thì tạo khung rồi trả trang trái); trang ghim nhớ ở `vst.shell.split.v1` `{ pos, id }`, mở lại sau 2,5 giây (`restoreSplit`).
+  Phím `Alt+\\` (`auth.js` `isSplitKey`, `VST.shell.split`) bật / tắt chia đôi; lệnh "Đổi bên hai trang" (`swapSplit`).
   **Liên kết mã**: khi chia đôi, `VST.nav.open('<trang ghim>.html?symbol=…')` từ trang bên trái chỉ đổi mã ở trang ghim (viền `.split-flash`), không chuyển trang bên trái (bấm tab vẫn mở cả màn hình).
   **Chuyển tab bằng phím**: `Alt+1…9` (theo `e.code` Digit1–9, cả trong trang con — `auth.js` `tabKey` gọi `VST.shell.tab(n)`) mở tab thứ n của hàng tab thị trường đang chọn; chú thích tab ghi "(Alt+n)".
   **Bảng phím tắt**: phím "?" (ngoài ô nhập, cả trong trang con — `auth.js` `isHelpKey` gọi `VST.shell.help`) → hộp `#shell-help` (tạo bằng JS, danh sách `HELP` trong `shell.js`; thêm phím tắt mới thì ghi vào đây).
@@ -229,6 +230,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     → Đồ thị kỹ thuật, Tổng quan mã (VN `overview.html`, Mỹ `us.html`), Phân tích hội chẩn, Thêm vào danh mục theo dõi (`vst.board.v1`), Sao chép mã; Shift + chuột phải = menu gốc.
     Trang Coin (`data-market="cr"`) bỏ qua; Forex chỉ Đồ thị + Sao chép. Mã mới hiện trên trang nên gắn `data-sym` để có menu. Kiểm thử: `node tests/sym-menu.test.js`.
     Cùng file: **thẻ xem nhanh** `.sym-pv` khi giữ chuột ~0,65 giây trên mã (trang CK VN có `data.js`): giá cuối, thay đổi, 1T / 3T, KL/TB20, đường giá 3 tháng (`VndirectSource` nến ngày, nhớ 5 phút; hàm thuần `summary`, `spark`);
+    Chuột phải vào hàng tiêu đề (`thead`) của bảng → Sao chép bảng (TSV, dán vào Excel) / Tải CSV (hàm thuần `toTsv`, `toCsv`; chỉ các dòng đang hiện, bảng có `data-no-copy` bỏ qua).
     bỏ qua Đồ thị kỹ thuật, Bảng giá, bản đồ nhiệt / dòng tiền, phần tử có `title`, vùng `data-no-preview`; tắt bằng lệnh trong ô tìm nhanh (`localStorage` `vst.symPreview` = `off`).
     Tiêu đề cột sắp xếp được: đặt `data-sort` (+ `aria-sort` khi đang xếp) trên `th` trong `.panel` là tự có con trỏ tay, màu nhấn cột đang xếp, ↕ khi rê chuột.
     Trạng thái đang tải / trống / lỗi trong ô dùng `.state-msg is-loading|is-empty|is-error` (thay `<p class="dim">Đang tải…`).
