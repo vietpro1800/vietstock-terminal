@@ -48,7 +48,7 @@ VST.auth.guard().then(function (ctx) {
   const saved = read(KEY) || {};
   const oneOf = (v, list, def) => (list.indexOf(v) >= 0 ? v : def);
   const state = {
-    tab: /[?&]tab=stats/.test(location.search) ? 'stats' : 'scan',
+    tab: (/[?&]tab=(stats|sim)\b/.exec(location.search) || [0, 'scan'])[1],
     preset: PRESETS.some((x) => x.id === saved.preset) ? saved.preset : saved.preset === null ? null : 'trend',
     ids: new Set(Array.isArray(saved.ids) ? saved.ids.filter((id) => USABLE.some((p) => p.id === id)) : []),
     scope: SCOPES.some((x) => x.id === saved.scope) ? saved.scope : MK ? { fx: 'all', cr: 'top40', us: 'ndx' }[MK.id] : SCOPES[0].id,
@@ -76,7 +76,7 @@ VST.auth.guard().then(function (ctx) {
   // Khung gọi khi mở trang với ?tab=… mà trang đã nạp sẵn.
   VST.pageNav = function (search) {
     const t = new URLSearchParams(search).get('tab');
-    if (t === 'stats' || t === 'scan') setTab(t);
+    if (t === 'stats' || t === 'scan' || t === 'sim') setTab(t);
   };
 
   // ---------- Bộ lọc ----------
@@ -225,9 +225,11 @@ VST.auth.guard().then(function (ctx) {
     $('ptn-tabs').querySelectorAll('button').forEach((b) => { const a = b.dataset.tab === t; b.classList.toggle('active', a); b.setAttribute('aria-selected', a); });
     $('ptn-pane-scan').hidden = t !== 'scan';
     $('ptn-pane-stats').hidden = t !== 'stats';
+    $('ptn-pane-sim').hidden = t !== 'sim';
     $('ptn-view').hidden = t !== 'scan';
     $('ptn-export').hidden = t !== 'scan';
     if (t === 'stats') { renderStats(); if (!state.selPat) emptyDetail(); }
+    if (t === 'sim') simView().show();
     summary();
     renderDetail();
   }
@@ -253,6 +255,7 @@ VST.auth.guard().then(function (ctx) {
       while (queue.length && !dead) {
         const m = queue.shift();
         if (m.type === 'finish') { onStats(local.finish()); continue; }
+        if (m.type === 'sim') { let r = null; try { r = local.sim(m.cfg); } catch (e) { r = null; } answer(m.id, r); continue; }
         for (let i = 0; i < m.rows.length && !dead; i += 20) {
           onRows(local.rows(m.rows.slice(i, i + 20)));
           await new Promise((r) => setTimeout(r, 0));
@@ -266,7 +269,7 @@ VST.auth.guard().then(function (ctx) {
       w.onmessage = function (e) {
         const m = e.data;
         if (dead) return;
-        if (m.type === 'rows') { queue.shift(); onRows(m.rows); } else if (m.type === 'stats') { queue.shift(); onStats(m.stats); } else fail();
+        if (m.type === 'rows') { queue.shift(); onRows(m.rows); } else if (m.type === 'stats') { queue.shift(); onStats(m.stats); } else if (m.type === 'sim') { queue.shift(); answer(m.id, m.res); } else fail();
       };
       w.onerror = function (e) { if (e && e.preventDefault) e.preventDefault(); fail(); };
       w.postMessage({ type: 'init', opts: opts });
@@ -281,16 +284,43 @@ VST.auth.guard().then(function (ctx) {
       sent.forEach((m) => queue.push(m));
       kick();
     }
+    // Chạy thử danh mục: mỗi lượt hỏi có số riêng; dừng bộ quét thì báo lỗi cho lượt đang chờ.
+    const asks = new Map();
+    let askNo = 0;
+    function answer(id, res) { const p = asks.get(id); asks.delete(id); if (p) { if (res) p[0](res); else p[1](new Error('sim')); } }
     const send = function (m) {
+      if (m.type === 'sim') { const k = sent.findIndex((x) => x.type === 'sim'); if (k >= 0) sent.splice(k, 1); }
       sent.push(m); queue.push(m);
       if (w) w.postMessage(m); else kick();
     };
-    return { rows: (rows) => send({ type: 'rows', rows: rows }), finish: () => send({ type: 'finish' }), stop: () => { dead = true; if (w) w.terminate(); } };
+    return { rows: (rows) => send({ type: 'rows', rows: rows }), finish: () => send({ type: 'finish' }),
+      sim: (c) => new Promise((ok, no) => { const id = ++askNo; asks.set(id, [ok, no]); send({ type: 'sim', id: id, cfg: c }); }),
+      stop: () => { dead = true; if (w) w.terminate(); Array.from(asks.keys()).forEach((id) => answer(id, null)); } };
+  }
+
+  // Tab Chạy thử (js/pattern-sim-view.js), chỉ dựng khi mở lần đầu.
+  let sim = null, ixCache = null;
+  function simView() {
+    return sim || (sim = VST.PatternSimView($('ptn-pane-sim'), {
+      MK: MK, patterns: USABLE, presets: PRESETS.filter((x) => x.ids), ids: () => state.ids, ready: () => !state.loading && state.rows.length > 0, loading: () => state.loading, days: () => state.days, unit: UNIT,
+      loadLong: () => { state.days = DAYS[DAYS.length - 1]; save(); syncForm(); load(true); },
+      run: (c) => eng.sim(c), open: (s) => openSymbol(s, null, true), display: display, price: price, date: date, num: num, pct: pctText, tone: tone, read: read, write: write,
+      index: function () {
+        const code = MK ? MK.benchmark : 'VNINDEX';
+        if (!code) return Promise.resolve(null);
+        if (!ixCache || ixCache.days !== state.days) {
+          ixCache = { days: state.days, p: source.getHistory(code, { label: 'Ngày', resolution: 'D', days: state.days }).then((b) => { const c = P.columns(b); return { t: c.t, c: c.c }; }) };
+          ixCache.p.catch(() => { ixCache = null; });
+        }
+        return ixCache.p;
+      },
+    }));
   }
 
   let eng = null;
   async function load(force) {
     const run = ++state.run;
+    ixCache = null;
     if (eng) eng.stop();
     const symbols = scopeSymbols();
     const tf = { label: 'Ngày', resolution: 'D', days: state.days };
@@ -357,6 +387,7 @@ VST.auth.guard().then(function (ctx) {
       setStatus('error', 'Lỗi tải dữ liệu');
       notice(messageOf(firstErr) + ' Bấm "Tải lại" để thử lại.');
       render();
+      if (sim) sim.loaded();
       return;
     }
     $('ptn-progress-text').textContent = 'Đang tính thống kê từng mẫu…';
@@ -369,6 +400,7 @@ VST.auth.guard().then(function (ctx) {
       setStatus('ok', 'Đã quét lúc ' + clock(state.loadedAt || Date.now()));
       if (state.failed.length > total * 0.2) notice('Có ' + state.failed.length + ' mã không tải được hoặc chưa đủ 60 phiên nên không quét.');
       render();
+      if (sim) sim.loaded();
     }
   }
 
@@ -443,7 +475,7 @@ VST.auth.guard().then(function (ctx) {
 
   function summary() {
     const el = $('ptn-summary');
-    if (state.tab === 'stats') {
+    if (state.tab === 'stats' || state.tab === 'sim') {
       const s = state.stats;
       el.innerHTML = s ? 'Đếm trên <b>' + s.symbols.toLocaleString('vi-VN') + '</b> mã, từ ' + dayText(s.from) + ' đến ' + dayText(s.to) + (state.statsLive ? '' : ' · số của lần quét trước, đang tính lại') : 'Đang chờ quét xong để tính…';
       return;
@@ -663,7 +695,12 @@ VST.auth.guard().then(function (ctx) {
     else if (a === 'chart') openChart();
     else if (a === 'overview') VST.nav.open('overview.html?symbol=' + encodeURIComponent(state.sel));
     else if (a === 'watch') addWatch(state.sel, b);
-    else if (a === 'only') {
+    else if (a === 'sim') {
+      const id = state.selPat;
+      $('ptn-detail').classList.remove('open');
+      simView().reset(id);
+      setTab('sim');
+    } else if (a === 'only') {
       state.ids = new Set([state.selPat]); state.preset = null; state.selPat = null; state.onlyForming = false; state.forming = true; state.edge = false; state.conf = 0;
       if (state.within < 5) state.within = 5;
       $('ptn-detail').classList.remove('open');
@@ -746,7 +783,7 @@ VST.auth.guard().then(function (ctx) {
         line('10% lần xấu nhất dưới', (q) => pc(q.p10)) + line('10% lần tốt nhất trên', (q) => pc(q.p90)) + line('Hơn thị trường', (q) => pc(q.ex)) + line('Nửa đầu thời gian', (q) => pc(q.ex1)) + line('Nửa sau thời gian', (q) => pc(q.ex2)) + '</tbody></table>' +
       (x ? '<p class="ptn-desc-p">' + verdictText(id, x) + '</p>' : '') +
       '<h3>Mã đang có mẫu này (5 phiên gần nhất)</h3>' + (now.length ? '<div class="ptn-past">' + now.slice(0, 40).map((q) => '<button type="button" class="ptn-tag ' + (p.dir > 0 ? 'up' : 'down') + (q.best.hit.forming ? ' wait' : '') + '" style="border:0;cursor:pointer;min-height:32px" data-sym="' + esc(q.row.s) + '">' + esc(display(q.row.s)) + '</button>').join('') + '</div>' : '<p class="ptn-desc-p">Chưa có mã nào.</p>') +
-      '<div class="ptn-acts"><button type="button" class="btn btn-primary" data-act="only">Lọc riêng mẫu này</button></div>';
+      '<div class="ptn-acts"><button type="button" class="btn btn-primary" data-act="only">Lọc riêng mẫu này</button>' + (p.dir > 0 ? '<button type="button" class="btn" data-act="sim">Chạy thử mua theo mẫu này</button>' : '') + '</div>';
   }
 
   // ---------- CSV ----------
