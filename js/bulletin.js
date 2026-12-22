@@ -232,6 +232,7 @@ window.VST = window.VST || {};
   function toText(b, mode) {
     if (!b) return '';
     const g = (ids) => b.blocks.filter((x) => ids.indexOf(x.id) >= 0).map((x) => x.text).join(' ');
+    if (mode === 'para' && b.paras) return [b.title].concat(b.paras.map(g)).filter(Boolean).join('\n\n'); // bản tin trước phiên
     if (mode === 'para' && b.week) return [b.title, g(['index', 'breadth', 'sector', 'foreign']), g(['tech', 'plan'])].filter(Boolean).join('\n\n'); // đánh giá tuần + chiến lược
     if (mode === 'para') return [b.title, g(['index', 'breadth', 'impact']), g(['sector', 'foreign']), g(['tech', 'mood'])].filter(Boolean).join('\n\n');
     if (mode === 'list') {
