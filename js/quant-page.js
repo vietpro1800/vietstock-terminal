@@ -884,6 +884,7 @@ VST.auth.guard().then(function (ctx) {
       .map((g) => '<option value="' + g.id + '">' + esc(g.name) + '</option>').join('');
     $('qt-rank-by').addEventListener('change', function () { setRankBy(this.value); });
     $('qt-rank-group').addEventListener('change', function () { rankState.group = this.value; renderRank(); });
+    $('qt-rank-edge').addEventListener('change', function () { rankState.edge = this.value; renderRank(); });
     $('qt-rank-head').addEventListener('click', function (e) {
       const th = e.target.closest('[data-sort]');
       if (th) setRankBy(th.dataset.sort);
@@ -1005,16 +1006,17 @@ VST.auth.guard().then(function (ctx) {
           const c = Q.consistency(r.equity, benchEq);
           r.metrics.yearsPos = c.years ? c.positive / c.years : null;
           r.cons = c;
-          delete r.equity;
         }
       });
+      const combo = comboOf(rows, conf.capital, benchEq);
+      rows.forEach((r) => { delete r.equity; });
       sortRows(rows, rankState.by);
       rankState.rows = rows;
       rankState.info = {
         conf: conf, hold: hold, holdLabel: conf.universe === 'symbol' ? 'Mua và giữ ' + conf.symbol : BENCH_LABEL,
         symbols: okSyms.length, loaded: loadedCount, failed: failed.length, noIndex: !MK && !indexBars,
         from: times ? times[0] : start, to: times ? times[times.length - 1] : Math.floor(Date.now() / 1000),
-        oos: times ? oosFrom(times.map((t) => ({ time: t }))) : null,
+        oos: times ? oosFrom(times.map((t) => ({ time: t }))) : null, combo: combo,
       };
       $('qt-rank-empty').hidden = true;
       $('qt-rank').hidden = false;
@@ -1028,6 +1030,29 @@ VST.auth.guard().then(function (ctx) {
       setRunning(false, 'qt-rank-run', 'Xếp hạng cả ' + N + ' chiến lược');
       $('qt-progress').hidden = true;
     }
+  }
+
+  // Danh mục 3 chiến lược: chọn 3 chiến lược Sharpe tốt nhất ở 70% thời gian đầu (cần ≥ 10 lệnh đóng trong đoạn đó),
+  // chia đều vốn, rồi xem kết quả ở 30% thời gian cuối — tránh chọn bằng chính dữ liệu dùng để chấm.
+  function comboOf(rows, capital, benchEq) {
+    const withEq = rows.filter((r) => r.equity && r.equity.length > 20);
+    if (withEq.length < 3) return null;
+    const from = oosFrom(withEq[0].equity);
+    if (!from) return null;
+    const scored = withEq.map((r) => {
+      const isEq = r.equity.filter((e) => e.time < from);
+      const m = bt.metrics(isEq, [], { periodsPerYear: PPY });
+      return { r: r, sharpe: m.sharpe };
+    }).filter((x) => x.sharpe != null && x.r.metrics && (x.r.metrics.trades || 0) - (x.r.oos ? x.r.oos.trades || 0 : 0) >= 10);
+    scored.sort((a, b) => b.sharpe - a.sharpe);
+    const pick = scored.slice(0, 3).map((x) => x.r);
+    if (pick.length < 3) return null;
+    const eq = Q.blend(pick.map((r) => r.equity), capital);
+    const oosEq = eq.filter((e) => e.time >= from);
+    const m = bt.metrics(oosEq, [], { periodsPerYear: PPY });
+    const bm = benchEq ? bt.metrics(benchEq.filter((e) => e.time >= from), [], { periodsPerYear: PPY }) : null;
+    const single = pick.map((r) => (r.oos ? r.oos.cagr : null));
+    return { picks: pick.map((r) => r.no + '. ' + r.name), m: m, bench: bm, single: single, from: from };
   }
 
   function renderRank() {
@@ -1061,8 +1086,14 @@ VST.auth.guard().then(function (ctx) {
     if (conf.universe !== 'symbol' && info.loaded > info.symbols) notes.push((info.loaded - info.symbols) + ' mã chưa lúc nào đạt giá trị giao dịch tối thiểu nên đã bỏ.');
     if (info.failed) notes.push('Không tải được ' + info.failed + ' mã.');
     if (info.noIndex) notes.push('Không tải được VN-Index nên chiến lược cần VN-Index không có tín hiệu.');
-    $('qt-rank-sum').innerHTML = sum + '<span class="dim">' + esc(notes.join(' ')) + '</span>';
-    const rows = rs.rows.filter((r) => !rs.group || r.group === rs.group);
+    const cb = info.combo;
+    const comboHtml = cb ? '<br><b>Danh mục 3 chiến lược</b> (chọn theo Sharpe ở 70% thời gian đầu, chia đều vốn: ' + cb.picks.map(esc).join('; ') +
+      '): ở 30% thời gian cuối LN năm hóa <b class="' + tone(cb.m.cagr) + '">' + signedPct(cb.m.cagr) + '</b>, Sharpe ' + (cb.m.sharpe == null ? '—' : fmtNum(cb.m.sharpe, 2)) +
+      ', sụt giảm tối đa −' + fmtNum((cb.m.maxDrawdown || 0) * 100, 1) + '%' + (cb.bench ? ' (' + esc(info.holdLabel) + ' ' + signedPct(cb.bench.cagr) + ')' : '') +
+      '. Kết hợp nhiều chiến lược thường giảm sụt giảm so với dùng một chiến lược. ' : '';
+    $('qt-rank-sum').innerHTML = sum + comboHtml + '<br><span class="dim">' + esc(notes.join(' ')) + '</span>';
+    const edgeOk = (r) => !rs.edge || (r.edge && (r.edge.level === 'edge' || (rs.edge === 'weak' && r.edge.level === 'weak')));
+    const rows = rs.rows.filter((r) => (!rs.group || r.group === rs.group) && edgeOk(r));
     $('qt-rank-body').innerHTML = rows.map(function (r) {
       const m = r.metrics;
       const name = '<button type="button" class="bt-rank-name" data-strategy="' + r.id + '">' + r.no + '. ' + esc(r.name) + '</button>';
@@ -1076,7 +1107,7 @@ VST.auth.guard().then(function (ctx) {
           : RANK_COLS.map((c) => '<td class="num ' + (c.key === 'totalReturn' || c.key === 'cagr' || c.tone ? tone(m[c.key]) : '') + '">' + c.fmt(m, r) + '</td>').join('')) +
         '<td class="num">' + r.closed + (r.open ? '+' + m.openPositions : '') + '</td>' +
         '<td class="' + (r.edge ? EDGE_TONE[r.edge.level] : '') + '" title="' + esc(r.edge ? r.edge.reasons.join('; ') : '') + '">' + esc(r.edge ? r.edge.label : '') + '</td></tr>';
-    }).join('');
+    }).join('') || '<tr><td colspan="' + (RANK_COLS.length + 4) + '" class="state-msg is-empty">Không có chiến lược nào khớp bộ lọc đang chọn.</td></tr>';
   }
 
   // Giới hạn của Quant khi chạy cho Forex & Vàng / Coin: nói rõ trên kết quả.
