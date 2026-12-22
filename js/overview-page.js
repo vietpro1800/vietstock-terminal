@@ -47,7 +47,7 @@ VST.auth.guard().then(function (ctx) {
   // % mã trên đường MA (js/ma-breadth-card.js): toàn bộ mã 3 sàn trong VST.universe.
   const maCard = new VST.MaBreadthCard({ body: $('ov-ma'), sel: $('ov-ma-sel'), note: $('ov-ma-note'),
     source: new VST.MaBreadthSource(), symbols: maSymbols, priceOf: livePrice,
-    onData: function (store, err) { fgCard.setStore(store, err); if (bavCard) bavCard.setStore(store, err); if (bulCard) bulCard.update(); } });
+    onData: function (store, err) { state.maStore = store; fgCard.setStore(store, err); if (bavCard) bavCard.setStore(store, err); if (bulCard) bulCard.update(); } });
   // Độ rộng nâng cao (js/breadth-adv-card.js): cùng bảng giá toàn thị trường, không tải thêm (chỉ nến chỉ số).
   const bavCard = VST.BreadthAdvCard ? new VST.BreadthAdvCard({ body: $('ov-bav'), note: $('ov-bav-note'), source: source, priceOf: livePrice }) : null;
   // Tiền vào / ra theo ngành nhiều phiên (js/sector-flow-card.js): giá cả sàn từng phiên, lưu IndexedDB.
@@ -61,7 +61,7 @@ VST.auth.guard().then(function (ctx) {
   const vbCard = VST.PeBandsCard ? new VST.PeBandsCard({ body: $('ov-vb'), note: $('ov-vb-note'), source: source, vals: valHist }) : null;
 
   // Bản tin thị trường tự sinh (js/bulletin.js, js/bulletin-card.js).
-  const bulCard = VST.BulletinCard ? new VST.BulletinCard({ body: $('ov-bul'), note: $('ov-bul-note'), collect: bulletinData }) : null;
+  const bulCard = VST.BulletinCard ? new VST.BulletinCard({ body: $('ov-bul'), note: $('ov-bul-note'), collect: bulletinData, collectWeek: weekData }) : null;
 
   // Dòng tiền theo ngành (js/flow-card.js): dùng chung giá cả sàn + realtime của thẻ Độ rộng; nút mở Bản đồ dòng tiền nếu được cấp trang.
   const flowCard = VST.FlowCard ? new VST.FlowCard({ body: $('ov-flow'), note: $('ov-flow-note'),
@@ -124,6 +124,10 @@ VST.auth.guard().then(function (ctx) {
     onError: function (msg) { if (state.symbol) showNotice(msg); },
   });
   window.addEventListener('pagehide', function () { symView.saveFlow(true); });
+  // Báo cáo mã 1 trang (js/symbol-report-view.js): dùng số liệu các thẻ đã tải.
+  if ($('ov-s-report') && VST.symbolReportView) $('ov-s-report').addEventListener('click', function () {
+    if (state.symbol) VST.symbolReportView.open(state.symbol, function () { return symView.reportData(); });
+  });
 
   VST.auth.mountUserBar($('user-bar'), ctx.profile, 'overview');
   $('notice-close').addEventListener('click', () => { $('notice').hidden = true; });
@@ -245,6 +249,12 @@ VST.auth.guard().then(function (ctx) {
   setInterval(function () { if (!document.hidden) renderRadarState(); }, 5000);
 
   // ---------- Chế độ xem: Thị trường / một mã ----------
+
+  // Khung mở lại overview.html?symbol=HPG khi trang đang chạy: đổi mã ngay, không tải lại trang.
+  VST.pageNav = function (search) {
+    const s = (new URLSearchParams(search).get('symbol') || '').trim().toUpperCase();
+    if (/^[A-Z0-9]{2,12}$/.test(s)) openSymbol(s);
+  };
 
   function openSymbol(sym) {
     state.symbol = sym;
@@ -569,6 +579,22 @@ VST.auth.guard().then(function (ctx) {
       fg: fg && fg.date === b.session ? { value: fg.value, label: fg.label } : null,
       mcc: bav ? bav.mcc : null, ma50: bav ? bav.ma50 : null,
     };
+  }
+
+  // Số liệu bản tin tuần (js/bulletin-week.js): nến 4 chỉ số, kho giá đóng cửa, GTGD từng phiên, khối ngoại 20 phiên; đều đã tải ở các thẻ khác.
+  function weekData(offset) {
+    const b = state.board;
+    if (!b || !state.bars.VNINDEX) return null;
+    const t = VST.ForeignSource.vnToday();
+    const live = b.session === t.date && !t.closed;
+    const nm = (s) => { const x = cfg.priceboard.indices.find((i) => i.symbol === s); return x ? x.name.replace(/^UPCoM$/, 'UPCoM-Index') : s; };
+    const liquid = boardRows().filter((r) => r.price > 0).sort((x, y) => y.value - x.value).slice(0, 150).map((r) => r.symbol);
+    return VST.bulletinWeek.collect({
+      indices: ['VNINDEX', 'VN30', 'HNX', 'UPCOM'].map((s) => ({ name: nm(s), bars: state.bars[s] })),
+      store: state.maStore, shares: state.shares, info: VST.universe ? VST.universe.info : {}, daily: state.turn && state.turn.daily,
+      foreign: (state.fRows || []).filter((r) => !r.missing).map((r) => ({ date: ov.dateKey(r.time), net: r.net, buy: r.buyVal, sell: r.sellVal })),
+      liquid: liquid, live: live, offset: offset,
+    });
   }
 
   // Mã khối ngoại mua / bán ròng nhiều nhất của phiên: trong phiên từ tin SSI, phiên đã xong tải theo ngày (1 lần).

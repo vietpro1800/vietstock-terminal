@@ -19,6 +19,7 @@ window.VST = window.VST || {};
   const DRAW_GROUP = 'drawings';
   const DRAW_KEY = 'vst.drawings.v1';
   const TOOL_PREFS_KEY = 'vst.drawtools.v1';
+  const PATTERN_GROUP = 'pattern'; // mẫu hình mở từ trang Quét mẫu hình (chỉ xem, không lưu như hình vẽ)
   const ALERT_GROUP = 'alerts'; // đường mức cảnh báo giá của mã (chỉ xem, không lưu như hình vẽ)
   const AUTO_GROUP = 'auto'; // hình do nút "AI Art" tạo (js/chart-auto.js), tách khỏi hình người dùng vẽ; hình đã sửa chuyển sang nhóm hình vẽ và được lưu
   const AUTO_KEY = 'vst.autodraw.v1';
@@ -1086,6 +1087,29 @@ window.VST = window.VST || {};
   };
 
   // ---------- Biểu đồ dashboard ----------
+
+  // Hàm thuần: mẫu hình → danh sách overlay { name, points: [{ timestamp, value }], ext }. data: nến của biểu đồ (timestamp mili giây).
+  function patternShapes(m, data, K) {
+    const g = m.geo || {}, first = data[0].timestamp, last = data[data.length - 1].timestamp, out = [];
+    const ts = (t) => Math.max(first, Math.min(last, t * 1000));
+    const pt = (t, v) => ({ timestamp: ts(t), value: v });
+    const col = m.dir > 0 ? K.up : K.down;
+    const add = (name, points, ext) => out.push({ name: name, points: points, ext: Object.assign({ color: K.accent, fixed: true }, ext) });
+    (g.lines || []).forEach((q) => add('vstAutoLine', [pt(q[0], q[1]), pt(q[2], q[3])], { size: 1.5 }));
+    if (g.path && g.path.length > 1) add('vstAutoPath', g.path.map((q) => pt(q[0], q[1])), { labels: g.path.map((q) => q[2] || ''), dash: true });
+    if (g.div) add('vstAutoLine', [pt(g.div[0], g.div[1]), pt(g.div[2], g.div[3])], { size: 2 });
+    if (g.level != null && g.from && !g.lines) add('vstAutoLine', [pt(g.from, g.level), pt(m.t, g.level)], { color: K.ref, dash: true, size: 1 });
+    // Phiên báo: nhãn tên mẫu dưới (báo tăng) hoặc trên (báo giảm) nến đó.
+    let bar = data[data.length - 1];
+    for (let i = data.length - 1; i >= 0; i--) if (data[i].timestamp <= m.t * 1000) { bar = data[i]; break; }
+    add('vstAutoMark', [{ timestamp: bar.timestamp, value: m.dir > 0 ? bar.low : bar.high }], { color: col, text: m.label, pos: m.dir > 0 ? 'below' : 'above' });
+    [['Mục tiêu mẫu', m.target, K.up], [m.dir > 0 ? 'Cắt lỗ' : 'Hỏng mẫu', m.stop, K.down]].forEach((q, k) => {
+      if (!(q[1] > 0)) return;
+      const c = m.dir > 0 ? q[2] : k ? K.up : K.down;
+      add('vstAutoLine', [{ timestamp: bar.timestamp, value: q[1] }, { timestamp: last, value: q[1] }], { color: c, dash: true, size: 1, extend: 'right', text: q[0], textAt: 'edge', edge: K.room });
+    });
+    return out;
+  }
 
   class ChartView {
     // els: { main, legend, tools }
@@ -2554,8 +2578,29 @@ window.VST = window.VST || {};
       this._alertDrawn = true;
     }
 
+    // Mẫu hình từ trang Quét mẫu hình (VST.patterns.pack + mã): { symbol, label, dir, t, stop, target, geo } (giờ tính bằng giây) hoặc null.
+    // Chỉ vẽ khi ô đang xem đúng mã ở khung Ngày (mẫu được nhận diện trên nến ngày).
+    setPatternMark(m) {
+      this._pattern = m || null;
+      this._drawPattern();
+    }
+
+    _drawPattern() {
+      if (!this.chart || this._dead || !VST.chartAuto) return;
+      const m = this._pattern;
+      if (!m && !this._patternDrawn) return;
+      this.chart.removeOverlay({ groupId: PATTERN_GROUP });
+      this._patternDrawn = false;
+      const data = this.chart.getDataList();
+      if (!m || m.symbol !== this.symbol || !this.tf || this.tf.resolution !== 'D' || this.tf.aggregate || data.length < 2) return;
+      this.chart.createOverlay(patternShapes(m, data, { up: C.up, down: C.down, ref: C.ref, accent: C.accent || '#4f8cff', room: this._auto.room || 0 })
+        .map((s) => ({ name: s.name, groupId: PATTERN_GROUP, lock: true, mode: 'normal', points: s.points, extendData: s.ext })));
+      this._patternDrawn = true;
+    }
+
     _scheduleAuto() {
       this._drawAlertLines();
+      this._drawPattern();
       if (!VST.chartAuto) return;
       // Đang vẽ hiệu ứng: dữ liệu làm mới (nến mới, giá realtime) chờ vẽ xong mới vẽ lại; đổi mã / khung thì dừng hiệu ứng.
       const a = this._auto.anim;
@@ -3210,6 +3255,6 @@ window.VST = window.VST || {};
   VST.chartTools = {
     GROUPS: GROUPS, TOOLS: TOOLS, cleanDrawing: cleanDrawing, heikinAshi: heikinAshi, periodOf: periodOf,
     volRange: volRange, yZoomFactor: yZoomFactor, paneHeightFor: paneHeightFor, patchYZoom: patchYZoom,
-    autoSig: autoSig, clipStroke: clipStroke, drawingRows: drawingRows, AUTO_STROKE: AUTO_STROKE, replayStart: replayStart, compareSeries: compareSeries,
+    autoSig: autoSig, clipStroke: clipStroke, drawingRows: drawingRows, AUTO_STROKE: AUTO_STROKE, replayStart: replayStart, compareSeries: compareSeries, patternShapes: patternShapes,
   };
 })();

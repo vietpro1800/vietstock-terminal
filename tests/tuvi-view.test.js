@@ -108,6 +108,16 @@ test('bấm cung, đổi năm xem, đổi tháng, chọn ngày, chọn mã', fun
   click('jd', jd);
   ok(/aria-pressed="true"/.test(ids['tv-pane-cal'].innerHTML));
   balanced(ids['tv-pane-cal'].innerHTML, 'lịch sau khi chọn');
+  click('purpose', 'open');
+  ok(/tv-picks/.test(ids['tv-pane-cal'].innerHTML), 'có danh sách ngày theo việc');
+  balanced(ids['tv-pane-cal'].innerHTML, 'lịch chọn ngày');
+  click('purpose', 'open');
+  ok(!/tv-picks/.test(ids['tv-pane-cal'].innerHTML), 'bấm lại thì bỏ lọc');
+  view.show('chart');
+  ok(/Cách cục quanh Mệnh/.test(ids['tv-pane-chart'].innerHTML) && /Vận 12 tháng/.test(ids['tv-pane-chart'].innerHTML));
+  ok(/tp3/.test(ids['tv-pane-chart'].innerHTML), 'tô tam phương');
+  view.show('age');
+  ok(/Xem tuổi hợp với một người/.test(ids['tv-pane-age'].innerHTML));
   view.show('trade');
   click('sym', 'FPT');
   ok(picked === 'FPT');

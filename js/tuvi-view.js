@@ -10,12 +10,15 @@
     const esc = opts.esc;
     const $ = (id) => document.getElementById(id);
     const p2 = (n) => String(n).padStart(2, '0');
+    const PARTNER_KEY = 'vst.temple.tuvi.partner.v1';
     const now = () => P.dayFromMs(Date.now());
     const S = {
       tab: 'que', birth: null, sym: '',
       cal: null, calSel: 0,      // tháng đang xem { y, m } và jd ngày đang chọn
       viewYear: 0,               // năm âm lịch xem lưu niên (0 = năm nay)
       cung: -1,                  // chi cung đang chọn trên lá số
+      purpose: '',               // việc đang chọn ngày ở tab Lịch ('' = không lọc)
+      partner: loadPartner(),    // ngày sinh người xem tuổi cùng (tab Tuổi), chỉ máy này
       dirty: { chart: true, cal: true, age: true, trade: true },
     };
     const panel = $('tv-panel');
@@ -85,6 +88,7 @@
       if (S.cung < 0) S.cung = cp.menh;
       const v = cp.view;
       const yearNow = now().lunar.year;
+      const tp3 = P.tamPhuong(S.cung);
       const cells = cp.palaces.map(function (p) {
         const pos = POS[p.chi];
         const tags = [];
@@ -95,7 +99,7 @@
         if (p.tieuHan) tags.push('<i class="tv-tag now">Tiểu hạn</i>');
         if (p.luuThaiTue) tags.push('<i class="tv-tag tue">Lưu Thái Tuế</i>');
         const luu = p.luuHoa.map((s) => '<span class="tv-luu">L.' + esc(s.hoa) + ' ' + esc(s.name) + '</span>').join('');
-        const cls = 'tv-cell tv-pc' + (p.name === 'Mệnh' ? ' menh' : '') + (p.chi === S.cung ? ' sel' : '') + ' tone-' + it.palaces[p.chi].tone;
+        const cls = 'tv-cell tv-pc' + (p.name === 'Mệnh' ? ' menh' : '') + (p.chi === S.cung ? ' sel' : tp3.indexOf(p.chi) >= 0 ? ' tp3' : '') + ' tone-' + it.palaces[p.chi].tone;
         return '<button type="button" class="' + cls + '" data-cung="' + p.chi + '" style="grid-row:' + pos[0] + ';grid-column:' + pos[1] + '" aria-pressed="' + (p.chi === S.cung) + '">' +
           '<header><b>' + esc(p.name) + '</b><span>' + esc(p.can) + ' ' + esc(p.chiName) + '</span></header>' +
           '<span class="tv-mains">' + (p.main.length ? p.main.map((s) => '<span class="tv-star">' + esc(s.name) + hoaTag(s.hoa) + '</span>').join('') : '<span class="tv-minor">vô chính diệu</span>') + '</span>' +
@@ -117,7 +121,17 @@
           ' <span class="tv-tone ' + pi.tone + '">' + ({ good: 'sáng', mid: 'trung bình', bad: 'cần giữ gìn' })[pi.tone] + '</span></h3>' +
         '<p class="tv-hint">' + esc(pi.meaning) + '</p>' +
         '<ul class="tv-lines">' + pi.lines.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' +
+        '<p class="tv-hint">Tam phương tứ chính: ' + tp3.slice(1).map((z) => esc(cp.palaces[z].name) + ' (' + esc(starsText(cp.palaces[z])) + ')').join('; ') + '.</p>' +
         '<p class="tv-hint">Đại vận ' + pp.daiVan + '–' + (pp.daiVan + 9) + ' tuổi · vòng Tràng Sinh: ' + esc(pp.trangSinh) + ' · Bác Sĩ: ' + esc(pp.bacSi) + ' · Thái Tuế: ' + esc(pp.thaiTue) + '</p></div>';
+      const pats = P.patterns(cp);
+      const patHtml = '<div class="tv-card"><h3>Cách cục quanh Mệnh</h3>' + (pats.length ? '<ul class="tv-pats">' + pats.map((x) =>
+        '<li><span class="tv-tone ' + x.tone + '">' + esc(x.name) + '</span> ' + esc(x.text) + '</li>').join('') + '</ul>' : '<p>Không có cách cục nổi bật, lá số bình hòa.</p>') + '</div>';
+      const mo = P.months(cp);
+      const curM = v.year === yearNow ? now().lunar.month : 0;
+      const moHtml = '<div class="tv-card"><h3>Vận 12 tháng âm lịch năm ' + esc(v.name) + '</h3><div class="tv-months">' + mo.list.map((x) =>
+        '<button type="button" class="tv-mo ' + x.tone + (x.month === curM ? ' cur' : '') + '" data-cung="' + x.chi + '" title="' + esc(x.theme) + '">' +
+          '<b>Tháng ' + x.month + '</b><i style="--w:' + x.score + '%"></i><span>' + esc(x.cung) + ' · ' + x.score + '</span></button>').join('') + '</div>' +
+        '<p class="tv-hint">Tháng Giêng khởi từ cung Đẩu quân, mỗi tháng ứng một cung; bấm để xem cung đó.</p></div>';
       const dvP = v.daiVan >= 0 ? cp.palaces[v.daiVan] : null;
       const thP = cp.palaces[v.tieuHan];
       const luuList = Object.keys(v.luuHoa).map((s) => '<span>' + esc(s) + hoaTag(v.luuHoa[s]) + ' tại ' + esc(cp.palaces[cp.stars[s]].name) + '</span>').join('');
@@ -143,7 +157,7 @@
             '<ul class="tv-lines">' + x.lines.map((y) => '<li>' + esc(y) + '</li>').join('') + '</ul></section>';
         }).join('') + '</details>';
       return '<div class="tv-chartwrap"><div class="tv-chart tv-chart-pro" aria-label="Lá số 12 cung, bấm một cung để xem luận giải">' + cells + center + '</div>' +
-        '<div class="tv-side">' + detail + year + '</div></div>' + sum + all +
+        '<div class="tv-side">' + detail + year + '</div></div>' + patHtml + moHtml + sum + all +
         '<p class="tv-hint">Màu phụ tinh: xanh là cát tinh, đỏ là sát tinh. Số ở góc dưới là tuổi bắt đầu đại vận của cung.</p>';
     }
     function starsText(p) {
@@ -158,6 +172,9 @@
       if (!S.cal) S.cal = { y: today.y, m: today.m };
       if (!S.calSel) S.calSel = today.jd;
       const M = P.month(S.cal.y, S.cal.m);
+      const picks = S.purpose ? P.pickDays(S.cal.y, S.cal.m, S.purpose, S.birth) : null;
+      const okJd = {};
+      if (picks) picks.forEach((x) => { if (x.ok) okJd[x.day.jd] = x; });
       const birthYear = S.birth ? T.chart(S.birth) : null;
       const head = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map((d) => '<span class="tv-cal-wd">' + d + '</span>').join('');
       const cells = M.cells.map(function (d) {
@@ -165,7 +182,7 @@
         const lunar = d.lunar.day === 1 ? d.lunar.day + '/' + d.lunar.month + (d.lunar.leap ? 'N' : '') : d.lunar.day;
         const cls = 'tv-cal-d' + (d.than.good ? ' hd' : '') + (d.jd === today.jd ? ' today' : '') + (d.jd === S.calSel ? ' sel' : '') +
           (d.weekday === 0 || d.weekday === 6 ? ' we' : '') + (d.lunar.day === 1 || d.lunar.day === 15 ? ' moon' : '') +
-          (birthYear && d.xung.chi === birthYear.year.chi ? ' xung' : '');
+          (birthYear && d.xung.chi === birthYear.year.chi ? ' xung' : '') + (picks ? (okJd[d.jd] ? ' pick' : ' dim') : '');
         return '<button type="button" class="' + cls + '" data-jd="' + d.jd + '" aria-pressed="' + (d.jd === S.calSel) + '" aria-label="' +
           d.d + '/' + d.m + ', âm ' + d.lunar.day + '/' + d.lunar.month + ', ' + (d.than.good ? 'hoàng đạo' : 'hắc đạo') + '">' +
           '<b>' + d.d + '</b><small>' + lunar + '</small>' + (d.tiet.start ? '<em>' + esc(d.tiet.name) + '</em>' : '') + '</button>';
@@ -176,7 +193,14 @@
           '<b>Tháng ' + S.cal.m + '/' + S.cal.y + '</b>' +
           '<button type="button" class="btn btn-sm" data-cal="1" aria-label="Tháng sau">›</button>' +
           '<button type="button" class="tp-linkbtn tv-link" data-cal="0">Hôm nay</button></div>' +
+        '<div class="tv-purpose" role="group" aria-label="Chọn ngày cho việc"><span>Chọn ngày cho:</span>' +
+          P.PURPOSES.map((x) => '<button type="button" data-purpose="' + x.id + '" aria-pressed="' + (S.purpose === x.id) + '"' + (S.purpose === x.id ? ' class="on"' : '') + '>' + esc(x.name) + '</button>').join('') + '</div>' +
         '<div class="tv-cal-grid">' + head + cells + '</div>' +
+        (picks ? '<div class="tv-card tv-picks"><h3>Ngày hợp ' + esc(P.PURPOSES.find((x) => x.id === S.purpose).name.toLowerCase()) + ' tháng ' + S.cal.m + '</h3>' +
+          (Object.keys(okJd).length ? '<ul class="tv-days">' + Object.keys(okJd).map((k) => okJd[k]).sort((a, b) => a.day.jd - b.day.jd).map((x) =>
+            '<li><span class="tv-dd"><b>' + x.day.d + '/' + x.day.m + '</b> ' + esc(x.day.weekdayName) + '</span><span>' + esc(x.day.dayCc.name) + ' · âm ' + x.day.lunar.day + '/' + x.day.lunar.month + ' · ' + esc(x.why.join(', ')) + '</span><b class="num up">' + x.pts + '</b></li>').join('') + '</ul>'
+            : '<p>Tháng này không có ngày đủ điều kiện (hoàng đạo, trực hợp việc, không phạm ngày kỵ' + (S.birth ? ', không xung tuổi' : '') + ').</p>') +
+          '<p class="tv-hint">Ngày đạt: hoàng đạo, trực hợp với việc, không Tam nương hay Nguyệt kỵ' + (S.birth ? ', không xung tuổi bạn' : '') + '.</p></div>' : '') +
         '<p class="tv-hint"><i class="tv-dot hd"></i> ngày hoàng đạo · <i class="tv-dot moon"></i> mùng 1, rằm' +
           (birthYear ? ' · <i class="tv-dot xung"></i> ngày xung tuổi ' + esc(birthYear.year.name) : '') + '</p>' +
         '</div>' + dayHtml(sel, birthYear);
@@ -256,8 +280,36 @@
           '<p class="tv-hint">Tam tai của tuổi rơi vào các năm ' + esc(v.tamTaiYears.join(', ')) + '.</p></div>' +
         '<div class="tv-card tv-two"><div><h3>Tuổi hợp làm ăn</h3><ol class="tv-plist">' + partners(a.partners.best) + '</ol></div>' +
           '<div><h3>Tuổi nên dè chừng</h3><ol class="tv-plist">' + partners(a.partners.worst) + '</ol></div>' +
-          '<p class="tv-hint tv-span">Xét tam hợp, lục hợp, xung, hại của chi; ngũ hành nạp âm; can hợp, can xung. Trong khoảng 12 năm trước và sau năm sinh.</p></div>';
+          '<p class="tv-hint tv-span">Xét tam hợp, lục hợp, xung, hại của chi; ngũ hành nạp âm; can hợp, can xung. Trong khoảng 12 năm trước và sau năm sinh.</p></div>' +
+        coupleHtml();
     }
+    function coupleHtml() {
+      const pb = S.partner;
+      const form = '<form class="tv-couple-form" data-form="couple" autocomplete="off">' +
+        '<label class="form-field"><span>Ngày sinh người kia</span><input class="input" type="date" name="d" min="1900-01-01" max="2100-12-31" value="' + (pb ? pb.date : '') + '" required></label>' +
+        '<div class="form-field"><span>Giới tính</span><div class="seg"><button type="button" data-pmale="1"' + (!pb || pb.male ? ' class="active"' : '') + '>Nam</button>' +
+        '<button type="button" data-pmale="0"' + (pb && !pb.male ? ' class="active"' : '') + '>Nữ</button></div></div>' +
+        '<button type="submit" class="btn btn-primary">Xem tuổi</button></form>';
+      let res = '';
+      const b2 = pb ? partnerBirth(pb) : null;
+      const r = b2 ? P.couple(S.birth, b2) : null;
+      if (r) {
+        res = '<div class="tv-couple-res"><div class="tv-ring tv-ring-sm tv-rank-' + r.tone + '" role="img" aria-label="Điểm hợp ' + r.score + ' trên 10"><b>' + r.score + '<small>/ 10</small></b></div>' +
+          '<div><b class="tv-rank-' + r.tone + '">' + esc(r.verdict) + '</b><p class="tv-hint">' + esc(r.a.year.name) + ' (' + esc(r.a.napAm.name) + ') với ' + esc(r.b.year.name) + ' (' + esc(r.b.napAm.name) + ')</p></div></div>' +
+          '<ul class="tv-couple-list">' + r.items.map((x) => '<li><span class="num ' + (x.pts >= 1.5 ? 'up' : x.pts < 1 ? 'down' : 'ref') + '">' + x.pts + '/2</span><span><b>' + esc(x.name) + '.</b> ' + esc(x.text) + '</span></li>').join('') + '</ul>';
+      }
+      return '<div class="tv-card tv-couple"><h3>Xem tuổi hợp với một người (vợ chồng, cộng sự)</h3>' + form + res +
+        '<p class="tv-hint">Năm tuổi tính theo âm lịch nên cần ngày sinh đầy đủ. Lưu trên máy này.</p></div>';
+    }
+    function partnerBirth(pb) {
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(pb.date || '');
+      if (!m || !T.validDate(+m[1], +m[2], +m[3])) return null;
+      return { y: +m[1], m: +m[2], d: +m[3], hour: 0, male: pb.male };
+    }
+    function loadPartner() {
+      try { const v = JSON.parse(localStorage.getItem(PARTNER_KEY)); return v && typeof v.date === 'string' ? { date: v.date, male: v.male !== false } : null; } catch (e) { return null; }
+    }
+    function savePartner(v) { try { localStorage.setItem(PARTNER_KEY, JSON.stringify(v)); } catch (e) { /* bỏ qua */ } }
     const elCls = (e) => ({ Kim: 'kim', Mộc: 'moc', Thủy: 'thuy', Hỏa: 'hoa', Thổ: 'tho' })[e];
 
     // ---------- Ngày giao dịch, mã hợp tuổi ----------
@@ -322,10 +374,30 @@
         markDirty(['cal']);
         return;
       }
+      const pu = e.target.closest('[data-purpose]');
+      if (pu) { S.purpose = S.purpose === pu.dataset.purpose ? '' : pu.dataset.purpose; markDirty(['cal']); return; }
+      const pm = e.target.closest('[data-pmale]');
+      if (pm) {
+        const form = pm.closest('form');
+        form.querySelectorAll('[data-pmale]').forEach((b) => b.classList.toggle('active', b === pm));
+        return;
+      }
       const jd = e.target.closest('[data-jd]');
       if (jd) { S.calSel = +jd.dataset.jd; markDirty(['cal']); return; }
       const bk = e.target.closest('[data-sym]');
       if (bk && opts.onPick) opts.onPick(bk.dataset.sym);
+    });
+
+    $('tv-panes').addEventListener('submit', function (e) {
+      const form = e.target.closest('[data-form="couple"]');
+      if (!form) return;
+      e.preventDefault();
+      const date = form.querySelector('input[name="d"]').value;
+      const male = !!form.querySelector('[data-pmale="1"].active');
+      if (!partnerBirth({ date: date, male: male })) return;
+      S.partner = { date: date, male: male };
+      savePartner(S.partner);
+      markDirty(['age']);
     });
 
     return {

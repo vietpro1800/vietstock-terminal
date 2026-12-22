@@ -105,7 +105,10 @@
       if (o.band) [o.band.lo, o.band.hi].forEach(function (a) { a.forEach(function (v) { if (v != null) all.push(v); }); });
       if (o.ref != null) all.push(o.ref);
       if (!n || !all.length) { box.innerHTML = '<p class="dim">' + esc(o.empty || 'Chưa có số liệu.') + '</p>'; return; }
-      const W = 640, H = 240, L = 48, R = 10, T = 10, B = 24;
+      // Màn hẹp: vẽ đúng bề rộng khung, cao 220 như CSS (không kéo méo); từ 640px giữ khung 640×240 như cũ.
+      const boxW = Math.round(box.clientWidth || 0);
+      const narrow = boxW > 0 && boxW < 640;
+      const W = narrow ? Math.max(280, boxW) : 640, H = narrow ? 220 : 240, L = 48, R = 10, T = 10, B = 24;
       const bars = o.series.filter(function (s) { return s.type === 'bar'; });
       let lo = Math.min.apply(null, all), hi = Math.max.apply(null, all);
       if (bars.length) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
@@ -192,6 +195,7 @@
         show(Math.max(0, Math.min(n - 1, Math.floor((px - L) / slot))));
       };
       svg.addEventListener('mousemove', function (e) { pick(e.clientX); });
+      svg.addEventListener('pointerdown', function (e) { if (e.pointerType !== 'mouse') pick(e.clientX); });
       svg.addEventListener('touchmove', function (e) { if (e.touches[0]) pick(e.touches[0].clientX); }, { passive: true });
       svg.addEventListener('mouseleave', function () { show(lastIdx); });
     }

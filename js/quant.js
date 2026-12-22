@@ -330,6 +330,19 @@
   const VM = function (n, m) { return { k: 'volsma', n: n, m: m }; };
   const LIBRARY = [
     {
+      id: 'trendcombo', kind: 'rules', name: 'Xu hướng có quản lý rủi ro (kết hợp)',
+      author: 'Tổng hợp từ Richard Dennis (Turtle), Mebane Faber, Andreas Clenow',
+      source: 'Kết hợp các yếu tố được nhiều nghiên cứu ghi nhận: theo xu hướng dài hạn, lọc thị trường chung, chia vốn theo ATR và cắt lỗ theo ATR.',
+      rule: 'Mua khi giá vượt đỉnh 50 phiên trước và SMA 50 trên SMA 200. Bán khi giá đóng cửa thủng đáy 20 phiên trước, hoặc thủng giá vốn − 3 ATR. ' +
+        'Chỉ mua khi VN-Index trên MA100, bán hết khi VN-Index xuống dưới. Mỗi lệnh rủi ro 1% vốn trên 2 ATR.',
+      vn: 'Không phải công thức chắc thắng: mục tiêu là ít lệnh hơn (phí, thuế, T+2 ăn ít hơn), tránh phần lớn các đợt thị trường giảm sâu ' +
+        'và giới hạn thua lỗ mỗi lệnh. Đổi lại thường bỏ lỡ đoạn đầu của nhịp hồi và có thể bị "rung" khi VN-Index đi ngang quanh MA100. ' +
+        'Nên chạy trên rổ thanh khoản (VN30 hoặc HOSE với GTGD tối thiểu) và xem ô Đánh giá lợi thế, khung Kiểm chứng trước khi dùng.',
+      marketMa: 100, marketExit: true, sizing: 'vol', atrStop: 3,
+      rules: { entry: { join: 'and', conds: [{ a: P('close'), op: 'gt', b: P('hh', 50) }, { a: P('sma', 50), op: 'gt', b: P('sma', 200) }] },
+        exit: { join: 'and', conds: [{ a: P('close'), op: 'lt', b: P('ll', 20) }] } },
+    },
+    {
       id: 'turtle1', kind: 'rules', name: 'Turtle hệ thống 1',
       author: 'Richard Dennis và William Eckhardt',
       source: 'Nhóm "Turtle Traders" năm 1983. Quy tắc được Curtis Faith công bố trong sách "Way of the Turtle" (2007).',
@@ -453,10 +466,10 @@
       id: 'momregime', kind: 'factor', name: 'Động lượng có lọc thị trường',
       author: 'Gary Antonacci; Andreas Clenow',
       source: 'Ý tưởng "chỉ nắm cổ phiếu khi thị trường chung đang tăng" trong "Dual Momentum Investing" (2014) và "Stocks on the Move" (2015).',
-      rule: 'Mỗi tháng mua nhóm mã có động lượng 12-1 tháng và xu hướng mượt tốt nhất; khi VN-Index dưới SMA 200 thì bán hết và giữ tiền.',
+      rule: 'Mỗi tháng mua nhóm mã có động lượng 12-1 tháng và xu hướng mượt tốt nhất, chỉ giữ mã có động lượng dương; khi VN-Index dưới SMA 200 thì bán hết và giữ tiền.',
       vn: 'Kết hợp 50% động lượng 12-1 tháng với 50% xu hướng mượt để bớt chọn mã tăng dựng đứng rồi gãy. Bộ lọc thị trường giúp tránh ' +
         'phần lớn các đợt giảm sâu (2018, 2022) nhưng sẽ vào lại chậm sau đáy và có thể bị "rung" nhiều lần khi VN-Index đi ngang quanh SMA 200.',
-      weights: { momentum: 50, trend: 50 }, topN: 10, marketMa: 200, marketExit: true,
+      weights: { momentum: 50, trend: 50 }, topN: 10, marketMa: 200, marketExit: true, absMomentum: true,
     },
     {
       id: 'clenow', kind: 'factor', name: 'Stocks on the Move của Clenow',
@@ -539,6 +552,13 @@
 
   function vnYear(t) { return new Date((t + VN_OFFSET) * 1000).getUTCFullYear(); }
   function vnMonth(t) { const d = new Date((t + VN_OFFSET) * 1000); return d.getUTCFullYear() * 12 + d.getUTCMonth(); }
+  // Kỳ đổi danh mục: 'week' (tuần bắt đầu thứ Hai, giờ VN), 'month', 'quarter'.
+  const REBALANCE = ['week', 'month', 'quarter'];
+  function periodKey(t, freq) {
+    if (freq === 'week') return Math.floor((Math.floor((t + VN_OFFSET) / DAY) + 3) / 7);
+    const m = vnMonth(t);
+    return freq === 'quarter' ? Math.floor(m / 3) : m;
+  }
 
   // Lịch giao dịch: hợp các ngày có nến trong [start, end], tăng dần.
   function calendar(barsBySym, symbols, start, end) {
@@ -632,7 +652,9 @@
   //   stopLoss, takeProfit, trailStop (tỷ lệ), minValue (GTGD TB 20 phiên tối thiểu, đồng), rankBy: 'momentum' | 'liquidity',
   //   slippage (tỷ lệ trượt giá mỗi chiều), maxParticipation (lệnh mua tối đa tỷ lệ này × GTGD TB 20 phiên trước đó),
   //   bands: { mã: biên độ } (bỏ = không xét trần / sàn), settleAfternoon (T+2 về chiều: bán ở phiên sớm nhất khớp giá đóng cửa),
-  //   marketMa (chỉ mua mới khi chỉ số trên SMA n phiên), marketExit (chỉ số dưới SMA thì bán hết) }
+  //   marketMa (chỉ mua mới khi chỉ số trên SMA n phiên), marketExit (chỉ số dưới SMA thì bán hết),
+  //   sizing: 'equal' | 'vol' (theo biến động: mỗi lệnh rủi ro riskPct vốn trên 2 × ATR 20 phiên, tối đa positionPct),
+  //   riskPct (mặc định 0,01), atrStop (cắt lỗ khi giá đóng cửa < giá vốn − atrStop × ATR 20 lúc mua; 0 = tắt) }
   // Quy tắc: tín hiệu theo giá đóng cửa phiên i, khớp ở giá mở cửa phiên kế tiếp của chính mã đó, lô 100, phí, thuế, T+2;
   // cắt lỗ/chốt lời theo giá đóng cửa. Mở cửa ở trần thì không mua được (bỏ tín hiệu), sàn trắng bên mua thì chưa bán được.
   // Vốn dùng chung: mỗi lệnh mua tối đa positionPct × giá trị danh mục phiên trước, tối đa maxPositions mã cùng lúc;
@@ -656,6 +678,10 @@
     const trend = marketTrend(mkBars, opts.marketMa);
     const trendTimes = trend ? mkBars.map(function (b) { return b.time; }) : null;
     const mExit = !!(trend && opts.marketExit);
+    const volSize = opts.sizing === 'vol';
+    const riskPct = opts.riskPct > 0 ? opts.riskPct : 0.01;
+    const atrK = opts.atrStop > 0 ? opts.atrStop : 0;
+    const needAtr = volSize || atrK > 0;
 
     const syms = data.symbols.filter(function (s) { return Array.isArray(data.bars[s]) && data.bars[s].length > 1; });
     if (!syms.length) throw new QuantError('Không có mã nào đủ dữ liệu để chạy.');
@@ -663,7 +689,9 @@
     syms.forEach(function (s) {
       const bars = data.bars[s];
       const sig = opts.signals ? opts.signals[s] : sf.fn(bars, { index: data.index });
-      info[s] = { bars: bars, map: indexMap(bars), sig: sig, roc: ind.roc(bars.map(function (b) { return b.close; }), 20), band: bands ? bands[s] || 0 : 0 };
+      const closes = bars.map(function (b) { return b.close; });
+      info[s] = { bars: bars, map: indexMap(bars), sig: sig, roc: ind.roc(closes, 20), band: bands ? bands[s] || 0 : 0,
+        atr: needAtr ? ind.atr(bars.map(function (b) { return b.high; }), bars.map(function (b) { return b.low; }), closes, 20) : null };
     });
     const days = calendar(data.bars, syms, opts.start, opts.end);
     if (days.length < 2) throw new QuantError('Khoảng thời gian đã chọn không có đủ phiên giao dịch.');
@@ -719,6 +747,8 @@
         const bar = x.bars[i];
         const px = bar.open * (1 + slip);
         let alloc = Math.min(cash, budget);
+        const a = x.atr ? x.atr[i - 1] : null; // ATR đến phiên tín hiệu (không dùng phiên khớp)
+        if (volSize && a > 0) alloc = Math.min(alloc, prevEquity * riskPct / (2 * a / px));
         if (part) {
           const cap = avgValue(x.bars, i - 1, 20) * part;
           if (cap < alloc) { alloc = cap; stats.liquidity++; }
@@ -729,7 +759,8 @@
         stats.fees += bc.fee;
         stats.slippage += (px - bar.open) * shares * costs.unit;
         cash -= bc.total;
-        pos[s] = { index: i, price: px, shares: shares, cost: bc.total, fee: bc.fee, deposit: bc.deposit, side: 1, exitReason: null, peak: px };
+        pos[s] = { index: i, price: px, shares: shares, cost: bc.total, fee: bc.fee, deposit: bc.deposit, side: 1, exitReason: null, peak: px,
+          stopPx: atrK && a > 0 ? px - atrK * a : 0 };
       });
       pendBuy = [];
 
@@ -754,7 +785,7 @@
         if (p) {
           if (bar.close > p.peak) p.peak = bar.close;
           if (!p.exitReason) {
-            if (sl && bar.close <= p.price * (1 - sl)) p.exitReason = 'stop';
+            if ((sl && bar.close <= p.price * (1 - sl)) || (p.stopPx && bar.close <= p.stopPx)) p.exitReason = 'stop';
             else if (trail && bar.close <= p.peak * (1 - trail)) p.exitReason = 'trail';
             else if (tp && bar.close >= p.price * (1 + tp)) p.exitReason = 'take';
             else if (x.sig.exit[i]) p.exitReason = 'signal';
@@ -818,6 +849,12 @@
     m.expectancy = avg(closed);
     m.payoff = m.avgWin != null && m.avgLoss != null && m.avgLoss < 0 ? m.avgWin / -m.avgLoss : null;
     m.calmar = m.cagr != null && m.maxDrawdown > 0 ? m.cagr / m.maxDrawdown : null;
+    // t-stat của lãi trung bình mỗi lệnh: < 2 nghĩa là chưa chắc khác 0 (có thể chỉ do may rủi).
+    if (closed.length >= 5) {
+      const mu = m.expectancy;
+      const sd = Math.sqrt(closed.reduce(function (a, t) { return a + (t.pnlPct - mu) * (t.pnlPct - mu); }, 0) / (closed.length - 1));
+      m.tstat = sd > 0 ? mu / sd * Math.sqrt(closed.length) : null;
+    } else m.tstat = null;
     return m;
   }
 
@@ -874,8 +911,118 @@
       reasons.push('thua mua và giữ chỉ số cả lợi nhuận lẫn Sharpe');
     }
     if (oos && m.sharpe > 0 && (oos.sharpe || 0) < 0.5 * m.sharpe) reasons.push('giai đoạn kiểm chứng kém hơn nhiều');
+    if (m.tstat != null && m.tstat < 1.5) reasons.push('lãi mỗi lệnh chưa đủ chắc về thống kê (t = ' + m.tstat.toFixed(1).replace('.', ',') + ')');
     if (reasons.length) return { level: 'weak', label: 'Lợi thế yếu', reasons: reasons };
     return { level: 'edge', label: 'Có lợi thế', reasons: ['lãi sau phí, giữ được ở giai đoạn kiểm chứng'] };
+  }
+
+  // Độ đều qua các năm: { years, positive (số năm lãi), beat (số năm hơn mốc so sánh, null nếu không có mốc) }.
+  // Năm đầu / cuối chưa trọn năm vẫn tính.
+  function consistency(equity, bench) {
+    const ys = yearlyReturns(equity);
+    const bm = {};
+    if (bench) yearlyReturns(bench).forEach(function (y) { bm[y.year] = y.ret; });
+    let pos = 0, beat = 0, cmp = 0;
+    ys.forEach(function (y) {
+      if (y.ret > 0) pos++;
+      if (bm[y.year] != null && y.ret != null) { cmp++; if (y.ret > bm[y.year]) beat++; }
+    });
+    return { years: ys.length, positive: pos, beat: cmp ? beat : null, compared: cmp };
+  }
+
+  // ---------- Monte Carlo trên các lệnh đã đóng ----------
+  // Lấy mẫu có hoàn lại `n` lần chuỗi lệnh (cùng số lệnh), mỗi lệnh làm vốn thay đổi fraction × lãi% của lệnh (fraction =
+  // tỷ trọng mỗi lệnh). Gần đúng: bỏ qua việc nhiều lệnh chạy song song. Trả về phân vị lợi nhuận cuối, sụt giảm tối đa và
+  // xác suất lỗ: { runs, trades, ret: { p5, p50, p95 }, dd: { p50, p95 }, lossProb } hoặc null khi < 10 lệnh.
+  function monteCarlo(trades, opts) {
+    opts = opts || {};
+    const rets = (trades || []).filter(function (t) { return !t.open && isFinite(t.pnlPct); }).map(function (t) { return t.pnlPct; });
+    if (rets.length < 10) return null;
+    const n = Math.max(100, Math.min(5000, opts.runs || 1000));
+    const f = Math.min(1, Math.max(0.01, opts.fraction || 0.1));
+    let seed = opts.seed || 12345;
+    const rnd = function () { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    const finals = [], dds = [];
+    let losses = 0;
+    for (let k = 0; k < n; k++) {
+      let eq = 1, peak = 1, dd = 0;
+      for (let j = 0; j < rets.length; j++) {
+        eq *= 1 + f * rets[Math.floor(rnd() * rets.length)];
+        if (eq > peak) peak = eq;
+        else if ((peak - eq) / peak > dd) dd = (peak - eq) / peak;
+      }
+      finals.push(eq - 1);
+      dds.push(dd);
+      if (eq < 1) losses++;
+    }
+    finals.sort(function (a, b) { return a - b; });
+    dds.sort(function (a, b) { return a - b; });
+    const q = function (a, p) { return a[Math.min(a.length - 1, Math.floor(p * a.length))]; };
+    return { runs: n, trades: rets.length, ret: { p5: q(finals, 0.05), p50: q(finals, 0.5), p95: q(finals, 0.95) },
+      dd: { p50: q(dds, 0.5), p95: q(dds, 0.95) }, lossProb: losses / n };
+  }
+
+  // ---------- Tối ưu tham số có kiểm chứng (walk-forward) ----------
+  // Lưới tham số quanh mặc định cho tối đa 2 tham số số đầu tiên của chiến lược: mặc định × 0,5 / 0,75 / 1 / 1,5 / 2,
+  // kẹp trong [min, max], làm tròn theo bước. Trả về [{ tham số }] (luôn có bộ mặc định).
+  function optCandidates(strategyId, base) {
+    const st = bt.STRATEGIES[strategyId];
+    if (!st) throw new QuantError('Chiến lược không hợp lệ.');
+    const def = Object.assign(bt.defaultParams(strategyId), base || {});
+    const nums = st.params.filter(function (d) { return !d.options && typeof def[d.key] === 'number'; }).slice(0, 2);
+    let combos = [Object.assign({}, def)];
+    nums.forEach(function (d) {
+      const step = d.step || 1;
+      const vals = [];
+      [0.5, 0.75, 1, 1.5, 2].forEach(function (m) {
+        let v = Math.round(def[d.key] * m / step) * step;
+        v = Math.max(d.min, Math.min(d.max, +v.toFixed(6)));
+        if (vals.indexOf(v) < 0) vals.push(v);
+      });
+      const next = [];
+      combos.forEach(function (c) { vals.forEach(function (v) { const o = Object.assign({}, c); o[d.key] = v; next.push(o); }); });
+      combos = next;
+    });
+    const seen = {};
+    return combos.filter(function (c) {
+      const k = JSON.stringify(c);
+      if (seen[k]) return false;
+      seen[k] = 1;
+      return !(st.validate && st.validate(c));
+    });
+  }
+
+  // Chia [start, end] thành parts đoạn bằng nhau; mỗi đoạn kiểm chứng k (k ≥ 1) được tối ưu trên toàn bộ các đoạn trước nó
+  // (cửa sổ neo). Trả về [{ trainFrom, trainTo, testFrom, testTo }].
+  function wfoSplits(start, end, parts) {
+    parts = Math.max(3, Math.min(8, Math.floor(parts || 5)));
+    if (!(end - start > 120 * DAY)) throw new QuantError('Khoảng thời gian quá ngắn để tối ưu có kiểm chứng.');
+    const step = (end - start) / parts;
+    const out = [];
+    for (let k = 1; k < parts; k++) {
+      out.push({ trainFrom: start, trainTo: Math.floor(start + k * step) - 1,
+        testFrom: Math.floor(start + k * step), testTo: k === parts - 1 ? end : Math.floor(start + (k + 1) * step) - 1 });
+    }
+    return out;
+  }
+
+  // Điểm chọn tham số trong giai đoạn huấn luyện: Sharpe, cần ≥ minTrades lệnh (không thì −∞).
+  function optScore(m, minTrades) {
+    if (!m || m.sharpe == null || (m.trades || 0) + (m.openPositions || 0) < (minTrades || 5)) return -Infinity;
+    return m.sharpe;
+  }
+
+  // Ghép đường vốn các đoạn kiểm chứng nối tiếp (mỗi đoạn chuẩn hóa nối vào giá trị cuối đoạn trước).
+  function chainEquity(segs, capital) {
+    const out = [];
+    let base = capital;
+    segs.forEach(function (eq) {
+      if (!eq || !eq.length) return;
+      const v0 = eq[0].value;
+      eq.forEach(function (e) { out.push({ time: e.time, value: v0 > 0 ? base * e.value / v0 : base }); });
+      base = out[out.length - 1].value;
+    });
+    return out;
   }
 
   // ---------- Kiểm chứng (giai đoạn chạy thử / kiểm chứng) ----------
@@ -1052,7 +1199,8 @@
   // khớp ở giá mở cửa phiên đầu tháng. Bán mã rời top (khi đã qua T+2), giữ nguyên mã còn trong top, mã mới chia đều
   // phần tiền còn lại, tối đa (giá trị danh mục / N) mỗi mã. Lô 100, phí, thuế như backtest.
   // opts: { capital, costs, start, end?, topN, weights, minValue, slippage, maxParticipation, bands, settleAfternoon,
-  //   marketMa, marketExit } — 5 tùy chọn sau cùng giống portfolio(). Chỉ số dưới SMA: không mua mã mới (giữ mã còn trong top),
+  //   marketMa, marketExit, rebalance ('week' | 'month' | 'quarter', mặc định month), absMomentum (chỉ giữ mã có động lượng
+  //   dương, chỗ trống để tiền mặt) } — các tùy chọn khớp lệnh / bộ lọc giống portfolio(). Chỉ số dưới SMA: không mua mã mới (giữ mã còn trong top),
   //   marketExit thì bán hết, giữ tiền đến khi chỉ số trở lại trên SMA (cách của Clenow, Antonacci).
   function rotation(data, opts) {
     const costs = Object.assign({}, bt.DEFAULT_COSTS, opts.costs || {});
@@ -1077,6 +1225,7 @@
     const trend = marketTrend(mkBars, opts.marketMa);
     const trendTimes = trend ? mkBars.map(function (b) { return b.time; }) : null;
     const stats = { ceiling: 0, floor: 0, liquidity: 0, market: 0, fees: 0, slippage: 0, exposure: 0 };
+    const freq = REBALANCE.indexOf(opts.rebalance) >= 0 ? opts.rebalance : 'month';
 
     let cash = capital;
     const pos = {};
@@ -1142,7 +1291,7 @@
 
       // 3) Phiên cuối tháng (phiên sau sang tháng mới) hoặc phiên đầu tiên: chấm điểm để khớp ở phiên kế tiếp.
       const next = days[d + 1];
-      if (next != null && (d === 0 || vnMonth(next) !== vnMonth(t))) {
+      if (next != null && (d === 0 || periodKey(next, freq) !== periodKey(t, freq))) {
         const el = eligibleAt(info, syms, t, opts.minValue);
         const raw = {};
         HISTORY_FACTORS.forEach(function (k) { raw[k] = {}; });
@@ -1152,6 +1301,7 @@
         });
         const ranked = combine(raw, cw.historyWeights, el.map(function (e) { return e.s; }));
         target = ranked.slice(0, topN).map(function (r) { return r.symbol; });
+        if (opts.absMomentum) target = target.filter(function (s) { const m = raw.momentum[s]; return m != null && m > 0; });
         const up = trendAt(trend, trendTimes, t);
         if (!up) {
           stats.market++;
@@ -1286,6 +1436,10 @@
     out.trailStop = pct(raw.trailStop, 'Cắt lỗ động', 99);
     out.marketMa = MARKET_MAS.indexOf(Number(raw.marketMa)) >= 0 ? Number(raw.marketMa) : 0;
     out.marketExit = !!(out.marketMa && raw.marketExit && raw.marketExit !== '0');
+    out.sizing = raw.sizing === 'vol' ? 'vol' : 'equal';
+    const ak = raw.atrStop == null || raw.atrStop === '' ? 0 : Number(raw.atrStop);
+    if (!isFinite(ak) || ak < 0 || ak > 10) throw new QuantError('Cắt lỗ theo ATR phải từ 0 đến 10 lần.');
+    out.atrStop = ak;
     out.period = PERIODS.indexOf(Number(raw.period)) >= 0 ? Number(raw.period) : 3;
     const mv = Number(raw.minValue);
     out.minValue = mv >= 0 && mv <= 1000 ? mv : 5;
@@ -1296,6 +1450,8 @@
   function describe(cfg) {
     const risk = [];
     if (cfg.trailStop) risk.push('cắt lỗ động ' + cfg.trailStop + '%');
+    if (cfg.atrStop) risk.push('cắt lỗ ' + cfg.atrStop + ' ATR');
+    if (cfg.sizing === 'vol') risk.push('chia vốn theo biến động');
     if (cfg.marketMa) risk.push('chỉ mua khi chỉ số trên MA' + cfg.marketMa + (cfg.marketExit ? ', bán hết khi thủng' : ''));
     const tail = risk.length ? ' Quản lý rủi ro: ' + risk.join(', ') + '.' : '';
     if (cfg.mode === 'rules') return 'Mua: ' + describeSide(cfg.rules.entry) + '. Bán: ' + describeSide(cfg.rules.exit) + '.' + tail;
@@ -1330,6 +1486,7 @@
     trendScore: trendScore,
     UNIVERSES: UNIVERSES,
     MARKET_MAS: MARKET_MAS,
+    REBALANCE: REBALANCE,
     cleanRules: cleanRules,
     cleanOperand: cleanOperand,
     ruleSignals: ruleSignals,
@@ -1339,6 +1496,12 @@
     signalFn: signalFn,
     portfolio: portfolio,
     summary: summary,
+    monteCarlo: monteCarlo,
+    consistency: consistency,
+    optCandidates: optCandidates,
+    wfoSplits: wfoSplits,
+    optScore: optScore,
+    chainEquity: chainEquity,
     sortino: sortino,
     sliceMetrics: sliceMetrics,
     edge: edge,

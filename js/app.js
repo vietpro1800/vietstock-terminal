@@ -111,6 +111,9 @@ VST.auth.guard().then(function (ctx) {
 
   // Danh mục theo dõi sửa được (thêm ở ô trên bảng, × ở từng dòng), lưu localStorage vst.board.v1; giá cổ phiếu cập nhật realtime SSI.
   const ALERT_KEY = 'vst.pricealerts.v1'; // cảnh báo giá, chung với trang Cảnh báo
+  const PATTERN_KEY = 'vst.pattern.mark.v1'; // mẫu hình mở từ trang Quét mẫu hình
+  const pat = { mark: readPattern(), fresh: false };
+  pat.fresh = !!(pat.mark && pat.mark.symbol === urlSymbol && Date.now() - pat.mark.at < 120000);
   const PA = VST.priceAlerts || null;
   const WL = VST.watchlist;
   const wl = { list: WL.clean(loadJson(WL.KEY), cfg.boardSymbols), feed: VST.SsiBoardFeed ? new VST.SsiBoardFeed() : null };
@@ -582,6 +585,7 @@ VST.auth.guard().then(function (ctx) {
   function selectSymbol(symbol) {
     const c = cur();
     c.symbol = symbol;
+    if (pat.mark && pat.fresh && pat.mark.symbol === symbol) { c.tfKey = 'D'; c.range = null; } // mẫu hình nhận diện trên nến ngày
     state.recent = [symbol].concat(state.recent.filter((s) => s !== symbol)).slice(0, MAX_RECENT);
     if (activeView()) activeView().setPrecision(decOf(symbol));
     renderActive();
@@ -671,7 +675,9 @@ VST.auth.guard().then(function (ctx) {
       const wa = assetOf(symbol);
       if (wa && !wa.decimals && bars.length) r.view.setPrecision(VST.assets.decimalsFor(bars[bars.length - 1].close));
       syncAlertLines(); // đường cảnh báo giá theo mã mới (vẽ cùng dữ liệu)
+      if (r.view.setPatternMark) r.view.setPatternMark(pat.mark);
       r.view.setData(symbol, bars, tf, keepView);
+      if (i === state.active) framePattern(r.view, symbol, c.tfKey);
       loadCompare(i);
       if (bars.length) {
         r.lastClose = { symbol: symbol, c: bars[bars.length - 1].close };
@@ -825,6 +831,7 @@ VST.auth.guard().then(function (ctx) {
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !panel.hidden) close(); });
     window.addEventListener('storage', function (e) {
       if (e.key === ALERT_KEY) renderAlertBtn();
+      if (e.key === PATTERN_KEY && e.newValue) onPatternChange();
       // Trang khác (vd. Lọc mã) thêm mã vào danh mục theo dõi → vẽ lại bảng, không ghi đè.
       if (e.key === WL.KEY) {
         wl.list = WL.clean(loadJson(WL.KEY), cfg.boardSymbols);
@@ -839,6 +846,57 @@ VST.auth.guard().then(function (ctx) {
   function alertable(sym) {
     if (assetOf(sym) || /^VN30F/.test(sym) || cfg.priceboard.indices.some((ix) => ix.symbol === sym)) return false;
     return !VST.universe || !VST.universe.info || !!VST.universe.info[sym];
+  }
+
+  // ---------- Mẫu hình mở từ trang Quét mẫu hình (localStorage vst.pattern.mark.v1, ghi bởi js/patterns-page.js) ----------
+  // Mẫu vẽ trên mọi ô đang xem đúng mã ở khung Ngày; nút "Mẫu: … ×" trên thanh công cụ để bỏ. Mẫu cũ hơn 1 ngày tự hết.
+
+  function readPattern() {
+    try {
+      const m = JSON.parse(localStorage.getItem(PATTERN_KEY));
+      return m && SYMBOL_RE.test(m.symbol || '') && m.t > 0 && m.geo && Date.now() - m.at < 86400000 ? m : null;
+    } catch (e) { return null; }
+  }
+
+  // Lần đầu vẽ một mẫu: thu / phóng để thấy trọn mẫu hình.
+  function framePattern(view, symbol, tfKey) {
+    renderPatternChip();
+    const m = pat.mark;
+    if (!m || !pat.fresh || m.symbol !== symbol || tfKey !== 'D') return;
+    pat.fresh = false;
+    const g = m.geo, ts = [m.t].concat((g.path || []).map((q) => q[0]), (g.lines || []).map((q) => q[0]), g.from ? [g.from] : []);
+    const days = (Date.now() / 1000 - Math.min.apply(null, ts)) / 86400;
+    view.setVisibleDays(Math.max(150, Math.round(days * 1.3)));
+  }
+
+  function renderPatternChip() {
+    let b = $('pattern-chip');
+    if (!b) {
+      b = document.createElement('button');
+      b.id = 'pattern-chip';
+      b.type = 'button';
+      b.className = 'fa-ind-btn';
+      b.hidden = true;
+      b.addEventListener('click', function () {
+        pat.mark = null;
+        try { localStorage.removeItem(PATTERN_KEY); } catch (e) { /* bỏ qua */ }
+        rt.forEach((r) => { if (r && r.view && r.view.setPatternMark) r.view.setPatternMark(null); });
+        renderPatternChip();
+      });
+      $('auto-btn').insertAdjacentElement('afterend', b);
+    }
+    const m = pat.mark && pat.mark.symbol === cur().symbol ? pat.mark : null;
+    b.hidden = !m;
+    if (!m) return;
+    b.textContent = 'Mẫu: ' + m.label + ' ×';
+    b.title = 'Bỏ hình vẽ mẫu ' + m.label + (cur().tfKey === 'D' ? '' : ' (chỉ hiện ở khung Ngày)');
+  }
+
+  function onPatternChange() {
+    const m = readPattern();
+    if (!m) return;
+    pat.mark = m; pat.fresh = true;
+    if (cur().symbol === m.symbol) selectSymbol(m.symbol); // mã đang mở sẵn: vẽ lại ngay
   }
 
   // Đường mức cảnh báo giá (Giá ≥ / ≤ / cắt lên / cắt xuống, chưa báo) trên biểu đồ mỗi ô.
