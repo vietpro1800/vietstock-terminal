@@ -72,7 +72,7 @@ tr:last-child td { border-bottom: 0; } td.n { text-align: right; font-weight: 60
 .wn { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: 20px; } .wn li { padding: 2px 0; break-inside: avoid; } .wn b { display: inline-block; min-width: 34px; }
 .wscroll { overflow-x: auto; }
 @media print { html, body { background: #fff; } .srp { margin: 0; box-shadow: none; width: 210mm; min-height: 296mm; } .bx, .tx > div, .wt tr { break-inside: avoid; } }
-@media screen and (max-width: 719px) {
+@media screen and (max-width: 829px) {
   body { font-size: 13px; } .srp { width: auto; min-height: 0; margin: 0; padding: 16px 14px; gap: 12px; }
   .top { flex-wrap: wrap; gap: 10px 16px; } .vd { flex: 1 1 100%; } .kv { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kv div { border-bottom: 1px solid var(--line); } .kv dd { font-size: 14px; white-space: normal; }
   .cols, .two, .tx { grid-template-columns: minmax(0, 1fr); } dt, .nt, .ba, .ax, .bb small, .br span, .dt { font-size: 11px; } .bx h2, .tx h2 { font-size: 14px; } .bx h2 small { font-size: 11px; }

@@ -198,6 +198,7 @@
   body.fitpage-xl .ptn-scroll { max-height: none; }
 }
 @media (max-width: 1199px) { .ptn[data-tab="stats"] .ptn-form { display: none; } .ptn[data-tab="stats"] { grid-template-columns: minmax(0, 1fr); } }
+<<<<<<< Updated upstream
 
 /* Tab Chạy thử (js/pattern-sim-view.js, tiền tố pts-) */
 .pts-form { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2) var(--sp-3); align-items: end; padding-bottom: var(--sp-3); border-bottom: 1px solid var(--border); }
@@ -255,3 +256,22 @@
 }
 @media (min-width: 1600px) { .ptn[data-tab="sim"] { grid-template-columns: minmax(0, 1fr) 500px; } }
 @media (max-width: 1199px) { .ptn[data-tab="sim"] .ptn-form { display: none; } .ptn[data-tab="sim"] { grid-template-columns: minmax(0, 1fr); } }
+=======
+/* Màn hẹp (< 900px): bảng kết quả bỏ cột phụ (cột Mã dính ở css/style.css), ô mức giá 2 cột, bảng xác suất xuống dòng, vùng bấm ≥ 36px. */
+@media (max-width: 899px) {
+  .ptn-hide-s { display: none; }
+}
+@media (min-width: 768px) and (max-width: 899px) {
+  .ptn { grid-template-columns: 260px minmax(0, 1fr); }
+}
+@media (max-width: 767px) {
+  .ptn-dtabs button { min-height: 36px; }
+  .ptc-ax, .ptc-tag text { font-size: var(--fs-xs); }
+}
+@media (max-width: 479px) {
+  .ptn-lv { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ptn-prob th, .ptn-prob td { white-space: normal; padding: 0 var(--sp-1); }
+  .ptn-prob td small { display: block; }
+}
+
+>>>>>>> Stashed changes
