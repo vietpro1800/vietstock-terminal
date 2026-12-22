@@ -525,7 +525,7 @@ VST.auth.guard().then(function (ctx) {
   function todayKey() { return hm.dayKey(Date.now() / 1000); }
   function chartUrl(sym) { return 'dashboard.html?symbol=' + encodeURIComponent(sym); }
   function fmtNum(v) { return v.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
-  function fmtPct(v) { return (v > 0 ? '+' : '') + fmtNum(v) + '%'; }
+  function fmtPct(v) { return ((v > 0 ? '+' : '') + fmtNum(v)).replace(/^[+-](?=[0.,]+$)/, '') + '%'; }
   function fmtDay(k) {
     const d = new Date(k * 86400000);
     const p = (n) => String(n).padStart(2, '0');

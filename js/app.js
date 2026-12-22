@@ -643,7 +643,7 @@ VST.auth.guard().then(function (ctx) {
     if (!sess.length) return;
     const prev = bars.filter((b) => ov.dateKey(b.time) < day).pop();
     try {
-      const ticks = (await tapeSrc.getDay(symbol, last.time)).filter((t) => t.side && ov.dateKey(t.time) === day);
+      const ticks = (await tapeSrc.getDay(symbol, last.time)).filter((t) => ov.dateKey(t.time) === day);
       if (state.sideSymbol !== symbol) return;
       if (ticks.length) {
         // Nguồn chưa phủ tới đầu phiên → phần trước lệnh đầu tiên gộp theo phút từ nến 1 phút.
