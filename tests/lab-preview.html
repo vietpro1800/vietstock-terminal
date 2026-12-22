@@ -55,6 +55,8 @@
             p *= Math.exp(mu + beta * (market[t] || 0) + gauss(r) * vol);
             out.push({ time: t, open: o, high: Math.max(o, p) * 1.006, low: Math.min(o, p) * 0.994, close: p, volume: Math.round(1e6 * (0.5 + r())) });
           }
+          // Cổ phiếu VN: đưa giá cuối về 12 – 70 nghìn đồng cho giống thật.
+          if (VST.universe && VST.universe.info[sym]) { const f = (12 + Math.abs(hash(sym)) % 58) / p; out.forEach(function (b) { ['open', 'high', 'low', 'close'].forEach(function (k) { b[k] *= f; }); }); }
           return cache[sym] = out;
         }
         const range = function (sym, from, to) {
@@ -65,11 +67,12 @@
         if (VST.WorldSource) VST.WorldSource.prototype.getHistoryRange = range;
         if (VST.FundamentalSource) {
           VST.FundamentalSource.prototype.getValuation = function () { return Promise.resolve({ pe: 12.4, pb: 1.8, date: '2026-12-21', source: 'giả' }); };
-          VST.FundamentalSource.prototype.getRatios = function () { return Promise.resolve({ symbol: 'X', roe: 0.16, dividend: 0.03 }); };
+          VST.FundamentalSource.prototype.getRatios = function () { return Promise.resolve({ symbol: 'X', roe: 0.16, dividendYield: 0.03 }); };
         }
         if (VST.ValuationHistorySource) VST.ValuationHistorySource.prototype.get = function (s) {
-          const q = []; let e = 1600;
+          const q = []; const b = bars(s); let e = 1; 
           for (let y = 2018; y <= 2026; y++) for (let k = 1; k <= (y === 2026 ? 3 : 4); k++) { e *= 1.022 + Math.sin(y * 4 + k) * 0.05; q.push({ year: y, quarter: k, eps: e, bvps: e * 6.6, sps: e * 9, cfps: e * 1.2 }); }
+          const k = b[b.length - 1].close * 1000 / 12 / e; q.forEach(function (r) { ['eps', 'bvps', 'sps', 'cfps'].forEach(function (f) { r[f] *= k; }); });
           return Promise.resolve({ symbol: s, quarterly: q, daily: null, sources: ['giả'] });
         };
       }
