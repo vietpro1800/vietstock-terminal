@@ -499,7 +499,7 @@ VST.auth.guard().then(function (ctx) {
   function chartUrl(sym) { return SYMBOL_RE.test(sym) ? 'dashboard.html?symbol=' + encodeURIComponent(sym) : 'dashboard.html'; }
 
   function fmtNum(v, d) { return v.toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d }); }
-  function fmtPct(v) { return (v > 0 ? '+' : '') + fmtNum(v, 2) + '%'; }
+  function fmtPct(v) { return ((v > 0 ? '+' : '') + fmtNum(v, 2)).replace(/^[+-](?=[0.,]+$)/, '') + '%'; }
   function fmtDate(t) {
     const d = new Date((t + 7 * 3600) * 1000);
     const p = (n) => String(n).padStart(2, '0');

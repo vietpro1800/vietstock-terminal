@@ -579,6 +579,15 @@
     eq(q.regimeSplit(curve, idx.slice(0, 10), 50), null);
   });
 
+  test('Lọc từng mã kiểu Clenow', function () {
+    const up = mk(Array.from({ length: 130 }, function (_, i) { return 10 + i * 0.05; }));
+    ok(q.stockOk(up, 129, 'ma'), 'trên SMA100');
+    ok(!q.stockOk(up, 50, 'ma'), 'chưa đủ 100 phiên');
+    const gap = up.map(function (b) { return Object.assign({}, b); });
+    gap[120].close = gap[119].close * 1.2;
+    ok(q.stockOk(gap, 125, 'ma') && !q.stockOk(gap, 125, 'magap'), 'nhảy giá 20% bị loại');
+  });
+
   // ---------- Báo cáo ----------
   const failed = results.filter(function (r) { return !r.ok; });
   if (isNode) {

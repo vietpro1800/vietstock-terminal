@@ -785,7 +785,7 @@
       return US ? fmtNum(v, 2, 2) + ' USD' : Math.round(v).toLocaleString('vi-VN') + ' đ';
     }
     function fmtSigned(v) { return (v > 0 ? '+' : '') + fmtMoney(v); }
-    function fmtPct(v) { return (v > 0 ? '+' : '') + fmtNum(v * 100, 2, 2) + '%'; }
+    function fmtPct(v) { return ((v > 0 ? '+' : '') + fmtNum(v * 100, 2, 2)).replace(/^[+-](?=[0.,]+$)/, '') + '%'; }
     function fmtPrice(p) { return US ? fmtNum(p, 2, 2) : fmtNum(p, 2, 2); }
     function fmtMoneyShort(v) {
       const a = Math.abs(v);

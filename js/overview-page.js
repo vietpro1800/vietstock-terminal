@@ -1145,8 +1145,8 @@ VST.auth.guard().then(function (ctx) {
   function uniq(arr) { return arr.filter((x, i) => x && arr.indexOf(x) === i); }
   function dirClass(chg) { return chg == null ? '' : chg > 1e-9 ? 'up' : chg < -1e-9 ? 'down' : 'ref'; }
   function num(v, d) { return v == null ? '–' : v.toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d }); }
-  function signed(v, d) { return v == null ? '–' : (v > 0 ? '+' : '') + num(v, d); }
-  function pct(r) { return r == null ? '–' : (r > 0 ? '+' : '') + num(r * 100, 2) + '%'; }
+  function signed(v, d) { return v == null ? '–' : ((v > 0 ? '+' : '') + num(v, d)).replace(/^[+-](?=[0.,]+$)/, ''); }
+  function pct(r) { return r == null ? '–' : ((r > 0 ? '+' : '') + num(r * 100, 2)).replace(/^[+-](?=[0.,]+$)/, '') + '%'; } // 0,00% không kèm dấu
   function day(t) {
     const d = new Date((t + 7 * 3600) * 1000);
     return String(d.getUTCDate()).padStart(2, '0') + '/' + String(d.getUTCMonth() + 1).padStart(2, '0');

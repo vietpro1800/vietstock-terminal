@@ -12,6 +12,8 @@
     const p2 = (n) => String(n).padStart(2, '0');
     const PARTNER_KEY = 'vst.temple.tuvi.partner.v1';
     const now = () => P.dayFromMs(Date.now());
+    // Ngày sàn nghỉ lễ (VST.marketClock nếu trang có nạp).
+    const marketHoliday = (d) => (VST.marketClock && VST.marketClock.holidays ? VST.marketClock.holidays(d.y)[d.y + '-' + p2(d.m) + '-' + p2(d.d)] || '' : '');
     const S = {
       tab: 'que', birth: null, sym: '',
       cal: null, calSel: 0,      // tháng đang xem { y, m } và jd ngày đang chọn
@@ -184,10 +186,11 @@
         const lunar = d.lunar.day === 1 ? d.lunar.day + '/' + d.lunar.month + (d.lunar.leap ? 'N' : '') : d.lunar.day;
         const cls = 'tv-cal-d' + (d.than.good ? ' hd' : '') + (d.jd === today.jd ? ' today' : '') + (d.jd === S.calSel ? ' sel' : '') +
           (d.weekday === 0 || d.weekday === 6 ? ' we' : '') + (d.lunar.day === 1 || d.lunar.day === 15 ? ' moon' : '') +
-          (birthYear && d.xung.chi === birthYear.year.chi ? ' xung' : '') + (picks ? (okJd[d.jd] ? ' pick' : ' dim') : '');
+          (birthYear && d.xung.chi === birthYear.year.chi ? ' xung' : '') + (picks ? (okJd[d.jd] ? ' pick' : ' dim') : '') + (d.fest.length ? ' fest' : '') + (marketHoliday(d) ? ' off' : '');
+        const tag = d.fest.length ? d.fest[0] : d.tiet.start ? d.tiet.name : '';
         return '<button type="button" class="' + cls + '" data-jd="' + d.jd + '" aria-pressed="' + (d.jd === S.calSel) + '" aria-label="' +
           d.d + '/' + d.m + ', âm ' + d.lunar.day + '/' + d.lunar.month + ', ' + (d.than.good ? 'hoàng đạo' : 'hắc đạo') + '">' +
-          '<b>' + d.d + '</b><small>' + lunar + '</small>' + (d.tiet.start ? '<em>' + esc(d.tiet.name) + '</em>' : '') + '</button>';
+          '<b>' + d.d + '</b><small>' + lunar + '</small>' + (tag ? '<em>' + esc(tag) + '</em>' : '') + '</button>';
       }).join('');
       const sel = M.days.find((d) => d.jd === S.calSel) || dayOfJd(S.calSel);
       return '<div class="tv-cal">' +
@@ -203,7 +206,7 @@
             '<li><span class="tv-dd"><b>' + x.day.d + '/' + x.day.m + '</b> ' + esc(x.day.weekdayName) + '</span><span>' + esc(x.day.dayCc.name) + ' · âm ' + x.day.lunar.day + '/' + x.day.lunar.month + ' · ' + esc(x.why.join(', ')) + '</span><b class="num up">' + x.pts + '</b></li>').join('') + '</ul>'
             : '<p>Tháng này không có ngày đủ điều kiện (hoàng đạo, trực hợp việc, không phạm ngày kỵ' + (S.birth ? ', không xung tuổi' : '') + ').</p>') +
           '<p class="tv-hint">Ngày đạt: hoàng đạo, trực hợp với việc, không Tam nương hay Nguyệt kỵ' + (S.birth ? ', không xung tuổi bạn' : '') + '.</p></div>' : '') +
-        '<p class="tv-hint"><i class="tv-dot hd"></i> ngày hoàng đạo · <i class="tv-dot moon"></i> mùng 1, rằm' +
+        '<p class="tv-hint"><i class="tv-dot hd"></i> ngày hoàng đạo · <i class="tv-dot moon"></i> mùng 1, rằm · <i class="tv-dot off"></i> sàn nghỉ lễ' +
           (birthYear ? ' · <i class="tv-dot xung"></i> ngày xung tuổi ' + esc(birthYear.year.name) : '') + '</p>' +
         '</div>' + dayHtml(sel, birthYear);
     }
@@ -219,7 +222,7 @@
       }
       let trade = '';
       if (d.weekday === 0 || d.weekday === 6) trade = 'Cuối tuần, không có phiên giao dịch.';
-      else if (opts.isTradingDay && !opts.isTradingDay(Date.UTC(d.y, d.m - 1, d.d, 3))) trade = 'Ngày nghỉ lễ, không có phiên giao dịch.';
+      else if (opts.isTradingDay && !opts.isTradingDay(Date.UTC(d.y, d.m - 1, d.d, 3))) trade = 'Ngày nghỉ lễ' + (marketHoliday(d) ? ' (' + marketHoliday(d) + ')' : '') + ', không có phiên giao dịch.';
       else trade = 'Trực ' + d.truc.name + ': ' + (d.truc.buy >= 2 ? 'hợp mở vị thế mới.' : d.truc.sell >= 2 ? 'hợp chốt lời, cắt lỗ.' : d.truc.buy <= -2 ? 'nên đứng ngoài.' : 'giao dịch bình thường.');
       const hours = d.hours.map((h) => '<span' + (h.good ? ' class="on"' : '') + ' title="' + esc(h.than) + '">' + esc(h.canChi) + ' ' + p2(h.from) + '–' + p2(h.to) + 'h</span>').join('');
       const row = (k, v) => '<div><dt>' + k + '</dt><dd>' + v + '</dd></div>';
@@ -235,6 +238,7 @@
           row('Sao', esc(d.tu.full) + ' · ' + (d.tu.good ? 'cát' : 'hung')) +
           row('Hỷ thần', esc(d.hyThan)) + row('Tài thần', esc(d.taiThan)) +
           row('Tuổi xung', esc(d.xung.name)) + (d.ky.length ? row('Ngày kỵ', esc(d.ky.join(', '))) : '') +
+          (d.fest.length ? row('Lễ, Tết', esc(d.fest.join(', '))) : '') + (marketHoliday(d) ? row('Sàn nghỉ', esc(marketHoliday(d))) : '') +
         '</dl>' +
         '<h4>Giờ trong ngày</h4><div class="tv-hours">' + hours + '</div><p class="tv-hint">Tô vàng là giờ hoàng đạo, rê chuột để xem tên thần.</p>' +
         '<h4>Chứng khoán</h4><p>' + esc(trade) + '</p>' +
