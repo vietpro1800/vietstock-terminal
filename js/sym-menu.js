@@ -20,6 +20,7 @@
       out.push({ id: 'analysis', label: 'Phân tích hội chẩn', url: 'dashboard.html?symbol=' + q + '&tab=analysis' });
       if (WL_RE.test(s)) out.push({ id: 'watch', label: 'Thêm vào danh mục theo dõi' });
     }
+    out.push({ id: 'note', label: 'Ghi chú cho ' + s + '…' });
     out.push({ id: 'copy', label: 'Sao chép mã ' + s });
     return out;
   }
@@ -31,6 +32,20 @@
     if (cur.indexOf(s) >= 0) return { list: cur, msg: s + ' đã có trong danh mục theo dõi.' };
     if (cur.length >= WL_MAX) return { list: cur, msg: 'Danh mục theo dõi tối đa ' + WL_MAX + ' mã.' };
     return { list: [s].concat(cur), msg: 'Đã thêm ' + s + ' vào danh mục theo dõi.' };
+  }
+
+  // Ghi chú theo mã (chỉ lưu trên máy): { MÃ: { text, at } }, tối đa NOTE_MAX mã, mỗi ghi chú ≤ NOTE_LEN ký tự. Hàm thuần.
+  const NOTE_KEY = 'vst.symnotes.v1', NOTE_MAX = 300, NOTE_LEN = 500;
+  function setNote(map, sym, text, now) {
+    const out = Object.assign({}, map || {});
+    const s = String(sym || '').toUpperCase();
+    const t = String(text || '').replace(/\r/g, '').trim().slice(0, NOTE_LEN);
+    if (!SYM_RE.test(s)) return out;
+    if (!t) { delete out[s]; return out; }
+    out[s] = { text: t, at: now || 0 };
+    const keys = Object.keys(out);
+    if (keys.length > NOTE_MAX) keys.sort((a, b) => (out[a].at || 0) - (out[b].at || 0)).slice(0, keys.length - NOTE_MAX).forEach((k) => delete out[k]);
+    return out;
   }
 
   // Tóm tắt nến ngày cho thẻ xem nhanh: giá cuối, thay đổi so với phiên trước, % 1 tháng / 3 tháng, KL so với TB 20 phiên. Hàm thuần.
@@ -64,7 +79,7 @@
     return rows.map((r) => r.map((c) => { const v = String(c); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(',')).join('\r\n');
   }
 
-  VST.symMenu = { items: items, addWatch: addWatch, summary: summary, spark: spark, toTsv: toTsv, toCsv: toCsv };
+  VST.symMenu = { items: items, addWatch: addWatch, summary: summary, spark: spark, toTsv: toTsv, toCsv: toCsv, setNote: setNote };
   if (typeof document === 'undefined' || typeof window.matchMedia !== 'function') return;
   const fine = window.matchMedia('(hover: hover) and (pointer: fine)');
 
@@ -103,6 +118,8 @@
       const done = () => toast('Đã sao chép ' + sym + '.');
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(sym).then(done, () => toast('Không sao chép được.'));
       else toast('Trình duyệt không cho sao chép.');
+    } else if (it.id === 'note') {
+      openNote(sym);
     } else if (it.id === 'watch') {
       let saved = null;
       try { const v = JSON.parse(localStorage.getItem(WL_KEY)); saved = v && Array.isArray(v.list) ? v.list : null; } catch (e) { saved = null; }
@@ -114,6 +131,44 @@
   }
 
   function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+  function notes() { try { const v = JSON.parse(localStorage.getItem(NOTE_KEY)); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } }
+  function noteOf(sym) { const n = notes()[sym]; return n && n.text ? n : null; }
+  function openNote(sym) {
+    const old = noteOf(sym);
+    const dlg = document.createElement('div');
+    dlg.className = 'sym-note';
+    dlg.setAttribute('role', 'dialog');
+    dlg.setAttribute('aria-modal', 'true');
+    dlg.setAttribute('aria-label', 'Ghi chú cho ' + sym);
+    dlg.innerHTML = '<form class="sym-note-box"><div class="sym-note-h"><b>Ghi chú cho ' + esc(sym) + '</b><span>Chỉ lưu trên máy này</span></div>' +
+      '<textarea maxlength="' + NOTE_LEN + '" rows="5" placeholder="Vd. chờ về vùng 25–26, theo dõi KQKD quý 4…">' + esc(old ? old.text : '') + '</textarea>' +
+      '<div class="sym-note-act">' + (old ? '<button type="button" class="btn btn-sm btn-danger" data-act="del">Xóa ghi chú</button>' : '') +
+      '<span class="sym-note-sp"></span><button type="button" class="btn btn-sm" data-act="cancel">Hủy</button>' +
+      '<button type="submit" class="btn btn-sm btn-primary">Lưu</button></div></form>';
+    document.body.appendChild(dlg);
+    const ta = dlg.querySelector('textarea');
+    const done = () => { dlg.remove(); };
+    const save = (text) => {
+      const m = setNote(notes(), sym, text, Date.now());
+      try { localStorage.setItem(NOTE_KEY, JSON.stringify(m)); } catch (e) { toast('Không lưu được ghi chú (bộ nhớ trình duyệt đầy).'); return; }
+      cache.delete('note:' + sym);
+      toast(String(text || '').trim() ? 'Đã lưu ghi chú cho ' + sym + '.' : 'Đã xóa ghi chú của ' + sym + '.');
+      done();
+    };
+    dlg.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); save(ta.value); });
+    dlg.addEventListener('click', (e) => {
+      const a = e.target.closest('[data-act]');
+      if (e.target === dlg || (a && a.dataset.act === 'cancel')) done();
+      else if (a && a.dataset.act === 'del') save('');
+    });
+    dlg.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(); }
+      else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save(ta.value); }
+    });
+    ta.focus();
+    ta.setSelectionRange(ta.value.length, ta.value.length);
+  }
 
   function open(el, x, y) {
     const sym = String(symOf(el)).trim().toUpperCase();
@@ -238,6 +293,7 @@
         '<dl class="sym-pv-st"><div><dt>1 tháng</dt><dd class="' + cls(sm.m1) + '">' + signed(sm.m1, 1) + '%</dd></div>' +
         '<div><dt>3 tháng</dt><dd class="' + cls(sm.m3) + '">' + signed(sm.m3, 1) + '%</dd></div>' +
         '<div><dt>KL/TB20</dt><dd>' + (sm.volRatio == null ? '–' : fmt(sm.volRatio, 1) + 'x') + '</dd></div></dl>' +
+        (noteOf(sym) ? '<p class="sym-pv-note">' + esc(noteOf(sym).text.slice(0, 160)) + (noteOf(sym).text.length > 160 ? '…' : '') + '</p>' : '') +
         '<p class="sym-pv-f">Phiên ' + new Date(sm.time * 1000 + 7 * 3600000).toISOString().slice(0, 10).split('-').reverse().join('/') + ' · chuột phải để mở menu</p>');
   }
   async function showCard(el) {

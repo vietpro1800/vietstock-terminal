@@ -860,6 +860,18 @@ VST.auth.guard().then(function (ctx) {
         warnings.push('Danh sách mã là các mã đang niêm yết hôm nay; mã đã hủy niêm yết trong quá khứ không có trong dữ liệu (thiên lệch sống sót), nên kết quả có thể đẹp hơn thực tế.');
       }
       if (conf.marketMa && !indexBars) warnings.push('Không tải được ' + BENCH_LABEL + ' nên bộ lọc xu hướng thị trường không có tác dụng.');
+      if (!MK) {
+        // Mã đã giao dịch có phiên giảm quá biên độ sàn: thường là dữ liệu chưa điều chỉnh chia tách / cổ tức cổ phiếu → lãi lỗ sai.
+        const traded = Array.from(new Set(res.trades.map((t) => t.symbol)));
+        const odd = traded.filter((s) => {
+          const band = (VN_BANDS[uni.info[s] && uni.info[s].exchange] || 0.07) + 0.005;
+          return bt.detectGaps(data.bars[s].filter((b) => b.time >= start), band).length > 0;
+        });
+        if (odd.length) {
+          warnings.push(odd.length + ' mã đã giao dịch có phiên giảm quá biên độ sàn (' + odd.slice(0, 10).join(', ') + (odd.length > 10 ? '…' : '') +
+            '): có thể dữ liệu chưa điều chỉnh chia tách hoặc cổ tức bằng cổ phiếu, lãi lỗ của các mã này có thể sai.');
+        }
+      }
       // Chạy lại không phí, thuế, trượt giá để thấy chi phí giao dịch ăn mất bao nhiêu mỗi năm.
       let gross = null;
       try {

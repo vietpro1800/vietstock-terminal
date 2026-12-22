@@ -17,6 +17,7 @@ VST.auth.guard().then(function (ctx) {
   const LOCAL_KEY = 'vst.temple.local.v1';  // lời khấn khi chưa bật bảng temple_prayers (chỉ máy này)
   const WISH_KEY = 'vst.temple.wishes.v1';  // sổ linh nghiệm: giá lúc khấn / thắp nhang (chỉ máy này)
   const TUVI_KEY = 'vst.temple.tuvi.v1';    // ngày giờ sinh cho phần gieo quẻ tử vi (chỉ máy này)
+  const PEOPLE_KEY = 'vst.temple.tuvi.people.v1'; // sổ người xem tử vi: tên + ngày giờ sinh (chỉ máy này)
   const WISH_MAX = 100;
   const MAX_STICKS = 9;
   const group = (VST.config.priceboard.groups.find((g) => g.id === cfg.boardGroup) || { name: cfg.boardGroup, symbols: [] });
@@ -723,7 +724,42 @@ VST.auth.guard().then(function (ctx) {
     paintSex();
     const first = readBirth();
     if (first) { tview.setBirth(first); showWho(first); }
-    $('tv-edit').addEventListener('click', function () { $('tv-who').hidden = true; $('tv-form').hidden = false; $('tv-date').focus(); });
+    $('tv-edit').addEventListener('click', function () { $('tv-who').hidden = true; $('tv-keep-form').hidden = true; $('tv-form').hidden = false; $('tv-date').focus(); });
+    $('tv-keep').addEventListener('click', function () { $('tv-keep-form').hidden = false; $('tv-keep-name').focus(); });
+    $('tv-keep-cancel').addEventListener('click', function () { $('tv-keep-form').hidden = true; });
+    $('tv-keep-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const cur = loadTv();
+      const name = $('tv-keep-name').value.trim();
+      if (!cur || !name) return;
+      savePeople(VST.tuviPro.people.save(loadPeople(), { name: name, date: cur.date, hour: cur.hour, male: cur.male }));
+      $('tv-keep-form').hidden = true;
+      $('tv-keep-name').value = '';
+      const b = readBirth();
+      if (b) showWho(b);
+    });
+    $('tv-drop').addEventListener('click', function () {
+      const cur = loadTv();
+      const hit = cur && VST.tuviPro.people.find(loadPeople(), cur);
+      if (!hit) return;
+      savePeople(VST.tuviPro.people.remove(loadPeople(), hit.id));
+      const b = readBirth();
+      if (b) showWho(b);
+    });
+    $('tv-person').addEventListener('change', function () {
+      const p = loadPeople().find((x) => x.id === this.value);
+      if (!p) return;
+      $('tv-date').value = p.date;
+      $('tv-hour').value = String(p.hour);
+      state.tvMale = p.male;
+      paintSex();
+      const b = readBirth();
+      if (!b) return;
+      saveTv({ date: p.date, hour: p.hour, male: p.male });
+      tview.setBirth(b);
+      showWho(b);
+      castTuvi(b, false);
+    });
     document.querySelectorAll('.tv-form .seg button').forEach(function (b) {
       b.addEventListener('click', function () { state.tvMale = b.dataset.male === '1'; paintSex(); });
     });
@@ -748,6 +784,24 @@ VST.auth.guard().then(function (ctx) {
       ' · tuổi <b>' + esc(c.year.name) + '</b> · mệnh ' + esc(c.napAm.name);
     $('tv-who').hidden = false;
     $('tv-form').hidden = true;
+    // Sổ người xem: chọn nhanh người khác, lưu / xóa người đang xem.
+    const list = loadPeople();
+    const cur = { date: b.y + '-' + p(b.m) + '-' + p(b.d), hour: b.hour, male: b.male };
+    const hit = VST.tuviPro.people.find(list, cur);
+    if (hit) $('tv-who-text').innerHTML = '<b>' + esc(hit.name) + '</b> · ' + $('tv-who-text').innerHTML;
+    const sel = $('tv-person');
+    sel.hidden = !list.length;
+    sel.innerHTML = (hit ? '' : '<option value="" selected>Người đang xem</option>') +
+      list.map((x) => '<option value="' + esc(x.id) + '"' + (hit && hit.id === x.id ? ' selected' : '') + '>' + esc(x.name) + ' (' + esc(x.date.slice(0, 4)) + ')</option>').join('');
+    $('tv-keep').hidden = !!hit;
+    $('tv-drop').hidden = !hit;
+  }
+
+  function loadPeople() {
+    try { return VST.tuviPro.people.clean(JSON.parse(localStorage.getItem(PEOPLE_KEY))); } catch (e) { return []; }
+  }
+  function savePeople(list) {
+    try { localStorage.setItem(PEOPLE_KEY, JSON.stringify(list)); } catch (e) { /* bỏ qua */ }
   }
 
   function paintSex() {
