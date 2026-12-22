@@ -179,6 +179,7 @@ window.VST = window.VST || {};
       if (shell.help && isHelpKey(e)) { e.preventDefault(); shell.help(); return; }
       const n = tabKey(e);
       if (n && shell.tab) { e.preventDefault(); shell.tab(n); return; }
+      if (isSplitKey(e) && shell.split) { e.preventDefault(); shell.split(); return; }
       if (!shell.palette || !isPaletteKey(e)) return;
       e.preventDefault();
       shell.palette();
@@ -205,6 +206,9 @@ window.VST = window.VST || {};
     const m = /^Digit([1-9])$/.exec(e.code || '');
     return m ? Number(m[1]) : 0;
   }
+
+  // Alt + \ → bật / tắt chia đôi màn hình (ghim trang đang mở bên phải).
+  function isSplitKey(e) { return !!(e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'Backslash'); }
 
   async function getProfile(userId) {
     const res = await client.from('profiles').select('id, email, role, status, created_at, pages').eq('id', userId).maybeSingle();
@@ -312,7 +316,7 @@ window.VST = window.VST || {};
     { id: 'rrg', label: 'RRG', desc: 'Sức mạnh tương đối các ngành' },
     { id: 'quant', label: 'Quant', desc: 'Backtest, xếp hạng 52 chiến lược, cảnh báo mua bán và cảnh báo giá, mã báo mua hôm nay, lọc mã, xoay vòng nhân tố' },
     { id: 'patterns', label: 'Quét mẫu hình', tab: 'Mẫu hình', desc: 'Quét cả sàn: cờ, cốc tay cầm, VCP, hai đáy, phân kỳ, mẫu nến, nổ khối lượng; xác suất quá khứ từng mẫu', perm: 'quant' },
-    { id: 'lab', label: 'Phòng phân tích', desc: 'Mùa vụ theo tháng, quanh Tết; tương quan nhiều mã, ngành, beta; tối ưu danh mục; định giá DCF, P/E, Graham; khối lượng vào lệnh, cắt lỗ; tích sản, lãi kép; sau cú sốc giá đi đâu, giai đoạn giống nhất; hồ sơ rủi ro, vùng giá sắp tới', perm: 'quant' },
+    { id: 'lab', label: 'Phòng phân tích', desc: 'Mùa vụ theo tháng, quanh Tết; tương quan nhiều mã, ngành, beta; tối ưu danh mục; định giá DCF, P/E, Graham; khối lượng vào lệnh, cắt lỗ; tích sản, lãi kép; sau cú sốc giá đi đâu, giai đoạn giống nhất; hồ sơ rủi ro, vùng giá sắp tới; cặp mã đi cùng nhau', perm: 'quant' },
     { id: 'warrants', label: 'Chứng quyền & Phái sinh', tab: 'CW & Phái sinh', desc: 'Bảng chứng quyền: hòa vốn, đòn bẩy, định giá Black-Scholes, tính kịch bản; hợp đồng tương lai VN30: basis, đáo hạn, ký quỹ', perm: 'quant' },
     { id: 'paper', label: 'Danh mục giả lập', desc: 'Giao dịch giả lập theo chiến lược' },
     { id: 'reader', label: 'Đọc báo', desc: 'Tin tài chính trong và ngoài nước', markets: ['vn', 'fx', 'cr'] },
@@ -521,6 +525,7 @@ window.VST = window.VST || {};
     isPaletteKey: isPaletteKey,
     isHelpKey: isHelpKey,
     tabKey: tabKey,
+    isSplitKey: isSplitKey,
     pausable: pausable,
   };
   // App Android: VST.app.openExternal(url) mở link ngoài trong khung nổi (false = không ở trong app).

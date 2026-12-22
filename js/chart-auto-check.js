@@ -48,8 +48,18 @@ VST.chartAutoCheck = (function () {
     const step = opts.step || 5, W = 750, rows = opts.rows || {}, r = rng(11), seen = {};
     const from = Math.max(opts.from || 150, 60), last = b.length - 21;
     const cell = (k) => (rows[k] = rows[k] || { n: 0, ok: 0, bn: 0, base: 0 });
+    // Xu hướng tại T: giá trên MA50 và MA50 đang lên = 1, ngược lại = −1, còn lại 0. Để xem hình thuận xu hướng có đáng tin hơn không.
+    const ma = new Float64Array(b.length + 1);
+    b.forEach((x, i) => { ma[i + 1] = ma[i] + x.close; });
+    const trendAt = (T) => {
+      if (T < 70) return 0;
+      const m = (e) => (ma[e + 1] - ma[e - 49]) / 50, u = m(T) - m(T - 10);
+      return b[T].close > m(T) && u > 0 ? 1 : b[T].close < m(T) && u < 0 ? -1 : 0;
+    };
+    let side = 0; // chiều kỳ vọng của hình đang đo × xu hướng: 1 thuận, −1 ngược
     const keysOf = (key, sub, conf) => {
       const out = [key];
+      if (opts.detail && side) out.push(key + ' · ' + (side > 0 ? 'thuận xu hướng' : 'ngược xu hướng'));
       if (opts.detail && sub) out.push(key + ' · ' + sub);
       if (opts.bands && conf != null) out.push(key + ' · ' + bandOf(conf));
       return out;
@@ -59,6 +69,7 @@ VST.chartAutoCheck = (function () {
     const zone = (key, sub, conf, T, atr, kind, at, half) => {
       const close = b[T].close, sup = kind === 'support', mid = at(T);
       if (!(mid > 0) || Math.abs(mid - close) > 6 * atr || (sup ? mid + half >= close : mid - half <= close)) return;
+      side = trendAt(T) * (sup ? 1 : -1);
       const h = holds(b, T, { kind: kind, lo: (j) => at(j) - half, hi: (j) => at(j) + half }, atr);
       const ks = keysOf(key, sub, conf);
       // Cùng một mức được vẽ lại qua nhiều phiên và cùng một lần chạm chỉ tính một lần (nếu không số mẫu bị thổi phồng).
@@ -77,6 +88,7 @@ VST.chartAutoCheck = (function () {
     const level = (key, sub, conf, T, atr, price) => { if (price > 0 && Math.abs(price - b[T].close) > 0.35 * atr) flat(key, sub, conf, T, atr, price < b[T].close ? 'support' : 'resistance', price - 0.2 * atr, price + 0.2 * atr); };
     const dirT = (key, sub, conf, T, dir, target, stop, look) => {
       const h = reach(b, T, dir, target, stop, look);
+      side = trendAt(T) * (dir === 'up' ? 1 : -1);
       if (h) keysOf(key, sub, conf).forEach((k) => { const c = cell(k); c.n++; c.ok += h.hit; c.bn++; c.base += h.p0; });
     };
     const event = (key, sub, conf, T, atr, dir) => { const k = dir === 'up' ? 1 : -1, c = b[T].close; dirT(key, sub, conf, T, dir, c + k * 1.5 * atr, c - k * 1.5 * atr, 20); };
@@ -117,6 +129,7 @@ VST.chartAutoCheck = (function () {
           if (!(t.kind === 'breakout' ? b[j].high >= t.entry : b[j].low <= t.entry)) continue;
           let res = null;
           for (let q = j + 1; q <= Math.min(b.length - 1, j + 40) && res == null; q++) { if (b[q].low <= t.stop) res = 0; else if (b[q].high >= t.target) res = 1; }
+          side = trendAt(T);
           if (res != null) keysOf('plan', t.kind === 'breakout' ? 'vượt cản' : 'về hỗ trợ', null).forEach((k) => { const c = cell(k); c.n++; c.ok += res; c.bn++; c.base += (t.entry - t.stop) / (t.target - t.stop); });
           break;
         }

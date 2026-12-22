@@ -197,6 +197,23 @@ VST.auth.guard().then(function (ctx) {
     el.innerHTML = parts.join(' ');
     el.className = 'qt-verdict ' + (good ? 'qt-v-ok' : bad ? 'qt-v-error' : 'qt-v-few');
     el.hidden = false;
+    // Lịch sử của luật trên từng mã đang hiện: số lần báo mua trong các phiên kiểm chứng và lãi TB sau phí.
+    const by = {};
+    r.list.forEach((t) => { if (!t.open) (by[t.symbol] = by[t.symbol] || []).push(t.ret); });
+    $('dly-picks').querySelectorAll('tr[data-sym]').forEach((tr) => {
+      const a = by[tr.dataset.sym];
+      const cell = tr.lastElementChild;
+      if (!cell || cell.querySelector('.dly-hist')) return;
+      const span = document.createElement('span');
+      span.className = 'dly-hist dim';
+      if (!a || !a.length) span.textContent = ' · ' + (dcfg.checkSessions || 120) + ' phiên qua chưa báo mua mã này';
+      else {
+        const avg = a.reduce((x, y) => x + y, 0) / a.length;
+        span.innerHTML = ' · ' + (dcfg.checkSessions || 120) + ' phiên qua báo ' + a.length + ' lần, TB ' + pct(avg) +
+          ', thắng ' + a.filter((x) => x > 0).length + '/' + a.length;
+      }
+      cell.appendChild(span);
+    });
   }
 
   function openSymbol(e) {
