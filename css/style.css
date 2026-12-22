@@ -4522,6 +4522,22 @@ html.tv-print-doc body { background: var(--bg); }
 .tv-ltp span.on { background: var(--up-soft); color: var(--up); }
 .tv-napy { margin-top: 4px; font-size: var(--fs-sm); color: var(--text); }
 
+/* Tứ trụ */
+.tv-bz { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.tv-bz-col { display: grid; justify-items: center; gap: 2px; padding: 6px 4px; border-radius: 8px; background: var(--bg-elev); border: 1px solid var(--border); text-align: center; }
+.tv-bz-col.day { border-color: var(--tp-gold); background: linear-gradient(180deg, var(--tp-glow), transparent), var(--bg-elev); }
+.tv-bz-lbl { font-size: var(--fs-xs); color: var(--text-dim); }
+.tv-bz-god { font-size: 10.5px; color: var(--tp-gold); font-weight: 600; min-height: 14px; }
+.tv-bz-ch { font-size: var(--fs-xl); line-height: 1.15; }
+.tv-bz-hid { font-size: 10.5px; } .tv-bz-hid i { font-style: normal; }
+.tv-bz-col small { font-size: 9.5px; color: var(--text-dim); }
+.tve-kim { color: var(--text); } .tve-moc { color: var(--up); } .tve-thuy { color: var(--floor); } .tve-hoa { color: var(--down); } .tve-tho { color: var(--ref); }
+.tv-bz-bars { display: grid; gap: 4px; }
+.tv-bz-bar { display: grid; grid-template-columns: 40px minmax(0, 1fr) 96px; gap: var(--sp-2); align-items: center; font-size: var(--fs-sm); }
+.tv-bz-bar i { display: block; height: 8px; border-radius: 4px; background: var(--tint); position: relative; }
+.tv-bz-bar i::after { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--w); border-radius: 4px; background: currentColor; }
+.tv-bz-bar b { font-weight: 500; color: var(--text-dim); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; text-align: right; }
+
 /* Mở rộng: khung Tử vi thành lớp phủ lớn */
 .tp-tuvi.is-wide { position: fixed; inset: var(--sp-2); z-index: 55; max-width: 1360px; margin: 0 auto; overflow: hidden;
   box-shadow: 0 0 0 100vmax var(--overlay), var(--pop-shadow); }

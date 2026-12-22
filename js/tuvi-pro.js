@@ -914,6 +914,70 @@
     },
   };
 
+
+  // ---------- Đợt 10: Tứ trụ (Bát tự) ----------
+  // Năm, tháng theo tiết khí (năm đổi ở Lập xuân, tháng đổi ở 12 tiết), ngày theo can chi ngày, giờ theo ngũ thử độn.
+  // Ranh giới tiết tính theo cả ngày (giờ VN cuối ngày), không theo phút sinh.
+  const CHI_EL = ['Thủy', 'Thổ', 'Mộc', 'Mộc', 'Thổ', 'Hỏa', 'Hỏa', 'Thổ', 'Kim', 'Kim', 'Thổ', 'Thủy'];
+  const TANG_CAN = [[9], [5, 9, 7], [0, 2, 4], [1], [4, 1, 9], [2, 6, 4], [3, 5], [5, 3, 1], [6, 8, 4], [7], [4, 7, 3], [8, 0]];
+  const CAN_EL = ['Mộc', 'Mộc', 'Hỏa', 'Hỏa', 'Thổ', 'Thổ', 'Kim', 'Kim', 'Thủy', 'Thủy'];
+  const THAP_THAN_Y = {
+    'Tỷ Kiên': 'bạn bè, anh em, tự lập', 'Kiếp Tài': 'cạnh tranh, dám liều, dễ hao tài', 'Thực Thần': 'tài năng, hưởng thụ, sáng tạo',
+    'Thương Quan': 'thông minh, phá cách, nói thẳng', 'Thiên Tài': 'tiền bất ngờ, đầu tư, kinh doanh', 'Chính Tài': 'tiền lương, tích lũy đều đặn',
+    'Thất Sát': 'áp lực, quyết liệt, dám đương đầu', 'Chính Quan': 'kỷ luật, danh vị, trách nhiệm', 'Thiên Ấn': 'trực giác, nghiên cứu, khác người',
+    'Chính Ấn': 'học vấn, được che chở, nhân hậu',
+  };
+  function thapThan(dayCan, can) {
+    const a = CAN_EL[dayCan], b = CAN_EL[can];
+    const same = dayCan % 2 === can % 2;
+    const r = T.relation(a, b);
+    return { hoa: same ? 'Tỷ Kiên' : 'Kiếp Tài', sinh: same ? 'Thực Thần' : 'Thương Quan', khac: same ? 'Thiên Tài' : 'Chính Tài',
+      'bi-khac': same ? 'Thất Sát' : 'Chính Quan', 'duoc-sinh': same ? 'Thiên Ấn' : 'Chính Ấn' }[r];
+  }
+  function bazi(birth) {
+    if (!birth || !T.validDate(birth.y, birth.m, birth.d) || !(birth.hour >= 0 && birth.hour < 12)) return null;
+    const jd = T.jdFromDate(birth.d, birth.m, birth.y);
+    const mChi = tietMonthChi(jd);
+    const by = birth.m <= 2 && (mChi === 0 || mChi === 1) ? birth.y - 1 : birth.y;
+    const yc = T.yearCanChi(by);
+    const mCan = mod((yc.can % 5) * 2 + 2 + mod(mChi - 2, 12), 10);
+    const dc = T.dayCanChi(jd);
+    const h = birth.hour | 0;
+    const hCan = hourCan(dc.can, h);
+    const raw = [['Giờ', hCan, h], ['Ngày', dc.can, dc.chi], ['Tháng', mCan, mChi], ['Năm', yc.can, yc.chi]];
+    const pillars = raw.map(function (x) {
+      return { label: x[0], can: x[1], chi: x[2], name: T.canChiName(x[1], x[2]), canEl: CAN_EL[x[1]], chiEl: CHI_EL[x[2]],
+        napAm: T.napAm(x[1], x[2]).name, god: x[0] === 'Ngày' ? 'Nhật chủ' : thapThan(dc.can, x[1]),
+        hidden: TANG_CAN[x[2]].map((c) => ({ can: c, name: CAN[c], el: CAN_EL[c], god: thapThan(dc.can, c) })) };
+    });
+    // Ngũ hành: 8 chữ mỗi chữ 1 điểm, tàng can 0,5 / 0,3 / 0,2 (khí chính, giữa, dư); chi tháng (lệnh tháng) nhân đôi.
+    const count = { Kim: 0, Mộc: 0, Thủy: 0, Hỏa: 0, Thổ: 0 };
+    const weight = { Kim: 0, Mộc: 0, Thủy: 0, Hỏa: 0, Thổ: 0 };
+    pillars.forEach(function (p) {
+      count[p.canEl]++; count[p.chiEl]++;
+      const k = p.label === 'Tháng' ? 2 : 1;
+      weight[p.canEl] += 1;
+      TANG_CAN[p.chi].forEach((c, i) => { weight[CAN_EL[c]] += k * [1, 0.5, 0.3][i]; });
+    });
+    const dayEl = CAN_EL[dc.can];
+    const support = T.ELEMENTS.filter((e) => e === dayEl || T.relation(dayEl, e) === 'duoc-sinh');
+    const sup = support.reduce((t, e) => t + weight[e], 0);
+    const all = T.ELEMENTS.reduce((t, e) => t + weight[e], 0);
+    const ratio = sup / all;
+    const strong = ratio >= 0.45; // 2/5 hành là phe trợ giúp nên mức trung bình ~40%
+    // Gợi ý dụng thần đơn giản: thân vượng cần tiết (hành mình sinh) và khắc chế; thân nhược cần sinh phù (ấn, tỷ).
+    const sinhBy = T.ELEMENTS.find((e) => T.relation(dayEl, e) === 'duoc-sinh');
+    const iSinh = T.ELEMENTS.find((e) => T.relation(dayEl, e) === 'sinh');
+    const iKhac = T.ELEMENTS.find((e) => T.relation(dayEl, e) === 'khac');
+    const dung = strong ? [iSinh, iKhac] : [sinhBy, dayEl];
+    const missing = T.ELEMENTS.filter((e) => !count[e]);
+    return {
+      solarYear: by, pillars: pillars, dayCan: dc.can, dayEl: dayEl, count: count,
+      weight: T.ELEMENTS.reduce((o, e) => { o[e] = Math.round(weight[e] * 10) / 10; return o; }, {}),
+      supportRatio: Math.round(ratio * 100), strong: strong, dung: dung, missing: missing,
+    };
+  }
+
   VST.tuviPro = {
     TIET_KHI: TIET_KHI, TRUC: TRUC, TU: TU, THAN: THAN, WEEKDAYS: WEEKDAYS, TRANG_SINH: TRANG_SINH, BAC_SI: BAC_SI, THAI_TUE: THAI_TUE,
     GOOD_STARS: GOOD_STARS, BAD_STARS: BAD_STARS, CUNG_Y: CUNG_Y, STAR_Y: STAR_Y, GUA: GUA, BT_NAMES: BT_NAMES,
@@ -921,6 +985,7 @@
     jdToDate: jdToDate, day: day, dayFromMs: dayFromMs, addDays: addDays, month: month,
     chartPro: chartPro, interpret: interpret, chiLink: chiLink, kuaOf: kuaOf, pair: pair, age: age,
     industryFit: industryFit, symbolFit: symbolFit, tradeDays: tradeDays,
+    bazi: bazi, thapThan: thapThan, THAP_THAN_Y: THAP_THAN_Y, TANG_CAN: TANG_CAN,
     people: people, PEOPLE_MAX: PEOPLE_MAX,
     basketToday: basketToday,
     NAP_AM_Y: NAP_AM_Y, lyThuanPhong: lyThuanPhong, dayLuck: dayLuck,
