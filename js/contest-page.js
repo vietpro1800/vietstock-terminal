@@ -369,7 +369,7 @@
       const uid = state.profile;
       const d = state.data[state.season];
       const row = d && d.rows ? d.rows.find((x) => x.entry.user_id === uid) : null;
-      if (!d || !d.rows) { if (!pricesOnly) el.innerHTML = '<p class="dim">Đang tải…</p>'; return; }
+      if (!d || !d.rows) { if (!pricesOnly) el.innerHTML = '<p class="state-msg is-loading">Đang tải…</p>'; return; }
       if (!row && uid === me && !pricesOnly) {
         el.innerHTML = '<p class="dim">' + (state.season === state.current ? 'Bạn chưa tham gia mùa này. Tham gia ở ô bên trái để có hồ sơ và lên bảng xếp hạng.'
           : 'Bạn không tham gia mùa này. Chọn một nhà đầu tư trên bảng xếp hạng để xem hồ sơ.') + '</p>';
