@@ -179,6 +179,7 @@ window.VST = window.VST || {};
       if (shell.help && isHelpKey(e)) { e.preventDefault(); shell.help(); return; }
       const n = tabKey(e);
       if (n && shell.tab) { e.preventDefault(); shell.tab(n); return; }
+      if (isSplitKey(e) && shell.split) { e.preventDefault(); shell.split(); return; }
       if (!shell.palette || !isPaletteKey(e)) return;
       e.preventDefault();
       shell.palette();
@@ -205,6 +206,9 @@ window.VST = window.VST || {};
     const m = /^Digit([1-9])$/.exec(e.code || '');
     return m ? Number(m[1]) : 0;
   }
+
+  // Alt + \ → bật / tắt chia đôi màn hình (ghim trang đang mở bên phải).
+  function isSplitKey(e) { return !!(e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'Backslash'); }
 
   async function getProfile(userId) {
     const res = await client.from('profiles').select('id, email, role, status, created_at, pages').eq('id', userId).maybeSingle();
@@ -521,6 +525,7 @@ window.VST = window.VST || {};
     isPaletteKey: isPaletteKey,
     isHelpKey: isHelpKey,
     tabKey: tabKey,
+    isSplitKey: isSplitKey,
     pausable: pausable,
   };
   // App Android: VST.app.openExternal(url) mở link ngoài trong khung nổi (false = không ở trong app).

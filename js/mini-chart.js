@@ -3,7 +3,7 @@
 //   const c = VST.miniChart(el, opts); c.update(opts); c.destroy();
 // opts = {
 //   h: chiều cao px, xs: [giá trị x…] (dùng chung cho mọi chuỗi), num: true nếu x là số (trục tuyến tính, không thì đều nhau),
-//   series: [{ type: 'line' | 'bar', ys: […], cls, axis: 'l' | 'r', area, base (gốc cột, mặc định 0), clsOf: (y, i) => lớp }],
+//   series: [{ type: 'line' | 'bar' | 'dot' (r, text(i)), ys: […], cls, axis: 'l' | 'r', area, base (gốc cột, mặc định 0), clsOf: (y, i) => lớp }],
 //   xFmt(x, i), yFmt(y), rFmt(y), hlines: [{ y, cls, label, axis }], vlines: [{ x, cls, label }], tip(i) → HTML, label (aria), empty (câu báo trống)
 // }
 (function () {
@@ -60,6 +60,7 @@
       else for (let k = 0; k < nx; k++) { const i = Math.min(n - 1, Math.floor((k + 0.5) * n / nx)); g += '<text class="mch-t" x="' + f1(X(i)) + '" y="' + (H - 5) + '" text-anchor="middle">' + o.xFmt(o.xs[i], i) + '</text>'; }
       let s = '';
       o.series.forEach(function (q) {
+        if (q.type === 'dot') { q.ys.forEach((v, i) => { if (ok(v)) s += '<circle class="' + (q.clsOf ? q.clsOf(v, i) : q.cls || '') + '" cx="' + f1(X(i)) + '" cy="' + f1(Yl(v)) + '" r="' + (q.r || 5) + '"/>' + (q.text && q.text(i) ? '<text class="mch-t mch-tl" x="' + f1(X(i) + (X(i) > w - R - 80 ? -8 : 8)) + '" y="' + f1(Yl(v) + 4) + '"' + (X(i) > w - R - 80 ? ' text-anchor="end"' : '') + '>' + q.text(i) + '</text>' : ''); }); return; }
         const Y = q.axis === 'r' ? Yr : Yl, r = q.axis === 'r' ? rr : rl;
         if (!Y) return;
         if (q.type === 'bar') {

@@ -33,5 +33,7 @@ eq(M.summary([]), null, 'không có nến');
 eq(M.summary(mk(1, () => 5)).chg, null, 'một nến: không có thay đổi');
 eq(M.spark([1, 2, 3], 100, 20), 'M0.0 18.0 L50.0 10.0 L100.0 2.0', 'đường SVG');
 eq(M.spark([1], 100, 20), '', 'một điểm: không vẽ');
+eq(M.toTsv([['Mã', 'Giá'], ['HPG', '27,5'], ['A\tB', 'x\ny']]), 'Mã\tGiá\nHPG\t27,5\nA B\tx y', 'bảng → TSV');
+eq(M.toCsv([['Mã', 'Giá'], ['HPG', '27,5'], ['a"b', 'c']]), 'Mã,Giá\r\nHPG,"27,5"\r\n"a""b",c', 'bảng → CSV');
 if (fail) { console.error(fail + ' lỗi'); process.exit(1); }
 console.log('Tất cả đạt.');
