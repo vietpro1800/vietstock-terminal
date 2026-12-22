@@ -386,9 +386,31 @@ test('kịch bản: lời/lỗ dưới 1,5 thì không vẽ lệnh mua và nói 
   for (let s = 1; s <= 60; s++) {
     const r = A.analyze(walk(300, s), { only: ['plan'] });
     if (r.plan.trade) ok(r.plan.trade.rr >= 1.5, 'rr ' + r.plan.trade.rr);
-    else { none++; ok(A.summary(r, 'plan').indexOf('Chưa có điểm mua') > 0); }
+    else { none++; ok(/Chưa có điểm mua|Chưa vẽ lệnh mua/.test(A.summary(r, 'plan'))); }
   }
   ok(none > 0);
+});
+
+test('kịch bản: ưu tiên mua khi vượt kháng cự, không gợi ý mua về hỗ trợ khi xu hướng giảm', function () {
+  let brk = 0, skip = 0;
+  for (let s = 1; s <= 80; s++) {
+    const b = walk(300, s), p = A.analyze(b, { only: ['plan'] }).plan, c = b.map((x) => x.close);
+    const ma = (e) => c.slice(e - 49, e + 1).reduce((x, y) => x + y, 0) / 50, down = c[299] < ma(299) && ma(299) < ma(289);
+    if (p.trade && p.trade.kind === 'pullback') { ok(!down, 'mua về hỗ trợ khi đang giảm, hạt ' + s); ok(!p.alt.some((t) => t.kind === 'breakout' && t.rr >= 1.5)); }
+    if (p.trade && p.trade.kind === 'breakout') brk++;
+    if (p.skip) { skip++; ok(down && !p.trade); }
+  }
+  ok(brk > 0 && skip > 0, brk + ' ' + skip);
+});
+
+test('chỉnh độ tin cậy theo số đo: thuận xu hướng cao hơn ngược xu hướng, Búa bị hạ', function () {
+  const g = { up: [], down: [] };
+  for (let s = 1; s <= 60; s++) {
+    const r = A.analyze(walk(300, s), { only: ['struct', 'candles', 'volx', 'darvas', 'liq'] });
+    if (r.struct) r.struct.events.forEach((e) => { ok(e.conf >= 40 && e.conf <= 70); (e.conf === 70 ? g.up : g.down).push(e); });
+    (r.candles || []).forEach((k) => { ok(k.conf >= 0 && k.conf <= 100); if (k.type === 'hammer') ok(k.conf <= 70 && /Búa/.test(k.why.join()), 'Búa ' + k.conf); });
+  }
+  ok(g.up.length > 10 && g.up.every((e) => /MA50/.test(e.why.join())));
 });
 
 test('phân kỳ ẩn: giá đáy cao hơn, RSI đáy thấp hơn', function () {
@@ -580,6 +602,20 @@ test('xếp nhãn: không chồng nhau, giữ thứ tự, bỏ nhãn ưu tiên t
   eq(L([{ y: -5, pr: 9 }, { y: NaN, pr: 9 }], 400, 17, 5).join(), ',');
   const many = L(Array.from({ length: 60 }, (_, i) => ({ y: i * 5, pr: i })), 300, 17, 40).filter((v) => v != null);
   ok(many.every((v) => v >= 8 && v <= 292), 'trong khung');
+});
+
+test('bảng đo sẵn: đúng khóa mục, số hợp lệ, kết luận khớp số', function () {
+  require(path.join(__dirname, '..', 'js', 'chart-auto-check.js'));
+  const M = globalThis.VST.chartAutoCheck;
+  Object.keys(M.MEASURED.rows).forEach((k) => {
+    ok(A.KEYS.indexOf(k) >= 0, k);
+    const r = M.MEASURED.rows[k], m = M.measured(k);
+    ok(r[0] > 100 && r[1] > 0 && r[1] < 100 && r[2] > 0 && r[2] < 100);
+    if (r[3]) ok(Math.sign(r[1] - r[2]) === r[3], k);
+    ok(m.title.indexOf('%') > 0 && !/NaN|undefined/.test(m.title + m.text));
+  });
+  eq(M.measured('elliott'), null);
+  A.PRESETS.find((p) => p.id === 'momentum').keys.forEach((k) => ok(M.MEASURED.rows[k][1] > M.MEASURED.rows[k][2], k));
 });
 
 test('nhãn tại nến: đè nhau thì dời xa nến, quá đông thì bỏ chữ, nhãn ưu tiên cao giữ chỗ', function () {

@@ -324,5 +324,35 @@ test('đại vận Tứ trụ', function () {
   eq(F.list[0].name, 'Quý Mùi'); // lùi 1
 });
 
+test('tuổi làm nhà và 24 tiết khí', function () {
+  eq(P.hoangOc(29).name, 'Ngũ Thọ Tử');
+  eq(P.hoangOc(10).name, 'Nhất Cát');
+  eq(P.hoangOc(32).name, 'Ngũ Thọ Tử'); // 30 Tam Địa Sát, 31 Tứ Tấn Tài, 32 Ngũ Thọ Tử
+  eq(P.hoangOc(33).name, 'Lục Hoang Ốc');
+  eq(P.hoangOc(41).name, 'Ngũ Thọ Tử'); // Tứ Tấn Tài + 1
+  eq(P.hoangOc(9), null);
+  const b = P.buildYear({ y: 1998, m: 3, d: 15, hour: 4, male: false }, 2026);
+  eq(b.tuoi, 29);
+  ok(!b.ok && b.bad.indexOf('Ngũ Thọ Tử') >= 0);
+  const t = P.solarTerms(2026);
+  eq(t.length, 24);
+  eq(t.find((x) => x.name === 'Lập xuân').m, 2);
+  eq(t.find((x) => x.name === 'Đông chí').d, 22);
+});
+
+test('gieo ba đồng xu', function () {
+  // Hào 1 = 9 (lão dương, động), 2..6 = 7 (thiếu dương) → Thuần Càn, biến hào 1 → Thiên Phong Cấu.
+  const c = P.castCoins(null, [[3, 3, 3], [3, 2, 2], [3, 2, 2], [3, 2, 2], [3, 2, 2], [3, 2, 2]]);
+  eq(c.main.full, 'Thuần Càn');
+  eq(c.moving.join(','), '1');
+  eq(c.bien.full, 'Thiên Phong Cấu');
+  const q = P.castCoins(null, [[2, 2, 3], [2, 2, 3], [2, 2, 3], [2, 2, 3], [2, 2, 3], [2, 2, 3]]); // toàn 7
+  eq(q.moving.length, 0); eq(q.bien, null);
+  let i = 0; const seq = [0.1, 0.9, 0.4, 0.6];
+  const r = P.castCoins(() => seq[i++ % 4]);
+  eq(r.throws.length, 6);
+  ok(r.sums.every((v) => v >= 6 && v <= 9));
+});
+
 console.log((fail ? '✗' : '✓') + ' tuvi-pro: ' + pass + ' đạt, ' + fail + ' lỗi');
 if (fail) process.exit(1);

@@ -4,18 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20270618"></script>
-  <script src="js/clock.js?v=20270618"></script>
-  <script src="js/pane-max.js?v=20270618"></script>
-  <script src="js/tips.js?v=20270618"></script>
-  <script src="js/sym-menu.js?v=20270618"></script>
+  <script src="js/theme.js?v=20270623"></script>
+  <script src="js/clock.js?v=20270623"></script>
+  <script src="js/pane-max.js?v=20270623"></script>
+  <script src="js/tips.js?v=20270623"></script>
+  <script src="js/sym-menu.js?v=20270623"></script>
   <title>Quét mẫu hình · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270618">
-  <link rel="stylesheet" href="css/patterns.css?v=20270618">
+  <link rel="stylesheet" href="css/style.css?v=20270623">
+  <link rel="stylesheet" href="css/patterns.css?v=20270623">
 </head>
 <body class="fitpage-xl">
   <header class="topbar">
@@ -38,6 +38,7 @@
     <form id="ptn-form" class="panel ptn-form fit-pane" autocomplete="off" novalidate>
       <h2>Bộ lọc</h2>
       <div id="ptn-presets" class="ptn-presets" role="group" aria-label="Bộ chọn nhanh"></div>
+      <div id="ptn-sets" class="ptn-sets" role="group" aria-label="Bộ lọc của tôi" hidden></div>
       <label class="form-field"><span>Phạm vi</span><select id="ptn-scope" class="input"></select></label>
       <div class="form-field">
         <span id="ptn-tf-label">Khung nến</span>
@@ -58,6 +59,7 @@
         <label class="ptn-check"><input id="ptn-forming" type="checkbox"><span>Kèm mẫu đang hình thành (chưa phá vỡ)</span></label>
         <label class="ptn-check"><input id="ptn-only-forming" type="checkbox"><span>Chỉ xem mẫu đang hình thành</span></label>
         <label class="ptn-check"><input id="ptn-live" type="checkbox"><span>Bỏ tín hiệu đã chạm cắt lỗ</span></label>
+        <label class="ptn-check"><input id="ptn-new" type="checkbox" disabled><span id="ptn-new-text">Chỉ tín hiệu mới từ lần xem trước</span></label>
         <label class="ptn-check"><input id="ptn-edge" type="checkbox"><span>Chỉ mẫu từng hơn trung bình thị trường</span></label>
       </div>
       <div class="form-field">
@@ -69,6 +71,7 @@
       <label class="form-field"><span>Dữ liệu để đếm xác suất</span><select id="ptn-days" class="input">
         <option value="420">1 năm (nhanh, dùng chung với Lọc mã)</option><option value="1130">3 năm (tải lâu hơn, đáng tin hơn)</option>
       </select></label>
+      <div class="form-field"><label for="ptn-save-name">Lưu bộ lọc này</label><div class="ptn-save"><input id="ptn-save-name" class="input" type="text" maxlength="40" placeholder="Đặt tên, ví dụ Nền chặt HOSE" autocomplete="off"><button id="ptn-save" type="button" class="btn">Lưu</button></div><small id="ptn-save-msg" class="dim" aria-live="polite"></small></div>
       </div>
     </form>
 
@@ -111,16 +114,16 @@
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20270618"></script>
-  <script src="js/universe.js?v=20270618"></script>
-  <script src="js/auth.js?v=20270618"></script>
-  <script src="js/data.js?v=20270618"></script>
-  <script src="js/indicators.js?v=20270618"></script>
-  <script src="js/board.js?v=20270618"></script>
-  <script src="js/patterns.js?v=20270618"></script>
-  <script src="js/pattern-chart.js?v=20270618"></script>
-  <script src="js/pattern-sim.js?v=20270618"></script>
-  <script src="js/pattern-sim-view.js?v=20270618"></script>
-  <script src="js/patterns-page.js?v=20270618"></script>
+  <script src="js/config.js?v=20270623"></script>
+  <script src="js/universe.js?v=20270623"></script>
+  <script src="js/auth.js?v=20270623"></script>
+  <script src="js/data.js?v=20270623"></script>
+  <script src="js/indicators.js?v=20270623"></script>
+  <script src="js/board.js?v=20270623"></script>
+  <script src="js/patterns.js?v=20270623"></script>
+  <script src="js/pattern-chart.js?v=20270623"></script>
+  <script src="js/pattern-sim.js?v=20270623"></script>
+  <script src="js/pattern-sim-view.js?v=20270623"></script>
+  <script src="js/patterns-page.js?v=20270623"></script>
 </body>
 </html>

@@ -124,6 +124,11 @@ test('bấm cung, đổi năm xem, đổi tháng, chọn ngày, chọn mã', fun
   click('dmode', 'time');
   ok(!/số mã/.test(ids['tv-pane-dich'].innerHTML), 'theo giờ không cộng số mã');
   click('dcast', 1);
+  click('dmode', 'coin');
+  ok(/Gieo 6 lần/.test(ids['tv-pane-dich'].innerHTML));
+  click('dcoin', 1);
+  ok(/Sáu lần gieo/.test(ids['tv-pane-dich'].innerHTML));
+  balanced(ids['tv-pane-dich'].innerHTML, 'đồng xu');
   balanced(ids['tv-pane-dich'].innerHTML, 'kinh dịch');
   view.show('trade');
   click('sym', 'FPT');

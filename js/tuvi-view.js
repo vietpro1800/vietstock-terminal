@@ -22,7 +22,7 @@
       purpose: '',               // việc đang chọn ngày ở tab Lịch ('' = không lọc)
       partner: loadPartner(),    // ngày sinh người xem tuổi cùng (tab Tuổi), chỉ máy này
       dirty: { chart: true, cal: true, age: true, trade: true, dich: true, bazi: true },
-      dichMode: 'sym', dichAt: Date.now(),
+      dichMode: 'sym', dichAt: Date.now(), coins: null,
     };
     const panel = $('tv-panel');
     const tabs = Array.from(document.querySelectorAll('.tv-tabs [role="tab"]'));
@@ -211,7 +211,15 @@
           '<p class="tv-hint">Ngày đạt: hoàng đạo, trực hợp với việc, không Tam nương hay Nguyệt kỵ' + (S.birth ? ', không xung tuổi bạn' : '') + '.</p></div>' : '') +
         '<p class="tv-hint"><i class="tv-dot hd"></i> ngày hoàng đạo · <i class="tv-dot moon"></i> mùng 1, rằm · <i class="tv-dot off"></i> sàn nghỉ lễ' +
           (birthYear ? ' · <i class="tv-dot xung"></i> ngày xung tuổi ' + esc(birthYear.year.name) : '') + '</p>' +
-        '</div>' + dayHtml(sel, birthYear);
+        '</div>' + dayHtml(sel, birthYear) + termsHtml(S.cal.y);
+    }
+    function termsHtml(yy) {
+      const list = P.solarTerms(yy);
+      const t = now();
+      const next = list.find((x) => x.jd >= t.jd);
+      return '<details class="tv-card tv-terms"><summary>24 tiết khí năm ' + yy + '</summary><div class="tv-terms-grid">' +
+        list.map((x) => '<button type="button" class="tv-term' + (next && x.jd === next.jd ? ' next' : '') + '" data-jd="' + x.jd + '"><b>' + esc(x.name) + '</b><span>' + x.d + '/' + x.m + '</span></button>').join('') +
+        '</div><p class="tv-hint">Ngày giao tiết theo giờ Việt Nam. Bấm để xem ngày.</p></details>';
     }
     function dayOfJd(jd) { const x = P.jdToDate(jd); return P.day(x.d, x.m, x.y); }
     function dayHtml(d, c) {
@@ -292,11 +300,24 @@
           '<p><span class="tv-tone ' + v.cuuDieu.tone + '">Sao ' + esc(v.cuuDieu.name) + '</span> ' + esc(v.cuuDieu.text) + '</p>' +
           (warn.length ? '<ul class="tv-lines">' + warn.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '<p>Không phạm Thái Tuế, Tam tai hay Kim Lâu.</p>') +
           '<p class="tv-hint">Tam tai của tuổi rơi vào các năm ' + esc(v.tamTaiYears.join(', ')) + '.</p></div>' +
+        buildHtml(v.year) +
         yearsHtml(v.year) +
         '<div class="tv-card tv-two"><div><h3>Tuổi hợp làm ăn</h3><ol class="tv-plist">' + partners(a.partners.best) + '</ol></div>' +
           '<div><h3>Tuổi nên dè chừng</h3><ol class="tv-plist">' + partners(a.partners.worst) + '</ol></div>' +
           '<p class="tv-hint tv-span">Xét tam hợp, lục hợp, xung, hại của chi; ngũ hành nạp âm; can hợp, can xung. Trong khoảng 12 năm trước và sau năm sinh.</p></div>' +
         coupleHtml();
+    }
+    function buildHtml(from) {
+      const list = [];
+      for (let y = from; y < from + 12; y++) { const b = P.buildYear(S.birth, y); if (b) list.push(b); }
+      if (!list.length) return '';
+      const cur = list[0];
+      const good = list.filter((b) => b.ok).map((b) => b.year);
+      return '<div class="tv-card"><h3>Tuổi làm nhà, động thổ</h3>' +
+        '<p>Năm ' + cur.year + ' (' + esc(cur.name) + ', ' + cur.tuoi + ' tuổi mụ): ' + (cur.ok ? '<b class="up">không phạm Kim Lâu, Hoang Ốc, Tam tai</b>, hợp làm nhà.' :
+          '<b class="down">phạm ' + esc(cur.bad.join(', ')) + '</b>, dân gian thường mượn tuổi người khác để động thổ.') + '</p>' +
+        '<p>Hoang Ốc năm nay: <b>' + esc(cur.hoangOc ? cur.hoangOc.name : '—') + '</b>. Các năm đẹp trong 12 năm tới: ' + (good.length ? '<b>' + good.join(', ') + '</b>' : 'không có') + '.</p>' +
+        '<p class="tv-hint">Xét theo tuổi mụ: Kim Lâu (chia 9 dư 1, 3, 6, 8), Hoang Ốc (Nhất Cát, Nhì Nghi, Tứ Tấn Tài là tốt), Tam tai. Chọn ngày động thổ ở tab Lịch.</p></div>';
     }
     function yearsHtml(from) {
       const rows = P.years(S.birth, from, 10);
@@ -306,6 +327,7 @@
           const notes = [];
           if (r.tamTai) notes.push('Tam tai');
           if (r.kimLau) notes.push('Kim Lâu');
+          if (r.hoangOc && !r.hoangOc.good) notes.push(r.hoangOc.name);
           r.thaiTue.forEach((t) => notes.push(t));
           return '<tr><td><b>' + r.year + '</b><small>' + esc(r.name) + '</small></td><td class="num">' + r.tuoi + '</td><td>' + esc(r.tieuHan) + '</td>' +
             '<td class="st-' + r.cuuDieu.tone + '">' + esc(r.cuuDieu.name) + '</td><td>' + esc(notes.join(', ') || '—') + '</td>' +
@@ -436,16 +458,38 @@
 
     // ---------- Kinh Dịch (Mai Hoa Dịch số) ----------
     function hexSvg(h, moving) {
+      const mvs = Array.isArray(moving) ? moving : [moving];
       const rows = h.lines.map(function (b, i) {
         const y = 4 + (5 - i) * 12;
-        const mv = moving === i + 1;
+        const mv = mvs.indexOf(i + 1) >= 0;
         const bar = b ? '<rect x="4" y="' + y + '" width="72" height="7" rx="2"/>'
           : '<rect x="4" y="' + y + '" width="31" height="7" rx="2"/><rect x="45" y="' + y + '" width="31" height="7" rx="2"/>';
         return '<g class="' + (mv ? 'mv' : '') + '">' + bar + (mv ? '<circle cx="86" cy="' + (y + 3.5) + '" r="3.5"/>' : '') + '</g>';
       }).join('');
       return '<svg class="tv-hexsvg" viewBox="0 0 94 78" aria-hidden="true">' + rows + '</svg>';
     }
+    function coinHtml() {
+      const c = S.coins;
+      const bar = '<div class="tv-dich-bar"><div class="seg" role="radiogroup" aria-label="Cách gieo">' +
+        '<button type="button" data-dmode="sym" role="radio" aria-checked="false">Theo mã ' + esc(S.sym) + '</button>' +
+        '<button type="button" data-dmode="time" role="radio" aria-checked="false">Theo giờ</button>' +
+        '<button type="button" data-dmode="coin" role="radio" aria-checked="true" class="active">Ba đồng xu</button></div>' +
+        '<button type="button" class="btn btn-sm btn-primary" data-dcoin="1">' + (c ? 'Gieo lại' : 'Gieo 6 lần') + '</button></div>';
+      if (!c) return bar + '<div class="tv-empty"><p>Tĩnh tâm nghĩ về điều muốn hỏi (ví dụ có nên mua ' + esc(S.sym) + ' không), rồi bấm Gieo 6 lần.</p></div>';
+      const nm = { 6: 'lão âm, động', 7: 'thiếu dương', 8: 'thiếu âm', 9: 'lão dương, động' };
+      const card = (label, h, mv) => '<div class="tv-hexcard"><span class="tp-kicker">' + label + '</span>' + hexSvg(h, mv) +
+        '<b>' + esc(h.name) + '</b><span class="tv-hint">' + esc(h.full) + ' · quẻ số ' + h.n + '</span><p>' + esc(h.text) + '</p></div>';
+      return bar + '<div class="tv-hexrow tv-hexrow-2">' + card('Quẻ chủ', c.main, c.moving) + (c.bien ? card('Quẻ biến', c.bien, []) : '<div class="tv-hexcard"><span class="tp-kicker">Không có hào động</span><p>Quẻ tĩnh: đọc lời quẻ chủ là đủ.</p></div>') + '</div>' +
+        '<div class="tv-card"><h3>Sáu lần gieo (từ dưới lên)</h3><ol class="tv-coins-list">' + c.throws.map((t, i) =>
+          '<li><span class="tv-coinrow">' + t.map((v) => '<i class="' + (v === 3 ? 'ngua' : 'sap') + '" title="' + (v === 3 ? 'ngửa' : 'sấp') + '"></i>').join('') + '</span> Hào ' + (i + 1) + ': ' + c.sums[i] + ' (' + nm[c.sums[i]] + ')</li>').join('') + '</ol>' +
+        '<p class="tv-hint">Ngửa tính 3, sấp tính 2. Hào 6 và 9 là hào động, đổi âm dương để ra quẻ biến. ' + (c.moving.length ? 'Hào động: ' + c.moving.join(', ') + '.' : '') + '</p></div>';
+    }
+    function secureRand() {
+      if (root.crypto && root.crypto.getRandomValues) { const a = new Uint32Array(1); root.crypto.getRandomValues(a); return a[0] / 4294967296; }
+      return Math.random();
+    }
     function dichHtml() {
+      if (S.dichMode === 'coin') return coinHtml();
       const sym = S.sym;
       const extra = S.dichMode === 'sym' ? P.symbolNumber(sym) : 0;
       const r = P.castMaiHoa(S.dichAt, extra);
@@ -458,7 +502,8 @@
         bad: 'Với ' + sym + ', quẻ khuyên chờ thêm, giảm rủi ro, chưa vội mở vị thế mới.' }[r.verdict.tone];
       return '<div class="tv-dich-bar"><div class="seg" role="radiogroup" aria-label="Cách gieo">' +
           '<button type="button" data-dmode="sym" role="radio" aria-checked="' + (S.dichMode === 'sym') + '"' + (S.dichMode === 'sym' ? ' class="active"' : '') + '>Theo mã ' + esc(sym) + '</button>' +
-          '<button type="button" data-dmode="time" role="radio" aria-checked="' + (S.dichMode === 'time') + '"' + (S.dichMode === 'time' ? ' class="active"' : '') + '>Theo giờ</button></div>' +
+          '<button type="button" data-dmode="time" role="radio" aria-checked="' + (S.dichMode === 'time') + '"' + (S.dichMode === 'time' ? ' class="active"' : '') + '>Theo giờ</button>' +
+          '<button type="button" data-dmode="coin" role="radio" aria-checked="false">Ba đồng xu</button></div>' +
           '<button type="button" class="btn btn-sm btn-primary" data-dcast="1">Gieo lại theo giờ hiện tại</button></div>' +
         '<div class="tv-card tv-dich-verdict"><span class="tv-tone ' + r.verdict.tone + '">' + esc(r.verdict.title) + '</span>' +
           '<p>' + esc(r.verdict.text) + '</p><p><b>' + esc(adv) + '</b></p>' +
@@ -522,6 +567,7 @@
       const dm = e.target.closest('[data-dmode]');
       if (dm) { S.dichMode = dm.dataset.dmode; markDirty(['dich']); return; }
       if (e.target.closest('[data-dcast]')) { S.dichAt = Date.now(); markDirty(['dich']); return; }
+      if (e.target.closest('[data-dcoin]')) { S.coins = P.castCoins(secureRand); markDirty(['dich']); return; }
       const pu = e.target.closest('[data-purpose]');
       if (pu) { S.purpose = S.purpose === pu.dataset.purpose ? '' : pu.dataset.purpose; markDirty(['cal']); return; }
       const pm = e.target.closest('[data-pmale]');
@@ -531,7 +577,13 @@
         return;
       }
       const jd = e.target.closest('[data-jd]');
-      if (jd) { S.calSel = +jd.dataset.jd; markDirty(['cal']); return; }
+      if (jd) {
+        S.calSel = +jd.dataset.jd;
+        const x = P.jdToDate(S.calSel);
+        S.cal = { y: x.y, m: x.m };
+        markDirty(['cal']);
+        return;
+      }
       const bk = e.target.closest('[data-sym]');
       if (bk && opts.onPick) opts.onPick(bk.dataset.sym);
     });

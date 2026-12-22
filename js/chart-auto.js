@@ -1,9 +1,10 @@
-// AI Art (trước là "Tự vẽ") trên Đồ thị kỹ thuật: tìm đỉnh / đáy rồi suy ra đường xu hướng, kênh giá, Fibonacci thoái lui / mở rộng,
+// AI Art (trước là "Tự vẽ") trên Đồ thị kỹ thuật: tìm đỉnh / đáy rồi suy ra 27 loại hình: đường xu hướng, kênh giá, Fibonacci thoái lui / mở rộng,
 // hỗ trợ / kháng cự, điểm xoay Pivot, mô hình giá, mô hình Harmonic, vùng cung cầu, Order block / FVG, khoảng trống giá, kênh hồi quy,
 // phân kỳ RSI / MACD, sóng Elliott (gợi ý), vùng khối lượng lớn, mô hình nến và kịch bản giao dịch.
 // Toàn bộ là thuật toán quy tắc cố định viết bằng code (không gọi mô hình ngôn ngữ), chạy trên máy người xem.
 // Phần tính (VST.chartAuto.analyze và các hàm con) là hàm thuần để kiểm thử bằng Node: tests/chart-auto.test.js.
 // Phần vẽ (overlay vstAuto*) chỉ đăng ký khi thư viện KLineChart đã nạp; chart.js tạo các hình theo kết quả phân tích.
+// Độ tin cậy được chỉnh theo kết quả đo trên giá thật (hàm calibrate); cách đo và bảng kết quả ở js/chart-auto-check.js.
 // Nến đầu vào: [{ timestamp, open, high, low, close, volume }] tăng dần theo thời gian. Mọi chỉ số `i` là vị trí nến trong mảng đó.
 window.VST = window.VST || {};
 
@@ -45,6 +46,7 @@ VST.chartAuto = (function () {
   // Bộ chọn nhanh trong hộp AI Art.
   const PRESETS = [
     { id: 'basic', label: 'Cơ bản', keys: ['trend', 'sr', 'patterns', 'plan'] },
+    { id: 'momentum', label: 'Theo đà', keys: ['struct', 'darvas', 'volx'] }, // nhóm duy nhất đo được hơn ngẫu nhiên (js/chart-auto-check.js MEASURED)
     { id: 'money', label: 'Dòng tiền', keys: ['struct', 'smc', 'liq', 'volx', 'avwap'] },
     { id: 'fibo', label: 'Fibonacci', keys: ['fib', 'fibExt', 'conf'] },
     { id: 'levels', label: 'Mức giá', keys: ['sr', 'keylv', 'conf', 'vp'] },
@@ -1057,7 +1059,7 @@ VST.chartAuto = (function () {
   function rr(entry, target, stop) { return entry > stop ? (target - entry) / (entry - stop) : null; }
 
   const MIN_RR = 1.5;
-  function scenarios(d, atr, zones, look) {
+  function scenarios(d, atr, zones, look, side) {
     const last = d.n - 1;
     const close = d.c[last], a = atr[last];
     const from = Math.max(0, d.n - look);
@@ -1072,7 +1074,8 @@ VST.chartAuto = (function () {
     const downTarget = sup[1] ? sup[1].hi : Math.max(S1.lo - range, S1.lo * 0.5);
     const up = { level: R1.hi, target: upTarget };
     const down = { level: S1.lo, target: downTarget };
-    // Hai cách mua: mua khi vượt kháng cự, hoặc mua khi về gần hỗ trợ. Chọn cách có tỷ lệ lời / lỗ tốt hơn.
+    // Hai cách mua: mua khi vượt kháng cự, hoặc mua khi về gần hỗ trợ. Đo trên giá quá khứ, mua về hỗ trợ kém hơn lệnh đặt bất kỳ,
+    // nhất là khi xu hướng đang giảm: ưu tiên cách vượt kháng cự nếu đủ lời / lỗ, và không gợi ý mua về hỗ trợ khi giá dưới MA50 đang xuống.
     // Cắt lỗ cách giá vào ít nhất 1 ATR để không bị nhiễu giá thường ngày quét mất (và tỷ lệ lời / lỗ không ảo).
     const brkEntry = R1.hi, pullEntry = Math.min(close, S1.hi + 0.2 * a);
     const brk = { kind: 'breakout', name: 'Mua khi vượt kháng cự', entry: brkEntry, target: upTarget, stop: Math.min(Math.max(S1.hi, brkEntry - 1.5 * a), brkEntry - a) };
@@ -1080,8 +1083,9 @@ VST.chartAuto = (function () {
     [brk, pull].forEach((t) => { t.rr = rr(t.entry, t.target, t.stop); t.targetPct = (t.target / t.entry - 1) * 100; t.stopPct = (t.stop / t.entry - 1) * 100; });
     // Lời / lỗ dưới 1,5 thì không vẽ lệnh mua: lãi kỳ vọng không đủ bù những lần cắt lỗ và phí, thuế.
     const valid = [brk, pull].filter((t) => t.rr != null && t.target > t.entry).sort((x, y) => y.rr - x.rr);
-    const trade = valid[0] && valid[0].rr >= MIN_RR ? valid[0] : null;
-    return { close: close, up: up, down: down, trade: trade, best: valid[0] ? valid[0].rr : null, alt: valid.filter((t) => t !== trade) };
+    const fit = valid.filter((t) => t.rr >= MIN_RR), noPull = side < 0 && fit.indexOf(pull) >= 0;
+    const trade = fit.indexOf(brk) >= 0 ? brk : noPull ? null : fit[0] || null;
+    return { close: close, up: up, down: down, trade: trade, skip: !trade && noPull ? 'xu hướng đang giảm nên không gợi ý mua về hỗ trợ' : null, best: valid[0] ? valid[0].rr : null, alt: valid.filter((t) => t !== trade) };
   }
 
   // ---------- 12. Fibonacci mở rộng ----------
@@ -1349,6 +1353,43 @@ VST.chartAuto = (function () {
   }
 
   // opts: { only: [khóa cần tính], rsi: mảng RSI có sẵn, macd: mảng đường MACD có sẵn }
+  // Xu hướng tại nến i: giá trên MA50 và MA50 đang lên → 1; dưới MA50 và MA50 đang xuống → −1; còn lại 0.
+  function trendSide(d) {
+    const sum = [0];
+    for (let i = 0; i < d.n; i++) sum.push(sum[i] + d.c[i]);
+    const ma = (e) => (sum[e + 1] - sum[e - 49]) / 50;
+    return (i) => { if (i < 60) return 0; const m = ma(i), up = m - ma(i - 10); return d.c[i] > m && up > 0 ? 1 : d.c[i] < m && up < 0 ? -1 : 0; };
+  }
+
+  // Chỉnh độ tin cậy theo kết quả đo trên giá thật: chỉ những khác biệt lặp lại ở cả 4 mẫu đo độc lập
+  // (3 nhóm 30 mã 2021–2026 và 50 mã 2016–2021, so với lệnh cùng chiều đặt ở phiên bất kỳ; cách đo ở js/chart-auto-check.js).
+  function calibrate(out, side) {
+    const adj = (x, by, note) => { x.conf = Math.max(0, Math.min(100, (x.conf || 0) + by)); if (note) x.why = (x.why || []).concat(note); };
+    const along = (i, dir) => side(i) * (dir === 'up' ? 1 : -1);
+    if (out.struct) out.struct.events.forEach((e) => {
+      const a = along(e.i, e.dir);
+      e.conf = 50;
+      adj(e, a > 0 ? 20 : a < 0 ? -10 : 0, a > 0 ? 'thuận xu hướng MA50, loại này đo trên giá quá khứ hơn ngẫu nhiên' : a < 0 ? 'ngược xu hướng MA50' : null);
+    });
+    (out.darvas || []).forEach((b) => { if (b.status !== 'open') { const a = along(b.i1, b.status); adj(b, a > 0 ? 12 : a < 0 ? -8 : 4, a > 0 ? 'phá hộp thuận xu hướng MA50' : a < 0 ? 'phá hộp ngược xu hướng MA50' : null); } });
+    (out.volx || []).forEach((v) => {
+      if (v.dir === 'flat') return;
+      const a = along(v.i, v.dir);
+      if (v.name === 'Hấp thụ bán') adj(v, -20, 'đo trên giá quá khứ: giá thường giảm tiếp chứ không bật lên');
+      else adj(v, a > 0 ? 12 : a < 0 ? -12 : 0, a > 0 ? 'thuận xu hướng MA50' : a < 0 ? 'ngược xu hướng MA50, hay sai' : null);
+    });
+    (out.candles || []).forEach((k) => {
+      if (k.type === 'hammer') adj(k, -30, 'đo trên giá quá khứ: sau mẫu Búa giá giảm tiếp nhiều hơn bật lên');
+      else if (along(k.i, k.dir) < 0) adj(k, -10, 'ngược xu hướng MA50, hay sai');
+    });
+    if (out.liq) {
+      out.liq.sweeps.forEach((v) => adj(v, -15, 'đo trên giá quá khứ: sau khi quét, giá đi tiếp nhiều hơn đảo chiều'));
+      out.liq.eq.forEach((v) => adj(v, -10, 'mức kiểu này hay bị xuyên qua hơn là giữ được'));
+    }
+    (out.sd || []).forEach((z) => { if (z.tests) adj(z, -8, 'đã bị thử lại, vùng chưa thử giữ tốt hơn'); });
+    if (out.trend) out.trend.lines.forEach((l) => { if (l.touches >= 3) adj(l, 0, 'chạm càng nhiều lần càng dễ bị phá ở lần tới'); });
+  }
+
   function analyze(bars, opts) {
     opts = opts || {};
     const want = (k) => !opts.only || opts.only.indexOf(k) >= 0;
@@ -1406,7 +1447,9 @@ VST.chartAuto = (function () {
       if (cf) out.conf = TL.confluence(d, atr, confSources(d, out, zones), 2);
     }
     if (want('fibFan')) out.fibFan = out.fib;
-    if (want('plan')) out.plan = scenarios(d, atr, zones, 150);
+    const side = trendSide(d);
+    if (want('plan')) out.plan = scenarios(d, atr, zones, 150, side(d.n - 1));
+    calibrate(out, side);
     out.atr = atr[d.n - 1];
     return out;
   }
@@ -1463,17 +1506,17 @@ VST.chartAuto = (function () {
         const t = x.trade;
         return 'Vượt ' + fp(x.up.level) + ' → ' + fp(x.up.target) + ', thủng ' + fp(x.down.level) + ' → ' + fp(x.down.target) +
           (t ? '. ' + t.name + ' ' + fp(t.entry) + ', mục tiêu ' + fp(t.target) + ', cắt lỗ ' + fp(t.stop) + ', lời/lỗ ' + (Math.round(t.rr * 10) / 10).toString().replace('.', ',')
-            : '. Chưa có điểm mua đạt lời/lỗ từ 1,5' + (x.best != null ? ' (cao nhất ' + (Math.round(x.best * 10) / 10).toString().replace('.', ',') + ')' : ''));
+            : x.skip ? '. Chưa vẽ lệnh mua: ' + x.skip : '. Chưa có điểm mua đạt lời/lỗ từ 1,5' + (x.best != null ? ' (cao nhất ' + (Math.round(x.best * 10) / 10).toString().replace('.', ',') + ')' : ''));
       }
     }
     return '';
   }
 
   // Độ tin cậy cao nhất trong một mục (null = mục không chấm điểm hoặc không có hình).
-  const LISTS = { trend: (x) => x.lines, smc: (x) => x.ob.concat(x.fvg), liq: (x) => x.eq.concat(x.sweeps) };
+  const LISTS = { trend: (x) => x.lines, smc: (x) => x.ob.concat(x.fvg), liq: (x) => x.eq.concat(x.sweeps), struct: (x) => x.events.slice(-1) };
   function topConf(r, key) {
     const x = r && r[key];
-    if (!x || ['pivot', 'keylv', 'gaps', 'plan', 'fibFan', 'struct'].indexOf(key) >= 0) return null;
+    if (!x || ['pivot', 'keylv', 'gaps', 'plan', 'fibFan'].indexOf(key) >= 0) return null;
     const l = (LISTS[key] ? LISTS[key](x) : Array.isArray(x) ? x : [x]).map((z) => z.conf).filter((c) => c != null);
     return l.length ? Math.max.apply(null, l) : null;
   }
@@ -1521,6 +1564,7 @@ VST.chartAuto = (function () {
 
   const api = {
     topConf: topConf, layoutLabels: layoutLabels, placeMarks: placeMarks,
+    REV: '2026-12-23.6', // đổi khi sửa thuật toán, hiện ở trang xem thử tests/aiart.html
     ITEMS: ITEMS, KEYS: KEYS, PRESETS: PRESETS, HARMONICS: HARMONICS, NAMES: NAMES, STATUS: STATUS, CONF_LEVELS: CONF_LEVELS, confName: confName, TUNE: TUNE, CANDLE_NAMES: CANDLE_NAMES,
     analyze: analyze, summary: summary,
     // Xuất để kiểm thử.
