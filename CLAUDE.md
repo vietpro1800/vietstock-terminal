@@ -35,6 +35,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   Đang dùng: Lọc mã (`scan`, `fx-scan`, `us-scan`), Lọc coin (`cr-scan`), Đọc báo, Danh mục giả lập (`paper`, `us-paper`), RRG (`rrg`, `us-rrg`, `fitpage-xl`),
   Quant (`quant`, `us-quant`, `fx-quant`, `cr-quant`, `fitpage-2xl` từ 1400px: form | kết quả | cột phụ, có kết quả mới thì `outTop()` đưa cột kết quả về đầu);
   Xếp hạng cơ bản giữ lớp riêng `body.prpage`. Màn hẹp: bảng kết quả Lọc mã / RRG, danh sách tài khoản và bảng quyền ở Quản trị có chiều cao tối đa, cuộn bên trong.
+  **Bảng cuộn ngang trên màn hẹp (< 900px)**: bảng trong `.table-scroll` (`table.board`), `.pp-table-wrap`, `.fxp-table-wrap` giữ cột đầu đứng yên (`position: sticky; left: 0`, nền `--stick-bg`); `.pr-table`, `.rrg-table`, `.bt-rank-table` giữ 2 cột đầu (cột 1 rộng `--stick-w`).
   Thẻ tin ở Đọc báo cao cố định (tiêu đề tối đa 3 dòng, tóm tắt 1 dòng, rê chuột xem đủ tiêu đề). Khung có thể cuộn riêng thì code đổi bộ lọc / chọn mục
   phải đưa khung đó về đầu (`scrollTop = 0`), vd. `listTop()` ở `reader-page.js`. Trang mới nhiều khung nên dùng các lớp này.
 - **Ưu tiên điện thoại (mobile-first)**: CSS viết cho màn hình hẹp trước, mở rộng bằng

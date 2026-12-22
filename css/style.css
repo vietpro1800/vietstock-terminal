@@ -1336,6 +1336,26 @@ select.input { appearance: none; padding-right: 32px;
   .bt-rank-ctrl { grid-template-columns: repeat(2, minmax(0, 240px)); }
 }
 .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+/* Màn hẹp (< 900px): bảng cuộn ngang giữ cột đầu (thường là Mã) đứng yên. Bảng có cột hẹp đứng trước (Hạng, ô tích)
+   giữ cả 2 cột đầu: cột 1 rộng cố định --stick-w, cột 2 dính ở left: --stick-w. Nền ô dính đục, hàng chẵn phủ thêm --row-alt. */
+@media (max-width: 899px) {
+  .table-scroll > table.board, .pp-table-wrap > table, .fxp-table-wrap > table { --stick-bg: var(--bg-panel); }
+  :is(.table-scroll > table.board, .pp-table-wrap > table, .fxp-table-wrap > table) > :is(thead, tbody) > tr > :first-child:not([colspan]),
+  :is(.pr-table, .rrg-table, .bt-rank-table) > :is(thead, tbody) > tr > :nth-child(2):not([colspan]) {
+    position: sticky; left: 0; z-index: 1; background: var(--stick-bg); box-shadow: inset -1px 0 0 var(--border);
+  }
+  :is(.table-scroll > table.board, .pp-table-wrap > table, .fxp-table-wrap > table) > thead > tr > :is(th, td) { z-index: 2; }
+  :is(.table-scroll > table.board, .pp-table-wrap > table, .fxp-table-wrap > table) > thead > tr > :first-child { z-index: 3; }
+  body:not(.pbpage):not(.fa):not(.hmpage) .panel :is(.table-scroll > table.board, .pp-table-wrap > table, .fxp-table-wrap > table) > tbody > tr:nth-child(even) > :is(:first-child, :nth-child(2)) {
+    --stick-bg: linear-gradient(var(--row-alt), var(--row-alt)), var(--bg-panel);
+  }
+  .pr-table, .bt-rank-table { --stick-w: 64px; }
+  .rrg-table { --stick-w: 40px; }
+  :is(.pr-table, .rrg-table, .bt-rank-table) > :is(thead, tbody) > tr > :first-child:not([colspan]) {
+    width: var(--stick-w); min-width: var(--stick-w); box-sizing: border-box; box-shadow: none;
+  }
+  :is(.pr-table, .rrg-table, .bt-rank-table) > :is(thead, tbody) > tr > :nth-child(2):not([colspan]) { left: var(--stick-w); }
+}
 .bt-table td { height: 36px; }
 .bt-table tr.bt-open td { background: var(--bg-hover); }
 .bt-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-bottom: 6px; font-size: 12px; color: var(--text-dim); }
@@ -3835,6 +3855,15 @@ span.sg-sell { color: var(--down); border: 1px solid var(--down); }
   .shell-user .ub-signout span { display: none; }
   .shell-status span:last-child { display: none; }
   .shell-status { padding: 0 4px; }
+}
+/* Điện thoại hẹp (360–419px): bỏ chữ "Stock" ở tên web, nút tròn 36px, khe 6px để thanh khung vẫn nằm 1 hàng. */
+@media (max-width: 419px) {
+  .shell-bar { gap: 0 6px; }
+  .shell-bar .brand span { display: none; }
+  .shell-bar .shell-fx-btn, .shell-user .ub-signout { width: 36px; height: 36px; min-height: 36px; }
+  .shell-user { gap: 4px; }
+  .shell-user .ub-accent-btn { width: 30px; }
+  .shell-mkt { min-width: 64px; }
 }
 .shell-theme-btn svg { width: 20px; height: 20px; stroke-width: 1.7; }
 .shell-theme-btn:hover { color: var(--text); }
