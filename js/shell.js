@@ -20,7 +20,7 @@
   let current = null;
   const mk = loadMarket(); // thị trường đang chọn trên thanh trên cùng + trang mở gần nhất của từng thị trường
 
-  VST.shell = { open: open, palette: openPalette, help: openHelp, tab: openTab, split: toggleSplit };
+  VST.shell = { open: open, palette: openPalette, help: openHelp, tab: openTab, split: toggleSplit, market: marketByIndex };
 
   // Đồng hồ chuẩn (js/clock.js): đo độ lệch giờ máy so với máy chủ web ngay khi vào và mỗi lần kiểm phiên bản;
   // trang con nhận độ lệch mới qua sự kiện storage.
@@ -178,6 +178,14 @@
     document.addEventListener('click', function (e) { if (!menu.hidden && !box.contains(e.target)) show(false); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !menu.hidden) { show(false); btn.focus(); } });
     window.addEventListener('blur', function () { show(false); });
+  }
+
+  // Alt+Shift+n: thị trường thứ n theo thứ tự MARKETS (bỏ qua nếu tài khoản không có trang ở đó).
+  function marketByIndex(n) {
+    const m = MARKETS[n - 1];
+    if (!m || !allowed) return;
+    if (!pagesOf(m.id).length) { toast('Tài khoản chưa được mở thị trường ' + m.label + '.'); return; }
+    if (m.id !== mk.market) gotoMarket(m.id);
   }
 
   function gotoMarket(id) {
@@ -911,6 +919,7 @@
       else if (VST.auth.isHelpKey && VST.auth.isHelpKey(e)) { e.preventDefault(); openHelp(); }
       else if (VST.auth.tabKey && VST.auth.tabKey(e)) { e.preventDefault(); openTab(VST.auth.tabKey(e)); }
       else if (VST.auth.isSplitKey && VST.auth.isSplitKey(e)) { e.preventDefault(); toggleSplit(); }
+      else if (VST.auth.marketKey && VST.auth.marketKey(e)) { e.preventDefault(); marketByIndex(VST.auth.marketKey(e)); }
     });
   }
 
@@ -926,7 +935,7 @@
   const HELP = [
     { title: 'Chung', keys: [
       [['Ctrl', 'K'], 'Tìm nhanh mã hoặc trang (⌘ K trên Mac)'], [['/'], 'Tìm nhanh mã hoặc trang'],
-      [['?'], 'Mở bảng phím tắt này'], [['Alt', '1–9'], 'Mở tab thứ 1–9 trên thanh'], [['Nhấn đúp tiêu đề'], 'Phóng to / thu nhỏ một khung (máy tính)'], [['Chuột phải vào mã'], 'Menu: Đồ thị, Tổng quan, Hội chẩn, Theo dõi, Sao chép'], [['Alt', '\\'], 'Chia đôi / bỏ chia đôi màn hình (từ 1200px)'], [['Alt', 'W'], 'Mở / đóng danh mục theo dõi nổi (từ 1200px)'], [['Chuột phải tiêu đề bảng'], 'Sao chép bảng (dán vào Excel) hoặc tải CSV'], [['Esc'], 'Đóng hộp đang mở'] ] },
+      [['?'], 'Mở bảng phím tắt này'], [['Alt', '1–9'], 'Mở tab thứ 1–9 trên thanh'], [['Alt', 'Shift', '1–4'], 'Đổi thị trường: CK VN, Forex & Vàng, Coin, CK Mỹ'], [['Nhấn đúp tiêu đề'], 'Phóng to / thu nhỏ một khung (máy tính)'], [['Chuột phải vào mã'], 'Menu: Đồ thị, Tổng quan, Hội chẩn, Theo dõi, Sao chép'], [['Alt', '\\'], 'Chia đôi / bỏ chia đôi màn hình (từ 1200px)'], [['Alt', 'W'], 'Mở / đóng danh mục theo dõi nổi (từ 1200px)'], [['Chuột phải tiêu đề bảng'], 'Sao chép bảng (dán vào Excel) hoặc tải CSV'], [['Esc'], 'Đóng hộp đang mở'] ] },
     { title: 'Ô tìm nhanh', keys: [[['↑', '↓'], 'Chọn kết quả'], [['Enter'], 'Mở kết quả đang chọn']] },
     { title: 'Đồ thị kỹ thuật', keys: [
       [['A–Z', '0–9'], 'Gõ thẳng để tìm mã, Enter đổi mã ô đang chọn'],
