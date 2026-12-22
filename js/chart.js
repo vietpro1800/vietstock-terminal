@@ -3030,7 +3030,7 @@ window.VST = window.VST || {};
         x.labels.forEach((l) => add('vstAutoMark', [pt(l.i, l.price)], { text: l.label, color: l.label === 'HH' || l.label === 'HL' ? P.up : P.down, pos: l.type === 'H' ? 'above' : 'below', shape: 'none', plain: true }));
         x.events.forEach((e) => {
           const up = e.dir === 'up';
-          about(e.type + (up ? ' tăng ' : ' giảm ') + fp(e.price), { why: [e.type === 'BOS' ? 'phá vỡ theo xu hướng đang có' : 'phá ngược xu hướng, dấu hiệu đổi chiều đầu tiên'] });
+          about(e.type + (up ? ' tăng ' : ' giảm ') + fp(e.price), { conf: e.conf, why: [e.type === 'BOS' ? 'phá vỡ theo xu hướng đang có' : 'phá ngược xu hướng, dấu hiệu đổi chiều đầu tiên'].concat(e.why || []) });
           add('vstAutoLine', [pt(e.from, e.price), pt(e.i, e.price)], { color: up ? P.up : P.down, size: e.type === 'CHoCH' ? 1.5 : 1, dash: e.type === 'CHoCH', text: e.type, textAt: 'mid', plain: true, textDy: up ? -8 : 9 });
         });
         if (x.hold) {
