@@ -55,6 +55,11 @@
     VST.symbolReportView.base = '../';
     const show = () => VST.symbolReportView.open('ABC', async () => VST.sampleReport({ drift: q.get('drift') ? +q.get('drift') : undefined }));
     $('srp').addEventListener('click', show);
+    if (q.get('report') === 'watch') {
+      document.querySelector('main').textContent = '';
+      VST.symbolReportView.open('danh mục theo dõi', async () => VST.sampleWatch(+q.get('n') || 18), { script: 'watch-report.js', api: 'watchReport', file: 'DanhMuc' });
+      return;
+    }
     if (q.get('report')) { document.querySelector('main').textContent = ''; show(); return; }
   }
   if ($('bav')) new VST.BreadthAdvCard({ body: $('bav'), note: $('bav-note'), source: source }).setStore({ dates: dates, syms: syms });
