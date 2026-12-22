@@ -1533,7 +1533,8 @@
 
   // ---------- Tín hiệu hôm nay ----------
   // Mã có tín hiệu mua / bán ở phiên cuối (trong `maxAgeDays` ngày gần nhất). Trả về { buy: [mã], sell: [mã], time }.
-  function todaySignals(def, data, maxAgeDays) {
+  // minValue (tùy chọn): bỏ tín hiệu mua của mã có GTGD TB 20 phiên dưới mức này, như backtest.
+  function todaySignals(def, data, maxAgeDays, minValue) {
     const sf = signalFn(def);
     let lastT = 0;
     data.symbols.forEach(function (s) { const b = data.bars[s]; if (b && b.length) lastT = Math.max(lastT, b[b.length - 1].time); });
@@ -1543,7 +1544,7 @@
       if (!b || b.length < 2 || lastT - b[b.length - 1].time > (maxAgeDays || 5) * DAY) return;
       const sig = sf.fn(b, { index: data.index });
       const i = b.length - 1;
-      if (sig.entry[i] && !sig.exit[i]) buy.push(s);
+      if (sig.entry[i] && !sig.exit[i]) { if (!(minValue > 0) || avgValue(b, i, 20) >= minValue) buy.push(s); }
       else if (sig.exit[i]) sell.push(s);
     });
     return { buy: buy, sell: sell, time: lastT };

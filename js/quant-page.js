@@ -1501,7 +1501,7 @@ VST.auth.guard().then(function (ctx) {
   function renderToday(conf, data) {
     const box = $('qt-today');
     let sig;
-    try { sig = Q.todaySignals(defOf(conf), data, 5); } catch (e) { box.innerHTML = '<p class="dim small">' + esc(messageOf(e)) + '</p>'; return; }
+    try { sig = Q.todaySignals(defOf(conf), data, 5, conf.universe === 'symbol' ? 0 : minValueOf(conf.minValue)); } catch (e) { box.innerHTML = '<p class="dim small">' + esc(messageOf(e)) + '</p>'; return; }
     $('qt-today-date').textContent = sig.time ? 'phiên ' + fmtDate(sig.time) : '';
     const list = function (arr, cls, label) {
       if (!arr.length) return '<p class="dim small">' + label + ': không có mã nào.</p>';
