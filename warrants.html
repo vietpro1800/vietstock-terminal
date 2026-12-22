@@ -100,9 +100,9 @@
           <label class="cwp-f cwk-range"><span id="cwk-target"></span><input type="range" min="-20" max="40" step="1" data-k="moveR" aria-label="Thay đổi giá cổ phiếu cơ sở"></label>
         </div>
         <div id="cwk-sum" aria-live="polite"></div>
-        <h3 class="fup-sub">Lãi nếu đúng (dọc) và lỗ nếu đứng yên (ngang)</h3>
+        <div id="cwk-view" class="seg cwk-view" role="group" aria-label="Biểu đồ"><button type="button" data-view="win" title="Dọc: lãi nếu đúng. Ngang: lãi lỗ nếu cổ phiếu đứng yên">Lãi và rủi ro</button><button type="button" data-view="iv" title="Dọc: biến động ngụ ý. Ngang: giá thực hiện so với giá hiện tại">Mã nào đang rẻ</button></div>
         <div id="cwk-chart"></div>
-        <p class="cwp-hint">Giả định biến động ngụ ý giữ nguyên, đã trừ phí mua bán và thuế. Chấm càng cao và càng về bên phải càng tốt.</p>
+        <p id="cwk-hint" class="cwp-hint"></p>
       </section>
       <section class="panel cwk-list fit-col">
         <h2>Xếp hạng</h2>
