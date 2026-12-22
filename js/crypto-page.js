@@ -1039,6 +1039,22 @@ VST.auth.guard().then(function (ctx) {
       const row = state.byId[detail.id];
       if (row && openChart(row.symbol)) dlg.close();
     });
+    // Báo cáo mã 1 trang (js/world-report.js, nạp khi bấm): nến ngày Binance, chỉ ngày đã chốt (UTC).
+    $('cr-dt-report').addEventListener('click', function () {
+      const row = state.byId[detail.id], sym = row && chartOf(row.symbol);
+      if (!sym) return;
+      dlg.close();
+      VST.symbolReportView.open(row.symbol, async function () {
+        const w = new VST.WorldSource(), tf = { resolution: 'D', days: 900 }, today = Math.floor(Date.now() / 86400000) * 86400, done = function (l) { return l.filter(function (b) { return b.time < today; }); };
+        const got = await Promise.all([w.getHistory(sym, tf), sym === 'BTCUSD' ? null : w.getHistory('BTCUSD', tf).catch(function () { return null; })]);
+        const bars = done(got[0]), l = bars[bars.length - 1] || { close: 1 };
+        const top = state.rows.filter(function (r) { return r.cap > 0 && chartOf(r.symbol); }).slice(0, 5);
+        if (top.indexOf(row) < 0) top.push(row);
+        return VST.worldReport.prepare({ symbol: row.symbol, name: row.name, sub: row.rank ? 'Hạng ' + row.rank + ' theo vốn hóa' : 'Coin', bars: bars, index: got[1] ? done(got[1]) : null, indexName: 'Bitcoin', ppy: 365, year: 365, dec: Math.min(8, VST.assets.decimalsFor(l.close)),
+          kv: [['Vốn hóa', cr.fmtBig(row.cap, 'USD')], ['KL 24 giờ', cr.fmtBig(row.vol, 'USD')]], note: 'Giá theo USD trên Binance, mỗi ngày chốt lúc 7 giờ sáng giờ Việt Nam.',
+          peers: { title: 'Coin vốn hóa lớn, 24 giờ', rows: top.map(function (r) { return { symbol: r.symbol, name: r.name, pct: r.chg24h == null ? null : r.chg24h / 100, cap: cr.fmtBig(r.cap, 'USD') }; }) } });
+      }, { script: 'world-report.js', api: 'worldReport', also: [['fear-greed.js', 'fearGreed']] });
+    });
     $('cr-dt-star').addEventListener('click', function () {
       const id = detail.id;
       if (!id) return;
@@ -1106,6 +1122,7 @@ VST.auth.guard().then(function (ctx) {
         '<span class="cr-news-m dim">' + esc(it.source || '') + (it.time ? ' · ' + ago(it.time * 1000) : '') + '</span></li>';
     }).join('') : '<li class="state-msg is-empty">Chưa có tin nhắc tới ' + esc(row.name) + ' trong 7 ngày gần nhất.</li>';
     $('cr-dt-chart').disabled = !chartOf(row.symbol);
+    $('cr-dt-report').disabled = !chartOf(row.symbol) || !VST.symbolReportView;
     $('cr-al-msg').textContent = '';
     if (pa) { fillAlertValue(); renderAlerts(); }
     if (!$('cr-detail').open) $('cr-detail').showModal();

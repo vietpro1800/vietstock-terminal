@@ -879,6 +879,17 @@ VST.auth.guard().then(function (ctx) {
   if ($('fxp-detail')) {
     $('fxp-dt-close').addEventListener('click', function () { $('fxp-detail').close(); });
     $('fxp-detail').addEventListener('click', function (e) { if (e.target === this) this.close(); });
+    // Báo cáo mã 1 trang (js/world-report.js, nạp khi bấm): nến ngày ECB / Binance, không có khối lượng.
+    $('fxp-dt-report').hidden = !VST.symbolReportView;
+    $('fxp-dt-report').addEventListener('click', function () {
+      const p = detail.pair, x = F.parts(p);
+      $('fxp-detail').close();
+      VST.symbolReportView.open(F.label(p), async function () {
+        const today = Math.floor(Date.now() / 86400000) * 86400;
+        const bars = (await new VST.WorldSource().getHistory(p, { resolution: 'D', days: 900 })).filter(function (b) { return b.time < today && new Date(b.time * 1000).getUTCDay() % 6 !== 0; });
+        return VST.worldReport.prepare({ symbol: F.label(p), name: (F.NAMES[x.base] || x.base) + ' / ' + (F.NAMES[x.quote] || x.quote), sub: 'Forex & Vàng', bars: bars, index: null, indexName: '', ppy: 260, year: 260, dec: F.decimals(p), hasVol: false, kv: [], peers: null, note: '' });
+      }, { script: 'world-report.js', api: 'worldReport', also: [['fear-greed.js', 'fearGreed']] });
+    });
     $('fxp-dt-chart').addEventListener('click', function () { $('fxp-detail').close(); openChart(detail.pair); });
     $('fxp-dt-star').addEventListener('click', function () {
       const i = state.watch.indexOf(detail.pair);

@@ -1,13 +1,13 @@
 // Lớp phủ xem báo cáo mã 1 trang (js/symbol-report.js) ở trang Tổng quan: nạp js/tech-report.js + js/symbol-report.js khi bấm lần đầu,
 // vẽ báo cáo trong iframe (tài liệu riêng, css/symbol-report.css), nút In / lưu PDF (mở tab riêng rồi tự in; bị chặn pop-up thì in tại chỗ), Esc đóng.
-// open(tên, collect, { script, api, file, empty }) dùng cho báo cáo khác cùng kiểu (js/watch-report.js): api = tên trong VST có build / render.
+// open(tên, collect, { script, api, file, empty, also }) dùng cho báo cáo khác cùng kiểu (js/watch-report.js): api = tên trong VST có build / render; also = [[tệp, tên trong VST]] cần thêm.
 // VST.symbolReportView.open(symbol, collect): collect() → dữ liệu cho VST.symbolReport.build (gọi sau khi đã nạp đủ script) hoặc ném lỗi có câu tiếng Việt.
 window.VST = window.VST || {};
 
 (function () {
   let box = null, html = '', name = '', back = null;
 
-  function version() { const m = /\?v=(\d+)/.exec((document.querySelector('script[src*="overview-page.js"]') || {}).src || ''); return '?v=' + (m ? m[1] : Date.now()); }
+  function version() { const m = /\?v=(\d+)/.exec((document.querySelector('script[src*="symbol-report-view.js"]') || {}).src || ''); return '?v=' + (m ? m[1] : Date.now()); }
   function need(file, has) {
     if (has()) return Promise.resolve();
     return new Promise(function (ok, no) {
@@ -71,6 +71,7 @@ window.VST = window.VST || {};
       await need('indicators.js', () => !!VST.indicators);
       await need('tech-report.js', () => !!VST.techReport);
       await need('symbol-report.js', () => !!VST.symbolReport);
+      for (const x of o.also || []) await need(x[0], () => !!VST[x[1]]);
       if (o.script) await need(o.script, () => !!VST[o.api]);
       const api = VST[o.api || 'symbolReport'];
       const r = api.build(await collect());
