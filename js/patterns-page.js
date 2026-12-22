@@ -36,10 +36,15 @@ VST.auth.guard().then(function (ctx) {
     VST.usUniverse.stocks.forEach((r) => { usSector[r[0]] = lab[r[3]] || ''; });
   }
 
+  // Danh mục theo dõi của Đồ thị kỹ thuật (vst.board.v1), chỉ mã cổ phiếu trong 3 sàn.
+  function watching() {
+    const W = VST.watchlist, v = W ? read(W.KEY) : null;
+    return new Set(W ? W.clean(v && Array.isArray(v.list) ? v.list : null, VST.config.boardSymbols || []).filter((s) => uni.info[s]) : []);
+  }
   // Phạm vi. VN: tải cả ba sàn một lần rồi lọc tại chỗ; thị trường khác: mỗi nhóm là một danh sách mã, chọn nhóm lớn thì tải thêm.
   const SCOPES = MK
     ? MK.universes.map((u) => { const x = M.universe(MK, u.id); return { id: u.id, label: x.label, symbols: x.symbols, test: ((set) => (r) => set.has(r.s))(new Set(x.symbols)) }; })
-    : [{ id: '', label: 'Cả ba sàn', test: null, count: uni.all.length }]
+    : [{ id: '', label: 'Cả ba sàn', test: null, count: uni.all.length }, { id: 'watch', label: '★ Danh mục theo dõi', count: watching().size, test: (r) => watching().has(r.s) }]
       .concat(Object.keys(EX).map((e) => ({ id: 'ex:' + e, label: 'Sàn ' + EX[e], count: uni.count[e], test: (r) => uni.info[r.s].exchange === e })))
       .concat(uni.sectors.map((s) => ({ id: s.id, label: s.name, count: s.symbols.length, test: (r) => uni.info[r.s].sector === s.name, sector: true })));
   const exRank = { hose: 0, hnx: 1, upcom: 2 };
@@ -65,6 +70,7 @@ VST.auth.guard().then(function (ctx) {
     live: saved.live !== false,
     edge: !!saved.edge,
     liq: mc.liq ? oneOf(saved.liq, mc.liq, mc.defLiq) : 0,
+    onlyNew: false, seen: null, mySets: P.saved.clean(read(KEY + '.sets')),
     conf: saved.conf >= 0 && saved.conf <= 90 ? +saved.conf : 0,
     days: oneOf(saved.days, DAYS, DAYS[0]), tf: saved.tf === 'W' ? 'W' : 'D',
     view: saved.view === 'cards' ? 'cards' : 'table',
@@ -124,6 +130,19 @@ VST.auth.guard().then(function (ctx) {
       const b = e.target.closest('[data-preset]');
       if (b) { applyPreset(b.dataset.preset); changed(); }
     });
+    $('ptn-sets').addEventListener('click', function (e) {
+      const x = e.target.closest('[data-del]'), b = e.target.closest('[data-set]');
+      if (x) { state.mySets = P.saved.remove(state.mySets, x.dataset.del); write(KEY + '.sets', state.mySets); renderSets(); } else if (b) applySet(b.dataset.set);
+    });
+    $('ptn-save').addEventListener('click', function () {
+      const q = P.saved.save(state.mySets, $('ptn-save-name').value, Object.assign({}, state, { ids: Array.from(state.ids) }));
+      $('ptn-save-msg').textContent = q.error || 'Đã lưu.';
+      if (q.error) return;
+      state.mySets = q.list; $('ptn-save-name').value = '';
+      write(KEY + '.sets', q.list); renderSets();
+    });
+    $('ptn-save-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('ptn-save').click(); } });
+    box0('ptn-new', 'onlyNew', (v) => { if (v) { state.within0 = state.within; state.within = 10; state.onlyForming = false; } else if (state.within0) { state.within = state.within0; state.within0 = 0; } });
     $('ptn-scope').addEventListener('change', function () { state.scope = this.value; changed(); if (MK && scopeSymbols().some((s) => !state.loaded.has(s))) load(); });
     seg('ptn-within', (v) => { state.within = +v; state.onlyForming = false; changed(); });
     seg('ptn-tf', (v) => { if (v === state.tf) return; state.tf = v; useOldStats(); changed(); load(true); });
@@ -132,7 +151,7 @@ VST.auth.guard().then(function (ctx) {
     seg('ptn-h', (v) => { state.h = +v; changed(true); });
     seg('ptn-sdir', (v) => { state.sdir = +v; changed(true); });
     seg('ptn-rg', (v) => { state.rg = v; changed(true); });
-    const box = (id, key, fn) => $(id).addEventListener('change', function () { state[key] = this.checked; if (fn) fn(this.checked); changed(); });
+    const box = box0;
     box('ptn-forming', 'forming', (v) => { if (!v) state.onlyForming = false; });
     box('ptn-only-forming', 'onlyForming', (v) => { if (v) state.forming = true; });
     box('ptn-live', 'live');
@@ -196,6 +215,25 @@ VST.auth.guard().then(function (ctx) {
     window.addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(drawDetailChart, 150); });
   }
 
+  function box0(id, key, fn) { $(id).addEventListener('change', function () { state[key] = this.checked; if (fn) fn(this.checked); changed(); }); }
+
+  function renderSets() {
+    $('ptn-sets').innerHTML = state.mySets.map((x) => '<span class="ptn-set"><button type="button" data-set="' + esc(x.name) + '">' + esc(x.name) + '</button><button type="button" data-del="' + esc(x.name) + '" aria-label="Xóa bộ lọc ' + esc(x.name) + '">×</button></span>').join('');
+    $('ptn-sets').hidden = !state.mySets.length;
+  }
+  function applySet(name) {
+    const x = state.mySets.find((q) => q.name === name);
+    if (!x) return;
+    const v = x.set, before = state.scope;
+    state.ids = new Set(v.ids.filter((id) => USABLE.some((p) => p.id === id)));
+    ['within', 'forming', 'onlyForming', 'live', 'edge', 'conf'].forEach((k) => { state[k] = v[k]; });
+    if (mc.liq && mc.liq.indexOf(v.liq) >= 0) state.liq = v.liq;
+    if (SCOPES.some((q) => q.id === v.scope)) state.scope = v.scope;
+    state.preset = null; state.onlyNew = false;
+    changed();
+    if (MK && state.scope !== before && scopeSymbols().some((q) => !state.loaded.has(q))) load();
+  }
+
   function seg(id, fn) {
     $(id).addEventListener('click', (e) => { const b = e.target.closest('button[data-v]'); if (b) fn(b.dataset.v); });
   }
@@ -217,6 +255,9 @@ VST.auth.guard().then(function (ctx) {
     $('ptn-days').value = String(state.days);
     $('ptn-back').value = String(state.back);
     $('ptn-forming').checked = state.forming; $('ptn-only-forming').checked = state.onlyForming; $('ptn-live').checked = state.live; $('ptn-edge').checked = state.edge;
+    const nw = state.seen && state.seen.prev && !state.back;
+    $('ptn-new').checked = state.onlyNew && nw; $('ptn-new').disabled = !nw;
+    $('ptn-new-text').textContent = nw ? 'Chỉ tín hiệu mới từ sau ' + dayText(state.seen.prev).slice(0, 5) + ' (lần xem trước)' : 'Chỉ tín hiệu mới từ lần xem trước';
     $('ptn-conf').value = state.conf; $('ptn-conf-val').textContent = state.conf;
     $('ptn-groups').querySelectorAll('[data-pat]').forEach((c) => { c.checked = state.ids.has(c.dataset.pat); });
     $('ptn-groups').querySelectorAll('[data-group]').forEach(function (c) {
@@ -409,6 +450,12 @@ VST.auth.guard().then(function (ctx) {
     };
     const onStats = function (stats) {
       if (run !== state.run) return;
+      if (!state.back && state.rows.length) { // mốc lần xem trước, để đánh dấu tín hiệu mới
+        const k = KEY + (isW() ? '.w' : '') + '.seen';
+        state.seen = P.seen(read(k), P.dayOf(state.rows.reduce((t, r) => Math.max(t, r.ctx.time), 0)));
+        write(k, state.seen);
+        syncForm();
+      }
       if (stats && stats.symbols) {
         state.stats = stats; state.statsLive = true;
         if (!state.back) { stats.at = Date.now(); stats.days = span(); write(statKey(), stats); }
@@ -468,7 +515,7 @@ VST.auth.guard().then(function (ctx) {
   function filter(over) {
     const scope = SCOPES.find((s) => s.id === state.scope);
     return Object.assign({
-      ids: state.ids, dir: 0, within: state.within, forming: state.forming || state.onlyForming, signals: !state.onlyForming, live: state.live && !state.back, edge: state.edge,
+      ids: state.ids, dir: 0, within: state.within, forming: state.forming || state.onlyForming, signals: !state.onlyForming, live: state.live && !state.back, edge: state.edge, newer: state.onlyNew && !state.back && state.seen ? state.seen.prev : null,
       minConf: state.conf, minValue: state.liq * UNIT, test: scope.test,
     }, over || {});
   }
@@ -565,6 +612,8 @@ VST.auth.guard().then(function (ctx) {
     return '<span class="ptn-tag ' + (h.dir > 0 ? 'up' : 'down') + (h.forming ? ' wait' : '') + (cls || '') + '" title="' + esc(p.label + (h.forming ? ' (đang hình thành)' : '') + '. ' + p.desc) + '">' + esc(p.label) + '</span>';
   }
 
+  function isNew(h) { return !state.back && state.seen && state.seen.prev && !h.forming && P.dayOf(h.t) > state.seen.prev; }
+
   function whenText(h) {
     if (h.forming) return ['Chờ ' + (h.dir > 0 ? 'vượt' : 'thủng'), (h.dist > 0 ? 'còn ' : 'còn ') + num(Math.abs(h.dist) * 100, 1) + '%'];
     const a = h.ago === 0 ? 'Phiên cuối' : h.ago + ' phiên trước';
@@ -574,7 +623,8 @@ VST.auth.guard().then(function (ctx) {
 
   function rowHtml(x) {
     const r = x.row, c = r.ctx, h = x.best.hit, w = whenText(h), q = statOf(h.id, 10);
-    const tags = x.hits.slice(0, 2).map((y) => tag(y.hit)).join('') + (x.hits.length > 2 ? '<span class="ptn-tag more">+' + (x.hits.length - 2) + '</span>' : '');
+    const tags = x.hits.slice(0, 2).map((y) => tag(y.hit)).join('') + (x.hits.length > 2 ? '<span class="ptn-tag more">+' + (x.hits.length - 2) + '</span>' : '') +
+      (x.hits.some((y) => isNew(y.hit)) ? '<span class="ptn-tag new" title="Báo sau lần mở trang trước">Mới</span>' : '');
     return '<tr data-sym="' + esc(r.s) + '"' + (r.s === state.sel ? ' class="on"' : '') + '>' +
       '<td class="ptn-sym">' + esc(display(r.s)) + '<small>' + esc(MK ? usSector[r.s] || nameOf(r.s) : EX[uni.info[r.s].exchange] + ' · ' + nameOf(r.s)) + '</small></td>' +
       '<td><div class="ptn-tags">' + tags + '</div></td>' +
@@ -951,6 +1001,7 @@ VST.auth.guard().then(function (ctx) {
 
   VST.auth.mountUserBar($('user-bar'), ctx.profile, PAGE);
   buildForm();
+  renderSets();
   bind();
   syncForm();
   render();
