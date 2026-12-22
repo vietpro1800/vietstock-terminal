@@ -108,6 +108,7 @@ window.VST = window.VST || {};
     a += '.';
     a += ' RSI ' + nf(t.rsi, 0) + ' (' + t.rsiZone + ')' + (ok(t.ind.hist) ? ', MACD ' + (t.ind.hist > 0 ? 'trên' : 'dưới') + ' đường tín hiệu' : '') + '.';
     if (ok(r.groups.tech.rel)) a += ' 60 phiên qua mã ' + (r.groups.tech.rel >= 0 ? 'mạnh hơn' : 'yếu hơn') + ' VN-Index ' + nf(Math.abs(r.groups.tech.rel) * 100, 1) + ' điểm %.';
+    if (r.rs) a += ' Hạng sức mạnh giá RS ' + r.rs.rs + ', mạnh hơn khoảng ' + r.rs.rs + '% số mã 3 sàn.';
     out.push({ head: 'Kỹ thuật', text: a });
     const b = [];
     if (r.snow && r.snow.known) {
@@ -219,6 +220,7 @@ window.VST = window.VST || {};
           sig('RSI 14', nf(t.rsi, 0), t.rsi >= 70 || t.rsi <= 30 ? null : t.rsi >= 50, esc(t.rsiZone.charAt(0).toUpperCase() + t.rsiZone.slice(1))) +
           (ok(i.hist) ? sig('MACD', nf(i.macd, 2), i.hist > 0, i.hist > 0 ? 'Trên tín hiệu' : 'Dưới tín hiệu') : '') +
           (ok(i.adx) ? sig('ADX 14', nf(i.adx, 0), i.adx < 20 ? null : i.pdi > i.mdi, i.adx < 20 ? 'Xu hướng yếu' : i.pdi > i.mdi ? 'Bên mua mạnh' : 'Bên bán mạnh') : '') +
+          (r.rs ? sig('Sức mạnh RS', nf(r.rs.rs, 0), r.rs.rs >= 60 ? true : r.rs.rs < 40 ? false : null, r.rs.rs >= 80 ? 'Rất mạnh' : r.rs.rs >= 60 ? 'Mạnh' : r.rs.rs >= 40 ? 'Trung bình' : 'Yếu') : '') +
           (ok(t.volRatio) ? sig('KL / TB 20', nf(t.volRatio, 1) + ' lần', t.volRatio >= 1.2 ? t.chg1 >= 0 : null, t.volRatio >= 1.2 ? 'Sôi động' : t.volRatio <= 0.7 ? 'Trầm lắng' : 'Bình thường') : '') + '</table></section>' +
         '<section class="bx"><h2>Mốc giá</h2><table>' + lvl(t.res, 'Kháng cự') + lvl(t.sup, 'Hỗ trợ') + '</table>' +
           '<dl class="pl">' + li('Vùng mua', px(p.buyLo) + ' – ' + px(p.buyHi)) + li('Cắt lỗ', px(p.stop), 'dn') + li('Mục tiêu', px(p.t1) + ' – ' + px(p.t2), 'up') + '</dl></section></div>' +
