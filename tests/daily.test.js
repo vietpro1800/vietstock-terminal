@@ -169,6 +169,31 @@
     ok(c.winRate >= 0 && c.winRate <= 1 && isFinite(c.avgRet), 'tỷ lệ thắng, lãi trung bình hợp lệ');
   });
 
+  test('replay: mua giá mở cửa phiên sau, T+2 bán giá đóng cửa, bỏ khi mở cửa ở trần, so với VN-Index', function () {
+    const p = Object.assign({}, d.BUY, { minValue: 1, minAvgValue: 1, from: 21 });
+    const closes = [];
+    for (let k = 0; k < 21; k++) closes.push(10 + (k % 2) * 0.1);
+    closes.push(10.5, 10.6, 10.7, 10.8, 11.3, 11.3, 11.3);
+    const bars = mk(closes);
+    bars[21].volume = 5e6; bars[21].high = 10.5; bars[21].low = 10.1;
+    const idx = mk(closes.map(function () { return 1000; }));
+    const r = d.replay({ symbols: ['AAA'], bars: { AAA: bars } }, function () { return 'hose'; }, Object.assign({ index: idx, slippage: 0 }, p));
+    eq(r.trades + r.open, 1, 'một lệnh');
+    const t = r.list[0];
+    ok(t.hold >= 2, 'giữ ít nhất 2 phiên');
+    ok(t.alpha != null && Math.abs(t.alpha - t.ret) < 1e-9, 'VN-Index đứng yên nên alpha = lãi');
+    const b2 = bars.map(function (b) { return Object.assign({}, b); });
+    b2[22].open = 10.5 * 1.07; b2[22].high = b2[22].open;
+    const r2 = d.replay({ symbols: ['AAA'], bars: { AAA: b2 } }, function () { return 'hose'; }, p);
+    eq(r2.blocked, 1, 'bị chặn vì trần');
+  });
+
+  test('marketState: tăng / giảm / chưa đủ dữ liệu', function () {
+    ok(d.marketState(mk([1, 2, 3])) === null);
+    eq(d.marketState(mk(Array.from({ length: 60 }, function (_, i) { return 1000 + i * 5; }))).level, 'strong');
+    eq(d.marketState(mk(Array.from({ length: 60 }, function (_, i) { return 1000 - i * 5; }))).level, 'weak');
+  });
+
   const failed = results.filter(function (r) { return !r.ok; });
   if (isNode) {
     results.forEach(function (r) { console.log((r.ok ? '  ✓ ' : '  ✗ ') + r.name + (r.ok ? '' : ' — ' + r.err)); });
