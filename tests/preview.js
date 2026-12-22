@@ -25,6 +25,22 @@
   const $ = (id) => document.getElementById(id);
   const source = { getHistory: async () => index };
   window.PREVIEW = { dates: dates, index: index, syms: syms, days: days };
+  const bul = {
+    date: dates[D - 1], live: false, bars: index,
+    indices: [['VN-Index', 1557.2, 12.35, 0.008], ['VN30', 1702.11, 15.2, 0.009], ['HNX-Index', 260.1, -0.5, -0.0019], ['UPCoM-Index', 118.3, 0.02, 0.0002]].map((x) => ({ name: x[0], price: x[1], chg: x[2], pct: x[3], high: x[1] * 1.002, low: x[1] * 0.99 })),
+    breadth: { hose: { up: 210, down: 98, flat: 52, ceil: 6, floor: 1 }, hnx: { up: 82, down: 61, flat: 60, ceil: 4, floor: 3 }, upcom: { up: 130, down: 95, flat: 140, ceil: 9, floor: 5 } },
+    value: { today: 25.3e12, prev: 21e12, avg20: 22e12 },
+    impact: { up: [['VIC', 3.2], ['VCB', 1.1], ['BID', 0.9], ['TCB', 0.6], ['MBB', 0.5]].map((x) => ({ symbol: x[0], points: x[1] })), down: [['HPG', -0.6], ['GAS', -0.4], ['MSN', -0.2]].map((x) => ({ symbol: x[0], points: x[1] })) },
+    sectors: secs.map((s, i) => ({ sector: s, pct: 2.4 - i * 0.25, value: (20 - i) * 1e11 })),
+    foreign: { net: -352e9, buy: 2e12, sell: 2.35e12, streak: -4, top: { buy: [['FPT', 120e9], ['MWG', 80e9], ['VNM', 35e9]].map((x) => ({ symbol: x[0], net: x[1] })), sell: [['SSI', -200e9], ['VHM', -150e9], ['STB', -90e9]].map((x) => ({ symbol: x[0], net: x[1] })) } },
+    movers: { up: [{ symbol: 'GEX', pct: 0.069 }, { symbol: 'VIX', pct: 0.045 }], down: [{ symbol: 'DGC', pct: -0.041 }] },
+    fg: { value: 62, label: 'Tham lam' }, mcc: 23.4, ma50: 58,
+  };
+  if ($('bul')) {
+    new VST.BulletinCard({ body: $('bul'), note: $('bul-note'), collect: () => bul }).update();
+    VST.bulletinImage.logo = '../img/icon-192.png';
+    VST.bulletinImage.render(bul, VST.bulletin.build(bul)).then((b) => { const i = new Image(); i.src = URL.createObjectURL(b); i.style.maxWidth = '100%'; $('bul-img').appendChild(i); }, (e) => { $('bul-img').textContent = 'Lỗi ảnh: ' + e.message; });
+  }
   if ($('bav')) new VST.BreadthAdvCard({ body: $('bav'), note: $('bav-note'), source: source }).setStore({ dates: dates, syms: syms });
   if ($('sfl')) new VST.SectorFlowCard({ body: $('sfl'), note: $('sfl-note'), source: { load: async () => days }, dates: () => dates }).start();
 })();

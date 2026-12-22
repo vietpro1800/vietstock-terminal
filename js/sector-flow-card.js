@@ -134,7 +134,7 @@ window.VST = window.VST || {};
     heat(m, rows) {
       const n = m.dates.length;
       const step = n > 10 ? 5 : 2;
-      return '<h3 class="ov-sub-h">Luân chuyển ' + n + ' phiên</h3><div class="sfl-heatwrap"><table class="sfl-heat"><thead><tr><th></th>' +
+      return '<h3 class="ov-sub-h">Luân chuyển ' + n + ' phiên</h3><div class="sfl-heatwrap"><table class="sfl-heat" aria-hidden="true"><thead><tr><th></th>' +
         m.dates.map((d, i) => '<th>' + ((n - 1 - i) % step === 0 ? dm(d) : '') + '</th>').join('') + '</tr></thead><tbody>' +
         rows.map((r) => '<tr data-sec="' + esc(r.sector) + '"><th>' + esc(r.sector) + '</th>' + m.dates.map((d, i) => {
           const g = m.sectors[r.sector];

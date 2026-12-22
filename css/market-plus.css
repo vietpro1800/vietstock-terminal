@@ -13,6 +13,7 @@
 .bav-kpi .up, .bav-val .up, .bav-kpi b.up { color: var(--up); }
 .bav-kpi .down, .bav-val .down, .bav-kpi b.down { color: var(--down); }
 .bav-read { list-style: none; display: grid; gap: var(--sp-1); margin: var(--sp-3) 0 0; padding: 0; font-size: var(--fs-md); line-height: 1.5; }
+.bav-read li, .bav-read li.up, .bav-read li.down { color: var(--text); }
 .bav-read li { padding-left: var(--sp-3); border-left: 3px solid var(--ref); }
 .bav-read li.up { border-color: var(--up); }
 .bav-read li.down { border-color: var(--down); }
@@ -92,7 +93,22 @@
   color: var(--text); text-decoration: none; font-variant-numeric: tabular-nums; }
 .sfl-lists a span:last-child { grid-column: 1 / -1; font-size: var(--fs-xs); }
 
+/* ---------- Bản tin thị trường tự động (js/bulletin-card.js) ---------- */
+.bul-ctrl { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.bul-ctrl .ov-seg { max-width: 100%; }
+.bul-acts { display: flex; gap: var(--sp-2); }
+.bul-acts .btn { min-height: var(--tap); }
+.bul-title { margin: var(--sp-3) 0 var(--sp-1); font-size: var(--fs-lg); }
+.bul-lead { margin: 0 0 var(--sp-3); font-size: var(--fs-base); font-weight: 600; line-height: 1.5; }
+.bul-blocks { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3) var(--sp-6); }
+.bul-blocks h3 { margin: 0 0 2px; font-size: var(--fs-md); font-weight: 600; color: var(--accent); }
+.bul-blocks p, .bul-p, .bul-list { margin: 0; font-size: var(--fs-md); line-height: 1.65; }
+.bul-p { margin-bottom: var(--sp-3); max-width: 90ch; }
+.bul-list { padding-left: var(--sp-5); display: grid; gap: var(--sp-1); }
+
 @media (min-width: 768px) {
+  .ov-tile.ov-bul-tile { grid-column: 1 / -1; }
+  .bul-blocks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ov-tile.ov-bav-tile, .ov-tile.ov-sfl-tile { grid-column: 1 / -1; }
   .bav-kpis { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .bav-kpi:last-child { grid-column: auto; }
