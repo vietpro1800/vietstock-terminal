@@ -631,6 +631,21 @@
     if (!(b.trades[0].pnl < a.trades[0].pnl)) throw new Error('lãi phải thấp hơn');
   });
 
+  test('Cắt lỗ động và cắt lỗ ATR trong run', function () {
+    const rows = [[10, 10], [10, 10], [10, 11], [11, 12], [12, 13], [13, 12.2], [12.2, 11.5], [11.5, 11], [11, 11], [11, 11]];
+    const bars = mkBars(rows);
+    const sig = { entry: flags(10, [1]), exit: flags(10, []) };
+    const r = bt.run(bars, { signals: sig, capital: 1e8, trailStop: 0.1 });
+    if (r.trades[0].reason !== 'trail') throw new Error('mong đợi trail, nhận ' + r.trades[0].reason);
+    if (r.trades[0].exitIndex !== 7) throw new Error('bán phiên 7, nhận ' + r.trades[0].exitIndex);
+    const flat = [];
+    for (let k = 0; k < 30; k++) flat.push([10, k % 2 ? 10.2 : 9.8]);
+    flat.push([9.8, 9.5], [9.5, 9], [9, 9], [9, 9]);
+    const b2 = mkBars(flat);
+    const r2 = bt.run(b2, { signals: { entry: flags(34, [25]), exit: flags(34, []) }, capital: 1e8, atrStop: 2 });
+    if (r2.trades[0].reason !== 'stop') throw new Error('mong đợi stop theo ATR, nhận ' + r2.trades[0].reason);
+  });
+
   // ---------- Báo cáo ----------
   const failed = results.filter(function (r) { return !r.ok; });
   if (isNode) {
