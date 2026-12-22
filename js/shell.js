@@ -764,9 +764,44 @@
     return mine.concat(pb.defaultWatchlist, ...pb.groups.map((g) => g.symbols || []));
   }
 
+  // Lệnh của ô tìm nhanh (gõ tên lệnh, hoặc ">" để xem mọi lệnh): giao diện, mật độ, màu nhấn, toàn màn hình…
+  function paletteCommands() {
+    const T = VST.theme;
+    const list = [
+      { id: 'theme:dark', label: 'Giao diện tối', hint: 'Đổi giao diện', words: 'theme dark nen den toi' },
+      { id: 'theme:light', label: 'Giao diện sáng', hint: 'Đổi giao diện', words: 'theme light nen trang sang' },
+      { id: 'theme:system', label: 'Giao diện theo hệ thống', hint: 'Đổi giao diện', words: 'theme system tu dong' },
+    ];
+    if (T.DENSITIES) {
+      list.push({ id: 'density:compact', label: 'Mật độ Gọn', hint: 'Thấy nhiều số liệu hơn (màn rộng)', words: 'density compact gon dense' });
+      list.push({ id: 'density:comfy', label: 'Mật độ Thoáng', hint: 'Khoảng cách mặc định', words: 'density comfy thoang' });
+    }
+    (T.ACCENTS || []).forEach((x) => list.push({ id: 'accent:' + x.id, label: 'Màu nhấn ' + x.label, hint: 'Đổi màu nhấn', words: 'accent mau nhan color' }));
+    if (document.fullscreenEnabled) list.push({ id: 'fullscreen', label: document.fullscreenElement ? 'Thoát toàn màn hình' : 'Toàn màn hình', hint: 'Che thanh trình duyệt', words: 'fullscreen toan man hinh' });
+    list.push({ id: 'spider', label: (VST.Spider && VST.Spider.prefOn() ? 'Tắt' : 'Bật') + ' hiệu ứng nhện', hint: 'Hiệu ứng', words: 'spider nhen hieu ung' });
+    list.push({ id: 'reload', label: 'Tải lại trang đang mở', hint: 'Lấy lại dữ liệu trang hiện tại', words: 'reload refresh tai lai lam moi' });
+    list.push({ id: 'help', label: 'Bảng phím tắt', hint: 'Phím ?', words: 'help phim tat shortcut' });
+    return list;
+  }
+
+  function runCommand(id) {
+    const T = VST.theme;
+    const [k, v] = id.split(':');
+    if (k === 'theme') { T.set(v); renderThemeButton(); toast('Đã đổi sang giao diện ' + T.LABELS[v].toLowerCase() + '.'); }
+    else if (k === 'density' && T.setDensity) { T.setDensity(v); toast(v === 'compact' ? 'Đã bật mật độ Gọn (từ 900px).' : 'Đã về mật độ Thoáng.'); }
+    else if (k === 'accent') T.setAccent(v);
+    else if (k === 'fullscreen') {
+      const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+      if (p && p.catch) p.catch(function () { toast('Trình duyệt không cho mở toàn màn hình.'); });
+    } else if (k === 'spider' && VST.Spider) { VST.Spider.setPref(!VST.Spider.prefOn()); VST.spider.setEnabled(VST.Spider.allowed()); renderFxButton(); }
+    else if (k === 'reload') { const f = frames[current]; if (f) { try { f.el.contentWindow.location.reload(); } catch (e) { /* bỏ qua */ } } }
+    else if (k === 'help') openHelp();
+  }
+
   function renderPalette(keepScroll) {
     const uni = VST.universe;
     pal.items = VST.palette.search($('palette-input').value, {
+      commands: paletteCommands(),
       pages: allowed.filter((p) => p.id !== current),
       symbols: uni ? uni.all : [],
       derivatives: VST.config.derivatives.contracts.map((c) => c.symbol),
@@ -777,9 +812,9 @@
     $('palette-list').innerHTML = pal.items.length ? pal.items.map(function (it, i) {
       return '<li role="option" data-i="' + i + '" class="palette-item' + (i === pal.index ? ' active' : '') + '"' +
         (i === pal.index ? ' aria-selected="true"' : '') + '>' +
-        '<span class="palette-kind ' + it.kind + '">' + (it.kind === 'symbol' ? 'Mã' : 'Trang') + '</span>' +
+        '<span class="palette-kind ' + it.kind + '">' + (it.kind === 'symbol' ? 'Mã' : it.kind === 'cmd' ? 'Lệnh' : 'Trang') + '</span>' +
         '<b>' + esc(it.label) + '</b><span class="palette-hint-text">' + esc(it.hint) + '</span></li>';
-    }).join('') : '<li class="palette-empty">Không tìm thấy. Gõ mã cổ phiếu (ví dụ HPG) hoặc tên trang.</li>';
+    }).join('') : '<li class="palette-empty">Không tìm thấy. Gõ mã cổ phiếu (ví dụ HPG), tên trang, hoặc ">" để xem các lệnh.</li>';
     const act = $('palette-list').querySelector('.active');
     if (keepScroll && act && act.scrollIntoView) act.scrollIntoView({ block: 'nearest' });
   }
@@ -788,6 +823,7 @@
     const it = pal.items[i];
     if (!it) return;
     closePalette();
+    if (it.kind === 'cmd') { runCommand(it.cmd); return; }
     const q = it.url.indexOf('?');
     const id = (q >= 0 ? it.url.slice(0, q) : it.url).replace(/\.html$/, '');
     open(id, q >= 0 ? it.url.slice(q) : '');
