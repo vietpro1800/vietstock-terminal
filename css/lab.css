@@ -44,6 +44,7 @@ html[data-theme="light"] {
 .lab-note { margin: var(--sp-2) 0 0; font-size: var(--fs-sm); line-height: 1.55; color: var(--text-dim); }
 .lab-note b { color: var(--text); font-weight: 600; }
 .lab-lead { margin: 0; font-size: var(--fs-base); line-height: 1.6; }
+.lab-lead + .lab-kpis { margin-top: var(--sp-3); }
 .lab-lead b.up, .lab-lead b.down { font-weight: 700; }
 .lab-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 6px; }
 .lab-title h2 { font-size: 20px; }
@@ -150,7 +151,7 @@ html[data-theme="light"] {
 .lab-skel { height: 180px; border-radius: var(--radius-sm); }
 
 @media (min-width: 600px) {
-  .lab-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .lab-kpis { grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); }
 }
 @media (min-width: 900px) {
   .lab-pane { grid-template-columns: 300px minmax(0, 1fr); align-items: start; }
@@ -264,6 +265,19 @@ html[data-theme="light"] {
 .lab-tree .lab-hit { stroke: transparent; stroke-width: 16; cursor: pointer; }
 .lab-tree .lab-node { fill: var(--lab-c1); stroke: var(--bg-panel); stroke-width: 2; }
 .lab-tree .lab-node.root { fill: var(--lab-c4); }
+/* Phân bổ tài sản, kênh giá dài hạn */
+.lab-allocs { display: grid; gap: 4px; }
+.lab-alloc { display: grid; grid-template-columns: minmax(74px, 100px) minmax(0, 1fr) 42px 32px; align-items: center; gap: 6px; min-height: var(--tap); font-size: var(--fs-md); }
+.lab-alloc span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lab-alloc input { width: 100%; min-width: 0; height: 28px; margin: 0; accent-color: var(--accent); }
+.lab-alloc b { text-align: right; font-variant-numeric: tabular-nums; }
+.lab-alloc button { height: 36px; border: 0; background: none; color: var(--text-dim); font-size: 17px; cursor: pointer; }
+.lab-alloc button:hover { color: var(--down); }
+.lab-zone { position: relative; display: flex; gap: 2px; margin: 18px 0 4px; }
+.lab-zone i { height: 10px; border-radius: 3px; opacity: 0.45; }
+.lab-zone i.on { opacity: 1; }
+.lab-zone u { position: absolute; top: -6px; width: 4px; height: 22px; margin-left: -2px; border-radius: 2px; background: var(--text); box-shadow: 0 0 0 2px var(--bg-panel); }
+.lab-zonel { display: flex; justify-content: space-between; font-size: var(--fs-xs); color: var(--text-dim); }
 /* Trang chọn công cụ */
 .lab-pane.lab-home { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: none !important; gap: var(--sp-4); overflow: auto; }
 .lab-homebar { display: grid; gap: 12px; align-items: center; }
@@ -295,3 +309,9 @@ html[data-theme="light"] {
   .lab-race-r { grid-template-columns: 16px minmax(0, 1fr) auto auto; row-gap: 4px; }
   .lab-race-t { grid-column: 2 / -1; grid-row: 2; }
 }
+/* Màn hẹp: nhãn Giá vào sát nhãn Cắt lỗ / Chốt lời thì nâng lên một tầng (js/lab-risk.js gắn lớp hi). */
+@media (max-width: 767px) {
+  .lab-ladder:has(i.hi) { margin-top: 56px; }
+  .lab-ladder i.top.hi span { bottom: 54px; }
+}
+

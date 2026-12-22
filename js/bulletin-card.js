@@ -1,13 +1,14 @@
 // Thẻ "Bản tin thị trường" (Tổng quan thị trường): bản tin tự sinh từ số liệu (js/bulletin.js), 3 kiểu trình bày (Đầy đủ / Đoạn văn / Gạch đầu dòng),
 // nút Sao chép (chữ thuần, dán thẳng vào Word, Zalo…) và Tải ảnh (js/bulletin-image.js, PNG 1080px). Kiểu đã chọn lưu `vst.overview.bul.v1` = { mode, period }.
 // period: 'day' (phiên) | 'week' (tuần gần nhất) | 'prev' (tuần trước) — bản tin tuần: js/bulletin-week.js, số liệu lấy từ o.collectWeek(offset).
+//   'morning' (trước phiên): js/bulletin-morning.js, o.collectMorning() → dữ liệu | null (đang tải, tải xong thì gọi update()) | { error }.
 // new VST.BulletinCard({ body, note, collect: () => dữ liệu cho VST.bulletin.build | null, notify(chữ) }); .update() gọi mỗi khi số liệu đổi.
 window.VST = window.VST || {};
 
 (function () {
   const PREF_KEY = 'vst.overview.bul.v1';
   const MODES = [['full', 'Đầy đủ'], ['para', 'Đoạn văn'], ['list', 'Gạch đầu dòng']];
-  const PERIODS = [['day', 'Phiên'], ['week', 'Tuần này'], ['prev', 'Tuần trước']];
+  const PERIODS = [['morning', 'Trước phiên'], ['day', 'Phiên'], ['week', 'Tuần này'], ['prev', 'Tuần trước']];
   const MIN_MS = 5000;
   const esc = (s) => (VST.escapeHtml ? VST.escapeHtml(s) : String(s));
 
@@ -17,7 +18,8 @@ window.VST = window.VST || {};
       let p = {};
       try { p = JSON.parse(localStorage.getItem(PREF_KEY)) || {}; } catch (e) { /* bỏ qua */ }
       this.mode = MODES.some((m) => m[0] === p.mode) ? p.mode : 'full';
-      this.period = o.collectWeek && VST.bulletinWeek && PERIODS.some((m) => m[0] === p.period) ? p.period : 'day';
+      this.periods = PERIODS.filter((m) => m[0] === 'day' || (m[0] === 'morning' ? o.collectMorning : o.collectWeek && VST.bulletinWeek));
+      this.period = this.periods.some((m) => m[0] === p.period) ? p.period : 'day';
       this.b = null;
       this.key = '';
       this.at = 0;
@@ -51,11 +53,11 @@ window.VST = window.VST || {};
       const sel = typeof getSelection === 'function' ? getSelection() : null;
       if (!now && sel && !sel.isCollapsed && sel.anchorNode && this.o.body.contains(sel.anchorNode)) { this.update(); return; }
       this.at = Date.now();
-      const day = this.period === 'day';
-      const d = day ? this.o.collect() : this.o.collectWeek(this.period === 'prev' ? 1 : 0);
-      const b = d ? (day ? VST.bulletin : VST.bulletinWeek).build(d) : null;
+      const day = this.period === 'day', morning = this.period === 'morning';
+      const d = day ? this.o.collect() : morning ? this.o.collectMorning() : this.o.collectWeek(this.period === 'prev' ? 1 : 0);
+      const b = d && !d.error ? (day ? VST.bulletin : morning ? VST.bulletinMorning : VST.bulletinWeek).build(d) : null;
       if (!b) {
-        if (!day) { this.d = this.b = null; this.key = ''; this.o.body.innerHTML = this.ctrl(false) + '<p class="state-msg is-loading">Đang gom số liệu cả tuần…</p>'; }
+        if (!day) { this.d = this.b = null; this.key = ''; this.o.body.innerHTML = this.ctrl(false) + (morning && d ? '<p class="state-msg is-error">' + esc(d.error || 'Chưa lấy được số liệu quốc tế. Thử lại sau ít phút.') + '</p>' : '<p class="state-msg is-loading">' + (morning ? 'Đang tải số liệu quốc tế đêm qua…' : 'Đang gom số liệu cả tuần…') + '</p>'); }
         return;
       }
       this.d = d;
@@ -69,7 +71,7 @@ window.VST = window.VST || {};
       const key = this.mode + JSON.stringify(b);
       if (key === this.key) return;
       this.key = key;
-      if (this.o.note) this.o.note.textContent = (b.week ? (b.done ? 'Cả tuần, đến ' : 'Tạm tính đến ') : b.live ? 'Tạm tính trong phiên ' : 'Phiên ') + b.date.slice(8, 10) + '/' + b.date.slice(5, 7);
+      if (this.o.note) this.o.note.textContent = (b.morning ? 'Cho phiên ' : b.week ? (b.done ? 'Cả tuần, đến ' : 'Tạm tính đến ') : b.live ? 'Tạm tính trong phiên ' : 'Phiên ') + b.date.slice(8, 10) + '/' + b.date.slice(5, 7);
       let html;
       if (this.mode === 'full') {
         html = '<p class="bul-lead">' + esc(b.headline) + '.</p><div class="bul-blocks">' + b.blocks.map((x) =>
@@ -84,15 +86,15 @@ window.VST = window.VST || {};
       }
       this.o.body.innerHTML = this.ctrl(true) +
         '<h3 class="bul-title">' + esc(b.title) + '</h3>' + html +
-        '<p class="ov-foot dim">Tự sinh từ số liệu trên trang theo quy tắc cố định, mục nào thiếu số liệu thì bỏ qua.' + (b.live ? ' Phiên đang diễn ra nên số còn thay đổi.' : '') + (b.week ? ' Tỷ trọng chỉ để tham khảo.' : '') + '</p>';
+        '<p class="ov-foot dim">Tự sinh từ số liệu trên trang theo quy tắc cố định, mục nào thiếu số liệu thì bỏ qua.' + (b.live ? (b.morning ? ' Phiên Mỹ đang diễn ra nên số còn thay đổi.' : ' Phiên đang diễn ra nên số còn thay đổi.') : '') + (b.week ? ' Tỷ trọng chỉ để tham khảo.' : '') + '</p>';
     }
 
     ctrl(ready) {
       const seg = (list, k, cur, label) => '<div class="ov-seg" role="group" aria-label="' + label + '">' + list.map((m) =>
         '<button type="button" data-' + k + '="' + m[0] + '" class="' + (m[0] === cur ? 'active' : '') + '" aria-pressed="' + (m[0] === cur) + '">' + m[1] + '</button>').join('') + '</div>';
-      return '<div class="bul-ctrl"><div class="bul-segs">' + (this.o.collectWeek && VST.bulletinWeek ? seg(PERIODS, 'p', this.period, 'Khoảng thời gian') : '') + seg(MODES, 'm', this.mode, 'Kiểu trình bày') + '</div>' +
+      return '<div class="bul-ctrl"><div class="bul-segs">' + (this.periods.length > 1 ? seg(this.periods, 'p', this.period, 'Khoảng thời gian') : '') + seg(MODES, 'm', this.mode, 'Kiểu trình bày') + '</div>' +
         (ready ? '<span class="bul-acts"><button type="button" class="btn btn-sm" data-act="copy">Sao chép</button>' +
-        (VST.bulletinImage ? '<button type="button" class="btn btn-sm" data-act="image">Tải ảnh</button>' : '') + '</span>' : '') + '</div>';
+        (VST.bulletinImage && this.period !== 'morning' ? '<button type="button" class="btn btn-sm" data-act="image">Tải ảnh</button>' : '') + '</span>' : '') + '</div>';
     }
 
     async copy(btn) {

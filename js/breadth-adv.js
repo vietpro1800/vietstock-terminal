@@ -176,7 +176,7 @@ window.VST = window.VST || {};
   }
 
   // Câu nhận xét theo quy tắc cố định cho phiên cuối: [{ tone: 'up'|'down'|'ref', text }].
-  function reading(s, ix, ixName) {
+  function reading(s, ix, ixName, year) {
     const i = s.dates.length - 1;
     const out = [];
     if (i < 0) return out;
@@ -199,7 +199,7 @@ window.VST = window.VST || {};
         (d != null ? ', ' + (Math.abs(d) < 1 ? 'gần như không đổi' : (d > 0 ? 'tăng ' : 'giảm ') + n1(Math.abs(d)) + ' điểm %') + ' so với 20 phiên trước' : '') + '.' });
     }
     if (s.hi[i] != null) {
-      const h = s.hi[i], l = s.lo[i], lbl = s.hl === 250 ? '52 tuần' : s.hl + ' phiên';
+      const h = s.hi[i], l = s.lo[i], lbl = s.hl === 250 ? year || '52 tuần' : s.hl + ' phiên';
       out.push({ tone: h > l * 1.5 ? 'up' : l > h * 1.5 ? 'down' : 'ref', text: n0(h) + ' mã lập đỉnh ' + lbl + ', ' + n0(l) + ' mã lập đáy ' + lbl + '.' });
     }
     if (ix) {

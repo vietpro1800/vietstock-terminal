@@ -23,7 +23,7 @@
     let P = VST.patterns;
     const esc = VST.escapeHtml, el = o.body;
     let sym = null, cols = null, res = null, hist = null, list = [], cur = 0;
-    const num = (v, d) => (v == null || !isFinite(v) ? '–' : v.toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d }));
+    const num = (v, d) => (v < 0 && v > -0.5 / Math.pow(10, d) ? num(0, d) : v == null || !isFinite(v) ? '–' : v.toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d }));
     const pct = (v) => (v == null || !isFinite(v) ? '–' : (v > 0 ? '+' : '') + num(v * 100, 1) + '%');
     const tone = (v) => (v > 0 ? 'up' : v < 0 ? 'down' : 'ref');
     const price = (v) => num(v, o.dec ? o.dec(sym, v) : 2);

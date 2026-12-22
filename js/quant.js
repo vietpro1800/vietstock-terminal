@@ -628,6 +628,35 @@
     return c ? s / c : 0;
   }
 
+  // Mốc "mua đều cả rổ": mỗi phiên chia đều vốn cho mọi mã đủ điều kiện (có nến phiên trước và phiên này, GTGD TB 20 phiên
+  // tính đến phiên trước ≥ minValue), lợi nhuận phiên = trung bình lợi nhuận giá đóng cửa các mã đó (mỗi mã kẹp ±40% để bỏ
+  // bước nhảy dữ liệu). Chưa trừ phí — mốc này hơi dễ hơn thực tế, nên chiến lược thua mốc là dấu hiệu rõ.
+  // opts: { capital, start, end?, minValue }. Trả [{ time, value }] hoặc null khi thiếu dữ liệu.
+  function equalWeight(data, opts) {
+    const syms = (data.symbols || []).filter(function (s) { return Array.isArray(data.bars[s]) && data.bars[s].length > 1; });
+    if (!syms.length) return null;
+    const days = calendar(data.bars, syms, opts.start, opts.end);
+    if (days.length < 2) return null;
+    const minValue = opts.minValue > 0 ? opts.minValue : 0;
+    const maps = syms.map(function (s) { return indexMap(data.bars[s]); });
+    let value = +opts.capital || 1;
+    const out = [{ time: days[0], value: value }];
+    for (let d = 1; d < days.length; d++) {
+      let sum = 0, n = 0;
+      for (let k = 0; k < syms.length; k++) {
+        const b = data.bars[syms[k]], i = maps[k].get(days[d]);
+        if (i == null || i < 1 || b[i - 1].time < days[d - 1] - 10 * 86400) continue;
+        if (minValue && avgValue(b, i - 1, 20) < minValue) continue;
+        const p0 = b[i - 1].close, p1 = b[i].close;
+        if (!(p0 > 0) || !(p1 > 0)) continue;
+        sum += Math.max(-0.4, Math.min(0.4, p1 / p0 - 1)); n++;
+      }
+      if (n) value *= 1 + sum / n;
+      out.push({ time: days[d], value: value });
+    }
+    return out;
+  }
+
   function drawdownSeries(equity) {
     let peak = -Infinity;
     return equity.map(function (e) {
@@ -945,7 +974,8 @@
   // - none: lỗ sau phí, hoặc profit factor < 1,1, hoặc ngoài mẫu lỗ.
   // - weak: có lãi nhưng thua mua và giữ chỉ số cả về lợi nhuận năm hóa lẫn Sharpe, hoặc ngoài mẫu Sharpe dưới một nửa cả kỳ.
   // - edge: còn lại.
-  function edge(m, oos, bench) {
+  // ew (tùy chọn): chỉ số của mốc mua đều cả rổ (equalWeight) — thua cả lợi nhuận lẫn Sharpe thì chỉ là lợi thế yếu.
+  function edge(m, oos, bench, ew) {
     const reasons = [];
     if (!m || m.totalReturn == null) return { level: 'none', label: 'Không có giao dịch', reasons: reasons };
     const n = (m.trades || 0);
@@ -958,6 +988,9 @@
     if (reasons.length) return { level: 'none', label: 'Không có lợi thế', reasons: reasons };
     if (bench && bench.cagr != null && (m.cagr || 0) < bench.cagr && (m.sharpe || 0) < (bench.sharpe || 0)) {
       reasons.push('thua mua và giữ chỉ số cả lợi nhuận lẫn Sharpe');
+    }
+    if (ew && ew.cagr != null && (m.cagr || 0) < ew.cagr && (m.sharpe || 0) < (ew.sharpe || 0)) {
+      reasons.push('thua mua đều cả rổ cả lợi nhuận lẫn Sharpe');
     }
     if (oos && m.sharpe > 0 && (oos.sharpe || 0) < 0.5 * m.sharpe) reasons.push('giai đoạn kiểm chứng kém hơn nhiều');
     if (m.tstat != null && m.tstat < 1.5) reasons.push('lãi mỗi lệnh chưa đủ chắc về thống kê (t = ' + m.tstat.toFixed(1).replace('.', ',') + ')');
@@ -1684,6 +1717,7 @@
     operandLabel: operandLabel,
     signalFn: signalFn,
     portfolio: portfolio,
+    equalWeight: equalWeight,
     summary: summary,
     monteCarlo: monteCarlo,
     consistency: consistency,

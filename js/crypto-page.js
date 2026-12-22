@@ -11,6 +11,8 @@ VST.auth.guard().then(function (ctx) {
     'cr-movers-title': 'Coin tăng và giảm mạnh nhất 24 giờ trong top 100, chỉ tính coin có khối lượng 24 giờ từ 5 triệu USD để bỏ coin ít giao dịch.',
     'cr-trend-title': 'Coin được tìm kiếm nhiều nhất trên CoinGecko trong 24 giờ qua. Đây là mức độ quan tâm, không phải khuyến nghị mua.',
     'cr-heat-title': 'Mỗi ô là một coin, ô càng lớn vốn hóa càng lớn. Màu theo % thay đổi của khung thời gian đang chọn: xanh là tăng, đỏ là giảm.',
+    'cr-alt-title': 'Chỉ số từ 0 đến 100 là tỷ lệ altcoin lớn tăng mạnh hơn Bitcoin trong 90 hoặc 30 ngày. Từ 75 gọi là mùa altcoin, tiền lan sang coin nhỏ; từ 25 trở xuống là mùa Bitcoin. Đường xám là một rổ chia đều các altcoin so với Bitcoin: đi lên là altcoin đang thắng. Tính từ giá đóng cửa ngày trên Binance.',
+    'cr-bav-title': 'Bao nhiêu coin trong nhóm vốn hóa lớn thật sự cùng tăng hay giảm: đường tăng/giảm, dao động McClellan, số coin lập đỉnh hoặc đáy mới, % coin trên các đường trung bình. Bitcoin tăng mà các thước đo này yếu đi là nhịp tăng hẹp.',
     'cr-conv-title': 'Quy đổi giữa coin, USD và VND theo giá hiện tại và tỷ giá bán USD của Vietcombank (có thể nhập tỷ giá khác).',
     'cr-deriv-title': 'Funding là phí trả định kỳ giữa bên mua và bên bán hợp đồng vĩnh cửu trên Binance: dương là bên mua trả bên bán (thị trường đang nghiêng về mua), âm là ngược lại. Chênh lệch là giá hợp đồng so với giá chỉ số. OI (hợp đồng mở) là tổng giá trị các hợp đồng chưa đóng.',
     'cr-news-title': 'Tin có nhắc tới tiền mã hóa, lấy từ các báo tài chính tổng hợp.',
@@ -65,6 +67,19 @@ VST.auth.guard().then(function (ctx) {
     errors: {},
     loading: 0,
   };
+
+  // Mùa altcoin (js/altseason-card.js) và độ rộng (js/breadth-adv-card.js): giá đóng cửa ngày của các coin lớn, chỉ tải khi cuộn gần tới, mỗi ngày UTC một lần.
+  const openCoin = function (sym) { const row = state.rows.filter((r) => r.symbol === sym)[0]; if (row) openDetail(row.id); };
+  const altCard = VST.AltseasonCard ? new VST.AltseasonCard({ body: $('cr-alt'), note: $('cr-alt-note'), onOpen: openCoin, name: function (sym) { const row = state.rows.filter((r) => r.symbol === sym)[0]; return row ? row.name : ''; } }) : null;
+  const health = { store: null, near: typeof IntersectionObserver === 'undefined', busy: false, at: 0 };
+  const bavCard = VST.BreadthAdvCard ? new VST.BreadthAdvCard({ body: $('cr-bav'), note: $('cr-bav-note'),
+    source: { getHistory: async function () { const st = health.store, c = st.syms.BTC.c; return st.dates.map((d, i) => ({ time: Date.parse(d) / 1000, close: c[i] })).filter((b) => b.close > 0); } },
+    market: { groups: [['all', 'Tất cả', 'coin vốn hóa lớn'], ['top20', 'Top 20'], ['rest', 'Còn lại', 'coin ngoài top 20']], index: { all: ['BTC', 'Bitcoin'], top20: ['BTC', 'Bitcoin'], rest: ['BTC', 'Bitcoin'] }, prefKey: 'vst.crypto.badv.v1',
+      spans: [[90, '3 tháng'], [180, '6 tháng'], [365, '1 năm']], year: '250 ngày', stale: 'không có giá 20 ngày liền' } }) : null;
+  if (!health.near) {
+    const io = new IntersectionObserver(function (es) { if (es.some((x) => x.isIntersecting)) { io.disconnect(); health.near = true; loadHealth(); } }, { rootMargin: '500px' });
+    ['cr-alt', 'cr-bav'].forEach((id) => io.observe($(id)));
+  }
 
   VST.auth.mountUserBar($('user-bar'), ctx.profile, 'crypto');
   buildControls();
@@ -166,6 +181,22 @@ VST.auth.guard().then(function (ctx) {
     end();
   }
 
+  // Giá đóng cửa ngày của tối đa 80 coin lớn (bỏ stablecoin, token gói) → hai thẻ Mùa altcoin, Độ rộng.
+  async function loadHealth() {
+    if (!altCard || !bavCard || !health.near || health.busy || !state.rows.length) return;
+    if (health.store && health.store.day === new Date().toISOString().slice(0, 10)) return;
+    if (Date.now() - health.at < 300000) return; // lỗi: 5 phút mới thử lại
+    health.busy = true;
+    health.at = Date.now();
+    const list = state.rows.filter(function (r) { return cr.chartSymbol(r.symbol); }).slice(0, 80).map(function (r, i) { return { symbol: r.symbol, chart: cr.chartSymbol(r.symbol), ex: i < 20 ? 'top20' : 'rest' }; });
+    try {
+      health.store = await new VST.CoinCloseSource().load(list, function (d, n) { if (!health.store) ['cr-alt', 'cr-bav'].forEach(function (id) { const p = $(id).querySelector('.state-msg'); if (p) p.textContent = 'Đang tải giá ngày ' + d + '/' + n + ' coin…'; }); });
+      altCard.setStore(health.store);
+      bavCard.setStore(health.store);
+    } catch (e) { altCard.setStore(null, e.message); bavCard.setStore(null, e.message); }
+    health.busy = false;
+  }
+
   function loadMarkets(force) {
     return run('markets', async function () {
       try {
@@ -185,6 +216,7 @@ VST.auth.guard().then(function (ctx) {
         state.marketsAt = r.at;
         state.byId = {};
         r.rows.forEach((row) => { state.byId[row.id] = row; });
+        loadHealth();
         $('cr-table-note').textContent = (r.stale ? 'Đang hiện số liệu cũ lúc ' + clock(r.at) + ' (CoinGecko tạm không phản hồi). ' : '') +
           'Giá cập nhật realtime theo cặp USDT trên Binance; vốn hóa, % 1 giờ, 7 ngày theo ' + (r.src === 'coinlore' ? 'CoinLore (CoinGecko đang quá tải nên tạm không có đường 7 ngày)' : 'CoinGecko') + '. Bấm vào dòng để xem chi tiết, bấm biểu tượng đồ thị để mở Đồ thị kỹ thuật.';
       } catch (e) {
@@ -1050,7 +1082,7 @@ VST.auth.guard().then(function (ctx) {
         const bars = done(got[0]), l = bars[bars.length - 1] || { close: 1 };
         const top = state.rows.filter(function (r) { return r.cap > 0 && chartOf(r.symbol); }).slice(0, 5);
         if (top.indexOf(row) < 0) top.push(row);
-        return VST.worldReport.prepare({ symbol: row.symbol, name: row.name, sub: row.rank ? 'Hạng ' + row.rank + ' theo vốn hóa' : 'Coin', bars: bars, index: got[1] ? done(got[1]) : null, indexName: 'Bitcoin', ppy: 365, year: 365, dec: Math.min(8, VST.assets.decimalsFor(l.close)),
+        return VST.worldReport.prepare({ symbol: row.symbol, name: row.name, sub: row.rank ? 'Hạng ' + row.rank + ' theo vốn hóa' : 'Coin', bars: bars, index: got[1] ? done(got[1]) : null, indexName: 'Bitcoin', ppy: 365, year: 365, dec: VST.worldReport.decimals(l.close),
           kv: [['Vốn hóa', cr.fmtBig(row.cap, 'USD')], ['KL 24 giờ', cr.fmtBig(row.vol, 'USD')]], note: 'Giá theo USD trên Binance, mỗi ngày chốt lúc 7 giờ sáng giờ Việt Nam.',
           peers: { title: 'Coin vốn hóa lớn, 24 giờ', rows: top.map(function (r) { return { symbol: r.symbol, name: r.name, pct: r.chg24h == null ? null : r.chg24h / 100, cap: cr.fmtBig(r.cap, 'USD') }; }) } });
       }, { script: 'world-report.js', api: 'worldReport', also: [['fear-greed.js', 'fearGreed']] });

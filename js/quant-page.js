@@ -754,6 +754,13 @@ VST.auth.guard().then(function (ctx) {
   function summaryOf(res) {
     return Q.summary(res, PPY);
   }
+  // Chỉ số của mốc "mua đều cả rổ" (cả rổ, không áp cho một mã); null khi thiếu dữ liệu.
+  function ewMetrics(data, capital, start, minValue) {
+    try {
+      const eq = Q.equalWeight(data, { capital: capital, start: start, minValue: minValue });
+      return eq && eq.length > 20 ? bt.metrics(eq, [], { periodsPerYear: PPY }) : null;
+    } catch (e) { return null; }
+  }
   // Mốc chia giai đoạn kiểm chứng: 30% thời gian cuối của lần chạy.
   const OOS_SHARE = 0.3;
   function oosFrom(eq) {
@@ -878,7 +885,8 @@ VST.auth.guard().then(function (ctx) {
         const g = Q.portfolio(data, Object.assign({}, opts, { costs: Object.assign({}, costs, { buyFee: 0, sellFee: 0, sellTax: 0, feePerUnit: 0 }), slippage: 0 }));
         gross = summaryOf(g);
       } catch (e) { gross = null; }
-      state.last = { conf: conf, data: data, res: res, opts: opts, start: start, bench: bench, gross: gross };
+      const ew = conf.universe === 'symbol' ? null : ewMetrics(data, conf.capital, start, opts.minValue);
+      state.last = { conf: conf, data: data, res: res, opts: opts, start: start, bench: bench, gross: gross, ew: ew };
       renderStrategy(conf, res, bench, warnings);
       renderToday(conf, data);
       $('qt-wf').hidden = true;
@@ -1023,8 +1031,9 @@ VST.auth.guard().then(function (ctx) {
       const holdBars = conf.universe === 'symbol' ? loaded.bars[conf.symbol] : indexBars;
       const hold = holdBars && times ? bt.metrics(bt.benchmark(holdBars, times, conf.capital), [], { periodsPerYear: PPY }) : null;
       const benchEq = holdBars && times ? bt.benchmark(holdBars, times, conf.capital) : null;
+      const ew = conf.universe === 'symbol' ? null : ewMetrics(data, conf.capital, start, minValue);
       rows.forEach((r) => {
-        r.edge = r.metrics ? Q.edge(r.metrics, r.oos, hold) : null;
+        r.edge = r.metrics ? Q.edge(r.metrics, r.oos, hold, ew) : null;
         if (r.equity) {
           const c = Q.consistency(r.equity, benchEq);
           r.metrics.yearsPos = c.years ? c.positive / c.years : null;
@@ -1036,7 +1045,7 @@ VST.auth.guard().then(function (ctx) {
       sortRows(rows, rankState.by);
       rankState.rows = rows;
       rankState.info = {
-        conf: conf, hold: hold, holdLabel: conf.universe === 'symbol' ? 'Mua và giữ ' + conf.symbol : BENCH_LABEL,
+        conf: conf, hold: hold, ew: ew, holdLabel: conf.universe === 'symbol' ? 'Mua và giữ ' + conf.symbol : BENCH_LABEL,
         symbols: okSyms.length, loaded: loadedCount, failed: failed.length, noIndex: !MK && !indexBars,
         from: times ? times[0] : start, to: times ? times[times.length - 1] : Math.floor(Date.now() / 1000),
         oos: times ? oosFrom(times.map((t) => ({ time: t }))) : null, combo: combo,
@@ -1101,12 +1110,17 @@ VST.auth.guard().then(function (ctx) {
       const beat = ranked.filter((r) => r.metrics.totalReturn > hold).length;
       sum += esc(info.holdLabel) + ': <b class="' + tone(hold) + '">' + signedPct(hold) + '</b>, ' + beat + '/' + ranked.length + ' chiến lược có tổng lợi nhuận cao hơn. ';
     }
+    if (info.ew && info.ew.cagr != null) {
+      const beatEw = ranked.filter((r) => r.metrics.cagr != null && r.metrics.cagr > info.ew.cagr).length;
+      sum += '<span title="Mỗi phiên chia đều vốn cho mọi mã đủ thanh khoản trong rổ, chưa trừ phí">Mua đều cả rổ</span>: LN năm hóa <b class="' + tone(info.ew.cagr) + '">' +
+        signedPct(info.ew.cagr) + '</b>, ' + beatEw + '/' + ranked.length + ' chiến lược hơn. ';
+    }
     const good = rs.rows.filter((r) => r.edge && r.edge.level === 'edge');
     sum += good.length
       ? '<b class="up">' + good.length + '</b>/' + rs.rows.length + ' chiến lược có lợi thế sau phí và vẫn lãi ở giai đoạn kiểm chứng' +
         (good.length <= 5 ? ' (' + good.map((r) => r.no + '. ' + esc(r.name)).join(', ') + ')' : '') + '. '
       : '<b class="down">Không chiến lược nào</b> có lợi thế rõ sau phí trong khoảng này: tín hiệu kỹ thuật đơn lẻ thường bị ' +
-        (MK ? 'phí, trượt giá ăn mất hoặc thua việc mua và giữ. ' : 'phí, thuế và T+2 ăn mất hoặc thua việc mua và giữ VN-Index. ');
+        (MK ? 'phí, trượt giá ăn mất hoặc thua việc mua và giữ. ' : 'phí, thuế và T+2 ăn mất hoặc thua việc mua và giữ (VN-Index, mua đều cả rổ). ');
     const notes = ['Tham số mặc định, cùng vốn, tỷ trọng, phí, trượt giá, cắt lỗ / chốt lời và bộ lọc thị trường như form bên trái.',
       'Giai đoạn kiểm chứng = 30% thời gian cuối' + (info.oos ? ' (từ ' + fmtDate(info.oos) + ')' : '') + '. Rê chuột lên cột Đánh giá để xem lý do. Bấm tên chiến lược để xem chi tiết.'];
     if (conf.universe !== 'symbol' && info.loaded > info.symbols) notes.push((info.loaded - info.symbols) + ' mã chưa lúc nào đạt giá trị giao dịch tối thiểu nên đã bỏ.');
@@ -1229,13 +1243,18 @@ VST.auth.guard().then(function (ctx) {
   // do trần / sàn / thanh khoản / bộ lọc thị trường.
   // ctx (tùy chọn): { conf, gross, market } — mặc định lấy từ lần chạy chiến lược gần nhất (state.last).
   function edgeHtml(el, res, m, mi, ctx) {
-    ctx = ctx || { conf: state.last && state.last.conf, gross: state.last && state.last.gross, market: state.last && state.last.data && state.last.data.market };
+    ctx = ctx || { conf: state.last && state.last.conf, gross: state.last && state.last.gross, market: state.last && state.last.data && state.last.data.market,
+      ew: state.last && state.last.ew };
     if (!el) return;
     const from = oosFrom(res.equity);
     const oos = from ? Q.sliceMetrics(res, from, PPY) : null;
-    const e = Q.edge(m, oos, mi);
+    const e = Q.edge(m, oos, mi, ctx.ew);
     const parts = ['<b>' + esc(e.label) + ':</b> ' + esc(e.reasons.join('; ').replace('mua và giữ chỉ số', ctx.holdLabel || 'mua và giữ chỉ số')) + '.'];
     if (ctx.hold && ctx.hold.cagr != null) parts[0] += ' ' + esc(ctx.holdLabel.charAt(0).toUpperCase() + ctx.holdLabel.slice(1)) + ': LN năm hóa ' + signedPct(ctx.hold.cagr) + '.';
+    if (ctx.ew && ctx.ew.cagr != null) {
+      parts[0] += ' <span title="Mỗi phiên chia đều vốn cho mọi mã đủ thanh khoản trong rổ, chưa trừ phí">Mua đều cả rổ: LN năm hóa ' + signedPct(ctx.ew.cagr) +
+        ', Sharpe ' + (ctx.ew.sharpe == null ? '—' : fmtNum(ctx.ew.sharpe, 2)) + '</span>.';
+    }
     if (oos) {
       parts.push('Giai đoạn kiểm chứng (từ ' + fmtDate(from) + '): LN năm hóa <b class="' + tone(oos.cagr) + '">' + signedPct(oos.cagr) + '</b>, Sharpe ' +
         (oos.sharpe == null ? '—' : fmtNum(oos.sharpe, 2)) + ', ' + fmtInt(oos.trades + oos.openPositions) + ' lệnh.');
@@ -1756,7 +1775,7 @@ VST.auth.guard().then(function (ctx) {
         if (MK.id === 'fx') warnings.push('Lãi lỗ mỗi cặp tính theo % giá của chính cặp đó, chưa quy đổi đồng tiền định giá về USD; chưa tính swap.');
       }
       renderFactor(res, bench, now, { universe: universe, topN: topN, weights: weights, snapNote: snapNote, warnings: warnings, symbols: okSyms,
-        marketMa: fMa, market: indexBars });
+        marketMa: fMa, market: indexBars, ew: res ? ewMetrics(data, capital, start, minValueOf(minValue)) : null });
       setStatus('ok', 'Đã chạy xong');
     } catch (e) {
       showNotice(messageOf(e));
@@ -1789,7 +1808,7 @@ VST.auth.guard().then(function (ctx) {
         { label: 'Thời gian có vốn', value: m.exposure == null ? '—' : fmtNum(m.exposure * 100, 0) + '%' },
         { label: 'Phí, thuế, trượt giá', value: m.costsPaid == null ? '—' : fmtMoneyShort(m.costsPaid) + (MK ? ' USD' : '') + (m.costsPct != null ? ' (' + fmtNum(m.costsPct * 100, 1) + '% vốn)' : '') },
       ].concat(res.marketUp == null ? [] : [{ label: BENCH_LABEL + ' hôm nay', value: res.marketUp ? 'Trên MA' : 'Dưới MA (giữ tiền / không mua mới)', cls: res.marketUp ? 'up' : 'down' }]));
-      edgeHtml($('qf-edge'), res, m, mi, { conf: { universe: o.universe, positionPct: 100 / o.topN, marketMa: o.marketMa }, gross: null, market: o.market });
+      edgeHtml($('qf-edge'), res, m, mi, { conf: { universe: o.universe, positionPct: 100 / o.topN, marketMa: o.marketMa }, gross: null, market: o.market, ew: o.ew });
       drawCharts('factor', 'qf-equity', null, eq, bench);
       $('qf-years').innerHTML = yearsHtml(eq, bench);
     }

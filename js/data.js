@@ -3434,7 +3434,7 @@ window.VST = window.VST || {};
     // Bảng mọi cổ phiếu Mỹ (Nasdaq screener). rows: [{ ticker, symbol (mã nội bộ nếu có trong danh sách), name, price, chg, pct, vol, mcap, sector, industry }].
     screener() {
       const self = this;
-      return this._cached('screener', US_TTL.screener, async function () {
+      const p = this._cached('screener', US_TTL.screener, async function () {
         let json = null, err = null;
         for (let k = 0; k < 2 && !json; k++) { // Nasdaq hay ngắt kết nối từng lúc: thử lại một lần
           if (k) await sleep(1500);
@@ -3456,6 +3456,10 @@ window.VST = window.VST || {};
         self.kv.set('us.screener.v1', { at: out.at, rows: keep }).catch(function () { /* không lưu được cũng không sao */ });
         return out;
       });
+      // Bản tạm (giá Yahoo) chỉ giữ 45 giây để sớm hỏi lại bảng Nasdaq.
+      const hit = this.mem.get('screener');
+      p.then(function (r) { if (r && r.partial && hit && hit.p === p) hit.at = Math.min(hit.at, Date.now() - US_TTL.screener + 45000); }, function () {});
+      return p;
     }
 
     // Dự phòng khi bảng giá Nasdaq lỗi: → { at, rows, partial: true } hoặc null (lấy được quá ít mã).
@@ -3799,8 +3803,42 @@ window.VST = window.VST || {};
     return last < date && ok >= Object.keys(st.syms).length * 0.9 ? { store: out, redo: redo } : null;
   };
 
+  // Kho giá đóng cửa ngày (chốt 0 giờ UTC) của các coin vốn hóa lớn cho thẻ Mùa altcoin và Độ rộng ở trang Coin. list: [{ symbol: 'ETH', chart: 'ETHUSD', ex }].
+  // → { dates, syms: { ETH: { ex, c: [giá | null] } } }; coin không có trên Binance thì bỏ. Lưu IndexedDB `cr.close.v1`, dùng lại đến hết ngày UTC.
+  class CoinCloseSource {
+    constructor(opts) {
+      opts = opts || {};
+      this.src = opts.src || new WorldSource();
+      this.kv = opts.kv || kvStore('vst-cache', 'kv');
+      this.key = 'cr.close.v1';
+      this.keep = 620;
+    }
+
+    async load(list, onProgress, now) {
+      const today = new Date(now || Date.now()).toISOString().slice(0, 10);
+      const old = await this.kv.get(this.key).catch(() => null);
+      // Bảng xếp hạng vốn hóa đổi vài coin trong ngày: kho đủ 90% danh sách là dùng được.
+      if (old && old.v === 1 && old.day === today && list.filter((x) => old.syms[x.symbol] || (old.miss || {})[x.symbol]).length >= list.length * 0.9) return old;
+      const res = await this.src.getHistoryBatch(list.map((x) => x.chart), { resolution: 'D', days: this.keep }, onProgress, 6);
+      const end = Date.parse(today), dates = [];
+      for (let k = this.keep; k >= 1; k--) dates.push(new Date(end - k * 86400000).toISOString().slice(0, 10));
+      const st = { v: 1, day: today, dates: dates, syms: {}, miss: {} };
+      list.forEach(function (x) {
+        const b = res[x.chart] && res[x.chart].bars, m = {};
+        if (!b || !b.length) { st.miss[x.symbol] = 1; return; }
+        b.forEach((q) => { if (q.close > 0) m[new Date(q.time * 1000).toISOString().slice(0, 10)] = q.close; });
+        st.syms[x.symbol] = { ex: x.ex, c: dates.map((d) => m[d] || null) };
+      });
+      if (!st.syms.BTC || Object.keys(st.syms).length < Math.min(20, list.length)) throw new DataError('Chưa tải đủ giá coin từ Binance. Hãy thử lại sau.');
+      if (old && old.v === 1 && Object.keys(st.syms).length < Object.keys(old.syms).length / 2) return old;
+      await this.kv.set(this.key, st);
+      return st;
+    }
+  }
+
   VST.UsSource = UsSource;
   VST.UsCloseSource = UsCloseSource;
+  VST.CoinCloseSource = CoinCloseSource;
   VST.MacroSource = MacroSource;
   VST.PowerrankStore = PowerrankStore;
   VST.SnowflakeSource = SnowflakeSource;
