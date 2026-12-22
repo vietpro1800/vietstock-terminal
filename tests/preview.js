@@ -65,6 +65,11 @@
         rs: VST.rsRating.build(store, { info: U.info, value: val, index: index.map((b, i) => ({ date: dates[i], close: b.close })) }), created: Date.UTC(2026, 11, 22, 9) / 1000 }), { script: 'market-report.js', api: 'marketReport', file: 'ThiTruong' });
       return;
     }
+    if (q.get('report') === 'world') { // &price=0.0000123&vol=0.05: coin giá nhỏ
+      document.querySelector('main').textContent = '';
+      VST.symbolReportView.open('ABCD', async () => { const d = VST.sampleWorld({ price: +q.get('price') || undefined, vol: +q.get('vol') || undefined }); return Object.assign(d, { dec: q.get('price') ? 8 : 2 }); }, { script: 'world-report.js', api: 'worldReport', also: [['fear-greed.js', 'fearGreed']] });
+      return;
+    }
     if (q.get('report') === 'watch') {
       document.querySelector('main').textContent = '';
       VST.symbolReportView.open('danh mục theo dõi', async () => VST.sampleWatch(+q.get('n') || 18), { script: 'watch-report.js', api: 'watchReport', file: 'DanhMuc' });

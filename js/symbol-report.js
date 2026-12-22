@@ -25,7 +25,8 @@ window.VST = window.VST || {};
   const sg = (v, d) => (ok(v) ? (v >= 0.5 * Math.pow(10, -d) ? '+' : v <= -0.5 * Math.pow(10, -d) ? '−' : '') + nf(Math.abs(v), d) : '–');
   const pc = (v, d) => (ok(v) ? sg(v * 100, d == null ? 1 : d) + '%' : '–');
   const cls = (v) => (v > 0 ? 'up' : v < 0 ? 'dn' : '');
-  const px = (v) => nf(v, 2);
+  let DEC = 2; // số chữ số lẻ của giá; js/world-report.js đổi theo tài sản rồi trả lại 2
+  const px = (v) => nf(v, DEC);
   const lower = (s) => s.charAt(0).toLowerCase() + s.slice(1);
   function money(v) {
     if (!ok(v)) return '–';
@@ -99,7 +100,7 @@ window.VST = window.VST || {};
 
   // 4 đoạn: kỹ thuật, cơ bản + định giá, dòng tiền + tâm lý, kết luận.
   function texts(r) {
-    const t = r.tech, p = t.plan, out = [];
+    const t = r.tech, out = [];
     const ma = [['MA20', t.ma20], ['MA50', t.ma50], ['MA200', t.ma200]].filter((x) => ok(x[1]));
     const on = ma.filter((x) => t.close > x[1]).map((x) => x[0]), un = ma.filter((x) => t.close <= x[1]).map((x) => x[0]);
     const plain = ma.length === 3 && ((t.state.id === 'up' && !un.length) || (t.state.id === 'down' && !on.length)); // trạng thái đã nói đủ
@@ -132,14 +133,18 @@ window.VST = window.VST || {};
     if (f && ok(f.upShare)) c.push('Khối lượng ở các phiên tăng chiếm ' + nf(f.upShare * 100, 0) + '% trong 20 phiên' + (f.upShare >= 0.6 ? ', lực mua áp đảo' : f.upShare <= 0.4 ? ', lực bán áp đảo' : '') + '.');
     if (r.fg && ok(r.fg.value)) c.push('Chỉ số Sợ hãi & Tham lam của mã ở ' + nf(r.fg.value, 0) + ' (' + r.fg.label.toLowerCase() + ').');
     if (c.length) out.push({ head: 'Dòng tiền và tâm lý', text: c.join(' ') });
-    const k = Object.keys(WEIGHTS).filter((x) => r.groups[x]), so = k.slice().sort((x, y) => r.groups[y].score - r.groups[x].score);
+    out.push({ head: 'Kết luận', text: conclusion(r, NAMES), main: true });
+    return out;
+  }
+  function conclusion(r, names) {
+    const t = r.tech, p = t.plan;
+    const k = Object.keys(names).filter((x) => r.groups[x]), so = k.slice().sort((x, y) => r.groups[y].score - r.groups[x].score);
     let z = 'Điểm chung ' + r.total + '/100, xếp loại ' + r.verdict.label.toLowerCase() + (r.verdict.capped ? ' vì phần kỹ thuật còn yếu' : '') + '.';
-    if (so.length > 1) z += ' Phần mạnh nhất là ' + NAMES[so[0]].toLowerCase() + ' (' + r.groups[so[0]].score + '), phần yếu nhất là ' + NAMES[so[so.length - 1]].toLowerCase() + ' (' + r.groups[so[so.length - 1]].score + ').';
+    if (so.length > 1) z += ' Phần mạnh nhất là ' + names[so[0]].toLowerCase() + ' (' + r.groups[so[0]].score + '), phần yếu nhất là ' + names[so[so.length - 1]].toLowerCase() + ' (' + r.groups[so[so.length - 1]].score + ').';
     const res = t.kc1;
     if (r.verdict.id === 'neg') z += ' Ưu tiên đứng ngoài' + (res ? ', xem lại khi giá đóng cửa vượt ' + px(res.p) + ' với khối lượng cao hơn trung bình 20 phiên' : '') + '.';
     else z += (r.verdict.id === 'pos' ? ' Có thể canh mua khi giá lùi về ' : ' Chưa vội mua đuổi, vùng quan sát là ') + px(p.buyLo) + ' đến ' + px(p.buyHi) + ', cắt lỗ dưới ' + px(p.stop) + ', mục tiêu gần ' + px(p.t1) + '.' + (p.rrPull && p.rrPull < 1.5 ? ' Tỷ lệ lời/lỗ mới ' + nf(p.rrPull, 1) + ' lần nên chờ giá sát mép dưới của vùng.' : p.rrPull ? ' Tỷ lệ lời/lỗ ' + nf(p.rrPull, 1) + ' lần.' : '') + ' Đóng cửa dưới mức cắt lỗ thì nhận định này không còn đúng.';
-    out.push({ head: 'Kết luận', text: z, main: true });
-    return out;
+    return z;
   }
 
   // ---------- Hình vẽ ----------
@@ -238,5 +243,6 @@ window.VST = window.VST || {};
       '<footer>Tạo tự động ngày ' + date(r.created || t.created, true) + ' theo quy tắc cố định: kỹ thuật 40%, cơ bản 25%, định giá 20%, dòng tiền 15%' + (r.missing.length ? '; phần ' + r.missing.join(', ').toLowerCase() + ' chưa có số liệu nên không tính' : '') + '. Giá theo nghìn đồng. Chỉ để tham khảo, không phải lời khuyên mua bán.</footer></article>';
   }
 
-  VST.symbolReport = { build: build, render: render, WEIGHTS: WEIGHTS, grade: grade, scoreTech: scoreTech };
+  VST.symbolReport = { build: build, render: render, WEIGHTS: WEIGHTS, grade: grade, scoreTech: scoreTech,
+    _: { chart: chart, gauge: gauge, conclusion: conclusion, ret: ret, nf: nf, sg: sg, pc: pc, px: (v) => px(v), cls: cls, esc: esc, ok: ok, clamp: clamp, avg: avg, date: date, dec: (n) => { DEC = n; } } };
 })();

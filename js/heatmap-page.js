@@ -24,7 +24,7 @@ VST.auth.guard().then(function (ctx) {
   const source = new VST.VndirectSource({ batchSize: cfg.batchSize });
   const fund = new VST.FundamentalSource();
   const feed = new VST.SsiBoardFeed();
-  const LOAD_TF = { label: 'Ngày', resolution: 'D', days: cfg.days };
+  const LOAD_TF = { label: 'Ngày', resolution: 'D', days: cfg.days, quick: true };
   const canHover = window.matchMedia && window.matchMedia('(hover: hover)').matches;
 
   const prefs = loadPrefs();

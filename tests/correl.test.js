@@ -75,5 +75,14 @@ test('basket: trung bình lợi suất', function () {
   near(b[1].c, 106); near(b[2].c, 106 * 1.02);
 });
 
+test('tree: cây nối giữ các cặp giống nhau nhất', function () {
+  const M = [[1, 0.9, 0.2, 0.1], [0.9, 1, 0.8, 0.3], [0.2, 0.8, 1, 0.7], [0.1, 0.3, 0.7, 1]];
+  const t = C.tree(M);
+  eq(t.edges.length, 3); near(t.edges.reduce((a, e) => a + e.r, 0), 2.4);
+  if (t.root !== 1 && t.root !== 2) throw new Error('gốc ' + t.root);
+  if (t.pos.some((p) => Math.hypot(p.x, p.y) > 1.0001)) throw new Error('ngoài vòng');
+  eq(C.tree([[1]]), null);
+});
+
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);

@@ -1653,7 +1653,7 @@
     return {
       strategy: cfg.strategy, params: Object.assign({}, cfg.params), symbols: symbols.slice(),
       capital: capital, start: startDate, stopLoss: cfg.stopLoss || 0, takeProfit: cfg.takeProfit || 0, direction: 'long',
-      trailStop: cfg.trailStop || 0, atrStop: cfg.atrStop || 0,
+      trailStop: cfg.trailStop || 0, atrStop: cfg.atrStop || 0, marketMa: cfg.marketMa || 0, marketExit: !!cfg.marketExit,
     };
   }
 

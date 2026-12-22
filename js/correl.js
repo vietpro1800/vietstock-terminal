@@ -203,6 +203,35 @@
   function average(m) {
     return m.map(function (row, i) { const v = row.filter(function (x, j) { return j !== i && x != null; }); return v.length ? mean(v) : null; });
   }
+  // Cây nối (cây khung lớn nhất): giữ N − 1 cặp giống nhau nhất sao cho mọi mã được nối liền, không có vòng.
+  // → { edges: [{ i, j, r }], deg: [số nhánh], root (mã nhiều nhánh nhất), pos: [{ x, y }] toả tròn quanh root, bán kính tối đa 1 }.
+  function tree(m) {
+    const N = m.length, inT = new Array(N).fill(false), best = new Array(N).fill(-Infinity), from = new Array(N).fill(-1), edges = [], deg = new Array(N).fill(0), sum = new Array(N).fill(0);
+    if (N < 2) return null;
+    best[0] = Infinity;
+    for (let k = 0; k < N; k++) {
+      let u = -1;
+      for (let i = 0; i < N; i++) if (!inT[i] && (u < 0 || best[i] > best[u])) u = i;
+      inT[u] = true;
+      if (from[u] >= 0) { const r = m[u][from[u]]; edges.push({ i: from[u], j: u, r: r == null ? 0 : r }); deg[u]++; deg[from[u]]++; sum[u] += r || 0; sum[from[u]] += r || 0; }
+      for (let j = 0; j < N; j++) { const r = m[u][j] == null ? -1 : m[u][j]; if (!inT[j] && r > best[j]) { best[j] = r; from[j] = u; } }
+    }
+    let root = 0;
+    for (let i = 1; i < N; i++) if (deg[i] > deg[root] || (deg[i] === deg[root] && sum[i] > sum[root])) root = i;
+    const adj = m.map(function () { return []; });
+    edges.forEach(function (e) { adj[e.i].push(e.j); adj[e.j].push(e.i); });
+    const leaves = function (u, p) { const c = adj[u].filter(function (v) { return v !== p; }); return c.length ? c.reduce(function (a, v) { return a + leaves(v, u); }, 0) : 1; };
+    const pos = new Array(N); let deep = 1;
+    // Mỗi nhánh nhận một góc theo số lá; nhánh to đặt xen nhánh nhỏ cho đỡ chật.
+    const place = function (u, p, a0, a1, d) {
+      const a = (a0 + a1) / 2; pos[u] = { d: d, a: a }; deep = Math.max(deep, d);
+      const c = adj[u].filter(function (v) { return v !== p; }), w = c.map(function (v) { return leaves(v, u); }), T = w.reduce(function (x, y) { return x + y; }, 0) || 1;
+      let at = a0;
+      c.forEach(function (v, k) { const s = (a1 - a0) * w[k] / T; place(v, u, at, at + s, d + 1); at += s; });
+    };
+    place(root, -1, 0, Math.PI * 2, 0);
+    return { edges: edges, deg: deg, root: root, pos: pos.map(function (q) { return { x: Math.cos(q.a) * q.d / deep, y: Math.sin(q.a) * q.d / deep, a: q.a, d: q.d }; }) };
+  }
   function word(r) {
     const a = Math.abs(r);
     if (a < 0.2) return 'gần như không liên quan';
@@ -211,5 +240,5 @@
   }
 
   VST.correl = { sample: sample, align: align, pair: pair, pearson: pearson, spearman: spearman, matrix: matrix, order: order, regress: regress,
-    rolling: rolling, lags: lags, noise: noise, basket: basket, pairs: pairs, average: average, word: word, mean: mean };
+    rolling: rolling, lags: lags, noise: noise, basket: basket, pairs: pairs, average: average, word: word, mean: mean, tree: tree };
 })(typeof window !== 'undefined' ? window : globalThis);

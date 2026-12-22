@@ -176,5 +176,11 @@ test('so với mã cùng cơ sở: mã bị định giá thấp / cao hơn đư�
   rows.forEach((r, i) => { if (i !== 4 && i !== 8 && Math.abs(r.peer) > 0.03) throw new Error(i + ' ' + r.peer); });
   const few = rows.slice(0, 5); W.peerGaps(few, 0.045); if (few.some((r) => r.peer !== null)) throw new Error('dưới 6 mã phải để trống');
 });
+test('thói quen giá: tách qua đêm / trong phiên, bỏ đêm đổi kỳ hạn, nhận ra điều kiện lệch thật', function () {
+  const b = []; let c = 1700, k = 0; for (let d = Date.UTC(2025, 0, 6, 2) / 1000; b.length < 400; d += 86400) { const w = new Date(d * 1000).getUTCDay(); if (w === 0 || w === 6) continue; const o = c * 1.001, e = w === 5 ? 0.004 : 0, z = (k++ % 2 ? 1 : -1) * 0.002; c = o * (1 + e + z); b.push({ time: d, open: o, close: c, high: Math.max(o, c), low: Math.min(o, c), volume: 1 }); }
+  const day = F.habits(b, b, 'day', 1), night = F.habits(b, b, 'night', 1), f = (h, id) => h.rows.find((r) => r.id === id);
+  near(f(night, 'all').mean, 0.001, 1e-9); if (!(f(night, 'all').n < 399 && f(night, 'all').n > 375)) throw new Error('số đêm ' + f(night, 'all').n);
+  eq(f(day, 'wd5').side, 'long'); eq(f(day, 'wd2').side, null); near(f(day, 'wd5').mean, 0.004, 3e-4); const l = day.curve[day.curve.length - 1]; near(l.full, l.day + l.night, 1e-9);
+});
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);

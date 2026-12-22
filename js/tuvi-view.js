@@ -118,6 +118,7 @@
         '<span>' + p2(b.d) + '/' + p2(b.m) + '/' + b.y + ' · âm ' + p2(l.day) + '/' + p2(l.month) + (l.leap ? ' nhuận' : '') + '</span>' +
         '<span>Giờ ' + esc(cp.hourName) + ' · ' + esc(cp.yinYang) + '</span>' +
         '<span>' + esc(cp.napAm.name) + ' · ' + esc(cp.cuc.name) + '</span>' +
+        '<span>Mệnh chủ ' + esc(cp.menhChu) + ' · Thân chủ ' + esc(cp.thanChu) + '</span>' +
         '<span class="tv-vy">Năm xem ' + esc(v.name) + ' (' + v.year + ') · ' + v.tuoi + ' tuổi</span></div>';
       const pi = it.palaces[S.cung];
       const pp = cp.palaces[S.cung];

@@ -260,6 +260,10 @@ html[data-theme="light"] {
 .lab-checks .lab-opt b { font-size: 18px; font-variant-numeric: tabular-nums; }
 .lab-checks .lab-opt p { margin: 2px 0 0; font-size: var(--fs-sm); line-height: 1.5; color: var(--text-dim); }
 @media (min-width: 900px) { .lab-cards.lab-checks { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); } }
+/* Bản đồ quan hệ */
+.lab-tree .lab-hit { stroke: transparent; stroke-width: 16; cursor: pointer; }
+.lab-tree .lab-node { fill: var(--lab-c1); stroke: var(--bg-panel); stroke-width: 2; }
+.lab-tree .lab-node.root { fill: var(--lab-c4); }
 /* Trang chọn công cụ */
 .lab-pane.lab-home { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: none !important; gap: var(--sp-4); overflow: auto; }
 .lab-homebar { display: grid; gap: 12px; align-items: center; }

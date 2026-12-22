@@ -20,6 +20,8 @@
       window.VST = { shell: { open: function () { return true; }, palette: null, help: null } };
       await new Promise(function (ok) { setTimeout(ok, 1500); }); // chờ trang ngoài nạp xong hẳn
       let html = await (await fetch('../' + page + '.html', { cache: 'no-store' })).text();
+      // &r=… nạp lại tệp mới nhất dù số ?v= chưa đổi.
+      if (qs.get('r')) html = html.replace(/(\.(?:js|css)\?v=\d+)/g, '$1&r=' + encodeURIComponent(qs.get('r')));
       html = html.replace(/<script src="https:\/\/cdn[^>]*><\/script>/, '')
         .replace('<head>', '<head><base href="' + new URL('..', location.href).href + '/">')
         .replace(/(<script src="js\/lab-page\.js[^>]*><\/script>)/, function (m) { return '<script>(' + stub + ')()<\/script>' + m; });

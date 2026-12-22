@@ -106,7 +106,9 @@ window.VST = window.VST || {};
   // Mở một trang trong ứng dụng (url dạng 'dashboard.html?symbol=HPG'). Trong khung: chuyển tab của khung,
   // không tải lại cả web. Trả về true nếu khung đã xử lý.
   function route(url) {
-    if (!embedded) return false;
+    // Trong iframe: khung của cửa sổ trên cùng; ở chính khung (index.html): VST.shell của trang này.
+    const sh = embedded ? shell : (window.VST && VST.shell && document.body && document.body.classList.contains('shell') ? VST.shell : null);
+    if (!sh) return false;
     let u;
     try { u = new URL(url, window.location.href); } catch (e) { return false; }
     // Link tải file (blob:, data:) không phải trang: để trình duyệt tự xử lý.
@@ -116,7 +118,7 @@ window.VST = window.VST || {};
     const file = u.pathname.split('/').pop() || 'index.html';
     if (!/\.html$/.test(file)) return false;
     const name = file.replace(/\.html$/, '');
-    return shell.open(name, u.search);
+    return sh.open(name, u.search);
   }
 
   function navigate(url) {
@@ -180,6 +182,7 @@ window.VST = window.VST || {};
       const n = tabKey(e);
       if (n && shell.tab) { e.preventDefault(); shell.tab(n); return; }
       if (isSplitKey(e) && shell.split) { e.preventDefault(); shell.split(); return; }
+      if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyW' && shell.watch) { e.preventDefault(); shell.watch(); return; }
       if (!shell.palette || !isPaletteKey(e)) return;
       e.preventDefault();
       shell.palette();
