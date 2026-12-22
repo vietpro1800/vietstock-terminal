@@ -1495,6 +1495,11 @@ select.input { appearance: none; padding-right: 32px;
   background: var(--bg); border: 1px solid var(--border); }
 .qt-v-ok { border-color: var(--up); }
 .qt-v-weak, .qt-v-error { border-color: var(--down); }
+.qt-v-few { border-color: var(--ref); }
+.qt-edge-more { margin-top: var(--sp-2); }
+.qt-edge-more summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; color: var(--text-dim); }
+.qt-edge-more ul { margin: var(--sp-1) 0 0; padding-left: 18px; }
+.qt-edge-more li { margin: 2px 0; }
 .qt-wf-sep td { border-top: 2px solid var(--border-strong); }
 .qt-picks { white-space: normal; line-height: 1.5; min-width: 220px; }
 .qt-link { min-height: 36px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: 700; cursor: pointer; }
