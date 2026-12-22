@@ -13,6 +13,7 @@ VST.auth.guard().then(function (ctx) {
     'ov-s-fg-title': 'Chỉ số 0–100 đo tâm lý với riêng mã này, cùng cách chấm như bản thị trường nhưng 6 thành phần tính từ chính mã: đà so MA125, biến động kiểu VIX của mã, khối lượng phiên tăng/giảm, vị trí trong biên độ 52 tuần, RSI 14, mạnh/yếu so với VN-Index 20 phiên. Điểm so với lịch sử của chính mã. Không phải số liệu chính thức; xem mục Cách tính trong thẻ.',
     'ov-vb-title': 'Giống biểu đồ Price Bands của Bloomberg: mỗi phiên lấy giá chia số liệu 4 quý gần nhất để ra P/E (hoặc P/B), rồi vẽ 5 dải = số liệu hiện tại × (trung bình, ± 1 và ± 2 độ lệch chuẩn) trong khung đang chọn. Giá nằm gần dải trên là đang đắt so với lịch sử, gần dải dưới là rẻ. Bấm P/E hoặc P/B trong bảng để đổi dải. Không có bản dự phóng 12 tháng tới.',
     'ov-s-vb-title': 'Như thẻ Dải định giá VN-Index nhưng cho riêng mã này: P/E, P/B (và P/CF, P/S khi có số liệu) so với trung bình ± độ lệch chuẩn của chính mã trong khung đang chọn, cùng mức giá tương ứng. Bấm một dòng trong bảng để vẽ dải theo chỉ số đó.',
+    'ov-bul-title': 'Bản tin viết sẵn từ chính số liệu trên trang: chỉ số, độ rộng, thanh khoản, mã dẫn dắt, ngành, khối ngoại, kỹ thuật và tâm lý. Câu chữ theo quy tắc cố định, không phải AI viết. Bấm Sao chép để lấy chữ thuần dán vào Word hoặc Zalo, bấm Tải ảnh để có ảnh bản tin PNG. Trong phiên là bản tạm tính, sau giờ đóng cửa là bản chốt.',
     'ov-bav-title': 'Đo sức khỏe bên trong thị trường: bao nhiêu mã thật sự tham gia nhịp tăng hay giảm. Đường tăng/giảm cộng dồn số mã tăng trừ số mã giảm; McClellan đo đà của độ rộng (trên 0 là phe mua chiếm ưu thế); đỉnh/đáy mới và % mã trên MA cho biết xu hướng lan rộng hay thu hẹp. Chỉ số tăng mà các thước đo này yếu đi là tín hiệu cần thận trọng. Rê chuột hoặc chạm một biểu đồ, cả 6 biểu đồ cùng hiện số của phiên đó.',
     'ov-sfl-title': 'Mỗi phiên, giá trị khớp lệnh của mã tăng giá tính là tiền vào, của mã giảm giá là tiền ra, cộng theo ngành. Thanh bên trái là số ròng trong số phiên đang chọn, lưới bên phải cho thấy tiền luân chuyển giữa các ngành qua từng phiên. Bấm một ngành để xem mã nào hút tiền, mã nào mất tiền.',
     'ov-hot-title': 'Thanh khoản: giá trị khớp lệnh hôm nay so với trung bình 20 phiên trước. Từ × 1,2 (xanh) là sôi động hơn bình thường, từ × 0,8 trở xuống (đỏ) là trầm lắng. Số có dấu ≈ là tạm tính trong phiên theo các mã đang nhận giá realtime. Top GTGD, Top KL: 10 mã có giá trị hoặc khối lượng khớp lệnh lớn nhất. Trần, Sàn: mã đang ở giá trần hoặc giá sàn, xếp theo giá trị giao dịch.',
@@ -46,7 +47,7 @@ VST.auth.guard().then(function (ctx) {
   // % mã trên đường MA (js/ma-breadth-card.js): toàn bộ mã 3 sàn trong VST.universe.
   const maCard = new VST.MaBreadthCard({ body: $('ov-ma'), sel: $('ov-ma-sel'), note: $('ov-ma-note'),
     source: new VST.MaBreadthSource(), symbols: maSymbols, priceOf: livePrice,
-    onData: function (store, err) { fgCard.setStore(store, err); if (bavCard) bavCard.setStore(store, err); } });
+    onData: function (store, err) { fgCard.setStore(store, err); if (bavCard) bavCard.setStore(store, err); if (bulCard) bulCard.update(); } });
   // Độ rộng nâng cao (js/breadth-adv-card.js): cùng bảng giá toàn thị trường, không tải thêm (chỉ nến chỉ số).
   const bavCard = VST.BreadthAdvCard ? new VST.BreadthAdvCard({ body: $('ov-bav'), note: $('ov-bav-note'), source: source, priceOf: livePrice }) : null;
   // Tiền vào / ra theo ngành nhiều phiên (js/sector-flow-card.js): giá cả sàn từng phiên, lưu IndexedDB.
@@ -58,6 +59,9 @@ VST.auth.guard().then(function (ctx) {
   // Dải định giá VN-Index kiểu Price Bands (js/pe-bands-card.js): nến VN-Index từ 2000 + lịch sử P/E, P/B.
   const valHist = new VST.ValuationHistorySource();
   const vbCard = VST.PeBandsCard ? new VST.PeBandsCard({ body: $('ov-vb'), note: $('ov-vb-note'), source: source, vals: valHist }) : null;
+
+  // Bản tin thị trường tự sinh (js/bulletin.js, js/bulletin-card.js).
+  const bulCard = VST.BulletinCard ? new VST.BulletinCard({ body: $('ov-bul'), note: $('ov-bul-note'), collect: bulletinData }) : null;
 
   // Dòng tiền theo ngành (js/flow-card.js): dùng chung giá cả sàn + realtime của thẻ Độ rộng; nút mở Bản đồ dòng tiền nếu được cấp trang.
   const flowCard = VST.FlowCard ? new VST.FlowCard({ body: $('ov-flow'), note: $('ov-flow-note'),
@@ -517,6 +521,71 @@ VST.auth.guard().then(function (ctx) {
     renderForeign();
     if (flowCard && state.board) flowCard.render(boardRows(), state.live, state.board);
     if (maCard.pending) maCard.render(); // phiên đang diễn ra: tính tạm theo giá realtime
+    if (bulCard && state.board) bulCard.update();
+  }
+
+  // ---------- Bản tin thị trường: gom số liệu các thẻ khác cho VST.bulletin.build ----------
+
+  function bulletinData() {
+    const b = state.board;
+    const ixBars = state.bars[cfg.backtest.indexSymbol] || state.bars.VNINDEX;
+    if (!b || !ixBars) return null;
+    const t = VST.ForeignSource.vnToday();
+    const live = b.session === t.date && !t.closed;
+    const indices = ['VNINDEX', 'VN30', 'HNX', 'UPCOM'].map(function (s) {
+      const q = ov.quote(state.bars[s]);
+      const ix = cfg.priceboard.indices.find((x) => x.symbol === s);
+      const l = q && state.bars[s][state.bars[s].length - 1];
+      return q && ov.dateKey(l.time) === b.session ? { name: ix ? ix.name.replace(/^UPCoM$/, 'UPCoM-Index') : s, price: q.price, chg: q.chg, pct: q.pct, high: l.high, low: l.low } : null;
+    }).filter(Boolean);
+    if (!indices.length || indices[0].name !== 'VN-Index') return null;
+    const rows = boardRows();
+    const by = ov.breadthBy(rows);
+    const traded = by.hose.total + by.hnx.total + by.upcom.total;
+    const daily = ((state.turn && state.turn.daily) || []).filter((x) => x.date < b.session);
+    const tot = (x) => ['hose', 'hnx', 'upcom'].reduce((a, e) => a + (x.ex && x.ex[e] ? +x.ex[e].value || 0 : 0), 0);
+    const prev = daily.length ? tot(daily[daily.length - 1]) : 0;
+    const today = by.hose.value + by.hnx.value + by.upcom.value;
+    const hose = rows.filter((r) => r.exchange === 'hose');
+    const info = VST.universe ? VST.universe.info : {};
+    // Mã biến động mạnh trong nhóm 100 mã GTGD lớn nhất.
+    const liq = rows.filter((r) => r.price > 0 && r.ref > 0).sort((x, y) => y.value - x.value).slice(0, 100)
+      .map((r) => ({ symbol: r.symbol, pct: r.price / r.ref - 1 })).sort((x, y) => y.pct - x.pct);
+    const fr = state.fRows && state.fRows.length ? state.fRows[state.fRows.length - 1] : null;
+    let foreign = null;
+    if (fr && !fr.missing && ov.dateKey(fr.time) === b.session) {
+      const s = ov.foreign(state.fRows);
+      foreign = { net: fr.net, buy: fr.buyVal, sell: fr.sellVal, streak: s ? s.streak : 0, top: foreignTop(b, !!fr.live) };
+    }
+    const fg = fgCard.res && VST.fearGreed.at(fgCard.res);
+    const bav = bavCard && bavCard.last ? bavCard.last(b.session) : null;
+    return {
+      date: b.session, live: live, indices: indices, bars: ixBars, breadth: traded ? by : null,
+      value: { today: today, prev: prev || null, avg20: ov.liquidity(by, state.turn && state.turn.daily, b.session, 20).all.avg },
+      impact: state.shares && traded ? VST.impact.top(VST.impact.vnindex(hose, state.shares, ov.quote(ixBars).prev).list, 5) : null,
+      sectors: VST.flow.sectorAgg(rows.filter((r) => info[r.symbol]).map((r) => ({ sector: info[r.symbol].sector, value: r.value, pct: r.price > 0 && r.ref > 0 ? (r.price / r.ref - 1) * 100 : null }))),
+      foreign: foreign,
+      movers: liq.length >= 50 ? { up: liq.filter((x) => x.pct >= 0.02).slice(0, 5), down: liq.filter((x) => x.pct <= -0.02).slice(-5).reverse() } : null,
+      fg: fg && fg.date === b.session ? { value: fg.value, label: fg.label } : null,
+      mcc: bav ? bav.mcc : null, ma50: bav ? bav.ma50 : null,
+    };
+  }
+
+  // Mã khối ngoại mua / bán ròng nhiều nhất của phiên: trong phiên từ tin SSI, phiên đã xong tải theo ngày (1 lần).
+  function foreignTop(b, isLive) {
+    let list = null;
+    if (isLive) list = Object.keys(state.live).map((s) => ({ symbol: s, net: state.live[s].foreign ? (state.live[s].foreign.buyVal || 0) - (state.live[s].foreign.sellVal || 0) : 0 }));
+    else if (state.fDay && state.fDay.date === b.session) list = state.fDay.list;
+    else if (!state.fDay || state.fDay.date !== b.session) {
+      state.fDay = { date: b.session, list: null };
+      foreignSrc.getDaySymbols(b.session).then(function (r) {
+        state.fDay = { date: b.session, list: Object.keys(r).map((s) => ({ symbol: s, net: r[s].net })) };
+        if (bulCard) bulCard.update();
+      }, function () { /* thiếu danh sách mã: bản tin vẫn có số ròng */ });
+    }
+    if (!list) return null;
+    const s = list.filter((x) => Math.abs(x.net) >= 1e9).sort((x, y) => y.net - x.net);
+    return { buy: s.filter((x) => x.net > 0).slice(0, 5), sell: s.filter((x) => x.net < 0).slice(-5).reverse() };
   }
 
   // ---------- % mã trên đường MA ----------
@@ -796,6 +865,7 @@ VST.auth.guard().then(function (ctx) {
     }
     const names = { hose: 'HOSE', hnx: 'HNX', upcom: 'UPCoM' };
     const miss = (t.missing || []).map((e) => names[e] || e);
+    if (t.daily && bulCard) bulCard.update();
     if (t.daily) renderHot(); // thanh khoản so TB 20 phiên dùng chung số liệu GTGD theo sàn
     turnCard.set({
       loading: state.turnLoading, error: t.error, daily: t.daily, span: t.span, extra: extra,
@@ -821,6 +891,7 @@ VST.auth.guard().then(function (ctx) {
       state.foreignLoading = false;
     }
     renderForeign();
+    if (bulCard && state.board) bulCard.update();
   }
 
   // Phiên đang diễn ra: cộng khối ngoại cộng dồn trong ngày (tin SSI trường 48–51) của các mã đang nhận giá realtime.
