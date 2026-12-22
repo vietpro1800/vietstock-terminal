@@ -5310,6 +5310,9 @@ kbd {
 .ov-cs { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
 .ov-cs li { display: grid; grid-template-columns: 120px minmax(0, 1fr) 40px; align-items: center; gap: 8px; font-size: 12px; color: var(--text-dim); }
 .ov-cs .an-score { font-size: 14px; text-align: right; }
+/* Lời giải thích từng vai trò: máy có chuột xem bằng rê chuột (title); màn cảm ứng hiện thành dòng nhỏ dưới thanh điểm. */
+.ov-cs-note { display: none; grid-column: 1 / -1; margin-top: -4px; font-size: var(--fs-xs); line-height: 1.35; color: var(--text-dim); }
+@media (hover: none) { .ov-cs-note { display: block; } }
 
 /* Khối ngoại: cột ròng từng phiên quanh trục 0. */
 /* Khối ngoại: biểu đồ cột giãn hết phần còn trống của thẻ. */
