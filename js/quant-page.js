@@ -1598,11 +1598,10 @@ VST.auth.guard().then(function (ctx) {
     }
     const st = bt.STRATEGIES[L.conf.strategy];
     const name = ('Quant: ' + st.name).slice(0, 60);
-    const extra = [L.conf.sizing === 'vol' ? 'chia vốn theo biến động' : '',
-      L.conf.marketMa ? 'lọc thị trường' : ''].filter(Boolean);
+    const extra = [L.conf.sizing === 'vol' ? 'chia vốn theo biến động' : ''].filter(Boolean);
     const ok = window.confirm('Tạo danh mục giả lập "' + name + '" với ' + symbols.length + ' mã (' + symbols.join(', ') + '), vốn ' +
       fmtMoney(capital) + ' đ chia đều, theo dõi từ hôm nay?' +
-      (extra.length ? '\n\nDanh mục giả lập dùng chiến lược, cắt lỗ (%, động, ATR) và chốt lời; chưa áp dụng ' + extra.join(', ') + '.' : ''));
+      (extra.length ? '\n\nDanh mục giả lập dùng chiến lược, cắt lỗ (%, động, ATR), chốt lời và lọc thị trường; chưa áp dụng ' + extra.join(', ') + '.' : ''));
     if (!ok) return;
     $('qt-to-paper').disabled = true;
     try {
