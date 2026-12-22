@@ -11,7 +11,7 @@
     VST.symbolReportView.open(sym, async () => {
       const a = await Promise.all([w.getHistory(fx ? sym : chart(sym), tf), fx || sym === 'BTC' ? null : w.getHistory('BTCUSD', tf)]), done = (l) => l.filter((b) => b.time < today && (!fx || new Date(b.time * 1000).getUTCDay() % 6));
       const bars = done(a[0]);
-      return VST.worldReport.prepare({ symbol: sym, name: '', sub: fx ? 'Forex & Vàng' : 'Coin', bars: bars, index: a[1] ? done(a[1]) : null, indexName: 'Bitcoin', ppy: fx ? 260 : 365, year: fx ? 260 : 365, dec: Math.min(8, VST.assets.decimalsFor(bars[bars.length - 1].close)), hasVol: !fx, kv: [], peers: null, note: '' });
+      return VST.worldReport.prepare({ symbol: sym, name: '', sub: fx ? 'Forex & Vàng' : 'Coin', bars: bars, index: a[1] ? done(a[1]) : null, indexName: 'Bitcoin', ppy: fx ? 260 : 365, year: fx ? 260 : 365, dec: VST.worldReport.decimals(bars[bars.length - 1].close), hasVol: !fx, kv: [], peers: null, note: '' });
     }, { script: 'world-report.js', api: 'worldReport', also: [['fear-greed.js', 'fearGreed']] });
     return;
   }
