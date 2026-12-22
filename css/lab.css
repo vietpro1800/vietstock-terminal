@@ -180,3 +180,31 @@ html[data-theme="light"] {
 .lab-db b { text-align: right; font-size: var(--fs-sm); font-weight: 600; font-variant-numeric: tabular-nums; }
 .lab-form4 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; }
 @media (min-width: 900px) { .lab-form4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* Định giá: lưới ô nhập, thanh khoảng giá trị */
+.lab-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; }
+.lab-fields .form-field span { font-size: var(--fs-xs); }
+.lab-edited.input { border-color: var(--accent); }
+.lab-big { margin: 0 0 6px; font-size: 34px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.lab-big small { margin-left: 8px; font-size: var(--fs-sm); font-weight: 400; color: var(--text-dim); }
+.lab-ff { display: grid; gap: 4px; }
+.lab-ff-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "l v" "t t"; align-items: center; gap: 0 10px; font-size: var(--fs-md); }
+.lab-ff-l { grid-area: l; display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.lab-ff-row.sum .lab-ff-l { cursor: default; font-weight: 700; padding-left: 24px; }
+.lab-ff-l[disabled] { cursor: default; color: var(--text-dim); }
+.lab-tick { flex: none; width: 16px; height: 16px; border: 1.5px solid var(--border-strong); border-radius: 4px; }
+.lab-ff-l[aria-pressed="true"] .lab-tick { border-color: var(--accent); background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%23fff' stroke-width='2.2'/%3E%3C/svg%3E") center / 14px no-repeat; }
+.lab-ff-row > b { grid-area: v; min-width: 82px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.lab-ff-why { grid-area: v; color: var(--text-dim); font-size: var(--fs-sm); text-align: right; }
+.lab-ff-t { grid-area: t; position: relative; height: 22px; border-radius: 6px; background: var(--lab-cell); }
+.lab-ff-t span { position: absolute; top: 5px; height: 12px; border-radius: 4px; opacity: 0.75; }
+.lab-ff-t span.cut { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.lab-ff-t u { position: absolute; top: 2px; width: 3px; height: 18px; margin-left: -1.5px; border-radius: 2px; background: var(--text); }
+.lab-ff-t u.big { width: 14px; height: 14px; top: 4px; margin-left: -7px; border-radius: 50%; }
+.lab-ff-px { position: absolute; top: -4px; bottom: -4px; width: 0; border-left: 2px dashed var(--ref); }
+.lab-ff-key { width: 0 !important; height: 14px !important; border-left: 2px dashed var(--ref); background: none !important; border-radius: 0 !important; }
+.lab-ff-row.off .lab-ff-t span, .lab-ff-row.off .lab-ff-t u { opacity: 0.25; }
+@media (min-width: 600px) {
+  .lab-ff-row { grid-template-columns: 178px minmax(0, 1fr) auto; grid-template-areas: "l t v"; }
+  .lab-ff-row.off .lab-ff-why { grid-area: 1 / 2 / 2 / 4; text-align: left; }
+}
