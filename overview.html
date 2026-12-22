@@ -178,6 +178,15 @@
 
     <section class="ov-mkt ov-indices" aria-label="Chỉ số thị trường" id="ov-indices"></section>
 
+    <!-- Nhiệt kế thị trường 0–100 (js/market-health.js, js/market-health-card.js): gộp số liệu các thẻ Nhịp thị trường, Mã trên đường MA, Độ rộng nâng cao. -->
+    <section class="ov-mkt panel ov-tile ov-mhl-tile" aria-labelledby="ov-mhl-title">
+      <div class="ov-head">
+        <h2 id="ov-mhl-title" class="ov-h">Nhiệt kế thị trường</h2>
+        <span id="ov-mhl-note" class="ov-tag dim"></span>
+      </div>
+      <div id="ov-mhl"><p class="state-msg is-loading">Đang gom số liệu toàn thị trường…</p></div>
+    </section>
+
     <!-- Bản tin thị trường tự sinh từ số liệu (js/bulletin.js, js/bulletin-card.js, js/bulletin-image.js): sao chép chữ, tải ảnh PNG. -->
     <section class="ov-mkt panel ov-tile ov-bul-tile" aria-labelledby="ov-bul-title">
       <div class="ov-head">
@@ -372,6 +381,8 @@
   <script src="js/breadth-adv-card.js?v=20270564"></script>
   <script src="js/market-timing.js?v=20270564"></script>
   <script src="js/market-timing-card.js?v=20270564"></script>
+  <script src="js/market-health.js?v=20270564"></script>
+  <script src="js/market-health-card.js?v=20270564"></script>
   <script src="js/rs-rating.js?v=20270564"></script>
   <script src="js/rs-rating-card.js?v=20270564"></script>
   <script src="js/sector-flow.js?v=20270564"></script>

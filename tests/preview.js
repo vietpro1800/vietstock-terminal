@@ -70,6 +70,7 @@
     const card = new VST.MarketTimingCard({ body: $('mtm'), note: $('mtm-note'), source: { getHistory: async () => long } });
     card.visible = true; card.start();
   }
+  if ($('mhl')) new VST.MarketHealthCard({ body: $('mhl'), note: $('mhl-note'), target: { breadth: 'bav', push: 'bav', highs: 'bav', timing: 'mtm', trend: 'mtm' }, collect: () => { const v = index.map((b, i) => Object.assign({}, b, { volume: 1e9 * (1 + (i * 37 % 10) / 10) })); return { index: v, series: VST.breadthAdv.series(VST.breadthAdv.counts({ dates: dates, syms: syms }), 'all', { hl: 250 }), timing: VST.marketTiming.run(v) }; } }).update();
   if ($('rsr')) new VST.RsRatingCard({ body: $('rsr'), note: $('rsr-note'), values: () => { const o = {}; U.all.forEach((s, i) => { o[s] = (i * 7919 % 300) * 1e8; }); return o; }, index: () => index.map((b, i) => ({ date: dates[i], close: b.close })) }).setStore({ dates: dates, syms: syms });
   if ($('sfl')) new VST.SectorFlowCard({ body: $('sfl'), note: $('sfl-note'), source: { load: async () => days }, dates: () => dates }).start();
 })();
