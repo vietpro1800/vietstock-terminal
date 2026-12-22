@@ -2645,9 +2645,9 @@ window.VST = window.VST || {};
       this._auto.quiet = false;
       const on = this._auto.on;
       const width = this.els.main.clientWidth || 800, wide = width >= 700;
-      const room = on.indexOf('plan') >= 0 ? Math.min(AUTO_RIGHT, Math.round(width * 0.35)) : 0;
-      // Cột nhãn nằm giữa nến cuối và kịch bản để nhãn không che các nến gần nhất. Màn hẹp có kịch bản thì không đủ chỗ cho cột riêng.
-      const col = !on.some((k) => EDGE_KEYS.indexOf(k) >= 0) ? 0 : wide ? 168 : room ? 0 : 92;
+      const room = on.indexOf('plan') >= 0 ? (wide ? Math.min(AUTO_RIGHT, Math.round(width * 0.35)) : Math.max(100, Math.round(width * 0.3))) : 0;
+      // Cột nhãn nằm giữa nến cuối và kịch bản để nhãn không che các nến gần nhất. Màn hẹp dùng nhãn ngắn, cột hẹp.
+      const col = !on.some((k) => EDGE_KEYS.indexOf(k) >= 0) ? 0 : wide ? 168 : room ? 54 : 76;
       // Chỉ đặt lại khi đổi (đặt lại mỗi lần làm mới sẽ kéo biểu đồ về cuối khi người xem đang cuộn xem nến cũ).
       if (room + col !== (this._auto.off || 0)) this.chart.setOffsetRightDistance(room + col || 12);
       this._auto.room = room;
@@ -2900,7 +2900,7 @@ window.VST = window.VST || {};
           const res = z.kind === 'resistance', rg = fp(z.lo) + '–' + fp(z.hi);
           about((res ? 'Kháng cự ' : 'Hỗ trợ ') + rg, z);
           add('vstAutoZone', [pt(z.first, z.hi), pt(z.first, z.lo)], { color: res ? P.down : P.up, toEdge: true, alpha: z.conf >= 65 ? '2e' : '1c', border: true,
-            text: (res ? 'Kháng cự ' : 'Hỗ trợ ') + rg + ' (' + z.touches + ' lần)', short: (res ? 'KC ' : 'HT ') + rg });
+            text: (res ? 'Kháng cự ' : 'Hỗ trợ ') + rg + ' (' + z.touches + ' lần)', short: (res ? 'KC ' : 'HT ') + fp((z.lo + z.hi) / 2) });
         });
       }
       if (has('conf') && r.conf) {
@@ -2914,26 +2914,26 @@ window.VST = window.VST || {};
         r.sd.forEach((z) => {
           const dm = z.kind === 'demand', rg = fp(z.lo) + '–' + fp(z.hi);
           about((dm ? 'Vùng cầu ' : 'Vùng cung ') + rg, z);
-          add('vstAutoZone', [pt(z.i0, z.hi), pt(z.i0, z.lo)], { color: dm ? P.demand : P.supply, toEdge: true, alpha: '26', text: (dm ? 'Vùng cầu ' : 'Vùng cung ') + rg, short: (dm ? 'Cầu ' : 'Cung ') + rg });
+          add('vstAutoZone', [pt(z.i0, z.hi), pt(z.i0, z.lo)], { color: dm ? P.demand : P.supply, toEdge: true, alpha: '26', text: (dm ? 'Vùng cầu ' : 'Vùng cung ') + rg, short: (dm ? 'Cầu ' : 'Cung ') + fp((z.lo + z.hi) / 2) });
         });
       }
       if (has('gaps') && r.gaps) {
         r.gaps.forEach((g) => {
           about((g.dir === 'up' ? 'Gap tăng ' : 'Gap giảm ') + 'chưa lấp', null);
           add('vstAutoZone', [pt(g.i - 1, g.hi), pt(g.i - 1, g.lo)], { color: P.gap, toEdge: true, alpha: '26',
-            text: (g.dir === 'up' ? 'Gap tăng ' : 'Gap giảm ') + fp(g.lo) + '–' + fp(g.hi), short: 'Gap ' + fp(g.lo) + '–' + fp(g.hi) });
+            text: (g.dir === 'up' ? 'Gap tăng ' : 'Gap giảm ') + fp(g.lo) + '–' + fp(g.hi), short: 'Gap ' + fp((g.lo + g.hi) / 2) });
         });
       }
       if (has('smc') && r.smc) {
         r.smc.ob.forEach((z) => {
           const bull = z.kind === 'bull', rg = fp(z.lo) + '–' + fp(z.hi);
           about((bull ? 'Order block tăng ' : 'Order block giảm ') + rg, z);
-          add('vstAutoZone', [pt(z.i, z.hi), pt(z.i, z.lo)], { color: bull ? P.obUp : P.obDown, toEdge: true, alpha: '26', border: true, text: (bull ? 'OB tăng ' : 'OB giảm ') + rg, short: 'OB ' + rg });
+          add('vstAutoZone', [pt(z.i, z.hi), pt(z.i, z.lo)], { color: bull ? P.obUp : P.obDown, toEdge: true, alpha: '26', border: true, text: (bull ? 'OB tăng ' : 'OB giảm ') + rg, short: 'OB ' + fp((z.lo + z.hi) / 2) });
         });
         r.smc.fvg.forEach((z) => {
           const bull = z.kind === 'bull', rg = fp(z.lo) + '–' + fp(z.hi);
           about((bull ? 'FVG tăng ' : 'FVG giảm ') + rg, z);
-          add('vstAutoZone', [pt(z.i - 1, z.hi), pt(z.i - 1, z.lo)], { color: bull ? P.fvgUp : P.fvgDown, toEdge: true, alpha: '1c', dash: true, text: (bull ? 'FVG tăng ' : 'FVG giảm ') + rg, short: 'FVG ' + rg });
+          add('vstAutoZone', [pt(z.i - 1, z.hi), pt(z.i - 1, z.lo)], { color: bull ? P.fvgUp : P.fvgDown, toEdge: true, alpha: '1c', dash: true, text: (bull ? 'FVG tăng ' : 'FVG giảm ') + rg, short: 'FVG ' + fp((z.lo + z.hi) / 2) });
         });
       }
       if (has('fib') && r.fib) {
@@ -3044,11 +3044,11 @@ window.VST = window.VST || {};
           const title = p.name + (VST.chartAuto.STATUS[p.status] || '');
           about(title, p);
           if (p.upper && p.lower) {
-            add('vstAutoLine', [pt(p.upper.p1.i, p.upper.p1.price), pt(p.upper.p2.i, p.upper.p2.price)], { color: col, size: 1.5, text: title, textAt: 'start' });
+            add('vstAutoLine', [pt(p.upper.p1.i, p.upper.p1.price), pt(p.upper.p2.i, p.upper.p2.price)], { color: col, size: 1.5, text: title, short: p.name, textAt: 'start' });
             add('vstAutoLine', [pt(p.lower.p1.i, p.lower.p1.price), pt(p.lower.p2.i, p.lower.p2.price)], { color: col, size: 1.5 });
             if (p.points.length >= 2) add('vstAutoPath', p.points.map((q) => pt(q.i, q.price)), { color: col, labels: p.points.map((q) => q.label), dash: true });
           } else if (p.points.length >= 2) {
-            add('vstAutoPath', p.points.map((q) => pt(q.i, q.price)), { color: col, labels: p.points.map((q) => q.label), title: title });
+            add('vstAutoPath', p.points.map((q) => pt(q.i, q.price)), { color: col, labels: p.points.map((q) => q.label), title: title, short: p.name });
           }
           if (p.neckline) add('vstAutoLine', [pt(p.neckline.p1.i, p.neckline.p1.price), pt(p.neckline.p2.i, p.neckline.p2.price)],
             { color: col, dash: true, text: /upHandle$/.test(p.type) ? 'Miệng cốc' : 'Đường cổ', textAt: 'mid', plain: true });
@@ -3112,7 +3112,8 @@ window.VST = window.VST || {};
           trade: t ? { entry: t.entry, target: t.target, stop: t.stop, texts: {
             entry: 'Mua ' + fp(t.entry) + ' · lời/lỗ ' + (Math.round(t.rr * 10) / 10).toString().replace('.', ','),
             target: 'Mục tiêu ' + fp(t.target) + ' (' + pct(t.targetPct) + ')',
-            stop: 'Cắt lỗ ' + fp(t.stop) + ' (' + pct(t.stopPct) + ')' } } : null,
+            stop: 'Cắt lỗ ' + fp(t.stop) + ' (' + pct(t.stopPct) + ')' },
+            short: { entry: 'Mua ' + fp(t.entry), target: 'MT ' + fp(t.target), stop: 'Cắt ' + fp(t.stop) } } : null,
         });
       }
     }
