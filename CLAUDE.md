@@ -40,6 +40,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   Quant (`quant`, `us-quant`, `fx-quant`, `cr-quant`, `fitpage-2xl` từ 1400px: form | kết quả | cột phụ, có kết quả mới thì `outTop()` đưa cột kết quả về đầu);
   Xếp hạng cơ bản giữ lớp riêng `body.prpage`. Màn hẹp: bảng kết quả Lọc mã / RRG, danh sách tài khoản và bảng quyền ở Quản trị có chiều cao tối đa, cuộn bên trong.
   **Bảng cuộn ngang trên màn hẹp (< 900px)**: bảng trong `.table-scroll` (`table.board`), `.pp-table-wrap`, `.fxp-table-wrap` giữ cột đầu đứng yên (`position: sticky; left: 0`, nền `--stick-bg`); `.pr-table`, `.rrg-table`, `.bt-rank-table` giữ 2 cột đầu (cột 1 rộng `--stick-w`).
+  **Chạm xem chú thích**: trên màn cảm ứng (`hover: none`), chạm vào phần tử có `title` không phải nút / link / ô nhập → bong bóng `.touch-tip` hiện lời giải thích ~3 giây (`setupTouchTips` trong `js/auth.js`, hàm thuần `VST.touchTipTarget`; kiểm thử `node tests/touch-tips.test.js`).
   **Sửa riêng cho màn hẹp** gom ở cuối `css/style.css`, mục "Màn hẹp (< 900px): sửa bố cục theo từng trang" (chỉ media query max-width): Bảng giá điện thoại gói 1 màn hình (từ cao 480px), tab Hôm nay thành thẻ, tab Quant cuộn ngang, đầu thẻ Vĩ mô / Xếp hạng cơ bản xuống hàng, vùng bấm ≥ 36–40px.
   Thẻ tin ở Đọc báo cao cố định (tiêu đề tối đa 3 dòng, tóm tắt 1 dòng, rê chuột xem đủ tiêu đề). Khung có thể cuộn riêng thì code đổi bộ lọc / chọn mục
   phải đưa khung đó về đầu (`scrollTop = 0`), vd. `listTop()` ở `reader-page.js`. Trang mới nhiều khung nên dùng các lớp này.

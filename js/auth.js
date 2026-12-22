@@ -528,6 +528,46 @@ window.VST = window.VST || {};
     isSplitKey: isSplitKey,
     pausable: pausable,
   };
+  // Màn cảm ứng (không rê chuột được): chạm vào chữ / ô / chấm có title (không phải nút, link, ô nhập) → hiện lời giải thích
+  // trong bong bóng nhỏ ~3 giây, thay cho chú thích chỉ xem được bằng rê chuột. Hàm thuần touchTipTarget để kiểm thử.
+  const TIP_SKIP = 'a, button, input, select, textarea, label, summary, option, [role="button"], [contenteditable="true"]';
+  function touchTipTarget(el) {
+    const t = el && el.closest ? el.closest('[title]') : null;
+    if (!t || !String(t.getAttribute('title') || '').trim()) return null;
+    if (el.closest(TIP_SKIP)) return null;
+    return t;
+  }
+  function setupTouchTips() {
+    if (typeof window.matchMedia !== 'function' || !window.matchMedia('(hover: none)').matches) return;
+    let tip = null, timer = 0;
+    const hide = function () { clearTimeout(timer); if (tip) tip.hidden = true; };
+    document.addEventListener('click', function (e) {
+      const t = touchTipTarget(e.target);
+      if (!t) { hide(); return; }
+      if (!tip) {
+        tip = document.createElement('div');
+        tip.className = 'touch-tip';
+        tip.setAttribute('role', 'status');
+        document.body.appendChild(tip);
+      }
+      tip.textContent = t.getAttribute('title');
+      tip.hidden = false;
+      const r = t.getBoundingClientRect(), vw = document.documentElement.clientWidth;
+      const w = tip.offsetWidth, h = tip.offsetHeight;
+      let top = r.top - h - 8;
+      if (top < 4) top = r.bottom + 8;
+      tip.style.left = Math.max(6, Math.min(r.left + r.width / 2 - w / 2, vw - w - 6)) + 'px';
+      tip.style.top = Math.max(4, top) + 'px';
+      clearTimeout(timer);
+      timer = setTimeout(hide, 3200);
+    });
+    window.addEventListener('scroll', hide, { passive: true, capture: true });
+  }
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setupTouchTips); else setupTouchTips();
+  }
+  VST.touchTipTarget = touchTipTarget;
+
   // App Android: VST.app.openExternal(url) mở link ngoài trong khung nổi (false = không ở trong app).
   VST.app = { inApp: function () { return !!appBridge(); }, isExternal: isExternal, openExternal: openExternal };
   // Điều hướng trong ứng dụng: VST.nav.open('dashboard.html?symbol=HPG'). VST.nav.palette() mở ô tìm nhanh của khung
