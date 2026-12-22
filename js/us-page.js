@@ -281,7 +281,7 @@ VST.auth.guard().then(function () {
           'Chưa có tin về chứng khoán Mỹ trong 7 ngày gần nhất.');
         if (state.sym) renderSymNews();
       } catch (e) {
-        $('usp-news').innerHTML = '<li class="dim">' + esc(e.message) + '</li>';
+        $('usp-news').innerHTML = '<li class="state-msg is-error">' + esc(e.message) + '</li>';
         throw e;
       }
     });
@@ -840,7 +840,7 @@ VST.auth.guard().then(function () {
 
   function renderSymStats() {
     const el = $('usp-s-stats');
-    if (!state.symBars) { el.innerHTML = state.symErr ? '<div class="dim">' + esc(state.symErr) + '</div>' : '<div class="dim">Đang tải…</div>'; return; }
+    if (!state.symBars) { el.innerHTML = state.symErr ? '<div class="state-msg is-error">' + esc(state.symErr) + '</div>' : '<div class="state-msg is-loading">Đang tải…</div>'; return; }
     const a = A.us(state.sym);
     const c = symQuote();
     const st = M.stats(state.symBars, state.sym === 'SPX' ? null : state.longHist.SPX, c && c.price);
@@ -868,7 +868,7 @@ VST.auth.guard().then(function () {
     const el = $('usp-s-consult');
     if (!state.symBars) { el.innerHTML = '<p class="fxp-wait dim">' + esc(state.symErr || 'Đang tải…') + '</p>'; return; }
     const ccfg = VST.config && VST.config.consult;
-    if (!VST.consult || !ccfg) { el.innerHTML = '<p class="dim">Chưa có cấu hình hội chẩn.</p>'; return; }
+    if (!VST.consult || !ccfg) { el.innerHTML = '<p class="state-msg is-empty">Chưa có cấu hình hội chẩn.</p>'; return; }
     // Phiên đang chạy chưa đủ khối lượng: chấm trên các phiên đã đóng cửa.
     let bars = state.symBars;
     const s = M.session(Date.now());
@@ -1007,6 +1007,6 @@ VST.auth.guard().then(function () {
         (a.firedAt ? ' <span class="dim">đã báo lúc ' + new Date(a.firedAt).toLocaleString('vi-VN') + '</span>' : '') + '</span>' +
         (a.firedAt ? '<button type="button" class="btn btn-sm" data-al="' + esc(a.id) + '" data-act="on">Bật lại</button>' : '') +
         '<button type="button" class="btn btn-sm" data-al="' + esc(a.id) + '" data-act="del" aria-label="Xóa cảnh báo">×</button></li>';
-    }).join('') : '<li class="dim">Chưa có cảnh báo.</li>';
+    }).join('') : '<li class="state-msg is-empty">Chưa có cảnh báo.</li>';
   }
 });

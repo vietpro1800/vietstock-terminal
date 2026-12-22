@@ -250,6 +250,7 @@ VST.auth.guard().then(function (ctx) {
     });
 
     bindRecent();
+    bindToolbarMore();
 
     const tfGroup = $('tf-group');
     const tfPinned = TF_PINNED.filter((k) => cfg.timeframes[k]);
@@ -404,6 +405,18 @@ VST.auth.guard().then(function (ctx) {
           (on ? ' <small>(' + esc(tf.label) + ')</small>' : '') + '</button>' +
         '<button type="button" class="fa-tab-x" data-close="' + s + '" aria-label="Đóng tab ' + s + '" title="Đóng ' + s + '">×</button></li>';
     }).join('') + '</ul>' : '<p class="cmp-note">Chưa có mã nào. Gõ mã vào ô tìm kiếm để mở.</p>';
+  }
+
+  // Điện thoại / máy tính bảng (< 900px): thanh công cụ gọn 2 hàng, nút "Thêm" (#tb-more) hiện / ẩn các nút phụ (.tb-extra).
+  function bindToolbarMore() {
+    const btn = $('tb-more');
+    if (!btn) return;
+    const bar = btn.closest('.fa-toolbar');
+    btn.addEventListener('click', function () {
+      const open = !bar.classList.contains('tb-open');
+      bar.classList.toggle('tb-open', open);
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
   }
 
   function bindRecent() {

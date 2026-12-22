@@ -307,7 +307,7 @@ VST.auth.guard().then(function (ctx) {
     syncSeg();
     const box = $('mc-cal-list');
     if (!state.events.length) {
-      box.innerHTML = '<p class="dim">' + esc(state.calError || 'Chưa có sự kiện.') + '</p>';
+      box.innerHTML = '<p class="state-msg ' + (state.calError ? 'is-error' : 'is-empty') + '">' + esc(state.calError || 'Chưa có sự kiện.') + '</p>';
       $('mc-next').hidden = true;
       return;
     }
@@ -333,7 +333,7 @@ VST.auth.guard().then(function (ctx) {
             '<span class="mc-num dim" data-l="Trước">' + esc(e.previous || '—') + '</span></div>';
         }).join('') + '</div>';
     }).join('');
-    if (!list.length) html = '<p class="dim">Không có sự kiện khớp bộ lọc.</p>';
+    if (!list.length) html = '<p class="state-msg is-empty">Không có sự kiện khớp bộ lọc.</p>';
     if (state.calStale) html = '<p class="form-hint">Không tải mới được lịch, đang hiện bản lúc ' + clock(state.calAt) + '.</p>' + html;
     box.innerHTML = html;
     renderNext();
@@ -747,7 +747,7 @@ VST.auth.guard().then(function (ctx) {
       renderDialog();
     }).catch(function (e) {
       if (my !== chartToken) return;
-      $('mc-dlg-chart').innerHTML = '<p class="dim">' + esc(e.message || 'Không tải được số liệu.') + '</p>';
+      $('mc-dlg-chart').innerHTML = '<p class="state-msg is-error">' + esc(e.message || 'Không tải được số liệu.') + '</p>';
     });
   }
 
@@ -755,7 +755,7 @@ VST.auth.guard().then(function (ctx) {
     const d = dlg.data;
     $('mc-dlg-note').textContent = d.note || '';
     if (!d.series || !d.series.length) {
-      $('mc-dlg-chart').innerHTML = '<p class="dim">Không có số liệu.</p>';
+      $('mc-dlg-chart').innerHTML = '<p class="state-msg is-empty">Không có số liệu.</p>';
       $('mc-dlg-tools').hidden = true;
       return;
     }

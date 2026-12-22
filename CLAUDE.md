@@ -22,6 +22,9 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   Nút `#shell-theme-btn` trên thanh khung xoay vòng Tối → Sáng → Theo hệ thống; trang con đổi theo qua sự kiện `storage`.
   **Màu nhấn**: nút chấm màu `.ub-accent-btn` cạnh Đăng xuất (menu tài khoản, `setupAccent` trong `shell.js`) mở hàng ô màu `VST.theme.ACCENTS` (Lam mặc định, Chàm, Ngọc lam, Tím, Hồng — tránh xanh lá / đỏ / vàng của màu giá);
   lưu `localStorage` `vst.accent`; `theme.js` chèn `<style id="vst-accent">` đè `--accent`, `--accent-2`, `--accent-soft`, `--ring` (bản tối `:root:root`, bản sáng `html[data-theme="light"]:root:root`, hex 6 ký tự), báo `onChange` để biểu đồ đọc lại; trang `data-theme-fixed` giữ màu gốc.
+  **Mật độ hiển thị**: cùng menu màu nhấn có nút Thoáng | Gọn (`VST.theme.DENSITIES`, `density()`, `setDensity()`), lưu `localStorage` `vst.density`; `theme.js` đặt `<html data-density="compact">`
+  (trang con đổi theo qua `storage`, phát `resize` để biểu đồ đo lại). CSS khối `html[data-density="compact"]` **chỉ từ 900px**: `--gutter` 8px, bo góc nhỏ hơn, `.panel`, `.btn`, `.input`, `.seg`, dòng bảng trong thẻ
+  (trừ `.vt-pad` của cuộn ảo), tab khung nhỏ lại. Thành phần mới dùng `--gutter`, `--radius*`, `--tap` là tự theo.
   Chỉ `login`, `reset-password` đặt `<html data-theme-fixed>` (luôn tối); khi đang mở các trang này thanh khung cũng tối (`VST.theme.lock`).
   Đồ thị kỹ thuật, Bảng giá, Bản đồ nhiệt, Khấn mã đổi theo nút chung: bảng màu riêng có bản sáng (`--fa-*` ở `html.fa-theme[data-theme="light"]` kiểu TradingView trắng;
   `--ssi-*`, `--hm-*`, `--tp-*` ở khối `html[data-theme="light"]` cạnh cuối phần bảng giá). Biểu đồ canvas đọc biến màu lúc tạo → đăng ký
@@ -35,6 +38,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   Đang dùng: Lọc mã (`scan`, `fx-scan`, `us-scan`), Lọc coin (`cr-scan`), Đọc báo, Danh mục giả lập (`paper`, `us-paper`), RRG (`rrg`, `us-rrg`, `fitpage-xl`),
   Quant (`quant`, `us-quant`, `fx-quant`, `cr-quant`, `fitpage-2xl` từ 1400px: form | kết quả | cột phụ, có kết quả mới thì `outTop()` đưa cột kết quả về đầu);
   Xếp hạng cơ bản giữ lớp riêng `body.prpage`. Màn hẹp: bảng kết quả Lọc mã / RRG, danh sách tài khoản và bảng quyền ở Quản trị có chiều cao tối đa, cuộn bên trong.
+  **Bảng cuộn ngang trên màn hẹp (< 900px)**: bảng trong `.table-scroll` (`table.board`), `.pp-table-wrap`, `.fxp-table-wrap` giữ cột đầu đứng yên (`position: sticky; left: 0`, nền `--stick-bg`); `.pr-table`, `.rrg-table`, `.bt-rank-table` giữ 2 cột đầu (cột 1 rộng `--stick-w`).
   Thẻ tin ở Đọc báo cao cố định (tiêu đề tối đa 3 dòng, tóm tắt 1 dòng, rê chuột xem đủ tiêu đề). Khung có thể cuộn riêng thì code đổi bộ lọc / chọn mục
   phải đưa khung đó về đầu (`scrollTop = 0`), vd. `listTop()` ở `reader-page.js`. Trang mới nhiều khung nên dùng các lớp này.
 - **Ưu tiên điện thoại (mobile-first)**: CSS viết cho màn hình hẹp trước, mở rộng bằng
@@ -53,6 +57,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   (`prefs.cells`, `layout`, `active`; các trường gốc của prefs = ô đang chọn để tương thích bản cũ), chạm ô → ô đang chọn (viền `--fa-tab` khi > 1 ô); thanh công cụ,
   công cụ vẽ (mỗi ô một `.fa-tset` trong `#draw-tools`), nút AI Art, phím tắt (`opts.isActive`) và cột phải (`syncSide`) theo ô đang chọn; ô mới lấy mã đầu tiên chưa dùng
   trong VNINDEX, VN30, VN30F1M, HPG…; chỉ ô trong bố cục được tải dữ liệu, ô bị bỏ gỡ biểu đồ (`ChartView.destroy`) nhưng giữ cấu hình.
+  **Màn hẹp (< 900px)**: thanh công cụ gọn 2 hàng (ô tìm mã | Mã đang mở | nút **Thêm** `#tb-more` → hàng 2: khung thời gian | Chỉ báo); các nút phụ có lớp `.tb-extra` chỉ hiện khi bấm Thêm (`.fa-toolbar.tb-open`, `bindToolbarMore` trong `app.js`), hộp thả xuống trải rộng hết thanh; nút mới phụ thì gắn `.tb-extra`. Điện thoại: biểu đồ cao `clamp(300px, 100svh − 250px, 620px)`.
   Từ 768px chia 2 cột — biểu đồ 3/4 trái, cột phải 1/4; nếu cao ≥ 560px thì gói trong 1 màn hình (không cuộn trang), các khung danh sách tự co giãn và cuộn bên trong.
   `chart.html` chỉ còn chuyển hướng về `index.html` (link cũ).
 - **Khung ứng dụng (`index.html` + `js/shell.js`)**: thanh trên cùng cố định, mỗi trang chức năng chạy trong iframe riêng
@@ -82,6 +87,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   hẹn giờ làm mới, giá realtime SSI, Radar… của trang ngầm dừng, quay lại thì chạy tiếp. Không dừng (`VST.auth.pausable`): Quant của 4 thị trường (vì tab Cảnh báo), và `crypto` / `forex` khi còn cảnh báo giá chưa báo.
   Trang Xếp hạng cơ bản lấy giá cuối bằng `MarketSnapshotSource` (3 lệnh) khi phiên cuối đã có số liệu cả sàn, mã thiếu / trong phiên mới tải nến từng mã.
   Trang trong khung đang tải (iframe mới / đổi địa chỉ, `frames[id].loading`) → vạch tiến trình mảnh `#shell-progress` trên cùng vùng trang (tự tắt sau 20 giây nếu trang không báo nạp xong).
+  **Chuyển tab bằng phím**: `Alt+1…9` (theo `e.code` Digit1–9, cả trong trang con — `auth.js` `tabKey` gọi `VST.shell.tab(n)`) mở tab thứ n của hàng tab thị trường đang chọn; chú thích tab ghi "(Alt+n)".
   **Bảng phím tắt**: phím "?" (ngoài ô nhập, cả trong trang con — `auth.js` `isHelpKey` gọi `VST.shell.help`) → hộp `#shell-help` (tạo bằng JS, danh sách `HELP` trong `shell.js`; thêm phím tắt mới thì ghi vào đây).
   Trang mặc định của khung = `overview` (Tổng quan); `index.html?symbol=` (link cũ) mở `dashboard`.
   **Ô tìm nhanh** (không có nút trên thanh khung): `Ctrl/⌘+K` hoặc "/" (cả khi đang ở trong trang con — `auth.js` bắt phím,
@@ -134,6 +140,9 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   (`VST.kvStore`, db `vst-cache`, khóa `mabreadth.v1`); lần đầu / kho cũ hơn 7 ngày tải nến dchart từng mã (10 song song), sau đó mỗi phiên mới chỉ 3 lệnh `MarketSnapshotSource`
   (mã HOSE/HNX có tham chiếu lệch giá đóng cửa trước > 1,5% và mã mới niêm yết thì tải lại nến riêng; UPCoM chờ lần tải lại tuần). Trang chỉ bắt đầu tải sau lượt tải đầu của Tổng quan.
   Kiểm thử: `node tests/ma-breadth.test.js`.
+  Thẻ **Độ rộng nâng cao** (`.ov-bav-tile`, lớp CSS `bav-` trong `css/market-plus.css` — file CSS riêng của các thẻ bổ sung, chỉ `overview.html` nạp): 6 biểu đồ cùng trục thời gian (đường A/D + chỉ số, dao động McClellan bản tỷ lệ EMA19 − EMA39, chỉ số tổng, đỉnh/đáy mới 20 phiên / 52 tuần, % mã trên MA20/50/200, EMA10 tỷ lệ mã tăng + Zweig Breadth Thrust), rê một biểu đồ thì cả 6 cùng hiện số; câu nhận xét theo quy tắc `reading` (phân kỳ chỉ số – A/D 60 phiên). Hàm thuần `js/breadth-adv.js` (`VST.breadthAdv`), giao diện `js/breadth-adv-card.js`, dùng lại bảng giá của thẻ Mã trên đường MA (`onData`), chỉ tải thêm nến chỉ số; lưu `vst.overview.badv.v1`. Kiểm thử: `node tests/breadth-adv.test.js`.
+  Thẻ **Tiền vào / ra theo ngành** (`.ov-sfl-tile`, lớp `sfl-`): tiền vào = GTGD mã tăng, tiền ra = GTGD mã giảm, cộng theo ngành 1/5/10/20 phiên + lưới luân chuyển ngành × phiên, bấm ngành → cột từng phiên và mã hút / mất tiền. Hàm thuần `js/sector-flow.js` (`VST.sectorFlow`), giao diện `js/sector-flow-card.js`, dữ liệu `VST.SectorFlowSource` (`data.js`, giá cả sàn từng phiên, IndexedDB `sflow.v1`, chỉ tải khi thẻ sắp vào khung nhìn). Kiểm thử: `node tests/sector-flow.test.js`.
+  **Trang xem thử bố cục** `tests/preview.html` + `tests/preview.js`: vẽ các thẻ này bằng số liệu giả lập, không cần đăng nhập (`?theme=light`).
   Thẻ **Nổi bật phiên** (`.ov-hot-tile`, lớp CSS `ov-hot-`, `ov-liq-`; dưới Radar | Tin thị trường, rộng hết hàng từ 768px): thanh khoản phiên 3 sàn / HOSE / HNX / UPCoM so với TB 20 phiên đã chốt trước đó (hàm thuần `ov.liquidity(breadthBy(rows), state.turn.daily, phiên)`, GTGD các phiên cũ lấy từ số liệu thẻ Vòng quay vốn hóa, không gọi mạng thêm; ≥ 1,2 lần xanh, ≤ 0,8 lần đỏ) + danh sách 10 mã Top GTGD / Top KL / Trần / Sàn (`ov.hotList(rows, kind, n)`, nút `#ov-hot-seg` lưu `hot` trong `vst.overview.v1`; trần/sàn xếp theo GTGD) từ `boardRows` (có thêm `vol`) = giá cả sàn + realtime SSI; phiên chưa có giá cả sàn thì chỉ tính mã đang nhận giá realtime (số có ≈). Bấm mã → tổng quan mã. Chưa có lịch sự kiện doanh nghiệp (cổ tức, ĐHCĐ): chưa có nguồn miễn phí kiểm chứng được.
   Thẻ **Sợ hãi & Tham lam** (`.ov-fg-tile`, lớp CSS tiền tố `ov-fg-`, màu 5 mức `ov-fgt-*` chữ / `ov-fgf-*` hình suy từ màu giá như trang Coin; ngay dưới dải chỉ số, rộng hết hàng từ 768px): chỉ số **tự tính** theo cách CNN Fear & Greed,
   6 thành phần tỷ trọng bằng nhau, mỗi thành phần chấm 0–100 = phân vị trong 250 phiên gần nhất (cần ≥ 20 giá trị), chỉ số = trung bình các thành phần có điểm (cần ≥ 3): Đà tăng (VN-Index / SMA125), **Biến động kiểu VIX**
@@ -190,6 +199,15 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     (giờ phiên, Radar, Dòng tiền, thư viện biểu đồ, Supabase) tự dùng giờ đúng, không cần sửa từng chỗ. Độ lệch lưu `localStorage` `vst.clock.v1`
     (áp ngay khi nạp trang, trang con nhận qua `storage`); khung đo lại bằng `VST.ClockSource` (`data.js`, HEAD `index.html` đọc tiêu đề `Date`)
     khi vào web và mỗi lần kiểm phiên bản; lệch < 2 giây bỏ qua. Giờ máy thật: `VST.clock.realNow()`. Kiểm thử: `node tests/clock.test.js`.
+  - `js/tips.js` — **chú thích nổi** (`VST.tips`): nạp sau `clock.js` (ngay sau `pane-max.js`) ở mọi trang; trên máy có chuột thay chú thích xám mặc định của thuộc tính `title`
+    bằng hộp `.vst-tip` (màu `--tip-*`, hiện sau 380 ms, Tab tới phần tử cũng hiện; đuôi "(Alt+S)" / "(Ctrl+K)" / "(?)" vẽ thành `<kbd>`).
+    Lúc rê chuột `title` được cất tạm vào `data-vst-tip` và trả lại ở `pointerdown`, nên code đọc `el.title` khi bấm vẫn đúng — nhưng muốn chắc thì lưu giá trị
+    vào `data-*` riêng (vd. `data-sector` ở Bản đồ nhiệt). `data-native-tip` trên phần tử / tổ tiên = giữ chú thích gốc. Kiểm thử: `node tests/tips.test.js`.
+  - `js/pane-max.js` — **phóng to khung** (`VST.paneMax`): nạp ngay trước `tips.js`; máy tính có chuột từ 900px, nhấn đúp vào h2 đầu tiên của một `.panel` → khung `.pane-maxed` phủ vùng trang
+    (chỗ cũ giữ bằng `.pane-ph` chép vị trí lưới / kích thước), nút `.pane-max-x` "Thu nhỏ" / Esc / nhấn đúp lần nữa để trả lại; phát `resize` cho biểu đồ đo lại.
+    Không áp ở Đồ thị kỹ thuật (`body.fa`) và khung có `data-no-max`.
+    Tiêu đề cột sắp xếp được: đặt `data-sort` (+ `aria-sort` khi đang xếp) trên `th` trong `.panel` là tự có con trỏ tay, màu nhấn cột đang xếp, ↕ khi rê chuột.
+    Trạng thái đang tải / trống / lỗi trong ô dùng `.state-msg is-loading|is-empty|is-error` (thay `<p class="dim">Đang tải…`).
   - `js/config.js` — hằng số cấu hình (danh sách mã, chu kỳ làm mới, khung thời gian).
   - `js/data.js` — lớp lấy dữ liệu. **Mọi lệnh gọi mạng chỉ nằm ở đây.** Đổi nguồn dữ liệu
     = viết lớp mới cùng giao diện (`getHistory`, `getHistoryBatch`) rồi đổi một dòng trong `app.js`. `MarketRouter.getHistoryRange` chuyển tới nguồn VN.
@@ -376,7 +394,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     `portfolio` backtest cả rổ với vốn dùng chung (tối đa N mã, tỷ trọng mỗi lệnh, ưu tiên động lượng/thanh khoản, lô 100,
     phí, thuế, T+2, cắt lỗ/chốt lời), `walkForward` (chạy thử / kiểm chứng + các đoạn liên tiếp), `rotation` xoay vòng nhân tố
     hằng tháng (chỉ nhân tố có lịch sử giá: động lượng, xu hướng mượt kiểu Clenow, biến động thấp, thanh khoản; giá trị/chất
-    lượng/ROIC chỉ có số liệu hiện tại nên chỉ dùng ở `currentScores`), `LIBRARY` 15 chiến lược nổi tiếng có nguồn (tác giả,
+    lượng/ROIC chỉ có số liệu hiện tại nên chỉ dùng ở `currentScores`), `LIBRARY` 16 chiến lược nổi tiếng có nguồn (tác giả,
     sách/bài nghiên cứu, lưu ý điều chỉnh cho Việt Nam; không ghi số hiệu quả họ quảng cáo), `todaySignals`, `normalizeConfig`,
     `toPaperConfig`. Điều kiện chiến lược trong quy tắc: `{ s: id, when: 'buy'|'sell'|'hold' }` (`WHEN`, `ruleStrategyOk`,
     `ruleSignals(rules, bars, { index })`, `rulesNeedIndex`), `scaleWarnings(rules)` báo so sánh 2 vế khác thang đo
@@ -388,6 +406,13 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     `js/quant-page.js` — logic
     `quant.html`; lưu chiến lược ở bảng `quant_strategies` (Supabase, RLS theo chủ sở hữu, tối đa 30/tài khoản), thiếu bảng
     thì lưu `localStorage`. Chỉ chiến lược có sẵn mới đẩy được sang `paper_portfolios`.
+    **Khớp lệnh sát thực tế** (từ 23/12/2026, `portfolio` và `rotation`): `slippage` trượt giá mỗi chiều (ô `#qt-slip`, mặc định VN 0,1%), `maxParticipation`
+    (mỗi lệnh mua tối đa tỷ lệ × GTGD TB 20 phiên trước đó, ô `#qt-part`, VN 10%), `bands` biên độ theo sàn (HOSE 7%, HNX 10%, UPCoM 15%; mở cửa ở trần → bỏ lệnh mua,
+    sàn trắng bên mua `floorLocked` → chờ bán), `settleAfternoon` (cổ phiếu về chiều T+2: bán ở phiên sớm nhất lấy giá đóng cửa), `trailStop` cắt lỗ động theo đỉnh giá đóng cửa
+    từ khi mua (`#qt-trail`, lý do `trail`), `marketMa` + `marketExit` bộ lọc xu hướng thị trường (`#qt-mkt`, `#qt-mkt-exit`, `#qf-mkt`, `#qf-mkt-exit`: chỉ mua khi chỉ số `data.market`
+    trên SMA 50/100/200, tùy chọn bán hết / giữ tiền, lý do `market`); kết quả có `stats` (số lệnh bị chặn, phí + thuế + trượt giá, thời gian có vốn) và `marketUp`.
+    `summary(res, ppy)` thêm Sortino, Calmar, lãi/lỗ TB, kỳ vọng mỗi lệnh, `exposure`, `costsPaid`; `sliceMetrics(res, from)` chỉ số giai đoạn kiểm chứng (30% thời gian cuối);
+    `edge(m, oos, bench)` → `edge` / `weak` / `none` / `few` (ô `#qt-edge` dưới mô tả kết quả, cột "Đánh giá" của Xếp hạng chiến lược, mặc định xếp theo Sharpe giai đoạn kiểm chứng `oosSharpe`).
     Kiểm thử: `node tests/quant.test.js` (phải đạt hết nếu sửa `quant.js` hoặc `backtest.js`).
   - **Hôm nay – mã báo mua** (từ 18/12/2026 là tab "Hôm nay" của Quant VN, `quant.html?tab=daily`; `daily.html` chỉ còn chuyển hướng, quyền cũ `daily` / `scan` vẫn mở Quant qua `LEGACY_PERMS`;
     lớp CSS `dly-`): một bảng duy nhất, top 5–10 mã đang báo điểm mua cho kiểu mua nhanh giữ ngắn. Không có vùng mua/cắt lỗ/mục

@@ -29,6 +29,9 @@
     { id: 'violet', label: 'Tím', dark: ['#a77bff', '#e26cff'], light: ['#7c3aed', '#c026d3'] },
     { id: 'pink', label: 'Hồng', dark: ['#f062b0', '#a77bff'], light: ['#be185d', '#7c3aed'] },
   ];
+  // Mật độ hiển thị: localStorage 'vst.density' = 'comfy' (mặc định) | 'compact' → <html data-density>. CSS chỉ áp từ 900px.
+  const DENSITY_KEY = 'vst.density';
+  const DENSITIES = [{ id: 'comfy', label: 'Thoáng' }, { id: 'compact', label: 'Gọn' }];
   let locked = false; // khung: trang đang mở có bảng màu riêng → thanh khung theo màu trang đó ('dark' | 'light')
 
   function mode() {
@@ -95,6 +98,22 @@
     try { localStorage.setItem(ACCENT_KEY, id); } catch (e) { /* bỏ qua */ }
     applyAccent();
   }
+  function density() {
+    let d = null;
+    try { d = localStorage.getItem(DENSITY_KEY); } catch (e) { /* bị chặn lưu trữ */ }
+    return d === 'compact' ? 'compact' : 'comfy';
+  }
+  function applyDensity() {
+    const d = density();
+    if (d === 'compact') root.setAttribute('data-density', 'compact'); else if (root.removeAttribute) root.removeAttribute('data-density');
+  }
+  function setDensity(d) {
+    if (!DENSITIES.some((x) => x.id === d)) return;
+    try { localStorage.setItem(DENSITY_KEY, d); } catch (e) { /* bỏ qua */ }
+    applyDensity();
+    // Biểu đồ / bố cục đo lại kích thước khung sau khi đổi khoảng cách.
+    try { setTimeout(function () { window.dispatchEvent(new Event('resize')); }, 60); } catch (e) { /* bỏ qua */ }
+  }
   function set(m) {
     if (MODES.indexOf(m) < 0) return;
     try { localStorage.setItem(KEY, m); } catch (e) { /* bỏ qua */ }
@@ -103,10 +122,14 @@
   function next() { return MODES[(MODES.indexOf(mode()) + 1) % MODES.length]; }
 
   apply();
-  if (!fixed) applyAccent();
+  if (!fixed) { applyAccent(); applyDensity(); }
   window.addEventListener('storage', function (e) {
     if (e.key === KEY || e.key === null) apply();
     if (!fixed && (e.key === ACCENT_KEY || e.key === null)) applyAccent();
+    if (!fixed && (e.key === DENSITY_KEY || e.key === null)) {
+      applyDensity();
+      try { setTimeout(function () { window.dispatchEvent(new Event('resize')); }, 60); } catch (err) { /* bỏ qua */ }
+    }
   });
   if (mq) {
     if (mq.addEventListener) mq.addEventListener('change', apply); else if (mq.addListener) mq.addListener(apply);
@@ -125,6 +148,9 @@
     ACCENTS: ACCENTS,
     accent: accent,
     accentCss: accentCss,
+    DENSITIES: DENSITIES,
+    density: density,
+    setDensity: setDensity,
     setAccent: function (id) { if (!fixed) setAccent(id); else if (accentOf(id)) { try { localStorage.setItem(ACCENT_KEY, id); } catch (e) { /* bỏ qua */ } } },
     // Khung gọi khi đổi tab: lock('dark' | 'light') theo data-theme-fixed của trang con (true = 'dark'), lock(false) bỏ khóa.
     lock: function (on) { locked = on === 'light' ? 'light' : on ? 'dark' : false; apply(); },

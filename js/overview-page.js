@@ -13,6 +13,8 @@ VST.auth.guard().then(function (ctx) {
     'ov-s-fg-title': 'Chỉ số 0–100 đo tâm lý với riêng mã này, cùng cách chấm như bản thị trường nhưng 6 thành phần tính từ chính mã: đà so MA125, biến động kiểu VIX của mã, khối lượng phiên tăng/giảm, vị trí trong biên độ 52 tuần, RSI 14, mạnh/yếu so với VN-Index 20 phiên. Điểm so với lịch sử của chính mã. Không phải số liệu chính thức; xem mục Cách tính trong thẻ.',
     'ov-vb-title': 'Giống biểu đồ Price Bands của Bloomberg: mỗi phiên lấy giá chia số liệu 4 quý gần nhất để ra P/E (hoặc P/B), rồi vẽ 5 dải = số liệu hiện tại × (trung bình, ± 1 và ± 2 độ lệch chuẩn) trong khung đang chọn. Giá nằm gần dải trên là đang đắt so với lịch sử, gần dải dưới là rẻ. Bấm P/E hoặc P/B trong bảng để đổi dải. Không có bản dự phóng 12 tháng tới.',
     'ov-s-vb-title': 'Như thẻ Dải định giá VN-Index nhưng cho riêng mã này: P/E, P/B (và P/CF, P/S khi có số liệu) so với trung bình ± độ lệch chuẩn của chính mã trong khung đang chọn, cùng mức giá tương ứng. Bấm một dòng trong bảng để vẽ dải theo chỉ số đó.',
+    'ov-bav-title': 'Đo sức khỏe bên trong thị trường: bao nhiêu mã thật sự tham gia nhịp tăng hay giảm. Đường tăng/giảm cộng dồn số mã tăng trừ số mã giảm; McClellan đo đà của độ rộng (trên 0 là phe mua chiếm ưu thế); đỉnh/đáy mới và % mã trên MA cho biết xu hướng lan rộng hay thu hẹp. Chỉ số tăng mà các thước đo này yếu đi là tín hiệu cần thận trọng. Rê chuột hoặc chạm một biểu đồ, cả 6 biểu đồ cùng hiện số của phiên đó.',
+    'ov-sfl-title': 'Mỗi phiên, giá trị khớp lệnh của mã tăng giá tính là tiền vào, của mã giảm giá là tiền ra, cộng theo ngành. Thanh bên trái là số ròng trong số phiên đang chọn, lưới bên phải cho thấy tiền luân chuyển giữa các ngành qua từng phiên. Bấm một ngành để xem mã nào hút tiền, mã nào mất tiền.',
     'ov-hot-title': 'Thanh khoản: giá trị khớp lệnh hôm nay so với trung bình 20 phiên trước. Từ × 1,2 (xanh) là sôi động hơn bình thường, từ × 0,8 trở xuống (đỏ) là trầm lắng. Số có dấu ≈ là tạm tính trong phiên theo các mã đang nhận giá realtime. Top GTGD, Top KL: 10 mã có giá trị hoặc khối lượng khớp lệnh lớn nhất. Trần, Sàn: mã đang ở giá trần hoặc giá sàn, xếp theo giá trị giao dịch.',
   });
   const cfg = VST.config;
@@ -44,7 +46,13 @@ VST.auth.guard().then(function (ctx) {
   // % mã trên đường MA (js/ma-breadth-card.js): toàn bộ mã 3 sàn trong VST.universe.
   const maCard = new VST.MaBreadthCard({ body: $('ov-ma'), sel: $('ov-ma-sel'), note: $('ov-ma-note'),
     source: new VST.MaBreadthSource(), symbols: maSymbols, priceOf: livePrice,
-    onData: function (store, err) { fgCard.setStore(store, err); } });
+    onData: function (store, err) { fgCard.setStore(store, err); if (bavCard) bavCard.setStore(store, err); } });
+  // Độ rộng nâng cao (js/breadth-adv-card.js): cùng bảng giá toàn thị trường, không tải thêm (chỉ nến chỉ số).
+  const bavCard = VST.BreadthAdvCard ? new VST.BreadthAdvCard({ body: $('ov-bav'), note: $('ov-bav-note'), source: source, priceOf: livePrice }) : null;
+  // Tiền vào / ra theo ngành nhiều phiên (js/sector-flow-card.js): giá cả sàn từng phiên, lưu IndexedDB.
+  const sflCard = VST.SectorFlowCard ? new VST.SectorFlowCard({ body: $('ov-sfl'), note: $('ov-sfl-note'), source: new VST.SectorFlowSource({ snap: snapSrc }),
+    dates: closedDates, today: function () { const b = state.board; return b ? { date: b.session, rows: boardRows() } : null; },
+    onOpen: function (s) { openSymbol(s); window.scrollTo({ top: 0, behavior: 'smooth' }); } }) : null;
   // Sợ hãi & Tham lam (js/fear-greed.js, js/fear-greed-card.js): nến VN-Index + bảng giá toàn thị trường của thẻ MA ở trên.
   const fgCard = new VST.FearGreedCard({ body: $('ov-fg'), note: $('ov-fg-note'), source: source });
   // Dải định giá VN-Index kiểu Price Bands (js/pe-bands-card.js): nến VN-Index từ 2000 + lịch sử P/E, P/B.
@@ -226,6 +234,8 @@ VST.auth.guard().then(function (ctx) {
     maCard.tick();  // tự bỏ qua nếu chưa tới hạn
     fgCard.tick();  // nến VN-Index: đọc lại mỗi giờ
     if (vbCard) vbCard.tick();
+    if (bavCard) bavCard.tick();
+    if (sflCard) sflCard.tick();
   }, 15000);
   setInterval(function () { if (!document.hidden && state.news) renderNews(); }, 60000); // "x phút trước"
   setInterval(function () { if (!document.hidden) renderRadarState(); }, 5000);
@@ -331,6 +341,7 @@ VST.auth.guard().then(function (ctx) {
       renderForeign(); // đã có nến VN-Index: đánh dấu phiên thiếu số liệu, phiên đang diễn ra
       fgCard.start(); // 1 lệnh nến VN-Index ~3 năm
       if (vbCard) vbCard.start(); // nến VN-Index từ 2000 + lịch sử P/E, P/B
+      if (sflCard) sflCard.start();
       maCard.start(); // sau lượt tải đầu để không tranh mạng với các thẻ khác
     } catch (err) {
       showNotice(messageOf(err));
@@ -524,6 +535,13 @@ VST.auth.guard().then(function (ctx) {
     return r && r.vol > 0 && r.close > 0 ? r.close : null;
   }
 
+  // Các phiên đã đóng cửa theo nến VN-Index ('YYYY-MM-DD', cũ → mới).
+  function closedDates() {
+    const ix = state.bars[cfg.backtest.indexSymbol] || state.bars.VNINDEX || [];
+    const t = VST.ForeignSource.vnToday();
+    return ix.map((b) => ov.dateKey(b.time)).filter((d) => d < t.date || (d === t.date && t.closed));
+  }
+
   // Dòng giá cả sàn (tham chiếu, giá hiện tại, trần/sàn, GTGD) của phiên đang xem.
   function boardRows() {
     const b = state.board;
@@ -536,7 +554,7 @@ VST.auth.guard().then(function (ctx) {
     const b = state.board;
     const el = $('ov-breadth');
     const note = $('ov-breadth-note');
-    if (!b) { if (state.lastLoad && !state.boardLoading) el.innerHTML = '<p class="dim">Chưa có dữ liệu</p>'; return; }
+    if (!b) { if (state.lastLoad && !state.boardLoading) el.innerHTML = '<p class="state-msg is-empty">Chưa có dữ liệu</p>'; return; }
     const rows = boardRows();
     const by = ov.breadthBy(rows);
     // VN30: cùng nguồn nếu có, không thì theo nến ngày.
@@ -557,7 +575,7 @@ VST.auth.guard().then(function (ctx) {
       return;
     }
     if (!traded) {
-      el.innerHTML = '<p class="dim">Chưa có giá phiên ' + shortDate(b.session) + '. Số liệu hiện khi có giá khớp realtime ' +
+      el.innerHTML = '<p class="state-msg is-empty">Chưa có giá phiên ' + shortDate(b.session) + '. Số liệu hiện khi có giá khớp realtime ' +
         'hoặc khi VNDirect cập nhật dữ liệu cuối ngày.</p>';
       return;
     }
@@ -671,7 +689,7 @@ VST.auth.guard().then(function (ctx) {
     }
     const t = VST.impact.top(res.list, ocfg.impact.top);
     if (!t.up.length && !t.down.length) {
-      el.innerHTML = '<p class="dim">Chưa có giá phiên này.</p>';
+      el.innerHTML = '<p class="state-msg is-empty">Chưa có giá phiên này.</p>';
       foot.textContent = info;
       return;
     }
