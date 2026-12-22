@@ -5,14 +5,17 @@ window.VST = window.VST || {};
 (function () {
   // Lỗi có thông điệp tiếng Việt, hiển thị thẳng cho người dùng được.
   class DataError extends Error {
-    constructor(message, symbol) {
+    // kind: 'timeout' | 'network' | 'http' | 'parse' khi lỗi do đường truyền / máy chủ (không có = nguồn trả lời nhưng không có dữ liệu).
+    constructor(message, symbol, kind) {
       super(message);
       this.name = 'DataError';
       this.symbol = symbol;
+      if (kind) this.kind = kind;
     }
   }
 
   const TIMEOUT_MS = 10000;
+  const BODY_TIMEOUT_MS = 45000;
 
   class VndirectSource {
     constructor(opts) {
@@ -23,7 +26,8 @@ window.VST = window.VST || {};
     // Trả về mảng nến [{time, open, high, low, close, volume}], time là Unix UTC (giây).
     // tf: một mục trong VST.config.timeframes.
     async getHistory(symbol, tf) {
-      const to = Math.floor(Date.now() / 1000);
+      // Làm tròn lên bội 30 giây: nhiều trang hỏi cùng mã cùng lúc sẽ trùng địa chỉ và dùng chung một lượt tải (fetchBody).
+      const to = Math.ceil(Date.now() / 30000) * 30;
       let bars = await this._fetchBars(symbol, tf.resolution, to - tf.days * 86400, to);
       if (tf.aggregate === 'week') bars = toWeekly(bars);
       else if (tf.aggregate === 'month') bars = toMonthly(bars);
@@ -60,7 +64,7 @@ window.VST = window.VST || {};
         throw new DataError('Không có dữ liệu cho mã ' + symbol + '. Kiểm tra lại mã hoặc thử khung thời gian khác.', symbol);
       }
       if (json.s && json.s !== 'ok') {
-        throw new DataError('Máy chủ dữ liệu báo lỗi khi tải mã ' + symbol + '.', symbol);
+        throw new DataError('Máy chủ dữ liệu báo lỗi khi tải mã ' + symbol + '.', symbol, 'http');
       }
 
       const bars = [];
@@ -320,17 +324,41 @@ window.VST = window.VST || {};
     if (headers) return fetchOnce(url, as, headers);
     const map = inflightMap();
     const key = as + ' ' + url;
-    const p = map.get(key);
-    if (p) {
-      return p.then(function (v) {
+    if (map.has(key) && Date.now() - map.get(key).at < SHARE_MAX_MS) {
+      return map.get(key).p.then(function (v) {
         return as === 'json' && v && typeof v === 'object' && typeof structuredClone === 'function' ? structuredClone(v) : v;
       });
     }
-    const q = fetchOnce(url, as);
-    map.set(key, q);
-    const done = function () { if (map.get(key) === q) map.delete(key); };
-    q.then(done, done);
-    return q;
+    return shareOne(map, key, function () { return fetchOnce(url, as); });
+  }
+
+  // Một việc đang chạy dùng chung giữa các trang trong khung: map giữ { p, at }; xong là bỏ. Trang chủ việc bị đóng / tải lại giữa
+  // chừng (iframe đổi địa chỉ) thì lượt tải không bao giờ xong → báo lỗi mạng cho các trang đang chờ và bỏ khỏi map.
+  const SHARE_MAX_MS = 90000;
+  const owned = new Set();
+  let ownedBound = false;
+  function shareOne(map, key, start) {
+    const c = map.get(key);
+    if (c && Date.now() - c.at < SHARE_MAX_MS) return c.p;
+    let stop;
+    const gone = new Promise(function (resolve, reject) { stop = reject; });
+    const e = { at: Date.now(), p: Promise.race([start(), gone]) };
+    const rec = function () {
+      const err = new Error('network');
+      err.kind = 'network';
+      err.retryable = true;
+      stop(err);
+      done();
+    };
+    const done = function () { owned.delete(rec); if (map.get(key) === e) map.delete(key); };
+    map.set(key, e);
+    owned.add(rec);
+    if (!ownedBound && typeof window !== 'undefined' && window.addEventListener) {
+      ownedBound = true;
+      window.addEventListener('pagehide', function () { Array.from(owned).forEach(function (fn) { fn(); }); });
+    }
+    e.p.then(done, done);
+    return e.p;
   }
 
   // App Android (vỏ Capacitor trong android-app/, mở web GitHub Pages): plugin HTTP gốc CapacitorHttp gọi được các nguồn
@@ -382,7 +410,10 @@ window.VST = window.VST || {};
 
   async function fetchOnce(url, as, headers) {
     const ctrl = new AbortController();
-    const timer = setTimeout(function () { ctrl.abort(); }, TIMEOUT_MS);
+    let late = false;
+    const timer = setTimeout(function () { late = true; ctrl.abort(); }, TIMEOUT_MS);
+    // Phần thân (file lớn, mạng chậm) có hạn riêng: không để một lượt tải treo mãi sau khi đã nhận tiêu đề.
+    let bodyTimer = null;
     let res;
     try {
       res = await fetch(url, headers ? { signal: ctrl.signal, cache: 'no-store', headers: headers } : { signal: ctrl.signal, cache: 'no-store' });
@@ -405,16 +436,25 @@ window.VST = window.VST || {};
       throw err;
     }
     try {
+      bodyTimer = setTimeout(function () { late = true; ctrl.abort(); }, BODY_TIMEOUT_MS);
       return as === 'text' ? await res.text() : await res.json();
     } catch (e) {
-      const err = new Error('parse');
-      err.kind = 'parse';
+      const err = new Error(late ? 'timeout' : 'parse');
+      err.kind = err.message;
+      if (late) err.retryable = true;
       throw err;
+    } finally {
+      clearTimeout(bodyTimer);
     }
   }
 
   function toDataError(e, symbol) {
     if (e instanceof DataError) return e;
+    const err = dataErrorOf(e, symbol);
+    if (e && e.kind) err.kind = e.kind;
+    return err;
+  }
+  function dataErrorOf(e, symbol) {
     const tag = symbol ? ' (mã ' + symbol + ')' : '';
     switch (e.kind) {
       case 'timeout':
@@ -781,6 +821,7 @@ window.VST = window.VST || {};
   //   chép trùng → chỉ dùng khi VNDirect lỗi, hoặc để lấp phiên VNDirect toàn 0 sau khi dời đúng ngày (fillFromStore).
   // getHistory(symbol, sessions) → { source, rows: [{ time, buyVol, sellVol, buyVal, sellVal, netVol, net, src? }] }
   //   (cũ → mới, tối đa `sessions` phiên). Mọi nguồn lỗi → DataError.
+  const STOCK_TOTALS = ['STOCK_HOSE', 'STOCK_HNX', 'STOCK_UPCOM']; // dòng tổng cổ phiếu từng sàn trong bảng foreigns của VNDirect
   class ForeignSource {
     constructor(opts) {
       opts = opts || {};
@@ -794,7 +835,7 @@ window.VST = window.VST || {};
       this.pageSize = opts.pageSize || 2000;   // số dòng một trang khi lấy cả thị trường theo ngày
       this.maxPages = opts.maxPages || 5;
       this.parallel = opts.parallel || 4;      // số ngày gọi cùng lúc
-      this.storeKey = opts.storeKey === undefined ? 'vst.foreign.market.v1' : opts.storeKey; // tổng theo ngày đã xong (localStorage)
+      this.storeKey = opts.storeKey === undefined ? 'vst.foreign.market.v2' : opts.storeKey; // tổng theo ngày đã xong (localStorage); v1 cộng nhầm dòng chỉ số, bỏ
       this.storeDays = opts.storeDays || 60;
       this.ttlMs = opts.ttlMs || 3600000;
       this.cache = {}; // url → { at, data }
@@ -835,6 +876,12 @@ window.VST = window.VST || {};
       // Room nước ngoài (số CP được phép sở hữu / còn được mua) nếu bản ghi có: hồ sơ doanh nghiệp tính tỷ lệ sở hữu nước ngoài.
       if (num('totalRoom') != null && num('currentRoom') != null) { out.totalRoom = num('totalRoom'); out.currentRoom = num('currentRoom'); }
       return out;
+    }
+
+    // Bản ghi foreigns của một cổ phiếu (không phải chỉ số, dòng tổng sàn, chứng chỉ quỹ, phái sinh…).
+    static isStock(o) {
+      if (!o) return false;
+      return o.type ? String(o.type).toUpperCase() === 'STOCK' : /^[A-Z0-9]{3}$/i.test(String(o.code || ''));
     }
 
     // Ngày giao dịch hiện tại theo giờ VN và đã hết phiên chưa (15:00 đóng cửa, chờ thêm để VNDirect chốt số).
@@ -953,8 +1000,16 @@ window.VST = window.VST || {};
       const saved = this._loadStore();
       const out = {};
       let ok = 0, fail = 0;
+      // 1) Dòng tổng cổ phiếu từng sàn VNDirect tính sẵn (STOCK_HOSE / STOCK_HNX / STOCK_UPCOM): một lệnh cho mọi phiên.
+      let agg = {};
+      const lack = want.filter((d) => !saved[d]);
+      if (lack.length) {
+        try { agg = await this._marketTotals(lack[0], lack.length); } catch (e) { agg = {}; }
+      }
+      // 2) Phiên chưa có dòng tổng: cộng từng cổ phiếu của ngày đó.
       const todo = want.filter((d) => {
-        if (saved[d]) { out[d] = saved[d]; ok++; return false; }
+        const r = saved[d] || agg[d];
+        if (r) { if (!r.zero) out[d] = r; ok++; return false; }
         return true;
       });
       for (let i = 0; i < todo.length; i += this.parallel) {
@@ -999,14 +1054,38 @@ window.VST = window.VST || {};
       });
     }
 
-    // Một ngày, mọi mã (đọc hết các trang) → { buyVol, sellVol, buyVal, sellVal, symbols } hoặc null (ngày nghỉ / toàn 0).
+    // Tổng khối ngoại cổ phiếu 3 sàn từ ngày `from` → { 'YYYY-MM-DD': { buyVol, sellVol, buyVal, sellVal, symbols: 0 } | { zero: true } }.
+    // zero = VNDirect có ghi phiên nhưng toàn 0 (vd. 23/11/2026) → lấp bằng kho. Ngày thiếu dòng của sàn HOSE thì bỏ.
+    async _marketTotals(from, days) {
+      const json = await this._vnd('q=code:' + STOCK_TOTALS.join(',') + '~tradingDate:gte:' + from + '&sort=tradingDate&size=' + Math.max(100, days * 3 + 10));
+      const by = {};
+      ((json && json.data) || []).forEach(function (o) {
+        const x = ForeignSource.parseVnd(o);
+        if (!x || STOCK_TOTALS.indexOf(x.code) < 0) return;
+        (by[x.date] = by[x.date] || {})[x.code] = x;
+      });
+      const out = {};
+      Object.keys(by).forEach(function (d) {
+        if (!by[d].STOCK_HOSE) return;
+        const acc = { buyVol: 0, sellVol: 0, buyVal: 0, sellVal: 0, symbols: 0 };
+        Object.keys(by[d]).forEach(function (c) {
+          const x = by[d][c];
+          acc.buyVol += x.buyVol; acc.sellVol += x.sellVol; acc.buyVal += x.buyVal; acc.sellVal += x.sellVal;
+        });
+        out[d] = acc.buyVal || acc.sellVal || acc.buyVol || acc.sellVol ? acc : { zero: true };
+      });
+      return out;
+    }
+
+    // Một ngày, mọi cổ phiếu (đọc hết các trang) → { buyVol, sellVol, buyVal, sellVal, symbols } hoặc null (ngày nghỉ / toàn 0).
+    // Chỉ type STOCK: bảng foreigns còn có dòng chỉ số (VNINDEX, VN30…), dòng tổng sàn và phái sinh, cộng vào là đếm trùng hàng chục lần.
     async _marketDay(date, keep) {
       const acc = { buyVol: 0, sellVol: 0, buyVal: 0, sellVal: 0, symbols: 0 };
       let pages = 1;
       for (let p = 1; p <= pages && p <= this.maxPages; p++) {
-        const json = await this._vnd('q=tradingDate:' + date + '&size=' + this.pageSize + '&page=' + p, keep);
+        const json = await this._vnd('q=type:STOCK~tradingDate:' + date + '&size=' + this.pageSize + '&page=' + p, keep);
         ((json && json.data) || []).forEach(function (o) {
-          const x = ForeignSource.parseVnd(o);
+          const x = ForeignSource.isStock(o) ? ForeignSource.parseVnd(o) : null;
           if (!x || x.date !== date || x.zero) return;
           acc.buyVol += x.buyVol; acc.sellVol += x.sellVol; acc.buyVal += x.buyVal; acc.sellVal += x.sellVal; acc.symbols++;
         });
@@ -1022,9 +1101,9 @@ window.VST = window.VST || {};
       const out = {};
       let pages = 1;
       for (let p = 1; p <= pages && p <= this.maxPages; p++) {
-        const json = await this._vnd('q=tradingDate:' + date + '&size=' + this.pageSize + '&page=' + p, date < today.date);
+        const json = await this._vnd('q=type:STOCK~tradingDate:' + date + '&size=' + this.pageSize + '&page=' + p, date < today.date);
         ((json && json.data) || []).forEach(function (o) {
-          const x = ForeignSource.parseVnd(o);
+          const x = ForeignSource.isStock(o) ? ForeignSource.parseVnd(o) : null;
           if (!x || x.date !== date || x.zero || !x.code) return;
           out[x.code] = { buyVal: x.buyVal, sellVal: x.sellVal, net: x.net };
         });
@@ -1036,6 +1115,7 @@ window.VST = window.VST || {};
     _loadStore() {
       try {
         if (!this.storeKey || typeof localStorage === 'undefined') return {};
+        if (this.storeKey === 'vst.foreign.market.v2' && localStorage.removeItem) localStorage.removeItem('vst.foreign.market.v1');
         const o = JSON.parse(localStorage.getItem(this.storeKey) || '{}');
         return o && typeof o === 'object' ? o : {};
       } catch (e) { return {}; }
@@ -1256,6 +1336,7 @@ window.VST = window.VST || {};
       this.tcbsUrl = opts.tcbsUrl || 'https://apipubaws.tcbs.com.vn/tcanalysis/v1/finance/';
       this.ttlMs = opts.ttlMs || 3600000;
       this.ratios = null; // Promise<{ mã → dòng }>
+      this.shared = opts.shared || sharedMap('__vstRatios'); // file ~400 KB: mọi trang trong khung dùng chung một lượt tải
       this.cache = {};    // mã → { at, data }
     }
 
@@ -1267,10 +1348,14 @@ window.VST = window.VST || {};
 
     async getRatios(symbol) {
       symbol = String(symbol || '').trim().toUpperCase();
+      const kept = this.shared.get(this.ratiosUrl);
+      if (kept && Date.now() - kept.at < 6 * 3600000) this.ratios = Promise.resolve(kept.map);
+      else if (kept) { this.ratios = null; this.shared.delete(this.ratiosUrl); }
       if (!this.ratios) {
-        this.ratios = fetchJson(this.ratiosUrl).then(function (json) {
+        this.ratios = fetchJson(this.ratiosUrl).then((json) => {
           const map = {};
           ((json && json.ratios) || []).forEach(function (r) { if (r && r.symbol) map[String(r.symbol).toUpperCase()] = r; });
+          this.shared.set(this.ratiosUrl, { at: Date.now(), map: map });
           return map;
         });
         this.ratios.catch(() => { this.ratios = null; }); // lỗi thì lần sau tải lại
@@ -1578,31 +1663,71 @@ window.VST = window.VST || {};
       this.urls = opts.urls || ['https://api-finfo.vndirect.com.vn/v4/stock_prices', 'https://finfo-api.vndirect.com.vn/v4/stock_prices'];
       this.floors = opts.floors || ['HOSE', 'HNX', 'UPCOM'];
       this.size = opts.size || 2000;
-      this.cache = {}; // ngày → { at, data } (ngày đã xong giữ lâu, ngày đang giao dịch giữ ttlMs)
+      // ngày → { at, data, final } dùng chung mọi trang trong khung; ngày đã chốt giữ luôn, ngày đang giao dịch giữ ttlMs.
+      this.cache = opts.cache || sharedMap('__vstSnapDays');
+      this.pending = sharedMap('__vstSnapPending');
+      this.kv = opts.kv || kvStore('vst-cache', 'kv');
+      this.kvKey = 'snap.v1';   // { ngày: rows } các phiên đã chốt gần nhất: mở lại web không phải tải lại
+      this.kvKeep = opts.kvKeep || 3;
       this.ttlMs = opts.ttlMs || 120000;
     }
 
     async getDay(date) {
-      const c = this.cache[date];
+      const c = this.cache.get(date);
       if (c && (c.final || Date.now() - c.at < this.ttlMs)) return c.data;
-      const rows = {};
-      let ok = 0, lastErr = null;
-      for (const floor of this.floors) {
-        let json = null;
+      try {
+        return await shareOne(this.pending, date, () => this._loadDay(date));
+      } catch (e) { throw toDataError(e); }
+    }
+
+    async _loadDay(date) {
+      const settled = MarketSnapshotSource.settled(date, Date.now());
+      if (settled) {
+        let st = null;
+        try { st = await this.kv.get(this.kvKey); } catch (e) { st = null; }
+        const rows = st && st[date];
+        if (rows && Object.keys(rows).length) {
+          const data = { date: date, rows: rows };
+          this.cache.set(date, { at: Date.now(), data: data, final: true });
+          return data;
+        }
+      }
+      // 3 sàn tải cùng lúc.
+      let lastErr = null;
+      const parts = await Promise.all(this.floors.map(async (floor) => {
         for (const base of this.urls) {
           try {
-            json = await fetchJson(base + '?sort=code&size=' + this.size + '&page=1&q=floor:' + floor + '~date:' + date);
-            break;
+            return parseVndPrices(await fetchJson(base + '?sort=code&size=' + this.size + '&page=1&q=floor:' + floor + '~date:' + date), floor);
           } catch (e) { lastErr = e; }
         }
-        if (!json) continue;
-        ok++;
-        Object.assign(rows, parseVndPrices(json, floor));
-      }
-      if (!ok) throw toDataError(lastErr || new Error('network'));
+        return null;
+      }));
+      if (!parts.some(Boolean)) throw toDataError(lastErr || new Error('network'));
+      const rows = Object.assign.apply(null, [{}].concat(parts.filter(Boolean)));
       const data = { date: date, rows: rows };
-      this.cache[date] = { at: Date.now(), data: data, final: Object.keys(rows).length > 0 && ok === this.floors.length };
+      const final = settled && parts.every((x) => x && Object.keys(x).length > 0);
+      this.cache.set(date, { at: Date.now(), data: data, final: final });
+      if (final) this._keep(date, rows);
       return data;
+    }
+
+    async _keep(date, rows) {
+      try {
+        const st = (await this.kv.get(this.kvKey)) || {};
+        st[date] = rows;
+        const days = Object.keys(st).sort().slice(-this.kvKeep);
+        if (days.indexOf(date) < 0) return; // phiên cũ (tải để tính nhiều phiên): không giữ
+        const out = {};
+        days.forEach((d) => { out[d] = st[d]; });
+        await this.kv.set(this.kvKey, out);
+      } catch (e) { /* không lưu được thì lần sau tải lại */ }
+    }
+
+    // Phiên đã chốt số: ngày trước hôm nay (giờ VN) hoặc hôm nay sau 16:00.
+    static settled(date, now) {
+      const vn = new Date(now + 7 * 3600000);
+      const today = vn.toISOString().slice(0, 10);
+      return date < today || (date === today && vn.getUTCHours() >= 16);
     }
   }
 
@@ -1938,7 +2063,7 @@ window.VST = window.VST || {};
           if (c && c.some((v) => v > 0)) {
             st.syms[s] = { ex: (st.syms[s] && st.syms[s].ex) || refetch[s], c: c };
             delete st.miss[s];
-          } else if (!st.syms[s]) st.miss[s] = today.date;
+          } else if (!st.syms[s] && !(r && r.error && r.error.kind)) st.miss[s] = today.date; // lỗi mạng: lần sau thử lại
         });
         changed = true;
       }
@@ -1975,7 +2100,7 @@ window.VST = window.VST || {};
         const c = r && r.bars ? VST.maBreadth.align(cal, r.bars) : null;
         if (c && c.some((v) => v > 0)) st.syms[o.symbol] = { ex: o.exchange, c: c };
         else {
-          st.miss[o.symbol] = today.date;
+          if (!(r && r.error && r.error.kind)) st.miss[o.symbol] = today.date; // chỉ ghi mã không có dữ liệu, lỗi mạng thì lần sau thử lại
           if (r && r.error && !firstErr) firstErr = r.error;
         }
       });

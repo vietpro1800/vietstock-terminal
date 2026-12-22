@@ -393,9 +393,11 @@ window.VST = window.VST || {};
       case 'volume': return 'Chênh KL phiên tăng − giảm ' + f(raw, 0) + '% (20 phiên)';
       case 'strength': {
         const c = res && res.counts;
-        if (c && i != null) {
+        // i là vị trí trên lịch chung (VN-Index dài hơn bảng giá) → đổi sang vị trí của bảng giá theo ngày.
+        const end = c && i != null ? c.dates.indexOf(res.dates[i]) : -1;
+        if (end >= 0) {
           let h = 0, l = 0;
-          for (let j = Math.max(0, i - DEFAULTS.sumLen + 1); j <= i; j++) { h += c.hi[j]; l += c.lo[j]; }
+          for (let j = Math.max(0, end - DEFAULTS.sumLen + 1); j <= end; j++) { h += c.hi[j]; l += c.lo[j]; }
           return h + ' lượt lập đỉnh, ' + l + ' lượt lập đáy (10 phiên)';
         }
         return 'Chênh ' + f(raw, 0) + '%';

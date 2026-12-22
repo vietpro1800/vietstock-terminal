@@ -330,6 +330,19 @@
   const VM = function (n, m) { return { k: 'volsma', n: n, m: m }; };
   const LIBRARY = [
     {
+      id: 'trendcombo', kind: 'rules', name: 'Xu hướng có quản lý rủi ro (kết hợp)',
+      author: 'Tổng hợp từ Richard Dennis (Turtle), Mebane Faber, Andreas Clenow',
+      source: 'Kết hợp các yếu tố được nhiều nghiên cứu ghi nhận: theo xu hướng dài hạn, lọc thị trường chung, chia vốn theo ATR và cắt lỗ theo ATR.',
+      rule: 'Mua khi giá vượt đỉnh 50 phiên trước và SMA 50 trên SMA 200. Bán khi giá đóng cửa thủng đáy 20 phiên trước, hoặc thủng giá vốn − 3 ATR. ' +
+        'Chỉ mua khi VN-Index trên MA100, bán hết khi VN-Index xuống dưới. Mỗi lệnh rủi ro 1% vốn trên 2 ATR.',
+      vn: 'Không phải công thức chắc thắng: mục tiêu là ít lệnh hơn (phí, thuế, T+2 ăn ít hơn), tránh phần lớn các đợt thị trường giảm sâu ' +
+        'và giới hạn thua lỗ mỗi lệnh. Đổi lại thường bỏ lỡ đoạn đầu của nhịp hồi và có thể bị "rung" khi VN-Index đi ngang quanh MA100. ' +
+        'Nên chạy trên rổ thanh khoản (VN30 hoặc HOSE với GTGD tối thiểu) và xem ô Đánh giá lợi thế, khung Kiểm chứng trước khi dùng.',
+      marketMa: 100, marketExit: true, sizing: 'vol', atrStop: 3,
+      rules: { entry: { join: 'and', conds: [{ a: P('close'), op: 'gt', b: P('hh', 50) }, { a: P('sma', 50), op: 'gt', b: P('sma', 200) }] },
+        exit: { join: 'and', conds: [{ a: P('close'), op: 'lt', b: P('ll', 20) }] } },
+    },
+    {
       id: 'turtle1', kind: 'rules', name: 'Turtle hệ thống 1',
       author: 'Richard Dennis và William Eckhardt',
       source: 'Nhóm "Turtle Traders" năm 1983. Quy tắc được Curtis Faith công bố trong sách "Way of the Turtle" (2007).',
@@ -896,6 +909,20 @@
     return { level: 'edge', label: 'Có lợi thế', reasons: ['lãi sau phí, giữ được ở giai đoạn kiểm chứng'] };
   }
 
+  // Độ đều qua các năm: { years, positive (số năm lãi), beat (số năm hơn mốc so sánh, null nếu không có mốc) }.
+  // Năm đầu / cuối chưa trọn năm vẫn tính.
+  function consistency(equity, bench) {
+    const ys = yearlyReturns(equity);
+    const bm = {};
+    if (bench) yearlyReturns(bench).forEach(function (y) { bm[y.year] = y.ret; });
+    let pos = 0, beat = 0, cmp = 0;
+    ys.forEach(function (y) {
+      if (y.ret > 0) pos++;
+      if (bm[y.year] != null && y.ret != null) { cmp++; if (y.ret > bm[y.year]) beat++; }
+    });
+    return { years: ys.length, positive: pos, beat: cmp ? beat : null, compared: cmp };
+  }
+
   // ---------- Monte Carlo trên các lệnh đã đóng ----------
   // Lấy mẫu có hoàn lại `n` lần chuỗi lệnh (cùng số lệnh), mỗi lệnh làm vốn thay đổi fraction × lãi% của lệnh (fraction =
   // tỷ trọng mỗi lệnh). Gần đúng: bỏ qua việc nhiều lệnh chạy song song. Trả về phân vị lợi nhuận cuối, sụt giảm tối đa và
@@ -1459,6 +1486,7 @@
     portfolio: portfolio,
     summary: summary,
     monteCarlo: monteCarlo,
+    consistency: consistency,
     optCandidates: optCandidates,
     wfoSplits: wfoSplits,
     optScore: optScore,

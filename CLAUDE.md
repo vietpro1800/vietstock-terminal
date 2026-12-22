@@ -25,6 +25,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   **Mật độ hiển thị**: cùng menu màu nhấn có nút Thoáng | Gọn (`VST.theme.DENSITIES`, `density()`, `setDensity()`), lưu `localStorage` `vst.density`; `theme.js` đặt `<html data-density="compact">`
   (trang con đổi theo qua `storage`, phát `resize` để biểu đồ đo lại). CSS khối `html[data-density="compact"]` **chỉ từ 900px**: `--gutter` 8px, bo góc nhỏ hơn, `.panel`, `.btn`, `.input`, `.seg`, dòng bảng trong thẻ
   (trừ `.vt-pad` của cuộn ảo), tab khung nhỏ lại. Thành phần mới dùng `--gutter`, `--radius*`, `--tap` là tự theo.
+  Cuối menu có nút Toàn màn hình (Fullscreen API của trình duyệt). Màn từ 1680px / 2200px: Lọc mã, RRG, Xếp hạng cơ bản, Quant, Tổng quan nới giới hạn chiều rộng (1880–2400px).
   Chỉ `login`, `reset-password` đặt `<html data-theme-fixed>` (luôn tối); khi đang mở các trang này thanh khung cũng tối (`VST.theme.lock`).
   Đồ thị kỹ thuật, Bảng giá, Bản đồ nhiệt, Khấn mã đổi theo nút chung: bảng màu riêng có bản sáng (`--fa-*` ở `html.fa-theme[data-theme="light"]` kiểu TradingView trắng;
   `--ssi-*`, `--hm-*`, `--tp-*` ở khối `html[data-theme="light"]` cạnh cuối phần bảng giá). Biểu đồ canvas đọc biến màu lúc tạo → đăng ký
@@ -39,6 +40,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   Quant (`quant`, `us-quant`, `fx-quant`, `cr-quant`, `fitpage-2xl` từ 1400px: form | kết quả | cột phụ, có kết quả mới thì `outTop()` đưa cột kết quả về đầu);
   Xếp hạng cơ bản giữ lớp riêng `body.prpage`. Màn hẹp: bảng kết quả Lọc mã / RRG, danh sách tài khoản và bảng quyền ở Quản trị có chiều cao tối đa, cuộn bên trong.
   **Bảng cuộn ngang trên màn hẹp (< 900px)**: bảng trong `.table-scroll` (`table.board`), `.pp-table-wrap`, `.fxp-table-wrap` giữ cột đầu đứng yên (`position: sticky; left: 0`, nền `--stick-bg`); `.pr-table`, `.rrg-table`, `.bt-rank-table` giữ 2 cột đầu (cột 1 rộng `--stick-w`).
+  **Sửa riêng cho màn hẹp** gom ở cuối `css/style.css`, mục "Màn hẹp (< 900px): sửa bố cục theo từng trang" (chỉ media query max-width): Bảng giá điện thoại gói 1 màn hình (từ cao 480px), tab Hôm nay thành thẻ, tab Quant cuộn ngang, đầu thẻ Vĩ mô / Xếp hạng cơ bản xuống hàng, vùng bấm ≥ 36–40px.
   Thẻ tin ở Đọc báo cao cố định (tiêu đề tối đa 3 dòng, tóm tắt 1 dòng, rê chuột xem đủ tiêu đề). Khung có thể cuộn riêng thì code đổi bộ lọc / chọn mục
   phải đưa khung đó về đầu (`scrollTop = 0`), vd. `listTop()` ở `reader-page.js`. Trang mới nhiều khung nên dùng các lớp này.
 - **Ưu tiên điện thoại (mobile-first)**: CSS viết cho màn hình hẹp trước, mở rộng bằng
@@ -89,7 +91,10 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   Trang trong khung đang tải (iframe mới / đổi địa chỉ, `frames[id].loading`) → vạch tiến trình mảnh `#shell-progress` trên cùng vùng trang (tự tắt sau 20 giây nếu trang không báo nạp xong).
   **Chuyển tab bằng phím**: `Alt+1…9` (theo `e.code` Digit1–9, cả trong trang con — `auth.js` `tabKey` gọi `VST.shell.tab(n)`) mở tab thứ n của hàng tab thị trường đang chọn; chú thích tab ghi "(Alt+n)".
   **Bảng phím tắt**: phím "?" (ngoài ô nhập, cả trong trang con — `auth.js` `isHelpKey` gọi `VST.shell.help`) → hộp `#shell-help` (tạo bằng JS, danh sách `HELP` trong `shell.js`; thêm phím tắt mới thì ghi vào đây).
+  **Kiểm tài khoản khi mở trang con**: `guard()` dùng hồ sơ khung vừa kiểm (`VST.auth.verified()`, ≤ 5 phút) nên trang hiện ngay; trang quản trị luôn hỏi máy chủ; đổi tab không hỏi lại quá 1 lần/phút. Khối còn "Đang tải…" mà nguồn lỗi: `VST.ui.boxesFailed([id], câu lỗi)` (`auth.js`).
+  Khung mở lại `overview.html?symbol=` / `us.html?symbol=` khi trang đang chạy → `VST.pageNav` đổi mã, không tải lại trang.
   Trang mặc định của khung = `overview` (Tổng quan); `index.html?symbol=` (link cũ) mở `dashboard`.
+  **Lệnh trong ô tìm nhanh**: gõ ">" (hoặc ≥ 2 chữ tên lệnh) → lệnh của khung (`paletteCommands` / `runCommand` trong `shell.js`, kết quả `kind: 'cmd'` của `VST.palette.search` với `src.commands`): giao diện tối/sáng/hệ thống, mật độ, màu nhấn, toàn màn hình, hiệu ứng nhện, tải lại trang đang mở, bảng phím tắt. Kiểm thử: `node tests/palette-cmd.test.js`.
   **Ô tìm nhanh** (không có nút trên thanh khung): `Ctrl/⌘+K` hoặc "/" (cả khi đang ở trong trang con — `auth.js` bắt phím,
   `VST.nav.palette()` mở từ trang con) → lớp phủ `#shell-palette`; kết quả từ hàm thuần `VST.palette.search` (`js/palette.js`:
   mã trong `VST.universe` + phái sinh → "Đồ thị kỹ thuật"/"Phân tích mã" (= `dashboard.html?symbol=…&tab=analysis`), mã phổ biến (danh mục theo dõi, rổ chỉ số) lên trước;
@@ -105,7 +110,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   áp đảo, vùng cầu/cản (đáy/đỉnh 20 phiên ± ATR), lệnh khớp lớn, Đỡ giá/Chặn giá = lệnh kê mua/bán lớn trong 3 bước giá (xuất hiện / bị hủy / bị đánh hết – ăn hết); chỉ khi trang mở trong giờ khớp lệnh liên tục (ATO/ATC chỉ ghi trạng thái),
   không có khối ngoại/thỏa thuận; giờ hiện theo giờ VN; lưới mã sáng màu theo loại (`.k-<loại>`, `--rd-*` suy từ màu giá: phía mua họ xanh lá, phía bán họ đỏ, GTGD vàng, vùng cầu/cản = màu sàn/trần; tối đa `radar.maxLit` ô sáng, `freshMs` đầu tô kín rồi chỉ nền nhạt + viền) + vạch quét xanh ngọc, bấm mã → tổng quan mã. Lớp CSS của Radar dùng tiền tố `rdr-`
   (`.rd-*` là trang Đọc báo, `.mc-*` là trang Vĩ mô, `.scan` là trang Lọc mã — đặt tên lớp mới phải kiểm tra trùng trong `style.css`). Kiểm thử: `node tests/market.test.js`.
-  thẻ **Khối ngoại** toàn thị trường (`.ov-foreign-tile`, thay thẻ Danh mục theo dõi cũ; danh mục `vst.priceboard.v1` vẫn được Radar quét): 20 phiên mua − bán ròng 3 sàn = `ForeignSource.getMarket` (API finfo VNDirect `/v4/foreigns?q=tradingDate:<ngày>` theo ngày giao dịch của nến VN-Index, đọc hết các trang, cộng mọi mã; tổng ngày đã xong lưu `localStorage` `vst.foreign.market.v1`; `getHistory` của một mã cũng lấy VNDirect trước. Kho vnstock-js chỉ còn dự phòng: ngày ghi thường **lệch 1 phiên** (số phiên D nằm ở ngày phiên sau), bỏ sót phiên, có lúc chép trùng (`dupDays` bỏ cả hai); phiên VNDirect toàn 0 (vd. 23/11/2026) lấy số kho đã dời đúng phiên bằng `fillFromStore` (ghép theo KL mua/bán của mã `calibSymbol`), dòng đó có `src: 'store'`), phiên kho chưa có = cộng `q.foreign` realtime SSI các mã đang nhận giá (tạm tính), phiên thiếu số liệu theo nến VN-Index (`ov.foreignDays`); rê chuột / chạm / phím mũi tên chọn cột → hộp `.ov-ftip` ngày, mua, bán, ròng,
+  thẻ **Khối ngoại** toàn thị trường (`.ov-foreign-tile`, thay thẻ Danh mục theo dõi cũ; danh mục `vst.priceboard.v1` vẫn được Radar quét): 20 phiên mua − bán ròng 3 sàn = `ForeignSource.getMarket` (API finfo VNDirect `/v4/foreigns?q=tradingDate:<ngày>` theo ngày giao dịch của nến VN-Index, đọc hết các trang, cộng mọi mã; tổng ngày đã xong lưu `localStorage` `vst.foreign.market.v1`; `getHistory` của một mã cũng lấy VNDirect trước. Kho vnstock-js chỉ còn dự phòng: ngày ghi thường **lệch 1 phiên** (số phiên D nằm ở ngày phiên sau), bỏ sót phiên, có lúc chép trùng (`dupDays` bỏ cả hai); phiên VNDirect toàn 0 (vd. 23/11/2026) lấy số kho đã dời đúng phiên bằng `fillFromStore` (ghép theo KL mua/bán của mã `calibSymbol`), dòng đó có `src: 'store'`; cộng **chỉ cổ phiếu**: một lệnh lấy 3 dòng tổng `STOCK_HOSE/HNX/UPCOM` cho mọi ngày, thiếu ngày nào mới đọc từng mã `type:STOCK` — không cộng dòng chỉ số, chứng quyền, phái sinh; khóa lưu `vst.foreign.market.v2`), phiên kho chưa có = cộng `q.foreign` realtime SSI các mã đang nhận giá (tạm tính), phiên thiếu số liệu theo nến VN-Index (`ov.foreignDays`); rê chuột / chạm / phím mũi tên chọn cột → hộp `.ov-ftip` ngày, mua, bán, ròng,
   thẻ **Tin thị trường** (`.ov-news-tile`, thay ô Tín hiệu mới + Danh mục giả lập cũ): tin `NewsSource` `overview.news.days` ngày, lọc tiêu đề theo
   `VST.config.overview.news.keywords` (VN-Index, VN30, chứng khoán…) bằng `VST.news.matcher`, tự đọc lại file hôm nay sau `news.refreshMs`; lối tắt các trang; giá realtime
   qua `VST.SsiBoardFeed`. **Tổng quan một mã**: ô nhập mã `#ov-search` trong thẻ lời chào (không chuyển sang Đồ thị kỹ thuật) + hàng chip
@@ -168,7 +173,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   VNDirect `/v4/ratios` lịch sử itemCode 51006/51012 → TCBS `financialratio` theo quý → TCBS `evaluation/historical-chart` (VN-Index dùng `indexPe`/`indexPb`); lỗi hết thì thẻ báo lỗi); admin thêm P/CF, P/S (và P/E, P/B dài hơn) từ bảng `vh` mỗi mã trong snowflake.json
   (`VST.snowflake.perShareHistory`: [[kỳ, EPS, BVPS, CFPS, SPS]] nghìn đồng, 4 quý gần nhất / số cổ phiếu hiện tại; gói thiếu `vh` thì `snowflakeBuild.isFresh` coi là cũ và dựng lại). Kiểm thử: `node tests/pe-bands.test.js`.
   **Thanh trạng thái thị trường** dưới cùng khung (`#shell-ticker`, lớp CSS tiền tố `mt-`, `js/market-bar.js`, nạp sau `shell.js`; chỉ chạy khi `<html>` bỏ `auth-checking`): trạng thái phiên HOSE + đếm ngược tới giai đoạn kế tiếp
-  (hàm thuần `js/market-clock.js` `VST.marketClock`: `phase` pre/ato/open/lunch/atc/pt (thỏa thuận 14:45–15:00)/closed, ngày lễ `holidays(năm)` ước tính theo luật (Tết Dương lịch, Tết Nguyên đán cuối năm âm → mùng 4, Giỗ Tổ, 30/4, 1/5, 2/9 + 1 ngày, rơi cuối tuần thì bù; lịch âm thuật toán Hồ Ngọc Đức), sửa theo lịch công bố bằng `VST.config.marketHolidays = { add, remove }`; `countdown`, `vnTime`; kiểm thử `node tests/market-clock.test.js`),
+  (hàm thuần `js/market-clock.js` `VST.marketClock`: `phase` pre/ato/open/lunch/atc/pt (thỏa thuận 14:45–15:00)/closed, ngày lễ `holidays(năm)` ước tính theo luật (Tết Dương lịch, Tết Nguyên đán cuối năm âm → mùng 4, Giỗ Tổ, 30/4, 1/5, 2/9 + 1 ngày, 24/11 từ 2026, rơi cuối tuần thì bù; lịch âm thuật toán Hồ Ngọc Đức), sửa theo lịch công bố bằng `VST.config.marketHolidays = { add: ['YYYY-MM-DD Tên'], remove }` (`js/config.js`, đang có Tết 2027); `countdown`, `vnTime`; kiểm thử `node tests/market-clock.test.js`),
   dải chỉ số chạy chữ VN-Index / VN30 / HNX / UPCoM / VN30F1M (nến ngày `VndirectSource`, 60 giây trong phiên, 10 phút ngoài phiên, dừng khi tab ẩn; rê chuột dừng chạy, `prefers-reduced-motion` thì đứng yên), bấm → Đồ thị kỹ thuật; giờ VN.
   **Cài lên điện thoại (PWA)**: `manifest.webmanifest` (tên, màu nền đen, biểu tượng `img/icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png` vẽ lại từ favicon, lối tắt Bảng giá / Đồ thị / Tổng quan) + `sw.js` ở gốc,
   đăng ký bằng `js/pwa.js` (chỉ `index.html`, `login.html`, trang trên cùng, https/localhost). Service worker chỉ chạm tệp tĩnh cùng nguồn: CSS/JS/ảnh có `?v=` lấy bộ nhớ trước (mỗi tệp giữ bản mới nhất), HTML và tệp không `?v=` lấy mạng trước, mất mạng dùng bản đã lưu;
@@ -195,7 +200,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   Mỗi lần sửa CSS/JS phải **đổi số này ở tất cả file HTML** (cùng một giá trị), nếu không trình duyệt
   có thể chạy HTML mới với JS/CSS cũ (GitHub Pages cho cache 10 phút).
 - **Tách file rõ ràng**:
-  - `css/style.css` — toàn bộ style.
+  - `css/style.css` — toàn bộ style (riêng trang Quét mẫu hình có thêm `css/patterns.css`).
   - `js/clock.js` — **đồng hồ chuẩn**: nạp trong `<head>` mọi trang ngay sau `theme.js`, trước mọi script khác; thay `window.Date` bằng lớp con
     cộng độ lệch giờ máy so với máy chủ (máy người dùng chạy sai giờ, vd. nhanh 15 phút) cho `Date.now()` / `new Date()` không tham số → mọi code
     (giờ phiên, Radar, Dòng tiền, thư viện biểu đồ, Supabase) tự dùng giờ đúng, không cần sửa từng chỗ. Độ lệch lưu `localStorage` `vst.clock.v1`
@@ -221,6 +226,8 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     **Bộ nhớ nến ngày dùng chung** `VST.DailyBarCache`: `VndirectSource.getHistoryBatch` với lô nến ngày ≥ 100 mã (Lọc mã, RRG, Bản đồ nhiệt, Cảnh báo, Quant…) dùng lại nến đã tải ở trang khác (`sharedMap('__vstDailyBars')`)
     hoặc lần mở web trước (IndexedDB `vst-cache`/`kv`, khóa `dbars.v1.<MÃ>`, Float64Array; `kvStore` có `getMany`/`setMany`); trả đúng nến từ ngày được hỏi. Còn tươi (`fresh`): 8:30–15:30 thứ Hai–Sáu giờ VN chỉ 4 phút,
     ngoài giờ thì bản tải sau 15:30 dùng tới 8:30 ngày làm việc kế tiếp; lô nhỏ (thanh chỉ số, danh mục) luôn tải mới. Kiểm thử: `node tests/daily-cache.test.js`.
+    **Việc dùng chung giữa các trang** `shareOne(map, key, start)`: lượt đang chạy giữ trong `sharedMap`, trang chủ việc bị đóng (`pagehide`) thì báo lỗi mạng cho trang đang chờ, quá 90 giây thì bỏ. `fetchOnce` có hạn 10 giây tới tiêu đề và 45 giây cho phần thân.
+    `MarketSnapshotSource`: 3 sàn tải cùng lúc, bộ nhớ ngày dùng chung mọi trang (`__vstSnapDays`), phiên đã chốt (`settled`: ngày trước, hoặc hôm nay sau 16:00) giữ 3 phiên trong IndexedDB `snap.v1`; `ratios.json` cũng dùng chung (6 giờ). `DataError.kind` có giá trị = lỗi mạng / máy chủ (khác "không có dữ liệu"). Kiểm thử: `node tests/net.test.js`.
     GitHub Actions / máy chủ không tính sẵn được từ VNDirect (VNDirect trả lỗi 406 cho yêu cầu từ máy chủ).
     `TradeHistorySource` lỗi mạng/HTTP (trình duyệt chặn) thì thôi thử `blockMs` (30 phút). `ForeignSource`: ngày có file mà không có mã = khối ngoại không giao dịch (dòng 0, `none`). `ForeignSource.getMarket(n)` = khối ngoại toàn thị trường (tổng mọi mã mỗi ngày).
   - `js/indicators.js` — hàm tính chỉ báo thuần (không đụng DOM): SMA, EMA, Bollinger, RSI, MACD, ATR, Supertrend,
@@ -400,7 +407,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     `portfolio` backtest cả rổ với vốn dùng chung (tối đa N mã, tỷ trọng mỗi lệnh, ưu tiên động lượng/thanh khoản, lô 100,
     phí, thuế, T+2, cắt lỗ/chốt lời), `walkForward` (chạy thử / kiểm chứng + các đoạn liên tiếp), `rotation` xoay vòng nhân tố
     hằng tháng (chỉ nhân tố có lịch sử giá: động lượng, xu hướng mượt kiểu Clenow, biến động thấp, thanh khoản; giá trị/chất
-    lượng/ROIC chỉ có số liệu hiện tại nên chỉ dùng ở `currentScores`), `LIBRARY` 16 chiến lược nổi tiếng có nguồn (tác giả,
+    lượng/ROIC chỉ có số liệu hiện tại nên chỉ dùng ở `currentScores`), `LIBRARY` 17 chiến lược (có mẫu kết hợp `trendcombo`) có nguồn (tác giả,
     sách/bài nghiên cứu, lưu ý điều chỉnh cho Việt Nam; không ghi số hiệu quả họ quảng cáo), `todaySignals`, `normalizeConfig`,
     `toPaperConfig`. Điều kiện chiến lược trong quy tắc: `{ s: id, when: 'buy'|'sell'|'hold' }` (`WHEN`, `ruleStrategyOk`,
     `ruleSignals(rules, bars, { index })`, `rulesNeedIndex`), `scaleWarnings(rules)` báo so sánh 2 vế khác thang đo
@@ -422,6 +429,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     `monteCarlo(trades, { fraction })` xáo trộn lệnh 1.000 lần (dòng cuối ô `#qt-edge`), `tstat` của lãi mỗi lệnh (< 1,5 → `weak`);
     **Tối ưu tham số có kiểm chứng** (nút `#qt-wfo-run` trong khung Kiểm chứng, `runWfo`): `optCandidates` lưới tối đa 2 tham số số quanh mặc định (× 0,5–2), `wfoSplits` 5 đoạn neo,
     mỗi đoạn chọn bộ Sharpe tốt nhất trên dữ liệu trước (`optScore`, ≥ 5 lệnh) rồi chạy đoạn sau, `chainEquity` ghép các đoạn, so với tham số mặc định.
+    Kết quả chiến lược còn chạy lại không phí / thuế / trượt giá (`state.last.gross`) để ghi chi phí ăn mất bao nhiêu điểm %/năm; Xếp hạng có cột "Năm có lãi" (`consistency`).
     `edge(m, oos, bench)` → `edge` / `weak` / `none` / `few` (ô `#qt-edge` dưới mô tả kết quả, cột "Đánh giá" của Xếp hạng chiến lược, mặc định xếp theo Sharpe giai đoạn kiểm chứng `oosSharpe`).
     Kiểm thử: `node tests/quant.test.js` (phải đạt hết nếu sửa `quant.js` hoặc `backtest.js`).
   - **Hôm nay – mã báo mua** (từ 18/12/2026 là tab "Hôm nay" của Quant VN, `quant.html?tab=daily`; `daily.html` chỉ còn chuyển hướng, quyền cũ `daily` / `scan` vẫn mở Quant qua `LEGACY_PERMS`;
@@ -657,6 +665,13 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     `info[mã]` = sàn/ngành, `all`). **File sinh tự động** bằng `python3 tools/build_universe.py` (nguồn: dữ liệu
     `symbols.json` của vnstock-js) — không sửa tay; chạy lại script để cập nhật mã mới niêm yết/hủy niêm yết.
     Chỉ nạp ở `rrg.html`, `scan.html`, `heatmap.html`, `quant.html`, `paper.html`, `temple.html`, `overview.html` (sau `config.js`).
+  - **Quét mẫu hình** (`patterns.html`, id `patterns`, tab "Mẫu hình", `perm: 'quant'` nên không cần đổi Supabase; CSS riêng `css/patterns.css`, tiền tố `ptn-` trang, `ptc-` biểu đồ SVG; từ 23/12/2026):
+    `js/patterns.js` (`VST.patterns`, thuần, chạy trong trình duyệt / Web Worker / Node): 62 mẫu `LIST` theo 6 nhóm `GROUPS` (giá, phá đỉnh đáy, khối lượng – dòng tiền, giao cắt MA, phân kỳ, nến). Đi từng phiên từ trái sang phải:
+    tín hiệu ở phiên i chỉ dùng dữ liệu đến phiên i (đỉnh / đáy zigzag chỉ dùng sau phiên xác nhận `at`; kiểm thử cắt chuỗi) — khác `chart-auto.js` (AI Art) nhìn lại cả chuỗi. Mẫu giá = "thế" chờ phá vỡ theo họ (`setups`): đóng cửa vượt đường phá vỡ → sự kiện, xuyên mức hỏng → bỏ, còn chờ ở phiên cuối → `forming`.
+    `scan` → `{ events, forming, ctx }`; `pack` → bản gọn theo thời gian (trạng thái `forming`/`live`/`target`/`stop`); `ownStats` (trên chính mã, kèm "ngày bất kỳ"); `Market` (cả thị trường: phần hơn trung bình các mã cùng ngày, t tính theo trung bình từng ngày, nửa đầu / nửa sau); `verdict`; `confidence` = hình dạng 30% + khối lượng 25% + xu hướng 20% + quá khứ thị trường 25%.
+    Kết quả đo: mua giá mở cửa phiên sau, bán đóng cửa sau 5 / 10 / 20 phiên, bỏ phiên trần trắng bên bán, chưa trừ phí. Thêm mẫu mới: thêm vào `LIST` + luật trong `instant` / hàm thế; `form: true` nếu có dạng đang hình thành, `ohlc` / `vol` nếu cần cao – thấp / khối lượng.
+    `js/pattern-worker.js` (Web Worker, nạp `indicators.js` + `patterns.js` cùng `?v=`; hỏng thì trang tự chạy tại chỗ), `js/pattern-chart.js` (`VST.patternChart.svg`), `js/patterns-page.js` (lô `VST.config.patterns.chunk` mã qua DailyBarCache, hiện dần; tab "Mẫu nào hiệu quả" `?tab=stats`; chi tiết tải 5 năm nến của mã; thống kê lần quét gần nhất lưu `vst.patterns.v1.stats`; đọc `VST.markets.current()` cho thị trường khác).
+    "Mở Đồ thị kỹ thuật" ghi `localStorage` `vst.pattern.mark.v1` → `app.js` (`readPattern`, `framePattern`, nút `#pattern-chip`) → `ChartView.setPatternMark` vẽ nhóm overlay `pattern` (hàm thuần `VST.chartTools.patternShapes`, chỉ khung Ngày). Kiểm thử: `node tests/patterns.test.js`.
   - `js/rrg.js` — tính RRG thuần (chỉ số ngành, RS-Ratio, RS-Momentum; `summarize(points, tail, back)` cắt đuôi lùi `back` kỳ). `js/rrg-chart.js` — vẽ RRG bằng SVG.
     Thanh thời gian dưới biểu đồ (`.rrg-time`: nút ▶ `#rrg-play`, thanh trượt `#rrg-date`) xem lùi / chạy lại các ngày như RRG của StockCharts (`VST.config.rrg` `maxBack`, `playFrom`, `playMs`);
     trang giữ cả chuỗi điểm `it.full` nên kéo thanh chỉ cắt lại, không tính lại chỉ số ngành. Nút `#rrg-export` "Xuất CSV" tải bảng xếp hạng đang hiện (vùng, RS-Ratio, RS-Momentum, % giá, ngày đang xem trên thanh thời gian).
@@ -700,7 +715,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
 ## Đăng nhập & phân quyền (Supabase Auth)
 
 - Mọi trang dashboard (hiện là `index.html` (khung), `overview.html`, `daily.html`, `dashboard.html`, `priceboard.html`, `heatmap.html`, `scan.html`, `powerrank.html`, `rrg.html`,
-  `quant.html`, `paper.html`, `reader.html`, `macro.html`, `forex.html`, `crypto.html`, `temple.html`, `admin.html`, `fx-*.html`, `cr-*.html`, `us.html`, `us-*.html`) phải: đặt `class="auth-checking"` trên `<html>`,
+  `quant.html`, `patterns.html`, `paper.html`, `reader.html`, `macro.html`, `forex.html`, `crypto.html`, `temple.html`, `admin.html`, `fx-*.html`, `cr-*.html`, `us.html`, `us-*.html`) phải: đặt `class="auth-checking"` trên `<html>`,
   nạp supabase-js + `config.js` + `auth.js`, và chỉ chạy code trang bên trong `VST.auth.guard().then(...)`
   (`guard({ admin: true })` cho trang quản trị). Chưa đăng nhập / chưa `active` → tự chuyển về `login.html`.
 - Bảng `profiles`: `role` ∈ admin/user, `status` ∈ pending/active/locked. Người mới luôn là `pending`.

@@ -794,7 +794,10 @@ VST.auth.guard().then(function (ctx) {
     const cmp = extras.length > 0;
     const s = d.series;
     const bars = d.bars && !cmp;
-    const W = 640, H = 300, L = 52, R = cmp ? 52 : 12, T = 12, B = 28;
+    // Màn hẹp: vẽ đúng bề rộng khung (không kéo méo chữ trục, chấm) và thấp hơn; từ 640px giữ khung 640×300 như cũ.
+    const boxW = Math.round(box.clientWidth || 0);
+    const narrow = boxW > 0 && boxW < 640;
+    const W = narrow ? Math.max(300, boxW) : 640, H = narrow && W < 480 ? 220 : 300, L = 52, R = cmp ? 52 : 12, T = 12, B = 28;
     const scale = function (ser, withZero) {
       let lo = Math.min.apply(null, ser.map(function (p) { return p[1]; }));
       let hi = Math.max.apply(null, ser.map(function (p) { return p[1]; }));
@@ -859,7 +862,7 @@ VST.auth.guard().then(function (ctx) {
       }).join('') + '"/>';
     });
     g += '<line id="mc-hl" class="mc-hl" y1="' + T + '" y2="' + (H - B) + '" x1="-10" x2="-10"/><circle id="mc-hp" class="mc-hp" r="3.5" cx="-10" cy="-10"/>';
-    box.innerHTML = '<div class="mc-tip" id="mc-tip"></div><svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="Biểu đồ lịch sử">' + g + '</svg>';
+    box.innerHTML = '<div class="mc-tip" id="mc-tip"></div><svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none"' + (narrow ? ' style="height:' + H + 'px"' : '') + ' role="img" aria-label="Biểu đồ lịch sử">' + g + '</svg>';
     const tip = box.querySelector('#mc-tip');
     const show = function (i) {
       const p = s[i];
@@ -882,6 +885,7 @@ VST.auth.guard().then(function (ctx) {
       show(best);
     };
     svg.addEventListener('mousemove', function (e) { pick(e.clientX); });
+    svg.addEventListener('pointerdown', function (e) { if (e.pointerType !== 'mouse') pick(e.clientX); });
     svg.addEventListener('touchmove', function (e) { if (e.touches[0]) pick(e.touches[0].clientX); }, { passive: true });
     svg.addEventListener('mouseleave', function () { show(n - 1); });
   }
