@@ -331,6 +331,17 @@ VST.config = {
     cacheMinutes: 10, // giữ kết quả tính trong phiên trình duyệt, tránh tải lại khi quay lại trang
   },
 
+  // Trang Quét mẫu hình (patterns.html, js/patterns.js): nến ngày dùng chung DailyBarCache với Lọc mã.
+  // chunk: mỗi lô tải xong thì quét và hiện ngay; keep: giữ tín hiệu của N phiên gần nhất; statMin: GTGD TB20 tối thiểu (tỷ đồng / triệu USD)
+  // để một lần xuất hiện được đếm vào thống kê; scale: mức hơn thị trường sau 10 phiên ứng với ±50 điểm thống kê.
+  patterns: {
+    batchSize: 10, chunk: 200, keep: 10, longDays: 1830,
+    vn: { liq: [0, 1, 5, 20, 100], defLiq: 5, statMin: 3, minPct: 0.02, scale: 0.02 },
+    us: { liq: [0, 10, 50, 200, 1000], defLiq: 0, statMin: 5, minPct: 0.015, scale: 0.015, batchSize: 4 },
+    cr: { liq: [0, 1, 10, 50, 200], defLiq: 0, statMin: 1, minPct: 0.03, scale: 0.04, batchSize: 6 },
+    fx: { liq: null, defLiq: 0, statMin: 0, minPct: 0.004, scale: 0.005, batchSize: 4 },
+  },
+
   // Trang xếp hạng cơ bản (powerrank.html, js/powerrank.js) — phỏng theo MBS Power Rank, dữ liệu từ file FiinPro.
   powerrank: {
     // Thư viện đọc Excel (SheetJS), chỉ nạp khi người dùng chọn file. Bản chính thức trên CDN của SheetJS.
