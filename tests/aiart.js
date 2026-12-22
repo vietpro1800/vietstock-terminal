@@ -25,10 +25,13 @@
       st.textContent = 'Đã tải ' + series.length + '/' + syms.length;
     }
     say('Số mã: ' + series.length + ', tổng nến: ' + series.reduce((a, x) => a + x.bars.length, 0));
+    const tune = {};
+    (qs.get('tune') || '').split(',').forEach((t) => { const p = t.split(':'); if (/^[a-zA-Z]+$/.test(p[0]) && isFinite(p[1])) tune[p[0]] = +p[1]; });
+    series.forEach((x) => { const u = VST.universe && VST.universe.info[x.symbol]; x.limit = u ? { hose: 0.07, hnx: 0.1, upcom: 0.15 }[u.exchange] : 0; });
     const run = async (name, A) => {
       const parts = [];
       for (let k = 0; k < series.length; k++) { parts.push(series[k]); if (k % 5 === 4) { st.textContent = name + ' ' + (k + 1); await new Promise((r) => setTimeout(r, 0)); } }
-      say('\n== ' + name + ' ==\n' + E.text(E.evaluate(A, parts, { step: +qs.get('step') || 10 })));
+      say('\n== ' + name + ' ==\n' + E.text(E.evaluate(A, parts, { step: +qs.get('step') || 10, tune: tune })));
       await new Promise((r) => setTimeout(r, 0));
     };
     if (qs.get('old') !== '0') {

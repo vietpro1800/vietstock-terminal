@@ -19,15 +19,15 @@ VST.chartAuto = (function () {
     { key: 'reg', label: 'Kênh hồi quy', hint: 'Đường hồi quy giá đóng cửa từ đầu xu hướng hiện tại, hai biên ± 2 độ lệch chuẩn' },
     { key: 'sr', label: 'Vùng hỗ trợ, kháng cự', hint: 'Mức giá đã chạm từ 2 lần trở lên' },
     { key: 'pivot', label: 'Điểm xoay Pivot', hint: 'Pivot cổ điển (P, R1–R3, S1–S3) và Camarilla (H3, H4, L3, L4) theo kỳ trước: ngày (khung phút), tháng (khung ngày), năm (khung tuần, tháng)' },
-    { key: 'patterns', label: 'Mô hình giá', hint: 'Hai đỉnh / đáy, ba đỉnh / đáy, vai đầu vai, tam giác, nêm, cờ, cờ đuôi nheo, cốc tay cầm, kèm giá mục tiêu' },
+    { key: 'patterns', label: 'Mô hình giá', hint: 'Hai đỉnh / đáy, ba đỉnh / đáy, vai đầu vai, tam giác, nêm, chữ nhật, mở rộng, cờ, cờ đuôi nheo, cốc tay cầm (xuôi và ngược), kèm giá mục tiêu và mức hỏng mô hình' },
     { key: 'harmonic', label: 'Mô hình Harmonic', hint: 'Gartley, Bat, Butterfly, Crab theo tỷ lệ Fibonacci của 5 điểm X–A–B–C–D, kèm vùng đảo chiều tiềm năng. Hay báo sai, chỉ để tham khảo' },
     { key: 'sd', label: 'Vùng cung cầu', hint: 'Vùng nền giá ngay trước một nhịp tăng / giảm mạnh, giá chưa quay lại xuyên qua' },
     { key: 'smc', label: 'Order block và FVG', hint: 'Order block: nến ngược chiều cuối cùng trước nhịp bứt phá vượt đỉnh / thủng đáy. FVG: khoảng trống giá trị 3 nến chưa lấp' },
     { key: 'gaps', label: 'Khoảng trống giá chưa lấp', hint: 'Gap tăng / giảm mà giá chưa quay về lấp hết' },
-    { key: 'div', label: 'Phân kỳ RSI, MACD', hint: 'Đỉnh / đáy của giá và chỉ báo đi ngược nhau. Bật chỉ báo RSI, MACD để thấy cả đường trên khung chỉ báo' },
+    { key: 'div', label: 'Phân kỳ RSI, MACD', hint: 'Phân kỳ thường (đảo chiều) và phân kỳ ẩn (tiếp diễn): đỉnh / đáy của giá và chỉ báo đi ngược nhau. Bật chỉ báo RSI, MACD để thấy cả đường trên khung chỉ báo' },
     { key: 'elliott', label: 'Sóng Elliott (gợi ý)', hint: 'Đánh số sóng 1–5 và a–b–c theo quy tắc cơ bản. Hay sai, chỉ để tham khảo' },
     { key: 'vp', label: 'Vùng khối lượng lớn', hint: 'Mức giá khớp nhiều khối lượng nhất (POC) và vùng giá trị 70%' },
-    { key: 'candles', label: 'Mô hình nến', hint: 'Nhấn chìm, búa, sao băng, sao mai, sao hôm' },
+    { key: 'candles', label: 'Mô hình nến', hint: '18 mẫu đảo chiều: nhấn chìm, búa, sao băng, sao mai / hôm, xuyên thấu, mây đen, ba lính trắng, ba quạ đen, harami, nhíp, doji…' },
     { key: 'plan', label: 'Kịch bản và điểm vào lệnh', hint: 'Vượt kháng cự / thủng hỗ trợ thì đi đâu, kèm điểm mua, mục tiêu, cắt lỗ và tỷ lệ lời / lỗ' },
   ];
   const KEYS = ITEMS.map((x) => x.key);
@@ -115,98 +115,261 @@ VST.chartAuto = (function () {
 
   const lineAt = (ln, i) => ln.p1.price + ((ln.p2.price - ln.p1.price) * (i - ln.p1.i)) / (ln.p2.i - ln.p1.i || 1);
 
+  // ---------- Độ tin cậy ----------
+
+  // Điểm 0–100 = tổng (tỷ trọng × điểm thành phần 0–1), làm tròn. parts: [[tỷ trọng, điểm, 'lý do khi điểm ≥ 0,5']].
+  // Đây là điểm khớp quy tắc (số lần chạm, độ mới, khối lượng…), không phải xác suất thắng.
+  function confOf(parts) {
+    let s = 0, w = 0;
+    const why = [];
+    parts.forEach((p) => {
+      const v = Math.max(0, Math.min(1, isFinite(p[1]) ? p[1] : 0));
+      s += p[0] * v; w += p[0];
+      if (p[2] && v >= 0.5) why.push(p[2]);
+    });
+    return { conf: w ? Math.round((100 * s) / w) : 0, why: why };
+  }
+  const CONF_LEVELS = { high: 65, mid: 45 };
+  const confName = (c) => (c >= CONF_LEVELS.high ? 'cao' : c >= CONF_LEVELS.mid ? 'vừa' : 'thấp');
+
+  // Khối lượng TB 20 phiên TRƯỚC phiên i (không tính phiên i); chưa đủ 5 phiên hoặc không có khối lượng → null.
+  function volAvg(d, i) {
+    let s = 0, c = 0;
+    for (let j = Math.max(0, i - 20); j < i; j++) if (d.v[j] > 0) { s += d.v[j]; c++; }
+    return c >= 5 ? s / c : null;
+  }
+  const relVol = (d, i) => { const a = volAvg(d, i); return a ? d.v[i] / a : null; };
+
+  // Phiên giá bị nhảy do chia tách / thưởng / phát hành thêm mà nguồn chưa điều chỉnh: mở cửa lệch giá đóng cửa trước quá mức
+  // không thể xảy ra trong giao dịch thường (limit = biên độ sàn, vd. 0.07; không biết thì 45%). Trả vị trí phiên cuối như vậy, không có thì 0.
+  function lastJump(d, limit) {
+    const cut = Math.log(1 + (limit > 0 ? Math.max(limit * 1.6, limit + 0.035) : 0.45));
+    for (let i = d.n - 1; i > 0; i--) {
+      const p = d.c[i - 1];
+      if (p > 0 && d.o[i] > 0 && Math.abs(Math.log(d.o[i] / p)) > cut) return i;
+    }
+    return 0;
+  }
+
+  // Độ nổi bật của một đỉnh / đáy: giá phải đi bao nhiêu ATR về phía ngược lại ở cả hai bên (tối đa `win` nến mỗi bên) trước khi bị vượt.
+  function prominence(d, atr, p, win) {
+    const hi = p.type === 'H', a = atr[p.i];
+    const side = (k) => {
+      let m = 0;
+      for (let j = p.i + k, c = 0; j >= 0 && j < d.n && c < win; j += k, c++) {
+        if (hi ? d.h[j] > p.price : d.l[j] < p.price) break;
+        m = Math.max(m, hi ? p.price - d.l[j] : d.h[j] - p.price);
+      }
+      return m / a;
+    };
+    return Math.min(side(-1), side(1));
+  }
+
+  // Đỉnh / đáy có nghĩa: fractal k nến hai bên và độ nổi bật ≥ min ATR.
+  function swings(d, atr, from, k, min) {
+    return pivots(d, from, k).map((p) => { p.prom = prominence(d, atr, p, 40); return p; }).filter((p) => p.prom >= min);
+  }
+
   // ---------- 1. Đường xu hướng và kênh giá ----------
 
-  function trendlines(d, atr, from) {
-    const last = d.n - 1;
-    const piv = pivots(d, from, 4);
-    const best = (type) => {
-      const pts = piv.filter((p) => p.type === type);
-      const cand = pts.slice(-8);
-      let top = null;
+  // Mỗi cặp đỉnh (đáy) đáng kể cho một đường; giữ đường mà giá đóng cửa chưa xuyên qua, chấm điểm theo số lần chạm riêng biệt,
+  // độ khớp, độ mới của lần chạm cuối, độ dài, khoảng cách tới giá hiện tại và khối lượng ở các lần chạm.
+  function trendlines(d, atr, from, T) {
+    const last = d.n - 1, aL = atr[last];
+    const piv = swings(d, atr, from, 3, T.trendProm);
+    const scan = (type, until) => {
+      const L = type === 'L';
+      const pts = piv.filter((p) => p.type === type && p.i <= until);
+      const cand = pts.slice(-14);
+      const out = [];
       for (let x = 0; x < cand.length; x++) {
         for (let y = x + 1; y < cand.length; y++) {
           const a = cand[x], b = cand[y];
-          if (b.i - a.i < 5) continue;
+          if (b.i - a.i < 8) continue;
           const m = (b.price - a.price) / (b.i - a.i);
-          const tol = 0.35 * atr[b.i];
+          if (Math.abs(m) > 0.6 * atr[b.i]) continue; // dốc hơn 0,6 ATR mỗi nến: không giữ được lâu
           let ok = true;
-          for (let j = a.i; j <= last && ok; j++) {
-            const v = a.price + m * (j - a.i);
-            if (type === 'L' ? d.c[j] < v - tol : d.c[j] > v + tol) ok = false;
+          for (let j = a.i; j <= until && ok; j++) {
+            const v = a.price + m * (j - a.i), tol = 0.3 * atr[j];
+            if (L ? d.c[j] < v - tol : d.c[j] > v + tol) ok = false;
           }
           if (!ok) continue;
-          // Đường dốc quá (hơn 1,5 ATR mỗi nến) không có ý nghĩa xu hướng.
-          if (Math.abs(m) > 1.5 * atr[b.i]) continue;
-          let touches = 0;
-          pts.forEach((p) => { if (p.i >= a.i && Math.abs(p.price - (a.price + m * (p.i - a.i))) <= tol) touches++; });
-          const score = touches * 1000 + b.i + (b.i - a.i) * 0.5;
-          if (!top || score > top.score) top = { kind: type === 'L' ? 'support' : 'resistance', p1: { i: a.i, price: a.price }, p2: { i: b.i, price: b.price }, touches: touches, score: score };
+          const v1 = a.price + m * (last - a.i);
+          if (!(v1 > 0)) continue;
+          // Lần chạm riêng biệt: cách nhau ≥ 5 nến, sai số ≤ 0,35 ATR tại nến đó.
+          let touches = 0, prev = -99, err = 0, vol = 0, vn = 0, lastT = b.i;
+          pts.forEach((p) => {
+            if (p.i < a.i) return;
+            const e = Math.abs(p.price - (a.price + m * (p.i - a.i))) / (0.35 * atr[p.i]);
+            if (e > 1) return;
+            if (p.i - prev >= 5) { touches++; err += e; prev = p.i; lastT = p.i; const rv = relVol(d, p.i); if (rv != null) { vol += rv; vn++; } }
+          });
+          if (touches < 2) continue;
+          const dist = Math.abs(v1 - d.c[until]) / aL;
+          const q = confOf([
+            [35, touches >= 5 ? 1 : touches === 4 ? 0.85 : touches === 3 ? 0.65 : 0.1, touches + ' lần chạm'],
+            [15, 1 - err / touches, 'chạm sát đường'],
+            [15, 1 - (until - lastT) / 60, 'chạm lần cuối cách ' + (last - lastT) + ' nến'],
+            [15, (until - a.i) / 100, 'kéo dài ' + (last - a.i) + ' nến'],
+            [15, 1 - Math.max(0, dist - 1) / 6, 'gần giá hiện tại'],
+            [5, vn ? vol / vn - 0.6 : 0, 'khối lượng tăng khi chạm'],
+          ]);
+          out.push({ kind: L ? 'support' : 'resistance', p1: { i: a.i, price: a.price }, p2: { i: b.i, price: b.price }, touches: touches,
+            conf: q.conf, why: q.why, at: v1, m: m, dist: dist });
         }
       }
-      return top;
+      return out.sort((u, v) => v.conf - u.conf || v.p2.i - u.p2.i);
     };
-    const lines = [best('L'), best('H')].filter(Boolean);
-    // Kênh giá: đường song song qua điểm xa nhất phía bên kia, của đường có nhiều điểm chạm hơn.
-    let channel = null;
-    const main = lines.slice().sort((a, b) => b.touches - a.touches || b.p2.i - a.p2.i)[0];
-    if (main) {
-      let off = 0, at = main.p1.i;
-      for (let j = main.p1.i; j <= last; j++) {
-        const v = lineAt(main, j);
-        const dist = main.kind === 'support' ? d.h[j] - v : v - d.l[j];
-        if (dist > off) { off = dist; at = j; }
+    const lines = [];
+    ['L', 'H'].forEach((type) => {
+      const all = scan(type, last).filter((l) => l.dist <= 8);
+      if (!all.length) return;
+      lines.push(all[0]);
+      // Đường phụ: phải có ≥ 3 lần chạm và khác hẳn đường chính.
+      const alt = all.find((l) => l.touches >= 3 && Math.abs(l.at - all[0].at) > 1.5 * aL && l.conf >= 50);
+      if (alt) { alt.minor = true; lines.push(alt); }
+    });
+    // Đường ≥ 3 lần chạm vừa bị đóng cửa xuyên qua trong 8 nến gần nhất và giá chưa quay lại.
+    const broken = [];
+    ['L', 'H'].forEach((type) => {
+      for (let u = last - 1; u >= Math.max(from + 30, last - 8); u--) {
+        const l = scan(type, u).find((q) => q.touches >= 3 && q.conf >= 50);
+        if (!l) continue;
+        const v = (j) => l.p1.price + l.m * (j - l.p1.i), L = type === 'L';
+        if (!(L ? d.c[u + 1] < v(u + 1) - 0.3 * atr[u + 1] : d.c[u + 1] > v(u + 1) + 0.3 * atr[u + 1])) continue;
+        if (L ? d.c[last] > v(last) : d.c[last] < v(last)) continue;
+        l.broken = u + 1;
+        broken.push(l);
+        break;
       }
-      if (off > 0 && off < 12 * atr[last]) {
-        const k = main.kind === 'support' ? 1 : -1;
-        channel = { base: main.kind, p1: { i: main.p1.i, price: main.p1.price + k * off }, p2: { i: main.p2.i, price: main.p2.price + k * off }, anchor: at };
+    });
+    // Kênh giá: đường song song phía bên kia, đi qua một đỉnh (đáy) sao cho bao gần hết giá và có nhiều lần chạm nhất.
+    let channel = null;
+    const main = lines.filter((l) => !l.minor).sort((a, b) => b.conf - a.conf)[0];
+    if (main) {
+      const L = main.kind === 'support', k = L ? 1 : -1;
+      const v = (j) => main.p1.price + main.m * (j - main.p1.i);
+      const opp = piv.filter((p) => p.type === (L ? 'H' : 'L') && p.i >= main.p1.i).map((p) => ({ i: p.i, off: k * (p.price - v(p.i)) })).filter((p) => p.off > 1.5 * aL);
+      let best = null;
+      opp.forEach((o) => {
+        let out = 0, touch = 0, prev = -99;
+        for (let j = main.p1.i; j <= last; j++) if (k * (d.c[j] - v(j)) > o.off + 0.3 * atr[j]) out++;
+        opp.forEach((p) => { if (Math.abs(p.off - o.off) <= 0.5 * atr[p.i] && p.i - prev >= 5) { touch++; prev = p.i; } });
+        if (out > 0.03 * (last - main.p1.i + 1) || touch < 2) return;
+        if (!best || touch > best.touch || (touch === best.touch && o.off > best.off)) best = { off: o.off, touch: touch, i: o.i };
+      });
+      if (best && best.off < 14 * aL) {
+        channel = { base: main.kind, p1: { i: main.p1.i, price: main.p1.price + k * best.off }, p2: { i: main.p2.i, price: main.p2.price + k * best.off },
+          anchor: best.i, touches: best.touch, conf: Math.round((main.conf + Math.min(100, 30 + 20 * best.touch)) / 2),
+          why: ['song song đường ' + (L ? 'hỗ trợ' : 'kháng cự'), best.touch + ' lần chạm biên bên kia'] };
       }
     }
-    lines.forEach((ln) => { delete ln.score; });
-    return { lines: lines, channel: channel };
+    return { lines: lines, broken: broken.slice(0, 2), channel: channel };
   }
 
   // ---------- 2. Fibonacci theo sóng lớn gần nhất ----------
 
-  function autoFib(d, atr, look) {
+  function autoFib(d, atr, look, floor) {
     const last = d.n - 1;
-    const from = Math.max(0, d.n - look);
-    const hi = argMax(d.h, from, last), lo = argMin(d.l, from, last);
+    const from = Math.max(floor || 0, d.n - look);
+    let hi = argMax(d.h, from, last), lo = argMin(d.l, from, last);
     if (hi < 0 || lo < 0 || hi === lo) return null;
-    if (d.h[hi] - d.l[lo] < 3 * atr[last]) return null;
+    const range = d.h[hi] - d.l[lo];
+    if (range < 3 * atr[last]) return null;
     // Sóng tăng: điểm đầu = đáy, điểm cuối = đỉnh (mức 0 ở đỉnh, 1 ở đáy) và ngược lại.
-    const up = lo < hi;
-    return {
-      dir: up ? 'up' : 'down',
-      start: up ? { i: lo, price: d.l[lo] } : { i: hi, price: d.h[hi] },
-      end: up ? { i: hi, price: d.h[hi] } : { i: lo, price: d.l[lo] },
-    };
+    let up = lo < hi, flipped = false;
+    // Sóng lớn đã bị hồi hơn 78,6%: sóng đó coi như xong, chuyển sang sóng ngược chiều tính từ điểm cuối của nó.
+    const e = up ? hi : lo;
+    if (e < last - 4) {
+      const back = up ? argMin(d.l, e + 1, last) : argMax(d.h, e + 1, last);
+      const ret = up ? (d.h[hi] - d.l[back]) / range : (d.h[back] - d.l[lo]) / range;
+      if (ret > 0.786) { if (up) lo = back; else hi = back; up = !up; flipped = true; }
+    }
+    const S = up ? { i: lo, price: d.l[lo] } : { i: hi, price: d.h[hi] }, E = up ? { i: hi, price: d.h[hi] } : { i: lo, price: d.l[lo] };
+    const span = E.price - S.price;
+    const levels = [0.236, 0.382, 0.5, 0.618, 0.786].map((lv) => {
+      const price = E.price - span * lv;
+      // Số lần giá xoay (đỉnh / đáy cục bộ) sát mức này sau khi sóng kết thúc.
+      let hits = 0;
+      pivots(d, E.i + 1, 2).forEach((p) => { if (Math.abs(p.price - price) <= 0.4 * atr[p.i]) hits++; });
+      return { lv: lv, price: price, hits: hits };
+    });
+    const near = levels.slice().sort((a, b) => Math.abs(a.price - d.c[last]) - Math.abs(b.price - d.c[last]))[0];
+    const hits = levels.reduce((s, l) => s + l.hits, 0);
+    const q = confOf([
+      [40, (Math.abs(span) / atr[last] - 3) / 12, 'sóng dài ' + Math.round(Math.abs(span) / atr[last]) + ' ATR'],
+      [30, hits / 3, hits + ' lần giá xoay sát các mức'],
+      [30, 1 - (last - E.i) / 90, 'sóng kết thúc cách ' + (last - E.i) + ' nến'],
+    ]);
+    return { dir: up ? 'up' : 'down', start: S, end: E, levels: levels, near: Math.abs(near.price - d.c[last]) <= 0.6 * atr[last] ? near : null, flipped: flipped, conf: q.conf, why: q.why };
   }
 
   // ---------- 3. Vùng hỗ trợ / kháng cự ----------
 
-  function srZones(d, atr, from, max) {
-    const last = d.n - 1;
-    const a = atr[last];
-    const piv = pivots(d, from, 3).slice().sort((x, y) => x.price - y.price);
-    const tol = 0.6 * a;
-    const groups = [];
-    piv.forEach((p) => {
-      const g = groups[groups.length - 1];
-      if (g && p.price - g.hi <= tol) {
-        g.hi = Math.max(g.hi, p.price); g.lo = Math.min(g.lo, p.price); g.n++;
-        g.first = Math.min(g.first, p.i); g.last = Math.max(g.last, p.i);
-      } else groups.push({ lo: p.price, hi: p.price, n: 1, first: p.i, last: p.i });
+  // Gom nến theo nhóm 5 (gần bằng tuần với khung ngày) để xem đỉnh / đáy có nổi ở khung lớn hơn không.
+  function bigSwings(d, atr, from) {
+    const out = [];
+    const k = 5, g = [];
+    for (let e = d.n; e - k >= from; e -= k) g.push({ hi: argMax(d.h, e - k, e - 1), lo: argMin(d.l, e - k, e - 1) });
+    g.reverse();
+    for (let j = 2; j < g.length - 2; j++) {
+      const H = d.h[g[j].hi], L = d.l[g[j].lo];
+      if ([1, 2].every((q) => H >= d.h[g[j - q].hi] && H >= d.h[g[j + q].hi])) out.push({ i: g[j].hi, price: H });
+      if ([1, 2].every((q) => L <= d.l[g[j - q].lo] && L <= d.l[g[j + q].lo])) out.push({ i: g[j].lo, price: L });
+    }
+    return out;
+  }
+
+  // Mỗi đỉnh / đáy là một "phiếu" cho mức giá của nó, nặng hơn khi nổi bật, mới và có khối lượng. Vùng = cụm phiếu trong ± 0,5 ATR;
+  // chọn cụm nặng nhất trước rồi bỏ các cụm chồng lên. Mức bị giá đóng cửa đi xuyên qua nhiều lần thì giảm điểm.
+  function srZones(d, atr, from, max, T) {
+    const last = d.n - 1, a = atr[last], close = d.c[last];
+    const piv = swings(d, atr, from, 2, T.srProm).map((p) => {
+      const rv = relVol(d, p.i);
+      p.w = Math.min(2, 0.6 + p.prom / 4) * (0.45 + 0.55 * Math.exp(-(last - p.i) / 160)) * (rv == null ? 1 : Math.max(0.8, Math.min(1.4, 0.7 + 0.3 * rv)));
+      return p;
     });
-    const close = d.c[last];
-    const zones = groups.filter((g) => g.n >= 2).map((g) => {
-      const pad = Math.max(0, 0.3 * a - (g.hi - g.lo)) / 2;
-      const lo = g.lo - pad, hi = g.hi + pad;
-      return { lo: lo, hi: hi, touches: g.n, first: g.first, last: g.last, kind: (lo + hi) / 2 >= close ? 'resistance' : 'support' };
+    const big = bigSwings(d, atr, from);
+    const half = T.srHalf * a;
+    const cands = piv.map((c) => {
+      const mem = piv.filter((p) => Math.abs(p.price - c.price) <= half).sort((x, y) => x.i - y.i);
+      let touches = 0, prev = -99, w = 0;
+      mem.forEach((p) => { if (p.i - prev >= 4) { touches++; w += p.w; prev = p.i; } });
+      return { mem: mem, touches: touches, w: w };
+    }).filter((g) => g.touches >= 2).sort((x, y) => y.w - x.w);
+    const zones = [];
+    cands.forEach((g) => {
+      let lo = Infinity, hi = -Infinity;
+      g.mem.forEach((p) => { lo = Math.min(lo, p.price); hi = Math.max(hi, p.price); });
+      const mid = (lo + hi) / 2, h = Math.max((hi - lo) / 2, 0.15 * a);
+      lo = mid - h; hi = mid + h;
+      if (zones.some((z) => lo - 0.5 * a <= z.hi && hi + 0.5 * a >= z.lo)) return;
+      const first = g.mem[0].i, lastT = g.mem[g.mem.length - 1].i;
+      let cross = 0, side = 0;
+      for (let j = first; j <= last; j++) { const s = d.c[j] > hi ? 1 : d.c[j] < lo ? -1 : 0; if (s && side && s !== side) cross++; if (s) side = s; }
+      const flip = g.mem.some((p) => p.type === 'H') && g.mem.some((p) => p.type === 'L');
+      const htf = big.some((p) => p.price >= lo - 0.3 * a && p.price <= hi + 0.3 * a);
+      let rv = 0, rn = 0;
+      g.mem.forEach((p) => { const r = relVol(d, p.i); if (r != null) { rv += r; rn++; } });
+      const q = confOf([
+        [35, (g.touches - 1) / 4, g.touches + ' lần chạm'],
+        [20, 1 - cross / (g.touches + 1), cross ? 'bị xuyên ' + cross + ' lần' : 'chưa từng bị đóng cửa xuyên qua'],
+        [15, 1 - (last - lastT) / 120, 'chạm lần cuối cách ' + (last - lastT) + ' nến'],
+        [15, htf ? 1 : 0, 'trùng đỉnh / đáy khung lớn hơn'],
+        [10, rn ? rv / rn - 0.7 : 0, 'khối lượng tăng khi chạm'],
+        [5, flip ? 1 : 0, 'từng đổi vai hỗ trợ ↔ kháng cự'],
+      ]);
+      zones.push({ lo: lo, hi: hi, touches: g.touches, first: first, last: lastT, kind: mid >= close ? 'resistance' : 'support', conf: q.conf, why: q.why, flip: flip, htf: htf, cross: cross });
     });
-    const above = zones.filter((z) => z.kind === 'resistance').sort((x, y) => x.lo - y.lo).slice(0, max);
-    const below = zones.filter((z) => z.kind === 'support').sort((x, y) => y.hi - x.hi).slice(0, max);
-    return below.reverse().concat(above);
+    // Mỗi phía giữ tối đa `max` vùng: gần giá nhất trước, nhưng vùng yếu (dưới 30 điểm) nhường chỗ cho vùng mạnh hơn trong tầm 10 ATR.
+    const pick = (list, dist) => {
+      const inR = list.filter((z) => dist(z) <= 10 * a);
+      const pool = inR.filter((z) => z.conf >= T.srMin);
+      return (pool.length ? pool : inR).sort((x, y) => dist(x) - dist(y)).slice(0, max);
+    };
+    const above = pick(zones.filter((z) => z.kind === 'resistance'), (z) => Math.max(0, z.lo - close)).sort((x, y) => x.lo - y.lo);
+    const below = pick(zones.filter((z) => z.kind === 'support'), (z) => Math.max(0, close - z.hi)).sort((x, y) => x.hi - y.hi);
+    return below.concat(above);
   }
 
   // ---------- 4. Mô hình giá ----------
@@ -215,10 +378,12 @@ VST.chartAuto = (function () {
     doubleTop: 'Hai đỉnh', doubleBottom: 'Hai đáy', tripleTop: 'Ba đỉnh', tripleBottom: 'Ba đáy',
     headShoulders: 'Vai đầu vai', invHeadShoulders: 'Vai đầu vai ngược',
     ascTriangle: 'Tam giác tăng', descTriangle: 'Tam giác giảm', symTriangle: 'Tam giác cân',
-    risingWedge: 'Nêm tăng', fallingWedge: 'Nêm giảm',
+    risingWedge: 'Nêm tăng', fallingWedge: 'Nêm giảm', rectangle: 'Hình chữ nhật', broadening: 'Mô hình mở rộng',
     bullFlag: 'Cờ tăng', bearFlag: 'Cờ giảm', bullPennant: 'Cờ đuôi nheo tăng', bearPennant: 'Cờ đuôi nheo giảm',
-    cupHandle: 'Cốc tay cầm',
+    cupHandle: 'Cốc tay cầm', invCupHandle: 'Cốc tay cầm ngược',
   };
+
+  const STATUS = { forming: ' (đang hình thành)', confirmed: ' (đã phá vỡ)', done: ' (đã đạt mục tiêu)' };
 
   // Giá đóng cửa sau nến `after` có vượt lên trên (dir > 0) / thủng xuống dưới (dir < 0) mức level(j)?
   function brokeAt(d, after, level, dir) {
@@ -229,15 +394,68 @@ VST.chartAuto = (function () {
     return -1;
   }
 
+  // Trạng thái sau khi phá vỡ: đã chạm mục tiêu → 'done'; quay lại đóng cửa quá điểm hỏng (stop) → 'failed'; không thì 'confirmed'.
+  function afterBreak(d, br, target, stop, dir) {
+    for (let j = br; j < d.n; j++) {
+      if (dir > 0 ? d.h[j] >= target : d.l[j] <= target) return 'done';
+      if (j > br && (dir > 0 ? d.c[j] < stop : d.c[j] > stop)) return 'failed';
+    }
+    return 'confirmed';
+  }
+
+  // Khối lượng: phiên phá vỡ cao hơn TB 20 phiên; trong mô hình thì giảm dần (nửa sau thấp hơn nửa đầu).
+  function volShape(d, i0, i1, br) {
+    const mid = Math.floor((i0 + i1) / 2);
+    let a = 0, b = 0;
+    for (let j = i0; j <= mid; j++) a += d.v[j];
+    for (let j = mid + 1; j <= i1; j++) b += d.v[j];
+    const dry = a > 0 && i1 - mid > 2 ? (b / (i1 - mid)) / (a / (mid - i0 + 1)) : null;
+    return { dry: dry, brk: br >= 0 ? relVol(d, br) : null };
+  }
+  const volParts = (v) => [
+    [15, v.brk == null ? 0 : (v.brk - 0.8) / 0.9, 'khối lượng phiên phá vỡ gấp ' + (v.brk ? (Math.round(v.brk * 10) / 10).toString().replace('.', ',') : '') + ' lần TB'],
+    [10, v.dry == null ? 0 : (1.15 - v.dry) / 0.4, 'khối lượng cạn dần trong mô hình'],
+  ];
+
+  // Mô hình đảo chiều. Điều kiện chung: trước mô hình phải có nhịp đi tới nó dài ít nhất bằng chiều cao mô hình (đảo chiều thì phải có xu hướng để đảo),
+  // điểm cuối còn tạm thì giá phải quay đầu ít nhất 0,7 ATR mới tính.
   function reversalPatterns(d, atr, Z, recentFrom) {
-    const out = [];
+    const out = [], last = d.n - 1;
     const near = (a, b, i) => Math.abs(a - b) <= 0.6 * atr[i] + 0.008 * Math.max(a, b);
     for (let k = Z.length - 1; k >= 2; k--) {
       const p3 = Z[k];
       if (p3.i < recentFrom) break;
       const top = p3.type === 'H';
       const dir = top ? -1 : 1;
+      if (p3.tentative && dir * (d.c[last] - p3.price) < 0.7 * atr[last]) continue;
       const ext = (p) => (top ? p.price : -p.price); // càng lớn càng "cực trị" theo chiều mô hình
+      // Nhịp dẫn vào: từ điểm xoay trước mô hình tới đỉnh (đáy) đầu tiên.
+      const leadIn = (s, level) => {
+        const p0 = Z[s - 1], i0 = p0 ? p0.i : Math.max(0, Z[s].i - 40);
+        const base = p0 ? p0.price : top ? minIn(d.l, i0, Z[s].i) : maxIn(d.h, i0, Z[s].i);
+        return top ? base <= level : base >= level;
+      };
+      const finish = (type, pts, level, levelAt, neck, height, stop, sym) => {
+        const s0 = pts[0].i, e = pts[pts.length - 1].i;
+        const br = brokeAt(d, e, levelAt, dir);
+        const at = br >= 0 ? br : last;
+        const lv = typeof levelAt === 'function' ? levelAt(at) : levelAt;
+        const target = lv + dir * height;
+        // Mục tiêu giảm quá 60% giá là vô lý với cách đo này.
+        if (!(target > 0.4 * lv)) return false;
+        const status = br >= 0 ? afterBreak(d, br, target, stop, dir) : 'forming';
+        if (status === 'failed' || (br >= 0 && last - br > 60)) return true; // đã hỏng / quá cũ: bỏ, nhưng coi như đã dùng các điểm này
+        const v = volShape(d, s0, e, br);
+        const q = confOf([
+          [25, sym, 'hai bên cân đối'],
+          [20, (height / atr[e] - 2) / 4, 'cao ' + (Math.round((height / atr[e]) * 10) / 10).toString().replace('.', ',') + ' ATR'],
+          [20, br >= 0 ? 1 : 0, 'đã đóng cửa phá đường cổ'],
+          [10, 1 - (last - e) / 60, 'mới hình thành'],
+        ].concat(volParts(v)));
+        out.push({ type: type, dir: top ? 'down' : 'up', points: pts, neckline: neck(at, lv), breakout: lv, target: target, stop: stop, status: status, brk: br, end: e, conf: q.conf, why: q.why });
+        return true;
+      };
+      const ratio = (x, y) => Math.min(x, y) / Math.max(x, y, 1e-9);
       // Vai đầu vai / ba đỉnh: 5 điểm.
       if (k >= 4) {
         const s1 = Z[k - 4], n1 = Z[k - 3], hd = Z[k - 2], n2 = Z[k - 1], s2 = p3;
@@ -245,40 +463,32 @@ VST.chartAuto = (function () {
         const neck = { p1: { i: n1.i, price: n1.price }, p2: { i: n2.i, price: n2.price } };
         const neckAt = (j) => lineAt(neck, j);
         const shouldersAboveNeck = top ? Math.min(s1.price, s2.price) > Math.max(n1.price, n2.price) : Math.max(s1.price, s2.price) < Math.min(n1.price, n2.price);
+        const timeSym = ratio(hd.i - s1.i, s2.i - hd.i);
         // Ba đỉnh / đáy: ba điểm gần bằng nhau.
         if (near(s1.price, hd.price, hd.i) && near(hd.price, s2.price, s2.i) && near(s1.price, s2.price, s2.i) && shouldersAboveNeck && s2.i - s1.i >= 12) {
           const level = top ? Math.min(n1.price, n2.price) : Math.max(n1.price, n2.price);
           const peak = top ? Math.max(s1.price, hd.price, s2.price) : Math.min(s1.price, hd.price, s2.price);
-          const height = Math.abs(peak - level);
-          if (height >= 2 * a && brokeAt(d, s2.i, peak + (top ? 1 : -1) * 0.5 * a, -dir) < 0) {
-            const br = brokeAt(d, s2.i, level, dir);
-            out.push({
-              type: top ? 'tripleTop' : 'tripleBottom', dir: top ? 'down' : 'up',
-              points: [{ i: s1.i, price: s1.price, label: top ? 'Đỉnh 1' : 'Đáy 1' }, { i: n1.i, price: n1.price }, { i: hd.i, price: hd.price, label: top ? 'Đỉnh 2' : 'Đáy 2' },
+          const height = Math.abs(peak - level), stop = peak - dir * 0.5 * a;
+          if (height >= 2 * a && brokeAt(d, s2.i, stop, -dir) < 0 && leadIn(k - 4, level)) {
+            const used = finish(top ? 'tripleTop' : 'tripleBottom',
+              [{ i: s1.i, price: s1.price, label: top ? 'Đỉnh 1' : 'Đáy 1' }, { i: n1.i, price: n1.price }, { i: hd.i, price: hd.price, label: top ? 'Đỉnh 2' : 'Đáy 2' },
                 { i: n2.i, price: n2.price }, { i: s2.i, price: s2.price, label: top ? 'Đỉnh 3' : 'Đáy 3' }],
-              neckline: { p1: { i: n1.i, price: level }, p2: { i: s2.i, price: level } },
-              breakout: level, target: level + dir * height, status: br >= 0 ? 'confirmed' : 'forming', end: s2.i,
-            });
-            k -= 4; // bỏ qua các điểm đã thuộc mô hình này
-            continue;
+              level, level, (at) => ({ p1: { i: n1.i, price: level }, p2: { i: Math.max(s2.i, at), price: level } }), height, stop, 0.5 * timeSym + 0.5);
+            if (used) { k -= 4; continue; } // bỏ qua các điểm đã thuộc mô hình này
           }
         }
-        // Vai đầu vai: đầu cao (thấp) hơn hai vai ít nhất 1 ATR, hai vai gần bằng nhau.
-        if (ext(hd) - Math.max(ext(s1), ext(s2)) >= 1 * a && Math.abs(s1.price - s2.price) <= 0.35 * Math.abs(hd.price - neckAt(hd.i)) && shouldersAboveNeck &&
-            Math.abs(n2.price - n1.price) <= 0.5 * Math.abs(hd.price - neckAt(hd.i))) {
-          const height = Math.abs(hd.price - neckAt(hd.i));
-          if (height >= 2 * a && brokeAt(d, s2.i, hd.price, -dir) < 0) {
-            const br = brokeAt(d, s2.i, neckAt, dir);
-            const at = br >= 0 ? br : d.n - 1;
-            out.push({
-              type: top ? 'headShoulders' : 'invHeadShoulders', dir: top ? 'down' : 'up',
-              points: [{ i: s1.i, price: s1.price, label: 'Vai trái' }, { i: n1.i, price: n1.price }, { i: hd.i, price: hd.price, label: 'Đầu' },
+        // Vai đầu vai: đầu cao (thấp) hơn hai vai ít nhất 1 ATR, hai vai gần bằng nhau và không lệch thời gian quá 3 lần.
+        const headH = Math.abs(hd.price - neckAt(hd.i));
+        if (ext(hd) - Math.max(ext(s1), ext(s2)) >= 1 * a && Math.abs(s1.price - s2.price) <= 0.35 * headH && shouldersAboveNeck &&
+            Math.abs(n2.price - n1.price) <= 0.5 * headH && timeSym >= 0.33) {
+          const stop = hd.price;
+          if (headH >= 2 * a && brokeAt(d, s2.i, stop, -dir) < 0 && leadIn(k - 4, n1.price)) {
+            const used = finish(top ? 'headShoulders' : 'invHeadShoulders',
+              [{ i: s1.i, price: s1.price, label: 'Vai trái' }, { i: n1.i, price: n1.price }, { i: hd.i, price: hd.price, label: 'Đầu' },
                 { i: n2.i, price: n2.price }, { i: s2.i, price: s2.price, label: 'Vai phải' }],
-              neckline: { p1: { i: n1.i, price: n1.price }, p2: { i: at, price: neckAt(at) } },
-              breakout: neckAt(at), target: neckAt(at) + dir * height, status: br >= 0 ? 'confirmed' : 'forming', end: s2.i,
-            });
-            k -= 4;
-            continue;
+              null, neckAt, (at, lv) => ({ p1: { i: n1.i, price: n1.price }, p2: { i: at, price: lv } }), headH, s2.price - dir * 0.5 * a,
+              0.5 * timeSym + 0.5 * (1 - Math.abs(s1.price - s2.price) / (0.35 * headH)));
+            if (used) { k -= 4; continue; }
           }
         }
       }
@@ -287,110 +497,154 @@ VST.chartAuto = (function () {
       const a = atr[p3.i];
       if (near(p1.price, p3.price, p3.i) && p3.i - p1.i >= 8) {
         const peak = top ? Math.max(p1.price, p3.price) : Math.min(p1.price, p3.price);
-        const height = Math.abs(peak - mid.price);
-        if (height >= 2.5 * a && brokeAt(d, p3.i, peak + (top ? 1 : -1) * 0.5 * a, -dir) < 0) {
-          const br = brokeAt(d, p3.i, mid.price, dir);
-          out.push({
-            type: top ? 'doubleTop' : 'doubleBottom', dir: top ? 'down' : 'up',
-            points: [{ i: p1.i, price: p1.price, label: top ? 'Đỉnh 1' : 'Đáy 1' }, { i: mid.i, price: mid.price }, { i: p3.i, price: p3.price, label: top ? 'Đỉnh 2' : 'Đáy 2' }],
-            neckline: { p1: { i: mid.i, price: mid.price }, p2: { i: p3.i, price: mid.price } },
-            breakout: mid.price, target: mid.price + dir * height, status: br >= 0 ? 'confirmed' : 'forming', end: p3.i,
-          });
-          k -= 2;
+        const height = Math.abs(peak - mid.price), stop = peak - dir * 0.5 * a;
+        if (height >= 2.5 * a && brokeAt(d, p3.i, stop, -dir) < 0 && leadIn(k - 2, mid.price)) {
+          const used = finish(top ? 'doubleTop' : 'doubleBottom',
+            [{ i: p1.i, price: p1.price, label: top ? 'Đỉnh 1' : 'Đáy 1' }, { i: mid.i, price: mid.price }, { i: p3.i, price: p3.price, label: top ? 'Đỉnh 2' : 'Đáy 2' }],
+            mid.price, mid.price, (at) => ({ p1: { i: mid.i, price: mid.price }, p2: { i: Math.max(p3.i, at), price: mid.price } }), height, stop,
+            0.5 * ratio(mid.i - p1.i, p3.i - mid.i) + 0.5 * (1 - Math.abs(p1.price - p3.price) / Math.max(1e-9, 0.6 * a + 0.008 * peak)));
+          if (used) k -= 2;
         }
       }
     }
     return out;
   }
 
-  // Tam giác và nêm: hai đường nối 2 đỉnh và 2 đáy gần nhất (đã xác nhận) hội tụ.
-  function convergingPatterns(d, atr, Z) {
+  // Mô hình hai đường biên (tam giác, nêm, chữ nhật, mở rộng): mỗi biên là đường khớp nhất qua 2–4 đỉnh (đáy) gần nhất đã xác nhận,
+  // giá đóng cửa phải nằm giữa hai biên suốt mô hình. Bị phá ngược hướng dự kiến thì mục tiêu đổi theo hướng phá thật.
+  function boundedPatterns(d, atr, Z) {
     const conf = Z.filter((p) => !p.tentative);
     if (conf.length < 4) return [];
     const last = d.n - 1;
-    const tail = conf.slice(-5);
-    const H = tail.filter((p) => p.type === 'H').slice(-2), L = tail.filter((p) => p.type === 'L').slice(-2);
-    if (H.length < 2 || L.length < 2) return [];
-    const up = { p1: { i: H[0].i, price: H[0].price }, p2: { i: H[1].i, price: H[1].price } };
-    const lo = { p1: { i: L[0].i, price: L[0].price }, p2: { i: L[1].i, price: L[1].price } };
-    const start = Math.min(H[0].i, L[0].i);
-    const span = last - start;
-    if (span < 12 || last - Math.max(H[1].i, L[1].i) > 40) return [];
-    const a = atr[last];
-    const du = lineAt(up, last) - lineAt(up, start), dl = lineAt(lo, last) - lineAt(lo, start);
-    const w0 = lineAt(up, start) - lineAt(lo, start), w1 = lineAt(up, last) - lineAt(lo, last);
-    if (!(w0 > 0) || !(w1 > 0) || w1 > 0.8 * w0) return [];
-    const flat = (x) => Math.abs(x) <= 1 * a;
-    const rise = (x) => x > 1 * a, fall = (x) => x < -1 * a;
-    let type = null, dir = null, target = null;
-    const upper = lineAt(up, last), lower = lineAt(lo, last);
-    if (flat(du) && rise(dl)) { type = 'ascTriangle'; dir = 'up'; target = upper + w0; }
-    else if (fall(du) && flat(dl)) { type = 'descTriangle'; dir = 'down'; target = lower - w0; }
-    else if (fall(du) && rise(dl)) {
-      type = 'symTriangle';
-      const before = Math.max(0, start - 20);
-      dir = d.c[start] >= d.c[before] ? 'up' : 'down';
-      target = dir === 'up' ? upper + w0 : lower - w0;
-    } else if (rise(du) && rise(dl) && dl > du) { type = 'risingWedge'; dir = 'down'; target = lineAt(lo, start); }
-    else if (fall(du) && fall(dl) && du < dl) { type = 'fallingWedge'; dir = 'up'; target = lineAt(up, start); }
-    if (!type) return [];
-    // Giá đóng cửa phải còn trong mô hình, hoặc mới phá ra trong 5 nến gần nhất.
-    let status = 'forming';
-    for (let j = Math.max(H[1].i, L[1].i) + 1; j <= last; j++) {
-      const u = lineAt(up, j), w = lineAt(lo, j);
-      if (d.c[j] > u + 0.2 * a || d.c[j] < w - 0.2 * a) {
-        if (last - j > 5) return [];
-        status = 'confirmed';
-        dir = d.c[j] > u ? 'up' : 'down';
-        if (type === 'symTriangle') target = dir === 'up' ? upper + w0 : lower - w0;
-        break;
+    let best = null;
+    // Thử mọi cửa sổ 4–8 điểm xoay kết thúc ở 1 trong 3 điểm cuối (nhịp hồi nhỏ ngay sau khi phá vỡ không làm mất mô hình).
+    const wins = [];
+    [0, 1, 2].forEach((sk) => [8, 7, 6, 5, 4].forEach((c) => wins.push([c, conf.length - sk])));
+    wins.forEach((wn) => {
+      const cnt = wn[0], tail = conf.slice(Math.max(0, wn[1] - cnt), wn[1]);
+      if (tail.length < cnt) return;
+      const H = tail.filter((p) => p.type === 'H'), L = tail.filter((p) => p.type === 'L');
+      if (H.length < 2 || L.length < 2) return;
+      const mk = (pts) => {
+        const f = fit(pts.map((p) => p.i), pts.map((p) => p.price));
+        let err = 0;
+        pts.forEach((p) => { err = Math.max(err, Math.abs(p.price - (f.m * p.i + f.b)) / atr[p.i]); });
+        return { at: (j) => f.m * j + f.b, m: f.m, err: err };
+      };
+      const up = mk(H), lo = mk(L);
+      if (up.err > 0.6 || lo.err > 0.6) return;
+      const start = tail[0].i, lastPt = tail[tail.length - 1].i, span = last - start;
+      if (span < 15 || last - lastPt > 40) return;
+      const a = atr[last];
+      // Tìm phiên phá vỡ đầu tiên; trước đó mọi giá đóng cửa phải nằm trong hai biên.
+      let br = -1, side = 0;
+      for (let j = start; j <= last; j++) {
+        const o = d.c[j] - up.at(j) > 0.25 * atr[j] ? 1 : lo.at(j) - d.c[j] > 0.25 * atr[j] ? -1 : 0;
+        if (!o) continue;
+        if (j <= lastPt) return;
+        br = j; side = o; break;
       }
-    }
-    return [{
-      type: type, dir: dir, upper: { p1: up.p1, p2: { i: last, price: upper } }, lower: { p1: lo.p1, p2: { i: last, price: lower } },
-      points: [], breakout: dir === 'up' ? upper : lower, target: target, status: status, end: last,
-    }];
+      const e = br >= 0 ? br : last;
+      const w0 = up.at(start) - lo.at(start), w1 = up.at(e) - lo.at(e);
+      if (!(w0 > 0) || !(w1 > 0.08 * w0) || Math.max(w0, w1) < 2 * a || Math.max(w0, w1) > 20 * a) return;
+      const du = up.at(e) - up.at(start), dl = lo.at(e) - lo.at(start);
+      const flat = (x) => Math.abs(x) <= 0.22 * Math.max(w0, w1);
+      let type = null, dir = 0;
+      const pre = Math.max(0, start - 20);
+      const lead = d.c[start] >= d.c[pre] ? 1 : -1;
+      if (w1 <= 0.75 * w0) {
+        if (flat(du) && dl > 0) { type = 'ascTriangle'; dir = 1; }
+        else if (flat(dl) && du < 0) { type = 'descTriangle'; dir = -1; }
+        else if (du < 0 && dl > 0) { type = 'symTriangle'; dir = lead; }
+        else if (du > 0 && dl > 0) { type = 'risingWedge'; dir = -1; }
+        else if (du < 0 && dl < 0) { type = 'fallingWedge'; dir = 1; }
+      } else if (w1 >= 1.4 * w0 && du > 0 && dl < 0) { type = 'broadening'; dir = -lead; }
+      else if (flat(du) && flat(dl)) { type = 'rectangle'; dir = lead; }
+      if (!type) return;
+      if (side) dir = side;
+      const lv = dir > 0 ? up.at(e) : lo.at(e);
+      const wedge = type === 'risingWedge' || type === 'fallingWedge';
+      const natural = type === 'risingWedge' ? -1 : 1;
+      // Nêm phá đúng chiều: mục tiêu = điểm bắt đầu nêm; còn lại: chiều cao tại chỗ rộng nhất tính từ điểm phá.
+      let target = wedge && dir === natural ? (dir < 0 ? lo.at(start) : up.at(start)) : lv + dir * Math.max(w0, w1);
+      if (dir > 0 ? target < lv + 0.5 * w0 : target > lv - 0.5 * w0) target = lv + dir * w0;
+      if (!(target > 0.4 * lv)) return;
+      const stop = dir > 0 ? Math.max(lo.at(e), lv - 0.6 * Math.max(w0, w1)) : Math.min(up.at(e), lv + 0.6 * Math.max(w0, w1));
+      const status = br >= 0 ? afterBreak(d, br, target, stop, dir) : 'forming';
+      if (status === 'failed' || (br >= 0 && last - br > 40)) return;
+      const n = H.length + L.length;
+      const q = confOf([
+        [30, (n - 3) / 3, n + ' lần chạm hai biên'],
+        [20, 1 - Math.max(up.err, lo.err) / 0.6, 'chạm sát biên'],
+        [15, br >= 0 ? 1 : 0, 'đã đóng cửa phá biên'],
+        [10, span / 60, 'kéo dài ' + span + ' nến'],
+      ].concat(volParts(volShape(d, start, Math.max(start + 1, br >= 0 ? br - 1 : last), br))));
+      const p = {
+        type: type, dir: dir > 0 ? 'up' : 'down',
+        upper: { p1: { i: start, price: up.at(start) }, p2: { i: e, price: up.at(e) } }, lower: { p1: { i: start, price: lo.at(start) }, p2: { i: e, price: lo.at(e) } },
+        points: [], breakout: lv, target: target, stop: stop, status: status, brk: br, end: e, touches: n, conf: q.conf, why: q.why,
+      };
+      if (!best || p.conf > best.conf) best = p;
+    });
+    return best ? [best] : [];
   }
 
-  // Cờ và cờ đuôi nheo: một "cán cờ" tăng / giảm mạnh rồi giá đi ngang thu hẹp, hồi không quá 50%.
+  // Cờ và cờ đuôi nheo: một "cán cờ" tăng / giảm mạnh rồi giá đi ngang thu hẹp, hồi không quá 50%. Hai biên chỉ tính từ các nến trước phiên phá vỡ.
   function flagPatterns(d, atr) {
     const last = d.n - 1;
     const out = [];
     if (d.n < 30) return out;
     [1, -1].forEach((k) => {
-      const series = k > 0 ? d.h : d.l;
-      const e = k > 0 ? argMax(d.h, last - 25, last - 4) : argMin(d.l, last - 25, last - 4);
-      if (e < 15) return;
-      if (k > 0 ? maxIn(d.h, e + 1, last) > d.h[e] + 0.3 * atr[e] && d.c[last] <= d.h[e] : minIn(d.l, e + 1, last) < d.l[e] - 0.3 * atr[e] && d.c[last] >= d.l[e]) return;
-      const s = k > 0 ? argMin(d.l, e - 15, e - 3) : argMax(d.h, e - 15, e - 3);
-      const move = k > 0 ? d.h[e] - d.l[s] : d.h[s] - d.l[e];
-      const base = k > 0 ? d.l[s] : d.h[s];
-      if (move < 4 * atr[e] || move / base < 0.06) return;
-      const len = last - e;
-      if (len < 4 || len > Math.max(20, 2.5 * (e - s))) return;
-      // Hồi tối đa 50% cán cờ.
-      if (k > 0 ? minIn(d.l, e + 1, last) < d.h[e] - 0.5 * move : maxIn(d.h, e + 1, last) > d.l[e] + 0.5 * move) return;
-      const xs = [], hs = [], ls = [];
-      for (let j = e; j <= last; j++) { xs.push(j); hs.push(d.h[j]); ls.push(d.l[j]); }
-      const fu = fit(xs, hs), fl = fit(xs, ls);
-      if (!fu || !fl) return;
-      const a = atr[last];
-      const span = last - e;
-      const du = fu.m * span, dl = fl.m * span;
-      const w0 = (fu.m * e + fu.b) - (fl.m * e + fl.b), w1 = (fu.m * last + fu.b) - (fl.m * last + fl.b);
-      let type = null;
-      if (w1 < 0.65 * w0 && w1 > 0 && du <= 0.3 * a && dl >= -0.3 * a) type = k > 0 ? 'bullPennant' : 'bearPennant';
-      else if (Math.abs(w1 - w0) <= 0.35 * Math.max(w0, a) && (k > 0 ? du <= 0.3 * a && dl <= 0.3 * a : du >= -0.3 * a && dl >= -0.3 * a)) type = k > 0 ? 'bullFlag' : 'bearFlag';
-      if (!type) return;
-      const upper = { p1: { i: e, price: fu.m * e + fu.b }, p2: { i: last, price: fu.m * last + fu.b } };
-      const lower = { p1: { i: e, price: fl.m * e + fl.b }, p2: { i: last, price: fl.m * last + fl.b } };
-      const level = k > 0 ? upper.p2.price : lower.p2.price;
-      const status = k > 0 ? (d.c[last] > level ? 'confirmed' : 'forming') : (d.c[last] < level ? 'confirmed' : 'forming');
-      out.push({
-        type: type, dir: k > 0 ? 'up' : 'down', upper: upper, lower: lower,
-        points: [{ i: s, price: base, label: '' }, { i: e, price: series[e], label: 'Cán cờ' }],
-        breakout: level, target: level + k * move, status: status, end: last,
-      });
+      let best = null;
+      // Đỉnh cán cờ: cao (thấp) nhất trong 25 nến, tối thiểu 5 nến trước.
+      for (let e = last - 25; e <= last - 4; e++) {
+        if (e < 15) continue;
+        const ex = k > 0 ? d.h[e] : d.l[e];
+        const s = k > 0 ? argMin(d.l, e - 15, e - 3) : argMax(d.h, e - 15, e - 3);
+        const move = k > 0 ? d.h[e] - d.l[s] : d.h[s] - d.l[e], base = k > 0 ? d.l[s] : d.h[s];
+        if (move < 4 * atr[s] || move / base < 0.05) continue;
+        if (k > 0 ? maxIn(d.h, s, e) > ex : minIn(d.l, s, e) < ex) continue;
+        // Phiên phá vỡ đầu tiên: đóng cửa vượt đỉnh cán cờ, hoặc vượt đường biên (xét sau).
+        let end = last;
+        for (let j = e + 1; j <= last; j++) if (k > 0 ? d.c[j] > ex : d.c[j] < ex) { end = j - 1; break; }
+        const len = end - e;
+        if (len < 4 || len > Math.max(15, 2 * (e - s))) continue;
+        const back = k > 0 ? ex - minIn(d.l, e + 1, end) : maxIn(d.h, e + 1, end) - ex;
+        if (back > 0.5 * move) continue;
+        const xs = [], hs = [], ls = [];
+        for (let j = e + 1; j <= end; j++) { xs.push(j); hs.push(d.h[j]); ls.push(d.l[j]); }
+        const fu = fit(xs, hs), fl = fit(xs, ls);
+        if (!fu || !fl) continue;
+        const a = atr[end];
+        const U = (j) => fu.m * j + fu.b, W = (j) => fl.m * j + fl.b;
+        const du = U(end) - U(e + 1), dl = W(end) - W(e + 1), w0 = U(e + 1) - W(e + 1), w1 = U(end) - W(end);
+        let type = null;
+        if (w0 > 0 && w1 > 0 && w1 < 0.65 * w0 && du <= 0.3 * a && dl >= -0.3 * a) type = k > 0 ? 'bullPennant' : 'bearPennant';
+        else if (w1 > 0 && Math.abs(w1 - w0) <= 0.4 * Math.max(w0, a) && (k > 0 ? du <= 0.3 * a && dl <= 0.3 * a : du >= -0.3 * a && dl >= -0.3 * a)) type = k > 0 ? 'bullFlag' : 'bearFlag';
+        if (!type) continue;
+        const lvAt = k > 0 ? U : W;
+        let br = -1;
+        for (let j = e + 5; j <= last; j++) if (k > 0 ? d.c[j] > Math.min(ex, lvAt(j)) + 0.1 * a : d.c[j] < Math.max(ex, lvAt(j)) - 0.1 * a) { br = j; break; }
+        const at = br >= 0 ? br : last, level = k > 0 ? Math.min(ex, lvAt(at)) : Math.max(ex, lvAt(at));
+        const target = level + k * move, stop = k > 0 ? minIn(d.l, e + 1, end) - 0.2 * a : maxIn(d.h, e + 1, end) + 0.2 * a;
+        if (!(target > 0.4 * level)) continue;
+        const status = br >= 0 ? afterBreak(d, br, target, stop, k) : 'forming';
+        if (status === 'failed') continue;
+        const v = volShape(d, s, end, br);
+        const q = confOf([
+          [30, (move / atr[s] - 3) / 5, 'cán cờ dài ' + Math.round(move / atr[s]) + ' ATR'],
+          [20, 1 - back / (0.5 * move), 'chỉ hồi ' + Math.round((100 * back) / move) + '% cán cờ'],
+          [15, br >= 0 ? 1 : 0, 'đã phá khỏi cờ'],
+          [10, len / 6, len + ' nến đi ngang'],
+        ].concat(volParts(v)));
+        const p = {
+          type: type, dir: k > 0 ? 'up' : 'down', upper: { p1: { i: e + 1, price: U(e + 1) }, p2: { i: at, price: U(at) } }, lower: { p1: { i: e + 1, price: W(e + 1) }, p2: { i: at, price: W(at) } },
+          points: [{ i: s, price: base, label: '' }, { i: e, price: ex, label: 'Cán cờ' }],
+          breakout: level, target: target, stop: stop, status: status, brk: br, end: at, conf: q.conf, why: q.why,
+        };
+        if (!best || p.conf > best.conf) best = p;
+      }
+      if (best) out.push(best);
     });
     return out;
   }
@@ -409,7 +663,7 @@ VST.chartAuto = (function () {
       const top = Math.min(d.h[A], rim);
       const depth = top - d.l[B];
       const frac = (B - A) / (C - A);
-      if (depth / top < 0.08 || depth / top > 0.5 || frac < 0.25 || frac > 0.75) continue;
+      if (depth / top < 0.08 || depth / top > 0.5 || depth < 4 * atr[C] || frac < 0.25 || frac > 0.75) continue;
       // Đáy tròn (chữ U, không phải chữ V): ít nhất 15% số nến nằm trong 1/4 dưới của cốc.
       let lowBars = 0;
       for (let j = A; j <= C; j++) if (d.l[j] <= d.l[B] + depth * 0.25) lowBars++;
@@ -418,36 +672,60 @@ VST.chartAuto = (function () {
       let f = -1, g = -1;
       for (let j = A; j <= C; j++) if (d.l[j] <= d.l[B] + depth * 0.5) { if (f < 0) f = j; g = j; }
       if (f >= 0 && maxIn(d.h, f, g) > d.l[B] + 0.55 * depth) continue;
-      // Tay cầm.
-      const hlen = last - C;
-      if (hlen > Math.max(5, (C - A) / 2)) return null;
-      if (minIn(d.l, C + 1, last) < rim - depth / 3) return null;
-      const broke = d.c[last] > rim;
-      if (!broke && maxIn(d.h, C + 1, last) > rim + 0.3 * atr[C]) return null;
+      // Tay cầm: ngắn hơn nửa cốc (cốc này không đạt thì thử cốc rộng hơn), không hồi quá 1/3 độ sâu trước khi phá vỡ.
+      const br = brokeAt(d, C + 2, rim, 1);
+      const hEnd = br >= 0 ? br - 1 : last;
+      if (hEnd - C > Math.max(5, (C - A) / 2)) continue;
+      const hLow = argMin(d.l, C + 1, Math.max(C + 1, hEnd));
+      if (d.l[hLow] < rim - depth / 3) return null;
+      const target = rim + depth, stop = d.l[hLow] - 0.2 * atr[C];
+      const status = br >= 0 ? afterBreak(d, br, target, stop, 1) : 'forming';
+      if (status === 'failed' || (br >= 0 && last - br > 40)) return null;
+      const q = confOf([
+        [25, 1 - Math.abs(d.h[A] - rim) / Math.max(0.03 * rim, 1.5 * atr[C]), 'hai miệng cốc bằng nhau'],
+        [20, lowBars / (0.35 * (C - A)), 'đáy tròn'],
+        [15, 1 - Math.abs(frac - 0.5) * 4, 'đáy nằm giữa'],
+        [15, br >= 0 ? 1 : 0, 'đã vượt miệng cốc'],
+      ].concat(volParts(volShape(d, A, Math.max(A + 1, hEnd), br))));
       return {
         type: 'cupHandle', dir: 'up',
         points: [{ i: A, price: d.h[A], label: 'Miệng trái' }, { i: B, price: d.l[B], label: 'Đáy cốc' }, { i: C, price: rim, label: 'Miệng phải' },
-          { i: argMin(d.l, C + 1, last), price: minIn(d.l, C + 1, last), label: 'Tay cầm' }],
+          { i: hLow, price: d.l[hLow], label: 'Tay cầm' }],
         cup: { a: A, b: B, c: C },
-        neckline: { p1: { i: A, price: rim }, p2: { i: last, price: rim } },
-        breakout: rim, target: rim + depth, status: broke ? 'confirmed' : 'forming', end: last,
+        neckline: { p1: { i: A, price: rim }, p2: { i: br >= 0 ? br : last, price: rim } },
+        breakout: rim, target: target, stop: stop, status: status, brk: br, end: br >= 0 ? br : last, conf: q.conf, why: q.why,
       };
     }
     return null;
   }
 
+  // Lật ngược giá quanh (cao nhất + thấp nhất) để dùng lại luật cốc tay cầm cho cốc ngược, rồi lật kết quả về.
+  function invCup(d, atr) {
+    const K = maxIn(d.h, 0, d.n - 1) + minIn(d.l, 0, d.n - 1), f = (v) => K - v;
+    const p = cupHandle({ n: d.n, t: d.t, v: d.v, o: d.o.map(f), c: d.c.map(f), h: d.l.map(f), l: d.h.map(f) }, atr);
+    if (!p) return null;
+    p.type = 'invCupHandle'; p.dir = 'down';
+    p.points.forEach((q) => { q.price = f(q.price); });
+    p.points[1].label = 'Đỉnh cốc';
+    p.neckline.p1.price = f(p.neckline.p1.price); p.neckline.p2.price = f(p.neckline.p2.price);
+    ['breakout', 'target', 'stop'].forEach((k) => { p[k] = f(p[k]); });
+    p.why = p.why.map((w) => w.replace('đáy', 'đỉnh').replace('vượt miệng', 'thủng miệng'));
+    return p.target > 0.4 * p.breakout ? p : null;
+  }
+
   function patterns(d, atr, from) {
     const last = d.n - 1;
-    const recentFrom = Math.max(0, d.n - 80);
+    const recentFrom = Math.max(from, d.n - 80);
     const Z = zigzag(d, from, (i) => Math.max(2 * atr[i], 0.02 * d.c[i]));
     let out = reversalPatterns(d, atr, Z, recentFrom).slice(0, 2);
-    out = out.concat(convergingPatterns(d, atr, Z), flagPatterns(d, atr));
-    const cup = cupHandle(d, atr);
-    if (cup) out.push(cup);
+    out = out.concat(boundedPatterns(d, atr, Z), flagPatterns(d, atr));
+    const cups = from === 0 ? [cupHandle(d, atr), invCup(d, atr)] : [];
+    cups.forEach((c) => { if (c) out.push(c); });
     out.forEach((p) => { p.name = NAMES[p.type]; });
-    // Gần nhất trước, tối đa 3 mô hình để biểu đồ không rối.
+    // Còn giá trị nhất trước (chưa đạt mục tiêu, điểm cao), tối đa 3 mô hình để biểu đồ không rối.
     const seen = {};
-    return out.filter((p) => p.end >= recentFrom && last - p.end <= 80).sort((a, b) => b.end - a.end)
+    return out.filter((p) => p.end >= recentFrom && last - p.end <= 80)
+      .sort((a, b) => (a.status === 'done') - (b.status === 'done') || b.conf - a.conf || b.end - a.end)
       .filter((p) => (seen[p.type] ? false : (seen[p.type] = true))).slice(0, 3);
   }
 
@@ -460,9 +738,9 @@ VST.chartAuto = (function () {
       const a = atr[i - 1];
       const body = d.c[i] - d.o[i], range = d.h[i] - d.l[i];
       // Nhịp mạnh: thân ≥ 1,5 ATR và ≥ 60% biên độ (hoặc 2 nến liền cùng chiều cộng lại ≥ 2,5 ATR).
-      let k = 0;
+      let k = 0, end = i;
       if (Math.abs(body) >= 1.5 * a && Math.abs(body) >= 0.6 * range) k = Math.sign(body);
-      else if (i + 1 <= last && Math.sign(body) === Math.sign(d.c[i + 1] - d.o[i + 1]) && Math.abs(d.c[i + 1] - d.o[i]) >= 2.5 * a) k = Math.sign(body);
+      else if (i + 1 <= last && Math.sign(body) === Math.sign(d.c[i + 1] - d.o[i + 1]) && Math.abs(d.c[i + 1] - d.o[i]) >= 2.5 * a) { k = Math.sign(body); end = i + 1; }
       if (!k) continue;
       // Nền giá: 1–3 nến thân nhỏ ngay trước.
       let j = i - 1, cnt = 0;
@@ -475,18 +753,26 @@ VST.chartAuto = (function () {
       if (!(hi > lo)) hi = lo + 0.2 * a;
       // Còn hiệu lực: sau đó chưa có giá đóng cửa xuyên qua vùng.
       let alive = true, tests = 0, away = false;
-      for (let q = i + 1; q <= last; q++) {
+      for (let q = end + 1; q <= last; q++) {
         if (k > 0 ? d.c[q] < lo : d.c[q] > hi) { alive = false; break; }
         const inside = k > 0 ? d.l[q] <= hi : d.h[q] >= lo;
         if (inside && away) { tests++; away = false; } else if (!inside) away = true;
       }
-      if (!alive) continue;
-      res.push({ kind: k > 0 ? 'demand' : 'supply', lo: lo, hi: hi, i0: b0, i: i, tests: tests });
+      // Vùng đã bị thử từ 3 lần trở lên coi như lệnh chờ đã khớp gần hết; vùng dày hơn 3 ATR không còn là "nền giá".
+      if (!alive || tests >= 3 || hi - lo > 3 * a) continue;
+      const move = Math.abs(d.c[end] - (k > 0 ? hi : lo)) / a, rv = relVol(d, i);
+      const q = confOf([
+        [30, (move - 1) / 3, 'nhịp bứt ra dài ' + (Math.round(move * 10) / 10).toString().replace('.', ',') + ' ATR'],
+        [30, tests === 0 ? 1 : tests === 1 ? 0.45 : 0.1, tests ? 'đã bị thử ' + tests + ' lần' : 'chưa bị thử lại'],
+        [20, rv == null ? 0 : (rv - 0.8) / 1.2, 'khối lượng nhịp bứt ra gấp ' + (rv ? (Math.round(rv * 10) / 10).toString().replace('.', ',') : '') + ' lần TB'],
+        [20, 1 - (last - i) / 200, 'hình thành cách ' + (last - i) + ' nến'],
+      ]);
+      res.push({ kind: k > 0 ? 'demand' : 'supply', lo: lo, hi: hi, i0: b0, i: i, tests: tests, conf: q.conf, why: q.why });
     }
-    // Bỏ vùng chồng nhau (giữ vùng mới hơn), lấy các vùng gần giá nhất.
+    // Bỏ vùng chồng nhau (giữ vùng điểm cao hơn), lấy các vùng gần giá nhất.
     const close = d.c[last];
     const keep = [];
-    res.sort((x, y) => y.i - x.i).forEach((z) => {
+    res.sort((x, y) => y.conf - x.conf || y.i - x.i).forEach((z) => {
       if (!keep.some((q) => q.kind === z.kind && z.lo <= q.hi && z.hi >= q.lo)) keep.push(z);
     });
     const dist = (z) => Math.min(Math.abs(close - z.lo), Math.abs(close - z.hi));
@@ -520,31 +806,61 @@ VST.chartAuto = (function () {
 
   // ---------- 7. Phân kỳ RSI, MACD ----------
 
-  // values: mảng giá trị chỉ báo theo nến. Trả phân kỳ thường gần nhất (tăng: giá đáy thấp hơn, chỉ báo đáy cao hơn; giảm: ngược lại).
-  function divergence(d, values, from, minDiff, ind) {
+  // values: mảng giá trị chỉ báo theo nến. Phân kỳ thường (đảo chiều): giá đáy thấp hơn, chỉ báo đáy cao hơn (đỉnh ngược lại).
+  // Phân kỳ ẩn (tiếp diễn): giá đáy cao hơn, chỉ báo đáy thấp hơn. Giá trị chỉ báo lấy ở cực trị của chính nó trong ± 2 nến quanh đỉnh / đáy giá.
+  // Bỏ khi: đường nối hai đỉnh (đáy) bị giá hoặc chỉ báo cắt qua ở giữa, RSI không ở vùng cần thiết, hoặc giá đã đóng cửa vượt điểm thứ hai.
+  function divergence(d, atr, values, from, minDiff, ind) {
     const last = d.n - 1;
     const piv = pivots(d, from, 3);
     const out = [];
     [['L', 'bull'], ['H', 'bear']].forEach((t) => {
-      const pts = piv.filter((p) => p.type === t[0] && values[p.i] != null);
-      for (let x = pts.length - 1; x >= 1; x--) {
-        const b = pts[x];
-        if (last - b.i > 30) break;
-        let found = null;
-        for (let y = x - 1; y >= 0; y--) {
-          const a = pts[y];
-          const gap = b.i - a.i;
-          if (gap < 5) continue;
-          if (gap > 60) break;
-          const priceOk = t[1] === 'bull' ? b.price < a.price : b.price > a.price;
-          const indOk = t[1] === 'bull' ? values[b.i] - values[a.i] >= minDiff : values[a.i] - values[b.i] >= minDiff;
-          if (priceOk && indOk) { found = a; break; }
+      const L = t[0] === 'L', k = L ? 1 : -1;
+      const pts = piv.filter((p) => p.type === t[0]).map((p) => {
+        let j = -1;
+        for (let q = Math.max(0, p.i - 2); q <= Math.min(last, p.i + 2); q++) if (values[q] != null && (j < 0 || k * values[q] <= k * values[j])) j = q;
+        return { i: p.i, price: p.price, vi: j, val: j < 0 ? null : values[j] };
+      }).filter((p) => p.val != null);
+      ['regular', 'hidden'].forEach((type) => {
+        for (let x = pts.length - 1; x >= 1; x--) {
+          const b = pts[x];
+          if (last - b.i > 30) break;
+          // Giá đóng cửa vượt quá điểm thứ hai: phân kỳ đã hỏng.
+          if (L ? minIn(d.c, b.i + 1, last) < b.price : maxIn(d.c, b.i + 1, last) > b.price) continue;
+          let found = null;
+          for (let y = x - 1; y >= 0; y--) {
+            const a = pts[y], gap = b.i - a.i;
+            if (gap < 5) continue;
+            if (gap > 60) break;
+            const dp = k * (b.price - a.price), dv = k * (b.val - a.val);
+            if (type === 'regular' ? !(dp < -0.1 * atr[b.i] && dv >= minDiff) : !(dp > 0.3 * atr[b.i] && dv <= -minDiff)) continue;
+            // RSI: phân kỳ thường phải bắt đầu từ vùng yếu (mạnh) rõ; phân kỳ ẩn thì không ở vùng quá bán / quá mua sâu.
+            if (ind === 'rsi' && type === 'regular' && (L ? a.val > 42 : a.val < 58)) continue;
+            let cut = false;
+            for (let j = a.i + 1; j < b.i && !cut; j++) {
+              const lp = a.price + ((b.price - a.price) * (j - a.i)) / gap;
+              if (k * ((L ? d.l[j] : d.h[j]) - lp) < -0.25 * atr[j]) cut = true;
+            }
+            for (let j = a.vi + 2; j < b.vi - 1 && !cut; j++) {
+              const lv = a.val + ((b.val - a.val) * (j - a.vi)) / (b.vi - a.vi || 1);
+              if (values[j] != null && k * (values[j] - lv) < -0.5 * minDiff) cut = true;
+            }
+            if (cut) continue;
+            found = a;
+            break;
+          }
+          if (found) {
+            const dv = Math.abs(b.val - found.val) / minDiff, dp = Math.abs(b.price - found.price) / atr[b.i];
+            const q = confOf([
+              [35, (dv - 1) / 4, 'chỉ báo lệch rõ'],
+              [20, dp / 2, 'giá lệch ' + (Math.round(dp * 10) / 10).toString().replace('.', ',') + ' ATR'],
+              [25, 1 - (last - b.i) / 25, 'mới xuất hiện cách ' + (last - b.i) + ' nến'],
+              [20, k * (d.c[last] - d.c[b.i]) > 0 ? 1 : 0, 'giá đã bắt đầu quay đầu'],
+            ]);
+            out.push({ ind: ind, type: type, dir: t[1], a: { i: found.i, price: found.price, val: found.val, vi: found.vi }, b: { i: b.i, price: b.price, val: b.val, vi: b.vi }, conf: q.conf, why: q.why });
+            break;
+          }
         }
-        if (found) {
-          out.push({ ind: ind, dir: t[1], a: { i: found.i, price: found.price, val: values[found.i] }, b: { i: b.i, price: b.price, val: values[b.i] } });
-          break;
-        }
-      }
+      });
     });
     return out;
   }
@@ -622,37 +938,72 @@ VST.chartAuto = (function () {
 
   const CANDLE_NAMES = {
     bullEngulfing: 'Nhấn chìm tăng', bearEngulfing: 'Nhấn chìm giảm', hammer: 'Búa', shootingStar: 'Sao băng',
-    morningStar: 'Sao mai', eveningStar: 'Sao hôm',
+    morningStar: 'Sao mai', eveningStar: 'Sao hôm', piercing: 'Xuyên thấu', darkCloud: 'Mây đen che phủ',
+    threeSoldiers: 'Ba chàng lính trắng', threeCrows: 'Ba con quạ đen', bullHarami: 'Harami tăng', bearHarami: 'Harami giảm',
+    tweezerBottom: 'Đáy nhíp', tweezerTop: 'Đỉnh nhíp', invHammer: 'Búa ngược', hangingMan: 'Người treo cổ',
+    dragonfly: 'Doji chuồn chuồn', gravestone: 'Doji bia mộ',
   };
+  const BULL_CANDLES = ['bullEngulfing', 'hammer', 'morningStar', 'piercing', 'threeSoldiers', 'bullHarami', 'tweezerBottom', 'invHammer', 'dragonfly'];
+  // Mẫu mạnh (nhiều nến, thân lớn) được cộng điểm; mẫu một nến yếu hơn.
+  const CANDLE_BASE = { morningStar: 1, eveningStar: 1, bullEngulfing: 0.9, bearEngulfing: 0.9, threeSoldiers: 0.8, threeCrows: 0.8, piercing: 0.7, darkCloud: 0.7,
+    hammer: 0.6, shootingStar: 0.6, dragonfly: 0.55, gravestone: 0.55, tweezerBottom: 0.5, tweezerTop: 0.5, bullHarami: 0.35, bearHarami: 0.35, invHammer: 0.35, hangingMan: 0.35 };
 
+  // Chỉ tính mẫu đảo chiều khi trước nó có nhịp đi rõ (≥ 1,2 ATR trong 6 nến). Điểm: loại mẫu, vị trí ở đáy / đỉnh 20 nến, khối lượng, thân nến.
   function candles(d, atr, look, max) {
     const last = d.n - 1;
     const out = [];
     const body = (i) => Math.abs(d.c[i] - d.o[i]);
-    const down = (i) => i >= 6 && d.c[i - 1] < d.c[i - 6];
-    const up = (i) => i >= 6 && d.c[i - 1] > d.c[i - 6];
-    for (let i = Math.max(6, d.n - look); i <= last; i++) {
+    const isUp = (i) => d.c[i] > d.o[i], isDn = (i) => d.c[i] < d.o[i];
+    const down = (i) => i >= 7 && d.c[i - 1] - d.c[i - 7] < -1.2 * atr[i - 1];
+    const up = (i) => i >= 7 && d.c[i - 1] - d.c[i - 7] > 1.2 * atr[i - 1];
+    for (let i = Math.max(8, d.n - look); i <= last; i++) {
       const r = d.h[i] - d.l[i];
       if (!(r > 0)) continue;
-      const b = body(i), bull = d.c[i] > d.o[i], bear = d.c[i] < d.o[i];
+      const b = body(i), bull = isUp(i), bear = isDn(i), a = atr[i];
       const upper = d.h[i] - Math.max(d.o[i], d.c[i]), lower = Math.min(d.o[i], d.c[i]) - d.l[i];
-      const p = i - 1;
+      const p = i - 1, q = i - 2, b1 = body(q), b2 = body(p), eps = 0.02 * a;
       let type = null;
-      if (bull && d.c[p] < d.o[p] && d.o[i] <= d.c[p] && d.c[i] >= d.o[p] && b > body(p) && b >= 0.5 * atr[i] && down(i)) type = 'bullEngulfing';
-      else if (bear && d.c[p] > d.o[p] && d.o[i] >= d.c[p] && d.c[i] <= d.o[p] && b > body(p) && b >= 0.5 * atr[i] && up(i)) type = 'bearEngulfing';
-      else if (i >= 8) {
-        const q = i - 2;
-        const b1 = body(q), b2 = body(p);
-        if (d.c[q] < d.o[q] && b1 >= 0.6 * atr[q] && b2 <= 0.35 * b1 && bull && d.c[i] > (d.o[q] + d.c[q]) / 2 && Math.max(d.o[p], d.c[p]) <= d.c[q] + 0.1 * b1 && down(q)) type = 'morningStar';
-        else if (d.c[q] > d.o[q] && b1 >= 0.6 * atr[q] && b2 <= 0.35 * b1 && bear && d.c[i] < (d.o[q] + d.c[q]) / 2 && Math.min(d.o[p], d.c[p]) >= d.c[q] - 0.1 * b1 && up(q)) type = 'eveningStar';
+      if (isDn(q) && b1 >= 0.6 * atr[q] && b2 <= 0.35 * b1 && bull && d.c[i] > (d.o[q] + d.c[q]) / 2 && Math.max(d.o[p], d.c[p]) <= d.c[q] + 0.1 * b1 && down(q)) type = 'morningStar';
+      else if (isUp(q) && b1 >= 0.6 * atr[q] && b2 <= 0.35 * b1 && bear && d.c[i] < (d.o[q] + d.c[q]) / 2 && Math.min(d.o[p], d.c[p]) >= d.c[q] - 0.1 * b1 && up(q)) type = 'eveningStar';
+      else if (bull && isDn(p) && d.o[i] <= d.c[p] + eps && d.c[i] >= d.o[p] && b > b2 && b >= 0.5 * a && down(i)) type = 'bullEngulfing';
+      else if (bear && isUp(p) && d.o[i] >= d.c[p] - eps && d.c[i] <= d.o[p] && b > b2 && b >= 0.5 * a && up(i)) type = 'bearEngulfing';
+      else if (isUp(i) && isUp(p) && isUp(q) && [i, p, q].every((j) => body(j) >= 0.5 * atr[j] && d.h[j] - d.c[j] <= 0.35 * body(j)) && d.c[i] > d.c[p] && d.c[p] > d.c[q] && d.o[i] <= d.c[p] + 0.1 * a && d.o[p] <= d.c[q] + 0.1 * a && down(q)) type = 'threeSoldiers';
+      else if (isDn(i) && isDn(p) && isDn(q) && [i, p, q].every((j) => body(j) >= 0.5 * atr[j] && d.c[j] - d.l[j] <= 0.35 * body(j)) && d.c[i] < d.c[p] && d.c[p] < d.c[q] && d.o[i] >= d.c[p] - 0.1 * a && d.o[p] >= d.c[q] - 0.1 * a && up(q)) type = 'threeCrows';
+      else if (bull && isDn(p) && b2 >= 0.6 * a && d.o[i] < d.c[p] + eps && d.c[i] > (d.o[p] + d.c[p]) / 2 && d.c[i] < d.o[p] && down(i)) type = 'piercing';
+      else if (bear && isUp(p) && b2 >= 0.6 * a && d.o[i] > d.c[p] - eps && d.c[i] < (d.o[p] + d.c[p]) / 2 && d.c[i] > d.o[p] && up(i)) type = 'darkCloud';
+      if (!type && r >= 0.6 * a) {
+        const tail = Math.max(0.3 * b, 0.12 * r);
+        if (b <= 0.08 * r) {
+          if (lower >= 0.7 * r && down(i)) type = 'dragonfly'; else if (upper >= 0.7 * r && up(i)) type = 'gravestone';
+        } else if (lower >= 2 * b && upper <= tail) type = down(i) ? 'hammer' : up(i) && bear ? 'hangingMan' : null;
+        else if (upper >= 2 * b && lower <= tail) type = up(i) ? 'shootingStar' : down(i) && bull ? 'invHammer' : null;
       }
-      if (!type && b >= 0.05 * r && r >= 0.5 * atr[i]) {
-        if (lower >= 2 * b && upper <= Math.max(0.3 * b, 0.1 * r) && down(i)) type = 'hammer';
-        else if (upper >= 2 * b && lower <= Math.max(0.3 * b, 0.1 * r) && up(i)) type = 'shootingStar';
+      if (!type && r >= 0.5 * a && b2 >= 0.4 * a) {
+        if (Math.abs(d.l[i] - d.l[p]) <= 0.04 * a && isDn(p) && bull && down(p) && d.l[i] <= minIn(d.l, i - 10, i) + eps) type = 'tweezerBottom';
+        else if (Math.abs(d.h[i] - d.h[p]) <= 0.04 * a && isUp(p) && bear && up(p) && d.h[i] >= maxIn(d.h, i - 10, i) - eps) type = 'tweezerTop';
       }
-      if (type) out.push({ i: i, type: type, name: CANDLE_NAMES[type], dir: ['bullEngulfing', 'hammer', 'morningStar'].indexOf(type) >= 0 ? 'up' : 'down' });
+      if (!type && b2 >= a && b <= 0.45 * b2 && b >= 0.05 * b2) {
+        if (isDn(p) && bull && d.o[i] > d.c[p] && d.c[i] < d.o[p] && down(p)) type = 'bullHarami';
+        else if (isUp(p) && bear && d.o[i] < d.c[p] && d.c[i] > d.o[p] && up(p)) type = 'bearHarami';
+      }
+      if (!type) continue;
+      const dirUp = BULL_CANDLES.indexOf(type) >= 0, rv = relVol(d, i);
+      const lo20 = minIn(d.l, i - 20, i), hi20 = maxIn(d.h, i - 20, i), pos = hi20 > lo20 ? (dirUp ? (Math.min(d.l[i], d.l[p]) - lo20) : (hi20 - Math.max(d.h[i], d.h[p]))) / (hi20 - lo20) : 1;
+      const w = confOf([
+        [40, CANDLE_BASE[type]],
+        [25, 1 - pos / 0.3, dirUp ? 'nằm ở đáy 20 nến' : 'nằm ở đỉnh 20 nến'],
+        [25, rv == null ? 0 : (rv - 0.7) / 1.1, 'khối lượng gấp ' + (rv ? (Math.round(rv * 10) / 10).toString().replace('.', ',') : '') + ' lần TB'],
+        [10, b / a, 'thân nến lớn'],
+      ]);
+      const prev = out[out.length - 1];
+      // Hai mẫu cùng hướng ở hai nến liền nhau: giữ mẫu điểm cao hơn.
+      const it = { i: i, type: type, name: CANDLE_NAMES[type], dir: dirUp ? 'up' : 'down', conf: w.conf, why: w.why };
+      if (prev && prev.dir === it.dir && i - prev.i <= 1) { if (it.conf > prev.conf) out[out.length - 1] = it; continue; }
+      out.push(it);
     }
-    return out.slice(-max);
+    // Quá nhiều mẫu thì giữ các mẫu điểm cao, nhưng luôn giữ mẫu của 3 nến cuối.
+    const keep = out.slice().sort((x, y) => (y.i >= last - 2) - (x.i >= last - 2) || y.conf - x.conf).slice(0, max);
+    return out.filter((x) => keep.indexOf(x) >= 0);
   }
 
   // ---------- 11. Kịch bản giao dịch ----------
@@ -660,6 +1011,7 @@ VST.chartAuto = (function () {
   // Tỷ lệ lời / lỗ của lệnh mua: (mục tiêu − giá vào) / (giá vào − cắt lỗ).
   function rr(entry, target, stop) { return entry > stop ? (target - entry) / (entry - stop) : null; }
 
+  const MIN_RR = 1.5;
   function scenarios(d, atr, zones, look) {
     const last = d.n - 1;
     const close = d.c[last], a = atr[last];
@@ -681,9 +1033,10 @@ VST.chartAuto = (function () {
     const brk = { kind: 'breakout', name: 'Mua khi vượt kháng cự', entry: brkEntry, target: upTarget, stop: Math.min(Math.max(S1.hi, brkEntry - 1.5 * a), brkEntry - a) };
     const pull = { kind: 'pullback', name: 'Mua khi về gần hỗ trợ', entry: pullEntry, target: R1.lo, stop: Math.min(S1.lo - 0.5 * a, pullEntry - a) };
     [brk, pull].forEach((t) => { t.rr = rr(t.entry, t.target, t.stop); t.targetPct = (t.target / t.entry - 1) * 100; t.stopPct = (t.stop / t.entry - 1) * 100; });
-    const valid = [brk, pull].filter((t) => t.rr != null && t.target > t.entry);
-    const trade = valid.sort((x, y) => y.rr - x.rr)[0] || null;
-    return { close: close, up: up, down: down, trade: trade, alt: valid.filter((t) => t !== trade) };
+    // Lời / lỗ dưới 1,5 thì không vẽ lệnh mua: lãi kỳ vọng không đủ bù những lần cắt lỗ và phí, thuế.
+    const valid = [brk, pull].filter((t) => t.rr != null && t.target > t.entry).sort((x, y) => y.rr - x.rr);
+    const trade = valid[0] && valid[0].rr >= MIN_RR ? valid[0] : null;
+    return { close: close, up: up, down: down, trade: trade, best: valid[0] ? valid[0].rr : null, alt: valid.filter((t) => t !== trade) };
   }
 
   // ---------- 12. Fibonacci mở rộng ----------
@@ -856,18 +1209,40 @@ VST.chartAuto = (function () {
 
   // ---------- Phân tích tổng ----------
 
+  // Ngưỡng chọn được khi đo trên nến thật (tests/aiart.html?eval=1&tune=…). Đổi ở đây thì đo lại.
+  const TUNE = { trendProm: 1, srProm: 0.8, srHalf: 0.5, srMin: 35 };
+
+  // Cộng `by` vào mọi vị trí nến trong kết quả (các khóa i, i0, i1, from, first, last, end, brk, vi, ci, broken, anchor và cup.a/b/c).
+  const IDX = { i: 1, i0: 1, i1: 1, from: 1, first: 1, last: 1, end: 1, brk: 1, vi: 1, ci: 1, broken: 1, anchor: 1 };
+  function shiftIdx(o, by) {
+    if (!o || typeof o !== 'object') return;
+    Object.keys(o).forEach((k) => {
+      const v = o[k];
+      if (typeof v === 'number') { if (IDX[k] && !(k === 'end' && 'r2' in o) && v >= 0 && Number.isInteger(v)) o[k] = v + by; } else if (k === 'cup' && v) ['a', 'b', 'c'].forEach((q) => { v[q] += by; }); else if (k !== 'bins') shiftIdx(v, by);
+    });
+  }
+
   // opts: { only: [khóa cần tính], rsi: mảng RSI có sẵn, macd: mảng đường MACD có sẵn }
   function analyze(bars, opts) {
     opts = opts || {};
     const want = (k) => !opts.only || opts.only.indexOf(k) >= 0;
     const out = { n: bars ? bars.length : 0 };
     if (!bars || bars.length < 30) return out;
+    const T = Object.assign({}, TUNE, opts.tune);
+    const jump = lastJump(columns(bars), opts.limit);
+    // Giá bị nhảy do chưa điều chỉnh: chỉ phân tích phần sau phiên đó (còn ≥ 30 nến), rồi cộng lại vị trí nến.
+    if (jump > 0 && bars.length - jump >= 30) {
+      const r = analyze(bars.slice(jump), Object.assign({}, opts, { limit: 0, rsi: opts.rsi && opts.rsi.slice(jump), macd: opts.macd && opts.macd.slice(jump) }));
+      shiftIdx(r, jump);
+      r.n = bars.length; r.jump = jump;
+      return r;
+    }
     const d = columns(bars);
     const atr = atrSeries(d);
     const from = Math.max(0, d.n - 300);
-    const zones = want('sr') || want('plan') ? srZones(d, atr, from, 3) : [];
-    if (want('trend')) out.trend = trendlines(d, atr, Math.max(0, d.n - 200));
-    if (want('fib')) out.fib = autoFib(d, atr, 150);
+    const zones = want('sr') || want('plan') ? srZones(d, atr, from, 3, T) : [];
+    if (want('trend')) out.trend = trendlines(d, atr, Math.max(0, d.n - 200), T);
+    if (want('fib')) out.fib = autoFib(d, atr, 150, 0);
     if (want('fibExt')) out.fibExt = fibExtension(d, atr, Math.max(0, d.n - 200));
     if (want('reg')) out.reg = regressionChannel(d, atr, from);
     if (want('sr')) out.sr = zones;
@@ -882,7 +1257,7 @@ VST.chartAuto = (function () {
       const rsi = opts.rsi || (ind ? ind.rsi(d.c, 14) : []);
       const macd = opts.macd || (ind ? ind.macd(d.c, 12, 26, 9).macd : []);
       const dfrom = Math.max(0, d.n - 150);
-      out.div = divergence(d, rsi, dfrom, 1, 'rsi').concat(divergence(d, macd, dfrom, 0.05 * atr[d.n - 1], 'macd'));
+      out.div = divergence(d, atr, rsi, dfrom, 2, 'rsi').concat(divergence(d, atr, macd, dfrom, 0.08 * atr[d.n - 1], 'macd'));
     }
     if (want('elliott')) out.elliott = elliott(d, atr, from);
     if (want('vp')) out.vp = volumeNodes(d, 200, 40);
@@ -900,9 +1275,10 @@ VST.chartAuto = (function () {
     switch (key) {
       case 'trend': {
         if (!x || !x.lines.length) return 'Chưa có đường hợp lệ';
-        return x.lines.map((l) => (l.kind === 'support' ? 'hỗ trợ' : 'kháng cự') + ' ' + l.touches + ' điểm chạm').join(', ') + (x.channel ? ', có kênh giá' : '');
+        return x.lines.map((l) => (l.kind === 'support' ? 'hỗ trợ' : 'kháng cự') + ' ' + l.touches + ' điểm chạm').join(', ') + (x.channel ? ', có kênh giá' : '') +
+          (x.broken && x.broken.length ? '; vừa ' + x.broken.map((l) => (l.kind === 'support' ? 'thủng hỗ trợ' : 'vượt kháng cự')).join(', ') + ' xu hướng' : '');
       }
-      case 'fib': return x ? 'Sóng ' + (x.dir === 'up' ? 'tăng ' : 'giảm ') + fp(x.start.price) + ' → ' + fp(x.end.price) : 'Biên độ quá nhỏ';
+      case 'fib': return x ? 'Sóng ' + (x.dir === 'up' ? 'tăng ' : 'giảm ') + fp(x.start.price) + ' → ' + fp(x.end.price) + (x.near ? ', giá đang quanh mức ' + String(x.near.lv).replace('.', ',') : '') : 'Biên độ quá nhỏ';
       case 'sr': return x && x.length ? x.length + ' vùng' : 'Chưa có mức chạm 2 lần';
       case 'fibExt': return x ? 'Sóng ' + (x.dir === 'up' ? 'tăng ' : 'giảm ') + fp(x.a.price) + ' → ' + fp(x.b.price) + ', hồi về ' + fp(x.c.price) +
         '; mục tiêu 1,618: ' + fp(x.levels[2].price) : 'Chưa có sóng và nhịp hồi phù hợp';
@@ -915,10 +1291,10 @@ VST.chartAuto = (function () {
       }
       case 'harmonic': return x && x.length ? x.map((p) => p.name + (p.dir === 'up' ? ' tăng' : ' giảm') + (p.status === 'forming' ? ' (đang hình thành)' : '')).join(', ') : 'Không thấy mô hình';
       case 'smc': return x && (x.ob.length || x.fvg.length) ? x.ob.length + ' order block, ' + x.fvg.length + ' FVG còn hiệu lực' : 'Không có vùng còn hiệu lực';
-      case 'patterns': return x && x.length ? x.map((p) => p.name + (p.status === 'forming' ? ' (đang hình thành)' : '')).join(', ') : 'Không thấy mô hình';
+      case 'patterns': return x && x.length ? x.map((p) => p.name + STATUS[p.status]).join(', ') : 'Không thấy mô hình';
       case 'sd': return x && x.length ? x.filter((z) => z.kind === 'demand').length + ' vùng cầu, ' + x.filter((z) => z.kind === 'supply').length + ' vùng cung' : 'Không thấy vùng còn hiệu lực';
       case 'gaps': return x && x.length ? x.length + ' khoảng trống' : 'Không có';
-      case 'div': return x && x.length ? x.map((v) => (v.ind === 'rsi' ? 'RSI ' : 'MACD ') + (v.dir === 'bull' ? 'tăng' : 'giảm')).join(', ') : 'Không thấy phân kỳ';
+      case 'div': return x && x.length ? x.map((v) => (v.ind === 'rsi' ? 'RSI ' : 'MACD ') + (v.dir === 'bull' ? 'tăng' : 'giảm') + (v.type === 'hidden' ? ' (ẩn)' : '')).join(', ') : 'Không thấy phân kỳ';
       case 'elliott': return x ? 'Sóng đẩy ' + (x.dir === 'up' ? 'tăng' : 'giảm') + (x.abc.length ? ', đang điều chỉnh ' + x.abc.map((w) => w.label).join('-') : '') : 'Không khớp quy tắc sóng';
       case 'vp': return x ? 'POC ' + fp((x.poc.lo + x.poc.hi) / 2) : 'Không có khối lượng';
       case 'candles': return x && x.length ? x.length + ' tín hiệu, gần nhất: ' + x[x.length - 1].name : 'Không có';
@@ -926,14 +1302,15 @@ VST.chartAuto = (function () {
         if (!x) return '';
         const t = x.trade;
         return 'Vượt ' + fp(x.up.level) + ' → ' + fp(x.up.target) + ', thủng ' + fp(x.down.level) + ' → ' + fp(x.down.target) +
-          (t ? '. ' + t.name + ' ' + fp(t.entry) + ', mục tiêu ' + fp(t.target) + ', cắt lỗ ' + fp(t.stop) + ', lời/lỗ ' + (Math.round(t.rr * 10) / 10).toString().replace('.', ',') : '');
+          (t ? '. ' + t.name + ' ' + fp(t.entry) + ', mục tiêu ' + fp(t.target) + ', cắt lỗ ' + fp(t.stop) + ', lời/lỗ ' + (Math.round(t.rr * 10) / 10).toString().replace('.', ',')
+            : '. Chưa có điểm mua đạt lời/lỗ từ 1,5' + (x.best != null ? ' (cao nhất ' + (Math.round(x.best * 10) / 10).toString().replace('.', ',') + ')' : ''));
       }
     }
     return '';
   }
 
   const api = {
-    ITEMS: ITEMS, KEYS: KEYS, NAMES: NAMES, CANDLE_NAMES: CANDLE_NAMES,
+    ITEMS: ITEMS, KEYS: KEYS, NAMES: NAMES, STATUS: STATUS, CONF_LEVELS: CONF_LEVELS, confName: confName, TUNE: TUNE, CANDLE_NAMES: CANDLE_NAMES,
     analyze: analyze, summary: summary,
     // Xuất để kiểm thử.
     pivots: (bars, k) => pivots(columns(bars), 0, k),
