@@ -1693,7 +1693,7 @@ VST.auth.guard().then(function (ctx) {
         }
       }
       if (rankingOnly && !snapshot) throw new Q.QuantError('Không tải được số liệu tài chính nên chưa xếp hạng được. Thử lại sau.');
-      const now = Q.currentScores(data, { weights: weights, snapshot: snapshot, minValue: minValueOf(minValue) });
+      const now = Q.currentScores(data, { weights: weights, snapshot: snapshot, minValue: minValueOf(minValue), absMomentum: fAbsMom, stockFilter: fStock });
 
       const warnings = [];
       const failed = loaded.failed.filter((s) => !withBench || s !== BENCH);

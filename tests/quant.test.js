@@ -630,6 +630,15 @@
     eq(q.scaleWarnings(cr).length, 0, 'không cảnh báo thang đo');
   });
 
+  test('Danh mục hôm nay dùng cùng bộ lọc động lượng dương', function () {
+    const n = 300, bars = {};
+    ['U1', 'U2', 'D1', 'D2'].forEach(function (s, k) { bars[s] = mk(Array.from({ length: n }, function (_, i) { return k < 2 ? 10 + i * 0.05 : 30 - i * 0.05; })); });
+    const all = q.currentScores({ symbols: Object.keys(bars), bars: bars }, { weights: { lowvol: 100 } });
+    const pos = q.currentScores({ symbols: Object.keys(bars), bars: bars }, { weights: { lowvol: 100 }, absMomentum: true });
+    eq(all.length, 4);
+    eq(pos.map(function (r) { return r.symbol; }).sort().join(','), 'U1,U2', 'bỏ mã động lượng âm');
+  });
+
   // ---------- Báo cáo ----------
   const failed = results.filter(function (r) { return !r.ok; });
   if (isNode) {
