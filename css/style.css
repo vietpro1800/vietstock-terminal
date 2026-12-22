@@ -2979,6 +2979,7 @@ body.shell {
   }
   .shell-frames.is-split > .shell-split-bar:hover, .shell-frames.split-drag > .shell-split-bar { background: var(--accent); }
   .shell-frames.split-drag > .shell-frame { pointer-events: none; }
+  .shell-frames.is-split > .shell-frame.split-r.split-flash { outline: 2px solid var(--accent); outline-offset: -2px; }
   .shell-tab.is-split::after {
     content: ''; position: absolute; right: 5px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--accent);
   }

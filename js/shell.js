@@ -453,6 +453,12 @@
       }
       else if (search !== f.search) { f.loading = true; f.el.src = frameUrl(id, search); }
       f.search = search;
+      // Liên kết mã khi chia đôi: trang đích là trang đang ghim bên phải → đổi mã tại chỗ, giữ nguyên trang bên trái.
+      if (split === id && current && current !== id && $('shell-frames').classList.contains('is-split')) {
+        f.el.classList.add('split-flash');
+        setTimeout(function () { f.el.classList.remove('split-flash'); }, 700);
+        return true;
+      }
     }
     activate(id);
 
