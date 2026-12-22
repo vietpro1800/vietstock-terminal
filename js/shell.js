@@ -20,7 +20,7 @@
   let current = null;
   const mk = loadMarket(); // thị trường đang chọn trên thanh trên cùng + trang mở gần nhất của từng thị trường
 
-  VST.shell = { open: open, palette: openPalette, help: openHelp, tab: openTab };
+  VST.shell = { open: open, palette: openPalette, help: openHelp, tab: openTab, split: toggleSplit };
 
   // Đồng hồ chuẩn (js/clock.js): đo độ lệch giờ máy so với máy chủ web ngay khi vào và mỗi lần kiểm phiên bản;
   // trang con nhận độ lệch mới qua sự kiện storage.
@@ -570,6 +570,18 @@
     } catch (e) { /* bỏ qua */ }
   }
 
+  function toggleSplit() {
+    if (splitMq && !splitMq.matches) { toast('Chia đôi màn hình cần cửa sổ rộng từ 1200px.'); return; }
+    setSplit(split ? null : current);
+  }
+  // Đổi bên: trang ghim sang trái, trang đang mở sang phải.
+  function swapSplit() {
+    if (!split || split === current) return;
+    const left = current, right = split;
+    split = left; saveSplit(null);
+    open(right, '');
+  }
+
   // Ghim một trang bất kỳ sang nửa phải mà vẫn giữ trang đang mở bên trái (trang chưa mở thì tạo khung trước).
   function pinPage(id) {
     if (!id || !isAllowed(id)) return;
@@ -832,6 +844,7 @@
       if (VST.auth.isPaletteKey(e)) { e.preventDefault(); openPalette(); }
       else if (VST.auth.isHelpKey && VST.auth.isHelpKey(e)) { e.preventDefault(); openHelp(); }
       else if (VST.auth.tabKey && VST.auth.tabKey(e)) { e.preventDefault(); openTab(VST.auth.tabKey(e)); }
+      else if (VST.auth.isSplitKey && VST.auth.isSplitKey(e)) { e.preventDefault(); toggleSplit(); }
     });
   }
 
@@ -847,7 +860,7 @@
   const HELP = [
     { title: 'Chung', keys: [
       [['Ctrl', 'K'], 'Tìm nhanh mã hoặc trang (⌘ K trên Mac)'], [['/'], 'Tìm nhanh mã hoặc trang'],
-      [['?'], 'Mở bảng phím tắt này'], [['Alt', '1–9'], 'Mở tab thứ 1–9 trên thanh'], [['Nhấn đúp tiêu đề'], 'Phóng to / thu nhỏ một khung (máy tính)'], [['Chuột phải vào mã'], 'Menu: Đồ thị, Tổng quan, Hội chẩn, Theo dõi, Sao chép'], [['Nút chia đôi'], 'Ghim trang đang mở bên phải, xem 2 trang song song (từ 1200px)'], [['Esc'], 'Đóng hộp đang mở'] ] },
+      [['?'], 'Mở bảng phím tắt này'], [['Alt', '1–9'], 'Mở tab thứ 1–9 trên thanh'], [['Nhấn đúp tiêu đề'], 'Phóng to / thu nhỏ một khung (máy tính)'], [['Chuột phải vào mã'], 'Menu: Đồ thị, Tổng quan, Hội chẩn, Theo dõi, Sao chép'], [['Alt', '\\'], 'Chia đôi / bỏ chia đôi màn hình (từ 1200px)'], [['Chuột phải tiêu đề bảng'], 'Sao chép bảng (dán vào Excel) hoặc tải CSV'], [['Esc'], 'Đóng hộp đang mở'] ] },
     { title: 'Ô tìm nhanh', keys: [[['↑', '↓'], 'Chọn kết quả'], [['Enter'], 'Mở kết quả đang chọn']] },
     { title: 'Đồ thị kỹ thuật', keys: [
       [['A–Z', '0–9'], 'Gõ thẳng để tìm mã, Enter đổi mã ô đang chọn'],
@@ -934,6 +947,7 @@
     (T.ACCENTS || []).forEach((x) => list.push({ id: 'accent:' + x.id, label: 'Màu nhấn ' + x.label, hint: 'Đổi màu nhấn', words: 'accent mau nhan color' }));
     if (document.fullscreenEnabled) list.push({ id: 'fullscreen', label: document.fullscreenElement ? 'Thoát toàn màn hình' : 'Toàn màn hình', hint: 'Che thanh trình duyệt', words: 'fullscreen toan man hinh' });
     list.push({ id: 'spider', label: (VST.Spider && VST.Spider.prefOn() ? 'Tắt' : 'Bật') + ' hiệu ứng nhện', hint: 'Hiệu ứng', words: 'spider nhen hieu ung' });
+    if (split && split !== current) list.push({ id: 'swap', label: 'Đổi bên hai trang', hint: 'Trang ghim sang trái, trang đang mở sang phải', words: 'swap doi ben chia doi' });
     list.push(split ? { id: 'split:off', label: 'Bỏ chia đôi màn hình', hint: 'Về một trang', words: 'split chia doi' }
       : { id: 'split:on', label: 'Chia đôi màn hình', hint: 'Ghim trang này bên phải (màn từ 1200px)', words: 'split chia doi song song ghim' });
     if (!splitMq || splitMq.matches) {
@@ -968,6 +982,7 @@
     else if (k === 'help') openHelp();
     else if (k === 'split') setSplit(v === 'on' ? current : null);
     else if (k === 'pin') pinPage(v);
+    else if (k === 'swap') swapSplit();
     else if (k === 'preview') {
       let off = false;
       try { off = localStorage.getItem('vst.symPreview') === 'off'; localStorage.setItem('vst.symPreview', off ? 'on' : 'off'); } catch (e) { /* bỏ qua */ }

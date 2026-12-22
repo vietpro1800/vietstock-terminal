@@ -1,6 +1,15 @@
 // Trang xem thử AI Art (tests/aiart.html): vẽ biểu đồ thật bằng ChartView, không đăng nhập; xem ghi chú trong aiart.html.
 (function () {
   const qs = new URLSearchParams(location.search);
+  // ?w=390: xem ở bề ngang điện thoại (khung con, vì cửa sổ trình duyệt không thu hẹp được tới đó).
+  if (+qs.get('w') >= 280) {
+    const f = document.createElement('iframe'), w = Math.min(2000, +qs.get('w'));
+    qs.delete('w');
+    f.src = location.pathname + '?' + qs;
+    f.style.cssText = 'border:0;display:block;width:' + w + 'px;height:' + (innerHeight - 4) + 'px';
+    document.body.replaceChildren(f);
+    return;
+  }
   const st = document.getElementById('st'), out = document.getElementById('eval');
   const clean = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
   const E = window.AIART_EVAL;

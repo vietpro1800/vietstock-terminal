@@ -6,7 +6,7 @@ VST.auth.guard().then(function (ctx) {
   const $ = (id) => document.getElementById(id), esc = VST.escapeHtml;
   const DAY = 86400, VN = 7 * 3600;
   const STORE = 'vst.warrants.v1', TERMS = 'vst.warrants.terms.v1';
-  const PAGE_ROWS = 100;
+  const PAGE_ROWS = 100, ALERTS = 'vst.warrants.alerts.v1';
   const main = document.querySelector('.cwp');
   const source = new VST.VndirectSource({ batchSize: cfg.batchSize });
   const list = new VST.WarrantSource();
@@ -18,7 +18,8 @@ VST.auth.guard().then(function (ctx) {
   const state = {
     tab: 'cw', side: ['under', 'issuer', 'expiry', 'fresh'].indexOf(prefs.side) >= 0 ? prefs.side : 'under',
     cols: prefs.cols, sort: prefs.sort || { key: 'value', dir: 'desc' }, hv: prefs.hv === 20 ? 20 : 60,
-    filter: { q: '', under: '', issuer: '', state: '', f: {} }, preset: 'all', limit: PAGE_ROWS,
+    filter: { q: '', under: '', issuer: '', state: '', f: {} }, preset: 'all', limit: PAGE_ROWS, watch: Array.isArray(prefs.watch) ? prefs.watch.filter((s) => /^C[A-Z0-9]{7}$/.test(s)) : [],
+    alerts: VST.priceAlerts.normalize(load(ALERTS)), lastPx: {},
     base: W.parseTerms(VST.warrantTerms.text), terms: {}, termsDate: VST.warrantTerms.date, custom: null,
     bars: {}, under: {}, live: {}, rows: [], shown: [], session: null, extra: [], loading: false, at: 0, detail: null, dirty: false, errors: 0,
   };
@@ -36,7 +37,7 @@ VST.auth.guard().then(function (ctx) {
 
   // ---------- Cột ----------
   const COL = {
-    sym: { label: 'Mã', left: true, html: (r) => '<b class="sym">' + r.sym + '</b>' },
+    sym: { label: 'Mã', left: true, html: (r) => '<button type="button" class="cwp-star" data-star="' + r.sym + '" aria-pressed="' + starred(r.sym) + '" aria-label="Theo dõi ' + r.sym + '">' + (starred(r.sym) ? '★' : '☆') + '</button><b class="sym">' + r.sym + '</b>' },
     under: { label: 'Cơ sở', left: true, html: (r) => r.under },
     issuer: { label: 'Phát hành', left: true, html: (r) => esc(r.issuer) },
     price: { label: 'Giá', title: 'Giá chứng quyền (đồng)', html: (r) => '<span class="' + cls(r.chg) + '">' + num(r.price) + '</span>' },
@@ -70,25 +71,29 @@ VST.auth.guard().then(function (ctx) {
   if (!COLSETS[state.cols]) state.cols = 'trade';
   if (!COL[state.sort.key]) state.sort = { key: 'value', dir: 'desc' };
 
+  function starred(s) { return state.watch.indexOf(s) >= 0; }
+  function toggleStar(s) { state.watch = starred(s) ? state.watch.filter((x) => x !== s) : [s].concat(state.watch).slice(0, 60); save(); renderTable(); }
+
   // ---------- Khởi tạo ----------
   VST.auth.mountUserBar($('user-bar'), ctx.profile, 'warrants');
   $('notice-close').addEventListener('click', function () { $('notice').hidden = true; });
   bind();
   const futures = VST.futuresPage({ source: source, status: setStatus, line: setLine, active: () => state.tab === 'futures' });
+  const picker = VST.warrantsPick({ rows: () => state.rows, cfg: cfg, open: (s) => openDetail(s), notice: notice });
   VST.pageNav = nav;
   nav(location.search, true);
   setInterval(tick, 1000);
-  setInterval(function () { if (!document.hidden && state.tab === 'cw' && phase().live && !state.loading && Date.now() - state.at > cfg.refreshMs) refresh(); }, 30000);
+  setInterval(function () { if (!document.hidden && state.tab !== 'futures' && phase().live && !state.loading && Date.now() - state.at > cfg.refreshMs) refresh(); }, 30000);
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) { feed.watch([], null, null); return; }
-    if (state.tab === 'cw') { watch(); if (phase().live && Date.now() - state.at > cfg.refreshMs) refresh(); }
+    if (state.tab !== 'futures') { watch(); if (phase().live && Date.now() - state.at > cfg.refreshMs) refresh(); }
   });
 
   function nav(search, first) {
     const q = new URLSearchParams(search || '');
     const t = q.get('tab') || (first ? prefs.tab : null);
     const cw = String(q.get('cw') || '').toUpperCase();
-    setTab(cw ? 'cw' : t === 'futures' ? 'futures' : 'cw');
+    setTab(cw ? 'cw' : t === 'futures' || t === 'pick' ? t : 'cw');
     if (cw) state.detail = cw;
   }
   function phase() { return VST.marketClock.phase(Date.now()); }
@@ -96,7 +101,7 @@ VST.auth.guard().then(function (ctx) {
   function bind() {
     $('cwp-tabs').addEventListener('click', function (e) { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); });
     $('cwp-reload').addEventListener('click', function () { if (state.tab === 'futures') futures.refresh(true); else refresh(); });
-    $('cwp-presets').innerHTML = W.PRESETS.map((p) => '<button type="button" class="chip" data-preset="' + p.id + '"' + (p.hint ? ' title="' + esc(p.hint) + '"' : '') + '>' + p.label + '</button>').join('');
+    $('cwp-presets').innerHTML = '<button type="button" class="chip" data-preset="watch" title="Các mã đã bấm sao">★ Theo dõi</button>' + W.PRESETS.map((p) => '<button type="button" class="chip" data-preset="' + p.id + '"' + (p.hint ? ' title="' + esc(p.hint) + '"' : '') + '>' + p.label + '</button>').join('');
     $('cwp-presets').addEventListener('click', function (e) { const b = e.target.closest('[data-preset]'); if (b) applyPreset(b.dataset.preset); });
     $('cwp-cols').innerHTML = Object.keys(COLSETS).map((k) => '<button type="button" data-cols="' + k + '">' + COLSETS[k].label + '</button>').join('');
     $('cwp-cols').addEventListener('click', function (e) { const b = e.target.closest('[data-cols]'); if (!b) return; state.cols = b.dataset.cols; save(); renderTable(); });
@@ -113,8 +118,8 @@ VST.auth.guard().then(function (ctx) {
       state.sort = state.sort.key === k ? { key: k, dir: state.sort.dir === 'asc' ? 'desc' : 'asc' } : { key: k, dir: left ? 'asc' : 'desc' };
       save(); top();
     });
-    $('cwp-body').addEventListener('click', function (e) { const tr = e.target.closest('[data-cw]'); if (tr) openDetail(tr.dataset.cw); });
-    $('cwp-body').addEventListener('keydown', function (e) { const tr = e.target.closest('[data-cw]'); if (tr && e.key === 'Enter') openDetail(tr.dataset.cw); });
+    $('cwp-body').addEventListener('click', function (e) { const st = e.target.closest('[data-star]'); if (st) { toggleStar(st.dataset.star); return; } const tr = e.target.closest('[data-cw]'); if (tr) openDetail(tr.dataset.cw); });
+    $('cwp-body').addEventListener('keydown', function (e) { const tr = e.target.closest('[data-cw]'); if (tr && e.target === tr && e.key === 'Enter') openDetail(tr.dataset.cw); });
     $('cwp-show-more').addEventListener('click', function () { state.limit += PAGE_ROWS; renderTable(); });
     $('cwp-csv').addEventListener('click', exportCsv);
     $('cwp-side-tabs').addEventListener('click', function (e) { const b = e.target.closest('[data-side]'); if (!b) return; state.side = b.dataset.side; save(); renderSide(); $('cwp-side-body').scrollTop = 0; });
@@ -126,7 +131,7 @@ VST.auth.guard().then(function (ctx) {
       state.filter[k] = state.filter[k] === v ? '' : v;
       $('cwp-' + k).value = state.filter[k]; top(); renderSide();
     });
-    ['cwp-detail', 'cwp-terms', 'cwp-news'].forEach(function (id) {
+    ['cwp-detail', 'cwp-terms', 'cwp-news', 'cwp-compare'].forEach(function (id) {
       const d = $(id);
       d.addEventListener('click', function (e) { if (e.target === d || e.target.closest('[data-close]')) d.close(); });
     });
@@ -139,16 +144,20 @@ VST.auth.guard().then(function (ctx) {
     $('cwp-tabs').querySelectorAll('button').forEach((b) => { const on = b.dataset.tab === t; b.classList.toggle('active', on); b.setAttribute('aria-selected', on); });
     document.querySelectorAll('[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== t; });
     document.querySelectorAll('.cwp-only-cw').forEach((b) => { b.hidden = t !== 'cw'; });
-    if (t === 'cw') { if (!state.at && !state.loading) refresh(); else { watch(); updateLine(); } } else { feed.watch([], null, null); futures.show(); }
+    if (t === 'pick') picker.show(); else picker.hide();
+    if (t !== 'futures') { if (!state.at && !state.loading) refresh(); else watch(); updateLine(); } else { feed.watch([], null, null); futures.show(); }
   }
   function top() { state.limit = PAGE_ROWS; const s = document.querySelector('.cwp-scroll'); if (s) s.scrollTop = 0; renderTable(); }
   function applyPreset(id) {
+    if (id === 'watch') { state.preset = id; state.filter = { q: '', under: '', issuer: '', state: '', f: {} }; syncFilter(); top(); renderSide(); return; }
     const p = W.PRESETS.find((x) => x.id === id); if (!p) return;
     state.preset = id;
     state.filter = { q: '', under: id === 'all' ? '' : state.filter.under, issuer: id === 'all' ? '' : state.filter.issuer, state: p.state || '', f: Object.assign({}, p.f) };
+    syncFilter(); top(); renderSide();
+  }
+  function syncFilter() {
     $('cwp-q').value = ''; ['under', 'issuer', 'state'].forEach((k) => { $('cwp-' + k).value = state.filter[k]; });
     $('cwp-more').querySelectorAll('[data-f]').forEach((i) => { i.value = state.filter.f[i.dataset.f] == null ? '' : state.filter.f[i.dataset.f]; });
-    top(); renderSide();
   }
 
   // ---------- Dữ liệu ----------
@@ -212,7 +221,7 @@ VST.auth.guard().then(function (ctx) {
   }
 
   function watch() {
-    if (document.hidden || state.tab !== 'cw' || !state.session) return;
+    if (document.hidden || state.tab === 'futures' || !state.session) return;
     const p = phase();
     if (!p.live && p.id !== 'lunch') { feed.watch([], null, null); return; }
     const t = activeTerms();
@@ -223,7 +232,7 @@ VST.auth.guard().then(function (ctx) {
     }, function () {});
   }
   function tick() {
-    if (!state.dirty || document.hidden || state.tab !== 'cw') return;
+    if (!state.dirty || document.hidden || state.tab === 'futures') return;
     state.dirty = false; compute(); render(); refreshDetailPrice();
   }
 
@@ -260,7 +269,7 @@ VST.auth.guard().then(function (ctx) {
     opt('cwp-under', 'Tất cả', Object.keys(cnt).sort(), (x) => x + ' (' + cnt[x] + ')');
     opt('cwp-issuer', 'Tất cả', Array.from(new Set(terms.map((t) => t.issuer))).sort());
   }
-  function render() { renderTiles(); renderTable(); renderSide(); updateLine(); }
+  function render() { checkAlerts(); if (state.tab === 'pick') { picker.update(); updateLine(); return; } renderTiles(); renderTable(); renderSide(); updateLine(); }
 
   function renderTiles() {
     const s = W.summary(state.rows), ready = Object.keys(state.bars).length > 0;
@@ -289,10 +298,10 @@ VST.auth.guard().then(function (ctx) {
       const c = COL[k], on = state.sort.key === k;
       return '<th class="' + (c.left ? '' : 'num') + '"' + (on ? ' aria-sort="' + (state.sort.dir === 'asc' ? 'ascending' : 'descending') + '"' : '') + '><button type="button" class="cwp-sort" data-key="' + k + '"' + (c.title ? ' title="' + esc(c.title) + '"' : '') + '>' + c.label + (on ? '<i>' + (state.sort.dir === 'asc' ? '▲' : '▼') + '</i>' : '') + '</button></th>';
     }).join('') + '</tr>';
-    state.shown = W.sortRows(W.filter(state.rows, state.filter), state.sort.key, state.sort.dir);
+    state.shown = W.sortRows(W.filter(state.preset === 'watch' ? state.rows.filter((r) => starred(r.sym)) : state.rows, state.filter), state.sort.key, state.sort.dir);
     const part = state.shown.slice(0, state.limit);
     $('cwp-body').innerHTML = part.length ? part.map((r) => '<tr data-cw="' + r.sym + '" tabindex="0"' + (state.detail === r.sym ? ' class="active"' : '') + '>' + cols.map((k) => '<td class="' + (COL[k].left ? '' : 'num') + '">' + COL[k].html(r) + '</td>').join('') + '</tr>').join('')
-      : '<tr><td colspan="' + cols.length + '"><p class="state-msg is-empty">' + (state.rows.length ? 'Không có chứng quyền nào khớp bộ lọc. Nới điều kiện hoặc bấm "Tất cả".' : 'Chưa có dữ liệu.') + '</p></td></tr>';
+      : '<tr><td colspan="' + cols.length + '"><p class="state-msg is-empty">' + (state.preset === 'watch' && !state.watch.length ? 'Chưa theo dõi mã nào. Bấm ☆ trước mã chứng quyền để thêm.' : state.rows.length ? 'Không có chứng quyền nào khớp bộ lọc. Nới điều kiện hoặc bấm "Tất cả".' : 'Chưa có dữ liệu.') + '</p></td></tr>';
     $('cwp-count').textContent = state.shown.length + ' / ' + state.rows.length + ' mã';
     $('cwp-csv').disabled = !state.shown.length;
     const rest = state.shown.length - part.length, more = $('cwp-show-more');
@@ -329,7 +338,8 @@ VST.auth.guard().then(function (ctx) {
 
   function dayText(t) { if (!t) return '—'; const d = new Date((t + VN) * 1000); return String(d.getUTCDate()).padStart(2, '0') + '/' + String(d.getUTCMonth() + 1).padStart(2, '0'); }
   function updateLine() {
-    if (state.tab !== 'cw') return;
+    if (state.tab === 'futures') return;
+    if (state.tab === 'pick') { setLine('Nhập nhận định về cổ phiếu, trang tính mã chứng quyền nào lời nhiều nhất và mất bao nhiêu nếu sai.'); return; }
     const x = state.extra.length;
     setLine('Điều khoản ' + (state.custom ? 'cập nhật ' : 'ngày ') + W.fmtDate(state.termsDate) + (x ? '. Có ' + x + ' mã mới chưa có giá thực hiện (' + state.extra.slice(0, 3).map((e) => e.sym).join(', ') + (x > 3 ? '…' : '') + '): bấm Cập nhật số liệu.' : '. Bấm một dòng để xem chi tiết và tính kịch bản.'));
   }
@@ -371,8 +381,9 @@ VST.auth.guard().then(function (ctx) {
     const r = row(state.detail), alt = W.alternatives(state.rows, r.sym, 6);
     $('cwp-detail').innerHTML =
       '<div class="cwd-head"><div class="cwd-title"><h2 id="cwd-sym">' + r.sym + '</h2><span class="dim">Quyền mua ' + r.under + ', ' + esc(W.ISSUERS[r.issuer] || r.issuer) + '</span><div id="cwd-price" class="cwd-price">' + priceHtml(r) + '</div></div>' +
-      '<div class="cwd-nav"><button type="button" class="cwd-x" data-step="-1" aria-label="Mã phía trên">‹</button><button type="button" class="cwd-x" data-step="1" aria-label="Mã phía dưới">›</button><button type="button" class="cwd-x" data-close aria-label="Đóng">×</button></div></div>' +
+      '<div class="cwd-nav"><button type="button" class="cwd-x" id="cwd-star" aria-pressed="' + starred(r.sym) + '" title="Theo dõi mã này">' + (starred(r.sym) ? '★' : '☆') + '</button><button type="button" class="cwd-x" data-step="-1" aria-label="Mã phía trên">‹</button><button type="button" class="cwd-x" data-step="1" aria-label="Mã phía dưới">›</button><button type="button" class="cwd-x" data-close aria-label="Đóng">×</button></div></div>' +
       '<div class="cwd-grid"><div class="cwd-left"><div id="cwd-stats" class="cwd-stats">' + statHtml(r) + '</div><ul id="cwd-notes" class="cwd-notes">' + notesHtml(r) + '</ul>' +
+      '<h3>Cảnh báo giá</h3><div id="cwd-alerts" class="cwd-alerts"></div>' +
       '<h3>So với chứng quyền ' + r.under + ' tương tự</h3><div class="table-scroll"><table class="board cwd-alt"><thead><tr><th>Mã</th><th class="num">Giá</th><th class="num">Thực hiện</th><th class="num">Còn</th><th class="num">Cần tăng</th><th class="num">Đòn bẩy</th><th class="num">BĐ ngụ ý</th></tr></thead><tbody>' +
       alt.map((a) => '<tr data-alt="' + a.sym + '" tabindex="0" class="' + (a.sym === r.sym ? 'active' : '') + '"><td><b class="sym">' + a.sym + '</b></td><td class="num">' + num(a.price) + '</td><td class="num">' + num(a.strike) + '</td><td class="num">' + a.days + '</td><td class="num">' + pct(a.toBreakeven, 1, true) + '</td><td class="num">' + (a.effLev == null ? '—' : num(a.effLev, 1)) + '</td><td class="num">' + pct(a.iv, 0) + '</td></tr>').join('') +
       '</tbody></table></div><p class="cwp-hint">Xếp từ mã có biến động ngụ ý thấp nhất (rẻ nhất) tới cao nhất.</p></div>' +
@@ -380,8 +391,11 @@ VST.auth.guard().then(function (ctx) {
       inp('buy', 'Giá mua (đồng)', calc.buy, 10) + inp('qty', 'Số chứng quyền', calc.qty, 100) + inp('vol', 'Biến động (%)', calc.vol, 1) + inp('target', r.under + ' lên / xuống tới (đồng)', calc.target, 50) + inp('after', 'Sau số ngày', calc.after, 1) + '</div>' +
       '<div id="cwd-res" class="cwd-res"></div><h3>Lãi lỗ theo giá ' + r.under + '</h3><div id="cwd-payoff"></div><h3>Lãi lỗ theo giá và thời gian</h3><div class="table-scroll"><table id="cwd-matrix" class="cwd-matrix"></table></div>' +
       '<h3>Giá và biến động ngụ ý</h3><div id="cwd-hist"></div></div></div>' +
-      '<div class="cwd-actions cwd-pad"><button type="button" class="btn" data-go="chart">Đồ thị ' + r.under + '</button><button type="button" class="btn" data-go="over">Tổng quan ' + r.under + '</button></div>';
+      '<div class="cwd-actions cwd-pad"><button type="button" class="btn btn-primary" id="cwd-cmp">' + (picker.has(r.sym) ? 'Bỏ khỏi so sánh' : 'Thêm vào so sánh') + '</button><button type="button" class="btn" data-go="chart">Đồ thị ' + r.under + '</button><button type="button" class="btn" data-go="over">Tổng quan ' + r.under + '</button></div>';
     const d = $('cwp-detail');
+    renderAlerts();
+    $('cwd-star').addEventListener('click', function () { toggleStar(r.sym); this.textContent = starred(r.sym) ? '★' : '☆'; this.setAttribute('aria-pressed', starred(r.sym)); });
+    $('cwd-cmp').addEventListener('click', function () { picker.toggle(r.sym); this.textContent = picker.has(r.sym) ? 'Bỏ khỏi so sánh' : 'Thêm vào so sánh'; });
     d.querySelectorAll('[data-step]').forEach((b) => b.addEventListener('click', () => step(+b.dataset.step)));
     d.querySelectorAll('[data-alt]').forEach((b) => b.addEventListener('click', () => openDetail(b.dataset.alt)));
     d.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', function () { const s = r.under; d.close(); VST.nav.open((b.dataset.go === 'chart' ? 'dashboard' : 'overview') + '.html?symbol=' + s); }));
@@ -428,6 +442,41 @@ VST.auth.guard().then(function (ctx) {
       hlines: r.hv60 ? [{ y: r.hv60 * 100, axis: 'r', cls: 'mch-dim', label: 'Biến động lịch sử', fit: true }] : [], xFmt: dayText, yFmt: (v) => num(v), rFmt: (v) => num(v) + '%', label: 'Lịch sử giá và biến động ngụ ý',
       tip: (i) => '<b>' + dayText(h[i].time) + '</b><span>Giá <i>' + num(h[i].price) + ' đ</i></span><span>' + r.under + ' <i>' + num(h[i].S) + '</i></span><span>Biến động ngụ ý <i>' + pct(h[i].iv, 0) + '</i></span><span>KL <i>' + num(h[i].vol) + '</i></span>' });
     el.insertAdjacentHTML('afterend', '<p class="mch-legend"><span class="mch-a">Giá chứng quyền</span><span class="mch-b">Biến động ngụ ý (trục phải)</span></p>');
+  }
+
+  // ---------- Cảnh báo giá (chỉ khi trang đang mở; giá CW theo đồng) ----------
+  function saveAlerts() { try { localStorage.setItem(ALERTS, JSON.stringify(state.alerts)); } catch (e) { /* bỏ qua */ } }
+  function renderAlerts() {
+    const el = $('cwd-alerts'), r = row(state.detail); if (!el || !r) return;
+    const mine = state.alerts.filter((a) => a.symbol === r.sym || a.symbol === r.under);
+    const text = (a) => a.symbol + ' ' + (a.op === 'gte' ? 'từ ' : 'dưới hoặc bằng ') + num(a.value) + ' đồng';
+    el.innerHTML = '<div class="cwd-al-form"><select class="input" id="cwa-sym" aria-label="Mã"><option value="' + r.sym + '">' + r.sym + '</option><option value="' + r.under + '">' + r.under + '</option></select><select class="input" id="cwa-op" aria-label="Điều kiện"><option value="gte">Giá từ</option><option value="lte">Giá xuống tới</option></select><input class="input" id="cwa-val" type="number" inputmode="decimal" min="0" step="10" value="' + (r.price || '') + '" aria-label="Mức giá (đồng)"><button type="button" class="btn btn-sm" id="cwa-add">Đặt</button></div>' +
+      (mine.length ? '<ul class="cwd-al-list">' + mine.map((a) => '<li class="' + (a.firedAt ? 'dim' : '') + '">' + text(a) + (a.firedAt ? ', đã báo ở ' + num(a.firedPrice) : '') + '<button type="button" class="cwk-x" data-al="' + esc(a.id) + '" aria-label="Xóa cảnh báo">×</button></li>').join('') + '</ul>' : '') + '<p class="cwp-hint">Báo khi trang này đang mở.</p>';
+    $('cwa-sym').addEventListener('change', function () { $('cwa-val').value = (this.value === r.sym ? r.price : r.S) || ''; });
+    $('cwa-add').addEventListener('click', function () {
+      const a = VST.priceAlerts.clean({ symbol: $('cwa-sym').value, op: $('cwa-op').value, value: parseFloat($('cwa-val').value), created: Date.now() });
+      if (!a) { notice('Nhập mức giá lớn hơn 0.'); return; }
+      if (state.alerts.filter((x) => !x.firedAt).length >= VST.priceAlerts.MAX) { notice('Đã có ' + VST.priceAlerts.MAX + ' cảnh báo. Xóa bớt rồi đặt lại.'); return; }
+      state.alerts = VST.priceAlerts.normalize([a].concat(state.alerts)); saveAlerts(); renderAlerts();
+      if (typeof Notification !== 'undefined' && Notification.permission === 'default') Notification.requestPermission();
+    });
+    el.querySelectorAll('[data-al]').forEach((b) => b.addEventListener('click', function () { state.alerts = state.alerts.filter((x) => x.id !== b.dataset.al); saveAlerts(); renderAlerts(); }));
+  }
+  function checkAlerts() {
+    if (!state.alerts.some((a) => !a.firedAt)) return;
+    const px = {}; state.rows.forEach((r) => { if (r.price) px[r.sym] = r.price; if (r.S) px[r.under] = r.S; });
+    let hit = false;
+    state.alerts.forEach(function (a) {
+      const p = px[a.symbol]; if (!p) return;
+      if (VST.priceAlerts.check(a, state.lastPx[a.symbol] || null, { price: p })) {
+        a.firedAt = Date.now(); a.firedPrice = p; hit = true;
+        const t = a.symbol + ' đã ' + (a.op === 'gte' ? 'lên ' : 'xuống ') + num(p) + ' đồng (mức đặt ' + num(a.value) + ').';
+        notice(t);
+        try { if (typeof Notification !== 'undefined' && Notification.permission === 'granted') new Notification('Cảnh báo giá chứng quyền', { body: t }); } catch (e) { /* bỏ qua */ }
+      }
+      state.lastPx[a.symbol] = p;
+    });
+    if (hit) { saveAlerts(); if (state.detail) renderAlerts(); }
   }
 
   // ---------- Soạn bản tin ----------
@@ -487,5 +536,5 @@ VST.auth.guard().then(function (ctx) {
   }
 
   function load(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
-  function save() { try { localStorage.setItem(STORE, JSON.stringify({ tab: state.tab, side: state.side, cols: state.cols, sort: state.sort, hv: state.hv })); } catch (e) { /* bỏ qua */ } }
+  function save() { try { localStorage.setItem(STORE, JSON.stringify({ tab: state.tab, side: state.side, cols: state.cols, sort: state.sort, hv: state.hv, watch: state.watch })); } catch (e) { /* bỏ qua */ } }
 });
