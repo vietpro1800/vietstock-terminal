@@ -473,7 +473,7 @@ window.VST = window.VST || {};
       const snow = this.o.snow && this.o.snow.res && this.o.snow.res.forSymbol === sym && !this.o.snow.res.none ? this.o.snow.res : null;
       const fr = this.fgCard && this.fgCard.res, fg = fr ? VST.fearGreed.at(fr) : null;
       return {
-        symbol: sym, exchange: info ? info.exchange.toUpperCase().replace('UPCOM', 'UPCoM') : '', industry: info ? info.industry : '', bars: bars, index: ix, quote: q,
+        rs: VST.RsRatingCard ? VST.RsRatingCard.saved(sym) : null, symbol: sym, exchange: info ? info.exchange.toUpperCase().replace('UPCOM', 'UPCoM') : '', industry: info ? info.industry : '', bars: bars, index: ix, quote: q,
         tech: VST.techReport.analyze(bars, { symbol: sym, exchange: info ? info.exchange : 'hose', index: ix, cfg: { chartBars: 180 } }),
         fund: this.fund ? ov.fundamentals(good(this.fund.ratio), good(this.fund.val), q.price) : null,
         snow: snow, ind: snow && snow.ind ? { pe: snow.ind.pe, pb: snow.ind.pb } : null, bands: { pe: band('pe'), pb: band('pb') },
@@ -513,6 +513,8 @@ window.VST = window.VST || {};
       $('ov-s-info').textContent = kind === 'index' ? 'Chỉ số' : kind === 'deriv' ? 'Hợp đồng tương lai VN30'
         : info ? info.exchange.toUpperCase() + ' · ' + info.industry : '';
       $('ov-s-live').hidden = !this.rt;
+      const rs = kind === 'stock' && VST.RsRatingCard ? VST.RsRatingCard.saved(this.symbol) : null, rsEl = $('ov-s-rs');
+      if (rsEl) { rsEl.hidden = !rs; if (rs) rsEl.innerHTML = 'RS <b class="' + (rs.rs >= 80 ? 'up' : rs.rs < 40 ? 'down' : 'ref') + '">' + rs.rs + '</b>'; }
       const q = this.quote();
       const statsEl = $('ov-s-stats');
       if (!q) {

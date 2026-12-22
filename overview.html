@@ -63,6 +63,7 @@
         <div class="ov-s-title">
           <h2 id="ov-s-sym" class="ov-s-sym">—</h2>
           <span id="ov-s-info" class="ov-s-info dim"></span>
+          <span id="ov-s-rs" class="ov-s-info" title="Sức mạnh giá RS 1–99: thứ hạng lợi suất 3 đến 12 tháng trong mọi mã 3 sàn" hidden></span>
           <span id="ov-s-live" class="ov-s-live" hidden><i></i>Realtime</span>
         </div>
         <div class="ov-s-pricebox">
@@ -262,6 +263,15 @@
       <div id="ov-bav"><p class="state-msg is-loading">Chờ lịch sử giá toàn thị trường…</p></div>
     </section>
 
+    <!-- Sức mạnh giá RS 1–99 và sức khỏe ngành (js/rs-rating.js, js/rs-rating-card.js): dùng lại kho giá của thẻ Mã trên đường MA. -->
+    <section class="ov-mkt panel ov-tile ov-rsr-tile" aria-labelledby="ov-rsr-title">
+      <div class="ov-head">
+        <h2 id="ov-rsr-title" class="ov-h">Sức mạnh giá RS</h2>
+        <span id="ov-rsr-note" class="ov-tag dim"></span>
+      </div>
+      <div id="ov-rsr"><p class="state-msg is-loading">Chờ lịch sử giá toàn thị trường…</p></div>
+    </section>
+
     <!-- Tiền vào / ra theo ngành nhiều phiên (js/sector-flow.js, js/sector-flow-card.js): thanh ròng 1/5/10/20 phiên + lưới luân chuyển. -->
     <section class="ov-mkt panel ov-tile ov-sfl-tile" aria-labelledby="ov-sfl-title">
       <div class="ov-head">
@@ -351,6 +361,8 @@
   <script src="js/ma-breadth-card.js?v=20270549"></script>
   <script src="js/breadth-adv.js?v=20270549"></script>
   <script src="js/breadth-adv-card.js?v=20270549"></script>
+  <script src="js/rs-rating.js?v=20270549"></script>
+  <script src="js/rs-rating-card.js?v=20270549"></script>
   <script src="js/sector-flow.js?v=20270549"></script>
   <script src="js/sector-flow-card.js?v=20270549"></script>
   <script src="js/bulletin.js?v=20270549"></script>
