@@ -47,7 +47,7 @@ VST.auth.guard().then(function (ctx) {
   // % mã trên đường MA (js/ma-breadth-card.js): toàn bộ mã 3 sàn trong VST.universe.
   const maCard = new VST.MaBreadthCard({ body: $('ov-ma'), sel: $('ov-ma-sel'), note: $('ov-ma-note'),
     source: new VST.MaBreadthSource(), symbols: maSymbols, priceOf: livePrice,
-    onData: function (store, err) { fgCard.setStore(store, err); if (bavCard) bavCard.setStore(store, err); if (bulCard) bulCard.update(); } });
+    onData: function (store, err) { state.maStore = store; fgCard.setStore(store, err); if (bavCard) bavCard.setStore(store, err); if (bulCard) bulCard.update(); } });
   // Độ rộng nâng cao (js/breadth-adv-card.js): cùng bảng giá toàn thị trường, không tải thêm (chỉ nến chỉ số).
   const bavCard = VST.BreadthAdvCard ? new VST.BreadthAdvCard({ body: $('ov-bav'), note: $('ov-bav-note'), source: source, priceOf: livePrice }) : null;
   // Tiền vào / ra theo ngành nhiều phiên (js/sector-flow-card.js): giá cả sàn từng phiên, lưu IndexedDB.
@@ -61,7 +61,7 @@ VST.auth.guard().then(function (ctx) {
   const vbCard = VST.PeBandsCard ? new VST.PeBandsCard({ body: $('ov-vb'), note: $('ov-vb-note'), source: source, vals: valHist }) : null;
 
   // Bản tin thị trường tự sinh (js/bulletin.js, js/bulletin-card.js).
-  const bulCard = VST.BulletinCard ? new VST.BulletinCard({ body: $('ov-bul'), note: $('ov-bul-note'), collect: bulletinData }) : null;
+  const bulCard = VST.BulletinCard ? new VST.BulletinCard({ body: $('ov-bul'), note: $('ov-bul-note'), collect: bulletinData, collectWeek: weekData }) : null;
 
   // Dòng tiền theo ngành (js/flow-card.js): dùng chung giá cả sàn + realtime của thẻ Độ rộng; nút mở Bản đồ dòng tiền nếu được cấp trang.
   const flowCard = VST.FlowCard ? new VST.FlowCard({ body: $('ov-flow'), note: $('ov-flow-note'),
@@ -124,6 +124,21 @@ VST.auth.guard().then(function (ctx) {
     onError: function (msg) { if (state.symbol) showNotice(msg); },
   });
   window.addEventListener('pagehide', function () { symView.saveFlow(true); });
+  // Báo cáo danh mục theo dõi (js/watch-report.js): danh mục của Đồ thị kỹ thuật (vst.board.v1), chưa có thì danh mục ở Bảng giá.
+  if ($('ov-watch-report') && VST.symbolReportView) $('ov-watch-report').addEventListener('click', function () {
+    VST.symbolReportView.open('danh mục theo dõi', async function () {
+      let list = [];
+      try { list = (JSON.parse(localStorage.getItem('vst.board.v1')) || {}).list || []; } catch (e) { /* bỏ qua */ }
+      const info = VST.universe ? VST.universe.info : {};
+      const stocks = (l) => (Array.isArray(l) ? l : []).filter((s, i) => typeof s === 'string' && info[s] && l.indexOf(s) === i);
+      list = stocks(list).length ? stocks(list) : stocks(loadWatchlist());
+      if (!list.length) throw new Error('Danh mục theo dõi chưa có cổ phiếu Việt Nam nào. Thêm mã ở Đồ thị kỹ thuật hoặc Bảng giá rồi bấm lại.');
+      const want = list.slice(0, 30), res = await source.getHistoryBatch(['VNINDEX'].concat(want), { label: 'Ngày', resolution: 'D', days: 550 });
+      const ix = res.VNINDEX && res.VNINDEX.bars, items = want.filter((s) => res[s] && res[s].bars && res[s].bars.length);
+      if (!items.length) throw new Error('Không tải được giá của danh mục. Kiểm tra mạng rồi thử lại.');
+      return { items: items.map((s) => ({ symbol: s, exchange: info[s].exchange, industry: info[s].sector, bars: res[s].bars })).concat(list.slice(30).map((s) => ({ symbol: s }))), index: ix, missing: want.filter((s) => items.indexOf(s) < 0), created: Math.floor(Date.now() / 1000) };
+    }, { script: 'watch-report.js', api: 'watchReport', file: 'DanhMuc', empty: 'Các mã trong danh mục chưa đủ 60 phiên giao dịch.' });
+  });
   // Báo cáo mã 1 trang (js/symbol-report-view.js): dùng số liệu các thẻ đã tải.
   if ($('ov-s-report') && VST.symbolReportView) $('ov-s-report').addEventListener('click', function () {
     if (state.symbol) VST.symbolReportView.open(state.symbol, function () { return symView.reportData(); });
@@ -579,6 +594,22 @@ VST.auth.guard().then(function (ctx) {
       fg: fg && fg.date === b.session ? { value: fg.value, label: fg.label } : null,
       mcc: bav ? bav.mcc : null, ma50: bav ? bav.ma50 : null,
     };
+  }
+
+  // Số liệu bản tin tuần (js/bulletin-week.js): nến 4 chỉ số, kho giá đóng cửa, GTGD từng phiên, khối ngoại 20 phiên; đều đã tải ở các thẻ khác.
+  function weekData(offset) {
+    const b = state.board;
+    if (!b || !state.bars.VNINDEX) return null;
+    const t = VST.ForeignSource.vnToday();
+    const live = b.session === t.date && !t.closed;
+    const nm = (s) => { const x = cfg.priceboard.indices.find((i) => i.symbol === s); return x ? x.name.replace(/^UPCoM$/, 'UPCoM-Index') : s; };
+    const liquid = boardRows().filter((r) => r.price > 0).sort((x, y) => y.value - x.value).slice(0, 150).map((r) => r.symbol);
+    return VST.bulletinWeek.collect({
+      indices: ['VNINDEX', 'VN30', 'HNX', 'UPCOM'].map((s) => ({ name: nm(s), bars: state.bars[s] })),
+      store: state.maStore, shares: state.shares, info: VST.universe ? VST.universe.info : {}, daily: state.turn && state.turn.daily,
+      foreign: (state.fRows || []).filter((r) => !r.missing).map((r) => ({ date: ov.dateKey(r.time), net: r.net, buy: r.buyVal, sell: r.sellVal })),
+      liquid: liquid, live: live, offset: offset,
+    });
   }
 
   // Mã khối ngoại mua / bán ròng nhiều nhất của phiên: trong phiên từ tin SSI, phiên đã xong tải theo ngày (1 lần).

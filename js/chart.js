@@ -2643,7 +2643,9 @@ window.VST = window.VST || {};
       // Phân kỳ dùng đúng tham số RSI / MACD người dùng đang bật (nếu có) để đường trên khung chỉ báo khớp.
       const rsiS = this.studies.find((x) => x.id === 'rsi' && !x.hidden);
       const macdS = this.studies.find((x) => x.id === 'macd' && !x.hidden);
-      const opts = {};
+      // Biên độ sàn để nhận ra phiên giá nhảy do chia tách chưa điều chỉnh (chỉ cổ phiếu Việt Nam).
+      const ui = VST.universe && VST.universe.info && VST.universe.info[this.symbol];
+      const opts = { limit: ui ? { hose: 0.07, hnx: 0.1, upcom: 0.15 }[ui.exchange] || 0 : 0 };
       if (rsiS) opts.rsi = S.compute('rsi', raw, rsiS.params).map((o) => (o.v != null ? o.v : null));
       if (macdS) opts.macd = S.compute('macd', raw, macdS.params).map((o) => (o.macd != null ? o.macd : null));
       let r;
@@ -2878,13 +2880,18 @@ window.VST = window.VST || {};
           add('vstAutoLine', [pt(l.p1.i, l.p1.price), pt(l.p2.i, l.p2.price)], { color: sup ? P.up : P.down, size: 2, extend: 'right',
             text: (sup ? 'Hỗ trợ xu hướng' : 'Kháng cự xu hướng') + ' (' + l.touches + ' chạm)', textAt: 'edge', textDy: sup ? 10 : -10 });
         });
+        (r.trend.broken || []).forEach((l) => {
+          const sup = l.kind === 'support';
+          add('vstAutoLine', [pt(l.p1.i, l.p1.price), pt(l.p2.i, l.p2.price)], { color: sup ? P.down : P.up, size: 1.5, dash: true, extend: 'right',
+            text: sup ? 'Vừa thủng hỗ trợ xu hướng' : 'Vừa vượt kháng cự xu hướng', textAt: 'edge', textDy: sup ? 10 : -10 });
+        });
         const ch = r.trend.channel;
         if (ch) add('vstAutoLine', [pt(ch.p1.i, ch.p1.price), pt(ch.p2.i, ch.p2.price)], { color: P.channel, dash: true, size: 1.5, extend: 'right', text: 'Kênh giá', textAt: 'edge', textDy: ch.base === 'support' ? -10 : 10 });
       }
       if (has('patterns') && r.patterns) {
         r.patterns.forEach((p) => {
           const col = p.dir === 'up' ? P.patUp : P.patDown;
-          const title = p.name + (p.status === 'forming' ? ' (đang hình thành)' : '');
+          const title = p.name + (VST.chartAuto.STATUS[p.status] || '');
           if (p.upper && p.lower) {
             add('vstAutoLine', [pt(p.upper.p1.i, p.upper.p1.price), pt(p.upper.p2.i, p.upper.p2.price)], { color: col, size: 1.5, text: title, textAt: 'start' });
             add('vstAutoLine', [pt(p.lower.p1.i, p.lower.p1.price), pt(p.lower.p2.i, p.lower.p2.price)], { color: col, size: 1.5 });
@@ -2893,20 +2900,22 @@ window.VST = window.VST || {};
             add('vstAutoPath', p.points.map((q) => pt(q.i, q.price)), { color: col, labels: p.points.map((q) => q.label), title: title });
           }
           if (p.neckline) add('vstAutoLine', [pt(p.neckline.p1.i, p.neckline.p1.price), pt(p.neckline.p2.i, p.neckline.p2.price)],
-            { color: col, dash: true, text: p.type === 'cupHandle' ? 'Miệng cốc' : 'Đường cổ', textAt: 'mid', plain: true });
+            { color: col, dash: true, text: /upHandle$/.test(p.type) ? 'Miệng cốc' : 'Đường cổ', textAt: 'mid', plain: true });
           const from = Math.min(p.end, last - 3);
           add('vstAutoLine', [pt(from, p.target), pt(last, p.target)], { color: col, dash: true, size: 1.5, extend: 'right',
             text: 'Mục tiêu ' + p.name.toLowerCase() + ' ' + fp(p.target), textAt: 'edge' });
+          if (p.stop != null && p.status !== 'done') add('vstAutoLine', [pt(from, p.stop), pt(last, p.stop)], { color: P.pivot, dash: true, size: 1, extend: 'right',
+            text: 'Hỏng ' + p.name.toLowerCase() + ' ' + fp(p.stop), textAt: 'edge', plain: true });
         });
       }
       if (has('div') && r.div) {
         r.div.forEach((v) => {
           const bull = v.dir === 'bull';
           const col = bull ? P.up : P.down;
-          const name = 'Phân kỳ ' + (v.ind === 'rsi' ? 'RSI ' : 'MACD ') + (bull ? 'tăng' : 'giảm');
+          const name = 'Phân kỳ ' + (v.type === 'hidden' ? 'ẩn ' : '') + (v.ind === 'rsi' ? 'RSI ' : 'MACD ') + (bull ? 'tăng' : 'giảm');
           add('vstAutoLine', [pt(v.a.i, v.a.price), pt(v.b.i, v.b.price)], { color: col, size: 2, text: name, textAt: 'end', textDy: bull ? 12 : -12 });
           const st = studies[v.ind];
-          if (st) add('vstAutoLine', [pt(v.a.i, v.a.val), pt(v.b.i, v.b.val)], { color: col, size: 2, text: bull ? 'PK tăng' : 'PK giảm', textAt: 'end', textDy: bull ? 10 : -10 }, { paneId: paneOf(st.uid) });
+          if (st) add('vstAutoLine', [pt(v.a.vi, v.a.val), pt(v.b.vi, v.b.val)], { color: col, size: 2, text: bull ? 'PK tăng' : 'PK giảm', textAt: 'end', textDy: bull ? 10 : -10 }, { paneId: paneOf(st.uid) });
         });
       }
       if (has('elliott') && r.elliott) {

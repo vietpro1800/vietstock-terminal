@@ -73,6 +73,7 @@
     setTimeout(function () { VST.preloadNews({ newsDays: 7 }); }, 1500);
     VST.theme.onChange(renderThemeButton);
     renderThemeButton();
+    setupSplit();
 
     setupPalette();
     window.addEventListener('hashchange', openFromUrl);
@@ -221,6 +222,7 @@
     scan: '<path d="M4 6h16M7 12h10M10 18h4"/>',
     heatmap: '<rect x="3.5" y="4" width="10" height="9" rx="1"/><rect x="15.5" y="4" width="5" height="5" rx="1"/><rect x="15.5" y="11" width="5" height="9" rx="1"/><rect x="3.5" y="15" width="10" height="5" rx="1"/>',
     lab: '<path d="M9.5 4h5M10.5 4v6L5.6 18a1.6 1.6 0 0 0 1.4 2.4h10a1.6 1.6 0 0 0 1.4-2.4L13.5 10V4M8 15h8"/>',
+    patterns: '<path d="M3 18l4-9 4 6 3-6 3 5 4-9"/><path d="M5 5h7" stroke-dasharray="2 2"/>',
     more: '<circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/>',
     page: '<rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 9h6M9 13h6M9 17h3"/>',
   };
@@ -509,9 +511,105 @@
     renderMeta();
     renderDock();
     lockTheme();
+    applySplit();
     requestAnimationFrame(navFade);
     // Đổi tab: kết thúc hiệu ứng đang chạy ở tab cũ, nhện chuyển sang các khung của tab mới.
     if (VST.spider) { VST.spider.finish(); VST.spider.refresh(); }
+  }
+
+  // ---------- Chia đôi màn hình (máy tính từ 1200px) ----------
+  // Nút #shell-split-btn ghim trang đang mở sang nửa phải; chọn trang khác thì trang đó ở nửa trái, hai trang chạy song song.
+  // Bấm tab của trang đã ghim = xem trang đó cả màn hình; bấm nút lần nữa = bỏ chia đôi. Kéo vạch giữa để đổi tỷ lệ (25–75%,
+  // lưu localStorage vst.shell.split.v1). Trang ghim có lớp .split-r (auth.js coi như đang hiện, không tự dừng làm mới).
+  let split = null;
+  const SPLIT_KEY = 'vst.shell.split.v1';
+  const splitMq = window.matchMedia ? window.matchMedia('(min-width: 1200px)') : null;
+
+  function pokeVisibility(el) {
+    try {
+      const w = el.contentWindow;
+      if (w && w.document) w.document.dispatchEvent(new w.Event('visibilitychange'));
+    } catch (e) { /* trang đang tải hoặc khác nguồn gốc */ }
+  }
+
+  function applySplit() {
+    const box = $('shell-frames');
+    if (!box) return;
+    if (split && !frames[split]) split = null;
+    const on = !!split && split !== current && (!splitMq || splitMq.matches);
+    box.classList.toggle('is-split', on);
+    Object.keys(frames).forEach(function (k) {
+      const el = frames[k].el;
+      const was = el.classList.contains('split-r');
+      const now = on && k === split;
+      el.classList.toggle('split-r', now);
+      if (was !== now) pokeVisibility(el);
+    });
+    $('shell-nav').querySelectorAll('a[data-id]').forEach(function (a) { a.classList.toggle('is-split', a.dataset.id === split); });
+    const b = $('shell-split-btn');
+    if (b) {
+      const pg = split && PAGES.find((p) => p.id === split);
+      b.setAttribute('aria-pressed', split ? 'true' : 'false');
+      b.title = split ? 'Bỏ chia đôi màn hình (đang ghim ' + (pg ? pg.label : split) + ' bên phải)' : 'Chia đôi màn hình: ghim trang này bên phải';
+    }
+  }
+
+  function setSplit(id) {
+    split = id || null;
+    applySplit();
+    if (split) {
+      const pg = PAGES.find((p) => p.id === split);
+      toast('Đã ghim ' + (pg ? pg.label : split) + ' bên phải. Chọn trang khác để xem song song.');
+    }
+  }
+
+  function setupSplit() {
+    const box = $('shell-frames'), theme = $('shell-theme-btn');
+    if (!box || !theme) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'shell-split-btn';
+    btn.className = 'shell-fx-btn shell-split-btn';
+    btn.setAttribute('aria-pressed', 'false');
+    btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 5v14"/></svg>' +
+      '<span class="sr-only">Chia đôi màn hình</span>';
+    btn.addEventListener('click', function () { setSplit(split ? null : current); });
+    theme.parentNode.insertBefore(btn, theme);
+    const bar = document.createElement('div');
+    bar.className = 'shell-split-bar';
+    bar.setAttribute('role', 'separator');
+    bar.setAttribute('aria-orientation', 'vertical');
+    bar.title = 'Kéo để đổi tỷ lệ hai trang · nhấn đúp để chia đều';
+    box.appendChild(bar);
+    let pos = 50;
+    try { const v = JSON.parse(localStorage.getItem(SPLIT_KEY)); if (v && v.pos >= 25 && v.pos <= 75) pos = v.pos; } catch (e) { /* bỏ qua */ }
+    function setPos(p, save) {
+      pos = Math.max(25, Math.min(75, Math.round(p * 10) / 10));
+      box.style.setProperty('--split', pos + '%');
+      if (save) { try { localStorage.setItem(SPLIT_KEY, JSON.stringify({ pos: pos })); } catch (e) { /* bỏ qua */ } }
+    }
+    setPos(pos, false);
+    bar.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      bar.setPointerCapture(e.pointerId);
+      box.classList.add('split-drag');
+      const r = box.getBoundingClientRect();
+      function move(ev) { setPos((ev.clientX - r.left) / r.width * 100, false); }
+      function up() {
+        bar.removeEventListener('pointermove', move);
+        bar.removeEventListener('pointerup', up);
+        bar.removeEventListener('pointercancel', up);
+        box.classList.remove('split-drag');
+        setPos(pos, true);
+      }
+      bar.addEventListener('pointermove', move);
+      bar.addEventListener('pointerup', up);
+      bar.addEventListener('pointercancel', up);
+    });
+    bar.addEventListener('dblclick', function () { setPos(50, true); });
+    if (splitMq) { if (splitMq.addEventListener) splitMq.addEventListener('change', applySplit); else if (splitMq.addListener) splitMq.addListener(applySplit); }
+    applySplit();
   }
 
   // Thanh tab: mép mờ khi còn tab bị khuất; con lăn chuột dọc cuộn ngang; nút "<" ">" cuộn ~1 trang tab.
@@ -692,7 +790,7 @@
   const HELP = [
     { title: 'Chung', keys: [
       [['Ctrl', 'K'], 'Tìm nhanh mã hoặc trang (⌘ K trên Mac)'], [['/'], 'Tìm nhanh mã hoặc trang'],
-      [['?'], 'Mở bảng phím tắt này'], [['Alt', '1–9'], 'Mở tab thứ 1–9 trên thanh'], [['Nhấn đúp tiêu đề'], 'Phóng to / thu nhỏ một khung (máy tính)'], [['Chuột phải vào mã'], 'Menu: Đồ thị, Tổng quan, Hội chẩn, Theo dõi, Sao chép'], [['Esc'], 'Đóng hộp đang mở'] ] },
+      [['?'], 'Mở bảng phím tắt này'], [['Alt', '1–9'], 'Mở tab thứ 1–9 trên thanh'], [['Nhấn đúp tiêu đề'], 'Phóng to / thu nhỏ một khung (máy tính)'], [['Chuột phải vào mã'], 'Menu: Đồ thị, Tổng quan, Hội chẩn, Theo dõi, Sao chép'], [['Nút chia đôi'], 'Ghim trang đang mở bên phải, xem 2 trang song song (từ 1200px)'], [['Esc'], 'Đóng hộp đang mở'] ] },
     { title: 'Ô tìm nhanh', keys: [[['↑', '↓'], 'Chọn kết quả'], [['Enter'], 'Mở kết quả đang chọn']] },
     { title: 'Đồ thị kỹ thuật', keys: [
       [['A–Z', '0–9'], 'Gõ thẳng để tìm mã, Enter đổi mã ô đang chọn'],
@@ -779,9 +877,16 @@
     (T.ACCENTS || []).forEach((x) => list.push({ id: 'accent:' + x.id, label: 'Màu nhấn ' + x.label, hint: 'Đổi màu nhấn', words: 'accent mau nhan color' }));
     if (document.fullscreenEnabled) list.push({ id: 'fullscreen', label: document.fullscreenElement ? 'Thoát toàn màn hình' : 'Toàn màn hình', hint: 'Che thanh trình duyệt', words: 'fullscreen toan man hinh' });
     list.push({ id: 'spider', label: (VST.Spider && VST.Spider.prefOn() ? 'Tắt' : 'Bật') + ' hiệu ứng nhện', hint: 'Hiệu ứng', words: 'spider nhen hieu ung' });
+    list.push(split ? { id: 'split:off', label: 'Bỏ chia đôi màn hình', hint: 'Về một trang', words: 'split chia doi' }
+      : { id: 'split:on', label: 'Chia đôi màn hình', hint: 'Ghim trang này bên phải (màn từ 1200px)', words: 'split chia doi song song ghim' });
     list.push({ id: 'reload', label: 'Tải lại trang đang mở', hint: 'Lấy lại dữ liệu trang hiện tại', words: 'reload refresh tai lai lam moi' });
     list.push({ id: 'help', label: 'Bảng phím tắt', hint: 'Phím ?', words: 'help phim tat shortcut' });
     return list;
+  }
+
+  const RECENT_KEY = 'vst.palette.recent.v1';
+  function paletteRecent() {
+    try { const v = JSON.parse(localStorage.getItem(RECENT_KEY)); return Array.isArray(v) ? v : []; } catch (e) { return []; }
   }
 
   function runCommand(id) {
@@ -796,12 +901,14 @@
     } else if (k === 'spider' && VST.Spider) { VST.Spider.setPref(!VST.Spider.prefOn()); VST.spider.setEnabled(VST.Spider.allowed()); renderFxButton(); }
     else if (k === 'reload') { const f = frames[current]; if (f) { try { f.el.contentWindow.location.reload(); } catch (e) { /* bỏ qua */ } } }
     else if (k === 'help') openHelp();
+    else if (k === 'split') setSplit(v === 'on' ? current : null);
   }
 
   function renderPalette(keepScroll) {
     const uni = VST.universe;
     pal.items = VST.palette.search($('palette-input').value, {
       commands: paletteCommands(),
+      recent: paletteRecent().filter((r) => r.kind === 'symbol' || (r.id !== current && allowed.some((p) => p.id === r.id))),
       pages: allowed.filter((p) => p.id !== current),
       symbols: uni ? uni.all : [],
       derivatives: VST.config.derivatives.contracts.map((c) => c.symbol),
@@ -813,7 +920,8 @@
       return '<li role="option" data-i="' + i + '" class="palette-item' + (i === pal.index ? ' active' : '') + '"' +
         (i === pal.index ? ' aria-selected="true"' : '') + '>' +
         '<span class="palette-kind ' + it.kind + '">' + (it.kind === 'symbol' ? 'Mã' : it.kind === 'cmd' ? 'Lệnh' : 'Trang') + '</span>' +
-        '<b>' + esc(it.label) + '</b><span class="palette-hint-text">' + esc(it.hint) + '</span></li>';
+        '<b>' + esc(it.label) + '</b><span class="palette-hint-text">' + esc(it.hint) + '</span>' +
+        (it.recent ? '<span class="palette-recent">Gần đây</span>' : '') + '</li>';
     }).join('') : '<li class="palette-empty">Không tìm thấy. Gõ mã cổ phiếu (ví dụ HPG), tên trang, hoặc ">" để xem các lệnh.</li>';
     const act = $('palette-list').querySelector('.active');
     if (keepScroll && act && act.scrollIntoView) act.scrollIntoView({ block: 'nearest' });
@@ -824,6 +932,7 @@
     if (!it) return;
     closePalette();
     if (it.kind === 'cmd') { runCommand(it.cmd); return; }
+    try { localStorage.setItem(RECENT_KEY, JSON.stringify(VST.palette.remember(paletteRecent(), it))); } catch (e) { /* bỏ qua */ }
     const q = it.url.indexOf('?');
     const id = (q >= 0 ? it.url.slice(0, q) : it.url).replace(/\.html$/, '');
     open(id, q >= 0 ? it.url.slice(q) : '');

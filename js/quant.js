@@ -466,10 +466,10 @@
       id: 'momregime', kind: 'factor', name: 'Động lượng có lọc thị trường',
       author: 'Gary Antonacci; Andreas Clenow',
       source: 'Ý tưởng "chỉ nắm cổ phiếu khi thị trường chung đang tăng" trong "Dual Momentum Investing" (2014) và "Stocks on the Move" (2015).',
-      rule: 'Mỗi tháng mua nhóm mã có động lượng 12-1 tháng và xu hướng mượt tốt nhất; khi VN-Index dưới SMA 200 thì bán hết và giữ tiền.',
+      rule: 'Mỗi tháng mua nhóm mã có động lượng 12-1 tháng và xu hướng mượt tốt nhất, chỉ giữ mã có động lượng dương; khi VN-Index dưới SMA 200 thì bán hết và giữ tiền.',
       vn: 'Kết hợp 50% động lượng 12-1 tháng với 50% xu hướng mượt để bớt chọn mã tăng dựng đứng rồi gãy. Bộ lọc thị trường giúp tránh ' +
         'phần lớn các đợt giảm sâu (2018, 2022) nhưng sẽ vào lại chậm sau đáy và có thể bị "rung" nhiều lần khi VN-Index đi ngang quanh SMA 200.',
-      weights: { momentum: 50, trend: 50 }, topN: 10, marketMa: 200, marketExit: true,
+      weights: { momentum: 50, trend: 50 }, topN: 10, marketMa: 200, marketExit: true, absMomentum: true,
     },
     {
       id: 'clenow', kind: 'factor', name: 'Stocks on the Move của Clenow',
@@ -552,6 +552,13 @@
 
   function vnYear(t) { return new Date((t + VN_OFFSET) * 1000).getUTCFullYear(); }
   function vnMonth(t) { const d = new Date((t + VN_OFFSET) * 1000); return d.getUTCFullYear() * 12 + d.getUTCMonth(); }
+  // Kỳ đổi danh mục: 'week' (tuần bắt đầu thứ Hai, giờ VN), 'month', 'quarter'.
+  const REBALANCE = ['week', 'month', 'quarter'];
+  function periodKey(t, freq) {
+    if (freq === 'week') return Math.floor((Math.floor((t + VN_OFFSET) / DAY) + 3) / 7);
+    const m = vnMonth(t);
+    return freq === 'quarter' ? Math.floor(m / 3) : m;
+  }
 
   // Lịch giao dịch: hợp các ngày có nến trong [start, end], tăng dần.
   function calendar(barsBySym, symbols, start, end) {
@@ -1192,7 +1199,8 @@
   // khớp ở giá mở cửa phiên đầu tháng. Bán mã rời top (khi đã qua T+2), giữ nguyên mã còn trong top, mã mới chia đều
   // phần tiền còn lại, tối đa (giá trị danh mục / N) mỗi mã. Lô 100, phí, thuế như backtest.
   // opts: { capital, costs, start, end?, topN, weights, minValue, slippage, maxParticipation, bands, settleAfternoon,
-  //   marketMa, marketExit } — 5 tùy chọn sau cùng giống portfolio(). Chỉ số dưới SMA: không mua mã mới (giữ mã còn trong top),
+  //   marketMa, marketExit, rebalance ('week' | 'month' | 'quarter', mặc định month), absMomentum (chỉ giữ mã có động lượng
+  //   dương, chỗ trống để tiền mặt) } — các tùy chọn khớp lệnh / bộ lọc giống portfolio(). Chỉ số dưới SMA: không mua mã mới (giữ mã còn trong top),
   //   marketExit thì bán hết, giữ tiền đến khi chỉ số trở lại trên SMA (cách của Clenow, Antonacci).
   function rotation(data, opts) {
     const costs = Object.assign({}, bt.DEFAULT_COSTS, opts.costs || {});
@@ -1217,6 +1225,7 @@
     const trend = marketTrend(mkBars, opts.marketMa);
     const trendTimes = trend ? mkBars.map(function (b) { return b.time; }) : null;
     const stats = { ceiling: 0, floor: 0, liquidity: 0, market: 0, fees: 0, slippage: 0, exposure: 0 };
+    const freq = REBALANCE.indexOf(opts.rebalance) >= 0 ? opts.rebalance : 'month';
 
     let cash = capital;
     const pos = {};
@@ -1282,7 +1291,7 @@
 
       // 3) Phiên cuối tháng (phiên sau sang tháng mới) hoặc phiên đầu tiên: chấm điểm để khớp ở phiên kế tiếp.
       const next = days[d + 1];
-      if (next != null && (d === 0 || vnMonth(next) !== vnMonth(t))) {
+      if (next != null && (d === 0 || periodKey(next, freq) !== periodKey(t, freq))) {
         const el = eligibleAt(info, syms, t, opts.minValue);
         const raw = {};
         HISTORY_FACTORS.forEach(function (k) { raw[k] = {}; });
@@ -1292,6 +1301,7 @@
         });
         const ranked = combine(raw, cw.historyWeights, el.map(function (e) { return e.s; }));
         target = ranked.slice(0, topN).map(function (r) { return r.symbol; });
+        if (opts.absMomentum) target = target.filter(function (s) { const m = raw.momentum[s]; return m != null && m > 0; });
         const up = trendAt(trend, trendTimes, t);
         if (!up) {
           stats.market++;
@@ -1476,6 +1486,7 @@
     trendScore: trendScore,
     UNIVERSES: UNIVERSES,
     MARKET_MAS: MARKET_MAS,
+    REBALANCE: REBALANCE,
     cleanRules: cleanRules,
     cleanOperand: cleanOperand,
     ruleSignals: ruleSignals,

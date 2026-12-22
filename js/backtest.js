@@ -1301,6 +1301,8 @@
     const flat = sig.flat || null; // chiến lược trong ngày: đóng vị thế cuối phiên
     const sl = opts.stopLoss > 0 ? opts.stopLoss : 0;
     const tp = opts.takeProfit > 0 ? opts.takeProfit : 0;
+    // costs.slippage: trượt giá mỗi chiều (tỷ lệ) — mua cao hơn, bán thấp hơn giá mở cửa (vị thế bán khống ngược lại).
+    const slip = costs.slippage > 0 ? Math.min(0.05, costs.slippage) : 0;
 
     let cash = capital;
     let pos = null;        // { index, price, shares, cost, fee, deposit, side: 1 (long) | −1 (short) }
@@ -1314,11 +1316,12 @@
 
       // 1) Khớp lệnh chờ ở giá mở cửa: đóng vị thế trước, rồi mở vị thế mới (đảo chiều).
       if (pending && pending.close && pos) {
-        const sp = sellProceeds(bar.open, pos.shares, costs, pos);
+        const xp = bar.open * (1 - slip * pos.side);
+        const sp = sellProceeds(xp, pos.shares, costs, pos);
         cash += sp.net;
         trades.push({
           entryIndex: pos.index, entryTime: bars[pos.index].time, entryPrice: pos.price,
-          exitIndex: i, exitTime: bar.time, exitPrice: bar.open,
+          exitIndex: i, exitTime: bar.time, exitPrice: xp,
           shares: pos.shares, buyFee: pos.fee, sellFee: sp.fee, tax: sp.tax,
           cost: pos.cost, proceeds: sp.net,
           pnl: sp.net - pos.cost, pnlPct: (sp.net - pos.cost) / pos.cost,
@@ -1328,11 +1331,12 @@
         exitReason = null;
       }
       if (pending && pending.open && !pos) {
-        const shares = maxShares(cash, bar.open, costs);
+        const ep = bar.open * (1 + slip * pending.open);
+        const shares = maxShares(cash, ep, costs);
         if (shares > 0) {
-          const bc = buyCost(bar.open, shares, costs);
+          const bc = buyCost(ep, shares, costs);
           cash -= bc.total;
-          pos = { index: i, price: bar.open, shares: shares, cost: bc.total, fee: bc.fee, deposit: bc.deposit, side: pending.open };
+          pos = { index: i, price: ep, shares: shares, cost: bc.total, fee: bc.fee, deposit: bc.deposit, side: pending.open };
         }
       }
       pending = null;

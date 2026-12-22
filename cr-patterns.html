@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="vi" data-page="cr-patterns" data-market="cr" class="auth-checking">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <script src="js/theme.js?v=20270551"></script>
+  <script src="js/clock.js?v=20270551"></script>
+  <title>Quét mẫu hình Coin · ThảoChi Stock</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="css/style.css?v=20270551">
+  <link rel="stylesheet" href="css/patterns.css?v=20270551">
+</head>
+<body class="fitpage-xl">
+  <header class="topbar">
+    <h1 class="brand"><a href="dashboard.html">ThảoChi<span>Stock</span></a></h1>
+    <span class="page-tag">Quét mẫu hình Coin</span>
+    <div class="status">
+      <span id="status-dot" class="dot"></span>
+      <span id="status-text">Đang tải…</span>
+    </div>
+    <div id="user-bar" class="user-bar"></div>
+  </header>
+
+  <div id="notice" class="notice" role="alert" hidden>
+    <span id="notice-text"></span>
+    <button id="notice-close" type="button" aria-label="Đóng thông báo">×</button>
+  </div>
+
+  <main class="ptn" data-tab="scan">
+    <!-- Bộ lọc -->
+    <form id="ptn-form" class="panel ptn-form fit-pane" autocomplete="off" novalidate>
+      <h2>Bộ lọc</h2>
+      <div id="ptn-presets" class="ptn-presets" role="group" aria-label="Bộ chọn nhanh"></div>
+      <label class="form-field"><span>Phạm vi</span><select id="ptn-scope" class="input"></select></label>
+      <button id="ptn-toggle" type="button" class="btn btn-sm ptn-toggle" aria-expanded="false" aria-controls="ptn-adv">Thêm bộ lọc ▾</button>
+      <div id="ptn-adv" class="ptn-adv">
+      <div class="form-field">
+        <span id="ptn-within-label">Báo trong</span>
+        <div id="ptn-within" class="seg" role="group" aria-labelledby="ptn-within-label">
+          <button type="button" data-v="1">Phiên cuối</button><button type="button" data-v="3">3 phiên</button><button type="button" data-v="5">5 phiên</button><button type="button" data-v="10">10 phiên</button>
+        </div>
+      </div>
+      <div class="ptn-checks">
+        <label class="ptn-check"><input id="ptn-forming" type="checkbox"><span>Kèm mẫu đang hình thành (chưa phá vỡ)</span></label>
+        <label class="ptn-check"><input id="ptn-only-forming" type="checkbox"><span>Chỉ xem mẫu đang hình thành</span></label>
+        <label class="ptn-check"><input id="ptn-live" type="checkbox"><span>Bỏ tín hiệu đã chạm cắt lỗ</span></label>
+        <label class="ptn-check"><input id="ptn-edge" type="checkbox"><span>Chỉ mẫu từng hơn trung bình thị trường</span></label>
+      </div>
+      <div class="form-field">
+        <span id="ptn-liq-label">GTGD trung bình 20 phiên từ</span>
+        <div id="ptn-liq" class="seg" role="group" aria-labelledby="ptn-liq-label"></div>
+      </div>
+      <label class="form-field"><span>Điểm tin cậy từ <b id="ptn-conf-val">0</b></span><input id="ptn-conf" class="ptn-range" type="range" min="0" max="90" step="5" value="0"></label>
+      <div id="ptn-groups" class="ptn-groups"></div>
+      <label class="form-field"><span>Dữ liệu để đếm xác suất</span><select id="ptn-days" class="input">
+        <option value="420">1 năm (nhanh)</option><option value="1130">3 năm (tải lâu hơn, đáng tin hơn)</option>
+      </select></label>
+      </div>
+    </form>
+
+    <!-- Kết quả -->
+    <section class="panel ptn-main fit-col">
+      <div class="ptn-head">
+        <nav id="ptn-tabs" class="seg ptn-tabs" role="tablist">
+          <button type="button" role="tab" data-tab="scan">Kết quả quét</button>
+          <button type="button" role="tab" data-tab="stats">Mẫu nào hiệu quả</button>
+        </nav>
+        <div class="ptn-tools">
+          <div id="ptn-view" class="seg" role="group" aria-label="Cách xem"><button type="button" data-v="table">Bảng</button><button type="button" data-v="cards">Đồ thị</button></div>
+          <button id="ptn-export" type="button" class="btn btn-sm" disabled title="Tải kết quả đang hiện dạng CSV, mở bằng Excel / Google Sheets">Xuất CSV</button>
+          <button id="ptn-reload" type="button" class="btn btn-sm">Tải lại</button>
+        </div>
+      </div>
+      <div id="ptn-progress" class="ptn-progress" hidden><span id="ptn-progress-text"></span><div class="bar"><i id="ptn-progress-bar"></i></div></div>
+      <p id="ptn-summary" class="ptn-summary dim" aria-live="polite">Đang tải…</p>
+      <div id="ptn-pane-scan" class="ptn-scroll fit-grow">
+        <table id="ptn-table" class="board ptn-table fit-sticky"><thead id="ptn-thead"></thead><tbody id="ptn-tbody"></tbody></table>
+        <div id="ptn-cards" class="ptn-cards" hidden></div>
+        <button id="ptn-more" type="button" class="btn ptn-more" hidden>Xem thêm</button>
+      </div>
+      <div id="ptn-pane-stats" class="ptn-scroll fit-grow" hidden>
+        <div class="ptn-stats-bar">
+          <div id="ptn-h" class="seg" role="group" aria-label="Số phiên giữ"><button type="button" data-v="5">Sau 5 phiên</button><button type="button" data-v="10">10 phiên</button><button type="button" data-v="20">20 phiên</button></div>
+          <div id="ptn-sdir" class="seg" role="group" aria-label="Chiều"><button type="button" data-v="1">Báo tăng</button><button type="button" data-v="-1">Báo giảm</button></div>
+        </div>
+        <div id="ptn-stats-note" class="ptn-note"></div>
+        <table class="board ptn-stats fit-sticky"><thead id="ptn-stats-head"></thead><tbody id="ptn-stats-body"></tbody></table>
+      </div>
+    </section>
+
+    <!-- Chi tiết mã -->
+    <section id="ptn-detail" class="panel ptn-detail fit-pane" aria-live="polite"></section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
+  <script src="js/config.js?v=20270551"></script>
+  <script src="js/auth.js?v=20270551"></script>
+  <script src="js/data.js?v=20270551"></script>
+  <script src="js/assets.js?v=20270551"></script>
+  <script src="js/asset-quant.js?v=20270551"></script>
+  <script src="js/markets.js?v=20270551"></script>
+  <script src="js/indicators.js?v=20270551"></script>
+  <script src="js/board.js?v=20270551"></script>
+  <script src="js/patterns.js?v=20270551"></script>
+  <script src="js/pattern-chart.js?v=20270551"></script>
+  <script src="js/patterns-page.js?v=20270551"></script>
+</body>
+</html>

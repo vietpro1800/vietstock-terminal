@@ -22,5 +22,13 @@ eq(ids(P.search('', { commands, pages })), ['page:overview', 'page:scan'], 'ô t
 eq(P.search('g', { commands, pages }).filter((x) => x.kind === 'cmd'), [], 'một chữ không hiện lệnh');
 eq(P.search('>dark', { commands }).map((x) => x.cmd), ['theme:dark'], 'từ khóa tiếng Anh');
 eq(ids(P.search('loc', { commands, pages })), ['page:scan'], 'trang vẫn tìm như cũ');
+const rec = [{ kind: 'symbol', id: 'HPG', label: 'HPG', hint: 'Đồ thị kỹ thuật', url: 'dashboard.html?symbol=HPG' }, { kind: 'page', id: 'scan', label: 'Lọc mã', url: 'scan.html' }];
+eq(ids(P.search('', { commands, pages, recent: rec })), ['symbol:HPG', 'page:scan', 'page:overview'], 'ô trống: gần đây trước, trang không lặp');
+eq(P.search('', { pages, recent: rec })[0].recent, true, 'đánh dấu gần đây');
+let L = P.remember([], { kind: 'symbol', id: 'HPG', label: 'HPG', url: 'u1' });
+L = P.remember(L, { kind: 'page', id: 'scan', label: 'Lọc mã', url: 'u2' });
+L = P.remember(L, { kind: 'symbol', id: 'HPG', label: 'HPG', url: 'u1' });
+eq(L.map((x) => x.url), ['u1', 'u2'], 'gần đây: mới nhất đầu, bỏ trùng');
+eq(P.remember(L, { kind: 'cmd', id: 'x', label: 'x' }).length, 2, 'lệnh không ghi');
 if (fail) { console.error(fail + ' lỗi'); process.exit(1); }
 console.log('Tất cả đạt.');

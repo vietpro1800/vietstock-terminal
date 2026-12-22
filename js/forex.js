@@ -667,7 +667,8 @@
   function fmtRate(pair, v) { return fmtNum(v, decimals(pair)); }
   function fmtPct(v, dp) {
     if (v == null || !isFinite(v)) return '—';
-    return (v > 0 ? '+' : '') + fmtNum(v, dp == null ? 2 : dp) + '%';
+    const d = dp == null ? 2 : dp, r = Number(v.toFixed(d));
+    return (r > 0 ? '+' : '') + fmtNum(r === 0 ? 0 : v, d) + '%'; // làm tròn còn 0 thì không kèm dấu
   }
   function fmtVnd(v) { return v == null || !isFinite(v) ? '—' : fmtNum(v, 0) + ' đ'; }
   // Số tiền VND lớn: "152,3 triệu".

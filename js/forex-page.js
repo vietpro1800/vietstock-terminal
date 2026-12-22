@@ -121,7 +121,10 @@ VST.auth.guard().then(function (ctx) {
   async function run(block, fn) {
     state.last[block] = Date.now();
     begin();
-    try { await fn(); delete state.errors[block]; } catch (e) { state.errors[block] = (e && e.message) || 'lỗi'; }
+    try { await fn(); delete state.errors[block]; } catch (e) {
+      state.errors[block] = (e && e.message) || 'lỗi';
+      state.last[block] = Math.min(state.last[block], Date.now() - REFRESH[block] + 90000); // lỗi: thử lại sớm, không chờ đủ chu kỳ dài
+    }
     end();
   }
 

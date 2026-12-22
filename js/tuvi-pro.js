@@ -504,6 +504,121 @@
     };
   }
 
+
+  // ---------- Đợt 2: tam phương tứ chính, cách cục, vận 12 tháng, xem tuổi hai người, chọn ngày theo việc ----------
+  // Tam phương tứ chính của một cung: bản cung, hai cung tam hợp, cung xung chiếu.
+  function tamPhuong(z) { return [z, mod(z + 4, 12), mod(z + 8, 12), mod(z + 6, 12)]; }
+
+  // Cách cục thường gặp quanh cung Mệnh (bản rút gọn, văn mẫu tự viết).
+  function patterns(cp) {
+    if (!cp) return [];
+    const S = cp.stars, M = cp.menh;
+    const tp = tamPhuong(M);
+    const inTp = (s) => tp.indexOf(S[s]) >= 0;
+    const at = (s, z) => S[s] === z;
+    const hoaStar = (h) => Object.keys(cp.hoa).find((s) => cp.hoa[s] === h);
+    const out = [];
+    const add = (name, tone, text) => out.push({ name: name, tone: tone, text: text });
+    const nb = [mod(M - 1, 12), mod(M + 1, 12)];
+    const giap = (a, b) => (at(a, nb[0]) && at(b, nb[1])) || (at(a, nb[1]) && at(b, nb[0]));
+    if (S['Tử Vi'] === S['Thiên Phủ'] && tp.indexOf(S['Tử Vi']) >= 0) add('Tử Phủ đồng cung', 'good', 'Hai đế tinh cùng chiếu: vững vàng, có tài quản lý, hợp vai trụ cột.');
+    if (['Tử Vi', 'Thiên Phủ', 'Vũ Khúc', 'Thiên Tướng'].every(inTp)) add('Tử Phủ Vũ Tướng', 'good', 'Mệnh có bộ sao quyền quý: hợp quản trị, tài chính, tổ chức lớn.');
+    if (['Thất Sát', 'Phá Quân', 'Tham Lang'].some((s) => at(s, M))) add('Sát Phá Tham', 'mid', 'Mệnh thuộc bộ sao biến động: dám nghĩ dám làm, đời nhiều thay đổi lớn, hợp khởi nghiệp, cạnh tranh.');
+    if (['Thiên Cơ', 'Thái Âm', 'Thiên Đồng', 'Thiên Lương'].filter(inTp).length >= 3) add('Cơ Nguyệt Đồng Lương', 'good', 'Mệnh hợp công việc ổn định, chuyên môn, tham mưu, làm công ăn lương bền bỉ.');
+    if (S['Cự Môn'] === S['Thái Dương'] && inTp('Cự Môn')) add('Cự Nhật đồng cung', 'good', 'Có tài ăn nói, danh tiếng lan xa, hợp truyền thông, giảng dạy, pháp lý.');
+    if (S['Thái Dương'] === S['Thái Âm'] && inTp('Thái Dương')) add('Nhật Nguyệt đồng cung', 'mid', 'Âm dương hội tụ: đa tài nhưng dễ phân tâm, nên chọn một hướng đi chính.');
+    if (giap('Văn Xương', 'Văn Khúc') || (inTp('Văn Xương') && inTp('Văn Khúc'))) add('Xương Khúc hội', 'good', 'Văn tinh hội chiếu: học hành, chữ nghĩa, giấy tờ thuận lợi.');
+    if (giap('Tả Phù', 'Hữu Bật') || (inTp('Tả Phù') && inTp('Hữu Bật'))) add('Tả Hữu hội', 'good', 'Có người giúp sức, dễ được cộng sự và cấp dưới ủng hộ.');
+    if (inTp('Thiên Khôi') && inTp('Thiên Việt')) add('Khôi Việt hội', 'good', 'Quý nhân phù trợ, gặp khó có người nâng đỡ.');
+    const loc = hoaStar('Lộc');
+    if (S['Thiên Mã'] === S['Lộc Tồn'] && inTp('Lộc Tồn') || (loc && S['Thiên Mã'] === S[loc] && inTp(loc))) add('Lộc Mã giao trì', 'good', 'Tiền đến nhờ đi lại, giao thương, biến động; càng năng động càng có lộc.');
+    if (loc && inTp(loc) && inTp('Lộc Tồn')) add('Song Lộc', 'good', 'Lộc Tồn và Hóa Lộc cùng chiếu: tài lộc dồi dào, giỏi tích lũy.');
+    if (['Lộc', 'Quyền', 'Khoa'].every((h) => { const s = hoaStar(h); return s && inTp(s); })) add('Tam Hóa liên châu', 'good', 'Lộc, Quyền, Khoa cùng chiếu Mệnh: có tiền, có quyền, có danh.');
+    if (at('Lộc Tồn', M)) add('Lộc Tồn thủ Mệnh', 'mid', 'Giữ tiền chắc, cẩn thận; Kình Dương, Đà La kẹp hai bên nên đôi khi cô độc, bảo thủ.');
+    if (giap('Địa Không', 'Địa Kiếp') || at('Địa Không', M) || at('Địa Kiếp', M)) add('Không Kiếp chiếu Mệnh', 'bad', 'Dễ được mất thất thường; tránh đầu cơ dồn dập, luôn có phương án dự phòng.');
+    if (giap('Kình Dương', 'Đà La') && !at('Lộc Tồn', M)) add('Kình Đà giáp Mệnh', 'bad', 'Hay gặp cản trở, cần nhẫn nại.');
+    if (at('Hỏa Tinh', M) || at('Linh Tinh', M)) add('Hỏa Linh thủ Mệnh', 'mid', 'Nóng tính, quyết đoán nhanh; hợp việc cần tốc độ, nhớ kiềm chế cảm xúc khi giao dịch.');
+    const ky = hoaStar('Kỵ');
+    if (ky && at(ky, M)) add('Hóa Kỵ thủ Mệnh', 'bad', 'Hay lo nghĩ, dễ vướng thị phi; làm chậm và kiểm tra kỹ trước khi quyết.');
+    if (cp.menhEmpty) add('Mệnh vô chính diệu', 'mid', 'Mệnh mượn sao cung đối: linh hoạt, dễ thích nghi, chịu ảnh hưởng môi trường nhiều.');
+    if (cp.palaces[M].triet || cp.palaces[M].tuan) add((cp.palaces[M].triet ? 'Triệt' : 'Tuần') + ' đóng Mệnh', 'mid', 'Tuổi trẻ nhiều trở ngại, càng về sau càng hanh thông.');
+    return out;
+  }
+
+  // Vận 12 tháng âm lịch của năm xem (Đẩu quân: từ cung lưu Thái Tuế đếm nghịch đến tháng sinh, rồi thuận đến giờ sinh = tháng Giêng).
+  function months(cp) {
+    if (!cp) return null;
+    const it = interpret(cp);
+    const v = cp.view;
+    const dauQuan = mod(v.chi - (cp.lunar.month - 1) + cp.birth.hour, 12);
+    const list = [];
+    for (let k = 1; k <= 12; k++) {
+      const z = mod(dauQuan + k - 1, 12);
+      const p = cp.palaces[z];
+      const ip = it.palaces[z];
+      const mc = monthCanChi(v.year, k);
+      let score = 50 + ip.score * 6 + (p.luuHoa.some((s) => s.hoa === 'Lộc') ? 8 : 0) - (p.luuHoa.some((s) => s.hoa === 'Kỵ') ? 8 : 0) + (p.luuLoc ? 6 : 0);
+      score = Math.max(10, Math.min(95, Math.round(score)));
+      list.push({ month: k, canChi: T.canChiName(mc.can, mc.chi), chi: z, cung: p.name, score: score, tone: score >= 62 ? 'good' : score <= 40 ? 'bad' : 'mid',
+        theme: CUNG_Y[p.name] });
+    }
+    return { dauQuan: dauQuan, list: list };
+  }
+
+  // Xem tuổi hai người (vợ chồng hoặc làm ăn): ngũ hành nạp âm, chi, can, cung phi Bát trạch. Thang 0–10.
+  const GUA_DIR = { 1: 'Bắc', 2: 'Tây Nam', 3: 'Đông', 4: 'Đông Nam', 6: 'Tây Bắc', 7: 'Tây', 8: 'Đông Bắc', 9: 'Nam' };
+  function couple(b1, b2) {
+    const c1 = T.chart(b1), c2 = T.chart(b2);
+    if (!c1 || !c2) return null;
+    const items = [];
+    const add = (name, pts, text) => items.push({ name: name, pts: pts, text: text });
+    const r = T.relation(c1.napAm.element, c2.napAm.element);
+    const elPts = { 'duoc-sinh': 2, sinh: 2, hoa: 1.5, khac: 0, 'bi-khac': 0 }[r];
+    add('Ngũ hành bản mệnh', elPts, c1.napAm.name + ' và ' + c2.napAm.name + ': ' + ({ 'duoc-sinh': c2.napAm.element + ' sinh ' + c1.napAm.element + ', tương sinh tốt',
+      sinh: c1.napAm.element + ' sinh ' + c2.napAm.element + ', tương sinh tốt', hoa: 'cùng hành, hòa hợp', khac: c1.napAm.element + ' khắc ' + c2.napAm.element + ', tương khắc',
+      'bi-khac': c2.napAm.element + ' khắc ' + c1.napAm.element + ', tương khắc' })[r] + '.');
+    const cl = chiLink(c1.year.chi, c2.year.chi);
+    const chiPts = { 'tam-hop': 2, 'luc-hop': 2, dong: 1, '': 1, 'tu-xung': 0.5, hai: 0, xung: 0 }[cl.id];
+    add('Địa chi', chiPts, 'Tuổi ' + T.CHI[c1.year.chi] + ' và ' + T.CHI[c2.year.chi] + ': ' + cl.text + '.');
+    const ch = CAN_HOP(c1.year.can, c2.year.can) ? 2 : CAN_XUNG(c1.year.can, c2.year.can) ? 0 : 1;
+    add('Thiên can', ch, T.CAN[c1.year.can] + ' và ' + T.CAN[c2.year.can] + ': ' + (ch === 2 ? 'can hợp' : ch === 0 ? 'can xung' : 'bình thường') + '.');
+    const k1 = kuaOf(c1.lunar.year, c1.birth.male), k2 = kuaOf(c2.lunar.year, c2.birth.male);
+    const idx = BAT_TRACH[k1].indexOf(GUA_DIR[k2]);
+    const btPts = [2, 2, 2, 1.5, 0.5, 0, 0, 0][idx];
+    add('Cung phi', btPts, 'Cung ' + GUA[k1] + ' gặp cung ' + GUA[k2] + ': ' + BT_NAMES[idx] + ' (' + BT_Y[idx] + ').');
+    const same = ([1, 3, 4, 9].indexOf(k1) >= 0) === ([1, 3, 4, 9].indexOf(k2) >= 0);
+    add('Nhóm mệnh', same ? 2 : 0.5, same ? 'Cùng ' + ([1, 3, 4, 9].indexOf(k1) >= 0 ? 'Đông' : 'Tây') + ' tứ mệnh: hợp hướng nhà, hướng làm việc.' : 'Khác nhóm Đông tứ / Tây tứ mệnh: chọn hướng nhà dung hòa.');
+    const score = Math.round(items.reduce((t, x) => t + x.pts, 0) * 10) / 10;
+    const verdict = score >= 8 ? 'Rất hợp' : score >= 6 ? 'Khá hợp' : score >= 4 ? 'Trung bình' : 'Kém hợp, cần nhường nhịn';
+    return { a: c1, b: c2, items: items, score: score, verdict: verdict, tone: score >= 6 ? 'good' : score >= 4 ? 'mid' : 'bad' };
+  }
+
+  // Chọn ngày theo việc trong một tháng dương lịch.
+  const PURPOSES = [
+    { id: 'trade', name: 'Mua cổ phiếu', truc: ['Khai', 'Thành', 'Mãn', 'Định'] },
+    { id: 'open', name: 'Khai trương', truc: ['Khai', 'Mãn', 'Thành'] },
+    { id: 'sign', name: 'Ký hợp đồng', truc: ['Định', 'Thành', 'Khai', 'Chấp'] },
+    { id: 'house', name: 'Mua nhà, đất', truc: ['Thành', 'Định', 'Mãn', 'Thu'] },
+    { id: 'build', name: 'Động thổ', truc: ['Định', 'Thành', 'Khai'] },
+    { id: 'wed', name: 'Cưới hỏi', truc: ['Thành', 'Định', 'Khai'] },
+    { id: 'travel', name: 'Xuất hành', truc: ['Kiến', 'Mãn', 'Thành', 'Khai'] },
+  ];
+  function pickDays(yy, mm, purposeId, birth) {
+    const pu = PURPOSES.find((x) => x.id === purposeId) || PURPOSES[0];
+    const c = birth ? T.chart(birth) : null;
+    return month(yy, mm).days.map(function (d) {
+      const why = [];
+      let ok = d.than.good && pu.truc.indexOf(d.truc.name) >= 0 && !d.ky.length;
+      if (d.than.good) why.push('hoàng đạo ' + d.than.name);
+      if (pu.truc.indexOf(d.truc.name) >= 0) why.push('trực ' + d.truc.name);
+      if (d.tu.good) why.push('sao ' + d.tu.name);
+      if (c && d.xung.chi === c.year.chi) ok = false;
+      if (pu.id === 'trade' && (d.weekday === 0 || d.weekday === 6)) ok = false;
+      const pts = (d.than.good ? 3 : 0) + (pu.truc.indexOf(d.truc.name) >= 0 ? 3 : 0) + (d.tu.good ? 2 : 0) - d.ky.length * 3;
+      return { day: d, ok: ok, pts: pts, why: why };
+    });
+  }
+
   VST.tuviPro = {
     TIET_KHI: TIET_KHI, TRUC: TRUC, TU: TU, THAN: THAN, WEEKDAYS: WEEKDAYS, TRANG_SINH: TRANG_SINH, BAC_SI: BAC_SI, THAI_TUE: THAI_TUE,
     GOOD_STARS: GOOD_STARS, BAD_STARS: BAD_STARS, CUNG_Y: CUNG_Y, STAR_Y: STAR_Y, GUA: GUA, BT_NAMES: BT_NAMES,
@@ -511,5 +626,6 @@
     jdToDate: jdToDate, day: day, dayFromMs: dayFromMs, addDays: addDays, month: month,
     chartPro: chartPro, interpret: interpret, chiLink: chiLink, kuaOf: kuaOf, pair: pair, age: age,
     industryFit: industryFit, symbolFit: symbolFit, tradeDays: tradeDays,
+    PURPOSES: PURPOSES, tamPhuong: tamPhuong, patterns: patterns, months: months, couple: couple, pickDays: pickDays,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

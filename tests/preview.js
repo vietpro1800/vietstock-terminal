@@ -38,10 +38,15 @@
     movers: { up: [{ symbol: 'GEX', pct: 0.069 }, { symbol: 'VIX', pct: 0.045 }], down: [{ symbol: 'DGC', pct: -0.041 }] },
     fg: { value: 62, label: 'Tham lam' }, mcc: 23.4, ma50: 58,
   };
+  const week = (off) => VST.bulletinWeek.collect({ indices: ['VN-Index', 'VN30', 'HNX-Index', 'UPCoM-Index'].map((n, i) => ({ name: n, bars: index.map((b) => { const k = [1, 1.1, 0.17, 0.08][i]; return { time: b.time, open: b.open * k, high: b.high * k, low: b.low * k, close: b.close * k, volume: 1 }; }) })),
+    store: { dates: dates, syms: syms }, shares: U.all.reduce((o, s, i) => { o[s] = 1e8 * (1 + (i * 7919) % 40); return o; }, {}), info: U.info, daily: dates.slice(-20).map((d, i) => ({ date: d, ex: { hose: { value: (18 + i % 6) * 1e12 }, hnx: { value: 1.4e12 }, upcom: { value: 8e11 } } })),
+    foreign: dates.slice(-20).map((d, i) => ({ date: d, net: Math.sin(i) * 4e11, buy: 2e12, sell: 2e12 })), liquid: U.all.slice(0, 150), live: false, offset: off });
   if ($('bul')) {
-    new VST.BulletinCard({ body: $('bul'), note: $('bul-note'), collect: () => bul }).update();
+    new VST.BulletinCard({ body: $('bul'), note: $('bul-note'), collect: () => bul, collectWeek: week }).update();
+    const q0 = new URLSearchParams(location.search).get('week'), wd = q0 != null ? week(+q0) : null;
+    if (wd) { Object.keys(bul).forEach((k) => delete bul[k]); Object.assign(bul, wd); }
     VST.bulletinImage.logo = '../img/icon-192.png';
-    VST.bulletinImage.render(bul, VST.bulletin.build(bul)).then((b) => { const i = new Image(); i.src = URL.createObjectURL(b); i.style.maxWidth = '100%'; $('bul-img').appendChild(i); }, (e) => { $('bul-img').textContent = 'Lỗi ảnh: ' + e.message; });
+    VST.bulletinImage.render(bul, (bul.week ? VST.bulletinWeek : VST.bulletin).build(bul)).then((b) => { const i = new Image(); i.src = URL.createObjectURL(b); i.style.maxWidth = '100%'; $('bul-img').appendChild(i); }, (e) => { $('bul-img').textContent = 'Lỗi ảnh: ' + e.message; });
   }
   // Báo cáo mã 1 trang: ?report=1 mở luôn, &doc=1 thay cả trang bằng tờ báo cáo (để xem đúng khổ A4).
   if ($('srp')) {
@@ -50,6 +55,11 @@
     VST.symbolReportView.base = '../';
     const show = () => VST.symbolReportView.open('ABC', async () => VST.sampleReport({ drift: q.get('drift') ? +q.get('drift') : undefined }));
     $('srp').addEventListener('click', show);
+    if (q.get('report') === 'watch') {
+      document.querySelector('main').textContent = '';
+      VST.symbolReportView.open('danh mục theo dõi', async () => VST.sampleWatch(+q.get('n') || 18), { script: 'watch-report.js', api: 'watchReport', file: 'DanhMuc' });
+      return;
+    }
     if (q.get('report')) { document.querySelector('main').textContent = ''; show(); return; }
   }
   if ($('bav')) new VST.BreadthAdvCard({ body: $('bav'), note: $('bav-note'), source: source }).setStore({ dates: dates, syms: syms });

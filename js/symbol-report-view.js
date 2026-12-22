@@ -1,6 +1,7 @@
 // Lớp phủ xem báo cáo mã 1 trang (js/symbol-report.js) ở trang Tổng quan: nạp js/tech-report.js + js/symbol-report.js khi bấm lần đầu,
 // vẽ báo cáo trong iframe (tài liệu riêng, css/symbol-report.css), nút In / lưu PDF (mở tab riêng rồi tự in; bị chặn pop-up thì in tại chỗ), Esc đóng.
-// VST.symbolReportView.open(collect): collect() → dữ liệu cho VST.symbolReport.build (gọi sau khi đã nạp đủ script) hoặc ném lỗi có câu tiếng Việt.
+// open(tên, collect, { script, api, file, empty }) dùng cho báo cáo khác cùng kiểu (js/watch-report.js): api = tên trong VST có build / render.
+// VST.symbolReportView.open(symbol, collect): collect() → dữ liệu cho VST.symbolReport.build (gọi sau khi đã nạp đủ script) hoặc ném lỗi có câu tiếng Việt.
 window.VST = window.VST || {};
 
 (function () {
@@ -33,7 +34,7 @@ window.VST = window.VST || {};
     box.hidden = true;
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-modal', 'true');
-    box.setAttribute('aria-label', 'Báo cáo mã một trang');
+    box.setAttribute('aria-label', 'Báo cáo');
     box.innerHTML = '<div class="srv-bar"><b class="srv-name"></b><button type="button" class="btn btn-sm" data-act="print">In / lưu PDF</button><button type="button" class="btn btn-sm" data-act="close">Đóng</button></div>' +
       '<div class="srv-body"><p class="state-msg is-loading">Đang lập báo cáo…</p><iframe title="Báo cáo mã" hidden></iframe></div>';
     document.body.appendChild(box);
@@ -54,7 +55,8 @@ window.VST = window.VST || {};
   }
   function close() { box.hidden = true; document.documentElement.classList.remove('srv-open'); if (back) back.focus(); }
 
-  async function open(symbol, collect) {
+  async function open(symbol, collect, o) {
+    o = o || {};
     ensure();
     back = document.activeElement;
     html = '';
@@ -66,18 +68,23 @@ window.VST = window.VST || {};
     document.documentElement.classList.add('srv-open');
     box.querySelector('[data-act="close"]').focus();
     try {
+      await need('indicators.js', () => !!VST.indicators);
       await need('tech-report.js', () => !!VST.techReport);
       await need('symbol-report.js', () => !!VST.symbolReport);
-      const r = VST.symbolReport.build(await collect());
-      if (!r) throw new Error('Mã này chưa đủ 60 phiên giao dịch để lập báo cáo.');
-      name = 'BaoCao_' + symbol + '_' + new Date((r.tech.date + 7 * 3600) * 1000).toISOString().slice(0, 10);
-      html = VST.symbolReport.render(r, { logo: abs(VST.symbolReportView.base + 'img/icon-192.png') });
+      if (o.script) await need(o.script, () => !!VST[o.api]);
+      const api = VST[o.api || 'symbolReport'];
+      const r = api.build(await collect());
+      if (!r) throw new Error(o.empty || 'Mã này chưa đủ 60 phiên giao dịch để lập báo cáo.');
+      name = 'BaoCao_' + (o.file || symbol) + '_' + new Date(((r.tech || r).date + 7 * 3600) * 1000).toISOString().slice(0, 10);
+      html = api.render(r, { logo: abs(VST.symbolReportView.base + 'img/icon-192.png') });
       fr.srcdoc = doc(html);
       fr.onload = function () { try { fr.contentDocument.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); }); } catch (e) { /* bỏ qua */ } };
       msg.hidden = true; fr.hidden = false; pb.disabled = false;
     } catch (e) {
       msg.className = 'state-msg is-error';
-      msg.textContent = (e && e.message) || 'Không lập được báo cáo.';
+      // Lỗi lập trình (TypeError…) không hiện nguyên văn tiếng Anh cho người dùng.
+      if (e instanceof TypeError || e instanceof ReferenceError) console.error(e);
+      msg.textContent = (e && e.message && !(e instanceof TypeError || e instanceof ReferenceError) && e.message) || 'Không lập được báo cáo này. Thử tải lại trang rồi bấm lại.';
     }
   }
 

@@ -1,0 +1,98 @@
+// Báo cáo danh mục theo dõi (nút "Báo cáo danh mục" ở thẻ Bản tin thị trường, Tổng quan) — hàm thuần, chạy được trong Node.
+// Mỗi mã một dòng trên tờ A4: giá, % 1 phiên / 1 tuần / 1 tháng, xu hướng, RSI, khối lượng, khoảng cách tới hỗ trợ và kháng cự, điểm kỹ thuật
+// (VST.symbolReport.scoreTech); phía trên là nhận xét cả danh mục và các mã cần chú ý. Quy tắc cố định, không gọi mô hình AI.
+// build({ items: [{ symbol, exchange, industry, bars }], index (nến VN-Index), missing: [mã không có dữ liệu], created }) → r | null; render(r, { logo }) → HTML (css/symbol-report.css, lớp wr-).
+window.VST = window.VST || {};
+
+(function () {
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+  const nf = (v, d) => (v == null || !isFinite(v) ? '–' : v.toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d }));
+  const pc = (v) => (v == null || !isFinite(v) ? '–' : (v > 0 ? '+' : v < 0 ? '−' : '') + nf(Math.abs(v) * 100, 1) + '%');
+  const cls = (v) => (v > 0 ? 'up' : v < 0 ? 'dn' : '');
+  const join = (a) => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' và ' + a[a.length - 1]);
+  const ret = (b, k) => (b.length > k ? b[b.length - 1].close / b[b.length - 1 - k].close - 1 : null);
+  const avg = (l) => { const a = l.filter((x) => x != null && isFinite(x)); return a.length ? a.reduce((x, y) => x + y, 0) / a.length : null; };
+  const STATE = { up: ['Tăng', 'up'], pullback: ['Điều chỉnh', 'rf'], recover: ['Hồi phục', 'up'], side: ['Đi ngang', 'rf'], rebound: ['Hồi kỹ thuật', 'rf'], down: ['Giảm', 'dn'] };
+  const MAX = 30;
+
+  function row(x, index) {
+    if (!x.bars || x.bars.length < 60) return null;
+    const t = VST.techReport.analyze(x.bars, { symbol: x.symbol, exchange: x.exchange || 'hose', index: index });
+    const g = VST.symbolReport.scoreTech({ tech: t, bars: x.bars, index: index });
+    const c = x.bars, n = c.length, prev = c[n - 2].close, s20 = c.slice(-21, -1).reduce((a, b) => a + b.close, 0) / 20;
+    const sup = t.supP && t.supP[0], res = t.kc1;
+    const tags = [];
+    if (t.ma20 && prev <= s20 && t.close > t.ma20) tags.push(['up', 'vừa vượt MA20']);
+    if (t.ma20 && prev >= s20 && t.close < t.ma20) tags.push(['dn', 'vừa mất MA20']);
+    const hi = Math.max.apply(null, c.slice(-21, -1).map((b) => b.high)), lo = Math.min.apply(null, c.slice(-21, -1).map((b) => b.low));
+    if (t.close > hi) tags.push(['up', 'vượt đỉnh 20 phiên']);
+    if (t.close < lo) tags.push(['dn', 'thủng đáy 20 phiên']);
+    if (t.volRatio >= 2) tags.push([t.chg1 >= 0 ? 'up' : 'dn', 'khối lượng gấp ' + nf(t.volRatio, 1) + ' lần']);
+    if (t.rsi >= 75) tags.push(['rf', 'quá mua']);
+    if (t.rsi <= 25) tags.push(['rf', 'quá bán']);
+    if (!tags.length && sup && sup.d > -0.02 && t.state.id !== 'down') tags.push(['rf', 'sát hỗ trợ ' + nf(sup.p, 2)]);
+    if (!tags.length && res && res.d < 0.02) tags.push(['rf', 'sát kháng cự ' + nf(res.p, 2)]);
+    return { symbol: x.symbol, industry: x.industry || '', close: t.close, d1: ret(c, 1), w1: ret(c, 5), m1: ret(c, 21), m3: ret(c, 63), state: t.state.id, rsi: t.rsi, vol: t.volRatio,
+      sup: sup ? sup.p : null, supD: sup ? sup.d : null, res: res ? res.p : null, resD: res ? res.d : null, stop: t.plan.stop, score: g.score, rel: g.rel, tags: tags, date: t.date, spark: c.slice(-60).map((b) => b.close) };
+  }
+
+  function build(d) {
+    if (!d || !d.items) return null;
+    const missing = (d.missing || []).slice(), rows = [];
+    d.items.slice(0, MAX).forEach(function (x) { const r = row(x, d.index); if (r) rows.push(r); else missing.push(x.symbol); });
+    if (!rows.length) return null;
+    rows.sort((a, b) => b.score - a.score || (b.m1 || 0) - (a.m1 || 0));
+    const n = rows.length, up = rows.filter((r) => r.state === 'up' || r.state === 'recover').length, dn = rows.filter((r) => r.state === 'down').length;
+    const ix = d.index && d.index.length > 25 ? { d1: ret(d.index, 1), w1: ret(d.index, 5), m1: ret(d.index, 21), m3: ret(d.index, 63) } : null;
+    const mean = { d1: avg(rows.map((r) => r.d1)), w1: avg(rows.map((r) => r.w1)), m1: avg(rows.map((r) => r.m1)), m3: avg(rows.map((r) => r.m3)), score: Math.round(avg(rows.map((r) => r.score))) };
+    const r = { rows: rows, missing: missing, extra: Math.max(0, d.items.length - MAX), ix: ix, mean: mean, up: up, down: dn, date: Math.max.apply(null, rows.map((x) => x.date)), created: d.created };
+    r.text = text(r);
+    return r;
+  }
+
+  function text(r) {
+    const n = r.rows.length, o = [];
+    o.push(r.up + '/' + n + ' mã đang trong xu hướng tăng hoặc hồi phục, ' + r.down + ' mã trong xu hướng giảm; điểm kỹ thuật trung bình ' + r.mean.score + '/100.');
+    if (r.ix && r.mean.m1 != null) {
+      const k = r.mean.m1 - r.ix.m1;
+      o.push('Một tháng qua các mã tăng giảm trung bình ' + pc(r.mean.m1) + ', ' + (Math.abs(k) < 0.005 ? 'ngang VN-Index' : (k > 0 ? 'mạnh hơn' : 'yếu hơn') + ' VN-Index ' + nf(Math.abs(k) * 100, 1) + ' điểm %') + '.');
+    }
+    if (n >= 4) {
+      const best = r.rows.filter((x) => x.score >= 60).slice(0, 3), weak = r.rows.filter((x) => x.score < 40).slice(-3).reverse();
+      if (best.length) o.push('Khỏe nhất: ' + join(best.map((x) => x.symbol + ' (' + x.score + ')')) + '.');
+      if (weak.length) o.push('Yếu nhất: ' + join(weak.map((x) => x.symbol + ' (' + x.score + ')')) + ', nên xem lại lý do nắm giữ.');
+    }
+    // Trùng ngành: ≥ 40% số mã (tối thiểu 3) cùng một ngành.
+    const by = {};
+    r.rows.forEach((x) => { if (x.industry) (by[x.industry] = by[x.industry] || []).push(x.symbol); });
+    const top = Object.keys(by).sort((a, b) => by[b].length - by[a].length)[0];
+    if (top && by[top].length >= 3 && by[top].length >= n * 0.4) o.push('Danh mục nghiêng về ngành ' + top + ' với ' + by[top].length + ' mã, các mã này thường tăng giảm cùng nhau.');
+    return o.join(' ');
+  }
+
+  function spark(a) {
+    const lo = Math.min.apply(null, a), hi = Math.max.apply(null, a), k = hi > lo ? 18 / (hi - lo) : 0;
+    return '<svg class="wsp ' + (a[a.length - 1] >= a[0] ? 'up' : 'dn') + '" viewBox="0 0 60 20" aria-hidden="true"><path d="' + a.map((v, i) => (i ? 'L' : 'M') + (i / (a.length - 1) * 59 + 0.5).toFixed(1) + ' ' + (19 - (v - lo) * k).toFixed(1)).join('') + '"/></svg>';
+  }
+
+  function render(r, o) {
+    o = o || {};
+    const p = (n) => String(n).padStart(2, '0'), dt = (t) => { const d = new Date((t + 7 * 3600) * 1000); return p(d.getUTCDate()) + '/' + p(d.getUTCMonth() + 1) + '/' + d.getUTCFullYear(); };
+    const G = VST.symbolReport.grade, c = (v) => '<td class="n ' + cls(v) + '">' + pc(v) + '</td>';
+    const lv = (v, d) => '<td class="n">' + nf(v, 2) + (d != null ? ' <small>' + pc(d) + '</small>' : '') + '</td>';
+    const note = r.rows.filter((x) => x.tags.length);
+    const sum = (name, m) => '<tr class="wsum"><td colspan="3">' + name + '</td>' + c(m.d1) + c(m.w1) + c(m.m1) + c(m.m3) + '<td colspan="5"></td><td class="n">' + (m.score != null ? m.score : '') + '</td></tr>';
+    return '<article class="srp wr">' +
+      '<header class="hd"><div class="br">' + (o.logo ? '<img src="' + esc(o.logo) + '" alt="">' : '') + '<b>ThảoChi Stock</b><span>Báo cáo danh mục theo dõi</span></div><div class="dt">Dữ liệu phiên ' + dt(r.date) + '</div></header>' +
+      '<section class="tx"><div class="main ' + G(r.mean.score).id + '"><h2>Nhận xét chung</h2><p>' + esc(r.text) + '</p></div></section>' +
+      '<div class="wscroll"><table class="wt"><thead><tr><th>Mã</th><th>60 phiên</th><th>Giá</th><th>1 phiên</th><th>1 tuần</th><th>1 tháng</th><th>3 tháng</th><th>Xu hướng</th><th>RSI</th><th>KL/TB</th><th>Hỗ trợ</th><th>Kháng cự</th><th>Điểm</th></tr></thead><tbody>' +
+      r.rows.map((x) => '<tr><td><b>' + esc(x.symbol) + '</b></td><td>' + spark(x.spark) + '</td><td class="n">' + nf(x.close, 2) + '</td>' + c(x.d1) + c(x.w1) + c(x.m1) + c(x.m3) + '<td class="st ' + STATE[x.state][1] + '">' + STATE[x.state][0] + '</td><td class="n">' + nf(x.rsi, 0) + '</td><td class="n">' + nf(x.vol, 1) + '</td>' +
+        lv(x.sup, x.supD) + lv(x.res, x.resD) + '<td class="n"><span class="wsc ' + G(x.score).id + '">' + x.score + '</span></td></tr>').join('') +
+      sum('Trung bình danh mục', r.mean) + (r.ix ? sum('VN-Index', r.ix) : '') + '</tbody></table></div>' +
+      (note.length ? '<section class="bx"><h2>Mã cần chú ý</h2><ul class="wn">' + note.map((x) => '<li><b>' + esc(x.symbol) + '</b> ' + x.tags.map((t) => '<span class="' + t[0] + '">' + esc(t[1]) + '</span>').join(', ') + '</li>').join('') + '</ul></section>' : '') +
+      '<footer>Tạo tự động ngày ' + dt(r.created || r.date) + ' theo quy tắc cố định. Điểm kỹ thuật 0–100 gồm xu hướng, động lượng và sức mạnh so với VN-Index. Giá theo nghìn đồng, hỗ trợ và kháng cự kèm khoảng cách tới giá hiện tại.' +
+        (r.missing.length ? ' Chưa đủ dữ liệu: ' + esc(r.missing.join(', ')) + '.' : '') + (r.extra ? ' Chỉ xét ' + MAX + ' mã đầu của danh mục.' : '') + ' Chỉ để tham khảo, không phải lời khuyên mua bán.</footer></article>';
+  }
+
+  VST.watchReport = { build: build, render: render, MAX: MAX };
+})();
