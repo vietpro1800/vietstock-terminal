@@ -88,6 +88,8 @@ test('lá số mở rộng: phụ tinh, vòng, đại vận, tiểu hạn, lưu 
   eq(cp.stars['Long Trì'], 4); eq(cp.stars['Phượng Các'], 10);
   eq(cp.stars['Cô Thần'], 2); eq(cp.stars['Quả Tú'], 10);
   eq(cp.triet.join(','), '8,9');
+  eq(cp.menhChu, 'Lộc Tồn'); // Mệnh ở Dần
+  eq(cp.thanChu, 'Hỏa Tinh'); // năm Tý
   eq(cp.tuan.join(','), '10,11');
   // Mệnh ở Dần (tháng 1, giờ Tý), đại vận Mệnh = số Cục.
   eq(cp.menh, 2);
