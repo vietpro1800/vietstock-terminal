@@ -207,6 +207,9 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   - `js/pane-max.js` — **phóng to khung** (`VST.paneMax`): nạp ngay trước `tips.js`; máy tính có chuột từ 900px, nhấn đúp vào h2 đầu tiên của một `.panel` → khung `.pane-maxed` phủ vùng trang
     (chỗ cũ giữ bằng `.pane-ph` chép vị trí lưới / kích thước), nút `.pane-max-x` "Thu nhỏ" / Esc / nhấn đúp lần nữa để trả lại; phát `resize` cho biểu đồ đo lại.
     Không áp ở Đồ thị kỹ thuật (`body.fa`) và khung có `data-no-max`.
+  - `js/sym-menu.js` — **menu chuột phải trên mã** (`VST.symMenu`): nạp ngay sau `tips.js`; máy tính có chuột, chuột phải / phím menu vào phần tử có `data-sym` hoặc `data-symbol`
+    → Đồ thị kỹ thuật, Tổng quan mã (VN `overview.html`, Mỹ `us.html`), Phân tích hội chẩn, Thêm vào danh mục theo dõi (`vst.board.v1`), Sao chép mã; Shift + chuột phải = menu gốc.
+    Trang Coin (`data-market="cr"`) bỏ qua; Forex chỉ Đồ thị + Sao chép. Mã mới hiện trên trang nên gắn `data-sym` để có menu. Kiểm thử: `node tests/sym-menu.test.js`.
     Tiêu đề cột sắp xếp được: đặt `data-sort` (+ `aria-sort` khi đang xếp) trên `th` trong `.panel` là tự có con trỏ tay, màu nhấn cột đang xếp, ↕ khi rê chuột.
     Trạng thái đang tải / trống / lỗi trong ô dùng `.state-msg is-loading|is-empty|is-error` (thay `<p class="dim">Đang tải…`).
   - `js/config.js` — hằng số cấu hình (danh sách mã, chu kỳ làm mới, khung thời gian).
