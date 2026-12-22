@@ -177,7 +177,7 @@ window.VST = window.VST || {};
       if (p === null) { el.innerHTML = '<p class="dim">Không áp dụng cho chỉ số / hợp đồng tương lai / mã chưa có ngành.</p>'; return; }
       if (!p || p.loading) { el.innerHTML = skeleton(5); return; }
       if (p.error) { el.innerHTML = '<p class="dim">Chưa tải được số liệu cùng ngành: ' + esc(p.error) + '</p>'; return; }
-      if (!p.rows.length) { el.innerHTML = '<p class="dim">Chưa có số liệu cùng ngành.</p>'; return; }
+      if (!p.rows.length) { el.innerHTML = '<p class="state-msg is-empty">Chưa có số liệu cùng ngành.</p>'; return; }
       const sym = this.symbol;
       const head = '<p class="ov-s-sub dim">' + esc(p.sector) + (p.rank ? ' · ' + esc(sym) + ' đứng thứ ' + p.rank + '/' + p.count + ' theo vốn hóa' : '') + '</p>';
       const cell = (v) => '<td class="num">' + ratioPct(v) + '</td>';
@@ -645,7 +645,7 @@ window.VST = window.VST || {};
     renderPerf() {
       const el = $('ov-s-perfbody');
       if (!this.bars) { el.innerHTML = skeleton(4); return; }
-      if (!this.bars.length) { el.innerHTML = '<p class="dim">Chưa có dữ liệu.</p>'; return; }
+      if (!this.bars.length) { el.innerHTML = '<p class="state-msg is-empty">Chưa có dữ liệu.</p>'; return; }
       const q = this.quote();
       const mine = ov.perf(this.bars, q && q.price);
       const isIndex = this.symbol === this.cfg.backtest.indexSymbol;
@@ -690,7 +690,7 @@ window.VST = window.VST || {};
     renderRange() {
       const el = $('ov-s-rangebody');
       if (!this.bars) { el.innerHTML = skeleton(3); return; }
-      if (!this.bars.length) { el.innerHTML = '<p class="dim">Chưa có dữ liệu.</p>'; return; }
+      if (!this.bars.length) { el.innerHTML = '<p class="state-msg is-empty">Chưa có dữ liệu.</p>'; return; }
       const q = this.quote();
       const last = this.bars[this.bars.length - 1];
       const dayLo = Math.min(last.low, q.price), dayHi = Math.max(last.high, q.price);
@@ -911,7 +911,7 @@ window.VST = window.VST || {};
     // Khung giữ nguyên giữa các lần vẽ (danh sách khớp lệnh cuộn được, không bị nhảy về đầu khi có tin mới).
     renderBook() {
       const el = $('ov-s-bookbody');
-      if (this.kind() !== 'stock') { el.innerHTML = '<p class="dim">Không có sổ lệnh cho chỉ số / hợp đồng tương lai.</p>'; return; }
+      if (this.kind() !== 'stock') { el.innerHTML = '<p class="state-msg is-empty">Không có sổ lệnh cho chỉ số / hợp đồng tương lai.</p>'; return; }
       if (!el.querySelector('.ov-tape')) {
         el.innerHTML = '<div class="ov-book-top"></div><h3 class="ov-sub-h ov-tape-h">Khớp lệnh trong phiên</h3>' +
           '<div class="ov-tape"><table class="ov-book"><thead><tr><th>Giờ</th><th class="num">Giá</th><th class="num">KL</th><th>M/B</th></tr></thead>' +
@@ -930,7 +930,7 @@ window.VST = window.VST || {};
       const c = (p) => (p > 0 && ref ? dirClass(p - ref) : '');
       const p = (v) => (v > 0 ? num(v, 2) : '–');
       if (!q) {
-        top.innerHTML = '<p class="dim">Chưa có dữ liệu realtime (ngoài giờ giao dịch hoặc đang kết nối bảng giá).</p>';
+        top.innerHTML = '<p class="state-msg is-empty">Chưa có dữ liệu realtime (ngoài giờ giao dịch hoặc đang kết nối bảng giá).</p>';
       } else {
         const rows = [0, 1, 2].map(function (i) {
           const b = q.bids[i] || {}, a = q.asks[i] || {};

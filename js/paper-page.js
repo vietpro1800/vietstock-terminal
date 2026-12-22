@@ -210,7 +210,7 @@ VST.auth.guard().then(function (ctx) {
   function renderList() {
     if (!state.list) return;
     if (!state.list.length) {
-      $('pp-list').innerHTML = '<p class="dim">Chưa có danh mục nào. Nhấn "Tạo danh mục" để bắt đầu.</p>';
+      $('pp-list').innerHTML = '<p class="state-msg is-empty">Chưa có danh mục nào. Nhấn "Tạo danh mục" để bắt đầu.</p>';
       return;
     }
     $('pp-list').innerHTML = state.list.map(function (p) {
