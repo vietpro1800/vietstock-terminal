@@ -682,6 +682,23 @@ VST.auth.guard().then(function (ctx) {
       const avg = v.reduce((t, r) => t + r.pnl, 0) / v.length;
       return label + ': ' + win + '/' + v.length + ' đang có lợi, TB <b class="' + cls(avg) + '">' + fmtPct(avg, true) + '</b>';
     };
+    // Chiến lược báo Mua hiệu quả nhất / kém nhất trong khung đang xem (cần ≥ 5 tín hiệu đã qua ít nhất 3 phiên, chưa trừ phí ~0,4% khứ hồi).
+    const by = {};
+    buys.forEach((r) => {
+      if (r.pnl == null || r.sessions < 3) return;
+      const k = r.sig.strategy;
+      (by[k] = by[k] || []).push(r.pnl);
+    });
+    const ranked = Object.keys(by).filter((k) => by[k].length >= 5).map((k) => ({
+      k: k, n: by[k].length, avg: by[k].reduce((t, x) => t + x, 0) / by[k].length,
+      win: by[k].filter((x) => x > 0).length / by[k].length,
+    })).sort((a, b) => b.avg - a.avg);
+    const stName = (k) => esc(bt.STRATEGIES[k].no + '. ' + bt.STRATEGIES[k].name);
+    const bestWorst = ranked.length >= 2
+      ? 'Mua hiệu quả nhất: ' + stName(ranked[0].k) + ' (' + ranked[0].n + ' tín hiệu, TB <b class="' + cls(ranked[0].avg) + '">' + fmtPct(ranked[0].avg, true) +
+        '</b>, ' + Math.round(ranked[0].win * 100) + '% có lợi); kém nhất: ' + stName(ranked[ranked.length - 1].k) + ' (TB <b class="' +
+        cls(ranked[ranked.length - 1].avg) + '">' + fmtPct(ranked[ranked.length - 1].avg, true) + '</b>). Chưa trừ phí, thuế khoảng 0,4% khứ hồi'
+      : '';
     const scope = SCOPES.find((s) => s.id === state.scope) || SCOPES[0];
     const failed = state.failed.filter((s) => scopeSymbols(state.scope).indexOf(s) >= 0).length;
     $('sg-summary').innerHTML = [
@@ -690,7 +707,7 @@ VST.auth.guard().then(function (ctx) {
       stat(buys, 'Mua'),
       stat(sells, 'Bán'),
       failed ? failed + ' mã không tải được' : '',
-    ].filter(Boolean).join(' · ');
+    ].filter(Boolean).join(' · ') + (bestWorst ? '<br><span class="small">' + bestWorst + '.</span>' : '');
   }
 
   // ---------- Tiện ích ----------

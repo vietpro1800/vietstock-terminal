@@ -930,6 +930,23 @@
     return { years: ys.length, positive: pos, beat: cmp ? beat : null, compared: cmp };
   }
 
+  // Kết quả theo trạng thái thị trường: lợi nhuận ngày của đường vốn chia theo chỉ số trên / dưới SMA n ở phiên trước đó.
+  // Trả { n, up: { days, ann }, down: { days, ann } } (ann = lợi nhuận năm hóa hình học, null khi < 20 phiên) hoặc null.
+  function regimeSplit(equity, market, n, ppy) {
+    const trend = marketTrend(market, n || 200);
+    if (!trend || !equity || equity.length < 3) return null;
+    const times = market.map(function (b) { return b.time; });
+    const acc = { up: { days: 0, log: 0 }, down: { days: 0, log: 0 } };
+    for (let i = 1; i < equity.length; i++) {
+      if (!(equity[i - 1].value > 0) || !(equity[i].value > 0)) continue;
+      const k = trendAt(trend, times, equity[i - 1].time) ? 'up' : 'down';
+      acc[k].days++;
+      acc[k].log += Math.log(equity[i].value / equity[i - 1].value);
+    }
+    const ann = function (a) { return a.days >= 20 ? Math.exp(a.log / a.days * (ppy || 252)) - 1 : null; };
+    return { n: n || 200, up: { days: acc.up.days, ann: ann(acc.up) }, down: { days: acc.down.days, ann: ann(acc.down) } };
+  }
+
   // ---------- Monte Carlo trên các lệnh đã đóng ----------
   // Lấy mẫu có hoàn lại `n` lần chuỗi lệnh (cùng số lệnh), mỗi lệnh làm vốn thay đổi fraction × lãi% của lệnh (fraction =
   // tỷ trọng mỗi lệnh). Gần đúng: bỏ qua việc nhiều lệnh chạy song song. Trả về phân vị lợi nhuận cuối, sụt giảm tối đa và
@@ -1498,6 +1515,7 @@
     summary: summary,
     monteCarlo: monteCarlo,
     consistency: consistency,
+    regimeSplit: regimeSplit,
     optCandidates: optCandidates,
     wfoSplits: wfoSplits,
     optScore: optScore,
