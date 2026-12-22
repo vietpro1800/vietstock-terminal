@@ -63,6 +63,12 @@
     if (q.get('report')) { document.querySelector('main').textContent = ''; show(); return; }
   }
   if ($('bav')) new VST.BreadthAdvCard({ body: $('bav'), note: $('bav-note'), source: source }).setStore({ dates: dates, syms: syms });
+  if ($('mtm')) { // 6 năm nến giả lập có khối lượng
+    let p = 900; const long = [];
+    for (let t = Date.UTC(2020, 11, 22); t < Date.UTC(2026, 11, 22); t += 86400000) { const w = new Date(t).getUTCDay(); if (!w || w > 5) continue; const c = nrm() * 0.016 + Math.sin(long.length / 70) * 0.0022 + 0.0003, o = p; p *= 1 + c; long.push({ time: t / 1000, open: o, high: Math.max(o, p) * 1.004, low: Math.min(o, p) * 0.996, close: p, volume: 6e8 * (0.7 + r() * 0.5 + Math.abs(c) * 12) }); }
+    const card = new VST.MarketTimingCard({ body: $('mtm'), note: $('mtm-note'), source: { getHistory: async () => long } });
+    card.visible = true; card.start();
+  }
   if ($('rsr')) new VST.RsRatingCard({ body: $('rsr'), note: $('rsr-note'), values: () => { const o = {}; U.all.forEach((s, i) => { o[s] = (i * 7919 % 300) * 1e8; }); return o; }, index: () => index.map((b, i) => ({ date: dates[i], close: b.close })) }).setStore({ dates: dates, syms: syms });
   if ($('sfl')) new VST.SectorFlowCard({ body: $('sfl'), note: $('sfl-note'), source: { load: async () => days }, dates: () => dates }).start();
 })();
