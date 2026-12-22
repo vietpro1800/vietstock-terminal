@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Kiểm tra nguồn dữ liệu · ThảoChi Stock</title>
+</head>
+<body>
+  <!-- Trang kỹ thuật: thử từng nguồn dữ liệu công khai có gọi được từ trình duyệt (CORS) không. Không có dữ liệu riêng tư. -->
+  <h1>Kiểm tra nguồn dữ liệu</h1>
+  <pre id="out">Đang thử…</pre>
+  <pre id="ws">WebSocket: đang thử…</pre>
+  <pre id="dump"></pre>
+  <script>
+    (function () {
+      var ssi = 'https://iboard-query.ssi.com.vn';
+      var now = Math.floor(Date.now() / 1000);
+      var range = '&from=' + (now - 8 * 86400) + '&to=' + now;
+      var cw = ssi + '/stock/cw/hose';
+      var list = [
+        ['SSI chứng quyền', cw],
+        ['SSI chứng quyền v2', ssi + '/v2/stock/type/w/hose'],
+        ['SSI chứng quyền qua allorigins', 'https://api.allorigins.win/raw?url=' + encodeURIComponent(cw)],
+        ['SSI chứng quyền qua codetabs', 'https://api.codetabs.com/v1/proxy/?quest=' + encodeURIComponent(cw)],
+        ['SSI một mã chứng quyền', ssi + '/stock/CVIC2613'],
+        ['SSI phái sinh', ssi + '/stock/exchange/fu'],
+        ['SSI phái sinh v2', ssi + '/v2/stock/type/d/hnx'],
+        ['SSI nhóm VN30F', ssi + '/stock/group/VN30F'],
+        ['SSI một HĐTL', ssi + '/stock/41I1H1000'],
+        ['VNDirect danh sách chứng quyền', 'https://api-finfo.vndirect.com.vn/v4/stocks?q=status:listed~type:COVERED_WARRANT&size=2'],
+        ['VNDirect nến chứng quyền', 'https://dchart-api.vndirect.com.vn/dchart/history?resolution=D&symbol=CVIC2613' + range],
+        ['VNDirect nến VN30F1M', 'https://dchart-api.vndirect.com.vn/dchart/history?resolution=D&symbol=VN30F1M' + range],
+        ['VNDirect nến VN30F1Q', 'https://dchart-api.vndirect.com.vn/dchart/history?resolution=D&symbol=VN30F1Q' + range],
+        ['VNDirect nến VN30F2Q', 'https://dchart-api.vndirect.com.vn/dchart/history?resolution=D&symbol=VN30F2Q' + range],
+        ['VNDirect nến 41I1H1000', 'https://dchart-api.vndirect.com.vn/dchart/history?resolution=D&symbol=41I1H1000' + range],
+        ['DNSE nến VN30F1M', 'https://services.entrade.com.vn/chart-api/v2/ohlcs/derivative?symbol=VN30F1M&resolution=1D' + range],
+      ];
+      var out = document.getElementById('out');
+      out.textContent = '';
+      var dumped = false;
+      function dump(json) {
+        var rows = json && json.data && (json.data.coveredWarrantData || json.data);
+        if (dumped || !Array.isArray(rows) || rows.length < 50) return;
+        dumped = true;
+        document.getElementById('dump').textContent = rows.length + ' chứng quyền\n' + rows.map(function (o) {
+          return [o.stockSymbol, o.issuerName, o.exercisePrice, String(o.exerciseRatio || '').replace(':1', ''), o.maturityDate, o.lastTradingDate, o.coveredWarrantType].join('|');
+        }).join('\n');
+      }
+      list.forEach(function (it) {
+        var t0 = Date.now();
+        fetch(it[1]).then(function (r) {
+          return r.text().then(function (t) {
+            out.textContent += it[0] + ': HTTP ' + r.status + ', ' + t.length + ' ký tự, ' + (Date.now() - t0) + ' ms: ' + t.slice(0, 700) + '\n\n';
+            try { dump(JSON.parse(t)); } catch (e) { /* không phải JSON */ }
+          });
+        }, function (e) {
+          out.textContent += it[0] + ': BỊ CHẶN (' + e.message + '), ' + (Date.now() - t0) + ' ms\n\n';
+        });
+      });
+      var wsEl = document.getElementById('ws'), got = {};
+      try {
+        var ws = new WebSocket('wss://iboard-pushstream.ssi.com.vn/realtime');
+        ws.onopen = function () {
+          wsEl.textContent = 'WebSocket: mở\n';
+          ws.send(JSON.stringify({ type: 'sub', topic: 'stockRealtimeBySymbolsAndBoards',
+            variables: { symbols: ['CVIC2613', 'CHPG2640', 'HPG', '41I1H1000', '41I1H2000', 'VN30F1M', 'VN30F2701'], boardIds: ['MAIN'] }, component: 'priceTableEquities' }));
+        };
+        ws.onmessage = function (ev) {
+          var k = String(ev.data).slice(0, 40).split('|').slice(0, 2).join('|');
+          if (got[k]) return;
+          got[k] = true;
+          wsEl.textContent += String(ev.data).slice(0, 900) + '\n';
+        };
+        ws.onerror = function () { wsEl.textContent += 'WebSocket: lỗi\n'; };
+        ws.onclose = function (e) { wsEl.textContent += 'WebSocket: đóng ' + e.code + '\n'; };
+      } catch (e) { wsEl.textContent = 'WebSocket: ' + e.message; }
+    })();
+  </script>
+</body>
+</html>
