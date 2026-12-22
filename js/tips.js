@@ -68,6 +68,12 @@
 
   function restore(el) {
     if (!el) return;
+    if (el.getAttribute('data-vst-auto')) { // chú thích tự sinh cho chữ bị cắt "…": không trả title
+      el.removeAttribute('data-vst-auto');
+      el.removeAttribute('data-vst-tip');
+      if (el.getAttribute('aria-describedby') === 'vst-tip') el.removeAttribute('aria-describedby');
+      return;
+    }
     const t = el.getAttribute('data-vst-tip');
     if (t != null) {
       // Code khác vừa đặt title mới trong lúc rê chuột thì giữ bản mới.
@@ -135,10 +141,35 @@
     timer = setTimeout(() => { if (my === seq) show(el); }, wait);
   }
 
+  // Chữ bị cắt bằng "…" (text-overflow: ellipsis) mà không có title → chú thích hiện đủ chữ.
+  function truncated(node) {
+    let el = node && node.nodeType === 1 ? node : null;
+    for (let i = 0; el && i < 3; i++, el = el.parentElement) {
+      if (el === document.body) return null;
+      if (el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0) {
+        const cs = getComputedStyle(el);
+        if (cs.textOverflow === 'ellipsis' && cs.overflowX !== 'visible') {
+          const text = (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
+          return text && text.length <= 600 ? { el: el, text: text } : null;
+        }
+      }
+    }
+    return null;
+  }
+
   document.addEventListener('pointerover', (e) => {
     if (e.pointerType !== 'mouse' || !fine.matches) return;
     const el = target(e.target);
-    if (!el) { if (cur && !cur.contains(e.target)) hide(); return; }
+    if (!el) {
+      if (cur && !cur.contains(e.target)) hide();
+      const t = cur ? null : truncated(e.target);
+      if (t && !t.el.closest('[data-native-tip], canvas, svg')) {
+        t.el.setAttribute('title', t.text);
+        t.el.setAttribute('data-vst-auto', '1');
+        begin(t.el);
+      }
+      return;
+    }
     begin(el);
   }, true);
 

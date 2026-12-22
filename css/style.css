@@ -4802,6 +4802,13 @@ html.pr-report-open, html.pr-report-open body { overflow: hidden; }
 @keyframes px-flash-up { from { background: color-mix(in srgb, var(--up) 32%, transparent); } to { background: transparent; } }
 @keyframes px-flash-down { from { background: color-mix(in srgb, var(--down) 32%, transparent); } to { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { .px-flash-up, .px-flash-down { animation: none; } }
+/* Đổi giao diện sáng / tối: chuyển màu mượt (js/theme.js gắn html.theme-anim trong 0,38 giây). */
+@media (prefers-reduced-motion: no-preference) {
+  html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *::after {
+    transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease, fill 0.3s ease, stroke 0.3s ease, box-shadow 0.3s ease !important;
+  }
+}
+
 /* Phóng to một khung ra cả màn hình (js/pane-max.js: nhấn đúp tiêu đề h2 của .panel, máy tính từ 900px).
    Bóng 100vmax màu nền che phần còn lại của trang; .pane-ph giữ chỗ cũ để lưới không xô lệch. */
 .pane-ph { visibility: hidden; pointer-events: none; }
