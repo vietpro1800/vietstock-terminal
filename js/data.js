@@ -122,7 +122,7 @@ window.VST = window.VST || {};
           const sym = list[next++];
           try {
             const at = Date.now();
-            out[sym] = { bars: await this.getHistory(sym, tf) };
+            out[sym] = { bars: useCache ? await this._hedged(sym, tf) : await this.getHistory(sym, tf) };
             if (useCache) fetched[sym] = { at: at, from: Math.floor(at / 1000) - tf.days * 86400, bars: out[sym].bars };
           } catch (err) {
             out[sym] = { error: err };
@@ -140,6 +140,22 @@ window.VST = window.VST || {};
       await Promise.all(workers);
       if (useCache) DailyBarCache.store(fetched);
       return out;
+    }
+
+    // Lô lớn: một lệnh bị treo không được bắt cả trang chờ. Quá HEDGE_MS chưa trả lời thì hỏi thêm một lần nữa, lấy bên nào xong trước.
+    _hedged(symbol, tf) {
+      const self = this;
+      return new Promise(function (resolve, reject) {
+        let pending = 1, timer = null;
+        const ok = function (bars) { clearTimeout(timer); resolve(bars); };
+        const fail = function (e) { if (--pending <= 0) { clearTimeout(timer); reject(e); } };
+        self.getHistory(symbol, tf).then(ok, fail);
+        timer = setTimeout(function () {
+          pending++;
+          const to = Math.floor(Date.now() / 1000) + 1;
+          self._fetchBars(symbol, 'D', to - tf.days * 86400, to).then(ok, fail);
+        }, HEDGE_MS);
+      });
     }
 
     // Nến ngày nhiều mã một lệnh: API finfo stock_prices, giá điều chỉnh (adOpen…adClose) và khối lượng khớp lệnh trùng từng con số
@@ -195,6 +211,7 @@ window.VST = window.VST || {};
     }
   }
 
+  const HEDGE_MS = 4000;    // lô lớn: chờ quá ngần này thì hỏi lại song song
   const BULK_MIN = 60;      // ít mã hơn thì tải từng mã
   const BULK_ROWS = 15000;  // số dòng tối đa một lô (~1,6 MB chữ, máy chủ trả trong ~2 giây)
 
@@ -3295,7 +3312,7 @@ window.VST = window.VST || {};
       for (let i = 0; i < items.length; i += 40) groups.push(items.slice(i, i + 40));
       const one = async function (group) {
         const ys = group.map(function (a) { return a.yahoo; });
-        const rows = await this._cached('q|' + ys.join(','), US_TTL.quotes, function () { return self._quotes(ys); });
+        const rows = await self._cached('q|' + ys.join(','), US_TTL.quotes, function () { return self._quotes(ys); });
         const byY = {};
         rows.forEach(function (r) { byY[String(r[0]).replace(/\./g, '-')] = r; });
         group.forEach(function (a) {
