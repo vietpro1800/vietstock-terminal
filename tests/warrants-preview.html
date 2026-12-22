@@ -21,6 +21,8 @@
         .replace(/<script src="js\/auth\.js[^>]*><\/script>/, stub)
         .replace('table-scroll fit-grow cwp-scroll"', 'table-scroll fit-grow cwp-scroll" aria-hidden="true"').replace('id="cwp-side-body"', 'id="cwp-side-body" aria-hidden="true"')
         .replace(/\?v=[^"]*/g, '?' + v);
+      // theme.js đặt lại giao diện theo lựa chọn đã lưu → ghi đè sau cùng, không đụng localStorage
+      if (theme) html = html.replace('</body>', '<script>document.documentElement.dataset.theme=' + JSON.stringify(theme === 'light' ? 'light' : 'dark') + ';<\/script></body>');
       document.open(); document.write(html); document.close();
       if (theme) document.documentElement.dataset.theme = theme;
     });
