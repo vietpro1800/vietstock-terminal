@@ -3049,6 +3049,22 @@ body.shell {
   .swl-foot { margin: 0; padding: 6px 12px; border-top: 1px solid var(--border); font-size: var(--fs-xs); }
 }
 
+/* Hộp Tùy chỉnh hiển thị (js/shell.js openPrefs). */
+.sp-box { max-width: 560px; }
+.sp-body { overflow-y: auto; display: flex; flex-direction: column; }
+.sp-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2) var(--sp-4); padding: 10px 0; border-bottom: 1px solid var(--border); }
+.sp-row > div:first-child { display: flex; flex-direction: column; gap: 2px; min-width: 140px; }
+.sp-row small { color: var(--text-dim); font-size: var(--fs-xs); }
+.sp-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.sp-sw { display: flex; gap: 6px; }
+.sp-sw button { width: 28px; height: 28px; padding: 0; border: 2px solid transparent; border-radius: 50%; background: linear-gradient(135deg, var(--sw-a), var(--sw-b)); cursor: pointer; }
+.sp-sw button[aria-pressed="true"] { border-color: var(--text); }
+.sp-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.sp-list li { display: flex; align-items: center; gap: 6px; }
+.sp-list li span { min-width: 90px; font-size: var(--fs-md); }
+.sp-file { cursor: pointer; }
+.sp-foot { margin: 0; font-size: var(--fs-sm); }
+
 /* Chia đôi màn hình (js/shell.js setupSplit, từ 1200px): trang đang mở nửa trái, trang ghim (.split-r) nửa phải, vạch kéo ở giữa. */
 .shell-split-btn, .shell-split-bar, .shell-split-drop { display: none; }
 @media (min-width: 1200px) {
