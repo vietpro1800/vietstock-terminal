@@ -557,9 +557,10 @@ VST.auth.guard().then(function (ctx) {
   function openSymbol(sym, key, overlay) {
     state.sel = sym; state.selHit = key; state.selPat = null;
     document.querySelectorAll('#ptn-pane-scan [data-sym]').forEach((el) => el.classList.toggle('on', el.dataset.sym === sym));
+    // Mở lớp phủ trước khi vẽ để biểu đồ đo đúng bề rộng (đang ẩn thì clientWidth = 0).
+    if (overlay) $('ptn-detail').classList.add('open');
     renderDetail();
     $('ptn-detail').scrollTop = 0;
-    if (overlay) $('ptn-detail').classList.add('open');
     loadOwn(sym);
   }
 

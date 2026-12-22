@@ -970,6 +970,26 @@
       symbols: syms.length, total: total, topShare: total > 0 && syms.length > 3 ? top3 / total : null };
   }
 
+  // Gộp nhiều đường vốn chạy độc lập thành một danh mục chia đều vốn: mỗi đường chuẩn hóa về capital / k ở điểm đầu,
+  // khớp theo thời gian (thiếu điểm thì giữ giá trị gần nhất). Trả [{ time, value }].
+  function blend(equities, capital) {
+    const list = (equities || []).filter(function (e) { return e && e.length > 1; });
+    if (!list.length) return [];
+    const k = list.length, share = capital / k;
+    const set = new Set();
+    list.forEach(function (e) { e.forEach(function (p) { set.add(p.time); }); });
+    const times = Array.from(set).sort(function (a, b) { return a - b; });
+    const ptr = list.map(function () { return 0; }), cur = list.map(function () { return null; });
+    return times.map(function (t) {
+      let v = 0;
+      list.forEach(function (e, j) {
+        while (ptr[j] < e.length && e[ptr[j]].time <= t) { cur[j] = e[ptr[j]].value / e[0].value; ptr[j]++; }
+        v += share * (cur[j] == null ? 1 : cur[j]);
+      });
+      return { time: t, value: v };
+    });
+  }
+
   // ---------- Monte Carlo trên các lệnh đã đóng ----------
   // Lấy mẫu có hoàn lại `n` lần chuỗi lệnh (cùng số lệnh), mỗi lệnh làm vốn thay đổi fraction × lãi% của lệnh (fraction =
   // tỷ trọng mỗi lệnh). Gần đúng: bỏ qua việc nhiều lệnh chạy song song. Trả về phân vị lợi nhuận cuối, sụt giảm tối đa và
@@ -1561,6 +1581,7 @@
     consistency: consistency,
     regimeSplit: regimeSplit,
     breakdown: breakdown,
+    blend: blend,
     stockOk: stockOk,
     optCandidates: optCandidates,
     wfoSplits: wfoSplits,

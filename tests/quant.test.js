@@ -600,6 +600,16 @@
     ok(b.topShare > 1, 'các mã khác cộng lại lỗ');
   });
 
+  test('Gộp đường vốn chia đều', function () {
+    const a = [{ time: 1, value: 100 }, { time: 2, value: 120 }, { time: 3, value: 150 }];
+    const b = [{ time: 1, value: 50 }, { time: 3, value: 25 }];
+    const r = q.blend([a, b], 1000);
+    eq(r.length, 3);
+    eq(r[0].value, 1000);
+    eq(r[1].value, 500 * 1.2 + 500 * 1, 'thiếu điểm giữ giá trị trước');
+    eq(r[2].value, 500 * 1.5 + 500 * 0.5);
+  });
+
   // ---------- Báo cáo ----------
   const failed = results.filter(function (r) { return !r.ok; });
   if (isNode) {

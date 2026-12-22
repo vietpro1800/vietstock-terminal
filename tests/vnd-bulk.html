@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Đo tốc độ nguồn nến VNDirect</title>
+<!-- Trang đo cho người sửa code: so nến tải từng mã (dchart) với tải theo lô nhiều mã (finfo stock_prices), cả tốc độ lẫn từng con số.
+     Mở tests/vnd-bulk.html trên trình duyệt thật (máy chủ không gọi được VNDirect). ?n=40&days=550&par=6&total=240 -->
+<style>body{font:14px/1.5 monospace;background:#000;color:#ddd;padding:16px}pre{white-space:pre-wrap}</style>
+</head>
+<body>
+<h1>Đo nguồn nến VNDirect</h1>
+<pre id="out">Đang đo…</pre>
+<script src="../js/universe.js"></script>
+<script>
+(async function () {
+  const q = new URLSearchParams(location.search);
+  const n = +q.get('n') || 40, days = +q.get('days') || 550, par = +q.get('par') || 6, total = +q.get('total') || 240;
+  const out = document.getElementById('out');
+  const log = (s) => { out.textContent += '\n' + s; };
+  out.textContent = 'Bắt đầu: ' + n + ' mã/lô, ' + days + ' ngày, ' + par + ' lô song song, ' + total + ' mã';
+  const all = VST.universe.all.slice().sort();
+  const step = Math.max(1, Math.floor(all.length / total));
+  const syms = all.filter((s, i) => i % step === 0).slice(0, total);
+  const from = Math.floor(Date.now() / 1000) - days * 86400;
+  const day = new Date(from * 1000).toISOString().slice(0, 10);
+  const F = 'code,date,adOpen,adHigh,adLow,adClose,nmVolume';
+  async function pool(jobs, k) {
+    let i = 0; const res = [];
+    await Promise.all(Array.from({ length: k }, async () => { while (i < jobs.length) { const j = i++; try { res[j] = await jobs[j](); } catch (e) { res[j] = { err: String(e) }; } } }));
+    return res;
+  }
+  const bulk = {};
+  let bytes = 0, rows = 0, errs = 0;
+  const jobs = [];
+  for (let i = 0; i < syms.length; i += n) {
+    const part = syms.slice(i, i + n);
+    jobs.push(async () => {
+      const t = performance.now();
+      const r = await fetch('https://api-finfo.vndirect.com.vn/v4/stock_prices?sort=date:asc&size=' + n * days + '&fields=' + F + '&q=code:' + part.join(',') + '~date:gte:' + day);
+      const text = await r.text();
+      bytes += text.length;
+      const j = JSON.parse(text);
+      (j.data || []).forEach((o) => { (bulk[o.code] = bulk[o.code] || {})[o.date] = [o.adOpen, o.adHigh, o.adLow, o.adClose, o.nmVolume]; rows++; });
+      return Math.round(performance.now() - t);
+    });
+  }
+  let t0 = performance.now();
+  const r1 = await pool(jobs, par);
+  errs = r1.filter((x) => x && x.err).length;
+  log('Theo lô: ' + Math.round(performance.now() - t0) + ' ms, ' + rows + ' dòng, ' + (bytes / 1e6).toFixed(1) + ' MB chữ, lỗi ' + errs + '; từng lô (ms): ' + r1.map((x) => (x && x.err) || x).join(', '));
+  t0 = performance.now();
+  const single = {};
+  let serr = 0;
+  await pool(syms.map((s) => async () => {
+    try {
+      const j = await (await fetch('https://dchart-api.vndirect.com.vn/dchart/history?resolution=D&symbol=' + s + '&from=' + from + '&to=' + Math.floor(Date.now() / 1000))).json();
+      single[s] = j;
+    } catch (e) { serr++; }
+  }), 10);
+  log('Từng mã (10 song song): ' + Math.round(performance.now() - t0) + ' ms cho ' + syms.length + ' mã, lỗi ' + serr);
+  let same = 0, diff = 0, only1 = 0, only2 = 0; const ex = [];
+  syms.forEach((s) => {
+    const j = single[s], b = bulk[s] || {};
+    if (!j || !j.t) { if (Object.keys(b).length) only2 += Object.keys(b).length; return; }
+    const seen = {};
+    j.t.forEach((t, i) => {
+      const d = new Date(t * 1000).toISOString().slice(0, 10); seen[d] = 1;
+      const x = b[d];
+      if (!x) { only1++; if (ex.length < 12) ex.push(s + ' ' + d + ' chỉ có ở dchart'); return; }
+      const y = [j.o[i], j.h[i], j.l[i], j.c[i], j.v[i]];
+      const ok = y.every((v, k) => Math.abs(v - x[k]) <= (k === 4 ? 1 : 0.0011));
+      if (ok) same++; else { diff++; if (ex.length < 12) ex.push(s + ' ' + d + ' dchart ' + y.join('/') + ' lô ' + x.join('/')); }
+    });
+    Object.keys(b).forEach((d) => { if (!seen[d]) { only2++; if (ex.length < 12) ex.push(s + ' ' + d + ' chỉ có ở lô'); } });
+  });
+  log('So từng nến: giống ' + same + ', khác ' + diff + ', chỉ có ở dchart ' + only1 + ', chỉ có ở lô ' + only2);
+  log(ex.join('\n'));
+  log('XONG');
+})();
+</script>
+</body>
+</html>
