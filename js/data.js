@@ -1637,6 +1637,48 @@ window.VST = window.VST || {};
     return est && value < est / 30 ? value * 1000 : value;
   }
 
+  // ---------- Dòng tiền theo ngành nhiều phiên (thẻ "Tiền vào / ra theo ngành" ở Tổng quan, hàm tính ở js/sector-flow.js) ----------
+  // load(['YYYY-MM-DD'], onProgress) → [phiên gọn VST.sectorFlow.pack] cũ → mới: phiên đã lưu lấy từ IndexedDB (`vst-cache`/`kv`,
+  // khóa `sflow.v1` = { ngày: phiên }, giữ `keep` phiên), phiên thiếu tải giá cả sàn (MarketSnapshotSource, 3 lệnh mỗi phiên).
+  class SectorFlowSource {
+    constructor(opts) {
+      opts = opts || {};
+      this.snap = opts.snap || new MarketSnapshotSource();
+      this.kv = opts.kv || kvStore('vst-cache', 'kv');
+      this.key = opts.key || 'sflow.v1';
+      this.keep = opts.keep || 60;
+      this.parallel = opts.parallel || 3;
+    }
+    async load(dates, onProgress) {
+      let st = null;
+      try { st = await this.kv.get(this.key); } catch (e) { st = null; }
+      st = st && typeof st === 'object' ? st : {};
+      const miss = dates.filter((d) => !st[d]).reverse(); // phiên mới trước
+      let i = 0, done = dates.length - miss.length, lastErr = null, added = false;
+      const work = async () => {
+        while (i < miss.length) {
+          const d = miss[i++];
+          try {
+            const rows = (await this.snap.getDay(d)).rows;
+            const p = VST.sectorFlow.pack(d, rows);
+            if (Object.keys(p.s).length >= 100) { st[d] = p; added = true; }
+          } catch (e) { lastErr = e; }
+          done++;
+          if (onProgress) onProgress(done, dates.length);
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(this.parallel, miss.length) }, work));
+      const out = dates.filter((d) => st[d]).map((d) => st[d]);
+      if (!out.length) throw toDataError(lastErr || new Error('network'));
+      if (added) {
+        const keys = Object.keys(st).sort();
+        keys.slice(0, Math.max(0, keys.length - this.keep)).forEach((k) => { delete st[k]; });
+        try { await this.kv.set(this.key, st); } catch (e) { /* không lưu được thì lần sau tải lại */ }
+      }
+      return out;
+    }
+  }
+
   // ---------- Vòng quay vốn hóa (thẻ ở trang Tổng quan, hàm tính ở js/turnover.js) ----------
   // API finfo VNDirect (2 tên miền, thử lần lượt):
   //   getSymbol(mã, from): stock_prices theo mã từ ngày from → [{ date, close, adClose, value }] cũ → mới
@@ -3165,6 +3207,7 @@ window.VST = window.VST || {};
   VST.TurnoverSource = TurnoverSource;
   VST.MaBreadthSource = MaBreadthSource;
   VST.kvStore = kvStore;
+  VST.SectorFlowSource = SectorFlowSource;
   VST.DailyBarCache = DailyBarCache;
   MarketSnapshotSource.parse = parseVndPrices;
   FundamentalSource.parseVnd = parseVndRatios;

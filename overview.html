@@ -12,6 +12,7 @@
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="css/style.css?v=20270518">
+  <link rel="stylesheet" href="css/market-plus.css?v=20270518">
 </head>
 <body>
   <header class="topbar">
@@ -239,6 +240,24 @@
       <div id="ov-turn" class="ov-turn" tabindex="0" aria-label="Giá trị giao dịch chia vốn hóa 3 sàn. Rê chuột, chạm vào cột hoặc dùng phím mũi tên trái phải để xem từng cột."><div class="skeleton ov-sk-line"></div><div class="skeleton ov-sk-line"></div></div>
     </section>
 
+    <!-- Độ rộng nâng cao (js/breadth-adv.js, js/breadth-adv-card.js): đường A/D, McClellan, đỉnh/đáy mới, % mã trên MA; dùng bảng giá của thẻ Mã trên đường MA. -->
+    <section class="ov-mkt panel ov-tile ov-bav-tile" aria-labelledby="ov-bav-title">
+      <div class="ov-head">
+        <h2 id="ov-bav-title" class="ov-h">Độ rộng nâng cao</h2>
+        <span id="ov-bav-note" class="ov-tag dim"></span>
+      </div>
+      <div id="ov-bav"><p class="state-msg is-loading">Chờ lịch sử giá toàn thị trường…</p></div>
+    </section>
+
+    <!-- Tiền vào / ra theo ngành nhiều phiên (js/sector-flow.js, js/sector-flow-card.js): thanh ròng 1/5/10/20 phiên + lưới luân chuyển. -->
+    <section class="ov-mkt panel ov-tile ov-sfl-tile" aria-labelledby="ov-sfl-title">
+      <div class="ov-head">
+        <h2 id="ov-sfl-title" class="ov-h">Tiền vào / ra theo ngành</h2>
+        <span id="ov-sfl-note" class="ov-tag dim"></span>
+      </div>
+      <div id="ov-sfl"><div class="skeleton ov-sk-line"></div><div class="skeleton ov-sk-line"></div></div>
+    </section>
+
     <!-- Dòng tiền theo ngành (js/flow.js, js/flow-card.js): ô ngành theo GTGD phiên + khối ngoại ròng theo ngành; mở trang Bản đồ dòng tiền. -->
     <section class="ov-mkt panel ov-tile ov-flow-tile" aria-labelledby="ov-flow-title">
       <div class="ov-head">
@@ -317,6 +336,10 @@
   <script src="js/radar.js?v=20270518"></script>
   <script src="js/ma-breadth.js?v=20270518"></script>
   <script src="js/ma-breadth-card.js?v=20270518"></script>
+  <script src="js/breadth-adv.js?v=20270518"></script>
+  <script src="js/breadth-adv-card.js?v=20270518"></script>
+  <script src="js/sector-flow.js?v=20270518"></script>
+  <script src="js/sector-flow-card.js?v=20270518"></script>
   <script src="js/fear-greed.js?v=20270518"></script>
   <script src="js/fear-greed-card.js?v=20270518"></script>
   <script src="js/pe-bands.js?v=20270518"></script>
