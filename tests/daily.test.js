@@ -182,6 +182,7 @@
     const t = r.list[0];
     ok(t.hold >= 2, 'giữ ít nhất 2 phiên');
     ok(t.alpha != null && Math.abs(t.alpha - t.ret) < 1e-9, 'VN-Index đứng yên nên alpha = lãi');
+    eq(r.up.trades + r.down.trades + r.up.open + r.down.open <= 1, true, 'tách theo thị trường');
     const b2 = bars.map(function (b) { return Object.assign({}, b); });
     b2[22].open = 10.5 * 1.07; b2[22].high = b2[22].open;
     const r2 = d.replay({ symbols: ['AAA'], bars: { AAA: b2 } }, function () { return 'hose'; }, p);
