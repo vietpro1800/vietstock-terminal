@@ -1478,6 +1478,23 @@ VST.chartAuto = (function () {
     return l.length ? Math.max.apply(null, l) : null;
   }
 
+  const wide10 = (str) => String(str).length * 5.8 + 8; // bề rộng ước tính của nhãn cỡ 10
+  // Nhãn tại nến (mẫu nến, quét, khối lượng, HH / HL…) đè nhau thì dời ra xa nến từng nấc; quá 4 nấc thì chỉ giữ hình, bỏ chữ.
+  function placeMarks(items) {
+    const box = [], out = items.map(() => null);
+    items.map((x, k) => ({ x: x, k: k })).filter((q) => isFinite(q.x.x) && isFinite(q.x.y)).sort((a, b) => b.x.pr - a.x.pr || a.k - b.k).forEach((q) => {
+      const w = wide10(q.x.text) / 2;
+      for (let t = 0; t < 5; t++) {
+        const y = q.x.y + q.x.k * 15 * t;
+        if (box.some((b) => Math.abs(b.x - q.x.x) < b.w + w && Math.abs(b.y - y) < 14)) continue;
+        box.push({ x: q.x.x, y: y, w: w });
+        out[q.k] = y;
+        break;
+      }
+    });
+    return out;
+  }
+
   // Xếp nhãn theo chiều dọc không chồng nhau: items [{ y, pr }] → mảng vị trí y (null = bỏ nhãn vì hết chỗ, bỏ nhãn ưu tiên thấp trước).
   // Các nhãn sát nhau gộp thành khối, khối đặt ở vị trí trung bình nên nhãn lệch ít nhất so với mức giá của nó.
   function layoutLabels(items, height, gap, max) {
@@ -1503,7 +1520,7 @@ VST.chartAuto = (function () {
   }
 
   const api = {
-    topConf: topConf, layoutLabels: layoutLabels,
+    topConf: topConf, layoutLabels: layoutLabels, placeMarks: placeMarks,
     ITEMS: ITEMS, KEYS: KEYS, PRESETS: PRESETS, HARMONICS: HARMONICS, NAMES: NAMES, STATUS: STATUS, CONF_LEVELS: CONF_LEVELS, confName: confName, TUNE: TUNE, CANDLE_NAMES: CANDLE_NAMES,
     analyze: analyze, summary: summary,
     // Xuất để kiểm thử.
@@ -1528,7 +1545,9 @@ VST.chartAuto = (function () {
         dy: s.extendData.plain && s.name === 'vstAutoLine' ? s.extendData.textDy || -9 : 0, // chữ trơn không nền: nằm trên đường, không để đường gạch ngang chữ
         pr: (s._m && s._m.conf != null ? s._m.conf : 50) + ({ plan: 60, conf: 30, trend: 25, sr: 25, patterns: 25 }[s._k] || 0),
       }));
-    const rec = { list: list, edge: edge, max: wide ? 26 : 10, key: '', y: {} };
+    const marks = specs.filter((s) => !s.paneId && s.name === 'vstAutoMark' && s.extendData.text && idx[s.points[0].timestamp] != null)
+      .map((s) => ({ sig: s._sig, i: idx[s.points[0].timestamp], v: s.points[0].value, e: s.extendData, pr: s.extendData.plain ? 90 : s._m && s._m.conf != null ? s._m.conf : 50 }));
+    const rec = { list: list, marks: marks, edge: edge, max: wide ? 26 : 10, key: '', y: {} };
     LABELS.set(chart, rec);
     lastSet = rec;
   };
@@ -1553,7 +1572,24 @@ VST.chartAuto = (function () {
     }
     return rec.y[sig];
   }
-  const textOf = (e, p) => (e.short && p.bounding.width < 620 ? e.short : e.text);
+  const small = (p) => p.bounding.width < 620;
+  const textOf = (e, p) => (e.short && small(p) ? e.short : e.text);
+  // Nhãn canh giữa không bị cắt ở mép trái / phải khung giá.
+  const keepIn = (x, str, W) => { const w = wide10(str) / 2 + 2; return x < -w || x > W + w ? x : Math.max(w, Math.min(W - w, x)); };
+  const markY = (y, e) => y + (e.pos === 'above' ? -1 : 1) * (e.shape === 'none' ? 12 : 24);
+  function markSlot(p, e, y) {
+    const rec = LABELS.get(p.chart) || lastSet, me = rec && rec.marks.find((m) => m.sig === e.src);
+    if (!me) return y;
+    const Y = (v) => p.yAxis.convertToPixel(v), X = (i) => p.xAxis.convertToPixel(i);
+    const v0 = rec.marks[0].v, view = [X(0), X(100), Y(v0), Y(v0 * 1.1)].map((v) => Math.round(v * 10)).join(); // cả nhóm chỉ xếp lại khi khung nhìn đổi
+    if (rec.mkey !== view) {
+      rec.mkey = view;
+      const pos = placeMarks(rec.marks.map((m) => ({ x: X(m.i), y: markY(Y(m.v), m.e), k: m.e.pos === 'above' ? -1 : 1, text: m.e.text, pr: m.pr })));
+      rec.my = {};
+      rec.marks.forEach((m, k) => { rec.my[m.sig] = pos[k]; });
+    }
+    return rec.my[e.src];
+  }
   // Hình AI Art chọn / kéo / đổi màu được như hình vẽ tay: chỉ nét chính (đường, cạnh vùng, tam giác nhãn nến) nhận chuột,
   // phần tô nền và nhãn chữ bỏ qua sự kiện (ignoreEvent) để không chặn thao tác kéo biểu đồ.
   // extendData.fixed = chỉ xem (hồ sơ khối lượng, sóng Elliott, kịch bản, đường trên khung chỉ báo dưới): mọi nét bỏ qua chuột.
@@ -1622,7 +1658,7 @@ VST.chartAuto = (function () {
           const at = e.textAt === 'start' ? c[0] : e.textAt === 'mid' ? { x: (c[0].x + c[1].x) / 2, y: (c[0].y + c[1].y) / 2 } : atEdge || c[1];
           const right = !!atEdge || at.x > p.bounding.width - 120;
           const sy = atEdge ? slot(p, e.src, at.y + (e.textDy || -9)) : at.y + (e.textDy || -9);
-          if (sy != null) figs.push(label(right ? Math.min(at.x, p.bounding.width) - 4 : at.x + 4, sy, textOf(e, p), col, { align: right ? 'right' : 'left', bg: e.plain ? false : undefined, fg: e.plain ? col : undefined }));
+          if (sy != null) figs.push(label(right ? Math.min(at.x, p.bounding.width) - 4 : at.x + 4, sy, textOf(e, p), col, { size: small(p) ? 10 : 11, align: right ? 'right' : 'left', bg: e.plain ? false : undefined, fg: e.plain ? col : undefined }));
         }
         return figs;
       },
@@ -1642,7 +1678,7 @@ VST.chartAuto = (function () {
           { dash: e.dash, size: e.size, ev: live(e) }));
         if (e.text && e.toEdge) {
           const sy = slot(p, e.src, y0 + h / 2);
-          if (sy != null) figs.push(label(Math.max(x0 + 60, x1 - (e.edge || 0)) - 4, sy, textOf(e, p), col, { align: 'right' }));
+          if (sy != null) figs.push(label(Math.max(x0 + 60, x1 - (e.edge || 0)) - 4, sy, textOf(e, p), col, { align: 'right', size: small(p) ? 10 : 11 }));
         } else if (e.text) figs.push(label(x0 + 3, y0 + 9, textOf(e, p), col, { size: 10 })); // hộp có điểm cuối: tên ở góc trên trái
         return figs;
       },
@@ -1658,7 +1694,8 @@ VST.chartAuto = (function () {
         const y = c[0].y + k * 6, x = c[0].x;
         const figs = [];
         if (e.shape !== 'none') figs.push(poly([{ x: x, y: y }, { x: x - 5, y: y + k * 8 }, { x: x + 5, y: y + k * 8 }], col, 'ff', live(e)));
-        if (e.text) figs.push(label(x, y + k * (e.shape === 'none' ? 6 : 18), e.text, col, { align: 'center', size: 10, bg: e.plain ? false : undefined, fg: e.plain ? col : undefined }));
+        const ly = e.text ? markSlot(p, e, markY(c[0].y, e)) : null;
+        if (ly != null) figs.push(label(keepIn(x, e.text, p.bounding.width), ly, e.text, col, { align: 'center', size: 10, bg: e.plain ? false : undefined, fg: e.plain ? col : undefined }));
         return figs;
       },
     }),
@@ -1679,7 +1716,8 @@ VST.chartAuto = (function () {
         });
         if (e.title) {
           const top = c.reduce((m, q) => (q.y < m.y ? q : m), c[0]);
-          figs.push(label((c[0].x + c[c.length - 1].x) / 2, top.y - 30, e.title, col, { align: 'center' }));
+          const tt = small(p) && e.short ? e.short : e.title;
+          figs.push(label(keepIn((c[0].x + c[c.length - 1].x) / 2, tt, p.bounding.width), top.y - 30, tt, col, { align: 'center', size: small(p) ? 10 : 11 }));
         }
         return figs;
       },
@@ -1697,6 +1735,7 @@ VST.chartAuto = (function () {
         const yv = (v) => Y.convertToPixel(v);
         const figs = [];
         const t = e.trade;
+        const T = t && small(p) && t.short ? t.short : t && t.texts;
         if (t) {
           const ye = yv(t.entry), yt = yv(t.target), ys = yv(t.stop);
           const bx = x0, bw = room * 0.55;
@@ -1704,15 +1743,16 @@ VST.chartAuto = (function () {
           figs.push(rect(bx, Math.min(ye, ys), bw, Math.abs(ys - ye), e.downColor, '33'));
           figs.push(line([{ x: bx, y: ye }, { x: bx + bw, y: ye }], e.entryColor, { size: 1.5 }));
           // Nhãn mục tiêu / cắt lỗ nằm ngoài hộp để không đè nhãn giá vào khi hộp thấp.
-          figs.push(label(bx + 2, yt + (yt < ye ? -9 : 9), t.texts.target, e.upColor, { size: 10 }));
-          figs.push(label(bx + 2, ys + (ys > ye ? 9 : -9), t.texts.stop, e.downColor, { size: 10 }));
-          figs.push(label(bx + 2, ye, t.texts.entry, e.entryColor, { size: 10 }));
+          figs.push(label(bx + 2, yt + (yt < ye ? -9 : 9), T.target, e.upColor, { size: 10 }));
+          figs.push(label(bx + 2, ys + (ys > ye ? 9 : -9), T.stop, e.downColor, { size: 10 }));
+          figs.push(label(bx + 2, ye, T.entry, e.entryColor, { size: 10 }));
         }
         const leg = (s, col) => {
           if (!s) return;
           const a = { x: x0 + room * 0.58, y: yv(s.from) }, b = { x: x0 + room * 0.72, y: yv(s.level) }, z = { x: x0 + room - 2, y: yv(s.target) };
           figs.push(line([[a, b], [b, z]], col, { dash: true, size: 1.5 }));
           figs.push(arrowHead(b, z, col));
+          if (t && small(p)) return; // màn hẹp: hộp lệnh đã ghi giá, mũi tên không cần chữ nữa
           // Mục tiêu ngoài khung nhìn: giữ nhãn trong mép trên / dưới của khung giá.
           const ly = Math.max(10, Math.min(p.bounding.height - 10, z.y + (z.y < b.y ? -11 : 11)));
           figs.push(label(Math.min(z.x, W - 2), ly, s.text, col, { align: 'right', size: 10 }));

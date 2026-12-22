@@ -291,5 +291,16 @@ test('thống kê tách theo thị trường tốt / xấu, thanh khoản, số 
   if (JSON.stringify(s).length > 250000) throw new Error('bản lưu quá lớn');
 });
 
+test('nến tuần: gộp đúng thứ Hai–Chủ nhật giờ VN, KL chia theo số phiên, mốc đổi về phiên đầu tuần', function () {
+  const b = [], mon = 1766361600; // thứ Hai 22/12/2025 00:00 UTC = 07:00 giờ VN
+  for (let i = 0; i < 12; i++) { const wd = i % 7; if (wd < 5) b.push({ time: mon + i * 86400, open: 10 + i, high: 11 + i, low: 9 + i, close: 10.5 + i, volume: 100 * (i + 1) }); }
+  const w = P.weekly(b.slice(1)); // tuần đầu thiếu phiên thứ Hai
+  if (w.n !== 2) throw new Error('số tuần ' + w.n);
+  if (w.t[0] !== mon || w.t0[0] !== mon + 86400 || w.t[1] !== mon + 7 * 86400) throw new Error([w.t, w.t0].join('|'));
+  if (w.o[0] !== 11 || w.c[0] !== 14.5 || w.h[0] !== 15 || w.l[0] !== 10 || w.v[0] !== (200 + 300 + 400 + 500) / 4) throw new Error(JSON.stringify(w));
+  const m = P.markOf('HPG', { id: 'brk20v', dir: 1, t: w.t[0], entry: 1, stop: 1, target: 1, geo: { from: w.t[0], lines: [[w.t[0], 1, w.t[1], 2]] } }, w);
+  if (m.tf !== 'W' || m.t !== w.t0[0] || m.geo.lines[0][2] !== w.t0[1] || !/20 tuần/.test(m.label)) throw new Error(JSON.stringify(m));
+});
+
 console.log(pass + ' đạt, ' + fail + ' lỗi');
 if (fail) process.exit(1);

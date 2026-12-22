@@ -88,7 +88,7 @@ window.VST = window.VST || {};
   // f = { view: 'top' | 'rise' | 'lead' | 'low', ex: 'all' | 'hose' | 'hnx' | 'upcom', min: GTGD tối thiểu (đồng), max: số dòng }.
   function pick(res, f) {
     f = f || {};
-    let l = res.rows.filter((r) => (!f.ex || f.ex === 'all' || r.ex === f.ex) && (!f.min || r.value >= f.min) && (!f.sector || r.sector === f.sector));
+    let l = res.rows.filter((r) => (!f.ex || f.ex === 'all' || r.ex.split(' ').indexOf(f.ex) >= 0) && (!f.min || r.value >= f.min) && (!f.sector || r.sector === f.sector));
     if (f.view === 'rise') l = l.filter((r) => r.d21 != null && r.d21 >= 10 && r.rs >= 50).sort((a, b) => b.d21 - a.d21 || b.rs - a.rs);
     else if (f.view === 'lead') l = l.filter((r) => r.lead).sort((a, b) => b.rs - a.rs || b.value - a.value);
     else if (f.view === 'low') l.sort((a, b) => a.rs - b.rs || b.value - a.value);
@@ -96,10 +96,12 @@ window.VST = window.VST || {};
     return f.max ? l.slice(0, f.max) : l;
   }
 
-  function toCsv(rows, date) {
+  // u = { price: 'Giá (USD)', value: 'GTGD (triệu USD)', per: 1e6, show(mã) } cho thị trường khác.
+  function toCsv(rows, date, u) {
+    u = Object.assign({ price: 'Giá (nghìn đồng)', value: 'GTGD (tỷ đồng)', per: 1e9, show: (s) => s }, u);
     const p = (v) => (v == null ? '' : (v * 100).toFixed(2)), q = (s) => '"' + String(s || '').replace(/"/g, '""') + '"';
-    return '\ufeff' + ['Mã,Sàn,Ngành,Giá (nghìn đồng),RS,RS đổi 1 tuần,RS đổi 1 tháng,% 1 tháng,% 3 tháng,% 6 tháng,% 1 năm,% so đỉnh 52 tuần,GTGD (tỷ đồng),Ngày'].concat(rows.map((r) =>
-      [r.symbol, r.ex.toUpperCase(), q(r.sector), r.price, r.rs, r.d5 == null ? '' : r.d5, r.d21 == null ? '' : r.d21, p(r.r21), p(r.r63), p(r.r126), p(r.r250), p(r.off), (r.value / 1e9).toFixed(2), date].join(','))).join('\r\n');
+    return '\ufeff' + ['Mã,Sàn,Ngành,' + u.price + ',RS,RS đổi 1 tuần,RS đổi 1 tháng,% 1 tháng,% 3 tháng,% 6 tháng,% 1 năm,% so đỉnh 52 tuần,' + u.value + ',Ngày'].concat(rows.map((r) =>
+      [u.show(r.symbol), r.ex.toUpperCase(), q(r.sector), r.price, r.rs, r.d5 == null ? '' : r.d5, r.d21 == null ? '' : r.d21, p(r.r21), p(r.r63), p(r.r126), p(r.r250), p(r.off), (r.value / u.per).toFixed(2), date].join(','))).join('\r\n');
   }
 
   VST.rsRating = { ratings: ratings, build: build, pick: pick, toCsv: toCsv, score: score };

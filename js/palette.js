@@ -76,6 +76,15 @@
     pages.map((p) => ({ p: p, s: pageScore(p, q) })).filter((x) => x.s > 0)
       .sort((a, b) => b.s - a.s)
       .forEach((x) => out.push(pageItem(x.p)));
+    // Ghi chú theo mã (src.notes: { MÃ: { text } }): khớp nội dung ghi chú, từ 2 ký tự.
+    if (q.length >= 2 && src.notes) {
+      Object.keys(src.notes).forEach(function (sym) {
+        const n = src.notes[sym];
+        if (!n || !n.text || fold(n.text).indexOf(q) < 0) return;
+        if (out.some((x) => x.kind === 'symbol' && x.id === sym)) return;
+        out.push({ kind: 'note', id: sym, label: sym, hint: n.text.replace(/\s+/g, ' ').slice(0, 80), url: 'dashboard.html?symbol=' + encodeURIComponent(sym) });
+      });
+    }
     // Lệnh chỉ khi gõ từ ≥ 2 ký tự, xếp sau mã / trang.
     if (q.length >= 2) matchCommands(commands, q).forEach((it) => out.push(it));
     return out.slice(0, max);
@@ -84,7 +93,8 @@
   // Thêm một kết quả vào danh sách gần đây (mới nhất đầu, bỏ trùng theo url, tối đa 8). Hàm thuần.
   function remember(list, it) {
     if (!it || !it.url || it.kind === 'cmd') return (list || []).slice(0, 8);
-    const item = { kind: it.kind, id: it.id, label: it.label, hint: it.hint, url: it.url };
+    const note = it.kind === 'note';
+    const item = { kind: note ? 'symbol' : it.kind, id: it.id, label: it.label, hint: note ? 'Đồ thị kỹ thuật' : it.hint, url: it.url };
     return [item].concat((list || []).filter((x) => x && x.url !== it.url)).slice(0, 8);
   }
 

@@ -4,18 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20270604"></script>
-  <script src="js/clock.js?v=20270604"></script>
-  <script src="js/pane-max.js?v=20270604"></script>
-  <script src="js/tips.js?v=20270604"></script>
-  <script src="js/sym-menu.js?v=20270604"></script>
+  <script src="js/theme.js?v=20270610"></script>
+  <script src="js/clock.js?v=20270610"></script>
+  <script src="js/pane-max.js?v=20270610"></script>
+  <script src="js/tips.js?v=20270610"></script>
+  <script src="js/sym-menu.js?v=20270610"></script>
   <title>Quét mẫu hình · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270604">
-  <link rel="stylesheet" href="css/patterns.css?v=20270604">
+  <link rel="stylesheet" href="css/style.css?v=20270610">
+  <link rel="stylesheet" href="css/patterns.css?v=20270610">
 </head>
 <body class="fitpage-xl">
   <header class="topbar">
@@ -39,6 +39,10 @@
       <h2>Bộ lọc</h2>
       <div id="ptn-presets" class="ptn-presets" role="group" aria-label="Bộ chọn nhanh"></div>
       <label class="form-field"><span>Phạm vi</span><select id="ptn-scope" class="input"></select></label>
+      <div class="form-field">
+        <span id="ptn-tf-label">Khung nến</span>
+        <div id="ptn-tf" class="seg" role="group" aria-labelledby="ptn-tf-label"><button type="button" data-v="D">Ngày</button><button type="button" data-v="W" title="Gộp nến ngày thành nến tuần, cần 3 năm dữ liệu nên lần đầu tải lâu hơn">Tuần</button></div>
+      </div>
       <button id="ptn-toggle" type="button" class="btn btn-sm ptn-toggle" aria-expanded="false" aria-controls="ptn-adv">Thêm bộ lọc ▾</button>
       <div id="ptn-adv" class="ptn-adv">
       <div class="form-field">
@@ -103,16 +107,16 @@
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20270604"></script>
-  <script src="js/universe.js?v=20270604"></script>
-  <script src="js/auth.js?v=20270604"></script>
-  <script src="js/data.js?v=20270604"></script>
-  <script src="js/indicators.js?v=20270604"></script>
-  <script src="js/board.js?v=20270604"></script>
-  <script src="js/patterns.js?v=20270604"></script>
-  <script src="js/pattern-chart.js?v=20270604"></script>
-  <script src="js/pattern-sim.js?v=20270604"></script>
-  <script src="js/pattern-sim-view.js?v=20270604"></script>
-  <script src="js/patterns-page.js?v=20270604"></script>
+  <script src="js/config.js?v=20270610"></script>
+  <script src="js/universe.js?v=20270610"></script>
+  <script src="js/auth.js?v=20270610"></script>
+  <script src="js/data.js?v=20270610"></script>
+  <script src="js/indicators.js?v=20270610"></script>
+  <script src="js/board.js?v=20270610"></script>
+  <script src="js/patterns.js?v=20270610"></script>
+  <script src="js/pattern-chart.js?v=20270610"></script>
+  <script src="js/pattern-sim.js?v=20270610"></script>
+  <script src="js/pattern-sim-view.js?v=20270610"></script>
+  <script src="js/patterns-page.js?v=20270610"></script>
 </body>
 </html>

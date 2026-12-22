@@ -30,5 +30,8 @@ L = P.remember(L, { kind: 'page', id: 'scan', label: 'Lọc mã', url: 'u2' });
 L = P.remember(L, { kind: 'symbol', id: 'HPG', label: 'HPG', url: 'u1' });
 eq(L.map((x) => x.url), ['u1', 'u2'], 'gần đây: mới nhất đầu, bỏ trùng');
 eq(P.remember(L, { kind: 'cmd', id: 'x', label: 'x' }).length, 2, 'lệnh không ghi');
+const notes = { HPG: { text: 'Chờ vùng 25, theo dõi KQKD quý 4' }, FPT: { text: 'nắm giữ dài hạn' } };
+eq(P.search('quy 4', { pages: [], notes }).map((x) => x.kind + ':' + x.id), ['note:HPG'], 'tìm trong ghi chú (không dấu)');
+eq(P.search('dai han', { pages: [], notes })[0].url, 'dashboard.html?symbol=FPT', 'ghi chú mở đồ thị mã');
 if (fail) { console.error(fail + ' lỗi'); process.exit(1); }
 console.log('Tất cả đạt.');

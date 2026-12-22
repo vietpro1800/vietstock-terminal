@@ -51,7 +51,7 @@ VST.config = {
 
   // Trang Chứng quyền & Phái sinh (warrants.html): days nến ngày tải cho mã CW và mã cơ sở (đủ tính biến động 60 phiên), rate lãi suất
   // dùng định giá, fee / tax phí môi giới mỗi chiều và thuế bán của máy tính kịch bản, futuresDays lịch sử basis, dividend lợi suất cổ tức rổ VN30.
-  warrants: { days: 130, batchSize: 12, rate: 0.045, refreshMs: 300000, fee: 0.0015, tax: 0.001, futuresDays: 1130, futuresRate: 0.045, dividend: 0.015,
+  warrants: { days: 130, studyDays: 400, batchSize: 12, rate: 0.045, refreshMs: 300000, fee: 0.0015, tax: 0.001, futuresDays: 1130, futuresRate: 0.045, dividend: 0.015,
     // cổ phiếu cơ sở đang có chứng quyền (thẻ Chứng quyền ở Tổng quan mã); cập nhật khi HOSE đổi danh sách
     unders: ['ACB', 'FPT', 'HDB', 'HPG', 'LPB', 'MBB', 'MSN', 'MWG', 'SHB', 'SSB', 'STB', 'TCB', 'TPB', 'VHM', 'VIB', 'VIC', 'VJC', 'VNM', 'VPB', 'VRE'] },
 

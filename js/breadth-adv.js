@@ -25,12 +25,13 @@ window.VST = window.VST || {};
   function zeros(n) { return new Array(n).fill(0); }
 
   // Đếm thô theo phiên cho mọi sàn (một lượt duyệt).
-  function counts(store) {
+  // groups: danh sách nhóm (mặc định 3 sàn VN); `ex` của mã có thể gồm nhiều nhóm cách nhau dấu cách ('sp500 ndx').
+  function counts(store, groups) {
     const dates = (store && store.dates) || [];
     const D = dates.length;
     const syms = (store && store.syms) || {};
     const out = {};
-    GROUPS.forEach(function (g) {
+    (groups || GROUPS).forEach(function (g) {
       out[g] = { adv: zeros(D), dec: zeros(D), flat: zeros(D), hi: {}, lo: {}, hlN: {}, up: {}, n: {}, listed: 0 };
       HL.forEach((k) => { out[g].hi[k] = zeros(D); out[g].lo[k] = zeros(D); out[g].hlN[k] = zeros(D); });
       MAS.forEach((k) => { out[g].up[k] = zeros(D); out[g].n[k] = zeros(D); });
@@ -38,12 +39,13 @@ window.VST = window.VST || {};
     Object.keys(syms).forEach(function (sym) {
       const o = syms[sym];
       const c = o && o.c;
-      if (!c || !out[o.ex] || o.ex === 'all') return;
+      const T = c ? String(o.ex).split(' ').filter((x) => x !== 'all' && out[x]).map((x) => out[x]) : [];
+      if (!T.length) return;
+      T.unshift(out.all);
       let start = -1;
       for (let i = 0; i < D; i++) if (c[i] > 0) { start = i; break; }
       if (start < 0) return;
-      const A = out.all, B = out[o.ex];
-      A.listed++; B.listed++;
+      T.forEach((t) => { t.listed++; });
       const px = new Float64Array(D);
       const P = new Float64Array(D + 1);
       // Hàng đợi đơn điệu cho max / min của k − 1 phiên trước.
@@ -59,12 +61,12 @@ window.VST = window.VST || {};
         if (run < STALE) {
           if (traded && prev > 0) {
             const key = last > prev ? 'adv' : last < prev ? 'dec' : 'flat';
-            A[key][i]++; B[key][i]++;
+            T.forEach((t) => { t[key][i]++; });
           }
           MAS.forEach(function (k) {
             if (n < k) return;
-            A.n[k][i]++; B.n[k][i]++;
-            if (last * k > (P[i + 1] - P[i + 1 - k]) * (1 + EPS)) { A.up[k][i]++; B.up[k][i]++; }
+            T.forEach((t) => { t.n[k][i]++; });
+            if (last * k > (P[i + 1] - P[i + 1 - k]) * (1 + EPS)) T.forEach((t) => { t.up[k][i]++; });
           });
           HL.forEach(function (k, j) {
             const L = k - 1;
@@ -72,10 +74,10 @@ window.VST = window.VST || {};
             const w = q[j];
             while (w.x[w.xh] < i - L) w.xh++;
             while (w.m[w.mh] < i - L) w.mh++;
-            A.hlN[k][i]++; B.hlN[k][i]++;
+            T.forEach((t) => { t.hlN[k][i]++; });
             if (!traded) return;
-            if (last > px[w.x[w.xh]]) { A.hi[k][i]++; B.hi[k][i]++; }
-            else if (last < px[w.m[w.mh]]) { A.lo[k][i]++; B.lo[k][i]++; }
+            if (last > px[w.x[w.xh]]) T.forEach((t) => { t.hi[k][i]++; });
+            else if (last < px[w.m[w.mh]]) T.forEach((t) => { t.lo[k][i]++; });
           });
         }
         q.forEach(function (w) {

@@ -5286,6 +5286,7 @@ kbd {
 .palette-kind.symbol { background: var(--up-soft); color: var(--up); }
 .palette-kind.page { background: var(--accent-soft); color: var(--accent); }
 .palette-recent { margin-left: auto; flex: none; font-size: var(--fs-xs); color: var(--text-dim); }
+.palette-kind.note { background: color-mix(in srgb, var(--ref) 16%, transparent); color: var(--ref); }
 .palette-kind.cmd { background: var(--tint); color: var(--text); box-shadow: inset 0 0 0 1px var(--border-strong); }
 .palette-hint-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-dim); font-size: 13px; }
 .palette-empty { padding: 14px 10px; color: var(--text-dim); font-size: 13px; }
@@ -6997,3 +6998,11 @@ select.crs-in { flex-basis: 92px; width: 92px; }
   }
   .ca-list { overscroll-behavior: contain; }
 }
+/* Bong bóng lời giải thích khi chạm vào phần tử có title trên màn cảm ứng (js/auth.js setupTouchTips). */
+.touch-tip {
+  position: fixed; z-index: 90; max-width: min(320px, calc(100vw - 12px)); padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--bg-elev); color: var(--text);
+  box-shadow: var(--pop-shadow); font-size: var(--fs-sm); line-height: 1.4; pointer-events: none; white-space: pre-line;
+}
+.touch-tip[hidden] { display: none; }
+
