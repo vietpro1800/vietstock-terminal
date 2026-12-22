@@ -42,6 +42,19 @@ const MARKETS = [
   null,
 ];
 
+test('normalizeCoinlore: cùng dạng, id khớp CoinGecko; %  tròn 0 không kèm dấu', function () {
+  const rows = cr.normalizeCoinlore({ data: [
+    { id: '90', symbol: 'BTC', name: 'Bitcoin', nameid: 'bitcoin', rank: 1, price_usd: '45096.02', percent_change_24h: '0.51', percent_change_1h: '-0.28', percent_change_7d: '1.85', market_cap_usd: '900606025296.84', volume24: 16576599992, csupply: '19970852.00', msupply: '21000000' },
+    { id: '1', symbol: 'BNB', name: 'Binance Coin', nameid: 'binance-coin', rank: 2, price_usd: '500', msupply: '' },
+    { id: '2', symbol: 'XXX', price_usd: '0' }] });
+  eq(rows.length, 2); eq(rows[0].id, 'bitcoin'); eq(rows[0].price, 45096.02); eq(rows[0].chg7d, 1.85); eq(rows[0].maxSupply, 21000000);
+  eq(rows[1].id, 'binancecoin'); eq(rows[1].maxSupply, null); eq(rows[1].chg24h, null);
+  eq(cr.normalizeCoinlore(null).length, 0);
+  const g = cr.parseCoinloreGlobal([{ total_mcap: 1.6e12, total_volume: 6e10, btc_d: '54.84', eth_d: '10.92', mcap_change: '-1.19', coins_count: 15045 }]);
+  eq(g.btcDom, 54.84); eq(g.capChg24h, -1.19); eq(cr.parseCoinloreGlobal({}), null);
+  eq(cr.fmtPct(0.001), '0,00%'); eq(cr.fmtPct(-0.001), '0,00%'); eq(cr.fmtPct(0.51), '+0,51%');
+});
+
 test('normalizeMarkets: đọc trường, ký hiệu viết hoa, bỏ dòng hỏng', function () {
   const rows = cr.normalizeMarkets(MARKETS);
   eq(rows.length, 5, 'số dòng');

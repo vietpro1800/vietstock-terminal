@@ -52,6 +52,17 @@ test('% thay đổi n phiên và từ đầu năm', function () {
   near(M.periodChange(b, 'ytd', 110), 0);
 });
 
+test('dự phòng bảng giá Nasdaq: ghép giá mới với vốn hóa đã lưu', function () {
+  const path = require('path');
+  globalThis.window = globalThis;
+  ['config', 'us-universe', 'assets', 'data'].forEach((f) => require(path.join(__dirname, '../js/' + f + '.js')));
+  const rows = VST.UsSource.rowsFromQuotes(['AAPL', 'MSFT', 'NVDA'], { AAPL: { price: 110, prev: 100 }, MSFT: { price: 50, prev: null } },
+    { at: 1, rows: { AAPL: [100, 1000, 7, 'Apple', 'Tech', 'X'] } });
+  if (rows.length !== 2) throw new Error('chỉ mã có giá');
+  if (Math.abs(rows[0].pct - 10) > 1e-9 || Math.abs(rows[0].mcap - 1100) > 1e-9 || rows[0].vol !== 7) throw new Error(JSON.stringify(rows[0]));
+  if (rows[1].pct !== null || rows[1].mcap !== null) throw new Error(JSON.stringify(rows[1]));
+});
+
 test('độ rộng thị trường', function () {
   const r = M.breadth([{ pct: 6, mcap: 3 }, { pct: -1, mcap: 1 }, { pct: 0, mcap: 1 }, { pct: -7, mcap: 0 }]);
   eq(r.total, 4);

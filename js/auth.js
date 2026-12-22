@@ -484,6 +484,7 @@ window.VST = window.VST || {};
       const tag = el.tagName;
       const cell = tag === 'TBODY' ? document.createElement('td') : tag === 'UL' || tag === 'OL' ? document.createElement('li') : document.createElement('p');
       cell.className = 'state-msg is-error';
+      cell.style.gridColumn = '1 / -1'; // danh sách dạng lưới: dòng báo lỗi chiếm hết hàng
       cell.textContent = message || 'Chưa tải được số liệu, sẽ thử lại sau.';
       el.textContent = '';
       if (tag === 'TBODY') {
