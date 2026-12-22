@@ -147,6 +147,26 @@
 .rsr-sect .m6, .rsr-key .m6 { --m: color-mix(in srgb, var(--up) 32%, var(--bg-elev)); } .rsr-sect .m7, .rsr-key .m7 { --m: color-mix(in srgb, var(--up) 46%, var(--bg-elev)); }
 .rsr-sect .m8, .rsr-key .m8 { --m: color-mix(in srgb, var(--up) 62%, var(--bg-elev)); } .rsr-sect .m9, .rsr-key .m9 { --m: color-mix(in srgb, var(--up) 78%, var(--bg-elev)); }
 
+/* ---------- Nhiệt kế thị trường (js/market-health-card.js) ---------- */
+.mhl { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); }
+.mhl p { margin: 0; }
+.mhl-now { display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-3) var(--sp-4); border-radius: var(--radius-sm); background: var(--bg-elev); }
+.ov-mhl-tile .z-hot { --z: var(--up); } .ov-mhl-tile .z-warm { --z: color-mix(in srgb, var(--up) 50%, var(--ref)); } .ov-mhl-tile .z-cool { --z: color-mix(in srgb, var(--down) 45%, var(--ref)); } .ov-mhl-tile .z-cold { --z: var(--down); }
+.mhl-tube { flex: none; width: 48px; height: 160px; } .mhl-tube .g { fill: var(--border-strong); } .mhl-tube .f { fill: var(--z); } .mhl-tube line { stroke: var(--text-dim); stroke-width: 1.2; }
+.mhl-sc b { font-size: 44px; line-height: 1; color: var(--z); font-variant-numeric: tabular-nums; } .mhl-sc span { color: var(--text-dim); }
+.mhl-lb { font-size: var(--fs-lg); font-weight: 700; } .mhl-ch { font-size: var(--fs-xs); }
+.mhl-now .mhl-al { margin-top: var(--sp-2); font-size: var(--fs-sm); } .mhl-ad { font-size: var(--fs-sm); line-height: 1.5; color: var(--text-dim); }
+.mhl-parts { list-style: none; display: grid; align-content: space-between; gap: 2px; margin: 0; padding: 0; }
+.mhl-parts button { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px var(--sp-2); width: 100%; min-height: var(--tap); padding: 5px var(--sp-2); border: 0; border-radius: var(--radius-sm); background: none; color: var(--text); font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer; }
+.mhl-parts button:disabled { cursor: default; } .mhl-parts button:focus-visible { outline: none; box-shadow: var(--ring); }
+@media (hover: hover) { .mhl-parts button:not(:disabled):hover { background: var(--row-hover); } }
+.mhl-n { font-weight: 600; } .mhl-parts b { color: var(--z); font-variant-numeric: tabular-nums; } .mhl-parts small { font-size: var(--fs-xs); font-weight: 400; } .mhl-parts button > small { grid-column: 1 / -1; }
+.mhl-bar { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--bg-elev); overflow: hidden; } .mhl-bar i { display: block; height: 100%; border-radius: 3px; background: var(--z); }
+.mhl-hist { min-width: 0; } .mhl-val { min-height: 1.6em; font-size: var(--fs-sm); } .mhl-val b[class] { color: var(--z); }
+.mhl-plot { position: relative; height: 170px; border-radius: var(--radius-sm); background: var(--bg-elev); overflow: hidden; outline: none; cursor: crosshair; touch-action: pan-y; } .mhl-plot:focus-visible { box-shadow: var(--ring); }
+.mhl-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; } .mhl-plot rect { fill: var(--z); opacity: 0.5; } .mhl-plot path { fill: none; stroke: var(--text); stroke-width: 1.8; vector-effect: non-scaling-stroke; } .mhl-plot line { stroke: var(--border-strong); stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.mhl-cur { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--text); pointer-events: none; } .mhl-cur[hidden] { display: none; }
+
 /* ---------- Nhịp thị trường (js/market-timing-card.js) ---------- */
 .mtm-top { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); }
 .mtm-now, .mtm-dist { padding: var(--sp-3) var(--sp-4); border-radius: var(--radius-sm); background: var(--bg-elev); }
@@ -193,7 +213,8 @@ html.srv-open, html.srv-open body { overflow: hidden; }
 .srv-body .state-msg { margin: var(--sp-6) auto; }
 
 @media (min-width: 768px) {
-  .ov-tile.ov-bul-tile, .ov-tile.ov-rsr-tile, .ov-tile.ov-mtm-tile { grid-column: 1 / -1; }
+  .ov-tile.ov-bul-tile, .ov-tile.ov-mhl-tile, .ov-tile.ov-rsr-tile, .ov-tile.ov-mtm-tile { grid-column: 1 / -1; }
+  .mhl { grid-template-columns: repeat(2, minmax(0, 1fr)); } .mhl-hist { grid-column: 1 / -1; }
   .mtm-top, .mtm-two { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
   .bul-blocks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ov-tile.ov-bav-tile, .ov-tile.ov-sfl-tile { grid-column: 1 / -1; }
@@ -204,6 +225,7 @@ html.srv-open, html.srv-open body { overflow: hidden; }
   .sfl-lists a span:last-child { grid-column: auto; text-align: right; font-size: inherit; }
 }
 @media (min-width: 1200px) {
+  .mhl { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr); } .mhl-hist { grid-column: auto; } .mhl-plot { height: 200px; }
   .bav-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .bav-read { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--sp-5); }
   .sfl-main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-5); }

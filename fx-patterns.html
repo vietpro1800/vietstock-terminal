@@ -4,15 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20270566"></script>
-  <script src="js/clock.js?v=20270566"></script>
+  <script src="js/theme.js?v=20270571"></script>
+  <script src="js/clock.js?v=20270571"></script>
   <title>Quét mẫu hình Forex &amp; Vàng · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270566">
-  <link rel="stylesheet" href="css/patterns.css?v=20270566">
+  <link rel="stylesheet" href="css/style.css?v=20270571">
+  <link rel="stylesheet" href="css/patterns.css?v=20270571">
 </head>
 <body class="fitpage-xl">
   <header class="topbar">
@@ -68,6 +68,7 @@
         <nav id="ptn-tabs" class="seg ptn-tabs" role="tablist">
           <button type="button" role="tab" data-tab="scan">Kết quả quét</button>
           <button type="button" role="tab" data-tab="stats">Mẫu nào hiệu quả</button>
+          <button type="button" role="tab" data-tab="sim">Chạy thử</button>
         </nav>
         <div class="ptn-tools">
           <div id="ptn-view" class="seg" role="group" aria-label="Cách xem"><button type="button" data-v="table">Bảng</button><button type="button" data-v="cards">Đồ thị</button></div>
@@ -90,6 +91,7 @@
         <div id="ptn-stats-note" class="ptn-note"></div>
         <table class="board ptn-stats fit-sticky"><thead id="ptn-stats-head"></thead><tbody id="ptn-stats-body"></tbody></table>
       </div>
+      <div id="ptn-pane-sim" class="ptn-scroll fit-grow" hidden></div>
     </section>
 
     <!-- Chi tiết mã -->
@@ -97,16 +99,18 @@
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20270566"></script>
-  <script src="js/auth.js?v=20270566"></script>
-  <script src="js/data.js?v=20270566"></script>
-  <script src="js/assets.js?v=20270566"></script>
-  <script src="js/asset-quant.js?v=20270566"></script>
-  <script src="js/markets.js?v=20270566"></script>
-  <script src="js/indicators.js?v=20270566"></script>
-  <script src="js/board.js?v=20270566"></script>
-  <script src="js/patterns.js?v=20270566"></script>
-  <script src="js/pattern-chart.js?v=20270566"></script>
-  <script src="js/patterns-page.js?v=20270566"></script>
+  <script src="js/config.js?v=20270571"></script>
+  <script src="js/auth.js?v=20270571"></script>
+  <script src="js/data.js?v=20270571"></script>
+  <script src="js/assets.js?v=20270571"></script>
+  <script src="js/asset-quant.js?v=20270571"></script>
+  <script src="js/markets.js?v=20270571"></script>
+  <script src="js/indicators.js?v=20270571"></script>
+  <script src="js/board.js?v=20270571"></script>
+  <script src="js/patterns.js?v=20270571"></script>
+  <script src="js/pattern-chart.js?v=20270571"></script>
+  <script src="js/pattern-sim.js?v=20270571"></script>
+  <script src="js/pattern-sim-view.js?v=20270571"></script>
+  <script src="js/patterns-page.js?v=20270571"></script>
 </body>
 </html>

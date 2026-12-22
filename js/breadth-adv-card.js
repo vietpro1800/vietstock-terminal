@@ -82,6 +82,7 @@ window.VST = window.VST || {};
         const st = this.store.pending && this.o.priceOf ? B().withLive(this.store, this.store.pending, this.o.priceOf) : this.store;
         this.live = !!st.live;
         this.cnt = B().counts(st);
+        if (this.o.onData) setTimeout(this.o.onData, 0); // thẻ Nhiệt kế thị trường dùng lại
         this.cntAt = Date.now();
       }
       const s = B().series(this.cnt, this.group, { hl: this.hl });

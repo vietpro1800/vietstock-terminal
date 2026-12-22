@@ -772,6 +772,24 @@
     return d.c[i + h] / d.o[e] - 1;
   }
 
+  // Bản nhẹ của một mã cho tab Chạy thử: số thực 32 bit, chỉ các cột cần (≈ 32 byte mỗi nến) để 1.500 mã × 3 năm vẫn gọn trong bộ nhớ.
+  function light(s, r) {
+    const d = r.d, f = (a) => Float32Array.from(a);
+    return {
+      s: s, val: f(avgValue(d)),
+      d: { n: d.n, t: d.t, o: f(d.o), h: f(d.h), l: f(d.l), c: f(d.c), atr: f(d.atr), hasOhlc: d.hasOhlc },
+      events: r.events.filter((e) => e.dir > 0).map((e) => ({ id: e.id, i: e.i, dir: e.dir, shape: e.shape, vol: e.vol, trend: e.trend, stop: e.stop, target: e.target })),
+    };
+  }
+
+  // GTGD trung bình 20 phiên tại từng phiên (đơn vị giá × khối lượng).
+  function avgValue(d) {
+    const val = new Float64Array(d.n);
+    let s = 0;
+    for (let i = 0; i < d.n; i++) { s += d.c[i] * d.v[i]; if (i >= 20) s -= d.c[i - 20] * d.v[i - 20]; val[i] = s / Math.min(i + 1, 20); }
+    return val;
+  }
+
   function blank() { return { n: 0, up: 0, sum: 0, list: [] }; }
 
   // Thống kê trên chính mã: { byId: { id: { n, h: { 5: { n, up, avg, med } … } } }, base: { 5: { n, up, avg } … }, from, to }
@@ -825,10 +843,7 @@
       const d = res.d;
       if (!d || d.n < 60) return;
       symbols++;
-      // GTGD TB 20 phiên tại từng phiên.
-      const val = new Float64Array(d.n);
-      let s = 0;
-      for (let i = 0; i < d.n; i++) { s += d.c[i] * d.v[i]; if (i >= 20) s -= d.c[i - 20] * d.v[i - 20]; val[i] = s / Math.min(i + 1, 20); }
+      const val = avgValue(d);
       const ok = (i) => !d.hasVol || val[i] >= minValue;
       HORIZONS.forEach((h) => {
         const m = base[h];
@@ -954,13 +969,22 @@
   function session(opts) {
     opts = opts || {};
     const market = Market({ minValue: opts.minValue || 0 });
+    const items = []; // giữ nến đã tính + tín hiệu cho tab Chạy thử (js/pattern-sim.js)
     return {
+      sim: function (cfg) {
+        const r = VST.patternSim.run(items, cfg);
+        if (cfg.adaptive) cfg = Object.assign({}, cfg, { picks: r.chosen });
+        r.variants = r.metrics ? VST.patternSim.variants(items, cfg) : [];
+        r.luck = r.metrics ? VST.patternSim.luck(items, cfg, r.metrics.total, 20) : null;
+        return r;
+      },
       rows: function (list) {
         return list.map(function (x) {
           try {
             const r = scan(x[1], opts);
             if (!r.ctx) return { s: x[0], ctx: null, hits: [] };
             market.add(r);
+            items.push(light(x[0], r));
             const keep = r.n - (opts.keep || 10);
             const hits = r.events.filter((e) => e.i >= keep).concat(r.forming).map((e) => pack(r, e));
             return { s: x[0], ctx: r.ctx, hits: hits };
