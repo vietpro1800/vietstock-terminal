@@ -6749,3 +6749,15 @@ select.crs-in { flex-basis: 92px; width: 92px; }
   .pr-rhead h2 { flex-basis: 100%; }
   .vn-sum th[scope="row"] { min-width: 120px; }
 }
+/* iPhone / iPad: Safari tự phóng to trang khi chạm ô nhập có chữ < 16px → giữ 16px cho ô nhập trên máy cảm ứng iOS. */
+@supports (-webkit-touch-callout: none) {
+  @media (pointer: coarse) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="button"]):not([type="submit"]),
+    select, textarea { font-size: 16px !important; }
+  }
+}
+/* Điện thoại xoay ngang (rộng ≥ 768px nhưng thấp): biểu đồ Đồ thị kỹ thuật vừa chiều cao màn hình. */
+@media (min-width: 768px) and (max-height: 559px) {
+  .fa-chart-main { height: calc(clamp(220px, 100svh - 110px, 420px) + var(--subs-h, 0px)); }
+  .fa-grid:not([data-layout="1"]) .fa-chart-main { height: calc(clamp(200px, 100svh - 110px, 420px) + var(--subs-h, 0px)); }
+}
