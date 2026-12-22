@@ -244,7 +244,7 @@ VST.chartAuto = (function () {
     };
     const lines = [];
     ['L', 'H'].forEach((type) => {
-      const all = scan(type, last).filter((l) => l.dist <= 8);
+      const all = scan(type, last).filter((l) => l.dist <= (l.touches > 2 ? 8 : 4.5)); // đường 2 chạm ở xa giá không nói lên gì
       if (!all.length) return;
       lines.push(all[0]);
       // Đường phụ: phải có ≥ 3 lần chạm và khác hẳn đường chính.
@@ -405,7 +405,7 @@ VST.chartAuto = (function () {
     cupHandle: 'Cốc tay cầm', invCupHandle: 'Cốc tay cầm ngược',
   };
 
-  const STATUS = { forming: ' (đang hình thành)', confirmed: ' (đã phá vỡ)', done: ' (đã đạt mục tiêu)' };
+  const STATUS = { forming: ' (đang hình thành)', confirmed: ' (đã phá vỡ)', done: ' (đã đạt mục tiêu)', faded: ' (phá vỡ hụt)' };
 
   // Giá đóng cửa sau nến `after` có vượt lên trên (dir > 0) / thủng xuống dưới (dir < 0) mức level(j)?
   function brokeAt(d, after, level, dir) {
@@ -745,11 +745,19 @@ VST.chartAuto = (function () {
     out = out.concat(boundedPatterns(d, atr, Z), flagPatterns(d, atr));
     const cups = from === 0 ? [cupHandle(d, atr), invCup(d, atr)] : [];
     cups.forEach((c) => { if (c) out.push(c); });
-    out.forEach((p) => { p.name = NAMES[p.type]; });
+    out.forEach((p) => {
+      p.name = NAMES[p.type];
+      // Phá vỡ hụt: đã vượt mức phá vỡ nhưng hiện đóng cửa quay lại hẳn phía bên kia (hơn 0,5 ATR). Mục tiêu cũ không còn đáng vẽ.
+      const k = p.dir === 'up' ? 1 : -1;
+      if (p.status === 'confirmed' && p.brk < last && k * (d.c[last] - p.breakout) < -0.5 * atr[last]) {
+        p.status = 'faded'; p.conf = Math.round(p.conf * 0.6);
+        p.why = ['đóng cửa đã quay lại sau khi phá vỡ'].concat(p.why || []);
+      }
+    });
     // Còn giá trị nhất trước (chưa đạt mục tiêu, điểm cao), tối đa 3 mô hình để biểu đồ không rối.
     const seen = {};
     return out.filter((p) => p.end >= recentFrom && last - p.end <= 80)
-      .sort((a, b) => (a.status === 'done') - (b.status === 'done') || b.conf - a.conf || b.end - a.end)
+      .sort((a, b) => /done|faded/.test(a.status) - /done|faded/.test(b.status) || b.conf - a.conf || b.end - a.end)
       .filter((p) => (seen[p.type] ? false : (seen[p.type] = true))).slice(0, 3);
   }
 
@@ -1590,7 +1598,7 @@ VST.chartAuto = (function () {
 
   const api = {
     topConf: topConf, layoutLabels: layoutLabels, placeMarks: placeMarks,
-    REV: '2026-12-23.7', // đổi khi sửa thuật toán, hiện ở trang xem thử tests/aiart.html
+    REV: '2026-12-23.8', // đổi khi sửa thuật toán, hiện ở trang xem thử tests/aiart.html
     ITEMS: ITEMS, KEYS: KEYS, PRESETS: PRESETS, HARMONICS: HARMONICS, NAMES: NAMES, STATUS: STATUS, CONF_LEVELS: CONF_LEVELS, confName: confName, TUNE: TUNE, CANDLE_NAMES: CANDLE_NAMES,
     analyze: analyze, summary: summary, brief: brief,
     // Xuất để kiểm thử.

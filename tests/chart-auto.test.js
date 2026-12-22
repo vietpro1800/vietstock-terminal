@@ -309,6 +309,18 @@ test('các mục mới có tóm tắt', function () {
   ['fibExt', 'reg', 'pivot', 'harmonic', 'smc'].forEach((k) => { ok(A.KEYS.indexOf(k) >= 0, k); ok(typeof A.summary(r, k) === 'string', k); });
 });
 
+test('mô hình phá vỡ rồi quay lại hẳn thì ghi "phá vỡ hụt", không để là đã phá vỡ', () => {
+  let faded = 0;
+  for (let s = 1; s <= 120; s++) {
+    const bars = walk(300, s * 7), r = A.analyze(bars, { only: ['patterns'] }), c = bars[bars.length - 1].close;
+    (r.patterns || []).forEach((p) => {
+      const back = (p.dir === 'up' ? 1 : -1) * (c - p.breakout) < -0.5 * r.atr;
+      if (p.status === 'faded') { faded++; ok(back && A.STATUS.faded && /quay lại/.test(p.why[0])); }
+      if (p.status === 'confirmed' && p.brk < bars.length - 1) ok(!back, p.type);
+    });
+  }
+  ok(faded > 0, 'phải gặp vài lần trong 120 chuỗi');
+});
 test('mô hình: mục tiêu luôn cùng phía với hướng, điểm hỏng ở phía ngược lại (200 chuỗi ngẫu nhiên)', function () {
   let n = 0;
   for (let s = 1; s <= 200; s++) {
