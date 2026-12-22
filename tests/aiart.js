@@ -19,7 +19,12 @@
   const toKc = (b) => b.map((x) => ({ timestamp: x.time * 1000, open: x.open, high: x.high, low: x.low, close: x.close, volume: x.volume }));
   const isWorld = (s) => !!(VST.assets && VST.assets.world(s));
   const src = (s) => (isWorld(s) && world ? world : vn);
-  if (qs.get('theme') === 'light') document.documentElement.dataset.theme = 'light';
+  if (/^(light|dark)$/.test(qs.get('theme') || '') && VST.theme) {
+    // Đổi giao diện chỉ cho trang này: đặt xong trả lại lựa chọn đã lưu của người dùng.
+    const old = localStorage.getItem('vst.theme');
+    VST.theme.set(qs.get('theme'));
+    if (old == null) localStorage.removeItem('vst.theme'); else localStorage.setItem('vst.theme', old);
+  }
 
   // Hai nhóm mã không trùng nhau: chỉnh thuật toán theo nhóm a, kiểm lại ở nhóm b.
   const SETS = {

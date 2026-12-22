@@ -582,6 +582,16 @@ test('xếp nhãn: không chồng nhau, giữ thứ tự, bỏ nhãn ưu tiên t
   ok(many.every((v) => v >= 8 && v <= 292), 'trong khung');
 });
 
+test('nhãn tại nến: đè nhau thì dời xa nến, quá đông thì bỏ chữ, nhãn ưu tiên cao giữ chỗ', function () {
+  const M = A.placeMarks, at = (x, pr) => ({ x: x, y: 100, k: 1, text: 'Búa', pr: pr });
+  const y = M([at(50, 10), at(52, 90), at(300, 10)]);
+  eq(y[1], 100); eq(y[0], 115); eq(y[2], 100);
+  const many = M(Array.from({ length: 9 }, (_, i) => at(50 + i, 50)));
+  eq(many.filter((v) => v != null).length, 5);
+  const up = M([{ x: 50, y: 100, k: -1, text: 'HH', pr: 1 }, { x: 50, y: 100, k: -1, text: 'BOS', pr: 5 }]);
+  eq(up.join(), '85,100');
+});
+
 // ---------- Kiểm chứng trên giá quá khứ (js/chart-auto-check.js) ----------
 
 require(path.join(__dirname, '..', 'js', 'chart-auto-check.js'));
