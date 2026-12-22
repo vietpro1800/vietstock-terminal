@@ -6,7 +6,7 @@ window.VST = window.VST || {};
 (function () {
   let box = null, html = '', name = '', back = null;
 
-  function version() { const m = /\?v=(\d+)/.exec((document.querySelector('script[src*="overview-page.js"]') || {}).src || ''); return m ? '?v=' + m[1] : ''; }
+  function version() { const m = /\?v=(\d+)/.exec((document.querySelector('script[src*="overview-page.js"]') || {}).src || ''); return '?v=' + (m ? m[1] : Date.now()); }
   function need(file, has) {
     if (has()) return Promise.resolve();
     return new Promise(function (ok, no) {
