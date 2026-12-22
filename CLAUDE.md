@@ -207,6 +207,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   ngoài app web giữ nguyên hành vi (`VST.http.inApp()`). Kiểm thử: `node tests/app-native.test.js`.
   Build: `.github/workflows/android-apk.yml` (push main có đổi `android-app/`, tag `app-v*`, hoặc chạy tay) → APK ký bằng khóa trong mục bí mật `ANDROID_KEYSTORE_BASE64` + `ANDROID_KEYSTORE_PASSWORD` (bí danh `thaochi`),
   đăng Releases (link cố định `releases/latest/download/ThaoChiStock.apk`); pull request chỉ build thử. **Không commit keystore/mật khẩu**; mất khóa thì bản mới không cài đè được bản cũ.
+  **Tải sẵn trang** `js/warm.js` (chỉ `index.html`, nạp cuối; `VST.warm`): ~7 giây sau khi khung nạp xong và máy rảnh, lấy trước HTML + css/js `?v=` của 4 trang `dock` thị trường đang chọn để service worker giữ lại; rê chuột / Tab tới tab nào thì tải sẵn trang đó. Không tải dữ liệu; bỏ qua khi chưa có service worker, tiết kiệm dữ liệu, 2G/3G, app Android. Kiểm thử: `node tests/warm.test.js`.
   Biểu tượng trang `img/favicon.svg` (`<link rel="icon">` ở mọi trang, ngay sau preconnect fonts.gstatic).
   Con nhện hiệu ứng (`VST.spider`, `js/spider.js`): canvas `#shell-fx` phủ vùng trang (pointer-events: none), nhảy liên tục
   giữa các khung của tab đang mở (danh sách `SELECTOR` trong `spider.js`), chỉ vẽ lúc nhảy, ngừng khi tab ẩn; nút bật/tắt
