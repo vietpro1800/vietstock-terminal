@@ -4501,6 +4501,13 @@ html.tv-print-doc body { background: var(--bg); }
 .tv-ytable tbody tr:nth-child(even) { background: var(--row-alt); }
 .tv-ytable .num { text-align: right; }
 
+/* Giờ Lý Thuần Phong, nghĩa nạp âm */
+.tv-ltp { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 4px; }
+.tv-ltp span { padding: 3px 8px; border-radius: var(--radius-sm); background: var(--tint); font-size: var(--fs-xs); color: var(--text-dim); }
+.tv-ltp span b { color: var(--text); font-weight: 600; }
+.tv-ltp span.on { background: var(--up-soft); color: var(--up); }
+.tv-napy { margin-top: 4px; font-size: var(--fs-sm); color: var(--text); }
+
 /* Mở rộng: khung Tử vi thành lớp phủ lớn */
 .tp-tuvi.is-wide { position: fixed; inset: var(--sp-2); z-index: 55; max-width: 1360px; margin: 0 auto; overflow: hidden;
   box-shadow: 0 0 0 100vmax var(--overlay), var(--pop-shadow); }

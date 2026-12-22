@@ -121,7 +121,8 @@
     const tu = tuOf(jd);
     const hours = CHI.map(function (c, i) {
       const h = thanOf(dc.chi, i);
-      return { chi: i, name: c, canChi: CAN[hourCan(dc.can, i)] + ' ' + c, from: (i * 2 + 23) % 24, to: (i * 2 + 1) % 24, good: h.good, than: h.name };
+      return { chi: i, name: c, canChi: CAN[hourCan(dc.can, i)] + ' ' + c, from: (i * 2 + 23) % 24, to: (i * 2 + 1) % 24, good: h.good, than: h.name,
+        ltp: L.leap ? null : lyThuanPhong(L.month, L.day, i) };
     });
     const ky = [];
     if (TAM_NUONG.indexOf(L.day) >= 0) ky.push('Tam nương');
@@ -825,6 +826,44 @@
     return rows;
   }
 
+
+  // ---------- Đợt 7: nghĩa nạp âm, giờ xuất hành Lý Thuần Phong, vận ngày (lưu nhật) ----------
+  const NAP_AM_Y = {
+    'Hải Trung Kim': 'Vàng trong biển: tài năng ẩn, gặp thời mới lộ', 'Lư Trung Hỏa': 'Lửa trong lò: nhiệt huyết, bền bỉ, càng rèn càng sáng',
+    'Đại Lâm Mộc': 'Gỗ rừng già: vững chãi, hay che chở người khác', 'Lộ Bàng Thổ': 'Đất ven đường: chịu khó, thực tế, âm thầm nuôi dưỡng',
+    'Kiếm Phong Kim': 'Vàng mũi kiếm: sắc bén, quyết đoán', 'Sơn Đầu Hỏa': 'Lửa đỉnh núi: nổi bật, nhiệt tình, dễ nóng vội',
+    'Giản Hạ Thủy': 'Nước dưới khe: trong lành, thanh tĩnh, kín đáo', 'Thành Đầu Thổ': 'Đất trên thành: kiên cố, có trách nhiệm',
+    'Bạch Lạp Kim': 'Vàng chân đèn: thanh lịch, cần rèn giũa', 'Dương Liễu Mộc': 'Gỗ cây dương liễu: mềm mại, khéo thích nghi',
+    'Tuyền Trung Thủy': 'Nước trong suối: trong sáng, dồi dào sinh lực', 'Ốc Thượng Thổ': 'Đất trên mái nhà: chu toàn, che chở gia đình',
+    'Tích Lịch Hỏa': 'Lửa sấm sét: bùng nổ, mạnh mẽ, bất ngờ', 'Tùng Bách Mộc': 'Gỗ tùng bách: kiên cường, bền lâu',
+    'Trường Lưu Thủy': 'Nước chảy dài: bền bỉ, đi xa', 'Sa Trung Kim': 'Vàng trong cát: giá trị ẩn, cần đãi lọc mới thấy',
+    'Sơn Hạ Hỏa': 'Lửa dưới núi: ấm áp, âm thầm', 'Bình Địa Mộc': 'Gỗ đồng bằng: hiền hòa, dễ gần',
+    'Bích Thượng Thổ': 'Đất trên vách: chắc chắn, giữ nề nếp', 'Kim Bạch Kim': 'Vàng pha bạc: quý giá, tinh tế',
+    'Phú Đăng Hỏa': 'Lửa ngọn đèn: soi sáng, chu đáo', 'Thiên Hà Thủy': 'Nước trên trời: bao la, nuôi dưỡng vạn vật',
+    'Đại Trạch Thổ': 'Đất đầm lớn: rộng lượng, bao dung', 'Thoa Xuyến Kim': 'Vàng trang sức: đẹp đẽ, ưa thẩm mỹ',
+    'Tang Đố Mộc': 'Gỗ cây dâu: cần cù, hữu ích', 'Đại Khê Thủy': 'Nước khe lớn: mạnh mẽ, linh hoạt',
+    'Sa Trung Thổ': 'Đất trong cát: linh hoạt, dễ đổi thay', 'Thiên Thượng Hỏa': 'Lửa trên trời: rực rỡ, nhiệt huyết lớn',
+    'Thạch Lựu Mộc': 'Gỗ cây lựu: sum suê, kiên trì', 'Đại Hải Thủy': 'Nước biển lớn: bao la, sâu sắc',
+  };
+  // Giờ xuất hành Lý Thuần Phong (Tiểu Lục Nhâm): vị trí = (tháng âm + ngày âm + giờ, Tý = 1) − 3, chia 6.
+  const LTP = [
+    ['Đại An', 1, 'mọi việc yên ổn, cầu tài được'], ['Lưu Niên', 0, 'việc chậm, hay dây dưa'], ['Tốc Hỷ', 1, 'tin vui đến nhanh'],
+    ['Xích Khẩu', 0, 'dễ cãi cọ, thị phi'], ['Tiểu Cát', 1, 'may mắn nhỏ, có người giúp'], ['Không Vong', 0, 'mất mát, việc khó thành'],
+  ];
+  function lyThuanPhong(lunarMonth, lunarDay, hourChi) {
+    const t = LTP[mod(lunarMonth + lunarDay + hourChi + 1 - 3, 6)];
+    return { name: t[0], good: !!t[1], text: t[2] };
+  }
+  // Vận ngày của một người: cung lưu nhật = cung lưu nguyệt của tháng âm + (ngày âm − 1), đi thuận.
+  function dayLuck(birth, d) {
+    const cp = chartPro(birth, { year: d.lunar.year });
+    if (!cp) return null;
+    const mo = months(cp);
+    const z = mod(mo.list[d.lunar.month - 1].chi + d.lunar.day - 1, 12);
+    const ip = interpret(cp).palaces[z];
+    return { chi: z, cung: cp.palaces[z].name, tone: ip.tone, theme: CUNG_Y[cp.palaces[z].name], monthCung: mo.list[d.lunar.month - 1].cung };
+  }
+
   VST.tuviPro = {
     TIET_KHI: TIET_KHI, TRUC: TRUC, TU: TU, THAN: THAN, WEEKDAYS: WEEKDAYS, TRANG_SINH: TRANG_SINH, BAC_SI: BAC_SI, THAI_TUE: THAI_TUE,
     GOOD_STARS: GOOD_STARS, BAD_STARS: BAD_STARS, CUNG_Y: CUNG_Y, STAR_Y: STAR_Y, GUA: GUA, BT_NAMES: BT_NAMES,
@@ -832,6 +871,7 @@
     jdToDate: jdToDate, day: day, dayFromMs: dayFromMs, addDays: addDays, month: month,
     chartPro: chartPro, interpret: interpret, chiLink: chiLink, kuaOf: kuaOf, pair: pair, age: age,
     industryFit: industryFit, symbolFit: symbolFit, tradeDays: tradeDays,
+    NAP_AM_Y: NAP_AM_Y, lyThuanPhong: lyThuanPhong, dayLuck: dayLuck,
     MINOR_Y: MINOR_Y, TS_Y: TS_Y, starNotes: starNotes, years: years,
     TRIGRAMS: TRIGRAMS, HEX: HEX, hexagram: hexagram, castMaiHoa: castMaiHoa, symbolNumber: symbolNumber,
     PURPOSES: PURPOSES, tamPhuong: tamPhuong, patterns: patterns, months: months, couple: couple, pickDays: pickDays,
