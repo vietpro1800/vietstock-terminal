@@ -293,5 +293,52 @@ test('sổ người xem tử vi', function () {
   eq(many.length, P.PEOPLE_MAX);
 });
 
+test('tứ trụ: năm đổi ở Lập xuân, tháng theo tiết, thập thần', function () {
+  const a = P.bazi({ y: 1990, m: 8, d: 20, hour: 7 });
+  eq(a.pillars.map((p) => p.name).join(','), 'Đinh Mùi,' + a.pillars[1].name + ',Giáp Thân,Canh Ngọ');
+  eq(a.pillars[1].name, T.canChiName(T.dayCanChi(T.jdFromDate(20, 8, 1990)).can, T.dayCanChi(T.jdFromDate(20, 8, 1990)).chi));
+  eq(a.pillars[2].god, 'Chính Ấn'); // Giáp (Mộc dương) sinh Đinh (Hỏa âm)
+  eq(a.pillars[3].god, 'Chính Tài'); // Đinh khắc Canh, khác dấu
+  const b = P.bazi({ y: 2026, m: 2, d: 3, hour: 0 });
+  eq(b.pillars[3].name, 'Ất Tỵ'); eq(b.pillars[2].name, 'Kỷ Sửu');
+  const c = P.bazi({ y: 2026, m: 2, d: 4, hour: 0 });
+  eq(c.pillars[3].name, 'Bính Ngọ'); eq(c.pillars[2].name, 'Canh Dần');
+  eq(T.ELEMENTS.reduce((t, e) => t + a.count[e], 0), 8);
+  eq(a.dung.length, 2);
+  eq(P.thapThan(0, 0), 'Tỷ Kiên'); eq(P.thapThan(0, 1), 'Kiếp Tài'); eq(P.thapThan(0, 6), 'Thất Sát'); eq(P.thapThan(0, 7), 'Chính Quan');
+  eq(P.bazi({ y: 1990, m: 2, d: 30, hour: 0 }), null);
+});
+
+test('đại vận Tứ trụ', function () {
+  // Nam sinh 20/8/1990 (Canh dương): đi thuận, tiết sau là Bạch lộ ~8/9.
+  const L = P.baziLuck({ y: 1990, m: 8, d: 20, hour: 7, male: true }, { year: 2026 });
+  ok(L.forward);
+  ok(L.days >= 15 && L.days <= 22, 'số ngày tới Bạch lộ ' + L.days);
+  eq(L.start, Math.round(L.days / 3));
+  eq(L.list[0].name, 'Ất Dậu'); // tháng Giáp Thân tiến 1
+  eq(L.list[1].from, L.start + 10);
+  eq(L.list.filter((x) => x.now).length, 1);
+  eq(L.year.name, 'Bính Ngọ');
+  const F = P.baziLuck({ y: 1990, m: 8, d: 20, hour: 7, male: false }, { year: 2026 });
+  ok(!F.forward);
+  eq(F.list[0].name, 'Quý Mùi'); // lùi 1
+});
+
+test('tuổi làm nhà và 24 tiết khí', function () {
+  eq(P.hoangOc(29).name, 'Ngũ Thọ Tử');
+  eq(P.hoangOc(10).name, 'Nhất Cát');
+  eq(P.hoangOc(32).name, 'Ngũ Thọ Tử'); // 30 Tam Địa Sát, 31 Tứ Tấn Tài, 32 Ngũ Thọ Tử
+  eq(P.hoangOc(33).name, 'Lục Hoang Ốc');
+  eq(P.hoangOc(41).name, 'Ngũ Thọ Tử'); // Tứ Tấn Tài + 1
+  eq(P.hoangOc(9), null);
+  const b = P.buildYear({ y: 1998, m: 3, d: 15, hour: 4, male: false }, 2026);
+  eq(b.tuoi, 29);
+  ok(!b.ok && b.bad.indexOf('Ngũ Thọ Tử') >= 0);
+  const t = P.solarTerms(2026);
+  eq(t.length, 24);
+  eq(t.find((x) => x.name === 'Lập xuân').m, 2);
+  eq(t.find((x) => x.name === 'Đông chí').d, 22);
+});
+
 console.log((fail ? '✗' : '✓') + ' tuvi-pro: ' + pass + ' đạt, ' + fail + ' lỗi');
 if (fail) process.exit(1);

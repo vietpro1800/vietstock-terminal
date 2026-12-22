@@ -38,7 +38,7 @@
     document.getElementById('cell').hidden = true;
     out.hidden = false;
     const say = (t) => { out.textContent += t + '\n'; };
-    const syms = (qs.get('symbols') || SETS[qs.get('set')] || SETS.a).split(',').map(clean).filter(Boolean).slice(0, 60);
+    const syms = (qs.get('symbols') || SETS[qs.get('set')] || SETS.a).split(',').map(clean).filter(Boolean).slice(0, 160);
     const to = Math.floor(Date.now() / 1000) - (Math.min(12, +qs.get('skip') || 0)) * 365 * 86400, from = to - (Math.min(10, +qs.get('years') || 5)) * 365 * 86400;
     const series = [];
     if (qs.get('sim')) for (let k = 1; k <= Math.min(60, +qs.get('sim')); k++) series.push({ symbol: 'SIM' + k, bars: E.sim(900, k) });
@@ -66,7 +66,9 @@
         t += performance.now() - t0;
         st.textContent = name + ' ' + (k + 1) + '/' + series.length;
       }
-      say('\n== ' + name + ' == ' + Math.round(t / series.length) + ' ms/mã\n' + CK.text(rows));
+      // ?main=1: chỉ in dòng gộp của từng mục, dạng [số lần, % đúng, % mốc, z] để chép vào MEASURED của js/chart-auto-check.js.
+      const main = Object.keys(rows).filter((k) => k.indexOf(' · ') < 0 || qs.get('main') === '2').sort().map((k) => { const v = CK.verdict(rows[k]); return k + ': [' + [v.n, (v.p * 100).toFixed(1), (v.base * 100).toFixed(1), v.z.toFixed(1)].join(', ') + ']'; });
+      say('\n== ' + name + ' == ' + Math.round(t / series.length) + ' ms/mã\n' + (qs.get('main') ? main.join('\n') : CK.text(rows)));
     };
     if (qs.get('old') !== '0') {
       try {

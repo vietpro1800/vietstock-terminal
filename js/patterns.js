@@ -147,6 +147,34 @@
     return { n: wk.length, t: f((x) => x.k * 86400), t0: f((x) => x.t0), o: f((x) => x.o), h: f((x) => x.h), l: f((x) => x.l), c: f((x) => x.c), v: f((x) => x.v / x.n) };
   }
 
+  // ----- Nhìn lại ngày cũ -----
+  const vnDay = (t) => Math.floor((t + 25200) / 86400);
+  // Ngày cách phiên cuối `back` phiên, theo lịch chung của các mã đưa vào (bỏ ngày chỉ có ít mã).
+  function cutDay(list, back) {
+    const cnt = new Map();
+    list.slice(0, 80).forEach((c) => { for (let i = Math.max(0, c.n - back - 40); i < c.n; i++) { const k = vnDay(c.t[i]); cnt.set(k, (cnt.get(k) || 0) + 1); } });
+    const need = Math.min(list.length, 80) * 0.3, days = Array.from(cnt.keys()).filter((k) => cnt.get(k) >= need).sort((a, b) => a - b);
+    return days.length ? days[Math.max(0, days.length - 1 - back)] : null;
+  }
+  function lastAt(c, day) { let a = 0, b = c.n; while (a < b) { const m = (a + b) >> 1; if (vnDay(c.t[m]) <= day) a = m + 1; else b = m; } return a; }
+  // Bỏ mọi nến sau `day`.
+  function cutAt(c, day) {
+    const n = day == null ? c.n : lastAt(c, day), out = { n: n };
+    ['t', 't0', 'o', 'h', 'l', 'c', 'v'].forEach((k) => { if (c[k]) out[k] = c[k].slice(0, n); });
+    return out;
+  }
+  // Mua mở cửa phiên ngay sau `day`, tính tới giá đóng cửa mới nhất: { ret, bars, hit: 'target' | 'stop' | null (mức nào chạm trước theo hình h) }.
+  function after(c, day, h) {
+    const i = lastAt(c, day);
+    if (i < 1 || i >= c.n || !(c.o[i] > 0)) return null;
+    const out = { ret: c.c[c.n - 1] / c.o[i] - 1, bars: c.n - i, hit: null };
+    if (h) for (let k = i; k < c.n && !out.hit; k++) {
+      if (h.dir > 0 ? c.l[k] <= h.stop : c.h[k] >= h.stop) out.hit = 'stop';
+      else if (h.dir > 0 ? c.h[k] >= h.target : c.l[k] <= h.target) out.hit = 'target';
+    }
+    return out;
+  }
+
   // Trung bình trượt nhanh (tổng dồn); null khi chưa đủ phiên.
   function smaFast(a, p) {
     const n = a.length, out = new Array(n).fill(null);
@@ -1100,9 +1128,47 @@
     { id: 'all', label: 'Tất cả', dir: 0, ids: null },
   ];
 
+  // Bộ lọc người dùng tự lưu: [{ name, set: { ids, scope, within, forming, onlyForming, live, edge, liq, conf } }], mới nhất trước, trùng tên ghi đè.
+  const SAVED_MAX = 20;
+  function cleanName(v) { return String(v || '').trim().replace(/\s+/g, ' ').slice(0, 40); }
+  function cleanSet(q) {
+    if (!q || !Array.isArray(q.ids)) return null;
+    const ids = q.ids.filter((id, i) => BY[id] && q.ids.indexOf(id) === i);
+    if (!ids.length) return null;
+    return { ids: ids, scope: typeof q.scope === 'string' ? q.scope.slice(0, 60) : '', within: [1, 3, 5, 10].indexOf(q.within) >= 0 ? q.within : 3, forming: q.forming !== false, onlyForming: !!q.onlyForming,
+      live: q.live !== false, edge: !!q.edge, liq: q.liq >= 0 ? +q.liq : 0, conf: q.conf >= 0 && q.conf <= 90 ? +q.conf : 0 };
+  }
+  const saved = {
+    MAX: SAVED_MAX,
+    clean: function (list) {
+      const out = [];
+      (Array.isArray(list) ? list : []).forEach(function (x) {
+        const name = x && cleanName(x.name), set = x && cleanSet(x.set);
+        if (name && set && out.length < SAVED_MAX && !out.some((o) => o.name.toLowerCase() === name.toLowerCase())) out.push({ name: name, set: set });
+      });
+      return out;
+    },
+    save: function (list, name, set) {
+      list = saved.clean(list); name = cleanName(name); set = cleanSet(set);
+      if (!name) return { list: list, error: 'Nhập tên bộ lọc.' };
+      if (!set) return { list: list, error: 'Chưa chọn mẫu nào để lưu.' };
+      const rest = list.filter((x) => x.name.toLowerCase() !== name.toLowerCase());
+      if (rest.length >= SAVED_MAX) return { list: list, error: 'Tối đa ' + SAVED_MAX + ' bộ lọc, hãy xóa bớt.' };
+      return { list: [{ name: name, set: set }].concat(rest), error: null };
+    },
+    remove: function (list, name) { return saved.clean(list).filter((x) => x.name !== name); },
+  };
+
+  // Ngày dữ liệu đã xem: { cur, prev } (ngày thứ mấy từ 1970). Dữ liệu sang phiên mới thì prev = lần xem trước → tín hiệu sau prev là mới.
+  function seen(old, day) {
+    const o = old && old.cur > 0 ? old : null;
+    if (!o) return { cur: day, prev: null };
+    return day > o.cur ? { cur: day, prev: o.cur } : { cur: o.cur, prev: o.prev > 0 ? o.prev : null };
+  }
+
   // rows: kết quả session().rows; stats: thống kê cả thị trường (có thể null). Trả [{ row, hits, best, score }] (hits xếp theo điểm tin cậy).
   // f: { ids: Set | null, dir: 0 | 1 | -1, within: số phiên gần nhất (1 = phiên cuối), forming: kèm mẫu đang hình thành, signals: kèm mẫu đã báo,
-  //      minConf, minValue, edge: chỉ mẫu có / nghiêng về có lợi thế, live: bỏ tín hiệu đã chạm cắt lỗ, test(row) }
+  //      minConf, minValue, newer: chỉ tín hiệu sau ngày này, edge: chỉ mẫu có / nghiêng về có lợi thế, live: bỏ tín hiệu đã chạm cắt lỗ, test(row) }
   function filterRows(rows, f, stats, scale) {
     const out = [];
     rows.forEach((row) => {
@@ -1114,6 +1180,7 @@
         if (f.ids && !f.ids.has(h.id)) return;
         if (f.dir && h.dir !== f.dir) return;
         if (h.forming ? f.forming === false : f.signals === false || h.ago >= (f.within || 1)) return;
+        if (f.newer != null && (h.forming || vnDay(h.t) <= f.newer)) return;
         if (f.live && h.state === 'stop') return;
         const st = stats && stats.byId[h.id];
         if (f.edge) { const v = verdict(h.id, st, 10); if (v !== 'edge' && v !== 'weak') return; }
@@ -1129,9 +1196,9 @@
   }
 
   VST.patterns = {
-    PRESETS: PRESETS, pack: pack, session: session, slim: slim, filterRows: filterRows,
+    saved: saved, seen: seen, dayOf: vnDay, PRESETS: PRESETS, pack: pack, session: session, slim: slim, filterRows: filterRows,
     HORIZONS: HORIZONS, GROUPS: GROUPS, LIST: LIST, WEIGHTS: WEIGHTS, get: get,
-    columns: columns, weekly: weekly, prepare: prepare, zigzag: zigzag, scan: scan, forward: forward, ownStats: ownStats, Market: Market,
+    columns: columns, weekly: weekly, cutDay: cutDay, cutAt: cutAt, after: after, prepare: prepare, zigzag: zigzag, scan: scan, forward: forward, ownStats: ownStats, Market: Market,
     markOf: markOf, verdict: verdict, histScore: histScore, confidence: confidence,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = VST.patterns;

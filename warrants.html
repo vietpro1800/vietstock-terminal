@@ -4,18 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20270610"></script>
-  <script src="js/clock.js?v=20270610"></script>
-  <script src="js/pane-max.js?v=20270610"></script>
-  <script src="js/tips.js?v=20270610"></script>
-  <script src="js/sym-menu.js?v=20270610"></script>
+  <script src="js/theme.js?v=20270620"></script>
+  <script src="js/clock.js?v=20270620"></script>
+  <script src="js/pane-max.js?v=20270620"></script>
+  <script src="js/tips.js?v=20270620"></script>
+  <script src="js/sym-menu.js?v=20270620"></script>
   <title>Chứng quyền &amp; Phái sinh · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270610">
-  <link rel="stylesheet" href="css/warrants.css?v=20270610">
+  <link rel="stylesheet" href="css/style.css?v=20270620">
+  <link rel="stylesheet" href="css/warrants.css?v=20270620">
 </head>
 <body class="fitpage-xl">
   <header class="topbar">
@@ -112,8 +112,9 @@
     <!-- ===== Kiểm chứng ===== -->
     <div class="cwp-pane cwk cws" data-pane="study" hidden>
       <section class="panel cwk-ask">
-        <div class="cws-h"><h2>Mua chứng quyền kiểu nào thì có lãi?</h2><button id="cws-clear" type="button" class="btn btn-sm" hidden>Bỏ điều kiện</button></div>
-        <div id="cws-form" class="cwk-form"></div>
+        <h2>Mua chứng quyền kiểu nào thì có lãi?</h2>
+        <div id="cws-form" class="cwk-form cws-form"></div>
+        <div id="cws-picks" class="cws-picks" aria-live="polite"></div>
         <div id="cws-sum" aria-live="polite"></div>
         <h3 class="fup-sub">Lãi lỗ mỗi lần mua</h3>
         <div id="cws-chart"></div>
@@ -122,9 +123,9 @@
       <section class="panel cwk-list fit-col">
         <h2 id="cws-today-h">Đạt điều kiện hôm nay</h2>
         <div id="cws-today" class="cws-today"></div>
-        <h2>Từng yếu tố</h2>
-        <div class="table-scroll fit-grow cwp-scroll"><table class="board fit-sticky cwp-table cws-table"><thead><tr><th>Lúc mua</th><th class="num">Số lần</th><th class="num" title="Lãi lỗ trung bình mỗi lần mua, sau phí và thuế">Lãi TB</th><th class="num" title="Tỷ lệ lần có lãi">Thắng</th><th class="num" title="Chênh so với trung bình mọi chứng quyền cùng ngày">So cùng ngày</th><th title="Có lợi thế: lãi trung bình dương ở cả hai nửa thời gian và hơn mức chung một cách rõ rệt">Kết luận</th></tr></thead><tbody id="cws-body"></tbody></table></div>
-        <p class="cwp-hint">Bấm một dòng để đưa vào bộ điều kiện bên cạnh.</p>
+        <div class="fup-h"><h2>Kết quả đo</h2><div id="cws-mode" class="seg" role="group" aria-label="Cách xem"><button type="button" data-mode="one">Từng yếu tố</button><button type="button" data-mode="best">Tự tìm bộ tốt nhất</button></div></div>
+        <div class="table-scroll fit-grow cwp-scroll"><table class="board fit-sticky cwp-table cws-table"><thead id="cws-head"></thead><tbody id="cws-body"></tbody></table></div>
+        <p id="cws-hint" class="cwp-hint"></p>
       </section>
     </div>
     <div id="cwk-tray" class="cwk-tray" hidden></div>
@@ -191,20 +192,20 @@
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20270610"></script>
-  <script src="js/auth.js?v=20270610"></script>
-  <script src="js/data.js?v=20270610"></script>
-  <script src="js/market-clock.js?v=20270610"></script>
-  <script src="js/warrants-data.js?v=20270610"></script>
-  <script src="js/warrants.js?v=20270610"></script>
-  <script src="js/futures.js?v=20270610"></script>
-  <script src="js/mini-chart.js?v=20270610"></script>
-  <script src="js/cw-bulletin.js?v=20270610"></script>
-  <script src="js/futures-page.js?v=20270610"></script>
-  <script src="js/warrants-pick.js?v=20270610"></script>
-  <script src="js/cw-study.js?v=20270610"></script>
-  <script src="js/cw-study-view.js?v=20270610"></script>
-  <script src="js/price-alerts.js?v=20270610"></script>
-  <script src="js/warrants-page.js?v=20270610"></script>
+  <script src="js/config.js?v=20270620"></script>
+  <script src="js/auth.js?v=20270620"></script>
+  <script src="js/data.js?v=20270620"></script>
+  <script src="js/market-clock.js?v=20270620"></script>
+  <script src="js/warrants-data.js?v=20270620"></script>
+  <script src="js/warrants.js?v=20270620"></script>
+  <script src="js/futures.js?v=20270620"></script>
+  <script src="js/mini-chart.js?v=20270620"></script>
+  <script src="js/cw-bulletin.js?v=20270620"></script>
+  <script src="js/futures-page.js?v=20270620"></script>
+  <script src="js/warrants-pick.js?v=20270620"></script>
+  <script src="js/cw-study.js?v=20270620"></script>
+  <script src="js/cw-study-view.js?v=20270620"></script>
+  <script src="js/price-alerts.js?v=20270620"></script>
+  <script src="js/warrants-page.js?v=20270620"></script>
 </body>
 </html>

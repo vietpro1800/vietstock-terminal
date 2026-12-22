@@ -101,9 +101,25 @@
   function pagesOf(market) {
     const list = (allowed || []).filter((p) => VST.auth.marketsOf(p).indexOf(market) >= 0);
     const order = marketDef(market).order;
-    if (!order) return list;
-    const rank = (p) => { const k = order.indexOf(p.id); return k < 0 ? order.length : k; };
-    return list.map((p, i) => [p, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map((x) => x[0]);
+    let out = list;
+    if (order) {
+      const rank = (p) => { const k = order.indexOf(p.id); return k < 0 ? order.length : k; };
+      out = list.map((p, i) => [p, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map((x) => x[0]);
+    }
+    // Thứ tự tự xếp (kéo tab trên máy tính): trang trong danh sách lưu đứng đầu theo thứ tự đó, trang mới thêm giữ thứ tự gốc phía sau.
+    const mine = tabOrder()[market];
+    if (Array.isArray(mine) && mine.length) {
+      const r = (p) => { const k = mine.indexOf(p.id); return k < 0 ? mine.length : k; };
+      out = out.map((p, i) => [p, i]).sort((a, b) => r(a[0]) - r(b[0]) || a[1] - b[1]).map((x) => x[0]);
+    }
+    return out;
+  }
+  const ORDER_KEY = 'vst.shell.order.v1';
+  function tabOrder() { try { const v = JSON.parse(localStorage.getItem(ORDER_KEY)); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } }
+  function saveTabOrder(market, ids) {
+    const v = tabOrder();
+    if (ids) v[market] = ids; else delete v[market];
+    try { localStorage.setItem(ORDER_KEY, JSON.stringify(v)); } catch (e) { /* bỏ qua */ }
   }
   // Thị trường có ít nhất một trang tài khoản được mở.
   function openMarkets() { return MARKETS.filter((m) => pagesOf(m.id).length); }
@@ -688,7 +704,30 @@
       try { e.dataTransfer.setData('text/plain', a.href); e.dataTransfer.effectAllowed = 'copyLink'; } catch (err) { /* bỏ qua */ }
       box.classList.add('split-dnd');
     });
-    nav.addEventListener('dragend', function () { dragId = null; box.classList.remove('split-dnd'); drop.classList.remove('over'); });
+    nav.addEventListener('dragend', function () {
+      dragId = null; box.classList.remove('split-dnd'); drop.classList.remove('over');
+      nav.querySelectorAll('.drop-before').forEach((a) => a.classList.remove('drop-before'));
+    });
+    // Thả tab lên một tab khác trên thanh → đổi thứ tự (lưu theo thị trường, vst.shell.order.v1).
+    nav.addEventListener('dragover', function (e) {
+      const a = e.target.closest && e.target.closest('a[data-id]');
+      if (!dragId || !a || a.dataset.id === dragId) return;
+      e.preventDefault();
+      nav.querySelectorAll('.drop-before').forEach((x) => { if (x !== a) x.classList.remove('drop-before'); });
+      a.classList.add('drop-before');
+    });
+    nav.addEventListener('drop', function (e) {
+      const a = e.target.closest && e.target.closest('a[data-id]');
+      const id = dragId;
+      if (!id || !a) return;
+      e.preventDefault();
+      const ids = pagesOf(mk.market).map((p) => p.id).filter((x) => x !== id);
+      const at = ids.indexOf(a.dataset.id);
+      ids.splice(at < 0 ? ids.length : at, 0, id);
+      saveTabOrder(mk.market, ids);
+      renderNav(); applySplit();
+      toast('Đã đổi thứ tự tab. Lệnh "Đặt lại thứ tự tab" trong ô tìm nhanh để về mặc định.');
+    });
     drop.addEventListener('dragover', function (e) { if (dragId) { e.preventDefault(); drop.classList.add('over'); } });
     drop.addEventListener('dragleave', function () { drop.classList.remove('over'); });
     drop.addEventListener('drop', function (e) {
@@ -982,9 +1021,11 @@
         id: 'pin:' + p.id, label: 'Ghim bên phải: ' + p.label, hint: 'Chia đôi màn hình với trang đang mở', words: 'ghim pin chia doi ' + (p.tab || ''),
       }));
     }
+    if (tabOrder()[mk.market]) list.push({ id: 'order:reset', label: 'Đặt lại thứ tự tab', hint: 'Về thứ tự mặc định của thị trường đang chọn', words: 'tab thu tu sap xep reset' });
     let pvOff = false;
     try { pvOff = localStorage.getItem('vst.symPreview') === 'off'; } catch (e) { /* bỏ qua */ }
     list.push({ id: 'preview', label: (pvOff ? 'Bật' : 'Tắt') + ' xem nhanh mã khi rê chuột', hint: 'Thẻ giá nhỏ khi giữ chuột trên mã', words: 'preview xem nhanh hover the gia' });
+    list.push({ id: 'print', label: 'In / Lưu PDF trang đang mở', hint: 'Giấy trắng, chỉ nội dung trang', words: 'print in pdf luu' });
     list.push({ id: 'reload', label: 'Tải lại trang đang mở', hint: 'Lấy lại dữ liệu trang hiện tại', words: 'reload refresh tai lai lam moi' });
     list.push({ id: 'help', label: 'Bảng phím tắt', hint: 'Phím ?', words: 'help phim tat shortcut' });
     return list;
@@ -1007,9 +1048,11 @@
     } else if (k === 'spider' && VST.Spider) { VST.Spider.setPref(!VST.Spider.prefOn()); VST.spider.setEnabled(VST.Spider.allowed()); renderFxButton(); }
     else if (k === 'reload') { const f = frames[current]; if (f) { try { f.el.contentWindow.location.reload(); } catch (e) { /* bỏ qua */ } } }
     else if (k === 'help') openHelp();
+    else if (k === 'print') { const f = frames[current]; try { f.el.contentWindow.focus(); f.el.contentWindow.print(); } catch (e) { window.print(); } }
     else if (k === 'split') setSplit(v === 'on' ? current : null);
     else if (k === 'pin') pinPage(v);
     else if (k === 'swap') swapSplit();
+    else if (k === 'order') { saveTabOrder(mk.market, null); renderNav(); applySplit(); renderDock(); toast('Đã đặt lại thứ tự tab.'); }
     else if (k === 'preview') {
       let off = false;
       try { off = localStorage.getItem('vst.symPreview') === 'off'; localStorage.setItem('vst.symPreview', off ? 'on' : 'off'); } catch (e) { /* bỏ qua */ }

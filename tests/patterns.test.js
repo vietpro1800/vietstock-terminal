@@ -302,5 +302,32 @@ test('nến tuần: gộp đúng thứ Hai–Chủ nhật giờ VN, KL chia theo
   if (m.tf !== 'W' || m.t !== w.t0[0] || m.geo.lines[0][2] !== w.t0[1] || !/20 tuần/.test(m.label)) throw new Error(JSON.stringify(m));
 });
 
+test('nhìn lại ngày cũ: cắt đúng ngày, kết quả quét trùng với lúc chưa có các phiên sau, đo từ giá mở cửa phiên kế', function () {
+  const b = []; let c = 20;
+  for (let i = 0; i < 200; i++) { const o = c, n = c * (1 + 0.03 * Math.sin(i * 1.7) + 0.002); b.push({ time: 1.7e9 + i * 86400, open: o, high: Math.max(o, n) * 1.01, low: Math.min(o, n) * 0.99, close: n, volume: 1e6 * (1 + Math.abs(Math.sin(i * 2.3))) }); c = n; }
+  const full = P.columns(b), day = P.cutDay([full, full], 20), cut = P.cutAt(full, day);
+  if (cut.n !== 180) throw new Error('còn ' + cut.n + ' nến');
+  const a = JSON.stringify(P.scan(cut).events), e = JSON.stringify(P.scan(P.columns(b.slice(0, 180))).events);
+  if (a !== e) throw new Error('kết quả khác nhau');
+  const q = P.after(full, day, { dir: 1, stop: b[185].low * 0.5, target: b[180].high * 0.999 });
+  if (Math.abs(q.ret - (b[199].close / b[180].open - 1)) > 1e-12 || q.hit !== 'target' || q.bars !== 20) throw new Error(JSON.stringify(q));
+  if (P.after(full, P.cutDay([full], 0), null) !== null) throw new Error('chưa có phiên sau thì phải null');
+});
+
+test('bộ lọc tự lưu: dọn dữ liệu lạ, trùng tên ghi đè, xóa; mốc lần xem trước', function () {
+  const S = P.saved, set = { ids: ['vcp', 'khongco', 'vcp'], scope: 'ex:hose', within: 5, liq: 5, conf: 60, edge: true };
+  let q = S.save([], '  Nền   chặt ', set);
+  if (q.error || q.list[0].name !== 'Nền chặt' || q.list[0].set.ids.join() !== 'vcp' || q.list[0].set.within !== 5) throw new Error(JSON.stringify(q));
+  q = S.save(q.list, 'nền chặt', Object.assign({}, set, { within: 99 }));
+  if (q.list.length !== 1 || q.list[0].set.within !== 3) throw new Error('ghi đè');
+  if (!S.save([], '', set).error || !S.save([], 'a', { ids: [] }).error) throw new Error('phải báo lỗi');
+  if (S.remove(q.list, 'nền chặt').length || S.clean('x').length || S.clean([{ name: 'a' }, null]).length) throw new Error('dọn');
+  if (S.save(Array.from({ length: 20 }, (_, i) => ({ name: 'b' + i, set: set })), 'mới', set).error === null) throw new Error('quá 20');
+  let k = P.seen(null, 100); if (k.cur !== 100 || k.prev !== null) throw new Error('lần đầu');
+  k = P.seen(k, 100); if (k.prev !== null) throw new Error('mở lại cùng ngày');
+  k = P.seen(k, 103); if (k.prev !== 100 || k.cur !== 103) throw new Error('sang phiên mới');
+  k = P.seen(k, 103); if (k.prev !== 100) throw new Error('giữ mốc');
+});
+
 console.log(pass + ' đạt, ' + fail + ' lỗi');
 if (fail) process.exit(1);

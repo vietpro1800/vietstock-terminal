@@ -17,6 +17,14 @@
 }
 .ptn-presets button:hover { color: var(--text); background: var(--bg-hover); }
 .ptn-presets button.active { color: var(--text); background: var(--accent-soft); border-color: var(--accent); }
+.ptn-sets { display: flex; flex-wrap: wrap; gap: 6px; }
+.ptn-set { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--bg-elev); overflow: hidden; }
+.ptn-set button { min-height: 36px; padding: 0 4px 0 12px; border: 0; background: none; color: var(--text); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+.ptn-set button + button { padding: 0 10px 0 6px; color: var(--text-dim); }
+.ptn-set button:hover { background: var(--bg-hover); }
+.ptn-save { display: flex; gap: 6px; }
+.ptn-save .input { flex: 1; min-width: 0; }
+.ptn-tag.new { background: var(--accent-soft); color: var(--accent); font-weight: 700; }
 .ptn-checks { display: grid; gap: 2px; }
 .ptn-check { display: flex; align-items: center; gap: 10px; min-height: 34px; font-size: var(--fs-md); cursor: pointer; }
 .ptn-check input, .ptn-pat input, .ptn-ghead input { flex: none; width: 17px; height: 17px; margin: 0; accent-color: var(--accent); }
@@ -96,6 +104,11 @@
 .ptn-stats-bar .seg { flex: 1 1 200px; max-width: 340px; }
 .ptn-note { margin-bottom: var(--sp-2); font-size: var(--fs-sm); line-height: 1.55; color: var(--text-dim); }
 .ptn-note b { color: var(--text); }
+.ptn-back { padding: 10px 12px; border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: var(--radius-sm); background: var(--bg-elev); }
+.ptn-back b.up { color: var(--up); }
+.ptn-back b.down { color: var(--down); }
+.ptn-back .btn { margin-left: 4px; }
+.ptn-hit { display: block; font-size: var(--fs-xs); color: var(--text-dim); }
 .ptn-conf summary { display: flex; align-items: center; min-height: 40px; cursor: pointer; color: var(--accent); }
 .ptn-conf .up { color: var(--up); }
 .ptn-conf .down { color: var(--down); }
