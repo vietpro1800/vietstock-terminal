@@ -6874,3 +6874,17 @@ select.crs-in { flex-basis: 92px; width: 92px; }
   .tv-cal-d em { display: none; }
   .tv-cal-d small { font-size: var(--fs-xs); }
 }
+/* Điện thoại (< 600px): hộp thoại (chỉ báo, cài đặt biểu đồ, chi tiết mã bảng giá, chi tiết cặp tiền / coin, biểu đồ Vĩ mô)
+   thành tấm trượt lên từ đáy màn hình, rộng hết màn, có vạch kéo ở trên — dễ chạm bằng ngón cái. */
+@media (max-width: 599px) {
+  dialog.cs-dialog, dialog.pbd {
+    width: 100%; max-width: 100%; margin: auto 0 0; border-bottom: 0; border-radius: 16px 16px 0 0;
+    max-height: 88vh; max-height: 88dvh;
+  }
+  dialog.cs-dialog[open], dialog.pbd[open] { animation: sheet-up 0.2s var(--ease, ease-out); }
+  dialog.cs-dialog::before, dialog.pbd::before {
+    content: ''; display: block; flex: none; width: 36px; height: 4px; margin: 6px auto 2px; border-radius: 2px; background: var(--border-strong);
+  }
+}
+@keyframes sheet-up { from { transform: translateY(32px); opacity: 0.6; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { dialog.cs-dialog[open], dialog.pbd[open] { animation: none; } }
