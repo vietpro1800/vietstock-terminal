@@ -550,6 +550,14 @@
     eq(Math.round(ch[3].value), 1210, 'nối đường vốn');
   });
 
+  test('Độ đều qua các năm', function () {
+    const y = function (yr, m) { return Date.UTC(yr, m, 15) / 1000; };
+    const curve = [{ time: y(2022, 0), value: 100 }, { time: y(2022, 11), value: 110 }, { time: y(2023, 11), value: 99 }, { time: y(2024, 11), value: 120 }];
+    const bn = [{ time: y(2022, 0), value: 100 }, { time: y(2022, 11), value: 105 }, { time: y(2023, 11), value: 110 }, { time: y(2024, 11), value: 112 }];
+    const c = q.consistency(curve, bn);
+    eq(c.years, 3); eq(c.positive, 2); eq(c.beat, 2);
+  });
+
   // ---------- Báo cáo ----------
   const failed = results.filter(function (r) { return !r.ok; });
   if (isNode) {
