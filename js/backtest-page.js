@@ -109,6 +109,7 @@ VST.auth.guard().then(function (ctx) {
       $('bt-lev').innerHTML = AQ.LEVERAGES.map((l) => '<option value="' + l + '">' + (l === 1 ? 'Không (1x)' : l + 'x') + '</option>').join('');
       $('bt-lev').value = AQ.LEVERAGES.indexOf(+c.leverage) >= 0 ? String(c.leverage) : '1';
       if ($('bt-slip')) $('bt-slip').value = c.slip != null ? c.slip : (MK.id === 'fx' ? 0.02 : 0.05);
+      if ($('bt-carry')) $('bt-carry').value = c.carry != null ? c.carry : (MK.id === 'fx' ? 3 : 8);
     } else {
       const d = bt.DEFAULT_COSTS;
       $('bt-buy-fee').value = c.buyFee != null ? c.buyFee : round(d.buyFee * 100, 4);
@@ -224,10 +225,11 @@ VST.auth.guard().then(function (ctx) {
       const fee = pct('bt-fee', 'Phí mỗi chiều', 5);
       const leverage = AQ.LEVERAGES.indexOf(+$('bt-lev').value) >= 0 ? +$('bt-lev').value : 1;
       const slip = $('bt-slip') ? pct('bt-slip', 'Trượt giá', 5) : 0;
+      const carry = $('bt-carry') ? pct('bt-carry', 'Chi phí vay', 50) : 0;
       state.params[strategy] = params;
       return {
         symbol: symbol, capital: capital, start: start, end: end, strategy: strategy, params: params, sl: sl, tp: tp,
-        costsPct: { fee: fee, leverage: leverage, slip: slip }, fee: fee / 100, leverage: leverage, slip: slip / 100, derivative: false, market: true,
+        costsPct: { fee: fee, leverage: leverage, slip: slip, carry: carry }, fee: fee / 100, leverage: leverage, slip: slip / 100, carry: carry / 100, derivative: false, market: true,
         direction: bt.DIRECTIONS.indexOf($('bt-direction').value) >= 0 ? $('bt-direction').value : 'long',
         costs: null, lookback: st.lookback(params), resolution: 'D',
       };
@@ -383,7 +385,7 @@ VST.auth.guard().then(function (ctx) {
     if (startIndex < 0 || startIndex >= bars.length - 1) {
       throw new bt.BacktestError('Không có đủ phiên giao dịch của ' + s.symbol + ' trong khoảng thời gian đã chọn.');
     }
-    s.costs = Object.assign(M.costs(MK, s.symbol, { fee: s.fee, leverage: s.leverage, price: bars[startIndex].close, capital: s.capital }), { slippage: s.slip || 0 });
+    s.costs = Object.assign(M.costs(MK, s.symbol, { fee: s.fee, leverage: s.leverage, price: bars[startIndex].close, capital: s.capital }), { slippage: s.slip || 0, carry: s.carry || 0 });
     s.decimals = M.decimals(s.symbol, bars[bars.length - 1].close);
     const indexBars = MK.benchmark === s.symbol ? bars : (benchRes.status === 'fulfilled' ? benchRes.value : null);
     return { bars: bars, indexBars: indexBars, indexRes: benchRes, startIndex: startIndex, vn30Bars: null };
@@ -785,6 +787,11 @@ VST.auth.guard().then(function (ctx) {
         '</td><td class="num">' + dash + '</td>' + tail + '</tr>' +
       '<tr><td>Profit factor</td><td class="num">' + (mS.profitFactor == null ? dash : mS.profitFactor === Infinity ? '∞' : fmtNum(mS.profitFactor, 2)) +
         '</td><td class="num">' + dash + '</td>' + tail + '</tr>' +
+      (function () {
+        const carry = res.trades.reduce((a, t) => a + (t.carry || 0), 0);
+        return carry > 0 ? '<tr><td title="Lãi vay khi dùng đòn bẩy hoặc bán khống, đã trừ vào kết quả">Chi phí vay đã trừ</td><td class="num">' + fmtMoney(carry) +
+          '</td><td class="num">' + dash + '</td>' + tail + '</tr>' : '';
+      })() +
       '</tbody>';
 
     renderTrades(res.trades);

@@ -662,8 +662,9 @@
           </div>
           <div class="form-row">
             <label class="form-field"><span>Trượt giá mỗi chiều (%)</span><input id="bt-slip" class="input" type="number" inputmode="decimal" min="0" max="5" step="0.01"></label>
+            <label class="form-field" title="Vị thế mua dùng đòn bẩy trả lãi trên phần vay, bán khống trả trên cả giá trị, tính theo ngày lịch giữ lệnh. Swap Forex thường 1–5%/năm, funding hợp đồng vĩnh cửu coin thường 5–15%/năm."><span>Chi phí vay (%/năm)</span><input id="bt-carry" class="input" type="number" inputmode="decimal" min="0" max="50" step="0.5"></label>
           </div>
-          <p class="form-hint">Mua bán trong ngày được (T+0), bán khống được, không thuế bán, khối lượng lẻ. Không áp lô 100, T+2, biên độ trần sàn của chứng khoán Việt Nam.
+          <p class="form-hint">Mua bán trong ngày được (T+0), bán khống được, không thuế bán, khối lượng lẻ; dùng đòn bẩy hoặc bán khống thì trừ chi phí vay theo ngày. Không áp lô 100, T+2, biên độ trần sàn của chứng khoán Việt Nam.
             Lệnh khớp ở giá mở cửa phiên sau tín hiệu; cắt lỗ/chốt lời xét theo giá đóng cửa.</p>
         </details>
 
