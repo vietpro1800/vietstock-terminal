@@ -277,5 +277,7 @@ html[data-theme="light"] {
   .lab-head .lab-seg button { min-height: 36px; }
   .lab-chip button { width: 36px; height: 36px; }
   .lab-sub { font-size: var(--fs-xs); }
+  .lab-table .btn-sm { min-height: 36px; }
+  .lab-link { display: inline-flex; align-items: center; min-height: 36px; }
 }
 
