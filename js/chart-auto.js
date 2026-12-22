@@ -464,6 +464,8 @@ VST.chartAuto = (function () {
         // Mục tiêu giảm quá 60% giá là vô lý với cách đo này.
         if (!(target > 0.4 * lv)) return false;
         const status = br >= 0 ? afterBreak(d, br, target, stop, dir) : 'forming';
+        // Chưa phá vỡ mà giá đã đóng cửa quá điểm cuối của mô hình: không còn là đỉnh (đáy) nữa.
+        if (status === 'forming' && dir * (d.c[last] - pts[pts.length - 1].price) < 0) return true;
         if (status === 'failed' || (br >= 0 && last - br > 60)) return true; // đã hỏng / quá cũ: bỏ, nhưng coi như đã dùng các điểm này
         const v = volShape(d, s0, e, br);
         const q = confOf([

@@ -1,0 +1,182 @@
+// Kiểm chứng hình tự vẽ AI Art trên giá quá khứ (VST.chartAutoCheck), nạp sau js/chart-auto.js. Hàm thuần, không gọi mạng.
+// Cách đo "đi từng bước": tại phiên T chỉ đưa nến đến T cho thuật toán, rồi xem các phiên SAU T giá phản ứng ra sao.
+//  - Mức giá, vùng, đường (hỗ trợ / kháng cự, cung cầu, FVG…): khi giá chạm tới trong 20 phiên, "đúng" = bật lại ≥ 1,5 ATR trước khi đóng cửa xuyên qua.
+//    Mốc so sánh = 3 vùng giả cùng phía, cùng bề rộng (cùng độ dốc nếu là đường), dời ngẫu nhiên 1–3 ATR.
+//  - Mô hình, Harmonic, kịch bản: "đúng" = tới mục tiêu trước khi tới mức hỏng / cắt lỗ. Mốc so sánh = xác suất của bước đi ngẫu nhiên: lỗ / (lỗ + lời).
+//  - Tín hiệu có hướng (mẫu nến, phân kỳ, BOS / CHoCH, quét, khối lượng, Darvas): đi 1,5 ATR đúng hướng trước 1,5 ATR ngược hướng trong 20 phiên; ngẫu nhiên = 50%.
+window.VST = window.VST || {};
+
+VST.chartAutoCheck = (function () {
+  const ZONES = ['trend', 'sr', 'keylv', 'conf', 'pivot', 'vp', 'avwap', 'fib', 'sd', 'smc', 'patterns', 'harmonic', 'plan', 'liq', 'pitch', 'reg'];
+  const EVENTS = ['candles', 'div', 'struct', 'volx', 'darvas', 'liq'];
+
+  function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+
+  // z: { kind: 'support' | 'resistance', lo(j), hi(j) }. Trả { hit: 1 giữ được | 0 bị xuyên, at: nến chạm }; null = không chạm / chưa rõ.
+  function holds(b, T, z, atr) {
+    const sup = z.kind === 'support', end = Math.min(b.length - 1, T + 20);
+    for (let j = T + 1; j <= end; j++) {
+      if (!(sup ? b[j].low <= z.hi(j) : b[j].high >= z.lo(j))) continue;
+      const stop = Math.min(b.length - 1, j + 15);
+      for (let q = j; q <= stop; q++) {
+        if (sup ? b[q].close < z.lo(q) - 0.3 * atr : b[q].close > z.hi(q) + 0.3 * atr) return { hit: 0, at: j };
+        if (q > j && (sup ? b[q].high >= z.hi(q) + 1.5 * atr : b[q].low <= z.lo(q) - 1.5 * atr)) return { hit: 1, at: j };
+      }
+      return null;
+    }
+    return null;
+  }
+
+  // Tới mục tiêu trước mức hỏng? Cùng một nến chạm cả hai thì tính là hỏng (thận trọng).
+  function reach(b, T, dir, target, stop, look) {
+    const k = dir === 'up' ? 1 : -1, c = b[T].close;
+    const up = k * (target - c), dn = k * (c - stop);
+    if (!(up > 0) || !(dn > 0)) return null;
+    for (let j = T + 1; j <= Math.min(b.length - 1, T + look); j++) {
+      if (k > 0 ? b[j].low <= stop : b[j].high >= stop) return { hit: 0, p0: dn / (up + dn) };
+      if (k > 0 ? b[j].high >= target : b[j].low <= target) return { hit: 1, p0: dn / (up + dn) };
+    }
+    return null;
+  }
+
+  const bandOf = (c) => (c == null ? null : c >= 65 ? 'cao' : c >= 45 ? 'vừa' : 'thấp');
+
+  // Bộ đo một mã. opts: { limit, tune, step (mặc định 5), from, bands: true = tách theo độ tin cậy, detail: true = tách nhỏ theo loại }.
+  // Trả { total, next(ms) → true khi xong, rows } để giao diện chạy từng đoạn ngắn không đứng trang.
+  function runner(A, b, opts) {
+    opts = opts || {};
+    const step = opts.step || 5, W = 750, rows = opts.rows || {}, r = rng(11), seen = {};
+    const from = Math.max(opts.from || 150, 60), last = b.length - 21;
+    const cell = (k) => (rows[k] = rows[k] || { n: 0, ok: 0, bn: 0, base: 0 });
+    const keysOf = (key, sub, conf) => {
+      const out = [key];
+      if (opts.detail && sub) out.push(key + ' · ' + sub);
+      if (opts.bands && conf != null) out.push(key + ' · ' + bandOf(conf));
+      return out;
+    };
+    const once = (k) => { if (seen[k]) return false; seen[k] = 1; return true; };
+    // Vùng hoặc đường: at(j) = giá giữa vùng tại nến j, half = nửa bề rộng.
+    const zone = (key, sub, conf, T, atr, kind, at, half) => {
+      const close = b[T].close, sup = kind === 'support', mid = at(T);
+      if (!(mid > 0) || Math.abs(mid - close) > 6 * atr || (sup ? mid + half >= close : mid - half <= close)) return;
+      const h = holds(b, T, { kind: kind, lo: (j) => at(j) - half, hi: (j) => at(j) + half }, atr);
+      const ks = keysOf(key, sub, conf);
+      // Cùng một mức được vẽ lại qua nhiều phiên và cùng một lần chạm chỉ tính một lần (nếu không số mẫu bị thổi phồng).
+      const bucket = (h2, v) => kind[0] + h2.at + '|' + Math.round(Math.log(v) / 0.01);
+      if (h != null) ks.forEach((k) => { if (!once(k + bucket(h, at(h.at)))) return; const c = cell(k); c.n++; c.ok += h.hit; });
+      for (let q = 0; q < 3; q++) {
+        let s = (r() < 0.5 ? -1 : 1) * (1 + 2 * r()) * atr;
+        const bad = (x) => (sup ? mid + x + half >= close : mid + x - half <= close);
+        if (bad(s)) s = -s;
+        if (bad(s)) continue;
+        const g = holds(b, T, { kind: kind, lo: (j) => at(j) + s - half, hi: (j) => at(j) + s + half }, atr);
+        if (g != null) ks.forEach((k) => { if (!once('x' + k + bucket(g, at(g.at) + s))) return; const c = cell(k); c.bn++; c.base += g.hit; });
+      }
+    };
+    const flat = (key, sub, conf, T, atr, kind, lo, hi) => { const m = (lo + hi) / 2; zone(key, sub, conf, T, atr, kind, () => m, (hi - lo) / 2); };
+    const level = (key, sub, conf, T, atr, price) => { if (price > 0 && Math.abs(price - b[T].close) > 0.35 * atr) flat(key, sub, conf, T, atr, price < b[T].close ? 'support' : 'resistance', price - 0.2 * atr, price + 0.2 * atr); };
+    const dirT = (key, sub, conf, T, dir, target, stop, look) => {
+      const h = reach(b, T, dir, target, stop, look);
+      if (h) keysOf(key, sub, conf).forEach((k) => { const c = cell(k); c.n++; c.ok += h.hit; c.bn++; c.base += h.p0; });
+    };
+    const event = (key, sub, conf, T, atr, dir) => { const k = dir === 'up' ? 1 : -1, c = b[T].close; dirT(key, sub, conf, T, dir, c + k * 1.5 * atr, c - k * 1.5 * atr, 20); };
+
+    function shapes(T) {
+      const off = Math.max(0, T - W + 1), abs = (i) => i + off, x = A.analyze(b.slice(off, T + 1), { limit: opts.limit, tune: opts.tune, only: ZONES });
+      const atr = x.atr;
+      if (!(atr > 0)) return;
+      (x.sr || []).forEach((z) => flat('sr', z.htf ? 'trùng khung lớn' : 'thường', z.conf, T, atr, z.kind, z.lo, z.hi));
+      (x.sd || []).forEach((z) => flat('sd', z.tests ? 'đã thử' : 'chưa thử', z.conf, T, atr, z.kind === 'demand' ? 'support' : 'resistance', z.lo, z.hi));
+      if (x.smc) ['ob', 'fvg'].forEach((q) => x.smc[q].forEach((z) => flat('smc', q.toUpperCase(), z.conf, T, atr, z.kind === 'bull' ? 'support' : 'resistance', z.lo, z.hi)));
+      (Array.isArray(x.conf) ? x.conf : []).forEach((z) => flat('conf', z.n + ' phương pháp', z.conf, T, atr, z.kind, z.lo, z.hi));
+      ((x.trend && x.trend.lines) || []).forEach((l) => {
+        const m = (l.p2.price - l.p1.price) / (l.p2.i - l.p1.i), at = (j) => l.p1.price + m * (j - abs(l.p1.i));
+        zone('trend', l.touches + ' chạm', l.conf, T, atr, l.kind, at, 0.35 * atr);
+      });
+      (x.keylv || []).forEach((l) => level('keylv', l.big ? '52 tuần' : 'kỳ trước', null, T, atr, l.price));
+      ((x.pivot && x.pivot.levels) || []).forEach((l) => level('pivot', l.name, null, T, atr, l.price));
+      if (x.vp) { level('vp', 'POC', null, T, atr, (x.vp.poc.lo + x.vp.poc.hi) / 2); level('vp', 'biên', null, T, atr, x.vp.vah); level('vp', 'biên', null, T, atr, x.vp.val); }
+      (x.avwap || []).forEach((v) => level('avwap', v.tag, v.conf, T, atr, v.value));
+      ((x.fib && x.fib.levels) || []).forEach((v) => level('fib', String(v.lv), x.fib.conf, T, atr, v.price));
+      ((x.liq && x.liq.eq) || []).forEach((v) => level('liq', 'đỉnh đáy bằng nhau', v.conf, T, atr, v.price));
+      if (x.reg) { level('reg', 'biên', x.reg.conf, T, atr, x.reg.upper); level('reg', 'biên', x.reg.conf, T, atr, x.reg.lower); }
+      if (x.pitch) [x.pitch.lower, x.pitch.median, x.pitch.upper].forEach((v) => level('pitch', '', x.pitch.conf, T, atr, v));
+      (x.patterns || []).forEach((p) => {
+        if (p.status === 'done') return;
+        const first = p.points.length ? p.points[0].i : p.upper.p1.i, size = Math.abs(p.target - p.breakout);
+        if (once(p.type + p.status + Math.round(abs(first) / 6))) dirT('patterns', p.status === 'forming' ? 'đang hình thành' : 'đã phá vỡ', p.conf, T, p.dir, p.target, p.stop != null ? p.stop : p.breakout - (p.dir === 'up' ? 1 : -1) * 0.5 * size, 60);
+      });
+      (x.harmonic || []).forEach((h) => {
+        const D = h.points[h.points.length - 1];
+        if (h.status !== 'projected' && once('har' + abs(D.i))) dirT('harmonic', h.name, h.conf, T, h.dir, h.targets[0], D.price - (h.dir === 'up' ? 1 : -1) * atr, 40);
+      });
+      const t = x.plan && x.plan.trade;
+      if (t) {
+        // Lệnh mua theo kịch bản: chờ khớp giá vào trong 10 phiên rồi mới xét mục tiêu / cắt lỗ.
+        for (let j = T + 1; j <= Math.min(b.length - 1, T + 10); j++) {
+          if (!(t.kind === 'breakout' ? b[j].high >= t.entry : b[j].low <= t.entry)) continue;
+          let res = null;
+          for (let q = j + 1; q <= Math.min(b.length - 1, j + 40) && res == null; q++) { if (b[q].low <= t.stop) res = 0; else if (b[q].high >= t.target) res = 1; }
+          if (res != null) keysOf('plan', t.kind === 'breakout' ? 'vượt cản' : 'về hỗ trợ', null).forEach((k) => { const c = cell(k); c.n++; c.ok += res; c.bn++; c.base += (t.entry - t.stop) / (t.target - t.stop); });
+          break;
+        }
+      }
+    }
+
+    // Tín hiệu: xét ở đúng phiên xuất hiện.
+    function events(T) {
+      const off = Math.max(0, T - 320 + 1), abs = (i) => i + off, x = A.analyze(b.slice(off, T + 1), { limit: opts.limit, tune: opts.tune, only: EVENTS });
+      const atr = x.atr;
+      if (!(atr > 0)) return;
+      (x.candles || []).forEach((k) => { if (abs(k.i) === T) event('candles', k.name, k.conf, T, atr, k.dir); });
+      (x.div || []).forEach((v) => { if (T - abs(v.b.i) <= 6 && once('div' + v.ind + v.type + abs(v.b.i))) event('div', (v.type === 'hidden' ? 'ẩn ' : 'thường ') + v.ind, v.conf, T, atr, v.dir === 'bull' ? 'up' : 'down'); });
+      if (x.struct) x.struct.events.forEach((e) => { if (abs(e.i) === T) event('struct', e.type + ' ' + e.dir, null, T, atr, e.dir); });
+      if (x.liq) x.liq.sweeps.forEach((v) => { if (abs(v.i) === T) event('liq', 'quét', v.conf, T, atr, v.dir); });
+      (x.volx || []).forEach((v) => { if (abs(v.i) === T && v.dir !== 'flat') event('volx', v.name, null, T, atr, v.dir); });
+      (x.darvas || []).forEach((v) => { if (v.status !== 'open' && abs(v.i1) === T) event('darvas', v.status === 'up' ? 'vượt hộp' : 'thủng hộp', null, T, atr, v.status); });
+    }
+
+    let T = from;
+    const ev = opts.eventStep || 1;
+    return {
+      rows: rows, total: Math.max(0, last - from + 1),
+      done: () => Math.max(0, Math.min(last, T) - from),
+      next: function (ms) {
+        const t0 = Date.now();
+        while (T <= last) {
+          if ((T - from) % step === 0) shapes(T);
+          if ((T - from) % ev === 0) events(T);
+          T++;
+          if (ms != null && Date.now() - t0 >= ms) break;
+        }
+        return T > last;
+      },
+    };
+  }
+
+  function run(A, b, opts) { const q = runner(A, b, opts); q.next(null); return q.rows; }
+
+  // Nhận xét một dòng: so tỷ lệ đúng với mốc ngẫu nhiên, chỉ kết luận khi lệch từ 2,5 lần sai số chuẩn (đo nhiều mục cùng lúc nên phải chặt hơn 2).
+  function verdict(c) {
+    if (!c || c.n < 1 || !c.bn) return null;
+    const p = c.ok / c.n, q = c.base / c.bn, se = Math.sqrt((q * (1 - q)) / c.n + (c.bn > c.n ? (q * (1 - q)) / c.bn : 0));
+    const z = se > 0 ? (p - q) / se : 0;
+    return { p: p, base: q, n: c.n, z: z, level: c.n < 20 ? 'few' : z >= 2.5 ? 'better' : z <= -2.5 ? 'worse' : 'same' };
+  }
+
+  const pc = (v) => (Math.round(v * 1000) / 10).toFixed(1).replace('.', ',') + '%';
+  // "đúng 45,2% (52 lần), ngẫu nhiên 44,0%: không khác ngẫu nhiên"
+  function describe(c) {
+    const v = verdict(c);
+    if (!v) return 'chưa có lần nào để đo';
+    return 'đúng ' + pc(v.p) + ' (' + v.n + ' lần), ngẫu nhiên ' + pc(v.base) + ': ' + { few: 'quá ít lần để kết luận', better: 'tốt hơn ngẫu nhiên', worse: 'kém hơn ngẫu nhiên', same: 'không khác ngẫu nhiên' }[v.level];
+  }
+
+  function text(rows) {
+    return Object.keys(rows).sort().map((k) => { const v = verdict(rows[k]); return v ? k + ': ' + pc(v.p) + ' / ' + pc(v.base) + ' n=' + v.n + ' z=' + v.z.toFixed(1) : ''; }).filter(Boolean).join('\n');
+  }
+
+  return { runner: runner, run: run, verdict: verdict, describe: describe, text: text, bandOf: bandOf, rng: rng };
+})();
+
+if (typeof module !== 'undefined') module.exports = VST.chartAutoCheck;
