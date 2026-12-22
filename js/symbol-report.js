@@ -34,6 +34,8 @@ window.VST = window.VST || {};
     return a >= 1000 ? nf(a / 1000, a >= 100000 ? 0 : 1) + ' nghìn tỷ' : nf(a, a < 10 ? 1 : 0) + ' tỷ';
   }
   function avg(list) { const l = list.filter(ok); return l.length ? l.reduce((a, b) => a + b, 0) / l.length : null; }
+  // Cơ sở của mốc giá, gọn: 'Trần nền 10, 20 và 120 phiên (21/12)' → 'Đỉnh 120 phiên (21/12)'.
+  function basis(s) { return s.split(';')[0].replace(/ — .*/, '').replace(/^(Trần|Đáy) nền (?:.*[ ,])?(\d+) phiên/, (m, a, b) => (a === 'Trần' ? 'Đỉnh ' : 'Đáy ') + b + ' phiên'); }
   function date(t, y) { const d = new Date((t + 7 * 3600) * 1000), p = (n) => String(n).padStart(2, '0'); return p(d.getUTCDate()) + '/' + p(d.getUTCMonth() + 1) + (y ? '/' + d.getUTCFullYear() : ''); }
   function ret(bars, k) { const n = bars.length; return n > k ? bars[n - 1].close / bars[n - 1 - k].close - 1 : null; }
 
@@ -149,7 +151,7 @@ window.VST = window.VST || {};
 
   // ---------- Hình vẽ ----------
   function chart(r) {
-    const c = r.tech.chart, bars = c.bars, n = bars.length, W = 640, H = 610, VH = 90, R = 52;
+    const c = r.tech.chart, bars = c.bars, n = bars.length, W = 640, H = 610, VH = 90, R = Math.max(52, 8 + 8 * px(Math.max.apply(null, bars.map((b) => b.high))).length); // cột giá đủ rộng cho giá nhiều chữ số
     const lines = [['m20', c.ma20], ['m50', c.ma50], ['m200', c.ma200]];
     let lo = Infinity, hi = -Infinity, vm = 1;
     bars.forEach((b) => { lo = Math.min(lo, b.low); hi = Math.max(hi, b.high); vm = Math.max(vm, b.volume || 0); });
@@ -208,7 +210,7 @@ window.VST = window.VST || {};
     const li = (a, b, c) => '<div><dt>' + a + '</dt><dd class="' + (c || '') + '">' + b + '</dd></div>';
     const w52 = t.win[250] || t.win[252];
     const score = (k) => { const g = r.groups[k]; return '<div class="sc"><span>' + NAMES[k] + '</span><i><b class="' + (g ? grade(g.score).id : '') + '" style="width:' + (g ? g.score : 0) + '%"></b></i><em>' + (g ? g.score : '–') + '</em></div>'; };
-    const lvl = (l, name) => (l || []).filter((x) => !x.lim).slice(0, 3).map((x, i) => '<tr><td>' + name + ' ' + (i + 1) + '</td><td class="n">' + px(x.p) + '</td><td class="n ' + cls(x.d) + '">' + pc(x.d) + '</td><td class="ba">' + esc(x.basis.split(';')[0].replace(/ — .*/, '')) + '</td></tr>').join('');
+    const lvl = (l, name) => (l || []).filter((x) => !x.lim).slice(0, 3).map((x, i) => '<tr><td>' + name + ' ' + (i + 1) + '</td><td class="n">' + px(x.p) + '</td><td class="n ' + cls(x.d) + '">' + pc(x.d) + '</td><td class="ba">' + esc(basis(x.basis)) + '</td></tr>').join('');
     const i = t.ind || {};
     const sig = (name, v, good, txt) => '<tr><td>' + name + '</td><td class="n">' + v + '</td><td class="sig ' + (good == null ? '' : good ? 'up' : 'dn') + '">' + txt + '</td></tr>';
     const maS = (n, v) => (ok(v) ? sig(n, px(v), t.close > v, t.close > v ? 'Giá trên' : 'Giá dưới') : '');
@@ -244,5 +246,5 @@ window.VST = window.VST || {};
   }
 
   VST.symbolReport = { build: build, render: render, WEIGHTS: WEIGHTS, grade: grade, scoreTech: scoreTech,
-    _: { chart: chart, gauge: gauge, conclusion: conclusion, ret: ret, nf: nf, sg: sg, pc: pc, px: (v) => px(v), cls: cls, esc: esc, ok: ok, clamp: clamp, avg: avg, date: date, dec: (n) => { DEC = n; } } };
+    _: { basis: basis, chart: chart, gauge: gauge, conclusion: conclusion, ret: ret, nf: nf, sg: sg, pc: pc, px: (v) => px(v), cls: cls, esc: esc, ok: ok, clamp: clamp, avg: avg, date: date, dec: (n) => { DEC = n; } } };
 })();
