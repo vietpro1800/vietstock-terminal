@@ -369,6 +369,7 @@
         '<div class="tv-card"><h3>Ngày hợp chốt lời, cắt lỗ</h3><ul class="tv-days">' + td.sell.map((x) => dayRow(x, 'sell')).join('') + '</ul></div>' +
         '<div class="tv-card"><h3>Ngày nên đứng ngoài</h3><ul class="tv-days">' + td.avoid.map((x) => dayRow(x, 'buy')).join('') + '</ul>' +
           '<p class="tv-hint">Chấm điểm theo thần hoàng đạo, trực, sao, ngày kỵ, chi ngày với tuổi, nạp âm ngày với mệnh và can ngày với hành của mã. Chỉ tính ngày có phiên.</p></div>' +
+        basketTodayHtml(basket.map((x) => x.sym)) +
         '<div class="tv-card"><h3>Rổ mã theo độ hợp mệnh ' + esc(el) + '</h3><div class="tv-basket">' +
           basket.map((x) => '<button type="button" class="tv-bk tone-' + (x.fit.score >= 62 ? 'good' : x.fit.score >= 42 ? 'mid' : 'bad') + (x.sym === sym ? ' on' : '') + '" data-sym="' + esc(x.sym) + '">' +
             '<b>' + esc(x.sym) + '</b><span>' + esc(x.fit.element) + ' · ' + x.fit.score + '</span></button>').join('') + '</div>' +
@@ -377,6 +378,17 @@
           '<p><b class="up">Sinh cho mệnh:</b> <span class="tv-chips">' + indChips(fi.best) + '</span></p>' +
           '<p><b>Cùng hành:</b> <span class="tv-chips">' + indChips(fi.same) + '</span></p>' +
           '<p><b class="down">Khắc mệnh:</b> <span class="tv-chips">' + indChips(fi.avoid) + '</span></p></div>';
+    }
+
+    function basketTodayHtml(list) {
+      const rows = P.basketToday(S.birth, list.map((s) => ({ sym: s, industry: opts.industryOf(s) })), Date.now()).slice(0, 12);
+      const dr = { 'duoc-sinh': 'ngày sinh mã', hoa: 'cùng hành', khac: 'mã khắc ngày', sinh: 'mã sinh ngày', 'bi-khac': 'ngày khắc mã' };
+      return '<div class="tv-card"><h3>Quẻ hôm nay cho rổ mã</h3><div class="tv-tablewrap"><table class="tv-ytable"><thead><tr><th>Mã</th><th>Hợp tuổi</th><th>Can ngày</th><th>Quẻ Dịch</th><th>Điểm</th></tr></thead><tbody>' +
+        rows.map((r) => '<tr><td><button type="button" class="tv-symbtn" data-sym="' + esc(r.sym) + '">' + esc(r.sym) + '</button><small>' + esc(r.element) + '</small></td>' +
+          '<td class="num">' + (r.fit == null ? '—' : r.fit) + '</td><td>' + esc(dr[r.dayRel]) + '</td>' +
+          '<td><span class="st-' + r.verdict.tone + '">' + esc(r.hex) + '</span><small>' + esc(r.verdict.title) + '</small></td>' +
+          '<td class="num"><span class="tv-tone ' + r.tone + '">' + r.score + '</span></td></tr>').join('') + '</tbody></table></div>' +
+        '<p class="tv-hint">Gộp độ hợp tuổi, can ngày với hành của mã và quẻ Mai Hoa theo mã lúc này. Bấm mã để vào điện. Chỉ để vui.</p></div>';
     }
 
     // ---------- Kinh Dịch (Mai Hoa Dịch số) ----------

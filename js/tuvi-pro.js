@@ -864,6 +864,26 @@
     return { chi: z, cung: cp.palaces[z].name, tone: ip.tone, theme: CUNG_Y[cp.palaces[z].name], monthCung: mo.list[d.lunar.month - 1].cung };
   }
 
+
+  // ---------- Đợt 8: quẻ hôm nay cho cả rổ mã ----------
+  // Mỗi mã: hợp tuổi (hành ngành với mệnh), can ngày với hành mã, quẻ Mai Hoa theo mã lúc ms. Điểm 0–100.
+  function basketToday(birth, list, ms) {
+    const c = birth ? T.chart(birth) : null;
+    const d = dayFromMs(ms);
+    const dayEl = ['Mộc', 'Mộc', 'Hỏa', 'Hỏa', 'Thổ', 'Thổ', 'Kim', 'Kim', 'Thủy', 'Thủy'][d.dayCc.can];
+    return list.map(function (it) {
+      const el = T.elementOf(it.industry, it.sym);
+      const fit = c ? symbolFit(c.napAm.element, it.industry, it.sym) : null;
+      const dr = T.relation(el, dayEl);
+      const dayPts = { 'duoc-sinh': 14, hoa: 7, khac: 3, sinh: -3, 'bi-khac': -12 }[dr];
+      const q = castMaiHoa(ms, symbolNumber(it.sym));
+      const qPts = { good: 12, mid: 0, bad: -12 }[q.verdict.tone];
+      const score = Math.max(5, Math.min(95, Math.round((fit ? fit.score * 0.5 + 25 : 50) + dayPts + qPts)));
+      return { sym: it.sym, element: el, fit: fit ? fit.score : null, dayRel: dr, hex: q.main.name, verdict: q.verdict, score: score,
+        tone: score >= 62 ? 'good' : score <= 42 ? 'bad' : 'mid' };
+    }).sort((a, b) => b.score - a.score || (a.sym < b.sym ? -1 : 1));
+  }
+
   VST.tuviPro = {
     TIET_KHI: TIET_KHI, TRUC: TRUC, TU: TU, THAN: THAN, WEEKDAYS: WEEKDAYS, TRANG_SINH: TRANG_SINH, BAC_SI: BAC_SI, THAI_TUE: THAI_TUE,
     GOOD_STARS: GOOD_STARS, BAD_STARS: BAD_STARS, CUNG_Y: CUNG_Y, STAR_Y: STAR_Y, GUA: GUA, BT_NAMES: BT_NAMES,
@@ -871,6 +891,7 @@
     jdToDate: jdToDate, day: day, dayFromMs: dayFromMs, addDays: addDays, month: month,
     chartPro: chartPro, interpret: interpret, chiLink: chiLink, kuaOf: kuaOf, pair: pair, age: age,
     industryFit: industryFit, symbolFit: symbolFit, tradeDays: tradeDays,
+    basketToday: basketToday,
     NAP_AM_Y: NAP_AM_Y, lyThuanPhong: lyThuanPhong, dayLuck: dayLuck,
     MINOR_Y: MINOR_Y, TS_Y: TS_Y, starNotes: starNotes, years: years,
     TRIGRAMS: TRIGRAMS, HEX: HEX, hexagram: hexagram, castMaiHoa: castMaiHoa, symbolNumber: symbolNumber,
