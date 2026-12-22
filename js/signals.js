@@ -35,14 +35,23 @@
   // price: giá hiện tại (realtime) — mặc định giá đóng cửa phiên cuối.
   // change: % giá thay đổi từ ngày báo. pnl: lãi/lỗ nếu làm theo — Mua: = change; Bán: = −change (bán rồi giá giảm là có lợi).
   // sessions: số phiên kể từ phiên báo (T+0 = báo trong phiên gần nhất).
-  function evaluate(sig, bars, price) {
+  // opts (tùy chọn): { cost: phí + thuế khứ hồi (tỷ lệ) trừ vào tín hiệu Mua, nextOpen: true = tính từ giá mở cửa phiên sau
+  //   ngày báo (giá khớp thật khi đặt lệnh theo tín hiệu cuối ngày); phiên sau chưa có thì dùng giá ngày báo }.
+  // change luôn so với giá ngày báo; pnl theo giá vào lệnh (entry) và đã trừ phí với tín hiệu Mua.
+  function evaluate(sig, bars, price, opts) {
+    opts = opts || {};
     const last = bars.length - 1;
     const now = price > 0 ? price : bars[last].close;
     const change = sig.price > 0 ? now / sig.price - 1 : null;
+    const nx = opts.nextOpen && sig.index + 1 <= last ? bars[sig.index + 1] : null;
+    const entry = nx && nx.open > 0 ? nx.open : sig.price;
+    const move = entry > 0 ? now / entry - 1 : null;
+    const cost = opts.cost > 0 ? opts.cost : 0;
     return {
       price: now,
       change: change,
-      pnl: change == null ? null : sig.side === 'buy' ? change : -change,
+      entry: entry,
+      pnl: move == null ? null : sig.side === 'buy' ? move - cost : -move,
       sessions: last - sig.index,
     };
   }

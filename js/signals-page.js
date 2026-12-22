@@ -28,6 +28,10 @@ VST.auth.guard().then(function (ctx) {
   const PA = VST.priceAlerts;
   const MAX_SEEN = 3000;
   const SIDE = { buy: 'Mua', sell: 'Bán' };
+  // Lãi/lỗ tín hiệu tính như khi đặt lệnh thật: vào ở giá mở cửa phiên sau ngày báo, tín hiệu Mua trừ phí + thuế khứ hồi.
+  const RT_COST = MK ? 2 * (MK.id === 'us' ? 0.0005 : M.defaultFeePct(MK, MK.defaultSymbol) / 100)
+    : bt.DEFAULT_COSTS.buyFee + bt.DEFAULT_COSTS.sellFee + bt.DEFAULT_COSTS.sellTax;
+  const EVAL = { nextOpen: true, cost: RT_COST };
   const maxWindow = Math.max.apply(null, scfg.windows);
   // Chiến lược hiện trên trang; với thị trường khác: bộ của VST.assetQuant, NO_VOL = bộ dùng được khi mã không có khối lượng.
   const ALLOWED = MK ? AQ.strategies(true) : Object.keys(bt.STRATEGIES);
@@ -602,7 +606,7 @@ VST.auth.guard().then(function (ctx) {
     renderHead();
 
     const rows = state.rows.filter((r) => state.side === 'all' || r.sig.side === state.side).map(function (r) {
-      const ev = sg.evaluate(r.sig, state.bars[r.symbol], state.prices[r.symbol]);
+      const ev = sg.evaluate(r.sig, state.bars[r.symbol], state.prices[r.symbol], EVAL);
       return Object.assign({ key: sg.key(r.symbol, r.sig) }, r, ev);
     });
     const val = {
@@ -618,7 +622,7 @@ VST.auth.guard().then(function (ctx) {
       return state.sort.dir * d || b.sig.time - a.sig.time;
     });
 
-    renderSummary(state.rows.map((r) => Object.assign({}, r, sg.evaluate(r.sig, state.bars[r.symbol], state.prices[r.symbol]))));
+    renderSummary(state.rows.map((r) => Object.assign({}, r, sg.evaluate(r.sig, state.bars[r.symbol], state.prices[r.symbol], EVAL))));
     state.lastRows = rows;
     $('sg-export').disabled = !rows.length;
     if (!rows.length) {
@@ -639,8 +643,9 @@ VST.auth.guard().then(function (ctx) {
         '<td>' + fmtDate(r.sig.time) + (today && provisional && isTodayBar(r.sig.time) ? ' <span class="dim" title="Tín hiệu theo giá trong phiên, chỉ chắc chắn khi đóng cửa">(tạm)</span>' : '') + '</td>' +
         '<td class="num">' + fmtPx(r.symbol, r.sig.price) + '</td>' +
         '<td class="num ' + cls(r.change) + '">' + fmtPx(r.symbol, r.price) + '</td>' +
-        '<td class="num ' + cls(r.pnl) + '" title="Giá ' + (r.change >= 0 ? 'tăng ' : 'giảm ') + fmtPct(Math.abs(r.change)) + ' từ ngày báo' +
-          (buy ? '' : '; với tín hiệu Bán, giá giảm là có lợi') + '"><b>' + fmtPct(r.pnl, true) + '</b></td>' +
+        '<td class="num ' + cls(r.pnl) + '" title="Giá ' + (r.change >= 0 ? 'tăng ' : 'giảm ') + fmtPct(Math.abs(r.change)) + ' từ ngày báo. ' +
+          'Lãi/lỗ tính từ giá mở cửa phiên sau (' + fmtPx(r.symbol, r.entry) + ')' +
+          (buy ? ', đã trừ phí' + (MK ? '' : ', thuế') + ' khứ hồi ' + fmtPct(RT_COST) : '; với tín hiệu Bán, giá giảm là có lợi') + '"><b>' + fmtPct(r.pnl, true) + '</b></td>' +
         '<td class="num"><b>T+' + r.sessions + '</b></td></tr>';
     }).join('');
   }
@@ -692,7 +697,7 @@ VST.auth.guard().then(function (ctx) {
       const avg = v.reduce((t, r) => t + r.pnl, 0) / v.length;
       return label + ': ' + win + '/' + v.length + ' đang có lợi, TB <b class="' + cls(avg) + '">' + fmtPct(avg, true) + '</b>';
     };
-    // Chiến lược báo Mua hiệu quả nhất / kém nhất trong khung đang xem (cần ≥ 5 tín hiệu đã qua ít nhất 3 phiên, chưa trừ phí ~0,4% khứ hồi).
+    // Chiến lược báo Mua hiệu quả nhất / kém nhất trong khung đang xem (cần ≥ 5 tín hiệu đã qua ít nhất 3 phiên; lãi/lỗ đã trừ phí khứ hồi).
     const by = {};
     buys.forEach((r) => {
       if (r.pnl == null || r.sessions < 3) return;
@@ -707,7 +712,7 @@ VST.auth.guard().then(function (ctx) {
     const bestWorst = ranked.length >= 2
       ? 'Mua hiệu quả nhất: ' + stName(ranked[0].k) + ' (' + ranked[0].n + ' tín hiệu, TB <b class="' + cls(ranked[0].avg) + '">' + fmtPct(ranked[0].avg, true) +
         '</b>, ' + Math.round(ranked[0].win * 100) + '% có lợi); kém nhất: ' + stName(ranked[ranked.length - 1].k) + ' (TB <b class="' +
-        cls(ranked[ranked.length - 1].avg) + '">' + fmtPct(ranked[ranked.length - 1].avg, true) + '</b>). Chưa trừ phí, thuế khoảng 0,4% khứ hồi'
+        cls(ranked[ranked.length - 1].avg) + '">' + fmtPct(ranked[ranked.length - 1].avg, true) + '</b>). Tính từ giá mở cửa phiên sau, đã trừ phí khứ hồi'
       : '';
     const scope = SCOPES.find((s) => s.id === state.scope) || SCOPES[0];
     const failed = state.failed.filter((s) => scopeSymbols(state.scope).indexOf(s) >= 0).length;
