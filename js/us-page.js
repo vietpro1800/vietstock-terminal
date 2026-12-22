@@ -430,6 +430,21 @@ VST.auth.guard().then(function () {
     });
 
     $('usp-s-chart').addEventListener('click', function () { if (state.sym) openChart(state.sym); });
+    // Báo cáo mã 1 trang (js/world-report.js, nạp khi bấm): nến 5 năm đã tải, chỉ phiên đã đóng cửa.
+    if (!VST.symbolReportView) $('usp-s-report').hidden = true;
+    $('usp-s-report').addEventListener('click', function () {
+      const sym = state.sym, a = A.us(sym), done = function (b) { return VST.usHealth.isClosed(new Date(b.time * 1000).toISOString().slice(0, 10)); };
+      VST.symbolReportView.open(shown(sym), async function () {
+        const bars = (await longBars(sym)).filter(done), ix = sym === 'SPX' ? null : (await longBars('SPX').catch(function () { return []; })).filter(done);
+        const row = state.byTicker[a.ticker], me = STOCK[sym], st = M.stats(bars, null), rs = me && VST.RsRatingCard ? VST.RsRatingCard.saved(sym, 'vst.us.rs.v1') : null;
+        const rowOf = function (s) { const x = A.us(s); return x ? state.byTicker[x.ticker] : null; };
+        const peers = me ? [sym].concat(U.stocks.filter(function (x) { return x[3] === me.sector && x[0] !== sym && rowOf(x[0]); }).map(function (x) { return x[0]; }).sort(function (x, y) { return (rowOf(y).mcap || 0) - (rowOf(x).mcap || 0); }).slice(0, 5)) : [];
+        return VST.worldReport.prepare({ symbol: shown(sym), name: a.name, sub: me ? SECTOR_NAME[me.sector] : a.kind === 'index' ? 'Chỉ số' : 'Quỹ ETF', bars: bars, index: ix, indexName: 'S&P 500', ppy: 252, year: 252, dec: 2, rs: rs, rsNote: 'trong S&P 500 và Nasdaq 100',
+          kv: (row && row.mcap ? [['Vốn hóa', usd(row.mcap)]] : []).concat(a.kind === 'index' ? [] : [['GTGD TB 20', usd(st && st.avgValue)]]),
+          peers: peers.length > 2 ? { title: 'Cùng ngành, vốn hóa lớn nhất', rows: peers.map(function (s) { const r = rowOf(s) || {}; return { symbol: shown(s), name: nameOf(s), pct: r.pct == null ? null : r.pct / 100, cap: r.mcap ? usd(r.mcap) : '' }; }) } : null,
+          note: a.kind === 'index' ? '' : 'Giá theo USD, đã điều chỉnh chia tách.' });
+      }, { script: 'world-report.js', api: 'worldReport', also: [['fear-greed.js', 'fearGreed']] });
+    });
     $('usp-s-star').addEventListener('click', function () { if (state.sym) toggleWatch(state.sym); });
     $('usp-s-alert').addEventListener('click', function () {
       const sym = state.sym;
