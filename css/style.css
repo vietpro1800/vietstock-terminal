@@ -3186,6 +3186,9 @@ body.hmpage { background: var(--hm-bg); --shadow: none; --sheen: none; }
 @keyframes hm-found { 50% { filter: brightness(1.8); } }
 @media (prefers-reduced-motion: reduce) { .hm-tile.hm-found { animation: none; } }
 
+/* Nền mặc định của ô bản đồ (chưa có số liệu) phải đứng TRƯỚC các lớp màu .hm-* (cùng độ ưu tiên, quy tắc sau thắng).
+   Kiểm thử: node tests/css-order.test.js. */
+.mf-tile, .hm-na { background: var(--hm-na); }
 .hm-d5 { background: var(--hm-d5); } .hm-d4 { background: var(--hm-d4); } .hm-d3 { background: var(--hm-d3); }
 .hm-d2 { background: var(--hm-d2); } .hm-d1 { background: var(--hm-d1); } .hm-z { background: var(--hm-z); }
 .hm-u1 { background: var(--hm-u1); } .hm-u2 { background: var(--hm-u2); } .hm-u3 { background: var(--hm-u3); }
@@ -3272,7 +3275,7 @@ body.hmpage { background: var(--hm-bg); --shadow: none; --sheen: none; }
 .mf-map { position: relative; overflow: hidden; height: max(340px, 58vh); background: var(--hm-bg); border-radius: var(--radius-sm); user-select: none; -webkit-user-select: none; }
 .mf-tile {
   position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-  overflow: hidden; padding: 2px; box-shadow: inset 0 0 0 1px var(--hm-bg); background: var(--hm-na);
+  overflow: hidden; padding: 2px; box-shadow: inset 0 0 0 1px var(--hm-bg);
   color: var(--hm-text); line-height: 1.15; text-align: center; cursor: pointer;
 }
 .mf-tile:hover { box-shadow: inset 0 0 0 2px var(--hm-text); z-index: 1; }
