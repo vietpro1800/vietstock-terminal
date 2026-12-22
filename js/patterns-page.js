@@ -46,6 +46,13 @@ VST.auth.guard().then(function (ctx) {
   const ALL = MK ? null : uni.all.slice().sort((a, b) => exRank[uni.info[a].exchange] - exRank[uni.info[b].exchange]);
 
   const saved = read(KEY) || {};
+  // Khung tuần dùng lại mọi câu chữ của khung ngày: "phiên" thành "tuần".
+  const isW = () => state.tf === 'W';
+  const T = (s) => (isW() ? s.replace(/phiên đang chạy/g, 'tuần đang chạy').replace(/[Nn]gày bất kỳ/g, (x) => (x[0] === 'N' ? 'Tuần bất kỳ' : 'tuần bất kỳ')).replace(/cùng ngày/g, 'cùng tuần').replace(/% ngày/g, '% tuần').replace(/phiên/g, 'tuần').replace(/Phiên/g, 'Tuần') : s);
+  const frame = (bars) => { const c = P.columns(bars); return isW() ? P.weekly(c) : c; };
+  const span = () => (isW() ? Math.max(state.days, DAYS[1]) : state.days); // tuần cần ít nhất 3 năm nến ngày
+  const statKey = () => STAT_KEY + (isW() ? '.w' : '');
+  const scanOpts = () => ({ minPct: mc.minPct * (isW() ? 2 : 1), year: isW() ? 52 : MK && MK.id === 'cr' ? 365 : 250, vol: HAS_VOL ? undefined : false });
   const oneOf = (v, list, def) => (list.indexOf(v) >= 0 ? v : def);
   const state = {
     tab: (/[?&]tab=(stats|sim)\b/.exec(location.search) || [0, 'scan'])[1],
@@ -59,10 +66,10 @@ VST.auth.guard().then(function (ctx) {
     edge: !!saved.edge,
     liq: mc.liq ? oneOf(saved.liq, mc.liq, mc.defLiq) : 0,
     conf: saved.conf >= 0 && saved.conf <= 90 ? +saved.conf : 0,
-    days: oneOf(saved.days, DAYS, DAYS[0]),
+    days: oneOf(saved.days, DAYS, DAYS[0]), tf: saved.tf === 'W' ? 'W' : 'D',
     view: saved.view === 'cards' ? 'cards' : 'table',
     sort: saved.sort && typeof saved.sort.key === 'string' ? { key: saved.sort.key, dir: saved.sort.dir === 1 ? 1 : -1 } : { key: 'score', dir: -1 },
-    h: oneOf(saved.h, P.HORIZONS, 10), sdir: saved.sdir === -1 ? -1 : 1, ssort: { key: 'edge', dir: -1 },
+    h: oneOf(saved.h, P.HORIZONS, 10), sdir: saved.sdir === -1 ? -1 : 1, rg: oneOf(saved.rg, ['', 'up', 'dn'], ''), ssort: { key: 'edge', dir: -1 },
     rows: [], bySym: {}, cols: {}, failed: [], stats: null, statsLive: false,
     run: 0, loading: false, loaded: new Set(), loadedAt: 0,
     list: [], shown: 0, sel: null, selHit: null, selPat: null, own: {},
@@ -70,8 +77,8 @@ VST.auth.guard().then(function (ctx) {
   if (state.preset) applyPreset(state.preset, true);
   if (!state.ids.size) USABLE.forEach((p) => state.ids.add(p.id));
   // Thống kê lần quét đầy đủ gần nhất: có điểm tin cậy ngay trong lúc chờ quét lại.
-  const oldStats = read(STAT_KEY);
-  if (oldStats && oldStats.byId && oldStats.base) state.stats = oldStats;
+  useOldStats();
+  function useOldStats() { const q = read(statKey()); state.stats = q && q.byId && q.base ? q : null; state.statsLive = false; }
 
   // Khung gọi khi mở trang với ?tab=… mà trang đã nạp sẵn.
   VST.pageNav = function (search) {
@@ -99,7 +106,7 @@ VST.auth.guard().then(function (ctx) {
       if (!list.length) return '';
       return '<details class="ptn-group" data-g="' + g.id + '"><summary><span class="ptn-ghead"><input type="checkbox" data-group="' + g.id + '" aria-label="Chọn cả nhóm ' + esc(g.label) + '"></span>' +
         '<span class="ptn-gname">' + esc(g.label) + '</span><span class="ptn-n" data-gn="' + g.id + '"></span></summary><div class="ptn-pats">' +
-        list.map((p) => '<label class="ptn-pat" title="' + esc(p.desc) + '"><input type="checkbox" data-pat="' + p.id + '"><span>' + esc(p.label) + '</span>' + arrow(p.dir) +
+        list.map((p) => '<label class="ptn-pat" title="' + esc(p.desc) + '"><input type="checkbox" data-pat="' + p.id + '"><span class="ptn-pname">' + esc(p.label) + '</span>' + arrow(p.dir) +
           '<span class="ptn-n" data-pn="' + p.id + '"></span></label>').join('') + '</div></details>';
     }).join('');
   }
@@ -118,10 +125,12 @@ VST.auth.guard().then(function (ctx) {
     });
     $('ptn-scope').addEventListener('change', function () { state.scope = this.value; changed(); if (MK && scopeSymbols().some((s) => !state.loaded.has(s))) load(); });
     seg('ptn-within', (v) => { state.within = +v; state.onlyForming = false; changed(); });
+    seg('ptn-tf', (v) => { if (v === state.tf) return; state.tf = v; useOldStats(); changed(); load(true); });
     seg('ptn-liq', (v) => { state.liq = +v; changed(); });
     seg('ptn-view', (v) => { state.view = v; changed(); });
     seg('ptn-h', (v) => { state.h = +v; changed(true); });
     seg('ptn-sdir', (v) => { state.sdir = +v; changed(true); });
+    seg('ptn-rg', (v) => { state.rg = v; changed(true); });
     const box = (id, key, fn) => $(id).addEventListener('change', function () { state[key] = this.checked; if (fn) fn(this.checked); changed(); });
     box('ptn-forming', 'forming', (v) => { if (!v) state.onlyForming = false; });
     box('ptn-only-forming', 'onlyForming', (v) => { if (v) state.forming = true; });
@@ -199,7 +208,8 @@ VST.auth.guard().then(function (ctx) {
   function syncForm() {
     const on = (id, v) => $(id).querySelectorAll('button').forEach((b) => { const a = b.dataset.v === String(v); b.classList.toggle('active', a); b.setAttribute('aria-pressed', a); });
     $('ptn-presets').querySelectorAll('button').forEach((b) => { const a = b.dataset.preset === state.preset; b.classList.toggle('active', a); b.setAttribute('aria-pressed', a); });
-    on('ptn-within', state.onlyForming ? '' : state.within); on('ptn-liq', state.liq); on('ptn-view', state.view); on('ptn-h', state.h); on('ptn-sdir', state.sdir);
+    on('ptn-within', state.onlyForming ? '' : state.within); on('ptn-liq', state.liq); on('ptn-tf', state.tf);
+    words(); on('ptn-view', state.view); on('ptn-h', state.h); on('ptn-sdir', state.sdir); on('ptn-rg', state.rg);
     $('ptn-scope').value = state.scope;
     $('ptn-days').value = String(state.days);
     $('ptn-forming').checked = state.forming; $('ptn-only-forming').checked = state.onlyForming; $('ptn-live').checked = state.live; $('ptn-edge').checked = state.edge;
@@ -210,6 +220,16 @@ VST.auth.guard().then(function (ctx) {
       c.checked = k === list.length;
       c.indeterminate = k > 0 && k < list.length;
     });
+  }
+
+  // Chữ tĩnh trong trang (nút, nhãn, chú thích) theo khung ngày / tuần.
+  function words() {
+    document.querySelectorAll('#ptn-within button, #ptn-h button, #ptn-liq-label, #ptn-groups .ptn-pat, #ptn-groups .ptn-pname').forEach(function (el) {
+      const k = el.classList.contains('ptn-pat') ? 'title' : 'textContent';
+      if (el.dataset.w === undefined) el.dataset.w = el[k] || '';
+      el[k] = T(el.dataset.w);
+    });
+    $('ptn-days').closest('.form-field').hidden = isW();
   }
 
   function changed(statsOnly) {
@@ -302,15 +322,16 @@ VST.auth.guard().then(function (ctx) {
   let sim = null, ixCache = null;
   function simView() {
     return sim || (sim = VST.PatternSimView($('ptn-pane-sim'), {
-      MK: MK, patterns: USABLE, presets: PRESETS.filter((x) => x.ids), ids: () => state.ids, ready: () => !state.loading && state.rows.length > 0, loading: () => state.loading, days: () => state.days, unit: UNIT,
+      MK: MK, patterns: USABLE, presets: PRESETS.filter((x) => x.ids), ids: () => state.ids, ready: () => !state.loading && state.rows.length > 0, loading: () => state.loading, days: span, unit: UNIT, week: isW, T: T,
       loadLong: () => { state.days = DAYS[DAYS.length - 1]; save(); syncForm(); load(true); },
       run: (c) => eng.sim(c), open: (s) => openSymbol(s, null, true), display: display, price: price, date: date, num: num, pct: pctText, tone: tone, read: read, write: write,
       index: function () {
         const code = MK ? MK.benchmark : 'VNINDEX';
         if (!code) return Promise.resolve(null);
-        if (!ixCache || ixCache.days !== state.days) {
-          ixCache = { days: state.days, p: source.getHistory(code, { label: 'Ngày', resolution: 'D', days: state.days }).then((b) => { const c = P.columns(b); return { t: c.t, c: c.c }; }) };
-          ixCache.p.catch(() => { ixCache = null; });
+        if (!ixCache) {
+          ixCache = { p: source.getHistory(code, { label: 'Ngày', resolution: 'D', days: span() }).then((b) => { const c = frame(b); return { t: c.t, c: c.c }; }) };
+          const mine = ixCache;
+          mine.p.catch(() => { if (ixCache === mine) ixCache = null; });
         }
         return ixCache.p;
       },
@@ -323,7 +344,7 @@ VST.auth.guard().then(function (ctx) {
     ixCache = null;
     if (eng) eng.stop();
     const symbols = scopeSymbols();
-    const tf = { label: 'Ngày', resolution: 'D', days: state.days };
+    const tf = { label: 'Ngày', resolution: 'D', days: span() };
     state.loading = true;
     state.rows = []; state.bySym = {}; state.cols = {}; state.failed = []; state.own = {}; state.loaded = new Set(); state.statsLive = false;
     $('notice').hidden = true;
@@ -347,12 +368,12 @@ VST.auth.guard().then(function (ctx) {
       if (run !== state.run) return;
       if (stats && stats.symbols) {
         state.stats = stats; state.statsLive = true;
-        stats.at = Date.now(); stats.days = state.days;
-        write(STAT_KEY, stats);
+        stats.at = Date.now(); stats.days = span();
+        write(statKey(), stats);
       }
       finish();
     };
-    eng = engine({ keep: cfg.keep, minValue: mc.statMin * UNIT, minPct: mc.minPct, vol: HAS_VOL ? undefined : false }, onRows, onStats);
+    eng = engine(Object.assign(scanOpts(), { keep: cfg.keep, minValue: mc.statMin * UNIT, cuts: mc.cuts ? mc.cuts.map((x) => x * UNIT) : null }), onRows, onStats);
     const mine = eng;
     // Chia đều để mọi lô đều đủ lớn cho DailyBarCache.
     const parts = Math.max(1, Math.round(total / cfg.chunk)), size = Math.ceil(total / parts);
@@ -371,7 +392,8 @@ VST.auth.guard().then(function (ctx) {
         state.loaded.add(s);
         const b = res[s] && res[s].bars;
         if (!b || b.length < 60) { if (res[s] && res[s].error && !firstErr) firstErr = res[s].error; state.failed.push(s); return; }
-        const c = P.columns(b);
+        const c = frame(b);
+        if (c.n < 60) { state.failed.push(s); return; }
         state.cols[s] = c;
         out.push([s, c]);
       });
@@ -398,7 +420,7 @@ VST.auth.guard().then(function (ctx) {
       $('ptn-progress').hidden = true;
       $('ptn-reload').disabled = false;
       setStatus('ok', 'Đã quét lúc ' + clock(state.loadedAt || Date.now()));
-      if (state.failed.length > total * 0.2) notice('Có ' + state.failed.length + ' mã không tải được hoặc chưa đủ 60 phiên nên không quét.');
+      if (state.failed.length > total * 0.2) notice('Có ' + state.failed.length + ' mã không tải được hoặc chưa đủ 60 ' + T('phiên') + ' nên không quét.');
       render();
       if (sim) sim.loaded();
     }
@@ -449,7 +471,7 @@ VST.auth.guard().then(function (ctx) {
     state.shown = 0;
     $('ptn-tbody').innerHTML = ''; $('ptn-cards').innerHTML = '';
     if (!state.list.length) {
-      const msg = state.loading ? 'Đang quét, kết quả sẽ hiện dần…' : 'Không có mã nào khớp bộ lọc. Thử nới số phiên, hạ điểm tin cậy hoặc chọn thêm mẫu.';
+      const msg = state.loading ? 'Đang quét, kết quả sẽ hiện dần…' : 'Không có mã nào khớp bộ lọc. Thử nới số ' + T('phiên') + ', hạ điểm tin cậy hoặc chọn thêm mẫu.';
       if (state.view === 'table') $('ptn-tbody').innerHTML = '<tr><td colspan="9" class="ptn-empty">' + msg + '</td></tr>';
       else $('ptn-cards').innerHTML = '<p class="ptn-empty">' + msg + '</p>';
       $('ptn-more').hidden = true;
@@ -482,27 +504,27 @@ VST.auth.guard().then(function (ctx) {
     }
     const up = state.list.filter((x) => x.best.hit.dir > 0).length;
     const last = state.rows.reduce((t, r) => Math.max(t, r.ctx.time), 0);
-    const live = !MK && VST.DailyBarCache && VST.DailyBarCache.live(Date.now());
-    el.innerHTML = ['<b>' + state.list.length + '</b> mã khớp' + (state.list.length ? ' (' + up + ' báo tăng, ' + (state.list.length - up) + ' báo giảm)' : ''),
-      'đã quét ' + state.rows.length.toLocaleString('vi-VN') + ' mã', last ? 'dữ liệu đến ' + date(last) : '',
-      live ? 'phiên đang chạy, tín hiệu có thể đổi tới lúc đóng cửa' : ''].filter(Boolean).join(' · ');
+    const live = isW() ? Date.now() / 86400000 - last / 86400 < 4.6 : !MK && VST.DailyBarCache && VST.DailyBarCache.live(Date.now());
+    el.innerHTML = T(['<b>' + state.list.length + '</b> mã khớp' + (state.list.length ? ' (' + up + ' báo tăng, ' + (state.list.length - up) + ' báo giảm)' : ''),
+      'đã quét ' + state.rows.length.toLocaleString('vi-VN') + ' mã', state.statsLive && state.stats.regime && state.stats.regime.share != null ? num(state.stats.regime.share * 100, 0) + '% mã trên MA50' : '', last ? 'dữ liệu đến ' + date(last) : '',
+      live ? (isW() ? 'tuần này chưa đóng, tín hiệu có thể đổi tới cuối tuần' : 'phiên đang chạy, tín hiệu có thể đổi tới lúc đóng cửa') : ''].filter(Boolean).join(' · '));
   }
 
   function head() {
     const cols = [['symbol', 'Mã'], ['hits', 'Mẫu hình'], ['when', 'Khi nào'], ['score', 'Tin cậy'], ['price', 'Giá', 'num'], ['chg1', '% ngày', 'num'],
       ['vol', 'KL/TB20', 'num ptn-hide-s', HAS_VOL], ['value', 'GTGD TB20', 'num ptn-hide-s', HAS_VOL], ['hist', 'Tăng sau 10 phiên', 'num ptn-hide-s']];
-    $('ptn-thead').innerHTML = '<tr>' + cols.filter((c) => c[3] !== false).map(function (c) {
+    $('ptn-thead').innerHTML = T('<tr>' + cols.filter((c) => c[3] !== false).map(function (c) {
       const on = state.sort.key === c[0];
       return '<th class="' + (c[2] || '') + (on ? ' sorted' : '') + '" aria-sort="' + (on ? (state.sort.dir > 0 ? 'ascending' : 'descending') : 'none') + '"' +
         (c[0] === 'hist' ? ' title="Tỷ lệ mã tăng giá 10 phiên sau khi mẫu này xuất hiện, đếm trên cả thị trường"' : '') + '><button type="button" data-sort="' + c[0] + '">' + c[1] + (on ? (state.sort.dir > 0 ? ' ▲' : ' ▼') : '') + '</button></th>';
-    }).join('') + '</tr>';
+    }).join('') + '</tr>');
   }
 
   function more(n) {
     const step = state.view === 'cards' ? CARD_STEP : ROW_STEP;
     const next = state.list.slice(state.shown, state.shown + (n || step));
-    if (state.view === 'table') $('ptn-tbody').insertAdjacentHTML('beforeend', next.map(rowHtml).join(''));
-    else $('ptn-cards').insertAdjacentHTML('beforeend', next.map(cardHtml).join(''));
+    if (state.view === 'table') $('ptn-tbody').insertAdjacentHTML('beforeend', T(next.map(rowHtml).join('')));
+    else $('ptn-cards').insertAdjacentHTML('beforeend', T(next.map(cardHtml).join('')));
     state.shown += next.length;
     $('ptn-more').hidden = state.shown >= state.list.length;
     $('ptn-more').textContent = 'Xem thêm ' + Math.min(step, state.list.length - state.shown) + ' mã';
@@ -584,23 +606,23 @@ VST.auth.guard().then(function (ctx) {
     const headHtml = '<div class="ptn-dhead"><div><h2>' + esc(display(sym)) + '</h2><p>' + esc(MK ? nameOf(sym) : EX[uni.info[sym].exchange] + ' · ' + nameOf(sym)) + '</p></div>' +
       '<div class="ptn-dprice"><b class="' + tone(c.chg1) + '">' + price(sym, c.price) + '</b><span class="' + tone(c.chg1) + '">' + pctText(c.chg1) + '</span></div>' +
       '<button type="button" class="ptn-x" data-act="close" aria-label="Đóng">×</button></div>';
-    if (!x.cur) { box.innerHTML = headHtml + '<p class="ptn-empty">Mã này không có mẫu hình nào trong 10 phiên gần nhất.</p>' + acts(); return; }
+    if (!x.cur) { box.innerHTML = headHtml + '<p class="ptn-empty">Mã này không có mẫu hình nào trong 10 ' + T('phiên') + ' gần nhất.</p>' + acts(); return; }
     const h = x.cur.hit, p = P.get(h.id), w = whenText(h);
     const part = (lab, v, tip) => (v == null ? '' : '<div class="ptn-part" title="' + esc(tip) + '"><span>' + lab + '</span>' + meter(v) + '<b>' + v + '</b></div>');
     const lv = (lab, v, cls) => '<div>' + lab + '<b class="' + (cls || '') + '">' + v + '</b></div>';
     const pc = (v) => pctText((v / h.entry - 1) * 100);
-    box.innerHTML = headHtml +
+    box.innerHTML = headHtml + T(
       '<div class="ptn-dtabs" role="group" aria-label="Các mẫu của mã">' + x.list.map((q) => '<button type="button" class="ptn-tag ' + (q.hit.dir > 0 ? 'up' : 'down') + (q.hit.forming ? ' wait' : '') +
         (q === x.cur ? ' on' : '') + '" data-hit="' + esc(keyOf(q.hit)) + '">' + esc(P.get(q.hit.id).label) + '</button>').join('') + '</div>' +
       '<div id="ptn-chart" class="ptn-chart"></div>' +
-      '<p class="ptn-desc-p"><b>' + esc(p.label) + '</b>' + (h.forming ? ' (đang hình thành)' : ' ngày ' + date(h.t)) + (w[1] ? ', ' + w[1] : '') + '. ' + esc(p.desc) + (h.geo.label ? ' Lần này: ' + esc(h.geo.label) + '.' : '') + '</p>' +
+      '<p class="ptn-desc-p"><b>' + esc(p.label) + '</b>' + (h.forming ? ' (đang hình thành)' : (isW() ? ' tuần từ ' : ' ngày ') + date(h.t)) + (w[1] ? ', ' + w[1] : '') + '. ' + esc(p.desc) + (h.geo.label ? ' Lần này: ' + esc(h.geo.label) + '.' : '') + '</p>' +
       '<h3>Mức tham khảo theo hình</h3><div class="ptn-lv">' +
         lv(h.forming ? (h.dir > 0 ? 'Vượt' : 'Thủng') : 'Giá lúc báo', price(sym, h.entry)) + lv('Mục tiêu', price(sym, h.target), h.dir > 0 ? 'up' : 'down') + lv(h.dir > 0 ? 'Cắt lỗ' : 'Hỏng mẫu', price(sym, h.stop), h.dir > 0 ? 'down' : 'up') +
         lv('Lời / lỗ', num(h.rr, 1)) + '</div><p class="ptn-desc-p">Mục tiêu ' + pc(h.target) + ', ' + (h.dir > 0 ? 'cắt lỗ ' : 'mẫu hỏng ở ') + pc(h.stop) + '. Tính theo chiều cao mẫu và ATR, không phải khuyến nghị.</p>' +
       '<h3>Điểm tin cậy ' + x.cur.score + '/100</h3><div class="ptn-parts">' +
         part('Hình dạng', x.cur.parts.shape, 'Mẫu cân đối, rõ tới đâu (30%)') + part('Khối lượng', x.cur.parts.vol, 'Khối lượng phiên báo so với trung bình 20 phiên (25%)') +
         part('Xu hướng', x.cur.parts.trend, 'Giá và các đường trung bình có thuận chiều mẫu không (20%)') + part('Quá khứ cả thị trường', x.cur.parts.hist, '50 = ngang trung bình thị trường; cao hơn là từng tốt hơn (25%)') + '</div>' +
-      '<h3>Xác suất trong quá khứ</h3><div id="ptn-prob">' + probHtml(sym, h) + '</div>' + acts();
+      '<h3>Xác suất trong quá khứ</h3><div id="ptn-prob">' + probHtml(sym, h) + '</div>') + acts();
     drawDetailChart();
   }
 
@@ -652,7 +674,14 @@ VST.auth.guard().then(function (ctx) {
       weak: 'Chênh lệch nghiêng về phía ' + (p.dir > 0 ? 'mua' : 'bán') + ' nhưng chưa chắc.',
       none: 'Chênh lệch nằm trong mức nhiễu, mẫu này không tự nó tạo lợi thế.',
       against: 'Thực tế đi ngược điều sách vở nói, đừng dùng riêng mẫu này.',
-    })[v];
+    })[v] + nowText(mk);
+  }
+
+  // Kết quả của mẫu trong đúng trạng thái thị trường hiện nay.
+  function nowText(mk) {
+    const g = state.stats && state.stats.regime, x = g && g.now && mk.rg && mk.rg[g.now][10];
+    if (!x) return '';
+    return ' Hiện ' + num(g.share * 100, 0) + '% mã trên MA50 (thị trường ' + (g.now === 'up' ? 'tốt' : 'xấu') + ')' + (x.n < 30 ? '; mẫu này mới có ' + x.n + ' lần trong hoàn cảnh như vậy.' : '; trong hoàn cảnh như vậy mẫu này ' + (x.ex >= 0 ? 'hơn' : 'kém') + ' trung bình ' + num(Math.abs(x.ex) * 100, 2) + ' điểm % (' + num(x.n, 0) + ' lần).');
   }
 
   async function loadOwn(sym) {
@@ -667,10 +696,10 @@ VST.auth.guard().then(function (ctx) {
       refresh();
       return;
     }
-    fill(P.columns(bars));
+    fill(frame(bars));
     refresh();
     function fill(cols) {
-      const res = P.scan(cols, { minPct: mc.minPct, vol: HAS_VOL ? undefined : false });
+      const res = P.scan(cols, scanOpts());
       o.stats = P.ownStats(res);
       o.events = res.events.map((e) => ({ id: e.id, t: cols.t[e.i], r10: P.forward(res.d, e.i, 10) }));
       o.cols = cols;
@@ -679,7 +708,7 @@ VST.auth.guard().then(function (ctx) {
     function refresh() {
       if (state.sel !== sym || state.selPat) return;
       const x = curHit(), el = $('ptn-prob');
-      if (el && x.cur) el.innerHTML = probHtml(sym, x.cur.hit);
+      if (el && x.cur) el.innerHTML = T(probHtml(sym, x.cur.hit));
       drawDetailChart();
     }
   }
@@ -713,7 +742,7 @@ VST.auth.guard().then(function (ctx) {
     const x = curHit();
     if (x.cur) {
       const h = x.cur.hit;
-      write(MARK_KEY, P.markOf(state.sel, h));
+      write(MARK_KEY, P.markOf(state.sel, h, isW() ? (state.own[state.sel] && state.own[state.sel].cols) || state.cols[state.sel] : null));
     }
     VST.nav.open('dashboard.html?symbol=' + encodeURIComponent(state.sel));
   }
@@ -742,26 +771,44 @@ VST.auth.guard().then(function (ctx) {
       $('ptn-stats-body').innerHTML = '<tr><td colspan="7" class="ptn-empty">Đang quét…</td></tr>';
       return;
     }
-    const b = s.base[h];
-    $('ptn-stats-note').innerHTML = 'Mỗi lần mẫu xuất hiện: giả định mua giá mở cửa phiên sau, bán giá đóng cửa sau <b>' + h + ' phiên</b>, chưa trừ phí. Mua đại một mã bất kỳ trong thời gian này: <b>' + num(b.up * 100, 1) + '%</b> số lần tăng, lãi trung bình <b>' + pctText(b.avg * 100) +
+    const rg = s.baseRg && state.rg ? state.rg : '';
+    $('ptn-rg').hidden = !s.baseRg;
+    const b = rg ? s.baseRg[rg][h] : s.base[h];
+    if (!b.n) {
+      $('ptn-stats-note').innerHTML = 'Trong thời gian đã tải chưa có ngày nào thị trường ' + (rg === 'up' ? 'tốt' : 'xấu') + '. Chọn dữ liệu 3 năm ở Bộ lọc để có đủ cả hai giai đoạn.';
+      $('ptn-stats-body').innerHTML = '<tr><td colspan="7" class="ptn-empty">Chưa có số liệu.</td></tr>';
+      return;
+    }
+    $('ptn-stats-note').innerHTML = T((rg ? 'Chỉ tính các ngày thị trường <b>' + (rg === 'up' ? 'tốt</b> (ít nhất nửa số mã trên MA50)' : 'xấu</b> (dưới nửa số mã trên MA50)') + ', có ' + s.regime[rg] + ' phiên như vậy. ' : '') + 'Mỗi lần mẫu xuất hiện: giả định mua giá mở cửa phiên sau, bán giá đóng cửa sau <b>' + h + ' phiên</b>, chưa trừ phí. Mua đại một mã bất kỳ trong thời gian này: <b>' + num(b.up * 100, 1) + '%</b> số lần tăng, lãi trung bình <b>' + pctText(b.avg * 100) +
       '</b>. Cột "Hơn thị trường" so với trung bình các mã cùng ngày nên đã loại phần cả thị trường cùng lên. Chỉ đếm mã đủ thanh khoản' + (mc.statMin ? ' (GTGD từ ' + mc.statMin + ' ' + UNIT_LABEL + ')' : '') +
-      '. Độ chắc từ 2 trở lên mới đáng để ý; thử ' + USABLE.length + ' mẫu thì vài mẫu vẫn vượt 2 do may rủi.';
+      '. Độ chắc từ 2 trở lên mới đáng để ý; thử ' + USABLE.length + ' mẫu thì vài mẫu vẫn vượt 2 do may rủi.' + confHtml(s, h));
     const rank = { edge: 4, weak: 3, none: 2, against: 1, few: 0 };
     const rows = USABLE.filter((p) => p.dir === dir).map(function (p) {
-      const x = s.byId[p.id], q = x && x.h[h];
+      const x0 = s.byId[p.id], x = x0 && rg ? { h: x0.rg[rg] } : x0, q = x && x.h[h];
       const v = P.verdict(p.id, x, h);
       return { p: p, q: q, v: v, label: p.label, n: q ? q.n : 0, up: q && q.n ? dir * q.up : null, avg: q && q.n ? dir * q.avg : null, ex: q && q.n ? dir * q.ex : null, t: q && q.t != null ? dir * q.t : null,
         edge: rank[v] * 1000 + (q && q.t != null ? dir * q.t : -99) };
     });
     const k = state.ssort.key, sd = state.ssort.dir;
     rows.sort((x, y) => (k === 'label' ? sd * x.label.localeCompare(y.label, 'vi') : (x[k] == null ? 1 : 0) - (y[k] == null ? 1 : 0) || sd * (x[k] - y[k])));
-    $('ptn-stats-body').innerHTML = rows.map(function (r) {
+    $('ptn-stats-body').innerHTML = T(rows.map(function (r) {
       const q = r.q;
       return '<tr data-pid="' + r.p.id + '"' + (state.selPat === r.p.id ? ' class="active"' : '') + '><td class="ptn-sname">' + esc(r.p.label) + '</td><td class="num">' + (q ? q.n.toLocaleString('vi-VN') : 0) + '</td>' +
         (q && q.n ? '<td class="num">' + num(q.up * 100, 1) + '%</td><td class="num ptn-hide-s ' + tone(q.avg) + '">' + pctText(q.avg * 100) + '</td><td class="num ' + tone(q.ex) + '">' + pctText(q.ex * 100) + '</td><td class="num ptn-hide-s">' + (q.t == null ? '–' : num(q.t, 1)) + '</td>'
           : '<td class="num">–</td><td class="num ptn-hide-s">–</td><td class="num">–</td><td class="num ptn-hide-s">–</td>') +
         '<td><span class="ptn-verdict ' + r.v + '">' + VERDICT[r.v] + '</span></td></tr>';
-    }).join('');
+    }).join(''));
+  }
+
+  // Nhiều mẫu báo tăng cùng lúc (trong 3 phiên) có hơn một mẫu lẻ không.
+  function confHtml(s, h) {
+    if (!s.conf || !s.conf[0][h].n) return '';
+    const lab = ['1 mẫu', '2 mẫu', 'Từ 3 mẫu'];
+    return '<details class="ptn-conf"><summary>Nhiều mẫu báo tăng cùng lúc có tốt hơn không?</summary><table class="board ptn-prob"><thead><tr><th>Trong 3 phiên có</th><th class="num">Số lần</th><th class="num">Tỷ lệ tăng</th><th class="num">Hơn thị trường</th><th class="num">Độ chắc (t)</th></tr></thead><tbody>' +
+      s.conf.map(function (c, i) {
+        const q = c[h];
+        return '<tr><td>' + lab[i] + '</td><td class="num">' + num(q.n, 0) + '</td><td class="num">' + (q.n ? num(q.up * 100, 1) + '%' : '–') + '</td><td class="num ' + tone(q.ex) + '">' + (q.n ? pctText(q.ex * 100) : '–') + '</td><td class="num">' + num(q.t, 1) + '</td></tr>';
+      }).join('') + '</tbody></table></details>';
   }
 
   function openPattern(id, overlay) {
@@ -777,14 +824,26 @@ VST.auth.guard().then(function (ctx) {
     const line = (lab, f) => '<tr><td>' + lab + '</td>' + P.HORIZONS.map((h) => '<td class="num">' + (x && x.h[h].n ? f(x.h[h]) : '–') + '</td>').join('') + '</tr>';
     const pc = (v) => (v == null ? '–' : '<span class="' + tone(v) + '">' + pctText(v * 100) + '</span>');
     const now = P.filterRows(state.rows, { ids: new Set([id]), within: 5, forming: true, signals: true, minValue: state.liq * UNIT }, state.stats, mc.scale).sort((a, b) => b.score - a.score);
-    $('ptn-detail').innerHTML = '<div class="ptn-dhead"><div><h2>' + esc(p.label) + '</h2><p>' + esc(P.GROUPS.find((g) => g.id === p.group).label) + ' · ' + (p.dir > 0 ? 'báo tăng' : 'báo giảm') + '</p></div><button type="button" class="ptn-x" data-act="close" aria-label="Đóng" style="margin-left:auto">×</button></div>' +
+    $('ptn-detail').innerHTML = T('<div class="ptn-dhead"><div><h2>' + esc(p.label) + '</h2><p>' + esc(P.GROUPS.find((g) => g.id === p.group).label) + ' · ' + (p.dir > 0 ? 'báo tăng' : 'báo giảm') + '</p></div><button type="button" class="ptn-x" data-act="close" aria-label="Đóng" style="margin-left:auto">×</button></div>' +
       '<p class="ptn-desc-p">' + esc(p.desc) + '</p>' +
       '<h3>Kết quả trong quá khứ</h3><table class="board ptn-prob"><thead><tr><th></th>' + P.HORIZONS.map((h) => '<th class="num">' + h + ' phiên</th>').join('') + '</tr></thead><tbody>' +
         line('Số lần đếm được', (q) => q.n.toLocaleString('vi-VN')) + line('Tỷ lệ tăng', (q) => num(q.up * 100, 1) + '%') + line('Lãi trung bình', (q) => pc(q.avg)) + line('Lãi ở giữa (trung vị)', (q) => pc(q.med)) +
         line('10% lần xấu nhất dưới', (q) => pc(q.p10)) + line('10% lần tốt nhất trên', (q) => pc(q.p90)) + line('Hơn thị trường', (q) => pc(q.ex)) + line('Nửa đầu thời gian', (q) => pc(q.ex1)) + line('Nửa sau thời gian', (q) => pc(q.ex2)) + '</tbody></table>' +
-      (x ? '<p class="ptn-desc-p">' + verdictText(id, x) + '</p>' : '') +
+      (x ? '<p class="ptn-desc-p">' + verdictText(id, x) + '</p>' : '') + splitHtml(x) +
       '<h3>Mã đang có mẫu này (5 phiên gần nhất)</h3>' + (now.length ? '<div class="ptn-past">' + now.slice(0, 40).map((q) => '<button type="button" class="ptn-tag ' + (p.dir > 0 ? 'up' : 'down') + (q.best.hit.forming ? ' wait' : '') + '" style="border:0;cursor:pointer;min-height:32px" data-sym="' + esc(q.row.s) + '">' + esc(display(q.row.s)) + '</button>').join('') + '</div>' : '<p class="ptn-desc-p">Chưa có mã nào.</p>') +
-      '<div class="ptn-acts"><button type="button" class="btn btn-primary" data-act="only">Lọc riêng mẫu này</button>' + (p.dir > 0 ? '<button type="button" class="btn" data-act="sim">Chạy thử mua theo mẫu này</button>' : '') + '</div>';
+      '<div class="ptn-acts"><button type="button" class="btn btn-primary" data-act="only">Lọc riêng mẫu này</button>' + (p.dir > 0 ? '<button type="button" class="btn" data-act="sim">Chạy thử mua theo mẫu này</button>' : '') + '</div>');
+  }
+
+  // Mẫu này hợp với lúc nào, mã cỡ nào: phần hơn trung bình thị trường (và số lần) theo từng nhóm.
+  function splitHtml(x) {
+    if (!x || !x.rg) return '';
+    const cell = (q) => '<td class="num">' + (q && q.n >= 10 ? '<b class="' + tone(q.ex) + '">' + pctText(q.ex * 100) + '</b> <small>' + num(q.n, 0) + '</small>' : '–') + '</td>';
+    const row = (lab, o) => '<tr><td>' + lab + '</td>' + P.HORIZONS.map((h) => cell(o[h])).join('') + '</tr>';
+    const c = mc.cuts, u = ' ' + UNIT_LABEL;
+    return '<h3>Hợp với lúc nào, mã cỡ nào</h3><table class="board ptn-prob"><thead><tr><th>Hơn thị trường, số lần</th>' + P.HORIZONS.map((h) => '<th class="num">' + h + ' phiên</th>').join('') + '</tr></thead><tbody>' +
+      row('Thị trường tốt', x.rg.up) + row('Thị trường xấu', x.rg.dn) +
+      (x.liq && c ? row('GTGD dưới ' + c[0] + u, x.liq[0]) + row(c[0] + ' đến ' + c[1] + u, x.liq[1]) + row('Từ ' + c[1] + u, x.liq[2]) : '') + '</tbody></table>' +
+      '<p class="ptn-desc-p">Thị trường tốt là ngày có ít nhất nửa số mã trên MA50.</p>';
   }
 
   // ---------- CSV ----------
@@ -799,10 +858,10 @@ VST.auth.guard().then(function (ctx) {
       rows.push([display(x.row.s), MK ? nameOf(x.row.s) : uni.info[x.row.s].sector, P.get(h.id).label, h.dir > 0 ? 'Tăng' : 'Giảm', h.forming ? 'Đang hình thành' : h.state === 'stop' ? 'Đã chạm cắt lỗ' : h.state === 'target' ? 'Đã chạm mục tiêu' : 'Đã báo',
         h.forming ? '' : date(h.t), y.score, c.price, c.chg1, c.volRatio, c.value20 / UNIT, h.entry, h.target, h.stop, q && q.n ? q.up * 100 : null]);
     }));
-    const text = '\ufeff' + [head].concat(rows).map((r) => r.map(cell).join(',')).join('\r\n');
+    const text = '\ufeff' + T([head].concat(rows).map((r) => r.map(cell).join(',')).join('\r\n'));
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
-    a.download = 'mau-hinh' + (MK ? '-' + MK.id : '') + '_' + new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10) + '.csv';
+    a.download = 'mau-hinh' + (isW() ? '-tuan' : '') + (MK ? '-' + MK.id : '') + '_' + new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10) + '.csv';
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -827,8 +886,8 @@ VST.auth.guard().then(function (ctx) {
   function read(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
   function write(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
   function save() {
-    write(KEY, { preset: state.preset, ids: Array.from(state.ids), scope: state.scope, within: state.within, forming: state.forming, onlyForming: state.onlyForming, live: state.live, edge: state.edge,
-      liq: state.liq, conf: state.conf, days: state.days, view: state.view, sort: state.sort, h: state.h, sdir: state.sdir });
+    write(KEY, { preset: state.preset, ids: Array.from(state.ids), scope: state.scope, within: state.within, forming: state.forming, onlyForming: state.onlyForming, live: state.live, edge: state.edge, tf: state.tf,
+      liq: state.liq, conf: state.conf, days: state.days, view: state.view, sort: state.sort, h: state.h, sdir: state.sdir, rg: state.rg });
   }
 
   // ---------- Khởi chạy ----------

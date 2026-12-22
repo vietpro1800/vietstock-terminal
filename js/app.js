@@ -596,7 +596,7 @@ VST.auth.guard().then(function (ctx) {
   function selectSymbol(symbol) {
     const c = cur();
     c.symbol = symbol;
-    if (pat.mark && pat.fresh && pat.mark.symbol === symbol) { c.tfKey = 'D'; c.range = null; } // mẫu hình nhận diện trên nến ngày
+    if (pat.mark && pat.fresh && pat.mark.symbol === symbol) { c.tfKey = pat.mark.tf === 'W' ? 'W' : 'D'; c.range = null; } // mẫu hình nhận diện trên nến ngày hoặc tuần
     state.recent = [symbol].concat(state.recent.filter((s) => s !== symbol)).slice(0, MAX_RECENT);
     if (activeView()) activeView().setPrecision(decOf(symbol));
     renderActive();
@@ -873,11 +873,11 @@ VST.auth.guard().then(function (ctx) {
   function framePattern(view, symbol, tfKey) {
     renderPatternChip();
     const m = pat.mark;
-    if (!m || !pat.fresh || m.symbol !== symbol || tfKey !== 'D') return;
+    if (!m || !pat.fresh || m.symbol !== symbol || tfKey !== (m.tf === 'W' ? 'W' : 'D')) return;
     pat.fresh = false;
     const g = m.geo, ts = [m.t].concat((g.path || []).map((q) => q[0]), (g.lines || []).map((q) => q[0]), g.from ? [g.from] : []);
     const days = (Date.now() / 1000 - Math.min.apply(null, ts)) / 86400;
-    view.setVisibleDays(Math.max(150, Math.round(days * 1.3)));
+    view.setVisibleDays(Math.max(m.tf === 'W' ? 700 : 150, Math.round(days * 1.3)));
   }
 
   function renderPatternChip() {
@@ -900,7 +900,7 @@ VST.auth.guard().then(function (ctx) {
     b.hidden = !m;
     if (!m) return;
     b.textContent = 'Mẫu: ' + m.label + ' ×';
-    b.title = 'Bỏ hình vẽ mẫu ' + m.label + (cur().tfKey === 'D' ? '' : ' (chỉ hiện ở khung Ngày)');
+    b.title = 'Bỏ hình vẽ mẫu ' + m.label + (cur().tfKey === (m.tf === 'W' ? 'W' : 'D') ? '' : ' (chỉ hiện ở khung ' + (m.tf === 'W' ? 'Tuần' : 'Ngày') + ')');
   }
 
   function onPatternChange() {

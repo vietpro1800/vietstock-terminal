@@ -1,7 +1,7 @@
 // Tab "Chạy thử" của trang Quét mẫu hình (VST.PatternSimView): chọn luật → gửi cho bộ quét chạy js/pattern-sim.js → vẽ kết quả.
 // o: { MK (thị trường VST.markets | null = chứng khoán VN), patterns (mẫu dùng được), presets, ids() mẫu đang tích ở Bộ lọc,
 //      ready() đã quét xong chưa, loading() đang quét, days() số ngày nến, loadLong() nạp lại 3 năm, run(cfg) → Promise kết quả, index() → Promise nến chỉ số | null,
-//      open(mã), display(mã), price(mã, giá), date(t), num, pct, tone, unit (giá × KL → tỷ / triệu USD), read, write }
+//      week() khung tuần?, T(chữ) đổi câu theo khung tuần, open(mã), display(mã), price(mã, giá), date(t), num, pct, tone, unit (giá × KL → tỷ / triệu USD), read, write }
 (function (root) {
   'use strict';
   const VST = root.VST = root.VST || {};
@@ -38,6 +38,7 @@
     const form = el.querySelector('form'), out = el.querySelector('.pts-out');
 
     function sync() {
+      form.querySelectorAll('label > span, option').forEach((x) => { if (/phiên|tuần/.test(x.textContent)) { if (x.dataset.w === undefined) x.dataset.w = x.textContent; x.textContent = o.T(x.dataset.w); } });
       form.querySelectorAll('[data-k]').forEach((x) => { if (x.type === 'checkbox') x.checked = !!s[x.dataset.k]; else x.value = s[x.dataset.k]; });
     }
     function readForm() {
@@ -76,7 +77,7 @@
         try { ix = await o.index(); } catch (e) { ix = null; }
         const r = await o.run({
           ids: list, adaptive: s.src === 'auto', capital: MK ? s.cap : s.cap * 1e6, unit: MK ? 1 : 1000, lot: MK ? (MK.id === 'us' ? 1 : 0) : 100, maxPos: s.maxPos, hold: s.hold, exit: s.exit,
-          fee: s.fee / 100, tax: MK ? 0 : 0.001, slip: s.slip / 100, settle: MK ? 1 : 2, minValue: s.liq * o.unit, minScore: s.score, trend: s.trend && !!ix, index: ix, ppy: MK ? MK.ppy : 250,
+          fee: s.fee / 100, tax: MK ? 0 : 0.001, slip: s.slip / 100, settle: MK || o.week() ? 1 : 2, minValue: s.liq * o.unit, minScore: s.score, trend: s.trend && !!ix, index: ix, ppy: o.week() ? 52 : MK ? MK.ppy : 250,
         });
         last = { r: r, ix: !!ix };
         limit = 50;
@@ -109,7 +110,7 @@
       const d0 = r.days[0] * 86400 - 25200, d1 = r.days[r.days.length - 1] * 86400 - 25200;
       const mon = VST.patternSim.monthly(r.days, r.equity, r.metrics.end / (1 + m.total));
       const long = o.days() < 1000;
-      out.innerHTML =
+      out.innerHTML = o.T(
         '<p class="pts-verdict ptn-verdict ' + v[0] + '">' + esc(v[1]) + '</p>' +
         '<div class="pts-kpi">' + k('Lãi / lỗ', p1(m.total), tone(m.total), money(m.end)) + (m.bench == null ? '' : k(esc(ixName) + ' cùng thời gian', p1(m.bench), tone(m.bench), 'sụt sâu nhất ' + num(m.benchDd * 100, 1) + '%')) +
           k('Sụt giảm sâu nhất', '-' + num(m.dd * 100, 1) + '%', 'down') + k('Số lệnh đã đóng', num(m.n, 0), '', m.held == null ? '' : 'giữ TB ' + num(m.held, 1) + ' phiên') +
@@ -129,7 +130,7 @@
         '<button type="button" class="btn ptn-more" data-a="more">Xem thêm</button>' +
         '<details class="pts-how"><summary>Cách chạy thử</summary><p>Thấy mẫu lúc đóng cửa thì mua giá mở cửa phiên sau; mở cửa trần trắng bên bán thì coi như không mua được. ' + (MK ? '' : 'Hàng về T+2 mới bán, phiên sàn trắng bên mua thì chờ phiên sau, mua theo lô 100, trừ thuế bán 0,1%. ') +
           'Một phiên chạm cả cắt lỗ lẫn mục tiêu thì tính là cắt lỗ. Vốn chia đều cho số mã tối đa, thiếu chỗ thì ưu tiên tín hiệu điểm cao (chỉ tính hình dạng, khối lượng, xu hướng). ' +
-          '"Hơn chọn mã ngẫu nhiên": chạy lại 20 lượt với cùng ngày mua, cùng luật bán nhưng bốc mã bất kỳ, rồi đếm số lượt thua kết quả thật; dưới 80% thì phần lãi có thể chỉ do thị trường và may. Chế độ "Tự chọn" cứ 20 phiên chọn lại mẫu, chỉ dựa trên các lần đã biết kết quả trước ngày đó. Danh sách mã là các mã đang niêm yết hôm nay, mã đã hủy niêm yết không có mặt nên kết quả đẹp hơn thực tế một chút.' + (MK ? ' Chưa tính ' + esc(MK.carryNote || 'phí qua đêm') + '.' : '') + '</p></details>';
+          '"Hơn chọn mã ngẫu nhiên": chạy lại 20 lượt với cùng ngày mua, cùng luật bán nhưng bốc mã bất kỳ, rồi đếm số lượt thua kết quả thật; dưới 80% thì phần lãi có thể chỉ do thị trường và may. Chế độ "Tự chọn" cứ 20 phiên chọn lại mẫu, chỉ dựa trên các lần đã biết kết quả trước ngày đó. Danh sách mã là các mã đang niêm yết hôm nay, mã đã hủy niêm yết không có mặt nên kết quả đẹp hơn thực tế một chút.' + (MK ? ' Chưa tính ' + esc(MK.carryNote || 'phí qua đêm') + '.' : '') + '</p></details>');
       trades(); chart();
     }
 
@@ -146,8 +147,8 @@
 
     function trades() {
       const l = last.r.trades.slice().reverse();
-      out.querySelector('.pts-trades').innerHTML = l.slice(0, limit).map((t) => '<tr data-sym="' + esc(t.s) + '"><td><b>' + esc(o.display(t.s)) + '</b></td><td>' + label(t.id) + '</td><td>' + o.date(t.t0) + '</td><td>' + o.date(t.t1) + '</td><td class="num">' + o.price(t.s, t.buy) +
-        '</td><td class="num">' + o.price(t.s, t.sell) + '</td><td class="num ' + tone(t.ret) + '">' + pct(t.ret * 100) + '</td><td>' + WHY[t.why] + '</td></tr>').join('') || '<tr><td colspan="8" class="ptn-empty">Không có lệnh nào khớp luật.</td></tr>';
+      out.querySelector('.pts-trades').innerHTML = o.T(l.slice(0, limit).map((t) => '<tr data-sym="' + esc(t.s) + '"><td><b>' + esc(o.display(t.s)) + '</b></td><td>' + label(t.id) + '</td><td>' + o.date(t.t0) + '</td><td>' + o.date(t.t1) + '</td><td class="num">' + o.price(t.s, t.buy) +
+        '</td><td class="num">' + o.price(t.s, t.sell) + '</td><td class="num ' + tone(t.ret) + '">' + pct(t.ret * 100) + '</td><td>' + WHY[t.why] + '</td></tr>').join('')) || '<tr><td colspan="8" class="ptn-empty">Không có lệnh nào khớp luật.</td></tr>';
       out.querySelector('[data-a="more"]').hidden = l.length <= limit;
     }
 
@@ -209,8 +210,8 @@
     window.addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(() => { if (last && !el.hidden) chart(); }, 150); });
     sync();
     return {
-      show: function () { if (!last && !busy) go(); else if (last && !busy && out.querySelector('.pts-chart')) chart(); },
-      loaded: function () { if (go.wait || (last && !el.hidden)) go(); else last = null; }, // vừa quét xong dữ liệu mới
+      show: function () { sync(); if (!last && !busy) go(); else if (last && !busy && out.querySelector('.pts-chart')) chart(); },
+      loaded: function () { sync(); if (go.wait || (last && !el.hidden)) go(); else last = null; }, // vừa quét xong dữ liệu mới
       reset: function (id) { if (srcOk('m:' + id)) { s.src = 'm:' + id; sync(); o.write(KEY, s); last = null; } },
     };
   };

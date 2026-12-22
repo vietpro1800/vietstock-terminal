@@ -266,5 +266,32 @@ test('giờ Lý Thuần Phong, vận ngày, nghĩa nạp âm', function () {
   T.NAP_AM.forEach((n) => ok(P.NAP_AM_Y[n], 'có nghĩa ' + n));
 });
 
+test('quẻ hôm nay cho rổ mã', function () {
+  const rows = P.basketToday({ y: 1998, m: 3, d: 15, hour: 4, male: false },
+    [{ sym: 'HPG', industry: 'Kim loại' }, { sym: 'FPT', industry: 'Phần mềm & Dịch vụ Máy tính' }, { sym: 'VNM', industry: 'Sản xuất thực phẩm' }], NOW);
+  eq(rows.length, 3);
+  ok(rows[0].score >= rows[1].score && rows[1].score >= rows[2].score, 'xếp giảm dần');
+  rows.forEach((r) => { ok(r.hex && r.verdict.title); ok(r.score >= 5 && r.score <= 95); });
+  const anon = P.basketToday(null, [{ sym: 'HPG', industry: 'Kim loại' }], NOW);
+  eq(anon[0].fit, null);
+});
+
+test('sổ người xem tử vi', function () {
+  const Pp = P.people;
+  let list = Pp.save([], { name: 'Mẹ', date: '1970-05-20', hour: 3, male: false });
+  list = Pp.save(list, { name: 'Con', date: '2025-04-10', hour: 6, male: false });
+  eq(list.length, 2); eq(list[0].name, 'Con');
+  list = Pp.save(list, { name: 'mẹ', date: '1970-05-21', hour: 3, male: false }); // trùng tên thì thay
+  eq(list.length, 2); eq(list[0].date, '1970-05-21');
+  ok(Pp.find(list, { date: '2025-04-10', hour: 6, male: false }), 'tìm theo ngày giờ');
+  eq(Pp.find(list, { date: '2025-04-10', hour: 6, male: true }), null);
+  list = Pp.remove(list, list[0].id);
+  eq(list.length, 1);
+  eq(Pp.clean([{ name: '', date: '2000-01-01', hour: 0 }, { name: 'X', date: '2000-02-30', hour: 0 }, { name: 'Y', date: '2000-01-01', hour: 12 }, null, 'a']).length, 0);
+  let many = [];
+  for (let i = 0; i < 20; i++) many = Pp.save(many, { name: 'N' + i, date: '1990-01-' + String(i + 1).padStart(2, '0'), hour: 0 });
+  eq(many.length, P.PEOPLE_MAX);
+});
+
 console.log((fail ? '✗' : '✓') + ' tuvi-pro: ' + pass + ' đạt, ' + fail + ' lỗi');
 if (fail) process.exit(1);

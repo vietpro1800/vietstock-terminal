@@ -132,6 +132,21 @@
     return d;
   }
 
+  // Nến ngày → nến tuần. t = thứ Hai của tuần (mọi mã cùng mốc để so cùng tuần), t0 = phiên đầu tiên có giao dịch (mốc nến tuần của Đồ thị kỹ thuật),
+  // v = khối lượng TB mỗi phiên trong tuần nên tuần đang chạy vẫn so được với các tuần trước và GTGD vẫn tính theo ngày.
+  function weekly(cols) {
+    const s = columns(cols), wk = [];
+    let cur = null;
+    for (let i = 0; i < s.n; i++) {
+      const day = Math.floor((s.t[i] + 25200) / 86400), mon = day - ((day + 3) % 7); // ngày 0 (1/1/1970) là thứ Năm
+      if (!cur || cur.k !== mon) { cur = { k: mon, t0: s.t[i], o: s.o[i], h: s.h[i], l: s.l[i], c: s.c[i], v: s.v[i], n: 1 }; wk.push(cur); } else {
+        cur.h = Math.max(cur.h, s.h[i]); cur.l = Math.min(cur.l, s.l[i]); cur.c = s.c[i]; cur.v += s.v[i]; cur.n++;
+      }
+    }
+    const f = (g) => Float64Array.from(wk, g);
+    return { n: wk.length, t: f((x) => x.k * 86400), t0: f((x) => x.t0), o: f((x) => x.o), h: f((x) => x.h), l: f((x) => x.l), c: f((x) => x.c), v: f((x) => x.v / x.n) };
+  }
+
   // Trung bình trượt nhanh (tổng dồn); null khi chưa đủ phiên.
   function smaFast(a, p) {
     const n = a.length, out = new Array(n).fill(null);
@@ -146,6 +161,7 @@
     const n = d.n, ind = I();
     const c = Array.from(d.c), h = Array.from(d.h), l = Array.from(d.l);
     d.minPct = opts && opts.minPct != null ? opts.minPct : 0.02;
+    d.year = opts && opts.year ? opts.year : 250; // số nến của 1 năm (khung tuần: 52)
     const a = ind.atr(h, l, c, 14);
     d.atr = new Float64Array(n);
     let sum = 0;
@@ -432,7 +448,7 @@
     if (legs.length < 2) return null;
     const first = dep(legs[0][0], legs[0][1]), lastD = dep(H1, L1), ap = d.atr[i] / d.c[i];
     if (first < Math.min(0.08, 4 * ap) || first > 0.4 || lastD > 0.12) return null;
-    if (d.c[i] < 0.75 * maxIn(d.h, i - 250, i)) return null;
+    if (d.c[i] < 0.75 * maxIn(d.h, i - d.year, i)) return null;
     // Trước nền phải có nhịp tăng đáng kể (≥ 25% hoặc 10 ATR với tài sản ít biến động).
     const s0 = legs[0][0].i;
     if (H1.p / minIn(d.l, s0 - 120, s0) - 1 < Math.min(0.25, 10 * ap)) return null;
@@ -497,7 +513,7 @@
 
     // Phá đỉnh, phá đáy.
     if (i >= 200) {
-      const w0 = Math.max(0, i - 250);
+      const w0 = Math.max(0, i - d.year);
       const hh = maxIn(h, w0, p), ll = minIn(l, w0, p);
       if (c[i] > hh) fire('high52', pct(0.5 + 0.25 * clamp((c[i] - hh) / a, 0, 1) + 0.25 * pos), { level: hh, from: argMax(h, w0, p) }, 10);
       if (c[i] < ll) fire('low52', pct(0.5 + 0.25 * clamp((ll - c[i]) / a, 0, 1) + 0.25 * (1 - pos)), { level: ll, from: argMin(l, w0, p) }, 10);
@@ -626,7 +642,7 @@
     if (dir * (c - m5) > 0) s += 30;
     if (dir * (m2 - m5) > 0) s += 25;
     if (d.ma50[i - 10] != null && dir * (m5 - d.ma50[i - 10]) > 0) s += 25;
-    const w0 = Math.max(0, i - 250);
+    const w0 = Math.max(0, i - d.year);
     if (dir > 0 ? c >= 0.85 * maxIn(d.h, w0, i) : c <= 1.15 * minIn(d.l, w0, i)) s += 20;
     return s;
   }
@@ -737,7 +753,7 @@
     res.ctx = {
       time: d.t[last], price: c, chg1: (c / d.c[last - 1] - 1) * 100, chg20: n > 20 ? (c / d.c[last - 20] - 1) * 100 : null,
       rsi: d.rsi[last], volRatio: vr, value20: val / cnt, atrPct: (d.atr[last] / c) * 100,
-      fromHigh: (c / maxIn(d.h, n - 250, last) - 1) * 100,
+      fromHigh: (c / maxIn(d.h, n - d.year, last) - 1) * 100,
       over20: d.ma20[last] ? (c / d.ma20[last] - 1) * 100 : null, over50: d.ma50[last] ? (c / d.ma50[last] - 1) * 100 : null, over200: d.ma200[last] ? (c / d.ma200[last] - 1) * 100 : null,
     };
     return res;
@@ -832,9 +848,12 @@
   // mua cùng ngày, giữ cùng số phiên → loại phần "cả thị trường cùng tăng". Độ tin cậy t tính trên trung bình theo NGÀY (nhiều mã cùng báo
   // một ngày chỉ là một quan sát), chia thêm √(h / 5) vì các đợt giữ chồng lên nhau.
   // o.minValue: GTGD TB 20 phiên tối thiểu tại ngày báo (đồng đơn vị giá × KL) để được tính.
+  // Tách thêm: rg = thị trường tốt ('up': ít nhất nửa số mã trên MA50 vào ngày báo) / xấu ('dn'); liq = nhóm GTGD theo o.cuts (2 mốc) → 0 nhỏ, 1 vừa, 2 lớn;
+  // conf = số mẫu báo tăng khác nhau của mã trong 3 phiên (1, 2, 3+), để thấy nhiều mẫu cùng báo có hơn không.
   function Market(o) {
     const minValue = (o && o.minValue) || 0;
-    const base = {}, ev = {};
+    const base = {}, ev = {}, width = new Map(), conf = [[], [], []];
+    const cuts = (o && o.cuts) || null;
     HORIZONS.forEach((h) => { base[h] = new Map(); });
     const dayOf = (t) => Math.floor((t + 25200) / 86400);
     let symbols = 0;
@@ -855,11 +874,30 @@
           if (q) { q[0] += r; q[1]++; if (r > 0) q[2]++; } else m.set(k, [r, 1, r > 0 ? 1 : 0]);
         }
       });
+      // Độ rộng: số mã trên MA50 mỗi ngày.
+      let s50 = 0;
+      for (let i = 0; i < d.n; i++) {
+        s50 += d.c[i]; if (i >= 50) s50 -= d.c[i - 50];
+        if (i < 49 || !ok(i)) continue;
+        const k = dayOf(d.t[i]), q = width.get(k), a = d.c[i] > s50 / 50 ? 1 : 0;
+        if (q) { q[0] += a; q[1]++; } else width.set(k, [a, 1]);
+      }
+      const at = new Map(); // chỉ số phiên → các mẫu báo tăng của phiên đó
       res.events.forEach((e) => {
+        if (e.dir > 0) { const l = at.get(e.i); if (l) l.push(e.id); else at.set(e.i, [e.id]); }
         if (e.i < 30 || !ok(e.i)) return;
         const row = [dayOf(d.t[e.i])];
         HORIZONS.forEach((h) => row.push(forward(d, e.i, h)));
+        row.push(cuts ? (val[e.i] < cuts[0] ? 0 : val[e.i] < cuts[1] ? 1 : 2) : -1);
         (ev[e.id] || (ev[e.id] = [])).push(row);
+      });
+      at.forEach((l, i) => {
+        if (i < 30 || !ok(i)) return;
+        const set = new Set(l);
+        [i - 1, i - 2].forEach((k) => (at.get(k) || []).forEach((id) => set.add(id)));
+        const row = [dayOf(d.t[i])];
+        HORIZONS.forEach((h) => row.push(forward(d, i, h)));
+        conf[Math.min(set.size, 3) - 1].push(row);
       });
     }
 
@@ -873,37 +911,55 @@
         base[h].forEach((q) => { sum += q[0]; n += q[1]; up += q[2]; });
         out.base[h] = { n: n, avg: n ? sum / n : null, up: n ? up / n : null };
       });
+      // Thị trường tốt / xấu theo ngày; ngày cuối cho biết đang ở trạng thái nào.
+      const good = (k) => { const q = width.get(k); return q && q[1] ? q[0] / q[1] >= 0.5 : null; };
+      const wd = Array.from(width.keys()).sort((x, y) => x - y), lastW = wd.length ? width.get(wd[wd.length - 1]) : null;
+      out.regime = { now: lastW ? (lastW[0] / lastW[1] >= 0.5 ? 'up' : 'dn') : null, share: lastW ? lastW[0] / lastW[1] : null, up: wd.filter((k) => good(k)).length, dn: wd.filter((k) => good(k) === false).length };
+      out.baseRg = { up: {}, dn: {} };
+      HORIZONS.forEach((h) => ['up', 'dn'].forEach((g) => {
+        let n = 0, sum = 0, up = 0;
+        base[h].forEach((q, k) => { if (good(k) === (g === 'up')) { sum += q[0]; n += q[1]; up += q[2]; } });
+        out.baseRg[g][h] = { n: n, avg: n ? sum / n : null, up: n ? up / n : null };
+      }));
+
+      // Thống kê một nhóm lần xuất hiện ở kỳ h (cột j + 1).
+      const stat = function (rows, h, j) {
+        const q = blank(), per = new Map();
+        let ex = 0, beat = 0;
+        rows.forEach((x) => {
+          const v = x[j + 1];
+          if (v == null) return;
+          const b = base[h].get(x[0]);
+          const e = v - (b ? b[0] / b[1] : 0);
+          q.n++; q.sum += v; if (v > 0) q.up++; q.list.push(v);
+          ex += e; if (e > 0) beat++;
+          const g = per.get(x[0]);
+          if (g) { g[0] += e; g[1]++; } else per.set(x[0], [e, 1]);
+        });
+        const f = finish(q);
+        f.ex = q.n ? ex / q.n : null;
+        f.beat = q.n ? beat / q.n : null;
+        const dm = []; let a1 = 0, n1 = 0, a2 = 0, n2 = 0;
+        per.forEach((g, k) => { const m = g[0] / g[1]; dm.push(m); if (k <= midDay) { a1 += g[0]; n1 += g[1]; } else { a2 += g[0]; n2 += g[1]; } });
+        const mean = dm.length ? dm.reduce((x, y) => x + y, 0) / dm.length : 0;
+        const sd = dm.length > 1 ? Math.sqrt(dm.reduce((x, y) => x + (y - mean) * (y - mean), 0) / (dm.length - 1)) : 0;
+        f.t = sd > 0 ? (mean / (sd / Math.sqrt(dm.length))) / Math.sqrt(Math.max(1, h / 5)) : null;
+        f.days = dm.length;
+        f.ex1 = n1 >= 10 ? a1 / n1 : null; f.ex2 = n2 >= 10 ? a2 / n2 : null;
+        return f;
+      };
+      const all = (rows) => { const o1 = {}; HORIZONS.forEach((h, j) => { o1[h] = stat(rows, h, j); }); return o1; };
       LIST.forEach((p) => {
         const rows = ev[p.id];
         if (!rows) return;
-        const r = { n: rows.length, days: new Set(rows.map((x) => x[0])).size, h: {} };
-        HORIZONS.forEach((h, j) => {
-          const q = blank(), per = new Map();
-          let ex = 0, beat = 0;
-          rows.forEach((x) => {
-            const v = x[j + 1];
-            if (v == null) return;
-            const b = base[h].get(x[0]);
-            const e = v - (b ? b[0] / b[1] : 0);
-            q.n++; q.sum += v; if (v > 0) q.up++; q.list.push(v);
-            ex += e; if (e > 0) beat++;
-            const g = per.get(x[0]);
-            if (g) { g[0] += e; g[1]++; } else per.set(x[0], [e, 1]);
-          });
-          const f = finish(q);
-          f.ex = q.n ? ex / q.n : null;
-          f.beat = q.n ? beat / q.n : null;
-          const dm = []; let a1 = 0, n1 = 0, a2 = 0, n2 = 0;
-          per.forEach((g, k) => { const m = g[0] / g[1]; dm.push(m); if (k <= midDay) { a1 += g[0]; n1 += g[1]; } else { a2 += g[0]; n2 += g[1]; } });
-          const mean = dm.length ? dm.reduce((x, y) => x + y, 0) / dm.length : 0;
-          const sd = dm.length > 1 ? Math.sqrt(dm.reduce((x, y) => x + (y - mean) * (y - mean), 0) / (dm.length - 1)) : 0;
-          f.t = sd > 0 ? (mean / (sd / Math.sqrt(dm.length))) / Math.sqrt(Math.max(1, h / 5)) : null;
-          f.days = dm.length;
-          f.ex1 = n1 >= 10 ? a1 / n1 : null; f.ex2 = n2 >= 10 ? a2 / n2 : null;
-          r.h[h] = f;
-        });
+        const r = { n: rows.length, days: new Set(rows.map((x) => x[0])).size, h: all(rows), rg: { up: all(rows.filter((x) => good(x[0]) === true)), dn: all(rows.filter((x) => good(x[0]) === false)) } };
+        if (cuts) r.liq = [0, 1, 2].map((g) => all(rows.filter((x) => x[HORIZONS.length + 1] === g)));
+        // Phần hơn thị trường ứng với trạng thái hiện nay, co về số chung khi nhóm ít mẫu.
+        const now = out.regime.now && r.rg[out.regime.now][10], q10 = r.h[10];
+        if (now && now.n && q10.ex != null) q10.exNow = q10.ex + ((now.ex - q10.ex) * now.n) / (now.n + 300);
         out.byId[p.id] = r;
       });
+      out.conf = conf.map(all);
       return out;
     }
     return { add: add, result: result };
@@ -926,7 +982,8 @@
   function histScore(id, stat, scale) {
     const p = BY[id], q = stat && stat.h && stat.h[10];
     if (!p || !q || !q.n || q.ex == null) return null;
-    return Math.round(50 + 50 * clamp((p.dir * q.ex) / (scale || 0.02), -1, 1) * (q.n / (q.n + 150)));
+    const ex = q.exNow != null ? q.exNow : q.ex;
+    return Math.round(50 + 50 * clamp((p.dir * ex) / (scale || 0.02), -1, 1) * (q.n / (q.n + 150)));
   }
   function confidence(hit, stat, scale) {
     const parts = { shape: hit.shape, vol: hit.vol, trend: hit.trend, hist: histScore(hit.id, stat, scale) };
@@ -965,15 +1022,29 @@
   }
 
   // Hình đang xem → bản ghi localStorage vst.pattern.mark.v1 để Đồ thị kỹ thuật vẽ lại (js/app.js, ChartView.setPatternMark).
-  function markOf(symbol, h) {
-    return { symbol: symbol, at: Date.now(), id: h.id, label: get(h.id).label + (h.forming ? ' (đang hình thành)' : ''), dir: h.dir, forming: h.forming, t: h.t, entry: h.entry, stop: h.stop, target: h.target, geo: h.geo };
+  // Khung tuần: truyền thêm cột nến tuần để đổi mốc thứ Hai sang phiên đầu tuần, đúng mốc nến của đồ thị.
+  function markOf(symbol, h, week) {
+    let geo = h.geo, t = h.t;
+    if (week && week.t0) {
+      const at = new Map();
+      for (let i = 0; i < week.t.length; i++) at.set(week.t[i], week.t0[i]);
+      const m = (x) => (at.has(x) ? at.get(x) : x);
+      t = m(t);
+      geo = Object.assign({}, geo);
+      if (geo.path) geo.path = geo.path.map((q) => [m(q[0]), q[1], q[2]]);
+      if (geo.lines) geo.lines = geo.lines.map((q) => [m(q[0]), q[1], m(q[2]), q[3]]);
+      if (geo.from != null) geo.from = m(geo.from);
+      if (geo.mark) geo.mark = [m(geo.mark[0]), geo.mark[1], geo.mark[2]];
+      if (geo.div) geo.div = [m(geo.div[0]), geo.div[1], m(geo.div[2]), geo.div[3]];
+    }
+    return { tf: week ? 'W' : 'D', symbol: symbol, at: Date.now(), id: h.id, label: (week ? get(h.id).label.replace(/phiên/g, 'tuần') + ', khung tuần' : get(h.id).label) + (h.forming ? ' (đang hình thành)' : ''), dir: h.dir, forming: h.forming, t: t, entry: h.entry, stop: h.stop, target: h.target, geo: geo };
   }
 
   // Một lượt quét nhiều mã (chạy trong Web Worker hoặc ngay trên trang nếu trình duyệt không cho tạo worker).
   // opts: { keep: số phiên gần nhất giữ tín hiệu, minValue: GTGD tối thiểu khi tính thống kê, … tùy chọn của scan }.
   function session(opts) {
     opts = opts || {};
-    const market = Market({ minValue: opts.minValue || 0 });
+    const market = Market({ minValue: opts.minValue || 0, cuts: opts.cuts || null });
     const items = []; // giữ nến đã tính + tín hiệu cho tab Chạy thử (js/pattern-sim.js)
     return {
       sim: function (cfg) {
@@ -1003,14 +1074,16 @@
   // Bản gọn của thống kê để lưu lại (làm tròn, bỏ trường không dùng).
   function slim(r) {
     const f = (v, k) => (v == null || !isFinite(v) ? null : Math.round(v * k) / k);
-    const out = { symbols: r.symbols, from: r.from, to: r.to, base: {}, byId: {} };
-    HORIZONS.forEach((h) => { const b = r.base[h]; out.base[h] = { n: b.n, up: f(b.up, 1e4), avg: f(b.avg, 1e5) }; });
+    const full = (q) => ({ n: q.n, days: q.days, up: f(q.up, 1e4), avg: f(q.avg, 1e5), med: f(q.med, 1e5), pf: f(q.pf, 100), ex: f(q.ex, 1e5), beat: f(q.beat, 1e4), t: f(q.t, 100), ex1: f(q.ex1, 1e5), ex2: f(q.ex2, 1e5), p10: f(q.p10, 1e4), p90: f(q.p90, 1e4) });
+    const few = (q) => ({ n: q.n, days: q.days, up: f(q.up, 1e4), avg: f(q.avg, 1e5), ex: f(q.ex, 1e5), t: f(q.t, 100), ex1: f(q.ex1, 1e5), ex2: f(q.ex2, 1e5) });
+    const each = (o, fn) => { const y = {}; HORIZONS.forEach((h) => { y[h] = fn(o[h]); }); return y; };
+    const b3 = (b) => ({ n: b.n, up: f(b.up, 1e4), avg: f(b.avg, 1e5) });
+    const out = { v: 2, symbols: r.symbols, from: r.from, to: r.to, base: each(r.base, b3), baseRg: { up: each(r.baseRg.up, b3), dn: each(r.baseRg.dn, b3) },
+      regime: Object.assign({}, r.regime, { share: f(r.regime.share, 1e3) }), conf: r.conf.map((c) => each(c, few)), byId: {} };
     Object.keys(r.byId).forEach((id) => {
-      const x = r.byId[id], y = out.byId[id] = { n: x.n, days: x.days, h: {} };
-      HORIZONS.forEach((h) => {
-        const q = x.h[h];
-        y.h[h] = { n: q.n, days: q.days, up: f(q.up, 1e4), avg: f(q.avg, 1e5), med: f(q.med, 1e5), pf: f(q.pf, 100), ex: f(q.ex, 1e5), beat: f(q.beat, 1e4), t: f(q.t, 100), ex1: f(q.ex1, 1e5), ex2: f(q.ex2, 1e5), p10: f(q.p10, 1e4), p90: f(q.p90, 1e4) };
-      });
+      const x = r.byId[id], y = out.byId[id] = { n: x.n, days: x.days, h: each(x.h, full), rg: { up: each(x.rg.up, few), dn: each(x.rg.dn, few) } };
+      if (x.h[10].exNow != null) y.h[10].exNow = f(x.h[10].exNow, 1e5);
+      if (x.liq) y.liq = x.liq.map((c) => each(c, few));
     });
     return out;
   }
@@ -1058,7 +1131,7 @@
   VST.patterns = {
     PRESETS: PRESETS, pack: pack, session: session, slim: slim, filterRows: filterRows,
     HORIZONS: HORIZONS, GROUPS: GROUPS, LIST: LIST, WEIGHTS: WEIGHTS, get: get,
-    columns: columns, prepare: prepare, zigzag: zigzag, scan: scan, forward: forward, ownStats: ownStats, Market: Market,
+    columns: columns, weekly: weekly, prepare: prepare, zigzag: zigzag, scan: scan, forward: forward, ownStats: ownStats, Market: Market,
     markOf: markOf, verdict: verdict, histScore: histScore, confidence: confidence,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = VST.patterns;

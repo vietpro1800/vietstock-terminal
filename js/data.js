@@ -228,32 +228,33 @@ window.VST = window.VST || {};
   //   - 8:30–15:30 thứ Hai–Sáu giờ VN (giá có thể đổi): chỉ dùng trong LIVE_TTL_MS kể từ lúc tải;
   //   - ngoài giờ: tải sau 15:30 phiên gần nhất thì dùng tới 8:30 ngày làm việc kế tiếp (ngày lễ coi như ngày làm việc → chỉ tải lại sớm hơn).
   // Mã lỗi không lưu. Mảng số Float64Array (giữ đúng từng chữ số của giá).
-  const DailyBarCache = (function () {
-    const MIN = 100;           // chỉ lô ≥ 100 mã (thanh chỉ số, danh mục nhỏ luôn tải mới)
-    const LIVE_TTL_MS = 4 * 60000;
+  // Dựng bằng makeBarCache(opts) để mỗi thị trường có giờ "giá còn đổi" riêng: { min, ttl, key, mem, tz (ms), open, close (phút trong ngày theo tz) }.
+  function makeBarCache(opts) {
+    const MIN = opts.min;           // chỉ lô đủ lớn (thanh chỉ số, danh mục nhỏ luôn tải mới)
+    const LIVE_TTL_MS = opts.ttl;
     const MAX_AGE_MS = 4 * 86400000;
-    const KEY = 'dbars.v1.';
-    const VN = 7 * 3600000;
+    const KEY = opts.key;
+    const VN = opts.tz;
     let kv = null;
     function store() { return kv || (kv = kvStore('vst-cache', 'kv')); }
-    function mem() { return sharedMap('__vstDailyBars'); }
+    function mem() { return sharedMap(opts.mem); }
 
-    // Giờ có thể đổi giá ngày: 8:30–15:30 thứ Hai–Sáu giờ VN.
+    // Giờ có thể đổi giá ngày (VN: 8:30–15:30 thứ Hai–Sáu).
     function live(ms) {
       const d = new Date(ms + VN);
       const wd = d.getUTCDay(), m = d.getUTCHours() * 60 + d.getUTCMinutes();
-      return wd >= 1 && wd <= 5 && m >= 510 && m < 930;
+      return wd >= 1 && wd <= 5 && m >= opts.open && m < opts.close;
     }
     // Hàm thuần: dữ liệu tải lúc `at` còn dùng được lúc `now` không.
     function fresh(at, now) {
       if (!(at > 0) || at > now + 60000) return false;
       if (now - at < LIVE_TTL_MS) return true;
       if (now - at > MAX_AGE_MS || live(now) || live(at)) return false;
-      // Không có khung 8:30 ngày làm việc nào nằm giữa lúc tải và bây giờ.
+      // Không có giờ mở cửa ngày làm việc nào nằm giữa lúc tải và bây giờ.
       const dayMs = 86400000;
       for (let day = Math.floor((at + VN) / dayMs); day <= Math.floor((now + VN) / dayMs); day++) {
         const wd = new Date(day * dayMs).getUTCDay();
-        const open = day * dayMs - VN + 510 * 60000;
+        const open = day * dayMs - VN + opts.open * 60000;
         if (wd >= 1 && wd <= 5 && open > at && open < now) return false;
       }
       return true;
@@ -303,6 +304,24 @@ window.VST = window.VST || {};
       } catch (e) { /* không đọc được IndexedDB: tải mới */ }
       return out;
     }
+    // Phần đã chốt của bản lưu không còn tươi: bỏ nến của ngày đang chạy lúc tải → { mã: nến }. Dùng khi có giá mới để ghép (UsSource).
+    async function settled(symbols, from, now) {
+      const out = {};
+      const m = mem();
+      let got = {};
+      try { got = await store().getMany(symbols.filter((s) => !m.has(s)).map((s) => KEY + s)); } catch (e) { got = {}; }
+      symbols.forEach(function (s) {
+        const r = m.get(s) || got[KEY + s];
+        if (!r || !(r.at > 0) || r.at > now + 60000 || now - r.at > MAX_AGE_MS) return;
+        let b = decode(r, from);
+        if (b && live(r.at)) {
+          const day = Math.floor((r.at + VN) / 86400000) * 86400;
+          b = b.filter((x) => x.time < day);
+        }
+        if (b && b.length > 1) out[s] = b;
+      });
+      return out;
+    }
     function store_(fetched) {
       const m = mem();
       const rows = {};
@@ -319,8 +338,11 @@ window.VST = window.VST || {};
       if (Object.keys(rows).length) store().setMany(rows);
     }
     return { MIN: MIN, LIVE_TTL_MS: LIVE_TTL_MS, live: live, fresh: fresh, encode: encode, decode: decode,
-      usable: usable, lookup: lookup, store: store_ };
-  })();
+      usable: usable, lookup: lookup, settled: settled, store: store_ };
+  }
+  const DailyBarCache = makeBarCache({ min: 100, ttl: 4 * 60000, key: 'dbars.v1.', mem: '__vstDailyBars', tz: 7 * 3600000, open: 510, close: 930 });
+  // Chứng khoán Mỹ: 13:15–21:30 giờ UTC phủ cả giờ mùa hè lẫn mùa đông của New York (nguồn trễ ~15 phút).
+  const UsBarCache = makeBarCache({ min: 40, ttl: 10 * 60000, key: 'usbars.v1.', mem: '__vstUsDailyBars', tz: 0, open: 795, close: 1290 });
 
   // Vàng, tiền số, ngoại hối từ API thị trường công khai của Binance (cho phép CORS, không cần khóa).
   // assets: VST.config.globalAssets. Giá trả về theo USD (không chia 1000 như cổ phiếu VN).
@@ -3215,21 +3237,52 @@ window.VST = window.VST || {};
       return out;
     }
 
+    // Lô nến ngày ≥ 40 mã dùng chung bộ nhớ UsBarCache (RRG → Bản đồ nhiệt → Lọc mã, cả lần mở web sau). tf.quick = trang chỉ cần giá
+    // đóng cửa: trong phiên dùng lại các phiên đã chốt trong bộ nhớ rồi nối giá mới nhất (40 mã một lệnh) thay vì tải lại từng mã.
     async getHistoryBatch(symbols, tf, onProgress, batchSize) {
       const out = {};
       const total = symbols.length;
-      let next = 0, done = 0;
+      const useCache = UsBarCache.usable(tf, total);
+      const fetched = {};
+      let list = symbols, next = 0, done = 0;
+      if (useCache) {
+        const now = Date.now();
+        const from = UsSource.params(tf, Math.floor(now / 1000)).from;
+        const put = function (hit) {
+          list = list.filter(function (s) { if (!hit[s]) return true; out[s] = { bars: hit[s] }; return false; });
+          done = total - list.length;
+          if (onProgress && done) onProgress(done, total);
+        };
+        put(await UsBarCache.lookup(list, from, now));
+        if (tf.quick && list.length >= 20) {
+          const old = await UsBarCache.settled(list, from, now);
+          const have = Object.keys(old);
+          if (have.length) {
+            const q = await this.quotes(have).catch(() => ({}));
+            const hit = {};
+            have.forEach(function (s) { const b = UsSource.patchQuote(old[s], q[s]); if (b) hit[s] = b; });
+            put(hit);
+          }
+        }
+      }
+      const count = list.length;
       const worker = async () => {
-        while (next < total) {
-          const sym = symbols[next++];
-          try { out[sym] = { bars: await this.getHistory(sym, tf) }; } catch (err) { out[sym] = { error: err }; }
+        while (next < count) {
+          const sym = list[next++];
+          const at = Date.now();
+          try {
+            const bars = await this.getHistory(sym, tf);
+            out[sym] = { bars: bars };
+            if (useCache) fetched[sym] = { at: at, from: UsSource.params(tf, Math.floor(at / 1000)).from, bars: bars };
+          } catch (err) { out[sym] = { error: err }; }
           done++;
           if (onProgress) onProgress(done, total);
         }
       };
       const workers = [];
-      for (let k = 0; k < Math.min(batchSize || 4, total); k++) workers.push(worker());
+      for (let k = 0; k < Math.min(batchSize || 4, count); k++) workers.push(worker());
       await Promise.all(workers);
+      if (useCache) UsBarCache.store(fetched);
       return out;
     }
 
@@ -3318,6 +3371,21 @@ window.VST = window.VST || {};
     const days = Math.max(1, tf.days || 365);
     if (m) return { interval: m[0], from: now - Math.min(days, m[1]) * 86400, to: now + 3600, daily: false };
     return { interval: '1d', from: Math.floor((now - days * 86400) / 86400) * 86400, to: now + 86400, daily: true };
+  };
+
+  // Hàm thuần: nối giá mới nhất q = { price, prev, at (giây) } vào nến ngày đã chốt. null nếu không khớp (thiếu phiên ở giữa, chia tách…)
+  // → bên gọi tải lại mã đó. Nến nối chỉ có giá đóng cửa đáng tin (est: true, khối lượng 0).
+  UsSource.patchQuote = function (bars, q) {
+    const last = bars && bars[bars.length - 1];
+    if (!last || !q || !(q.price > 0) || !(q.at > 0)) return null;
+    const day = Math.floor((q.at - 5 * 3600) / 86400) * 86400; // ngày theo giờ New York (khung giờ giao dịch không vắt qua nửa đêm)
+    if (day < last.time) return null;
+    if (day === last.time) return Math.abs(q.price / last.close - 1) < 0.0005 ? bars : null;
+    if (!(q.prev > 0) || Math.abs(q.prev / last.close - 1) > 0.0005) return null;
+    let gap = 0; // số ngày làm việc nằm giữa (nghỉ lễ tối đa 1)
+    for (let t = last.time + 86400; t < day; t += 86400) { const wd = new Date(t * 1000).getUTCDay(); if (wd >= 1 && wd <= 5) gap++; }
+    if (gap > 1) return null;
+    return bars.concat([{ time: day, open: last.close, high: Math.max(last.close, q.price), low: Math.min(last.close, q.price), close: q.price, volume: 0, est: true }]);
   };
 
   function usRound(x, d) {
@@ -3641,6 +3709,7 @@ window.VST = window.VST || {};
   VST.kvStore = kvStore;
   VST.SectorFlowSource = SectorFlowSource;
   VST.DailyBarCache = DailyBarCache;
+  VST.UsBarCache = UsBarCache;
   MarketSnapshotSource.parse = parseVndPrices;
   FundamentalSource.parseVnd = parseVndRatios;
   FundamentalSource.parseVndMulti = parseVndRatiosMulti;

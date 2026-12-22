@@ -53,7 +53,7 @@
         '<div class="form-field"><span>Lợi suất theo</span><div data-r="freq"></div></div>' +
         '<label class="lab-check"><input type="checkbox" data-r="sort"' + (st.sort ? ' checked' : '') + '><span>Xếp mã giống nhau cạnh nhau</span></label>' +
         '<label class="lab-check"><input type="checkbox" data-r="spear"' + (st.method === 'spearman' ? ' checked' : '') + '><span>Tương quan theo thứ hạng (bớt nhiễu do phiên đột biến)</span></label>' +
-        '<details class="lab-details" open><summary>Cách đọc</summary><ul>' +
+        '<details class="lab-details"><summary>Cách đọc</summary><ul>' +
           '<li><b>1</b>: đi cùng nhau hoàn toàn. <b>0</b>: không liên quan. <b>−1</b>: ngược nhau hoàn toàn.</li>' +
           '<li>Danh mục toàn mã tương quan trên 0,7 thì gần như chỉ là một vị thế lớn.</li>' +
           '<li>Khi thị trường rơi mạnh, tương quan thường tăng vọt đúng lúc cần phân tán nhất: xem đường tương quan trượt.</li>' +

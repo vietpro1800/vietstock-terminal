@@ -22,7 +22,7 @@
   function mount(pane, env) {
     const vn = env.mk === 'vn';
     const st = { sym: env.querySymbol() || env.store.get('value.sym', vn ? 'HPG' : 'AAPL'), n: String(env.store.get('value.n', 5)), use: env.store.get('value.use', ['dcf', 'pe', 'pb', 'graham', 'gg', 'ddm']), token: 0, auto: {}, edit: {}, set: {}, price: null };
-    if (!VST.lab.isVn(st.sym) && vn) st.sym = 'HPG';
+    if (vn ? !VST.lab.isVn(st.sym) || VST.lab.INDEX_NAME[st.sym] : !((VST.assets.world(st.sym) || {}).kind === 'stock')) st.sym = vn ? 'HPG' : 'AAPL';
     const $m = function (v) { return v == null || !isFinite(v) ? '–' : vn ? F.num(Math.round(v / 10) * 10, 0) + ' đ' : F.trim(v, 2) + ' USD'; };
     const hist = VST.ValuationHistorySource && vn ? new VST.ValuationHistorySource() : null;
     const fund = VST.FundamentalSource && vn ? new VST.FundamentalSource() : null;

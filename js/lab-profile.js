@@ -30,7 +30,7 @@
     pick(st.sym);
 
     function stock() { return vn && !VST.lab.INDEX_NAME[st.sym] && !env.data.isWorld(st.sym); }
-    const px = function (v) { return stock() ? F.num(v * 1000, 0) : F.trim(v, v < 1 ? 5 : v < 100 ? 3 : 2); };
+    const px = function (v) { return stock() ? F.num(Math.round(v * 100) * 10, 0) : F.trim(v, v < 1 ? 5 : v < 100 ? 3 : 2); };
 
     async function pick(sym) {
       const token = ++st.token;
@@ -74,7 +74,7 @@
           '<div class="lab-kpi"><span>Tháng xấu (1 trong 20)</span><b class="down">' + F.signed(v20 && v20.var, 0) + '</b><small>tuần xấu: ' + F.signed(v5 && v5.var, 1) + '</small></div>' +
           '<div class="lab-kpi"><span>Sụt sâu nhất</span><b class="down">' + F.signed(deep ? deep.depth : 0, 0) + '</b><small>' + (deep ? S.fmtDay(deep.peak).slice(3) + ' – ' + S.fmtDay(deep.trough).slice(3) : 'chưa lần nào quá 10%') + '</small></div>' +
           '<div class="lab-kpi"><span>Biến động hiện tại</span><b>' + F.pct(c20 && c20.last, 0) + '</b><small>mỗi năm, ' + volWord + '</small></div></div>' +
-          (open ? '<p class="lab-warn">Đang thấp hơn đỉnh ngày ' + S.fmtDay(open.peak) + ' là <b>' + F.pct(-open.now, 0) + '</b>, cần tăng <b>' + F.signed(1 / (1 + open.now) - 1, 0) + '</b> để về lại.</p>' : '') + '</div>' +
+          (open ? '<p class="lab-warn">Đang thấp hơn đỉnh ngày ' + S.fmtDay(open.peak) + ' là <b>' + F.pct(-open.now, 0) + '</b>, cần tăng <b>' + F.pct(1 / (1 + open.now) - 1, 0) + '</b> để về lại.</p>' : '') + '</div>' +
         '<div class="panel lab-card"><div class="lab-head"><h2 data-r="ctitle">Vùng giá sắp tới</h2></div><div data-r="cone"></div></div>' +
         '<div class="panel lab-card"><div class="lab-head"><h2>Thấp hơn đỉnh cũ bao nhiêu</h2></div><div class="lab-chart" data-r="uw"></div>' + (dd.length ? '<div class="table-scroll" style="margin-top:8px"><table class="lab-table"><thead><tr><th>Đợt giảm</th><th>Mức giảm</th><th>Thời gian rơi</th><th>Thời gian về lại đỉnh</th><th>Lãi cần để về lại</th></tr></thead><tbody>' + dd.slice(0, 8).map(function (d) {
             return '<tr' + (d.open ? ' class="hl"' : '') + '><td>' + S.fmtDay(d.peak) + ' – ' + S.fmtDay(d.trough) + '</td><td class="down">' + F.signed(d.depth, 1) + '</td><td>' + td(d.down) + '</td><td>' + (d.open ? 'chưa về lại' : td(d.up)) + '</td><td>' + F.signed(1 / (1 + d.depth) - 1, 0) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
