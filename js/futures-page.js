@@ -8,7 +8,7 @@ VST.futuresPage = function (ctx) {
   const SPANS = [['d', 'Trong phiên'], ['60', '3T'], ['120', '6T'], ['250', '1N'], ['750', '3N']];
   let prefs = {}; try { prefs = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; } catch (e) { prefs = {}; }
   const st = { at: 0, loading: false, bars: {}, daily: [], intra: null, intraAt: 0, span: SPANS.some((s) => s[0] === prefs.span) ? prefs.span : '120', calc: ['pnl', 'size', 'hedge'].indexOf(prefs.calc) >= 0 ? prefs.calc : 'pnl',
-    kind: prefs.kind === 'roll' ? 'roll' : 'basis', roll: [], oi: F.addOi({}, VST.futuresSnapshot),
+    kind: prefs.kind === 'roll' || prefs.kind === 'habit' ? prefs.kind : 'basis', hmode: ['day', 'night', 'full'].indexOf(prefs.hmode) >= 0 ? prefs.hmode : 'day', habit: null, roll: [], oi: F.addOi({}, VST.futuresSnapshot),
     snap: VST.futuresSnapshot, chart: null, conv: null, form: prefs.form || {} };
   try { const s = JSON.parse(localStorage.getItem(SNAP) || 'null'); if (s && s.contracts && s.date > st.snap.date) st.snap = s; const h = JSON.parse(localStorage.getItem(OI) || 'null'); if (h) st.oi = Object.assign(st.oi, h); } catch (e) { /* bỏ qua */ }
 
@@ -27,13 +27,14 @@ VST.futuresPage = function (ctx) {
   $('fup-span').innerHTML = SPANS.map((s) => '<button type="button" data-span="' + s[0] + '">' + s[1] + '</button>').join('');
   $('fup-span').addEventListener('click', function (e) { const b = e.target.closest('[data-span]'); if (!b) return; st.span = b.dataset.span; save(); if (st.span === 'd') loadIntra(); renderBasis(); });
   $('fup-kind').addEventListener('click', function (e) { const b = e.target.closest('[data-kind]'); if (!b) return; st.kind = b.dataset.kind; if (st.kind === 'roll' && st.span === 'd') st.span = '60'; save(); renderBasis(); });
+  $('fup-hmode').addEventListener('click', function (e) { const b = e.target.closest('[data-hmode]'); if (!b) return; st.hmode = b.dataset.hmode; save(); renderHabit(); });
   $('fup-calc-tabs').addEventListener('click', function (e) { const b = e.target.closest('[data-calc]'); if (!b) return; st.calc = b.dataset.calc; save(); renderCalc(); });
   $('fup-calc-body').addEventListener('input', onForm);
   $('fup-calc-body').addEventListener('click', function (e) { const b = e.target.closest('[data-side]'); if (!b) return; st.form.side = b.dataset.side; save(); renderCalc(); });
   setInterval(function () { if (ctx.active() && !document.hidden && phase().live && !st.loading && Date.now() - st.at > 60000) refresh(); }, 15000);
   renderCalc();
 
-  function save() { try { localStorage.setItem(STORE, JSON.stringify({ kind: st.kind, span: st.span, calc: st.calc, form: st.form })); } catch (e) { /* bỏ qua */ } }
+  function save() { try { localStorage.setItem(STORE, JSON.stringify({ kind: st.kind, hmode: st.hmode, span: st.span, calc: st.calc, form: st.form })); } catch (e) { /* bỏ qua */ } }
   function show() { ctx.line('Basis là chênh lệch giữa giá hợp đồng tương lai và chỉ số VN30, luôn về gần 0 vào ngày đáo hạn.'); if (!st.at || Date.now() - st.at > 600000) refresh(); else { ctx.status('ok', label()); renderAll(); } }
   function label() { const b = st.bars.VN30F1M; return phase().live ? 'Cập nhật ' + hm(Date.now() / 1000) : b ? 'Phiên ' + dm(b[b.length - 1].time) : 'Đã tải'; }
 
@@ -107,6 +108,9 @@ VST.futuresPage = function (ctx) {
     $('fup-kind').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.kind === st.kind));
     $('fup-span').querySelector('[data-span="d"]').hidden = roll;
     $('fup-ctitle').textContent = roll ? 'VN30F2M − VN30F1M' : 'Basis VN30F1M − VN30';
+    const hb = st.kind === 'habit';
+    $('fup-span').hidden = hb; $('fup-hmode').hidden = !hb; $('fup-basis-body').hidden = hb; $('fup-habit').hidden = !hb;
+    if (hb) { $('fup-ctitle').textContent = 'Thói quen giá VN30F1M'; if (st.at) renderHabit(); return; }
     if (!st.at) return;
     const src = roll ? st.roll : st.daily, intra = !roll && st.span === 'd', a = intra ? st.intra : src.slice(-(+st.span)), el = $('fup-chart');
     const s = F.basisStats(src, intra ? 60 : +st.span), last = src[src.length - 1];
@@ -119,6 +123,22 @@ VST.futuresPage = function (ctx) {
       hlines: s && !intra ? [{ y: s.mean, cls: 'mch-dim', label: 'Trung bình' }] : [], xFmt: (t) => (intra ? hm(t) : dm(t, +st.span > 120)), yFmt: (v) => num(v, Math.abs(v) < 5 && v % 1 ? 1 : 0), rFmt: (v) => num(v), label: roll ? 'Chênh lệch kỳ hạn' : 'Basis VN30F1M', empty: 'Không có nến phút của phiên này.',
       tip: (i) => { const x = fold[i]; return '<b>' + (intra ? hm(x.time) : dm(x.time, true)) + '</b><span>' + (roll ? 'Chênh lệch' : 'Basis') + ' <i class="' + cls(x.basis) + '">' + sg(x.basis, 1) + ' (' + pct(x.pct) + ')</i></span><span>' + (roll ? 'VN30F2M' : 'VN30F1M') + ' <i>' + num(x.f, 1) + '</i></span><span>' + (roll ? 'VN30F1M' : 'VN30') + ' <i>' + num(x.s, 1) + '</i></span><span>KL <i>' + num(x.vol) + '</i></span>'; } };
     if (st.chart) st.chart.update(o); else { el.innerHTML = ''; st.chart = VST.miniChart(el, o); }
+  }
+
+  // Thói quen giá: lời lỗ nếu mua một hợp đồng theo từng khung giữ và từng điều kiện, 3 năm gần nhất.
+  function renderHabit() {
+    $('fup-hmode').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.hmode === st.hmode));
+    const b = st.bars.VN30F1M, t0 = F.trade({ side: 'long', entry: price0(), exit: price0(), qty: 1, mult: D.multiplier, margin: D.margin, fee: D.feePerContract, taxRate: D.taxRate, call: 0.8 }), cost = (t0.fees + t0.tax) / D.multiplier + 0.2;
+    const h = F.habits(b, st.bars.VN30, st.hmode, cost), W = { day: 'mua lúc mở cửa, bán lúc đóng cửa', night: 'mua lúc đóng cửa, bán lúc mở cửa hôm sau', full: 'mua lúc đóng cửa, bán lúc đóng cửa hôm sau' };
+    if (!h) { $('fup-habit-body').innerHTML = '<tr><td colspan="6" class="dim center">Chưa đủ lịch sử.</td></tr>'; return; }
+    const a = h.rows[0], sig = h.rows.filter((r) => r.side && r.id !== 'all');
+    $('fup-habit-read').textContent = 'Trong ' + num(a.n) + ' phiên gần nhất, ' + W[st.hmode] + ': trung bình ' + sg(a.points, 1) + ' điểm mỗi lần, ' + num(a.up * 100) + '% số lần tăng. Phí, thuế và trượt giá khoảng ' + num(cost, 1) + ' điểm mỗi vòng. ' +
+      (sig.length ? 'Điều kiện lệch rõ: ' + sig.map((r) => r.label.toLowerCase() + ' (' + (r.side === 'long' ? 'nghiêng mua' : 'nghiêng bán') + ')').join(', ') + '.' : 'Không điều kiện nào lệch đủ rõ để dùng riêng.');
+    $('fup-habit-body').innerHTML = h.rows.map((r) => '<tr><td>' + r.label + '</td><td class="num">' + num(r.n) + '</td><td class="num ' + cls(r.points) + '"><b>' + sg(r.points, 1) + '</b></td><td class="num">' + num(r.up * 100) + '%</td><td class="num">' + sg(r.t, 1) + '</td><td>' + (r.side ? '<span class="cwp-st cwp-st-' + (r.side === 'long' ? 'itm">Nghiêng mua' : 'otm">Nghiêng bán') + '</span>' : '<span class="dim">Không rõ</span>') + '</td></tr>').join('');
+    const c = h.curve, step = Math.ceil(c.length / 260), f = c.filter((x, i) => (c.length - 1 - i) % step === 0);
+    const o = { h: 230, xs: f.map((x) => x.time), series: [{ type: 'line', cls: 'mch-a', ys: f.map((x) => x.day) }, { type: 'line', cls: 'mch-b', ys: f.map((x) => x.night) }], hlines: [{ y: 0, cls: 'mch-dim' }], xFmt: (t) => dm(t, true).slice(3), yFmt: (v) => num(v), label: 'Điểm cộng dồn trong phiên và qua đêm',
+      tip: (i) => '<b>' + dm(f[i].time, true) + '</b><span>Trong phiên <i class="' + cls(f[i].day) + '">' + sg(f[i].day, 0) + '</i></span><span>Qua đêm <i class="' + cls(f[i].night) + '">' + sg(f[i].night, 0) + '</i></span>' };
+    if (st.habit) st.habit.update(o); else st.habit = VST.miniChart($('fup-habit-chart'), o);
   }
 
   function renderConv() {

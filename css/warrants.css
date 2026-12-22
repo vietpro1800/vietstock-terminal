@@ -247,6 +247,8 @@ rect.mch-fill { fill: var(--accent); }
   .cwp-chip { min-height: 36px; }
 }
 
+#fup-span[hidden], #fup-hmode[hidden] { display: none; }
+
 /* ===== Kiểm chứng ===== */
 .cws-form { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; }
 .cws-picks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: var(--sp-3); font-size: var(--fs-sm); }
