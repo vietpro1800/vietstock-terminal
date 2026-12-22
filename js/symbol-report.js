@@ -144,7 +144,7 @@ window.VST = window.VST || {};
     let z = 'Điểm chung ' + r.total + '/100, xếp loại ' + r.verdict.label.toLowerCase() + (r.verdict.capped ? ' vì phần kỹ thuật còn yếu' : '') + '.';
     if (so.length > 1) z += ' Phần mạnh nhất là ' + names[so[0]].toLowerCase() + ' (' + r.groups[so[0]].score + '), phần yếu nhất là ' + names[so[so.length - 1]].toLowerCase() + ' (' + r.groups[so[so.length - 1]].score + ').';
     const res = t.kc1;
-    if (r.verdict.id === 'neg') z += ' Ưu tiên đứng ngoài' + (res ? ', xem lại khi giá đóng cửa vượt ' + px(res.p) + ' với khối lượng cao hơn trung bình 20 phiên' : '') + '.';
+    if (r.verdict.id === 'neg') z += ' Ưu tiên đứng ngoài' + (res ? ', xem lại khi giá đóng cửa vượt ' + px(res.p) + (r.hasVol === false ? '' : ' với khối lượng cao hơn trung bình 20 phiên') : '') + '.';
     else z += (r.verdict.id === 'pos' ? ' Có thể canh mua khi giá lùi về ' : ' Chưa vội mua đuổi, vùng quan sát là ') + px(p.buyLo) + ' đến ' + px(p.buyHi) + ', cắt lỗ dưới ' + px(p.stop) + ', mục tiêu gần ' + px(p.t1) + '.' + (p.rrPull && p.rrPull < 1.5 ? ' Tỷ lệ lời/lỗ mới ' + nf(p.rrPull, 1) + ' lần nên chờ giá sát mép dưới của vùng.' : p.rrPull ? ' Tỷ lệ lời/lỗ ' + nf(p.rrPull, 1) + ' lần.' : '') + ' Đóng cửa dưới mức cắt lỗ thì nhận định này không còn đúng.';
     return z;
   }
