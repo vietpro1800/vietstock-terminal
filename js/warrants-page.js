@@ -6,7 +6,7 @@ VST.auth.guard().then(function (ctx) {
   const $ = (id) => document.getElementById(id), esc = VST.escapeHtml;
   const DAY = 86400, VN = 7 * 3600;
   const STORE = 'vst.warrants.v1', TERMS = 'vst.warrants.terms.v1';
-  const PAGE_ROWS = 100, ALERTS = 'vst.warrants.alerts.v1';
+  const PAGE_ROWS = VST.previewRows || 100, ALERTS = 'vst.warrants.alerts.v1';
   const main = document.querySelector('.cwp');
   const source = new VST.VndirectSource({ batchSize: cfg.batchSize });
   const list = new VST.WarrantSource();
@@ -94,8 +94,11 @@ VST.auth.guard().then(function (ctx) {
     const t = q.get('tab') || (first ? prefs.tab : null);
     const cw = String(q.get('cw') || '').toUpperCase();
     setTab(cw ? 'cw' : t === 'futures' || t === 'pick' ? t : 'cw');
-    if (cw) state.detail = cw;
+    if (cw) { state.detail = cw; if (state.at) openDetail(cw); }
+    const under = String(q.get('under') || '').toUpperCase();
+    if (/^[A-Z0-9]{3}$/.test(under)) { state.pending = under; if (state.at) applyUnder(); }
   }
+  function applyUnder() { const u = state.pending; state.pending = null; if (!u) return; state.preset = ''; state.filter.under = u; $('cwp-under').value = u; top(); renderSide(); }
   function phase() { return VST.marketClock.phase(Date.now()); }
 
   function bind() {
@@ -179,7 +182,7 @@ VST.auth.guard().then(function (ctx) {
       unders.forEach((s) => { if (u[s] && u[s].bars) state.under[s] = u[s].bars; });
       if (!unders.some((s) => state.under[s])) throw (u[unders[0]] && u[unders[0]].error) || new Error('network');
       state.session = Math.max.apply(null, unders.map((s) => { const b = state.under[s]; return b ? b[b.length - 1].time : 0; }));
-      fillSelects(terms); compute(); render(); watch();
+      fillSelects(terms); applyUnder(); compute(); render(); watch();
       // Giá từng CW: chia lô ≥ 100 mã để dùng chung bộ nhớ nến ngày, xong lô nào hiện lô đó. Mã cơ sở được giao dịch nhiều đi trước.
       const syms = terms.map((t) => t.sym), size = Math.max(100, Math.ceil(syms.length / Math.max(1, Math.floor(syms.length / 100))));
       let done = 0;

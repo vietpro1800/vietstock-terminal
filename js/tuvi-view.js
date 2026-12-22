@@ -125,6 +125,8 @@
           ' <span class="tv-tone ' + pi.tone + '">' + ({ good: 'sáng', mid: 'trung bình', bad: 'cần giữ gìn' })[pi.tone] + '</span></h3>' +
         '<p class="tv-hint">' + esc(pi.meaning) + '</p>' +
         '<ul class="tv-lines">' + pi.lines.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' +
+        '<details class="tv-notes"><summary>Ý nghĩa các sao phụ trong cung</summary><dl class="tv-dl">' + P.starNotes(cp, S.cung).map((x) =>
+          '<div><dt class="' + (x.tone ? 'st-' + x.tone : '') + '">' + esc(x.name) + '</dt><dd>' + esc(x.text) + '</dd></div>').join('') + '</dl></details>' +
         '<p class="tv-hint">Tam phương tứ chính: ' + tp3.slice(1).map((z) => esc(cp.palaces[z].name) + ' (' + esc(starsText(cp.palaces[z])) + ')').join('; ') + '.</p>' +
         '<p class="tv-hint">Đại vận ' + pp.daiVan + '–' + (pp.daiVan + 9) + ' tuổi · vòng Tràng Sinh: ' + esc(pp.trangSinh) + ' · Bác Sĩ: ' + esc(pp.bacSi) + ' · Thái Tuế: ' + esc(pp.thaiTue) + '</p></div>';
       const pats = P.patterns(cp);
@@ -160,7 +162,8 @@
           return '<section><h4>' + esc(name) + ' <span class="tv-tone ' + x.tone + '"></span></h4><p class="tv-hint">' + esc(x.meaning) + '</p>' +
             '<ul class="tv-lines">' + x.lines.map((y) => '<li>' + esc(y) + '</li>').join('') + '</ul></section>';
         }).join('') + '</details>';
-      return '<div class="tv-chartwrap"><div class="tv-chart tv-chart-pro" aria-label="Lá số 12 cung, bấm một cung để xem luận giải">' + cells + center + '</div>' +
+      return '<div class="tv-chart-tools"><button type="button" class="btn btn-sm" data-print="chart">In / lưu PDF lá số</button></div>' +
+        '<div class="tv-chartwrap"><div class="tv-chart tv-chart-pro" aria-label="Lá số 12 cung, bấm một cung để xem luận giải">' + cells + center + '</div>' +
         '<div class="tv-side">' + detail + year + '</div></div>' + patHtml + moHtml + sum + all +
         '<p class="tv-hint">Màu phụ tinh: xanh là cát tinh, đỏ là sát tinh. Số ở góc dưới là tuổi bắt đầu đại vận của cung.</p>';
     }
@@ -284,10 +287,26 @@
           '<p><span class="tv-tone ' + v.cuuDieu.tone + '">Sao ' + esc(v.cuuDieu.name) + '</span> ' + esc(v.cuuDieu.text) + '</p>' +
           (warn.length ? '<ul class="tv-lines">' + warn.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '<p>Không phạm Thái Tuế, Tam tai hay Kim Lâu.</p>') +
           '<p class="tv-hint">Tam tai của tuổi rơi vào các năm ' + esc(v.tamTaiYears.join(', ')) + '.</p></div>' +
+        yearsHtml(v.year) +
         '<div class="tv-card tv-two"><div><h3>Tuổi hợp làm ăn</h3><ol class="tv-plist">' + partners(a.partners.best) + '</ol></div>' +
           '<div><h3>Tuổi nên dè chừng</h3><ol class="tv-plist">' + partners(a.partners.worst) + '</ol></div>' +
           '<p class="tv-hint tv-span">Xét tam hợp, lục hợp, xung, hại của chi; ngũ hành nạp âm; can hợp, can xung. Trong khoảng 12 năm trước và sau năm sinh.</p></div>' +
         coupleHtml();
+    }
+    function yearsHtml(from) {
+      const rows = P.years(S.birth, from, 10);
+      if (!rows.length) return '';
+      return '<div class="tv-card tv-years"><h3>Vận 10 năm tới</h3><div class="tv-tablewrap"><table class="tv-ytable"><thead><tr><th>Năm</th><th>Tuổi</th><th>Tiểu hạn</th><th>Sao hạn</th><th>Lưu ý</th><th>Điểm</th></tr></thead><tbody>' +
+        rows.map(function (r) {
+          const notes = [];
+          if (r.tamTai) notes.push('Tam tai');
+          if (r.kimLau) notes.push('Kim Lâu');
+          r.thaiTue.forEach((t) => notes.push(t));
+          return '<tr><td><b>' + r.year + '</b><small>' + esc(r.name) + '</small></td><td class="num">' + r.tuoi + '</td><td>' + esc(r.tieuHan) + '</td>' +
+            '<td class="st-' + r.cuuDieu.tone + '">' + esc(r.cuuDieu.name) + '</td><td>' + esc(notes.join(', ') || '—') + '</td>' +
+            '<td class="num"><span class="tv-tone ' + r.tone + '">' + r.score + '</span></td></tr>';
+        }).join('') + '</tbody></table></div>' +
+        '<p class="tv-hint">Điểm gộp tiểu hạn, đại vận, sao hạn Cửu Diệu, Tam tai và Thái Tuế. Năm âm lịch.</p></div>';
     }
     function coupleHtml() {
       const pb = S.partner;
@@ -394,6 +413,26 @@
           '<p class="tv-hint">Phép Mai Hoa Dịch số của Thiệu Khang Tiết; lời quẻ tóm tắt tự viết.</p></div>';
     }
 
+    // In lá số: mở tab riêng (Blob URL) chỉ chứa lá số, giao diện sáng, khổ A4, rồi tự in (in từ iframe khung dễ ra file rỗng).
+    function printChart() {
+      if (!S.birth) return;
+      const body = chartHtml().replace('<details class="tv-card tv-all">', '<details class="tv-card tv-all" open>')
+        .replace(/<div class="tv-chart-tools">[\s\S]*?<\/div>/, '').replace(/<div class="tv-yearnav">[\s\S]*?<\/div>/, '');
+      const b = S.birth;
+      const title = 'LaSo_' + b.y + p2(b.m) + p2(b.d);
+      const css = Array.from(document.querySelectorAll('link[rel="stylesheet"]')).map((n) => '<link rel="stylesheet" href="' + esc(n.href) + '">').join('');
+      const boot = 'window.addEventListener("load",function(){var f=document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve();' +
+        'f.then(function(){setTimeout(function(){window.addEventListener("afterprint",function(){window.close();});window.print();},300);});});';
+      const html = '<!DOCTYPE html><html lang="vi" data-theme="light" class="tv-print-doc"><head><meta charset="utf-8"><base href="' + esc(document.baseURI) + '">' +
+        '<title>' + esc(title) + '</title>' + css + '<style>@page { size: A4; margin: 10mm; }</style></head><body><main class="tv-print">' +
+        '<h1>Lá số tử vi</h1>' + body + '<p class="tv-hint">Lập trên ThảoChi Stock. Nội dung tham khảo giải trí.</p></main>' +
+        '<script>' + boot + '<\/script></body></html>';
+      const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+      const w = window.open(url, '_blank');
+      setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+      if (!w && opts.notice) opts.notice('Trình duyệt chặn cửa sổ mới. Hãy cho phép cửa sổ bật lên để in lá số.');
+    }
+
     // ---------- Sự kiện trong các tab ----------
     $('tv-panes').addEventListener('click', function (e) {
       const cung = e.target.closest('[data-cung]');
@@ -419,6 +458,7 @@
         markDirty(['cal']);
         return;
       }
+      if (e.target.closest('[data-print]')) { printChart(); return; }
       const dm = e.target.closest('[data-dmode]');
       if (dm) { S.dichMode = dm.dataset.dmode; markDirty(['dich']); return; }
       if (e.target.closest('[data-dcast]')) { S.dichAt = Date.now(); markDirty(['dich']); return; }

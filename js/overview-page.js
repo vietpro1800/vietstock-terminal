@@ -126,7 +126,9 @@ VST.auth.guard().then(function (ctx) {
     admin: !!(ctx.profile && ctx.profile.role === 'admin'),
     priceOf: function (s) { const q = symView.symbol === s ? symView.quote() : null; return q ? q.price : null; },
   });
+  const cwCard = VST.CwCard && $('ov-s-cw') && VST.auth.canOpen(ctx.profile, 'warrants') ? new VST.CwCard({ tile: $('ov-s-cw'), title: $('ov-s-cw-title'), body: $('ov-s-cwbody'), source: source, cfg: cfg.warrants }) : null;
   const symView = new VST.SymbolOverview({
+    cw: cwCard && { open: function (s) { cwCard.open(s); $('ov-s-cw-more').href = 'warrants.html?under=' + encodeURIComponent(s); } },
     canScan: VST.auth.canOpen(ctx.profile, 'patterns'),
     snow: snow,
     vals: valHist,

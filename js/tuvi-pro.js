@@ -761,6 +761,70 @@
     return String(sym || '').toUpperCase().split('').reduce((t, ch) => t + (ch >= 'A' && ch <= 'Z' ? ch.charCodeAt(0) - 64 : ch >= '0' && ch <= '9' ? +ch : 0), 0);
   }
 
+
+  // ---------- Đợt 6: ý nghĩa phụ tinh, vòng Tràng Sinh, vận 10 năm ----------
+  const MINOR_Y = {
+    'Tả Phù': 'trợ tinh, có người giúp sức, hợp làm việc nhóm',
+    'Hữu Bật': 'trợ tinh, được nâng đỡ, nhiều bạn bè',
+    'Văn Xương': 'văn tinh, học giỏi, chữ đẹp, giấy tờ thuận',
+    'Văn Khúc': 'văn tinh, khéo ăn nói, có năng khiếu nghệ thuật',
+    'Thiên Khôi': 'quý nhân ban ngày, được người trên giúp',
+    'Thiên Việt': 'quý nhân ban đêm, có người giúp lúc ngặt',
+    'Lộc Tồn': 'tài lộc bền, giữ của tốt, tính dè dặt',
+    'Kình Dương': 'sát tinh mạnh, quyết liệt, dễ va chạm, cẩn thận dao kéo',
+    'Đà La': 'sát tinh, chậm trễ, dây dưa, hay lo nghĩ',
+    'Địa Không': 'không vong, ý tưởng lạ, dễ hụt hẫng tiền bạc',
+    'Địa Kiếp': 'kiếp sát, được mất bất ngờ, kỵ đầu cơ',
+    'Hỏa Tinh': 'nóng nảy, bộc phát, làm nhanh nhưng dễ hỏng việc',
+    'Linh Tinh': 'âm hỏa, lo âu ngầm, cẩn thận lời nói',
+    'Thiên Mã': 'đi lại, thay đổi, năng động thì có lộc',
+    'Đào Hoa': 'duyên dáng, được lòng người, nhiều quan hệ',
+    'Hồng Loan': 'hỷ sự, tình duyên, vẻ ngoài ưa nhìn',
+    'Thiên Hỷ': 'tin vui, tiệc tùng, việc mừng',
+    'Thiên Hình': 'kỷ luật, pháp lý, dao kéo; hợp nghề luật, y',
+    'Thiên Diêu': 'đa tình, lãng mạn, dễ sa đà vui chơi',
+    'Cô Thần': 'cô đơn, thích tự làm một mình',
+    'Quả Tú': 'lẻ loi, kín đáo, ít chia sẻ',
+    'Thiên Khốc': 'buồn phiền, nhưng ăn nói có sức nặng',
+    'Thiên Hư': 'hư hao, lo lắng vu vơ',
+    'Long Trì': 'thanh nhã, có tài lẻ, hợp nhà cửa đẹp',
+    'Phượng Các': 'thanh cao, danh tiếng, có quý khí',
+    'Tam Thai': 'địa vị, được tôn trọng, tiến chức',
+    'Bát Tọa': 'chức vị, có chỗ đứng vững',
+  };
+  const TS_Y = {
+    'Tràng Sinh': 'khởi đầu, sinh sôi', 'Mộc Dục': 'non nớt, dễ đổi thay', 'Quan Đới': 'trưởng thành, có danh phận', 'Lâm Quan': 'đắc lực, vững vàng',
+    'Đế Vượng': 'cực thịnh, sung mãn', 'Suy': 'bắt đầu yếu dần', 'Bệnh': 'kém sức, cần giữ gìn', 'Tử': 'trì trệ, khép lại', 'Mộ': 'cất giữ, tích lũy',
+    'Tuyệt': 'cạn kiệt, phải làm lại', 'Thai': 'ấp ủ ý tưởng mới', 'Dưỡng': 'nuôi dưỡng, chờ thời',
+  };
+  function starNotes(cp, z) {
+    const p = cp.palaces[z];
+    const out = p.minor.filter((s) => MINOR_Y[s.name]).map((s) => ({ name: s.name, tone: s.tone, text: MINOR_Y[s.name] }));
+    out.push({ name: p.trangSinh, tone: '', text: 'vòng Tràng Sinh: ' + TS_Y[p.trangSinh] });
+    if (p.tuan) out.push({ name: 'Tuần', tone: '', text: 'không vong, việc đến chậm, làm lại; giảm cả tốt lẫn xấu' });
+    if (p.triet) out.push({ name: 'Triệt', tone: '', text: 'chặn đứng, trở ngại tuổi trẻ; giảm mạnh cả tốt lẫn xấu' });
+    return out;
+  }
+  // Vận nhiều năm: mỗi năm âm lịch một dòng (tuổi mụ, tiểu hạn, đại vận, sao hạn, Tam tai, Kim Lâu, Thái Tuế, điểm).
+  function years(birth, from, n) {
+    const rows = [];
+    for (let y = from; y < from + n; y++) {
+      const cp = chartPro(birth, { year: y });
+      const a = age(birth, { year: y });
+      if (!cp || !a) return [];
+      const it = interpret(cp);
+      const th = it.palaces[cp.view.tieuHan];
+      const dvz = cp.view.daiVan;
+      let score = 55 + th.score * 5 + (dvz >= 0 ? it.palaces[dvz].score * 3 : 0) + ({ good: 8, mid: 0, bad: -10 })[a.view.cuuDieu.tone] -
+        (a.view.tamTai ? 8 : 0) - a.view.thaiTue.length * 6;
+      score = Math.max(10, Math.min(95, Math.round(score)));
+      rows.push({ year: y, name: cp.view.name, tuoi: cp.view.tuoi, tieuHan: cp.palaces[cp.view.tieuHan].name,
+        daiVan: dvz >= 0 ? cp.palaces[dvz].name : '', cuuDieu: a.view.cuuDieu, tamTai: a.view.tamTai, kimLau: a.view.kimLau,
+        thaiTue: a.view.thaiTue.map((t) => t.split(':')[0]), score: score, tone: score >= 62 ? 'good' : score <= 42 ? 'bad' : 'mid' });
+    }
+    return rows;
+  }
+
   VST.tuviPro = {
     TIET_KHI: TIET_KHI, TRUC: TRUC, TU: TU, THAN: THAN, WEEKDAYS: WEEKDAYS, TRANG_SINH: TRANG_SINH, BAC_SI: BAC_SI, THAI_TUE: THAI_TUE,
     GOOD_STARS: GOOD_STARS, BAD_STARS: BAD_STARS, CUNG_Y: CUNG_Y, STAR_Y: STAR_Y, GUA: GUA, BT_NAMES: BT_NAMES,
@@ -768,6 +832,7 @@
     jdToDate: jdToDate, day: day, dayFromMs: dayFromMs, addDays: addDays, month: month,
     chartPro: chartPro, interpret: interpret, chiLink: chiLink, kuaOf: kuaOf, pair: pair, age: age,
     industryFit: industryFit, symbolFit: symbolFit, tradeDays: tradeDays,
+    MINOR_Y: MINOR_Y, TS_Y: TS_Y, starNotes: starNotes, years: years,
     TRIGRAMS: TRIGRAMS, HEX: HEX, hexagram: hexagram, castMaiHoa: castMaiHoa, symbolNumber: symbolNumber,
     PURPOSES: PURPOSES, tamPhuong: tamPhuong, patterns: patterns, months: months, couple: couple, pickDays: pickDays,
   };

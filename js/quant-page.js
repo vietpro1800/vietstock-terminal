@@ -39,7 +39,8 @@ VST.auth.guard().then(function (ctx) {
     : { symbol: 'một mã', vn30: 'rổ VN30', hose: 'toàn sàn HOSE', hnx: 'toàn sàn HNX', upcom: 'toàn sàn UPCoM', all: 'toàn bộ 3 sàn' };
   const UNIVERSE_IDS = MK ? ['symbol'].concat(MK.universes.map((u) => u.id)) : Q.UNIVERSES;
   const FACTOR_IDS = Object.keys(Q.FACTORS).filter((k) => !MK || (Q.FACTORS[k].history && (k !== 'liquidity' || HAS_VOL)));
-  const OPERAND_KEYS = Object.keys(Q.OPERANDS).filter((k) => HAS_VOL || (k !== 'volume' && k !== 'volsma'));
+  const OPERAND_KEYS = Object.keys(Q.OPERANDS).filter((k) => (HAS_VOL || (k !== 'volume' && k !== 'volsma' && !Q.OPERANDS[k].vol)) &&
+    (!MK || (!Q.OPERANDS[k].vol && !Q.OPERANDS[k].index)));
 
   function marketUniverseLabels() {
     const out = { symbol: 'một mã' };
@@ -239,6 +240,8 @@ VST.auth.guard().then(function (ctx) {
     initRank();
     $('qt-wf-run').addEventListener('click', runWalkForward);
     $('qt-wfo-run').addEventListener('click', runWfo);
+    $('qt-export').addEventListener('click', exportTrades);
+    $('qt-rank-export').addEventListener('click', exportRank);
     $('qt-wf-ratio').addEventListener('change', function () { if (!$('qt-wf').hidden) runWalkForward(); });
     $('qt-wf-folds').addEventListener('change', function () { if (!$('qt-wf').hidden) runWalkForward(); });
     $('qt-save').addEventListener('click', saveStrategy);
@@ -336,7 +339,7 @@ VST.auth.guard().then(function (ctx) {
   function libUsable(it) {
     if (!MK) return true;
     if (it.kind === 'factor') return FACTOR_IDS.some((k) => it.weights[k] > 0);
-    return HAS_VOL || !/"k":"(volume|volsma)"/.test(JSON.stringify(it.rules));
+    return HAS_VOL || !/"k":"(volume|volsma|value|valsma)"/.test(JSON.stringify(it.rules));
   }
 
   // ---------- Thư viện chiến lược nổi tiếng ----------
@@ -381,7 +384,10 @@ VST.auth.guard().then(function (ctx) {
     const it = Q.LIBRARY.find((x) => x.id === id);
     if (!it || !libUsable(it)) return;
     if (it.kind === 'rules') {
-      state.rules = Q.cleanRules(JSON.parse(JSON.stringify(it.rules)));
+      const raw = JSON.parse(JSON.stringify(it.rules));
+      // Thị trường khác chứng khoán VN: bỏ điều kiện "mạnh hơn VN-Index" (không có VN-Index để so).
+      if (MK) ['entry', 'exit'].forEach((sd) => { raw[sd].conds = raw[sd].conds.filter((c) => c.s != null || ![c.a, c.b].some((o) => o && Q.OPERANDS[o.k] && Q.OPERANDS[o.k].index)); });
+      state.rules = Q.cleanRules(raw);
       state.template = null;
       state.libId = it.id;
       renderRules();
@@ -1424,6 +1430,44 @@ VST.auth.guard().then(function (ctx) {
       state.running = false;
       btn.disabled = false;
     }
+  }
+
+  // ---------- Xuất CSV ----------
+
+  function downloadCsv(name, header, body) {
+    const blob = new Blob([bt.toCsv(header, body)], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name + (MK ? '-' + MK.id : '') + '_' + new Date(Date.now() + VN_OFFSET * 1000).toISOString().slice(0, 10) + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+  const r4 = (v, d) => (v == null || !isFinite(v) ? '' : Math.round(v * Math.pow(10, d)) / Math.pow(10, d));
+
+  // Danh sách giao dịch của lần chạy chiến lược gần nhất.
+  function exportTrades() {
+    const L = state.last;
+    if (!L || !L.res.trades.length) { showNotice('Chưa có giao dịch nào để xuất. Chạy backtest trước.'); return; }
+    downloadCsv('quant-giao-dich', ['Mã', 'Ngày mua', 'Giá mua', 'Ngày bán', 'Giá bán', 'Khối lượng', 'Lãi/lỗ', 'Lãi/lỗ (%)', 'Số phiên', 'Lý do'],
+      L.res.trades.map((t) => [MK ? M.display(t.symbol) : t.symbol, fmtDate(t.entryTime), r4(t.entryPrice, 4), t.open ? '' : fmtDate(t.exitTime),
+        r4(t.exitPrice, 4), t.shares, Math.round(t.pnl), r4(t.pnlPct * 100, 2), t.sessions, REASON[t.reason] || t.reason]));
+  }
+
+  // Bảng xếp hạng chiến lược đang hiện (theo thứ tự và bộ lọc).
+  function exportRank() {
+    const rs = rankState;
+    if (!rs.rows) { showNotice('Chưa có bảng xếp hạng. Bấm "Xếp hạng" trước.'); return; }
+    const pc = (v) => (v == null ? '' : r4(v * 100, 2));
+    downloadCsv('quant-xep-hang', ['Hạng', 'Chiến lược', 'Tổng LN (%)', 'CAGR (%)', 'Sụt giảm tối đa (%)', 'Sharpe', 'Tỷ lệ thắng (%)', 'Profit factor',
+      'CAGR kiểm chứng (%)', 'Sharpe kiểm chứng', 'Năm có lãi', 'Số lệnh', 'Đánh giá', 'Lý do'],
+      rs.rows.map((r) => {
+        const m = r.metrics || {};
+        return [r.rank == null ? '' : r.rank, r.no + '. ' + r.name, pc(m.totalReturn), pc(m.cagr), pc(m.maxDrawdown), r4(m.sharpe, 2), pc(m.winRate),
+          m.profitFactor != null && isFinite(m.profitFactor) ? r4(m.profitFactor, 2) : '', pc(m.oosCagr), r4(m.oosSharpe, 2),
+          r.cons ? r.cons.positive + '/' + r.cons.years : '', r.closed, r.edge ? r.edge.label : (r.error || ''), r.edge ? r.edge.reasons.join('; ') : ''];
+      }));
   }
 
   // ---------- Tín hiệu hôm nay ----------

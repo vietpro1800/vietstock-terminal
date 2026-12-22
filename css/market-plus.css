@@ -232,3 +232,10 @@ html.srv-open, html.srv-open body { overflow: hidden; }
   .sfl-main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-5); }
   .sfl-row { min-height: 30px; }
 }
+
+/* Thẻ Chứng quyền trong Tổng quan mã (js/cw-card.js) */
+.ov-tile.ov-s-cw { grid-column: 1 / -1; }
+.ov-tile.ov-s-cw[hidden] { display: none; }
+.ov-cw tbody tr { cursor: pointer; }
+.ov-cw tbody tr:hover td { background: var(--row-hover); }
+.ov-cw .ov-more { border: 0; padding: 0; min-height: 32px; background: none; font: inherit; font-weight: 600; cursor: pointer; }

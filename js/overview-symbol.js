@@ -110,6 +110,7 @@ window.VST = window.VST || {};
       if (this.patCard) this.patCard.reset(symbol);
       if (this.vbCard) this.vbCard.reset(symbol, this.kind(symbol));
       if (this.o.snow) this.o.snow.setSymbol(symbol); // bông tuyết điểm cơ bản (js/snowflake-view.js)
+      if (this.o.cw) this.o.cw.open(symbol); // chứng quyền của mã (js/cw-card.js)
       this.newsView.setSymbol(symbol, this.kind() === 'deriv' ? ['phái sinh', 'VN30F', 'hợp đồng tương lai'] : null, symbol);
       this.newsView.setVisible(true);
       this.loadBars(token);
