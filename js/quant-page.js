@@ -1075,7 +1075,9 @@ VST.auth.guard().then(function (ctx) {
     const ranked = rs.rows.filter((r) => r.rank != null);
     const best = ranked[0];
     const hold = info.hold ? info.hold.totalReturn : null;
-    let sum = best ? 'Đứng đầu theo ' + esc(RANK_KEYS[key].label.toLowerCase()) + ': <b>' + best.no + '. ' + esc(best.name) + '</b>. '
+    const keyLabel = RANK_KEYS[key].label;
+    const lowLabel = /^(Sharpe|Sortino|Profit|CAGR|LN)/.test(keyLabel) ? keyLabel : keyLabel.charAt(0).toLowerCase() + keyLabel.slice(1);
+    let sum = best ? 'Đứng đầu theo ' + esc(lowLabel) + ': <b>' + best.no + '. ' + esc(best.name) + '</b>. '
       : 'Không chiến lược nào có giao dịch trong khoảng này. ';
     if (hold != null) {
       const beat = ranked.filter((r) => r.metrics.totalReturn > hold).length;
@@ -1217,7 +1219,7 @@ VST.auth.guard().then(function (ctx) {
       if (b.ceiling) bl.push(fmtInt(b.ceiling) + ' lệnh mua bỏ vì mở cửa ở trần');
       if (b.floor) bl.push(fmtInt(b.floor) + ' lần chưa bán được vì sàn trắng bên mua');
       if (b.liquidity) bl.push(fmtInt(b.liquidity) + ' lệnh bị giảm khối lượng theo thanh khoản');
-      if (b.market) bl.push(fmtInt(b.market) + ' tín hiệu mua bỏ vì thị trường dưới MA');
+      if (b.market) bl.push(fmtInt(b.market) + (res.rebalances ? ' kỳ đổi danh mục không mua mới vì thị trường dưới MA' : ' tín hiệu mua bỏ vì thị trường dưới MA'));
       if (bl.length) parts.push('<span class="dim">' + esc(bl.join(', ')) + '.</span>');
     }
     const conf = ctx.conf;
