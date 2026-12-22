@@ -186,7 +186,6 @@
     return m ? m[1] + name + (m[2] || '') : 'js/' + name;
   }
   async function loadLibs() {
-    await loadScript(VST.config.powerrank.xlsxUrl, () => !!window.XLSX);
     await loadScript(sibling('powerrank.js'), () => !!(VST.powerrank && VST.powerrank.parseTable));
     await loadScript(sibling('asset-quality.js'), () => !!VST.assetQuality);
     await loadScript(sibling('valuation.js'), () => !!(VST.valuation && VST.valuation.analyze));
@@ -195,6 +194,11 @@
   async function readFiles(files) {
     const sheets = [];
     for (const f of files) {
+      if (f.sheets) { // đã đọc ở lần mở trước (PowerrankStore.keepSheets)
+        f.sheets.forEach((x) => sheets.push({ file: f.name + (f.sheets.length > 1 ? ' (' + x.name + ')' : ''), rows: x.rows }));
+        continue;
+      }
+      await loadScript(VST.config.powerrank.xlsxUrl, () => !!window.XLSX);
       const wb = window.XLSX.read(await f.arrayBuffer(), { type: 'array', dense: true });
       wb.SheetNames.forEach(function (name) {
         sheets.push({ file: f.name + (wb.SheetNames.length > 1 ? ' (' + name + ')' : ''),

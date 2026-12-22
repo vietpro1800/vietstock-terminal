@@ -598,7 +598,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     qua `VndirectSource`. **Tài khoản admin**: nạp file xong tự lưu bộ file lên Supabase Storage bucket riêng tư `powerrank`
     (`VST.PowerrankStore` trong `data.js`: `files/<thời điểm>-<số>.<đuôi>` + `manifest.json` tên gốc/thời điểm; nạp file chính loại nào thì thay file loại đó,
     file bổ sung ghép thêm, file cũ không dùng bị xóa; policy chỉ `is_admin()`, mục 12 `supabase/schema.sql`), mở trang tự tải bản lưu mới nhất về chấm lại;
-    tài khoản khác không gọi Storage (đọc trên trình duyệt, tải lại là mất). Hàm thuần `PowerrankStore.plan`/`parseManifest`. Trọng số, điểm vĩ mô, hệ số giá trị nội tại, ngành loại trừ ở `VST.config.powerrank`
+    các trang tính đã đọc được giữ ở IndexedDB (`keepSheets`, khóa `pr.sheets.v1`, theo đường dẫn file) nên lần mở sau chỉ đọc manifest, không tải và đọc Excel lại; đăng xuất thì xóa (`PowerrankStore.forget`); tài khoản khác không gọi Storage (đọc trên trình duyệt, tải lại là mất). Hàm thuần `PowerrankStore.plan`/`parseManifest`. Trọng số, điểm vĩ mô, hệ số giá trị nội tại, ngành loại trừ ở `VST.config.powerrank`
     (ngân hàng: `VST.config.powerrank.bank`). Trang có 2 tab Doanh nghiệp / Ngân hàng; từ 1200px (cao ≥ 560px) chia 3 cột Dữ liệu | Chi tiết mã | Bảng xếp hạng gói trong 1 màn hình, mỗi cột tự cuộn bên trong. Bảo hiểm, công ty chứng khoán chưa chấm. Kiểm thử: `node tests/powerrank.test.js`
     (phải đạt hết nếu sửa `powerrank.js`).
     `js/powerrank-review.js` — đoạn đánh giá tự viết theo mẫu, hàm thuần `VST.powerrank.review(company, row, result, cfg)`:
