@@ -659,6 +659,17 @@
     ok(b.stop < b.price, 'cắt lỗ ATR dưới giá');
   });
 
+  test('Mua đều cả rổ: trung bình lợi nhuận các mã đủ thanh khoản; thua mốc thì lợi thế yếu', function () {
+    const a = mk(Array.from({ length: 40 }, function (_, i) { return 10 * Math.pow(1.01, i); }));
+    const b = mk(Array.from({ length: 40 }, function () { return 10; }));
+    const ew = q.equalWeight({ symbols: ['A', 'B'], bars: { A: a, B: b } }, { capital: 100, start: a[0].time });
+    eq(ew.length, 40);
+    ok(Math.abs(ew[1].value - 100.5) < 1e-9, 'phiên đầu +0,5%: ' + ew[1].value);
+    const m = { trades: 30, cagr: 0.05, sharpe: 0.6, profitFactor: 1.4, tstat: 2.5, totalReturn: 0.2 };
+    eq(q.edge(m, { trades: 10, cagr: 0.04, sharpe: 0.5 }, null, { cagr: 0.1, sharpe: 1 }).level, 'weak');
+    eq(q.edge(m, { trades: 10, cagr: 0.04, sharpe: 0.5 }, null, { cagr: 0.02, sharpe: 0.3 }).level, 'edge');
+  });
+
   // ---------- Báo cáo ----------
   const failed = results.filter(function (r) { return !r.ok; });
   if (isNode) {
