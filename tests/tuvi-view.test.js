@@ -135,6 +135,12 @@ test('bấm cung, đổi năm xem, đổi tháng, chọn ngày, chọn mã', fun
   ok(picked === 'FPT');
 });
 
+test('nút chuyển tab từ Quẻ mã', function () {
+  view.show('que');
+  click('tvgo', 'bazi');
+  ok(!paneEls[6].hidden && paneEls[0].hidden, 'sang tab Tứ trụ');
+});
+
 test('mở rộng và Esc', function () {
   ids['tv-wide'].fire('click');
   ok(ids['tv-panel'].classList.contains('is-wide'));

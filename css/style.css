@@ -4497,6 +4497,7 @@ span.sg-sell { color: var(--down); border: 1px solid var(--down); }
 
 /* In lá số (tab riêng, html.tv-print-doc) */
 .tv-chart-tools { display: flex; justify-content: flex-end; }
+.tv-goto { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 html.tv-print-doc body { background: var(--bg); }
 .tv-print { display: grid; gap: var(--sp-3); max-width: 900px; margin: 0 auto; padding: var(--sp-3); }
 .tv-print h1 { font-size: var(--fs-2xl); color: var(--tp-gold-deep); }

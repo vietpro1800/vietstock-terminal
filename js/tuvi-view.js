@@ -564,6 +564,8 @@
         markDirty(['cal']);
         return;
       }
+      const go = e.target.closest('[data-tvgo]');
+      if (go) { show(go.dataset.tvgo); return; }
       if (e.target.closest('[data-print]')) { printChart(); return; }
       const dm = e.target.closest('[data-dmode]');
       if (dm) { S.dichMode = dm.dataset.dmode; markDirty(['dich']); return; }
