@@ -621,6 +621,16 @@
     eq(bt.toCsv(['a', 'b'], [['x,y', 'q"z'], [1, null]]), '\ufeffa,b\r\n"x,y","q""z"\r\n1,');
   });
 
+  test('Trượt giá (costs.slippage): mua cao hơn, bán thấp hơn giá mở cửa', function () {
+    const bars = mkBars([[10, 10], [10, 10], [10, 11], [11, 11], [11, 11], [12, 12], [12, 12]]);
+    const sig = { entry: flags(7, [1]), exit: flags(7, [4]) };
+    const a = bt.run(bars, { signals: sig, capital: 1e8 });
+    const b = bt.run(bars, { signals: sig, capital: 1e8, costs: { slippage: 0.01 } });
+    near(b.trades[0].entryPrice, 10 * 1.01, 1e-9, 'giá mua');
+    near(b.trades[0].exitPrice, 12 * 0.99, 1e-9, 'giá bán');
+    if (!(b.trades[0].pnl < a.trades[0].pnl)) throw new Error('lãi phải thấp hơn');
+  });
+
   // ---------- Báo cáo ----------
   const failed = results.filter(function (r) { return !r.ok; });
   if (isNode) {
