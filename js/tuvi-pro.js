@@ -66,6 +66,12 @@
   const TAI_THAN = ['Đông Nam', 'Đông Nam', 'Chính Đông', 'Chính Đông', 'Chính Bắc', 'Chính Nam', 'Tây Nam', 'Tây Nam', 'Chính Tây', 'Tây Bắc'];
   const TAM_NUONG = [3, 7, 13, 18, 22, 27];
   const NGUYET_KY = [5, 14, 23];
+  // Ngày lễ, Tết theo âm lịch ('tháng-ngày') và dương lịch.
+  const LUNAR_FEST = { '1-1': 'Tết Nguyên đán', '1-2': 'Mùng 2 Tết', '1-3': 'Mùng 3 Tết', '1-15': 'Rằm tháng Giêng', '3-3': 'Tết Hàn thực',
+    '3-10': 'Giỗ Tổ Hùng Vương', '4-15': 'Lễ Phật đản', '5-5': 'Tết Đoan ngọ', '7-15': 'Lễ Vu Lan', '8-15': 'Tết Trung thu', '9-9': 'Tết Trùng cửu',
+    '12-23': 'Ông Công ông Táo' };
+  const SOLAR_FEST = { '1-1': 'Tết Dương lịch', '2-14': 'Lễ Tình nhân', '3-8': 'Quốc tế Phụ nữ', '4-30': 'Giải phóng miền Nam', '5-1': 'Quốc tế Lao động',
+    '6-1': 'Quốc tế Thiếu nhi', '9-2': 'Quốc khánh', '10-20': 'Phụ nữ Việt Nam', '11-20': 'Nhà giáo Việt Nam', '11-24': 'Ngày Văn hóa Việt Nam', '12-24': 'Giáng sinh' };
   const WEEKDAYS = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
 
   // ---------- Lịch ----------
@@ -121,6 +127,10 @@
     if (TAM_NUONG.indexOf(L.day) >= 0) ky.push('Tam nương');
     if (NGUYET_KY.indexOf(L.day) >= 0) ky.push('Nguyệt kỵ');
     const xungChi = mod(dc.chi + 6, 12);
+    const fest = [];
+    if (!L.leap && LUNAR_FEST[L.month + '-' + L.day]) fest.push(LUNAR_FEST[L.month + '-' + L.day]);
+    if (L.month === 12 && !L.leap) { const nx = jdToDate(jd + 1); if (T.lunar(nx.d, nx.m, nx.y).day === 1) fest.push('Giao thừa'); }
+    if (SOLAR_FEST[mm + '-' + dd]) fest.push(SOLAR_FEST[mm + '-' + dd]);
     // Điểm ngày chung 0–100 (hoàng đạo, trực, sao, ngày kỵ).
     let score = 50 + (than.good ? 14 : -10) + (truc.tone === 'good' ? 10 : truc.tone === 'bad' ? -10 : 0) + (tu.good ? 8 : -6) - ky.length * 10;
     score = Math.max(5, Math.min(95, score));
@@ -135,7 +145,7 @@
       truc: truc, than: than, tu: tu, hours: hours,
       goodHours: hours.filter((h) => h.good),
       hyThan: HY_THAN[dc.can % 5], taiThan: TAI_THAN[dc.can],
-      ky: ky, xung: { chi: xungChi, name: CHI[xungChi] },
+      ky: ky, xung: { chi: xungChi, name: CHI[xungChi] }, fest: fest,
       score: score,
     };
   }

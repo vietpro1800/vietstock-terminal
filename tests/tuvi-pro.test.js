@@ -228,5 +228,13 @@ test('Kinh Dịch: 64 quẻ khớp bảng Văn Vương, gieo Mai Hoa đúng côn
   eq(r.verdict.title, 'Thể sinh Dụng');
 });
 
+test('ngày lễ, Tết âm và dương lịch', function () {
+  ok(P.day(17, 2, 2026).fest.indexOf('Tết Nguyên đán') >= 0, 'Tết Bính Ngọ 17/2/2026');
+  ok(P.day(16, 2, 2026).fest.indexOf('Giao thừa') >= 0, 'giao thừa 16/2/2026');
+  ok(P.day(25, 9, 2026).fest.indexOf('Tết Trung thu') >= 0, 'Trung thu 15/8 âm = 25/9/2026');
+  ok(P.day(2, 9, 2026).fest.indexOf('Quốc khánh') >= 0);
+  eq(P.day(10, 3, 2026).fest.length, 0);
+});
+
 console.log((fail ? '✗' : '✓') + ' tuvi-pro: ' + pass + ' đạt, ' + fail + ' lỗi');
 if (fail) process.exit(1);
