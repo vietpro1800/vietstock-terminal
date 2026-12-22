@@ -96,6 +96,7 @@
 /* ---------- Bản tin thị trường tự động (js/bulletin-card.js) ---------- */
 .bul-ctrl { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); }
 .bul-ctrl .ov-seg { max-width: 100%; }
+.bul-segs { display: flex; flex-wrap: wrap; gap: var(--sp-2); min-width: 0; }
 .bul-acts { display: flex; gap: var(--sp-2); }
 .bul-acts .btn { min-height: var(--tap); }
 .bul-title { margin: var(--sp-3) 0 var(--sp-1); font-size: var(--fs-lg); }
