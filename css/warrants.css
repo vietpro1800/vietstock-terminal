@@ -236,3 +236,9 @@ rect.mch-fill { fill: var(--accent); }
   body.fitpage-xl .cwk-ask { min-height: 0; overflow-y: auto; }
   body.fitpage-xl .cwk-tray { position: fixed; left: 50%; transform: translateX(-50%); }
 }
+/* Điện thoại: hộp Soạn bản tin vừa màn hình, hàng nút dính đáy; chip mở chứng quyền đủ lớn để chạm. */
+@media (max-width: 767px) {
+  .cwd-news textarea { height: max(180px, calc(100dvh - 240px)); }
+  .cwd-news .cwd-actions { position: sticky; bottom: 0; padding: var(--sp-2) 0; background: var(--bg-panel); }
+  .cwp-chip { min-height: 36px; }
+}
