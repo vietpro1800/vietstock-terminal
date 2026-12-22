@@ -92,6 +92,65 @@
     ok(calls > first, 'hỏi 60 ngày phải tải lại');
   });
 
+  // Máy chủ giả có cả hai nguồn: dchart từng mã, finfo theo lô. lastBulk = phiên cuối nguồn lô có.
+  const fakeNow = vn(2026, 12, 22, 20, 0);
+  const D1 = Date.UTC(2026, 11, 21) / 1000, D2 = Date.UTC(2026, 11, 22) / 1000;
+  function serve(opt) {
+    const n = { bulk: 0, single: 0 };
+    globalThis.fetch = async function (url) {
+      let body;
+      if (/stock_prices/.test(url)) {
+        n.bulk++;
+        if (opt.fail) return { ok: false, status: 500 };
+        const codes = /code:([A-Z0-9,]+)/.exec(url)[1].split(',').filter((c) => c !== opt.missing);
+        const data = [];
+        (opt.lag ? ['2026-12-21'] : ['2026-12-21', '2026-12-22']).forEach((d) => codes.forEach((c) =>
+          data.push({ code: c, date: c === opt.dead ? d.replace('2026-12', '2026-11') : d, adOpen: 10, adHigh: 11, adLow: 9, adClose: 10.5, nmVolume: 500 })));
+        body = { data: data };
+      } else {
+        if (!/VNINDEX/.test(url)) n.single++;
+        body = { s: 'ok', t: [D1, D2], o: [10, 10], h: [11, 11], l: [9, 9], c: [10.5, 10.5], v: [500, 500] };
+      }
+      return { ok: true, status: 200, json: async () => body, text: async () => JSON.stringify(body) };
+    };
+    return n;
+  }
+  async function batchAt(prefix, opt) {
+    const real = Date.now;
+    Date.now = () => (opt.now || fakeNow);
+    try {
+      const n = serve(opt);
+      const syms = [];
+      for (let i = 0; i < 150; i++) syms.push(prefix + String.fromCharCode(65 + Math.floor(i / 26)) + String.fromCharCode(65 + (i % 26)));
+      if (opt.missing) syms[7] = opt.missing;
+      if (opt.dead) syms[9] = opt.dead;
+      const seen = [];
+      const r = await new VST.VndirectSource({ batchSize: 10 }).getHistoryBatch(syms, { label: 'Ngày', resolution: 'D', days: 40 }, (d) => seen.push(d));
+      return { n: n, r: r, syms: syms, seen: seen };
+    } finally { Date.now = real; }
+  }
+
+  await test('ngoài giờ: tải theo lô nhiều mã, nến y như tải từng mã; mã thiếu tải riêng', async function () {
+    const x = await batchAt('B', { missing: 'ZZZ', dead: 'YYY' });
+    ok(x.n.bulk <= 3, 'vài lệnh theo lô, nhận ' + x.n.bulk);
+    eq(x.n.single, 1, 'chỉ mã thiếu tải riêng');
+    ok(x.syms.every((s) => s === 'YYY' || x.r[s].bars.length === 2), 'đủ mọi mã');
+    ok(x.r.YYY.error && /hủy niêm yết/.test(x.r.YYY.error.message), 'mã đã hủy niêm yết báo ngay, không hỏi thêm');
+    eq(JSON.stringify(x.r[x.syms[0]].bars), JSON.stringify(x.r.ZZZ.bars), 'hai nguồn cùng dạng nến');
+    eq(x.seen[x.seen.length - 1], 150, 'tiến độ đến hết');
+  });
+
+  await test('nguồn theo lô chưa có phiên cuối / lỗi / đang giờ giao dịch → tải từng mã như cũ', async function () {
+    let x = await batchAt('C', { lag: true });
+    eq(x.n.single, 150, 'chậm phiên');
+    eq(x.r[x.syms[0]].bars.length, 2);
+    x = await batchAt('D', { fail: true });
+    eq(x.n.single, 150, 'lỗi');
+    x = await batchAt('E', { now: vn(2026, 12, 22, 10, 0) });
+    eq(x.n.bulk, 0, 'trong phiên không dùng lô');
+    eq(x.n.single, 150);
+  });
+
   await test('trang ngầm: chỉ dừng trang không cần chạy nền', function () {
     globalThis.top = globalThis;
     globalThis.location = { href: 'https://example.github.io/app/index.html' };
