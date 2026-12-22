@@ -116,6 +116,12 @@
       start: timeToDate(start),
       stopLoss: pct(raw.stopLoss, 'Cắt lỗ'),
       takeProfit: pct(raw.takeProfit, 'Chốt lời'),
+      trailStop: pct(raw.trailStop, 'Cắt lỗ động'),
+      atrStop: (function () {
+        const v = raw.atrStop == null || raw.atrStop === '' ? 0 : Number(raw.atrStop);
+        if (!isFinite(v) || v < 0 || v > 10) throw new PaperError('Cắt lỗ theo ATR phải từ 0 đến 10 lần.');
+        return v;
+      })(),
       // Hướng giao dịch cho mã phái sinh (cổ phiếu luôn chỉ mua). Cấu hình cũ không có → 'long'.
       direction: bt.DIRECTIONS.indexOf(raw.direction) >= 0 ? raw.direction : 'long',
     };
@@ -164,6 +170,7 @@
           strategy: cfg.strategy, params: cfg.params, capital: per, startIndex: si, costs: costs, direction: cfg.direction,
           index: indexBars, vn30: s.derivative ? opts && opts.vn30 : null,
           stopLoss: cfg.stopLoss / 100, takeProfit: cfg.takeProfit / 100,
+          trailStop: (cfg.trailStop || 0) / 100, atrStop: cfg.atrStop || 0,
         });
       } catch (e) {
         if (!e || e.name !== 'BacktestError') throw e;

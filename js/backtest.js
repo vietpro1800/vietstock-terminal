@@ -1303,6 +1303,11 @@
     const tp = opts.takeProfit > 0 ? opts.takeProfit : 0;
     // costs.slippage: trượt giá mỗi chiều (tỷ lệ) — mua cao hơn, bán thấp hơn giá mở cửa (vị thế bán khống ngược lại).
     const slip = costs.slippage > 0 ? Math.min(0.05, costs.slippage) : 0;
+    // trailStop: cắt lỗ động theo giá đóng cửa tốt nhất từ khi vào lệnh (tỷ lệ); atrStop: cắt lỗ cách giá vốn k × ATR 20 phiên
+    // tính đến phiên tín hiệu.
+    const trail = opts.trailStop > 0 ? opts.trailStop : 0;
+    const atrK = opts.atrStop > 0 ? opts.atrStop : 0;
+    const atr20 = atrK ? ind.atr(bars.map(function (b) { return b.high; }), bars.map(function (b) { return b.low; }), bars.map(function (b) { return b.close; }), 20) : null;
 
     let cash = capital;
     let pos = null;        // { index, price, shares, cost, fee, deposit, side: 1 (long) | −1 (short) }
@@ -1336,7 +1341,9 @@
         if (shares > 0) {
           const bc = buyCost(ep, shares, costs);
           cash -= bc.total;
-          pos = { index: i, price: ep, shares: shares, cost: bc.total, fee: bc.fee, deposit: bc.deposit, side: pending.open };
+          const a = atr20 && i > 0 ? atr20[i - 1] : null;
+          pos = { index: i, price: ep, shares: shares, cost: bc.total, fee: bc.fee, deposit: bc.deposit, side: pending.open, best: ep,
+            stopPx: a > 0 ? ep - pending.open * atrK * a : 0 };
         }
       }
       pending = null;
@@ -1349,8 +1356,11 @@
         const long = pos.side > 0;
         const against = long ? sig.exit[i] : sig.entry[i]; // tín hiệu ngược chiều vị thế
         if (flat && flat[i]) exitReason = exitReason || 'eod';
+        pos.best = long ? Math.max(pos.best, bar.close) : Math.min(pos.best, bar.close);
         if (!exitReason) {
           if (sl && (long ? bar.close <= pos.price * (1 - sl) : bar.close >= pos.price * (1 + sl))) exitReason = 'stop';
+          else if (pos.stopPx && (long ? bar.close <= pos.stopPx : bar.close >= pos.stopPx)) exitReason = 'stop';
+          else if (trail && (long ? bar.close <= pos.best * (1 - trail) : bar.close >= pos.best * (1 + trail))) exitReason = 'trail';
           else if (tp && (long ? bar.close >= pos.price * (1 + tp) : bar.close <= pos.price * (1 - tp))) exitReason = 'take';
           else if (against) exitReason = 'signal';
         }
