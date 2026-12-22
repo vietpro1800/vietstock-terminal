@@ -94,6 +94,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   **Kiểm tài khoản khi mở trang con**: `guard()` dùng hồ sơ khung vừa kiểm (`VST.auth.verified()`, ≤ 5 phút) nên trang hiện ngay; trang quản trị luôn hỏi máy chủ; đổi tab không hỏi lại quá 1 lần/phút. Khối còn "Đang tải…" mà nguồn lỗi: `VST.ui.boxesFailed([id], câu lỗi)` (`auth.js`).
   Khung mở lại `overview.html?symbol=` / `us.html?symbol=` khi trang đang chạy → `VST.pageNav` đổi mã, không tải lại trang.
   Trang mặc định của khung = `overview` (Tổng quan); `index.html?symbol=` (link cũ) mở `dashboard`.
+  **Lệnh trong ô tìm nhanh**: gõ ">" (hoặc ≥ 2 chữ tên lệnh) → lệnh của khung (`paletteCommands` / `runCommand` trong `shell.js`, kết quả `kind: 'cmd'` của `VST.palette.search` với `src.commands`): giao diện tối/sáng/hệ thống, mật độ, màu nhấn, toàn màn hình, hiệu ứng nhện, tải lại trang đang mở, bảng phím tắt. Kiểm thử: `node tests/palette-cmd.test.js`.
   **Ô tìm nhanh** (không có nút trên thanh khung): `Ctrl/⌘+K` hoặc "/" (cả khi đang ở trong trang con — `auth.js` bắt phím,
   `VST.nav.palette()` mở từ trang con) → lớp phủ `#shell-palette`; kết quả từ hàm thuần `VST.palette.search` (`js/palette.js`:
   mã trong `VST.universe` + phái sinh → "Đồ thị kỹ thuật"/"Phân tích mã" (= `dashboard.html?symbol=…&tab=analysis`), mã phổ biến (danh mục theo dõi, rổ chỉ số) lên trước;
@@ -406,7 +407,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     `portfolio` backtest cả rổ với vốn dùng chung (tối đa N mã, tỷ trọng mỗi lệnh, ưu tiên động lượng/thanh khoản, lô 100,
     phí, thuế, T+2, cắt lỗ/chốt lời), `walkForward` (chạy thử / kiểm chứng + các đoạn liên tiếp), `rotation` xoay vòng nhân tố
     hằng tháng (chỉ nhân tố có lịch sử giá: động lượng, xu hướng mượt kiểu Clenow, biến động thấp, thanh khoản; giá trị/chất
-    lượng/ROIC chỉ có số liệu hiện tại nên chỉ dùng ở `currentScores`), `LIBRARY` 16 chiến lược nổi tiếng có nguồn (tác giả,
+    lượng/ROIC chỉ có số liệu hiện tại nên chỉ dùng ở `currentScores`), `LIBRARY` 17 chiến lược (có mẫu kết hợp `trendcombo`) có nguồn (tác giả,
     sách/bài nghiên cứu, lưu ý điều chỉnh cho Việt Nam; không ghi số hiệu quả họ quảng cáo), `todaySignals`, `normalizeConfig`,
     `toPaperConfig`. Điều kiện chiến lược trong quy tắc: `{ s: id, when: 'buy'|'sell'|'hold' }` (`WHEN`, `ruleStrategyOk`,
     `ruleSignals(rules, bars, { index })`, `rulesNeedIndex`), `scaleWarnings(rules)` báo so sánh 2 vế khác thang đo
@@ -428,6 +429,8 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     `monteCarlo(trades, { fraction })` xáo trộn lệnh 1.000 lần (dòng cuối ô `#qt-edge`), `tstat` của lãi mỗi lệnh (< 1,5 → `weak`);
     **Tối ưu tham số có kiểm chứng** (nút `#qt-wfo-run` trong khung Kiểm chứng, `runWfo`): `optCandidates` lưới tối đa 2 tham số số quanh mặc định (× 0,5–2), `wfoSplits` 5 đoạn neo,
     mỗi đoạn chọn bộ Sharpe tốt nhất trên dữ liệu trước (`optScore`, ≥ 5 lệnh) rồi chạy đoạn sau, `chainEquity` ghép các đoạn, so với tham số mặc định.
+    Kết quả chiến lược còn chạy lại không phí / thuế / trượt giá (`state.last.gross`) để ghi chi phí ăn mất bao nhiêu điểm %/năm; Xếp hạng có cột "Năm có lãi" (`consistency`).
+    Xoay vòng nhân tố: `rebalance` ('week' | 'month' | 'quarter', ô `#qf-rebal`), `absMomentum` chỉ giữ mã động lượng 12-1 tháng dương (ô `#qf-absmom`).
     `edge(m, oos, bench)` → `edge` / `weak` / `none` / `few` (ô `#qt-edge` dưới mô tả kết quả, cột "Đánh giá" của Xếp hạng chiến lược, mặc định xếp theo Sharpe giai đoạn kiểm chứng `oosSharpe`).
     Kiểm thử: `node tests/quant.test.js` (phải đạt hết nếu sửa `quant.js` hoặc `backtest.js`).
   - **Hôm nay – mã báo mua** (từ 18/12/2026 là tab "Hôm nay" của Quant VN, `quant.html?tab=daily`; `daily.html` chỉ còn chuyển hướng, quyền cũ `daily` / `scan` vẫn mở Quant qua `LEGACY_PERMS`;
@@ -516,6 +519,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     **Mùa vụ** (`js/season.js` `VST.season` + `js/lab-season.js`): lợi suất theo tháng (bản đồ nhiệt năm × tháng, tháng đang chạy không tính), đường đi trong năm, ngày trong tuần, cuối / đầu tháng, quanh sự kiện `EVENTS` (Tết theo lịch âm `VST.marketClock._`, đáo hạn phái sinh thứ Năm tuần 3, 30/4, NFP…),
     kiểm định t (p < 5% đánh dấu ●), tùy chọn trừ VN-Index. Kiểm thử: `node tests/season.test.js`.
     **Tương quan** (`js/correl.js` `VST.correl` + `js/lab-correl.js`): tối đa 20 mã / rổ ngành trọng số đều (`S:<id>` = `VST.config.priceboard.sectors`), lợi suất ngày / tuần / tháng khớp theo từng cặp, ma trận xếp cụm, "phân tán thực tế" N / (1 + (N − 1)·r̄), tương quan trượt, phân tán, lệch pha, beta (khi tăng / khi giảm) so với chỉ số. Kiểm thử: `node tests/correl.test.js`.
+    **Tối ưu danh mục** (`js/portfolio-opt.js` `VST.folio` + `js/lab-folio.js`): tối đa 15 mã, chỉ mua, trần / sàn tỷ trọng; hiệp phương sai co Ledoit–Wolf, lợi suất kỳ vọng co James–Stein / như quá khứ / CAPM; `METHODS` 6 cách chia (Sharpe cao nhất, biến động thấp nhất, rủi ro cân bằng, HRP, phân tán tối đa, chia đều), đường biên, số cổ phiếu theo lô, `walkForward` cơ cấu mỗi quý chỉ dùng số liệu trước đó, `simulate` Monte Carlo lấy mẫu khối 20 phiên. Kiểm thử: `node tests/portfolio-opt.test.js`.
   - `js/assets.js` — danh mục tài sản ngoài cổ phiếu VN thuần (`VST.assets`): `TYPES` (Tất cả / Cổ phiếu / Chỉ số / Phái sinh / Forex / Hàng hóa / Coin), `INDICES`, `FX_PAIRS` (39 cặp, tên tiếng Việt `CCY`),
     `COMMODITIES` (XAUUSD = Binance PAXGUSDT; USOIL / UKOIL / NATGAS = FRED DCOILWTICO / DCOILBRENTEU / DHHNGSP, chỉ nến ngày), `TOP_COINS`; `world(mã)` → `{ symbol, name, type, src: binance|ecb|fred, pair, news }`
     (gộp nhãn / từ khóa tin của `VST.config.globalAssets`; null = cổ phiếu / chỉ số / phái sinh VN), `canonical(nhập, isVnSymbol)` (bỏ tiền tố `BINANCE:`, dấu `/`; BTCUSDT → BTCUSD, coin khác → `<coin>USDT`,
@@ -668,7 +672,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     tín hiệu ở phiên i chỉ dùng dữ liệu đến phiên i (đỉnh / đáy zigzag chỉ dùng sau phiên xác nhận `at`; kiểm thử cắt chuỗi) — khác `chart-auto.js` (AI Art) nhìn lại cả chuỗi. Mẫu giá = "thế" chờ phá vỡ theo họ (`setups`): đóng cửa vượt đường phá vỡ → sự kiện, xuyên mức hỏng → bỏ, còn chờ ở phiên cuối → `forming`.
     `scan` → `{ events, forming, ctx }`; `pack` → bản gọn theo thời gian (trạng thái `forming`/`live`/`target`/`stop`); `ownStats` (trên chính mã, kèm "ngày bất kỳ"); `Market` (cả thị trường: phần hơn trung bình các mã cùng ngày, t tính theo trung bình từng ngày, nửa đầu / nửa sau); `verdict`; `confidence` = hình dạng 30% + khối lượng 25% + xu hướng 20% + quá khứ thị trường 25%.
     Kết quả đo: mua giá mở cửa phiên sau, bán đóng cửa sau 5 / 10 / 20 phiên, bỏ phiên trần trắng bên bán, chưa trừ phí. Thêm mẫu mới: thêm vào `LIST` + luật trong `instant` / hàm thế; `form: true` nếu có dạng đang hình thành, `ohlc` / `vol` nếu cần cao – thấp / khối lượng.
-    `js/pattern-worker.js` (Web Worker, nạp `indicators.js` + `patterns.js` cùng `?v=`; hỏng thì trang tự chạy tại chỗ), `js/pattern-chart.js` (`VST.patternChart.svg`), `js/patterns-page.js` (lô `VST.config.patterns.chunk` mã qua DailyBarCache, hiện dần; tab "Mẫu nào hiệu quả" `?tab=stats`; chi tiết tải 5 năm nến của mã; thống kê lần quét gần nhất lưu `vst.patterns.v1.stats`; đọc `VST.markets.current()` cho thị trường khác).
+    `js/pattern-worker.js` (Web Worker, nạp `indicators.js` + `patterns.js` cùng `?v=`; hỏng thì trang tự chạy tại chỗ), `js/pattern-chart.js` (`VST.patternChart.svg`), `js/patterns-page.js` (lô `VST.config.patterns.chunk` mã qua DailyBarCache, hiện dần; tab "Mẫu nào hiệu quả" `?tab=stats`; chi tiết tải 5 năm nến của mã; thống kê lần quét gần nhất lưu `vst.patterns.v1.stats`; `fx-patterns.html`, `cr-patterns.html`, `us-patterns.html` dùng chung, đọc `VST.markets.current()`: Forex bỏ mẫu cần cao – thấp / khối lượng).
     "Mở Đồ thị kỹ thuật" ghi `localStorage` `vst.pattern.mark.v1` → `app.js` (`readPattern`, `framePattern`, nút `#pattern-chip`) → `ChartView.setPatternMark` vẽ nhóm overlay `pattern` (hàm thuần `VST.chartTools.patternShapes`, chỉ khung Ngày). Kiểm thử: `node tests/patterns.test.js`.
   - `js/rrg.js` — tính RRG thuần (chỉ số ngành, RS-Ratio, RS-Momentum; `summarize(points, tail, back)` cắt đuôi lùi `back` kỳ). `js/rrg-chart.js` — vẽ RRG bằng SVG.
     Thanh thời gian dưới biểu đồ (`.rrg-time`: nút ▶ `#rrg-play`, thanh trượt `#rrg-date`) xem lùi / chạy lại các ngày như RRG của StockCharts (`VST.config.rrg` `maxBack`, `playFrom`, `playMs`);

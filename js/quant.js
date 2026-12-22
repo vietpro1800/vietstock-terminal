@@ -330,6 +330,19 @@
   const VM = function (n, m) { return { k: 'volsma', n: n, m: m }; };
   const LIBRARY = [
     {
+      id: 'trendcombo', kind: 'rules', name: 'Xu hướng có quản lý rủi ro (kết hợp)',
+      author: 'Tổng hợp từ Richard Dennis (Turtle), Mebane Faber, Andreas Clenow',
+      source: 'Kết hợp các yếu tố được nhiều nghiên cứu ghi nhận: theo xu hướng dài hạn, lọc thị trường chung, chia vốn theo ATR và cắt lỗ theo ATR.',
+      rule: 'Mua khi giá vượt đỉnh 50 phiên trước và SMA 50 trên SMA 200. Bán khi giá đóng cửa thủng đáy 20 phiên trước, hoặc thủng giá vốn − 3 ATR. ' +
+        'Chỉ mua khi VN-Index trên MA100, bán hết khi VN-Index xuống dưới. Mỗi lệnh rủi ro 1% vốn trên 2 ATR.',
+      vn: 'Không phải công thức chắc thắng: mục tiêu là ít lệnh hơn (phí, thuế, T+2 ăn ít hơn), tránh phần lớn các đợt thị trường giảm sâu ' +
+        'và giới hạn thua lỗ mỗi lệnh. Đổi lại thường bỏ lỡ đoạn đầu của nhịp hồi và có thể bị "rung" khi VN-Index đi ngang quanh MA100. ' +
+        'Nên chạy trên rổ thanh khoản (VN30 hoặc HOSE với GTGD tối thiểu) và xem ô Đánh giá lợi thế, khung Kiểm chứng trước khi dùng.',
+      marketMa: 100, marketExit: true, sizing: 'vol', atrStop: 3,
+      rules: { entry: { join: 'and', conds: [{ a: P('close'), op: 'gt', b: P('hh', 50) }, { a: P('sma', 50), op: 'gt', b: P('sma', 200) }] },
+        exit: { join: 'and', conds: [{ a: P('close'), op: 'lt', b: P('ll', 20) }] } },
+    },
+    {
       id: 'turtle1', kind: 'rules', name: 'Turtle hệ thống 1',
       author: 'Richard Dennis và William Eckhardt',
       source: 'Nhóm "Turtle Traders" năm 1983. Quy tắc được Curtis Faith công bố trong sách "Way of the Turtle" (2007).',
@@ -453,10 +466,10 @@
       id: 'momregime', kind: 'factor', name: 'Động lượng có lọc thị trường',
       author: 'Gary Antonacci; Andreas Clenow',
       source: 'Ý tưởng "chỉ nắm cổ phiếu khi thị trường chung đang tăng" trong "Dual Momentum Investing" (2014) và "Stocks on the Move" (2015).',
-      rule: 'Mỗi tháng mua nhóm mã có động lượng 12-1 tháng và xu hướng mượt tốt nhất; khi VN-Index dưới SMA 200 thì bán hết và giữ tiền.',
+      rule: 'Mỗi tháng mua nhóm mã có động lượng 12-1 tháng và xu hướng mượt tốt nhất, chỉ giữ mã có động lượng dương; khi VN-Index dưới SMA 200 thì bán hết và giữ tiền.',
       vn: 'Kết hợp 50% động lượng 12-1 tháng với 50% xu hướng mượt để bớt chọn mã tăng dựng đứng rồi gãy. Bộ lọc thị trường giúp tránh ' +
         'phần lớn các đợt giảm sâu (2018, 2022) nhưng sẽ vào lại chậm sau đáy và có thể bị "rung" nhiều lần khi VN-Index đi ngang quanh SMA 200.',
-      weights: { momentum: 50, trend: 50 }, topN: 10, marketMa: 200, marketExit: true,
+      weights: { momentum: 50, trend: 50 }, topN: 10, marketMa: 200, marketExit: true, absMomentum: true,
     },
     {
       id: 'clenow', kind: 'factor', name: 'Stocks on the Move của Clenow',
@@ -539,6 +552,13 @@
 
   function vnYear(t) { return new Date((t + VN_OFFSET) * 1000).getUTCFullYear(); }
   function vnMonth(t) { const d = new Date((t + VN_OFFSET) * 1000); return d.getUTCFullYear() * 12 + d.getUTCMonth(); }
+  // Kỳ đổi danh mục: 'week' (tuần bắt đầu thứ Hai, giờ VN), 'month', 'quarter'.
+  const REBALANCE = ['week', 'month', 'quarter'];
+  function periodKey(t, freq) {
+    if (freq === 'week') return Math.floor((Math.floor((t + VN_OFFSET) / DAY) + 3) / 7);
+    const m = vnMonth(t);
+    return freq === 'quarter' ? Math.floor(m / 3) : m;
+  }
 
   // Lịch giao dịch: hợp các ngày có nến trong [start, end], tăng dần.
   function calendar(barsBySym, symbols, start, end) {
@@ -896,6 +916,20 @@
     return { level: 'edge', label: 'Có lợi thế', reasons: ['lãi sau phí, giữ được ở giai đoạn kiểm chứng'] };
   }
 
+  // Độ đều qua các năm: { years, positive (số năm lãi), beat (số năm hơn mốc so sánh, null nếu không có mốc) }.
+  // Năm đầu / cuối chưa trọn năm vẫn tính.
+  function consistency(equity, bench) {
+    const ys = yearlyReturns(equity);
+    const bm = {};
+    if (bench) yearlyReturns(bench).forEach(function (y) { bm[y.year] = y.ret; });
+    let pos = 0, beat = 0, cmp = 0;
+    ys.forEach(function (y) {
+      if (y.ret > 0) pos++;
+      if (bm[y.year] != null && y.ret != null) { cmp++; if (y.ret > bm[y.year]) beat++; }
+    });
+    return { years: ys.length, positive: pos, beat: cmp ? beat : null, compared: cmp };
+  }
+
   // ---------- Monte Carlo trên các lệnh đã đóng ----------
   // Lấy mẫu có hoàn lại `n` lần chuỗi lệnh (cùng số lệnh), mỗi lệnh làm vốn thay đổi fraction × lãi% của lệnh (fraction =
   // tỷ trọng mỗi lệnh). Gần đúng: bỏ qua việc nhiều lệnh chạy song song. Trả về phân vị lợi nhuận cuối, sụt giảm tối đa và
@@ -1165,7 +1199,8 @@
   // khớp ở giá mở cửa phiên đầu tháng. Bán mã rời top (khi đã qua T+2), giữ nguyên mã còn trong top, mã mới chia đều
   // phần tiền còn lại, tối đa (giá trị danh mục / N) mỗi mã. Lô 100, phí, thuế như backtest.
   // opts: { capital, costs, start, end?, topN, weights, minValue, slippage, maxParticipation, bands, settleAfternoon,
-  //   marketMa, marketExit } — 5 tùy chọn sau cùng giống portfolio(). Chỉ số dưới SMA: không mua mã mới (giữ mã còn trong top),
+  //   marketMa, marketExit, rebalance ('week' | 'month' | 'quarter', mặc định month), absMomentum (chỉ giữ mã có động lượng
+  //   dương, chỗ trống để tiền mặt) } — các tùy chọn khớp lệnh / bộ lọc giống portfolio(). Chỉ số dưới SMA: không mua mã mới (giữ mã còn trong top),
   //   marketExit thì bán hết, giữ tiền đến khi chỉ số trở lại trên SMA (cách của Clenow, Antonacci).
   function rotation(data, opts) {
     const costs = Object.assign({}, bt.DEFAULT_COSTS, opts.costs || {});
@@ -1190,6 +1225,7 @@
     const trend = marketTrend(mkBars, opts.marketMa);
     const trendTimes = trend ? mkBars.map(function (b) { return b.time; }) : null;
     const stats = { ceiling: 0, floor: 0, liquidity: 0, market: 0, fees: 0, slippage: 0, exposure: 0 };
+    const freq = REBALANCE.indexOf(opts.rebalance) >= 0 ? opts.rebalance : 'month';
 
     let cash = capital;
     const pos = {};
@@ -1255,7 +1291,7 @@
 
       // 3) Phiên cuối tháng (phiên sau sang tháng mới) hoặc phiên đầu tiên: chấm điểm để khớp ở phiên kế tiếp.
       const next = days[d + 1];
-      if (next != null && (d === 0 || vnMonth(next) !== vnMonth(t))) {
+      if (next != null && (d === 0 || periodKey(next, freq) !== periodKey(t, freq))) {
         const el = eligibleAt(info, syms, t, opts.minValue);
         const raw = {};
         HISTORY_FACTORS.forEach(function (k) { raw[k] = {}; });
@@ -1265,6 +1301,7 @@
         });
         const ranked = combine(raw, cw.historyWeights, el.map(function (e) { return e.s; }));
         target = ranked.slice(0, topN).map(function (r) { return r.symbol; });
+        if (opts.absMomentum) target = target.filter(function (s) { const m = raw.momentum[s]; return m != null && m > 0; });
         const up = trendAt(trend, trendTimes, t);
         if (!up) {
           stats.market++;
@@ -1449,6 +1486,7 @@
     trendScore: trendScore,
     UNIVERSES: UNIVERSES,
     MARKET_MAS: MARKET_MAS,
+    REBALANCE: REBALANCE,
     cleanRules: cleanRules,
     cleanOperand: cleanOperand,
     ruleSignals: ruleSignals,
@@ -1459,6 +1497,7 @@
     portfolio: portfolio,
     summary: summary,
     monteCarlo: monteCarlo,
+    consistency: consistency,
     optCandidates: optCandidates,
     wfoSplits: wfoSplits,
     optScore: optScore,

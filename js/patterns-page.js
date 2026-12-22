@@ -42,7 +42,6 @@ VST.auth.guard().then(function (ctx) {
     : [{ id: '', label: 'Cả ba sàn', test: null, count: uni.all.length }]
       .concat(Object.keys(EX).map((e) => ({ id: 'ex:' + e, label: 'Sàn ' + EX[e], count: uni.count[e], test: (r) => uni.info[r.s].exchange === e })))
       .concat(uni.sectors.map((s) => ({ id: s.id, label: s.name, count: s.symbols.length, test: (r) => uni.info[r.s].sector === s.name, sector: true })));
-  if (MK && MK.id === 'cr') SCOPES.reverse(); // Coin: mặc định nhóm lớn nhất
   const exRank = { hose: 0, hnx: 1, upcom: 2 };
   const ALL = MK ? null : uni.all.slice().sort((a, b) => exRank[uni.info[a].exchange] - exRank[uni.info[b].exchange]);
 
@@ -52,7 +51,7 @@ VST.auth.guard().then(function (ctx) {
     tab: /[?&]tab=stats/.test(location.search) ? 'stats' : 'scan',
     preset: PRESETS.some((x) => x.id === saved.preset) ? saved.preset : saved.preset === null ? null : 'trend',
     ids: new Set(Array.isArray(saved.ids) ? saved.ids.filter((id) => USABLE.some((p) => p.id === id)) : []),
-    scope: SCOPES.some((x) => x.id === saved.scope) ? saved.scope : SCOPES[0].id,
+    scope: SCOPES.some((x) => x.id === saved.scope) ? saved.scope : MK ? { fx: 'all', cr: 'top40', us: 'ndx' }[MK.id] : SCOPES[0].id,
     within: oneOf(saved.within, [1, 3, 5, 10], 3),
     forming: saved.forming !== false,
     onlyForming: !!saved.onlyForming,
@@ -708,7 +707,7 @@ VST.auth.guard().then(function (ctx) {
     const b = s.base[h];
     $('ptn-stats-note').innerHTML = 'Mỗi lần mẫu xuất hiện: giả định mua giá mở cửa phiên sau, bán giá đóng cửa sau <b>' + h + ' phiên</b>, chưa trừ phí. Mua đại một mã bất kỳ trong thời gian này: <b>' + num(b.up * 100, 1) + '%</b> số lần tăng, lãi trung bình <b>' + pctText(b.avg * 100) +
       '</b>. Cột "Hơn thị trường" so với trung bình các mã cùng ngày nên đã loại phần cả thị trường cùng lên. Chỉ đếm mã đủ thanh khoản' + (mc.statMin ? ' (GTGD từ ' + mc.statMin + ' ' + UNIT_LABEL + ')' : '') +
-      '. Độ chắc từ 2 trở lên mới đáng để ý; thử hơn 60 mẫu thì vài mẫu vẫn vượt 2 do may rủi.';
+      '. Độ chắc từ 2 trở lên mới đáng để ý; thử ' + USABLE.length + ' mẫu thì vài mẫu vẫn vượt 2 do may rủi.';
     const rank = { edge: 4, weak: 3, none: 2, against: 1, few: 0 };
     const rows = USABLE.filter((p) => p.dir === dir).map(function (p) {
       const x = s.byId[p.id], q = x && x.h[h];

@@ -550,6 +550,25 @@
     eq(Math.round(ch[3].value), 1210, 'nối đường vốn');
   });
 
+  test('Độ đều qua các năm', function () {
+    const y = function (yr, m) { return Date.UTC(yr, m, 15) / 1000; };
+    const curve = [{ time: y(2022, 0), value: 100 }, { time: y(2022, 11), value: 110 }, { time: y(2023, 11), value: 99 }, { time: y(2024, 11), value: 120 }];
+    const bn = [{ time: y(2022, 0), value: 100 }, { time: y(2022, 11), value: 105 }, { time: y(2023, 11), value: 110 }, { time: y(2024, 11), value: 112 }];
+    const c = q.consistency(curve, bn);
+    eq(c.years, 3); eq(c.positive, 2); eq(c.beat, 2);
+  });
+
+  test('Xoay vòng hằng quý ít lệnh hơn hằng tuần, lọc động lượng dương', function () {
+    const n = 400, syms = ['B1', 'B2', 'B3', 'B4'], bars = {};
+    syms.forEach(function (s, k) { bars[s] = mk(walk(n, 11 + k, k < 2 ? 0.002 : -0.002)); });
+    const base = { capital: 1e8, start: bars.B1[300].time, topN: 2, weights: { trend: 50, momentum: 50 } };
+    const w = q.rotation({ symbols: syms, bars: bars }, Object.assign({ rebalance: 'week' }, base));
+    const qq = q.rotation({ symbols: syms, bars: bars }, Object.assign({ rebalance: 'quarter' }, base));
+    ok(w.rebalances.length > qq.rebalances.length, 'tuần ' + w.rebalances.length + ' > quý ' + qq.rebalances.length);
+    const a = q.rotation({ symbols: syms, bars: bars }, Object.assign({ absMomentum: true, topN: 4 }, base, { topN: 4 }));
+    ok(a.rebalances.some(function (r) { return r.picks.length < 4; }), 'bỏ mã động lượng âm');
+  });
+
   // ---------- Báo cáo ----------
   const failed = results.filter(function (r) { return !r.ok; });
   if (isNode) {

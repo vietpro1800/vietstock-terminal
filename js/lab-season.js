@@ -164,7 +164,7 @@
       C.lines(q('year'), {
         series: [{ name: 'Trung vị', color: 'var(--lab-c1)', pts: pts(p.median) }, p.cur ? { name: 'Năm ' + p.curYear, color: 'var(--lab-c2)', pts: pts(p.cur) } : null],
         band: { color: 'var(--lab-c1)', pts: p.lo.map(function (v, i) { return [i, v, p.hi[i]]; }) },
-        yFmt: function (v) { return F.signed(v, 0); }, tipFmt: function (v) { return F.signed(v, 1); }, tipX: function (k) { return 'Ngày ' + dlabel(k); }, zero: true, h: 220,
+        yFmt: F.axis, tipFmt: function (v) { return F.signed(v, 1); }, tipX: function (k) { return 'Ngày ' + dlabel(k); }, zero: true, h: 220,
         xTicks: function (a, b, n) {
           const o = [];
           for (let m = 0; m < 12; m += n >= 11 ? 1 : n >= 5 ? 2 : 3) o.push({ x: S.dayFrom(y0, m, 1) - S.dayFrom(y0, 0, 1), label: 'Th' + (m + 1) });

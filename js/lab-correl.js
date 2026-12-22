@@ -217,7 +217,7 @@
       C.scatter(q('scat'), { cloud: { pts: p.b.map(function (x, i) { return [x, p.a[i]]; }), color: POS, size: 5, op: 0.45,
         tip: function (i) { return '<b>' + fd(p.days[i]) + '</b><span><i>' + esc(name(b)) + '</i>' + F.signed(p.b[i], 2) + '</span><span><i>' + esc(name(a)) + '</i>' + F.signed(p.a[i], 2) + '</span>'; } },
       lines: rg ? [{ color: NEG, pts: [[lo, rg.alpha / (st.freq === 'D' ? env.ppy : PPY[st.freq]) + rg.beta * lo], [hi, rg.alpha / (st.freq === 'D' ? env.ppy : PPY[st.freq]) + rg.beta * hi]], noFit: true }] : [],
-      xFmt: function (v) { return F.signed(v, 0); }, yFmt: function (v) { return F.signed(v, 0); }, xLabel: name(b), yLabel: name(a), h: 250, label: 'Phân tán lợi suất' });
+      xFmt: F.axis, yFmt: F.axis, xLabel: name(b), yLabel: name(a), h: 250, label: 'Phân tán lợi suất' });
       C.bars(q('lag'), { items: lg.map(function (x) {
         const t = x.k === 0 ? 'Cùng lúc' : (x.k > 0 ? name(b) : name(a)) + ' trước ' + Math.abs(x.k);
         return { label: t, v: x.r, color: x.r >= 0 ? POS : NEG, faded: Math.abs(x.r) < noise,

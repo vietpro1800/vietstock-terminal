@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Xem thử giao diện Phòng phân tích (dữ liệu giả) · ThảoChi Stock</title>
   <!-- Xem thử bố cục trang Phòng phân tích với DỮ LIỆU GIẢ sinh ngẫu nhiên (không gọi mạng, không cần đăng nhập, không có số liệu thật):
-       tests/lab-preview.html?page=lab|fx-lab|cr-lab|us-lab&tab=season&theme=light&w=390 -->
+       tests/lab-preview.html?page=lab|fx-lab|cr-lab|us-lab&tab=season&theme=light&w=390&h=3000 -->
   <style>html, body { margin: 0; height: 100%; background: #333; } iframe { display: block; width: 100%; height: 100%; border: 0; margin: 0 auto; background: #000; }</style>
 </head>
 <body>
@@ -15,6 +15,7 @@
       const qs = new URLSearchParams(location.search);
       const page = /^(lab|fx-lab|cr-lab|us-lab)$/.test(qs.get('page') || '') ? qs.get('page') : 'lab';
       if (+qs.get('w')) document.getElementById('f').style.width = +qs.get('w') + 'px';
+      if (+qs.get('h')) document.getElementById('f').style.height = +qs.get('h') + 'px';
       // auth.js thấy trang nằm trong khung nên không chuyển hướng.
       window.VST = { shell: { open: function () { return true; }, palette: null, help: null } };
       let html = await (await fetch('../' + page + '.html', { cache: 'no-store' })).text();
