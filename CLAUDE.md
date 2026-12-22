@@ -471,7 +471,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     Xếp hạng: ô lọc `#qt-rank-edge`, "Danh mục 3 chiến lược" (`comboOf`: chọn theo Sharpe 70% đầu, `blend` chia đều vốn, chấm 30% cuối), nút `#qt-rank-export`; khung Giao dịch có `#qt-export`.
     Khung "Tín hiệu hôm nay" có bảng vị thế đang mở với `stop` (mức bán bảo vệ), `target`, `pendingExit` từ `portfolio`.
     Chạy thử luồng trang không cần trình duyệt: dựng DOM giả (Proxy) + nguồn dữ liệu giả lập rồi gọi các handler (cách đã dùng 23/12/2026).
-    `edge(m, oos, bench)` → `edge` / `weak` / `none` / `few` (ô `#qt-edge` dưới mô tả kết quả, cột "Đánh giá" của Xếp hạng chiến lược, mặc định xếp theo Sharpe giai đoạn kiểm chứng `oosSharpe`).
+    `equalWeight(data, { capital, start, minValue })` = mốc "mua đều cả rổ" (mỗi phiên chia đều vốn cho mọi mã đủ thanh khoản, chưa trừ phí; hiện ở ô đánh giá, xoay vòng, tóm tắt Xếp hạng). `edge(m, oos, bench, ew)` → `edge` / `weak` / `none` / `few` (thua cả VN-Index hoặc cả mốc mua đều cả rổ về lợi nhuận lẫn Sharpe → `weak`) (ô `#qt-edge` dưới mô tả kết quả, cột "Đánh giá" của Xếp hạng chiến lược, mặc định xếp theo Sharpe giai đoạn kiểm chứng `oosSharpe`).
     Kiểm thử: `node tests/quant.test.js` (phải đạt hết nếu sửa `quant.js` hoặc `backtest.js`).
   - **Chứng quyền & Phái sinh** (`warrants.html`, id trang `warrants`, `perm: 'quant'`, tab "CW & Phái sinh", CSS riêng `css/warrants.css`: `cwp-` khung trang, `cwd-` hộp chi tiết, `cwt-` hộp cập nhật số liệu,
     `fup-` tab phái sinh, `mch-` biểu đồ nhỏ; `body.fitpage-xl`): 2 tab `?tab=cw|futures`, mở thẳng một mã `?cw=CHPG2640`.
