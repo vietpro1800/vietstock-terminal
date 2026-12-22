@@ -9,16 +9,16 @@ function eq(a, b, msg) {
   if (!ok) { fail++; console.error('✗', msg, '\n  được:', JSON.stringify(a), '\n  cần:', JSON.stringify(b)); } else console.log('✓', msg);
 }
 const ids = (l) => l.map((x) => x.id);
-eq(ids(M.items('hpg', 'vn')), ['chart', 'overview', 'analysis', 'watch', 'copy'], 'cổ phiếu VN đủ mục');
+eq(ids(M.items('hpg', 'vn')), ['chart', 'overview', 'analysis', 'watch', 'note', 'copy'], 'cổ phiếu VN đủ mục');
 eq(M.items('HPG', 'vn')[1].url, 'overview.html?symbol=HPG', 'link tổng quan VN');
 eq(M.items('HPG', 'vn')[2].url, 'dashboard.html?symbol=HPG&tab=analysis', 'link hội chẩn');
-eq(ids(M.items('AAPL', 'us')), ['chart', 'overview', 'copy'], 'cổ phiếu Mỹ');
+eq(ids(M.items('AAPL', 'us')), ['chart', 'overview', 'note', 'copy'], 'cổ phiếu Mỹ');
 eq(M.items('AAPL', 'us')[1].url, 'us.html?symbol=AAPL', 'link tổng quan Mỹ');
-eq(ids(M.items('EURUSD', 'fx')), ['chart', 'copy'], 'cặp tiền');
+eq(ids(M.items('EURUSD', 'fx')), ['chart', 'note', 'copy'], 'cặp tiền');
 eq(M.items('BTC', 'cr'), [], 'trang Coin bỏ qua');
 eq(M.items('', 'vn'), [], 'mã rỗng');
 eq(M.items('A B', 'vn'), [], 'mã sai');
-eq(ids(M.items('VN30F1M', 'vn')), ['chart', 'overview', 'analysis', 'watch', 'copy'], 'phái sinh vẫn có danh mục');
+eq(ids(M.items('VN30F1M', 'vn')), ['chart', 'overview', 'analysis', 'watch', 'note', 'copy'], 'phái sinh vẫn có danh mục');
 eq(M.addWatch(['FPT', 'VNM'], 'hpg'), { list: ['HPG', 'FPT', 'VNM'], msg: 'Đã thêm HPG vào danh mục theo dõi.' }, 'thêm lên đầu');
 eq(M.addWatch(['FPT', 'HPG'], 'HPG').msg, 'HPG đã có trong danh mục theo dõi.', 'đã có');
 eq(M.addWatch(Array.from({ length: 50 }, (_, i) => 'M' + String(i).padStart(2, '0')), 'HPG').msg, 'Danh mục theo dõi tối đa 50 mã.', 'đầy');
@@ -35,5 +35,11 @@ eq(M.spark([1, 2, 3], 100, 20), 'M0.0 18.0 L50.0 10.0 L100.0 2.0', 'đường SV
 eq(M.spark([1], 100, 20), '', 'một điểm: không vẽ');
 eq(M.toTsv([['Mã', 'Giá'], ['HPG', '27,5'], ['A\tB', 'x\ny']]), 'Mã\tGiá\nHPG\t27,5\nA B\tx y', 'bảng → TSV');
 eq(M.toCsv([['Mã', 'Giá'], ['HPG', '27,5'], ['a"b', 'c']]), 'Mã,Giá\r\nHPG,"27,5"\r\n"a""b",c', 'bảng → CSV');
+let N = M.setNote({}, 'hpg', '  chờ vùng 25 \r\n', 5);
+eq(N, { HPG: { text: 'chờ vùng 25', at: 5 } }, 'ghi chú: lưu, cắt khoảng trắng');
+eq(M.setNote(N, 'HPG', '   ', 6), {}, 'ghi chú rỗng = xóa');
+eq(M.setNote({}, 'HPG', 'x'.repeat(900), 1).HPG.text.length, 500, 'ghi chú tối đa 500 ký tự');
+let big = {}; for (let i = 0; i < 301; i++) big = M.setNote(big, 'M' + String(i).padStart(3, '0'), 'a', i);
+eq([Object.keys(big).length, !!big.M000, !!big.M300], [300, false, true], 'quá 300 mã bỏ ghi chú cũ nhất');
 if (fail) { console.error(fail + ' lỗi'); process.exit(1); }
 console.log('Tất cả đạt.');

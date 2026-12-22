@@ -5060,6 +5060,17 @@ html.pane-has-max, html.pane-has-max body { overflow: hidden; }
 .sym-pv-st dd { margin: 0; font-weight: 600; }
 .sym-pv-f { margin: 6px 0 0; color: var(--text-dim); font-size: 10.5px; }
 
+/* Ghi chú theo mã (js/sym-menu.js, chỉ lưu trên máy). */
+.sym-note { position: fixed; inset: 0; z-index: 2147482500; display: flex; align-items: flex-start; justify-content: center; padding: 14vh 12px 12px; background: var(--overlay); animation: palette-in 0.12s var(--ease); }
+.sym-note-box { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: var(--sp-3); padding: 14px; background: var(--sheen), var(--bg-panel); border: 1px solid var(--border-strong); border-radius: var(--radius); box-shadow: var(--pop-shadow); }
+.sym-note-h { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2); }
+.sym-note-h span { color: var(--text-dim); font-size: var(--fs-xs); }
+.sym-note textarea { width: 100%; min-height: 110px; resize: vertical; padding: 10px 12px; background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); font: inherit; font-size: var(--fs-base); line-height: 1.5; }
+.sym-note textarea:focus { outline: none; border-color: var(--accent); box-shadow: var(--ring); }
+.sym-note-act { display: flex; align-items: center; gap: var(--sp-2); }
+.sym-note-sp { flex: 1; }
+.sym-pv-note { margin: 6px 0 0; padding: 6px 8px; border-left: 2px solid var(--accent); background: var(--tint); border-radius: 0 6px 6px 0; font-size: var(--fs-xs); line-height: 1.45; white-space: pre-line; }
+
 /* Chú thích nổi thay chú thích mặc định của trình duyệt (js/tips.js, chỉ máy có chuột). */
 .vst-tip {
   position: fixed; z-index: 2147483000; left: 0; top: 0; max-width: 300px; pointer-events: none;
