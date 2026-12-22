@@ -2395,6 +2395,8 @@ body.fa .notice { margin: 6px var(--gutter) 0; }
 .ca-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 6px 10px 0; font-size: 12px; color: var(--fa-dim); }
 .ca-bar button { min-height: 32px; padding: 0 10px; border: 1px solid var(--fa-line); border-radius: var(--radius-pill); background: none; color: var(--fa-text); font: inherit; cursor: pointer; }
 .ca-bar button[aria-pressed="true"] { border-color: var(--fa-tab); color: var(--fa-tab); font-weight: 600; }
+.ca-brief { flex: none; margin: 8px 10px 0; padding: 8px 10px; border-radius: 6px; background: var(--fa-row-a); color: var(--fa-text); font-size: 12.5px; line-height: 1.45; }
+.ca-brief[hidden] { display: none; }
 .ca-list { margin-top: 6px; border-top: 1px solid var(--fa-line); }
 .ca-group { padding: 8px 8px 2px; font-size: 11px; font-weight: 600; color: var(--fa-dim); }
 .ca-conf { display: inline-block; min-width: 24px; padding: 0 5px; border: 1px solid currentColor; border-radius: 8px; font-size: 10.5px; font-style: normal; font-weight: 600; line-height: 15px; text-align: center; }

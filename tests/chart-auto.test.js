@@ -604,6 +604,19 @@ test('xếp nhãn: không chồng nhau, giữ thứ tự, bỏ nhãn ưu tiên t
   ok(many.every((v) => v >= 8 && v <= 292), 'trong khung');
 });
 
+test('đọc nhanh: khớp xu hướng, tín hiệu gần nhất, không có số hỏng', function () {
+  let seen = 0;
+  for (let s = 1; s <= 40; s++) {
+    const r = A.analyze(walk(300, s)), t = A.brief(r, (v) => v.toFixed(2)), all = t.join(' ');
+    eq(t.length, 3);
+    ok(!/NaN|undefined|null/.test(all), all);
+    ok(r.side > 0 ? /^Xu hướng tăng/.test(t[0]) : r.side < 0 ? /^Xu hướng giảm/.test(t[0]) : /chưa rõ/.test(t[0]));
+    if (/thuận xu hướng/.test(t[1])) { seen++; ok(r.side > 0 ? /vượt|bùng nổ/.test(t[1]) : /thủng|xả/.test(t[1]), t[1]); }
+  }
+  ok(seen > 5);
+  eq(A.brief(A.analyze(walk(40, 1)), String).length, 0);
+});
+
 test('bảng đo sẵn: đúng khóa mục, số hợp lệ, kết luận khớp số', function () {
   require(path.join(__dirname, '..', 'js', 'chart-auto-check.js'));
   const M = globalThis.VST.chartAutoCheck;

@@ -24,7 +24,7 @@ window.VST = window.VST || {};
   const AUTO_GROUP = 'auto'; // hình do nút "AI Art" tạo (js/chart-auto.js), tách khỏi hình người dùng vẽ; hình đã sửa chuyển sang nhóm hình vẽ và được lưu
   const AUTO_KEY = 'vst.autodraw.v1';
   const EDGE_KEYS = ['trend', 'sr', 'keylv', 'conf', 'pivot', 'vp', 'patterns', 'harmonic', 'sd', 'smc', 'liq', 'gaps', 'darvas', 'elliott']; // mục có nhãn ở mép phải
-  const AUTO_RIGHT = 230; // khoảng trống tối đa bên phải nến cuối khi bật kịch bản (px); màn hẹp dùng 35% bề ngang
+  const AUTO_RIGHT = 230; // khoảng trống tối đa bên phải nến cuối khi bật kịch bản (px); màn hẹp dùng 30% bề ngang
   const MAX_STUDIES = 25;
   const MAX_HISTORY = 60;
 
@@ -3144,6 +3144,7 @@ window.VST = window.VST || {};
           '<button type="button" class="cs-x" data-act="close" aria-label="Đóng">' + icon(ICON.close) + '</button></div>' +
           '<div class="ca-bar" role="group" aria-label="Bộ chọn nhanh">' + A.PRESETS.map((p) => '<button type="button" data-preset="' + p.id + '">' + esc(p.label) + '</button>').join('') + '</div>' +
           '<div class="ca-bar" role="group" aria-label="Độ tin cậy tối thiểu"><span>Độ tin cậy</span>' + [[0, 'Tất cả'], [45, 'Từ vừa'], [65, 'Chỉ cao']].map((m) => '<button type="button" data-min="' + m[0] + '">' + m[1] + '</button>').join('') + '</div>' +
+          '<p class="ca-brief" data-brief hidden></p>' +
           '<ul class="ca-list" role="list">' + A.ITEMS.map((it, k) =>
             (!k || A.ITEMS[k - 1].g !== it.g ? '<li class="ca-group">' + esc(it.g) + '</li>' : '') +
             '<li><label class="ca-item" title="' + esc(it.hint) + '"><input type="checkbox" data-key="' + it.key + '">' +
@@ -3232,6 +3233,11 @@ window.VST = window.VST || {};
       const fp = (v) => fmtPrice(v, this.decimals);
       el.querySelectorAll('input[data-key]').forEach((x) => { x.checked = this._auto.on.indexOf(x.dataset.key) >= 0; });
       const min = this._auto.min || 0;
+      const bf = el.querySelector('[data-brief]'), raw = this._raw;
+      const day = (i) => { const d = new Date((raw[i] ? raw[i].timestamp : 0) + 7 * 3600000), p = (v) => String(v).padStart(2, '0'); return p(d.getUTCDate()) + '/' + p(d.getUTCMonth() + 1); };
+      const lines = r && A.brief ? A.brief(r, fp, day) : [];
+      bf.hidden = !lines.length;
+      bf.textContent = lines.join(' ');
       el.querySelectorAll('[data-sum]').forEach((x) => {
         const best = r ? A.topConf(r, x.dataset.sum) : null;
         x.textContent = r ? A.summary(r, x.dataset.sum, fp) + (best != null && best < min ? ' (đang ẩn vì độ tin cậy thấp)' : '') : 'Chưa có dữ liệu';

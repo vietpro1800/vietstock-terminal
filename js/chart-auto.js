@@ -1450,7 +1450,33 @@ VST.chartAuto = (function () {
     const side = trendSide(d);
     if (want('plan')) out.plan = scenarios(d, atr, zones, 150, side(d.n - 1));
     calibrate(out, side);
+    out.side = side(d.n - 1);
     out.atr = atr[d.n - 1];
+    return out;
+  }
+
+  // "Đọc nhanh": 2–4 câu ghép từ kết quả đã tính (cần analyze đủ mục). at(i) → chữ ngày của nến i. Chỉ dùng loại tín hiệu đo được
+  // hơn ngẫu nhiên (phá cấu trúc, phá hộp, khối lượng thuận xu hướng) để nói về chiều; mức giá chỉ nêu là mốc theo dõi.
+  function brief(r, fp, at) {
+    if (!r || !r.n || r.n < 60) return [];
+    const out = [], n = r.n - 1, ago = (i) => (n - i === 0 ? 'phiên cuối' : at ? at(i) : 'cách ' + (n - i) + ' nến');
+    const sig = [];
+    if (r.struct) r.struct.events.forEach((e) => sig.push({ i: e.i, dir: e.dir, txt: (e.dir === 'up' ? 'vượt đỉnh ' : 'thủng đáy ') + fp(e.price) }));
+    (r.darvas || []).forEach((b) => { if (b.status !== 'open') sig.push({ i: b.i1, dir: b.status, txt: b.status === 'up' ? 'vượt hộp ' + fp(b.hi) : 'thủng hộp ' + fp(b.lo) }); });
+    (r.volx || []).forEach((v) => { if (v.name === 'Bùng nổ mua' || v.name === 'Xả mạnh') sig.push({ i: v.i, dir: v.dir, txt: v.name === 'Xả mạnh' ? 'xả mạnh khối lượng gấp ' + num(v.rv) + ' lần' : 'bùng nổ mua khối lượng gấp ' + num(v.rv) + ' lần' }); });
+    const near = sig.filter((x) => n - x.i <= 30).sort((a, b) => b.i - a.i), last = near[0];
+    const trend = r.side > 0 ? 'Xu hướng tăng: giá trên MA50 và MA50 đang lên' : r.side < 0 ? 'Xu hướng giảm: giá dưới MA50 và MA50 đang xuống' : 'Xu hướng chưa rõ: giá và MA50 chưa cùng chiều';
+    out.push(trend + '.');
+    if (last) {
+      const d = last.dir === 'up' ? 1 : -1, same = r.side * d;
+      const cnt = near.filter((x) => x.dir === last.dir).length;
+      out.push('Tín hiệu theo đà gần nhất: ' + last.txt + ' (' + ago(last.i) + '), ' + (same > 0 ? 'thuận xu hướng' : same < 0 ? 'ngược xu hướng nên độ tin thấp hơn' : 'chờ xu hướng xác nhận') +
+        (cnt > 1 ? '; ' + cnt + ' tín hiệu cùng chiều trong 30 nến' : '') + '.');
+    } else out.push('Chưa có tín hiệu theo đà trong 30 nến gần nhất.');
+    if (r.plan) {
+      const h = r.struct && r.struct.hold;
+      out.push('Mốc theo dõi: vượt ' + fp(r.plan.up.level) + ' hoặc thủng ' + fp(r.plan.down.level) + (h ? '; ' + (r.struct.bias === 'up' ? 'cấu trúc tăng hỏng nếu đóng cửa dưới ' : 'cấu trúc giảm hỏng nếu đóng cửa trên ') + fp(h.price) : '') + '.');
+    }
     return out;
   }
 
@@ -1564,9 +1590,9 @@ VST.chartAuto = (function () {
 
   const api = {
     topConf: topConf, layoutLabels: layoutLabels, placeMarks: placeMarks,
-    REV: '2026-12-23.6', // đổi khi sửa thuật toán, hiện ở trang xem thử tests/aiart.html
+    REV: '2026-12-23.7', // đổi khi sửa thuật toán, hiện ở trang xem thử tests/aiart.html
     ITEMS: ITEMS, KEYS: KEYS, PRESETS: PRESETS, HARMONICS: HARMONICS, NAMES: NAMES, STATUS: STATUS, CONF_LEVELS: CONF_LEVELS, confName: confName, TUNE: TUNE, CANDLE_NAMES: CANDLE_NAMES,
-    analyze: analyze, summary: summary,
+    analyze: analyze, summary: summary, brief: brief,
     // Xuất để kiểm thử.
     pivots: (bars, k) => pivots(columns(bars), 0, k),
     zigzag: (bars, mult) => { const d = columns(bars); const a = atrSeries(d); return zigzag(d, 0, (i) => mult * a[i]); },
@@ -1751,17 +1777,21 @@ VST.chartAuto = (function () {
         if (c.length < 2) return [];
         const col = e.color || '#2962ff';
         const figs = [line(c.slice(0, -1).map((pt, k) => [pt, c[k + 1]]), col, { dash: e.dash, size: e.size || 1.5, ev: live(e) })];
+        // Nhãn từng điểm: điểm cao hơn hai bên (y nhỏ hơn) → phía trên; hai điểm sát nhau thì nhãn sau dời ra xa để không đè.
+        const marks = [];
         (e.labels || []).forEach((t, k) => {
           if (!t || !c[k]) return;
           const prev = c[k - 1], next = c[k + 1];
-          // Điểm cao hơn hai bên (y nhỏ hơn) → nhãn phía trên.
           const above = (!prev || c[k].y <= prev.y) && (!next || c[k].y <= next.y) ? true : (!prev || c[k].y >= prev.y) && (!next || c[k].y >= next.y) ? false : (prev ? c[k].y < prev.y : c[k].y < next.y);
-          figs.push(label(c[k].x, c[k].y + (above ? -12 : 12), t, col, { align: 'center', size: e.circle ? 12 : 10 }));
+          marks.push({ x: c[k].x, y: c[k].y + (above ? -12 : 12), k: above ? -1 : 1, text: t, pr: 1 });
         });
+        const ys = placeMarks(marks);
+        marks.forEach((m, k) => { if (ys[k] != null) figs.push(label(m.x, ys[k], m.text, col, { align: 'center', size: e.circle ? 12 : 10 })); });
         if (e.title) {
           const top = c.reduce((m, q) => (q.y < m.y ? q : m), c[0]);
           const tt = small(p) && e.short ? e.short : e.title;
-          figs.push(label(keepIn((c[0].x + c[c.length - 1].x) / 2, tt, p.bounding.width), top.y - 30, tt, col, { align: 'center', size: small(p) ? 10 : 11 }));
+          const ty = ys.reduce((m, y) => (y != null ? Math.min(m, y - 17) : m), top.y - 14);
+          figs.push(label(keepIn((c[0].x + c[c.length - 1].x) / 2, tt, p.bounding.width), ty, tt, col, { align: 'center', size: small(p) ? 10 : 11 }));
         }
         return figs;
       },
