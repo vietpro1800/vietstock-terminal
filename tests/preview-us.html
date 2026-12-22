@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="vi" data-page="preview" data-market="us">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <script src="../js/theme.js"></script>
+  <title>Xem thử thẻ Chứng khoán Mỹ (số liệu giả lập) · ThảoChi Stock</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+  <script>['style', 'market-plus'].forEach((f) => document.write('<link rel="stylesheet" href="../css/' + f + '.css?t=' + Date.now() + '">'));</script>
+</head>
+<body class="fxpage">
+  <!-- Kiểm tra bố cục 4 thẻ js/us-health.js bằng SỐ LIỆU GIẢ LẬP, không đăng nhập. Mở: tests/preview-us.html[?theme=light][&load=1 bấm sẵn Tải số liệu] -->
+  <main class="fxp usp">
+    <section class="panel fxp-tile" style="grid-column:1/-1"><b>Trang xem thử giao diện, mọi con số đều là giả lập.</b></section>
+    <section class="panel fxp-tile usp-mk ov-mhl-tile"><div class="fxp-head"><h2 class="fxp-h">Nhiệt kế thị trường Mỹ</h2><span id="usp-mhl-note" class="ov-tag dim"></span></div><div id="usp-mhl"></div></section>
+    <section class="panel fxp-tile usp-mk ov-mtm-tile"><div class="fxp-head"><h2 class="fxp-h">Nhịp thị trường</h2><span id="usp-mtm-note" class="ov-tag dim"></span></div><div id="usp-mtm"></div></section>
+    <section class="panel fxp-tile usp-mk ov-bav-tile"><div class="fxp-head"><h2 class="fxp-h">Độ rộng nâng cao</h2><span id="usp-bav-note" class="ov-tag dim"></span></div><div id="usp-bav"></div></section>
+    <section class="panel fxp-tile usp-mk ov-rsr-tile"><div class="fxp-head"><h2 class="fxp-h">Sức mạnh giá RS</h2><span id="usp-rsr-note" class="ov-tag dim"></span></div><div id="usp-rsr"></div></section>
+  </main>
+  <script>
+    ['../js/config.js', '../js/data.js', '../js/us-universe.js', '../js/assets.js', '../js/us-market.js', '../js/breadth-adv.js', '../js/breadth-adv-card.js', '../js/market-timing.js', '../js/market-timing-card.js', '../js/market-health.js', '../js/market-health-card.js', '../js/rs-rating.js', '../js/rs-rating-card.js', '../js/us-health.js', 'preview-us.js']
+      .forEach((f) => document.write('<script src="' + f + '?t=' + Date.now() + '"><\/script>'));
+  </script>
+</body>
+</html>

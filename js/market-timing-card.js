@@ -1,6 +1,6 @@
 // Thẻ "Nhịp thị trường" (Tổng quan thị trường): trạng thái VN-Index kiểu O'Neil (js/market-timing.js), số ngày phân phối trong 25 phiên, biểu đồ chỉ số tô nền
 // theo trạng thái + dấu ngày phân phối / ngày bùng nổ, lịch sử đổi trạng thái và hiệu quả trong quá khứ. Nến VN-Index ~10 năm (1 lệnh, khi thẻ sắp vào khung nhìn).
-// new VST.MarketTimingCard({ body, note, source }).start(); .tick(). Khung thời gian lưu `vst.overview.mtm.v1` = { span }.
+// new VST.MarketTimingCard({ body, note, source, market }).start(); .tick(). market = { sym, name, prefKey, closed(nến) → phiên đã chốt } cho thị trường khác VN-Index. Khung thời gian lưu `vst.overview.mtm.v1` = { span }.
 window.VST = window.VST || {};
 
 (function () {
@@ -17,8 +17,9 @@ window.VST = window.VST || {};
   class MarketTimingCard {
     constructor(o) {
       this.o = o;
+      this.m = Object.assign({ sym: 'VNINDEX', name: 'VN-Index', prefKey: PREF_KEY, rule: 'chỉnh cho VN-Index' }, o.market);
       let p = {};
-      try { p = JSON.parse(localStorage.getItem(PREF_KEY)) || {}; } catch (e) { /* bỏ qua */ }
+      try { p = JSON.parse(localStorage.getItem(this.m.prefKey)) || {}; } catch (e) { /* bỏ qua */ }
       this.span = SPANS.some((x) => x[0] === p.span) ? p.span : 250;
       this.at = 0;
       this.visible = typeof IntersectionObserver === 'undefined';
@@ -31,7 +32,7 @@ window.VST = window.VST || {};
         const s = e.target.closest('button[data-span]');
         if (!s) return;
         this.span = +s.dataset.span;
-        try { localStorage.setItem(PREF_KEY, JSON.stringify({ span: this.span })); } catch (err) { /* bỏ qua */ }
+        try { localStorage.setItem(this.m.prefKey, JSON.stringify({ span: this.span })); } catch (err) { /* bỏ qua */ }
         this.render();
         const a = b.querySelector('button[data-span="' + this.span + '"]');
         if (a) a.focus({ preventScroll: true });
@@ -54,11 +55,11 @@ window.VST = window.VST || {};
       if (!this.ready || !this.visible || this.busy) return;
       this.busy = true;
       try {
-        const bars = await this.o.source.getHistory('VNINDEX', { label: 'Ngày', resolution: 'D', days: 365 * YEARS });
+        const bars = await this.o.source.getHistory(this.m.sym, { label: 'Ngày', resolution: 'D', days: 365 * YEARS });
         this.setBars(bars);
         this.error = '';
       } catch (e) {
-        this.error = (e && e.message) || 'Không tải được lịch sử VN-Index.';
+        this.error = (e && e.message) || 'Không tải được lịch sử ' + this.m.name + '.';
         if (!this.res) this.o.body.innerHTML = '<p class="state-msg is-error">' + esc(this.error) + '</p>';
       }
       this.busy = false;
@@ -67,9 +68,10 @@ window.VST = window.VST || {};
 
     setBars(bars) {
       // Chỉ phiên đã đóng cửa: khối lượng trong phiên chưa đủ để so với phiên trước.
-      const t = VST.ForeignSource ? VST.ForeignSource.vnToday() : null;
-      const l = (bars || []).filter((b) => !t || t.closed || dayKey(b.time) < t.date);
-      if (l.length < 120) { this.o.body.innerHTML = '<p class="state-msg is-empty">Chưa đủ lịch sử VN-Index.</p>'; return; }
+      const t = !this.m.closed && VST.ForeignSource ? VST.ForeignSource.vnToday() : null;
+      const l = (bars || []).filter((b) => (this.m.closed ? this.m.closed(dayKey(b.time)) : !t || t.closed || dayKey(b.time) < t.date));
+      if (l.length < 120) { this.o.body.innerHTML = '<p class="state-msg is-empty">Chưa đủ lịch sử ' + this.m.name + '.</p>'; return; }
+      this.bars = l;
       this.res = T().run(l);
       this.st = T().stats(this.res);
       if (this.o.onData) this.o.onData();
@@ -97,14 +99,14 @@ window.VST = window.VST || {};
         '<div class="mtm-dist"><span>Ngày phân phối trong 25 phiên</span><b class="' + (z.dist >= 5 ? 'down' : z.dist >= 3 ? 'ref' : 'up') + '">' + z.dist + '</b><div class="mtm-dots" role="img" aria-label="' + z.dist + ' ngày phân phối còn hiệu lực trong 25 phiên gần nhất">' +
           wk.map((x) => '<i class="' + (x.active ? 'on' : x.ftd ? 'ftd' : '') + '" title="' + dm(x.time) + ': ' + pc(x.chg, 2) + (x.dd ? (x.active ? ', ngày phân phối' : ', ngày phân phối đã hết hiệu lực') : x.ftd ? ', ngày bùng nổ theo đà' : '') + '"></i>').join('') + '</div><small class="dim">Từ 5 ngày trở lên là áp lực bán lớn</small></div></div>' +
         '<div class="mtm-ch"><p class="mtm-val" aria-live="off"></p>' + seg + '</div>' +
-        '<div class="mtm-plot" tabindex="0" aria-label="VN-Index theo trạng thái thị trường. Rê chuột, chạm hoặc dùng phím mũi tên để xem từng phiên.">' + this.svg() + '<i class="mtm-cur" hidden></i></div>' +
+        '<div class="mtm-plot" tabindex="0" aria-label="' + this.m.name + ' theo trạng thái thị trường. Rê chuột, chạm hoặc dùng phím mũi tên để xem từng phiên.">' + this.svg() + '<i class="mtm-cur" hidden></i></div>' +
         '<div class="bav-x dim"><span>' + dm(this.view[0].time, true) + '</span><span>' + dm(z.time, true) + '</span></div>' +
         '<p class="mtm-key dim"><i class="mtm-d up"></i> tăng xác nhận <i class="mtm-d press"></i> chịu áp lực <i class="mtm-d corr"></i> điều chỉnh · ▲ ngày bùng nổ theo đà · chấm đỏ: ngày phân phối</p>' +
-        '<div class="mtm-two"><div><h3 class="ov-sub-h">Các lần đổi trạng thái gần đây</h3><ul class="mtm-ev">' + ev.slice(-6).reverse().map((x) => '<li><i class="mtm-d ' + x.to + '"></i><span>' + dm(x.time, true) + '</span><b>' + T().STATE[x.to] + '</b><small class="dim">' + esc(x.why) + ', VN-Index ' + nf(x.close, 2) + '</small></li>').join('') + '</ul></div>' +
+        '<div class="mtm-two"><div><h3 class="ov-sub-h">Các lần đổi trạng thái gần đây</h3><ul class="mtm-ev">' + ev.slice(-6).reverse().map((x) => '<li><i class="mtm-d ' + x.to + '"></i><span>' + dm(x.time, true) + '</span><b>' + T().STATE[x.to] + '</b><small class="dim">' + esc(x.why) + '' + ', ' + this.m.name + ' ' + nf(x.close, 2) + '</small></li>').join('') + '</ul></div>' +
         (S ? '<div><h3 class="ov-sub-h">Kiểm chứng quá khứ từ ' + dm(S.from, true) + '</h3><table class="mtm-t"><thead><tr><th>Trạng thái</th><th>Số phiên</th><th>20 phiên sau</th><th>Tỷ lệ tăng</th></tr></thead><tbody>' + row('up', 'Tăng xác nhận') + row('press', 'Chịu áp lực') + row('corr', 'Điều chỉnh') + '</tbody></table>' +
           '<p class="mtm-res">Theo nhịp (100% / 50% / 0% cổ phiếu): <b class="' + cls(S.timed.ret) + '">' + pc(S.timed.ret, 0) + '</b>, sụt giảm sâu nhất <b>' + pc(S.timed.dd, 0) + '</b>. Mua và giữ: <b class="' + cls(S.hold.ret) + '">' + pc(S.hold.ret, 0) + '</b>, sụt giảm sâu nhất <b>' + pc(S.hold.dd, 0) + '</b>.' +
           (S.timed.ret < S.hold.ret ? ' Cách này kiếm ít hơn mua và giữ' + (S.timed.dd > S.hold.dd ? ' nhưng sụt giảm nhẹ hơn' : '') + '.' : '') + '</p></div>' : '') + '</div>' +
-        '<p class="ov-foot dim">Quy tắc của William O\'Neil chỉnh cho VN-Index, chưa tính phí giao dịch và cổ tức. Kết quả quá khứ không bảo đảm cho tương lai.' + (this.error ? ' Lần cập nhật gần nhất lỗi: ' + esc(this.error) : '') + '</p>';
+        '<p class="ov-foot dim">Quy tắc của William O\'Neil' + (this.m.rule ? ' ' + this.m.rule : '') + ', chưa tính phí giao dịch và cổ tức. Kết quả quá khứ không bảo đảm cho tương lai.' + (this.error ? ' Lần cập nhật gần nhất lỗi: ' + esc(this.error) : '') + '</p>';
       this.show(null);
     }
 
@@ -136,7 +138,7 @@ window.VST = window.VST || {};
       const el = this.o.body.querySelector('.mtm-val'), c = this.o.body.querySelector('.mtm-cur');
       if (!el || !this.view) return;
       const n = this.view.length, d = this.view[i == null ? n - 1 : i];
-      el.innerHTML = '<span class="dim">' + dm(d.time, true) + '</span> VN-Index <b>' + nf(d.close, 2) + '</b> <span class="' + cls(d.chg) + '">' + pc(d.chg, 2) + '</span> · ' + T().STATE[d.state] + ' · ' + d.dist + ' ngày phân phối' + (d.ftd ? ' · <b class="up">bùng nổ theo đà</b>' : d.dd ? ' · <b class="down">phân phối</b>' : '');
+      el.innerHTML = '<span class="dim">' + dm(d.time, true) + '</span> ' + this.m.name + ' <b>' + nf(d.close, 2) + '</b> <span class="' + cls(d.chg) + '">' + pc(d.chg, 2) + '</span> · ' + T().STATE[d.state] + ' · ' + d.dist + ' ngày phân phối' + (d.ftd ? ' · <b class="up">bùng nổ theo đà</b>' : d.dd ? ' · <b class="down">phân phối</b>' : '');
       c.hidden = i == null;
       if (i != null) c.style.left = ((i + 0.5) / n * 100) + '%';
     }
