@@ -293,6 +293,11 @@ VST.auth.guard().then(function (ctx) {
       const on = b.dataset.tab === tab;
       b.classList.toggle('active', on);
       b.setAttribute('aria-selected', on ? 'true' : 'false');
+      // Màn hẹp: hàng tab cuộn ngang → đưa tab đang mở vào tầm nhìn (chỉ cuộn hàng tab, không cuộn trang).
+      if (on && b.parentElement.scrollWidth > b.parentElement.clientWidth) {
+        const bar = b.parentElement, left = b.offsetLeft - bar.offsetLeft;
+        if (left < bar.scrollLeft || left + b.offsetWidth > bar.scrollLeft + bar.clientWidth) bar.scrollLeft = left - 16;
+      }
     });
     // data-pane có thể ghi nhiều tab, cách nhau bằng dấu cách (form chiến lược dùng chung cho tab Xếp hạng).
     document.querySelectorAll('[data-pane]').forEach(function (el) { el.hidden = el.dataset.pane.split(' ').indexOf(tab) < 0; });
@@ -884,6 +889,7 @@ VST.auth.guard().then(function (ctx) {
       .map((g) => '<option value="' + g.id + '">' + esc(g.name) + '</option>').join('');
     $('qt-rank-by').addEventListener('change', function () { setRankBy(this.value); });
     $('qt-rank-group').addEventListener('change', function () { rankState.group = this.value; renderRank(); });
+    $('qt-rank-edge').addEventListener('change', function () { rankState.edge = this.value; renderRank(); });
     $('qt-rank-head').addEventListener('click', function (e) {
       const th = e.target.closest('[data-sort]');
       if (th) setRankBy(th.dataset.sort);
@@ -1005,16 +1011,17 @@ VST.auth.guard().then(function (ctx) {
           const c = Q.consistency(r.equity, benchEq);
           r.metrics.yearsPos = c.years ? c.positive / c.years : null;
           r.cons = c;
-          delete r.equity;
         }
       });
+      const combo = comboOf(rows, conf.capital, benchEq);
+      rows.forEach((r) => { delete r.equity; });
       sortRows(rows, rankState.by);
       rankState.rows = rows;
       rankState.info = {
         conf: conf, hold: hold, holdLabel: conf.universe === 'symbol' ? 'Mua và giữ ' + conf.symbol : BENCH_LABEL,
         symbols: okSyms.length, loaded: loadedCount, failed: failed.length, noIndex: !MK && !indexBars,
         from: times ? times[0] : start, to: times ? times[times.length - 1] : Math.floor(Date.now() / 1000),
-        oos: times ? oosFrom(times.map((t) => ({ time: t }))) : null,
+        oos: times ? oosFrom(times.map((t) => ({ time: t }))) : null, combo: combo,
       };
       $('qt-rank-empty').hidden = true;
       $('qt-rank').hidden = false;
@@ -1028,6 +1035,29 @@ VST.auth.guard().then(function (ctx) {
       setRunning(false, 'qt-rank-run', 'Xếp hạng cả ' + N + ' chiến lược');
       $('qt-progress').hidden = true;
     }
+  }
+
+  // Danh mục 3 chiến lược: chọn 3 chiến lược Sharpe tốt nhất ở 70% thời gian đầu (cần ≥ 10 lệnh đóng trong đoạn đó),
+  // chia đều vốn, rồi xem kết quả ở 30% thời gian cuối — tránh chọn bằng chính dữ liệu dùng để chấm.
+  function comboOf(rows, capital, benchEq) {
+    const withEq = rows.filter((r) => r.equity && r.equity.length > 20);
+    if (withEq.length < 3) return null;
+    const from = oosFrom(withEq[0].equity);
+    if (!from) return null;
+    const scored = withEq.map((r) => {
+      const isEq = r.equity.filter((e) => e.time < from);
+      const m = bt.metrics(isEq, [], { periodsPerYear: PPY });
+      return { r: r, sharpe: m.sharpe };
+    }).filter((x) => x.sharpe != null && x.r.metrics && (x.r.metrics.trades || 0) - (x.r.oos ? x.r.oos.trades || 0 : 0) >= 10);
+    scored.sort((a, b) => b.sharpe - a.sharpe);
+    const pick = scored.slice(0, 3).map((x) => x.r);
+    if (pick.length < 3) return null;
+    const eq = Q.blend(pick.map((r) => r.equity), capital);
+    const oosEq = eq.filter((e) => e.time >= from);
+    const m = bt.metrics(oosEq, [], { periodsPerYear: PPY });
+    const bm = benchEq ? bt.metrics(benchEq.filter((e) => e.time >= from), [], { periodsPerYear: PPY }) : null;
+    const single = pick.map((r) => (r.oos ? r.oos.cagr : null));
+    return { picks: pick.map((r) => r.no + '. ' + r.name), m: m, bench: bm, single: single, from: from };
   }
 
   function renderRank() {
@@ -1061,8 +1091,14 @@ VST.auth.guard().then(function (ctx) {
     if (conf.universe !== 'symbol' && info.loaded > info.symbols) notes.push((info.loaded - info.symbols) + ' mã chưa lúc nào đạt giá trị giao dịch tối thiểu nên đã bỏ.');
     if (info.failed) notes.push('Không tải được ' + info.failed + ' mã.');
     if (info.noIndex) notes.push('Không tải được VN-Index nên chiến lược cần VN-Index không có tín hiệu.');
-    $('qt-rank-sum').innerHTML = sum + '<span class="dim">' + esc(notes.join(' ')) + '</span>';
-    const rows = rs.rows.filter((r) => !rs.group || r.group === rs.group);
+    const cb = info.combo;
+    const comboHtml = cb ? '<br><b>Danh mục 3 chiến lược</b> (chọn theo Sharpe ở 70% thời gian đầu, chia đều vốn: ' + cb.picks.map(esc).join('; ') +
+      '): ở 30% thời gian cuối LN năm hóa <b class="' + tone(cb.m.cagr) + '">' + signedPct(cb.m.cagr) + '</b>, Sharpe ' + (cb.m.sharpe == null ? '—' : fmtNum(cb.m.sharpe, 2)) +
+      ', sụt giảm tối đa −' + fmtNum((cb.m.maxDrawdown || 0) * 100, 1) + '%' + (cb.bench ? ' (' + esc(info.holdLabel) + ' ' + signedPct(cb.bench.cagr) + ')' : '') +
+      '. Kết hợp nhiều chiến lược thường giảm sụt giảm so với dùng một chiến lược. ' : '';
+    $('qt-rank-sum').innerHTML = sum + comboHtml + '<br><span class="dim">' + esc(notes.join(' ')) + '</span>';
+    const edgeOk = (r) => !rs.edge || (r.edge && (r.edge.level === 'edge' || (rs.edge === 'weak' && r.edge.level === 'weak')));
+    const rows = rs.rows.filter((r) => (!rs.group || r.group === rs.group) && edgeOk(r));
     $('qt-rank-body').innerHTML = rows.map(function (r) {
       const m = r.metrics;
       const name = '<button type="button" class="bt-rank-name" data-strategy="' + r.id + '">' + r.no + '. ' + esc(r.name) + '</button>';
@@ -1076,7 +1112,7 @@ VST.auth.guard().then(function (ctx) {
           : RANK_COLS.map((c) => '<td class="num ' + (c.key === 'totalReturn' || c.key === 'cagr' || c.tone ? tone(m[c.key]) : '') + '">' + c.fmt(m, r) + '</td>').join('')) +
         '<td class="num">' + r.closed + (r.open ? '+' + m.openPositions : '') + '</td>' +
         '<td class="' + (r.edge ? EDGE_TONE[r.edge.level] : '') + '" title="' + esc(r.edge ? r.edge.reasons.join('; ') : '') + '">' + esc(r.edge ? r.edge.label : '') + '</td></tr>';
-    }).join('');
+    }).join('') || '<tr><td colspan="' + (RANK_COLS.length + 4) + '" class="state-msg is-empty">Không có chiến lược nào khớp bộ lọc đang chọn.</td></tr>';
   }
 
   // Giới hạn của Quant khi chạy cho Forex & Vàng / Coin: nói rõ trên kết quả.
@@ -1163,7 +1199,9 @@ VST.auth.guard().then(function (ctx) {
 
   // Đánh giá lợi thế sau phí: chỉ số cả kỳ, 30% thời gian cuối (kiểm chứng), so với mua và giữ chỉ số; kèm số lệnh bị chặn
   // do trần / sàn / thanh khoản / bộ lọc thị trường.
-  function edgeHtml(el, res, m, mi) {
+  // ctx (tùy chọn): { conf, gross, market } — mặc định lấy từ lần chạy chiến lược gần nhất (state.last).
+  function edgeHtml(el, res, m, mi, ctx) {
+    ctx = ctx || { conf: state.last && state.last.conf, gross: state.last && state.last.gross, market: state.last && state.last.data && state.last.data.market };
     if (!el) return;
     const from = oosFrom(res.equity);
     const oos = from ? Q.sliceMetrics(res, from, PPY) : null;
@@ -1182,13 +1220,13 @@ VST.auth.guard().then(function (ctx) {
       if (b.market) bl.push(fmtInt(b.market) + ' tín hiệu mua bỏ vì thị trường dưới MA');
       if (bl.length) parts.push('<span class="dim">' + esc(bl.join(', ')) + '.</span>');
     }
-    const conf = state.last && state.last.conf;
-    const gross = state.last && state.last.gross;
+    const conf = ctx.conf;
+    const gross = ctx.gross;
     if (gross && gross.cagr != null && m.cagr != null) {
       parts.push('Nếu không có phí, thuế, trượt giá: LN năm hóa <b class="' + tone(gross.cagr) + '">' + signedPct(gross.cagr) + '</b>, tức chi phí giao dịch ăn mất ' +
         fmtNum(Math.max(0, gross.cagr - m.cagr) * 100, 1) + ' điểm %/năm.' + (gross.cagr > 0 && m.cagr <= 0 ? ' Chiến lược có lãi trước phí nhưng giao dịch quá nhiều: thử chu kỳ dài hơn để ít lệnh hơn.' : ''));
     }
-    const mkBars = state.last && state.last.data && state.last.data.market;
+    const mkBars = ctx.market;
     const rg = mkBars ? Q.regimeSplit(res.equity, mkBars, 200, PPY) : null;
     if (rg && (rg.up.ann != null || rg.down.ann != null)) {
       const f = (x) => (x.ann == null ? '— (ít phiên)' : '<b class="' + tone(x.ann) + '">' + signedPct(x.ann) + '</b>/năm (' + fmtInt(x.days) + ' phiên)');
@@ -1620,7 +1658,8 @@ VST.auth.guard().then(function (ctx) {
           'Chỉ có nhân tố giá; không có nhân tố giá trị, chất lượng, ROIC vì không có báo cáo tài chính.');
         if (MK.id === 'fx') warnings.push('Lãi lỗ mỗi cặp tính theo % giá của chính cặp đó, chưa quy đổi đồng tiền định giá về USD; chưa tính swap.');
       }
-      renderFactor(res, bench, now, { universe: universe, topN: topN, weights: weights, snapNote: snapNote, warnings: warnings, symbols: okSyms });
+      renderFactor(res, bench, now, { universe: universe, topN: topN, weights: weights, snapNote: snapNote, warnings: warnings, symbols: okSyms,
+        marketMa: fMa, market: indexBars });
       setStatus('ok', 'Đã chạy xong');
     } catch (e) {
       showNotice(messageOf(e));
@@ -1653,6 +1692,7 @@ VST.auth.guard().then(function (ctx) {
         { label: 'Thời gian có vốn', value: m.exposure == null ? '—' : fmtNum(m.exposure * 100, 0) + '%' },
         { label: 'Phí, thuế, trượt giá', value: m.costsPaid == null ? '—' : fmtMoneyShort(m.costsPaid) + (MK ? ' USD' : '') + (m.costsPct != null ? ' (' + fmtNum(m.costsPct * 100, 1) + '% vốn)' : '') },
       ].concat(res.marketUp == null ? [] : [{ label: BENCH_LABEL + ' hôm nay', value: res.marketUp ? 'Trên MA' : 'Dưới MA (giữ tiền / không mua mới)', cls: res.marketUp ? 'up' : 'down' }]));
+      edgeHtml($('qf-edge'), res, m, mi, { conf: { universe: o.universe, positionPct: 100 / o.topN, marketMa: o.marketMa }, gross: null, market: o.market });
       drawCharts('factor', 'qf-equity', null, eq, bench);
       $('qf-years').innerHTML = yearsHtml(eq, bench);
     }

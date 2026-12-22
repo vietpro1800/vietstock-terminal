@@ -22,7 +22,7 @@ window.VST = window.VST || {};
   const ok = (v) => v != null && isFinite(v);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
   const nf = (v, d) => (ok(v) ? v.toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d }) : '–');
-  const sg = (v, d) => (ok(v) ? (v > 0 ? '+' : v < 0 ? '−' : '') + nf(Math.abs(v), d) : '–');
+  const sg = (v, d) => (ok(v) ? (v >= 0.5 * Math.pow(10, -d) ? '+' : v <= -0.5 * Math.pow(10, -d) ? '−' : '') + nf(Math.abs(v), d) : '–');
   const pc = (v, d) => (ok(v) ? sg(v * 100, d == null ? 1 : d) + '%' : '–');
   const cls = (v) => (v > 0 ? 'up' : v < 0 ? 'dn' : '');
   const px = (v) => nf(v, 2);
@@ -144,7 +144,7 @@ window.VST = window.VST || {};
 
   // ---------- Hình vẽ ----------
   function chart(r) {
-    const c = r.tech.chart, bars = c.bars, n = bars.length, W = 640, H = 500, VH = 78, R = 52;
+    const c = r.tech.chart, bars = c.bars, n = bars.length, W = 640, H = 610, VH = 90, R = 52;
     const lines = [['m20', c.ma20], ['m50', c.ma50], ['m200', c.ma200]];
     let lo = Infinity, hi = -Infinity, vm = 1;
     bars.forEach((b) => { lo = Math.min(lo, b.low); hi = Math.max(hi, b.high); vm = Math.max(vm, b.volume || 0); });

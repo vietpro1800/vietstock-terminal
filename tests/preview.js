@@ -1,7 +1,8 @@
 // Số liệu giả lập cho tests/preview.html (lặp lại được, không phải giá thật).
 (function () {
   const th = new URLSearchParams(location.search).get('theme');
-  if (th) document.documentElement.dataset.theme = th;
+  // theme.js đặt lại theo lựa chọn đã lưu sau khi trang nạp nên đặt thêm lần nữa, không ghi localStorage.
+  if (th) { const set = () => { document.documentElement.dataset.theme = th; }; set(); addEventListener('load', () => setTimeout(set, 30)); }
   let seed = 11;
   const r = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
   const nrm = () => (r() + r() + r() + r() - 2);
@@ -69,6 +70,7 @@
     const card = new VST.MarketTimingCard({ body: $('mtm'), note: $('mtm-note'), source: { getHistory: async () => long } });
     card.visible = true; card.start();
   }
+  if ($('mhl')) new VST.MarketHealthCard({ body: $('mhl'), note: $('mhl-note'), target: { breadth: 'bav', push: 'bav', highs: 'bav', timing: 'mtm', trend: 'mtm' }, collect: () => { const v = index.map((b, i) => Object.assign({}, b, { volume: 1e9 * (1 + (i * 37 % 10) / 10) })); return { index: v, series: VST.breadthAdv.series(VST.breadthAdv.counts({ dates: dates, syms: syms }), 'all', { hl: 250 }), timing: VST.marketTiming.run(v) }; } }).update();
   if ($('rsr')) new VST.RsRatingCard({ body: $('rsr'), note: $('rsr-note'), values: () => { const o = {}; U.all.forEach((s, i) => { o[s] = (i * 7919 % 300) * 1e8; }); return o; }, index: () => index.map((b, i) => ({ date: dates[i], close: b.close })) }).setStore({ dates: dates, syms: syms });
   if ($('sfl')) new VST.SectorFlowCard({ body: $('sfl'), note: $('sfl-note'), source: { load: async () => days }, dates: () => dates }).start();
 })();

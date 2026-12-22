@@ -9,7 +9,7 @@ window.VST = window.VST || {};
   const YEARS = 10, W = 1000, H = 230, VH = 52;
   const T = () => VST.marketTiming;
   const nf = (v, d) => v.toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d });
-  const pc = (v, d) => (v == null ? '–' : (v > 0 ? '+' : v < 0 ? '−' : '') + nf(Math.abs(v) * 100, d == null ? 1 : d) + '%');
+  const pc = (v, d) => (v == null ? '–' : (Math.abs(v) * 100 < 0.5 * Math.pow(10, -(d == null ? 1 : d)) ? '' : v > 0 ? '+' : '−') + nf(Math.abs(v) * 100, d == null ? 1 : d) + '%');
   const cls = (v) => (v > 0 ? 'up' : v < 0 ? 'down' : 'ref');
   const esc = (s) => (VST.escapeHtml ? VST.escapeHtml(s) : String(s));
   function dm(t, y) { const d = new Date((t + 7 * 3600) * 1000), p = (n) => String(n).padStart(2, '0'); return p(d.getUTCDate()) + '/' + p(d.getUTCMonth() + 1) + (y ? '/' + d.getUTCFullYear() : ''); }
@@ -47,7 +47,7 @@ window.VST = window.VST || {};
       });
     }
 
-    start() { this.ready = true; this.load(); }
+    start(now) { this.ready = true; if (now) this.visible = true; this.load(); }
     tick() { if (this.ready && this.visible && !this.busy && Date.now() - this.at >= (this.error ? 300000 : 3600000)) this.load(); }
 
     async load() {
@@ -72,6 +72,7 @@ window.VST = window.VST || {};
       if (l.length < 120) { this.o.body.innerHTML = '<p class="state-msg is-empty">Chưa đủ lịch sử VN-Index.</p>'; return; }
       this.res = T().run(l);
       this.st = T().stats(this.res);
+      if (this.o.onData) this.o.onData();
       this.render();
     }
 

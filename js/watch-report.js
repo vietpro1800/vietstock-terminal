@@ -7,8 +7,8 @@ window.VST = window.VST || {};
 (function () {
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
   const nf = (v, d) => (v == null || !isFinite(v) ? '–' : v.toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d }));
-  const pc = (v) => (v == null || !isFinite(v) ? '–' : (v > 0 ? '+' : v < 0 ? '−' : '') + nf(Math.abs(v) * 100, 1) + '%');
-  const cls = (v) => (v > 0 ? 'up' : v < 0 ? 'dn' : '');
+  const pc = (v) => (v == null || !isFinite(v) ? '–' : Math.abs(v) < 0.0005 ? '0,0%' : (v > 0 ? '+' : v < 0 ? '−' : '') + nf(Math.abs(v) * 100, 1) + '%');
+  const cls = (v) => (v >= 0.0005 ? 'up' : v <= -0.0005 ? 'dn' : '');
   const join = (a) => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' và ' + a[a.length - 1]);
   const ret = (b, k) => (b.length > k ? b[b.length - 1].close / b[b.length - 1 - k].close - 1 : null);
   const avg = (l) => { const a = l.filter((x) => x != null && isFinite(x)); return a.length ? a.reduce((x, y) => x + y, 0) / a.length : null; };

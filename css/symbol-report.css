@@ -31,7 +31,7 @@ body { font: 400 10px/1.45 var(--font); color: var(--ink); font-variant-numeric:
 dt { color: var(--dim); font-size: 9px; } .kv dd { font-weight: 700; font-size: 12px; }
 .cols { display: grid; grid-template-columns: minmax(0, 1.62fr) minmax(0, 1fr); gap: 10px; }
 .l, .r { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
-.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 9px; flex: 1; }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); gap: 9px; flex: 1; }
 .bx { padding: 7px 10px 8px; border: 1px solid var(--line); border-radius: 8px; min-width: 0; }
 .bx h2 { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; font-size: 11px; color: var(--navy); }
 .bx h2 small { font-size: 9.5px; font-weight: 600; color: var(--dim); } .bx h2 small.up { color: var(--up); } .bx h2 small.dn { color: var(--dn); }
@@ -71,8 +71,8 @@ tr:last-child td { border-bottom: 0; } td.n { text-align: right; font-weight: 60
 .wsc { display: inline-block; min-width: 24px; padding: 1px 4px; border-radius: 4px; text-align: center; color: #fff; background: #b98512; } .wsc.pos { background: var(--up); } .wsc.neg { background: var(--dn); }
 .wn { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: 20px; } .wn li { padding: 2px 0; break-inside: avoid; } .wn b { display: inline-block; min-width: 34px; }
 .wscroll { overflow-x: auto; }
-@media print { html, body { background: #fff; } .srp { margin: 0; box-shadow: none; width: 210mm; height: 296.5mm; min-height: 0; overflow: hidden; } }
-@media screen and (max-width: 719px) {
+@media print { html, body { background: #fff; } .srp { margin: 0; box-shadow: none; width: 210mm; min-height: 296mm; } .bx, .tx > div, .wt tr { break-inside: avoid; } }
+@media screen and (max-width: 829px) {
   body { font-size: 13px; } .srp { width: auto; min-height: 0; margin: 0; padding: 16px 14px; gap: 12px; }
   .top { flex-wrap: wrap; gap: 10px 16px; } .vd { flex: 1 1 100%; } .kv { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kv div { border-bottom: 1px solid var(--line); } .kv dd { font-size: 14px; white-space: normal; }
   .cols, .two, .tx { grid-template-columns: minmax(0, 1fr); } dt, .nt, .ba, .ax, .bb small, .br span, .dt { font-size: 11px; } .bx h2, .tx h2 { font-size: 14px; } .bx h2 small { font-size: 11px; }
