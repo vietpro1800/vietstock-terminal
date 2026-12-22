@@ -42,6 +42,11 @@
     macd: { label: 'MACD (12, 26)' },
     macdsig: { label: 'Đường tín hiệu MACD (9)' },
     macdhist: { label: 'Histogram MACD' },
+    adx: { label: 'ADX (sức mạnh xu hướng)', period: 14 },
+    atrpct: { label: 'ATR / giá (%)', period: 14 },
+    value: { label: 'GTGD phiên (tỷ đ)', vol: true },
+    valsma: { label: 'GTGD TB N phiên trước (tỷ đ)', period: 20, vol: true },
+    rs: { label: 'Mạnh hơn VN-Index N phiên (điểm %)', period: 60, index: true },
     const: { label: 'Số cố định', isConst: true },
   };
   const OPS = { gt: 'lớn hơn', lt: 'nhỏ hơn', xup: 'cắt lên', xdn: 'cắt xuống' };
@@ -136,6 +141,7 @@
         [c.a, c.b].forEach(function (o) {
           if (o.n) n = Math.max(n, o.n + 1);
           if (o.k.indexOf('macd') === 0) n = Math.max(n, 40);
+          if (o.k === 'adx') n = Math.max(n, 2 * o.n + 1);
         });
       });
     });
@@ -143,7 +149,7 @@
   }
 
   // Tính chuỗi giá trị của một toán hạng trên toàn bộ nến (có bộ nhớ đệm theo khóa).
-  function operandSeries(o, bars, cache) {
+  function operandSeries(o, bars, cache, ctx) {
     const key = o.k + ':' + (o.n || '') + ':' + (o.v != null ? o.v : '');
     let s = cache[key];
     if (!s) {
@@ -188,6 +194,39 @@
           }
           break;
         }
+        case 'adx': s = ind.dmi(col('high'), col('low'), close, o.n).adx; break;
+        case 'atrpct': {
+          const a = ind.atr(col('high'), col('low'), close, o.n);
+          s = a.map(function (v, i) { return v == null || !(close[i] > 0) ? null : v / close[i] * 100; });
+          break;
+        }
+        case 'value': s = bars.map(function (b) { return b.close * bt.PRICE_UNIT * b.volume / 1e9; }); break;
+        case 'valsma': {
+          // GTGD trung bình n phiên TRƯỚC phiên i (tỷ đồng).
+          const v = bars.map(function (b) { return b.close * bt.PRICE_UNIT * b.volume / 1e9; });
+          s = new Array(n).fill(null);
+          let sum = 0;
+          for (let i = 0; i < n; i++) {
+            if (i >= o.n) s[i] = sum / o.n;
+            sum += v[i];
+            if (i >= o.n) sum -= v[i - o.n];
+          }
+          break;
+        }
+        case 'rs': {
+          // % tăng n phiên của mã trừ % tăng n phiên của VN-Index (khớp theo ngày; thiếu VN-Index → null).
+          s = new Array(n).fill(null);
+          const idx = ctx && ctx.index;
+          if (!idx || !idx.length) break;
+          const im = new Map();
+          idx.forEach(function (b, k) { im.set(Math.floor((b.time + VN_OFFSET) / DAY), k); });
+          for (let i = o.n; i < n; i++) {
+            const a = im.get(Math.floor((bars[i].time + VN_OFFSET) / DAY)), b0 = im.get(Math.floor((bars[i - o.n].time + VN_OFFSET) / DAY));
+            if (a == null || b0 == null || !(bars[i - o.n].close > 0) || !(idx[b0].close > 0)) continue;
+            s[i] = (bars[i].close / bars[i - o.n].close - idx[a].close / idx[b0].close) * 100;
+          }
+          break;
+        }
         case 'const': s = new Array(n).fill(o.v); break;
         default: throw new QuantError('Toán hạng không hợp lệ.');
       }
@@ -225,7 +264,7 @@
     const n = bars.length;
     const parts = side.conds.map(function (c) {
       if (c.s != null) return strategySeries(c, bars, cache, ctx);
-      const a = operandSeries(c.a, bars, cache), b = operandSeries(c.b, bars, cache);
+      const a = operandSeries(c.a, bars, cache, ctx), b = operandSeries(c.b, bars, cache, ctx);
       const out = new Array(n).fill(false);
       for (let i = 0; i < n; i++) {
         const a1 = a[i], b1 = b[i];
@@ -256,7 +295,10 @@
   // Quy tắc có dùng chiến lược cần VN-Index không.
   function rulesNeedIndex(rules) {
     return ['entry', 'exit'].some(function (side) {
-      return rules[side].conds.some(function (c) { return c.s != null && bt.STRATEGIES[c.s] && !!bt.STRATEGIES[c.s].needsIndex; });
+      return rules[side].conds.some(function (c) {
+        if (c.s == null) return [c.a, c.b].some(function (o) { return o && OPERANDS[o.k] && OPERANDS[o.k].index; });
+        return bt.STRATEGIES[c.s] && !!bt.STRATEGIES[c.s].needsIndex;
+      });
     });
   }
 
@@ -266,7 +308,7 @@
   const SCALE = {
     close: 'price', open: 'price', high: 'price', low: 'price', sma: 'price', ema: 'price', hh: 'price', ll: 'price',
     bbu: 'price', bbl: 'price', volume: 'volume', volsma: 'volume', rsi: 'rsi', roc: 'pct', atr: 'range',
-    macd: 'macd', macdsig: 'macd', macdhist: 'macd',
+    macd: 'macd', macdsig: 'macd', macdhist: 'macd', adx: 'rsi', atrpct: 'pct', value: 'value', valsma: 'value', rs: 'pct',
   };
   const SCALE_HINT = {
     macd: 'MACD dao động quanh 0: muốn MACD dương thì so với Số cố định 0, muốn MACD cắt lên thì so với Đường tín hiệu MACD.',
@@ -274,6 +316,7 @@
     pct: 'ROC là phần trăm thay đổi giá: thường so với Số cố định như 0 hoặc 5.',
     volume: 'Khối lượng chỉ nên so với khối lượng, ví dụ 1,5 × KL TB 20 phiên trước.',
     range: 'ATR là biên độ giá: so với ATR khác hoặc Số cố định.',
+    value: 'GTGD tính theo tỷ đồng: so với GTGD TB hoặc Số cố định như 10.',
   };
   function scaleWarnings(rules) {
     const out = [];
@@ -389,8 +432,8 @@
       source: 'Sách "Trade Like a Stock Market Wizard" (2013).',
       rule: 'Mua khi giá trên SMA 50, SMA 50 trên SMA 150, SMA 150 trên SMA 200, giá cao hơn đáy 52 tuần ít nhất 30% và cách đỉnh ' +
         '52 tuần không quá 25%. Bán khi giá đóng cửa dưới SMA 50, cắt lỗ 8%.',
-      vn: 'Chưa có hai tiêu chí: SMA 200 đi lên ít nhất 1 tháng và sức mạnh giá tương đối (RS) từ 70 trở lên, vì bộ ghép quy tắc chưa ' +
-        'có hai thông số này. Minervini còn chờ nền giá co hẹp (VCP) rồi mới mua, ở đây mua ngay khi đủ điều kiện. Điều kiện bán ' +
+      vn: 'Sức mạnh giá tương đối (RS từ 70) làm gần đúng bằng "mạnh hơn VN-Index 120 phiên" dương; chưa có tiêu chí SMA 200 đi lên ' +
+        'ít nhất 1 tháng. Minervini còn chờ nền giá co hẹp (VCP) rồi mới mua, ở đây mua ngay khi đủ điều kiện. Điều kiện bán ' +
         'dưới SMA 50 là cách đơn giản hóa.',
       stopLoss: 8, marketMa: 200,
       rules: { entry: { join: 'and', conds: [
@@ -398,14 +441,15 @@
         { a: P('sma', 50), op: 'gt', b: P('sma', 150) },
         { a: P('sma', 150), op: 'gt', b: P('sma', 200) },
         { a: P('close'), op: 'gt', b: { k: 'll', n: 252, m: 1.3 } },
-        { a: P('close'), op: 'gt', b: { k: 'hh', n: 252, m: 0.75 } }] },
+        { a: P('close'), op: 'gt', b: { k: 'hh', n: 252, m: 0.75 } },
+        { a: P('rs', 120), op: 'gt', b: C(0) }] },
       exit: { join: 'and', conds: [{ a: P('close'), op: 'lt', b: P('sma', 50) }] } },
     },
     {
       id: 'oneil', kind: 'rules', name: 'Phá nền kiểu CAN SLIM (phần kỹ thuật)',
       author: 'William O\'Neil',
       source: 'Sách "How to Make Money in Stocks" (1988).',
-      rule: 'Mua khi giá vượt đỉnh 50 phiên trước, khối lượng cao hơn trung bình 50 phiên ít nhất 40% và giá trên SMA 200. ' +
+      rule: 'Mua khi giá vượt đỉnh 50 phiên trước, khối lượng cao hơn trung bình 50 phiên ít nhất 40%, giá trên SMA 200 và mạnh hơn VN-Index 120 phiên. ' +
         'Cắt lỗ 8%, chốt lời 25%, hoặc bán khi giá đóng cửa dưới SMA 50.',
       vn: 'Chưa có phần cơ bản C, A, N, S, I (tăng trưởng lợi nhuận quý và năm, sản phẩm mới, cung cầu cổ phiếu, tổ chức mua vào) ' +
         'vì web chưa có lịch sử báo cáo tài chính. Phần M (xu hướng chung của thị trường) làm gần đúng bằng bộ lọc "chỉ mua khi ' +
@@ -414,7 +458,8 @@
       rules: { entry: { join: 'and', conds: [
         { a: P('close'), op: 'gt', b: P('hh', 50) },
         { a: P('volume'), op: 'gt', b: VM(50, 1.4) },
-        { a: P('close'), op: 'gt', b: P('sma', 200) }] },
+        { a: P('close'), op: 'gt', b: P('sma', 200) },
+        { a: P('rs', 120), op: 'gt', b: C(0) }] },
       exit: { join: 'and', conds: [{ a: P('close'), op: 'lt', b: P('sma', 50) }] } },
     },
     {

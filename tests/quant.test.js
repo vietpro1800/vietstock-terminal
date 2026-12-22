@@ -292,15 +292,16 @@
       b.forEach(function (x, i) { x.volume = i % 9 === 0 ? 3e6 : 1e6; });
       bars[s] = b;
     });
+    const index = mk(Array.from({ length: 900 }, function () { return 1000; })); // VN-Index đứng yên cho toán hạng "mạnh hơn VN-Index"
     q.LIBRARY.filter(function (it) { return it.kind === 'rules'; }).forEach(function (it) {
       const rules = q.cleanRules(it.rules);
       eq(JSON.stringify(rules), JSON.stringify(q.cleanRules(rules)), it.id + ' chuẩn hóa ổn định');
-      const res = q.portfolio({ symbols: syms, bars: bars }, {
+      const res = q.portfolio({ symbols: syms, bars: bars, index: index }, {
         def: { mode: 'rules', rules: rules }, capital: 1e9, maxPositions: 4, positionPct: 0.25, start: T0 + 400 * DAY,
         stopLoss: (it.stopLoss || 0) / 100, takeProfit: (it.takeProfit || 0) / 100 });
       ok(res.equity.length > 100, it.id + ' đường vốn');
       let entries = 0;
-      syms.forEach(function (s) { entries += q.ruleSignals(rules, bars[s]).entry.filter(Boolean).length; });
+      syms.forEach(function (s) { entries += q.ruleSignals(rules, bars[s], { index: index }).entry.filter(Boolean).length; });
       ok(entries > 0, it.id + ' không có tín hiệu mua nào');
       ok(q.normalizeConfig({ mode: 'rules', rules: rules, capital: 1e8, stopLoss: it.stopLoss, takeProfit: it.takeProfit }), it.id + ' lưu được');
     });
@@ -608,6 +609,25 @@
     eq(r[0].value, 1000);
     eq(r[1].value, 500 * 1.2 + 500 * 1, 'thiếu điểm giữ giá trị trước');
     eq(r[2].value, 500 * 1.5 + 500 * 0.5);
+  });
+
+  test('Toán hạng mới: ADX, ATR %, GTGD, mạnh hơn VN-Index', function () {
+    const n = 120;
+    const bars = mk(Array.from({ length: n }, function (_, i) { return 10 + i * 0.1; }), T0, 2e6);
+    const idx = mk(Array.from({ length: n }, function () { return 1000; }));
+    const rules = { entry: { join: 'and', conds: [
+      { a: { k: 'rs', n: 20 }, op: 'gt', b: { k: 'const', v: 5 } },
+      { a: { k: 'adx', n: 14 }, op: 'gt', b: { k: 'const', v: 20 } },
+      { a: { k: 'valsma', n: 20 }, op: 'gt', b: { k: 'const', v: 1 } },
+      { a: { k: 'atrpct', n: 14 }, op: 'lt', b: { k: 'const', v: 10 } }] },
+      exit: { join: 'and', conds: [{ a: { k: 'value' }, op: 'lt', b: { k: 'const', v: 0 } }] } };
+    const cr = q.cleanRules(rules);
+    ok(q.rulesNeedIndex(cr), 'cần VN-Index');
+    const sig = q.ruleSignals(cr, bars, { index: idx });
+    ok(sig.entry.some(Boolean), 'có tín hiệu mua khi mã tăng mạnh hơn chỉ số đứng yên');
+    const none = q.ruleSignals(cr, bars, {});
+    ok(!none.entry.some(Boolean), 'thiếu VN-Index thì không báo');
+    eq(q.scaleWarnings(cr).length, 0, 'không cảnh báo thang đo');
   });
 
   // ---------- Báo cáo ----------

@@ -74,6 +74,33 @@
     });
     return Object.keys(g).map((k) => ({ left: g[k].left, mean: g[k].sum / g[k].n, abs: g[k].abs / g[k].n, n: g[k].n })).filter((x) => x.n >= 3).sort((a, b) => b.left - a.left);
   }
+  // Ngày đáo hạn trong quá khứ: chỉ số VN30 đi thế nào. bars = nến ngày VN30 (cũ → mới).
+  // → { list: [{ date, chg, range, next5 }] mới trước, avg: { chg, abs, range, next5, up }, normal: { abs, range } (các ngày thường cùng giai đoạn) } hoặc null.
+  // chg = đóng cửa so hôm trước, range = (cao − thấp) / đóng cửa hôm trước, next5 = 5 phiên sau đó.
+  function expiryStudy(bars, count) {
+    const at = {}; (bars || []).forEach((b, i) => { at[iso(b.time * 1000 + VN)] = i; });
+    if (!bars || bars.length < 60) return null;
+    const last = new Date(bars[bars.length - 1].time * 1000 + VN); let y = last.getUTCFullYear(), m = last.getUTCMonth() + 1;
+    const list = [], isX = {};
+    while (list.length < (count || 36)) {
+      const k = iso(lastTradingDay(y, m)), i = at[k];
+      if (i >= 1) { const p = bars[i - 1].close, b = bars[i]; isX[i] = 1; list.push({ date: k, chg: b.close / p - 1, range: (b.high - b.low) / p, next5: bars[i + 5] ? bars[i + 5].close / b.close - 1 : null }); }
+      if (--m < 1) { m = 12; y--; }
+      if (Date.UTC(y, m - 1, 1) < bars[0].time * 1000 - 40 * DAY) break;
+    }
+    if (list.length < 3) return null;
+    const mean = (a) => (a.length ? a.reduce((p, x) => p + x, 0) / a.length : null), from = at[list[list.length - 1].date], nor = [];
+    for (let i = from; i < bars.length; i++) if (!isX[i]) nor.push({ abs: Math.abs(bars[i].close / bars[i - 1].close - 1), range: (bars[i].high - bars[i].low) / bars[i - 1].close });
+    return { list: list, avg: { chg: mean(list.map((x) => x.chg)), abs: mean(list.map((x) => Math.abs(x.chg))), range: mean(list.map((x) => x.range)), next5: mean(list.filter((x) => x.next5 != null).map((x) => x.next5)), up: list.filter((x) => x.chg > 0).length / list.length },
+      normal: { abs: mean(nor.map((x) => x.abs)), range: mean(nor.map((x) => x.range)) } };
+  }
+  // Lưu dần khối lượng mở theo ngày: { 'YYYY-MM-DD': { mã: oi } } (tối đa 120 ngày).
+  function addOi(hist, snap) {
+    const h = Object.assign({}, hist); if (!snap || !snap.date) return h;
+    h[snap.date] = {}; snap.contracts.forEach((c) => { if (c.oi != null) h[snap.date][c.code] = c.oi; });
+    Object.keys(h).sort().slice(0, -120).forEach((k) => { delete h[k]; });
+    return h;
+  }
   // Trung bình, độ lệch chuẩn, z-score, phân vị của basis cuối trong n điểm gần nhất.
   function basisStats(series, n) {
     const a = (n ? series.slice(-n) : series).map((x) => x.basis);
@@ -148,7 +175,7 @@
   }
 
   VST.futures = { ALIAS: ALIAS, lastTradingDay: lastTradingDay, code: code, contracts: contracts, sessionsLeft: sessionsLeft, fairValue: fairValue,
-    basisSeries: basisSeries, byExpiry: byExpiry, basisStats: basisStats, describeBasis: describeBasis, trade: trade, sizing: sizing, hedge: hedge, parseSsi: parseSsi, iso: iso };
+    basisSeries: basisSeries, byExpiry: byExpiry, expiryStudy: expiryStudy, addOi: addOi, basisStats: basisStats, describeBasis: describeBasis, trade: trade, sizing: sizing, hedge: hedge, parseSsi: parseSsi, iso: iso };
   // Khối lượng mở và giao dịch khối ngoại phiên 22/12/2026 (chép từ bảng giá SSI, cùng lý do với js/warrants-data.js).
   VST.futuresSnapshot = { date: '2026-12-22', vn30: 1712.07, contracts: [
     { code: '41I1H1000', oi: 31908, price: 1705, ref: 1708.2, vol: 256554, value: 43733667620000, bu: 123857, sd: 132697, fBuy: 6555, fSell: 5242 },
