@@ -290,6 +290,10 @@ window.VST = window.VST || {};
 
   async function signOut() {
     try { await client.auth.signOut({ scope: 'local' }); } catch (e) { /* vẫn chuyển trang */ }
+    // Xóa số liệu FiinPro giữ trên máy (Xếp hạng cơ bản của admin); quá 1 giây thì thôi chờ.
+    try {
+      if (VST.PowerrankStore) await Promise.race([VST.PowerrankStore.forget(), new Promise((r) => setTimeout(r, 1000))]);
+    } catch (e) { /* vẫn chuyển trang */ }
     redirect(pageUrl('login.html'));
   }
 
@@ -308,7 +312,7 @@ window.VST = window.VST || {};
     { id: 'rrg', label: 'RRG', desc: 'Sức mạnh tương đối các ngành' },
     { id: 'quant', label: 'Quant', desc: 'Backtest, xếp hạng 52 chiến lược, cảnh báo mua bán và cảnh báo giá, mã báo mua hôm nay, lọc mã, xoay vòng nhân tố' },
     { id: 'patterns', label: 'Quét mẫu hình', tab: 'Mẫu hình', desc: 'Quét cả sàn: cờ, cốc tay cầm, VCP, hai đáy, phân kỳ, mẫu nến, nổ khối lượng; xác suất quá khứ từng mẫu', perm: 'quant' },
-    { id: 'lab', label: 'Phòng phân tích', desc: 'Mùa vụ theo tháng, quanh Tết; tương quan nhiều mã, ngành, beta; tối ưu danh mục, giả lập Monte Carlo', perm: 'quant' },
+    { id: 'lab', label: 'Phòng phân tích', desc: 'Mùa vụ theo tháng, quanh Tết; tương quan nhiều mã, ngành, beta; tối ưu danh mục; định giá DCF, P/E, Graham; khối lượng vào lệnh, cắt lỗ; tích sản, lãi kép', perm: 'quant' },
     { id: 'warrants', label: 'Chứng quyền & Phái sinh', tab: 'CW & Phái sinh', desc: 'Bảng chứng quyền: hòa vốn, đòn bẩy, định giá Black-Scholes, tính kịch bản; hợp đồng tương lai VN30: basis, đáo hạn, ký quỹ', perm: 'quant' },
     { id: 'paper', label: 'Danh mục giả lập', desc: 'Giao dịch giả lập theo chiến lược' },
     { id: 'reader', label: 'Đọc báo', desc: 'Tin tài chính trong và ngoài nước', markets: ['vn', 'fx', 'cr'] },
@@ -316,17 +320,17 @@ window.VST = window.VST || {};
     { id: 'forex', label: 'Forex & Vàng', tab: 'Tổng quan', desc: 'Tỷ giá, sức mạnh tiền tệ, vàng, lãi suất, lịch kinh tế', markets: ['fx'] },
     { id: 'fx-quant', label: 'Quant Forex & Vàng', tab: 'Quant', desc: 'Backtest cả rổ hoặc một cặp (đòn bẩy, bán khống), xếp hạng chiến lược, cảnh báo mua bán và cảnh báo giá, lọc cặp tiền và vàng, xoay vòng nhân tố', markets: ['fx'], perm: 'forex' },
     { id: 'fx-patterns', label: 'Quét mẫu hình Forex & Vàng', tab: 'Mẫu hình', desc: 'Quét mẫu hình giá, giao cắt MA, phân kỳ trên cặp tiền và vàng', markets: ['fx'], perm: 'forex' },
-    { id: 'fx-lab', label: 'Phòng phân tích Forex & Vàng', tab: 'Phòng phân tích', desc: 'Mùa vụ, tương quan, tối ưu danh mục cặp tiền, vàng, dầu', markets: ['fx'], perm: 'forex' },
+    { id: 'fx-lab', label: 'Phòng phân tích Forex & Vàng', tab: 'Phòng phân tích', desc: 'Mùa vụ, tương quan, tối ưu danh mục, khối lượng vào lệnh, tích sản vàng', markets: ['fx'], perm: 'forex' },
     { id: 'crypto', label: 'Coin', tab: 'Tổng quan', desc: 'Tiền mã hóa: giá realtime, sợ hãi tham lam, bản đồ nhiệt, funding', markets: ['cr'] },
     { id: 'cr-quant', label: 'Quant Coin', tab: 'Quant', desc: 'Backtest cả rổ hoặc một coin (đòn bẩy, bán khống), xếp hạng chiến lược, cảnh báo mua bán và cảnh báo giá, lọc coin, xoay vòng nhân tố', markets: ['cr'], perm: 'crypto' },
     { id: 'cr-patterns', label: 'Quét mẫu hình Coin', tab: 'Mẫu hình', desc: 'Quét mẫu hình giá, nến, phân kỳ, khối lượng trên top coin; xác suất quá khứ', markets: ['cr'], perm: 'crypto' },
-    { id: 'cr-lab', label: 'Phòng phân tích Coin', tab: 'Phòng phân tích', desc: 'Mùa vụ, tương quan, tối ưu danh mục coin', markets: ['cr'], perm: 'crypto' },
+    { id: 'cr-lab', label: 'Phòng phân tích Coin', tab: 'Phòng phân tích', desc: 'Mùa vụ, tương quan, tối ưu danh mục, khối lượng vào lệnh, giá cháy, tích sản coin', markets: ['cr'], perm: 'crypto' },
     { id: 'us', label: 'Chứng khoán Mỹ', tab: 'Tổng quan', desc: 'Chỉ số Mỹ, độ rộng S&P 500, ngành, top tăng giảm, tổng quan từng mã', markets: ['us'] },
     { id: 'us-heatmap', label: 'Bản đồ nhiệt Mỹ', tab: 'Bản đồ nhiệt', desc: 'S&P 500, Nasdaq 100 theo ngành, diện tích theo vốn hóa', markets: ['us'], perm: 'us' },
     { id: 'us-rrg', label: 'RRG Mỹ', tab: 'RRG', desc: 'Sức mạnh tương đối 11 ngành và cổ phiếu Mỹ so với S&P 500', markets: ['us'], perm: 'us' },
     { id: 'us-quant', label: 'Quant Chứng khoán Mỹ', tab: 'Quant', desc: 'Backtest, xếp hạng chiến lược, cảnh báo mua bán và cảnh báo giá, lọc cổ phiếu Mỹ, xoay vòng nhân tố', markets: ['us'], perm: 'us' },
     { id: 'us-patterns', label: 'Quét mẫu hình Mỹ', tab: 'Mẫu hình', desc: 'Quét mẫu hình giá, nến, phân kỳ, khối lượng trên Nasdaq 100, S&P 500; xác suất quá khứ', markets: ['us'], perm: 'us' },
-    { id: 'us-lab', label: 'Phòng phân tích Chứng khoán Mỹ', tab: 'Phòng phân tích', desc: 'Mùa vụ, tương quan, beta, tối ưu danh mục cổ phiếu, ETF Mỹ', markets: ['us'], perm: 'us' },
+    { id: 'us-lab', label: 'Phòng phân tích Chứng khoán Mỹ', tab: 'Phòng phân tích', desc: 'Mùa vụ, tương quan, beta, tối ưu danh mục, định giá, vị thế, tích sản cổ phiếu, ETF Mỹ', markets: ['us'], perm: 'us' },
     { id: 'us-paper', label: 'Danh mục giả lập Mỹ', tab: 'Danh mục giả lập', desc: 'Giao dịch giả lập cổ phiếu, ETF Mỹ theo chiến lược', markets: ['us'], perm: 'paper', also: 'us' },
     { id: 'temple', label: 'Khấn mã', desc: 'Thắp nhang, gõ mõ, xin xăm, gieo quẻ tử vi' },
     { id: 'admin', label: 'Quản trị', desc: 'Duyệt, khóa và cấp quyền tài khoản', admin: true },

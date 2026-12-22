@@ -579,6 +579,27 @@
     eq(q.regimeSplit(curve, idx.slice(0, 10), 50), null);
   });
 
+  test('Lọc từng mã kiểu Clenow', function () {
+    const up = mk(Array.from({ length: 130 }, function (_, i) { return 10 + i * 0.05; }));
+    ok(q.stockOk(up, 129, 'ma'), 'trên SMA100');
+    ok(!q.stockOk(up, 50, 'ma'), 'chưa đủ 100 phiên');
+    const gap = up.map(function (b) { return Object.assign({}, b); });
+    gap[120].close = gap[119].close * 1.2;
+    ok(q.stockOk(gap, 125, 'ma') && !q.stockOk(gap, 125, 'magap'), 'nhảy giá 20% bị loại');
+  });
+
+  test('Phân tích lệnh theo lý do bán và theo mã', function () {
+    const tr = [
+      { symbol: 'A', reason: 'signal', pnl: 100, pnlPct: 0.1 }, { symbol: 'A', reason: 'stop', pnl: -30, pnlPct: -0.05 },
+      { symbol: 'B', reason: 'signal', pnl: -20, pnlPct: -0.02 }, { symbol: 'C', reason: 'signal', pnl: -10, pnlPct: -0.01 },
+      { symbol: 'D', reason: 'signal', pnl: -5, pnlPct: -0.01 }, { symbol: 'E', reason: 'take', pnl: 5, pnlPct: 0.02, open: true },
+    ];
+    const b = q.breakdown(tr);
+    eq(b.byReason[0].reason, 'signal'); eq(b.byReason[0].n, 4);
+    eq(b.best[0].symbol, 'A'); eq(b.worst[0].symbol, 'B');
+    ok(b.topShare > 1, 'các mã khác cộng lại lỗ');
+  });
+
   // ---------- Báo cáo ----------
   const failed = results.filter(function (r) { return !r.ok; });
   if (isNode) {

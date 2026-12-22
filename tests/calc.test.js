@@ -108,5 +108,12 @@ t('Lãi kép: khớp công thức, giải ngược, rút dần', () => {
   assert.strictEqual(C.drawdown({ start: 120, spend: 10, rate: 0, inflation: 0 }).months, 12);
   assert.ok(C.drawdown({ start: 1000, spend: 1, rate: 0.08, inflation: 0.04 }).forever);
 });
+t('ATR và các mức cắt lỗ gợi ý nằm đúng phía', () => {
+  const bars = []; for (let i = 0; i < 80; i++) bars.push({ time: i, open: 100, high: 102, low: 98, close: 100 });
+  near(C.atr(bars, 14), 4, 1e-9); assert.strictEqual(C.atr(bars.slice(0, 5), 14), null);
+  const a = C.stopLevels(bars, 100, 1), b = C.stopLevels(bars, 100, -1);
+  assert.ok(a.length >= 5 && a.every((x) => x.price < 100)); assert.ok(b.length >= 5 && b.every((x) => x.price > 100));
+  near(a.find((x) => x.id === 'atr2').price, 92, 1e-9);
+});
 console.log(n + '/' + (n + bad) + ' đạt');
 process.exit(bad ? 1 : 0);

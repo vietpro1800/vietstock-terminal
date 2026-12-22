@@ -203,6 +203,37 @@
     return out;
   }
 
+  // ATR (Wilder) nến cuối.
+  function atr(bars, n) {
+    n = n || 14;
+    if (!bars || bars.length < n + 1) return null;
+    let a = 0;
+    for (let i = 1; i < bars.length; i++) {
+      const b = bars[i], c = bars[i - 1].close, tr = Math.max(b.high - b.low, Math.abs(b.high - c), Math.abs(b.low - c));
+      a = i <= n ? a + tr / n : (a * (n - 1) + tr) / n;
+    }
+    return a;
+  }
+  // Các mức cắt lỗ thường dùng tính từ nến ngày: bội số ATR, đáy / đỉnh N phiên, đường trung bình. side 1 mua, −1 bán khống.
+  // → [{ id, label, price }] chỉ gồm mức nằm đúng phía của giá vào.
+  function stopLevels(bars, entry, side) {
+    const a = atr(bars, 14), out = [], s = side === -1 ? -1 : 1;
+    if (!bars || !bars.length) return out;
+    const add = function (id, label, price) { if (price > 0 && (entry - price) * s > entry * 0.002) out.push({ id: id, label: label, price: price }); };
+    if (a) [1.5, 2, 3].forEach(function (k) { add('atr' + k, String(k).replace('.', ',') + ' lần biên độ TB ngày', entry - s * k * a); });
+    [10, 20].forEach(function (n) {
+      if (bars.length < n) return;
+      const w = bars.slice(-n);
+      add('ext' + n, (s === 1 ? 'Dưới đáy ' : 'Trên đỉnh ') + n + ' phiên', s === 1 ? Math.min.apply(null, w.map(function (b) { return b.low; })) * 0.995 : Math.max.apply(null, w.map(function (b) { return b.high; })) * 1.005);
+    });
+    [20, 50].forEach(function (n) {
+      if (bars.length < n) return;
+      const m = bars.slice(-n).reduce(function (x, b) { return x + b.close; }, 0) / n;
+      add('ma' + n, (s === 1 ? 'Dưới' : 'Trên') + ' đường trung bình ' + n + ' phiên', m * (1 - s * 0.01));
+    });
+    return out;
+  }
+
   // Giá cháy tài khoản xấp xỉ của vị thế ký quỹ riêng (isolated): lỗ = ký quỹ − ký quỹ duy trì.
   function liquidation(entry, lev, side, maint) { return entry * (1 - side * (1 / lev - (maint || 0))); }
 
@@ -323,7 +354,7 @@
   VST.calc = {
     METHODS: METHODS, growthPath: growthPath, dcf: dcf, impliedGrowth: impliedGrowth, sensitivity: sensitivity, grahamNumber: grahamNumber, grahamGrowth: grahamGrowth, ddm: ddm, pbRoe: pbRoe,
     valueAll: valueAll, blend: blend, fromHistory: fromHistory, peSeries: peSeries,
-    position: position, liquidation: liquidation, floorGap: floorGap, average: average, needQty: needQty, losingStreak: losingStreak, kelly: kelly, expectancy: expectancy, streakProb: streakProb,
+    position: position, atr: atr, stopLevels: stopLevels, liquidation: liquidation, floorGap: floorGap, average: average, needQty: needQty, losingStreak: losingStreak, kelly: kelly, expectancy: expectancy, streakProb: streakProb,
     simulateTrades: simulateTrades, margin: margin,
     compound: compound, monthsTo: monthsTo, monthlyFor: monthlyFor, rateFor: rateFor, drawdown: drawdown,
   };

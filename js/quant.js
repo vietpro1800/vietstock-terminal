@@ -477,9 +477,9 @@
       source: 'Sách "Stocks on the Move" (2015).',
       rule: 'Xếp hạng theo độ dốc hồi quy log giá 90 phiên (quy ra năm) nhân R², mua nhóm đứng đầu.',
       vn: 'Bản gốc đổi danh mục hằng tuần, chỉ mua mới khi chỉ số trên SMA 200, loại mã dưới SMA 100 hoặc có phiên nhảy giá quá 15%, ' +
-        'và chia vốn theo ATR. Ở đây đổi hằng tháng, chia vốn đều; bộ lọc "chỉ mua mới khi VN-Index trên MA200" đã bật sẵn, ' +
-        'chưa có bộ lọc SMA 100 và nhảy giá 15%.',
-      weights: { trend: 100 }, topN: 10, marketMa: 200,
+        'và chia vốn theo ATR. Ở đây đổi hằng tuần, chia vốn đều; đã bật sẵn bộ lọc "chỉ mua mới khi VN-Index trên MA200", ' +
+        'loại mã dưới SMA 100 và mã có phiên thay đổi quá 15% trong 90 phiên. Chưa chia vốn theo ATR.',
+      weights: { trend: 100 }, topN: 10, marketMa: 200, rebalance: 'week', stockFilter: 'magap',
     },
     {
       id: 'lowvol', kind: 'factor', name: 'Cổ phiếu biến động thấp',
@@ -951,6 +951,25 @@
     return { n: n || 200, up: { days: acc.up.days, ann: ann(acc.up) }, down: { days: acc.down.days, ann: ann(acc.down) } };
   }
 
+  // Phân tích lệnh đã đóng: theo lý do bán ({ reason, n, avg (lãi% TB), pnl (tổng tiền) }) và theo mã (5 mã lãi nhiều nhất, 5 mã lỗ
+  // nhiều nhất), topShare = phần lãi ròng đến từ 3 mã tốt nhất (> 1 nghĩa là các mã khác cộng lại lỗ).
+  function breakdown(trades) {
+    const closed = (trades || []).filter(function (t) { return !t.open; });
+    const r = {}, sy = {};
+    closed.forEach(function (t) {
+      const a = r[t.reason] || (r[t.reason] = { reason: t.reason, n: 0, sumPct: 0, pnl: 0 });
+      a.n++; a.sumPct += t.pnlPct; a.pnl += t.pnl;
+      sy[t.symbol] = (sy[t.symbol] || 0) + t.pnl;
+    });
+    const byReason = Object.keys(r).map(function (k) { const a = r[k]; return { reason: k, n: a.n, avg: a.sumPct / a.n, pnl: a.pnl }; })
+      .sort(function (a, b) { return b.n - a.n; });
+    const syms = Object.keys(sy).map(function (k) { return { symbol: k, pnl: sy[k] }; }).sort(function (a, b) { return b.pnl - a.pnl; });
+    const total = syms.reduce(function (a, x) { return a + x.pnl; }, 0);
+    const top3 = syms.slice(0, 3).reduce(function (a, x) { return a + Math.max(0, x.pnl); }, 0);
+    return { byReason: byReason, best: syms.slice(0, 5), worst: syms.slice(-5).reverse().filter(function (x) { return x.pnl < 0; }),
+      symbols: syms.length, total: total, topShare: total > 0 && syms.length > 3 ? top3 / total : null };
+  }
+
   // ---------- Monte Carlo trên các lệnh đã đóng ----------
   // Lấy mẫu có hoàn lại `n` lần chuỗi lệnh (cùng số lệnh), mỗi lệnh làm vốn thay đổi fraction × lãi% của lệnh (fraction =
   // tỷ trọng mỗi lệnh). Gần đúng: bỏ qua việc nhiều lệnh chạy song song. Trả về phân vị lợi nhuận cuối, sụt giảm tối đa và
@@ -1216,12 +1235,28 @@
     return out;
   }
 
+  // Lọc từng mã kiểu Clenow ở phiên i: 'ma' = giá đóng cửa trên SMA 100; 'magap' = thêm điều kiện 90 phiên gần nhất không có
+  // phiên nào giá đóng cửa thay đổi quá 15% (thường là tin bất thường, động lượng không bền).
+  function stockOk(bars, i, mode) {
+    if (i == null || i < 100) return false;
+    let s = 0;
+    for (let j = i - 99; j <= i; j++) s += bars[j].close;
+    if (!(bars[i].close > s / 100)) return false;
+    if (mode === 'magap') {
+      for (let j = Math.max(1, i - 89); j <= i; j++) {
+        const pc = bars[j - 1].close;
+        if (pc > 0 && Math.abs(bars[j].close / pc - 1) > 0.15) return false;
+      }
+    }
+    return true;
+  }
+
   // Backtest xoay vòng: đầu mỗi tháng chọn top N theo điểm nhân tố tính bằng giá đóng cửa phiên cuối tháng trước,
   // khớp ở giá mở cửa phiên đầu tháng. Bán mã rời top (khi đã qua T+2), giữ nguyên mã còn trong top, mã mới chia đều
   // phần tiền còn lại, tối đa (giá trị danh mục / N) mỗi mã. Lô 100, phí, thuế như backtest.
   // opts: { capital, costs, start, end?, topN, weights, minValue, slippage, maxParticipation, bands, settleAfternoon,
   //   marketMa, marketExit, rebalance ('week' | 'month' | 'quarter', mặc định month), absMomentum (chỉ giữ mã có động lượng
-  //   dương, chỗ trống để tiền mặt) } — các tùy chọn khớp lệnh / bộ lọc giống portfolio(). Chỉ số dưới SMA: không mua mã mới (giữ mã còn trong top),
+  //   dương, chỗ trống để tiền mặt), stockFilter ('' | 'ma' | 'magap', xem stockOk) } — các tùy chọn khớp lệnh / bộ lọc giống portfolio(). Chỉ số dưới SMA: không mua mã mới (giữ mã còn trong top),
   //   marketExit thì bán hết, giữ tiền đến khi chỉ số trở lại trên SMA (cách của Clenow, Antonacci).
   function rotation(data, opts) {
     const costs = Object.assign({}, bt.DEFAULT_COSTS, opts.costs || {});
@@ -1323,6 +1358,11 @@
         const ranked = combine(raw, cw.historyWeights, el.map(function (e) { return e.s; }));
         target = ranked.slice(0, topN).map(function (r) { return r.symbol; });
         if (opts.absMomentum) target = target.filter(function (s) { const m = raw.momentum[s]; return m != null && m > 0; });
+        if (opts.stockFilter) {
+          const iOf = {};
+          el.forEach(function (e) { iOf[e.s] = e.i; });
+          target = target.filter(function (s) { return stockOk(info[s].bars, iOf[s], opts.stockFilter); });
+        }
         const up = trendAt(trend, trendTimes, t);
         if (!up) {
           stats.market++;
@@ -1520,6 +1560,8 @@
     monteCarlo: monteCarlo,
     consistency: consistency,
     regimeSplit: regimeSplit,
+    breakdown: breakdown,
+    stockOk: stockOk,
     optCandidates: optCandidates,
     wfoSplits: wfoSplits,
     optScore: optScore,

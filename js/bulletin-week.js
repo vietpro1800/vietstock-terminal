@@ -10,7 +10,7 @@ window.VST = window.VST || {};
 
 (function () {
   const nf = (v, d) => v.toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d });
-  const pc = (r, d) => (r > 0 ? '+' : r < 0 ? '−' : '') + nf(Math.abs(r) * 100, d == null ? 2 : d) + '%';
+  const pc = (r, d) => (Math.abs(r) * 100 < 0.5 * Math.pow(10, -(d == null ? 2 : d)) ? '' : r > 0 ? '+' : '−') + nf(Math.abs(r) * 100, d == null ? 2 : d) + '%';
   const sg = (v, d) => (v > 0 ? '+' : v < 0 ? '−' : '') + nf(Math.abs(v), d);
   const dm = (k) => k.slice(8, 10) + '/' + k.slice(5, 7);
   const join = (a) => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' và ' + a[a.length - 1]);
