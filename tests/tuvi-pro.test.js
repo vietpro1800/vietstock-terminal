@@ -161,5 +161,45 @@ test('ngày giao dịch: chỉ ngày thường, mua có thứ tự, mã hợp ng
   eq(P.symbolFit('Thổ', 'Ngân hàng', 'VCB').rel, 'sinh');
 });
 
+
+test('tam phương, cách cục, vận 12 tháng', function () {
+  eq(P.tamPhuong(2).join(','), '2,6,10,8');
+  const cp = P.chartPro({ y: 1984, m: 2, d: 2, hour: 0, male: true }, { nowMs: NOW });
+  const pats = P.patterns(cp);
+  ok(Array.isArray(pats));
+  pats.forEach((x) => ok(x.name && x.text && /good|mid|bad/.test(x.tone)));
+  // Mệnh có Thất Sát / Phá Quân / Tham Lang → Sát Phá Tham.
+  const spt = ['Thất Sát', 'Phá Quân', 'Tham Lang'].some((s) => cp.stars[s] === cp.menh);
+  eq(pats.some((x) => x.name === 'Sát Phá Tham'), spt);
+  const mo = P.months(cp);
+  eq(mo.list.length, 12);
+  eq(new Set(mo.list.map((x) => x.chi)).size, 12);
+  // Đẩu quân: từ lưu Thái Tuế Ngọ (6) nghịch đến tháng 1 (0 bước), thuận giờ Tý (0) → Ngọ.
+  eq(mo.dauQuan, 6);
+  eq(mo.list[0].canChi, 'Canh Dần'); // tháng Giêng năm Bính Ngọ
+  mo.list.forEach((x) => ok(x.score >= 10 && x.score <= 95));
+});
+
+test('xem tuổi hai người', function () {
+  const r = P.couple({ y: 1998, m: 3, d: 15, hour: 4, male: false }, { y: 1995, m: 5, d: 5, hour: 0, male: true });
+  eq(r.items.length, 5);
+  ok(r.items.some((x) => /lục hợp/.test(x.text)), 'Dần – Hợi lục hợp');
+  ok(r.items.some((x) => /Ngũ quỷ/.test(x.text)), 'Tốn gặp Khôn là Ngũ quỷ');
+  ok(r.score >= 0 && r.score <= 10);
+  eq(P.couple(null, { y: 1995, m: 5, d: 5, hour: 0 }), null);
+});
+
+test('chọn ngày theo việc', function () {
+  const list = P.pickDays(2027, 1, 'open', null);
+  eq(list.length, 31);
+  list.filter((x) => x.ok).forEach((x) => {
+    ok(x.day.than.good, 'hoàng đạo');
+    ok(['Khai', 'Mãn', 'Thành'].indexOf(x.day.truc.name) >= 0, 'trực hợp');
+    eq(x.day.ky.length, 0);
+  });
+  const trade = P.pickDays(2027, 1, 'trade', { y: 1998, m: 3, d: 15, hour: 4, male: false });
+  trade.filter((x) => x.ok).forEach((x) => { ok(x.day.weekday >= 1 && x.day.weekday <= 5); ok(x.day.xung.chi !== 2, 'không xung tuổi Dần'); });
+});
+
 console.log((fail ? '✗' : '✓') + ' tuvi-pro: ' + pass + ' đạt, ' + fail + ' lỗi');
 if (fail) process.exit(1);
