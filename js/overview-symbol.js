@@ -63,6 +63,9 @@ window.VST = window.VST || {};
       // Dải định giá kiểu Price Bands (js/pe-bands-card.js, chế độ 'symbol'): cổ phiếu và VN-Index; tự tải nến từ 2000 + lịch sử P/E, P/B.
       this.vbCard = VST.PeBandsCard && $('ov-s-vbbody') ? new VST.PeBandsCard({ body: $('ov-s-vbbody'), note: $('ov-s-vbnote'),
         source: opts.source, vals: opts.vals, fiin: opts.fiin, mode: 'symbol', indexSymbol: this.cfg.backtest.indexSymbol }) : null;
+      // Mẫu hình kỹ thuật của mã (js/pattern-card.js): dùng nến 5 năm đã tải.
+      this.patCard = VST.PatternCard && $('ov-s-patbody') ? new VST.PatternCard({ body: $('ov-s-patbody'), note: $('ov-s-patnote'),
+        statKey: 'vst.patterns.v1.stats', scanPage: opts.canScan ? 'patterns.html' : null }) : null;
     }
 
     kind(sym) {
@@ -104,6 +107,7 @@ window.VST = window.VST || {};
       if ($('ov-s-report')) $('ov-s-report').hidden = this.kind(symbol) !== 'stock';
       this.renderAll();
       if (this.fgCard) this.fgCard.reset(symbol);
+      if (this.patCard) this.patCard.reset(symbol);
       if (this.vbCard) this.vbCard.reset(symbol, this.kind(symbol));
       if (this.o.snow) this.o.snow.setSymbol(symbol); // bông tuyết điểm cơ bản (js/snowflake-view.js)
       this.newsView.setSymbol(symbol, this.kind() === 'deriv' ? ['phái sinh', 'VN30F', 'hợp đồng tương lai'] : null, symbol);
@@ -138,6 +142,7 @@ window.VST = window.VST || {};
         this.o.onStatus('error', 'Lỗi tải ' + sym);
       }
       this.renderAll();
+      if (this.patCard) this.patCard.setBars(sym, this.bars);
       if (this.fgCard) this.fgCard.setSeries(sym, this.bars, this.index && this.index.bars, sym === idx);
       if (this.o.snow) this.o.snow.rerender();
       if (!this.peers || this.peers.symbol !== sym) this.loadPeers(token);

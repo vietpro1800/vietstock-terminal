@@ -713,7 +713,7 @@ VST.auth.guard().then(function (ctx) {
     const x = curHit();
     if (x.cur) {
       const h = x.cur.hit;
-      write(MARK_KEY, { symbol: state.sel, at: Date.now(), id: h.id, label: P.get(h.id).label + (h.forming ? ' (đang hình thành)' : ''), dir: h.dir, forming: h.forming, t: h.t, entry: h.entry, stop: h.stop, target: h.target, geo: h.geo });
+      write(MARK_KEY, P.markOf(state.sel, h));
     }
     VST.nav.open('dashboard.html?symbol=' + encodeURIComponent(state.sel));
   }
