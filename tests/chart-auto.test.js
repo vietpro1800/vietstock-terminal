@@ -582,5 +582,41 @@ test('xếp nhãn: không chồng nhau, giữ thứ tự, bỏ nhãn ưu tiên t
   ok(many.every((v) => v >= 8 && v <= 292), 'trong khung');
 });
 
+// ---------- Kiểm chứng trên giá quá khứ (js/chart-auto-check.js) ----------
+
+require(path.join(__dirname, '..', 'js', 'chart-auto-check.js'));
+const CK = globalThis.VST.chartAutoCheck;
+
+test('kiểm chứng: bước đi ngẫu nhiên thì các mức giá không hơn mốc ngẫu nhiên', function () {
+  const rows = {};
+  for (let s = 1; s <= 12; s++) CK.run(A, walk(500, s * 7), { rows: rows });
+  ['sr', 'keylv', 'pivot', 'trend'].forEach((k) => {
+    const v = CK.verdict(rows[k]);
+    ok(v && v.n > 50, k + ' quá ít');
+    ok(Math.abs(v.p - v.base) < 0.09, k + ' ' + v.p + ' so với ' + v.base + ' (thuật toán đo bị lệch)');
+  });
+});
+
+test('kiểm chứng: không dùng dữ liệu tương lai (đổi nến cuối không đổi kết quả của phần đã đủ phiên xét)', function () {
+  let maxLen = 0;
+  const spy = Object.assign({}, A, { analyze: (b, o) => { maxLen = Math.max(maxLen, b[b.length - 1].timestamp); return A.analyze(b, o); } });
+  const b = walk(400, 5);
+  CK.run(spy, b, {});
+  ok(maxLen <= b[b.length - 21].timestamp, 'thuật toán đã thấy nến trong 20 phiên dùng để chấm');
+});
+
+test('kiểm chứng: chạy từng đoạn cho cùng kết quả với chạy một mạch; câu mô tả theo số lần', function () {
+  const b = walk(420, 11), one = CK.run(A, b, {}), q = CK.runner(A, b, {});
+  let n = 0;
+  while (!q.next(1)) n++;
+  eq(JSON.stringify(q.rows), JSON.stringify(one));
+  ok(n > 0 && q.done() === q.total - 1 || q.done() <= q.total);
+  eq(CK.verdict({ n: 200, ok: 140, bn: 200, base: 100 }).level, 'better');
+  eq(CK.verdict({ n: 200, ok: 60, bn: 200, base: 100 }).level, 'worse');
+  eq(CK.verdict({ n: 200, ok: 104, bn: 200, base: 100 }).level, 'same');
+  eq(CK.verdict({ n: 10, ok: 9, bn: 10, base: 5 }).level, 'few');
+  ok(/đúng 52,0% \(200 lần\), ngẫu nhiên 50,0%/.test(CK.describe({ n: 200, ok: 104, bn: 200, base: 100 })));
+});
+
 console.log((fail ? '✗' : '✓') + ' chart-auto: ' + pass + ' đạt, ' + fail + ' lỗi');
 if (fail) process.exit(1);

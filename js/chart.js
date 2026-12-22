@@ -3132,6 +3132,7 @@ window.VST = window.VST || {};
         el.hidden = true;
         el.innerHTML =
           '<div class="ca-head"><h3>AI Art</h3>' +
+          (VST.chartAutoCheck ? '<button type="button" data-act="check" title="Đo trên giá quá khứ của mã đang xem: từng loại hình đúng bao nhiêu lần, so với đặt ngẫu nhiên">Kiểm chứng</button>' : '') +
           '<button type="button" data-act="redo" title="Hiện lại hình đã xóa và vẽ lại toàn bộ cho mã đang xem">AI vẽ lại</button>' +
           '<button type="button" data-act="all">Chọn tất cả</button><button type="button" data-act="none">Bỏ chọn</button>' +
           '<button type="button" class="cs-x" data-act="close" aria-label="Đóng">' + icon(ICON.close) + '</button></div>' +
@@ -3140,7 +3141,7 @@ window.VST = window.VST || {};
           '<ul class="ca-list" role="list">' + A.ITEMS.map((it, k) =>
             (!k || A.ITEMS[k - 1].g !== it.g ? '<li class="ca-group">' + esc(it.g) + '</li>' : '') +
             '<li><label class="ca-item" title="' + esc(it.hint) + '"><input type="checkbox" data-key="' + it.key + '">' +
-            '<span class="ca-text"><span>' + esc(it.label) + ' <i class="ca-conf" data-conf="' + it.key + '" hidden></i></span><small data-sum="' + it.key + '"></small></span></label></li>').join('') + '</ul>' +
+            '<span class="ca-text"><span>' + esc(it.label) + ' <i class="ca-conf" data-conf="' + it.key + '" hidden></i></span><small data-sum="' + it.key + '"></small><small class="ca-chk" data-chk="' + it.key + '" hidden></small></span></label></li>').join('') + '</ul>' +
           '<p class="ca-note">Độ tin cậy 0–100 là điểm chấm theo quy tắc (số lần chạm, độ khớp, độ mới, khối lượng…), không phải xác suất thắng. ' +
           'Rê chuột hoặc chạm vào hình để xem lý do; hình kéo, đổi màu, sửa chữ, xóa được như hình vẽ tay. ' +
           'Thuật toán quy tắc cố định trong code (không dùng mô hình AI), chỉ để tham khảo, không phải khuyến nghị mua bán.</p>';
@@ -3165,6 +3166,7 @@ window.VST = window.VST || {};
           const act = b.dataset.act;
           if (!act) return;
           if (act === 'close') { this._closeAutoPanel(); return; }
+          if (act === 'check') { this._runAutoCheck(b); return; }
           if (act === 'none') { this.setAutoDraw([]); return; }
           // Vẽ nhiều hình: đóng hộp để thấy hiệu ứng trên biểu đồ (hộp che biểu đồ trên điện thoại).
           this._closeAutoPanel();
@@ -3186,6 +3188,28 @@ window.VST = window.VST || {};
         el.style.left = Math.max(4, Math.min(r.left, window.innerWidth - m.width - 4)) + 'px';
         el.style.top = Math.max(4, Math.min(r.bottom + 4, window.innerHeight - m.height - 4)) + 'px';
       }
+    }
+
+    // Nút "Kiểm chứng": đo từng loại hình trên nến đang có của mã này (js/chart-auto-check.js), chạy từng đoạn ngắn để trang không đứng.
+    _runAutoCheck(btn) {
+      const CK = VST.chartAutoCheck, raw = this._raw, key = this.symbol + '|' + this.tf + '|' + raw.length;
+      if (!CK || this._auto.checking) return;
+      if (raw.length < 260) { this._auto.check = { key: key, few: true }; this._renderAutoPanel(); return; }
+      const ui = VST.universe && VST.universe.info && VST.universe.info[this.symbol];
+      const q = CK.runner(VST.chartAuto, raw, { limit: ui ? { hose: 0.07, hnx: 0.1, upcom: 0.15 }[ui.exchange] || 0 : 0 });
+      this._auto.checking = true;
+      const stop = (label) => { this._auto.checking = false; btn.textContent = label; btn.disabled = false; };
+      btn.disabled = true;
+      const step = () => {
+        if (this._dead || key.indexOf(this.symbol + '|' + this.tf + '|') !== 0) { stop('Kiểm chứng'); return; } // đã đổi mã / khung
+        let end = true;
+        try { end = q.next(24); } catch (e) { console.error('AI Art:', e); stop('Kiểm chứng'); return; }
+        if (!end) { btn.textContent = 'Đang đo ' + Math.round((100 * q.done()) / q.total) + '%'; setTimeout(step, 0); return; }
+        this._auto.check = { key: key, rows: q.rows };
+        stop('Đo lại');
+        this._renderAutoPanel();
+      };
+      step();
     }
 
     _closeAutoPanel() {
@@ -3214,6 +3238,13 @@ window.VST = window.VST || {};
         x.className = 'ca-conf ca-' + (lv === 'cao' ? 'hi' : lv === 'vừa' ? 'mid' : 'lo');
         x.textContent = c;
         x.title = 'Độ tin cậy cao nhất trong mục này: ' + c + '/100 (' + lv + ')';
+      });
+      const ck = this._auto.check && this._auto.check.key.indexOf(this.symbol + '|' + this.tf + '|') === 0 ? this._auto.check : null;
+      el.querySelectorAll('[data-chk]').forEach((x) => {
+        const c = ck && ck.rows ? ck.rows[x.dataset.chk] : null, v = c && VST.chartAutoCheck.verdict(c);
+        x.hidden = !v && !(ck && ck.few);
+        x.className = 'ca-chk' + (v ? ' is-' + v.level : '');
+        x.textContent = v ? 'Quá khứ mã này: ' + VST.chartAutoCheck.describe(c) : ck && ck.few ? 'Cần ít nhất 260 nến để kiểm chứng' : '';
       });
       el.querySelectorAll('[data-min]').forEach((x) => x.setAttribute('aria-pressed', String(+x.dataset.min === min)));
       el.querySelectorAll('[data-preset]').forEach((x) => {
