@@ -2279,27 +2279,53 @@ window.VST = window.VST || {};
       opts = opts || {};
       this.client = opts.client || (VST.auth && VST.auth.client);
       this.bucket = opts.bucket || 'powerrank';
+      this.kv = opts.kv || kvStore('vst-cache', 'kv');
     }
     bucketApi() {
       if (!this.client || !this.client.storage) throw new DataError('Chưa kết nối được máy chủ lưu file.');
       return this.client.storage.from(this.bucket);
     }
 
-    // → null (chưa có bản lưu) | { manifest, files: [File] }. onProgress(đã tải, tổng).
+    // → null (chưa có bản lưu) | { manifest, files: [File | { name, sheets }] }. onProgress(đã tải, tổng).
+    // File đã đọc ở lần mở trước (keepSheets) trả luôn các trang tính `sheets` = [{ name, rows }], khỏi tải và đọc Excel lại
+    // (đường dẫn trên máy chủ đổi mỗi lần nạp file nên không lẫn bản cũ). Vẫn phải đọc được manifest = còn quyền admin.
     async load(onProgress) {
       const api = this.bucketApi();
       const manifest = await this.loadManifest();
       if (!manifest) return null;
-      const files = [];
-      for (let i = 0; i < manifest.files.length; i++) {
-        if (onProgress) onProgress(i, manifest.files.length);
-        const e = manifest.files[i];
-        const r = await api.download(e.path);
-        if (r.error) throw storeError(r.error, 'đọc', e.name);
-        files.push(new File([r.data], e.name));
-      }
-      if (onProgress) onProgress(manifest.files.length, manifest.files.length);
+      const n = manifest.files.length;
+      const kept = ((await this.kv.getMany([PR_SHEETS]))[PR_SHEETS] || {}).files || {};
+      let done = 0;
+      if (onProgress) onProgress(0, n);
+      const files = await Promise.all(manifest.files.map(async function (e) {
+        let f = null;
+        if (Array.isArray(kept[e.path])) f = { name: e.name, sheets: kept[e.path] };
+        else {
+          const r = await api.download(e.path);
+          if (r.error) throw storeError(r.error, 'đọc', e.name);
+          f = new File([r.data], e.name);
+        }
+        if (onProgress) onProgress(++done, n);
+        return f;
+      }));
       return { manifest: manifest, files: files };
+    }
+
+    // Giữ các trang tính đã đọc trên máy này (IndexedDB) cho lần mở sau; chỉ giữ đúng bộ file của manifest.
+    // sheets: { tên file: [{ name, rows }] }.
+    keepSheets(manifest, sheets) {
+      const files = {};
+      ((manifest && manifest.files) || []).forEach(function (e) { if (sheets && sheets[e.name]) files[e.path] = sheets[e.name]; });
+      const o = {};
+      o[PR_SHEETS] = { files: files };
+      return this.kv.setMany(o);
+    }
+
+    // Đăng xuất: xóa số liệu FiinPro đã giữ trên máy.
+    static forget(kv) {
+      const o = {};
+      o[PR_SHEETS] = null;
+      return (kv || kvStore('vst-cache', 'kv')).setMany(o);
     }
 
     // → manifest bộ file đã lưu, hoặc null nếu chưa có (không tải file).
@@ -2400,6 +2426,7 @@ window.VST = window.VST || {};
     }
   }
   const PR_SNOWFLAKE = 'snowflake.json';
+  const PR_SHEETS = 'pr.sheets.v1';
 
   // Bông tuyết bản FiinPro cho admin: đọc snowflake.json một lần, giữ chung mọi trang trong khung (sharedMap) `ttlMs`.
   // get(force) → Promise<object JSON | null>. Lỗi → null (trang dùng bản miễn phí).

@@ -303,6 +303,11 @@ VST.auth.guard().then(function (ctx) {
     return '<span class="mc-stars s' + n + '" title="' + n + ' sao">' + '★★★'.slice(0, n) + '<i>' + '★★★'.slice(n) + '</i></span>';
   }
 
+  // Số trong lịch viết kiểu Mỹ ("-0.3%", "1,234K") → kiểu Việt Nam ("-0,3%", "1.234K").
+  function viNum(s) {
+    return String(s || '').replace(/\d[\d,]*(\.\d+)?/g, function (x) { return x.replace(/[.,]/g, function (c) { return c === '.' ? ',' : '.'; }); });
+  }
+
   function renderCalendar() {
     syncSeg();
     const box = $('mc-cal-list');
@@ -328,9 +333,9 @@ VST.auth.guard().then(function (ctx) {
             '<span class="mc-cur" title="' + esc(c ? c.name : e.cur) + '">' + esc(e.cur) + '</span>' +
             '<span class="mc-ev">' + stars(e.impact) + '<span class="mc-ev-t">' + esc(vi || e.title) + '</span>' +
             (vi ? '<span class="mc-ev-en">' + esc(e.title) + '</span>' : '') + '</span>' +
-            '<span class="mc-num mc-act ' + (sp > 0 ? 'up' : sp < 0 ? 'down' : '') + '" data-l="Thực tế">' + esc(act || '—') + '</span>' +
-            '<span class="mc-num" data-l="Dự báo">' + esc(e.forecast || '—') + '</span>' +
-            '<span class="mc-num dim" data-l="Trước">' + esc(e.previous || '—') + '</span></div>';
+            '<span class="mc-num mc-act ' + (sp > 0 ? 'up' : sp < 0 ? 'down' : '') + '" data-l="Thực tế">' + esc(viNum(act) || '—') + '</span>' +
+            '<span class="mc-num" data-l="Dự báo">' + esc(viNum(e.forecast) || '—') + '</span>' +
+            '<span class="mc-num dim" data-l="Trước">' + esc(viNum(e.previous) || '—') + '</span></div>';
         }).join('') + '</div>';
     }).join('');
     if (!list.length) html = '<p class="state-msg is-empty">Không có sự kiện khớp bộ lọc.</p>';
@@ -464,6 +469,7 @@ VST.auth.guard().then(function (ctx) {
         jobs.push(src.imf(ind.ind, imfCodes).then(function (o) {
           ctry.forEach(function (c) {
             const s = o[c.imf];
+            if (table[ind.id][c.id] && table[ind.id][c.id].src === 'fred') return; // số tháng của Mỹ về trước thì giữ, không đè bằng số năm
             if (s && s.length) table[ind.id][c.id] = { cell: mc.annualCell(s, Date.now()), series: s, freq: 'A', src: 'imf' };
           });
         }));

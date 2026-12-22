@@ -290,6 +290,10 @@ window.VST = window.VST || {};
 
   async function signOut() {
     try { await client.auth.signOut({ scope: 'local' }); } catch (e) { /* vẫn chuyển trang */ }
+    // Xóa số liệu FiinPro giữ trên máy (Xếp hạng cơ bản của admin); quá 1 giây thì thôi chờ.
+    try {
+      if (VST.PowerrankStore) await Promise.race([VST.PowerrankStore.forget(), new Promise((r) => setTimeout(r, 1000))]);
+    } catch (e) { /* vẫn chuyển trang */ }
     redirect(pageUrl('login.html'));
   }
 

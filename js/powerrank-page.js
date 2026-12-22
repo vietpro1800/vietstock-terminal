@@ -262,7 +262,9 @@ VST.auth.guard().then(function (ctx) {
     let ok = false;
     busy(true, 'Đang đọc file…', 0);
     try {
-      await loadXlsx();
+      if (Array.from(files).some((f) => !f.sheets)) await loadXlsx();
+      const read = {}; // tên file → trang tính, giữ lại cho lần mở sau
+      let fresh = false;
       const lists = { corp: [], bank: [] };
       const names = { corp: [], bank: [] };
       const supps = []; // file bổ sung (chỉ có chỉ tiêu định giá): ghép vào dữ liệu chính, xếp loại sau
@@ -270,11 +272,17 @@ VST.auth.guard().then(function (ctx) {
       for (let i = 0; i < files.length; i++) {
         busy(true, 'Đang đọc ' + files[i].name + '…', i / files.length);
         await nextFrame();
-        const buf = await files[i].arrayBuffer();
-        const wb = window.XLSX.read(buf, { type: 'array', dense: true });
+        let sheets = files[i].sheets;
+        if (!sheets) {
+          const wb = window.XLSX.read(await files[i].arrayBuffer(), { type: 'array', dense: true });
+          sheets = wb.SheetNames.map((name) => ({ name: name,
+            rows: window.XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true, defval: null, blankrows: false }) }));
+          fresh = true;
+        }
+        read[files[i].name] = sheets;
         let ok = false;
-        wb.SheetNames.forEach(function (name) {
-          const rows = window.XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true, defval: null, blankrows: false });
+        sheets.forEach(function (sheet) {
+          const name = sheet.name, rows = sheet.rows;
           try {
             const p = pr.parseTable(rows);
             if (p.supplement) supps.push({ rows: rows, p: p, file: files[i].name });
@@ -284,7 +292,7 @@ VST.auth.guard().then(function (ctx) {
             }
             ok = true;
           } catch (err) {
-            errors.push(files[i].name + (wb.SheetNames.length > 1 ? ' (' + name + ')' : '') + ': ' + err.message);
+            errors.push(files[i].name + (sheets.length > 1 ? ' (' + name + ')' : '') + ': ' + err.message);
           }
         });
         if (!ok && !errors.length) errors.push(files[i].name + ': không có dữ liệu.');
@@ -326,6 +334,7 @@ VST.auth.guard().then(function (ctx) {
       if (warn.length) showNotice(warn.join(' '));
       if (store && !opts.restored) files.forEach(function (f) { state.unsaved[f.name] = f; });
       ok = true;
+      if (store && opts.restored && fresh) store.keepSheets(opts.restored, read);
       switchKind(loaded.indexOf(state.kind) >= 0 ? state.kind : loaded[0]);
       loadPrices(false);
     } catch (err) {

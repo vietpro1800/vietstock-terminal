@@ -53,5 +53,35 @@ test('đọc manifest: bỏ dòng sai và đường dẫn lạ', function () {
   eq(PS.parseManifest('{}'), null);
 });
 
-console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
-if (fail) process.exit(1);
+// load: file đã giữ trên máy thì không tải lại; file mới thì tải; đăng xuất xóa hết.
+(async function () {
+  const mem = {}, got = [];
+  const kv = { getMany: async (ks) => { const o = {}; ks.forEach((k) => { if (mem[k] !== undefined) o[k] = mem[k]; }); return o; },
+    setMany: async (o) => { Object.assign(mem, o); } };
+  let manifest = { savedAt: 1, files: [{ name: 'a.xlsx', path: 'files/1-0.xlsx' }, { name: 'b.xlsx', path: 'files/1-1.xlsx' }] };
+  const api = { list: async () => ({ data: [{ name: 'manifest.json' }] }),
+    download: async (p) => { got.push(p); return { data: new Blob([p === 'manifest.json' ? JSON.stringify(manifest) : 'x']) }; } };
+  const st = new PS({ client: { storage: { from: () => api } }, kv: kv });
+  const steps = [];
+  try {
+    let r = await st.load((d, n) => steps.push(d + '/' + n));
+    eq(r.files.map((f) => [f.name, !!f.sheets]), [['a.xlsx', false], ['b.xlsx', false]], 'lần đầu tải cả hai');
+    eq(steps, ['0/2', '1/2', '2/2']);
+    await st.keepSheets(r.manifest, { 'a.xlsx': [{ name: 'S', rows: [[1]] }], 'b.xlsx': [{ name: 'S', rows: [[2]] }], 'la.xlsx': [] });
+    got.length = 0;
+    r = await st.load();
+    eq(got, ['manifest.json'], 'lần sau chỉ đọc manifest');
+    eq(r.files[1].sheets[0].rows, [[2]]);
+    manifest = { savedAt: 2, files: [{ name: 'a.xlsx', path: 'files/1-0.xlsx' }, { name: 'b.xlsx', path: 'files/2-0.xlsx' }] };
+    got.length = 0;
+    r = await st.load();
+    eq(got, ['manifest.json', 'files/2-0.xlsx'], 'file nạp lại thì tải bản mới');
+    await PS.forget(kv);
+    got.length = 0;
+    await st.load();
+    eq(got.length, 3, 'đăng xuất rồi thì tải lại từ đầu');
+    pass++;
+  } catch (e) { fail++; console.error('✗ load / keepSheets / forget\n  ' + e.message); }
+  console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
+  if (fail) process.exit(1);
+})();
