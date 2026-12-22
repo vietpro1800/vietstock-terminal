@@ -150,7 +150,7 @@ VST.config = {
     // Trang RRG Mỹ (us-rrg.html): ghi đè các mục trên. Lọc thanh khoản theo GTGD TB20 tính bằng triệu USD.
     us: {
       benchmark: 'SPX',
-      batchSize: 4,
+      batchSize: 6,
       liquidity: [0, 10, 50, 200],
       defaultLiquidity: 10,
     },
