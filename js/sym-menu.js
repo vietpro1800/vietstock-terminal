@@ -1,5 +1,5 @@
 // Menu chuột phải trên mã (máy tính): bấm chuột phải (hoặc phím menu trên bàn phím) vào phần tử có data-sym / data-symbol
-// → menu nhỏ: Đồ thị kỹ thuật, Tổng quan mã, Phân tích hội chẩn, Thêm vào danh mục theo dõi, Sao chép mã.
+// → menu nhỏ: Đồ thị kỹ thuật, Tổng quan mã, Phân tích hội chẩn, Thêm vào danh mục theo dõi, Khám nhanh, Sao chép mã.
 // Giữ Shift khi bấm chuột phải để mở menu gốc của trình duyệt. Trang Coin bỏ qua (mã coin cần đổi sang cặp giao dịch).
 // Danh mục theo dõi: localStorage 'vst.board.v1' = { list } (chung với Đồ thị kỹ thuật, js/board.js).
 (function () {
@@ -20,6 +20,7 @@
       out.push({ id: 'analysis', label: 'Phân tích hội chẩn', url: 'dashboard.html?symbol=' + q + '&tab=analysis' });
       if (WL_RE.test(s)) out.push({ id: 'watch', label: 'Thêm vào danh mục theo dõi' });
     }
+    out.push({ id: 'lab', label: 'Khám nhanh (Phòng phân tích)', url: (market === 'us' ? 'us-lab' : market === 'fx' ? 'fx-lab' : 'lab') + '.html?symbol=' + q });
     out.push({ id: 'note', label: 'Ghi chú cho ' + s + '…' });
     out.push({ id: 'copy', label: 'Sao chép mã ' + s });
     return out;

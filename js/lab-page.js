@@ -24,7 +24,7 @@
     const host = $('lab');
     const inst = {};
     const qs = new URLSearchParams(location.search);
-    let current = null, forced = null; // forced: mã chọn ở trang "Chọn công cụ", áp cho mọi công cụ xem một mã
+    let current = null, forced = null, homePick = null; // forced: mã chọn ở trang "Chọn công cụ", áp cho mọi công cụ xem một mã
 
     host.innerHTML = '<nav class="tabs lab-tabs" role="tablist" aria-label="Công cụ phân tích">' + tools.map(function (t) {
       return '<button type="button" role="tab" id="lab-tab-' + t.id + '" data-tab="' + t.id + '" aria-controls="lab-pane-' + t.id + '" aria-selected="false">' + esc(t.label) + '</button>';
@@ -73,7 +73,7 @@
           return l.length ? '<section><h3>' + g + '</h3><div class="lab-tools">' + l.map(card).join('') + '</div></section>' : '';
         }).join('');
       pane.addEventListener('click', function (e) { const b = e.target.closest('[data-go]'); if (b) setTab(b.dataset.go); });
-      symbolBox(pane.querySelector('form'), function (s) {
+      homePick = function (s) {
         forced = s;
         // Công cụ xem một mã đã mở thì dựng lại với mã mới.
         tools.forEach(function (t) { if (INFO[t.id] && INFO[t.id][3] && inst[t.id]) reset(t.id); });
@@ -81,7 +81,8 @@
         p.hidden = false;
         p.innerHTML = 'Đang dùng <b>' + esc(nameOf(s)) + '</b> cho mọi công cụ.';
         check(s);
-      });
+      };
+      symbolBox(pane.querySelector('form'), function (s) { homePick(s); });
       const box = pane.querySelector('.lab-check-box');
       let run = 0;
       if (forced || qs.get('symbol')) check(env.querySymbol());
@@ -193,7 +194,14 @@
       const i = tools.findIndex(function (t) { return t.id === current; });
       setTab(tools[(i + d + tools.length) % tools.length].id, true);
     });
-    VST.pageNav = function (search) { const t = new URLSearchParams(search).get('tab'); if (t) setTab(t); };
+    // Trang khác mở lab.html?symbol=…&tab=… khi trang này đang chạy: đổi mã, không tải lại trang.
+    VST.pageNav = function (search) {
+      const p = new URLSearchParams(search), t = p.get('tab'), s = p.get('symbol') ? env.norm(p.get('symbol')) : null;
+      if (!s) { if (t) setTab(t); return; }
+      setTab('home');
+      homePick(s);
+      if (t && t !== 'home') setTab(t);
+    };
     setTab(qs.get('tab') || (qs.get('symbol') ? 'home' : store.get('tab', 'home')));
   });
 })(typeof window !== 'undefined' ? window : globalThis);

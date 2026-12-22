@@ -152,9 +152,10 @@
         '<div class="panel lab-card"><div class="lab-head"><h2>Ma trận tương quan</h2><button type="button" class="btn btn-sm" data-r="csv">Xuất CSV</button></div>' +
           '<p class="lab-legend"><span style="color:' + POS + '"><i class="area" style="opacity:.6"></i><em class="dim">Cùng chiều</em></span><span style="color:' + NEG + '"><i class="area" style="opacity:.6"></i><em class="dim">Ngược chiều</em></span><span>Bấm một ô để xem chi tiết cặp đó ở dưới</span></p><div data-r="matrix"></div></div>' +
         '<div class="panel lab-card" data-r="pairbox"></div>' +
+        (items.length > 3 ? '<div class="panel lab-card"><div class="lab-head"><h2>Bản đồ quan hệ</h2></div><p class="lab-note" data-r="treenote" style="margin-top:0"></p><div class="lab-chart" data-r="tree"></div></div>' : '') +
         (r.bench ? '<div class="panel lab-card"><div class="lab-head"><h2>Beta so với ' + esc(env.nameOf(env.benchmark)) + '</h2></div><div class="lab-grid2"><div data-r="beta"></div><div class="table-scroll" data-r="btable"></div></div>' +
           '<p class="lab-note">Beta 1,3: khi ' + esc(env.nameOf(env.benchmark)) + ' đi 1% thì mã thường đi 1,3% cùng chiều. "Beta khi giảm" chỉ tính các phiên chỉ số giảm: cao hơn "khi tăng" là mã rơi nhiều hơn lên. R² là phần biến động của mã do chỉ số giải thích, phần còn lại là chuyện riêng của mã.</p></div>' : '');
-      drawMatrix(); drawPair(); if (r.bench) drawBeta();
+      drawMatrix(); drawPair(); if (items.length > 3) drawTree(); if (r.bench) drawBeta();
       q('csv').addEventListener('click', function () {
         const n = function (v) { return v == null ? '' : v.toFixed(3); };
         VST.lab.download('tuong-quan.csv', '\ufeff,' + items.map(name).join(',') + '\n' + items.map(function (x, i) { return name(x) + ',' + r.m[i].map(n).join(','); }).join('\n'));
@@ -182,6 +183,39 @@
               tip: '<b>' + esc(name(x)) + ' – ' + esc(name(y)) + '</b><span><i>Tương quan</i>' + F.dec(v, 2) + '</span><p>' + (v == null ? '' : R.word(v)) + ', ' + r.n[i][j] + ' kỳ</p>' };
           }) };
         }) });
+    }
+
+    // Bản đồ quan hệ: mỗi mã nối với mã nó đi cùng nhất, mã làm trung tâm nằm giữa.
+    function drawTree() {
+      const r = st.res, items = r.items, t = R.tree(r.m), el = q('tree');
+      const near = function (i) { let b = -1; items.forEach(function (x, j) { if (j !== i && r.m[i][j] != null && (b < 0 || r.m[i][j] > r.m[i][b])) b = j; }); return b; };
+      const weak = t.edges.slice().sort(function (a, b) { return a.r - b.r; })[0], loner = items.map(function (x, i) { return { i: i, r: near(i) < 0 ? 0 : r.m[i][near(i)] }; }).sort(function (a, b) { return a.r - b.r; })[0];
+      q('treenote').innerHTML = 'Mỗi mã nối với mã nó đi cùng nhất. <b>' + esc(name(items[t.root])) + '</b> là trung tâm, nối với ' + t.deg[t.root] + ' mã. <b>' + esc(name(items[loner.i])) + '</b> đứng riêng nhất (gần nhất cũng chỉ ' + F.dec(loner.r, 2) + '), hợp để phân tán. Nét càng đậm là đi cùng càng chặt; bấm một nét để xem cặp đó.';
+      C.mount(el, function (w) {
+        const h = Math.min(520, Math.max(320, w * 0.62)), mx = w < 500 ? 40 : 70, my = 30;
+        const X = function (p) { return w / 2 + p.x * (w / 2 - mx); }, Y = function (p) { return h / 2 + p.y * (h / 2 - my); };
+        let s = '<svg class="lab-svg lab-tree" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Bản đồ quan hệ giữa các mã">';
+        t.edges.forEach(function (e) {
+          const a = t.pos[e.i], b = t.pos[e.j], x1 = X(a), y1 = Y(a), x2 = X(b), y2 = Y(b), v = Math.max(0, e.r);
+          const tipH = '<b>' + esc(name(items[e.i])) + ' – ' + esc(name(items[e.j])) + '</b><span><i>Tương quan</i>' + F.dec(e.r, 2) + '</span><p>' + R.word(e.r) + (e === weak ? ', mối nối lỏng nhất' : '') + '</p>';
+          s += '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="' + (e.r >= 0 ? POS : NEG) + '" stroke-width="' + (1 + v * 5).toFixed(1) + '" stroke-opacity="' + (0.25 + v * 0.6).toFixed(2) + '"/>' +
+            '<line class="lab-hit" x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" data-e="' + e.i + '-' + e.j + '" data-tip="' + esc(tipH) + '"/>';
+        });
+        items.forEach(function (x, i) {
+          const p = t.pos[i], n = near(i), px = X(p), py = Y(p), rad = 6 + Math.min(4, t.deg[i]) * 2;
+          const tipH = '<b>' + esc(name(x)) + '</b>' + (n >= 0 ? '<span><i>Đi cùng nhất</i>' + esc(name(items[n])) + ' ' + F.dec(r.m[i][n], 2) + '</span>' : '') + '<span><i>Số mối nối</i>' + t.deg[i] + '</span>';
+          s += '<g data-tip="' + esc(tipH) + '"><circle cx="' + px + '" cy="' + py + '" r="' + rad + '" class="lab-node' + (i === t.root ? ' root' : '') + '"/><text class="lab-ptlabel" x="' + px + '" y="' + (py + (p.y > 0.15 ? rad + 13 : -rad - 5)) + '" text-anchor="middle">' + esc(name(x)) + '</text></g>';
+        });
+        el.innerHTML = s + '</svg>';
+      });
+      el.addEventListener('click', function (e) {
+        const l = e.target.closest('[data-e]');
+        if (!l) return;
+        const ij = l.dataset.e.split('-').map(Number);
+        st.pair = [items[ij[0]], items[ij[1]]];
+        drawPair();
+        q('pairbox').scrollIntoView({ block: 'start', behavior: 'smooth' });
+      });
     }
 
     function drawPair() {
