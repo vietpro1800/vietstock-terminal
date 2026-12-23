@@ -248,6 +248,7 @@
     heatmap: '<rect x="3.5" y="4" width="10" height="9" rx="1"/><rect x="15.5" y="4" width="5" height="5" rx="1"/><rect x="15.5" y="11" width="5" height="9" rx="1"/><rect x="3.5" y="15" width="10" height="5" rx="1"/>',
     lab: '<path d="M9.5 4h5M10.5 4v6L5.6 18a1.6 1.6 0 0 0 1.4 2.4h10a1.6 1.6 0 0 0 1.4-2.4L13.5 10V4M8 15h8"/>',
     patterns: '<path d="M3 18l4-9 4 6 3-6 3 5 4-9"/><path d="M5 5h7" stroke-dasharray="2 2"/>',
+    journal: '<path d="M6 3.5h12v17H6zM9 3.5v17M12 8h3.5M12 12h3.5"/>',
     more: '<circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/>',
     page: '<rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 9h6M9 13h6M9 17h3"/>',
   };
