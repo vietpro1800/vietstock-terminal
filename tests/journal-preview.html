@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Xem thử giao diện Nhật ký lệnh (dữ liệu giả) · ThảoChi Stock</title>
+  <!-- Xem thử bố cục trang Nhật ký lệnh với DỮ LIỆU GIẢ (không gọi mạng, không cần đăng nhập, không đụng sổ thật trên máy: localStorage được thay bằng bộ nhớ tạm):
+       tests/journal-preview.html?tab=book|stats|errors|io&theme=light&w=390&h=800&n=60 (số lệnh mẫu, 0 = sổ trống)
+       &do=<bộ chọn CSS> bấm lần lượt các phần tử (cách nhau bằng ;), <bộ chọn>=><giá trị> để gõ vào ô; &y=400 cuộn khung nội dung. -->
+  <style>html, body { margin: 0; height: 100%; background: #333; } iframe { display: block; width: 100%; height: 100%; border: 0; margin: 0 auto; background: #000; }</style>
+</head>
+<body>
+  <iframe id="f" title="Xem thử"></iframe>
+  <script src="journal-sample.js"></script>
+  <script>
+    (async function () {
+      const qs = new URLSearchParams(location.search), f = document.getElementById('f');
+      if (+qs.get('w')) f.style.width = +qs.get('w') + 'px';
+      if (+qs.get('h')) f.style.height = +qs.get('h') + 'px';
+      window.VST = { shell: { open: function (u) { console.log('mở', u); return true; }, palette: null, help: null } };
+      await new Promise(function (ok) { setTimeout(ok, 500); });
+      let html = await (await fetch('../journal.html', { cache: 'no-store' })).text();
+      const n = qs.get('n') == null ? 60 : +qs.get('n');
+      html = html.replace(/<script src="https:\/\/cdn[^>]*><\/script>/, '')
+        .replace('<head>', '<head><base href="' + new URL('..', location.href).href + '"><script>(' + fakeStore + ')(' + JSON.stringify(qs.get('theme') || 'dark') + ')<\/script>')
+        .replace(/(<script src="js\/journal-page\.js[^>]*><\/script>)/, function (m) { return '<script>(' + JOURNAL_SAMPLE + ')(' + n + ')<\/script>' + m; });
+      const d = f.contentDocument;
+      d.open(); d.write(html); d.close();
+      const wait = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
+      for (let i = 0; i < 100 && !(d.getElementById('jn-body') || {}).innerHTML; i++) await wait(100);
+      await wait(400);
+      if (qs.get('tab')) { const b = d.querySelector('#jn-tabs [data-tab="' + qs.get('tab') + '"]'); if (b) b.click(); await wait(600); }
+      for (const step of (qs.get('do') || '').split(';').filter(Boolean)) {
+        const p = step.split('=>'), el = d.querySelector(p[0]);
+        if (!el) { console.warn('không thấy', p[0]); continue; }
+        if (p.length > 1) { el.value = p[1]; ['input', 'change'].forEach(function (t) { el.dispatchEvent(new d.defaultView.Event(t, { bubbles: true })); }); } else el.click();
+        await wait(250);
+      }
+      if (+qs.get('y')) { d.getElementById('jn-body').scrollTop = +qs.get('y'); d.defaultView.scrollTo(0, +qs.get('y')); }
+      document.title = 'xong';
+
+      function fakeStore(theme) {
+        const mem = { 'vst.theme': theme };
+        Object.defineProperty(window, 'localStorage', { configurable: true, value: {
+          getItem: function (k) { return k in mem ? mem[k] : null; }, setItem: function (k, v) { mem[k] = String(v); }, removeItem: function (k) { delete mem[k]; }, key: function (i) { return Object.keys(mem)[i] || null; }, get length() { return Object.keys(mem).length; } } });
+      }
+    })();
+  </script>
+</body>
+</html>

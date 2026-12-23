@@ -47,7 +47,7 @@ test('cổ tức tiền và cổ phiếu thưởng', () => {
 });
 test('phái sinh: bán khống, đảo chiều', () => {
   const r = J.build([F('S', 'VN30F1M', '2026-12-01', 1900, 1), F('B', 'VN30F1M', '2026-12-02', 1890, 3), F('S', 'VN30F1M', '2026-12-03', 1895, 2)], S);
-  eq(r.trades.length, 2); eq(r.trades[0].side, -1); assert(r.trades[0].pnl > 900000 && r.trades[0].pnl < 1e6); assert(r.trades[1].pnl > 850000 && r.trades[1].pnl < 1e6); eq(r.open.length, 0);
+  eq(r.trades.length, 2); eq(r.trades[0].side, -1); assert(r.trades[0].pnl > 900000 && r.trades[0].pnl < 1e6); eq(r.trades[1].pnl, 1e6 - 80000 - 75700); eq(r.open.length, 0);
 });
 test('kiểm dòng trước khi ghi', () => {
   const st = J.clean({ fills: [F('B', 'HPG', '2026-12-21', 25, 1000)] });
@@ -123,5 +123,13 @@ test('giá hiện tại của vị thế', () => {
   const p = J.build([F('B', 'HPG', '2026-12-01', 25, 1000, { stop: 24, target: 30 })], S).open[0], m = J.mark(p, 23.9);
   eq(m.broke, true); eq(m.pnl, bt.sellProceeds(23.9, 1000).net - bt.buyCost(25, 1000).total); eq(J.mark(p, 0), null);
 });
+test('Giá điền lại vào ô đọc ra đúng số cũ', () => {
+  [['HPG', 25.4], ['HPG', 0.8], ['HPG', 1234.5], ['VNZ', 520], ['VCB', 499.95], ['CHPG2640', 0.35], ['CHPG2640', 1.27], ['CHPG2640', 31], ['VN30F1M', 1850.5], ['VN30F1M', 520.3]].forEach(([sym, p]) => {
+    const k = J.kindOf(sym);
+    near(J.parsePrice(J.priceText(p, sym), { deriv: k === 'deriv', cw: k === 'cw' }), p, 1e-9);
+  });
+  near(J.parsePrice('350', { cw: true }), 0.35, 1e-9);
+});
+
 console.log(pass + ' đạt, ' + fail + ' lỗi');
 if (fail) process.exit(1);

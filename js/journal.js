@@ -67,13 +67,19 @@
     const n = Number(t);
     return isFinite(n) ? n : null;
   }
-  // Giá cổ phiếu: gõ 25,4 hoặc 25.400 đều là 25,4 nghìn đồng (từ 500 trở lên hiểu là đồng). Phái sinh: điểm, giữ nguyên.
+  // Giá cổ phiếu: gõ 25,4 hoặc 25.400 đều là 25,4 nghìn đồng (từ 500 trở lên hiểu là đồng; chứng quyền giá nhỏ nên từ 30 trở lên). Phái sinh: điểm, giữ nguyên.
   function parsePrice(s, o) {
     const n = parseNum(s);
     if (n == null || !(n > 0)) return null;
     if (o && o.deriv) return n;
-    const v = (o && o.dong) || n >= 500 ? n / 1000 : n;
+    const v = (o && o.dong) || n >= (o && o.cw ? 30 : 500) ? n / 1000 : n;
     return Math.round(v * 1e6) / 1e6;
+  }
+  // Chữ điền lại vào ô giá: đọc lại bằng parsePrice phải ra đúng số cũ.
+  function priceText(p, sym) {
+    if (p == null) return '';
+    const k = kindOf(sym || ''), dong = k !== 'deriv' && p >= (k === 'cw' ? 30 : 500);
+    return (dong ? p * 1000 : p).toLocaleString('vi-VN', { maximumFractionDigits: 6, useGrouping: dong });
   }
   function pad(n) { return String(n).padStart(2, '0'); }
   function iso(y, m, d) {
@@ -225,11 +231,11 @@
     else if (today && date > today) e.date = 'Ngày này chưa tới.';
     const f = { id: raw.id || newId(), sym: sym, side: side, date: date, at: raw.at || Date.now() };
     const needPrice = side === 'B' || side === 'S' || side === 'D', needQty = side === 'B' || side === 'S' || side === 'X';
-    if (needPrice) { f.price = parsePrice(raw.price, { deriv: deriv, dong: side === 'D' }); if (!f.price) e.price = side === 'D' ? 'Nhập số đồng mỗi cổ phiếu.' : 'Nhập giá khớp.'; }
+    if (needPrice) { f.price = parsePrice(raw.price, { deriv: deriv, cw: k === 'cw', dong: side === 'D' }); if (!f.price) e.price = side === 'D' ? 'Nhập số đồng mỗi cổ phiếu.' : 'Nhập giá khớp.'; }
     if (needQty) { f.qty = Math.round(parseNum(raw.qty) || 0); if (!(f.qty > 0)) e.qty = 'Nhập số lượng.'; }
     const lv = function (k2, name) {
       if (raw[k2] == null || String(raw[k2]).trim() === '') return null;
-      const v = parsePrice(raw[k2], { deriv: deriv });
+      const v = parsePrice(raw[k2], { deriv: deriv, cw: k === 'cw' });
       if (!v) e[k2] = name + ' không đọc được.';
       return v;
     };
@@ -519,7 +525,7 @@
 
   VST.journal = {
     KEY: KEY, BAK_KEY: BAK_KEY, APP: APP, MAX_FILLS: MAX_FILLS, SIDES: SIDES, MOODS: MOODS, EXITS: EXITS, SETUPS: SETUPS, RULES: RULES, GROUPS: GROUPS, DEF_SET: DEF_SET, DIV_TAX: DIV_TAX,
-    plain: plain, parseNum: parseNum, parsePrice: parsePrice, parseDate: parseDate, dayMs: dayMs, dayOf: dayOf, fmtDay: fmtDay, isTradingDay: isTradingDay, sessions: sessions,
+    plain: plain, parseNum: parseNum, parsePrice: parsePrice, priceText: priceText, parseDate: parseDate, dayMs: dayMs, dayOf: dayOf, fmtDay: fmtDay, isTradingDay: isTradingDay, sessions: sessions,
     newId: newId, cleanFill: cleanFill, clean: clean, cleanSettings: cleanSettings, setupList: setupList, kindOf: kindOf, sectorOf: sectorOf, costsOf: costsOf, chargeOf: chargeOf, labelOf: labelOf,
     check: check, build: build, mark: mark, stats: stats, curve: curve, monthly: monthly, groups: groups, median: median, wilson: wilson,
   };

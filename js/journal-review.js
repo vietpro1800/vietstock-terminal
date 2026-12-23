@@ -21,7 +21,7 @@
   // Số liệu giá quanh lệnh. Nến đã điều chỉnh cổ tức / chia tách nên đưa giá vào, giá ra về cùng thang trước khi so:
   // giá ghi trong sổ nằm ngoài biên độ phiên hôm đó thì kéo về mép gần nhất (adj = true, độ chính xác kém hơn).
   function context(t, bars) {
-    if (!bars || !bars.length) return null;
+    if (!bars || !(bars.days || bars).length) return null;
     const ix = bars.days ? bars : indexBars(bars), b = ix.bars;
     const i = at(ix, t.openDate, true), j = t.closeDate ? at(ix, t.closeDate) : b.length - 1;
     if (i < 0 || j < i || ix.days[i] > (t.closeDate || '9999')) return null;

@@ -101,7 +101,7 @@
       const no = h.at + i + 2, sym = get(r, 'sym').toUpperCase().replace(/^'/, '').replace(/^(HOSE|HSX|HNX|UPCOM):/, '');
       if (!sym || /^(tong|cong)/.test(norm(get(r, 'sym')))) return;
       const deriv = J.kindOf(sym) === 'deriv';
-      const px = function (v) { return J.parsePrice(v, { deriv: deriv, dong: h.dong }); };
+      const px = function (v) { return J.parsePrice(v, { deriv: deriv, cw: J.kindOf(sym) === 'cw', dong: h.dong }); };
       const add = function (raw, what) {
         const f = J.cleanFill(Object.assign({ sym: sym, at: at++ }, raw));
         if (f) fills.push(f); else bad.push({ row: no, text: (sym || 'Dòng trống') + ': ' + what });
