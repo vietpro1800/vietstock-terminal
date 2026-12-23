@@ -55,7 +55,9 @@
         // Giữ nguyên chỗ đang xem khi phần phía trên đổi độ dài.
         const box = (h || v).closest('[data-r]').dataset.r, top = q(box).getBoundingClientRect().top;
         paintOne(); paintSum();
-        q('out').scrollTop += q(box).getBoundingClientRect().top - top;
+        const moved = function () { return q(box).getBoundingClientRect().top - top; };
+        q('out').scrollTop += moved();
+        if (Math.abs(moved()) > 1) window.scrollBy(0, moved()); // điện thoại: cả trang cuộn, không phải ô này
         return;
       }
       const d = e.target.closest('[data-pick]');
