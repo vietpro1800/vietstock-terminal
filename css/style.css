@@ -3074,8 +3074,10 @@ body.shell {
   .shell-split-btn svg { fill: none; stroke-width: 1.7; }
   .shell-split-btn svg rect { fill: none; }
   .shell-split-btn[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
-  .shell-frames.is-split > .shell-frame.active { width: auto; right: calc(100% - var(--split, 50%) + 3px); }
-  .shell-frames.is-split > .shell-frame.split-r { width: auto; left: calc(var(--split, 50%) + 3px); visibility: visible; opacity: 1; }
+  /* iframe là phần tử thay thế: width:auto + left/right KHÔNG giãn (giữ 300px mặc định) → phải ghi rõ độ rộng từng nửa. */
+  .shell-frames.is-split > .shell-frame.active { left: 0; right: auto; width: calc(var(--split, 50%) - 3px); }
+  .shell-frames.is-split > .shell-frame.split-r { left: calc(var(--split, 50%) + 3px); right: auto; width: calc(100% - var(--split, 50%) - 3px); visibility: visible; opacity: 1; }
+  .shell-frames.is-split > .shell-boot { right: calc(100% - var(--split, 50%) + 3px); }
   .shell-frames.is-split > .shell-split-bar {
     display: block; position: absolute; top: 0; bottom: 0; z-index: 3; left: calc(var(--split, 50%) - 3px); width: 6px;
     cursor: col-resize; background: var(--border); touch-action: none;
