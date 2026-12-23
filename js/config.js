@@ -1,6 +1,16 @@
 // Cấu hình chung cho toàn ứng dụng.
 window.VST = window.VST || {};
 
+// Phần khối lượng cả phiên đã khớp theo giờ VN (cộng dồn, 0–1): đo từ nến 15 phút của VN-Index 7 phiên 12/2026.
+// Khối lượng không đều theo giờ: ~43% khớp buổi sáng, 14:15–14:30 sôi động, ATC (khớp lúc 14:45) ~11%.
+// Dùng để ước tính KL cả phiên khi phiên đang diễn ra (trang Hôm nay, thẻ Hội chẩn): KL cả phiên ≈ KL đến giờ / phần này.
+// Mỗi điểm [phút từ 0:00 giờ VN, phần đã khớp]; giữa hai điểm nội suy tuyến tính; từ 14:45 (đã khớp ATC) = 1.
+VST.VOL_CURVE = [
+  [540, 0], [555, 0.03], [570, 0.084], [585, 0.139], [600, 0.188], [615, 0.233], [630, 0.279], [645, 0.33],
+  [660, 0.363], [675, 0.4], [690, 0.428], [780, 0.428], [795, 0.494], [810, 0.558], [825, 0.616],
+  [840, 0.677], [855, 0.746], [870, 0.888], [885, 0.888],
+];
+
 VST.config = {
   defaultSymbol: 'HPG',
 
@@ -83,7 +93,7 @@ VST.config = {
     prefilterValue: 2e9,    // rổ mã: GTGD phiên gần nhất từ 2 tỷ đồng (luật điểm mua ở VST.daily.BUY, js/daily.js)
     minPicks: 5,            // ít hơn thì bù mã "Theo dõi"
     maxPicks: 10,
-    minSessionFrac: 0.2,    // ước tính KL cả phiên: phần phiên đã qua tối thiểu 20%
+    minSessionFrac: 0.15,   // ước tính KL cả phiên: phần KL đã khớp tối thiểu 15% (theo VST.VOL_CURVE)
     batchSize: 10,
     refreshMs: 300000,      // tự lọc lại 5 phút/lần trong giờ giao dịch khi trang đang hiện
   },
@@ -651,6 +661,7 @@ VST.config = {
     scan: {
       volRatio: [0.5, 2], flowWeight: 0.5, period: 20,
       sessions: [[9 * 60, 11 * 60 + 30], [13 * 60, 14 * 60 + 45]], minFraction: 0.1,
+      curve: VST.VOL_CURVE, // có thì dùng phần KL đã khớp theo giờ thay cho phần thời gian (sessions)
     },
     tech: {
       weights: { trend: 0.5, rsi: 0.2, macd: 0.3 },

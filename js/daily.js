@@ -17,9 +17,21 @@
   // Phiên của ngày `now` đã chốt chưa (sau 15:00 giờ VN).
   function sessionDone(now) { return vnMinutes(now) >= 15 * 60; }
 
-  // Phần phiên đã qua (0–1) tính theo thời gian khớp lệnh: 9:00–11:30 và 13:00–14:45 giờ VN (255 phút).
-  function sessionFraction(now) {
+  // Phần khối lượng cả phiên đã khớp (0–1) theo giờ VN: nội suy đường VST.VOL_CURVE (config.js; KL không đều theo giờ,
+  // ~43% khớp buổi sáng, ATC ~11%). Không có đường thì tính theo thời gian khớp lệnh 9:00–11:30, 13:00–14:45 (255 phút).
+  function curveShare(m, curve) {
+    if (m >= curve[curve.length - 1][0]) return 1;
+    if (m <= curve[0][0]) return 0;
+    for (let k = 1; k < curve.length; k++) {
+      const a = curve[k - 1], b = curve[k];
+      if (m <= b[0]) return a[1] + (b[1] - a[1]) * (m - a[0]) / (b[0] - a[0]);
+    }
+    return 1;
+  }
+  function sessionFraction(now, curve) {
     const m = vnMinutes(now);
+    if (curve === undefined) curve = VST.VOL_CURVE;
+    if (curve && curve.length > 1) return curveShare(m, curve);
     let done;
     if (m < 9 * 60) done = 0;
     else if (m < 11 * 60 + 30) done = m - 9 * 60;
@@ -29,13 +41,14 @@
     return done / 255;
   }
 
-  // Nến có phiên đang diễn ra: thay KL phiên hôm nay bằng KL ước tính cả phiên (KL đến giờ / phần phiên đã qua,
-  // phần phiên tối thiểu `minFrac` để đầu phiên không phóng đại quá). Trả về { bars, live, frac }.
-  function projectToday(bars, now, minFrac) {
+  // Nến có phiên đang diễn ra: thay KL phiên hôm nay bằng KL ước tính cả phiên (KL đến giờ / phần KL đã khớp,
+  // tối thiểu `minFrac` để đầu phiên không phóng đại quá). curve: đường KL theo giờ (mặc định VST.VOL_CURVE,
+  // null = theo thời gian). Trả về { bars, live, frac }.
+  function projectToday(bars, now, minFrac, curve) {
     if (!bars || !bars.length) return { bars: bars, live: false, frac: 1 };
     const last = bars[bars.length - 1];
     if (vnDay(last.time) !== vnDay(now) || sessionDone(now)) return { bars: bars, live: false, frac: 1 };
-    const frac = sessionFraction(now);
+    const frac = sessionFraction(now, curve);
     if (frac >= 1) return { bars: bars, live: true, frac: 1 };
     const f = Math.max(frac, minFrac == null ? 0.2 : minFrac);
     const out = bars.slice();

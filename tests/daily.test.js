@@ -59,6 +59,19 @@
     ok(!d.sessionDone(T0 + 14.9 * H) && d.sessionDone(T0 + 15 * H), 'chốt phiên lúc 15:00');
   });
 
+  test('Phần KL đã khớp theo đường KL trong ngày (VST.VOL_CURVE)', function () {
+    const curve = [[540, 0], [600, 0.2], [690, 0.4], [780, 0.4], [870, 0.9], [885, 0.9]];
+    eq(d.sessionFraction(T0 + 8 * H, curve), 0);
+    near(d.sessionFraction(T0 + 9.5 * H, curve), 0.1, 'nội suy');
+    near(d.sessionFraction(T0 + 12 * H, curve), 0.4, 'nghỉ trưa đứng yên');
+    near(d.sessionFraction(T0 + 14.6 * H, curve), 0.9, 'đang chờ ATC');
+    eq(d.sessionFraction(T0 + 14.75 * H, curve), 1, 'đã khớp ATC');
+    const bars = mk([10, 11, 12], T0, 1000);
+    const p = d.projectToday(bars, bars[2].time + 12 * H, 0.15, curve);
+    near(p.bars[2].volume, 1000 / 0.4, 'KL đến trưa / 40%');
+    near(d.projectToday(bars, bars[2].time + 12 * H, 0.15, null).bars[2].volume, 1000 / (150 / 255), 'null = theo thời gian');
+  });
+
   test('KL phiên đang chạy quy ra ước tính cả phiên, có sàn đầu phiên', function () {
     const bars = mk([10, 11, 12], T0, 1000);
     const day2 = bars[2].time;

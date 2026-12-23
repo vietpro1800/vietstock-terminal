@@ -24,8 +24,8 @@ VST.consult = (function () {
   function pct(x, d) { return num(x, d) + '%'; }
 
   // ---------- QUÉT ----------
-  // volRatio = KL phiên cuối / KL trung bình 20 phiên TRƯỚC đó. Nếu phiên cuối chưa kết thúc (frac < 1: tỷ lệ thời gian
-  // khớp lệnh đã qua, xem sessionFraction), KL phiên cuối được ước tính cả phiên = KL hiện tại / frac.
+  // volRatio = KL phiên cuối / KL trung bình 20 phiên TRƯỚC đó. Nếu phiên cuối chưa kết thúc (frac < 1: phần KL cả
+  // phiên đã khớp theo giờ, xem sessionFraction), KL phiên cuối được ước tính cả phiên = KL hiện tại / frac.
   // flow (dòng tiền) = Σ(GTGD_i × dấu(close_i − close_{i−1})) / Σ GTGD_i trong 20 phiên gần nhất, ∈ [−1, 1].
   // Điểm = (1 − w)·lin(volRatio, [0,5; 2]) + w·(flow + 1)/2, w = cfg.scan.flowWeight (0,5).
   function scoreScan(b, c, frac) {
@@ -215,7 +215,8 @@ VST.consult = (function () {
     return { score: total, verdict: verdict, note: note, detail: { gateFailed: gateFailed, sellReasons: sellReasons } };
   }
 
-  // Tỷ lệ thời gian khớp lệnh đã qua của phiên chứa nến cuối (0–1), theo giờ Việt Nam.
+  // Phần KL cả phiên đã khớp của phiên chứa nến cuối (0–1), theo giờ Việt Nam: c.curve (đường KL theo giờ, VST.VOL_CURVE:
+  // [[phút từ 0:00, phần đã khớp]], nội suy tuyến tính) nếu có, không thì theo thời gian khớp lệnh đã qua (c.sessions).
   // barTime, now: Unix giây. Nến cuối không phải hôm nay (theo giờ VN) hoặc đã hết giờ khớp lệnh → 1.
   // Kết quả không nhỏ hơn c.minFraction. now không có (backtest, dữ liệu lịch sử) → 1.
   function sessionFraction(barTime, now, c) {
@@ -223,12 +224,25 @@ VST.consult = (function () {
     const day = (t) => Math.floor((t + 7 * 3600) / 86400);
     if (day(barTime) !== day(now)) return 1;
     const minutes = Math.floor(((now + 7 * 3600) % 86400) / 60);
-    let done = 0, total = 0;
-    c.sessions.forEach(function (s) {
-      total += s[1] - s[0];
-      done += Math.max(0, Math.min(minutes, s[1]) - s[0]);
-    });
-    const f = total > 0 ? done / total : 1;
+    let f;
+    const cv = c.curve;
+    if (cv && cv.length > 1) {
+      if (minutes >= cv[cv.length - 1][0]) f = 1;
+      else if (minutes <= cv[0][0]) f = 0;
+      else {
+        let k = 1;
+        while (k < cv.length - 1 && minutes > cv[k][0]) k++;
+        const a = cv[k - 1], b = cv[k];
+        f = a[1] + (b[1] - a[1]) * (minutes - a[0]) / (b[0] - a[0]);
+      }
+    } else {
+      let done = 0, total = 0;
+      c.sessions.forEach(function (s) {
+        total += s[1] - s[0];
+        done += Math.max(0, Math.min(minutes, s[1]) - s[0]);
+      });
+      f = total > 0 ? done / total : 1;
+    }
     return f >= 1 ? 1 : Math.max(f, c.minFraction);
   }
 
