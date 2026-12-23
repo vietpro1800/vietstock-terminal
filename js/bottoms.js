@@ -273,6 +273,8 @@
     rows.forEach(function (r, k) { r.rank = k + 1; });
     return { ep: a.ep, N: N, ref: a.ref[N], rows: rows };
   }
+  // Đáng chú ý (★): ≥ 5 đáy, quá nửa số lần đi đầu, khả năng do may rủi dưới 5% sau khi nhân với số nhóm đang so (so nhiều nhóm thì dễ có nhóm gặp may).
+  function star(rows) { rows.forEach(function (r) { r.lead1 = r.n >= 5 && r.first / r.n > 0.5 && r.p * rows.length < 0.05; }); }
   // Gộp nhiều đáy ở T+N: v, ex = trung vị; first = số lần trong một phần ba nhóm tăng mạnh nhất; beat = số lần hơn VN-Index; p, lead1, agree như summary.
   function afterSummary(list, N) {
     const used = list.map(function (a) { return ranking(a, N); }).filter(Boolean), by = {};
@@ -286,10 +288,10 @@
       });
     });
     const rows = Object.keys(by).map(function (id) {
-      const o = by[id], n = o.v.length, r = { id: id, name: o.name, cells: o.cells, n: n, v: median(o.v), ex: median(o.ex), first: o.first, beat: o.beat, p: tail(o.first, n, mean(o.chance)) };
-      r.lead1 = n >= 5 && r.first / n > 0.5 && r.p < 0.05;
-      return r;
+      const o = by[id], n = o.v.length;
+      return { id: id, name: o.name, cells: o.cells, n: n, v: median(o.v), ex: median(o.ex), first: o.first, beat: o.beat, p: tail(o.first, n, mean(o.chance)) };
     }).sort(function (a, b) { return b.ex - a.ex; });
+    star(rows);
     const g = agreement(used);
     return { episodes: used, rows: rows, ref: median(used.map(function (e) { return e.ref; })), short: list.filter(function (a) { return a.len < N; }), agree: g.agree, pairs: g.pairs };
   }
@@ -316,8 +318,7 @@
       const o = by[id], n = o.leads.length;
       return { id: id, name: o.name, cells: o.cells, n: n, lead: median(o.leads), early: o.early, same: o.same, late: o.late, first: o.first, p: tail(o.first, n, mean(o.chance)), ahead: mean(o.ahead) };
     }).sort(function (a, b) { return b.first / b.n - a.first / a.n || b.lead - a.lead || (b.ahead || 0) - (a.ahead || 0); });
-    // Đáng chú ý: ≥ 5 đáy, quá nửa số lần đi đầu, khả năng do may rủi dưới 5%.
-    rows.forEach(function (r) { r.lead1 = r.n >= 5 && r.first / r.n > 0.5 && r.p < 0.05; });
+    star(rows);
     const g = agreement(list);
     return { episodes: list, rows: rows, agree: g.agree, pairs: g.pairs };
   }
