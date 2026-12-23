@@ -305,6 +305,7 @@ VST.auth.guard().then(function (ctx) {
     quiz.n++; if (ok) quiz.ok++;
     log.push({ k: q.kind, s: q.sub || '', id: q.id || '', ok: ok, n: q.options.length }); log = Q.cleanLog(log); save();
     drawQuiz(true);
+    const a = $('prq-box').querySelector('.prq-after'); if (a && a.scrollIntoView && innerWidth < 900) a.scrollIntoView({ block: 'end', behavior: 'smooth' });
   }
   function drawQuiz(reset) {
     const q = quiz.q, box = $('prq-box'), done = quiz.pick >= 0, pane = document.querySelector('.pra-quiz');
@@ -327,7 +328,7 @@ VST.auth.guard().then(function (ctx) {
     if (q.view && tab === 'quiz') {
       if (!quiz.chart) quiz.chart = VST.practiceChart($('prq-chart'), {});
       const v = done ? q.reveal : q.view;
-      quiz.chart.set(Object.assign({ ma: [], reset: !!reset, zero: q.view.d.n - 1, splitText: 'Sau câu hỏi' }, v));
+      quiz.chart.set(Object.assign({ ma: [], reset: !!reset, zero: q.view.d.n - 1, splitText: 'Sau câu hỏi' }, v, q.sub === 'candle' && innerWidth < 700 ? { show: done ? 36 : 24 } : null)); // điện thoại: ít nến hơn cho dễ nhìn thân và bóng nến
     }
   }
   function focusQuiz(x, label) {

@@ -47,7 +47,7 @@ let drawn = [];
 const CTX = new Proxy({ measureText: (s) => ({ width: s.length * 6 }), fillText: (s) => drawn.push(String(s)) }, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { if (typeof v === 'number' && isNaN(v)) throw new Error('canvas nhận NaN: ' + String(k)); return true; } });
 const docOn = { keydown: [] };
 let page, timers = [];
-globalThis.window = globalThis; window.addEventListener = () => {};
+globalThis.window = globalThis; globalThis.innerWidth = 390; window.addEventListener = () => {};
 globalThis.document = { hidden: false, activeElement: null, getElementById: (id) => page.all([]).find((e) => e.id === id) || null, querySelector: (s) => page.querySelector(s), addEventListener: (t, f) => (docOn[t] = docOn[t] || []).push(f), createElement: (t) => new El(t), body: { appendChild() {} } };
 globalThis.getComputedStyle = () => ({ getPropertyValue: () => '#123456' });
 globalThis.requestAnimationFrame = (f) => { f(); return 0; };
