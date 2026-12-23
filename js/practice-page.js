@@ -41,6 +41,10 @@ VST.auth.guard().then(function (ctx) {
   const wait = (t) => '<p class="state-msg is-loading">' + esc(t) + '</p>';
   const failed = (t, act) => '<div class="pra-fail"><p class="state-msg is-error">' + esc(t) + '</p><button type="button" class="btn btn-primary" data-do="' + act + '">Thử lại</button></div>';
 
+  // Màn hẹp các khung xếp dọc: đưa khung cần xem vào màn hình.
+  function into(el) { if (el && el.scrollIntoView && innerWidth < 900) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+  const pane2 = () => document.querySelector('.pra-quiz');
+
   // ---------- Lấy nến ----------
   const source = new VST.VndirectSource(), cache = new Map(), recent = [], dead = new Set();
   function load(sym) {
@@ -116,7 +120,7 @@ VST.auth.guard().then(function (ctx) {
   function chartOf() {
     if (!trade.chart) trade.chart = VST.practiceChart($('pra-chart'), {
       onDrag: function (id, v) { const i = $(id === 'stop' ? 'pra-stop' : 'pra-target'); if (i) i.value = price(v); hintOf(); },
-      onDrop: function (id, v) { setLevel(id, v); },
+      onDrop: function (id, v) { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); setLevel(id, v); },
       onTool: function () { toolbar(); },
     });
     return trade.chart;
@@ -190,7 +194,7 @@ VST.auth.guard().then(function (ctx) {
     runs.push(PR.pack(s, trade.r)); runs = PR.cleanRuns(runs); save();
     status('ok', 'Xong bài');
     paint(true); drawTrade();
-    $('pra-side').scrollTop = 0;
+    $('pra-side').scrollTop = 0; into($('pra-side'));
     if (tab === 'record') drawRecord();
   }
   function stopAuto() { if (trade.timer) { clearInterval(trade.timer); trade.timer = 0; } }
@@ -287,6 +291,7 @@ VST.auth.guard().then(function (ctx) {
   }
   async function ask() {
     const id = ++quiz.seq;
+    if (quiz.pick >= 0) into(pane2());
     quiz.q = null; quiz.pick = -1; quiz.busy = true;
     drawQuiz();
     let x = null, err = null;
@@ -426,7 +431,7 @@ VST.auth.guard().then(function (ctx) {
   document.addEventListener('keydown', function (e) {
     if (e.ctrlKey || e.altKey || e.metaKey || e.defaultPrevented) return;
     const t = e.target, typing = /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName), onBtn = t.tagName === 'BUTTON' || t.tagName === 'A' || t.tagName === 'SUMMARY', k = e.key.toLowerCase();
-    if (typing) return;
+    if (typing) { if (k === 'enter' && /^pra-(stop|target)$/.test(t.id)) { e.preventDefault(); setLevel(t.id.slice(4), parse(t.value)); const i = $(t.id); if (i && i.blur) i.blur(); } return; }
     if (tab === 'trade' && trade.s) {
       if (trade.s.done) { if (k === 'enter' && !onBtn) { e.preventDefault(); start(); } return; }
       if (k === 'arrowright' || (k === ' ' && !onBtn)) { e.preventDefault(); go(true); } else if (k === 'm') buy(); else if (k === 'b') sell(); else if (k === 'p') auto();

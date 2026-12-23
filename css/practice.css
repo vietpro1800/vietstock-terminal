@@ -35,6 +35,7 @@
 .pra-tools .sep { flex: none; width: 1px; margin: 8px 4px; background: var(--border-strong); }
 .pra-stage { position: relative; height: clamp(280px, 50svh, 460px); }
 .pra-canvas, .prc { position: absolute; inset: 0; }
+.pra-quiz, .pra-side { scroll-margin-top: var(--gutter); }
 .prc-c { display: block; width: 100%; height: 100%; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .is-tool .prc-c { touch-action: none; }
 .prc-read { position: absolute; top: 0; left: 0; right: 56px; display: flex; flex-wrap: wrap; gap: 0 10px; font-size: var(--fs-xs); line-height: 1.6; color: var(--text-dim); pointer-events: none; font-variant-numeric: tabular-nums; }
@@ -178,6 +179,7 @@
   .prt-head { grid-template-columns: auto minmax(220px, 360px); justify-content: space-between; align-items: center; }
   .prt-head .pra-chips { grid-column: 1 / -1; flex-wrap: wrap; }
 }
+@media (min-width: 900px) and (max-width: 1199px) { .pra-act .btn { min-width: 84px; } .pra-pend { flex-basis: 110px; } }
 @media (min-width: 900px) {
   .pra-trade { grid-template-columns: minmax(0, 1fr) 320px; grid-template-areas: 'chart side' 'act side'; }
   .pra-trade .pra-chart { grid-area: chart; }
