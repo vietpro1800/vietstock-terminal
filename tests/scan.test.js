@@ -72,6 +72,13 @@
     const m = scan.metrics(mkBars(range(60, () => 10), vols));
     near(m.avgVol20, 100000, 1e-9, 'không tính phiên gần nhất vào bình quân');
     near(m.volRatio, 3, 1e-9);
+    eq(m.volEst, false);
+    // Phiên đang chạy, mới khớp 40% KL cả phiên: so KL ước tính cả phiên, KL hiển thị giữ nguyên.
+    const live = scan.metrics(mkBars(range(60, () => 10), vols), { volFrac: 0.4 });
+    near(live.volRatio, 3 / 0.4, 1e-9);
+    eq(live.vol, 300000);
+    eq(live.volEst, true);
+    near(scan.metrics(mkBars(range(60, () => 10), vols), { volFrac: 1 }).volRatio, 3, 1e-9, 'phiên đã xong');
   });
 
   test('MACD cắt lên: đếm số phiên từ lúc cắt', function () {

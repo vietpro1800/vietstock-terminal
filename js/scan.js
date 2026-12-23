@@ -14,12 +14,16 @@ VST.scan = (function () {
 
   // bars: nến ngày [{time, open, high, low, close, volume}] tăng dần theo thời gian, giá theo nghìn đồng.
   // Trả về null nếu quá ít dữ liệu. Giá trị nào chưa đủ dữ liệu để tính thì là null.
-  function metrics(bars) {
+  // opts.volFrac (0–1, tùy chọn): phiên gần nhất đang diễn ra và đã khớp phần này KL cả phiên → volRatio so KL ước tính
+  // cả phiên (KL / volFrac) với TB 20 phiên, volEst = true. KL hiển thị (vol) vẫn là KL thật đến giờ.
+  function metrics(bars, opts) {
     if (!bars || bars.length < 30) return null;
     const n = bars.length;
     const closes = bars.map((b) => b.close);
     const vols = bars.map((b) => b.volume);
     const price = closes[n - 1];
+    const vf = opts && opts.volFrac;
+    const volFrac = vf > 0 && vf < 1 ? vf : 1;
 
     const chg = {};
     PERF_PERIODS.forEach(function (p) { chg[p] = n > p ? pct(price, closes[n - 1 - p]) : null; });
@@ -76,7 +80,8 @@ VST.scan = (function () {
       macdCrossAgo: macdCrossAgo,
       vol: vols[n - 1],
       avgVol20: avgVol20,
-      volRatio: avgVol20 > 0 ? vols[n - 1] / avgVol20 : null,
+      volRatio: avgVol20 > 0 ? vols[n - 1] / volFrac / avgVol20 : null,
+      volEst: volFrac < 1,
       value20: value20,
       high52: high52,
       low52: low52,
@@ -151,7 +156,7 @@ VST.scan = (function () {
     },
     {
       id: 'volSpike', label: 'Khối lượng đột biến',
-      hint: 'KL phiên gần nhất so với bình quân 20 phiên trước',
+      hint: 'KL phiên gần nhất so với bình quân 20 phiên trước (trong phiên: KL ước tính cả phiên)',
       params: [{ key: 'ratio', label: 'Gấp ít nhất (lần)', type: 'number', def: 1.5, step: 0.1 }],
       test: (m, p) => between(m.volRatio, p.ratio, null),
     },

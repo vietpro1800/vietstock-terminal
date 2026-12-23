@@ -14,6 +14,7 @@ VST.auth.guard().then(function (ctx) {
   const scan = VST.scan;
   // Thị trường không có khối lượng (Forex & Vàng): bỏ tiêu chí cần khối lượng và Vùng giá (mỗi cặp một thang giá).
   const HAS_VOL = !MK || MK.hasVol;
+  const LIVE_MIN_FRAC = (VST.config.daily && VST.config.daily.minSessionFrac) || 0.15; // sàn phần KL đã khớp đầu phiên
   const SKIP = MK ? (HAS_VOL ? ['price'] : ['price', 'liquidity', 'volSpike']) : [];
   const CRITS = scan.CRITERIA.filter((c) => SKIP.indexOf(c.id) < 0);
   const CRIT_OK = (id) => CRITS.some((c) => c.id === id);
@@ -290,8 +291,15 @@ VST.auth.guard().then(function (ctx) {
       if (token !== state.loadToken) return;
       const rows = [];
       const failed = [];
+      // Chứng khoán VN, phiên đang diễn ra: KL đột biến so theo KL ước tính cả phiên (đường KL trong ngày, VST.daily).
+      const now = Math.floor(Date.now() / 1000);
+      const volOpts = function (bars) {
+        if (MK || !VST.daily || !VST.daily.projectToday) return null;
+        const p = VST.daily.projectToday(bars, now, LIVE_MIN_FRAC);
+        return p.live && p.frac < 1 ? { volFrac: Math.max(p.frac, LIVE_MIN_FRAC) } : null;
+      };
       universe.forEach(function (sym) {
-        const m = res[sym] && res[sym].bars ? scan.metrics(res[sym].bars) : null;
+        const m = res[sym] && res[sym].bars ? scan.metrics(res[sym].bars, volOpts(res[sym].bars)) : null;
         if (m && MK) rows.push({ symbol: sym, name: M.label(sym), m: m });
         else if (m) { const info = uni.info[sym]; rows.push({ symbol: sym, exchange: info.exchange, sector: info.sector, industry: info.industry, m: m }); }
         else failed.push(sym);
@@ -418,6 +426,7 @@ VST.auth.guard().then(function (ctx) {
       '<b>' + nMatch + '</b>/' + nPool + ' mã đạt',
       nActive ? nActive + ' tiêu chí' + (miss ? ' (cho thiếu ' + miss + ')' : '') : 'chưa bật tiêu chí nào',
       last ? 'dữ liệu đến ' + fmtDate(last) : '',
+      state.rows.some((r) => r.m.volEst) ? 'KL/TB20 phiên đang chạy theo KL ước tính cả phiên' : '',
       state.cachedAt ? 'tải lúc ' + fmtClock(state.cachedAt) : '',
     ];
     $('scan-summary').innerHTML = parts.filter(Boolean).join(' · ');
