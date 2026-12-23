@@ -162,6 +162,11 @@
 .pra-rowhead h2 { margin: 0; }
 .pra-foot { margin: 0; padding: 0 var(--sp-2) var(--sp-3); font-size: var(--fs-sm); color: var(--text-dim); }
 
+@media (max-width: 899px) {
+  .pra-quiz .pra-stage { height: clamp(260px, 42svh, 420px); }
+  .pra-quiz .pra-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: calc(-1 * var(--sp-2)); }
+  .pra-quiz .pra-chips button { flex: none; }
+}
 @media (min-width: 480px) { .pra-kv.is-wide { grid-template-columns: repeat(3, 1fr); } }
 @media (min-width: 768px) {
   .pra-tabs { justify-self: start; min-width: 480px; }
