@@ -1,5 +1,6 @@
 // Kiểm thử phần tập vào lệnh của Luyện đọc đồ thị (js/practice.js): node tests/practice.test.js
 const path = require('path');
+globalThis.window = globalThis;
 globalThis.VST = {};
 const js = (f) => require(path.join(__dirname, '..', 'js', f));
 js('indicators.js'); js('backtest.js'); js('practice.js');
