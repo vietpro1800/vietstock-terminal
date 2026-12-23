@@ -564,7 +564,8 @@ window.VST = window.VST || {};
         '<span>TB 20 phiên <b>' + vol(v.avg) + '</b></span></div>' +
         (v.ratio != null ? '<div class="ov-meter" role="meter" aria-valuemin="0" aria-valuemax="2" aria-valuenow="' + v.ratio.toFixed(2) +
           '" aria-label="Khối lượng so với trung bình 20 phiên"><i style="width:' + Math.min(100, v.ratio * 50).toFixed(1) + '%"></i></div>' +
-          '<p class="ov-s-sub dim">' + num(v.ratio, 2) + '× trung bình 20 phiên' + (this.rt ? ' (KL realtime)' : ' · phiên ' + date(last.time)) + '</p>' : '');
+          '<p class="ov-s-sub dim">' + num(v.ratio, 2) + '× trung bình 20 phiên' + (this.rt ? ' (KL realtime)' : ' · phiên ' + date(last.time)) +
+          volEstText(last.time, v.ratio) + '</p>' : '');
     }
 
     // ---------- Dòng tiền ----------
@@ -1070,6 +1071,15 @@ window.VST = window.VST || {};
   // ---------- Tiện ích ----------
 
   // Thanh mua (xanh) | bán (đỏ); pct null = chưa có dữ liệu (thanh xám).
+  // Phiên đang diễn ra: KL ước tính cả phiên so với TB20 (KL đến giờ / phần KL cả phiên thường đã khớp tới giờ này,
+  // VST.consult.sessionFraction theo đường VST.VOL_CURVE), để buổi sáng không đọc nhầm "0,3×" là thanh khoản yếu.
+  function volEstText(barTime, ratio) {
+    if (!(ratio > 0) || !VST.consult || !VST.config.consult) return '';
+    const now = Math.floor(Date.now() / 1000);
+    const f = VST.consult.sessionFraction(barTime, now, VST.config.consult.scan);
+    return f < 1 ? ' · ước tính cả phiên ≈ ' + num(ratio / f, 2) + '×' : '';
+  }
+
   function flowBar(pct, big) {
     const w = pct == null ? null : Math.round(pct * 1000) / 10;
     return '<div class="ov-flow-bar' + (big ? ' lg' : '') + (w == null ? ' none' : '') + '" role="img" aria-label="' +
