@@ -224,10 +224,11 @@
       }
       const lo = Math.min(0, k.ref, k.rows[k.rows.length - 1].v), hi = Math.max(k.ref, k.rows[0].v, lo + 0.01), X = function (v) { return ((v - lo) / (hi - lo) * 100).toFixed(2); };
       const beat = k.rows.filter(function (r) { return r.ex > 0; }).length, last = k.rows.slice(-3).reverse(), say = function (l) { return l.map(function (r) { return '<b>' + esc(r.name) + '</b> (' + F.signed(r.v, 0) + ')'; }).join(', '); };
-      return '<p class="lab-lead">' + st.N + ' phiên sau đáy (' + fd(dayAt(e.ep.low + st.N)) + '), VN-Index ' + F.signed(k.ref, 0) + '. Tăng mạnh nhất là ' + say(k.rows.slice(0, 3)) + '. Yếu nhất là ' + say(last) + '.</p>' +
+      return '<p class="lab-lead">' + st.N + ' phiên sau đáy (' + fd(dayAt(e.ep.low + st.N)) + '), VN-Index ' + (k.ref < 0 ? 'giảm ' : 'tăng ') + F.pct(Math.abs(k.ref), 0) + '. Tăng mạnh nhất là ' + say(k.rows.slice(0, 3)) + '. Yếu nhất là ' + say(last) + '.</p>' +
+        (beat < k.rows.length / 4 ? '<p class="lab-note">Phần lớn nhóm kém VN-Index vì lần này chỉ số lên nhờ một số mã vốn hóa lớn, còn ở đây mọi mã trong nhóm được tính như nhau.</p>' : '') +
         (e.ep.confirmed ? '' : '<p class="lab-warn">Đáy này chưa xác nhận: VN-Index mới tăng ' + F.pct(e.ep.rise, 1) + ' từ đáy, chưa đủ ' + F.trim(st.rise, 1) + '%. Ngày đáy còn có thể đổi.</p>') +
         '<div class="btm-head"><p class="lab-legend"><span style="color:' + EARLY + '"><i class="area"></i><em class="dim">Hơn VN-Index: ' + beat + '</em></span><span style="color:' + LATE + '"><i class="area"></i><em class="dim">Kém VN-Index: ' + (k.rows.length - beat) + '</em></span></p><button type="button" class="btn btn-sm" data-csv>Xuất CSV</button></div>' +
-        '<div class="btm-rows btm-perf"><div class="btm-row btm-cols"><span>#</span><span>Nhóm</span><span class="btm-axis"><i style="left:' + X(k.ref) + '%">VN-Index ' + F.signed(k.ref, 0) + '</i></span><span>So với VN-Index</span><span title="Tỷ lệ mã trong nhóm tăng hơn VN-Index">Mã hơn</span><span>' + T() + '</span></div>' +
+        '<div class="btm-rows btm-perf"><div class="btm-row btm-cols"><span>#</span><span>Nhóm</span><span class="btm-axis"><i style="left:' + X(k.ref) + '%;transform:translateX(-' + X(k.ref) + '%)">VN-Index ' + F.signed(k.ref, 0) + '</i></span><span>So với VN-Index</span><span title="Tỷ lệ mã trong nhóm tăng hơn VN-Index">Mã hơn</span><span>' + T() + '</span></div>' +
         k.rows.map(function (r) {
           const x0 = Math.min(X(0), X(r.v)), w = Math.max(0.6, Math.abs(X(r.v) - X(0)));
           const tip = '<b>' + esc(r.name) + '</b>' + B.STEPS.map(function (n) { const z = a.rows.filter(function (y) { return y.id === r.id; })[0].path[n]; return '<span><i>T+' + n + '</i>' + (z == null ? 'chưa đủ' : F.signed(z, 0)) + '</span>'; }).join('') + '<span><i>Mã đứng giữa ở ' + T() + '</i>' + F.signed(r.mid, 0) + '</span><span><i>Số mã tính được</i>' + r.n + '</span>';
@@ -316,7 +317,7 @@
       const star = s.rows.filter(function (r) { return r.lead1; }), max = Math.max(0.05, B.median(s.rows.map(function (r) { return Math.max.apply(null, Object.keys(r.cells).map(function (k) { return Math.abs(r.cells[k].ex); })); })));
       const top = s.rows.slice(0, 3), low = s.rows.slice(-3).reverse(), say = function (l) { return l.map(function (r) { return '<b>' + esc(r.name) + '</b> (' + points(r.ex) + ')'; }).join(', '); };
       return '<div class="lab-head"><h2>Gộp ' + n + ' đáy: nhóm nào hồi mạnh ở ' + T() + '</h2></div>' + bar() +
-        '<p class="lab-lead">So với VN-Index, thường tăng hơn nhiều nhất là ' + say(top) + '. Thường đuối nhất là ' + say(low) + '.</p>' +
+        '<p class="lab-lead">Thường mạnh nhất so với VN-Index là ' + say(top) + '. Thường yếu nhất là ' + say(low) + '.</p>' +
         '<p>' + (star.length ? names(star) + ' vào nhóm dẫn đầu đều đặn đến mức khó là ngẫu nhiên.' : 'Chưa nhóm nào dẫn đầu đều đặn đến mức khó là ngẫu nhiên.') + (s.agree == null ? '' : ' Thứ hạng giữa các đáy <b>' + same(s.agree) + '</b> (' + F.dec(s.agree, 2) + '; 0 là ngẫu nhiên, 1 là y hệt).') + '</p>' +
         (n < 5 ? '<p class="lab-warn">Mới có ' + n + ' đáy, quá ít để kết luận nhóm nào hay dẫn đầu.</p>' : '') +
         '<p class="lab-legend"><span style="color:' + EARLY + '"><i class="area" style="opacity:.6"></i><em class="dim">Hơn VN-Index</em></span><span style="color:' + LATE + '"><i class="area" style="opacity:.6"></i><em class="dim">Kém VN-Index</em></span><span><em class="dim">Số trong ô: hiệu suất ' + T() + '</em></span></p>' +
