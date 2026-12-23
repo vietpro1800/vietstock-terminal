@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Đo lịch sử VN-Index ở các nguồn</title>
+<!-- Trang đo cho người sửa code: mỗi nguồn công khai web đang dùng trả VN-Index (và vài mã niêm yết lâu năm) từ ngày nào.
+     Mở trên trình duyệt thật (máy chủ không gọi được VNDirect). -->
+<style>body{font:14px/1.5 monospace;background:#000;color:#ddd;padding:16px}pre{white-space:pre-wrap}</style>
+</head>
+<body>
+<h1>Đo lịch sử VN-Index</h1>
+<pre id="out">Đang đo…</pre>
+<script>
+(async function () {
+  const out = document.getElementById('out');
+  out.textContent = '';
+  const log = (s) => { out.textContent += s + '\n'; };
+  const now = Math.floor(Date.now() / 1000), iso = (t) => new Date(t * 1000).toISOString().slice(0, 10), at = (d) => Math.floor(Date.parse(d + 'T00:00:00Z') / 1000);
+  async function one(name, url, read) {
+    try {
+      const r = await fetch(url), j = await r.json();
+      log(name + ' → HTTP ' + r.status + ' · ' + read(j));
+    } catch (e) { log(name + ' → lỗi ' + e); }
+  }
+  const candle = (j) => { const t = j.t || []; return t.length + ' nến' + (t.length ? ', ' + iso(t[0]) + ' (' + j.c[0] + ') đến ' + iso(t[t.length - 1]) + ' (' + j.c[t.length - 1] + ')' : ', s=' + j.s); };
+  const rows = (j) => { const d = j.data || []; return (j.totalElements != null ? 'tổng ' + j.totalElements + ', ' : '') + d.length + ' dòng' + (d.length ? ', đầu ' + JSON.stringify(d[0]).slice(0, 260) + ', cuối ' + d[d.length - 1].date : ''); };
+  const D = 'https://dchart-api.vndirect.com.vn/dchart/history?', F = 'https://api-finfo.vndirect.com.vn/v4/';
+  for (const res of ['D', 'W', 'M']) await one('dchart VNINDEX ' + res + ' từ 2000', D + 'resolution=' + res + '&symbol=VNINDEX&from=' + at('2000-07-01') + '&to=' + now, candle);
+  for (const w of [['2006-01-01', '2010-01-01'], ['2010-01-01', '2014-01-01'], ['2014-01-01', '2017-12-31']]) {
+    for (const s of ['VNINDEX', 'VN30', 'REE', 'E1VFVN30']) await one('dchart ' + s + ' ' + w.join('…'), D + 'resolution=D&symbol=' + s + '&from=' + at(w[0]) + '&to=' + at(w[1]), candle);
+  }
+  for (const c of ['VNINDEX', 'VN30', 'HNX']) {
+    await one('vnmarket_prices ' + c + ' cũ nhất', F + 'vnmarket_prices?sort=date:asc&size=3&q=code:' + c, rows);
+    await one('vnmarket_prices ' + c + ' 2009', F + 'vnmarket_prices?sort=date:asc&size=3&q=code:' + c + '~date:gte:2009-01-01~date:lte:2009-12-31', rows);
+  }
+  for (const c of ['VNINDEX', 'REE', 'SAM', 'ACB', 'VNM', 'SSI', 'FPT', 'HPG', 'VCB']) await one('stock_prices ' + c + ' cũ nhất', F + 'stock_prices?sort=date:asc&size=2&fields=code,date,close,adClose,nmVolume&q=code:' + c, rows);
+  log('XONG');
+})();
+</script>
+</body>
+</html>
