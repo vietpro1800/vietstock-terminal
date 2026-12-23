@@ -24,6 +24,7 @@ html[data-theme="light"] {
 .lab-side { display: grid; gap: var(--sp-3); align-content: start; }
 .lab-side h2 { font-size: 16px; }
 .lab-main { display: grid; gap: var(--gutter); min-width: 0; align-content: start; }
+.lab-main > * { min-width: 0; }
 .lab-side .form-hint { margin: 0; }
 .lab-row { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
 .lab-row > .input { flex: 1 1 130px; min-width: 0; }
