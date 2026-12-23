@@ -12,7 +12,7 @@
     const fd = VST.season.fmtDay, dayOf = VST.season.dayOf;
     const lim = function (v) { v = Number(v); return v >= 5 && v <= 60 ? v : 20; };
     const st = { fall: lim(env.store.get('bottom.fall', 20)), rise: lim(env.store.get('bottom.rise', 20)), detail: env.store.get('bottom.detail', '0') === '1',
-      days: null, px: null, eps: [], sel: null, open: null, syms: null, groups: {}, all: null, loading: false };
+      days: null, px: null, real: 0, corr: null, eps: [], sel: null, open: null, syms: null, groups: {}, all: null, loading: false };
 
     pane.innerHTML =
       '<div class="panel lab-side fit-pane"><h2>Đáy thị trường</h2>' +
@@ -26,7 +26,8 @@
           '<li><b>Đáy của nhóm</b>: ngày chỉ số nhóm đóng cửa thấp nhất, tìm từ đỉnh VN-Index đến ' + P.after + ' phiên sau đáy VN-Index. Lệch không quá ' + P.same + ' phiên coi là cùng lúc.</li>' +
           '<li><b>Chỉ số nhóm</b> do web tự tính: mọi mã nặng như nhau, gồm mã HOSE và HNX có khớp lệnh ít nhất ' + P.minTraded + ' trong ' + P.active + ' phiên gần nhất. Dầu khí và Viễn thông ít mã nên tính cả UPCoM. Kết quả có thể khác chỉ số ngành tính theo vốn hóa.</li>' +
           '<li>Nhóm giảm chưa tới ' + P.minFall * 100 + '% thì coi là không giảm theo và không xếp hạng.</li>' +
-          '<li>Danh sách mã và cách chia ngành là của hiện nay, nên thiếu các mã đã hủy niêm yết. Càng về trước càng ít mã.</li>' +
+          '<li>Danh sách mã và cách chia ngành là của hiện nay, nên thiếu các mã đã hủy niêm yết. Giá từng mã có từ 2013, càng về trước càng ít mã.</li>' +
+          '<li>Nguồn có VN-Index thật từ 24/08/2017. Trước đó web ước tính bằng số cổ phiếu hiện nay nhân giá các mã HOSE, nên ngày đáy gần đúng còn mức điểm và phần trăm có thể lệch.</li>' +
           '<li>Chỉ biết một ngày là đáy sau khi giá đã tăng lại. Đây là số liệu nhìn lại, không phải tín hiệu mua.</li></ul></details></div>' +
       '<div class="lab-main fit-pane" data-r="out"><div class="panel lab-card" data-r="index"><p class="state-msg is-loading">Đang tải VN-Index…</p></div>' +
         '<div data-r="one"></div><div data-r="more"></div><div data-r="sum"></div></div>';
@@ -66,15 +67,12 @@
       try {
         const today = VST.ForeignSource.vnToday();
         const day = function (d) { return Math.round(Date.parse(d + 'T00:00:00Z') / 86400000); };
-        // Nguồn nến chỉ có VN-Index từ 2017; bảng chỉ số cuối ngày có xa hơn. Ghép: phần cũ lấy bảng chỉ số, phần nến có thì lấy nến.
-        const got = await Promise.all([env.data.load('VNINDEX', 0).catch(function (e) { return { error: e }; }),
-          new VST.TurnoverSource({ maxPages: 5 }).getIndex('hose', '2000-07-01').catch(function () { return []; })]);
         const by = {}, end = day(today.date) - (today.closed ? 0 : 1);
-        got[1].forEach(function (r) { by[day(r.date)] = r.close; });
-        (got[0].error ? [] : got[0]).forEach(function (b) { if (b.close > 0) by[dayOf(b.time)] = b.close; });
+        (await env.data.load('VNINDEX', 0)).forEach(function (b) { if (b.close > 0) by[dayOf(b.time)] = b.close; });
         st.days = Object.keys(by).map(Number).filter(function (d) { return d <= end; }).sort(function (a, b) { return a - b; });
         st.px = st.days.map(function (d) { return by[d]; });
-        if (st.days.length < 300) { st.days = null; throw got[0].error || new VST.DataError('Chưa đủ lịch sử VN-Index.'); }
+        st.real = st.days[0];
+        if (st.days.length < 300) { st.days = null; throw new VST.DataError('Chưa đủ lịch sử VN-Index.'); }
         paint();
         await loadSymbols(new Date(st.days[st.days.length - 1] * 86400000).toISOString().slice(0, 10));
       } catch (e) {
@@ -90,11 +88,23 @@
       q('one').innerHTML = '<div class="panel lab-card"><div class="lab-load"><span data-r="ptext">Đang tải giá các mã…</span><div class="lab-prog"><i></i></div><small>Lần đầu tải giá từ khi niêm yết của ' + list.length + ' mã nên hơi lâu. Các lần sau chỉ tải phiên mới.</small></div></div>';
       txt = q('ptext'); bar = q('one').querySelector('.lab-prog i');
       const got = await new VST.LongCloseSource().load(list, { last: last, onProgress: function (d, n) { bar.style.width = Math.round(d / n * 100) + '%'; txt.textContent = 'Đang tải giá các mã: ' + d + ' / ' + n; } });
+      await extend(got.syms);
       st.syms = {};
       Object.keys(got.syms).forEach(function (s) { const a = B.align(st.days, got.syms[s]); st.syms[s] = { symbol: s, c: a.c, v: a.v, r: B.member(a) }; });
       env.status(got.missing.length ? 'Thiếu giá ' + got.missing.length + ' mã' : 'Đã có giá ' + list.length + ' mã', 'ok');
       paint();
     }
+    // Các năm nguồn không có VN-Index (trước 24/8/2017) mà từng mã có giá: dùng chỉ số ước tính theo vốn hóa, ghi rõ trên trang.
+    async function extend(recs) {
+      try {
+        const all = await new VST.FundamentalSource().getAllRatios(), list = [];
+        Object.keys(recs).forEach(function (s) { const n = all[s] && all[s].shares; if (n > 0 && VST.universe.info[s].exchange === 'hose') list.push({ rec: recs[s], shares: n }); });
+        const b = B.backfill(st.days, st.px, list);
+        if (!b || !(b.corr >= 0.9)) return; // không khớp chỉ số thật thì thôi, chỉ dùng phần có thật
+        st.days = b.days.concat(st.days); st.px = b.px.concat(st.px); st.corr = b.corr;
+      } catch (e) { /* thiếu số cổ phiếu thì chỉ dùng phần có VN-Index thật */ }
+    }
+    const est = function (i) { return st.days[i] < st.real; };
     function groups() {
       const k = st.detail ? 'b' : 'a';
       if (!st.groups[k]) {
@@ -123,18 +133,19 @@
       q('count').textContent = st.eps.length ? 'Các đáy dò được: ' + st.eps.length : 'Các đáy dò được';
       q('list').innerHTML = st.eps.length ? st.eps.slice().reverse().map(function (e) {
         const d = dayAt(e.low), on = d === st.sel;
-        return '<button type="button" class="btm-item' + (on ? ' active' : '') + '" data-day="' + d + '" aria-pressed="' + on + '"><b>' + fd(d) + '</b><span>' + pts(st.px[e.low]) + ' điểm</span>' +
-          '<small><i class="down">' + F.signed(e.fall, 0) + '</i> từ đỉnh, <i class="up">' + F.signed(e.rise, 0) + '</i> sau đó' + (e.confirmed ? '' : ' <em>chưa xác nhận</em>') + '</small></button>';
+        return '<button type="button" class="btm-item' + (on ? ' active' : '') + '" data-day="' + d + '" aria-pressed="' + on + '"><b>' + fd(d) + '</b><span>' + (est(e.low) ? '≈ ' : '') + pts(st.px[e.low]) + ' điểm</span>' +
+          '<small><i class="down">' + F.signed(e.fall, 0) + '</i> từ đỉnh, <i class="up">' + F.signed(e.rise, 0) + '</i> sau đó' + (e.confirmed ? '' : ' <em>chưa xác nhận</em>') + (est(e.low) ? ' <em>ước tính</em>' : '') + '</small></button>';
       }).join('') : '<p class="state-msg is-empty">Không có đợt nào đạt hai mức này. Hãy hạ mức phần trăm.</p>';
     }
     function paintIndex() {
       const n = st.days.length, step = Math.max(1, Math.floor(n / 1600)), keep = {}, line = [];
       st.eps.forEach(function (e) { keep[e.low] = keep[e.peak] = 1; });
-      for (let i = 0; i < n; i++) if (i % step === 0 || i === n - 1 || keep[i]) line.push([st.days[i], st.px[i]]);
+      for (let i = 0; i < n; i++) if (i % step === 0 || i === n - 1 || keep[i] || st.days[i] === st.real) line.push([st.days[i], st.px[i]]);
       q('index').innerHTML = '<div class="lab-head"><h2>VN-Index và các đáy lớn</h2><span class="dim">' + fd(st.days[0]) + ' đến ' + fd(st.days[n - 1]) + '</span></div><div class="lab-chart" data-r="ixchart"></div>' +
-        '<p class="lab-note">Giảm từ ' + F.trim(st.fall, 1) + '% trở lên so với đỉnh trước, rồi tăng từ ' + F.trim(st.rise, 1) + '% trở lên. Chọn từng đáy ở danh sách.</p>';
-      C.lines(q('ixchart'), { series: [{ name: 'VN-Index', color: 'var(--text-dim)', w: 1.4, pts: line },
-        { name: 'Đáy', color: EARLY, w: 0.01, dots: true, noTip: true, pts: st.eps.map(function (e) { return [st.days[e.low], st.px[e.low]]; }) }],
+        '<p class="lab-note">Giảm từ ' + F.trim(st.fall, 1) + '% trở lên so với đỉnh trước, rồi tăng từ ' + F.trim(st.rise, 1) + '% trở lên. Chọn từng đáy ở danh sách.' +
+          (st.corr ? ' Nét đứt, trước ' + fd(st.real) + ', là VN-Index do web ước tính từ giá các mã HOSE vì nguồn không có chỉ số thật (mức thay đổi mỗi ngày khớp chỉ số thật ' + F.dec(st.corr, 2) + ' trên 1 ở ba năm sau đó).' : '') + '</p>';
+      C.lines(q('ixchart'), { series: [{ name: 'VN-Index', color: 'var(--text-dim)', w: 1.4, pts: line.filter(function (p) { return p[0] >= st.real; }) }].concat(st.corr ? [{ name: 'VN-Index ước tính', color: 'var(--text-dim)', w: 1.2, dash: '3 3', pts: line.filter(function (p) { return p[0] <= st.real; }) }] : [], [
+        { name: 'Đáy', color: EARLY, w: 0.01, dots: true, noTip: true, pts: st.eps.map(function (e) { return [st.days[e.low], st.px[e.low]]; }) }]),
         log: true, xTicks: C.dayTicks, tipX: fd, yFmt: function (v) { return F.num(v); }, tipFmt: pts, h: 220, label: 'VN-Index và các đáy lớn' });
     }
 
@@ -152,7 +163,7 @@
       const e = current();
       q('more').innerHTML = '';
       if (!e) { box.innerHTML = ''; return; }
-      const head = '<div class="lab-title"><h2>Đáy ' + fd(st.sel) + '</h2><span>VN-Index ' + pts(st.px[e.ep.low]) + ' điểm, đỉnh trước ' + fd(dayAt(e.ep.peak)) + '</span></div>';
+      const head = '<div class="lab-title"><h2>Đáy ' + fd(st.sel) + '</h2><span>VN-Index ' + (est(e.ep.low) ? 'ước tính ' : '') + pts(st.px[e.ep.low]) + ' điểm, đỉnh trước ' + fd(dayAt(e.ep.peak)) + '</span></div>';
       if (!e.enough) {
         box.innerHTML = '<div class="panel lab-card">' + head + '<p class="state-msg is-empty">Hồi đó mới có ' + (e.rows.length + e.none.length) + ' nhóm đủ mã để tính, chưa xếp thứ tự được.</p></div>';
         return;

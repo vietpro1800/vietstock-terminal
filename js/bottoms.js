@@ -2,6 +2,7 @@
 //   find(closes, fall, rise)      → các đáy: chỉ số giảm ≥ fall từ đỉnh trước, rồi tăng ≥ rise từ đáy; đợt cuối chưa tăng đủ thì confirmed = false.
 //   groups(universe, detail)      → [{ id, name, symbols }] ngành ICB cấp 2, hoặc nhóm nhỏ hơn (cấp 3); symbolsOf = mã cần tải giá.
 //   align(days, rec)              → giá và phiên có khớp lệnh theo lịch VN-Index; member(a) → lợi suất log từng phiên của mã đủ thanh khoản.
+//   backfill(days, px, list)      → VN-Index ước tính cho các năm nguồn không có (vốn hóa mã HOSE), kèm độ khớp với chỉ số thật.
 //   groupIndex(members, n)        → chỉ số nhóm: mọi mã nặng như nhau, trung bình nhân (nối lợi suất log), kèm số mã mỗi phiên.
 //   episode(px, gr, ep)           → thứ tự các nhóm ở một đáy; symbolsAt(...) → thứ tự từng mã trong nhóm; summary(list) → gộp nhiều đáy.
 // Vì sao trung bình nhân: trung bình cộng lợi suất ngày bị các mã giật lên xuống đẩy chỉ số tăng dần, làm đáy tính ra sớm hơn thật.
@@ -83,6 +84,34 @@
       if (Math.abs(x) <= P.maxMove) r[i] = Math.log(1 + x);
     }
     return r;
+  }
+  // Nguồn chỉ có VN-Index từ 24/8/2017 nhưng giá từng mã có từ 2013: ước tính phần trước bằng lợi suất theo vốn hóa của các mã HOSE
+  // (số cổ phiếu hiện nay × giá điều chỉnh phiên trước), nối ngược vào giá trị thật đầu tiên.
+  // list = [{ rec, shares }]. → { days, px (chỉ phần trước days[0]), corr, sessions (so lợi suất ngày với chỉ số thật ở 750 phiên đầu) } | null.
+  function backfill(days, px, list) {
+    const first = days[0], seen = new Map();
+    list.forEach(function (x) { for (let i = 0; i < x.rec.d.length && x.rec.d[i] < first; i++) seen.set(x.rec.d[i], (seen.get(x.rec.d[i]) || 0) + 1); });
+    let most = 0;
+    seen.forEach(function (k) { if (k > most) most = k; });
+    if (most < 50) return null;
+    // Ngày chỉ vài mã có giá là ngày ghi nhầm, không phải phiên.
+    const old = Array.from(seen.keys()).filter(function (d) { return seen.get(d) >= Math.max(40, most * 0.3); }).sort(function (a, b) { return a - b; });
+    const m = old.length, z = Math.min(days.length, 750), cal = old.concat(Array.from(days).slice(0, z)), top = new Float64Array(cal.length), bot = new Float64Array(cal.length);
+    if (m < 100) return null;
+    list.forEach(function (x) {
+      const c = align(cal, x.rec).c;
+      let last = 0; // phiên không khớp giữ giá trước, để khi khớp lại không mất phần thay đổi
+      for (let i = 0; i < cal.length; i++) {
+        if (!(c[i] > 0)) { if (last) bot[i] += last * x.shares, top[i] += last * x.shares; continue; }
+        if (last && Math.abs(c[i] / last - 1) <= P.maxMove) { bot[i] += last * x.shares; top[i] += c[i] * x.shares; }
+        last = c[i];
+      }
+    });
+    const out = new Array(m), r = function (i) { return bot[i] > 0 ? top[i] / bot[i] : 1; };
+    for (let i = m - 1, v = px[0]; i >= 0; i--) { v /= r(i + 1); out[i] = v; }
+    const a = [], b = [];
+    for (let k = 1; k < z; k++) { a.push(r(m + k) - 1); b.push(px[k] / px[k - 1] - 1); }
+    return { days: old, px: out, corr: pearson(a, b), sessions: a.length };
   }
   function groupIndex(members, n) {
     const px = new Float64Array(n), count = new Uint16Array(n);
@@ -173,8 +202,9 @@
     for (let i = 0; i < o.length;) { let j = i; while (j + 1 < o.length && a[o[j + 1]] === a[o[i]]) j++; for (let k = i; k <= j; k++) r[o[k]] = (i + j) / 2; i = j + 1; }
     return r;
   }
-  function spearman(a, b) {
-    const x = ranks(a), y = ranks(b), mx = mean(x), my = mean(y);
+  function spearman(a, b) { return pearson(ranks(a), ranks(b)); }
+  function pearson(x, y) {
+    const mx = mean(x), my = mean(y);
     let xy = 0, xx = 0, yy = 0;
     x.forEach(function (v, i) { xy += (v - mx) * (y[i] - my); xx += (v - mx) * (v - mx); yy += (y[i] - my) * (y[i] - my); });
     return xx && yy ? xy / Math.sqrt(xx * yy) : null;
@@ -217,5 +247,5 @@
     return { episodes: list, rows: rows, agree: mean(cs), pairs: cs.length };
   }
 
-  VST.bottoms = { PARAMS: P, find: find, groups: groups, symbolsOf: symbolsOf, align: align, member: member, groupIndex: groupIndex, episode: episode, symbolsAt: symbolsAt, summary: summary, spearman: spearman, tail: tail, median: median };
+  VST.bottoms = { PARAMS: P, find: find, groups: groups, symbolsOf: symbolsOf, align: align, member: member, backfill: backfill, groupIndex: groupIndex, episode: episode, symbolsAt: symbolsAt, summary: summary, spearman: spearman, tail: tail, median: median };
 })(typeof window !== 'undefined' ? window : globalThis);

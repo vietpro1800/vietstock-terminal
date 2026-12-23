@@ -126,6 +126,19 @@
     eq(srv.calls.length, 1); ok(/code:FFF~/.test(srv.calls[0]));
   });
 
+  await test('backfill: ước tính phần VN-Index nguồn không có, theo vốn hóa, không dùng khi thiếu dữ liệu', () => {
+    const N = 1200, d0 = 15000, cut = 500, all = Array.from({ length: N }, (x, i) => d0 + i), wv = path2([[0, 100], [200, 160], [420, 110], [800, 220], [1199, 180]]).map((x, i) => x * (1 + 0.01 * Math.sin(i * 1.7)));
+    // 80 mã đi theo thị trường, thêm nhiễu riêng nhỏ; mã 0 rất lớn.
+    const list = Array.from({ length: 80 }, (x, s) => ({ shares: s ? 10 : 500, rec: { d: all.slice(), c: all.map((d, i) => wv[i] / 10 * (1 + 0.004 * Math.sin(i * (s + 1)))), v: all.map(() => 1) } }));
+    list[3].rec.d.push(d0 + N + 3); list[3].rec.c.push(1); list[3].rec.v.push(1);
+    list.push({ shares: 10, rec: { d: [d0 - 5], c: [1], v: [1] } }); // ngày lẻ ghi nhầm
+    const days = all.slice(cut), px = wv.slice(cut), b = B.backfill(days, px, list);
+    eq(b.days.length, cut); eq(b.days[0], d0); ok(b.corr > 0.9, 'khớp ' + b.corr); eq(b.px.length, cut);
+    ok(Math.abs(b.px[0] / wv[0] - 1) < 0.03, 'điểm đầu ' + b.px[0]);
+    const full = b.px.concat(px), e = B.find(full, 0.2, 0.2)[0]; ok(Math.abs(e.low - 420) <= 4, 'đáy ở ' + e.low);
+    eq(B.backfill(days, px, list.slice(0, 10)), null); eq(B.backfill(all, wv, list), null);
+  });
+
   // ---------- Giao diện ----------
   await test('trang: tải, xếp thứ tự, đổi mức %, mở một nhóm, gộp nhiều đáy, nhóm nhỏ hơn', async () => {
     const dom = require('./mini-dom')('<html><body><section id="p"></section></body></html>');
@@ -135,9 +148,9 @@
     const N = 2600, d0 = 18000, wave = path2([[0, 100], [300, 200], [500, 130], [900, 260], [1000, 190], [1400, 300], [1500, 200], [1900, 380], [2050, 250], [2400, 420], [2500, 320], [2599, 350]]);
     const bars = wave.map((c, i) => ({ time: (d0 + i) * 86400, close: c, volume: 1 }));
     const h = (s) => { let x = 0; for (const c of s) x = x * 31 + c.charCodeAt(0) | 0; return Math.abs(x) % 25 - 12; };
-    VST.LongCloseSource.prototype.load = async (list, o) => { ok(/^\d{4}-/.test(o.last)); o.onProgress(1, 2); const syms = {}; list.forEach((s) => { const k = h(VST.universe.info[s].industry); syms[s] = { d: bars.map((b) => b.time / 86400), c: wave.map((x, i) => wave[Math.max(0, Math.min(N - 1, i + k))] / 10), v: bars.map(() => 1) }; }); return { syms, missing: ['HPG'] }; };
-    // Bảng chỉ số cuối ngày có thêm 40 phiên trước nến: phải ghép vào đầu.
-    VST.TurnoverSource.prototype.getIndex = async () => Array.from({ length: 60 }, (x, i) => ({ date: iso(d0 - 40 + i), close: 100 }));
+    VST.LongCloseSource.prototype.load = async (list, o) => { ok(/^\d{4}-/.test(o.last)); o.onProgress(1, 2); const syms = {}; list.forEach((s) => { const x = VST.universe.info[s], k = x.exchange === 'hose' && !(h(s) % 3) ? 0 : h(x.industry), pre = k ? 0 : 200; syms[s] = { d: Array.from({ length: pre }, (z, i) => d0 - pre + i).concat(bars.map((b) => b.time / 86400)), c: Array.from({ length: pre }, () => wave[0] / 10).concat(wave.map((z, i) => wave[Math.max(0, Math.min(N - 1, i + k))] / 10)), v: Array.from({ length: pre + N }, () => 1) }; }); return { syms, missing: ['HPG'] }; };
+    // Mã HOSE có thêm 200 phiên trước VN-Index: phải ước tính chỉ số cho phần đó và ghi rõ. Chỉ mã đi đúng nhịp chỉ số mới có số cổ phiếu.
+    VST.FundamentalSource.prototype.getAllRatios = async () => { const o = {}; VST.universe.all.forEach((s) => { if (!(h(s) % 3)) o[s] = { shares: 1e8 }; }); return o; };
     VST.ForeignSource.vnToday = () => ({ date: iso(d0 + N + 5), closed: true });
     const saved = {}, pane = dom.document.getElementById('p'), opened = {};
     const env = { mk: 'vn', store: { get: (k, d) => (k in saved ? saved[k] : d), set: (k, v) => { saved[k] = v; } }, data: { load: async () => bars }, status() {}, errorText: (e) => e.message, seg: (box, items, v, fn) => { opened.detail = fn; } };
@@ -145,7 +158,7 @@
     await new Promise((r) => setTimeout(r, 60));
     const text = () => pane.textContent.replace(/\s+/g, ' ');
     if (/lỗi|undefined|NaN/i.test(text())) throw new Error(text().slice(0, 900));
-    ok(/Các đáy dò được: 5/.test(text()), text().slice(0, 600)); ok(/chưa xác nhận/.test(text())); ok(/tạo đáy (đầu tiên, )?ngày/.test(text())); ok(/mã đáy sớm/.test(text())); ok(text().indexOf(VST.season.fmtDay(d0 - 40) + ' đến') > 0, 'ghép lịch sử chỉ số'); ok(/Gộp 4 đáy/.test(text())); ok(/quá ít để kết luận/.test(text()));
+    ok(/Các đáy dò được: 5/.test(text()), text().slice(0, 600)); ok(/chưa xác nhận/.test(text())); ok(/tạo đáy (đầu tiên, )?ngày/.test(text())); ok(/mã đáy sớm/.test(text())); ok(text().indexOf(VST.season.fmtDay(d0 - 200) + ' đến') > 0, 'nối phần ước tính'); ok(/do web ước tính/.test(text())); ok(/Gộp 4 đáy/.test(text())); ok(/quá ít để kết luận/.test(text()));
     const rows = pane.querySelectorAll('.btm-row').length; ok(rows > 15, 'số hàng ' + rows);
     opened.detail('1'); ok(pane.querySelectorAll('.btm-row').length > rows); ok(/Kim loại/.test(text()));
     ok(!/undefined|NaN/.test(text()));
