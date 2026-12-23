@@ -325,6 +325,8 @@ html[data-theme="light"] {
 .btm-item i { font-style: normal; }
 .btm-item em { font-style: normal; color: var(--ref); }
 .btm-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin: var(--sp-3) 0 var(--sp-1); }
+.btm-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--sp-2) var(--sp-4); margin: var(--sp-2) 0 var(--sp-3); }
+.btm-bar .lab-chips { margin: 0; }
 .btm-rows { display: grid; }
 .btm-row { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto 48px; grid-template-areas: "n name lead gain" "n track track track" "n ahead ahead ahead"; align-items: center; gap: 4px 8px; min-height: 44px; padding: 6px 4px; border: 0; border-bottom: 1px solid var(--grid); background: none; color: var(--text); font: inherit; font-size: var(--fs-md); text-align: left; cursor: pointer; }
 .btm-row:hover { background: var(--row-hover); }
@@ -342,6 +344,10 @@ html[data-theme="light"] {
 .btm-track u { position: absolute; top: -3px; bottom: -3px; width: 0; margin-left: -1px; border-left: 2px dashed var(--border-strong); }
 .btm-track i { position: absolute; top: 1px; width: 12px; height: 12px; margin-left: -6px; border: 2px solid var(--c); border-radius: 50%; background: var(--c); }
 .btm-track i.open { background: var(--bg-panel); }
+.btm-track.btm-barrow { margin: 0; }
+.btm-barrow::before { inset: 4px 0; }
+.btm-barrow i { top: 2px; width: auto; height: 10px; margin: 0; border: 0; border-radius: 2px; }
+.btm-perf .btm-axis { margin: 0; }
 .btm-cols { display: none; min-height: 30px; font-size: var(--fs-sm); color: var(--text-dim); cursor: default; }
 .btm-cols:hover { background: none; }
 .btm-axis { position: relative; height: 16px; margin: 0 8px; }
