@@ -81,6 +81,23 @@
 .jn-issues { padding: var(--sp-2) var(--sp-3); border: 1px solid var(--ref); border-radius: var(--radius-sm); font-size: var(--fs-sm); line-height: 1.5; }
 .jn-issues ul { margin: 4px 0 0; padding-left: 18px; }
 
+/* Điện thoại: mỗi vị thế đang nắm là một thẻ, nút Bán / Thêm / Dời mức luôn thấy. */
+.jn-cards { display: none; }
+@media (max-width: 767px) {
+  .jn-wide-only { display: none; }
+  .jn-cards { display: grid; gap: var(--sp-2); }
+  .jn-pos { display: grid; gap: var(--sp-2); padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-elev); }
+  .jn-pos.broke { border-color: var(--down); }
+  .jn-pos header { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-base); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .jn-pos header > :last-child { margin-left: auto; }
+  .jn-pos p { margin: 0; font-size: var(--fs-sm); color: var(--text-dim); }
+  .jn-lv { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-2); font-variant-numeric: tabular-nums; }
+  .jn-lv span, .jn-lv small { display: block; font-size: var(--fs-xs); color: var(--text-dim); }
+  .jn-lv small.down { color: var(--down); }
+  .jn-lv b { font-weight: 600; }
+  .jn-pos .btn { flex: 1; min-height: var(--tap); }
+}
+
 /* Ô số liệu, nhận xét, biểu đồ */
 .jn-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); }
 .jn-kpi { display: grid; gap: 2px; align-content: start; padding: var(--sp-3); border-radius: var(--radius-sm); background: var(--bg-elev); }
@@ -118,6 +135,12 @@
 .jn-hits li { display: grid; grid-template-columns: 56px 84px minmax(0, 1fr) auto; gap: var(--sp-2); align-items: center; min-height: 34px; border-top: 1px solid var(--grid); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 .jn-hits .jn-link { text-align: left; }
 
+.jn-extra summary, .jn-err-card summary, .jn-bad summary { list-style: none; }
+.jn-extra summary::-webkit-details-marker, .jn-err-card summary::-webkit-details-marker, .jn-bad summary::-webkit-details-marker { display: none; }
+.jn-extra summary::after, .jn-err-card summary::after, .jn-bad summary::after { content: '▾'; margin-left: 6px; }
+.jn-extra[open] summary::after, .jn-err-card details[open] summary::after, .jn-bad[open] summary::after { content: '▴'; }
+.jn-bad summary { cursor: pointer; min-height: 32px; }
+
 /* Nhập, xuất */
 .jn-io { display: grid; gap: var(--sp-3); align-items: start; }
 .jn-card { display: grid; gap: var(--sp-3); min-width: 0; padding: var(--sp-4); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-elev); line-height: 1.55; }
@@ -151,6 +174,7 @@
   .jn-tabs { flex: none; max-width: none; }
   .jn-tabs button { padding: 0 4px; font-size: var(--fs-sm); }
   .jn-new { order: -1; }
+  .jn-kpi:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .jn-seg { flex: 1 1 100%; }
   .jn-find { flex: 1 1 100%; }
 }

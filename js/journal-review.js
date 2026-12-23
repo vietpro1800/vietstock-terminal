@@ -142,11 +142,14 @@
     if (!s.n) return out;
     if (s.n < 10) { out.push('Mới có ' + s.n + ' lệnh đã đóng, chưa đủ để kết luận. Từ khoảng 30 lệnh các tỷ lệ mới bắt đầu đáng tin.'); return out; }
     if (s.payoff != null) {
-      out.push('Lệnh lãi trung bình bằng ' + s.payoff.toFixed(2).replace('.', ',') + ' lần lệnh lỗ, nên cần thắng trên ' + pct(s.needRate) + ' mới có lãi. Đang thắng ' + pct(s.winRate) + '.');
+      out.push('Lệnh lãi trung bình bằng ' + s.payoff.toFixed(2).replace('.', ',') + ' lần lệnh lỗ, nên nếu lệnh nào cũng vào cùng số tiền thì cần thắng trên ' + pct(s.needRate) + ' mới có lãi. Đang thắng ' + pct(s.winRate) + '.');
+      if (s.net > 0 && s.expectPct < 0) out.push('Tính theo tiền thì lãi, tính theo % thì lỗ: kết quả nhờ các lệnh lãi vào nhiều tiền hơn các lệnh lỗ.');
+      if (s.net < 0 && s.expectPct > 0) out.push('Tính theo % thì lãi, tính theo tiền thì lỗ: các lệnh lỗ vào nhiều tiền hơn các lệnh lãi.');
     }
     if (s.n < 30) out.push('Tỷ lệ thắng thật có thể nằm trong khoảng ' + pct(s.winRange[0]) + ' tới ' + pct(s.winRange[1]) + ' vì mới có ' + s.n + ' lệnh.');
     else if (s.t != null) out.push(s.t >= 2 ? 'Lãi trung bình mỗi lệnh lớn hơn 0 rõ ràng, khó là do may mắn.' : s.t <= -2 ? 'Cách đánh hiện tại đang lỗ rõ ràng, không phải do xui.' : 'Lãi lỗ trung bình mỗi lệnh chưa khác 0 rõ ràng, có thể chỉ do may rủi.');
-    if (s.top2 != null && s.top2 >= 0.6) out.push('Hai lệnh lãi nhiều nhất chiếm ' + pct(Math.min(s.top2, 9.99)) + ' tổng lãi. Bỏ hai lệnh này thì kết quả ' + (s.top2 >= 1 ? 'thành lỗ' : 'kém đi nhiều') + '.');
+    if (s.top2 != null && s.top2 >= 1) out.push('Hai lệnh lãi nhiều nhất cộng lại đã bằng hoặc hơn cả tổng lãi. Bỏ hai lệnh này thì không còn lãi.');
+    else if (s.top2 != null && s.top2 >= 0.6) out.push('Hai lệnh lãi nhiều nhất chiếm ' + pct(s.top2) + ' tổng lãi. Bỏ hai lệnh này thì kết quả kém đi nhiều.');
     if (s.feeShare != null && s.feeShare >= 0.15) out.push('Phí và thuế lấy mất ' + pct(s.feeShare) + ' số lãi trước phí của các lệnh thắng. Giao dịch thưa hơn sẽ giữ lại được nhiều hơn.');
     if (s.holdWin != null && s.holdLoss != null && s.losses >= 5 && s.wins >= 5 && s.holdLoss > s.holdWin * R.holdTimes) out.push('Lệnh lỗ thường giữ ' + Math.round(s.holdLoss) + ' phiên, lâu hơn lệnh lãi (' + Math.round(s.holdWin) + ' phiên).');
     if (o && o.curve && o.curve.dd.pct != null && o.curve.dd.pct >= 0.1) out.push('Có lúc tài khoản giảm ' + pct(o.curve.dd.pct) + ' từ đỉnh lãi (chỉ tính lệnh đã chốt).');
