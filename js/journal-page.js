@@ -38,9 +38,10 @@ VST.auth.guard().then(function () {
   const today = () => J.dayOf(Date.now());
 
   // ---------- Định dạng ----------
-  const num = (x, d) => (x == null || !isFinite(x) ? '—' : x.toLocaleString('vi-VN', { minimumFractionDigits: 0, maximumFractionDigits: d == null ? 2 : d }).replace('-', '−'));
+  const num = (x, d) => (x == null || !isFinite(x) ? '—' : x.toLocaleString('vi-VN', { minimumFractionDigits: 0, maximumFractionDigits: d == null ? 2 : d }).replace('-', '−').replace(/^−(0(,0+)?)$/, '$1'));
   const pct = (x, d) => (x == null || !isFinite(x) ? '—' : num(x * 100, d == null ? 1 : d) + '%');
-  const sg = (x, f) => (x == null || !isFinite(x) ? '—' : (x > 0 ? '+' : '') + f(x));
+  const sg = (x, f) => { if (x == null || !isFinite(x)) return '—'; const t = f(x); return x > 0 && /[1-9]/.test(t) ? '+' + t : t; };
+  const pfText = (x) => (x === Infinity ? 'chưa lỗ' : x > 20 ? 'trên 20' : num(x));
   const cls = (x) => (x > 0 ? 'up' : x < 0 ? 'down' : 'dim');
   function money(x) { // gọn: 12,5 triệu, 1,25 tỷ
     if (x == null || !isFinite(x)) return '—';
@@ -280,6 +281,7 @@ VST.auth.guard().then(function () {
   const match = (x) => { const f = J.plain(state.find).trim(); return !f || J.plain(x.sym).indexOf(f) >= 0 || J.plain(x.setup || '').indexOf(f) >= 0 || J.plain(x.reason || '').indexOf(f) >= 0; };
   const none = () => empty('Không có dòng nào khớp chữ đang lọc.');
 
+  const acts = (p) => '<button type="button" class="btn btn-sm" data-do="' + (p.side > 0 ? 'S' : 'B') + '" data-s="' + p.sym + '">' + (p.side > 0 ? 'Bán' : 'Đóng') + '</button><button type="button" class="btn btn-sm" data-do="' + (p.side > 0 ? 'B' : 'S') + '" data-s="' + p.sym + '">Thêm</button><button type="button" class="btn btn-sm" data-do="M" data-s="' + p.sym + '">Dời mức</button>';
   function openHtml() {
     const all = state.built.open, rows = all.filter(match).map((p) => ({ p: p, m: J.mark(p, state.price[p.sym]) }));
     if (!all.length) return empty('Không nắm vị thế nào.');
@@ -291,8 +293,9 @@ VST.auth.guard().then(function () {
     let h = '<div class="jn-kpis">' + kpi('Vốn đang nằm trong lệnh', money(cost), cap ? pct(cost / cap, 0) + ' vốn đã khai' : rows.length + ' mã') +
       kpi('Lãi lỗ tạm tính', known.length ? sg(pnl, money) : '—', known.length ? sg(base ? pnl / base : 0, pct) + (known.length < rows.length ? ', thiếu giá ' + (rows.length - known.length) + ' mã' : ', đã trừ phí thuế khi bán') : state.priceErr ? 'chưa tải được giá' : 'đang tải giá', known.length ? cls(pnl) : '') +
       kpi('Mất nếu mọi lệnh chạm cắt lỗ', money(risk), (cap ? pct(risk / cap) + ' vốn' : 'so với giá vốn') + (bare ? ', ' + bare + ' mã chưa đặt cắt lỗ' : '')) + '</div>';
-    h += '<div class="table-scroll"><table class="board jn-table"><thead><tr><th>Mã</th><th class="num">Số lượng</th><th class="num">Giá vốn</th><th class="num">Giá nay</th><th class="num">Lãi lỗ</th><th class="num">%</th><th class="num" title="Lãi lỗ chia cho số tiền chấp nhận mất lúc vào lệnh">R</th><th class="num">Cắt lỗ</th><th class="num">Chốt lời</th><th class="num" title="Số phiên từ ngày mua đầu tiên">Phiên</th><th>Chiến lược</th><th></th></tr></thead><tbody>';
+    h += '<div class="table-scroll jn-wide-only"><table class="board jn-table"><thead><tr><th>Mã</th><th class="num">Số lượng</th><th class="num">Giá vốn</th><th class="num">Giá nay</th><th class="num">Lãi lỗ</th><th class="num">%</th><th class="num" title="Lãi lỗ chia cho số tiền chấp nhận mất lúc vào lệnh">R</th><th class="num">Cắt lỗ</th><th class="num">Chốt lời</th><th class="num" title="Số phiên từ ngày mua đầu tiên">Phiên</th><th>Chiến lược</th><th></th></tr></thead><tbody>';
     const td = today();
+    let cards = '';
     rows.forEach((r) => {
       const p = r.p, m = r.m, ready = p.lots.reduce((s, l) => s + (J.sessions(l.date, td) >= (p.costs.settleDays || 0) ? l.qty : 0), 0);
       h += '<tr class="' + (m && m.broke ? 'jn-broke' : '') + '"><td>' + symCell(p.sym) + (p.side < 0 ? ' <span class="jn-tag">Bán khống</span>' : '') + '</td><td class="num">' + num(p.qty, 0) + (ready < p.qty && p.kind !== 'deriv' ? '<small title="Còn lại đang chờ về T+2">bán được ' + num(ready, 0) + '</small>' : '') + '</td>' +
@@ -300,9 +303,13 @@ VST.auth.guard().then(function () {
         '<td class="num ' + (m ? cls(m.pnl) : '') + '">' + (m ? sg(m.pnl, money) : '—') + (p.realized ? '<small title="Đã chốt một phần">đã chốt ' + sg(p.realized, money) + '</small>' : '') + '</td><td class="num ' + (m ? cls(m.pnl) : '') + '">' + (m ? sg(m.pct, pct) : '—') + '</td><td class="num">' + (m && m.R != null ? sg(m.R, (x) => num(x, 1)) : '—') + '</td>' +
         '<td class="num">' + (p.stop ? px(p.stop, p.sym) + (m ? '<small class="' + (m.broke ? 'down' : '') + '">' + (m.broke ? 'đã thủng' : 'còn ' + pct(m.toStop)) + '</small>' : '') : '<button type="button" class="jn-link" data-do="M" data-s="' + p.sym + '">Đặt</button>') + '</td>' +
         '<td class="num">' + (p.target ? px(p.target, p.sym) + (m ? '<small>' + (m.toTarget > 0 ? 'còn ' + pct(m.toTarget) : 'đã đạt') + '</small>' : '') : '—') + '</td><td class="num">' + J.sessions(p.openDate, td) + '</td><td class="jn-wrap">' + esc(cut(p.setup || '', 40)) + '</td>' +
-        '<td class="jn-do"><button type="button" class="btn btn-sm" data-do="' + (p.side > 0 ? 'S' : 'B') + '" data-s="' + p.sym + '">' + (p.side > 0 ? 'Bán' : 'Đóng') + '</button><button type="button" class="btn btn-sm" data-do="' + (p.side > 0 ? 'B' : 'S') + '" data-s="' + p.sym + '">Thêm</button><button type="button" class="btn btn-sm" data-do="M" data-s="' + p.sym + '">Dời mức</button></td></tr>';
+        '<td class="jn-do">' + acts(p) + '</td></tr>';
+      const lv = (l, v, d) => '<div><span>' + l + '</span><b>' + (v ? px(v, p.sym) : '—') + '</b>' + (v && m ? '<small class="' + (d <= 0 && l === 'Cắt lỗ' ? 'down' : '') + '">' + (d > 0 ? 'còn ' + pct(d) : l === 'Cắt lỗ' ? 'đã thủng' : 'đã đạt') + '</small>' : '') + '</div>';
+      cards += '<article class="jn-pos' + (m && m.broke ? ' broke' : '') + '"><header>' + symCell(p.sym) + (p.side < 0 ? ' <span class="jn-tag">Bán khống</span>' : '') + '<span class="' + (m ? cls(m.pnl) : '') + '">' + (m ? sg(m.pnl, money) + ' (' + sg(m.pct, pct) + ')' : '—') + '</span></header>' +
+        '<p>' + num(p.qty, 0) + (ready < p.qty && p.kind !== 'deriv' ? ' (bán được ' + num(ready, 0) + ')' : '') + ', ' + J.sessions(p.openDate, td) + ' phiên' + (p.setup ? ', ' + esc(cut(p.setup, 40)) : '') + '</p>' +
+        '<div class="jn-lv"><div><span>Giá vốn</span><b>' + px(p.avgFee, p.sym) + '</b></div><div><span>Giá nay</span><b>' + (m ? px(m.price, p.sym) : '—') + '</b></div>' + lv('Cắt lỗ', p.stop, m && m.toStop) + lv('Chốt lời', p.target, m && m.toTarget) + '</div><div class="jn-row">' + acts(p) + '</div></article>';
     });
-    h += '</tbody></table></div>';
+    h += '</tbody></table></div><div class="jn-cards">' + cards + '</div>';
     return h + '<p class="jn-hint">' + (state.priceAt ? 'Giá lúc ' + new Date(state.priceAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' }) + '. ' : '') + 'Giá cổ phiếu ghi theo nghìn đồng.</p>';
   }
   function closedHtml() {
@@ -365,7 +372,7 @@ VST.auth.guard().then(function () {
     if (s.n) h += k('Tỷ lệ thắng', pct(s.winRate, 0), s.wins + ' thắng, ' + s.losses + ' thua' + (s.even ? ', ' + s.even + ' hòa' : '')) +
       k('Lãi TB và lỗ TB', (s.avgWinPct == null ? '—' : '+' + pct(s.avgWinPct)) + ' / ' + (s.avgLossPct == null ? '—' : '−' + pct(s.avgLossPct)), s.payoff ? 'lãi bằng ' + num(s.payoff) + ' lần lỗ' : 'chưa đủ cả lệnh lãi lẫn lỗ') +
       k('Kỳ vọng mỗi lệnh', sg(s.expect, money), sg(s.expectPct, pct) + ' mỗi lệnh', cls(s.expect), 'Trung bình một lệnh mang về bao nhiêu') +
-      k('Hệ số lợi nhuận', s.pf === Infinity ? 'chưa lỗ' : num(s.pf), 'tổng lãi chia tổng lỗ', '', 'Trên 1 là có lãi') +
+      k('Hệ số lợi nhuận', pfText(s.pf), 'tổng lãi chia tổng lỗ', '', 'Trên 1 là có lãi') +
       k('Bội số R trung bình', s.nR ? R(s.avgR) : '—', s.nR ? s.nR + ' lệnh có cắt lỗ' : 'cần ghi giá cắt lỗ', s.nR ? cls(s.avgR) : '', 'Lãi lỗ chia cho số tiền chấp nhận mất lúc vào lệnh') +
       k('Chuỗi thua dài nhất', s.maxLoss + ' lệnh', s.streak < -1 ? 'đang thua ' + -s.streak + ' lệnh liền' : s.streak > 1 ? 'đang thắng ' + s.streak + ' lệnh liền' : 'thắng dài nhất ' + s.maxWin + ' lệnh') +
       k('Sụt giảm lớn nhất', c.dd.value ? '−' + money(c.dd.value) : '0 đ', c.dd.value ? (c.dd.pct != null ? pct(c.dd.pct) + ' tài khoản, ' : '') + 'tới ' + day(c.dd.to) : 'chưa sụt giảm', c.dd.value ? 'down' : '', 'Từ mức lãi cộng dồn cao nhất xuống mức thấp nhất sau đó, chỉ tính lệnh đã chốt') +
@@ -382,7 +389,7 @@ VST.auth.guard().then(function () {
   }
   function drawCharts(D, s, c) {
     const T = (d) => J.dayMs(d), pts = c.pts.map((p) => [T(p.date), p.total]);
-    if (pts.length === 1) pts.unshift([pts[0][0] - 86400000, 0]);
+    pts.unshift([pts[0][0] - 86400000, 0]);
     LC.lines($('jn-c1'), { h: 230, zero: true, padL: 62, label: 'Lãi lỗ cộng dồn', series: [{ name: 'Cộng dồn', color: 'var(--accent)', pts: pts, w: 2 }], xFmt: (x) => { const d = new Date(x).toISOString(); return d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(2, 4); },
       tipX: (x) => day(new Date(x).toISOString().slice(0, 10)), yFmt: money });
     const m = J.monthly(D.events).slice(-24);
@@ -393,7 +400,7 @@ VST.auth.guard().then(function () {
   function renderGroups(trades) {
     const g = J.groups(trades, state.by), max = Math.max.apply(null, g.map((x) => Math.abs(x.net))) || 1;
     $('jn-gt').innerHTML = '<div class="table-scroll"><table class="board jn-table"><thead><tr><th>' + J.GROUPS[state.by].label + '</th><th class="num">Số lệnh</th><th class="num">Thắng</th><th class="num">TB mỗi lệnh</th><th class="num" title="Tổng lãi chia tổng lỗ">Hệ số LN</th><th class="num">R TB</th><th class="num">Tổng lãi lỗ</th><th class="jn-barcol"></th></tr></thead><tbody>' +
-      g.map((x) => '<tr class="' + (x.n < 5 ? 'jn-few' : '') + '"><td class="jn-wrap">' + (state.by === 'sym' ? symCell(x.key) : esc(x.key)) + (x.n < 5 ? '<small>ít lệnh</small>' : '') + '</td><td class="num">' + x.n + '</td><td class="num">' + pct(x.winRate, 0) + '</td><td class="num ' + cls(x.expectPct) + '">' + sg(x.expectPct, pct) + '</td><td class="num">' + (x.pf === Infinity ? 'chưa lỗ' : num(x.pf)) + '</td><td class="num">' + (x.nR ? sg(x.avgR, (v) => num(v)) : '—') + '</td><td class="num ' + cls(x.net) + '">' + sg(x.net, money) + '</td><td class="jn-barcol"><i class="' + cls(x.net) + '" style="width:' + Math.round(Math.abs(x.net) / max * 100) + '%"></i></td></tr>').join('') +
+      g.map((x) => '<tr class="' + (x.n < 5 ? 'jn-few' : '') + '"><td class="jn-wrap">' + (state.by === 'sym' ? symCell(x.key) : esc(x.key)) + (x.n < 5 ? '<small>ít lệnh</small>' : '') + '</td><td class="num">' + x.n + '</td><td class="num">' + pct(x.winRate, 0) + '</td><td class="num ' + cls(x.expectPct) + '">' + sg(x.expectPct, pct) + '</td><td class="num">' + pfText(x.pf) + '</td><td class="num">' + (x.nR ? sg(x.avgR, (v) => num(v)) : '—') + '</td><td class="num ' + cls(x.net) + '">' + sg(x.net, money) + '</td><td class="jn-barcol"><i class="' + cls(x.net) + '" style="width:' + Math.round(Math.abs(x.net) / max * 100) + '%"></i></td></tr>').join('') +
       '</tbody></table></div><p class="jn-hint">Nhóm dưới 5 lệnh để mờ vì kết quả còn do may rủi, chưa nên rút ra điều gì.</p>';
   }
 
@@ -414,7 +421,7 @@ VST.auth.guard().then(function () {
       else if (x.need === 'bars') meta = 'Cần giá quá khứ của các mã. ' + (state.barsBusy ? 'Đang tải…' : '<button type="button" class="jn-link" data-act="bars">Tải giá</button>');
       else meta = (x.base ? '<b>' + x.n + '</b> trong ' + x.base + ' lệnh xét được' + (x.level === 'few' ? ', cần ít nhất ' + J.RULES.minBase + ' lệnh' : ' (' + pct(x.rate, 0) + ')') : 'Chưa có lệnh nào xét được') +
         (x.cost ? '. Mất thêm khoảng <b class="down">' + money(x.cost) + '</b> so với bán đúng mức' : '') +
-        (x.compare && x.level !== 'few' ? '. Các lệnh này trung bình ' + sg(x.compare.hit, pct) + ', lệnh còn lại ' + sg(x.compare.rest, pct) : '');
+        (x.compare && x.level !== 'few' ? '. Các lệnh này trung bình ' + sg(x.compare.hit, pct) + ', lệnh còn lại ' + sg(x.compare.rest, pct) + (x.compare.hit >= x.compare.rest ? ', nên trong sổ này chưa thấy chúng kém hơn' : '') : '');
       return '<article class="jn-err-card ' + x.level + '"><header><h3>' + esc(x.title) + '</h3><span class="jn-badge">' + LV[x.level] + '</span></header>' + (x.need ? '' : '<div class="jn-meter"><i style="width:' + Math.round((x.rate || 0) * 100) + '%"></i></div>') + '<p>' + meta + '.</p>' +
         '<p class="dim">Quy tắc: ' + esc(x.rule) + '</p>' + (x.level === 'often' || x.level === 'some' ? '<p><b>Cách sửa:</b> ' + esc(x.fix) + '</p>' : '') +
         (x.hits.length ? '<details><summary>Xem ' + x.hits.length + ' lệnh</summary><ul class="jn-hits">' + x.hits.slice(0, 40).map((q2) => '<li><button type="button" class="jn-link" data-trade="' + esc(q2.trade.id) + '">' + esc(q2.trade.sym) + '</button><span>' + day(q2.trade.openDate) + '</span><span>' + esc(q2.text) + '</span><span class="' + cls(q2.trade.pnl) + '">' + sg(q2.trade.pct, pct) + '</span></li>').join('') + '</ul></details>' : '') + '</article>';
@@ -447,12 +454,12 @@ VST.auth.guard().then(function () {
       '<section class="jn-card jn-where"><h3>Sổ này nằm ở đâu</h3><p>Mọi dòng chỉ lưu trong trình duyệt này, trên máy này. Trang không gửi sổ lên máy chủ, không nối với tài khoản chứng khoán, và máy khác hoặc trình duyệt khác sẽ không thấy sổ.</p><p>Xóa dữ liệu trình duyệt là mất sổ, nên hãy tải file sao lưu đều đặn.</p></section>' +
       '<section class="jn-card"><h3>Sao lưu và khôi phục</h3><p>' + (s.backupAt ? 'Lần sao lưu gần nhất: ' + day(J.dayOf(s.backupAt)) + ', ' + num(s.backupN || 0, 0) + ' dòng.' : 'Chưa sao lưu lần nào.') + ' File sao lưu giữ đủ sổ, chiến lược và thiết lập, dùng để chuyển sang máy khác.</p>' +
       '<div class="jn-row"><button type="button" class="btn btn-primary" data-act="backup"' + (n ? '' : ' disabled') + '>Tải file sao lưu</button><label class="btn jn-file">Khôi phục từ file<input id="jn-restore" type="file" accept=".json,application/json"></label></div><div id="jn-restore-out" aria-live="polite"></div></section>' +
-      '<section class="jn-card"><h3>Xuất CSV</h3><p>Mở được bằng Excel và Google Sheets.</p><div class="jn-row"><button type="button" class="btn" data-act="csv"' + (n ? '' : ' disabled') + '>Từng dòng trong sổ</button><button type="button" class="btn" data-act="csv-trades"' + (state.built.trades.length ? '' : ' disabled') + '>Lệnh đã đóng, kèm lãi lỗ</button></div></section>' +
       '<section class="jn-card jn-imp"><h3>Nhập CSV</h3><p>Nhận file CSV của trang này, sao kê khớp lệnh có các cột Ngày, Mã, Mua/Bán, Khối lượng, Giá, và file Xuất CSV của Danh mục giả lập hoặc Quant. File Excel thì lưu lại thành CSV, hoặc chép bảng rồi dán vào ô dưới.</p>' +
       '<div class="jn-row"><label class="btn jn-file">Chọn file CSV<input id="jn-csv" type="file" accept=".csv,.txt,text/csv,text/plain"></label></div><textarea id="jn-paste" class="input jn-area" rows="3" placeholder="Hoặc dán bảng vào đây, gồm cả hàng tiêu đề" aria-label="Dán bảng lệnh"></textarea><div id="jn-imp-out" aria-live="polite"></div></section>' +
       '<section class="jn-card" id="jn-set-card"><h3>Phí, thuế và vốn</h3><p>Áp cho cổ phiếu và chứng quyền. Dòng nào ghi phí riêng thì dùng phí đó. Phái sinh dùng mức phí chung của web.</p><form id="jn-set" class="jn-set" novalidate>' +
       [['buyFee', 'Phí mua (%)'], ['sellFee', 'Phí bán (%)'], ['sellTax', 'Thuế bán (%)']].map((x) => '<label class="form-field"><span>' + x[1] + '</span><input class="input" name="' + x[0] + '" inputmode="decimal" value="' + n2(s[x[0]]) + '"></label>').join('') +
       '<label class="form-field jn-cap"><span>Vốn ban đầu (đồng, có thể bỏ trống)</span><input class="input" name="capital" inputmode="numeric" placeholder="200.000.000" value="' + (s.capital ? num(s.capital, 0) : '') + '"></label><button type="submit" class="btn">Lưu thiết lập</button></form><p class="jn-hint">Khai vốn thì trang tính thêm sụt giảm theo % và lỗi vào lệnh quá lớn.</p></section>' +
+      '<section class="jn-card"><h3>Xuất CSV</h3><p>Mở được bằng Excel và Google Sheets.</p><div class="jn-row"><button type="button" class="btn" data-act="csv"' + (n ? '' : ' disabled') + '>Từng dòng trong sổ</button><button type="button" class="btn" data-act="csv-trades"' + (state.built.trades.length ? '' : ' disabled') + '>Lệnh đã đóng, kèm lãi lỗ</button></div></section>' +
       '<section class="jn-card"><h3>Xóa và hoàn tác</h3>' + (bak && bak.book ? '<p>Đang giữ bản trước lần ' + esc(bak.why || 'thay đổi') + ' ngày ' + day(J.dayOf(bak.at || Date.now())) + ' (' + (bak.book.fills || []).length + ' dòng).</p>' : '<p>Trước mỗi lần nhập, khôi phục hoặc xóa hết, trang giữ lại bản cũ để hoàn tác một bước.</p>') +
       '<div class="jn-row">' + (bak && bak.book ? '<button type="button" class="btn" data-act="undo-bak">Quay về bản đó</button>' : '') + '<button type="button" class="btn btn-danger" data-act="wipe"' + (n ? '' : ' disabled') + '>Xóa hết sổ</button></div></section></div>';
     if (state.imp) renderImport();
