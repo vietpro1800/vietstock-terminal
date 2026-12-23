@@ -304,9 +304,14 @@
             })) };
           }) }) +
         '<p class="lab-note"><b>Giữa</b>: trung vị số phiên sớm (+) hay muộn (−) so với VN-Index. <b>Đi đầu</b>: số lần nằm trong một phần ba nhóm tạo đáy sớm nhất, trên số đáy tính được (cùng ngày thì tính theo tỷ lệ mã đáy sớm). ' +
-          'Dấu ★ khi được ít nhất 5 đáy, quá nửa số lần đi đầu và khó là do may rủi (dưới 5%). So ' + s.rows.length + ' nhóm cùng lúc thì vẫn có thể có một nhóm đạt ★ nhờ may. Bấm một ô để xem đáy đó.</p></div>';
+          'Dấu ★ khi được ít nhất 5 đáy, quá nửa số lần đi đầu và khó là do may rủi (dưới 5%, đã tính việc so ' + s.rows.length + ' nhóm cùng lúc). Bấm một ô để xem đáy đó.</p></div>';
     }
     function same(v) { return v == null ? '' : v >= 0.5 ? 'khá giống nhau' : v >= 0.25 ? 'giống nhau một phần' : v >= 0.1 ? 'chỉ hơi giống nhau' : 'gần như không lặp lại'; }
+    // Nhóm hay dẫn đầu nhất nhưng chưa đủ chắc: nêu số lần, nói rõ may rủi cũng ra được.
+    function often(rows) {
+      const k = Math.max.apply(null, rows.map(function (r) { return r.first; })), l = rows.filter(function (r) { return r.first === k; });
+      return l.length > 3 ? 'Chưa nhóm nào dẫn đầu đều đặn.' : names(l) + ' vào nhóm dẫn đầu nhiều lần nhất (' + k + ' lần), nhưng so ' + rows.length + ' nhóm cùng lúc thì may rủi cũng dễ ra kết quả như vậy.';
+    }
     const shortDay = function (i) { const d = fd(dayAt(i)); return d.slice(3, 6) + d.slice(8); };
 
     // Gộp nhiều đáy theo hiệu suất T+N. Chỉ tính đáy đã xác nhận và đã đủ N phiên.
@@ -318,7 +323,7 @@
       const top = s.rows.slice(0, 3), low = s.rows.slice(-3).reverse(), say = function (l) { return l.map(function (r) { return '<b>' + esc(r.name) + '</b> (' + points(r.ex) + ')'; }).join(', '); };
       return '<div class="lab-head"><h2>Gộp ' + n + ' đáy: nhóm nào hồi mạnh ở ' + T() + '</h2></div>' + bar() +
         '<p class="lab-lead">Thường mạnh nhất so với VN-Index là ' + say(top) + '. Thường yếu nhất là ' + say(low) + '.</p>' +
-        '<p>' + (star.length ? names(star) + ' vào nhóm dẫn đầu đều đặn đến mức khó là ngẫu nhiên.' : 'Chưa nhóm nào dẫn đầu đều đặn đến mức khó là ngẫu nhiên.') + (s.agree == null ? '' : ' Thứ hạng giữa các đáy <b>' + same(s.agree) + '</b> (' + F.dec(s.agree, 2) + '; 0 là ngẫu nhiên, 1 là y hệt).') + '</p>' +
+        '<p>' + (star.length ? names(star) + ' vào nhóm dẫn đầu đều đặn đến mức khó là ngẫu nhiên.' : often(s.rows)) + (s.agree == null ? '' : ' Thứ hạng giữa các đáy <b>' + same(s.agree) + '</b> (' + F.dec(s.agree, 2) + '; 0 là ngẫu nhiên, 1 là y hệt).') + '</p>' +
         (n < 5 ? '<p class="lab-warn">Mới có ' + n + ' đáy, quá ít để kết luận nhóm nào hay dẫn đầu.</p>' : '') +
         '<p class="lab-legend"><span style="color:' + EARLY + '"><i class="area" style="opacity:.6"></i><em class="dim">Hơn VN-Index</em></span><span style="color:' + LATE + '"><i class="area" style="opacity:.6"></i><em class="dim">Kém VN-Index</em></span><span><em class="dim">Số trong ô: hiệu suất ' + T() + '</em></span></p>' +
         C.heat({ corner: 'Nhóm', max: max, pos: EARLY, neg: LATE,
@@ -336,7 +341,7 @@
             })) };
           })) }) +
         '<p class="lab-note"><b>So VNI</b>: trung vị phần hơn (kém) VN-Index, theo điểm %. <b>Dẫn đầu</b>: số lần nằm trong một phần ba nhóm tăng mạnh nhất. <b>Hơn VNI</b>: số lần tăng hơn VN-Index. Mẫu số là số đáy tính được.' + skip + ' ' +
-          'Dấu ★ khi được ít nhất 5 đáy, quá nửa số lần dẫn đầu và khó là do may rủi (dưới 5%). So ' + s.rows.length + ' nhóm cùng lúc thì vẫn có thể có một nhóm đạt ★ nhờ may. Bấm một ô để xem đáy đó.</p>';
+          'Dấu ★ khi được ít nhất 5 đáy, quá nửa số lần dẫn đầu và khó là do may rủi (dưới 5%, đã tính việc so ' + s.rows.length + ' nhóm cùng lúc). Bấm một ô để xem đáy đó.</p>';
     }
     function sign(v) { return v == null ? '–' : (v > 0 ? '+' : v < 0 ? '−' : '') + String(Math.abs(v)).replace('.', ','); }
 

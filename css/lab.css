@@ -347,6 +347,7 @@ html[data-theme="light"] {
 .btm-track.btm-barrow { margin: 0; }
 .btm-barrow::before { inset: 4px 0; }
 .btm-barrow i { top: 2px; width: auto; height: 10px; margin: 0; border: 0; border-radius: 2px; }
+.btm-barrow u { border-color: var(--text); }
 .btm-perf .btm-axis { margin: 0; }
 .btm-cols { display: none; min-height: 30px; font-size: var(--fs-sm); color: var(--text-dim); cursor: default; }
 .btm-cols:hover { background: none; }
