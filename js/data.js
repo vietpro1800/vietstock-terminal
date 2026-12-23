@@ -3836,7 +3836,127 @@ window.VST = window.VST || {};
     }
   }
 
+  // Kho giá đóng cửa rất dài (từ khi niêm yết) của nhiều mã Việt Nam cho công cụ "Đáy thị trường" ở Phòng phân tích: cần giá điều chỉnh và phiên nào có khớp lệnh.
+  // load(symbols, { onProgress(xong, tổng), now, last: 'YYYY-MM-DD' phiên cuối đã chốt }) → { syms: { MÃ: { d: số ngày từ 1970, c, v (1 = có khớp lệnh), to } }, missing: [mã] }.
+  // Lưu từng mã ở IndexedDB `lh.v1.<MÃ>` nên đang tải dở mà đóng trang thì lần sau tải tiếp phần còn lại; các lần sau chỉ xin các phiên mới.
+  // Giá điều chỉnh đổi sau mỗi lần chia cổ tức: nối phần mới bằng tỷ lệ ở phiên trùng (giá cũ nhân lại), không phải tải lại cả mã.
+  class LongCloseSource {
+    constructor(opts) {
+      opts = opts || {};
+      this.hist = opts.hist || new VndirectSource({ batchSize: 6 });
+      this.fetchJson = opts.fetchJson || fetchJson;
+      this.kv = opts.kv || kvStore('vst-cache', 'kv');
+      this.key = 'lh.v1.';
+      this.perCall = opts.perCall || 3;   // mã / lệnh khi tải cả lịch sử (~15.000 dòng)
+      this.parallel = opts.parallel || 8;
+      this.busy = null;
+    }
+
+    load(symbols, opts) {
+      if (!this.busy) this.busy = this._load(symbols, opts || {}).finally(() => { this.busy = null; });
+      return this.busy;
+    }
+
+    async _load(symbols, opts) {
+      const last = Math.floor(Date.parse(opts.last + 'T00:00:00Z') / 86400000);
+      const today = Math.floor(((opts.now != null ? opts.now : Date.now()) + 7 * 3600000) / 86400000);
+      const got = await this.kv.getMany(symbols.map((s) => this.key + s));
+      const syms = {}, missing = [], full = [], part = [];
+      symbols.forEach((s) => {
+        const r = got[this.key + s];
+        if (r && r.none) { if (today - r.none < 7) missing.push(s); else full.push(s); return; } // nguồn không có mã này: tuần sau thử lại
+        if (!r || !r.d || !r.d.length) { full.push(s); return; }
+        syms[s] = r;
+        if (r.to < last) part.push(s);
+      });
+      const jobs = [];
+      for (let i = 0; i < full.length; i += this.perCall) jobs.push({ list: full.slice(i, i + this.perCall), from: null });
+      // Mã chỉ thiếu vài phiên: gộp nhiều mã một lệnh, xin lùi 20 ngày để có phiên trùng.
+      if (part.length) {
+        const from = part.reduce((m, s) => Math.min(m, syms[s].to), Infinity) - 20;
+        const n = Math.max(this.perCall, Math.min(60, Math.floor(BULK_ROWS / Math.max(1, (today - from) * 0.75))));
+        for (let i = 0; i < part.length; i += n) jobs.push({ list: part.slice(i, i + n), from: from });
+      }
+      const total = symbols.length;
+      let done = total - full.length - part.length, next = 0, bad = 0, err = null;
+      if (opts.onProgress) opts.onProgress(done, total);
+      const worker = async () => {
+        while (next < jobs.length && bad < 4) {
+          const j = jobs[next++];
+          const save = {};
+          let by = null;
+          try { by = await this._rows(j.list, j.from, last); bad = 0; } catch (e) { by = null; err = e; }
+          for (const s of j.list) {
+            let r = by && by[s];
+            if (!by) {
+              // Lô lỗi: hỏi riêng từng mã ở nguồn nến.
+              try { r = pack(await this.hist.getHistoryRange(s, j.from != null ? j.from * 86400 : LONG_FROM, (last + 1) * 86400), last); bad = 0; } catch (e) {
+                err = e; r = null;
+                if (e && e.kind) { bad++; if (!syms[s]) missing.push(s); continue; }
+              }
+            }
+            const old = syms[s];
+            if (old && r) r = LongCloseSource.join(old, r);
+            if (r && r.d.length) { r.to = last; syms[s] = r; save[this.key + s] = r; } else if (!old) { missing.push(s); save[this.key + s] = { none: today }; } else if (by) { old.to = last; save[this.key + s] = old; }
+          }
+          await this.kv.setMany(save);
+          done += j.list.length;
+          if (opts.onProgress) opts.onProgress(done, total);
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(this.parallel, jobs.length) }, worker));
+      jobs.slice(next).forEach((j) => j.list.forEach((s) => { if (!syms[s]) missing.push(s); }));
+      if (Object.keys(syms).length < symbols.length * 0.5) throw err && err.name === 'DataError' ? err : toDataError(err || new Error('Tải thiếu'), 'các ngành');
+      return { syms: syms, missing: missing };
+    }
+
+    // → { MÃ: { d, c, v } }; ném lỗi khi cả hai tên miền lỗi hoặc trả thiếu dòng.
+    async _rows(list, from, last) {
+      const size = from == null ? list.length * 6700 : list.length * (last - from + 5);
+      const qs = '?sort=date:asc&size=' + size + '&fields=code,date,adClose,nmVolume&q=code:' + list.join(',') + '~date:gte:' +
+        new Date(from == null ? LONG_FROM * 1000 : from * 86400000).toISOString().slice(0, 10);
+      let err = null;
+      for (const base of this.hist.bulkUrls || []) {
+        try {
+          const rows = (await this.fetchJson(base + qs)).data;
+          if (!Array.isArray(rows) || !rows.length || rows.length >= size) throw new Error('Trả thiếu dòng');
+          const by = {}, days = {};
+          rows.forEach(function (o) {
+            const day = days[o.date] || (days[o.date] = Math.floor(Date.parse(o.date + 'T00:00:00Z') / 86400000));
+            (by[o.code] = by[o.code] || []).push({ time: day * 86400, close: +o.adClose, volume: +o.nmVolume || 0 });
+          });
+          Object.keys(by).forEach(function (s) { by[s] = pack(by[s], last); });
+          return by;
+        } catch (e) { err = e; }
+      }
+      throw err || new Error('Không có nguồn');
+    }
+
+    // Nối phần mới (r) vào phần đã lưu (old): giá cũ nhân lại theo tỷ lệ ở phiên trùng gần nhất. Không có phiên trùng (mã nghỉ giao dịch) thì giữ phần cũ.
+    static join(old, r) {
+      const at = new Map();
+      for (let i = Math.max(0, old.d.length - 40); i < old.d.length; i++) at.set(old.d[i], i);
+      let j = -1;
+      for (let i = 0; i < r.d.length; i++) if (at.has(r.d[i])) j = i;
+      if (j < 0) return old;
+      const i = at.get(r.d[j]), k = r.c[j] / old.c[i], n = i + 1, m = r.d.length - j - 1;
+      const out = { d: new Uint16Array(n + m), c: new Float32Array(n + m), v: new Uint8Array(n + m) };
+      out.d.set(old.d.subarray(0, n)); out.v.set(old.v.subarray(0, n));
+      for (let q = 0; q < n; q++) out.c[q] = old.c[q] * k;
+      out.d.set(r.d.subarray(j + 1), n); out.c.set(r.c.subarray(j + 1), n); out.v.set(r.v.subarray(j + 1), n);
+      return out;
+    }
+  }
+  const LONG_FROM = Date.UTC(2000, 6, 1) / 1000;
+  // Nến → mảng gọn, bỏ phiên chưa chốt (sau last), giá sai, ngày trùng.
+  function pack(bars, last) {
+    const day = (b) => Math.floor((b.time + 7 * 3600) / 86400);
+    const l = bars.filter((b) => b.close > 0 && day(b) <= last).sort((a, b) => a.time - b.time).filter((b, i, a) => !i || day(b) !== day(a[i - 1]));
+    return { d: Uint16Array.from(l, day), c: Float32Array.from(l, (b) => b.close), v: Uint8Array.from(l, (b) => (b.volume > 0 ? 1 : 0)) };
+  }
+
   VST.UsSource = UsSource;
+  VST.LongCloseSource = LongCloseSource;
   VST.UsCloseSource = UsCloseSource;
   VST.CoinCloseSource = CoinCloseSource;
   VST.MacroSource = MacroSource;

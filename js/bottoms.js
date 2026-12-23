@@ -1,0 +1,212 @@
+// Đáy lớn của VN-Index và thứ tự các nhóm ngành tạo đáy (VST.bottoms) — hàm thuần, chạy được trong Node. Giao diện: js/lab-bottom.js.
+//   find(closes, fall, rise)      → các đáy: chỉ số giảm ≥ fall từ đỉnh trước, rồi tăng ≥ rise từ đáy; đợt cuối chưa tăng đủ thì confirmed = false.
+//   groups(universe, detail)      → [{ id, name, symbols }] ngành ICB cấp 2, hoặc nhóm nhỏ hơn (cấp 3); symbolsOf = mã cần tải giá.
+//   align(days, rec)              → giá và phiên có khớp lệnh theo lịch VN-Index; member(a) → lợi suất log từng phiên của mã đủ thanh khoản.
+//   groupIndex(members, n)        → chỉ số nhóm: mọi mã nặng như nhau, trung bình nhân (nối lợi suất log), kèm số mã mỗi phiên.
+//   episode(px, gr, ep)           → thứ tự các nhóm ở một đáy; symbolsAt(...) → thứ tự từng mã trong nhóm; summary(list) → gộp nhiều đáy.
+// Vì sao trung bình nhân: trung bình cộng lợi suất ngày bị các mã giật lên xuống đẩy chỉ số tăng dần, làm đáy tính ra sớm hơn thật.
+(function (root) {
+  'use strict';
+  const VST = root.VST = root.VST || {};
+  const P = {
+    maxMove: 0.16,   // biến động ngày lớn hơn mọi biên độ sàn: do chia tách chưa điều chỉnh, bỏ qua
+    active: 20, minTraded: 15, // mã được tính khi có khớp lệnh ≥ 15 trong 20 phiên gần nhất
+    minMembers: 3,   // nhóm cần ít nhất chừng này mã trong suốt đợt giảm
+    after: 60,       // tìm đáy của nhóm từ đỉnh VN-Index tới 60 phiên sau đáy VN-Index
+    minFall: 0.08,   // nhóm giảm ít hơn thì coi là không giảm theo
+    same: 2,         // lệch ≤ 2 phiên coi là cùng lúc
+    minGroups: 6,    // ít nhóm hơn thì không xếp thứ tự
+  };
+
+  // closes: mảng giá đóng cửa. → [{ peak, low, next, fall, rise, confirmed }] (vị trí phiên; next = đỉnh sau đó, hoặc phiên cuối).
+  function find(closes, fall, rise) {
+    const out = [];
+    let peak = 0, low = -1;
+    for (let i = 1; i < closes.length; i++) {
+      const c = closes[i];
+      if (low < 0) {
+        if (c > closes[peak]) peak = i;
+        else if (c <= closes[peak] * (1 - fall) * (1 + 1e-9)) low = i;
+      } else if (c < closes[low]) low = i;
+      else if (c >= closes[low] * (1 + rise) * (1 - 1e-9)) {
+        out.push({ peak: peak, low: low, next: i, confirmed: true });
+        peak = i; low = -1;
+      }
+      if (low < 0 && out.length) out[out.length - 1].next = peak;
+    }
+    if (low >= 0) {
+      let top = low;
+      for (let i = low; i < closes.length; i++) if (closes[i] > closes[top]) top = i;
+      out.push({ peak: peak, low: low, next: top, confirmed: false });
+    }
+    out.forEach(function (e) { e.fall = closes[e.low] / closes[e.peak] - 1; e.rise = closes[e.next] / closes[e.low] - 1; });
+    return out;
+  }
+
+  // Nhóm ngành từ VST.universe. HOSE + HNX; ngành có dưới 8 mã ở hai sàn này thì thêm UPCoM (Dầu khí, Viễn thông).
+  function pick(universe, sector) {
+    const main = sector.symbols.filter(function (s) { return universe.info[s].exchange !== 'upcom'; });
+    return main.length >= 8 ? main : sector.symbols.slice();
+  }
+  function groups(universe, detail) {
+    const out = [];
+    universe.sectors.forEach(function (s) {
+      const list = pick(universe, s);
+      if (!detail) { out.push({ id: s.id, name: s.name, symbols: list }); return; }
+      s.industries.forEach(function (ind) {
+        const l = list.filter(function (x) { return universe.info[x].industry === ind.name; });
+        if (l.length >= 5) out.push({ id: s.id + '/' + ind.name, name: ind.name, sector: s.name, symbols: l });
+      });
+    });
+    return out;
+  }
+  function symbolsOf(universe) { return [].concat.apply([], universe.sectors.map(function (s) { return pick(universe, s); })); }
+
+  // rec = { d: ngày (số ngày từ 1970), c: giá, v: 1 nếu có khớp lệnh }; days = lịch phiên VN-Index (tăng dần). Phiên thiếu = 0.
+  function align(days, rec) {
+    const n = days.length, c = new Float64Array(n), v = new Uint8Array(n);
+    let j = 0;
+    for (let i = 0; i < n && j < rec.d.length; i++) {
+      while (j < rec.d.length && rec.d[j] < days[i]) j++;
+      if (j < rec.d.length && rec.d[j] === days[i] && rec.c[j] > 0) { c[i] = rec.c[j]; v[i] = rec.v[j] ? 1 : 0; }
+    }
+    return { c: c, v: v };
+  }
+  // Lợi suất log mỗi phiên khi mã đủ thanh khoản; NaN = phiên đó không tính mã này.
+  function member(a) {
+    const n = a.c.length, r = new Float64Array(n).fill(NaN);
+    let traded = 0;
+    for (let i = 0; i < n; i++) {
+      traded += a.v[i] - (i >= P.active ? a.v[i - P.active] : 0);
+      if (i < P.active || traded < P.minTraded || !(a.c[i] > 0) || !(a.c[i - 1] > 0)) continue;
+      const x = a.c[i] / a.c[i - 1] - 1;
+      if (Math.abs(x) <= P.maxMove) r[i] = Math.log(1 + x);
+    }
+    return r;
+  }
+  function groupIndex(members, n) {
+    const px = new Float64Array(n), count = new Uint16Array(n);
+    let v = 0;
+    for (let i = 0; i < n; i++) {
+      let sum = 0, k = 0;
+      for (let m = 0; m < members.length; m++) { const x = members[m][i]; if (x === x) { sum += x; k++; } }
+      if (k >= P.minMembers) v += sum / k;
+      px[i] = 100 * Math.exp(v);
+      count[i] = k;
+    }
+    return { px: px, count: count };
+  }
+
+  // Đáy của một chuỗi giá trong đợt giảm của VN-Index. from = đỉnh, low = đáy VN-Index, end = hết cửa sổ.
+  function lowOf(px, from, low, end) {
+    let i = -1;
+    for (let k = from; k <= end; k++) if (px[k] > 0 && (i < 0 || px[k] < px[i])) i = k;
+    if (i < 0) return null;
+    let top = 0;
+    for (let k = Math.max(0, from - 20); k <= i; k++) if (px[k] > top) top = px[k];
+    const fall = px[i] / top - 1, lead = low - i;
+    const gain = function (k) { return k < px.length && px[k] > 0 ? px[k] / px[i] - 1 : null; };
+    // none: hầu như không giảm theo; late: vẫn đang ở mức thấp nhất khi hết cửa sổ, chưa thấy đáy.
+    const status = fall > -P.minFall ? 'none' : i >= end - 2 && lead < -P.same ? 'late' : 'ok';
+    return { i: i, lead: lead, fall: fall, status: status, already: lead > 0 ? gain(low) : null, g20: gain(i + 20), g60: gain(i + 60) };
+  }
+  function windowOf(ep, n) {
+    let end = Math.min(n - 1, ep.low + P.after);
+    if (ep.confirmed && ep.next > ep.low) end = Math.min(end, Math.max(ep.next, ep.low + 5));
+    return end;
+  }
+  function order(a, b) { return a.i - b.i || a.fall - b.fall; }
+
+  // gr: [{ id, name, px, count }]. → { ep, end, rows (theo thứ tự tạo đáy, rank từ 1, cùng ngày cùng hạng), none, missing, full }
+  function episode(gr, ep, n) {
+    const end = windowOf(ep, n), rows = [], none = [], missing = [];
+    gr.forEach(function (g) {
+      let min = Infinity;
+      for (let k = ep.peak; k <= Math.min(end, n - 1); k++) if (g.count[k] < min) min = g.count[k];
+      if (!(min >= P.minMembers)) { missing.push(g.id); return; }
+      const r = lowOf(g.px, ep.peak, ep.low, end);
+      r.id = g.id; r.name = g.name; r.n = g.count[ep.low];
+      if (r.status === 'none') none.push(r); else rows.push(r);
+    });
+    rows.sort(order);
+    rows.forEach(function (r, k) { r.rank = k && rows[k - 1].i === r.i ? rows[k - 1].rank : k + 1; });
+    return { ep: ep, end: end, rows: rows, none: none, missing: missing, enough: rows.length >= P.minGroups, full: n - 1 >= ep.low + P.after };
+  }
+
+  // syms: [{ symbol, c, v }] đã khớp lịch. Mã phải có giá từ đỉnh và đủ thanh khoản quanh đáy.
+  function symbolsAt(syms, ep, n) {
+    const end = windowOf(ep, n), out = [];
+    syms.forEach(function (s) {
+      let traded = 0;
+      for (let k = Math.max(0, ep.low - P.active + 1); k <= ep.low; k++) traded += s.v[k];
+      if (traded < P.minTraded || !(s.c[ep.peak] > 0)) return;
+      const r = lowOf(s.c, ep.peak, ep.low, end);
+      if (!r || r.status === 'none') return;
+      r.symbol = s.symbol;
+      out.push(r);
+    });
+    return out.sort(order);
+  }
+
+  function median(a) {
+    if (!a.length) return null;
+    const s = a.slice().sort(function (x, y) { return x - y; }), m = s.length >> 1;
+    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  }
+  function mean(a) { return a.length ? a.reduce(function (x, y) { return x + y; }, 0) / a.length : null; }
+  // Xác suất ≥ k lần trong n lần khi mỗi lần có khả năng p.
+  function tail(k, n, p) {
+    let s = 0;
+    for (let i = k; i <= n; i++) { let c = 1; for (let j = 0; j < i; j++) c = c * (n - j) / (j + 1); s += c * Math.pow(p, i) * Math.pow(1 - p, n - i); }
+    return Math.min(1, s);
+  }
+  function ranks(a) {
+    const o = a.map(function (v, i) { return i; }).sort(function (x, y) { return a[x] - a[y]; }), r = [];
+    for (let i = 0; i < o.length;) { let j = i; while (j + 1 < o.length && a[o[j + 1]] === a[o[i]]) j++; for (let k = i; k <= j; k++) r[o[k]] = (i + j) / 2; i = j + 1; }
+    return r;
+  }
+  function spearman(a, b) {
+    const x = ranks(a), y = ranks(b), mx = mean(x), my = mean(y);
+    let xy = 0, xx = 0, yy = 0;
+    x.forEach(function (v, i) { xy += (v - mx) * (y[i] - my); xx += (v - mx) * (v - mx); yy += (y[i] - my) * (y[i] - my); });
+    return xx && yy ? xy / Math.sqrt(xx * yy) : null;
+  }
+
+  // Gộp nhiều đáy: list = các episode đủ nhóm. first = số lần nằm trong một phần ba nhóm tạo đáy sớm nhất, p = khả năng đạt được bấy nhiêu lần do may rủi.
+  // agree = thứ tự giữa các đáy giống nhau bao nhiêu (tương quan hạng trung bình của mọi cặp đáy: 0 = như xáo bài, 1 = y hệt).
+  function summary(list) {
+    list = list.filter(function (e) { return e.enough; });
+    const by = {};
+    list.forEach(function (e, k) {
+      const third = e.rows.length / 3;
+      const hit = e.rows.filter(function (r) { return r.rank <= third; }).length / e.rows.length;
+      e.rows.forEach(function (r) {
+        const o = by[r.id] = by[r.id] || { id: r.id, name: r.name, cells: {}, leads: [], early: 0, same: 0, late: 0, first: 0, chance: [], g60: [] };
+        o.cells[k] = r;
+        o.leads.push(r.lead);
+        if (r.lead > P.same) o.early++; else if (r.lead < -P.same) o.late++; else o.same++;
+        if (r.rank <= third) o.first++;
+        o.chance.push(hit);
+        if (r.g60 != null) o.g60.push(r.g60);
+      });
+    });
+    const rows = Object.keys(by).map(function (id) {
+      const o = by[id], n = o.leads.length;
+      return { id: id, name: o.name, cells: o.cells, n: n, lead: median(o.leads), early: o.early, same: o.same, late: o.late, first: o.first, p: tail(o.first, n, mean(o.chance)), g60: mean(o.g60) };
+    }).sort(function (a, b) { return b.lead - a.lead || b.first / b.n - a.first / a.n; });
+    // Đáng chú ý: ≥ 5 đáy, quá nửa số lần đi đầu, khả năng do may rủi dưới 5%.
+    rows.forEach(function (r) { r.lead1 = r.n >= 5 && r.first / r.n > 0.5 && r.p < 0.05; });
+    const cs = [];
+    for (let a = 0; a < list.length; a++) for (let b = a + 1; b < list.length; b++) {
+      const m = {};
+      list[b].rows.forEach(function (r) { m[r.id] = r.lead; });
+      const both = list[a].rows.filter(function (r) { return m[r.id] != null; });
+      if (both.length < P.minGroups) continue;
+      const c = spearman(both.map(function (r) { return r.lead; }), both.map(function (r) { return m[r.id]; }));
+      if (c != null) cs.push(c);
+    }
+    return { episodes: list, rows: rows, agree: mean(cs), pairs: cs.length };
+  }
+
+  VST.bottoms = { PARAMS: P, find: find, groups: groups, symbolsOf: symbolsOf, align: align, member: member, groupIndex: groupIndex, episode: episode, symbolsAt: symbolsAt, summary: summary, spearman: spearman, tail: tail, median: median };
+})(typeof window !== 'undefined' ? window : globalThis);
