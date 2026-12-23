@@ -815,12 +815,19 @@ VST.auth.guard().then(function (ctx) {
     // Thanh khoản phiên so với TB 20 phiên đã chốt trước đó (GTGD khớp lệnh theo sàn của thẻ Vòng quay vốn hóa).
     const daily = state.turn && state.turn.daily;
     const liq = ov.liquidity(ov.breadthBy(rows), daily, b.session, 20);
+    // Phiên đang diễn ra: so với TB20 cùng giờ (TB20 × phần KL cả phiên thường đã khớp tới giờ này, đường VST.VOL_CURVE),
+    // không thì 10:00 lúc nào cũng thấy "× 0,2 TB20" màu đỏ.
+    const t = VST.ForeignSource.vnToday();
+    const nowSec = Math.floor(Date.now() / 1000);
+    const share = b.session === t.date && !t.closed && VST.consult && VST.config.consult
+      ? VST.consult.sessionFraction(nowSec, nowSec, VST.config.consult.scan) : 1;
     const cell = (name, x) => {
-      const r = x.ratio;
+      const r = x.ratio != null && share < 1 ? x.ratio / share : x.ratio;
       const cls = r == null ? '' : r >= 1.2 ? ' up' : r <= 0.8 ? ' down' : ' ref';
-      return '<div class="ov-liq-cell"><span class="ov-liq-name">' + esc(name) + '</span>' +
+      const tip = share < 1 && r != null ? ' title="GTGD đến giờ so với TB 20 phiên tính đến cùng giờ (TB20 × ' + num(share * 100, 0) + '%: phần GTGD cả phiên thường đã khớp tới giờ này)"' : '';
+      return '<div class="ov-liq-cell"' + tip + '><span class="ov-liq-name">' + esc(name) + '</span>' +
         '<b>' + (x.today > 0 ? (approx ? '≈ ' : '') + num(x.today / 1e9, 0) + ' tỷ' : '–') + '</b>' +
-        '<span class="ov-liq-sub' + cls + '">' + (r != null ? '× ' + num(r, 2) + ' TB20' : x.avg != null ? 'TB20 ' + num(x.avg / 1e9, 0) + ' tỷ' : daily ? 'Chưa đủ số liệu' : 'Đang tải TB20…') + '</span></div>';
+        '<span class="ov-liq-sub' + cls + '">' + (r != null ? '× ' + num(r, 2) + (share < 1 ? ' TB20 cùng giờ' : ' TB20') : x.avg != null ? 'TB20 ' + num(x.avg / 1e9, 0) + ' tỷ' : daily ? 'Chưa đủ số liệu' : 'Đang tải TB20…') + '</span></div>';
     };
     liqEl.innerHTML = cell('3 sàn', liq.all) + cell('HOSE', liq.hose) + cell('HNX', liq.hnx) + cell('UPCoM', liq.upcom);
     if (b.error && !rows.length) { el.innerHTML = '<p class="state-msg is-error">' + esc(b.error) + '</p>'; return; }
