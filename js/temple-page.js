@@ -95,6 +95,8 @@ VST.auth.guard().then(function (ctx) {
     $('tp-chart').addEventListener('click', function () {
       VST.nav.open('dashboard.html?symbol=' + encodeURIComponent(state.symbol));
     });
+    // Trang Tử vi riêng (tuvi.html): mở trong khung như một tab, không tải lại cả web.
+    $('tv-open-svc').addEventListener('click', function (e) { e.preventDefault(); VST.nav.open('tuvi.html'); });
     $('tp-fortune').addEventListener('click', showFortune);
     $('tp-dialog-close').addEventListener('click', closeDialog);
     $('tp-dialog').addEventListener('click', function (e) { if (e.target === this) closeDialog(); });
