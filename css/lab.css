@@ -316,7 +316,7 @@ html[data-theme="light"] {
 }
 
 /* Đáy thị trường: danh sách đáy, hàng thứ tự các nhóm */
-.btm-list { display: grid; gap: 6px; max-height: 340px; overflow: auto; }
+.btm-list { display: grid; grid-auto-rows: max-content; gap: 6px; max-height: 340px; overflow: auto; }
 .btm-item { display: grid; grid-template-columns: auto auto; justify-content: space-between; gap: 2px 8px; min-height: var(--tap); padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-elev); color: var(--text); font: inherit; font-size: var(--fs-md); text-align: left; cursor: pointer; font-variant-numeric: tabular-nums; }
 .btm-item:hover { border-color: var(--border-strong); }
 .btm-item.active { border-color: var(--accent); background: var(--accent-soft); }
