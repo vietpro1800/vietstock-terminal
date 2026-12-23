@@ -67,6 +67,12 @@
     const ep = B.find(ix, 0.2, 0.2)[0], s = (symbol, px, v) => ({ symbol, c: px, v: Array(400).fill(v) });
     eq(B.symbolsAt([s('AAA', shape(210), 1), s('BBB', shape(190), 1), s('CCC', shape(150), 0), s('DDD', shape(150).map((x, i) => (i < 120 ? 0 : x)), 1)], ep, 400).map((x) => x.symbol), ['BBB', 'AAA']);
   });
+  await test('episode: cùng ngày thì nhóm có nhiều mã tạo đáy sớm đứng trước', () => {
+    const ep = B.find(ix, 0.2, 0.2)[0], s = (low) => ({ symbol: 'M' + low, c: shape(low), v: Array(400).fill(1) });
+    const g = (id, lows) => ({ id, name: id, px: shape(200), count: Array(400).fill(5), syms: lows.map(s) });
+    const e = B.episode([g('A', [200, 199, 180]), g('B', [150, 160, 201]), g('C', [200, 200, 180]), g('D', [205, 206])], ep, 400);
+    eq(e.rows.map((r) => [r.id, r.rank, Math.round(r.ahead * 100)]), [['B', 1, 67], ['A', 2, 33], ['C', 2, 33], ['D', 4, 0]]);
+  });
   await test('summary: nhóm luôn đi đầu được đánh dấu, thứ tự lặp lại cho agree cao, xáo bài thì gần 0', () => {
     const ids = 'ABCDEFGHIJKL'.split(''), mk = (leads) => ({ enough: true, rows: ids.map((id, i) => ({ id, name: id, lead: leads[i], g60: 0.1, status: 'ok' })).sort((a, b) => b.lead - a.lead).map((r, i) => Object.assign(r, { rank: i + 1 })) });
     const fixed = B.summary(Array.from({ length: 6 }, () => mk(ids.map((x, i) => 30 - i * 5))));
@@ -130,6 +136,8 @@
     const bars = wave.map((c, i) => ({ time: (d0 + i) * 86400, close: c, volume: 1 }));
     const h = (s) => { let x = 0; for (const c of s) x = x * 31 + c.charCodeAt(0) | 0; return Math.abs(x) % 25 - 12; };
     VST.LongCloseSource.prototype.load = async (list, o) => { ok(/^\d{4}-/.test(o.last)); o.onProgress(1, 2); const syms = {}; list.forEach((s) => { const k = h(VST.universe.info[s].industry); syms[s] = { d: bars.map((b) => b.time / 86400), c: wave.map((x, i) => wave[Math.max(0, Math.min(N - 1, i + k))] / 10), v: bars.map(() => 1) }; }); return { syms, missing: ['HPG'] }; };
+    // Bảng chỉ số cuối ngày có thêm 40 phiên trước nến: phải ghép vào đầu.
+    VST.TurnoverSource.prototype.getIndex = async () => Array.from({ length: 60 }, (x, i) => ({ date: iso(d0 - 40 + i), close: 100 }));
     VST.ForeignSource.vnToday = () => ({ date: iso(d0 + N + 5), closed: true });
     const saved = {}, pane = dom.document.getElementById('p'), opened = {};
     const env = { mk: 'vn', store: { get: (k, d) => (k in saved ? saved[k] : d), set: (k, v) => { saved[k] = v; } }, data: { load: async () => bars }, status() {}, errorText: (e) => e.message, seg: (box, items, v, fn) => { opened.detail = fn; } };
@@ -137,7 +145,7 @@
     await new Promise((r) => setTimeout(r, 60));
     const text = () => pane.textContent.replace(/\s+/g, ' ');
     if (/lỗi|undefined|NaN/i.test(text())) throw new Error(text().slice(0, 900));
-    ok(/Các đáy dò được: 5/.test(text()), text().slice(0, 600)); ok(/chưa xác nhận/.test(text())); ok(/tạo đáy đầu tiên/.test(text())); ok(/Gộp 4 đáy/.test(text())); ok(/quá ít để kết luận/.test(text()));
+    ok(/Các đáy dò được: 5/.test(text()), text().slice(0, 600)); ok(/chưa xác nhận/.test(text())); ok(/tạo đáy (đầu tiên, )?ngày/.test(text())); ok(/mã đáy sớm/.test(text())); ok(text().indexOf(VST.season.fmtDay(d0 - 40) + ' đến') > 0, 'ghép lịch sử chỉ số'); ok(/Gộp 4 đáy/.test(text())); ok(/quá ít để kết luận/.test(text()));
     const rows = pane.querySelectorAll('.btm-row').length; ok(rows > 15, 'số hàng ' + rows);
     opened.detail('1'); ok(pane.querySelectorAll('.btm-row').length > rows); ok(/Kim loại/.test(text()));
     ok(!/undefined|NaN/.test(text()));
