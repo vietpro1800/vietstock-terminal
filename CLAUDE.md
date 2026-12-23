@@ -740,6 +740,12 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     `info[mã]` = sàn/ngành, `all`). **File sinh tự động** bằng `python3 tools/build_universe.py` (nguồn: dữ liệu
     `symbols.json` của vnstock-js) — không sửa tay; chạy lại script để cập nhật mã mới niêm yết/hủy niêm yết.
     Chỉ nạp ở `rrg.html`, `scan.html`, `heatmap.html`, `quant.html`, `paper.html`, `temple.html`, `overview.html` (sau `config.js`).
+  - **Luyện đọc đồ thị** (`practice.html`, id `practice`, tab "Luyện tập", `perm: 'quant'` nên không cần đổi Supabase; CSS riêng `css/practice.css`, tiền tố `pra-` khung và phần tập, `prq-` bài đoán, `prt-` từ điển, `prc-` biểu đồ; `?tab=trade|quiz|terms|record`, `?tab=terms&q=…`; từ 23/12/2026):
+    `js/practice.js` (`VST.practice`, thuần): bốc đoạn 30 / 60 / 120 phiên quá khứ của một mã (`pickWindow` bỏ đoạn nhảy giá, ít thanh khoản), giá nhân hệ số ngẫu nhiên; `step` khớp lệnh giá mở cửa phiên sau + trượt giá, phí, thuế, lô 100, T+2, trần / sàn trắng, cắt lỗ / chốt lời trong phiên;
+    `result` so với mua rồi giữ + nhận xét theo luật cố định `FLAGS`, `stats` cần ≥ 20 bài mới kết luận (kiểm định t). **Chống lộ tương lai**: biểu đồ chỉ nhận `view(s)` (nến tới phiên hiện tại, không ngày, không mã); mã và ngày chỉ ghi ra trang sau khi xong bài — `tests/practice-page.test.js` kiểm điều này.
+    `js/practice-chart.js` (`VST.practiceChart`, canvas riêng: kéo mức cắt lỗ / chốt lời, kẻ ngang / xiên), `js/practice-quiz.js` (`VST.practiceQuiz`: 4 loại `KINDS` mẫu hình / 10 phiên tới / đọc đồ thị / tính vốn; đáp án luôn tính bằng máy từ `VST.patterns`, `VST.indicators`, `VST.backtest`, giá thật; `TWINS` = mẫu giống nhau không đặt cùng câu),
+    `js/practice-terms.js` (`VST.practiceTerms`: ~150 mục, mẫu hình lấy từ `VST.patterns.LIST`, link chỉ tới trang và tab có thật — có kiểm thử), `js/practice-page.js` (tải nến từng mã, bài sau tải sẵn; lưu `vst.practice.v1` = `{ opts, runs, quiz }`, chỉ trên máy).
+    Xem thử không cần đăng nhập, số giả: `tests/practice-preview.html?tab=trade&auto=done`. Kiểm thử: `node tests/practice.test.js`, `practice-quiz.test.js`, `practice-terms.test.js`, `practice-page.test.js`.
   - **Quét mẫu hình** (`patterns.html`, id `patterns`, tab "Mẫu hình", `perm: 'quant'` nên không cần đổi Supabase; CSS riêng `css/patterns.css`, tiền tố `ptn-` trang, `ptc-` biểu đồ SVG; từ 23/12/2026):
     `js/patterns.js` (`VST.patterns`, thuần, chạy trong trình duyệt / Web Worker / Node): 67 mẫu `LIST` theo 6 nhóm `GROUPS` (giá, phá đỉnh đáy, khối lượng – dòng tiền, giao cắt MA, phân kỳ, nến). Đi từng phiên từ trái sang phải:
     tín hiệu ở phiên i chỉ dùng dữ liệu đến phiên i (đỉnh / đáy zigzag chỉ dùng sau phiên xác nhận `at`; kiểm thử cắt chuỗi) — khác `chart-auto.js` (AI Art) nhìn lại cả chuỗi. Mẫu giá = "thế" chờ phá vỡ theo họ (`setups`): đóng cửa vượt đường phá vỡ → sự kiện, xuyên mức hỏng → bỏ, còn chờ ở phiên cuối → `forming`.
@@ -797,7 +803,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
 ## Đăng nhập & phân quyền (Supabase Auth)
 
 - Mọi trang dashboard (hiện là `index.html` (khung), `overview.html`, `daily.html`, `dashboard.html`, `priceboard.html`, `heatmap.html`, `scan.html`, `powerrank.html`, `rrg.html`,
-  `quant.html`, `patterns.html`, `paper.html`, `reader.html`, `macro.html`, `forex.html`, `crypto.html`, `temple.html`, `admin.html`, `fx-*.html`, `cr-*.html`, `us.html`, `us-*.html`) phải: đặt `class="auth-checking"` trên `<html>`,
+  `quant.html`, `patterns.html`, `practice.html`, `paper.html`, `reader.html`, `macro.html`, `forex.html`, `crypto.html`, `temple.html`, `admin.html`, `fx-*.html`, `cr-*.html`, `us.html`, `us-*.html`) phải: đặt `class="auth-checking"` trên `<html>`,
   nạp supabase-js + `config.js` + `auth.js`, và chỉ chạy code trang bên trong `VST.auth.guard().then(...)`
   (`guard({ admin: true })` cho trang quản trị). Chưa đăng nhập / chưa `active` → tự chuyển về `login.html`.
 - Bảng `profiles`: `role` ∈ admin/user, `status` ∈ pending/active/locked. Người mới luôn là `pending`.
