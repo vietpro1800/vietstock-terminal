@@ -87,6 +87,7 @@
         };
         VST.VndirectSource.prototype.getHistoryRange = range;
         if (VST.WorldSource) VST.WorldSource.prototype.getHistoryRange = range;
+        if (VST.TurnoverSource) VST.TurnoverSource.prototype.getIndex = function () { return Promise.resolve([]); };
         // Giá dài hạn cả sàn (công cụ Đáy thị trường): cùng số giả, không ghi vào kho trên máy.
         VST.LongCloseSource.prototype.load = function (list, o) {
           const syms = {};

@@ -115,9 +115,12 @@
     if (ep.confirmed && ep.next > ep.low) end = Math.min(end, Math.max(ep.next, ep.low + 5));
     return end;
   }
-  function order(a, b) { return a.i - b.i || a.fall - b.fall; }
+  // Cùng ngày thì nhóm có nhiều mã đã tạo đáy sớm hơn đứng trước (ahead, xem episode).
+  function order(a, b) { return a.i - b.i || (b.ahead || 0) - (a.ahead || 0) || a.fall - b.fall; }
+  function tied(a, b) { return a.i === b.i && (a.ahead || 0) === (b.ahead || 0); }
 
-  // gr: [{ id, name, px, count }]. → { ep, end, rows (theo thứ tự tạo đáy, rank từ 1, cùng ngày cùng hạng), none, missing, full }
+  // gr: [{ id, name, px, count, syms? (mã đã khớp lịch, như symbolsAt) }]. → { ep, end, rows (theo thứ tự tạo đáy, rank từ 1), none, missing, full }.
+  // row.ahead = tỷ lệ mã trong nhóm tạo đáy sớm hơn VN-Index quá P.same phiên: lúc bán tháo mọi nhóm thường chạm đáy cùng một ngày, số này mới tách được thứ tự.
   function episode(gr, ep, n) {
     const end = windowOf(ep, n), rows = [], none = [], missing = [];
     gr.forEach(function (g) {
@@ -126,10 +129,15 @@
       if (!(min >= P.minMembers)) { missing.push(g.id); return; }
       const r = lowOf(g.px, ep.peak, ep.low, end);
       r.id = g.id; r.name = g.name; r.n = g.count[ep.low];
+      if (g.syms) {
+        const l = symbolsAt(g.syms, ep, n);
+        r.syms = l.length;
+        r.ahead = l.length ? l.filter(function (x) { return x.lead > P.same; }).length / l.length : null;
+      }
       if (r.status === 'none') none.push(r); else rows.push(r);
     });
     rows.sort(order);
-    rows.forEach(function (r, k) { r.rank = k && rows[k - 1].i === r.i ? rows[k - 1].rank : k + 1; });
+    rows.forEach(function (r, k) { r.rank = k && tied(rows[k - 1], r) ? rows[k - 1].rank : k + 1; });
     return { ep: ep, end: end, rows: rows, none: none, missing: missing, enough: rows.length >= P.minGroups, full: n - 1 >= ep.low + P.after };
   }
 
@@ -181,28 +189,29 @@
       const third = e.rows.length / 3;
       const hit = e.rows.filter(function (r) { return r.rank <= third; }).length / e.rows.length;
       e.rows.forEach(function (r) {
-        const o = by[r.id] = by[r.id] || { id: r.id, name: r.name, cells: {}, leads: [], early: 0, same: 0, late: 0, first: 0, chance: [], g60: [] };
+        const o = by[r.id] = by[r.id] || { id: r.id, name: r.name, cells: {}, leads: [], ahead: [], early: 0, same: 0, late: 0, first: 0, chance: [], g60: [] };
         o.cells[k] = r;
         o.leads.push(r.lead);
         if (r.lead > P.same) o.early++; else if (r.lead < -P.same) o.late++; else o.same++;
         if (r.rank <= third) o.first++;
         o.chance.push(hit);
+        if (r.ahead != null) o.ahead.push(r.ahead);
         if (r.g60 != null) o.g60.push(r.g60);
       });
     });
     const rows = Object.keys(by).map(function (id) {
       const o = by[id], n = o.leads.length;
-      return { id: id, name: o.name, cells: o.cells, n: n, lead: median(o.leads), early: o.early, same: o.same, late: o.late, first: o.first, p: tail(o.first, n, mean(o.chance)), g60: mean(o.g60) };
-    }).sort(function (a, b) { return b.lead - a.lead || b.first / b.n - a.first / a.n; });
+      return { id: id, name: o.name, cells: o.cells, n: n, lead: median(o.leads), early: o.early, same: o.same, late: o.late, first: o.first, p: tail(o.first, n, mean(o.chance)), ahead: mean(o.ahead), g60: mean(o.g60) };
+    }).sort(function (a, b) { return b.first / b.n - a.first / a.n || b.lead - a.lead || (b.ahead || 0) - (a.ahead || 0); });
     // Đáng chú ý: ≥ 5 đáy, quá nửa số lần đi đầu, khả năng do may rủi dưới 5%.
     rows.forEach(function (r) { r.lead1 = r.n >= 5 && r.first / r.n > 0.5 && r.p < 0.05; });
     const cs = [];
     for (let a = 0; a < list.length; a++) for (let b = a + 1; b < list.length; b++) {
       const m = {};
-      list[b].rows.forEach(function (r) { m[r.id] = r.lead; });
+      list[b].rows.forEach(function (r) { m[r.id] = r.rank; });
       const both = list[a].rows.filter(function (r) { return m[r.id] != null; });
       if (both.length < P.minGroups) continue;
-      const c = spearman(both.map(function (r) { return r.lead; }), both.map(function (r) { return m[r.id]; }));
+      const c = spearman(both.map(function (r) { return r.rank; }), both.map(function (r) { return m[r.id]; }));
       if (c != null) cs.push(c);
     }
     return { episodes: list, rows: rows, agree: mean(cs), pairs: cs.length };

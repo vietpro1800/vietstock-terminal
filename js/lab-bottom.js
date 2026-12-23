@@ -65,12 +65,18 @@
       env.status('Đang tải…', 'loading');
       try {
         const today = VST.ForeignSource.vnToday();
-        const bars = (await env.data.load('VNINDEX', 0)).filter(function (b) { const d = new Date(b.time * 1000).toISOString().slice(0, 10); return b.close > 0 && (d < today.date || (d === today.date && today.closed)); });
-        if (bars.length < 300) throw new VST.DataError('Chưa đủ lịch sử VN-Index.');
-        st.days = bars.map(function (b) { return dayOf(b.time); });
-        st.px = bars.map(function (b) { return b.close; });
+        const day = function (d) { return Math.round(Date.parse(d + 'T00:00:00Z') / 86400000); };
+        // Nguồn nến chỉ có VN-Index từ 2017; bảng chỉ số cuối ngày có xa hơn. Ghép: phần cũ lấy bảng chỉ số, phần nến có thì lấy nến.
+        const got = await Promise.all([env.data.load('VNINDEX', 0).catch(function (e) { return { error: e }; }),
+          new VST.TurnoverSource({ maxPages: 5 }).getIndex('hose', '2000-07-01').catch(function () { return []; })]);
+        const by = {}, end = day(today.date) - (today.closed ? 0 : 1);
+        got[1].forEach(function (r) { by[day(r.date)] = r.close; });
+        (got[0].error ? [] : got[0]).forEach(function (b) { if (b.close > 0) by[dayOf(b.time)] = b.close; });
+        st.days = Object.keys(by).map(Number).filter(function (d) { return d <= end; }).sort(function (a, b) { return a - b; });
+        st.px = st.days.map(function (d) { return by[d]; });
+        if (st.days.length < 300) { st.days = null; throw got[0].error || new VST.DataError('Chưa đủ lịch sử VN-Index.'); }
         paint();
-        await loadSymbols(new Date(bars[bars.length - 1].time * 1000).toISOString().slice(0, 10));
+        await loadSymbols(new Date(st.days[st.days.length - 1] * 86400000).toISOString().slice(0, 10));
       } catch (e) {
         env.status('Lỗi tải dữ liệu', 'error');
         q(st.days ? 'one' : 'index').innerHTML = (st.days ? '<div class="panel lab-card">' : '') + '<p class="state-msg is-error">' + esc(env.errorText(e)) + '</p><button type="button" class="btn btn-sm" data-again>Tải lại</button>' + (st.days ? '</div>' : '');
@@ -94,7 +100,7 @@
       if (!st.groups[k]) {
         st.groups[k] = B.groups(VST.universe, st.detail).map(function (g) {
           const list = g.symbols.filter(function (s) { return st.syms[s]; }), x = B.groupIndex(list.map(function (s) { return st.syms[s].r; }), st.days.length);
-          return { id: g.id, name: g.name, symbols: list, px: x.px, count: x.count };
+          return { id: g.id, name: g.name, symbols: list, syms: list.map(function (s) { return st.syms[s]; }), px: x.px, count: x.count };
         });
       }
       return st.groups[k];
@@ -125,10 +131,10 @@
       const n = st.days.length, step = Math.max(1, Math.floor(n / 1600)), keep = {}, line = [];
       st.eps.forEach(function (e) { keep[e.low] = keep[e.peak] = 1; });
       for (let i = 0; i < n; i++) if (i % step === 0 || i === n - 1 || keep[i]) line.push([st.days[i], st.px[i]]);
-      q('index').innerHTML = '<div class="lab-head"><h2>VN-Index và các đáy lớn</h2><span class="dim">đến ' + fd(st.days[n - 1]) + '</span></div><div class="lab-chart" data-r="ixchart"></div>' +
+      q('index').innerHTML = '<div class="lab-head"><h2>VN-Index và các đáy lớn</h2><span class="dim">' + fd(st.days[0]) + ' đến ' + fd(st.days[n - 1]) + '</span></div><div class="lab-chart" data-r="ixchart"></div>' +
         '<p class="lab-note">Giảm từ ' + F.trim(st.fall, 1) + '% trở lên so với đỉnh trước, rồi tăng từ ' + F.trim(st.rise, 1) + '% trở lên. Chọn từng đáy ở danh sách.</p>';
       C.lines(q('ixchart'), { series: [{ name: 'VN-Index', color: 'var(--text-dim)', w: 1.4, pts: line },
-        { name: 'Đáy', color: EARLY, w: 0, dots: true, noTip: true, pts: st.eps.map(function (e) { return [st.days[e.low], st.px[e.low]]; }) }],
+        { name: 'Đáy', color: EARLY, w: 0.01, dots: true, noTip: true, pts: st.eps.map(function (e) { return [st.days[e.low], st.px[e.low]]; }) }],
         log: true, xTicks: C.dayTicks, tipX: fd, yFmt: function (v) { return F.num(v); }, tipFmt: pts, h: 220, label: 'VN-Index và các đáy lớn' });
     }
 
@@ -152,29 +158,38 @@
         return;
       }
       const seen = e.rows.filter(function (r) { return r.status === 'ok'; });
-      const first = seen.filter(function (r) { return r.rank === seen[0].rank; }), rest = seen.slice(first.length), nextDay = rest.length ? rest[0].i : -1;
-      const second = rest.filter(function (r) { return r.i === nextDay; });
       const count = function (f) { return e.rows.filter(f).length; };
       const lo = Math.max(-P.after, Math.min(-5, Math.min.apply(null, e.rows.map(function (r) { return r.lead; })))), hiRaw = Math.max.apply(null, e.rows.map(function (r) { return r.lead; })), hi = Math.max(5, Math.min(250, hiRaw));
       const X = function (lead) { return ((hi - Math.min(hi, lead)) / (hi - lo) * 100).toFixed(2) + '%'; };
       box.innerHTML = '<div class="panel lab-card">' + head +
-        '<p class="lab-lead">' + names(first) + ' tạo đáy đầu tiên, ' + fd(dayAt(first[0].i)) + (first[0].lead ? ' (' + leadText(first[0]) + ' so với VN-Index)' : ' (cùng ngày VN-Index)') + '.' +
-          (second.length ? ' Tiếp theo là ' + names(second.slice(0, 3)) + (second.length > 3 ? ' và ' + (second.length - 3) + ' nhóm khác' : '') + ', ' + fd(dayAt(nextDay)) + '.' : '') + '</p>' +
+        '<p class="lab-lead">' + story(seen) + '</p>' +
         (e.ep.confirmed ? '' : '<p class="lab-warn">Đáy này chưa xác nhận: VN-Index mới tăng ' + F.pct(e.ep.rise, 1) + ' từ đáy, chưa đủ ' + F.trim(st.rise, 1) + '%. Thứ tự còn có thể đổi.</p>') +
         (e.ep.confirmed && !e.full ? '<p class="lab-warn">Chưa đủ ' + P.after + ' phiên sau đáy, nhóm tạo đáy muộn còn có thể đổi.</p>' : '') +
         '<div class="btm-head"><p class="lab-legend"><span style="color:' + EARLY + '"><i class="dot"></i><em class="dim">Sớm hơn: ' + count(function (r) { return r.lead > P.same; }) + '</em></span><span style="color:' + SAME + '"><i class="dot"></i><em class="dim">Cùng lúc: ' + count(function (r) { return Math.abs(r.lead) <= P.same; }) + '</em></span><span style="color:' + LATE + '"><i class="dot"></i><em class="dim">Muộn hơn: ' + count(function (r) { return r.lead < -P.same; }) + '</em></span></p><button type="button" class="btn btn-sm" data-csv>Xuất CSV</button></div>' +
-        '<div class="btm-rows"><div class="btm-row btm-cols"><span>#</span><span>Nhóm</span><span class="btm-axis"><i style="left:' + X(0) + '">Đáy VN-Index</i></span><span>So với VN-Index</span><span title="Từ đáy của chính nhóm, sau 60 phiên">Hồi 60 phiên</span></div>' +
+        '<div class="btm-rows"><div class="btm-row btm-cols"><span>#</span><span>Nhóm</span><span class="btm-axis"><i style="left:' + X(0) + '">Đáy VN-Index</i></span><span>So với VN-Index</span><span title="Tỷ lệ mã trong nhóm tạo đáy sớm hơn VN-Index quá ' + P.same + ' phiên">Mã đáy sớm</span><span title="Từ đáy của chính nhóm, sau 60 phiên">Hồi 60 phiên</span></div>' +
         e.rows.map(function (r) {
           const tip = '<b>' + esc(r.name) + '</b><span><i>Ngày đáy</i>' + fd(dayAt(r.i)) + '</span><span><i>Giảm từ đỉnh</i>' + F.signed(r.fall, 0) + '</span>' + (r.already != null ? '<span><i>Đã hồi khi VN-Index chạm đáy</i>' + F.signed(r.already, 1) + '</span>' : '') +
             '<span><i>Hồi sau 20 phiên</i>' + F.signed(r.g20, 0) + '</span><span><i>Số mã tính được</i>' + r.n + '</span>';
           return '<button type="button" class="btm-row' + (st.open === r.id ? ' active' : '') + '" data-g="' + esc(r.id) + '" aria-expanded="' + (st.open === r.id) + '"><span class="btm-n">' + r.rank + '</span><span class="btm-name">' + esc(r.name) + '</span>' +
             '<span class="btm-track" data-tip="' + esc(tip) + '"><u style="left:' + X(0) + '"></u><i class="' + (r.status === 'late' ? 'open' : '') + '" style="left:' + X(r.lead) + ';--c:' + colorOf(r) + '"></i></span>' +
-            '<span class="btm-lead"><b>' + leadText(r) + '</b><small>' + fd(dayAt(r.i)) + '</small></span><span class="btm-gain ' + F.cls(r.g60) + '">' + F.signed(r.g60, 0) + '</span></button>';
+            '<span class="btm-lead"><b>' + leadText(r) + '</b><small>' + fd(dayAt(r.i)) + '</small></span><span class="btm-ahead">' + F.pct(r.ahead, 0) + '<em> mã đáy sớm</em></span><span class="btm-gain ' + F.cls(r.g60) + '">' + F.signed(r.g60, 0) + '</span></button>';
         }).join('') + '</div>' +
-        '<p class="lab-note">Bấm một nhóm để xem đường giá và mã nào trong nhóm tạo đáy trước.' +
+        '<p class="lab-note"><b>Mã đáy sớm</b>: phần trăm số mã trong nhóm tạo đáy trước VN-Index hơn ' + P.same + ' phiên. Các nhóm cùng ngày thì nhóm có tỷ lệ này cao hơn đứng trước. Bấm một nhóm để xem đường giá và từng mã.' +
           (e.none.length ? ' Không giảm theo: ' + e.none.map(function (r) { return esc(r.name); }).join(', ') + '.' : '') +
           (e.missing.length ? ' Chưa đủ mã để tính: ' + e.missing.map(function (id) { return esc(groups().filter(function (g) { return g.id === id; })[0].name); }).join(', ') + '.' : '') + '</p></div>';
       if (st.open) paintMore(e);
+    }
+
+    // Câu tóm tắt: nhóm nào trước, nhóm nào tiếp theo. Nhiều nhóm cùng ngày thì nêu nhóm có nhiều mã tạo đáy sớm nhất.
+    function story(seen) {
+      const days = [];
+      seen.forEach(function (r) { const l = days[days.length - 1]; if (l && l[0].i === r.i) l.push(r); else days.push([r]); });
+      const when = function (r) { return fd(dayAt(r.i)) + (r.lead ? ' (' + (r.lead > 0 ? 'sớm ' : 'muộn ') + Math.abs(r.lead) + ' phiên so với VN-Index)' : ' (cùng ngày VN-Index)'); };
+      const say = function (l, verb) {
+        if (l.length <= 3) return names(l) + ' ' + verb + ' ' + when(l[0]) + '.';
+        return (l.length === seen.length ? 'Cả ' : '') + l.length + ' nhóm cùng ' + verb + ' ' + when(l[0]) + '; nhiều mã đi trước nhất là ' + l.slice(0, 3).map(function (r) { return '<b>' + esc(r.name) + '</b>' + (r.ahead == null ? '' : ' (' + F.pct(r.ahead, 0) + ' số mã)'); }).join(', ') + '.';
+      };
+      return say(days[0], days[0].length > 3 ? 'tạo đáy ngày' : 'tạo đáy đầu tiên, ngày') + (days[1] ? ' ' + say(days[1], days[1].length > 3 ? 'tạo đáy tiếp theo, ngày' : 'tiếp theo, ngày') : '') + (days[2] && days[2].length <= 3 ? ' ' + say(days[2], 'sau đó, ngày') : '');
     }
 
     // Chi tiết một nhóm: đường giá so với VN-Index, thứ tự từng mã.
@@ -211,7 +226,7 @@
           head: [{ label: 'Giữa', hl: true }, { label: 'Đi đầu', hl: true }].concat(s.episodes.map(function (e) { const d = fd(dayAt(e.ep.low)); return d.slice(3, 6) + d.slice(8); })),
           rows: s.rows.map(function (r) {
             return { label: r.name + (r.lead1 ? ' ★' : ''), cells: [
-              { v: r.lead, text: sign(r.lead), cls: 'sum', tip: '<b>' + esc(r.name) + '</b><span><i>Trung vị</i>' + sign(r.lead) + ' phiên</span><span><i>Sớm / cùng lúc / muộn</i>' + r.early + ' / ' + r.same + ' / ' + r.late + '</span><span><i>Hồi 60 phiên, trung bình</i>' + F.signed(r.g60, 0) + '</span>' },
+              { v: r.lead, text: sign(r.lead), cls: 'sum', tip: '<b>' + esc(r.name) + '</b><span><i>Trung vị</i>' + sign(r.lead) + ' phiên</span><span><i>Sớm / cùng lúc / muộn</i>' + r.early + ' / ' + r.same + ' / ' + r.late + '</span><span><i>Mã đáy sớm, trung bình</i>' + F.pct(r.ahead, 0) + '</span><span><i>Hồi 60 phiên, trung bình</i>' + F.signed(r.g60, 0) + '</span>' },
               { v: 0, text: r.first + '/' + r.n, tip: '<b>' + esc(r.name) + '</b><p>' + r.first + ' trong ' + r.n + ' lần nằm trong một phần ba nhóm sớm nhất. Nếu thứ tự là ngẫu nhiên, khả năng được bấy nhiêu lần trở lên là ' + F.pct(r.p, 0) + '.</p>' }
             ].concat(s.episodes.map(function (e, k) {
               const c = r.cells[k];
@@ -220,7 +235,7 @@
                 tip: '<b>' + esc(r.name) + ', đáy ' + fd(dayAt(e.ep.low)) + '</b><span><i>Nhóm tạo đáy</i>' + (c.status === 'late' ? 'chưa thấy' : fd(dayAt(c.i))) + '</span><span><i>Thứ tự</i>' + c.rank + ' / ' + e.rows.length + '</span><span><i>Hồi 60 phiên</i>' + F.signed(c.g60, 0) + '</span>' };
             })) };
           }) }) +
-        '<p class="lab-note"><b>Giữa</b>: trung vị số phiên sớm (+) hay muộn (−) so với VN-Index. <b>Đi đầu</b>: số lần nằm trong một phần ba nhóm tạo đáy sớm nhất, trên số đáy tính được. ' +
+        '<p class="lab-note"><b>Giữa</b>: trung vị số phiên sớm (+) hay muộn (−) so với VN-Index. <b>Đi đầu</b>: số lần nằm trong một phần ba nhóm tạo đáy sớm nhất, trên số đáy tính được (cùng ngày thì tính theo tỷ lệ mã đáy sớm). ' +
           'Dấu ★ khi được ít nhất 5 đáy, quá nửa số lần đi đầu và khó là do may rủi (dưới 5%). So ' + s.rows.length + ' nhóm cùng lúc thì vẫn có thể có một nhóm đạt ★ nhờ may. Bấm một ô để xem đáy đó.</p></div>';
     }
     function sign(v) { return v == null ? '–' : (v > 0 ? '+' : v < 0 ? '−' : '') + String(Math.abs(v)).replace('.', ','); }
@@ -229,7 +244,7 @@
       const e = current();
       if (!e) return;
       const c = function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }, p = function (v) { return v == null ? '' : (v * 100).toFixed(1); };
-      const rows = [['Thứ tự', 'Nhóm', 'Ngày đáy', 'Số phiên sớm hơn VN-Index', 'Giảm từ đỉnh %', 'Hồi 20 phiên %', 'Hồi 60 phiên %', 'Số mã']].concat(e.rows.map(function (r) { return [r.rank, r.name, r.status === 'late' ? 'chưa thấy đáy' : fd(dayAt(r.i)), r.lead, p(r.fall), p(r.g20), p(r.g60), r.n]; }));
+      const rows = [['Thứ tự', 'Nhóm', 'Ngày đáy', 'Số phiên sớm hơn VN-Index', 'Mã đáy sớm %', 'Giảm từ đỉnh %', 'Hồi 20 phiên %', 'Hồi 60 phiên %', 'Số mã']].concat(e.rows.map(function (r) { return [r.rank, r.name, r.status === 'late' ? 'chưa thấy đáy' : fd(dayAt(r.i)), r.lead, p(r.ahead), p(r.fall), p(r.g20), p(r.g60), r.n]; }));
       VST.lab.download('thu-tu-tao-day-' + fd(st.sel).replace(/\//g, '-') + '.csv', '\ufeff' + rows.map(function (r) { return r.map(c).join(','); }).join('\r\n'));
     }
     return {};

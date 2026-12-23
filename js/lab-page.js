@@ -205,5 +205,7 @@
       if (t && t !== 'home') setTab(t);
     };
     setTab(qs.get('tab') || (qs.get('symbol') ? 'home' : store.get('tab', 'home')));
+    // Phông chữ nạp xong thì hàng tab rộng thêm: đưa lại tab đang mở vào giữa.
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { const b = $('lab-tab-' + current); if (b && b.scrollIntoView) b.scrollIntoView({ block: 'nearest', inline: 'center' }); });
   });
 })(typeof window !== 'undefined' ? window : globalThis);
