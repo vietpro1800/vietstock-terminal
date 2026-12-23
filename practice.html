@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="vi" data-page="practice" class="auth-checking">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <script src="js/theme.js?v=20270652"></script>
+  <script src="js/clock.js?v=20270652"></script>
+  <script src="js/pane-max.js?v=20270652"></script>
+  <script src="js/tips.js?v=20270652"></script>
+  <script src="js/sym-menu.js?v=20270652"></script>
+  <title>Luyện đọc đồ thị · ThảoChi Stock</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="css/style.css?v=20270652">
+  <link rel="stylesheet" href="css/practice.css?v=20270652">
+</head>
+<body class="fitpage-xl">
+  <header class="topbar">
+    <h1 class="brand"><a href="dashboard.html">ThảoChi<span>Stock</span></a></h1>
+    <span class="page-tag">Luyện đọc đồ thị</span>
+    <div class="status">
+      <span id="status-dot" class="dot"></span>
+      <span id="status-text">Đang tải…</span>
+    </div>
+    <div id="user-bar" class="user-bar"></div>
+  </header>
+
+  <main class="pra" data-tab="trade">
+    <nav id="pra-tabs" class="seg pra-tabs" role="tablist" aria-label="Phần luyện tập">
+      <button type="button" role="tab" data-tab="trade">Tập vào lệnh</button>
+      <button type="button" role="tab" data-tab="quiz">Bài đoán</button>
+      <button type="button" role="tab" data-tab="terms">Từ điển</button>
+      <button type="button" role="tab" data-tab="record">Thành tích</button>
+    </nav>
+
+    <!-- Tập vào lệnh -->
+    <div class="pra-pane pra-trade" data-pane="trade">
+      <section class="panel pra-chart fit-col">
+        <h2 class="sr-only">Đồ thị bài tập</h2>
+        <div id="pra-strip" class="pra-strip" aria-live="polite"></div>
+        <div class="pra-prog" aria-hidden="true"><i id="pra-prog"></i></div>
+        <div id="pra-tools" class="pra-tools" role="toolbar" aria-label="Công cụ đồ thị">
+          <button type="button" data-ind="ma" title="Đường trung bình 20 và 50 phiên">MA</button>
+          <button type="button" data-ind="bb" title="Dải Bollinger 20 phiên">Bollinger</button>
+          <button type="button" data-ind="rsi" title="RSI 14 phiên">RSI</button>
+          <span class="sep" aria-hidden="true"></span>
+          <button type="button" data-tool="h" title="Chạm vào đồ thị để đặt đường ngang">Kẻ ngang</button>
+          <button type="button" data-tool="t" title="Kéo trên đồ thị để kẻ đường xu hướng">Kẻ xiên</button>
+          <button type="button" data-do="clear" hidden>Xóa nét kẻ</button>
+          <span class="sep" aria-hidden="true"></span>
+          <button type="button" data-do="out" aria-label="Thu nhỏ">−</button>
+          <button type="button" data-do="in" aria-label="Phóng to">+</button>
+          <button type="button" data-do="now" title="Trở về phiên mới nhất">Về cuối</button>
+        </div>
+        <div class="pra-stage fit-grow"><div id="pra-chart" class="pra-canvas"></div><div id="pra-cover" class="pra-cover"></div></div>
+      </section>
+      <aside id="pra-side" class="panel pra-side fit-pane" aria-label="Lệnh và kết quả"></aside>
+      <div id="pra-act" class="panel pra-act" role="group" aria-label="Đặt lệnh và đi tiếp"></div>
+    </div>
+
+    <!-- Bài đoán -->
+    <div class="pra-pane pra-quiz" data-pane="quiz" hidden>
+      <section class="panel pra-chart fit-col">
+        <h2 class="sr-only">Đồ thị câu hỏi</h2>
+        <div class="pra-stage fit-grow"><div id="prq-chart" class="pra-canvas"></div><div id="prq-cover" class="pra-cover"></div></div>
+      </section>
+      <section class="panel pra-side fit-pane">
+        <h2 class="sr-only">Câu hỏi</h2>
+        <div id="prq-kinds" class="pra-chips" role="group" aria-label="Loại câu hỏi"></div>
+        <div id="prq-groups" class="pra-chips is-sub" role="group" aria-label="Nhóm mẫu hình"></div>
+        <div id="prq-box" class="prq-box" aria-live="polite"></div>
+        <p id="prq-score" class="prq-score"></p>
+      </section>
+    </div>
+
+    <!-- Từ điển -->
+    <section class="panel pra-pane pra-terms fit-col" data-pane="terms" hidden>
+      <div class="prt-head">
+        <h2>Từ điển thuật ngữ</h2>
+        <input id="prt-q" class="input" type="search" placeholder="Tìm: cắt lỗ, RSI, cốc tay cầm…" aria-label="Tìm thuật ngữ" autocomplete="off">
+        <div id="prt-groups" class="pra-chips" role="group" aria-label="Nhóm thuật ngữ"></div>
+      </div>
+      <div id="prt-list" class="prt-list fit-grow"></div>
+    </section>
+
+    <!-- Thành tích -->
+    <div id="pra-record" class="pra-pane pra-record fit-pane" data-pane="record" hidden></div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
+  <script src="js/config.js?v=20270652"></script>
+  <script src="js/universe.js?v=20270652"></script>
+  <script src="js/auth.js?v=20270652"></script>
+  <script src="js/data.js?v=20270652"></script>
+  <script src="js/indicators.js?v=20270652"></script>
+  <script src="js/backtest.js?v=20270652"></script>
+  <script src="js/board.js?v=20270652"></script>
+  <script src="js/patterns.js?v=20270652"></script>
+  <script src="js/practice.js?v=20270652"></script>
+  <script src="js/practice-quiz.js?v=20270652"></script>
+  <script src="js/practice-terms.js?v=20270652"></script>
+  <script src="js/practice-chart.js?v=20270652"></script>
+  <script src="js/practice-page.js?v=20270652"></script>
+</body>
+</html>

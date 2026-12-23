@@ -1,0 +1,194 @@
+/* Trang Luyện đọc đồ thị (practice.html, js/practice-page.js). Tiền tố `pra-` khung và phần tập, `prq-` bài đoán, `prt-` từ điển, `prc-` biểu đồ canvas (js/practice-chart.js).
+   Tách khỏi style.css; chỉ dùng biến màu, khoảng cách, cỡ chữ chung nên tự đổi theo giao diện sáng / tối. */
+.pra { display: grid; gap: var(--gutter); padding: var(--gutter); max-width: 1900px; margin: 0 auto; align-content: start; }
+.pra > *, .pra-pane > * { min-width: 0; }
+.pra [hidden] { display: none !important; }
+.pra-tabs { justify-self: stretch; }
+.pra .seg button { flex: 1; min-height: 40px; padding: 0 8px; white-space: nowrap; }
+.pra h3 { margin: var(--sp-4) 0 var(--sp-2); font-size: var(--fs-md); }
+.pra small { color: var(--text-dim); font-size: var(--fs-xs); line-height: 1.5; }
+.pra .form-field { gap: 6px; min-width: 0; }
+.pra b.up, .pra .prt-tag.up { color: var(--up); }
+.pra b.down, .pra .prt-tag.down { color: var(--down); }
+.pra b.ref { color: var(--ref); }
+.pra-sym { color: var(--accent); font-weight: 700; text-decoration: none; }
+.pra-sym:hover { text-decoration: underline; }
+.pra .link-btn { min-height: 32px; padding: 0 2px; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
+.pra .link-btn:hover { text-decoration: underline; }
+
+/* ----- Đồ thị ----- */
+.pra-pane { display: grid; gap: var(--gutter); }
+.pra-chart { display: flex; flex-direction: column; gap: var(--sp-2); }
+.pra-strip { display: flex; flex-wrap: wrap; gap: 4px var(--sp-4); min-height: 22px; font-size: var(--fs-sm); color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.pra-strip b { color: var(--text); font-weight: 600; }
+.pra-prog { height: 3px; border-radius: 3px; background: var(--grid); overflow: hidden; }
+.pra-prog i { display: block; width: 0; height: 100%; background: var(--accent); transition: width 0.2s var(--ease); }
+.pra-tools { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+.pra-tools::-webkit-scrollbar { display: none; }
+.pra-tools button {
+  flex: none; min-height: 36px; min-width: 36px; padding: 0 10px; border: 1px solid transparent; border-radius: var(--radius-sm); background: none;
+  color: var(--text-dim); font: inherit; font-size: var(--fs-sm); cursor: pointer;
+}
+.pra-tools button:hover:not(:disabled) { color: var(--text); background: var(--bg-hover); }
+.pra-tools button.active { color: var(--text); background: var(--accent-soft); border-color: var(--accent); }
+.pra-tools button:disabled { opacity: 0.45; cursor: default; }
+.pra-tools .sep { flex: none; width: 1px; margin: 8px 4px; background: var(--border-strong); }
+.pra-stage { position: relative; height: clamp(280px, 50svh, 460px); }
+.pra-canvas, .prc { position: absolute; inset: 0; }
+.prc-c { display: block; width: 100%; height: 100%; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.is-tool .prc-c { touch-action: none; }
+.prc-read { position: absolute; top: 0; left: 0; right: 56px; display: flex; flex-wrap: wrap; gap: 0 10px; font-size: var(--fs-xs); line-height: 1.6; color: var(--text-dim); pointer-events: none; font-variant-numeric: tabular-nums; }
+.prc-read b { font-weight: 600; color: var(--text); }
+.pra .prc-read b.up { color: var(--up); }
+.pra .prc-read b.down { color: var(--down); }
+.pra .prc-read b.ref { color: var(--ref); }
+.prc-ma0 { color: var(--ref); }
+.prc-ma1 { color: var(--accent-2); }
+.prc-ma2 { color: var(--accent); }
+.pra-cover { position: absolute; inset: 0; display: grid; place-items: center; background: var(--bg-panel); }
+.pra-cover:empty { display: none; }
+.pra-fail { display: grid; justify-items: center; gap: var(--sp-3); max-width: 420px; padding: var(--sp-4); text-align: center; }
+
+/* ----- Khung lệnh ----- */
+.pra-side { display: grid; gap: var(--sp-3); align-content: start; }
+.pra-side > * { margin: 0; min-width: 0; }
+.pra-side h2 small { margin-left: 8px; font-weight: 400; }
+.pra-side h3 { margin: var(--sp-1) 0 0; }
+.pra-kv { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0; }
+.pra-kv > div { padding: 8px 10px; border-radius: var(--radius-sm); background: var(--bg-elev); min-width: 0; }
+.pra-kv dt { font-size: var(--fs-xs); color: var(--text-dim); }
+.pra-kv dd { margin: 2px 0 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pra-two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
+.pra-side [data-seg="amt"] button { padding: 0 2px; font-size: var(--fs-sm); }
+.pra-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pra-chips button { min-height: 36px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius-pill); background: none; color: var(--text-dim); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+.pra-chips button:hover { color: var(--text); background: var(--bg-hover); }
+.pra-chips button.active { color: var(--text); background: var(--accent-soft); border-color: var(--accent); }
+.pra-note { font-size: var(--fs-sm); color: var(--text-dim); line-height: 1.5; }
+.pra-note.is-warn { padding: 8px 10px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--ref) 12%, transparent); color: var(--text); }
+.pra-how, .pra-tips { padding-left: 18px; font-size: var(--fs-md); line-height: 1.55; display: grid; gap: 6px; }
+.pra-tips { list-style: none; padding: 0; }
+.pra-tips li { padding-left: 14px; border-left: 3px solid var(--down); }
+.pra-tips li.ok { border-color: var(--up); }
+.pra-log { list-style: none; padding: 0; display: grid; gap: 4px; font-size: var(--fs-sm); line-height: 1.5; }
+.pra-log span { display: inline-block; min-width: 58px; color: var(--text-dim); }
+.pra-log .k-warn { color: var(--ref); }
+.pra-setup { border-top: 1px solid var(--border); padding-top: var(--sp-2); }
+.pra-setup summary { min-height: 40px; display: flex; align-items: center; cursor: pointer; color: var(--text-dim); font-size: var(--fs-sm); list-style: none; }
+.pra-setup summary::-webkit-details-marker { display: none; }
+.pra-setup summary::after { content: '▾'; margin-left: 6px; }
+.pra-setup[open] summary::after { transform: rotate(180deg); }
+.pra-setup > .form-field, .pra-setup > .btn { margin-top: var(--sp-2); }
+.pra-act { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; padding: var(--sp-2) var(--sp-3); }
+.pra-act .btn { flex: 1 1 auto; min-height: 44px; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.pra-pend { flex: 1 0 100%; margin: 0; font-size: var(--fs-sm); color: var(--text-dim); line-height: 1.45; }
+.pra-pend .is-msg { color: var(--ref); }
+.pra-buy:not(:disabled) { color: var(--up); border-color: var(--up); }
+.pra-sell:not(:disabled) { color: var(--down); border-color: var(--down); }
+.pra-auto.active { background: var(--accent-soft); border-color: var(--accent); }
+.pra-act .pra-next { flex-grow: 1.6; }
+.pra-head { font-size: var(--fs-lg); font-weight: 600; line-height: 1.4; }
+.pra-eq { margin: 0; }
+.pra-eq svg { display: block; width: 100%; height: 84px; }
+.pra-eq path { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.pra-eq path.a { stroke: var(--accent); }
+.pra-eq path.b { stroke: var(--text-dim); stroke-width: 1.5; }
+.pra-eq path.z { stroke: var(--border-strong); stroke-width: 1; stroke-dasharray: 3 3; }
+.pra-eq figcaption { display: flex; gap: var(--sp-4); margin-top: 4px; font-size: var(--fs-xs); color: var(--text-dim); }
+.pra-eq figcaption span::before { content: ''; display: inline-block; width: 14px; height: 3px; margin-right: 6px; border-radius: 2px; vertical-align: middle; background: var(--text-dim); }
+.pra-eq figcaption .a::before { background: var(--accent); }
+.pra-scroll { overflow-x: auto; }
+.pra-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.pra-table th, .pra-table td { padding: 8px 8px 8px 0; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--border); }
+.pra-table th { color: var(--text-dim); font-weight: 500; }
+
+/* ----- Bài đoán ----- */
+.prq-box { display: grid; gap: var(--sp-3); }
+.prq-box h3 { margin: 0; font-size: var(--fs-lg); line-height: 1.45; }
+.prq-opts { display: grid; gap: var(--sp-2); }
+.prq-opts button { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--bg-elev); color: var(--text); font: inherit; text-align: left; line-height: 1.4; cursor: pointer; }
+.prq-opts button:hover:not(:disabled) { border-color: var(--accent); background: var(--bg-hover); }
+.prq-opts button:disabled { cursor: default; color: var(--text); opacity: 1; }
+.prq-opts .rest { color: var(--text-dim); }
+.prq-opts .right { border-color: var(--up); background: var(--up-soft); }
+.prq-opts .wrong { border-color: var(--down); background: var(--down-soft); }
+.prq-opts kbd { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border: 1px solid var(--border-strong); border-radius: 6px; font: inherit; font-size: var(--fs-xs); color: var(--text-dim); }
+.prq-after { display: grid; gap: var(--sp-2); line-height: 1.55; font-size: var(--fs-md); }
+.prq-after p { margin: 0; }
+.prq-res { font-weight: 700; font-size: var(--fs-base); }
+.prq-res.ok { color: var(--up); }
+.prq-res.bad { color: var(--down); }
+.prq-score { font-size: var(--fs-sm); color: var(--text-dim); }
+.prq-score b { color: var(--text); }
+.pra-quiz.no-chart .pra-chart { display: none; }
+.pra-quiz.no-chart .pra-side { width: 100%; max-width: 760px; margin: 0 auto; }
+
+/* ----- Từ điển ----- */
+.prt-head { display: grid; gap: var(--sp-3); }
+.prt-head h2 { margin: 0; }
+.prt-head .pra-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.prt-head .pra-chips button { flex: none; }
+.prt-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: var(--sp-2); margin-top: var(--sp-3); align-content: start; }
+.prt-list .state-msg { grid-column: 1 / -1; }
+.prt-card { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3); border-radius: var(--radius-sm); background: var(--bg-elev); font-size: var(--fs-md); line-height: 1.55; }
+.prt-card header { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2); }
+.pra .prt-card h3 { margin: 0; font-size: var(--fs-base); }
+.prt-tag { flex: none; font-size: var(--fs-xs); color: var(--text-dim); }
+.prt-card p { margin: 0; }
+.prt-card footer { display: flex; flex-wrap: wrap; gap: 4px var(--sp-4); align-items: center; margin-top: auto; padding-top: 4px; }
+.prt-card footer a { display: inline-flex; align-items: center; min-height: 32px; color: var(--accent); text-decoration: none; }
+.prt-card footer a:hover { text-decoration: underline; }
+.prt-sk { display: block; width: 132px; height: 70px; }
+.prt-sk path { fill: none; stroke-width: 1.4; }
+.prt-sk .ln { stroke: var(--text); stroke-width: 1.8; stroke-linejoin: round; }
+.prt-sk .lv { stroke: var(--ref); stroke-dasharray: 4 3; }
+.prt-sk .up path { stroke: var(--up); } .prt-sk .up rect { fill: var(--up); }
+.prt-sk .down path { stroke: var(--down); } .prt-sk .down rect { fill: var(--down); }
+
+/* ----- Thành tích ----- */
+.pra-record { align-content: start; }
+.pra-record .state-msg { justify-content: flex-start; }
+.pra-bars { display: flex; align-items: stretch; gap: 3px; height: 120px; padding: 2px 0; background: linear-gradient(var(--border-strong), var(--border-strong)) center / 100% 1px no-repeat; }
+.pra-bars i { position: relative; flex: 1 1 0; max-width: 22px; min-width: 3px; }
+.pra-bars i::after { content: ''; position: absolute; left: 0; right: 0; height: max(2px, calc(var(--h) / 2)); }
+.pra-bars i.up::after { bottom: 50%; background: var(--up); border-radius: 3px 3px 0 0; }
+.pra-bars i.down::after { top: 50%; background: var(--down); border-radius: 0 0 3px 3px; }
+.pra-flags { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-3); font-size: var(--fs-md); }
+.pra-flags li { display: grid; grid-template-columns: 1fr auto; gap: 6px var(--sp-3); }
+.pra-flags i { grid-row: 2; grid-column: 1 / -1; height: 5px; border-radius: 5px; background: linear-gradient(90deg, var(--ref) var(--w), var(--grid) var(--w)); }
+.pra-flags b { font-weight: 500; color: var(--text-dim); font-size: var(--fs-sm); }
+.pra-rowhead { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.pra-rowhead h2 { margin: 0; }
+.pra-foot { margin: 0; padding: 0 var(--sp-2) var(--sp-3); font-size: var(--fs-sm); color: var(--text-dim); }
+
+@media (min-width: 480px) { .pra-kv.is-wide { grid-template-columns: repeat(3, 1fr); } }
+@media (min-width: 768px) {
+  .pra-tabs { justify-self: start; min-width: 480px; }
+  .pra-act .btn { flex: 0 0 auto; min-width: 108px; }
+  .pra-pend { flex: 1 1 200px; }
+  .pra-record { grid-template-columns: 1fr 1fr; align-items: start; }
+  .pra-record .is-full, .pra-record .pra-foot { grid-column: 1 / -1; }
+  .prt-head { grid-template-columns: auto minmax(220px, 360px); justify-content: space-between; align-items: center; }
+  .prt-head .pra-chips { grid-column: 1 / -1; flex-wrap: wrap; }
+}
+@media (min-width: 900px) {
+  .pra-trade { grid-template-columns: minmax(0, 1fr) 320px; grid-template-areas: 'chart side' 'act side'; }
+  .pra-trade .pra-chart { grid-area: chart; }
+  .pra-trade .pra-side { grid-area: side; }
+  .pra-trade .pra-act { grid-area: act; }
+  .pra-quiz { grid-template-columns: minmax(0, 1fr) 360px; }
+  .pra-quiz.no-chart { grid-template-columns: minmax(0, 1fr); }
+  .pra-stage { height: clamp(360px, 62vh, 640px); }
+}
+@media (min-width: 1500px) { .pra-trade { grid-template-columns: minmax(0, 1fr) 380px; } .pra-quiz { grid-template-columns: minmax(0, 1fr) 440px; } }
+/* Màn rộng: gói trong một màn hình, mỗi khung tự cuộn (chuẩn body.fitpage-xl của style.css). */
+@media (min-width: 1200px) and (min-height: 560px) {
+  body.fitpage-xl .pra { grid-template-rows: auto minmax(0, 1fr); align-content: stretch; }
+  body.fitpage-xl .pra-pane { min-height: 0; }
+  body.fitpage-xl .pra-trade { grid-template-rows: minmax(0, 1fr) auto; }
+  body.fitpage-xl .pra-quiz { grid-template-rows: minmax(0, 1fr); }
+  body.fitpage-xl .pra-chart { min-height: 0; }
+  body.fitpage-xl .pra-stage { height: auto; overflow: hidden; }
+  body.fitpage-xl .pra-act { position: static; }
+  body.fitpage-xl .pra-quiz.no-chart .pra-side { align-self: start; max-height: 100%; }
+}
