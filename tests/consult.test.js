@@ -176,8 +176,15 @@
     const day = T0 + 79 * 86400; // 0:00 giờ VN của phiên cuối trong mẫu 80 nến
     const at = (h, m) => day + h * 3600 + m * 60;
     const c = CFG.scan;
-    near(consult.sessionFraction(day, at(10, 15), c), 75 / 255, 1e-9);
-    near(consult.sessionFraction(day, at(12, 0), c), 150 / 255, 1e-9);
+    const lin = Object.assign({}, c, { curve: null }); // bản cũ: theo thời gian khớp lệnh
+    near(consult.sessionFraction(day, at(10, 15), lin), 75 / 255, 1e-9);
+    near(consult.sessionFraction(day, at(12, 0), lin), 150 / 255, 1e-9);
+    // Có đường KL theo giờ (VST.VOL_CURVE): đúng điểm đo, nội suy giữa hai điểm, nghỉ trưa đứng yên, ATC = 1.
+    near(consult.sessionFraction(day, at(10, 15), c), 0.233, 1e-9);
+    near(consult.sessionFraction(day, at(10, 7) + 30, c), 0.188 + (0.233 - 0.188) * 7 / 15, 1e-9);
+    near(consult.sessionFraction(day, at(12, 0), c), 0.428, 1e-9);
+    near(consult.sessionFraction(day, at(14, 40), c), 0.888, 1e-9);
+    eq(consult.sessionFraction(day, at(14, 45), c), 1, 'đã khớp ATC');
     eq(consult.sessionFraction(day, at(9, 5), c), c.minFraction, 'mới mở cửa → tối thiểu');
     eq(consult.sessionFraction(day, at(15, 0), c), 1);
     eq(consult.sessionFraction(day, at(10, 0) + 86400, c), 1, 'nến cuối của ngày trước');
@@ -185,7 +192,7 @@
     const bars = mkBars(range(80, (i) => 20 + (i % 2 ? 0.5 : 0)));
     const full = card(consult.analyze(bars, CFG), 'scan').detail.volRatio;
     const mid = card(consult.analyze(bars, CFG, { now: at(12, 0) }), 'scan');
-    near(mid.detail.volRatio, full * 255 / 150, 1e-9);
+    near(mid.detail.volRatio, full / 0.428, 1e-9); // 12:00: 42,8% KL cả phiên đã khớp
     if (mid.note.indexOf('ước tính cả phiên') < 0) throw new Error('nhận xét phải ghi ước tính');
   });
 

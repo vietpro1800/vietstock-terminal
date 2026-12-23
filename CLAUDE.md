@@ -496,7 +496,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   - **Hôm nay – mã báo mua** (từ 18/12/2026 là tab "Hôm nay" của Quant VN, `quant.html?tab=daily`; `daily.html` chỉ còn chuyển hướng, quyền cũ `daily` / `scan` vẫn mở Quant qua `LEGACY_PERMS`;
     lớp CSS `dly-`): một bảng duy nhất, top 5–10 mã đang báo điểm mua cho kiểu mua nhanh giữ ngắn. Không có vùng mua/cắt lỗ/mục
     tiêu, không xếp hạng chiến lược (Việt bỏ ý đó). `js/daily.js` hàm thuần `VST.daily`: `sessionFraction`/`projectToday` quy KL phiên
-    đang chạy ra ước tính cả phiên (sàn 20%); `metricsAt` theo `BUY`: điểm mua = giá tăng, trên MA20, cách MA20 ≤ 15%, không sát trần
+    đang chạy ra ước tính cả phiên = KL đến giờ / phần KL đã khớp theo giờ (đường `VST.VOL_CURVE` đầu `config.js`, đo từ nến 15 phút VN-Index: 11:30 mới ~43%, ATC ~11%; thẻ Hội chẩn dùng chung qua `config.consult.scan.curve`; sàn 15%); `metricsAt` theo `BUY`: điểm mua = giá tăng, trên MA20, cách MA20 ≤ 15%, không sát trần
     (≥ 95% biên độ HOSE 7% / HNX 10% / UPCoM 15%), GTGD TB 20 ≥ 3 tỷ, (vượt đỉnh 20 phiên hoặc tăng ≥ 3% và giá ở ≥ 70% biên độ phiên),
     KL ≥ 1,5 lần TB 20, GTGD phiên ≥ 10 tỷ; "Theo dõi" = gần đạt (KL ≥ 1,3, GTGD ≥ 5 tỷ) dùng bù khi chưa đủ 5 mã; `score` 0–100
     (KL 30, vượt đỉnh 20 + 5 nếu đỉnh 55 phiên, mức tăng 15, vị trí giá trong phiên 10, nhóm hút tiền 15 / có tiền vào 7, MA20 > MA50 5);
