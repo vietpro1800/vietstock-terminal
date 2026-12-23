@@ -54,7 +54,7 @@
     }
     const pw = () => W - AX;
     const bars = () => (S && S.show) || (W < 520 ? 55 : W < 900 ? 85 : 120);
-    function fit() { bar = clamp(pw() / (bars() + right), 1.6, 24); }
+    function fit() { bar = clamp(pw() / (bars() + right), 1.1, 24); }
 
     function set(o) {
       const old = S;
@@ -69,7 +69,7 @@
     function paint() { if (!raf && !dead) raf = requestAnimationFrame(function () { raf = 0; draw(); }); }
 
     function geomOf() {
-      const d = S.d, rs = S.rsi ? Math.round(clamp(H * 0.2, 56, 120)) : 0, top = 24, ph = H - BOT - rs - top, vh = Math.round(ph * 0.16);
+      const d = S.d, rs = S.rsi ? Math.round(clamp(H * 0.2, 56, 120)) : 0, top = W < 520 ? 40 : 24, ph = H - BOT - rs - top, vh = Math.round(ph * 0.16);
       const R = range(d.n, pw(), bar, right);
       let lo = Infinity, hi = -Infinity, vm = 0;
       for (let i = R.a; i <= R.b; i++) { lo = Math.min(lo, d.l[i]); hi = Math.max(hi, d.h[i]); vm = Math.max(vm, d.v[i]); }
@@ -104,9 +104,9 @@
       for (let v = Math.ceil(k.lo / st) * st; v <= k.hi; v += st) { const y = k.Y(v); line(0, y, w, y, C.grid); tags.push([v, y]); }
       const gap = Math.max(1, Math.round((S.dates ? 74 : 52) / bar)), stp = [5, 10, 20, 40, 60, 120, 240].find((q) => q >= gap) || 480, z = S.zero || 0;
       for (let i = R.a; i <= R.b; i++) if ((i - z) % stp === 0) { const x = k.X(i); if (x < 14 || x > w - 14) continue; line(x, k.top, x, H - BOT, C.grid); text(label(i), x, H - BOT / 2, C.dim, 'center'); }
-      g.save(); g.beginPath(); g.rect(0, 0, w, H - BOT); g.clip();
+      g.save(); g.beginPath(); g.rect(0, k.top - 4, w, H - BOT - k.top + 4); g.clip();
       if (S.band) { g.globalAlpha = 0.16; g.fillStyle = S.bandColor ? C[S.bandColor] : C.accent; g.fillRect(k.X(S.band[0]) - bar / 2, k.top, (S.band[1] - S.band[0] + 1) * bar, k.base - k.top); g.globalAlpha = 1; }
-      if (S.split != null) { const x = k.X(S.split) - bar / 2; line(x, 0, x, k.base, C.accent, 1.2, [5, 4]); text(S.splitText || 'Bắt đầu', x + 5, k.top + 8, C.accent, 'left', 600); }
+      if (S.split != null) { const x = k.X(S.split) - bar / 2; const s = S.splitText || 'Bắt đầu'; line(x, k.top, x, k.base, C.accent, 1.2, [5, 4]); g.font = '600 11px ' + C.font; const over = x + 8 + g.measureText(s).width > w; text(s, x + (over ? -5 : 5), k.top + 8, C.accent, over ? 'right' : 'left', 600); }
       // Khối lượng.
       const cw = clamp(bar * 0.68, 1, 15);
       g.globalAlpha = 0.34;
