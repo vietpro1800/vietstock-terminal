@@ -40,7 +40,7 @@ test('không có hồ sơ hoặc thiếu pages → không mở gì', function ()
 });
 
 test('allowedPages giữ thứ tự thanh điều hướng', function () {
-  eq(auth.allowedPages({ role: 'user', pages: ['paper', 'overview'] }).map((p) => p.id).join(','), 'overview,paper');
+  eq(auth.allowedPages({ role: 'user', pages: ['paper', 'overview'] }).map((p) => p.id).join(','), 'overview,paper,journal');
   eq(auth.allowedPages(admin).length, auth.PAGES.length);
 });
 
