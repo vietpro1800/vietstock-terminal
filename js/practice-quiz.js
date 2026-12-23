@@ -67,6 +67,7 @@
     for (let k = 0; k < 12; k++) {
       const id = pick(Array.from(new Set(ev.map((e) => e.id))), r), e = pick(ev.filter((x) => x.id === id), r), g = inG(id), p = pt.get(id);
       const geo = e.geo || {}, idx = [e.i].concat((geo.path || []).map((q) => q[0]), (geo.lines || []).map((q) => q[0]), geo.from != null ? [geo.from] : []);
+      if (/52$/.test(id)) idx.push(e.i - 226); // đỉnh / đáy 52 tuần: cho thấy đủ một năm
       const first = Math.min.apply(null, idx), a = Math.max(0, Math.min(first - 25, e.i - (g.id === 'candle' ? 45 : 90))), show = e.i - a + 1;
       if (show > 260 || !clean(d, a, e.i + 20)) continue;
       const near = {};

@@ -248,7 +248,7 @@ VST.auth.guard().then(function (ctx) {
     hintOf();
     if (keep) { const i = $(keep); i.focus(); }
     const was = document.activeElement && act.contains(document.activeElement) ? document.activeElement.dataset.do : '';
-    act.innerHTML = '<p class="pra-pend" aria-live="polite">' + (trade.msg ? '<span class="is-msg">' + esc(trade.msg) + '</span>' : pend ? esc(pend) + ' <button type="button" class="link-btn" data-do="cancel">Hủy lệnh</button>' : 'Đặt mức cắt lỗ và chốt lời ở khung lệnh, hoặc kéo ngay trên đồ thị') + '</p>' +
+    act.innerHTML = '<p class="pra-pend' + (trade.msg || pend ? '' : ' is-idle') + '" aria-live="polite">' + (trade.msg ? '<span class="is-msg">' + esc(trade.msg) + '</span>' : pend ? esc(pend) + ' <button type="button" class="link-btn" data-do="cancel">Hủy lệnh</button>' : 'Đặt mức cắt lỗ và chốt lời ở khung lệnh, hoặc kéo ngay trên đồ thị') + '</p>' +
       '<button type="button" class="btn pra-buy" data-do="buy"' + (s.buy || (!p.n && !p.err) ? ' disabled' : '') + ' title="Mua ở giá mở cửa phiên sau (M)">Mua</button>' +
       '<button type="button" class="btn pra-sell" data-do="sell"' + (!s.pos || s.sell || wt ? ' disabled' : '') + ' title="Bán ở giá mở cửa phiên sau (B)">Bán</button>' +
       '<button type="button" class="btn pra-auto' + (trade.timer ? ' active' : '') + '" data-do="auto" title="Tự chạy, dừng khi có lệnh khớp (P)">' + (trade.timer ? 'Dừng' : 'Tự chạy') + '</button>' +

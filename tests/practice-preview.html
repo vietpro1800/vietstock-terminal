@@ -6,6 +6,7 @@
   <title>Xem thử Luyện đọc đồ thị (dữ liệu giả) · ThảoChi Stock</title>
   <!-- Xem thử bố cục trang Luyện đọc đồ thị với DỮ LIỆU GIẢ sinh ngẫu nhiên (không gọi mạng, không cần đăng nhập, không ghi vào thành tích thật):
        tests/practice-preview.html?tab=trade|quiz|terms|record&theme=light&w=390&h=844&fail=1|none
+       &live=1 dùng giá thật VNDirect thay số giả
        &auto=done (tự chơi hết một bài) | hold (mua, đặt mức, đi 12 phiên) | ans (trả lời câu đầu); &kind=pattern|next|read|money -->
   <style>html, body { margin: 0; height: 100%; background: #333; } iframe { display: block; width: 100%; height: 100%; border: 0; margin: 0 auto; background: #000; }</style>
 </head>
@@ -23,7 +24,7 @@
       if (qs.get('r')) html = html.replace(/(\.(?:js|css)\?v=\d+)/g, '$1&r=' + encodeURIComponent(qs.get('r')));
       html = html.replace(/<script src="https:\/\/cdn[^>]*><\/script>/, '')
         .replace('<head>', '<head><base href="' + new URL('..', location.href).href + '/">')
-        .replace(/(<script src="js\/practice-page\.js[^>]*><\/script>)/, function (m) { return '<script>(' + stub + ')(' + JSON.stringify({ fail: qs.get('fail'), kind: qs.get('kind') || '', record: qs.get('tab') === 'record' && !qs.get('empty') }) + ')<\/script>' + m; });
+        .replace(/(<script src="js\/practice-page\.js[^>]*><\/script>)/, function (m) { return '<script>(' + stub + ')(' + JSON.stringify({ live: !!qs.get('live'), fail: qs.get('fail'), kind: qs.get('kind') || '', record: qs.get('tab') === 'record' && !qs.get('empty') }) + ')<\/script>' + m; });
       const d = f.contentDocument;
       d.open(); d.write(html); d.close();
       const t = qs.get('theme'), tab = qs.get('tab'), a = qs.get('auto');
@@ -53,7 +54,7 @@
         VST.auth.guard = function () { document.documentElement.classList.remove('auth-checking'); return Promise.resolve({ user: { id: 'x' }, profile: { role: 'user', email: 'x', pages: [] } }); };
         VST.auth.mountUserBar = function () {};
         const g = (r) => Math.sqrt(-2 * Math.log(r() + 1e-12)) * Math.cos(2 * Math.PI * r());
-        VST.VndirectSource.prototype.getHistoryRange = function (sym) {
+        if (!o.live) VST.VndirectSource.prototype.getHistoryRange = function (sym) {
           if (o.fail === '1') return Promise.reject(new VST.DataError('Không kết nối được.', sym, 'network'));
           if (o.fail === 'none') return Promise.reject(new VST.DataError('Không có dữ liệu.', sym));
           const r = VST.practice.rng(VST.practice.hash(sym)), out = []; let p = 15 + r() * 40, v = 0.018, mu = 0;
