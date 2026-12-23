@@ -61,7 +61,6 @@
     eq(e.rows.map((r) => [r.id, r.rank, r.lead, r.status]), [['A', 1, 20, 'ok'], ['B', 1, 20, 'ok'], ['C', 3, 1, 'ok'], ['D', 4, 0, 'ok'], ['E', 5, -10, 'ok'], ['F', 6, -30, 'ok'], ['H', 7, -60, 'late']]);
     eq(e.none.map((r) => r.id), ['G']); eq(e.missing, ['I']); ok(e.enough && e.full);
     near(e.rows[0].fall, -0.4, 1e-9); ok(e.rows[0].already > 0); eq(e.rows[4].already, null);
-    near(e.rows[0].g60, gr[0].px[240] / gr[0].px[180] - 1);
   });
   await test('symbolsAt: chỉ mã có từ đỉnh và đủ thanh khoản', () => {
     const ep = B.find(ix, 0.2, 0.2)[0], s = (symbol, px, v) => ({ symbol, c: px, v: Array(400).fill(v) });
@@ -139,6 +138,32 @@
     eq(B.backfill(days, px, list.slice(0, 10)), null); eq(B.backfill(all, wv, list), null);
   });
 
+  // ---------- Hiệu suất sau đáy ----------
+  const flat = (f, n) => ({ c: Array.from({ length: n }, (x, i) => f(i)), v: Array.from({ length: n }, () => 1) });
+  await test('growth: giữ giá khi không khớp, bỏ phần nhảy do chia tách, bỏ mã kém thanh khoản', () => {
+    const a = flat((i) => (i < 30 ? 10 : 10 + (i - 30) * 0.1), 60), g = B.growth(a, 30, 20);
+    near(g[0], 1, 1e-9); near(g[20], 1.2, 1e-9);
+    a.c[35] = 0; a.v[35] = 0; near(B.growth(a, 30, 20)[5], 1.04, 1e-9); near(B.growth(a, 30, 20)[6], 1.06, 1e-9);
+    const b = flat((i) => (i < 40 ? 10 : 5), 60); near(B.growth(b, 30, 20)[20], 1, 1e-9);
+    const c = flat(() => 10, 60); for (let i = 11; i < 20; i++) c.v[i] = 0; eq(B.growth(c, 30, 20), null);
+    const d = flat((i) => (i > 30 && i < 36 ? 0 : i <= 30 ? 10 : 16), 60); near(B.growth(d, 30, 20)[6], 1.6, 1e-9, 'nghỉ giao dịch 5 phiên rồi tăng 60% là thật');
+  });
+  await test('after, ranking, afterSummary: chung mốc ngày VN-Index tạo đáy, đáy chưa đủ phiên không tính', () => {
+    const n = 200, px = Array.from({ length: n }, () => 100);
+    [50, 120, 185].forEach((l) => { for (let k = 1; k <= 14 || (l < 180 && k <= 60 && l + k < n); k++) px[l + k] = 100 + k * 0.5; });
+    const lows = [50, 120, 185].map((low) => ({ peak: low - 20, low, confirmed: true }));
+    // Nhóm k tăng k/10 % mỗi phiên sau từng đáy (3 mã, một mã đi gấp đôi).
+    const gr = Array.from({ length: 9 }, (x, k) => ({ id: 'g' + k, name: 'Nhóm ' + k, syms: [1, 1, 2].map((m) => flat((i) => { const l = [185, 120, 50].find((z) => i >= z); return 10 * (1 + (l ? Math.min(60, i - l) * m * k / 1000 : 0)); }, n)) }));
+    gr.push({ id: 'it', name: 'Ít mã', syms: gr[0].syms.slice(0, 2) });
+    const list = lows.map((e) => B.after(gr, px, e, n)), a = list[0];
+    eq(a.len, 149); eq(list[2].len, 14); eq(a.rows.length, 9, 'nhóm dưới 3 mã bị bỏ'); near(a.ref[20], 0.1, 1e-9);
+    near(a.rows[8].path[20], 20 * 0.008 * 4 / 3, 1e-9); near(a.rows[8].at[20].mid, 0.16, 1e-9); near(a.rows[4].at[20].beat, 1 / 3, 1e-9);
+    const r = B.ranking(a, 20); eq(r.rows.map((x) => x.id).slice(0, 2), ['g8', 'g7']); near(r.rows[0].ex, r.rows[0].v - 0.1, 1e-9);
+    eq(B.ranking(a, 250), null); eq(B.ranking(list[2], 20), null);
+    const s = B.afterSummary(list, 20); eq(s.episodes.length, 2); eq(s.short.length, 1); eq(s.rows[0].id, 'g8'); eq([s.rows[0].first, s.rows[0].beat, s.rows[0].n], [2, 2, 2]); near(s.agree, 1, 1e-9); ok(!s.rows[0].lead1, 'dưới 5 đáy không gắn sao');
+    eq(B.afterSummary(list, 10).episodes.length, 3); eq(B.STEPS, [5, 10, 20, 60, 120, 250]);
+  });
+
   // ---------- Giao diện ----------
   await test('trang: tải, xếp thứ tự, đổi mức %, mở một nhóm, gộp nhiều đáy, nhóm nhỏ hơn', async () => {
     const dom = require('./mini-dom')('<html><body><section id="p"></section></body></html>');
@@ -158,7 +183,14 @@
     await new Promise((r) => setTimeout(r, 60));
     const text = () => pane.textContent.replace(/\s+/g, ' ');
     if (/lỗi|undefined|NaN/i.test(text())) throw new Error(text().slice(0, 900));
-    ok(/Các đáy dò được: 5/.test(text()), text().slice(0, 600)); ok(/chưa xác nhận/.test(text())); ok(/tạo đáy (đầu tiên, )?ngày/.test(text())); ok(/mã đáy sớm/.test(text())); ok(text().indexOf(VST.season.fmtDay(d0 - 200) + ' đến') > 0, 'nối phần ước tính'); ok(/do web ước tính/.test(text())); ok(/Gộp 4 đáy/.test(text())); ok(/quá ít để kết luận/.test(text()));
+    ok(/Các đáy dò được: 5/.test(text()), text().slice(0, 600)); ok(/chưa xác nhận/.test(text())); ok(text().indexOf(VST.season.fmtDay(d0 - 200) + ' đến') > 0, 'nối phần ước tính'); ok(/do web ước tính/.test(text())); ok(/Gộp 4 đáy/.test(text())); ok(/quá ít để kết luận/.test(text()));
+    // Mặc định: hiệu suất T+20. Bấm mốc khác, bấm sang thứ tự tạo đáy.
+    ok(/20 phiên sau đáy/.test(text())); ok(/nhóm nào hồi mạnh ở T\+20/.test(text())); ok(/T\+250/.test(text()));
+    const press = (sel) => { const b = pane.querySelector(sel); ok(b, sel); b.dispatch('click'); if (/undefined|NaN/.test(text())) throw new Error(text().slice(0, 900)); };
+    press('[data-n="60"]'); ok(/60 phiên sau đáy/.test(text())); ok(/hồi mạnh ở T\+60/.test(text())); eq(saved['bottom.n'], 60);
+    press('.btm-row[data-g]'); ok(/Mã nào tăng mạnh nhất sau 60 phiên/.test(text()));
+    press('[data-n="250"]'); ok(/hồi mạnh ở T\+250|Mới có \d đáy đủ số liệu/.test(text()));
+    press('[data-view="order"]'); ok(/tạo đáy (đầu tiên, )?ngày/.test(text())); ok(/mã đáy sớm/.test(text())); ok(/nhóm nào hay đi trước/.test(text())); eq(saved['bottom.view'], 'order');
     const rows = pane.querySelectorAll('.btm-row').length; ok(rows > 15, 'số hàng ' + rows);
     opened.detail('1'); ok(pane.querySelectorAll('.btm-row').length > rows); ok(/Kim loại/.test(text()));
     ok(!/undefined|NaN/.test(text()));
