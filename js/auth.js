@@ -331,6 +331,7 @@ window.VST = window.VST || {};
     { id: 'warrants', label: 'Chứng quyền & Phái sinh', tab: 'CW & Phái sinh', desc: 'Bảng chứng quyền: hòa vốn, đòn bẩy, định giá Black-Scholes, tính kịch bản; hợp đồng tương lai VN30: basis, đáo hạn, ký quỹ', perm: 'quant' },
     { id: 'paper', label: 'Danh mục giả lập', desc: 'Giao dịch giả lập theo chiến lược' },
     { id: 'journal', label: 'Nhật ký lệnh', desc: 'Ghi lệnh thật đã đặt, thống kê tỷ lệ thắng, kỳ vọng, bội số R, lỗi hay gặp, nhập xuất CSV; chỉ lưu trên máy này', perm: 'paper' },
+    { id: 'practice', label: 'Luyện đọc đồ thị', tab: 'Luyện tập', desc: 'Tập vào lệnh trên giá quá khứ giấu tên mã, bài đoán mẫu hình, từ điển thuật ngữ, thành tích', perm: 'quant' },
     { id: 'reader', label: 'Đọc báo', desc: 'Tin tài chính trong và ngoài nước', markets: ['vn', 'fx', 'cr'] },
     { id: 'macro', label: 'Vĩ mô', desc: 'Lịch kinh tế, tin và số liệu vĩ mô thế giới', markets: ['vn', 'fx'] },
     { id: 'forex', label: 'Forex & Vàng', tab: 'Tổng quan', desc: 'Tỷ giá, sức mạnh tiền tệ, vàng, lãi suất, lịch kinh tế', markets: ['fx'] },

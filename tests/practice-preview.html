@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Xem thử Luyện đọc đồ thị (dữ liệu giả) · ThảoChi Stock</title>
+  <!-- Xem thử bố cục trang Luyện đọc đồ thị với DỮ LIỆU GIẢ sinh ngẫu nhiên (không gọi mạng, không cần đăng nhập, không ghi vào thành tích thật):
+       tests/practice-preview.html?tab=trade|quiz|terms|record&theme=light&w=390&h=844&fail=1|none
+       &auto=done (tự chơi hết một bài) | hold (mua, đặt mức, đi 12 phiên) | ans (trả lời câu đầu); &kind=pattern|next|read|money -->
+  <style>html, body { margin: 0; height: 100%; background: #333; } iframe { display: block; width: 100%; height: 100%; border: 0; margin: 0 auto; background: #000; }</style>
+</head>
+<body>
+  <iframe id="f" title="Xem thử"></iframe>
+  <script>
+    (async function () {
+      const qs = new URLSearchParams(location.search), f = document.getElementById('f');
+      if (+qs.get('w')) f.style.width = +qs.get('w') + 'px';
+      if (+qs.get('h')) f.style.height = +qs.get('h') + 'px';
+      // auth.js thấy trang nằm trong khung nên không chuyển hướng.
+      window.VST = { shell: { open: function () { return true; }, palette: null, help: null } };
+      await new Promise(function (ok) { setTimeout(ok, 1200); });
+      let html = await (await fetch('../practice.html', { cache: 'no-store' })).text();
+      if (qs.get('r')) html = html.replace(/(\.(?:js|css)\?v=\d+)/g, '$1&r=' + encodeURIComponent(qs.get('r')));
+      html = html.replace(/<script src="https:\/\/cdn[^>]*><\/script>/, '')
+        .replace('<head>', '<head><base href="' + new URL('..', location.href).href + '/">')
+        .replace(/(<script src="js\/practice-page\.js[^>]*><\/script>)/, function (m) { return '<script>(' + stub + ')(' + JSON.stringify({ fail: qs.get('fail'), kind: qs.get('kind') || '', record: qs.get('tab') === 'record' && !qs.get('empty') }) + ')<\/script>' + m; });
+      const d = f.contentDocument;
+      d.open(); d.write(html); d.close();
+      const t = qs.get('theme'), tab = qs.get('tab'), a = qs.get('auto');
+      if (t) setTimeout(function () { d.documentElement.dataset.theme = t; }, 200);
+      const q = (s) => d.querySelector(s), tap = (s) => { const b = q(s); if (b) b.click(); return !!b; };
+      setTimeout(function () { if (tab) tap('#pra-tabs [data-tab="' + tab + '"]'); }, 700);
+      setTimeout(async function () {
+        if (a === 'ans') tap('[data-opt="1"]');
+        if (a === 'done' || a === 'hold') {
+          tap('[data-stop]'); tap('[data-v="r2"]'); tap('.pra-next'); tap('[data-stop]'); tap('.pra-buy');
+          for (let k = 0; k < (a === 'hold' ? 6 : 200); k++) { if (!q('.pra-buy')) break; if (a === 'done' && k % 17 === 9) tap('.pra-sell'); if (a === 'done' && k % 17 === 14) { tap('[data-stop]'); tap('.pra-buy'); } tap('.pra-next'); }
+        }
+      }, 2600);
+
+      function stub(o) {
+        // Không đụng tới thành tích thật trên máy.
+        const mem = {}, K = 'vst.practice.v1', get = Storage.prototype.getItem, set = Storage.prototype.setItem;
+        Storage.prototype.getItem = function (k) { return k === K ? (mem[k] || null) : get.call(this, k); };
+        Storage.prototype.setItem = function (k, v) { if (k === K) mem[k] = v; else set.call(this, k, v); };
+        const R = VST.practice.rng(7), ids = Object.keys(VST.practice.FLAGS), now = Date.now();
+        const runs = [], log = [];
+        if (o.record) {
+          for (let i = 0; i < 27; i++) { const h = (R() - 0.45) * 0.3, r = h * 0.5 + (R() - 0.45) * 0.12, fl = {}; ids.forEach((x, j) => { if (R() < 0.35 - j * 0.03) fl[x] = 1; }); runs.push({ at: now - (27 - i) * 864e5, sym: ['HPG', 'FPT', 'SSI', 'VCB', 'MWG'][i % 5], from: 1.5e9 + i * 5e6, to: 1.5e9 + i * 5e6 + 7e6, len: 60, ret: r, hold: h, dd: R() * 0.12, trades: 3, wins: 1 + i % 3, gp: 0.05, gl: 0.04, flags: fl }); }
+          for (let i = 0; i < 70; i++) { const k = ['pattern', 'next', 'read', 'money'][i % 4]; log.push({ k: k, s: '', id: k === 'pattern' ? ['cupHandle', 'dblTop', 'hammer', 'ascTri'][i % 3] : '', ok: R() < 0.5, n: k === 'next' ? 3 : 4 }); }
+        }
+        mem[K] = JSON.stringify({ opts: { kind: o.kind }, runs: runs, quiz: log });
+        VST.auth.guard = function () { document.documentElement.classList.remove('auth-checking'); return Promise.resolve({ user: { id: 'x' }, profile: { role: 'user', email: 'x', pages: [] } }); };
+        VST.auth.mountUserBar = function () {};
+        const g = (r) => Math.sqrt(-2 * Math.log(r() + 1e-12)) * Math.cos(2 * Math.PI * r());
+        VST.VndirectSource.prototype.getHistoryRange = function (sym) {
+          if (o.fail === '1') return Promise.reject(new VST.DataError('Không kết nối được.', sym, 'network'));
+          if (o.fail === 'none') return Promise.reject(new VST.DataError('Không có dữ liệu.', sym));
+          const r = VST.practice.rng(VST.practice.hash(sym)), out = []; let p = 15 + r() * 40, v = 0.018, mu = 0;
+          for (let i = 0, t = Math.floor(now / 864e5) * 86400 - 3200 * 86400; t < now / 1000; t += 86400, i++) {
+            const w = new Date(t * 1000).getUTCDay(); if (!w || w === 6) continue;
+            if (r() < 0.02) mu = (r() - 0.47) * 0.008; v = Math.max(0.007, Math.min(0.03, v * (1 + g(r) * 0.08)));
+            const c0 = p, x = Math.max(-0.069, Math.min(0.069, mu + g(r) * v)), o0 = c0 * (1 + g(r) * v * 0.3); p = c0 * (1 + x);
+            out.push({ time: t, open: o0, high: Math.max(o0, p) * (1 + r() * v * 0.5), low: Math.min(o0, p) * (1 - r() * v * 0.5), close: p, volume: Math.round(2e6 * Math.exp(g(r) * 0.4 + Math.abs(x) * 14)) });
+          }
+          return new Promise((ok) => setTimeout(() => ok(out), 250));
+        };
+      }
+    })();
+  </script>
+</body>
+</html>
