@@ -350,6 +350,7 @@ window.VST = window.VST || {};
     { id: 'us-lab', label: 'Phòng phân tích Chứng khoán Mỹ', tab: 'Phòng phân tích', desc: 'Mùa vụ, tương quan, beta, tối ưu danh mục, định giá, vị thế, tích sản cổ phiếu, ETF Mỹ', markets: ['us'], perm: 'us' },
     { id: 'us-paper', label: 'Danh mục giả lập Mỹ', tab: 'Danh mục giả lập', desc: 'Giao dịch giả lập cổ phiếu, ETF Mỹ theo chiến lược', markets: ['us'], perm: 'paper', also: 'us' },
     { id: 'temple', label: 'Khấn mã', desc: 'Thắp nhang, gõ mõ, xin xăm, gieo quẻ tử vi' },
+    { id: 'tuvi', label: 'Tử vi', desc: 'Lá số tử vi, luận giải, tử vi trọn đời, tử vi năm, sao hạn, 12 con giáp hôm nay, lịch vạn niên, xem tuổi vợ chồng, năm cưới, sinh con, làm nhà, tứ trụ, Kinh Dịch, thần số học, cung hoàng đạo', perm: 'temple' },
     { id: 'admin', label: 'Quản trị', desc: 'Duyệt, khóa và cấp quyền tài khoản', admin: true },
   ];
 

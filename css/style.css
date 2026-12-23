@@ -4363,6 +4363,7 @@ span.sg-sell { color: var(--down); border: 1px solid var(--down); }
 /* ---------- Tử vi chuyên sâu (temple.html, js/tuvi-view.js, lớp tv-) ----------
    Khung Tử vi có 5 tab (Quẻ mã | Lá số | Lịch | Tuổi | Ngày giao dịch); nút mở rộng biến khung thành lớp phủ lớn (.is-wide). */
 .tv-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.tv-svc { margin-left: auto; font-size: var(--fs-sm); white-space: nowrap; text-decoration: none; } /* nút mở trang Tử vi riêng (tuvi.html) */
 .tv-who { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: 6px 10px; border-radius: var(--radius-sm);
   background: var(--bg-elev); border: 1px solid var(--border); font-size: var(--fs-sm); color: var(--text-dim); }
 .tv-who b { color: var(--text); font-weight: 600; }

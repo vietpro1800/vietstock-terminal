@@ -650,6 +650,22 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     `js/tuvi-view.js` — giao diện (`VST.TuviView`): khung Tử vi của Khấn mã có tab Quẻ mã (vẫn do `temple-page.js` vẽ, có thẻ Vận năm và quẻ Dịch `yearCard`) | Lá số (bấm cung xem luận giải, ‹ › đổi năm xem) | Lịch
     (lưới tháng, chi tiết ngày, nút chọn ngày theo việc) | nút "In / lưu PDF lá số" mở tab riêng Blob URL (`html.tv-print-doc`, giao diện sáng, A4) | Tuổi (có ô xem tuổi hợp với một người, lưu `vst.temple.tuvi.partner.v1`) | Ngày giao dịch (rổ mã theo độ hợp mệnh, bấm → vào điện) | Kinh Dịch (gieo theo mã hoặc theo giờ, không cần ngày sinh) | Tứ trụ (lớp màu ngũ hành `tve-*`); đã có ngày sinh thì form thu thành dòng `#tv-who` + nút Sửa; **sổ người xem** (`#tv-person`, Lưu vào sổ / Xóa khỏi sổ, tối đa 12 người, hàm thuần `VST.tuviPro.people`, lưu `vst.temple.tuvi.people.v1` chỉ trên máy);
     nút `#tv-wide` mở khung thành lớp phủ lớn (`.tp-tuvi.is-wide`, Esc thu lại). Lớp CSS tiền tố `tv-`. Kiểm thử khói với DOM giả: `node tests/tuvi-view.test.js`.
+    Đầu khung Tử vi có link `#tv-open-svc` "Dịch vụ tử vi đầy đủ ›" mở trang **Tử vi** riêng (`VST.nav.open('tuvi.html')`).
+  - **Trang Tử vi** (`tuvi.html`, id `tuvi`, quyền dùng chung `temple`, từ 24/12/2026): dịch vụ tử vi không gắn với mã cổ phiếu, mọi phép tính chạy trên máy.
+    `<body class="tvspage fitpage">`: cột trái danh mục `#tvs-nav` (màn hẹp là hàng ngang cuộn), khung phải `.tvs-main` (dòng người xem `#tvs-who`, form `#tvs-form`: họ tên tùy chọn, ngày sinh, giờ sinh hoặc "Không rõ giờ", giới tính; vùng `#tvs-body` tự cuộn).
+    16 mục (`?sec=`): Lá số (`chart`, lưới 4×4 có độ sáng, phụ tinh, sao lưu năm xem, bấm cung xem luận giải), Luận giải (`reading`), Đại vận / tiểu hạn / 12 tháng (`luck`), Tử vi trọn đời (`life`), Tử vi năm (`year`),
+    Sao hạn và cúng giải (`sao`, bảng sao mọi tuổi), 12 con giáp hôm nay (`zodiac`), Lịch vạn niên + chọn ngày theo việc (`calendar`, bỏ "Mua cổ phiếu"), Vợ chồng / làm ăn (`couple`), Năm cưới (`wedding`), Năm sinh con (`child`),
+    Làm nhà (`house`), Tứ trụ (`bazi`), Kinh Dịch (`dich`), Thần số học (`num`), Cung hoàng đạo (`west`). Mục cần giờ sinh / ngày sinh / năm sinh tự báo khi thiếu.
+    Dùng chung ngày giờ sinh với Khấn mã (`vst.temple.tuvi.v1`, giờ −1 = không rõ; Khấn mã bỏ qua bản không có giờ), sổ người xem (`vst.temple.tuvi.people.v1`), người thứ hai (`vst.temple.tuvi.partner.v1`);
+    tên riêng `vst.tuvi.name.v1`, mục + năm xem `vst.tuvi.view.v1`. Nút "In / Lưu PDF" = `window.print()` (CSS in ẩn danh mục, form). CSS riêng `css/tuvi.css` (lớp `tvs-`, chỉ trang này nạp), giao diện `js/tuvi-service.js`.
+    `js/tuvi-more.js` (`VST.tuviMore`, nạp sau `tuvi-pro.js`): `bright` (Miếu/Vượng/Đắc/Bình/Hãm 14 chính tinh, Đắc/Hãm Kình Đà Hỏa Linh Không Kiếp), `chartFull` (chartPro + 28 phụ tinh: Thiên Quan, Thiên Phúc, Lưu Hà, Thiên Trù,
+    Quốc Ấn, Đường Phù, Văn Tinh, Thiên/Địa Giải, Giải Thần, Thiên Tài, Thiên Thọ, Thiên Thương, Thiên Sứ, Thiên La, Địa Võng, Thiên Không, Thiên Y, Ân Quang, Thiên Quý, Hoa Cái, Kiếp Sát, Phá Toái, Đẩu Quân, Thai Phụ, Phong Cáo, Thiên Đức, Nguyệt Đức;
+    phụ tinh thêm có `extra: true`, `baseOf(cf)` bỏ chúng để điểm của `tuviPro.interpret` giữ thang cũ), `reading` (tổng luận, chính tinh thủ Mệnh theo độ sáng `MAIN_DEEP`, cách cục, cung mạnh/yếu, 12 đại vận),
+    `lifetime(năm âm, nam)` (tính cách theo chi/can/nạp âm, sự nghiệp/tiền/tình/sức khỏe theo hành, tuổi hợp làm ăn/kết hôn, 6 giai đoạn so với mức trung bình của chính tuổi, 12 năm tới, năm vất vả),
+    `yearBasic` / `yearReport(input, năm)` (sao Cửu Diệu `SAO_INFO`, Thái Tuế trực/xung/hình/hại/phá, Tam tai, Kim Lâu, Hoang Ốc, nạp âm năm; có giờ sinh thì cộng tiểu hạn + lưu tứ hóa; 4 mặt + 12 tháng),
+    `zodiacDay(d, m, y)` (12 con giáp: điểm theo quan hệ chi ngày + can ngày, lời ngắn chọn cố định theo băm ngày), `CUNG_SAO` (ngày, giờ, nến, hướng, bài vị theo bảng phổ biến), `marriageYears`, `childYears`, `couplePts`.
+    `js/numerology.js`: `VST.numerology.profile` (số chủ đạo cộng mọi chữ số, giữ 11/22/33; ngày sinh, thái độ, năm/tháng cá nhân, sứ mệnh/linh hồn/nhân cách/trưởng thành theo tên bỏ dấu, Y tính nguyên âm; biểu đồ ngày sinh 3×3 + 8 mũi tên; 4 đỉnh cao từ 36 − số chủ đạo) và `VST.westZodiac.of(d, m)`.
+    Kiểm thử: `node tests/tuvi-more.test.js`, `node tests/numerology.test.js`, khói giao diện `node tests/tuvi-service.test.js`.
   - `js/powerrank.js` — xếp hạng cơ bản thuần, phỏng theo MBS Power Rank, 2 mô hình trong `VST.powerrank.MODELS`:
     `corp` (doanh nghiệp, 23 tiêu chí so với TB ngành ICB cấp 2) và `bank` (ngân hàng, 41 tiêu chí kiểu CAMELS so với
     TB các ngân hàng niêm yết). `parseTable` đọc bảng xuất FiinPro theo tiêu đề cột "chỉ tiêu + Quý/Năm" và tự nhận loại
@@ -810,7 +826,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
 ## Đăng nhập & phân quyền (Supabase Auth)
 
 - Mọi trang dashboard (hiện là `index.html` (khung), `overview.html`, `daily.html`, `dashboard.html`, `priceboard.html`, `heatmap.html`, `scan.html`, `powerrank.html`, `rrg.html`,
-  `quant.html`, `patterns.html`, `practice.html`, `paper.html`, `journal.html`, `reader.html`, `macro.html`, `forex.html`, `crypto.html`, `temple.html`, `admin.html`, `fx-*.html`, `cr-*.html`, `us.html`, `us-*.html`) phải: đặt `class="auth-checking"` trên `<html>`,
+  `quant.html`, `patterns.html`, `practice.html`, `paper.html`, `journal.html`, `reader.html`, `macro.html`, `forex.html`, `crypto.html`, `temple.html`, `tuvi.html`, `admin.html`, `fx-*.html`, `cr-*.html`, `us.html`, `us-*.html`) phải: đặt `class="auth-checking"` trên `<html>`,
   nạp supabase-js + `config.js` + `auth.js`, và chỉ chạy code trang bên trong `VST.auth.guard().then(...)`
   (`guard({ admin: true })` cho trang quản trị). Chưa đăng nhập / chưa `active` → tự chuyển về `login.html`.
 - Bảng `profiles`: `role` ∈ admin/user, `status` ∈ pending/active/locked. Người mới luôn là `pending`.

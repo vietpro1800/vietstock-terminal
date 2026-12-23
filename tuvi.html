@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="vi" data-page="tuvi" class="auth-checking">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <script src="js/theme.js?v=20270664"></script>
+  <script src="js/clock.js?v=20270664"></script>
+  <script src="js/pane-max.js?v=20270664"></script>
+  <script src="js/tips.js?v=20270664"></script>
+  <script src="js/sym-menu.js?v=20270664"></script>
+  <title>Tử vi · ThảoChi Stock</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="css/style.css?v=20270664">
+  <link rel="stylesheet" href="css/tuvi.css?v=20270664">
+</head>
+<body class="tvspage fitpage">
+  <header class="topbar">
+    <h1 class="brand"><a href="dashboard.html">ThảoChi<span>Stock</span></a></h1>
+    <span class="page-tag">Tử vi</span>
+    <div class="status">
+      <span id="status-dot" class="dot"></span>
+      <span id="status-text">Đang tải…</span>
+    </div>
+    <div id="user-bar" class="user-bar"></div>
+  </header>
+
+  <div id="notice" class="notice" role="alert" hidden>
+    <span id="notice-text"></span>
+    <button id="notice-close" type="button" aria-label="Đóng thông báo">×</button>
+  </div>
+
+  <main class="tvs">
+    <!-- Danh mục dịch vụ -->
+    <nav id="tvs-nav" class="panel tvs-nav fit-pane" aria-label="Mục tử vi"></nav>
+
+    <!-- Nội dung -->
+    <section class="panel tvs-main fit-col" aria-labelledby="tvs-title">
+      <div class="tvs-head">
+        <div class="tvs-head-text">
+          <h2 id="tvs-title" class="tvs-title">Tử vi</h2>
+          <p id="tvs-sub" class="tvs-sub"></p>
+        </div>
+        <div class="tvs-head-acts">
+          <button id="tvs-print" type="button" class="btn btn-sm" title="In hoặc lưu PDF mục đang xem">In / Lưu PDF</button>
+        </div>
+      </div>
+
+      <div id="tvs-who" class="tvs-who">
+        <span id="tvs-who-text" class="tvs-who-text"></span>
+        <span class="tvs-who-acts">
+          <label class="sr-only" for="tvs-person">Người trong sổ</label>
+          <select id="tvs-person" class="input tvs-person" hidden></select>
+          <button id="tvs-keep" type="button" class="tvs-link" hidden>Lưu vào sổ</button>
+          <button id="tvs-drop" type="button" class="tvs-link" hidden>Xóa khỏi sổ</button>
+          <button id="tvs-edit" type="button" class="tvs-link">Sửa</button>
+        </span>
+      </div>
+
+      <form id="tvs-form" class="tvs-form" autocomplete="off" hidden>
+        <label class="form-field tvs-f-name"><span>Họ tên (không bắt buộc)</span>
+          <input id="tvs-name" class="input" maxlength="40" placeholder="Ví dụ: Nguyễn Văn An"></label>
+        <label class="form-field"><span>Ngày sinh (dương lịch)</span>
+          <input id="tvs-date" class="input" type="date" min="1900-01-01" max="2100-12-31" required></label>
+        <label class="form-field"><span>Giờ sinh</span>
+          <select id="tvs-hour" class="input"></select></label>
+        <div class="form-field"><span id="tvs-sex-lbl">Giới tính</span>
+          <div id="tvs-sex" class="seg" role="radiogroup" aria-labelledby="tvs-sex-lbl">
+            <button type="button" data-male="1" role="radio" aria-checked="true" class="active">Nam</button>
+            <button type="button" data-male="0" role="radio" aria-checked="false">Nữ</button>
+          </div></div>
+        <div class="tvs-form-acts">
+          <button type="submit" class="btn btn-primary">Xem</button>
+          <button id="tvs-cancel" type="button" class="btn">Hủy</button>
+        </div>
+        <p class="tvs-form-note">Ngày giờ sinh và tên chỉ lưu trên máy này. Không rõ giờ sinh thì vẫn xem được các mục theo tuổi, lịch, thần số học.</p>
+      </form>
+
+      <form id="tvs-keep-form" class="tvs-keep" autocomplete="off" hidden>
+        <label class="sr-only" for="tvs-keep-name">Tên người này</label>
+        <input id="tvs-keep-name" class="input" maxlength="30" placeholder="Tên trong sổ, ví dụ: Mẹ, Chồng, Con" required>
+        <button type="submit" class="btn btn-sm btn-primary">Lưu</button>
+        <button id="tvs-keep-cancel" type="button" class="btn btn-sm">Hủy</button>
+      </form>
+
+      <div id="tvs-body" class="tvs-body fit-grow" aria-live="polite"></div>
+      <p class="tvs-note">Tử vi Đẩu số, lịch âm theo thuật toán Hồ Ngọc Đức (giờ Việt Nam). Nội dung để tham khảo, giải trí; không thay cho lời khuyên chuyên môn về sức khỏe, pháp lý hay tài chính.</p>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
+  <script src="js/config.js?v=20270664"></script>
+  <script src="js/auth.js?v=20270664"></script>
+  <script src="js/tuvi.js?v=20270664"></script>
+  <script src="js/tuvi-pro.js?v=20270664"></script>
+  <script src="js/tuvi-more.js?v=20270664"></script>
+  <script src="js/numerology.js?v=20270664"></script>
+  <script src="js/tuvi-service.js?v=20270664"></script>
+</body>
+</html>
