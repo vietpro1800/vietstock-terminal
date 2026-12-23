@@ -39,7 +39,7 @@ class El {
   querySelectorAll(s) { return this.all([]).filter((e) => e.is(s)); } querySelector(s) { return this.querySelectorAll(s)[0] || null; }
   closest(s) { let e = this; while (e && !e.is(s)) e = e.parent; return e; } contains(x) { while (x && x !== this) x = x.parent; return !!x; }
   addEventListener(t, f) { (this.on[t] = this.on[t] || []).push(f); } setAttribute(k, v) { this.at[k] = String(v); } getAttribute(k) { return k in this.at ? this.at[k] : null; }
-  focus() { document.activeElement = this; } getBoundingClientRect() { return { left: 0, top: 0, width: 800, height: 420 }; } setPointerCapture() {} appendChild(k) { this.kids.push(k); } remove() {}
+  focus() { document.activeElement = this; } blur() { document.activeElement = null; } getBoundingClientRect() { return { left: 0, top: 0, width: 800, height: 420 }; } setPointerCapture() {} appendChild(k) { this.kids.push(k); } remove() {}
   getContext() { return CTX; }
 }
 function fire(el, type, more) { const e = Object.assign({ type: type, target: el, key: '', preventDefault() {} }, more); let n = el; while (n) { (n.on[type] || []).forEach((f) => f(e)); n = n.parent; } if (type === 'keydown') docOn.keydown.forEach((f) => f(e)); }
@@ -91,6 +91,7 @@ const seen = () => { const l = []; page.querySelector('.pra-trade').all([]).forE
     hidden(); tap('[data-stop]'); ok($('pra-stop').value !== ''); tap('[data-v="r2"]'); tap('.pra-buy'); ok(/Chờ mua/.test($('pra-act').textContent)); key('ArrowRight');
     ok(/Mua .* cp giá/.test($('pra-side').textContent), 'chưa khớp mua'); ok(/T\+2/.test($('pra-side').textContent)); hidden();
     $('pra-target').value = 'abc'; fire($('pra-target'), 'change'); $('pra-stop').value = '999'; fire($('pra-stop'), 'change'); ok(/thấp hơn giá hiện tại/.test($('pra-act').textContent));
+    $('pra-stop').focus(); $('pra-stop').value = '1,5'; fire($('pra-stop'), 'keydown', { key: 'Enter' }); ok($('pra-stop').value === '1,50' && !document.activeElement, 'Enter không nhận mức cắt lỗ');
     tap('[data-ind="rsi"]'); tap('[data-ind="bb"]'); tap('[data-tool="t"]'); tap('[data-do="in"]'); tap('[data-do="now"]');
     let n = 0; while (page.querySelector('[data-do="step"]') && n++ < 200) { if (n % 9 === 0) key('m'); if (n % 9 === 6) key('b'); key('ArrowRight'); if (page.querySelector('[data-do="step"]')) hidden(); }
     ok(n < 70 && /Nhận xét/.test($('pra-side').textContent), 'không kết thúc'); const st = JSON.parse(store['vst.practice.v1']); ok(st.runs.length === 1 && syms.indexOf(st.runs[0].sym) >= 0);
