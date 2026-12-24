@@ -90,9 +90,10 @@
       else if (m < at(13)) id = 'lunch';
       else if (m < at(14, 30)) id = 'open';
       else if (m < at(14, 45)) id = 'atc';
+      else if (m < at(15)) id = 'pt'; // còn giao dịch thỏa thuận, khớp với thanh thị trường (js/market-clock.js)
     }
     const LABEL = { pre: 'Chưa mở cửa', ato: 'Phiên mở cửa (ATO)', open: 'Đang giao dịch', lunch: 'Nghỉ trưa',
-      atc: 'Phiên đóng cửa (ATC)', closed: 'Đã đóng cửa' };
+      atc: 'Phiên đóng cửa (ATC)', pt: 'Giao dịch thỏa thuận', closed: 'Đã đóng cửa' };
     return { id: id, label: LABEL[id], live: id === 'open' || id === 'ato' || id === 'atc' };
   }
 
