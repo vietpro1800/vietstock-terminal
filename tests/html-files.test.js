@@ -21,4 +21,11 @@ const dash = fs.readFileSync(path.join(root, 'dashboard.html'), 'utf8');
   assert(i > at, 'dashboard.html thiếu hoặc sai thứ tự ' + f);
   return i;
 }, 0);
+// Trong khung, auth.guard() trả kết quả ngay (khung vừa kiểm hồ sơ) nên paper-page.js gọi VST.contestPage ngay sau khi nó chạy:
+// contest-page.js phải nạp trước, nếu không tab Giải đấu không bấm được.
+['paper.html', 'us-paper.html'].forEach((f) => {
+  const s = fs.readFileSync(path.join(root, f), 'utf8');
+  const c = s.indexOf('src="js/contest-page.js'), p = s.indexOf('src="js/paper-page.js');
+  assert(c > 0 && p > c, f + ': contest-page.js phải nạp trước paper-page.js');
+});
 console.log('✓ html-files: ' + n + ' trang nguyên vẹn');
