@@ -181,7 +181,24 @@ window.VST = window.VST || {};
     return { has: has, items: items, totals: totals };
   }
 
-  VST.priceboard = { tickSize: tickSize, priceLimits: priceLimits, priceClass: priceClass, normExchange: normExchange, sortOrder: sortOrder, putThrough: putThrough, dailyRef: dailyRef, volShare: volShare, volPace: volPace, avgValueOf: avgValueOf, SPIKE: SPIKE, MIN_VALUE: MIN_VALUE };
+  // Độ rộng của nhóm đang xem (hàm thuần). items: [{ symbol, cls ('up'|'down'|'ref'|'ceil'|'floor'|''), pct, value (đồng) }]
+  // → { up, down, ref, ceil, floor, n, value, best: { symbol, pct } | null, worst: … }. Mã chưa có giá không tính.
+  function breadthOf(items) {
+    const out = { up: 0, down: 0, ref: 0, ceil: 0, floor: 0, n: 0, value: 0, best: null, worst: null };
+    (items || []).forEach(function (x) {
+      if (!x || !x.cls) return;
+      out.n++;
+      if (x.cls === 'ceil') { out.ceil++; out.up++; } else if (x.cls === 'floor') { out.floor++; out.down++; } else if (out[x.cls] != null) out[x.cls]++;
+      if (x.value > 0) out.value += x.value;
+      if (x.pct != null && isFinite(x.pct)) {
+        if (!out.best || x.pct > out.best.pct) out.best = { symbol: x.symbol, pct: x.pct };
+        if (!out.worst || x.pct < out.worst.pct) out.worst = { symbol: x.symbol, pct: x.pct };
+      }
+    });
+    return out;
+  }
+
+  VST.priceboard = { breadthOf: breadthOf, tickSize: tickSize, priceLimits: priceLimits, priceClass: priceClass, normExchange: normExchange, sortOrder: sortOrder, putThrough: putThrough, dailyRef: dailyRef, volShare: volShare, volPace: volPace, avgValueOf: avgValueOf, SPIKE: SPIKE, MIN_VALUE: MIN_VALUE };
 
   class PriceTable {
     // opts: { onOpen(symbol), onPin(symbol), isPinned(symbol) }
@@ -305,6 +322,16 @@ window.VST = window.VST || {};
       const m = this.models[symbol];
       if (!m) return null;
       return { symbol: symbol, exchange: exchangeOf(m), view: viewOf(m) };
+    }
+
+    // Độ rộng của các mã đang hiện (VST.priceboard.breadthOf).
+    breadth() {
+      return breadthOf(this.symbols.map((s) => {
+        const m = this.models[s];
+        if (!m) return null;
+        const v = viewOf(m), n = v.n;
+        return { symbol: s, cls: v.price[1], pct: n.pct, value: n.total > 0 && n.price > 0 ? n.total * n.price * 1000 : 0 };
+      }));
     }
 
     // Làm mới biểu tượng ghim (sau khi danh mục thay đổi).

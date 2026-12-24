@@ -67,6 +67,8 @@ VST.auth.guard().then(function (ctx) {
   // Tên công ty (rê chuột vào mã, hộp chi tiết, gợi ý ô tìm theo tên): tải nền một lần / 7 ngày.
   if (VST.companyNames) VST.companyNames.load().then(function () { table.refreshNames(); fillSearchList(); if (state.detail) renderDetail(); }).catch(function () {});
   setInterval(tick, cfg.refreshMs);
+  // Dòng độ rộng của nhóm đang xem (số mã tăng / đứng / giảm, GTGD, mạnh nhất / yếu nhất), vẽ lại 2 giây một lần khi trang hiện.
+  setInterval(function () { if (!document.hidden) renderBreadth(); }, 2000);
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden && Date.now() - state.lastRefresh >= cfg.refreshMs) refreshAll();
   });
@@ -193,6 +195,27 @@ VST.auth.guard().then(function (ctx) {
       b.classList.toggle('active', on);
       b.setAttribute('aria-pressed', on);
     });
+  }
+
+  function renderBreadth() {
+    const el = $('pb-breadth'), g = groupById[state.group];
+    if (!el) return;
+    if (!g || g.pt) { el.hidden = true; return; }
+    const b = table.breadth();
+    if (!b.n) { el.hidden = true; return; }
+    const pct = (x) => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%';
+    const bil = b.value / 1e9;
+    const parts = ['<b>' + esc(g.name) + '</b>',
+      '<span class="up">' + b.up + ' tăng' + (b.ceil ? ' (' + b.ceil + ' trần)' : '') + '</span>',
+      '<span class="ref">' + b.ref + ' đứng</span>',
+      '<span class="down">' + b.down + ' giảm' + (b.floor ? ' (' + b.floor + ' sàn)' : '') + '</span>'];
+    if (bil >= 0.1) parts.push('GTGD ' + bil.toLocaleString('vi-VN', { maximumFractionDigits: bil >= 100 ? 0 : 1 }) + ' tỷ');
+    if (b.n > 1 && b.best && b.worst && b.best.symbol !== b.worst.symbol) {
+      parts.push('Mạnh nhất <b>' + esc(b.best.symbol) + '</b> <span class="' + (b.best.pct > 0 ? 'up' : b.best.pct < 0 ? 'down' : 'ref') + '">' + pct(b.best.pct) + '</span>');
+      parts.push('Yếu nhất <b>' + esc(b.worst.symbol) + '</b> <span class="' + (b.worst.pct > 0 ? 'up' : b.worst.pct < 0 ? 'down' : 'ref') + '">' + pct(b.worst.pct) + '</span>');
+    }
+    el.innerHTML = parts.join(' · ');
+    el.hidden = false;
   }
 
   function groupSymbols() {

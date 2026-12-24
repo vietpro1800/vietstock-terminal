@@ -2152,6 +2152,8 @@ body.pbpage .ub-link:hover, body.pbpage .ub-btn:hover { background: var(--ssi-ho
 /* Bảng cuộn cả hai chiều bên trong khung (trang không cuộn ngang); tiêu đề và cột CK dính lại. */
 .pp-fromwatch { justify-self: start; align-self: flex-start; width: fit-content; margin: -4px 0 4px; }
 .dly-act { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.pb-breadth { margin: 0; padding: 4px 12px 0; font-size: 12px; color: var(--ssi-dim, var(--text-dim)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pb-breadth b { color: var(--ssi-text, var(--text)); font-weight: 600; }
 .pb-mine-note { margin: 0; padding: 4px 12px; font-size: 12px; color: var(--ssi-dim, var(--text-dim)); }
 .pb-wrap { margin: 0; max-height: 75vh; overflow: auto; background: var(--ssi-row-even); overscroll-behavior: contain; }
 /* Hộp chi tiết mã của bảng giá (bấm một dòng), lớp tiền tố pbd- */

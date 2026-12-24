@@ -124,6 +124,15 @@
     eq(pb.putThrough({ X: { symbol: 'X', exchange: 'hose', value: 1, ptVol: null } }, 'all').has, false, 'nguồn không có trường');
   });
 
+  test('breadthOf: đếm tăng/giảm/đứng, trần/sàn, GTGD, mạnh nhất / yếu nhất', function () {
+    const b = pb.breadthOf([
+      { symbol: 'A', cls: 'up', pct: 2.1, value: 5e9 }, { symbol: 'B', cls: 'ceil', pct: 6.9, value: 1e9 },
+      { symbol: 'C', cls: 'down', pct: -1.5, value: 2e9 }, { symbol: 'D', cls: 'floor', pct: -6.9, value: 0 },
+      { symbol: 'E', cls: 'ref', pct: 0, value: 1e9 }, { symbol: 'F', cls: '', pct: null, value: 0 }, null]);
+    eq(b.n, 5); eq(b.up, 2); eq(b.ceil, 1); eq(b.down, 2); eq(b.floor, 1); eq(b.ref, 1);
+    eq(b.value, 9e9); eq(b.best.symbol, 'B'); eq(b.worst.symbol, 'D');
+    eq(pb.breadthOf([]).best, null);
+  });
   test('dailyRef: tham chiếu và giá đóng cửa chính thức từ nến ngày', function () {
     const day = (s) => Date.parse(s + 'T00:00:00+07:00') / 1000;
     const daily = [{ time: day('2026-12-18'), close: 120 }, { time: day('2026-12-21'), close: 119.66 }, { time: day('2026-12-22') + 3600, close: 119.39 }];
