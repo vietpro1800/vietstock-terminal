@@ -382,7 +382,7 @@ VST.auth.guard().then(function (ctx) {
       '<div class="pbd-alert-row"><select aria-label="Điều kiện">' + PA.OPS.map((o) => '<option value="' + o.id + '">' + esc(o.label) + '</option>').join('') + '</select>' +
       '<input type="text" inputmode="decimal" autocomplete="off" aria-label="Mức giá" placeholder="Giá, nghìn đồng">' +
       '<button type="submit" class="btn btn-sm">Đặt</button></div>' +
-      '<ul class="pbd-alert-list"></ul><p class="pbd-alert-note">Báo một lần khi giá khớp chạm điều kiện, khi tab Cảnh báo đã được mở trong web.</p></form>';
+      '<ul class="pbd-alert-list"></ul><p class="pbd-alert-note">Báo một lần khi giá khớp chạm điều kiện, ở bất kỳ trang nào của web đang mở.</p></form>';
   }
 
   function renderDetailAlerts() {
