@@ -33,5 +33,10 @@ eq(P.remember(L, { kind: 'cmd', id: 'x', label: 'x' }).length, 2, 'lệnh không
 const notes = { HPG: { text: 'Chờ vùng 25, theo dõi KQKD quý 4' }, FPT: { text: 'nắm giữ dài hạn' } };
 eq(P.search('quy 4', { pages: [], notes }).map((x) => x.kind + ':' + x.id), ['note:HPG'], 'tìm trong ghi chú (không dấu)');
 eq(P.search('dai han', { pages: [], notes })[0].url, 'dashboard.html?symbol=FPT', 'ghi chú mở đồ thị mã');
+const names = { HPG: 'Tập đoàn Hòa Phát', HPX: 'Hải Phát Invest', VCB: 'Vietcombank', HSG: 'Tôn Hoa Sen' };
+eq(P.search('hoa phat', { pages: [], names }).map((x) => x.kind + ':' + x.id), ['symbol:HPG'], 'tìm mã theo tên công ty (không dấu)');
+eq(P.search('hoa', { pages: [], names }).map((x) => x.id), ['HPG', 'HSG'], 'khớp đầu từ của tên');
+eq(P.search('vietcom', { pages: [], names })[0].hint, 'Vietcombank', 'gợi ý là tên công ty');
+eq(P.search('HPG', { pages: [], symbols: ['HPG'], names }).filter((x) => x.id === 'HPG' && x.hint === 'Tập đoàn Hòa Phát').length, 0, 'mã đã khớp theo mã thì không lặp theo tên');
 if (fail) { console.error(fail + ' lỗi'); process.exit(1); }
 console.log('Tất cả đạt.');

@@ -243,7 +243,8 @@
     if (u && u.all) {
       u.all.forEach(function (s) {
         const i = u.info[s] || {};
-        out.push({ symbol: s, name: i.industry || i.sector || '', type: 'stock', exchange: (i.exchange || '').toUpperCase() });
+        const cn = opts.names ? opts.names[s] : null, ind = i.industry || i.sector || '';
+        out.push({ symbol: s, name: cn ? cn + (ind ? ' · ' + ind : '') : ind, type: 'stock', exchange: (i.exchange || '').toUpperCase() });
       });
     }
     FX_PAIRS.forEach(function (p) {
