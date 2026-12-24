@@ -25,5 +25,11 @@ t('Nhận ra cú rơi vừa xảy ra, kèm tình huống để mở tiếp', () 
 t('Ít dữ liệu thì không kết luận; không có định giá thì bỏ mục', () => {
   assert.deepStrictEqual(run(bars.slice(-200)), []); assert.ok(!run(bars).some((i) => i.tool === 'value'));
 });
+t('lab.parseNum: số kiểu Việt Nam và đuôi tr, tỷ, k', () => {
+  const P = V.lab.parseNum;
+  [['500tr', 5e8], ['1,5 tỷ', 1.5e9], ['94k', 94000], ['94.000', 94000], ['100.000.000', 1e8], ['250 triệu', 2.5e8], ['0,15', 0.15], ['5%', 5], ['20 nghìn', 20000]]
+    .forEach((x) => assert.strictEqual(P(x[0]), x[1], x[0]));
+  assert.strictEqual(P('abc'), null); assert.strictEqual(P('tr'), null); assert.strictEqual(P(''), null);
+});
 console.log(n + '/' + (n + bad) + ' đạt');
 process.exit(bad ? 1 : 0);
