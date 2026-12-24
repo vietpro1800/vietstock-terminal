@@ -2788,7 +2788,7 @@ body.fa .notice { margin: 6px var(--gutter) 0; }
 .fa-pane-head .unit { font-size: 11px; color: var(--fa-dim); }
 .wl-form { display: flex; gap: 6px; margin-bottom: 6px; }
 .wl-form input {
-  flex: 1; min-width: 0; height: 36px; padding: 0 10px; border-radius: var(--radius-sm);
+  flex: 1; min-width: 0; height: 36px; padding: 0 8px; border-radius: var(--radius-sm);
   border: 1px solid var(--fa-line); background: var(--fa-row-b); color: var(--fa-text); font: inherit; font-size: 13px; text-transform: uppercase;
 }
 .wl-form input::placeholder { text-transform: none; color: var(--fa-dim); }
@@ -2800,7 +2800,7 @@ body.fa .notice { margin: 6px var(--gutter) 0; }
 .wl-add:hover { border-color: var(--fa-tab); color: var(--fa-tab); }
 .wl-msg { margin: 0 0 6px; font-size: 12px; color: var(--down); }
 .wl-msg.ok { color: var(--fa-dim); }
-.wl-copy { color: var(--fa-dim); }
+.wl-copy { width: 32px; color: var(--fa-dim); }
 .wl-copy svg { display: block; margin: auto; }
 .board .wl-x { width: 28px; padding: 0; text-align: center; }
 .wl-del {
