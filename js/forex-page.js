@@ -836,6 +836,8 @@ VST.auth.guard().then(function (ctx) {
       const a = pa.clean({ symbol: p, op: $('fxp-al-op').value, value: F.parseNum($('fxp-al-val').value), created: Date.now() });
       if (!a) { $('fxp-al-msg').textContent = 'Nhập mức giá hoặc % lớn hơn 0.'; return; }
       if (alerts.list.length >= pa.MAX) { $('fxp-al-msg').textContent = 'Đã đủ ' + pa.MAX + ' cảnh báo, hãy xóa bớt.'; return; }
+      const q0 = quoteOf(p), dd = pa.dotDecimal ? pa.dotDecimal(a, $('fxp-al-val').value, q0 && q0.price) : null; // "1.085" → 1,085
+      if (dd != null) a.value = dd;
       a.id = p + '-' + a.op + '-' + a.value + '-' + a.created;
       alerts.list.unshift(a);
       const q = quoteOf(p);
