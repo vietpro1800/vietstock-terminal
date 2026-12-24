@@ -31,6 +31,8 @@ test('tài sản thế giới', function () {
   eq(A.world('EURUSD').src, 'binance');
   eq(A.world('XAUUSD').type, 'commodity');
   eq(A.world('USOIL').src, 'fred');
+  eq(A.world('XAUSJC').src, 'sjc');
+  eq(A.canonical('sjc', isVn), 'XAUSJC'); eq(A.canonical('vàng', isVn), 'XAUUSD');
   eq(A.world('SOLUSDT').type, 'crypto');
   eq(A.world('SOLUSDT').pair, 'SOLUSDT');
   eq(A.world('BTCUSD').type, 'crypto');

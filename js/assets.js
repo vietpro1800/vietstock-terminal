@@ -3,7 +3,7 @@
 // Mỗi mục: { symbol, name, type, exchange, src, …} với
 //   type: 'stock' | 'index' | 'deriv' | 'fx' | 'commodity' | 'crypto' | 'us' (chứng khoán Mỹ: cổ phiếu, ETF, chỉ số; kind cho biết loại)
 //   src:  'us' (chứng khoán Mỹ qua VST.UsSource, js/us-universe.js) | 'vn' (VNDirect) | 'binance' (nến Binance, pair = mã Binance) | 'ecb' (tỷ giá tham chiếu ECB qua Frankfurter, chỉ nến ngày)
-//         | 'fred' (chuỗi ngày FRED qua VST.MacroSource, chỉ nến ngày).
+//         | 'fred' (chuỗi ngày FRED qua VST.MacroSource, chỉ nến ngày) | 'sjc' (giá vàng miếng SJC trong nước qua VST.SjcGoldSource, chỉ nến ngày).
 // Coin: BTC → BTCUSD, ETH → ETHUSD (mã cũ trong VST.config.globalAssets), coin khác → mã cặp Binance "…USDT" (SOLUSDT).
 // Danh sách coin đầy đủ nạp sau từ Binance (VST.WorldSource.cryptoList → setCryptoList); trước đó dùng TOP_COINS.
 (function (root) {
@@ -45,9 +45,11 @@
   ];
   const FX_ALIASES = { EURUSD: ['EUR', 'FIBER'], GBPUSD: ['CABLE', 'GBP'], USDJPY: ['JPY', 'YEN'], AUDUSD: ['AUD', 'AUSSIE'], USDCHF: ['SWISSY'], USDCAD: ['LOONIE'], NZDUSD: ['KIWI'] };
 
-  // Hàng hóa: vàng theo PAXG (Binance, có nến phút), dầu / khí theo FRED (giá giao ngay ngày, cập nhật trễ 1–2 ngày).
+  // Hàng hóa: vàng thế giới theo PAXG (Binance, có nến phút), vàng miếng SJC trong nước (triệu đồng/lượng, giá đóng cửa = giá tiệm mua vào,
+  // nến có thêm ask = giá tiệm bán ra), dầu / khí theo FRED (giá giao ngay ngày, cập nhật trễ 1–2 ngày).
   const COMMODITIES = [
     { symbol: 'XAUUSD', name: 'Vàng (USD/ounce)', src: 'binance', pair: 'PAXGUSDT', decimals: 2, aliases: ['XAU', 'GOLD', 'VANG', 'VÀNG'], exchange: 'Binance PAXG' },
+    { symbol: 'XAUSJC', name: 'Vàng SJC (triệu đồng/lượng)', src: 'sjc', decimals: 2, aliases: ['SJC', 'VANGSJC', 'VANGMIENG', 'VANGMIENGSJC'], exchange: 'SJC' },
     { symbol: 'USOIL', name: 'Dầu WTI (USD/thùng)', src: 'fred', fred: 'DCOILWTICO', decimals: 2, aliases: ['WTI', 'OIL', 'DAU', 'DẦU', 'CL'], exchange: 'FRED' },
     { symbol: 'UKOIL', name: 'Dầu Brent (USD/thùng)', src: 'fred', fred: 'DCOILBRENTEU', decimals: 2, aliases: ['BRENT', 'BRN'], exchange: 'FRED' },
     { symbol: 'NATGAS', name: 'Khí tự nhiên Henry Hub (USD/MMBtu)', src: 'fred', fred: 'DHHNGSP', decimals: 3, aliases: ['GAS', 'NG', 'KHI'], exchange: 'FRED' },
@@ -176,7 +178,7 @@
       : r.type === 'fx' ? ['tỷ giá', CCY[r.symbol.slice(0, 3)], CCY[r.symbol.slice(3)]].filter(Boolean).map(function (x) { return x.toLowerCase(); })
         : r.type === 'us' ? [r.ticker, r.name.replace(/ \(.*\)$/, '').replace(/,? (Inc\.?|Corp\.?|Corporation|Company|Co\.|plc|Ltd\.?|Holdings?)$/i, '')].filter(Boolean)
         : r.type === 'crypto' ? [r.symbol.replace(/USDT?$/, ''), (coinName[r.symbol.replace(/USDT?$/, '')] || '').toLowerCase(), 'tiền số'].filter(Boolean)
-          : /OIL/.test(r.symbol) ? ['giá dầu', 'dầu thô', 'Brent', 'WTI', 'OPEC'] : r.symbol === 'NATGAS' ? ['khí đốt', 'khí tự nhiên', 'LNG'] : [];
+          : /OIL/.test(r.symbol) ? ['giá dầu', 'dầu thô', 'Brent', 'WTI', 'OPEC'] : r.symbol === 'NATGAS' ? ['khí đốt', 'khí tự nhiên', 'LNG'] : r.symbol === 'XAUSJC' ? ['giá vàng', 'vàng SJC', 'vàng miếng'] : [];
     return Object.assign({ label: (cfgA && cfgA.label) || r.display || r.symbol, news: news }, r);
   }
 

@@ -3718,11 +3718,17 @@ window.VST = window.VST || {};
         }
       }
       if (tf.intraday || (tf.resolution && tf.resolution !== 'D')) {
-        throw new DataError(a.name + ' chỉ có dữ liệu theo ngày (' + (a.src === 'ecb' ? 'tỷ giá tham chiếu ECB' : 'FRED') +
+        throw new DataError(a.name + ' chỉ có dữ liệu theo ngày (' + (a.src === 'ecb' ? 'tỷ giá tham chiếu ECB' : a.src === 'sjc' ? 'giá niêm yết SJC' : 'FRED') +
           '). Hãy chọn khung Ngày, Tuần hoặc Tháng.', symbol);
       }
       const from = new Date(Date.now() - (tf.days || 365) * 86400000).toISOString().slice(0, 10);
       let series;
+      if (a.src === 'sjc') {
+        if (!this.sjc) this.sjc = new SjcGoldSource();
+        const g = SjcGoldSource.toBars(await this.sjc.load()).filter(function (b) { return b.time >= Date.parse(from) / 1000; });
+        if (!g.length) throw new DataError('Không có dữ liệu cho mã ' + symbol + '.', symbol);
+        return tf.aggregate === 'week' ? toWeekly(g) : tf.aggregate === 'month' ? toMonthly(g) : g;
+      }
       if (a.src === 'ecb') {
         const url = 'https://api.frankfurter.dev/v1/' + from + '..?base=' + a.base + '&symbols=' + a.quote;
         let json;
@@ -3791,6 +3797,69 @@ window.VST = window.VST || {};
     }
   }
 
+  // Giá vàng miếng SJC từng ngày từ 1/1/2016 (triệu đồng/lượng, TP.HCM): file CSV công khai trên GitHub (CORS mở), tự ghi thêm mỗi tối từ lịch sử giá PNJ công bố.
+  // load() → { rows: [[ngày từ 1970, mua vào, bán ra, 1 = ngày không có giá mới nên giữ giá trước]], at, stale }. Lưu IndexedDB `sjc.v1`, hỏi lại sau VST.config.sjcGold.refreshMs;
+  // nguồn lỗi thì dùng bản đã lưu (stale).
+  class SjcGoldSource {
+    constructor(opts) {
+      opts = opts || {};
+      const c = (VST.config && VST.config.sjcGold) || {};
+      this.url = opts.url || c.url;
+      this.refreshMs = opts.refreshMs || c.refreshMs || 3 * 3600000;
+      this.fetchText = opts.fetchText || fetchText;
+      this.kv = opts.kv || kvStore('vst-cache', 'kv');
+      this.mem = opts.mem || sharedMap('__vstSjc');
+      this.key = 'sjc.v1';
+    }
+
+    async load() {
+      const now = Date.now(), m = this.mem.get('v');
+      if (m && now - m.at < this.refreshMs) return m;
+      const old = m || await this.kv.get(this.key).catch(() => null);
+      const good = !!(old && old.rows && old.rows.length > 100);
+      if (good && now - old.at < this.refreshMs) { this.mem.set('v', old); return old; }
+      try {
+        const rows = SjcGoldSource.parse(await this.fetchText(this.url));
+        // File ngắn đi bất thường (đang ghi dở, đổi định dạng) thì không đè lên bản đã lưu.
+        if (rows.length < (good ? old.rows.length * 0.95 : 100)) throw new DataError('Dữ liệu giá vàng SJC nhận về không đúng định dạng.');
+        const v = { rows: rows, at: now };
+        this.mem.set('v', v);
+        await this.kv.set(this.key, v).catch(() => null);
+        return v;
+      } catch (e) {
+        if (good) return { rows: old.rows, at: old.at, stale: true };
+        throw toDataError(e, 'XAUSJC');
+      }
+    }
+
+    // CSV "date,time,gia_mua,gia_ban" (nghìn đồng/lượng, nhiều lần niêm yết trong ngày) → mỗi ngày lần niêm yết cuối cùng hợp lệ.
+    // Bỏ dòng bán ra < mua vào hoặc chênh > 25% (lúc bảng giá mới đổi một vế) và ngày nhảy > 12% rồi về lại ngay (gõ nhầm). Không tự điền số thiếu.
+    static parse(text) {
+      const by = new Map();
+      String(text || '').split(/\r?\n/).forEach(function (line) {
+        const p = line.split(','), m = /^(\d{4})-(\d\d)-(\d\d)$/.exec((p[0] || '').trim());
+        if (!m) return;
+        const buy = Number(p[2]) / 1000, sell = Number(p[3]) / 1000;
+        if (!(buy > 1 && sell >= buy && sell <= buy * 1.25)) return;
+        by.set(Date.UTC(+m[1], +m[2] - 1, +m[3]) / 86400000, [buy, sell, /^00:00(:00)?$/.test((p[1] || '').trim()) ? 1 : 0]);
+      });
+      const rows = Array.from(by.keys()).sort(function (a, b) { return a - b; }).map(function (d) { return [d].concat(by.get(d)); });
+      const far = function (a, b, k) { return Math.abs(a / b - 1) > k; };
+      return rows.filter(function (r, i) {
+        const a = rows[i - 1], b = rows[i + 1];
+        return !(a && b && [1, 2].some(function (j) { return far(r[j], a[j], 0.12) && far(r[j], b[j], 0.12) && !far(a[j], b[j], 0.05); }));
+      });
+    }
+
+    // Nến ngày: giá đóng cửa = giá mua vào (tiền nhận được khi bán vàng), ask = giá bán ra (tiền phải trả khi mua), carry = giữ giá ngày trước.
+    static toBars(v) {
+      const bars = VST.assets.closesToBars(v.rows.map(function (r) { return [r[0] * 86400000, r[1]]; }));
+      bars.forEach(function (b, i) { b.ask = v.rows[i][2]; if (v.rows[i][3]) b.carry = true; });
+      return bars;
+    }
+  }
+
+  VST.SjcGoldSource = SjcGoldSource;
   VST.VersionSource = VersionSource;
   VST.WorldSource = WorldSource;
   // Kho giá đóng cửa ~330 phiên của S&P 500 và Nasdaq 100 cho các thẻ Nhiệt kế, Độ rộng, RS ở trang Chứng khoán Mỹ.
