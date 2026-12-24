@@ -838,6 +838,8 @@ VST.auth.guard().then(function (ctx) {
       if (list.length >= PA.MAX) { note.textContent = 'Tối đa ' + PA.MAX + ' cảnh báo giá.'; return; }
       list.unshift(a);
       try { localStorage.setItem(ALERT_KEY, JSON.stringify(list)); } catch (err) { /* bỏ qua */ }
+      // Lần đầu đặt cảnh báo: xin quyền thông báo của trình duyệt (người dùng chọn), để báo được cả khi đang ở tab khác.
+      try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (err) { /* bỏ qua */ }
       inp.value = '';
       renderAlertPanel();
     });
