@@ -748,7 +748,8 @@ VST.auth.guard().then(function (ctx) {
   function acts() {
     return '<div class="ptn-acts"><button type="button" class="btn btn-primary" data-act="chart">Mở Đồ thị kỹ thuật</button>' +
       (MK ? '' : '<button type="button" class="btn" data-act="overview">Tổng quan mã</button>') +
-      (VST.watchlist ? '<button type="button" class="btn" data-act="watch">+ Theo dõi</button>' : '') + '</div>';
+      (VST.watchlist ? (inWatch(state.sel) ? '<button type="button" class="btn" disabled>★ Đang theo dõi</button>'
+        : '<button type="button" class="btn" data-act="watch">+ Theo dõi</button>') : '') + '</div>';
   }
 
   function drawDetailChart() {
@@ -866,6 +867,11 @@ VST.auth.guard().then(function (ctx) {
     VST.nav.open('dashboard.html?symbol=' + encodeURIComponent(state.sel));
   }
 
+  // Mã đã có trong danh mục theo dõi chung chưa (mọi thị trường, không lọc theo sàn VN).
+  function inWatch(sym) {
+    const W = VST.watchlist, v = W ? read(W.KEY) : null;
+    return !!W && W.clean(v && Array.isArray(v.list) ? v.list : null, VST.config.boardSymbols || []).indexOf(sym) >= 0;
+  }
   function addWatch(sym, btn) {
     const W = VST.watchlist, v = read(W.KEY);
     const r = W.addMany(W.clean(v && Array.isArray(v.list) ? v.list : null, VST.config.boardSymbols || []), [sym]);
