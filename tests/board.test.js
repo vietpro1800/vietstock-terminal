@@ -63,5 +63,17 @@ test('sắp xếp danh mục theo cột', function () {
   eq(sym(W.sortRows(rows.slice().reverse(), { key: '', dir: -1 })), ['HPG', 'FPT', 'XXX', 'ACB']);
 });
 
+test('splitInput: dán danh sách mã', function () {
+  const code = (w) => ['HPG', 'FPT', 'VNM', 'HOA'].indexOf(w.toUpperCase()) >= 0;
+  eq(W.splitInput('HPG, FPT;VNM', code), ['HPG', 'FPT', 'VNM']);
+  eq(W.splitInput('HPG\nFPT\n', code), ['HPG', 'FPT']);
+  eq(W.splitInput('hpg fpt vnm', code), ['hpg', 'fpt', 'vnm']);
+  eq(W.splitInput('hoa phat', code), null, 'tên công ty có dấu cách giữ nguyên');
+  eq(W.splitInput('HPG', code), null);
+  eq(W.splitInput('HPG,', code), null, 'một mục');
+  eq(W.splitInput('', code), null);
+  eq(W.copyText(['HPG', 'FPT']), 'HPG, FPT');
+});
+
 console.log(pass + ' đạt, ' + fail + ' lỗi');
 process.exit(fail ? 1 : 0);

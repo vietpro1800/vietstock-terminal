@@ -1007,8 +1007,47 @@ VST.auth.guard().then(function (ctx) {
     const form = $('wl-form');
     if (!form) return;
     const input = $('wl-input'), msg = $('wl-msg');
+    const say = function (text, ok) { msg.hidden = !text; msg.textContent = text || ''; msg.classList.toggle('ok', !!ok); };
+    // Mục gõ → mã đã biết (mã VN, chỉ số, phái sinh, Forex, coin, CK Mỹ) hoặc '' nếu không tìm thấy.
+    const resolve = function (text, byName) {
+      let sym = canonical(String(text || '').trim().toUpperCase());
+      const info = VST.universe && VST.universe.info;
+      if (byName && info && !info[sym] && !assetOf(sym) && VST.companyNames) { const n = VST.companyNames.find(text, info); if (n) sym = n; }
+      if (byName && info && !info[sym] && !assetOf(sym) && VST.assets && VST.assets.worldByName) { const w = VST.assets.worldByName(text); if (w) sym = w; }
+      const known = !info || info[sym] || assetOf(sym) || /^VN30F/.test(sym) ||
+        (cfg.priceboard.allIndices || cfg.priceboard.indices).some((ix) => ix.symbol === sym);
+      return known ? sym : '';
+    };
+    const copyBtn = $('wl-copy');
+    if (copyBtn) copyBtn.addEventListener('click', function () {
+      const text = WL.copyText(wl.list);
+      if (!text) { say('Danh mục đang trống.'); return; }
+      const done = function () { say('Đã sao chép ' + wl.list.length + ' mã. Dán vào ô thêm mã trên máy khác để thêm cả danh sách.', true); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function () { input.value = text; input.select(); say('Trình duyệt chặn sao chép: danh sách đã nằm trong ô, bấm Ctrl+C để chép.', true); });
+      else { input.value = text; input.select(); say('Danh sách đã nằm trong ô, bấm Ctrl+C để chép.', true); }
+    });
     form.addEventListener('submit', function (e) {
       e.preventDefault();
+      // Dán cả danh sách ("HPG, FPT, VNM"): thêm mọi mã tìm thấy lên đầu, giữ thứ tự đã dán.
+      const parts = WL.splitInput(input.value, (w) => !!resolve(w, false));
+      if (parts) {
+        const bad = [], syms = [];
+        parts.forEach(function (p) { const s = resolve(p, true); if (s) syms.push(s); else bad.push(p.toUpperCase()); });
+        const r = WL.addMany(wl.list, syms);
+        const out = [];
+        if (r.added.length) out.push('Đã thêm ' + r.added.length + ' mã.');
+        if (r.skipped) out.push(r.skipped + ' mã đã có sẵn.');
+        if (r.full) out.push(r.full + ' mã chưa thêm được vì danh mục tối đa ' + WL.MAX + ' mã.');
+        if (bad.length) out.push('Không tìm thấy: ' + bad.slice(0, 8).join(', ') + (bad.length > 8 ? '…' : '') + '.');
+        say(out.join(' ') || 'Không có mã hợp lệ để thêm.', !!r.added.length && !bad.length && !r.full);
+        if (!r.added.length) return;
+        wl.list = r.list;
+        input.value = '';
+        saveWatch();
+        refreshBoard();
+        watchBoardRealtime();
+        return;
+      }
       let sym = canonical(String(input.value || '').trim().toUpperCase());
       // Gõ tên công ty ("hoa phat") → mã khớp (VST.companyNames), khi chữ gõ không phải mã đã biết.
       if (VST.universe && VST.universe.info && !VST.universe.info[sym] && !assetOf(sym) && VST.companyNames) {
@@ -1023,8 +1062,7 @@ VST.auth.guard().then(function (ctx) {
       const known = !VST.universe || !VST.universe.info || VST.universe.info[sym] || assetOf(sym) || /^VN30F/.test(sym) ||
         (cfg.priceboard.allIndices || cfg.priceboard.indices).some((ix) => ix.symbol === sym);
       const r = known ? WL.add(wl.list, sym) : { list: wl.list, error: 'Không tìm thấy mã ' + sym + '.' };
-      msg.hidden = !r.error;
-      msg.textContent = r.error || '';
+      say(r.error || '');
       if (r.error) return;
       wl.list = r.list;
       input.value = '';
