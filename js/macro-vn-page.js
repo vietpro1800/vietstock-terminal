@@ -46,7 +46,7 @@
 
     function reload() {
       return loadStore().then(render).catch(function (e) {
-        setLine('Không đọc được bảng số liệu Việt Nam: ' + ((e && e.message) || 'lỗi'), true);
+        setLine('Không đọc được bảng số liệu Việt Nam' + (e && e.name === 'TypeError' ? ': không kết nối được máy chủ' : '') + '. Thử tải lại trang sau ít phút.', true); // lỗi máy chủ thường là chữ tiếng Anh, không hiện ra
       });
     }
 
@@ -89,7 +89,7 @@
         if (pend.length) setLine('Đã nạp ' + ok + '/' + pend.length + ' file mới của Tổng cục Thống kê.');
         else render();
       } catch (e) {
-        setLine('Chưa nạp được file mới của Tổng cục Thống kê: ' + ((e && e.message) || 'lỗi') + '. Số liệu đã có vẫn hiển thị.', true);
+        setLine('Chưa nạp được file mới của Tổng cục Thống kê: ' + (e && e.name === 'TypeError' ? 'không kết nối được máy chủ' : (e && e.message) || 'lỗi') + '. Số liệu đã có vẫn hiển thị.', true); // TypeError = lỗi mạng ("Failed to fetch")
       } finally {
         state.syncing = false;
       }
