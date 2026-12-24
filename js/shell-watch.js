@@ -211,6 +211,7 @@
   window.addEventListener('storage', function (e) {
     if (e.key === KEY && open) { list = read(); render(); loadDaily(); live(!document.hidden); }
   });
+  window.addEventListener('vst:watch', function () { if (open) { list = read(); render(); loadDaily(); live(!document.hidden); } });
   document.addEventListener('visibilitychange', function () { if (open) live(!document.hidden); });
   if (mq) {
     const onMq = function () { if (!mq.matches && open) toggle(false); };

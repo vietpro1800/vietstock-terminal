@@ -229,12 +229,13 @@ VST.auth.guard().then(function (ctx) {
   }
 
   // Danh mục sửa ở trang khác (Đồ thị kỹ thuật, ngăn nổi, menu chuột phải): cập nhật nhóm "Danh mục của tôi" và dấu ghim.
-  window.addEventListener('storage', function (e) {
-    if (e.key !== WS.KEY) return;
+  const onWatch = function () {
     state.watchlist = WS.list();
     if (state.group === 'mine') showGroup(); else table.refreshPins();
     if (state.detail) renderDetail();
-  });
+  };
+  window.addEventListener('storage', function (e) { if (e.key === WS.KEY) onWatch(); });
+  window.addEventListener('vst:watch', onWatch); // menu chuột phải ngay trang này
 
   function allSymbols() {
     if (U) return U.all.slice().sort();
