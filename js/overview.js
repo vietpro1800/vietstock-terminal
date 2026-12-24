@@ -347,10 +347,9 @@
   }
 
   // 'YYYY-MM-DD' theo giờ VN của nến (Unix giây).
-  function dateKey(t) {
-    const d = new Date((t + 7 * 3600) * 1000);
-    return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0');
-  }
+  // 'YYYY-MM-DD' giờ VN của mốc Unix giây; nhớ sẵn theo ngày (gọi cho từng nến của ~1.500 mã: new Date + toISOString chậm gấp ~30 lần).
+  const DAY_KEYS = {};
+  function dateKey(t) { const d = Math.floor((t + 25200) / 86400); let s = DAY_KEYS[d]; if (s === undefined) s = DAY_KEYS[d] = new Date(d * 86400000).toISOString().slice(0, 10); return s; }
 
   // ---------- Dòng tiền (thẻ "Dòng tiền" của tổng quan một mã) ----------
 
