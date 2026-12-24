@@ -1080,6 +1080,23 @@ window.VST = window.VST || {};
     return {
       get: function (sym) { const o = stored(); return (o && o.map[String(sym || '').toUpperCase()]) || null; },
       all: function () { const o = stored(); return (o && o.map) || {}; },
+      // Chữ gõ (không phải mã) → mã có tên công ty khớp: khớp đầu tên trước, rồi tên chứa cụm từ (không dấu, từ 3 ký tự).
+      // allow: { MÃ: true } giới hạn mã được chọn (không truyền = mọi mã có tên). Không khớp → null.
+      find: function (text, allow) {
+        const fold = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/\s+/g, ' ').trim();
+        const q = fold(text), names = this.all();
+        if (q.length < 3) return null;
+        let best = null, bestKey = null;
+        Object.keys(names).forEach(function (s) {
+          if (allow && !allow[s]) return;
+          const n = fold(names[s]), at = n.indexOf(q);
+          if (at < 0) return;
+          // Hạng: khớp đầu tên < đầu một từ < giữa từ; cùng hạng thì tên ngắn hơn (khớp sát hơn), rồi A-Z.
+          const key = [at === 0 ? 0 : n.indexOf(' ' + q) >= 0 ? 1 : 2, n.length, s];
+          if (!bestKey || key[0] < bestKey[0] || (key[0] === bestKey[0] && (key[1] < bestKey[1] || (key[1] === bestKey[1] && s < bestKey[2])))) { best = s; bestKey = key; }
+        });
+        return best;
+      },
       load: function () {
         const o = stored();
         if (o && Date.now() - o.at < NAMES_TTL && Object.keys(o.map).length > 500) return Promise.resolve(o.map);
