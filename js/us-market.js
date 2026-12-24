@@ -16,6 +16,10 @@ VST.usMarket = (function () {
   };
   // Phút trong ngày (giờ New York): trước giờ 4:00, mở cửa 9:30, đóng cửa 16:00, sau giờ tới 20:00.
   const PRE = 240, OPEN = 570, CLOSE = 960, POST = 1200;
+  // Ngày NYSE đóng cửa sớm lúc 13:00 (sau giờ tới 17:00): thứ Sáu sau Lễ Tạ ơn, đêm Giáng sinh 24/12, 3/7 khi rơi ngày thường.
+  // Cập nhật mỗi năm theo lịch NYSE.
+  const EARLY = { '2025-07-03': 1, '2025-11-28': 1, '2025-12-24': 1, '2026-11-27': 1, '2026-12-24': 1, '2027-11-26': 1 };
+  const EARLY_CLOSE = 780, EARLY_POST = 1020;
   const PERIODS = { w1: 5, m1: 21, m3: 63, m6: 126, y1: 252, y5: 1260 };
 
   let fmt = null;
@@ -61,15 +65,17 @@ VST.usMarket = (function () {
   }
 
   // Trạng thái phiên: { state: 'pre' | 'open' | 'post' | 'closed', reason: 'weekend' | 'holiday' | '', nyDate, nyTime,
-  //   next: { kind: 'open' | 'close' | 'postEnd', at: ms } } — mốc kế tiếp cần báo (mở cửa / đóng cửa / hết giờ sau đóng cửa).
+  //   next: { kind: 'open' | 'close' | 'postEnd', at: ms }, early: true nếu là ngày đóng cửa sớm } — mốc kế tiếp cần báo.
   function session(ms) {
     const p = nyParts(ms);
     const min = p.h * 60 + p.mi;
     const trading = isTradingDay(p.date);
     const out = { state: 'closed', reason: '', nyDate: p.date, nyTime: pad(p.h) + ':' + pad(p.mi), next: null };
+    if (trading && EARLY[p.date]) out.early = true; // phiên ngắn: đóng cửa 13:00 New York
     if (trading && min >= PRE && min < OPEN) { out.state = 'pre'; out.next = { kind: 'open', at: nyToMs(p.date, OPEN) }; return out; }
-    if (trading && min >= OPEN && min < CLOSE) { out.state = 'open'; out.next = { kind: 'close', at: nyToMs(p.date, CLOSE) }; return out; }
-    if (trading && min >= CLOSE && min < POST) { out.state = 'post'; out.next = { kind: 'open', at: nyToMs(nextTradingDay(p.date), OPEN) }; return out; }
+    const close = EARLY[p.date] ? EARLY_CLOSE : CLOSE, post = EARLY[p.date] ? EARLY_POST : POST;
+    if (trading && min >= OPEN && min < close) { out.state = 'open'; out.next = { kind: 'close', at: nyToMs(p.date, close) }; return out; }
+    if (trading && min >= close && min < post) { out.state = 'post'; out.next = { kind: 'open', at: nyToMs(nextTradingDay(p.date), OPEN) }; return out; }
     if (!trading) out.reason = HOLIDAYS[p.date] ? 'holiday' : 'weekend';
     const day = trading && min < PRE ? p.date : nextTradingDay(p.date);
     out.next = { kind: 'open', at: nyToMs(day, OPEN) };
@@ -214,7 +220,7 @@ VST.usMarket = (function () {
   }
 
   return {
-    TZ: TZ, HOLIDAYS: HOLIDAYS, PERIODS: PERIODS, nyParts: nyParts, nyToMs: nyToMs, isTradingDay: isTradingDay, nextTradingDay: nextTradingDay,
+    TZ: TZ, HOLIDAYS: HOLIDAYS, EARLY: EARLY, PERIODS: PERIODS, nyParts: nyParts, nyToMs: nyToMs, isTradingDay: isTradingDay, nextTradingDay: nextTradingDay,
     session: session, change: change, ytd: ytd, periodChange: periodChange, beta: beta, volatility: volatility, stats: stats,
     breadth: breadth, movers: movers, weightedPct: weightedPct,
   };
