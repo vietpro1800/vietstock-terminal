@@ -1007,6 +1007,9 @@
     pal.back = document.activeElement;
     box.hidden = false;
     $('palette-input').value = '';
+    // Gợi ý ngắn trên màn hẹp (bản đầy đủ bị cắt); ô này cũng tìm theo tên công ty (VST.companyNames).
+    const narrow = window.matchMedia && window.matchMedia('(max-width: 519px)').matches;
+    $('palette-input').placeholder = narrow ? 'Mã, tên công ty hoặc trang…' : 'Gõ mã, tên công ty, tên trang, hoặc > để chạy lệnh…';
     pal.index = 0;
     renderPalette();
     $('palette-input').focus();
