@@ -50,6 +50,8 @@ test('danh mục và tìm kiếm', function () {
   eq(A.search('hpg', list)[0].symbol, 'HPG');
   eq(A.search('eur', list)[0].symbol, 'EURUSD');
   eq(A.search('vàng', list)[0].symbol, 'XAUUSD');
+  eq(A.search('yen nhat', list)[0].symbol, 'USDJPY', 'cụm tên nhiều chữ: cặp chính đứng đầu');
+  eq(A.search('franc', list)[0].symbol, 'USDCHF', 'cùng điểm: giữ thứ tự danh mục');
   eq(A.search('btc', list)[0].symbol, 'BTCUSD');
   ok(A.search('eur', list, { type: 'crypto' }).every((a) => a.type === 'crypto'), 'lọc theo nhóm');
   ok(A.search('', list).every((a) => a.type !== 'stock'), 'ô trống ở Tất cả không liệt kê cổ phiếu');
