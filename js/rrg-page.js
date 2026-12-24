@@ -50,7 +50,9 @@ VST.auth.guard().then(function (ctx) {
   // ---------- Điều khiển ----------
 
   function buildControls() {
-    $('rrg-view').innerHTML = '<option value="">Tất cả ngành</option>' + sectors.map((s) =>
+    const wg = watchGroup();
+    $('rrg-view').innerHTML = '<option value="">Tất cả ngành</option>' +
+      (wg ? '<option value="watch">★ Danh mục theo dõi (' + wg.symbols.length + ' mã)</option>' : '') + sectors.map((s) =>
       '<option value="' + s.id + '">' + esc(s.name) + ' (' + s.symbols.length + ' mã)</option>').join('');
     $('rrg-view').addEventListener('change', function () { go(this.value || null); });
     $('rrg-back').addEventListener('click', function () { go(null); });
@@ -126,8 +128,17 @@ VST.auth.guard().then(function (ctx) {
   function readHash() {
     let id = location.hash.slice(1);
     try { id = decodeURIComponent(id); } catch (e) { /* địa chỉ có ký tự % sai */ }
-    state.sector = sectors.find((s) => s.id === id) || null;
+    state.sector = (id === 'watch' ? watchGroup() : null) || sectors.find((s) => s.id === id) || null;
     chart.setPinned(null);
+  }
+
+  // Danh mục theo dõi chung (Bảng giá, Đồ thị kỹ thuật; js/watch-store.js): cổ phiếu 3 sàn trong danh mục, xem như một nhóm.
+  // Chỉ trang VN; danh mục chưa có cổ phiếu nào thì không có nhóm này.
+  function watchGroup() {
+    if (US || !VST.watchStore) return null;
+    const info = VST.universe.info;
+    const syms = VST.watchStore.list().filter((s) => info[s]);
+    return syms.length ? { id: 'watch', name: 'Danh mục theo dõi', symbols: syms, watch: true } : null;
   }
 
   function onSelect(id) {
@@ -295,8 +306,10 @@ VST.auth.guard().then(function (ctx) {
     $('rrg-view').value = s ? s.id : '';
     $('rrg-back').hidden = !s;
     $('rrg-bench-field').hidden = !s;
-    $('rrg-title').textContent = s ? 'Ngành ' + s.name : 'Sức mạnh tương đối các ngành';
-    $('rrg-list-title').textContent = s ? 'Các mã trong ngành' : 'Bảng xếp hạng ngành';
+    $('rrg-title').textContent = s ? (s.watch ? s.name : 'Ngành ' + s.name) : 'Sức mạnh tương đối các ngành';
+    $('rrg-list-title').textContent = s ? (s.watch ? 'Các mã trong danh mục' : 'Các mã trong ngành') : 'Bảng xếp hạng ngành';
+    const sb = $('rrg-bench').querySelector('[data-bench="sector"]');
+    if (sb) sb.textContent = s && s.watch ? 'Trung bình danh mục' : 'Chỉ số ngành';
     $('rrg-col-name').textContent = s ? 'Mã' : 'Ngành';
     $('rrg-col-change').textContent = '% ' + state.tail + ' kỳ';
     document.title = (s ? s.name + ' · ' : '') + (US ? 'RRG Mỹ' : 'RRG ngành') + ' · ThảoChi Stock';
