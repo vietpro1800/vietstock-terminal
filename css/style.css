@@ -1553,8 +1553,9 @@ select.input { appearance: none; padding-right: 32px;
 
 .qt-side { display: grid; gap: var(--gutter); align-content: start; min-width: 0; }
 .qt-saved { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-/* Ghi chú dưới danh sách: .form-hint mặc định kéo lên 4px (dành cho ô nhập trong lưới) làm chữ đè dòng cuối danh sách. */
-.qt-saved + .form-hint { margin-top: 8px; }
+/* Ghi chú đứng sau danh sách hoặc nút (không phải ô nhập): .form-hint mặc định kéo lên 4px (dành cho ô nhập trong lưới)
+   làm chữ đè 4px lên phần phía trên (Chiến lược đã lưu, Tín hiệu hôm nay, Chạy tối ưu, Lịch kinh tế và tin ở Vĩ mô). */
+:is(.qt-saved, .qt-side-actions, .btn, .mc-cal-list, .mc-news-list) + .form-hint { margin-top: 8px; }
 .qt-saved-item { display: grid; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--border); }
 .qt-saved-item:last-child { border-bottom: 0; }
 .qt-saved-item small { display: block; margin-top: 2px; font-size: 11px; line-height: 1.4; color: var(--text-dim); word-break: break-word; }
