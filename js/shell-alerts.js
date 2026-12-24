@@ -3,7 +3,7 @@
 // localStorage 'vst.pricealerts.v1' ở mọi trang, kích hoạt bằng VST.priceAlerts.check: ghi firedAt / firedPrice, hiện thông báo
 // trong khung (VST.shell.toast) và thông báo hệ thống nếu đã cho phép (cùng tag 'pa-<id>' với trang Cảnh báo nên không báo hai lần).
 // Đọc lại danh sách khi trang khác sửa (sự kiện 'storage') và mỗi phút. Cảnh báo của trang Coin ('vst.crypto.alerts.v1'):
-// mỗi phút hỏi giá 24h Binance các coin đang chờ. Hàm thuần: VST.shellAlerts.pending(list).
+// mỗi phút hỏi giá 24h Binance các coin đang chờ; cảnh báo Mỹ ('vst.us.alerts.v1') và Forex & Vàng ('vst.forex.alerts.v1') cũng vậy. Hàm thuần: VST.shellAlerts.pending(list).
 (function () {
   'use strict';
   const VST = (window.VST = window.VST || {});
@@ -145,6 +145,70 @@
   }
   VST.shellAlerts.pollUs = pollUs;
 
+  // ---------- Forex & Vàng: cảnh báo của trang Forex & Vàng ('vst.forex.alerts.v1', cặp như EURUSD, XAUUSD) ----------
+  // Mỗi phút khi có cảnh báo chờ: tỷ giá VST.FxSource.live (Coinbase, dự phòng ECB), vàng = PAXGUSDT như trang Forex;
+  // % so với tỷ giá tham chiếu ECB phiên trước (VST.forex.changes, cột "1 ngày"), lịch sử ECB chỉ tải khi có cảnh báo %.
+  // forex.js chỉ nạp khi cần. Dùng chung bộ nhớ đệm 'vst.forex.cache.v1' với trang nên không hỏi nguồn thêm lần nào.
+  const FX_KEY = 'vst.forex.alerts.v1', fxLast = {};
+  let fxSrc = null;
+  function loadFx() {
+    try { return PA.normalize(JSON.parse(localStorage.getItem(FX_KEY))); } catch (e) { return []; }
+  }
+  function fxDay(ms) { return new Date(ms).toISOString().slice(0, 10); }
+  async function pollFx() {
+    const wait = loadFx().filter((a) => !a.firedAt && /^[A-Z]{6}$/.test(a.symbol));
+    const pairs = pending(wait).slice(0, PA.MAX);
+    if (!pairs.length || !VST.FxSource) return;
+    try { if (!VST.forex) await script('js/forex.js'); } catch (e) { return; }
+    const F = VST.forex;
+    const src = fxSrc || (fxSrc = new VST.FxSource());
+    const gold = pairs.some((p) => p.indexOf('XAU') >= 0);
+    const needPct = wait.some((a) => { const o = PA.op(a.op); return o && o.unit === 'pct'; });
+    const res = await Promise.allSettled([
+      src.live(),
+      gold ? src.goldTicker() : null,
+      needPct ? src.ecb(fxDay(Date.now() - 400 * 86400000)) : null,
+      needPct && gold ? src.goldHistory(400) : null,
+    ]);
+    if (res[0].status !== 'fulfilled') return;
+    const L = res[0].value;
+    let rates = L.rates;
+    const gt = res[1].status === 'fulfilled' ? res[1].value : null;
+    if (gt && gt.price > 0) rates = Object.assign({}, rates, { XAU: 1 / gt.price });
+    let series = res[2].status === 'fulfilled' && res[2].value ? res[2].value.series : null;
+    if (series && res[3].status === 'fulfilled' && res[3].value) series = F.withGold(series, res[3].value.points);
+    // Bản dự phòng ECB: "hiện tại" là ngày của tỷ giá tham chiếu (như trang Forex).
+    const live = { rates: rates, at: L.src === 'ecb' && L.date ? Date.parse(L.date + 'T12:00:00Z') : L.at };
+    const list = loadFx();
+    const fired = [];
+    pairs.forEach(function (p) {
+      const c = F.changes(p, series, live);
+      if (c.price == null) return;
+      const q = { price: c.price, pct: c.d1 == null ? NaN : c.d1 };
+      list.forEach(function (a) {
+        if (a.symbol !== p || !PA.check(a, fxLast[p], q)) return;
+        a.firedAt = Date.now(); a.firedPrice = c.price;
+        const o = PA.op(a.op);
+        fired.push({ a: a, text: F.label(p) + ' ' + o.label.replace(' (%)', '') + ' ' + (o.unit === 'pct' ? F.fmtNum(a.value, 2) + '%' : F.fmtRate(p, a.value)) +
+          ' · giá ' + F.fmtRate(p, c.price) });
+      });
+      fxLast[p] = c.price;
+    });
+    if (!fired.length) return;
+    try { localStorage.setItem(FX_KEY, JSON.stringify(list)); } catch (e) { /* bỏ qua */ }
+    if (VST.shell && VST.shell.toast) VST.shell.toast('Cảnh báo giá Forex & Vàng: ' + fired.map((f) => f.text).join('; '));
+    if (window.Notification && Notification.permission === 'granted') {
+      fired.forEach(function (f) {
+        try {
+          // Cùng tag 'fx-<id>' với trang Forex & Vàng nên không báo hai lần.
+          const n = new Notification('ThảoChi Stock', { body: 'Cảnh báo giá: ' + f.text + '.', tag: 'fx-' + f.a.id });
+          n.onclick = function () { try { window.focus(); if (VST.shell && VST.shell.open) VST.shell.open('forex'); n.close(); } catch (e) { /* bỏ qua */ } };
+        } catch (e) { /* bỏ qua */ }
+      });
+    }
+  }
+  VST.shellAlerts.pollFx = pollFx;
+
   function sync() {
     const syms = pending(load()).slice(0, PA.MAX);
     const key = syms.join(',');
@@ -161,7 +225,8 @@
     sync();
     pollCrypto();
     pollUs(true);
-    setInterval(function () { sync(); pollCrypto(); pollUs(); }, 60000);
+    pollFx();
+    setInterval(function () { sync(); pollCrypto(); pollUs(); pollFx(); }, 60000);
     window.addEventListener('storage', function (e) { if (e.key === KEY) sync(); });
   })(0);
 })();
