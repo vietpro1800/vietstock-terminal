@@ -851,15 +851,17 @@ VST.auth.guard().then(function (ctx) {
     });
     document.addEventListener('click', function (e) { if (!panel.hidden && !panel.contains(e.target) && e.target !== btn) close(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !panel.hidden) close(); });
+    // Trang khác (vd. Lọc mã, Bảng giá) hoặc menu chuột phải ngay trang này thêm mã vào danh mục theo dõi → vẽ lại bảng, không ghi đè.
+    const reloadWatch = function () {
+      wl.list = WL.clean(loadJson(WL.KEY), cfg.boardSymbols);
+      refreshBoard();
+      watchBoardRealtime();
+    };
+    window.addEventListener('vst:watch', reloadWatch);
     window.addEventListener('storage', function (e) {
       if (e.key === ALERT_KEY) renderAlertBtn();
       if (e.key === PATTERN_KEY && e.newValue) onPatternChange();
-      // Trang khác (vd. Lọc mã) thêm mã vào danh mục theo dõi → vẽ lại bảng, không ghi đè.
-      if (e.key === WL.KEY) {
-        wl.list = WL.clean(loadJson(WL.KEY), cfg.boardSymbols);
-        refreshBoard();
-        watchBoardRealtime();
-      }
+      if (e.key === WL.KEY) reloadWatch();
     });
     renderAlertBtn();
   }
@@ -1028,6 +1030,7 @@ VST.auth.guard().then(function (ctx) {
     });
     form.addEventListener('submit', function (e) {
       e.preventDefault();
+      wl.list = WL.clean(loadJson(WL.KEY), cfg.boardSymbols); // đọc lại: trang khác có thể vừa sửa danh mục
       // Dán cả danh sách ("HPG, FPT, VNM"): thêm mọi mã tìm thấy lên đầu, giữ thứ tự đã dán.
       const parts = WL.splitInput(input.value, (w) => !!resolve(w, false));
       if (parts) {
@@ -1074,7 +1077,7 @@ VST.auth.guard().then(function (ctx) {
   }
 
   function removeWatch(sym) {
-    wl.list = WL.remove(wl.list, sym);
+    wl.list = WL.remove(WL.clean(loadJson(WL.KEY), cfg.boardSymbols), sym); // đọc lại: trang khác có thể vừa sửa danh mục
     saveWatch();
     const tr = $('board-body').querySelector('tr[data-symbol="' + sym + '"]');
     if (tr) tr.remove();

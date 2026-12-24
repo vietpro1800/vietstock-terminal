@@ -146,6 +146,8 @@
       const def = (VST.config && VST.config.boardSymbols) || [];
       const r = addWatch(saved || def, sym);
       try { localStorage.setItem(WL_KEY, JSON.stringify({ list: r.list })); } catch (e) { toast('Không lưu được danh mục (bộ nhớ trình duyệt đầy).'); return; }
+      // Sự kiện storage chỉ tới các trang khác: báo cho chính trang này (Bảng giá, Đồ thị kỹ thuật, ngăn nổi) để đọc lại, khỏi ghi đè mất mã.
+      try { window.dispatchEvent(new CustomEvent('vst:watch')); } catch (e) { /* bỏ qua */ }
       toast(r.msg);
     }
   }
