@@ -133,7 +133,7 @@
     box.hidden = true;
     box.innerHTML = '<div class="swl-head"><b>Danh mục theo dõi</b><span class="swl-live dim"></span>' +
       '<button type="button" class="swl-x" data-act="close" title="Đóng (Alt+W)" aria-label="Đóng danh mục">×</button></div>' +
-      '<form class="swl-add" autocomplete="off"><input class="input" maxlength="10" placeholder="Thêm mã, vd. HPG" aria-label="Thêm mã vào danh mục" spellcheck="false">' +
+      '<form class="swl-add" autocomplete="off"><input class="input" maxlength="40" placeholder="Thêm mã, vd. HPG" aria-label="Thêm mã vào danh mục" spellcheck="false">' +
         '<button type="submit" class="btn btn-sm">Thêm</button></form>' +
       '<div class="swl-scroll"><table class="swl-table"><thead><tr><th>Mã</th><th class="num">Giá</th><th class="num">%</th><th></th></tr></thead><tbody></tbody></table></div>' +
       '<p class="swl-foot dim">Bấm mã để mở Đồ thị kỹ thuật · chuột phải để xem thêm.</p>';
@@ -141,7 +141,10 @@
     box.querySelector('.swl-add').addEventListener('submit', function (e) {
       e.preventDefault();
       const inp = this.querySelector('input');
-      const v = inp.value.trim().toUpperCase();
+      let v = inp.value.trim().toUpperCase();
+      // Gõ tên công ty ("hoa phat") khi chữ gõ không phải mã cổ phiếu VN đã biết → mã khớp.
+      const info = VST.universe && VST.universe.info;
+      if (info && VST.companyNames && !info[v.replace(/\s+/g, '')]) { const byName = VST.companyNames.find(inp.value, info); if (byName) v = byName; }
       if (!RE.test(v)) { inp.focus(); return; }
       const r = add(read(), v);
       if (r.error) { inp.setCustomValidity(r.error); inp.reportValidity(); setTimeout(() => inp.setCustomValidity(''), 1500); return; }
