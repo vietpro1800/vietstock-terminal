@@ -1741,6 +1741,8 @@ body.qt-modal-open { overflow: hidden; }
   body.fitpage-xl .rrg-explain { grid-column: 2; grid-row: 2; max-height: 28vh; padding: 8px 10px; font-size: 12px; }
   body.fitpage-xl .rrg-controls { display: flex; flex-wrap: wrap; align-items: flex-end; }
   body.fitpage-xl .rrg-view-field { flex: 1 1 180px; }
+  body.fitpage-xl .rrg-controls > .form-field:not(.rrg-view-field) { flex: none; } /* nhóm nút giữ đủ rộng, chữ "Tất cả", "≥20 tỷ" không gãy 2 dòng */
+  body.fitpage-xl .rrg-controls .seg button { white-space: nowrap; }
   body.fitpage-xl .rrg-chart-wrap { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
   body.fitpage-xl .rrg-chart { flex: 1 1 auto; height: auto; min-height: 0; }
 }
