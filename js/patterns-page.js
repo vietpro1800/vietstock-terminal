@@ -424,6 +424,9 @@ VST.auth.guard().then(function (ctx) {
         out.push([s, c]);
       });
       job.rows(out);
+      // Cả lô đầu đều lỗi mạng / máy chủ (không mã nào tải được): dừng luôn, khỏi chờ tải hết hơn 1.500 mã chắc chắn cũng lỗi.
+      const netDown = chunk.every((s) => res[s] && res[s].error && /^(timeout|network|http)$/.test(res[s].error.kind || ''));
+      if (!Object.keys(state.cols).length && netDown) break;
     }
     state.loadedAt = Date.now();
     if (!Object.keys(state.cols).length) {
