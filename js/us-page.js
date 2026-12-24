@@ -199,9 +199,7 @@ VST.auth.guard().then(function () {
     const up = v.toUpperCase().replace(/\s+/g, '');
     const a = A.usFromTicker(up) || A.us(up);
     if (a) return typeof a === 'string' ? a : a.symbol;
-    const low = v.toLowerCase();
-    const hit = A.usList().filter((e) => (e.name || '').toLowerCase() === low)[0];
-    return hit ? hit.symbol : '';
+    return (A.usByName && A.usByName(v)) || ''; // "apple" → AAPL, "coca cola" → KO
   }
 
   function openChart(sym) { VST.nav.open('dashboard.html?symbol=' + encodeURIComponent(sym)); }

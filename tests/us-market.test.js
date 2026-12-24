@@ -92,5 +92,11 @@ test('top tăng giảm bỏ cổ phiếu dưới 1 USD', function () {
   eq(M.movers(rows, 'mcap', 1)[0].ticker, 'C');
 });
 
+test('usByName: tìm mã Mỹ theo tên công ty', function () {
+  const A = VST.assets, cases = { apple: 'AAPL', 'Apple Inc.': 'AAPL', microsoft: 'MSFT', 'coca cola': 'KO', nvidia: 'NVDA', 'dow jones': 'DJI' };
+  Object.keys(cases).forEach((q) => { if (A.usByName(q) !== cases[q]) throw new Error(q + ' → ' + A.usByName(q)); });
+  if (A.usByName('ap') !== null || A.usByName('zzzzzz') !== null) throw new Error('chữ quá ngắn / không khớp phải ra null');
+});
+
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);
