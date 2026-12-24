@@ -181,6 +181,16 @@ window.VST = window.VST || {};
     return { has: has, items: items, totals: totals };
   }
 
+  // Lọc nhanh dòng trên bảng (hàm thuần): id → hàm nhận view (viewOf) trả true nếu giữ dòng.
+  const QUICK = {
+    spike: { label: 'KL đột biến', test: (v) => v.total[1] === 'pb-spike' },
+    up3: { label: 'Tăng từ 3%', test: (v) => v.n.pct != null && v.n.pct >= 3 },
+    down3: { label: 'Giảm từ 3%', test: (v) => v.n.pct != null && v.n.pct <= -3 },
+    ceil: { label: 'Giá trần', test: (v) => v.price[1] === 'ceil' },
+    floor: { label: 'Giá sàn', test: (v) => v.price[1] === 'floor' },
+    foreign: { label: 'Khối ngoại mua > bán', test: (v) => v.n.fbuy > 0 && v.n.fbuy > (v.n.fsell || 0) },
+  };
+
   // Độ rộng của nhóm đang xem (hàm thuần). items: [{ symbol, cls ('up'|'down'|'ref'|'ceil'|'floor'|''), pct, value (đồng) }]
   // → { up, down, ref, ceil, floor, n, value, best: { symbol, pct } | null, worst: … }. Mã chưa có giá không tính.
   function breadthOf(items) {
@@ -198,7 +208,7 @@ window.VST = window.VST || {};
     return out;
   }
 
-  VST.priceboard = { breadthOf: breadthOf, tickSize: tickSize, priceLimits: priceLimits, priceClass: priceClass, normExchange: normExchange, sortOrder: sortOrder, putThrough: putThrough, dailyRef: dailyRef, volShare: volShare, volPace: volPace, avgValueOf: avgValueOf, SPIKE: SPIKE, MIN_VALUE: MIN_VALUE };
+  VST.priceboard = { QUICK: QUICK, breadthOf: breadthOf, tickSize: tickSize, priceLimits: priceLimits, priceClass: priceClass, normExchange: normExchange, sortOrder: sortOrder, putThrough: putThrough, dailyRef: dailyRef, volShare: volShare, volPace: volPace, avgValueOf: avgValueOf, SPIKE: SPIKE, MIN_VALUE: MIN_VALUE };
 
   class PriceTable {
     // opts: { onOpen(symbol), onPin(symbol), isPinned(symbol) }
@@ -322,6 +332,20 @@ window.VST = window.VST || {};
       const m = this.models[symbol];
       if (!m) return null;
       return { symbol: symbol, exchange: exchangeOf(m), view: viewOf(m) };
+    }
+
+    // Lọc nhanh (id trong QUICK, '' = bỏ lọc): ẩn dòng không khớp, tự cập nhật khi giá đổi. Trả số dòng đang hiện.
+    setQuick(id) {
+      this.quick = QUICK[id] ? id : '';
+      Object.keys(this.rows).forEach((s) => this._applyQuick(s, viewOf(this.models[s])));
+      return this.visibleCount();
+    }
+    visibleCount() { return Object.keys(this.rows).filter((s) => !this.rows[s].tr.hidden).length; }
+    _applyQuick(s, v) {
+      const r = this.rows[s];
+      if (!r) return;
+      const hide = !!this.quick && !QUICK[this.quick].test(v);
+      if (r.tr.hidden !== hide) { r.tr.hidden = hide; if (this.opts.onQuick) this.opts.onQuick(); }
     }
 
     // Độ rộng của các mã đang hiện (VST.priceboard.breadthOf).
@@ -452,6 +476,7 @@ window.VST = window.VST || {};
       const r = this.rows[symbol], m = this.models[symbol];
       if (!r || !m) return;
       const v = viewOf(m);
+      this._applyQuick(symbol, v);
       Object.keys(r.cells).forEach((k) => {
         const cell = r.cells[k];
         const val = v[k] || ['', ''];

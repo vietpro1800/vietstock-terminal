@@ -47,16 +47,19 @@ VST.auth.guard().then(function (ctx) {
     rt: 'connecting',
     sort: prefs.sort || null,
     ptEx: ['all', 'hose', 'hnx', 'upcom'].indexOf(prefs.ptEx) >= 0 ? prefs.ptEx : 'all',
+    quick: VST.priceboard.QUICK[prefs.quick] ? prefs.quick : '', // lọc nhanh (VST.priceboard.QUICK)
     pt: null, // { date, rows, isToday, at }
     detail: null, // mã đang mở trong hộp chi tiết
   };
 
+  let breadthQueued = false;
   const table = new VST.PriceTable($('pb-table'), {
     onOpen: (s) => openDetail(s),
     onPin: togglePin,
     isPinned: (s) => state.watchlist.indexOf(s) >= 0,
     sort: prefs.sort || null,
     onSort: (s) => { state.sort = s; savePrefs(); },
+    onQuick: () => { if (!breadthQueued) { breadthQueued = true; requestAnimationFrame(() => { breadthQueued = false; renderBreadth(); }); } },
   });
   table.compact = state.compact;
 
@@ -69,6 +72,11 @@ VST.auth.guard().then(function (ctx) {
   setInterval(tick, cfg.refreshMs);
   // Dòng độ rộng của nhóm đang xem (số mã tăng / đứng / giảm, GTGD, mạnh nhất / yếu nhất), vẽ lại 2 giây một lần khi trang hiện.
   setInterval(function () { if (!document.hidden) renderBreadth(); }, 2000);
+  $('pb-breadth').addEventListener('click', function (e) {
+    if (!e.target.closest('[data-act="quick-off"]')) return;
+    state.quick = ''; $('pb-quick').value = ''; $('pb-quick').classList.remove('active');
+    table.setQuick(''); savePrefs(); renderBreadth();
+  });
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden && Date.now() - state.lastRefresh >= cfg.refreshMs) refreshAll();
   });
@@ -88,6 +96,18 @@ VST.auth.guard().then(function (ctx) {
     $('pb-sector').innerHTML = '<option value="">Ngành…</option>' + groups.filter((g) => g.sector).map((g) =>
       '<option value="' + g.id + '">' + esc(g.name) + '</option>').join('');
     $('pb-sector').addEventListener('change', function () { if (this.value) setGroup(this.value); });
+    const Q = VST.priceboard.QUICK;
+    $('pb-quick').innerHTML = '<option value="">Lọc nhanh…</option>' + Object.keys(Q).map((k) => '<option value="' + k + '">' + esc(Q[k].label) + '</option>').join('');
+    $('pb-quick').value = state.quick;
+    $('pb-quick').classList.toggle('active', !!state.quick);
+    table.setQuick(state.quick);
+    $('pb-quick').addEventListener('change', function () {
+      state.quick = this.value;
+      this.classList.toggle('active', !!state.quick);
+      table.setQuick(state.quick);
+      savePrefs();
+      renderBreadth();
+    });
 
     $('pb-view').addEventListener('click', function (e) {
       const b = e.target.closest('button[data-compact]');
@@ -202,7 +222,7 @@ VST.auth.guard().then(function (ctx) {
     if (!el) return;
     if (!g || g.pt) { el.hidden = true; return; }
     const b = table.breadth();
-    if (!b.n) { el.hidden = true; return; }
+    if (!b.n && !state.quick) { el.hidden = true; return; }
     const pct = (x) => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%';
     const bil = b.value / 1e9;
     const parts = ['<b>' + esc(g.name) + '</b>',
@@ -213,6 +233,11 @@ VST.auth.guard().then(function (ctx) {
     if (b.n > 1 && b.best && b.worst && b.best.symbol !== b.worst.symbol) {
       parts.push('Mạnh nhất <b>' + esc(b.best.symbol) + '</b> <span class="' + (b.best.pct > 0 ? 'up' : b.best.pct < 0 ? 'down' : 'ref') + '">' + pct(b.best.pct) + '</span>');
       parts.push('Yếu nhất <b>' + esc(b.worst.symbol) + '</b> <span class="' + (b.worst.pct > 0 ? 'up' : b.worst.pct < 0 ? 'down' : 'ref') + '">' + pct(b.worst.pct) + '</span>');
+    }
+    if (state.quick) {
+      const shown = table.visibleCount(), all = table.symbols.length;
+      parts.unshift('<b>Lọc: ' + esc(VST.priceboard.QUICK[state.quick].label) + '</b> ' + (shown ? shown + '/' + all + ' mã' : 'chưa mã nào khớp trong ' + all + ' mã') +
+        ' <button type="button" class="wl-undo" data-act="quick-off">Bỏ lọc</button>');
     }
     el.innerHTML = parts.join(' · ');
     el.hidden = false;
@@ -802,7 +827,7 @@ VST.auth.guard().then(function (ctx) {
 
   function savePrefs() {
     try {
-      localStorage.setItem(STORE_KEY, JSON.stringify({ group: state.group, compact: state.compact, sort: state.sort, ptEx: state.ptEx }));
+      localStorage.setItem(STORE_KEY, JSON.stringify({ group: state.group, compact: state.compact, sort: state.sort, ptEx: state.ptEx, quick: state.quick }));
     } catch (e) { /* bỏ qua: chế độ ẩn danh hoặc bị chặn lưu trữ */ }
   }
 });
