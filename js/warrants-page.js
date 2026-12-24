@@ -460,12 +460,18 @@ VST.auth.guard().then(function (ctx) {
 
   // ---------- Cảnh báo giá (chỉ khi trang đang mở; giá CW theo đồng) ----------
   function saveAlerts() { try { localStorage.setItem(ALERTS, JSON.stringify(state.alerts)); } catch (e) { /* bỏ qua */ } }
+  // Khung web (js/shell-alerts.js) cũng kiểm cảnh báo CW ở mọi trang → đọc lại khi danh sách đổi để không báo hai lần.
+  window.addEventListener('storage', function (e) {
+    if (e.key !== ALERTS) return;
+    state.alerts = VST.priceAlerts.normalize(load(ALERTS));
+    if (state.detail) renderAlerts();
+  });
   function renderAlerts() {
     const el = $('cwd-alerts'), r = row(state.detail); if (!el || !r) return;
     const mine = state.alerts.filter((a) => a.symbol === r.sym || a.symbol === r.under);
     const text = (a) => a.symbol + ' ' + (a.op === 'gte' ? 'từ ' : 'dưới hoặc bằng ') + num(a.value) + ' đồng';
     el.innerHTML = '<div class="cwd-al-form"><select class="input" id="cwa-sym" aria-label="Mã"><option value="' + r.sym + '">' + r.sym + '</option><option value="' + r.under + '">' + r.under + '</option></select><select class="input" id="cwa-op" aria-label="Điều kiện"><option value="gte">Giá từ</option><option value="lte">Giá xuống tới</option></select><input class="input" id="cwa-val" type="number" inputmode="decimal" min="0" step="10" value="' + (r.price || '') + '" aria-label="Mức giá (đồng)"><button type="button" class="btn btn-sm" id="cwa-add">Đặt</button></div>' +
-      (mine.length ? '<ul class="cwd-al-list">' + mine.map((a) => '<li class="' + (a.firedAt ? 'dim' : '') + '">' + text(a) + (a.firedAt ? ', đã báo ở ' + num(a.firedPrice) : '') + '<button type="button" class="cwk-x" data-al="' + esc(a.id) + '" aria-label="Xóa cảnh báo">×</button></li>').join('') + '</ul>' : '') + '<p class="cwp-hint">Báo khi trang này đang mở.</p>';
+      (mine.length ? '<ul class="cwd-al-list">' + mine.map((a) => '<li class="' + (a.firedAt ? 'dim' : '') + '">' + text(a) + (a.firedAt ? ', đã báo ở ' + num(a.firedPrice) : '') + '<button type="button" class="cwk-x" data-al="' + esc(a.id) + '" aria-label="Xóa cảnh báo">×</button></li>').join('') + '</ul>' : '') + '<p class="cwp-hint">Báo ở bất kỳ trang nào của web đang mở, theo giá realtime.</p>';
     $('cwa-sym').addEventListener('change', function () { $('cwa-val').value = (this.value === r.sym ? r.price : r.S) || ''; });
     $('cwa-add').addEventListener('click', function () {
       const a = VST.priceAlerts.clean({ symbol: $('cwa-sym').value, op: $('cwa-op').value, value: parseFloat($('cwa-val').value), created: Date.now() });
