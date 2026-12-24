@@ -40,7 +40,11 @@
     if (VST.shell && VST.shell.toast) VST.shell.toast('Cảnh báo giá: ' + text);
     if (window.Notification && Notification.permission === 'granted') {
       hits.forEach(function (a) {
-        try { new Notification('Cảnh báo giá ' + a.symbol, { body: PA.describe(a) + ' · khớp ' + fmt(q.price) + (a.note ? ' · ' + a.note : ''), tag: 'pa-' + a.id }); } catch (e) { /* bỏ qua */ }
+        try {
+          const n = new Notification('Cảnh báo giá ' + a.symbol, { body: PA.describe(a) + ' · khớp ' + fmt(q.price) + (a.note ? ' · ' + a.note : ''), tag: 'pa-' + a.id });
+          // Bấm thông báo: đưa web lên trước và mở Đồ thị kỹ thuật của mã.
+          n.onclick = function () { try { window.focus(); if (VST.shell && VST.shell.open) VST.shell.open('dashboard', '?symbol=' + encodeURIComponent(a.symbol)); n.close(); } catch (e) { /* bỏ qua */ } };
+        } catch (e) { /* bỏ qua */ }
       });
     }
     sync();
@@ -78,7 +82,10 @@
       const text = hits.map((a) => PA.describe(a) + ' · giá ' + fmtUsd(price)).join('; ');
       if (VST.shell && VST.shell.toast) VST.shell.toast('Cảnh báo giá coin: ' + text);
       if (window.Notification && Notification.permission === 'granted') {
-        try { new Notification('ThảoChi Stock', { body: 'Cảnh báo giá ' + base + ': ' + text + '.' }); } catch (e) { /* bỏ qua */ }
+        try {
+          const n = new Notification('ThảoChi Stock', { body: 'Cảnh báo giá ' + base + ': ' + text + '.' });
+          n.onclick = function () { try { window.focus(); if (VST.shell && VST.shell.open) VST.shell.open('crypto'); n.close(); } catch (e) { /* bỏ qua */ } };
+        } catch (e) { /* bỏ qua */ }
       }
     });
   }
