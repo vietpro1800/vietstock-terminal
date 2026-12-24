@@ -139,7 +139,8 @@
       if (VST.SymbolSearch && VST.assets) {
         VST.SymbolSearch.attach(input, {
           catalog: catalog,
-          popular: function () { return def ? VST.markets.suggestions(def).slice(0, 30) : ['VNINDEX', 'VN30'].concat(VST.config.boardSymbols); },
+          // VN: đưa danh mục theo dõi chung (Bảng giá, Đồ thị kỹ thuật) lên đầu danh sách gợi ý.
+          popular: function () { return def ? VST.markets.suggestions(def).slice(0, 30) : ['VNINDEX', 'VN30'].concat(VST.watchStore ? VST.watchStore.list().slice(0, 30) : VST.config.boardSymbols); },
           onPick: go,
           loadCrypto: mk === 'cr' && data.world ? function () { return data.world.cryptoList(); } : null,
         });
