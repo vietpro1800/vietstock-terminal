@@ -228,7 +228,17 @@ VST.auth.guard().then(function (ctx) {
     $('qt-symbol').value = prefs.symbol || (MK ? MK.defaultSymbol : 'HPG');
     $('qt-minvalue').value = prefs.minValue != null ? prefs.minValue : (MK ? 1 : 5);
     $('qt-capital').value = prefs.capital || (MK ? MK.capital : cfg.backtest.defaultCapital);
-    if (!MK) $('qt-symbol').addEventListener('focus', function () { if (VST.companyNames) VST.companyNames.load().catch(function () {}); }, { once: true }); // tên công ty cho ô mã
+    // Gợi ý ô mã (VN): mã trong Danh mục theo dõi chung trước, rồi toàn bộ mã; kèm tên công ty khi đã tải.
+    if (!MK && $('qt-symbol-list')) $('qt-symbol').addEventListener('focus', function () {
+      const fill = function () {
+        const watch = VST.watchStore ? VST.watchStore.vnOnly(VST.watchStore.list(), uni.info) : [], seen = {};
+        const names = VST.companyNames ? VST.companyNames.all() : {};
+        $('qt-symbol-list').innerHTML = watch.concat(uni.all).filter((s) => !seen[s] && (seen[s] = 1))
+          .map((s) => '<option value="' + esc(s) + '"' + (names[s] ? ' label="' + esc(names[s]) + '"' : '') + '>').join('');
+      };
+      fill();
+      if (VST.companyNames) VST.companyNames.load().then(fill).catch(function () {});
+    });
     $('qt-maxpos').value = prefs.maxPositions || (MK ? 5 : 10);
     $('qt-pospct').value = prefs.positionPct || (MK ? 20 : 10);
     $('qt-rankby').value = prefs.rankBy === 'liquidity' && HAS_VOL ? 'liquidity' : 'momentum';
