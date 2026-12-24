@@ -8,7 +8,11 @@ globalThis.document = { getElementById: (id) => (id === 'shell-frames' ? {} : nu
 globalThis.addEventListener = (t, f) => { listeners[t] = f; };
 let binanceUrl = null, binanceRows = [];
 globalThis.VST = { shell: { toast: (t) => toasts.push(t) }, SsiBoardFeed: class { watch(syms, cb) { watched = syms; watchCb = cb; } },
-  http: { fetchJson: async (u) => { binanceUrl = u; return binanceRows; } } };
+  http: { fetchJson: async (u) => { binanceUrl = u; return binanceRows; } },
+  usUniverse: {}, assets: { us: () => ({}) },
+  UsSource: class { async quotes(syms) { usAsked = syms; return usQuotes; } } };
+let usAsked = null, usQuotes = {};
+store['vst.us.alerts.v1'] = JSON.stringify([{ id: 'u1', symbol: 'AAPL', op: 'gte', value: 200, created: 1 }]);
 store['vst.crypto.alerts.v1'] = JSON.stringify([{ id: 'c1', symbol: 'BTC', op: 'pctUp', value: 5, created: 1 }]);
 store['vst.pricealerts.v1'] = JSON.stringify([
   { id: 'a1', symbol: 'HPG', op: 'gte', value: 27, created: 1 },
@@ -64,5 +68,11 @@ test('trang khác sửa danh sách → đọc lại (sự kiện storage)', func
   assert.strictEqual(toasts.length, before + 1);
   assert.ok(/coin/.test(toasts[toasts.length - 1]));
   console.log('✓ coin: tăng 24h vượt mức → báo, ghi firedAt'); n++;
-  console.log(n + '/7 đạt');
+  assert.deepStrictEqual(usAsked, ['AAPL'], 'hỏi giá Mỹ các mã có cảnh báo chờ');
+  usQuotes = { AAPL: { price: 201.5, prev: 198 } };
+  await VST.shellAlerts.pollUs(true);
+  assert.strictEqual(JSON.parse(store['vst.us.alerts.v1'])[0].firedPrice, 201.5);
+  assert.ok(/Mỹ/.test(toasts[toasts.length - 1]));
+  console.log('✓ Mỹ: giá vượt mức → báo, ghi firedAt'); n++;
+  console.log(n + '/8 đạt');
 })();
