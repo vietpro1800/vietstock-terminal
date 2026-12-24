@@ -7183,3 +7183,9 @@ select.crs-in { flex-basis: 92px; width: 92px; }
 }
 /* Bảng giá: Tổng KL gấp ≥ 2 lần TB20 cùng giờ */
 .pb-table td.pb-spike { color: var(--accent); font-weight: 700; box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--accent) 60%, transparent); }
+/* Điện thoại, máy tính bảng (chạm): iPhone tự phóng to cả trang khi chạm vào ô nhập / ô chọn chữ dưới 16px rồi không thu lại.
+   Các ô nhỏ dưới đây dùng 16px khi điều khiển bằng chạm; máy tính giữ cỡ chữ gọn như cũ. */
+@media (hover: none) and (pointer: coarse) {
+  :root body :is(#tf-more, #chart-type, #layout-sel, #wl-input, .cmp-form input, .cmp-form select, .pb-sector, .mf-scope, #hm-scope,
+    .hm-find .input, #cwt-text, #cwb-text, #mc-dlg-cmp, #cr-al-op, #cr-al-val, #tv-person, .crs-in) { font-size: 16px; }
+}
