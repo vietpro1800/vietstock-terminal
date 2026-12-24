@@ -10,8 +10,14 @@ let binanceUrl = null, binanceRows = [];
 globalThis.VST = { shell: { toast: (t) => toasts.push(t) }, SsiBoardFeed: class { watch(syms, cb) { watched = syms; watchCb = cb; } },
   http: { fetchJson: async (u) => { binanceUrl = u; return binanceRows; } },
   usUniverse: {}, assets: { us: () => ({}) },
+  FxSource: class { async live() { return { rates: fxRates, at: Date.parse('2026-12-24T03:00:00Z'), src: 'coinbase' }; }
+    async goldTicker() { return { price: goldNow }; }
+    async ecb() { return { series: { dates: ['2026-12-22', '2026-12-23'], rates: { EUR: [0.95, 0.95], JPY: [150, 150] } } }; }
+    async goldHistory() { return { points: [[Date.parse('2026-12-22T00:00:00Z'), 2600], [Date.parse('2026-12-23T00:00:00Z'), 2600]] }; } },
   UsSource: class { async quotes(syms) { usAsked = syms; return usQuotes; } } };
-let usAsked = null, usQuotes = {};
+let usAsked = null, usQuotes = {}, fxRates = { USD: 1, EUR: 0.95, JPY: 150 }, goldNow = 2610;
+store['vst.forex.alerts.v1'] = JSON.stringify([{ id: 'f1', symbol: 'EURUSD', op: 'gte', value: 1.1, created: 1 },
+  { id: 'f2', symbol: 'XAUUSD', op: 'pctUp', value: 1, created: 2 }]);
 store['vst.us.alerts.v1'] = JSON.stringify([{ id: 'u1', symbol: 'AAPL', op: 'gte', value: 200, created: 1 }]);
 store['vst.crypto.alerts.v1'] = JSON.stringify([{ id: 'c1', symbol: 'BTC', op: 'pctUp', value: 5, created: 1 }]);
 store['vst.pricealerts.v1'] = JSON.stringify([
@@ -22,6 +28,7 @@ store['vst.pricealerts.v1'] = JSON.stringify([
 const realSetInterval = setInterval;
 globalThis.setInterval = () => 0;
 require(path.join(__dirname, '..', 'js', 'price-alerts.js'));
+require(path.join(__dirname, '..', 'js', 'forex.js'));
 require(path.join(__dirname, '..', 'js', 'shell-alerts.js'));
 globalThis.setInterval = realSetInterval;
 let n = 0;
@@ -74,5 +81,18 @@ test('trang khác sửa danh sách → đọc lại (sự kiện storage)', func
   assert.strictEqual(JSON.parse(store['vst.us.alerts.v1'])[0].firedPrice, 201.5);
   assert.ok(/Mỹ/.test(toasts[toasts.length - 1]));
   console.log('✓ Mỹ: giá vượt mức → báo, ghi firedAt'); n++;
-  console.log(n + '/8 đạt');
+  // Forex: EUR/USD = 1/0,95 ≈ 1,0526 < 1,1; vàng +0,38% so với phiên trước < 1%.
+  await VST.shellAlerts.pollFx();
+  let fx = JSON.parse(store['vst.forex.alerts.v1']);
+  assert.ok(!fx[0].firedAt && !fx[1].firedAt, 'chưa tới mức');
+  fxRates = { USD: 1, EUR: 0.9, JPY: 150 }; goldNow = 2650; // EUR/USD ≈ 1,111; vàng +1,92%
+  const bf = toasts.length;
+  await VST.shellAlerts.pollFx();
+  fx = JSON.parse(store['vst.forex.alerts.v1']);
+  assert.ok(Math.abs(fx[0].firedPrice - 1 / 0.9) < 1e-9, 'EUR/USD vượt 1,1');
+  assert.strictEqual(fx[1].firedPrice, 2650, 'vàng tăng quá 1% so với phiên trước');
+  assert.strictEqual(toasts.length, bf + 1);
+  assert.ok(/EUR\/USD/.test(toasts[toasts.length - 1]) && /XAU\/USD/.test(toasts[toasts.length - 1]));
+  console.log('✓ Forex & Vàng: giá / % vượt mức → báo, ghi firedAt'); n++;
+  console.log(n + '/9 đạt');
 })();
