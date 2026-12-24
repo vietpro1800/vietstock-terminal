@@ -29,6 +29,14 @@ test('cuối tuần và ngày nghỉ lễ', function () {
   const sat = M.session(at('2026-12-19T16:00:00Z'));
   eq(sat.state, 'closed');
   eq(sat.reason, 'weekend');
+  // Đêm Giáng sinh 24/12/2026: đóng cửa sớm 13:00 New York (18:00 UTC), sau giờ tới 17:00.
+  const eve = M.session(at('2026-12-24T17:30:00Z'));
+  eq(eve.state, 'open', '12h30 New York 24/12'); eq(eve.early, true);
+  eq(new Date(eve.next.at).toISOString(), '2026-12-24T18:00:00.000Z', 'đóng cửa 13h00');
+  eq(M.session(at('2026-12-24T18:30:00Z')).state, 'post', '13h30 New York 24/12 là sau giờ');
+  eq(M.session(at('2026-12-24T22:30:00Z')).state, 'closed', '17h30 New York 24/12 đã hết giờ');
+  eq(M.session(at('2026-12-23T18:30:00Z')).state, 'open', 'ngày thường 13h30 vẫn trong phiên');
+  eq(M.session(at('2026-12-23T18:30:00Z')).early, undefined);
   const xmas = M.session(at('2026-12-25T16:00:00Z'));
   eq(xmas.state, 'closed');
   eq(xmas.reason, 'holiday');

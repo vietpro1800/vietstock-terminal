@@ -541,8 +541,8 @@ VST.auth.guard().then(function () {
     const next = s.next ? vnTime(s.next.at) : '';
     const nextDay = s.next && new Date(s.next.at).toDateString() !== new Date(now).toDateString() ? ' ' + vnDay(s.next.at) : '';
     const text = {
-      pre: 'Trước giờ mở cửa · mở lúc ' + next + ' giờ VN',
-      open: 'Đang giao dịch · đóng cửa lúc ' + next + ' giờ VN',
+      pre: 'Trước giờ mở cửa · mở lúc ' + next + ' giờ VN' + (s.early ? ', hôm nay đóng cửa sớm' : ''),
+      open: 'Đang giao dịch · đóng cửa ' + (s.early ? 'sớm ' : '') + 'lúc ' + next + ' giờ VN',
       post: 'Giao dịch sau giờ · phiên tới mở lúc ' + next + nextDay,
       closed: (s.reason === 'holiday' ? 'Nghỉ lễ' : s.reason === 'weekend' ? 'Nghỉ cuối tuần' : 'Đóng cửa') + ' · mở lúc ' + next + nextDay,
     }[s.state];
