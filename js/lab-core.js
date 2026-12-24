@@ -127,10 +127,14 @@
     if (!s) return null;
     const A = VST.assets;
     const up = s.toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (!prefer && isVn(up)) return up;
+    // Chữ có dấu ("vàng") không phải mã: bỏ dấu rồi cắt sẽ ra mã lạ (VNG), nên để bảng tài sản hiểu trước.
+    if (!prefer && isVn(up) && !/[^\x00-\x7f]/.test(s)) return up;
     const c = A ? A.canonical(s, isVn, prefer || null) : up;
     if (c && (isVn(c) || (A && A.world(c)))) return c;
-    return isVn(up) ? up : null;
+    if (isVn(up)) return up;
+    // Cổ phiếu VN gõ theo tên công ty ("hoa phat" → HPG), như ô tìm ở Bảng giá, Tổng quan.
+    if (!prefer && VST.companyNames && VST.universe && VST.universe.info) return VST.companyNames.find(s, VST.universe.info) || null;
+    return null;
   }
   function nameOf(sym) {
     if (INDEX_NAME[sym]) return INDEX_NAME[sym];
