@@ -113,6 +113,9 @@ test('nhập sao kê, file lượt mua bán, file lạ', () => {
   eq(r.fills.length, 3); eq(r.round, true); const b = J.build(r.fills, S); eq(b.trades.length, 1); eq(b.open.length, 1); near(b.trades[0].avgOut, 27, 1e-9);
   assert(J.parseCsv('a,b\n1,2', []).error); assert(J.parseCsv('', []).error);
   r = J.parseCsv('Ngày\tMã\tLoại\tKhối lượng\tGiá\n1/12/2026\tHPG\tMua\t100\t\n1/12/2026\tHPG\t?\t100\t25', []); eq(r.bad.length, 2);
+  // Sổ lệnh có lệnh hủy / chưa khớp: bỏ qua, không phải dòng lỗi.
+  r = J.parseCsv('STT;Ngày giao dịch;Mã CK;Loại lệnh;KL khớp;Giá khớp TB;Trạng thái\n1;23/12/2026;FPT;Mua;100;120.000;Khớp hết\n2;23/12/2026;VNM;Bán;0;0;Đã hủy\n3;23/12/2026;HPG;Mua;;;Chờ khớp\n', []);
+  eq(r.fills.length, 1); eq(r.bad.length, 0); eq(r.skipped, 2);
 });
 test('sao lưu, khôi phục, dọn dữ liệu hỏng', () => {
   const st = J.clean({ fills: [F('B', 'HPG', '2026-12-01', 25, 100), { side: 'B', sym: 'x' }, null], setups: ['A', 'A'], settings: { buyFee: '0,1', capital: '1.000.000.000', sellTax: 99 } });
