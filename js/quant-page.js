@@ -224,6 +224,7 @@ VST.auth.guard().then(function (ctx) {
     $('qt-symbol').value = prefs.symbol || (MK ? MK.defaultSymbol : 'HPG');
     $('qt-minvalue').value = prefs.minValue != null ? prefs.minValue : (MK ? 1 : 5);
     $('qt-capital').value = prefs.capital || (MK ? MK.capital : cfg.backtest.defaultCapital);
+    if (!MK) $('qt-symbol').addEventListener('focus', function () { if (VST.companyNames) VST.companyNames.load().catch(function () {}); }, { once: true }); // tên công ty cho ô mã
     $('qt-maxpos').value = prefs.maxPositions || (MK ? 5 : 10);
     $('qt-pospct').value = prefs.positionPct || (MK ? 20 : 10);
     $('qt-rankby').value = prefs.rankBy === 'liquidity' && HAS_VOL ? 'liquidity' : 'momentum';
@@ -636,6 +637,15 @@ VST.auth.guard().then(function (ctx) {
     }
   }
 
+  // Ô "Mã cổ phiếu" (VN): gõ tên công ty ("hoa phat") → đổi thành mã khớp ngay trong ô.
+  function symbolOf(v) {
+    const t = String(v || '').trim(), info = VST.universe && VST.universe.info;
+    if (MK || !t || !info || !VST.companyNames || info[t.toUpperCase().replace(/\s+/g, '')]) return t;
+    const s = VST.companyNames.find(t, info);
+    if (s) $('qt-symbol').value = s;
+    return s || t;
+  }
+
   function readRaw() {
     checkCapital('qt-capital');
     return {
@@ -644,7 +654,7 @@ VST.auth.guard().then(function (ctx) {
       strategy: $('qt-strategy').value,
       params: readParams(),
       universe: $('qt-universe').value,
-      symbol: $('qt-symbol').value,
+      symbol: symbolOf($('qt-symbol').value),
       capital: $('qt-capital').value,
       maxPositions: $('qt-maxpos').value,
       positionPct: $('qt-pospct').value,
