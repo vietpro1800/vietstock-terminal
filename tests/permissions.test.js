@@ -130,5 +130,52 @@ test('thứ tự tab Forex & Vàng, Coin, Chứng khoán Mỹ theo thứ tự Ch
   });
 });
 
+test('bảng cấp quyền: mỗi cột là trang gốc, trang con nằm ở mục mở kèm', function () {
+  const cols = auth.permColumns();
+  eq(cols.map((c) => c.id).join(','), auth.PAGES.filter((p) => !p.admin && !p.perm).map((p) => p.id).join(','));
+  const quant = cols.find((c) => c.id === 'quant');
+  ['Quét mẫu hình', 'Phòng phân tích', 'Chứng quyền & Phái sinh', 'Luyện đọc đồ thị'].forEach((l) => {
+    if (quant.extras.indexOf(l) < 0) throw new Error('Quant thiếu mục kèm ' + l);
+  });
+  const paper = cols.find((c) => c.id === 'paper');
+  if (!paper.extras.some((x) => /Danh mục giả lập Mỹ \(cần thêm Chứng khoán Mỹ\)/.test(x))) throw new Error('thiếu ghi chú Danh mục giả lập Mỹ');
+  // Mọi trang thường đều mở được qua một cột nào đó.
+  auth.PAGES.filter((p) => !p.admin).forEach((p) => {
+    const col = cols.find((c) => c.id === (p.perm || p.id));
+    if (!col) throw new Error(p.id + ': không có cột quyền');
+  });
+});
+
+test('mục quyền cũ (backtest, signals, scan, daily) hiện là đã có Quant', function () {
+  eq(auth.hasPerm(['backtest'], 'quant'), true);
+  eq(auth.hasPerm(['overview'], 'quant'), false);
+  eq(auth.hasPerm(null, 'quant'), false);
+});
+
+test('bỏ tích Quant gỡ luôn mục cũ đã gộp, tài khoản hết mở được Quant', function () {
+  const cur = ['overview', 'scan', 'backtest', 'quant', 'signals', 'paper', 'xyz'];
+  const next = auth.nextPerms(cur, 'quant', false);
+  eq(next.join(','), 'overview,paper,xyz', 'giữ mục lạ, bỏ mục cũ');
+  eq(auth.canOpen({ role: 'user', pages: next }, 'quant'), false);
+  eq(auth.nextPerms(['backtest'], 'quant', true).join(','), 'quant');
+  eq(auth.nextPerms(['scan', 'xyz'], '*', true).join(','), auth.permColumns().map((c) => c.id).concat('xyz').join(','));
+  eq(auth.nextPerms(['overview', 'xyz'], '*', false).join(','), 'xyz');
+  eq(auth.nextPerms(['paper'], 'forex', true).join(','), 'paper,forex', 'giữ thứ tự cột');
+});
+
+test('mục chưa cấp cho ai và chưa có trong mặc định', function () {
+  const old = ['overview', 'dashboard', 'quant', 'paper'];
+  const rows = [
+    { role: 'admin', status: 'active', pages: [] },
+    { role: 'user', status: 'active', pages: old.concat('forex') },
+    { role: 'user', status: 'locked', pages: old.concat('us') },
+  ];
+  const ids = auth.ungranted(rows, old).map((c) => c.id);
+  if (ids.indexOf('us') < 0) throw new Error('tài khoản bị khóa không tính');
+  if (ids.indexOf('forex') >= 0) throw new Error('forex đã cấp cho một tài khoản');
+  if (ids.indexOf('quant') >= 0) throw new Error('quant đã có');
+  eq(auth.ungranted([], auth.permColumns().map((c) => c.id)).length, 0);
+});
+
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);

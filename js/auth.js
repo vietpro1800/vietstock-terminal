@@ -402,6 +402,49 @@ window.VST = window.VST || {};
     return hasPerm && (!page || !page.also || has(page.also));
   }
 
+  // ---------- Bảng cấp quyền (trang Quản trị) ----------
+  // Mỗi cột = một mục quyền (trang gốc, không phải trang con, không phải Quản trị). extras = các trang mở kèm mục đó
+  // (trang con có perm = id; trang cần thêm mục khác ghi rõ), legacy = mục quyền cũ đã gộp vào mục này.
+  function permColumns() {
+    const label = (id) => { const p = PAGES.find((x) => x.id === id); return p ? p.label : id; };
+    return PAGES.filter((p) => !p.admin && !p.perm).map((p) => ({
+      id: p.id,
+      label: p.label,
+      desc: p.desc || '',
+      extras: PAGES.filter((q) => q.perm === p.id)
+        .map((q) => q.label + (q.also ? ' (cần thêm ' + label(q.also) + ')' : '')),
+      legacy: LEGACY_PERMS[p.id] || [],
+    }));
+  }
+
+  // Danh sách mục quyền pages có mở được cột id không (kể cả qua mục cũ đã gộp, như canOpen).
+  function hasPerm(pages, id) {
+    const list = Array.isArray(pages) ? pages : [];
+    return list.indexOf(id) >= 0 || (LEGACY_PERMS[id] || []).some((x) => list.indexOf(x) >= 0);
+  }
+
+  // Danh sách mục sau khi tích / bỏ tích cột id ('*' = mọi cột). Theo thứ tự cột, giữ các mục lạ đang có.
+  // Mục cũ đã gộp vào cột vừa đổi bị bỏ: nếu không, bỏ tích Quant vẫn còn "backtest"/"signals"… và tài khoản vẫn mở được Quant.
+  function nextPerms(current, id, on) {
+    const cols = permColumns();
+    const known = cols.map((c) => c.id);
+    const cur = Array.isArray(current) ? current : [];
+    const set = new Set(cur);
+    const touched = id === '*' ? cols : cols.filter((c) => c.id === id);
+    touched.forEach((c) => {
+      if (on) set.add(c.id); else set.delete(c.id);
+      c.legacy.forEach((x) => set.delete(x));
+    });
+    return known.filter((k) => set.has(k)).concat(cur.filter((k) => known.indexOf(k) < 0 && set.has(k)));
+  }
+
+  // Mục chưa cấp cho tài khoản thường nào (đang hoạt động) và cũng không có trong mặc định cho tài khoản mới
+  // = thường là mục mới thêm vào web sau khi các tài khoản được cấp quyền. Trả các cột đó (không tự cấp cho ai).
+  function ungranted(rows, defaults) {
+    const users = (rows || []).filter((r) => r && r.role !== 'admin' && r.status === 'active');
+    return permColumns().filter((c) => !hasPerm(defaults, c.id) && !users.some((r) => hasPerm(r.pages, c.id)));
+  }
+
   // Các trang trong PAGES tài khoản được mở, theo thứ tự thanh điều hướng.
   function allowedPages(profile) {
     return PAGES.filter((p) => canOpen(profile, p.id));
@@ -536,6 +579,10 @@ window.VST = window.VST || {};
     marketsOf: marketsOf,
     canOpen: canOpen,
     allowedPages: allowedPages,
+    permColumns: permColumns,
+    hasPerm: hasPerm,
+    nextPerms: nextPerms,
+    ungranted: ungranted,
     isPaletteKey: isPaletteKey,
     isHelpKey: isHelpKey,
     tabKey: tabKey,

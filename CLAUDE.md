@@ -857,10 +857,12 @@ sau này mở rộng nhiều người dùng có đăng nhập.
 - Bảng `profiles`: `role` ∈ admin/user, `status` ∈ pending/active/locked. Người mới luôn là `pending`.
 - **Quyền từng mục**: `profiles.pages` (text[]) = id các trang trong `PAGES` tài khoản được mở; admin luôn mở mọi mục.
   Tài khoản mới nhận `page_defaults.pages` (một dòng, trigger `profiles_default_pages`). Admin tích chọn ở trang Quản trị
-  (bảng `#perm`: mỗi tài khoản một dòng, mỗi mục một cột, dòng đầu = mặc định; lưu ngay khi bấm). Trình duyệt: `VST.auth.canOpen(profile, id)`,
+  (bảng `#perm`: mỗi tài khoản một dòng, mỗi mục một cột = `VST.auth.permColumns()` — trang gốc, trang con có `perm` không có cột riêng mà ghi ở
+  `#perm-extras` "mở kèm"; dòng đầu = mặc định; lưu ngay khi bấm qua `VST.auth.nextPerms` (bỏ tích một cột gỡ luôn mục cũ đã gộp vào nó, vd. backtest/signals/scan/daily của Quant);
+  ô tích hiện theo `VST.auth.hasPerm` (tính cả mục cũ); `#perm-missing` báo mục chưa cấp cho tài khoản thường nào và chưa có trong mặc định = `VST.auth.ungranted`, không tự cấp). Trình duyệt: `VST.auth.canOpen(profile, id)`,
   `VST.auth.allowedPages(profile)` (thanh điều hướng, tìm nhanh, lối tắt Tổng quan; `guard()` đẩy trang chưa được cấp về khung, khung báo bằng `.toast`).
   Máy chủ: hàm `public.has_page('<id>')` trong RLS — `stock_comments` = `dashboard`, `paper_portfolios`, `paper_contest_entries`, `paper_contest_orders` = `paper`, `quant_strategies` = `quant`,
-  `temple_prayers` = `temple`, `vn_macro` = `macro`; edge function `vst-ticks`, `vst-val` cần `overview` hoặc `dashboard`, `vst-macro` cần `macro`.
+  `temple_prayers` = `temple`, `vn_macro` = `macro`; edge function `vst-ticks`, `vst-val` cần `overview` hoặc `dashboard`, `vst-macro` cần `macro`, `vst-us` cần `us` hoặc `dashboard`; `paper_contest_entries` thị trường Mỹ cần thêm `us`.
   Dữ liệu lấy thẳng từ nguồn công khai (VNDirect, SSI…) không chặn được ở máy chủ, chỉ ẩn trang.
   **Thêm trang mới vào `PAGES`**: tài khoản thường chưa thấy cho đến khi admin tích cấp (hoặc thêm id vào `pages`/`page_defaults` bằng migration);
   bảng/hàm Supabase riêng của trang mới phải kiểm `has_page('<id>')`. Kiểm thử: `node tests/permissions.test.js`.
