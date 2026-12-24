@@ -224,6 +224,7 @@ window.VST = window.VST || {};
       this.dirty = false;
       if (this.mode === 'symbol') this.computeSym(); else this.computeMarket();
       this.render();
+      if (this.o.onResult) this.o.onResult(this.res); // ví dụ bản tin thị trường dùng điểm này: viết lại cho khớp thẻ
     }
 
     computeSym() {

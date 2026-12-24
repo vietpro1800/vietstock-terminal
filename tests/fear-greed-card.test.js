@@ -50,6 +50,15 @@
     eq(x.card.live, null);
   });
 
+  await test('onResult: báo mỗi lần điểm tính lại (để bản tin viết lại cùng số với thẻ)', async function () {
+    at('2026-12-24T08:50');
+    const got = [];
+    const x = make({ onResult: (r) => got.push(r) });
+    await x.card.load(); x.card.setStore(store());
+    ok(got.length >= 2, 'gọi sau khi có nến và sau khi có kho giá: ' + got.length);
+    ok(got[got.length - 1] === x.card.res, 'đưa kết quả mới nhất');
+  });
+
   await test('trong phiên: ngày hôm nay, đủ 6 thành phần, điểm đổi theo giá realtime, có giờ', async function () {
     at('2026-12-24T10:35');
     const x = make();
