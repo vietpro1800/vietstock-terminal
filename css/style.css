@@ -1485,6 +1485,9 @@ select.input { appearance: none; padding-right: 32px;
 .qt-cond > .qt-del { grid-column: 2; grid-row: 1 / span 3; align-self: center; padding: 0; min-width: 40px; }
 .qt-operand { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .qt-operand select { flex: 1; min-width: 0; }
+/* Vế phải có cả số phiên và hệ số nhân (Đỉnh N phiên trước × 1): ô chọn lên dòng riêng, không bị bóp còn "Đỉnh N p". */
+.qt-operand:has(.qt-num ~ .qt-num) { flex-wrap: wrap; }
+.qt-operand:has(.qt-num ~ .qt-num) select { flex: 1 1 100%; }
 .qt-num { width: 72px; flex: none; }
 .qt-const { width: 96px; }
 .qt-mult { color: var(--text-dim); font-size: 13px; }
