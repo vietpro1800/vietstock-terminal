@@ -131,18 +131,13 @@ VST.auth.guard().then(function (ctx) {
     const names = VST.companyNames ? VST.companyNames.all() : {};
     $('pb-search-list').innerHTML = allSymbols().map((s) => '<option value="' + s + '"' + (names[s] ? ' label="' + esc(names[s]) + '"' : '') + '>').join('');
   }
-  // Chữ gõ không phải mã: tìm theo tên công ty (không dấu) → mã khớp đầu tên trước, rồi mã có tên chứa cụm từ.
+  // Chữ gõ không phải mã đã biết: tìm theo tên công ty (VST.companyNames.find).
   function byName(text) {
     const raw = String(text || '').trim();
     if (!raw || !VST.companyNames) return null;
     const ok = {};
     allSymbols().forEach((s) => { ok[s] = true; });
-    if (ok[raw.toUpperCase()] || raw.length < 3) return null; // đúng một mã đã biết: giữ nguyên
-    const fold = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().trim();
-    const q = fold(raw), names = VST.companyNames.all();
-    const hits = Object.keys(names).filter((s) => ok[s] && fold(names[s]).indexOf(q) >= 0);
-    hits.sort((a, b) => (fold(names[a]).indexOf(q) === 0 ? 0 : 1) - (fold(names[b]).indexOf(q) === 0 ? 0 : 1) || (a < b ? -1 : 1));
-    return hits[0] || null;
+    return ok[raw.toUpperCase()] ? null : VST.companyNames.find(raw, ok);
   }
 
   function setGroup(id) {

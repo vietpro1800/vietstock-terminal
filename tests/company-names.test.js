@@ -30,4 +30,17 @@ test('companyNames.get khi chưa tải: null', function () {
   assert.strictEqual(VST.companyNames.get('HPG'), null);
 });
 
-console.log(n + '/3 đạt');
+test('companyNames.find: khớp đầu tên trước, rồi đầu một từ, tên ngắn hơn, giới hạn theo allow', function () {
+  const keep = VST.companyNames.all;
+  VST.companyNames.all = () => ({ HPG: 'Tập đoàn Hòa Phát', HPX: 'Đầu tư Hải Phát', VNM: 'Vinamilk', HSG: 'Tôn Hoa Sen', ABC: 'Công ty Hòa Phát Mới' });
+  try {
+    assert.strictEqual(VST.companyNames.find('hoa phat'), 'HPG', 'cùng hạng → tên ngắn hơn');
+    assert.strictEqual(VST.companyNames.find('tap doan hoa'), 'HPG');
+    assert.strictEqual(VST.companyNames.find('VINAMILK'), 'VNM');
+    assert.strictEqual(VST.companyNames.find('hoa phat', { HPG: true }), 'HPG', 'chỉ mã được phép');
+    assert.strictEqual(VST.companyNames.find('hp'), null, 'dưới 3 ký tự');
+    assert.strictEqual(VST.companyNames.find('xyz'), null);
+  } finally { VST.companyNames.all = keep; }
+});
+
+console.log(n + '/4 đạt');

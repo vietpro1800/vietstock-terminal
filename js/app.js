@@ -991,7 +991,12 @@ VST.auth.guard().then(function (ctx) {
     const input = $('wl-input'), msg = $('wl-msg');
     form.addEventListener('submit', function (e) {
       e.preventDefault();
-      const sym = canonical(String(input.value || '').trim().toUpperCase());
+      let sym = canonical(String(input.value || '').trim().toUpperCase());
+      // Gõ tên công ty ("hoa phat") → mã khớp (VST.companyNames), khi chữ gõ không phải mã đã biết.
+      if (VST.universe && VST.universe.info && !VST.universe.info[sym] && !assetOf(sym) && VST.companyNames) {
+        const byName = VST.companyNames.find(input.value, VST.universe.info);
+        if (byName) sym = byName;
+      }
       const known = !VST.universe || !VST.universe.info || VST.universe.info[sym] || assetOf(sym) || /^VN30F/.test(sym) ||
         cfg.priceboard.indices.some((ix) => ix.symbol === sym);
       const r = known ? WL.add(wl.list, sym) : { list: wl.list, error: 'Không tìm thấy mã ' + sym + '.' };
