@@ -1739,7 +1739,8 @@ window.VST = window.VST || {};
   //   0. Máy chủ trung gian Supabase Edge Function `vst-val` (supabase/functions/vst-val, gọi hộ Vietcap IQ; cần đăng nhập, gửi
   //      access token + publishable key như vst-ticks; VST.config.valHistory). Cổ phiếu: bội số 4 quý gần nhất cuối mỗi quý từ ~2018
   //      → EPS, BVPS, SPS, CFPS mỗi cổ phiếu (theo số CP hiện tại, `parseVietcap`); VN-Index: P/E theo ngày từ 2009, P/B từ ~2016.
-  // Các nguồn sau CHƯA KIỂM CHỨNG gọi được từ trình duyệt (TCBS đã đóng API công khai cuối 2026), giữ làm dự phòng:
+  // Các nguồn dự phòng sau (kiểm 24/12/2026 trên trình duyệt: VNDirect có P/E, P/B theo ngày từ 12/2017 cho cổ phiếu, rỗng với VNINDEX;
+  // TCBS tcanalysis trả 404 "Service not found" — đã đóng API công khai):
   //   1. API finfo VNDirect /v4/ratios (lịch sử theo ngày của itemCode 51006 = P/E, 51012 = P/B, cùng hệ thống ratios/latest;
   //      2 tên miền, 2 kiểu tham số); VN-Index dùng mã VNINDEX. Bội số theo ngày → số liệu mỗi cổ phiếu = giá điều chỉnh / bội số,
   //      khớp với giá đã điều chỉnh của biểu đồ.
