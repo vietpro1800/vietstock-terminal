@@ -968,6 +968,11 @@ VST.auth.guard().then(function (ctx) {
       const byName = VST.companyNames.find(raw, VST.universe.info);
       if (byName) sym = byName;
     }
+    // Rồi tên tài sản thế giới ("vàng" → XAUUSD, "bitcoin" → BTCUSD, "apple" → AAPL).
+    if (VST.universe && VST.universe.info && !VST.universe.info[sym] && !assetOf(sym) && VST.assets && VST.assets.worldByName) {
+      const w = VST.assets.worldByName(raw);
+      if (w) sym = w;
+    }
     const msg = $('cmp-panel').querySelector('.cmp-note');
     if (!SYMBOL_RE.test(sym)) { msg.textContent = 'Mã không hợp lệ.'; return false; }
     if (sym === cur().symbol) { msg.textContent = sym + ' là mã đang xem.'; return false; }
