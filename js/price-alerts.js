@@ -81,7 +81,15 @@ VST.priceAlerts = (function () {
     return parseFloat(t);
   }
 
-  return { OPS: OPS, MAX: MAX, clean: clean, normalize: normalize, check: check, describe: describe, inThousands: inThousands, dotDecimal: dotDecimal, op: (id) => BY_ID[id] || null };
+  // Ngược lại, cho ô đọc số kiểu tiếng Anh (Chứng khoán Mỹ: "1.700" → 1,7): mã giá quanh 1.700 USD thì đó là dấu chấm nghìn → 1700.
+  function dotThousands(a, raw, price) {
+    const t = String(raw == null ? '' : raw).trim();
+    if (!a || !BY_ID[a.op] || BY_ID[a.op].unit !== 'price' || !(price > 0) || !/^[1-9]\d{0,2}\.\d{3}$/.test(t)) return null;
+    const v = Number(t.replace('.', '')), k = v / price;
+    return a.value / price <= 1 / 200 && k >= 1 / 3 && k <= 3 ? v : null;
+  }
+
+  return { OPS: OPS, MAX: MAX, clean: clean, normalize: normalize, check: check, describe: describe, inThousands: inThousands, dotDecimal: dotDecimal, dotThousands: dotThousands, op: (id) => BY_ID[id] || null };
 })();
 
 if (typeof module !== 'undefined') module.exports = VST.priceAlerts;
