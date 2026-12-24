@@ -92,6 +92,12 @@ test('top tăng giảm bỏ cổ phiếu dưới 1 USD', function () {
   eq(M.movers(rows, 'mcap', 1)[0].ticker, 'C');
 });
 
+test('worldByName: Forex, vàng, coin trước, rồi cổ phiếu Mỹ', function () {
+  const A = VST.assets, cases = { bitcoin: 'BTCUSD', 'yên nhật': 'USDJPY', euro: 'EURUSD', 'vàng': 'XAUUSD', apple: 'AAPL', microsoft: 'MSFT' };
+  Object.keys(cases).forEach((q) => { if (A.worldByName(q) !== cases[q]) throw new Error(q + ' → ' + A.worldByName(q)); });
+  if (A.worldByName('eu') !== null || A.worldByName('hoa phat') !== null) throw new Error('chữ quá ngắn / tên công ty Việt Nam phải ra null');
+});
+
 test('usByName: tìm mã Mỹ theo tên công ty', function () {
   const A = VST.assets, cases = { apple: 'AAPL', 'Apple Inc.': 'AAPL', microsoft: 'MSFT', 'coca cola': 'KO', nvidia: 'NVDA', 'dow jones': 'DJI' };
   Object.keys(cases).forEach((q) => { if (A.usByName(q) !== cases[q]) throw new Error(q + ' → ' + A.usByName(q)); });
