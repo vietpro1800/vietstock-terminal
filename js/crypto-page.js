@@ -224,7 +224,8 @@ VST.auth.guard().then(function (ctx) {
           $('cr-rows').innerHTML = '<tr><td colspan="11" class="cr-empty dim">' + esc(e.message) + '</td></tr>';
           $('cr-movers').innerHTML = '<p class="cr-wait dim">' + esc(e.message) + '</p>';
           $('cr-heat').innerHTML = '<p class="cr-wait dim">' + esc(e.message) + '</p>';
-          VST.ui.boxesFailed(['cr-cap', 'cr-comp', 'cr-breadth', 'cr-cats'], 'Chưa tải được danh sách coin.');
+          // Mùa altcoin, Độ rộng cần danh sách coin: không có thì báo luôn thay vì đứng ở "Đang tải…" (thử lại khi danh sách về).
+          VST.ui.boxesFailed(['cr-cap', 'cr-comp', 'cr-breadth', 'cr-cats', 'cr-alt', 'cr-bav'], 'Chưa tải được danh sách coin.');
           showNotice('Chưa tải được danh sách coin: ' + e.message);
         }
         throw e;
