@@ -16,6 +16,10 @@
       const out = [{ id: 'sector', label: '16 ngành', items: secs.map(function (s) { return 'S:' + s.id; }).concat('VNINDEX') },
         { id: 'global', label: 'Liên thị trường', items: ['VNINDEX', 'SPX', 'XAUUSD', 'BTCUSD', 'USOIL', 'USDCNY', 'EURUSD', 'USDJPY'], freq: 'W' },
         { id: 'big', label: 'Vốn hóa lớn', items: ['VCB', 'BID', 'TCB', 'VPB', 'MBB', 'HPG', 'FPT', 'VHM', 'VIC', 'MWG', 'GAS', 'VNM', 'SSI', 'MSN'] }];
+      // Danh mục theo dõi chung (Bảng giá, Đồ thị kỹ thuật): cổ phiếu VN trong danh mục, tối đa MAX − 1 mã kèm VN-Index.
+      const info = VST.universe && VST.universe.info;
+      const mine = VST.watchStore ? VST.watchStore.list().filter(function (x) { return info ? !!info[x] : /^[A-Z0-9]{3}$/.test(x); }) : [];
+      if (mine.length >= 2) out.push({ id: 'watch', label: '★ Danh mục theo dõi', items: mine.slice(0, MAX - 1).concat('VNINDEX') });
       ['bank', 'sec', 'realestate', 'steel', 'oil'].forEach(function (id) {
         const s = secs.filter(function (x) { return x.id === id; })[0];
         if (s) out.push({ id: id, label: s.name.replace(' & Bảo hiểm', '').replace(' & Vật liệu', ''), items: s.symbols.slice(0, 12).concat('VNINDEX') });
