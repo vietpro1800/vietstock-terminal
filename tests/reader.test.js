@@ -158,6 +158,10 @@ test('mục Mã theo dõi: tin nhắc tới mã hoặc tên thương hiệu', fu
   eq(r.map((x) => x.title).join('|'), 'HPG báo lãi quý 4|Hòa Phát mở rộng Dung Quất');
   eq(rd.filter(items, { cat: 'watch', watch: [], names: {} }).length, 0);
   eq(rd.mentions(items[3], ['VIC'], { VIC: 'vingroup' }), true);
+  // Mã trùng từ thường: chỉ khớp khi viết hoa đứng riêng.
+  eq(rd.mentions({ title: 'Hai phiên tăng liên tiếp, nhà đầu tư bán ròng', summary: '' }, ['HAI', 'BAN'], {}), false);
+  eq(rd.mentions({ title: 'Cổ phiếu HAI tăng trần', summary: '' }, ['HAI'], {}), true);
+  eq(rd.mentions({ title: 'Lãi ròng (HPG) quý 4', summary: '' }, ['HPG'], {}), true);
 });
 
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');

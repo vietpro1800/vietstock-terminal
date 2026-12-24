@@ -170,11 +170,15 @@
 
   // Lọc: cat ('all' hoặc id mục), sources (Set id báo đang bật, null = tất cả), q (mọi từ phải có, không phân biệt dấu).
   // Tin nhắc tới một trong các mã (đúng cả chữ, "HPG" không khớp "HPGX") hoặc tên thương hiệu của mã (names[mã], đã bỏ dấu).
+  // Mã viết HOA đứng riêng ("HPG", "(HPG)"): so trên chữ gốc để mã trùng từ thường ("HAI", "BAN", "MUA") không khớp nhầm
+  // với "hai", "bán", "mua" trong câu. Tên thương hiệu so không dấu, không phân biệt hoa thường.
   function mentions(it, syms, names) {
+    const raw = ' ' + String(it.title || '') + ' ' + String(it.summary || '') + ' ';
+    const words = ' ' + raw.split(/[^A-Za-z0-9\u00C0-\u1EF9]+/).join(' ') + ' ';
     const text = ' ' + fold(it.title + ' ' + it.summary).replace(/[^a-z0-9]+/g, ' ') + ' ';
     return (syms || []).some(function (s) {
-      const k = fold(s);
-      if (text.indexOf(' ' + k + ' ') >= 0) return true;
+      const k = String(s).toUpperCase();
+      if (words.indexOf(' ' + k + ' ') >= 0) return true;
       const n = names && names[s];
       return !!n && text.indexOf(' ' + n + ' ') >= 0;
     });
