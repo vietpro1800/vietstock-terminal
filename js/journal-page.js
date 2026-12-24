@@ -492,8 +492,7 @@ VST.auth.guard().then(function () {
     f.arrayBuffer().then((b) => {
       const u = new Uint8Array(b);
       if (u[0] === 0x50 && u[1] === 0x4b) { done(null, 'Đây là file Excel. Hãy lưu lại thành CSV, hoặc chép bảng rồi dán vào ô bên dưới.'); return; }
-      const enc = u[0] === 0xff && u[1] === 0xfe ? 'utf-16le' : 'utf-8';
-      done(new TextDecoder(enc).decode(u));
+      done(J.decodeBytes(u)); // UTF-8, UTF-16 hoặc Windows-1258 (CSV lưu từ Excel tiếng Việt)
     }).catch(() => done(null, 'Không đọc được file này.'));
   }
   function previewImport(text) {

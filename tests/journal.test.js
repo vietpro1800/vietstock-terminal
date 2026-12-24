@@ -134,5 +134,16 @@ test('Giá điền lại vào ô đọc ra đúng số cũ', () => {
   near(J.parsePrice('350', { cw: true }), 0.35, 1e-9);
 });
 
+test('decodeBytes: CSV lưu từ Excel tiếng Việt (Windows-1258) và UTF-8 có BOM đều nhập được', () => {
+  const ansi = Uint8Array.from([77,97,222,32,67,75,44,78,103,224,121,32,71,68,44,77,117,97,47,66,225,110,44,75,104,244,236,105,32,108,253,245,242,110,103,44,71,105,225,32,107,104,245,236,112,10,72,80,71,44,48,50,47,49,50,47,50,48,50,54,44,77,117,97,44,49,48,48,48,44,50,53,46,52,10]);
+  const t = J.decodeBytes(ansi);
+  assert.strictEqual(t.split('\n')[0], 'Mã CK,Ngày GD,Mua/Bán,Khối lượng,Giá khớp');
+  const r = J.parseCsv(t, [], Date.now());
+  assert(!r.error && r.fills.length === 1 && r.fills[0].sym === 'HPG' && r.fills[0].qty === 1000, JSON.stringify(r));
+  const utf8 = Uint8Array.from(Buffer.from('\ufeffNgày,Mã\n', 'utf8'));
+  assert.strictEqual(J.decodeBytes(utf8), 'Ngày,Mã\n');
+  assert.strictEqual(J.decodeBytes(Uint8Array.from(Buffer.from('\ufeffMã', 'utf16le'))), 'Mã');
+});
+
 console.log(pass + ' đạt, ' + fail + ' lỗi');
 if (fail) process.exit(1);

@@ -143,5 +143,13 @@
     return { state: st, at: typeof raw.at === 'string' ? raw.at.slice(0, 10) : '', lost: raw.fills.length - st.fills.length };
   }
 
-  Object.assign(J, { HEAD: HEAD, toCsv: toCsv, tradesCsv: tradesCsv, table: table, parseCsv: parseCsv, backup: backup, restore: restore });
+  // Chữ của file CSV: UTF-8 (có hoặc không BOM), UTF-16 (BOM FF FE); file Excel tiếng Việt lưu "CSV" thường theo bảng mã
+  // Windows-1258 (dấu tách rời) — không đọc được theo UTF-8 thì đọc theo Windows-1258 rồi ghép dấu (NFC).
+  function decodeBytes(u) {
+    if (u[0] === 0xff && u[1] === 0xfe) return new TextDecoder('utf-16le').decode(u);
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(u); } catch (e) { /* không phải UTF-8 */ }
+    try { return new TextDecoder('windows-1258').decode(u).normalize('NFC'); } catch (e) { return new TextDecoder('utf-8').decode(u); }
+  }
+
+  Object.assign(J, { HEAD: HEAD, decodeBytes: decodeBytes, toCsv: toCsv, tradesCsv: tradesCsv, table: table, parseCsv: parseCsv, backup: backup, restore: restore });
 })(typeof window !== 'undefined' ? window : globalThis);
