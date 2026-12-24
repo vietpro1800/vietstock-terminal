@@ -357,8 +357,8 @@ window.VST = window.VST || {};
   // chart: mã mở ở Đồ thị kỹ thuật khi vào từ thị trường này mà mã đang xem thuộc thị trường khác;
   // order (tùy chọn): thứ tự tab của thị trường (mặc định theo thứ tự PAGES).
   const MARKETS = [
-    { id: 'vn', label: 'Chứng khoán VN', short: 'Chứng khoán', home: 'overview', dock: ['overview', 'priceboard', 'dashboard', 'reader'], chart: 'VNINDEX' },
-    { id: 'fx', label: 'Forex & Vàng', short: 'Forex & Vàng', home: 'forex', dock: ['forex', 'dashboard', 'fx-quant', 'reader'], chart: 'XAUUSD',
+    { id: 'vn', label: 'Chứng khoán VN', short: 'CK VN', home: 'overview', dock: ['overview', 'priceboard', 'dashboard', 'reader'], chart: 'VNINDEX' },
+    { id: 'fx', label: 'Forex & Vàng', short: 'Forex', home: 'forex', dock: ['forex', 'dashboard', 'fx-quant', 'reader'], chart: 'XAUUSD',
       order: ['forex', 'dashboard', 'fx-quant', 'fx-patterns', 'fx-lab', 'reader', 'macro'] },
     { id: 'cr', label: 'Coin', short: 'Coin', home: 'crypto', dock: ['crypto', 'dashboard', 'cr-quant', 'reader'], chart: 'BTCUSD',
       order: ['crypto', 'dashboard', 'cr-quant', 'cr-patterns', 'cr-lab', 'reader'] },
