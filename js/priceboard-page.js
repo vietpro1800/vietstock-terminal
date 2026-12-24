@@ -242,6 +242,7 @@ VST.auth.guard().then(function (ctx) {
     undo.type = 'button'; undo.className = 'wl-undo'; undo.textContent = 'Hoàn tác';
     undo.addEventListener('click', function () {
       state.watchlist = WS.list();
+      if (state.watchlist.indexOf(s) < 0 && !WS.hasRoom(state.watchlist)) { showNotice('Danh mục đã đủ ' + WS.MAX + ' mã, chưa đưa ' + s + ' lại được.'); return; }
       if (state.watchlist.indexOf(s) < 0) { state.watchlist.splice(Math.min(i, state.watchlist.length), 0, s); WS.save(state.watchlist); }
       if (state.group === 'mine') showGroup(); else table.refreshPins();
     });
