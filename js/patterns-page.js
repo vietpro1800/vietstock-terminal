@@ -549,7 +549,10 @@ VST.auth.guard().then(function (ctx) {
     state.shown = 0;
     $('ptn-tbody').innerHTML = ''; $('ptn-cards').innerHTML = '';
     if (!state.list.length) {
-      const msg = state.loading ? 'Đang quét, kết quả sẽ hiện dần…' : 'Không có mã nào khớp bộ lọc. Thử nới số ' + T('phiên') + ', hạ điểm tin cậy hoặc chọn thêm mẫu.';
+      // Chưa quét được mã nào (tải nến lỗi hết): nói đúng lý do thay vì gợi ý nới bộ lọc.
+      const msg = state.loading ? 'Đang quét, kết quả sẽ hiện dần…'
+        : !state.rows.length && state.failed.length ? 'Chưa tải được giá nến nên chưa quét được mã nào. Bấm "Tải lại" để thử lại.'
+          : 'Không có mã nào khớp bộ lọc. Thử nới số ' + T('phiên') + ', hạ điểm tin cậy hoặc chọn thêm mẫu.';
       if (state.view === 'table') $('ptn-tbody').innerHTML = '<tr><td colspan="9" class="ptn-empty">' + msg + '</td></tr>';
       else $('ptn-cards').innerHTML = '<p class="ptn-empty">' + msg + '</p>';
       $('ptn-more').hidden = true;
