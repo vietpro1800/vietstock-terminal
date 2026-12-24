@@ -77,14 +77,18 @@
     return words.every(function (w) { return isCode(w); }) ? words : null;
   }
 
-  // Thêm nhiều mã lên đầu theo thứ tự đưa vào (mã đã có giữ chỗ cũ). Trả { list, added }. Hàm thuần.
+  // Thêm nhiều mã lên đầu theo thứ tự đưa vào (mã đã có giữ chỗ cũ). Danh mục đầy thì không thêm nữa (không đẩy mã cũ
+  // ở cuối ra ngoài). Trả { list, added, full: số mã chưa thêm được vì đã đủ MAX }. Hàm thuần.
   function addFront(l, syms) {
-    const base = norm(l), added = [];
-    norm(syms).forEach(function (s) { if (base.indexOf(s) < 0) added.push(s); });
-    return { list: added.concat(base).slice(0, MAX), added: added.slice(0, Math.max(0, MAX - base.length)) };
+    const base = norm(l), fresh = [];
+    norm(syms).forEach(function (s) { if (base.indexOf(s) < 0) fresh.push(s); });
+    const added = fresh.slice(0, Math.max(0, MAX - base.length));
+    return { list: added.concat(base), added: added, full: fresh.length - added.length };
   }
+  // Còn chỗ thêm một mã không (danh mục chưa đủ MAX).
+  function hasRoom(l) { return norm(l).length < MAX; }
 
   migrate((function () { try { return window.localStorage; } catch (e) { return null; } })(), defaults());
 
-  VST.watchStore = { KEY: KEY, OLD_KEY: OLD_KEY, FLAG: FLAG, MAX: MAX, norm: norm, merge: merge, migrate: migrate, list: list, save: save, isVn: isVn, vnOnly: vnOnly, split: split, addFront: addFront };
+  VST.watchStore = { KEY: KEY, OLD_KEY: OLD_KEY, FLAG: FLAG, MAX: MAX, norm: norm, merge: merge, migrate: migrate, list: list, save: save, isVn: isVn, vnOnly: vnOnly, split: split, addFront: addFront, hasRoom: hasRoom };
 })();

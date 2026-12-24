@@ -46,5 +46,12 @@ const code = (w) => ['HPG', 'FPT', 'VNM'].indexOf(w.toUpperCase()) >= 0;
 eq(W.split('HPG, FPT;VNM', code), ['HPG', 'FPT', 'VNM'], 'tách dấu phẩy');
 eq(W.split('hoa phat', code), null, 'tên công ty có dấu cách');
 eq(W.split('hpg fpt', code), ['hpg', 'fpt'], 'mã cách nhau bằng dấu cách');
-eq(W.addFront(['FPT', 'ACB'], ['hpg', 'FPT', 'VNM']), { list: ['HPG', 'VNM', 'FPT', 'ACB'], added: ['HPG', 'VNM'] }, 'thêm lên đầu, giữ thứ tự dán');
+eq(W.addFront(['FPT', 'ACB'], ['hpg', 'FPT', 'VNM']), { list: ['HPG', 'VNM', 'FPT', 'ACB'], added: ['HPG', 'VNM'], full: 0 }, 'thêm lên đầu, giữ thứ tự dán');
+// Danh mục gần đầy: chỉ thêm đủ chỗ, không đẩy mã cũ ở cuối ra ngoài.
+const many = []; for (let i = 0; i < W.MAX - 1; i++) many.push('M' + String(i).padStart(3, '0'));
+const r99 = W.addFront(many, ['HPG', 'VNM']);
+eq([r99.list.length, r99.added, r99.full, r99.list[0], r99.list[r99.list.length - 1]], [W.MAX, ['HPG'], 1, 'HPG', many[many.length - 1]], 'đầy thì dừng, giữ mã cuối');
+const r100 = W.addFront(r99.list, ['VNM']);
+eq([r100.list, r100.added, r100.full], [r99.list, [], 1], 'đã đủ: không đổi danh mục');
+eq([W.hasRoom(many), W.hasRoom(r99.list)], [true, false], 'hasRoom');
 console.log('watch-store ok');
