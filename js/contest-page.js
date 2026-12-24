@@ -244,12 +244,15 @@
     function onQuote(q) {
       if (!(q.price > 0)) return;
       state.prices[q.symbol] = q.price;
+      // Mã đang nhập ở ô đặt lệnh có giá realtime mới: tính lại ô ước tính (trước đó có thể đang dùng giá đóng cửa cũ).
+      if (q.symbol === normSym($('ct-sym').value)) state.estDirty = true;
       if (state.dirty) return;
       state.dirty = true;
       requestAnimationFrame(function () {
         state.dirty = false;
         if (state.season === state.current) compute(state.current);
         renderAll(true);
+        if (state.estDirty) { state.estDirty = false; estimate(); }
       });
     }
 
@@ -599,7 +602,7 @@
       const mine = myRow(state.season);
       const av = mine && mine.result ? C.available(mine.result, MKT) : null;
       const parts = [];
-      if (price) parts.push('Giá ' + fmtPrice(price));
+      if (price) parts.push((state.prices[sym] > 0 ? 'Giá ' : 'Giá gần nhất ') + fmtPrice(price));
       if (price && qty > 0) {
         const c = state.side === 'buy' ? C.costBuy(price, qty, R) : C.proceedsSell(price, qty, R);
         parts.push('≈ ' + fmtMoney(c.value) + (state.side === 'buy' ? ' + phí ' + fmtMoney(c.fee) : ' − phí, thuế ' + fmtMoney(c.fee + c.tax)));
