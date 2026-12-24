@@ -82,7 +82,8 @@ window.VST = window.VST || {};
         (amp >= 0.004 ? (pos >= 0.8 ? (d.live ? ', đang ở sát mức cao nhất phiên' : ', đóng cửa gần mức cao nhất phiên') : pos <= 0.2 ? (d.live ? ', đang ở sát mức thấp nhất phiên' : ', đóng cửa gần mức thấp nhất phiên') : '') : '') + '.';
     }
     const rest = d.indices.slice(1).filter((x) => x && x.price > 0 && x.pct != null);
-    if (rest.length) s += ' ' + join(rest.map((x) => x.name + ' ' + move(x.pct) + ' ' + (Math.abs(x.pct) >= 0.0005 ? pc(x.pct) + ' ' : '') + (Math.abs(x.pct) >= 0.0005 ? (x.chg > 0 ? 'lên ' : 'xuống ') : 'ở ') + nf(x.price, 2))) + ' điểm.';
+    // Đã có chữ "tăng / giảm" thì % không kèm dấu (tránh "giảm −0,34%", "tăng +1,83%").
+    if (rest.length) s += ' ' + join(rest.map((x) => x.name + ' ' + move(x.pct) + ' ' + (Math.abs(x.pct) >= 0.0005 ? pc(x.pct).replace(/^[+−]/, '') + ' ' : '') + (Math.abs(x.pct) >= 0.0005 ? (x.chg > 0 ? 'lên ' : 'xuống ') : 'ở ') + nf(x.price, 2))) + ' điểm.';
     return s;
   }
 

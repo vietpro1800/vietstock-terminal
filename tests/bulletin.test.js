@@ -27,6 +27,12 @@ test('đủ 7 mục, số đúng, không có undefined / NaN / ký hiệu **', (
     'VIC (+3,20) và VCB (+1,10) điểm', 'Bất động sản (+2,10%)', 'bán ròng 350 tỷ đồng trên toàn thị trường, phiên thứ 4 liên tiếp bán ròng', 'FPT (120 tỷ đồng)', '62 điểm (tham lam)'].forEach((x) => assert.ok(t.includes(x), 'thiếu: ' + x + '\n' + t));
   ['full', 'para', 'list'].forEach((m) => assert.ok(!/undefined|NaN|null|\*\*/.test(B.toText(b, m))));
 });
+test('chỉ số phụ: đã có chữ tăng / giảm thì % không kèm dấu', () => {
+  const d = base(); d.indices.push({ name: 'UPCoM-Index', price: 110, chg: 2, pct: 0.0183 });
+  const t = B.toText(B.build(d), 'full');
+  assert.ok(t.includes('HNX-Index giảm nhẹ 0,19% xuống 260,11') && t.includes('tăng mạnh 1,83% lên 110,00'), t);
+  assert.ok(!/(giảm|tăng)( mạnh)? [+−]/.test(t));
+});
 test('thiếu số liệu thì bỏ mục, không đoán', () => {
   const d = base(); d.breadth = null; d.value = null; d.impact = null; d.movers = null; d.sectors = []; d.foreign = null; d.fg = null; d.mcc = null; d.ma50 = null; d.bars = [];
   const b = B.build(d);
