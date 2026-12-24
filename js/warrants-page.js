@@ -480,6 +480,8 @@ VST.auth.guard().then(function (ctx) {
     $('cwa-add').addEventListener('click', function () {
       const a = VST.priceAlerts.clean({ symbol: $('cwa-sym').value, op: $('cwa-op').value, value: parseFloat($('cwa-val').value), created: Date.now() });
       if (!a) { notice('Nhập mức giá lớn hơn 0.'); return; }
+      // Giá CW và cổ phiếu tính bằng đồng (thấp nhất 10 đồng). Gõ "1.250" theo kiểu Việt thì ô số hiểu là 1,25: báo lại thay vì đặt mức sai.
+      if (a.value < 10) { notice('Mức giá tính bằng đồng, ví dụ 1250. Không dùng dấu chấm ngăn hàng nghìn.'); return; }
       if (state.alerts.filter((x) => !x.firedAt).length >= VST.priceAlerts.MAX) { notice('Đã có ' + VST.priceAlerts.MAX + ' cảnh báo. Xóa bớt rồi đặt lại.'); return; }
       state.alerts = VST.priceAlerts.normalize([a].concat(state.alerts)); saveAlerts(); renderAlerts();
       if (typeof Notification !== 'undefined' && Notification.permission === 'default') Notification.requestPermission();
