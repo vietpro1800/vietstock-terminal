@@ -190,6 +190,7 @@ VST.auth.guard().then(function (ctx) {
       const u = await source.getHistoryBatch(unders, TF);
       unders.forEach((s) => { if (u[s] && u[s].bars) state.under[s] = u[s].bars; });
       if (!unders.some((s) => state.under[s])) throw (u[unders[0]] && u[unders[0]].error) || new Error('network');
+      state.failed = false;
       state.session = Math.max.apply(null, unders.map((s) => { const b = state.under[s]; return b ? b[b.length - 1].time : 0; }));
       fillSelects(terms); applyUnder(); compute(); render(); watch();
       // Giá từng CW: chia lô ≥ 100 mã để dùng chung bộ nhớ nến ngày, xong lô nào hiện lô đó. Mã cơ sở được giao dịch nhiều đi trước.
@@ -208,7 +209,10 @@ VST.auth.guard().then(function (ctx) {
     } catch (e) {
       setStatus('error', 'Lỗi tải giá');
       notice((e && e.name === 'DataError' && e.message) || 'Không tải được giá cổ phiếu cơ sở. Kiểm tra mạng rồi bấm Tải lại.');
-      if (!state.rows.length) { compute(); render(); }
+      // Ô tổng quan thôi chờ (hiện "—"), ô lọc Cơ sở / Tổ chức phát hành vẫn có danh sách theo điều khoản.
+      state.failed = true;
+      if (!state.rows.length) { fillSelects(activeTerms()); compute(); }
+      render();
     } finally {
       state.loading = false; updateLine();
       if (state.detail && !$('cwp-detail').open) openDetail(state.detail);
@@ -290,7 +294,7 @@ VST.auth.guard().then(function (ctx) {
     const ratio = W.median(state.rows.filter((r) => !r.ivWeak && r.iv > 0 && r.sigma > 0 && r.days >= 14).map((r) => r.iv / r.sigma));
     const best = state.rows.filter((r) => r.vol > 0 && r.price >= 50 && r.value >= 5e7).sort((a, b) => b.chg - a.chg)[0];
     const tile = (label, val, sub, c) => '<div class="cwp-tile"><span>' + label + '</span><b class="' + (c || '') + '">' + val + '</b><small>' + (sub || '&nbsp;') + '</small></div>';
-    const wait = '<i class="skeleton cwp-sk"></i>';
+    const wait = state.failed ? '—' : '<i class="skeleton cwp-sk"></i>';
     $('cwp-tiles').innerHTML =
       tile('Đang niêm yết', num(s.total) + ' mã', ready ? num(s.traded) + ' mã có giao dịch' : '') +
       tile('Giá trị giao dịch', ready ? money(s.value) : wait, ready ? 'phiên ' + dayText(state.session) : '') +
