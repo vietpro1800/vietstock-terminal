@@ -1,13 +1,12 @@
-// Kiểm thử khói trang Tử vi: chạy js/tuvi-service.js thật trên tuvi.html với DOM rút gọn (tests/mini-dom.js): node tests/tuvi-service.test.js
+// Kiểm thử khói dịch vụ tử vi trong Khấn mã: chạy js/tuvi-service.js thật trên temple.html (chế độ Tử vi) với DOM rút gọn (tests/mini-dom.js): node tests/tuvi-service.test.js
 // Đi qua đủ 16 mục khi chưa có / đã có ngày sinh, bấm cung lá số, đổi năm, đổi tháng lịch, gieo quẻ, nhập người thứ hai; mini-dom báo lỗi nếu HTML ghép hỏng.
 const fs = require('fs'), path = require('path'), assert = require('assert');
 const root = path.join(__dirname, '..');
-const D = require('./mini-dom')(fs.readFileSync(path.join(root, 'tuvi.html'), 'utf8'));
+const D = require('./mini-dom')(fs.readFileSync(path.join(root, 'temple.html'), 'utf8'));
 const G = globalThis;
 G.window = G; G.document = D.document; G.localStorage = D.localStorage; G.location = { search: '' }; G.print = () => {};
 ['tuvi', 'tuvi-pro', 'tuvi-more', 'numerology'].forEach((f) => require(path.join(root, 'js', f + '.js')));
 VST.escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-VST.auth = { guard: () => ({ then: (f) => f({ profile: { role: 'user', pages: ['temple'] } }) }), mountUserBar: () => {} };
 const $ = D.document.getElementById;
 let pass = 0, fail = 0;
 function test(name, fn) { try { fn(); pass++; } catch (e) { fail++; console.error('✗ ' + name + '\n  ' + (e.stack || e.message)); } }
@@ -17,7 +16,14 @@ const SECS = ['chart', 'reading', 'luck', 'life', 'year', 'sao', 'zodiac', 'cale
 const clean = () => { const t = $('tvs-body').textContent; assert(!/undefined|NaN|\[object|Không tính được/.test(t), 'nội dung lỗi: ' + t.slice(0, 300)); };
 
 require(path.join(root, 'js', 'tuvi-service.js'));
+assert.strictEqual(D.document.getElementById('tvs-root').hidden, true, 'chế độ Tử vi ẩn khi mới vào Khấn mã');
+VST.TuviService.start();
+VST.TuviService.start(); // gọi lần hai không vẽ lại
 
+test('tuvi.html cũ chuyển về Khấn mã chế độ Tử vi', () => {
+  const r = fs.readFileSync(path.join(root, 'tuvi.html'), 'utf8');
+  assert(r.indexOf("qs.set('tab', 'tuvi')") > 0 && r.indexOf("'temple.html?'") > 0 && r.indexOf("'index.html#temple?'") > 0);
+});
 test('Danh mục đủ 16 mục, chưa có ngày sinh thì mở form', () => {
   assert.strictEqual(D.document.querySelectorAll('#tvs-nav [data-sec]').length, 16);
   assert.strictEqual($('tvs-form').hidden, false);
