@@ -8,8 +8,9 @@
   const SYM_RE = /^[A-Z0-9]{2,12}$/;
   const WL_KEY = 'vst.board.v1', WL_MAX = 100, WL_RE = /^[A-Z0-9]{2,10}$/;
 
-  // Danh sách mục cho một mã theo thị trường của trang. Hàm thuần để kiểm thử.
-  function items(sym, market) {
+  // Danh sách mục cho một mã theo thị trường của trang. watched = mã đã có trong danh mục theo dõi (hiện "Bỏ khỏi…").
+  // Hàm thuần để kiểm thử.
+  function items(sym, market, watched) {
     const s = String(sym || '').trim().toUpperCase();
     if (!SYM_RE.test(s) || market === 'cr') return [];
     const q = encodeURIComponent(s);
@@ -18,7 +19,7 @@
     else if (market !== 'fx') {
       out.push({ id: 'overview', label: 'Tổng quan mã', url: 'overview.html?symbol=' + q });
       out.push({ id: 'analysis', label: 'Phân tích hội chẩn', url: 'dashboard.html?symbol=' + q + '&tab=analysis' });
-      if (WL_RE.test(s)) out.push({ id: 'watch', label: 'Thêm vào danh mục theo dõi' });
+      if (WL_RE.test(s)) out.push(watched ? { id: 'unwatch', label: 'Bỏ khỏi danh mục theo dõi' } : { id: 'watch', label: 'Thêm vào danh mục theo dõi' });
     }
     out.push({ id: 'lab', label: 'Khám nhanh (Phòng phân tích)', url: (market === 'us' ? 'us-lab' : market === 'fx' ? 'fx-lab' : 'lab') + '.html?symbol=' + q });
     out.push({ id: 'note', label: 'Ghi chú cho ' + s + '…' });
@@ -140,11 +141,9 @@
       else toast('Trình duyệt không cho sao chép.');
     } else if (it.id === 'note') {
       openNote(sym);
-    } else if (it.id === 'watch') {
-      let saved = null;
-      try { const v = JSON.parse(localStorage.getItem(WL_KEY)); saved = v && Array.isArray(v.list) ? v.list : null; } catch (e) { saved = null; }
-      const def = (VST.config && VST.config.boardSymbols) || [];
-      const r = addWatch(saved || def, sym);
+    } else if (it.id === 'watch' || it.id === 'unwatch') {
+      const cur = watchList();
+      const r = it.id === 'watch' ? addWatch(cur, sym) : { list: cur.filter((x) => x !== sym), msg: 'Đã bỏ ' + sym + ' khỏi danh mục theo dõi.' };
       try { localStorage.setItem(WL_KEY, JSON.stringify({ list: r.list })); } catch (e) { toast('Không lưu được danh mục (bộ nhớ trình duyệt đầy).'); return; }
       // Sự kiện storage chỉ tới các trang khác: báo cho chính trang này (Bảng giá, Đồ thị kỹ thuật, ngăn nổi) để đọc lại, khỏi ghi đè mất mã.
       try { window.dispatchEvent(new CustomEvent('vst:watch')); } catch (e) { /* bỏ qua */ }
@@ -192,9 +191,16 @@
     ta.setSelectionRange(ta.value.length, ta.value.length);
   }
 
+  function watchList() {
+    if (VST.watchStore) return VST.watchStore.list();
+    let saved = null;
+    try { const v = JSON.parse(localStorage.getItem(WL_KEY)); saved = v && Array.isArray(v.list) ? v.list : null; } catch (e) { saved = null; }
+    return saved || (VST.config && VST.config.boardSymbols) || [];
+  }
+
   function open(el, x, y) {
     const sym = String(symOf(el)).trim().toUpperCase();
-    const list = items(sym, market());
+    const list = items(sym, market(), watchList().indexOf(sym) >= 0);
     if (!list.length) return false;
     return showMenu(VST.assets && VST.assets.display ? VST.assets.display(sym) : sym, list, x, y, el, (it) => run(it, sym));
   }
