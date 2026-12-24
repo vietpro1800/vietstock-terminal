@@ -287,8 +287,9 @@ VST.auth.guard().then(function (ctx) {
     const box = $(id);
     box.querySelectorAll('button').forEach(function (b) {
       b.classList.toggle('active', Number(b.dataset[key]) === value);
+      b.setAttribute('aria-pressed', String(Number(b.dataset[key]) === value)); // trình đọc màn hình biết nút nào đang chọn
       b.addEventListener('click', function () {
-        box.querySelectorAll('button').forEach((x) => x.classList.toggle('active', x === b));
+        box.querySelectorAll('button').forEach((x) => { x.classList.toggle('active', x === b); x.setAttribute('aria-pressed', String(x === b)); });
         set(Number(b.dataset[key]));
       });
     });
@@ -2130,7 +2131,7 @@ VST.auth.guard().then(function (ctx) {
     $('qt-minvalue').value = c.minValue;
     $('qt-rankby').value = c.rankBy;
     state.period = c.period;
-    $('qt-period').querySelectorAll('button').forEach((b) => b.classList.toggle('active', Number(b.dataset.period) === c.period));
+    $('qt-period').querySelectorAll('button').forEach((b) => { b.classList.toggle('active', Number(b.dataset.period) === c.period); b.setAttribute('aria-pressed', String(Number(b.dataset.period) === c.period)); });
     runStrategy();
   }
 

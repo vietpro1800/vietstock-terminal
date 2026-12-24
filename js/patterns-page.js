@@ -726,7 +726,7 @@ VST.auth.guard().then(function (ctx) {
     const pc = (v) => pctText((v / h.entry - 1) * 100);
     box.innerHTML = headHtml + T(
       '<div class="ptn-dtabs" role="group" aria-label="Các mẫu của mã">' + x.list.map((q) => '<button type="button" class="ptn-tag ' + (q.hit.dir > 0 ? 'up' : 'down') + (q.hit.forming ? ' wait' : '') +
-        (q === x.cur ? ' on' : '') + '" data-hit="' + esc(keyOf(q.hit)) + '">' + esc(P.get(q.hit.id).label) + '</button>').join('') + '</div>' +
+        (q === x.cur ? ' on' : '') + '" aria-pressed="' + (q === x.cur) + '" data-hit="' + esc(keyOf(q.hit)) + '">' + esc(P.get(q.hit.id).label) + '</button>').join('') + '</div>' +
       '<div id="ptn-chart" class="ptn-chart"></div>' +
       '<p class="ptn-desc-p"><b>' + esc(p.label) + '</b>' + (h.forming ? ' (đang hình thành)' : (isW() ? ' tuần từ ' : ' ngày ') + date(h.t)) + (w[1] ? ', ' + w[1] : '') + '. ' + esc(p.desc) + (h.geo.label ? ' Lần này: ' + esc(h.geo.label) + '.' : '') + '</p>' +
       '<h3>Mức tham khảo theo hình</h3><div class="ptn-lv">' +

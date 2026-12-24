@@ -320,7 +320,7 @@ VST.auth.guard().then(function (ctx) {
 
   function renderTable() {
     const cols = COLSETS[state.cols].cols;
-    $('cwp-cols').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.cols === state.cols));
+    $('cwp-cols').querySelectorAll('button').forEach((b) => { b.classList.toggle('active', b.dataset.cols === state.cols); b.setAttribute('aria-pressed', String(b.dataset.cols === state.cols)); });
     $('cwp-presets').querySelectorAll('button').forEach((b) => { const on = b.dataset.preset === state.preset; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
     $('cwp-head').innerHTML = '<tr>' + cols.map(function (k) {
       const c = COL[k], on = state.sort.key === k;
