@@ -256,7 +256,12 @@
     const key = DOCK_ICON[id] ? id : id === 'us' ? 'overview' : String(id).replace(/^(fx|cr|us)-/, '');
     return '<svg viewBox="0 0 24 24" aria-hidden="true">' + (DOCK_ICON[key] || DOCK_ICON.page) + '</svg>';
   }
-  function shortLabel(p) { return p.id === 'dashboard' ? 'Đồ thị' : p.tab || p.label; }
+  // Nhãn ngắn ở thanh điều hướng dưới (điện thoại, 5 ô): tên dài bị cắt thành "Xếp hạng …", "Danh mục …".
+  const DOCK_SHORT = {
+    dashboard: 'Đồ thị', powerrank: 'Xếp hạng', paper: 'Danh mục', 'us-paper': 'Danh mục', journal: 'Nhật ký',
+    lab: 'Phân tích', 'fx-lab': 'Phân tích', 'cr-lab': 'Phân tích', 'us-lab': 'Phân tích', warrants: 'CW', 'us-heatmap': 'Bản đồ',
+  };
+  function shortLabel(p) { return DOCK_SHORT[p.id] || p.tab || p.label; }
 
   function setupDock() {
     const dock = $('shell-dock');
