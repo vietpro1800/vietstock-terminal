@@ -212,7 +212,10 @@
     l.forEach(function (t, i) {
       const n = plain(t.name), a = plain(t.aka), x = plain(t.text + ' ' + t.more), w = s.split(' ');
       const nk = n.replace(/[^a-z0-9]+/g, ''), sk = s.replace(/[^a-z0-9]+/g, ''); // "pe" khớp "P/E", "t2" khớp "T+2"
-      const r = n === s || (sk && nk === sk) ? 0 : n.indexOf(s) === 0 ? 1 : (' ' + n + ' ' + a).indexOf(' ' + s) >= 0 ? 2 : n.indexOf(s) >= 0 || a.indexOf(s) >= 0 ? 3 : w.every((y) => (n + ' ' + a).indexOf(y) >= 0) ? 4 : s.length > 2 && x.indexOf(s) >= 0 ? 5 : -1;
+      // Mã mục hoặc chữ viết tắt trong ngoặc khớp đúng ("ma" → Đường trung bình (MA), "cw" → Chứng quyền (CW)) cũng lên đầu;
+      // rồi tên có đúng cả từ đó; cùng mức thì giữ thứ tự danh sách ("bollinger" → Dải Bollinger rồi Bollinger %B).
+      const abbr = (t.name.match(/\(([^)]+)\)/) || [])[1], words = ' ' + n.replace(/[^a-z0-9%+]+/g, ' ') + ' ';
+      const r = n === s || (sk && nk === sk) || t.id === s || (abbr && plain(abbr) === s) ? 0 : words.indexOf(' ' + s + ' ') >= 0 ? 1 : n.indexOf(s) === 0 ? 1 : (' ' + n + ' ' + a).indexOf(' ' + s) >= 0 ? 2 : n.indexOf(s) >= 0 || a.indexOf(s) >= 0 ? 3 : w.every((y) => (n + ' ' + a).indexOf(y) >= 0) ? 4 : s.length > 2 && x.indexOf(s) >= 0 ? 5 : -1;
       if (r >= 0) out.push([r, i, t]);
     });
     return out.sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((q2) => q2[2]);
