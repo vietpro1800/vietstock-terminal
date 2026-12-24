@@ -55,6 +55,13 @@
   function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
   function fmt(v, d) { return v == null || !isFinite(v) ? '–' : Number(v).toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d }); }
   function cls(v) { return v == null || !isFinite(v) || Math.abs(v) < 1e-9 ? 'ref' : v > 0 ? 'up' : 'down'; }
+  // Cổ phiếu VN chạm trần / sàn: tím / xanh lam như Bảng giá (VST.priceboard, sàn theo VST.universe); còn lại theo +/-.
+  function rowCls(r) {
+    const base = cls(r.chg), pb = VST.priceboard, info = VST.universe && VST.universe.info && VST.universe.info[r.symbol];
+    if (!pb || !info || !(r.price > 0) || r.chg == null || !(r.price - r.chg > 0)) return base;
+    const ref = r.price - r.chg, lim = pb.priceLimits(ref, info.exchange);
+    return pb.priceClass(r.price, ref, lim.ceil, lim.floor) || base;
+  }
   function isStock(s) { return !!(VST.universe && VST.universe.info && VST.universe.info[s]); }
 
   function render() {
@@ -62,10 +69,10 @@
     const body = box.querySelector('tbody');
     const rs = rows(list, quotes);
     body.innerHTML = rs.length ? rs.map(function (r) {
-      const d = r.price != null && r.price >= 1000 ? 0 : 2;
+      const d = r.price != null && r.price >= 1000 ? 0 : 2, c = rowCls(r);
       return '<tr data-sym="' + esc(r.symbol) + '" tabindex="0"><td class="swl-s">' + esc(r.symbol) + '</td>' +
-        '<td class="num ' + cls(r.chg) + '">' + fmt(r.price, d) + '</td>' +
-        '<td class="num ' + cls(r.chg) + '">' + (r.pct == null ? '–' : (r.pct > 0 ? '+' : '') + fmt(r.pct, 2) + '%') + '</td>' +
+        '<td class="num ' + c + '">' + fmt(r.price, d) + '</td>' +
+        '<td class="num ' + c + '">' + (r.pct == null ? '–' : (r.pct > 0 ? '+' : '') + fmt(r.pct, 2) + '%') + '</td>' +
         '<td class="swl-del-c"><button type="button" class="swl-del" data-del="' + esc(r.symbol) + '" aria-label="Bỏ ' + esc(r.symbol) + ' khỏi danh mục">×</button></td></tr>';
     }).join('') : '<tr><td colspan="4"><p class="state-msg is-empty">Danh mục trống. Thêm mã ở Đồ thị kỹ thuật hoặc chuột phải vào một mã → Thêm vào danh mục theo dõi.</p></td></tr>';
   }
