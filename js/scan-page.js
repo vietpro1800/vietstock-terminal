@@ -179,7 +179,7 @@ VST.auth.guard().then(function (ctx) {
           ? '<select id="' + id + '" class="input" data-crit="' + c.id + '" data-key="' + p.key + '">' +
               p.options.map((o) => '<option value="' + esc(o[0]) + '">' + esc(o[1]) + '</option>').join('') + '</select>'
           : '<input id="' + id + '" class="input" type="number" inputmode="decimal" step="' + p.step + '" data-crit="' + c.id +
-              '" data-key="' + p.key + '" placeholder="Không giới hạn">';
+              '" data-key="' + p.key + '" placeholder="Không đặt" title="Để trống là không giới hạn">';
         const showIf = p.showIf ? ' data-show-if="' + esc(JSON.stringify(p.showIf)) + '"' : '';
         return '<label class="form-field"' + showIf + '><span>' + esc(p.label) + '</span>' + ctrl + '</label>';
       }).join('');
