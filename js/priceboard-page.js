@@ -61,8 +61,8 @@ VST.auth.guard().then(function (ctx) {
   buildIndexCards();
   buildControls();
   showGroup();
-  // Tên công ty (rê chuột vào mã, hộp chi tiết): tải nền một lần / 7 ngày.
-  if (VST.companyNames) VST.companyNames.load().then(function () { table.refreshNames(); if (state.detail) renderDetail(); }).catch(function () {});
+  // Tên công ty (rê chuột vào mã, hộp chi tiết, gợi ý ô tìm theo tên): tải nền một lần / 7 ngày.
+  if (VST.companyNames) VST.companyNames.load().then(function () { table.refreshNames(); fillSearchList(); if (state.detail) renderDetail(); }).catch(function () {});
   setInterval(tick, cfg.refreshMs);
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden && Date.now() - state.lastRefresh >= cfg.refreshMs) refreshAll();
@@ -97,7 +97,7 @@ VST.auth.guard().then(function (ctx) {
     $('pb-search').addEventListener('submit', function (e) {
       e.preventDefault();
       const input = $('pb-search-input');
-      const s = input.value.trim().toUpperCase();
+      const s = byName(input.value) || input.value.trim().toUpperCase();
       if (!SYMBOL_RE.test(s)) { showNotice('Mã chứng khoán không hợp lệ: "' + input.value.trim() + '".'); return; }
       input.value = '';
       input.blur();
@@ -108,7 +108,7 @@ VST.auth.guard().then(function (ctx) {
       if (state.group === 'mine') showGroup(); else setGroup('mine');
       table.highlight(s);
     });
-    $('pb-search-list').innerHTML = allSymbols().map((s) => '<option value="' + s + '">').join('');
+    fillSearchList();
 
     $('notice-close').addEventListener('click', hideNotice);
     bindDetail();
@@ -124,6 +124,25 @@ VST.auth.guard().then(function (ctx) {
       const tr = e.target.closest('tr[data-symbol]');
       if (tr) VST.nav.open('dashboard.html?symbol=' + encodeURIComponent(tr.dataset.symbol));
     });
+  }
+
+  // Gợi ý ô tìm: mã + tên công ty (trình duyệt lọc theo cả hai, gõ "hoa phat" thấy HPG).
+  function fillSearchList() {
+    const names = VST.companyNames ? VST.companyNames.all() : {};
+    $('pb-search-list').innerHTML = allSymbols().map((s) => '<option value="' + s + '"' + (names[s] ? ' label="' + esc(names[s]) + '"' : '') + '>').join('');
+  }
+  // Chữ gõ không phải mã: tìm theo tên công ty (không dấu) → mã khớp đầu tên trước, rồi mã có tên chứa cụm từ.
+  function byName(text) {
+    const raw = String(text || '').trim();
+    if (!raw || !VST.companyNames) return null;
+    const ok = {};
+    allSymbols().forEach((s) => { ok[s] = true; });
+    if (ok[raw.toUpperCase()] || raw.length < 3) return null; // đúng một mã đã biết: giữ nguyên
+    const fold = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().trim();
+    const q = fold(raw), names = VST.companyNames.all();
+    const hits = Object.keys(names).filter((s) => ok[s] && fold(names[s]).indexOf(q) >= 0);
+    hits.sort((a, b) => (fold(names[a]).indexOf(q) === 0 ? 0 : 1) - (fold(names[b]).indexOf(q) === 0 ? 0 : 1) || (a < b ? -1 : 1));
+    return hits[0] || null;
   }
 
   function setGroup(id) {
