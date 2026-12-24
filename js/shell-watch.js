@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   const VST = (window.VST = window.VST || {});
-  const KEY = 'vst.board.v1', OPEN_KEY = 'vst.shell.wl.v1', MAX = 50;
+  const KEY = 'vst.board.v1', OPEN_KEY = 'vst.shell.wl.v1', MAX = 100;
   const RE = /^[A-Z0-9]{2,10}$/;
 
   // Dòng hiển thị: [{ symbol, price, chg, pct }] theo thứ tự danh mục; mã chưa có giá giữ null. Hàm thuần.

@@ -1,0 +1,68 @@
+// Danh mục theo dõi chung: một danh sách cho "Danh mục của tôi" ở Bảng giá và "Danh mục theo dõi" ở Đồ thị kỹ thuật
+// (cùng ngăn nổi, menu chuột phải, Lọc mã…). Lưu localStorage 'vst.board.v1' = { list }.
+// Lần đầu chạy trên máy: gộp danh mục cũ của Bảng giá (vst.priceboard.v1 → watchlist) vào sau danh mục Đồ thị kỹ thuật,
+// giữ đủ mã của cả hai, rồi đánh dấu đã gộp (vst.watch.merged.v1) để không gộp lại mã người dùng đã xóa.
+(function () {
+  'use strict';
+  const VST = (window.VST = window.VST || {});
+  const KEY = 'vst.board.v1', OLD_KEY = 'vst.priceboard.v1', FLAG = 'vst.watch.merged.v1';
+  const MAX = 100, RE = /^[A-Z0-9]{2,10}$/;
+
+  function parse(raw) { try { return JSON.parse(raw); } catch (e) { return null; } }
+
+  // Mã viết hoa, hợp lệ, không trùng, giữ thứ tự (không cắt độ dài). Hàm thuần.
+  function norm(list) {
+    const out = [];
+    (Array.isArray(list) ? list : []).forEach(function (s) {
+      const v = String(s || '').trim().toUpperCase();
+      if (RE.test(v) && out.indexOf(v) < 0) out.push(v);
+    });
+    return out;
+  }
+
+  // Danh mục Đồ thị kỹ thuật trước, mã chỉ có ở Bảng giá nối sau. Hàm thuần.
+  function merge(main, old) {
+    const out = norm(main);
+    norm(old).forEach(function (s) { if (out.indexOf(s) < 0) out.push(s); });
+    return out.slice(0, MAX);
+  }
+
+  // Gộp một lần. defaults = danh mục mặc định của Đồ thị kỹ thuật khi chưa từng lưu. Trả danh sách đã gộp hoặc null nếu đã gộp trước đó.
+  function migrate(store, defaults) {
+    if (!store) return null;
+    try {
+      if (store.getItem(FLAG) === '1') return null;
+      const b = parse(store.getItem(KEY)), o = parse(store.getItem(OLD_KEY));
+      const base = b && Array.isArray(b.list) ? b.list : (defaults || []);
+      const old = o && Array.isArray(o.watchlist) ? o.watchlist : [];
+      const list = merge(base, old);
+      if ((b && Array.isArray(b.list)) || old.length) store.setItem(KEY, JSON.stringify({ list: list }));
+      store.setItem(FLAG, '1');
+      return list;
+    } catch (e) { return null; } // chế độ ẩn danh / bị chặn lưu trữ
+  }
+
+  function defaults() { return (VST.config && VST.config.boardSymbols) || []; }
+
+  function list() {
+    let v = null;
+    try { v = parse(localStorage.getItem(KEY)); } catch (e) { v = null; }
+    return (v && Array.isArray(v.list) ? norm(v.list) : norm(defaults())).slice(0, MAX);
+  }
+
+  function save(l) {
+    try { localStorage.setItem(KEY, JSON.stringify({ list: norm(l).slice(0, MAX) })); } catch (e) { /* bỏ qua */ }
+  }
+
+  // Mã của thị trường Việt Nam (cổ phiếu 3 sàn, chỉ số, phái sinh, chứng quyền, ETF); bỏ Forex, coin, CK Mỹ. Hàm thuần.
+  function isVn(s, info) {
+    if (/^(VNINDEX|VN30|HNX|HNX30|HNXINDEX|UPCOM|UPCOMINDEX|VN100)$/.test(s) || /^VN30F/.test(s)) return true;
+    if (/^C[A-Z]{3}\d{4}$/.test(s) || /^(E1VF|FUE)[A-Z0-9]+$/.test(s)) return true;
+    return info ? !!info[s] : /^[A-Z0-9]{3}$/.test(s);
+  }
+  function vnOnly(l, info) { return norm(l).filter(function (s) { return isVn(s, info); }); }
+
+  migrate((function () { try { return window.localStorage; } catch (e) { return null; } })(), defaults());
+
+  VST.watchStore = { KEY: KEY, OLD_KEY: OLD_KEY, FLAG: FLAG, MAX: MAX, norm: norm, merge: merge, migrate: migrate, list: list, save: save, isVn: isVn, vnOnly: vnOnly };
+})();

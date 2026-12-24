@@ -6,7 +6,7 @@
   'use strict';
   const VST = (window.VST = window.VST || {});
   const SYM_RE = /^[A-Z0-9]{2,12}$/;
-  const WL_KEY = 'vst.board.v1', WL_MAX = 50, WL_RE = /^[A-Z0-9]{2,10}$/;
+  const WL_KEY = 'vst.board.v1', WL_MAX = 100, WL_RE = /^[A-Z0-9]{2,10}$/;
 
   // Danh sách mục cho một mã theo thị trường của trang. Hàm thuần để kiểm thử.
   function items(sym, market) {

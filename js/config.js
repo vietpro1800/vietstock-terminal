@@ -110,13 +110,13 @@ VST.config = {
   // Trang cảnh báo Mua/Bán theo chiến lược (signals.html, js/signals.js). Chiến lược lấy từ js/backtest.js.
   signals: {
     // Phạm vi quét. featured = VST.config.heatmap.featured; vn30/hnx30 = rổ trong VST.config.priceboard.groups;
-    // watchlist = "Danh mục của tôi" trên trang Bảng giá; hose/all = cả sàn (tải lâu).
+    // watchlist = danh mục theo dõi chung (Bảng giá "Danh mục của tôi" = Đồ thị kỹ thuật); hose/all = cả sàn (tải lâu).
     scopes: [
       { id: 'featured', label: 'Mã nổi bật' },
       { id: 'vn30', label: 'VN30' },
       { id: 'hnx30', label: 'HNX30' },
       { id: 'derivatives', label: 'Phái sinh (VN30F1M, VN30F2M)' },
-      { id: 'watchlist', label: 'Danh mục của tôi (Bảng giá)' },
+      { id: 'watchlist', label: 'Danh mục theo dõi của tôi' },
       { id: 'hose', label: 'Toàn sàn HOSE' },
       { id: 'all', label: 'Toàn thị trường' },
     ],

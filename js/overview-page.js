@@ -1252,13 +1252,10 @@ VST.auth.guard().then(function (ctx) {
     return Math.max(ocfg.days, Math.ceil((look + ocfg.signalWindow + 10) * 1.5) + 10);
   }
 
-  // "Danh mục của tôi" của trang Bảng giá (localStorage vst.priceboard.v1).
+  // Danh mục theo dõi chung ("Danh mục của tôi" ở Bảng giá = Đồ thị kỹ thuật, js/watch-store.js): 12 mã Việt Nam đầu.
   function loadWatchlist() {
-    try {
-      const v = JSON.parse(localStorage.getItem('vst.priceboard.v1'));
-      if (v && Array.isArray(v.watchlist)) return v.watchlist.filter((s) => typeof s === 'string').slice(0, 12);
-    } catch (e) { /* bỏ qua */ }
-    return cfg.priceboard.defaultWatchlist.slice();
+    if (!VST.watchStore) return cfg.priceboard.defaultWatchlist.slice();
+    return VST.watchStore.vnOnly(VST.watchStore.list(), VST.universe && VST.universe.info).slice(0, 12);
   }
 
   // ---------- Tin thị trường ----------

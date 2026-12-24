@@ -22,7 +22,7 @@ eq(M.items('A B', 'vn'), [], 'mã sai');
 eq(ids(M.items('VN30F1M', 'vn')), ['chart', 'overview', 'analysis', 'watch', 'lab', 'note', 'copy'], 'phái sinh vẫn có danh mục');
 eq(M.addWatch(['FPT', 'VNM'], 'hpg'), { list: ['HPG', 'FPT', 'VNM'], msg: 'Đã thêm HPG vào danh mục theo dõi.' }, 'thêm lên đầu');
 eq(M.addWatch(['FPT', 'HPG'], 'HPG').msg, 'HPG đã có trong danh mục theo dõi.', 'đã có');
-eq(M.addWatch(Array.from({ length: 50 }, (_, i) => 'M' + String(i).padStart(2, '0')), 'HPG').msg, 'Danh mục theo dõi tối đa 50 mã.', 'đầy');
+eq(M.addWatch(Array.from({ length: 100 }, (_, i) => 'M' + String(i).padStart(3, '0')), 'HPG').msg, 'Danh mục theo dõi tối đa 100 mã.', 'đầy');
 eq(M.addWatch(null, 'HPG').list, ['HPG'], 'danh mục trống');
 const day = 86400;
 const mk = (n, f) => Array.from({ length: n }, (_, i) => ({ time: 1700000000 + i * day, close: f(i), volume: i === n - 1 ? 300 : 100 }));

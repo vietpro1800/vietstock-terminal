@@ -5,6 +5,8 @@ VST.auth.guard().then(function (ctx) {
   const esc = VST.escapeHtml;
   const $ = (id) => document.getElementById(id);
   const STORE_KEY = 'vst.priceboard.v1';
+  // "Danh mục của tôi" = danh mục theo dõi chung với Đồ thị kỹ thuật (js/watch-store.js, localStorage vst.board.v1).
+  const WS = VST.watchStore;
   const SYMBOL_RE = /^[A-Z0-9]{3,10}$/;
   const VN_OFFSET = 7 * 3600;
   const DAILY_TF = { label: 'Ngày', resolution: 'D', days: 45 }; // ~30 phiên: đủ TB20 KL cho ô Tổng KL đột biến
@@ -38,7 +40,7 @@ VST.auth.guard().then(function (ctx) {
   const state = {
     group: groupById[prefs.group] ? prefs.group : cfg.defaultGroup,
     compact: typeof prefs.compact === 'boolean' ? prefs.compact : window.innerWidth < 768,
-    watchlist: Array.isArray(prefs.watchlist) ? prefs.watchlist.filter((s) => SYMBOL_RE.test(s)) : cfg.defaultWatchlist.slice(),
+    watchlist: WS.list(), // cả danh mục (có thể có mã Forex / coin / CK Mỹ thêm ở Đồ thị kỹ thuật); bảng chỉ hiện mã Việt Nam
     loadToken: 0,
     refreshing: false,
     lastRefresh: 0,
@@ -103,9 +105,10 @@ VST.auth.guard().then(function (ctx) {
       input.value = '';
       input.blur();
       if (table.hasSymbol(s)) { table.highlight(s); return; }
-      // Mã chưa có trong nhóm đang xem: thêm vào danh mục của tôi rồi chuyển sang đó.
-      if (state.watchlist.indexOf(s) < 0) state.watchlist.push(s);
-      savePrefs();
+      // Mã chưa có trong nhóm đang xem: thêm lên đầu danh mục của tôi (chung với Đồ thị kỹ thuật) rồi chuyển sang đó.
+      state.watchlist = WS.list();
+      if (state.watchlist.indexOf(s) < 0) state.watchlist.unshift(s);
+      WS.save(state.watchlist);
       if (state.group === 'mine') showGroup(); else setGroup('mine');
       table.highlight(s);
     });
@@ -169,7 +172,7 @@ VST.auth.guard().then(function (ctx) {
 
   function groupSymbols() {
     const g = groupById[state.group];
-    return g.id === 'mine' ? state.watchlist.slice() : g.symbols.slice();
+    return g.id === 'mine' ? WS.vnOnly(state.watchlist, U && U.info) : g.symbols.slice();
   }
 
   function showGroup() {
@@ -194,11 +197,20 @@ VST.auth.guard().then(function (ctx) {
   }
 
   function togglePin(s) {
+    state.watchlist = WS.list(); // đọc lại: trang khác có thể vừa sửa danh mục
     const i = state.watchlist.indexOf(s);
-    if (i >= 0) state.watchlist.splice(i, 1); else state.watchlist.push(s);
-    savePrefs();
+    if (i >= 0) state.watchlist.splice(i, 1); else state.watchlist.unshift(s);
+    WS.save(state.watchlist);
     if (state.group === 'mine') showGroup(); else table.refreshPins();
   }
+
+  // Danh mục sửa ở trang khác (Đồ thị kỹ thuật, ngăn nổi, menu chuột phải): cập nhật nhóm "Danh mục của tôi" và dấu ghim.
+  window.addEventListener('storage', function (e) {
+    if (e.key !== WS.KEY) return;
+    state.watchlist = WS.list();
+    if (state.group === 'mine') showGroup(); else table.refreshPins();
+    if (state.detail) renderDetail();
+  });
 
   function allSymbols() {
     if (U) return U.all.slice().sort();
@@ -713,7 +725,7 @@ VST.auth.guard().then(function (ctx) {
 
   function savePrefs() {
     try {
-      localStorage.setItem(STORE_KEY, JSON.stringify({ group: state.group, compact: state.compact, watchlist: state.watchlist, sort: state.sort, ptEx: state.ptEx }));
+      localStorage.setItem(STORE_KEY, JSON.stringify({ group: state.group, compact: state.compact, sort: state.sort, ptEx: state.ptEx }));
     } catch (e) { /* bỏ qua: chế độ ẩn danh hoặc bị chặn lưu trữ */ }
   }
 });
