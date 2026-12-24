@@ -173,7 +173,7 @@ window.VST = window.VST || {};
     setSeries(symbol, bars, index, isIndex) {
       if (!this.sym || this.sym.symbol !== symbol) this.reset(symbol);
       const s = this.sym;
-      if (bars && bars.length) { s.recent = started(bars); this.dataAt = Date.now(); }
+      if (bars && bars.length) { s.recent = started(bars); s.idle = s.recent.length < bars.length; this.dataAt = Date.now(); }
       s.isIndex = !!isIndex;
       // Lần làm mới lỗi thì giữ nến cũ.
       s.bars = F().mergeBars(s.long, s.recent);
@@ -257,7 +257,7 @@ window.VST = window.VST || {};
           const lv = F().withLive(store, date, this.o.quoteOf ? (s) => this.o.quoteOf(s, date) : null);
           store = lv.store;
           if (!lv.ok) held = date;
-          this.live = { date: date, running: isRunning, held: !lv.ok, priced: lv.priced };
+          this.live = { date: date, running: isRunning, held: !lv.ok, priced: lv.priced, silent: lv.silent };
           if (this.o.onBehind && this.store.pending !== date) this.o.onBehind(); // trang mở từ trước phiên này: thẻ MA cũng cần nhận phiên mới
         } else {
           this.live = null; // kho thiếu phiên: tạm hiện tới phiên cuối của kho, xin tải lại
@@ -331,9 +331,13 @@ window.VST = window.VST || {};
       }
       if (live) {
         if (live.held) notes.push('Chưa nhận đủ giá realtime của các mã: 3 thành phần Đỉnh/đáy, Mã tăng/giảm, Mã trên MA50 đang giữ theo phiên trước.');
+        else if (live.silent && live.silent.length) {
+          notes.push('Nguồn giá chưa có lệnh khớp nào hôm nay của sàn ' + live.silent.map((e) => (e === 'upcom' ? 'UPCoM' : e.toUpperCase())).join(', ') + ', các mã sàn này đang giữ giá phiên trước.');
+        }
         notes.push(live.running ? 'Điểm phiên ' + shortDate(now.date) + ' tạm tính theo giá trong phiên, còn thay đổi đến khi chốt phiên.' :
           'Điểm phiên ' + shortDate(now.date) + ' tạm tính theo giá khớp cuối, chờ giá đóng cửa chính thức của cả 3 sàn.');
       }
+      if (!live && this.mode === 'symbol' && this.sym.idle && new Date(Date.now() + 7 * 3600000).getUTCHours() >= 9) notes.push('Hôm nay mã chưa khớp lệnh nên đang hiện điểm của phiên gần nhất.');
       if (this.error) notes.push('Lần cập nhật gần nhất lỗi: ' + esc(this.error));
       if (notes.length) html += '<p class="ov-foot dim">' + notes.join(' ') + '</p>';
       // Vẽ lại mỗi 10 giây trong phiên: giữ mục "Cách tính" đang mở và ô đang chọn bằng bàn phím.
