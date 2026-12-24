@@ -1,0 +1,172 @@
+// Kiểm thử js/tomorrow.js (tab "Mua gì ngày mai" của Quant VN): bỏ nến chưa chốt, phiên kế tiếp, từng tiêu chí, gom nhóm,
+// kiểm chứng. Chạy: `node tests/tomorrow.test.js`.
+(function () {
+  const isNode = typeof window === 'undefined';
+  if (isNode) {
+    const path = require('path');
+    globalThis.window = globalThis;
+    require(path.join(__dirname, '../js/indicators.js'));
+    require(path.join(__dirname, '../js/backtest.js'));
+    require(path.join(__dirname, '../js/market-clock.js'));
+    require(path.join(__dirname, '../js/daily.js'));
+    require(path.join(__dirname, '../js/tomorrow.js'));
+  }
+  const T = window.VST.tomorrow;
+  const results = [];
+  const DAY = 86400;
+  const H = 3600;
+  const T0 = 1640970000; // 01/01/2022 0h giờ VN
+
+  function test(name, fn) {
+    try { fn(); results.push({ name: name, ok: true }); } catch (e) { results.push({ name: name, ok: false, err: e.message }); }
+  }
+  function eq(a, b, msg) { if (a !== b) throw new Error((msg ? msg + ': ' : '') + 'mong đợi ' + b + ', nhận ' + a); }
+  function ok(v, msg) { if (!v) throw new Error(msg || 'sai'); }
+
+  // Nến từ mảng [close, volume, (high), (low)]; open = close trước.
+  function series(rows) {
+    return rows.map(function (r, i) {
+      const c = r[0], o = i ? rows[i - 1][0] : c;
+      return { time: T0 + i * DAY, open: o, close: c, high: r[2] != null ? r[2] : Math.max(o, c) * 1.005,
+        low: r[3] != null ? r[3] : Math.min(o, c) * 0.995, volume: r[1] };
+    });
+  }
+  // 50 phiên tăng đều 10 → 14.
+  function uptrend(n) {
+    const out = [];
+    for (let i = 0; i < (n || 50); i++) out.push([10 + 4 * i / ((n || 50) - 1), 2e6]);
+    return out;
+  }
+  function ids(r) { return r.map(function (x) { return x.id; }); }
+  const ex = function () { return 'hose'; };
+
+  test('closedBars: bỏ nến hôm nay khi phiên chưa chốt', function () {
+    const bars = series([[10, 1], [10, 1], [10, 1]]);
+    const lastDay = T0 + 2 * DAY;
+    eq(T.closedBars(bars, lastDay + 10 * H).length, 2, 'trong phiên');
+    eq(T.closedBars(bars, lastDay + 15 * H + 60).length, 3, 'sau 15:00');
+    eq(T.closedBars(bars, lastDay + DAY + 10 * H).length, 3, 'nến cuối là hôm qua');
+  });
+
+  test('nextSession: bỏ cuối tuần và ngày lễ', function () {
+    // 23/12/2026 (thứ Tư) → 24/12; 25/12/2026 (thứ Sáu) → 28/12 (thứ Hai); 31/12/2026 → 04/01/2027 (1/1 nghỉ, rồi cuối tuần).
+    const day = function (y, m, d) { return Date.UTC(y, m - 1, d) / 1000 - 7 * H; };
+    const iso = function (t) { return new Date((t + 7 * H) * 1000).toISOString().slice(0, 10); };
+    eq(iso(T.nextSession(day(2026, 12, 23) + 15 * H)), '2026-12-24');
+    eq(iso(T.nextSession(day(2026, 12, 25) + 15 * H)), '2026-12-28');
+    eq(iso(T.nextSession(day(2026, 12, 31) + 15 * H)), '2027-01-04');
+  });
+
+  test('Tích lũy chờ nổ: nền hẹp, KL cạn, sát cạnh trên', function () {
+    const rows = uptrend();
+    // 15 phiên nền 13,5–14,2, 5 phiên cuối 13,95–14,1 KL cạn.
+    const base = [13.8, 14.1, 13.7, 13.9, 14.15, 13.8, 13.9, 14.0, 13.85, 14.05];
+    base.forEach(function (c) { rows.push([c, 1.2e6, c * 1.004, c * 0.985]); });
+    [14.0, 14.05, 13.98, 14.02, 14.08].forEach(function (c) { rows.push([c, 0.6e6, c * 1.002, c * 0.997]); });
+    const bars = series(rows);
+    const r = T.evaluate(bars, bars.length - 1, 'hose');
+    ok(ids(r).indexOf('squeeze') >= 0, 'phải đạt tích lũy: ' + JSON.stringify(ids(r)));
+    const s = r.find(function (x) { return x.id === 'squeeze'; });
+    ok(s.score >= 50 && s.score <= 100, 'điểm ' + s.score);
+    ok(s.reasons.some(function (x) { return /Nền 15 phiên/.test(x); }), 'có lý do nền');
+    // Vượt đỉnh nền ngay phiên cuối → không còn là "chờ nổ" (thuộc tab Hôm nay).
+    const rows2 = rows.slice(0, -1).concat([[14.6, 3e6, 14.65, 14.0]]);
+    ok(ids(T.evaluate(series(rows2), rows2.length - 1, 'hose')).indexOf('squeeze') < 0, 'đã vượt nền');
+  });
+
+  test('Tích lũy: KL không cạn hoặc nền rộng thì loại', function () {
+    const rows = uptrend();
+    [13.8, 14.1, 13.7, 13.9, 14.15, 13.8, 13.9, 14.0, 13.85, 14.05].forEach(function (c) { rows.push([c, 2.5e6]); });
+    [14.0, 14.05, 13.98, 14.02, 14.08].forEach(function (c) { rows.push([c, 2.5e6]); });
+    ok(ids(T.evaluate(series(rows), rows.length - 1, 'hose')).indexOf('squeeze') < 0, 'KL không cạn');
+  });
+
+  test('Pullback về MA20 trong xu hướng tăng', function () {
+    const rows = [];
+    for (let i = 0; i < 55; i++) rows.push([10 + 5 * i / 54, 2e6]); // 10 → 15
+    // Điều chỉnh về ~MA20 với KL thấp, phiên cuối hồi.
+    [14.8, 14.5, 14.3, 14.1].forEach(function (c) { rows.push([c, 1.2e6]); });
+    rows.push([14.05, 0.9e6, 14.1, 13.85]);
+    rows.push([14.15, 1.0e6, 14.2, 13.9]);
+    const bars = series(rows);
+    const f = T.features(bars, bars.length - 1, 'hose');
+    ok(f.ma20 > f.ma50 && f.ma50Up, 'xu hướng tăng');
+    const r = T.evaluate(bars, bars.length - 1, 'hose');
+    ok(ids(r).indexOf('pullback') >= 0, 'phải đạt pullback (MA20 ' + f.ma20.toFixed(2) + ', low2 ' + f.low2 + '): ' + JSON.stringify(ids(r)));
+  });
+
+  test('Nền phẳng sát đỉnh 6 tháng', function () {
+    const rows = uptrend(45);
+    for (let i = 0; i < 19; i++) rows.push([13.6 + (i % 3) * 0.2, 1.5e6, null, null]);
+    rows.push([13.95, 1.8e6, 14.0, 13.8]);
+    const bars = series(rows);
+    const r = T.evaluate(bars, bars.length - 1, 'hose');
+    ok(ids(r).indexOf('flatTop') >= 0, 'phải đạt sát đỉnh: ' + JSON.stringify(ids(r)));
+  });
+
+  test('Tiền vào âm thầm: giá đứng, KL ngày tăng áp đảo, OBV đỉnh', function () {
+    const rows = [];
+    for (let i = 0; i < 45; i++) rows.push([12 + 0.5 * Math.sin(i / 3), 1.5e6]);
+    // 17 phiên: tăng KL lớn, giảm KL nhỏ, giá nhích rất chậm (chưa lên đỉnh 20 phiên của nền trước).
+    rows.push([12.6, 1.5e6], [12.0, 0.8e6]); // đỉnh 20 phiên ở đầu cửa sổ
+    let p = 12.0;
+    for (let i = 0; i < 17; i++) {
+      const up = i % 2 === 0; // phiên cuối (i = 16) tăng
+      p = up ? p + 0.12 : p - 0.11;
+      rows.push([p, up ? 3e6 : 0.8e6]);
+    }
+    const bars = series(rows);
+    const f = T.features(bars, bars.length - 1, 'hose');
+    const r = T.evaluate(bars, bars.length - 1, 'hose');
+    ok(ids(r).indexOf('quietFlow') >= 0, 'phải đạt tiền vào (upDown ' + f.upDown.toFixed(2) + ', obvHigh ' + f.obvHigh + ', ret10 ' + f.ret10.toFixed(3) + '): ' + JSON.stringify(ids(r)));
+  });
+
+  test('Lọc chung: thanh khoản thấp hoặc giảm sàn thì loại', function () {
+    const rows = uptrend();
+    [13.8, 14.1, 13.7, 13.9, 14.15, 13.8, 13.9, 14.0, 13.85, 14.05].forEach(function (c) { rows.push([c, 1.2e6, c * 1.004, c * 0.985]); });
+    [14.0, 14.05, 13.98, 14.02, 14.08].forEach(function (c) { rows.push([c, 0.6e6, c * 1.002, c * 0.997]); });
+    const thin = series(rows.map(function (r) { return [r[0], r[1] / 100, r[2], r[3]]; }));
+    eq(T.evaluate(thin, thin.length - 1, 'hose').length, 0, 'thanh khoản thấp');
+    const floor = series(rows.slice(0, -1).concat([[13.98 * 0.93, 2e6]]));
+    eq(T.evaluate(floor, floor.length - 1, 'hose').length, 0, 'giảm sàn');
+    ok(T.features(series(rows.slice(0, 50)), 49, 'hose') === null, 'chưa đủ phiên');
+  });
+
+  test('pick: gom theo tiêu chí, chỉ mã có phiên mới nhất, tối đa perGroup', function () {
+    const rows = uptrend();
+    [13.8, 14.1, 13.7, 13.9, 14.15, 13.8, 13.9, 14.0, 13.85, 14.05].forEach(function (c) { rows.push([c, 1.2e6, c * 1.004, c * 0.985]); });
+    [14.0, 14.05, 13.98, 14.02, 14.08].forEach(function (c) { rows.push([c, 0.6e6, c * 1.002, c * 0.997]); });
+    const good = series(rows);
+    const old = series(rows.slice(0, -1)); // thiếu phiên cuối
+    const data = { symbols: ['AAA', 'BBB', 'CCC', 'OLD'], bars: { AAA: good, BBB: good, CCC: good, OLD: old } };
+    const res = T.pick(data, function () { return 'Thép'; }, ex, { perGroup: 2 });
+    eq(res.t, good[good.length - 1].time, 'phiên mới nhất');
+    eq(res.scanned, 3, 'bỏ mã thiếu phiên');
+    eq(res.groups.length, T.SETUPS.length, 'đủ nhóm');
+    const sq = res.groups.find(function (g) { return g.id === 'squeeze'; });
+    eq(sq.total, 3); eq(sq.picks.length, 2, 'cắt perGroup');
+    eq(sq.picks[0].symbol, 'AAA', 'cùng điểm, cùng GTGD → theo tên');
+    eq(sq.picks[0].sector, 'Thép');
+    ok(Array.isArray(sq.picks[0].also), 'có danh sách tiêu chí khác');
+  });
+
+  test('replay: mỗi tiêu chí có thống kê, lệnh mua mở cửa phiên sau', function () {
+    const rows = uptrend();
+    [13.8, 14.1, 13.7, 13.9, 14.15, 13.8, 13.9, 14.0, 13.85, 14.05].forEach(function (c) { rows.push([c, 1.2e6, c * 1.004, c * 0.985]); });
+    [14.0, 14.05, 13.98, 14.02, 14.08].forEach(function (c) { rows.push([c, 0.6e6, c * 1.002, c * 0.997]); });
+    [14.9, 15.2, 15.3, 15.4, 15.5, 15.6].forEach(function (c) { rows.push([c, 3e6]); });
+    const bars = series(rows);
+    const r = T.replay({ symbols: ['AAA'], bars: { AAA: bars } }, ex, { from: 60, slippage: 0, index: series(rows.map(function () { return [1000, 1]; })) });
+    T.SETUPS.forEach(function (s) { ok(r[s.id], 'có ' + s.id); });
+    ok(r.squeeze.trades >= 1, 'có lệnh tích lũy đã đóng');
+    ok(r.squeeze.avgRet > 0, 'lệnh lãi khi giá vượt nền');
+    ok(Math.abs(r.squeeze.avgAlpha - r.squeeze.avgRet) < 1e-9, 'VN-Index đứng yên nên alpha = lãi');
+  });
+
+  const failed = results.filter(function (r) { return !r.ok; });
+  if (isNode) {
+    results.forEach(function (r) { console.log((r.ok ? '  ✓ ' : '  ✗ ') + r.name + (r.ok ? '' : ' — ' + r.err)); });
+    console.log('\n' + (results.length - failed.length) + '/' + results.length + ' bài kiểm tra đạt.');
+    process.exitCode = failed.length ? 1 : 0;
+  }
+})();

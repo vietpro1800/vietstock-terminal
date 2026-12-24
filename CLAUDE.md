@@ -508,6 +508,14 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     `checkSessions` (120) phiên gần nhất của rổ vừa tải: mua giá mở cửa phiên sau + 0,1% trượt giá, bỏ khi mở cửa ở trần, sớm nhất bán giá đóng cửa T+2, sau phí thuế,
     so với VN-Index cùng thời gian giữ, tách nhóm điểm ≥ 70 / dưới 70); `days` tăng lên 260 ngày lịch.
     Cấu hình `VST.config.daily`. Kiểm thử: `node tests/daily.test.js`.
+  - **Mua gì ngày mai** (từ 24/12/2026, tab "Mua gì ngày mai" của Quant VN cạnh Hôm nay, `quant.html?tab=tomorrow`, quyền như Quant; lớp CSS `tmr-` + dùng chung khung `.dly` / bảng `.dly-table`):
+    mã đáng mua cho phiên kế tiếp, chia theo tiêu chí, chỉ gắn cờ (không vùng mua / cắt lỗ / mục tiêu). `js/tomorrow.js` hàm thuần `VST.tomorrow`: `closedBars` bỏ nến phiên chưa chốt (trước 15:00),
+    `nextSession` (ngày lễ theo `VST.marketClock`, quant.html nạp `market-clock.js`), `features`, `SETUPS` 4 tiêu chí: **Tích lũy chờ nổ** (`squeeze`: nền 15 phiên ≤ 12%, 5 phiên cuối ≤ 6% và hẹp hơn nền,
+    KL 5 phiên ≤ 85% TB 50, cách cạnh trên nền ≤ 5%, chưa vượt, trên MA50), **Pullback về hỗ trợ** (`pullback`: MA20 > MA50, MA50 đi lên, điều chỉnh 4–15% từ đỉnh 10 phiên về chạm MA20/MA50, KL 3 phiên ≤ 90% TB 20,
+    phiên cuối đóng nửa trên, giảm ≤ 1%), **Nền phẳng sát đỉnh** (`flatTop`: 20 phiên ≤ 8%, MA50 đi lên, đỉnh nền cách đỉnh 120 phiên ≤ 3%, đóng cách đỉnh nền ≤ 3%), **Tiền vào âm thầm** (`quietFlow`: giá 10 phiên ±5%,
+    KL ngày tăng / ngày giảm 20 phiên ≥ 1,5, OBV đỉnh 20 phiên, chưa ở đỉnh 20 phiên); lọc chung GTGD TB 20 ≥ 3 tỷ, không giảm sàn; mỗi tiêu chí điểm 0–100 + lý do; `pick` (tối đa `perGroup` mã mỗi nhóm, `also` = tiêu chí khác cũng đạt),
+    `replay` kiểm chứng từng tiêu chí như tab Hôm nay (mua mở cửa phiên sau, lãi 6% / lỗ 3% / giữ 4 phiên, T+2, sau phí thuế, so VN-Index). `js/tomorrow-page.js`: rổ mã chung `vst.daily.syms.v1`, `config.daily.days` nến,
+    lọc khi mở tab lần đầu / quay lại khi đã có phiên mới chốt (sau 15:10) / bấm Lọc lại; hàng nút chọn tiêu chí lưu `vst.tomorrow.v1`; ghi rõ "theo giá đóng cửa phiên … cho phiên …". Cấu hình `VST.config.tomorrow`. Kiểm thử: `node tests/tomorrow.test.js`.
   - `js/reader.js` — đọc báo thuần (`parseFeed` RSS/Atom bằng regex, `fromRss2Json`, `tag`, `merge` gộp tin trùng theo
     link/tiêu đề, `filter` theo chuyên mục/báo/từ khóa không dấu; `toggleSaved`/`cleanSaved`/`markRead` = tin lưu đọc sau (nút ☆ `.rd-save`, mục "★ Đã lưu", tối đa 200)
     và tin đã đọc (tiêu đề mờ `.rd-read`, tối đa 500), lưu `localStorage` `vst.reader.saved.v1`). `js/reader-page.js` — logic `reader.html`; danh sách báo,

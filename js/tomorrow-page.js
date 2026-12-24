@@ -1,0 +1,273 @@
+// Tab "Mua gì ngày mai" của Quant VN (quant.html?tab=tomorrow): mã đáng mua cho phiên kế tiếp, chia theo tiêu chí
+// (VST.tomorrow.SETUPS trong js/tomorrow.js). Chỉ dùng nến ngày đã chốt (trong phiên thì bỏ nến hôm nay), rổ mã chung với
+// tab Hôm nay (`vst.daily.syms.v1`). Lọc khi mở tab lần đầu, khi quay lại tab mà đã có phiên mới chốt, hoặc khi bấm Lọc lại.
+// Không có vùng mua, cắt lỗ, mục tiêu. Chỉ chạy sau khi xác nhận đã đăng nhập.
+VST.auth.guard().then(function () {
+  const pane = document.querySelector('[data-pane="tomorrow"]');
+  if (!pane) return;
+  const dcfg = VST.config.daily;
+  const tcfg = VST.config.tomorrow || {};
+  const T = VST.tomorrow;
+  const D = VST.daily;
+  const uni = VST.universe;
+  const esc = VST.escapeHtml;
+  const $ = (id) => document.getElementById(id);
+  const DAY = 86400;
+  const SYMS_KEY = 'vst.daily.syms.v1';
+  const PREF_KEY = 'vst.tomorrow.v1';
+  const sectorOf = (s) => (uni.info[s] && uni.info[s].sector) || '';
+  const exchangeOf = (s) => (uni.info[s] && uni.info[s].exchange) || 'hose';
+  const LABEL = {};
+  T.SETUPS.forEach((s) => { LABEL[s.id] = s.short; });
+
+  const source = new VST.VndirectSource({ batchSize: dcfg.batchSize });
+  const snap = new VST.MarketSnapshotSource();
+  const state = { busy: false, pending: false, lastRun: 0, base: 0, res: null, check: null, group: readPref().group || 'all' };
+  const shown = () => !document.hidden && !pane.hidden;
+
+  renderSeg();
+  $('tmr-refresh').addEventListener('click', () => { if (state.busy) state.pending = true; else refresh(); });
+  $('tmr-picks').addEventListener('click', openSymbol);
+  $('tmr-picks').addEventListener('keydown', (e) => { if (e.key === 'Enter') openSymbol(e); });
+  $('tmr-seg').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-g]');
+    if (!b) return;
+    state.group = b.dataset.g;
+    writePref({ group: state.group });
+    renderSeg();
+    renderTable();
+    const wrap = $('tmr-picks').closest('.fit-grow');
+    if (wrap) wrap.scrollTop = 0;
+  });
+
+  if (shown()) refresh();
+  document.addEventListener('vst:quant-tab', (e) => {
+    if (!e.detail || e.detail.tab !== 'tomorrow' || state.busy) return;
+    if (stale()) refresh();
+  });
+  document.addEventListener('visibilitychange', () => { if (shown() && !state.busy && stale()) refresh(); });
+
+  // Cần lọc lại: chưa lọc, hoặc đã có phiên mới chốt sau phiên đang dùng (đợi tới 15:10 cho dữ liệu chốt), hoặc quá 6 giờ.
+  function stale() {
+    if (!state.lastRun) return true;
+    if (Date.now() - state.lastRun > 6 * 3600000) return true;
+    const now = Math.floor(Date.now() / 1000), m = Math.floor(((now + 7 * 3600) % DAY) / 60);
+    return state.base && D.vnDay(now) > D.vnDay(state.base) && m >= 15 * 60 + 10 && isTrading(now) &&
+      Date.now() - state.lastRun > 10 * 60000;
+  }
+  function isTrading(t) {
+    return VST.marketClock ? VST.marketClock.isTradingDay(t * 1000) : [1, 2, 3, 4, 5].indexOf(new Date((t + 7 * 3600) * 1000).getUTCDay()) >= 0;
+  }
+
+  async function refresh() {
+    if (state.busy) return;
+    state.busy = true;
+    $('tmr-refresh').disabled = true;
+    $('notice').hidden = true;
+    setStatus('loading', 'Đang lọc…');
+    try {
+      const now = Math.floor(Date.now() / 1000);
+      const symbols = await candidates(now);
+      const IDX = VST.config.backtest.indexSymbol;
+      const loaded = await loadBars(symbols.indexOf(IDX) < 0 ? symbols.concat([IDX]) : symbols);
+      const indexBars = loaded[IDX] ? T.closedBars(loaded[IDX], now) : null;
+      delete loaded[IDX];
+      const bars = {};
+      Object.keys(loaded).forEach((s) => { const b = T.closedBars(loaded[s], now); if (b && b.length) bars[s] = b; });
+      const syms = Object.keys(bars);
+      if (syms.length < 20) throw new Error('Không tải đủ dữ liệu giá. Thử lại sau ít phút.');
+      progress('Đang chấm điểm…', 1);
+      await new Promise((r) => setTimeout(r, 20));
+      const res = T.pick({ symbols: syms, bars: bars }, sectorOf, exchangeOf, { perGroup: tcfg.perGroup || T.P.perGroup });
+      state.res = res;
+      state.base = res.t;
+      state.lastRun = Date.now();
+      state.ms = D.marketState(indexBars);
+      progress('Đang kiểm chứng tiêu chí trên dữ liệu vừa tải…', 1);
+      await new Promise((r) => setTimeout(r, 20));
+      let maxLen = 0;
+      syms.forEach((s) => { maxLen = Math.max(maxLen, bars[s].length); });
+      const sessions = tcfg.checkSessions || dcfg.checkSessions || 120;
+      state.check = T.replay({ symbols: syms, bars: bars }, exchangeOf, { from: Math.max(T.P.need, maxLen - sessions), index: indexBars });
+      state.sessions = sessions;
+      renderAll();
+      setStatus('ok', 'Đã lọc lúc ' + clock(new Date()));
+    } catch (e) {
+      showNotice(messageOf(e));
+      setStatus('error', 'Lỗi');
+    } finally {
+      state.busy = false;
+      $('tmr-refresh').disabled = false;
+      progress(null);
+      if (state.pending) { state.pending = false; refresh(); }
+    }
+  }
+
+  // Rổ mã chung với tab Hôm nay: mã có GTGD phiên gần nhất từ prefilterValue (ảnh chụp thị trường), lưu đến phiên chốt kế tiếp.
+  async function candidates(now) {
+    const c = readStored(SYMS_KEY);
+    if (c && Array.isArray(c.list) && c.list.length) return c.list;
+    progress('Đang lấy danh sách mã thanh khoản…', 0);
+    let list = null;
+    for (let k = 0; k < 7 && !list; k++) {
+      let res;
+      try { res = await snap.getDay(isoDay(now - k * DAY)); } catch (e) { break; }
+      const rows = Object.keys(res.rows).map((s) => res.rows[s]);
+      const l = rows.filter((r) => r.value >= dcfg.prefilterValue && uni.info[r.symbol]).map((r) => r.symbol);
+      if (l.length >= 50) list = l;
+    }
+    if (!list) list = uni.all.filter((s) => uni.info[s].exchange !== 'upcom');
+    writeStored(SYMS_KEY, { v: 1, at: Date.now(), list: list });
+    return list;
+  }
+
+  async function loadBars(symbols) {
+    progress('Tải giá…', 0);
+    const res = await source.getHistoryBatch(symbols, { label: 'Ngày', resolution: 'D', days: dcfg.days }, (done, total) => {
+      progress('Tải giá: ' + done + '/' + total + ' mã', done / total);
+    });
+    const out = {};
+    symbols.forEach((s) => { if (res[s] && res[s].bars && res[s].bars.length) out[s] = res[s].bars; });
+    return out;
+  }
+
+  // ---------- Vẽ ----------
+
+  function renderAll() {
+    const res = state.res;
+    const total = res.groups.reduce((a, g) => a + g.picks.length, 0);
+    const next = res.t ? T.nextSession(res.t) : 0;
+    $('tmr-note').innerHTML = 'Theo giá đóng cửa phiên <b>' + fmtDay(res.t) + '</b>, cho phiên <b>' + weekday(next) + ' ' + fmtDay(next) + '</b>. ' +
+      'Lọc lúc ' + clock(new Date()) + ' trên ' + res.scanned + ' mã thanh khoản' + '. ' +
+      (total ? res.groups.map((g) => esc(g.short) + ' ' + g.total + ' mã').join(', ') + '.' : 'Chưa mã nào đạt tiêu chí nào.');
+    const ms = state.ms, el = $('tmr-market');
+    if (ms) {
+      const cls = ms.level === 'strong' ? 'up' : ms.level === 'weak' ? 'down' : 'ref';
+      el.innerHTML = 'VN-Index: <b class="' + cls + '">' + esc(ms.label) + '</b> (' + num(ms.close, 2) + ', MA20 ' + num(ms.ma20, 2) + ', MA50 ' + num(ms.ma50, 2) + '). ' +
+        (ms.level === 'weak' ? 'Thị trường đang giảm: nền giá dễ thủng, nên chờ phiên nổ thật sự rồi mới mua, tỷ trọng nhỏ.'
+          : ms.level === 'neutral' ? 'Thị trường chưa rõ xu hướng: chỉ mua khi mã xác nhận vượt nền, giải ngân từng phần.'
+            : 'Thị trường thuận lợi cho mua theo nền.');
+      el.hidden = false;
+    } else el.hidden = true;
+    renderSeg();
+    renderTable();
+  }
+
+  function renderSeg() {
+    const res = state.res;
+    const count = (id) => res ? (res.groups.find((g) => g.id === id) || {}).total || 0 : null;
+    const btn = (id, label, n) => '<button type="button" data-g="' + id + '" class="' + (state.group === id ? 'active' : '') + '" aria-pressed="' +
+      (state.group === id) + '">' + esc(label) + (n != null ? ' <span class="tmr-n">' + n + '</span>' : '') + '</button>';
+    $('tmr-seg').innerHTML = btn('all', 'Tất cả', res ? res.groups.reduce((a, g) => a + g.total, 0) : null) +
+      T.SETUPS.map((s) => btn(s.id, s.label, count(s.id))).join('');
+  }
+
+  function renderTable() {
+    const res = state.res;
+    if (!res) return;
+    const groups = state.group === 'all' ? res.groups : res.groups.filter((g) => g.id === state.group);
+    $('tmr-desc').textContent = state.group === 'all' ? 'Mỗi tiêu chí hiện tối đa ' + (tcfg.perGroup || T.P.perGroup) + ' mã điểm cao nhất. Bấm tên tiêu chí ở trên để xem riêng và đọc cách lọc.'
+      : (T.SETUPS.find((s) => s.id === state.group) || {}).desc || '';
+    const open = $('tmr-check').open;
+    $('tmr-check').innerHTML = checkLine(groups);
+    $('tmr-check').open = open;
+    $('tmr-check').hidden = !state.check;
+    const html = groups.map((g) => {
+      const head = '<tr class="tmr-group"><th colspan="6">' + esc(g.label) +
+        (g.total > g.picks.length ? ' <span class="dim">· ' + g.picks.length + '/' + g.total + ' mã</span>' : g.total ? ' <span class="dim">· ' + g.total + ' mã</span>' : '') + '</th></tr>';
+      if (!g.picks.length) return head + '<tr class="tmr-none"><td colspan="6" class="state-msg is-empty">Phiên này chưa có mã nào đạt tiêu chí.</td></tr>';
+      return head + g.picks.map((p) => {
+        const cls = p.change > 0 ? 'up' : p.change < 0 ? 'down' : 'ref';
+        const also = p.also.length ? ' <span class="dly-tag" title="Mã cũng đạt tiêu chí này">+ ' + esc(p.also.map((id) => LABEL[id]).join(', ')) + '</span>' : '';
+        return '<tr class="dly-pick" tabindex="0" role="button" data-sym="' + esc(p.symbol) + '">' +
+          '<td class="sym">' + esc(p.symbol) + '</td>' +
+          '<td class="num ' + cls + '">' + num(p.price, 2) + '</td>' +
+          '<td class="num">' + pct(p.change) + '</td>' +
+          '<td class="dly-sector">' + esc(p.sector) + '</td>' +
+          '<td class="num"><b>' + p.score + '</b></td>' +
+          '<td class="dly-by"><span class="dly-tag dly-buy">' + esc(g.short) + '</span>' + also + ' ' + esc(p.reasons.join(', ')) + '</td></tr>';
+      }).join('');
+    }).join('');
+    $('tmr-picks').innerHTML = html || '<tr><td colspan="6" class="state-msg is-empty">Chưa có dữ liệu.</td></tr>';
+  }
+
+  // Kết quả kiểm chứng của các tiêu chí đang xem: dòng tóm tắt (bấm mở chi tiết, cách tính).
+  function checkLine(groups) {
+    const c = state.check;
+    if (!c) return '';
+    const short = [], long = [];
+    groups.forEach((g) => {
+      const r = c[g.id];
+      if (!r || !r.trades) { short.push(esc(g.short) + ' chưa có lệnh'); long.push(esc(g.label) + ': chưa có lệnh đã đóng.'); return; }
+      short.push(esc(g.short) + ' thắng ' + num(r.winRate * 100, 0) + '%, TB ' + pct(r.avgRet));
+      long.push(esc(g.label) + ': ' + r.trades + ' lệnh đã đóng' + (r.open ? ' (+' + r.open + ' đang mở)' : '') + ', thắng ' + num(r.winRate * 100, 0) +
+        '%, lãi TB mỗi lệnh ' + pct(r.avgRet) + (r.avgAlpha != null ? ', so với VN-Index cùng thời gian ' + pct(r.avgAlpha) : '') + '.');
+    });
+    return '<summary><b>Kiểm chứng ' + state.sessions + ' phiên gần đây:</b> ' + short.join(' · ') + '</summary>' +
+      '<p>' + long.join('<br>') + '</p><p class="dim">Mua giá mở cửa phiên sau tín hiệu (+0,1% trượt giá), bán giá đóng cửa khi lãi ' + num(T.P.takeProfit * 100, 0) + '% / lỗ ' +
+      num(T.P.stopLoss * 100, 0) + '% / giữ đủ ' + T.P.maxHold + ' phiên, sớm nhất T+2, đã trừ phí 0,15% mỗi chiều và thuế 0,1%, trên rổ mã thanh khoản hiện tại ' +
+      '(kết quả có thể đẹp hơn thực tế). Mỗi tiêu chí một lệnh một lúc trên mỗi mã.</p>';
+  }
+
+  function openSymbol(e) {
+    const tr = e.target.closest('tr[data-sym]');
+    if (tr) VST.nav.open('overview.html?symbol=' + encodeURIComponent(tr.dataset.sym));
+  }
+
+  // ---------- Tiện ích ----------
+
+  function readPref() { try { return JSON.parse(localStorage.getItem(PREF_KEY) || '{}') || {}; } catch (e) { return {}; } }
+  function writePref(p) { try { localStorage.setItem(PREF_KEY, JSON.stringify(p)); } catch (e) { /* đầy bộ nhớ */ } }
+  function readStored(key) {
+    try {
+      const r = JSON.parse(localStorage.getItem(key) || 'null');
+      return r && r.v === 1 && fresh(r.at, Date.now()) ? r : null;
+    } catch (e) { return null; }
+  }
+  function writeStored(key, r) {
+    try { localStorage.setItem(key, JSON.stringify(r)); } catch (e) { /* đầy bộ nhớ */ }
+  }
+  // Còn dùng được đến khi có phiên chốt (15:00 ngày thường) sau lúc lưu, tối đa 4 ngày (giống tab Hôm nay).
+  function fresh(at, nowMs) {
+    if (!(at > 0) || nowMs - at > 4 * DAY * 1000) return false;
+    const VN = 7 * 3600000, dayMs = DAY * 1000;
+    for (let d = Math.floor((at + VN) / dayMs); d <= Math.floor((nowMs + VN) / dayMs); d++) {
+      const wd = new Date(d * dayMs).getUTCDay();
+      const close = d * dayMs - VN + 15 * 3600000;
+      if (wd >= 1 && wd <= 5 && close > at && close <= nowMs) return false;
+    }
+    return true;
+  }
+  function isoDay(t) { return new Date((t + 7 * 3600) * 1000).toISOString().slice(0, 10); }
+  function fmtDay(t) {
+    const d = new Date((t + 7 * 3600) * 1000);
+    return String(d.getUTCDate()).padStart(2, '0') + '/' + String(d.getUTCMonth() + 1).padStart(2, '0') + '/' + d.getUTCFullYear();
+  }
+  function weekday(t) {
+    const wd = new Date((t + 7 * 3600) * 1000).getUTCDay();
+    return wd === 0 ? 'Chủ nhật' : 'thứ ' + ['', 'Hai', 'Ba', 'Tư', 'Năm', 'Sáu', 'Bảy'][wd];
+  }
+  function clock(d) { return d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' }); }
+  function num(v, dig) { return Number(v).toLocaleString('vi-VN', { minimumFractionDigits: dig, maximumFractionDigits: dig }); }
+  function pct(v) {
+    if (v == null || !isFinite(v)) return '—';
+    const cls = v > 0 ? 'up' : v < 0 ? 'down' : 'ref';
+    return '<span class="' + cls + '">' + (v > 0 ? '+' : v < 0 ? '−' : '') + num(Math.abs(v) * 100, 1) + '%</span>';
+  }
+  function progress(text, frac) {
+    const box = $('tmr-progress');
+    if (text == null) { box.hidden = true; return; }
+    box.hidden = false;
+    $('tmr-progress-text').textContent = text;
+    $('tmr-progress-bar').style.width = Math.round((frac || 0) * 100) + '%';
+  }
+  function setStatus(kind, text) {
+    const el = $('tmr-status');
+    if (el) { el.className = 'sg-status ' + kind; el.textContent = text; }
+  }
+  function messageOf(err) {
+    return err && err.message && (err.name === 'DataError' || err.name === 'Error')
+      ? err.message : 'Đã xảy ra lỗi không mong muốn. Vui lòng thử lại.';
+  }
+  function showNotice(msg) { $('notice-text').textContent = msg; $('notice').hidden = false; }
+});

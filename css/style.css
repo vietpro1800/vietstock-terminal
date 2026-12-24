@@ -6934,6 +6934,20 @@ select.crs-in { flex-basis: 92px; width: 92px; }
 .dly-pick { cursor: pointer; }
 .dly-pick:hover td { background: var(--bg-hover); }
 @media (min-width: 1200px) { .dly { max-width: 1280px; margin: 0 auto; } }
+/* Mua gì ngày mai (Quant VN, lớp tiền tố tmr-, dùng chung khung .dly / bảng .dly-table của tab Hôm nay). */
+.tmr-seg { flex-wrap: wrap; gap: 2px; align-self: start; }
+.tmr-seg button { min-height: 36px; }
+.tmr-n { color: var(--text-dim); font-size: var(--fs-xs); }
+.tmr-desc { margin: 0; color: var(--text-dim); }
+.qt-tmr .dly-panel { gap: var(--sp-2); }
+.qt-tmr .dly-panel > p, .tmr-check { margin: 0; }
+.tmr-check { padding: var(--sp-2) var(--sp-3); }
+.tmr-check summary { cursor: pointer; min-height: 24px; }
+.tmr-check p { margin: var(--sp-2) 0 0; }
+.tmr-table tr.tmr-group > th {
+  position: static; text-align: left; padding: var(--sp-2) var(--sp-2) var(--sp-1); font-size: var(--fs-md); font-weight: 600;
+  color: var(--text); background: var(--bg-elev); border-bottom: 1px solid var(--border);
+}
 
 /* ---------- Màn hẹp (< 900px): sửa bố cục theo từng trang ----------
    Chỉ nằm trong media query max-width, không đổi giao diện từ 900px. */
@@ -6973,6 +6987,9 @@ select.crs-in { flex-basis: 92px; width: 92px; }
   body .pp-table-wrap > .dly-table.dly-table > tbody > tr.dly-pick > td:nth-child(4) { grid-row: 2; grid-column: 1 / -1; min-width: 0; font-size: var(--fs-xs); color: var(--text-dim); }
   body .pp-table-wrap > .dly-table.dly-table > tbody > tr.dly-pick > td:nth-child(5)::before { content: 'Điểm '; font-size: var(--fs-xs); color: var(--text-dim); }
   body .pp-table-wrap > .dly-table.dly-table > tbody > tr.dly-pick > td:nth-child(6) { grid-row: 3; grid-column: 1 / -1; min-width: 0; white-space: normal; }
+  .tmr-table tr.tmr-group, .tmr-table tr.tmr-none { display: block; }
+  .tmr-table tr.tmr-group > th, .tmr-table tr.tmr-none > td { display: block; }
+  .tmr-seg button { flex: 1 1 auto; min-height: var(--tap); }
   /* Xếp hạng cơ bản: đầu khung chi tiết mã (Hồ sơ / Đánh giá / Định giá / ×) xuống hàng thay vì đẩy nút ra ngoài. */
   .pr-dhead { flex-wrap: wrap; }
   .pr-dhead > div:first-child { flex: 1 1 0; min-width: 0; }
