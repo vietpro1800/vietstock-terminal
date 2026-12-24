@@ -1,9 +1,16 @@
-// Trang Tử vi (tuvi.html): dịch vụ tử vi riêng, không gắn với mã cổ phiếu. Tính toán ở js/tuvi.js, js/tuvi-pro.js, js/tuvi-more.js, js/numerology.js.
-// Ngày giờ sinh dùng chung với khung Tử vi của Khấn mã (localStorage vst.temple.tuvi.v1, sổ người xem vst.temple.tuvi.people.v1,
+// Dịch vụ tử vi trong trang Khấn mã (temple.html, chế độ "Tử vi" của nút #tp-mode): không gắn với mã cổ phiếu.
+// Tính toán ở js/tuvi.js, js/tuvi-pro.js, js/tuvi-more.js, js/numerology.js. js/temple-page.js gọi VST.TuviService.start() khi mở chế độ Tử vi lần đầu.
+// Ngày giờ sinh dùng chung với khung Tử vi của điện (localStorage vst.temple.tuvi.v1, sổ người xem vst.temple.tuvi.people.v1,
 // người thứ hai vst.temple.tuvi.partner.v1); tên riêng vst.tuvi.name.v1; mục đang xem + năm xem vst.tuvi.view.v1. Không gửi đi đâu.
-// Mở thẳng: tuvi.html?sec=chart | reading | luck | life | year | sao | zodiac | calendar | couple | wedding | child | house | bazi | dich | num | west
-// Lớp CSS tiền tố tvs- (css/tuvi.css). Kiểm thử khói: node tests/tuvi-service.test.js
-VST.auth.guard().then(function (ctx) {
+// Mở thẳng: temple.html?tab=tuvi&sec=chart | reading | luck | life | year | sao | zodiac | calendar | couple | wedding | child | house | bazi | dich | num | west
+// (tuvi.html cũ chuyển về đây). Lớp CSS tiền tố tvs- (css/tuvi.css). Kiểm thử khói: node tests/tuvi-service.test.js
+VST.TuviService = (function () {
+  let started = false;
+  const api = { start: start, go: function () {} };
+  return api;
+  function start() {
+  if (started) return;
+  started = true;
   const T = VST.tuvi, P = VST.tuviPro, M = VST.tuviMore, N = VST.numerology, W = VST.westZodiac;
   const CHI = T.CHI, CAN = T.CAN;
   const esc = VST.escapeHtml;
@@ -46,8 +53,6 @@ VST.auth.guard().then(function (ctx) {
     west: 'Cung hoàng đạo phương Tây theo ngày sinh dương lịch.',
   };
 
-  VST.auth.mountUserBar($('user-bar'), ctx.profile, 'tuvi');
-  $('notice-close').addEventListener('click', function () { $('notice').hidden = true; });
 
   const read = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
   const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* bỏ qua */ } };
@@ -236,7 +241,6 @@ VST.auth.guard().then(function (ctx) {
     const s = SECS[state.sec];
     $('tvs-title').textContent = s.name;
     $('tvs-sub').textContent = SUB[s.id] || '';
-    document.title = s.name + ' · Tử vi · ThảoChi Stock';
     const ok = s.need === '' || (s.need === 'full' ? !!birth() : !!state.me);
     let html;
     try { html = ok ? RENDER[s.id]() : needBox(s.need); } catch (err) { html = '<div class="tvs-empty"><p>Không tính được mục này. ' + esc(err.message || '') + '</p></div>'; }
@@ -661,10 +665,10 @@ VST.auth.guard().then(function (ctx) {
     render();
   });
 
+  api.go = function (sec) { if (SECS[sec] && sec !== state.sec) go(sec); };
   renderNav();
   renderWho();
   if (!state.me) openForm(true);
   render();
-  $('status-dot').className = 'dot ok';
-  $('status-text').textContent = 'Tính trên máy này';
-});
+  }
+})();

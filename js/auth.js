@@ -349,8 +349,7 @@ window.VST = window.VST || {};
     { id: 'us-patterns', label: 'Quét mẫu hình Mỹ', tab: 'Mẫu hình', desc: 'Quét mẫu hình giá, nến, phân kỳ, khối lượng trên Nasdaq 100, S&P 500; xác suất quá khứ', markets: ['us'], perm: 'us' },
     { id: 'us-lab', label: 'Phòng phân tích Chứng khoán Mỹ', tab: 'Phòng phân tích', desc: 'Mùa vụ, tương quan, beta, tối ưu danh mục, định giá, vị thế, tích sản cổ phiếu, ETF Mỹ', markets: ['us'], perm: 'us' },
     { id: 'us-paper', label: 'Danh mục giả lập Mỹ', tab: 'Danh mục giả lập', desc: 'Giao dịch giả lập cổ phiếu, ETF Mỹ theo chiến lược', markets: ['us'], perm: 'paper', also: 'us' },
-    { id: 'temple', label: 'Khấn mã', desc: 'Thắp nhang, gõ mõ, xin xăm, gieo quẻ tử vi' },
-    { id: 'tuvi', label: 'Tử vi', desc: 'Lá số tử vi, luận giải, tử vi trọn đời, tử vi năm, sao hạn, 12 con giáp hôm nay, lịch vạn niên, xem tuổi vợ chồng, năm cưới, sinh con, làm nhà, tứ trụ, Kinh Dịch, thần số học, cung hoàng đạo', perm: 'temple' },
+    { id: 'temple', label: 'Khấn mã', desc: 'Thắp nhang, gõ mõ, xin xăm, gieo quẻ; dịch vụ tử vi: lá số, luận giải, tử vi trọn đời, tử vi năm, sao hạn, 12 con giáp, lịch vạn niên, xem tuổi, tứ trụ, Kinh Dịch, thần số học, cung hoàng đạo' },
     { id: 'admin', label: 'Quản trị', desc: 'Duyệt, khóa và cấp quyền tài khoản', admin: true },
   ];
 
@@ -384,6 +383,7 @@ window.VST = window.VST || {};
     'cr-backtest': { id: 'cr-quant', tab: 'backtest' },
     'cr-signals': { id: 'cr-quant', tab: 'signals' },
     'cr-scan': { id: 'cr-quant', tab: 'scan' },
+    tuvi: { id: 'temple', tab: 'tuvi' }, // trang Tử vi riêng (24/12/2026) đã gộp vào Khấn mã, chế độ Tử vi
   };
   // Mục quyền cũ vẫn mở được trang mới: tài khoản được cấp Backtest, Cảnh báo, Hôm nay hoặc Lọc mã (trước khi gộp) mở được Quant.
   const LEGACY_PERMS = { quant: ['backtest', 'signals', 'daily', 'scan'] };

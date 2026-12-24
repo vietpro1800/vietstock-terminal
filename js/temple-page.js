@@ -67,6 +67,9 @@ VST.auth.guard().then(function (ctx) {
     notice: function (t) { showNotice(t); },
   });
   initTuvi();
+  // ?tab=tuvi (link cũ tuvi.html, lối tắt) mở thẳng chế độ Tử vi; ?sec=… chọn mục. Khung gọi VST.pageNav khi mở lại trang với ?tab mới.
+  modeFromSearch(location.search);
+  VST.pageNav = function (search) { modeFromSearch(search || ''); };
   renderMerit();
   renderToggles();
 
@@ -95,8 +98,9 @@ VST.auth.guard().then(function (ctx) {
     $('tp-chart').addEventListener('click', function () {
       VST.nav.open('dashboard.html?symbol=' + encodeURIComponent(state.symbol));
     });
-    // Trang Tử vi riêng (tuvi.html): mở trong khung như một tab, không tải lại cả web.
-    $('tv-open-svc').addEventListener('click', function (e) { e.preventDefault(); VST.nav.open('tuvi.html'); });
+    // Chế độ Điện khấn mã | Tử vi (dịch vụ tử vi đầy đủ, js/tuvi-service.js) trong cùng trang.
+    $('tp-modes').addEventListener('click', function (e) { const b = e.target.closest('[data-mode]'); if (b) setPageMode(b.dataset.mode, true); });
+    $('tv-open-svc').addEventListener('click', function (e) { e.preventDefault(); setPageMode('tuvi', true); });
     $('tp-fortune').addEventListener('click', showFortune);
     $('tp-dialog-close').addEventListener('click', closeDialog);
     $('tp-dialog').addEventListener('click', function (e) { if (e.target === this) closeDialog(); });
@@ -1284,6 +1288,32 @@ VST.auth.guard().then(function (ctx) {
   function missingTable(err) {
     const msg = String((err && err.message) || '');
     return !!err && (err.code === '42P01' || err.code === 'PGRST205' || (/temple_prayers/.test(msg) && /does not exist|schema cache/.test(msg)));
+  }
+
+  // ---------- Chế độ trang: Điện khấn mã | Tử vi ----------
+  function modeFromSearch(search) {
+    const q = new URLSearchParams(search || '');
+    if (q.get('tab') === 'tuvi') { setPageMode('tuvi', false); if (q.get('sec')) VST.TuviService.go(q.get('sec')); }
+    else if (q.get('tab') === 'dien') setPageMode('dien', false);
+  }
+  function setPageMode(mode, push) {
+    const tuvi = mode === 'tuvi';
+    $('tp-main').hidden = tuvi;
+    $('tvs-root').hidden = !tuvi;
+    $('tp-modes').querySelectorAll('[data-mode]').forEach(function (b) {
+      const on = (b.dataset.mode === 'tuvi') === tuvi;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    if (tuvi) VST.TuviService.start();
+    if (push) {
+      try {
+        const q = new URLSearchParams(location.search);
+        if (tuvi) q.set('tab', 'tuvi'); else { q.delete('tab'); q.delete('sec'); }
+        const qs = q.toString();
+        history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
+      } catch (e) { /* bỏ qua */ }
+    }
   }
 
   function setStatus(kind, text) {

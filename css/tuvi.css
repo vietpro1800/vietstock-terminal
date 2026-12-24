@@ -1,4 +1,14 @@
-/* Trang Tử vi (tuvi.html, js/tuvi-service.js). Lớp tiền tố tvs-. Chỉ tuvi.html nạp file này. Dùng biến màu chung trong :root của style.css. */
+/* Dịch vụ tử vi trong trang Khấn mã (temple.html, chế độ "Tử vi"; js/tuvi-service.js). Lớp tiền tố tvs-, nút chế độ tp-modes.
+   Chỉ temple.html nạp file này. Dùng biến màu chung trong :root của style.css. */
+main[hidden] { display: none !important; }
+.tp-modes { display: flex; gap: 6px; padding: var(--sp-2) var(--gutter) 0; }
+.tp-modes button {
+  min-height: 36px; padding: 6px 16px; border-radius: var(--radius-pill); border: 1px solid var(--border); background: var(--bg-elev);
+  color: var(--text-dim); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer;
+}
+.tp-modes button:hover { color: var(--text); }
+.tp-modes button.active, .tp-modes button[aria-selected="true"] { color: var(--text); background: var(--accent-soft); border-color: transparent; }
+.tp-modes button:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
 .tvs { display: grid; gap: var(--gutter); padding: var(--gutter); grid-template-columns: minmax(0, 1fr); }
 
 /* Danh mục: màn hẹp là hàng ngang cuộn được; từ 1000px là cột trái. */
@@ -241,6 +251,9 @@
 @media (min-width: 1000px) and (min-height: 560px) {
   body.fitpage .tvs { grid-template-rows: minmax(0, 1fr); align-items: stretch; }
 }
+@media (min-width: 1200px) and (min-height: 560px) {
+  body.fitpage-xl .tvs { height: 100%; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+}
 @media (min-width: 1400px) {
   .tvs { grid-template-columns: 230px minmax(0, 1fr); }
   .tvs-chart { grid-auto-rows: minmax(170px, auto); }
@@ -251,7 +264,7 @@
 
 /* In: chỉ phần nội dung */
 @media print {
-  .tvs-nav, .tvs-who, .tvs-form, .tvs-keep, .tvs-head-acts, .tvs-year, .tvs-calbar, .tvs-dayform, .tvs-dichbar, .tvs-pform, .tvs-mode, .topbar { display: none !important; }
+  .tp-modes, .tvs-nav, .tvs-who, .tvs-form, .tvs-keep, .tvs-head-acts, .tvs-year, .tvs-calbar, .tvs-dayform, .tvs-dichbar, .tvs-pform, .tvs-mode, .topbar { display: none !important; }
   .tvs { display: block; padding: 0; }
   .tvs-main { border: 0; box-shadow: none; }
   .tvs-body { overflow: visible !important; }
