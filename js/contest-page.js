@@ -429,7 +429,7 @@
       const e = row.entry;
       const isMe = e.user_id === me;
       let h = '<div class="ct-pf-head"><div><h2>' + esc(e.nickname) + (isMe ? ' <small class="dim">(bạn)</small>' : '') + '</h2>' +
-        '<p class="dim small">Tham gia ' + esc(C.seasonLabel(e.season)) + ' từ ' + fmtDateTime(e.created_at) + '</p></div>' +
+        '<p class="dim small">Tham gia ' + esc(C.seasonLabel(e.season)) + ' từ ' + fmtDateTime(e.created_at) + (US ? ' giờ New York' : '') + '</p></div>' +
         '<div class="ct-pf-rank">#' + row.rank + '<small class="dim">/' + total + '</small></div></div>';
       if (!r) return h + '<p class="dim">' + esc(row.error || 'Chưa tính được kết quả.') + '</p>';
       h += '<div class="pp-stats ct-pf-stats">' + statsHtml(row, total) + '</div>';
@@ -493,7 +493,7 @@
       r.errors.forEach((p) => list.push({ o: p.order, st: 'error', reason: p.reason }));
       if (!list.length) return '<tbody><tr><td class="dim">Chưa đặt lệnh nào.</td></tr></tbody>';
       list.sort((a, b) => C.toSec(b.o.created_at) - C.toSec(a.o.created_at) || b.o.id - a.o.id);
-      return '<thead><tr><th>Giờ đặt</th><th>Lệnh</th><th class="num">KL đặt</th><th class="num">KL khớp</th>' +
+      return '<thead><tr><th' + (US ? ' title="Giờ New York, theo phiên sàn Mỹ">Giờ đặt (New York)' : '>Giờ đặt') + '</th><th>Lệnh</th><th class="num">KL đặt</th><th class="num">KL khớp</th>' +
         '<th class="num">Giá khớp</th><th>Phiên</th><th>Trạng thái</th></tr></thead><tbody>' +
         list.map(function (x) {
           const buy = x.o.side === 'buy';
