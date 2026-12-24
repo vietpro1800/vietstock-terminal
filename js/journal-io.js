@@ -66,9 +66,20 @@
   const norm = function (h) { return J.plain(h).replace(/[^a-z0-9]+/g, ' ').trim(); };
   function header(rows) {
     for (let i = 0; i < Math.min(rows.length, 15); i++) {
-      const map = {};
-      rows[i].forEach(function (h, k) { const n = norm(h); Object.keys(NAMES).forEach(function (id) { if (map[id] == null && NAMES[id].test(n)) map[id] = k; }); });
+      const map = {}, all = {};
+      rows[i].forEach(function (h, k) {
+        const n = norm(h);
+        Object.keys(NAMES).forEach(function (id) { if (NAMES[id].test(n)) { if (map[id] == null) map[id] = k; (all[id] = all[id] || []).push(k); } });
+      });
       if (map.sym == null || map.qty == null) continue;
+      // Sổ lệnh có cả cột đặt và cột khớp ("Khối lượng" + "KL khớp"): lấy cột khớp.
+      ['qty', 'price'].forEach(function (id) { const k = (all[id] || []).filter(function (c) { return /khop/.test(norm(rows[i][c])); })[0]; if (k != null) map[id] = k; });
+      // Nhiều cột giống cột Mua/Bán ("Loại lệnh" ghi LO/MP, "Mua/Bán" ghi Mua/Bán): lấy cột mà các dòng dưới đọc ra mua hay bán.
+      if ((all.side || []).length > 1) {
+        const body = rows.slice(i + 1, i + 21);
+        const score = function (c) { return body.filter(function (r) { return sideOf(r[c] || ''); }).length; };
+        map.side = all.side.reduce(function (best, c) { return score(c) > score(best) ? c : best; }, map.side);
+      }
       if (map.inDate != null && map.inPrice != null) {
         if (map.outPrice == null && map.price != null) map.outPrice = map.price; // "Giá đóng" bỏ dấu trùng "Giá (đồng)"
         return { at: i, map: map, round: true };
