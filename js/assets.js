@@ -304,7 +304,11 @@
     if (!q) {
       // Ô trống: giữ thứ tự danh mục (cặp chính, coin vốn hóa lớn đứng trước); mã phổ biến lên đầu; "Tất cả" bỏ cổ phiếu.
       const rows = list.filter(function (a) { return (type === 'all' ? a.type !== 'stock' || pop[a.symbol] : a.type === type); });
-      return rows.filter(function (a) { return pop[a.symbol]; }).concat(rows.filter(function (a) { return !pop[a.symbol]; })).slice(0, max);
+      // popular { MÃ: số thứ tự } (mã vừa xem, danh mục theo dõi…) thì giữ đúng thứ tự đó; { MÃ: true } giữ thứ tự danh mục.
+      const rank = function (a) { return typeof pop[a.symbol] === 'number' ? pop[a.symbol] : 0; };
+      const top = rows.filter(function (a) { return pop[a.symbol]; }).map(function (a, i) { return { a: a, i: i }; })
+        .sort(function (x, y) { return rank(x.a) - rank(y.a) || x.i - y.i; }).map(function (x) { return x.a; });
+      return top.concat(rows.filter(function (a) { return !pop[a.symbol]; })).slice(0, max);
     }
     const scored = [];
     list.forEach(function (a, i) {

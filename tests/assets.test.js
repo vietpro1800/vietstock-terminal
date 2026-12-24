@@ -56,6 +56,11 @@ test('danh mục và tìm kiếm', function () {
   ok(A.search('eur', list, { type: 'crypto' }).every((a) => a.type === 'crypto'), 'lọc theo nhóm');
   ok(A.search('', list).every((a) => a.type !== 'stock'), 'ô trống ở Tất cả không liệt kê cổ phiếu');
   eq(A.search('', list, { popular: { HPG: true } })[0].symbol, 'HPG', 'mã phổ biến lên đầu');
+  {
+    const st = list.filter((x) => x.type === 'stock').slice(0, 3).map((x) => x.symbol);
+    const want = st.slice().reverse(), pop = {}; want.forEach((s, i) => { pop[s] = i + 1; });
+    eq(A.search('', list, { popular: pop }).slice(0, want.length).map((x) => x.symbol).join(','), want.join(','), 'ô trống: giữ thứ tự mã phổ biến');
+  }
   eq(A.search('zzzzqq', list).length, 0);
 });
 

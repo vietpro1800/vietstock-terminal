@@ -45,7 +45,7 @@
 
     function popularMap() {
       const m = {};
-      ((opts.popular && opts.popular()) || []).forEach((s) => { m[s] = true; });
+      ((opts.popular && opts.popular()) || []).forEach((s, i) => { if (!m[s]) m[s] = i + 1; }); // số thứ tự: ô trống xếp theo thứ tự này
       return m;
     }
 
