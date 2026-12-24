@@ -685,7 +685,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     Cuối khung đánh giá có "Kết luận phân tích kỹ thuật" (`_.conclusion`) và "Luận điểm đầu tư" (`_.investmentThesis`) tự sinh, sửa được
     (nút Sửa/Lưu/Dùng bản tự động, đoạn cách nhau 1 dòng trống, giữ trong bộ nhớ trang `state.noteEdits`); bản sửa truyền vào
     `VST.techReport.analyze(..., { texts: { concl, thesis } })` → báo cáo "Đánh giá chi tiết" dùng `r.texts` thay đoạn tự sinh. Kiểm thử: `node tests/powerrank-review.test.js`.
-    `js/tech-report.js` — báo cáo phân tích kỹ thuật chi tiết thuần (`VST.techReport.analyze(bars, opts)` tính MA/RSI/ATR,
+    `js/tech-report.js` — báo cáo phân tích kỹ thuật chi tiết thuần (`VST.techReport.analyze(bars, opts)` — KL/BQ20 của mã và VN-Index: nến cuối là phiên đang chạy hôm nay (giờ VN, `opts.now` giây, mặc định giờ máy) thì chia phần KL đã khớp theo `VST.VOL_CURVE` (`liveShare`, `volLive`), dưới 10% chưa so; tính MA/RSI/ATR,
     hiệu suất, cấu trúc đỉnh/đáy, kháng cự–hỗ trợ, kế hoạch giao dịch, 3 kịch bản + xác suất theo luật, P/B phân vị 1 năm,
     khối ngoại nếu có; `render(r)` → HTML kiểu bản tin chiến lược: dải tiêu đề, câu tiêu đề chính, 2 cột chữ/bảng, ô mã + khuyến nghị,
     bảng chỉ báo MUA/BÁN, bảng "Chỉ tiêu tài chính" (P/E, P/B, EPS, BVPS, ROE, vốn hóa, xếp hạng), ý "Định giá" ở Tóm tắt cơ bản = giá trị hợp lý (trung bình N phương pháp), tiềm năng, kết luận; đồ thị trang 1 giãn cao bằng hàng 2 cột để đáy ngang đáy bảng cuối cột phải,
