@@ -78,7 +78,7 @@
         '<td class="num ' + c + '">' + fmt(r.price, d) + '</td>' +
         '<td class="num ' + c + '">' + (r.pct == null ? '–' : (r.pct > 0 ? '+' : '') + fmt(r.pct, 2) + '%') + '</td>' +
         '<td class="swl-del-c"><button type="button" class="swl-del" data-del="' + esc(r.symbol) + '" aria-label="Bỏ ' + esc(r.symbol) + ' khỏi danh mục">×</button></td></tr>';
-    }).join('') : '<tr><td colspan="4"><p class="state-msg is-empty">Danh mục trống. Thêm mã ở Đồ thị kỹ thuật hoặc chuột phải vào một mã → Thêm vào danh mục theo dõi.</p></td></tr>';
+    }).join('') : '<tr><td colspan="4"><p class="state-msg is-empty">Danh mục trống. Gõ mã vào ô phía trên, hoặc chuột phải vào một mã ở trang bất kỳ → Thêm vào danh mục theo dõi.</p></td></tr>';
   }
 
   function flash(sym, up) {
