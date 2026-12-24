@@ -472,8 +472,8 @@ window.VST = window.VST || {};
       ceil: [fp(lim.ceil), 'ceil'],
       floor: [fp(lim.floor), 'floor'],
       ref: [fp(ref), 'ref'],
-      total: [fv(total), spike ? 'pb-spike' : '', pace ? 'Thanh khoản gấp ' + pace.ratio.toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' lần TB20' + (pace.share < 1 ? ' cùng giờ' : '') : ''],
-      pace: [pace ? pace.ratio.toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '×' : '', spike ? 'pb-spike' : '',
+      total: [fv(total), spike ? 'pb-spike' : '', pace ? 'Thanh khoản gấp ' + NF1MAX.format(pace.ratio) + ' lần TB20' + (pace.share < 1 ? ' cùng giờ' : '') : ''],
+      pace: [pace ? NF1.format(pace.ratio) + '×' : '', spike ? 'pb-spike' : '',
         pace ? 'Thanh khoản so với TB20 phiên trước' + (pace.share < 1 ? ' cùng giờ' : '') : ''],
       high: [fp(high), color(high)],
       low: [fp(low), color(low)],
@@ -513,8 +513,13 @@ window.VST = window.VST || {};
   function round2(x) { return Math.round(x * 100) / 100; }
   function maxOf(a, b) { return a == null ? b : b == null ? a : Math.max(a, b); }
   function minOf(a, b) { return a == null ? b : b == null ? a : Math.min(a, b); }
-  function fp(p) { return p == null || !isFinite(p) ? '' : p.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
-  function fpct(p) { return p.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  // Bộ định dạng số dựng sẵn: toLocaleString kèm tùy chọn dựng Intl.NumberFormat mới mỗi lần gọi (~50 lần chậm hơn),
+  // mà bảng giá định dạng lại hàng nghìn ô mỗi giây khi có giá realtime.
+  const NF2 = new Intl.NumberFormat('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const NF1 = new Intl.NumberFormat('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const NF1MAX = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
+  function fp(p) { return p == null || !isFinite(p) ? '' : NF2.format(p); }
+  function fpct(p) { return NF2.format(p); }
   function fv(v) { return v == null || !isFinite(v) ? '' : Math.round(v).toLocaleString('vi-VN'); }
 
   VST.PriceTable = PriceTable;

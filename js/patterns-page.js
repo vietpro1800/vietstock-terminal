@@ -983,7 +983,8 @@ VST.auth.guard().then(function (ctx) {
   function arrow(d) { return '<span class="ptn-arrow ' + (d > 0 ? 'up' : 'down') + '" aria-label="' + (d > 0 ? 'báo tăng' : 'báo giảm') + '">' + (d > 0 ? '▲' : '▼') + '</span>'; }
   function meter(v) { return '<span class="ptn-meter"><i style="width:' + Math.max(0, Math.min(100, v)) + '%"></i></span>'; }
   function tone(v) { return v > 0 ? 'up' : v < 0 ? 'down' : 'ref'; }
-  function num(v, d) { if (v < 0 && v > -0.5 / Math.pow(10, d || 0)) v = 0; return v == null || !isFinite(v) ? '–' : v.toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d }); }
+  const NFS = {}; // Intl.NumberFormat dựng sẵn theo số chữ số (toLocaleString kèm tùy chọn chậm ~50 lần)
+  function num(v, d) { if (v < 0 && v > -0.5 / Math.pow(10, d || 0)) v = 0; return v == null || !isFinite(v) ? '–' : (NFS[d] || (NFS[d] = new Intl.NumberFormat('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d }))).format(v); }
   function pctText(v) { if (Math.abs(v) < 0.05) v = 0; return v == null || !isFinite(v) ? '–' : (v > 0 ? '+' : '') + num(v, Math.abs(v) >= 100 ? 0 : 1) + '%'; }
   function decimals(s) { const r = state.bySym[s]; return MK ? M.decimals(s, r ? r.ctx.price : null) : 2; }
   function price(s, v) { return num(v, decimals(s)); }

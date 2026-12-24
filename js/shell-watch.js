@@ -53,7 +53,8 @@
     render(); loadDaily(); live(!document.hidden);
   }
   function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
-  function fmt(v, d) { return v == null || !isFinite(v) ? '–' : Number(v).toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d }); }
+  const NFS = {}; // bộ định dạng dựng sẵn theo số chữ số thập phân (toLocaleString kèm tùy chọn chậm, gọi mỗi lần có giá)
+  function fmt(v, d) { return v == null || !isFinite(v) ? '–' : (NFS[d] || (NFS[d] = new Intl.NumberFormat('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d }))).format(Number(v)); }
   function cls(v) { return v == null || !isFinite(v) || Math.abs(v) < 1e-9 ? 'ref' : v > 0 ? 'up' : 'down'; }
   // Cổ phiếu VN chạm trần / sàn: tím / xanh lam như Bảng giá (VST.priceboard, sàn theo VST.universe); còn lại theo +/-.
   function rowCls(r) {
