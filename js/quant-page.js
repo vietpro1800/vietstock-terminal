@@ -51,7 +51,7 @@ VST.auth.guard().then(function (ctx) {
   const prefs = loadPrefs();
   // Tab của trang (Xếp hạng chiến lược thay trang Backtest, Cảnh báo thay trang Cảnh báo cũ, Hôm nay thay trang Hôm nay (chỉ VN),
   // Lọc mã thay trang Lọc mã; Forex & Vàng / Coin chỉ có các tab Quant gốc).
-  const TABS = ['strategy', 'rank', 'factor', 'library', 'signals', 'daily', 'scan', 'backtest'].filter((t) => !!document.querySelector('#qt-tabs [data-tab="' + t + '"]'));
+  const TABS = ['strategy', 'rank', 'factor', 'library', 'signals', 'daily', 'tomorrow', 'scan', 'backtest'].filter((t) => !!document.querySelector('#qt-tabs [data-tab="' + t + '"]'));
   const state = {
     tab: 'strategy',
     mode: prefs.mode === 'rules' ? 'rules' : 'preset',
@@ -123,7 +123,7 @@ VST.auth.guard().then(function (ctx) {
     return rows;
   }
 
-  // Tab từ địa chỉ: ?tab=strategy|rank|factor|library|signals|daily|scan (trang Backtest / Cảnh báo / Hôm nay / Lọc mã cũ
+  // Tab từ địa chỉ: ?tab=strategy|rank|factor|library|signals|daily|tomorrow|scan (trang Backtest / Cảnh báo / Hôm nay / Lọc mã cũ
   // chuyển về đây với tab tương ứng).
   function tabFromSearch(search) {
     const t = new URLSearchParams(search || '').get('tab');
@@ -307,7 +307,7 @@ VST.auth.guard().then(function (ctx) {
     const form = $('qt-form');
     form.classList.toggle('is-rank', tab === 'rank');
     if ($('qt-form-title')) $('qt-form-title').textContent = tab === 'rank' ? 'Xếp hạng chiến lược' : 'Tạo chiến lược';
-    document.querySelector('main.qt').classList.toggle('qt-wide', tab === 'signals' || tab === 'daily' || tab === 'scan' || tab === 'backtest');
+    document.querySelector('main.qt').classList.toggle('qt-wide', tab === 'signals' || tab === 'daily' || tab === 'tomorrow' || tab === 'scan' || tab === 'backtest');
     if (!quiet) prefsPatch({ tab: tab });
     document.dispatchEvent(new CustomEvent('vst:quant-tab', { detail: { tab: tab } }));
     // Biểu đồ vẽ khi khung đang ẩn có thể sai kích thước: vẽ lại khi hiện.

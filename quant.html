@@ -4,17 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20270699"></script>
-  <script src="js/clock.js?v=20270699"></script>
-  <script src="js/pane-max.js?v=20270699"></script>
-  <script src="js/tips.js?v=20270699"></script>
-  <script src="js/sym-menu.js?v=20270699"></script>
+  <script src="js/theme.js?v=20270700"></script>
+  <script src="js/clock.js?v=20270700"></script>
+  <script src="js/pane-max.js?v=20270700"></script>
+  <script src="js/tips.js?v=20270700"></script>
+  <script src="js/sym-menu.js?v=20270700"></script>
   <title>Quant · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270699">
+  <link rel="stylesheet" href="css/style.css?v=20270700">
 </head>
 <body class="fitpage-2xl">
   <header class="topbar">
@@ -45,6 +45,7 @@
       <button type="button" role="tab" data-tab="rank" aria-selected="false">Xếp hạng chiến lược</button>
       <button type="button" role="tab" data-tab="signals" aria-selected="false">Cảnh báo</button>
       <button type="button" role="tab" data-tab="daily" aria-selected="false">Hôm nay</button>
+      <button type="button" role="tab" data-tab="tomorrow" aria-selected="false">Mua gì ngày mai</button>
       <button type="button" role="tab" data-tab="scan" aria-selected="false">Lọc mã</button>
       <button type="button" role="tab" data-tab="factor" aria-selected="false">Xoay vòng nhân tố</button>
       <button type="button" role="tab" data-tab="library" aria-selected="false">Chiến lược nổi tiếng</button>
@@ -572,6 +573,37 @@
       <p class="bt-disclaimer dly-disc" role="note">Dữ liệu: nến ngày VNDirect (dchart). Tín hiệu chỉ mang tính tham khảo, không phải khuyến nghị đầu tư.</p>
     </div>
 
+    <!-- ===== Tab Mua gì ngày mai (mã đáng mua phiên kế tiếp theo tiêu chí, nến đã chốt; js/tomorrow.js, js/tomorrow-page.js) ===== -->
+    <div class="dly qt-dly qt-tmr" data-pane="tomorrow" hidden>
+      <section class="panel dly-panel fit-col" aria-labelledby="tmr-title">
+        <div class="dly-head">
+          <h2 id="tmr-title">Mua gì ngày mai <small id="tmr-status" class="sg-status"></small></h2>
+          <div id="tmr-progress" class="hm-progress dly-progress" hidden>
+            <span id="tmr-progress-text">Đang tải…</span>
+            <div class="bar"><i id="tmr-progress-bar"></i></div>
+          </div>
+          <button id="tmr-refresh" type="button" class="btn btn-sm btn-primary">Lọc lại</button>
+        </div>
+        <p id="tmr-note" class="dim small">Đang lọc…</p>
+        <p id="tmr-market" class="small" hidden></p>
+        <div id="tmr-seg" class="seg tmr-seg" role="group" aria-label="Tiêu chí"></div>
+        <p id="tmr-desc" class="small tmr-desc"></p>
+        <details id="tmr-check" class="qt-verdict tmr-check" hidden></details>
+        <div class="pp-table-wrap fit-grow">
+          <table class="pp-table dly-table tmr-table fit-sticky">
+            <thead><tr><th>Mã</th><th class="num">Giá</th><th class="num">% phiên</th><th>Nhóm ngành</th>
+              <th class="num" title="Điểm 0–100 theo từng tiêu chí: nền càng hẹp, khối lượng càng cạn, càng sát cạnh trên nền thì điểm càng cao">Điểm</th>
+              <th>Vì sao đáng chú ý</th></tr></thead>
+            <tbody id="tmr-picks"><tr><td colspan="6" class="state-msg is-loading">Đang lọc…</td></tr></tbody>
+          </table>
+        </div>
+        <p class="form-hint">Lọc trên các mã thanh khoản theo giá đóng cửa phiên đã chốt gần nhất (trong giờ giao dịch bỏ qua phiên đang chạy),
+          để chuẩn bị cho phiên kế tiếp. Mỗi mã chỉ là ứng viên: nên chờ phiên mai xác nhận (nổ khối lượng vượt nền, hoặc bật lên từ hỗ trợ) rồi mới mua.
+          Mã đã vượt nền ngay phiên vừa chốt nằm ở tab Hôm nay. Bấm mã để xem tổng quan mã.</p>
+      </section>
+      <p class="bt-disclaimer dly-disc" role="note">Dữ liệu: nến ngày VNDirect (dchart). Chỉ mang tính tham khảo, không phải khuyến nghị đầu tư.</p>
+    </div>
+
     <!-- ===== Tab Lọc mã (thay trang Lọc mã: lọc theo trạng thái hiện tại của mã, js/scan-page.js) ===== -->
     <div class="scan qt-scan" data-pane="scan" hidden>
       <section class="panel scan-form fit-pane">
@@ -682,22 +714,25 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
   <script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
-  <script src="js/config.js?v=20270699"></script>
-  <script src="js/universe.js?v=20270699"></script>
-  <script src="js/auth.js?v=20270699"></script>
-  <script src="js/data.js?v=20270699"></script>
-  <script src="js/indicators.js?v=20270699"></script>
-  <script src="js/backtest.js?v=20270699"></script>
-  <script src="js/paper.js?v=20270699"></script>
-  <script src="js/quant.js?v=20270699"></script>
-  <script src="js/quant-page.js?v=20270699"></script>
-  <script src="js/signals.js?v=20270699"></script>
-  <script src="js/price-alerts.js?v=20270699"></script>
-  <script src="js/signals-page.js?v=20270699"></script>
-  <script src="js/board.js?v=20270699"></script>
-  <script src="js/scan.js?v=20270699"></script>
-  <script src="js/scan-page.js?v=20270699"></script>
-  <script src="js/daily.js?v=20270699"></script>
-  <script src="js/daily-page.js?v=20270699"></script>
+  <script src="js/config.js?v=20270700"></script>
+  <script src="js/universe.js?v=20270700"></script>
+  <script src="js/auth.js?v=20270700"></script>
+  <script src="js/data.js?v=20270700"></script>
+  <script src="js/indicators.js?v=20270700"></script>
+  <script src="js/backtest.js?v=20270700"></script>
+  <script src="js/paper.js?v=20270700"></script>
+  <script src="js/quant.js?v=20270700"></script>
+  <script src="js/quant-page.js?v=20270700"></script>
+  <script src="js/signals.js?v=20270700"></script>
+  <script src="js/price-alerts.js?v=20270700"></script>
+  <script src="js/signals-page.js?v=20270700"></script>
+  <script src="js/board.js?v=20270700"></script>
+  <script src="js/scan.js?v=20270700"></script>
+  <script src="js/scan-page.js?v=20270700"></script>
+  <script src="js/daily.js?v=20270700"></script>
+  <script src="js/daily-page.js?v=20270700"></script>
+  <script src="js/market-clock.js?v=20270700"></script>
+  <script src="js/tomorrow.js?v=20270700"></script>
+  <script src="js/tomorrow-page.js?v=20270700"></script>
 </body>
 </html>

@@ -98,6 +98,12 @@ VST.config = {
     refreshMs: 300000,      // tự lọc lại 5 phút/lần trong giờ giao dịch khi trang đang hiện
   },
 
+  // Tab "Mua gì ngày mai" của Quant VN (js/tomorrow.js): dùng chung rổ mã, số ngày nến với tab Hôm nay (daily).
+  tomorrow: {
+    perGroup: 8,            // tối đa 8 mã mỗi tiêu chí
+    checkSessions: 120,     // số phiên gần nhất để kiểm chứng từng tiêu chí
+  },
+
   // Trang cảnh báo Mua/Bán theo chiến lược (signals.html, js/signals.js). Chiến lược lấy từ js/backtest.js.
   signals: {
     // Phạm vi quét. featured = VST.config.heatmap.featured; vn30/hnx30 = rổ trong VST.config.priceboard.groups;

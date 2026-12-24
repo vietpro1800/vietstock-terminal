@@ -325,7 +325,7 @@ window.VST = window.VST || {};
     { id: 'heatmap', label: 'Bản đồ dòng tiền', tab: 'Dòng tiền', desc: 'Dòng tiền theo ngành trong phiên, khối ngoại theo ngành, phát lại phiên, bản đồ nhiệt từng mã' },
     { id: 'powerrank', label: 'Xếp hạng cơ bản', desc: 'Chấm điểm cơ bản, định giá, báo cáo' },
     { id: 'rrg', label: 'RRG', desc: 'Sức mạnh tương đối các ngành' },
-    { id: 'quant', label: 'Quant', desc: 'Backtest, xếp hạng 52 chiến lược, cảnh báo mua bán và cảnh báo giá, mã báo mua hôm nay, lọc mã, xoay vòng nhân tố' },
+    { id: 'quant', label: 'Quant', desc: 'Backtest, xếp hạng 52 chiến lược, cảnh báo mua bán và cảnh báo giá, mã báo mua hôm nay, mua gì ngày mai (tích lũy chờ nổ, pullback), lọc mã, xoay vòng nhân tố' },
     { id: 'patterns', label: 'Quét mẫu hình', tab: 'Mẫu hình', desc: 'Quét cả sàn: cờ, cốc tay cầm, VCP, hai đáy, phân kỳ, mẫu nến, nổ khối lượng; xác suất quá khứ từng mẫu', perm: 'quant' },
     { id: 'lab', label: 'Phòng phân tích', desc: 'Mùa vụ theo tháng, quanh Tết; đáy lớn VN-Index, nhóm ngành nào tạo đáy trước; tương quan nhiều mã, ngành, beta; tối ưu danh mục; định giá DCF, P/E, Graham; khối lượng vào lệnh, cắt lỗ; tích sản, lãi kép; sau cú sốc giá đi đâu, giai đoạn giống nhất; hồ sơ rủi ro, vùng giá sắp tới; cặp mã đi cùng nhau; đua tài sản; giờ nào trong phiên hay tăng; vì sao tăng giảm; đêm qua thế giới; phân bổ tài sản, cân bằng lại; kênh giá dài hạn', perm: 'quant' },
     { id: 'warrants', label: 'Chứng quyền & Phái sinh', tab: 'CW & Phái sinh', desc: 'Bảng chứng quyền: hòa vốn, đòn bẩy, định giá Black-Scholes, tính kịch bản; hợp đồng tương lai VN30: basis, đáo hạn, ký quỹ', perm: 'quant' },
