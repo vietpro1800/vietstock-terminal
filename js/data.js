@@ -129,15 +129,21 @@ window.VST = window.VST || {};
         }
       }
       const count = list.length;
+      // Máy chủ / mạng hỏng hẳn: NET_STOP mã đầu đều lỗi đường truyền suốt NET_STOP_MS, chưa mã nào có nến → dừng, các mã còn lại nhận cùng lỗi
+      // (trang lọc cả sàn khỏi chờ tải hết hơn 1.500 mã chắc chắn cũng lỗi).
+      let ok = symbols.some((s) => out[s] && out[s].bars), netFail = 0, stopErr = null;
+      const t0 = Date.now();
       const worker = async () => {
-        while (next < count) {
+        while (next < count && !stopErr) {
           const sym = list[next++];
           try {
             const at = Date.now();
             out[sym] = { bars: useCache ? await this._hedged(sym, tf) : await this.getHistory(sym, tf) };
+            ok = true;
             if (useCache) fetched[sym] = { at: at, from: Math.floor(at / 1000) - tf.days * 86400, bars: out[sym].bars };
           } catch (err) {
             out[sym] = { error: err };
+            if (!ok && netDown(err) && ++netFail >= NET_STOP && Date.now() - t0 >= NET_STOP_MS && !stopErr) stopErr = err;
           }
           done++;
           const now = Date.now();
@@ -150,6 +156,10 @@ window.VST = window.VST || {};
       const workers = [];
       for (let k = 0; k < Math.min(this.batchSize, count); k++) workers.push(worker());
       await Promise.all(workers);
+      if (stopErr) {
+        list.forEach((sym) => { if (!out[sym]) out[sym] = { error: stopErr }; });
+        if (onProgress) onProgress(total, total);
+      }
       if (useCache) DailyBarCache.store(fetched);
       return out;
     }
@@ -634,7 +644,13 @@ window.VST = window.VST || {};
     if (e instanceof DataError) return e;
     const err = dataErrorOf(e, symbol);
     if (e && e.kind) err.kind = e.kind;
+    if (e && e.status) err.status = e.status;
     return err;
+  }
+  // Lỗi do đường truyền / máy chủ quá tải (không phải mã không có dữ liệu): hết giờ, mất mạng, HTTP 5xx / 429.
+  const NET_STOP = 30, NET_STOP_MS = 20000; // ít nhất 30 mã lỗi liên tiếp trong 20 giây: máy chủ chập chờn vài giây vẫn tải tiếp
+  function netDown(e) {
+    return !!e && (e.kind === 'timeout' || e.kind === 'network' || (e.kind === 'http' && (!(e.status > 0) || e.status >= 500 || e.status === 429)));
   }
   function dataErrorOf(e, symbol) {
     const tag = symbol ? ' (mã ' + symbol + ')' : '';

@@ -404,6 +404,7 @@ VST.auth.guard().then(function (ctx) {
     // Chia đều để mọi lô đều đủ lớn cho DailyBarCache.
     const parts = Math.max(1, Math.round(total / cfg.chunk)), size = Math.ceil(total / parts);
     let done = 0, firstErr = null;
+    const t0 = Date.now();
     for (let k = 0; k < total; k += size) {
       const chunk = symbols.slice(k, k + size);
       let res;
@@ -424,9 +425,10 @@ VST.auth.guard().then(function (ctx) {
         out.push([s, c]);
       });
       job.rows(out);
-      // Cả lô đầu đều lỗi mạng / máy chủ (không mã nào tải được): dừng luôn, khỏi chờ tải hết hơn 1.500 mã chắc chắn cũng lỗi.
+      // Chưa mã nào tải được, cả lô lỗi mạng / máy chủ và đã hỏng hơn 20 giây: dừng luôn, khỏi chờ tải hết hơn 1.500 mã chắc chắn cũng lỗi
+      // (máy chủ chập chờn vài giây thì lô sau vẫn tải tiếp).
       const netDown = chunk.every((s) => res[s] && res[s].error && /^(timeout|network|http)$/.test(res[s].error.kind || ''));
-      if (!Object.keys(state.cols).length && netDown) break;
+      if (!Object.keys(state.cols).length && netDown && Date.now() - t0 >= 20000) break;
     }
     state.loadedAt = Date.now();
     if (!Object.keys(state.cols).length) {
