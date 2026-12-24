@@ -35,7 +35,8 @@
     if (!(def && def.prefer) && VST.companyNames) VST.companyNames.load().catch(function () {}); // tên công ty cho ô mã
     const env = {
       mk: mk, def: def, data: data, profile: ctx.profile, store: store, fmt: fmt, parseNum: parseNum, nameOf: nameOf,
-      norm: function (raw) { return normSymbol(raw, def ? def.prefer : null); },
+      // Forex, Coin, Mỹ: không ra mã thì tìm theo tên trong danh sách của thị trường ("ethereum", "euro", "apple").
+      norm: function (raw) { return normSymbol(raw, def ? def.prefer : null) || (def && VST.markets ? VST.markets.normSymbol(def, raw) : null); },
       // Mã mặc định, chỉ số so sánh của thị trường.
       defaultSymbol: def ? def.defaultSymbol : 'VNINDEX',
       benchmark: def ? def.benchmark : 'VNINDEX',
