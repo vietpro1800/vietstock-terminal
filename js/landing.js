@@ -189,7 +189,8 @@
     $$('[data-lp-phase]').forEach(function (el) { el.textContent = p.label; });
     $$('[data-lp-next]').forEach(function (el) { el.textContent = p.next.label + ' sau ' + clock.countdown(p.next.at - now); });
     $$('.lp-phase').forEach(function (el) { el.dataset.phase = p.id; });
-    if (!state.loading && now >= startAt && now - state.at >= (p.live ? LIVE_MS : IDLE_MS)) load();
+    // Lần tải trước không lấy được gì (mạng, máy chủ lỗi): thử lại mỗi phút kể cả ngoài giờ.
+    if (!state.loading && now >= startAt && now - state.at >= (p.live || state.failed ? LIVE_MS : IDLE_MS)) load();
   }
 
   // ---- Tải số liệu ----
@@ -216,6 +217,7 @@
     }
     await Promise.all(jobs);
     ALL.forEach(function (x) { const q = quote(state.daily[x.symbol]); if (q) state.quotes[x.symbol] = q; });
+    state.failed = !Object.keys(state.quotes).length;
     state.at = Date.now();
     state.loading = false;
     renderAll();
@@ -244,7 +246,7 @@
       if (q) { el.textContent = fmt(q.close, 2); el.dataset.tone = tone(q.chg, 0.005); }
     });
     const stamp = clock ? clock.vnTime(state.at).slice(0, 5) : '';
-    $$('[data-lp-stamp]').forEach(function (el) { el.textContent = stamp ? 'Cập nhật ' + stamp : ''; });
+    $$('[data-lp-stamp]').forEach(function (el) { el.textContent = state.failed ? 'Chưa có số liệu' : stamp ? 'Cập nhật ' + stamp : ''; });
   }
 
   // ---- Thẻ VN-Index trong phiên ----
@@ -264,6 +266,7 @@
     }
     const bars = state.intraday;
     const svg = $('svg.lp-vni-chart', vni);
+    if (!bars && !q && state.at) $('.lp-vni-date', vni).textContent = 'Chưa lấy được số liệu. Trang tự thử lại sau 1 phút.';
     if (!bars || !svg) return;
     if (svg._lp) svg.classList.add('lp-drawn'); // lượt cập nhật sau: không vẽ lại hiệu ứng
     const W = 640, H = 240, P = 8;
@@ -358,6 +361,7 @@
     });
     const b = breadth(state.vn30);
     const sum = $('#lp-heat-sum');
+    if (sum && !(b.up + b.down + b.ref) && state.vn30At && !Object.keys(state.vn30).length) sum.textContent = 'Chưa lấy được số liệu';
     if (sum && b.up + b.down + b.ref) {
       sum.innerHTML = '<span class="up">' + b.up + ' tăng</span> · <span class="ref">' + b.ref + ' đứng</span> · <span class="down">' + b.down + ' giảm</span>';
     }
