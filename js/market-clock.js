@@ -7,7 +7,7 @@
 //   isTradingDay(ms) → true nếu ngày (giờ VN) có giao dịch.
 //   phase(ms)   → { id, label, live, next: { label, at } } — id: pre | ato | open | lunch | atc | pt | closed;
 //                 next.at = thời điểm (ms) chuyển sang giai đoạn kế tiếp, next.label = tên giai đoạn đó.
-//   countdown(ms) → 'h:mm:ss' / 'mm:ss' (ms còn lại, âm coi như 0).
+//   countdown(ms) → 'n ngày h:mm:ss' / 'h:mm:ss' / 'mm:ss' (ms còn lại, âm coi như 0).
 //   vnTime(ms)  → 'HH:MM:SS' giờ VN.
 (function (root) {
   const VST = root.VST = root.VST || {};
@@ -157,6 +157,8 @@
   function countdown(ms) {
     const t = Math.max(0, Math.floor(ms / 1000));
     const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60;
+    // Quá 1 ngày (nghỉ lễ, cuối tuần) ghi số ngày, tránh "70:59:49".
+    if (h >= 24) return Math.floor(h / 24) + ' ngày ' + (h % 24) + ':' + pad(m) + ':' + pad(s);
     return h ? h + ':' + pad(m) + ':' + pad(s) : pad(m) + ':' + pad(s);
   }
 
