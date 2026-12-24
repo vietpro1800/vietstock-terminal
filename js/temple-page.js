@@ -110,13 +110,15 @@ VST.auth.guard().then(function (ctx) {
       const f = $('tp-pick');
       f.hidden = !f.hidden;
       this.setAttribute('aria-expanded', String(!f.hidden));
-      if (!f.hidden) { $('tp-pick-input').value = ''; $('tp-pick-input').focus(); }
+      if (!f.hidden) { $('tp-pick-input').value = ''; $('tp-pick-input').focus(); if (VST.companyNames) VST.companyNames.load().catch(function () {}); }
     });
     $('tp-pick-list').innerHTML = group.symbols.concat(VST.config.boardSymbols || [])
       .filter((s, i, a) => a.indexOf(s) === i).map((s) => '<option value="' + esc(s) + '">').join('');
     $('tp-pick').addEventListener('submit', function (e) {
       e.preventDefault();
-      const sym = $('tp-pick-input').value.trim().toUpperCase();
+      let sym = $('tp-pick-input').value.trim().toUpperCase();
+      // Gõ tên công ty ("hoa phat") → mã khớp.
+      if (!validSymbol(sym) && VST.companyNames) sym = VST.companyNames.find($('tp-pick-input').value, uni.info) || sym;
       if (!validSymbol(sym)) { showNotice('Không tìm thấy mã "' + sym + '" trong danh sách cổ phiếu Việt Nam.'); return; }
       this.hidden = true;
       $('tp-switch').setAttribute('aria-expanded', 'false');
