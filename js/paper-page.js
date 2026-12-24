@@ -504,7 +504,8 @@ VST.auth.guard().then(function (ctx) {
     }).join('');
   }
 
-  function openForm(id) {
+  // user: mở do bấm nút. Tự mở lúc vào trang (chưa có danh mục) thì không đặt con trỏ vào ô trên màn cảm ứng, tránh bàn phím bật lên che trang.
+  function openForm(id, user) {
     const p = id != null ? byId(id) : null;
     state.editing = p ? p.id : 'new';
     const raw = p ? (p.config || p.raw || {}) : {};
@@ -531,7 +532,7 @@ VST.auth.guard().then(function (ctx) {
     $('pp-form-panel').scrollTop = 0;
     $('pp-cancel').hidden = !state.list || !state.list.length;
     $('pp-form-panel').scrollIntoView({ block: 'start', behavior: 'smooth' });
-    $('pp-f-name').focus({ preventScroll: true });
+    if (user || !window.matchMedia || window.matchMedia('(pointer: fine)').matches) $('pp-f-name').focus({ preventScroll: true });
   }
 
   function closeForm() {
@@ -625,12 +626,12 @@ VST.auth.guard().then(function (ctx) {
   }
 
   function bindEvents() {
-    $('pp-new').addEventListener('click', function () { openForm(null); });
+    $('pp-new').addEventListener('click', function () { openForm(null, true); });
     $('pp-list').addEventListener('click', function (e) {
       const b = e.target.closest('button[data-id]');
       if (b) select(Number(b.dataset.id));
     });
-    $('pp-edit').addEventListener('click', function () { openForm(state.selected); });
+    $('pp-edit').addEventListener('click', function () { openForm(state.selected, true); });
     $('pp-delete').addEventListener('click', remove);
     $('pp-reload').addEventListener('click', function () { if (state.selected) refresh(state.selected, true); });
     $('pp-export').addEventListener('click', exportTrades);
