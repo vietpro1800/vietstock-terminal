@@ -137,7 +137,7 @@
       '<button type="button" class="swl-x" data-act="close" title="Đóng (Alt+W)" aria-label="Đóng danh mục">×</button></div>' +
       '<form class="swl-add" autocomplete="off"><input class="input" maxlength="600" placeholder="Thêm mã, vd. HPG" title="Gõ mã hoặc tên công ty; dán nhiều mã cách nhau bằng dấu phẩy để thêm cả danh sách" aria-label="Thêm mã vào danh mục" spellcheck="false">' +
         '<button type="submit" class="btn btn-sm">Thêm</button></form>' +
-      '<p class="swl-msg dim" hidden></p>' +
+      '<p class="swl-msg dim" role="status" aria-live="polite" hidden></p>' +
       '<div class="swl-scroll"><table class="swl-table"><thead><tr><th>Mã</th><th class="num">Giá</th><th class="num">%</th><th></th></tr></thead><tbody></tbody></table></div>' +
       '<p class="swl-foot dim">Bấm mã để mở Đồ thị kỹ thuật · chuột phải để xem thêm.</p>';
     wrap.appendChild(box);
