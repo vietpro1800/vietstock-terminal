@@ -681,7 +681,7 @@ VST.auth.guard().then(function (ctx) {
     $('pr-csv').addEventListener('click', exportCsv);
     $('pr-cmp-form').addEventListener('submit', function (e) {
       e.preventDefault();
-      scrState.cmp = scr.parseSymbols($('pr-cmp-input').value);
+      scrState.cmp = scr.parseSymbols(cmpByName($('pr-cmp-input').value));
       saveScreen();
       renderCompare();
     });
@@ -712,6 +712,22 @@ VST.auth.guard().then(function (ctx) {
       '<span class="pr-scr-item"><button type="button" class="btn btn-sm" data-saved="' + esc(s.name) + '" title="' + esc(scr.describe(s.f)) + '">' + esc(s.name) + '</button>' +
       '<button type="button" class="btn btn-sm pr-scr-x" data-del="' + esc(s.name) + '" aria-label="Xóa bộ lọc ' + esc(s.name) + '">×</button></span>').join('') : '';
     $('pr-cmp-input').value = scrState.cmp.join(', ');
+  }
+
+  // Ô So sánh: phần (ngăn bằng dấu phẩy) không phải mã có trong file đã nạp mà khớp tên doanh nghiệp thì đổi ra mã ("hoa phat, hoa sen" → HPG, HSG).
+  function cmpByName(text) {
+    const d = cur(), rows = d && d.result ? d.result.rows : [];
+    if (!rows.length) return text;
+    const fold = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const have = {};
+    rows.forEach((r) => { have[r.symbol] = true; });
+    return String(text || '').split(/[,;]+/).map(function (part) {
+      const t = part.trim(), code = t.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (!t || have[code] || fold(t).length < 3) return t;
+      const q = ' ' + fold(t);
+      const hit = rows.filter((r) => r.name && (' ' + fold(r.name)).indexOf(q) >= 0).sort((a, b) => a.rank - b.rank)[0];
+      return hit ? hit.symbol : t;
+    }).join(', ');
   }
 
   function renderCompare() {
