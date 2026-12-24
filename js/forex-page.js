@@ -142,6 +142,7 @@ VST.auth.guard().then(function (ctx) {
   function dur(ms) {
     const m = Math.max(0, Math.round(ms / 60000));
     const h = Math.floor(m / 60);
+    if (h >= 24) return Math.floor(h / 24) + ' ngày' + (h % 24 ? ' ' + (h % 24) + ' giờ' : ''); // cuối tuần: "1 ngày 15 giờ", không "39 giờ 0 phút"
     return (h ? h + ' giờ ' : '') + (m % 60) + ' phút';
   }
   function pctHtml(v, dp) { return '<span class="' + F.sign(v) + '">' + F.fmtPct(v, dp) + '</span>'; }
