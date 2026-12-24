@@ -1089,6 +1089,8 @@ VST.auth.guard().then(function (ctx) {
       undo.type = 'button'; undo.className = 'wl-undo'; undo.textContent = 'Hoàn tác';
       undo.addEventListener('click', function () {
         const cur = WL.clean(loadJson(WL.KEY), cfg.boardSymbols);
+        // Trong lúc chờ, danh mục có thể đã đủ mã (thêm ở trang khác): không thêm để khỏi đẩy mã cuối ra ngoài.
+        if (cur.indexOf(sym) < 0 && cur.length >= WL.MAX) { msg.textContent = 'Danh mục đã đủ ' + WL.MAX + ' mã, chưa đưa ' + sym + ' lại được.'; return; }
         if (cur.indexOf(sym) < 0) { cur.splice(Math.min(at, cur.length), 0, sym); wl.list = cur; saveWatch(); refreshBoard(); watchBoardRealtime(); }
         msg.hidden = true;
       });
