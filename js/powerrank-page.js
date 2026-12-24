@@ -546,6 +546,8 @@ VST.auth.guard().then(function (ctx) {
     });
   }
 
+  function watchSet() { return new Set(VST.watchStore ? VST.watchStore.list() : []); }
+
   function buildScopes() {
     const d = cur();
     const v = view();
@@ -557,7 +559,10 @@ VST.auth.guard().then(function (ctx) {
     const count = (f) => rows.filter(f).length;
     const ex = ['HOSE', 'HNX', 'UPCoM'].filter((e) => count((r) => r.exchange === e));
     const opt = (val, label, n) => '<option value="' + esc(val) + '">' + esc(label) + ' (' + n + ' mã)</option>';
+    // Danh mục theo dõi chung (Bảng giá, Đồ thị kỹ thuật; js/watch-store.js): mã có trong file đang xem.
+    const wset = watchSet(), nw = count((r) => wset.has(r.symbol));
     let html = opt('', state.kind === 'bank' ? 'Toàn bộ ngân hàng' : 'Toàn thị trường', rows.length) +
+      (nw ? opt('watch', '★ Danh mục theo dõi', nw) : '') +
       '<optgroup label="Theo sàn">' + ex.map((e) => opt('ex:' + e, 'Sàn ' + e, count((r) => r.exchange === e))).join('') + '</optgroup>';
     if (state.kind === 'corp') {
       const sectors = Object.keys(d.result.industries).sort((a, b) => a.localeCompare(b, 'vi'));
@@ -613,7 +618,8 @@ VST.auth.guard().then(function (ctx) {
     if (!d || !d.result) return [];
     let rows = d.result.rows;
     const sc = view().scope;
-    if (sc.indexOf('ex:') === 0) rows = rows.filter((r) => r.exchange === sc.slice(3));
+    if (sc === 'watch') { const w = watchSet(); rows = rows.filter((r) => w.has(r.symbol)); }
+    else if (sc.indexOf('ex:') === 0) rows = rows.filter((r) => r.exchange === sc.slice(3));
     else if (sc.indexOf('s:') === 0) rows = rows.filter((r) => r.sector === sc.slice(2));
     if (state.search) {
       // Mã bắt đầu bằng chữ gõ, hoặc (từ 3 ký tự) tên doanh nghiệp chứa chữ gõ, không dấu: "hoa phat" → HPG.
