@@ -136,8 +136,8 @@ VST.auth.guard().then(function (ctx) {
   }
 
   function syncSeg() {
-    $('mc-range').querySelectorAll('button').forEach(function (b) { b.classList.toggle('active', b.dataset.range === state.range); });
-    $('mc-stars').querySelectorAll('button').forEach(function (b) { b.classList.toggle('active', +b.dataset.min === state.minImpact); });
+    $('mc-range').querySelectorAll('button').forEach(function (b) { b.classList.toggle('active', b.dataset.range === state.range); b.setAttribute('aria-pressed', String(b.dataset.range === state.range)); });
+    $('mc-stars').querySelectorAll('button').forEach(function (b) { b.classList.toggle('active', +b.dataset.min === state.minImpact); b.setAttribute('aria-pressed', String(+b.dataset.min === state.minImpact)); });
     $('mc-topics').querySelectorAll('button').forEach(function (b) { b.classList.toggle('active', b.dataset.topic === state.topic); });
   }
 
@@ -902,7 +902,7 @@ VST.auth.guard().then(function (ctx) {
   function setView(v) {
     v = v === 'vn' ? 'vn' : 'world';
     $('mc-main').dataset.view = v;
-    $('mc-view').querySelectorAll('button').forEach(function (b) { b.classList.toggle('active', b.dataset.view === v); });
+    $('mc-view').querySelectorAll('button').forEach(function (b) { b.classList.toggle('active', b.dataset.view === v); b.setAttribute('aria-pressed', String(b.dataset.view === v)); });
     try { localStorage.setItem(VIEW_KEY, v); } catch (e) { /* bỏ qua */ }
     if (v === 'vn' && !vnStarted && VST.macroVnPage) { vnStarted = true; VST.macroVnPage.start(ctx, { openChart: openChart }); }
   }
