@@ -481,6 +481,7 @@ VST.auth.guard().then(function (ctx) {
       '<option value="' + d + '">' + esc(bt.DIRECTION_LABELS[d]) + '</option>').join('');
     derivHint();
     $('pp-f-symbols').addEventListener('input', directionField);
+    if (!US) $('pp-f-symbols').addEventListener('focus', function () { if (VST.companyNames) VST.companyNames.load().catch(function () {}); }, { once: true });
   }
 
   // Ô "Hướng giao dịch phái sinh" chỉ có tác dụng với mã phái sinh (VN30F…): chỉ hiện khi danh sách mã có phái sinh,
@@ -574,7 +575,7 @@ VST.auth.guard().then(function (ctx) {
       config = paper.normalize({
         strategy: $('pp-f-strategy').value,
         params: params,
-        symbols: US ? usSymbols($('pp-f-symbols').value) : $('pp-f-symbols').value,
+        symbols: parseSymbols($('pp-f-symbols').value),
         capital: $('pp-f-capital').value,
         start: $('pp-f-start').value,
         stopLoss: $('pp-f-sl').value,
@@ -657,10 +658,24 @@ VST.auth.guard().then(function (ctx) {
   }
 
   // Mỹ: chữ người dùng gõ (aapl, BRK.B, cat) → mã nội bộ; chữ không nhận ra giữ nguyên để báo "Không tìm thấy mã".
-  function usSymbols(text) {
-    return String(text || '').split(/[\s,;]+/).filter(Boolean).map(function (t) {
-      return VST.markets.normSymbol(MK, t) || t.toUpperCase();
+  // Ô Mã: ngăn bằng dấu phẩy; mỗi phần là mã hoặc tên công ty ("hoa phat, fpt" → HPG, FPT; Mỹ: "coca cola, apple" → KO, AAPL).
+  // Phần không ra mã nào thì tách theo dấu cách như trước ("HPG FPT").
+  function parseSymbols(text) {
+    const info = VST.universe && VST.universe.info;
+    const one = function (t) {
+      if (US) return VST.markets.normSymbol(MK, t);
+      const code = t.toUpperCase().replace(/\s+/g, '');
+      if (info && info[code]) return code;
+      if (/^VN30F/.test(code) || code.length <= 3) return null; // hợp đồng phái sinh, mã chưa biết: để kiểm tra mã báo lỗi như cũ
+      return info && VST.companyNames ? VST.companyNames.find(t, info) : null;
+    };
+    const out = [];
+    String(text || '').split(/[,;\n]+/).map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (part) {
+      const whole = /\s/.test(part) ? one(part) : null;
+      if (whole) { out.push(whole); return; }
+      part.split(/\s+/).forEach(function (t) { out.push(one(t) || t.toUpperCase()); });
     });
+    return out;
   }
 
   // Mỹ: không có luồng giá realtime, hỏi giá các mã đang nắm giữ mỗi phút (cùng giao diện watch của SsiBoardFeed).
