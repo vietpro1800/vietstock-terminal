@@ -38,5 +38,14 @@ t('Lăn mọi điểm bắt đầu và IRR', () => {
   assert.strictEqual(D.rolling(mk(2024, 300, () => 1), 3), null);
   near(D.xirr([[0, -100], [365.25 * 86400, 110]]), 0.1, 1e-9);
 });
+t('Tài sản hai giá (vàng SJC): mỗi lần mua trả giá bán ra, giá trị tính theo giá mua vào', () => {
+  const b = mk(2020, 1096, () => 100).map((x) => Object.assign(x, { ask: 104 })), r = D.run(b, { monthly: 1, day: 1, rate: 0, dip: 0.15 });
+  const by = (id) => r.sets.find((s) => s.id === id);
+  near(by('dca').profit, 100 / 104 - 1, 1e-9); near(by('lump').profit, 100 / 104 - 1, 1e-9); near(by('save').profit, 0, 1e-9);
+  near(r.avgCost, 104, 1e-9); near(r.units, r.invested / 104, 1e-9); near(r.last, 100);
+  const c = mk(2020, 1096, () => 100).map((x, i) => Object.assign(x, i > 400 ? { close: 70, ask: 80 } : { ask: 104 })), d = D.run(c, { monthly: 1, day: 1, rate: 0, dip: 0.2 });
+  near(d.sets[1].value, (d.invested - d.dipCash) * 70 / 80 + d.dipCash, 1e-9); assert.ok(d.dipBuys > 0);
+  D.rolling(b, 1, 1, 0).list.forEach((x) => near(x.profit, 100 / 104 - 1, 1e-9));
+});
 console.log(n + '/' + (n + bad) + ' đạt');
 process.exit(bad ? 1 : 0);

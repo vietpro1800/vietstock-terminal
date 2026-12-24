@@ -7,11 +7,11 @@
   function dayOf(b) { return Math.floor((b.time + 7 * 3600) / DAY); }
   function yearOf(d) { return new Date(d * DAY * 1000).getUTCFullYear(); }
 
-  // Giá đóng cửa cuối cùng ở mỗi mốc ngày trong grid (mốc trước phiên đầu → null).
-  function atGrid(bars, grid) {
+  // Giá đóng cửa cuối cùng ở mỗi mốc ngày trong grid (mốc trước phiên đầu → null). ask = true: lấy giá phải trả lúc mua.
+  function atGrid(bars, grid, ask) {
     const out = [];
     let j = -1;
-    grid.forEach(function (d) { while (j + 1 < bars.length && dayOf(bars[j + 1]) <= d) j++; out.push(j >= 0 ? bars[j].close : null); });
+    grid.forEach(function (d) { while (j + 1 < bars.length && dayOf(bars[j + 1]) <= d) j++; out.push(j >= 0 ? (ask && bars[j].ask) || bars[j].close : null); });
     return out;
   }
 

@@ -1,9 +1,11 @@
 // Tích sản (mua đều mỗi tháng) chạy lại trên giá quá khứ, hàm thuần (VST.dca). bars: nến ngày { time (giây UTC), close }. Tiền cùng đơn vị với monthly.
+// Tài sản có hai giá (vàng miếng SJC): close = giá bán lại được, ask = giá phải trả lúc mua → mỗi lần mua tính theo ask, giá trị đang giữ tính theo close.
 (function (root) {
   'use strict';
   const VST = root.VST = root.VST || {};
 
   function ym(t) { const d = new Date(t * 1000); return d.getUTCFullYear() * 12 + d.getUTCMonth(); }
+  function cost1(b) { return b.ask || b.close; } // giá phải trả cho một đơn vị
   function dom(t) { return new Date(t * 1000).getUTCDate(); }
 
   // Chỉ số nến mua của từng tháng: phiên đầu tiên từ ngày `day` trở đi (tháng không còn phiên nào sau ngày đó thì lấy phiên cuối tháng). Tháng đang chạy chưa tới ngày mua thì bỏ.
@@ -44,12 +46,12 @@
     const set = {}; days.forEach(function (i, k) { set[i] = o.monthly * Math.pow(1 + (o.stepUp || 0), Math.floor(k / 12)); });
     const total = days.reduce(function (s, i) { return s + set[i]; }, 0);
     let units = 0, inv = 0, dU = 0, dCash = 0, save = 0, cost = 0;
-    const lumpU = total * (1 - fee) / bars[days[0]].close;
+    const lumpU = total * (1 - fee) / cost1(bars[days[0]]);
     const c = { dca: [], dip: [], save: [], lump: [], invested: [] }, dates = [], flows = [];
     let dipBuys = 0;
     const dq = []; // hàng đợi đơn điệu: đỉnh 250 phiên
     for (let i = 0; i < bars.length; i++) {
-      const p = bars[i].close;
+      const p = bars[i].close, ask = cost1(bars[i]);
       while (dq.length && bars[dq[dq.length - 1]].close <= p) dq.pop();
       dq.push(i);
       if (dq[0] <= i - 250) dq.shift();
@@ -57,8 +59,8 @@
       const g = i > days[0] ? Math.pow(dayRate, (bars[i].time - bars[i - 1].time) / 86400) : 1;
       save *= g; dCash *= g;
       const pay = set[i] || 0;
-      if (pay) { units += pay * (1 - fee) / p; cost += pay; inv += pay; dCash += pay; save += pay; flows.push([bars[i].time, -pay]); }
-      if (dCash > 0 && p <= bars[dq[0]].close * (1 - (o.dip || 0.15))) { dU += dCash * (1 - fee) / p; dCash = 0; dipBuys++; }
+      if (pay) { units += pay * (1 - fee) / ask; cost += pay; inv += pay; dCash += pay; save += pay; flows.push([bars[i].time, -pay]); }
+      if (dCash > 0 && p <= bars[dq[0]].close * (1 - (o.dip || 0.15))) { dU += dCash * (1 - fee) / ask; dCash = 0; dipBuys++; }
       dates.push(Math.floor(bars[i].time / 86400));
       c.dca.push(units * p); c.dip.push(dU * p + dCash); c.save.push(save); c.lump.push(lumpU * p); c.invested.push(inv);
     }
@@ -78,7 +80,7 @@
     for (let s = 0; s + N < days.length; s++) {
       let u = 0;
       const flows = [];
-      for (let k = 0; k < N; k++) { const b = bars[days[s + k]]; u += (1 - (fee || 0)) / b.close; flows.push([b.time, -1]); }
+      for (let k = 0; k < N; k++) { const b = bars[days[s + k]]; u += (1 - (fee || 0)) / cost1(b); flows.push([b.time, -1]); }
       const e = bars[days[s + N]], v = u * e.close;
       flows.push([e.time, v]);
       out.push({ from: Math.floor(bars[days[s]].time / 86400), irr: xirr(flows), profit: v / N - 1 });

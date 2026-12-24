@@ -142,6 +142,19 @@
     return w.type === 'us' ? (w.kind === 'index' ? w.name : w.ticker) : w.name.replace(/ \(.*\)$/, '');
   }
 
+  // ---------- Vàng miếng SJC (chỉ trang VN) ----------
+  // Lựa chọn lưu từ trước khi có vàng SJC đổi vàng thế giới sang SJC đúng một lần cho mỗi công cụ; sau đó ai muốn xem vàng thế giới vẫn chọn lại được.
+  // first() = true ở lần đầu; name(mã) gọi rõ vàng nào; note(nến) = giá mới nhất và báo khi nguồn lâu không có số mới.
+  const SJC = 'XAUSJC', WORLD_GOLD = 'XAUUSD';
+  const sjc = {
+    id: SJC, world: WORLD_GOLD,
+    first: function (env, tool) { if (env.mk !== 'vn' || env.store.get(tool + '.sjc', false)) return false; env.store.set(tool + '.sjc', true); return true; },
+    name: function (env, sym) { return env.mk === 'vn' && sym === WORLD_GOLD ? 'Vàng thế giới' : env.nameOf(sym); },
+    price: function (v) { return fmt.trim(v, 2) + ' triệu/lượng'; },
+    last: function (bars) { const b = bars.filter(function (x) { return !x.carry; }).pop() || bars[bars.length - 1]; return { bar: b, day: Math.floor((b.time + 7 * 3600) / 86400) }; },
+    stale: function (bars) { const n = Math.floor(Date.now() / 86400000 - sjc.last(bars).day); return n > 12 ? ' Nguồn giá SJC đã ' + n + ' ngày chưa có số mới.' : ''; },
+  };
+
   // Tải chuỗi về máy thành file.
   function download(name, text, type) {
     const a = document.createElement('a');
@@ -153,5 +166,5 @@
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
   }
 
-  VST.lab = { download: download, fmt: fmt, money: money, bindNumber: bindNumber, parseNum: parseNum, normSymbol: normSymbol, nameOf: nameOf, isVn: isVn, makeStore: makeStore, makeData: makeData, INDEX_NAME: INDEX_NAME };
+  VST.lab = { sjc: sjc, download: download, fmt: fmt, money: money, bindNumber: bindNumber, parseNum: parseNum, normSymbol: normSymbol, nameOf: nameOf, isVn: isVn, makeStore: makeStore, makeData: makeData, INDEX_NAME: INDEX_NAME };
 })(typeof window !== 'undefined' ? window : globalThis);

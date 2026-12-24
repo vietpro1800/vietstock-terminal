@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const VST = window.VST;
-  const D = VST.dca, K = VST.calc, C = VST.labChart, S = VST.season, esc = C.esc, F = VST.lab.fmt;
+  const D = VST.dca, K = VST.calc, C = VST.labChart, S = VST.season, esc = C.esc, F = VST.lab.fmt, J = VST.lab.sjc;
   const SPAN = [{ id: '3', label: '3 năm' }, { id: '5', label: '5 năm' }, { id: '10', label: '10 năm' }, { id: '0', label: 'Toàn bộ' }];
   const NAME = { dca: 'Mua đều mỗi tháng', dip: 'Chờ giảm mới mua', save: 'Gửi tiết kiệm', lump: 'Có sẵn tiền, mua một lần' };
   const COLOR = { dca: 'var(--lab-c1)', dip: 'var(--lab-c2)', save: 'var(--lab-c3)', lump: 'var(--lab-c7)' };
@@ -14,8 +14,10 @@
     const G = function (k, d) { return env.store.get('dca.' + k, d); }, W = function (k, v) { env.store.set('dca.' + k, v); };
     const st = { sym: env.querySymbol() || G('sym', vn ? 'VNINDEX' : mk === 'us' ? 'SPY' : env.defaultSymbol), span: String(G('span', '5')), pay: G('pay', vn ? 5e6 : 200), day: G('day', 5), fee: G('fee', vn ? 0.15 : 0.1), rate: G('rate', vn ? 5.5 : 4), dip: G('dip', 15), up: G('up', 0),
       fs: G('fs', vn ? 100e6 : 5000), fm: G('fm', vn ? 5e6 : 200), fr: G('fr', 10), fy: G('fy', 15), fu: G('fu', 5), fi: G('fi', vn ? 4 : 3), ft: G('ft', vn ? 3e9 : 150000), fw: G('fw', vn ? 15e6 : 1500), token: 0 };
+    if (J.first(env, 'dca') && G('sym', '') === J.world) { W('sym', J.id); if (!env.querySymbol()) st.sym = J.id; }
+    const nameOf = function (s) { return J.name(env, s); };
     const num = function (k, label) { return '<label class="form-field"><span>' + label + '</span><input class="input" data-n="' + k + '"></label>'; };
-    const quick = vn ? [['VNINDEX', 'VN-Index'], ['VN30', 'VN30'], ['FPT', 'FPT'], ['VCB', 'VCB'], ['HPG', 'HPG'], ['XAUUSD', 'Vàng'], ['BTCUSD', 'BTC']] : mk === 'us' ? [['SPY', 'SPY'], ['QQQ', 'QQQ'], ['AAPL', 'AAPL'], ['MSFT', 'MSFT'], ['GLD', 'GLD']]
+    const quick = vn ? [['VNINDEX', 'VN-Index'], ['VN30', 'VN30'], ['FPT', 'FPT'], ['VCB', 'VCB'], ['HPG', 'HPG'], ['XAUSJC', 'Vàng SJC'], ['BTCUSD', 'BTC']] : mk === 'us' ? [['SPY', 'SPY'], ['QQQ', 'QQQ'], ['AAPL', 'AAPL'], ['MSFT', 'MSFT'], ['GLD', 'GLD']]
       : mk === 'cr' ? [['BTCUSD', 'BTC'], ['ETHUSD', 'ETH'], ['SOLUSDT', 'SOL'], ['BNBUSDT', 'BNB']] : [['XAUUSD', 'Vàng'], ['EURUSD', 'EUR/USD'], ['USDJPY', 'USD/JPY']];
     pane.innerHTML = '<div class="panel lab-side fit-pane"><h2>Tích sản trên giá quá khứ</h2>' +
       '<form class="lab-add"><input class="input" type="text" placeholder="Gõ mã hoặc tên…" autocomplete="off" aria-label="Mã"><button class="btn btn-sm" type="submit">Xem</button></form>' +
@@ -24,7 +26,8 @@
       '<div class="lab-fields">' + num('pay', 'Mỗi tháng (' + (vn ? 'đồng' : 'USD') + ')') + num('up', 'Tăng tiền góp mỗi năm (%)') + num('day', 'Mua vào ngày') + num('fee', 'Phí mua (%)') + num('rate', 'Lãi tiết kiệm (%/năm)') + num('dip', 'Chờ giảm từ đỉnh (%)') + '</div>' +
       '<details class="lab-details"><summary>Cách đọc</summary><ul><li><b>Lãi mỗi năm</b> tính theo ngày từng khoản tiền được góp vào (lợi suất nội bộ), so thẳng được với lãi tiết kiệm.</li>' +
         '<li><b>Chờ giảm mới mua</b>: tiền nằm ở tiết kiệm, khi giá thấp hơn đỉnh 250 phiên đủ mức thì mua hết số đang có.</li>' +
-        '<li><b>Mua một lần</b> giả sử đã có sẵn toàn bộ số tiền từ đầu, nên không cùng điều kiện với người góp dần.</li><li>Coin và cổ phiếu còn sống tới nay luôn đẹp hơn thực tế: những mã đã biến mất không có trong danh sách.</li></ul></details></div>' +
+        '<li><b>Mua một lần</b> giả sử đã có sẵn toàn bộ số tiền từ đầu, nên không cùng điều kiện với người góp dần.</li><li>Coin và cổ phiếu còn sống tới nay luôn đẹp hơn thực tế: những mã đã biến mất không có trong danh sách.</li>' +
+        (vn ? '<li><b>Vàng SJC</b> là vàng miếng trong nước, tính bằng đồng: mỗi lần mua trả theo giá tiệm <b>bán ra</b>, vàng đang giữ tính theo giá tiệm <b>mua vào</b>. Phần chênh lệch đó thay cho ô Phí mua. Giá niêm yết tại TP.HCM, có từ 1/1/2016.</li><li>Vàng thế giới, dầu, coin tính theo USD, chưa cộng phần USD tăng giá so với đồng.</li>' : '') + '</ul></details></div>' +
       '<div class="lab-main fit-pane"><div data-r="hist" class="lab-main"></div>' +
       '<div class="panel lab-card"><div class="lab-title"><h2>Kế hoạch tương lai</h2><span>lãi kép, chưa trừ thuế</span></div><div class="lab-form4">' +
         num('fs', 'Đang có') + num('fm', 'Góp mỗi tháng') + num('fr', 'Lợi suất (%/năm)') + num('fy', 'Số năm') + num('fu', 'Tăng tiền góp mỗi năm (%)') + num('fi', 'Lạm phát (%/năm)') + num('ft', 'Mục tiêu') + num('fw', 'Sau đó rút mỗi tháng (giá hôm nay)') + '</div><div data-r="plan"></div></div></div>';
@@ -43,13 +46,13 @@
       const token = ++st.token;
       st.sym = sym; W('sym', sym); env.notice('');
       q('quick').querySelectorAll('[data-s]').forEach(function (b) { b.classList.toggle('active', b.dataset.s === sym); });
-      q('hist').innerHTML = '<div class="panel lab-card"><p class="state-msg is-loading">Đang tải giá ' + esc(env.nameOf(sym)) + '…</p></div>';
+      q('hist').innerHTML = '<div class="panel lab-card"><p class="state-msg is-loading">Đang tải giá ' + esc(nameOf(sym)) + '…</p></div>';
       env.status('Đang tải…', 'loading');
       try {
         const bars = await env.data.load(sym, 0);
         if (token !== st.token) return;
         st.bars = bars;
-        env.status('Đã tải ' + env.nameOf(sym), 'ok');
+        env.status('Đã tải ' + nameOf(sym), 'ok');
         drawHist();
       } catch (e) {
         if (token !== st.token) return;
@@ -63,20 +66,22 @@
       if (!st.bars) return;
       const y = Number(st.span), from = y ? Date.now() / 1000 - y * 365.25 * 86400 : 0;
       const bars = st.bars.filter(function (b) { return b.time >= from; });
-      const o = { monthly: st.pay, day: st.day, fee: st.fee / 100, rate: st.rate / 100, dip: st.dip / 100, stepUp: st.up / 100 };
+      const sj = st.sym === J.id, fee = sj ? 0 : st.fee / 100; // vàng SJC: chênh lệch mua bán thay cho phí
+      const o = { monthly: st.pay, day: st.day, fee: fee, rate: st.rate / 100, dip: st.dip / 100, stepUp: st.up / 100 };
       const r = D.run(bars, o), box = q('hist');
       if (!r || r.months < 6) { box.innerHTML = '<div class="panel lab-card"><p class="state-msg is-empty">Mã này chưa đủ 6 tháng dữ liệu trong khoảng đã chọn.</p></div>'; return; }
       const by = {}; r.sets.forEach(function (s) { by[s.id] = s; });
-      const a = by.dca, name = esc(env.nameOf(st.sym));
+      const a = by.dca, name = esc(nameOf(st.sym));
       const fair = [by.dca, by.dip, by.save].slice().sort(function (x, z) { return z.value - x.value; });
-      const px = function (v) { return vn && !env.data.isWorld(st.sym) && !VST.lab.INDEX_NAME[st.sym] ? F.num(v * 1000, 0) + ' đ' : F.trim(v, v < 1 ? 5 : 2); };
-      const roll = {}; [1, 3, 5].forEach(function (n) { roll[n] = D.rolling(st.bars, n, st.day, st.fee / 100); });
+      const px = function (v) { return sj ? J.price(v) : vn && !env.data.isWorld(st.sym) && !VST.lab.INDEX_NAME[st.sym] ? F.num(v * 1000, 0) + ' đ' : F.trim(v, v < 1 ? 5 : 2); };
+      const roll = {}; [1, 3, 5].forEach(function (n) { roll[n] = D.rolling(st.bars, n, st.day, fee); });
       const R = roll[3] || roll[1], Rn = roll[3] ? 3 : 1;
       const days = D.bestDay(bars, o), dv = days.map(function (d) { return d.profit; }).filter(function (v) { return v != null; }), spread = Math.max.apply(null, dv) - Math.min.apply(null, dv);
       box.innerHTML = '<div class="panel lab-card"><div class="lab-title"><h2>' + name + '</h2><span>' + S.fmtDay(r.from) + ' – ' + S.fmtDay(r.to) + ' · góp ' + r.months + ' tháng</span></div>' +
           '<div class="lab-kpis"><div class="lab-kpi"><span>Đã góp</span><b>' + $m(r.invested) + '</b><small>' + r.months + ' lần mua</small></div><div class="lab-kpi"><span>Bây giờ có</span><b class="' + F.cls(a.profit) + '">' + $m(a.value) + '</b><small>' + F.signed(a.profit, 1) + ' so với tiền góp</small></div>' +
           '<div class="lab-kpi"><span>Lãi mỗi năm</span><b class="' + F.cls(a.irr) + '">' + F.signed(a.irr, 1) + '</b><small>gửi tiết kiệm: ' + F.signed(by.save.irr, 1) + '</small></div><div class="lab-kpi"><span>Lúc tệ nhất</span><b class="' + F.cls(a.minRatio) + '">' + F.signed(a.minRatio, 0) + '</b><small>so với tiền đã góp lúc đó</small></div></div>' +
-          '<p class="lab-lead" style="margin-top:10px">Cùng số tiền góp mỗi tháng, cách tốt nhất trong giai đoạn này là <b>' + NAME[fair[0].id].toLowerCase() + '</b>, hơn cách kém nhất ' + $m(fair[0].value - fair[2].value) + '. Giá mua bình quân ' + px(r.avgCost) + ', giá gần nhất ' + px(r.last) + '.</p>' +
+          '<p class="lab-lead" style="margin-top:10px">Cùng số tiền góp mỗi tháng, cách tốt nhất trong giai đoạn này là <b>' + NAME[fair[0].id].toLowerCase() + '</b>, hơn cách kém nhất ' + $m(fair[0].value - fair[2].value) + '. Giá mua bình quân ' + px(r.avgCost) + (sj ? ', nay bán lại được ' : ', giá gần nhất ') + px(r.last) + '.</p>' +
+          (sj ? '<p class="lab-note">Mua đều đã gom được <b>' + F.trim(r.units / 1e6, 2) + ' lượng</b> vàng SJC. Mỗi lần mua tính theo giá tiệm bán ra (ngày ' + S.fmtDay(J.last(bars).day) + ' là ' + J.price(J.last(bars).bar.ask) + '), số vàng đang giữ tính theo giá tiệm mua vào, không cộng thêm phí mua.' + J.stale(bars) + '</p>' : '') +
           '<p class="lab-legend" style="margin-top:8px">' + ['dca', 'dip', 'save', 'lump'].map(function (k) { return '<span style="color:' + COLOR[k] + '"><i' + (k === 'lump' ? ' class="dash"' : '') + '></i><em class="dim">' + NAME[k] + '</em></span>'; }).join('') + '<span class="dim"><i class="dash"></i>Tiền đã góp</span></p><div class="lab-chart" data-r="hc"></div>' +
           '<div class="table-scroll"><table class="lab-table"><thead><tr><th>Cách</th><th>Giá trị cuối</th><th>Lãi trên tiền góp</th><th>Lãi mỗi năm</th><th>Lúc tệ nhất</th></tr></thead><tbody>' + r.sets.map(function (s) {
             return '<tr' + (s.id === 'dca' ? ' class="hl"' : '') + '><td>' + NAME[s.id] + (s.id === 'dip' ? ' ≥ ' + F.trim(st.dip, 1) + '%' : '') + '</td><td>' + $m(s.value) + '</td><td class="' + F.cls(s.profit) + '">' + F.signed(s.profit, 1) + '</td><td class="' + F.cls(s.irr) + '">' + F.signed(s.irr, 1) + '</td><td>' + F.signed(s.minRatio, 0) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
