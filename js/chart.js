@@ -1977,7 +1977,7 @@ window.VST = window.VST || {};
     }
 
     addStudy(id) {
-      if (this.studies.length >= MAX_STUDIES) { window.alert('Tối đa ' + MAX_STUDIES + ' chỉ báo trên một biểu đồ.'); return null; }
+      if (this.studies.length >= MAX_STUDIES) return null; // nơi gọi báo "Tối đa …" ngay trên nút (không dùng hộp thoại chặn trang)
       const x = S.create(id, this.studies);
       if (!x) return null;
       this._commitStudies(this.studies.concat([x]));
@@ -2024,7 +2024,10 @@ window.VST = window.VST || {};
           const act = b.dataset.act;
           if (act === 'close') d.close();
           else if (act === 'cat') { this._pickerCat = b.dataset.cat; this._tplMsg = ''; this._renderPicker(); }
-          else if (act === 'add') { const uid = this.addStudy(b.dataset.id); if (uid) this._flash(b, 'Đã thêm'); }
+          else if (act === 'add') {
+            if (this.studies.length >= MAX_STUDIES) { this._flash(b, 'Tối đa ' + MAX_STUDIES + ' chỉ báo', 1800); return; }
+            const uid = this.addStudy(b.dataset.id); if (uid) this._flash(b, 'Đã thêm');
+          }
           else if (act === 'vis') { const x = this.studies.find((s) => s.uid === b.dataset.uid); if (x) this.updateStudy(x.uid, { hidden: !x.hidden }); }
           else if (act === 'set') this.openStudySettings(b.dataset.uid);
           else if (act === 'del') this.removeStudy(b.dataset.uid);
@@ -2064,10 +2067,12 @@ window.VST = window.VST || {};
       this._renderPicker();
     }
 
-    _flash(btn, text) {
-      const old = btn.querySelector('.cs-add').textContent;
-      btn.querySelector('.cs-add').textContent = text;
-      setTimeout(() => { if (btn.isConnected) btn.querySelector('.cs-add').textContent = old; }, 900);
+    _flash(btn, text, ms) {
+      const el = btn.querySelector('.cs-add');
+      if (el.dataset.old == null) el.dataset.old = el.textContent; // bấm liên tiếp: giữ chữ gốc
+      el.textContent = text;
+      clearTimeout(el._t);
+      el._t = setTimeout(() => { if (btn.isConnected) { el.textContent = el.dataset.old; delete el.dataset.old; } }, ms || 900);
     }
 
     _renderPicker() {
