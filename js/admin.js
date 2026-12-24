@@ -10,8 +10,8 @@
 
   const state = { me: null, rows: [], filter: null, search: '', defaults: null, saving: {} };
   const COLS = 'id, email, role, status, created_at, pages';
-  // Các mục cấp được (trừ trang Quản trị, chỉ admin).
-  const PERM_PAGES = auth.PAGES.filter((p) => !p.admin && !p.perm);
+  // Các mục cấp được (trừ trang Quản trị, chỉ admin): mỗi mục một cột, kèm danh sách trang mở theo (VST.auth.permColumns).
+  const PERM_PAGES = auth.permColumns();
   const DEFAULT_KEY = '__default';
 
   auth.guard({ admin: true }).then(function (ctx) {
@@ -86,7 +86,11 @@
     if (state.defaults == null) return;
     const rows = state.rows.filter((r) => !state.search || r.email.toLowerCase().includes(state.search));
     const head = '<tr><th scope="col" class="perm-acc">Tài khoản</th>' +
-      PERM_PAGES.map((p) => '<th scope="col" title="' + esc(p.desc || '') + '">' + esc(p.label) + '</th>').join('') +
+      PERM_PAGES.map(function (p) {
+        const tip = p.desc + (p.extras.length ? '\nMở kèm: ' + p.extras.join(', ') : '');
+        return '<th scope="col" title="' + esc(tip) + '">' + esc(p.label) +
+          (p.extras.length ? '<span class="perm-sub">+' + p.extras.length + ' trang</span>' : '') + '</th>';
+      }).join('') +
       '<th scope="col">Tất cả</th></tr>';
     const body = [permRow(DEFAULT_KEY, '<b>Mặc định cho tài khoản mới</b>', state.defaults, false, 'perm-default')]
       .concat(rows.map(function (r) {
@@ -96,6 +100,8 @@
             ? ' <span class="badge st-' + esc(r.status) + '">' + esc(STATUS_LABEL[r.status] || r.status) + '</span>' : '');
         return permRow(r.id, label, r.pages || [], admin, '');
       }));
+    $('perm-missing').innerHTML = missingHtml();
+    $('perm-extras').innerHTML = extrasHtml();
     $('perm').innerHTML = '<table class="perm-table"><thead>' + head + '</thead><tbody>' + body.join('') + '</tbody></table>' +
       (rows.length ? '' : '<p class="dim center">Không có tài khoản nào.</p>');
   }
@@ -103,7 +109,7 @@
   function permRow(key, label, pages, admin, cls) {
     const busy = !!state.saving[key];
     const dis = admin || busy ? ' disabled' : '';
-    const all = admin || PERM_PAGES.every((p) => pages.indexOf(p.id) >= 0);
+    const all = admin || PERM_PAGES.every((p) => auth.hasPerm(pages, p.id));
     const cell = function (id, on, name) {
       return '<td><input type="checkbox" data-page="' + id + '"' + (on ? ' checked' : '') + dis +
         ' aria-label="' + esc(name) + '"></td>';
@@ -112,18 +118,26 @@
     return '<tr data-key="' + esc(key) + '" class="' + cls + (busy ? ' busy' : '') + '"' +
       (admin ? ' title="Admin luôn có mọi mục"' : '') + '>' +
       '<th scope="row" class="perm-acc">' + label + '</th>' +
-      PERM_PAGES.map((p) => cell(p.id, admin || pages.indexOf(p.id) >= 0, p.label + ' – ' + who)).join('') +
+      PERM_PAGES.map((p) => cell(p.id, admin || auth.hasPerm(pages, p.id), p.label + ' – ' + who)).join('') +
       cell('*', all, 'Tất cả các mục – ' + who) + '</tr>';
   }
 
-  // Danh sách mục mới: theo thứ tự PERM_PAGES, giữ các mục lạ (không có trong PAGES) đang có.
-  function nextPages(current, id, on) {
-    const known = PERM_PAGES.map((p) => p.id);
-    const set = new Set(current);
-    if (id === '*') known.forEach((k) => { if (on) set.add(k); else set.delete(k); });
-    else if (on) set.add(id);
-    else set.delete(id);
-    return known.filter((k) => set.has(k)).concat(current.filter((k) => known.indexOf(k) < 0 && set.has(k)));
+  // Mục chưa cấp cho tài khoản thường nào và chưa có trong mặc định (thường là mục mới thêm vào web): chỉ báo, không tự cấp.
+  function missingHtml() {
+    const cols = auth.ungranted(state.rows, state.defaults);
+    if (!cols.length) return '';
+    const users = state.rows.filter((r) => r.role !== 'admin' && r.status === 'active').length;
+    return '<p class="perm-missing" role="status"><b>Mục chưa cấp:</b> ' + cols.map((c) => esc(c.label)).join(', ') +
+      (users ? ' chưa mở cho tài khoản thường nào (' + users + ' tài khoản đang hoạt động)' : '') +
+      ' và chưa có trong mặc định cho tài khoản mới. Tích ở bảng dưới nếu muốn mở.</p>';
+  }
+
+  // Ghi chú dưới bảng: mỗi mục mở kèm những trang nào.
+  function extrasHtml() {
+    const list = PERM_PAGES.filter((p) => p.extras.length);
+    if (!list.length) return '';
+    return '<p class="dim small perm-legend-h">Mỗi mục mở kèm các trang:</p><ul class="perm-legend">' +
+      list.map((p) => '<li><b>' + esc(p.label) + ':</b> ' + esc(p.extras.join(', ')) + '</li>').join('') + '</ul>';
   }
 
   async function onPermChange(e) {
@@ -133,7 +147,7 @@
     const row = key === DEFAULT_KEY ? null : state.rows.find((r) => r.id === key);
     if (key !== DEFAULT_KEY && (!row || row.role === 'admin')) return;
     const current = row ? row.pages || [] : state.defaults;
-    const pages = nextPages(current, box.dataset.page, box.checked);
+    const pages = auth.nextPerms(current, box.dataset.page, box.checked);
     state.saving[key] = true;
     renderPerm();
     try {
