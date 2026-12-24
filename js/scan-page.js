@@ -50,6 +50,11 @@ VST.auth.guard().then(function (ctx) {
       .concat(EXCHANGES.map((e) => ({ id: 'ex:' + e[0], label: 'Sàn ' + e[1], count: uni.count[e[0]], test: (r) => r.exchange === e[0] })))
       .concat(sectors.map((s) => ({ id: s.id, label: s.name, count: s.symbols.length, test: (r) => r.sector === s.name })));
 
+  // VN: lọc trong Danh mục theo dõi chung (Bảng giá, Đồ thị kỹ thuật), đọc lại mỗi lần lọc vì trang khác có thể vừa sửa.
+  const watchSyms = () => (VST.watchStore ? VST.watchStore.list() : []);
+  const WATCH_SCOPE = MK ? null : { id: 'watch', label: '★ Danh mục theo dõi', test: (r) => watchSyms().indexOf(r.symbol) >= 0 };
+  const findScope = (id) => (WATCH_SCOPE && id === 'watch' ? WATCH_SCOPE : SCOPES.find((s) => s.id === id));
+
   const COLUMNS = (MK ? [
     { key: 'symbol', label: 'Mã', get: (r) => r.symbol, text: true },
     { key: 'name', label: 'Tên', get: (r) => r.name, text: true },
@@ -74,7 +79,7 @@ VST.auth.guard().then(function (ctx) {
   const state = {
     on: prefs.on && typeof prefs.on === 'object' ? prefs.on : (HAS_VOL ? { liquidity: true, aboveMa: true, rsi: true } : { aboveMa: true, rsi: true }),
     params: {},
-    universe: SCOPES.some((s) => s.id === prefs.universe) ? prefs.universe : '',
+    universe: findScope(prefs.universe) ? prefs.universe : '',
     miss: [0, 1, 2].indexOf(prefs.miss) >= 0 ? prefs.miss : 0,
     sort: prefs.sort && COLUMNS.some((c) => c.key === prefs.sort.key) ? prefs.sort : { key: HAS_VOL ? 'value20' : 'chg20', dir: -1 },
     rows: null,       // [{ symbol, exchange, sector, industry, m }]
@@ -132,11 +137,23 @@ VST.auth.guard().then(function (ctx) {
     });
 
     const opt = (s) => '<option value="' + esc(s.id) + '">' + esc(s.label) + ' (' + (s.count || universe.length) + ' mã)</option>';
-    $('scan-universe').innerHTML = MK ? SCOPES.map(opt).join('') : opt(SCOPES[0]) +
+    function watchOpt() {
+      if (!WATCH_SCOPE) return '';
+      const n = watchSyms().filter((x) => uni.info[x]).length;
+      return '<option value="watch">' + esc(WATCH_SCOPE.label) + ' (' + n + ' mã)</option>';
+    }
+    $('scan-universe').innerHTML = MK ? SCOPES.map(opt).join('') : opt(SCOPES[0]) + watchOpt() +
       '<optgroup label="Theo sàn">' + SCOPES.filter((s) => s.id.indexOf('ex:') === 0).map(opt).join('') + '</optgroup>' +
       '<optgroup label="Theo ngành">' + SCOPES.slice(1 + EXCHANGES.length).map(opt).join('') + '</optgroup>';
     $('scan-universe').value = state.universe;
     $('scan-universe').addEventListener('change', function () { state.universe = this.value; changed(); });
+    if (WATCH_SCOPE) window.addEventListener('storage', function (e) {
+      if (!VST.watchStore || e.key !== VST.watchStore.KEY) return;
+      const o = $('scan-universe').querySelector('option[value="watch"]');
+      if (o) o.outerHTML = watchOpt();
+      $('scan-universe').value = state.universe;
+      if (state.universe === 'watch') changed();
+    });
 
     buildCriteria();
     const box = $('scan-criteria');
@@ -377,7 +394,7 @@ VST.auth.guard().then(function (ctx) {
     renderHead(cols);
     if (!state.rows) return;
 
-    const scope = SCOPES.find((s) => s.id === state.universe) || SCOPES[0];
+    const scope = findScope(state.universe) || SCOPES[0];
     const pool = state.rows.filter(scope.test);
     const miss = Math.min(state.miss, Math.max(0, nActive - 1));
     const matches = scan.run(pool, filters, miss);
