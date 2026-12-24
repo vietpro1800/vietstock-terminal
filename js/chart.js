@@ -219,15 +219,21 @@ window.VST = window.VST || {};
   };
 
   // decimals: số chữ số thập phân (mặc định 2; tỷ giá cần 4).
+  // Bộ định dạng dựng sẵn (toLocaleString kèm tùy chọn dựng Intl.NumberFormat mới mỗi lần, ~50 lần chậm hơn; nhãn trục, chú thích
+  // và con trỏ gọi các hàm này rất nhiều lần mỗi khung hình).
+  const NF_FIX = {};
+  const nfFix = (d) => NF_FIX[d] || (NF_FIX[d] = new Intl.NumberFormat('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d }));
+  const NF_MAX1 = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
+  const NF_MAX2 = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
   function fmtPrice(p, decimals) {
     const d = decimals == null ? 2 : decimals;
-    return p.toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d });
+    return nfFix(d).format(p);
   }
 
   function fmtVolume(v) {
-    if (v >= 1e9) return (v / 1e9).toLocaleString('vi-VN', { maximumFractionDigits: 2 }) + ' tỷ';
-    if (v >= 1e6) return (v / 1e6).toLocaleString('vi-VN', { maximumFractionDigits: 2 }) + ' tr';
-    if (v >= 1e3) return (v / 1e3).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' N';
+    if (v >= 1e9) return NF_MAX2.format(v / 1e9) + ' tỷ';
+    if (v >= 1e6) return NF_MAX2.format(v / 1e6) + ' tr';
+    if (v >= 1e3) return NF_MAX1.format(v / 1e3) + ' N';
     return v.toLocaleString('vi-VN');
   }
 
@@ -3472,7 +3478,7 @@ window.VST = window.VST || {};
   }
 
   VST.fmtPrice = fmtPrice;
-  VST.fmtPct = function (v) { return v.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+  VST.fmtPct = function (v) { return nfFix(2).format(v); };
   VST.fmtVolume = fmtVolume;
   VST.fmtDate = function (t) { return fmtTime(t); };
   VST.ChartView = ChartView;

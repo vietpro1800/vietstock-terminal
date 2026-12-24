@@ -647,7 +647,8 @@ VST.auth.guard().then(function (ctx) {
   function dayStart(day) { return day * 86400 - 7 * 3600; } // 0:00 giờ VN của dayKey
   function shortDate(d) { return d ? d.slice(8, 10) + '/' + d.slice(5, 7) : ''; }
   function chartUrl(sym) { return 'dashboard.html?symbol=' + encodeURIComponent(sym); }
-  function fmtNum(v) { return v.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  const NF2 = new Intl.NumberFormat('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); // dựng sẵn: gọi cho mọi ô khi có giá
+  function fmtNum(v) { return NF2.format(v); }
   function fmtPct(v) { return ((v > 0 ? '+' : '') + fmtNum(v)).replace(/^[+-](?=[0.,]+$)/, '') + '%'; }
   function pctHtml(p) {
     if (p == null) return '<span class="dim">–</span>';
