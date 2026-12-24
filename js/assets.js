@@ -307,21 +307,23 @@
       return rows.filter(function (a) { return pop[a.symbol]; }).concat(rows.filter(function (a) { return !pop[a.symbol]; })).slice(0, max);
     }
     const scored = [];
-    list.forEach(function (a) {
+    list.forEach(function (a, i) {
       if (type !== 'all' && a.type !== type) return;
       let s = 0;
       if (a.symbol === code) s = 100;
       else if ((a.aliases || []).some(function (x) { return x === code; })) s = 90;
       else if (a.symbol.indexOf(code) === 0) s = 70 - Math.min(20, a.symbol.length - code.length);
       else if (q.length >= 2 && fold(a.name).split(/[\s/()]+/).some(function (w) { return w.indexOf(q) === 0; })) s = 40;
+      else if (q.length >= 3 && /\s/.test(q) && fold(a.name).split('/').some(function (w) { return w.trim().indexOf(q) === 0; })) s = 40; // "yen nhat" khớp vế "Yên Nhật"
       else if (q.length >= 3 && fold(a.name).indexOf(q) >= 0) s = 20;
       else if (code.length >= 3 && a.symbol.indexOf(code) > 0) s = 10;
       if (s <= 0) return;
       if (pop[a.symbol]) s += 3;
-      scored.push({ a: a, s: s });
+      scored.push({ a: a, s: s, i: i });
     });
     scored.sort(function (x, y) {
-      return y.s - x.s || typeRank[x.a.type] - typeRank[y.a.type] || x.a.symbol.length - y.a.symbol.length || (x.a.symbol < y.a.symbol ? -1 : 1);
+      // Cùng điểm: giữ thứ tự danh mục (cặp chính, coin vốn hóa lớn đứng trước) thay vì theo vần.
+      return y.s - x.s || typeRank[x.a.type] - typeRank[y.a.type] || x.a.symbol.length - y.a.symbol.length || x.i - y.i;
     });
     return scored.slice(0, max).map(function (x) { return x.a; });
   }
