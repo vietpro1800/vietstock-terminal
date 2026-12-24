@@ -272,11 +272,42 @@ VST.auth.guard().then(function (ctx) {
     if (!d.open) d.showModal();
   }
 
+  // Room khối ngoại của mã trong hộp chi tiết (VNDirect /v4/foreigns qua ForeignSource, phiên mới nhất có số room).
+  // Giữ theo mã trong 1 giờ; lỗi thì không hiện dòng room.
+  const rooms = {};
+  let foreignSrc = null;
+  async function loadRoom(s) {
+    const hit = rooms[s];
+    if (hit && Date.now() - hit.at < 3600000) return;
+    if (!VST.ForeignSource || !/^[A-Z0-9]{3}$/.test(s)) return;
+    rooms[s] = { at: Date.now(), room: null };
+    try {
+      foreignSrc = foreignSrc || new VST.ForeignSource();
+      const r = await foreignSrc.getHistory(s, 3);
+      if (r.backup) return;
+      const x = r.rows.slice().reverse().find((o) => o.totalRoom > 0 && o.currentRoom >= 0 && o.currentRoom <= o.totalRoom * 1.001);
+      if (!x) return;
+      rooms[s].room = { left: Math.min(x.currentRoom, x.totalRoom), used: (x.totalRoom - Math.min(x.currentRoom, x.totalRoom)) / x.totalRoom * 100, time: x.time };
+      if (state.detail === s) renderDetail();
+    } catch (e) { /* không bắt buộc */ }
+  }
+  function roomHtml(s) {
+    const r = rooms[s] && rooms[s].room;
+    if (!r) return '';
+    const fmt = (x, dg) => x.toLocaleString('vi-VN', { maximumFractionDigits: dg });
+    const cp = r.left >= 1e9 ? fmt(r.left / 1e9, 2) + ' tỷ CP' : r.left >= 1e6 ? fmt(r.left / 1e6, 1) + ' triệu CP' : fmt(r.left, 0) + ' CP';
+    const d = new Date(r.time * 1000 + VN_OFFSET * 1000);
+    const day = String(d.getUTCDate()).padStart(2, '0') + '/' + String(d.getUTCMonth() + 1).padStart(2, '0');
+    return '<p class="pbd-room">' + (r.used >= 99.9 ? '<b class="down">Hết room khối ngoại</b>' : 'Room NN còn <b>' + cp + '</b> · đã dùng ' + fmt(r.used, 0) + '%') +
+      ' <span>(phiên ' + day + ')</span></p>';
+  }
+
   function renderDetail() {
     const d = $('pb-detail');
     const s = state.detail;
     const r = s && table.detail(s);
     if (!r) { if (d.open) d.close(); return; }
+    if (!rooms[s] || Date.now() - rooms[s].at >= 3600000) loadRoom(s);
     const v = r.view;
     const t = (k) => esc((v[k] && v[k][0]) || '—');
     const c = (k) => (v[k] && v[k][1]) || '';
@@ -315,6 +346,7 @@ VST.auth.guard().then(function (ctx) {
       cell('Cao', 'high') + cell('Thấp', 'low') + cell('Tổng KL', 'total', '') +
       cell('KL khớp cuối', 'vol', '') + cell('NN mua (KL)', 'fbuy', '') + cell('NN bán (KL)', 'fsell', '') +
       box('GTGD', gtgd, '') + box('So TB20', pace, n.pace >= VST.priceboard.SPIKE ? 'pb-spike' : '') + box('NN ròng (KL)', fnet, fnetCls) + '</div>' +
+      roomHtml(s) +
       '<table class="pbd-book"><thead><tr><th>KL mua</th><th>Giá mua</th><th>Giá bán</th><th>KL bán</th></tr></thead><tbody>' +
       [1, 2, 3].map((i) => '<tr><td>' + t('bv' + i) + '</td><td class="' + c('b' + i) + '">' + t('b' + i) + '</td>' +
         '<td class="' + c('a' + i) + '">' + t('a' + i) + '</td><td>' + t('av' + i) + '</td></tr>').join('') + '</tbody></table>';
