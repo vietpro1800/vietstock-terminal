@@ -130,6 +130,7 @@
     return '<span class="shell-mkt-long">' + VST.escapeHtml(m.label) + '</span><span class="shell-mkt-short">' + VST.escapeHtml(m.short) + '</span>';
   }
   function renderMarketBox() {
+    document.body.dataset.market = mk.market; // thanh trạng thái dưới (giờ HOSE) ghi rõ "CK VN" khi đang ở thị trường khác
     const box = $('shell-mkt');
     const cur = box.querySelector('.shell-mkt-cur');
     if (cur) cur.innerHTML = mktLabel(marketDef(mk.market)) + CHEVRON;
