@@ -169,12 +169,24 @@
   }
 
   // Lọc: cat ('all' hoặc id mục), sources (Set id báo đang bật, null = tất cả), q (mọi từ phải có, không phân biệt dấu).
+  // Tin nhắc tới một trong các mã (đúng cả chữ, "HPG" không khớp "HPGX") hoặc tên thương hiệu của mã (names[mã], đã bỏ dấu).
+  function mentions(it, syms, names) {
+    const text = ' ' + fold(it.title + ' ' + it.summary).replace(/[^a-z0-9]+/g, ' ') + ' ';
+    return (syms || []).some(function (s) {
+      const k = fold(s);
+      if (text.indexOf(' ' + k + ' ') >= 0) return true;
+      const n = names && names[s];
+      return !!n && text.indexOf(' ' + n + ' ') >= 0;
+    });
+  }
+
   function filter(items, opts) {
     const cat = opts && opts.cat;
     const sources = opts && opts.sources;
     const terms = fold(opts && opts.q).split(/\s+/).filter(Boolean);
     return items.filter(function (it) {
-      if (cat && cat !== 'all' && it.cats.indexOf(cat) < 0) return false;
+      if (cat === 'watch') { if (!mentions(it, opts.watch, opts.names)) return false; }
+      else if (cat && cat !== 'all' && it.cats.indexOf(cat) < 0) return false;
       if (sources && !sources.has(it.sourceId)) return false;
       if (!terms.length) return true;
       const text = fold(it.title + ' ' + it.summary + ' ' + it.source);
@@ -215,6 +227,6 @@
   VST.reader = {
     toggleSaved: toggleSaved, cleanSaved: cleanSaved, markRead: markRead, SAVED_MAX: SAVED_MAX, READ_MAX: READ_MAX,
     decode: decode, stripHtml: stripHtml, parseDate: parseDate, parseFeed: parseFeed, fromRss2Json: fromRss2Json,
-    tag: tag, fold: fold, brand: brand, merge: merge, filter: filter,
+    tag: tag, fold: fold, brand: brand, merge: merge, filter: filter, mentions: mentions,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
