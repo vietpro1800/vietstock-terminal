@@ -63,6 +63,10 @@
     const up = F.at(x.card.res, 0);
     x.price(0.95); x.card.recompute();
     const dn = F.at(x.card.res, 0);
+    ok(!/chưa có lệnh khớp nào/.test(x.body.innerHTML));
+    const all3 = x.card.o.quoteOf; x.card.o.quoteOf = (s, d) => (syms[s].ex === 'hnx' ? null : all3(s, d)); x.card.recompute();
+    ok(/chưa có lệnh khớp nào hôm nay của sàn HNX,/.test(x.body.innerHTML), 'cả sàn HNX không có giá');
+    x.card.o.quoteOf = all3; x.card.recompute();
     ok(up.value > dn.value, up.value + ' > ' + dn.value);
     eq(up.date, '2026-12-24');
     eq(x.card.res.n[up.index], 6);
@@ -138,6 +142,15 @@
     eq(x.card.res.close[last], part.close, 'tin cũ hơn nến thì bỏ');
     at('2026-12-24T15:31'); x.card.tick();
     eq(x.note.textContent, 'Phiên 24/12');
+  });
+
+  await test('một mã chưa khớp lệnh hôm nay: hiện phiên gần nhất và nói rõ', async function () {
+    at('2026-12-24T13:30');
+    const x = make({ mode: 'symbol' });
+    x.card.reset('SHS');
+    x.card.setSeries('SHS', all.slice(0, last).concat(Object.assign({}, part, { volume: 0 })), all, false);
+    eq(x.note.textContent, 'Phiên 23/12');
+    ok(/Hôm nay mã chưa khớp lệnh/.test(x.body.innerHTML));
   });
 
   results.forEach((x) => console.log((x[1] ? '✗ ' : '✓ ') + x[0] + (x[1] ? ' — ' + x[1] : '')));

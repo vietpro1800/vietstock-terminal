@@ -167,20 +167,22 @@ window.VST = window.VST || {};
 
   // Ghép giá realtime của phiên `date` vào cuối bản sao bảng giá. quoteOf(mã) → { price, ref } | null (null = hôm nay chưa khớp).
   // ref (tham chiếu) lệch giá đóng cửa trước > 1,5% ở HOSE/HNX = chia tách / cổ tức → quy giá về cùng gốc với kho (UPCoM tham chiếu
-  // là giá bình quân nên bỏ qua). → { store, priced (số mã có giá), ok (đủ mã để tính: ≥ minLive và ≥ liveShare số mã khớp phiên trước) }.
+  // là giá bình quân nên bỏ qua). → { store, priced (số mã có giá), silent ([sàn] phiên trước có > 20 mã khớp mà hôm nay chưa mã nào có giá), ok (đủ mã để tính: ≥ minLive và ≥ liveShare số mã khớp phiên trước) }.
   function withLive(store, date, quoteOf, o) {
     o = Object.assign({}, DEFAULTS, o);
     const syms = {};
     const D = store.dates.length;
     let priced = 0, traded = 0;
+    const was = {}, has = {}; // số mã khớp phiên trước / có giá hôm nay theo sàn
     Object.keys(store.syms).forEach(function (s) {
-      const x = store.syms[s], c = x.c;
-      if (c[D - 1] > 0) traded++;
+      const x = store.syms[s], c = x.c, ex = String(x.ex).toLowerCase();
+      if (c[D - 1] > 0) { traded++; was[ex] = (was[ex] || 0) + 1; }
       const q = quoteOf ? quoteOf(s) : null;
       let p = q && q.price > 0 ? +q.price : null;
       if (p) {
         priced++;
-        if (q.ref > 0 && String(x.ex).toLowerCase() !== 'upcom') {
+        has[ex] = 1;
+        if (q.ref > 0 && ex !== 'upcom') {
           let last = 0;
           for (let i = D - 1; i >= 0 && !last; i--) if (c[i] > 0) last = +c[i];
           if (last && Math.abs(q.ref / last - 1) > o.refDiff) p = p * last / q.ref;
@@ -188,7 +190,7 @@ window.VST = window.VST || {};
       }
       syms[s] = { ex: x.ex, c: c.concat(p) };
     });
-    return { store: { dates: store.dates.concat(date), syms: syms }, priced: priced, ok: priced >= Math.max(o.minLive, traded * o.liveShare) };
+    return { store: { dates: store.dates.concat(date), syms: syms }, priced: priced, silent: Object.keys(was).filter((e) => was[e] > 20 && !has[e]), ok: priced >= Math.max(o.minLive, traded * o.liveShare) };
   }
 
   // Ghép nến gần nhất (tail) vào dãy nến dài (base): cùng ngày lấy nến có KL lớn hơn (KL phiên chỉ tăng), ngày mới hơn thì nối thêm.

@@ -5822,6 +5822,7 @@ a.ov-ix:hover { border-color: var(--border-strong); transform: translateY(-1px);
 
 /* --- Sợ hãi & Tham lam (js/fear-greed.js, js/fear-greed-card.js) ---
    Màu 5 mức suy từ màu giá như trang Coin; lớp ov-fgt-* tô chữ, ov-fgf-* tô hình (currentColor). */
+.ov-fg-tile .ov-tag { white-space: normal; text-align: right; } /* giờ cập nhật trong phiên không bị cắt trên điện thoại */
 .ov-fg-tile { --fg-xf: var(--down); --fg-f: color-mix(in srgb, var(--down) 55%, var(--ref)); --fg-n: var(--ref);
   --fg-g: color-mix(in srgb, var(--up) 55%, var(--ref)); --fg-xg: var(--up); }
 .ov-fgt-xf, .ov-fgf-xf { color: var(--fg-xf); }
