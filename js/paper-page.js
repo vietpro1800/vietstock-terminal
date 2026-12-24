@@ -482,6 +482,20 @@ VST.auth.guard().then(function (ctx) {
     derivHint();
     $('pp-f-symbols').addEventListener('input', directionField);
     if (!US) $('pp-f-symbols').addEventListener('focus', function () { if (VST.companyNames) VST.companyNames.load().catch(function () {}); }, { once: true });
+    // Điền nhanh cổ phiếu VN trong danh mục theo dõi chung (tối đa 10 mã như giới hạn của ô).
+    if (!US && $('pp-f-fromwatch')) $('pp-f-fromwatch').addEventListener('click', function () {
+      const syms = watchStocks().slice(0, 10);
+      if (!syms.length) return;
+      $('pp-f-symbols').value = syms.join(', ');
+      directionField();
+      $('pp-f-symbols').focus();
+    });
+  }
+
+  function watchStocks() {
+    if (US || !VST.watchStore) return [];
+    const info = VST.universe && VST.universe.info;
+    return VST.watchStore.list().filter(function (x) { return info ? !!info[x] : /^[A-Z0-9]{3}$/.test(x); });
   }
 
   // Ô "Hướng giao dịch phái sinh" chỉ có tác dụng với mã phái sinh (VN30F…): chỉ hiện khi danh sách mã có phái sinh,
@@ -511,6 +525,7 @@ VST.auth.guard().then(function (ctx) {
     state.editing = p ? p.id : 'new';
     const raw = p ? (p.config || p.raw || {}) : {};
     state.formRaw = raw; // giữ các mức không có ô nhập (cắt lỗ động, cắt lỗ ATR đẩy từ Quant) khi lưu lại
+    if ($('pp-f-fromwatch')) { const n = watchStocks().length; $('pp-f-fromwatch').hidden = !n; $('pp-f-fromwatch').textContent = '★ Lấy từ Danh mục theo dõi (' + Math.min(n, 10) + ' mã)'; }
     const ok = (id) => bt.STRATEGIES[id] && (!US || US_STRATEGIES.indexOf(id) >= 0);
     const strategy = ok(raw.strategy) ? raw.strategy : US ? US_STRATEGIES[0] : Object.keys(bt.STRATEGIES)[0];
     $('pp-form-title').textContent = p ? 'Sửa danh mục' : 'Tạo danh mục giả lập';
