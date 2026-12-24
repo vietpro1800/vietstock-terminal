@@ -179,6 +179,18 @@
     return { vol: vol, avg: avg, ratio: avg > 0 ? vol / avg : null };
   }
 
+  // Room khối ngoại của phiên mới nhất có số room (VNDirect /v4/foreigns: totalRoom = số CP tối đa NN được nắm,
+  // currentRoom = số CP NN còn mua được). shares: số CP lưu hành (không có → không tính tỷ lệ sở hữu).
+  // → { time, total, left, usedPct, own, limit } | null; own, limit = % số CP lưu hành (hàm thuần).
+  function foreignRoom(rows, shares) {
+    const r = (rows || []).slice().reverse().find((x) => x && x.totalRoom > 0 && x.currentRoom >= 0 && x.currentRoom <= x.totalRoom * 1.001);
+    if (!r) return null;
+    const left = Math.min(r.currentRoom, r.totalRoom), held = r.totalRoom - left;
+    const ok = shares > 0 && r.totalRoom <= shares * 1.001;
+    return { time: r.time, total: r.totalRoom, left: left, usedPct: held / r.totalRoom * 100,
+      own: ok ? held / shares * 100 : null, limit: ok ? r.totalRoom / shares * 100 : null };
+  }
+
   // rows: ForeignSource.getHistory().rows (cũ → mới), net theo đồng.
   function foreign(rows) {
     const list = (rows || []).filter((r) => r && r.net != null && isFinite(r.net));
@@ -548,7 +560,7 @@
 
   VST.overview = { quote: quote, withLive: withLive, movers: movers, breadth: breadth, spark: spark, session: session, greeting: greeting,
     PERIODS: PERIODS, periodStart: periodStart, perf: perf, periodBars: periodBars, range52: range52, volume: volume,
-    foreign: foreign, fundamentals: fundamentals, boardRows: boardRows, breadthBy: breadthBy, dateKey: dateKey, hotList: hotList, liquidity: liquidity,
+    foreign: foreign, foreignRoom: foreignRoom, fundamentals: fundamentals, boardRows: boardRows, breadthBy: breadthBy, dateKey: dateKey, hotList: hotList, liquidity: liquidity,
     flow: flow, barTrades: barTrades,
     fillTicks: fillTicks, mergeFlow: mergeFlow, tape: tape, rowWindow: rowWindow, foreignDays: foreignDays, sessionPos: sessionPos, sessionBars: sessionBars, risk: risk, peers: peers };
 })(typeof window !== 'undefined' ? window : globalThis);

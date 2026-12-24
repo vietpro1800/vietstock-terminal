@@ -135,6 +135,16 @@ test('range52 + volume: cao/thấp, vị trí giá, KL so với TB', function ()
   eq(ov.volume(b, 2, 205).ratio, 2, 'KL realtime');
 });
 
+test('foreignRoom: room còn lại, % đã dùng, tỷ lệ sở hữu theo số CP lưu hành', function () {
+  const rows = [{ time: 1, totalRoom: 490, currentRoom: 300 }, { time: 2, net: 5 }];
+  const r = ov.foreignRoom(rows, 1000);
+  eq(r.time, 1); eq(r.left, 300); eq(Math.round(r.usedPct * 10), 388); eq(r.own, 19); eq(r.limit, 49);
+  eq(ov.foreignRoom(rows, null).own, null, 'không có số CP thì không tính sở hữu');
+  eq(ov.foreignRoom(rows, 100).own, null, 'số CP nhỏ hơn room là số cũ: bỏ');
+  eq(ov.foreignRoom([{ time: 1, net: 1 }], 1000), null);
+  eq(ov.foreignRoom([{ time: 1, totalRoom: 100, currentRoom: 0 }], 1000).usedPct, 100, 'hết room');
+});
+
 test('foreign: tổng 5/20 phiên, chuỗi mua/bán ròng liên tiếp', function () {
   const rows = [5, -1, 2, 3, 4].map((n, i) => ({ time: i, net: n }));
   const f = ov.foreign(rows);
