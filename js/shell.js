@@ -802,7 +802,9 @@
   // các trang chức năng đều đổi theo nút giao diện chung; giữ để tương thích).
   function lockTheme() {
     const doc = current && docOf(frames[current]);
-    const fixed = doc ? doc.documentElement.getAttribute('data-theme-fixed') : null;
+    // Trang đang tải dở (vừa chuyển địa chỉ, VD Tử vi → temple.html?tab=tuvi) chưa có <html>: để lần watch() khi tải xong.
+    const root = doc && doc.documentElement;
+    const fixed = root ? root.getAttribute('data-theme-fixed') : null;
     VST.theme.lock(fixed == null ? false : fixed === 'light' ? 'light' : 'dark');
   }
 
