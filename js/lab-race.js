@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const VST = window.VST;
-  const A = VST.assetRace, C = VST.labChart, S = VST.season, esc = C.esc, F = VST.lab.fmt;
+  const A = VST.assetRace, C = VST.labChart, S = VST.season, esc = C.esc, F = VST.lab.fmt, J = VST.lab.sjc;
   const MAX = 8, COLORS = [1, 2, 3, 4, 5, 6, 7, 8].map(function (i) { return 'var(--lab-c' + i + ')'; });
   const SPAN = [{ id: '1', label: '1 năm' }, { id: '3', label: '3 năm' }, { id: '5', label: '5 năm' }, { id: '10', label: '10 năm' }, { id: '0', label: 'Dài nhất' }];
   const PRE = {
@@ -17,8 +17,7 @@
     const mk = env.mk, vn = mk === 'vn';
     const G = function (k, d) { return env.store.get('race.' + k, d); }, W = function (k, v) { env.store.set('race.' + k, v); };
     const st = { items: G('items', null), span: String(G('span', '5')), rate: G('rate', vn ? 5.5 : 4), amount: G('amount', vn ? 100e6 : 10000), log: !!G('log', false), token: 0 };
-    // Trang VN: danh sách đã lưu từ trước khi có vàng SJC đổi vàng thế giới sang SJC một lần; sau đó ai muốn xem vàng thế giới thì thêm lại được.
-    if (vn && !G('sjc', false)) { if (Array.isArray(st.items)) st.items = st.items.map(function (s) { return s === 'XAUUSD' && st.items.indexOf('XAUSJC') < 0 ? 'XAUSJC' : s; }); W('sjc', true); }
+    if (J.first(env, 'race') && Array.isArray(st.items) && st.items.indexOf(J.id) < 0) st.items = st.items.map(function (s) { return s === J.world ? J.id : s; });
     if (!Array.isArray(st.items) || !(st.items = st.items.filter(function (s) { return !!env.norm(s) || VST.lab.isVn(s); }).slice(0, MAX)).length) st.items = PRE[mk][0][1].slice();
     const $m = function (v) { return VST.lab.money(mk, v); };
     pane.innerHTML = '<div class="panel lab-side fit-pane"><h2>Đua tài sản</h2><p class="form-hint">Bỏ cùng một số tiền vào nhiều nơi, cùng một ngày, thì bây giờ ai về trước?</p>' +
@@ -40,8 +39,7 @@
     VST.lab.bindNumber(pane.querySelector('[data-n="rate"]'), st.rate, { min: 0, max: 30 }, function (v) { st.rate = v; W('rate', v); draw(); });
     changed();
 
-    // Có vàng SJC nên ở trang VN phải gọi rõ vàng nào.
-    function assetName(id) { return vn && id === 'XAUUSD' ? 'Vàng thế giới' : env.nameOf(id); }
+    function assetName(id) { return J.name(env, id); }
     const colorOf = function (id) { return id === 'save' ? 'var(--text-dim)' : COLORS[st.items.indexOf(id)] || 'var(--text)'; };
     function nameOf(id) { return id === 'save' ? 'Tiết kiệm' : assetName(id); }
 
@@ -79,10 +77,8 @@
     function goldNote(r) {
       const x = r.rows.filter(function (v) { return v.id === 'XAUSJC'; })[0];
       if (!x) return '';
-      const bars = st.src.filter(function (s) { return s.id === 'XAUSJC'; })[0].bars, real = bars.filter(function (b) { return !b.carry; }).pop() || bars[bars.length - 1], d = A.dayOf(real);
-      const tr = function (v) { return F.trim(v, 2) + ' triệu/lượng'; };
-      return '<p class="lab-note">Vàng SJC: mua ' + tr(x.pay) + ' (giá tiệm bán ra ngày ' + S.fmtDay(r.from) + '), nay bán lại ' + tr(x.get) + ' (giá tiệm mua vào ngày ' + S.fmtDay(d) + ').' +
-        (Date.now() / 86400000 - d > 12 ? ' Nguồn giá SJC đã ' + Math.floor(Date.now() / 86400000 - d) + ' ngày chưa có số mới.' : '') + '</p>';
+      const bars = st.src.filter(function (s) { return s.id === 'XAUSJC'; })[0].bars, tr = J.price;
+      return '<p class="lab-note">Vàng SJC: mua ' + tr(x.pay) + ' (giá tiệm bán ra ngày ' + S.fmtDay(r.from) + '), nay bán lại ' + tr(x.get) + ' (giá tiệm mua vào ngày ' + S.fmtDay(J.last(bars).day) + ').' + J.stale(bars) + '</p>';
     }
 
     function draw() {

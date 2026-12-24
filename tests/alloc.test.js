@@ -21,5 +21,16 @@ test('orders: về đúng tỷ trọng; chỉ mua bằng tiền mới', () => {
   const b = A.orders([80, 20], [50, 50], 40, true); near(b.rows[0].trade, 0); near(b.rows[1].trade, 40); near(b.rows[0].trade + b.rows[1].trade, 40);
   ok(A.orders([0, 0], [1, 1], 0) === null);
 });
+test('tài sản hai giá (vàng SJC): chịu chênh lệch lúc mua lần đầu và mỗi lần mua thêm, bán thì không', () => {
+  const g = { id: 'g', p: new Array(T).fill(100), ask: new Array(T).fill(105) };
+  const r = A.simulate([g, flat], [50, 50], { rule: 'none', fee: 0.5 }); near(r.curve[0], 0.5 / 1.05 + 0.5); near(r.curve[52], r.curve[0]);
+  near(A.stats(r.curve, days, 1).total, r.curve[0] - 1); near(A.stats(r.curve, days).total, 0);
+  // Tài sản kia tăng → phải mua thêm vàng: tốn đúng 5% phần vàng mua thêm (phí tài sản kia = 0).
+  const q = A.simulate([g, up], [50, 50], { rule: 'band' }); let one = null;
+  for (let k = 1; k < T; k++) if (one == null && Math.abs(q.hist[k][0] - 0.5) > 0.05) { const G = 0.5 / 1.05, U = 0.5 * up.p[k], tot = G + U; one = (tot / 2 - G) * 0.05; near(q.curve[k], tot - one); }
+  ok(q.n >= 1 && one > 0 && q.cost >= one - 1e-12);
+  // Vàng tăng, chỉ bán bớt vàng: không mất chênh lệch.
+  const h = { id: 'h', p: up.p, ask: up.p.map((x) => x * 1.05) }, z = A.simulate([h, flat], [50, 50], { rule: 'half' }); near(z.cost, 0); ok(z.n >= 1);
+});
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);
