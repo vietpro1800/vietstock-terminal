@@ -540,9 +540,13 @@ VST.auth.guard().then(function (ctx) {
     if (state.selected && byId(state.selected)) { $('pp-detail').hidden = false; renderDetail(); }
   }
 
+  // Ô số không hiểu dấu chấm ngăn nghìn: gõ "100.000.000" thì trình duyệt giữ "100.000000" (= 100) hoặc coi là trống (badInput).
+  // Vốn tính bằng đồng không có phần lẻ, nên có dấu chấm / phẩy là gõ nhầm: báo cách gõ ngay dưới ô.
+  const CAP_BAD = 'Gõ số liền, không dấu chấm, ví dụ ' + (US ? '10000' : '100000000') + '.';
+  function capitalBad() { const el = $('pp-f-capital'); return !!(el.validity && el.validity.badInput) || (!US && /[.,]/.test(el.value)); }
   function capitalHint() {
     const v = Number($('pp-f-capital').value);
-    $('pp-f-capital-hint').textContent = v > 0 ? '= ' + fmtMoney(v) : '';
+    $('pp-f-capital-hint').textContent = capitalBad() ? CAP_BAD : v > 0 ? '= ' + fmtMoney(v) : '';
   }
 
   // Gợi ý mã phái sinh hỗ trợ và cách tính (1 hợp đồng = điểm × hệ số nhân, ký quỹ theo tỷ lệ).
@@ -565,6 +569,7 @@ VST.auth.guard().then(function (ctx) {
     let config;
     try {
       if (!name) throw new paper.PaperError('Nhập tên danh mục.');
+      if (capitalBad()) throw new paper.PaperError('Vốn ban đầu: ' + CAP_BAD.charAt(0).toLowerCase() + CAP_BAD.slice(1));
       config = paper.normalize({
         strategy: $('pp-f-strategy').value,
         params: params,
