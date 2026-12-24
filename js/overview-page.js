@@ -50,7 +50,7 @@ VST.auth.guard().then(function (ctx) {
   // % mã trên đường MA (js/ma-breadth-card.js): toàn bộ mã 3 sàn trong VST.universe.
   const maCard = new VST.MaBreadthCard({ body: $('ov-ma'), sel: $('ov-ma-sel'), note: $('ov-ma-note'),
     source: new VST.MaBreadthSource(), symbols: maSymbols, priceOf: livePrice,
-    onData: function (store, err) { state.maStore = store; fgCard.setStore(store, err); if (bavCard) bavCard.setStore(store, err); if (rsCard) rsCard.setStore(store, err); if (bulCard) bulCard.update(); } });
+    onData: function (store, err) { state.maStore = store; fgCard.setStore(store, err); if (bavCard) bavCard.setStore(store, err); if (rsCard) rsCard.setStore(store, err); if (bulCard) bulCard.update(); if (err && hthCard) hthCard.update(); } });
   // Độ rộng nâng cao (js/breadth-adv-card.js): cùng bảng giá toàn thị trường, không tải thêm (chỉ nến chỉ số).
   const bavCard = VST.BreadthAdvCard ? new VST.BreadthAdvCard({ body: $('ov-bav'), note: $('ov-bav-note'), source: source, priceOf: livePrice, onData: function () { if (hthCard) hthCard.update(); } }) : null;
   // Nhịp thị trường (js/market-timing-card.js): nến VN-Index 10 năm, tải khi thẻ sắp vào khung nhìn.
@@ -59,6 +59,7 @@ VST.auth.guard().then(function (ctx) {
   const hthCard = VST.MarketHealthCard ? new VST.MarketHealthCard({ body: $('ov-mhl'), note: $('ov-mhl-note'),
     target: { trend: 'ov-mtm', timing: 'ov-mtm', breadth: 'ov-ma', push: 'ov-bav', highs: 'ov-bav' },
     collect: function () {
+      if (bavCard && !bavCard.cnt && bavCard.error) return { error: 'Chưa có số liệu độ rộng thị trường: ' + bavCard.error };
       if (!bavCard || !bavCard.cnt || !mtmCard || (!mtmCard.res && !mtmCard.error)) return null;
       if (bulCard) setTimeout(function () { bulCard.update(); }, 0);
       return { index: state.bars.VNINDEX, series: VST.breadthAdv.series(bavCard.cnt, 'all', { hl: 250 }), timing: mtmCard.res };
@@ -278,6 +279,8 @@ VST.auth.guard().then(function (ctx) {
     if (document.hidden) return;
     const live = ov.session(Date.now()).live;
     if (live && Date.now() - state.lastLoad >= ocfg.refreshMs) load();
+    // Lần tải trước lỗi hết (ngoài giờ cũng vậy): thử lại mỗi phút đến khi có số liệu.
+    else if (state.failAt && state.failAt > state.lastLoad && Date.now() - state.failAt >= 60000) load();
     // Dữ liệu ngày hôm nay của VNDirect thường chỉ có sau giờ đóng cửa → thử lại định kỳ đến khi có.
     else if (state.board && (!state.board.sameDay || state.board.error) && Date.now() - state.board.at >= ocfg.board.refreshMs) loadBoard();
     symView.tick(live, ocfg.refreshMs);
@@ -371,6 +374,23 @@ VST.auth.guard().then(function (ctx) {
 
   // ---------- Dữ liệu ----------
 
+  // Chưa tải được nến chỉ số thì chưa có bảng giá cả sàn: các thẻ dựa vào đó (còn đang khung xương / đang tải) báo lỗi
+  // thay vì chờ mãi. Lần tải sau thành công, mỗi thẻ tự vẽ lại như thường.
+  const WAIT_BODIES = ['ov-mhl', 'ov-bul', 'ov-breadth', 'ov-impact', 'ov-sfl', 'ov-flow', 'ov-hot', 'ov-radar-feed'];
+  function failWaiting() {
+    WAIT_BODIES.forEach(function (id) {
+      const el = $(id);
+      if (!el || !el.children.length) return;
+      const waiting = Array.prototype.every.call(el.children, (c) => /\b(skeleton|is-loading|ov-sk)\b/.test(c.className));
+      const msg = 'Chưa có số liệu vì không tải được giá chỉ số. Trang tự thử lại sau 1 phút.';
+      if (waiting) el.innerHTML = el.tagName === 'UL' ? '<li class="ov-empty dim">' + msg + '</li>' : '<p class="state-msg is-error">' + msg + '</p>';
+    });
+    ['ov-liq', 'ov-radar-grid'].forEach(function (id) {
+      const el = $(id);
+      if (el && el.children.length === 1 && el.firstElementChild.classList.contains('skeleton')) el.innerHTML = '';
+    });
+  }
+
   async function load() {
     if (state.loading) return;
     state.loading = true;
@@ -385,6 +405,8 @@ VST.auth.guard().then(function (ctx) {
         if (r && r.bars && r.bars.length) { state.bars[s] = r.bars; ok++; } else if (r && r.error && !firstErr) firstErr = r.error;
       });
       if (!ok) {
+        state.failAt = Date.now();
+        failWaiting();
         if (!state.symbol) {
           showNotice('Không tải được dữ liệu thị trường. ' + messageOf(firstErr));
           setStatus('error', 'Lỗi tải dữ liệu');
@@ -405,6 +427,8 @@ VST.auth.guard().then(function (ctx) {
       if (mtmCard) mtmCard.start(true);
       maCard.start(); // sau lượt tải đầu để không tranh mạng với các thẻ khác
     } catch (err) {
+      state.failAt = Date.now();
+      failWaiting();
       showNotice(messageOf(err));
       setStatus('error', 'Lỗi tải dữ liệu');
     } finally {

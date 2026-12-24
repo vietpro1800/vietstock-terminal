@@ -38,6 +38,8 @@ window.VST = window.VST || {};
 
     update() {
       const d = this.o.collect();
+      // Thẻ nguồn báo lỗi (chưa có bảng giá cả sàn): báo luôn, không quay "đang gom" mãi. Có kết quả cũ thì giữ.
+      if (d && d.error) { if (!this.res) this.o.body.innerHTML = '<p class="state-msg is-error">' + esc(d.error) + '</p>'; return; }
       const r = d && H().build(d);
       if (!r) return;
       this.res = r;
