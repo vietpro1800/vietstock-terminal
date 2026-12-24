@@ -17,7 +17,18 @@
     us: [['7 cổ phiếu lớn', ['AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA']], ['ETF nhiều loại tài sản', ['SPY', 'QQQ', 'GLD', 'TLTUS', 'EEM', 'XLE']]],
   };
 
+  // Rổ mẫu kèm "★ Danh mục theo dõi" (cổ phiếu VN trong danh mục chung, tối đa MAX mã) khi có từ 2 mã.
+  function presetsOf(mk) {
+    const out = PRESET[mk].slice();
+    if (mk !== 'vn' || !VST.watchStore) return out;
+    const info = VST.universe && VST.universe.info;
+    const mine = VST.watchStore.list().filter(function (x) { return info ? !!info[x] : /^[A-Z0-9]{3}$/.test(x); });
+    if (mine.length >= 2) out.push(['★ Danh mục theo dõi', mine.slice(0, MAX)]);
+    return out;
+  }
+
   function mount(pane, env) {
+    const presets = presetsOf(env.mk);
     const vn = env.mk === 'vn', $m = function (v) { return VST.lab.money(env.mk, v); };
     const G = function (k, d) { return env.store.get('folio.' + k, d); }, W = function (k, v) { env.store.set('folio.' + k, v); };
     const st = { items: G('items', null), years: String(G('years', '3')), mean: G('mean', 'shrink'), rf: G('rf', vn ? 5 : 4), hi: G('hi', 40), lo: G('lo', 0), cap: G('cap', vn ? 100e6 : 10000), pick: G('pick', 'parity'),
@@ -28,7 +39,7 @@
     pane.innerHTML = '<div class="panel lab-side fit-pane"><h2>Tối ưu danh mục</h2>' +
       '<form class="lab-add"><input class="input" type="text" placeholder="Thêm mã…" autocomplete="off" aria-label="Thêm mã"><button class="btn btn-sm" type="submit">Thêm</button></form>' +
       '<div class="lab-chips" data-r="items"></div>' +
-      '<div class="form-field"><span>Rổ mẫu</span><div class="lab-chips" data-r="presets">' + PRESET[env.mk].map(function (p, i) { return '<button type="button" class="lab-pill" data-p="' + i + '">' + esc(p[0]) + '</button>'; }).join('') + '</div></div>' +
+      '<div class="form-field"><span>Rổ mẫu</span><div class="lab-chips" data-r="presets">' + presets.map(function (p, i) { return '<button type="button" class="lab-pill" data-p="' + i + '">' + esc(p[0]) + '</button>'; }).join('') + '</div></div>' +
       '<div class="form-field"><span>Dữ liệu quá khứ dùng để tính</span><div data-r="years"></div></div>' +
       '<div class="form-field"><span>Lợi suất kỳ vọng</span><div data-r="mean"></div></div>' +
       '<div class="form-row"><label class="form-field"><span>Tối đa mỗi mã (%)</span><input class="input" data-n="hi"></label><label class="form-field"><span>Tối thiểu mỗi mã (%)</span><input class="input" data-n="lo"></label></div>' +
@@ -48,7 +59,7 @@
       st.items.push(s); changed();
     });
     q('items').addEventListener('click', function (e) { const b = e.target.closest('[data-x]'); if (b) { st.items = st.items.filter(function (x) { return x !== b.dataset.x; }); changed(); } });
-    q('presets').addEventListener('click', function (e) { const b = e.target.closest('[data-p]'); if (b) { st.items = PRESET[env.mk][b.dataset.p][1].slice(); changed(); } });
+    q('presets').addEventListener('click', function (e) { const b = e.target.closest('[data-p]'); if (b) { st.items = presets[b.dataset.p][1].slice(); changed(); } });
     env.seg(q('years'), YEARS, st.years, function (v) { st.years = v; W('years', v); load(); });
     env.seg(q('mean'), MEANS.filter(function (m) { return m.id !== 'capm' || env.benchmark; }), st.mean, function (v) { st.mean = v; W('mean', v); compute(); });
     [['hi', { min: 5, max: 100 }], ['lo', { min: 0, max: 50 }], ['rf', { min: 0, max: 30 }], ['cap', { min: vn ? 1e6 : 10, max: 1e13, d: 0 }]].forEach(function (x) {
