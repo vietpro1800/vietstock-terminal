@@ -20,11 +20,11 @@ const bad = /undefined|NaN|Infinity|null|\[object/;
 test('đủ số liệu: có mọi khối, không có giá trị hỏng', () => {
   const h = R.render(R.build({ bul: bul, timing: timing, health: VST.marketHealth.build({ index: bars, series: VST.breadthAdv.series(VST.breadthAdv.counts(store), 'all', { hl: 250 }), timing: timing }), rs: VST.rsRating.build(store, { info: info }), created: Date.parse(dates[D - 1]) / 1000 }), { logo: 'x.png' });
   assert.ok(!bad.test(h), (h.match(/.{50}(undefined|NaN|Infinity|null|\[object).{20}/) || [])[0]);
-  ['Báo cáo thị trường', 'Nhiệt kế thị trường', 'Độ rộng 3 sàn', 'Ngành tăng và giảm mạnh', 'Tác động VN-Index', 'bán ròng 350 tỷ', 'Mã khỏe nhất theo RS', 'mr-bg'].forEach((x) => assert.ok(h.includes(x), x));
+  ['Báo cáo thị trường', 'Nhiệt kế thị trường', 'Độ rộng thị trường', 'Ngành tăng và giảm mạnh', 'Tác động VN-Index', 'bán ròng 350 tỷ', 'Mã khỏe nhất theo RS', 'mr-bg'].forEach((x) => assert.ok(h.includes(x), x));
 });
 test('chỉ có chỉ số: bỏ khối thiếu, không đoán', () => {
   const h = R.render(R.build({ bul: { date: bul.date, indices: bul.indices, bars: bars } }));
-  assert.ok(!bad.test(h) && !h.includes('Nhiệt kế') && !h.includes('Độ rộng 3 sàn') && !h.includes('Khối ngoại') && !h.includes('theo RS') && !h.includes('RS trung vị'));
+  assert.ok(!bad.test(h) && !h.includes('Nhiệt kế') && !h.includes('Độ rộng thị trường') && !h.includes('Khối ngoại') && !h.includes('theo RS') && !h.includes('RS trung vị'));
   assert.strictEqual(R.build({ bul: { indices: [] } }), null);
 });
 console.log(n + ' kiểm thử đạt');

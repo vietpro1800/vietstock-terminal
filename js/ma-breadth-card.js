@@ -111,7 +111,7 @@ window.VST = window.VST || {};
     liveDay() {
       if (!this.pending || !this.data) return null;
       if (!this.liveRes || Date.now() - this.liveAt > 2000) {
-        this.liveRes = M().live(this.data.thr, this.o.priceOf);
+        this.liveRes = M().live(this.data.thr, this.o.priceOf, { date: this.pending });
         this.liveAt = Date.now();
       }
       return this.liveRes;
@@ -150,8 +150,10 @@ window.VST = window.VST || {};
       note.textContent = last ? (last.live ? 'Tạm tính ' : 'Phiên ') + shortDate(last.date) + (last.live ? ' · realtime' : '') : '';
       const desc = B.describe(sel);
       const multi = B.selList(sel).length > 1;
+      const groups = last ? B.groupsOf(last.hist) : B.GROUPS;
+      const lined = LINES.filter((g) => groups.indexOf(g) >= 0 || pts.some((p) => B.share(p.hist[g], 1).total > 0));
       let html = '<p class="ov-ma-lead">Tỷ lệ mã có giá đóng cửa trên ' + (multi ? 'cả ' : '') + '<b>' + esc(desc) + '</b></p>';
-      html += '<div class="ov-ma-rows">' + B.GROUPS.map(function (g) {
+      html += '<div class="ov-ma-rows">' + groups.map(function (g) {
         const s = B.share(last.hist[g], sel);
         return '<div class="ov-ma-row' + (g === 'all' ? ' ov-ma-all' : '') + '">' +
           '<span class="ov-ma-ex">' + B.NAMES[g] + '</span>' +
@@ -164,7 +166,7 @@ window.VST = window.VST || {};
       // Bảng tỷ lệ từng đường (cột đã chọn tô nổi).
       html += '<table class="ov-ma-tab"><thead><tr><th>Từng đường</th>' + B.PERIODS.map((p, i) =>
         '<th class="num' + (sel & (1 << i) ? ' on' : '') + '">MA' + p + '</th>').join('') + '</tr></thead><tbody>' +
-        B.GROUPS.map(function (g) {
+        groups.map(function (g) {
           return '<tr><th>' + B.NAMES[g] + '</th>' + B.PERIODS.map(function (p, i) {
             const s = B.share(last.hist[g], 1 << i);
             return '<td class="num ' + tone(s.pct) + (sel & (1 << i) ? ' on' : '') + '" title="' + fmtInt(s.above) + '/' + fmtInt(s.total) +
@@ -178,7 +180,7 @@ window.VST = window.VST || {};
           '<button type="button" data-span="' + s[0] + '" class="' + (s[0] === this.span ? 'active' : '') + '" aria-pressed="' +
           (s[0] === this.span) + '">' + s[1] + '</button>').join('') + '</div></div>';
       html += this.chartHtml(pts);
-      html += '<div class="ov-ma-legend">' + LINES.map((g) => '<span class="l-' + g + '"><i></i>' + B.NAMES[g] + '</span>').join('') + '</div>';
+      html += '<div class="ov-ma-legend">' + lined.map((g) => '<span class="l-' + g + '"><i></i>' + B.NAMES[g] + '</span>').join('') + '</div>';
 
       // Ghi chú mẫu tính.
       const need = B.selList(sel).pop();
@@ -188,6 +190,9 @@ window.VST = window.VST || {};
         ' phiên cho MA' + need + '.' +
         (short.length ? ' Chưa đủ phiên, không tính: ' + short.map((x) => B.NAMES[x.g] + ' ' + fmtInt(x.n)).join(', ') + ' mã.' : '') +
         (stale.length ? ' Bỏ mã không khớp lệnh ' + B.STALE + ' phiên liền: ' + stale.map((x) => B.NAMES[x.g] + ' ' + fmtInt(x.n)).join(', ') + ' mã.' : '') +
+        (VST.exchanges && lined.indexOf('hnx') >= 0 && last.date > VST.exchanges.LAST_DAY
+          ? (last.date < VST.exchanges.DAY ? ' HNX: các mã nghỉ giao dịch 24 và 25/12 để chuyển sang HOSE, giữ giá phiên 23/12.'
+            : ' Các mã HNX chuyển sang HOSE từ 28/12/2026 nên đường HNX dừng ở đó.') : '') +
         (last.live ? ' Phiên ' + shortDate(last.date) + ' tính tạm theo giá realtime; mã chưa khớp giữ giá phiên trước.' : '') +
         (this.error ? ' Lần cập nhật gần nhất lỗi: ' + esc(this.error) : '') + '</p>';
       el.innerHTML = html;
@@ -249,7 +254,7 @@ window.VST = window.VST || {};
       cur.setAttribute('x2', cx);
       cur.setAttribute('visibility', 'visible');
       tip.innerHTML = '<b>Phiên ' + shortDate(p.date, true) + (p.live ? ' <small>(tạm tính)</small>' : '') + '</b>' +
-        B.GROUPS.map((g) => {
+        B.groupsOf(p.hist).map((g) => {
           const s = B.share(p.hist[g], this.sel);
           return '<span>' + B.NAMES[g] + ' <b class="' + tone(s.pct) + '">' + fmtPct(s.pct) + '</b></span>';
         }).join('');

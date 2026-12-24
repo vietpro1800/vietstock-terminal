@@ -93,7 +93,7 @@ window.VST = window.VST || {};
     if (!(t.up + t.down)) return '';
     const r = t.up / Math.max(1, t.down);
     const who = r >= 2 ? 'nghiêng hẳn về bên mua' : r >= 1.2 ? 'nghiêng về bên mua' : r > 0.83 ? 'khá cân bằng' : r > 0.5 ? 'nghiêng về bên bán' : 'nghiêng hẳn về bên bán';
-    let s = 'Độ rộng ' + who + ' với ' + nf(t.up, 0) + ' mã tăng (' + nf(t.ceil, 0) + ' mã trần), ' + nf(t.down, 0) + ' mã giảm (' + nf(t.floor, 0) + ' mã sàn) và ' + nf(t.flat, 0) + ' mã đứng giá trên 3 sàn.';
+    let s = 'Độ rộng ' + who + ' với ' + nf(t.up, 0) + ' mã tăng (' + nf(t.ceil, 0) + ' mã trần), ' + nf(t.down, 0) + ' mã giảm (' + nf(t.floor, 0) + ' mã sàn) và ' + nf(t.flat, 0) + ' mã đứng giá trên toàn thị trường.';
     const up = d.indices[0].pct;
     if (up > 0.001 && r < 0.83) s += ' Chỉ số tăng trong khi số mã giảm nhiều hơn, đà tăng dựa vào nhóm vốn hóa lớn.';
     else if (up < -0.001 && r > 1.2) s += ' Chỉ số giảm nhưng số mã tăng vẫn nhiều hơn, áp lực chủ yếu đến từ nhóm vốn hóa lớn.';
@@ -103,7 +103,7 @@ window.VST = window.VST || {};
   function valueBlock(d) {
     const v = d.value;
     if (!v || !(v.today > 0)) return '';
-    let s = 'Giá trị khớp lệnh 3 sàn ' + (d.live ? 'đến lúc này đạt khoảng ' : 'đạt ') + ty(v.today);
+    let s = 'Giá trị khớp lệnh toàn thị trường ' + (d.live ? 'đến lúc này đạt khoảng ' : 'đạt ') + ty(v.today);
     if (d.live) return s + '.';
     const cmp = (x, name) => {
       const k = v.today / x - 1;
@@ -162,7 +162,7 @@ window.VST = window.VST || {};
     const f = d.foreign;
     if (!f || f.net == null || !(f.buy > 0 || f.sell > 0)) return '';
     const g = (a) => join(a.slice(0, 3).map((x) => x.symbol + ' (' + ty(x.net) + ')'));
-    let s = 'Khối ngoại ' + (Math.abs(f.net) < 1e10 ? 'giao dịch cân bằng' : (f.net > 0 ? 'mua ròng ' : 'bán ròng ') + ty(f.net)) + (d.live ? ' (tạm tính)' : '') + ' trên 3 sàn';
+    let s = 'Khối ngoại ' + (Math.abs(f.net) < 1e10 ? 'giao dịch cân bằng' : (f.net > 0 ? 'mua ròng ' : 'bán ròng ') + ty(f.net)) + (d.live ? ' (tạm tính)' : '') + ' trên toàn thị trường';
     if (f.streak && Math.abs(f.streak) >= 3 && Math.sign(f.streak) === Math.sign(f.net)) s += ', phiên thứ ' + Math.abs(f.streak) + ' liên tiếp ' + (f.net > 0 ? 'mua ròng' : 'bán ròng');
     s += '.';
     const t = f.top;

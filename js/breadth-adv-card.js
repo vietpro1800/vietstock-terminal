@@ -19,7 +19,7 @@ window.VST = window.VST || {};
   class BreadthAdvCard {
     constructor(o) {
       this.o = o;
-      this.m = Object.assign({ groups: B().GROUPS.map((g) => [g, B().NAMES[g]]), index: INDEX, prefKey: PREF_KEY, spans: SPANS, year: '52 tuần', stale: 'không khớp lệnh 20 phiên liền' }, o.market);
+      this.m = Object.assign({ groups: B().GROUPS.filter((g) => g !== 'hnx' || !VST.exchanges || !VST.exchanges.switched()).map((g) => [g, B().NAMES[g], g === 'all' ? 'toàn thị trường' : B().NAMES[g]]), index: INDEX, prefKey: PREF_KEY, spans: SPANS, year: '52 tuần', stale: 'không khớp lệnh 20 phiên liền' }, o.market);
       const p = loadPrefs(this.m.prefKey);
       this.group = this.m.groups.some((g) => g[0] === p.group) ? p.group : 'all';
       this.span = this.m.spans.some((s) => s[0] === p.span) ? p.span : this.m.spans[1][0];
@@ -83,7 +83,7 @@ window.VST = window.VST || {};
       if (!this.cnt) {
         const st = this.store.pending && this.o.priceOf ? B().withLive(this.store, this.store.pending, this.o.priceOf) : this.store;
         this.live = !!st.live;
-        this.cnt = B().counts(st, this.m.groups.map((g) => g[0]));
+        this.cnt = B().counts(st, this.o.market ? this.m.groups.map((g) => g[0]) : undefined);
         if (this.o.onData) setTimeout(this.o.onData, 0); // thẻ Nhiệt kế thị trường dùng lại
         this.cntAt = Date.now();
       }
@@ -129,6 +129,7 @@ window.VST = window.VST || {};
           '<li><b>Chỉ số tổng:</b> cộng dồn dao động McClellan, cho biết xu hướng độ rộng trung hạn. Mốc 0 là phiên đầu có số liệu nên hãy nhìn hướng đi, không nhìn con số tuyệt đối.</li>' +
           '<li><b>Tỷ lệ mã tăng, TB 10 phiên:</b> đi từ dưới 40% lên trên 61,5% trong 10 phiên là tín hiệu Zweig Breadth Thrust (chấm xanh), hiếm gặp và thường mở đầu nhịp tăng mạnh.</li></ul></details>' +
         '<p class="ov-foot dim">Tính từ giá đóng cửa điều chỉnh của ' + int(s.listed) + ' mã ' + ((g) => g[2] || g[1])(this.m.groups.find((g) => g[0] === this.group)) + '; bỏ mã ' + this.m.stale + '.' +
+          (this.group === 'hnx' && VST.exchanges && s.dates[i] > VST.exchanges.LAST_DAY ? ' Các mã HNX nghỉ giao dịch từ 24/12, sang HOSE từ 28/12.' : '') +
           (this.live ? ' Phiên ' + dm(s.dates[i]) + ' tạm tính theo giá realtime.' : '') + '</p>';
       this.show();
     }

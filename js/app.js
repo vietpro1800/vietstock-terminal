@@ -646,7 +646,7 @@ VST.auth.guard().then(function (ctx) {
   // Lịch sử khớp lệnh từ đầu phiên cho sổ lệnh: lịch sử khớp từng lệnh (TradeHistorySource) nếu trình duyệt lấy được,
   // không thì gộp theo phút từ nến 1 phút của phiên gần nhất (VST.overview.barTrades, phía mua/bán ước tính).
   async function loadTape(symbol) {
-    if (cfg.priceboard.indices.some((ix) => ix.symbol === symbol)) return;
+    if ((cfg.priceboard.allIndices || cfg.priceboard.indices).some((ix) => ix.symbol === symbol)) return;
     const ov = VST.overview;
     const icfg = cfg.overview.intraday;
     const now = Math.floor(Date.now() / 1000);
@@ -862,7 +862,7 @@ VST.auth.guard().then(function (ctx) {
 
   // Chỉ cổ phiếu niêm yết mới có giá realtime SSI theo mã.
   function alertable(sym) {
-    if (assetOf(sym) || /^VN30F/.test(sym) || cfg.priceboard.indices.some((ix) => ix.symbol === sym)) return false;
+    if (assetOf(sym) || /^VN30F/.test(sym) || (cfg.priceboard.allIndices || cfg.priceboard.indices).some((ix) => ix.symbol === sym)) return false;
     return !VST.universe || !VST.universe.info || !!VST.universe.info[sym];
   }
 
@@ -1002,7 +1002,7 @@ VST.auth.guard().then(function (ctx) {
         if (byName) sym = byName;
       }
       const known = !VST.universe || !VST.universe.info || VST.universe.info[sym] || assetOf(sym) || /^VN30F/.test(sym) ||
-        cfg.priceboard.indices.some((ix) => ix.symbol === sym);
+        (cfg.priceboard.allIndices || cfg.priceboard.indices).some((ix) => ix.symbol === sym);
       const r = known ? WL.add(wl.list, sym) : { list: wl.list, error: 'Không tìm thấy mã ' + sym + '.' };
       msg.hidden = !r.error;
       msg.textContent = r.error || '';

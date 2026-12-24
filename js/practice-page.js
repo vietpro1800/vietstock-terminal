@@ -89,7 +89,7 @@ VST.auth.guard().then(function (ctx) {
     if (!w) return null;
     const from = Math.max(0, w.start - 260), cut = bars.slice(from, Math.min(bars.length, w.end + 13));
     const ex = (uni.info[sym] || {}).exchange;
-    return PR.create({ bars: cut, start: w.start - from, end: w.end - from, scale: PR.scaleFor(bars[w.start - 1].close), band: BAND[ex] || 0.15, symbol: sym });
+    return PR.create({ bars: cut, start: w.start - from, end: w.end - from, scale: PR.scaleFor(bars[w.start - 1].close), band: (VST.exchanges && ex ? VST.exchanges.band(sym, ex) : BAND[ex]) || 0.15, symbol: sym });
   }
   const spec = () => opts.pool + '|' + opts.len;
   function preload() { const k = spec(), len = opts.len; trade.next = { k: k, p: draw((b, s) => build(b, s, len)).then((x) => x, () => null) }; }

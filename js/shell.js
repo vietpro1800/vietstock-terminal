@@ -348,6 +348,8 @@
     if (!VERSION || !VST.VersionSource) return;
     const src = new VST.VersionSource({ url: 'index.html' });
     let latest = '', dismissed = '', lastCheck = 0, busy = false;
+    // Trang mở từ trước ngày mã HNX sang HOSE (28/12/2026): nhãn sàn, biên độ tính lúc nạp nên cần tải lại một lần.
+    const X = VST.exchanges, before = !!X && !X.switched();
     const check = async function () {
       if (busy || document.hidden || Date.now() - lastCheck < 60000) return;
       busy = true;
@@ -358,6 +360,10 @@
       if (v && Number(v) > Number(VERSION)) {
         latest = v;
         $('shell-update').hidden = v === dismissed;
+      } else if (before && X.switched() && dismissed !== VERSION) {
+        latest = VERSION;
+        $('shell-update').querySelector('span').textContent = 'Từ hôm nay các mã HNX giao dịch trên HOSE. Tải lại để cập nhật sàn và biên độ.';
+        $('shell-update').hidden = false;
       }
     };
     $('shell-update-reload').addEventListener('click', function () {

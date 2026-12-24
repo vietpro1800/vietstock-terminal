@@ -59,7 +59,8 @@ window.VST = window.VST || {};
     if (va) d.value = { today: va, prev: mean(before), avg20: null, week: true };
 
     // Độ rộng, ngành, tác động, mã tăng / giảm theo % cả tuần.
-    const st = s.store;
+    const X = VST.exchanges || null;
+    const st = X ? X.fillStore(s.store) : s.store; // ngày nghỉ chuyển sàn của mã HNX giữ giá phiên 23/12
     const e = st && st.dates ? st.dates.indexOf(to) : -1, a = st && st.dates ? st.dates.indexOf(base) : -1;
     if (e > a && a >= 0) {
       const br = { hose: null, hnx: null, upcom: null }, sec = {}, imp = [];
@@ -68,13 +69,14 @@ window.VST = window.VST || {};
       let cp = 0;
       Object.keys(st.syms).forEach(function (m) {
         const o = st.syms[m], q = o.c[e], p = o.c[a];
-        if (!(q > 0) || !(p > 0) || !br[o.ex]) return;
+        const ex = X ? X.of(m, o.ex, to) : o.ex;
+        if (!(q > 0) || !(p > 0) || !br[ex]) return;
         const r = q / p - 1, sh = s.shares ? +s.shares[m] || 0 : 0;
         ch[m] = r;
-        br[o.ex][r > 0.0005 ? 'up' : r < -0.0005 ? 'down' : 'flat']++;
+        br[ex][r > 0.0005 ? 'up' : r < -0.0005 ? 'down' : 'flat']++;
         const n = s.info && s.info[m] && s.info[m].sector;
         if (n && sh) { const g = sec[n] || (sec[n] = { sector: n, w: 0, s: 0, n: 0 }); g.w += p * sh; g.s += p * sh * r; g.n++; }
-        if (o.ex === 'hose' && sh) { cp += p * sh; imp.push({ symbol: m, points: (q - p) * sh }); }
+        if (ex === 'hose' && sh) { cp += p * sh; imp.push({ symbol: m, points: (q - p) * sh }); }
       });
       d.breadth = br;
       d.sectors = Object.keys(sec).map((k) => ({ sector: k, pct: sec[k].s / sec[k].w * 100, value: sec[k].w }));
@@ -141,7 +143,7 @@ window.VST = window.VST || {};
     if (d.breadth) {
       const t = total(d.breadth);
       if (t.up + t.down) {
-        o.push('Tính cả tuần có ' + nf(t.up, 0) + ' mã tăng và ' + nf(t.down, 0) + ' mã giảm trên 3 sàn' + (t.up > t.down * 1.5 ? ', sắc xanh lan tỏa' : t.down > t.up * 1.5 ? ', sắc đỏ chiếm ưu thế' : ', thị trường phân hóa') + '.');
+        o.push('Tính cả tuần có ' + nf(t.up, 0) + ' mã tăng và ' + nf(t.down, 0) + ' mã giảm trên toàn thị trường' + (t.up > t.down * 1.5 ? ', sắc xanh lan tỏa' : t.down > t.up * 1.5 ? ', sắc đỏ chiếm ưu thế' : ', thị trường phân hóa') + '.');
         if (d.indices[0].pct > 0.003 && t.down > t.up * 1.2) o.push('Chỉ số tăng nhưng phần đông cổ phiếu giảm, đà tăng tập trung ở nhóm vốn hóa lớn.');
         else if (d.indices[0].pct < -0.003 && t.up > t.down * 1.2) o.push('Chỉ số giảm nhưng phần đông cổ phiếu vẫn tăng, áp lực nằm ở nhóm vốn hóa lớn.');
       }

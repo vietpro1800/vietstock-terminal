@@ -239,7 +239,8 @@
   function catalog(opts) {
     opts = opts || {};
     const out = [];
-    INDICES.forEach(function (x) { out.push({ symbol: x[0], name: x[1], type: 'index', exchange: x[2] }); });
+    const X = VST.exchanges, stop = function (s) { const n = X ? X.indexNote(s) : ''; return n ? ' (' + n + ')' : ''; }; // chỉ số đã ngừng vẫn tìm và xem lịch sử được
+    INDICES.forEach(function (x) { out.push({ symbol: x[0], name: x[1] + stop(x[0]), type: 'index', exchange: x[2] }); });
     ((opts.derivatives) || []).forEach(function (c) { out.push({ symbol: c.symbol, name: c.name, type: 'deriv', exchange: 'HNX' }); });
     const u = opts.universe;
     if (u && u.all) {

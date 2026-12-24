@@ -15,7 +15,8 @@ VST.auth.guard().then(function (ctx) {
   const SYMS_KEY = 'vst.daily.syms.v1';
   const WEAK_MIN = 75; // thị trường giảm: điểm tối thiểu để vẫn giữ hạng "Điểm mua"
   const sectorOf = (s) => (uni.info[s] && uni.info[s].sector) || '';
-  const exchangeOf = (s) => (uni.info[s] && uni.info[s].exchange) || 'hose';
+  // Sàn của mã; mã HNX chuyển sang HOSE từ 28/12/2026 trả { cut, before, after } để kiểm chứng quá khứ dùng đúng biên độ cũ.
+  const exchangeOf = (s) => { const e = (uni.info[s] && uni.info[s].exchange) || 'hose'; return VST.exchanges ? VST.exchanges.spec(s, e) : e; };
 
   const source = new VST.VndirectSource({ batchSize: dcfg.batchSize });
   const snap = new VST.MarketSnapshotSource();
@@ -112,11 +113,11 @@ VST.auth.guard().then(function (ctx) {
       let res;
       try { res = await snap.getDay(isoDay(now - k * DAY)); } catch (e) { break; }
       const rows = Object.keys(res.rows).map((s) => res.rows[s]);
-      const l = rows.filter((r) => r.value >= dcfg.prefilterValue && uni.info[r.symbol]).map((r) => r.symbol);
+      const l = rows.filter((r) => (r.halted ? r.lastValue : r.value) >= dcfg.prefilterValue && uni.info[r.symbol]).map((r) => r.symbol); // mã HNX nghỉ chuyển sàn: GTGD phiên 23/12
       if (l.length >= 50) list = l;
     }
     if (!list) list = uni.all.filter((s) => uni.info[s].exchange !== 'upcom');
-    writeStored(SYMS_KEY, { v: 1, at: Date.now(), list: list });
+    writeStored(SYMS_KEY, { v: 2, at: Date.now(), list: list });
     return list;
   }
 
@@ -234,7 +235,7 @@ VST.auth.guard().then(function (ctx) {
   function readStored(key) {
     try {
       const r = JSON.parse(localStorage.getItem(key) || 'null');
-      return r && r.v === 1 && fresh(r.at, Date.now()) ? r : null;
+      return r && r.v === 2 && fresh(r.at, Date.now()) ? r : null;
     } catch (e) { return null; }
   }
   function writeStored(key, r) {

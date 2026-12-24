@@ -174,7 +174,8 @@
     if (s.done) return null;
     const from = s.notes.length;
     const k = ++s.i, b = s.bars[k], prev = s.bars[k - 1].close;
-    const up = s.band ? prev * (1 + s.band) * (1 - TOL) : Infinity, dn = s.band ? prev * (1 - s.band) * (1 + TOL) : 0;
+    const band = s.band && typeof s.band === 'object' ? (b.time >= s.band.cut ? s.band.after : s.band.before) : s.band; // mã đổi sàn: biên độ theo ngày
+    const up = band ? prev * (1 + band) * (1 - TOL) : Infinity, dn = band ? prev * (1 - band) * (1 + TOL) : 0;
     const locked = !!dn && b.high <= dn; // cả phiên nằm sàn: không ai mua
     const slipS = 1 - s.slip;
 

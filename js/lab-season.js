@@ -9,7 +9,7 @@
   const WD = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
   const PERIODS = [{ id: '5', label: '5 năm' }, { id: '10', label: '10 năm' }, { id: '15', label: '15 năm' }, { id: '0', label: 'Toàn bộ' }];
   const QUICK = {
-    vn: ['VNINDEX', 'VN30', 'HNX', 'HPG', 'FPT', 'VCB', 'SSI', 'MWG', 'VIC'],
+    vn: ['VNINDEX', 'VN30', 'UPCOM', 'HPG', 'FPT', 'VCB', 'SSI', 'MWG', 'VIC'],
     fx: ['XAUUSD', 'EURUSD', 'GBPUSD', 'USDJPY', 'AUDUSD', 'USDCNY', 'USOIL'],
     cr: ['BTCUSD', 'ETHUSD', 'BNBUSDT', 'SOLUSDT', 'XRPUSDT', 'DOGEUSDT'],
     us: ['SPX', 'NDXUS', 'DJI', 'AAPL', 'NVDA', 'MSFT', 'TSLA', 'GLD'],

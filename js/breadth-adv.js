@@ -15,7 +15,7 @@ window.VST = window.VST || {};
 
 (function () {
   const GROUPS = ['all', 'hose', 'hnx', 'upcom'];
-  const NAMES = { all: '3 sàn', hose: 'HOSE', hnx: 'HNX', upcom: 'UPCoM' };
+  const NAMES = { all: 'Tất cả', hose: 'HOSE', hnx: 'HNX', upcom: 'UPCoM' };
   const MAS = [20, 50, 200];
   const HL = [20, 250];
   const STALE = 20;
@@ -26,9 +26,14 @@ window.VST = window.VST || {};
 
   // Đếm thô theo phiên cho mọi sàn (một lượt duyệt).
   // groups: danh sách nhóm (mặc định 3 sàn VN); `ex` của mã có thể gồm nhiều nhóm cách nhau dấu cách ('sp500 ndx').
+  // Mã HNX chuyển sang HOSE từ 28/12/2026 (js/exchanges.js): các phiên trước vẫn đếm ở HNX, phiên nghỉ 24, 25/12 không tính là mất thanh khoản.
   function counts(store, groups) {
     const dates = (store && store.dates) || [];
     const D = dates.length;
+    const X = !groups || groups.indexOf('hose') >= 0 ? VST.exchanges || null : null;
+    let cut = D;
+    if (X) for (let i = D - 1; i >= 0 && dates[i] >= X.DAY; i--) cut = i;
+    const off = dates.map((d) => !!X && X.HALT.indexOf(d) >= 0);
     const syms = (store && store.syms) || {};
     const out = {};
     (groups || GROUPS).forEach(function (g) {
@@ -39,8 +44,9 @@ window.VST = window.VST || {};
     Object.keys(syms).forEach(function (sym) {
       const o = syms[sym];
       const c = o && o.c;
-      const T = c ? String(o.ex).split(' ').filter((x) => x !== 'all' && out[x]).map((x) => out[x]) : [];
-      if (!T.length) return;
+      const moved = !!X && X.has(sym);
+      let T = !c ? [] : moved ? [out[cut < D ? 'hose' : 'hnx']].filter(Boolean) : String(o.ex).split(' ').filter((x) => x !== 'all' && out[x]).map((x) => out[x]);
+      if (!T.length && !moved) return;
       T.unshift(out.all);
       let start = -1;
       for (let i = 0; i < D; i++) if (c[i] > 0) { start = i; break; }
@@ -54,7 +60,8 @@ window.VST = window.VST || {};
       for (let i = start; i < D; i++) {
         const traded = c[i] > 0;
         const prev = last;
-        if (traded) { last = +c[i]; run = 0; } else run++;
+        if (traded) { last = +c[i]; run = 0; } else if (!(moved && off[i])) run++;
+        if (moved && (i === start || i === cut)) T = [out.all, out[i >= cut ? 'hose' : 'hnx']].filter(Boolean);
         px[i] = last;
         P[i + 1] = P[i] + last;
         const n = i - start + 1;

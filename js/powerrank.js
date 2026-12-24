@@ -242,7 +242,7 @@ window.VST = window.VST || {};
         kind: kind,
         symbol: sym,
         name: info.name >= 0 && r[info.name] != null ? String(r[info.name]).trim() : '',
-        exchange: info.exchange >= 0 && r[info.exchange] != null ? normExchange(r[info.exchange]) : '',
+        exchange: info.exchange >= 0 && r[info.exchange] != null ? currentExchange(r[info.symbol], normExchange(r[info.exchange])) : '',
         sector: info.sector >= 0 && r[info.sector] != null ? String(r[info.sector]).trim() : (kind === 'bank' ? 'Ngân hàng' : ''),
         shares: null,
         v: {}, // v[key][periodKey] = số
@@ -267,6 +267,12 @@ window.VST = window.VST || {};
     if (/upcom/.test(s)) return 'UPCoM';
     if (/otc/.test(s)) return 'OTC';
     return String(v).trim();
+  }
+
+  // File xuất trước 28/12/2026 còn ghi HNX: các mã này nay ở HOSE (VST.exchanges).
+  function currentExchange(sym, ex) {
+    if (ex !== 'HNX' || !VST.exchanges || !VST.exchanges.switched()) return ex;
+    return VST.exchanges.NAMES[VST.exchanges.of(String(sym || '').trim(), 'hnx')] || ex;
   }
 
   // Gộp nhiều bảng (nhiều file/sheet) theo mã: số liệu bảng sau bổ sung ô còn trống của bảng trước.

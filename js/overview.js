@@ -256,11 +256,19 @@
   // snap: { mã → dòng getDay } của phiên `sameDay` (true: dữ liệu của chính phiên đang xem — ref/close/trần/sàn có sẵn)
   //   hoặc của phiên trước (false: giá tham chiếu = giá đóng cửa phiên trước, giá hiện tại chỉ có khi có realtime).
   // live: { mã → { price, change, totalVol } } (SSI, nghìn đồng). limits(ref, sàn) → { ceil, floor } (VST.priceboard.priceLimits).
+  // day (tùy chọn): 'YYYY-MM-DD' phiên đang xem → sàn (và biên độ) của mã theo đúng phiên đó (VST.exchanges: 299 mã HNX sang HOSE từ 28/12/2026);
+  //   mã đang nghỉ để chuyển sàn có halted: true, price null (không phải đứng giá).
   // → [{ symbol, exchange, ref, price, ceil, floor, value }] (price null = chưa giao dịch; value theo đồng).
-  function boardRows(snap, live, sameDay, limits) {
+  function boardRows(snap, live, sameDay, limits, day) {
     const out = [];
+    const X = day && VST.exchanges ? VST.exchanges : null;
     Object.keys(snap || {}).forEach(function (sym) {
       const r = snap[sym];
+      const ex = X ? X.of(sym, r.exchange, day) : r.exchange;
+      if (X && X.halted(sym, day)) {
+        if (r.close > 0) out.push({ symbol: sym, exchange: ex, ref: r.close, price: null, ceil: null, floor: null, value: 0, vol: 0, halted: true });
+        return;
+      }
       let ref = sameDay ? r.ref : r.close;
       let price = sameDay ? r.close : null;
       let value = sameDay ? r.value || 0 : 0;
@@ -277,10 +285,10 @@
       }
       if (!(ref > 0)) return;
       if ((ceil == null || floor == null) && limits) {
-        const lim = limits(ref, r.exchange);
+        const lim = limits(ref, ex);
         ceil = lim.ceil; floor = lim.floor;
       }
-      out.push({ symbol: sym, exchange: r.exchange, ref: ref, price: price > 0 ? price : null, ceil: ceil, floor: floor, value: value, vol: vol });
+      out.push({ symbol: sym, exchange: ex, ref: ref, price: price > 0 ? price : null, ceil: ceil, floor: floor, value: value, vol: vol });
     });
     return out;
   }
@@ -330,13 +338,17 @@
   // → { hose|hnx|upcom|all: { today, avg (null nếu thiếu), ratio (null nếu thiếu), n } }.
   function liquidity(today, daily, session, n) {
     n = n > 0 ? n : 20;
-    const exs = ['hose', 'hnx', 'upcom'];
+    // Từ 28/12/2026 mã HNX nằm trong HOSE: TB của HOSE cộng cả GTGD HNX các phiên trước để so cùng một nhóm mã.
+    const X = VST.exchanges || null, after = !!X && !!session && X.switched(session);
+    const exs = after ? ['hose', 'upcom'] : ['hose', 'hnx', 'upcom'];
+    const past = (d, e) => (d.ex[e] ? +d.ex[e].value || 0 : 0) + (after && e === 'hose' && d.date < X.DAY && d.ex.hnx ? +d.ex.hnx.value || 0 : 0);
     const prev = (daily || []).filter((d) => d && d.date && (!session || d.date < session) && d.ex).slice(-n);
     const out = {};
+    if (after) out.hnx = { today: 0, avg: null, ratio: null, n: 0 };
     let tAll = 0, aAll = 0, allOk = prev.length > 0;
     exs.forEach(function (e) {
       const t = (today && today[e] && today[e].value) || 0;
-      const vals = prev.map((d) => (d.ex[e] ? +d.ex[e].value || 0 : 0)).filter((v) => v > 0);
+      const vals = prev.map((d) => past(d, e)).filter((v) => v > 0);
       const avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
       out[e] = { today: t, avg: avg, ratio: avg > 0 && t > 0 ? t / avg : null, n: vals.length };
       tAll += t;

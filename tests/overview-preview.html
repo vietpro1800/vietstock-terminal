@@ -6,7 +6,8 @@
   <meta name="robots" content="noindex">
   <title>Xem thử trang Tổng quan (giá thật, không đăng nhập) · ThảoChi Stock</title>
   <!-- Chạy trang overview.html thật bằng nguồn giá công khai, chỉ bỏ qua bước đăng nhập (không có số liệu cần tài khoản):
-       tests/overview-preview.html?symbol=HPG&w=390&to=ov-fg&theme=light  (to = id phần tử cuộn tới, r = nạp lại tệp mới) -->
+       tests/overview-preview.html?symbol=HPG&w=390&to=ov-fg&theme=light  (to = id phần tử cuộn tới, r = nạp lại tệp mới)
+       page=priceboard|heatmap|scan|quant… xem trang khác (kèm q=?tab=…), now=2026-12-28T09:30 giả lập ngày giờ Việt Nam. -->
   <style>html, body { margin: 0; height: 100%; background: #333; } iframe { display: block; width: 100%; height: 100%; border: 0; margin: 0 auto; background: #000; }</style>
 </head>
 <body>
@@ -17,20 +18,25 @@
       if (+qs.get('w')) f.style.width = +qs.get('w') + 'px';
       window.VST = { shell: { open: function () { return true; }, palette: null, help: null } };
       await new Promise(function (ok) { setTimeout(ok, 1500); });
-      let html = await (await fetch('../overview.html', { cache: 'no-store' })).text();
+      let html = await (await fetch('../' + (qs.get('page') || 'overview').replace(/[^a-z-]/g, '') + '.html', { cache: 'no-store' })).text();
       if (qs.get('r')) html = html.replace(/(\.(?:js|css)\?v=\d+)/g, '$1&r=' + encodeURIComponent(qs.get('r')));
       html = html.replace(/<script src="https:\/\/cdn[^>]*><\/script>/, '')
-        .replace('<head>', '<head><base href="' + new URL('..', location.href).href + '/">')
-        .replace(/(<script src="js\/overview-page\.js[^>]*><\/script>)/, function (m) { return '<script>(' + stub + ')()<\/script>' + m; });
+        .replace('<head>', '<head><base href="' + new URL('..', location.href).href + '/">' + (qs.get('now') ? '<script>(' + fakeNow + ')(' + JSON.stringify(qs.get('now')) + ')<\/script>' : ''))
+        .replace(/(<script src="js\/auth\.js[^>]*><\/script>)/, function (m) { return m + '<script>(' + stub + ')()<\/script>'; });
       const d = f.contentDocument;
       d.open(); d.write(html); d.close();
       const w = f.contentWindow;
       setTimeout(function () {
         if (qs.get('theme')) d.documentElement.dataset.theme = qs.get('theme');
         if (qs.get('symbol') && w.VST.pageNav) w.VST.pageNav('?symbol=' + encodeURIComponent(qs.get('symbol')));
+        if (qs.get('q') && w.VST.pageNav) w.VST.pageNav(qs.get('q'));
       }, 1500);
       const to = qs.get('to');
       if (to) setInterval(function () { const e = d.getElementById(to); if (e) (e.closest('section') || e).scrollIntoView(); }, 3000);
+      function fakeNow(s) { // chạy trước clock.js: mọi Date.now() / new Date() lệch tới giờ giả lập
+        const R = window.Date, off = R.parse(s + '+07:00') - R.now();
+        window.Date = class extends R { constructor(...a) { if (a.length) super(...a); else super(R.now() + off); } static now() { return R.now() + off; } };
+      }
       function stub() {
         VST.auth.guard = function () { document.documentElement.classList.remove('auth-checking'); return Promise.resolve({ user: { id: 'x' }, profile: { role: 'user', email: 'x', pages: [] } }); };
         VST.auth.mountUserBar = function () {};

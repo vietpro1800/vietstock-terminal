@@ -63,7 +63,7 @@ window.VST = window.VST || {};
         (tm ? VST.marketTiming.STATE[tm.state] + ' với ' + tm.dist + ' ngày phân phối trong 25 phiên.' : '') + '</p></div></section>' +
       '<div class="cols"><div class="l">' +
         box('VN-Index ' + Math.min(N, d.bars.length) + ' phiên', chart(r), '<i class="k m20"></i>MA20 <i class="k m50"></i>MA50') +
-        (t && t.up + t.down ? box('Độ rộng 3 sàn', '<div class="mr-br"><i class="ce" style="flex:' + t.ceil + '"></i><i class="u" style="flex:' + (t.up - t.ceil) + '"></i><i class="f" style="flex:' + t.flat + '"></i><i class="d" style="flex:' + (t.down - t.floor) + '"></i><i class="fl" style="flex:' + t.floor + '"></i></div>' +
+        (t && t.up + t.down ? box('Độ rộng thị trường', '<div class="mr-br"><i class="ce" style="flex:' + t.ceil + '"></i><i class="u" style="flex:' + (t.up - t.ceil) + '"></i><i class="f" style="flex:' + t.flat + '"></i><i class="d" style="flex:' + (t.down - t.floor) + '"></i><i class="fl" style="flex:' + t.floor + '"></i></div>' +
           '<p class="mr-brt"><span class="up">' + nf(t.up) + ' tăng (' + t.ceil + ' trần)</span><span class="rf">' + nf(t.flat) + ' đứng giá</span><span class="dn">' + nf(t.down) + ' giảm (' + t.floor + ' sàn)</span></p>',
           d.value && d.value.today > 0 ? 'Khớp lệnh ' + nf(d.value.today / 1e9) + ' tỷ' + (!d.live && d.value.avg20 > 0 ? ', bằng ' + nf(d.value.today / d.value.avg20 * 100) + '% TB 20 phiên' : '') : '') : '') +
         (secs.length ? box('Ngành tăng và giảm mạnh', bars(secs.map((x) => [x.sector, x.pct]), (v) => sg(v, 2) + '%')) : '') +
