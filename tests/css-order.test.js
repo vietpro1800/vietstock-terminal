@@ -27,7 +27,11 @@ fs.readdirSync(path.join(__dirname, '..', 'css')).filter((f) => f !== 'style.css
   }
   ok(b === 0, f + ': không đặt nền cho ô bản đồ');
 });
-// Danh mục giả lập ở màn rộng: ô chi tiết là lưới cuộn; hàng phải cao theo nội dung, nếu không các bảng bị ép còn dòng tiêu đề.
-ok(/body\.fitpage :is\(\.pp-side, \.pp-detail, \.pp-form-panel\) \{ grid-auto-rows: max-content; \}/.test(css), 'Danh mục giả lập: lưới chi tiết cao theo nội dung (bảng không bị ép)');
+// Ô .fit-pane dạng lưới ở màn rộng: hàng phải cao theo nội dung, nếu không các bảng có thanh cuộn riêng bị ép còn dòng tiêu đề
+// (đã gặp ở Danh mục giả lập và Giải đấu).
+['fitpage', 'fitpage-xl', 'fitpage-2xl'].forEach((c) => {
+  const m = new RegExp('body\\.' + c + ' \\.fit-pane \\{([^}]*)\\}').exec(css);
+  ok(m && /grid-auto-rows: max-content/.test(m[1]), c + ': .fit-pane có grid-auto-rows: max-content');
+});
 if (fail) { console.error(fail + ' lỗi'); process.exit(1); }
 console.log('Tất cả đạt.');

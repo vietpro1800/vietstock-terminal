@@ -501,6 +501,8 @@ body:not(.pbpage):not(.fa):not(.hmpage) .panel thead th.bt-sorted { color: var(-
    .fit-pane  ô cuộn dọc bên trong (cả ô cuộn);
    .fit-col   ô dạng cột: phần đầu (tiêu đề, nút, bộ lọc) đứng yên, con .fit-grow co giãn và tự cuộn;
    .fit-sticky bảng giữ hàng tiêu đề dính trên cùng khi cuộn trong ô.
+   Ô .fit-pane dạng lưới: hàng cao theo nội dung (grid-auto-rows: max-content). Không có dòng này, khi nội dung dài hơn ô,
+   lưới ép các con có thanh cuộn riêng (khung bảng .pp-table-wrap…) xuống gần 0px, bảng chỉ còn dòng tiêu đề.
    Màn hẹp / thấp: trang cuộn như thường. */
 .fit-sticky thead th { position: sticky; top: 0; z-index: 1; background: var(--bg-panel); }
 @media (min-width: 1000px) and (min-height: 560px) {
@@ -508,7 +510,7 @@ body:not(.pbpage):not(.fa):not(.hmpage) .panel thead th.bt-sorted { color: var(-
   body.fitpage > * { flex: none; }
   body.fitpage > main { flex: 1 1 auto; min-height: 0; width: 100%; max-width: none; margin: 0; }
   body.fitpage > .footer { padding: 6px var(--gutter); }
-  body.fitpage .fit-pane { min-height: 0; overflow-y: auto; overscroll-behavior: contain; align-content: start; }
+  body.fitpage .fit-pane { min-height: 0; overflow-y: auto; overscroll-behavior: contain; align-content: start; grid-auto-rows: max-content; }
   body.fitpage .fit-col { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
   body.fitpage .fit-col > * { flex: none; }
   body.fitpage .fit-col > .fit-grow { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
@@ -518,7 +520,7 @@ body:not(.pbpage):not(.fa):not(.hmpage) .panel thead th.bt-sorted { color: var(-
   body.fitpage-xl > * { flex: none; }
   body.fitpage-xl > main { flex: 1 1 auto; min-height: 0; width: 100%; max-width: none; margin: 0; }
   body.fitpage-xl > .footer { padding: 6px var(--gutter); }
-  body.fitpage-xl .fit-pane { min-height: 0; overflow-y: auto; overscroll-behavior: contain; align-content: start; }
+  body.fitpage-xl .fit-pane { min-height: 0; overflow-y: auto; overscroll-behavior: contain; align-content: start; grid-auto-rows: max-content; }
   body.fitpage-xl .fit-col { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
   body.fitpage-xl .fit-col > * { flex: none; }
   body.fitpage-xl .fit-col > .fit-grow { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
@@ -528,7 +530,7 @@ body:not(.pbpage):not(.fa):not(.hmpage) .panel thead th.bt-sorted { color: var(-
   body.fitpage-2xl > * { flex: none; }
   body.fitpage-2xl > main { flex: 1 1 auto; min-height: 0; width: 100%; max-width: none; margin: 0; }
   body.fitpage-2xl > .footer { padding: 6px var(--gutter); }
-  body.fitpage-2xl .fit-pane { min-height: 0; overflow-y: auto; overscroll-behavior: contain; align-content: start; }
+  body.fitpage-2xl .fit-pane { min-height: 0; overflow-y: auto; overscroll-behavior: contain; align-content: start; grid-auto-rows: max-content; }
   body.fitpage-2xl .fit-col { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
   body.fitpage-2xl .fit-col > * { flex: none; }
   body.fitpage-2xl .fit-col > .fit-grow { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
@@ -3577,9 +3579,6 @@ body.hmpage { background: var(--hm-bg); --shadow: none; --sheen: none; }
   body.fitpage .pp { grid-template-columns: 320px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); align-items: stretch; }
   body.fitpage .pp-side { position: static; grid-column: 1; grid-row: 2; }
   body.fitpage .pp-detail, body.fitpage .pp-form-panel { grid-column: 2; grid-row: 2; }
-  /* Hàng theo đúng chiều cao nội dung: không có dòng này, khi chi tiết dài hơn màn hình, lưới ép các bảng
-     (đang nắm giữ, theo tháng, lịch sử lệnh) xuống còn mỗi dòng tiêu đề (~23px), các dòng lệnh bị giấu. Cả ô vẫn cuộn. */
-  body.fitpage :is(.pp-side, .pp-detail, .pp-form-panel) { grid-auto-rows: max-content; }
 }
 
 /* Hai tab của Danh mục giả lập: Danh mục chiến lược | Giải đấu (main.pp[data-tab], js/contest-page.js). */
