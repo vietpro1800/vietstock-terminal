@@ -2336,6 +2336,7 @@ body.fa .notice { margin: 6px var(--gutter) 0; }
   display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px; border: 0; border-radius: 4px;
   background: none; color: var(--fa-text); font-size: 13px; cursor: pointer; white-space: nowrap;
 }
+.fa-ind-btn[hidden] { display: none; } /* nút "Mẫu: … ×" (app.js renderPatternChip) ẩn khi không có mẫu */
 .fa-ind-btn:hover { background: var(--fa-row-a); }
 .fa-ind-btn i { font-style: italic; font-weight: 700; font-family: Georgia, serif; }
 /* So sánh mã (hộp dưới nút "So sánh" trên thanh công cụ Đồ thị kỹ thuật). */
