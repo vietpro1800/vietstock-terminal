@@ -35,5 +35,11 @@ t('Giá ở mốc lưới: lấy phiên gần nhất trước đó', () => {
   assert.deepStrictEqual(A.atGrid(b, [d - 1, d, d + 4, d + 5, d + 9]), [null, 1, 1, 2, 2]);
   assert.strictEqual(A.race([{ id: 'x', bars: [] }], {}), null);
 });
+t('Tài sản hai giá: mua theo ask, bán lại theo close', () => {
+  const b = mk(D(2021, 12, 1), D(2026, 12, 23), (t) => (t <= D(2021, 12, 24) ? 60.8 : 130.5)).map((x) => Object.assign(x, { ask: x.time <= D(2021, 12, 24) ? 61.5 : 134.5 }));
+  const r = A.race([{ id: 'G', bars: b }], { from: D(2021, 12, 24) / 86400 }), x = r.rows[0];
+  near(x.curve[0], 60.8 / 61.5); near(x.total, 130.5 / 61.5 - 1); near(x.pay, 61.5); near(x.get, 130.5);
+  near(A.yearly(b).find((y) => y.year === 2022).v, 0);
+});
 console.log(n + '/' + (n + bad) + ' đạt');
 process.exit(bad ? 1 : 0);

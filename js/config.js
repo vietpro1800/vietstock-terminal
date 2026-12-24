@@ -29,6 +29,9 @@ VST.config = {
     'VHM', 'VIC', 'VNM', 'FPT', 'MSN', 'MWG', 'GAS', 'SAB', 'VJC', 'PLX',
   ],
 
+  // Vàng miếng SJC trong nước: lịch sử giá niêm yết từng ngày (VST.SjcGoldSource).
+  sjcGold: { url: 'https://raw.githubusercontent.com/andy-nguyen-21/gold-market-data-vietnam/main/sjc_gold_prices.csv', refreshMs: 3 * 3600000 },
+
   // Tài sản thế giới xem chung biểu đồ kỹ thuật, dữ liệu từ Binance (public, không cần khóa).
   // pair: cặp trên Binance; decimals: số chữ số thập phân khi hiển thị giá (USD).
   // Vàng dùng PAXG (1 token = 1 ounce vàng London) làm đại diện cho XAU/USD;

@@ -1,4 +1,5 @@
 // Đua tài sản, hàm thuần (VST.assetRace): so nhiều loại tài sản từ cùng một ngày, lãi từng năm, bảng xếp hạng theo năm. bars: nến ngày { time, close }.
+// Tài sản có hai giá (vàng miếng SJC): close = giá bán lại được, ask = giá phải trả lúc mua → mua theo ask, tính giá trị theo close nên chênh lệch mua bán trừ ngay từ ngày đầu.
 (function (root) {
   'use strict';
   const VST = root.VST = root.VST || {};
@@ -14,6 +15,9 @@
     return out;
   }
 
+  // Nến cuối cùng có ngày ≤ d.
+  function barAt(bars, d) { let j = 0; while (j + 1 < bars.length && dayOf(bars[j + 1]) <= d) j++; return bars[j]; }
+
   // Lưới 7 ngày từ from đến to (luôn có đủ hai đầu).
   function grid(from, to) { const g = []; for (let d = from; d < to; d += 7) g.push(d); g.push(to); return g; }
 
@@ -27,8 +31,8 @@
     if (to - from < 60) return null;
     const g = grid(from, to), late = ok.filter(function (s, i) { return first[i] > (o.from || 0) + 10 && first[i] >= from - 3; }).map(function (s) { return s.id; });
     const rows = ok.map(function (s) {
-      const p = atGrid(s.bars, g), c = p.map(function (v) { return v / p[0]; });
-      return Object.assign({ id: s.id, curve: c }, stats(c, g));
+      const p = atGrid(s.bars, g), e = barAt(s.bars, from), pay = e.ask || e.close, c = p.map(function (v) { return v / pay; });
+      return Object.assign({ id: s.id, curve: c, pay: pay, get: p[p.length - 1] }, stats(c, g));
     });
     if (o.rate != null) { const c = g.map(function (d) { return Math.pow(1 + o.rate, (d - from) / 365.25); }); rows.push(Object.assign({ id: 'save', curve: c }, stats(c, g))); }
     return { from: from, to: to, grid: g, rows: rows, late: late };
