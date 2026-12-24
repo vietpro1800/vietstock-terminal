@@ -1077,8 +1077,23 @@ VST.auth.guard().then(function (ctx) {
   }
 
   function removeWatch(sym) {
-    wl.list = WL.remove(WL.clean(loadJson(WL.KEY), cfg.boardSymbols), sym); // đọc lại: trang khác có thể vừa sửa danh mục
+    const before = WL.clean(loadJson(WL.KEY), cfg.boardSymbols); // đọc lại: trang khác có thể vừa sửa danh mục
+    const at = before.indexOf(sym);
+    wl.list = WL.remove(before, sym);
     saveWatch();
+    // Danh mục dùng chung với Bảng giá: bỏ nhầm thì bấm Hoàn tác để đưa mã về chỗ cũ.
+    const msg = $('wl-msg');
+    if (msg && at >= 0) {
+      msg.hidden = false; msg.classList.add('ok'); msg.textContent = 'Đã bỏ ' + sym + ' khỏi danh mục. ';
+      const undo = document.createElement('button');
+      undo.type = 'button'; undo.className = 'wl-undo'; undo.textContent = 'Hoàn tác';
+      undo.addEventListener('click', function () {
+        const cur = WL.clean(loadJson(WL.KEY), cfg.boardSymbols);
+        if (cur.indexOf(sym) < 0) { cur.splice(Math.min(at, cur.length), 0, sym); wl.list = cur; saveWatch(); refreshBoard(); watchBoardRealtime(); }
+        msg.hidden = true;
+      });
+      msg.appendChild(undo);
+    }
     const tr = $('board-body').querySelector('tr[data-symbol="' + sym + '"]');
     if (tr) tr.remove();
     refreshBoard(); // lượt tải đang chạy (danh mục cũ) bị bỏ qua
