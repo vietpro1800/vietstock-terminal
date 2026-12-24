@@ -226,7 +226,7 @@ VST.auth.guard().then(function (ctx) {
         loadCrypto: () => source.global.cryptoList(),
       });
       // Tên công ty để tìm mã theo tên ("hoa phat" → HPG): tải nền một lần / 7 ngày.
-      if (VST.companyNames && ss) VST.companyNames.load().then(() => ss.refresh()).catch(() => {});
+      if (VST.companyNames && ss) VST.companyNames.load().then(() => { ss.refresh(); renderActive(); }).catch(() => {});
     }
     $('symbol-form').addEventListener('submit', function (e) {
       e.preventDefault();
@@ -585,6 +585,8 @@ VST.auth.guard().then(function (ctx) {
     });
     $('symbol-input').value = '';
     $('symbol-input').placeholder = shown(c.symbol);
+    const cn = VST.companyNames ? VST.companyNames.get(c.symbol) : null;
+    $('symbol-input').title = cn ? shown(c.symbol) + ' · ' + cn : ''; // tên công ty khi rê chuột vào ô mã
     $('chart-type').value = c.chartType;
     $('layout-sel').value = String(state.layout);
     document.title = shown(c.symbol) + ' · ThảoChi Stock';
