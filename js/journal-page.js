@@ -154,7 +154,9 @@ VST.auth.guard().then(function () {
   }
   function fillLists() {
     const held = state.built.open.map((p) => p.sym), seen = {};
-    const syms = held.concat(state.book.fills.map((f) => f.sym).reverse(), VST.universe ? VST.universe.all : []).filter((s) => !seen[s] && (seen[s] = 1));
+    // Gợi ý: mã đang nắm giữ, mã đã giao dịch, mã trong Danh mục theo dõi chung, rồi toàn bộ mã.
+    const watch = VST.watchStore ? VST.watchStore.vnOnly(VST.watchStore.list(), VST.universe && VST.universe.info) : [];
+    const syms = held.concat(state.book.fills.map((f) => f.sym).reverse(), watch, VST.universe ? VST.universe.all : []).filter((s) => !seen[s] && (seen[s] = 1));
     const names = VST.companyNames ? VST.companyNames.all() : {};
     $('jn-syms').innerHTML = syms.map((s) => '<option value="' + esc(s) + '"' + (names[s] ? ' label="' + esc(names[s]) + '"' : '') + '>').join('');
     $('jn-setups').innerHTML = J.setupList(state.book).map((s) => '<option value="' + esc(s) + '">').join('');
