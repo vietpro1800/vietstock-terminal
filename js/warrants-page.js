@@ -115,7 +115,18 @@ VST.auth.guard().then(function (ctx) {
     $('cwp-more').innerHTML = Object.keys(W.FILTERS).map((k) => '<label class="cwp-f"><span>' + W.FILTERS[k].label + (W.FILTERS[k].unit ? ' (' + W.FILTERS[k].unit + ')' : '') + '</span><input class="input" type="number" step="any" inputmode="decimal" data-f="' + k + '"></label>').join('');
     $('cwp-more').addEventListener('input', function (e) { const k = e.target.dataset.f; if (!k) return; state.filter.f[k] = e.target.value; state.preset = ''; top(); });
     $('cwp-more-btn').addEventListener('click', function () { const open = $('cwp-more').hidden; $('cwp-more').hidden = !open; this.setAttribute('aria-expanded', open); });
-    $('cwp-q').addEventListener('input', function () { state.filter.q = this.value; top(); });
+    $('cwp-q').addEventListener('focus', function () { if (VST.companyNames) VST.companyNames.load().catch(function () {}); }, { once: true });
+    $('cwp-q').addEventListener('input', function () {
+      // Gõ tên công ty của mã cơ sở ("hoa phat") mà không khớp mã CW, mã cơ sở hay tổ chức phát hành nào → lọc theo mã cơ sở khớp tên.
+      let q = this.value;
+      if (q.trim().length >= 3 && VST.companyNames && !W.filter(state.rows, { q: q }).length) {
+        const unders = {};
+        state.rows.forEach((r) => { unders[r.under] = true; });
+        q = VST.companyNames.find(q, unders) || q;
+      }
+      state.filter.q = q;
+      top();
+    });
     ['under', 'issuer', 'state'].forEach((k) => $('cwp-' + k).addEventListener('change', function () { state.filter[k] = this.value; top(); }));
     $('cwp-hv').value = String(state.hv);
     $('cwp-hv').addEventListener('change', function () { state.hv = +this.value; save(); compute(); render(); });
