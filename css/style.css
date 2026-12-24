@@ -3577,6 +3577,9 @@ body.hmpage { background: var(--hm-bg); --shadow: none; --sheen: none; }
   body.fitpage .pp { grid-template-columns: 320px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); align-items: stretch; }
   body.fitpage .pp-side { position: static; grid-column: 1; grid-row: 2; }
   body.fitpage .pp-detail, body.fitpage .pp-form-panel { grid-column: 2; grid-row: 2; }
+  /* Hàng theo đúng chiều cao nội dung: không có dòng này, khi chi tiết dài hơn màn hình, lưới ép các bảng
+     (đang nắm giữ, theo tháng, lịch sử lệnh) xuống còn mỗi dòng tiêu đề (~23px), các dòng lệnh bị giấu. Cả ô vẫn cuộn. */
+  body.fitpage :is(.pp-side, .pp-detail, .pp-form-panel) { grid-auto-rows: max-content; }
 }
 
 /* Hai tab của Danh mục giả lập: Danh mục chiến lược | Giải đấu (main.pp[data-tab], js/contest-page.js). */

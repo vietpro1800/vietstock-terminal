@@ -27,5 +27,7 @@ fs.readdirSync(path.join(__dirname, '..', 'css')).filter((f) => f !== 'style.css
   }
   ok(b === 0, f + ': không đặt nền cho ô bản đồ');
 });
+// Danh mục giả lập ở màn rộng: ô chi tiết là lưới cuộn; hàng phải cao theo nội dung, nếu không các bảng bị ép còn dòng tiêu đề.
+ok(/body\.fitpage :is\(\.pp-side, \.pp-detail, \.pp-form-panel\) \{ grid-auto-rows: max-content; \}/.test(css), 'Danh mục giả lập: lưới chi tiết cao theo nội dung (bảng không bị ép)');
 if (fail) { console.error(fail + ' lỗi'); process.exit(1); }
 console.log('Tất cả đạt.');
