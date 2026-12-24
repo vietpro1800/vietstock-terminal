@@ -84,5 +84,30 @@ test('Năm cưới và năm sinh con', () => {
   eq(c.length, 8); c.forEach((r) => assert(r.score >= 0 && r.score <= 10 && r.items.length === 5));
 });
 
+test('Kết luận tổng: đủ mục, có căn cứ, khác nhau giữa các lá số, không tự mâu thuẫn', () => {
+  const v = M.verdict(M.chartFull(B, { year: 2026 }), { name: 'An' });
+  assert(v.headline.indexOf('An: ') === 0);
+  eq(v.sections.map((x) => x.id).join(','), 'ban,nghiep,tien,nha,khoe,van');
+  v.sections.forEach((x) => { assert(x.text.length > 40 && x.basis.length, x.id); assert(['good', 'mid', 'bad'].indexOf(x.tone) >= 0); });
+  assert(v.advice.length >= 2);
+  const rank = { good: 2, mid: 1, bad: 0 };
+  let seed = 5; const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  const heads = new Set(), grades = {};
+  for (let i = 0; i < 400; i++) {
+    const b = { y: 1950 + Math.floor(rnd() * 60), m: 1 + Math.floor(rnd() * 12), d: 1 + Math.floor(rnd() * 28), hour: Math.floor(rnd() * 12), male: rnd() < 0.5 };
+    const x = M.verdict(M.chartFull(b, { year: 2026 }));
+    heads.add(x.headline); grades[x.grade.name] = (grades[x.grade.name] || 0) + 1;
+    const all = x.headline + ' ' + x.sections.map((s) => s.text).join(' ') + ' ' + x.advice.join(' ');
+    assert(!/undefined|NaN|null|: \.|\(\)/.test(all), all.slice(0, 200));
+    eq(x.grade, M.GRADES.find((g) => x.score >= g.min));
+    const sOf = (id) => x.sections.find((s) => s.id === id);
+    assert(rank[sOf(x.strong).tone] >= rank[sOf(x.weak).tone], 'mặt mạnh không được kém hơn mặt yếu');
+    // Chỉ nói "mạnh nhất … cần giữ nhất" khi hai mặt khác hạng.
+    if (/Mạnh nhất ở/.test(x.headline)) assert(rank[sOf(x.strong).tone] > rank[sOf(x.weak).tone]);
+  }
+  assert(heads.size > 350, 'bài kết luận phải khác nhau theo lá số: ' + heads.size);
+  M.GRADES.forEach((g) => assert(grades[g.name] > 0, 'không có lá số nào hạng ' + g.name));
+});
+
 console.log((fail ? '✗' : '✓') + ' tuvi-more: ' + pass + ' đạt, ' + fail + ' lỗi');
 if (fail) process.exit(1);

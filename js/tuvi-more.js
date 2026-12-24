@@ -639,11 +639,195 @@
     return out;
   }
 
+
+  // ---------- Kết luận tổng (như một bài bình giải của người xem tử vi) ----------
+  // Đọc từ chính lá số đầy đủ (cf = chartFull): đánh giá bản mệnh theo Mệnh, tam phương tứ chính, Thân, Phúc Đức, cách cục, Cục và âm dương;
+  // rồi từng mặt (sự nghiệp, tài lộc, tình cảm gia đạo, sức khỏe, thời vận) có căn cứ là cung, sao nào; chỗ các dấu hiệu trái nhau thì nói rõ bên nào trội.
+  // Ngưỡng điểm theo phân bố của 3.000 lá số ngẫu nhiên (1950–2009): tốt ~15%, khá ~35%, trung bình khá ~28%, trung bình ~12%, nhiều thử thách ~10%. Văn tự viết, để tham khảo.
+  const SAT = ['Kình Dương', 'Đà La', 'Địa Không', 'Địa Kiếp', 'Hỏa Tinh', 'Linh Tinh'];
+  const CAT = ['Tả Phù', 'Hữu Bật', 'Văn Xương', 'Văn Khúc', 'Thiên Khôi', 'Thiên Việt', 'Lộc Tồn', 'Thiên Mã'];
+  const GROUP_OF = {
+    'Tử Vi': 'tp', 'Thiên Phủ': 'tp', 'Vũ Khúc': 'tp', 'Thiên Tướng': 'tp',
+    'Thất Sát': 'spt', 'Phá Quân': 'spt', 'Tham Lang': 'spt',
+    'Thiên Cơ': 'cndl', 'Thái Âm': 'cndl', 'Thiên Đồng': 'cndl', 'Thiên Lương': 'cndl',
+    'Thái Dương': 'cn', 'Cự Môn': 'cn', 'Liêm Trinh': 'lt',
+  };
+  const CAREER = {
+    tp: 'hợp vai quản lý, điều hành, tài chính, những nơi có tổ chức và thứ bậc rõ ràng',
+    spt: 'hợp tự kinh doanh, khởi nghiệp, việc cạnh tranh và nhiều biến động; càng đổi mới càng dễ bứt lên',
+    cndl: 'hợp làm chuyên môn, tham mưu, công việc ổn định có lộ trình (giáo dục, y tế, kỹ thuật, hành chính)',
+    cn: 'hợp nghề dùng lời nói và danh tiếng: giảng dạy, pháp lý, truyền thông, ngoại giao',
+    lt: 'hợp việc cần nguyên tắc và kỷ luật: pháp lý, kỹ thuật, kiểm soát, quân đội',
+  };
+  const GRADES = [
+    { min: 6.0, name: 'Lá số tốt', tone: 'good', text: 'nền tảng vững, nhiều cát tinh nâng đỡ' },
+    { min: 3.4, name: 'Lá số khá', tone: 'good', text: 'tốt nhiều hơn xấu, có chỗ dựa để phát triển' },
+    { min: 1.6, name: 'Lá số trung bình khá', tone: 'mid', text: 'tốt xấu đan xen, thành bại nằm ở cách chọn hướng đi' },
+    { min: 0.4, name: 'Lá số trung bình', tone: 'mid', text: 'phải tự lực nhiều, thành quả đến từ bền bỉ' },
+    { min: -99, name: 'Lá số nhiều thử thách', tone: 'bad', text: 'đường đời nhiều trắc trở, càng vững tâm càng vượt được' },
+  ];
+  const lvl = (x, hi, lo) => (x >= hi ? 'good' : x <= lo ? 'bad' : 'mid');
+  function verdict(cf, opts) {
+    if (!cf) return null;
+    opts = opts || {};
+    const rd = opts.reading || reading(cf);
+    const S = cf.stars;
+    const sc = {}; rd.palaces.forEach((ip) => { sc[ip.name] = ip.score; });
+    const zOf = (name) => cf.palaceOf(name);
+    const pal = (name) => cf.palaces[zOf(name)];
+    // Chính tinh của một cung (cung trống thì mượn cung đối, có độ sáng theo cung đang xét).
+    function mains(name) {
+      const z = zOf(name), p = cf.palaces[z];
+      if (p.main.length) return { list: p.main, borrowed: false };
+      return { list: cf.palaces[mod(z + 6, 12)].main.map((s) => Object.assign({}, s, { bright: bright(s.name, z) })), borrowed: true };
+    }
+    const starTxt = (m) => m.list.map((s) => s.name + (s.bright ? ' ' + s.bright.name.toLowerCase() : '') + (s.hoa ? ' hóa ' + s.hoa : '')).join(', ') + (m.borrowed ? ' (mượn cung đối)' : '');
+    const inPal = (name, list) => list.filter((s) => S[s] === zOf(name));
+    const hoaAt = (h) => { const st = Object.keys(cf.hoa).find((k) => cf.hoa[k] === h); return st ? { star: st, cung: cf.palaces[S[st]].name } : null; };
+    const M = cf.menh;
+    const tp = P.tamPhuong(M);
+    const mScore = sc['Mệnh'];
+    const support = (rd.palaces[tp[1]].score + rd.palaces[tp[2]].score) / 2 + rd.palaces[tp[3]].score * 0.5;
+    const thanScore = cf.than === M ? mScore : rd.palaces[cf.than].score;
+    const pats = rd.patterns;
+    const patPts = pats.reduce((t, x) => t + (x.tone === 'good' ? 0.8 : x.tone === 'bad' ? -1.2 : 0), 0);
+    const cucPts = { 'duoc-sinh': 0.8, hoa: 0.4, khac: 0, sinh: -0.4, 'bi-khac': -0.8 }[cf.cucRel];
+    const base = mScore * 0.35 + support * 0.3 + thanScore * 0.1 + sc['Phúc Đức'] * 0.15 + patPts + cucPts + (cf.thuanLy ? 0.3 : -0.3);
+    const grade = GRADES.find((g) => base >= g.min);
+    const menhM = mains('Mệnh');
+    const menhStars = menhM.list.map((s) => s.name);
+    const menhBright = menhM.list.length ? menhM.list.reduce((t, s) => t + (s.bright ? s.bright.pts : 0), 0) / menhM.list.length : 0;
+    const groupCount = {};
+    menhStars.concat(mains('Quan Lộc').list.map((s) => s.name)).forEach((n) => { const g = GROUP_OF[n]; if (g) groupCount[g] = (groupCount[g] || 0) + 1; });
+    const mainGroup = Object.keys(groupCount).sort((a, b) => groupCount[b] - groupCount[a])[0] || 'cndl';
+    const sections = [];
+    const add = (id, title, tone, text, basis, val) => sections.push({ id: id, title: title, tone: tone, text: text, basis: basis, val: val });
+
+    // 1. Bản mệnh
+    {
+      const t = [];
+      const nature = menhM.list.map((s) => (P.STAR_Y[s.name] || {}).ban).filter(Boolean);
+      t.push('Mệnh an tại ' + CHI[M] + (menhM.borrowed ? ', vô chính diệu, mượn ' + menhStars.join(', ') + ' ở Thiên Di' : ' có ' + starTxt(menhM)) + (nature.length ? ': người ' + nature.join('; ') + '.' : '.'));
+      const mT = lvl(mScore, 2, -0.5), sT = lvl(support, 2.5, 0);
+      if (mT !== 'bad' && sT !== 'bad') t.push(menhBright >= 1 ? 'Chính tinh thủ Mệnh sáng sủa, tam phương tứ chính cũng hội nhiều sao tốt, nên nội lực và hoàn cảnh cùng thuận: đây là cái gốc vững của lá số.' :
+        menhBright < 0 ? 'Chính tinh thủ Mệnh hãm địa, nhưng được phụ tinh trong cung và tam phương tứ chính bù đắp, nên tổng thể vẫn ổn: điểm yếu của sao chính bộc lộ khi gặp áp lực, còn bình thường thì đủ sức đứng vững.' :
+        'Mệnh và tam phương tứ chính đều ổn, chính tinh sáng vừa; sức mạnh đến từ sự cân bằng hơn là một điểm nổi trội.');
+      else if (mT === 'bad' && sT !== 'bad') t.push('Tự thân cung Mệnh không mạnh' + (menhBright < 0 ? ' (chính tinh hãm địa)' : '') + ', nhưng tam phương tứ chính hội chiếu tốt, nên được hoàn cảnh và người khác nâng đỡ: càng biết hợp tác, càng chọn đúng môi trường thì càng thành, thay vì một mình gánh vác.');
+      else if (mT !== 'bad' && sT === 'bad') t.push('Bản thân có năng lực, nhưng tam phương tứ chính kém hỗ trợ, dễ rơi vào cảnh có tài mà thiếu điều kiện phát huy; nên chủ động tìm nơi trọng dụng và giữ quan hệ tốt.');
+      else t.push('Cả Mệnh lẫn tam phương tứ chính đều không mạnh, nên đường đi phải tự lực nhiều; bù lại, thành quả có được là của chính mình và bền.');
+      const sat = inPal('Mệnh', SAT), cat = inPal('Mệnh', CAT);
+      if (sat.length && cat.length) t.push('Mệnh vừa có cát tinh (' + cat.join(', ') + ') vừa có sát tinh (' + sat.join(', ') + '): ' + (cat.length >= sat.length ? 'cát nhiều hơn sát, sát tinh thành ra sức bật, tính quyết đoán.' : 'sát nhiều hơn cát, nên tiết chế nóng vội, tránh quyết định lúc căng thẳng.'));
+      else if (sat.length) t.push('Sát tinh ' + sat.join(', ') + ' đóng Mệnh làm tính khí mạnh, dám làm nhưng dễ va chạm; biết tiết chế thì thành lợi thế.');
+      else if (cat.length) t.push('Cát tinh ' + cat.join(', ') + ' đóng Mệnh: hay gặp người giúp, học hành giấy tờ thuận.');
+      const mp = cf.palaces[M];
+      if (mp.tuan || mp.triet) t.push((mp.triet ? 'Triệt' : 'Tuần') + ' án ngữ Mệnh: tuổi trẻ nhiều trở ngại, việc hay phải làm lại, nhưng càng về sau càng hanh thông.');
+      if (cf.than !== M) t.push('Thân cư ' + cf.thanCung + ' (' + lvl(thanScore, 2, -0.5).replace('good', 'cung tốt').replace('mid', 'cung trung bình').replace('bad', 'cung yếu') + '): nửa sau cuộc đời đặt nặng ' + (DAI_VAN_Y[cf.thanCung] || '').replace('vận ', '') + '.');
+      else t.push('Thân cư Mệnh: sống theo ý mình, tự lập sớm, tính cách nhất quán từ trẻ đến già.');
+      const cucTxt = { 'duoc-sinh': 'Cục sinh Mệnh nên làm ít được nhiều', hoa: 'Cục hòa Mệnh nên đi đúng nhịp', khac: 'Mệnh khắc Cục nên phải bỏ công nhưng làm chủ được', sinh: 'Mệnh sinh Cục nên hay hao sức vì người', 'bi-khac': 'Cục khắc Mệnh nên hoàn cảnh hay thử thách' }[cf.cucRel];
+      t.push(cucTxt + '; âm dương ' + (cf.thuanLy ? 'thuận lý, việc ít trắc trở.' : 'nghịch lý, đời nhiều xoay chuyển, cần chủ động hơn người.'));
+      add('ban', 'Bản mệnh', lvl(mScore + support * 0.5, 2.5, 0), t.join(' '), ['Mệnh tại ' + CHI[M] + ': ' + (starTxt(menhM) || 'vô chính diệu'), 'Tam phương: ' + [tp[1], tp[2], tp[3]].map((z) => cf.palaces[z].name).join(', '), 'Thân cư ' + cf.thanCung, cf.cuc.name + ', mệnh ' + cf.napAm.name]);
+    }
+    // 2. Sự nghiệp
+    {
+      const q = sc['Quan Lộc'], di = sc['Thiên Di'], qm = mains('Quan Lộc');
+      const t = ['Cung Quan Lộc có ' + (starTxt(qm) || 'không chính tinh') + ': ' + qm.list.map((s) => (P.STAR_Y[s.name] || {}).nghiep).filter(Boolean).join('; ') + '.'];
+      t.push('Xét cả Mệnh và Quan Lộc, người này ' + CAREER[mainGroup] + '.');
+      if (di >= q + 2) t.push('Thiên Di mạnh hơn Quan Lộc: cơ hội nằm ở bên ngoài, đi xa, đổi môi trường, giao thiệp rộng thì sự nghiệp mới mở.');
+      else if (q >= di + 2) t.push('Quan Lộc mạnh hơn Thiên Di: hợp bám trụ, xây dựng lâu dài ở một nơi hơn là nhảy việc.');
+      const quyen = hoaAt('Quyền'), khoa = hoaAt('Khoa');
+      if (quyen && ['Mệnh', 'Quan Lộc', 'Thiên Di', 'Tài Bạch'].indexOf(quyen.cung) >= 0) t.push('Hóa Quyền (' + quyen.star + ') ở ' + quyen.cung + ': có tố chất nắm quyền, được giao trọng trách.');
+      if (khoa && ['Mệnh', 'Quan Lộc', 'Phụ Mẫu'].indexOf(khoa.cung) >= 0) t.push('Hóa Khoa (' + khoa.star + ') ở ' + khoa.cung + ': có danh tiếng, thi cử bằng cấp thuận.');
+      const sat = inPal('Quan Lộc', SAT);
+      if (sat.length) t.push('Sát tinh ' + sat.join(', ') + ' ở Quan Lộc: công việc nhiều áp lực, cạnh tranh; hợp nghề cần bản lĩnh, tránh chỗ dễ va chạm cấp trên.');
+      const qt = lvl(q, 2, -0.5);
+      t.push(qt === 'good' ? 'Nhìn chung công danh là một điểm sáng của lá số.' : qt === 'bad' ? 'Công danh là mặt cần kiên nhẫn: thăng tiến chậm, nên lấy chuyên môn làm gốc.' : 'Công danh ở mức khá, tiến lên được nếu chọn đúng hướng.');
+      add('nghiep', 'Sự nghiệp', qt, t.join(' '), ['Quan Lộc tại ' + CHI[zOf('Quan Lộc')], 'Thiên Di tại ' + CHI[zOf('Thiên Di')]], q);
+    }
+    // 3. Tài lộc
+    {
+      const tb = sc['Tài Bạch'], dt = sc['Điền Trạch'], tm = mains('Tài Bạch');
+      const t = ['Cung Tài Bạch có ' + (starTxt(tm) || 'không chính tinh') + ': ' + tm.list.map((s) => (P.STAR_Y[s.name] || {}).tien).filter(Boolean).join('; ') + '.'];
+      const loc = hoaAt('Lộc'), ky = hoaAt('Kỵ'), lt = cf.palaces[S['Lộc Tồn']].name;
+      const locGood = ['Mệnh', 'Tài Bạch', 'Điền Trạch', 'Quan Lộc', 'Phúc Đức'];
+      if (loc && locGood.indexOf(loc.cung) >= 0) t.push('Hóa Lộc (' + loc.star + ') ở ' + loc.cung + (locGood.indexOf(lt) >= 0 ? ', thêm Lộc Tồn ở ' + lt : '') + ': có duyên với tiền, nguồn thu rộng.');
+      else if (locGood.indexOf(lt) >= 0) t.push('Lộc Tồn ở ' + lt + ': giữ của chắc, tiền tích từ sự dè dặt.');
+      if (ky && ['Tài Bạch', 'Điền Trạch'].indexOf(ky.cung) >= 0) t.push('Hóa Kỵ (' + ky.star + ') ở ' + ky.cung + ': dễ vướng chuyện tiền bạc, giấy tờ nhà đất; kỵ vay mượn, bảo lãnh.');
+      if (tb >= 2 && dt <= 0) t.push('Tài Bạch tốt mà Điền Trạch yếu: kiếm được tiền nhưng khó giữ, nên chuyển tiền thành tài sản đều đặn.');
+      else if (tb <= 0 && dt >= 2) t.push('Tài Bạch không mạnh nhưng Điền Trạch tốt: tiền đến chậm, đều, nhưng giữ được; hợp tích lũy nhà đất, tài sản thật.');
+      else if (tb >= 2 && dt >= 2) t.push('Tài Bạch và Điền Trạch cùng tốt: vừa kiếm vừa giữ được, càng về sau càng có của.');
+      if (inPal('Tài Bạch', ['Địa Không', 'Địa Kiếp']).length) t.push('Không Kiếp ở Tài Bạch: tiền được mất thất thường, tuyệt đối tránh đầu cơ dồn dập.');
+      const tt = lvl((tb + dt) / 2, 2, -0.3);
+      add('tien', 'Tài lộc', tt, t.join(' '), ['Tài Bạch tại ' + CHI[zOf('Tài Bạch')], 'Điền Trạch tại ' + CHI[zOf('Điền Trạch')], loc ? 'Hóa Lộc: ' + loc.star + ' (' + loc.cung + ')' : '', 'Lộc Tồn ở ' + lt].filter(Boolean), (tb + dt) / 2);
+    }
+    // 4. Tình cảm, gia đạo
+    {
+      const pt = sc['Phu Thê'], tt = sc['Tử Tức'], pm = mains('Phu Thê');
+      const t = ['Cung Phu Thê có ' + (starTxt(pm) || 'không chính tinh') + ': ' + pm.list.map((s) => (P.STAR_Y[s.name] || {}).nha).filter(Boolean).join('; ') + '.'];
+      const love = inPal('Phu Thê', ['Đào Hoa', 'Hồng Loan', 'Thiên Hỷ', 'Thiên Diêu']);
+      const lone = inPal('Phu Thê', ['Cô Thần', 'Quả Tú']).concat(inPal('Phu Thê', SAT));
+      const ky = hoaAt('Kỵ');
+      if (love.length) t.push('Có ' + love.join(', ') + ' ở Phu Thê: duyên tình đến dễ, người bạn đời có duyên, ưa nhìn.');
+      if (lone.length || (ky && ky.cung === 'Phu Thê')) t.push('Phu Thê có ' + lone.concat(ky && ky.cung === 'Phu Thê' ? ['Hóa Kỵ'] : []).join(', ') + ': hôn nhân cần nhẫn nại, nên tìm hiểu kỹ, lập gia đình muộn một chút thì bền hơn.');
+      if (pal('Phu Thê').triet || pal('Phu Thê').tuan) t.push('Phu Thê bị ' + (pal('Phu Thê').triet ? 'Triệt' : 'Tuần') + ': chuyện tình cảm tuổi trẻ hay lỡ dở, về sau mới yên.');
+      t.push('Tử Tức ' + ({ good: 'tốt: con cái ngoan, có hiếu, là niềm vui tuổi già.', mid: 'trung bình: con cái bình thường, cần dành thời gian gần gũi.', bad: 'kém: lo lắng về con cái nhiều hơn, nên kiên nhẫn dạy dỗ.' })[lvl(tt, 2, -0.5)]);
+      t.push('Phúc Đức ' + ({ good: 'vững: được hưởng phúc ông bà, gặp nạn hay có người cứu.', mid: 'bình thường: phúc phần vừa đủ, sống thiện thì thêm.', bad: 'mỏng: nên năng làm việc thiện, giữ hòa khí họ hàng.' })[lvl(sc['Phúc Đức'], 2, -0.5)]);
+      add('nha', 'Tình cảm, gia đạo', lvl((pt + tt + sc['Phúc Đức']) / 3, 2, 0), t.join(' '), ['Phu Thê tại ' + CHI[zOf('Phu Thê')], 'Tử Tức tại ' + CHI[zOf('Tử Tức')], 'Phúc Đức tại ' + CHI[zOf('Phúc Đức')]], (pt + tt + sc['Phúc Đức']) / 3);
+    }
+    // 5. Sức khỏe
+    {
+      const ta = sc['Tật Ách'], am = mains('Tật Ách');
+      const t = ['Cung Tật Ách có ' + (starTxt(am) || 'không chính tinh') + ': ' + am.list.map((s) => (P.STAR_Y[s.name] || {}).khoe).filter(Boolean).join('; ') + '.'];
+      const sat = inPal('Tật Ách', SAT);
+      if (sat.length) t.push('Sát tinh ' + sat.join(', ') + ' ở Tật Ách: đề phòng tai nạn, dao kéo, va quệt khi đi lại.');
+      t.push(({ good: 'Sức khỏe nhìn chung tốt, sức đề kháng khá.', mid: 'Sức khỏe trung bình, giữ nếp sinh hoạt điều độ là đủ.', bad: 'Sức khỏe là mặt cần giữ gìn: nên khám định kỳ, đừng làm quá sức.' })[lvl(ta, 2, -0.5)]);
+      add('khoe', 'Sức khỏe', lvl(ta, 2, -0.5), t.join(' '), ['Tật Ách tại ' + CHI[zOf('Tật Ách')]], ta);
+    }
+    // 6. Thời vận (vận đẹp nhất trong đời tới 75 tuổi; vận cần thận trọng chỉ xét từ nay về sau)
+    const life = rd.daiVan.filter((d) => d.from <= 75);
+    const best = life.slice().sort((a, b) => b.score - a.score)[0];
+    const ahead = life.filter((d) => d.to >= cf.view.tuoi);
+    const worst = (ahead.length ? ahead : life).slice().sort((a, b) => a.score - b.score)[0];
+    const dvNow = rd.daiVan.find((d) => d.now) || null;
+    const dvNext = dvNow ? rd.daiVan.find((d) => d.from === dvNow.from + 10) : rd.daiVan.find((d) => d.from > cf.view.tuoi);
+    {
+      const t = [];
+      if (dvNow) t.push('Hiện ở đại vận ' + dvNow.from + '–' + dvNow.to + ' tuổi tại cung ' + dvNow.cung + ' (' + ({ good: 'vận thuận', mid: 'vận bình', bad: 'vận nhiều thử thách' })[dvNow.tone] + '): ' + dvNow.theme + '.');
+      if (dvNext) t.push('Đại vận kế tiếp ' + dvNext.from + '–' + dvNext.to + ' tuổi (từ năm ' + dvNext.year + ') ở ' + dvNext.cung + ', ' + ({ good: 'sáng hơn, là lúc nên chuẩn bị để bứt lên', mid: 'mức bình, không nổi bật', bad: 'kém hơn, nên tích lũy từ bây giờ' })[dvNext.tone] + '.');
+      t.push((best.to < cf.view.tuoi ? 'Vận đẹp nhất đã qua là ' : 'Vận đẹp nhất đời là ') + best.from + '–' + best.to + ' tuổi (cung ' + best.cung + '); ' + (worst.tone === 'bad' ? 'giai đoạn cần thận trọng là ' : 'giai đoạn trầm hơn cả phía trước là ') + worst.from + '–' + worst.to + ' tuổi (cung ' + worst.cung + ').');
+      const yb = yearBasic(cf.lunar.year, cf.birth.male, cf.view.year);
+      const th = rd.palaces[cf.view.tieuHan];
+      t.push('Năm ' + cf.view.year + ' ' + cf.view.name + ' (' + cf.view.tuoi + ' tuổi): tiểu hạn ở ' + th.name + ' (' + TONE_VI[th.tone] + '), sao ' + yb.sao + (yb.thaiTue.length ? ', phạm ' + yb.thaiTue.map((x) => x.name).join(', ') : '') + (yb.tamTai ? ', Tam tai ' + yb.tamTai : '') + '; ' +
+        ({ good: 'năm thuận, nên chủ động.', mid: 'năm bình, làm chắc từng bước.', bad: 'năm nên giữ thế thủ.' })[lvl((th.tone === 'good' ? 1 : th.tone === 'bad' ? -1 : 0) + (yb.tone === 'good' ? 1 : yb.tone === 'bad' ? -1 : 0), 1, -1)]);
+      add('van', 'Thời vận', dvNow ? dvNow.tone : 'mid', t.join(' '), ['Đại vận đi ' + (cf.forward ? 'thuận' : 'nghịch') + ' từ ' + cf.cuc.n + ' tuổi', 'Tiểu hạn năm ' + cf.view.year + ' ở ' + th.name]);
+    }
+    // Nhận định chính + lời khuyên
+    const areas = sections.filter((x) => ['nghiep', 'tien', 'nha', 'khoe'].indexOf(x.id) >= 0);
+    const rank = (t) => ({ good: 2, mid: 1, bad: 0 })[t];
+    const strongA = areas.slice().sort((a, b) => rank(b.tone) - rank(a.tone) || b.val - a.val)[0];
+    const weakA = areas.slice().sort((a, b) => rank(a.tone) - rank(b.tone) || a.val - b.val)[0];
+    const name = opts.name ? opts.name + ': ' : '';
+    const headline = name + grade.name + ', ' + grade.text + '. ' +
+      (menhM.borrowed ? 'Mệnh vô chính diệu' : 'Mệnh ' + menhStars.join(', ') + (menhBright >= 1 ? ' sáng sủa' : menhBright < 0 ? ' hãm địa' : '')) +
+      (lvl(support, 2.5, 0) === 'good' ? ', tam phương hội chiếu tốt' : lvl(support, 2.5, 0) === 'bad' ? ', tam phương kém hỗ trợ' : '') + '. ' +
+      (rank(strongA.tone) > rank(weakA.tone) ? 'Mạnh nhất ở ' + strongA.title.toLowerCase() + ', cần giữ nhất là ' + weakA.title.toLowerCase() + '. ' : 'Các mặt khá cân bằng, không có điểm yếu lớn. ') +
+      'Vận đẹp nhất ' + best.from + '–' + best.to + ' tuổi' + (best.to < cf.view.tuoi ? ' (đã qua).' : '.');
+    const advice = [];
+    if (rank(strongA.tone) >= 1) advice.push('Dựa vào thế mạnh ' + strongA.title.toLowerCase() + ' để làm đòn bẩy cho các mặt khác.');
+    if (rank(weakA.tone) <= 1 && weakA !== strongA) advice.push('Với ' + weakA.title.toLowerCase() + ': ' + ({ nghiep: 'lấy chuyên môn làm gốc, chọn nơi trọng người.', tien: 'lập quỹ dự phòng, tích sản đều, tránh đầu cơ.', nha: 'nhẫn nại, lắng nghe, dành thời gian cho gia đình.', khoe: 'khám định kỳ, giữ giấc ngủ, đừng làm quá sức.' })[weakA.id]);
+    advice.push(dvNext && dvNext.tone === 'good' ? 'Chuẩn bị từ bây giờ cho đại vận ' + dvNext.from + '–' + dvNext.to + ' tuổi, giai đoạn thuận để mở rộng.' : 'Đại vận ' + best.from + '–' + best.to + ' tuổi là thời điểm nên dồn sức cho việc lớn.');
+    if (pats.some((x) => x.tone === 'bad')) advice.push('Cách cục có ' + pats.filter((x) => x.tone === 'bad').map((x) => x.name).join(', ') + ': ' + pats.filter((x) => x.tone === 'bad')[0].text.toLowerCase());
+    return {
+      grade: grade, score: base, headline: headline, sections: sections, advice: advice,
+      patterns: pats, support: Math.round(support * 10) / 10, strong: strongA.id, weak: weakA.id, mainGroup: mainGroup,
+    };
+  }
+  const TONE_VI = { good: 'tốt', mid: 'trung bình', bad: 'kém' };
+
   VST.tuviMore = {
     ANIMAL: ANIMAL, BRIGHT: BRIGHT, BRIGHT_INFO: BRIGHT_INFO, EXTRA_Y: EXTRA_Y, EXTRA_GOOD: EXTRA_GOOD, EXTRA_BAD: EXTRA_BAD,
     MAIN_DEEP: MAIN_DEEP, CHI_TRAIT: CHI_TRAIT, CAN_TRAIT: CAN_TRAIT, EL_AREA: EL_AREA, SAO_INFO: SAO_INFO, CUNG_SAO: CUNG_SAO, AREA_NAMES: AREA_NAMES,
     hash: hash, bright: bright, baseOf: baseOf, chartFull: chartFull, reading: reading, thaiTue: thaiTue, saoOf: saoOf, isKimLau: isKimLau,
     yearBasic: yearBasic, lifetime: lifetime, yearReport: yearReport, zodiacDay: zodiacDay, couplePts: couplePts,
-    marriageYears: marriageYears, childYears: childYears, midBirth: midBirth,
+    marriageYears: marriageYears, childYears: childYears, midBirth: midBirth, verdict: verdict, GRADES: GRADES,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

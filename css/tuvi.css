@@ -270,3 +270,13 @@ main[hidden] { display: none !important; }
   .tvs-body { overflow: visible !important; }
   .tvs-cell, .tvs-card, .tvs-zcard { break-inside: avoid; }
 }
+
+/* Kết luận tổng */
+.tvs-verdict { border-left: 4px solid var(--ref); display: grid; gap: var(--sp-2); }
+.tvs-verdict.tvs-good { border-left-color: var(--up); }
+.tvs-verdict.tvs-bad { border-left-color: var(--down); }
+.tvs-verdict > h3 { margin-bottom: 0; }
+.tvs-verdict-head { font-size: var(--fs-base); line-height: 1.6; margin: 0 !important; }
+.tvs-verdict .btn { justify-self: start; }
+.tvs-basis { font-size: var(--fs-xs); color: var(--text-dim); }
+.tvs-basis b { color: var(--text); font-weight: 600; }

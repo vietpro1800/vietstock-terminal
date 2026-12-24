@@ -12,7 +12,7 @@ let pass = 0, fail = 0;
 function test(name, fn) { try { fn(); pass++; } catch (e) { fail++; console.error('✗ ' + name + '\n  ' + (e.stack || e.message)); } }
 const ok = (el, s) => assert(el.textContent.includes(s), 'thiếu "' + s + '" trong: ' + el.textContent.slice(0, 300));
 const sec = (s) => D.document.querySelector('#tvs-nav [data-sec="' + s + '"]').click();
-const SECS = ['chart', 'reading', 'luck', 'life', 'year', 'sao', 'zodiac', 'calendar', 'couple', 'wedding', 'child', 'house', 'bazi', 'dich', 'num', 'west'];
+const SECS = ['verdict', 'chart', 'reading', 'luck', 'life', 'year', 'sao', 'zodiac', 'calendar', 'couple', 'wedding', 'child', 'house', 'bazi', 'dich', 'num', 'west'];
 const clean = () => { const t = $('tvs-body').textContent; assert(!/undefined|NaN|\[object|Không tính được/.test(t), 'nội dung lỗi: ' + t.slice(0, 300)); };
 
 require(path.join(root, 'js', 'tuvi-service.js'));
@@ -24,8 +24,8 @@ test('tuvi.html cũ chuyển về Khấn mã chế độ Tử vi', () => {
   const r = fs.readFileSync(path.join(root, 'tuvi.html'), 'utf8');
   assert(r.indexOf("qs.set('tab', 'tuvi')") > 0 && r.indexOf("'temple.html?'") > 0 && r.indexOf("'index.html#temple?'") > 0);
 });
-test('Danh mục đủ 16 mục, chưa có ngày sinh thì mở form', () => {
-  assert.strictEqual(D.document.querySelectorAll('#tvs-nav [data-sec]').length, 16);
+test('Danh mục đủ 17 mục, chưa có ngày sinh thì mở form', () => {
+  assert.strictEqual(D.document.querySelectorAll('#tvs-nav [data-sec]').length, 17);
   assert.strictEqual($('tvs-form').hidden, false);
   ok($('tvs-body'), 'cần ngày sinh');
 });
@@ -45,7 +45,7 @@ test('Nhập ngày sinh không rõ giờ: mục theo tuổi xem được, lá s�
   sec('chart'); ok($('tvs-body'), 'cần ngày sinh và giờ sinh');
   sec('num'); clean(); ok($('tvs-body'), 'Số chủ đạo 6'); ok($('tvs-body'), 'THU B');
 });
-test('Có giờ sinh: đi qua đủ 16 mục', () => {
+test('Có giờ sinh: đi qua đủ 17 mục', () => {
   D.document.querySelector('#tvs-edit').click();
   $('tvs-hour').value = '6'; $('tvs-name').value = 'An';
   D.document.querySelector('#tvs-sex [data-male="0"]').click();
@@ -53,6 +53,13 @@ test('Có giờ sinh: đi qua đủ 16 mục', () => {
   assert.strictEqual(JSON.parse(D.mem['vst.temple.tuvi.v1']).hour, 6);
   assert.strictEqual(JSON.parse(D.mem['vst.temple.tuvi.v1']).male, false);
   SECS.forEach((s) => { sec(s); clean(); });
+});
+test('Kết luận tổng: mục riêng và thẻ đầu Lá số', () => {
+  sec('verdict'); clean();
+  ok($('tvs-body'), 'Kết luận tổng'); ok($('tvs-body'), 'Lá số'); ok($('tvs-body'), 'Căn cứ:'); ok($('tvs-body'), 'Lời khuyên'); ok($('tvs-body'), 'Thời vận');
+  sec('chart'); ok($('tvs-body'), 'Kết luận tổng');
+  D.document.querySelector('[data-goto="verdict"]').click();
+  ok($('tvs-body'), 'Lời khuyên');
 });
 test('Lá số: 12 cung, bấm cung xem luận giải, đổi năm', () => {
   sec('chart');
