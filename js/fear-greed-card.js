@@ -7,9 +7,15 @@
 //   mode 'symbol' (Tổng quan một mã): nến ngày 5 năm của mã + VN-Index do SymbolOverview truyền vào qua setSeries (không tải thêm);
 //     khung 5 năm / Toàn bộ thì tải lịch sử từ 2000 của mã + VN-Index (2 lệnh, chỉ khi bấm).
 // Khung giữ ở localStorage opts.prefKey = { span } (0 = toàn bộ). Quá MAX_BARS phiên thì gộp cột (VST.fearGreed.buckets).
-// new VST.FearGreedCard({ body, note, source: VndirectSource, mode, prefKey, indexSymbol })
-//   market: start() tải nến VN-Index; setStore(bảng giá | null, lỗi) khi thẻ MA tải xong; tick() gọi định kỳ.
-//   symbol: reset(mã) khi đổi mã; setSeries(mã, nến mã, nến VN-Index, isIndex) khi đã có nến.
+// TRONG PHIÊN (từ khi VN-Index có khối lượng tới 15:30): cột cuối là phiên đang chạy, tính lại tối đa 1 lần / LIVE_MS (10 giây) khi có giá mới;
+//   VN-Index lấy nến trang tải lại mỗi phút (setIndexLive), giá cổ phiếu = realtime SSI (quoteOf) ghép vào bản sao bảng giá (F.withLive);
+//   KL phiên đang chạy quy ra ước tính cả phiên theo VST.VOL_CURVE. Sau giờ đóng cửa mà kho chưa có giá chốt thì vẫn tạm tính như vậy.
+// new VST.FearGreedCard({ body, note, source: VndirectSource, mode, prefKey, indexSymbol, quoteOf, onBehind, indexLive })
+//   market: start() tải nến VN-Index; setIndexLive(nến VN-Index gần nhất) mỗi lần trang tải lại; setStore(bảng giá | null, lỗi) khi thẻ MA tải xong;
+//     touch() khi có giá realtime mới; quoteOf(mã, ngày) → { price, ref } | null; onBehind() = bảng giá thiếu phiên, cần tải lại.
+//   symbol: reset(mã) khi đổi mã; setSeries(mã, nến mã, nến VN-Index, isIndex) khi đã có nến; setQuote(tin giá SSI) khi có giá realtime;
+//     indexLive() → nến VN-Index mới nhất của trang | null.
+//   tick() gọi định kỳ (cả hai chế độ).
 window.VST = window.VST || {};
 
 (function () {
@@ -19,6 +25,7 @@ window.VST = window.VST || {};
   const INDEX_DAYS = 1100; // ngày lịch ≈ 3 năm: đủ MA125 + 250 phiên so sánh cho khung ≤ 1 năm
   const LONG_FROM = Math.floor(Date.UTC(2000, 0, 1) / 1000); // VN-Index bắt đầu 28/7/2000
   const MAX_BARS = 300;
+  const LIVE_MS = 10000;    // trong phiên: tính lại tối đa 1 lần / 10 giây
   const W = 600, H = 100;
 
   class FearGreedCard {
@@ -29,10 +36,15 @@ window.VST = window.VST || {};
       this.body = opts.body;
       const p = loadPrefs(this.prefKey);
       this.span = SPANS.some((s) => s[0] === p.span) ? p.span : (this.mode === 'symbol' ? 250 : 120);
-      this.index = null;    // market: nến ngày VN-Index (đã bỏ phiên đang diễn ra); symbol: nến VN-Index
+      this.index = null;    // nến ngày VN-Index (market: tự tải; symbol: SymbolOverview truyền vào)
       this.indexLong = false;
       this.store = null;    // bảng giá toàn thị trường
       this.storeErr = '';
+      this.tail = null;     // market: nến VN-Index gần nhất do trang tải lại mỗi phút
+      this.live = null;     // phiên chưa chốt đang hiện: { date, held, running, priced } | null
+      this.dataAt = 0;      // lúc nhận giá mới gần nhất
+      this.calcAt = 0;
+      this.timer = null;
       this.sym = null;      // symbol: { symbol, bars, isIndex, long }
       this.longBusy = false;
       this.longErr = '';
@@ -82,6 +94,8 @@ window.VST = window.VST || {};
     start() { if (!this.at && !this.loading) this.load(); }
 
     tick() {
+      // Đang có giá mới chờ tính (thẻ bị ẩn lúc hẹn giờ), hoặc vừa qua giờ chốt phiên → tính lại.
+      if (this.dirty || (this.live && this.live.running && !running(this.live.date))) this.refresh();
       if (this.mode !== 'market' || this.loading) return;
       if (!this.at) { this.start(); return; }
       if (Date.now() - this.at >= (this.error ? 600000 : 3600000)) this.load();
@@ -93,10 +107,9 @@ window.VST = window.VST || {};
       const long = this.wantsLong() || this.indexLong;
       if (long) { this.longBusy = true; this.render(); }
       try {
-        const now = Date.now();
-        const to = Math.floor(now / 1000);
+        const to = Math.floor(Date.now() / 1000);
         const bars = await this.o.source.getHistoryRange(this.o.indexSymbol || 'VNINDEX', long ? LONG_FROM : to - INDEX_DAYS * 86400, to);
-        this.index = closedOnly(bars, now);
+        this.index = started(bars);
         if (long) { this.indexLong = true; this.longErr = ''; }
         this.error = '';
       } catch (e) {
@@ -110,6 +123,30 @@ window.VST = window.VST || {};
       }
     }
 
+    // Nến VN-Index gần nhất của trang (tải lại mỗi phút trong phiên) → cột phiên đang chạy, không gọi mạng thêm.
+    setIndexLive(bars) {
+      const next = started(bars), a = this.tail && this.tail[this.tail.length - 1], b = next[next.length - 1];
+      if (!b) return;
+      this.tail = next;
+      if (a && a.time === b.time && a.volume === b.volume && a.close === b.close) return;
+      this.dataAt = Date.now();
+      if (this.index) this.refresh();
+    }
+
+    // Có giá realtime mới: hẹn tính lại (chỉ khi đang hiện phiên chưa chốt).
+    touch() {
+      if (!this.live) return;
+      this.dataAt = Date.now();
+      if (this.timer) return;
+      this.timer = setTimeout(() => { this.timer = null; this.refresh(); }, Math.max(0, LIVE_MS - (Date.now() - this.calcAt)));
+    }
+
+    // Tính lại; thẻ đang ẩn (tab ngầm, chế độ xem khác) thì để dành, tick() tính khi hiện lại.
+    refresh() {
+      if (document.hidden || (this.body.getClientRects && !this.body.getClientRects().length)) { this.dirty = true; return; }
+      this.recompute();
+    }
+
     // Bảng giá toàn thị trường của thẻ Mã trên đường MA (null + lỗi khi tải lỗi).
     setStore(store, err) {
       if (store && store.dates && store.dates.length) { this.store = store; this.storeErr = ''; }
@@ -120,7 +157,9 @@ window.VST = window.VST || {};
     // ---------- Chế độ một mã ----------
     reset(symbol) {
       this.token++;
-      this.sym = { symbol: symbol, bars: null, isIndex: false, long: false };
+      this.sym = { symbol: symbol, bars: null, recent: null, quote: null, isIndex: false, long: null };
+      this.live = null;
+      this.dirty = false;
       this.index = null;
       this.res = null;
       this.tip = null;
@@ -133,14 +172,25 @@ window.VST = window.VST || {};
     // Nến ngày (5 năm) của mã và VN-Index từ SymbolOverview; bars = [] khi lỗi.
     setSeries(symbol, bars, index, isIndex) {
       if (!this.sym || this.sym.symbol !== symbol) this.reset(symbol);
-      if (this.sym.long) return; // đã có lịch sử dài hơn
-      const now = Date.now();
-      this.sym.bars = closedOnly(bars || [], now);
-      this.sym.isIndex = !!isIndex;
-      this.index = index && index.length ? closedOnly(index, now) : null;
-      this.error = bars && bars.length ? '' : 'Không tải được nến ngày của mã.';
+      const s = this.sym;
+      if (bars && bars.length) { s.recent = started(bars); this.dataAt = Date.now(); }
+      s.isIndex = !!isIndex;
+      // Lần làm mới lỗi thì giữ nến cũ.
+      s.bars = F().mergeBars(s.long, s.recent);
+      if (index && index.length) this.index = this.index ? F().mergeBars(this.index, started(index)) : started(index);
+      this.error = s.bars.length ? '' : 'Không tải được nến ngày của mã.';
       this.recompute();
       this.ensureLong();
+    }
+
+    // Tin giá realtime SSI của mã đang xem.
+    setQuote(q) {
+      const s = this.sym;
+      if (!s || !q || q.symbol !== s.symbol || !(q.price > 0)) return;
+      const now = Date.now();
+      if (Math.floor((now / 60000 + 420) % 1440) < 540) return; // trước 9:00: tin còn mang giá phiên trước
+      s.quote = { price: q.price, vol: +q.totalVol || 0, date: F().dateKey(now / 1000) };
+      this.touch();
     }
 
     async loadSymbolLong() {
@@ -150,16 +200,16 @@ window.VST = window.VST || {};
       this.longErr = '';
       this.render();
       try {
-        const now = Date.now(), to = Math.floor(now / 1000);
+        const to = Math.floor(Date.now() / 1000);
         const [bars, index] = await Promise.all([
           this.o.source.getHistoryRange(s.symbol, LONG_FROM, to),
           s.isIndex ? Promise.resolve(null) : this.o.source.getHistoryRange(this.o.indexSymbol || 'VNINDEX', LONG_FROM, to).catch(() => null),
         ]);
         if (token !== this.token) return;
         if (bars && bars.length >= (s.bars ? s.bars.length : 0)) {
-          s.bars = closedOnly(bars, now);
-          if (index && index.length) this.index = closedOnly(index, now);
-          s.long = true;
+          s.long = started(bars);
+          s.bars = F().mergeBars(s.long, s.recent);
+          if (index && index.length) this.index = F().mergeBars(started(index), this.index);
         }
       } catch (e) {
         if (token !== this.token) return;
@@ -170,13 +220,51 @@ window.VST = window.VST || {};
     }
 
     recompute() {
-      if (this.mode === 'symbol') {
-        const s = this.sym;
-        this.res = s && s.bars && s.bars.length ? F().computeSymbol({ bars: s.bars, index: this.index, symbol: s.symbol, isIndex: s.isIndex }) : null;
-      } else {
-        this.res = this.index && this.index.length ? F().compute({ index: this.index, store: this.store }) : null;
-      }
+      this.calcAt = Date.now();
+      this.dirty = false;
+      if (this.mode === 'symbol') this.computeSym(); else this.computeMarket();
       this.render();
+    }
+
+    computeSym() {
+      const s = this.sym;
+      this.live = null;
+      if (!s || !s.bars || !s.bars.length) { this.res = null; return; }
+      let bars = s.bars;
+      const l = bars[bars.length - 1], d = F().dateKey(l.time);
+      if (running(d)) {
+        this.live = { date: d, running: true };
+        if (s.quote && s.quote.date === d && s.quote.vol >= (+l.volume || 0)) bars = bars.slice(0, -1).concat(Object.assign({}, l, { close: s.quote.price, volume: s.quote.vol }));
+        bars = fullDayVolume(bars);
+      }
+      const tail = this.o.indexLive ? this.o.indexLive() : null;
+      const index = this.index ? F().mergeBars(this.index, started(tail)) : null;
+      this.res = F().computeSymbol({ bars: bars, index: index, symbol: s.symbol, isIndex: s.isIndex });
+    }
+
+    computeMarket() {
+      this.live = null;
+      if (!this.index || !this.index.length) { this.res = null; return; }
+      let bars = F().mergeBars(this.index, this.tail);
+      const D = bars.length, date = F().dateKey(bars[D - 1].time), prev = D > 1 ? F().dateKey(bars[D - 2].time) : null;
+      const isRunning = running(date);
+      let store = this.store, held = null;
+      const end = store ? store.dates[store.dates.length - 1] : null;
+      if (isRunning) { bars = fullDayVolume(bars); this.live = { date: date, running: true }; }
+      if (end && end < date) {
+        if (end === prev) {
+          // Kho giá có tới phiên liền trước: ghép giá realtime của phiên này vào bản sao.
+          const lv = F().withLive(store, date, this.o.quoteOf ? (s) => this.o.quoteOf(s, date) : null);
+          store = lv.store;
+          if (!lv.ok) held = date;
+          this.live = { date: date, running: isRunning, held: !lv.ok, priced: lv.priced };
+          if (this.o.onBehind && this.store.pending !== date) this.o.onBehind(); // trang mở từ trước phiên này: thẻ MA cũng cần nhận phiên mới
+        } else {
+          this.live = null; // kho thiếu phiên: tạm hiện tới phiên cuối của kho, xin tải lại
+          if (this.o.onBehind) this.o.onBehind();
+        }
+      }
+      this.res = F().compute({ index: bars, store: store, held: held });
     }
 
     render() {
@@ -190,9 +278,10 @@ window.VST = window.VST || {};
         else el.innerHTML = '<div class="skeleton ov-sk-line"></div><div class="skeleton ov-sk-line"></div>';
         return;
       }
+      const live = this.live && this.live.date === now.date ? this.live : null;
       const comps = r.components;
       const total = comps.length - (r.noRel ? 1 : 0);
-      if (note) note.textContent = 'Phiên ' + shortDate(now.date) + (r.partial ? ' · tạm tính' : '');
+      if (note) note.textContent = live ? F().liveNote(now.date, Date.now(), this.dataAt) : 'Phiên ' + shortDate(now.date) + (r.partial ? ' · tạm tính' : '');
       const past = [['Phiên trước', 1], ['1 tuần trước', 5], ['1 tháng trước', 21]].map(function (p) {
         const x = F().at(r, p[1]);
         return '<div class="ov-fg-past"><span class="dim">' + p[0] + '</span>' +
@@ -240,9 +329,21 @@ window.VST = window.VST || {};
       } else if (r.n[i] < total) {
         notes.push('Mã chưa đủ lịch sử cho mọi thành phần (cần khoảng 1 năm giao dịch); chỉ số tính trên các thành phần đã có điểm.');
       }
+      if (live) {
+        if (live.held) notes.push('Chưa nhận đủ giá realtime của các mã: 3 thành phần Đỉnh/đáy, Mã tăng/giảm, Mã trên MA50 đang giữ theo phiên trước.');
+        notes.push(live.running ? 'Điểm phiên ' + shortDate(now.date) + ' tạm tính theo giá trong phiên, còn thay đổi đến khi chốt phiên.' :
+          'Điểm phiên ' + shortDate(now.date) + ' tạm tính theo giá khớp cuối, chờ giá đóng cửa chính thức của cả 3 sàn.');
+      }
       if (this.error) notes.push('Lần cập nhật gần nhất lỗi: ' + esc(this.error));
       if (notes.length) html += '<p class="ov-foot dim">' + notes.join(' ') + '</p>';
+      // Vẽ lại mỗi 10 giây trong phiên: giữ mục "Cách tính" đang mở và ô đang chọn bằng bàn phím.
+      const how = el.querySelector('.ov-fg-how'), open = !!(how && how.open);
+      const f = document.activeElement;
+      const keep = !f || !el.contains(f) ? '' : f.dataset.fgspan != null ? 'button[data-fgspan="' + f.dataset.fgspan + '"]' :
+        f.classList.contains('ov-fg-chart') ? '.ov-fg-chart' : f.tagName === 'SUMMARY' ? '.ov-fg-how summary' : '';
       el.innerHTML = html;
+      if (open) el.querySelector('.ov-fg-how').open = true;
+      if (keep) { const k = el.querySelector(keep); if (k) k.focus({ preventScroll: true }); }
       this.showTip();
     }
 
@@ -262,7 +363,10 @@ window.VST = window.VST || {};
         'vạch đứt trên biểu đồ là phiên đầu tiên có thành phần toàn thị trường (đỉnh/đáy 52 tuần cần thêm 250 phiên nên có điểm muộn nhất). Khi quá nhiều phiên, mỗi cột là trung bình vài phiên liền nhau.</p>';
       return '<details class="ov-fg-how"><summary>Cách tính</summary>' + common + diff +
         '<ul>' + comps.map((c) => '<li><b>' + esc(c.name) + ':</b> ' + esc(c.how) + '</li>').join('') + '</ul>' +
-        '<p>Tính theo giá đóng cửa các phiên đã kết thúc' + (this.mode === 'symbol' ? ', giá đã điều chỉnh.' : ', giá cổ phiếu đã điều chỉnh. Mã không khớp lệnh 20 phiên liền không tính.') + '</p></details>';
+        '<p>Các phiên đã kết thúc tính theo giá đóng cửa' + (this.mode === 'symbol' ? ', giá đã điều chỉnh.' : ', giá cổ phiếu đã điều chỉnh. Mã không khớp lệnh 20 phiên liền không tính.') + '</p>' +
+        '<p>Trong phiên, điểm chạy theo giá mới, tính lại mỗi 10 giây khi có lệnh khớp' + (this.mode === 'symbol' ? '; VN-Index cập nhật mỗi phút. ' :
+          ': VN-Index cập nhật mỗi phút, giá cổ phiếu là giá realtime của khoảng 900 mã (toàn bộ HOSE và các mã HNX, UPCoM giao dịch nhiều); mã chưa khớp giữ giá phiên trước. ') +
+        'Khối lượng đang chạy được quy ra ước tính cả phiên theo nhịp giao dịch thường ngày, nên đầu phiên điểm có thể đổi nhiều. Hết phiên, điểm được chốt lại theo giá đóng cửa.</p></details>';
     }
 
     // Các phiên có chỉ số trong khung đang chọn.
@@ -353,7 +457,8 @@ window.VST = window.VST || {};
       const r = this.res;
       const total = r.components.length - (r.noRel ? 1 : 0);
       const label = this.mode === 'symbol' ? r.label : 'VN-Index';
-      tip.innerHTML = '<b>' + (p.count > 1 ? shortDate(p.date, true) + ' – ' + shortDate(p.end, true) : 'Phiên ' + shortDate(p.date, true)) + '</b>' +
+      tip.innerHTML = '<b>' + (p.count > 1 ? shortDate(p.date, true) + ' – ' + shortDate(p.end, true) : 'Phiên ' + shortDate(p.date, true)) +
+        (this.live && this.live.date === p.end ? ' <small>(tạm tính)</small>' : '') + '</b>' +
         '<span><b class="ov-fgt-' + lv.level + '">' + p.value + '</b> ' + esc(lv.label) + (p.count > 1 ? ' (TB ' + p.count + ' phiên)' : '') + '</span>' +
         (diff != null ? '<span>' + (diff > 0 ? '+' : '') + diff + ' so với ' + (p.count > 1 ? 'cột' : 'phiên') + ' trước</span>' : '') +
         (p.close != null ? '<span>' + esc(label) + ' ' + p.close.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</span>' : '') +
@@ -365,12 +470,24 @@ window.VST = window.VST || {};
     }
   }
 
-  // Bỏ nến của phiên hôm nay khi phiên chưa đóng cửa (chỉ số chỉ tính phiên đã kết thúc).
-  function closedOnly(bars, now) {
-    const list = bars || [];
-    const today = VST.ForeignSource && VST.ForeignSource.vnToday ? VST.ForeignSource.vnToday(now) : null;
-    if (today && !today.closed && list.length && F().dateKey(list[list.length - 1].time) === today.date) return list.slice(0, -1);
-    return list;
+  // Phiên `date` là hôm nay và chưa chốt (trước 15:30 giờ VN).
+  function running(date) {
+    const t = VST.ForeignSource && VST.ForeignSource.vnToday ? VST.ForeignSource.vnToday() : null;
+    return !!(t && !t.closed && t.date === date);
+  }
+
+  // Bỏ nến hôm nay khi phiên chưa có khối lượng (trước giờ mở cửa, đang ATO).
+  function started(bars) {
+    const list = bars || [], l = list[list.length - 1];
+    return l && !(l.volume > 0) && running(F().dateKey(l.time)) ? list.slice(0, -1) : list;
+  }
+
+  // KL phiên đang chạy → ước tính cả phiên (KL đến giờ / phần KL thường đã khớp tới giờ này, VST.VOL_CURVE), để thành phần
+  // Khối lượng tăng/giảm không coi phiên hôm nay là phiên ít khối lượng.
+  function fullDayVolume(bars) {
+    const l = bars[bars.length - 1], c = VST.config && VST.config.consult;
+    const f = VST.consult && c ? VST.consult.sessionFraction(l.time, Math.floor(Date.now() / 1000), c.scan) : 1;
+    return f < 1 && f > 0 ? bars.slice(0, -1).concat(Object.assign({}, l, { volume: (+l.volume || 0) / f })) : bars;
   }
 
   // Đồng hồ nửa vòng 5 vùng + kim.

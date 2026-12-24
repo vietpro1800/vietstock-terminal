@@ -294,6 +294,61 @@
     eq(noIdx.n[599], 5);
   });
 
+  test('withLive: ghép giá trong phiên vào bản sao, không đụng kho; quy giá khi chia tách; đếm đủ mã', function () {
+    const ds = sessions('2026-11-02', 3);
+    const store = { dates: ds.slice(0, 2), syms: { AAA: { ex: 'hose', c: [10, 20] }, BBB: { ex: 'upcom', c: [5, null] }, CCC: { ex: 'hnx', c: [7, 8] } } };
+    const before = JSON.stringify(store);
+    const q = { AAA: { price: 11, ref: 10 }, BBB: { price: 6, ref: 5.5 } }; // AAA chia đôi: tham chiếu 10 so với giá cũ 20
+    const lv = F.withLive(store, ds[2], (s) => q[s] || null, { minLive: 2 });
+    same(lv.store.dates, ds);
+    near(lv.store.syms.AAA.c[2], 22);
+    eq(lv.store.syms.BBB.c[2], 6, 'UPCoM không quy theo tham chiếu');
+    eq(lv.store.syms.CCC.c[2], null);
+    eq(lv.priced, 2);
+    ok(lv.ok);
+    ok(!F.withLive(store, ds[2], () => null, { minLive: 2 }).ok, 'chưa có giá realtime');
+    eq(JSON.stringify(store), before, 'kho giữ nguyên');
+  });
+
+  test('compute trong phiên: ngày hôm nay có đủ 6 thành phần, phiên trước không đổi; thiếu giá thì giữ số phiên trước', function () {
+    const dates = sessions('2024-06-03', 420), today = dates[419];
+    const index = indexBars(dates, 5), full = makeStore(dates, 60, 9);
+    const store = { dates: dates.slice(100, 419), syms: {} };
+    Object.keys(full.syms).forEach((s) => { store.syms[s] = { ex: full.syms[s].ex, c: full.syms[s].c.slice(100, 419) }; });
+    const old = F.compute({ index: index.slice(0, 419), store: store });
+    const lv = F.withLive(store, today, (s) => { const p = full.syms[s].c[419]; return p ? { price: p, ref: null } : null; }, { minLive: 5 });
+    const r = F.compute({ index: index, store: lv.store });
+    eq(F.at(r, 0).date, today);
+    eq(r.n[F.at(r, 0).index], 6);
+    eq(F.at(r, 1).date, dates[418], 'phiên trước = hôm qua');
+    eq(F.at(r, 1).value, F.at(old, 0).value);
+    eq(F.at(r, 5).value, F.at(old, 4).value);
+    eq(F.at(r, 21).value, F.at(old, 20).value);
+    const h = F.compute({ index: index, store: F.withLive(store, today, null).store, held: today });
+    const i = F.at(h, 0).index;
+    eq(F.at(h, 0).date, today);
+    ['strength', 'breadth', 'ma50'].forEach((id) => eq(h.comps[id].raw[i], h.comps[id].raw[i - 1], id));
+    // Không có bảng giá phiên hôm nay (chưa ghép) → vẫn dừng ở hôm qua như trước.
+    eq(F.at(F.compute({ index: index, store: store }), 0).date, dates[418]);
+  });
+
+  test('mergeBars: cùng ngày lấy nến KL lớn hơn, ngày mới thì nối', function () {
+    const ds = sessions('2026-12-21', 4), b = (i, c, v) => ({ time: unix(ds[i]), close: c, volume: v });
+    const m = F.mergeBars([b(0, 1, 10), b(1, 2, 10)], [b(0, 9, 99), b(1, 3, 12), b(2, 4, 5)]);
+    same(m.map((x) => x.close), [1, 3, 4]);
+    same(F.mergeBars([b(0, 1, 10), b(1, 2, 10)], [b(1, 3, 8)]).map((x) => x.close), [1, 2], 'nến cũ hơn không đè');
+    same(F.mergeBars(null, [b(0, 1, 1)]).length, 1);
+    same(F.mergeBars([b(0, 1, 1)], null).length, 1);
+  });
+
+  test('liveNote: đang chạy, nghỉ trưa, chờ chốt', function () {
+    const at = (hm) => Date.parse('2026-12-24T' + hm + ':00+07:00');
+    eq(F.liveNote('2026-12-24', at('10:35'), at('10:34')), 'Đang chạy 24/12 · 10:34');
+    eq(F.liveNote('2026-12-24', at('12:10'), at('11:30')), 'Nghỉ trưa 24/12 · tạm tính');
+    eq(F.liveNote('2026-12-24', at('14:50'), at('14:45')), 'Phiên 24/12 · tạm tính, chờ giá chốt');
+    eq(F.liveNote('2026-12-23', at('07:00'), at('07:00')), 'Phiên 23/12 · tạm tính, chờ giá chốt');
+  });
+
   test('buckets: gộp cột khi quá nhiều phiên, nhóm cuối kết thúc ở phiên mới nhất', function () {
     const pts = sessions('2020-01-01', 1003).map((d, i) => ({ date: d, value: i % 100, n: i === 2 ? 3 : 6, close: i }));
     const same3 = F.buckets(pts.slice(0, 3), 10);

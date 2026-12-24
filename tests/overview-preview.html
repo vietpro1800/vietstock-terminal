@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Xem thử trang Tổng quan (giá thật, không đăng nhập) · ThảoChi Stock</title>
+  <!-- Chạy trang overview.html thật bằng nguồn giá công khai, chỉ bỏ qua bước đăng nhập (không có số liệu cần tài khoản):
+       tests/overview-preview.html?symbol=HPG&w=390&to=ov-fg&theme=light  (to = id phần tử cuộn tới, r = nạp lại tệp mới) -->
+  <style>html, body { margin: 0; height: 100%; background: #333; } iframe { display: block; width: 100%; height: 100%; border: 0; margin: 0 auto; background: #000; }</style>
+</head>
+<body>
+  <iframe id="f" title="Xem thử"></iframe>
+  <script>
+    (async function () {
+      const qs = new URLSearchParams(location.search), f = document.getElementById('f');
+      if (+qs.get('w')) f.style.width = +qs.get('w') + 'px';
+      window.VST = { shell: { open: function () { return true; }, palette: null, help: null } };
+      await new Promise(function (ok) { setTimeout(ok, 1500); });
+      let html = await (await fetch('../overview.html', { cache: 'no-store' })).text();
+      if (qs.get('r')) html = html.replace(/(\.(?:js|css)\?v=\d+)/g, '$1&r=' + encodeURIComponent(qs.get('r')));
+      html = html.replace(/<script src="https:\/\/cdn[^>]*><\/script>/, '')
+        .replace('<head>', '<head><base href="' + new URL('..', location.href).href + '/">')
+        .replace(/(<script src="js\/overview-page\.js[^>]*><\/script>)/, function (m) { return '<script>(' + stub + ')()<\/script>' + m; });
+      const d = f.contentDocument;
+      d.open(); d.write(html); d.close();
+      const w = f.contentWindow;
+      setTimeout(function () {
+        if (qs.get('theme')) d.documentElement.dataset.theme = qs.get('theme');
+        if (qs.get('symbol') && w.VST.pageNav) w.VST.pageNav('?symbol=' + encodeURIComponent(qs.get('symbol')));
+      }, 1500);
+      const to = qs.get('to');
+      if (to) setInterval(function () { const e = d.getElementById(to); if (e) (e.closest('section') || e).scrollIntoView(); }, 3000);
+      function stub() {
+        VST.auth.guard = function () { document.documentElement.classList.remove('auth-checking'); return Promise.resolve({ user: { id: 'x' }, profile: { role: 'user', email: 'x', pages: [] } }); };
+        VST.auth.mountUserBar = function () {};
+      }
+    })();
+  </script>
+</body>
+</html>

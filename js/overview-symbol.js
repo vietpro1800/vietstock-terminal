@@ -59,7 +59,7 @@ window.VST = window.VST || {};
       this.turnCard = new VST.TurnoverCard({ body: $('ov-s-turnbody'), seg: $('ov-s-turnseg'), id: 'symbol', defaultRange: '1y' });
       // Sợ hãi & Tham lam của một mã (js/fear-greed-card.js, chế độ 'symbol'): dùng nến 5 năm đã tải, khung 5 năm / Toàn bộ tải thêm khi bấm.
       this.fgCard = VST.FearGreedCard && $('ov-s-fgbody') ? new VST.FearGreedCard({ body: $('ov-s-fgbody'), note: $('ov-s-fgnote'),
-        source: opts.source, mode: 'symbol', indexSymbol: this.cfg.backtest.indexSymbol }) : null;
+        source: opts.source, mode: 'symbol', indexSymbol: this.cfg.backtest.indexSymbol, indexLive: opts.indexLive }) : null;
       // Dải định giá kiểu Price Bands (js/pe-bands-card.js, chế độ 'symbol'): cổ phiếu và VN-Index; tự tải nến từ 2000 + lịch sử P/E, P/B.
       this.vbCard = VST.PeBandsCard && $('ov-s-vbbody') ? new VST.PeBandsCard({ body: $('ov-s-vbbody'), note: $('ov-s-vbnote'),
         source: opts.source, vals: opts.vals, fiin: opts.fiin, mode: 'symbol', indexSymbol: this.cfg.backtest.indexSymbol }) : null;
@@ -414,6 +414,7 @@ window.VST = window.VST || {};
 
     // Gọi định kỳ (trang Tổng quan): trong phiên giao dịch làm mới nến mỗi refreshMs.
     tick(live, refreshMs) {
+      if (this.symbol && this.fgCard) this.fgCard.tick();
       if (!this.symbol || !live || !this.lastLoad || Date.now() - this.lastLoad < refreshMs) return;
       this.lastLoad = Date.now();
       this.loadBars(this.token);
@@ -424,6 +425,7 @@ window.VST = window.VST || {};
     onQuote(q) {
       if (q.symbol !== this.symbol || !(q.price > 0)) return;
       this.rt = q;
+      if (this.fgCard) this.fgCard.setQuote(q);
       if (q.vol > 0) {
         const t = this.trades[0];
         if (!t || t.time !== q.time || t.price !== q.price || t.vol !== q.vol) {
