@@ -789,12 +789,21 @@ VST.auth.guard().then(function (ctx) {
   }
 
   // ---------- Cảnh báo giá cặp tiền / vàng ----------
-  // Hàm thuần VST.priceAlerts, lưu riêng localStorage ALERT_KEY; kiểm mỗi lần tải tỷ giá (60 giây) khi trang đang mở,
+  // Hàm thuần VST.priceAlerts, lưu riêng localStorage ALERT_KEY; kiểm mỗi lần tải tỷ giá (60 giây) khi trang đang mở (khung web
+  // js/shell-alerts.js cũng kiểm ở mọi trang),
   // % tính so với tỷ giá tham chiếu ECB phiên trước (cột "1 ngày").
   const ALERT_KEY = 'vst.forex.alerts.v1';
   const pa = VST.priceAlerts;
   const alerts = { list: [], prev: {} };
   if (pa && $('fxp-al-form')) buildAlerts();
+  // Khung web cũng kiểm cảnh báo Forex ở mọi trang (js/shell-alerts.js) → đọc lại khi danh sách đổi để không báo hai lần.
+  if (pa && $('fxp-al-form')) {
+    window.addEventListener('storage', function (e) {
+      if (e.key !== ALERT_KEY) return;
+      try { alerts.list = pa.normalize(JSON.parse(localStorage.getItem(ALERT_KEY) || '[]')); } catch (err) { alerts.list = []; }
+      renderAlerts();
+    });
+  }
   else if ($('fxp-al')) $('fxp-al').hidden = true;
 
   function saveAlerts() { try { localStorage.setItem(ALERT_KEY, JSON.stringify(alerts.list)); } catch (e) { /* bỏ qua */ } }
@@ -829,7 +838,7 @@ VST.auth.guard().then(function (ctx) {
       const q = quoteOf(p);
       if (q) alerts.prev[p] = q.price;
       saveAlerts();
-      $('fxp-al-msg').textContent = 'Đã thêm. Cảnh báo chỉ chạy khi trang Forex & Vàng đang mở.';
+      $('fxp-al-msg').textContent = 'Đã thêm. Cảnh báo chạy ở bất kỳ trang nào của web đang mở.';
       renderAlerts();
       try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (err) { /* bỏ qua */ }
     });
@@ -857,7 +866,7 @@ VST.auth.guard().then(function (ctx) {
       fired = true;
       const msg = 'Cảnh báo giá: ' + alertText(a) + ' (giá ' + F.fmtRate(a.symbol, q.price) + ').';
       showNotice(msg);
-      try { if (window.Notification && Notification.permission === 'granted') new Notification('ThảoChi Stock', { body: msg }); } catch (e) { /* bỏ qua */ }
+      try { if (window.Notification && Notification.permission === 'granted') new Notification('ThảoChi Stock', { body: msg, tag: 'fx-' + a.id }); } catch (e) { /* bỏ qua */ }
     });
     Object.keys(seen).forEach(function (p) { if (seen[p]) alerts.prev[p] = seen[p].price; });
     if (fired) { saveAlerts(); renderAlerts(); }
