@@ -158,7 +158,7 @@
       drawMatrix(); drawPair(); if (items.length > 3) drawTree(); if (r.bench) drawBeta();
       q('csv').addEventListener('click', function () {
         const n = function (v) { return v == null ? '' : v.toFixed(3); };
-        VST.lab.download('tuong-quan.csv', '\ufeff,' + items.map(name).join(',') + '\n' + items.map(function (x, i) { return name(x) + ',' + r.m[i].map(n).join(','); }).join('\n'));
+        VST.lab.download('tuong-quan_' + new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10) + '.csv', '\ufeff,' + items.map(name).join(',') + '\n' + items.map(function (x, i) { return name(x) + ',' + r.m[i].map(n).join(','); }).join('\n'));
       });
       q('matrix').addEventListener('click', function (e) {
         const td = e.target.closest('td[data-pair]');

@@ -260,7 +260,7 @@
     function exportCsv(table, years, what) {
       const n = function (v) { return v == null ? '' : (v * 100).toFixed(2); };
       const lines = ['Năm,' + MONTHS.join(',') + ',Cả năm'].concat(years.map(function (y) { return y + ',' + table.cells[y].map(n).join(',') + ',' + n(table.total[y]); }));
-      VST.lab.download('mua-vu-' + st.sym + '.csv', '\ufeff' + '"' + what.replace(/"/g, '""') + ' – lợi suất tháng (%)"\n' + lines.join('\n'));
+      VST.lab.download('mua-vu-' + st.sym + '_' + new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10) + '.csv', '\ufeff' + '"' + what.replace(/"/g, '""') + ' – lợi suất tháng (%)"\n' + lines.join('\n'));
     }
     return {};
   }

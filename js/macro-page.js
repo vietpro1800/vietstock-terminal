@@ -725,7 +725,7 @@ VST.auth.guard().then(function (ctx) {
       const blob = new Blob([mc.seriesCsv(list)], { type: 'text/csv;charset=utf-8' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'vi-mo-' + slug(dlg.title) + '.csv';
+      a.download = 'vi-mo-' + slug(dlg.title) + '_' + new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10) + '.csv';
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
     });

@@ -249,7 +249,7 @@
         const blob = new Blob(['\ufeff' + toCsv(rows)], { type: 'text/csv;charset=utf-8' });
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
-        a.download = 'bang-' + (document.documentElement.getAttribute('data-page') || 'du-lieu') + '.csv';
+        a.download = 'bang-' + (document.documentElement.getAttribute('data-page') || 'du-lieu') + '_' + new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10) + '.csv';
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(a.href), 4000);
       }
