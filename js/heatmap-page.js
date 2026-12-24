@@ -556,8 +556,10 @@ VST.auth.guard().then(function (ctx) {
 
   // Tô viền và hiện hộp thông tin ô của một mã (ô tìm mã). Mã ở ngành khác khi đang phóng to ngành → trở về mọi ngành.
   function findTile(q) {
-    const sym = String(q || '').trim().toUpperCase();
+    let sym = String(q || '').trim().toUpperCase();
     if (!sym) return;
+    // Gõ tên công ty ("hoa phat") khi chữ gõ không phải mã đã biết → mã khớp (VST.companyNames), như các ô tìm mã khác.
+    if (!uni.info[sym] && VST.companyNames) sym = VST.companyNames.find(String(q).trim(), uni.info) || sym;
     if (!state.tiles[sym] && state.sector && uni.info[sym]) setSector(null);
     const tile = state.tiles[sym];
     if (!tile) {
