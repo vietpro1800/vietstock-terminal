@@ -245,9 +245,9 @@ VST.auth.guard().then(function (ctx) {
       return g ? g.symbols.filter(valid) : [];
     }
     if (id === 'watchlist') {
-      let w = null;
-      try { w = (JSON.parse(localStorage.getItem('vst.priceboard.v1')) || {}).watchlist; } catch (e) { /* bỏ qua */ }
-      return (Array.isArray(w) ? w : cfg.priceboard.defaultWatchlist).filter(valid);
+      // Danh mục theo dõi chung (Bảng giá "Danh mục của tôi" = Đồ thị kỹ thuật), js/watch-store.js.
+      const w = VST.watchStore ? VST.watchStore.list() : cfg.priceboard.defaultWatchlist;
+      return w.filter(valid);
     }
     if (id === 'derivatives') return cfg.derivatives.contracts.map((c) => c.symbol);
     if (id === 'all') return uni.all;

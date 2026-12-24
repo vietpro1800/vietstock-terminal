@@ -10,7 +10,7 @@ function eq(a, b, msg) {
 }
 eq(W.clean(['hpg', 'HPG', ' fpt ', 'x', 'VN30F1M', 'A-B']), ['HPG', 'FPT', 'VN30F1M'], 'dọn danh mục');
 eq(W.clean(null), [], 'không có danh mục');
-eq(W.clean(Array.from({ length: 60 }, (_, i) => 'M' + String(i).padStart(2, '0'))).length, 50, 'tối đa 50 mã');
+eq(W.clean(Array.from({ length: 120 }, (_, i) => 'M' + String(i).padStart(3, '0'))).length, 100, 'tối đa 100 mã');
 eq(W.rows(['HPG', 'FPT'], { HPG: { price: 27.5, chg: 0.5, pct: 1.85 } }),
   [{ symbol: 'HPG', price: 27.5, chg: 0.5, pct: 1.85 }, { symbol: 'FPT', price: null, chg: null, pct: null }], 'dòng theo thứ tự, mã chưa có giá để trống');
 eq(W.add(['FPT'], 'hpg'), { list: ['HPG', 'FPT'], error: null }, 'thêm mã lên đầu');

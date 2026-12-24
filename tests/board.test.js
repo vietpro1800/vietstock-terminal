@@ -14,7 +14,7 @@ test('clean: chưa lưu → mặc định; viết hoa, bỏ trùng, bỏ mã sai
   eq(W.clean(null, ['HPG', 'FPT']), ['HPG', 'FPT']);
   eq(W.clean(['hpg', 'HPG', 'x', '', null, 'VN30F1M', 'a-b'], ['FPT']), ['HPG', 'VN30F1M']);
   eq(W.clean([], ['FPT']), []);
-  const many = []; for (let i = 0; i < 80; i++) many.push('M' + (100 + i));
+  const many = []; for (let i = 0; i < 130; i++) many.push('M' + (100 + i));
   eq(W.clean(many).length, W.MAX);
 });
 

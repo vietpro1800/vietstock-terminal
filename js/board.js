@@ -170,7 +170,7 @@ window.VST = window.VST || {};
   }
 
   // Danh mục theo dõi sửa được (hàm thuần, kiểm thử tests/board.test.js). Lưu localStorage KEY; chưa lưu = mặc định.
-  const WL_MAX = 50;
+  const WL_MAX = 100;
   const WL_RE = /^[A-Z0-9]{2,10}$/;
   const watchlist = {
     KEY: 'vst.board.v1',

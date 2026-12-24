@@ -1041,10 +1041,9 @@
     if (f) { try { f.el.contentWindow.focus(); } catch (e) { /* bỏ qua */ } }
   }
 
-  // Mã ưu tiên khi gõ dở: danh mục theo dõi của trang Bảng giá + các rổ chỉ số (VN30, HNX30).
+  // Mã ưu tiên khi gõ dở: danh mục theo dõi chung (Bảng giá + Đồ thị kỹ thuật) + các rổ chỉ số (VN30, HNX30).
   function popularSymbols() {
-    let mine = [];
-    try { mine = (JSON.parse(localStorage.getItem('vst.priceboard.v1')) || {}).watchlist || []; } catch (e) { /* bỏ qua */ }
+    const mine = VST.watchStore ? VST.watchStore.list() : [];
     const pb = VST.config.priceboard;
     return mine.concat(pb.defaultWatchlist, ...pb.groups.map((g) => g.symbols || []));
   }
