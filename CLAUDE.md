@@ -35,7 +35,8 @@ sau này mở rộng nhiều người dùng có đăng nhập.
 - **Khung cố định (chuẩn trang Xếp hạng cơ bản)**: trang nhiều khung đặt `<body class="fitpage">` (từ 1000px, cao ≥ 560px), `fitpage-xl` (từ 1200px) hoặc `fitpage-2xl` (từ 1400px):
   trang gói trong 1 màn hình (không cuộn trang), mỗi ô có kích thước cố định trong lưới của trang và tự cuộn bên trong để nội dung dài / đổi độ dài
   không xô các ô khác. Lớp dùng chung (`css/style.css`, mục "Khung cố định"): `.fit-pane` (cả ô cuộn dọc), `.fit-col` + con `.fit-grow`
-  (đầu ô đứng yên, phần `.fit-grow` co giãn và cuộn), `.fit-sticky` (hàng tiêu đề bảng dính). Lưới của từng trang đặt trong khối
+  (đầu ô đứng yên, phần `.fit-grow` co giãn và cuộn), `.fit-sticky` (hàng tiêu đề bảng dính). `.fit-pane` dạng lưới có sẵn `grid-auto-rows: max-content`
+  (không có thì lưới ép con có thanh cuộn riêng, như khung bảng `.pp-table-wrap`, xuống gần 0px; kiểm ở `tests/css-order.test.js`). Lưới của từng trang đặt trong khối
   `@media (min-width: 1000px) and (min-height: 560px) { body.fitpage .<trang> … }` (hàng `minmax(0, 1fr)`, `align-items: stretch`).
   Đang dùng: Lọc mã (`scan`, `fx-scan`, `us-scan`), Lọc coin (`cr-scan`), Đọc báo, Danh mục giả lập (`paper`, `us-paper`), RRG (`rrg`, `us-rrg`, `fitpage-xl`),
   Quant (`quant`, `us-quant`, `fx-quant`, `cr-quant`, `fitpage-2xl` từ 1400px: form | kết quả | cột phụ, có kết quả mới thì `outTop()` đưa cột kết quả về đầu);
@@ -109,6 +110,8 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   **Chuyển tab bằng phím**: `Alt+1…9` (theo `e.code` Digit1–9, cả trong trang con — `auth.js` `tabKey` gọi `VST.shell.tab(n)`) mở tab thứ n của hàng tab thị trường đang chọn; chú thích tab ghi "(Alt+n)". `Alt+Shift+1…4` (`marketKey`, `VST.shell.market`) đổi thị trường theo thứ tự `MARKETS`.
   **Bảng phím tắt**: phím "?" (ngoài ô nhập, cả trong trang con — `auth.js` `isHelpKey` gọi `VST.shell.help`) → hộp `#shell-help` (tạo bằng JS, danh sách `HELP` trong `shell.js`; thêm phím tắt mới thì ghi vào đây).
   **Kiểm tài khoản khi mở trang con**: `guard()` dùng hồ sơ khung vừa kiểm (`VST.auth.verified()`, ≤ 5 phút) nên trang hiện ngay; trang quản trị luôn hỏi máy chủ; đổi tab không hỏi lại quá 1 lần/phút. Khối còn "Đang tải…" mà nguồn lỗi: `VST.ui.boxesFailed([id], câu lỗi)` (`auth.js`).
+  Vì vậy trong khung, `guard().then(cb)` chạy `cb` ngay sau khi script trang chạy xong, **trước** các script đặt sau nó trong HTML: code trong `cb` không được
+  gọi ngay hàm do script sau định nghĩa (đã gặp: `paper-page.js` gọi `VST.contestPage` khi `contest-page.js` chưa nạp, tab Giải đấu chết; sửa bằng thứ tự nạp).
   Khung mở lại `overview.html?symbol=` / `us.html?symbol=` khi trang đang chạy → `VST.pageNav` đổi mã, không tải lại trang.
   Trang mặc định của khung = `overview` (Tổng quan); `index.html?symbol=` (link cũ) mở `dashboard`.
   **Lệnh trong ô tìm nhanh**: gõ ">" (hoặc ≥ 2 chữ tên lệnh) → lệnh của khung (`paletteCommands` / `runCommand` trong `shell.js`, kết quả `kind: 'cmd'` của `VST.palette.search` với `src.commands`): giao diện tối/sáng/hệ thống, mật độ, màu nhấn, toàn màn hình, hiệu ứng nhện, tải lại trang đang mở, bảng phím tắt. Ô trống hiện tối đa 4 mục mở gần đây (`src.recent`, `VST.palette.remember`, `localStorage` `vst.palette.recent.v1`) rồi các trang. Kiểm thử: `node tests/palette-cmd.test.js`.
