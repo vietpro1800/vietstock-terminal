@@ -38,7 +38,7 @@
         <form id="symbol-form" class="fa-symbol" autocomplete="off" role="search">
           <label for="symbol-input" class="sr-only">Mã chứng khoán</label>
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8.5 3a5.5 5.5 0 1 1 0 11a5.5 5.5 0 0 1 0-11zM12.5 12.5L17 17"/></svg>
-          <input id="symbol-input" maxlength="24" placeholder="Tìm mã, cặp tiền, coin…" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ss-pop"
+          <input id="symbol-input" maxlength="40" placeholder="Tìm mã, cặp tiền, coin…" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ss-pop"
                  autocapitalize="characters" spellcheck="false" enterkeyhint="go">
           <datalist id="symbol-list"></datalist>
         </form>
@@ -131,7 +131,7 @@
               <span class="unit">Giá: nghìn đồng</span>
             </div>
             <form id="wl-form" class="wl-form" autocomplete="off">
-              <input id="wl-input" type="text" list="symbol-list" maxlength="10" placeholder="Thêm mã, ví dụ HPG" aria-label="Thêm mã vào danh mục theo dõi" autocapitalize="characters" spellcheck="false">
+              <input id="wl-input" type="text" list="symbol-list" maxlength="40" placeholder="Thêm mã, ví dụ HPG" aria-label="Thêm mã vào danh mục theo dõi" autocapitalize="characters" spellcheck="false">
               <button type="submit" class="wl-add" title="Thêm vào danh mục" aria-label="Thêm vào danh mục">+</button>
             </form>
             <p id="wl-msg" class="wl-msg" hidden></p>
