@@ -2,7 +2,7 @@
 const fs = require('fs'), path = require('path'), assert = require('assert');
 const root = path.join(__dirname, '..');
 const INPUTS = { 'dashboard.html': ['wl-input', 'symbol-input'], 'journal.html': ['jn-sym'], 'overview.html': ['ov-search-input'], 'priceboard.html': ['pb-search-input'],
-  'quant.html': ['qt-symbol', 'sga-symbol'], 'warrants.html': ['cwp-q'], 'temple.html': ['tp-pick-input'], 'powerrank.html': ['pr-search'], 'heatmap.html': ['hm-find-input'], 'us-heatmap.html': ['hm-find-input'], 'us-quant.html': ['qt-symbol', 'sga-symbol'] };
+  'quant.html': ['qt-symbol', 'sga-symbol'], 'warrants.html': ['cwp-q'], 'temple.html': ['tp-pick-input'], 'powerrank.html': ['pr-search'], 'heatmap.html': ['hm-find-input'], 'us-heatmap.html': ['hm-find-input'], 'us.html': ['usp-al-sym'], 'us-quant.html': ['qt-symbol', 'sga-symbol'] };
 let n = 0;
 Object.keys(INPUTS).forEach((f) => {
   const s = fs.readFileSync(path.join(root, f), 'utf8');
