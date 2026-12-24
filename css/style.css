@@ -6745,6 +6745,8 @@ a.ov-ix:hover { border-color: var(--border-strong); transform: translateY(-1px);
 .usp.sym-mode .usp-mk { display: none; }
 .usp.sym-mode .usp-sm { display: flex; }
 .usp-hero { gap: 12px; }
+/* Thẻ lời chào Mỹ dùng cả .fxp-tile (xếp dọc, khai báo sau) nên mất bố cục một hàng của Tổng quan VN: ô tìm mã bị dồn xuống giữa, chỉ 98px chữ. */
+@media (min-width: 768px) { .ov-hero.usp-hero { flex-direction: row; } .ov-hero.usp-hero .ov-search { width: 300px; } }
 .usp-chart-sum { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; min-height: 22px; font-size: var(--fs-md); font-variant-numeric: tabular-nums; }
 .usp-chart-sum b { font-size: 20px; }
 .usp-chart { position: relative; height: 240px; min-height: 0; touch-action: pan-y; }
