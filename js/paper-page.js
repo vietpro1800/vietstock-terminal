@@ -480,6 +480,14 @@ VST.auth.guard().then(function (ctx) {
     $('pp-f-direction').innerHTML = bt.DIRECTIONS.map((d) =>
       '<option value="' + d + '">' + esc(bt.DIRECTION_LABELS[d]) + '</option>').join('');
     derivHint();
+    $('pp-f-symbols').addEventListener('input', directionField);
+  }
+
+  // Ô "Hướng giao dịch phái sinh" chỉ có tác dụng với mã phái sinh (VN30F…): chỉ hiện khi danh sách mã có phái sinh,
+  // hoặc danh mục đang sửa đã chọn hướng khác "Chỉ mua". Trang Mỹ bán khống được cổ phiếu nên luôn hiện.
+  function directionField() {
+    const show = US || /VN30F/i.test($('pp-f-symbols').value) || $('pp-f-direction').value !== 'long';
+    $('pp-f-direction').closest('.form-field').hidden = !show;
   }
 
   function renderParams(id, values) {
@@ -515,6 +523,7 @@ VST.auth.guard().then(function (ctx) {
     $('pp-f-sl').value = raw.stopLoss ? raw.stopLoss : '';
     $('pp-f-tp').value = raw.takeProfit ? raw.takeProfit : '';
     $('pp-f-direction').value = bt.DIRECTIONS.indexOf(raw.direction) >= 0 ? raw.direction : 'long';
+    directionField();
     $('pp-form-error').hidden = true;
     capitalHint();
     $('pp-detail').hidden = true;
