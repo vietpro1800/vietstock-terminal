@@ -105,13 +105,14 @@ window.VST = window.VST || {};
     { k: 'a2', label: 'Giá 2', group: 'sell', ext: true }, { k: 'av2', label: 'KL 2', group: 'sell', ext: true },
     { k: 'a3', label: 'Giá 3', group: 'sell', ext: true }, { k: 'av3', label: 'KL 3', group: 'sell', ext: true },
     { k: 'total', label: 'Tổng KL' },
+    { k: 'pace', label: 'KL/TB20', ext: true },
     { k: 'high', label: 'Cao', ext: true },
     { k: 'low', label: 'Thấp', ext: true },
     { k: 'fbuy', label: 'Mua', group: 'foreign', ext: true }, { k: 'fsell', label: 'Bán', group: 'foreign', ext: true },
   ];
   const GROUPS = { buy: 'Bên mua', match: 'Khớp lệnh', sell: 'Bên bán', foreign: 'ĐTNN (KL)' };
   // Cột sắp xếp được (bấm tiêu đề: giảm dần → tăng dần → bỏ sắp xếp; cột CK: A → Z → Z → A → bỏ).
-  const SORTABLE = { sym: 1, ref: 1, price: 1, chg: 1, pct: 1, total: 1, high: 1, low: 1, fbuy: 1, fsell: 1, vol: 1 };
+  const SORTABLE = { sym: 1, ref: 1, price: 1, chg: 1, pct: 1, total: 1, pace: 1, high: 1, low: 1, fbuy: 1, fsell: 1, vol: 1 };
 
   // Thứ tự dòng theo cột sắp xếp (hàm thuần). rows: [{ symbol, n: { khóa → số } }]; sort: { k, dir: 1 | -1 } | null.
   // Ô chưa có số luôn xuống cuối; bằng nhau giữ thứ tự gốc.
@@ -464,6 +465,8 @@ window.VST = window.VST || {};
       floor: [fp(lim.floor), 'floor'],
       ref: [fp(ref), 'ref'],
       total: [fv(total), spike ? 'pb-spike' : '', pace ? 'Thanh khoản gấp ' + pace.ratio.toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' lần TB20' + (pace.share < 1 ? ' cùng giờ' : '') : ''],
+      pace: [pace ? pace.ratio.toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '×' : '', spike ? 'pb-spike' : '',
+        pace ? 'Thanh khoản so với TB20 phiên trước' + (pace.share < 1 ? ' cùng giờ' : '') : ''],
       high: [fp(high), color(high)],
       low: [fp(low), color(low)],
     };
