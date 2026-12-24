@@ -1100,7 +1100,17 @@ VST.auth.guard().then(function (ctx) {
     watchBoardRealtime();
   }
 
+  // Số mã trong danh mục; gần đủ giới hạn thì ghi cả giới hạn (vd. 95/100).
+  function renderWatchCount() {
+    const el = $('wl-count');
+    if (!el) return;
+    const n = wl.list.length;
+    el.textContent = n ? '(' + n + (n >= WL.MAX - 10 ? '/' + WL.MAX : '') + ')' : '';
+    el.title = n + ' mã, tối đa ' + WL.MAX + ' mã';
+  }
+
   async function refreshBoard() {
+    renderWatchCount();
     try {
       const syms = wl.list.slice();
       const errors = await board.refresh(syms);
