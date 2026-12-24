@@ -98,8 +98,13 @@ test('bấm cung, đổi năm xem, đổi tháng, chọn ngày, chọn mã', fun
   view.show('chart');
   click('cung', 4);
   ok(/aria-pressed="true"/.test(ids['tv-pane-chart'].innerHTML));
+  // "Năm sau" tính từ năm xem đang hiện (năm âm lịch hiện tại), để kiểm thử không hỏng khi qua Tết.
+  const cur = /Năm xem \S+ \S+ \((\d{4})\)/.exec(ids['tv-pane-chart'].innerHTML);
+  ok(cur, 'có năm xem');
   click('vy', 1);
-  ok(/Năm xem Đinh Mùi \(2027\)/.test(ids['tv-pane-chart'].innerHTML), 'năm sau Đinh Mùi');
+  const T = globalThis.VST.tuvi, ny = +cur[1] + 1, yc = T.yearCanChi(ny);
+  const nyName = ['Giáp', 'Ất', 'Bính', 'Đinh', 'Mậu', 'Kỷ', 'Canh', 'Tân', 'Nhâm', 'Quý'][yc.can] + ' ' + ['Tý', 'Sửu', 'Dần', 'Mão', 'Thìn', 'Tỵ', 'Ngọ', 'Mùi', 'Thân', 'Dậu', 'Tuất', 'Hợi'][yc.chi];
+  ok(ids['tv-pane-chart'].innerHTML.indexOf('Năm xem ' + nyName + ' (' + ny + ')') >= 0, 'năm sau ' + nyName);
   click('vy', 0);
   view.show('cal');
   click('cal', 1);
