@@ -1,6 +1,7 @@
 // Kiểm thử danh mục theo dõi sửa được của Đồ thị kỹ thuật (VST.watchlist trong js/board.js). Chạy: node tests/board.test.js
 const path = require('path');
 global.window = global;
+require(path.join(__dirname, '..', 'js', 'watch-store.js'));
 require(path.join(__dirname, '..', 'js', 'board.js'));
 const W = VST.watchlist;
 

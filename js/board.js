@@ -193,20 +193,8 @@ window.VST = window.VST || {};
       return { list: [v].concat(list), error: null };
     },
     remove: function (list, sym) { return list.filter(function (s) { return s !== sym; }); },
-    // Ô thêm mã nhận cả danh sách dán vào ("HPG, FPT; VNM" hoặc mỗi mã một dòng). Trả mảng mục đã tách, hoặc null nếu là một mục
-    // (gõ một mã hay tên công ty "hoa phat" có dấu cách). isCode(mục) báo mục là mã đã biết: khi chỉ tách bằng dấu cách,
-    // mọi mục phải là mã đã biết thì mới coi là danh sách.
-    splitInput: function (text, isCode) {
-      const t = String(text || '').trim();
-      if (!t) return null;
-      if (/[,;\n\t|]/.test(t)) {
-        const parts = t.split(/[,;\n\t|]+/).map(function (s) { return s.trim(); }).filter(Boolean);
-        return parts.length > 1 ? parts : null;
-      }
-      const words = t.split(/\s+/);
-      if (words.length < 2 || !isCode) return null;
-      return words.every(function (w) { return isCode(w); }) ? words : null;
-    },
+    // Dán cả danh sách vào ô thêm mã: tách như VST.watchStore.split (js/watch-store.js).
+    splitInput: function (text, isCode) { return VST.watchStore ? VST.watchStore.split(text, isCode) : null; },
     copyText: function (list) { return (Array.isArray(list) ? list : []).join(', '); },
     SORT_KEY: 'vst.board.sort.v1',
     SORT_COLS: ['symbol', 'price', 'chg', 'pct'],
