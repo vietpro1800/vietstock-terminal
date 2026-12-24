@@ -989,7 +989,8 @@ VST.auth.guard().then(function () {
   }
 
   // ---------- Cảnh báo giá ----------
-  // Hàm thuần VST.priceAlerts; lưu localStorage ALERT_KEY; kiểm mỗi lần tải giá khi trang đang mở; % so với giá đóng cửa phiên trước.
+  // Hàm thuần VST.priceAlerts; lưu localStorage ALERT_KEY; kiểm mỗi lần tải giá khi trang đang mở (và ở mọi trang qua js/shell-alerts.js);
+  // % so với giá đóng cửa phiên trước.
 
   function saveAlerts() { try { localStorage.setItem(ALERT_KEY, JSON.stringify(alerts.list)); } catch (e) { /* bỏ qua */ } }
   function alertText(a) {
@@ -1007,6 +1008,12 @@ VST.auth.guard().then(function () {
 
   function buildAlerts() {
     try { alerts.list = pa.normalize(JSON.parse(localStorage.getItem(ALERT_KEY) || '[]')).filter((a) => A.us(a.symbol)); } catch (e) { alerts.list = []; }
+    // Khung web cũng kiểm cảnh báo Mỹ ở mọi trang (js/shell-alerts.js) → đọc lại khi danh sách đổi để không báo hai lần.
+    window.addEventListener('storage', function (e) {
+      if (e.key !== ALERT_KEY) return;
+      try { alerts.list = pa.normalize(JSON.parse(localStorage.getItem(ALERT_KEY) || '[]')).filter((a) => A.us(a.symbol)); } catch (err) { return; }
+      renderAlerts();
+    });
     $('usp-al-op').innerHTML = pa.OPS.map((o) => '<option value="' + o.id + '">' + esc(o.label) + '</option>').join('');
     $('usp-al-op').addEventListener('change', fillAlertValue);
     $('usp-al-sym').addEventListener('change', fillAlertValue);
@@ -1023,7 +1030,7 @@ VST.auth.guard().then(function () {
       const q = quoteOf(sym);
       if (q) alerts.prev[sym] = q.price; else loadQuotes();
       saveAlerts();
-      $('usp-al-msg').textContent = 'Đã thêm. Cảnh báo chỉ chạy khi trang Chứng khoán Mỹ đang mở.';
+      $('usp-al-msg').textContent = 'Đã thêm. Cảnh báo được kiểm vài phút một lần khi web đang mở ở bất kỳ trang nào.';
       renderAlerts();
       try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (err) { /* bỏ qua */ }
     });

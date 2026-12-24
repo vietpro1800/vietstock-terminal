@@ -1,5 +1,6 @@
 // Tin tức liên quan đến mã đang xem (tab "Tin tức" của đồ thị kỹ thuật).
 //   VST.news.matcher(symbol, keywords) — hàm thuần: trả về hàm (chuỗi) → có nhắc tới mã không. Chạy được trong Node.
+//   VST.news.stockMatcher(mã, cụm tên) / nameKeywords(tên công ty) — cổ phiếu VN khớp cả tên công ty (VST.companyNames).
 //   VST.StockNews — khung hiển thị (DOM); dữ liệu lấy qua VST.NewsSource trong data.js.
 (function (root) {
   const VST = root.VST = root.VST || {};
@@ -29,7 +30,33 @@
     return (t) => re.test(t);
   }
 
-  VST.news = { matcher: matcher, AMBIGUOUS: AMBIGUOUS };
+  // Tên công ty → các cụm từ để tìm tin (tin thường viết "Hòa Phát" chứ không ghi mã HPG). Hàm thuần.
+  // Giữ cả tên ngắn; thêm phần lõi sau khi bỏ chữ chung đầu tên (Tập đoàn, Ngân hàng, Chứng khoán…) nếu lõi đủ riêng:
+  // từ 4 ký tự, có chữ, không phải tên địa danh / chữ chung (Việt Nam, Sài Gòn, Hà Nội…).
+  const NAME_PREFIX = /^(Tổng Công ty|Tổng CTy|Công ty|CTCP|Tập đoàn|Ngân hàng|NH|TMCP|Chứng khoán|CK|Đầu tư|ĐT|Phát triển|Xây dựng|XD|Bất động sản|BĐS|Thương mại|TM|Dịch vụ|DV|Sản xuất|Cổ phần|CP|Tổng hợp)\s+/i;
+  const NAME_BLOCK = /^(Việt Nam|VN|Sài Gòn|Hà Nội|Đà Nẵng|Hải Phòng|Cần Thơ|Hồ Chí Minh|TP\.? ?HCM|Miền Nam|Miền Bắc|Miền Trung|Quốc tế|Việt|Nam|Bắc|Trung|Đông|Tây|Thành phố|Đông Á|Á Châu|Châu Á|Thăng Long|Bến Thành|Phương Đông|Phương Nam|Sông Hồng|Sông Đà|Hoàng Gia|Toàn Cầu|Đại Dương)$/i;
+  function nameKeywords(name) {
+    const full = String(name || '').replace(/\s+/g, ' ').trim();
+    if (full.length < 4) return [];
+    const out = [full];
+    let core = full, prev = '';
+    while (core !== prev) { prev = core; core = core.replace(NAME_PREFIX, '').trim(); }
+    if (core !== full && core.length >= 4 && /\p{L}/u.test(core) && !NAME_BLOCK.test(core) && out.indexOf(core) < 0) out.push(core);
+    return out;
+  }
+
+  // Mã + tên công ty: khớp mã (matcher) hoặc một cụm tên (phân biệt hoa thường, ranh giới từ Unicode).
+  function stockMatcher(symbol, names) {
+    const bySym = matcher(symbol);
+    const list = (names || []).filter(Boolean);
+    if (!list.length) return bySym;
+    // Bỏ dấu (giữ hoa thường) cả tên lẫn tin: "Hoà Phát", "Hòa Phát" (hai cách bỏ dấu) đều khớp.
+    const strip = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D');
+    const re = new RegExp('(?<![\\p{L}\\p{N}])(?:' + list.map((x) => escapeRe(strip(x))).join('|') + ')(?![\\p{L}\\p{N}])', 'u');
+    return (t) => bySym(t) || re.test(strip(t));
+  }
+
+  VST.news = { matcher: matcher, stockMatcher: stockMatcher, nameKeywords: nameKeywords, AMBIGUOUS: AMBIGUOUS };
 
   if (typeof document === 'undefined') return;
 
@@ -74,7 +101,10 @@
       this.symbol = symbol;
       this.label = label || symbol;
       this.keywords = keywords || null;
-      this.match = matcher(symbol, this.keywords);
+      // Cổ phiếu VN: khớp cả tên công ty (VST.companyNames) — tin hay ghi "Hòa Phát" thay vì mã HPG.
+      const cn = !this.keywords && VST.companyNames ? VST.companyNames.get(symbol) : null;
+      this.names = cn ? nameKeywords(cn) : [];
+      this.match = this.keywords ? matcher(symbol, this.keywords) : stockMatcher(symbol, this.names);
       this.render();
     }
 
@@ -103,7 +133,12 @@
 
     render() {
       const sym = this.symbol || '';
-      const name = this.label || sym;
+      // Tên công ty tải xong sau khi đã chọn mã: lấy tên để lọc tin lần vẽ này.
+      if (sym && !this.keywords && !(this.names && this.names.length) && VST.companyNames && VST.companyNames.get(sym)) {
+        this.names = nameKeywords(VST.companyNames.get(sym));
+        this.match = stockMatcher(sym, this.names);
+      }
+      const name = (this.label || sym) + (this.names && this.names.length ? ' (' + this.names[this.names.length - 1] + ')' : '');
       const hits = this.items.filter((it) => this.match(it.title + ' ' + it.summary));
       if (this.days) {
         this.head.textContent = hits.length

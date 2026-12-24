@@ -59,10 +59,17 @@ VST.auth.guard().then(function () {
 
   // ---------- Form ghi lệnh ----------
   const FIELDS = ['sym', 'date', 'price', 'qty', 'stop', 'target', 'setup', 'reason', 'exit', 'note', 'fee'];
+  // Ô mã nhận cả tên công ty ("hoa phat" → HPG, VST.companyNames) khi chữ gõ không phải mã đã biết.
+  function symOf(text) {
+    const t = String(text || '').trim(), up = t.toUpperCase(), info = VST.universe && VST.universe.info;
+    if (!t || !info || info[up] || !VST.companyNames || /^[A-Z0-9]{3,9}$/.test(up) && J.kindOf(up) !== 'stock') return t;
+    return VST.companyNames.find(t, info) || t;
+  }
   function sideNow() { return state.side === 'O' ? $('jn-other').value : state.side; }
   function raw() {
     const side = sideNow(), out = { side: side, mood: moodNow() };
     FIELDS.forEach((k) => { out[k] = $('jn-' + k).value; });
+    out.sym = symOf(out.sym);
     if (side !== 'S') out.exit = '';
     if (side === 'S') out.reason = '';
     if (side === 'D' || side === 'X') { out.stop = out.target = ''; }
@@ -148,7 +155,8 @@ VST.auth.guard().then(function () {
   function fillLists() {
     const held = state.built.open.map((p) => p.sym), seen = {};
     const syms = held.concat(state.book.fills.map((f) => f.sym).reverse(), VST.universe ? VST.universe.all : []).filter((s) => !seen[s] && (seen[s] = 1));
-    $('jn-syms').innerHTML = syms.map((s) => '<option value="' + esc(s) + '">').join('');
+    const names = VST.companyNames ? VST.companyNames.all() : {};
+    $('jn-syms').innerHTML = syms.map((s) => '<option value="' + esc(s) + '"' + (names[s] ? ' label="' + esc(names[s]) + '"' : '') + '>').join('');
     $('jn-setups').innerHTML = J.setupList(state.book).map((s) => '<option value="' + esc(s) + '">').join('');
   }
   function clearForm(keep) {
@@ -655,6 +663,7 @@ VST.auth.guard().then(function () {
   };
 
   clearForm(); setSide('B'); fillLists(); render(); loadPrices();
+  if (VST.companyNames) VST.companyNames.load().then(fillLists).catch(() => {}); // gợi ý ô mã có tên công ty
   if (state.tab === 'errors') loadBars(true);
   if (q.get('symbol')) VST.pageNav(location.search.replace(/([?&])tab=[^&]*/, '$1'));
 });

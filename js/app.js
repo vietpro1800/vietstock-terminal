@@ -218,12 +218,15 @@ VST.auth.guard().then(function (ctx) {
       cfg.derivatives.contracts.map((c) => '<option value="' + c.symbol + '" label="' + esc(c.name) + '">').join('');
     // Ô tìm mã kiểu TradingView: mọi cổ phiếu, chỉ số, phái sinh, Forex, hàng hóa, coin (js/symbol-search.js).
     if (VST.SymbolSearch) {
-      VST.SymbolSearch.attach($('symbol-input'), {
-        catalog: () => VST.assets.catalog({ universe: VST.universe, derivatives: cfg.derivatives.contracts }),
+      const names = () => (VST.companyNames ? VST.companyNames.all() : null);
+      const ss = VST.SymbolSearch.attach($('symbol-input'), {
+        catalog: () => VST.assets.catalog({ universe: VST.universe, derivatives: cfg.derivatives.contracts, names: names() }),
         popular: () => [].concat(state.recent || [], cfg.boardSymbols || []),
         onPick: function (sym) { $('symbol-input').blur(); selectSymbol(canonical(sym)); },
         loadCrypto: () => source.global.cryptoList(),
       });
+      // Tên công ty để tìm mã theo tên ("hoa phat" → HPG): tải nền một lần / 7 ngày.
+      if (VST.companyNames && ss) VST.companyNames.load().then(() => { ss.refresh(); renderActive(); }).catch(() => {});
     }
     $('symbol-form').addEventListener('submit', function (e) {
       e.preventDefault();
@@ -582,6 +585,8 @@ VST.auth.guard().then(function (ctx) {
     });
     $('symbol-input').value = '';
     $('symbol-input').placeholder = shown(c.symbol);
+    const cn = VST.companyNames ? VST.companyNames.get(c.symbol) : null;
+    $('symbol-input').title = cn ? shown(c.symbol) + ' · ' + cn : ''; // tên công ty khi rê chuột vào ô mã
     $('chart-type').value = c.chartType;
     $('layout-sel').value = String(state.layout);
     document.title = shown(c.symbol) + ' · ThảoChi Stock';
@@ -835,6 +840,8 @@ VST.auth.guard().then(function (ctx) {
       if (list.length >= PA.MAX) { note.textContent = 'Tối đa ' + PA.MAX + ' cảnh báo giá.'; return; }
       list.unshift(a);
       try { localStorage.setItem(ALERT_KEY, JSON.stringify(list)); } catch (err) { /* bỏ qua */ }
+      // Lần đầu đặt cảnh báo: xin quyền thông báo của trình duyệt (người dùng chọn), để báo được cả khi đang ở tab khác.
+      try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (err) { /* bỏ qua */ }
       inp.value = '';
       renderAlertPanel();
     });
@@ -945,7 +952,7 @@ VST.auth.guard().then(function (ctx) {
       '<button type="button" data-alw-del="' + esc(a.id) + '" aria-label="Xóa cảnh báo" title="Xóa">×</button></li>').join('')
       : '<li class="cmp-empty">Chưa có cảnh báo cho mã này.</li>';
     panel.querySelector('.cmp-note').textContent = ok
-      ? 'Báo một lần khi giá khớp realtime chạm điều kiện, kèm thông báo trình duyệt. Cảnh báo chạy khi tab Cảnh báo đã được mở trong web (không cần ở lại tab đó); xem, bật lại ở tab Cảnh báo.'
+      ? 'Báo một lần khi giá khớp realtime chạm điều kiện, ở bất kỳ trang nào của web đang mở (thông báo trình duyệt nếu đã bật ở tab Cảnh báo của Quant); xem, bật lại ở tab Cảnh báo.'
       : sym + ' không có giá realtime theo mã trên bảng giá SSI, chỉ đặt được cảnh báo cho cổ phiếu niêm yết.';
     renderAlertBtn();
   }
@@ -988,7 +995,12 @@ VST.auth.guard().then(function (ctx) {
     const input = $('wl-input'), msg = $('wl-msg');
     form.addEventListener('submit', function (e) {
       e.preventDefault();
-      const sym = canonical(String(input.value || '').trim().toUpperCase());
+      let sym = canonical(String(input.value || '').trim().toUpperCase());
+      // Gõ tên công ty ("hoa phat") → mã khớp (VST.companyNames), khi chữ gõ không phải mã đã biết.
+      if (VST.universe && VST.universe.info && !VST.universe.info[sym] && !assetOf(sym) && VST.companyNames) {
+        const byName = VST.companyNames.find(input.value, VST.universe.info);
+        if (byName) sym = byName;
+      }
       const known = !VST.universe || !VST.universe.info || VST.universe.info[sym] || assetOf(sym) || /^VN30F/.test(sym) ||
         cfg.priceboard.indices.some((ix) => ix.symbol === sym);
       const r = known ? WL.add(wl.list, sym) : { list: wl.list, error: 'Không tìm thấy mã ' + sym + '.' };

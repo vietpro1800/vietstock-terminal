@@ -61,6 +61,8 @@ VST.auth.guard().then(function (ctx) {
   buildIndexCards();
   buildControls();
   showGroup();
+  // Tên công ty (rê chuột vào mã, hộp chi tiết, gợi ý ô tìm theo tên): tải nền một lần / 7 ngày.
+  if (VST.companyNames) VST.companyNames.load().then(function () { table.refreshNames(); fillSearchList(); if (state.detail) renderDetail(); }).catch(function () {});
   setInterval(tick, cfg.refreshMs);
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden && Date.now() - state.lastRefresh >= cfg.refreshMs) refreshAll();
@@ -95,7 +97,7 @@ VST.auth.guard().then(function (ctx) {
     $('pb-search').addEventListener('submit', function (e) {
       e.preventDefault();
       const input = $('pb-search-input');
-      const s = input.value.trim().toUpperCase();
+      const s = byName(input.value) || input.value.trim().toUpperCase();
       if (!SYMBOL_RE.test(s)) { showNotice('Mã chứng khoán không hợp lệ: "' + input.value.trim() + '".'); return; }
       input.value = '';
       input.blur();
@@ -106,7 +108,7 @@ VST.auth.guard().then(function (ctx) {
       if (state.group === 'mine') showGroup(); else setGroup('mine');
       table.highlight(s);
     });
-    $('pb-search-list').innerHTML = allSymbols().map((s) => '<option value="' + s + '">').join('');
+    fillSearchList();
 
     $('notice-close').addEventListener('click', hideNotice);
     bindDetail();
@@ -122,6 +124,20 @@ VST.auth.guard().then(function (ctx) {
       const tr = e.target.closest('tr[data-symbol]');
       if (tr) VST.nav.open('dashboard.html?symbol=' + encodeURIComponent(tr.dataset.symbol));
     });
+  }
+
+  // Gợi ý ô tìm: mã + tên công ty (trình duyệt lọc theo cả hai, gõ "hoa phat" thấy HPG).
+  function fillSearchList() {
+    const names = VST.companyNames ? VST.companyNames.all() : {};
+    $('pb-search-list').innerHTML = allSymbols().map((s) => '<option value="' + s + '"' + (names[s] ? ' label="' + esc(names[s]) + '"' : '') + '>').join('');
+  }
+  // Chữ gõ không phải mã đã biết: tìm theo tên công ty (VST.companyNames.find).
+  function byName(text) {
+    const raw = String(text || '').trim();
+    if (!raw || !VST.companyNames) return null;
+    const ok = {};
+    allSymbols().forEach((s) => { ok[s] = true; });
+    return ok[raw.toUpperCase()] ? null : VST.companyNames.find(raw, ok);
   }
 
   function setGroup(id) {
@@ -272,11 +288,42 @@ VST.auth.guard().then(function (ctx) {
     if (!d.open) d.showModal();
   }
 
+  // Room khối ngoại của mã trong hộp chi tiết (VNDirect /v4/foreigns qua ForeignSource, phiên mới nhất có số room).
+  // Giữ theo mã trong 1 giờ; lỗi thì không hiện dòng room.
+  const rooms = {};
+  let foreignSrc = null;
+  async function loadRoom(s) {
+    const hit = rooms[s];
+    if (hit && Date.now() - hit.at < 3600000) return;
+    if (!VST.ForeignSource || !/^[A-Z0-9]{3}$/.test(s)) return;
+    rooms[s] = { at: Date.now(), room: null };
+    try {
+      foreignSrc = foreignSrc || new VST.ForeignSource();
+      const r = await foreignSrc.getHistory(s, 3);
+      if (r.backup) return;
+      const x = r.rows.slice().reverse().find((o) => o.totalRoom > 0 && o.currentRoom >= 0 && o.currentRoom <= o.totalRoom * 1.001);
+      if (!x) return;
+      rooms[s].room = { left: Math.min(x.currentRoom, x.totalRoom), used: (x.totalRoom - Math.min(x.currentRoom, x.totalRoom)) / x.totalRoom * 100, time: x.time };
+      if (state.detail === s) renderDetail();
+    } catch (e) { /* không bắt buộc */ }
+  }
+  function roomHtml(s) {
+    const r = rooms[s] && rooms[s].room;
+    if (!r) return '';
+    const fmt = (x, dg) => x.toLocaleString('vi-VN', { maximumFractionDigits: dg });
+    const cp = r.left >= 1e9 ? fmt(r.left / 1e9, 2) + ' tỷ CP' : r.left >= 1e6 ? fmt(r.left / 1e6, 1) + ' triệu CP' : fmt(r.left, 0) + ' CP';
+    const d = new Date(r.time * 1000 + VN_OFFSET * 1000);
+    const day = String(d.getUTCDate()).padStart(2, '0') + '/' + String(d.getUTCMonth() + 1).padStart(2, '0');
+    return '<p class="pbd-room">' + (r.used >= 99.9 ? '<b class="down">Hết room khối ngoại</b>' : 'Room NN còn <b>' + cp + '</b> · đã dùng ' + fmt(r.used, 0) + '%') +
+      ' <span>(phiên ' + day + ')</span></p>';
+  }
+
   function renderDetail() {
     const d = $('pb-detail');
     const s = state.detail;
     const r = s && table.detail(s);
     if (!r) { if (d.open) d.close(); return; }
+    if (!rooms[s] || Date.now() - rooms[s].at >= 3600000) loadRoom(s);
     const v = r.view;
     const t = (k) => esc((v[k] && v[k][0]) || '—');
     const c = (k) => (v[k] && v[k][1]) || '';
@@ -306,7 +353,7 @@ VST.auth.guard().then(function (ctx) {
     d.querySelector('[data-act="pin"]').textContent = pinned ? 'Bỏ khỏi danh mục' : 'Thêm vào danh mục';
     d.querySelector('.pbd-live').innerHTML =
       '<div class="pbd-head"><div class="pbd-title"><b class="pbd-sym">' + esc(s) + '</b><span class="pbd-ex">' + (EXN[r.exchange] || '') + '</span>' +
-      (info ? '<small>' + esc(info.industry) + '</small>' : '') + '</div>' +
+      (info ? '<small>' + esc((VST.companyNames && VST.companyNames.get(s) ? VST.companyNames.get(s) + ' · ' : '') + info.industry) + '</small>' : '') + '</div>' +
       '<div class="pbd-nav"><button type="button" class="pbd-x" data-act="prev" title="Mã phía trên trong bảng (phím ↑)" aria-label="Mã phía trên">‹</button>' +
       '<button type="button" class="pbd-x" data-act="next" title="Mã phía dưới trong bảng (phím ↓)" aria-label="Mã phía dưới">›</button>' +
       '<button type="button" class="pbd-x" data-act="close" aria-label="Đóng">×</button></div></div>' +
@@ -315,6 +362,7 @@ VST.auth.guard().then(function (ctx) {
       cell('Cao', 'high') + cell('Thấp', 'low') + cell('Tổng KL', 'total', '') +
       cell('KL khớp cuối', 'vol', '') + cell('NN mua (KL)', 'fbuy', '') + cell('NN bán (KL)', 'fsell', '') +
       box('GTGD', gtgd, '') + box('So TB20', pace, n.pace >= VST.priceboard.SPIKE ? 'pb-spike' : '') + box('NN ròng (KL)', fnet, fnetCls) + '</div>' +
+      roomHtml(s) +
       '<table class="pbd-book"><thead><tr><th>KL mua</th><th>Giá mua</th><th>Giá bán</th><th>KL bán</th></tr></thead><tbody>' +
       [1, 2, 3].map((i) => '<tr><td>' + t('bv' + i) + '</td><td class="' + c('b' + i) + '">' + t('b' + i) + '</td>' +
         '<td class="' + c('a' + i) + '">' + t('a' + i) + '</td><td>' + t('av' + i) + '</td></tr>').join('') + '</tbody></table>';
@@ -334,7 +382,7 @@ VST.auth.guard().then(function (ctx) {
       '<div class="pbd-alert-row"><select aria-label="Điều kiện">' + PA.OPS.map((o) => '<option value="' + o.id + '">' + esc(o.label) + '</option>').join('') + '</select>' +
       '<input type="text" inputmode="decimal" autocomplete="off" aria-label="Mức giá" placeholder="Giá, nghìn đồng">' +
       '<button type="submit" class="btn btn-sm">Đặt</button></div>' +
-      '<ul class="pbd-alert-list"></ul><p class="pbd-alert-note">Báo một lần khi giá khớp chạm điều kiện, khi tab Cảnh báo đã được mở trong web.</p></form>';
+      '<ul class="pbd-alert-list"></ul><p class="pbd-alert-note">Báo một lần khi giá khớp chạm điều kiện, ở bất kỳ trang nào của web đang mở.</p></form>';
   }
 
   function renderDetailAlerts() {
@@ -355,6 +403,8 @@ VST.auth.guard().then(function (ctx) {
     if (list.length >= PA.MAX) { note.textContent = 'Tối đa ' + PA.MAX + ' cảnh báo giá.'; return; }
     list.unshift(a);
     try { localStorage.setItem(ALERT_KEY, JSON.stringify(list)); } catch (e) { /* bộ nhớ đầy */ }
+    // Lần đầu đặt cảnh báo: xin quyền thông báo của trình duyệt (người dùng chọn).
+    try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e) { /* bỏ qua */ }
     inp.value = '';
     note.textContent = 'Đã đặt: ' + PA.describe(a) + '. Xem, sửa ở tab Cảnh báo.';
     renderDetailAlerts();

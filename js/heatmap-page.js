@@ -54,6 +54,7 @@ VST.auth.guard().then(function (ctx) {
   buildControls();
   restoreCache();
   load();
+  if (VST.companyNames) VST.companyNames.load().catch(function () {}); // tên công ty trong hộp rê chuột
 
   // ---------- Điều khiển ----------
 
@@ -490,7 +491,8 @@ VST.auth.guard().then(function (ctx) {
     const cls = ch ? (st.cls === 'ceil' || st.cls === 'floor' ? st.cls : ch.pct > 0.005 ? 'up' : ch.pct < -0.005 ? 'down' : 'ref') : '';
     const tip = $('hm-tip');
     tip.innerHTML =
-      '<div><b>' + sym + '</b> <span class="dim">· ' + EX_LABEL[info.exchange] + ' · ' + esc(info.industry) + '</span></div>' +
+      '<div><b>' + sym + '</b>' + (VST.companyNames && VST.companyNames.get(sym) ? ' ' + esc(VST.companyNames.get(sym)) : '') +
+        ' <span class="dim">· ' + EX_LABEL[info.exchange] + ' · ' + esc(info.industry) + '</span></div>' +
       (ch
         ? '<div>Giá <b class="' + cls + '">' + fmtNum(ch.price) + '</b> <b class="' + cls + '">' + fmtPct(ch.pct) + '</b></div>' +
           '<div class="dim">' + (per.n === 1 ? 'Tham chiếu ' : 'Giá ' + per.n + ' phiên trước ') + fmtNum(ch.base) + (row.rt ? ' · realtime' : '') + '</div>'

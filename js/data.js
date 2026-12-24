@@ -1052,6 +1052,77 @@ window.VST = window.VST || {};
   }
   VST.WarrantSource = WarrantSource;
 
+  // ---------- Tên công ty niêm yết (ô tìm mã, tiêu đề Tổng quan mã) ----------
+  // API finfo VNDirect /v4/stocks (type STOCK, đang niêm yết; 1 lệnh ~1.500 mã, 2 tên miền) → { MÃ: tên ngắn }
+  // (shortName, không có thì companyName bỏ "Công ty Cổ phần"). Lưu localStorage `vst.names.v1` = { at, map }, dùng 7 ngày;
+  // lỗi mạng → giữ bản cũ (hoặc rỗng). VST.companyNames.get(mã) đọc đồng bộ; load() tải khi chưa có / đã cũ.
+  const NAMES_KEY = 'vst.names.v1', NAMES_TTL = 7 * 86400000;
+  function shortCompany(o) {
+    const sn = String((o && o.shortName) || '').trim();
+    if (sn) return sn;
+    return String((o && o.companyName) || '').replace(/^\s*(Công ty|Tổng Công ty|Tập đoàn)\s+(Cổ phần|CP|TNHH)\s*/i, '').trim();
+  }
+  function parseCompanyNames(json) {
+    const map = {};
+    ((json && json.data) || []).forEach(function (o) {
+      const code = String((o && o.code) || '').trim().toUpperCase(), name = shortCompany(o);
+      if (/^[A-Z0-9]{3}$/.test(code) && name) map[code] = name.slice(0, 80);
+    });
+    return map;
+  }
+  const companyNames = (function () {
+    let mem = null, pending = null;
+    function stored() {
+      if (mem) return mem;
+      try { const o = JSON.parse(localStorage.getItem(NAMES_KEY)); if (o && o.map && typeof o.map === 'object') mem = o; } catch (e) { /* bỏ qua */ }
+      return mem;
+    }
+    return {
+      get: function (sym) { const o = stored(); return (o && o.map[String(sym || '').toUpperCase()]) || null; },
+      all: function () { const o = stored(); return (o && o.map) || {}; },
+      // Chữ gõ (không phải mã) → mã có tên công ty khớp: khớp đầu tên trước, rồi tên chứa cụm từ (không dấu, từ 3 ký tự).
+      // allow: { MÃ: true } giới hạn mã được chọn (không truyền = mọi mã có tên). Không khớp → null.
+      find: function (text, allow) {
+        const fold = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/\s+/g, ' ').trim();
+        const q = fold(text), names = this.all();
+        if (q.length < 3) return null;
+        let best = null, bestKey = null;
+        Object.keys(names).forEach(function (s) {
+          if (allow && !allow[s]) return;
+          const n = fold(names[s]), at = n.indexOf(q);
+          if (at < 0) return;
+          // Hạng: khớp đầu tên < đầu một từ < giữa từ; cùng hạng thì tên ngắn hơn (khớp sát hơn), rồi A-Z.
+          const key = [at === 0 ? 0 : n.indexOf(' ' + q) >= 0 ? 1 : 2, n.length, s];
+          if (!bestKey || key[0] < bestKey[0] || (key[0] === bestKey[0] && (key[1] < bestKey[1] || (key[1] === bestKey[1] && s < bestKey[2])))) { best = s; bestKey = key; }
+        });
+        return best;
+      },
+      load: function () {
+        const o = stored();
+        if (o && Date.now() - o.at < NAMES_TTL && Object.keys(o.map).length > 500) return Promise.resolve(o.map);
+        if (pending) return pending;
+        const q = '?q=' + encodeURIComponent('type:STOCK~status:listed') + '&fields=code,shortName,companyName&size=3000';
+        pending = (async function () {
+          for (const base of ['https://api-finfo.vndirect.com.vn/v4/stocks', 'https://finfo-api.vndirect.com.vn/v4/stocks']) {
+            try {
+              const map = parseCompanyNames(await fetchJson(base + q));
+              if (Object.keys(map).length > 500) {
+                mem = { at: Date.now(), map: map };
+                try { localStorage.setItem(NAMES_KEY, JSON.stringify(mem)); } catch (e) { /* đầy bộ nhớ: chỉ giữ trong phiên */ }
+                return map;
+              }
+            } catch (e) { /* thử tên miền sau */ }
+          }
+          return (o && o.map) || {};
+        })();
+        pending.finally(function () { pending = null; });
+        return pending;
+      },
+    };
+  })();
+  VST.companyNames = companyNames;
+  VST.parseCompanyNames = parseCompanyNames;
+
   // Giao dịch khối ngoại theo ngày (một mã, hoặc cả thị trường).
   //   Nguồn chính: API finfo VNDirect /v4/foreigns (trình duyệt gọi được như stock_prices, ratios): bản ghi
   //   { code, floor, type, tradingDate, buyVol, sellVol, buyVal, sellVal, netVol, netVal, totalRoom, currentRoom }, giá trị theo đồng.

@@ -20,7 +20,7 @@
   let current = null;
   const mk = loadMarket(); // thị trường đang chọn trên thanh trên cùng + trang mở gần nhất của từng thị trường
 
-  VST.shell = { open: open, palette: openPalette, help: openHelp, tab: openTab, split: toggleSplit, market: marketByIndex };
+  VST.shell = { open: open, palette: openPalette, help: openHelp, tab: openTab, split: toggleSplit, market: marketByIndex, toast: function (t) { toast(t); } };
 
   // Đồng hồ chuẩn (js/clock.js): đo độ lệch giờ máy so với máy chủ web ngay khi vào và mỗi lần kiểm phiên bản;
   // trang con nhận độ lệch mới qua sự kiện storage.
@@ -1037,6 +1037,9 @@
     let pvOff = false;
     try { pvOff = localStorage.getItem('vst.symPreview') === 'off'; } catch (e) { /* bỏ qua */ }
     list.push({ id: 'preview', label: (pvOff ? 'Bật' : 'Tắt') + ' xem nhanh mã khi rê chuột', hint: 'Thẻ giá nhỏ khi giữ chuột trên mã', words: 'preview xem nhanh hover the gia' });
+    // Cảnh báo giá cổ phiếu đang chờ (js/shell-alerts.js theo dõi nền): mở tab Cảnh báo của Quant để xem, bật lại, xóa.
+    const alertsWaiting = (function () { try { return (JSON.parse(localStorage.getItem('vst.pricealerts.v1')) || []).filter((a) => a && !a.firedAt).length; } catch (e) { return 0; } })();
+    if (isAllowed('quant')) list.push({ id: 'alerts', label: 'Cảnh báo giá' + (alertsWaiting ? ' (' + alertsWaiting + ' đang chờ)' : ''), hint: 'Xem, thêm, bật lại cảnh báo giá cổ phiếu', words: 'canh bao gia alert thong bao' });
     if (VST.shellWatch && VST.shellWatch.toggle) list.push({ id: 'watch', label: (VST.shellWatch.isOpen() ? 'Đóng' : 'Mở') + ' danh mục theo dõi nổi', hint: 'Ngăn bên phải, mọi trang (Alt+W, từ 1200px)', words: 'watchlist danh muc theo doi noi' });
     layouts().forEach((L, i) => list.push({ id: 'layout:' + i, label: 'Bố cục: ' + L.name, hint: 'Mở bố cục đã lưu', words: 'bo cuc layout workspace' }));
     list.push({ id: 'layout-save', label: 'Lưu bố cục hiện tại…', hint: 'Trang, chia đôi, danh mục nổi, mật độ', words: 'bo cuc layout workspace luu save' });
@@ -1236,6 +1239,7 @@
     else if (k === 'layout-save') askLayoutName();
     else if (k === 'layout-del') { const all = layouts(); const L = all[Number(v)]; if (L) { saveLayouts(all.filter((x, i) => i !== Number(v))); toast('Đã xóa bố cục "' + L.name + '".'); } }
     else if (k === 'watch' && VST.shellWatch) VST.shellWatch.toggle();
+    else if (k === 'alerts') open('quant', '?tab=signals');
     else if (k === 'print') { const f = frames[current]; try { f.el.contentWindow.focus(); f.el.contentWindow.print(); } catch (e) { window.print(); } }
     else if (k === 'split') setSplit(v === 'on' ? current : null);
     else if (k === 'pin') pinPage(v);
@@ -1248,6 +1252,17 @@
     }
   }
 
+  // Tên công ty cho ô tìm nhanh (VST.companyNames trong data.js): lần đầu mở ô thì tải nền, xong vẽ lại kết quả.
+  let namesAsked = false;
+  function paletteNames() {
+    if (!VST.companyNames) return null;
+    if (!namesAsked) {
+      namesAsked = true;
+      VST.companyNames.load().then(function () { if (!$('shell-palette').hidden && $('palette-input').value.trim()) renderPalette(true); }).catch(function () {});
+    }
+    return VST.companyNames.all();
+  }
+
   function renderPalette(keepScroll) {
     const uni = VST.universe;
     pal.items = VST.palette.search($('palette-input').value, {
@@ -1256,6 +1271,7 @@
       recent: paletteRecent().filter((r) => r.kind === 'symbol' || (r.id !== current && allowed.some((p) => p.id === r.id))),
       pages: allowed.filter((p) => p.id !== current),
       symbols: uni ? uni.all : [],
+      names: paletteNames(),
       derivatives: VST.config.derivatives.contracts.map((c) => c.symbol),
       popular: popularSymbols(),
       max: 8,

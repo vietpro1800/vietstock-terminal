@@ -60,7 +60,8 @@
   }
 
   // Tóm tắt nến ngày cho thẻ xem nhanh: giá cuối, thay đổi so với phiên trước, % 1 tháng / 3 tháng, KL so với TB 20 phiên. Hàm thuần.
-  function summary(bars) {
+  // share (0–1, mặc định 1): phần KL cả phiên đã khớp nếu nến cuối là phiên đang chạy → KL/TB20 so cùng giờ (KL / share / TB20).
+  function summary(bars, share) {
     const b = (bars || []).filter((x) => x && isFinite(x.close) && x.close > 0);
     if (!b.length) return null;
     const last = b[b.length - 1], prev = b.length > 1 ? b[b.length - 2] : null;
@@ -72,7 +73,8 @@
       time: last.time, close: last.close,
       chg: prev ? last.close - prev.close : null, pct: prev ? pct(prev.close) : null,
       m1: pct(back(21)), m3: pct(back(63)),
-      volRatio: avg > 0 ? (last.volume || 0) / avg : null,
+      volRatio: avg > 0 && !(share < 0.1) ? (last.volume || 0) / (share > 0 && share < 1 ? share : 1) / avg : null,
+      volEst: share > 0 && share < 1,
       closes: b.slice(-63).map((x) => x.close),
     };
   }
@@ -299,18 +301,34 @@
     const left = Math.max(4, Math.min(pvX ? pvX - 24 : r.left, window.innerWidth - w - 4));
     card.style.left = Math.round(left) + 'px'; card.style.top = Math.round(top) + 'px';
   }
+  // Cổ phiếu VN có nến cuối là hôm nay (giờ VN): phần KL cả phiên đã khớp theo đường KL trong ngày VST.VOL_CURVE; còn lại 1.
+  function liveShare(sym, list) {
+    const curve = VST.VOL_CURVE, last = list && list[list.length - 1];
+    if (!curve || !last || !(VST.universe && VST.universe.info && VST.universe.info[sym])) return 1;
+    const now = new Date(Date.now() + 7 * 3600000), day = (t) => new Date(t * 1000 + 7 * 3600000).toISOString().slice(0, 10);
+    if (day(last.time) !== now.toISOString().slice(0, 10)) return 1;
+    const m = now.getUTCHours() * 60 + now.getUTCMinutes();
+    if (m >= curve[curve.length - 1][0]) return 1;
+    if (m <= curve[0][0]) return 0;
+    for (let k = 1; k < curve.length; k++) {
+      const a = curve[k - 1], c = curve[k];
+      if (m <= c[0]) return a[1] + (c[1] - a[1]) * (m - a[0]) / (c[0] - a[0]);
+    }
+    return 1;
+  }
   function renderCard(sym, sm) {
     const info = VST.universe && VST.universe.info && VST.universe.info[sym];
     const d = sm && sm.close >= 1000 ? 0 : 2;
     const path = sm ? spark(sm.closes, 200, 44) : '';
     const tone = sm ? cls(sm.closes.length > 1 ? sm.close - sm.closes[0] : 0) : 'ref';
-    card.innerHTML = '<div class="sym-pv-h"><b>' + esc(sym) + '</b>' + (info ? '<span>' + esc(String(info.exchange || '').toUpperCase() + (info.sector ? ' · ' + info.sector : '')) + '</span>' : '') + '</div>' +
+    const cn = info && VST.companyNames ? VST.companyNames.get(sym) : null;
+    card.innerHTML = '<div class="sym-pv-h"><b>' + esc(sym) + '</b>' + (info ? '<span>' + esc((cn ? cn + ' · ' : '') + String(info.exchange || '').toUpperCase() + (info.sector ? ' · ' + info.sector : '')) + '</span>' : '') + '</div>' +
       (!sm ? '<p class="state-msg is-loading">Đang tải…</p>' :
         '<div class="sym-pv-px"><b class="' + cls(sm.chg) + '">' + fmt(sm.close, d) + '</b><span class="' + cls(sm.chg) + '">' + signed(sm.chg, d) + ' (' + signed(sm.pct, 2) + '%)</span></div>' +
         (path ? '<svg class="sym-pv-sp ' + tone + '" viewBox="0 0 200 44" preserveAspectRatio="none" aria-hidden="true"><path d="' + path + '"/></svg>' : '') +
         '<dl class="sym-pv-st"><div><dt>1 tháng</dt><dd class="' + cls(sm.m1) + '">' + signed(sm.m1, 1) + '%</dd></div>' +
         '<div><dt>3 tháng</dt><dd class="' + cls(sm.m3) + '">' + signed(sm.m3, 1) + '%</dd></div>' +
-        '<div><dt>KL/TB20</dt><dd>' + (sm.volRatio == null ? '–' : fmt(sm.volRatio, 1) + 'x') + '</dd></div></dl>' +
+        '<div><dt>KL/TB20</dt><dd' + (sm.volEst ? ' title="Trong phiên: so với TB20 cùng giờ"' : '') + '>' + (sm.volRatio == null ? '–' : fmt(sm.volRatio, 1) + 'x') + '</dd></div></dl>' +
         (noteOf(sym) ? '<p class="sym-pv-note">' + esc(noteOf(sym).text.slice(0, 160)) + (noteOf(sym).text.length > 160 ? '…' : '') + '</p>' : '') +
         '<p class="sym-pv-f">Phiên ' + new Date(sm.time * 1000 + 7 * 3600000).toISOString().slice(0, 10).split('-').reverse().join('/') + ' · chuột phải để mở menu</p>');
   }
@@ -321,7 +339,8 @@
     if (!card) { card = document.createElement('div'); card.className = 'sym-pv'; card.setAttribute('role', 'tooltip'); document.body.appendChild(card); }
     renderCard(sym, null); card.hidden = false; placeCard(el);
     try {
-      const sm = summary(await bars(sym));
+      const list = await bars(sym);
+      const sm = summary(list, liveShare(sym, list));
       if (my !== pvSeq || pvEl !== el) return;
       if (!sm) { hideCard(); return; }
       renderCard(sym, sm); placeCard(el);
