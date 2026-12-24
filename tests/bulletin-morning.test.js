@@ -52,6 +52,16 @@ test('sau kỳ nghỉ trong nước: cộng dồn các phiên Mỹ đã bỏ l�
   assert.strictEqual(M.since(vn, us.slice(0, 699), '2026-12-23'), null);
   const b = M.build(src({ us: { SPX: us.slice(0, 699) } }));
   assert.ok(!b.blocks.some((x) => x.id === 'link') && /chưa có tin mới/.test(b.blocks[0].text));
+  assert.ok(!/S&P 500/.test(b.headline), 'số Mỹ cũ không lên tiêu đề');
+});
+
+test('sàn Mỹ nghỉ lễ: nói rõ ngày nghỉ', () => {
+  const last = us[698], ld = days[698], next = '2026-12-23';
+  VST.usMarket = { HOLIDAYS: { [days[699]]: 1 } };
+  const b = M.build(src({ us: { SPX: us.slice(0, 699) } }));
+  delete VST.usMarket;
+  assert.ok(last && ld < next);
+  assert.ok(/Sàn Mỹ nghỉ lễ ngày \d{2}\/\d{2} nên chưa có tin mới/.test(b.blocks[0].text), b.blocks[0].text);
 });
 
 test('thống kê phản ứng nhận ra quan hệ cùng chiều', () => {

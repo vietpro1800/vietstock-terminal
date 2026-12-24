@@ -71,10 +71,15 @@ window.VST = window.VST || {};
       const o = [nq && nq.date === spx.date ? 'Nasdaq ' + move(nq.pct) : '', dj && dj.date === spx.date ? 'Dow Jones ' + move(dj.pct) : ''].filter(Boolean);
       s += (o.length ? '; ' + join(o) : '') + '.';
       if (vix && vix.date === spx.date) s += ' Chỉ số sợ hãi VIX ở ' + nf(vix.price, 1) + ' (' + pc(vix.pct, 1) + '), ' + (vix.price >= 30 ? 'mức căng thẳng cao' : vix.price >= 20 ? 'cao hơn bình thường' : vix.price >= 15 ? 'ở mức bình thường' : 'thị trường khá yên tâm') + '.';
-      const mv = since(d.vn, us.SPX, d.date);
-      if (mv == null && d.vn && d.vn.length) s += ' Phiên này đã có trước phiên trong nước gần nhất, chưa có tin mới từ Phố Wall.';
+      const mv = since(d.vn, us.SPX, d.date), stale = mv == null && d.vn && d.vn.length;
+      if (stale) {
+        // Không có phiên Mỹ mới: nếu là vì sàn Mỹ nghỉ lễ (lịch NYSE trong js/us-market.js) thì nói rõ.
+        const hol = Object.keys((VST.usMarket && VST.usMarket.HOLIDAYS) || {}).filter((k) => k > spx.date && k < d.date).sort();
+        s += hol.length ? ' Sàn Mỹ nghỉ lễ ngày ' + hol.map((k) => dm(k)).join(', ') + ' nên chưa có tin mới từ Phố Wall.'
+          : ' Phiên này đã có trước phiên trong nước gần nhất, chưa có tin mới từ Phố Wall.';
+      }
       add('us', 'Chứng khoán Mỹ', s);
-      heads.push('S&P 500 ' + move(spx.pct));
+      if (!stale) heads.push('S&P 500 ' + move(spx.pct)); // số cũ đã nói ở bản tin trước, không đưa lên tiêu đề
       lk = link(d.vn, us.SPX, mv);
     }
 
