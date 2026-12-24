@@ -133,7 +133,7 @@
     box.hidden = true;
     box.innerHTML = '<div class="swl-head"><b>Danh mục theo dõi</b><span class="swl-live dim"></span>' +
       '<button type="button" class="swl-x" data-act="close" title="Đóng (Alt+W)" aria-label="Đóng danh mục">×</button></div>' +
-      '<form class="swl-add" autocomplete="off"><input class="input" maxlength="40" placeholder="Thêm mã, vd. HPG" aria-label="Thêm mã vào danh mục" spellcheck="false">' +
+      '<form class="swl-add" autocomplete="off"><input class="input" maxlength="600" placeholder="Thêm mã, vd. HPG" title="Gõ mã hoặc tên công ty; dán nhiều mã cách nhau bằng dấu phẩy để thêm cả danh sách" aria-label="Thêm mã vào danh mục" spellcheck="false">' +
         '<button type="submit" class="btn btn-sm">Thêm</button></form>' +
       '<div class="swl-scroll"><table class="swl-table"><thead><tr><th>Mã</th><th class="num">Giá</th><th class="num">%</th><th></th></tr></thead><tbody></tbody></table></div>' +
       '<p class="swl-foot dim">Bấm mã để mở Đồ thị kỹ thuật · chuột phải để xem thêm.</p>';
@@ -144,6 +144,20 @@
       let v = inp.value.trim().toUpperCase();
       // Gõ tên công ty ("hoa phat") khi chữ gõ không phải mã cổ phiếu VN đã biết → mã khớp.
       const info = VST.universe && VST.universe.info;
+      // Dán cả danh sách ("HPG, FPT, VNM"): thêm mọi mã hợp lệ lên đầu theo thứ tự dán.
+      const WS = VST.watchStore;
+      const parts = WS ? WS.split(inp.value, (w) => !!(info && info[w.toUpperCase()])) : null;
+      if (parts) {
+        const syms = parts.map(function (p) {
+          let x = p.trim().toUpperCase();
+          if (info && VST.companyNames && !info[x.replace(/\s+/g, '')]) { const n = VST.companyNames.find(p, info); if (n) x = n; }
+          return x;
+        }).filter((x) => RE.test(x));
+        const r = WS.addFront(read(), syms);
+        if (!r.added.length) { inp.setCustomValidity(syms.length ? 'Các mã này đã có trong danh mục.' : 'Không có mã hợp lệ.'); inp.reportValidity(); setTimeout(() => inp.setCustomValidity(''), 1500); return; }
+        write(r.list); inp.value = '';
+        return;
+      }
       if (info && VST.companyNames && !info[v.replace(/\s+/g, '')]) { const byName = VST.companyNames.find(inp.value, info); if (byName) v = byName; }
       if (!RE.test(v)) { inp.focus(); return; }
       const r = add(read(), v);
