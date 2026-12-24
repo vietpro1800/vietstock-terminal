@@ -72,6 +72,7 @@ test('24/11 nghỉ hằng năm từ 2026; Tết 2027 theo lịch công bố', fu
 
 test('countdown, vnTime', function () {
   eq(C.countdown(65000), '01:05'); eq(C.countdown(3 * 3600000 + 61000), '3:01:01'); eq(C.countdown(-5), '00:00');
+  eq(C.countdown(71 * 3600000 - 11000), '2 ngày 22:59:49'); eq(C.countdown(24 * 3600000), '1 ngày 0:00:00');
   eq(C.vnTime(vn('2026-12-15T09:07:03')), '09:07:03');
 });
 
