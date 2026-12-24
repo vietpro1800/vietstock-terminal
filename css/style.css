@@ -2798,6 +2798,9 @@ body.fa .notice { margin: 6px var(--gutter) 0; }
 }
 .wl-add:hover { border-color: var(--fa-tab); color: var(--fa-tab); }
 .wl-msg { margin: 0 0 6px; font-size: 12px; color: var(--down); }
+.wl-msg.ok { color: var(--fa-dim); }
+.wl-copy { color: var(--fa-dim); }
+.wl-copy svg { display: block; margin: auto; }
 .board .wl-x { width: 28px; padding: 0; text-align: center; }
 .wl-del {
   width: 28px; height: 28px; border: 0; border-radius: 6px; background: transparent; color: var(--fa-dim);

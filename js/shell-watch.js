@@ -18,7 +18,7 @@
       return { symbol: s, price: x.price == null ? null : x.price, chg: x.chg == null ? null : x.chg, pct: x.pct == null ? null : x.pct };
     });
   }
-  // Danh mục đọc từ localStorage (đã dọn): mã hợp lệ, không trùng, tối đa 50.
+  // Danh mục đọc từ localStorage (đã dọn): mã hợp lệ, không trùng, tối đa 100.
   function clean(list) {
     const out = [];
     (Array.isArray(list) ? list : []).forEach(function (s) {

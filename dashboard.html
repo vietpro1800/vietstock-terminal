@@ -132,8 +132,9 @@
               <span class="unit">Giá: nghìn đồng</span>
             </div>
             <form id="wl-form" class="wl-form" autocomplete="off">
-              <input id="wl-input" type="text" list="symbol-list" maxlength="40" placeholder="Thêm mã, ví dụ HPG" title="Gõ mã hoặc tên công ty, ví dụ HPG hoặc hoa phat" aria-label="Thêm mã vào danh mục theo dõi" autocapitalize="characters" spellcheck="false">
+              <input id="wl-input" type="text" list="symbol-list" maxlength="600" placeholder="Thêm mã, ví dụ HPG" title="Gõ mã hoặc tên công ty, ví dụ HPG hoặc hoa phat. Dán nhiều mã cách nhau bằng dấu phẩy để thêm cả danh sách" aria-label="Thêm mã vào danh mục theo dõi" autocapitalize="characters" spellcheck="false">
               <button type="submit" class="wl-add" title="Thêm vào danh mục" aria-label="Thêm vào danh mục">+</button>
+              <button type="button" id="wl-copy" class="wl-add wl-copy" title="Sao chép danh sách mã (dán vào ô này trên máy khác để thêm cả danh sách)" aria-label="Sao chép danh sách mã"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>
             </form>
             <p id="wl-msg" class="wl-msg" hidden></p>
             <div class="board-scroll">
