@@ -79,6 +79,17 @@ test('palette: gõ mã → Đồ thị + Phân tích, mã khớp đúng lên đ�
   eq(pl.search('vn30f', SRC)[0].id, 'VN30F1M', 'phái sinh');
 });
 
+test('palette: mã thị trường khác (src.world) xếp sau mã Việt Nam, mở Đồ thị kỹ thuật', function () {
+  const world = (q) => (/^aa|appl/i.test(q) ? [{ symbol: 'AAPL', name: 'Apple Inc.' }] : /^hp/i.test(q) ? [{ symbol: 'HPQ', name: 'HP Inc.' }, { symbol: 'HPE', name: 'HPE' }, { symbol: 'HPW', name: 'W' }] : []);
+  const src = Object.assign({}, SRC, { world: world });
+  const a = pl.search('apple', src);
+  eq(a[0].id, 'AAPL'); eq(a[0].url, 'dashboard.html?symbol=AAPL'); eq(a[0].hint, 'Apple Inc.');
+  const h = pl.search('hp', src).filter((x) => x.kind === 'symbol').map((x) => x.id);
+  eq(h.indexOf('HPQ') > h.indexOf('HPG'), true, 'mã Việt Nam trước');
+  eq(h.indexOf('HPW'), -1, 'đã có mã Việt Nam thì thêm tối đa 2 mã khác');
+  eq(pl.search('a', src).filter((x) => x.id === 'AAPL').length, 0, 'dưới 2 ký tự');
+});
+
 test('palette: mã phổ biến lên trước mã ít giao dịch', function () {
   const r = VST.palette.search('hp', { pages: [], symbols: ['HPA', 'HPB', 'HPG', 'HPX'], popular: ['HPG'] });
   eq(r[0].id, 'HPG');

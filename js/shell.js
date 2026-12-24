@@ -1032,6 +1032,7 @@
     pal.index = 0;
     renderPalette();
     $('palette-input').focus();
+    loadWorld();
   }
 
   function closePalette() {
@@ -1309,6 +1310,35 @@
     return VST.companyNames.all();
   }
 
+  // Mã Mỹ, Forex, vàng, coin cho ô tìm nhanh: tải js/assets.js + js/us-universe.js lần đầu mở ô (khung không cần chúng lúc khởi động).
+  let worldLoading = false;
+  function loadWorld() {
+    if (worldLoading || (VST.assets && VST.usUniverse)) return;
+    worldLoading = true;
+    const cur = document.querySelector('script[src*="js/palette.js"]');
+    const v = cur ? (/\?v=[^&"]*/.exec(cur.getAttribute('src')) || [''])[0] : '';
+    let left = 0;
+    ['js/us-universe.js', 'js/assets.js'].forEach(function (src) {
+      if (src === 'js/assets.js' ? VST.assets : VST.usUniverse) return;
+      left++;
+      const el = document.createElement('script');
+      el.src = src + v;
+      el.onload = function () { if (--left === 0 && !$('shell-palette').hidden && $('palette-input').value.trim()) renderPalette(); };
+      el.onerror = function () { worldLoading = false; };
+      document.head.appendChild(el);
+    });
+  }
+  function paletteWorld(q) {
+    const A = VST.assets;
+    if (!A) return [];
+    if (!pal.world) pal.world = A.catalog({}).filter((a) => a.type !== 'stock' && a.type !== 'index' && a.type !== 'deriv');
+    // Chỉ giữ mã bắt đầu bằng chữ gõ hoặc tên có từ bắt đầu bằng chữ gõ ("vic" không kéo theo "Analog Devices").
+    const f = VST.palette.fold, fq = ' ' + f(q), code = String(q).toUpperCase().replace(/[^A-Z0-9]/g, '');
+    return A.search(q, pal.world, { max: 6 }).filter(function (a) {
+      return (code && a.symbol.indexOf(code) === 0) || (' ' + f(a.name).replace(/[\/()]+/g, ' ')).indexOf(fq) >= 0;
+    }).slice(0, 3);
+  }
+
   function renderPalette(keepScroll) {
     const uni = VST.universe;
     pal.items = VST.palette.search($('palette-input').value, {
@@ -1318,6 +1348,7 @@
       pages: allowed.filter((p) => p.id !== current),
       symbols: uni ? uni.all : [],
       names: paletteNames(),
+      world: paletteWorld,
       derivatives: VST.config.derivatives.contracts.map((c) => c.symbol),
       popular: popularSymbols(),
       max: 8,
