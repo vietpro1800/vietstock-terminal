@@ -2975,6 +2975,7 @@ body.shell {
 .shell-nav {
   flex: 1 1 auto; display: flex; min-width: 0;
   overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  scroll-padding-inline: 36px; /* tab đang mở cuộn vào giữa vùng rõ, không nằm dưới mép mờ 32px */
 }
 .shell-nav::-webkit-scrollbar { display: none; }
 /* Còn tab bị khuất bên trái/phải → mép đó mờ dần (js/shell.js gắn class can-l / can-r). */
