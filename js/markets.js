@@ -106,8 +106,25 @@
     const c = A.canonical(s, function () { return false; }, def.prefer) || s.toUpperCase();
     if (has(def, c)) return c;
     // Chứng khoán Mỹ: gõ tên công ty ("apple" → AAPL) khi chữ gõ không phải mã.
-    const n = def.prefer === 'us' && A.usByName ? A.usByName(s) : null;
+    const n = def.prefer === 'us' && A.usByName ? A.usByName(s) : byName(def, s);
     return n && has(def, n) ? n : null;
+  }
+  // Forex & Vàng, Coin: tìm theo tên trong danh sách mã của thị trường ("bitcoin" → BTCUSD, "yên nhật" → USDJPY, "bảng anh" → GBPUSD):
+  // tên bắt đầu bằng chữ gõ, rồi tới một từ trong tên; cùng mức thì lấy mã đứng trước (cặp chính, coin vốn hóa lớn). Từ 3 ký tự.
+  function byName(def, text) {
+    const A = assets();
+    const fold = function (x) { return String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, ' ').trim(); };
+    const q = fold(text);
+    if (!A || q.length < 3 || !def.universes || !def.universes.length) return null;
+    const u = def.universes.filter(function (x) { return x.id === 'all'; })[0] || def.universes[def.universes.length - 1];
+    let best = null, rank = 9;
+    (u.symbols() || []).forEach(function (sym) {
+      const w = A.world(sym), parts = String((w && w.name) || '').split('/').map(fold).filter(Boolean); // "Đô la Mỹ / Yên Nhật": xét từng vế
+      if (!parts.length) return;
+      const r = Math.min.apply(null, parts.map(function (n) { return n === q ? 0 : n.indexOf(q) === 0 ? 1 : (' ' + n).indexOf(' ' + q) >= 0 ? 2 : 9; }));
+      if (r < rank) { best = sym; rank = r; }
+    });
+    return best;
   }
 
   // Có khối lượng thật (Binance, chứng khoán Mỹ trừ chỉ số) hay chỉ giá đóng cửa (ECB, FRED).
