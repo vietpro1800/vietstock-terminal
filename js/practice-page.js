@@ -318,7 +318,7 @@ VST.auth.guard().then(function (ctx) {
     const only = quiz.ids || quiz.sub;
     $('prq-groups').hidden = opts.kind !== 'pattern' && !only;
     $('prq-groups').innerHTML = only ? '<button type="button" class="active" data-do="unfocus" title="Trở về mọi câu">' + esc(quiz.focus || 'Đang luyện riêng') + ' ×</button>' : [{ id: '', label: 'Mọi nhóm' }].concat(Q.GROUPS).map((g) => '<button type="button" data-group="' + g.id + '"' + (g.id === opts.group ? ' class="active"' : '') + '>' + esc(g.label) + '</button>').join('');
-    $('prq-score').innerHTML = quiz.n ? 'Lần này đúng <b>' + quiz.ok + '/' + quiz.n + '</b> câu' : 'Bấm đáp án, hoặc phím 1 đến 4. Enter để sang câu sau.';
+    $('prq-score').innerHTML = quiz.n ? 'Lần này đúng <b>' + quiz.ok + '/' + quiz.n + '</b> câu' : 'Bấm đáp án, hoặc phím 1 đến ' + (q && q.options ? q.options.length : 4) + '. Enter để sang câu sau.';
     if (!q) {
       pane.classList.remove('no-chart');
       $('prq-cover').innerHTML = quiz.busy ? wait('Đang chọn câu hỏi…') : quiz.err ? failed(quiz.err, 'ask') : '';
