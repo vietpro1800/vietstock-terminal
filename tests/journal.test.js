@@ -111,6 +111,9 @@ test('nhập sao kê, file lượt mua bán, file lạ', () => {
   eq(r.fills.length, 2); eq(r.bad.length + 0, 0); eq(r.fills[0].side, 'B'); eq(r.fills[1].fee, 68750); eq(J.build(r.fills, S).trades.length, 1);
   r = J.parseCsv('Mã,Chiều,Ngày mở,Giá mở,Ngày đóng,Giá đóng,Số lượng,Lãi/lỗ (đ),Lãi/lỗ (%),Lý do\nHPG,Mua,2026-11-02,25,2026-11-20,27,1000,1,1,Chốt lời\nFPT,Mua,2026-11-02,100,Chưa đóng,101,100,1,1,', []);
   eq(r.fills.length, 3); eq(r.round, true); const b = J.build(r.fills, S); eq(b.trades.length, 1); eq(b.open.length, 1); near(b.trades[0].avgOut, 27, 1e-9);
+  // Sổ lệnh có cột "Loại lệnh" (LO/MP) trước cột "Mua/Bán", và cả "Khối lượng" (đặt) lẫn "KL khớp".
+  r = J.parseCsv('Ngày giao dịch;Mã CK;Loại lệnh;Mua/Bán;Khối lượng;KL khớp;Giá đặt;Giá khớp;Trạng thái\n12/12/2026;HPG;LO;Mua;2.000;1.000;27.600;27.500;Khớp một phần\n13/12/2026;FPT;MP;Bán;500;500;0;130.000;Đã khớp', []);
+  eq(r.bad.length, 0); eq(r.fills.map((f) => f.side + f.qty + '@' + f.price).join(), 'B1000@27.5,S500@130');
   assert(J.parseCsv('a,b\n1,2', []).error); assert(J.parseCsv('', []).error);
   r = J.parseCsv('Ngày\tMã\tLoại\tKhối lượng\tGiá\n1/12/2026\tHPG\tMua\t100\t\n1/12/2026\tHPG\t?\t100\t25', []); eq(r.bad.length, 2);
   // Sổ lệnh có lệnh hủy / chưa khớp: bỏ qua, không phải dòng lỗi.
