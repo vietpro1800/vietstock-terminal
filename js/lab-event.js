@@ -107,7 +107,7 @@
         tipMore: function (x) { const z = s.path.filter(function (r) { return r.k === x; })[0]; return z && z.s ? '<span><i>Nửa số lần</i>' + F.signed(z.s.p25, 1) + ' … ' + F.signed(z.s.p75, 1) + '</span>' : ''; }, h: 280, label: 'Đường giá trung vị quanh thời điểm xảy ra' });
       if (ev && ev.n >= 8) C.hist(q('hist'), { bins: C.binOf(s.events.map(function (e) { return e.fwd[cur.h]; }).filter(function (v) { return v != null; }), Math.min(24, Math.max(8, Math.round(Math.sqrt(ev.n) * 1.8)))), fmt: F.axis, h: 230, label: 'Phân bố lợi suất' });
       q('csv').onclick = function () {
-        VST.lab.download(st.sym + '-roi-sao-nua.csv', '﻿Ngày,Giá,' + P.HORIZONS.map(function (h) { return 'Sau ' + h + ' phiên (%)'; }).join(',') + '\n' + s.events.map(function (e) { return [S.fmtDay(e.day), e.close].concat(P.HORIZONS.map(function (h) { return e.fwd[h] == null ? '' : (e.fwd[h] * 100).toFixed(2); })).join(','); }).join('\n'));
+        VST.lab.download(st.sym + '-roi-sao-nua_' + new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10) + '.csv', '﻿Ngày,Giá,' + P.HORIZONS.map(function (h) { return 'Sau ' + h + ' phiên (%)'; }).join(',') + '\n' + s.events.map(function (e) { return [S.fmtDay(e.day), e.close].concat(P.HORIZONS.map(function (h) { return e.fwd[h] == null ? '' : (e.fwd[h] * 100).toFixed(2); })).join(','); }).join('\n'));
       };
     }
     return {};

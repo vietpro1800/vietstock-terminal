@@ -189,7 +189,7 @@
         .concat(last.r.trades.map((t) => { const p = o.patterns.find((x) => x.id === t.id); return [o.display(t.s), p ? p.label : t.id, o.date(t.t0), o.date(t.t1), f(t.buy, 5), f(t.sell, 5), t.held, f(t.ret * 100, 2), f(t.pnl, 0), WHY[t.why]]; }));
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map((r) => r.map(q).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
-      a.download = 'chay-thu-mau-hinh' + (MK ? '-' + MK.id : '') + '.csv';
+      a.download = 'chay-thu-mau-hinh' + (MK ? '-' + MK.id : '') + '_' + new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10) + '.csv';
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     }

@@ -746,7 +746,7 @@ VST.auth.guard().then(function (ctx) {
     const blob = new Blob([scr.toCsv(rows, csvCols)], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'XepHang_' + (state.kind === 'bank' ? 'NganHang' : 'DoanhNghiep') + '.csv';
+    a.download = 'XepHang_' + (state.kind === 'bank' ? 'NganHang' : 'DoanhNghiep') + '_' + new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10) + '.csv';
     document.body.appendChild(a);
     a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);

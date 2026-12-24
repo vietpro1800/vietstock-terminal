@@ -371,7 +371,7 @@ VST.auth.guard().then(function (ctx) {
   }
   function csv() {
     const N = (v) => (v * 100).toFixed(2), rows = [['Mã', 'Từ', 'Đến', 'Số phiên', 'Bài làm %', 'Mua rồi giữ %', 'Chênh lệch %', 'Sụt giảm %', 'Số lệnh', 'Lệnh lãi', 'Ngày tập']].concat(runs.map((x) => [x.sym, day(x.from), day(x.to), x.len, N(x.ret), N(x.hold), N(x.ret - x.hold), N(x.dd || 0), x.trades || 0, x.wins || 0, day(x.at / 1000)]));
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map((r) => r.join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' })); a.download = 'luyen-doc-do-thi.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.map((r) => r.join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' })); a.download = 'luyen-doc-do-thi_' + new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10) + '.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
 
   // ==================== Tab, nút, phím ====================
