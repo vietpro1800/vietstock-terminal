@@ -147,5 +147,18 @@ test('toggleSaved / cleanSaved / markRead: lưu tin đọc sau, đánh dấu đ�
   eq(rd.markRead(many, 'https://new.vn').length, rd.READ_MAX);
 });
 
+test('mục Mã theo dõi: tin nhắc tới mã hoặc tên thương hiệu', function () {
+  const items = [
+    { title: 'HPG báo lãi quý 4', summary: '', source: 'A', sourceId: 'a', cats: ['stock'] },
+    { title: 'Hòa Phát mở rộng Dung Quất', summary: '', source: 'A', sourceId: 'a', cats: ['corp'] },
+    { title: 'Cổ phiếu HPGX tăng', summary: '', source: 'A', sourceId: 'a', cats: ['stock'] },
+    { title: 'Vingroup ra mắt', summary: 'Tin khác', source: 'B', sourceId: 'b', cats: ['corp'] },
+  ];
+  const r = rd.filter(items, { cat: 'watch', watch: ['HPG'], names: { HPG: 'hoa phat' } });
+  eq(r.map((x) => x.title).join('|'), 'HPG báo lãi quý 4|Hòa Phát mở rộng Dung Quất');
+  eq(rd.filter(items, { cat: 'watch', watch: [], names: {} }).length, 0);
+  eq(rd.mentions(items[3], ['VIC'], { VIC: 'vingroup' }), true);
+});
+
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);

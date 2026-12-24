@@ -10,6 +10,7 @@ VST.auth.guard().then(function (ctx) {
   const CAT_LABEL = {};
   rcfg.categories.forEach((c) => { CAT_LABEL[c.id] = c.label; });
   CAT_LABEL.saved = 'Đã lưu';
+  CAT_LABEL.watch = 'Mã theo dõi';
   const MINE_KEY = 'vst.reader.saved.v1'; // { saved: [tin gọn], read: [link] }
 
   const feeds = new VST.FeedSource({ proxies: rcfg.proxies, cacheMs: rcfg.cacheMinutes * 60000 });
@@ -39,6 +40,7 @@ VST.auth.guard().then(function (ctx) {
   VST.auth.mountUserBar($('user-bar'), ctx.profile, 'reader');
   buildControls();
   load(false);
+  if (state.cat === 'watch') loadNames();
   setInterval(function () { if (!state.loading) load(true); }, rcfg.refreshMs);
   setInterval(renderList, 60000); // cập nhật "x phút trước"
 
@@ -47,6 +49,7 @@ VST.auth.guard().then(function (ctx) {
   function buildControls() {
     $('rd-cats').innerHTML = rcfg.categories.map((c) =>
       '<button type="button" data-cat="' + c.id + '">' + esc(c.label) + '</button>').join('') +
+      '<button type="button" data-cat="watch" title="Tin nhắc tới mã trong danh mục theo dõi (Bảng giá, Đồ thị kỹ thuật)">★ Mã theo dõi</button>' +
       '<button type="button" data-cat="saved">★ Đã lưu <span id="rd-saved-n" class="count"></span></button>';
     $('rd-list').addEventListener('click', function (e) {
       const btn = e.target.closest('.rd-save');
@@ -74,6 +77,7 @@ VST.auth.guard().then(function (ctx) {
       state.shown = rcfg.pageSize;
       savePrefs();
       render();
+      if (state.cat === 'watch') loadNames();
       listTop();
       b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     });
@@ -198,6 +202,20 @@ VST.auth.guard().then(function (ctx) {
   // ---------- Hiển thị ----------
 
   // Từ gõ là mã cổ phiếu 3 ký tự có tên công ty → tên gọi ngắn ("hpg" → ["hoa phat"]).
+  // Tên công ty (để khớp tin ghi "Hòa Phát" với mã HPG): tải một lần, xong thì lọc lại.
+  function loadNames() {
+    if (VST.companyNames) VST.companyNames.load().then(function () { if (state.cat === 'watch') render(); }).catch(function () {});
+  }
+  // Mục "Mã theo dõi": cổ phiếu VN trong danh mục chung (js/watch-store.js) và tên thương hiệu của từng mã ("hoa phat").
+  function watchOpts() {
+    if (state.cat !== 'watch') return {};
+    const info = VST.universe && VST.universe.info;
+    const syms = VST.watchStore ? VST.watchStore.list().filter((s) => (info ? info[s] : /^[A-Z0-9]{3}$/.test(s))) : [];
+    const names = {};
+    if (VST.companyNames) syms.forEach((s) => { const b = rd.brand(VST.companyNames.get(s)); if (b) names[s] = b; });
+    return { watch: syms, names: names };
+  }
+
   function brandOf(term) {
     if (!/^[a-z0-9]{3}$/.test(term) || !VST.companyNames) return null;
     const b = rd.brand(VST.companyNames.get(term));
@@ -212,7 +230,7 @@ VST.auth.guard().then(function (ctx) {
     });
 
     const isSaved = state.cat === 'saved';
-    const inCat = rd.filter(isSaved ? state.saved : state.items, { cat: isSaved ? 'all' : state.cat });
+    const inCat = rd.filter(isSaved ? state.saved : state.items, Object.assign({ cat: isSaved ? 'all' : state.cat }, watchOpts()));
     const counts = {};
     inCat.forEach((it) => { counts[it.sourceId] = (counts[it.sourceId] || 0) + 1; });
     rcfg.sources.forEach(function (s) {
@@ -233,7 +251,7 @@ VST.auth.guard().then(function (ctx) {
     const sources = new Set(rcfg.sources.filter((s) => !state.off.has(s.id)).map((s) => s.id));
     const isSaved = state.cat === 'saved';
     const hits = isSaved ? rd.filter(state.saved, { q: state.q, alias: brandOf })
-      : rd.filter(state.items, { cat: state.cat, sources: sources, q: state.q, alias: brandOf });
+      : rd.filter(state.items, Object.assign({ cat: state.cat, sources: sources, q: state.q, alias: brandOf }, watchOpts()));
     const page = hits.slice(0, state.shown);
     const savedSet = new Set(state.saved.map((x) => x.link));
     const readSet = new Set(state.read);
@@ -248,6 +266,7 @@ VST.auth.guard().then(function (ctx) {
     } else {
       $('rd-summary').textContent = hits.length
         ? hits.length + ' tin' + (state.cat !== 'all' ? ' mục ' + CAT_LABEL[state.cat] : '') + (state.q.trim() ? ' khớp “' + state.q.trim() + '”' : '')
+        : state.cat === 'watch' && !state.q.trim() ? 'Chưa có tin nào nhắc tới mã trong danh mục theo dõi.'
         : 'Không có tin phù hợp. Thử chuyên mục khác, bật thêm báo hoặc đổi từ khóa.';
     }
 
