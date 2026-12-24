@@ -25,6 +25,7 @@ test('link tới trang và tab có thật, bài luyện có thật', () => {
 test('tìm không dấu, tên đúng lên đầu', () => {
   ok(T.search('rsi')[0].id === 'rsi'); ok(T.search('cat lo')[0].id === 'stop'); ok(T.search('CỐC TAY CẦM')[0].id === 'p-cupHandle'); ok(T.search('stop loss')[0].id === 'stop'); ok(T.search('p/e')[0].id === 'pe');
   ok(T.search('zzzzz').length === 0); ok(T.search('', 'risk').every((t) => t.g === 'risk'));
+  ok(T.search('pe')[0].id === 'pe', 'pe → P/E trước Supertrend'); ok(T.search('t2')[0].id === 't2' || T.search('t2')[0].name === 'T+2'); ok(T.search('het room')[0].id === 'room'); ok(T.search('vcp').length > 0, 'vcp');
 });
 test('hình minh họa: đủ cho mẫu giá và mẫu nến, nến hợp lệ', () => {
   P.LIST.filter((p) => p.group === 'price' || p.group === 'candle').forEach((p) => ok(/^<svg/.test(T.sketch(p.id)) && !/NaN/.test(T.sketch(p.id)), 'thiếu hình ' + p.id));

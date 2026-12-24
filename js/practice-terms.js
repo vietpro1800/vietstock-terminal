@@ -72,6 +72,7 @@
     ['vnindex', 'flow', 'VN-Index', 'chỉ số vn30 hnx upcom', 'Chỉ số của mọi cổ phiếu trên HOSE, tính theo vốn hóa nên mã lớn kéo chỉ số nhiều hơn. VN30 là 30 mã lớn, thanh khoản cao.', 'Chỉ số tăng mà đa số mã giảm là chuyện thường gặp.', OV],
     ['breadth', 'flow', 'Độ rộng thị trường', 'breadth advance decline số mã tăng giảm', 'So số mã tăng với số mã giảm. Chỉ số lập đỉnh mà ít mã tăng theo là dấu hiệu đà tăng hẹp dần.', '', OV],
     ['foreign', 'flow', 'Khối ngoại mua bán ròng', 'nước ngoài net buy', 'Giá trị nhà đầu tư nước ngoài mua trừ đi bán. Có ảnh hưởng tâm lý, nhưng họ có thể bán ròng nhiều tháng mà giá vẫn tăng.', '', OV],
+    ['room', 'flow', 'Room ngoại', 'room nước ngoài tỷ lệ sở hữu tối đa foreign ownership limit hết room', 'Tỷ lệ cổ phần tối đa mà nhà đầu tư nước ngoài được nắm giữ ở một công ty, thường 49% hoặc 30% với ngân hàng. Phần còn được mua gọi là room còn lại.', 'Mã đã hết room thì nhà đầu tư nước ngoài chỉ mua được khi có nhà đầu tư nước ngoài khác bán ra.', OV],
     ['prop', 'flow', 'Tự doanh', 'proprietary trading', 'Công ty chứng khoán mua bán bằng tiền của chính họ. Một phần là để phòng hộ chứng quyền, nên không phải lúc nào cũng là nhận định về giá.', '', ['reader.html', 'Đọc tin thị trường']],
     ['rotation', 'flow', 'Luân chuyển dòng tiền', 'sector rotation ngành', 'Tiền rời nhóm này sang nhóm khác trong khi chỉ số chung có thể đứng yên.', '', ['heatmap.html', 'Mở Bản đồ dòng tiền']],
     ['distday', 'flow', 'Ngày phân phối', 'distribution day o’neil', 'Phiên chỉ số giảm từ 0,2% với khối lượng cao hơn phiên trước. Nhiều ngày như vậy trong vài tuần thường gặp trước các nhịp giảm.', '', OV],
@@ -167,7 +168,8 @@
     const out = [];
     l.forEach(function (t, i) {
       const n = plain(t.name), a = plain(t.aka), x = plain(t.text + ' ' + t.more), w = s.split(' ');
-      const r = n === s ? 0 : n.indexOf(s) === 0 ? 1 : (' ' + n + ' ' + a).indexOf(' ' + s) >= 0 ? 2 : n.indexOf(s) >= 0 || a.indexOf(s) >= 0 ? 3 : w.every((y) => (n + ' ' + a).indexOf(y) >= 0) ? 4 : s.length > 2 && x.indexOf(s) >= 0 ? 5 : -1;
+      const nk = n.replace(/[^a-z0-9]+/g, ''), sk = s.replace(/[^a-z0-9]+/g, ''); // "pe" khớp "P/E", "t2" khớp "T+2"
+      const r = n === s || (sk && nk === sk) ? 0 : n.indexOf(s) === 0 ? 1 : (' ' + n + ' ' + a).indexOf(' ' + s) >= 0 ? 2 : n.indexOf(s) >= 0 || a.indexOf(s) >= 0 ? 3 : w.every((y) => (n + ' ' + a).indexOf(y) >= 0) ? 4 : s.length > 2 && x.indexOf(s) >= 0 ? 5 : -1;
       if (r >= 0) out.push([r, i, t]);
     });
     return out.sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((q2) => q2[2]);
