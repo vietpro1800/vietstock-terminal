@@ -7187,5 +7187,6 @@ select.crs-in { flex-basis: 92px; width: 92px; }
    Các ô nhỏ dưới đây dùng 16px khi điều khiển bằng chạm; máy tính giữ cỡ chữ gọn như cũ. */
 @media (hover: none) and (pointer: coarse) {
   :root body :is(#tf-more, #chart-type, #layout-sel, #wl-input, .cmp-form input, .cmp-form select, .pb-sector, .mf-scope, #hm-scope,
-    .hm-find .input, #cwt-text, #cwb-text, #mc-dlg-cmp, #cr-al-op, #cr-al-val, #tv-person, .crs-in) { font-size: 16px; }
+    .hm-find .input, #cwt-text, #cwb-text, #mc-dlg-cmp, #cr-al-op, #cr-al-val, #tv-person, .crs-in,
+    .input, .pbd-alert-row select, .pbd-alert-row input, .cwd-terms textarea) { font-size: 16px; }
 }

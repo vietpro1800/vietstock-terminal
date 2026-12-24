@@ -39,7 +39,7 @@ ok(css.indexOf('.ob-trades th { padding-left: 3px') > css.indexOf('.ob-book td, 
 {
   const m = /@media \(hover: none\) and \(pointer: coarse\) \{\s*:root body :is\(([^)]*)\) \{ font-size: 16px; \}/.exec(css);
   ok(m, 'có quy tắc 16px cho ô nhập trên màn chạm');
-  ['#tf-more', '#wl-input', '.pb-sector', '.mf-scope', '.hm-find .input', '#cwt-text', '#mc-dlg-cmp', '#cr-al-val', '#tv-person', '.crs-in'].forEach((s) => ok(m && m[1].indexOf(s) >= 0, 'ô ' + s + ' 16px trên màn chạm'));
+  ['#tf-more', '#wl-input', '.pb-sector', '.mf-scope', '.hm-find .input', '#cwt-text', '#mc-dlg-cmp', '#cr-al-val', '#tv-person', '.crs-in', '.input', '.pbd-alert-row input', '.cwd-terms textarea'].forEach((s) => ok(m && m[1].indexOf(s) >= 0, 'ô ' + s + ' 16px trên màn chạm'));
 }
 if (fail) { console.error(fail + ' lỗi'); process.exit(1); }
 console.log('Tất cả đạt.');
