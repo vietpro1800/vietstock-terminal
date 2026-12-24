@@ -44,6 +44,13 @@ test('describe: câu ngắn tiếng Việt', function () {
   eq(A.describe(A.clean({ symbol: 'HPG', op: 'pctDown', value: 3 })), 'HPG Giảm từ 3,00%');
 });
 
+test('parseVn, stockValue: số gõ kiểu Việt cho ô mức giá', function () {
+  ['1.250|1250', '1.250,5|1250.5', '25,4|25.4', '25.4|25.4', '0.125|0.125', '25.400|25400'].forEach((x) => { const p = x.split('|'); eq(A.parseVn(p[0]), p[1]); });
+  const g = (t) => A.clean({ symbol: 'HPG', op: 'gte', value: A.parseVn(t), created: 1 });
+  eq(A.stockValue(g('25.400'), 25.4), 25.4); eq(A.stockValue(g('25.400'), null), 25.4, 'chưa có giá'); eq(A.stockValue(g('25.400'), 118.8), 25.4, 'mức cách xa giá');
+  eq(A.stockValue(g('27'), null), null); eq(A.stockValue(g('27'), 25.4), null);
+});
+
 test('dotThousands: ô đọc kiểu tiếng Anh, mã giá trên 1.000 USD', function () {
   const g = (v) => A.clean({ symbol: 'BKNG', op: 'gte', value: v, created: 1 });
   eq(A.dotThousands(g(1.7), '1.700', 1650), 1700);

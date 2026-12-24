@@ -89,7 +89,24 @@ VST.priceAlerts = (function () {
     return a.value / price <= 1 / 200 && k >= 1 / 3 && k <= 3 ? v : null;
   }
 
-  return { OPS: OPS, MAX: MAX, clean: clean, normalize: normalize, check: check, describe: describe, inThousands: inThousands, dotDecimal: dotDecimal, dotThousands: dotThousands, op: (id) => BY_ID[id] || null };
+  // Số gõ kiểu Việt cho ô mức giá: "1.250" (VN-Index) → 1250, "1.250,5" → 1250,5, "25,4" → 25,4, "25.4" → 25,4, "0.125" → 0,125.
+  // Trả về chuỗi số (PA.clean đọc tiếp); chữ không phải số giữ nguyên để clean báo lỗi.
+  function parseVn(raw) {
+    const t = String(raw == null ? '' : raw).trim().replace(/\s/g, '');
+    if (t.indexOf(',') >= 0) return t.replace(/\./g, '').replace(',', '.');
+    if (/^[1-9]\d{0,2}(\.\d{3})+$/.test(t)) return t.replace(/\./g, '');
+    return t;
+  }
+
+  // Cổ phiếu VN: như inThousands; ngoài ra mức từ 1.000 trở lên chắc chắn là gõ theo đồng (không cổ phiếu nào giá 1.000 nghìn),
+  // kể cả khi chưa có giá hay mức cách xa giá ("25.400" khi giá 118,8 → 25,4).
+  function stockValue(a, price) {
+    const k = inThousands(a, price);
+    if (k != null) return k;
+    return a && BY_ID[a.op] && BY_ID[a.op].unit === 'price' && a.value >= 1000 ? Math.round(a.value) / 1000 : null;
+  }
+
+  return { OPS: OPS, MAX: MAX, clean: clean, normalize: normalize, check: check, describe: describe, inThousands: inThousands, dotDecimal: dotDecimal, dotThousands: dotThousands, parseVn: parseVn, stockValue: stockValue, op: (id) => BY_ID[id] || null };
 })();
 
 if (typeof module !== 'undefined') module.exports = VST.priceAlerts;

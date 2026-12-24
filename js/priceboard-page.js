@@ -398,10 +398,10 @@ VST.auth.guard().then(function (ctx) {
   function addDetailAlert(form) {
     const s = state.detail, note = form.querySelector('.pbd-alert-note');
     const sel = form.querySelector('select'), inp = form.querySelector('input');
-    const a = PA.clean({ id: s + '-' + Date.now(), symbol: s, op: sel.value, value: String(inp.value).trim().replace(',', '.'), created: Date.now() });
+    const a = PA.clean({ id: s + '-' + Date.now(), symbol: s, op: sel.value, value: PA.parseVn(inp.value), created: Date.now() });
     if (!a) { note.textContent = PA.op(sel.value).unit === 'pct' ? 'Nhập mức % hợp lệ, vd. 5.' : 'Nhập mức giá hợp lệ (số lớn hơn 0).'; return; }
     const r = table.detail(s), px = r && r.view && r.view.n ? r.view.n.price || r.view.n.ref : null;
-    const k = PA.inThousands(a, px); // gõ 25400 (đồng) → 25,4 nghìn đồng
+    const k = U && U.info && U.info[s] ? PA.stockValue(a, px) : PA.inThousands(a, px); // gõ 25400 hay 25.400 (đồng) → 25,4 nghìn đồng
     if (k != null) a.value = k;
     const list = readAlerts();
     if (list.length >= PA.MAX) { note.textContent = 'Tối đa ' + PA.MAX + ' cảnh báo giá.'; return; }

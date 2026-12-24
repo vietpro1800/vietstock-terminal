@@ -427,13 +427,13 @@ VST.auth.guard().then(function (ctx) {
         symbol = VST.companyNames.find(raw, uni.info) || symbol; // gõ tên công ty ("hoa phat") → mã khớp
       }
       const a = PA.clean({ id: symbol + '-' + Date.now(), symbol: symbol, op: $('sga-op').value,
-        value: String($('sga-value').value).replace(',', '.'), note: $('sga-note').value, created: Date.now() });
+        value: MK ? String($('sga-value').value).replace(',', '.') : PA.parseVn($('sga-value').value), note: $('sga-note').value, created: Date.now() });
       if (!a) { msg.hidden = false; msg.textContent = 'Kiểm tra lại mã và mức giá.'; return; }
       if (!MK && bt.isDerivative(a.symbol, cfg.derivatives) || (uni && uni.info && !uni.info[a.symbol])) {
         msg.hidden = false; msg.textContent = a.symbol + ' không có giá realtime theo mã trên bảng giá SSI (chỉ cảnh báo được cổ phiếu niêm yết).'; return;
       }
       if (state.alerts.length >= PA.MAX) { msg.hidden = false; msg.textContent = 'Tối đa ' + PA.MAX + ' cảnh báo giá.'; return; }
-      const k = MK ? null : PA.inThousands(a, state.prices[a.symbol]); // cổ phiếu VN gõ theo đồng (25400 khi giá 25,4) → nghìn đồng
+      const k = MK ? null : PA.stockValue(a, state.prices[a.symbol]); // cổ phiếu VN gõ theo đồng (25400 khi giá 25,4) → nghìn đồng
       if (k != null) a.value = k;
       msg.hidden = true;
       state.alerts.unshift(a);
