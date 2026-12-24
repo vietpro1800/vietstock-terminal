@@ -2150,6 +2150,7 @@ body.pbpage .ub-link:hover, body.pbpage .ub-btn:hover { background: var(--ssi-ho
 .pb-rt { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ssi-soft); }
 
 /* Bảng cuộn cả hai chiều bên trong khung (trang không cuộn ngang); tiêu đề và cột CK dính lại. */
+.pb-mine-note { margin: 0; padding: 4px 12px; font-size: 12px; color: var(--ssi-dim, var(--text-dim)); }
 .pb-wrap { margin: 0; max-height: 75vh; overflow: auto; background: var(--ssi-row-even); overscroll-behavior: contain; }
 /* Hộp chi tiết mã của bảng giá (bấm một dòng), lớp tiền tố pbd- */
 .pbd { width: min(420px, calc(100vw - 24px)); max-height: calc(100vh - 24px); padding: 0; border: 1px solid var(--ssi-line); border-radius: 8px; background: var(--ssi-bar); color: var(--ssi-text); overflow: auto; }
