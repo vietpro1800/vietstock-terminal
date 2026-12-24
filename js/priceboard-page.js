@@ -19,7 +19,8 @@ VST.auth.guard().then(function (ctx) {
   // Nhóm: danh mục của tôi, các rổ chỉ số, rồi các ngành (cùng danh sách với trang RRG / Lọc mã).
   // Cả sàn HOSE / HNX / UPCoM (như tab sàn của SSI): mã lấy từ VST.universe, giá phiên qua 1 lệnh gọi mỗi sàn.
   const U = VST.universe;
-  const exGroups = U ? [['hose', 'HOSE'], ['hnx', 'HNX'], ['upcom', 'UPCoM']].map(function (e) {
+  const X = VST.exchanges; // sàn theo ngày: HNX không còn cổ phiếu niêm yết từ 28/12/2026
+  const exGroups = U ? (X ? X.list() : [['hose', 'HOSE'], ['hnx', 'HNX'], ['upcom', 'UPCoM']]).map(function (e) {
     return { id: 'ex-' + e[0], name: e[1], exchange: e[0], bulk: true, symbols: U.all.filter((s) => U.info[s].exchange === e[0]).sort() };
   }) : [];
   const snapSrc = VST.MarketSnapshotSource ? new VST.MarketSnapshotSource() : null;
@@ -362,7 +363,7 @@ VST.auth.guard().then(function (ctx) {
       cell('Cao', 'high') + cell('Thấp', 'low') + cell('Tổng KL', 'total', '') +
       cell('KL khớp cuối', 'vol', '') + cell('NN mua (KL)', 'fbuy', '') + cell('NN bán (KL)', 'fsell', '') +
       box('GTGD', gtgd, '') + box('So TB20', pace, n.pace >= VST.priceboard.SPIKE ? 'pb-spike' : '') + box('NN ròng (KL)', fnet, fnetCls) + '</div>' +
-      roomHtml(s) +
+      (X && X.note(s) ? '<p class="pbd-room">' + esc(X.note(s)) + '</p>' : '') + roomHtml(s) +
       '<table class="pbd-book"><thead><tr><th>KL mua</th><th>Giá mua</th><th>Giá bán</th><th>KL bán</th></tr></thead><tbody>' +
       [1, 2, 3].map((i) => '<tr><td>' + t('bv' + i) + '</td><td class="' + c('b' + i) + '">' + t('b' + i) + '</td>' +
         '<td class="' + c('a' + i) + '">' + t('a' + i) + '</td><td>' + t('av' + i) + '</td></tr>').join('') + '</tbody></table>';
@@ -487,8 +488,12 @@ VST.auth.guard().then(function (ctx) {
   }
 
   function renderPt() {
+    // Sau phiên 23/12/2026 không còn giao dịch cổ phiếu trên HNX: bỏ nút và thẻ HNX khi phiên đang xem là phiên sau đó.
+    const noHnx = !!X && (state.pt ? state.pt.date : X.today()) > X.LAST_DAY;
+    if (noHnx && state.ptEx === 'hnx') state.ptEx = 'all';
     $('pb-pt-ex').querySelectorAll('button[data-ptex]').forEach(function (b) {
       const on = b.dataset.ptex === state.ptEx;
+      if (b.dataset.ptex === 'hnx') b.hidden = noHnx;
       b.classList.toggle('active', on);
       b.setAttribute('aria-pressed', on);
     });
@@ -504,7 +509,7 @@ VST.auth.guard().then(function (ctx) {
     const bn = (v) => (v / 1e9).toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
     const pct = (v) => (v == null ? '—' : (v * 100).toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%');
     const EX = { all: 'Toàn thị trường', hose: 'HOSE', hnx: 'HNX', upcom: 'UPCoM' };
-    const cards = ['all', 'hose', 'hnx', 'upcom'].map(function (k) {
+    const cards = ['all', 'hose', 'hnx', 'upcom'].filter((k) => k !== 'hnx' || !noHnx).map(function (k) {
       const t = r.totals[k];
       return '<div class="pbt-card' + (k === state.ptEx ? ' active' : '') + '"><span class="pbt-k">' + EX[k] + '</span>' +
         '<b>' + bn(t.value) + ' tỷ</b><span class="pbt-sub">' + fmtVol(t.vol) + ' CP · ' + t.count + ' mã · ' + pct(t.share) + ' GTGD</span></div>';
@@ -553,6 +558,7 @@ VST.auth.guard().then(function (ctx) {
   // ---------- Chỉ số ----------
 
   function buildIndexCards() {
+    $('pb-indices').style.setProperty('--n', Math.min(4, cfg.indices.length));
     $('pb-indices').innerHTML = cfg.indices.map((ix, i) =>
       '<article class="pb-ix" data-i="' + i + '">' +
         '<div class="pb-ix-chart skeleton" aria-label="Đang tải…"></div>' +

@@ -26,7 +26,7 @@
         '<details class="lab-details"><summary>Cách tính và giới hạn</summary><ul>' +
           '<li><b>Hiệu suất T+N</b>: coi như chia tiền đều cho mọi mã trong nhóm ở giá đóng cửa ngày VN-Index tạo đáy, giữ nguyên N phiên, chưa trừ phí. Mọi nhóm chung một mốc nên so được với nhau. VN-Index nghiêng về mã vốn hóa lớn, còn nhóm tính mọi mã như nhau.</li>' +
           '<li><b>Đáy của nhóm</b>: ngày chỉ số nhóm đóng cửa thấp nhất, tìm từ đỉnh VN-Index đến ' + P.after + ' phiên sau đáy VN-Index. Lệch không quá ' + P.same + ' phiên coi là cùng lúc.</li>' +
-          '<li><b>Chỉ số nhóm</b> do web tự tính: mọi mã nặng như nhau, gồm mã HOSE và HNX có khớp lệnh ít nhất ' + P.minTraded + ' trong ' + P.active + ' phiên gần nhất. Dầu khí và Viễn thông ít mã nên tính cả UPCoM. Kết quả có thể khác chỉ số ngành tính theo vốn hóa.</li>' +
+          '<li><b>Chỉ số nhóm</b> do web tự tính: mọi mã nặng như nhau, gồm mã HOSE (kể cả mã từ HNX chuyển sang) có khớp lệnh ít nhất ' + P.minTraded + ' trong ' + P.active + ' phiên gần nhất. Dầu khí và Viễn thông ít mã nên tính cả UPCoM. Kết quả có thể khác chỉ số ngành tính theo vốn hóa.</li>' +
           '<li>Nhóm giảm chưa tới ' + P.minFall * 100 + '% thì coi là không giảm theo và không xếp hạng.</li>' +
           '<li>Danh sách mã và cách chia ngành là của hiện nay, nên thiếu các mã đã hủy niêm yết. Giá từng mã có từ 2013, càng về trước càng ít mã.</li>' +
           '<li>Nguồn có VN-Index thật từ 24/08/2017. Trước đó web ước tính bằng số cổ phiếu hiện nay nhân giá các mã HOSE, nên ngày đáy gần đúng còn mức điểm và phần trăm có thể lệch.</li>' +
@@ -110,8 +110,9 @@
     // Các năm nguồn không có VN-Index (trước 24/8/2017) mà từng mã có giá: dùng chỉ số ước tính theo vốn hóa, ghi rõ trên trang.
     async function extend(recs) {
       try {
+        // 299 mã HNX chuyển sang HOSE từ 28/12/2026 không nằm trong VN-Index các năm này nên không tính.
         const all = await new VST.FundamentalSource().getAllRatios(), list = [];
-        Object.keys(recs).forEach(function (s) { const n = all[s] && all[s].shares; if (n > 0 && VST.universe.info[s].exchange === 'hose') list.push({ rec: recs[s], shares: n }); });
+        Object.keys(recs).forEach(function (s) { const n = all[s] && all[s].shares; if (n > 0 && VST.universe.info[s].exchange === 'hose' && !(VST.exchanges && VST.exchanges.has(s))) list.push({ rec: recs[s], shares: n }); });
         const b = B.backfill(st.days, st.px, list);
         if (!b || !(b.corr >= 0.9)) return; // không khớp chỉ số thật thì thôi, chỉ dùng phần có thật
         st.days = b.days.concat(st.days); st.px = b.px.concat(st.px); st.corr = b.corr;

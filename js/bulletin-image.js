@@ -75,7 +75,7 @@ window.VST = window.VST || {};
       const n = t.up + t.down + t.flat;
       if (n) {
         rect(x, M, y, cw, 150, 16, C.card);
-        text(x, d.week ? 'Độ rộng cả tuần, 3 sàn' : 'Độ rộng 3 sàn', M + 20, y + 40, { size: 22, weight: 700 });
+        text(x, d.week ? 'Độ rộng cả tuần' : 'Độ rộng thị trường', M + 20, y + 40, { size: 22, weight: 700 });
         const v = d.value;
         if (v && v.today > 0) text(x, d.week ? 'Bình quân ' + nf(v.today / 1e9, 0) + ' tỷ mỗi phiên' + (v.prev > 0 ? ' (' + sg((v.today / v.prev - 1) * 100, 0, '%') + ' so tuần trước)' : '') : 'Khớp lệnh ' + (d.live ? '≈ ' : '') + nf(v.today / 1e9, 0) + ' tỷ' + (!d.live && v.avg20 > 0 ? ', bằng ' + nf(v.today / v.avg20 * 100, 0) + '% TB 20 phiên' : ''), W - M - 20, y + 40, { size: 21, color: C.dim, align: 'right' });
         let a = M + 20;

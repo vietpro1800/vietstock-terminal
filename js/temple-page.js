@@ -117,7 +117,7 @@ VST.auth.guard().then(function (ctx) {
     $('tp-pick').addEventListener('submit', function (e) {
       e.preventDefault();
       const sym = $('tp-pick-input').value.trim().toUpperCase();
-      if (!validSymbol(sym)) { showNotice('Không tìm thấy mã "' + sym + '" trên HOSE/HNX/UPCoM.'); return; }
+      if (!validSymbol(sym)) { showNotice('Không tìm thấy mã "' + sym + '" trong danh sách cổ phiếu Việt Nam.'); return; }
       this.hidden = true;
       $('tp-switch').setAttribute('aria-expanded', 'false');
       enter(sym, false);
@@ -232,7 +232,7 @@ VST.auth.guard().then(function (ctx) {
       need.forEach(function (sym) {
         const r = res[sym] || {};
         const q = r.bars ? tp.fromBars(r.bars) : null;
-        if (q) state.quotes[sym] = { price: q.price, ref: q.ref, ex: exchangeOf(sym), rt: false };
+        if (q) state.quotes[sym] = { price: q.price, ref: q.ref, ex: exchangeOf(sym, q.time), rt: false };
         else if (r.error && !firstError) firstError = r.error;
       });
       state.indices = ix;
@@ -264,7 +264,7 @@ VST.auth.guard().then(function (ctx) {
   function onQuote(q) {
     const cur = state.quotes[q.symbol];
     if (!(q.price > 0)) return;
-    state.quotes[q.symbol] = { price: q.price, ref: q.price - q.change, ex: (cur && cur.ex) || exchangeOf(q.symbol), rt: true };
+    state.quotes[q.symbol] = { price: q.price, ref: q.price - q.change, ex: exchangeOf(q.symbol), rt: true };
     if (!state.dirty.size) requestAnimationFrame(flush);
     state.dirty.add(q.symbol);
   }
@@ -289,7 +289,11 @@ VST.auth.guard().then(function (ctx) {
     else setStatus('error', 'Mất kết nối realtime, đang thử lại…');
   }
 
-  function exchangeOf(sym) { return uni.info[sym] ? uni.info[sym].exchange : 'hose'; }
+  // Sàn vào ngày của nến (giây), không truyền = hôm nay.
+  function exchangeOf(sym, time) {
+    const base = uni.info[sym] ? uni.info[sym].exchange : 'hose';
+    return VST.exchanges ? VST.exchanges.of(sym, base, time) : base;
+  }
 
   function stateOf(sym) {
     const q = state.quotes[sym];

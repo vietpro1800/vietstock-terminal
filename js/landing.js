@@ -142,7 +142,7 @@
   const INDEXES = [
     { symbol: 'VNINDEX', name: 'VN-Index', d: 2 }, { symbol: 'VN30', name: 'VN30', d: 2 }, { symbol: 'HNX', name: 'HNX', d: 2 },
     { symbol: 'UPCOM', name: 'UPCoM', d: 2 }, { symbol: 'VN30F1M', name: 'VN30F1M', d: 1 },
-  ];
+  ].filter(function (x) { return !VST.exchanges || VST.exchanges.liveIndex(x.symbol); }); // HNX-Index ngừng tính sau 23/12/2026
   const WORLD = [
     { symbol: 'XAUUSD', name: 'Vàng', d: 2, unit: 'USD/oz' }, { symbol: 'BTCUSD', name: 'Bitcoin', d: 0, unit: 'USD' },
     { symbol: 'ETHUSD', name: 'Ethereum', d: 2, unit: 'USD' }, { symbol: 'EURUSD', name: 'EUR/USD', d: 4, unit: '' },

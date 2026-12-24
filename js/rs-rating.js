@@ -45,6 +45,7 @@ window.VST = window.VST || {};
   function build(store, o) {
     o = o || {};
     if (!store || !store.dates || store.dates.length < 70) return null;
+    if (VST.exchanges) store = VST.exchanges.fillStore(store); // mã HNX nghỉ 24, 25/12/2026 để chuyển sàn: giữ giá, không rớt khỏi bảng
     const e = store.dates.length - 1, info = o.info || {}, value = o.value || {};
     const now = ratings(store, e), w1 = e - 5 >= 63 ? ratings(store, e - 5) : {}, m1 = e - 21 >= 63 ? ratings(store, e - 21) : {};
     const ix = {};

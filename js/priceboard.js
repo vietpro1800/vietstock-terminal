@@ -73,8 +73,10 @@ window.VST = window.VST || {};
     const out = {};
     if (list.length < 15) return out;
     const sum = {}, cnt = {};
+    const X = VST.exchanges || null; // mã HNX nghỉ 24, 25/12/2026 để chuyển sàn: chia cho số phiên mã được giao dịch
+    const off = X ? list.filter((d) => X.HALT.indexOf(d.date) >= 0).length : 0;
     list.forEach(function (d) { Object.keys(d.s).forEach(function (k) { sum[k] = (sum[k] || 0) + d.s[k][1]; cnt[k] = (cnt[k] || 0) + 1; }); });
-    Object.keys(sum).forEach(function (k) { if (cnt[k] >= 10) out[k] = sum[k] / list.length * 1e6; });
+    Object.keys(sum).forEach(function (k) { if (cnt[k] >= 10) out[k] = sum[k] / (list.length - (off && X.has(k) ? off : 0)) * 1e6; });
     return out;
   }
 
@@ -252,6 +254,12 @@ window.VST = window.VST || {};
       const m = this.models[symbol];
       if (!m || !bars || !bars.length) return;
       const last = bars[bars.length - 1], prev = bars[bars.length - 2];
+      // Mã HNX đang nghỉ để chuyển sàn (24–27/12/2026): chỉ hiện giá tham chiếu = giá đóng cửa 23/12, không lặp lại phiên cũ như giá hôm nay.
+      if (VST.exchanges && VST.exchanges.waiting(symbol)) {
+        m.daily = { ref: last.close, close: null, high: null, low: null, volume: null, date: null };
+        this._mark(symbol);
+        return;
+      }
       m.daily = {
         ref: prev ? prev.close : last.open, close: last.close,
         high: last.high, low: last.low, volume: last.volume,
@@ -270,7 +278,7 @@ window.VST = window.VST || {};
       const close = row.close || row.ref;
       if (!close) return;
       if (row.exchange) m.exchange = m.exchange || row.exchange;
-      m.daily = today
+      m.daily = row.halted && today ? { ref: close, close: null, high: null, low: null, volume: null, date: null } : today
         ? { ref: row.ref || close, close: close, high: row.high, low: row.low, volume: row.vol, date: vnClock(Date.now()).date }
         : { ref: close, close: close, high: null, low: null, volume: null };
       this._mark(symbol);
@@ -293,7 +301,7 @@ window.VST = window.VST || {};
     detail(symbol) {
       const m = this.models[symbol];
       if (!m) return null;
-      return { symbol: symbol, exchange: m.exchange || m.defaultExchange, view: viewOf(m) };
+      return { symbol: symbol, exchange: exchangeOf(m), view: viewOf(m) };
     }
 
     // Làm mới biểu tượng ghim (sau khi danh mục thay đổi).
@@ -439,13 +447,20 @@ window.VST = window.VST || {};
     }
   }
 
+  // Sàn của mã vào phiên đang hiện giá: có tin realtime = hôm nay, không thì ngày của nến cuối (299 mã HNX thành HOSE từ 28/12/2026).
+  function exchangeOf(m) {
+    const base = m.exchange || m.defaultExchange, X = VST.exchanges;
+    if (!X) return base;
+    return X.of(m.symbol, base, m.rt && m.rt.price > 0 ? X.today() : (m.daily && m.daily.date) || X.today());
+  }
+
   // Giá trị hiển thị và lớp màu của từng ô: { key: [text, class] }.
   function viewOf(m) {
     const d = m.daily, q = m.rt;
     const live = q && q.price > 0;
     // Giá tham chiếu: ưu tiên realtime (giá − thay đổi), nếu chưa khớp lệnh thì lấy từ nến ngày.
     const ref = live ? round2(q.price - q.change) : d ? d.ref : null;
-    const ex = m.exchange || m.defaultExchange;
+    const ex = exchangeOf(m);
     const lim = priceLimits(ref, ex);
     const color = (p) => priceClass(p, ref, lim.ceil, lim.floor);
     const price = live ? q.price : d ? d.close : null;
@@ -468,7 +483,7 @@ window.VST = window.VST || {};
     const spike = pace && pace.ratio >= SPIKE && valueNow >= MIN_VALUE;
 
     const v = {
-      sym: ['', color(price)],
+      sym: ['', color(price), VST.exchanges ? VST.exchanges.note(m.symbol) : ''],
       ceil: [fp(lim.ceil), 'ceil'],
       floor: [fp(lim.floor), 'floor'],
       ref: [fp(ref), 'ref'],

@@ -60,7 +60,7 @@
     const kv = memKv();
     const s = new VST.MarketSnapshotSource({ cache: new Map(), kv: kv });
     eq(Object.keys((await s.getDay('2026-12-18')).rows).length, 2);
-    eq(s.cache.get('2026-12-18').final, false); eq(kv.m['snap.v1'], undefined);
+    eq(s.cache.get('2026-12-18').final, false); eq(kv.m['snap.v2'], undefined);
   });
 
   await test('settled: hôm nay chỉ chốt sau 16:00 giờ VN', function () {

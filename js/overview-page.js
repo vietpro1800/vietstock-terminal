@@ -180,7 +180,7 @@ VST.auth.guard().then(function (ctx) {
 
   VST.auth.mountUserBar($('user-bar'), ctx.profile, 'overview');
   $('notice-close').addEventListener('click', () => { $('notice').hidden = true; });
-  $('ov-symlist').innerHTML = uniq(cfg.priceboard.indices.map((ix) => ix.symbol)
+  $('ov-symlist').innerHTML = uniq((cfg.priceboard.allIndices || cfg.priceboard.indices).map((ix) => ix.symbol)
     .concat(cfg.derivatives.contracts.map((c) => c.symbol), VST.universe ? VST.universe.all : cfg.boardSymbols))
     .map((s) => '<option value="' + esc(s) + '">').join('');
   $('ov-search').addEventListener('submit', function (e) {
@@ -363,6 +363,7 @@ VST.auth.guard().then(function (ctx) {
   }
 
   function renderSkeletons() {
+    $('ov-indices').style.setProperty('--n', cfg.priceboard.indices.length);
     $('ov-indices').innerHTML = cfg.priceboard.indices.map((ix) =>
       '<div class="panel ov-ix" data-s="' + esc(ix.symbol) + '"><span class="ov-ix-name">' + esc(ix.name) + '</span>' +
       '<div class="skeleton ov-sk-line"></div><div class="skeleton ov-sk-spark"></div></div>').join('');
@@ -481,8 +482,10 @@ VST.auth.guard().then(function (ctx) {
       state.radarSyms));
     const rows = state.board ? Object.keys(state.board.rows).map((k) => state.board.rows[k]) : [];
     if (rows.length) {
-      const hose = rows.filter((r) => r.exchange === 'hose').map((r) => r.symbol);
-      const rest = rows.filter((r) => r.exchange !== 'hose').sort((a, b) => b.value - a.value).map((r) => r.symbol);
+      const X = VST.exchanges, day = state.board.session;
+      const exOf = (r) => (X ? X.of(r.symbol, r.exchange, day) : r.exchange);
+      const hose = rows.filter((r) => exOf(r) === 'hose').map((r) => r.symbol);
+      const rest = rows.filter((r) => exOf(r) !== 'hose' && !(X && X.halted(r.symbol, day))).sort((a, b) => lastValue(b) - lastValue(a)).map((r) => r.symbol);
       syms = uniq(syms.concat(hose, rest)).slice(0, Math.max(syms.length, ocfg.board.realtimeMax));
     }
     feed.watch(syms.filter((s) => !bt.isDerivative(s, cfg.derivatives)), onQuote, function () {});
@@ -537,12 +540,15 @@ VST.auth.guard().then(function (ctx) {
     state.radarDay = d;
   }
 
+  // GTGD phiên gần nhất có khớp lệnh của mã (mã HNX nghỉ 24, 25/12/2026 để chuyển sàn: lấy phiên 23/12).
+  function lastValue(r) { return r.halted ? r.lastValue || 0 : r.value || 0; }
+
   // VN30 + danh mục theo dõi + mã GTGD lớn nhất (giá cả sàn phiên gần nhất), tối đa radar.max, xếp A→Z.
   function pickRadarSymbols() {
     let syms = uniq(group.symbols.concat(watchlist)).filter((s) => !bt.isDerivative(s, cfg.derivatives) &&
-      cfg.priceboard.indices.every((ix) => ix.symbol !== s));
+      (cfg.priceboard.allIndices || cfg.priceboard.indices).every((ix) => ix.symbol !== s));
     const rows = state.board ? Object.keys(state.board.rows).map((k) => state.board.rows[k]) : [];
-    rows.sort((a, b) => b.value - a.value);
+    rows.sort((a, b) => lastValue(b) - lastValue(a));
     for (let i = 0; i < rows.length && syms.length < rcfg.max; i++) if (syms.indexOf(rows[i].symbol) < 0) syms.push(rows[i].symbol);
     syms = syms.slice(0, rcfg.max).sort();
     if (syms.join() !== state.radarSyms.join()) {
@@ -667,7 +673,7 @@ VST.auth.guard().then(function (ctx) {
     if (!b || !state.bars.VNINDEX) return null;
     const t = VST.ForeignSource.vnToday();
     const live = b.session === t.date && !t.closed;
-    const nm = (s) => { const x = cfg.priceboard.indices.find((i) => i.symbol === s); return x ? x.name.replace(/^UPCoM$/, 'UPCoM-Index') : s; };
+    const nm = (s) => { const x = (cfg.priceboard.allIndices || cfg.priceboard.indices).find((i) => i.symbol === s); return x ? x.name.replace(/^UPCoM$/, 'UPCoM-Index') : s; };
     const liquid = boardRows().filter((r) => r.price > 0).sort((x, y) => y.value - x.value).slice(0, 150).map((r) => r.symbol);
     return VST.bulletinWeek.collect({
       indices: ['VNINDEX', 'VN30', 'HNX', 'UPCOM'].map((s) => ({ name: nm(s), bars: state.bars[s] })),
@@ -751,6 +757,7 @@ VST.auth.guard().then(function (ctx) {
 
   // Giá khớp hôm nay: realtime SSI, không có thì giá cả sàn cùng ngày (VNDirect); null = chưa khớp.
   function livePrice(sym) {
+    if (VST.exchanges && VST.exchanges.halted(sym)) return null; // nghỉ để chuyển sàn: tin SSI chỉ lặp lại giá 23/12
     const q = state.live[sym];
     if (q && q.price > 0) return q.price;
     const b = state.board;
@@ -761,6 +768,7 @@ VST.auth.guard().then(function (ctx) {
   // Giá phiên `date` cho thẻ Sợ hãi & Tham lam: { price, ref } | null (chưa khớp). Realtime SSI chỉ tính tin nhận từ 9:00 của đúng ngày đó
   // (tin nhận trước giờ mở cửa còn mang giá phiên trước); không có thì giá cả sàn cùng ngày.
   function dayQuote(sym, date) {
+    if (VST.exchanges && VST.exchanges.halted(sym, date)) return null;
     const q = state.live[sym];
     if (q && q.price > 0 && q.totalVol > 0 && q.at >= Date.parse(date + 'T09:00:00+07:00')) return { price: q.price, ref: q.change != null ? q.price - q.change : null };
     const b = state.board;
@@ -785,7 +793,7 @@ VST.auth.guard().then(function (ctx) {
   // Dòng giá cả sàn (tham chiếu, giá hiện tại, trần/sàn, GTGD) của phiên đang xem.
   function boardRows() {
     const b = state.board;
-    return b ? ov.boardRows(b.rows, state.live, b.sameDay, VST.priceboard.priceLimits) : [];
+    return b ? ov.boardRows(b.rows, state.live, b.sameDay, VST.priceboard.priceLimits, b.session) : [];
   }
 
   // ---------- Độ rộng ----------
@@ -820,7 +828,15 @@ VST.auth.guard().then(function (ctx) {
       return;
     }
     const approx = !b.sameDay;
-    el.innerHTML = EXCHANGES.map((x) => breadthRow(x[1], by[x[0]], approx)).join('') + breadthRow(group.name, vn30, approx, true);
+    const halted = by.hnx.listed > 0 && rows.some((r) => r.halted);
+    el.innerHTML = exchangesOf(b.session).map((x) => breadthRow(x[1], by[x[0]], approx)).join('') + breadthRow(group.name, vn30, approx, true) +
+      (halted ? '<p class="ov-foot dim">' + num(by.hnx.listed, 0) + ' mã HNX nghỉ giao dịch 24 và 25/12 để chuyển sang HOSE, giao dịch lại từ 28/12.</p>' : '');
+  }
+
+  // Các sàn có giao dịch trong phiên: bỏ HNX từ 24/12/2026 (24, 25/12 nghỉ, từ 28/12 các mã đã ở HOSE).
+  function exchangesOf(session) {
+    const X = VST.exchanges;
+    return EXCHANGES.filter((x) => !(X && x[0] === 'hnx' && session > X.LAST_DAY));
   }
 
   function breadthRow(name, br, approx, noValue) {
@@ -877,7 +893,7 @@ VST.auth.guard().then(function (ctx) {
         '<b>' + (x.today > 0 ? (approx ? '≈ ' : '') + num(x.today / 1e9, 0) + ' tỷ' : '–') + '</b>' +
         '<span class="ov-liq-sub' + cls + '">' + (r != null ? '× ' + num(r, 2) + (share < 1 ? ' TB20 cùng giờ' : ' TB20') : x.avg != null ? 'TB20 ' + num(x.avg / 1e9, 0) + ' tỷ' : daily ? 'Chưa đủ số liệu' : 'Đang tải TB20…') + '</span></div>';
     };
-    liqEl.innerHTML = cell('3 sàn', liq.all) + cell('HOSE', liq.hose) + cell('HNX', liq.hnx) + cell('UPCoM', liq.upcom);
+    liqEl.innerHTML = cell('Toàn thị trường', liq.all) + exchangesOf(b.session).map((x) => cell(x[1], liq[x[0]])).join('');
     if (b.error && !rows.length) { el.innerHTML = '<p class="state-msg is-error">' + esc(b.error) + '</p>'; return; }
     const kind = state.hotKind;
     const list = ov.hotList(rows, kind, HOT_N);
@@ -1047,7 +1063,7 @@ VST.auth.guard().then(function (ctx) {
     if (t.daily) renderHot(); // thanh khoản so TB 20 phiên dùng chung số liệu GTGD theo sàn
     turnCard.set({
       loading: state.turnLoading, error: t.error, daily: t.daily, span: t.span, extra: extra,
-      note: 'Giá trị khớp lệnh chia vốn hóa ' + (miss.length ? 'các sàn còn lại (thiếu ' + miss.join(', ') + ')' : '3 sàn') +
+      note: 'Giá trị khớp lệnh chia vốn hóa ' + (miss.length ? 'các sàn còn lại (thiếu ' + miss.join(', ') + ')' : 'toàn thị trường') +
         '. Vốn hóa các phiên cũ ước tính theo điểm chỉ số và vốn hóa ở các phiên mốc nên có thể lệch nhẹ.',
     });
   }

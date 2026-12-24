@@ -258,8 +258,11 @@ VST.auth.guard().then(function (ctx) {
         base = prevRows;
       }
       if (token !== state.token) return;
-      const syms = scopeSymbols().filter((s) => base[s] && base[s].value > 0)
-        .sort((a, b) => base[b].value - base[a].value).slice(0, cfg.symbols);
+      // Mã HNX nghỉ 24, 25/12/2026 để chuyển sàn: phiên nghỉ thì bỏ; phiên 28/12 lấy GTGD phiên 23/12 (lastValue) để xếp thanh khoản.
+      const X = VST.exchanges;
+      const liq = (s) => { const r = base[s]; return !r || (X && X.halted(s, state.date)) ? 0 : r.halted ? r.lastValue || 0 : r.value || 0; };
+      const syms = scopeSymbols().filter((s) => liq(s) > 0)
+        .sort((a, b) => liq(b) - liq(a)).slice(0, cfg.symbols);
       if (!syms.length) throw new Error('empty');
       state.syms = syms;
       syms.forEach(function (s) {
@@ -670,6 +673,7 @@ VST.auth.guard().then(function (ctx) {
 
   function messageOf(err) {
     if (err && err.name === 'DataError') return err.message;
+    if (err && err.message === 'empty' && state.scope === 'hnx' && VST.exchanges && state.date > VST.exchanges.LAST_DAY) return 'Các mã HNX nghỉ giao dịch 24 và 25/12 để chuyển sang HOSE, giao dịch lại từ 28/12. Chọn phạm vi khác để xem dòng tiền.';
     if (err && err.message === 'empty') return 'Chưa có giá cả sàn của phiên gần nhất nên chưa vẽ được bản đồ dòng tiền.';
     if (err && err.message === 'ix') return 'Không tải được nến VN-Index để xác định phiên giao dịch.';
     return 'Đã xảy ra lỗi không mong muốn. Vui lòng thử lại.';

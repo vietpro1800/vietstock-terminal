@@ -686,17 +686,22 @@
   // ---------- Khớp lệnh sát thực tế ----------
   // Giá trần / sàn ước tính của phiên i: giá đóng cửa phiên trước × (1 ± biên độ). Giá đã điều chỉnh nên không đúng bước giá,
   // dùng sai số 0,5% để coi là "ở trần" / "ở sàn".
+  // band = số, hoặc { cut (giây), before, after } cho mã đổi sàn (VST.exchanges.band: 299 mã HNX 10% thành HOSE 7% từ 28/12/2026).
   const LIMIT_TOL = 0.005;
+  function bandAt(band, time) { return band && typeof band === 'object' ? (time >= band.cut ? band.after : band.before) : band; }
   function atCeiling(bars, i, band) {
+    band = bandAt(band, bars[i].time);
     if (!(band > 0) || i < 1 || !(bars[i - 1].close > 0)) return false;
     return bars[i].open >= bars[i - 1].close * (1 + band) * (1 - LIMIT_TOL);
   }
   function atFloor(bars, i, band) {
+    band = bandAt(band, bars[i].time);
     if (!(band > 0) || i < 1 || !(bars[i - 1].close > 0)) return false;
     return bars[i].open <= bars[i - 1].close * (1 - band) * (1 + LIMIT_TOL);
   }
   // Mở cửa ở sàn và cả phiên không thoát sàn (đóng cửa vẫn ở sàn hoặc cao = thấp): bán không khớp, chờ phiên sau.
   function floorLocked(bars, i, band) {
+    band = bandAt(band, bars[i].time);
     if (!atFloor(bars, i, band)) return false;
     const b = bars[i];
     return b.high - b.low <= b.open * 1e-6 || b.close <= bars[i - 1].close * (1 - band) * (1 + LIMIT_TOL);
@@ -1601,12 +1606,13 @@
     const stops = [];
     if (opts.stopLoss > 0) stops.push(b.close * (1 - opts.stopLoss));
     if (opts.atrStop > 0 && atr > 0) stops.push(b.close - opts.atrStop * atr);
+    const band = bandAt(opts.band, b.time + 5 * 86400); // phiên sau: từ nến 23/12/2026 phiên kế là 28/12 trên HOSE
     return { price: b.close, shares: shares, value: shares * b.close * costs.unit, stop: stops.length ? Math.max.apply(null, stops) : null,
-      ceiling: opts.band > 0 ? b.close * (1 + opts.band) : null };
+      ceiling: band > 0 ? b.close * (1 + band) : null };
   }
 
   // ---------- Chiến lược đã lưu ----------
-  // all = toàn bộ 3 sàn (HOSE, HNX, UPCoM).
+  // all = toàn bộ cổ phiếu. hnx giữ cho chiến lược đã lưu: từ 28/12/2026 là nhóm 299 mã chuyển từ HNX sang HOSE.
   const UNIVERSES = ['symbol', 'vn30', 'hose', 'hnx', 'upcom', 'all'];
   const PERIODS = [1, 3, 5];
   const MARKET_MAS = [0, 50, 100, 200];

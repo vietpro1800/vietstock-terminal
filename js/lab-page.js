@@ -107,7 +107,7 @@
             if (b) value = { upside: b.upside, n: b.n };
           }
           const info = vnStock && VST.universe && VST.universe.info[sym];
-          const items = VST.quickCheck.run({ bars: bars, ppy: env.ppy, today: VST.season.dayOf(Date.now() / 1000), limit: info ? { hose: 0.07, hnx: 0.1, upcom: 0.15 }[info.exchange] : null, value: value, hasVol: !def || def.hasVol,
+          const items = VST.quickCheck.run({ bars: bars, ppy: env.ppy, today: VST.season.dayOf(Date.now() / 1000), limit: info ? { hose: 0.07, hnx: 0.1, upcom: 0.15 }[VST.exchanges ? VST.exchanges.next(sym, info.exchange, bars[bars.length - 1].time) : info.exchange] : null, value: value, hasVol: !def || def.hasVol,
             px: function (v) { return vnStock ? fmt.num(Math.round(v * 100) * 10, 0) : fmt.trim(v, v < 1 ? 5 : v < 100 ? 3 : 2); } });
           box.innerHTML = items.length ? '<div class="panel lab-card"><div class="lab-title"><h2>Khám nhanh ' + esc(nameOf(sym)) + '</h2><span>đến ' + VST.season.fmtDay(VST.season.dayOf(bars[bars.length - 1].time)) + '</span></div><div class="lab-cards lab-checks">' + items.map(function (x, i) {
             return '<button type="button" class="lab-opt" data-go="' + x.tool + '" data-i="' + i + '"><small>' + esc(x.title) + '</small><b class="' + x.cls + '">' + esc(x.value) + '</b><p>' + esc(x.text) + '</p></button>'; }).join('') + '</div></div>'

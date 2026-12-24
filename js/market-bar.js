@@ -10,7 +10,7 @@
   const ITEMS = [
     { symbol: 'VNINDEX', name: 'VN-Index' }, { symbol: 'VN30', name: 'VN30' }, { symbol: 'HNX', name: 'HNX' },
     { symbol: 'UPCOM', name: 'UPCoM' }, { symbol: 'VN30F1M', name: 'VN30F1M' },
-  ];
+  ].filter((x) => !VST.exchanges || VST.exchanges.liveIndex(x.symbol)); // HNX-Index ngừng tính sau 23/12/2026
   const TF = { label: 'Ngày', resolution: 'D', days: 12 };
   const LIVE_MS = 60000, IDLE_MS = 600000;
   const source = new VST.VndirectSource({ batchSize: 5 });

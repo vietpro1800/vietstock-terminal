@@ -38,7 +38,7 @@ VST.auth.guard().then(function (ctx) {
   const MK_UNI = MK ? MK.universes.map((u) => M.universe(MK, u.id)) : [];
   const universe = MK ? Array.from(new Set([].concat.apply([], MK_UNI.map((u) => u.symbols)))) : uni.all;
   const IN_UNI = new Set(universe);
-  const EXCHANGES = [['hose', 'HOSE'], ['hnx', 'HNX'], ['upcom', 'UPCoM']];
+  const EXCHANGES = VST.exchanges ? VST.exchanges.list() : [['hose', 'HOSE'], ['hnx', 'HNX'], ['upcom', 'UPCoM']];
   const EX_LABEL = { hose: 'HOSE', hnx: 'HNX', upcom: 'UPCoM' };
   // Phạm vi lọc: '' = tất cả, 'ex:<sàn>' hoặc id ngành. Thị trường khác: các nhóm của VST.markets.
   const SCOPES = MK
@@ -339,6 +339,7 @@ VST.auth.guard().then(function (ctx) {
       const c = JSON.parse(sessionStorage.getItem(CACHE_KEY));
       if (!c || !Array.isArray(c.rows) || Date.now() - c.at > cfg.cacheMinutes * 60000) return false;
       state.rows = c.rows.filter((r) => MK ? IN_UNI.has(r.symbol) && r.name : uni.info[r.symbol] && r.exchange);
+      if (!MK) state.rows.forEach((r) => { r.exchange = uni.info[r.symbol].exchange; });
       state.failed = c.failed || [];
       state.cachedAt = c.at;
       $('scan-loading').hidden = true;

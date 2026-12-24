@@ -24,7 +24,7 @@ test('đủ 7 mục, số đúng, không có undefined / NaN / ký hiệu **', (
   const t = B.toText(b, 'full');
   assert.ok(t.startsWith('Bản tin thị trường phiên 22/12/2026\nVN-Index tăng 12,35 điểm, sắc xanh lan rộng, thanh khoản tăng, khối ngoại bán ròng.'), t.slice(0, 200));
   ['Kết phiên 22/12, VN-Index tăng 12,35 điểm (+0,80%), lên 1.557,20 điểm', 'đóng cửa gần mức cao nhất phiên', '400 mã tăng (16 mã trần), 250 mã giảm (7 mã sàn)', '25.000 tỷ đồng, cao hơn 25% so với phiên trước và cao hơn 19% so với trung bình 20 phiên',
-    'VIC (+3,20) và VCB (+1,10) điểm', 'Bất động sản (+2,10%)', 'bán ròng 350 tỷ đồng trên 3 sàn, phiên thứ 4 liên tiếp bán ròng', 'FPT (120 tỷ đồng)', '62 điểm (tham lam)'].forEach((x) => assert.ok(t.includes(x), 'thiếu: ' + x + '\n' + t));
+    'VIC (+3,20) và VCB (+1,10) điểm', 'Bất động sản (+2,10%)', 'bán ròng 350 tỷ đồng trên toàn thị trường, phiên thứ 4 liên tiếp bán ròng', 'FPT (120 tỷ đồng)', '62 điểm (tham lam)'].forEach((x) => assert.ok(t.includes(x), 'thiếu: ' + x + '\n' + t));
   ['full', 'para', 'list'].forEach((m) => assert.ok(!/undefined|NaN|null|\*\*/.test(B.toText(b, m))));
 });
 test('thiếu số liệu thì bỏ mục, không đoán', () => {

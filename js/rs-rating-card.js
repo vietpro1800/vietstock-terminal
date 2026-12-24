@@ -8,7 +8,7 @@ window.VST = window.VST || {};
 (function () {
   const PREF_KEY = 'vst.overview.rsr.v1', SAVE_KEY = 'vst.rs.v1', PAGE = 15;
   const VIEWS = [['top', 'Dẫn đầu'], ['rise', 'Tăng hạng nhanh'], ['lead', 'RS dẫn trước giá'], ['low', 'Yếu nhất'], ['sector', 'Theo ngành']];
-  const EXS = [['all', '3 sàn'], ['hose', 'HOSE'], ['hnx', 'HNX'], ['upcom', 'UPCoM']];
+  const EXS = [['all', 'Tất cả']].concat(VST.exchanges ? VST.exchanges.list() : [['hose', 'HOSE'], ['hnx', 'HNX'], ['upcom', 'UPCoM']]);
   const MINS = [[0, 'Mọi thanh khoản'], [1e9, 'GTGD từ 1 tỷ'], [5e9, 'GTGD từ 5 tỷ'], [2e10, 'GTGD từ 20 tỷ']];
   const HINT = { top: 'Mã mạnh hơn phần lớn thị trường trong 3 đến 12 tháng.', rise: 'Mã tăng ít nhất 10 bậc RS trong một tháng và đang từ 50 trở lên.',
     lead: 'Tỷ số giá / VN-Index lập đỉnh 52 tuần trong khi giá còn thấp hơn đỉnh trên 3%: mã khỏe hơn thị trường trước khi bứt phá.', low: 'Mã yếu hơn phần lớn thị trường.', sector: 'Bấm một ngành để xem các mã của ngành.' };
@@ -21,12 +21,12 @@ window.VST = window.VST || {};
   class RsRatingCard {
     constructor(o) {
       this.o = o;
-      const m = this.m = Object.assign({ exs: EXS, mins: MINS, min: 5e9, index: 'VN-Index', info: null, page: (s) => 'overview.html?symbol=' + encodeURIComponent(s), show: (s) => s, where: '3 sàn', prefKey: PREF_KEY, saveKey: SAVE_KEY, file: 'xep-hang-rs-', csv: null }, o.market);
+      const m = this.m = Object.assign({ exs: EXS, mins: MINS, min: 5e9, index: 'VN-Index', info: null, page: (s) => 'overview.html?symbol=' + encodeURIComponent(s), show: (s) => s, where: 'toàn thị trường', prefKey: PREF_KEY, saveKey: SAVE_KEY, file: 'xep-hang-rs-', csv: null }, o.market);
       let p = {};
       try { p = JSON.parse(localStorage.getItem(m.prefKey)) || {}; } catch (e) { /* bỏ qua */ }
       const ok = (l, v, d) => (l.some((x) => x[0] === v) ? v : d);
       this.view = ok(VIEWS, p.view, 'top');
-      this.ex = ok(m.exs, p.ex, 'all');
+      this.ex = ok(m.exs, p.ex, 'all'); // 'hnx' đã lưu sau ngày chuyển sàn → tất cả
       this.min = ok(m.mins, p.min, m.min);
       this.sector = null;
       this.max = PAGE;

@@ -128,7 +128,9 @@ window.VST = window.VST || {};
     const higherLow = lastLows.length === 2 ? lastLows[1].p > lastLows[0].p : null;
 
     // Giá trần / sàn phiên kế tiếp.
-    const lim = VST.priceboard ? VST.priceboard.priceLimits(close, opts.exchange || 'HOSE') : { ceil: null, floor: null };
+    // Sàn vào phiên kế tiếp: mã HNX chuyển sang HOSE từ 28/12/2026 (VST.exchanges).
+    const nextEx = VST.exchanges && opts.symbol ? VST.exchanges.next(opts.symbol, opts.exchange || 'hose', bars[bars.length - 1].time) : opts.exchange || 'HOSE';
+    const lim = VST.priceboard ? VST.priceboard.priceLimits(close, nextEx) : { ceil: null, floor: null };
     const band = lim.ceil ? lim.ceil / close - 1 : null;
 
     // ---- Mốc kháng cự / hỗ trợ ----

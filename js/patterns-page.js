@@ -44,8 +44,8 @@ VST.auth.guard().then(function (ctx) {
   // Phạm vi. VN: tải cả ba sàn một lần rồi lọc tại chỗ; thị trường khác: mỗi nhóm là một danh sách mã, chọn nhóm lớn thì tải thêm.
   const SCOPES = MK
     ? MK.universes.map((u) => { const x = M.universe(MK, u.id); return { id: u.id, label: x.label, symbols: x.symbols, test: ((set) => (r) => set.has(r.s))(new Set(x.symbols)) }; })
-    : [{ id: '', label: 'Cả ba sàn', test: null, count: uni.all.length }, { id: 'watch', label: '★ Danh mục theo dõi', count: watching().size, test: (r) => watching().has(r.s) }]
-      .concat(Object.keys(EX).map((e) => ({ id: 'ex:' + e, label: 'Sàn ' + EX[e], count: uni.count[e], test: (r) => uni.info[r.s].exchange === e })))
+    : [{ id: '', label: 'Toàn thị trường', test: null, count: uni.all.length }, { id: 'watch', label: '★ Danh mục theo dõi', count: watching().size, test: (r) => watching().has(r.s) }]
+      .concat(Object.keys(EX).filter((e) => uni.count[e] > 0).map((e) => ({ id: 'ex:' + e, label: 'Sàn ' + EX[e], count: uni.count[e], test: (r) => uni.info[r.s].exchange === e })))
       .concat(uni.sectors.map((s) => ({ id: s.id, label: s.name, count: s.symbols.length, test: (r) => uni.info[r.s].sector === s.name, sector: true })));
   const exRank = { hose: 0, hnx: 1, upcom: 2 };
   const ALL = MK ? null : uni.all.slice().sort((a, b) => exRank[uni.info[a].exchange] - exRank[uni.info[b].exchange]);

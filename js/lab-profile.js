@@ -96,7 +96,7 @@
       const box = q('cone');
       if (!box || !st.bars) return;
       const N = Number(st.days), ex = stock() && VST.universe && VST.universe.info[st.sym];
-      const c = R.cone(st.bars.slice(-1500), { days: N, target: st.target, stop: st.stop, limit: ex ? LIMIT[ex.exchange] : null, paths: 3000 });
+      const c = R.cone(st.bars.slice(-1500), { days: N, target: st.target, stop: st.stop, limit: ex ? LIMIT[VST.exchanges ? VST.exchanges.next(st.sym, ex.exchange, st.bars[st.bars.length - 1].time) : ex.exchange] : null, paths: 3000 });
       if (!c) { box.innerHTML = '<p class="state-msg is-empty">Chưa đủ dữ liệu.</p>'; return; }
       const p = st.last, at = function (k) { return p * (1 + c.q[k][N]); }, T = c.touch;
       const dirT = st.target >= p ? 'Lên tới ' : 'Rơi tới ', dirS = st.stop <= p ? 'Rơi tới ' : 'Lên tới ';
