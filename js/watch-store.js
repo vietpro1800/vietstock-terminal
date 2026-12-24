@@ -62,7 +62,29 @@
   }
   function vnOnly(l, info) { return norm(l).filter(function (s) { return isVn(s, info); }); }
 
+  // Ô thêm mã nhận cả danh sách dán vào ("HPG, FPT; VNM" hoặc mỗi mã một dòng). Trả mảng mục đã tách, hoặc null nếu là một mục
+  // (một mã, hay tên công ty "hoa phat" có dấu cách). isCode(mục) báo mục là mã đã biết: khi chỉ tách bằng dấu cách,
+  // mọi mục phải là mã đã biết thì mới coi là danh sách. Hàm thuần.
+  function split(text, isCode) {
+    const t = String(text || '').trim();
+    if (!t) return null;
+    if (/[,;\n\t|]/.test(t)) {
+      const parts = t.split(/[,;\n\t|]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+      return parts.length > 1 ? parts : null;
+    }
+    const words = t.split(/\s+/);
+    if (words.length < 2 || !isCode) return null;
+    return words.every(function (w) { return isCode(w); }) ? words : null;
+  }
+
+  // Thêm nhiều mã lên đầu theo thứ tự đưa vào (mã đã có giữ chỗ cũ). Trả { list, added }. Hàm thuần.
+  function addFront(l, syms) {
+    const base = norm(l), added = [];
+    norm(syms).forEach(function (s) { if (base.indexOf(s) < 0) added.push(s); });
+    return { list: added.concat(base).slice(0, MAX), added: added.slice(0, Math.max(0, MAX - base.length)) };
+  }
+
   migrate((function () { try { return window.localStorage; } catch (e) { return null; } })(), defaults());
 
-  VST.watchStore = { KEY: KEY, OLD_KEY: OLD_KEY, FLAG: FLAG, MAX: MAX, norm: norm, merge: merge, migrate: migrate, list: list, save: save, isVn: isVn, vnOnly: vnOnly };
+  VST.watchStore = { KEY: KEY, OLD_KEY: OLD_KEY, FLAG: FLAG, MAX: MAX, norm: norm, merge: merge, migrate: migrate, list: list, save: save, isVn: isVn, vnOnly: vnOnly, split: split, addFront: addFront };
 })();

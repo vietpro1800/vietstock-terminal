@@ -100,6 +100,24 @@ VST.auth.guard().then(function (ctx) {
     $('pb-search').addEventListener('submit', function (e) {
       e.preventDefault();
       const input = $('pb-search-input');
+      // Dán cả danh sách ("HPG, FPT, VNM"): thêm mọi mã Việt Nam tìm thấy lên đầu Danh mục của tôi.
+      const vn = (w) => SYMBOL_RE.test(w) && WS.isVn(w, U && U.info);
+      const parts = WS.split(input.value, (w) => vn(w.toUpperCase()));
+      if (parts) {
+        const syms = [], bad = [];
+        parts.forEach(function (p) { const x = byName(p) || p.toUpperCase(); if (vn(x)) syms.push(x); else bad.push(p.toUpperCase()); });
+        const r = WS.addFront(WS.list(), syms);
+        input.value = '';
+        input.blur();
+        if (bad.length) showNotice('Không có trên bảng giá Việt Nam: ' + bad.slice(0, 8).join(', ') + (bad.length > 8 ? '…' : '') + '.');
+        else hideNotice();
+        if (!syms.length) return;
+        state.watchlist = r.list;
+        WS.save(state.watchlist);
+        if (state.group === 'mine') showGroup(); else setGroup('mine');
+        table.highlight(syms[0]);
+        return;
+      }
       const s = byName(input.value) || input.value.trim().toUpperCase();
       if (!SYMBOL_RE.test(s)) { showNotice('Mã chứng khoán không hợp lệ: "' + input.value.trim() + '".'); return; }
       input.value = '';
