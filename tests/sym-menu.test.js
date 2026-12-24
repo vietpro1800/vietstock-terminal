@@ -12,6 +12,7 @@ const ids = (l) => l.map((x) => x.id);
 eq(ids(M.items('hpg', 'vn')), ['chart', 'overview', 'analysis', 'watch', 'lab', 'note', 'copy'], 'cổ phiếu VN đủ mục');
 eq(M.items('HPG', 'vn')[1].url, 'overview.html?symbol=HPG', 'link tổng quan VN');
 eq(M.items('HPG', 'vn')[2].url, 'dashboard.html?symbol=HPG&tab=analysis', 'link hội chẩn');
+eq(ids(M.items('hpg', 'vn', true)), ['chart', 'overview', 'analysis', 'unwatch', 'lab', 'note', 'copy'], 'mã đã theo dõi: mục Bỏ khỏi danh mục');
 eq(ids(M.items('AAPL', 'us')), ['chart', 'overview', 'lab', 'note', 'copy'], 'cổ phiếu Mỹ');
 eq(M.items('AAPL', 'us')[1].url, 'us.html?symbol=AAPL', 'link tổng quan Mỹ');
 eq(ids(M.items('EURUSD', 'fx')), ['chart', 'lab', 'note', 'copy'], 'cặp tiền');
