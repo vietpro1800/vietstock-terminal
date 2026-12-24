@@ -413,6 +413,7 @@ VST.auth.guard().then(function (ctx) {
       $('sga-unit').textContent = o && o.unit === 'pct' ? 'Mức % (vd. 5)' : UNIT;
     });
     $('sga-unit').textContent = UNIT;
+    if (!MK) $('sga-symbol').addEventListener('focus', function () { if (VST.companyNames) VST.companyNames.load().catch(function () {}); }, { once: true });
     $('sga-form').addEventListener('submit', function (e) {
       e.preventDefault();
       const raw = $('sga-symbol').value.trim();
@@ -422,6 +423,8 @@ VST.auth.guard().then(function (ctx) {
         const ms = M.normSymbol(MK, raw);
         if (!ms) { msg.hidden = false; msg.textContent = MK.symbolHint; return; }
         symbol = alertSym(ms);
+      } else if (uni && uni.info && !uni.info[symbol] && VST.companyNames) {
+        symbol = VST.companyNames.find(raw, uni.info) || symbol; // gõ tên công ty ("hoa phat") → mã khớp
       }
       const a = PA.clean({ id: symbol + '-' + Date.now(), symbol: symbol, op: $('sga-op').value,
         value: String($('sga-value').value).replace(',', '.'), note: $('sga-note').value, created: Date.now() });
