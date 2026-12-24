@@ -52,8 +52,13 @@ VST.auth.guard().then(function (ctx) {
 
   // VN: lọc trong Danh mục theo dõi chung (Bảng giá, Đồ thị kỹ thuật), đọc lại mỗi lần lọc vì trang khác có thể vừa sửa.
   const watchSyms = () => (VST.watchStore ? VST.watchStore.list() : []);
-  const WATCH_SCOPE = MK ? null : { id: 'watch', label: '★ Danh mục theo dõi', test: (r) => watchSyms().indexOf(r.symbol) >= 0 };
-  const findScope = (id) => (WATCH_SCOPE && id === 'watch' ? WATCH_SCOPE : SCOPES.find((s) => s.id === id));
+  let watchSet = new Set();
+  const WATCH_SCOPE = MK ? null : { id: 'watch', label: '★ Danh mục theo dõi', test: (r) => watchSet.has(r.symbol) };
+  // Chọn "watch": đọc danh mục một lần cho cả lượt lọc (không đọc lại bộ nhớ cho từng mã).
+  const findScope = (id) => {
+    if (WATCH_SCOPE && id === 'watch') { watchSet = new Set(watchSyms()); return WATCH_SCOPE; }
+    return SCOPES.find((s) => s.id === id);
+  };
 
   const COLUMNS = (MK ? [
     { key: 'symbol', label: 'Mã', get: (r) => r.symbol, text: true },

@@ -44,7 +44,7 @@ VST.auth.guard().then(function (ctx) {
   // Phạm vi. VN: tải cả ba sàn một lần rồi lọc tại chỗ; thị trường khác: mỗi nhóm là một danh sách mã, chọn nhóm lớn thì tải thêm.
   const SCOPES = MK
     ? MK.universes.map((u) => { const x = M.universe(MK, u.id); return { id: u.id, label: x.label, symbols: x.symbols, test: ((set) => (r) => set.has(r.s))(new Set(x.symbols)) }; })
-    : [{ id: '', label: 'Toàn thị trường', test: null, count: uni.all.length }, { id: 'watch', label: '★ Danh mục theo dõi', count: watching().size, test: (r) => watching().has(r.s) }]
+    : [{ id: '', label: 'Toàn thị trường', test: null, count: uni.all.length }, { id: 'watch', label: '★ Danh mục theo dõi', count: watching().size, test: null }]
       .concat(Object.keys(EX).filter((e) => uni.count[e] > 0).map((e) => ({ id: 'ex:' + e, label: 'Sàn ' + EX[e], count: uni.count[e], test: (r) => uni.info[r.s].exchange === e })))
       .concat(uni.sectors.map((s) => ({ id: s.id, label: s.name, count: s.symbols.length, test: (r) => uni.info[r.s].sector === s.name, sector: true })));
   const exRank = { hose: 0, hnx: 1, upcom: 2 };
@@ -522,7 +522,8 @@ VST.auth.guard().then(function (ctx) {
     const scope = SCOPES.find((s) => s.id === state.scope);
     return Object.assign({
       ids: state.ids, dir: 0, within: state.within, forming: state.forming || state.onlyForming, signals: !state.onlyForming, live: state.live && !state.back, edge: state.edge, newer: state.onlyNew && !state.back && state.seen ? state.seen.prev : null,
-      minConf: state.conf, minValue: state.liq * UNIT, test: scope.test,
+      // Danh mục theo dõi: đọc một lần cho cả lượt lọc (không đọc lại bộ nhớ cho từng mã).
+      minConf: state.conf, minValue: state.liq * UNIT, test: scope.id === 'watch' ? (function (set) { return (r) => set.has(r.s); })(watching()) : scope.test,
     }, over || {});
   }
 
