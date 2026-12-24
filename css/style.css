@@ -1735,7 +1735,7 @@ body.qt-modal-open { overflow: hidden; }
 /* Màn rộng (body.fitpage-xl): Biểu đồ RRG | Bảng xếp hạng + Cách đọc, gói trong 1 màn hình như Xếp hạng cơ bản.
    Biểu đồ giãn lấp phần còn lại của khung (tự vẽ lại theo kích thước), bảng và phần giải thích cuộn bên trong. */
 @media (min-width: 1200px) and (min-height: 560px) {
-  body.fitpage-xl .rrg { grid-template-columns: minmax(0, 1fr) 400px; grid-template-rows: minmax(0, 1fr) auto; align-items: stretch; }
+  body.fitpage-xl .rrg { grid-template-columns: minmax(0, 1fr) 430px; grid-template-rows: minmax(0, 1fr) auto; align-items: stretch; }
   body.fitpage-xl .rrg-pane { grid-column: 1; grid-row: 1 / span 2; }
   body.fitpage-xl .rrg-side { grid-column: 2; grid-row: 1; }
   body.fitpage-xl .rrg-explain { grid-column: 2; grid-row: 2; max-height: 28vh; padding: 8px 10px; font-size: 12px; }
@@ -1743,6 +1743,9 @@ body.qt-modal-open { overflow: hidden; }
   body.fitpage-xl .rrg-view-field { flex: 1 1 180px; }
   body.fitpage-xl .rrg-controls > .form-field:not(.rrg-view-field) { flex: none; } /* nhóm nút giữ đủ rộng, chữ "Tất cả", "≥20 tỷ" không gãy 2 dòng */
   body.fitpage-xl .rrg-controls .seg button { white-space: nowrap; }
+  /* Bảng xếp hạng 430px: tên ngành / mã xuống dòng để các cột RS-Ratio, RS-Mom, % giá hiện đủ, không phải cuộn ngang. */
+  body.fitpage-xl .rrg-table > tbody > tr > td:nth-child(2) { white-space: normal; min-width: 90px; line-height: 1.3; }
+  body.fitpage-xl .rrg-table :is(th, td) { padding-left: 6px; padding-right: 6px; }
   body.fitpage-xl .rrg-chart-wrap { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
   body.fitpage-xl .rrg-chart { flex: 1 1 auto; height: auto; min-height: 0; }
 }
