@@ -590,6 +590,8 @@ VST.auth.guard().then(function (ctx) {
     html += '<div class="fxp-ses-axis" aria-hidden="true"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>24h</span></div></div>';
     const notes = [];
     if (!s.marketOpen) notes.push('<b>Thị trường ngoại hối đang nghỉ cuối tuần</b> (từ 17:00 thứ Sáu giờ New York đến khi phiên Sydney mở sáng thứ Hai).');
+    const hol = F.holidayNote ? F.holidayNote(now) : null;
+    if (hol) notes.unshift(hol.id === 'closed' ? '<b>' + hol.text + '</b>' : hol.text);
     if (ln) {
       notes.push((ln.active ? '<b class="up">Đang giao thoa London – New York</b>' : 'Giao thoa London – New York') + ': ' + ln.startVn + '–' + ln.endVn +
         ' giờ VN — thanh khoản cao nhất trong ngày, biến động mạnh nhất với EUR, GBP, USD.');

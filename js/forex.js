@@ -393,6 +393,17 @@
     return !(wd === 6 || (wd === 5 && h >= 17) || (wd === 0 && h < 17));
   }
 
+  // Ngày lễ làm thanh khoản ngoại hối rất mỏng (theo ngày New York): Giáng sinh 25/12 và Năm mới 1/1 hầu hết ngân hàng nghỉ,
+  // 24/12 và 31/12 nhiều nơi nghỉ sớm. → { id: 'closed' | 'thin', text } | null. Hàm thuần.
+  function holidayNote(now) {
+    const d = new Date(now + utcOffset('newyork', now) * HOUR);
+    const md = (d.getUTCMonth() + 1) * 100 + d.getUTCDate();
+    if (md === 1225) return { id: 'closed', text: 'Hôm nay Giáng sinh: hầu hết ngân hàng lớn nghỉ, nhiều sàn ngừng báo giá, thanh khoản ngoại hối rất mỏng và chênh lệch giá mua bán rộng.' };
+    if (md === 101) return { id: 'closed', text: 'Hôm nay Năm mới: hầu hết ngân hàng lớn nghỉ, nhiều sàn ngừng báo giá, thanh khoản ngoại hối rất mỏng và chênh lệch giá mua bán rộng.' };
+    if (md === 1224 || md === 1231) return { id: 'thin', text: (md === 1224 ? 'Đêm Giáng sinh' : 'Ngày cuối năm') + ': nhiều thị trường đóng cửa sớm, thanh khoản ngoại hối thấp hơn thường lệ từ chiều giờ châu Âu.' };
+    return null;
+  }
+
   function vnHour(ms) { const t = ((ms + VN_OFFSET) % DAY + DAY) % DAY; return t / HOUR; }
   function vnClock(ms) {
     const t = Math.round(vnHour(ms) * 60);
@@ -692,7 +703,7 @@
   VST.forex = {
     pairStats: pairStats, related: related,
     MAJORS: MAJORS, NAMES: NAMES, GROUPS: GROUPS, PAIRS: PAIRS, CURRENCIES: CURRENCIES, PERIODS: PERIODS, PERIOD_LABEL: PERIOD_LABEL,
-    SESSIONS: SESSIONS, STEPS: STEPS, OZ_GRAM: OZ_GRAM, LUONG_GRAM: LUONG_GRAM,
+    SESSIONS: SESSIONS, holidayNote: holidayNote, STEPS: STEPS, OZ_GRAM: OZ_GRAM, LUONG_GRAM: LUONG_GRAM,
     parts: parts, label: label, rate: rate, decimals: decimals, pip: pip,
     rebase: rebase, seriesFromEcb: seriesFromEcb, ratesAt: ratesAt, parseCoinbase: parseCoinbase, parseKlines: parseKlines,
     parseTicker: parseTicker, withGold: withGold, pairSeries: pairSeries, dayKey: dayKey,

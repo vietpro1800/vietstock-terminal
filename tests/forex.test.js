@@ -180,6 +180,13 @@ test('utcOffset: giờ mùa hè EU, Mỹ, Úc', function () {
   eq(fx.utcOffset('tokyo', Date.UTC(2026, 6, 15)), 9);
 });
 
+test('holidayNote: Giáng sinh, Năm mới theo ngày New York', function () {
+  ok(fx.holidayNote(Date.UTC(2026, 11, 25, 15)).id === 'closed', '25/12 10h New York');
+  ok(fx.holidayNote(Date.UTC(2026, 11, 25, 3)).id === 'thin', '25/12 10h sáng VN vẫn là tối 24/12 ở New York');
+  ok(fx.holidayNote(Date.UTC(2027, 0, 1, 14)).id === 'closed');
+  ok(fx.holidayNote(Date.UTC(2026, 11, 31, 14)).id === 'thin');
+  ok(fx.holidayNote(Date.UTC(2026, 11, 23, 14)) === null);
+});
 test('sessions: trạng thái mở/đóng, giờ VN, giao thoa London – New York', function () {
   // Thứ Ba 15/12/2026 14:00 UTC = 21:00 VN: London (8–17 giờ London = 15:00–24:00 VN) và New York (8:00 NY = 13:00 UTC = 20:00 VN) cùng mở.
   const now = Date.UTC(2026, 11, 15, 14);
