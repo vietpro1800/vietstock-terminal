@@ -3023,9 +3023,9 @@ body.shell {
 /* Danh mục theo dõi nổi ở khung (js/shell-watch.js, từ 1200px): .shell-body bọc vùng trang + ngăn bên phải. */
 .shell-body { flex: 1; min-height: 0; display: flex; }
 .shell-body > .shell-frames { flex: 1; min-width: 0; }
-.shell-wl, .shell-wl-btn { display: none; }
+.shell-wl, .shell-fx-btn.shell-wl-btn { display: none; } /* .shell-fx-btn.… : thắng display của .shell-fx-btn khai báo phía dưới */
 @media (min-width: 1200px) {
-  .shell-wl-btn { display: inline-flex; }
+  .shell-fx-btn.shell-wl-btn { display: inline-flex; }
   .shell-wl-btn svg { fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .shell-wl-btn[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
   .shell-wl:not([hidden]) {
@@ -3072,9 +3072,9 @@ body.shell {
 .sp-foot { margin: 0; font-size: var(--fs-sm); }
 
 /* Chia đôi màn hình (js/shell.js setupSplit, từ 1200px): trang đang mở nửa trái, trang ghim (.split-r) nửa phải, vạch kéo ở giữa. */
-.shell-split-btn, .shell-split-bar, .shell-split-drop { display: none; }
+.shell-fx-btn.shell-split-btn, .shell-split-bar, .shell-split-drop { display: none; }
 @media (min-width: 1200px) {
-  .shell-split-btn { display: inline-flex; }
+  .shell-fx-btn.shell-split-btn { display: inline-flex; }
   .shell-split-btn svg { fill: none; stroke-width: 1.7; }
   .shell-split-btn svg rect { fill: none; }
   .shell-split-btn[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
