@@ -1345,6 +1345,8 @@ html.lp-anim { scroll-behavior: smooth; }
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .form-row[hidden] { display: none; }
 .form-row-3 { grid-template-columns: 1fr 1fr 1fr; }
+/* Điện thoại: ô chọn trong hàng 2–3 cột chiếm cả hàng để đọc được hết lựa chọn ("Theo tỷ trọng cố định", "Hằng tháng"…); ô số vẫn đi cặp. */
+@media (max-width: 519px) { .form-row > .form-field:has(> select) { grid-column: 1 / -1; } }
 .form-field { display: grid; gap: 4px; min-width: 0; }
 .form-field[hidden] { display: none; }
 .form-field > span { font-size: 12px; color: var(--text-dim); }
