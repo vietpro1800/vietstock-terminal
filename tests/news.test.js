@@ -9,6 +9,24 @@ function test(name, fn) {
 }
 function ok(cond, msg) { if (!cond) throw new Error(msg || 'sai'); }
 
+test('nameKeywords: tên ngắn + phần lõi riêng, bỏ địa danh / lõi quá ngắn', function () {
+  ok(JSON.stringify(news.nameKeywords('Tập đoàn Hòa Phát')) === JSON.stringify(['Tập đoàn Hòa Phát', 'Hòa Phát']));
+  ok(JSON.stringify(news.nameKeywords('Chứng khoán Sài Gòn')) === JSON.stringify(['Chứng khoán Sài Gòn']), 'Sài Gòn quá chung');
+  ok(JSON.stringify(news.nameKeywords('Xây dựng 47')) === JSON.stringify(['Xây dựng 47']));
+  ok(news.nameKeywords('FPT').length === 0);
+});
+
+test('stockMatcher: khớp mã hoặc tên công ty, không phân biệt cách đặt dấu', function () {
+  const m = news.stockMatcher('HPG', news.nameKeywords('Tập đoàn Hòa Phát'));
+  ok(m('Hòa Phát báo lãi quý 4'), 'tên');
+  ok(m('Hoà Phát mở rộng Dung Quất'), 'dấu kiểu cũ');
+  ok(m('Cổ phiếu HPG tăng'), 'mã');
+  ok(!m('Hòa Phátxyz'), 'ranh giới từ');
+  ok(!m('hòa phát'), 'chữ thường không tính');
+  const plain = news.stockMatcher('HPG', []);
+  ok(plain('HPG tăng') && !plain('Hòa Phát báo lãi'), 'không có tên thì như cũ');
+});
+
 test('mã đứng riêng thì khớp', function () {
   const m = news.matcher('HPG');
   ok(m('Cổ phiếu HPG tăng mạnh'));

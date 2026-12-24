@@ -388,7 +388,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     Khớp lệnh **từ đầu phiên**: `app.js` `loadTape` → `book.setHistory` (lịch sử `TradeHistorySource`, lỗi thì nến 1 phút gộp theo phút `VST.overview.barTrades`;
     `dashboard.html` nạp `js/overview.js` cho hàm thuần) ghép realtime bằng `VST.overview.mergeFlow`, hiện toàn bộ bằng cuộn ảo (`VST.overview.rowWindow`, như Tổng quan một mã); lệnh realtime giữ hết trong phiên (không giới hạn số lệnh, sang ngày mới thì xóa); KL mua/bán chủ động cộng trên cả danh sách.
   - `js/chat.js` — thảo luận theo mã (bảng `stock_comments` trong Supabase, realtime).
-  - `js/news.js` — tab Tin tức: `VST.news.matcher` (hàm thuần lọc tin theo mã, ranh giới từ Unicode, mã dễ nhầm như
+  - `js/news.js` — tab Tin tức: cổ phiếu VN khớp cả tên công ty (`stockMatcher` + `nameKeywords`: tên ngắn của `VST.companyNames` và phần lõi bỏ chữ chung đầu tên, trừ địa danh; so không dấu, phân biệt hoa thường); `VST.news.matcher` (hàm thuần lọc tin theo mã, ranh giới từ Unicode, mã dễ nhầm như
     HCM/CEO cần ngữ cảnh) + khung `VST.StockNews`. Dữ liệu: `VST.NewsSource` trong `data.js`. Từ khóa tin cho tài sản
     thế giới ở `VST.config.globalAssets[].news`. Kiểm thử: `node tests/news.test.js`.
   - `js/app.js` — dashboard: khởi tạo, gắn sự kiện, tự làm mới, các ô biểu đồ (`state.cells`, `rt[i]`), thu gọn cột phải; `VST.dashboard.selectSymbol()` cho khung đổi mã (ô đang chọn).
