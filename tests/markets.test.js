@@ -49,6 +49,13 @@
     eq(M.normSymbol(CR, ''), null);
   });
 
+  test('normSymbol Forex & Coin: nhận cả tên', function () {
+    eq(M.normSymbol(CR, 'bitcoin'), 'BTCUSD'); eq(M.normSymbol(CR, 'Ethereum'), 'ETHUSD');
+    eq(M.normSymbol(FX, 'euro'), 'EURUSD'); eq(M.normSymbol(FX, 'yên nhật'), 'USDJPY'); eq(M.normSymbol(FX, 'bang anh'), 'GBPUSD');
+    eq(M.normSymbol(FX, 'franc'), 'USDCHF', 'cặp chính trước cặp chéo'); eq(M.normSymbol(FX, 'đô la canada'), 'USDCAD');
+    eq(M.normSymbol(FX, 'bitcoin'), null); eq(M.normSymbol(CR, 'euro'), null); eq(M.normSymbol(FX, 'eu'), null, 'dưới 3 ký tự');
+  });
+
   test('normSymbol chứng khoán Mỹ: nhận cả tên công ty', function () {
     require(path.join(__dirname, '../js/us-universe.js'));
     const US = M.get('us');
