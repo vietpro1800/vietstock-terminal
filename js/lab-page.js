@@ -32,6 +32,7 @@
       return '<section class="lab-pane" role="tabpanel" id="lab-pane-' + t.id + '" aria-labelledby="lab-tab-' + t.id + '" hidden></section>';
     }).join('');
 
+    if (!(def && def.prefer) && VST.companyNames) VST.companyNames.load().catch(function () {}); // tên công ty cho ô mã
     const env = {
       mk: mk, def: def, data: data, profile: ctx.profile, store: store, fmt: fmt, parseNum: parseNum, nameOf: nameOf,
       norm: function (raw) { return normSymbol(raw, def ? def.prefer : null); },

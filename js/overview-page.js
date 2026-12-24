@@ -183,10 +183,17 @@ VST.auth.guard().then(function (ctx) {
   $('ov-symlist').innerHTML = uniq((cfg.priceboard.allIndices || cfg.priceboard.indices).map((ix) => ix.symbol)
     .concat(cfg.derivatives.contracts.map((c) => c.symbol), VST.universe ? VST.universe.all : cfg.boardSymbols))
     .map((s) => '<option value="' + esc(s) + '">').join('');
+  // Danh sách tên công ty (cho tìm theo tên) tải khi bấm vào ô tìm lần đầu.
+  $('ov-search-input').addEventListener('focus', function () { if (VST.companyNames) VST.companyNames.load().catch(function () {}); }, { once: true });
   $('ov-search').addEventListener('submit', function (e) {
     e.preventDefault();
-    const v = $('ov-search-input').value.trim().toUpperCase().replace(/\s+/g, '');
+    const raw = $('ov-search-input').value.trim();
+    let v = raw.toUpperCase().replace(/\s+/g, '');
     if (!v) return;
+    // Gõ tên công ty ("hoa phat", "vinamilk") → mã khớp, khi chữ gõ không phải mã, chỉ số hay hợp đồng đã biết.
+    const info = VST.universe && VST.universe.info;
+    const known = (info && info[v]) || /^VN30F/.test(v) || cfg.priceboard.indices.some((ix) => ix.symbol === v);
+    if (info && !known && VST.companyNames) { const byName = VST.companyNames.find(raw, info); if (byName) v = byName; }
     if (!SYMBOL_RE.test(v)) { showNotice('Mã không hợp lệ. Nhập 2–10 chữ cái hoặc số, ví dụ HPG.'); return; }
     $('ov-search-input').value = '';
     $('ov-search-input').blur();

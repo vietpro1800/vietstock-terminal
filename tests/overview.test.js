@@ -91,6 +91,22 @@ test('palette: gõ chữ không dấu tìm trang', function () {
   eq(pl.search('zzzz', SRC).length, 0);
 });
 
+test('palette: lệnh có nhãn khớp đầu đứng trước trang chỉ khớp mô tả', function () {
+  const src = { pages: [{ id: 'quant', label: 'Quant', desc: 'Backtest, cảnh báo giá' }, { id: 'signals', label: 'Cảnh báo', desc: 'Tín hiệu' }],
+    commands: [{ id: 'alerts', label: 'Cảnh báo giá', words: 'alert' }, { id: 'theme', label: 'Đổi giao diện', words: 'canh bao sang toi' }] };
+  eq(pl.search('canh bao gia', src).map((x) => x.id).join(), 'alerts,quant');
+  eq(pl.search('canh bao', src).map((x) => x.id).join(), 'signals,alerts,quant,theme', 'trang khớp nhãn vẫn đứng đầu');
+  eq(pl.search('>doi', src)[0].id, 'theme');
+});
+
+test('palette: từ hay gõ ngoài nhãn (tin tức, bitcoin, cw, giải đấu)', function () {
+  const pages = [{ id: 'reader', label: 'Đọc báo', desc: 'Tin tài chính' }, { id: 'crypto', label: 'Coin', desc: 'Tiền mã hóa' },
+    { id: 'warrants', label: 'Chứng quyền & Phái sinh' }, { id: 'paper', label: 'Danh mục giả lập' }, { id: 'quant', label: 'Quant', desc: 'Backtest' }];
+  const top = (q) => pl.search(q, { pages: pages })[0];
+  eq(top('tin tuc').id, 'reader'); eq(top('bitcoin').id, 'crypto'); eq(top('giải đấu').id, 'paper'); eq(top('mua gi').id, 'quant');
+  eq(pl.search('cw', { pages: pages, symbols: [] })[0].id, 'warrants');
+});
+
 // ---------- Tổng quan một mã ----------
 const DAY = 86400;
 // Nến ngày liên tục (cả cuối tuần, cho dễ tính), phiên cuối = 2026-12-04 (giờ VN).

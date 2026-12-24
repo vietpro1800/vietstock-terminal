@@ -15,10 +15,25 @@
     return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().trim();
   }
 
+  // Từ người dùng hay gõ mà nhãn / mô tả trang không có (không dấu). Khớp ngang khớp đầu một từ của nhãn.
+  const PAGE_WORDS = {
+    overview: 'nhiet ke thi truong vnindex',
+    heatmap: 'khoi ngoai nuoc ngoai',
+    quant: 'loc ma hom nay mua gi ngay mai',
+    warrants: 'cw chung quyen phai sinh vn30f',
+    paper: 'giai dau thi dau',
+    reader: 'tin tuc tin bao news',
+    macro: 'lai suat cpi fed gdp',
+    forex: 'ty gia usd vang xau',
+    crypto: 'bitcoin btc eth tien so crypto',
+    us: 'sp500 s&p nasdaq dow',
+    temple: 'tu vi xin xam',
+  };
   function pageScore(p, q) {
-    const label = fold(p.label), desc = fold(p.desc), id = fold(p.id);
+    const label = fold(p.label), desc = fold(p.desc), id = fold(p.id), words = PAGE_WORDS[p.id] || '';
     if (label.indexOf(q) === 0 || id.indexOf(q) === 0) return 3;
     if (label.split(/\s+/).some((w) => w.indexOf(q) === 0)) return 2;
+    if (words && (words.split(/\s+/).some((w) => w.indexOf(q) === 0) || (q.indexOf(' ') > 0 && words.indexOf(q) >= 0))) return 2;
     if (label.indexOf(q) >= 0 || desc.indexOf(q) >= 0) return 1;
     return 0;
   }
@@ -92,9 +107,13 @@
         out.push({ kind: 'symbol', id: h.sym, label: h.sym, hint: src.names[h.sym], url: 'dashboard.html?symbol=' + encodeURIComponent(h.sym) });
       });
     }
-    pages.map((p) => ({ p: p, s: pageScore(p, q) })).filter((x) => x.s > 0)
-      .sort((a, b) => b.s - a.s)
-      .forEach((x) => out.push(pageItem(x.p)));
+    const pageHits = pages.map((p) => ({ p: p, s: pageScore(p, q) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s);
+    // Lệnh có nhãn bắt đầu bằng đúng từ khóa (gõ "cảnh báo giá" → lệnh "Cảnh báo giá") đứng trước các trang chỉ khớp phần mô tả.
+    const cmdHits = q.length >= 2 ? commands.map((c, i) => ({ c: c, i: i, s: cmdScore(c, q) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s || a.i - b.i) : [];
+    const strongCmd = cmdHits.filter((x) => x.s === 3);
+    pageHits.filter((x) => x.s >= 2).forEach((x) => out.push(pageItem(x.p)));
+    strongCmd.forEach((x) => out.push(cmdItem(x.c)));
+    pageHits.filter((x) => x.s < 2).forEach((x) => out.push(pageItem(x.p)));
     // Ghi chú theo mã (src.notes: { MÃ: { text } }): khớp nội dung ghi chú, từ 2 ký tự.
     if (q.length >= 2 && src.notes) {
       Object.keys(src.notes).forEach(function (sym) {
@@ -104,8 +123,8 @@
         out.push({ kind: 'note', id: sym, label: sym, hint: n.text.replace(/\s+/g, ' ').slice(0, 80), url: 'dashboard.html?symbol=' + encodeURIComponent(sym) });
       });
     }
-    // Lệnh chỉ khi gõ từ ≥ 2 ký tự, xếp sau mã / trang.
-    if (q.length >= 2) matchCommands(commands, q).forEach((it) => out.push(it));
+    // Các lệnh còn lại (gõ từ ≥ 2 ký tự) xếp sau mã / trang.
+    cmdHits.filter((x) => x.s !== 3).forEach((x) => out.push(cmdItem(x.c)));
     return out.slice(0, max);
   }
 
