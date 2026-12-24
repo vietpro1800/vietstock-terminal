@@ -54,9 +54,9 @@
   const NAMES = {
     date: /^(ngay|ngay (giao dich|gd|khop|khop lenh|dat|dat lenh)|thoi gian|thoi gian khop|date|trade date)$/,
     sym: /^(ma|ma (ck|cp|chung khoan|co phieu|cw)|chung khoan|co phieu|symbol|ticker)$/,
-    side: /^(loai|loai (lenh|gd|giao dich)|mua ban|m b|lenh|chieu|giao dich|side|type)$/,
+    side: /^(loai|loai (lenh|gd|giao dich|mua ban)|mua ban|lenh mua ban|m b|b s|lenh|chieu|giao dich|side|type)$/,
     price: /^(gia|gia (khop|khop tb|khop lenh|tb|trung binh|khop trung binh|dong|vnd|giao dich)|price)$/,
-    qty: /^(khoi luong|kl|klgd|kl khop|khoi luong khop|khoi luong giao dich|so luong|sl|so cp|so co phieu|quantity|qty|volume)$/,
+    qty: /^(khoi luong|kl|klgd|kl khop|kl khop lenh|khoi luong khop|khoi luong khop lenh|khoi luong giao dich|so luong|so luong khop|sl|sl khop|so cp|so co phieu|quantity|qty|volume)$/,
     fee: /^(phi|phi (va thue|thue|gd|giao dich|mua ban|dong|vnd)|tong phi|fee)$/, tax: /^(thue|thue (tncn|ban|dong|vnd)|tax)$/,
     stop: /^(cat lo|gia cat lo|stop)$/, target: /^(chot loi|gia chot loi|muc tieu|target)$/, setup: /^(chien luoc|mau|mau hinh|setup|strategy)$/,
     reason: /^(ly do|ly do (vao|mua)|reason)$/, mood: /^(cam xuc)$/, exit: /^(ly do ban)$/, note: /^(ghi chu|note)$/,
@@ -110,6 +110,10 @@
     let skipped = 0;
     let at = now || Date.now();
     const get = function (r, k) { return m[k] == null ? '' : r[m[k]] || ''; };
+    // Cột Mua/Bán một chữ: "M"/"B" là Mua/Bán (kiểu Việt), nhưng file chỉ có "B"/"S" là Buy/Sell (kiểu tiếng Anh) thì B = Mua.
+    const letters = {};
+    if (m.side != null) rows.slice(h.at + 1).forEach(function (r) { const v = norm(r[m.side] || ''); if (v.length === 1) letters[v] = true; });
+    const buyB = letters.b && letters.s && !letters.m;
     rows.slice(h.at + 1).forEach(function (r, i) {
       const no = h.at + i + 2, sym = get(r, 'sym').toUpperCase().replace(/^'/, '').replace(/^(HOSE|HSX|HNX|UPCOM):/, '');
       if (!sym || /^(tong|cong)/.test(norm(get(r, 'sym')))) return;
@@ -129,7 +133,8 @@
       }
       // Sổ lệnh của công ty chứng khoán có cả lệnh hủy / bị từ chối / chưa khớp (khối lượng khớp 0): bỏ qua, không coi là dòng lỗi.
       if (!(J.parseNum(get(r, 'qty')) > 0) && /huy|tu choi|het hieu luc|chua khop|cho khop|cancel|reject|expired/.test(norm(get(r, 'status')))) { skipped++; return; }
-      const side = sideOf(get(r, 'side'));
+      let side = sideOf(get(r, 'side'));
+      if (buyB && norm(get(r, 'side')) === 'b') side = 'B';
       if (!side) { bad.push({ row: no, text: sym + ': không rõ mua hay bán' }); return; }
       const fee = J.parseNum(get(r, 'fee')), tax = J.parseNum(get(r, 'tax'));
       add({ side: side, date: get(r, 'date'), price: px(get(r, 'price')), qty: Math.abs(J.parseNum(get(r, 'qty')) || 0), fee: fee == null && tax == null ? null : (fee || 0) + (tax || 0),
