@@ -3084,6 +3084,7 @@ body.shell {
   .swl-table td.swl-del-c { width: 26px; padding: 0 4px 0 0; }
   .swl-del { width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-dim); font-size: 15px; line-height: 1; cursor: pointer; opacity: 0; }
   .swl-table tr:hover .swl-del, .swl-del:focus-visible { opacity: 1; }
+  @media (hover: none) { .swl-del { opacity: .6; } } /* màn chạm (iPad ngang): không rê chuột được nên nút xóa luôn hiện */
   .swl-del:hover { background: var(--down-soft); color: var(--down); }
   .swl-foot { margin: 0; padding: 6px 12px; border-top: 1px solid var(--border); font-size: var(--fs-xs); }
 }

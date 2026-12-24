@@ -43,5 +43,6 @@ ok(css.indexOf('.ob-trades th { padding-left: 3px') > css.indexOf('.ob-book td, 
 }
 ok(/body\.fitpage-xl \.rrg-controls \.seg button \{ white-space: nowrap; \}/.test(css), 'RRG màn rộng: nút nhóm không gãy chữ 2 dòng');
 ok(/body\.fitpage-xl \.rrg-table > tbody > tr > td:nth-child\(2\) \{ white-space: normal;/.test(css), 'RRG màn rộng: tên ngành xuống dòng để bảng không cuộn ngang');
+ok(/@media \(hover: none\) \{ \.swl-del \{ opacity: \.6; \} \}/.test(css), 'danh mục theo dõi nổi: nút xóa hiện trên màn chạm');
 if (fail) { console.error(fail + ' lỗi'); process.exit(1); }
 console.log('Tất cả đạt.');
