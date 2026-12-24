@@ -133,6 +133,15 @@
     eq(b.value, 9e9); eq(b.best.symbol, 'B'); eq(b.worst.symbol, 'D');
     eq(pb.breadthOf([]).best, null);
   });
+  test('QUICK: lọc nhanh theo KL đột biến, % thay đổi, trần/sàn, khối ngoại', function () {
+    const Q = pb.QUICK;
+    const v = (o) => Object.assign({ total: ['', ''], price: ['', 'up'], n: { pct: 1, fbuy: null, fsell: null } }, o);
+    eq(Q.spike.test(v({ total: ['1', 'pb-spike'] })), true); eq(Q.spike.test(v({})), false);
+    eq(Q.up3.test(v({ n: { pct: 3 } })), true); eq(Q.up3.test(v({ n: { pct: 2.9 } })), false);
+    eq(Q.down3.test(v({ n: { pct: -3.5 } })), true); eq(Q.down3.test(v({ n: { pct: null } })), false);
+    eq(Q.ceil.test(v({ price: ['', 'ceil'] })), true); eq(Q.floor.test(v({ price: ['', 'ceil'] })), false);
+    eq(Q.foreign.test(v({ n: { fbuy: 200, fsell: 100 } })), true); eq(Q.foreign.test(v({ n: { fbuy: 0, fsell: 0 } })), false);
+  });
   test('dailyRef: tham chiếu và giá đóng cửa chính thức từ nến ngày', function () {
     const day = (s) => Date.parse(s + 'T00:00:00+07:00') / 1000;
     const daily = [{ time: day('2026-12-18'), close: 120 }, { time: day('2026-12-21'), close: 119.66 }, { time: day('2026-12-22') + 3600, close: 119.39 }];
