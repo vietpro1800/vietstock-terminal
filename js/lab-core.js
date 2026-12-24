@@ -47,7 +47,7 @@
     const suf = SUFFIX.find(function (x) { return x[0].test(s); });
     if (suf) { const v = parseNum(s.replace(suf[0], '')); return v == null ? null : Math.round(v * suf[1] * 1e6) / 1e6; }
     if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');
-    else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+    else if (/^-?[1-9]\d{0,2}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, ''); // "0.125" là số lẻ, không phải 125
     const v = Number(s);
     return isFinite(v) ? v : null;
   }
