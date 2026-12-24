@@ -15,10 +15,25 @@
     return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().trim();
   }
 
+  // Từ người dùng hay gõ mà nhãn / mô tả trang không có (không dấu). Khớp ngang khớp đầu một từ của nhãn.
+  const PAGE_WORDS = {
+    overview: 'nhiet ke thi truong vnindex',
+    heatmap: 'khoi ngoai nuoc ngoai',
+    quant: 'loc ma hom nay mua gi ngay mai',
+    warrants: 'cw chung quyen phai sinh vn30f',
+    paper: 'giai dau thi dau',
+    reader: 'tin tuc tin bao news',
+    macro: 'lai suat cpi fed gdp',
+    forex: 'ty gia usd vang xau',
+    crypto: 'bitcoin btc eth tien so crypto',
+    us: 'sp500 s&p nasdaq dow',
+    temple: 'tu vi xin xam',
+  };
   function pageScore(p, q) {
-    const label = fold(p.label), desc = fold(p.desc), id = fold(p.id);
+    const label = fold(p.label), desc = fold(p.desc), id = fold(p.id), words = PAGE_WORDS[p.id] || '';
     if (label.indexOf(q) === 0 || id.indexOf(q) === 0) return 3;
     if (label.split(/\s+/).some((w) => w.indexOf(q) === 0)) return 2;
+    if (words && (words.split(/\s+/).some((w) => w.indexOf(q) === 0) || (q.indexOf(' ') > 0 && words.indexOf(q) >= 0))) return 2;
     if (label.indexOf(q) >= 0 || desc.indexOf(q) >= 0) return 1;
     return 0;
   }
