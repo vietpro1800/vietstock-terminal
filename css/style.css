@@ -1319,6 +1319,11 @@ html.lp-anim { scroll-behavior: smooth; }
 .perm-table input[type="checkbox"] { width: 20px; height: 20px; margin: 0; cursor: pointer; accent-color: var(--accent); }
 .perm-table input[type="checkbox"]:disabled { cursor: default; opacity: .55; }
 .perm-table tr.busy { opacity: .6; }
+.perm-sub { display: block; font-weight: 400; font-size: 11px; color: var(--text-dim); opacity: .8; }
+.perm-missing { margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--border); border-left: 3px solid var(--ref); border-radius: var(--radius-sm); background: var(--bg-elev); font-size: 13px; line-height: 1.5; }
+.perm-legend-h { margin: 10px 0 4px; }
+.perm-legend { margin: 0; padding-left: 18px; font-size: 12px; line-height: 1.6; color: var(--text-dim); }
+.perm-legend b { color: var(--text); font-weight: 600; }
 .shell-empty { padding: 40px var(--gutter); text-align: center; }
 .shell-empty p { margin-bottom: 6px; }
 
