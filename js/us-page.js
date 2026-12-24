@@ -1023,6 +1023,8 @@ VST.auth.guard().then(function () {
       const a = pa.clean({ symbol: sym, op: $('usp-al-op').value, value: parseNum($('usp-al-val').value), created: Date.now() });
       if (!a) { $('usp-al-msg').textContent = 'Nhập mức giá hoặc % lớn hơn 0.'; return; }
       if (alerts.list.length >= pa.MAX) { $('usp-al-msg').textContent = 'Đã đủ ' + pa.MAX + ' cảnh báo, hãy xóa bớt.'; return; }
+      const q0 = quoteOf(sym), dd = pa.dotDecimal ? pa.dotDecimal(a, $('usp-al-val').value, q0 && q0.price) : null; // "185.5" kiểu tiếng Anh vẫn đúng
+      if (dd != null) a.value = dd;
       a.id = sym + '-' + a.op + '-' + a.value + '-' + a.created;
       alerts.list.unshift(a);
       const q = quoteOf(sym);

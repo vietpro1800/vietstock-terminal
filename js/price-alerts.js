@@ -73,7 +73,15 @@ VST.priceAlerts = (function () {
     return a.value / price >= 200 && k >= 1 / 3 && k <= 3 ? Math.round(a.value) / 1000 : null;
   }
 
-  return { OPS: OPS, MAX: MAX, clean: clean, normalize: normalize, check: check, describe: describe, inThousands: inThousands, op: (id) => BY_ID[id] || null };
+  // Tài sản giá USD (Forex, coin, cổ phiếu Mỹ): gõ dấu chấm thập phân kiểu tiếng Anh ("1.085" khi EUR/USD 1,08) bị đọc thành 1085.
+  // Chữ gõ chỉ có một dấu chấm, không có dấu phẩy, và mức đọc ra gấp ~1000 lần giá → số đúng (1.085 → 1,085); không thì null.
+  function dotDecimal(a, raw, price) {
+    const t = String(raw == null ? '' : raw).trim();
+    if (!/^\d+\.\d+$/.test(t) || inThousands(a, price) == null) return null;
+    return parseFloat(t);
+  }
+
+  return { OPS: OPS, MAX: MAX, clean: clean, normalize: normalize, check: check, describe: describe, inThousands: inThousands, dotDecimal: dotDecimal, op: (id) => BY_ID[id] || null };
 })();
 
 if (typeof module !== 'undefined') module.exports = VST.priceAlerts;

@@ -44,6 +44,15 @@ test('describe: câu ngắn tiếng Việt', function () {
   eq(A.describe(A.clean({ symbol: 'HPG', op: 'pctDown', value: 3 })), 'HPG Giảm từ 3,00%');
 });
 
+test('dotDecimal: dấu chấm thập phân kiểu tiếng Anh với tài sản giá USD', function () {
+  const g = (v) => A.clean({ symbol: 'EURUSD', op: 'gte', value: v, created: 1 });
+  eq(A.dotDecimal(g(1085), '1.085', 1.08), 1.085);
+  eq(A.dotDecimal(g(125), '0.125', 0.12), 0.125);
+  eq(A.dotDecimal(g(1085), '1.085', 1100), null, 'giá thật quanh 1.100 thì 1.085 là một nghìn không trăm tám lăm');
+  eq(A.dotDecimal(g(1.085), '1,085', 1.08), null, 'dấu phẩy đã đúng');
+  eq(A.dotDecimal(g(1085), '1.085', null), null, 'chưa có giá');
+});
+
 test('inThousands: gõ theo đồng thì đổi ra nghìn đồng, còn lại giữ nguyên', () => {
   const g = (v, op) => A.clean({ symbol: 'HPG', op: op || 'gte', value: v });
   eq(A.inThousands(g(25400), 25.4), 25.4); eq(A.inThousands(g(27000), 25.4), 27); eq(A.inThousands(g(26350), 25.4), 26.35);

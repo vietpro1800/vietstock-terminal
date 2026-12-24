@@ -1114,6 +1114,8 @@ VST.auth.guard().then(function (ctx) {
       const a = pa.clean({ symbol: row.symbol, op: $('cr-al-op').value, value: v, created: Date.now() });
       if (!a) { $('cr-al-msg').textContent = 'Nhập mức giá hoặc % lớn hơn 0.'; return; }
       if (state.alerts.length >= pa.MAX) { $('cr-al-msg').textContent = 'Đã đủ ' + pa.MAX + ' cảnh báo, hãy xóa bớt.'; return; }
+      const dd = pa.dotDecimal ? pa.dotDecimal(a, $('cr-al-val').value, row.price) : null; // "0.125" khi giá 0,12 → 0,125
+      if (dd != null) a.value = dd;
       a.id = row.symbol + '-' + a.op + '-' + a.value + '-' + a.created;
       state.alerts.unshift(a);
       state.alertPrev[row.symbol] = row.price;
