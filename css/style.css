@@ -5459,8 +5459,10 @@ kbd {
   .ov-meta { padding-left: 16px; border-left: 1px solid var(--border); }
 }
 .ov-eyebrow { margin: 0; font-size: 12px; color: var(--text-dim); text-transform: capitalize; white-space: nowrap; }
-.ov-session { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: 12px; color: var(--text-dim); white-space: nowrap; }
-.ov-session i { width: 8px; height: 8px; border-radius: 50%; background: var(--text-dim); }
+.ov-session { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; margin: 0; font-size: 12px; color: var(--text-dim); white-space: nowrap; }
+.ov-session i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--text-dim); }
+/* Dòng giờ phiên dài (Mỹ: "Trước giờ mở cửa · mở lúc 21:30 giờ VN, hôm nay đóng cửa sớm") xuống dòng thay vì bị cắt trên điện thoại. */
+.ov-session span { white-space: normal; min-width: 0; }
 .ov-session.open i, .ov-session.ato i, .ov-session.atc i { background: var(--up); box-shadow: 0 0 0 4px var(--up-soft); animation: pulse 1.2s infinite alternate; }
 .ov-session.lunch i, .ov-session.pre i, .ov-session.pt i { background: var(--ref); }
 /* Ô nhập mã (thẻ lời chào): Enter / "Xem" → tổng quan mã ngay trên trang. */
