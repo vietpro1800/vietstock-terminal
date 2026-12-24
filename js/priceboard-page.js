@@ -7,7 +7,7 @@ VST.auth.guard().then(function (ctx) {
   const STORE_KEY = 'vst.priceboard.v1';
   const SYMBOL_RE = /^[A-Z0-9]{3,10}$/;
   const VN_OFFSET = 7 * 3600;
-  const DAILY_TF = { label: 'Ngày', resolution: 'D', days: 15 };
+  const DAILY_TF = { label: 'Ngày', resolution: 'D', days: 45 }; // ~30 phiên: đủ TB20 KL cho ô Tổng KL đột biến
   const INTRADAY_TF = { label: '5 phút', resolution: '5', days: 7, intraday: true };
   const INTRADAY_FALLBACK = { label: '15 phút', resolution: '15', days: 7, intraday: true };
   const RT_TEXT = { connecting: 'Đang kết nối realtime…', open: 'Realtime', closed: 'Mất kết nối realtime, đang thử lại…' };

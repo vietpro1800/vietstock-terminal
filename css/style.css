@@ -7131,3 +7131,5 @@ select.crs-in { flex-basis: 92px; width: 92px; }
   .tv-bz-hid, .tv-bz-col small { font-size: var(--fs-xs); }
   .tv-bz-ch { font-size: var(--fs-lg); }
 }
+/* Bảng giá: Tổng KL gấp ≥ 2 lần TB20 cùng giờ */
+.pb-table td.pb-spike { color: var(--accent); font-weight: 700; box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--accent) 60%, transparent); }
