@@ -95,6 +95,13 @@ VST.auth.guard().then(function () {
     } catch (e) {
       showNotice(messageOf(e));
       setStatus('error', 'Lỗi');
+      // Lần lọc đầu lỗi: bỏ dòng "Đang lọc…" (bảng và ghi chú), báo lỗi ngay trong bảng. Đã có kết quả cũ thì giữ.
+      const body = $('tmr-picks');
+      if (body && body.querySelector('.is-loading')) {
+        const m = messageOf(e);
+        body.innerHTML = '<tr><td colspan="6" class="state-msg is-error">' + esc(m + (/thử lại/i.test(m) ? '' : ' Bấm Lọc lại để thử lại.')) + '</td></tr>';
+        if ($('tmr-note')) $('tmr-note').textContent = 'Chưa lọc được.';
+      }
     } finally {
       state.busy = false;
       $('tmr-refresh').disabled = false;
