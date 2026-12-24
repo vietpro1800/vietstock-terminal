@@ -6,7 +6,10 @@ globalThis.window = globalThis;
 globalThis.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } };
 globalThis.document = { getElementById: (id) => (id === 'shell-frames' ? {} : null), documentElement: { classList: { contains: () => false } } };
 globalThis.addEventListener = (t, f) => { listeners[t] = f; };
-globalThis.VST = { shell: { toast: (t) => toasts.push(t) }, SsiBoardFeed: class { watch(syms, cb) { watched = syms; watchCb = cb; } } };
+let binanceUrl = null, binanceRows = [];
+globalThis.VST = { shell: { toast: (t) => toasts.push(t) }, SsiBoardFeed: class { watch(syms, cb) { watched = syms; watchCb = cb; } },
+  http: { fetchJson: async (u) => { binanceUrl = u; return binanceRows; } } };
+store['vst.crypto.alerts.v1'] = JSON.stringify([{ id: 'c1', symbol: 'BTC', op: 'pctUp', value: 5, created: 1 }]);
 store['vst.pricealerts.v1'] = JSON.stringify([
   { id: 'a1', symbol: 'HPG', op: 'gte', value: 27, created: 1 },
   { id: 'a2', symbol: 'FPT', op: 'down', value: 100, created: 2 },
@@ -49,4 +52,17 @@ test('trang khác sửa danh sách → đọc lại (sự kiện storage)', func
   listeners.storage({ key: 'vst.pricealerts.v1' });
   assert.deepStrictEqual(watched, ['SSI']);
 });
-console.log(n + '/5 đạt');
+(async function () {
+  await new Promise((r) => setTimeout(r, 10)); // lượt hỏi giá coin đầu tiên (lúc khởi động) đã chạy
+  assert.ok(/BTCUSDT/.test(decodeURIComponent(binanceUrl)), 'hỏi Binance cặp BTCUSDT');
+  console.log('✓ coin: hỏi giá Binance cho coin có cảnh báo chờ'); n++;
+  binanceRows = [{ symbol: 'BTCUSDT', lastPrice: '90000', priceChangePercent: '6.2' }];
+  const before = toasts.length;
+  await VST.shellAlerts.pollCrypto();
+  const c = JSON.parse(store['vst.crypto.alerts.v1'])[0];
+  assert.strictEqual(c.firedPrice, 90000);
+  assert.strictEqual(toasts.length, before + 1);
+  assert.ok(/coin/.test(toasts[toasts.length - 1]));
+  console.log('✓ coin: tăng 24h vượt mức → báo, ghi firedAt'); n++;
+  console.log(n + '/7 đạt');
+})();

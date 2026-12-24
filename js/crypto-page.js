@@ -1026,6 +1026,12 @@ VST.auth.guard().then(function (ctx) {
   state.alerts = loadAlerts();
   state.alertPrev = {};
   buildDetail();
+  // Khung web cũng kiểm cảnh báo coin ở mọi trang (js/shell-alerts.js) → đọc lại khi danh sách đổi để không báo hai lần.
+  window.addEventListener('storage', function (e) {
+    if (e.key !== ALERT_KEY) return;
+    state.alerts = loadAlerts();
+    if (detail.id) renderAlerts();
+  });
 
   function loadAlerts() {
     if (!pa) return [];
