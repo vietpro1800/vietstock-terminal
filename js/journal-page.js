@@ -272,7 +272,7 @@ VST.auth.guard().then(function () {
     const B = state.built, fills = state.book.fills;
     if (!fills.length) {
       $('jn-body').innerHTML = '<div class="jn-start"><h3>Sổ đang trống</h3><p>Ghi lệnh mua đầu tiên ở ô Ghi lệnh. Khi bán thì ghi thêm một dòng bán, trang tự ghép với dòng mua, trừ phí và thuế rồi tính lãi lỗ.</p>' +
-        '<div class="jn-row"><button type="button" class="btn btn-primary jn-only-m" data-act="new">Ghi lệnh đầu tiên</button><button type="button" class="btn" data-act="go-io">Nhập từ file CSV</button></div>' +
+        '<div class="jn-row"><button type="button" class="btn btn-primary jn-only-m" data-act="new">Ghi lệnh đầu tiên</button><button type="button" class="btn" data-act="go-io">Nhập từ file CSV, Excel</button></div>' +
         '<p class="dim">Có thể nhập sao kê của công ty chứng khoán, hoặc file Xuất CSV của Danh mục giả lập và Quant.</p></div>';
       return;
     }
@@ -462,8 +462,8 @@ VST.auth.guard().then(function () {
       '<section class="jn-card jn-where"><h3>Sổ này nằm ở đâu</h3><p>Mọi dòng chỉ lưu trong trình duyệt này, trên máy này. Trang không gửi sổ lên máy chủ, không nối với tài khoản chứng khoán, và máy khác hoặc trình duyệt khác sẽ không thấy sổ.</p><p>Xóa dữ liệu trình duyệt là mất sổ, nên hãy tải file sao lưu đều đặn.</p></section>' +
       '<section class="jn-card"><h3>Sao lưu và khôi phục</h3><p>' + (s.backupAt ? 'Lần sao lưu gần nhất: ' + day(J.dayOf(s.backupAt)) + ', ' + num(s.backupN || 0, 0) + ' dòng.' : 'Chưa sao lưu lần nào.') + ' File sao lưu giữ đủ sổ, chiến lược và thiết lập, dùng để chuyển sang máy khác.</p>' +
       '<div class="jn-row"><button type="button" class="btn btn-primary" data-act="backup"' + (n ? '' : ' disabled') + '>Tải file sao lưu</button><label class="btn jn-file">Khôi phục từ file<input id="jn-restore" type="file" accept=".json,application/json"></label></div><div id="jn-restore-out" aria-live="polite"></div></section>' +
-      '<section class="jn-card jn-imp"><h3>Nhập CSV</h3><p>Nhận file CSV của trang này, sao kê khớp lệnh có các cột Ngày, Mã, Mua/Bán, Khối lượng, Giá, và file Xuất CSV của Danh mục giả lập hoặc Quant. File Excel thì lưu lại thành CSV, hoặc chép bảng rồi dán vào ô dưới.</p>' +
-      '<div class="jn-row"><label class="btn jn-file">Chọn file CSV<input id="jn-csv" type="file" accept=".csv,.txt,text/csv,text/plain"></label></div><textarea id="jn-paste" class="input jn-area" rows="3" placeholder="Hoặc dán bảng vào đây, gồm cả hàng tiêu đề" aria-label="Dán bảng lệnh"></textarea><div id="jn-imp-out" aria-live="polite"></div></section>' +
+      '<section class="jn-card jn-imp"><h3>Nhập CSV, Excel</h3><p>Nhận file CSV của trang này, sao kê khớp lệnh (CSV hoặc Excel .xlsx, .xls) có các cột Ngày, Mã, Mua/Bán, Khối lượng, Giá, và file Xuất CSV của Danh mục giả lập hoặc Quant. Có thể chép bảng rồi dán vào ô dưới.</p>' +
+      '<div class="jn-row"><label class="btn jn-file">Chọn file CSV, Excel<input id="jn-csv" type="file" accept=".csv,.txt,.xlsx,.xls,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"></label></div><textarea id="jn-paste" class="input jn-area" rows="3" placeholder="Hoặc dán bảng vào đây, gồm cả hàng tiêu đề" aria-label="Dán bảng lệnh"></textarea><div id="jn-imp-out" aria-live="polite"></div></section>' +
       '<section class="jn-card" id="jn-set-card"><h3>Phí, thuế và vốn</h3><p>Áp cho cổ phiếu và chứng quyền. Dòng nào ghi phí riêng thì dùng phí đó. Phái sinh dùng mức phí chung của web.</p><form id="jn-set" class="jn-set" novalidate>' +
       [['buyFee', 'Phí mua (%)'], ['sellFee', 'Phí bán (%)'], ['sellTax', 'Thuế bán (%)']].map((x) => '<label class="form-field"><span>' + x[1] + '</span><input class="input" name="' + x[0] + '" inputmode="decimal" value="' + n2(s[x[0]]) + '"></label>').join('') +
       '<label class="form-field jn-cap"><span>Vốn ban đầu (đồng, có thể bỏ trống)</span><input class="input" name="capital" inputmode="numeric" placeholder="200.000.000" value="' + (s.capital ? num(s.capital, 0) : '') + '"></label><button type="submit" class="btn">Lưu thiết lập</button></form><p class="jn-hint">Khai vốn thì trang tính thêm sụt giảm theo % và lỗi vào lệnh quá lớn.</p></section>' +
@@ -491,9 +491,38 @@ VST.auth.guard().then(function () {
     if (f.size > 8e6) { done(null, 'File quá lớn (trên 8 MB).'); return; }
     f.arrayBuffer().then((b) => {
       const u = new Uint8Array(b);
-      if (u[0] === 0x50 && u[1] === 0x4b) { done(null, 'Đây là file Excel. Hãy lưu lại thành CSV, hoặc chép bảng rồi dán vào ô bên dưới.'); return; }
+      // File Excel (.xlsx là zip "PK", .xls là OLE D0 CF 11 E0): đọc bằng SheetJS, đổi trang tính nhiều dòng nhất thành bảng cách tab.
+      if ((u[0] === 0x50 && u[1] === 0x4b) || (u[0] === 0xd0 && u[1] === 0xcf && u[2] === 0x11 && u[3] === 0xe0)) {
+        if (input.id === 'jn-restore') { done(null, 'Đây là file Excel, không phải file sao lưu .json.'); return; }
+        loadXlsx().then(() => done(xlsxText(window.XLSX.read(u, { type: 'array' }))), (err) => done(null, err.message + ' Hoặc lưu file thành CSV, hay chép bảng rồi dán vào ô bên dưới.'));
+        return;
+      }
       done(J.decodeBytes(u)); // UTF-8, UTF-16 hoặc Windows-1258 (CSV lưu từ Excel tiếng Việt)
     }).catch(() => done(null, 'Không đọc được file này.'));
+  }
+  // Thư viện đọc Excel (SheetJS, cùng bản trang Xếp hạng cơ bản dùng) chỉ nạp khi chọn file Excel lần đầu.
+  let xlsxPromise = null;
+  function loadXlsx() {
+    if (window.XLSX) return Promise.resolve();
+    if (xlsxPromise) return xlsxPromise;
+    xlsxPromise = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = VST.config.powerrank.xlsxUrl;
+      s.async = true;
+      s.onload = () => (window.XLSX ? resolve() : reject(new Error('Thư viện đọc Excel nạp không đúng.')));
+      s.onerror = () => { xlsxPromise = null; s.remove(); reject(new Error('Không tải được thư viện đọc Excel, kiểm tra mạng rồi thử lại.')); };
+      document.head.appendChild(s);
+    });
+    return xlsxPromise;
+  }
+  // Sổ Excel → chữ cách tab (J.parseCsv đọc được): trang tính nhiều dòng nhất, ô số giữ số gốc, ô ngày là số ngày của Excel.
+  function xlsxText(wb) {
+    let best = [];
+    wb.SheetNames.forEach((name) => {
+      const rows = window.XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true, defval: '', blankrows: false });
+      if (rows.length > best.length) best = rows;
+    });
+    return best.map((r) => r.map((c) => String(c == null ? '' : c).replace(/[\t\r\n]+/g, ' ').trim()).join('\t')).join('\n');
   }
   function previewImport(text) {
     state.imp = J.parseCsv(text, state.book.fills, Date.now());
