@@ -125,6 +125,21 @@
     const d = usData();
     return d ? d.by[String(symbol || '').toUpperCase()] || null : null;
   }
+  // Tìm mã Mỹ theo tên công ty ("apple" → AAPL, "coca cola" → KO): tên bắt đầu bằng chữ gõ, rồi tới một từ trong tên bắt đầu bằng chữ gõ;
+  // nhiều mã khớp cùng mức thì lấy mã đứng trước trong danh sách. Từ 3 ký tự. null nếu không có.
+  function usByName(text) {
+    const d = usData();
+    const fold = function (x) { return String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); };
+    const q = fold(text);
+    if (!d || q.length < 3) return null;
+    let best = null, rank = 9;
+    d.list.forEach(function (e) {
+      const n = fold(e.name);
+      const r = n === q ? 0 : n.indexOf(q) === 0 ? 1 : (' ' + n).indexOf(' ' + q) >= 0 ? 2 : 9;
+      if (r < rank) { best = e; rank = r; } // cùng mức: giữ mã đứng trước trong danh sách (chỉ số, S&P 500 trước)
+    });
+    return rank < 9 ? best.symbol : null;
+  }
   // Mã nội bộ của một ticker Mỹ (BRK.B, BRK-B, BRKB → BRKB; T → TUS; ^GSPC, SP500 → SPX). null nếu không có.
   function usFromTicker(t) {
     const d = usData();
@@ -347,7 +362,7 @@
 
   VST.assets = {
     TYPES: TYPES, TYPE_LABEL: TYPE_LABEL, FX_PAIRS: FX_PAIRS, COMMODITIES: COMMODITIES, TOP_COINS: TOP_COINS, CCY: CCY,
-    world: world, canonical: canonical, us: us, usFromTicker: usFromTicker, usList: usList, display: display, US_POPULAR: US_POPULAR, catalog: catalog, search: search, setCryptoList: setCryptoList,
+    world: world, canonical: canonical, us: us, usFromTicker: usFromTicker, usByName: usByName, usList: usList, display: display, US_POPULAR: US_POPULAR, catalog: catalog, search: search, setCryptoList: setCryptoList,
     decimalsFor: decimalsFor, closesToBars: closesToBars, ecbSeries: ecbSeries, fold: fold, cryptoSymbol: cryptoSymbol,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
