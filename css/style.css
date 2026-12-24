@@ -2802,6 +2802,8 @@ body.fa .notice { margin: 6px var(--gutter) 0; }
 .wl-add:hover { border-color: var(--fa-tab); color: var(--fa-tab); }
 .wl-msg { margin: 0 0 6px; font-size: 12px; color: var(--down); }
 .wl-msg.ok { color: var(--fa-dim); }
+.swl-msg { margin: 6px 10px 0; font-size: 12px; }
+.swl-count { font-weight: 400; font-size: 0.85em; }
 .wl-count { font-weight: 400; font-size: 0.85em; color: var(--fa-dim); }
 .wl-undo { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); text-decoration: underline; cursor: pointer; }
 .wl-copy { width: 32px; color: var(--fa-dim); }
