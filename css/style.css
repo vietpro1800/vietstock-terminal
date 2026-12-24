@@ -5460,7 +5460,7 @@ kbd {
 .ov-session { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: 12px; color: var(--text-dim); white-space: nowrap; }
 .ov-session i { width: 8px; height: 8px; border-radius: 50%; background: var(--text-dim); }
 .ov-session.open i, .ov-session.ato i, .ov-session.atc i { background: var(--up); box-shadow: 0 0 0 4px var(--up-soft); animation: pulse 1.2s infinite alternate; }
-.ov-session.lunch i, .ov-session.pre i { background: var(--ref); }
+.ov-session.lunch i, .ov-session.pre i, .ov-session.pt i { background: var(--ref); }
 /* Ô nhập mã (thẻ lời chào): Enter / "Xem" → tổng quan mã ngay trên trang. */
 .ov-search {
   display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 4px 0 14px;

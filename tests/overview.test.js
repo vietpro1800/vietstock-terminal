@@ -54,6 +54,8 @@ test('session + greeting: giờ giao dịch HOSE theo giờ VN', function () {
   eq(ov.session(vn(2026, 12, 7, 10)).live, true);
   eq(ov.session(vn(2026, 12, 7, 12)).id, 'lunch');
   eq(ov.session(vn(2026, 12, 7, 14, 40)).id, 'atc');
+  eq(ov.session(vn(2026, 12, 7, 14, 50)).label, 'Giao dịch thỏa thuận');
+  eq(ov.session(vn(2026, 12, 7, 14, 50)).live, false);
   eq(ov.session(vn(2026, 12, 7, 15)).label, 'Đã đóng cửa');
   eq(ov.session(vn(2026, 12, 6, 10)).id, 'closed', 'Chủ nhật');
   eq(ov.greeting(vn(2026, 12, 7, 8)), 'Chào buổi sáng');
