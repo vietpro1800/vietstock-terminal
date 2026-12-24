@@ -184,8 +184,9 @@ VST.auth.guard().then(function (ctx) {
 
   VST.auth.mountUserBar($('user-bar'), ctx.profile, 'overview');
   $('notice-close').addEventListener('click', () => { $('notice').hidden = true; });
+  // Gợi ý ô tìm: chỉ số, phái sinh, mã trong Danh mục theo dõi chung, rồi toàn bộ cổ phiếu.
   $('ov-symlist').innerHTML = uniq((cfg.priceboard.allIndices || cfg.priceboard.indices).map((ix) => ix.symbol)
-    .concat(cfg.derivatives.contracts.map((c) => c.symbol), VST.universe ? VST.universe.all : cfg.boardSymbols))
+    .concat(cfg.derivatives.contracts.map((c) => c.symbol), watchlist, VST.universe ? VST.universe.all : cfg.boardSymbols))
     .map((s) => '<option value="' + esc(s) + '">').join('');
   // Danh sách tên công ty (cho tìm theo tên) tải khi bấm vào ô tìm lần đầu.
   $('ov-search-input').addEventListener('focus', function () { if (VST.companyNames) VST.companyNames.load().catch(function () {}); }, { once: true });
