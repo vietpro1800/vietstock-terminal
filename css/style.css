@@ -6688,6 +6688,7 @@ a.ov-ix:hover { border-color: var(--border-strong); transform: translateY(-1px);
 .fxp-field { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; font-size: var(--fs-sm); }
 .fxp-field .input { min-height: 40px; }
 .fxp-wide { grid-column: 1 / -1; }
+.fxp-calc .fxp-form.fxp-cv { grid-template-columns: minmax(0, 1fr); } /* Quy đổi trên màn hẹp: mỗi ô một hàng, tên tiền không bị cắt. */
 .fxp-out { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; background: var(--bg-elev); border-radius: var(--radius-sm); }
 .fxp-out-row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2); padding: 2px 0; font-size: var(--fs-md); }
 .fxp-out-row b { font-variant-numeric: tabular-nums; text-align: right; }
@@ -6734,6 +6735,9 @@ a.ov-ix:hover { border-color: var(--border-strong); transform: translateY(-1px);
   .fxp-heat, .fxp-corr, .fxp-gold, .fxp-rates, .fxp-cal, .fxp-calc, .fxp-news { grid-column: span 2; }
   .fxp-calc .fxp-form { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .fxp-calc .fxp-form .fxp-wide { grid-column: span 2; }
+  /* Quy đổi: ô số tiền hẹp lại để 2 ô chọn tiền đủ chỗ cho tên ("VND – Đồng Việt Nam"). */
+  .fxp-calc .fxp-form.fxp-cv { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1.5fr); }
+  .fxp-calc .fxp-form.fxp-cv .fxp-wide { grid-column: auto; }
 }
 
 /* ===== Chứng khoán Mỹ: Tổng quan (us.html, js/us-page.js) — dùng lưới và thẻ của trang Forex (.fxp), thêm phần riêng .usp-* ===== */
