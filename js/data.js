@@ -3457,7 +3457,7 @@ window.VST = window.VST || {};
       if (!data || !Array.isArray(data.t)) {
         const e = errs.filter(function (x) { return x && x.kind === 'http' && x.status === 404; })[0];
         if (e) throw new DataError('Không có dữ liệu cho mã ' + a.ticker + '.', a.symbol);
-        throw new DataError('Chưa tải được dữ liệu chứng khoán Mỹ (mã ' + a.ticker + '). Máy chủ trung gian vst-us chưa sẵn sàng hoặc nguồn Yahoo Finance đang chặn.', a.symbol);
+        throw new DataError('Chưa tải được dữ liệu chứng khoán Mỹ (mã ' + a.ticker + '). Máy chủ dữ liệu Mỹ chưa trả lời hoặc nguồn Yahoo Finance đang chặn, thử lại sau ít phút.', a.symbol);
       }
       const bars = UsSource.toBars(data, p.daily || data.note === 'daily');
       if (!bars.length) throw new DataError('Không có dữ liệu cho mã ' + a.ticker + '.', a.symbol);
