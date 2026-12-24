@@ -328,6 +328,16 @@
     return scored.slice(0, max).map(function (x) { return x.a; });
   }
 
+  // Tên tài sản thế giới → mã (ô Thêm mã của danh mục theo dõi): Forex, vàng, hàng hóa, coin khi tên có một từ bắt đầu bằng chữ gõ
+  // ("bitcoin" → BTCUSD, "yên nhật" → USDJPY, "vàng" → XAUUSD), rồi cổ phiếu Mỹ theo tên công ty ("apple" → AAPL). Từ 3 ký tự; null nếu không có.
+  function worldByName(text) {
+    const q = fold(text);
+    if (q.length < 3) return null;
+    const list = catalog({}).filter(function (a) { return a.type === 'fx' || a.type === 'commodity' || a.type === 'crypto'; });
+    const hit = search(text, list, { max: 6 }).filter(function (a) { return (' ' + fold(a.name).replace(/[\/()]+/g, ' ')).indexOf(' ' + q) >= 0; })[0];
+    return hit ? hit.symbol : usByName(text);
+  }
+
   // Số chữ số thập phân theo mức giá (coin rất rẻ cần 6–8 số).
   function decimalsFor(price) {
     const p = Math.abs(+price);
@@ -364,7 +374,7 @@
 
   VST.assets = {
     TYPES: TYPES, TYPE_LABEL: TYPE_LABEL, FX_PAIRS: FX_PAIRS, COMMODITIES: COMMODITIES, TOP_COINS: TOP_COINS, CCY: CCY,
-    world: world, canonical: canonical, us: us, usFromTicker: usFromTicker, usByName: usByName, usList: usList, display: display, US_POPULAR: US_POPULAR, catalog: catalog, search: search, setCryptoList: setCryptoList,
+    world: world, canonical: canonical, us: us, usFromTicker: usFromTicker, usByName: usByName, worldByName: worldByName, usList: usList, display: display, US_POPULAR: US_POPULAR, catalog: catalog, search: search, setCryptoList: setCryptoList,
     decimalsFor: decimalsFor, closesToBars: closesToBars, ecbSeries: ecbSeries, fold: fold, cryptoSymbol: cryptoSymbol,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

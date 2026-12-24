@@ -1010,6 +1010,11 @@ VST.auth.guard().then(function (ctx) {
         const byName = VST.companyNames.find(input.value, VST.universe.info);
         if (byName) sym = byName;
       }
+      // Rồi tên tài sản thế giới: "apple" → AAPL, "bitcoin" → BTCUSD, "vàng" → XAUUSD.
+      if (VST.universe && VST.universe.info && !VST.universe.info[sym] && !assetOf(sym) && VST.assets && VST.assets.worldByName) {
+        const w = VST.assets.worldByName(input.value);
+        if (w) sym = w;
+      }
       const known = !VST.universe || !VST.universe.info || VST.universe.info[sym] || assetOf(sym) || /^VN30F/.test(sym) ||
         (cfg.priceboard.allIndices || cfg.priceboard.indices).some((ix) => ix.symbol === sym);
       const r = known ? WL.add(wl.list, sym) : { list: wl.list, error: 'Không tìm thấy mã ' + sym + '.' };
