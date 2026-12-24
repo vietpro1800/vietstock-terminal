@@ -99,6 +99,14 @@ test('palette: lệnh có nhãn khớp đầu đứng trước trang chỉ khớ
   eq(pl.search('>doi', src)[0].id, 'theme');
 });
 
+test('palette: từ hay gõ ngoài nhãn (tin tức, bitcoin, cw, giải đấu)', function () {
+  const pages = [{ id: 'reader', label: 'Đọc báo', desc: 'Tin tài chính' }, { id: 'crypto', label: 'Coin', desc: 'Tiền mã hóa' },
+    { id: 'warrants', label: 'Chứng quyền & Phái sinh' }, { id: 'paper', label: 'Danh mục giả lập' }, { id: 'quant', label: 'Quant', desc: 'Backtest' }];
+  const top = (q) => pl.search(q, { pages: pages })[0];
+  eq(top('tin tuc').id, 'reader'); eq(top('bitcoin').id, 'crypto'); eq(top('giải đấu').id, 'paper'); eq(top('mua gi').id, 'quant');
+  eq(pl.search('cw', { pages: pages, symbols: [] })[0].id, 'warrants');
+});
+
 // ---------- Tổng quan một mã ----------
 const DAY = 86400;
 // Nến ngày liên tục (cả cuối tuần, cho dễ tính), phiên cuối = 2026-12-04 (giờ VN).
