@@ -284,6 +284,16 @@ VST.auth.guard().then(function (ctx) {
     const EXN = { hose: 'HOSE', hnx: 'HNX', upcom: 'UPCoM' };
     const cell = (label, k, cls) => '<div><span>' + label + '</span><b class="' + (cls != null ? cls : c(k)) + '">' + t(k) + '</b></div>';
     const pinned = state.watchlist.indexOf(s) >= 0;
+    // Hàng thêm: GTGD (tỷ đồng), thanh khoản so TB20 cùng giờ, khối ngoại mua − bán ròng (KL).
+    const n = v.n || {};
+    const box = (label, text, cls) => '<div><span>' + label + '</span><b class="' + cls + '">' + esc(text) + '</b></div>';
+    const fmt = (x, dg) => x.toLocaleString('vi-VN', { maximumFractionDigits: dg });
+    const val = n.total > 0 && n.price > 0 ? n.total * n.price * 1000 : null;
+    const gtgd = val == null ? '—' : val >= 1e9 ? fmt(val / 1e9, val >= 1e11 ? 0 : 1) + ' tỷ' : fmt(val / 1e6, 0) + ' tr';
+    const pace = n.pace != null ? fmt(n.pace, 1) + '×' : '—';
+    const fn = n.fbuy != null || n.fsell != null ? (n.fbuy || 0) - (n.fsell || 0) : null;
+    const fnet = fn == null ? '—' : (fn > 0 ? '+' : '') + fmt(fn, 0);
+    const fnetCls = fn > 0 ? 'up' : fn < 0 ? 'down' : '';
     // Khung tĩnh (ô cảnh báo giá giữ chữ đang gõ) dựng lại chỉ khi đổi mã; phần giá cập nhật theo realtime.
     if (d.dataset.sym !== s || !d.querySelector('.pbd-live')) {
       d.dataset.sym = s;
@@ -303,7 +313,8 @@ VST.auth.guard().then(function (ctx) {
       '<div class="pbd-price"><b class="' + c('price') + '">' + t('price') + '</b><span class="' + c('chg') + '">' + t('chg') + ' (' + t('pct') + ')</span></div>' +
       '<div class="pbd-grid">' + cell('Trần', 'ceil', 'ceil') + cell('TC', 'ref', 'ref') + cell('Sàn', 'floor', 'floor') +
       cell('Cao', 'high') + cell('Thấp', 'low') + cell('Tổng KL', 'total', '') +
-      cell('KL khớp cuối', 'vol', '') + cell('NN mua (KL)', 'fbuy', '') + cell('NN bán (KL)', 'fsell', '') + '</div>' +
+      cell('KL khớp cuối', 'vol', '') + cell('NN mua (KL)', 'fbuy', '') + cell('NN bán (KL)', 'fsell', '') +
+      box('GTGD', gtgd, '') + box('So TB20', pace, n.pace >= VST.priceboard.SPIKE ? 'pb-spike' : '') + box('NN ròng (KL)', fnet, fnetCls) + '</div>' +
       '<table class="pbd-book"><thead><tr><th>KL mua</th><th>Giá mua</th><th>Giá bán</th><th>KL bán</th></tr></thead><tbody>' +
       [1, 2, 3].map((i) => '<tr><td>' + t('bv' + i) + '</td><td class="' + c('b' + i) + '">' + t('b' + i) + '</td>' +
         '<td class="' + c('a' + i) + '">' + t('a' + i) + '</td><td>' + t('av' + i) + '</td></tr>').join('') + '</tbody></table>';
