@@ -107,6 +107,14 @@
         out.push({ kind: 'symbol', id: h.sym, label: h.sym, hint: src.names[h.sym], url: 'dashboard.html?symbol=' + encodeURIComponent(h.sym) });
       });
     }
+    // Mã thị trường khác (src.world(chữ gõ) → [{ symbol, name }]): AAPL, BTC, EURUSD, vàng… mở ở Đồ thị kỹ thuật (xem được mọi thị trường).
+    if (q.length >= 2 && typeof src.world === 'function') {
+      const have = {};
+      out.forEach((x) => { if (x.kind === 'symbol') have[x.id] = true; });
+      (src.world(raw) || []).filter((a) => a && a.symbol && !have[a.symbol]).slice(0, out.length ? 2 : 3).forEach(function (a) {
+        out.push({ kind: 'symbol', id: a.symbol, label: a.symbol, hint: a.name || 'Đồ thị kỹ thuật', url: 'dashboard.html?symbol=' + encodeURIComponent(a.symbol) });
+      });
+    }
     const pageHits = pages.map((p) => ({ p: p, s: pageScore(p, q) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s);
     // Lệnh có nhãn bắt đầu bằng đúng từ khóa (gõ "cảnh báo giá" → lệnh "Cảnh báo giá") đứng trước các trang chỉ khớp phần mô tả.
     const cmdHits = q.length >= 2 ? commands.map((c, i) => ({ c: c, i: i, s: cmdScore(c, q) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s || a.i - b.i) : [];
