@@ -8,7 +8,8 @@ G.window = G; G.document = D.document; G.localStorage = D.localStorage; G.innerW
 const tool = VST.labTools.find((t) => t.id === 'race'), pane = D.document.getElementById('pane');
 let pass = 0, fail = 0;
 async function test(name, fn) { try { await fn(); pass++; } catch (e) { fail++; console.error('✗ ' + name + '\n  ' + (e.stack || e.message)); } }
-const DAY = 86400, today = Math.floor(Date.now() / 1000 / DAY), start = Math.floor(today - 5 * 365.25);
+// start tính đúng như js/lab-race.js (theo giờ hiện tại, không làm tròn ngày trước): làm tròn trước thì sau 6:00 UTC lệch 1 ngày.
+const DAY = 86400, today = Math.floor(Date.now() / 1000 / DAY), start = Math.floor(Date.now() / 86400000 - 5 * 365.25);
 // SJC: ngày mua 60,8 / 61,5; về sau 130,5 / 134,5. Mã khác đứng yên.
 const bars = (sym, stop) => { const o = []; for (let d = start - 400; d <= today - (stop || 1); d++) o.push(sym === 'XAUSJC' ? { time: d * DAY, close: d <= start ? 60.8 : 130.5, ask: d <= start ? 61.5 : 134.5 } : { time: d * DAY, close: 10 }); return o; };
 function mount(mk, saved, stop) {
