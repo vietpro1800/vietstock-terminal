@@ -615,7 +615,12 @@ VST.auth.guard().then(function (ctx) {
     const sc = view().scope;
     if (sc.indexOf('ex:') === 0) rows = rows.filter((r) => r.exchange === sc.slice(3));
     else if (sc.indexOf('s:') === 0) rows = rows.filter((r) => r.sector === sc.slice(2));
-    if (state.search) rows = rows.filter((r) => r.symbol.indexOf(state.search) === 0);
+    if (state.search) {
+      // Mã bắt đầu bằng chữ gõ, hoặc (từ 3 ký tự) tên doanh nghiệp chứa chữ gõ, không dấu: "hoa phat" → HPG.
+      const fold = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/\s+/g, ' ').trim();
+      const q = state.search, fq = fold(q);
+      rows = rows.filter((r) => r.symbol.indexOf(q) === 0 || (fq.length >= 3 && r.name && fold(r.name).indexOf(fq) >= 0));
+    }
     rows = scr.apply(rows, scrState.filter);
     const sort = view().sort;
     const col = cols.find((c) => c.key === sort.key) || cols[0];
