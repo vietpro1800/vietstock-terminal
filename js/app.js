@@ -221,7 +221,7 @@ VST.auth.guard().then(function (ctx) {
       const names = () => (VST.companyNames ? VST.companyNames.all() : null);
       const ss = VST.SymbolSearch.attach($('symbol-input'), {
         catalog: () => VST.assets.catalog({ universe: VST.universe, derivatives: cfg.derivatives.contracts, names: names() }),
-        popular: () => [].concat(state.recent || [], cfg.boardSymbols || []),
+        popular: () => [].concat(state.recent || [], wl.list || [], cfg.boardSymbols || []), // mã vừa xem, danh mục theo dõi, mã mặc định
         onPick: function (sym) { $('symbol-input').blur(); selectSymbol(canonical(sym)); },
         loadCrypto: () => source.global.cryptoList(),
       });
