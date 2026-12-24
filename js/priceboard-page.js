@@ -196,6 +196,7 @@ VST.auth.guard().then(function (ctx) {
   function showGroup() {
     renderGroupTabs();
     const g = groupById[state.group];
+    $('pb-mine-note').hidden = true;
     $('pb-table').hidden = !!g.pt;
     $('pb-pt').hidden = !g.pt;
     if (g.pt) {
@@ -205,6 +206,11 @@ VST.auth.guard().then(function (ctx) {
       return;
     }
     const symbols = groupSymbols();
+    // Danh mục chung có mã Forex / coin / CK Mỹ (thêm ở Đồ thị kỹ thuật): bảng giá VN không hiện, nói rõ để khỏi tưởng mất mã.
+    const other = g.id === 'mine' ? state.watchlist.filter((s) => symbols.indexOf(s) < 0) : [];
+    $('pb-mine-note').hidden = !other.length;
+    $('pb-mine-note').textContent = other.length ? other.length + ' mã khác trong danh mục (' + other.slice(0, 4).join(', ') + (other.length > 4 ? '…' : '') +
+      ') không phải mã Việt Nam nên chỉ hiện ở Đồ thị kỹ thuật.' : '';
     table.setSymbols(symbols, g.exchange || 'hose');
     feed.watch(symbols, (q) => {
       table.pushQuote(q);
