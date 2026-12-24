@@ -90,7 +90,9 @@ VST.auth.guard().then(function (ctx) {
   const flowCard = VST.FlowCard ? new VST.FlowCard({ body: $('ov-flow'), note: $('ov-flow-note'),
     canOpen: VST.auth.canOpen(ctx.profile, 'heatmap') }) : null;
   const group = cfg.priceboard.groups.find((g) => g.id === ocfg.group) || cfg.priceboard.groups[0];
-  const watchlist = loadWatchlist();
+  let watchlist = loadWatchlist();
+  // Danh mục sửa ở trang khác (Bảng giá, Đồ thị kỹ thuật…): lượt làm mới sau dùng danh sách mới cho Radar và giá realtime.
+  if (VST.watchStore) window.addEventListener('storage', function (e) { if (e.key === VST.watchStore.KEY) watchlist = loadWatchlist(); });
   const strategies = loadStrategies();
   const state = {
     bars: {},       // mã → nến ngày
@@ -160,11 +162,11 @@ VST.auth.guard().then(function (ctx) {
       return { bul: d, health: hthCard && hthCard.res, timing: mtmCard && mtmCard.res, rs: rsCard && rsCard.res, created: Math.floor(Date.now() / 1000) };
     }, { script: 'market-report.js', api: 'marketReport', file: 'ThiTruong', empty: 'Chưa đủ số liệu để lập báo cáo thị trường.' });
   });
-  // Báo cáo danh mục theo dõi (js/watch-report.js): danh mục của Đồ thị kỹ thuật (vst.board.v1), chưa có thì danh mục ở Bảng giá.
+  // Báo cáo danh mục theo dõi (js/watch-report.js): danh mục chung của Bảng giá và Đồ thị kỹ thuật (js/watch-store.js).
   if ($('ov-watch-report') && VST.symbolReportView) $('ov-watch-report').addEventListener('click', function () {
     VST.symbolReportView.open('danh mục theo dõi', async function () {
       let list = [];
-      try { list = (JSON.parse(localStorage.getItem('vst.board.v1')) || {}).list || []; } catch (e) { /* bỏ qua */ }
+      if (VST.watchStore) list = VST.watchStore.list(); else try { list = (JSON.parse(localStorage.getItem('vst.board.v1')) || {}).list || []; } catch (e) { /* bỏ qua */ }
       const info = VST.universe ? VST.universe.info : {};
       const stocks = (l) => (Array.isArray(l) ? l : []).filter((s, i) => typeof s === 'string' && info[s] && l.indexOf(s) === i);
       list = stocks(list).length ? stocks(list) : stocks(loadWatchlist());
