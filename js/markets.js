@@ -104,7 +104,10 @@
     const s = String(raw || '').trim();
     if (!s || !A) return null;
     const c = A.canonical(s, function () { return false; }, def.prefer) || s.toUpperCase();
-    return has(def, c) ? c : null;
+    if (has(def, c)) return c;
+    // Chứng khoán Mỹ: gõ tên công ty ("apple" → AAPL) khi chữ gõ không phải mã.
+    const n = def.prefer === 'us' && A.usByName ? A.usByName(s) : null;
+    return n && has(def, n) ? n : null;
   }
 
   // Có khối lượng thật (Binance, chứng khoán Mỹ trừ chỉ số) hay chỉ giá đóng cửa (ECB, FRED).

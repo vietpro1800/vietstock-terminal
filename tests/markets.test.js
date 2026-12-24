@@ -49,6 +49,16 @@
     eq(M.normSymbol(CR, ''), null);
   });
 
+  test('normSymbol chứng khoán Mỹ: nhận cả tên công ty', function () {
+    require(path.join(__dirname, '../js/us-universe.js'));
+    const US = M.get('us');
+    eq(M.normSymbol(US, 'aapl'), 'AAPL');
+    eq(M.normSymbol(US, 'apple'), 'AAPL');
+    eq(M.normSymbol(US, 'microsoft'), 'MSFT');
+    eq(M.normSymbol(US, 'HPG'), null);
+    eq(M.normSymbol(FX, 'apple'), null, 'thị trường khác không tìm theo tên công ty Mỹ');
+  });
+
   test('hasVolume: Binance có khối lượng, cặp ECB thì không', function () {
     eq(M.hasVolume('XAUUSD'), true); eq(M.hasVolume('EURUSD'), true); eq(M.hasVolume('BTCUSD'), true);
     eq(M.hasVolume('USDJPY'), false); eq(M.hasVolume('GBPUSD'), false);
