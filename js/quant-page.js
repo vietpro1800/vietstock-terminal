@@ -627,7 +627,17 @@ VST.auth.guard().then(function (ctx) {
 
   // ---------- Đọc cấu hình ----------
 
+  // Ô vốn (đồng) là ô số: gõ "100.000.000" kiểu Việt thì trình duyệt giữ "100.000000" (= 100) hoặc coi là trống.
+  // Vốn tính bằng đồng không có phần lẻ nên có dấu chấm / phẩy là gõ nhầm: báo cách gõ thay vì báo vốn quá nhỏ.
+  function checkCapital(id) {
+    const el = $(id);
+    if (!MK && el && ((el.validity && el.validity.badInput) || /[.,]/.test(el.value))) {
+      throw new Q.QuantError('Vốn ban đầu: gõ số liền, không dấu chấm, ví dụ 100000000.');
+    }
+  }
+
   function readRaw() {
+    checkCapital('qt-capital');
     return {
       mode: state.mode,
       rules: state.rules,
@@ -1701,6 +1711,7 @@ VST.auth.guard().then(function (ctx) {
     const fRebal = $('qf-rebal').value, fAbsMom = $('qf-absmom').value === '1', fStock = $('qf-stockflt').value;
     let costs, ex;
     try {
+      checkCapital('qf-capital');
       costs = readCosts();
       ex = readExec();
       if (!(topN >= 2 && topN <= 30)) throw new Q.QuantError('Số mã nắm giữ từ 2 đến 30.');
