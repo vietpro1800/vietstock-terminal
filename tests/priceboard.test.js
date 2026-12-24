@@ -27,6 +27,25 @@
     });
   });
 
+  // KL so với TB20 cùng giờ (giờ VN = UTC+7).
+  const CURVE = [[540, 0], [570, 0.084], [690, 0.428], [780, 0.428], [870, 0.888], [885, 0.888]];
+  const at = function (h, m) { return Date.UTC(2026, 11, 24, h - 7, m); };
+  test('volShare: đầu phiên 0, nghỉ trưa giữ nguyên, sau ATC là 1', function () {
+    eq(pb.volShare(530, CURVE), 0);
+    eq(pb.volShare(700, CURVE), 0.428);
+    eq(Math.round(pb.volShare(555, CURVE) * 1000), 42);
+    eq(pb.volShare(886, CURVE), 1);
+  });
+  test('volPace: chia theo phần KL đã khớp tới giờ này', function () {
+    const p = pb.volPace(428000, 100000, true, at(12, 0), CURVE);
+    eq(Math.round(p.ratio * 100), 1000);
+    eq(pb.volPace(428000, 100000, false, at(12, 0), CURVE).ratio, 4.28, 'phiên cũ so cả phiên');
+    eq(pb.volPace(5000, 100000, true, at(9, 20), CURVE), null, 'mới đầu phiên chưa báo');
+    eq(pb.volPace(0, 100000, true, at(12, 0), CURVE), null);
+    eq(pb.volPace(100, null, true, at(12, 0), CURVE), null);
+    eq(pb.SPIKE, 2);
+  });
+
   test('HNX ±10%, UPCoM ±15%, bước giá 100 đồng', function () {
     let l = pb.priceLimits(25.3, 'hnx');
     eq(l.ceil, 27.8); eq(l.floor, 22.8);

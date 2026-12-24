@@ -34,6 +34,37 @@ window.VST = window.VST || {};
     return { ceil: ceil / 1000, floor: Math.max(td, floor) / 1000 };
   }
 
+  // KL đột biến: tổng KL hôm nay ≥ SPIKE lần TB20 phiên trước cùng giờ (theo đường KL trong ngày VST.VOL_CURVE).
+  // Chỉ nhóm có nến ngày (rổ chỉ số, ngành, danh mục); nhóm cả sàn không có lịch sử KL nên không báo.
+  const SPIKE = 2, MIN_SHARE = 0.1;
+
+  // Phút trong ngày và ngày (YYYY-MM-DD) theo giờ Việt Nam.
+  function vnClock(ms) {
+    const d = new Date(ms + 7 * 3600000);
+    return { min: d.getUTCHours() * 60 + d.getUTCMinutes(), date: d.toISOString().slice(0, 10) };
+  }
+
+  // Phần KL cả phiên đã khớp tới phút m (0 → 1). curve: [[phút, phần], …].
+  function volShare(m, curve) {
+    if (!curve || curve.length < 2) return m >= 885 ? 1 : null;
+    if (m >= curve[curve.length - 1][0]) return 1;
+    if (m <= curve[0][0]) return 0;
+    for (let k = 1; k < curve.length; k++) {
+      const a = curve[k - 1], b = curve[k];
+      if (m <= b[0]) return a[1] + (b[1] - a[1]) * (m - a[0]) / (b[0] - a[0]);
+    }
+    return 1;
+  }
+
+  // Tỷ lệ KL so với TB20 cùng giờ (hàm thuần). total: KL phiên; avg: TB20 phiên trước; today: phiên đang xem là hôm nay;
+  // nowMs: giờ hiện tại. Trả { ratio, share } | null (chưa đủ dữ liệu, hoặc mới đầu phiên).
+  function volPace(total, avg, today, nowMs, curve) {
+    if (!(total > 0) || !(avg > 0)) return null;
+    const share = today ? volShare(vnClock(nowMs).min, curve) : 1;
+    if (share == null || share < MIN_SHARE) return null;
+    return { ratio: total / (avg * share), share: share };
+  }
+
   // Lớp màu của một mức giá: trần (tím), sàn (xanh lam), tăng, giảm, tham chiếu.
   function priceClass(p, ref, ceil, floor) {
     if (!(p > 0) || !(ref > 0)) return '';
@@ -134,7 +165,7 @@ window.VST = window.VST || {};
     return { has: has, items: items, totals: totals };
   }
 
-  VST.priceboard = { tickSize: tickSize, priceLimits: priceLimits, priceClass: priceClass, normExchange: normExchange, sortOrder: sortOrder, putThrough: putThrough, dailyRef: dailyRef };
+  VST.priceboard = { tickSize: tickSize, priceLimits: priceLimits, priceClass: priceClass, normExchange: normExchange, sortOrder: sortOrder, putThrough: putThrough, dailyRef: dailyRef, volShare: volShare, volPace: volPace, SPIKE: SPIKE };
 
   class PriceTable {
     // opts: { onOpen(symbol), onPin(symbol), isPinned(symbol) }
@@ -196,6 +227,9 @@ window.VST = window.VST || {};
       m.daily = {
         ref: prev ? prev.close : last.open, close: last.close,
         high: last.high, low: last.low, volume: last.volume,
+        date: last.time ? vnClock(last.time * 1000).date : null,
+        avg20: avgVol(bars.slice(-21, -1)), // TB20 các phiên trước phiên cuối
+        avgLast: avgVol(bars.slice(-20)), // TB20 tính cả phiên cuối (khi phiên cuối là hôm qua, realtime là hôm nay)
       };
       this._mark(symbol);
     }
@@ -364,6 +398,8 @@ window.VST = window.VST || {};
           }
           cell.text = val[0];
         }
+        const tip = val[2] || '';
+        if ((cell.tip || '') !== tip) { if (tip) cell.td.title = tip; else cell.td.removeAttribute('title'); cell.tip = tip; }
         if (cell.cls !== val[1]) {
           if (cell.cls) el.classList.remove(cell.cls);
           if (val[1]) el.classList.add(val[1]);
@@ -389,12 +425,21 @@ window.VST = window.VST || {};
     const low = minOf(dailyToday ? d.low : null, m.lo);
     const total = q && q.totalVol ? q.totalVol : dailyToday ? d.volume : null;
 
+    // KL so với TB20 cùng giờ. Nến cuối là hôm nay → TB20 các phiên trước nó; nến cuối là phiên trước mà đã có KL
+    // realtime hôm nay → TB20 tính cả nến cuối; chưa có gì của hôm nay → KL nến cuối so với TB20 trước nó (cả phiên).
+    const now = Date.now();
+    const rtTotal = !!(q && q.totalVol);
+    const barToday = !!(d && d.date && d.date === vnClock(now).date);
+    const avg = !d || !d.date ? null : barToday ? d.avg20 : rtTotal ? d.avgLast : d.avg20;
+    const pace = avg ? volPace(total, avg, barToday || rtTotal, now, VST.VOL_CURVE) : null;
+    const spike = pace && pace.ratio >= SPIKE;
+
     const v = {
       sym: ['', color(price)],
       ceil: [fp(lim.ceil), 'ceil'],
       floor: [fp(lim.floor), 'floor'],
       ref: [fp(ref), 'ref'],
-      total: [fv(total), ''],
+      total: [fv(total), spike ? 'pb-spike' : '', pace ? 'KL gấp ' + pace.ratio.toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' lần TB20' + (pace.share < 1 ? ' cùng giờ' : '') : ''],
       high: [fp(high), color(high)],
       low: [fp(low), color(low)],
     };
@@ -420,11 +465,16 @@ window.VST = window.VST || {};
     v.n = {
       ref: ref, price: price, chg: chg, pct: chg != null && ref ? (chg / ref) * 100 : null, total: total,
       high: high, low: low, vol: live ? q.vol : null, fbuy: f ? f.buyVol : null, fsell: f ? f.sellVol : null,
+      pace: pace ? pace.ratio : null,
     };
     return v;
   }
 
   function sortAttr(c) { return SORTABLE[c.k] ? ' data-sort="' + c.k + '" title="Bấm để sắp xếp"' : ''; }
+  function avgVol(bars) {
+    const v = bars.map((b) => b.volume).filter((x) => x > 0);
+    return v.length >= 10 ? v.reduce((a, b) => a + b, 0) / v.length : null;
+  }
   function round2(x) { return Math.round(x * 100) / 100; }
   function maxOf(a, b) { return a == null ? b : b == null ? a : Math.max(a, b); }
   function minOf(a, b) { return a == null ? b : b == null ? a : Math.min(a, b); }
