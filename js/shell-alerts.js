@@ -19,6 +19,7 @@
   VST.shellAlerts = { pending: pending };
   if (!PA || !VST.SsiBoardFeed || typeof document === 'undefined' || !document.getElementById('shell-frames')) return;
 
+  const VER = ((document.currentScript && /[?&]v=(\w+)/.exec(document.currentScript.src)) || [])[1] || '';
   let feed = null, watched = '';
   const last = {};
 
@@ -92,6 +93,58 @@
 
   VST.shellAlerts.pollCrypto = pollCrypto;
 
+  // ---------- Chứng khoán Mỹ: cảnh báo của trang Chứng khoán Mỹ ('vst.us.alerts.v1') ----------
+  // 3 phút một lần khi có cảnh báo chờ: giá qua VST.UsSource.quotes (máy chủ vst-us, trễ ~15 phút như trang Mỹ),
+  // % so với giá đóng cửa phiên trước. Danh mục mã Mỹ (us-universe.js, assets.js) chỉ nạp khi cần.
+  const US_KEY = 'vst.us.alerts.v1', usLast = {};
+  let usSrc = null, usTick = 0;
+  function loadUs() {
+    try { return PA.normalize(JSON.parse(localStorage.getItem(US_KEY))); } catch (e) { return []; }
+  }
+  function script(src) {
+    return new Promise(function (resolve, reject) {
+      const el = document.createElement('script');
+      el.src = src + (VER ? '?v=' + VER : '');
+      el.onload = resolve; el.onerror = reject;
+      document.head.appendChild(el);
+    });
+  }
+  async function pollUs(force) {
+    if (!force && usTick++ % 3) return;
+    const syms = pending(loadUs()).slice(0, PA.MAX);
+    if (!syms.length || !VST.UsSource) return;
+    try {
+      if (!VST.usUniverse) await script('js/us-universe.js');
+      if (!VST.assets || !VST.assets.us) await script('js/assets.js');
+    } catch (e) { return; }
+    let qs;
+    try { qs = await (usSrc || (usSrc = new VST.UsSource())).quotes(syms); } catch (e) { return; }
+    const list = loadUs();
+    const fired = [];
+    syms.forEach(function (sym) {
+      const r = qs[sym];
+      if (!r || !(r.price > 0)) return;
+      const q = { price: r.price, pct: r.prev > 0 ? (r.price / r.prev - 1) * 100 : NaN };
+      list.forEach(function (a) {
+        if (a.symbol !== sym || !PA.check(a, usLast[sym], q)) return;
+        a.firedAt = Date.now(); a.firedPrice = r.price;
+        fired.push(PA.describe(a) + ' · giá ' + Number(r.price).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' $');
+      });
+      usLast[sym] = r.price;
+    });
+    if (!fired.length) return;
+    try { localStorage.setItem(US_KEY, JSON.stringify(list)); } catch (e) { /* bỏ qua */ }
+    const text = fired.join('; ');
+    if (VST.shell && VST.shell.toast) VST.shell.toast('Cảnh báo giá Mỹ: ' + text);
+    if (window.Notification && Notification.permission === 'granted') {
+      try {
+        const n = new Notification('ThảoChi Stock', { body: 'Cảnh báo giá: ' + text + '.' });
+        n.onclick = function () { try { window.focus(); if (VST.shell && VST.shell.open) VST.shell.open('us'); n.close(); } catch (e) { /* bỏ qua */ } };
+      } catch (e) { /* bỏ qua */ }
+    }
+  }
+  VST.shellAlerts.pollUs = pollUs;
+
   function sync() {
     const syms = pending(load()).slice(0, PA.MAX);
     const key = syms.join(',');
@@ -107,7 +160,8 @@
     if (document.documentElement.classList.contains('auth-checking')) return;
     sync();
     pollCrypto();
-    setInterval(function () { sync(); pollCrypto(); }, 60000);
+    pollUs(true);
+    setInterval(function () { sync(); pollCrypto(); pollUs(); }, 60000);
     window.addEventListener('storage', function (e) { if (e.key === KEY) sync(); });
   })(0);
 })();
