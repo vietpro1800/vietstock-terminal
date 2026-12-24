@@ -661,7 +661,10 @@ VST.auth.guard().then(function (ctx) {
       const s = ov.foreign(state.fRows);
       foreign = { net: fr.net, buy: fr.buyVal, sell: fr.sellVal, streak: s ? s.streak : 0, top: foreignTop(b, !!fr.live) };
     }
-    const fg = fgCard.res && VST.fearGreed.at(fgCard.res);
+    const fgr = fgCard.res, fg0 = fgr && VST.fearGreed.at(fgr);
+    // Chỉ ghi điểm Sợ hãi & Tham lam khi thẻ đã đủ thành phần (lúc đầu thẻ tạm tính từ 3 thành phần VN-Index, điểm còn đổi nhiều).
+    const fgAll = fgr && fgr.components ? fgr.components.length - (fgr.noRel ? 1 : 0) : 0;
+    const fg = fg0 && fgr.n && fgr.n[fg0.index] >= fgAll ? fg0 : null;
     const bav = bavCard && bavCard.last ? bavCard.last(b.session) : null;
     return {
       date: b.session, live: live, indices: indices, bars: ixBars, breadth: traded ? by : null,
