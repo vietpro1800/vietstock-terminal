@@ -351,7 +351,7 @@
     let t = String(s == null ? '' : s).replace(/[\s_]/g, '').replace(/[đ$₫]/gi, '');
     if (!t) return null;
     if (t.indexOf(',') >= 0) t = t.replace(/\./g, '').replace(/,/g, '.');
-    else if ((t.match(/\./g) || []).length > 1 || /^-?\d+\.\d{3}$/.test(t)) t = t.replace(/\./g, '');
+    else if ((t.match(/\./g) || []).length > 1 || /^-?[1-9]\d*\.\d{3}$/.test(t)) t = t.replace(/\./g, ''); // "0.125" luôn là số lẻ, không phải 125
     if (!/^-?(\d+\.?\d*|\.\d+)$/.test(t)) return null;
     const v = parseFloat(t);
     return isFinite(v) ? v : null;

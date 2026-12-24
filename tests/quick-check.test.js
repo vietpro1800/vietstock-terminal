@@ -27,6 +27,7 @@ t('Ít dữ liệu thì không kết luận; không có định giá thì bỏ m
 });
 t('lab.parseNum: số kiểu Việt Nam và đuôi tr, tỷ, k', () => {
   const P = V.lab.parseNum;
+  if (P('0.125') !== 0.125) throw new Error('0.125 → ' + P('0.125'));
   [['500tr', 5e8], ['1,5 tỷ', 1.5e9], ['94k', 94000], ['94.000', 94000], ['100.000.000', 1e8], ['250 triệu', 2.5e8], ['0,15', 0.15], ['5%', 5], ['20 nghìn', 20000]]
     .forEach((x) => assert.strictEqual(P(x[0]), x[1], x[0]));
   assert.strictEqual(P('abc'), null); assert.strictEqual(P('tr'), null); assert.strictEqual(P(''), null);

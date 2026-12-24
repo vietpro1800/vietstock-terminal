@@ -219,6 +219,7 @@ test('convert', function () {
 
 test('parseNum: số kiểu Việt Nam', function () {
   eq(cr.parseNum('1.234,5'), 1234.5);
+  eq(cr.parseNum('0.125'), 0.125, 'số 0 đứng đầu là số lẻ');
   eq(cr.parseNum('0.5'), 0.5);
   eq(cr.parseNum('26.300'), 26300);
   eq(cr.parseNum('26300'), 26300);

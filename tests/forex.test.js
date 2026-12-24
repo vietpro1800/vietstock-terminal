@@ -295,6 +295,7 @@ test('định dạng số', function () {
   eq(fx.fmtPct(null), '—');
   eq(fx.fmtMil(158000000), '158,00 triệu');
   eq(fx.parseNum('1.000'), 1000);
+  eq(fx.parseNum('0.125'), 0.125, 'số 0 đứng đầu là số lẻ');
   eq(fx.parseNum('1,5'), 1.5);
   eq(fx.parseNum('2%'), 2);
   eq(fx.parseNum('abc'), null);
