@@ -60,6 +60,7 @@
     fee: /^(phi|phi (va thue|thue|gd|giao dich|mua ban|dong|vnd)|tong phi|fee)$/, tax: /^(thue|thue (tncn|ban|dong|vnd)|tax)$/,
     stop: /^(cat lo|gia cat lo|stop)$/, target: /^(chot loi|gia chot loi|muc tieu|target)$/, setup: /^(chien luoc|mau|mau hinh|setup|strategy)$/,
     reason: /^(ly do|ly do (vao|mua)|reason)$/, mood: /^(cam xuc)$/, exit: /^(ly do ban)$/, note: /^(ghi chu|note)$/,
+    status: /^(trang thai|trang thai lenh|tinh trang|status)$/,
     inDate: /^ngay (mua|mo|vao)$/, inPrice: /^gia (mua|mo|vao)$/, outDate: /^ngay (ban|dong|ra)$/, outPrice: /^gia (ban|ra)$/,
   };
   const norm = function (h) { return J.plain(h).replace(/[^a-z0-9]+/g, ' ').trim(); };
@@ -95,6 +96,7 @@
     const h = header(rows);
     if (!h) return { error: 'Không nhận ra các cột. File cần có hàng tiêu đề với các cột Ngày, Mã, Loại (Mua / Bán), Khối lượng, Giá.' };
     const m = h.map, bad = [], fills = [];
+    let skipped = 0;
     let at = now || Date.now();
     const get = function (r, k) { return m[k] == null ? '' : r[m[k]] || ''; };
     rows.slice(h.at + 1).forEach(function (r, i) {
@@ -114,6 +116,8 @@
         if (a && od) add({ side: short ? 'B' : 'S', date: od, price: px(get(r, 'outPrice')), qty: qty, note: get(r, 'reason') }, 'thiếu giá bán');
         return;
       }
+      // Sổ lệnh của công ty chứng khoán có cả lệnh hủy / bị từ chối / chưa khớp (khối lượng khớp 0): bỏ qua, không coi là dòng lỗi.
+      if (!(J.parseNum(get(r, 'qty')) > 0) && /huy|tu choi|het hieu luc|chua khop|cho khop|cancel|reject|expired/.test(norm(get(r, 'status')))) { skipped++; return; }
       const side = sideOf(get(r, 'side'));
       if (!side) { bad.push({ row: no, text: sym + ': không rõ mua hay bán' }); return; }
       const fee = J.parseNum(get(r, 'fee')), tax = J.parseNum(get(r, 'tax'));
@@ -125,7 +129,7 @@
     const have = {};
     (existing || []).forEach(function (f) { have[key(f)] = (have[key(f)] || 0) + 1; });
     const fresh = fills.filter(function (f) { const k = key(f); if (have[k]) { have[k]--; return false; } return true; });
-    return { fills: fresh, dup: fills.length - fresh.length, bad: bad, round: h.round };
+    return { fills: fresh, dup: fills.length - fresh.length, bad: bad, round: h.round, skipped: skipped };
   }
 
   // ---------- Sao lưu ----------
