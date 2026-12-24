@@ -240,7 +240,20 @@ VST.auth.guard().then(function (ctx) {
     }
     if (!rows) return false;
     symbols.forEach(function (s) { if (rows[s]) table.setSnap(s, rows[s], isToday); });
+    loadAvgValues(token);
     return true;
+  }
+
+  // TB20 GTGD cho nhóm cả sàn: chỉ đọc các phiên đã lưu của thẻ "Tiền vào / ra theo ngành" ở Tổng quan (IndexedDB),
+  // không tải thêm; chưa mở Tổng quan thì chưa tô ô Tổng KL ở nhóm cả sàn.
+  async function loadAvgValues(token) {
+    if (!VST.SectorFlowSource) return;
+    try {
+      const src = new VST.SectorFlowSource();
+      const st = await src.kv.get(src.key);
+      if (token !== state.loadToken || !st || typeof st !== 'object') return;
+      table.setAvgValues(VST.priceboard.avgValueOf(Object.keys(st).map((k) => st[k]), vnDate(0)));
+    } catch (e) { /* không bắt buộc */ }
   }
 
   // ---------- Hộp chi tiết mã (bấm một dòng, như SSI iBoard) ----------
