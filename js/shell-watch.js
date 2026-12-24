@@ -69,6 +69,8 @@
     if (!box) return;
     const body = box.querySelector('tbody');
     const rs = rows(list, quotes);
+    const cnt = box.querySelector('.swl-count');
+    if (cnt) cnt.textContent = rs.length ? '(' + rs.length + (rs.length >= MAX - 10 ? '/' + MAX : '') + ')' : '';
     body.innerHTML = rs.length ? rs.map(function (r) {
       const d = r.price != null && r.price >= 1000 ? 0 : 2, c = rowCls(r);
       const cn = VST.companyNames && VST.companyNames.get(r.symbol);
@@ -131,10 +133,11 @@
     box.id = 'shell-wl';
     box.setAttribute('aria-label', 'Danh mục theo dõi');
     box.hidden = true;
-    box.innerHTML = '<div class="swl-head"><b>Danh mục theo dõi</b><span class="swl-live dim"></span>' +
+    box.innerHTML = '<div class="swl-head"><b>Danh mục theo dõi <span class="swl-count dim"></span></b><span class="swl-live dim"></span>' +
       '<button type="button" class="swl-x" data-act="close" title="Đóng (Alt+W)" aria-label="Đóng danh mục">×</button></div>' +
       '<form class="swl-add" autocomplete="off"><input class="input" maxlength="600" placeholder="Thêm mã, vd. HPG" title="Gõ mã hoặc tên công ty; dán nhiều mã cách nhau bằng dấu phẩy để thêm cả danh sách" aria-label="Thêm mã vào danh mục" spellcheck="false">' +
         '<button type="submit" class="btn btn-sm">Thêm</button></form>' +
+      '<p class="swl-msg dim" hidden></p>' +
       '<div class="swl-scroll"><table class="swl-table"><thead><tr><th>Mã</th><th class="num">Giá</th><th class="num">%</th><th></th></tr></thead><tbody></tbody></table></div>' +
       '<p class="swl-foot dim">Bấm mã để mở Đồ thị kỹ thuật · chuột phải để xem thêm.</p>';
     wrap.appendChild(box);
@@ -167,7 +170,27 @@
     box.addEventListener('click', function (e) {
       if (e.target.closest('[data-act="close"]')) { toggle(false); return; }
       const del = e.target.closest('[data-del]');
-      if (del) { e.stopPropagation(); write(read().filter((x) => x !== del.dataset.del)); return; }
+      if (del) {
+        e.stopPropagation();
+        const sym = del.dataset.del, before = read(), at = before.indexOf(sym);
+        write(before.filter((x) => x !== sym));
+        // Danh mục dùng chung với Bảng giá, Đồ thị kỹ thuật: bỏ nhầm thì Hoàn tác đưa mã về chỗ cũ.
+        const msg = box.querySelector('.swl-msg');
+        if (msg && at >= 0) {
+          msg.hidden = false; msg.textContent = 'Đã bỏ ' + sym + '. ';
+          const u = document.createElement('button');
+          u.type = 'button'; u.className = 'wl-undo'; u.textContent = 'Hoàn tác';
+          u.addEventListener('click', function (ev) {
+            ev.stopPropagation();
+            const cur = read();
+            if (cur.indexOf(sym) < 0 && cur.length >= MAX) { msg.textContent = 'Danh mục đã đủ ' + MAX + ' mã.'; return; }
+            if (cur.indexOf(sym) < 0) { cur.splice(Math.min(at, cur.length), 0, sym); write(cur); }
+            msg.hidden = true;
+          });
+          msg.appendChild(u);
+        }
+        return;
+      }
       const tr = e.target.closest('tr[data-sym]');
       if (tr && VST.shell) VST.shell.open('dashboard', '?symbol=' + encodeURIComponent(tr.dataset.sym));
     });
