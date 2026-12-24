@@ -225,7 +225,21 @@ VST.auth.guard().then(function (ctx) {
     const i = state.watchlist.indexOf(s);
     if (i >= 0) state.watchlist.splice(i, 1); else state.watchlist.unshift(s);
     WS.save(state.watchlist);
-    if (state.group === 'mine') showGroup(); else table.refreshPins();
+    if (state.group !== 'mine') { table.refreshPins(); return; }
+    showGroup();
+    if (i < 0) return;
+    // Bỏ ghim trong "Danh mục của tôi" làm dòng biến mất: cho Hoàn tác để đưa mã về chỗ cũ.
+    const note = $('pb-mine-note'), keep = note.hidden ? '' : note.textContent + ' ';
+    note.hidden = false;
+    note.textContent = keep + 'Đã bỏ ' + s + ' khỏi danh mục. ';
+    const undo = document.createElement('button');
+    undo.type = 'button'; undo.className = 'wl-undo'; undo.textContent = 'Hoàn tác';
+    undo.addEventListener('click', function () {
+      state.watchlist = WS.list();
+      if (state.watchlist.indexOf(s) < 0) { state.watchlist.splice(Math.min(i, state.watchlist.length), 0, s); WS.save(state.watchlist); }
+      if (state.group === 'mine') showGroup(); else table.refreshPins();
+    });
+    note.appendChild(undo);
   }
 
   // Danh mục sửa ở trang khác (Đồ thị kỹ thuật, ngăn nổi, menu chuột phải): cập nhật nhóm "Danh mục của tôi" và dấu ghim.
