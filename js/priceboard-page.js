@@ -156,7 +156,9 @@ VST.auth.guard().then(function (ctx) {
   // Gợi ý ô tìm: mã + tên công ty (trình duyệt lọc theo cả hai, gõ "hoa phat" thấy HPG).
   function fillSearchList() {
     const names = VST.companyNames ? VST.companyNames.all() : {};
-    $('pb-search-list').innerHTML = allSymbols().map((s) => '<option value="' + s + '"' + (names[s] ? ' label="' + esc(names[s]) + '"' : '') + '>').join('');
+    // Mã trong Danh mục của tôi đứng trước trong gợi ý (trình duyệt lọc theo chữ gõ, giữ thứ tự này).
+    const mine = state.watchlist.filter((s) => U && U.info && U.info[s]), seen = {};
+    $('pb-search-list').innerHTML = mine.concat(allSymbols()).filter((s) => !seen[s] && (seen[s] = 1)).map((s) => '<option value="' + s + '"' + (names[s] ? ' label="' + esc(names[s]) + '"' : '') + '>').join('');
   }
   // Chữ gõ không phải mã đã biết: tìm theo tên công ty (VST.companyNames.find).
   function byName(text) {
