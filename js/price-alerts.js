@@ -65,7 +65,15 @@ VST.priceAlerts = (function () {
     return a.symbol + ' ' + o.label.replace(' (%)', '') + ' ' + (o.unit === 'pct' ? fmt(a.value, 2) + '%' : fmt(a.value, 2));
   }
 
-  return { OPS: OPS, MAX: MAX, clean: clean, normalize: normalize, check: check, describe: describe, op: (id) => BY_ID[id] || null };
+  // Cổ phiếu VN tính giá theo nghìn đồng. Gõ theo đồng (25400 khi giá đang 25,4) thì cảnh báo không bao giờ báo.
+  // Mức giá gấp từ 200 lần giá hiện tại mà chia 1.000 lại gần giá hiện tại (1/3 đến 3 lần) → hiểu là đồng, trả về mức theo nghìn đồng; còn lại null.
+  function inThousands(a, price) {
+    if (!a || !BY_ID[a.op] || BY_ID[a.op].unit !== 'price' || !(price > 0) || !(a.value > 0)) return null;
+    const k = a.value / 1000 / price;
+    return a.value / price >= 200 && k >= 1 / 3 && k <= 3 ? Math.round(a.value) / 1000 : null;
+  }
+
+  return { OPS: OPS, MAX: MAX, clean: clean, normalize: normalize, check: check, describe: describe, inThousands: inThousands, op: (id) => BY_ID[id] || null };
 })();
 
 if (typeof module !== 'undefined') module.exports = VST.priceAlerts;

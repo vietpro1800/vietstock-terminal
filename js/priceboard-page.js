@@ -400,6 +400,9 @@ VST.auth.guard().then(function (ctx) {
     const sel = form.querySelector('select'), inp = form.querySelector('input');
     const a = PA.clean({ id: s + '-' + Date.now(), symbol: s, op: sel.value, value: String(inp.value).trim().replace(',', '.'), created: Date.now() });
     if (!a) { note.textContent = PA.op(sel.value).unit === 'pct' ? 'Nhập mức % hợp lệ, vd. 5.' : 'Nhập mức giá hợp lệ (số lớn hơn 0).'; return; }
+    const r = table.detail(s), px = r && r.view && r.view.n ? r.view.n.price || r.view.n.ref : null;
+    const k = PA.inThousands(a, px); // gõ 25400 (đồng) → 25,4 nghìn đồng
+    if (k != null) a.value = k;
     const list = readAlerts();
     if (list.length >= PA.MAX) { note.textContent = 'Tối đa ' + PA.MAX + ' cảnh báo giá.'; return; }
     list.unshift(a);
@@ -407,7 +410,7 @@ VST.auth.guard().then(function (ctx) {
     // Lần đầu đặt cảnh báo: xin quyền thông báo của trình duyệt (người dùng chọn).
     try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e) { /* bỏ qua */ }
     inp.value = '';
-    note.textContent = 'Đã đặt: ' + PA.describe(a) + '. Xem, sửa ở tab Cảnh báo.';
+    note.textContent = 'Đã đặt: ' + PA.describe(a) + (k != null ? ' (hiểu là nghìn đồng)' : '') + '. Xem, sửa ở tab Cảnh báo.';
     renderDetailAlerts();
   }
 
