@@ -22,6 +22,16 @@ const RSS = '<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><
   '<item><title>Link lạ</title><link>javascript:alert(1)</link><pubDate>Tue, 20 Oct 2026 08:00:00 +0000</pubDate></item>' +
   '</channel></rss>';
 
+test('tên gọi ngắn của doanh nghiệp, gõ mã ra cả tin ghi tên', function () {
+  const R = globalThis.VST.reader;
+  const e = (a, b) => { if (a !== b) throw new Error('mong đợi ' + b + ', nhận ' + a); };
+  e(R.brand('CTCP Tập đoàn Hòa Phát'), 'hoa phat'); e(R.brand('CTCP Đầu tư Thế Giới Di Động'), 'the gioi di dong');
+  e(R.brand('Tập đoàn Vingroup - CTCP'), 'vingroup'); e(R.brand('CTCP FPT'), null); e(R.brand('Masan'), null);
+  const items = [{ title: 'Hòa Phát lãi lớn', summary: '', source: 'A', cats: [] }, { title: 'HPG tăng trần', summary: '', source: 'B', cats: [] }, { title: 'FPT ký hợp đồng', summary: '', source: 'C', cats: [] }];
+  e(R.filter(items, { q: 'hpg', alias: (t) => (t === 'hpg' ? ['hoa phat'] : null) }).length, 2);
+  e(R.filter(items, { q: 'hpg' }).length, 1);
+});
+
 test('đọc RSS 2.0: CDATA, ảnh trong mô tả, GMT+7', function () {
   const it = rd.parseFeed(RSS);
   eq(it.length, 2, 'bỏ tin thiếu ngày và link không phải http');

@@ -98,6 +98,10 @@ VST.auth.guard().then(function (ctx) {
     });
 
     let timer = 0;
+    // Tên công ty cho ô tìm (gõ mã ra cả tin ghi tên): tải lần đầu bấm vào ô, xong thì lọc lại nếu đang có chữ gõ.
+    $('rd-search').addEventListener('focus', function () {
+      if (VST.companyNames) VST.companyNames.load().then(function () { if (state.q) render(); }).catch(function () {});
+    }, { once: true });
     $('rd-search').addEventListener('input', function () {
       clearTimeout(timer);
       timer = setTimeout(function () {
@@ -193,6 +197,13 @@ VST.auth.guard().then(function (ctx) {
 
   // ---------- Hiển thị ----------
 
+  // Từ gõ là mã cổ phiếu 3 ký tự có tên công ty → tên gọi ngắn ("hpg" → ["hoa phat"]).
+  function brandOf(term) {
+    if (!/^[a-z0-9]{3}$/.test(term) || !VST.companyNames) return null;
+    const b = rd.brand(VST.companyNames.get(term));
+    return b ? [b] : null;
+  }
+
   function render() {
     $('rd-cats').querySelectorAll('button').forEach(function (b) {
       const on = b.dataset.cat === state.cat;
@@ -221,8 +232,8 @@ VST.auth.guard().then(function (ctx) {
   function renderList() {
     const sources = new Set(rcfg.sources.filter((s) => !state.off.has(s.id)).map((s) => s.id));
     const isSaved = state.cat === 'saved';
-    const hits = isSaved ? rd.filter(state.saved, { q: state.q })
-      : rd.filter(state.items, { cat: state.cat, sources: sources, q: state.q });
+    const hits = isSaved ? rd.filter(state.saved, { q: state.q, alias: brandOf })
+      : rd.filter(state.items, { cat: state.cat, sources: sources, q: state.q, alias: brandOf });
     const page = hits.slice(0, state.shown);
     const savedSet = new Set(state.saved.map((x) => x.link));
     const readSet = new Set(state.read);
