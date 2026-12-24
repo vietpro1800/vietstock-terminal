@@ -28,7 +28,8 @@ VST.auth.guard().then(function (ctx) {
 
   // ---------- Định dạng ----------
   const nf = (d) => ({ minimumFractionDigits: d, maximumFractionDigits: d });
-  const num = (v, d) => (v == null || !isFinite(v) ? '—' : v.toLocaleString('vi-VN', nf(d || 0)));
+  const NFS = {}; // Intl.NumberFormat dựng sẵn theo số chữ số (toLocaleString kèm tùy chọn chậm ~50 lần, bảng có hàng nghìn ô)
+  const num = (v, d) => (v == null || !isFinite(v) ? '—' : (NFS[d || 0] || (NFS[d || 0] = new Intl.NumberFormat('vi-VN', nf(d || 0)))).format(v));
   const pct = (v, d, sign) => (v == null || !isFinite(v) ? '—' : (sign && v > 0 ? '+' : v < 0 ? '−' : '') + num(Math.abs(v) * 100, d == null ? 1 : d) + '%');
   const money = (v) => (v == null ? '—' : v >= 1e9 ? num(v / 1e9, 2) + ' tỷ' : v >= 1e6 ? num(v / 1e6, 1) + ' tr' : num(v));
   const cls = (v) => (v == null ? '' : v > 1e-9 ? 'up' : v < -1e-9 ? 'down' : 'ref');
