@@ -233,6 +233,12 @@ window.VST = window.VST || {};
 
     hasSymbol(s) { return !!this.models[s]; }
 
+    // Tên công ty khi rê chuột vào mã (VST.companyNames, gọi lại khi danh sách tên tải xong).
+    refreshNames() {
+      if (!VST.companyNames) return;
+      Object.keys(this.rows).forEach((s) => { const cn = VST.companyNames.get(s), el = this.rows[s].cells.sym.el; if (cn && el) el.title = cn; });
+    }
+
     // TB20 giá trị giao dịch (đồng) cho nhóm cả sàn (không có nến ngày): map { mã: đồng }.
     setAvgValues(map) {
       Object.keys(this.models).forEach((s) => {
@@ -354,6 +360,8 @@ window.VST = window.VST || {};
         const name = document.createElement('span');
         name.className = 'pb-sym';
         name.textContent = s;
+        const cn = VST.companyNames && VST.companyNames.get(s);
+        if (cn) name.title = cn;
         cells.sym.td.append(pin, name);
         cells.sym.el = name;
         this.rows[s] = { tr: tr, cells: cells, pin: pin };
