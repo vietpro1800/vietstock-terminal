@@ -403,6 +403,8 @@ VST.auth.guard().then(function (ctx) {
     if (list.length >= PA.MAX) { note.textContent = 'Tối đa ' + PA.MAX + ' cảnh báo giá.'; return; }
     list.unshift(a);
     try { localStorage.setItem(ALERT_KEY, JSON.stringify(list)); } catch (e) { /* bộ nhớ đầy */ }
+    // Lần đầu đặt cảnh báo: xin quyền thông báo của trình duyệt (người dùng chọn).
+    try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e) { /* bỏ qua */ }
     inp.value = '';
     note.textContent = 'Đã đặt: ' + PA.describe(a) + '. Xem, sửa ở tab Cảnh báo.';
     renderDetailAlerts();
