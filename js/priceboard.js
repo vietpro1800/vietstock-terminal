@@ -254,9 +254,12 @@ window.VST = window.VST || {};
       const m = this.models[symbol];
       if (!m || !bars || !bars.length) return;
       const last = bars[bars.length - 1], prev = bars[bars.length - 2];
-      // Mã HNX đang nghỉ để chuyển sàn (24–27/12/2026): chỉ hiện giá tham chiếu = giá đóng cửa 23/12, không lặp lại phiên cũ như giá hôm nay.
-      if (VST.exchanges && VST.exchanges.waiting(symbol)) {
-        m.daily = { ref: last.close, close: null, high: null, low: null, volume: null, date: null };
+      // Mã HNX nghỉ để chuyển sàn (24–27/12/2026) và sáng 28/12 khi chưa khớp lệnh trên HOSE: chỉ hiện giá tham chiếu = giá đóng cửa 23/12
+      // (28/12 kèm trần / sàn 7%), không lặp lại phiên cũ và biên độ 10% như giá hôm nay.
+      const X = VST.exchanges;
+      if (X && X.has(symbol) && last.time < X.CUT && X.today() > X.LAST_DAY) {
+        const avg = avgVol(bars.slice(-20));
+        m.daily = { ref: last.close, close: null, high: null, low: null, volume: null, date: null, avg20: avg, avgLast: avg };
         this._mark(symbol);
         return;
       }
@@ -475,7 +478,7 @@ window.VST = window.VST || {};
     const now = Date.now();
     const rtTotal = !!(q && q.totalVol);
     const barToday = !!(d && d.date && d.date === vnClock(now).date);
-    const avg = !d || !d.date ? null : barToday ? d.avg20 : rtTotal ? d.avgLast : d.avg20;
+    const avg = !d || (!d.date && !d.avgLast) ? null : barToday ? d.avg20 : rtTotal ? d.avgLast : d.avg20;
     const valueNow = total > 0 && price > 0 ? total * price * 1000 : null;
     // Nhóm cả sàn: không có nến ngày → so GTGD hôm nay với TB20 GTGD (setAvgValues).
     const pace = avg ? volPace(total, avg, barToday || rtTotal, now, VST.VOL_CURVE)
