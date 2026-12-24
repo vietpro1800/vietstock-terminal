@@ -137,7 +137,12 @@
     if (c && (isVn(c) || (A && A.world(c)))) return c;
     if (isVn(up)) return up;
     // Cổ phiếu VN gõ theo tên công ty ("hoa phat" → HPG), như ô tìm ở Bảng giá, Tổng quan.
-    if (!prefer && VST.companyNames && VST.universe && VST.universe.info) return VST.companyNames.find(s, VST.universe.info) || null;
+    if (!prefer && VST.companyNames && VST.universe && VST.universe.info) {
+      const byName = VST.companyNames.find(s, VST.universe.info);
+      if (byName) return byName;
+    }
+    // Rồi tên tài sản thế giới ("euro" → EURUSD, "ethereum" → ETHUSD, "apple" → AAPL), như ô So sánh của Đồ thị kỹ thuật.
+    if (!prefer && A && A.worldByName) { const w = A.worldByName(s); if (w && A.world(w)) return w; }
     return null;
   }
   function nameOf(sym) {
