@@ -1336,6 +1336,13 @@ html.lp-anim { scroll-behavior: smooth; }
   background: var(--info-bg); border: 1px solid var(--info-border); color: var(--info-text);
 }
 .bt-warn { background: var(--err-bg); border-color: var(--err-border); color: var(--err-text); }
+/* Điện thoại: khung Lưu ý đầu trang Quant gọn còn 2 dòng (đỡ chiếm ~170px ở mọi tab), chạm vào để đọc đủ. */
+@media (max-width: 519px) {
+  .qt-disclaimer { cursor: pointer; }
+  .qt-disclaimer .qt-note-t { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+  .qt-disclaimer:focus { outline: none; }
+  .qt-disclaimer:focus .qt-note-t { display: block; -webkit-line-clamp: unset; line-clamp: none; }
+}
 .bt-warn[hidden] { display: none; }
 .bt-warn p { margin: 0; }
 .bt-warn p + p { margin-top: 6px; }
