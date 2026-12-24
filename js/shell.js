@@ -780,6 +780,17 @@
     $('shell-nav-next').addEventListener('click', function () { step(1); });
     nav.addEventListener('scroll', navFade, { passive: true });
     window.addEventListener('resize', navFade);
+    // Thanh tab hẹp lại sau khi đã cuộn tới tab đang mở (nút trạng thái, nút trang hiện ra sau): cuộn lại để tab đó không nằm dưới mép mờ.
+    if (window.ResizeObserver) {
+      let lastW = nav.clientWidth;
+      new ResizeObserver(function () {
+        if (nav.clientWidth === lastW) return;
+        lastW = nav.clientWidth;
+        const a = nav.querySelector('a[aria-current="page"]');
+        if (a && a.scrollIntoView) a.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        navFade();
+      }).observe(nav);
+    }
     nav.addEventListener('wheel', function (e) {
       if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || nav.scrollWidth <= nav.clientWidth) return;
       e.preventDefault();
