@@ -108,6 +108,7 @@ test('search: không phân biệt dấu, tìm theo tên tắt và mô tả', fun
   eq(S.search('ichimoku').some((s) => s.id === 'ichimoku'), true);
   eq(S.search('trung binh').some((s) => s.id === 'sma'), true);
   eq(S.search('RSI').some((s) => s.id === 'rsi'), true);
+  eq(S.search('rsi')[0].id, 'rsi', 'tên tắt khớp đúng lên đầu'); eq(S.search('bollinger')[0].id, 'boll'); eq(S.search('xu huong').some((s) => s.id === 'dmi'), true);
   eq(S.search('khong co gi').length, 0);
   eq(S.search('').length, S.LIST.length);
 });

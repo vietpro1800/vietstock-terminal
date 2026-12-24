@@ -715,7 +715,7 @@ VST.chartStudies = (function () {
       calc: (c, p) => { const t = I().trix(c.close, p.len, p.signal); return { v: t.trix, signal: t.signal }; },
     },
     {
-      id: 'dmi', name: 'Chỉ báo hướng và ADX (DMI)', short: 'DMI', cat: 'osc', desc: 'directional movement adx',
+      id: 'dmi', name: 'Chỉ báo hướng và ADX (DMI)', short: 'DMI', cat: 'osc', desc: 'directional movement adx do manh xu huong',
       params: [len(14)],
       plots: [line('adx', 'ADX', '#ff6d00', { width: 2 }), line('plus', '+DI', '#2962ff'), line('minus', '−DI', '#f23645')],
       levels: [25],
@@ -932,10 +932,16 @@ VST.chartStudies = (function () {
     const t = fold(q).trim();
     if (!t) return LIST.slice();
     const words = t.split(/\s+/);
+    // Xếp: tên tắt / mã khớp đúng → chữ gõ có trong tên → chỉ khớp phần mô tả ("rsi" ra RSI trước Bong bóng); cùng mức giữ thứ tự danh sách.
+    const rank = (s) => {
+      const short = fold(s.short), id = fold(s.id), name = fold(s.name);
+      if (short === t || id === t) return 0;
+      return words.every((w) => (name + ' ' + short + ' ' + id).indexOf(w) >= 0) ? 1 : 2;
+    };
     return LIST.filter((s) => {
       const hay = fold(s.name + ' ' + s.short + ' ' + s.id + ' ' + (s.desc || ''));
       return words.every((w) => hay.indexOf(w) >= 0);
-    });
+    }).map((s, i) => ({ s: s, r: rank(s), i: i })).sort((a, b) => a.r - b.r || a.i - b.i).map((x) => x.s);
   }
 
   // Cấu hình chỉ báo cũ (dạng bật/tắt ma20, ma50…) → danh sách instance. maColors: màu MA20/50/200 của giao diện.
