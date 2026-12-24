@@ -625,6 +625,9 @@
       e.preventDefault();
       const mine = myRow(state.season);
       if (!mine) return;
+      // Ô số không hiểu dấu chấm ngăn nghìn: "1.000" thành 1 cổ phiếu rồi báo "phải là bội số của 100". Báo cách gõ cho đúng.
+      const q = $('ct-qty');
+      if ((q.validity && q.validity.badInput) || /[.,]/.test(q.value)) { orderError('Số lượng: gõ số liền, không dấu chấm, ví dụ ' + (US ? '10' : '1000') + '.'); return; }
       let o;
       try {
         o = C.cleanOrder({ symbol: normSym($('ct-sym').value), side: state.side, qty: $('ct-qty').value }, MKT, { isSymbol: isSymbol });
