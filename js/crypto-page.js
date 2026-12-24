@@ -1019,7 +1019,8 @@ VST.auth.guard().then(function (ctx) {
   // ---------- Hộp chi tiết một coin + cảnh báo giá ----------
   // Bấm dòng bảng → hộp chi tiết (giá realtime, thống kê, đường 7 ngày, tin liên quan, mở Đồ thị kỹ thuật, theo dõi).
   // Cảnh báo giá dùng hàm thuần VST.priceAlerts, lưu riêng localStorage ALERT_KEY (không trộn với cảnh báo cổ phiếu);
-  // chỉ kiểm khi trang Coin đang mở, theo giá realtime Binance (tăng / giảm % so với giá 24 giờ trước).
+  // kiểm theo giá realtime Binance khi trang Coin đang mở (tăng / giảm % so với giá 24 giờ trước); khung web (js/shell-alerts.js)
+  // kiểm mỗi phút ở các trang khác.
   const ALERT_KEY = 'vst.crypto.alerts.v1';
   const pa = VST.priceAlerts;
   const detail = { id: null };
@@ -1117,7 +1118,7 @@ VST.auth.guard().then(function (ctx) {
       state.alerts.unshift(a);
       state.alertPrev[row.symbol] = row.price;
       saveAlerts();
-      $('cr-al-msg').textContent = 'Đã thêm. Cảnh báo chỉ chạy khi trang Coin đang mở.';
+      $('cr-al-msg').textContent = 'Đã thêm. Cảnh báo chạy ở bất kỳ trang nào của web đang mở.';
       renderAlerts();
       try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (err) { /* bỏ qua */ }
     });
