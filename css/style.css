@@ -3547,6 +3547,8 @@ body.hmpage { background: var(--hm-bg); --shadow: none; --sheen: none; }
 
 .pp-form { display: grid; gap: 12px; }
 .pp-params { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+/* Điện thoại (2 cột): ô chọn kiểu "SMA (trung bình đơn giản)" chiếm cả hàng để không bị cắt chữ. */
+@media (max-width: 699px) { .pp-params .form-field:has(> select) { grid-column: 1 / -1; } }
 .pp-upper { text-transform: uppercase; }
 .pp-form-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .pp-form-actions [hidden] { display: none; }
