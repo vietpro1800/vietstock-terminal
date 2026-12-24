@@ -5219,6 +5219,8 @@ html.fa-theme .vst-tip { font-family: var(--font); }
   content: '!'; display: grid; place-items: center; border: 1.5px solid currentColor; font-size: 11px; font-weight: 700; line-height: 1;
 }
 @media (prefers-reduced-motion: reduce) { .state-msg.is-loading::before { animation-duration: 2.4s; } }
+/* Dòng trạng thái là <li> trong danh sách dạng lưới (VD .cr-cats li 3 cột): giữ kiểu flex, không bị chia cột làm chữ gãy từng từ. */
+:is(ul, ol) > li.state-msg { display: flex; }
 .pr-report-msg.state-msg { margin: 40px auto; }
 .skeleton {
   position: relative; overflow: hidden; border-radius: var(--radius-sm);
