@@ -95,6 +95,8 @@
       debtToEquity: 0.7, dividendYield: 0.02, shares: 1.9e9 };
     const m = SF.fromFree({ symbol: 'AAA', sector: 'Công nghệ Thông tin', ratio: ratio, val: { pe: 18, pb: 4.5 }, peers: peers });
     eq(m.kind, 'corp'); eq(m.period, 'Q3/2026');
+    eq(SF.fromFree({ symbol: 'AAA', sector: 'Công nghệ Thông tin', ratio: Object.assign({}, ratio, { period: '2025Q5' }), val: { pe: 18, pb: 4.5 }, peers: peers }).period,
+      'năm 2025', 'Q5 = báo cáo cả năm');
     near(m.ind.roe, 0.17, 1e-12); near(m.ind.de, 0.8, 1e-12);
     near(m.ind.dy, 0.03, 1e-12, 'chỉ mã có trả cổ tức');
     near(m.payout, 0.36, 1e-12);

@@ -267,9 +267,10 @@ window.VST = window.VST || {};
     if (pbs.length >= 3) m.ind.pb = median(pbs);
     return m;
   }
+  // Kỳ của ratios.json: 'YYYYQn' (quý), 'YYYYQ5' = cả năm (báo cáo năm, mã không ra báo cáo quý).
   function periodLabel(p) {
-    const q = /^(\d{4})Q([1-4])$/.exec(String(p));
-    return q ? 'Q' + q[2] + '/' + q[1] : String(p);
+    const q = /^(\d{4})Q([1-5])$/.exec(String(p));
+    return !q ? String(p) : q[2] === '5' ? 'năm ' + q[1] : 'Q' + q[2] + '/' + q[1];
   }
 
   // ---------- Số liệu FiinPro ----------
