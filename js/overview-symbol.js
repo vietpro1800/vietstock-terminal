@@ -241,6 +241,7 @@ window.VST = window.VST || {};
         fetchError: rows && rows.error, shares: shares, sector: null };
       this.turn = turn;
       this.renderTurnover();
+      if (shares && this.foreign && this.foreign.rows) this.renderForeign(); // thêm tỷ lệ sở hữu NN vào dòng room
       // TB ngành ở phiên cuối có số liệu.
       const daily = this.turnDaily();
       const sec = T.sectorOf(sym, VST.universe);
@@ -903,6 +904,7 @@ window.VST = window.VST || {};
           '<svg class="ov-fbars" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' +
             '<line x1="0" x2="100" y1="50" y2="50" vector-effect="non-scaling-stroke"/>' + bars + '</svg>' +
           '<div class="ov-ftip" role="status" hidden></div></div>' +
+        roomLine(this.foreign.backup ? null : ov.foreignRoom(this.foreign.rows, this.turn && this.turn.shares)) +
         '<p class="ov-s-sub dim">' + (streak ? esc(streak) + ' · ' : '') + 'Giá trị mua − bán ròng ' + n + ' phiên gần nhất' +
           (s.last.live ? ', phiên hôm nay cập nhật trong phiên' : '') +
           (missing.length ? ' · thiếu dữ liệu ' + missing.join(', ') : '') +
@@ -1087,6 +1089,16 @@ window.VST = window.VST || {};
       (w == null ? '' : '<i style="width:' + w + '%"></i>') + '</div>';
   }
   // Khối ngoại cộng dồn trong ngày (tin SSI, trường 48–51): giá trị mua | bán, ròng.
+  // Dòng room khối ngoại (ov.foreignRoom) dưới các ô tổng của thẻ Khối ngoại.
+  function roomLine(r) {
+    if (!r) return '';
+    const cp = (v) => v >= 1e9 ? num(v / 1e9, 2) + ' tỷ CP' : v >= 1e6 ? num(v / 1e6, 1) + ' triệu CP' : num(v, 0) + ' CP';
+    const full = r.usedPct >= 99.9;
+    return '<p class="ov-s-sub ov-room">' + (full ? '<b class="down">Hết room khối ngoại</b>' : 'Room NN còn <b>' + cp(r.left) + '</b> · đã dùng ' + num(r.usedPct, 0) + '%') +
+      (r.own != null ? ' · NN nắm ' + num(r.own, 1) + '% / tối đa ' + num(r.limit, 0) + '%' : '') +
+      ' <span class="dim">(phiên ' + date(r.time) + ')</span></p>';
+  }
+
   function foreignRow(fr) {
     const has = fr && (fr.buyVal > 0 || fr.sellVal > 0);
     const p = has ? fr.buyVal / (fr.buyVal + fr.sellVal) : null;
