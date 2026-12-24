@@ -59,11 +59,13 @@ VST.auth.guard().then(function (ctx) {
   // ---------- Điều khiển ----------
 
   function buildControls() {
+    // Phạm vi không còn mã nào (danh mục chưa có cổ phiếu VN, HNX sau khi chuyển sàn) thì ẩn.
     $('hm-scope').innerHTML = cfg.scopes.map(function (s) {
       const n = scopeSymbols(s.id).length;
-      return '<option value="' + s.id + '">' + esc(s.label) + ' (' + n + ' mã)</option>';
+      return n || s.id === 'featured' ? '<option value="' + s.id + '">' + esc(s.label) + ' (' + n + ' mã)</option>' : '';
     }).join('');
     $('hm-scope').value = state.scope;
+    if ($('hm-scope').value !== state.scope) { state.scope = cfg.defaultScope; $('hm-scope').value = state.scope; }
     $('hm-scope').addEventListener('change', function () {
       state.scope = this.value;
       state.sector = null;
@@ -192,6 +194,7 @@ VST.auth.guard().then(function (ctx) {
 
   function scopeSymbols(id) {
     if (id === 'featured') return cfg.featured.filter((s) => uni.info[s]);
+    if (id === 'watch') return VST.watchStore ? VST.watchStore.list().filter((s) => uni.info[s]) : [];
     if (id === 'all') return uni.all;
     return uni.all.filter((s) => uni.info[s].exchange === id);
   }

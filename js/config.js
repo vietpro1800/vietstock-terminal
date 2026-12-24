@@ -308,6 +308,7 @@ VST.config = {
     // Phạm vi: featured = danh sách dưới; hose/hnx/upcom = cả sàn; all = toàn thị trường (~1500 mã, tải lâu).
     scopes: [
       { id: 'featured', label: 'Mã nổi bật' },
+      { id: 'watch', label: '★ Danh mục theo dõi' }, // danh mục chung (Bảng giá, Đồ thị kỹ thuật), cổ phiếu 3 sàn
       { id: 'hose', label: 'HOSE' },
       { id: 'hnx', label: 'HNX' },
       { id: 'upcom', label: 'UPCoM' },
