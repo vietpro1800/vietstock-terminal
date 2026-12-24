@@ -24,6 +24,12 @@
   function near(a, b, msg) { if (Math.abs(a - b) > 1e-9) throw new Error((msg ? msg + ': ' : '') + 'mong đợi ' + b + ', nhận ' + a); }
   function ok(v, msg) { if (!v) throw new Error(msg || 'sai'); }
 
+  test('joinReasons: từ ý thứ hai viết thường chữ đầu, giữ chữ viết tắt', function () {
+    eq(d.joinReasons(['Nền 15 phiên biên độ 5,8%', 'KL 5 phiên bằng 40% TB 50 phiên', 'Cách đỉnh nền 0,3%', 'Nhóm Ngân hàng đang hút tiền']),
+      'Nền 15 phiên biên độ 5,8%, KL 5 phiên bằng 40% TB 50 phiên, cách đỉnh nền 0,3%, nhóm Ngân hàng đang hút tiền');
+    eq(d.joinReasons([]), ''); eq(d.joinReasons(['Vượt đỉnh 55 phiên']), 'Vượt đỉnh 55 phiên');
+  });
+
   function mk(closes, start, vol) {
     return closes.map(function (c, i) {
       const o = i ? closes[i - 1] : c;

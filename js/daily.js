@@ -361,8 +361,17 @@
     return { close: c, ma20: ma20, ma50: ma50, ret20: ret20, level: level, label: label, time: index[i].time };
   }
 
+  // Nối các lý do thành một câu: từ ý thứ hai viết thường chữ đầu ("…, cách đỉnh nền 0,3%"), giữ nguyên chữ viết tắt (KL, OBV, MA20).
+  function joinReasons(list) {
+    return (list || []).filter(Boolean).map(function (x, i) {
+      x = String(x);
+      return i && /^\p{Lu}\p{Ll}/u.test(x) ? x.charAt(0).toLowerCase() + x.slice(1) : x;
+    }).join(', ');
+  }
+
   VST.daily = {
     BUY: BUY,
+    joinReasons: joinReasons,
     vnDay: vnDay,
     sessionDone: sessionDone,
     sessionFraction: sessionFraction,
