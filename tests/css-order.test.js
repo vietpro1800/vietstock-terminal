@@ -35,5 +35,11 @@ fs.readdirSync(path.join(__dirname, '..', 'css')).filter((f) => f !== 'style.css
 });
 // Khối thu gọn sổ lệnh cho cột phải hẹp phải đứng sau quy tắc gốc .ob-book td (cùng độ ưu tiên), nếu không sẽ không có tác dụng.
 ok(css.indexOf('.ob-trades th { padding-left: 3px') > css.indexOf('.ob-book td, .ob-trades td { padding: 0 6px'), 'thu gọn sổ lệnh (768–1199px) khai báo sau quy tắc gốc');
+// Màn chạm: các ô nhập / ô chọn nhỏ phải 16px để iPhone không tự phóng to trang khi chạm vào.
+{
+  const m = /@media \(hover: none\) and \(pointer: coarse\) \{\s*:root body :is\(([^)]*)\) \{ font-size: 16px; \}/.exec(css);
+  ok(m, 'có quy tắc 16px cho ô nhập trên màn chạm');
+  ['#tf-more', '#wl-input', '.pb-sector', '.mf-scope', '.hm-find .input', '#cwt-text', '#mc-dlg-cmp', '#cr-al-val', '#tv-person', '.crs-in'].forEach((s) => ok(m && m[1].indexOf(s) >= 0, 'ô ' + s + ' 16px trên màn chạm'));
+}
 if (fail) { console.error(fail + ' lỗi'); process.exit(1); }
 console.log('Tất cả đạt.');
