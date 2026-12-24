@@ -33,6 +33,20 @@
   // Giảm dài rồi hồi 8 phiên mạnh, khối lượng tăng.
   const rebound = mk(300, (i) => (i < 292 ? 40 - i * 0.08 + wave(i) : 40 - 291 * 0.08 + wave(291) + (i - 291) * 0.5), (i) => (i >= 292 ? 2e6 : 1e6));
 
+  test('Trong phiên: KL so bình quân 20 phiên cùng giờ (VST.VOL_CURVE), phiên cũ giữ nguyên', function () {
+    const keep = window.VST.VOL_CURVE;
+    window.VST.VOL_CURVE = [[540, 0], [690, 0.428], [780, 0.428], [885, 0.888]];
+    try {
+      const lastT = rebound[rebound.length - 1].time;
+      const full = TR.analyze(rebound, { symbol: 'AAA', exchange: 'HOSE', now: lastT + 86400 * 3 });
+      const noon = TR.analyze(rebound, { symbol: 'AAA', exchange: 'HOSE', now: lastT + 12 * 3600 });
+      const early = TR.analyze(rebound, { symbol: 'AAA', exchange: 'HOSE', now: lastT + 9 * 3600 + 5 * 60 });
+      if (full.volLive) throw new Error('phiên đã qua không phải trong phiên');
+      if (!noon.volLive || Math.abs(noon.volRatio - full.volRatio / 0.428) > 1e-9) throw new Error('12:00 phải chia 0,428: ' + noon.volRatio + ' / ' + full.volRatio);
+      if (early.volRatio !== null) throw new Error('đầu phiên chưa so');
+    } finally { window.VST.VOL_CURVE = keep; }
+  });
+
   test('Báo lỗi tiếng Việt khi dưới 60 phiên', function () {
     let msg = '';
     try { TR.analyze(up.slice(0, 40), { symbol: 'AAA' }); } catch (e) { msg = e.message; }

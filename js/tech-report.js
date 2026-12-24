@@ -41,6 +41,22 @@ window.VST = window.VST || {};
     return p(d.getUTCDate()) + '/' + p(d.getUTCMonth() + 1) + (full ? '/' + d.getUTCFullYear() : '');
   }
   function last(a) { for (let i = a.length - 1; i >= 0; i--) if (a[i] != null) return a[i]; return null; }
+  // Phần KL cả phiên đã khớp nếu nến cuối (time giây) là phiên đang chạy hôm nay theo giờ VN (đường KL trong ngày VST.VOL_CURVE);
+  // phiên đã xong / ngày khác / không có đường KL → 1. Dùng để KL phiên cuối so với bình quân 20 phiên cùng giờ.
+  function liveShare(time, nowMs) {
+    const curve = VST.VOL_CURVE;
+    if (!curve || !(time > 0)) return 1;
+    const now = new Date(nowMs + 7 * 3600000);
+    if (new Date(time * 1000 + 7 * 3600000).toISOString().slice(0, 10) !== now.toISOString().slice(0, 10)) return 1;
+    const m = now.getUTCHours() * 60 + now.getUTCMinutes();
+    if (m >= curve[curve.length - 1][0]) return 1;
+    if (m <= curve[0][0]) return 0;
+    for (let k = 1; k < curve.length; k++) {
+      const a = curve[k - 1], c = curve[k];
+      if (m <= c[0]) return a[1] + (c[1] - a[1]) * (m - a[0]) / (c[0] - a[0]);
+    }
+    return 1;
+  }
   function mean(a) { const b = a.filter((x) => x != null && isFinite(x)); return b.length ? b.reduce((s, x) => s + x, 0) / b.length : null; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
   function round5(v) { return Math.round(v / 5) * 5; }
@@ -63,7 +79,10 @@ window.VST = window.VST || {};
     const rsi = rsiA[n - 1], atr = atrA[n - 1];
     const prevVols = V.slice(Math.max(0, n - 21), n - 1);
     const avgVol20 = mean(prevVols);
-    const volRatio = avgVol20 ? b.volume / avgVol20 : null;
+    const nowMs = opts.now != null ? opts.now * 1000 : Date.now();
+    const share = liveShare(b.time, nowMs);
+    // Trong phiên: KL so với bình quân 20 phiên cùng giờ; mới đầu phiên (< 10% KL) chưa so.
+    const volRatio = avgVol20 && share >= 0.1 ? b.volume / share / avgVol20 : null;
     const avgValue20 = mean(bars.slice(Math.max(0, n - 21), n - 1).map((x) => x.close * 1000 * (x.volume || 0)));
 
     // Hiệu suất.
@@ -194,7 +213,10 @@ window.VST = window.VST || {};
       const i20 = last(I.sma(ic, 20)), i200 = last(I.sma(ic, 200));
       idx = {
         close: ic[m - 1], chg20: m > 20 ? ic[m - 1] / ic[m - 21] - 1 : null, ma20: i20, ma200: i200,
-        rsi: last(I.rsi(ic, 14)), volRatio: mean(iv.slice(m - 21, m - 1)) ? iv[m - 1] / mean(iv.slice(m - 21, m - 1)) : null,
+        rsi: last(I.rsi(ic, 14)), volRatio: (function () {
+          const avg = mean(iv.slice(m - 21, m - 1)), sh = liveShare(ib[m - 1].time, nowMs);
+          return avg && sh >= 0.1 ? iv[m - 1] / sh / avg : null;
+        })(),
       };
     }
 
@@ -304,7 +326,7 @@ window.VST = window.VST || {};
       created: opts.created != null ? opts.created : Math.floor(Date.now() / 1000), // ngày xuất báo cáo (Unix giây)
       bar: b, prev: pb, close: close, chg1: chg1, streak: streak, streakStart: bars[streakStart],
       ma20: ma20, ma50: ma50, ma200: ma200, rsi: rsi, rsiZone: rsiZone, atr: atr,
-      avgVol20: avgVol20, volRatio: volRatio, avgValue20: avgValue20, candlePos: candlePos,
+      avgVol20: avgVol20, volRatio: volRatio, volLive: share < 1, avgValue20: avgValue20, candlePos: candlePos,
       perf: perf, win: win, lastHighs: lastHighs, lastLows: lastLows, lowerHighs: lowerHighs, higherHighs: higherHighs, higherLow: higherLow,
       lim: lim, band: band, res: res, sup: sup, kc1: kc1, supP: supP, state: state, stance: stance, plan: plan, idx: idx,
       scenarios: scenarios, pbStat: pbStat, foreign: foreign, valHist: valHist,
@@ -354,7 +376,8 @@ window.VST = window.VST || {};
     else if (below.length) s += ', giá đang nằm dưới ' + joinList(below);
     s += '.';
     if (r.volRatio) {
-      s += ' Khối lượng đi kèm ở mức ' + fmt(r.volRatio) + ' lần bình quân 20 phiên';
+      s += r.volLive ? ' Khối lượng trong phiên đang ở mức ' + fmt(r.volRatio) + ' lần bình quân 20 phiên tính cùng giờ'
+        : ' Khối lượng đi kèm ở mức ' + fmt(r.volRatio) + ' lần bình quân 20 phiên';
       if (r.candlePos >= 0.8) s += ' với nến đóng cửa sát đỉnh — bên mua giữ thế chủ động' + (r.volRatio >= 1.1 ? ', dòng tiền thực sự có mặt.' : '.');
       else if (r.candlePos <= 0.2) s += ', nến đóng cửa sát đáy — áp lực bán vẫn chiếm ưu thế.';
       else s += '.';
@@ -1409,7 +1432,7 @@ window.VST = window.VST || {};
         ['So với MA20', tone(r.close / r.ma20 - 1), i.ma20 ? tone(i.close / i.ma20 - 1) : '–'],
         ['So với MA200', r.ma200 ? tone(r.close / r.ma200 - 1) : '–', i.ma200 ? tone(i.close / i.ma200 - 1) : '–'],
         ['RSI14', num(fmt(r.rsi, 1)), num(fmt(i.rsi, 1))],
-        ['KL / BQ20', num(fmt(r.volRatio) + '×'), num(fmt(i.volRatio) + '×')],
+        ['KL / BQ20', num(r.volRatio == null ? '–' : fmt(r.volRatio) + '×'), num(i.volRatio == null ? '–' : fmt(i.volRatio) + '×')],
       ], 'rp-kv');
     }
     h += '<div class="rp-cols"><div>' + H2('Vị thế xu hướng') + bullets(pos) +
