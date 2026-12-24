@@ -154,7 +154,7 @@
           return x;
         }).filter((x) => RE.test(x));
         const r = WS.addFront(read(), syms);
-        if (!r.added.length) { inp.setCustomValidity(syms.length ? 'Các mã này đã có trong danh mục.' : 'Không có mã hợp lệ.'); inp.reportValidity(); setTimeout(() => inp.setCustomValidity(''), 1500); return; }
+        if (!r.added.length) { inp.setCustomValidity(r.full ? 'Danh mục đã đủ ' + WS.MAX + ' mã.' : syms.length ? 'Các mã này đã có trong danh mục.' : 'Không có mã hợp lệ.'); inp.reportValidity(); setTimeout(() => inp.setCustomValidity(''), 1500); return; }
         write(r.list); inp.value = '';
         return;
       }

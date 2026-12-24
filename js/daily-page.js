@@ -40,9 +40,12 @@ VST.auth.guard().then(function (ctx) {
     const r = WS.addFront(WS.list(), syms);
     WS.save(r.list);
     try { window.dispatchEvent(new CustomEvent('vst:watch')); } catch (e) { /* bỏ qua */ }
-    const had = syms.length - r.added.length;
-    $('dly-note').textContent = (r.added.length ? 'Đã thêm ' + r.added.length + ' mã vào Danh mục theo dõi: ' + r.added.join(', ') + '.' : 'Các mã này đã có trong Danh mục theo dõi.') +
-      (r.added.length && had ? ' ' + had + ' mã đã có sẵn.' : '');
+    const had = syms.length - r.added.length - r.full;
+    const parts = [];
+    if (r.added.length) parts.push('Đã thêm ' + r.added.length + ' mã vào Danh mục theo dõi: ' + r.added.join(', ') + '.');
+    if (had) parts.push(r.added.length ? had + ' mã đã có sẵn.' : 'Các mã này đã có trong Danh mục theo dõi.');
+    if (r.full) parts.push(r.full + ' mã chưa thêm được vì danh mục đã đủ ' + WS.MAX + ' mã.');
+    $('dly-note').textContent = parts.join(' ');
   });
   $('dly-picks').addEventListener('click', openSymbol);
   $('dly-picks').addEventListener('keydown', (e) => { if (e.key === 'Enter') openSymbol(e); });

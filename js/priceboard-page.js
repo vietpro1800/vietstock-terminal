@@ -109,8 +109,10 @@ VST.auth.guard().then(function (ctx) {
         const r = WS.addFront(WS.list(), syms);
         input.value = '';
         input.blur();
-        if (bad.length) showNotice('Không có trên bảng giá Việt Nam: ' + bad.slice(0, 8).join(', ') + (bad.length > 8 ? '…' : '') + '.');
-        else hideNotice();
+        const msgs = [];
+        if (bad.length) msgs.push('Không có trên bảng giá Việt Nam: ' + bad.slice(0, 8).join(', ') + (bad.length > 8 ? '…' : '') + '.');
+        if (r.full) msgs.push(r.full + ' mã chưa thêm được vì danh mục đã đủ ' + WS.MAX + ' mã.');
+        if (msgs.length) showNotice(msgs.join(' ')); else hideNotice();
         if (!syms.length) return;
         state.watchlist = r.list;
         WS.save(state.watchlist);
@@ -125,7 +127,10 @@ VST.auth.guard().then(function (ctx) {
       if (table.hasSymbol(s)) { table.highlight(s); return; }
       // Mã chưa có trong nhóm đang xem: thêm lên đầu danh mục của tôi (chung với Đồ thị kỹ thuật) rồi chuyển sang đó.
       state.watchlist = WS.list();
-      if (state.watchlist.indexOf(s) < 0) state.watchlist.unshift(s);
+      if (state.watchlist.indexOf(s) < 0) {
+        if (!WS.hasRoom(state.watchlist)) { showNotice('Danh mục đã đủ ' + WS.MAX + ' mã. Bỏ bớt mã rồi thêm ' + s + '.'); return; }
+        state.watchlist.unshift(s);
+      }
       WS.save(state.watchlist);
       if (state.group === 'mine') showGroup(); else setGroup('mine');
       table.highlight(s);
@@ -223,6 +228,7 @@ VST.auth.guard().then(function (ctx) {
   function togglePin(s) {
     state.watchlist = WS.list(); // đọc lại: trang khác có thể vừa sửa danh mục
     const i = state.watchlist.indexOf(s);
+    if (i < 0 && !WS.hasRoom(state.watchlist)) { showNotice('Danh mục đã đủ ' + WS.MAX + ' mã. Bỏ bớt mã rồi thêm ' + s + '.'); return; }
     if (i >= 0) state.watchlist.splice(i, 1); else state.watchlist.unshift(s);
     WS.save(state.watchlist);
     if (state.group !== 'mine') { table.refreshPins(); return; }
