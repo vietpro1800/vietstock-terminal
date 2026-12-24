@@ -1550,6 +1550,8 @@ select.input { appearance: none; padding-right: 32px;
 
 .qt-side { display: grid; gap: var(--gutter); align-content: start; min-width: 0; }
 .qt-saved { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+/* Ghi chú dưới danh sách: .form-hint mặc định kéo lên 4px (dành cho ô nhập trong lưới) làm chữ đè dòng cuối danh sách. */
+.qt-saved + .form-hint { margin-top: 8px; }
 .qt-saved-item { display: grid; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--border); }
 .qt-saved-item:last-child { border-bottom: 0; }
 .qt-saved-item small { display: block; margin-top: 2px; font-size: 11px; line-height: 1.4; color: var(--text-dim); word-break: break-word; }
@@ -1586,6 +1588,10 @@ body.qt-modal-open { overflow: hidden; }
   .qt-cond > .qt-operand, .qt-cond > .qt-op { grid-column: 1; }
   .qt-cond > .qt-del { grid-column: 2; grid-row: 1 / span 3; }
   .qt-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  /* Khung tạo chiến lược chỉ rộng 380px: ô chọn chung hàng với ô khác bị cắt chữ ("SMA (trung bình", "Tăng mạnh…"),
+     nên mỗi ô chọn chiếm trọn một hàng; hàng tỷ trọng còn 2 ô số. */
+  .bt-form .form-row > .form-field:has(> select) { grid-column: 1 / -1; }
+  .qt-form #qt-sizing { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (min-width: 1400px) {
   .qt { grid-template-columns: 380px minmax(0, 1fr) 300px; }
