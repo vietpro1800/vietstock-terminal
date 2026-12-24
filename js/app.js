@@ -948,7 +948,7 @@ VST.auth.guard().then(function (ctx) {
       '<button type="button" data-alw-del="' + esc(a.id) + '" aria-label="Xóa cảnh báo" title="Xóa">×</button></li>').join('')
       : '<li class="cmp-empty">Chưa có cảnh báo cho mã này.</li>';
     panel.querySelector('.cmp-note').textContent = ok
-      ? 'Báo một lần khi giá khớp realtime chạm điều kiện, kèm thông báo trình duyệt. Cảnh báo chạy khi tab Cảnh báo đã được mở trong web (không cần ở lại tab đó); xem, bật lại ở tab Cảnh báo.'
+      ? 'Báo một lần khi giá khớp realtime chạm điều kiện, ở bất kỳ trang nào của web đang mở (thông báo trình duyệt nếu đã bật ở tab Cảnh báo của Quant); xem, bật lại ở tab Cảnh báo.'
       : sym + ' không có giá realtime theo mã trên bảng giá SSI, chỉ đặt được cảnh báo cho cổ phiếu niêm yết.';
     renderAlertBtn();
   }
