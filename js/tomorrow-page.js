@@ -16,6 +16,11 @@ VST.auth.guard().then(function () {
   const SYMS_KEY = 'vst.daily.syms.v1';
   const PREF_KEY = 'vst.tomorrow.v1';
   const sectorOf = (s) => (uni.info[s] && uni.info[s].sector) || '';
+  // Mã HNX nghỉ 24 và 25/12/2026 để chuyển sàn: vẫn được xét nhưng chỉ mua được từ phiên 28/12, giá và % là của phiên 23/12.
+  function restNote(sym, t) {
+    const X = VST.exchanges;
+    return X && X.waiting(sym, t) ? ' <b class="ref">Đang nghỉ chuyển sàn, chỉ mua được từ phiên 28/12 (giá phiên 23/12).</b>' : '';
+  }
   // Sàn của mã; mã HNX chuyển sang HOSE từ 28/12/2026 trả { cut, before, after } để kiểm chứng quá khứ dùng đúng biên độ cũ.
   const exchangeOf = (s) => { const e = (uni.info[s] && uni.info[s].exchange) || 'hose'; return VST.exchanges ? VST.exchanges.spec(s, e) : e; };
   const LABEL = {};
@@ -193,7 +198,7 @@ VST.auth.guard().then(function () {
           '<td class="num">' + pct(p.change) + '</td>' +
           '<td class="dly-sector">' + esc(p.sector) + '</td>' +
           '<td class="num"><b>' + p.score + '</b></td>' +
-          '<td class="dly-by"><span class="dly-tag dly-buy">' + esc(g.short) + '</span>' + also + ' ' + esc(p.reasons.join(', ')) + '</td></tr>';
+          '<td class="dly-by"><span class="dly-tag dly-buy">' + esc(g.short) + '</span>' + also + restNote(p.symbol, state.res.t) + ' ' + esc(p.reasons.join(', ')) + '</td></tr>';
       }).join('');
     }).join('');
     $('tmr-picks').innerHTML = html || '<tr><td colspan="6" class="state-msg is-empty">Chưa có dữ liệu.</td></tr>';
