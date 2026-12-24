@@ -8,8 +8,15 @@
   const VN = 7 * 3600; // giờ VN = UTC + 7 (giây)
 
   // ---------- Hàm thuần ----------
-  // Giá cuối, thay đổi so với nến trước. bars: [{ time, close }] tăng dần theo thời gian.
+  // Nến "giữ chỗ" VNDirect tạo cho phiên hôm nay lúc mở cửa khi chưa có giao dịch: khối lượng 0, O = H = L = C = giá
+  // đóng cửa phiên trước. Hàm thuần.
+  function emptyBar(b, prev) {
+    return !!(b && prev && b.volume === 0 && b.high === b.low && b.close === prev.close);
+  }
+  // Giá cuối, thay đổi so với nến trước. bars: [{ time, close }] tăng dần theo thời gian. Nến giữ chỗ cuối cùng bị bỏ qua
+  // (đầu phiên mọi chỉ số / mã sẽ hiện 0,00% dù chưa có số mới) → hiện thay đổi của phiên gần nhất có giao dịch.
   function quote(bars) {
+    if (bars && bars.length > 2 && emptyBar(bars[bars.length - 1], bars[bars.length - 2])) bars = bars.slice(0, -1);
     if (!bars || bars.length < 2) return null;
     const last = bars[bars.length - 1], prev = bars[bars.length - 2];
     const chg = last.close - prev.close;
@@ -114,7 +121,7 @@
     return out;
   }
 
-  const L = { quote: quote, tone: tone, vnDay: vnDay, lastSession: lastSession, sparkPath: sparkPath, heat: heat,
+  const L = { quote: quote, emptyBar: emptyBar, tone: tone, vnDay: vnDay, lastSession: lastSession, sparkPath: sparkPath, heat: heat,
     breadth: breadth, fmt: fmt, signed: signed, rng: rng, fakeBars: fakeBars, sma: sma };
   VST.landing = L;
 

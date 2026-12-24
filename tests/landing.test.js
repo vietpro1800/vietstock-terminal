@@ -15,6 +15,15 @@ test('quote: giá cuối, thay đổi so với phiên trước', function () {
   const q = L.quote([{ time: 1, close: 100 }, { time: 2, close: 105 }]);
   eq(q.close, 105); eq(q.prev, 100); eq(q.chg, 5); near(q.pct, 5);
   eq(L.quote([{ time: 1, close: 1 }]), null);
+  // Nến giữ chỗ đầu phiên (KL 0, đi ngang tại giá đóng cửa trước) bị bỏ qua.
+  const hnx = [{ time: 1, close: 238.68, high: 244, low: 237, volume: 5 }, { time: 2, close: 244.24, high: 245, low: 240, volume: 5 },
+    { time: 3, close: 245.72, high: 245.72, low: 245.72, volume: 0 }];
+  eq(Math.round(L.quote(hnx).pct * 100) / 100, 0.61);
+  eq(L.emptyBar(hnx[2], hnx[1]), false, 'giá khác giá trước');
+  hnx.push({ time: 4, open: 245.72, close: 245.72, high: 245.72, low: 245.72, volume: 0 });
+  eq(Math.round(L.quote(hnx).pct * 100) / 100, 0.61, 'vẫn là thay đổi phiên 23/12');
+  eq(L.quote(hnx).chg, 245.72 - 244.24);
+  eq(L.quote([{ time: 1, close: 10, high: 10, low: 10, volume: 0 }, { time: 2, close: 10, high: 10, low: 10, volume: 0 }]).pct, 0, 'chỉ 2 nến: giữ nguyên');
   eq(L.quote(null), null);
 });
 
