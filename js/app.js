@@ -213,9 +213,17 @@ VST.auth.guard().then(function (ctx) {
 
   function buildControls() {
     // Gợi ý cho ô thêm mã của hộp So sánh.
-    $('symbol-list').innerHTML = cfg.boardSymbols.map((s) => '<option value="' + s + '">').join('') +
-      cfg.globalAssets.map((a) => '<option value="' + a.symbol + '" label="' + esc(a.name) + '">').join('') +
-      cfg.derivatives.contracts.map((c) => '<option value="' + c.symbol + '" label="' + esc(c.name) + '">').join('');
+    // Gợi ý cho ô thêm mã của danh mục theo dõi và hộp So sánh: mã mặc định, mọi cổ phiếu (kèm tên công ty khi đã tải),
+    // tài sản thế giới, phái sinh.
+    const fillSymbolList = function () {
+      const names = VST.companyNames ? VST.companyNames.all() : {}, seen = {};
+      $('symbol-list').innerHTML = cfg.boardSymbols.concat(VST.universe ? VST.universe.all : []).filter((s) => !seen[s] && (seen[s] = 1))
+        .map((s) => '<option value="' + esc(s) + '"' + (names[s] ? ' label="' + esc(names[s]) + '"' : '') + '>').join('') +
+        cfg.globalAssets.map((a) => '<option value="' + a.symbol + '" label="' + esc(a.name) + '">').join('') +
+        cfg.derivatives.contracts.map((c) => '<option value="' + c.symbol + '" label="' + esc(c.name) + '">').join('');
+    };
+    fillSymbolList();
+    if (VST.companyNames) VST.companyNames.load().then(fillSymbolList).catch(function () {});
     // Ô tìm mã kiểu TradingView: mọi cổ phiếu, chỉ số, phái sinh, Forex, hàng hóa, coin (js/symbol-search.js).
     if (VST.SymbolSearch) {
       const names = () => (VST.companyNames ? VST.companyNames.all() : null);
