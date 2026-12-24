@@ -36,7 +36,7 @@ window.VST = window.VST || {};
 
   // KL đột biến: tổng KL hôm nay ≥ SPIKE lần TB20 phiên trước cùng giờ (theo đường KL trong ngày VST.VOL_CURVE).
   // Chỉ nhóm có nến ngày (rổ chỉ số, ngành, danh mục); nhóm cả sàn không có lịch sử KL nên không báo.
-  const SPIKE = 2, MIN_SHARE = 0.1;
+  const SPIKE = 2, MIN_SHARE = 0.1, MIN_VALUE = 1e9; // chỉ tô khi GTGD hôm nay ≥ 1 tỷ đồng (mã thanh khoản thấp dễ nhảy)
 
   // Phút trong ngày và ngày (YYYY-MM-DD) theo giờ Việt Nam.
   function vnClock(ms) {
@@ -63,6 +63,19 @@ window.VST = window.VST || {};
     const share = today ? volShare(vnClock(nowMs).min, curve) : 1;
     if (share == null || share < MIN_SHARE) return null;
     return { ratio: total / (avg * share), share: share };
+  }
+
+  // TB20 giá trị giao dịch (đồng) từng mã từ các phiên gọn của thẻ dòng tiền ngành (VST.sectorFlow.pack:
+  // { date, s: { mã: [%×100, GTGD triệu đồng] } }, mã GTGD < 1 triệu bị bỏ → tính 0). Chỉ các phiên trước `before`;
+  // cần ≥ 15 phiên, mã có mặt ≥ 10 phiên. → { mã: đồng } (hàm thuần).
+  function avgValueOf(days, before) {
+    const list = (days || []).filter((d) => d && d.s && d.date < before).sort((a, b) => (a.date < b.date ? -1 : 1)).slice(-20);
+    const out = {};
+    if (list.length < 15) return out;
+    const sum = {}, cnt = {};
+    list.forEach(function (d) { Object.keys(d.s).forEach(function (k) { sum[k] = (sum[k] || 0) + d.s[k][1]; cnt[k] = (cnt[k] || 0) + 1; }); });
+    Object.keys(sum).forEach(function (k) { if (cnt[k] >= 10) out[k] = sum[k] / list.length * 1e6; });
+    return out;
   }
 
   // Lớp màu của một mức giá: trần (tím), sàn (xanh lam), tăng, giảm, tham chiếu.
@@ -165,7 +178,7 @@ window.VST = window.VST || {};
     return { has: has, items: items, totals: totals };
   }
 
-  VST.priceboard = { tickSize: tickSize, priceLimits: priceLimits, priceClass: priceClass, normExchange: normExchange, sortOrder: sortOrder, putThrough: putThrough, dailyRef: dailyRef, volShare: volShare, volPace: volPace, SPIKE: SPIKE };
+  VST.priceboard = { tickSize: tickSize, priceLimits: priceLimits, priceClass: priceClass, normExchange: normExchange, sortOrder: sortOrder, putThrough: putThrough, dailyRef: dailyRef, volShare: volShare, volPace: volPace, avgValueOf: avgValueOf, SPIKE: SPIKE, MIN_VALUE: MIN_VALUE };
 
   class PriceTable {
     // opts: { onOpen(symbol), onPin(symbol), isPinned(symbol) }
@@ -205,7 +218,7 @@ window.VST = window.VST || {};
       this.symbols = symbols.slice();
       const keep = {};
       symbols.forEach((s) => {
-        keep[s] = this.models[s] || { symbol: s, exchange: null, daily: null, rt: null, hi: null, lo: null };
+        keep[s] = this.models[s] || { symbol: s, exchange: null, daily: null, rt: null, hi: null, lo: null, avgVal: null };
         keep[s].defaultExchange = exchange || 'hose';
       });
       this.models = keep;
@@ -218,6 +231,14 @@ window.VST = window.VST || {};
     }
 
     hasSymbol(s) { return !!this.models[s]; }
+
+    // TB20 giá trị giao dịch (đồng) cho nhóm cả sàn (không có nến ngày): map { mã: đồng }.
+    setAvgValues(map) {
+      Object.keys(this.models).forEach((s) => {
+        const v = map[s] || null;
+        if (this.models[s].avgVal !== v) { this.models[s].avgVal = v; this._mark(s); }
+      });
+    }
 
     // bars: nến ngày (cũ → mới). Phiên cuối được coi là phiên hiện tại, phiên trước đó cho giá tham chiếu.
     setDaily(symbol, bars) {
@@ -243,7 +264,7 @@ window.VST = window.VST || {};
       if (!close) return;
       if (row.exchange) m.exchange = m.exchange || row.exchange;
       m.daily = today
-        ? { ref: row.ref || close, close: close, high: row.high, low: row.low, volume: row.vol }
+        ? { ref: row.ref || close, close: close, high: row.high, low: row.low, volume: row.vol, date: vnClock(Date.now()).date }
         : { ref: close, close: close, high: null, low: null, volume: null };
       this._mark(symbol);
     }
@@ -431,15 +452,18 @@ window.VST = window.VST || {};
     const rtTotal = !!(q && q.totalVol);
     const barToday = !!(d && d.date && d.date === vnClock(now).date);
     const avg = !d || !d.date ? null : barToday ? d.avg20 : rtTotal ? d.avgLast : d.avg20;
-    const pace = avg ? volPace(total, avg, barToday || rtTotal, now, VST.VOL_CURVE) : null;
-    const spike = pace && pace.ratio >= SPIKE;
+    const valueNow = total > 0 && price > 0 ? total * price * 1000 : null;
+    // Nhóm cả sàn: không có nến ngày → so GTGD hôm nay với TB20 GTGD (setAvgValues).
+    const pace = avg ? volPace(total, avg, barToday || rtTotal, now, VST.VOL_CURVE)
+      : m.avgVal && (barToday || rtTotal) ? volPace(valueNow, m.avgVal, true, now, VST.VOL_CURVE) : null;
+    const spike = pace && pace.ratio >= SPIKE && valueNow >= MIN_VALUE;
 
     const v = {
       sym: ['', color(price)],
       ceil: [fp(lim.ceil), 'ceil'],
       floor: [fp(lim.floor), 'floor'],
       ref: [fp(ref), 'ref'],
-      total: [fv(total), spike ? 'pb-spike' : '', pace ? 'KL gấp ' + pace.ratio.toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' lần TB20' + (pace.share < 1 ? ' cùng giờ' : '') : ''],
+      total: [fv(total), spike ? 'pb-spike' : '', pace ? 'Thanh khoản gấp ' + pace.ratio.toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' lần TB20' + (pace.share < 1 ? ' cùng giờ' : '') : ''],
       high: [fp(high), color(high)],
       low: [fp(low), color(low)],
     };

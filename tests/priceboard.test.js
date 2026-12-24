@@ -46,6 +46,23 @@
     eq(pb.SPIKE, 2);
   });
 
+  test('avgValueOf: TB20 GTGD từ các phiên gọn, mã thiếu phiên tính 0, bỏ phiên từ hôm nay', function () {
+    const days = [];
+    for (let i = 1; i <= 22; i++) {
+      const s = { AAA: [0, 100] };
+      if (i % 2 === 0) s.BBB = [0, 50]; // có mặt 11 phiên
+      if (i <= 5) s.CCC = [0, 10];     // chỉ 5 phiên → bỏ
+      days.push({ date: '2026-11-' + String(i).padStart(2, '0'), s: s });
+    }
+    days.push({ date: '2026-11-23', s: { AAA: [0, 9999] } }); // hôm nay: không tính
+    const a = pb.avgValueOf(days, '2026-11-23');
+    eq(a.AAA, 100e6);
+    eq(a.BBB, 50 * 10 / 20 * 1e6, 'BBB có mặt 10/20 phiên gần nhất');
+    eq(a.CCC, undefined);
+    eq(Object.keys(pb.avgValueOf(days.slice(0, 10), '2026-11-23')).length, 0, 'dưới 15 phiên thì không tính');
+    eq(pb.MIN_VALUE, 1e9);
+  });
+
   test('HNX ±10%, UPCoM ±15%, bước giá 100 đồng', function () {
     let l = pb.priceLimits(25.3, 'hnx');
     eq(l.ceil, 27.8); eq(l.floor, 22.8);
