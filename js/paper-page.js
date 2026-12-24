@@ -532,7 +532,8 @@ VST.auth.guard().then(function (ctx) {
     $('pp-form-panel').hidden = false;
     $('pp-form-panel').scrollTop = 0;
     $('pp-cancel').hidden = !state.list || !state.list.length;
-    $('pp-form-panel').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    // Chỉ cuộn tới khung khi người dùng bấm Tạo / Sửa; tự mở lúc chưa có danh mục thì giữ trang ở đầu (thấy thanh tab, danh sách).
+    if (user) $('pp-form-panel').scrollIntoView({ block: 'start', behavior: 'smooth' });
     if (user || !window.matchMedia || window.matchMedia('(pointer: fine)').matches) $('pp-f-name').focus({ preventScroll: true });
   }
 
