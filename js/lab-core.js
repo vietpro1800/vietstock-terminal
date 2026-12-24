@@ -39,9 +39,13 @@
   }
 
   // Đọc số người dùng gõ: "1.250.000,5" (kiểu VN) hoặc "1250000.5"; rỗng / sai → null.
+  // Nhận cả đuôi đơn vị kiểu Việt Nam: "500tr", "1,5 tỷ", "94k" → 500.000.000, 1.500.000.000, 94.000.
+  const SUFFIX = [[/(tỷ|tỉ|ty)$/i, 1e9], [/(triệu|trieu|tr)$/i, 1e6], [/(nghìn|nghin|ngàn|ngan|k)$/i, 1e3]];
   function parseNum(s) {
-    s = String(s == null ? '' : s).trim().replace(/\s|đ|%|usd/gi, '').replace(/−/g, '-');
+    s = String(s == null ? '' : s).trim().replace(/\s|đồng|đ|%|usd/gi, '').replace(/−/g, '-');
     if (!s) return null;
+    const suf = SUFFIX.find(function (x) { return x[0].test(s); });
+    if (suf) { const v = parseNum(s.replace(suf[0], '')); return v == null ? null : Math.round(v * suf[1] * 1e6) / 1e6; }
     if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');
     else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
     const v = Number(s);
