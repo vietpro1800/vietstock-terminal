@@ -291,10 +291,14 @@ VST.auth.guard().then(function (ctx) {
   }
 
   // ---------- Vẽ ----------
+  const WATCH_U = '*watch';
+  function watchUnders() { return new Set(VST.watchStore ? VST.watchStore.list() : []); }
   function fillSelects(terms) {
     const opt = (id, all, vals, text) => { const el = $(id), v = el.value; el.innerHTML = '<option value="">' + all + '</option>' + vals.map((x) => '<option value="' + esc(x) + '">' + esc(text ? text(x) : x) + '</option>').join(''); el.value = vals.indexOf(v) >= 0 ? v : ''; };
     const cnt = {}; terms.forEach((t) => { cnt[t.under] = (cnt[t.under] || 0) + 1; });
-    opt('cwp-under', 'Tất cả', Object.keys(cnt).sort(), (x) => x + ' (' + cnt[x] + ')');
+    // Mục đầu: chứng quyền có mã cơ sở trong danh mục theo dõi chung (Bảng giá, Đồ thị kỹ thuật).
+    const w = watchUnders(), nw = terms.filter((t) => w.has(t.under)).length;
+    opt('cwp-under', 'Tất cả', (nw ? [WATCH_U] : []).concat(Object.keys(cnt).sort()), (x) => x === WATCH_U ? '★ Danh mục (' + nw + ')' : x + ' (' + cnt[x] + ')');
     opt('cwp-issuer', 'Tất cả', Array.from(new Set(terms.map((t) => t.issuer))).sort());
   }
   function render() { checkAlerts(); if (state.tab === 'study') { updateLine(); return; } if (state.tab === 'pick') { picker.update(); updateLine(); return; } renderTiles(); renderTable(); renderSide(); updateLine(); }
@@ -326,7 +330,9 @@ VST.auth.guard().then(function (ctx) {
       const c = COL[k], on = state.sort.key === k;
       return '<th class="' + (c.left ? '' : 'num') + '"' + (on ? ' aria-sort="' + (state.sort.dir === 'asc' ? 'ascending' : 'descending') + '"' : '') + '><button type="button" class="cwp-sort" data-key="' + k + '"' + (c.title ? ' title="' + esc(c.title) + '"' : '') + '>' + c.label + (on ? '<i>' + (state.sort.dir === 'asc' ? '▲' : '▼') + '</i>' : '') + '</button></th>';
     }).join('') + '</tr>';
-    state.shown = W.sortRows(W.filter(state.preset === 'watch' ? state.rows.filter((r) => starred(r.sym)) : state.rows, state.filter), state.sort.key, state.sort.dir);
+    let base = state.preset === 'watch' ? state.rows.filter((r) => starred(r.sym)) : state.rows, f = state.filter;
+    if (f.under === WATCH_U) { const w = watchUnders(); base = base.filter((r) => w.has(r.under)); f = Object.assign({}, f, { under: '' }); }
+    state.shown = W.sortRows(W.filter(base, f), state.sort.key, state.sort.dir);
     const part = state.shown.slice(0, state.limit);
     $('cwp-body').innerHTML = part.length ? part.map((r) => '<tr data-cw="' + r.sym + '" tabindex="0"' + (state.detail === r.sym ? ' class="active"' : '') + '>' + cols.map((k) => '<td class="' + (COL[k].left ? '' : 'num') + '">' + COL[k].html(r) + '</td>').join('') + '</tr>').join('')
       : '<tr><td colspan="' + cols.length + '"><p class="state-msg is-empty">' + (state.preset === 'watch' && !state.watch.length ? 'Chưa theo dõi mã nào. Bấm ☆ trước mã chứng quyền để thêm.' : state.rows.length ? 'Không có chứng quyền nào khớp bộ lọc. Nới điều kiện hoặc bấm "Tất cả".' : 'Chưa có dữ liệu.') + '</p></td></tr>';
