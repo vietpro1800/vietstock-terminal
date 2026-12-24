@@ -3250,6 +3250,8 @@ body.shell {
 .shell-ticker[hidden] { display: none; }
 .mt-phase { flex: none; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .mt-phase-label { color: var(--text); font-weight: 600; }
+/* Đang ở Forex / Coin / CK Mỹ: trạng thái phiên ở thanh dưới vẫn là của sàn VN → ghi rõ để không hiểu nhầm là phiên của thị trường đang xem. */
+body[data-market]:not([data-market="vn"]) .mt-phase-label::before { content: "CK VN · "; color: var(--text-dim); font-weight: 500; }
 .mt-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-dim); }
 .shell-ticker[data-phase="open"] .mt-dot, .shell-ticker[data-phase="ato"] .mt-dot, .shell-ticker[data-phase="atc"] .mt-dot {
   background: var(--up); box-shadow: 0 0 0 0 var(--up); animation: mt-pulse 1.8s ease-out infinite;
