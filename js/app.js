@@ -834,11 +834,11 @@ VST.auth.guard().then(function (ctx) {
     panel.querySelector('form').addEventListener('submit', function (e) {
       e.preventDefault();
       const sym = cur().symbol, note = panel.querySelector('.cmp-note');
-      const a = PA.clean({ id: sym + '-' + Date.now(), symbol: sym, op: sel.value, value: String(inp.value).replace(',', '.'), created: Date.now() });
+      const a = PA.clean({ id: sym + '-' + Date.now(), symbol: sym, op: sel.value, value: PA.parseVn(inp.value), created: Date.now() });
       if (!a) { note.textContent = 'Nhập mức giá hợp lệ (số lớn hơn 0).'; return; }
       // Cổ phiếu VN gõ theo đồng (25400 khi giá 25,4) → đổi ra nghìn đồng như bảng giá.
       const r = rt[state.active], px = r && r.lastClose && r.lastClose.symbol === sym ? r.lastClose.c : null;
-      const k = VST.universe && VST.universe.info && VST.universe.info[sym] ? PA.inThousands(a, px) : null;
+      const k = VST.universe && VST.universe.info && VST.universe.info[sym] ? PA.stockValue(a, px) : null;
       if (k != null) a.value = k;
       const list = readAlerts();
       if (list.length >= PA.MAX) { note.textContent = 'Tối đa ' + PA.MAX + ' cảnh báo giá.'; return; }
