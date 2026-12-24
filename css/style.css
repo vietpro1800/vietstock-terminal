@@ -4067,6 +4067,7 @@ span.sg-sell { color: var(--down); border: 1px solid var(--down); }
   .shell-user { gap: 4px; }
   .shell-user .ub-accent-btn { width: 30px; }
   .shell-mkt { min-width: 64px; }
+  .shell-mkt-cur { padding: 0 6px 0 10px; gap: 2px; }
 }
 .shell-theme-btn svg { width: 20px; height: 20px; stroke-width: 1.7; }
 .shell-theme-btn:hover { color: var(--text); }
