@@ -628,6 +628,11 @@
       // Ô số không hiểu dấu chấm ngăn nghìn: "1.000" thành 1 cổ phiếu rồi báo "phải là bội số của 100". Báo cách gõ cho đúng.
       const q = $('ct-qty');
       if ((q.validity && q.validity.badInput) || /[.,]/.test(q.value)) { orderError('Số lượng: gõ số liền, không dấu chấm, ví dụ ' + (US ? '10' : '1000') + '.'); return; }
+      // VN: gõ tên công ty ("hoa phat") → đổi thành mã khớp trong ô rồi đặt lệnh.
+      if (!US && VST.companyNames && VST.universe && VST.universe.info) {
+        const t = $('ct-sym').value.trim();
+        if (t && !VST.universe.info[normSym(t)]) { const byName = VST.companyNames.find(t, VST.universe.info); if (byName) $('ct-sym').value = byName; }
+      }
       let o;
       try {
         o = C.cleanOrder({ symbol: normSym($('ct-sym').value), side: state.side, qty: $('ct-qty').value }, MKT, { isSymbol: isSymbol });
@@ -721,6 +726,7 @@
         });
       });
       let t = null;
+      if (!US) $('ct-sym').addEventListener('focus', function () { if (VST.companyNames) VST.companyNames.load().catch(function () {}); }, { once: true });
       $('ct-sym').addEventListener('input', function () {
         $('ct-order-error').hidden = true;
         clearTimeout(t);
