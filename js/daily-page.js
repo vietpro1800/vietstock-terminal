@@ -31,6 +31,19 @@ VST.auth.guard().then(function (ctx) {
     $('notice-close').addEventListener('click', () => { $('notice').hidden = true; });
   }
   $('dly-refresh').addEventListener('click', () => { if (state.busy) state.pending = true; else refresh(); });
+  // Thêm mã đang báo Điểm mua (thứ tự điểm) lên đầu danh mục theo dõi chung (js/watch-store.js); không có thì thêm cả mã Theo dõi.
+  if ($('dly-watch')) $('dly-watch').addEventListener('click', function () {
+    const WS = VST.watchStore, picks = state.picks || [];
+    if (!WS || !picks.length) return;
+    const buy = picks.filter((p) => p.tier === 'buy').map((p) => p.symbol);
+    const syms = buy.length ? buy : picks.map((p) => p.symbol);
+    const r = WS.addFront(WS.list(), syms);
+    WS.save(r.list);
+    try { window.dispatchEvent(new CustomEvent('vst:watch')); } catch (e) { /* bỏ qua */ }
+    const had = syms.length - r.added.length;
+    $('dly-note').textContent = (r.added.length ? 'Đã thêm ' + r.added.length + ' mã vào Danh mục theo dõi: ' + r.added.join(', ') + '.' : 'Các mã này đã có trong Danh mục theo dõi.') +
+      (r.added.length && had ? ' ' + had + ' mã đã có sẵn.' : '');
+  });
   $('dly-picks').addEventListener('click', openSymbol);
   $('dly-picks').addEventListener('keydown', (e) => { if (e.key === 'Enter') openSymbol(e); });
 
@@ -139,6 +152,8 @@ VST.auth.guard().then(function (ctx) {
       (res.buy ? res.buy + ' mã đạt điểm mua' + (res.buy > buyN ? ', hiện ' + buyN + ' mã điểm cao nhất.' : '.')
         : 'Chưa mã nào đạt đủ điều kiện điểm mua.') +
       (res.picks.length > buyN ? ' Thêm ' + (res.picks.length - buyN) + ' mã gần đạt để theo dõi.' : '');
+    state.picks = res.picks;
+    if ($('dly-watch')) $('dly-watch').disabled = !res.picks.length;
     if (!res.picks.length) {
       $('dly-picks').innerHTML = '<tr><td colspan="6" class="state-msg is-empty">Chưa có mã nào báo điểm mua. Bấm Lọc lại sau ít phút.</td></tr>';
       return;
