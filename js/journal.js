@@ -256,7 +256,7 @@
       if ((side === 'D' || side === 'X' || side === 'M') && !held) e.sym = 'Đến ngày này trong sổ không giữ ' + sym + '.';
     } else if (side !== 'B' && side !== 'S' && !held) e.sym = 'Đến ngày này trong sổ không giữ ' + sym + '.';
     if (Object.keys(e).length) return { fill: null, errors: e, warns: w };
-    if (k === 'stock' && VST.universe && VST.universe.info && !VST.universe.info[sym]) w.push(sym + ' không có trong danh sách cổ phiếu ba sàn, xem lại nếu gõ nhầm.');
+    if (k === 'stock' && VST.universe && VST.universe.info && !VST.universe.info[sym]) w.push(sym + ' không có trong danh sách cổ phiếu Việt Nam, xem lại nếu gõ nhầm.');
     if ((side === 'B' || side === 'S') && !isTradingDay(date)) w.push('Ngày ' + fmtDay(date) + ' sàn nghỉ, xem lại ngày khớp.');
     if (side === 'S' && held && !deriv && held.settled < f.qty) w.push('Có cổ phiếu chưa đủ T+2 vào ngày ' + fmtDay(date) + ', xem lại ngày mua hoặc ngày bán.');
     const opening = side === 'B' ? 1 : deriv && side === 'S' ? -1 : 0;

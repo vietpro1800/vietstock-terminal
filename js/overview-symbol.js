@@ -70,7 +70,7 @@ window.VST = window.VST || {};
 
     kind(sym) {
       sym = sym || this.symbol;
-      if (this.cfg.priceboard.indices.some((ix) => ix.symbol === sym)) return 'index';
+      if ((this.cfg.priceboard.allIndices || this.cfg.priceboard.indices).some((ix) => ix.symbol === sym)) return 'index';
       if (VST.backtest.isDerivative(sym, this.cfg.derivatives)) return 'deriv';
       return 'stock';
     }
@@ -526,6 +526,7 @@ window.VST = window.VST || {};
     }
 
     renderHead() {
+      const X = VST.exchanges;
       const sym = this.symbol;
       const kind = this.kind();
       const info = VST.universe && VST.universe.info[sym];
@@ -537,6 +538,8 @@ window.VST = window.VST || {};
       }
       $('ov-s-info').textContent = kind === 'index' ? 'Chỉ số' : kind === 'deriv' ? 'Hợp đồng tương lai VN30'
         : info ? (cn ? cn + ' · ' : '') + info.exchange.toUpperCase() + ' · ' + info.industry : '';
+      const moveNote = kind === 'index' ? (X && X.indexNote(sym)) : kind === 'stock' && X ? X.note(sym) : '';
+      if (moveNote) $('ov-s-info').textContent += (kind === 'index' ? ', ' : ' · ') + moveNote;
       $('ov-s-live').hidden = !this.rt;
       const rs = kind === 'stock' && VST.RsRatingCard ? VST.RsRatingCard.saved(this.symbol) : null, rsEl = $('ov-s-rs');
       if (rsEl) { rsEl.hidden = !rs; if (rs) rsEl.innerHTML = 'RS <b class="' + (rs.rs >= 80 ? 'up' : rs.rs < 40 ? 'down' : 'ref') + '">' + rs.rs + '</b>'; }
@@ -558,7 +561,8 @@ window.VST = window.VST || {};
       const last = this.bars[this.bars.length - 1];
       const stats = [['Tham chiếu', num(q.prev, 2), 'ref']];
       if (kind === 'stock') {
-        const ex = (info && info.exchange) || (this.rt && this.rt.exchange) || 'hose';
+        const base = (info && info.exchange) || (this.rt && this.rt.exchange) || 'hose';
+        const ex = X ? X.of(sym, base, this.rt ? X.today() : X.dayOf(last.time)) : base; // sàn vào phiên đang hiện giá
         const lim = VST.priceboard.priceLimits(q.prev, ex);
         stats.push(['Trần', num(lim.ceil, 2), 'ceil'], ['Sàn', num(lim.floor, 2), 'floor']);
       }

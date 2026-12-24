@@ -16,6 +16,11 @@ window.VST = window.VST || {};
   const TIMEZONE = 'Asia/Ho_Chi_Minh';
   const VN_OFFSET = 7 * 3600; // Việt Nam UTC+7, không đổi giờ theo mùa
   const CANDLE_PANE = 'candle_pane';
+  // Biên độ của sàn trong phần lớn lịch sử nến: mã HNX chuyển sang HOSE cuối 12/2026 (VST.exchanges) vẫn tính 10%.
+  function oldBand(sym, ex) {
+    if (VST.exchanges && VST.exchanges.has(sym)) return 0.1;
+    return { hose: 0.07, hnx: 0.1, upcom: 0.15 }[ex] || 0;
+  }
   const DRAW_GROUP = 'drawings';
   const DRAW_KEY = 'vst.drawings.v1';
   const TOOL_PREFS_KEY = 'vst.drawtools.v1';
@@ -2672,7 +2677,7 @@ window.VST = window.VST || {};
       const macdS = this.studies.find((x) => x.id === 'macd' && !x.hidden);
       // Biên độ sàn để nhận ra phiên giá nhảy do chia tách chưa điều chỉnh (chỉ cổ phiếu Việt Nam).
       const ui = VST.universe && VST.universe.info && VST.universe.info[this.symbol];
-      const opts = { limit: ui ? { hose: 0.07, hnx: 0.1, upcom: 0.15 }[ui.exchange] || 0 : 0 };
+      const opts = { limit: ui ? oldBand(this.symbol, ui.exchange) : 0 };
       if (rsiS) opts.rsi = S.compute('rsi', raw, rsiS.params).map((o) => (o.v != null ? o.v : null));
       if (macdS) opts.macd = S.compute('macd', raw, macdS.params).map((o) => (o.macd != null ? o.macd : null));
       let r;
@@ -3209,7 +3214,7 @@ window.VST = window.VST || {};
       if (!CK || this._auto.checking) return;
       if (raw.length < 260) { this._auto.check = { key: key, few: true }; this._renderAutoPanel(); return; }
       const ui = VST.universe && VST.universe.info && VST.universe.info[this.symbol];
-      const q = CK.runner(VST.chartAuto, raw, { limit: ui ? { hose: 0.07, hnx: 0.1, upcom: 0.15 }[ui.exchange] || 0 : 0 });
+      const q = CK.runner(VST.chartAuto, raw, { limit: ui ? oldBand(this.symbol, ui.exchange) : 0 });
       this._auto.checking = true;
       const stop = (label) => { this._auto.checking = false; btn.textContent = label; btn.disabled = false; };
       btn.disabled = true;

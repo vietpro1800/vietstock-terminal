@@ -94,6 +94,12 @@
     return s / n;
   }
 
+  // Biên độ của mã vào ngày của một nến. exchange: tên sàn, hoặc { cut, before, after } cho mã đổi sàn (VST.exchanges.spec).
+  function limitAt(p, exchange, time) {
+    const e = exchange && typeof exchange === 'object' ? (time >= exchange.cut ? exchange.after : exchange.before) : exchange;
+    return p.limits[e] || p.limits.hose;
+  }
+
   // Chỉ số của nến i và mức đạt. null khi chưa đủ 20 phiên trước đó. exchange: 'hose' | 'hnx' | 'upcom' (biên độ trần).
   // Trả về { change, volRatio, value, avgValue, breakout, breakout55, closePos, aboveMa, extend, trendUp, nearCeil,
   // buy, watch }: buy = đạt điểm mua, watch = chưa đạt nhưng đáng theo dõi.
@@ -113,7 +119,7 @@
     const range = b.high - b.low;
     const ma = sma(bars, i, p.ma);
     const maL = sma(bars, i, p.maLong);
-    const limit = p.limits[exchange] || p.limits.hose;
+    const limit = limitAt(p, exchange, b.time);
     const breakout = b.close > hi;
     const m = {
       change: change, volRatio: volRatio, value: barValue(b), avgValue: avgValue,
@@ -288,20 +294,19 @@
     data.symbols.forEach(function (s) {
       const bars = data.bars[s] || [];
       const ex = exchangeOf(s);
-      const limit = p.limits[ex] || p.limits.hose;
       let busy = -1;
       for (let i = Math.max(p.from || 0, 1); i < bars.length - 1; i++) {
         if (i <= busy) continue;
         const m = metricsAt(bars, i, ex, p);
         if (!m || !m.buy) continue;
         const k = i + 1, ref = bars[i].close;
-        if (bars[k].open >= ref * (1 + limit) * 0.995) { blocked++; continue; }
+        if (bars[k].open >= ref * (1 + limitAt(p, ex, bars[k].time)) * 0.995) { blocked++; continue; }
         const entry = bars[k].open * (1 + slip);
         const paid = entry * (1 + costs.buyFee);
         let exit = -1;
         for (let j = k + settle; j < bars.length; j++) {
           const b = bars[j], pc = bars[j - 1].close;
-          const locked = b.close <= pc * (1 - limit) * 1.005 && b.high - b.low <= b.close * 1e-6;
+          const locked = b.close <= pc * (1 - limitAt(p, ex, b.time)) * 1.005 && b.high - b.low <= b.close * 1e-6;
           const r = b.close / entry - 1;
           if ((r >= p.takeProfit || r <= -p.stopLoss || j - k >= p.maxHold) && !locked) { exit = j; break; }
         }

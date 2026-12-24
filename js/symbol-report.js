@@ -111,7 +111,7 @@ window.VST = window.VST || {};
     a += '.';
     a += ' RSI ' + nf(t.rsi, 0) + ' (' + t.rsiZone + ')' + (ok(t.ind.hist) ? ', MACD ' + (t.ind.hist > 0 ? 'trên' : 'dưới') + ' đường tín hiệu' : '') + '.';
     if (ok(r.groups.tech.rel)) a += ' 60 phiên qua mã ' + (r.groups.tech.rel >= 0 ? 'mạnh hơn' : 'yếu hơn') + ' VN-Index ' + nf(Math.abs(r.groups.tech.rel) * 100, 1) + ' điểm %.';
-    if (r.rs) a += ' Hạng sức mạnh giá RS ' + r.rs.rs + ', mạnh hơn khoảng ' + r.rs.rs + '% số mã 3 sàn.';
+    if (r.rs) a += ' Hạng sức mạnh giá RS ' + r.rs.rs + ', mạnh hơn khoảng ' + r.rs.rs + '% số mã trên thị trường.';
     out.push({ head: 'Kỹ thuật', text: a });
     const b = [];
     if (r.snow && r.snow.known) {

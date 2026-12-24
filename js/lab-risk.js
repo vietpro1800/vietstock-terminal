@@ -86,7 +86,7 @@
       env.status(st.bars ? 'Đã tải ' + env.nameOf(sym) : 'Thiếu giá', st.bars ? 'ok' : 'error');
       if (err) env.notice(env.errorText(err) + ' Bạn vẫn có thể tự nhập giá.');
       const ex = vn && VST.universe && VST.universe.info[sym];
-      st.limit = ex ? LIMIT[ex.exchange] || 0.07 : null;
+      st.limit = ex ? LIMIT[VST.exchanges && st.bars ? VST.exchanges.next(sym, ex.exchange, st.bars[st.bars.length - 1].time) : ex.exchange] || 0.07 : null; // biên độ các phiên tới
       if (st.bars) { st.entry = round(st.bars[st.bars.length - 1].close); st.set.entry(st.entry); }
       const a = K.atr(st.bars, 14);
       q('symline').innerHTML = '<b>' + esc(env.nameOf(sym)) + '</b> giá gần nhất ' + px(st.entry) + (a ? ', biên độ trung bình mỗi ngày ' + F.pct(a / st.entry, 1) : '') + '.';

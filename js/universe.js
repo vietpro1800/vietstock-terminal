@@ -11,7 +11,7 @@ VST.universe = {
     ] },
     { id: 'industrial-goods-services', name: 'Hàng & Dịch vụ Công nghiệp', industries: [
       { name: 'Vận tải', hose: 'ASG CLL DVP GMD GSP HAH HTV ILB MHC NCT PDN PDV PJT PVP PVT QNP SFI SGN STG TCL TMS VIP VNL VOS VSC VTO VTP', hnx: 'CAG CCR CDN CIA DL1 DS3 DXP GIC HCT HMH NAP PCT PRC PSC PTS TJC TOT VGP VMS VNF VNT VSA VSM WCS', upcom: 'ACV ALC CCP CCT CMP CPI CQN DDH DDM DNL DOP EMS HHN HNB ISG IST MVN NAS NOS PAP PHP PLO PNP PQN PSN PSP PTT QSP RAT SAC SGP SGS SHC SSG STS SWC TAB TCW TNP TR1 TRS TRV TSG TUG VFC VFR VGR VIN VLG VMT VNA VPA VSE VSG VST VTX WTC' },
-      { name: 'Tư vấn & Hỗ trợ Kinh doanh', hose: 'ABR TV2', hnx: 'ARM CAR IPA PPE PPS SDA SDC SFN TV4 VNC', upcom: 'AMS BMD BRS BTU CFM DNE DUS DVT EGL HEC HEP HSA ILC LPT MBN MDA MLC MND MPY MQB MQN MTB MTH MTL MTS MTV NAU NUE PVM QNU SDV SZE THU TV1 TVM UCT UDL USD UTT VCT VLP VQC VTK VXT' },
+      { name: 'Tư vấn & Hỗ trợ Kinh doanh', hose: 'ABR TV2', hnx: 'ARM CAR IPA PPE PPS SDC SFN TV4 VNC', upcom: 'AMS BMD BRS BTU CFM DNE DUS DVT EGL HEC HEP HSA ILC LPT MBN MDA MLC MND MPY MQB MQN MTB MTH MTL MTS MTV NAU NUE PVM QNU SDA SDV SZE THU TV1 TVM UCT UDL USD UTT VCT VLP VQC VTK VXT' },
       { name: 'Công nghiệp nặng', hose: 'L10 NO1 SRF', hnx: 'CMC CTB CTT MAC PMS VCM', upcom: 'APL CKA CKD CMK DZM FBC FSO FT1 IME ITS L35 L61 L62 L63 LLM LM7 LMI LO5 MIE SAL SCO SDK UEM VEA' },
       { name: 'Hàng công nghiệp', hose: 'APH MCP SBG TDP', hnx: 'BBS BPC BXH INN PBP PMP QHD SDG STP TPP VBC', upcom: 'BAL BBH BTG DPC HBD HPB ILS PBT SVG TB8 TKA VHG' },
       { name: 'Điện tử & Thiết bị điện', hose: 'GEE GEX PAC TYA VTB', hnx: 'AME CJC DHP NAG PHN TSB VTH', upcom: 'BTH EME EMG HLO HLS HPO HTE KIP TBD TGP TIE VBH' },
@@ -21,11 +21,11 @@ VST.universe = {
       { name: 'Bia và đồ uống', hose: 'BHN NAF SAB SMB VCF', hnx: 'CTP HAD HAT HKT THB VDL', upcom: 'BBM BHG BHH BHK BHP BQB BSD BSH BSL BSP BSQ BTB CFV CPA FGL HAV HBH HHB HLB HNR IFS PCF QHW SB1 SBB SBL SCD SKH SKN SKV STD TAN WSB' },
     ] },
     { id: 'utilities', name: 'Điện, nước & xăng dầu khí đốt', industries: [
-      { name: 'Nước & Khí đốt', hose: 'ASP BWE CCI CLW CNG GAS PGC PGD PMG SFC TDG TDM TDW', hnx: 'BTW DDG GDW HTC NBW PGS PJC PPT PPY PTX PVG TMC', upcom: 'BDW BGW BMF BNW BWA BWS CHS CMW CTW DMS DNA DNN DNW DVC DWC DWS GCB GLW HDW HFC HPW HWS KHW LAW LDW LKW MTG NAW NBT NDW NLS NNT NQB NQN NSL NTW NVP PCG PEG PJS PMW PND POB POV PSH PTH PWS QNW SII STW TAW TBW THN THW TLP TNW TOW TQW UPC VAV VLW VMG VPW VWS' },
+      { name: 'Nước & Khí đốt', hose: 'ASP BWE CCI CLW CNG GAS PGC PGD PMG SFC TDG TDM TDW', hnx: 'BTW GDW HTC NBW PGS PJC PPT PPY PTX PVG TMC', upcom: 'BDW BGW BMF BNW BWA BWS CHS CMW CTW DDG DMS DNA DNN DNW DVC DWC DWS GCB GLW HDW HFC HPW HWS KHW LAW LDW LKW MTG NAW NBT NDW NLS NNT NQB NQN NSL NTW NVP PCG PEG PJS PMW PND POB POV PSH PTH PWS QNW SII STW TAW TBW THN THW TLP TNW TOW TQW UPC VAV VLW VMG VPW VWS' },
       { name: 'Sản xuất & Phân phối Điện', hose: 'BTP CHP DRL GEG GHC HNA KHP NT2 PGV POW PPC REE S4A SBA SHP SJD SMA TBC TMP TTA TTE UIC VPD VSH', hnx: 'DNC DTK HJS NBP NTH PIC SEB', upcom: 'AVC BGE BHA BSA DNH DTE GSM HIO HND HPD ISH ND2 QPH QTP SBH SP2 SVH TDB VCP XMP' },
     ] },
     { id: 'real-estate', name: 'Bất động sản', industries: [
-      { name: 'Bất động sản', hose: 'AGG BCM CCL CKG CRE CRV D2D DIG DRH DTA DXG DXS FDC FIR HAR HDC HDG HPX HQC HTN IJC ITC KBC KDH KHG KOS LDG LGL LHG NBB NLG NTC NTL NVL NVT PDR PTL QCG SCR SGR SIP SJS SZC SZL TAL TCH TDC TDH TEG TIP TIX TN1 VHM VIC VPH VPI VRC VRE', hnx: 'AAV API CEO D11 DTD HLD IDC IDJ IDV KSF NDN NRC PV2 RCL SZB THD TIG V21 VC3', upcom: 'BVL C21 CCS CK8 CNT DCH EFI FCC HD2 HD6 HD8 HPI HRB HU6 ITA LEC LMH LSG MA1 MBT MGR MH3 PIV PPI PRT PVL PVR PWA PXA PXL RGG SID SLD SSH STL SZG TBR TID TV6 VCR VEF VES VGV VHD VNI VRG XDH' },
+      { name: 'Bất động sản', hose: 'AGG BCM CCL CKG CRE CRV D2D DIG DRH DTA DXG DXS FDC FIR HAR HDC HDG HPX HQC HTN IJC ITC KBC KDH KHG KOS LDG LGL LHG NBB NLG NTC NTL NVL NVT PDR PTL QCG SCR SGR SIP SJS SZC SZL TAL TCH TDC TDH TEG TIP TIX TN1 VHM VIC VPH VPI VRC VRE', hnx: 'API CEO D11 DTD HLD IDC IDJ IDV KSF NDN NRC PV2 RCL SZB THD TIG V21 VC3', upcom: 'AAV BVL C21 CCS CK8 CNT DCH EFI FCC HD2 HD6 HD8 HPI HRB HU6 ITA LEC LMH LSG MA1 MBT MGR MH3 PIV PPI PRT PVL PVR PWA PXA PXL RGG SID SLD SSH STL SZG TBR TID TV6 VCR VEF VES VGV VHD VNI VRG XDH' },
     ] },
     { id: 'basic-resources', name: 'Tài nguyên Cơ bản', industries: [
       { name: 'Kim loại', hose: 'DTL HMC HPG HSG NKG SHA SHI SMC TLH TNI VCA', hnx: 'ITQ KKC KMT MEL NSH SSM TKU TTH VGS', upcom: 'BCA BVG CBI DFC GDA HLA HMG HSV KTL KVC MHL NHV PAS POM TDS TIS TMG TNA TNB TNS TTS TVN VDT VGL VLS' },
@@ -84,6 +84,7 @@ VST.universe = {
 };
 
 // Dựng sẵn: sectors[i].symbols (mọi mã trong ngành), info[mã] = { exchange, sector, industry }, all (mọi mã).
+// exchange = sàn hôm nay: 299 mã HNX thành HOSE từ 28/12/2026 (js/exchanges.js, nạp trước file này); sàn vào một ngày khác hỏi VST.exchanges.of.
 (function (u) {
   u.info = {};
   u.all = [];
@@ -94,10 +95,11 @@ VST.universe = {
       ['hose', 'hnx', 'upcom'].forEach(function (ex) {
         (ind[ex] ? ind[ex].split(' ') : []).forEach(function (sym) {
           if (u.info[sym]) return;
-          u.info[sym] = { exchange: ex, sector: s.name, industry: ind.name };
+          const now = VST.exchanges ? VST.exchanges.of(sym, ex) : ex;
+          u.info[sym] = { exchange: now, sector: s.name, industry: ind.name };
           s.symbols.push(sym);
           u.all.push(sym);
-          u.count[ex]++;
+          u.count[now]++;
         });
       });
     });

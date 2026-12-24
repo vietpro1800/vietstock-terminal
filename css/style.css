@@ -2264,7 +2264,7 @@ body.pbpage .footer { padding: 6px var(--gutter); background: var(--ssi-deep); c
 /* Màn rộng: 4 thẻ biểu đồ bên trái, bảng tóm tắt tất cả chỉ số bên phải (như SSI). */
 @media (min-width: 1100px) {
   .pb-top { grid-template-columns: minmax(0, 1fr) minmax(340px, 30%); }
-  .pb-indices { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: visible; }
+  .pb-indices { grid-auto-flow: row; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); overflow: visible; }
   .pb-indices .pb-ix:nth-child(n+5) { display: none; }
   .pb-ix-sum { display: block; min-width: 0; overflow: hidden; }
 }
@@ -5937,6 +5937,7 @@ a.ov-ix:hover { border-color: var(--border-strong); transform: translateY(-1px);
 /* --- Tác động chỉ số --- */
 /* Nổi bật phiên (Tổng quan thị trường): thanh khoản so TB 20 phiên + top GTGD / KL, mã trần / sàn. */
 .ov-liq { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); margin-bottom: var(--sp-3); }
+.ov-liq-cell:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .ov-liq-cell { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-sm); background: var(--bg-elev); }
 .ov-liq-name { font-size: var(--fs-xs); color: var(--text-dim); }
 .ov-liq-cell b { font-size: var(--fs-lg); font-variant-numeric: tabular-nums; }
@@ -5954,7 +5955,8 @@ a.ov-ix:hover { border-color: var(--border-strong); transform: translateY(-1px);
 .ov-hot-val { min-width: 6.5em; text-align: right; font-variant-numeric: tabular-nums; color: var(--text-dim); white-space: nowrap; }
 @media (min-width: 768px) {
   .ov-tile.ov-hot-tile { grid-column: 1 / -1; }
-  .ov-liq { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ov-liq { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .ov-liq-cell:last-child:nth-child(odd) { grid-column: auto; }
   .ov-hot-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .ov-impact { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -6043,7 +6045,7 @@ a.ov-ix:hover { border-color: var(--border-strong); transform: translateY(-1px);
   .ov-kv-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ov-plot { height: 220px; }
   .ov-hero h2 { font-size: 26px; }
-  .ov-indices { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+  .ov-indices { grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); gap: 14px; }
   .ov-ix:last-child:nth-child(odd) { grid-column: auto; }
   .ov-shortcuts { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
   .ov-tile { grid-column: span 2; }

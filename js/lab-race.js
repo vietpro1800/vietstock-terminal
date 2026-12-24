@@ -7,7 +7,7 @@
   const MAX = 8, COLORS = [1, 2, 3, 4, 5, 6, 7, 8].map(function (i) { return 'var(--lab-c' + i + ')'; });
   const SPAN = [{ id: '1', label: '1 năm' }, { id: '3', label: '3 năm' }, { id: '5', label: '5 năm' }, { id: '10', label: '10 năm' }, { id: '0', label: 'Dài nhất' }];
   const PRE = {
-    vn: [['Các kênh đầu tư', ['VNINDEX', 'XAUSJC', 'BTCUSD', 'EURUSD', 'USOIL']], ['Vốn hóa lớn', ['VCB', 'FPT', 'HPG', 'VNM', 'VIC', 'GAS', 'MWG']], ['Các chỉ số', ['VNINDEX', 'VN30', 'HNX', 'UPCOM']]],
+    vn: [['Các kênh đầu tư', ['VNINDEX', 'XAUSJC', 'BTCUSD', 'EURUSD', 'USOIL']], ['Vốn hóa lớn', ['VCB', 'FPT', 'HPG', 'VNM', 'VIC', 'GAS', 'MWG']], ['Các chỉ số', ['VNINDEX', 'VN30', 'UPCOM']]],
     us: [['Các kênh đầu tư', ['SPX', 'QQQ', 'XAUUSD', 'BTCUSD', 'TLTUS', 'USOIL']], ['Công nghệ lớn', ['AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA']]],
     cr: [['Coin lớn', ['BTCUSD', 'ETHUSD', 'BNBUSDT', 'SOLUSDT', 'XRPUSDT', 'ADAUSDT']], ['Coin và vàng', ['BTCUSD', 'ETHUSD', 'XAUUSD']]],
     fx: [['Vàng, dầu, tiền tệ', ['XAUUSD', 'USOIL', 'EURUSD', 'GBPUSD', 'USDJPY', 'AUDUSD']]],

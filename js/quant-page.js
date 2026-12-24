@@ -35,8 +35,10 @@ VST.auth.guard().then(function (ctx) {
   const DEF_SLIP = MK ? (MK.id === 'fx' ? 0.02 : 0.05) : 0.1;
   const DEF_PART = MK ? '' : 10;       // mỗi lệnh tối đa 10% GTGD TB 20 phiên (chứng khoán VN)
   const VN_BANDS = { hose: 0.07, hnx: 0.1, upcom: 0.15 };
+  const X = VST.exchanges; // sàn và biên độ theo ngày
+  const HNX_LABEL = X && X.switched() ? '299 mã chuyển từ HNX' : 'toàn sàn HNX';
   const UNIVERSE_LABEL = MK ? marketUniverseLabels()
-    : { symbol: 'một mã', vn30: 'rổ VN30', hose: 'toàn sàn HOSE', hnx: 'toàn sàn HNX', upcom: 'toàn sàn UPCoM', all: 'toàn bộ 3 sàn' };
+    : { symbol: 'một mã', vn30: 'rổ VN30', hose: 'toàn sàn HOSE', hnx: HNX_LABEL, upcom: 'toàn sàn UPCoM', all: 'toàn thị trường' };
   const UNIVERSE_IDS = MK ? ['symbol'].concat(MK.universes.map((u) => u.id)) : Q.UNIVERSES;
   const FACTOR_IDS = Object.keys(Q.FACTORS).filter((k) => !MK || (Q.FACTORS[k].history && (k !== 'liquidity' || HAS_VOL)));
   const OPERAND_KEYS = Object.keys(Q.OPERANDS).filter((k) => (HAS_VOL || (k !== 'volume' && k !== 'volsma' && !Q.OPERANDS[k].vol)) &&
@@ -208,6 +210,8 @@ VST.auth.guard().then(function (ctx) {
     $('qt-mkt-exit').value = prefs.marketExit ? '1' : '';
     $('qt-slip').value = prefs.slippage != null ? prefs.slippage : DEF_SLIP;
     $('qt-part').value = prefs.participation != null ? prefs.participation : DEF_PART;
+    // Từ 28/12/2026 không còn sàn HNX: phạm vi này là 299 mã đã chuyển sang HOSE (chiến lược đã lưu vẫn chạy được).
+    if (!MK && X && X.switched()) ['qt-universe', 'qf-universe'].forEach(function (id) { const o = $(id).querySelector('option[value="hnx"]'); if (o) o.textContent = HNX_LABEL; });
     if (!HAS_VOL) $('qt-part-field').hidden = true;
     if (MK) $('qt-realism-hint').textContent = 'Khớp ở giá mở cửa phiên sau tín hiệu, cộng trượt giá mỗi chiều. Không có giới hạn trần / sàn, mua bán trong ngày được (T+0).';
     if (MK) {
@@ -699,7 +703,7 @@ VST.auth.guard().then(function (ctx) {
   function bandsOf(symbols) {
     if (MK) return null;
     const out = {};
-    symbols.forEach((s) => { const it = uni.info[s]; if (it && VN_BANDS[it.exchange]) out[s] = VN_BANDS[it.exchange]; });
+    symbols.forEach((s) => { const it = uni.info[s]; if (it && VN_BANDS[it.exchange]) out[s] = X ? X.band(s, it.exchange) : VN_BANDS[it.exchange]; });
     return out;
   }
   // Tùy chọn khớp lệnh + quản lý rủi ro chung cho Q.portfolio / Q.rotation.
@@ -723,6 +727,7 @@ VST.auth.guard().then(function (ctx) {
     if (MK) return M.universe(MK, universe).symbols;
     if (universe === 'vn30') return vn30();
     if (universe === 'all') return uni.all.slice();
+    if (universe === 'hnx' && X && X.switched()) return X.LIST.filter((s) => uni.info[s]);
     return uni.all.filter((s) => uni.info[s].exchange === universe);
   }
 
@@ -881,7 +886,7 @@ VST.auth.guard().then(function (ctx) {
         // Mã đã giao dịch có phiên giảm quá biên độ sàn: thường là dữ liệu chưa điều chỉnh chia tách / cổ tức cổ phiếu → lãi lỗ sai.
         const traded = Array.from(new Set(res.trades.map((t) => t.symbol)));
         const odd = traded.filter((s) => {
-          const band = (VN_BANDS[uni.info[s] && uni.info[s].exchange] || 0.07) + 0.005;
+          const band = (X && X.has(s) ? VN_BANDS.hnx : VN_BANDS[uni.info[s] && uni.info[s].exchange] || 0.07) + 0.005; // mã từng ở HNX: biên độ cũ 10%
           return bt.detectGaps(data.bars[s].filter((b) => b.time >= start), band).length > 0;
         });
         if (odd.length) {

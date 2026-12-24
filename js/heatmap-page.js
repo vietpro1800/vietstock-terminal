@@ -393,7 +393,7 @@ VST.auth.guard().then(function (ctx) {
     scopeSymbols(state.scope).forEach(function (sym) {
       const r = state.rows[sym];
       if (!r || !(r.value > 0)) return;
-      const ch = hm.change(r, per.n, todayKey());
+      const ch = changeOf(sym, per);
       items.push({ sector: uni.info[sym].sector, pct: ch ? ch.pct : null, size: sizeOf(sym) });
     });
     const list = hm.sectorStats(items);
@@ -414,14 +414,21 @@ VST.auth.guard().then(function (ctx) {
     }).join('') : '<p class="state-msg is-empty">Chưa có dữ liệu.</p>';
   }
 
+  // % thay đổi của mã trong kỳ. Mã HNX đang nghỉ để chuyển sàn (24–27/12/2026): kỳ 1 phiên chưa có giá để so (null), không lấy phiên 23/12.
+  function changeOf(sym, per) {
+    if (per.n === 1 && VST.exchanges && VST.exchanges.waiting(sym)) return null;
+    return hm.change(state.rows[sym], per.n, todayKey());
+  }
+
   // Màu: trần/sàn (chỉ kỳ 1 phiên), tăng/giảm theo mức, đứng giá.
   function tileState(sym) {
     const per = period();
-    const ch = hm.change(state.rows[sym], per.n, todayKey());
+    const ch = changeOf(sym, per);
     if (!ch) return { ch: null, cls: 'na' };
     let cls = hm.bucket(ch.pct, cfg.steps, per.scale);
     if (per.n === 1) {
-      const lim = pb.priceLimits(ch.base, uni.info[sym].exchange);
+      const r = state.rows[sym], base = uni.info[sym].exchange;
+      const lim = pb.priceLimits(ch.base, VST.exchanges ? VST.exchanges.of(sym, base, (r.rt ? todayKey() : r.lastDay) * 86400) : base);
       const pc = pb.priceClass(ch.price, ch.base, lim.ceil, lim.floor);
       if (pc === 'ceil' || pc === 'floor') cls = pc;
     }
@@ -439,7 +446,7 @@ VST.auth.guard().then(function (ctx) {
     const per = period();
     let up = 0, down = 0, flat = 0, n = 0;
     Object.keys(state.tiles).forEach(function (sym) {
-      const ch = hm.change(state.rows[sym], per.n, todayKey());
+      const ch = changeOf(sym, per);
       if (!ch) return;
       n++;
       if (ch.pct >= 0.005) up++; else if (ch.pct <= -0.005) down++; else flat++;
@@ -496,7 +503,7 @@ VST.auth.guard().then(function (ctx) {
       (ch
         ? '<div>Giá <b class="' + cls + '">' + fmtNum(ch.price) + '</b> <b class="' + cls + '">' + fmtPct(ch.pct) + '</b></div>' +
           '<div class="dim">' + (per.n === 1 ? 'Tham chiếu ' : 'Giá ' + per.n + ' phiên trước ') + fmtNum(ch.base) + (row.rt ? ' · realtime' : '') + '</div>'
-        : '<div class="dim">Chưa đủ dữ liệu cho kỳ ' + esc(per.label) + '</div>') +
+        : '<div class="dim">' + (VST.exchanges && VST.exchanges.waiting(sym) ? esc(VST.exchanges.note(sym)) : 'Chưa đủ dữ liệu cho kỳ ' + esc(per.label)) + '</div>') +
       '<div class="dim">GTGD TB' + cfg.valueDays + ': ' + fmtNum(row.value) + ' tỷ' +
         (capOf(sym) ? ' · Vốn hóa: ' + fmtNum(capOf(sym)) + ' tỷ' : '') + '</div>' +
       (canHover ? '' : '<a class="btn btn-sm hm-tip-open" href="' + chartUrl(sym) + '">Xem biểu đồ ' + sym + '</a>');

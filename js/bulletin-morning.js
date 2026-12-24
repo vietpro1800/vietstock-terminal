@@ -105,7 +105,7 @@ window.VST = window.VST || {};
     if (p && p.indices && p.indices[0]) {
       const v = p.indices[0], f = p.foreign, x = p.value, h = [];
       h.push('Phiên ' + dm(p.date) + ', VN-Index ' + move(v.pct) + ', đóng cửa ở ' + nf(v.price, 2) + ' điểm.');
-      if (x && x.today > 0) h.push('Khớp lệnh 3 sàn ' + nf(x.today / 1e9, 0) + ' tỷ đồng' + (x.avg20 > 0 ? ', bằng ' + nf(x.today / x.avg20 * 100, 0) + '% trung bình 20 phiên' : '') + '.');
+      if (x && x.today > 0) h.push('Khớp lệnh toàn thị trường ' + nf(x.today / 1e9, 0) + ' tỷ đồng' + (x.avg20 > 0 ? ', bằng ' + nf(x.today / x.avg20 * 100, 0) + '% trung bình 20 phiên' : '') + '.');
       if (f && Math.abs(f.net) >= 1e9) h.push('Khối ngoại ' + (f.net > 0 ? 'mua' : 'bán') + ' ròng ' + nf(Math.abs(f.net) / 1e9, 0) + ' tỷ đồng' + (Math.abs(f.streak) >= 3 ? ', phiên thứ ' + Math.abs(f.streak) + ' liên tiếp' : '') + '.');
       if (d.health) h.push('Nhiệt kế thị trường ' + d.health.score + '/100 (' + d.health.label.toLowerCase() + '), tỷ trọng cổ phiếu tham khảo ' + d.health.alloc + '.');
       add('prev', 'Phiên trước trong nước', h.join(' '));

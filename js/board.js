@@ -136,10 +136,10 @@ window.VST = window.VST || {};
 
   // Màu trần (tím) / sàn (xanh lam) như bảng giá cho cổ phiếu VN (sàn lấy từ VST.universe, giá trần/sàn VST.priceboard);
   // trang không nạp priceboard.js hoặc mã không phải cổ phiếu VN → màu tăng / giảm thường.
-  function limitCls(sym, price, ref, fallback) {
+  function limitCls(sym, price, ref, fallback, time) {
     const pb = VST.priceboard, info = VST.universe && VST.universe.info && VST.universe.info[sym];
     if (!pb || !info || !(price > 0) || !(ref > 0)) return fallback;
-    const lim = pb.priceLimits(ref, info.exchange);
+    const lim = pb.priceLimits(ref, VST.exchanges ? VST.exchanges.of(sym, info.exchange, time) : info.exchange); // sàn vào ngày của nến
     return pb.priceClass(price, ref, lim.ceil, lim.floor) || fallback;
   }
 
@@ -148,7 +148,7 @@ window.VST = window.VST || {};
     const prev = bars[bars.length - 2];
     const chg = prev ? last.close - prev.close : 0;
     const pct = prev && prev.close ? (chg / prev.close) * 100 : 0;
-    const cls = limitCls(sym, last.close, prev && prev.close, chg > 0 ? 'up' : chg < 0 ? 'down' : 'ref');
+    const cls = limitCls(sym, last.close, prev && prev.close, chg > 0 ? 'up' : chg < 0 ? 'down' : 'ref', last.time);
     const sign = chg > 0 ? '+' : '';
     return '<tr data-symbol="' + sym + '" data-i="' + (i || 0) + '" data-px="' + last.close + '" data-chg="' + chg + '" data-pct="' + pct + '">' +
       '<td class="sym"' + nameTip(sym) + '>' + shownSym(sym) + '</td>' +

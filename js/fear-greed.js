@@ -42,9 +42,9 @@ window.VST = window.VST || {};
     { id: 'strength', name: 'Đỉnh/đáy 52 tuần', src: 'market',
       how: 'Số lần mã lập đỉnh 52 tuần trừ số lần lập đáy 52 tuần (giá đóng cửa), cộng 10 phiên, chia tổng.' },
     { id: 'breadth', name: 'Mã tăng/giảm', src: 'market',
-      how: 'Số mã tăng trừ số mã giảm, cộng 10 phiên, chia tổng số mã tăng và giảm của 3 sàn.' },
+      how: 'Số mã tăng trừ số mã giảm, cộng 10 phiên, chia tổng số mã tăng và giảm toàn thị trường.' },
     { id: 'ma50', name: 'Mã trên MA50', src: 'market',
-      how: 'Tỷ lệ mã 3 sàn có giá đóng cửa trên đường trung bình 50 phiên.' },
+      how: 'Tỷ lệ mã toàn thị trường có giá đóng cửa trên đường trung bình 50 phiên.' },
   ];
   // Bản một mã: thay 3 thành phần toàn thị trường bằng 3 thành phần của chính mã.
   const SYMBOL_COMPONENTS = [
@@ -174,8 +174,11 @@ window.VST = window.VST || {};
     const D = store.dates.length;
     let priced = 0, traded = 0;
     const was = {}, has = {}; // số mã khớp phiên trước / có giá hôm nay theo sàn
+    const X = VST.exchanges || null;
     Object.keys(store.syms).forEach(function (s) {
-      const x = store.syms[s], c = x.c, ex = String(x.ex).toLowerCase();
+      const x = store.syms[s], c = x.c, ex = X ? X.of(s, x.ex, date) : String(x.ex).toLowerCase();
+      // Mã đang nghỉ để chuyển sàn: không có giá hôm nay là đúng, không tính là nguồn giá thiếu.
+      if (X && X.halted(s, date)) { syms[s] = { ex: x.ex, c: c.concat(null) }; return; }
       if (c[D - 1] > 0) { traded++; was[ex] = (was[ex] || 0) + 1; }
       const q = quoteOf ? quoteOf(s) : null;
       let p = q && q.price > 0 ? +q.price : null;
@@ -226,6 +229,8 @@ window.VST = window.VST || {};
     const z = () => new Array(D).fill(0);
     const adv = z(), dec = z(), hi = z(), lo = z(), hiLoN = z(), up50 = z(), n50 = z();
     const syms = (store && store.syms) || {};
+    const X = VST.exchanges || null; // phiên mã HNX nghỉ để chuyển sang HOSE: không tính là mất thanh khoản
+    const off = dates.map((d) => !!X && X.HALT.indexOf(d) >= 0);
     const L = o.hiLoLen - 1; // số phiên trước để so đỉnh/đáy
     const K = o.breadthMa;
     Object.keys(syms).forEach(function (sym) {
@@ -234,6 +239,7 @@ window.VST = window.VST || {};
       let start = -1;
       for (let i = 0; i < D; i++) if (c[i] > 0) { start = i; break; }
       if (start < 0) return;
+      const moved = !!X && X.has(sym);
       const carried = new Float64Array(D);
       const P = new Float64Array(D + 1); // tổng tiền tố giá đã giữ
       // Hàng đợi đơn điệu (chỉ số) cho max / min của L phiên trước.
@@ -243,7 +249,7 @@ window.VST = window.VST || {};
       for (let i = start; i < D; i++) {
         const traded = c[i] > 0;
         const prev = last;
-        if (traded) { last = +c[i]; run = 0; } else run++;
+        if (traded) { last = +c[i]; run = 0; } else if (!(moved && off[i])) run++;
         carried[i] = last;
         P[i + 1] = P[i] + last;
         const n = i - start + 1;

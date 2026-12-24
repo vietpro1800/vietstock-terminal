@@ -17,6 +17,9 @@ window.VST = window.VST || {};
   const TIMEOUT_MS = 10000;
   const BODY_TIMEOUT_MS = 45000;
 
+  // Bỏ nến không có thật quanh ngày 299 mã HNX chuyển sang HOSE (js/exchanges.js); trang không nạp file đó thì giữ nguyên.
+  function cleanBars(symbol, bars) { return VST.exchanges ? VST.exchanges.cleanBars(symbol, bars) : bars; }
+
   class VndirectSource {
     constructor(opts) {
       this.baseUrl = 'https://dchart-api.vndirect.com.vn/dchart/history';
@@ -78,7 +81,9 @@ window.VST = window.VST || {};
         if (isFinite(b.open) && isFinite(b.close)) bars.push(b);
       }
       bars.sort(function (a, b) { return a.time - b.time; });
-      return dedupe(bars);
+      const out = cleanBars(symbol, dedupe(bars));
+      if (!out.length) throw new DataError('Không có dữ liệu cho mã ' + symbol + ' trong khoảng thời gian này.', symbol);
+      return out;
     }
 
     // Tải nhiều mã, tối đa batchSize request cùng lúc (hàng đợi: xong mã nào gọi tiếp mã sau, không chờ cả nhóm).
@@ -99,7 +104,7 @@ window.VST = window.VST || {};
         const hit = await DailyBarCache.lookup(symbols, from, now);
         list = symbols.filter(function (sym) {
           if (!hit[sym]) return true;
-          out[sym] = { bars: hit[sym] };
+          out[sym] = { bars: cleanBars(sym, hit[sym]) };
           return false;
         });
         done = total - list.length;
@@ -170,7 +175,9 @@ window.VST = window.VST || {};
       }
       const q = await quotes;
       Object.keys(old).forEach(function (sym) {
-        const bars = patchSsi(old[sym], q[sym], today);
+        const settled = cleanBars(sym, old[sym]);
+        // Mã đang nghỉ chuyển sàn: tin SSI chỉ lặp lại giá phiên cũ, không phải phiên hôm nay.
+        const bars = VST.exchanges && VST.exchanges.halted(sym, today) ? settled : patchSsi(settled, q[sym], today);
         if (bars) onBars(sym, bars);
       });
       onStep();
@@ -219,9 +226,14 @@ window.VST = window.VST || {};
       };
       const put = function (by) {
         if (!by) return;
+        const X = VST.exchanges;
         Object.keys(by.bars).forEach(function (s) {
-          const l = by.bars[s], end = l[l.length - 1].time;
-          if (end >= lastDay) onBars(s, l);
+          const l = cleanBars(s, by.bars[s]);
+          if (!l.length) return;
+          const end = l[l.length - 1].time;
+          // Mã HNX nghỉ 24, 25/12 để chuyển sàn: phiên cuối 23/12 là đủ, không hỏi lại từng mã.
+          const waiting = X && X.has(s) && lastDay < X.CUT && end >= X.CUT - 5 * 86400;
+          if (end >= lastDay || waiting) onBars(s, l);
           else if (lastDay - end > 10 * 86400) onBars(s, null);
           // Thiếu vài phiên cuối: để bên gọi hỏi dchart.
         });
@@ -758,7 +770,8 @@ window.VST = window.VST || {};
       ws.onmessage = (ev) => {
         if (typeof ev.data !== 'string' || ev.data.indexOf('|') < 0) return;
         const q = parseSsi(ev.data);
-        if (!q) return;
+        // Mã HNX đang nghỉ để chuyển sàn (sau 23/12 tới trước 28/12/2026): tin chỉ lặp lại giá phiên cũ, bỏ qua.
+        if (!q || (VST.exchanges && VST.exchanges.waiting(q.symbol))) return;
         q.side = inferSide(this.last[q.symbol], q);
         this.last[q.symbol] = q;
         if (this.onQuote && this.symbols.indexOf(q.symbol) >= 0) this.onQuote(q);
@@ -2002,7 +2015,7 @@ window.VST = window.VST || {};
       this.cache = opts.cache || sharedMap('__vstSnapDays');
       this.pending = sharedMap('__vstSnapPending');
       this.kv = opts.kv || kvStore('vst-cache', 'kv');
-      this.kvKey = 'snap.v1';   // { ngày: rows } các phiên đã chốt gần nhất: mở lại web không phải tải lại
+      this.kvKey = 'snap.v2';   // { ngày: rows } các phiên đã chốt gần nhất: mở lại web không phải tải lại
       this.kvKeep = opts.kvKeep || 3;
       this.ttlMs = opts.ttlMs || 120000;
     }
@@ -2032,15 +2045,21 @@ window.VST = window.VST || {};
       const parts = await Promise.all(this.floors.map(async (floor) => {
         for (const base of this.urls) {
           try {
-            return parseVndPrices(await fetchJson(base + '?sort=code&size=' + this.size + '&page=1&q=floor:' + floor + '~date:' + date), floor);
+            return parseVndPrices(await fetchJson(base + '?sort=code&size=' + this.size + '&page=1&q=floor:' + floor + '~date:' + date), floor, date);
           } catch (e) { lastErr = e; }
         }
         return null;
       }));
       if (!parts.some(Boolean)) throw toDataError(lastErr || new Error('network'));
-      const rows = Object.assign.apply(null, [{}].concat(parts.filter(Boolean)));
+      const rows = mergeFloors(parts);
+      // Sàn HNX hết cổ phiếu sau phiên 23/12/2026: trống là đúng, miễn máy chủ có trả lời.
+      const X = VST.exchanges || null;
+      const some = (x) => !!x && Object.keys(x).length > 0;
+      let final = settled && parts.every((x, i) => some(x) || (!!x && !!X && this.floors[i] === 'HNX' && date > X.LAST_DAY));
+      if (X && X.HALT.indexOf(date) >= 0 && some(rows)) {
+        try { fillHalted(rows, (await this.getDay(X.LAST_DAY)).rows); } catch (e) { final = false; }
+      }
       const data = { date: date, rows: rows };
-      const final = settled && parts.every((x) => x && Object.keys(x).length > 0);
       this.cache.set(date, { at: Date.now(), data: data, final: final });
       if (final) this._keep(date, rows);
       return data;
@@ -2066,10 +2085,33 @@ window.VST = window.VST || {};
     }
   }
 
+  // Gộp giá các sàn. Một mã nằm ở hai sàn (nguồn đổi nhãn lệch ngày chuyển sàn) → giữ dòng có khớp lệnh, không đếm hai lần.
+  function mergeFloors(parts) {
+    const rows = {};
+    parts.filter(Boolean).forEach(function (part) {
+      Object.keys(part).forEach(function (s) {
+        if (!rows[s] || (part[s].vol > 0 && !(rows[s].vol > 0))) rows[s] = part[s];
+      });
+    });
+    return rows;
+  }
+
+  // Phiên 24, 25/12/2026: 299 mã HNX nghỉ để chuyển sàn. Mỗi mã một dòng giữ giá phiên 23/12, KL 0, halted: true (kèm GTGD / KL phiên
+  // cuối ở lastValue / lastVol để xếp hạng thanh khoản) → sáng 28/12 phiên trước là 25/12 mà các mã này vẫn có giá tham chiếu.
+  function fillHalted(rows, prev) {
+    VST.exchanges.LIST.forEach(function (s) {
+      const p = prev[s];
+      if (!p || !(p.close > 0)) return;
+      rows[s] = { symbol: s, exchange: 'hnx', ref: p.close, ceil: null, floor: null, open: null, high: null, low: null, close: p.close, adClose: p.adClose,
+        vol: 0, value: 0, ptVol: p.ptVol == null ? null : 0, ptValue: p.ptVol == null ? null : 0, halted: true, lastValue: p.value, lastVol: p.vol };
+    });
+    return rows;
+  }
+
   // { data: [{ code, floor, type, date, basicPrice, ceilingPrice, floorPrice, open, high, low, close, adClose, nmVolume, nmValue, ptVolume, ptValue }] }
   // → { mã → dòng } (hàm thuần). Chỉ lấy cổ phiếu (type STOCK, không có type cũng nhận). Giá trả theo nghìn đồng; nếu
   // trung vị giá đóng cửa > 1.000 thì nguồn đang trả theo đồng → tự chia 1.000.
-  function parseVndPrices(json, floor) {
+  function parseVndPrices(json, floor, date) {
     const list = ((json && json.data) || []).filter((o) => o && o.code && (!o.type || String(o.type).toUpperCase() === 'STOCK'));
     const closes = list.map((o) => +o.close || +o.basicPrice).filter((v) => v > 0).sort((a, b) => a - b);
     const k = closes.length && closes[closes.length >> 1] > 1000 ? 1000 : 1;
@@ -2077,9 +2119,12 @@ window.VST = window.VST || {};
     const out = {};
     list.forEach(function (o) {
       const ex = String(o.floor || floor || '').toLowerCase();
-      out[String(o.code).toUpperCase()] = {
-        symbol: String(o.code).toUpperCase(),
-        exchange: ex === 'hose' || ex === 'hsx' ? 'hose' : ex === 'hnx' ? 'hnx' : 'upcom',
+      const code = String(o.code).toUpperCase();
+      const base = ex === 'hose' || ex === 'hsx' ? 'hose' : ex === 'hnx' ? 'hnx' : 'upcom';
+      const day = /^\d{4}-\d{2}-\d{2}/.test(String(o.date || '')) ? String(o.date).slice(0, 10) : date;
+      out[code] = {
+        symbol: code,
+        exchange: VST.exchanges && day ? VST.exchanges.of(code, base, day) : base, // sàn vào đúng ngày đó, không theo nhãn hiện tại của nguồn
         ref: n(o.basicPrice), ceil: n(o.ceilingPrice), floor: n(o.floorPrice),
         open: n(o.open), high: n(o.high), low: n(o.low), close: n(o.close), adClose: n(o.adClose),
         vol: +o.nmVolume || 0, value: valueDong(+o.nmValue, +o.nmVolume, n(o.close)),
@@ -2263,11 +2308,13 @@ window.VST = window.VST || {};
       const rg = T.range(rangeId);
       const today = ForeignSource.vnToday(now);
       const from = T.addDays(today.date, -(rg.days + 40));
-      const exs = ['hose', 'hnx', 'upcom'];
+      const X = VST.exchanges || null;
+      // HNX-Index ngừng tính sau 23/12/2026: khung chỉ gồm các phiên sau đó thì không hỏi (không phải nguồn lỗi).
+      const exs = ['hose', 'hnx', 'upcom'].filter((e) => !(X && e === 'hnx' && from > X.LAST_DAY));
       const res = await Promise.all(exs.map((e) => this.getIndex(e, from).then((r) => r, () => [])));
       const series = {}, missing = [];
       exs.forEach((e, i) => {
-        const rows = res[i].filter((r) => r.date < today.date || today.closed);
+        const rows = res[i].filter((r) => (r.date < today.date || today.closed) && !(X && e === 'hnx' && r.date > X.LAST_DAY));
         if (rows.length) series[e] = rows; else missing.push(e);
       });
       if (!series.hose) throw new DataError('Không lấy được giá trị giao dịch của các sàn.');
@@ -2276,15 +2323,22 @@ window.VST = window.VST || {};
       const lastDate = dates[dates.length - 1];
       const latest = await this.anchor(lastDate, shares, false, true, true);
       if (!latest) throw new DataError('Chưa có giá cả sàn phiên ' + lastDate + ' để tính vốn hóa.');
+      // Khung vắt qua ngày chuyển sàn: thêm mốc phiên 23/12 (HNX còn đủ mã, HOSE chưa có 299 mã) để đổi đơn vị GTGD HNX và chia vốn hóa.
+      let mark = null;
+      if (X && lastDate > X.LAST_DAY && from <= X.LAST_DAY) {
+        try { mark = await this.anchor(X.LAST_DAY, shares, true, true); } catch (e) { mark = null; }
+      }
       // Đổi GTGD chỉ số về đồng theo tổng GTGD các mã trong phiên mốc (không có thì đoán theo độ lớn).
       exs.forEach(function (e) {
         const s = series[e];
         if (!s) return;
-        const ref = s.find((r) => r.date === lastDate);
-        const k = (ref && T.unitFactor(ref.raw, latest.totals[e].value)) || T.guessFactor(s.map((r) => r.raw));
+        const last = e === 'hnx' && mark ? mark : latest;
+        const ref = s.find((r) => r.date === last.date);
+        const k = (ref && T.unitFactor(ref.raw, last.totals[e].value)) || T.guessFactor(s.map((r) => r.raw));
         s.forEach((r) => { r.value = r.raw * k; });
       });
       const anchors = [{ date: lastDate, caps: capsOf(latest.totals) }];
+      if (mark) anchors.push({ date: mark.date, caps: capsOf(mark.totals) });
       // Mốc mỗi năm lùi lại trong khung (giá điều chỉnh × số cổ phiếu hiện tại) để vốn hóa quá khứ không lệch theo
       // cổ phiếu mới niêm yết / phát hành thêm (điểm chỉ số không phản ánh).
       const years = Math.floor(rg.days / 365);

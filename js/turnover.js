@@ -120,7 +120,11 @@
   // series: { hose|hnx|upcom: [{ date, close (điểm chỉ số), value (GTGD theo đồng) }] } (sàn lỗi thì bỏ trống).
   // anchors: [{ date, caps: { hose, hnx, upcom } }] — vốn hóa từng sàn tại các phiên mốc.
   // → [{ date, value, cap, ratio, ex: { sàn: { value, cap } } }] cũ → mới; chỉ những ngày mọi sàn có dữ liệu đều có số.
+  // Sàn HNX hết cổ phiếu từ 28/12/2026 (VST.exchanges): 24, 25/12 mã HNX nghỉ (GTGD 0, vốn hóa giữ mức 23/12), từ 28/12 sàn HNX = 0
+  // vì các mã đã nằm trong HOSE; mốc vốn hóa trước và sau ngày này không nội suy qua lại (HOSE tăng thêm 299 mã).
   function marketDaily(series, anchors) {
+    const X = VST.exchanges || null;
+    const gone = (e, d) => !!X && e === 'hnx' && d > X.LAST_DAY;
     const exs = EXCHANGES.filter((e) => series && Array.isArray(series[e]) && series[e].length);
     if (!exs.length) return [];
     const maps = {}, pts = {};
@@ -133,12 +137,24 @@
     });
     const use = exs.filter((e) => pts[e].length);
     if (!use.length) return [];
-    const dates = Object.keys(maps[use[0]]).filter((d) => use.every((e) => maps[e][d])).sort();
+    const dates = Object.keys(maps[use[0]]).filter((d) => use.every((e) => maps[e][d] || gone(e, d))).sort();
+    const side = function (e, d) {
+      if (!X) return pts[e];
+      const same = pts[e].filter((p) => (p.date >= X.DAY) === (d >= X.DAY));
+      return same.length ? same : pts[e];
+    };
+    const hnxEnd = X && maps.hnx && maps.hnx[X.LAST_DAY] && pts.hnx.length ? interp(pts.hnx, X.LAST_DAY) * maps.hnx[X.LAST_DAY].close : 0;
     return dates.map(function (d) {
       const o = { date: d, value: 0, cap: 0, ex: {} };
       use.forEach(function (e) {
         const x = maps[e][d];
-        const cap = interp(pts[e], d) * x.close;
+        if (gone(e, d)) {
+          const held = d < X.DAY ? hnxEnd : 0;
+          o.ex[e] = { value: 0, cap: held };
+          o.cap += held;
+          return;
+        }
+        const cap = interp(side(e, d), d) * x.close;
         const value = +x.value || 0;
         o.ex[e] = { value: value, cap: cap };
         o.value += value; o.cap += cap;

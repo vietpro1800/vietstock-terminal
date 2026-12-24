@@ -341,7 +341,7 @@ VST.config = {
     renderMs: 1000,     // giá realtime về liên tục: vẽ lại tối đa 1 lần mỗi N mili giây
     recKey: 'vst.flow.rec.v1', // localStorage: khối ngoại theo ngành từng phút khi trang đang mở (phát lại)
     scopes: [
-      { id: 'all', label: '3 sàn' },
+      { id: 'all', label: 'Toàn thị trường' },
       { id: 'hose', label: 'HOSE' },
       { id: 'hnx', label: 'HNX' },
       { id: 'upcom', label: 'UPCoM' },

@@ -60,7 +60,7 @@
   function rowCls(r) {
     const base = cls(r.chg), pb = VST.priceboard, info = VST.universe && VST.universe.info && VST.universe.info[r.symbol];
     if (!pb || !info || !(r.price > 0) || r.chg == null || !(r.price - r.chg > 0)) return base;
-    const ref = r.price - r.chg, lim = pb.priceLimits(ref, info.exchange);
+    const ref = r.price - r.chg, lim = pb.priceLimits(ref, VST.exchanges ? VST.exchanges.of(r.symbol, info.exchange, r.time) : info.exchange);
     return pb.priceClass(r.price, ref, lim.ceil, lim.floor) || base;
   }
   function isStock(s) { return !!(VST.universe && VST.universe.info && VST.universe.info[s]); }

@@ -335,7 +335,7 @@ window.VST = window.VST || {};
           notes.push('Nguồn giá chưa có lệnh khớp nào hôm nay của sàn ' + live.silent.map((e) => (e === 'upcom' ? 'UPCoM' : e.toUpperCase())).join(', ') + ', các mã sàn này đang giữ giá phiên trước.');
         }
         notes.push(live.running ? 'Điểm phiên ' + shortDate(now.date) + ' tạm tính theo giá trong phiên, còn thay đổi đến khi chốt phiên.' :
-          'Điểm phiên ' + shortDate(now.date) + ' tạm tính theo giá khớp cuối, chờ giá đóng cửa chính thức của cả 3 sàn.');
+          'Điểm phiên ' + shortDate(now.date) + ' tạm tính theo giá khớp cuối, chờ giá đóng cửa chính thức của toàn thị trường.');
       }
       if (!live && this.mode === 'symbol' && this.sym.idle && new Date(Date.now() + 7 * 3600000).getUTCHours() >= 9) notes.push('Hôm nay mã chưa khớp lệnh nên đang hiện điểm của phiên gần nhất.');
       if (this.error) notes.push('Lần cập nhật gần nhất lỗi: ' + esc(this.error));
@@ -369,7 +369,7 @@ window.VST = window.VST || {};
         '<ul>' + comps.map((c) => '<li><b>' + esc(c.name) + ':</b> ' + esc(c.how) + '</li>').join('') + '</ul>' +
         '<p>Các phiên đã kết thúc tính theo giá đóng cửa' + (this.mode === 'symbol' ? ', giá đã điều chỉnh.' : ', giá cổ phiếu đã điều chỉnh. Mã không khớp lệnh 20 phiên liền không tính.') + '</p>' +
         '<p>Trong phiên, điểm chạy theo giá mới, tính lại mỗi 10 giây khi có lệnh khớp' + (this.mode === 'symbol' ? '; VN-Index cập nhật mỗi phút. ' :
-          ': VN-Index cập nhật mỗi phút, giá cổ phiếu là giá realtime của khoảng 900 mã (toàn bộ HOSE và các mã HNX, UPCoM giao dịch nhiều); mã chưa khớp giữ giá phiên trước. ') +
+          ': VN-Index cập nhật mỗi phút, giá cổ phiếu là giá realtime của khoảng 900 mã (toàn bộ HOSE và các mã giao dịch nhiều ở sàn khác); mã chưa khớp giữ giá phiên trước. ') +
         'Khối lượng đang chạy được quy ra ước tính cả phiên theo nhịp giao dịch thường ngày, nên đầu phiên điểm có thể đổi nhiều. Hết phiên, điểm được chốt lại theo giá đóng cửa.</p></details>';
     }
 

@@ -9,6 +9,8 @@
 //   - So sánh: giá > MA, tức giá × k > tổng k giá (gồm giá hôm đó). Bằng nhau = không nằm trên.
 // Mỗi phiên, mỗi sàn lưu một bảng đếm 256 ô: ô v = (mức << 5) | mặt nạ, mức = số đường tính được (0–5, đường ngắn trước),
 // bit i của mặt nạ = giá trên PERIODS[i]. Tỷ lệ của tổ hợp bất kỳ đọc thẳng từ bảng đếm (share).
+// Sàn của mã tính theo từng phiên (js/exchanges.js): 299 mã HNX chuyển sang HOSE từ 28/12/2026 thì các phiên trước đó vẫn đếm ở HNX;
+// 2 phiên nghỉ để chuyển sàn (24, 25/12) giữ giá cũ và không tính là "không khớp lệnh".
 // Phiên đang diễn ra tính tạm bằng ngưỡng: tổng k − 1 giá gần nhất (thresholds) + giá realtime (live).
 window.VST = window.VST || {};
 
@@ -16,7 +18,7 @@ window.VST = window.VST || {};
   const PERIODS = [10, 20, 50, 100, 200];
   const EXCHANGES = ['hose', 'hnx', 'upcom'];
   const GROUPS = EXCHANGES.concat('all');
-  const NAMES = { hose: 'HOSE', hnx: 'HNX', upcom: 'UPCoM', all: '3 sàn' };
+  const NAMES = { hose: 'HOSE', hnx: 'HNX', upcom: 'UPCoM', all: 'Tất cả' };
   const STALE = 20;
   const ALL = (1 << PERIODS.length) - 1;
   const EPS = 1e-9;
@@ -80,6 +82,11 @@ window.VST = window.VST || {};
     return { above: up, total: total, short: short, pct: total ? up / total * 100 : null };
   }
 
+  // Nhóm sàn có mã trong một phiên (HNX trống từ 28/12/2026 → bỏ dòng này).
+  function groupsOf(hist) {
+    return GROUPS.filter((g) => { const s = hist && hist[g] ? share(hist[g], 1) : null; return g === 'all' || (!!s && s.total + s.short > 0); });
+  }
+
   function newHist() { return typeof Uint32Array === 'function' ? new Uint32Array(256) : new Array(256).fill(0); }
 
   // store = { dates: ['YYYY-MM-DD'], syms: { mã: { ex, c: [giá | null] } } } → {
@@ -101,14 +108,20 @@ window.VST = window.VST || {};
     });
     const thr = {};
     const syms = (store && store.syms) || {};
+    const X = VST.exchanges || null;
+    let cut = D; // phiên đầu sau ngày chuyển sàn
+    if (X) for (let i = D - 1; i >= 0 && dates[i] >= X.DAY; i--) cut = i;
+    const off = dates.map((d) => !!X && X.HALT.indexOf(d) >= 0);
     Object.keys(syms).forEach(function (sym) {
       const o = syms[sym];
-      const ex = o && EXCHANGES.indexOf(o.ex) >= 0 ? o.ex : null;
+      const moved = !!X && X.has(sym);
+      let ex = o && EXCHANGES.indexOf(o.ex) >= 0 ? o.ex : null;
       const c = o && o.c;
       if (!ex || !c) return;
       let start = -1;
       for (let i = 0; i < D; i++) if (c[i] > 0) { start = i; break; }
       if (start < 0) return;
+      if (moved) ex = cut < D ? 'hose' : 'hnx';
       listed[ex]++;
       listed.all++;
       // Tổng tiền tố của giá đã giữ (carry) từ phiên đầu.
@@ -116,11 +129,12 @@ window.VST = window.VST || {};
       let last = 0, run = 0;
       for (let i = start; i < D; i++) {
         const traded = c[i] > 0;
-        if (traded) { last = +c[i]; run = 0; } else run++;
+        if (traded) { last = +c[i]; run = 0; } else if (!(moved && off[i])) run++;
         P[i - start + 1] = P[i - start] + last;
         if (i < from) continue;
         const j = i - from;
-        if (run >= stale) { staleN[ex][j]++; staleN.all[j]++; continue; }
+        const at = moved ? (i >= cut ? 'hose' : 'hnx') : ex;
+        if (run >= stale) { staleN[at][j]++; staleN.all[j]++; continue; }
         const n = i - start + 1;
         const lvl = levelOf(n);
         let mask = 0;
@@ -129,7 +143,7 @@ window.VST = window.VST || {};
           if (above(last, P[n] - P[n - k], k)) mask |= 1 << li;
         }
         const v = (lvl << 5) | mask;
-        hist[ex][j][v]++;
+        hist[at][j][v]++;
         hist.all[j][v]++;
       }
       const n = D - start;
@@ -141,19 +155,21 @@ window.VST = window.VST || {};
     return { dates: dates.slice(from), hist: hist, stale: staleN, listed: listed, thr: thr };
   }
 
-  // Phiên đang diễn ra: priceOf(mã) → giá khớp hôm nay (null = chưa khớp → giữ giá trước) → { hist, stale } một phiên.
+  // Phiên đang diễn ra: priceOf(mã) → giá khớp hôm nay (null = chưa khớp → giữ giá trước) → { hist, stale } một phiên. opts.date = ngày phiên đó (mặc định hôm nay).
   function live(thr, priceOf, opts) {
     const stale = (opts && opts.stale) || STALE;
     const hist = {}, staleN = {};
     GROUPS.forEach((g) => { hist[g] = newHist(); staleN[g] = 0; });
+    const X = VST.exchanges || null, date = (opts && opts.date) || (X ? X.today() : '');
     Object.keys(thr || {}).forEach(function (sym) {
       const t = thr[sym];
-      const p = priceOf ? priceOf(sym) : null;
+      const ex = X ? X.of(sym, t.ex, date) : t.ex, rest = !!X && X.halted(sym, date);
+      const p = priceOf && !rest ? priceOf(sym) : null;
       const traded = p > 0;
       const price = traded ? +p : t.last;
-      const run = traded ? 0 : t.run + 1;
+      const run = traded ? 0 : t.run + (rest ? 0 : 1);
       if (!(price > 0)) return;
-      if (run >= stale) { staleN[t.ex]++; staleN.all++; return; }
+      if (run >= stale) { staleN[ex]++; staleN.all++; return; }
       const lvl = levelOf(t.n + 1);
       let mask = 0;
       for (let li = 0; li < lvl; li++) {
@@ -161,7 +177,7 @@ window.VST = window.VST || {};
         if (t.s[li] != null && above(price, t.s[li] + price, k)) mask |= 1 << li;
       }
       const v = (lvl << 5) | mask;
-      hist[t.ex][v]++;
+      hist[ex][v]++;
       hist.all[v]++;
     });
     return { hist: hist, stale: staleN };
@@ -173,6 +189,6 @@ window.VST = window.VST || {};
   VST.maBreadth = {
     PERIODS: PERIODS, EXCHANGES: EXCHANGES, GROUPS: GROUPS, NAMES: NAMES, STALE: STALE, ALL: ALL,
     dateKey: dateKey, levelOf: levelOf, align: align, cleanSel: cleanSel, selList: selList, describe: describe,
-    needLevel: needLevel, share: share, compute: compute, live: live, series: series,
+    needLevel: needLevel, share: share, groupsOf: groupsOf, compute: compute, live: live, series: series,
   };
 })();

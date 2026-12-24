@@ -74,6 +74,7 @@ FOOTER = """  ],
 };
 
 // Dựng sẵn: sectors[i].symbols (mọi mã trong ngành), info[mã] = { exchange, sector, industry }, all (mọi mã).
+// exchange = sàn hôm nay: 299 mã HNX thành HOSE từ 28/12/2026 (js/exchanges.js, nạp trước file này); sàn vào một ngày khác hỏi VST.exchanges.of.
 (function (u) {
   u.info = {};
   u.all = [];
@@ -84,10 +85,11 @@ FOOTER = """  ],
       ['hose', 'hnx', 'upcom'].forEach(function (ex) {
         (ind[ex] ? ind[ex].split(' ') : []).forEach(function (sym) {
           if (u.info[sym]) return;
-          u.info[sym] = { exchange: ex, sector: s.name, industry: ind.name };
+          const now = VST.exchanges ? VST.exchanges.of(sym, ex) : ex;
+          u.info[sym] = { exchange: now, sector: s.name, industry: ind.name };
           s.symbols.push(sym);
           u.all.push(sym);
-          u.count[ex]++;
+          u.count[now]++;
         });
       });
     });

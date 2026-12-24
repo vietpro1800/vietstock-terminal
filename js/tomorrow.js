@@ -56,6 +56,12 @@
   function minLow(bars, a, b) { let l = Infinity; for (let j = Math.max(0, a); j <= b; j++) l = Math.min(l, bars[j].low); return l; }
   function avgVol(bars, a, b) { let s = 0, n = 0; for (let j = Math.max(0, a); j <= b; j++) { s += bars[j].volume; n++; } return n ? s / n : 0; }
 
+  // Biên độ của mã vào ngày của một nến. exchange: tên sàn, hoặc { cut, before, after } cho mã đổi sàn (VST.exchanges.spec).
+  function limitAt(p, exchange, time) {
+    const e = exchange && typeof exchange === 'object' ? (time >= exchange.cut ? exchange.after : exchange.before) : exchange;
+    return p.limits[e] || p.limits.hose;
+  }
+
   // Chỉ số của nến i (đã chốt). null khi chưa đủ P.need phiên.
   function features(bars, i, exchange) {
     if (!bars || i < P.need - 1 || i >= bars.length) return null;
@@ -73,7 +79,7 @@
     }
     const range = b.high - b.low;
     const change = prev > 0 ? b.close / prev - 1 : 0;
-    const limit = P.limits[exchange] || P.limits.hose;
+    const limit = limitAt(P, exchange, b.time);
     return {
       close: b.close, change: change, ma20: ma20, ma50: ma50, ma50Up: ma50p != null && ma50 > ma50p,
       avgValue: val / 20, value: barValue(b),
@@ -192,6 +198,12 @@
     return out;
   }
 
+  // Mã HNX nghỉ 24, 25/12/2026 để chuyển sàn: nến cuối 23/12 vẫn là phiên mới nhất của mã, giao dịch lại ngay phiên 28/12.
+  function resting(sym, bars, t) {
+    const X = VST.exchanges;
+    return !!X && X.waiting(sym, t) && X.dayOf(bars[bars.length - 1].time) === X.LAST_DAY;
+  }
+
   // Danh sách cho phiên mai. data: { symbols, bars } (nến đã chốt, xem closedBars); sectorOf(mã), exchangeOf(mã).
   // Chỉ xét mã có nến cuối là phiên mới nhất t. Trả về { t, groups: [{ id, label, desc, total, picks: [{ symbol, sector,
   // price, change, value, score, reasons, also: [id khác] }] }], scanned }.
@@ -204,7 +216,7 @@
     let scanned = 0;
     data.symbols.forEach(function (s) {
       const bars = data.bars[s];
-      if (!bars || !bars.length || bars[bars.length - 1].time !== t) return;
+      if (!bars || !bars.length || (bars[bars.length - 1].time !== t && !resting(s, bars, t))) return;
       scanned++;
       const i = bars.length - 1;
       const res = evaluate(bars, i, exchangeOf(s));
@@ -243,18 +255,17 @@
     data.symbols.forEach(function (s) {
       const bars = data.bars[s] || [];
       const ex = exchangeOf(s);
-      const limit = p.limits[ex] || p.limits.hose;
       const busy = {};
       for (let i = Math.max(p.from || 0, P.need - 1); i < bars.length - 1; i++) {
         const res = evaluate(bars, i, ex);
         if (!res.length) continue;
         const k = i + 1;
-        if (bars[k].open >= bars[i].close * (1 + limit) * 0.995) continue;
+        if (bars[k].open >= bars[i].close * (1 + limitAt(p, ex, bars[k].time)) * 0.995) continue;
         const entry = bars[k].open * (1 + slip), paid = entry * (1 + costs.buyFee);
         let exit = -1;
         for (let j = k + settle; j < bars.length; j++) {
           const b = bars[j], pc0 = bars[j - 1].close;
-          const locked = b.close <= pc0 * (1 - limit) * 1.005 && b.high - b.low <= b.close * 1e-6;
+          const locked = b.close <= pc0 * (1 - limitAt(p, ex, b.time)) * 1.005 && b.high - b.low <= b.close * 1e-6;
           const r = b.close / entry - 1;
           if ((r >= p.takeProfit || r <= -p.stopLoss || j - k >= p.maxHold) && !locked) { exit = j; break; }
         }
