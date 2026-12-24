@@ -33,5 +33,7 @@ fs.readdirSync(path.join(__dirname, '..', 'css')).filter((f) => f !== 'style.css
   const m = new RegExp('body\\.' + c + ' \\.fit-pane \\{([^}]*)\\}').exec(css);
   ok(m && /grid-auto-rows: max-content/.test(m[1]), c + ': .fit-pane có grid-auto-rows: max-content');
 });
+// Khối thu gọn sổ lệnh cho cột phải hẹp phải đứng sau quy tắc gốc .ob-book td (cùng độ ưu tiên), nếu không sẽ không có tác dụng.
+ok(css.indexOf('.ob-trades th { padding-left: 3px') > css.indexOf('.ob-book td, .ob-trades td { padding: 0 6px'), 'thu gọn sổ lệnh (768–1199px) khai báo sau quy tắc gốc');
 if (fail) { console.error(fail + ' lỗi'); process.exit(1); }
 console.log('Tất cả đạt.');

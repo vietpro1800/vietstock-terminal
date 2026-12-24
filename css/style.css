@@ -545,14 +545,6 @@ body:not(.pbpage):not(.fa):not(.hmpage) .panel thead th.bt-sorted { color: var(-
   .chart-main { height: calc(380px + var(--subs-h, 0px)); }
 }
 
-/* Cột phải hẹp (máy tính bảng, máy gập): thu gọn chữ và khoảng cách trong sổ lệnh. */
-@media (min-width: 768px) and (max-width: 1199px) {
-  .ob-book, .ob-trades { font-size: 12px; }
-  .ob-book td, .ob-trades td, .ob-book th, .ob-trades th { padding-left: 3px; padding-right: 3px; }
-  .ob-last { font-size: 19px; }
-  .ob-chg { font-size: 12px; }
-  .fa-side .tabs button { padding: 0 10px; }
-}
 
 
 /* ---------- Sổ lệnh + thảo luận/bảng giá (cột phải dashboard) ---------- */
@@ -588,6 +580,17 @@ body:not(.pbpage):not(.fa):not(.hmpage) .panel thead th.bt-sorted { color: var(-
 .ob-sum div { display: flex; justify-content: space-between; gap: 8px; padding: 4px 6px; background: var(--bg-elev); border-radius: 4px; }
 .ob-sum dt { color: var(--text-dim); }
 .ob-sum dd { margin: 0; font-weight: 600; }
+/* Cột phải hẹp (máy tính bảng, máy gập): thu gọn chữ và khoảng cách trong sổ lệnh. Phải đứng SAU các quy tắc gốc .ob-* ở trên
+   (cùng độ ưu tiên, quy tắc sau thắng); trước đây đặt phía trên nên không có tác dụng, cột KL, M/B bị đẩy ra ngoài ở 1024px. */
+@media (min-width: 768px) and (max-width: 1199px) {
+  .ob-book, .ob-trades { font-size: 12px; }
+  .ob-book td, .ob-trades td, .ob-book th, .ob-trades th { padding-left: 3px; padding-right: 3px; }
+  .ob-trades { font-size: 11px; }
+  .ob-trades th { white-space: nowrap; }
+  .ob-last { font-size: 19px; }
+  .ob-chg { font-size: 12px; }
+  .fa-side .tabs button { padding: 0 10px; }
+}
 .ob-note { margin: 6px 0 0; font-size: 11px; color: var(--text-dim); line-height: 1.5; }
 
 .tabs { display: flex; gap: 2px; margin-bottom: 10px; border-bottom: 1px solid var(--border); }
@@ -2872,7 +2875,7 @@ body.fa .footer { padding: 6px var(--gutter) 14px; }
   body.fa .fa-side { min-height: 0; }
   body.fa .fa-pane { flex: 1; min-height: 0; }
   body.fa .fa-wl { flex: 0 1 38%; min-height: 120px; display: flex; flex-direction: column; overflow: hidden; }
-  body.fa .fa-book { flex: 1 1 62%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+  body.fa .fa-book { flex: 1 1 62%; min-height: 0; display: flex; flex-direction: column; overflow: hidden auto; }
   body.fa #orderbook { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   body.fa .ob-head { margin-bottom: 4px; }
   body.fa .ob-sub { margin-top: 6px; }
@@ -2886,7 +2889,7 @@ body.fa .footer { padding: 6px var(--gutter) 14px; }
   body.fa .news-list { flex: 1; min-height: 0; max-height: none; }
   body.fa .board-scroll { flex: 1; min-height: 0; max-height: none; }
   body.fa .ob-head, body.fa .ob-book, body.fa .ob-sub, body.fa .ob-sum { flex: none; }
-  body.fa .ob-trades-scroll { flex: 1 1 auto; min-height: 0; max-height: none; }
+  body.fa .ob-trades-scroll { flex: 1 1 auto; min-height: 110px; max-height: none; } /* luôn thấy vài dòng khớp lệnh; khung sổ lệnh cuộn khi màn thấp */
   body.fa .ob-book td, body.fa .ob-trades td { height: 26px; }
   body.fa .ob-note { display: none; }
   body.fa .footer { padding: 2px var(--gutter) 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
