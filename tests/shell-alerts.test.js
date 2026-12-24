@@ -63,6 +63,20 @@ test('trang khác sửa danh sách → đọc lại (sự kiện storage)', func
   listeners.storage({ key: 'vst.pricealerts.v1' });
   assert.deepStrictEqual(watched, ['SSI']);
 });
+test('chứng quyền: theo dõi chung luồng, giá nghìn đồng × 1000 so với mức đặt bằng đồng', function () {
+  store['vst.warrants.alerts.v1'] = JSON.stringify([{ id: 'w1', symbol: 'CVHM2628', op: 'gte', value: 1200, created: 1 }]);
+  listeners.storage({ key: 'vst.warrants.alerts.v1' });
+  assert.deepStrictEqual(watched, ['SSI', 'CVHM2628']);
+  const n0 = toasts.length;
+  watchCb({ symbol: 'CVHM2628', price: 1.15, pct: 0 });
+  assert.ok(!JSON.parse(store['vst.warrants.alerts.v1'])[0].firedAt);
+  watchCb({ symbol: 'CVHM2628', price: 1.25, pct: 2 });
+  const w = JSON.parse(store['vst.warrants.alerts.v1'])[0];
+  assert.strictEqual(w.firedPrice, 1250);
+  assert.strictEqual(toasts.length, n0 + 1);
+  assert.ok(/chứng quyền/.test(toasts[toasts.length - 1]));
+  assert.deepStrictEqual(watched, ['SSI'], 'đã báo thì thôi theo dõi');
+});
 (async function () {
   await new Promise((r) => setTimeout(r, 10)); // lượt hỏi giá coin đầu tiên (lúc khởi động) đã chạy
   assert.ok(/BTCUSDT/.test(decodeURIComponent(binanceUrl)), 'hỏi Binance cặp BTCUSDT');
@@ -94,5 +108,5 @@ test('trang khác sửa danh sách → đọc lại (sự kiện storage)', func
   assert.strictEqual(toasts.length, bf + 1);
   assert.ok(/EUR\/USD/.test(toasts[toasts.length - 1]) && /XAU\/USD/.test(toasts[toasts.length - 1]));
   console.log('✓ Forex & Vàng: giá / % vượt mức → báo, ghi firedAt'); n++;
-  console.log(n + '/9 đạt');
+  console.log(n + '/10 đạt');
 })();

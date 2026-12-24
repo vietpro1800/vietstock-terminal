@@ -3,7 +3,7 @@
 // localStorage 'vst.pricealerts.v1' ở mọi trang, kích hoạt bằng VST.priceAlerts.check: ghi firedAt / firedPrice, hiện thông báo
 // trong khung (VST.shell.toast) và thông báo hệ thống nếu đã cho phép (cùng tag 'pa-<id>' với trang Cảnh báo nên không báo hai lần).
 // Đọc lại danh sách khi trang khác sửa (sự kiện 'storage') và mỗi phút. Cảnh báo của trang Coin ('vst.crypto.alerts.v1'):
-// mỗi phút hỏi giá 24h Binance các coin đang chờ; cảnh báo Mỹ ('vst.us.alerts.v1') và Forex & Vàng ('vst.forex.alerts.v1') cũng vậy. Hàm thuần: VST.shellAlerts.pending(list).
+// mỗi phút hỏi giá 24h Binance các coin đang chờ; cảnh báo chứng quyền ('vst.warrants.alerts.v1') theo luồng SSI như cổ phiếu; cảnh báo Mỹ ('vst.us.alerts.v1') và Forex & Vàng ('vst.forex.alerts.v1') cũng vậy. Hàm thuần: VST.shellAlerts.pending(list).
 (function () {
   'use strict';
   const VST = (window.VST = window.VST || {});
@@ -32,6 +32,7 @@
     if (!q || !q.symbol || !(q.price > 0)) return;
     const prev = last[q.symbol];
     last[q.symbol] = q.price;
+    onCwQuote(q, prev);
     const list = load(); // đọc mới mỗi lần: trang khác có thể vừa sửa / bật lại
     const hits = list.filter(function (a) { return a.symbol === q.symbol && PA.check(a, prev, q); });
     if (!hits.length) return;
@@ -209,8 +210,33 @@
   }
   VST.shellAlerts.pollFx = pollFx;
 
+  // ---------- Chứng quyền: cảnh báo của trang CW & Phái sinh ('vst.warrants.alerts.v1', mức giá tính bằng đồng) ----------
+  // Mã CW và mã cơ sở theo dõi chung luồng realtime SSI với cảnh báo cổ phiếu; giá luồng tính bằng nghìn đồng → × 1000.
+  const CW_KEY = 'vst.warrants.alerts.v1';
+  function loadCw() {
+    try { return PA.normalize(JSON.parse(localStorage.getItem(CW_KEY))); } catch (e) { return []; }
+  }
+  function onCwQuote(q, prev) {
+    const list = loadCw();
+    const p = Math.round(q.price * 1000), pp = prev > 0 ? Math.round(prev * 1000) : null;
+    const hits = list.filter(function (a) { return a.symbol === q.symbol && PA.check(a, pp, { price: p }); });
+    if (!hits.length) return;
+    hits.forEach(function (a) { a.firedAt = Date.now(); a.firedPrice = p; });
+    try { localStorage.setItem(CW_KEY, JSON.stringify(list)); } catch (e) { /* bỏ qua */ }
+    const fmtD = (v) => Number(v).toLocaleString('vi-VN');
+    const text = hits.map((a) => a.symbol + ' đã ' + (a.op === 'gte' ? 'lên ' : 'xuống ') + fmtD(p) + ' đồng (mức đặt ' + fmtD(a.value) + ')').join('; ');
+    if (VST.shell && VST.shell.toast) VST.shell.toast('Cảnh báo giá chứng quyền: ' + text);
+    if (window.Notification && Notification.permission === 'granted') {
+      try {
+        const n = new Notification('Cảnh báo giá chứng quyền', { body: text + '.' });
+        n.onclick = function () { try { window.focus(); if (VST.shell && VST.shell.open) VST.shell.open('warrants'); n.close(); } catch (e) { /* bỏ qua */ } };
+      } catch (e) { /* bỏ qua */ }
+    }
+    sync();
+  }
+
   function sync() {
-    const syms = pending(load()).slice(0, PA.MAX);
+    const syms = pending(load()).concat(pending(loadCw())).filter((x, i, a) => a.indexOf(x) === i).slice(0, PA.MAX * 2);
     const key = syms.join(',');
     if (key === watched) return;
     watched = key;
@@ -227,6 +253,6 @@
     pollUs(true);
     pollFx();
     setInterval(function () { sync(); pollCrypto(); pollUs(); pollFx(); }, 60000);
-    window.addEventListener('storage', function (e) { if (e.key === KEY) sync(); });
+    window.addEventListener('storage', function (e) { if (e.key === KEY || e.key === CW_KEY) sync(); });
   })(0);
 })();
