@@ -198,7 +198,7 @@ VST.auth.guard().then(function () {
           '<td class="num">' + pct(p.change) + '</td>' +
           '<td class="dly-sector">' + esc(p.sector) + '</td>' +
           '<td class="num"><b>' + p.score + '</b></td>' +
-          '<td class="dly-by"><span class="dly-tag dly-buy">' + esc(g.short) + '</span>' + also + restNote(p.symbol, state.res.t) + ' ' + esc(p.reasons.join(', ')) + '</td></tr>';
+          '<td class="dly-by"><span class="dly-tag dly-buy">' + esc(g.short) + '</span>' + also + restNote(p.symbol, state.res.t) + ' ' + esc(VST.daily.joinReasons(p.reasons)) + '</td></tr>';
       }).join('');
     }).join('');
     $('tmr-picks').innerHTML = html || '<tr><td colspan="6" class="state-msg is-empty">Chưa có dữ liệu.</td></tr>';

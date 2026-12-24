@@ -153,7 +153,7 @@ VST.auth.guard().then(function (ctx) {
         '<td class="num">' + pct(p.change) + '</td>' +
         '<td class="dly-sector">' + esc(p.sector) + '</td>' +
         '<td class="num"><b>' + p.score + '</b></td>' +
-        '<td class="dly-by">' + tag + ' ' + esc(p.reasons.join(', ')) + '</td></tr>';
+        '<td class="dly-by">' + tag + ' ' + esc(VST.daily.joinReasons(p.reasons)) + '</td></tr>';
     }).join('');
   }
 
