@@ -70,7 +70,8 @@
     const rs = rows(list, quotes);
     body.innerHTML = rs.length ? rs.map(function (r) {
       const d = r.price != null && r.price >= 1000 ? 0 : 2, c = rowCls(r);
-      return '<tr data-sym="' + esc(r.symbol) + '" tabindex="0"><td class="swl-s">' + esc(r.symbol) + '</td>' +
+      const cn = VST.companyNames && VST.companyNames.get(r.symbol);
+      return '<tr data-sym="' + esc(r.symbol) + '" tabindex="0"><td class="swl-s"' + (cn ? ' title="' + esc(cn) + '"' : '') + '>' + esc(r.symbol) + '</td>' +
         '<td class="num ' + c + '">' + fmt(r.price, d) + '</td>' +
         '<td class="num ' + c + '">' + (r.pct == null ? '–' : (r.pct > 0 ? '+' : '') + fmt(r.pct, 2) + '%') + '</td>' +
         '<td class="swl-del-c"><button type="button" class="swl-del" data-del="' + esc(r.symbol) + '" aria-label="Bỏ ' + esc(r.symbol) + ' khỏi danh mục">×</button></td></tr>';
@@ -168,7 +169,10 @@
     try { localStorage.setItem(OPEN_KEY, open ? '1' : '0'); } catch (e) { /* bỏ qua */ }
     const b = document.getElementById('shell-wl-btn');
     if (b) b.setAttribute('aria-pressed', open ? 'true' : 'false');
-    if (open) { list = read(); render(); loadDaily(); live(!document.hidden); } else live(false);
+    if (open) {
+      list = read(); render(); loadDaily(); live(!document.hidden);
+      if (VST.companyNames) VST.companyNames.load().then(function () { if (open) render(); }).catch(function () {}); // tên công ty khi rê chuột vào mã
+    } else live(false);
     try { setTimeout(function () { window.dispatchEvent(new Event('resize')); }, 30); } catch (e) { /* bỏ qua */ }
   }
 

@@ -127,6 +127,11 @@ window.VST = window.VST || {};
   }
 
   // Mã hiển thị (cổ phiếu Mỹ lưu nội bộ khác mã gốc, ví dụ CATUS = CAT).
+  // Tên công ty khi rê chuột vào mã (VST.companyNames, cổ phiếu VN).
+  function nameTip(sym) {
+    const n = VST.companyNames && VST.companyNames.get(sym);
+    return n ? ' title="' + String(n).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])) + '"' : '';
+  }
   function shownSym(sym) { return VST.assets && VST.assets.display ? VST.assets.display(sym) : sym; }
 
   // Màu trần (tím) / sàn (xanh lam) như bảng giá cho cổ phiếu VN (sàn lấy từ VST.universe, giá trần/sàn VST.priceboard);
@@ -146,7 +151,7 @@ window.VST = window.VST || {};
     const cls = limitCls(sym, last.close, prev && prev.close, chg > 0 ? 'up' : chg < 0 ? 'down' : 'ref');
     const sign = chg > 0 ? '+' : '';
     return '<tr data-symbol="' + sym + '" data-i="' + (i || 0) + '" data-px="' + last.close + '" data-chg="' + chg + '" data-pct="' + pct + '">' +
-      '<td class="sym">' + shownSym(sym) + '</td>' +
+      '<td class="sym"' + nameTip(sym) + '>' + shownSym(sym) + '</td>' +
       '<td class="num ' + cls + '">' + VST.fmtPrice(last.close) + '</td>' +
       '<td class="num ' + cls + '">' + sign + VST.fmtPrice(chg) + '</td>' +
       '<td class="num ' + cls + '">' + sign + VST.fmtPct(pct) + '%</td>' +
