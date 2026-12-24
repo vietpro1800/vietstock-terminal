@@ -125,6 +125,16 @@
     return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
   }
 
+  // Tên gọi ngắn của doanh nghiệp để tìm trong tin, không dấu: bỏ các chữ chung ở đầu tên ("CTCP Tập đoàn Hòa Phát" → "hoa phat",
+  // "CTCP Đầu tư Thế Giới Di Động" → "the gioi di dong"). Cần 2 chữ trở lên, hoặc một chữ từ 7 ký tự, để khỏi khớp nhầm; không đủ → null.
+  const GENERIC = /^(ctcp|cong ty|tong cong ty|co phan|cp|tap doan|ngan hang|tmcp|thuong mai|dau tu|tnhh|nhom)\s+/;
+  function brand(name) {
+    let n = fold(name).replace(/[^a-z0-9]+/g, ' ').trim(), prev = '';
+    while (n !== prev) { prev = n; n = n.replace(GENERIC, '').replace(/\s+(ctcp|cong ty co phan|jsc)$/, ''); }
+    // Một chữ chỉ dùng khi đủ dài để là tên riêng ("vingroup", "vietcombank"), không phải âm tiết thường ("nguyen").
+    return (n.split(' ').length >= 2 && n.length >= 6) || n.length >= 7 && n.indexOf(' ') < 0 ? n : null;
+  }
+
   // Khóa gộp tin trùng: cùng link, hoặc cùng tiêu đề (một bài nằm ở nhiều mục / được nhiều nguồn đưa lại).
   // Bỏ giao thức, www, #… và tham số theo dõi utm_*; giữ tham số khác (có báo dùng ?id=…).
   function linkKey(u) {
@@ -168,7 +178,8 @@
       if (sources && !sources.has(it.sourceId)) return false;
       if (!terms.length) return true;
       const text = fold(it.title + ' ' + it.summary + ' ' + it.source);
-      return terms.every((t) => text.indexOf(t) >= 0);
+      // opts.alias(từ) → cụm từ khác cũng tính là khớp (gõ mã "hpg" thì tin ghi "Hòa Phát" cũng ra).
+      return terms.every((t) => text.indexOf(t) >= 0 || (opts.alias ? opts.alias(t) || [] : []).some((a) => a && text.indexOf(a) >= 0));
     });
   }
 
@@ -204,6 +215,6 @@
   VST.reader = {
     toggleSaved: toggleSaved, cleanSaved: cleanSaved, markRead: markRead, SAVED_MAX: SAVED_MAX, READ_MAX: READ_MAX,
     decode: decode, stripHtml: stripHtml, parseDate: parseDate, parseFeed: parseFeed, fromRss2Json: fromRss2Json,
-    tag: tag, fold: fold, merge: merge, filter: filter,
+    tag: tag, fold: fold, brand: brand, merge: merge, filter: filter,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
