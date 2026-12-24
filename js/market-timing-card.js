@@ -143,7 +143,9 @@ window.VST = window.VST || {};
       if (i != null) c.style.left = ((i + 0.5) / n * 100) + '%';
     }
   }
-  function dayKey(t) { return new Date((t + 7 * 3600) * 1000).toISOString().slice(0, 10); }
+  // 'YYYY-MM-DD' giờ VN của mốc Unix giây; nhớ sẵn theo ngày (gọi cho từng nến của ~1.500 mã: new Date + toISOString chậm gấp ~30 lần).
+  const DAY_KEYS = {};
+  function dayKey(t) { const d = Math.floor((t + 25200) / 86400); let s = DAY_KEYS[d]; if (s === undefined) s = DAY_KEYS[d] = new Date(d * 86400000).toISOString().slice(0, 10); return s; }
 
   VST.MarketTimingCard = MarketTimingCard;
 })();
