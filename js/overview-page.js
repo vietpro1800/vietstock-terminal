@@ -74,7 +74,9 @@ VST.auth.guard().then(function (ctx) {
     dates: closedDates, today: function () { const b = state.board; return b ? { date: b.session, rows: boardRows() } : null; },
     onOpen: function (s) { openSymbol(s); window.scrollTo({ top: 0, behavior: 'smooth' }); } }) : null;
   // Sợ hãi & Tham lam (js/fear-greed.js, js/fear-greed-card.js): nến VN-Index + bảng giá toàn thị trường của thẻ MA ở trên.
-  const fgCard = new VST.FearGreedCard({ body: $('ov-fg'), note: $('ov-fg-note'), source: source });
+  // Trong phiên: nến VN-Index của lượt tải mỗi phút + giá realtime SSI, không gọi mạng thêm.
+  const fgCard = new VST.FearGreedCard({ body: $('ov-fg'), note: $('ov-fg-note'), source: source, quoteOf: dayQuote,
+    onBehind: function () { if (!maCard.loading && maCard.at && Date.now() - maCard.at > 300000) maCard.load(); } });
   // Dải định giá VN-Index kiểu Price Bands (js/pe-bands-card.js): nến VN-Index từ 2000 + lịch sử P/E, P/B.
   const valHist = new VST.ValuationHistorySource();
   const vbCard = VST.PeBandsCard ? new VST.PeBandsCard({ body: $('ov-vb'), note: $('ov-vb-note'), source: source, vals: valHist }) : null;
@@ -142,6 +144,7 @@ VST.auth.guard().then(function (ctx) {
     news: new VST.NewsSource(),
     strategies: strategies,
     cfg: cfg,
+    indexLive: function () { return state.bars[cfg.backtest.indexSymbol] || state.bars.VNINDEX || null; },
     onStatus: function (kind, text) { if (state.symbol) setStatus(kind, text); },
     onError: function (msg) { if (state.symbol) showNotice(msg); },
   });
@@ -278,17 +281,19 @@ VST.auth.guard().then(function (ctx) {
   setInterval(function () {
     if (document.hidden) return;
     const live = ov.session(Date.now()).live;
+    // Sau ATC (14:46) và 15:05 tải thêm 1 lần để có giá đóng cửa, kể cả khi trang bị ẩn lúc hết phiên.
     if (live && Date.now() - state.lastLoad >= ocfg.refreshMs) load();
+    else if (closeDue(state.lastLoad) && !(state.failAt > state.lastLoad && Date.now() - state.failAt < 60000)) load();
     // Lần tải trước lỗi hết (ngoài giờ cũng vậy): thử lại mỗi phút đến khi có số liệu.
     else if (state.failAt && state.failAt > state.lastLoad && Date.now() - state.failAt >= 60000) load();
     // Dữ liệu ngày hôm nay của VNDirect thường chỉ có sau giờ đóng cửa → thử lại định kỳ đến khi có.
     else if (state.board && (!state.board.sameDay || state.board.error) && Date.now() - state.board.at >= ocfg.board.refreshMs) loadBoard();
-    symView.tick(live, ocfg.refreshMs);
+    symView.tick(live || closeDue(symView.lastLoad), ocfg.refreshMs);
     if (Date.now() - state.newsAt >= ocfg.news.refreshMs) loadNews(true);
     loadForeign(); // tự bỏ qua nếu chưa tới FOREIGN_REFRESH_MS
     loadTurnover(); // tự bỏ qua nếu chưa tới TURN_REFRESH_MS
     maCard.tick();  // tự bỏ qua nếu chưa tới hạn
-    fgCard.tick();  // nến VN-Index: đọc lại mỗi giờ
+    fgCard.tick();  // nến VN-Index dài: đọc lại mỗi giờ; phiên đang chạy: setIndexLive (mỗi phút) và touch (giá realtime)
     if (vbCard) vbCard.tick();
     if (bavCard) bavCard.tick();
     if (sflCard) sflCard.tick();
@@ -421,6 +426,7 @@ VST.auth.guard().then(function (ctx) {
       watchRealtime();
       loadBoard();
       renderForeign(); // đã có nến VN-Index: đánh dấu phiên thiếu số liệu, phiên đang diễn ra
+      fgCard.setIndexLive(state.bars[cfg.backtest.indexSymbol] || state.bars.VNINDEX); // phiên đang chạy
       fgCard.start(); // 1 lệnh nến VN-Index ~3 năm
       if (vbCard) vbCard.start(); // nến VN-Index từ 2000 + lịch sử P/E, P/B
       if (sflCard) sflCard.start();
@@ -485,7 +491,8 @@ VST.auth.guard().then(function (ctx) {
   function onQuote(q) {
     if (!(q.price > 0)) return;
     if (q.symbol === state.symbol) symView.onQuote(q);
-    state.live[q.symbol] = { price: q.price, change: q.change, totalVol: q.totalVol, foreign: q.foreign || null };
+    state.live[q.symbol] = { price: q.price, change: q.change, totalVol: q.totalVol, foreign: q.foreign || null, at: Date.now() };
+    fgCard.touch();
     if (state.radarSyms.indexOf(q.symbol) >= 0) {
       const now = Date.now();
       const sess = ov.session(now);
@@ -749,6 +756,23 @@ VST.auth.guard().then(function (ctx) {
     const b = state.board;
     const r = b && b.sameDay && maCard.pending && b.date === maCard.pending ? b.rows[sym] : null;
     return r && r.vol > 0 && r.close > 0 ? r.close : null;
+  }
+
+  // Giá phiên `date` cho thẻ Sợ hãi & Tham lam: { price, ref } | null (chưa khớp). Realtime SSI chỉ tính tin nhận từ 9:00 của đúng ngày đó
+  // (tin nhận trước giờ mở cửa còn mang giá phiên trước); không có thì giá cả sàn cùng ngày.
+  function dayQuote(sym, date) {
+    const q = state.live[sym];
+    if (q && q.price > 0 && q.totalVol > 0 && q.at >= Date.parse(date + 'T09:00:00+07:00')) return { price: q.price, ref: q.change != null ? q.price - q.change : null };
+    const b = state.board;
+    const r = b && b.sameDay && b.date === date ? b.rows[sym] : null;
+    return r && r.vol > 0 && r.close > 0 ? { price: r.close, ref: r.ref } : null;
+  }
+
+  // Lần tải gần nhất (ms) còn trước giờ chốt giá của hôm nay (14:46, 15:05 giờ VN) mà nay đã qua giờ đó.
+  function closeDue(last) {
+    const now = Date.now(), H = 3600000, d0 = Math.floor((now + 7 * H) / (24 * H)) * 24 * H - 7 * H;
+    if (!last || (VST.marketClock && !VST.marketClock.isTradingDay(now))) return false;
+    return [886, 905].some((m) => now >= d0 + m * 60000 && last < d0 + m * 60000);
   }
 
   // Các phiên đã đóng cửa theo nến VN-Index ('YYYY-MM-DD', cũ → mới).

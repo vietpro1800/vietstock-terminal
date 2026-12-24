@@ -18,6 +18,8 @@
 // VN-Index 20 phiên. Cùng cách chấm (phân vị 250 phiên của chính mã), cùng 5 mức.
 // Lịch sử dài (3 năm, 5 năm, toàn bộ): thành phần VN-Index / một mã có lịch sử từ năm 2000; 3 thành phần toàn thị trường chỉ có trong
 // khoảng của kho giá (~330 phiên) → các phiên cũ hơn tính trên những thành phần có điểm (≥ minComps), số thành phần ghi ở n[i].
+// Phiên đang diễn ra: nến VN-Index hôm nay (KL quy ra ước tính cả phiên) + một cột giá realtime ghép vào cuối BẢN SAO bảng giá (withLive,
+// không đụng kho giá đóng cửa). Chưa nhận đủ giá realtime thì 3 thành phần toàn thị trường giữ nguyên số phiên trước (input.held).
 // Giá cổ phiếu: bảng giá đóng cửa theo lịch phiên (VST.MaBreadthSource: { dates, syms: { mã: { ex, c: [giá | null] } } }),
 // phiên không khớp giữ giá trước; mã không khớp 20 phiên liền không tính (như thẻ Mã trên đường MA).
 window.VST = window.VST || {};
@@ -65,6 +67,7 @@ window.VST = window.VST || {};
     minComps: 3,     // cần ít nhất ngần này thành phần để có chỉ số
     maLen: 125, volLen: 20, volAvg: 50, volumeLen: 20, sumLen: 10, hiLoLen: 250, breadthMa: 50, stale: 20,
     annual: 252, rsiLen: 14, relLen: 20,
+    refDiff: 0.015, minLive: 100, liveShare: 0.3, // giá trong phiên (withLive): ngưỡng lệch tham chiếu, số mã tối thiểu có giá realtime
   };
   const GAUGE_BOUNDS = [0, 25, 45, 56, 76, 100];
 
@@ -119,7 +122,7 @@ window.VST = window.VST || {};
     return s / k;
   }
 
-  // Nến ngày VN-Index (đã bỏ phiên đang diễn ra) → { dates, close, vix (biến động 20 phiên năm hóa, %), raw: { momentum, vol, volume } }.
+  // Nến ngày VN-Index (nến cuối có thể là phiên đang diễn ra) → { dates, close, vix (biến động 20 phiên năm hóa, %), raw: { momentum, vol, volume } }.
   function indexRaw(bars, o) {
     o = Object.assign({}, DEFAULTS, o);
     const list = (bars || []).filter((b) => b && b.close > 0).slice().sort((a, b) => a.time - b.time);
@@ -160,6 +163,57 @@ window.VST = window.VST || {};
       volume.push(tot > 0 ? up / tot * 100 : null);
     }
     return { dates: dates, close: close, volu: volu, vix: vix, vixAvg: vixAvg, raw: { momentum: momentum, vol: vol, volume: volume } };
+  }
+
+  // Ghép giá realtime của phiên `date` vào cuối bản sao bảng giá. quoteOf(mã) → { price, ref } | null (null = hôm nay chưa khớp).
+  // ref (tham chiếu) lệch giá đóng cửa trước > 1,5% ở HOSE/HNX = chia tách / cổ tức → quy giá về cùng gốc với kho (UPCoM tham chiếu
+  // là giá bình quân nên bỏ qua). → { store, priced (số mã có giá), ok (đủ mã để tính: ≥ minLive và ≥ liveShare số mã khớp phiên trước) }.
+  function withLive(store, date, quoteOf, o) {
+    o = Object.assign({}, DEFAULTS, o);
+    const syms = {};
+    const D = store.dates.length;
+    let priced = 0, traded = 0;
+    Object.keys(store.syms).forEach(function (s) {
+      const x = store.syms[s], c = x.c;
+      if (c[D - 1] > 0) traded++;
+      const q = quoteOf ? quoteOf(s) : null;
+      let p = q && q.price > 0 ? +q.price : null;
+      if (p) {
+        priced++;
+        if (q.ref > 0 && String(x.ex).toLowerCase() !== 'upcom') {
+          let last = 0;
+          for (let i = D - 1; i >= 0 && !last; i--) if (c[i] > 0) last = +c[i];
+          if (last && Math.abs(q.ref / last - 1) > o.refDiff) p = p * last / q.ref;
+        }
+      }
+      syms[s] = { ex: x.ex, c: c.concat(p) };
+    });
+    return { store: { dates: store.dates.concat(date), syms: syms }, priced: priced, ok: priced >= Math.max(o.minLive, traded * o.liveShare) };
+  }
+
+  // Ghép nến gần nhất (tail) vào dãy nến dài (base): cùng ngày lấy nến có KL lớn hơn (KL phiên chỉ tăng), ngày mới hơn thì nối thêm.
+  function mergeBars(base, tail) {
+    if (!base || !base.length) return tail || [];
+    if (!tail || !tail.length) return base;
+    const out = base.slice();
+    let last = dateKey(out[out.length - 1].time);
+    tail.forEach(function (b) {
+      if (!b || !(b.close > 0)) return;
+      const d = dateKey(b.time);
+      if (d === last) { if ((+b.volume || 0) >= (+out[out.length - 1].volume || 0)) out[out.length - 1] = b; }
+      else if (d > last) { out.push(b); last = d; }
+    });
+    return out;
+  }
+
+  // Nhãn của phiên chưa chốt theo giờ VN. at = lúc nhận giá gần nhất (ms).
+  function liveNote(date, now, at) {
+    const m = Math.floor((now / 60000 + 420) % 1440);
+    const d = date.slice(8, 10) + '/' + date.slice(5, 7);
+    if (dateKey(now / 1000) !== date || m >= 885) return 'Phiên ' + d + ' · tạm tính, chờ giá chốt';
+    if (m >= 690 && m < 780) return 'Nghỉ trưa ' + d + ' · tạm tính';
+    const t = new Date((at || now) + 7 * 3600000).toISOString().slice(11, 16);
+    return 'Đang chạy ' + d + ' · ' + t;
   }
 
   // Bảng giá đóng cửa toàn thị trường → đếm mỗi phiên: { dates, adv, dec, hi, lo, hiLoN (số mã đủ 250 phiên), up50, n50 }.
@@ -240,7 +294,8 @@ window.VST = window.VST || {};
     return { strength: strength, breadth: breadth, ma50: ma50 };
   }
 
-  // Tổng hợp. input = { index: nến ngày VN-Index (không có phiên đang diễn ra), store: bảng giá toàn thị trường | null }
+  // Tổng hợp. input = { index: nến ngày VN-Index (nến cuối có thể là phiên đang diễn ra), store: bảng giá toàn thị trường | null,
+  //   held: 'YYYY-MM-DD' | null = phiên cuối của bảng giá chưa đủ giá realtime → 3 thành phần toàn thị trường giữ số phiên trước }
   // → { dates, value: [0–100 | null], n: [số thành phần], comps: { id: { raw, score } }, vix, vixAvg, close, counts, partial, components, label }.
   // Lịch = hợp lịch VN-Index và lịch bảng giá, đến phiên cuối của bảng giá: phiên trước bảng giá chỉ có 3 thành phần VN-Index (n = 3).
   // Không có bảng giá → chỉ 3 thành phần VN-Index, partial = true. marketFrom = phiên đầu có điểm thành phần toàn thị trường
@@ -257,6 +312,8 @@ window.VST = window.VST || {};
     if (store) {
       counts = marketCounts(store, o);
       mRaw = marketRaw(counts, o);
+      const L = counts.dates.length - 1;
+      if (input.held && L > 0 && counts.dates[L] === input.held) Object.keys(mRaw).forEach((k) => { mRaw[k][L] = mRaw[k][L - 1]; });
       COMPONENTS.filter((c) => c.src === 'market').forEach(function (c) { mScore[c.id] = scoreSeries(mRaw[c.id], o, c.invert); });
       counts.dates.forEach((d, j) => { mAt[d] = j; });
       // Không vượt phiên cuối của bảng giá (bảng giá có thể chậm hơn VN-Index 1 phiên: giữ đủ 6 thành phần cho phiên mới nhất).
@@ -311,7 +368,7 @@ window.VST = window.VST || {};
     return out;
   }
 
-  // Bản một mã. input = { bars: nến ngày của mã (không có phiên đang diễn ra), index: nến ngày VN-Index | null, symbol, isIndex }
+  // Bản một mã. input = { bars: nến ngày của mã (nến cuối có thể là phiên đang diễn ra), index: nến ngày VN-Index | null, symbol, isIndex }
   // → cùng dạng kết quả với compute (components = SYMBOL_COMPONENTS, label = mã, counts = null, partial = false).
   // isIndex = mã chính là VN-Index → bỏ thành phần so với VN-Index (luôn 0).
   function computeSymbol(input, opts) {
@@ -425,6 +482,6 @@ window.VST = window.VST || {};
   VST.fearGreed = {
     LEVELS: LEVELS, COMPONENTS: COMPONENTS, SYMBOL_COMPONENTS: SYMBOL_COMPONENTS, DEFAULTS: DEFAULTS, GAUGE_BOUNDS: GAUGE_BOUNDS,
     level: level, pctRank: pctRank, scoreSeries: scoreSeries, indexRaw: indexRaw, marketCounts: marketCounts,
-    marketRaw: marketRaw, compute: compute, computeSymbol: computeSymbol, rsi: rsi, buckets: buckets, at: at, describe: describe, dateKey: dateKey,
+    marketRaw: marketRaw, compute: compute, computeSymbol: computeSymbol, rsi: rsi, buckets: buckets, at: at, withLive: withLive, mergeBars: mergeBars, liveNote: liveNote, describe: describe, dateKey: dateKey,
   };
 })();
