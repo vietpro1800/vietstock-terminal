@@ -958,7 +958,12 @@ VST.auth.guard().then(function (ctx) {
   }
 
   function addCompare(raw) {
-    const sym = canonical(String(raw || '').trim().toUpperCase());
+    let sym = canonical(String(raw || '').trim().toUpperCase());
+    // Gõ tên công ty ("hoa phat") khi chữ gõ không phải mã đã biết → mã khớp, như ô thêm mã của Danh mục theo dõi.
+    if (VST.universe && VST.universe.info && !VST.universe.info[sym] && !assetOf(sym) && VST.companyNames) {
+      const byName = VST.companyNames.find(raw, VST.universe.info);
+      if (byName) sym = byName;
+    }
     const msg = $('cmp-panel').querySelector('.cmp-note');
     if (!SYMBOL_RE.test(sym)) { msg.textContent = 'Mã không hợp lệ.'; return false; }
     if (sym === cur().symbol) { msg.textContent = sym + ' là mã đang xem.'; return false; }
