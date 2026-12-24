@@ -112,7 +112,9 @@ VST.auth.guard().then(function (ctx) {
       this.setAttribute('aria-expanded', String(!f.hidden));
       if (!f.hidden) { $('tp-pick-input').value = ''; $('tp-pick-input').focus(); if (VST.companyNames) VST.companyNames.load().catch(function () {}); }
     });
-    $('tp-pick-list').innerHTML = group.symbols.concat(VST.config.boardSymbols || [])
+    // Gợi ý: mã trong Danh mục theo dõi chung trước, rồi VN30 và mã mặc định.
+    const mineVn = VST.watchStore ? VST.watchStore.vnOnly(VST.watchStore.list(), VST.universe && VST.universe.info) : [];
+    $('tp-pick-list').innerHTML = mineVn.concat(group.symbols, VST.config.boardSymbols || [])
       .filter((s, i, a) => a.indexOf(s) === i).map((s) => '<option value="' + esc(s) + '">').join('');
     $('tp-pick').addEventListener('submit', function (e) {
       e.preventDefault();
