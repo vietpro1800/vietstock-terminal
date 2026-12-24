@@ -61,6 +61,8 @@ VST.auth.guard().then(function (ctx) {
   buildIndexCards();
   buildControls();
   showGroup();
+  // Tên công ty (rê chuột vào mã, hộp chi tiết): tải nền một lần / 7 ngày.
+  if (VST.companyNames) VST.companyNames.load().then(function () { table.refreshNames(); if (state.detail) renderDetail(); }).catch(function () {});
   setInterval(tick, cfg.refreshMs);
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden && Date.now() - state.lastRefresh >= cfg.refreshMs) refreshAll();
@@ -337,7 +339,7 @@ VST.auth.guard().then(function (ctx) {
     d.querySelector('[data-act="pin"]').textContent = pinned ? 'Bỏ khỏi danh mục' : 'Thêm vào danh mục';
     d.querySelector('.pbd-live').innerHTML =
       '<div class="pbd-head"><div class="pbd-title"><b class="pbd-sym">' + esc(s) + '</b><span class="pbd-ex">' + (EXN[r.exchange] || '') + '</span>' +
-      (info ? '<small>' + esc(info.industry) + '</small>' : '') + '</div>' +
+      (info ? '<small>' + esc((VST.companyNames && VST.companyNames.get(s) ? VST.companyNames.get(s) + ' · ' : '') + info.industry) + '</small>' : '') + '</div>' +
       '<div class="pbd-nav"><button type="button" class="pbd-x" data-act="prev" title="Mã phía trên trong bảng (phím ↑)" aria-label="Mã phía trên">‹</button>' +
       '<button type="button" class="pbd-x" data-act="next" title="Mã phía dưới trong bảng (phím ↓)" aria-label="Mã phía dưới">›</button>' +
       '<button type="button" class="pbd-x" data-act="close" aria-label="Đóng">×</button></div></div>' +
