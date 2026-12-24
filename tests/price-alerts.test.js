@@ -44,5 +44,13 @@ test('describe: câu ngắn tiếng Việt', function () {
   eq(A.describe(A.clean({ symbol: 'HPG', op: 'pctDown', value: 3 })), 'HPG Giảm từ 3,00%');
 });
 
+test('inThousands: gõ theo đồng thì đổi ra nghìn đồng, còn lại giữ nguyên', () => {
+  const g = (v, op) => A.clean({ symbol: 'HPG', op: op || 'gte', value: v });
+  eq(A.inThousands(g(25400), 25.4), 25.4); eq(A.inThousands(g(27000), 25.4), 27); eq(A.inThousands(g(26350), 25.4), 26.35);
+  eq(A.inThousands(g(27), 25.4), null); eq(A.inThousands(g(500), 25.4), null); // 500 nghìn: xa nhưng không phải gõ theo đồng
+  eq(A.inThousands(g(1300), 1290), null); // chỉ số, phái sinh: điểm, giá đã lớn
+  eq(A.inThousands(g(25400), null), null); eq(A.inThousands(g(5, 'pctUp'), 0.004), null);
+  eq(A.inThousands(g(90000), 25.4), null); // 90 nghìn so với 25,4: không đoán
+});
 console.log('\n' + pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);

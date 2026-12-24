@@ -433,6 +433,8 @@ VST.auth.guard().then(function (ctx) {
         msg.hidden = false; msg.textContent = a.symbol + ' không có giá realtime theo mã trên bảng giá SSI (chỉ cảnh báo được cổ phiếu niêm yết).'; return;
       }
       if (state.alerts.length >= PA.MAX) { msg.hidden = false; msg.textContent = 'Tối đa ' + PA.MAX + ' cảnh báo giá.'; return; }
+      const k = MK ? null : PA.inThousands(a, state.prices[a.symbol]); // cổ phiếu VN gõ theo đồng (25400 khi giá 25,4) → nghìn đồng
+      if (k != null) a.value = k;
       msg.hidden = true;
       state.alerts.unshift(a);
       saveAlerts();
