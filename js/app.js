@@ -218,12 +218,15 @@ VST.auth.guard().then(function (ctx) {
       cfg.derivatives.contracts.map((c) => '<option value="' + c.symbol + '" label="' + esc(c.name) + '">').join('');
     // Ô tìm mã kiểu TradingView: mọi cổ phiếu, chỉ số, phái sinh, Forex, hàng hóa, coin (js/symbol-search.js).
     if (VST.SymbolSearch) {
-      VST.SymbolSearch.attach($('symbol-input'), {
-        catalog: () => VST.assets.catalog({ universe: VST.universe, derivatives: cfg.derivatives.contracts }),
+      const names = () => (VST.companyNames ? VST.companyNames.all() : null);
+      const ss = VST.SymbolSearch.attach($('symbol-input'), {
+        catalog: () => VST.assets.catalog({ universe: VST.universe, derivatives: cfg.derivatives.contracts, names: names() }),
         popular: () => [].concat(state.recent || [], cfg.boardSymbols || []),
         onPick: function (sym) { $('symbol-input').blur(); selectSymbol(canonical(sym)); },
         loadCrypto: () => source.global.cryptoList(),
       });
+      // Tên công ty để tìm mã theo tên ("hoa phat" → HPG): tải nền một lần / 7 ngày.
+      if (VST.companyNames && ss) VST.companyNames.load().then(() => ss.refresh()).catch(() => {});
     }
     $('symbol-form').addEventListener('submit', function (e) {
       e.preventDefault();

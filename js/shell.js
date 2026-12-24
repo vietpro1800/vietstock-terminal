@@ -1248,6 +1248,17 @@
     }
   }
 
+  // Tên công ty cho ô tìm nhanh (VST.companyNames trong data.js): lần đầu mở ô thì tải nền, xong vẽ lại kết quả.
+  let namesAsked = false;
+  function paletteNames() {
+    if (!VST.companyNames) return null;
+    if (!namesAsked) {
+      namesAsked = true;
+      VST.companyNames.load().then(function () { if (!$('shell-palette').hidden && $('palette-input').value.trim()) renderPalette(true); }).catch(function () {});
+    }
+    return VST.companyNames.all();
+  }
+
   function renderPalette(keepScroll) {
     const uni = VST.universe;
     pal.items = VST.palette.search($('palette-input').value, {
@@ -1256,6 +1267,7 @@
       recent: paletteRecent().filter((r) => r.kind === 'symbol' || (r.id !== current && allowed.some((p) => p.id === r.id))),
       pages: allowed.filter((p) => p.id !== current),
       symbols: uni ? uni.all : [],
+      names: paletteNames(),
       derivatives: VST.config.derivatives.contracts.map((c) => c.symbol),
       popular: popularSymbols(),
       max: 8,

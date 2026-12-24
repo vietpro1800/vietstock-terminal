@@ -4,6 +4,7 @@
 //   - Gõ mã (chữ/số): mã khớp đầu → mỗi mã 2 lệnh "Đồ thị kỹ thuật" và "Phân tích mã"; thứ tự: mã khớp đúng,
 //     mã phổ biến (popular: VN30, danh mục theo dõi…), mã ngắn hơn, A→Z.
 //   - Gõ chữ: trang có nhãn/mô tả chứa từ khóa (không dấu, không phân biệt hoa thường).
+//   - Gõ tên công ty (src.names: { MÃ: tên }, từ 2 ký tự): tối đa 4 mã khớp tên, gợi ý là tên công ty.
 // Mỗi kết quả: { kind: 'page' | 'symbol' | 'cmd', id, label, hint, url | cmd } — 'cmd' = lệnh của khung (src.commands), gõ ">" để chỉ tìm lệnh.
 // — url là đường dẫn trang con (VST.nav.open / VST.shell.open).
 (function (root) {
@@ -71,6 +72,24 @@
       hits.slice(0, 3).forEach(function (s, i) {
         out.push({ kind: 'symbol', id: s, label: s, hint: 'Đồ thị kỹ thuật', url: 'dashboard.html?symbol=' + encodeURIComponent(s) });
         if (i === 0) out.push({ kind: 'symbol', id: s, label: s, hint: 'Phân tích mã', url: 'dashboard.html?symbol=' + encodeURIComponent(s) + '&tab=analysis' });
+      });
+    }
+    // Tên công ty (src.names: { MÃ: tên }): từ 2 ký tự, khớp đầu một từ của tên (không dấu) hoặc chứa cụm từ 3 ký tự trở lên.
+    if (q.length >= 2 && src.names) {
+      const have = {};
+      out.forEach((x) => { if (x.kind === 'symbol') have[x.id] = true; });
+      const pop = {};
+      (src.popular || []).forEach((s) => { pop[s] = true; });
+      const hits = [];
+      Object.keys(src.names).forEach(function (sym) {
+        if (have[sym]) return;
+        const n = fold(src.names[sym]);
+        const sc = n.indexOf(q) === 0 ? 3 : n.split(/[\s,.()\-]+/).some((w) => w.indexOf(q) === 0) ? 2 : q.length >= 3 && n.indexOf(q) >= 0 ? 1 : 0;
+        if (sc) hits.push({ sym: sym, s: sc + (pop[sym] ? 0.5 : 0) });
+      });
+      hits.sort((a, b) => b.s - a.s || (a.sym < b.sym ? -1 : 1));
+      hits.slice(0, 4).forEach(function (h) {
+        out.push({ kind: 'symbol', id: h.sym, label: h.sym, hint: src.names[h.sym], url: 'dashboard.html?symbol=' + encodeURIComponent(h.sym) });
       });
     }
     pages.map((p) => ({ p: p, s: pageScore(p, q) })).filter((x) => x.s > 0)

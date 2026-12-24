@@ -528,8 +528,13 @@ window.VST = window.VST || {};
       const kind = this.kind();
       const info = VST.universe && VST.universe.info[sym];
       $('ov-s-sym').textContent = sym;
+      const cn = kind === 'stock' && VST.companyNames ? VST.companyNames.get(sym) : null;
+      if (kind === 'stock' && !cn && VST.companyNames && !this.namesAsked) {
+        this.namesAsked = true; // tên công ty: tải nền một lần, xong vẽ lại tiêu đề
+        VST.companyNames.load().then(() => { if (this.symbol === sym && VST.companyNames.get(sym)) this.renderHead(); }).catch(() => {});
+      }
       $('ov-s-info').textContent = kind === 'index' ? 'Chỉ số' : kind === 'deriv' ? 'Hợp đồng tương lai VN30'
-        : info ? info.exchange.toUpperCase() + ' · ' + info.industry : '';
+        : info ? (cn ? cn + ' · ' : '') + info.exchange.toUpperCase() + ' · ' + info.industry : '';
       $('ov-s-live').hidden = !this.rt;
       const rs = kind === 'stock' && VST.RsRatingCard ? VST.RsRatingCard.saved(this.symbol) : null, rsEl = $('ov-s-rs');
       if (rsEl) { rsEl.hidden = !rs; if (rs) rsEl.innerHTML = 'RS <b class="' + (rs.rs >= 80 ? 'up' : rs.rs < 40 ? 'down' : 'ref') + '">' + rs.rs + '</b>'; }
