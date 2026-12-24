@@ -76,7 +76,9 @@ VST.auth.guard().then(function (ctx) {
   // Sợ hãi & Tham lam (js/fear-greed.js, js/fear-greed-card.js): nến VN-Index + bảng giá toàn thị trường của thẻ MA ở trên.
   // Trong phiên: nến VN-Index của lượt tải mỗi phút + giá realtime SSI, không gọi mạng thêm.
   const fgCard = new VST.FearGreedCard({ body: $('ov-fg'), note: $('ov-fg-note'), source: source, quoteOf: dayQuote,
-    onBehind: function () { if (!maCard.loading && maCard.at && Date.now() - maCard.at > 300000) maCard.load(); } });
+    onBehind: function () { if (!maCard.loading && maCard.at && Date.now() - maCard.at > 300000) maCard.load(); },
+    // Điểm đổi (thêm thành phần, giá mới): viết lại bản tin để mục "Tâm lý thị trường" cùng số với thẻ.
+    onResult: function () { setTimeout(function () { if (bulCard && state.board) bulCard.update(); }, 0); } });
   // Dải định giá VN-Index kiểu Price Bands (js/pe-bands-card.js): nến VN-Index từ 2000 + lịch sử P/E, P/B.
   const valHist = new VST.ValuationHistorySource();
   const vbCard = VST.PeBandsCard ? new VST.PeBandsCard({ body: $('ov-vb'), note: $('ov-vb-note'), source: source, vals: valHist }) : null;
