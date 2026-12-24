@@ -228,7 +228,7 @@ VST.auth.guard().then(function (ctx) {
   function togglePin(s) {
     state.watchlist = WS.list(); // đọc lại: trang khác có thể vừa sửa danh mục
     const i = state.watchlist.indexOf(s);
-    if (i < 0 && !WS.hasRoom(state.watchlist)) { showNotice('Danh mục đã đủ ' + WS.MAX + ' mã. Bỏ bớt mã rồi thêm ' + s + '.'); return; }
+    if (i < 0 && !WS.hasRoom(state.watchlist)) { showNotice('Danh mục đã đủ ' + WS.MAX + ' mã. Bỏ bớt mã rồi thêm ' + s + '.'); return false; }
     if (i >= 0) state.watchlist.splice(i, 1); else state.watchlist.unshift(s);
     WS.save(state.watchlist);
     if (state.group !== 'mine') { table.refreshPins(); return; }
@@ -408,7 +408,9 @@ VST.auth.guard().then(function (ctx) {
         '<button type="button" class="btn btn-sm" data-act="pin"></button></div>';
       renderDetailAlerts();
     }
-    d.querySelector('[data-act="pin"]').textContent = pinned ? 'Bỏ khỏi danh mục' : 'Thêm vào danh mục';
+    const pinBtn = d.querySelector('[data-act="pin"]'), full = !pinned && !WS.hasRoom(state.watchlist);
+    pinBtn.textContent = pinned ? 'Bỏ khỏi danh mục' : full ? 'Danh mục đã đủ ' + WS.MAX + ' mã' : 'Thêm vào danh mục';
+    pinBtn.disabled = full;
     d.querySelector('.pbd-live').innerHTML =
       '<div class="pbd-head"><div class="pbd-title"><b class="pbd-sym">' + esc(s) + '</b><span class="pbd-ex">' + (EXN[r.exchange] || '') + '</span>' +
       (info ? '<small>' + esc((VST.companyNames && VST.companyNames.get(s) ? VST.companyNames.get(s) + ' · ' : '') + info.industry) + '</small>' : '') + '</div>' +
@@ -493,7 +495,11 @@ VST.auth.guard().then(function (ctx) {
       else if (b.dataset.act === 'prev' || b.dataset.act === 'next') stepDetail(b.dataset.act === 'next' ? 1 : -1);
       else if (b.dataset.act === 'chart') { d.close(); VST.nav.open('dashboard.html?symbol=' + encodeURIComponent(s)); }
       else if (b.dataset.act === 'overview') { d.close(); VST.nav.open('overview.html?symbol=' + encodeURIComponent(s)); }
-      else if (b.dataset.act === 'pin') { togglePin(s); if (table.detail(s)) renderDetail(); else d.close(); }
+      else if (b.dataset.act === 'pin') {
+        // Danh mục đầy: báo ngay trên nút (thông báo của trang nằm dưới hộp chi tiết).
+        if (togglePin(s) === false) { renderDetail(); return; }
+        if (table.detail(s)) renderDetail(); else d.close();
+      }
     });
     d.addEventListener('click', function (e) {
       const del = e.target.closest('[data-alert-del]');
