@@ -74,7 +74,7 @@
       const f = r.row, T = VST.strategyFacts;
       const hs = heldState(s, f, r.thin, b);
       out.innerHTML = head + '<p class="lab-ck-verdict ' + r.head.cls + '">' + esc(r.head.title) + '</p><p class="lab-lead">' + esc(r.head.text) + '</p>' +
-        (hs ? '<p class="lab-lead">Đang nắm, lãi lỗ so với giá vốn <b class="' + F.cls(hs.pnl) + '">' + F.signed(hs.pnl, 1) + '</b>. ' + (hs.sell ? '<b class="down">Chạm luật bán:</b> ' + esc(hs.why) + '.' : '<b class="up">Còn giữ được</b> theo luật bán khi điểm dưới 70 hoặc lỗ hơn 7%.') + (!hs.sell && E.isBuy(f.kind) ? ' ' + esc(E.addMore(hs.pnl).text) : '') + '</p>' : '') +
+        (hs ? '<p class="lab-lead">Đang nắm, lãi lỗ so với giá vốn <b class="' + F.cls(hs.pnl) + '">' + F.signed(hs.pnl, 1) + '</b>. ' + (hs.sell ? '<b class="down">Chạm luật bán:</b> ' + esc(hs.why) + '.' : hs.near ? '<b class="ref">Sắp chạm luật bán:</b> ' + esc(hs.near) + '. Bán khi điểm dưới 70 hoặc lỗ hơn 7%.' : '<b class="up">Còn giữ được</b> theo luật bán khi điểm dưới 70 hoặc lỗ hơn 7%.') + (!hs.sell && E.isBuy(f.kind) ? ' ' + esc(E.addMore(hs.pnl).text) : '') + '</p>' : '') +
           '<div class="lab-kpis lab-ck-kpis"><div class="lab-kpi lab-ck-score"><span>Điểm so với cả thị trường</span><b>' + f.score + '</b><small>' + (f.prev != null ? 'phiên trước ' + f.prev : 'trên thang 100') + '</small></div>' +
           E.PARTS.map(function (p) { const v = f.parts[p.id]; return '<div class="lab-kpi" title="' + esc(p.desc) + '"><span>' + esc(p.label) + '</span><b>' + v + '</b><div class="lab-hb-t"><i style="width:' + v + '%;background:' + (v >= 70 ? 'var(--up)' : v >= 40 ? 'var(--ref)' : 'var(--down)') + '"></i></div></div>'; }).join('') + '</div>' +
           '<p class="lab-note">' + esc(D.joinReasons(E.reasons(f))) + '.' + (r.why ? ' <b>Vì sao chưa có điểm mua:</b> ' + esc(r.why) : '') + '</p><div class="lab-row lab-ck-act"><button type="button" class="btn btn-sm" data-go="risk">Tính khối lượng, mức cắt lỗ</button><button type="button" class="btn btn-sm" data-go="event">Tiền lệ của mã</button><button type="button" class="btn btn-sm" data-r="chart">Đồ thị</button>' + breakBtn(s, f, b) + '</div></div>' +
@@ -128,7 +128,7 @@
     // Mã đang nắm: có chạm luật bán không → { sell, why, pnl } | null.
     function heldState(s, row, thin, bars) {
       const J = VST.journalHolds, p = J && J.get && J.get() && J.get()[s]; if (!p || !(p.side > 0) || !(p.avgFee > 0) || !bars || !bars.length) return null;
-      const pnl = bars[bars.length - 1].close / p.avgFee - 1; return Object.assign(E.sellCheck(row && !thin ? row.score : null, pnl), { pnl: pnl });
+      const pnl = bars[bars.length - 1].close / p.avgFee - 1; return Object.assign(E.sellCheck(row && !thin ? row.score : null, pnl), { pnl: pnl, near: E.sellNear(row && !thin ? row.score : null, pnl) });
     }
 
     // Hai chiến lược tốt nhất khi đo lại trên chính mã này, từ khi có dữ liệu.

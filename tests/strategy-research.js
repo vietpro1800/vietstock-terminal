@@ -940,6 +940,26 @@
             for (const v of [['chờ vượt đỉnh, cách dưới 3%', (r) => r.kind === 'near'], ['chờ vượt đỉnh, ưu tiên từ 50', (r) => r.kind === 'near' && r.prio >= 50], ['chờ vượt đỉnh, ưu tiên dưới 50', (r) => r.kind === 'near' && r.prio < 50], ['từ 80 điểm, cách đỉnh trên 5%', (r) => r.score >= 80 && r.f.brk20 < -0.05], ['từ 80 điểm, cách đỉnh trên 5%, ưu tiên từ 50', (r) => r.score >= 80 && r.f.brk20 < -0.05 && r.prio >= 50]]) await run(v[0], v[1], EX, 10, { late: 2 });
             return;
           }
+          // money=19: đang nắm một điểm mua thì điểm và lãi lỗ hiện tại báo trước việc chạm luật bán ra sao: tỷ lệ chạm trong 1, 3, 5 phiên và lãi còn lại từ giờ tới lúc bán.
+          if (q.get('money') === '19') {
+            const C = {}, put = (k, z, d, y) => { const c = (C[k] = C[k] || [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0]])[z]; c[0]++; [1, 3, 5].forEach((n, i) => { if (d <= n) c[i + 1]++; }); c[4] += y; }; let c19 = 0;
+            for (const s of P.syms) {
+              const b = bars[s]; let i = 0;
+              while (i < b.length - 4) {
+                const pm0 = pt.get(A.day(b[i].time)), r = pm0 && pm0.get(s); if (!r || r.time < opts.from || !(r.kind === 'retest' || (r.f.brk20 > 0 && r.score >= 80)) || !(b[i + 1].open > 0)) { i++; continue; }
+                const e = b[i + 1].open, D = []; let out = 0;
+                for (let j = i + 1; j < b.length - 1; j++) { if (Math.abs(b[j].close / b[j - 1].close - 1) > 0.25) break; const pm = pt.get(A.day(b[j].time)), w = pm && pm.get(s), g = b[j].close / e - 1; if (j >= i + 3 && ((w && w.score < 70) || g < -0.07)) { out = j; break; } if (j >= i + 2 && w) D.push([j, w.score, g, w.prev]); }
+                if (!out) { i = i + 3; continue; }
+                D.forEach((x) => { const z = b[x[0]].time >= opts.cut ? 1 : 0, d = out - x[0], y = b[out + 1].open / b[x[0]].close - 1, sc = x[1] < 70 ? 'dưới 70 (chưa bán được)' : x[1] < 75 ? '70–74' : x[1] < 80 ? '75–79' : x[1] < 90 ? '80–89' : 'từ 90', pl = x[2] < -0.05 ? 'lỗ trên 5%' : x[2] < -0.03 ? 'lỗ 3–5%' : x[2] < 0.03 ? 'quanh giá vốn' : x[2] < 0.1 ? 'lãi 3–10%' : 'lãi trên 10%';
+                  put('điểm ' + sc, z, d, y); put(pl, z, d, y); if (x[1] >= 70 && x[1] < 75) put('điểm 70–74, ' + pl, z, d, y); if (x[1] >= 80 && x[2] < -0.05) put('điểm từ 80, lỗ trên 5%', z, d, y); if (x[3] != null && x[1] >= 70 && x[3] - x[1] >= 10) put('điểm vừa giảm từ 10 trong một phiên, còn từ 70', z, d, y); put('mọi ngày nắm', z, d, y); });
+                i = out + 1;
+              }
+              if (++c19 % 30 === 0) await tick();
+            }
+            log('đang nắm | số ngày, chạm luật bán trong 1, 3, 5 phiên, lãi còn lại tới lúc bán (2014–2021) | (từ 2022)');
+            Object.keys(C).sort().forEach((k) => log(k + ' | ' + C[k].map((c) => c[0] + ' ' + [1, 2, 3].map((i) => Math.round(c[i] / (c[0] || 1) * 100) + '%').join(' ') + ' ' + pc(c[4] / (c[0] || 1))).join(' | ')));
+            return;
+          }
           // money=18: trong các mã không thuộc nhóm để sau (điểm mua hoặc chờ vượt đỉnh), thêm một điều kiện nữa có tách được mã đáng xem nhất không. Mỗi dòng: nhóm đạt || nhóm không đạt || số năm nhóm đạt hơn.
           if (q.get('money') === '18') {
             const bt = VST.backtest, ids = ['vcp', 'maCross', 'cmf', 'aroon', 'pocketPivot', 'calmHigh', 'keltner', 'supertrend', 'breakout', 'highTight'], CN = {}; let c18 = 0;

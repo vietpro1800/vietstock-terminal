@@ -254,20 +254,20 @@ VST.auth.guard().then(function (ctx) {
       ' <span class="dim">Tính từ giá đóng cửa phiên có danh sách, chưa trừ phí, chỉ gồm lần lọc cuối của phiên đó trên máy này.</span>';
   }
 
-  // Trong giờ giao dịch: điểm mua của phiên liền trước mở cửa ra sao. Mở cao quá E.GAP thì phần lợi thế đã mất, nên bỏ.
   // Mã đang nắm (Nhật ký lệnh) chạm luật bán đo tốt nhất (E.SELL): điểm dưới 70 hoặc lỗ hơn 7% so giá vốn. Chỉ nêu mã và lý do.
   function renderSell() {
     const el = $('dly-sell'), H = VST.journalHolds, c = state.sellCtx;
     if (!el || !H || !c) return;
-    const m = H.get(), last = E.latest(c.pn, c.data), l = [], keep = [];
+    const m = H.get(), last = E.latest(c.pn, c.data), l = [], near = [], keep = [];
     Object.keys(m || {}).forEach((s) => {
       const p = m[s], b = c.data.bars[s], r = last.get(s); if (!(p.side > 0) || !b || !(p.avgFee > 0)) return;
-      const x = E.sellCheck(r ? r.score : null, b[b.length - 1].close / p.avgFee - 1); (x.sell ? l : keep).push({ s: s, why: x.why });
+      const pl = b[b.length - 1].close / p.avgFee - 1, x = E.sellCheck(r ? r.score : null, pl), nr = E.sellNear(r ? r.score : null, pl);
+      (x.sell ? l : nr ? near : keep).push({ s: s, why: x.why || nr });
     });
-    el.hidden = !l.length && !keep.length;
+    el.hidden = !l.length && !near.length && !keep.length;
     if (el.hidden) return;
     const one = (x) => '<button type="button" class="dly-sym" data-sym="' + esc(x.s) + '">' + esc(x.s) + '</button>' + (x.why ? ' (' + esc(x.why) + ')' : '');
-    el.innerHTML = 'Mã đang nắm: ' + (l.length ? '<b class="down">chạm luật bán</b> ' + l.map(one).join(', ') : '') + (l.length && keep.length ? '; ' : '') + (keep.length ? '<b class="up">còn giữ được</b> ' + keep.map(one).join(', ') : '') +
+    el.innerHTML = 'Mã đang nắm: ' + [l.length ? '<b class="down">chạm luật bán</b> ' + l.map(one).join(', ') : '', near.length ? '<b class="ref">sắp chạm luật bán</b> ' + near.map(one).join(', ') : '', keep.length ? '<b class="up">còn giữ được</b> ' + keep.map(one).join(', ') : ''].filter(Boolean).join('; ') +
       '. <span class="dim">Luật đo tốt nhất: bán khi điểm dưới ' + E.SELL.score + ' hoặc lỗ hơn 7%' + (c.live ? ', xét theo giá đóng cửa nên đợi cuối phiên' : '') + '.</span>';
   }
 
