@@ -216,7 +216,7 @@ VST.auth.guard().then(function (ctx) {
     if (!T || !T.followUp || !el || !res.t) return;
     let hist = [];
     try { hist = JSON.parse(localStorage.getItem(KEY) || '[]') || []; } catch (e) { /* hỏng: bỏ */ }
-    const f = T.followUp(hist, loaded, res.t);
+    const f = T.followUp(hist, loaded, res.t), rec = T.record ? T.record(hist, loaded, res.t) : null;
     const buys = res.picks.filter((p) => p.tier === 'buy').map((p) => p.symbol);
     if (buys.length) { try { localStorage.setItem(KEY, JSON.stringify(T.rememberPicks(hist, res.t, buys, 20))); } catch (e) { /* đầy bộ nhớ */ } }
     el.hidden = !f;
@@ -225,6 +225,7 @@ VST.auth.guard().then(function (ctx) {
     const best = f.rows.filter((r) => r.chg > 0).slice(0, 3), worst = f.rows.filter((r) => r.chg < 0).slice(-2).reverse();
     el.innerHTML = 'Mã báo Điểm mua phiên ' + fmtDay(f.t) + ' (' + f.n + ' mã) tới giá mới nhất: trung bình <b>' + pct(f.avg) + '</b>, ' + f.up + '/' + f.n + ' mã tăng.' +
       (best.length ? ' Tăng nhiều nhất ' + best.map(tag).join(', ') + '.' : '') + (worst.length ? ' Giảm nhiều nhất ' + worst.map(tag).join(', ') + '.' : '') +
+      (rec && rec.lists >= 3 ? ' Tính chung ' + rec.lists + ' danh sách Điểm mua đã lưu (' + rec.n + ' lượt mã): phiên kế tiếp trung bình <b>' + pct(rec.avg) + '</b>, ' + Math.round(rec.up * 100) + '% lượt tăng.' : '') +
       ' <span class="dim">Tính từ giá đóng cửa phiên có danh sách, chưa trừ phí, chỉ gồm lần lọc cuối của phiên đó trên máy này.</span>';
   }
 

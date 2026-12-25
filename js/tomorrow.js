@@ -333,8 +333,29 @@
     return { t: prev.t, rows: rows, n: rows.length, up: rows.filter((r) => r.chg > 0).length, avg: rows.reduce((a, r) => a + r.chg, 0) / rows.length };
   }
 
+  // Thành tích các danh sách đã lưu trước phiên t: mỗi mã đi bao nhiêu % ở phiên kế tiếp (đóng cửa phiên có danh sách → đóng cửa phiên sau).
+  // → { lists (số danh sách đủ dữ liệu), n (lượt mã), avg (trung bình các lượt), up (tỷ lệ lượt tăng) } hoặc null. Hàm thuần.
+  function record(hist, bars, t) {
+    let lists = 0, n = 0, sum = 0, up = 0;
+    (Array.isArray(hist) ? hist : []).filter((x) => x && Array.isArray(x.syms) && vnDay(x.t) < vnDay(t)).forEach(function (h) {
+      const D = vnDay(h.t);
+      let got = 0;
+      h.syms.forEach(function (sym) {
+        const b = bars && bars[sym];
+        if (!b || b.length < 2) return;
+        for (let i = b.length - 2; i >= 0; i--) {
+          const d = vnDay(b[i].time);
+          if (d < D) break;
+          if (d === D) { if (b[i].close > 0 && b[i + 1].close > 0) { const r = b[i + 1].close / b[i].close - 1; sum += r; n++; got++; if (r > 0) up++; } break; }
+        }
+      });
+      if (got) lists++;
+    });
+    return n ? { lists: lists, n: n, avg: sum / n, up: up / n } : null;
+  }
+
   VST.tomorrow = {
-    rememberPicks: rememberPicks, streak: streak,
+    rememberPicks: rememberPicks, streak: streak, record: record,
     followUp: followUp,
     P: P,
     SETUPS: SETUPS,

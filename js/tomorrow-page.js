@@ -122,6 +122,7 @@ VST.auth.guard().then(function () {
       const hist = readHist(), all = [];
       res.groups.forEach((g) => g.picks.forEach((p) => { if (all.indexOf(p.symbol) < 0) all.push(p.symbol); }));
       state.follow = T.followUp(hist, bars, res.t);
+      state.record = T.record ? T.record(hist, bars, res.t) : null;
       writeHist(T.rememberPicks(hist, res.t, all, 20));
       histCache = { t: res.t, h: hist };
       state.lastRun = Date.now();
@@ -197,7 +198,7 @@ VST.auth.guard().then(function () {
         const tag = (r) => '<b>' + esc(r.symbol) + '</b> ' + pct(r.chg);
         const best = f.rows.filter((r) => r.chg > 0).slice(0, 3), worst = f.rows.filter((r) => r.chg < 0).slice(-2).reverse();
         fe.innerHTML = 'Danh sách phiên ' + fmtDay(f.t) + ' (' + f.n + ' mã) tới phiên ' + fmtDay(res.t) + ': trung bình <b>' + pct(f.avg) + '</b>, ' + f.up + '/' + f.n + ' mã tăng.' + (best.length ? ' Tăng nhiều nhất ' + best.map(tag).join(', ') + '.' : '') + (worst.length ? ' Giảm nhiều nhất ' + worst.map(tag).join(', ') + '.' : '') +
-          ' <span class="dim">Tính từ giá đóng cửa phiên có danh sách, chưa trừ phí, chỉ gồm danh sách đã lọc trên máy này.</span>';
+          recordText(state.record) + ' <span class="dim">Tính từ giá đóng cửa phiên có danh sách, chưa trừ phí, chỉ gồm danh sách đã lọc trên máy này.</span>';
       }
     }
     const ms = state.ms, el = $('tmr-market');
@@ -278,6 +279,10 @@ VST.auth.guard().then(function () {
     if (!T || !T.streak || !state.res || !state.res.t) return 0;
     if (!histCache || histCache.t !== state.res.t) histCache = { t: state.res.t, h: readHist() };
     return T.streak(histCache.h, state.res.t, sym);
+  }
+  // Câu tổng kết các danh sách đã lưu (VST.tomorrow.record), từ 3 danh sách trở lên.
+  function recordText(r) {
+    return r && r.lists >= 3 ? ' Tính chung ' + r.lists + ' danh sách đã lưu (' + r.n + ' lượt mã): phiên kế tiếp trung bình <b>' + pct(r.avg) + '</b>, ' + Math.round(r.up * 100) + '% lượt tăng.' : '';
   }
   function mineTag(sym) {
     const T = VST.tomorrow, k = histStreak(sym);

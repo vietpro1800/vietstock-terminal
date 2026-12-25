@@ -197,3 +197,13 @@
   if (r.join() !== '3,2,0,4,0') throw new Error('streak ' + r.join());
   console.log('streak ok');
 }
+// record: thành tích phiên kế tiếp của các danh sách đã lưu
+{
+  const T = globalThis.VST.tomorrow, D = 86400, t0 = Date.UTC(2026, 11, 21) / 1000 - 7 * 3600;
+  const bars = { AAA: [10, 11, 12, 12].map((c, i) => ({ time: t0 + i * D, close: c })), BBB: [10, 9, 9, 9].map((c, i) => ({ time: t0 + i * D, close: c })) };
+  const h = [{ t: t0 + 3600, syms: ['AAA', 'BBB'] }, { t: t0 + D + 3600, syms: ['AAA'] }, { t: t0 + 3 * D, syms: ['AAA'] }];
+  const r = T.record(h, bars, t0 + 3 * D);
+  if (r.lists !== 2 || r.n !== 3 || Math.abs(r.avg - ((0.1 - 0.1 + 1 / 11) / 3)) > 1e-9 || Math.abs(r.up - 2 / 3) > 1e-9) throw new Error('record ' + JSON.stringify(r));
+  if (T.record([], bars, t0) !== null) throw new Error('record empty');
+  console.log('record ok');
+}
