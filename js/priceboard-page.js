@@ -436,34 +436,12 @@ VST.auth.guard().then(function (ctx) {
   }
   // Vị thế đang nắm theo Nhật ký lệnh của máy này (giá vốn, lãi lỗ tạm tính đã trừ phí, thuế khi bán, như trang Nhật ký).
   // Chỉ nạp journal.js + backtest.js khi máy có sổ; sổ đổi ở tab khác thì dựng lại.
-  const JKEY = 'vst.journal.v1';
-  const holds = { map: null, loading: false };
-  function hasBook() { try { const r = localStorage.getItem(JKEY); return !!r && r.indexOf('"fills"') >= 0 && r.indexOf('"sym"') >= 0; } catch (e) { return false; } }
-  function loadScript(src) {
-    return new Promise((ok, fail) => { const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = fail; document.head.appendChild(el); });
-  }
-  async function loadHoldings() {
-    if (holds.loading) return;
-    if (!hasBook()) { holds.map = {}; return; }
-    holds.loading = true;
-    try {
-      const me = document.querySelector('script[src*="priceboard-page.js"]'), v = me && me.src.indexOf('?') > 0 ? me.src.slice(me.src.indexOf('?')) : '';
-      if (!VST.backtest) await loadScript('js/backtest.js' + v);
-      if (!VST.journal) await loadScript('js/journal.js' + v);
-      const J = VST.journal, book = J.clean(JSON.parse(localStorage.getItem(JKEY)));
-      const map = {};
-      J.build(book.fills, book.settings).open.forEach((p) => { map[p.sym] = p; });
-      holds.map = map;
-    } catch (e) { holds.map = {}; }
-    holds.loading = false;
-    if ($('pb-detail').open) renderDetail();
-  }
-  window.addEventListener('storage', (e) => { if (e.key === JKEY) { holds.map = null; loadHoldings(); } });
+  const JH = VST.journalHolds;
+  JH.onChange(() => { if ($('pb-detail').open) renderDetail(); });
   function holdHtml(s, price) {
-    if (holds.map == null) { loadHoldings(); return ''; }
-    const p = holds.map[s];
+    const map = JH.get(), p = map && map[s];
     if (!p) return '';
-    const J = VST.journal, m = J.mark(p, price);
+    const m = JH.mark(p, price);
     const fmt = (x, dg) => x.toLocaleString('vi-VN', { minimumFractionDigits: dg, maximumFractionDigits: dg });
     const money = (x) => (x > 0 ? '+' : x < 0 ? '−' : '') + (Math.abs(x) >= 1e9 ? fmt(Math.abs(x) / 1e9, 2) + ' tỷ' : fmt(Math.abs(x) / 1e6, 2) + ' tr');
     const cl = m ? (m.pnl > 0 ? 'up' : m.pnl < 0 ? 'down' : 'ref') : '';

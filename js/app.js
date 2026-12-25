@@ -931,6 +931,18 @@ VST.auth.guard().then(function (ctx) {
     if (cur().symbol === m.symbol) selectSymbol(m.symbol); // mã đang mở sẵn: vẽ lại ngay
   }
 
+  // Giá vốn, cắt lỗ, chốt lời của vị thế đang nắm theo Nhật ký lệnh (VST.journalHolds) → đường mức trên biểu đồ.
+  if (VST.journalHolds) VST.journalHolds.onChange(function () { syncAlertLines(); });
+  function holdLines(sym) {
+    const JH = VST.journalHolds, map = JH && JH.get(), p = map && map[sym];
+    if (!p) return [];
+    const f = (x) => x.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const out = [{ price: p.avgFee, label: 'Giá vốn ' + f(p.avgFee) + ' · ' + p.qty.toLocaleString('vi-VN') + ' CP (Nhật ký)', tone: 'accent', dash: false }];
+    if (p.stop > 0) out.push({ price: p.stop, label: 'Cắt lỗ ' + f(p.stop) + ' (Nhật ký)', tone: 'down' });
+    if (p.target > 0) out.push({ price: p.target, label: 'Chốt lời ' + f(p.target) + ' (Nhật ký)', tone: 'up' });
+    return out;
+  }
+
   // Đường mức cảnh báo giá (Giá ≥ / ≤ / cắt lên / cắt xuống, chưa báo) trên biểu đồ mỗi ô.
   function syncAlertLines() {
     if (!PA) return;
@@ -939,7 +951,7 @@ VST.auth.guard().then(function (ctx) {
       if (!r || !r.view || !r.view.setAlertLines) return;
       const sym = state.cells[i].symbol;
       r.view.setAlertLines(all.filter((a) => a.symbol === sym && !a.firedAt && PA.op(a.op).unit === 'price')
-        .map((a) => ({ price: +a.value, label: 'Báo giá: ' + PA.describe(a).replace(sym + ' ', '') })));
+        .map((a) => ({ price: +a.value, label: 'Báo giá: ' + PA.describe(a).replace(sym + ' ', '') })).concat(holdLines(sym)));
     });
   }
 
