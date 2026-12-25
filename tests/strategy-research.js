@@ -792,10 +792,19 @@
         const EX = (c) => (c.sc != null && c.sc < 70) || c.p < c.e * 0.93, rnd = (seed) => (r, d) => { let h = seed * 7919 + d; for (let i = 0; i < r.symbol.length; i++) h = (h * 31 + r.symbol.charCodeAt(i)) | 0; h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13; return (h >>> 0) / 4294967296; };
         const br = {}; pn.days.forEach((d) => { const m = pn.at.get(d); let n = 0, u = 0, k = null; m.forEach((r) => { k = k == null ? A.day(r.time) : k; n++; if (r.f.r10 > 0) u++; }); if (k != null) br[k] = n ? u / n : 0; });
         // money=2: cùng luật bán, bốc ngẫu nhiên 8 lần trong từng nhóm mã, lấy trung bình và biên thấp, cao: hơn nhau do nhóm mã hay do may rủi.
-        if (q.get('money') === '2') {
-          const G = [['Kiểm lại', (r) => r.kind === 'retest'], ['Vượt đỉnh từ nền êm', (r) => r.kind === 'base'], ['từ 95 điểm', (r) => r.score >= 95], ['từ 90 điểm', (r) => r.score >= 90], ['từ 80 điểm', (r) => r.score >= 80], ['từ 80 điểm, không phải Kiểm lại', (r) => r.score >= 80 && r.kind !== 'retest'], ['từ 80 điểm, vượt đỉnh 20 phiên hôm nay', (r) => r.score >= 80 && r.f.brk20 > 0], ['từ 80 điểm, 5 phiên giảm', (r) => r.score >= 80 && r.f.r5 < 0], ['70–79 điểm', (r) => r.score >= 70 && r.score < 80]];
+        if (q.get('money') >= '2') {
+          const G = q.get('money') === '3' ? null : [['Kiểm lại', (r) => r.kind === 'retest'], ['Vượt đỉnh từ nền êm', (r) => r.kind === 'base'], ['từ 95 điểm', (r) => r.score >= 95], ['từ 90 điểm', (r) => r.score >= 90], ['từ 80 điểm', (r) => r.score >= 80], ['từ 80 điểm, không phải Kiểm lại', (r) => r.score >= 80 && r.kind !== 'retest'], ['từ 80 điểm, vượt đỉnh 20 phiên hôm nay', (r) => r.score >= 80 && r.f.brk20 > 0], ['từ 80 điểm, 5 phiên giảm', (r) => r.score >= 80 && r.f.r5 < 0], ['70–79 điểm', (r) => r.score >= 70 && r.score < 80]];
           const CTL = (c) => c.p < c.e * 0.93 || c.h >= 33; log('nhóm: lãi mỗi năm TB (thấp…cao) | từ 2022 TB (thấp…cao)');
-          const run = async (n, can, ex) => { const a = [], b2 = []; for (let k = 1; k <= 8; k++) { const v = sim(ex, 0, 0, 10, { can: can, ord: rnd(k) }).split(' | '); a.push(parseFloat(v[0])); b2.push(parseFloat(v[1])); await tick(); } const f = (l) => f1(mean(l)) + ' (' + f1(Math.min.apply(null, l)) + '…' + f1(Math.max.apply(null, l)) + ')'; log(n + ' | ' + f(a) + ' | ' + f(b2)); };
+          const run = async (n, can, ex, slots) => { const a = [], b2 = []; for (let k = 1; k <= 8; k++) { const v = sim(ex, 0, 0, slots || 10, { can: can, ord: rnd(k) }).split(' | '); a.push(parseFloat(v[0])); b2.push(parseFloat(v[1])); await tick(); } const f = (l) => f1(mean(l)) + ' (' + f1(Math.min.apply(null, l)) + '…' + f1(Math.max.apply(null, l)) + ')'; log(n + ' | ' + f(a) + ' | ' + f(b2)); };
+          // money=3: độ bền của "vượt đỉnh 20 phiên hôm nay, điểm từ 80" khi đổi ngưỡng điểm, khối lượng, mức tăng, số mã nắm; gộp với Kiểm lại.
+          if (!G) {
+            const bk = (r) => r.f.brk20 > 0 && r.score >= 80, H = [['vượt đỉnh, điểm từ 70', (r) => r.f.brk20 > 0 && r.score >= 70], ['vượt đỉnh, điểm từ 75', (r) => r.f.brk20 > 0 && r.score >= 75], ['vượt đỉnh, điểm từ 80', bk], ['vượt đỉnh, điểm từ 85', (r) => r.f.brk20 > 0 && r.score >= 85], ['vượt đỉnh, điểm từ 90', (r) => r.f.brk20 > 0 && r.score >= 90], ['vượt đỉnh, điểm dưới 70', (r) => r.f.brk20 > 0 && r.score < 70],
+              ['từ 80, phiên trước cũng từ 80', (r) => bk(r) && r.prev >= 80], ['từ 80, phiên trước dưới 80', (r) => bk(r) && r.prev != null && r.prev < 80], ['từ 80, KL trên 1,5 lần', (r) => bk(r) && r.f.vr1 >= 1.5], ['từ 80, KL dưới 1,5 lần', (r) => bk(r) && r.f.vr1 < 1.5], ['từ 80, phiên tăng trên 3%', (r) => bk(r) && r.f.r1 >= 0.03], ['từ 80, phiên tăng dưới 3%', (r) => bk(r) && r.f.r1 < 0.03], ['từ 80, đang ở đỉnh 1 năm', (r) => bk(r) && r.f.hi250 >= 0.97], ['từ 80, còn dưới đỉnh 1 năm 3% trở lên', (r) => bk(r) && r.f.hi250 < 0.97],
+              ['gộp: vượt đỉnh hoặc Kiểm lại', (r) => bk(r) || r.kind === 'retest']];
+            for (const g of H) await run(g[0], g[1], EX);
+            for (const n of [5, 7, 15, 20]) { await run('vượt đỉnh từ 80, nắm ' + n, bk, EX, n); await run('Kiểm lại, nắm ' + n, (r) => r.kind === 'retest', EX, n); }
+            return;
+          }
           for (const g of G) await run(g[0], g[1], EX);
           await run('mọi mã đủ thanh khoản, lỗ 7% hoặc giữ 33 phiên', () => true, CTL); await run('từ 80 điểm, lỗ 7% hoặc giữ 33 phiên', (r) => r.score >= 80, CTL); await run('Kiểm lại, lỗ 7% hoặc giữ 33 phiên', (r) => r.kind === 'retest', CTL);
           return;
