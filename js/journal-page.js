@@ -386,10 +386,16 @@ VST.auth.guard().then(function () {
     }
     const lists = [['open', LISTS.open, B.open.length], ['closed', LISTS.closed, B.trades.length], ['fills', LISTS.fills, fills.length]];
     let h = '<div class="jn-bar">' + seg('jn-list', lists, state.list, 'Danh sách') + '<input id="jn-find" class="input jn-find" type="search" placeholder="Lọc theo mã, chiến lược" aria-label="Lọc theo mã, chiến lược" value="' + esc(state.find) + '"></div>';
-    h += guardHtml();
+    h += guardHtml() + dayNudge();
     if (B.issues.length) h += '<div class="jn-issues"><b>' + B.issues.length + ' dòng chưa khớp được</b><ul>' + B.issues.slice(0, 8).map((x) => '<li>' + esc(x.text) + ' <button type="button" class="jn-link" data-edit="' + esc(String(x.id).replace(/-2$/, '')) + '">Sửa</button></li>').join('') + (B.issues.length > 8 ? '<li>và ' + (B.issues.length - 8) + ' dòng khác</li>' : '') + '</ul></div>';
     $('jn-body').innerHTML = h + '<div id="jn-list-body"></div>';
     renderList();
+  }
+  // Đã quen ghi chú phiên (có ít nhất một ghi chú) mà ngày giao dịch hôm nay chưa ghi: sau 15:00 nhắc một dòng nhỏ.
+  function dayNudge() {
+    const days = state.book.days || {}, td = today(), h = new Date(Date.now() + 7 * 3600000).getUTCHours();
+    if (!Object.keys(days).length || days[td] || h < 15 || !J.isTradingDay(td)) return '';
+    return '<p class="jn-nudge">Hôm nay chưa có ghi chú phiên. <button type="button" class="jn-link" data-act="day-open" data-day="' + td + '">Viết ghi chú</button></p>';
   }
   // Nhắc giới hạn lỗ tháng (Thiết lập ở tab Nhập, xuất): từ 70% giới hạn thì nhắc, chạm giới hạn thì khuyên tạm dừng mở lệnh mới.
   function guardHtml() {
