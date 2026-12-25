@@ -45,8 +45,26 @@ VST.auth.guard().then(function (ctx) {
     if (r.added.length) parts.push('Đã thêm ' + r.added.length + ' mã vào Danh mục theo dõi: ' + r.added.join(', ') + '.');
     if (had) parts.push(r.added.length ? had + ' mã đã có sẵn.' : 'Các mã này đã có trong Danh mục theo dõi.');
     if (r.full) parts.push(r.full + ' mã chưa thêm được vì danh mục đã đủ ' + WS.MAX + ' mã.');
-    $('dly-note').textContent = parts.join(' ');
+    $('dly-note').innerHTML = esc(parts.join(' ')) + (r.added.length ? ' <button type="button" class="wl-undo" data-undo="' + esc(r.added.join(',')) + '">Hoàn tác</button>' : '');
+    if (state.picks) renderRows(state.picks);
   });
+  // Hoàn tác: bỏ đúng các mã vừa thêm.
+  $('dly-note').addEventListener('click', function (e) {
+    const b = e.target.closest('[data-undo]'), WS = VST.watchStore;
+    if (!b || !WS) return;
+    const drop = b.dataset.undo.split(',');
+    WS.save(WS.list().filter((s) => drop.indexOf(s) < 0));
+    $('dly-note').textContent = 'Đã bỏ ' + drop.length + ' mã vừa thêm khỏi Danh mục theo dõi.';
+    if (state.picks) renderRows(state.picks);
+  });
+  if (VST.journalHolds) VST.journalHolds.onChange(function () { if (state.picks) renderRows(state.picks); });
+  // ★ mã đã có trong Danh mục theo dõi, ● mã đang nắm theo Nhật ký lệnh (rê chuột xem giá vốn).
+  function mineTag(sym) {
+    const WS = VST.watchStore, JH = VST.journalHolds;
+    const w = WS && WS.list().indexOf(sym) >= 0, hb = JH && JH.get() && JH.badge(sym, null);
+    return (w ? ' <i class="tmr-star" title="Đã có trong Danh mục theo dõi">★</i>' : '') +
+      (hb ? ' <i class="wl-held ' + (hb.up ? 'up' : 'down') + '" title="' + esc(hb.tip) + '">●</i>' : '');
+  }
   $('dly-picks').addEventListener('click', openSymbol);
   $('dly-picks').addEventListener('keydown', (e) => { if (e.key === 'Enter') openSymbol(e); });
 
@@ -161,12 +179,17 @@ VST.auth.guard().then(function (ctx) {
       $('dly-picks').innerHTML = '<tr><td colspan="6" class="state-msg is-empty">Chưa có mã nào báo điểm mua. Bấm Lọc lại sau ít phút.</td></tr>';
       return;
     }
-    $('dly-picks').innerHTML = res.picks.map((p) => {
+    renderRows(res.picks);
+  }
+
+  function renderRows(picks) {
+    if (!picks || !picks.length) return;
+    $('dly-picks').innerHTML = picks.map((p) => {
       const cls = p.change > 0 ? 'up' : p.change < 0 ? 'down' : 'ref';
       const tag = p.tier === 'buy' ? '<span class="dly-tag dly-buy">Điểm mua</span>'
         : '<span class="dly-tag"' + (p.demoted ? ' title="Đạt điểm mua nhưng thị trường đang giảm và điểm dưới ' + WEAK_MIN + '"' : '') + '>Theo dõi</span>';
       return '<tr class="dly-pick" tabindex="0" role="button" data-sym="' + esc(p.symbol) + '">' +
-        '<td class="sym">' + esc(p.symbol) + '</td>' +
+        '<td class="sym">' + esc(p.symbol) + mineTag(p.symbol) + '</td>' +
         '<td class="num ' + cls + '">' + num(p.price, 2) + '</td>' +
         '<td class="num">' + pct(p.change) + '</td>' +
         '<td class="dly-sector">' + esc(p.sector) + '</td>' +
