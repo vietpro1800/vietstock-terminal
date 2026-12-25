@@ -8,7 +8,7 @@ VST.auth.guard().then(function () {
   const VIEW_KEY = 'vst.journal.view.v1';
   const TABS = ['book', 'stats', 'errors', 'days', 'io'];
   const LISTS = { open: 'Đang nắm', closed: 'Đã đóng', fills: 'Mọi dòng' };
-  const PERIODS = [['all', 'Tất cả'], ['3m', '3 tháng'], ['12m', '12 tháng'], ['ytd', 'Năm nay']];
+  const PERIODS = [['all', 'Tất cả'], ['month', 'Tháng này'], ['3m', '3 tháng'], ['12m', '12 tháng'], ['ytd', 'Năm nay']];
   const STEP = 120, AUTO_BARS = 40;
 
   const view = read(VIEW_KEY) || {};
@@ -571,6 +571,7 @@ VST.auth.guard().then(function () {
   function periodFrom() {
     const t = today(), y = +t.slice(0, 4), m = +t.slice(5, 7);
     if (state.period === 'ytd') return y + '-01-01';
+    if (state.period === 'month') return t.slice(0, 8) + '01';
     if (state.period === 'all') return '';
     const d = new Date(Date.UTC(y, m - 1 - (state.period === '3m' ? 3 : 12), +t.slice(8, 10)));
     return d.toISOString().slice(0, 10);
