@@ -7347,3 +7347,5 @@ html.srv-open, html.srv-open body { overflow: hidden; }
 .swl-table th[data-sort] { cursor: pointer; user-select: none; }
 .swl-table th[data-sort]:hover, .swl-table th[aria-sort="ascending"], .swl-table th[aria-sort="descending"] { color: var(--text); }
 .swl-table th i { font-style: normal; font-size: 9px; color: var(--accent); }
+.sym-alert-lv { display: flex; flex-wrap: wrap; gap: 6px; }
+.sym-alert-lv .chip { font-size: var(--fs-xs); }
