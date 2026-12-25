@@ -324,6 +324,7 @@ VST.auth.guard().then(function (ctx) {
     segHandler('fxp-str-period', function (v) { state.strP = v; renderStrength(); });
     segHandler('fxp-heat-period', function (v) { state.heatP = v; renderHeat(); });
     segHandler('fxp-cal-range', function (v) { state.calRange = v; renderCal(); });
+    if ($('fxp-ics')) $('fxp-ics').addEventListener('click', downloadIcs);
     segHandler('fxp-cal-imp', function (v) { state.calImp = +v; renderCal(); });
 
     $('fxp-rows').addEventListener('click', function (e) {
@@ -723,6 +724,23 @@ VST.auth.guard().then(function (ctx) {
       }).join('') + '</div>';
     }).join('');
     countdowns();
+  }
+
+  // Các sự kiện chưa diễn ra đang hiện (khoảng thời gian, mức sao) → file .ics (VST.macro.toIcs, như trang Vĩ mô).
+  function downloadIcs() {
+    if (!mc.toIcs) return;
+    const now = Date.now();
+    const list = mc.filterCalendar(state.events.filter((e) => F.MAJORS.indexOf(e.cur) >= 0), { minImpact: state.calImp, range: state.calRange, now: now }).filter((e) => e.t > now && !e.holiday);
+    if (!list.length) { const b = $('fxp-ics'); b.textContent = 'Không còn sự kiện sắp tới'; setTimeout(() => { b.textContent = 'Thêm vào lịch'; }, 2500); return; }
+    const items = list.map(function (e) {
+      const vi = mc.viTitle(e.title), desc = [vi ? e.title : '', e.forecast ? 'Dự báo: ' + e.forecast : '', e.previous ? 'Kỳ trước: ' + e.previous : ''].filter(Boolean).join(' · ');
+      return { id: e.id, t: e.t, title: e.cur + ' ' + '★★★'.slice(0, e.impact) + ' ' + (vi || e.title), desc: desc };
+    });
+    const blob = new Blob([mc.toIcs(items)], { type: 'text/calendar;charset=utf-8' }), a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'lich-forex_' + new Date(now + 7 * 3600000).toISOString().slice(0, 10) + '.ics';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
   }
 
   function countdowns() {
