@@ -288,6 +288,10 @@
   // hold: 14:15 còn trên đỉnh [mọi mã, từ 80 điểm]; back: 14:15 đã tụt mà cuối phiên lên lại; early, late: vượt trước 10 giờ, từ 13 đến 14 giờ; vol: theo nhịp khối lượng lúc vượt so với bình thường [dưới 1,3 lần, 1,3–2,5, từ 2,5]: gần như không khác.
   const CROSS15 = { hold: [86, 83], back: [13, 19], early: [42, 45], late: [58, 65], vol: [48, 49, 51] };
   const cross15Text = 'Kiểm bằng nến 15 phút nửa cuối năm 2026, 894 lần vượt đỉnh: 14 giờ 15 còn trên đỉnh thì ' + CROSS15.hold[0] + '% số lần giữ được tới cuối phiên, đã tụt xuống thì chỉ ' + CROSS15.back[0] + '% lên lại. Vượt trước 10 giờ chỉ ' + CROSS15.early[0] + '% số lần giữ được. Khối lượng lớn lúc vượt không giúp phân biệt.';
+  // Phiên sau điểm mua, giá từ mở cửa tới đóng cửa theo mức mở cửa so với giá đóng cửa phiên báo (mode=intra&step=gap, nến ngày): [TB 2014–2021, TB từ 2022, % số lần đóng cửa thấp hơn mở cửa từ 2022]. up1: cao hơn 1–2%, up2: cao hơn 2%; dn1: thấp hơn 1–2%, dn2: thấp hơn 2%.
+  // Mọi mã từ 80 điểm cũng vậy ở cả hai giai đoạn. Mở cửa trong 1%: nến 15 phút nửa cuối 2026 (540 lần) giá từ 10 giờ 30 đến 13 giờ 30 rẻ hơn mở cửa khoảng 0,2%, tới đóng cửa thì hết.
+  const OPEN = { wait: 0.01, up1: [-0.29, -0.67, 65], up2: [-0.73, -1.21, 59], dn1: [0.80, 0.47, 36], dn2: [1.80, 1.14, 34] };
+  const openText = 'Mở cửa cao hơn 1% thì đợi tới cuối phiên hãy mua: từ 2022, 63% số lần đóng cửa thấp hơn giá mở cửa, trung bình rẻ hơn 0,8%. Mở cửa thấp hơn 1% thì mua ngay đầu phiên: trung bình cuối phiên đắt hơn 0,6%. Trước 2022 cũng vậy.';
   const crossText = 'Đừng mua ngay lúc giá vừa vượt đỉnh trong phiên: ở mã từ 80 điểm, 44% số lần cuối phiên giá tụt lại dưới đỉnh, từ 2022 các lần đó lỗ trung bình 1,3%. Đợi khoảng 14 giờ 15 trở đi, còn trên đỉnh mới mua thì kết quả không kém.';
   // Các luật lọc điểm mua, thử không nhìn trước (best=6, từ 2014, 16 lần bốc): mỗi năm chọn có hay không dùng luật từ lãi gộp các năm trước, % mỗi năm từ 2022.
   // none: mọi điểm mua; now: bỏ để sau, mã đắt mà lãi chưa tăng tốc, mã lãi quý giảm trên 20% (từ 2021 năm nào cũng được chọn); late: chỉ bỏ để sau; acc: chỉ mua mã lãi quý tăng tốc, tới 2024 mới được chọn nên chỉ dùng để xếp thứ tự.
@@ -447,7 +451,7 @@
     return w.join(', ');
   }
 
-  // Điểm mua của phiên liền trước, xem giá mở cửa phiên cuối: { t, ok: [{ symbol, gap, now, score }], skip: [...] } (skip = Kiểm lại mở cửa cao quá GAP). null khi phiên trước không có mã nào.
+  // Điểm mua của phiên liền trước, xem giá mở cửa phiên cuối: { t, ok: [{ symbol, gap, now, score }], skip: [...] } (skip = Kiểm lại mở cửa cao quá GAP; ok có w: 1 = mở cao hơn OPEN.wait, đợi cuối phiên, -1 = mở thấp hơn, mua sớm). null khi phiên trước không có mã nào.
   function openCheck(pn, data) {
     const n = pn.days.length; if (n < 2) return null;
     const out = { t: 0, ok: [], skip: [] };
@@ -455,7 +459,7 @@
       const b = data.bars[r.symbol], k = r.i + 1;
       if (!isBuy(r.kind) || !b || k !== b.length - 1 || !(b[k].open > 0)) return;
       out.t = Math.max(out.t, r.time);
-      const x = { symbol: r.symbol, score: r.score, gap: b[k].open / b[r.i].close - 1, now: b[k].close / b[k].open - 1 };
+      const x = { symbol: r.symbol, score: r.score, gap: b[k].open / b[r.i].close - 1, now: b[k].close / b[k].open - 1 }; x.w = x.gap > OPEN.wait ? 1 : x.gap < -OPEN.wait ? -1 : 0;
       (r.kind === 'retest' && x.gap > GAP ? out.skip : out.ok).push(x);
     });
     const cmp = function (a, b) { return b.score - a.score; }; out.ok.sort(cmp); out.skip.sort(cmp);
@@ -531,7 +535,7 @@
       : { ok: false, text: 'Đang lỗ thì không nên mua bình quân giá dù mã báo điểm mua: đo từ 2022 trung bình ' + g(h.down) + ' mỗi lệnh sau phí.' };
   }
 
-  VST.edge = { CROSS15: CROSS15, cross15Text: cross15Text, CROSS: CROSS, crossText: crossText, SECCAP: SECCAP, secText: secText, WFRULE: WFRULE, trial: trial, pastKind: pastKind, markCheap: markCheap, CHEAP: CHEAP, cheapText: cheapText, LIVE: LIVE, NEAR: NEAR, nearText: nearText, story: story, storyKind: storyKind, STORY: STORY, addMore: addMore, WEIGHTS: WEIGHTS, PARTS: PARTS, RULE: RULE, FACTS: FACTS, FACT_YEARS: FACT_YEARS, DECILES: DECILES, KINDS: KINDS, series: series, rankOf: rankOf, scoreRows: scoreRows, prioRows: prioRows, PRIO: PRIO, SETUP_SELL: SETUP_SELL, soldOf: soldOf, later: later, prioWhy: prioWhy,
+  VST.edge = { OPEN: OPEN, openText: openText, CROSS15: CROSS15, cross15Text: cross15Text, CROSS: CROSS, crossText: crossText, SECCAP: SECCAP, secText: secText, WFRULE: WFRULE, trial: trial, pastKind: pastKind, markCheap: markCheap, CHEAP: CHEAP, cheapText: cheapText, LIVE: LIVE, NEAR: NEAR, nearText: nearText, story: story, storyKind: storyKind, STORY: STORY, addMore: addMore, WEIGHTS: WEIGHTS, PARTS: PARTS, RULE: RULE, FACTS: FACTS, FACT_YEARS: FACT_YEARS, DECILES: DECILES, KINDS: KINDS, series: series, rankOf: rankOf, scoreRows: scoreRows, prioRows: prioRows, PRIO: PRIO, SETUP_SELL: SETUP_SELL, soldOf: soldOf, later: later, prioWhy: prioWhy,
     panel: panel, scoreHistory: scoreHistory, kindOf: kindOf, vnDay: vnDay, reasons: reasons, latest: latest, picks: picks, recent: recent, factText: factText,
     HOLD: HOLD, WALK: WALK, GAP: GAP, isBuy: isBuy, holdRows: holdRows, SELL: SELL, sellCheck: sellCheck, sellNear: sellNear, holdPnl: holdPnl, LEFT: LEFT, SWAP: SWAP, STREAK: STREAK, TAKE: TAKE, takeText: takeText, SLOTS: SLOTS, slotsText: slotsText, PYR: PYR, pyrText: pyrText, FOREIGN: FOREIGN, NOBANK: NOBANK, foreignText: foreignText, nearSellText: nearSellText, openCheck: openCheck, ledger: ledger };
 })(typeof window !== 'undefined' ? window : globalThis);
