@@ -102,5 +102,14 @@
       text: 'Thử với danh mục 10 mã Việt Nam từ 2014: ' + num(x[0]) + ' mỗi năm, có lúc lỗ sâu ' + Math.round(x[1]) + '%' + (x[2] != null ? ', riêng từ 2022 ' + num(x[2]) + ' mỗi năm' : '') + '. Mua đều cả rổ: ' + num(LIB_BASE[0]) + ' mỗi năm.' };
   }
 
-  VST.strategyFacts = { TABLE: T, VERDICTS: VERDICTS, get: get, text: text, lib: lib, date: '25/12/2026' };
+  // Bảng xếp hạng có báo trước được năm sau không (tests/strategy-audit.html?mode=persist, chạy 25/12/2026, 2017–2026: xếp theo lệnh đã bán trong 3 năm trước, chấm bằng lệnh của năm sau).
+  // Một mã: 2.175 lượt mã × năm, chiến lược đầu bảng năm sau −0,2% mỗi lệnh so với trung bình mọi chiến lược trên mã đó (t −1,5). Cả thị trường: tương quan hạng 0,54, dương 10/10 năm, 5 đầu bảng +1,7% mỗi lệnh. VN30: 0,27, dương 8/10 năm.
+  function rankNote(universe) {
+    if (universe === 'symbol') return { cls: 'down', head: 'Đừng chọn chiến lược theo bảng của một mã.', text: 'Thử lại từ 2017 trên cả thị trường, chiến lược đứng đầu 3 năm qua ở một mã chỉ ' + num(-0.2) + ' mỗi lệnh ở năm sau so với chọn bừa, 100 lần chỉ khoảng 4 lần đứng đầu tiếp. Nên theo nhãn "Tốt nhất khi đo lại", nhãn đó đo trên mọi mã.' };
+    if (universe === 'vn30') return { cls: 'ref', head: 'Bảng của VN30 chỉ nên tin vừa phải.', text: 'Từ 2017, thứ hạng 3 năm trước khớp với năm sau ở 8/10 năm, riêng 2022 và 2026 thì ngược lại. Xếp hạng trên toàn thị trường khớp cả 10/10 năm.' };
+    if (universe === 'all') return { cls: 'up', head: 'Bảng trên toàn thị trường là bảng đáng tin nhất.', text: 'Từ 2017, thứ hạng 3 năm trước khớp với năm sau ở cả 10/10 năm, 5 chiến lược đầu bảng hơn trung bình mọi chiến lược ' + num(1.7) + ' mỗi lệnh. Hơn chiến lược khác chưa chắc đã lãi sau phí.' };
+    return null;
+  }
+
+  VST.strategyFacts = { TABLE: T, VERDICTS: VERDICTS, get: get, text: text, lib: lib, rankNote: rankNote, date: '25/12/2026' };
 })(typeof window !== 'undefined' ? window : globalThis);

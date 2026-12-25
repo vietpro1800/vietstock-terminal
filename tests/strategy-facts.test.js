@@ -11,4 +11,5 @@ ok(F.get('high52').verdict === 'faded' && F.get('rsi').verdict === 'none' && F.g
 ok(/^2014–2021: thắng 39%, lãi TB \+5,4%, so mức chung \+2,1% mỗi lệnh/.test(F.text('calmHigh')) && /^2017–2021/.test(F.text('relStrength')), 'câu mô tả');
 ok(VST.config.signals.defaultStrategies.every((id) => F.get(id).verdict === 'edge'), 'mặc định Cảnh báo là chiến lược còn lợi thế');
 ok(F.lib('weinstein').cls === 'up' && F.lib('near52').cls === 'ref' && F.lib('jt').cls === 'down' && F.lib('dogs') === null && /\+8,9% mỗi năm, có lúc lỗ sâu 46%, riêng từ 2022 \+1,8% mỗi năm/.test(F.lib('weinstein').text), 'Chiến lược nổi tiếng');
+ok(F.rankNote('symbol').cls === 'down' && F.rankNote('vn30').cls === 'ref' && F.rankNote('all').cls === 'up' && F.rankNote('hnx') === null, 'độ bền bảng xếp hạng');
 console.log(fail ? fail + ' lỗi' : 'đạt'); if (fail) process.exit(1);
