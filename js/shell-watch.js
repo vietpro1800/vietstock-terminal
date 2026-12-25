@@ -65,6 +65,8 @@
   }
   function isStock(s) { return !!(VST.universe && VST.universe.info && VST.universe.info[s]); }
 
+  if (VST.journalHolds) VST.journalHolds.onChange(function () { render(); });
+
   function render() {
     if (!box) return;
     const body = box.querySelector('tbody');
@@ -74,7 +76,9 @@
     body.innerHTML = rs.length ? rs.map(function (r) {
       const d = r.price != null && r.price >= 1000 ? 0 : 2, c = rowCls(r);
       const cn = VST.companyNames && VST.companyNames.get(r.symbol);
-      return '<tr data-sym="' + esc(r.symbol) + '" tabindex="0"><td class="swl-s"' + (cn ? ' title="' + esc(cn) + '"' : '') + '>' + esc(r.symbol) + '</td>' +
+      const JH = VST.journalHolds, hb = JH && JH.get() && JH.badge(r.symbol, r.price);
+      return '<tr data-sym="' + esc(r.symbol) + '" tabindex="0"><td class="swl-s"' + (cn ? ' title="' + esc(cn) + '"' : '') + '>' + esc(r.symbol) +
+        (hb ? ' <i class="wl-held ' + (hb.up ? 'up' : 'down') + '" title="' + esc(hb.tip) + '" aria-label="' + esc(hb.tip) + '">●</i>' : '') + '</td>' +
         '<td class="num ' + c + '">' + fmt(r.price, d) + '</td>' +
         '<td class="num ' + c + '">' + (r.pct == null ? '–' : (r.pct > 0 ? '+' : '') + fmt(r.pct, 2) + '%') + '</td>' +
         '<td class="swl-del-c"><button type="button" class="swl-del" data-del="' + esc(r.symbol) + '" aria-label="Bỏ ' + esc(r.symbol) + ' khỏi danh mục">×</button></td></tr>';
