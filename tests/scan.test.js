@@ -185,6 +185,7 @@
     const same = (a, b) => eq(JSON.stringify(a), JSON.stringify(b));
     const r = (edge, kind, f) => scan.run([{ symbol: 'AAA', m: Object.assign({}, m, { edge: edge, edgeKind: kind }) }], f).length;
     same([r(85, null, { edge: { min: 80 } }), r(79, null, { edge: { min: 80 } }), r(null, null, { edge: { min: 0 } })], [1, 0, 0]);
+    const late = (l) => scan.run([{ symbol: 'AAA', m: Object.assign({}, m, { edge: 85, edgeKind: 'brk', edgeLate: l }) }], { buyPoint: { kind: 'first' } }).length; same([late(false), late(true), r(85, 'near', { buyPoint: { kind: 'first' } })], [1, 0, 0]);
     same([r(85, 'retest', { buyPoint: {} }), r(85, 'near', { buyPoint: {} }), r(85, 'near', { buyPoint: { kind: 'near' } }), r(5, 'avoid', { buyPoint: { kind: 'safe' } }), r(null, null, { buyPoint: { kind: 'safe' } }), r(50, null, { buyPoint: { kind: 'safe' } })], [1, 0, 1, 0, 0, 1]);
   });
 

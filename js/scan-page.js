@@ -390,7 +390,7 @@ VST.auth.guard().then(function (ctx) {
     const pn = E.panel(data, (s) => uni.info[s].sector, { sessions: 3 });
     if (!pn.days.length) return;
     const at = E.latest(pn, data);
-    rows.forEach((r) => { const x = at.get(r.symbol); r.m.edge = x ? x.score : null; r.m.edgeKind = x ? x.kind : null; });
+    rows.forEach((r) => { const x = at.get(r.symbol); r.m.edge = x ? x.score : null; r.m.edgeKind = x ? x.kind : null; r.m.edgeLate = !!x && E.later(x); });
   }
 
   // Kết quả tính được giữ trong sessionStorage vài phút: quay lại trang không phải tải lại ~1500 mã.
@@ -568,7 +568,7 @@ VST.auth.guard().then(function (ctx) {
             (nw && nw.set.has(r.symbol) ? '<span class="rrg-new" title="Mới lọt vào kết quả so với lần lọc cùng tiêu chí ở phiên trước">mới</span>'
               : nw && nw.runs[r.symbol] >= 2 ? '<span class="rrg-new scan-runs" title="Có trong kết quả ' + nw.runs[r.symbol] + ' lần lọc cùng tiêu chí liền nhau (mỗi phiên tính một lần, các phiên có chạy trên thiết bị này)">' + nw.runs[r.symbol] + ' phiên</span>' : '') + '</td>';
         }
-        if (c.key === 'edge') { const k = r.m.edgeKind && VST.edge.KINDS[r.m.edgeKind]; return '<td class="num' + (r.m.edge >= 80 ? ' up' : r.m.edge < 20 && r.m.edge != null ? ' down' : '') + '" title="' + (r.m.edge == null ? 'Dưới 5 tỷ đồng mỗi phiên hoặc chưa đủ 121 phiên nên không chấm' : k ? esc(k.label) : 'So với mọi mã từ 5 tỷ đồng mỗi phiên') + '">' + (r.m.edge == null ? '-' : r.m.edge + (r.m.edgeKind === 'retest' ? ' <span class="rrg-new">mua</span>' : '')) + '</td>'; }
+        if (c.key === 'edge') { const k = r.m.edgeKind && VST.edge.KINDS[r.m.edgeKind]; return '<td class="num' + (r.m.edge >= 80 ? ' up' : r.m.edge < 20 && r.m.edge != null ? ' down' : '') + '" title="' + (r.m.edge == null ? 'Dưới 5 tỷ đồng mỗi phiên hoặc chưa đủ 121 phiên nên không chấm' : k ? esc(k.label) : 'So với mọi mã từ 5 tỷ đồng mỗi phiên') + '">' + (r.m.edge == null ? '-' : r.m.edge + (VST.edge.isBuy(r.m.edgeKind) ? (r.m.edgeLate ? ' <span class="dim" title="Có điểm mua nhưng thuộc nhóm nên để sau, cùng cách chia với tab Hôm nay">để sau</span>' : ' <span class="rrg-new">mua</span>') : '')) + '</td>'; }
         if (c.key === 'sector') return '<td class="dim scan-sector" title="' + esc(r.sector) + '">' + esc(r.industry) + '</td>';
         if (c.key === 'exchange') return '<td class="dim scan-sector">' + esc(EX_LABEL[r.exchange]) + '</td>';
         if (c.key === 'name') return '<td class="dim scan-sector">' + esc(r.name) + '</td>';
