@@ -7349,3 +7349,6 @@ html.srv-open, html.srv-open body { overflow: hidden; }
 .swl-table th i { font-style: normal; font-size: 9px; color: var(--accent); }
 .sym-alert-lv { display: flex; flex-wrap: wrap; gap: 6px; }
 .sym-alert-lv .chip { font-size: var(--fs-xs); }
+.pbd-alert-lv { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.pbd-alert-lv:empty { display: none; }
+.pbd-alert-lv .chip { font-size: var(--fs-xs); }
