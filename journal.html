@@ -1,109 +1,26 @@
 <!DOCTYPE html>
-<html lang="vi" data-page="journal" class="auth-checking">
+<html lang="vi">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20271027"></script>
-  <script src="js/clock.js?v=20271027"></script>
-  <script src="js/pane-max.js?v=20271027"></script>
-  <script src="js/tips.js?v=20271027"></script>
-  <script src="js/tab-keys.js?v=20271027"></script>
-  <script src="js/sym-menu.js?v=20271027"></script>
-  <title>Nhật ký lệnh · ThảoChi Stock</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20271027">
-  <link rel="stylesheet" href="css/lab.css?v=20271027">
-  <link rel="stylesheet" href="css/journal.css?v=20271027">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Nhật ký lệnh đã chuyển vào Danh mục giả lập · ThảoChi Stock</title>
+  <!-- Trang Nhật ký lệnh riêng đã gộp vào trang Danh mục giả lập (tab "Nhật ký lệnh"). File này chỉ còn chuyển hướng để link và dấu trang cũ không lỗi 404.
+       Trong khung ứng dụng (iframe) mở thẳng paper.html?tab=journal; mở riêng thì về khung index.html#paper?tab=journal.
+       Tab con cũ (?tab=stats…) thành ?sec=stats; giữ ?symbol=…&side=…&price=… để điền sẵn ô ghi lệnh. -->
+  <script>
+    (function () {
+      var inFrame;
+      try { inFrame = window.self !== window.top; } catch (e) { inFrame = true; }
+      var qs = new URLSearchParams(window.location.search);
+      if (qs.get('tab') && qs.get('tab') !== 'journal') qs.set('sec', qs.get('tab'));
+      qs.delete('_v');
+      qs.set('tab', 'journal');
+      window.location.replace(inFrame ? 'paper.html?' + qs.toString() : 'index.html#paper?' + qs.toString());
+    })();
+  </script>
 </head>
-<body class="fitpage-xl">
-  <header class="topbar">
-    <h1 class="brand"><a href="dashboard.html">ThảoChi<span>Stock</span></a></h1>
-    <span class="page-tag">Nhật ký lệnh</span>
-    <div class="status">
-      <span id="status-dot" class="dot"></span>
-      <span id="status-text">Đang tải…</span>
-    </div>
-    <div id="user-bar" class="user-bar"></div>
-  </header>
-
-  <div id="notice" class="notice" role="alert" hidden>
-    <span id="notice-text"></span>
-    <button id="notice-close" type="button" aria-label="Đóng thông báo">×</button>
-  </div>
-
-  <main id="jn" class="jn" data-tab="book">
-    <!-- Ghi lệnh -->
-    <form id="jn-form" class="panel jn-form fit-pane" autocomplete="off" novalidate>
-      <div class="jn-form-head"><h2 id="jn-form-title">Ghi lệnh</h2><button id="jn-form-close" type="button" class="jn-x" aria-label="Đóng">×</button></div>
-      <div id="jn-side" class="seg jn-side" role="group" aria-label="Loại lệnh"><button type="button" data-v="B">Mua</button><button type="button" data-v="S">Bán</button><button type="button" data-v="O">Khác</button></div>
-      <label id="jn-f-other" class="form-field" hidden><span>Loại</span><select id="jn-other" class="input"><option value="M">Dời cắt lỗ, chốt lời</option><option value="D">Nhận cổ tức tiền mặt</option><option value="X">Nhận cổ phiếu thưởng, cổ tức cổ phiếu</option></select></label>
-      <div class="jn-2">
-        <label class="form-field"><span>Mã</span><input id="jn-sym" class="input upper" type="text" maxlength="40" list="jn-syms" placeholder="HPG" title="Gõ mã hoặc tên công ty, ví dụ HPG hoặc hoa phat" autocapitalize="characters" spellcheck="false" aria-describedby="jn-e-sym"><small id="jn-e-sym" class="jn-err"></small></label>
-        <label class="form-field"><span>Ngày khớp</span><input id="jn-date" class="input" type="date" aria-describedby="jn-e-date"><small id="jn-e-date" class="jn-err"></small></label>
-      </div>
-      <div id="jn-qsym" class="jn-qsym" hidden></div>
-      <p id="jn-held" class="jn-hint" hidden></p>
-      <div class="jn-2">
-        <label id="jn-f-price" class="form-field"><span id="jn-l-price">Giá khớp</span><input id="jn-price" class="input" type="text" inputmode="decimal" placeholder="25,4" aria-describedby="jn-e-price"><small id="jn-e-price" class="jn-err"></small></label>
-        <label id="jn-f-qty" class="form-field"><span id="jn-l-qty">Số lượng</span><input id="jn-qty" class="input" type="text" inputmode="numeric" placeholder="1.000" aria-describedby="jn-e-qty"><small id="jn-e-qty" class="jn-err"></small></label>
-      </div>
-      <div id="jn-part" class="jn-pills" hidden><button type="button" data-part="0.33">Bán 1/3</button><button type="button" data-part="0.5">Bán 1/2</button><button type="button" data-part="1">Bán hết</button></div>
-      <p id="jn-sum" class="jn-hint" aria-live="polite" hidden></p>
-      <div id="jn-f-levels" class="jn-2">
-        <label class="form-field"><span>Cắt lỗ</span><input id="jn-stop" class="input" type="text" inputmode="decimal" placeholder="23,8" aria-describedby="jn-e-stop"><small id="jn-e-stop" class="jn-err"></small></label>
-        <label class="form-field"><span>Chốt lời</span><input id="jn-target" class="input" type="text" inputmode="decimal" placeholder="29" aria-describedby="jn-e-target"><small id="jn-e-target" class="jn-err"></small></label>
-      </div>
-      <p id="jn-quick-lv" class="jn-quick" hidden></p>
-      <p id="jn-risk" class="jn-hint" aria-live="polite" hidden></p>
-      <label id="jn-f-exit" class="form-field" hidden><span>Lý do bán</span><select id="jn-exit" class="input"></select></label>
-      <label id="jn-f-setup" class="form-field"><span>Chiến lược</span><input id="jn-setup" class="input" type="text" maxlength="60" list="jn-setups" placeholder="Vượt đỉnh, mua về hỗ trợ…"></label>
-      <label id="jn-f-reason" class="form-field"><span>Lý do vào</span><textarea id="jn-reason" class="input jn-area" rows="2" maxlength="600" placeholder="Một câu: vì sao mua lúc này"></textarea></label>
-      <div id="jn-f-mood" class="form-field"><span id="jn-l-mood">Cảm xúc</span><div id="jn-mood" class="jn-pills" role="group" aria-labelledby="jn-l-mood"></div></div>
-      <details id="jn-extra" class="jn-extra"><summary>Ghi chú, phí riêng</summary>
-        <label class="form-field"><span>Ghi chú</span><textarea id="jn-note" class="input jn-area" rows="2" maxlength="600"></textarea></label>
-        <label id="jn-f-fee" class="form-field"><span>Tổng phí và thuế của lệnh (đồng)</span><input id="jn-fee" class="input" type="text" inputmode="numeric" placeholder="Để trống thì tự tính" aria-describedby="jn-e-fee"><small id="jn-e-fee" class="jn-err"></small></label>
-      </details>
-      <div id="jn-warns" class="jn-warns" role="status" hidden></div>
-      <div class="jn-acts"><button id="jn-save" type="submit" class="btn btn-primary">Ghi lệnh mua</button><button id="jn-cancel" type="button" class="btn" hidden>Hủy sửa</button></div>
-      <p id="jn-done" class="jn-hint" role="status" hidden></p>
-      <p class="jn-hint">Sổ chỉ lưu trên trình duyệt này, không gửi đi đâu và không nối với tài khoản chứng khoán.</p>
-      <datalist id="jn-syms"></datalist><datalist id="jn-setups"></datalist>
-    </form>
-
-    <!-- Nội dung -->
-    <section class="panel jn-main fit-col">
-      <div class="jn-head">
-        <nav id="jn-tabs" class="seg jn-tabs" role="tablist" aria-label="Nhật ký lệnh">
-          <button type="button" role="tab" data-tab="book">Sổ lệnh</button><button type="button" role="tab" data-tab="stats">Thống kê</button><button type="button" role="tab" data-tab="errors">Lỗi hay gặp</button><button type="button" role="tab" data-tab="days" title="Ghi chú cuối phiên: thị trường thế nào, mình làm đúng sai gì, mai cần làm gì">Ghi chú</button><button type="button" role="tab" data-tab="io">Nhập, xuất</button>
-        </nav>
-        <button id="jn-new" type="button" class="btn btn-primary jn-new">+ Ghi lệnh</button>
-      </div>
-      <div id="jn-alert" class="jn-alert" role="status" hidden></div>
-      <div id="jn-body" class="jn-body fit-grow"></div>
-    </section>
-  </main>
-  <div id="jn-toast" class="jn-toast" role="status" hidden></div>
-
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20271027"></script>
-  <script src="js/watch-store.js?v=20271027"></script>
-  <script src="js/exchanges.js?v=20271027"></script>
-  <script src="js/universe.js?v=20271027"></script>
-  <script src="js/auth.js?v=20271027"></script>
-  <script src="js/data.js?v=20271027"></script>
-  <script src="js/market-clock.js?v=20271027"></script>
-  <script src="js/indicators.js?v=20271027"></script>
-  <script src="js/backtest.js?v=20271027"></script>
-  <script src="js/lab-chart.js?v=20271027"></script>
-  <script src="js/journal.js?v=20271027"></script>
-  <script src="js/journal-review.js?v=20271027"></script>
-  <script src="js/journal-io.js?v=20271027"></script>
-  <script src="js/symbol-report-view.js?v=20271027"></script>
-  <script src="js/sort-keys.js?v=20271027"></script>
-  <script src="js/journal-page.js?v=20271027"></script>
+<body>
+  <p>Nhật ký lệnh đã chuyển vào trang Danh mục giả lập, tab "Nhật ký lệnh". <a href="index.html#paper?tab=journal">Mở Nhật ký lệnh</a></p>
 </body>
 </html>

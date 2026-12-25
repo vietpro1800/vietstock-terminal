@@ -40,7 +40,7 @@ test('không có hồ sơ hoặc thiếu pages → không mở gì', function ()
 });
 
 test('allowedPages giữ thứ tự thanh điều hướng', function () {
-  eq(auth.allowedPages({ role: 'user', pages: ['paper', 'overview'] }).map((p) => p.id).join(','), 'overview,paper,journal');
+  eq(auth.allowedPages({ role: 'user', pages: ['paper', 'overview'] }).map((p) => p.id).join(','), 'overview,paper');
   eq(auth.allowedPages(admin).length, auth.PAGES.length);
 });
 
@@ -97,6 +97,15 @@ test('Backtest và Cảnh báo đã gộp vào Quant: quyền cũ vẫn mở đ�
   eq(auth.PAGE_ALIAS['us-backtest'].id + '?' + auth.PAGE_ALIAS['us-backtest'].tab, 'us-quant?rank');
   eq(auth.PAGE_ALIAS['us-signals'].id + '?' + auth.PAGE_ALIAS['us-signals'].tab, 'us-quant?signals');
   Object.keys(auth.PAGE_ALIAS).forEach((id) => eq(auth.PAGES.some((p) => p.id === auth.PAGE_ALIAS[id].id), true, id));
+});
+
+test('Nhật ký lệnh đã gộp vào Danh mục giả lập: cùng quyền như trước, id cũ chuyển sang tab Nhật ký lệnh', function () {
+  eq(auth.PAGES.some((p) => p.id === 'journal'), false, 'journal không còn là trang riêng');
+  const a = auth.PAGE_ALIAS.journal;
+  eq(a.id + '?' + a.tab + '&' + a.sub, 'paper?journal&sec');
+  eq(auth.canOpen({ role: 'user', pages: ['paper'] }, a.id), true);
+  eq(auth.canOpen({ role: 'user', pages: ['overview', 'quant'] }, a.id), false);
+  if (!/Nhật ký lệnh/.test(auth.permColumns().find((c) => c.id === 'paper').desc)) throw new Error('mô tả cột quyền Danh mục giả lập phải nêu Nhật ký lệnh');
 });
 
 test('Hôm nay, Lọc mã và các tab Forex & Vàng / Coin đã gộp vào Quant của từng thị trường', function () {

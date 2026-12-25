@@ -251,7 +251,6 @@
     heatmap: '<rect x="3.5" y="4" width="10" height="9" rx="1"/><rect x="15.5" y="4" width="5" height="5" rx="1"/><rect x="15.5" y="11" width="5" height="9" rx="1"/><rect x="3.5" y="15" width="10" height="5" rx="1"/>',
     lab: '<path d="M9.5 4h5M10.5 4v6L5.6 18a1.6 1.6 0 0 0 1.4 2.4h10a1.6 1.6 0 0 0 1.4-2.4L13.5 10V4M8 15h8"/>',
     patterns: '<path d="M3 18l4-9 4 6 3-6 3 5 4-9"/><path d="M5 5h7" stroke-dasharray="2 2"/>',
-    journal: '<path d="M6 3.5h12v17H6zM9 3.5v17M12 8h3.5M12 12h3.5"/>',
     powerrank: '<path d="M4 20h16M6 20v-6h4v6M10 20V9h4v11M14 20v-8h4v8"/><path d="M12 3.5l1 2 2.2.3-1.6 1.5.4 2.2-2-1.1-2 1.1.4-2.2-1.6-1.5 2.2-.3z"/>',
     rrg: '<path d="M12 3.5v17M3.5 12h17"/><path d="M16.5 7.5a6.4 6.4 0 0 1 0 9M7.5 16.5a6.4 6.4 0 0 1 0-9"/><path d="M16.5 4.8v2.7h-2.7M7.5 19.2v-2.7h2.7"/>',
     paper: '<rect x="3.5" y="7.5" width="17" height="12" rx="2"/><path d="M9 7.5V5.5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 5.5v2M3.5 12.5h17M11 12.5v2h2v-2"/>',
@@ -270,7 +269,7 @@
   }
   // Nhãn ngắn ở thanh điều hướng dưới (điện thoại, 5 ô): tên dài bị cắt thành "Xếp hạng …", "Danh mục …".
   const DOCK_SHORT = {
-    dashboard: 'Đồ thị', powerrank: 'Xếp hạng', paper: 'Danh mục', 'us-paper': 'Danh mục', journal: 'Nhật ký',
+    dashboard: 'Đồ thị', powerrank: 'Xếp hạng', paper: 'Danh mục', 'us-paper': 'Danh mục',
     lab: 'Phân tích', 'fx-lab': 'Phân tích', 'cr-lab': 'Phân tích', 'us-lab': 'Phân tích', warrants: 'CW', 'us-heatmap': 'Bản đồ',
   };
   function shortLabel(p) { return DOCK_SHORT[p.id] || p.tab || p.label; }
@@ -460,6 +459,7 @@
     const alias = VST.auth.PAGE_ALIAS[id];
     if (alias) { // trang đã gộp (Backtest, Cảnh báo → Quant): mở trang mới ở tab tương ứng
       const qs = new URLSearchParams(search || '');
+      if (alias.sub && qs.get('tab') && qs.get('tab') !== alias.tab) qs.set(alias.sub, qs.get('tab'));
       qs.set('tab', alias.tab);
       id = alias.id;
       search = '?' + qs.toString();
@@ -501,8 +501,9 @@
       try { dash = f.el.contentWindow.VST && f.el.contentWindow.VST.dashboard; } catch (e) { /* bỏ qua */ }
       try { pageNav = f.el.contentWindow.VST && f.el.contentWindow.VST.pageNav; } catch (e) { /* bỏ qua */ }
       if (id === 'dashboard' && sym && dash) dash.selectSymbol(sym.trim().toUpperCase(), qs.get('tab'));
-      else if (pageNav && !f.loading && (/^\?tab=[a-z-]+$/.test(search) || ((id === 'overview' || id === 'us') && /^\?symbol=[^&]+$/.test(search)))) {
-        pageNav(search); // chỉ đổi tab (Quant) hoặc mở mã (Tổng quan VN / Mỹ): không tải lại trang
+      else if (pageNav && !f.loading && (/^\?tab=[a-z-]+$/.test(search) || ((id === 'overview' || id === 'us') && /^\?symbol=[^&]+$/.test(search)) ||
+        (id === 'paper' && qs.get('tab') === 'journal'))) {
+        pageNav(search); // chỉ đổi tab (Quant), mở mã (Tổng quan VN / Mỹ), ghi lệnh (Nhật ký lệnh): không tải lại trang
       }
       else if (search !== f.search) { f.loading = true; f.el.src = frameUrl(id, search); }
       f.search = search;
@@ -661,8 +662,9 @@
   function pinPage(id) {
     if (!id || !isAllowed(id)) return;
     const prev = current;
-    if (!frames[id] && prev && prev !== id) { open(id, ''); open(prev, ''); }
-    setSplit(id);
+    const to = pageId(id); // id cũ của trang đã gộp (lưu trong bố cục, trang ghim) → trang mới
+    if (!frames[to] && prev && prev !== to) { open(id, ''); open(prev, ''); }
+    setSplit(to);
   }
 
   function setSplit(id) {
@@ -1091,6 +1093,7 @@
     if (mk.market === 'vn' && heldN && isAllowed('priceboard')) list.push({ id: 'held', label: 'Mã đang nắm (' + heldN + ') trên Bảng giá', hint: 'Theo Nhật ký lệnh: giá realtime, lãi lỗ từng mã', words: 'dang nam vi the danh muc lai lo nhat ky lenh portfolio holdings' });
     // Báo cáo giao dịch 1 trang của Nhật ký lệnh (js/journal-report.js), khi sổ đã có dòng.
     const jHas = (function () { try { const b = JSON.parse(localStorage.getItem('vst.journal.v1') || 'null'); return !!(b && b.fills && b.fills.length); } catch (e) { return false; } })();
+    if (isAllowed('journal')) list.push({ id: 'journal', label: 'Nhật ký lệnh', hint: 'Trong Danh mục giả lập: ghi lệnh thật, lãi lỗ, thống kê', words: 'nhat ky lenh ghi lenh so lenh journal trade log' });
     if (isAllowed('journal')) list.push({ id: 'jday', label: 'Ghi chú phiên hôm nay (Nhật ký lệnh)', hint: 'Viết nhận xét cuối phiên: thị trường, lệnh đúng sai, việc phiên sau', words: 'ghi chu phien nhat ky nhan xet cuoi ngay review journal note' });
     if (jHas && isAllowed('journal')) list.push({ id: 'jreport', label: 'Báo cáo giao dịch (Nhật ký lệnh)', hint: 'Một trang A4: lãi lỗ, từng tháng, lệnh lớn nhất; in hoặc lưu PDF', words: 'bao cao giao dich nhat ky lenh pdf in report thong ke' });
     if (VST.shellWatch && VST.shellWatch.toggle) list.push({ id: 'watch', label: (VST.shellWatch.isOpen() ? 'Đóng' : 'Mở') + ' danh mục theo dõi nổi', hint: 'Ngăn bên phải, mọi trang (Alt+W, từ 1200px)', words: 'watchlist danh muc theo doi noi' });
@@ -1303,6 +1306,7 @@
     else if (k === 'watch' && VST.shellWatch) VST.shellWatch.toggle();
     else if (k === 'alerts') open((ALERTS_BY_MARKET[mk.market] || ALERTS_BY_MARKET.vn).page, '?tab=signals');
     else if (k === 'held') open('priceboard', '?group=held');
+    else if (k === 'journal') open('journal', '');
     else if (k === 'jreport') open('journal', '?tab=stats&report=1');
     else if (k === 'jday') open('journal', '?tab=days');
     else if (k === 'notices') { const b = document.getElementById('shell-bell'); if (b) setTimeout(function () { b.click(); }, 0); }

@@ -1,8 +1,9 @@
-// Trang Nhật ký lệnh (journal.html): sổ lệnh thật do người dùng tự ghi. Phép tính ở js/journal.js, journal-review.js, journal-io.js (VST.journal).
+// Tab Nhật ký lệnh của Danh mục giả lập (paper.html?tab=journal; trang journal.html riêng đã gộp vào đây, chỉ còn chuyển hướng): sổ lệnh thật do người dùng tự ghi. Phép tính ở js/journal.js, journal-review.js, journal-io.js (VST.journal).
 // Dữ liệu chỉ nằm ở localStorage vst.journal.v1 của trình duyệt này; không đụng Supabase, không nối tài khoản chứng khoán.
 // Trước mỗi lần nhập / khôi phục / xóa hết, sổ cũ được giữ ở vst.journal.bak.v1 để hoàn tác một bước.
-// Mở thẳng: journal.html?tab=stats, journal.html?symbol=HPG&side=S&price=27.5 (điền sẵn mã, chiều, giá vào ô ghi lệnh).
-VST.auth.guard().then(function () {
+// Mở thẳng: paper.html?tab=journal&sec=stats, paper.html?tab=journal&symbol=HPG&side=S&price=27.5 (điền sẵn mã, chiều, giá vào ô ghi lệnh).
+// js/contest-page.js (setTab) gọi VST.journalPage(search) lần đầu mở tab, sau khi trang đã xác nhận đăng nhập → { nav(search), show(bật) }.
+VST.journalPage = function (search) {
   const J = VST.journal, LC = VST.labChart, esc = VST.escapeHtml;
   const $ = (id) => document.getElementById(id);
   const VIEW_KEY = 'vst.journal.view.v1';
@@ -13,10 +14,11 @@ VST.auth.guard().then(function () {
 
   const view = read(VIEW_KEY) || {};
   const pick = (v, list, def) => (list.indexOf(v) >= 0 ? v : def);
-  const q = new URLSearchParams(location.search);
+  const q = new URLSearchParams(search || '');
+  let shown = true; // tab Nhật ký lệnh đang mở (đang ở tab khác thì ngừng theo dõi giá)
   const state = {
     peak: {}, // mã → { from (ngày mua đầu), ext (giá đóng cửa cao nhất / thấp nhất từ đó) } cho nút cắt lỗ theo đỉnh
-    tab: pick(q.get('tab'), TABS, 'book'),
+    tab: pick(q.get('sec'), TABS, 'book'),
     list: pick(view.list, Object.keys(LISTS), 'open'),
     period: pick(view.period, PERIODS.map((p) => p[0]), 'all'),
     by: pick(view.by, Object.keys(J.GROUPS), 'setup'),
@@ -355,9 +357,7 @@ VST.auth.guard().then(function () {
     $('jn').dataset.tab = state.tab;
     $('jn-tabs').querySelectorAll('button').forEach((b) => { const on = b.dataset.tab === state.tab; b.classList.toggle('active', on); b.setAttribute('aria-selected', on); });
     const n = state.book.fills.length, s = state.book.settings;
-    const dot = $('status-dot');
-    dot.className = 'dot ' + (state.saveErr ? 'error' : 'ok');
-    $('status-text').textContent = state.saveErr ? 'Chưa lưu được' : n ? num(n, 0) + ' dòng trong sổ' : 'Sổ trống';
+    VST.ppStatus.set('journal', state.saveErr ? 'error' : 'ok', state.saveErr ? 'Chưa lưu được' : n ? num(n, 0) + ' dòng trong sổ' : 'Sổ trống');
     const since = n - (s.backupN || 0), old = s.backupAt ? Math.floor((Date.now() - s.backupAt) / 86400000) : null;
     const alert = state.saveErr ? 'Trình duyệt không cho lưu, các dòng vừa ghi sẽ mất khi đóng trang. <button type="button" class="jn-link" data-act="backup">Tải file sao lưu ngay</button>'
       : n >= 10 && (old == null || (since >= 10 && old >= 7)) ? (old == null ? 'Sổ có ' + n + ' dòng mà chưa sao lưu lần nào' : 'Có thêm ' + since + ' dòng từ lần sao lưu ' + old + ' ngày trước') + '. Xóa dữ liệu trình duyệt là mất sổ. <button type="button" class="jn-link" data-act="backup">Tải file sao lưu</button>' : '';
@@ -967,7 +967,7 @@ VST.auth.guard().then(function () {
   function paintPrices() { if (state.tab === 'book' && state.list === 'open' && $('jn-list-body')) { const el = document.activeElement; if (!(el && $('jn-list-body').contains(el))) renderList(); } }
   function watch() {
     if (!VST.SsiBoardFeed) return;
-    const syms = document.hidden ? [] : state.built.open.filter((p) => p.kind !== 'deriv').map((p) => p.sym);
+    const syms = document.hidden || !shown ? [] : state.built.open.filter((p) => p.kind !== 'deriv').map((p) => p.sym);
     if (!syms.length && !feed) return;
     feed = feed || new VST.SsiBoardFeed();
     feed.watch(syms, (x) => {
@@ -1090,19 +1090,27 @@ VST.auth.guard().then(function () {
     save(); refresh(); toast('Đã lưu, lãi lỗ được tính lại');
   });
   window.addEventListener('storage', (e) => { if (e.key === J.KEY) { load(); if (state.edit && !state.book.fills.some((f) => f.id === state.edit)) { clearForm(); setSide('B'); } refresh(); } });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) watch(); else { $('jn-date').max = today(); if (Date.now() - state.priceAt > 60000) loadPrices(); else watch(); } });
-  VST.pageNav = function (search) {
+  function wake() { if (document.hidden || !shown) watch(); else { $('jn-date').max = today(); if (Date.now() - state.priceAt > 60000) loadPrices(); else watch(); } }
+  document.addEventListener('visibilitychange', wake);
+  // Sang tab khác của trang: đóng ngăn ghi lệnh (chữ đang gõ vẫn giữ), ngừng theo dõi giá; quay lại thì làm tiếp.
+  function show(on) {
+    if (shown === on) return;
+    shown = on;
+    if (!on) drawer(false);
+    wake();
+  }
+  function nav(search) {
     const p = new URLSearchParams(search), sym = (p.get('symbol') || '').toUpperCase();
-    if (p.get('tab')) setTab(p.get('tab'));
+    if (p.get('sec')) setTab(p.get('sec'));
     if (p.get('report') && VST.symbolReportView && (state.built.trades.length || state.built.open.length)) { setTab('stats'); ACTS.report(); return; }
     const price = Number(p.get('price')), stop = Number(p.get('stop')), target = Number(p.get('target')), ok = (v) => v > 0 && v < 1e7;
     const qty = Math.round(Number(p.get('qty')));
     if (/^[A-Z0-9]{3,12}$/.test(sym)) openForm({ sym: sym, side: p.get('side') === 'S' ? 'S' : 'B', price: ok(price) ? price : null, stop: ok(stop) ? stop : null, target: ok(target) ? target : null, qty: qty > 0 && qty < 1e7 ? qty : null });
-  };
+  }
 
   clearForm(); setSide('B'); fillLists(); render(); loadPrices();
   if (VST.companyNames) VST.companyNames.load().then(fillLists).catch(() => {}); // gợi ý ô mã có tên công ty
   if (state.tab === 'errors') loadBars(true);
-  if (q.get('symbol')) VST.pageNav(location.search.replace(/([?&])tab=[^&]*/, '$1'));
-  else if (q.get('report')) VST.pageNav(location.search);
-});
+  if (q.get('symbol') || q.get('report')) { q.delete('sec'); nav('?' + q.toString()); }
+  return { nav: nav, show: show };
+};
