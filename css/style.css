@@ -7236,3 +7236,5 @@ select.crs-in { flex-basis: 92px; width: 92px; }
 .pbd-52-track { position: relative; height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--ssi-down), var(--ssi-ref), var(--ssi-up)); opacity: 0.85; }
 .pbd-52-track i { position: absolute; top: -4px; width: 2px; height: 12px; margin-left: -1px; background: var(--ssi-strong); border-radius: 1px; }
 .pbd-52-note { margin: 4px 0 0; font-size: 11px; }
+.pb-bsym { all: unset; cursor: pointer; font-weight: 600; color: var(--ssi-strong); border-bottom: 1px dotted currentColor; }
+.pb-bsym:hover, .pb-bsym:focus-visible { color: var(--ssi-tab); }

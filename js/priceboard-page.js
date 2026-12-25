@@ -76,6 +76,8 @@ VST.auth.guard().then(function (ctx) {
   // Dòng độ rộng của nhóm đang xem (số mã tăng / đứng / giảm, GTGD, mạnh nhất / yếu nhất), vẽ lại 2 giây một lần khi trang hiện.
   setInterval(function () { if (!document.hidden) renderBreadth(); }, 2000);
   $('pb-breadth').addEventListener('click', function (e) {
+    const o = e.target.closest('[data-open]');
+    if (o) { openDetail(o.dataset.open); return; }
     if (!e.target.closest('[data-act="quick-off"]')) return;
     state.quick = ''; $('pb-quick').value = ''; $('pb-quick').classList.remove('active');
     table.setQuick(''); savePrefs(); renderBreadth();
@@ -249,8 +251,8 @@ VST.auth.guard().then(function (ctx) {
       '<span class="down">' + b.down + ' giảm' + (b.floor ? ' (' + b.floor + ' sàn)' : '') + '</span>'];
     if (bil >= 0.1) parts.push('GTGD ' + bil.toLocaleString('vi-VN', { maximumFractionDigits: bil >= 100 ? 0 : 1 }) + ' tỷ');
     if (b.n > 1 && b.best && b.worst && b.best.symbol !== b.worst.symbol) {
-      parts.push('Mạnh nhất <b>' + esc(b.best.symbol) + '</b> <span class="' + (b.best.pct > 0 ? 'up' : b.best.pct < 0 ? 'down' : 'ref') + '">' + pct(b.best.pct) + '</span>');
-      parts.push('Yếu nhất <b>' + esc(b.worst.symbol) + '</b> <span class="' + (b.worst.pct > 0 ? 'up' : b.worst.pct < 0 ? 'down' : 'ref') + '">' + pct(b.worst.pct) + '</span>');
+      parts.push('Mạnh nhất <button type="button" class="pb-bsym" data-open="' + esc(b.best.symbol) + '" title="Mở chi tiết ' + esc(b.best.symbol) + '">' + esc(b.best.symbol) + '</button> <span class="' + (b.best.pct > 0 ? 'up' : b.best.pct < 0 ? 'down' : 'ref') + '">' + pct(b.best.pct) + '</span>');
+      parts.push('Yếu nhất <button type="button" class="pb-bsym" data-open="' + esc(b.worst.symbol) + '" title="Mở chi tiết ' + esc(b.worst.symbol) + '">' + esc(b.worst.symbol) + '</button> <span class="' + (b.worst.pct > 0 ? 'up' : b.worst.pct < 0 ? 'down' : 'ref') + '">' + pct(b.worst.pct) + '</span>');
     }
     if (state.quick) {
       const shown = table.visibleCount(), all = table.symbols.length;
