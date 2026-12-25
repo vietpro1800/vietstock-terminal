@@ -189,3 +189,11 @@
   if (h.length !== 1 || h[0].syms[0] !== 'CCC') throw new Error('remember keep');
   console.log('followUp ok');
 }
+// streak: số danh sách liền trước phiên t có mã
+{
+  const T = globalThis.VST.tomorrow, D = 86400, t0 = Date.UTC(2026, 11, 21, 3) / 1000;
+  const h = [{ t: t0, syms: ['AAA'] }, { t: t0 + D, syms: ['AAA', 'BBB'] }, { t: t0 + 2 * D, syms: ['AAA', 'BBB'] }, { t: t0 + 3 * D, syms: ['AAA'] }];
+  const r = [T.streak(h, t0 + 3 * D, 'AAA'), T.streak(h, t0 + 3 * D, 'BBB'), T.streak(h, t0 + 4 * D, 'BBB'), T.streak(h, t0 + 4 * D, 'AAA'), T.streak(null, t0, 'AAA')];
+  if (r.join() !== '3,2,0,4,0') throw new Error('streak ' + r.join());
+  console.log('streak ok');
+}

@@ -306,6 +306,13 @@
     list.sort((a, b) => a.t - b.t);
     return list.slice(-(keep || 20));
   }
+  // Mã sym có mặt bao nhiêu danh sách liền nhau ngay trước phiên t (theo các phiên đã lưu, tức những phiên có mở trang). Hàm thuần.
+  function streak(hist, t, sym) {
+    const prev = (Array.isArray(hist) ? hist : []).filter((x) => x && Array.isArray(x.syms) && vnDay(x.t) < vnDay(t)).sort((a, b) => b.t - a.t);
+    let n = 0;
+    for (; n < prev.length && prev[n].syms.indexOf(sym) >= 0; n++);
+    return n;
+  }
   // Danh sách của phiên gần nhất trước phiên t: mỗi mã đi được bao nhiêu % từ giá đóng cửa phiên đó tới nến cuối trong bars.
   // → { t, rows: [{ symbol, chg }] (cao xuống thấp), avg, up, n } hoặc null khi chưa có danh sách cũ / chưa có phiên mới.
   function followUp(hist, bars, t) {
@@ -327,7 +334,7 @@
   }
 
   VST.tomorrow = {
-    rememberPicks: rememberPicks,
+    rememberPicks: rememberPicks, streak: streak,
     followUp: followUp,
     P: P,
     SETUPS: SETUPS,
