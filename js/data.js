@@ -2831,9 +2831,16 @@ window.VST = window.VST || {};
   // miễn phí đã khai báo sẵn (lịch Forex Factory, FRED, BIS, IMF, World Bank, ECB/Frankfurter, Vietcombank, RSS báo). Gửi access token
   // phiên đăng nhập + publishable key như vst-ticks. Edge function lỗi → thử gọi thẳng nguồn (World Bank, IMF, Frankfurter cho phép
   // CORS) hoặc qua proxy công khai (VST.config.reader.proxies). Kết quả giữ trong bộ nhớ chung của khung và localStorage
-  // (`vst.macro.cache.v1`, tối đa ~1,5 MB) theo thời hạn từng nguồn; nguồn lỗi mà còn bản cũ thì trả bản cũ (stale: true).
+  // (`vst.macro.cache.v2`, tối đa ~1,5 MB) theo thời hạn từng nguồn; nguồn lỗi mà còn bản cũ thì trả bản cũ (stale: true).
+  // Kho dùng chung: bảng macro_store trên Supabase được lịch của máy chủ tự cập nhật (mục 11b supabase/schema.sql). pull() hỏi một lượt
+  // (RPC macro_pull) xem dòng nào đổi so với bản trên máy, chỉ tải dòng đổi; còn hỏi được kho thì get() dùng luôn, không gọi từng nguồn.
+  // new MacroSource({ cacheOnly: true }): chỉ đọc bản đã lưu trên máy, mới cũ gì cũng trả, không gọi mạng (vẽ ngay lúc mở trang).
   // get(src, params) → Promise<{ body (chuỗi), at (ms lúc tải), stale }>. Các hàm đọc (calendar, fred…) trả số liệu đã xử lý.
   const MACRO_TTL = { ff: 30 * 60000, fred: 3 * 3600000, bis: 12 * 3600000, imf: 12 * 3600000, wb: 12 * 3600000, vcb: 20 * 60000, ecb: 3 * 3600000, rss: 10 * 60000 };
+  // Nguồn có mốc "from": mọi nơi dùng chung một bản bắt đầu từ 1/1 của (năm nay − số năm này), cần ngắn hơn thì cắt lúc đọc.
+  // Phải trùng với SPAN trong supabase/functions/vst-macro/store.ts (kiểm thử so hai bên).
+  const MACRO_SPAN = { fred: 12, bis: 12, ecb: 5 };
+  const MACRO_ALIVE_MS = 40 * 60000; // kho không có dòng nào mới hơn mức này = lịch của máy chủ đang hỏng, quay về gọi từng nguồn
   class MacroSource {
     constructor(opts) {
       opts = opts || {};
@@ -2843,10 +2850,31 @@ window.VST = window.VST || {};
       this.apikey = opts.apikey || sb.publishableKey || '';
       this.token = opts.token || defaultToken;
       this.proxies = opts.proxies || ((VST.config && VST.config.reader && VST.config.reader.proxies) || []).filter(function (p) { return p.type !== 'rss2json'; });
-      this.storeKey = opts.storeKey === undefined ? 'vst.macro.cache.v1' : opts.storeKey;
+      this.storeKey = opts.storeKey === undefined ? 'vst.macro.cache.v2' : opts.storeKey;
       this.storeMax = opts.storeMax || 1500000;
-      this.mem = typeof window !== 'undefined' ? sharedMap('__vstMacroCache') : new Map(); // khóa → { at, p }
+      this.mem = opts.mem || (typeof window !== 'undefined' ? sharedMap('__vstMacroCache') : new Map()); // khóa → { at, p }
+      this.shared = opts.shared || (typeof window !== 'undefined' ? sharedMap('__vstMacroStore') : new Map()); // 'local' → bản trên máy, 'pull' → lần hỏi kho gần nhất
+      this.cacheOnly = !!opts.cacheOnly;
+      this.client = opts.client || null; // thiếu thì lấy VST.auth.client lúc gọi
       this.edgeDownUntil = 0;
+    }
+
+    // Mốc bắt đầu của bản dùng chung (UTC).
+    static spanFrom(src, now) {
+      const y = new Date(now == null ? Date.now() : now).getUTCFullYear() - (MACRO_SPAN[src] || 0);
+      return src === 'bis' ? y + '-01' : y + '-01-01';
+    }
+
+    // Lượt gọi → { key, params }: bỏ mốc from khỏi khóa khi bản dùng chung đủ dài, để sang ngày mới vẫn đúng một bản đã lưu.
+    static plan(src, params, now) {
+      const p = {};
+      Object.keys(params || {}).forEach(function (k) { if (params[k] !== '' && params[k] != null) p[k] = String(params[k]); });
+      const from = p.from;
+      if (!MACRO_SPAN[src] || !from || from < MacroSource.spanFrom(src, now)) return { key: MacroSource.key(src, p), params: p };
+      delete p.from;
+      const key = MacroSource.key(src, p);
+      p.from = MacroSource.spanFrom(src, now);
+      return { key: key, params: p };
     }
 
     static key(src, params) {
@@ -2870,18 +2898,24 @@ window.VST = window.VST || {};
     }
 
     get(src, params, force) {
-      const key = MacroSource.key(src, params);
+      const pl = MacroSource.plan(src, params);
+      const key = pl.key;
       const ttl = MACRO_TTL[src] || 3600000;
-      const hit = this.mem.get(key);
-      if (hit && !force && Date.now() - hit.at < ttl) return hit.p;
       const stored = this._stored(key);
-      if (stored && !force && Date.now() - stored.at < ttl) {
-        const p0 = Promise.resolve({ body: stored.body, at: stored.at, stale: false });
+      if (this.cacheOnly) {
+        return stored ? Promise.resolve({ body: stored.body, at: stored.at, stale: Date.now() - stored.at > 4 * ttl })
+          : Promise.reject(new DataError('Chưa có bản lưu trên máy.'));
+      }
+      const hit = this.mem.get(key);
+      if (hit && !force && Date.now() - hit.at < ttl && !(stored && stored.at > hit.at)) return hit.p;
+      // Dòng của kho: máy chủ đang tự lấy theo lịch nên dùng luôn, kể cả khi nguồn đang lỗi và bản này đã cũ.
+      if (stored && !force && (Date.now() - stored.at < ttl || (stored.ver && this.storeAlive()))) {
+        const p0 = Promise.resolve({ body: stored.body, at: stored.at, stale: Date.now() - stored.at > 4 * ttl });
         this.mem.set(key, { at: stored.at, p: p0 });
         return p0;
       }
       const self = this;
-      const p = this._load(src, params || {}).then(function (body) {
+      const p = this._load(src, pl.params).then(function (body) {
         const at = Date.now();
         self._store(key, body, at);
         return { body: body, at: at, stale: false };
@@ -2893,6 +2927,61 @@ window.VST = window.VST || {};
       p.catch(function () { if (self.mem.get(key) && self.mem.get(key).p === p) self.mem.delete(key); });
       this.mem.set(key, { at: Date.now(), p: p });
       return p;
+    }
+
+    // Hỏi kho dùng chung một lượt → mảng khóa vừa có nội dung mới ([] = không có gì mới), null nếu kho chưa dùng được
+    // (chưa đăng nhập, không có quyền, chưa tạo bảng, mất mạng).
+    async pull() {
+      const c = this.client || (VST.auth && VST.auth.client);
+      const last = this.shared.get('pull') || {};
+      if (!c || typeof c.rpc !== 'function' || Date.now() < (last.downUntil || 0)) return null;
+      const o = this._all();
+      const have = {};
+      Object.keys(o).forEach(function (k) { if (o[k].ver) have[k] = String(o[k].ver); });
+      let r;
+      try { r = await c.rpc('macro_pull', { p_have: have }); } catch (e) { r = { error: e }; }
+      if (!r || r.error || !Array.isArray(r.data)) {
+        const missing = r && r.error && /^(PGRST202|42883|42P01)$/.test(String(r.error.code || '')); // máy chủ chưa có hàm
+        this.shared.set('pull', { at: 0, newest: 0, downUntil: missing ? Date.now() + 3600000 : 0 });
+        return null;
+      }
+      return this._take(r.data);
+    }
+
+    // Nhận các dòng của macro_pull: [{ k: khóa, f: giờ nguồn trả lời, c: giờ nội dung đổi, e: đang lỗi, b: nội dung hoặc null }].
+    _take(rows) {
+      const o = this._all(), self = this, changed = [];
+      let newest = 0, dirty = false;
+      rows.forEach(function (x) {
+        if (!x || typeof x.k !== 'string') return;
+        newest = Math.max(newest, x.f || 0);
+        const cur = o[x.k];
+        if (x.b != null && !(cur && cur.at > x.f && cur.body !== x.b)) { // bản trên máy lấy thẳng từ nguồn sau lần lấy của kho thì giữ
+          if (!cur || cur.body !== x.b) changed.push(x.k);
+          o[x.k] = { at: x.f, ver: x.c, body: x.b };
+          self.mem.delete(x.k);
+          dirty = true;
+        } else if (cur) {
+          if (cur.ver !== x.c) dirty = true;
+          cur.ver = x.c;
+          if (x.f > cur.at) { cur.at = x.f; dirty = true; }
+        }
+      });
+      this.shared.set('pull', { at: Date.now(), newest: newest, downUntil: 0 });
+      if (dirty) this._save();
+      return changed;
+    }
+
+    // Vừa hỏi được kho và lịch của máy chủ còn chạy.
+    storeAlive() {
+      const l = this.shared.get('pull');
+      return !!l && Date.now() - l.at < 15 * 60000 && Date.now() - l.newest < MACRO_ALIVE_MS;
+    }
+
+    // Giờ lấy gần nhất của các nguồn (vd. ['ff'], ['imf', 'bis']) trong bản trên máy; 0 nếu chưa có.
+    lastAt(srcs) {
+      const o = this._all();
+      return Object.keys(o).reduce(function (m, k) { return srcs.indexOf(k.split('?')[0]) >= 0 ? Math.max(m, o[k].at) : m; }, 0);
     }
 
     async _load(src, p) {
@@ -2924,24 +3013,52 @@ window.VST = window.VST || {};
       throw errs[0] || new Error('network');
     }
 
-    _readStore() {
+    // Bản trên máy: { khóa: { at, ver (changed_at của kho, 0 nếu lấy thẳng), body } }, đọc localStorage một lần rồi giữ chung các trang trong khung.
+    _all() {
+      let o = this.shared.get('local');
+      if (o) return o;
+      o = {};
       try {
-        if (!this.storeKey || typeof localStorage === 'undefined') return {};
-        return JSON.parse(localStorage.getItem(this.storeKey) || '{}') || {};
-      } catch (e) { return {}; }
+        if (this.storeKey && typeof localStorage !== 'undefined') {
+          const j = JSON.parse(localStorage.getItem(this.storeKey) || '{}') || {};
+          Object.keys(j).forEach(function (k) { if (j[k] && typeof j[k].body === 'string' && j[k].at > 0) o[k] = j[k]; });
+          localStorage.removeItem('vst.macro.cache.v1');
+        }
+      } catch (e) { o = {}; }
+      this.shared.set('local', o);
+      return o;
     }
 
-    _stored(key) { const o = this._readStore()[key]; return o && typeof o.body === 'string' ? o : null; }
+    _stored(key) { return this._all()[key] || null; }
 
     _store(key, body, at) {
-      if (!this.storeKey || typeof localStorage === 'undefined' || body.length > this.storeMax / 3) return;
-      const o = this._readStore();
-      o[key] = { at: at, body: body };
-      // Quá giới hạn → bỏ bản cũ nhất cho đến khi vừa.
-      let keys = Object.keys(o).sort(function (a, b) { return o[a].at - o[b].at; });
-      let size = keys.reduce(function (s, k) { return s + o[k].body.length; }, 0);
-      while (size > this.storeMax && keys.length > 1) { size -= o[keys[0]].body.length; delete o[keys[0]]; keys = keys.slice(1); }
-      try { localStorage.setItem(this.storeKey, JSON.stringify(o)); } catch (e) { /* đầy: bỏ qua */ }
+      const o = this._all();
+      o[key] = { at: at, ver: (o[key] && o[key].ver) || 0, body: body };
+      this._save();
+    }
+
+    // Ghi xuống localStorage, gom các lượt liền nhau thành một. Vượt giới hạn thì bỏ tin trước, rồi chuỗi lẻ ngoài kho, sau cùng mới tới số liệu.
+    _save() {
+      if (!this.storeKey || typeof localStorage === 'undefined') return;
+      const self = this, shared = this.shared;
+      if (Date.now() - (shared.get('saving') || 0) < 2000) return;
+      const write = function () {
+        shared.delete('saving');
+        const o = self._all();
+        const rank = function (k) { return /^rss\?/.test(k) ? 0 : o[k].ver ? 2 : 1; };
+        const keys = Object.keys(o).filter(function (k) { return o[k].body.length <= self.storeMax / 3; })
+          .sort(function (a, b) { return rank(a) - rank(b) || o[a].at - o[b].at; });
+        let size = keys.reduce(function (n, k) { return n + o[k].body.length; }, 0);
+        while (size > self.storeMax && keys.length > 1) size -= o[keys.shift()].body.length;
+        const out = {};
+        keys.forEach(function (k) { out[k] = o[k]; });
+        try { localStorage.setItem(self.storeKey, JSON.stringify(out)); } catch (e) { /* đầy: bỏ qua */ }
+      };
+      if (typeof window === 'undefined' || !window.addEventListener) { write(); return; }
+      shared.set('saving', Date.now());
+      const once = function () { if (shared.get('saving')) write(); };
+      window.addEventListener('pagehide', once, { once: true });
+      setTimeout(function () { window.removeEventListener('pagehide', once); once(); }, 200);
     }
 
     async _json(src, params, force) {
@@ -2960,18 +3077,27 @@ window.VST = window.VST || {};
       const r = await this.get('fred', { id: id, from: from || '' });
       const s = VST.macro.parseFredCsv(r.body);
       if (!s.length) throw new DataError('Không đọc được chuỗi FRED ' + id + '.');
-      return s;
+      const t0 = from ? Date.parse(from + 'T00:00:00Z') : NaN;
+      return isFinite(t0) ? s.filter(function (p) { return p[0] >= t0; }) : s;
     }
 
     // Lãi suất điều hành BIS (tháng) → { 'US': [[ms, %]], … }.
     async bis(areas, from) {
-      const r = await this.get('bis', { areas: areas.join(' '), from: from || '' });
-      return VST.macro.parseBisCsv(r.body);
+      const all = VST.macro.BIS_AREAS; // luôn hỏi đủ các nước để cả web dùng chung một bản
+      const ask = areas.every(function (a) { return all.indexOf(a) >= 0; }) ? all : areas;
+      const r = await this.get('bis', { areas: ask.join(' '), from: from || '' });
+      const o = VST.macro.parseBisCsv(r.body);
+      const t0 = from ? Date.parse(from + '-01T00:00:00Z') : NaN;
+      const out = {};
+      areas.forEach(function (a) { if (o[a]) out[a] = isFinite(t0) ? o[a].filter(function (p) { return p[0] >= t0; }) : o[a]; });
+      return out;
     }
 
     // IMF DataMapper (năm, có dự báo) → { USA: [[ms, giá trị]], … }.
     async imf(ind, codes) {
-      const r = await this._json('imf', { ind: ind, c: codes.join(',') });
+      const all = VST.macro.IMF_CODES;
+      const ask = codes.every(function (c) { return all.indexOf(c) >= 0; }) ? all : codes;
+      const r = await this._json('imf', { ind: ind, c: ask.join(',') });
       return VST.macro.parseImf(r.data, ind, codes);
     }
 
@@ -2991,7 +3117,13 @@ window.VST = window.VST || {};
     }
 
     // Tỷ giá tham chiếu ECB theo USD (Frankfurter) từ ngày from → JSON chuỗi thời gian.
-    async ecb(from) { return (await this._json('ecb', { from: from || '' })).data; }
+    async ecb(from) {
+      const j = (await this._json('ecb', { from: from || '' })).data;
+      if (!from || !j || !j.rates) return j;
+      const rates = {};
+      Object.keys(j.rates).forEach(function (d) { if (d >= from) rates[d] = j.rates[d]; });
+      return Object.assign({}, j, { rates: rates });
+    }
 
     // Tin RSS → [{ title, link, summary, time }].
     async rss(url) {

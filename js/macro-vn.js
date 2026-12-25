@@ -21,6 +21,13 @@
     return st;
   }
 
+  // Gộp phần mới { chuỗi: { 'YYYY-MM': giá trị } } vào kho đang có → kho mới (không sửa kho cũ).
+  function mergeStore(st, add) {
+    const out = Object.assign({}, st || {});
+    Object.keys(add || {}).forEach(function (s) { out[s] = Object.assign({}, out[s] || {}, add[s]); });
+    return out;
+  }
+
   function mkey(y, m) { return y + '-' + (m < 10 ? '0' : '') + m; }
   function parseKey(k) { return { y: Number(k.slice(0, 4)), m: Number(k.slice(5, 7)) }; }
   function addMonths(k, n) {
@@ -303,7 +310,7 @@
   }
 
   VST.macroVn = {
-    toStore: toStore, mkey: mkey, parseKey: parseKey, addMonths: addMonths, keyMs: keyMs, monthLabel: monthLabel,
+    toStore: toStore, mergeStore: mergeStore, mkey: mkey, parseKey: parseKey, addMonths: addMonths, keyMs: keyMs, monthLabel: monthLabel,
     val: val, latestKey: latestKey, lastPeriod: lastPeriod, monthsBack: monthsBack, seq: seq, monthly: monthly, ytdCurve: ytdCurve,
     tail: tail, holt: holt, forecastSeries: forecastSeries, cpiNext: cpiNext, scenario: scenario, SCENARIO_DEFAULTS: SCENARIO_DEFAULTS,
     trend: trend, cycle: cycle, CYCLE: CYCLE, summary: summary, balance: balance, ranked: ranked, pendingFiles: pendingFiles,

@@ -14,11 +14,17 @@
 //   src=vnlist                      danh sách file "Biểu số liệu" tháng của Tổng cục Thống kê (nso.gov.vn, WordPress media)
 //   src=vnfile&u=<url>&post=<id>    (chỉ quản trị viên) đọc 1 file biểu + lời văn báo cáo → ghi bảng vn_macro qua RPC
 //                                   vn_macro_put bằng chính access token của quản trị viên (không khóa bí mật)
+// Kho dùng chung (bảng macro_store, mục 11b supabase/schema.sql): lượt gọi của người dùng đọc kho trước (bằng chính access token của họ),
+// thiếu hoặc quá cũ mới hỏi nguồn; chuỗi chưa có trong kho thì ghi tên vào để lần sau lịch tự lấy.
+// POST ?job=refresh   Header: x-macro-job: <mã của lịch>   — pg_cron gọi 5 phút/lần (hàm SQL macro_tick): lấy lại các dòng tới hạn, ghi qua RPC
+//     macro_put; dòng "vn?" đọc file biểu tháng mới của Tổng cục Thống kê. Mã do cơ sở dữ liệu tự sinh, nằm trong Supabase Vault, chỉ mở được
+//     mấy hàm của kho; không có trong code và không phải khóa service_role.
 // GET ?health=1 (không cần đăng nhập): chỉ báo từng nguồn có gọi được không (không trả số liệu).
 // GET ?vncheck=1[&u=<url biểu>] (không cần đăng nhập): đọc thử file biểu mới nhất, chỉ báo kỳ + số dòng đọc được;
 //     ?vncheck=list: danh sách file biểu tháng (địa chỉ công khai); &dump=titles|<tên sheet>: ghi vào log các dòng đầu để gỡ lỗi bố cục.
 //
 // Chỉ người dùng đăng nhập + `active` (như vst-ticks). Không dùng khóa bí mật. ALLOWED_ORIGINS (tùy chọn) thêm origin được phép.
+import { BIS_MIRROR, fetchParams, mirrorToBis, nextIn, pendingVn, plan, points, reject, slim, spanFrom, type Params, type VnFile } from './store.ts';
 import { fillMerges, filePeriod, htmlText, NSO_HOST, parseReportText, parseWorkbook, pickFiles, type Cell, type Row } from './vn.ts';
 
 const DEFAULT_ORIGINS = [
@@ -74,6 +80,28 @@ async function fetchT(url: string, init: RequestInit = {}): Promise<Response> {
   } finally {
     clearTimeout(timer);
   }
+}
+
+// Như fetchT nhưng thời hạn tính cả lúc tải nội dung.
+async function fetchText(url: string, init: RequestInit = {}): Promise<{ ok: boolean; status: number; text: string }> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  try {
+    const r = await fetch(url, { ...init, signal: ctrl.signal });
+    return { ok: r.ok, status: r.status, text: await r.text() };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Gọi PostgREST của dự án: auth = access token của người dùng, hoặc bỏ trống = khóa công khai.
+function rest(path: string, body?: unknown, auth = ''): Promise<{ ok: boolean; status: number; text: string }> {
+  const anon = Deno.env.get('SUPABASE_ANON_KEY') || '';
+  return fetchText((Deno.env.get('SUPABASE_URL') || '') + '/rest/v1/' + path, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: { apikey: anon, Authorization: auth || 'Bearer ' + anon, 'Content-Type': 'application/json' },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
 }
 
 // Vai trò của người gọi ('admin' | 'user') nếu đăng nhập + active + được cấp mục Vĩ mô (admin: mọi mục); null nếu không.
@@ -160,20 +188,18 @@ export function upstream(p: URLSearchParams): { url: string; type: string } | nu
   return null;
 }
 
-// Bộ nhớ đệm theo địa chỉ nguồn, hạn theo TTL từng nguồn; nguồn lỗi mà còn bản cũ thì trả bản cũ.
-async function load(p: URLSearchParams): Promise<{ status: number; body: string; type: string }> {
-  const up = upstream(p);
-  if (!up) return { status: 400, body: JSON.stringify({ error: 'bad_request' }), type: 'application/json; charset=utf-8' };
+// Hỏi thẳng nguồn (thử vài bộ tiêu đề), làm gọn và đếm số điểm đọc được. Lỗi → fail là lý do ngắn.
+async function askSource(p: URLSearchParams): Promise<{ status: number; fail: string; body: string; type: string; n: number }> {
   const src = p.get('src') || '';
-  const key = up.url;
-  const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < (TTL[src] || 600_000)) return { status: 200, body: hit.body, type: hit.type };
-  // Một số nguồn (FRED, IMF) từ chối theo kiểu trình duyệt giả → thử lần lượt vài bộ tiêu đề.
-  let res: Response | null = null;
+  const up = upstream(p);
+  if (!up) return { status: 400, fail: 'bad_request', body: '', type: '', n: 0 };
+  const params = Object.fromEntries(p) as Params;
+  let res: { ok: boolean; status: number; text: string } | null = null;
   let fail = 'unreachable';
-  for (const headers of HEADER_SETS) {
+  let slow = 0;
+  for (const headers of HEADER_SETS) { // một số nguồn (FRED, IMF) từ chối theo kiểu trình duyệt giả
     try {
-      res = await fetchT(up.url, { headers });
+      res = await fetchText(up.url, { headers });
       if (res.ok) break;
       fail = 'upstream_' + res.status;
       console.log('vst-macro', src, 'upstream', res.status, up.url);
@@ -182,19 +208,115 @@ async function load(p: URLSearchParams): Promise<{ status: number; body: string;
       res = null;
       fail = 'upstream_unreachable';
       console.log('vst-macro', src, 'unreachable', String(e).slice(0, 200));
+      if (/abort/i.test(String(e)) && ++slow >= 2) break; // nguồn treo: không chờ thêm lượt thứ ba
     }
   }
-  if (!res || !res.ok) {
-    if (hit) return { status: 200, body: hit.body, type: hit.type }; // nguồn tạm lỗi → trả bản cũ
-    return { status: res && res.status === 404 ? 404 : 502, body: JSON.stringify({ error: fail, src }), type: 'application/json; charset=utf-8' };
+  let body = res && res.ok ? res.text : '';
+  if (body.length > MAX_BYTES) { body = ''; fail = 'too_large'; }
+  if (body) body = slim(src, params, body);
+  let n = points(src, params, body);
+  if (src === 'bis' && !n) {
+    try {
+      const m = await fetchText(BIS_MIRROR, { headers: HEADER_SETS[1] });
+      if (m.ok) body = mirrorToBis(m.text, (p.get('areas') || '').split(/[ +]/), p.get('from') || spanFrom('bis', Date.now()));
+      n = points(src, params, body);
+    } catch (e) {
+      console.log('vst-macro bis mirror', String(e).slice(0, 200));
+    }
   }
-  const body = await res.text();
-  if (body.length > MAX_BYTES) return { status: 502, body: JSON.stringify({ error: 'too_large', src }), type: 'application/json; charset=utf-8' };
-  cache.set(key, { at: Date.now(), body, type: up.type });
-  if (cache.size > 300) cache.delete(cache.keys().next().value as string);
-  return { status: 200, body, type: up.type };
+  if (!n) return { status: res && res.status === 404 ? 404 : 502, fail: res && res.ok && fail !== 'too_large' ? 'empty' : fail, body: '', type: '', n: 0 };
+  return { status: 200, fail: '', body, type: up.type, n };
 }
 
+// Một lượt gọi của trang: bộ nhớ của hàm → kho dùng chung → nguồn; nguồn lỗi mà còn bản cũ ở đâu thì trả bản cũ.
+async function load(p: URLSearchParams, auth = ''): Promise<{ status: number; body: string; type: string }> {
+  const JSON_TYPE = 'application/json; charset=utf-8';
+  const up = upstream(p);
+  if (!up) return { status: 400, body: JSON.stringify({ error: 'bad_request' }), type: JSON_TYPE };
+  const src = p.get('src') || '';
+  const ttl = TTL[src] || 600_000;
+  const now = Date.now();
+  const pl = plan(src, Object.fromEntries(p) as Params, now);
+  const key = pl ? pl.key : up.url;
+  let hit = cache.get(key);
+  if (hit && now - hit.at < ttl) return { status: 200, body: hit.body, type: hit.type };
+  let stored = false;
+  if (pl && auth) {
+    try {
+      const r = await rest('macro_store?select=body,type,fetched_at&body=not.is.null&key=eq.' + encodeURIComponent(key), undefined, auth);
+      const row = r.ok ? JSON.parse(r.text)[0] : null;
+      if (row) {
+        stored = true;
+        const at = Date.parse(row.fetched_at);
+        if (!hit || at > hit.at) hit = { at, body: row.body, type: row.type || up.type };
+        if (now - at < 2 * ttl) { cache.set(key, hit); return { status: 200, body: hit.body, type: hit.type }; }
+      }
+    } catch (e) {
+      console.log('vst-macro store', String(e).slice(0, 160));
+    }
+  }
+  const r = await askSource(pl ? fetchParams(src, pl.params, now) : p);
+  if (r.status !== 200) {
+    if (hit) return { status: 200, body: hit.body, type: hit.type };
+    return { status: r.status, body: JSON.stringify({ error: r.fail, src }), type: JSON_TYPE };
+  }
+  cache.set(key, { at: now, body: r.body, type: r.type });
+  if (cache.size > 300) cache.delete(cache.keys().next().value as string);
+  if (pl && auth && !stored) {
+    try { await rest('rpc/macro_want', { p_src: src, p_params: pl.params }, auth); } catch { /* lần sau */ }
+  }
+  return { status: 200, body: r.body, type: r.type };
+}
+
+// ---------- Lịch tự lấy số ----------
+interface Due { key: string; src: string; params: Params; points: number; fetched_at: string | null; fails: number }
+
+async function put(token: string, d: Due, r: { body: string; type: string; n: number; error: string; next?: number }): Promise<void> {
+  const res = await rest('rpc/macro_put', {
+    p_token: token, p_key: d.key, p_body: r.error ? null : r.body, p_type: r.type || null, p_points: r.n, p_error: r.error || null,
+    p_next: r.next || nextIn(d.src, r.error ? d.fails + 1 : 0),
+  });
+  if (!res.ok) console.log('vst-macro put', d.key.slice(0, 80), res.status, res.text.slice(0, 200));
+}
+
+async function refreshOne(token: string, d: Due): Promise<void> {
+  try {
+    if (d.src === 'vn') return await refreshVn(token, d);
+    const r = await askSource(fetchParams(d.src, d.params, Date.now()));
+    let error = r.fail;
+    if (!error) error = reject(d.src, r.n, d.points, d.fetched_at ? Date.now() - Date.parse(d.fetched_at) : Infinity);
+    await put(token, d, { body: r.body, type: r.type, n: r.n, error });
+  } catch (e) {
+    await put(token, d, { body: '', type: '', n: 0, error: String(e).slice(0, 200) }).catch(() => {});
+  }
+}
+
+async function refresh(token: string, due: Due[]): Promise<void> {
+  const vn = due.filter((d) => d.src === 'vn');
+  const rest0 = due.filter((d) => d.src !== 'vn');
+  await Promise.all([0, 1, 2, 3].map(async () => { for (let d = rest0.shift(); d; d = rest0.shift()) await refreshOne(token, d); }));
+  for (const d of vn) await refreshOne(token, d);
+}
+
+// File biểu tháng mới của Tổng cục Thống kê → bảng vn_macro (thay việc quản trị viên phải mở trang). Mỗi lượt tối đa 2 file.
+async function refreshVn(token: string, d: Due): Promise<void> {
+  const list = JSON.parse(await listVnFiles()).files as VnFile[];
+  const r = await rest('vn_macro_files?select=url,ok,processed_at');
+  if (!r.ok) throw new Error('vn_macro_files_' + r.status);
+  const done = JSON.parse(r.text) as { url: string; ok: boolean; processed_at: string }[];
+  const pend = pendingVn(list, done, Date.now());
+  let wrote = 0;
+  for (const f of pend.slice(0, 2)) {
+    const res = await readVnFile(f.url, f.post); // tải lỗi → ném, không ghi là "file hỏng"
+    const w = await rest('rpc/vn_macro_put_job', { p_token: token, ...vnPayload(f.url, f.date, res) });
+    if (!w.ok) throw new Error('vn_put_' + w.status + ' ' + w.text.slice(0, 120));
+    wrote++;
+  }
+  const last = list.reduce((a, f) => (f.y * 12 + f.m > a.y * 12 + a.m ? f : a), list[0]);
+  const body = JSON.stringify({ files: list.length, latest: last ? last.y + '-' + String(last.m).padStart(2, '0') : null,
+    read: done.filter((x) => x.ok).length + wrote, pending: pend.length - wrote });
+  await put(token, d, { body, type: 'application/json', n: list.length, error: list.length ? '' : 'no_files', next: pend.length > wrote ? 240 : undefined });
+}
 
 // ---------- Số liệu tháng Việt Nam (Tổng cục Thống kê) ----------
 const NSO = 'https://' + NSO_HOST;
@@ -232,7 +354,7 @@ async function listVnFiles(): Promise<string> {
 }
 
 // Tải + đọc 1 file biểu (và lời văn báo cáo kèm theo nếu biết bài đăng) → kỳ + các dòng.
-async function readVnFile(url: string, post: number, dump = ''): Promise<{ period: { y: number; m: number } | null; rows: Row[]; found: string[]; note: string }> {
+async function readVnFile(url: string, post: number, dump = ''): Promise<VnRead> {
   const r = await nsoGet(url, 40_000);
   if (!r.ok) throw new Error('nso_file_' + r.status);
   const buf = new Uint8Array(await r.arrayBuffer());
@@ -270,23 +392,29 @@ async function readVnFile(url: string, post: number, dump = ''): Promise<{ perio
   return { ...res, note };
 }
 
+type VnRead = { period: { y: number; m: number } | null; rows: Row[]; found: string[]; note: string };
+function vnPayload(url: string, date: string, res: VnRead) {
+  const per = res.period ? res.period.y + '-' + String(res.period.m).padStart(2, '0') + '-01' : null;
+  return {
+    p_file: { url, period: per, uploaded_at: /^\d{4}-\d{2}-\d{2}T[\d:]{8}$/.test(date) ? date + '+07:00' : null, ok: !!per && res.rows.length > 0,
+      note: res.note || (per ? '' : res.found && res.found.length === 0 ? 'không có bảng tiếng Việt (có thể là bản tiếng Anh)' : 'không đọc được kỳ báo cáo') },
+    p_rows: res.rows.map((x) => ({ s: x.s, p: x.p, v: x.v, r: per })),
+  };
+}
+
 async function vnFile(req: Request, p: URLSearchParams): Promise<{ status: number; body: string }> {
   const url = p.get('u') || '';
   const post = Math.max(0, Math.min(1e9, Number(p.get('post')) || 0));
   const date = p.get('date') || '';
   if (!filePeriod(url)) return { status: 400, body: JSON.stringify({ error: 'bad_request' }) };
-  let res;
+  let res: VnRead;
   try {
     res = await readVnFile(url, post);
   } catch (e) {
     res = { period: null, rows: [] as Row[], found: [] as string[], note: String(e).slice(0, 160) };
   }
-  const per = res.period ? res.period.y + '-' + String(res.period.m).padStart(2, '0') + '-01' : null;
-  const payload = {
-    p_file: { url, period: per, uploaded_at: /^\d{4}-\d{2}-\d{2}T[\d:]{8}$/.test(date) ? date + '+07:00' : null, ok: !!per && res.rows.length > 0,
-      note: res.note || (per ? '' : res.found && res.found.length === 0 ? 'không có bảng tiếng Việt (có thể là bản tiếng Anh)' : 'không đọc được kỳ báo cáo') },
-    p_rows: res.rows.map((x) => ({ s: x.s, p: x.p, v: x.v, r: per })),
-  };
+  const payload = vnPayload(url, date, res);
+  const per = payload.p_file.period;
   const base = Deno.env.get('SUPABASE_URL') || '';
   const rpc = await fetchT(base + '/rest/v1/rpc/vn_macro_put', {
     method: 'POST',
@@ -359,8 +487,19 @@ async function runHealth(): Promise<string> {
 if (typeof Deno !== 'undefined' && typeof Deno.serve === 'function') {
   Deno.serve(async (req: Request) => {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
-    if (req.method !== 'GET') return reply(req, 405, JSON.stringify({ error: 'method' }));
     const p = new URL(req.url).searchParams;
+    if (req.method === 'POST' && p.get('job') === 'refresh') {
+      const token = req.headers.get('x-macro-job') || '';
+      if (!/^[0-9a-f]{64}$/.test(token)) return reply(req, 401, JSON.stringify({ error: 'unauthorized' }));
+      const r = await rest('rpc/macro_due', { p_token: token, p_limit: 12 });
+      if (!r.ok) return reply(req, r.status === 403 || r.status === 401 ? 401 : 502, JSON.stringify({ error: 'due_' + r.status }));
+      const due = JSON.parse(r.text) as Due[];
+      const work = refresh(token, due);
+      const rt = (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime;
+      if (rt) rt.waitUntil(work); else await work;
+      return reply(req, 202, JSON.stringify({ due: due.length }));
+    }
+    if (req.method !== 'GET') return reply(req, 405, JSON.stringify({ error: 'method' }));
     if (p.get('health') === '1') return reply(req, 200, await runHealth());
     if (p.get('vncheck')) {
       try { return reply(req, 200, p.get('vncheck') === 'list' ? await listVnFiles() : await vnCheck(p)); } catch (e) { return reply(req, 502, JSON.stringify({ error: String(e).slice(0, 160) })); }
@@ -375,7 +514,7 @@ if (typeof Deno !== 'undefined' && typeof Deno.serve === 'function') {
       const r = await vnFile(req, p);
       return reply(req, r.status, r.body);
     }
-    const r = await load(p);
+    const r = await load(p, req.headers.get('Authorization') || '');
     return reply(req, r.status, r.body, r.type);
   });
 }

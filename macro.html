@@ -46,7 +46,7 @@
     <section class="panel mc-cal" aria-labelledby="mc-cal-title">
       <div class="mc-head">
         <h2 id="mc-cal-title">Lịch kinh tế</h2>
-        <span class="mc-sub">giờ Việt Nam</span>
+        <span class="mc-sub">giờ Việt Nam <span id="mc-cal-at" class="mc-at"></span></span>
         <button id="mc-ics" type="button" class="btn btn-sm mc-ics" title="Tải tệp lịch .ics gồm các sự kiện sắp tới đang lọc, nhắc trước 15 phút. Mở tệp bằng Lịch Google, Outlook hoặc Lịch iPhone." hidden>Thêm vào lịch</button>
       </div>
       <div id="mc-next" class="mc-next" hidden></div>
@@ -71,6 +71,7 @@
     <section class="panel mc-news" aria-labelledby="mc-news-title">
       <div class="mc-head">
         <h2 id="mc-news-title">Tin vĩ mô nóng</h2>
+        <span class="mc-sub"><span id="mc-news-at" class="mc-at"></span></span>
         <button id="mc-news-reload" type="button" class="btn btn-sm">Làm mới</button>
       </div>
       <nav id="mc-topics" class="rd-cats" aria-label="Chủ đề"></nav>
@@ -81,7 +82,7 @@
     <section class="panel mc-table" aria-labelledby="mc-tb-title">
       <div class="mc-head">
         <h2 id="mc-tb-title">Số liệu vĩ mô</h2>
-        <span class="mc-sub">bấm vào ô để xem lịch sử</span>
+        <span class="mc-sub">bấm vào ô để xem lịch sử <span id="mc-tb-at" class="mc-at"></span></span>
       </div>
       <div class="mc-scroll"><table id="mc-tb" class="mc-tb"></table></div>
       <ul id="mc-tb-notes" class="mc-notes"></ul>
@@ -210,7 +211,7 @@
     </section>
 
     <section class="panel mc-vn vn-sec vn-wide" aria-labelledby="mc-vn-title">
-      <div class="mc-head"><h2 id="mc-vn-title">Số năm (World Bank)</h2></div>
+      <div class="mc-head"><h2 id="mc-vn-title">Số năm (World Bank)</h2><span class="mc-sub"><span id="mc-vn-at" class="mc-at"></span></span></div>
       <div id="mc-vn-grid" class="mc-vn-grid"></div>
       <ul id="mc-vn-notes" class="mc-notes"></ul>
     </section>
@@ -233,7 +234,7 @@
   </dialog>
 
   <footer class="footer">
-    Nguồn: Tổng cục Thống kê (số liệu tháng của Việt Nam), lịch Forex Factory, FRED (Fed St. Louis), BIS, IMF, World Bank, tỷ giá tham chiếu ECB (qua Frankfurter), Vietcombank, Binance
+    Nguồn: Tổng cục Thống kê (số liệu tháng của Việt Nam), lịch Forex Factory, FRED (Fed St. Louis), BIS (khi BIS lỗi: bản dựng lại của datahub.io), IMF, World Bank, tỷ giá tham chiếu ECB (qua Frankfurter), Vietcombank, Binance
     (vàng PAXG) và RSS của Bloomberg, Reuters (qua Google Tin tức), CNBC, Investing, Fed, ECB, CafeF, Vietstock, VnEconomy.
     DXY tính lại từ tỷ giá ECB theo công thức ICE, có thể lệch nhẹ so với DXY giao dịch. Số liệu chỉ để tham khảo.
   </footer>

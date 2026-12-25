@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Xem thử trang Vĩ mô (kho giả, không đăng nhập) · ThảoChi Stock</title>
+  <!-- Chạy macro.html thật với kho macro_store giả (tests/macro-sample.js, số bịa): ?w=390&theme=light&h=vn. Sau 6 giây kho giả có 2 tin mới và tỷ giá mới,
+       trang tự hỏi kho (5 giây một lần ở đây) và cập nhật tại chỗ. ?net=off: máy chủ không trả lời, chỉ còn bản đã lưu trên máy.
+       Góc dưới ghi số mili giây từ lúc trang chạy tới khi từng khối có số. Dùng khóa localStorage riêng, không đụng bản lưu của trang thật. -->
+  <style>html, body { margin: 0; height: 100%; background: #333; } iframe { display: block; width: 100%; height: 100%; border: 0; margin: 0 auto; background: #000; }
+    #t { position: fixed; right: 8px; bottom: 8px; z-index: 9; padding: 6px 10px; border-radius: 8px; background: #fff; color: #000; font: 12px/1.5 monospace; }</style>
+</head>
+<body>
+  <iframe id="f" title="Xem thử"></iframe><pre id="t"></pre>
+  <script>
+    (async function () {
+      const qs = new URLSearchParams(location.search), f = document.getElementById('f');
+      if (+qs.get('w')) f.style.width = +qs.get('w') + 'px';
+      window.VST = { shell: { open: function () { return true; }, palette: null, help: null } };
+      let html = await (await fetch('../macro.html', { cache: 'no-store' })).text();
+      const sample = await (await fetch('macro-sample.js', { cache: 'no-store' })).text();
+      html = html.replace(/<script src="https:\/\/cdn[^>]*><\/script>/, '')
+        .replace('<head>', '<head><base href="' + new URL('..', location.href).href + '/">')
+        .replace(/(<script src="js\/macro-page\.js[^>]*><\/script>)/, function (m) { return '<script>' + sample + ';(' + stub + ')(' + JSON.stringify({ off: qs.get('net') === 'off', h: qs.get('h') || 'world' }) + ')<\/script>' + m; });
+      const d = f.contentDocument;
+      d.open(); d.write(html); d.close();
+      if (qs.get('theme')) setTimeout(function () { d.documentElement.dataset.theme = qs.get('theme'); }, 500);
+      setInterval(function () { document.getElementById('t').textContent = (f.contentWindow.macroTimes || []).join('\n'); }, 200);
+      function stub(o) {
+        const KEYS = ['vst.macro.cache.v2', 'vst.macro.vn.v1', 'vst.macro.gold.v1', 'vst.macro.view'], P = 'xemthu.';
+        const get = Storage.prototype.getItem, put = Storage.prototype.setItem;
+        Storage.prototype.getItem = function (k) { return get.call(this, KEYS.indexOf(k) >= 0 ? P + k : k); };
+        Storage.prototype.setItem = function (k, v) { put.call(this, KEYS.indexOf(k) >= 0 ? P + k : k, v); };
+        const sm = macroSample(VST);
+        VST.config.macro.pullMs = 5000;
+        localStorage.setItem('vst.macro.view', o.h);
+        VST.auth.client = { auth: { getSession: async function () { return { data: { session: null } }; } }, rpc: async function (n, a) {
+          await new Promise(function (r) { setTimeout(r, 250); });
+          return o.off ? { data: null, error: { message: 'mất mạng' } } : { data: sm.rpc(n, a), error: null };
+        } };
+        VST.auth.guard = function () { document.documentElement.classList.remove('auth-checking'); return Promise.resolve({ user: { id: 'x' }, profile: { role: 'user', email: 'x', pages: ['macro'] } }); };
+        VST.auth.mountUserBar = function () {};
+        setTimeout(function () {
+          const k = Object.keys(sm.store).filter(function (x) { return /^rss/.test(x); });
+          sm.set(k[0], sm.news(['ECB nâng lãi suất bất ngờ', 'Giá dầu Brent tăng mạnh vì OPEC']));
+          sm.set('vcb?', sm.store['vcb?'].b.replace('26,300', '26,350'));
+        }, 6000);
+        const t0 = performance.now(), seen = {}, has = { 'ô chỉ số': ['mc-quotes', /26\.3/], 'lịch': ['mc-cal-list', /CPI/], 'tin': ['mc-news-list', /Fed/], 'bảng': ['mc-tb', /%/], 'Việt Nam': ['vn-tiles', /3,/] };
+        window.macroTimes = [];
+        (function look() {
+          Object.keys(has).forEach(function (n) { const e = document.getElementById(has[n][0]); if (!seen[n] && e && has[n][1].test(e.textContent)) { seen[n] = 1; macroTimes.push(n + ': ' + Math.round(performance.now() - t0) + ' ms'); } });
+          if (performance.now() - t0 < 15000) requestAnimationFrame(look);
+        })();
+      }
+    })();
+  </script>
+</body>
+</html>

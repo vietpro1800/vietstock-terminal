@@ -9,6 +9,7 @@ VST.auth.guard().then(function (ctx) {
   const STORE_KEY = 'vst.macro.v1';
   const DAY = 86400000;
   const src = new VST.MacroSource();
+  const saved = new VST.MacroSource({ cacheOnly: true }); // bản đã lưu trên máy: vẽ ngay lúc mở, không gọi mạng
   const gold = new VST.BinanceSource(VST.config.globalAssets || []);
   const feedFallback = new VST.FeedSource({ proxies: (VST.config.reader && VST.config.reader.proxies) || [], cacheMs: 10 * 60000 });
 
@@ -27,32 +28,132 @@ VST.auth.guard().then(function (ctx) {
     newsFailed: [],
     errors: {},     // khối → lỗi
     loading: 0,
+    seenNews: null, // link các tin đã có từ lần xem trước (null = chưa có bản lưu nào) → tin khác được gắn "Mới"
   };
 
   VST.auth.mountUserBar($('user-bar'), ctx.profile, 'macro');
   $('notice-close').addEventListener('click', function () { $('notice').hidden = true; });
 
-  function loadAll() {
-    loadQuotes();
-    renderMeetings();
-    loadCalendar(false);
-    loadNews();
-    loadTable();
-    loadVietnam();
-    loadVnMarket();
+  // Mỗi khối có hàm load(from): from = saved (bản trên máy, vẽ ngay, thiếu thì để nguyên) hoặc src (nguồn thật).
+  const BLOCKS = [
+    { srcs: ['ecb', 'vcb', 'fred'], load: loadQuotes },
+    { srcs: ['ff', 'fred'], load: loadCalendar },
+    { srcs: ['rss'], load: loadNews },
+    { srcs: ['imf', 'bis', 'wb', 'fred'], load: loadTable },
+    { srcs: ['wb'], load: loadVietnam },
+    { srcs: ['wb', 'vcb'], load: loadVnMarket },
+  ];
+  function loadAll(from, keys) {
+    const hit = keys && keys.reduce(function (o, k) { o[k.split('?')[0]] = 1; return o; }, {});
+    return Promise.all(BLOCKS.filter(function (b) { return !hit || b.srcs.some(function (x) { return hit[x]; }); }).map(function (b) { return b.load(from); }));
+  }
+
+  // Hỏi kho dùng chung: nguồn nào có nội dung mới thì vẽ lại đúng khối của nguồn đó. → true nếu hỏi được kho.
+  let pulling = null;
+  function sync() {
+    if (pulling) return pulling;
+    pulling = src.pull().then(function (keys) {
+      pulling = null;
+      if (!keys) return false;
+      if (keys.indexOf('vn?') >= 0 && vnStarted) VST.macroVnPage.refresh();
+      return Promise.resolve(keys.length ? loadAll(saved, keys) : null).then(function () { showTimes(); return true; });
+    }, function () { pulling = null; return false; });
+    return pulling;
+  }
+
+  // ---------- Vẽ lại tại chỗ ----------
+  const painted = new WeakMap(); // ô → chuỗi HTML đang vẽ
+  const KEY_ATTRS = ['data-ev', 'data-q', 'data-cell', 'data-vn', 'data-vnf', 'href'];
+  function keyOf(el) {
+    for (let i = 0; i < KEY_ATTRS.length; i++) { const v = el.getAttribute(KEY_ATTRS[i]); if (v) return KEY_ATTRS[i] + '=' + v; }
+    return '';
+  }
+  // Chỉ vẽ khi nội dung đổi; giữ chỗ đang cuộn (theo dòng đang ở mép trên, không theo số pixel) và ô đang được chọn bằng bàn phím.
+  // opt.row: bộ chọn các dòng để giữ chỗ cuộn; opt.item, opt.val: xem settle().
+  function paint(el, html, opt) {
+    if (painted.get(el) === html) return false;
+    opt = opt || {};
+    const first = !painted.has(el);
+    const top = el.scrollTop;
+    const act = document.activeElement && el.contains(document.activeElement) ? keyOf(document.activeElement) : '';
+    let anchor = '', gap = 0;
+    if (!first && top > 0 && opt.row) {
+      const y0 = el.getBoundingClientRect().top;
+      const row = Array.prototype.find.call(el.querySelectorAll(opt.row), function (r) { return r.getBoundingClientRect().bottom > y0; });
+      if (row) { anchor = keyOf(row); gap = row.getBoundingClientRect().top - y0; }
+    }
+    el.innerHTML = html;
+    painted.set(el, html);
+    if (top > 0) {
+      el.scrollTop = top;
+      const row = anchor && byKey(el, opt.row, anchor);
+      if (row) el.scrollTop += row.getBoundingClientRect().top - el.getBoundingClientRect().top - gap;
+    }
+    if (act) { const f = byKey(el, '[' + act.split('=')[0] + ']', act); if (f) f.focus({ preventScroll: true }); }
+    if (opt.val) applyMarks(el, opt);
+    return true;
+  }
+  function byKey(el, sel, key) { return Array.prototype.find.call(el.querySelectorAll(sel), function (x) { return keyOf(x) === key; }); }
+  // Số vừa đổi từ lúc mở trang: chấm nhỏ cạnh số, rê chuột xem giờ và số trước đó. settle() gọi khi một khối đã nhận đủ nguồn của lượt đó
+  // (không so giữa chừng: ô CPI của Mỹ có lúc là số năm IMF rồi mới tới số tháng FRED). item = khung có khóa, val = ô số trong khung;
+  // blank: ô đang trống mà có số cũng là mới (cột Thực tế của lịch).
+  const known = {}; // khóa ô → chữ ở lượt đủ nguồn gần nhất
+  const fresh = {}; // khóa ô → { at, was }
+  const MARK = {
+    quotes: { item: '.mc-q', val: '.mc-q-val' }, cal: { item: '[data-ev]', val: '.mc-act', row: '[data-ev]', blank: true },
+    table: { item: '[data-cell]', val: '.mc-cell-v' }, vn: { item: '[data-vn]', val: '.mc-q-val' }, vnf: { item: '[data-vnf]', val: '.mc-q-val' },
+  };
+  function settle(el, opt) {
+    el.querySelectorAll(opt.item).forEach(function (x) {
+      const k = keyOf(x), v = x.querySelector(opt.val), txt = v ? v.textContent : '…';
+      if (txt === '…' || (txt === '—' && !opt.blank)) return;
+      if (known[k] != null && known[k] !== txt && txt !== '—') fresh[k] = { at: Date.now(), was: known[k] };
+      known[k] = txt;
+    });
+    applyMarks(el, opt);
+  }
+  function applyMarks(el, opt) {
+    el.querySelectorAll(opt.item).forEach(function (x) {
+      const f = fresh[keyOf(x)], v = f && x.querySelector(opt.val);
+      if (!v) return;
+      v.classList.add('mc-upd');
+      v.setAttribute('title', 'Vừa đổi lúc ' + clock(f.at) + (f.was === '—' ? '' : ', trước đó ' + f.was));
+    });
+  }
+
+  // Giờ cập nhật ghi ở đầu từng khối: lần gần nhất nguồn của khối được lấy.
+  function showTimes() {
+    const put = function (id, srcs) { const t = src.lastAt(srcs); if ($(id)) $(id).textContent = t ? 'cập nhật ' + stamp(t) : ''; };
+    put('mc-cal-at', ['ff']);
+    put('mc-news-at', ['rss']);
+    put('mc-tb-at', ['imf', 'bis', 'wb']);
+    put('mc-vn-at', ['wb']);
+    if (!state.loading && !Object.keys(state.errors).length) okStatus();
+  }
+  function stamp(ms) {
+    const d = new Date(ms), n = new Date();
+    return clock(ms) + (d.toDateString() === n.toDateString() ? '' : ' ngày ' + d.getDate() + '/' + (d.getMonth() + 1));
   }
 
   // ---------- Trạng thái ----------
 
-  function begin() { state.loading++; setStatus('loading', 'Đang tải số liệu…'); }
-  function end() {
+  // Bản lưu trên máy (from = saved) không tính là đang tải, không báo lỗi.
+  function begin(from) {
+    if (from === saved) return;
+    state.loading++;
+    setStatus('loading', src.lastAt(['ff', 'imf', 'fred']) ? 'Đang xem có số mới không…' : 'Đang tải số liệu…');
+  }
+  function end(from) {
+    if (from === saved) return;
     state.loading = Math.max(0, state.loading - 1);
+    showTimes();
     if (state.loading) return;
     const bad = Object.keys(state.errors);
     if (bad.length) setStatus('error', 'Thiếu ' + bad.length + ' nhóm số liệu');
-    else setStatus('ok', 'Cập nhật ' + clock(Date.now()));
+    else okStatus();
   }
-  function fail(block, e) { state.errors[block] = (e && e.message) || 'lỗi'; }
+  function okStatus() { const t = src.lastAt(['ff', 'fred', 'vcb', 'rss']); setStatus('ok', 'Cập nhật ' + stamp(t || Date.now())); }
+  function fail(from, block, e) { if (from !== saved) state.errors[block] = (e && e.message) || 'lỗi'; }
   function okBlock(block) { delete state.errors[block]; }
 
   function setStatus(kind, text) {
@@ -123,7 +224,7 @@ VST.auth.guard().then(function (ctx) {
       savePrefs();
       renderNews();
     });
-    $('mc-news-reload').addEventListener('click', loadNews);
+    $('mc-news-reload').addEventListener('click', function () { sync().then(function () { loadNews(src); }); });
     $('mc-ics').addEventListener('click', function () {
       const now = Date.now();
       const list = mc.filterCalendar(state.events, { groups: state.groups, minImpact: state.minImpact, range: state.range, now: now })
@@ -166,7 +267,7 @@ VST.auth.guard().then(function (ctx) {
   const quoteVal = {};
 
   function renderQuotes() {
-    $('mc-quotes').innerHTML = QUOTES.map(function (q) {
+    paint($('mc-quotes'), QUOTES.map(function (q) {
       const v = quoteVal[q.id];
       const val = v && v.v != null ? fmt(v.v, q.dp) + (q.unit || '') : v && v.error ? '—' : '…';
       const chg = v && v.chg != null ? '<span class="mc-q-chg ' + sign(v.chg) + '">' + (v.chg > 0 ? '+' : '') + fmt(v.chg, q.dp) +
@@ -176,7 +277,7 @@ VST.auth.guard().then(function (ctx) {
         '<span class="mc-q-label">' + esc(q.label) + '</span>' +
         '<span class="mc-q-val">' + esc(val) + '</span>' + chg +
         '<span class="mc-q-sub">' + esc(sub) + '</span></button>';
-    }).join('');
+    }).join(''), MARK.quotes);
   }
 
   function setQuote(id, series, dateFreq) {
@@ -184,28 +285,35 @@ VST.auth.guard().then(function (ctx) {
     quoteVal[id] = l ? { v: l.v, chg: l.chg, pct: l.pct, date: mc.periodLabel(l.t, dateFreq || 'D') } : { error: true };
   }
 
-  function loadQuotes() {
+  const goldKey = 'vst.macro.gold.v1';
+  function loadQuotes(from) {
+    if (from === saved) { // vàng lấy thẳng từ Binance, giữ riêng một bản nhỏ
+      try { const g = JSON.parse(localStorage.getItem(goldKey) || 'null'); if (g && g.v) quoteVal.gold = g; } catch (e) { /* bỏ qua */ }
+    }
     renderQuotes();
     const jobs = [
-      src.ecb(dateStr(Date.now() - 20 * DAY)).then(function (j) { setQuote('dxy', mc.dxySeries(j)); }),
-      src.vcb().then(function (v) {
+      from.ecb(dateStr(Date.now() - 20 * DAY)).then(function (j) { setQuote('dxy', mc.dxySeries(j)); }),
+      from.vcb().then(function (v) {
         const r = v.rates.USD;
         quoteVal.usdvnd = { v: r.sell, chg: null, date: isFinite(v.time) ? vnDateTime(v.time) : '' };
       }),
-      src.fred('DGS10', dateStr(Date.now() - 40 * DAY)).then(function (s) { setQuote('us10y', s); }),
-      src.fred('DCOILBRENTEU', dateStr(Date.now() - 40 * DAY)).then(function (s) { setQuote('brent', s); }),
-      gold.getHistory('XAUUSD', { resolution: 'D', days: 10 }).then(function (bars) {
-        setQuote('gold', bars.map(function (b) { return [b.time * 1000, b.close]; }));
-      }),
+      from.fred('DGS10', dateStr(Date.now() - 40 * DAY)).then(function (s) { setQuote('us10y', s); }),
+      from.fred('DCOILBRENTEU', dateStr(Date.now() - 40 * DAY)).then(function (s) { setQuote('brent', s); }),
     ];
+    if (from !== saved) jobs.push(gold.getHistory('XAUUSD', { resolution: 'D', days: 10 }).then(function (bars) {
+      setQuote('gold', bars.map(function (b) { return [b.time * 1000, b.close]; }));
+      try { localStorage.setItem(goldKey, JSON.stringify(quoteVal.gold)); } catch (e) { /* bỏ qua */ }
+    }));
     const ids = ['dxy', 'usdvnd', 'us10y', 'brent', 'gold'];
-    begin();
-    Promise.allSettled(jobs).then(function (rs) {
+    begin(from);
+    if (from !== saved) jobs.forEach(function (j) { j.then(renderQuotes, function () {}); }); // ô nào xong trước hiện trước
+    return Promise.allSettled(jobs).then(function (rs) {
       let bad = 0;
-      rs.forEach(function (r, i) { if (r.status === 'rejected') { bad++; quoteVal[ids[i]] = { error: true }; } });
-      if (bad === rs.length) fail('quotes', rs[0].reason); else okBlock('quotes');
+      rs.forEach(function (r, i) { if (r.status === 'rejected') { bad++; if (from !== saved && !(quoteVal[ids[i]] && quoteVal[ids[i]].v != null)) quoteVal[ids[i]] = { error: true }; } });
+      if (bad === rs.length) fail(from, 'quotes', rs[0].reason); else okBlock('quotes');
       renderQuotes();
-      end();
+      settle($('mc-quotes'), MARK.quotes);
+      end(from);
     });
   }
 
@@ -273,37 +381,41 @@ VST.auth.guard().then(function (ctx) {
   }
 
   // ---------- Lịch kinh tế ----------
-  function loadCalendar(force) {
-    begin();
-    src.calendar(force).then(function (r) {
+  function loadCalendar(from) {
+    begin(from);
+    return from.calendar().then(function (r) {
       state.events = r.events;
       state.calAt = r.at;
-      state.calStale = r.stale;
+      state.calStale = from !== saved && r.stale;
       state.calError = '';
       okBlock('calendar');
+      if (from !== saved) renderCalendar();
+      return loadActuals(from);
+    }).then(function () {
       renderCalendar();
-      return loadActuals();
+      settle($('mc-cal-list'), MARK.cal);
     }).catch(function (e) {
+      if (from === saved) return;
       state.calError = e.message || 'Không tải được lịch.';
-      fail('calendar', e);
+      fail(from, 'calendar', e);
       renderCalendar();
-    }).then(end);
+    }).then(function () { end(from); });
   }
 
   // Lấy chuỗi FRED cho các sự kiện Mỹ đã qua giờ công bố → điền cột Thực tế.
-  function loadActuals() {
+  function loadActuals(from) {
     const now = Date.now();
     const ids = {};
     state.events.forEach(function (e) {
       const s = mc.usActualSpec(e);
-      if (s && e.t <= now && !e.actual && !state.actualRaw[s.id]) ids[s.id] = 1;
+      if (s && e.t <= now && !e.actual) ids[s.id] = 1; // đọc lại mỗi lượt: số có thể vừa được công bố
     });
     const list = Object.keys(ids);
     if (!list.length) return null;
-    const from = dateStr(Date.now() - 2 * 365 * DAY);
+    const since = dateStr(Date.now() - 2 * 365 * DAY);
     return Promise.allSettled(list.map(function (id) {
-      return src.fred(id, from).then(function (s) { state.actualRaw[id] = s; });
-    })).then(renderCalendar);
+      return from.fred(id, since).then(function (s) { state.actualRaw[id] = s; });
+    }));
   }
 
   function actualOf(e) {
@@ -326,7 +438,7 @@ VST.auth.guard().then(function (ctx) {
     syncSeg();
     const box = $('mc-cal-list');
     if (!state.events.length) {
-      box.innerHTML = '<p class="state-msg ' + (state.calError ? 'is-error' : 'is-empty') + '">' + esc(state.calError || 'Chưa có sự kiện.') + '</p>';
+      paint(box, '<p class="state-msg ' + (state.calError ? 'is-error' : 'is-empty') + '">' + esc(state.calError || 'Chưa có sự kiện.') + '</p>');
       $('mc-next').hidden = true;
       $('mc-ics').hidden = true;
       return;
@@ -355,7 +467,7 @@ VST.auth.guard().then(function (ctx) {
     }).join('');
     if (!list.length) html = '<p class="state-msg is-empty">Không có sự kiện khớp bộ lọc.</p>';
     if (state.calStale) html = '<p class="form-hint">Không tải mới được lịch, đang hiện bản lúc ' + clock(state.calAt) + '.</p>' + html;
-    box.innerHTML = html;
+    paint(box, html, MARK.cal);
     $('mc-ics').hidden = !list.some(function (e) { return e.t > now && e.impact > 0; });
     renderNext();
   }
@@ -443,11 +555,11 @@ VST.auth.guard().then(function (ctx) {
   }
 
   // ---------- Tin vĩ mô ----------
-  function loadNews() {
+  function loadNews(from) {
     const feeds = cfg.newsFeeds || [];
-    begin();
-    Promise.allSettled(feeds.map(function (f) {
-      return src.rss(f.url).catch(function () { return feedFallback.getFeed(f.url); }).then(function (items) {
+    begin(from);
+    return Promise.allSettled(feeds.map(function (f) {
+      return from.rss(f.url).catch(function (e) { if (from === saved) throw e; return feedFallback.getFeed(f.url); }).then(function (items) {
         return items.map(function (it) {
           let title = it.title || '';
           if (f.stripTitle && title.slice(-f.stripTitle.length) === f.stripTitle) title = title.slice(0, -f.stripTitle.length);
@@ -460,13 +572,14 @@ VST.auth.guard().then(function (ctx) {
       rs.forEach(function (r, i) { if (r.status === 'fulfilled') all.push.apply(all, r.value); else failed.push(feeds[i].name); });
       // Thông cáo NHTW (always) chỉ giữ 7 ngày gần nhất để không lấn tin mới.
       const cut = Date.now() / 1000 - 7 * 86400;
+      if (from === saved && !all.length) return;
       state.news = mc.mergeNews(all.filter(function (x) { return !x.always || x.time > cut; }), cfg.newsMax || 60);
-      state.newsFailed = failed;
-      if (!state.news.length && failed.length) fail('news', rs.find(function (r) { return r.status === 'rejected'; }).reason);
+      if (from !== saved) state.newsFailed = failed;
+      if (!state.seenNews) state.seenNews = state.news.reduce(function (o, n) { o[n.link] = 1; return o; }, {});
+      if (!state.news.length && failed.length) fail(from, 'news', rs.find(function (r) { return r.status === 'rejected'; }).reason);
       else okBlock('news');
       renderNews();
-      end();
-    });
+    }).then(function () { end(from); });
   }
 
   function renderNews() {
@@ -475,12 +588,12 @@ VST.auth.guard().then(function (ctx) {
     mc.TOPICS.forEach(function (t) { label[t.id] = t.label; });
     const list = state.topic === 'all' ? state.news : state.news.filter(function (n) { return n.topics.indexOf(state.topic) >= 0; });
     const now = Date.now() / 1000;
-    $('mc-news-list').innerHTML = list.length ? list.slice(0, 40).map(function (n) {
+    paint($('mc-news-list'), list.length ? list.slice(0, 40).map(function (n) {
       return '<a class="mc-news-item" href="' + esc(n.link) + '" target="_blank" rel="noopener noreferrer">' +
         '<span class="mc-news-t">' + esc(n.title) + '</span>' +
-        '<span class="mc-news-m"><b>' + esc(n.source) + '</b> · ' + esc(mc.ago(n.time, now)) +
+        '<span class="mc-news-m">' + (state.seenNews && !state.seenNews[n.link] ? '<span class="mc-newtag">Mới</span>' : '') + '<b>' + esc(n.source) + '</b> · ' + esc(mc.ago(n.time, now)) +
         n.topics.slice(0, 3).map(function (t) { return '<span class="mc-tag">' + esc(label[t]) + '</span>'; }).join('') + '</span></a>';
-    }).join('') : '<p class="dim">' + (state.news.length ? 'Không có tin cho chủ đề này.' : 'Chưa tải được tin.') + '</p>';
+    }).join('') : '<p class="dim">' + (state.news.length ? 'Không có tin cho chủ đề này.' : 'Chưa tải được tin.') + '</p>', { row: 'a[href]' });
     const f = $('mc-news-failed');
     f.hidden = !state.newsFailed.length;
     f.textContent = state.newsFailed.length ? 'Chưa đọc được: ' + Array.from(new Set(state.newsFailed)).join(', ') + '.' : '';
@@ -489,7 +602,7 @@ VST.auth.guard().then(function (ctx) {
   // ---------- Bảng số liệu vĩ mô ----------
   const table = {}; // chỉ tiêu → mã nước (id) → { cell, series, freq, src }
 
-  function loadTable() {
+  function loadTable(from) {
     const ctry = mc.TABLE_COUNTRIES.map(function (id) { return mc.BY_ID[id]; });
     const imfCodes = ctry.map(function (c) { return c.imf; });
     const years = cfg.historyYears || 10;
@@ -498,7 +611,7 @@ VST.auth.guard().then(function (ctx) {
     mc.INDICATORS.forEach(function (ind) {
       table[ind.id] = table[ind.id] || {};
       if (ind.src === 'imf') {
-        jobs.push(src.imf(ind.ind, imfCodes).then(function (o) {
+        jobs.push(from.imf(ind.ind, imfCodes).then(function (o) {
           ctry.forEach(function (c) {
             const s = o[c.imf];
             if (table[ind.id][c.id] && table[ind.id][c.id].src === 'fred') return; // số tháng của Mỹ về trước thì giữ, không đè bằng số năm
@@ -506,7 +619,7 @@ VST.auth.guard().then(function (ctx) {
           });
         }));
       } else if (ind.src === 'wb') {
-        jobs.push(src.wb(ind.ind, ctry.map(function (c) { return c.wb; }), 15).then(function (o) {
+        jobs.push(from.wb(ind.ind, ctry.map(function (c) { return c.wb; }), 15).then(function (o) {
           ctry.forEach(function (c) {
             const s = o[c.wb];
             if (s && s.length) table[ind.id][c.id] = { cell: mc.seriesCell(s, 'A'), series: s, freq: 'A', src: 'wb' };
@@ -514,7 +627,7 @@ VST.auth.guard().then(function (ctx) {
         }));
       } else if (ind.src === 'bis') {
         const areas = ctry.filter(function (c) { return c.bis; });
-        jobs.push(src.bis(areas.map(function (c) { return c.bis; }), ym(yearsAgo(years))).then(function (o) {
+        jobs.push(from.bis(areas.map(function (c) { return c.bis; }), ym(yearsAgo(years))).then(function (o) {
           areas.forEach(function (c) {
             const s = o[c.bis];
             if (s && s.length) table[ind.id][c.id] = { cell: mc.seriesCell(s, 'M'), series: s, freq: 'M', src: 'bis' };
@@ -523,19 +636,21 @@ VST.auth.guard().then(function (ctx) {
       }
     });
     // Mỹ: CPI và thất nghiệp theo tháng (FRED), mới hơn số năm của IMF.
-    jobs.push(src.fred('CPIAUCNS', dateStr(yearsAgo(years + 1))).then(function (raw) {
+    jobs.push(from.fred('CPIAUCNS', dateStr(yearsAgo(years + 1))).then(function (raw) {
       const s = mc.since(mc.transform(raw, 'yoy'), yearsAgo(years));
       if (s.length) table.cpi.US = { cell: mc.seriesCell(s, 'M'), series: s, freq: 'M', src: 'fred' };
     }));
-    jobs.push(src.fred('UNRATE', dateStr(yearsAgo(years))).then(function (s) {
+    jobs.push(from.fred('UNRATE', dateStr(yearsAgo(years))).then(function (s) {
       if (s.length) table.unemp.US = { cell: mc.seriesCell(s, 'M'), series: s, freq: 'M', src: 'fred' };
     }));
-    begin();
-    Promise.allSettled(jobs).then(function (rs) {
+    begin(from);
+    if (from !== saved) jobs.forEach(function (j) { j.then(renderTable, function () {}); }); // nguồn nào xong trước hiện trước, không chờ nguồn chậm nhất
+    return Promise.allSettled(jobs).then(function (rs) {
       const bad = rs.filter(function (r) { return r.status === 'rejected'; });
-      if (bad.length === rs.length) fail('table', bad[0].reason); else okBlock('table');
+      if (bad.length === rs.length) fail(from, 'table', bad[0].reason); else okBlock('table');
       renderTable();
-      end();
+      settle($('mc-tb'), MARK.table);
+      end(from);
     });
   }
 
@@ -553,12 +668,12 @@ VST.auth.guard().then(function (ctx) {
         }
         const cl = x.cell;
         const nextTxt = cl.next ? 'IMF dự báo ' + mc.periodLabel(cl.next.t, 'A') + ': ' + fmt(cl.next.v, 1) + '%' : '';
-        return '<td class="mc-cell" data-ind="' + ind.id + '" data-c="' + c.id + '" tabindex="0" role="button" title="' + esc(nextTxt || ind.note) + '">' +
+        return '<td class="mc-cell" data-ind="' + ind.id + '" data-c="' + c.id + '" data-cell="' + ind.id + '-' + c.id + '" tabindex="0" role="button" title="' + esc(nextTxt || ind.note) + '">' +
           '<span class="mc-cell-v">' + fmt(cl.v, ind.id === 'rate' ? 2 : 1) + (ind.unit || '') + '</span>' +
           '<span class="mc-cell-p">' + mc.periodLabel(cl.t, cl.freq) + '</span></td>';
       }).join('') + '</tr>';
     }).join('') + '</tbody>';
-    $('mc-tb').innerHTML = head + body;
+    paint($('mc-tb'), head + body, MARK.table);
     $('mc-tb-notes').innerHTML = mc.INDICATORS.map(function (ind) {
       return '<li><b>' + esc(ind.label) + ':</b> ' + esc(ind.note) + '</li>';
     }).join('');
@@ -597,21 +712,22 @@ VST.auth.guard().then(function (ctx) {
   ];
   const vn = {};
 
-  function loadVietnam() {
+  function loadVietnam(from) {
     renderVietnam();
-    begin();
-    Promise.allSettled(VN_ITEMS.map(function (it) {
-      return src.wb(it.ind, ['VNM'], 15).then(function (o) { vn[it.id] = o.VNM || []; });
+    begin(from);
+    return Promise.allSettled(VN_ITEMS.map(function (it) {
+      return from.wb(it.ind, ['VNM'], 15).then(function (o) { vn[it.id] = o.VNM || []; });
     })).then(function (rs) {
       const bad = rs.filter(function (r) { return r.status === 'rejected'; });
-      if (bad.length === rs.length) fail('vietnam', bad[0].reason); else okBlock('vietnam');
+      if (bad.length === rs.length) fail(from, 'vietnam', bad[0].reason); else okBlock('vietnam');
       renderVietnam();
-      end();
+      settle($('mc-vn-grid'), MARK.vn);
+      end(from);
     });
   }
 
   function renderVietnam() {
-    $('mc-vn-grid').innerHTML = VN_ITEMS.map(function (it) {
+    paint($('mc-vn-grid'), VN_ITEMS.map(function (it) {
       const s = vn[it.id];
       const l = mc.latest(s);
       const val = !s ? '…' : !l ? '—' : it.big ? fmtBig(l.v) : fmt(l.v, it.dp == null ? 1 : it.dp) + (it.unit || '');
@@ -619,7 +735,7 @@ VST.auth.guard().then(function (ctx) {
       return '<button type="button" class="mc-vn-item" data-vn="' + it.id + '"' + (l ? '' : ' disabled') + '>' +
         '<span class="mc-q-label">' + esc(it.label) + '</span><span class="mc-q-val">' + esc(val) + '</span>' + chg +
         '<span class="mc-q-sub">' + (l ? 'Năm ' + mc.periodLabel(l.t, 'A') + ' · World Bank' : 'World Bank') + '</span></button>';
-    }).join('');
+    }).join(''), MARK.vn);
     $('mc-vn-notes').innerHTML = [
       'Lãi suất điều hành NHNN, tỷ giá trung tâm hằng ngày, tăng trưởng tín dụng và giải ngân FDI theo tháng, xuất nhập khẩu theo tháng: chưa có nguồn miễn phí đọc được từ trình duyệt nên để trống.',
       'Số năm của World Bank thường trễ 1 năm. Tỷ giá USD/VND hiện tại xem ở ô phía trên (Vietcombank).',
@@ -648,31 +764,32 @@ VST.auth.guard().then(function (ctx) {
   ];
   const vnf = { fx: null, fxErr: null, rates: {} };
 
-  function loadVnMarket() {
+  function loadVnMarket(from) {
     renderVnMarket();
-    begin();
-    const jobs = [src.vcb().then(function (v) { vnf.fx = v; vnf.fxErr = null; }, function (e) { vnf.fxErr = e; throw e; })]
+    begin(from);
+    const jobs = [from.vcb().then(function (v) { vnf.fx = v; vnf.fxErr = null; }, function (e) { if (from !== saved) vnf.fxErr = e; throw e; })]
       .concat(VNF_RATES.map(function (it) {
-        return src.wb(it.ind, ['VNM'], 20).then(function (o) { vnf.rates[it.id] = o.VNM || []; });
+        return from.wb(it.ind, ['VNM'], 20).then(function (o) { vnf.rates[it.id] = o.VNM || []; });
       }));
-    Promise.allSettled(jobs).then(function (rs) {
+    return Promise.allSettled(jobs).then(function (rs) {
       const bad = rs.filter(function (r) { return r.status === 'rejected'; });
-      if (bad.length === rs.length) fail('vnmarket', bad[0].reason); else okBlock('vnmarket');
+      if (bad.length === rs.length) fail(from, 'vnmarket', bad[0].reason); else okBlock('vnmarket');
       renderVnMarket();
-      end();
+      settle($('mc-vnf-rates'), MARK.vnf);
+      end(from);
     });
   }
 
   function renderVnMarket() {
     const rows = mc.vcbRows(vnf.fx);
     $('mc-vnf-time').textContent = vnf.fx && isFinite(vnf.fx.time) ? 'Cập nhật ' + vnDateTime(vnf.fx.time) : '';
-    $('mc-vnf-fx').innerHTML = rows.length ? rows.map(function (r) {
+    paint($('mc-vnf-fx'), rows.length ? rows.map(function (r) {
       const dp = r.sell < 1000 ? 2 : 0;
       return '<tr><td><b>' + esc(r.code) + '</b> <span class="dim">' + esc(r.name) + '</span></td>' +
         '<td class="num">' + fmt(r.buy, dp) + '</td><td class="num">' + fmt(r.transfer, dp) + '</td><td class="num">' + fmt(r.sell, dp) + '</td>' +
         '<td class="num">' + (r.spread == null ? '—' : fmt(r.spread, 2) + '%') + '</td></tr>';
-    }).join('') : '<tr><td colspan="5" class="state-msg ' + (vnf.fxErr ? 'is-error">Không tải được tỷ giá Vietcombank.' : vnf.fx ? 'is-empty">Chưa có số liệu.' : 'is-loading">Đang tải tỷ giá…') + '</td></tr>';
-    $('mc-vnf-rates').innerHTML = VNF_RATES.map(function (it) {
+    }).join('') : '<tr><td colspan="5" class="state-msg ' + (vnf.fxErr ? 'is-error">Không tải được tỷ giá Vietcombank.' : vnf.fx ? 'is-empty">Chưa có số liệu.' : 'is-loading">Đang tải tỷ giá…') + '</td></tr>');
+    paint($('mc-vnf-rates'), VNF_RATES.map(function (it) {
       const s = vnf.rates[it.id];
       const l = mc.latest(s);
       const val = !s ? '…' : !l ? '—' : fmt(l.v, 2) + '%';
@@ -680,7 +797,7 @@ VST.auth.guard().then(function (ctx) {
       return '<button type="button" class="mc-vn-item" data-vnf="' + it.id + '"' + (l ? '' : ' disabled') + '>' +
         '<span class="mc-q-label">' + esc(it.label) + '</span><span class="mc-q-val">' + esc(val) + '</span>' + chg +
         '<span class="mc-q-sub">' + (l ? 'Năm ' + mc.periodLabel(l.t, 'A') + ' · World Bank' : 'World Bank') + '</span></button>';
-    }).join('');
+    }).join(''), MARK.vnf);
     $('mc-vnf-notes').innerHTML = [
       'Nguồn: tỷ giá niêm yết của Vietcombank (cập nhật vài lần trong ngày); lãi suất bình quân năm của World Bank (FR.INR.LEND, FR.INR.DPST, FR.INR.LNDP, FR.INR.RINR), thường trễ 1–2 năm.',
       'Chênh mua bán = (giá bán − giá mua chuyển khoản) / giá bán.',
@@ -936,7 +1053,7 @@ VST.auth.guard().then(function (ctx) {
     $('mc-main').dataset.view = v;
     $('mc-view').querySelectorAll('button').forEach(function (b) { b.classList.toggle('active', b.dataset.view === v); b.setAttribute('aria-pressed', String(b.dataset.view === v)); });
     try { localStorage.setItem(VIEW_KEY, v); } catch (e) { /* bỏ qua */ }
-    if (v === 'vn' && !vnStarted && VST.macroVnPage) { vnStarted = true; VST.macroVnPage.start(ctx, { openChart: openChart }); }
+    if (v === 'vn' && !vnStarted && VST.macroVnPage) { vnStarted = true; VST.macroVnPage.start(ctx, { openChart: openChart, serverSyncs: function () { return sync().then(function () { return src.storeAlive() && Date.now() - src.lastAt(['vn']) < 2 * DAY; }); } }); }
   }
   $('mc-view').addEventListener('click', function (e) {
     const b = e.target.closest('button[data-view]');
@@ -947,10 +1064,16 @@ VST.auth.guard().then(function (ctx) {
   setView(location.hash === '#vn' ? 'vn' : location.hash === '#world' ? 'world' : (function () { try { return localStorage.getItem(VIEW_KEY); } catch (e) { return null; } })());
   buildControls();
   buildDialog();
-  loadAll();
-  setInterval(function () { loadCalendar(false); }, cfg.calendarRefreshMs || 600000);
-  setInterval(loadNews, cfg.newsRefreshMs || 300000);
-  setInterval(loadQuotes, cfg.stripRefreshMs || 600000);
+  renderMeetings();
+  // 1) vẽ ngay bản đã lưu trên máy; 2) hỏi kho dùng chung, vẽ lại khối có số mới; 3) còn thiếu gì mới gọi thẳng nguồn.
+  loadAll(saved).then(function () { showTimes(); return sync(); }).then(function () { return loadAll(src); });
+  // Đang mở trang: mỗi phút hỏi kho một lượt nhỏ, có tin hoặc số mới là hiện ngay. Hỏi được kho thì các lượt dưới không gọi nguồn nào.
+  const visible = function () { return !document.hidden; };
+  setInterval(function () { if (visible()) sync(); }, cfg.pullMs || 60000);
+  document.addEventListener('visibilitychange', function () { if (visible()) sync(); });
+  setInterval(function () { if (visible()) loadCalendar(src); }, cfg.calendarRefreshMs || 600000);
+  setInterval(function () { if (visible()) loadNews(src); }, cfg.newsRefreshMs || 300000);
+  setInterval(function () { if (visible()) loadQuotes(src); }, cfg.stripRefreshMs || 600000);
   setInterval(tick, 1000);
   setInterval(renderNews, 60000); // cập nhật "x phút trước"
 });

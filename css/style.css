@@ -3883,6 +3883,11 @@ span.sg-sell { color: var(--down); border: 1px solid var(--down); }
 
 .mc-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .mc-sub { font-size: 12px; color: var(--text-dim); }
+/* Giờ cập nhật từng khối; chấm = số vừa đổi từ lúc mở trang; nhãn "Mới" = tin chưa có ở lần xem trước. */
+.mc-at { display: inline-block; min-height: 1.2em; font-variant-numeric: tabular-nums; }
+.mc-sub > .mc-at:not(:first-child):not(:empty)::before { content: '· '; }
+.mc-upd::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 5px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
+.mc-newtag { padding: 1px 6px; border-radius: 999px; background: var(--accent); color: var(--bg-panel); font-weight: 600; }
 .mc-next {
   display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; margin-bottom: 8px; padding: 8px 10px;
   border-radius: var(--radius-sm); background: var(--accent-soft); font-size: 13px;
