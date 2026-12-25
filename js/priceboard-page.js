@@ -541,7 +541,12 @@ VST.auth.guard().then(function (ctx) {
     const hi = Math.max(live, ...yr.map((b) => b.high)), lo = Math.min(live, ...yr.map((b) => b.low));
     const pos = hi > lo ? (live - lo) / (hi - lo) * 100 : 50;
     const sb = sinceBase(s, bars);
-    el.innerHTML = '<div class="pbd-perf-row"><span>1 tuần ' + pc(back(5)) + '</span><span>1 tháng ' + pc(back(21)) + '</span><span>3 tháng ' + pc(back(63)) + '</span><span>1 năm ' + pc(back(Math.min(249, last))) + '</span>' +
+    // Từ đầu năm: so với giá đóng cửa phiên cuối của năm trước (theo giờ VN).
+    const yOf = (t) => new Date((t + 7 * 3600) * 1000).getUTCFullYear(), yNow = yOf(Date.now() / 1000);
+    let ytd = 0;
+    for (let i = bars.length - 1; i >= 0; i--) if (yOf(bars[i].time) < yNow) { ytd = bars[i].close; break; }
+    el.innerHTML = '<div class="pbd-perf-row"><span>1 tuần ' + pc(back(5)) + '</span><span>1 tháng ' + pc(back(21)) + '</span><span>3 tháng ' + pc(back(63)) + '</span>' +
+      (ytd > 0 ? '<span title="So với giá đóng cửa phiên cuối năm ' + (yNow - 1) + '">Từ đầu năm ' + pc(ytd) + '</span>' : '') + '<span>1 năm ' + pc(back(Math.min(249, last))) + '</span>' +
       (sb ? '<span title="So với giá tham chiếu lúc thêm mã vào Danh mục theo dõi (sau 15:00 thì lấy giá đóng cửa phiên đó)">Từ lúc theo dõi ' + sb.label + ' ' + pc(sb.close) + '</span>' : '') + '</div>' +
       '<div class="pbd-52"><span class="down">' + fmt(lo, 2) + '</span><div class="pbd-52-track" title="Vị trí giá hiện tại trong vùng cao thấp 52 tuần"><i style="left:' + pos.toFixed(1) + '%"></i></div><span class="up">' + fmt(hi, 2) + '</span></div>' +
       '<p class="pbd-52-note">Vùng giá 52 tuần · cách đỉnh ' + fmt((1 - live / hi) * 100, 1) + '% · trên đáy ' + fmt((live / lo - 1) * 100, 1) + '%</p>';
