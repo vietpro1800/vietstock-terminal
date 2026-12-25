@@ -123,7 +123,7 @@
       const S = E.SELL, rg = S.range[kind], c = function (v) { return '<td class="' + F.cls(v) + '">' + F.signed(v / 100, 1) + '</td>'; };
       return '<div class="lab-head" style="margin-top:12px"><h2>Bán lúc nào thì tốt?</h2></div><div class="table-scroll"><table class="lab-table"><thead><tr><th>Cách bán</th><th>Mỗi năm từ 2014</th><th>Từ 2022</th></tr></thead><tbody>' + S.rows.map(function (r, i) {
         return '<tr' + (i ? '' : ' class="hl"') + '><td>' + esc(r.label) + '</td>' + c(r[kind][0]) + c(r[kind][1]) + '</tr>'; }).join('') +
-        '</tbody></table></div><p class="lab-note">Chạy thử danh mục 10 mã mua ở điểm ' + esc(E.KINDS[kind].short) + ', đã trừ phí, thuế, trượt giá, trung bình 8 lần bốc mã ngẫu nhiên. Từ 2022, tùy bốc trúng mã nào, luật bán theo điểm lãi ' + F.num(rg[0], 1) + ' đến ' + F.num(rg[1], 1) + '% mỗi năm, giữ trung bình ' + S.held + ' phiên. Phần lớn lãi đến từ năm 2021, năm 2026 đang lỗ.</p>';
+        '</tbody></table></div><p class="lab-note">Chạy thử danh mục 10 mã mua ở điểm ' + esc(E.KINDS[kind].short) + ', đã trừ phí, thuế, trượt giá, trung bình 8 lần bốc mã ngẫu nhiên. Từ 2022, tùy bốc trúng mã nào, luật bán theo điểm lãi ' + F.num(rg[0], 1) + ' đến ' + F.num(rg[1], 1) + '% mỗi năm, giữ trung bình ' + S.held + ' phiên. Phần lớn lãi đến từ năm 2021, năm 2026 đang lỗ.</p><p class="lab-note">' + esc(E.takeText) + '</p>';
     }
     // Mã đang nắm: có chạm luật bán không → { sell, why, pnl } | null.
     function heldState(s, row, thin, bars) {
