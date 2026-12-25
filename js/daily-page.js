@@ -220,7 +220,7 @@ VST.auth.guard().then(function (ctx) {
     return ' <span class="dly-tag" title="' + esc('Cũng báo mua trong 3 phiên: ' + l.map((id) => VST.backtest.STRATEGIES[id].name).join(', ') + '. Đo từ 2022 ở mã từ 80 điểm: có từ 2 chiến lược cùng báo thì lãi ' + g(A.two[1]) + ' mỗi năm, không chiến lược nào báo thì ' + g(A.none[1]) + '. Nhưng đã bỏ nhóm để sau thì khác biệt này gần như mất, chỉ hơn ở 5/13 năm.') + '">' + l.length + ' chiến lược cùng báo</span>';
   }
   // Sự kiện sắp tới, bị nhắc nhở (js/corp-events.js); tải xong sau danh sách thì vẽ lại.
-  const evTag = (s) => (VST.earnings ? VST.earnings.tag(s) : '') + (VST.corpEvents ? VST.corpEvents.tags(s) : '');
+  const evTag = (p) => (VST.earnings ? VST.earnings.tag(p.symbol, E.later(p)) : '') + (VST.corpEvents ? VST.corpEvents.tags(p.symbol) : '');
   function renderRows(picks) {
     if (!picks || !picks.length) return;
     const seen = markSeen(picks);
@@ -236,7 +236,7 @@ VST.auth.guard().then(function (ctx) {
         '<td class="num">' + pct(p.change) + '</td>' +
         '<td class="dly-sector">' + esc(p.sector) + '</td>' +
         '<td class="num" title="' + esc(why) + '"><b>' + p.score + '</b></td>' +
-        '<td class="dly-by">' + tag + laterTag(p) + evTag(p.symbol) + storyTag(p) + agreeTag(p) + seenTag(p, seen) + ' ' + esc(VST.daily.joinReasons(p.reasons)) + logBtn(p) + '</td></tr>';
+        '<td class="dly-by">' + tag + laterTag(p) + evTag(p) + storyTag(p) + agreeTag(p) + seenTag(p, seen) + ' ' + esc(VST.daily.joinReasons(p.reasons)) + logBtn(p) + '</td></tr>';
     }).join('');
   }
 

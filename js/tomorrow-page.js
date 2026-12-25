@@ -254,7 +254,7 @@ VST.auth.guard().then(function () {
           '<td class="num">' + pct(p.change) + '</td>' +
           '<td class="dly-sector">' + esc(p.sector) + '</td>' +
           '<td class="num" title="' + esc(p.parts ? E.PARTS.map((q) => q.label + ' ' + p.parts[q.id]).join(', ') : '') + '"><b>' + p.score + '</b></td>' +
-          '<td class="dly-by"><span class="dly-tag' + (p.score >= E.RULE.top ? ' dly-buy" title="Điểm từ ' + E.RULE.top + ': nhóm hơn mức chung rõ nhất khi đo trên giá thật"' : '" title="Điểm dưới ' + E.RULE.top + ': đạt tiêu chí nhưng lợi thế mỏng hơn"') + '>' + esc(g.short) + '</span>' + laterTag(p) + (VST.earnings ? VST.earnings.tag(p.symbol) : '') + (VST.corpEvents ? VST.corpEvents.tags(p.symbol) : '') + also + restNote(p.symbol, state.res.t) + ' ' + esc(VST.daily.joinReasons(p.reasons)) + alertBtn(p) + '</td></tr>';
+          '<td class="dly-by"><span class="dly-tag' + (p.score >= E.RULE.top ? ' dly-buy" title="Điểm từ ' + E.RULE.top + ': nhóm hơn mức chung rõ nhất khi đo trên giá thật"' : '" title="Điểm dưới ' + E.RULE.top + ': đạt tiêu chí nhưng lợi thế mỏng hơn"') + '>' + esc(g.short) + '</span>' + laterTag(p) + (VST.earnings ? VST.earnings.tag(p.symbol, E.later(p)) : '') + (VST.corpEvents ? VST.corpEvents.tags(p.symbol) : '') + also + restNote(p.symbol, state.res.t) + ' ' + esc(VST.daily.joinReasons(p.reasons)) + alertBtn(p) + '</td></tr>';
       }).join('');
     }).join('');
     $('tmr-picks').innerHTML = html || '<tr><td colspan="6" class="state-msg is-empty">Chưa có dữ liệu.</td></tr>';
