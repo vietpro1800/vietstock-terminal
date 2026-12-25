@@ -978,7 +978,7 @@
             return;
           }
           if (q.get('money') === '26') {
-            const good = (r) => (r.kind === 'retest' || (r.f.brk20 > 0 && r.score >= 80)) && r.prio >= 50, ix = {}; idx.forEach((b, i) => { if (i) ix[A.day(b.time)] = b.close / idx[i - 1].close - 1; });
+            const good = (r) => (r.kind === 'retest' || (r.f.brk20 > 0 && r.score >= 80)) && (q.get('weak') ? r.prio < 50 : r.prio >= 50), ix = {}; idx.forEach((b, i) => { if (i) ix[A.day(b.time)] = b.close / idx[i - 1].close - 1; });
             const px = (r) => bars[r.symbol][r.i].close, ex = (r) => P.S[r.symbol].ex, sec = (r) => P.S[r.symbol].sector || '', wd = (r) => new Date(r.time * 1000).getUTCDay(), v = (r) => r.f.avgValue / 1e9, xi = (r) => ix[A.day(r.time)];
             const cnt = {}; pn.days.forEach((d) => pn.at.get(d).forEach((r) => { if (r.time >= opts.from && good(r)) cnt[sec(r)] = (cnt[sec(r)] || 0) + 1; }));
             const G26 = [['mọi điểm mua', () => true], ['HOSE', (r) => ex(r) === 'hose'], ['HNX', (r) => ex(r) === 'hnx'], ['UPCoM', (r) => ex(r) === 'upcom'], ['niêm yết dưới 250 phiên', (r) => r.i < 250 && bars[r.symbol][0].time > Date.UTC(2013, 6, 1) / 1000], ['niêm yết 250–750 phiên', (r) => r.i >= 250 && r.i < 750 && bars[r.symbol][0].time > Date.UTC(2013, 6, 1) / 1000], ['niêm yết trên 750 phiên', (r) => r.i >= 750],
