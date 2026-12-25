@@ -141,8 +141,8 @@ VST.auth.guard().then(function (ctx) {
       return '<div class="sg-strat">' +
         '<label class="sg-strat-head"><input type="checkbox" data-on="' + id + '"' + (s.on ? ' checked' : '') + (st.intraday ? ' disabled' : '') + '>' +
           '<span><b>' + st.no + '. ' + esc(st.name) + '</b><small class="dim">' + esc(st.desc) + '</small>' +
-          (factOf(id) ? '<small title="' + esc(VST.strategyFacts.text(id)) + '"><b class="' + factOf(id).cls + '">' + esc(factOf(id).label) + '</b> <span class="dim">khi đo từ 2014, 2022–2026 so mức chung ' + fmtPct(factOf(id).b.ex / 100, true) + ' mỗi lệnh</span></small>' : '') +
-          (factOf(id) && VST.strategyFacts.scored(id) ? '<small class="dim" title="' + esc(VST.strategyFacts.scored(id).text) + '">Chỉ mã từ 80 điểm, bán theo điểm: từ 2022 <b class="' + VST.strategyFacts.scored(id).cls + '">' + fmtPct(VST.strategyFacts.scored(id).late / 100, true) + '</b> mỗi năm</small>' : '') +
+          (factOf(id) ? '<small class="sg-stk" title="' + esc(VST.strategyFacts.text(id)) + '"><b class="' + factOf(id).cls + '">' + esc(factOf(id).label) + '</b> <span class="dim">khi đo từ 2014, 2022–2026 so mức chung ' + fmtPct(factOf(id).b.ex / 100, true) + ' mỗi lệnh</span></small>' : '') +
+          (factOf(id) && VST.strategyFacts.scored(id) ? '<small class="dim sg-stk" title="' + esc(VST.strategyFacts.scored(id).text) + '">Chỉ mã từ 80 điểm, bán theo điểm: từ 2022 <b class="' + VST.strategyFacts.scored(id).cls + '">' + fmtPct(VST.strategyFacts.scored(id).late / 100, true) + '</b> mỗi năm</small>' : '') +
           (function (x) { return x ? '<small class="' + (st.derivativeOnly ? '' : 'sg-deriv') + '"><b class="' + x.cls + '">Trên VN30F1M</b> <span class="dim">' + esc(x.text) + '</span></small>' : ''; })(!MK && VST.strategyFacts ? VST.strategyFacts.deriv(id, false) : null) +
           (note ? '<small class="sg-strat-note">' + esc(note) + '</small>' : '') + '</span></label>' +
         '<details class="sg-params"><summary>Tham số</summary><div class="pp-params">' + fields + '</div>' +
