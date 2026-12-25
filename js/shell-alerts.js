@@ -34,7 +34,17 @@
   VST.shellAlerts = { pending: pending, holdHits: holdHits, logPush: logPush };
   // Trang trong khung (vd. Bảng giá báo KL đột biến) gọi window.parent.VST.shellAlerts.notify(text): thông báo + âm báo như cảnh báo giá.
   // sym (cổ phiếu VN, không bắt buộc): bấm dòng thông báo ở nút chuông mở Tổng quan mã đó.
-  VST.shellAlerts.notify = function (text, sym) { if (typeof alertToast === 'function') alertToast(text, sym && /^[A-Z0-9]{3}$/.test(sym) ? sym : null); };
+  VST.shellAlerts.notify = function (text, sym) {
+    const s = sym && /^[A-Z0-9]{3}$/.test(sym) ? sym : null;
+    if (typeof alertToast === 'function') alertToast(text, s);
+    // Đang ở tab hoặc cửa sổ khác thì thông báo trong khung không ai thấy: gửi thêm thông báo hệ thống nếu đã cho phép.
+    try {
+      if (typeof document !== 'undefined' && document.hidden && window.Notification && Notification.permission === 'granted') {
+        const n = new Notification('ThảoChi Stock', { body: String(text), tag: 'vst-note-' + (s || '') + '-' + String(text).slice(0, 24) });
+        n.onclick = function () { try { window.focus(); if (s && VST.shell && VST.shell.open) VST.shell.open('overview', '?symbol=' + s); n.close(); } catch (e) { /* bỏ qua */ } };
+      }
+    } catch (e) { /* bỏ qua */ }
+  };
   if (!PA || !VST.SsiBoardFeed || typeof document === 'undefined' || !document.getElementById('shell-frames')) return;
 
   // Thông báo trong khung kèm âm báo ngắn (tắt được ở Tùy chỉnh hiển thị → Âm báo cảnh báo, localStorage 'vst.alertSound' = 'off').
@@ -92,6 +102,10 @@
     pop.addEventListener('click', function (e) {
       e.stopPropagation();
       if (e.target.closest('[data-act="clear"]')) { logWrite({ items: [], seen: Date.now() }); renderPop(); renderBell(); return; }
+      if (e.target.closest('[data-act="perm"]')) {
+        try { const r = Notification.requestPermission(); if (r && r.then) r.then(renderPop, renderPop); } catch (x) { /* bỏ qua */ }
+        return;
+      }
       const go = e.target.closest('[data-sym]');
       if (go && VST.shell && VST.shell.open) { closePop(); VST.shell.open('overview', '?symbol=' + encodeURIComponent(go.dataset.sym)); }
     });
@@ -119,7 +133,15 @@
         const sym = x.sym && /^[A-Z0-9]{3}$/.test(x.sym) ? x.sym : '';
         return '<li><time>' + when(x.t) + '</time>' + (sym ? '<button type="button" class="shell-bell-go" data-sym="' + sym + '" title="Mở Tổng quan ' + sym + '">' + esc(x.text) + '</button>' : '<span>' + esc(x.text) + '</span>') + '</li>';
       }).join('') + '</ul>'
-        : '<p class="dim">Chưa có thông báo nào trong 3 ngày qua. Cảnh báo giá, mức cắt lỗ và chốt lời theo Nhật ký lệnh, KL đột biến, trần sàn của mã theo dõi sẽ ghi ở đây.</p>');
+        : '<p class="dim">Chưa có thông báo nào trong 3 ngày qua. Cảnh báo giá, mức cắt lỗ và chốt lời theo Nhật ký lệnh, KL đột biến, trần sàn của mã theo dõi sẽ ghi ở đây.</p>') + permLine();
+  }
+  // Thông báo của trình duyệt: báo cả khi đang mở tab hay ứng dụng khác.
+  function permLine() {
+    const N = window.Notification;
+    if (!N) return '';
+    if (N.permission === 'default') return '<p class="shell-bell-perm"><button type="button" class="btn btn-sm" data-act="perm">Bật thông báo của trình duyệt</button> để vẫn được báo khi đang mở tab hoặc ứng dụng khác.</p>';
+    if (N.permission === 'denied') return '<p class="shell-bell-perm dim">Trình duyệt đang chặn thông báo của web này, nên chỉ báo được khi trang đang mở. Bật lại trong phần cài đặt trang của trình duyệt (biểu tượng ổ khóa cạnh địa chỉ).</p>';
+    return '';
   }
   function openPop() {
     renderPop();
