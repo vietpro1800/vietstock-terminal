@@ -228,5 +228,40 @@
     }
     Object.keys(G).sort().forEach((k) => { const a = A.split(G[k], opts.cut); log(k + ' | ' + A.row(a[0]) + ' | ' + A.row(a[1])); });
   };
+  // cond: đo bất kỳ điều kiện nào ghép từ URL, không cần sửa mã. json = { w: trọng số điểm, rows: [{ n: tên, c: [[đặc điểm, từ, đến], …] }] }.
+  // Đặc điểm thô (r1, vr1, hi250…), '#tên' = thứ hạng trong ngày 0…1, 'pr' = điểm tổng 0…1, 'mk50' / 'mk20' = rổ chia đều so MA50 / MA20 (−/+),
+  // 'brk20' / 'brk55' = đóng cửa so với đỉnh 20 / 55 phiên TRƯỚC (tỷ lệ −1), 'sb' = số phiên từ lần vượt đỉnh 20 phiên gần nhất, 'prP' = điểm phiên trước.
+  M.cond = async function (P, opts, log, tick) {
+    const T = table(P, opts), pr = scoreOf(T, opts.w || {}), X = Object.assign({ pr: pr }, T.X), n = T.n;
+    const used = new Set(); (opts.rows || []).forEach((r) => r.c.forEach((c) => used.add(c[0])));
+    used.forEach((k) => { if (k[0] === '#') { const R = ranks(T, k.slice(1)); X[k] = R.map((v) => v + 0.5); } });
+    const C = P.days.map((d) => P.C.get(d)), ma = (k) => { const m = new Map(); let s = 0; C.forEach((v, i) => { s += v; if (i >= k) s -= C[i - k]; if (i >= k - 1) m.set(P.days[i], v / (s / k) - 1); }); return m; };
+    const m50 = ma(50), m20 = ma(20);
+    ['mk50', 'mk20', 'brk20', 'brk55', 'sb', 'prP', 'abs'].forEach((k) => { X[k] = new Float32Array(n).fill(NaN); });
+    const seen = P.syms.map(() => ({}));
+    for (let r = 0; r < n; r++) {
+      const b = P.S[P.syms[T.S[r]]].bars, i = T.I[r]; X.mk50[r] = m50.get(T.D[r]); X.mk20[r] = m20.get(T.D[r]);
+      const hh = (j, k) => { let h = 0; for (let q = Math.max(0, j - k); q < j; q++) h = Math.max(h, b[q].high); return h; };
+      X.brk20[r] = b[i].close / hh(i, 20) - 1; X.brk55[r] = b[i].close / hh(i, 55) - 1;
+      const o = seen[T.S[r]]; if (X.brk20[r] > 0) o.at = i; X.sb[r] = o.at != null ? i - o.at : 999;
+      X.prP[r] = o.i === i - 1 ? o.pr : NaN; o.i = i; o.pr = pr[r];
+      if (i + 10 < b.length && isFinite(T.Y[2][r])) X.abs[r] = b[i + 10].close / b[i + 1].open - 1;
+    }
+    await tick();
+    log('mỗi ô: số phiên × mã, hơn rổ % sau 3 / 5 / 10 / 20 phiên (t của 10 phiên), lãi thô 10 phiên %, tỷ lệ tăng sau 10 phiên; học | kiểm chứng; năm dương');
+    for (const R of opts.rows || []) {
+      const acc = [0, 1].map(() => ({ n: 0, y: T.H.map(() => [0, 0]), a: [0, 0, 0], d: new Map() })), yr = {};
+      for (let r = 0; r < n; r++) {
+        let ok = true; for (const c of R.c) { const v = X[c[0]][r]; if (!(v >= c[1] && v < c[2])) { ok = false; break; } }
+        if (!ok) continue;
+        const a = acc[T.D[r] * 86400 >= opts.cut ? 1 : 0]; a.n++;
+        T.H.forEach((h, z) => { const v = T.Y[z][r]; if (isFinite(v)) { a.y[z][0]++; a.y[z][1] += v; } });
+        if (isFinite(X.abs[r])) { a.a[0]++; a.a[1] += X.abs[r]; if (X.abs[r] > 0) a.a[2]++; }
+        const v = T.Y[2][r]; if (isFinite(v)) { const w = Math.floor((T.D[r] + 3) / 14); if (!a.d.has(w)) a.d.set(w, []); a.d.get(w).push(v); const y = new Date(T.D[r] * 86400000).getUTCFullYear(); (yr[y] = yr[y] || []).push(v); }
+      }
+      log(R.n + ' | ' + acc.map((a) => a.n + ' ' + a.y.map((c) => pc(c[1] / Math.max(1, c[0]))).join('/') + ' (t' + f1(A.tstat(Array.from(a.d.values()).map(mean))) + ') ' + pc(a.a[1] / Math.max(1, a.a[0])) + ' ' + Math.round(100 * a.a[2] / Math.max(1, a.a[0])) + '%').join(' | ') + ' | ' + Object.keys(yr).filter((y) => mean(yr[y]) > 0).length + '/' + Object.keys(yr).length);
+      await tick();
+    }
+  };
   A.scoreOf = scoreOf;
 })(typeof window !== 'undefined' ? window : globalThis);
