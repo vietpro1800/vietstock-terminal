@@ -7313,3 +7313,6 @@ i.jn-al-cash { background: repeating-linear-gradient(45deg, transparent 0 4px, r
 .ob-mynote { flex: none; margin: 4px 0 6px; font-size: 12px; color: var(--fa-text, var(--text)); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 5.2em; overflow: auto; }
 .ob-note-edit { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; cursor: pointer; }
 .ob-note-edit:hover { text-decoration: underline; }
+.tmr-alert { margin-left: 4px; padding: 1px 8px; border: 1px solid var(--border); border-radius: 999px; background: none; color: var(--accent); font: inherit; font-size: var(--fs-xs); cursor: pointer; white-space: nowrap; }
+.tmr-alert:hover:not(:disabled) { border-color: var(--accent); }
+.tmr-alert:disabled { color: var(--text-dim); cursor: default; }

@@ -228,7 +228,7 @@ VST.auth.guard().then(function () {
           '<td class="num">' + pct(p.change) + '</td>' +
           '<td class="dly-sector">' + esc(p.sector) + '</td>' +
           '<td class="num"><b>' + p.score + '</b></td>' +
-          '<td class="dly-by"><span class="dly-tag dly-buy">' + esc(g.short) + '</span>' + also + restNote(p.symbol, state.res.t) + ' ' + esc(VST.daily.joinReasons(p.reasons)) + '</td></tr>';
+          '<td class="dly-by"><span class="dly-tag dly-buy">' + esc(g.short) + '</span>' + also + restNote(p.symbol, state.res.t) + ' ' + esc(VST.daily.joinReasons(p.reasons)) + alertBtn(p) + '</td></tr>';
       }).join('');
     }).join('');
     $('tmr-picks').innerHTML = html || '<tr><td colspan="6" class="state-msg is-empty">Chưa có dữ liệu.</td></tr>';
@@ -261,7 +261,33 @@ VST.auth.guard().then(function () {
       (hb ? ' <i class="wl-held ' + (hb.up ? 'up' : 'down') + '" title="' + esc(hb.tip) + '">●</i>' : '');
   }
 
+  // Đặt cảnh báo giá "vượt đỉnh nền" (danh sách chung 'vst.pricealerts.v1': khung web báo theo giá realtime ở mọi trang).
+  const PA_KEY = 'vst.pricealerts.v1', PA_MAX = 50;
+  function paList() { try { const v = JSON.parse(localStorage.getItem(PA_KEY)); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+  function lvOf(p) { return p.level > 0 ? Math.round(p.level * 100) / 100 : 0; }
+  function hasAlert(sym, v) { return paList().some((a) => a && a.symbol === sym && a.op === 'gte' && !a.firedAt && Math.abs(a.value - v) < 0.005); }
+  function alertBtn(p) {
+    const v = lvOf(p);
+    if (!v || !/^[A-Z0-9]{3}$/.test(p.symbol)) return '';
+    const on = hasAlert(p.symbol, v);
+    return ' <button type="button" class="tmr-alert" data-alert="' + esc(p.symbol) + '" data-v="' + v + '"' + (on ? ' disabled' : '') + ' title="Báo (kèm âm báo) khi giá khớp lên từ ' + num(v, 2) + ', mức đỉnh nền">' +
+      (on ? 'Đã đặt báo vượt ' : 'Báo khi vượt ') + num(v, 2) + '</button>';
+  }
+  function addAlert(b) {
+    const sym = b.dataset.alert, v = +b.dataset.v, list = paList();
+    if (!(v > 0) || hasAlert(sym, v)) { b.disabled = true; return; }
+    if (list.length >= PA_MAX) { b.textContent = 'Đã đủ ' + PA_MAX + ' cảnh báo, xóa bớt ở tab Cảnh báo'; return; }
+    const now = Date.now();
+    list.unshift({ id: sym + '-' + now, symbol: sym, op: 'gte', value: v, note: 'Vượt đỉnh nền (Mua gì ngày mai)', created: now, firedAt: 0, firedPrice: 0 });
+    try { localStorage.setItem(PA_KEY, JSON.stringify(list)); } catch (e) { b.textContent = 'Không lưu được'; return; }
+    try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e) { /* bỏ qua */ }
+    b.disabled = true;
+    b.textContent = 'Đã đặt báo vượt ' + num(v, 2);
+  }
   function openSymbol(e) {
+    const ab = e.target.closest('[data-alert]');
+    if (ab) { e.stopPropagation(); addAlert(ab); return; }
+    if (e.target.closest('button')) return;
     const tr = e.target.closest('tr[data-sym]');
     if (tr) VST.nav.open('overview.html?symbol=' + encodeURIComponent(tr.dataset.sym));
   }
