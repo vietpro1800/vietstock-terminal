@@ -90,5 +90,11 @@ test('FACTS: có đủ loại điểm mua, câu mô tả', () => {
   eq(E.DECILES.length, 10);
 });
 
+test('Luật bán: điểm dưới 70 hoặc lỗ hơn 7%', () => {
+  eq(E.sellCheck(69, 0.1), { sell: true, why: 'điểm 69, dưới 70' }); eq(E.sellCheck(70, -0.07), { sell: false, why: '' });
+  eq(E.sellCheck(45, -0.082), { sell: true, why: 'điểm 45, dưới 70; lỗ 8,2% so với giá vốn' }); eq(E.sellCheck(null, -0.2).why, 'lỗ 20,0% so với giá vốn'); eq(E.sellCheck(null, null).sell, false);
+  ok(E.SELL.rows.length === 4 && E.SELL.rows[0][2] > E.SELL.rows[3][2]);
+});
+
 console.log('\n' + pass + ' đạt, ' + fail + ' lỗi');
 if (fail) process.exit(1);

@@ -72,7 +72,9 @@
       const head = '<div class="panel lab-card lab-ck-head"><div class="lab-title"><h2>' + esc(s) + '</h2><span>' + esc(X.sectorOf(s)) + (b ? ' · phiên ' + S.fmtDay(S.dayOf(b[b.length - 1].time)) + (m.live ? ', khối lượng quy ra cả phiên' : '') : '') + '</span></div>';
       if (!r.row) { out.innerHTML = head + '<p class="lab-lead"><b>' + esc(r.head.title) + '.</b> ' + esc(b ? r.head.text : 'Không có dữ liệu giá của mã này.') + '</p></div>'; return; }
       const f = r.row, T = VST.strategyFacts;
+      const hs = heldState(s, f, r.thin, b);
       out.innerHTML = head + '<p class="lab-ck-verdict ' + r.head.cls + '">' + esc(r.head.title) + '</p><p class="lab-lead">' + esc(r.head.text) + '</p>' +
+        (hs ? '<p class="lab-lead">Đang nắm, lãi lỗ so với giá vốn <b class="' + F.cls(hs.pnl) + '">' + F.signed(hs.pnl, 1) + '</b>. ' + (hs.sell ? '<b class="down">Chạm luật bán:</b> ' + esc(hs.why) + '.' : '<b class="up">Còn giữ được</b> theo luật bán khi điểm dưới 70 hoặc lỗ hơn 7%.') + '</p>' : '') +
           '<div class="lab-kpis lab-ck-kpis"><div class="lab-kpi lab-ck-score"><span>Điểm so với cả thị trường</span><b>' + f.score + '</b><small>' + (f.prev != null ? 'phiên trước ' + f.prev : 'trên thang 100') + '</small></div>' +
           E.PARTS.map(function (p) { const v = f.parts[p.id]; return '<div class="lab-kpi" title="' + esc(p.desc) + '"><span>' + esc(p.label) + '</span><b>' + v + '</b><div class="lab-hb-t"><i style="width:' + v + '%;background:' + (v >= 70 ? 'var(--up)' : v >= 40 ? 'var(--ref)' : 'var(--down)') + '"></i></div></div>'; }).join('') + '</div>' +
           '<p class="lab-note">' + esc(D.joinReasons(E.reasons(f))) + '.' + (r.why ? ' <b>Vì sao chưa có điểm mua:</b> ' + esc(r.why) : '') + '</p><div class="lab-row lab-ck-act"><button type="button" class="btn btn-sm" data-go="risk">Tính khối lượng, mức cắt lỗ</button><button type="button" class="btn btn-sm" data-go="event">Tiền lệ của mã</button><button type="button" class="btn btn-sm" data-r="chart">Đồ thị</button></div></div>' +
@@ -94,7 +96,19 @@
     // Lãi thật mỗi lệnh theo số phiên giữ, đo trên cả thị trường.
     function holdCard(kind) {
       const l = E.holdRows(kind), c = function (v) { return '<td class="' + (v > 0.05 ? 'up' : v < -0.05 ? 'down' : '') + '">' + F.signed(v / 100, 1) + '</td>'; };
-      return '<div class="panel lab-card"><div class="lab-head"><h2>Mua điểm này thì giữ bao lâu?</h2></div><div class="table-scroll"><table class="lab-table"><thead><tr><th>Lãi TB mỗi lệnh sau phí</th>' + l.map(function (r) { return '<th>' + r.n + ' phiên</th>'; }).join('') + '</tr></thead><tbody><tr><td>2014–2021</td>' + l.map(function (r) { return c(r.a); }).join('') + '</tr><tr><td>2022–2026</td>' + l.map(function (r) { return c(r.b); }).join('') + '</tr></tbody></table></div><p class="lab-note">Đo trên mọi mã đủ thanh khoản, mua giá mở cửa phiên sau, đã trừ trượt giá, phí, thuế. Giữ 3 đến 5 phiên chưa bù được phí. Từ 2022 trung bình cũng chưa có lãi, dù điểm mua này hơn mức chung của thị trường.</p></div>';
+      return '<div class="panel lab-card"><div class="lab-head"><h2>Mua điểm này thì giữ bao lâu?</h2></div><div class="table-scroll"><table class="lab-table"><thead><tr><th>Lãi TB mỗi lệnh sau phí</th>' + l.map(function (r) { return '<th>' + r.n + ' phiên</th>'; }).join('') + '</tr></thead><tbody><tr><td>2014–2021</td>' + l.map(function (r) { return c(r.a); }).join('') + '</tr><tr><td>2022–2026</td>' + l.map(function (r) { return c(r.b); }).join('') + '</tr></tbody></table></div><p class="lab-note">Đo trên mọi mã đủ thanh khoản, mua giá mở cửa phiên sau, đã trừ trượt giá, phí, thuế. Giữ 3 đến 5 phiên chưa bù được phí.</p>' + (kind === 'retest' ? sellTable() : '') + '</div>';
+    }
+
+    // Cách bán sau điểm mua Kiểm lại, chạy thử cả danh mục (E.SELL).
+    function sellTable() {
+      return '<div class="lab-head" style="margin-top:12px"><h2>Bán lúc nào thì tốt?</h2></div><div class="table-scroll"><table class="lab-table"><thead><tr><th>Cách bán</th><th>Mỗi năm từ 2014</th><th>Từ 2022</th><th>Giữ TB</th></tr></thead><tbody>' + E.SELL.rows.map(function (r, i) {
+        return '<tr' + (i ? '' : ' class="hl"') + '><td>' + esc(r[0]) + '</td><td class="' + F.cls(r[1]) + '">' + F.signed(r[1] / 100, 1) + '</td><td class="' + F.cls(r[2]) + '">' + F.signed(r[2] / 100, 1) + '</td><td>' + r[3] + ' phiên</td></tr>'; }).join('') +
+        '</tbody></table></div><p class="lab-note">Chạy thử danh mục 10 mã mua ở điểm Kiểm lại, đã trừ phí, thuế, trượt giá. Thử 25 ngưỡng điểm và mức lỗ khác nhau, từ 2022 đều có lãi (0,2 đến 9,1% mỗi năm). Phần lớn lãi đến từ năm 2021, năm 2026 đang lỗ 11%.</p>';
+    }
+    // Mã đang nắm: có chạm luật bán không → { sell, why, pnl } | null.
+    function heldState(s, row, thin, bars) {
+      const J = VST.journalHolds, p = J && J.get && J.get() && J.get()[s]; if (!p || !(p.side > 0) || !(p.avgFee > 0) || !bars || !bars.length) return null;
+      const pnl = bars[bars.length - 1].close / p.avgFee - 1; return Object.assign(E.sellCheck(row && !thin ? row.score : null, pnl), { pnl: pnl });
     }
 
     // Hai chiến lược tốt nhất khi đo lại trên chính mã này, từ khi có dữ liệu.
@@ -114,18 +128,18 @@
       return '<div class="table-scroll"><table class="lab-table lab-ck-table"><thead><tr><th>Mã</th><th class="txt">Trạng thái</th>' + COL.map(function (c) { return '<th' + (sortable ? ' data-sort="' + c[0] + '" class="lab-ck-sort' + (st.sort === c[0] ? ' on' : '') + '"' : '') + '>' + c[1] + (sortable && st.sort === c[0] ? ' ↓' : '') + '</th>'; }).join('') + '<th>% phiên</th><th>Dao động ngày</th><th>GTGD TB</th></tr></thead><tbody>' +
         rows.map(function (r) {
           const f = r.f, k = r.kind, buy = E.isBuy(k), cell = function (v) { return '<td class="' + (v >= 80 ? 'up' : v < 20 ? 'down' : '') + '">' + v + '</td>'; };
-          return '<tr data-s="' + r.symbol + '" tabindex="0" class="lab-ck-row' + (r.symbol === cur ? ' hl' : '') + '"><td><b>' + r.symbol + '</b></td><td class="txt">' + (r.thin ? '<span class="dim">Thanh khoản thấp</span>' : buy ? '<b class="up">Điểm mua · ' + E.KINDS[k].short + '</b>' : k === 'base' ? 'Vừa vượt đỉnh' : k === 'near' ? 'Chờ vượt đỉnh' : k === 'chase' ? '<span class="down">Đừng đuổi</span>' : k === 'avoid' ? '<span class="down">Nên tránh</span>' : '<span class="dim" title="' + esc(P.whyNot(r)) + '">Chưa có</span>') + '</td>' +
+          return '<tr data-s="' + r.symbol + '" tabindex="0" class="lab-ck-row' + (r.symbol === cur ? ' hl' : '') + '"><td><b>' + r.symbol + '</b></td><td class="txt">' + (r.hold ? (r.hold.sell ? '<b class="down">Chạm luật bán</b> <span class="dim">' + esc(r.hold.why) + '</span>' : '<b class="up">Giữ</b> <span class="dim">' + F.signed(r.hold.pnl, 1) + '</span>') : r.thin ? '<span class="dim">Thanh khoản thấp</span>' : buy ? '<b class="up">Điểm mua · ' + E.KINDS[k].short + '</b>' : k === 'base' ? 'Vừa vượt đỉnh' : k === 'near' ? 'Chờ vượt đỉnh' : k === 'chase' ? '<span class="down">Đừng đuổi</span>' : k === 'avoid' ? '<span class="down">Nên tránh</span>' : '<span class="dim" title="' + esc(P.whyNot(r)) + '">Chưa có</span>') + '</td>' +
             '<td><b>' + r.score + '</b></td>' + E.PARTS.map(function (p) { return cell(r.parts[p.id]); }).join('') + '<td class="' + F.cls(f.r1) + '">' + F.signed(f.r1, 1) + '</td><td>' + F.pct(f.atr, 1) + '</td><td>' + F.num(f.avgValue / 1e9, f.avgValue < 1e10 ? 1 : 0) + ' tỷ</td></tr>'; }).join('') + '</tbody></table></div>';
     }
     function table(m, list) {
       let rows, miss = [];
       if (st.mode === 'all') { rows = []; E.latest(m.pn, m.data).forEach(function (r) { rows.push(r); }); }
-      else rows = list.map(function (s) { const g = P.rowOf(m.pn, m.data, s, X.sectorOf(s)); if (!g.row) miss.push(s); return g.row && Object.assign({}, g.row, { thin: g.thin }); }).filter(Boolean);
+      else rows = list.map(function (s) { const g = P.rowOf(m.pn, m.data, s, X.sectorOf(s)); if (!g.row) miss.push(s); return g.row && Object.assign({}, g.row, { thin: g.thin, hold: st.mode === 'held' ? heldState(s, g.row, g.thin, m.bars[s]) : null }); }).filter(Boolean);
       const key = st.sort, val = function (r) { return key === 'score' ? r.score : r.parts[key]; };
-      rows.sort(function (a, b) { return val(b) - val(a) || b.score - a.score; });
+      rows.sort(function (a, b) { return (st.mode === 'held' ? (b.hold && b.hold.sell ? 1 : 0) - (a.hold && a.hold.sell ? 1 : 0) : 0) || val(b) - val(a) || b.score - a.score; });
       const name = st.mode === 'watch' ? 'Danh mục theo dõi' : st.mode === 'held' ? 'Mã đang nắm' : 'Cả thị trường', n = function (fn) { return rows.filter(fn).length; };
       const low = rows.filter(function (r) { return r.score < 20; }).map(function (r) { return r.symbol; });
-      out.innerHTML = '<div class="panel lab-card"><div class="lab-title"><h2>' + name + '</h2><span>' + rows.length + ' mã</span></div>' + (rows.length ? '<p class="lab-lead">' + n(function (r) { return E.isBuy(r.kind); }) + ' mã có điểm mua, ' + n(function (r) { return r.score >= 80; }) + ' mã điểm từ 80, ' + low.length + ' mã điểm dưới 20' +
+      out.innerHTML = '<div class="panel lab-card"><div class="lab-title"><h2>' + name + '</h2><span>' + rows.length + ' mã</span></div>' + (rows.length ? '<p class="lab-lead">' + (st.mode === 'held' ? '<b class="' + (n(function (r) { return r.hold && r.hold.sell; }) ? 'down' : 'up') + '">' + n(function (r) { return r.hold && r.hold.sell; }) + ' mã chạm luật bán</b> (điểm dưới 70 hoặc lỗ hơn 7% so với giá vốn). ' : '') + n(function (r) { return E.isBuy(r.kind); }) + ' mã có điểm mua, ' + n(function (r) { return r.score >= 80; }) + ' mã điểm từ 80, ' + low.length + ' mã điểm dưới 20' +
           (st.mode !== 'all' && low.length ? ' (' + low.slice(0, 8).join(', ') + '). Khi đo từ 2014, nhóm dưới 20 kém mức chung khoảng 1% sau 10 phiên' : '') + '. Bấm mã để xem chi tiết, bấm tên cột để xếp lại.</p>' + rowsHtml(rows, m, null) + (miss.length ? '<p class="lab-note">Chưa chấm được: ' + miss.join(', ') + ' (thiếu dữ liệu giá).</p>' : '')
         : '<p class="state-msg is-empty">' + (st.mode === 'held' ? 'Nhật ký lệnh chưa có mã nào đang nắm.' : 'Danh mục theo dõi đang trống.') + '</p>') + '</div>';
     }
