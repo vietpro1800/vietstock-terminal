@@ -376,6 +376,14 @@
     }
     return 1;
   }
+  // Vị thế đang nắm theo Nhật ký lệnh (trang có nạp js/journal-holds.js): một dòng trong thẻ xem nhanh.
+  function heldLine(sym, price) {
+    const JH = VST.journalHolds, m = JH && JH.get(), p = m && m[sym];
+    if (!p) return '';
+    const k = JH.mark(p, price), f = (x, dg) => fmt(x, dg);
+    return '<p class="sym-pv-held">' + (p.side < 0 ? 'Đang bán khống ' : 'Đang nắm ') + f(p.qty, 0) + ' CP · vốn ' + f(p.avgFee, 2) +
+      (k ? ' · <b class="' + cls(k.pnl) + '">' + signed(k.pct * 100, 1) + '%</b>' : '') + '</p>';
+  }
   function renderCard(sym, sm) {
     const info = VST.universe && VST.universe.info && VST.universe.info[sym];
     const d = sm && sm.close >= 1000 ? 0 : 2;
@@ -389,6 +397,7 @@
         '<dl class="sym-pv-st"><div><dt>1 tháng</dt><dd class="' + cls(sm.m1) + '">' + signed(sm.m1, 1) + '%</dd></div>' +
         '<div><dt>3 tháng</dt><dd class="' + cls(sm.m3) + '">' + signed(sm.m3, 1) + '%</dd></div>' +
         '<div><dt>KL/TB20</dt><dd' + (sm.volEst ? ' title="Trong phiên: so với TB20 cùng giờ"' : '') + '>' + (sm.volRatio == null ? '–' : fmt(sm.volRatio, 1) + 'x') + '</dd></div></dl>' +
+        heldLine(sym, sm.close) +
         (noteOf(sym) ? '<p class="sym-pv-note">' + esc(noteOf(sym).text.slice(0, 160)) + (noteOf(sym).text.length > 160 ? '…' : '') + '</p>' : '') +
         '<p class="sym-pv-f">Phiên ' + new Date(sm.time * 1000 + 7 * 3600000).toISOString().slice(0, 10).split('-').reverse().join('/') + ' · chuột phải để mở menu</p>');
   }
