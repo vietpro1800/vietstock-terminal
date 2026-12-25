@@ -94,6 +94,7 @@ VST.scan = (function () {
   const between = (v, lo, hi) => isNum(v) && (!isNum(lo) || v >= lo) && (!isNum(hi) || v <= hi);
 
   // Định nghĩa tiêu chí. params: các ô nhập trên giao diện; test(m, p) → true nếu mã đạt.
+  const BUY = ['retest', 'brk', 'cheap']; // điểm mua (VST.edge.isBuy); m.edgeNext: điểm mua xếp sau vì lãi quý xấu hoặc đắt (VST.earnings.rank từ 2)
   const CRITERIA = [
     {
       id: 'liquidity', label: 'Thanh khoản',
@@ -191,8 +192,8 @@ VST.scan = (function () {
     {
       id: 'buyPoint', label: 'Điểm mua', only: 'vn',
       hint: 'Cùng luật với tab Hôm nay',
-      params: [{ key: 'kind', label: 'Trạng thái', type: 'select', def: 'retest', options: [['first', 'Điểm mua nên xem trước'], ['buy', 'Đang có điểm mua (cả hai loại)'], ['retest', 'Kiểm lại sau vượt đỉnh'], ['brk', 'Vượt đỉnh ở mã điểm cao'], ['base', 'Vượt đỉnh nhưng điểm tụt dưới 80'], ['near', 'Sát đỉnh, chờ vượt'], ['safe', 'Không thuộc nhóm nên tránh']] }],
-      test: (m, p) => (p.kind === 'first' ? (m.edgeKind === 'retest' || m.edgeKind === 'brk') && !m.edgeLate : p.kind === 'buy' ? m.edgeKind === 'retest' || m.edgeKind === 'brk' : p.kind === 'safe' ? isNum(m.edge) && m.edgeKind !== 'chase' && m.edgeKind !== 'avoid' : m.edgeKind === p.kind),
+      params: [{ key: 'kind', label: 'Trạng thái', type: 'select', def: 'retest', options: [['first', 'Điểm mua nên xem trước'], ['buy', 'Đang có điểm mua (cả ba loại)'], ['cheap', 'Mạnh, rẻ, lãi quý tăng tốc'], ['retest', 'Kiểm lại sau vượt đỉnh'], ['brk', 'Vượt đỉnh ở mã điểm cao'], ['base', 'Vượt đỉnh nhưng điểm tụt dưới 80'], ['near', 'Sát đỉnh, chờ vượt'], ['safe', 'Không thuộc nhóm nên tránh']] }],
+      test: (m, p) => (p.kind === 'first' ? BUY.indexOf(m.edgeKind) >= 0 && !m.edgeLate && !m.edgeNext : p.kind === 'buy' ? BUY.indexOf(m.edgeKind) >= 0 : p.kind === 'safe' ? isNum(m.edge) && m.edgeKind !== 'chase' && m.edgeKind !== 'avoid' : m.edgeKind === p.kind),
     },
     // m.earn (loại), m.earnG (tăng so cùng kỳ) từ VST.earnings; mã không có số liệu thì không đạt.
     {
@@ -239,7 +240,7 @@ VST.scan = (function () {
     aboveMa: [0.48, 0.14, 12], breakout: [0.72, -0.17, 9], buyPoint: [0.88, 1.05, 13], earn: [0.26, 0.16, 11], edge: [0.48, 0.76, 10], maTrend: [0.45, 0.05, 8], macd: [0.16, 0.24, 11], nearHigh: [0.82, 0.68, 12], perf: [0.57, 0.03, 12], rsi: [0.33, 0.09, 11], volSpike: [0.05, -0.22, 3] };
   // → { text, cls } | null. good: hơn mức chung ít nhất 0,25% ở cả hai giai đoạn và ít nhất 10/13 năm; bad: từ 2022 kém mức chung hoặc hơn không quá 7 năm.
   function fact(key) {
-    if (key === 'p:buyFirst') return { cls: 'up', text: 'Danh mục thử 10 mã, bán khi điểm dưới 70 hoặc lỗ 7%, đã trừ phí: +22,1% mỗi năm từ 2014, +8,0% từ 2022 (tùy mã mua được, 1,9 đến 12,0%). Điểm mua nên để sau: −4,1% từ 2022.' }; // VST.edge.PRIO
+    if (key === 'p:buyFirst') return { cls: 'up', text: 'Danh mục thử 10 mã, bán khi điểm dưới 70 hoặc lỗ 7%, đã trừ phí: +12,7% mỗi năm từ 2022 (tùy mã mua được, 8,7 đến 17,1%), có lúc sụt 20%. Điểm mua nên để sau: −4,1%.' }; // VST.edge.CHEAP.mix, PRIO
     if (key === 'p:buyEarn') return { cls: 'up', text: 'Danh mục thử 10 mã, bán theo điểm, đã trừ phí: +22,3% mỗi năm từ 2014, +9,5% từ 2022 (tùy mã mua được, 5,3 đến 12,3%). Các điểm mua còn lại: +3,9% từ 2022.' }; // VST.earnings.FACT
     if (key === 'p:edgeEarn') return { cls: 'up', text: 'So các mã khác cũng từ 80 điểm, sau 20 phiên: +0,4% (2014–2021), +0,4% (từ 2022), hơn ở 10/13 năm.' };
     if (key === 'p:edgeBest') return { cls: 'up', text: 'Danh mục thử 10 mã, bán theo điểm, đã trừ phí: +10,5% mỗi năm từ 2022 (tùy mã mua được, 7,3 đến 15,3%). Mọi mã từ 80 điểm: +3,3%.' }; // VST.earnings.BEST

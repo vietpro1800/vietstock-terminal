@@ -355,8 +355,8 @@ VST.auth.guard().then(function (ctx) {
         else if (m) { const info = uni.info[sym]; rows.push({ symbol: sym, exchange: info.exchange, sector: info.sector, industry: info.industry, m: m }); }
         else failed.push(sym);
       });
-      if (!MK && VST.edge) markEdge(rows, live);
-      if (earn) { await Promise.race([earn, new Promise((ok) => setTimeout(ok, 3000))]); if (token !== state.loadToken) return; rows.forEach((r) => { const x = VST.earnings.info(r.symbol); r.m.earn = x ? x.kind : null; r.m.earnG = x && x.kind !== 'loss' ? x.g : null; const v = VST.peRank ? VST.peRank.info(r.symbol) : null; r.m.pe = v ? v.pe : null; r.m.pePos = v ? v.pos : null; }); }
+      if (earn) { await Promise.race([earn, new Promise((ok) => setTimeout(ok, 3000))]); if (token !== state.loadToken) return; rows.forEach((r) => { const x = VST.earnings.info(r.symbol); r.m.earn = x ? x.kind : null; r.m.earnG = x && x.kind !== 'loss' ? x.g : null; const v = VST.peRank ? VST.peRank.info(r.symbol) : null; r.m.pe = v ? v.pe : null; r.m.pePos = v ? v.pos : null; r.m.edgeNext = VST.earnings.rank(r.symbol) >= 2; }); }
+      if (!MK && VST.edge) markEdge(rows, live); // sau lợi nhuận quý và P/E vì điểm mua 'cheap' cần hai số này
       state.rows = rows;
       state.failed = failed;
       if (!rows.length) {
