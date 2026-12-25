@@ -809,6 +809,15 @@
       }
       return;
     }
+    // step=gap: nến ngày từ 2014, phiên sau khi mã từ 80 điểm hoặc báo điểm mua, giá từ mở cửa tới đóng cửa và 5, 20 phiên sau theo mức mở cửa cao thấp.
+    if (q.get('step') === 'gap') {
+      const bs = {}; P.syms.forEach((s) => { bs[s] = P.S[s].bars; }); const p9 = VST.edge.panel({ symbols: P.syms, bars: bs }, (s) => P.S[s].sector, { sessions: 3300 }), O = []; await tick();
+      p9.days.forEach((d) => { p9.at.get(d).forEach((r, s) => { if (r.score < 80) return; const b = bs[s]; let lo = 0, hi = b.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (b[m].time < r.time) lo = m + 1; else hi = m; } const k = lo + 1; if (k >= b.length || !(b[k].open > 0)) return; const o = b[k].open, f = (n) => (k + n < b.length ? b[k + n].close / o - 1 : null);
+        O.push({ y: new Date(b[k].time * 1000).getUTCFullYear(), d: A.day(b[k].time), buy: VST.edge.isBuy(VST.edge.kindOf(r)), g: o / b[lo].close - 1, c: f(0), r5: f(5), r20: f(20), top: b[k].high === b[k].low }); }); });
+      const cl = (l, f) => { l = l.filter((x) => f(x) != null); const m = {}; l.forEach((x) => { (m[x.d] = m[x.d] || []).push(f(x)); }); return pc(mean(l.map(f))) + ' (t ' + f1(A.tstat(Object.keys(m).map((k) => mean(m[k]))), 1) + ')'; };
+      [['từ 80 điểm', () => true], ['điểm mua', (x) => x.buy]].forEach((g) => [['2014–2021', (x) => x.y < 2022], ['từ 2022', (x) => x.y >= 2022]].forEach((y) => [['thấp hơn 2%', -1, -0.02], ['−2 đến −1%', -0.02, -0.01], ['−1 đến 0%', -0.01, 0], ['0 đến 1%', 0, 0.01], ['1 đến 2%', 0.01, 0.02], ['cao hơn 2%', 0.02, 1]].forEach((z) => { const l = O.filter((x) => g[1](x) && y[1](x) && x.g > z[1] && x.g <= z[2] && !x.top); log(g[0] + ', ' + y[0] + ', mở cửa ' + z[0] + ' | ' + l.length + ' | mở → đóng cửa ' + cl(l, (x) => x.c) + ', thấp hơn mở cửa ' + f1(100 * l.filter((x) => x.c < 0).length / Math.max(1, l.length), 0) + '% số lần | sau 5 phiên ' + cl(l, (x) => x.r5) + ' | sau 20 phiên ' + cl(l, (x) => x.r20)); })));
+      return;
+    }
     // step=run: nến 15 phút khoảng 6 tháng gần nhất. Giá vượt đỉnh 20 phiên trong phiên thì lúc 14:15 và cuối phiên còn trên đỉnh không, theo giờ vượt, điểm phiên trước, nhịp khối lượng.
     const bars = {}; P.syms.forEach((s) => { bars[s] = P.S[s].bars; }); const pn = VST.edge.panel({ symbols: P.syms, bars: bars }, (s) => P.S[s].sector, { sessions: 200 }), pt = new Map(); pn.days.forEach((d) => { const m = pn.at.get(d); let k = null; m.forEach((r) => { if (k == null) k = A.day(r.time); }); if (k != null) pt.set(k, m); }); await tick();
     const F0 = Date.UTC(2026, 5, 1) / 1000, list = P.syms.filter((s) => { const x = P.S[s], n = x.bars.length; let c = 0; for (let i = Math.max(0, n - 140); i < n; i++) if (x.ok[i]) c++; return c >= 60; }), ev = []; let k0 = 0, bad = 0, sess = 0, t0 = 0;
