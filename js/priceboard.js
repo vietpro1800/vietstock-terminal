@@ -424,9 +424,13 @@ window.VST = window.VST || {};
         name.textContent = s;
         const cn = VST.companyNames && VST.companyNames.get(s);
         if (cn) name.title = cn;
-        cells.sym.td.append(pin, name);
+        // Ô phụ cạnh mã (opts.symExtra, ví dụ lãi lỗ % ở tab Đang nắm): trống thì ẩn.
+        const extra = document.createElement('small');
+        extra.className = 'pb-xtra';
+        extra.hidden = true;
+        cells.sym.td.append(pin, name, extra);
         cells.sym.el = name;
-        this.rows[s] = { tr: tr, cells: cells, pin: pin };
+        this.rows[s] = { tr: tr, cells: cells, pin: pin, extra: extra, xtra: null };
         frag.appendChild(tr);
         this._update(s, true);
       });
@@ -477,6 +481,16 @@ window.VST = window.VST || {};
       if (!r || !m) return;
       const v = viewOf(m);
       this._applyQuick(symbol, v);
+      if (this.opts.symExtra) {
+        const x = this.opts.symExtra(symbol, v) || null, key = x ? x.text + '|' + (x.cls || '') + '|' + (x.tip || '') : '';
+        if (key !== (r.xtra || '')) {
+          r.xtra = key;
+          r.extra.hidden = !x;
+          r.extra.textContent = x ? x.text : '';
+          r.extra.className = 'pb-xtra' + (x && x.cls ? ' ' + x.cls : '');
+          if (x && x.tip) r.extra.title = x.tip; else r.extra.removeAttribute('title');
+        }
+      }
       Object.keys(r.cells).forEach((k) => {
         const cell = r.cells[k];
         const val = v[k] || ['', ''];
