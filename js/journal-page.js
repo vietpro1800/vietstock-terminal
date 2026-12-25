@@ -994,7 +994,8 @@ VST.auth.guard().then(function () {
     if (p.get('tab')) setTab(p.get('tab'));
     if (p.get('report') && VST.symbolReportView && (state.built.trades.length || state.built.open.length)) { setTab('stats'); ACTS.report(); return; }
     const price = Number(p.get('price')), stop = Number(p.get('stop')), target = Number(p.get('target')), ok = (v) => v > 0 && v < 1e7;
-    if (/^[A-Z0-9]{3,12}$/.test(sym)) openForm({ sym: sym, side: p.get('side') === 'S' ? 'S' : 'B', price: ok(price) ? price : null, stop: ok(stop) ? stop : null, target: ok(target) ? target : null });
+    const qty = Math.round(Number(p.get('qty')));
+    if (/^[A-Z0-9]{3,12}$/.test(sym)) openForm({ sym: sym, side: p.get('side') === 'S' ? 'S' : 'B', price: ok(price) ? price : null, stop: ok(stop) ? stop : null, target: ok(target) ? target : null, qty: qty > 0 && qty < 1e7 ? qty : null });
   };
 
   clearForm(); setSide('B'); fillLists(); render(); loadPrices();

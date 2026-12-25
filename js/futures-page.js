@@ -30,7 +30,7 @@ VST.futuresPage = function (ctx) {
   $('fup-hmode').addEventListener('click', function (e) { const b = e.target.closest('[data-hmode]'); if (!b) return; st.hmode = b.dataset.hmode; save(); renderHabit(); });
   $('fup-calc-tabs').addEventListener('click', function (e) { const b = e.target.closest('[data-calc]'); if (!b) return; st.calc = b.dataset.calc; save(); renderCalc(); });
   $('fup-calc-body').addEventListener('input', onForm);
-  $('fup-calc-body').addEventListener('click', function (e) { const b = e.target.closest('[data-side]'); if (!b) return; st.form.side = b.dataset.side; save(); renderCalc(); });
+  $('fup-calc-body').addEventListener('click', function (e) { if (e.target.closest('[data-log]')) { logTrade(); return; } const b = e.target.closest('[data-side]'); if (!b) return; st.form.side = b.dataset.side; save(); renderCalc(); });
   setInterval(function () { if (ctx.active() && !document.hidden && phase().live && !st.loading && Date.now() - st.at > 60000) refresh(); }, 15000);
   renderCalc();
 
@@ -176,7 +176,8 @@ VST.futuresPage = function (ctx) {
       el.innerHTML = '<div class="cwd-res">' + kv('Lãi lỗ sau phí thuế', (t.net > 0 ? '+' : '') + vnd(t.net), cls(t.net)) + kv('Trên tiền ký quỹ', pct(t.roe, 1), cls(t.net)) + kv('Tiền ký quỹ', vnd(t.deposit)) + kv('Giá trị hợp đồng', vnd(t.notional)) + kv('Phí và thuế', vnd(t.fees + t.tax)) + kv('Giá hòa vốn', num(t.be, 1)) + kv('Ký quỹ còn 80% tại', num(t.call, 1), 'ref') + kv('Mất hết ký quỹ tại', num(t.zero, 1), 'down') + '</div>' +
         '<h3 class="fup-sub">Nếu VN30F đi thêm từ giá vào</h3><table class="board fup-mv"><thead><tr><th>Điểm</th><th class="num">Giá</th><th class="num">Lãi lỗ</th><th class="num">% ký quỹ</th></tr></thead><tbody>' +
         moves.map((x) => { const q = F.trade(Object.assign({ exit: base.entry + x }, base)); return '<tr><td>' + sg(x, 0) + '</td><td class="num">' + num(base.entry + x, 1) + '</td><td class="num ' + cls(q.net) + '">' + (q.net > 0 ? '+' : '') + vnd(q.net) + '</td><td class="num ' + cls(q.net) + '">' + pct(q.roe, 0) + '</td></tr>'; }).join('') + '</tbody></table>' +
-        '<p class="cwp-hint">1 điểm = 100.000 đồng mỗi hợp đồng. Mức gọi bổ sung ký quỹ tùy công ty chứng khoán.</p>';
+        '<p class="cwp-hint">1 điểm = 100.000 đồng mỗi hợp đồng. Mức gọi bổ sung ký quỹ tùy công ty chứng khoán.</p>' +
+        (VST.nav && VST.nav.open ? '<button type="button" class="btn btn-sm fup-log" data-log title="Mở Nhật ký lệnh, điền sẵn hợp đồng tháng gần nhất, chiều, giá vào, số hợp đồng; giá ra thành chốt lời hoặc cắt lỗ">Ghi lệnh vào Nhật ký</button>' : '');
     } else if (st.calc === 'size') {
       const s = F.sizing({ capital: g('cap') * 1e6, price: g('sp'), margin: m, use: g('use') / 100, risk: g('risk') / 100, stop: g('stop'), mult: M, fee: g('fee') });
       if (!s) { el.innerHTML = '<p class="state-msg is-empty">Nhập vốn và giá lớn hơn 0.</p>'; return; }
@@ -189,6 +190,17 @@ VST.futuresPage = function (ctx) {
         [-0.1, -0.05, -0.03, 0.03, 0.05, 0.1].map((x) => { const r = h.drop(x); return '<tr><td class="' + cls(x) + '">' + pct(x, 0) + '</td><td class="num">' + vnd(r.stocks) + '</td><td class="num">' + vnd(r.futures) + '</td><td class="num ' + cls(r.net) + '">' + vnd(r.net) + '</td></tr>'; }).join('') + '</tbody></table>' +
         '<p class="cwp-hint">Giả định cổ phiếu đi đúng theo beta và basis không đổi.</p>';
     }
+  }
+
+  // Máy tính Lãi lỗ → Nhật ký lệnh: hợp đồng tháng gần nhất (mã thật, giữ đúng khi qua kỳ đáo hạn), chiều, giá vào, số hợp đồng.
+  // Giá ra cùng chiều có lãi thành chốt lời, ngược chiều thành cắt lỗ.
+  function logTrade() {
+    const d = defaults(), g = (k) => val(k, d[k]), side = st.form.side === 'short' ? 'S' : 'B';
+    const c = F.contracts(Date.now())[0], entry = g('entry'), exit = g('exit'), qty = Math.round(g('qty'));
+    if (!c || !(entry > 0)) return;
+    const win = exit > 0 && (side === 'B' ? exit > entry : exit < entry), lose = exit > 0 && exit !== entry && !win;
+    VST.nav.open('journal.html?symbol=' + encodeURIComponent(c.name) + '&side=' + side + '&price=' + entry + (qty > 0 ? '&qty=' + qty : '') +
+      (win ? '&target=' + exit : '') + (lose ? '&stop=' + exit : ''));
   }
 
   // Số liệu cho bản tin (js/cw-bulletin.js); tải nếu chưa có.
