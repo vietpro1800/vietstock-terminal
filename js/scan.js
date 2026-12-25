@@ -181,6 +181,19 @@ VST.scan = (function () {
       params: [{ key: 'period', label: 'Đỉnh của', type: 'select', def: '20', options: BREAKOUT_PERIODS.map((p) => [String(p), p + ' phiên']) }],
       test: (m, p) => isNum(m.prevHigh[p.period]) && m.price > m.prevHigh[p.period],
     },
+    // Chỉ chứng khoán VN (only: 'vn'): trang gắn m.edge (điểm 0–100), m.edgeKind từ VST.edge sau khi tải đủ mã; mã dưới 5 tỷ mỗi phiên không có điểm.
+    {
+      id: 'edge', label: 'Điểm mạnh mà êm', only: 'vn',
+      hint: 'So với mọi mã từ 5 tỷ đồng mỗi phiên: sát đỉnh, êm, chưa nóng, có đà. 80 là hơn 80% số mã',
+      params: [{ key: 'min', label: 'Tối thiểu', type: 'number', def: 80, step: 5 }],
+      test: (m, p) => between(m.edge, p.min, null),
+    },
+    {
+      id: 'buyPoint', label: 'Điểm mua', only: 'vn',
+      hint: 'Cùng luật với tab Hôm nay',
+      params: [{ key: 'kind', label: 'Trạng thái', type: 'select', def: 'retest', options: [['retest', 'Kiểm lại sau vượt đỉnh'], ['base', 'Vừa vượt đỉnh, chờ lùi lại'], ['near', 'Sát đỉnh, chờ vượt'], ['safe', 'Không thuộc nhóm nên tránh']] }],
+      test: (m, p) => (p.kind === 'safe' ? isNum(m.edge) && m.edgeKind !== 'chase' && m.edgeKind !== 'avoid' : m.edgeKind === p.kind),
+    },
   ];
 
   const BY_ID = {};
@@ -188,6 +201,8 @@ VST.scan = (function () {
 
   // Bộ lọc mẫu: { tiêu chí: tham số } (tham số thiếu thì lấy mặc định).
   const PRESETS = [
+    { id: 'edge', label: 'Mạnh mà êm', only: 'vn', filters: { edge: { min: 80 } } },
+    { id: 'retest', label: 'Kiểm lại sau vượt đỉnh', only: 'vn', filters: { buyPoint: { kind: 'retest' } } },
     { id: 'trend', label: 'Xu hướng tăng mạnh', filters: {
       liquidity: { min: 10 }, aboveMa: { ma: '50' }, maTrend: { mode: '20>50>200' }, rsi: { min: 50, max: 75 }, nearHigh: { within: 15 } } },
     { id: 'breakout', label: 'Bứt phá có khối lượng', filters: {

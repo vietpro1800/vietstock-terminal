@@ -278,7 +278,7 @@ VST.auth.guard().then(function (ctx) {
         (x && x.n >= 10 ? '; ' + N + ' phiên gần đây ' + pct(x.ex) + ' (' + x.n + ' lượt)' : '') + '.'; };
     const wasOpen = el.dataset.ready ? el.open : false;
     el.innerHTML = '<summary><b>Đo trên giá thật từ 2014:</b> điểm mua Kiểm lại hơn mức chung ' + num((F.retest.a[1] + F.retest.b[1]) / 2, 1) + '% sau 10 phiên, nhưng từ 2022 lãi thật sau phí ' + sg(E.HOLD.retest.b[2]) +
-      (enough ? ' · ' + N + ' phiên gần đây ' + pct(r.ex) + (r.ex > 0 ? '' : ', <b>đang kém mức chung</b>') : '') + '</summary>' +
+      (enough ? ' · ' + N + ' phiên gần đây hơn mức chung ' + pct(r.ex) + (r.ex > 0 ? '' : ', <b>đang kém mức chung</b>') : '') + '</summary>' +
       '<p>Mức hơn, kém so với trung bình mọi mã đủ thanh khoản cùng ngày sau ' + H + ' phiên:<br>' + ['retest', 'base', 'near', 'chase', 'avoid'].map(line).join('<br>') +
       (enough && rc.all ? '<br>Cả rổ trong ' + N + ' phiên gần đây đi ' + pct(rc.all.raw) + ' mỗi ' + H + ' phiên, mã báo Điểm mua đi ' + pct(r.raw) + ', ' + num(r.win * 100, 0) + '% lượt hơn mức chung.' : '') + '</p>' +
       holdTable() + '<p class="dim">Thử lại kiểu không nhìn trước (mỗi năm chỉ học từ các năm trước): hơn mức chung ' + E.WALK.hit + '/' + E.WALK.years + ' năm, nhưng từ 2022 lãi thật sau phí vẫn ' + sg(E.WALK.net) + ' mỗi 10 phiên vì phần lớn mã đi xuống. ' +
