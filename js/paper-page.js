@@ -359,14 +359,41 @@ VST.auth.guard().then(function (ctx) {
       (intraday ? '<p class="dim small">Tín hiệu đang tính theo giá trong phiên hôm nay, chỉ chắc chắn khi đóng cửa.</p>' : '');
   }
 
+  // Sắp xếp bảng Đang nắm giữ / Giao dịch đã đóng (bấm tiêu đề cột; chạm cùng cột: giảm dần → tăng dần → mặc định). Lưu 'vst.paper.sort.v1'.
+  const SORT_KEY = 'vst.paper.sort.v1';
+  const sorts = (function () { try { const o = JSON.parse(localStorage.getItem(SORT_KEY)) || {}; return { pos: o.pos || { key: '' }, tr: o.tr || { key: '' } }; } catch (e) { return { pos: { key: '' }, tr: { key: '' } }; } })();
+  const SORT_GET = {
+    pos: { sym: (p) => disp(p.symbol), value: (p) => p.value, pnl: (p) => p.pnl, pct: (p) => p.pnlPct, open: (p) => p.entryTime },
+    tr: { sym: (t) => disp(t.symbol), open: (t) => t.entryTime, close: (t) => t.exitTime, pnl: (t) => t.pnl, pct: (t) => t.pnlPct },
+  };
+  function sorted(which, list) {
+    const s = sorts[which], g = SORT_GET[which][s.key];
+    if (!g) return list;
+    return list.map((x, i) => ({ x: x, i: i, v: g(x) })).sort((a, b) => {
+      const na = a.v == null || (typeof a.v === 'number' && !isFinite(a.v)), nb = b.v == null || (typeof b.v === 'number' && !isFinite(b.v));
+      if (na || nb) return (na ? 1 : 0) - (nb ? 1 : 0) || a.i - b.i;
+      return (typeof a.v === 'string' ? s.dir * a.v.localeCompare(b.v) : s.dir * (a.v - b.v)) || a.i - b.i;
+    }).map((o) => o.x);
+  }
+  function sth(which, key, label, num) {
+    const s = sorts[which], on = s.key === key;
+    return '<th' + (num ? ' class="num"' : '') + ' data-sort="' + key + '" data-which="' + which + '" aria-sort="' + (on ? (s.dir > 0 ? 'ascending' : 'descending') : 'none') + '">' + label + (on ? (s.dir > 0 ? ' ▲' : ' ▼') : '') + '</th>';
+  }
+  function clickSort(th) {
+    const w = th.dataset.which, k = th.dataset.sort, cur = sorts[w], first = k === 'sym' ? 1 : -1;
+    sorts[w] = cur.key !== k ? { key: k, dir: first } : cur.dir === first ? { key: k, dir: -first } : { key: '' };
+    try { localStorage.setItem(SORT_KEY, JSON.stringify(sorts)); } catch (e) { /* bỏ qua */ }
+    renderDetail();
+  }
+
   function renderPositions(s) {
     if (!s.positions.length) {
       $('pp-positions').innerHTML = '<tbody><tr><td class="dim">Không nắm giữ mã nào.</td></tr></tbody>';
       return;
     }
-    $('pp-positions').innerHTML = '<thead><tr><th>Mã</th><th class="num">KL</th><th class="num">Giá vốn</th><th class="num">Giá hiện tại</th>' +
-      '<th class="num">Giá trị</th><th class="num">Lãi/lỗ</th><th class="num">%</th><th>Ngày mở</th><th>Đóng được từ</th></tr></thead><tbody>' +
-      s.positions.map(function (p) {
+    $('pp-positions').innerHTML = '<thead><tr>' + sth('pos', 'sym', 'Mã') + '<th class="num">KL</th><th class="num">Giá vốn</th><th class="num">Giá hiện tại</th>' +
+      sth('pos', 'value', 'Giá trị', 1) + sth('pos', 'pnl', 'Lãi/lỗ', 1) + sth('pos', 'pct', '%', 1) + sth('pos', 'open', 'Ngày mở') + '<th>Đóng được từ</th></tr></thead><tbody>' +
+      sorted('pos', s.positions).map(function (p) {
         return '<tr><td class="sym"><a href="dashboard.html?symbol=' + encodeURIComponent(p.symbol) + '">' + esc(disp(p.symbol)) + '</a>' + sideTag(p) + '</td>' +
           '<td class="num">' + fmtQty(p.symbol, p.shares) + '</td>' +
           '<td class="num">' + fmtNum(p.entryPrice, 2, 2) + '</td>' +
@@ -385,9 +412,9 @@ VST.auth.guard().then(function (ctx) {
       return;
     }
     // Vị thế short: "mở" là bán, "đóng" là mua lại.
-    $('pp-trades').innerHTML = '<thead><tr><th>Mã</th><th>Ngày mở</th><th class="num">Giá mở</th><th>Ngày đóng</th><th class="num">Giá đóng</th>' +
-      '<th class="num">KL</th><th class="num">Lãi/lỗ</th><th class="num">%</th><th>Lý do đóng</th></tr></thead><tbody>' +
-      s.trades.map(function (t) {
+    $('pp-trades').innerHTML = '<thead><tr>' + sth('tr', 'sym', 'Mã') + sth('tr', 'open', 'Ngày mở') + '<th class="num">Giá mở</th>' + sth('tr', 'close', 'Ngày đóng') + '<th class="num">Giá đóng</th>' +
+      '<th class="num">KL</th>' + sth('tr', 'pnl', 'Lãi/lỗ', 1) + sth('tr', 'pct', '%', 1) + '<th>Lý do đóng</th></tr></thead><tbody>' +
+      sorted('tr', s.trades).map(function (t) {
         return '<tr><td class="sym">' + esc(disp(t.symbol)) + sideTag(t) + '</td><td>' + fmtWhen(t.entryTime) + '</td>' +
           '<td class="num">' + fmtNum(t.entryPrice, 2, 2) + '</td><td>' + fmtWhen(t.exitTime) + '</td>' +
           '<td class="num">' + fmtNum(t.exitPrice, 2, 2) + '</td><td class="num">' + fmtQty(t.symbol, t.shares) + '</td>' +
@@ -691,6 +718,7 @@ VST.auth.guard().then(function (ctx) {
     });
     $('pp-edit').addEventListener('click', function () { openForm(state.selected, true); });
     $('pp-report').addEventListener('click', openReport);
+    ['pp-positions', 'pp-trades'].forEach((id) => $(id).addEventListener('click', (e) => { const th = e.target.closest('th[data-sort]'); if (th) clickSort(th); }));
     $('pp-delete').addEventListener('click', remove);
     $('pp-reload').addEventListener('click', function () { if (state.selected) refresh(state.selected, true); });
     $('pp-export').addEventListener('click', exportTrades);
