@@ -952,6 +952,7 @@ VST.auth.guard().then(function (ctx) {
       const sym = state.cells[i].symbol;
       r.view.setAlertLines(all.filter((a) => a.symbol === sym && !a.firedAt && PA.op(a.op).unit === 'price')
         .map((a) => ({ price: +a.value, label: 'Báo giá: ' + PA.describe(a).replace(sym + ' ', '') })).concat(holdLines(sym)));
+      if (r.view.setTradeMarks) r.view.setTradeMarks(VST.journalHolds ? VST.journalHolds.fillsOf(sym) : []);
     });
   }
 

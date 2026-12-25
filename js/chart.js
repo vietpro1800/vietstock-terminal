@@ -25,6 +25,7 @@ window.VST = window.VST || {};
   const DRAW_KEY = 'vst.drawings.v1';
   const TOOL_PREFS_KEY = 'vst.drawtools.v1';
   const PATTERN_GROUP = 'pattern'; // mẫu hình mở từ trang Quét mẫu hình (chỉ xem, không lưu như hình vẽ)
+  const TRADE_GROUP = 'trades'; // điểm mua / bán đã ghi ở Nhật ký lệnh (chỉ xem)
   const ALERT_GROUP = 'alerts'; // đường mức cảnh báo giá của mã (chỉ xem, không lưu như hình vẽ)
   const AUTO_GROUP = 'auto'; // hình do nút "AI Art" tạo (js/chart-auto.js), tách khỏi hình người dùng vẽ; hình đã sửa chuyển sang nhóm hình vẽ và được lưu
   const AUTO_KEY = 'vst.autodraw.v1';
@@ -2609,6 +2610,48 @@ window.VST = window.VST || {};
       this._alertDrawn = true;
     }
 
+    // Điểm mua / bán theo Nhật ký lệnh: list = [{ date 'YYYY-MM-DD', side 'B' | 'S', price, qty }]. Chỉ vẽ ở khung ngày / tuần / tháng
+    // (sổ chỉ ghi ngày): tam giác dưới nến ngày mua (xanh) / trên nến ngày bán (đỏ), nhãn M / B kèm khối lượng @ giá.
+    setTradeMarks(list) {
+      this._trades = (list || []).filter((f) => f && /^\d{4}-\d{2}-\d{2}$/.test(f.date) && f.price > 0).slice(-200);
+      this._drawTrades();
+    }
+
+    _drawTrades() {
+      if (!this.chart || this._dead || !VST.chartAuto) return;
+      const list = this._trades || [];
+      if (!list.length && !this._tradesDrawn) return;
+      this.chart.removeOverlay({ groupId: TRADE_GROUP });
+      this._tradesDrawn = false;
+      const data = this.chart.getDataList();
+      if (!list.length || data.length < 2 || !this.tf || this.tf.resolution !== 'D') return;
+      const f2 = (x) => Number(x).toLocaleString('vi-VN', { maximumFractionDigits: 2 });
+      // Gom các dòng cùng nến + cùng chiều thành một nhãn.
+      const by = {};
+      list.forEach((f) => {
+        const t = Date.parse(f.date + 'T12:00:00+07:00');
+        if (t < data[0].timestamp - 40 * 86400000) return;
+        let k = -1;
+        for (let i = data.length - 1; i >= 0; i--) if (data[i].timestamp <= t) { k = i; break; }
+        if (k < 0) return;
+        const key = k + f.side;
+        const g = by[key] || (by[key] = { k: k, side: f.side, qty: 0, val: 0 });
+        g.qty += f.qty || 0; g.val += (f.qty || 0) * f.price;
+        if (!f.qty) g.px = f.price;
+      });
+      const marks = Object.keys(by).map((key) => {
+        const g = by[key], bar = data[g.k], buy = g.side === 'B', px = g.qty ? g.val / g.qty : g.px;
+        return {
+          name: 'vstAutoMark', groupId: TRADE_GROUP, lock: true, mode: 'normal',
+          points: [{ timestamp: bar.timestamp, value: buy ? bar.low : bar.high }],
+          extendData: { color: buy ? C.up : C.down, pos: buy ? 'below' : 'above', text: (buy ? 'M ' : 'B ') + (g.qty ? g.qty.toLocaleString('vi-VN') + ' @' : '@') + f2(px), fixed: true },
+        };
+      });
+      if (!marks.length) return;
+      this.chart.createOverlay(marks);
+      this._tradesDrawn = true;
+    }
+
     // Mẫu hình từ trang Quét mẫu hình (VST.patterns.pack + mã): { symbol, label, dir, t, stop, target, geo } (giờ tính bằng giây) hoặc null.
     // Chỉ vẽ khi ô đang xem đúng mã ở đúng khung đã nhận diện (m.tf: 'D' ngày, 'W' tuần).
     setPatternMark(m) {
@@ -2631,6 +2674,7 @@ window.VST = window.VST || {};
 
     _scheduleAuto() {
       this._drawAlertLines();
+      this._drawTrades();
       this._drawPattern();
       if (!VST.chartAuto) return;
       // Đang vẽ hiệu ứng: dữ liệu làm mới (nến mới, giá realtime) chờ vẽ xong mới vẽ lại; đổi mã / khung thì dừng hiệu ứng.
