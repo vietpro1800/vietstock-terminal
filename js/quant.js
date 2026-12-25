@@ -824,6 +824,7 @@
     const priority = function (s, i) {
       const x = info[s];
       if (opts.rankBy === 'liquidity') return avgValue(x.bars, i, 20);
+      if (opts.rankBy === 'prio' && data.prioRank) { const v = data.prioRank[s] ? data.prioRank[s][i] : NaN; return isNaN(v) ? -Infinity : v; }
       const r = x.roc[i];
       return r == null ? -Infinity : r;
     };
@@ -1737,7 +1738,7 @@
     out.period = PERIODS.indexOf(Number(raw.period)) >= 0 ? Number(raw.period) : 3;
     const mv = Number(raw.minValue);
     out.minValue = mv >= 0 && mv <= 1000 ? mv : 5;
-    out.rankBy = raw.rankBy === 'liquidity' ? 'liquidity' : 'momentum';
+    out.rankBy = raw.rankBy === 'liquidity' ? 'liquidity' : raw.rankBy === 'prio' && out.byScore ? 'prio' : 'momentum'; // prio: VST.edge.prioRows, chỉ khi lọc theo điểm
     return out;
   }
 
