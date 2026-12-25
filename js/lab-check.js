@@ -128,7 +128,7 @@
     // Mã đang nắm: có chạm luật bán không → { sell, why, pnl } | null.
     function heldState(s, row, thin, bars) {
       const J = VST.journalHolds, p = J && J.get && J.get() && J.get()[s]; if (!p || !(p.side > 0) || !(p.avgFee > 0) || !bars || !bars.length) return null;
-      const pnl = bars[bars.length - 1].close / p.avgFee - 1; return Object.assign(E.sellCheck(row && !thin ? row.score : null, pnl), { pnl: pnl, near: E.sellNear(row && !thin ? row.score : null, pnl) });
+      const pnl = E.holdPnl(p, bars).pnl; return Object.assign(E.sellCheck(row && !thin ? row.score : null, pnl), { pnl: pnl, near: E.sellNear(row && !thin ? row.score : null, pnl) });
     }
 
     // Hai chiến lược tốt nhất khi đo lại trên chính mã này, từ khi có dữ liệu.

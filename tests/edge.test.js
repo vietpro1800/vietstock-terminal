@@ -122,6 +122,14 @@ test('nearText: khả năng thành điểm mua theo khoảng cách, nhóm để 
 
 test('Luật bán: điểm dưới 70 hoặc lỗ hơn 7%', () => {
   ok(/59% số lần phải bán trong 5 phiên/.test(E.nearSellText) && /4,3%/.test(E.nearSellText));
+  { // cổ tức: sổ ghi mua 20, nến đã điều chỉnh còn 17,5–18 ở phiên mua
+    const day = (s) => Date.parse(s + 'T02:00:00Z') / 1000, bs = [{ time: day('2026-12-01'), high: 18, low: 17.5, close: 17.8 }, { time: day('2026-12-02'), high: 18.2, low: 17.6, close: 18 }];
+    const f = (px, side) => ({ side: side || 'B', date: '2026-12-01', price: px, qty: 1000 });
+    ok(Math.abs(E.holdPnl({ avgFee: 20, rows: [f(20)] }, bs).pnl) < 1e-9 && E.holdPnl({ avgFee: 20, rows: [f(20)] }, bs).adj, 'chưa ghi cổ tức');
+    ok(Math.abs(E.holdPnl({ avgFee: 20, rows: [f(20), f(2, 'D')] }, bs).pnl - (-0.1 + 0.095)) < 1e-9, 'đã ghi cổ tức tiền');
+    ok(Math.abs(E.holdPnl({ avgFee: 18, rows: [f(20), f(0, 'X')] }, bs).pnl) < 1e-9, 'đã ghi cổ phiếu thưởng');
+    ok(Math.abs(E.holdPnl({ avgFee: 18, rows: [f(17.97)] }, bs).pnl) < 1e-9 && !E.holdPnl({ avgFee: 19 }, bs).adj, 'không có gì để chỉnh');
+  }
   ok(/4,0 đến 4,5%/.test(E.pyrText) && E.PYR.full[1] === E.TAKE.none[1]);
   ok(/chốt 6% thì lỗ 1,4%/.test(E.takeText) && E.TAKE.t6[1] === -1.4 && E.TAKE.none[1] === E.SWAP.none[1]);
   eq(E.sellNear(73, 0.1), 'điểm 73'); eq(E.sellNear(90, -0.056), 'lỗ 5,6%'); eq(E.sellNear(75, -0.04), ''); eq(E.sellNear(60, -0.06), ''); eq(E.sellNear(null, null), '');
