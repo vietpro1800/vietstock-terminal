@@ -757,7 +757,7 @@ VST.auth.guard().then(function (ctx) {
     return '<form class="pbd-alert" novalidate><div class="pbd-alert-h">Cảnh báo giá</div>' +
       '<div class="pbd-alert-row"><select aria-label="Điều kiện">' + PA.OPS.map((o) => '<option value="' + o.id + '">' + esc(o.label) + '</option>').join('') + '</select>' +
       '<input type="text" inputmode="decimal" autocomplete="off" aria-label="Mức giá" placeholder="Giá, nghìn đồng">' +
-      '<button type="submit" class="btn btn-sm">Đặt</button></div><div class="pbd-alert-lv"></div>' +
+      '<button type="submit" class="btn btn-sm">Đặt</button></div>' + (PA.untilSelect ? '<label class="pbd-alert-until"><span>Hết hạn</span>' + PA.untilSelect() + '</label>' : '') + '<div class="pbd-alert-lv"></div>' +
       '<ul class="pbd-alert-list"></ul><p class="pbd-alert-note">Báo một lần khi giá khớp chạm điều kiện, ở bất kỳ trang nào của web đang mở.</p></form>';
   }
 
@@ -773,7 +773,7 @@ VST.auth.guard().then(function (ctx) {
         (px && n.lo20 > 0 && n.lo20 < px ? '<button type="button" class="chip" data-alert-lv="lte" data-v="' + n.lo20 + '" title="Điền sẵn: báo khi giá thủng giá thấp nhất 20 phiên trước">Thủng đáy 20 phiên ' + f2(n.lo20) + '</button>' : '');
     }
     const mine = readAlerts().filter((a) => a.symbol === s);
-    ul.innerHTML = mine.map((a) => '<li><span>' + esc(PA.describe(a).replace(s + ' ', '')) + (a.firedAt ? ' <small>đã báo</small>' : VST.priceAlerts.expired && VST.priceAlerts.expired(a) ? ' <small>hết hạn</small>' : '') + '</span>' +
+    ul.innerHTML = mine.map((a) => '<li><span>' + esc(PA.describe(a).replace(s + ' ', '')) + (a.firedAt ? ' <small>đã báo</small>' : PA.expired && PA.expired(a) ? ' <small>hết hạn</small>' : a.until && PA.untilText ? ' <small>tới ' + PA.untilText(a) + '</small>' : '') + '</span>' +
       '<button type="button" data-alert-del="' + esc(a.id) + '" aria-label="Xóa cảnh báo" title="Xóa">×</button></li>').join('');
     // Cắt lỗ / chốt lời theo Nhật ký lệnh: khung web tự báo, nêu ra để khỏi đặt trùng.
     const hm = JH.get(), hp = hm && hm[s];
@@ -788,6 +788,8 @@ VST.auth.guard().then(function (ctx) {
     const s = state.detail, note = form.querySelector('.pbd-alert-note');
     const sel = form.querySelector('select'), inp = form.querySelector('input');
     const a = PA.clean({ id: s + '-' + Date.now(), symbol: s, op: sel.value, value: PA.parseVn(inp.value), created: Date.now() });
+    const us = form.querySelector('.pbd-alert-until select');
+    if (a && us && us.value && PA.untilAfter) a.until = PA.untilAfter(+us.value);
     if (!a) { note.textContent = PA.op(sel.value).unit === 'pct' ? 'Nhập mức % hợp lệ, vd. 5.' : 'Nhập mức giá hợp lệ (số lớn hơn 0).'; return; }
     const r = table.detail(s), px = r && r.view && r.view.n ? r.view.n.price || r.view.n.ref : null;
     const k = U && U.info && U.info[s] ? PA.stockValue(a, px) : PA.inThousands(a, px); // gõ 25400 hay 25.400 (đồng) → 25,4 nghìn đồng

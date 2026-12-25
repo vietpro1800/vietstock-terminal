@@ -33,6 +33,11 @@ VST.priceAlerts = (function () {
       firedPrice: Number(a.firedPrice) || 0,
     }, a.until > 0 && Number.isFinite(+a.until) ? { until: +a.until } : {});
   }
+  // Lựa chọn ô "Hết hạn" dùng chung các hộp đặt cảnh báo: [giá trị (số phiên cho untilAfter, '' = không hạn), nhãn].
+  const UNTILS = [['', 'Không hết hạn'], ['1', 'Hết phiên hôm nay'], ['5', 'Sau 1 tuần'], ['10', 'Sau 2 tuần'], ['21', 'Sau 1 tháng']];
+  // Ngày dd/mm (giờ VN) của hạn, cho dòng mô tả.
+  function untilText(a) { if (!a || !(a.until > 0)) return ''; const d = new Date(a.until + 7 * 3600000); return String(d.getUTCDate()).padStart(2, '0') + '/' + String(d.getUTCMonth() + 1).padStart(2, '0'); }
+  function untilSelect(cls) { return '<select class="' + (cls || '') + '" aria-label="Hết hạn">' + UNTILS.map((u) => '<option value="' + u[0] + '">' + u[1] + '</option>').join('') + '</select>'; }
   function expired(a, now) { return !!(a && a.until > 0 && (now == null ? Date.now() : now) > a.until); }
   // Hạn sau n phiên (n = 1: hết phiên hôm nay, hoặc phiên kế nếu hôm nay là cuối tuần): 23:59:59 giờ VN của ngày thứ n
   // (bỏ thứ Bảy, Chủ nhật; không biết ngày lễ). → ms. Hàm thuần.
@@ -115,7 +120,7 @@ VST.priceAlerts = (function () {
     return a && BY_ID[a.op] && BY_ID[a.op].unit === 'price' && a.value >= 1000 ? Math.round(a.value) / 1000 : null;
   }
 
-  return { OPS: OPS, MAX: MAX, clean: clean, normalize: normalize, check: check, expired: expired, untilAfter: untilAfter, describe: describe, inThousands: inThousands, dotDecimal: dotDecimal, dotThousands: dotThousands, parseVn: parseVn, stockValue: stockValue, op: (id) => BY_ID[id] || null };
+  return { OPS: OPS, MAX: MAX, clean: clean, normalize: normalize, check: check, expired: expired, untilAfter: untilAfter, UNTILS: UNTILS, untilText: untilText, untilSelect: untilSelect, describe: describe, inThousands: inThousands, dotDecimal: dotDecimal, dotThousands: dotThousands, parseVn: parseVn, stockValue: stockValue, op: (id) => BY_ID[id] || null };
 })();
 
 if (typeof module !== 'undefined') module.exports = VST.priceAlerts;
