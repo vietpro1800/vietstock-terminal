@@ -228,6 +228,9 @@
       });
     }).catch(() => {});
   }
+  // Hạn của cảnh báo (VST.priceAlerts.untilAfter, như ô "Hết hạn" ở Quant → Cảnh báo).
+  const UNTILS = [['', 'Không hết hạn'], ['1', 'Hết phiên hôm nay'], ['5', 'Sau 1 tuần'], ['10', 'Sau 2 tuần'], ['21', 'Sau 1 tháng']];
+  const UNTIL_OK = () => !!(VST.priceAlerts && VST.priceAlerts.untilAfter);
   function openAlert(sym) {
     const mine = alerts().filter((a) => a && a.symbol === sym && !a.firedAt && !(VST.priceAlerts && VST.priceAlerts.expired && VST.priceAlerts.expired(a)));
     const dlg = document.createElement('div');
@@ -240,12 +243,13 @@
     dlg.innerHTML = '<form class="sym-note-box"><div class="sym-note-h"><b>Cảnh báo giá ' + esc(sym) + '</b><span>Báo một lần khi giá khớp chạm mức</span></div>' +
       '<div class="sym-alert-row"><select class="input" aria-label="Điều kiện">' + ALERT_OPS.map((o) => '<option value="' + o[0] + '">' + o[1] + '</option>').join('') + '</select>' +
       '<input class="input" inputmode="decimal" placeholder="Giá, nghìn đồng" aria-label="Mức"></div><div class="sym-alert-lv" hidden></div>' +
+      (UNTIL_OK() ? '<label class="sym-alert-until"><span>Hết hạn</span><select class="input" aria-label="Hết hạn">' + UNTILS.map((u) => '<option value="' + u[0] + '">' + u[1] + '</option>').join('') + '</select></label>' : '') +
       (mine.length ? '<p class="sym-alert-has">Đang chờ: ' + mine.slice(0, 4).map((a) => esc(lbl(a.op) + ' ' + fmtV(a.value) + (/^pct/.test(a.op) ? '%' : ''))).join(', ') + (mine.length > 4 ? '…' : '') + '</p>' : '') +
       '<p class="sym-alert-err" role="alert"></p>' +
       '<div class="sym-note-act"><span class="sym-note-sp"></span><button type="button" class="btn btn-sm" data-act="cancel">Hủy</button>' +
       '<button type="submit" class="btn btn-sm btn-primary">Đặt cảnh báo</button></div></form>';
     document.body.appendChild(dlg);
-    const sel = dlg.querySelector('select'), inp = dlg.querySelector('input'), err = dlg.querySelector('.sym-alert-err');
+    const sel = dlg.querySelector('select'), inp = dlg.querySelector('input'), err = dlg.querySelector('.sym-alert-err'), uSel = dlg.querySelector('.sym-alert-until select');
     const done = () => { dlg.remove(); };
     sel.addEventListener('change', () => { inp.placeholder = /^pct/.test(sel.value) ? 'Mức %, vd. 5' : 'Giá, nghìn đồng'; });
     dlg.querySelector('form').addEventListener('submit', (e) => {
@@ -257,10 +261,11 @@
       const list = alerts();
       if (list.length >= ALERT_MAX) { err.textContent = 'Tối đa ' + ALERT_MAX + ' cảnh báo giá. Xóa bớt ở Quant → Cảnh báo.'; return; }
       const now = Date.now();
-      list.unshift({ id: sym + '-' + now, symbol: sym, op: sel.value, value: v, note: '', created: now, firedAt: 0, firedPrice: 0 });
+      const un = uSel && uSel.value && UNTIL_OK() ? VST.priceAlerts.untilAfter(+uSel.value, now) : 0;
+      list.unshift(Object.assign({ id: sym + '-' + now, symbol: sym, op: sel.value, value: v, note: '', created: now, firedAt: 0, firedPrice: 0 }, un ? { until: un } : {}));
       try { localStorage.setItem(ALERT_KEY, JSON.stringify(list)); } catch (x) { err.textContent = 'Không lưu được (bộ nhớ trình duyệt đầy).'; return; }
       try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (x) { /* bỏ qua */ }
-      toast('Đã đặt cảnh báo: ' + sym + ' ' + lbl(sel.value) + ' ' + fmtV(v) + (/^pct/.test(sel.value) ? '%' : '') + '.');
+      toast('Đã đặt cảnh báo: ' + sym + ' ' + lbl(sel.value) + ' ' + fmtV(v) + (/^pct/.test(sel.value) ? '%' : '') + (un ? ', hết hạn sau ' + uSel.selectedOptions[0].textContent.replace(/^Sau /, '').replace('Hết phiên hôm nay', 'phiên hôm nay') : '') + '.');
       done();
     });
     dlg.addEventListener('click', (e) => {
