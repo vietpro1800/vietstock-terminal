@@ -247,8 +247,10 @@ VST.auth.guard().then(function () {
     $('tmr-check').open = open;
     $('tmr-check').hidden = !state.check;
     const html = groups.map((g) => {
+      const gr = state.recordBy && state.recordBy[g.id];
       const head = '<tr class="tmr-group"><th colspan="6">' + esc(g.label) +
-        (g.total > g.picks.length ? ' <span class="dim">· ' + g.picks.length + '/' + g.total + ' mã</span>' : g.total ? ' <span class="dim">· ' + g.total + ' mã</span>' : '') + '</th></tr>';
+        (g.total > g.picks.length ? ' <span class="dim">· ' + g.picks.length + '/' + g.total + ' mã</span>' : g.total ? ' <span class="dim">· ' + g.total + ' mã</span>' : '') +
+        (gr && gr.n >= 10 ? ' <span class="dim tmr-grec" title="Các danh sách đã lưu trên máy này: mã của tiêu chí này đi trung bình bao nhiêu ở phiên kế tiếp, tỷ lệ lượt tăng (' + gr.n + ' lượt, chưa trừ phí)">· phiên sau TB ' + pct(gr.avg) + ', ' + Math.round(gr.up * 100) + '% tăng</span>' : '') + '</th></tr>';
       if (!g.picks.length) return head + '<tr class="tmr-none"><td colspan="6" class="state-msg is-empty">Phiên này chưa có mã nào đạt tiêu chí.</td></tr>';
       return head + g.picks.map((p) => {
         const cls = p.change > 0 ? 'up' : p.change < 0 ? 'down' : 'ref';
