@@ -133,7 +133,7 @@
         const sym = x.sym && /^[A-Z0-9]{3}$/.test(x.sym) ? x.sym : '';
         return '<li><time>' + when(x.t) + '</time>' + (sym ? '<button type="button" class="shell-bell-go" data-sym="' + sym + '" title="Mở Tổng quan ' + sym + '">' + esc(x.text) + '</button>' : '<span>' + esc(x.text) + '</span>') + '</li>';
       }).join('') + '</ul>'
-        : '<p class="dim">Chưa có thông báo nào trong 3 ngày qua. Cảnh báo giá, mức cắt lỗ và chốt lời theo Nhật ký lệnh, KL đột biến, trần sàn của mã theo dõi sẽ ghi ở đây.</p>') + permLine();
+        : '<p class="dim">Chưa có thông báo nào trong 3 ngày qua. Cảnh báo giá, mức cắt lỗ và chốt lời theo Nhật ký lệnh, KL đột biến, trần sàn, vượt đỉnh 20 phiên của mã theo dõi sẽ ghi ở đây.</p>') + permLine();
   }
   // Thông báo của trình duyệt: báo cả khi đang mở tab hay ứng dụng khác.
   function permLine() {
