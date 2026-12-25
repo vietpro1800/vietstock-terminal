@@ -111,6 +111,18 @@
       text: 'Chỉ mua mã từ 80 điểm, bán khi điểm dưới 70 hoặc lỗ 7%: từ 2022 ' + num(x[1]) + ' mỗi năm (tùy bốc mã, ' + num(x[2]) + ' đến ' + num(x[3]) + '), từ 2014 ' + num(x[0]) + '.' };
   }
 
+  // Đồng thuận: chiến lược nào trong 10 chiến lược `good` báo mua mã trong 3 phiên gần nhất → [id]. Đo ở mã từ 80 điểm, bán theo VST.edge.SELL (money=8, 8 lần bốc ngẫu nhiên), lãi %/năm từ 2014 | từ 2022:
+  // không chiến lược nào 11,1 | 2,3; từ 2 chiến lược 18,1 | 8,2. Riêng điểm mua của tab Hôm nay: không chiến lược nào 17,1 | 1,6; từ 3 chiến lược 18,0 | 7,1.
+  const AGREE = { none: [11.1, 2.3], two: [18.1, 8.2] };
+  function agree(bars) {
+    const bt = VST.backtest, n = bars ? bars.length : 0; if (!bt || n < 60) return [];
+    return Object.keys(SCORED).filter(function (id) {
+      if (!scored(id).good || !bt.STRATEGIES[id]) return false;
+      let s; try { s = bt.STRATEGIES[id].signals(bars, bt.defaultParams(id), {}); } catch (e) { return false; }
+      return !!(s.entry[n - 1] || s.entry[n - 2] || s.entry[n - 3]);
+    });
+  }
+
   // Danh mục 10 mã theo từng thẻ của "Chiến lược nổi tiếng" (Quant.LIBRARY, tham số gốc; tests/strategy-audit.html?mode=port&what=lib, chạy 25/12/2026):
   // [lãi %/năm từ 2014, sụt sâu nhất %, lãi %/năm từ 2022]. Mua đều cả rổ đủ thanh khoản: LIB_BASE.
   const LIB_BASE = [-2.6, 73, -12.9];
@@ -140,5 +152,5 @@
     return null;
   }
 
-  VST.strategyFacts = { TABLE: T, VERDICTS: VERDICTS, get: get, text: text, SCORED: SCORED, scored: scored, lib: lib, factor: factor, rankNote: rankNote, date: '25/12/2026' };
+  VST.strategyFacts = { TABLE: T, VERDICTS: VERDICTS, get: get, text: text, SCORED: SCORED, scored: scored, AGREE: AGREE, agree: agree, lib: lib, factor: factor, rankNote: rankNote, date: '25/12/2026' };
 })(typeof window !== 'undefined' ? window : globalThis);
