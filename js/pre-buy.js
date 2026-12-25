@@ -99,7 +99,7 @@
     const h = KIND_HEAD[r.kind] || [r.score >= 50 ? 'Chưa có điểm mua' : 'Chưa có điểm mua, điểm thấp', r.score >= 50 ? 'ref' : 'down'];
     const kd = r.kind && E.KINDS[r.kind];
     out.head = { title: h[0] + (E.isBuy(r.kind) ? ': ' + kd.label : ''), cls: h[1],
-      text: kd ? kd.desc + ' Khi đo từ 2014, nhóm này ' + E.factText(r.kind) + ' (chưa trừ phí).'
+      text: r.kind === 'near' ? 'Mã êm, điểm từ 80. ' + E.nearText(r) : kd ? kd.desc + ' Khi đo từ 2014, nhóm này ' + E.factText(r.kind) + ' (chưa trừ phí).'
         : 'Nhóm điểm ' + dec * 10 + ' đến ' + (dec === 9 ? 100 : dec * 10 + 9) + ' khi đo từ 2014: ' + ((D[0] + D[1]) / 2 >= 0 ? 'hơn' : 'kém') + ' mức chung ' + n1((D[0] + D[1]) / 2) + '% sau 10 phiên (chưa trừ phí).' };
     if (g.thin) { out.head.cls = 'down'; out.head.title = g.thin === 'value' ? 'Thanh khoản quá thấp' : 'Giá có bước nhảy bất thường'; out.head.text = g.thin === 'value' ? 'Điểm chỉ để tham khảo: kết quả đo chỉ áp dụng cho mã giao dịch từ 5 tỷ đồng mỗi phiên.' : 'Trong 25 phiên gần đây có phiên giá đổi quá 25%, thường do chia tách chưa điều chỉnh, nên điểm không đáng tin.'; }
 
