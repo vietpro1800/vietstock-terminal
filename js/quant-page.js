@@ -1678,7 +1678,7 @@ VST.auth.guard().then(function (ctx) {
             '</tr>').join('') + '</tbody></table></div>';
       }
     }
-    box.innerHTML = mNote + list(sig.buy, 'up', 'Tín hiệu mua') + planHtml + list(sig.sell, 'down', 'Tín hiệu bán') + heldHtml +
+    box.innerHTML = mNote + list(sig.buy, 'up', 'Tín hiệu mua') + planHtml + list(sig.sell, 'down', data.scores ? 'Vừa rơi xuống dưới 70 điểm' : 'Tín hiệu bán') + heldHtml +
       '<p class="form-hint">Tín hiệu theo giá đóng cửa phiên gần nhất; nếu vào lệnh thì khớp ở phiên kế tiếp.</p>';
     box.querySelectorAll('[data-sym]').forEach(function (b) {
       b.addEventListener('click', function () { VST.nav.open('dashboard.html?symbol=' + encodeURIComponent(b.dataset.sym)); });
