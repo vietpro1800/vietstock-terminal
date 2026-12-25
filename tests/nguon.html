@@ -39,6 +39,13 @@
         ['VNDirect nến 41I1H1000', 'https://dchart-api.vndirect.com.vn/dchart/history?resolution=D&symbol=41I1H1000' + range],
         ['DNSE nến VN30F1M', 'https://services.entrade.com.vn/chart-api/v2/ohlcs/derivative?symbol=VN30F1M&resolution=1D' + range],
       ];
+      // ?only=events: chỉ thử nguồn lịch sự kiện doanh nghiệp (cổ tức, chốt quyền, đại hội) của VNDirect.
+      if (/[?&]only=events/.test(location.search)) {
+        var fin = 'https://api-finfo.vndirect.com.vn/v4/', d0 = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
+        list = [['Sự kiện một mã', fin + 'events?q=code:FPT&sort=effectiveDate:desc&size=3'], ['Sự kiện sắp tới', fin + 'events?q=effectiveDate:gte:' + d0 + '&sort=effectiveDate:asc&size=4'],
+          ['Sự kiện sắp tới bản tiếng Việt', fin + 'events?q=locale:VN~effectiveDate:gte:' + d0 + '&sort=effectiveDate:asc&size=4'], ['Báo cáo tài chính một mã', fin + 'financial_statements?q=code:FPT&sort=fiscalDate:desc&size=2'],
+          ['Tin một mã', fin + 'news?q=tagCodes:FPT~locale:VN&sort=newsDate:desc&size=2']];
+      }
       var out = document.getElementById('out');
       out.textContent = '';
       var dumped = false;
