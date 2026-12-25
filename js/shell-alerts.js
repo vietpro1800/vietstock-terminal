@@ -16,7 +16,16 @@
     (list || []).forEach(function (a) { if (a && !a.firedAt && a.symbol && out.indexOf(a.symbol) < 0) out.push(a.symbol); });
     return out;
   }
-  VST.shellAlerts = { pending: pending };
+  // Vị thế theo Nhật ký lệnh (VST.journalHolds) chạm cắt lỗ / chốt lời ở giá price (prev: giá khớp trước, null nếu chưa có).
+  // Mua: giá ≤ cắt lỗ hoặc ≥ chốt lời; bán khống ngược lại. Hàm thuần → [{ kind: 'stop' | 'target', level }].
+  function holdHits(p, price) {
+    if (!p || !(price > 0) || !(p.side > 0 || p.side < 0)) return [];
+    const out = [];
+    if (p.stop > 0 && p.side * (price - p.stop) <= 0) out.push({ kind: 'stop', level: p.stop });
+    if (p.target > 0 && p.side * (price - p.target) >= 0) out.push({ kind: 'target', level: p.target });
+    return out;
+  }
+  VST.shellAlerts = { pending: pending, holdHits: holdHits };
   if (!PA || !VST.SsiBoardFeed || typeof document === 'undefined' || !document.getElementById('shell-frames')) return;
 
   const VER = ((document.currentScript && /[?&]v=(\w+)/.exec(document.currentScript.src)) || [])[1] || '';
@@ -28,11 +37,39 @@
   }
   function fmt(v) { return Number(v).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 
+  // ---------- Nhật ký lệnh: báo khi mã đang nắm chạm cắt lỗ / chốt lời đã ghi (mỗi mức báo một lần mỗi ngày) ----------
+  const JH = VST.journalHolds, JN_FIRED = 'vst.journal.levelfired.v1';
+  function holdsMap() { return JH ? JH.get() || {} : {}; }
+  function onHoldQuote(q) {
+    const p = holdsMap()[q.symbol], hits = holdHits(p, q.price);
+    if (!hits.length) return;
+    const day = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+    let fired = {};
+    try { fired = JSON.parse(localStorage.getItem(JN_FIRED)) || {}; } catch (e) { fired = {}; }
+    const fresh = hits.filter(function (h) { return fired[q.symbol + '|' + h.kind + '|' + h.level] !== day; });
+    if (!fresh.length) return;
+    Object.keys(fired).forEach(function (k) { if (fired[k] !== day) delete fired[k]; });
+    fresh.forEach(function (h) { fired[q.symbol + '|' + h.kind + '|' + h.level] = day; });
+    try { localStorage.setItem(JN_FIRED, JSON.stringify(fired)); } catch (e) { /* bỏ qua */ }
+    fresh.forEach(function (h) {
+      const body = q.symbol + (h.kind === 'stop' ? ' chạm cắt lỗ ' : ' chạm chốt lời ') + fmt(h.level) + ' · khớp ' + fmt(q.price) + ' · đang nắm ' + Number(p.qty).toLocaleString('vi-VN') + ' CP';
+      if (VST.shell && VST.shell.toast) VST.shell.toast('Nhật ký lệnh: ' + body);
+      if (window.Notification && Notification.permission === 'granted') {
+        try {
+          const n = new Notification('Nhật ký lệnh ' + q.symbol, { body: body, tag: 'jn-' + q.symbol + '-' + h.kind });
+          n.onclick = function () { try { window.focus(); if (VST.shell && VST.shell.open) VST.shell.open('journal', ''); n.close(); } catch (e) { /* bỏ qua */ } };
+        } catch (e) { /* bỏ qua */ }
+      }
+    });
+  }
+  if (JH) JH.onChange(function () { sync(); });
+
   function onQuote(q) {
     if (!q || !q.symbol || !(q.price > 0)) return;
     const prev = last[q.symbol];
     last[q.symbol] = q.price;
     onCwQuote(q, prev);
+    onHoldQuote(q);
     const list = load(); // đọc mới mỗi lần: trang khác có thể vừa sửa / bật lại
     const hits = list.filter(function (a) { return a.symbol === q.symbol && PA.check(a, prev, q); });
     if (!hits.length) return;
@@ -236,7 +273,8 @@
   }
 
   function sync() {
-    const syms = pending(load()).concat(pending(loadCw())).filter((x, i, a) => a.indexOf(x) === i).slice(0, PA.MAX * 2);
+    const hm = holdsMap(), held = Object.keys(hm).filter((s) => /^[A-Z0-9]{3}$/.test(s) && (hm[s].stop > 0 || hm[s].target > 0));
+    const syms = pending(load()).concat(pending(loadCw()), held).filter((x, i, a) => a.indexOf(x) === i).slice(0, PA.MAX * 2 + 30);
     const key = syms.join(',');
     if (key === watched) return;
     watched = key;
