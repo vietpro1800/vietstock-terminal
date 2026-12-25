@@ -48,6 +48,16 @@
     return out;
   }
 
+  test('Lọc theo điểm: chỉ mua phiên từ 80 điểm, bán khi điểm dưới 70, bỏ luật bán của chiến lược', function () {
+    const b = mk(new Array(30).fill(10)), f = (v) => new Float64Array(30).fill(v), sc = f(75); sc[5] = 79; sc[10] = 85; sc[20] = 69; sc[25] = NaN;
+    const opt = { signals: { AAA: { entry: flags(30, [5, 10, 25]), exit: flags(30, [14]) } }, capital: 1e9, maxPositions: 1, positionPct: 1, start: b[0].time };
+    const r = q.portfolio({ symbols: ['AAA'], bars: { AAA: b }, scores: { AAA: sc } }, opt).trades;
+    eq(r.length, 1); eq(r[0].entryIndex, 11); eq(r[0].exitIndex, 21); eq(r[0].reason, 'score');
+    eq(q.portfolio({ symbols: ['AAA'], bars: { AAA: b } }, opt).trades[0].entryIndex, 6);
+    const c = q.normalizeConfig({ strategy: 'retest', universe: 'vn30', capital: 1e8, byScore: '1' }); eq(c.byScore + '|' + c.stopLoss, 'true|7'); ok(/80 điểm/.test(q.describe(c)));
+    eq(q.normalizeConfig({ strategy: 'retest', capital: 1e8, byScore: true, stopLoss: 5 }).stopLoss, 5); eq(q.normalizeConfig({ strategy: 'retest', capital: 1e8 }).byScore, false);
+  });
+
   // ---------- Bộ ghép quy tắc ----------
 
   test('Độ dốc SMA, nhân tố gần đỉnh 1 năm và Mạnh mà êm', function () {

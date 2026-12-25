@@ -111,6 +111,12 @@
       text: 'Chỉ mua mã từ 80 điểm, bán khi điểm dưới 70 hoặc lỗ 7%: từ 2022 ' + num(x[1]) + ' mỗi năm (tùy bốc mã, ' + num(x[2]) + ' đến ' + num(x[3]) + '), từ 2014 ' + num(x[0]) + '.' };
   }
 
+  // Bảng đo sẵn cho tab Xếp hạng chiến lược: [{ id, all, late, lo, hi, good }], lần thấp nhất từ 2022 cao trước.
+  function scoredRows() {
+    return Object.keys(SCORED).map(function (id) { return Object.assign({ id: id }, scored(id)); })
+      .sort(function (a, b) { return (b.good ? 1 : 0) - (a.good ? 1 : 0) || b.late - a.late || b.lo - a.lo; });
+  }
+
   // Trên VN30F1M nến ngày, không đòn bẩy, đã trừ phí và trượt giá (tests/strategy-audit.html?mode=deriv, chạy 26/12/2026): [chỉ mua %/năm 08/2017–2021, từ 2022, mua và bán khống 2017–2021, từ 2022].
   // Giữ hợp đồng: +17,9 | +1,4. Đánh hai chiều chỉ 18/59 chiến lược dương ở cả hai giai đoạn, cỡ như tung đồng xu, nên không gắn nhãn tốt cho chiến lược nào.
   const DERIV_HOLD = [17.9, 1.4], DERIV = {
@@ -172,5 +178,5 @@
     return null;
   }
 
-  VST.strategyFacts = { TABLE: T, VERDICTS: VERDICTS, get: get, text: text, SCORED: SCORED, scored: scored, DERIV: DERIV, deriv: deriv, AGREE: AGREE, agree: agree, lib: lib, factor: factor, rankNote: rankNote, date: '25/12/2026' };
+  VST.strategyFacts = { scoredRows: scoredRows, TABLE: T, VERDICTS: VERDICTS, get: get, text: text, SCORED: SCORED, scored: scored, DERIV: DERIV, deriv: deriv, AGREE: AGREE, agree: agree, lib: lib, factor: factor, rankNote: rankNote, date: '25/12/2026' };
 })(typeof window !== 'undefined' ? window : globalThis);

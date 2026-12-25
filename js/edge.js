@@ -159,6 +159,28 @@
     return { days: days, at: out };
   }
 
+  // Điểm từng phiên của cả rổ trong thời gian dài (backtest của Quant): data { bars, symbols }, opts { from: giây, minAvgValue }.
+  // → { mã: Float64Array cùng độ dài với nến } (NaN = phiên đó không chấm: thiếu lịch sử hoặc GTGD TB 20 phiên dưới mức). Chỉ dùng số liệu đến hết phiên được chấm.
+  function scoreHistory(data, sectorOf, opts) {
+    const o = Object.assign({ from: 0 }, opts || {}), keys = Object.keys(WEIGHTS).filter(function (k) { return k !== 'sec5'; }).concat('r5');
+    const at = new Map(), ser = {}, out = {};
+    data.symbols.forEach(function (s) {
+      const b = data.bars[s]; if (!b) return;
+      out[s] = new Float64Array(b.length).fill(NaN);
+      if (b.length < RULE.need) return;
+      let from = RULE.need - 1; while (from < b.length && b[from].time < o.from) from++;
+      const x = series(b, { from: from, minAvgValue: o.minAvgValue || RULE.minAvgValue }), keep = {}; let any = false;
+      for (let i = from; i < b.length; i++) if (x.ok[i]) { const d = vnDay(b[i].time); if (!at.has(d)) at.set(d, []); at.get(d).push([s, i]); any = true; }
+      if (any) { keys.forEach(function (k) { keep[k] = x[k]; }); ser[s] = keep; }
+    });
+    at.forEach(function (list) {
+      if (list.length < 5) return;
+      const rows = list.map(function (e) { const x = ser[e[0]], f = {}; keys.forEach(function (k) { f[k] = x[k][e[1]]; }); return { symbol: e[0], sector: (sectorOf && sectorOf(e[0])) || '', i: e[1], f: f }; });
+      scoreRows(rows).forEach(function (r) { out[r.symbol][r.i] = r.score; });
+    });
+    return out;
+  }
+
   // Loại điểm mua của một dòng đã chấm:
   //   'retest' vượt đỉnh 20 phiên cách đây 1–5 phiên, nay lùi lại chưa quá 6%, điểm ≥ 80 (điểm mua chính);
   //   'brk'    vượt đỉnh 20 phiên ngay phiên này, điểm ≥ 80 (điểm mua thứ hai, bán theo SELL thì ngang 'retest');
@@ -408,6 +430,6 @@
   }
 
   VST.edge = { story: story, storyKind: storyKind, STORY: STORY, addMore: addMore, WEIGHTS: WEIGHTS, PARTS: PARTS, RULE: RULE, FACTS: FACTS, FACT_YEARS: FACT_YEARS, DECILES: DECILES, KINDS: KINDS, series: series, rankOf: rankOf, scoreRows: scoreRows, prioRows: prioRows, PRIO: PRIO, SETUP_SELL: SETUP_SELL, soldOf: soldOf, later: later, prioWhy: prioWhy,
-    panel: panel, kindOf: kindOf, vnDay: vnDay, reasons: reasons, latest: latest, picks: picks, recent: recent, factText: factText,
+    panel: panel, scoreHistory: scoreHistory, kindOf: kindOf, vnDay: vnDay, reasons: reasons, latest: latest, picks: picks, recent: recent, factText: factText,
     HOLD: HOLD, WALK: WALK, GAP: GAP, isBuy: isBuy, holdRows: holdRows, SELL: SELL, sellCheck: sellCheck, openCheck: openCheck, ledger: ledger };
 })(typeof window !== 'undefined' ? window : globalThis);

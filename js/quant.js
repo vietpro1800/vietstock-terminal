@@ -802,7 +802,8 @@
     const info = {};
     syms.forEach(function (s) {
       const bars = data.bars[s];
-      const sig = opts.signals ? opts.signals[s] : sf.fn(bars, { index: data.index });
+      let sig = opts.signals ? opts.signals[s] : sf.fn(bars, { index: data.index });
+      if (data.scores) sig = byScore(sig, data.scores[s]);
       const closes = bars.map(function (b) { return b.close; });
       info[s] = { bars: bars, map: indexMap(bars), sig: sig, roc: ind.roc(closes, 20), band: bands ? bands[s] || 0 : 0,
         atr: needAtr ? ind.atr(bars.map(function (b) { return b.high; }), bars.map(function (b) { return b.low; }), closes, 20) : null };
@@ -902,7 +903,7 @@
             if ((sl && bar.close <= p.price * (1 - sl)) || (p.stopPx && bar.close <= p.stopPx)) p.exitReason = 'stop';
             else if (trail && bar.close <= p.peak * (1 - trail)) p.exitReason = 'trail';
             else if (tp && bar.close >= p.price * (1 + tp)) p.exitReason = 'take';
-            else if (x.sig.exit[i]) p.exitReason = 'signal';
+            else if (x.sig.exit[i]) p.exitReason = data.scores ? 'score' : 'signal';
             else if (mExit && !mUp) p.exitReason = 'market';
           }
           if (p.exitReason && bt.canSell(p.index, i + 1, costs.settleDays)) pendSell[s] = p.exitReason;
@@ -1623,6 +1624,14 @@
     });
   }
 
+  // Lọc theo điểm (VST.edge.SELL): data.scores = VST.edge.scoreHistory. Chỉ mua khi điểm phiên đó ≥ RULE.top; bán khi điểm < SELL.score, thay cho luật bán
+  // của chiến lược (cắt lỗ 7% nằm ở stopLoss). Phiên không chấm được điểm (NaN): không mua, không bán.
+  function byScore(sig, scores) {
+    const E = VST.edge, n = sig.entry.length;
+    if (!E || !scores) return { entry: new Array(n).fill(false), exit: new Array(n).fill(false) };
+    return { entry: Array.from(sig.entry, function (x, i) { return !!x && scores[i] >= E.RULE.top; }), exit: Array.from(sig.entry, function (_, i) { return scores[i] < E.SELL.score; }) };
+  }
+
   // ---------- Tín hiệu hôm nay ----------
   // Mã có tín hiệu mua / bán ở phiên cuối (trong `maxAgeDays` ngày gần nhất). Trả về { buy: [mã], sell: [mã], time }.
   // minValue (tùy chọn): bỏ tín hiệu mua của mã có GTGD TB 20 phiên dưới mức này, như backtest.
@@ -1634,7 +1643,8 @@
     data.symbols.forEach(function (s) {
       const b = data.bars[s];
       if (!b || b.length < 2 || lastT - b[b.length - 1].time > (maxAgeDays || 5) * DAY) return;
-      const sig = sf.fn(b, { index: data.index });
+      let sig = sf.fn(b, { index: data.index });
+      if (data.scores) sig = byScore(sig, data.scores[s]);
       const i = b.length - 1;
       if (sig.entry[i] && !sig.exit[i]) { if (!(minValue > 0) || avgValue(b, i, 20) >= minValue) buy.push(s); }
       else if (sig.exit[i]) sell.push(s);
@@ -1713,6 +1723,8 @@
       return n;
     };
     out.stopLoss = pct(raw.stopLoss, 'Cắt lỗ', 99);
+    out.byScore = !!raw.byScore && raw.byScore !== '0'; // lọc theo điểm (chỉ chứng khoán VN); để trống cắt lỗ thì lấy 7% như VST.edge.SELL
+    if (out.byScore && !out.stopLoss) out.stopLoss = 7;
     out.takeProfit = pct(raw.takeProfit, 'Chốt lời', 1000);
     out.trailStop = pct(raw.trailStop, 'Cắt lỗ động', 99);
     out.marketMa = MARKET_MAS.indexOf(Number(raw.marketMa)) >= 0 ? Number(raw.marketMa) : 0;
@@ -1730,6 +1742,7 @@
 
   function describe(cfg) {
     const risk = [];
+    if (cfg.byScore) risk.push('chỉ mua mã từ 80 điểm, bán khi điểm dưới 70');
     if (cfg.trailStop) risk.push('cắt lỗ động ' + cfg.trailStop + '%');
     if (cfg.atrStop) risk.push('cắt lỗ ' + cfg.atrStop + ' ATR');
     if (cfg.sizing === 'vol') risk.push('chia vốn theo biến động');

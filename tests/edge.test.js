@@ -105,6 +105,16 @@ test('FACTS: có đủ loại điểm mua, câu mô tả', () => {
   eq(E.DECILES.length, 10);
 });
 
+test('scoreHistory: khớp điểm của panel, phiên trước mốc from và mã thiếu lịch sử là NaN', () => {
+  const bars = {}, syms = [], w = (seed, d) => { const o = []; let x = seed, p = 20; for (let i = 0; i < 260; i++) { x = (x * 9301 + 49297) % 233280; const q = p; p *= 1 + d + (x / 233280 - 0.5) * 0.03; o.push({ time: 1700000000 + i * 86400, open: q, close: p, high: Math.max(p, q) * 1.004, low: Math.min(p, q) * 0.996, volume: 1e6 + x * 3 }); } return o; };
+  for (let k = 0; k < 14; k++) { const s = 'S' + k; syms.push(s); bars[s] = w(17 + k * 91, 0.0015 - k * 0.0002); }
+  bars.NEW = w(5, 0).slice(-60); syms.push('NEW');
+  const sec = (s) => (Number(s.slice(1)) % 2 ? 'A' : 'B'), d = { symbols: syms, bars: bars }, from = bars.S0[200].time;
+  const h = E.scoreHistory(d, sec, { from: from }), pn = E.panel(d, sec, { sessions: 30 }); let n = 0;
+  pn.days.forEach((x) => pn.at.get(x).forEach((r) => { n++; if (h[r.symbol][r.i] !== r.score) throw new Error(r.symbol + ' ' + h[r.symbol][r.i] + ' ' + r.score); }));
+  ok(n > 300 && isNaN(h.S0[199]) && !isNaN(h.S0[200]) && h.NEW.every(isNaN));
+});
+
 test('Luật bán: điểm dưới 70 hoặc lỗ hơn 7%', () => {
   eq(E.sellCheck(69, 0.1), { sell: true, why: 'điểm 69, dưới 70' }); eq(E.sellCheck(70, -0.07), { sell: false, why: '' });
   eq(E.sellCheck(45, -0.082), { sell: true, why: 'điểm 45, dưới 70; lỗ 8,2% so với giá vốn' }); eq(E.sellCheck(null, -0.2).why, 'lỗ 20,0% so với giá vốn'); eq(E.sellCheck(null, null).sell, false);
