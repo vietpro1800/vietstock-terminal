@@ -121,7 +121,7 @@
     rows.forEach(function (r) { if (!r.sector) return; const s = sec[r.sector] || (sec[r.sector] = [0, 0]); s[0]++; if (r.score >= RULE.top) s[1]++; });
     rows.forEach(function (r) { const s = r.sector && sec[r.sector]; r.f.hot = s && s[0] >= 3 ? s[1] / s[0] : NaN; });
     const h = rankOf(rows.map(function (r) { return r.f.hot; })), l = rankOf(rows.map(function (r) { return r.f.lo60; })), v = rankOf(rows.map(function (r) { return r.f.vstd; }));
-    rows.forEach(function (r, i) { r.prio = Math.round((1.5 + h[i] - l[i] + v[i] + (r.prev == null ? 0.5 : r.prev / 100)) * 25); });
+    rows.forEach(function (r, i) { const q = [h[i] + 0.5, 0.5 - l[i], v[i] + 0.5, r.prev == null ? 0.5 : r.prev / 100]; r.prioParts = q; r.prio = Math.round((q[0] + q[1] + q[2] + q[3]) * 25); });
     return rows;
   }
 
@@ -209,6 +209,17 @@
   // Cả danh mục, bán theo SELL (mode=exit&what=port&money=5): bỏ lệnh mở cao thì Kiểm lại lãi từ 2022 tăng từ 4,6 lên 6,9% mỗi năm; Vượt đỉnh thì không tốt hơn nên không áp dụng.
   const GAP = 0.005;
 
+  // Độ ưu tiên giữa các điểm mua (prioRows, đo ở mode=exit&what=port&money=12, chạy 26/12/2026): danh mục 10 mã bán theo SELL, [lãi %/năm từ 2014, từ 2022, lần thấp nhất, cao nhất từ 2022].
+  // Trên mức cut thì cao hơn nữa không tốt thêm, nên chỉ chia hai nhóm. Chọn trọng số chỉ từ các năm trước (money=11) thì nhóm cao vẫn hơn nhóm thấp 8/10 năm.
+  const PRIO = { cut: 50, hi: [22.1, 8.0, 1.9, 12.0], lo: [8.6, -4.1, -5.8, -2.3], wf: [8, 10] };
+  function later(r) { return r.prio != null && r.prio < PRIO.cut; }
+  // Vì sao để sau / nên xem trước: các phần thấp (hoặc cao) nhất của prio, tối đa 2.
+  function prioWhy(r) {
+    const q = r.prioParts; if (!q) return []; const lo = later(r);
+    const T = lo ? ['ngành ít mã khỏe', 'đã tăng xa đáy 60 phiên', 'khối lượng chưa nở', 'phiên trước điểm còn thấp'] : ['ngành có nhiều mã khỏe', 'chưa chạy xa đáy 60 phiên', 'khối lượng đang nở', 'phiên trước điểm đã cao'];
+    return [0, 1, 2, 3].filter(function (k) { return lo ? q[k] < 0.4 : q[k] > 0.6; }).sort(function (a, b) { return lo ? q[a] - q[b] : q[b] - q[a]; }).slice(0, 2).map(function (k) { return T[k]; });
+  }
+
   const KINDS = {
     retest: { label: 'Kiểm lại sau vượt đỉnh', short: 'Kiểm lại', desc: 'Mã êm và gần đỉnh hơn số đông (điểm từ 80), vừa vượt đỉnh 20 phiên cách đây 1 đến 5 phiên, nay giá lùi lại chưa quá 6% dưới đỉnh. Người mua đuổi đã chốt bớt, giá chưa gãy.' },
     brk: { label: 'Vượt đỉnh ở mã điểm cao', short: 'Vượt đỉnh', desc: 'Giá vượt đỉnh 20 phiên ngay phiên này và mã vẫn êm, sát đỉnh hơn số đông (điểm từ 80). Cũng là vượt đỉnh nhưng ở mã dưới 70 điểm thì lỗ nặng khi đo từ 2014.' },
@@ -250,7 +261,7 @@
     return out;
   }
 
-  // Danh sách cho tab Hôm nay: buy (retest và brk, điểm cao trước), watch (sát trần, base, near), chase (nổ mạnh nhất trước), t, scanned.
+  // Danh sách cho tab Hôm nay: buy (retest và brk, mã nên xem trước rồi tới mã để sau, trong mỗi nhóm điểm cao trước), watch (sát trần, base, near), chase (nổ mạnh nhất trước), t, scanned.
   // ceil(dòng, nến): true = sát trần, không mua được → chuyển sang theo dõi.
   function picks(pn, data, opts) {
     const o = Object.assign({ max: 10, maxWatch: 5, maxChase: 8 }, opts || {}), rows = [];
@@ -259,7 +270,7 @@
     const isCeil = function (r) { return !!o.ceil && o.ceil(r, data.bars[r.symbol]); };
     const buyAll = rows.filter(function (r) { return isBuy(r.kind); });
     const base = rows.filter(function (r) { return r.kind === 'base'; }).sort(cmp);
-    const stuck = buyAll.filter(isCeil), buy = buyAll.filter(function (r) { return stuck.indexOf(r) < 0; }).sort(cmp);
+    const stuck = buyAll.filter(isCeil), buy = buyAll.filter(function (r) { return stuck.indexOf(r) < 0; }).sort(function (a, b) { return (later(a) ? 1 : 0) - (later(b) ? 1 : 0) || cmp(a, b); });
     const near = rows.filter(function (r) { return r.kind === 'near'; }).sort(function (a, b) { return b.score - a.score || b.f.avgValue - a.f.avgValue; });
     const chase = rows.filter(function (r) { return r.kind === 'chase'; }).sort(function (a, b) { return b.f.vr1 - a.f.vr1; });
     let t = 0; rows.forEach(function (r) { if (r.time > t) t = r.time; });
@@ -361,7 +372,7 @@
     return out.sort(function (a, b) { return (b.open ? 1 : 0) - (a.open ? 1 : 0) || (b.open ? b.t - a.t : b.outT - a.outT) || (b.score || 0) - (a.score || 0); });
   }
 
-  VST.edge = { WEIGHTS: WEIGHTS, PARTS: PARTS, RULE: RULE, FACTS: FACTS, FACT_YEARS: FACT_YEARS, DECILES: DECILES, KINDS: KINDS, series: series, rankOf: rankOf, scoreRows: scoreRows, prioRows: prioRows,
+  VST.edge = { WEIGHTS: WEIGHTS, PARTS: PARTS, RULE: RULE, FACTS: FACTS, FACT_YEARS: FACT_YEARS, DECILES: DECILES, KINDS: KINDS, series: series, rankOf: rankOf, scoreRows: scoreRows, prioRows: prioRows, PRIO: PRIO, later: later, prioWhy: prioWhy,
     panel: panel, kindOf: kindOf, vnDay: vnDay, reasons: reasons, latest: latest, picks: picks, recent: recent, factText: factText,
     HOLD: HOLD, WALK: WALK, GAP: GAP, isBuy: isBuy, holdRows: holdRows, SELL: SELL, sellCheck: sellCheck, openCheck: openCheck, ledger: ledger };
 })(typeof window !== 'undefined' ? window : globalThis);

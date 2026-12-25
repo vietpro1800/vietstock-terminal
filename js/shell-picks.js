@@ -15,10 +15,11 @@
     const id = m >= 14 * 60 + 15 && m < 14 * 60 + 40 ? 'pre' : m >= 15 * 60 + 10 ? 'post' : null;
     return id && { id: id, key: day + '|' + id };
   }
-  // Câu báo. buys: [{ symbol, score, kind }], sells: [{ symbol, why }], hm: 'HH:MM'. Không có gì thì []. Hàm thuần.
+  // Câu báo. buys: [{ symbol, score, prio }] (mã VST.edge.later thì vào phần 'để sau'), sells: [{ symbol, why }], hm: 'HH:MM'. Không có gì thì []. Hàm thuần.
   function texts(id, buys, sells, hm) {
     const out = [], name = function (x) { return x.symbol + ' ' + x.score; };
-    if (buys.length) out.push((id === 'pre' ? 'Điểm mua lúc ' + hm + ': ' : 'Điểm mua cho phiên sau: ') + buys.slice(0, 10).map(name).join(', ') + (id === 'pre' ? '. Giá còn đổi tới hết phiên.' : '.'));
+    const l = buys.slice(0, 10), low = function (x) { return VST.edge && VST.edge.later(x); }, a = l.filter(function (x) { return !low(x); }), b = l.filter(low);
+    if (l.length) out.push((id === 'pre' ? 'Điểm mua lúc ' + hm + ': ' : 'Điểm mua cho phiên sau: ') + (a.length ? a.map(name).join(', ') + (b.length ? '; ' : '') : '') + (b.length ? 'để sau: ' + b.map(name).join(', ') : '') + (id === 'pre' ? '. Giá còn đổi tới hết phiên.' : '.'));
     if (sells.length) out.push('Mã đang nắm chạm luật bán: ' + sells.map(function (x) { return x.symbol + ' (' + x.why + ')'; }).join(', ') + '.');
     return out;
   }
