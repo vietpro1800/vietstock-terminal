@@ -53,4 +53,10 @@ test('từ lúc theo dõi: bảng xếp theo % và câu nhận xét', () => {
   assert.ok(h.includes('Từ lúc theo dõi') && h.includes('01/12') && !bad.test(h));
   assert.ok(!W.render(W.build({ items: S.items.slice(0, 4), index: S.index })).includes('Từ lúc theo dõi'));
 });
+test('ghi chú của bạn', () => {
+  const it = S.items.slice(0, 3).map((x) => Object.assign({}, x)); it[1].note = 'Chờ vượt đỉnh <cũ>';
+  const h = W.render(W.build({ items: it, index: S.index }));
+  assert.ok(h.includes('Ghi chú của bạn') && h.includes('Chờ vượt đỉnh &#60;cũ&#62;') && !bad.test(h));
+  assert.ok(!W.render(W.build({ items: S.items.slice(0, 3), index: S.index })).includes('Ghi chú của bạn'));
+});
 console.log(n + ' kiểm thử đạt');
