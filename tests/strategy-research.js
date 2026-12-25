@@ -285,6 +285,8 @@
     const bars = {}; P.syms.forEach((s) => { bars[s] = P.S[s].bars; });
     const pn = E.panel({ symbols: P.syms, bars: bars }, (s) => P.S[s].sector, { sessions: 5000 });
     await tick();
+    let mk = null;
+    if (P.index && opts.mkt) { const ix = P.index, lv = new Map(); for (let i = 50; i < ix.length; i++) { const q = D.marketState(ix.slice(i - 59 < 0 ? 0 : i - 59, i + 1)); if (q) lv.set(E.vnDay(ix[i].time), q.level); } mk = (d) => lv.get(d); }
     const G = {}, order = [];
     const put = (k, d, y) => { let g = G[k]; if (!g) { g = G[k] = []; order.push(k); } g.push([d, y]); };
     let c = 0;
@@ -295,6 +297,10 @@
         if (y[1] == null) return;
         put('điểm ' + Math.min(9, Math.floor(r.score / 10)) + '0', d, y);
         if (r.kind) put('loại ' + r.kind, d, y);
+        if (mk) { // lãi thật (không trừ mức chung), đã trừ phí 0,6%, theo trạng thái VN-Index ở phiên tín hiệu
+          const lv = mk(d), raw = H.map((h) => { const e = r.i + 1 + h; return e < x.bars.length ? x.bars[e].close / x.bars[r.i + 1].open - 1.006 : null; });
+          if (lv && raw[1] != null) { put('lãi thật cả rổ, thị trường ' + lv, d, raw); if (r.kind === 'retest' || r.kind === 'base') put('lãi thật điểm mua, thị trường ' + lv, d, raw); }
+        }
         if (r.kind === 'retest' && r.score >= 90) put('retest ≥ 90', d, y);
         const bin = r.score >= 80 ? ' ≥ 80' : r.score >= 50 ? ' 50–80' : ' < 50';
         TM.evaluate(x.bars, r.i, x.ex).forEach((q) => { put(q.id, d, y); put(q.id + bin, d, y); });

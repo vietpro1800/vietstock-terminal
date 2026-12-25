@@ -89,13 +89,15 @@ VST.config = {
     warmupDays: 450,          // tải thêm ~15 tháng trước ngày bắt đầu để MA200 có giá trị ngay
   },
 
-  // Trang "Hôm nay" (daily.html, js/daily.js): top mã đang báo điểm mua trong phiên, lọc lại mỗi lần mở trang.
+  // Tab "Hôm nay" của Quant VN (js/daily-page.js, luật ở js/edge.js): top mã đang báo điểm mua, lọc lại mỗi lần mở tab.
   daily: {
-    days: 260,              // nến ngày tải về (lịch): đủ MA50, đỉnh 55 phiên và ~120 phiên để kiểm chứng luật (VST.daily.replay)
-    checkSessions: 120,     // số phiên gần nhất dùng để kiểm chứng luật trên tab Hôm nay
-    prefilterValue: 2e9,    // rổ mã: GTGD phiên gần nhất từ 2 tỷ đồng (luật điểm mua ở VST.daily.BUY, js/daily.js)
-    minPicks: 5,            // ít hơn thì bù mã "Theo dõi"
-    maxPicks: 10,
+    days: 400,              // nến ngày tải về (lịch): đủ đỉnh 1 năm (250 phiên) cho VST.edge
+    checkSessions: 60,      // số phiên gần nhất để xem luật còn hơn mức chung không (E.recent)
+    checkHold: 10,          // giữ bao nhiêu phiên khi đo
+    prefilterValue: 2e9,    // rổ mã tải nến: GTGD phiên đã chốt gần nhất từ 2 tỷ đồng (điều kiện thật: TB 20 phiên ≥ 5 tỷ, VST.edge.RULE)
+    maxPicks: 10,           // số mã Điểm mua hiện tối đa
+    maxWatch: 5,            // số mã Theo dõi
+    maxChase: 8,            // số mã ở dòng "Đừng đuổi"
     minSessionFrac: 0.15,   // ước tính KL cả phiên: phần KL đã khớp tối thiểu 15% (theo VST.VOL_CURVE)
     batchSize: 10,
     refreshMs: 300000,      // tự lọc lại 5 phút/lần trong giờ giao dịch khi trang đang hiện
@@ -104,7 +106,6 @@ VST.config = {
   // Tab "Mua gì ngày mai" của Quant VN (js/tomorrow.js): dùng chung rổ mã, số ngày nến với tab Hôm nay (daily).
   tomorrow: {
     perGroup: 8,            // tối đa 8 mã mỗi tiêu chí
-    checkSessions: 120,     // số phiên gần nhất để kiểm chứng từng tiêu chí
   },
 
   // Trang cảnh báo Mua/Bán theo chiến lược (signals.html, js/signals.js). Chiến lược lấy từ js/backtest.js.

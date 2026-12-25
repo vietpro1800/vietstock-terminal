@@ -120,16 +120,17 @@
       }
     });
     const days = Array.from(at.keys()).sort(function (p, q) { return p - q; });
-    const out = new Map(); let before = null;
+    const out = new Map(), last = new Map(); // last: dòng gần nhất của từng mã (mã nghỉ giao dịch vài phiên vẫn nối đúng)
     days.forEach(function (d) {
       const m = new Map();
       scoreRows(at.get(d)).forEach(function (r) {
-        const p = before && before.get(r.symbol);
+        const p = last.get(r.symbol);
         r.prev = p && p.i === r.i - 1 ? p.score : null;
         r.kind = kindOf(r);
         m.set(r.symbol, r);
       });
-      out.set(d, m); before = m;
+      m.forEach(function (r, s) { last.set(s, r); });
+      out.set(d, m);
     });
     return { days: days, at: out };
   }
@@ -154,5 +155,106 @@
     return r.score < o.avoid ? 'avoid' : null;
   }
 
-  VST.edge = { WEIGHTS: WEIGHTS, PARTS: PARTS, RULE: RULE, series: series, rankOf: rankOf, scoreRows: scoreRows, panel: panel, kindOf: kindOf, vnDay: vnDay };
+  // ---------- Kết quả đo trên giá thật (tests/strategy-audit.html?mode=edge, chạy 25/12/2026) ----------
+  // % hơn mức chung của rổ đủ thanh khoản sau 5 / 10 / 20 phiên, mua giá mở cửa phiên sau, CHƯA trừ phí (~0,6% một vòng mua bán).
+  // a = 2014–2021, b = 2022–12/2026, years = số năm hơn mức chung sau 10 phiên / 13 năm, n = số lượt. weak: chưa đủ chắc.
+  const FACTS = {
+    retest: { a: [0.45, 0.87, 1.58], b: [0.53, 1.17, 1.81], years: 13, n: 20128 },
+    base: { a: [0.26, 0.89, 1.62], b: [0.12, 0.67, 1.38], years: 12, n: 8477 },
+    near: { a: [0.34, 0.51, 0.97], b: [0.43, 0.75, 1.20], years: 10, n: 23600 },
+    squeeze: { a: [0.45, 0.71, 1.04], b: [0.53, 0.98, 1.70], years: 12, n: 9273 },
+    pullback: { a: [0.14, 0.35, 1.13], b: [0.87, 1.32, 2.04], years: 11, n: 2412 },
+    flatTop: { a: [0.24, 0.34, 0.79], b: [0.47, 0.65, 0.81], years: 10, n: 3765 },
+    quietFlow: { a: [0.30, 0.14, 0.11], b: [0.06, 0.53, 1.46], years: 10, n: 1093, weak: true },
+    chase: { a: [-0.16, 0.09, 0.27], b: [-0.56, -0.63, -0.83], years: 5, n: 8784 },
+    avoid: { a: [-0.99, -1.57, -2.47], b: [-0.83, -1.32, -1.85], years: 0, n: 49637 },
+    old: { a: [-0.46, -0.33, -0.03], b: [-0.42, -0.33, -0.15], years: 2, n: 15157 }, // luật cũ của tab Hôm nay (nổ khối lượng, vượt đỉnh)
+  };
+  const FACT_YEARS = 13;
+  const DECILES = [ // điểm 0–9, 10–19 … 90–100: % hơn mức chung sau 10 phiên [2014–2021, 2022–2026]
+    [-1.55, -1.32], [-0.42, -0.53], [-0.04, -0.39], [0.08, -0.17], [0.35, 0.06], [0.32, 0.15], [0.39, 0.33], [0.38, 0.53], [0.37, 0.71], [0.59, 0.85]];
+
+  const KINDS = {
+    retest: { label: 'Kiểm lại sau vượt đỉnh', short: 'Kiểm lại', desc: 'Mã êm, sát đỉnh (điểm từ 80) vừa vượt đỉnh 20 phiên cách đây 1 đến 5 phiên, nay giá lùi lại chưa quá 6% dưới đỉnh. Người mua đuổi đã chốt bớt, giá chưa gãy.' },
+    base: { label: 'Vượt đỉnh từ nền êm', short: 'Vượt đỉnh', desc: 'Giá đóng cửa vượt đỉnh 20 phiên, và ngay phiên trước đó mã đã êm, sát đỉnh (điểm từ 80). Hay rung 3 đến 5 phiên đầu rồi mới đi.' },
+    near: { label: 'Sát đỉnh, chờ vượt', short: 'Sát đỉnh', desc: 'Mã êm, điểm từ 80, giá cách đỉnh 20 phiên không quá 3% nhưng chưa vượt.' },
+    chase: { label: 'Đừng đuổi', short: 'Đừng đuổi', desc: 'Nổ khối lượng vượt đỉnh nhưng trước đó mã biến động mạnh hoặc còn xa đỉnh 1 năm (điểm phiên trước dưới 50).' },
+    avoid: { label: 'Nhóm kém nhất', short: 'Nên tránh', desc: 'Điểm dưới 10: xa đỉnh, dao động mạnh, khối lượng thất thường.' },
+  };
+
+  const f1 = function (x) { return (Math.round(Math.abs(x) * 10) / 10).toFixed(1).replace('.', ','); };
+  const pc = function (x) { return f1(x * 100) + '%'; };
+
+  // Lý do ngắn cho một dòng đã chấm (số thật của mã, không có mức giá mua / cắt lỗ / mục tiêu).
+  function reasons(r) {
+    const f = r.f, out = [];
+    if (f.brk20 > 0) out.push('Vượt đỉnh 20 phiên' + (r.prev != null ? ' (điểm phiên trước ' + r.prev + ')' : ''));
+    else if (f.sb >= 1 && f.sb <= RULE.retestMax) out.push('Vượt đỉnh 20 phiên ' + (f.sb === 1 ? 'hôm trước' : f.sb + ' phiên trước') + ', nay ' + (f.brk20 > -0.003 ? 'giữ sát đỉnh' : 'lùi ' + pc(f.brk20) + ' dưới đỉnh'));
+    else out.push('Cách đỉnh 20 phiên ' + pc(f.brk20));
+    out.push(f.hi250 >= 0.999 ? 'Đang ở đỉnh 1 năm' : 'Cách đỉnh 1 năm ' + pc(1 - f.hi250));
+    out.push('Dao động ngày ' + pc(f.atr));
+    if (f.vr5 < 0.8) out.push('KL 5 phiên bằng ' + Math.round(f.vr5 * 100) + '% TB 50 phiên');
+    else if (f.vr1 >= 1.5) out.push('KL phiên gấp ' + f1(f.vr1) + ' lần TB 20 phiên');
+    if (r.sector && f.sec5 >= 0.015) out.push('Nhóm ' + r.sector + ' tăng ' + pc(f.sec5) + ' trong 5 phiên');
+    return out;
+  }
+
+  // Dòng của phiên mới nhất cho từng mã. waiting(mã, nến, t): mã đang nghỉ chuyển sàn vẫn lấy phiên cuối của nó.
+  function latest(pn, data, waiting) {
+    const d = pn.days[pn.days.length - 1], out = new Map(pn.at.get(d) || []);
+    if (waiting) {
+      let t = 0; out.forEach(function (r) { if (r.time > t) t = r.time; });
+      pn.days.slice(-5, -1).reverse().forEach(function (q) {
+        pn.at.get(q).forEach(function (r, s) { const b = data.bars[s]; if (!out.has(s) && b && r.i === b.length - 1 && waiting(s, b, t)) out.set(s, r); });
+      });
+    }
+    return out;
+  }
+
+  // Danh sách cho tab Hôm nay: buy (retest rồi base, điểm cao trước), watch (near), chase (nổ mạnh nhất trước), t, scanned.
+  // ceil(dòng, nến): true = sát trần, không mua được → chuyển sang theo dõi.
+  function picks(pn, data, opts) {
+    const o = Object.assign({ max: 10, maxWatch: 5, maxChase: 8 }, opts || {}), rows = [];
+    latest(pn, data, o.waiting).forEach(function (r) { rows.push(r); });
+    const order = { retest: 0, base: 1 };
+    const cmp = function (a, b) { return (order[a.kind] || 0) - (order[b.kind] || 0) || b.score - a.score || b.f.avgValue - a.f.avgValue || (a.symbol < b.symbol ? -1 : 1); };
+    const isCeil = function (r) { return !!o.ceil && o.ceil(r, data.bars[r.symbol]); };
+    const buyAll = rows.filter(function (r) { return r.kind === 'retest' || r.kind === 'base'; });
+    const stuck = buyAll.filter(isCeil), buy = buyAll.filter(function (r) { return stuck.indexOf(r) < 0; }).sort(cmp);
+    const near = rows.filter(function (r) { return r.kind === 'near'; }).sort(function (a, b) { return b.score - a.score || b.f.avgValue - a.f.avgValue; });
+    const chase = rows.filter(function (r) { return r.kind === 'chase'; }).sort(function (a, b) { return b.f.vr1 - a.f.vr1; });
+    let t = 0; rows.forEach(function (r) { if (r.time > t) t = r.time; });
+    return { t: t, scanned: rows.length, buy: buy.slice(0, o.max), buyTotal: buy.length, watch: stuck.sort(cmp).map(function (r) { return Object.assign({ stuck: true }, r); }).concat(near).slice(0, o.maxWatch),
+      watchTotal: near.length + stuck.length, chase: chase.slice(0, o.maxChase), chaseTotal: chase.length };
+  }
+
+  // Các phiên gần đây trong dữ liệu vừa tải: mua giá mở cửa phiên sau, giữ h phiên, so với trung bình mọi mã đủ điều kiện cùng ngày (chưa trừ phí).
+  // tags(dòng) → [id]. Trả về { id: { n, ex (hơn mức chung), raw (lãi thô), win (tỷ lệ hơn mức chung) } }, có 'all' = mức chung.
+  function recent(pn, data, h, tags) {
+    const acc = {}, put = function (id, y, m) { const a = acc[id] || (acc[id] = { n: 0, ex: 0, raw: 0, win: 0 }); a.n++; a.ex += y - m; a.raw += y; if (y > m) a.win++; };
+    pn.days.forEach(function (d) {
+      const l = [];
+      pn.at.get(d).forEach(function (r) {
+        const b = data.bars[r.symbol], k = r.i + 1, m = r.i + h;
+        if (!b || m >= b.length || !(b[k].open > 0)) return;
+        const y = b[m].close / b[k].open - 1;
+        if (Math.abs(y) < 0.6) l.push([r, y]);
+      });
+      if (l.length < 20) return;
+      const mean = l.reduce(function (a, x) { return a + x[1]; }, 0) / l.length;
+      l.forEach(function (x) { put('all', x[1], mean); tags(x[0]).forEach(function (id) { put(id, x[1], mean); }); });
+    });
+    Object.keys(acc).forEach(function (id) { const a = acc[id]; a.ex /= a.n; a.raw /= a.n; a.win /= a.n; });
+    return acc;
+  }
+
+  // Một câu về kết quả đo nhiều năm: "13 năm qua hơn mức chung +1,0% sau 10 phiên, đúng 13/13 năm".
+  function factText(id) {
+    const x = FACTS[id]; if (!x) return '';
+    const m = (x.a[1] + x.b[1]) / 2;
+    return (m >= 0 ? 'hơn' : 'kém') + ' mức chung ' + f1(m) + '% sau 10 phiên, hơn ở ' + x.years + '/' + FACT_YEARS + ' năm' + (x.weak ? ', chưa đủ chắc' : '');
+  }
+
+  VST.edge = { WEIGHTS: WEIGHTS, PARTS: PARTS, RULE: RULE, FACTS: FACTS, FACT_YEARS: FACT_YEARS, DECILES: DECILES, KINDS: KINDS, series: series, rankOf: rankOf, scoreRows: scoreRows,
+    panel: panel, kindOf: kindOf, vnDay: vnDay, reasons: reasons, latest: latest, picks: picks, recent: recent, factText: factText };
 })(typeof window !== 'undefined' ? window : globalThis);
