@@ -62,6 +62,9 @@ t('Gợi ý từ lịch sử quý và chuỗi P/E', () => {
   // Quý 4/2022 (hết 31/12) chỉ có hiệu lực sau 45 ngày: ngày 1/1/2023 vẫn dùng quý 3/2022.
   near(p.pts[0][1], 20000 / rows.find((r) => r.year === 2022 && r.quarter === 3).eps, 1e-9);
   assert.strictEqual(C.fromHistory([]), null);
+  const dl = []; for (let d = 0; d < 300; d++) dl.push({ date: new Date(Date.UTC(2024, 0, 1) + d * 86400000).toISOString().slice(0, 10), v: d < 100 ? 5 : d === 200 ? -3 : 10 });
+  const pd = C.peDaily(dl, Date.UTC(2024, 1, 1) / 1000); assert.strictEqual(pd.pts.length, 268); assert.strictEqual(pd.median, 10); assert.strictEqual(pd.last, 10); near(pd.rank, 69 / 268, 1e-9);
+  assert.strictEqual(C.peDaily(dl.slice(0, 20), 0), null); assert.strictEqual(C.peDaily(null, 0), null);
 });
 t('Khối lượng: lỗ khi cắt không vượt mức cho phép, tròn lô, giới hạn vốn', () => {
   const o = { capital: 100e6, risk: 0.01, entry: 25000, stop: 23500, target: 29500, feeBuy: 0.0015, feeSell: 0.0015, tax: 0.001, lot: 100, maxWeight: 1 };
