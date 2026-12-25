@@ -512,11 +512,13 @@ VST.auth.guard().then(function (ctx) {
     const mine = state.alerts.filter((a) => a.symbol === r.sym || a.symbol === r.under);
     const text = (a) => a.symbol + ' ' + (a.op === 'gte' ? 'từ ' : 'dưới hoặc bằng ') + num(a.value) + ' đồng';
     el.innerHTML = '<div class="cwd-al-form"><select class="input" id="cwa-sym" aria-label="Mã"><option value="' + r.sym + '">' + r.sym + '</option><option value="' + r.under + '">' + r.under + '</option></select><select class="input" id="cwa-op" aria-label="Điều kiện"><option value="gte">Giá từ</option><option value="lte">Giá xuống tới</option></select><input class="input" id="cwa-val" type="number" inputmode="decimal" min="0" step="10" value="' + (r.price || '') + '" aria-label="Mức giá (đồng)"><button type="button" class="btn btn-sm" id="cwa-add">Đặt</button></div>' +
-      (mine.length ? '<ul class="cwd-al-list">' + mine.map((a) => '<li class="' + (a.firedAt ? 'dim' : '') + '">' + text(a) + (a.firedAt ? ', đã báo ở ' + num(a.firedPrice) : '') + '<button type="button" class="cwk-x" data-al="' + esc(a.id) + '" aria-label="Xóa cảnh báo">×</button></li>').join('') + '</ul>' : '') + '<p class="cwp-hint">Báo ở bất kỳ trang nào của web đang mở, theo giá realtime.</p>';
+      (mine.length ? '<ul class="cwd-al-list">' + mine.map((a) => { const ex = !a.firedAt && VST.priceAlerts.expired && VST.priceAlerts.expired(a); return '<li class="' + (a.firedAt || ex ? 'dim' : '') + '">' + text(a) + (a.firedAt ? ', đã báo ở ' + num(a.firedPrice) : ex ? ', đã hết hạn' : a.until && VST.priceAlerts.untilText ? ', tới ' + VST.priceAlerts.untilText(a) : '') + '<button type="button" class="cwk-x" data-al="' + esc(a.id) + '" aria-label="Xóa cảnh báo">×</button></li>'; }).join('') + '</ul>' : '') + '<p class="cwp-hint">Báo ở bất kỳ trang nào của web đang mở, theo giá realtime, tới hết ngày giao dịch cuối của chứng quyền (' + dateShort(r.last) + ').</p>';
     $('cwa-sym').addEventListener('change', function () { $('cwa-val').value = (this.value === r.sym ? r.price : r.S) || ''; });
     $('cwa-add').addEventListener('click', function () {
       const a = VST.priceAlerts.clean({ symbol: $('cwa-sym').value, op: $('cwa-op').value, value: parseFloat($('cwa-val').value), created: Date.now() });
       if (!a) { notice('Nhập mức giá lớn hơn 0.'); return; }
+      // Cảnh báo đặt ở hộp chứng quyền chỉ còn ý nghĩa tới hết ngày giao dịch cuối của chứng quyền (23:59 giờ VN).
+      if (r.last && /^\d{4}-\d{2}-\d{2}$/.test(r.last)) a.until = Date.parse(r.last + 'T23:59:59Z') - 7 * 3600000;
       // Giá CW và cổ phiếu tính bằng đồng (thấp nhất 10 đồng). Gõ "1.250" theo kiểu Việt thì ô số hiểu là 1,25: báo lại thay vì đặt mức sai.
       if (a.value < 10) { notice('Mức giá tính bằng đồng, ví dụ 1250. Không dùng dấu chấm ngăn hàng nghìn.'); return; }
       if (state.alerts.filter((x) => !x.firedAt).length >= VST.priceAlerts.MAX) { notice('Đã có ' + VST.priceAlerts.MAX + ' cảnh báo. Xóa bớt rồi đặt lại.'); return; }
@@ -526,7 +528,7 @@ VST.auth.guard().then(function (ctx) {
     el.querySelectorAll('[data-al]').forEach((b) => b.addEventListener('click', function () { state.alerts = state.alerts.filter((x) => x.id !== b.dataset.al); saveAlerts(); renderAlerts(); }));
   }
   function checkAlerts() {
-    if (!state.alerts.some((a) => !a.firedAt)) return;
+    if (!state.alerts.some((a) => !a.firedAt && !(VST.priceAlerts.expired && VST.priceAlerts.expired(a)))) return;
     const px = {}; state.rows.forEach((r) => { if (r.price) px[r.sym] = r.price; if (r.S) px[r.under] = r.S; });
     let hit = false;
     state.alerts.forEach(function (a) {
