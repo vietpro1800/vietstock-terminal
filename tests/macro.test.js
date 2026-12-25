@@ -233,3 +233,18 @@ test('bảng tỷ giá Vietcombank: thứ tự, bỏ mã thiếu, chênh lệch 
 
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);
+
+// toIcs: tệp lịch hợp lệ, giờ UTC, ký tự đặc biệt được thoát, dòng dài được gấp, nhắc trước 15 phút
+{
+  const M = globalThis.VST.macro;
+  const ics = M.toIcs([{ id: 'US|1|CPI', t: Date.UTC(2026, 11, 26, 13, 30), title: 'USD ★★★ CPI; tháng, rất dài ' + 'x'.repeat(80), desc: 'Dự báo: 0,3%' }, { t: NaN, title: 'bỏ' }], { now: 0 });
+  const lines = ics.split('\r\n');
+  if (lines[0] !== 'BEGIN:VCALENDAR' || lines[lines.length - 2] !== 'END:VCALENDAR') throw new Error('ics frame');
+  if (ics.indexOf('DTSTART:20261226T133000Z') < 0 || ics.indexOf('DTEND:20261226T140000Z') < 0) throw new Error('ics time');
+  if (ics.indexOf('CPI\\; tháng') < 0 || ics.indexOf('0\\,3%') < 0) throw new Error('ics escape');
+  if ((ics.match(/BEGIN:VEVENT/g) || []).length !== 1) throw new Error('ics skip bad');
+  if (ics.indexOf('TRIGGER:-PT15M') < 0) throw new Error('ics alarm');
+  if (lines.some((l) => Buffer.byteLength(l) > 75)) throw new Error('ics fold');
+  if (M.toIcs([], {}).indexOf('BEGIN:VEVENT') >= 0) throw new Error('ics empty');
+  console.log('toIcs ok');
+}

@@ -672,6 +672,39 @@
     return '\ufeff' + [head].concat(body).map(function (r) { return r.map(cell).join(','); }).join('\r\n') + '\r\n';
   }
 
+  // Sự kiện lịch → tệp lịch .ics (mở bằng Lịch Google / Outlook / iPhone). items: [{ id, t (ms), title, desc }].
+  // Mỗi sự kiện dài 30 phút, nhắc trước remindMin phút (mặc định 15). Giờ ghi theo UTC nên ứng dụng lịch tự đổi sang giờ máy.
+  function toIcs(items, opts) {
+    opts = opts || {};
+    const rem = opts.remindMin === 0 ? 0 : Math.max(1, Math.min(1440, +opts.remindMin || 15));
+    const stamp = function (ms) { return new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, ''); };
+    // Ký tự đặc biệt của iCalendar và dòng dài quá 75 byte (cắt theo ký tự, không cắt giữa chữ có dấu).
+    const txt = function (v) { return String(v || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'); };
+    const fold = function (line) {
+      const out = []; let cur = '', n = 0;
+      for (const ch of line) {
+        const b = typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(ch).length : unescape(encodeURIComponent(ch)).length;
+        if (n + b > (out.length ? 74 : 75)) { out.push(cur); cur = ''; n = 0; }
+        cur += ch; n += b;
+      }
+      out.push(cur);
+      return out.join('\r\n ');
+    };
+    const now = stamp(opts.now != null ? opts.now : Date.now());
+    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//ThaoChi Stock//Lich kinh te//VI', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
+    (Array.isArray(items) ? items : []).forEach(function (e) {
+      if (!e || !isFinite(e.t) || !e.title) return;
+      const uid = String(e.id || e.t + e.title).replace(/[^A-Za-z0-9]+/g, '-').slice(0, 80) + '@thaochi-stock';
+      lines.push('BEGIN:VEVENT', 'UID:' + uid, 'DTSTAMP:' + now, 'DTSTART:' + stamp(e.t), 'DTEND:' + stamp(e.t + 30 * 60000),
+        fold('SUMMARY:' + txt(e.title)));
+      if (e.desc) lines.push(fold('DESCRIPTION:' + txt(e.desc)));
+      if (rem) lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', fold('DESCRIPTION:' + txt(e.title)), 'TRIGGER:-PT' + rem + 'M', 'END:VALARM');
+      lines.push('END:VEVENT');
+    });
+    lines.push('END:VCALENDAR');
+    return lines.join('\r\n') + '\r\n';
+  }
+
   VST.macro = {
     COUNTRIES: COUNTRIES, BY_CUR: BY_CUR, BY_ID: BY_ID, CAL_GROUPS: CAL_GROUPS, INDICATORS: INDICATORS, TABLE_COUNTRIES: TABLE_COUNTRIES,
     TOPICS: TOPICS, US_ACTUALS: US_ACTUALS,
@@ -682,6 +715,6 @@
     periodMs: periodMs, dxy: dxy, dxySeries: dxySeries, transform: transform, latest: latest, since: since, periodLabel: periodLabel,
     usActualSpec: usActualSpec, usActual: usActual, historyFor: historyFor, annualCell: annualCell, seriesCell: seriesCell,
     topicsOf: topicsOf, mergeNews: mergeNews, ago: ago, nextMeetings: nextMeetings,
-    seriesSummary: seriesSummary, valueAt: valueAt, seriesCsv: seriesCsv,
+    seriesSummary: seriesSummary, valueAt: valueAt, seriesCsv: seriesCsv, toIcs: toIcs,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
