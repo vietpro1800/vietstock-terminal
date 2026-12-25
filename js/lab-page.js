@@ -46,6 +46,8 @@
       querySymbol: function () { const s = forced || qs.get('symbol'); return s ? env.norm(s) : null; },
       errorText: function (e) { return e && e.name === 'DataError' ? e.message : 'Không tải được dữ liệu. Vui lòng thử lại.'; },
       symbolBox: symbolBox, seg: seg, catalog: catalog, open: setTab,
+      // Dùng một mã cho mọi công cụ xem một mã (trừ công cụ gọi): công cụ đã mở thì dựng lại với mã mới.
+      useSymbol: function (s, keep) { forced = s; tools.forEach(function (t) { if (t.id !== keep && INFO[t.id] && INFO[t.id][3] && inst[t.id]) reset(t.id); }); },
     };
 
     // Bỏ công cụ đã mở để lần sau dựng lại từ đầu (đổi mã chung).
@@ -53,18 +55,19 @@
 
     // ---------- Trang chọn công cụ ----------
     // [nhóm, mô tả, nét vẽ biểu tượng 24×24, xem một mã?]
+    const INFO = {
+      check: [0, 'Đang có điểm mua không, điểm so với cả thị trường, vướng gì', 'M4 12l5 5L20 6', 1],
+      season: [0, 'Tháng nào, thứ mấy hay tăng; quanh Tết, đáo hạn', 'M4 20V10M9 20V5M14 20v-8M19 20V8', 1], event: [0, 'Giảm sốc, quá bán, đỉnh mới… sau đó giá đi đâu', 'M3 15h5l3-9 4 13 2-6h4', 1],
+      analog: [0, 'Đoạn quá khứ có đường giá giống hiện tại nhất', 'M3 17c4 0 4-9 8-9s4 9 10 4M3 21c4 0 4-9 8-9', 1], profile: [0, 'Ngày xấu mất bao nhiêu, vùng giá sắp tới', 'M3 12h4M7 12l14-7M7 12l14 7M7 12h14', 1],
+      session: [0, 'Giờ nào hay tăng, lấp khoảng trống, lãi qua đêm', 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l4 2', 1],
+      why: [0, 'Do thị trường, do ngành hay chuyện riêng của mã', 'M12 4v6M12 10l-7 9M12 10l7 9M9 4h6', 1], night: [0, 'Mỹ, vàng, dầu chạy đêm qua thì sáng nay ra sao', 'M20 14.5A8.5 8.5 0 019.5 4 8.5 8.5 0 1020 14.5z', 1],
+      value: [0, '6 cách định giá, giá mua an toàn, giá đang kỳ vọng gì', 'M12 3v18M7 7h7a3 3 0 010 6H9a3 3 0 000 6h8', 1], correl: [1, 'Mã nào đi cùng nhau, beta, phân tán thật', 'M6 6h5v5H6zM13 6h5v5h-5zM6 13h5v5H6zM13 13h5v5h-5z', 0],
+      pairs: [1, 'Hai mã cùng ngành, mã nào đang rẻ hơn', 'M3 9c5 0 5-4 9-4s4 4 9 4M3 15c5 0 5 4 9 4s4-4 9-4', 0], race: [1, 'Cổ phiếu, vàng, coin, tiết kiệm: ai về trước', 'M4 6h14M4 12h9M4 18h16', 0],
+      channel: [0, 'Giá đang rẻ hay đắt so với xu hướng nhiều năm', 'M3 20L21 9M3 14L21 3M3 17l5-1 4-5 4 1 5-6', 1], bottom: [1, 'Ở mỗi đáy lớn của VN-Index, nhóm nào tạo đáy trước', 'M3 5l5 9 3-4 3 8 7-13M9 21h10', 0], alloc: [2, 'Cổ phiếu, vàng, tiết kiệm theo tỷ lệ, cân bằng lại', 'M4 20h16M6 20V9h4v11M14 20V4h4v16', 0],
+      folio: [2, 'Chia vốn cho nhiều mã, kiểm chứng và giả lập', 'M12 3a9 9 0 109 9h-9zM15 3.5A9 9 0 0120.5 9H15z', 0], risk: [2, 'Mua bao nhiêu, cắt lỗ ở đâu, Kelly, ký quỹ', 'M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z', 1],
+      dca: [2, 'Mua đều mỗi tháng, lãi kép, kế hoạch dài hạn', 'M4 19c6 0 12-4 16-13M15 6h5v5', 1],
+    };
     function mountHome(pane) {
-      const INFO = {
-        season: [0, 'Tháng nào, thứ mấy hay tăng; quanh Tết, đáo hạn', 'M4 20V10M9 20V5M14 20v-8M19 20V8', 1], event: [0, 'Giảm sốc, quá bán, đỉnh mới… sau đó giá đi đâu', 'M3 15h5l3-9 4 13 2-6h4', 1],
-        analog: [0, 'Đoạn quá khứ có đường giá giống hiện tại nhất', 'M3 17c4 0 4-9 8-9s4 9 10 4M3 21c4 0 4-9 8-9', 1], profile: [0, 'Ngày xấu mất bao nhiêu, vùng giá sắp tới', 'M3 12h4M7 12l14-7M7 12l14 7M7 12h14', 1],
-        session: [0, 'Giờ nào hay tăng, lấp khoảng trống, lãi qua đêm', 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l4 2', 1],
-        why: [0, 'Do thị trường, do ngành hay chuyện riêng của mã', 'M12 4v6M12 10l-7 9M12 10l7 9M9 4h6', 1], night: [0, 'Mỹ, vàng, dầu chạy đêm qua thì sáng nay ra sao', 'M20 14.5A8.5 8.5 0 019.5 4 8.5 8.5 0 1020 14.5z', 1],
-        value: [0, '6 cách định giá, giá mua an toàn, giá đang kỳ vọng gì', 'M12 3v18M7 7h7a3 3 0 010 6H9a3 3 0 000 6h8', 1], correl: [1, 'Mã nào đi cùng nhau, beta, phân tán thật', 'M6 6h5v5H6zM13 6h5v5h-5zM6 13h5v5H6zM13 13h5v5h-5z', 0],
-        pairs: [1, 'Hai mã cùng ngành, mã nào đang rẻ hơn', 'M3 9c5 0 5-4 9-4s4 4 9 4M3 15c5 0 5 4 9 4s4-4 9-4', 0], race: [1, 'Cổ phiếu, vàng, coin, tiết kiệm: ai về trước', 'M4 6h14M4 12h9M4 18h16', 0],
-        channel: [0, 'Giá đang rẻ hay đắt so với xu hướng nhiều năm', 'M3 20L21 9M3 14L21 3M3 17l5-1 4-5 4 1 5-6', 1], bottom: [1, 'Ở mỗi đáy lớn của VN-Index, nhóm nào tạo đáy trước', 'M3 5l5 9 3-4 3 8 7-13M9 21h10', 0], alloc: [2, 'Cổ phiếu, vàng, tiết kiệm theo tỷ lệ, cân bằng lại', 'M4 20h16M6 20V9h4v11M14 20V4h4v16', 0],
-        folio: [2, 'Chia vốn cho nhiều mã, kiểm chứng và giả lập', 'M12 3a9 9 0 109 9h-9zM15 3.5A9 9 0 0120.5 9H15z', 0], risk: [2, 'Mua bao nhiêu, cắt lỗ ở đâu, Kelly, ký quỹ', 'M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z', 1],
-        dca: [2, 'Mua đều mỗi tháng, lãi kép, kế hoạch dài hạn', 'M4 19c6 0 12-4 16-13M15 6h5v5', 1],
-      };
       const groups = ['Hiểu một mã', 'So nhiều mã', 'Lập kế hoạch'];
       const card = function (t) {
         const x = INFO[t.id] || [2, '', 'M4 12h16', 0];
@@ -78,9 +81,7 @@
         }).join('');
       pane.addEventListener('click', function (e) { const b = e.target.closest('[data-go]'); if (b) setTab(b.dataset.go); });
       homePick = function (s) {
-        forced = s;
-        // Công cụ xem một mã đã mở thì dựng lại với mã mới.
-        tools.forEach(function (t) { if (INFO[t.id] && INFO[t.id][3] && inst[t.id]) reset(t.id); });
+        env.useSymbol(s);
         const p = pane.querySelector('.lab-homesym');
         p.hidden = false;
         p.innerHTML = 'Đang dùng <b>' + esc(nameOf(s)) + '</b> cho mọi công cụ.';

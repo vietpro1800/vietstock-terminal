@@ -9,18 +9,10 @@ VST.auth.guard().then(function (ctx) {
   const dcfg = VST.config.daily;
   const D = VST.daily;
   const E = VST.edge;
-  const uni = VST.universe;
   const esc = VST.escapeHtml;
   const $ = (id) => document.getElementById(id);
-  const DAY = 86400;
-  const SYMS_KEY = 'vst.daily.syms.v1';
   const HIST_KEY = 'vst.daily.hist.v2'; // v1 = danh sách theo luật cũ (nổ khối lượng), không trộn vào thành tích luật mới
-  const sectorOf = (s) => (uni.info[s] && uni.info[s].sector) || '';
-  // Sàn của mã; mã HNX chuyển sang HOSE từ 28/12/2026 trả { cut, before, after } để kiểm chứng quá khứ dùng đúng biên độ cũ.
-  const exchangeOf = (s) => { const e = (uni.info[s] && uni.info[s].exchange) || 'hose'; return VST.exchanges ? VST.exchanges.spec(s, e) : e; };
-
-  const source = new VST.VndirectSource({ batchSize: dcfg.batchSize });
-  const snap = new VST.MarketSnapshotSource();
+  const sectorOf = VST.edgeData.sectorOf, exchangeOf = VST.edgeData.exchangeOf;
   const state = { busy: false, pending: false, lastRun: 0 };
   const IN_QUANT = /quant$/.test(document.documentElement.dataset.page || '');
   const pane = IN_QUANT ? document.querySelector('[data-pane="daily"]') : null;
@@ -104,14 +96,8 @@ VST.auth.guard().then(function (ctx) {
     $('notice').hidden = true;
     setStatus('loading', 'Đang lọc…');
     try {
-      const now = Math.floor(Date.now() / 1000);
-      const symbols = await candidates(now);
-      const IDX = VST.config.backtest.indexSymbol;
-      const loaded = await loadBars(symbols.indexOf(IDX) < 0 ? symbols.concat([IDX]) : symbols);
-      const indexBars = loaded[IDX] || null;
-      delete loaded[IDX];
-      const syms = Object.keys(loaded);
-      if (syms.length < 20) throw new Error('Không tải đủ dữ liệu giá. Thử lại sau ít phút.');
+      const got = await VST.edgeData.load({ onProgress: progress });
+      const now = got.now, loaded = got.bars, indexBars = got.index, syms = Object.keys(loaded);
       progress('Đang chấm điểm…', 1);
       const bars = {};
       let live = false;
@@ -153,35 +139,6 @@ VST.auth.guard().then(function (ctx) {
       progress(null);
       if (state.pending) { state.pending = false; refresh(); }
     }
-  }
-
-  // Rổ mã: mã có GTGD phiên gần nhất từ prefilterValue (ảnh chụp thị trường), lưu đến phiên chốt kế tiếp.
-  async function candidates(now) {
-    const c = readStored(SYMS_KEY);
-    if (c && Array.isArray(c.list) && c.list.length) return c.list;
-    progress('Đang lấy danh sách mã thanh khoản…', 0);
-    let list = null;
-    // Phiên hôm nay chưa chốt thì GTGD còn thiếu: lấy từ phiên trước đó.
-    for (let k = D.sessionDone(now) ? 0 : 1; k < 8 && !list; k++) {
-      let res;
-      try { res = await snap.getDay(isoDay(now - k * DAY)); } catch (e) { break; }
-      const rows = Object.keys(res.rows).map((s) => res.rows[s]);
-      const l = rows.filter((r) => (r.halted ? r.lastValue : r.value) >= dcfg.prefilterValue && uni.info[r.symbol]).map((r) => r.symbol); // mã HNX nghỉ chuyển sàn: GTGD phiên 23/12
-      if (l.length >= 50) list = l;
-    }
-    if (!list) list = uni.all.filter((s) => uni.info[s].exchange !== 'upcom');
-    writeStored(SYMS_KEY, { v: 2, at: Date.now(), list: list });
-    return list;
-  }
-
-  async function loadBars(symbols) {
-    progress('Tải giá mới nhất…', 0);
-    const res = await source.getHistoryBatch(symbols, { label: 'Ngày', resolution: 'D', days: dcfg.days }, (done, total) => {
-      progress('Tải giá mới nhất: ' + done + '/' + total + ' mã', done / total);
-    });
-    const out = {};
-    symbols.forEach((s) => { if (res[s] && res[s].bars && res[s].bars.length) out[s] = res[s].bars; });
-    return out;
   }
 
   function render(res, live) {
@@ -323,32 +280,11 @@ VST.auth.guard().then(function (ctx) {
 
   // ---------- Tiện ích ----------
 
-  function readStored(key) {
-    try {
-      const r = JSON.parse(localStorage.getItem(key) || 'null');
-      return r && r.v === 2 && fresh(r.at, Date.now()) ? r : null;
-    } catch (e) { return null; }
-  }
-  function writeStored(key, r) {
-    try { localStorage.setItem(key, JSON.stringify(r)); } catch (e) { /* đầy bộ nhớ */ }
-  }
-  // Còn dùng được đến khi có phiên chốt (15:00 ngày thường) sau lúc lưu, tối đa 4 ngày.
-  function fresh(at, nowMs) {
-    if (!(at > 0) || nowMs - at > 4 * DAY * 1000) return false;
-    const VN = 7 * 3600000, dayMs = DAY * 1000;
-    for (let d = Math.floor((at + VN) / dayMs); d <= Math.floor((nowMs + VN) / dayMs); d++) {
-      const wd = new Date(d * dayMs).getUTCDay();
-      const close = d * dayMs - VN + 15 * 3600000;
-      if (wd >= 1 && wd <= 5 && close > at && close <= nowMs) return false;
-    }
-    return true;
-  }
   function liveNow() {
     const d = new Date(Date.now() + 7 * 3600000);
     const wd = d.getUTCDay(), m = d.getUTCHours() * 60 + d.getUTCMinutes();
     return wd >= 1 && wd <= 5 && m >= 9 * 60 && m < 15 * 60;
   }
-  function isoDay(t) { return new Date((t + 7 * 3600) * 1000).toISOString().slice(0, 10); }
   function fmtDay(t) {
     const d = new Date((t + 7 * 3600) * 1000);
     return String(d.getUTCDate()).padStart(2, '0') + '/' + String(d.getUTCMonth() + 1).padStart(2, '0') + '/' + d.getUTCFullYear();

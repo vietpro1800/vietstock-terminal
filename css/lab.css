@@ -361,3 +361,18 @@ html[data-theme="light"] {
   .btm-ahead { color: var(--text); font-size: inherit; }
   .btm-ahead em { display: none; }
 }
+
+/* Kiểm trước khi mua */
+.lab-ck-verdict { margin: 4px 0 2px; font-size: 22px; font-weight: 700; line-height: 1.3; }
+.lab-ck-kpis { grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); margin-top: var(--sp-2); }
+.lab-ck-score b { font-size: 26px; }
+.lab-ck-act { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.lab-ck-list { display: grid; gap: 11px; margin: 0; padding: 0; list-style: none; }
+.lab-ck-list li { display: grid; grid-template-columns: 18px 1fr; gap: 8px; }
+.lab-ck-list i { font-style: normal; font-weight: 700; text-align: center; }
+.lab-ck-list b { font-size: var(--fs-sm); }
+.lab-ck-list p { margin: 1px 0 0; font-size: var(--fs-sm); line-height: 1.5; color: var(--text-dim); }
+.lab-ck-row, .lab-ck-sort { cursor: pointer; }
+.lab-ck-row:hover, .lab-ck-row:focus-visible { background: var(--bg-elev); }
+.lab-ck-sort.on { color: var(--text); }
+.lab-ck-table td b { font-size: inherit; }
