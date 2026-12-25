@@ -102,6 +102,8 @@
     pop.addEventListener('click', function (e) {
       e.stopPropagation();
       if (e.target.closest('[data-act="clear"]')) { logWrite({ items: [], seen: Date.now() }); renderPop(); renderBell(); return; }
+      if (e.target.closest('[data-act="bell-all"]')) { bellHeldOnly = false; renderPop(); return; }
+      if (e.target.closest('[data-act="bell-held"]')) { bellHeldOnly = true; renderPop(); return; }
       if (e.target.closest('[data-act="perm"]')) {
         try { const r = Notification.requestPermission(); if (r && r.then) r.then(renderPop, renderPop); } catch (x) { /* bỏ qua */ }
         return;
@@ -122,6 +124,7 @@
     b.hidden = !n; b.textContent = n > 9 ? '9+' : String(n);
     bell.title = n ? n + ' thông báo chưa xem' : 'Thông báo gần đây';
   }
+  let bellHeldOnly = false;
   function renderPop() {
     const items = logRead().items, esc = VST.escapeHtml || function (s) { return String(s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
     const today = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
@@ -129,8 +132,12 @@
       const d = new Date(t + 7 * 3600000).toISOString(), hm = d.slice(11, 16);
       return d.slice(0, 10) === today ? hm : d.slice(8, 10) + '/' + d.slice(5, 7) + ' ' + hm;
     };
+    // Lọc "Mã đang nắm" (theo Nhật ký lệnh) khi có thông báo của mã đang nắm.
+    const JH = VST.journalHolds, hm = JH && JH.get ? JH.get() : null, isHeld = function (x) { return !!(hm && x.sym && hm[x.sym]); };
+    const nHeld = items.filter(isHeld).length, onlyHeld = bellHeldOnly && nHeld > 0, shown = onlyHeld ? items.filter(isHeld) : items;
     pop.innerHTML = '<div class="shell-bell-head"><b>Thông báo gần đây</b>' + (items.length ? '<button type="button" class="btn btn-sm" data-act="clear">Xóa hết</button>' : '') + '</div>' +
-      (items.length ? '<ul>' + items.map(function (x) {
+      (nHeld && nHeld < items.length ? '<div class="seg shell-bell-seg" role="group" aria-label="Lọc thông báo"><button type="button" data-act="bell-all" class="' + (onlyHeld ? '' : 'active') + '" aria-pressed="' + !onlyHeld + '">Tất cả ' + items.length + '</button><button type="button" data-act="bell-held" class="' + (onlyHeld ? 'active' : '') + '" aria-pressed="' + onlyHeld + '">Mã đang nắm ' + nHeld + '</button></div>' : '') +
+      (shown.length ? '<ul>' + shown.map(function (x) {
         const sym = x.sym && /^[A-Z0-9]{3}$/.test(x.sym) ? x.sym : '';
         return '<li><time>' + when(x.t) + '</time>' + (sym ? '<button type="button" class="shell-bell-go" data-sym="' + sym + '" title="Mở Tổng quan ' + sym + '">' + esc(x.text) + '</button>' : '<span>' + esc(x.text) + '</span>') + '</li>';
       }).join('') + '</ul>'
