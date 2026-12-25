@@ -813,7 +813,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     (phải đạt hết trước khi commit nếu sửa `backtest.js` hoặc `indicators.js`).
   - `js/universe.js` — danh sách ~1500 cổ phiếu toàn 3 sàn (HOSE/HNX/UPCoM) theo ngành ICB (`VST.universe`: `sectors`,
     `info[mã]` = sàn/ngành, `all`). **File sinh tự động** bằng `python3 tools/build_universe.py` (nguồn: dữ liệu
-    `symbols.json` của vnstock-js) — không sửa tay; chạy lại script để cập nhật mã mới niêm yết/hủy niêm yết.
+    `symbols.json` của vnstock-js) — không sửa tay; chạy lại script để cập nhật mã mới niêm yết/hủy niêm yết. Mã mới hoặc đổi sàn mà nguồn chưa có thì ghi vào `ADD` / `MOVED` ở cuối file VÀ trong `tools/build_universe.py` (`tests/universe.test.js` giữ hai nơi khớp nhau); đối chiếu với VNDirect bằng `tests/strategy-audit.html?mode=intra&step=fresh`.
     Chỉ nạp ở `rrg.html`, `scan.html`, `heatmap.html`, `quant.html`, `paper.html`, `temple.html`, `overview.html` (sau `config.js`).
   - **Luyện đọc đồ thị** (`practice.html`, id `practice`, tab "Luyện tập", `perm: 'quant'` nên không cần đổi Supabase; CSS riêng `css/practice.css`, tiền tố `pra-` khung và phần tập, `prq-` bài đoán, `prt-` từ điển, `prc-` biểu đồ; `?tab=trade|quiz|terms|record`, `?tab=terms&q=…`; từ 23/12/2026):
     `js/practice.js` (`VST.practice`, thuần): bốc đoạn 30 / 60 / 120 phiên quá khứ của một mã (`pickWindow` bỏ đoạn nhảy giá, ít thanh khoản), giá nhân hệ số ngẫu nhiên; `step` khớp lệnh giá mở cửa phiên sau + trượt giá, phí, thuế, lô 100, T+2, trần / sàn trắng, cắt lỗ / chốt lời trong phiên;

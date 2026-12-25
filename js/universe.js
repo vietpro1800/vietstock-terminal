@@ -1,4 +1,4 @@
-// Danh sách cổ phiếu toàn thị trường (HOSE, HNX, UPCoM) theo phân ngành ICB — 1544 mã.
+// Danh sách cổ phiếu toàn thị trường (HOSE, HNX, UPCoM) theo phân ngành ICB — 1563 mã (gồm 19 mã bổ sung ở cuối file).
 // FILE SINH TỰ ĐỘNG bằng `python3 tools/build_universe.py`, cập nhật 2026-10-20. Không sửa tay.
 // Mỗi ngành cấp 2 gồm các ngành cấp 3; mã ghi theo sàn, cách nhau bởi dấu cách.
 window.VST = window.VST || {};
@@ -83,6 +83,25 @@ VST.universe = {
   ],
 };
 
+// Bổ sung tay, giữ nguyên khi sinh lại file: mã mới niêm yết và mã đã đổi sàn mà nguồn gốc chưa cập nhật
+// (đối chiếu API stocks VNDirect ngày 25/12/2026 bằng tests/strategy-audit.html?mode=intra&step=fresh). Mã nguồn gốc đã có thì ADD bị bỏ qua.
+VST.universe.ADD = {
+  'Hàng công nghiệp': { hose: 'AMY' },
+  'Truyền thông': { hose: 'DVV' },
+  'Bán lẻ': { hose: 'DMX' },
+  'Sản xuất thực phẩm': { hose: 'AAN', upcom: 'VUG' },
+  'Phân phối thực phẩm & dược phẩm': { upcom: 'HGI' },
+  'Dịch vụ tài chính': { hose: 'LPS', upcom: 'KAI' },
+  'Ngân hàng': { upcom: 'PCB' },
+  'Bất động sản': { upcom: 'DTR' },
+  'Vận tải': { upcom: 'GTX ULG VBT' },
+  'Hàng cá nhân': { upcom: 'TAH V68' },
+  'Xây dựng và Vật liệu': { upcom: 'ANI GDH' },
+  'Dược phẩm': { upcom: 'NHD' },
+  'Kim loại': { upcom: 'CLI' },
+};
+VST.universe.MOVED = { DSH: 'hose', HIO: 'hose', GDA: 'hose', BMJ: 'hose', MZG: 'hose', ECO: 'hose', BVB: 'hose', VBB: 'hose', TCD: 'upcom', VNE: 'upcom', VAF: 'upcom' };
+
 // Dựng sẵn: sectors[i].symbols (mọi mã trong ngành), info[mã] = { exchange, sector, industry }, all (mọi mã).
 // exchange = sàn hôm nay: 299 mã HNX thành HOSE từ 28/12/2026 (js/exchanges.js, nạp trước file này); sàn vào một ngày khác hỏi VST.exchanges.of.
 (function (u) {
@@ -93,9 +112,10 @@ VST.universe = {
     s.symbols = [];
     s.industries.forEach(function (ind) {
       ['hose', 'hnx', 'upcom'].forEach(function (ex) {
-        (ind[ex] ? ind[ex].split(' ') : []).forEach(function (sym) {
-          if (u.info[sym]) return;
-          const now = VST.exchanges ? VST.exchanges.of(sym, ex) : ex;
+        const add = u.ADD[ind.name] && u.ADD[ind.name][ex];
+        ((ind[ex] || '') + (add ? ' ' + add : '')).split(' ').forEach(function (sym) {
+          if (!sym || u.info[sym]) return;
+          const base = u.MOVED[sym] || ex, now = VST.exchanges ? VST.exchanges.of(sym, base) : base;
           u.info[sym] = { exchange: now, sector: s.name, industry: ind.name };
           s.symbols.push(sym);
           u.all.push(sym);
