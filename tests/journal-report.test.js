@@ -18,4 +18,6 @@ assert.ok(h.includes('Vị thế đang nắm') && h.includes('VNM') && h.include
 assert.strictEqual(R.build({ trades: [], open: [] }), null); n++;
 const only = R.render(R.build({ trades: [], open: d.open, stats: J.stats([]), curve: J.curve([], 0) }));
 assert.ok(!bad.test(only) && only.includes('VNM') && !only.includes('Theo chiến lược')); n++;
+const wn = R.render(R.build(Object.assign({}, d, { notes: [{ date: '2026-12-24', text: 'Thị trường giảm\nĐứng ngoài' }] })));
+assert.ok(wn.includes('Ghi chú phiên') && wn.includes('24/12/2026') && !bad.test(wn) && !h.includes('Ghi chú phiên')); n++;
 console.log(n + ' kiểm thử đạt');

@@ -1,7 +1,7 @@
 // Báo cáo giao dịch 1 trang từ Nhật ký lệnh (nút "Báo cáo PDF" ở tab Thống kê) — hàm thuần, chạy được trong Node.
 // Dùng khung xem / in của js/symbol-report-view.js và css/symbol-report.css (lớp srp, hd, tx, bx, wt).
 // build({ period, capital, stats (VST.journal.stats), curve (VST.journal.curve), monthly, groups (theo chiến lược), trades, open: [{ p, m }],
-//   reading: [câu], created }) → r | null (chưa có lệnh đã chốt và không có vị thế đang nắm); render(r, { logo }) → HTML.
+//   reading: [câu], notes: [{ date, text }] (ghi chú phiên trong kỳ, mới trước), created }) → r | null (chưa có lệnh đã chốt và không có vị thế đang nắm); render(r, { logo }) → HTML.
 window.VST = window.VST || {};
 
 (function () {
@@ -14,6 +14,7 @@ window.VST = window.VST || {};
   const cls = (v) => (v > 0 ? 'up' : v < 0 ? 'dn' : '');
   const day = (s) => (s ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : '–');
 
+  const NOTES = 8, NOTE_LEN = 400;
   function build(d) {
     if (!d) return null;
     const trades = (d.trades || []).slice(), open = d.open || [];
@@ -24,7 +25,7 @@ window.VST = window.VST || {};
     const openPnl = open.reduce((a, x) => a + (x.m ? x.m.pnl : 0), 0);
     const created = d.created || Math.floor(Date.now() / 1000);
     return { period: d.period || 'Tất cả', capital: d.capital || 0, s: s, c: c, monthly: (d.monthly || []).slice(-12), groups: (d.groups || []).slice(0, 8),
-      best: best, worst: worst, open: open, openPnl: openPnl, reading: (d.reading || []).slice(0, 6), n: trades.length, date: created, created: created };
+      best: best, worst: worst, open: open, openPnl: openPnl, reading: (d.reading || []).slice(0, 6), notes: (d.notes || []).filter((x) => x && x.date && x.text).slice(0, NOTES), n: trades.length, date: created, created: created };
   }
 
   function kv(l, v, c) { return '<div><dt>' + l + '</dt><dd class="' + (c || '') + '">' + v + '</dd></div>'; }
@@ -52,6 +53,8 @@ window.VST = window.VST || {};
       r.groups.map((g) => '<tr><td>' + esc(g.key) + (g.n < 5 ? ' <small>ít lệnh</small>' : '') + '</td><td class="n">' + g.n + '</td><td class="n">' + rate(g.winRate) + '</td><td class="n ' + cls(g.expectPct) + '">' + pc(g.expectPct) + '</td><td class="n ' + cls(g.net) + '">' + tr(g.net) + '</td></tr>').join('') + '</tbody></table></section>';
     if (r.open.length) h += '<section class="bx"><h2>Vị thế đang nắm <small class="' + cls(r.openPnl) + '">tạm tính ' + tr(r.openPnl) + '</small></h2><table class="wt jr-t"><thead><tr><th>Mã</th><th class="n">Khối lượng</th><th class="n">Giá vốn</th><th class="n">Giá</th><th class="n">Lãi lỗ</th><th class="n">%</th><th class="n">Cắt lỗ</th><th class="n">Chốt lời</th></tr></thead><tbody>' +
       r.open.map((x) => { const p = x.p, m = x.m; return '<tr><td><b>' + esc(p.sym) + '</b>' + (p.side < 0 ? ' <small>bán khống</small>' : '') + '</td><td class="n">' + nf(p.qty, 0) + '</td><td class="n">' + nf(p.avgFee, 2) + '</td><td class="n">' + (m ? nf(m.price, 2) : '–') + '</td><td class="n ' + cls(m && m.pnl) + '">' + (m ? tr(m.pnl) : '–') + '</td><td class="n ' + cls(m && m.pnl) + '">' + (m ? pc(m.pct) : '–') + '</td><td class="n">' + (p.stop ? nf(p.stop, 2) : '–') + '</td><td class="n">' + (p.target ? nf(p.target, 2) : '–') + '</td></tr>'; }).join('') + '</tbody></table></section>';
+    if (r.notes.length) h += '<section class="bx"><h2>Ghi chú phiên <small>' + r.notes.length + ' ngày gần nhất</small></h2><ul class="jr-notes">' + r.notes.map((x) =>
+      '<li><b>' + day(x.date) + '</b> ' + esc(x.text.length > NOTE_LEN ? x.text.slice(0, NOTE_LEN) + '…' : x.text) + '</li>').join('') + '</ul></section>';
     h += '<footer>Lập tự động từ Nhật ký lệnh lưu trên trình duyệt này, theo ngày đóng lệnh, sau phí và thuế. Giá cổ phiếu theo nghìn đồng. ' + (cap ? 'Vốn đã khai ' + nf(cap / 1e6, 0) + ' triệu đồng. ' : '') + 'Chỉ để tự xem lại cách giao dịch, không phải lời khuyên mua bán.</footer></article>';
     return h;
   }

@@ -883,7 +883,8 @@ VST.auth.guard().then(function () {
       VST.symbolReportView.open('giao dịch (' + per.toLowerCase() + ')', async function () {
         const D = scope(), s = J.stats(D.trades), set = state.book.settings, c = J.curve(D.events, set.capital);
         return { period: per, capital: set.capital, stats: s, curve: c, monthly: J.monthly(D.events), groups: s.n ? J.groups(D.trades, 'setup') : [], trades: D.trades,
-          open: state.built.open.map((p) => ({ p: p, m: J.mark(p, state.price[p.sym]) })), reading: D.events.length ? J.reading(s, { curve: c }) : [], created: Math.floor(Date.now() / 1000) };
+          open: state.built.open.map((p) => ({ p: p, m: J.mark(p, state.price[p.sym]) })), reading: D.events.length ? J.reading(s, { curve: c }) : [],
+          notes: Object.keys(state.book.days || {}).filter((k) => k >= periodFrom()).sort().reverse().map((k) => ({ date: k, text: state.book.days[k] })), created: Math.floor(Date.now() / 1000) };
       }, { script: 'journal-report.js', api: 'journalReport', file: 'GiaoDich', empty: 'Chưa có lệnh nào đã chốt hay đang nắm để lập báo cáo.' });
     },
     'cal-day': calDay,
