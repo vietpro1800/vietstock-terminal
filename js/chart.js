@@ -2584,7 +2584,8 @@ window.VST = window.VST || {};
       this._renderAutoBtn();
     }
 
-    // Đường mức cảnh báo giá (nút "Báo giá" / trang Cảnh báo): list = [{ price, label }]; nét đứt màu đứng giá, nhãn ở mép phải.
+    // Đường mức cảnh báo giá (nút "Báo giá" / trang Cảnh báo): list = [{ price, label, tone?, dash? }]; nét đứt màu đứng giá
+    // (tone 'up' / 'down' / 'accent' đổi màu, dash false nét liền), nhãn ở mép phải. Cũng vẽ giá vốn, cắt lỗ, chốt lời theo Nhật ký lệnh.
     // Vẽ bằng overlay vstAutoLine (js/chart-auto.js), chỉ xem: không chọn / kéo được, không vào danh sách hình vẽ.
     setAlertLines(list) {
       this._alertLines = (list || []).filter((a) => a && isFinite(a.price) && a.price > 0).slice(0, 20);
@@ -2603,7 +2604,7 @@ window.VST = window.VST || {};
       this.chart.createOverlay(lines.map((a) => ({
         name: 'vstAutoLine', groupId: ALERT_GROUP, lock: true,
         points: [{ timestamp: t0, value: a.price }, { timestamp: t1, value: a.price }],
-        extendData: { color: C.ref || '#f0b90b', dash: true, size: 1, extend: 'right', text: a.label, textAt: 'edge', fixed: true, edge: this._auto.room || 0 },
+        extendData: { color: (a.tone && C[a.tone]) || C.ref || '#f0b90b', dash: a.dash !== false, size: 1, extend: 'right', text: a.label, textAt: 'edge', fixed: true, edge: this._auto.room || 0 },
       })));
       this._alertDrawn = true;
     }
