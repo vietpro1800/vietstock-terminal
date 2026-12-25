@@ -33,7 +33,8 @@
   }
   VST.shellAlerts = { pending: pending, holdHits: holdHits, logPush: logPush };
   // Trang trong khung (vd. Bảng giá báo KL đột biến) gọi window.parent.VST.shellAlerts.notify(text): thông báo + âm báo như cảnh báo giá.
-  VST.shellAlerts.notify = function (text) { if (typeof alertToast === 'function') alertToast(text); };
+  // sym (cổ phiếu VN, không bắt buộc): bấm dòng thông báo ở nút chuông mở Tổng quan mã đó.
+  VST.shellAlerts.notify = function (text, sym) { if (typeof alertToast === 'function') alertToast(text, sym && /^[A-Z0-9]{3}$/.test(sym) ? sym : null); };
   if (!PA || !VST.SsiBoardFeed || typeof document === 'undefined' || !document.getElementById('shell-frames')) return;
 
   // Thông báo trong khung kèm âm báo ngắn (tắt được ở Tùy chỉnh hiển thị → Âm báo cảnh báo, localStorage 'vst.alertSound' = 'off').
@@ -57,10 +58,10 @@
       });
     } catch (e) { /* trình duyệt chặn âm thanh khi chưa tương tác: bỏ qua */ }
   }
-  function alertToast(text) {
+  function alertToast(text, sym) {
     if (VST.shell && VST.shell.toast) VST.shell.toast(text);
     beep();
-    logAdd(text);
+    logAdd(text, sym);
   }
 
   // Thông báo gần đây (localStorage 'vst.alertlog.v1' = { items: [{ t, text }], seen }): thông báo trong khung chỉ hiện 3,5 giây và
@@ -68,9 +69,10 @@
   const LOG_KEY = 'vst.alertlog.v1';
   function logRead() { try { const o = JSON.parse(localStorage.getItem(LOG_KEY)) || {}; return { items: Array.isArray(o.items) ? o.items : [], seen: +o.seen || 0 }; } catch (e) { return { items: [], seen: 0 }; } }
   function logWrite(o) { try { localStorage.setItem(LOG_KEY, JSON.stringify(o)); } catch (e) { /* bỏ qua */ } }
-  function logAdd(text) {
-    const o = logRead(), now = Date.now();
-    o.items = logPush(o.items, { t: now, text: String(text) }, now);
+  function logAdd(text, sym) {
+    const o = logRead(), now = Date.now(), e = { t: now, text: String(text) };
+    if (sym) e.sym = sym;
+    o.items = logPush(o.items, e, now);
     logWrite(o);
     renderBell();
   }
@@ -89,7 +91,9 @@
     bell.addEventListener('click', function (e) { e.stopPropagation(); if (pop.hidden) openPop(); else closePop(); });
     pop.addEventListener('click', function (e) {
       e.stopPropagation();
-      if (e.target.closest('[data-act="clear"]')) { logWrite({ items: [], seen: Date.now() }); renderPop(); renderBell(); }
+      if (e.target.closest('[data-act="clear"]')) { logWrite({ items: [], seen: Date.now() }); renderPop(); renderBell(); return; }
+      const go = e.target.closest('[data-sym]');
+      if (go && VST.shell && VST.shell.open) { closePop(); VST.shell.open('overview', '?symbol=' + encodeURIComponent(go.dataset.sym)); }
     });
     document.addEventListener('click', function () { if (!pop.hidden) closePop(); });
     window.addEventListener('blur', function () { if (!pop.hidden) closePop(); }); // bấm vào trang trong khung (iframe)
@@ -111,7 +115,10 @@
       return d.slice(0, 10) === today ? hm : d.slice(8, 10) + '/' + d.slice(5, 7) + ' ' + hm;
     };
     pop.innerHTML = '<div class="shell-bell-head"><b>Thông báo gần đây</b>' + (items.length ? '<button type="button" class="btn btn-sm" data-act="clear">Xóa hết</button>' : '') + '</div>' +
-      (items.length ? '<ul>' + items.map(function (x) { return '<li><time>' + when(x.t) + '</time><span>' + esc(x.text) + '</span></li>'; }).join('') + '</ul>'
+      (items.length ? '<ul>' + items.map(function (x) {
+        const sym = x.sym && /^[A-Z0-9]{3}$/.test(x.sym) ? x.sym : '';
+        return '<li><time>' + when(x.t) + '</time>' + (sym ? '<button type="button" class="shell-bell-go" data-sym="' + sym + '" title="Mở Tổng quan ' + sym + '">' + esc(x.text) + '</button>' : '<span>' + esc(x.text) + '</span>') + '</li>';
+      }).join('') + '</ul>'
         : '<p class="dim">Chưa có thông báo nào trong 3 ngày qua. Cảnh báo giá, mức cắt lỗ và chốt lời theo Nhật ký lệnh, KL đột biến, trần sàn của mã theo dõi sẽ ghi ở đây.</p>');
   }
   function openPop() {
@@ -148,7 +155,7 @@
     try { localStorage.setItem(JN_FIRED, JSON.stringify(fired)); } catch (e) { /* bỏ qua */ }
     fresh.forEach(function (h) {
       const body = q.symbol + (h.kind === 'stop' ? ' chạm cắt lỗ ' : ' chạm chốt lời ') + fmt(h.level) + ' · khớp ' + fmt(q.price) + ' · đang nắm ' + Number(p.qty).toLocaleString('vi-VN') + ' CP';
-      alertToast('Nhật ký lệnh: ' + body);
+      alertToast('Nhật ký lệnh: ' + body, q.symbol);
       if (window.Notification && Notification.permission === 'granted') {
         try {
           const n = new Notification('Nhật ký lệnh ' + q.symbol, { body: body, tag: 'jn-' + q.symbol + '-' + h.kind });
@@ -171,7 +178,7 @@
     hits.forEach(function (a) { a.firedAt = Date.now(); a.firedPrice = q.price; });
     try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) { /* bỏ qua */ }
     const text = hits.map(function (a) { return PA.describe(a) + ' · khớp ' + fmt(q.price) + (a.note ? ' · ' + a.note : ''); }).join('; ');
-    alertToast('Cảnh báo giá: ' + text);
+    alertToast('Cảnh báo giá: ' + text, /^[A-Z0-9]{3}$/.test(q.symbol) ? q.symbol : null);
     if (window.Notification && Notification.permission === 'granted') {
       hits.forEach(function (a) {
         try {

@@ -529,7 +529,7 @@ VST.auth.guard().then(function (ctx) {
     const n = v.n || {};
     const text = 'KL đột biến: ' + s + (held ? ' (đang nắm)' : '') + ' thanh khoản gấp ' + (n.pace ? n.pace.toLocaleString('vi-VN', { maximumFractionDigits: 1 }) : '2') +
       ' lần TB20 cùng giờ' + (n.pct != null ? ', giá ' + (n.pct > 0 ? '+' : '') + n.pct.toLocaleString('vi-VN', { maximumFractionDigits: 2 }) + '%' : '') + '.';
-    notifyShell(text);
+    notifyShell(text, s);
   }
 
   // Mã trong danh mục / đang nắm vừa chạm giá trần hoặc sàn: báo một lần mỗi mã, mỗi loại, mỗi ngày (như KL đột biến).
@@ -542,12 +542,12 @@ VST.auth.guard().then(function (ctx) {
     if (WS.list().indexOf(s) < 0 && !held) return;
     spikeSeen.set.add(key);
     const n = v.n || {};
-    notifyShell(s + (held ? ' (đang nắm)' : '') + (lim === 'ceil' ? ' chạm giá trần ' : ' chạm giá sàn ') + (n.price ? n.price.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '') + '.');
+    notifyShell(s + (held ? ' (đang nắm)' : '') + (lim === 'ceil' ? ' chạm giá trần ' : ' chạm giá sàn ') + (n.price ? n.price.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '') + '.', s);
   }
-  function notifyShell(text) {
+  function notifyShell(text, sym) {
     try {
       const P = window.parent && window.parent !== window && window.parent.VST && window.parent.VST.shellAlerts;
-      if (P && P.notify) { P.notify(text); return; }
+      if (P && P.notify) { P.notify(text, sym); return; }
     } catch (e) { /* khác nguồn: báo ngay trong trang */ }
     showNotice(text);
   }
