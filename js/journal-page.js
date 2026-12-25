@@ -344,9 +344,20 @@ VST.auth.guard().then(function () {
     }
     const lists = [['open', LISTS.open, B.open.length], ['closed', LISTS.closed, B.trades.length], ['fills', LISTS.fills, fills.length]];
     let h = '<div class="jn-bar">' + seg('jn-list', lists, state.list, 'Danh sách') + '<input id="jn-find" class="input jn-find" type="search" placeholder="Lọc theo mã, chiến lược" aria-label="Lọc theo mã, chiến lược" value="' + esc(state.find) + '"></div>';
+    h += guardHtml();
     if (B.issues.length) h += '<div class="jn-issues"><b>' + B.issues.length + ' dòng chưa khớp được</b><ul>' + B.issues.slice(0, 8).map((x) => '<li>' + esc(x.text) + ' <button type="button" class="jn-link" data-edit="' + esc(String(x.id).replace(/-2$/, '')) + '">Sửa</button></li>').join('') + (B.issues.length > 8 ? '<li>và ' + (B.issues.length - 8) + ' dòng khác</li>' : '') + '</ul></div>';
     $('jn-body').innerHTML = h + '<div id="jn-list-body"></div>';
     renderList();
+  }
+  // Nhắc giới hạn lỗ tháng (Thiết lập ở tab Nhập, xuất): từ 70% giới hạn thì nhắc, chạm giới hạn thì khuyên tạm dừng mở lệnh mới.
+  function guardHtml() {
+    const g = J.monthGuard(state.built.events, state.book.settings, today());
+    if (!g || !g.level) return '';
+    const mo = 'Tháng ' + (+g.month.slice(5)) + '/' + g.month.slice(0, 4);
+    return '<div class="jn-guard ' + (g.level === 'stop' ? 'is-stop' : 'is-warn') + '" role="status"><b>' + (g.level === 'stop' ? mo + ' đã chạm giới hạn lỗ bạn đặt' : mo + ' đã dùng ' + pct(g.used, 0) + ' giới hạn lỗ') + '</b> ' +
+      'Đã chốt lỗ ' + money(-g.pnl) + ', giới hạn ' + num(g.pct, 1) + '% vốn là ' + money(g.limit) + '. ' +
+      (g.level === 'stop' ? 'Bạn nên tạm dừng mở lệnh mới tới tháng sau và xem lại tab Lỗi hay gặp.' : 'Còn ' + money(g.limit + g.pnl) + ' trước khi chạm giới hạn.') +
+      ' <button type="button" class="jn-link" data-act="go-set">Sửa giới hạn</button></div>';
   }
   function renderList() {
     const el = $('jn-list-body');
@@ -647,7 +658,8 @@ VST.auth.guard().then(function () {
       '<div class="jn-row"><label class="btn jn-file">Chọn file CSV, Excel<input id="jn-csv" type="file" accept=".csv,.txt,.xlsx,.xls,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"></label></div><textarea id="jn-paste" class="input jn-area" rows="3" placeholder="Hoặc dán bảng vào đây, gồm cả hàng tiêu đề" aria-label="Dán bảng lệnh"></textarea><div id="jn-imp-out" aria-live="polite"></div></section>' +
       '<section class="jn-card" id="jn-set-card"><h3>Phí, thuế và vốn</h3><p>Áp cho cổ phiếu và chứng quyền. Dòng nào ghi phí riêng thì dùng phí đó. Phái sinh dùng mức phí chung của web.</p><form id="jn-set" class="jn-set" novalidate>' +
       [['buyFee', 'Phí mua (%)'], ['sellFee', 'Phí bán (%)'], ['sellTax', 'Thuế bán (%)']].map((x) => '<label class="form-field"><span>' + x[1] + '</span><input class="input" name="' + x[0] + '" inputmode="decimal" value="' + n2(s[x[0]]) + '"></label>').join('') +
-      '<label class="form-field jn-cap"><span>Vốn ban đầu (đồng, có thể bỏ trống)</span><input class="input" name="capital" inputmode="numeric" placeholder="200.000.000" value="' + (s.capital ? num(s.capital, 0) : '') + '"></label><button type="submit" class="btn">Lưu thiết lập</button></form><p class="jn-hint">Khai vốn thì trang tính thêm sụt giảm theo % và lỗi vào lệnh quá lớn.</p></section>' +
+      '<label class="form-field jn-cap"><span>Vốn ban đầu (đồng, có thể bỏ trống)</span><input class="input" name="capital" inputmode="numeric" placeholder="200.000.000" value="' + (s.capital ? num(s.capital, 0) : '') + '"></label>' +
+      '<label class="form-field jn-cap"><span>Giới hạn lỗ mỗi tháng (% vốn, có thể bỏ trống)</span><input class="input" name="lossMonth" inputmode="decimal" placeholder="5" value="' + (s.lossMonth ? num(s.lossMonth, 1) : '') + '"></label><button type="submit" class="btn">Lưu thiết lập</button></form><p class="jn-hint">Khai vốn thì trang tính thêm sụt giảm theo % và lỗi vào lệnh quá lớn.</p></section>' +
       '<section class="jn-card"><h3>Xuất CSV</h3><p>Mở được bằng Excel và Google Sheets.</p><div class="jn-row"><button type="button" class="btn" data-act="csv"' + (n ? '' : ' disabled') + '>Từng dòng trong sổ</button><button type="button" class="btn" data-act="csv-trades"' + (state.built.trades.length ? '' : ' disabled') + '>Lệnh đã đóng, kèm lãi lỗ</button></div></section>' +
       '<section class="jn-card"><h3>Xóa và hoàn tác</h3>' + (bak && bak.book ? '<p>Đang giữ bản trước lần ' + esc(bak.why || 'thay đổi') + ' ngày ' + day(J.dayOf(bak.at || Date.now())) + ' (' + (bak.book.fills || []).length + ' dòng).</p>' : '<p>Trước mỗi lần nhập, khôi phục hoặc xóa hết, trang giữ lại bản cũ để hoàn tác một bước.</p>') +
       '<div class="jn-row">' + (bak && bak.book ? '<button type="button" class="btn" data-act="undo-bak">Quay về bản đó</button>' : '') + '<button type="button" class="btn btn-danger" data-act="wipe"' + (n ? '' : ' disabled') + '>Xóa hết sổ</button></div></section></div>';
@@ -757,7 +769,7 @@ VST.auth.guard().then(function () {
           open: state.built.open.map((p) => ({ p: p, m: J.mark(p, state.price[p.sym]) })), reading: D.events.length ? J.reading(s, { curve: c }) : [], created: Math.floor(Date.now() / 1000) };
       }, { script: 'journal-report.js', api: 'journalReport', file: 'GiaoDich', empty: 'Chưa có lệnh nào đã chốt hay đang nắm để lập báo cáo.' });
     },
-    'go-set': () => { setTab('io'); const c = $('jn-set-card'); c.scrollIntoView({ block: 'center' }); c.querySelector('[name="capital"]').focus({ preventScroll: true }); },
+    'go-set': (b) => { const lm = !!(b && b.closest('.jn-guard')); setTab('io'); const c = $('jn-set-card'); c.scrollIntoView({ block: 'center' }); c.querySelector(lm ? '[name="lossMonth"]' : '[name="capital"]').focus({ preventScroll: true }); },
     bars: () => { state.barsErr = ''; loadBars(false); },
     'imp-ok': () => { const f = state.imp.fills.slice(0, J.MAX_FILLS - state.book.fills.length); replaceBook(Object.assign({}, state.book, { fills: state.book.fills.concat(f) }), 'nhập CSV', 'Đã thêm ' + num(f.length, 0) + ' dòng vào sổ'); },
     'imp-no': () => { state.imp = null; $('jn-paste').value = ''; renderImport(); },
@@ -885,7 +897,10 @@ VST.auth.guard().then(function () {
   body.addEventListener('submit', (e) => {
     if (e.target.id !== 'jn-set') return;
     e.preventDefault();
-    const v = {}; ['buyFee', 'sellFee', 'sellTax', 'capital'].forEach((k) => { v[k] = e.target.elements[k].value; });
+    const v = {}; ['buyFee', 'sellFee', 'sellTax', 'capital', 'lossMonth'].forEach((k) => { v[k] = e.target.elements[k].value; });
+    const lm = J.parseNum(v.lossMonth);
+    if (v.lossMonth.trim() && !(lm >= 0 && lm <= 50)) { e.target.elements.lossMonth.focus(); toast('Giới hạn lỗ tính theo % vốn, từ 0 tới 50'); return; }
+    if (!lm) v.lossMonth = 0;
     const bad = ['buyFee', 'sellFee', 'sellTax'].find((k) => { const x = J.parseNum(v[k]); return x == null || x < 0 || x > 5; });
     if (bad) { e.target.elements[bad].focus(); toast('Phí và thuế tính theo %, từ 0 tới 5'); return; }
     state.book.settings = J.cleanSettings(Object.assign({}, state.book.settings, v));

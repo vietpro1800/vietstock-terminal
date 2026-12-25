@@ -163,5 +163,15 @@ test('calendar: lịch lãi lỗ theo ngày, cuối tuần dồn về thứ Sáu
   eq(J.calendar([], 3).length, 0); eq(J.calendar([{ date: '2026-12-01', sym: 'A', pnl: 1 }], 3).length, 1);
 });
 
+test('monthGuard: giới hạn lỗ tháng theo % vốn', () => {
+  const ev = [{ date: '2026-12-02', pnl: -6e6 }, { date: '2026-12-09', pnl: 1e6 }, { date: '2026-11-20', pnl: -9e6 }];
+  eq(J.monthGuard(ev, { capital: 0, lossMonth: 5 }, '2026-12-25'), null); eq(J.monthGuard(ev, { capital: 1e8 }, '2026-12-25'), null);
+  const g = J.monthGuard(ev, { capital: 1e8, lossMonth: 5 }, '2026-12-25');
+  eq(g.pnl, -5e6); eq(g.limit, 5e6); eq(g.level, 'stop');
+  eq(J.monthGuard(ev, { capital: 1e8, lossMonth: 7 }, '2026-12-25').level, 'warn');
+  eq(J.monthGuard(ev, { capital: 1e8, lossMonth: 10 }, '2026-12-25').level, '');
+  eq(J.cleanSettings({ lossMonth: '5,5' }).lossMonth, 5.5); eq(J.cleanSettings({ lossMonth: 80 }).lossMonth, undefined); eq(J.cleanSettings({ lossMonth: 0 }).lossMonth, undefined);
+});
+
 console.log(pass + ' đạt, ' + fail + ' lỗi');
 if (fail) process.exit(1);

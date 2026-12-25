@@ -162,6 +162,8 @@
     ['buyFee', 'sellFee', 'sellTax'].forEach(function (k) { const v = s && s[k] != null && s[k] !== '' ? parseNum(s[k]) : null; if (v != null && v >= 0 && v <= 5) out[k] = v; });
     const c = s && s.capital ? parseNum(s.capital) : null;
     if (c > 0) out.capital = Math.round(c);
+    const lm = s && s.lossMonth != null && s.lossMonth !== '' ? parseNum(s.lossMonth) : null; // giới hạn lỗ mỗi tháng, % vốn (0 = không đặt)
+    if (lm > 0 && lm <= 50) out.lossMonth = lm;
     if (s && s.backupAt > 0) { out.backupAt = +s.backupAt; out.backupN = Math.max(0, +s.backupN || 0); }
     return out;
   }
@@ -520,6 +522,17 @@
     }
     return out.filter(function (x) { return x.month >= keys[0].slice(0, 7); });
   }
+  // Giới hạn lỗ mỗi tháng do người dùng tự đặt (% vốn): lãi lỗ đã chốt trong tháng của ngày `day` so với giới hạn.
+  // → null khi chưa khai vốn hoặc chưa đặt giới hạn; { month, pnl, limit (đồng), used (phần giới hạn đã dùng, 0..), level: 'stop' | 'warn' | '' }.
+  // 'stop' khi đã lỗ bằng hoặc quá giới hạn, 'warn' khi từ 70% giới hạn.
+  function monthGuard(events, settings, day) {
+    const cap = settings && settings.capital, lm = settings && settings.lossMonth;
+    if (!(cap > 0) || !(lm > 0)) return null;
+    const month = String(day || '').slice(0, 7);
+    const pnl = (events || []).reduce(function (a, e) { return e.date && e.date.slice(0, 7) === month ? a + e.pnl : a; }, 0);
+    const limit = cap * lm / 100, used = pnl < 0 ? -pnl / limit : 0;
+    return { month: month, pnl: pnl, limit: limit, pct: lm, used: used, level: used >= 1 ? 'stop' : used >= 0.7 ? 'warn' : '' };
+  }
   function monthly(events) {
     const by = {};
     events.forEach(function (e) { const k = e.date.slice(0, 7); by[k] = by[k] || { month: k, pnl: 0, n: 0 }; by[k].pnl += e.pnl; if (!e.div) by[k].n++; });
@@ -558,7 +571,7 @@
   VST.journal = {
     KEY: KEY, BAK_KEY: BAK_KEY, APP: APP, MAX_FILLS: MAX_FILLS, SIDES: SIDES, MOODS: MOODS, EXITS: EXITS, SETUPS: SETUPS, RULES: RULES, GROUPS: GROUPS, DEF_SET: DEF_SET, DIV_TAX: DIV_TAX,
     plain: plain, parseNum: parseNum, parsePrice: parsePrice, priceText: priceText, parseDate: parseDate, dayMs: dayMs, dayOf: dayOf, fmtDay: fmtDay, isTradingDay: isTradingDay, sessions: sessions,
-    newId: newId, cleanFill: cleanFill, clean: clean, cleanSettings: cleanSettings, setupList: setupList, kindOf: kindOf, sectorOf: sectorOf, costsOf: costsOf, chargeOf: chargeOf, labelOf: labelOf,
+    newId: newId, cleanFill: cleanFill, clean: clean, cleanSettings: cleanSettings, monthGuard: monthGuard, setupList: setupList, kindOf: kindOf, sectorOf: sectorOf, costsOf: costsOf, chargeOf: chargeOf, labelOf: labelOf,
     check: check, build: build, mark: mark, stats: stats, curve: curve, monthly: monthly, calendar: calendar, groups: groups, median: median, wilson: wilson,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
