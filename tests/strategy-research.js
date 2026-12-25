@@ -948,6 +948,15 @@
             for (const n of [10, 5]) for (const w of W) await run('nắm ' + n + ', ' + w[0], buy, EX, n, w[1] ? { late: 2, swap: w[1] } : { late: 2 });
             return;
           }
+          // money=23: nên chia vốn cho mấy mã. Mỗi dòng 24 lần bốc ngẫu nhiên: lãi mỗi năm TB (thấp…cao), số lần lỗ từ 2022, sụt sâu nhất TB (tệ nhất).
+          if (q.get('money') === '23') {
+            const buy = (r) => (r.kind === 'retest' || (r.f.brk20 > 0 && r.score >= 80)) && r.prio >= 50;
+            for (const n of [1, 2, 3, 5, 7, 10, 15, 20]) {
+              const a = [], b2 = [], dd = []; for (let k = 1; k <= 24; k++) { const w = sim(EX, 0, 0, n, { can: buy, late: 2, ord: rnd(k) }).split(' | '); a.push(parseFloat(w[0])); b2.push(parseFloat(w[1])); dd.push(parseFloat(w[1].split('DD')[1])); if (k % 4 === 0) await tick(); }
+              const f = (l) => f1(mean(l)) + ' (' + f1(Math.min.apply(null, l)) + '…' + f1(Math.max.apply(null, l)) + ')'; log('nắm ' + n + ' mã | ' + f(a) + ' | ' + f(b2) + ' | lỗ ' + b2.filter((v) => v < 0).length + '/24 | sụt ' + f1(mean(dd)) + '% (' + f1(Math.max.apply(null, dd)) + '%)');
+            }
+            return;
+          }
           // money=22: cùng luật điểm dưới 70, đổi mức cắt lỗ và thêm mức chốt lời (xét giá đóng cửa, bán mở cửa phiên sau).
           if (q.get('money') === '22') {
             const buy = (r) => (r.kind === 'retest' || (r.f.brk20 > 0 && r.score >= 80)) && r.prio >= 50, sc = (c) => c.sc != null && c.sc < 70, ls = (x) => (c) => c.p < c.e * (1 - x), tp = (x) => (c) => c.p > c.e * (1 + x);
