@@ -16,5 +16,11 @@ eq(W.rows(['HPG', 'FPT'], { HPG: { price: 27.5, chg: 0.5, pct: 1.85 } }),
 eq(W.add(['FPT'], 'hpg'), { list: ['HPG', 'FPT'], error: null }, 'thêm mã lên đầu');
 eq(W.add(['HPG'], 'HPG').error, 'HPG đã có trong danh mục.', 'mã đã có');
 eq(W.add([], 'A-B').error, 'Mã không hợp lệ.', 'mã sai');
+const rs = [{ symbol: 'HPG', pct: 1 }, { symbol: 'ACB', pct: null }, { symbol: 'FPT', pct: 3 }];
+eq(W.sortRows(rs, { key: 'pct', dir: -1 }).map((r) => r.symbol), ['FPT', 'HPG', 'ACB'], 'xếp % giảm dần, thiếu số xuống cuối');
+eq(W.sortRows(rs, { key: 'symbol', dir: 1 }).map((r) => r.symbol), ['ACB', 'FPT', 'HPG'], 'xếp theo mã');
+eq(W.sortRows(rs, null).map((r) => r.symbol), ['HPG', 'ACB', 'FPT'], 'không xếp: theo thứ tự danh mục');
+eq(W.nextSort({ key: 'pct', dir: -1 }, 'pct'), { key: 'pct', dir: 1 }, 'bấm lại: tăng dần');
+eq(W.nextSort({ key: 'pct', dir: 1 }, 'pct'), { key: '', dir: -1 }, 'bấm lần ba: bỏ xếp');
 if (fail) { console.error(fail + ' lỗi'); process.exit(1); }
 console.log('Tất cả đạt.');

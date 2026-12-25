@@ -35,7 +35,30 @@
     if (cur.length >= MAX) return { list: cur, error: 'Danh mục tối đa ' + MAX + ' mã.' };
     return { list: [v].concat(cur), error: null };
   }
-  VST.shellWatch = { rows: rows, clean: clean, add: add };
+  // Sắp xếp dùng chung với danh mục của Đồ thị kỹ thuật (js/board.js, localStorage 'vst.board.sort.v1' = { key, dir }):
+  // key '' = theo thứ tự danh mục; dòng thiếu số liệu xuống cuối. Chạm cùng cột: giảm dần → tăng dần → bỏ (Mã: tăng → giảm → bỏ). Hàm thuần.
+  const SORT_KEY = 'vst.board.sort.v1', SORT_COLS = ['symbol', 'price', 'chg', 'pct'];
+  function cleanSort(s) { const key = s && SORT_COLS.indexOf(s.key) >= 0 ? s.key : ''; return { key: key, dir: key && s.dir > 0 ? 1 : -1 }; }
+  function nextSort(cur, key) {
+    const c = cleanSort(cur), first = key === 'symbol' ? 1 : -1;
+    if (c.key !== key) return { key: key, dir: first };
+    if (c.dir === first) return { key: key, dir: -first };
+    return { key: '', dir: -1 };
+  }
+  function sortRows(rs, sort) {
+    const c = cleanSort(sort), out = rs.map(function (r, i) { return { r: r, i: i }; });
+    out.sort(function (a, b) {
+      if (!c.key) return a.i - b.i;
+      if (c.key === 'symbol') return c.dir * String(a.r.symbol).localeCompare(String(b.r.symbol)) || a.i - b.i;
+      const x = a.r[c.key], y = b.r[c.key], nx = x == null || !isFinite(x), ny = y == null || !isFinite(y);
+      if (nx || ny) return (nx ? 1 : 0) - (ny ? 1 : 0) || a.i - b.i;
+      return c.dir * (x - y) || a.i - b.i;
+    });
+    return out.map(function (x) { return x.r; });
+  }
+  function readSort() { try { return cleanSort(JSON.parse(localStorage.getItem(SORT_KEY))); } catch (e) { return cleanSort(null); } }
+
+  VST.shellWatch = { rows: rows, clean: clean, add: add, cleanSort: cleanSort, nextSort: nextSort, sortRows: sortRows };
   if (typeof document === 'undefined' || !document.body || !document.body.classList.contains('shell')) return;
 
   const mq = window.matchMedia ? window.matchMedia('(min-width: 1200px)') : null;
@@ -70,7 +93,12 @@
   function render() {
     if (!box) return;
     const body = box.querySelector('tbody');
-    const rs = rows(list, quotes);
+    const sort = readSort(), rs = sortRows(rows(list, quotes), sort);
+    box.querySelectorAll('th[data-sort]').forEach(function (th) {
+      const on = th.dataset.sort === sort.key || (sort.key === 'chg' && th.dataset.sort === 'pct');
+      th.setAttribute('aria-sort', on ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none');
+      th.querySelector('i').textContent = on ? (sort.dir > 0 ? '▲' : '▼') : '';
+    });
     const cnt = box.querySelector('.swl-count');
     if (cnt) cnt.textContent = rs.length ? '(' + rs.length + (rs.length >= MAX - 10 ? '/' + MAX : '') + ')' : '';
     body.innerHTML = rs.length ? rs.map(function (r) {
@@ -142,7 +170,7 @@
       '<form class="swl-add" autocomplete="off"><input class="input" maxlength="600" placeholder="Thêm mã, vd. HPG" title="Gõ mã hoặc tên công ty; dán nhiều mã cách nhau bằng dấu phẩy để thêm cả danh sách" aria-label="Thêm mã vào danh mục" spellcheck="false">' +
         '<button type="submit" class="btn btn-sm">Thêm</button></form>' +
       '<p class="swl-msg dim" role="status" aria-live="polite" hidden></p>' +
-      '<div class="swl-scroll"><table class="swl-table"><thead><tr><th>Mã</th><th class="num">Giá</th><th class="num">%</th><th></th></tr></thead><tbody></tbody></table></div>' +
+      '<div class="swl-scroll"><table class="swl-table"><thead><tr><th data-sort="symbol" title="Bấm để sắp xếp (dùng chung với danh mục ở Đồ thị kỹ thuật)">Mã <i></i></th><th class="num" data-sort="price" title="Bấm để sắp xếp">Giá <i></i></th><th class="num" data-sort="pct" title="Bấm để sắp xếp">% <i></i></th><th></th></tr></thead><tbody></tbody></table></div>' +
       '<p class="swl-foot dim">Bấm mã để mở Đồ thị kỹ thuật · chuột phải để xem thêm.</p>';
     wrap.appendChild(box);
     box.querySelector('.swl-add').addEventListener('submit', function (e) {
@@ -173,6 +201,8 @@
     });
     box.addEventListener('click', function (e) {
       if (e.target.closest('[data-act="close"]')) { toggle(false); return; }
+      const th = e.target.closest('th[data-sort]');
+      if (th) { try { localStorage.setItem(SORT_KEY, JSON.stringify(nextSort(readSort(), th.dataset.sort))); } catch (er) { /* bỏ qua */ } render(); return; }
       const del = e.target.closest('[data-del]');
       if (del) {
         e.stopPropagation();
@@ -237,6 +267,7 @@
 
   window.addEventListener('storage', function (e) {
     if (e.key === KEY && open) { list = read(); render(); loadDaily(); live(!document.hidden); }
+    if (e.key === SORT_KEY && open) render();
   });
   window.addEventListener('vst:watch', function () { if (open) { list = read(); render(); loadDaily(); live(!document.hidden); } });
   document.addEventListener('visibilitychange', function () { if (open) live(!document.hidden); });

@@ -872,6 +872,7 @@ VST.auth.guard().then(function (ctx) {
       if (e.key === ALERT_KEY) renderAlertBtn();
       if (e.key === PATTERN_KEY && e.newValue) onPatternChange();
       if (e.key === WL.KEY) reloadWatch();
+      if (e.key === WL.SORT_KEY) { try { board.setSort(JSON.parse(e.newValue)); } catch (er) { board.setSort(null); } } // đổi ở danh mục nổi
     });
     renderAlertBtn();
   }

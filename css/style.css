@@ -7343,3 +7343,7 @@ html.srv-open, html.srv-open body { overflow: hidden; }
 .srv-body iframe[hidden] { display: none; }
 .srv-body .state-msg[hidden] { display: none; }
 .srv-body .state-msg { margin: var(--sp-6) auto; }
+/* Danh mục nổi: tiêu đề cột bấm để sắp xếp */
+.swl-table th[data-sort] { cursor: pointer; user-select: none; }
+.swl-table th[data-sort]:hover, .swl-table th[aria-sort="ascending"], .swl-table th[aria-sort="descending"] { color: var(--text); }
+.swl-table th i { font-style: normal; font-size: 9px; color: var(--accent); }
