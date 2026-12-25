@@ -120,7 +120,7 @@ VST.auth.guard().then(function (ctx) {
 
   function buildControls() {
     $('scan-presets').innerHTML = PRESETS.map((p) =>
-      '<button type="button" class="chip" data-preset="' + p.id + '">' + esc(p.label) + '</button>').join('');
+      '<button type="button" class="chip" data-preset="' + p.id + '"' + (factOf('p:' + p.id) ? ' title="' + esc(factOf('p:' + p.id).text) + '"' : '') + '>' + esc(p.label) + '</button>').join('');
     $('scan-presets').addEventListener('click', function (e) {
       const b = e.target.closest('button[data-preset]');
       if (b) applyPreset(b.dataset.preset);
@@ -227,11 +227,15 @@ VST.auth.guard().then(function (ctx) {
       return '<div class="scan-crit" data-id="' + c.id + '">' +
         '<label class="scan-crit-head"><input type="checkbox" data-on="' + c.id + '">' +
           '<span class="scan-crit-name">' + esc(c.label) + '</span><span class="scan-count" data-count="' + c.id + '"></span></label>' +
-        '<div class="scan-crit-body"><p class="form-hint">' + esc(hintOf(c)) + '</p><div class="scan-params">' + fields + '</div></div>' +
+        '<div class="scan-crit-body"><p class="form-hint">' + esc(hintOf(c)) + factHtml(c.id) + '</p><div class="scan-params">' + fields + '</div></div>' +
       '</div>';
     }).join('');
     syncCriteria();
   }
+
+  // Kết quả đo trên giá thật (scan.fact, chỉ chứng khoán Việt Nam).
+  function factOf(key) { return MK || !scan.fact ? null : scan.fact(key); }
+  function factHtml(key) { const f = factOf(key); return f ? '<br><span class="' + f.cls + '">' + esc(f.text) + '</span>' : ''; }
 
   // Thị trường khác: đổi đơn vị trong lời giải thích (GTGD theo triệu USD, cổ phiếu → mã).
   function hintOf(c) {
@@ -281,7 +285,9 @@ VST.auth.guard().then(function (ctx) {
 
   function applyPreset(id) {
     const ps = PRESETS.find((p) => p.id === id);
-    if (ps) applyFilters(ps.filters);
+    if (!ps) return;
+    applyFilters(ps.filters);
+    const f = $('scan-fact'); if (f) { f.innerHTML = factOf('p:' + id) ? '<b>' + esc(ps.label) + ':</b> <span class="' + factOf('p:' + id).cls + '">' + esc(factOf('p:' + id).text) + '</span>' : ''; f.hidden = !f.innerHTML; }
   }
 
   function applyFilters(filters) {
