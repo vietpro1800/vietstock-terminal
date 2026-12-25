@@ -182,7 +182,8 @@ VST.futuresPage = function (ctx) {
       const s = F.sizing({ capital: g('cap') * 1e6, price: g('sp'), margin: m, use: g('use') / 100, risk: g('risk') / 100, stop: g('stop'), mult: M, fee: g('fee') });
       if (!s) { el.innerHTML = '<p class="state-msg is-empty">Nhập vốn và giá lớn hơn 0.</p>'; return; }
       el.innerHTML = '<p class="fup-big">Tối đa <b>' + num(s.n) + '</b> hợp đồng</p><div class="cwd-res">' + kv('Theo ký quỹ', num(s.byMargin)) + kv('Theo mức chịu lỗ', num(s.byRisk)) + kv('Ký quỹ mỗi hợp đồng', vnd(s.perMargin)) + kv('Lỗ mỗi hợp đồng nếu cắt', s.lossPer ? vnd(s.lossPer) : '—') + kv('Tổng giá trị vị thế', vnd(s.notional)) + kv('Đòn bẩy trên vốn', num(s.leverage, 1) + ' lần') + '</div>' +
-        (s.n === 0 ? '<p class="cwp-hint down">Với mức chịu lỗ và cắt lỗ này, vốn chưa đủ cho 1 hợp đồng.</p>' : '<p class="cwp-hint">Lấy số nhỏ hơn giữa hai cách tính để vừa đủ ký quỹ vừa không lỗ quá mức chịu được.</p>');
+        (s.n === 0 ? '<p class="cwp-hint down">Với mức chịu lỗ và cắt lỗ này, vốn chưa đủ cho 1 hợp đồng.</p>' : '<p class="cwp-hint">Lấy số nhỏ hơn giữa hai cách tính để vừa đủ ký quỹ vừa không lỗ quá mức chịu được.</p>' +
+          (VST.nav && VST.nav.open ? '<button type="button" class="btn btn-sm fup-log" data-log title="Mở Nhật ký lệnh, điền sẵn hợp đồng tháng gần nhất, giá vào, số hợp đồng tối đa và giá cắt lỗ">Ghi lệnh vào Nhật ký</button>' : ''));
     } else {
       const h = F.hedge({ value: g('val') * 1e6, beta: g('beta'), target: g('tgt'), price: price0(), mult: M, margin: m });
       if (!h) { el.innerHTML = '<p class="state-msg is-empty">Nhập giá trị danh mục lớn hơn 0.</p>'; return; }
@@ -194,8 +195,17 @@ VST.futuresPage = function (ctx) {
 
   // Máy tính Lãi lỗ → Nhật ký lệnh: hợp đồng tháng gần nhất (mã thật, giữ đúng khi qua kỳ đáo hạn), chiều, giá vào, số hợp đồng.
   // Giá ra cùng chiều có lãi thành chốt lời, ngược chiều thành cắt lỗ.
+  // Máy tính Số hợp đồng: cắt lỗ dưới giá vào là Mua, trên giá vào là Bán; số hợp đồng tối đa.
   function logTrade() {
-    const d = defaults(), g = (k) => val(k, d[k]), side = st.form.side === 'short' ? 'S' : 'B';
+    const d = defaults(), g = (k) => val(k, d[k]);
+    if (st.calc === 'size') {
+      const sp = g('sp'), stop = g('stop'), s = F.sizing({ capital: g('cap') * 1e6, price: sp, margin: g('margin') / 100, use: g('use') / 100, risk: g('risk') / 100, stop: stop, mult: D.multiplier, fee: g('fee') });
+      const c0 = F.contracts(Date.now())[0];
+      if (!c0 || !s || !s.n || !(sp > 0)) return;
+      VST.nav.open('journal.html?symbol=' + encodeURIComponent(c0.name) + '&side=' + (stop > sp ? 'S' : 'B') + '&price=' + sp + '&qty=' + s.n + (stop > 0 && stop !== sp ? '&stop=' + stop : ''));
+      return;
+    }
+    const side = st.form.side === 'short' ? 'S' : 'B';
     const c = F.contracts(Date.now())[0], entry = g('entry'), exit = g('exit'), qty = Math.round(g('qty'));
     if (!c || !(entry > 0)) return;
     const win = exit > 0 && (side === 'B' ? exit > entry : exit < entry), lose = exit > 0 && exit !== entry && !win;
