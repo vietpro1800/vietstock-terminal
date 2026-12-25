@@ -891,6 +891,8 @@ VST.auth.guard().then(function (ctx) {
       pmenu.setAttribute('role', 'menu');
       document.body.appendChild(pmenu);
       pmenu.addEventListener('click', function (e) {
+        const j = e.target.closest('button[data-jn]');
+        if (j) { pmenu.hidden = true; VST.nav.open('journal.html?symbol=' + encodeURIComponent(pmenu.dataset.sym) + '&side=' + j.dataset.jn + '&price=' + pmenu.dataset.v); return; }
         const b = e.target.closest('button[data-op]');
         if (!b) return;
         const a = PA.clean({ id: pmenu.dataset.sym + '-' + Date.now(), symbol: pmenu.dataset.sym, op: b.dataset.op, value: +pmenu.dataset.v, created: Date.now() });
@@ -911,6 +913,7 @@ VST.auth.guard().then(function (ctx) {
     pmenu.dataset.v = v;
     pmenu.innerHTML = '<div class="sym-menu-h">' + esc(sym) + ' · ' + esc(txt) + '</div>' +
       ops.map((op) => '<button type="button" role="menuitem" data-op="' + op + '">Báo khi giá ' + (op === 'gte' ? '≥ ' : '≤ ') + esc(txt) + '</button>').join('') +
+      (VST.universe && VST.universe.info && VST.universe.info[sym] ? '<button type="button" role="menuitem" data-jn="B">Ghi lệnh mua tại ' + esc(txt) + ' vào Nhật ký</button>' : '') +
       '<p class="chart-pmenu-msg dim"></p>';
     pmenu.hidden = false;
     const w = pmenu.offsetWidth, h = pmenu.offsetHeight;
