@@ -240,7 +240,8 @@ VST.auth.guard().then(function () {
     $('tmr-check').innerHTML = checkLine(groups);
     $('tmr-check').open = open;
     $('tmr-check').hidden = !state.check;
-    const html = groups.map((g) => {
+    const all = state.group === 'all', empty = all ? groups.filter((g) => !g.picks.length) : []; // Tất cả: tiêu chí trống gộp một dòng cuối bảng
+    const html = groups.filter((g) => empty.indexOf(g) < 0).map((g) => {
       const gr = state.recordBy && state.recordBy[g.id];
       const head = '<tr class="tmr-group"><th colspan="6">' + esc(g.label) +
         (g.total > g.picks.length ? ' <span class="dim">· ' + g.picks.length + '/' + g.total + ' mã</span>' : g.total ? ' <span class="dim">· ' + g.total + ' mã</span>' : '') +
@@ -258,7 +259,7 @@ VST.auth.guard().then(function () {
           '<td class="num" title="' + esc(p.parts ? E.PARTS.map((q) => q.label + ' ' + p.parts[q.id]).join(', ') : '') + '"><b>' + p.score + '</b></td>' +
           '<td class="dly-by"><span class="dly-tag' + (p.score >= E.RULE.top ? ' dly-buy" title="Điểm từ ' + E.RULE.top + ': nhóm hơn mức chung rõ nhất khi đo trên giá thật"' : '" title="Điểm dưới ' + E.RULE.top + ': đạt tiêu chí nhưng lợi thế mỏng hơn"') + '>' + esc(g.short) + '</span>' + laterTag(p) + (VST.earnings ? VST.earnings.tag(p.symbol, E.later(p)) : '') + (VST.corpEvents ? VST.corpEvents.tags(p.symbol) : '') + also + restNote(p.symbol, state.res.t) + ' ' + esc(VST.daily.joinReasons(p.reasons)) + alertBtn(p) + '</td></tr>';
       }).join('');
-    }).join('');
+    }).join('') + (empty.length && empty.length < groups.length ? '<tr class="tmr-none"><td colspan="6" class="dim small">Chưa có mã đạt: ' + empty.map((g) => esc(g.label) + (g.weak ? ' (' + g.weak + ' mã dưới ' + T.P.minEdge + ' điểm)' : '')).join(', ') + '.</td></tr>' : empty.length ? '<tr><td colspan="6" class="state-msg is-empty">Phiên này chưa có mã nào từ ' + T.P.minEdge + ' điểm đạt tiêu chí.</td></tr>' : '');
     $('tmr-picks').innerHTML = html || '<tr><td colspan="6" class="state-msg is-empty">Chưa có dữ liệu.</td></tr>';
     $('tmr-watch').disabled = !shownSymbols().length;
     if ($('tmr-alerts')) $('tmr-alerts').disabled = !shownSymbols().length;
