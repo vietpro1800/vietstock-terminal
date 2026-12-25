@@ -315,7 +315,40 @@
     return out.t ? out : null;
   }
 
+  // Sổ điểm mua các phiên gần đây, tính lại từ giá: mỗi phiên lấy tối đa opts.top mã điểm mua (điểm cao trước), mua giá mở cửa phiên sau, bán theo sellCheck (giá đóng cửa chạm luật thì bán giá mở cửa phiên kế, sớm nhất T+2).
+  // Mã đang giữ thì không mua thêm; bỏ mã mở cửa ở trần, bỏ Kiểm lại mở cao quá GAP. ret đã trừ phí 0,15% mua, 0,25% bán, trượt giá 0,1% mỗi chiều. mkt = trung bình các mã đủ điều kiện đi trong cùng thời gian.
+  // → [{ symbol, sector, kind, t (phiên báo), days (số phiên giữ), ret, mkt, score (điểm nay | null), open, soon (đã chạm luật, chờ bán phiên sau), why, outT }], mới nhất trước.
+  function ledger(pn, data, opts) {
+    const o = Object.assign({ sessions: 60, top: 10 }, opts || {}), days = pn.days.slice(-o.sessions - 1), out = [], busy = {}, COST = (0.999 * 0.9975) / (1.001 * 1.0015);
+    const idx = {}, at = {}; let lv = 1;
+    pn.days.forEach(function (d) { // chỉ số rổ: trung bình % đổi mỗi phiên của các mã được chấm
+      let s = 0, n = 0; pn.at.get(d).forEach(function (r) { if (Math.abs(r.f.r1) < 0.25) { s += r.f.r1; n++; } }); lv *= 1 + (n ? s / n : 0); idx[d] = lv;
+    });
+    const scoreOn = function (s, t) { const m = pn.at.get(vnDay(t)), r = m && m.get(s); return r ? r.score : null; };
+    const sorted = function (d) { const l = []; pn.at.get(d).forEach(function (r) { if (isBuy(r.kind)) l.push(r); }); return l.sort(function (a, b) { return b.score - a.score || b.f.avgValue - a.f.avgValue || (a.symbol < b.symbol ? -1 : 1); }).slice(0, o.top); };
+    days.forEach(function (d) {
+      sorted(d).forEach(function (r) {
+        const s = r.symbol, b = data.bars[s], k = r.i + 1;
+        if (busy[s] >= k || !b || k >= b.length || !(b[k].open > 0)) return;
+        const gap = b[k].open / b[r.i].close - 1;
+        if (r.kind === 'retest' && gap > GAP) return;
+        if (o.ceil && o.ceil(s, gap)) return;
+        const x = { symbol: s, sector: r.sector, kind: r.kind, t: r.time, open: true, soon: false, why: '', outT: 0 }; let j = k, end = -1;
+        for (j = k + 1; j < b.length; j++) {
+          if (Math.abs(b[j].close / b[j - 1].close - 1) > 0.25) return; // chia tách chưa điều chỉnh
+          const c = sellCheck(scoreOn(s, b[j].time), b[j].close / b[k].open - 1);
+          if (c.sell) { x.why = c.why; if (j + 1 < b.length) { end = j + 1; x.open = false; x.outT = b[end].time; } else x.soon = true; break; }
+        }
+        const last = end > 0 ? end : b.length - 1, d0 = vnDay(b[k].time), d1 = vnDay(b[last].time);
+        x.days = last - k + (end > 0 ? 0 : 1); x.ret = (end > 0 ? b[end].open : b[last].close) / b[k].open * COST - 1;
+        x.mkt = idx[d0] && idx[d1] ? idx[d1] / idx[d0] - 1 : null; x.score = scoreOn(s, b[b.length - 1].time);
+        busy[s] = end > 0 ? end : b.length; out.push(x);
+      });
+    });
+    return out.sort(function (a, b) { return (b.open ? 1 : 0) - (a.open ? 1 : 0) || (b.open ? b.t - a.t : b.outT - a.outT) || (b.score || 0) - (a.score || 0); });
+  }
+
   VST.edge = { WEIGHTS: WEIGHTS, PARTS: PARTS, RULE: RULE, FACTS: FACTS, FACT_YEARS: FACT_YEARS, DECILES: DECILES, KINDS: KINDS, series: series, rankOf: rankOf, scoreRows: scoreRows,
     panel: panel, kindOf: kindOf, vnDay: vnDay, reasons: reasons, latest: latest, picks: picks, recent: recent, factText: factText,
-    HOLD: HOLD, WALK: WALK, GAP: GAP, isBuy: isBuy, holdRows: holdRows, SELL: SELL, sellCheck: sellCheck, openCheck: openCheck };
+    HOLD: HOLD, WALK: WALK, GAP: GAP, isBuy: isBuy, holdRows: holdRows, SELL: SELL, sellCheck: sellCheck, openCheck: openCheck, ledger: ledger };
 })(typeof window !== 'undefined' ? window : globalThis);
