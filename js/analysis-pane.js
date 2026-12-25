@@ -21,6 +21,12 @@ window.VST = window.VST || {};
       this.cache = {};   // mã → { at, bars, r, error }
       this.token = 0;
       this.loading = false;
+      // Nút "Ghi lệnh mua" ở thẻ Rủi ro: mở Nhật ký lệnh với giá hiện tại và cắt lỗ gợi ý.
+      rootEl.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-an-log]');
+        if (!b || !VST.nav) return;
+        VST.nav.open('journal.html?symbol=' + encodeURIComponent(b.dataset.anLog) + '&side=B&price=' + b.dataset.price + '&stop=' + b.dataset.stop);
+      });
     }
 
     setVisible(v) {
@@ -105,7 +111,7 @@ window.VST = window.VST || {};
             '<div class="an-bar" role="meter" aria-valuemin="0" aria-valuemax="1" aria-valuenow="' + card.score +
               '" aria-label="Điểm ' + esc(card.label) + '"><i class="lv-' + lv + '" style="width:' + Math.round(card.score * 100) + '%"></i></div>' +
             (summary ? '<p class="an-verdict-line ' + VERDICT_CLASS[card.verdict] + '">' + esc(card.verdict) + '</p>' : '') +
-            '<p class="an-note">' + esc(card.note) + '</p>' +
+            '<p class="an-note">' + esc(card.note) + '</p>' + logBtn(symbol, card, r.price) +
             '</article>';
         }).join('') + '</div>' +
         '<p class="an-foot dim">Điểm 0–1 từ nến ngày VNDirect (chưa điều chỉnh chia tách/cổ tức). RỦI RO: điểm cao = rủi ro thấp. ' +
@@ -114,6 +120,13 @@ window.VST = window.VST || {};
     }
   }
 
+  // Chỉ cổ phiếu VN (Nhật ký lệnh ghi theo nghìn đồng như giá ở đây) và khi trang có VST.nav (trong khung).
+  function logBtn(symbol, card, price) {
+    const st = card.id === 'risk' && card.detail && card.detail.stop;
+    if (!st || !(st < price) || !VST.nav || !/^[A-Z0-9]{3}$/.test(symbol) || (VST.universe && VST.universe.info && !VST.universe.info[symbol])) return '';
+    const r2 = (v) => Math.round(v * 100) / 100;
+    return '<button type="button" class="btn btn-sm an-log" data-an-log="' + VST.escapeHtml(symbol) + '" data-price="' + r2(price) + '" data-stop="' + r2(st) + '" title="Mở Nhật ký lệnh, điền sẵn giá hiện tại và cắt lỗ gợi ý">Ghi lệnh mua, cắt lỗ ' + fmtNum(st, 2) + '</button>';
+  }
   function fmtNum(v, d) {
     return v.toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d });
   }
