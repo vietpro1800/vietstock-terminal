@@ -91,7 +91,8 @@
         <label class="form-field"><span>Mã cổ phiếu / phái sinh (tối đa 10, cách nhau bởi dấu phẩy hoặc khoảng trắng)</span>
           <input id="pp-f-symbols" class="input pp-upper" required placeholder="HPG, FPT, VN30F1M" title="Mã hoặc tên công ty, ngăn bằng dấu phẩy, ví dụ HPG, hoa phat, FPT" autocapitalize="characters" spellcheck="false">
           <small id="pp-f-deriv-hint" class="form-hint"></small></label>
-        <button id="pp-f-fromwatch" type="button" class="btn btn-sm pp-fromwatch" hidden title="Điền tối đa 10 mã đầu trong Danh mục theo dõi (Bảng giá, Đồ thị kỹ thuật)">★ Lấy từ Danh mục theo dõi</button>
+        <div class="pp-fill"><button id="pp-f-fromwatch" type="button" class="btn btn-sm pp-fromwatch" hidden title="Điền tối đa 10 mã đầu trong Danh mục theo dõi (Bảng giá, Đồ thị kỹ thuật)">★ Lấy từ Danh mục theo dõi</button>
+        <button id="pp-f-fromheld" type="button" class="btn btn-sm pp-fromwatch" hidden title="Điền tối đa 10 cổ phiếu đang nắm theo Nhật ký lệnh">● Lấy từ Mã đang nắm</button></div>
         <div class="pp-params">
           <label class="form-field"><span>Vốn ban đầu (đồng)</span>
             <input id="pp-f-capital" class="input" type="number" inputmode="numeric" min="1000000" step="1000000" required>
@@ -210,6 +211,7 @@
   <script src="js/contest.js?v=20270922"></script>
   <!-- contest-page.js phải nạp TRƯỚC paper-page.js: trong khung, guard() trả kết quả ngay nên paper-page gọi VST.contestPage khi các script sau chưa chạy -->
   <script src="js/contest-page.js?v=20270922"></script>
+  <script src="js/journal-holds.js?v=20270922"></script>
   <script src="js/paper-page.js?v=20270922"></script>
 </body>
 </html>
