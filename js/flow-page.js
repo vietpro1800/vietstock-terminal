@@ -465,8 +465,13 @@ VST.auth.guard().then(function (ctx) {
     if (!sec) state.sector = null;
     $('mf-back').hidden = !sec;
     $('mf-map-title').textContent = sec ? sec : 'Ô ngành';
+    // Mã đang nắm (Nhật ký lệnh) và mã trong Danh mục theo dõi: chấm ● / sao ★ trên ô mã, số mã đang nắm trên ô ngành.
+    const JH = VST.journalHolds, hm0 = JH && JH.get ? JH.get() || {} : {}, held = (sym) => !!hm0[sym];
+    const wl = VST.watchStore ? VST.watchStore.list() : [], watched = (sym) => wl.indexOf(sym) >= 0;
     if (!sec) {
       const list = v.agg.filter((g) => g.value > 0);
+      const heldBy = {};
+      v.items.forEach((it) => { if (held(it.sym)) (heldBy[it.sector] = heldBy[it.sector] || []).push(it.sym); });
       const rects = hm.squarify(list.map((g) => g.value), 0, 0, W, H);
       html = list.map(function (g, k) {
         const r = rects[k];
@@ -482,6 +487,8 @@ VST.auth.guard().then(function (ctx) {
             inner += '<span class="mf-nn ' + (g.net >= 0 ? 'buy' : 'sell') + '">NN ' + signTy(g.net) + '</span>';
           }
         }
+        const hs = heldBy[g.sector];
+        if (hs && mid) inner += '<i class="mf-held" title="Đang nắm theo Nhật ký lệnh: ' + esc(hs.join(', ')) + '">● ' + hs.length + '</i>';
         return '<div class="mf-tile hm-' + cls + '" data-sec="' + esc(g.sector) + '" style="' + box(r) + '">' + inner + '</div>';
       }).join('');
     } else {
@@ -493,7 +500,7 @@ VST.auth.guard().then(function (ctx) {
         const fs = Math.max(9, Math.min(24, r.w / (it.sym.length * 0.72 + 1.2), r.h / 2.6));
         let inner = '';
         if (r.w >= 24 && r.h >= 14) {
-          inner = '<b class="hm-sym" style="font-size:' + fs.toFixed(1) + 'px">' + it.sym + '</b>';
+          inner = '<b class="hm-sym" style="font-size:' + fs.toFixed(1) + 'px">' + it.sym + (held(it.sym) ? ' <i class="mf-mk" title="Đang nắm theo Nhật ký lệnh">●</i>' : watched(it.sym) ? ' <i class="mf-mk" title="Trong Danh mục theo dõi">★</i>' : '') + '</b>';
           if (r.h >= fs * 2.3 && r.w >= 40) inner += '<span class="hm-pct" style="font-size:' + Math.max(9, fs * 0.62).toFixed(1) + 'px">' +
             (it.pct == null ? '–' : fmtPct(it.pct)) + '</span>';
         }
