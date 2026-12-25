@@ -780,7 +780,11 @@
     log('số chiến lược có tín hiệu ở mã ≥ 80 tốt hơn ở mã < 50: ' + g[0] + '/' + g[1] + ' (trước mốc), ' + g[2] + '/' + g[3] + ' (từ mốc)');
   };
   // Mua ở điểm Kiểm lại rồi bán khi nào: so các cách bán (tín hiệu bán theo giá đóng cửa, bán giá mở cửa phiên sau, sớm nhất từ T+2), phí 0,6% cả vòng.
-  // foreign: khối ngoại mua bán ròng (VNDirect finfo /v4/foreigns). step=probe: dữ liệu có từ bao giờ, một mã nặng bao nhiêu.
+  // Khối ngoại mua ròng theo mã, có từ 30/08/2018: giữ trong IndexedDB của trình duyệt (mỗi mã một bản ghi { d: ngày, v: tỷ đồng }) để lần sau khỏi tải lại.
+  const FDB = { open: () => new Promise((ok, no) => { const r = indexedDB.open('vst-audit-foreign', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }),
+    all: (db) => new Promise((ok, no) => { const o = {}, r = db.transaction('f').objectStore('f').openCursor(); r.onsuccess = () => { const c = r.result; if (!c) return ok(o); o[c.key] = c.value; c.continue(); }; r.onerror = () => no(r.error); }),
+    put: (db, k, v) => new Promise((ok, no) => { const t = db.transaction('f', 'readwrite'); t.objectStore('f').put(v, k); t.oncomplete = () => ok(); t.onerror = () => no(t.error); }) };
+  // foreign: khối ngoại mua bán ròng (VNDirect finfo /v4/foreigns). step=load: tải các mã từng đủ thanh khoản từ 09/2018 (4 mã một lúc). step=probe: dữ liệu có từ bao giờ, một mã nặng bao nhiêu.
   M.foreign = async function (P, opts, log, tick, q) {
     const U = 'https://api-finfo.vndirect.com.vn/v4/foreigns?';
     if ((q.get('step') || 'probe') === 'probe') {
@@ -788,6 +792,12 @@
         const t = Date.now(); try { const r = await fetch(U + 'q=code:' + s + '&sort=tradingDate:asc&size=5000' + f), x = await r.text(), j = JSON.parse(x), d = j.data || []; const y = {}; d.forEach((o) => { const k = String(o.tradingDate).slice(0, 4); y[k] = y[k] || [0, 0]; y[k][0]++; if (+o.buyVal || +o.sellVal) y[k][1]++; }); log(s + ' ' + (f ? 'ít trường' : 'đủ trường') + ' | ' + r.status + ' | ' + d.length + ' bản ghi, tổng ' + j.totalElements + ' | ' + Math.round(x.length / 1024) + ' KB, ' + (Date.now() - t) + ' ms | ' + JSON.stringify(d[0])); log('   năm: số phiên, có giao dịch | ' + Object.keys(y).map((k) => k + ':' + y[k].join('/')).join(' ')); } catch (e) { log(s + ' lỗi ' + e.message); } await tick();
       }
       return;
+    }
+    if (q.get('step') === 'load') {
+      const db = await FDB.open(), have = await FDB.all(db), F0 = Date.UTC(2018, 8, 1) / 1000, need = P.syms.filter((s) => { if (have[s]) return false; const x = P.S[s]; let n = 0; x.bars.forEach((b, i) => { if (b.time >= F0 && x.ok[i]) n++; }); return n >= 60; });
+      log('đã có ' + Object.keys(have).length + ' mã, cần tải ' + need.length); let k = 0, bad = 0, done = 0;
+      const one = async () => { while (k < need.length) { const s = need[k++]; try { const r = await fetch(U + 'q=code:' + s + '&sort=tradingDate:asc&size=5000&fields=tradingDate,netVal'), j = await r.json(), l = (j.data || []).filter((o) => o.tradingDate); await FDB.put(db, s, { d: Int32Array.from(l, (o) => Math.floor(Date.parse(o.tradingDate + 'T00:00:00Z') / 86400000)), v: Float32Array.from(l, (o) => (+o.netVal || 0) / 1e9) }); done++; if (done % 50 === 0) log('… ' + done + '/' + need.length); } catch (e) { bad++; } } };
+      await Promise.all([one(), one(), one(), one()]); log('tải xong ' + done + ' mã, lỗi ' + bad);
     }
   };
   M.exit = async function (P, opts, log, tick, q) {
@@ -958,6 +968,21 @@
           if (q.get('money') === '20') {
             const buy = (r) => (r.kind === 'retest' || (r.f.brk20 > 0 && r.score >= 80)) && r.prio >= 50, W = [['không đổi mã', null], ['đổi mã dưới 75 điểm hoặc lỗ trên 5%', (c) => c.sc < 75 || c.g < -0.05], ['đổi mã dưới 80 điểm', (c) => c.sc < 80], ['đổi mã dưới 90 điểm', (c) => c.sc < 90], ['đổi mã lỗ trên 3%', (c) => c.g < -0.03], ['đổi mã nắm trên 20 phiên, lãi dưới 3%', (c) => c.h > 20 && c.g < 0.03], ['đổi mã lãi trên 10%', (c) => c.g > 0.1], ['đổi mã bất kỳ, điểm thấp trước', () => true]];
             for (const n of [10, 5]) for (const w of W) await run('nắm ' + n + ', ' + w[0], buy, EX, n, w[1] ? { late: 2, swap: w[1] } : { late: 2 });
+            return;
+          }
+          // money=25 (chạy mode=foreign&step=load trước, dùng from=2018-10-15): khối ngoại mua ròng 5, 20 phiên có tách được điểm mua tốt và kém không.
+          if (q.get('money') === '25') {
+            const FR = await FDB.all(await FDB.open()), FX = {}; log('có số khối ngoại của ' + Object.keys(FR).length + ' mã');
+            Object.keys(FR).forEach((s) => { const m = new Map(), x = FR[s]; for (let i = 0; i < x.d.length; i++) m.set(x.d[i], i); FX[s] = { m: m, v: x.v }; });
+            const fr = (r, n) => { const x = FX[r.symbol], i = x && x.m.get(A.day(r.time)); if (i == null || i < n) return null; let t = 0; for (let j = i - n + 1; j <= i; j++) t += x.v[j]; return t * 1e9 / (n * (r.f.avgValue || 1e18)); }; // phần GTGD bình quân mà khối ngoại mua ròng
+            const buy = (r) => r.kind === 'retest' || (r.f.brk20 > 0 && r.score >= 80), good = (r) => buy(r) && r.prio >= 50;
+            // So với cả rổ sau 10, 20 phiên, theo nhóm mua ròng 5 và 20 phiên.
+            const ret = (r, h) => { const b = bars[r.symbol]; return r.i + h < b.length && b[r.i + 1].open > 0 ? b[r.i + h].close / b[r.i + 1].open - 1 : null; };
+            const G5 = {}, put = (k, z, d, y) => { const g = (G5[k] = G5[k] || [{}, {}])[z]; (g[d] = g[d] || []).push(y); };
+            for (const d of pn.days) { const l = []; pn.at.get(d).forEach((r) => { if (r.time >= opts.from) l.push(r); }); if (!l.length) continue; for (const h of [10, 20]) { const y = l.map((r) => ret(r, h)), ok = y.filter((v) => v != null && Math.abs(v) < 1), mk = ok.length ? mean(ok) : 0, z = l[0].time >= opts.cut ? 1 : 0; l.forEach((r, i) => { if (y[i] == null || Math.abs(y[i]) >= 1) return; for (const n of [5, 20]) { const f = fr(r, n); if (f == null) continue; const c = f < -0.1 ? '1 bán ròng trên 10%' : f < -0.02 ? '2 bán ròng 2–10%' : f <= 0.02 ? '3 gần như không' : f <= 0.1 ? '4 mua ròng 2–10%' : '5 mua ròng trên 10%'; put('mọi mã | ' + n + ' phiên | ' + c + ' | sau ' + h, z, d, y[i] - mk); if (r.score >= 80) put('từ 80 điểm | ' + n + ' phiên | ' + c + ' | sau ' + h, z, d, y[i] - mk); if (good(r)) put('điểm mua | ' + n + ' phiên | ' + c + ' | sau ' + h, z, d, y[i] - mk); } }); } }
+            log('nhóm | hơn rổ TB % (số lượt) học | kiểm chứng'); Object.keys(G5).sort().forEach((k) => log(k + ' | ' + G5[k].map((g) => { const a = Object.keys(g).map((d) => mean(g[d])), n = Object.keys(g).reduce((t, d) => t + g[d].length, 0); return a.length ? pc(mean(a)) + ' (' + n + ', t' + f1(A.tstat(a) / Math.sqrt(10)) + ')' : '-'; }).join(' | '))); await tick();
+            for (const n of [5, 20]) for (const v of [['mua ròng', (f) => f > 0.02], ['không mua ròng', (f) => f <= 0.02], ['bán ròng', (f) => f < -0.02]]) await run('điểm mua, khối ngoại ' + n + ' phiên ' + v[0], (r) => { if (!good(r)) return false; const f = fr(r, n); return f != null && v[1](f); }, EX, 10, { late: 2 });
+            await run('mọi điểm mua', good, EX, 10, { late: 2 });
             return;
           }
           // money=24: mua một lần hay mua từng phần (mua thêm khi lãi, hoặc bình quân khi lỗ).
