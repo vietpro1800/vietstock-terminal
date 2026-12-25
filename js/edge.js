@@ -359,13 +359,16 @@
   // Trước 2022 cùng chiều: 70–74 điểm 61 | 1,4; lỗ trên 5% 64 | 1,3; từ 90 điểm 11 | 8,9; mọi ngày 23 | 6,6.
   const LEFT = { s70: [59, 0.6], loss5: [60, -0.4], s90: [9, 4.3], all: [20, 3.3] };
   // Danh mục 10 mã đã đầy mà có điểm mua mới (mode=exit&what=port&money=20, chạy 26/12/2026), bán bớt để đổi: [% mỗi năm từ 2014, từ 2022]. 5 mã cũng cùng chiều.
-  const SWAP = { none: [22.1, 8.0], weak: [21.1, 6.1], s90: [12.7, -3.1], win10: [15.3, 0.3], any: [-0.1, -17.9] };
+  const SWAP = { none: [21.4, 6.8], weak: [21.2, 5.8], s90: [12.3, -4.3], win10: [15.1, 0.0], any: [-0.3, -17.5] }; // seeds=24
   // Chỉ mua khi các điểm mua đã bán xong trong 40 phiên trước lãi (good) hoặc lỗ (bad) trung bình (money=21, chạy 26/12/2026): [% mỗi năm từ 2014, từ 2022]. 20 và 60 phiên cũng không cho thấy nên nghỉ.
   const STREAK = { good: [19.4, 6.7], bad: [10.0, 6.5] };
-  // Luật bán theo điểm cộng thêm mức chốt lời cố định (mode=exit&what=port&money=22, chạy 26/12/2026): [% mỗi năm từ 2014, từ 2022]. Mức cắt lỗ 3 đến 15% hay không cắt đều trong 5,7 đến 8,0 từ 2022, chỉ khác nhau cỡ may rủi.
-  const TAKE = { none: [22.1, 8.0], t40: [23.0, 8.1], t20: [19.3, 5.8], t10: [16.1, 2.8], t6: [12.7, -1.8], t6s3: [7.9, -7.5], trail7: [18.7, 0.9], trail10: [20.7, 4.5] };
-  const takeText = 'Đừng chốt lời sớm: danh mục thử từ 2022 lãi 8,0% mỗi năm khi bán theo điểm; thêm mức chốt lời 10% thì còn 2,8%, chốt 6% thì lỗ 1,8%, chốt 6% kèm cắt lỗ 3% thì lỗ 7,5%. Cắt lỗ ở mức nào từ 3 đến 15% gần như ngang nhau.';
-  const nearSellText = 'Đo từ 2022, mã sắp chạm luật bán có ' + LEFT.s70[0] + '% số lần phải bán trong 5 phiên và tính tới lúc bán gần như không lãi thêm, còn mã từ 90 điểm trung bình lãi thêm ' + String(LEFT.s90[1]).replace('.', ',') + '%. Dù vậy bán sớm để đổi sang mã mới không lợi hơn: danh mục thử lãi 6,1% mỗi năm, còn đợi chạm luật mới bán lãi 8,0%.';
+  // Luật bán theo điểm cộng thêm mức chốt lời cố định (mode=exit&what=port&money=22, chạy 26/12/2026): [% mỗi năm từ 2014, từ 2022]. Mức cắt lỗ 3 đến 15% hay không cắt đều trong 5,1 đến 7,3 từ 2022, chỉ khác nhau cỡ may rủi.
+  const TAKE = { none: [21.4, 6.8], t40: [22.2, 6.9], t20: [19.2, 5.5], t10: [15.7, 2.1], t6: [12.3, -1.4], t6s3: [7.7, -7.4], trail7: [18.6, 0.7], trail10: [20.5, 4.1] }; // seeds=24
+  const takeText = 'Đừng chốt lời sớm: danh mục thử từ 2022 lãi 6,8% mỗi năm khi bán theo điểm; thêm mức chốt lời 10% thì còn 2,1%, chốt 6% thì lỗ 1,4%, chốt 6% kèm cắt lỗ 3% thì lỗ 7,4%. Cắt lỗ ở mức nào từ 3 đến 15% gần như ngang nhau.';
+  // Số mã nên nắm (money=23, 24 lần bốc): [lãi % mỗi năm từ 2022, thấp nhất, cao nhất, sụt sâu nhất trung bình %, tệ nhất %]. Lãi chênh nhau trong mức may rủi, mức sụt thì khác rõ.
+  const SLOTS = { 1: [10.5, -8.0, 36.2, 39, 66], 2: [10.1, -1.9, 25.0, 28, 43], 3: [9.2, -0.1, 19.9, 26, 42], 5: [8.0, -0.1, 15.1, 20, 33], 7: [7.1, 1.9, 15.7, 20, 26], 10: [6.8, 1.9, 12.0, 20, 24], 15: [6.3, 1.0, 10.2, 20, 24], 20: [4.6, 2.2, 6.6, 22, 26] };
+  const slotsText = 'Nên chia vốn cho 5 đến 10 mã: đo từ 2022, danh mục có lúc sụt trung bình 20%, còn dồn vào 1 mã thì sụt 39%, lần xấu nhất 66%. Lãi trung bình không chênh rõ.';
+  const nearSellText = 'Đo từ 2022, mã sắp chạm luật bán có ' + LEFT.s70[0] + '% số lần phải bán trong 5 phiên và tính tới lúc bán gần như không lãi thêm, còn mã từ 90 điểm trung bình lãi thêm ' + String(LEFT.s90[1]).replace('.', ',') + '%. Dù vậy bán sớm để đổi sang mã mới không lợi hơn: danh mục thử lãi 5,8% mỗi năm, còn đợi chạm luật mới bán lãi 6,8%.';
   // Còn giữ được nhưng sắp chạm luật bán (điểm 70–74 hoặc lỗ 5–7%) → câu ngắn | ''. Chỉ để ý sớm, chưa phải lúc bán.
   function sellNear(score, pnl) {
     if (sellCheck(score, pnl).sell) return '';
@@ -461,5 +464,5 @@
 
   VST.edge = { LIVE: LIVE, NEAR: NEAR, nearText: nearText, story: story, storyKind: storyKind, STORY: STORY, addMore: addMore, WEIGHTS: WEIGHTS, PARTS: PARTS, RULE: RULE, FACTS: FACTS, FACT_YEARS: FACT_YEARS, DECILES: DECILES, KINDS: KINDS, series: series, rankOf: rankOf, scoreRows: scoreRows, prioRows: prioRows, PRIO: PRIO, SETUP_SELL: SETUP_SELL, soldOf: soldOf, later: later, prioWhy: prioWhy,
     panel: panel, scoreHistory: scoreHistory, kindOf: kindOf, vnDay: vnDay, reasons: reasons, latest: latest, picks: picks, recent: recent, factText: factText,
-    HOLD: HOLD, WALK: WALK, GAP: GAP, isBuy: isBuy, holdRows: holdRows, SELL: SELL, sellCheck: sellCheck, sellNear: sellNear, LEFT: LEFT, SWAP: SWAP, STREAK: STREAK, TAKE: TAKE, takeText: takeText, nearSellText: nearSellText, openCheck: openCheck, ledger: ledger };
+    HOLD: HOLD, WALK: WALK, GAP: GAP, isBuy: isBuy, holdRows: holdRows, SELL: SELL, sellCheck: sellCheck, sellNear: sellNear, LEFT: LEFT, SWAP: SWAP, STREAK: STREAK, TAKE: TAKE, takeText: takeText, SLOTS: SLOTS, slotsText: slotsText, nearSellText: nearSellText, openCheck: openCheck, ledger: ledger };
 })(typeof window !== 'undefined' ? window : globalThis);
