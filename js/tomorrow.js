@@ -298,7 +298,37 @@
     return out;
   }
 
+  // Lưu danh sách mã của từng phiên (theo ngày VN của nến chốt t), giữ keep phiên gần nhất, mỗi phiên tối đa 40 mã.
+  function rememberPicks(hist, t, syms, keep) {
+    const ok = (x) => x && isFinite(x.t) && Array.isArray(x.syms);
+    const list = (Array.isArray(hist) ? hist.filter(ok) : []).filter((x) => vnDay(x.t) !== vnDay(t));
+    if (t && Array.isArray(syms) && syms.length) list.push({ t: t, syms: syms.filter((x) => typeof x === 'string').slice(0, 40) });
+    list.sort((a, b) => a.t - b.t);
+    return list.slice(-(keep || 20));
+  }
+  // Danh sách của phiên gần nhất trước phiên t: mỗi mã đi được bao nhiêu % từ giá đóng cửa phiên đó tới nến cuối trong bars.
+  // → { t, rows: [{ symbol, chg }] (cao xuống thấp), avg, up, n } hoặc null khi chưa có danh sách cũ / chưa có phiên mới.
+  function followUp(hist, bars, t) {
+    const prev = (Array.isArray(hist) ? hist : []).filter((x) => x && vnDay(x.t) < vnDay(t)).sort((a, b) => b.t - a.t)[0];
+    if (!prev) return null;
+    const rows = [];
+    prev.syms.forEach(function (sym) {
+      const b = bars && bars[sym];
+      if (!b || !b.length) return;
+      let i0 = -1;
+      for (let i = b.length - 1; i >= 0; i--) { const d = vnDay(b[i].time); if (d === vnDay(prev.t)) { i0 = i; break; } if (d < vnDay(prev.t)) break; }
+      const last = b[b.length - 1];
+      if (i0 < 0 || !(b[i0].close > 0) || last.time <= b[i0].time) return;
+      rows.push({ symbol: sym, chg: last.close / b[i0].close - 1 });
+    });
+    if (!rows.length) return null;
+    rows.sort((a, b) => b.chg - a.chg);
+    return { t: prev.t, rows: rows, n: rows.length, up: rows.filter((r) => r.chg > 0).length, avg: rows.reduce((a, r) => a + r.chg, 0) / rows.length };
+  }
+
   VST.tomorrow = {
+    rememberPicks: rememberPicks,
+    followUp: followUp,
     P: P,
     SETUPS: SETUPS,
     closedBars: closedBars,

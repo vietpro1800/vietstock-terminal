@@ -173,3 +173,19 @@
     process.exitCode = failed.length ? 1 : 0;
   }
 })();
+
+// rememberPicks / followUp: danh sách phiên trước đi bao nhiêu % tới nến cuối
+{
+  const T = globalThis.VST.tomorrow, D0 = Date.UTC(2026, 11, 21) / 1000 - 7 * 3600, DAYS = 86400;
+  let h = T.rememberPicks([], D0, ['AAA', 'BBB', 'CCC'], 20);
+  h = T.rememberPicks(h, D0, ['AAA', 'BBB'], 20); // cùng ngày: thay
+  if (h.length !== 1 || h[0].syms.length !== 2) throw new Error('remember same day');
+  const mk = (c) => c.map((v, i) => ({ time: D0 + i * DAYS, open: v, high: v, low: v, close: v, volume: 1 }));
+  const bars = { AAA: mk([10, 11, 12]), BBB: mk([20, 19, 18]) };
+  const f = T.followUp(h, bars, D0 + 2 * DAYS);
+  if (!f || f.n !== 2 || f.up !== 1 || f.rows[0].symbol !== 'AAA' || Math.abs(f.rows[0].chg - 0.2) > 1e-9 || Math.abs(f.avg - 0.05) > 1e-9) throw new Error('followUp ' + JSON.stringify(f));
+  if (T.followUp(h, bars, D0) !== null) throw new Error('followUp same day');
+  h = T.rememberPicks(h, D0 + DAYS, ['CCC'], 1);
+  if (h.length !== 1 || h[0].syms[0] !== 'CCC') throw new Error('remember keep');
+  console.log('followUp ok');
+}
