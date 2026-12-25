@@ -461,7 +461,7 @@
       const b = data.bars[r.symbol], k = r.i + 1;
       if (!isBuy(r.kind) || !b || k !== b.length - 1 || !(b[k].open > 0)) return;
       out.t = Math.max(out.t, r.time);
-      const x = { symbol: r.symbol, score: r.score, gap: b[k].open / b[r.i].close - 1, now: b[k].close / b[k].open - 1 }; x.w = x.gap > OPEN.wait ? 1 : x.gap < -OPEN.wait ? -1 : 0;
+      const x = { symbol: r.symbol, score: r.score, kind: r.kind, prio: r.prio, gap: b[k].open / b[r.i].close - 1, now: b[k].close / b[k].open - 1 }; x.w = x.gap > OPEN.wait ? 1 : x.gap < -OPEN.wait ? -1 : 0;
       (r.kind === 'retest' && x.gap > GAP ? out.skip : out.ok).push(x);
     });
     const cmp = function (a, b) { return b.score - a.score; }; out.ok.sort(cmp); out.skip.sort(cmp);
