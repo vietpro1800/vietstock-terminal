@@ -948,6 +948,16 @@
             for (const n of [10, 5]) for (const w of W) await run('nắm ' + n + ', ' + w[0], buy, EX, n, w[1] ? { late: 2, swap: w[1] } : { late: 2 });
             return;
           }
+          // money=21: kết quả các điểm mua vừa rồi có cho biết lúc nào nên mua tiếp, lúc nào nên nghỉ không. Mỗi điểm mua là một lệnh riêng, bán theo luật; phiên d chỉ nhìn các lệnh đã bán xong trước d.
+          if (q.get('money') === '21') {
+            const buy = (r) => (r.kind === 'retest' || (r.f.brk20 > 0 && r.score >= 80)) && r.prio >= 50, dl = [], di2 = {}, CL = []; pt.forEach((m, k) => dl.push(k)); dl.sort((x, y) => x - y); dl.forEach((k, i) => { di2[k] = i; CL.push([]); });
+            for (const s of P.syms) { const b = bars[s]; let i = 0; while (i < b.length - 4) { const m0 = pt.get(A.day(b[i].time)), r = m0 && m0.get(s); if (!r || !buy(r) || !(b[i + 1].open > 0)) { i++; continue; } const e = b[i + 1].open; let out = 0; for (let j = i + 1; j < b.length - 1; j++) { if (Math.abs(b[j].close / b[j - 1].close - 1) > 0.25) break; if (j < i + 3) continue; const pm = pt.get(A.day(b[j].time)), w = pm && pm.get(s); if ((w && w.score < 70) || b[j].close < e * 0.93) { out = j + 1; break; } } if (!out) { i += 3; continue; } const k = di2[A.day(b[out].time)]; if (k != null) CL[k].push(b[out].open / e * 0.9945 - 1); i = out; } }
+            const past = {}; for (const n of [20, 40, 60]) { past[n] = {}; dl.forEach((k, i) => { let u = 0, c = 0, w = 0; for (let j = Math.max(0, i - n); j < i; j++) CL[j].forEach((v) => { u += v; c++; if (v > 0) w++; }); past[n][k] = c >= 5 ? [u / c, w / c] : null; }); }
+            const g = (n, f) => (r) => { if (!buy(r)) return false; const v = past[n][A.day(r.time)]; return !!v && f(v); };
+            await run('mua mọi lúc', buy, EX, 10, { late: 2 });
+            for (const n of [20, 40, 60]) for (const v of [['lãi TB trên 0', (x) => x[0] > 0], ['lãi TB dưới 0', (x) => x[0] <= 0], ['lãi TB dưới −3%', (x) => x[0] <= -0.03]]) await run(n + ' phiên trước ' + v[0], g(n, v[1]), EX, 10, { late: 2 });
+            return;
+          }
           // money=19: đang nắm một điểm mua thì điểm và lãi lỗ hiện tại báo trước việc chạm luật bán ra sao: tỷ lệ chạm trong 1, 3, 5 phiên và lãi còn lại từ giờ tới lúc bán.
           if (q.get('money') === '19') {
             const C = {}, put = (k, z, d, y) => { const c = (C[k] = C[k] || [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0]])[z]; c[0]++; [1, 3, 5].forEach((n, i) => { if (d <= n) c[i + 1]++; }); c[4] += y; }; let c19 = 0;
