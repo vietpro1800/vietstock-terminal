@@ -16,6 +16,8 @@ assert.deepStrictEqual([K(150, 100, 110, 100), K(105, 100, 130, 100), K(70, 100,
   assert.strictEqual(R.rank('AAA'), 1, 'chưa có số thì không đổi thứ tự');
   await R.load(); assert.strictEqual(n, 6); await R.load(); assert.strictEqual(n, 6);
   assert.deepStrictEqual(['AAA', 'BBB', 'CCC', 'X01', 'HPG'].map(R.rank), [0, 3, 0, 1, 1]);
+  const day = (q, n) => Date.parse(q + 'T00:00:00Z') / 1000 + n * 86400;
+  assert.deepStrictEqual([R.accOn('AAA', day(qs[0], 32)), R.accOn('AAA', day(qs[0], 10)), R.accOn('CCC', day(qs[0], 10)), R.accOn('BBB', day(qs[0], 32)), R.accOn('AAA', day(qs[1], 10)), R.accOn('CCC', day(qs[1], 300))], [true, true, true, false, null, null], 'theo số đã có lúc đó');
   assert.strictEqual(R.info('CCC').q, qs[1], 'chưa có quý mới thì dùng quý trước');
   assert.ok(/Lãi quý tăng nhanh dần/.test(R.tag('AAA')) && /Lãi quý giảm 40%/.test(R.tag('BBB')) && R.tag('X01') === '' && R.tag('HPG') === '');
   assert.ok(/lãi 150 tỷ, tăng 50% so cùng kỳ, nhanh hơn quý trước \(tăng 10%\)\./.test(R.text('AAA')), R.text('AAA'));

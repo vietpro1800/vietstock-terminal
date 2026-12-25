@@ -1,7 +1,7 @@
 // P/E mới nhất của mọi mã (VST.peRank): mã rẻ hay đắt so với cả thị trường.
 // Nguồn: API finfo VNDirect /v4/ratios (itemCode 51006 = P/E theo ngày), một lệnh cho cả thị trường, nhớ 12 giờ; ngày nghỉ thì lùi dần.
 //   load() → Promise<{ MÃ: P/E }> (lỗi mạng: bản cũ hoặc {}, không ném lỗi); info(mã) → { pe, pos, med, day } | null (pos: phần mã có lãi rẻ hơn mã này, 0–1; null khi P/E âm);
-//   cheap(mã) → true (rẻ hơn mức giữa) | false (đắt hơn, hoặc đang lỗ) | null (chưa có số); text(mã) câu đủ.
+//   cheap(mã) → true (rẻ hơn mức giữa) | false (đắt hơn, hoặc đang lỗ) | null (chưa có số); text(mã) câu đủ; past(t0, t1) rồi cheapOn(mã, t) = cheap ở phiên trước đây.
 // Đo trên giá thật từ 2018 (tests/strategy-research.js, money=26&val=1|2|3): P/E mỗi cuối tháng, chỉ dùng số đã có trước ngày mua. Xem FACT.
 (function (root) {
   'use strict';
@@ -53,6 +53,29 @@
     return { pe: pe, pos: pe > 0 ? lo / l.length : null, med: med, day: mem.day };
   }
   const cheap = function (s) { const x = info(s); return !x ? null : x.pos != null && x.pos < 0.5; };
+  // P/E rẻ hơn mức giữa ở thời điểm trước đây, theo số cuối tháng liền trước (đúng cách đã đo). past(ngày đầu, ngày cuối, giây) tải các tháng cần, nhớ lâu dài vì số cũ không đổi; lỗi mạng thì bỏ tháng đó.
+  const KEY2 = 'vst.perank.past.v1'; let old = null;
+  const monthOf = function (t) { const d = new Date((t + 7 * 3600) * 1000); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 0)).toISOString().slice(0, 10); }; // ngày cuối tháng trước
+  async function past(t0, t1) {
+    if (!old) { try { old = JSON.parse(localStorage.getItem(KEY2)) || {}; } catch (e) { old = {}; } }
+    const need = []; for (let t = t0; ; t = Math.min(t + 20 * 86400, t1)) { const m = monthOf(t); if (need.indexOf(m) < 0) need.push(m); if (t >= t1) break; }
+    let fresh = false;
+    await Promise.all(need.map(async function (m) {
+      if (old[m]) return;
+      try {
+        for (let k = 0; k < 12; k++) {
+          const t = Date.parse(m + 'T00:00:00Z') - k * 86400000, w = new Date(t).getUTCDay(); if (w === 0 || w === 6) continue;
+          const o = await get(iso(t)); if (Object.keys(o).length < 300) continue;
+          const x = wrap({ map: o }), med = x.sorted[x.sorted.length >> 1];
+          old[m] = Object.keys(o).filter(function (s) { return o[s] > 0 && o[s] < med; }).join(','); fresh = true; return;
+        }
+      } catch (e) { /* bỏ tháng này */ }
+    }));
+    if (fresh) { Object.keys(old).sort().slice(0, -6).forEach(function (m) { delete old[m]; }); try { localStorage.setItem(KEY2, JSON.stringify(old)); } catch (e) { /* đầy bộ nhớ */ } }
+    return need.filter(function (m) { return old[m]; }).length;
+  }
+  const sets = {};
+  const cheapOn = function (s, t) { const m = monthOf(t), l = old && old[m]; if (!l) return null; if (!sets[m]) { sets[m] = {}; l.split(',').forEach(function (x) { sets[m][x] = 1; }); } return !!sets[m][s]; };
   const n1 = function (v) { return v.toLocaleString('vi-VN', { maximumFractionDigits: 1 }); };
   function text(s) {
     const x = info(s); if (!x) return '';
@@ -61,5 +84,5 @@
   }
   // Câu số đo cho mã vừa đắt vừa không tăng nhanh dần (poor) và mã còn lại.
   const factText = 'Đo từ 2022: điểm mua đắt hơn mức giữa mà lãi quý không tăng nhanh dần thì +' + n1(FACT.poor.port) + '% mỗi năm, các điểm mua còn lại +' + n1(FACT.fine.port) + '%. Bỏ ngân hàng thì chênh lệch mỏng hơn: +' + n1(FACT.poor.nobank) + '% và +' + n1(FACT.fine.nobank) + '%.';
-  VST.peRank = { load: load, info: info, cheap: cheap, text: text, factText: factText, FACT: FACT };
+  VST.peRank = { load: load, info: info, cheap: cheap, past: past, cheapOn: cheapOn, text: text, factText: factText, FACT: FACT };
 })(typeof window !== 'undefined' ? window : globalThis);

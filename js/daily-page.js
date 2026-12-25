@@ -126,8 +126,12 @@ VST.auth.guard().then(function (ctx) {
       renderMarket(ms);
       renderFollow(res, loaded);
       renderOpen(live ? E.openCheck(pn, data) : null);
-      state.sellCtx = { pn: pn, data: data, live: live }; renderSell(); renderLedger(pn, data);
-      renderCheck(E.recent(pn, data, H, (r) => E.isBuy(r.kind) ? [r.kind, 'buy'] : r.kind ? [r.kind] : []));
+      state.sellCtx = { pn: pn, data: data, live: live }; renderSell();
+      const old = () => { renderLedger(pn, data); renderCheck(E.recent(pn, data, H, (r) => E.isBuy(r.kind) ? [r.kind, 'buy'] : r.kind ? [r.kind] : [])); };
+      // Điểm mua Rẻ, lãi tăng tốc ở các phiên trước cần P/E cuối tháng lúc đó: tải xong mới vẽ sổ, mất mạng thì sổ chỉ có hai điểm mua theo giá.
+      const at = (k) => { let t = 0; pn.at.get(pn.days[k]).forEach((r) => { t = Math.max(t, r.time); }); return t; };
+      if (VST.peRank && VST.peRank.past && VST.earnings) VST.peRank.past(at(0), at(pn.days.length - 1)).catch(() => 0).then(() => { if (E.markCheap(pn) && live) renderOpen(E.openCheck(pn, data)); old(); });
+      else old();
       if (VST.corpEvents) VST.corpEvents.load().then(() => { if (state.picks) renderRows(state.picks); renderSell(); });
       setStatus('ok', 'Đã lọc lúc ' + clock(new Date()));
     } catch (e) {
@@ -289,8 +293,9 @@ VST.auth.guard().then(function (ctx) {
 
   // Tách mã nên để sau, và kết quả từ khi chốt luật (E.LIVE): chỉ phần này là giá mà luật chưa từng được chỉnh theo.
   function ledSplit(l, avg) {
-    const a = l.filter((x) => !x.late), b = l.filter((x) => x.late), v = l.filter((x) => x.t >= E.LIVE), one = (k) => '<b>' + pct(avg(k, 'ret')) + '</b>';
+    const c = l.filter((x) => x.kind === 'cheap'), a = l.filter((x) => !x.late), b = l.filter((x) => x.late), v = l.filter((x) => x.t >= E.LIVE), one = (k) => '<b>' + pct(avg(k, 'ret')) + '</b>';
     return (a.length && b.length ? ' Bỏ mã Để sau: ' + a.length + ' lần, trung bình ' + one(a) + '; riêng mã Để sau: ' + b.length + ' lần, ' + one(b) + '.' : '') +
+      (c.length ? ' Riêng điểm mua ' + esc(E.KINDS.cheap.short) + ': ' + c.length + ' lần, ' + one(c) + '; loại này tính theo P/E cuối tháng trước và lãi quý đã qua hạn công bố lúc đó.' : '') +
       (v.length === l.length ? ' Tất cả đều báo sau khi chốt luật ngày 26/12/2026.' : v.length ? ' Từ khi chốt luật ngày 26/12/2026: ' + v.length + ' lần, trung bình ' + one(v) + ', cả rổ ' + pct(avg(v, 'mkt')) + '. Đây mới là kết quả đáng tin nhất, vì luật không được chỉnh theo các phiên này.'
         : ' Luật chốt ngày 26/12/2026, nên các phiên sau ngày đó mới là phép thử thật; chưa có lần nào.');
   }
