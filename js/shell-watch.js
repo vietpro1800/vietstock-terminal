@@ -90,6 +90,17 @@
 
   if (VST.journalHolds) VST.journalHolds.onChange(function () { render(); });
 
+  // "Theo dõi từ dd/mm/yyyy" khi biết ngày thêm mã (VST.watchStore.since, js/watch-store.js); danh mục nổi chỉ có 10 phiên nên không tính %.
+  let sinceMap = null, sinceAt = 0;
+  function sinceTip(sym) {
+    const WS = VST.watchStore;
+    if (!WS || !WS.since) return '';
+    if (!sinceMap || Date.now() - sinceAt > 5000) { sinceMap = WS.since(); sinceAt = Date.now(); }
+    const t = sinceMap[sym];
+    if (!(t > 0)) return '';
+    const d = new Date(t + 7 * 3600000), p = (n) => String(n).padStart(2, '0');
+    return 'Theo dõi từ ' + p(d.getUTCDate()) + '/' + p(d.getUTCMonth() + 1) + '/' + d.getUTCFullYear();
+  }
   function render() {
     if (!box) return;
     const body = box.querySelector('tbody');
@@ -103,7 +114,7 @@
     if (cnt) cnt.textContent = rs.length ? '(' + rs.length + (rs.length >= MAX - 10 ? '/' + MAX : '') + ')' : '';
     body.innerHTML = rs.length ? rs.map(function (r) {
       const d = r.price != null && r.price >= 1000 ? 0 : 2, c = rowCls(r);
-      const cn = VST.companyNames && VST.companyNames.get(r.symbol);
+      const cn0 = VST.companyNames && VST.companyNames.get(r.symbol), st = sinceTip(r.symbol), cn = [cn0, st].filter(Boolean).join('\n');
       const JH = VST.journalHolds, hb = JH && JH.get() && JH.badge(r.symbol, r.price);
       return '<tr data-sym="' + esc(r.symbol) + '" tabindex="0"><td class="swl-s"' + (cn ? ' title="' + esc(cn) + '"' : '') + '>' + esc(r.symbol) +
         (hb ? ' <i class="wl-held ' + (hb.up ? 'up' : 'down') + '" title="' + esc(hb.tip) + '" aria-label="' + esc(hb.tip) + '">●</i>' : '') + '</td>' +
