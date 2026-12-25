@@ -41,7 +41,7 @@ assert(all.length > 1 && all.every((t) => t.m > t.k));
   await A.strategies(P, VST.backtest.STRATEGIES, ['maCross', 'relStrength', 'rsi'], { from: 0, cut: cut }, (s) => lines.push(s), async () => {});
   assert.strictEqual(lines.length, 3);
   const q = { get: () => null };
-  for (const m of Object.keys(A.modes)) if (m !== 'strat') await A.modes[m](P, { from: b[60].time, cut: cut, train: 1, w: { hi250: 1, atr: -1 }, rows: [{ n: 'thử', c: [['pr', 0.5, 2], ['#r1', 0, 0.5]] }, { n: 'thử 2', c: [['mk50', 0, 9], ['brk20', -1, 9], ['sb', 0, 20]] }] }, (s) => lines.push(s), async () => {}, { get: (k) => (k === 'ids' ? 'maCross,turtle1' : null) });
+  for (const m of Object.keys(A.modes)) if (m !== 'strat') await A.modes[m](P, { from: b[60].time, cut: cut, train: 1, w: { hi250: 1, atr: -1 }, rows: [{ n: 'thử', c: [['pr', 0.5, 2], ['#r1', 0, 0.5]] }, { n: 'thử 2', c: [['mk50', 0, 9], ['brk20', -1, 9], ['sb', 0, 20]], x: [[0, 0.07, 9]] }], close: true }, (s) => lines.push(s), async () => {}, { get: (k) => (k === 'ids' ? 'maCross,turtle1' : null) });
   assert(!lines.some((s) => /NaN|undefined/.test(s)), lines.find((s) => /NaN|undefined/.test(s)));
   if (process.argv[2]) console.log(lines.join('\n'));
   console.log('✓ strategy-audit');
