@@ -310,11 +310,12 @@
 
   // Luật bán đo tốt nhất (tests/strategy-audit.html?mode=exit&what=port&money=4, chạy 26/12/2026): danh mục 10 mã, mỗi mã 1/10 vốn, đã trừ phí, thuế, trượt giá.
   // Mỗi số là trung bình 8 lần bốc mã ngẫu nhiên trong các điểm mua: [lãi %/năm từ 2014, từ 2022]; range = lần thấp nhất, cao nhất từ 2022.
+  // Dòng đầu tính lại ở money=9: bán sớm nhất giá mở cửa T+3 vì hàng về chiều T+2 (bản trước cho bán ngay sáng T+2: 19,7 | 4,6 và 20,3 | 6,4). Chênh giữa hai bản vẫn trong biên may rủi.
   // any = mua bất kỳ mã đủ thanh khoản nào, giữ 33 phiên hoặc lỗ 7%; low = vượt đỉnh ở mã dưới 70 điểm, cùng luật bán. 25 cặp ngưỡng (điểm 30–70, lỗ 0–15%) đều lãi từ 2022.
   // wf: mỗi năm chỉ chọn cặp ngưỡng từ các năm trước (money=7), lãi %/năm 2022–2026.
   const SELL = { score: 70, loss: 0.07, wf: 6.8, win: 47, held: 30, dd: 28, ddLate: 15, any: [1.3, -14.6], low: [-16.6, -16.3],
-    range: { retest: [2.5, 6.8], brk: [2.5, 9.4] },
-    rows: [{ label: 'Điểm dưới 70 hoặc lỗ 7%', retest: [19.7, 4.6], brk: [20.3, 6.4] }, { label: 'Giữ đúng 40 phiên', retest: [11.5, -0.9], brk: [12.0, -2.2] }, { label: 'Giữ đúng 20 phiên', retest: [14.3, 0.7], brk: [12.3, -6.7] },
+    range: { retest: [3.9, 10.5], brk: [3.0, 10.1] },
+    rows: [{ label: 'Điểm dưới 70 hoặc lỗ 7%', retest: [21.1, 7.5], brk: [20.0, 6.5] }, { label: 'Giữ đúng 40 phiên', retest: [11.5, -0.9], brk: [12.0, -2.2] }, { label: 'Giữ đúng 20 phiên', retest: [14.3, 0.7], brk: [12.3, -6.7] },
       { label: 'Giữ đúng 10 phiên', retest: [6.3, -8.1], brk: [4.5, -12.5] }, { label: 'Giữ đúng 5 phiên', retest: [-10.0, -23.4], brk: [-8.6, -21.2] }, { label: 'Giữ đúng 3 phiên', retest: [-14.9, -27.5], brk: [-14.0, -25.2] }] };
   // Bốn tiêu chí của Mua gì ngày mai (VST.tomorrow.SETUPS), bán theo SELL (mode=exit&what=port&money=13, chạy 26/12/2026), 8 lần bốc ngẫu nhiên.
   // top = mã từ 80 điểm, mid = mã 50–79 điểm (vì kém nên tab không hiện nữa): [lãi %/năm từ 2014, từ 2022, thấp nhất, cao nhất từ 2022].
@@ -366,6 +367,7 @@
         const x = { symbol: s, sector: r.sector, kind: r.kind, t: r.time, open: true, soon: false, why: '', outT: 0 }; let j = k, end = -1;
         for (j = k + 1; j < b.length; j++) {
           if (Math.abs(b[j].close / b[j - 1].close - 1) > 0.25) return; // chia tách chưa điều chỉnh
+          if (j < k + 2) continue; // hàng về chiều T+2 nên sớm nhất bán giá mở cửa T+3
           const c = sellCheck(scoreOn(s, b[j].time), b[j].close / b[k].open - 1);
           if (c.sell) { x.why = c.why; if (j + 1 < b.length) { end = j + 1; x.open = false; x.outT = b[end].time; } else x.soon = true; break; }
         }
