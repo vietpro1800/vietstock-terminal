@@ -200,7 +200,7 @@
       }
       const rows = [0.25, 0.5, 0.75].map(function (f) { const t = st.ap + (st.bp - st.ap) * f, n = K.needQty(st.aq, st.ap, st.bp, t); return n ? '<tr><td>' + px(vn ? Math.round(t) : t) + '</td><td>' + F.trim(vn ? Math.ceil(n / 100) * 100 : n, 6) + '</td><td>' + $m(n * st.bp) + '</td><td>' + F.dec(n / st.aq, 1) + ' lần</td></tr>' : ''; }).join('');
       box.innerHTML = h + '<div class="table-scroll" style="margin-top:10px"><table class="lab-table"><thead><tr><th>Muốn giá vốn về</th><th>Mua thêm</th><th>Tốn</th><th>So với đang giữ</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
-        (st.bp < st.ap ? '<p class="lab-warn">Mua thêm khi đang lỗ làm số tiền chịu rủi ro lớn lên. Chỉ nên làm nếu đã định trước, có điểm cắt lỗ cho cả vị thế.</p>' : '');
+        (st.bp < st.ap ? '<p class="lab-warn">Mua thêm khi đang lỗ làm số tiền chịu rủi ro lớn lên. Chỉ nên làm nếu đã định trước, có điểm cắt lỗ cho cả vị thế.' + (vn && VST.edge && VST.edge.pyrText ? ' Với điểm mua ở Quant: ' + esc(VST.edge.pyrText.charAt(0).toLowerCase() + VST.edge.pyrText.slice(1)) : '') + '</p>' : '');
     }
 
     function drawMargin() {

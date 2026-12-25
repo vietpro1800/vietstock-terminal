@@ -326,6 +326,7 @@ VST.auth.guard().then(function (ctx) {
     const sg = (v) => '<span class="' + (v > 0.05 ? 'up' : v < -0.05 ? 'down' : 'ref') + '">' + (v > 0.05 ? '+' : v < -0.05 ? '−' : '') + num(Math.abs(v), 1) + '%</span>';
     return '<p><b>Mua mã nào:</b> mã không ghi Để sau; các mã đó khi đo ngang nhau.</p>' +
       '<p><b>Nắm mấy mã:</b> ' + esc(E.slotsText) + '</p>' +
+      '<p><b>Mua một lần hay từng phần:</b> ' + esc(E.pyrText) + '</p>' +
       '<p><b>Chốt lời, cắt lỗ:</b> ' + esc(E.takeText) + '</p>' +
       '<p><b>Đang nắm đủ mã mà có điểm mua mới:</b> cứ giữ, đừng bán để đổi. Lãi mỗi năm từ 2014 | từ 2022: không đổi mã ' + [['none', ''], ['weak', 'chỉ đổi mã sắp chạm luật bán '], ['win10', 'chốt mã lãi trên 10% để đổi '], ['any', 'phiên nào có điểm mua mới cũng đổi ']].map((x) => x[1] + sg(E.SWAP[x[0]][0]) + ' | ' + sg(E.SWAP[x[0]][1])).join('; ') + '.</p>';
   }
