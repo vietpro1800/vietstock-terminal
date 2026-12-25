@@ -7441,6 +7441,9 @@ html.srv-open, html.srv-open body { overflow: hidden; }
 .dly-answer { margin: 0; font-size: 16px; line-height: 1.5; }
 .dly-more { display: block; font-size: 13px; }
 .dly-nb { white-space: nowrap; }
+.dly-use { margin: var(--sp-1) 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.dly-why { margin-top: var(--sp-2); }
+.dly-why > summary { color: var(--text-dim); min-height: 24px; }
 .dly-led-box { max-height: min(300px, 22vh); margin-top: var(--sp-2); overflow: auto; }
 .dly-led-box td { white-space: nowrap; }
 #dly-led summary { overflow-wrap: anywhere; }
