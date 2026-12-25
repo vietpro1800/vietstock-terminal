@@ -502,6 +502,11 @@ VST.auth.guard().then(function (ctx) {
       const b = e.target.closest('button[data-act]');
       if (!b) return;
       if (b.dataset.act === 'edit') { const x = state.alerts.find((y) => y.id === b.dataset.id); if (x) setEdit(x); return; }
+      if (b.dataset.act === 'log') {
+        const x = state.alerts.find((y) => y.id === b.dataset.id), held = VST.journalHolds && (VST.journalHolds.get() || {})[x && x.symbol];
+        if (x && VST.nav && VST.nav.open) VST.nav.open('journal.html?symbol=' + encodeURIComponent(x.symbol) + '&side=' + (held && held.side > 0 ? 'S' : 'B') + (x.firedPrice > 0 ? '&price=' + x.firedPrice : ''));
+        return;
+      }
       if (b.dataset.act === 'del-fired') { state.alerts = state.alerts.filter((x) => !x.firedAt); saveAlerts(); renderAlerts(); watchRealtime(); return; }
       const a = state.alerts.find((x) => x.id === b.dataset.id);
       if (!a) return;
@@ -559,6 +564,7 @@ VST.auth.guard().then(function (ctx) {
         : 'Đang chờ' + (px > 0 ? ' · giá hiện tại ' + fmtPx(a.symbol, px) + gap(a, px) : '');
       return '<li class="' + (a.firedAt ? 'fired' : '') + '"><span class="sga-text"><b>' + esc(PA.describe(a)) + '</b>' +
         '<span class="sga-sub">' + esc(sub) + (a.note ? ' · ' + esc(a.note) : '') + '</span></span>' +
+        (a.firedAt && !MK && VST.nav ? '<button type="button" data-act="log" data-id="' + esc(a.id) + '" title="Mở Nhật ký lệnh, điền sẵn mã và giá lúc báo (mua, hoặc bán nếu đang nắm)">Ghi lệnh</button>' : '') +
         (a.firedAt ? '<button type="button" data-act="rearm" data-id="' + esc(a.id) + '" title="Bật lại cảnh báo này">Bật lại</button>' : '') +
         '<button type="button" data-act="edit" data-id="' + esc(a.id) + '" title="Sửa mức, điều kiện hoặc ghi chú">Sửa</button>' +
         '<button type="button" data-act="del" data-id="' + esc(a.id) + '" title="Xóa cảnh báo" aria-label="Xóa cảnh báo ' + esc(PA.describe(a)) + '">×</button></li>';
