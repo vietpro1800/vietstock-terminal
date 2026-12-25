@@ -355,6 +355,14 @@
     if (pnl != null && pnl < -SELL.loss) w.push('lỗ ' + (-pnl * 100).toFixed(1).replace('.', ',') + '% so với giá vốn');
     return { sell: w.length > 0, why: w.join('; ') };
   }
+  // Còn giữ được nhưng sắp chạm luật bán (điểm 70–74 hoặc lỗ 5–7%) → câu ngắn | ''. Chỉ để ý sớm, chưa phải lúc bán.
+  function sellNear(score, pnl) {
+    if (sellCheck(score, pnl).sell) return '';
+    const w = [];
+    if (score != null && score < SELL.score + 5) w.push('điểm ' + score);
+    if (pnl != null && pnl <= -(SELL.loss - 0.02)) w.push('lỗ ' + (-pnl * 100).toFixed(1).replace('.', ',') + '%');
+    return w.join(', ');
+  }
 
   // Điểm mua của phiên liền trước, xem giá mở cửa phiên cuối: { t, ok: [{ symbol, gap, now, score }], skip: [...] } (skip = Kiểm lại mở cửa cao quá GAP). null khi phiên trước không có mã nào.
   function openCheck(pn, data) {
@@ -442,5 +450,5 @@
 
   VST.edge = { LIVE: LIVE, NEAR: NEAR, nearText: nearText, story: story, storyKind: storyKind, STORY: STORY, addMore: addMore, WEIGHTS: WEIGHTS, PARTS: PARTS, RULE: RULE, FACTS: FACTS, FACT_YEARS: FACT_YEARS, DECILES: DECILES, KINDS: KINDS, series: series, rankOf: rankOf, scoreRows: scoreRows, prioRows: prioRows, PRIO: PRIO, SETUP_SELL: SETUP_SELL, soldOf: soldOf, later: later, prioWhy: prioWhy,
     panel: panel, scoreHistory: scoreHistory, kindOf: kindOf, vnDay: vnDay, reasons: reasons, latest: latest, picks: picks, recent: recent, factText: factText,
-    HOLD: HOLD, WALK: WALK, GAP: GAP, isBuy: isBuy, holdRows: holdRows, SELL: SELL, sellCheck: sellCheck, openCheck: openCheck, ledger: ledger };
+    HOLD: HOLD, WALK: WALK, GAP: GAP, isBuy: isBuy, holdRows: holdRows, SELL: SELL, sellCheck: sellCheck, sellNear: sellNear, openCheck: openCheck, ledger: ledger };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -121,6 +121,7 @@ test('nearText: khả năng thành điểm mua theo khoảng cách, nhóm để 
 });
 
 test('Luật bán: điểm dưới 70 hoặc lỗ hơn 7%', () => {
+  eq(E.sellNear(73, 0.1), 'điểm 73'); eq(E.sellNear(90, -0.056), 'lỗ 5,6%'); eq(E.sellNear(75, -0.04), ''); eq(E.sellNear(60, -0.06), ''); eq(E.sellNear(null, null), '');
   eq(E.sellCheck(69, 0.1), { sell: true, why: 'điểm 69, dưới 70' }); eq(E.sellCheck(70, -0.07), { sell: false, why: '' });
   eq(E.sellCheck(45, -0.082), { sell: true, why: 'điểm 45, dưới 70; lỗ 8,2% so với giá vốn' }); eq(E.sellCheck(null, -0.2).why, 'lỗ 20,0% so với giá vốn'); eq(E.sellCheck(null, null).sell, false);
   ok(E.SELL.rows.length === 6); ['retest', 'brk'].forEach((k) => E.SELL.rows.slice(1).forEach((r) => ok(E.SELL.rows[0][k][0] > r[k][0] && E.SELL.rows[0][k][1] > r[k][1], k + ' ' + r.label)));
