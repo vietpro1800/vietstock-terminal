@@ -235,6 +235,7 @@
 
   // Độ ưu tiên giữa các điểm mua (prioRows, đo ở mode=exit&what=port&money=12, chạy 26/12/2026): danh mục 10 mã bán theo SELL, [lãi %/năm từ 2014, từ 2022, lần thấp nhất, cao nhất từ 2022].
   // Trên mức cut thì cao hơn nữa không tốt thêm, nên chỉ chia hai nhóm. Chọn trọng số chỉ từ các năm trước (money=11) thì nhóm cao vẫn hơn nhóm thấp 8/10 năm.
+  const LIVE = Date.UTC(2026, 11, 26) / 1000 - VN; // luật mua, bán, để sau chốt xong đêm 25/12/2026: điểm mua báo từ phiên sau đó mới là kết quả ngoài dữ liệu đã dùng để chọn luật
   const PRIO = { cut: 50, hi: [22.1, 8.0, 1.9, 12.0], lo: [8.6, -4.1, -5.8, -2.3], wf: [8, 10] };
   function later(r) { return r.prio != null && r.prio < PRIO.cut; }
   // Vì sao để sau / nên xem trước: các phần thấp (hoặc cao) nhất của prio, tối đa 2.
@@ -388,7 +389,7 @@
         const gap = b[k].open / b[r.i].close - 1;
         if (r.kind === 'retest' && gap > GAP) return;
         if (o.ceil && o.ceil(s, gap, b[k].time)) return;
-        const x = { symbol: s, sector: r.sector, kind: r.kind, t: r.time, open: true, soon: false, why: '', outT: 0 }; let j = k, end = -1;
+        const x = { symbol: s, sector: r.sector, kind: r.kind, late: later(r), t: r.time, open: true, soon: false, why: '', outT: 0 }; let j = k, end = -1;
         for (j = k + 1; j < b.length; j++) {
           if (Math.abs(b[j].close / b[j - 1].close - 1) > 0.25) return; // chia tách chưa điều chỉnh
           if (j < k + 2) continue; // hàng về chiều T+2 nên sớm nhất bán giá mở cửa T+3
@@ -439,7 +440,7 @@
       : { ok: false, text: 'Đang lỗ thì không nên mua bình quân giá dù mã báo điểm mua: đo từ 2022 trung bình ' + g(h.down) + ' mỗi lệnh sau phí.' };
   }
 
-  VST.edge = { NEAR: NEAR, nearText: nearText, story: story, storyKind: storyKind, STORY: STORY, addMore: addMore, WEIGHTS: WEIGHTS, PARTS: PARTS, RULE: RULE, FACTS: FACTS, FACT_YEARS: FACT_YEARS, DECILES: DECILES, KINDS: KINDS, series: series, rankOf: rankOf, scoreRows: scoreRows, prioRows: prioRows, PRIO: PRIO, SETUP_SELL: SETUP_SELL, soldOf: soldOf, later: later, prioWhy: prioWhy,
+  VST.edge = { LIVE: LIVE, NEAR: NEAR, nearText: nearText, story: story, storyKind: storyKind, STORY: STORY, addMore: addMore, WEIGHTS: WEIGHTS, PARTS: PARTS, RULE: RULE, FACTS: FACTS, FACT_YEARS: FACT_YEARS, DECILES: DECILES, KINDS: KINDS, series: series, rankOf: rankOf, scoreRows: scoreRows, prioRows: prioRows, PRIO: PRIO, SETUP_SELL: SETUP_SELL, soldOf: soldOf, later: later, prioWhy: prioWhy,
     panel: panel, scoreHistory: scoreHistory, kindOf: kindOf, vnDay: vnDay, reasons: reasons, latest: latest, picks: picks, recent: recent, factText: factText,
     HOLD: HOLD, WALK: WALK, GAP: GAP, isBuy: isBuy, holdRows: holdRows, SELL: SELL, sellCheck: sellCheck, openCheck: openCheck, ledger: ledger };
 })(typeof window !== 'undefined' ? window : globalThis);
