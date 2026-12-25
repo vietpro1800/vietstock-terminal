@@ -181,7 +181,7 @@ VST.scan = (function () {
       params: [{ key: 'period', label: 'Đỉnh của', type: 'select', def: '20', options: BREAKOUT_PERIODS.map((p) => [String(p), p + ' phiên']) }],
       test: (m, p) => isNum(m.prevHigh[p.period]) && m.price > m.prevHigh[p.period],
     },
-    // Chỉ chứng khoán VN (only: 'vn'): trang gắn m.edge (điểm 0–100), m.edgeKind từ VST.edge sau khi tải đủ mã; mã dưới 5 tỷ mỗi phiên không có điểm.
+    // Chỉ chứng khoán VN (only: 'vn'): trang gắn m.edge (điểm 0–100), m.edgeKind, m.edgeLate (thuộc nhóm để sau) từ VST.edge sau khi tải đủ mã; mã dưới 5 tỷ mỗi phiên không có điểm.
     {
       id: 'edge', label: 'Điểm mạnh mà êm', only: 'vn',
       hint: 'So với mọi mã từ 5 tỷ đồng mỗi phiên: sát đỉnh, êm, chưa nóng, có đà. 80 là hơn 80% số mã',
@@ -191,8 +191,8 @@ VST.scan = (function () {
     {
       id: 'buyPoint', label: 'Điểm mua', only: 'vn',
       hint: 'Cùng luật với tab Hôm nay',
-      params: [{ key: 'kind', label: 'Trạng thái', type: 'select', def: 'retest', options: [['buy', 'Đang có điểm mua (cả hai loại)'], ['retest', 'Kiểm lại sau vượt đỉnh'], ['brk', 'Vượt đỉnh ở mã điểm cao'], ['base', 'Vượt đỉnh nhưng điểm tụt dưới 80'], ['near', 'Sát đỉnh, chờ vượt'], ['safe', 'Không thuộc nhóm nên tránh']] }],
-      test: (m, p) => (p.kind === 'buy' ? m.edgeKind === 'retest' || m.edgeKind === 'brk' : p.kind === 'safe' ? isNum(m.edge) && m.edgeKind !== 'chase' && m.edgeKind !== 'avoid' : m.edgeKind === p.kind),
+      params: [{ key: 'kind', label: 'Trạng thái', type: 'select', def: 'retest', options: [['first', 'Điểm mua nên xem trước'], ['buy', 'Đang có điểm mua (cả hai loại)'], ['retest', 'Kiểm lại sau vượt đỉnh'], ['brk', 'Vượt đỉnh ở mã điểm cao'], ['base', 'Vượt đỉnh nhưng điểm tụt dưới 80'], ['near', 'Sát đỉnh, chờ vượt'], ['safe', 'Không thuộc nhóm nên tránh']] }],
+      test: (m, p) => (p.kind === 'first' ? (m.edgeKind === 'retest' || m.edgeKind === 'brk') && !m.edgeLate : p.kind === 'buy' ? m.edgeKind === 'retest' || m.edgeKind === 'brk' : p.kind === 'safe' ? isNum(m.edge) && m.edgeKind !== 'chase' && m.edgeKind !== 'avoid' : m.edgeKind === p.kind),
     },
   ];
 
@@ -201,6 +201,7 @@ VST.scan = (function () {
 
   // Bộ lọc mẫu: { tiêu chí: tham số } (tham số thiếu thì lấy mặc định).
   const PRESETS = [
+    { id: 'buyFirst', label: 'Điểm mua nên xem trước', only: 'vn', filters: { buyPoint: { kind: 'first' } } },
     { id: 'edge', label: 'Mạnh mà êm', only: 'vn', filters: { edge: { min: 80 } } },
     { id: 'retest', label: 'Kiểm lại sau vượt đỉnh', only: 'vn', filters: { buyPoint: { kind: 'retest' } } },
     { id: 'brk', label: 'Vượt đỉnh ở mã điểm cao', only: 'vn', filters: { buyPoint: { kind: 'brk' } } },
@@ -220,6 +221,7 @@ VST.scan = (function () {
     aboveMa: [0.48, 0.14, 12], breakout: [0.72, -0.17, 9], buyPoint: [0.88, 1.05, 13], edge: [0.48, 0.76, 10], maTrend: [0.45, 0.05, 8], macd: [0.16, 0.24, 11], nearHigh: [0.82, 0.68, 12], perf: [0.57, 0.03, 12], rsi: [0.33, 0.09, 11], volSpike: [0.05, -0.22, 3] };
   // → { text, cls } | null. good: hơn mức chung ít nhất 0,25% ở cả hai giai đoạn và ít nhất 10/13 năm; bad: từ 2022 kém mức chung hoặc hơn không quá 7 năm.
   function fact(key) {
+    if (key === 'p:buyFirst') return { cls: 'up', text: 'Danh mục thử 10 mã, bán khi điểm dưới 70 hoặc lỗ 7%, đã trừ phí: +22,1% mỗi năm từ 2014, +8,0% từ 2022 (tùy mã mua được, 1,9 đến 12,0%). Điểm mua nên để sau: −4,1% từ 2022.' }; // VST.edge.PRIO
     const x = FACTS[key]; if (!x) return null;
     const f = function (v) { return (v > 0 ? '+' : v < 0 ? '−' : '') + (Math.round(Math.abs(v) * 10) / 10).toFixed(1).replace('.', ',') + '%'; };
     const good = x[0] >= 0.25 && x[1] >= 0.25 && x[2] >= 10, bad = x[1] < 0 || x[2] <= 7;
