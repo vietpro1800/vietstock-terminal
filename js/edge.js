@@ -355,6 +355,10 @@
     if (pnl != null && pnl < -SELL.loss) w.push('lỗ ' + (-pnl * 100).toFixed(1).replace('.', ',') + '% so với giá vốn');
     return { sell: w.length > 0, why: w.join('; ') };
   }
+  // Ngày đang nắm một điểm mua (mode=exit&what=port&money=19, chạy 26/12/2026): [chạm luật bán trong 5 phiên %, lãi còn lại % tới lúc bán], từ 2022.
+  // Trước 2022 cùng chiều: 70–74 điểm 61 | 1,4; lỗ trên 5% 64 | 1,3; từ 90 điểm 11 | 8,9; mọi ngày 23 | 6,6.
+  const LEFT = { s70: [59, 0.6], loss5: [60, -0.4], s90: [9, 4.3], all: [20, 3.3] };
+  const nearSellText = 'Đo từ 2022, mã sắp chạm luật bán có ' + LEFT.s70[0] + '% số lần phải bán trong 5 phiên và tính tới lúc bán gần như không lãi thêm, còn mã từ 90 điểm trung bình lãi thêm ' + String(LEFT.s90[1]).replace('.', ',') + '%. Cần tiền mua mã khác thì bán nhóm này trước.';
   // Còn giữ được nhưng sắp chạm luật bán (điểm 70–74 hoặc lỗ 5–7%) → câu ngắn | ''. Chỉ để ý sớm, chưa phải lúc bán.
   function sellNear(score, pnl) {
     if (sellCheck(score, pnl).sell) return '';
@@ -450,5 +454,5 @@
 
   VST.edge = { LIVE: LIVE, NEAR: NEAR, nearText: nearText, story: story, storyKind: storyKind, STORY: STORY, addMore: addMore, WEIGHTS: WEIGHTS, PARTS: PARTS, RULE: RULE, FACTS: FACTS, FACT_YEARS: FACT_YEARS, DECILES: DECILES, KINDS: KINDS, series: series, rankOf: rankOf, scoreRows: scoreRows, prioRows: prioRows, PRIO: PRIO, SETUP_SELL: SETUP_SELL, soldOf: soldOf, later: later, prioWhy: prioWhy,
     panel: panel, scoreHistory: scoreHistory, kindOf: kindOf, vnDay: vnDay, reasons: reasons, latest: latest, picks: picks, recent: recent, factText: factText,
-    HOLD: HOLD, WALK: WALK, GAP: GAP, isBuy: isBuy, holdRows: holdRows, SELL: SELL, sellCheck: sellCheck, sellNear: sellNear, openCheck: openCheck, ledger: ledger };
+    HOLD: HOLD, WALK: WALK, GAP: GAP, isBuy: isBuy, holdRows: holdRows, SELL: SELL, sellCheck: sellCheck, sellNear: sellNear, LEFT: LEFT, nearSellText: nearSellText, openCheck: openCheck, ledger: ledger };
 })(typeof window !== 'undefined' ? window : globalThis);
