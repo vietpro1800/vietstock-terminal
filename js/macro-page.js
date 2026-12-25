@@ -124,6 +124,19 @@ VST.auth.guard().then(function (ctx) {
       renderNews();
     });
     $('mc-news-reload').addEventListener('click', loadNews);
+    $('mc-ics').addEventListener('click', function () {
+      const now = Date.now();
+      const list = mc.filterCalendar(state.events, { groups: state.groups, minImpact: state.minImpact, range: state.range, now: now })
+        .filter(function (e) { return e.t > now && e.impact > 0; });
+      if (!list.length) return;
+      downloadIcs(list.map(calItem), 'lich-kinh-te');
+    });
+    $('mc-meet').addEventListener('click', function (e) {
+      const b = e.target.closest('[data-ics]');
+      if (!b) return;
+      const m = mc.nextMeetings(cfg.meetings || [], Date.now())[b.dataset.ics];
+      if (m) downloadIcs([{ id: b.dataset.ics + '-' + m.t, t: m.t, title: 'Họp chính sách ' + b.dataset.ics + ' (công bố lãi suất)', desc: m.note || '' }], 'hop-' + b.dataset.ics.toLowerCase());
+    });
     $('mc-cal-list').addEventListener('click', function (e) {
       const row = e.target.closest('[data-ev]');
       if (!row) return;
@@ -251,7 +264,8 @@ VST.auth.guard().then(function (ctx) {
       if (!x) return '<div class="mc-meet-row"><b>' + esc(name) + '</b><span class="dim">Chưa có lịch</span></div>';
       return '<div class="mc-meet-row"><b>' + esc(name) + '</b><span>' + mc.vnDayLabel(x.t) +
         ' · ' + mc.vnTime(x.t) + (x.note ? ' <span class="dim">(' + esc(x.note) + ')</span>' : '') +
-        '</span><span class="mc-cd" data-cd="' + x.t + '"></span></div>';
+        '</span><span class="mc-cd" data-cd="' + x.t + '"></span>' +
+        '<button type="button" class="mc-meet-ics" data-ics="' + bank + '" title="Tải tệp lịch .ics cho cuộc họp này">+ Lịch</button></div>';
     };
     $('mc-meet').innerHTML = '<div class="mc-meet-title">Họp chính sách sắp tới</div>' + row('Fed', 'Fed') + row('ECB', 'ECB') +
       '<div class="mc-meet-row"><b>NHNN</b><span class="dim">Không công bố lịch họp cố định</span></div>';
@@ -314,6 +328,7 @@ VST.auth.guard().then(function (ctx) {
     if (!state.events.length) {
       box.innerHTML = '<p class="state-msg ' + (state.calError ? 'is-error' : 'is-empty') + '">' + esc(state.calError || 'Chưa có sự kiện.') + '</p>';
       $('mc-next').hidden = true;
+      $('mc-ics').hidden = true;
       return;
     }
     const list = mc.filterCalendar(state.events, { groups: state.groups, minImpact: state.minImpact, range: state.range, now: Date.now() });
@@ -341,7 +356,24 @@ VST.auth.guard().then(function (ctx) {
     if (!list.length) html = '<p class="state-msg is-empty">Không có sự kiện khớp bộ lọc.</p>';
     if (state.calStale) html = '<p class="form-hint">Không tải mới được lịch, đang hiện bản lúc ' + clock(state.calAt) + '.</p>' + html;
     box.innerHTML = html;
+    $('mc-ics').hidden = !list.some(function (e) { return e.t > now && e.impact > 0; });
     renderNext();
+  }
+
+  // Sự kiện lịch → mục .ics: "USD ★★★ Tên tiếng Việt", phần mô tả ghi dự báo / kỳ trước.
+  function calItem(e) {
+    const vi = mc.viTitle(e.title);
+    const desc = [vi ? e.title : '', e.forecast ? 'Dự báo: ' + viNum(e.forecast) : '', e.previous ? 'Kỳ trước: ' + viNum(e.previous) : '']
+      .filter(Boolean).join(' · ');
+    return { id: e.id, t: e.t, title: e.cur + ' ' + '★★★'.slice(0, e.impact) + ' ' + (vi || e.title), desc: desc };
+  }
+  function downloadIcs(items, name) {
+    const blob = new Blob([mc.toIcs(items)], { type: 'text/calendar;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name + '_' + new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10) + '.ics';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
   }
 
   function renderNext() {
