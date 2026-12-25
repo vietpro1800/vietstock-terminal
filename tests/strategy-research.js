@@ -809,6 +809,15 @@
       }
       return;
     }
+    // step=skip: điểm mua Kiểm lại mở cửa cao trên 0,5% thì nên bỏ hẳn hay chỉ cần đợi: hơn cả rổ bao nhiêu sau 10, 20 phiên khi mua giá mở cửa, giá trung bình phiên, giá đóng cửa (cả rổ tính cùng kiểu giá).
+    if (q.get('step') === 'skip') {
+      const bs = {}; P.syms.forEach((s) => { bs[s] = P.S[s].bars; }); const p9 = VST.edge.panel({ symbols: P.syms, bars: bs }, (s) => P.S[s].sector, { sessions: 3300 }), O = []; await tick();
+      p9.days.forEach((d) => { const L = []; p9.at.get(d).forEach((r, s) => { const b = bs[s]; let lo = 0, hi = b.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (b[m].time < r.time) lo = m + 1; else hi = m; } const k = lo + 1; if (k + 20 >= b.length || !(b[k].open > 0) || b[k].high === b[k].low) return; const z = b[k], pr = [z.open, (z.open + z.high + z.low + z.close) / 4, z.close]; L.push({ r: r, y: new Date(z.time * 1000).getUTCFullYear(), d: A.day(z.time), g: z.open / b[lo].close - 1, x: pr.map((p0) => [b[k + 10].close / p0 - 1, b[k + 20].close / p0 - 1]) }); });
+        if (L.length < 20) return; const m = [0, 1, 2].map((i) => [0, 1].map((j) => mean(L.map((x) => x.x[i][j])))); L.forEach((x) => { const kd = VST.edge.kindOf(x.r); if ((kd !== 'retest' && kd !== 'brk') || VST.edge.later(x.r)) return; O.push({ k: kd, y: x.y, d: x.d, g: x.g, e: [0, 1, 2].map((i) => [0, 1].map((j) => x.x[i][j] - m[i][j])), a: x.x }); }); });
+      const cl = (l, f) => { const m = {}; l.forEach((x) => { (m[x.d] = m[x.d] || []).push(f(x)); }); return pc(mean(l.map(f))) + ' (t ' + f1(A.tstat(Object.keys(m).map((k) => mean(m[k]))), 1) + ')'; };
+      [['Kiểm lại', 'retest'], ['Vượt đỉnh', 'brk']].forEach((kk) => [['2014–2021', 0, 2021], ['từ 2022', 2022, 9999]].forEach((yy) => [['thấp hơn 0,5%', -1, -0.005], ['trong 0,5%', -0.005, 0.005], ['cao 0,5–1%', 0.005, 0.01], ['cao 1–2%', 0.01, 0.02], ['cao hơn 2%', 0.02, 1]].forEach((g) => { const l = O.filter((x) => x.k === kk[1] && x.y >= yy[1] && x.y <= yy[2] && x.g > g[1] && x.g <= g[2]); if (l.length < 10) { log(kk[0] + ' ' + yy[0] + ' ' + g[0] + ' | ' + l.length); return; } log(kk[0] + ', ' + yy[0] + ', mở ' + g[0] + ' | ' + l.length + ' | hơn rổ sau 10 phiên: mua mở cửa ' + cl(l, (x) => x.e[0][0]) + ', TB phiên ' + cl(l, (x) => x.e[1][0]) + ', đóng cửa ' + cl(l, (x) => x.e[2][0]) + ' | sau 20 phiên: ' + cl(l, (x) => x.e[0][1]) + ', ' + cl(l, (x) => x.e[1][1]) + ', ' + cl(l, (x) => x.e[2][1])); })));
+      return;
+    }
     // step=dip: mua đầu phiên mã mở cửa thấp hẳn so với hôm trước, bán giá đóng cửa T+2, T+3, T+5, sau phí 0,6%. Giá mua cộng thêm 0,5% vì phải thấy giá mở cửa rồi mới đặt được.
     if (q.get('step') === 'dip') {
       const bs = {}; P.syms.forEach((s) => { bs[s] = P.S[s].bars; }); const p9 = VST.edge.panel({ symbols: P.syms, bars: bs }, (s) => P.S[s].sector, { sessions: 3300 }), O = [], mk = new Map(); await tick();
