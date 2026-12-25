@@ -483,6 +483,16 @@ VST.auth.guard().then(function (ctx) {
     $('pp-f-symbols').addEventListener('input', directionField);
     if (!US) $('pp-f-symbols').addEventListener('focus', function () { if (VST.companyNames) VST.companyNames.load().catch(function () {}); }, { once: true });
     // Điền nhanh cổ phiếu VN trong danh mục theo dõi chung (tối đa 10 mã như giới hạn của ô).
+    if (!US && $('pp-f-fromheld')) {
+      $('pp-f-fromheld').addEventListener('click', function () {
+        const syms = heldStocks().slice(0, 10);
+        if (!syms.length) return;
+        $('pp-f-symbols').value = syms.join(', ');
+        directionField();
+        $('pp-f-symbols').focus();
+      });
+      if (VST.journalHolds) VST.journalHolds.onChange(heldButton);
+    }
     if (!US && $('pp-f-fromwatch')) $('pp-f-fromwatch').addEventListener('click', function () {
       const syms = watchStocks().slice(0, 10);
       if (!syms.length) return;
@@ -492,6 +502,18 @@ VST.auth.guard().then(function (ctx) {
     });
   }
 
+  // Cổ phiếu VN đang nắm theo Nhật ký lệnh (js/journal-holds.js); rỗng khi chưa có sổ hoặc sổ đang tải.
+  function heldStocks() {
+    const m = !US && VST.journalHolds && VST.journalHolds.get(), info = VST.universe && VST.universe.info;
+    return m ? Object.keys(m).filter(function (x) { return m[x].side > 0 && (info ? !!info[x] : /^[A-Z0-9]{3}$/.test(x)); }) : [];
+  }
+  function heldButton() {
+    const b = $('pp-f-fromheld');
+    if (!b) return;
+    const n = heldStocks().length;
+    b.hidden = !n;
+    b.textContent = '● Lấy từ Mã đang nắm (' + Math.min(n, 10) + ' mã)';
+  }
   function watchStocks() {
     if (US || !VST.watchStore) return [];
     const info = VST.universe && VST.universe.info;
@@ -526,6 +548,7 @@ VST.auth.guard().then(function (ctx) {
     const raw = p ? (p.config || p.raw || {}) : {};
     state.formRaw = raw; // giữ các mức không có ô nhập (cắt lỗ động, cắt lỗ ATR đẩy từ Quant) khi lưu lại
     if ($('pp-f-fromwatch')) { const n = watchStocks().length; $('pp-f-fromwatch').hidden = !n; $('pp-f-fromwatch').textContent = '★ Lấy từ Danh mục theo dõi (' + Math.min(n, 10) + ' mã)'; }
+    heldButton();
     const ok = (id) => bt.STRATEGIES[id] && (!US || US_STRATEGIES.indexOf(id) >= 0);
     const strategy = ok(raw.strategy) ? raw.strategy : US ? US_STRATEGIES[0] : Object.keys(bt.STRATEGIES)[0];
     $('pp-form-title').textContent = p ? 'Sửa danh mục' : 'Tạo danh mục giả lập';

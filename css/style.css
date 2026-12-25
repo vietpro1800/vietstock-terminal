@@ -7258,3 +7258,5 @@ select.crs-in { flex-basis: 92px; width: 92px; }
 .jn-chip:hover, .jn-chip:focus-visible { border-color: var(--accent); color: var(--accent); }
 .cwp-held { font-size: 9px; vertical-align: 2px; margin-left: 2px; }
 .cwd-held { margin: 4px 0 0; font-size: var(--fs-xs); }
+.pp-fill { display: flex; flex-wrap: wrap; gap: 8px; margin: -4px 0 4px; }
+.pp-fill .pp-fromwatch { margin: 0; }
