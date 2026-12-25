@@ -842,6 +842,13 @@
       (sell ? [['vừa rơi dưới 70 điểm', () => true], ['rơi thẳng dưới 60', (x) => x.buy]] : [['từ 80 điểm', () => true], ['điểm mua', (x) => x.buy]]).forEach((g) => [['2014–2021', (x) => x.y < 2022], ['từ 2022', (x) => x.y >= 2022]].forEach((y) => [['thấp hơn 2%', -1, -0.02], ['−2 đến −1%', -0.02, -0.01], ['−1 đến 0%', -0.01, 0], ['0 đến 1%', 0, 0.01], ['1 đến 2%', 0.01, 0.02], ['cao hơn 2%', 0.02, 1], ['mọi mức', -1, 1]].forEach((z) => { const l = O.filter((x) => g[1](x) && y[1](x) && x.g > z[1] && x.g <= z[2] && !x.top); log(g[0] + ', ' + y[0] + ', mở cửa ' + z[0] + ' | ' + l.length + ' | mở → đóng cửa ' + cl(l, (x) => x.c) + ', thấp hơn mở cửa ' + f1(100 * l.filter((x) => x.c < 0).length / Math.max(1, l.length), 0) + '% số lần | sau 5 phiên ' + cl(l, (x) => x.r5) + ' | sau 20 phiên ' + cl(l, (x) => x.r20)); })));
       return;
     }
+    // step=fresh: mã đang niêm yết mà danh sách của web (js/universe.js) chưa có, và mã web ghi sai sàn hoặc đã hủy.
+    if (q.get('step') === 'fresh') {
+      const L = []; for (const f of ['HOSE', 'HNX', 'UPCOM']) { const j = await (await fetch('https://api-finfo.vndirect.com.vn/v4/stocks?q=type:STOCK~status:LISTED~floor:' + f + '&size=3000')).json(); (j.data || []).forEach((x) => L.push(x)); } const I = VST.universe.info, by = {}; L.forEach((x) => { by[x.code] = x; });
+      log(L.length + ' mã đang niêm yết, web có ' + Object.keys(I).length); L.filter((x) => !I[x.code]).sort((x, y) => (x.listedDate < y.listedDate ? 1 : -1)).forEach((x) => log(x.code + ' | ' + x.floor + ' | ' + x.listedDate + ' | ' + x.shortName + ' | ' + x.companyName + ' | ' + (x.industryName || x.sectorName || '')));
+      log('Web còn mà nguồn không còn niêm yết: ' + Object.keys(I).filter((s) => !by[s] && /^[A-Z0-9]{3}$/.test(s)).join(' ')); log('Khác sàn: ' + Object.keys(I).filter((s) => by[s] && by[s].floor.toLowerCase() !== I[s].exchange).map((s) => s + ' web ' + I[s].exchange + ' nguồn ' + by[s].floor).join(', '));
+      return;
+    }
     // step=dead: mã đã hủy niêm yết có trong nguồn không (rổ đo chỉ có mã còn niêm yết, nên có thể đẹp hơn thật).
     if (q.get('step') === 'dead') {
       { const gone = P.syms.filter((s) => !VST.universe.info[s]); log('Trong rổ đo có ' + gone.length + ' mã không còn trong danh sách web: ' + gone.map((s) => { const b = P.S[s].bars, n = b.length; return s + ' ' + new Date(b[n - 1].time * 1000).toISOString().slice(0, 7); }).join(', ')); }
