@@ -90,5 +90,17 @@
     const s = function (p) { return 'thắng ' + p.win + '%, lãi TB ' + num(p.ret) + ', so mức chung ' + num(p.ex) + ' mỗi lệnh (' + p.n.toLocaleString('vi-VN') + ' lệnh)'; };
     return (Y1[id] ? '2017' : '2014') + '–2021: ' + s(f.a) + '. 2022–2026: ' + s(f.b) + '.';
   }
-  VST.strategyFacts = { TABLE: T, VERDICTS: VERDICTS, get: get, text: text, date: '25/12/2026' };
+  // Danh mục 10 mã theo từng thẻ của "Chiến lược nổi tiếng" (Quant.LIBRARY, tham số gốc; tests/strategy-audit.html?mode=port&what=lib, chạy 25/12/2026):
+  // [lãi %/năm từ 2014, sụt sâu nhất %, lãi %/năm từ 2022]. Mua đều cả rổ đủ thanh khoản: LIB_BASE.
+  const LIB_BASE = [-2.6, 73, -12.9];
+  const LIB = { trendcombo: [4.5, 45, -8.4], turtle1: [-5, 75, -21], turtle2: [-1, 69, -17.7], connors: [-10, 77, null], faber: [-2.2, 73, null], minervini: [-0.1, 57, -10.3], oneil: [1.7, 42, -9], weinstein: [8.9, 46, 1.8],
+    antonacci: [-7.3, 77, null], appel: [-11, 87, null], jt: [-8.5, 85, null], valmom: [-8.5, 85, null], momregime: [-6.5, 78, null], clenow: [-5.5, 68, null], lowvol: [5, 33, -1.4], near52: [11.1, 48, -5.6], calmhigh: [9.9, 33, 0.6] };
+  function lib(id) {
+    const x = LIB[id]; if (!x) return null;
+    const good = x[0] >= 5 && x[2] != null && x[2] > 0;
+    return { cagr: x[0], dd: x[1], late: x[2], cls: good ? 'up' : x[0] > 0 ? 'ref' : 'down', label: good ? 'Lãi ở cả hai giai đoạn' : x[0] > 0 ? 'Lãi từ 2014, lỗ từ 2022' : 'Lỗ khi thử lại',
+      text: 'Thử với danh mục 10 mã Việt Nam từ 2014: ' + num(x[0]) + ' mỗi năm, có lúc lỗ sâu ' + Math.round(x[1]) + '%' + (x[2] != null ? ', riêng từ 2022 ' + num(x[2]) + ' mỗi năm' : '') + '. Mua đều cả rổ: ' + num(LIB_BASE[0]) + ' mỗi năm.' };
+  }
+
+  VST.strategyFacts = { TABLE: T, VERDICTS: VERDICTS, get: get, text: text, lib: lib, date: '25/12/2026' };
 })(typeof window !== 'undefined' ? window : globalThis);

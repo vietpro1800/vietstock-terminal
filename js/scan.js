@@ -213,6 +213,18 @@ VST.scan = (function () {
       liquidity: { min: 20 }, volSpike: { ratio: 2 }, perf: { period: '5', min: 3 } } },
   ];
 
+  // Kết quả đo trên giá thật Việt Nam (tests/strategy-audit.html?mode=scan, chạy 25/12/2026), tham số mặc định, mã từ 5 tỷ mỗi phiên:
+  // [% hơn mức chung sau 10 phiên 2014–2021, từ 2022, số năm hơn / 13]. Khóa 'p:' là bộ lọc mẫu.
+  const FACTS = { 'p:edge': [0.48, 0.76, 10], 'p:retest': [0.88, 1.05, 13], 'p:trend': [0.37, 0.29, 12], 'p:breakout': [0.69, -0.25, 6], 'p:rebound': [-0.73, 1.33, 7], 'p:money': [0.83, -0.30, 5],
+    aboveMa: [0.48, 0.14, 12], breakout: [0.72, -0.17, 9], buyPoint: [0.88, 1.05, 13], edge: [0.48, 0.76, 10], maTrend: [0.45, 0.05, 8], macd: [0.16, 0.24, 11], nearHigh: [0.82, 0.68, 12], perf: [0.57, 0.03, 12], rsi: [0.33, 0.09, 11], volSpike: [0.05, -0.22, 3] };
+  // → { text, cls } | null. good: hơn mức chung ít nhất 0,25% ở cả hai giai đoạn và ít nhất 10/13 năm; bad: từ 2022 kém mức chung hoặc hơn không quá 7 năm.
+  function fact(key) {
+    const x = FACTS[key]; if (!x) return null;
+    const f = function (v) { return (v > 0 ? '+' : v < 0 ? '−' : '') + (Math.round(Math.abs(v) * 10) / 10).toFixed(1).replace('.', ',') + '%'; };
+    const good = x[0] >= 0.25 && x[1] >= 0.25 && x[2] >= 10, bad = x[1] < 0 || x[2] <= 7;
+    return { cls: good ? 'up' : bad ? 'down' : 'ref', text: 'So mức chung sau 10 phiên: ' + f(x[0]) + ' (2014–2021), ' + f(x[1]) + ' (từ 2022), hơn ở ' + x[2] + '/13 năm.' };
+  }
+
   function defaults(id) {
     const out = {};
     BY_ID[id].params.forEach(function (p) { out[p.key] = p.def; });
@@ -323,7 +335,7 @@ VST.scan = (function () {
 
   return {
     saved: { KEY: SAVED_KEY, MAX: SAVED_MAX, clean: cleanSaved, save: saveFilter, remove: removeFilter },
-    CRITERIA: CRITERIA, PRESETS: PRESETS, PERF_PERIODS: PERF_PERIODS, toCsv: toCsv,
+    CRITERIA: CRITERIA, PRESETS: PRESETS, FACTS: FACTS, fact: fact, PERF_PERIODS: PERF_PERIODS, toCsv: toCsv,
     metrics: metrics, run: run, defaults: defaults, normalize: normalize,
     criterion: (id) => BY_ID[id] || null, seen: seen, SEEN_ROWS: SEEN_ROWS,
   };

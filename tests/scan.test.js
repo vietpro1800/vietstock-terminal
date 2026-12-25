@@ -188,6 +188,13 @@
     same([r(85, 'retest', { buyPoint: {} }), r(85, 'near', { buyPoint: {} }), r(85, 'near', { buyPoint: { kind: 'near' } }), r(5, 'avoid', { buyPoint: { kind: 'safe' } }), r(null, null, { buyPoint: { kind: 'safe' } }), r(50, null, { buyPoint: { kind: 'safe' } })], [1, 0, 1, 0, 0, 1]);
   });
 
+  test('Kết quả đo: mọi bộ lọc mẫu và tiêu chí có số, câu chữ đọc được', () => {
+    scan.PRESETS.forEach((p) => { if (!scan.fact('p:' + p.id)) throw new Error('thiếu ' + p.id); });
+    scan.CRITERIA.forEach((c) => { if (['liquidity', 'price'].indexOf(c.id) < 0 && !scan.fact(c.id)) throw new Error('thiếu ' + c.id); });
+    eq(scan.fact('p:retest').cls + '|' + scan.fact('volSpike').cls + '|' + scan.fact('aboveMa').cls, 'up|down|ref'); eq(scan.fact('khong'), null);
+    eq(scan.fact('volSpike').text, 'So mức chung sau 10 phiên: +0,1% (2014–2021), −0,2% (từ 2022), hơn ở 3/13 năm.');
+  });
+
   const fail = results.filter((r) => !r.ok);
   if (isNode) {
     results.forEach(function (r) { console.log((r.ok ? '✓ ' : '✗ ') + r.name + (r.ok ? '' : ' — ' + r.err)); });

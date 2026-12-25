@@ -361,6 +361,11 @@ VST.auth.guard().then(function (ctx) {
 
   // ---------- Thư viện chiến lược nổi tiếng ----------
 
+  // Kết quả thử lại trên giá thật của từng thẻ (chỉ chứng khoán Việt Nam, VST.strategyFacts.lib).
+  function libFact(id) {
+    const f = !MK && VST.strategyFacts && VST.strategyFacts.lib(id);
+    return f ? '<p class="qt-lib-extra"><b class="' + f.cls + '">' + esc(f.label) + '.</b> ' + esc(f.text) + '</p>' : '';
+  }
   function renderLibrary() {
     const card = function (it) {
       const factorTag = it.kind === 'factor' && !MK
@@ -381,6 +386,7 @@ VST.auth.guard().then(function (ctx) {
       return '<article class="qt-lib-card"><h4>' + esc(it.name) + factorTag + '</h4>' +
         '<p class="qt-lib-src"><b>' + esc(it.author) + '.</b> ' + esc(it.source) + '</p>' +
         '<p>' + esc(it.rule) + '</p>' + (extra ? '<p class="qt-lib-extra">' + esc(extra) + '</p>' : '') +
+        libFact(it.id) +
         (mkNote ? '<p class="qt-lib-extra">' + esc(mkNote) + '</p>' : '') +
         '<details><summary>' + (MK ? 'Ghi chú khi áp dụng cho chứng khoán Việt Nam' : 'Điều chỉnh cho Việt Nam') + '</summary><p>' + esc(it.vn) + '</p></details>' +
         '<button type="button" class="btn qt-small-btn" data-lib="' + esc(it.id) + '"' + (ok ? '' : ' disabled') + '>Dùng mẫu này</button></article>';
