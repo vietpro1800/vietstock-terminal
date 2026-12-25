@@ -2,7 +2,7 @@
 // Tính toán ở js/tuvi.js, js/tuvi-pro.js, js/tuvi-more.js, js/numerology.js. js/temple-page.js gọi VST.TuviService.start() khi mở chế độ Tử vi lần đầu.
 // Ngày giờ sinh dùng chung với khung Tử vi của điện (localStorage vst.temple.tuvi.v1, sổ người xem vst.temple.tuvi.people.v1,
 // người thứ hai vst.temple.tuvi.partner.v1); tên riêng vst.tuvi.name.v1; mục đang xem + năm xem vst.tuvi.view.v1. Không gửi đi đâu.
-// Mở thẳng: temple.html?tab=tuvi&sec=chart | reading | luck | life | year | sao | zodiac | calendar | couple | wedding | child | house | bazi | dich | num | west
+// Mở thẳng: temple.html?tab=tuvi&sec=verdict | chart | reading | luck | life | year | sao | zodiac | calendar | couple | wedding | child | house | bazi | dich | num | west
 // (tuvi.html cũ chuyển về đây). Lớp CSS tiền tố tvs- (css/tuvi.css). Kiểm thử khói: node tests/tuvi-service.test.js
 VST.TuviService = (function () {
   let started = false;
@@ -26,7 +26,7 @@ VST.TuviService = (function () {
 
   // need: 'full' cần ngày giờ sinh, 'date' cần ngày sinh, 'year' cần năm sinh + giới tính, '' không cần gì.
   const GROUPS = [
-    ['Lá số', [['chart', 'Lá số tử vi', 'full'], ['reading', 'Luận giải lá số', 'full'], ['luck', 'Đại vận, tiểu hạn', 'full']]],
+    ['Lá số', [['verdict', 'Kết luận tổng', 'full'], ['chart', 'Lá số tử vi', 'full'], ['reading', 'Luận giải lá số', 'full'], ['luck', 'Đại vận, tiểu hạn', 'full']]],
     ['Theo tuổi', [['life', 'Tử vi trọn đời', 'year'], ['year', 'Tử vi năm', 'year'], ['sao', 'Sao hạn, cúng giải', 'year']]],
     ['Hằng ngày', [['zodiac', '12 con giáp hôm nay', ''], ['calendar', 'Lịch vạn niên, ngày tốt', '']]],
     ['Xem tuổi', [['couple', 'Vợ chồng, làm ăn', 'year'], ['wedding', 'Năm cưới hỏi', 'year'], ['child', 'Năm sinh con', 'year'], ['house', 'Làm nhà, mua nhà', 'year']]],
@@ -35,6 +35,7 @@ VST.TuviService = (function () {
   const SECS = {};
   GROUPS.forEach((g) => g[1].forEach((s) => { SECS[s[0]] = { id: s[0], name: s[1], need: s[2], group: g[0] }; }));
   const SUB = {
+    verdict: 'Bài bình giải tổng hợp cả lá số: nhận định chính, từng mặt đời sống có căn cứ cung sao, thời vận và lời khuyên.',
     chart: 'Lá số 12 cung đủ chính tinh, phụ tinh, độ sáng, vòng Tràng Sinh, Tuần, Triệt; bấm một cung để xem luận giải.',
     reading: 'Tổng luận Mệnh, Thân, Cục, cách cục, cung mạnh yếu và 12 cung chi tiết.',
     luck: 'Đại vận 10 năm, tiểu hạn từng năm, vận 12 tháng của năm xem.',
@@ -248,7 +249,7 @@ VST.TuviService = (function () {
   }
 
   const RENDER = {
-    chart: renderChart, reading: renderReading, luck: renderLuck, life: renderLife, year: renderYear, sao: renderSao,
+    verdict: renderVerdict, chart: renderChart, reading: renderReading, luck: renderLuck, life: renderLife, year: renderYear, sao: renderSao,
     zodiac: renderZodiac, calendar: renderCalendar, couple: renderCouple, wedding: renderWedding, child: renderChild, house: renderHouse,
     bazi: renderBazi, dich: renderDich, num: renderNum, west: renderWest,
   };
@@ -304,8 +305,22 @@ VST.TuviService = (function () {
       detail = card('Cung ' + ip.name + ' tại ' + CHI[ip.chi] + ' ' + chip(TONE_LBL[ip.tone], ip.tone), '<p class="dim">' + ip.meaning + '</p>' + list(ip.lines.map(esc)) +
         (notes.length ? '<h4>Phụ tinh trong cung</h4>' + list(notes.map((n) => '<b>' + esc(n.name) + '</b>: ' + esc(n.text))) : ''), 'tvs-detail');
     }
-    return yearPicker(by) + '<div class="tvs-chart">' + cells + center + '</div>' +
+    return yearPicker(by) + verdictTop(verdictOf(cf)) + '<div class="tvs-chart">' + cells + center + '</div>' +
       (detail || '<p class="tvs-hint">Bấm vào một cung để xem luận giải. Chữ xanh là cát tinh, chữ đỏ là sát tinh; L. là sao lưu của năm xem.</p>');
+  }
+
+  // Kết luận tổng (VST.tuviMore.verdict): thẻ đầu trang (gọn) và mục đầy đủ.
+  function verdictOf(cf) { return M.verdict(cf, { name: state.me && state.me.name ? state.me.name : '' }); }
+  function verdictTop(v, full) {
+    return '<section class="tvs-card tvs-verdict ' + tone(v.grade.tone) + '"><h3>Kết luận tổng ' + chip(v.grade.name, v.grade.tone) + '</h3><p class="tvs-verdict-head">' + esc(v.headline) + '</p>' +
+      (full ? '' : '<button type="button" class="btn btn-sm" data-goto="verdict">Đọc kết luận đầy đủ</button>') + '</section>';
+  }
+  function renderVerdict() {
+    const cf = M.chartFull(birth(), { year: state.year });
+    const v = verdictOf(cf);
+    const secs = v.sections.map((x) => card(x.title + ' ' + chip(TONE_LBL[x.tone], x.tone), '<p>' + esc(x.text) + '</p><p class="tvs-basis"><b>Căn cứ:</b> ' + esc(x.basis.join(' · ')) + '</p>')).join('');
+    return yearPicker(cf.lunar.year) + verdictTop(v, true) + secs + card('Lời khuyên', list(v.advice.map(esc))) +
+      '<p class="tvs-hint">Bài kết luận tổng hợp từ chính lá số: độ sáng sao, tam phương tứ chính, cách cục, Cục, đại vận và tiểu hạn năm xem. Đổi năm xem thì phần thời vận đổi theo. Để tham khảo.</p>';
   }
 
   function renderReading() {
@@ -316,7 +331,7 @@ VST.TuviService = (function () {
       return '<details class="tvs-acc"' + (ip.chi === cf.menh ? ' open' : '') + '><summary><b>' + ip.name + '</b> <span class="dim">' + CHI[ip.chi] + '</span>' + chip(TONE_LBL[ip.tone], ip.tone) + '</summary>' +
         '<p class="dim">' + ip.meaning + '</p>' + list(ip.lines.map(esc)) + '</details>';
     }).join('');
-    return card('Tổng luận', list(rd.overview.concat(rd.summary).map(esc))) +
+    return verdictTop(M.verdict(cf, { reading: rd, name: state.me && state.me.name ? state.me.name : '' })) + card('Tổng luận', list(rd.overview.concat(rd.summary).map(esc))) +
       card('Cách cục', pats) +
       '<div class="tvs-two">' + card('Cung mạnh', list(rd.strong.map((x) => '<b>' + x.name + '</b> <span class="dim">(' + CHI[x.chi] + ')</span>'))) +
       card('Cung cần lưu ý', list(rd.weak.map((x) => '<b>' + x.name + '</b> <span class="dim">(' + CHI[x.chi] + ')</span>'))) + '</div>' +
@@ -617,6 +632,7 @@ VST.TuviService = (function () {
     const btn = t.closest('button');
     if (!btn) return;
     if (btn.dataset.act === 'open-form') { openForm(true); $('tvs-date').focus(); return; }
+    if (btn.dataset.goto && SECS[btn.dataset.goto]) { go(btn.dataset.goto); return; }
     if (btn.dataset.palace != null) { const z = +btn.dataset.palace; state.palace = state.palace === z ? null : z; render(); return; }
     if (btn.dataset.year) { state.year += +btn.dataset.year; state.palace = state.palace; saveView(); render(); return; }
     if (btn.dataset.zd != null) {
