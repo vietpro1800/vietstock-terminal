@@ -16,9 +16,10 @@ const rows = [
   assert.deepStrictEqual(C.next(m.FPT, D, 14, true).map((e) => e.t), ['DIVIDEND', 'MEETING', 'LISTED']);
   assert.strictEqual(C.warns(m.SFC, D).length, 1, 'quá 180 ngày thì thôi');
   assert.ok(/không hưởng cổ tức tiền 1\.000 đồng mỗi cổ phiếu/.test(C.full(m.FPT[0]))); assert.ok(/16,1 triệu cổ phiếu/.test(C.full(m.FPT[1]))); assert.ok(/^Bị nhắc nhở \d\d\/\d\d$/.test(C.short(m.SFC[0])));
+  assert.deepStrictEqual([{ t: 'noticed' }, { t: 'alert' }, { t: 'nomargin', x: 'Thời gian niêm yết dưới 06 tháng.' }, { t: 'nomargin' }, { t: 'LISTED' }].map(C.serious), [false, true, false, true, false]);
   // Tải: tên miền đầu lỗi thì sang tên miền sau, lần sau dùng bản nhớ.
   let n = 0; globalThis.fetch = async (u) => { n++; if (/api-finfo/.test(u)) throw new Error('mất mạng'); return { ok: true, json: async () => ({ data: /noticed/.test(decodeURIComponent(u)) ? rows.slice(5) : rows.slice(0, 5) }) }; };
   await C.load(); assert.strictEqual(n, 4); await C.load(); assert.strictEqual(n, 4);
-  assert.ok(/Chốt cổ tức \d\d\/\d\d \+1</.test(C.tags('FPT')) && !/dly-warn/.test(C.tags('FPT'))); assert.ok(/dly-warn/.test(C.tags('SFC')) && !/<b>báo/.test(C.tags('SFC'))); assert.strictEqual(C.tags('HPG'), '');
+  assert.ok(/Chốt cổ tức \d\d\/\d\d \+1</.test(C.tags('FPT')) && !/dly-warn/.test(C.tags('FPT'))); assert.ok(!/dly-warn/.test(C.tags('SFC')) && /Bị nhắc nhở/.test(C.tags('SFC')) && !/<b>báo/.test(C.tags('SFC'))); assert.strictEqual(C.tags('HPG'), '');
   console.log('đạt');
 })().catch((e) => { console.error(e); process.exit(1); });

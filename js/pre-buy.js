@@ -142,7 +142,7 @@
     if (o.note) add('info', 'Lưu ý', o.note);
     const CE = o.events && VST.corpEvents, en = CE ? CE.next(o.events.list, o.events.day, 30, true) : [], ew = CE ? CE.warns(o.events.list, o.events.day) : [];
     if (en.length) add('info', 'Sự kiện 30 ngày tới', en.slice(0, 4).map(CE.full).join('; ') + '.' + (en.some(CE.cuts) ? ' Phiên không hưởng quyền giá tham chiếu bị trừ phần quyền, giá xuống phiên đó chưa chắc là lỗ.' : ''));
-    if (ew.length) add('warn', 'Bị sở nhắc nhở', ew.slice(0, 3).map(CE.full).join('; ') + '. ' + CE.warnText);
+    if (ew.length) add(ew.some(CE.serious) ? 'warn' : 'info', ew.some(CE.serious) ? 'Bị sở cảnh báo' : 'Bị sở nhắc nhở', ew.slice(0, 3).map(CE.full).join('; ') + '. ' + CE.warnText);
     g.rows.forEach(function (x) { if (mine && x.sector === mine && x.symbol !== o.sym) out.peers.push(x); });
     out.peers.sort(function (a, c) { return c.score - a.score; });
 
