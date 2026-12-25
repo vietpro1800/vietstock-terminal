@@ -32,4 +32,15 @@ test('cảnh báo khi danh mục dồn vào một ngành', () => {
   const it = S.items.slice(0, 5).map((x) => Object.assign({}, x, { industry: 'Ngân hàng' }));
   assert.ok(W.build({ items: it, index: S.index }).text.includes('nghiêng về ngành Ngân hàng với 5 mã'));
 });
+test('mã đang nắm: bảng vị thế, tổng lãi lỗ, nhận xét dưới giá vốn và gần cắt lỗ', () => {
+  const it = S.items.slice(0, 4).map((x) => Object.assign({}, x));
+  const c0 = it[0].bars[it[0].bars.length - 1].close, c1 = it[1].bars[it[1].bars.length - 1].close;
+  it[0].hold = { qty: 1000, avg: c0 * 0.9, stop: c0 * 0.98, target: null, pnl: 2.5e6, pct: 0.1 };
+  it[1].hold = { qty: 2000, avg: c1 * 1.1, stop: null, target: c1 * 1.2, pnl: -4e6, pct: -0.09 };
+  const r = W.build({ items: it, index: S.index }), h = W.render(r);
+  assert.strictEqual(r.held.length, 2);
+  assert.ok(r.text.startsWith('Đang nắm 2 mã, lãi lỗ tạm tính −1,50 triệu đồng sau phí, ' + it[1].symbol + ' dưới giá vốn. ' + it[0].symbol + ' cách mức cắt lỗ'), r.text);
+  assert.ok(h.includes('Vị thế đang nắm') && (h.match(/class="wh"/g) || []).length === 2 && !bad.test(h));
+  assert.ok(!W.render(W.build({ items: S.items.slice(0, 4), index: S.index })).includes('Vị thế đang nắm'));
+});
 console.log(n + ' kiểm thử đạt');
