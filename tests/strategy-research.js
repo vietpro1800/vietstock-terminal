@@ -780,6 +780,16 @@
     log('số chiến lược có tín hiệu ở mã ≥ 80 tốt hơn ở mã < 50: ' + g[0] + '/' + g[1] + ' (trước mốc), ' + g[2] + '/' + g[3] + ' (từ mốc)');
   };
   // Mua ở điểm Kiểm lại rồi bán khi nào: so các cách bán (tín hiệu bán theo giá đóng cửa, bán giá mở cửa phiên sau, sớm nhất từ T+2), phí 0,6% cả vòng.
+  // foreign: khối ngoại mua bán ròng (VNDirect finfo /v4/foreigns). step=probe: dữ liệu có từ bao giờ, một mã nặng bao nhiêu.
+  M.foreign = async function (P, opts, log, tick, q) {
+    const U = 'https://api-finfo.vndirect.com.vn/v4/foreigns?';
+    if ((q.get('step') || 'probe') === 'probe') {
+      for (const s of (q.get('ids') || 'HPG,VNM,NAF').split(',')) for (const f of ['', '&fields=code,tradingDate,netVal,buyVal,sellVal']) {
+        const t = Date.now(); try { const r = await fetch(U + 'q=code:' + s + '&sort=tradingDate:asc&size=5000' + f), x = await r.text(), j = JSON.parse(x), d = j.data || []; const y = {}; d.forEach((o) => { const k = String(o.tradingDate).slice(0, 4); y[k] = y[k] || [0, 0]; y[k][0]++; if (+o.buyVal || +o.sellVal) y[k][1]++; }); log(s + ' ' + (f ? 'ít trường' : 'đủ trường') + ' | ' + r.status + ' | ' + d.length + ' bản ghi, tổng ' + j.totalElements + ' | ' + Math.round(x.length / 1024) + ' KB, ' + (Date.now() - t) + ' ms | ' + JSON.stringify(d[0])); log('   năm: số phiên, có giao dịch | ' + Object.keys(y).map((k) => k + ':' + y[k].join('/')).join(' ')); } catch (e) { log(s + ' lỗi ' + e.message); } await tick();
+      }
+      return;
+    }
+  };
   M.exit = async function (P, opts, log, tick, q) {
     const E = VST.edge, bars = {}, kind = (q && q.get('kind')) || 'retest'; P.syms.forEach((s) => { bars[s] = P.S[s].bars; });
     const pn = E.panel({ symbols: P.syms, bars: bars }, (s) => P.S[s].sector, { sessions: 5000 }), MAX = 120; await tick();
