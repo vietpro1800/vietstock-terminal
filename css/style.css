@@ -7248,3 +7248,5 @@ select.crs-in { flex-basis: 92px; width: 92px; }
 .sym-alert-has { margin: 0; font-size: var(--fs-sm); color: var(--text-dim); }
 .sym-alert-err { margin: 0; font-size: var(--fs-sm); color: var(--down); }
 .sym-alert-err:empty { display: none; }
+.sym-pv-held { margin: 6px 0 0; font-size: var(--fs-xs); color: var(--text-dim); }
+.sym-pv-held b.up { color: var(--up); } .sym-pv-held b.down { color: var(--down); } .sym-pv-held b.ref { color: var(--ref); }
