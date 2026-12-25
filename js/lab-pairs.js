@@ -20,7 +20,7 @@
     const G = function (k, d) { return env.store.get('pairs.' + k, d); }, W = function (k, v) { env.store.set('pairs.' + k, v); };
     const st = { a: G('a', DEF[mk][0]), b: G('b', DEF[mk][1]), years: String(G('years', '3')), w: String(G('w', '60')), mode: G('mode', 'ratio'), enter: G('enter', 2), short: vn ? '0' : String(G('short', '1')), slot: 'a', token: 0 };
     const fee = vn ? 0.002 : mk === 'cr' ? 0.001 : 0.0005;
-    pane.innerHTML = '<div class="panel lab-side fit-pane"><h2>Cặp mã</h2><p class="form-hint">Hai công ty giống nhau thường đi cùng nhau. Khi khoảng cách giá giãn ra bất thường, mã bị bỏ lại có thể đuổi kịp.</p>' +
+    pane.innerHTML = '<div class="panel lab-side fit-pane"><h2>Cặp mã</h2><p class="form-hint">Hai công ty giống nhau thường đi cùng nhau. Khi khoảng cách giá giãn ra bất thường, mã bị bỏ lại có thể đuổi kịp.' + (vn && VST.precedent ? ' <span class="ref">' + VST.precedent.TESTED.pairs + '</span>' : '') + '</p>' +
       '<div class="lab-pairbox"><button type="button" class="lab-pairbtn" data-slot="a"></button><button type="button" class="lab-pairswap" data-r="swap" aria-label="Đổi chỗ hai mã" title="Đổi chỗ">⇄</button><button type="button" class="lab-pairbtn" data-slot="b"></button></div>' +
       '<form class="lab-add"><input class="input" type="text" placeholder="Mã thứ nhất…" autocomplete="off" aria-label="Mã"><button class="btn btn-sm" type="submit">Chọn</button></form>' +
       '<div class="form-field"><span>Quét cả nhóm để tìm cặp đi cùng nhau</span><div class="lab-chips" data-r="groups">' + GROUP[mk].map(function (g, i) { return '<button type="button" class="lab-pill" data-g="' + i + '">' + esc(g[0]) + '</button>'; }).join('') + '</div></div>' +

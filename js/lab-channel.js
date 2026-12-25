@@ -13,7 +13,7 @@
     const G = function (k, d) { return env.store.get('chan.' + k, d); }, W = function (k, v) { env.store.set('chan.' + k, v); };
     const st = { sym: env.querySymbol() || G('sym', env.defaultSymbol), span: String(G('span', '0')), ahead: String(G('ahead', '52')), mode: null, token: 0 };
     const quick = vn ? ['VNINDEX', 'VCB', 'FPT', 'HPG', 'VNM', 'XAUUSD', 'BTCUSD'] : mk === 'us' ? ['SPX', 'QQQ', 'AAPL', 'MSFT', 'GLD'] : mk === 'cr' ? ['BTCUSD', 'ETHUSD', 'BNBUSDT'] : ['XAUUSD', 'EURUSD', 'USOIL', 'USDJPY'];
-    pane.innerHTML = '<div class="panel lab-side fit-pane"><h2>Kênh giá dài hạn</h2><p class="form-hint">So với đường tăng trưởng nhiều năm của chính nó, giá hôm nay đang cao hay thấp?</p>' +
+    pane.innerHTML = '<div class="panel lab-side fit-pane"><h2>Kênh giá dài hạn</h2><p class="form-hint">So với đường tăng trưởng nhiều năm của chính nó, giá hôm nay đang cao hay thấp?' + (vn && VST.precedent ? ' <span class="ref">' + VST.precedent.TESTED.channel + '</span>' : '') + '</p>' +
       '<form class="lab-add"><input class="input" type="text" placeholder="Gõ mã hoặc tên…" autocomplete="off" aria-label="Mã"><button class="btn btn-sm" type="submit">Xem</button></form>' +
       '<div class="lab-chips" data-r="quick">' + quick.map(function (x) { return '<button type="button" class="lab-pill" data-s="' + x + '">' + esc(env.nameOf(x)) + '</button>'; }).join('') + '</div>' +
       '<div class="form-field"><span>Dữ liệu</span><div data-r="span"></div></div><div class="form-field"><span>Kiểu đường xu hướng</span><div data-r="mode"></div></div><div class="form-field"><span>Xem kết quả sau</span><div data-r="ahead"></div></div>' +

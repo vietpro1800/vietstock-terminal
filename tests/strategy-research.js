@@ -1,4 +1,4 @@
-// Nghiên cứu điểm mua trên giá thật (nạp cùng tests/strategy-audit.html, chế độ feat | model | rule | score | cond | edge | short | wf | entry | mkt | dip | scan | persist | lab). Không nạp ở trang nào của web.
+// Nghiên cứu điểm mua trên giá thật (nạp cùng tests/strategy-audit.html, chế độ feat | model | rule | score | cond | edge | short | wf | entry | mkt | dip | scan | persist | lab | sig). Không nạp ở trang nào của web.
 // feat: mỗi đặc điểm của mã cuối phiên i xếp hạng trong ngày, chia 10 nhóm, đo mức hơn rổ sau N phiên (mua mở cửa phiên sau) ở hai giai đoạn.
 // model: hồi quy ridge trên thứ hạng trong ngày, học các năm trước rồi chấm năm sau (không nhìn trước), xem top K mỗi phiên lãi thật bao nhiêu.
 (function (root) {
@@ -728,6 +728,27 @@
       KS.forEach((w, z) => log('nới ' + w + ' lần | ' + R[z].map((o) => o[0] + ' ' + pc(1 - (o[1] + o[2]) / o[0]) + ' ' + pc(o[1] / o[0]) + ' ' + pc(o[2] / o[0]) + ' ' + pc(o[3] / o[0])).join(' | ')));
       log('từng năm, chưa nới: ' + Object.keys(Y).map((y) => y.slice(2) + ':' + Math.round(Y[y][0] / Y[y][1] * 100)).join(' '));
     }
+  };
+  // Tín hiệu mua của mọi chiến lược (tab Cảnh báo) chia theo điểm Mạnh mà êm của mã ở phiên báo.
+  M.sig = async function (P, opts, log, tick) {
+    const bt = VST.backtest, E = VST.edge, bars = {}, B = {}, by = {}; P.syms.forEach((s) => { bars[s] = P.S[s].bars; });
+    const pn = E.panel({ symbols: P.syms, bars: bars }, (s) => P.S[s].sector, { sessions: 5000 }), nm = ['≥ 80', '50–79', '20–49', '< 20']; let c = 0; await tick();
+    for (const s of P.syms) {
+      const x = P.S[s];
+      for (const id of Object.keys(bt.STRATEGIES)) {
+        const st = bt.STRATEGIES[id]; if (st.derivativeOnly) continue; let sg; try { sg = st.signals(x.bars, bt.defaultParams(id), { index: P.index }); } catch (e) { continue; }
+        for (let i = 26; i < x.bars.length - 3; i++) {
+          if (!sg.entry[i] || !x.ok[i] || x.bars[i].time < opts.from) continue; const d = pn.at.get(A.day(x.bars[i].time)), r = d && d.get(s); if (!r) continue; const y = A.forward(P, x, i, 9); if (y == null) continue;
+          const k = r.score >= 80 ? 0 : r.score >= 50 ? 1 : r.score >= 20 ? 2 : 3, v = [x.bars[i].time, y]; (B[k] = B[k] || []).push(v); by[id] = by[id] || [[], [], [], []]; by[id][k].push(v);
+        }
+      }
+      if (++c % 20 === 0) await tick();
+    }
+    const yrs = (l) => { const o = {}; l.forEach((v) => { const y = new Date(v[0] * 1000).getUTCFullYear(); (o[y] = o[y] || []).push(v[1]); }); const k = Object.keys(o); return k.filter((y) => mean(o[y]) > 0).length + '/' + k.length; };
+    log('điểm của mã lúc báo mua: số tín hiệu, hơn mức chung sau 10 phiên | từ 2022 | số năm hơn');
+    [0, 1, 2, 3].forEach((k) => { const l = B[k] || [], a = l.filter((v) => v[0] < opts.cut), b = l.filter((v) => v[0] >= opts.cut); log(nm[k] + ' | ' + a.length + ' ' + pc(mean(a.map((v) => v[1]))) + ' | ' + b.length + ' ' + pc(mean(b.map((v) => v[1]))) + ' | ' + yrs(l)); });
+    const g = [0, 0, 0, 0]; Object.keys(by).forEach((id) => { const f = (l, z) => { const m = l.filter((v) => (v[0] >= opts.cut) === z); return m.length >= 30 ? mean(m.map((v) => v[1])) : null; }; [false, true].forEach((z, i) => { const h = f(by[id][0], z), w = f(by[id][2].concat(by[id][3]), z); if (h != null && w != null) { g[i * 2 + 1]++; if (h > w) g[i * 2]++; } }); });
+    log('số chiến lược có tín hiệu ở mã ≥ 80 tốt hơn ở mã < 50: ' + g[0] + '/' + g[1] + ' (trước mốc), ' + g[2] + '/' + g[3] + ' (từ mốc)');
   };
   A.scoreOf = scoreOf;
 })(typeof window !== 'undefined' ? window : globalThis);
