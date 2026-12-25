@@ -109,7 +109,7 @@ VST.auth.guard().then(function () {
     $('notice').hidden = true;
     setStatus('loading', 'Đang lọc…');
     try {
-      const got = await VST.edgeData.load({ onProgress: progress });
+      const got = await VST.edgeData.load({ onProgress: progress, extra: Object.keys((VST.journalHolds && VST.journalHolds.get()) || {}).filter((s) => VST.universe.info[s]) });
       const now = got.now, loaded = got.bars, indexBars = got.index ? T.closedBars(got.index, now) : null;
       const bars = {};
       Object.keys(loaded).forEach((s) => { const b = T.closedBars(loaded[s], now); if (b && b.length) bars[s] = b; });
@@ -125,6 +125,7 @@ VST.auth.guard().then(function () {
       state.hi = res; state.lo = T.pick(data, sectorOf, exchangeOf, { perGroup: tcfg.perGroup || T.P.perGroup, edge: edge, minEdge: 50 });
       state.res = state.low ? state.lo : res;
       state.base = res.t;
+      state.sellCtx = { pn: pn, bars: bars }; renderSell();
       // Danh sách phiên trước đi thế nào tới phiên này (tính trước khi lưu danh sách mới).
       const hist = readHist(), all = [], gmap = {};
       res.groups.forEach((g) => g.picks.forEach((p) => { if (all.indexOf(p.symbol) < 0) all.push(p.symbol); (gmap[p.symbol] = gmap[p.symbol] || []).push(g.id); }));
@@ -168,6 +169,16 @@ VST.auth.guard().then(function () {
     if (!E.later(p)) return ''; const w = E.prioWhy(p), g = (v) => (v > 0 ? '+' : '−') + num(Math.abs(v), 1) + '%';
     return ' <span class="dly-tag" title="' + esc('Đạt điểm mua nhưng thuộc nhóm kém hơn' + (w.length ? ': ' + w.join(', ') : '') + '. Đo từ 2022: chỉ mua nhóm này thì ' + g(E.PRIO.lo[1]) + ' mỗi năm, nhóm còn lại ' + g(E.PRIO.hi[1]) + '.') + '">Để sau</span>';
   }
+  // Mã đang nắm nên bán phiên tới, theo giá đóng cửa phiên vừa xong (js/held-sell.js, chung với tab Hôm nay).
+  function renderSell() {
+    const el = $('tmr-sell'), H = VST.journalHolds, c = state.sellCtx;
+    if (!el || !H || !c || !VST.heldSell) return;
+    const h = VST.heldSell.html(VST.heldSell.group(H.get(), c.pn, c.bars), 'next');
+    el.hidden = !h; el.innerHTML = h;
+  }
+  if (VST.journalHolds && VST.journalHolds.onChange) VST.journalHolds.onChange(() => renderSell());
+  if ($('tmr-sell')) $('tmr-sell').addEventListener('click', (e) => { const b = e.target.closest('[data-sym]'); if (b) VST.nav.open('overview.html?symbol=' + encodeURIComponent(b.dataset.sym)); });
+
   function renderAll() {
     const res = state.res;
     const total = res.groups.reduce((a, g) => a + g.picks.length, 0);
