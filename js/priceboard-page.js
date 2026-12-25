@@ -773,7 +773,7 @@ VST.auth.guard().then(function (ctx) {
         (px && n.lo20 > 0 && n.lo20 < px ? '<button type="button" class="chip" data-alert-lv="lte" data-v="' + n.lo20 + '" title="Điền sẵn: báo khi giá thủng giá thấp nhất 20 phiên trước">Thủng đáy 20 phiên ' + f2(n.lo20) + '</button>' : '');
     }
     const mine = readAlerts().filter((a) => a.symbol === s);
-    ul.innerHTML = mine.map((a) => '<li><span>' + esc(PA.describe(a).replace(s + ' ', '')) + (a.firedAt ? ' <small>đã báo</small>' : '') + '</span>' +
+    ul.innerHTML = mine.map((a) => '<li><span>' + esc(PA.describe(a).replace(s + ' ', '')) + (a.firedAt ? ' <small>đã báo</small>' : VST.priceAlerts.expired && VST.priceAlerts.expired(a) ? ' <small>hết hạn</small>' : '') + '</span>' +
       '<button type="button" data-alert-del="' + esc(a.id) + '" aria-label="Xóa cảnh báo" title="Xóa">×</button></li>').join('');
     // Cắt lỗ / chốt lời theo Nhật ký lệnh: khung web tự báo, nêu ra để khỏi đặt trùng.
     const hm = JH.get(), hp = hm && hm[s];
