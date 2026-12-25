@@ -33,6 +33,9 @@
         if (qs.get('symbol') && w.VST.pageNav) w.VST.pageNav('?symbol=' + encodeURIComponent(qs.get('symbol')));
         if (qs.get('q') && w.VST.pageNav) w.VST.pageNav(qs.get('q'));
       }, 1500);
+      // click=<css>|<css>: bấm lần lượt trong khung xem thử, mỗi nút đợi tới khi có mặt.
+      const cl = (qs.get('click') || '').split('|').filter(Boolean); let ci = 0;
+      if (cl.length) setTimeout(function () { const t = setInterval(function () { const e = d.querySelector(cl[ci]); if (e && !e.disabled) { e.click(); ci++; } if (ci >= cl.length) clearInterval(t); }, 1500); }, 3000);
       const to = qs.get('to');
       if (to) setInterval(function () { const e = d.getElementById(to); if (e) (e.closest('section') || e).scrollIntoView(); }, 3000);
       function fakeNow(s) { // chạy trước clock.js: mọi Date.now() / new Date() lệch tới giờ giả lập
