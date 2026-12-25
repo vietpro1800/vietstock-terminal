@@ -906,6 +906,13 @@
             for (const t of [50, 60]) await run('từ 80 điểm bất kỳ, ưu tiên từ ' + t, (r) => r.score >= 80 && r.prio >= t, EX, 10, { late: 2 });
             return;
           }
+          // money=13: từng tiêu chí của Mua gì ngày mai, mã từ 50 / 80 điểm (tab chỉ hiện từ T.P.minEdge), bán theo luật điểm; thêm: bỏ mã ưu tiên dưới 50.
+          if (q.get('money') === '13') {
+            const TM = VST.tomorrow, HT = {}; let c13 = 0;
+            for (const s of P.syms) { const x = P.S[s]; for (let i = 130; i < x.bars.length; i++) { if (!x.ok[i] || x.bars[i].time < opts.from) continue; const d = pt.get(A.day(x.bars[i].time)), r = d && d.get(s); if (!r || r.score < TM.P.minEdge) continue; TM.evaluate(x.bars, i, x.ex).forEach((v) => { (HT[v.id] = HT[v.id] || new Set()).add(s + r.time); }); } if (++c13 % 20 === 0) await tick(); }
+            for (const st of TM.SETUPS || TM.GROUPS.filter((g) => !g.edge)) { const h = HT[st.id]; if (!h) { log(st.label + ' | không có'); continue; } const f = (lo, hi, pr) => (r) => r.score >= lo && r.score < hi && h.has(r.symbol + r.time) && !(r.prio < pr); await run(st.label + ', từ 80 điểm', f(80, 101, 0), EX, 10, { late: 2 }); await run(st.label + ', từ 80 điểm, ưu tiên từ 50', f(80, 101, 50), EX, 10, { late: 2 }); await run(st.label + ', ' + TM.P.minEdge + '–79 điểm', f(TM.P.minEdge, 80, 0), EX, 10, { late: 2 }); }
+            return;
+          }
           // money=5: phiên sau mở cửa cao bao nhiêu thì thôi mua.
           if (q.get('money') === '5') {
             for (const k of [['Kiểm lại', (r) => r.kind === 'retest'], ['vượt đỉnh từ 80', (r) => r.f.brk20 > 0 && r.score >= 80]]) for (const g of [['mua mọi mức mở cửa', {}], ['bỏ nếu mở cao hơn 0,5%', { gap: 0.005 }], ['bỏ nếu mở cao hơn 1%', { gap: 0.01 }], ['bỏ nếu mở cao hơn 2%', { gap: 0.02 }], ['chỉ mua khi mở cao hơn 0,5%', { gapMin: 0.005 }], ['chỉ mua khi mở cao hơn 1%', { gapMin: 0.01 }]]) await run(k[0] + ', ' + g[0], k[1], EX, 10, g[1]);
