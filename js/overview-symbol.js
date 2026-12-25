@@ -57,6 +57,11 @@ window.VST = window.VST || {};
       this._bindPlot();
       this._bindForeign();
       this._bindNote();
+      if ($('ov-s-watch')) {
+        $('ov-s-watch').addEventListener('click', () => this.toggleWatch());
+        window.addEventListener('storage', (e) => { if (VST.watchStore && e.key === VST.watchStore.KEY) this.renderWatchBtn(); });
+        window.addEventListener('vst:watch', () => this.renderWatchBtn());
+      }
       this.turn = undefined; // vòng quay vốn hóa: undefined = đang tải, null = không áp dụng, { rows, shares, est, sector, error }
       this.turnCard = new VST.TurnoverCard({ body: $('ov-s-turnbody'), seg: $('ov-s-turnseg'), id: 'symbol', defaultRange: '1y' });
       // Sợ hãi & Tham lam của một mã (js/fear-greed-card.js, chế độ 'symbol'): dùng nến 5 năm đã tải, khung 5 năm / Toàn bộ tải thêm khi bấm.
@@ -89,6 +94,26 @@ window.VST = window.VST || {};
         else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); N.set(this.symbol, e.target.value); this.noteEdit = false; this.renderNote(); }
       });
       N.onChange(() => { if (!this.noteEdit) this.renderNote(); });
+    }
+    // Nút thêm / bỏ mã khỏi Danh mục theo dõi chung (js/watch-store.js, như Bảng giá, Đồ thị kỹ thuật).
+    renderWatchBtn() {
+      const b = $('ov-s-watch'), WS = VST.watchStore;
+      if (!b) return;
+      if (!WS || !this.symbol || !WS.isVn(this.symbol, VST.universe && VST.universe.info)) { b.hidden = true; return; }
+      const l = WS.list(), on = l.indexOf(this.symbol) >= 0, full = !on && !WS.hasRoom(l);
+      b.hidden = false;
+      b.textContent = on ? '★ Đang theo dõi' : full ? 'Danh mục đã đủ ' + WS.MAX + ' mã' : '+ Theo dõi';
+      b.disabled = full;
+      b.setAttribute('aria-pressed', String(on));
+      b.title = on ? 'Bấm để bỏ ' + this.symbol + ' khỏi Danh mục theo dõi' : 'Thêm ' + this.symbol + ' lên đầu Danh mục theo dõi (Bảng giá, Đồ thị kỹ thuật)';
+    }
+    toggleWatch() {
+      const WS = VST.watchStore, s = this.symbol;
+      if (!WS || !s) return;
+      const l = WS.list();
+      WS.save(l.indexOf(s) >= 0 ? l.filter((x) => x !== s) : WS.addFront(l, [s]).list);
+      try { window.dispatchEvent(new CustomEvent('vst:watch')); } catch (e) { /* bỏ qua */ }
+      this.renderWatchBtn();
     }
     renderNote() {
       const el = $('ov-s-note'), N = VST.symNotes;
@@ -147,6 +172,7 @@ window.VST = window.VST || {};
       if ($('ov-s-alert')) $('ov-s-alert').hidden = this.kind(symbol) !== 'stock' || !/^[A-Z0-9]{3}$/.test(symbol) || !(VST.symMenu && VST.symMenu.openAlert);
       this.noteEdit = false;
       this.renderNote();
+      this.renderWatchBtn();
       this.renderAll();
       if (this.fgCard) this.fgCard.reset(symbol);
       if (this.patCard) this.patCard.reset(symbol);
