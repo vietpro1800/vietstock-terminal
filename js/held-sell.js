@@ -25,7 +25,7 @@
     const E = VST.edge, one = function (x) { return '<button type="button" class="dly-sym" data-sym="' + esc(x.s) + '">' + esc(x.s) + '</button>' + (x.why ? ' (' + esc(x.why) + ')' : ''); };
     const part = function (l, head) { return l.length ? head + ' ' + l.map(one).join(', ') : ''; };
     const CE = VST.corpEvents, day = CE && CE.today(), ev = [];
-    if (CE) o.sell.concat(o.near, o.keep, o.none).forEach(function (x) { const l = CE.next(CE.of(x.s), day, 14, true), w = CE.warns(CE.of(x.s), day).slice(0, 1); if (l.length || w.length) ev.push('<b>' + esc(x.s) + '</b> ' + esc(l.concat(w).map(CE.full).join('; '))); });
+    if (CE) o.sell.concat(o.near, o.keep, o.none).forEach(function (x) { const l = CE.next(CE.of(x.s), day, 14, true), w = CE.warns(CE.of(x.s), day).filter(CE.serious).slice(0, 1); if (l.length || w.length) ev.push('<b>' + esc(x.s) + '</b> ' + esc(l.concat(w).map(CE.full).join('; '))); });
     return 'Mã đang nắm: ' + [part(o.sell, '<b class="down">' + (when === 'next' ? 'nên bán phiên tới' : 'chạm luật bán') + '</b>'), part(o.near, '<b class="ref">sắp chạm luật bán</b>'), part(o.keep, '<b class="up">còn giữ được</b>'),
       part(o.none, 'chưa chấm được điểm vì ít giao dịch hoặc thiếu giá:')].filter(Boolean).join('; ') +
       '. <span class="dim">Luật đo tốt nhất: bán khi điểm dưới ' + E.SELL.score + ' hoặc lỗ hơn 7%' + (when === 'live' ? ', xét theo giá đóng cửa nên đợi cuối phiên' : '') + '.' + (o.near.length ? ' ' + esc(E.nearSellText) : '') +

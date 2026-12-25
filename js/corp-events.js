@@ -8,7 +8,9 @@
   'use strict';
   const VST = root.VST = root.VST || {};
   const URLS = ['https://api-finfo.vndirect.com.vn/v4/events', 'https://finfo-api.vndirect.com.vn/v4/events'], KEY = 'vst.corpev.v1', TTL = 3 * 3600000, BACK = 180, AHEAD = 45;
-  const COMING = ['DIVIDEND', 'STOCKDIV', 'KINDDIV', 'ISSUE', 'LISTED', 'MEETING'], WARN = { noticed: 'bị nhắc nhở', alert: 'bị cảnh báo', control: 'bị kiểm soát', halt: 'bị hạn chế, đình chỉ giao dịch', nomargin: 'bị cắt margin' };
+  const COMING = ['DIVIDEND', 'STOCKDIV', 'KINDDIV', 'ISSUE', 'LISTED', 'MEETING'], WARN = { noticed: 'bị nhắc nhở', alert: 'bị cảnh báo', control: 'bị kiểm soát', halt: 'bị kiểm soát đặc biệt, hạn chế giao dịch', nomargin: 'bị cắt margin' };
+  // Nhắc nhở (thường vì chậm công bố thông tin) là mức nhẹ; mã mới niêm yết dưới 6 tháng chưa được margin cũng không phải lỗi của mã.
+  const serious = function (e) { return !!WARN[e.t] && e.t !== 'noticed' && !/niêm yết dưới 0?6 tháng/i.test(e.x || ''); };
   const FACT = { warn: [100, -2.1], rest: [1162, 0.5] };
 
   const iso = function (ms) { return new Date(ms).toISOString().slice(0, 10); };
@@ -92,9 +94,9 @@
   function tags(s) {
     const esc = VST.escapeHtml, day = today(), l = of(s), n = next(l, day, 14), w = warns(l, day);
     return (n.length ? ' <span class="dly-tag" title="' + esc(n.map(full).join('; ') + '.' + (n.some(cuts) ? ' Phiên không hưởng quyền giá tham chiếu bị trừ phần quyền, giá xuống phiên đó chưa chắc là lỗ.' : '')) + '">' + esc(short(n[0])) + (n.length > 1 ? ' +' + (n.length - 1) : '') + '</span>' : '') +
-      (w.length ? ' <span class="dly-tag dly-warn" title="' + esc(w.slice(0, 3).map(full).join('; ') + '. ' + warnText) + '">' + esc(short(w[0])) + '</span>' : '');
+      (w.length ? ' <span class="dly-tag' + (w.some(serious) ? ' dly-warn' : '') + '" title="' + esc(w.slice(0, 3).map(full).join('; ') + '. ' + warnText) + '">' + esc(short(w.filter(serious)[0] || w[0])) + '</span>' : '');
   }
   const warnText = 'Từ 2022, lệnh mua ở mã bị nhắc nhở, cảnh báo trong 180 ngày trước đó trung bình ' + String(FACT.warn[1]).replace('-', '−').replace('.', ',') + '% (' + FACT.warn[0] + ' lệnh), mã khác +' + String(FACT.rest[1]).replace('.', ',') + '%.';
 
-  VST.corpEvents = { load: load, of: of, parse: parse, next: next, warns: warns, short: short, full: full, cuts: cuts, tags: tags, today: today, warnText: warnText, FACT: FACT };
+  VST.corpEvents = { load: load, of: of, parse: parse, next: next, warns: warns, short: short, full: full, cuts: cuts, serious: serious, tags: tags, today: today, warnText: warnText, FACT: FACT };
 })(typeof window !== 'undefined' ? window : globalThis);
