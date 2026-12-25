@@ -380,7 +380,34 @@
     return out.sort(function (a, b) { return (b.open ? 1 : 0) - (a.open ? 1 : 0) || (b.open ? b.t - a.t : b.outT - a.outT) || (b.score || 0) - (a.score || 0); });
   }
 
-  VST.edge = { WEIGHTS: WEIGHTS, PARTS: PARTS, RULE: RULE, FACTS: FACTS, FACT_YEARS: FACT_YEARS, DECILES: DECILES, KINDS: KINDS, series: series, rankOf: rankOf, scoreRows: scoreRows, prioRows: prioRows, PRIO: PRIO, SETUP_SELL: SETUP_SELL, soldOf: soldOf, later: later, prioWhy: prioWhy,
+  // Mã đang báo điểm mua là báo lần đầu hay đã báo từ trước: đọc các phiên có trong pn (thường 61 phiên).
+  // → { gap: số phiên từ lần báo trước (null = không có trong dữ liệu), run: số phiên báo liền nhau, g: từ giá mở cửa sau điểm mua đầu của đợt này đến nay lên bao nhiêu (đợt hết khi chạm SELL), null = chưa có đợt } | null
+  function story(pn, data, sym) {
+    const b = data.bars[sym], ds = pn.days; if (!b) return null; let last = null, run = 0, pos = null, out = null;
+    ds.forEach(function (d) {
+      const r = pn.at.get(d).get(sym); if (!r) return; const i = r.i;
+      if (pos && i >= pos.k + 2 && sellCheck(r.score, b[i].close / pos.e - 1).sell) pos = null;
+      if (!isBuy(r.kind)) { out = null; return; }
+      out = { gap: last == null ? null : i - last, run: 0, g: pos && i > pos.k ? b[i].close / pos.e - 1 : null };
+      run = last === i - 1 ? run + 1 : 1; out.run = run; last = i;
+      if (!pos && i + 1 < b.length && b[i + 1].open > 0) pos = { k: i + 1, e: b[i + 1].open };
+    });
+    return out;
+  }
+  // Đo ở mode=exit&what=port&money=14 (từng lệnh) và 15 (danh mục 10 mã), chạy 26/12/2026. port: [lãi %/năm từ 2014, từ 2022, thấp nhất, cao nhất từ 2022]; hold: lãi TB mỗi lệnh sau phí từ 2022 khi mua thêm mã đang nắm.
+  const STORY = { all: [21.1, 7.0, 4.1, 9.3], first: [14.9, -1.0, -4.2, 2.8], win: [16.4, 8.0, 7.1, 9.7], gap: 20, gain: 0.1, hold: { all: 1.8, up10: 3.5, up3: 2.9, flat: 0.8, down: -0.8 } };
+  // 'first' = 20 phiên trước không báo; 'win' = đã lên hơn 10% từ điểm mua đầu mà vẫn báo; '' = còn lại.
+  function storyKind(x) { return !x ? '' : x.g != null && x.g > STORY.gain ? 'win' : x.gap == null || x.gap > STORY.gap ? 'first' : ''; }
+  // Đang nắm mà mã lại báo điểm mua: pnl = lãi lỗ so với giá vốn → { ok, text }.
+  function addMore(pnl) {
+    const h = STORY.hold, g = function (v) { return (v > 0 ? '+' : '−') + f1(v) + '%'; };
+    return pnl > 0.1 ? { ok: true, text: 'Đang lãi hơn 10% mà mã vẫn báo điểm mua: mua thêm lúc này là nhóm tốt nhất khi đo, từ 2022 trung bình ' + g(h.up10) + ' mỗi lệnh sau phí, mọi điểm mua ' + g(h.all) + '.' }
+      : pnl > 0.03 ? { ok: true, text: 'Đang lãi và mã vẫn báo điểm mua: mua thêm khi đo từ 2022 được trung bình ' + g(h.up3) + ' mỗi lệnh sau phí, mọi điểm mua ' + g(h.all) + '.' }
+      : pnl >= -0.03 ? { ok: null, text: 'Giá quanh giá vốn: mua thêm lúc này khi đo từ 2022 chỉ được trung bình ' + g(h.flat) + ' mỗi lệnh sau phí, mọi điểm mua ' + g(h.all) + '.' }
+      : { ok: false, text: 'Đang lỗ thì không nên mua bình quân giá dù mã báo điểm mua: đo từ 2022 trung bình ' + g(h.down) + ' mỗi lệnh sau phí.' };
+  }
+
+  VST.edge = { story: story, storyKind: storyKind, STORY: STORY, addMore: addMore, WEIGHTS: WEIGHTS, PARTS: PARTS, RULE: RULE, FACTS: FACTS, FACT_YEARS: FACT_YEARS, DECILES: DECILES, KINDS: KINDS, series: series, rankOf: rankOf, scoreRows: scoreRows, prioRows: prioRows, PRIO: PRIO, SETUP_SELL: SETUP_SELL, soldOf: soldOf, later: later, prioWhy: prioWhy,
     panel: panel, kindOf: kindOf, vnDay: vnDay, reasons: reasons, latest: latest, picks: picks, recent: recent, factText: factText,
     HOLD: HOLD, WALK: WALK, GAP: GAP, isBuy: isBuy, holdRows: holdRows, SELL: SELL, sellCheck: sellCheck, openCheck: openCheck, ledger: ledger };
 })(typeof window !== 'undefined' ? window : globalThis);
