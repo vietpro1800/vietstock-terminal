@@ -306,9 +306,11 @@ VST.auth.guard().then(function (ctx) {
     el.hidden = !o;
     if (!o) return;
     const one = (x) => '<button type="button" class="dly-sym" data-sym="' + esc(x.symbol) + '" title="Điểm ' + x.score + ', từ giá mở cửa tới giờ ' + num(x.now * 100, 1) + '%">' + esc(x.symbol) + '</button> ' + pct(x.gap);
+    const sp = VST.pickLine ? VST.pickLine.split(o.ok) : { first: o.ok, next: [], trial: [], last: [] }, main = sp.first; // cùng cách xếp với dòng Nên xem trước
     el.innerHTML = 'Điểm mua phiên ' + fmtDay(o.t) + ', giá mở cửa hôm nay so với giá đóng cửa phiên đó: ' +
-      [['up', 'mở thấp, mua sớm', o.ok.filter((x) => x.w < 0)], ['up', 'mua được', o.ok.filter((x) => !x.w)], ['ref', 'mở cao, đợi cuối phiên', o.ok.filter((x) => x.w > 0)], ['down', 'mở cao, nên bỏ', o.skip]].filter((g) => g[2].length).map((g) => '<b class="' + g[0] + '">' + g[1] + '</b> ' + g[2].slice(0, 10).map(one).join(', ')).join('; ') +
-      '. <span class="dim">' + esc(E.openText) + ' Mã Kiểm lại mở cửa cao hơn 0,5% thì gần như không còn hơn mức chung, nên bỏ; mã Vượt đỉnh không cần bỏ.</span>';
+      [['up', 'mở thấp, mua sớm', main.filter((x) => x.w < 0)], ['up', 'mua được', main.filter((x) => !x.w)], ['ref', 'mở cao, đợi cuối phiên', main.filter((x) => x.w > 0)], ['down', 'mở cao, nên bỏ', o.skip], ['dim', 'xếp sau', sp.next], ['dim', 'đang thử', sp.trial], ['dim', 'để sau', sp.last]]
+        .filter((g) => g[2].length).map((g) => (g[0] === 'dim' ? '<span class="dim">' + g[1] + '</span> ' : '<b class="' + g[0] + '">' + g[1] + '</b> ') + g[2].slice(0, 10).map(one).join(', ')).join('; ') +
+      '.' + (main.some((x) => x.w) ? ' <span class="dim">' + esc(E.openText) + '</span>' : '') + (o.skip.length ? ' <span class="dim">Mã Kiểm lại mở cửa cao hơn 0,5% thì gần như không còn hơn mức chung, nên bỏ; mã Vượt đỉnh không cần bỏ.</span>' : '');
   }
 
   // Trạng thái VN-Index (đóng cửa phiên đã xong).
