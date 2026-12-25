@@ -45,6 +45,7 @@ test('kindOf: kiểm lại, vượt đỉnh từ nền, sát đỉnh, đừng đ
   eq(k(85, 85, -0.07, 3, 1), null, 'lùi quá 6%');
   eq(k(75, 85, -0.02, 3, 1), null, 'điểm dưới 80');
   eq(k(85, 85, -0.02, 30, 1), 'near');
+  eq(k(85, 60, 0.01, 0, 1), 'brk'); eq(k(80, 90, 0.05, 0, 3), 'brk');
   eq(k(70, 85, 0.01, 0, 1), 'base');
   eq(k(70, 40, 0.01, 0, 2), 'chase');
   eq(k(70, 40, 0.01, 0, 1.2), null, 'không nổ khối lượng');
@@ -52,7 +53,9 @@ test('kindOf: kiểm lại, vượt đỉnh từ nền, sát đỉnh, đừng đ
   eq(k(5, 5, -0.2, 40, 1), 'avoid');
 });
 
-test('picks: chỉ Kiểm lại là điểm mua, mã sát trần và mã vừa vượt đỉnh xuống theo dõi, lọc mã nghỉ', () => {
+test('isBuy: Kiểm lại và Vượt đỉnh', () => { eq(['retest', 'brk', 'base', 'near', 'chase', 'avoid', null].map(E.isBuy), [true, true, false, false, false, false, false]); });
+
+test('picks: Kiểm lại là điểm mua, mã sát trần và mã vừa vượt đỉnh xuống theo dõi, lọc mã nghỉ', () => {
   const d = market(), pn = E.panel(d, () => '', { sessions: 5 }), day = pn.at.get(pn.days[4]);
   let i = 0; day.forEach((r) => { r.kind = null; if (i === 3) { r.kind = 'base'; r.score = 99; } if (i === 4) { r.kind = 'retest'; r.score = 81; } if (i === 5) { r.kind = 'retest'; r.score = 90; } if (i === 6) r.kind = 'near'; if (i === 7) r.kind = 'chase'; i++; });
   const p = E.picks(pn, d, { ceil: (r) => r.symbol === 'M05' });
@@ -69,6 +72,7 @@ test('openCheck: điểm mua phiên trước, mở cửa cao quá 0,5% thì bỏ
   [['M02', 1.02], ['M05', 0.99]].forEach((x) => { const b = d.bars[x[0]], n = b.length; b[n - 1] = Object.assign({}, b[n - 1], { open: b[n - 2].close * x[1] }); });
   const o = E.openCheck(pn, d);
   eq([o.ok.map((x) => x.symbol), o.skip.map((x) => x.symbol)], [['M05'], ['M02']]); ok(Math.abs(o.skip[0].gap - 0.02) < 1e-9);
+  day.forEach((r) => { if (r.symbol === 'M02') r.kind = 'brk'; }); eq(E.openCheck(pn, d).skip, [], 'Vượt đỉnh mở cao vẫn mua được');
   day.forEach((r) => { r.kind = null; }); eq(E.openCheck(pn, d), null);
 });
 
@@ -93,7 +97,7 @@ test('FACTS: có đủ loại điểm mua, câu mô tả', () => {
 test('Luật bán: điểm dưới 70 hoặc lỗ hơn 7%', () => {
   eq(E.sellCheck(69, 0.1), { sell: true, why: 'điểm 69, dưới 70' }); eq(E.sellCheck(70, -0.07), { sell: false, why: '' });
   eq(E.sellCheck(45, -0.082), { sell: true, why: 'điểm 45, dưới 70; lỗ 8,2% so với giá vốn' }); eq(E.sellCheck(null, -0.2).why, 'lỗ 20,0% so với giá vốn'); eq(E.sellCheck(null, null).sell, false);
-  ok(E.SELL.rows.length === 4 && E.SELL.rows[0][2] > E.SELL.rows[3][2]);
+  ok(E.SELL.rows.length === 6); ['retest', 'brk'].forEach((k) => E.SELL.rows.slice(1).forEach((r) => ok(E.SELL.rows[0][k][0] > r[k][0] && E.SELL.rows[0][k][1] > r[k][1], k + ' ' + r.label)));
 });
 
 console.log('\n' + pass + ' đạt, ' + fail + ' lỗi');

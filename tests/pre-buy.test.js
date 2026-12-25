@@ -49,7 +49,7 @@ test('trạng thái chiến lược khớp phiên báo mua gần nhất', () => 
 test('vì sao chưa có điểm mua', () => {
   const r = (o) => Object.assign({ score: 90, prev: 90, kind: null, parts: { near: 90, calm: 90, cool: 20, trend: 90 }, f: { brk20: -0.08, sb: 40 } }, o);
   ok(P.whyNot(r({ kind: 'retest' })) === ''); ok(/cách đỉnh 20 phiên 8,0%, lần vượt đỉnh gần nhất đã 40/.test(P.whyNot(r({}))), P.whyNot(r({})));
-  ok(/điểm 70, cần từ 80\. Yếu nhất: Chưa nóng 20/.test(P.whyNot(r({ score: 70 })))); ok(/phiên trước điểm chỉ 60/.test(P.whyNot(r({ prev: 60, f: { brk20: 0.01, sb: 0 } })))); ok(/đã lùi 8,0%/.test(P.whyNot(r({ f: { brk20: -0.08, sb: 3 } }))));
+  ok(/điểm 70, cần từ 80\. Yếu nhất: Chưa nóng 20/.test(P.whyNot(r({ score: 70 })))); ok(/nhưng điểm chỉ 60, cần từ 80\. Đo từ 2014/.test(P.whyNot(r({ score: 60, f: { brk20: 0.01, sb: 0 } })))); ok(P.whyNot(r({ kind: 'brk' })) === ''); ok(/đã lùi 8,0%/.test(P.whyNot(r({ f: { brk20: -0.08, sb: 3 } }))));
 });
 test('câu chữ: không có mức giá, NaN, undefined, dấu gạch dài', () => data.symbols.forEach((s) => { const r = mk(s, { below100: true }), t = [r.head.title, r.head.text].concat(r.checks.map((c) => c.title + c.text)).join('|'); ok(!/NaN|undefined|null|Infinity|—|vùng mua|cắt lỗ|mục tiêu/.test(t), s + ': ' + t); }));
 console.log('\n' + pass + ' đạt, ' + fail + ' lỗi');

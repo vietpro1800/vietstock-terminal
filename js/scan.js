@@ -191,8 +191,8 @@ VST.scan = (function () {
     {
       id: 'buyPoint', label: 'Điểm mua', only: 'vn',
       hint: 'Cùng luật với tab Hôm nay',
-      params: [{ key: 'kind', label: 'Trạng thái', type: 'select', def: 'retest', options: [['retest', 'Kiểm lại sau vượt đỉnh'], ['base', 'Vừa vượt đỉnh, chờ lùi lại'], ['near', 'Sát đỉnh, chờ vượt'], ['safe', 'Không thuộc nhóm nên tránh']] }],
-      test: (m, p) => (p.kind === 'safe' ? isNum(m.edge) && m.edgeKind !== 'chase' && m.edgeKind !== 'avoid' : m.edgeKind === p.kind),
+      params: [{ key: 'kind', label: 'Trạng thái', type: 'select', def: 'retest', options: [['buy', 'Đang có điểm mua (cả hai loại)'], ['retest', 'Kiểm lại sau vượt đỉnh'], ['brk', 'Vượt đỉnh ở mã điểm cao'], ['base', 'Vượt đỉnh nhưng điểm tụt dưới 80'], ['near', 'Sát đỉnh, chờ vượt'], ['safe', 'Không thuộc nhóm nên tránh']] }],
+      test: (m, p) => (p.kind === 'buy' ? m.edgeKind === 'retest' || m.edgeKind === 'brk' : p.kind === 'safe' ? isNum(m.edge) && m.edgeKind !== 'chase' && m.edgeKind !== 'avoid' : m.edgeKind === p.kind),
     },
   ];
 
@@ -203,6 +203,7 @@ VST.scan = (function () {
   const PRESETS = [
     { id: 'edge', label: 'Mạnh mà êm', only: 'vn', filters: { edge: { min: 80 } } },
     { id: 'retest', label: 'Kiểm lại sau vượt đỉnh', only: 'vn', filters: { buyPoint: { kind: 'retest' } } },
+    { id: 'brk', label: 'Vượt đỉnh ở mã điểm cao', only: 'vn', filters: { buyPoint: { kind: 'brk' } } },
     { id: 'trend', label: 'Xu hướng tăng mạnh', filters: {
       liquidity: { min: 10 }, aboveMa: { ma: '50' }, maTrend: { mode: '20>50>200' }, rsi: { min: 50, max: 75 }, nearHigh: { within: 15 } } },
     { id: 'breakout', label: 'Bứt phá có khối lượng', filters: {
@@ -215,7 +216,7 @@ VST.scan = (function () {
 
   // Kết quả đo trên giá thật Việt Nam (tests/strategy-audit.html?mode=scan, chạy 25/12/2026), tham số mặc định, mã từ 5 tỷ mỗi phiên:
   // [% hơn mức chung sau 10 phiên 2014–2021, từ 2022, số năm hơn / 13]. Khóa 'p:' là bộ lọc mẫu.
-  const FACTS = { 'p:edge': [0.48, 0.76, 10], 'p:retest': [0.88, 1.05, 13], 'p:trend': [0.37, 0.29, 12], 'p:breakout': [0.69, -0.25, 6], 'p:rebound': [-0.73, 1.33, 7], 'p:money': [0.83, -0.30, 5],
+  const FACTS = { 'p:edge': [0.48, 0.76, 10], 'p:retest': [0.88, 1.05, 13], 'p:brk': [1.01, 0.63, 12], 'p:trend': [0.37, 0.29, 12], 'p:breakout': [0.69, -0.25, 6], 'p:rebound': [-0.73, 1.33, 7], 'p:money': [0.83, -0.30, 5],
     aboveMa: [0.48, 0.14, 12], breakout: [0.72, -0.17, 9], buyPoint: [0.88, 1.05, 13], edge: [0.48, 0.76, 10], maTrend: [0.45, 0.05, 8], macd: [0.16, 0.24, 11], nearHigh: [0.82, 0.68, 12], perf: [0.57, 0.03, 12], rsi: [0.33, 0.09, 11], volSpike: [0.05, -0.22, 3] };
   // → { text, cls } | null. good: hơn mức chung ít nhất 0,25% ở cả hai giai đoạn và ít nhất 10/13 năm; bad: từ 2022 kém mức chung hoặc hơn không quá 7 năm.
   function fact(key) {

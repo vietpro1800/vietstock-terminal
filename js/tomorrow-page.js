@@ -136,7 +136,7 @@ VST.auth.guard().then(function () {
       state.check = E.recent(pn, data, H, (r) => {
         if (r.score < T.P.minEdge) return [];
         const ids = T.evaluate(bars[r.symbol], r.i, exchangeOf(r.symbol)).map((x) => x.id);
-        return r.kind === 'retest' ? ids.concat('retest') : ids;
+        return E.isBuy(r.kind) ? ids.concat(r.kind) : ids;
       });
       renderAll();
       setStatus('ok', 'Đã lọc lúc ' + clock(new Date()));
@@ -258,7 +258,7 @@ VST.auth.guard().then(function () {
     });
     return '<summary><b>So với mức chung sau ' + H + ' phiên, ' + N + ' phiên gần đây:</b> ' + (short.join(' · ') || 'chưa đủ lượt để đánh giá') + '</summary>' +
       '<p>' + long.join('<br>') + (c.all ? '<br>Cả rổ trong thời gian đó đi ' + pct(c.all.raw) + ' mỗi ' + H + ' phiên.' : '') + '</p><p class="dim">Mức chung là trung bình mọi mã đủ thanh khoản cùng ngày. Mua giá mở cửa phiên sau, chưa trừ phí. ' +
-      'Phiên sau mở cửa cao hơn 0,5% thì gần như mất lợi thế, đừng đuổi. Lãi thật mỗi lệnh Kiểm lại sau phí: giữ 5 phiên ' + sg(E.HOLD.retest.a[1]) + ' (2014–2021), ' + sg(E.HOLD.retest.b[1]) + ' (từ 2022); giữ 10 phiên ' + sg(E.HOLD.retest.a[2]) + ', ' + sg(E.HOLD.retest.b[2]) + '. Cách bán đo tốt nhất: khi điểm dưới ' + E.SELL.score + ' hoặc lỗ hơn 7%, danh mục thử lãi ' + sg(E.SELL.rows[0][2]) + ' mỗi năm từ 2022, còn giữ đúng 10 phiên ' + sg(E.SELL.rows[3][2]) + '. Danh sách để chọn mã khỏe hơn số đông, không phải tín hiệu chắc thắng.</p>';
+      'Mã Kiểm lại mà phiên sau mở cửa cao hơn 0,5% thì gần như mất lợi thế, đừng đuổi. Cách bán đo tốt nhất: khi điểm dưới ' + E.SELL.score + ' hoặc lỗ hơn 7%, danh mục thử từ 2022 lãi ' + num(E.SELL.rows[0].retest[1], 1) + '% mỗi năm với Kiểm lại, ' + num(E.SELL.rows[0].brk[1], 1) + '% với Vượt đỉnh; mua rồi bán sau 3 đến 5 phiên thì lỗ hơn 20% mỗi năm. Danh sách để chọn mã khỏe hơn số đông, không phải tín hiệu chắc thắng.</p>';
   }
 
   // ★ mã đã có trong Danh mục theo dõi, ● mã đang nắm theo Nhật ký lệnh (rê chuột xem giá vốn, lãi lỗ tạm tính).

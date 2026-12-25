@@ -151,7 +151,7 @@ VST.auth.guard().then(function (ctx) {
       (live ? 'Phiên đang diễn ra: khối lượng đã quy ra ước tính cả phiên. ' : 'Theo giá đóng cửa phiên gần nhất. ') +
       (res.buy ? res.buy + ' mã đạt điểm mua' + (res.buy > buyN ? ', hiện ' + buyN + ' mã điểm cao nhất.' : '.')
         : 'Chưa mã nào đạt đủ điều kiện điểm mua.') +
-      (res.watch ? ' ' + res.watch + ' mã theo dõi (vừa vượt đỉnh hoặc sát đỉnh), hiện ' + (res.picks.length - buyN) + ' mã ở cuối bảng.' : '');
+      (res.watch ? ' ' + res.watch + ' mã theo dõi, hiện ' + (res.picks.length - buyN) + ' mã ở cuối bảng.' : '');
     state.picks = res.picks;
     renderChase(res);
     if ($('dly-watch')) $('dly-watch').disabled = !res.picks.length;
@@ -262,7 +262,7 @@ VST.auth.guard().then(function (ctx) {
     el.innerHTML = 'Điểm mua phiên ' + fmtDay(o.t) + ', giá mở cửa hôm nay so với giá đóng cửa phiên đó: ' +
       (o.ok.length ? '<b class="up">còn vào được</b> ' + o.ok.slice(0, 10).map(one).join(', ') : '') + (o.ok.length && o.skip.length ? '; ' : '') +
       (o.skip.length ? '<b class="down">mở cao, nên bỏ</b> ' + o.skip.slice(0, 10).map(one).join(', ') : '') +
-      '. <span class="dim">Đo từ 2014, mã mở cửa cao hơn 0,5% thì gần như không còn hơn mức chung.</span>';
+      '. <span class="dim">Đo từ 2014, mã Kiểm lại mở cửa cao hơn 0,5% thì gần như không còn hơn mức chung; mã Vượt đỉnh không cần bỏ.</span>';
   }
 
   // Trạng thái VN-Index (đóng cửa phiên đã xong).
@@ -280,11 +280,10 @@ VST.auth.guard().then(function (ctx) {
   // Lãi thật mỗi lệnh theo số phiên giữ (E.HOLD), đã trừ trượt giá, phí, thuế.
   function holdTable() {
     const sg = (v) => '<span class="' + (v > 0.05 ? 'up' : v < -0.05 ? 'down' : 'ref') + '">' + (v > 0.05 ? '+' : v < -0.05 ? '−' : '') + num(Math.abs(v), 1) + '%</span>';
-    const l = E.holdRows('retest');
-    return '<p><b>Lãi thật mỗi lệnh Kiểm lại sau phí, thuế:</b><br>' + [['a', '2014–2021'], ['b', '2022–2026']].map((c) => c[1] + ': ' + l.map((r) => 'giữ ' + r.n + ' phiên ' + sg(r[c[0]])).join(', ')).join('<br>') +
-      '<br>Giữ 3 đến 5 phiên chưa bù được phí ở cả hai giai đoạn.</p>' +
-      '<p><b>Cách bán (chạy thử danh mục 10 mã, đã trừ phí, thuế, trượt giá), lãi mỗi năm:</b><br>' + E.SELL.rows.map((r, i) => (i ? '' : '<b>') + esc(r[0]) + (i ? '' : '</b>') + ': từ 2014 ' + sg(r[1]) + ', từ 2022 ' + sg(r[2])).join('<br>') +
-      '<br>Luật bán theo điểm giữ trung bình ' + E.SELL.rows[0][3] + ' phiên, thắng ' + E.SELL.win + '% số lệnh, có lúc danh mục sụt ' + E.SELL.dd + '%. Thử 25 ngưỡng khác nhau, từ 2022 đều có lãi (0,2 đến 9,1% mỗi năm). Phần lớn lãi đến từ năm 2021, năm 2026 đang lỗ 11%.</p>';
+    const S = E.SELL, rg = S.range, n1 = (v) => num(v, 1);
+    return '<p><b>Lãi mỗi năm theo cách bán</b> (chạy thử danh mục 10 mã, đã trừ phí, thuế, trượt giá), từ 2014 | từ 2022:<br>' + S.rows.map((r, i) => (i ? '' : '<b>') + esc(r.label) + (i ? '' : '</b>') + ': Kiểm lại ' + sg(r.retest[0]) + ' | ' + sg(r.retest[1]) + ', Vượt đỉnh ' + sg(r.brk[0]) + ' | ' + sg(r.brk[1])).join('<br>') +
+      '<br>So sánh: mua bất kỳ mã thanh khoản nào ' + sg(S.any[0]) + ' | ' + sg(S.any[1]) + '; vượt đỉnh ở mã dưới 70 điểm ' + sg(S.low[0]) + ' | ' + sg(S.low[1]) + '.</p>' +
+      '<p>Mỗi số là trung bình 8 lần bốc mã ngẫu nhiên. Từ 2022, tùy bốc trúng mã nào, luật bán theo điểm lãi ' + n1(rg.retest[0]) + ' đến ' + n1(rg.retest[1]) + '% mỗi năm với Kiểm lại, ' + n1(rg.brk[0]) + ' đến ' + n1(rg.brk[1]) + '% với Vượt đỉnh. Giữ trung bình ' + S.held + ' phiên, thắng ' + S.win + '% số lệnh, có lúc danh mục sụt ' + S.dd + '%. Phần lớn lãi đến từ năm 2021, năm 2026 đang lỗ.</p>';
   }
 
   // Kết quả đo: nhiều năm (E.FACTS, đo sẵn) và các phiên gần đây trên dữ liệu vừa tải (E.recent). Dòng tóm tắt luôn hiện, bấm để xem cách tính.
@@ -297,9 +296,9 @@ VST.auth.guard().then(function (ctx) {
       return '<b>' + esc(k.label) + ':</b> 2014–2021 ' + sg(f.a[1]) + ', 2022–2026 ' + sg(f.b[1]) + ', hơn ở ' + f.years + '/' + E.FACT_YEARS + ' năm' +
         (x && x.n >= 10 ? '; ' + N + ' phiên gần đây ' + pct(x.ex) + ' (' + x.n + ' lượt)' : '') + '.'; };
     const wasOpen = el.dataset.ready ? el.open : false;
-    el.innerHTML = '<summary><b>Đo trên giá thật từ 2014:</b> điểm mua Kiểm lại hơn mức chung ' + num((F.retest.a[1] + F.retest.b[1]) / 2, 1) + '% sau 10 phiên. Bán khi điểm dưới ' + E.SELL.score + ' hoặc lỗ 7%: từ 2022 lãi ' + sg(E.SELL.rows[0][2]) + ' mỗi năm; giữ đúng 10 phiên: ' + sg(E.SELL.rows[3][2]) +
+    el.innerHTML = '<summary><b>Đo trên giá thật từ 2014:</b> bán khi điểm dưới ' + E.SELL.score + ' hoặc lỗ 7% thì từ 2022 lãi khoảng ' + num(E.SELL.rows[0].retest[1], 0) + ' đến ' + num(E.SELL.rows[0].brk[1], 0) + '% mỗi năm; giữ 3 đến 5 phiên rồi bán thì lỗ hơn 20% mỗi năm' +
       (enough ? ' · ' + N + ' phiên gần đây hơn mức chung ' + pct(r.ex) + (r.ex > 0 ? '' : ', <b>đang kém mức chung</b>') : '') + '</summary>' +
-      '<p>Mức hơn, kém so với trung bình mọi mã đủ thanh khoản cùng ngày sau ' + H + ' phiên:<br>' + ['retest', 'base', 'near', 'chase', 'avoid'].map(line).join('<br>') +
+      '<p>Mức hơn, kém so với trung bình mọi mã đủ thanh khoản cùng ngày sau ' + H + ' phiên:<br>' + ['retest', 'brk', 'base', 'near', 'chase', 'avoid'].map(line).join('<br>') +
       (enough && rc.all ? '<br>Cả rổ trong ' + N + ' phiên gần đây đi ' + pct(rc.all.raw) + ' mỗi ' + H + ' phiên, mã báo Điểm mua đi ' + pct(r.raw) + ', ' + num(r.win * 100, 0) + '% lượt hơn mức chung.' : '') + '</p>' +
       holdTable() + '<p class="dim">Thử lại kiểu không nhìn trước (mỗi năm chỉ học từ các năm trước): hơn mức chung ' + E.WALK.hit + '/' + E.WALK.years + ' năm, nhưng từ 2022 lãi thật sau phí vẫn ' + sg(E.WALK.net) + ' mỗi 10 phiên vì phần lớn mã đi xuống. ' +
       'Luật cũ của mục này (mua khi nổ khối lượng vượt đỉnh) chỉ hơn mức chung 2/13 năm nên đã thay.</p>';
