@@ -427,14 +427,13 @@ VST.auth.guard().then(function (ctx) {
     render();
   }
   function uniInfo(s) { return VST.universe && VST.universe.info[s]; }
-  function edgeAt(sym, time) {
-    const m = state.scores && state.scores.at.get(Math.floor((time + 7 * 3600) / 86400)), x = m && m.get(sym);
-    return x ? x.score : null;
-  }
+  function rowAt(sym, time) { const m = state.scores && state.scores.at.get(Math.floor((time + 7 * 3600) / 86400)); return (m && m.get(sym)) || null; }
+  // Mã từ 80 điểm nhưng thuộc nhóm nên để sau (VST.edge.later). 10 chiến lược hợp luật điểm, mode=exit&what=port&money=16&cut=1: ưu tiên từ 50 lãi 18,3% | 10,0% mỗi năm (từ 2022), dưới 50 là 7,9% | −3,7%, kém ở 11/13 năm.
+  function isLate(r, x) { return !!x && r.sig.side === 'buy' && x.score >= 80 && VST.edge.later(x); }
   function edgeCell(r) {
-    const e = r.edge, days = state.scores && state.scores.days, now = days && days.length ? state.scores.at.get(days[days.length - 1]).get(r.symbol) : null;
+    const e = r.edge, late = r.late ? '. Nên để sau: ' + VST.edge.prioWhy(rowAt(r.symbol, r.sig.time)) + '. Khi đo, nhóm này lỗ 3,7% mỗi năm từ 2022, nhóm còn lại lãi 10,0%' : '', days = state.scores && state.scores.days, now = days && days.length ? state.scores.at.get(days[days.length - 1]).get(r.symbol) : null;
     const tip = e == null ? (state.scores ? 'Mã dưới 5 tỷ đồng mỗi phiên nên không chấm điểm' : 'Đang chấm điểm…') : 'Điểm lúc báo ' + e + (now ? ', phiên gần nhất ' + now.score : '') + (r.sig.side !== 'buy' ? '' : e >= 80 ? '. Tín hiệu mua ở mã từ 80 điểm hơn mức chung ở 11/13 năm' : e < 20 ? '. Tín hiệu mua ở mã dưới 20 điểm kém mức chung cả 13/13 năm' : '');
-    return '<td class="num ' + (e == null ? 'dim' : e >= 80 ? 'up' : e < 20 ? 'down' : '') + '" title="' + esc(tip) + '">' + (e == null ? '–' : e) + '</td>';
+    return '<td class="num ' + (e == null ? 'dim' : e >= 80 ? 'up' : e < 20 ? 'down' : '') + '" title="' + esc(tip + late) + '">' + (e == null ? '–' : e) + (r.late ? '<br><span class="dim small">để sau</span>' : '') + '</td>';
   }
 
   // ---------- Cảnh báo giá ----------
@@ -809,7 +808,8 @@ VST.auth.guard().then(function (ctx) {
     let hid = 0;
     const rows = state.rows.filter((r) => state.side === 'all' || r.sig.side === state.side).map(function (r) {
       const ev = sg.evaluate(r.sig, state.bars[r.symbol], state.prices[r.symbol], EVAL);
-      return Object.assign({ key: sg.key(r.symbol, r.sig), edge: edgeAt(r.symbol, r.sig.time) }, r, ev);
+      const x = rowAt(r.symbol, r.sig.time);
+      return Object.assign({ key: sg.key(r.symbol, r.sig), edge: x ? x.score : null, late: isLate(r, x) }, r, ev);
     }).filter((r) => { const no = state.minEdge && state.scores && r.sig.side === 'buy' && !bt.isDerivative(r.symbol, cfg.derivatives) && !(r.edge >= state.minEdge); if (no) hid++; return !no; });
     if ($('sg-hid')) { $('sg-hid').hidden = !hid; $('sg-hid').innerHTML = 'Đang ẩn ' + hid + ' tín hiệu Mua ở mã dưới ' + state.minEdge + ' điểm, nhóm kém hơn khi đo từ 2014. <button type="button" class="dly-sym" id="sg-hid-all">Hiện hết</button>'; }
     const val = {
@@ -822,7 +822,7 @@ VST.auth.guard().then(function (ctx) {
       const x = get(a), y = get(b);
       if (x == null || y == null) return (x == null ? 1 : 0) - (y == null ? 1 : 0);
       const d = text ? String(x).localeCompare(String(y), 'vi') : x - y;
-      return state.sort.dir * d || b.sig.time - a.sig.time;
+      return state.sort.dir * d || b.sig.time - a.sig.time || (a.late ? 1 : 0) - (b.late ? 1 : 0) || (b.edge || 0) - (a.edge || 0);
     });
 
     renderSummary(state.rows.map((r) => Object.assign({}, r, sg.evaluate(r.sig, state.bars[r.symbol], state.prices[r.symbol], EVAL))));

@@ -197,7 +197,7 @@ VST.auth.guard().then(function (ctx) {
     $('qt-sl').value = prefs.stopLoss || '';
     $('qt-tp').value = prefs.takeProfit || '';
     $('qt-trail').value = prefs.trailStop || '';
-    if (BY_SCORE) $('qt-byscore').value = prefs.byScore ? '1' : '';
+    if (BY_SCORE) $('qt-byscore').value = prefs.byScore ? String(Number(prefs.byScore)) : '';
     $('qt-sizemode').value = prefs.sizing === 'vol' ? 'vol' : 'equal';
     $('qt-atrstop').value = prefs.atrStop || '';
     if (BENCH) {
@@ -879,7 +879,7 @@ VST.auth.guard().then(function (ctx) {
   }
 
   // Lọc theo điểm: chấm điểm từng phiên cho phạm vi đang chạy. Điểm là thứ hạng trong cả rổ thanh khoản nên phạm vi hẹp vẫn phải tải thêm rổ của tab Hôm nay để so.
-  async function scoresOf(conf, days, bars, start) {
+  async function scoresOf(conf, days, bars, start, data) {
     if (!conf.byScore || !BY_SCORE) return null;
     const own = Object.keys(bars), all = Object.assign({}, bars);
     if (conf.universe !== 'all') {
@@ -890,9 +890,11 @@ VST.auth.guard().then(function (ctx) {
     $('qt-progress').hidden = false;
     $('qt-progress').textContent = 'Đang chấm điểm từng phiên…';
     await tick();
-    const all2 = VST.edge.scoreHistory({ symbols: Object.keys(all), bars: all }, VST.edgeData.sectorOf, { from: start - 10 * DAY }), out = {};
-    own.forEach((s) => { out[s] = all2[s]; });
+    const prio = {}, all2 = VST.edge.scoreHistory({ symbols: Object.keys(all), bars: all }, VST.edgeData.sectorOf, { from: start - 10 * DAY, prio: prio }), out = {}, pr = {};
+    own.forEach((s) => { out[s] = all2[s]; pr[s] = prio[s]; });
     $('qt-progress').hidden = true;
+    data.scores = out;
+    if (conf.byScore === 2) data.prios = pr;
     return out;
   }
 
@@ -930,8 +932,7 @@ VST.auth.guard().then(function (ctx) {
       }
       const data = { symbols: okSyms, bars: loaded.bars, index: MK ? null : indexBars, market: indexBars };
       const start = Math.floor(Date.now() / 1000) - Math.round(conf.period * 365.25) * DAY;
-      const scores = await scoresOf(conf, days, loaded.bars, start);
-      if (scores) data.scores = scores;
+      const scores = await scoresOf(conf, days, loaded.bars, start, data);
       const opts = Object.assign({
         def: defOf(conf), capital: conf.capital, costs: costs, start: start,
         maxPositions: conf.maxPositions, positionPct: conf.positionPct / 100,
@@ -1030,7 +1031,7 @@ VST.auth.guard().then(function (ctx) {
     box.addEventListener('click', function (e) {
       const b = e.target.closest('[data-fact]');
       if (!b || state.running) return;
-      $('qt-byscore').value = '1';
+      if (!$('qt-byscore').value) $('qt-byscore').value = '2';
       openRanked(b.dataset.fact);
     });
   }
@@ -1104,8 +1105,7 @@ VST.auth.guard().then(function (ctx) {
       if (minValue) okSyms = okSyms.filter((s) => reachesValue(loaded.bars[s], minValue, start));
       if (!okSyms.length) throw new Q.QuantError('Không mã nào đạt giá trị giao dịch tối thiểu đã chọn trong kỳ. Hạ mức này rồi thử lại.');
       const data = { symbols: okSyms, bars: loaded.bars, index: MK ? null : indexBars, market: indexBars };
-      const scores = await scoresOf(conf, days, loaded.bars, start);
-      if (scores) data.scores = scores;
+      const scores = await scoresOf(conf, days, loaded.bars, start, data);
       const base = Object.assign({
         capital: conf.capital, costs: costs, start: start,
         maxPositions: conf.maxPositions, positionPct: conf.positionPct / 100,
@@ -2243,7 +2243,7 @@ VST.auth.guard().then(function (ctx) {
     $('qt-sl').value = c.stopLoss || '';
     $('qt-tp').value = c.takeProfit || '';
     $('qt-trail').value = c.trailStop || '';
-    if (BY_SCORE) $('qt-byscore').value = c.byScore ? '1' : '';
+    if (BY_SCORE) $('qt-byscore').value = c.byScore ? String(c.byScore) : '';
     $('qt-sizemode').value = c.sizing === 'vol' ? 'vol' : 'equal';
     $('qt-atrstop').value = c.atrStop || '';
     $('qt-mkt').value = String(c.marketMa || 0);
@@ -2277,7 +2277,7 @@ VST.auth.guard().then(function (ctx) {
       positionPct: Number($('qt-pospct').value) || undefined, stopLoss: $('qt-sl').value, takeProfit: $('qt-tp').value,
       trailStop: $('qt-trail').value, marketMa: Number($('qt-mkt').value) || 0, marketExit: $('qt-mkt-exit').value === '1',
       sizing: $('qt-sizemode').value, atrStop: $('qt-atrstop').value,
-      period: state.period, minValue: Number($('qt-minvalue').value), rankBy: $('qt-rankby').value, byScore: !!(BY_SCORE && $('qt-byscore').value),
+      period: state.period, minValue: Number($('qt-minvalue').value), rankBy: $('qt-rankby').value, byScore: BY_SCORE ? Number($('qt-byscore').value) || 0 : 0,
     }, costs, execPrefs()));
   }
 

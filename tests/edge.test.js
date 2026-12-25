@@ -110,8 +110,8 @@ test('scoreHistory: khớp điểm của panel, phiên trước mốc from và m
   for (let k = 0; k < 14; k++) { const s = 'S' + k; syms.push(s); bars[s] = w(17 + k * 91, 0.0015 - k * 0.0002); }
   bars.NEW = w(5, 0).slice(-60); syms.push('NEW');
   const sec = (s) => (Number(s.slice(1)) % 2 ? 'A' : 'B'), d = { symbols: syms, bars: bars }, from = bars.S0[200].time;
-  const h = E.scoreHistory(d, sec, { from: from }), pn = E.panel(d, sec, { sessions: 30 }); let n = 0;
-  pn.days.forEach((x) => pn.at.get(x).forEach((r) => { n++; if (h[r.symbol][r.i] !== r.score) throw new Error(r.symbol + ' ' + h[r.symbol][r.i] + ' ' + r.score); }));
+  const prio = {}, h = E.scoreHistory(d, sec, { from: from, prio: prio }), pn = E.panel(d, sec, { sessions: 30 }); let n = 0;
+  pn.days.forEach((x) => pn.at.get(x).forEach((r) => { n++; if (h[r.symbol][r.i] !== r.score) throw new Error(r.symbol + ' ' + h[r.symbol][r.i] + ' ' + r.score); if (x !== pn.days[0] && prio[r.symbol][r.i] !== r.prio) throw new Error('ưu tiên ' + r.symbol); }));
   ok(n > 300 && isNaN(h.S0[199]) && !isNaN(h.S0[200]) && h.NEW.every(isNaN));
 });
 

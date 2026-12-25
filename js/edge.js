@@ -159,7 +159,7 @@
     return { days: days, at: out };
   }
 
-  // Điểm từng phiên của cả rổ trong thời gian dài (backtest của Quant): data { bars, symbols }, opts { from: giây, minAvgValue }.
+  // Điểm từng phiên của cả rổ trong thời gian dài (backtest của Quant): data { bars, symbols }, opts { from: giây, minAvgValue, prio: {} (truyền vào thì ghi thêm độ ưu tiên từng phiên) }.
   // → { mã: Float64Array cùng độ dài với nến } (NaN = phiên đó không chấm: thiếu lịch sử hoặc GTGD TB 20 phiên dưới mức). Chỉ dùng số liệu đến hết phiên được chấm.
   function scoreHistory(data, sectorOf, opts) {
     const o = Object.assign({ from: 0 }, opts || {}), keys = Object.keys(WEIGHTS).filter(function (k) { return k !== 'sec5'; }).concat('r5');
@@ -173,10 +173,12 @@
       for (let i = from; i < b.length; i++) if (x.ok[i]) { const d = vnDay(b[i].time); if (!at.has(d)) at.set(d, []); at.get(d).push([s, i]); any = true; }
       if (any) { keys.forEach(function (k) { keep[k] = x[k]; }); ser[s] = keep; }
     });
-    at.forEach(function (list) {
+    Array.from(at.keys()).sort(function (p, q) { return p - q; }).forEach(function (day) {
+      const list = at.get(day);
       if (list.length < 5) return;
       const rows = list.map(function (e) { const x = ser[e[0]], f = {}; keys.forEach(function (k) { f[k] = x[k][e[1]]; }); return { symbol: e[0], sector: (sectorOf && sectorOf(e[0])) || '', i: e[1], f: f }; });
-      scoreRows(rows).forEach(function (r) { out[r.symbol][r.i] = r.score; });
+      scoreRows(rows).forEach(function (r) { out[r.symbol][r.i] = r.score; const p = r.i ? out[r.symbol][r.i - 1] : NaN; r.prev = isNaN(p) ? null : p; });
+      if (o.prio) prioRows(rows).forEach(function (r) { (o.prio[r.symbol] || (o.prio[r.symbol] = new Float64Array(out[r.symbol].length).fill(NaN)))[r.i] = r.prio; });
     });
     return out;
   }
