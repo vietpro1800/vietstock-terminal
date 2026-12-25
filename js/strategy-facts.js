@@ -111,6 +111,26 @@
       text: 'Chỉ mua mã từ 80 điểm, bán khi điểm dưới 70 hoặc lỗ 7%: từ 2022 ' + num(x[1]) + ' mỗi năm (tùy bốc mã, ' + num(x[2]) + ' đến ' + num(x[3]) + '), từ 2014 ' + num(x[0]) + '.' };
   }
 
+  // Trên VN30F1M nến ngày, không đòn bẩy, đã trừ phí và trượt giá (tests/strategy-audit.html?mode=deriv, chạy 26/12/2026): [chỉ mua %/năm 08/2017–2021, từ 2022, mua và bán khống 2017–2021, từ 2022].
+  // Giữ hợp đồng: +17,9 | +1,4. Đánh hai chiều chỉ 18/59 chiến lược dương ở cả hai giai đoạn, cỡ như tung đồng xu, nên không gắn nhãn tốt cho chiến lược nào.
+  const DERIV_HOLD = [17.9, 1.4], DERIV = {
+    maCross: [8, 3, 6, 2], priceMa: [7, 4, 2, 4], maRibbon: [11, 4, 6, 5], adaptiveMa: [15, 3, 11, 1], ichimoku: [-1, 3, -13, 3], psar: [12, 7, 4, 11], supertrend: [9, 0, 2, -4], dmi: [-3, -1, -25, -10],
+    aroon: [1, 0, -12, -4], vortex: [14, 6, 9, 7], linreg: [5, 1, -8, -2], heikinAshi: [17, 6, 14, 9], macdCross: [11, 6, 4, 7], macdHist: [3, -2, -12, -8], trix: [10, 2, 5, 0], tripleScreen: [4, -3, -12,
+    -14], rsi: [-2, 3, -38, 1], connors: [4, 0, -13, -5], stochastic: [8, 4, -7, 1], stochRsi: [8, 0, -4, -3], williamsR: [3, 0, -13, -6], cci: [0, -3, -17, -10], roc: [10, 2, 2, -1], rsiDivergence: [2,
+    -3, -48, -11], ultimate: [-4, 3, -32, -2], bottom: [3, -3, -45, -25], bbReversion: [2, -6, -19, -20], bbSqueeze: [3, 2, -8, -2], keltner: [8, 1, -2, -2], chandelier: [10, 0, 7, -4], nr7: [20, 2, 19,
+    -1], vcp: [4, 3, -4, 1], breakout: [4, -1, -19, -5], obv: [3, 9, -9, 15], mfi: [-3, 5, -53, 0], cmf: [6, -1, -5, -5], vwap: [11, 6, 9, 8], pocketPivot: [8, 1, -1, -3], chaikinOsc: [2, -4, -13, -11],
+    engulfing: [-1, 5, -21, 2], hammer: [6, 7, -5, 9], gap: [4, 5, -9, 1], high52: [4, 0, -3, -4], pivot: [10, 6, 0, 9], fibo: [5, -3, -7, -13], relStrength: [12, 1, 8, -3], marketFilter: [13, 5, 9, 7],
+    seasonal: [10, 5, -2, 6], trendTemplate: [-4, 4, -24, 5], vote: [7, 2, -2, 0], basis: [22, 0, 24, -4], retest: [7, -1, 2, -5], calmHigh: [5, 0, -3, -5], ttmSqueeze: [1, -1, -16, -5], darvas: [1, 4,
+    -7, -2], holyGrail: [2, 2, -12, -6], double7: [0, -2, -18, -8], turtleSoup: [3, -2, -13, -12], highTight: [-2, 3, -20, 0]
+  };
+  // both: đang xem chiều có bán khống. → { cls, text } | null
+  function deriv(id, both) {
+    if (id === 'orb') return { cls: 'down', text: 'Đánh hai chiều: nửa sau dữ liệu lỗ ở 7 trong 8 cách đặt khung nến và vùng đầu phiên. Nguồn chỉ có nến phút của khoảng 140 phiên nên chưa đủ để tin, nhưng cũng chưa có gì cho thấy là có lãi.' };
+    const x = DERIV[id]; if (!x) return null; const k = both ? 2 : 0, up = x[k] > 0 && x[k + 1] > 0;
+    return { cls: up ? 'ref' : 'down', text: (both ? 'Mua và bán khống' : 'Chỉ mua') + ' VN30F1M không đòn bẩy: từ 08/2017 đến 2021 ' + num(x[k]) + ' mỗi năm, từ 2022 ' + num(x[k + 1]) + ' (giữ hợp đồng: ' + num(DERIV_HOLD[0]) + ' và ' + num(DERIV_HOLD[1]) + ').' +
+      (both && up ? ' Cả 59 chiến lược chỉ có 18 chiến lược dương ở cả hai giai đoạn, cỡ như tung đồng xu, nên đừng coi là chắc.' : '') };
+  }
+
   // Đồng thuận: chiến lược nào trong 10 chiến lược `good` báo mua mã trong 3 phiên gần nhất → [id]. Đo ở mã từ 80 điểm, bán theo VST.edge.SELL (money=8, 8 lần bốc ngẫu nhiên), lãi %/năm từ 2014 | từ 2022:
   // không chiến lược nào 11,1 | 2,3; từ 2 chiến lược 18,1 | 8,2. Riêng điểm mua của tab Hôm nay: không chiến lược nào 17,1 | 1,6; từ 3 chiến lược 18,0 | 7,1.
   const AGREE = { none: [11.1, 2.3], two: [18.1, 8.2] };
@@ -152,5 +172,5 @@
     return null;
   }
 
-  VST.strategyFacts = { TABLE: T, VERDICTS: VERDICTS, get: get, text: text, SCORED: SCORED, scored: scored, AGREE: AGREE, agree: agree, lib: lib, factor: factor, rankNote: rankNote, date: '25/12/2026' };
+  VST.strategyFacts = { TABLE: T, VERDICTS: VERDICTS, get: get, text: text, SCORED: SCORED, scored: scored, DERIV: DERIV, deriv: deriv, AGREE: AGREE, agree: agree, lib: lib, factor: factor, rankNote: rankNote, date: '25/12/2026' };
 })(typeof window !== 'undefined' ? window : globalThis);

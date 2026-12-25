@@ -143,6 +143,7 @@ VST.auth.guard().then(function (ctx) {
           '<span><b>' + st.no + '. ' + esc(st.name) + '</b><small class="dim">' + esc(st.desc) + '</small>' +
           (factOf(id) ? '<small title="' + esc(VST.strategyFacts.text(id)) + '"><b class="' + factOf(id).cls + '">' + esc(factOf(id).label) + '</b> <span class="dim">khi đo từ 2014, 2022–2026 so mức chung ' + fmtPct(factOf(id).b.ex / 100, true) + ' mỗi lệnh</span></small>' : '') +
           (factOf(id) && VST.strategyFacts.scored(id) ? '<small class="dim" title="' + esc(VST.strategyFacts.scored(id).text) + '">Chỉ mã từ 80 điểm, bán theo điểm: từ 2022 <b class="' + VST.strategyFacts.scored(id).cls + '">' + fmtPct(VST.strategyFacts.scored(id).late / 100, true) + '</b> mỗi năm</small>' : '') +
+          (function (x) { return x ? '<small class="' + (st.derivativeOnly ? '' : 'sg-deriv') + '"><b class="' + x.cls + '">Trên VN30F1M</b> <span class="dim">' + esc(x.text) + '</span></small>' : ''; })(!MK && VST.strategyFacts ? VST.strategyFacts.deriv(id, false) : null) +
           (note ? '<small class="sg-strat-note">' + esc(note) + '</small>' : '') + '</span></label>' +
         '<details class="sg-params"><summary>Tham số</summary><div class="pp-params">' + fields + '</div>' +
           '<p class="sg-param-err auth-msg error" data-err="' + id + '" hidden></p></details></div>';
@@ -802,13 +803,14 @@ VST.auth.guard().then(function (ctx) {
       b.setAttribute('aria-pressed', on);
     });
     renderHead();
+    $('sg-strategies').classList.toggle('sg-fut', state.scope === 'derivatives');
     if ($('sg-edge')) $('sg-edge').value = String(state.minEdge);
 
     let hid = 0;
     const rows = state.rows.filter((r) => state.side === 'all' || r.sig.side === state.side).map(function (r) {
       const ev = sg.evaluate(r.sig, state.bars[r.symbol], state.prices[r.symbol], EVAL);
       return Object.assign({ key: sg.key(r.symbol, r.sig), edge: edgeAt(r.symbol, r.sig.time) }, r, ev);
-    }).filter((r) => { const no = state.minEdge && state.scores && r.sig.side === 'buy' && !(r.edge >= state.minEdge); if (no) hid++; return !no; });
+    }).filter((r) => { const no = state.minEdge && state.scores && r.sig.side === 'buy' && !bt.isDerivative(r.symbol, cfg.derivatives) && !(r.edge >= state.minEdge); if (no) hid++; return !no; });
     if ($('sg-hid')) { $('sg-hid').hidden = !hid; $('sg-hid').innerHTML = 'Đang ẩn ' + hid + ' tín hiệu Mua ở mã dưới ' + state.minEdge + ' điểm, nhóm kém hơn khi đo từ 2014. <button type="button" class="dly-sym" id="sg-hid-all">Hiện hết</button>'; }
     const val = {
       symbol: (r) => r.symbol, side: (r) => r.sig.side, strategy: (r) => bt.STRATEGIES[r.sig.strategy].name,
