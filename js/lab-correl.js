@@ -20,6 +20,10 @@
       const info = VST.universe && VST.universe.info;
       const mine = VST.watchStore ? VST.watchStore.list().filter(function (x) { return info ? !!info[x] : /^[A-Z0-9]{3}$/.test(x); }) : [];
       if (mine.length >= 2) out.push({ id: 'watch', label: '★ Danh mục theo dõi', items: mine.slice(0, MAX - 1).concat('VNINDEX') });
+      // Mã đang nắm theo Nhật ký lệnh (js/journal-holds.js), từ 2 mã, kèm VN-Index.
+      const hm = VST.journalHolds && VST.journalHolds.get();
+      const held = hm ? Object.keys(hm).filter(function (x) { return hm[x].side > 0 && (info ? !!info[x] : /^[A-Z0-9]{3}$/.test(x)); }) : [];
+      if (held.length >= 2) out.push({ id: 'held', label: '● Mã đang nắm', items: held.slice(0, MAX - 1).concat('VNINDEX') });
       ['bank', 'sec', 'realestate', 'steel', 'oil'].forEach(function (id) {
         const s = secs.filter(function (x) { return x.id === id; })[0];
         if (s) out.push({ id: id, label: s.name.replace(' & Bảo hiểm', '').replace(' & Vật liệu', ''), items: s.symbols.slice(0, 12).concat('VNINDEX') });
@@ -38,7 +42,7 @@
   }
 
   function mount(pane, env) {
-    const presets = presetsOf(env);
+    let presets = presetsOf(env);
     const sectors = env.mk === 'vn' ? VST.config.priceboard.sectors : [];
     const st = {
       items: env.store.get('correl.items', null), years: String(env.store.get('correl.years', '1')), freq: env.store.get('correl.freq', 'D'),
@@ -76,6 +80,10 @@
       if (!b) return;
       st.items = st.items.filter(function (x) { return x !== b.dataset.x; });
       changed();
+    });
+    if (VST.journalHolds && env.mk === 'vn') VST.journalHolds.onChange(function () {
+      presets = presetsOf(env);
+      q('presets').innerHTML = presets.map(function (p) { return '<button type="button" class="lab-pill" data-p="' + p.id + '">' + esc(p.label) + '</button>'; }).join('');
     });
     q('presets').addEventListener('click', function (e) {
       const b = e.target.closest('[data-p]');
