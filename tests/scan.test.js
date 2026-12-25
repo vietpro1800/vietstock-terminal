@@ -42,6 +42,17 @@
     eq(t.slice(1), 'Mã,Ngành,Giá\r\nHPG,"Thép, kim loại",27.5\r\n"AB""C",,\r\n');
   });
 
+  test('seen: mã mới so với phiên trước, cùng phiên giữ mốc cũ, giới hạn số bộ lọc', function () {
+    let r = scan.seen(null, 'a', 100, ['HPG', 'FPT'], 1);
+    eq(r.prev, null);
+    r = scan.seen(r.store, 'a', 101, ['HPG', 'VNM'], 2);
+    eq(r.prev.join(), 'HPG,FPT'); eq(r.prevDay, 100);
+    r = scan.seen(r.store, 'a', 101, ['VNM'], 3);
+    eq(r.prev.join(), 'HPG,FPT', 'cùng phiên'); eq(r.store.a.syms.join(), 'VNM');
+    let st = r.store;
+    for (let i = 0; i < 35; i++) st = scan.seen(st, 'k' + i, 101, [], 10 + i).store;
+    eq(Object.keys(st).length, 30); eq(st.a, undefined);
+  });
   test('Quá ít dữ liệu thì không tính', function () {
     eq(scan.metrics(mkBars(range(20, () => 10))), null);
     eq(scan.metrics(null), null);
