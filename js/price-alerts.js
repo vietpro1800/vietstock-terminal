@@ -1,5 +1,6 @@
 // Cảnh báo theo mức giá (như cảnh báo giá của TradingView), hàm thuần — không DOM, không mạng.
-// Mỗi cảnh báo: { id, symbol, op, value, note, created, firedAt, firedPrice }. Kích hoạt một lần rồi dừng (bật lại được).
+// Mỗi cảnh báo: { id, symbol, op, value, note, created, firedAt, firedPrice, until? }. Kích hoạt một lần rồi dừng (bật lại được).
+// until (ms, không bắt buộc): quá thời điểm này cảnh báo hết hạn, không báo nữa (đặt ở tab Cảnh báo, ô "Hết hạn").
 // Giá theo nghìn đồng như bảng giá; kiểm tra trên từng tin giá realtime (trang Cảnh báo đang mở).
 window.VST = window.VST || {};
 
@@ -23,14 +24,22 @@ VST.priceAlerts = (function () {
     const symbol = String(a.symbol || '').trim().toUpperCase();
     const value = Number(a.value);
     if (!SYMBOL_RE.test(symbol) || !BY_ID[a.op] || !(value > 0) || !Number.isFinite(value)) return null;
-    return {
+    return Object.assign({
       id: String(a.id || symbol + '-' + a.op + '-' + value + '-' + (a.created || 0)).slice(0, 80),
       symbol: symbol, op: a.op, value: value,
       note: String(a.note || '').slice(0, 120),
       created: Number(a.created) || 0,
       firedAt: Number(a.firedAt) || 0,
       firedPrice: Number(a.firedPrice) || 0,
-    };
+    }, a.until > 0 && Number.isFinite(+a.until) ? { until: +a.until } : {});
+  }
+  function expired(a, now) { return !!(a && a.until > 0 && (now == null ? Date.now() : now) > a.until); }
+  // Hạn sau n phiên (n = 1: hết phiên hôm nay, hoặc phiên kế nếu hôm nay là cuối tuần): 23:59:59 giờ VN của ngày thứ n
+  // (bỏ thứ Bảy, Chủ nhật; không biết ngày lễ). → ms. Hàm thuần.
+  function untilAfter(n, now) {
+    let d = Math.floor(((now == null ? Date.now() : now) + 7 * 3600000) / 86400000), left = Math.max(1, Math.round(n) || 1);
+    for (;;) { const wd = new Date(d * 86400000).getUTCDay(); if (wd !== 0 && wd !== 6 && --left === 0) break; d++; }
+    return (d + 1) * 86400000 - 7 * 3600000 - 1000;
   }
 
   function normalize(list) {
@@ -44,7 +53,7 @@ VST.priceAlerts = (function () {
 
   // prev: giá khớp trước đó của mã (null nếu chưa có); q: { price, pct }. Cảnh báo đã kích hoạt thì không báo nữa.
   function check(a, prev, q) {
-    if (!a || a.firedAt || !q || !(q.price > 0)) return false;
+    if (!a || a.firedAt || !q || !(q.price > 0) || expired(a)) return false;
     const p = q.price, v = a.value;
     switch (a.op) {
       case 'gte': return p >= v;
@@ -106,7 +115,7 @@ VST.priceAlerts = (function () {
     return a && BY_ID[a.op] && BY_ID[a.op].unit === 'price' && a.value >= 1000 ? Math.round(a.value) / 1000 : null;
   }
 
-  return { OPS: OPS, MAX: MAX, clean: clean, normalize: normalize, check: check, describe: describe, inThousands: inThousands, dotDecimal: dotDecimal, dotThousands: dotThousands, parseVn: parseVn, stockValue: stockValue, op: (id) => BY_ID[id] || null };
+  return { OPS: OPS, MAX: MAX, clean: clean, normalize: normalize, check: check, expired: expired, untilAfter: untilAfter, describe: describe, inThousands: inThousands, dotDecimal: dotDecimal, dotThousands: dotThousands, parseVn: parseVn, stockValue: stockValue, op: (id) => BY_ID[id] || null };
 })();
 
 if (typeof module !== 'undefined') module.exports = VST.priceAlerts;
