@@ -297,6 +297,7 @@
         if (y[1] == null) return;
         put('điểm ' + Math.min(9, Math.floor(r.score / 10)) + '0', d, y);
         if (r.kind) put('loại ' + r.kind, d, y);
+        if (r.f.brk20 > 0) put('vượt đỉnh hôm nay, điểm ' + (r.score >= 80 ? '≥ 80' : r.prev >= 80 ? '< 80, phiên trước ≥ 80' : '< 80, phiên trước < 80'), d, y);
         if (mk) { // lãi thật (không trừ mức chung), đã trừ phí 0,6%, theo trạng thái VN-Index ở phiên tín hiệu
           const lv = mk(d), raw = H.map((h) => { const e = r.i + 1 + h; return e < x.bars.length ? x.bars[e].close / x.bars[r.i + 1].open - 1.006 : null; });
           if (lv && raw[1] != null) { put('lãi thật cả rổ, thị trường ' + lv, d, raw); if (r.kind === 'retest' || r.kind === 'base') put('lãi thật điểm mua, thị trường ' + lv, d, raw); }
@@ -506,7 +507,7 @@
     });
   };
   // Kiểm bằng lệnh mô phỏng (trượt giá 0,1%, bỏ khi mở cửa ở trần, bán từ T+2, trừ phí thuế) và danh mục 10 mã, mỗi mã 10% vốn, cho các nhóm điểm mua mới.
-  M.dip = async function (P, opts, log, tick) {
+  M.dip = async function (P, opts, log, tick, q) {
     const E = VST.edge, ind = VST.indicators, bars = {}; P.syms.forEach((s) => { bars[s] = P.S[s].bars; });
     const pn = E.panel({ symbols: P.syms, bars: bars }, (s) => P.S[s].sector, { sessions: 5000 });
     await tick();
@@ -521,7 +522,7 @@
       rows.forEach((r) => {
         const f = r.f;
         if (r.kind === 'retest') { add('1 kiểm lại', d, r); add(edge ? '2 kiểm lại, <20% hoặc ≥80% mã trên MA20' : '3 kiểm lại, 20–80% mã trên MA20', d, r); if (w < 0.2) add('2a kiểm lại, <20% mã trên MA20', d, r); if (w >= 0.8) add('2b kiểm lại, ≥80% mã trên MA20', d, r); }
-        if (r.kind === 'base') add('4 vượt đỉnh từ nền êm', d, r);
+        if (r.kind === 'base') add('4 vượt đỉnh từ nền êm', d, r); if (f.brk20 > 0 && r.score >= 80) add('4a vượt đỉnh hôm nay, điểm ≥80', d, r); if (f.brk20 > 0 && r.score < 80 && r.prev >= 80) add('4b vượt đỉnh hôm nay, điểm <80, phiên trước ≥80', d, r);
         if (r.score >= 80) { [0.05, 0.06, 0.07, 0.08].forEach((q) => { if (f.r3 <= -q) add('5 bán dội ≥' + q * 100 + '%, điểm ≥80', d, r); }); if (f.r3 <= -0.06 && w < 0.2) add('6 bán dội ≥6%, <20% mã trên MA20', d, r); if (f.r3 <= -0.06 && w >= 0.2) add('6 bán dội ≥6%, ≥20% mã trên MA20', d, r); if (f.r3 <= -0.06 && f.r1 > 0) add('6 bán dội ≥6%, phiên cuối đã tăng', d, r); if (f.r3 <= -0.06 && f.r1 <= -0.03) add('6 bán dội ≥6%, phiên cuối còn giảm ≥3%', d, r);
           if (f.r5 <= -0.08) add('7 5 phiên giảm ≥8%, điểm ≥80', d, r); }
         if (r.score >= 90 && f.r3 <= -0.06) add('5b bán dội ≥6%, điểm ≥90', d, r);
@@ -529,6 +530,7 @@
         if (r.score >= 80 && f.r3 <= -0.06 || r.kind === 'retest') add('9 gộp: bán dội ≥6% + mọi kiểm lại', d, r);
       });
     }
+    if (q && q.get('set')) Object.keys(sets).forEach((k) => { if (k.split(' ')[0].indexOf(q.get('set')) !== 0) delete sets[k]; }); // set=4: chỉ các nhóm bắt đầu bằng 4
     const yearOf = (d) => new Date(d * 86400000).getUTCFullYear();
     log('Lệnh mô phỏng: số lệnh, thắng, lãi TB sau phí, PF, hơn mức chung, t, phiên giữ, năm hơn | từ 2022');
     for (const k of Object.keys(sets).sort()) {
@@ -793,10 +795,15 @@
         const br = {}; pn.days.forEach((d) => { const m = pn.at.get(d); let n = 0, u = 0, k = null; m.forEach((r) => { k = k == null ? A.day(r.time) : k; n++; if (r.f.r10 > 0) u++; }); if (k != null) br[k] = n ? u / n : 0; });
         // money=2: cùng luật bán, bốc ngẫu nhiên 8 lần trong từng nhóm mã, lấy trung bình và biên thấp, cao: hơn nhau do nhóm mã hay do may rủi.
         if (q.get('money') >= '2') {
-          const G = q.get('money') === '3' ? null : [['Kiểm lại', (r) => r.kind === 'retest'], ['Vượt đỉnh từ nền êm', (r) => r.kind === 'base'], ['từ 95 điểm', (r) => r.score >= 95], ['từ 90 điểm', (r) => r.score >= 90], ['từ 80 điểm', (r) => r.score >= 80], ['từ 80 điểm, không phải Kiểm lại', (r) => r.score >= 80 && r.kind !== 'retest'], ['từ 80 điểm, vượt đỉnh 20 phiên hôm nay', (r) => r.score >= 80 && r.f.brk20 > 0], ['từ 80 điểm, 5 phiên giảm', (r) => r.score >= 80 && r.f.r5 < 0], ['70–79 điểm', (r) => r.score >= 70 && r.score < 80]];
+          const G = q.get('money') >= '3' ? null : [['Kiểm lại', (r) => r.kind === 'retest'], ['Vượt đỉnh từ nền êm', (r) => r.kind === 'base'], ['từ 95 điểm', (r) => r.score >= 95], ['từ 90 điểm', (r) => r.score >= 90], ['từ 80 điểm', (r) => r.score >= 80], ['từ 80 điểm, không phải Kiểm lại', (r) => r.score >= 80 && r.kind !== 'retest'], ['từ 80 điểm, vượt đỉnh 20 phiên hôm nay', (r) => r.score >= 80 && r.f.brk20 > 0], ['từ 80 điểm, 5 phiên giảm', (r) => r.score >= 80 && r.f.r5 < 0], ['70–79 điểm', (r) => r.score >= 70 && r.score < 80]];
           const CTL = (c) => c.p < c.e * 0.93 || c.h >= 33; log('nhóm: lãi mỗi năm TB (thấp…cao) | từ 2022 TB (thấp…cao)');
           const run = async (n, can, ex, slots) => { const a = [], b2 = []; for (let k = 1; k <= 8; k++) { const v = sim(ex, 0, 0, slots || 10, { can: can, ord: rnd(k) }).split(' | '); a.push(parseFloat(v[0])); b2.push(parseFloat(v[1])); await tick(); } const f = (l) => f1(mean(l)) + ' (' + f1(Math.min.apply(null, l)) + '…' + f1(Math.max.apply(null, l)) + ')'; log(n + ' | ' + f(a) + ' | ' + f(b2)); };
           // money=3: độ bền của "vượt đỉnh 20 phiên hôm nay, điểm từ 80" khi đổi ngưỡng điểm, khối lượng, mức tăng, số mã nắm; gộp với Kiểm lại.
+          // money=4: cùng nhóm điểm mua, các cách bán khác nhau, mỗi dòng 8 lần bốc ngẫu nhiên.
+          if (q.get('money') === '4') {
+            const K = [['Kiểm lại', (r) => r.kind === 'retest'], ['vượt đỉnh từ 80', (r) => r.f.brk20 > 0 && r.score >= 80], ['gộp', (r) => r.kind === 'retest' || (r.f.brk20 > 0 && r.score >= 80)]], Z = [['điểm dưới 70 hoặc lỗ 7%', EX], ['giữ 3', (c) => c.h >= 3], ['giữ 5', (c) => c.h >= 4], ['giữ 10', (c) => c.h >= 9], ['giữ 20', (c) => c.h >= 19], ['giữ 40', (c) => c.h >= 39]];
+            for (const z of Z) for (const k of K) await run(k[0] + ', ' + z[0], k[1], z[1]); return;
+          }
           if (!G) {
             const bk = (r) => r.f.brk20 > 0 && r.score >= 80, H = [['vượt đỉnh, điểm từ 70', (r) => r.f.brk20 > 0 && r.score >= 70], ['vượt đỉnh, điểm từ 75', (r) => r.f.brk20 > 0 && r.score >= 75], ['vượt đỉnh, điểm từ 80', bk], ['vượt đỉnh, điểm từ 85', (r) => r.f.brk20 > 0 && r.score >= 85], ['vượt đỉnh, điểm từ 90', (r) => r.f.brk20 > 0 && r.score >= 90], ['vượt đỉnh, điểm dưới 70', (r) => r.f.brk20 > 0 && r.score < 70],
               ['từ 80, phiên trước cũng từ 80', (r) => bk(r) && r.prev >= 80], ['từ 80, phiên trước dưới 80', (r) => bk(r) && r.prev != null && r.prev < 80], ['từ 80, KL trên 1,5 lần', (r) => bk(r) && r.f.vr1 >= 1.5], ['từ 80, KL dưới 1,5 lần', (r) => bk(r) && r.f.vr1 < 1.5], ['từ 80, phiên tăng trên 3%', (r) => bk(r) && r.f.r1 >= 0.03], ['từ 80, phiên tăng dưới 3%', (r) => bk(r) && r.f.r1 < 0.03], ['từ 80, đang ở đỉnh 1 năm', (r) => bk(r) && r.f.hi250 >= 0.97], ['từ 80, còn dưới đỉnh 1 năm 3% trở lên', (r) => bk(r) && r.f.hi250 < 0.97],
