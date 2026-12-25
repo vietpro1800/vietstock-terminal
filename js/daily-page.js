@@ -283,8 +283,16 @@ VST.auth.guard().then(function (ctx) {
       '<div class="dly-led-box"><table class="pp-table"><thead><tr><th>Mã</th><th>Ngày báo</th><th>Loại</th><th class="num">Lãi lỗ sau phí</th><th class="num">Cả rổ</th><th class="num">Số phiên</th><th class="num">Điểm nay</th><th>Trạng thái</th></tr></thead><tbody>' +
       l.map((x) => '<tr><td class="sym"><button type="button" class="dly-sym" data-sym="' + esc(x.symbol) + '">' + esc(x.symbol) + '</button></td><td>' + fmtDay(x.t).slice(0, 5) + '</td><td>' + esc(E.KINDS[x.kind].short) + '</td>' + cell(x.ret) + cell(x.mkt) + '<td class="num">' + x.days + '</td><td class="num">' + (x.score == null ? '–' : x.score) + '</td><td class="dly-led-st">' +
         (x.soon ? '<b class="down">Chạm luật bán</b> (' + esc(x.why) + ')' : x.open ? '<b class="up">Còn giữ</b>' : 'Đã bán ' + fmtDay(x.outT).slice(0, 5) + ' (' + esc(x.why) + ')') + '</td></tr>').join('') + '</tbody></table></div>' +
-      '<p class="dim">Tính lại từ giá, không phải lệnh thật: mỗi phiên mua tối đa ' + dcfg.maxPicks + ' mã điểm cao nhất ở giá mở cửa phiên sau, bán khi điểm dưới ' + E.SELL.score + ' hoặc lỗ hơn 7%.' + (done.length ? ' ' + done.length + ' lần đã bán, ' + done.filter((x) => x.ret > 0).length + ' lần có lãi.' : '') + '</p>';
+      '<p class="dim">Tính lại từ giá, không phải lệnh thật: mỗi phiên mua tối đa ' + dcfg.maxPicks + ' mã điểm cao nhất ở giá mở cửa phiên sau, bán khi điểm dưới ' + E.SELL.score + ' hoặc lỗ hơn 7%.' + (done.length ? ' ' + done.length + ' lần đã bán, ' + done.filter((x) => x.ret > 0).length + ' lần có lãi.' : '') + ledSplit(l, avg) + '</p>';
     el.open = was;
+  }
+
+  // Tách mã nên để sau, và kết quả từ khi chốt luật (E.LIVE): chỉ phần này là giá mà luật chưa từng được chỉnh theo.
+  function ledSplit(l, avg) {
+    const a = l.filter((x) => !x.late), b = l.filter((x) => x.late), v = l.filter((x) => x.t >= E.LIVE), one = (k) => '<b>' + pct(avg(k, 'ret')) + '</b>';
+    return (a.length && b.length ? ' Bỏ mã Để sau: ' + a.length + ' lần, trung bình ' + one(a) + '; riêng mã Để sau: ' + b.length + ' lần, ' + one(b) + '.' : '') +
+      (v.length === l.length ? ' Tất cả đều báo sau khi chốt luật ngày 26/12/2026.' : v.length ? ' Từ khi chốt luật ngày 26/12/2026: ' + v.length + ' lần, trung bình ' + one(v) + ', cả rổ ' + pct(avg(v, 'mkt')) + '. Đây mới là kết quả đáng tin nhất, vì luật không được chỉnh theo các phiên này.'
+        : ' Luật chốt ngày 26/12/2026, nên các phiên sau ngày đó mới là phép thử thật; chưa có lần nào.');
   }
 
   function renderOpen(o) {
