@@ -445,11 +445,38 @@ VST.auth.guard().then(function () {
       (warn.length ? '<ul class="jn-al-warn">' + warn.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '') +
       (cap > 0 ? '' : '<p class="jn-hint"><button type="button" class="jn-link" data-act="go-set">Khai vốn</button> để xem tỷ trọng trên tổng vốn và phần tiền còn lại.</p>') + '</section>';
   }
+  // Chứng quyền đang nắm: ngày giao dịch cuối theo bảng điều khoản của trang Chứng quyền (js/warrants-data.js + bản người dùng cập nhật
+  // 'vst.warrants.terms.v1'), nạp khi sổ có chứng quyền đang mở. → { last, left (số phiên còn lại tính cả hôm nay) } | null.
+  function cwInfo(sym) {
+    const t = state.cwTerms && state.cwTerms[sym];
+    if (!t || !t.last) return null;
+    const td = today();
+    return { last: t.last, left: t.last >= td ? J.sessions(td, t.last) + (J.isTradingDay(td) ? 1 : 0) : 0 };
+  }
+  function loadCw() {
+    if (state.cwTerms || state.cwLoading) return;
+    state.cwLoading = true;
+    const me = document.querySelector('script[src*="journal-page.js"]'), v = me && me.src.indexOf('?') > 0 ? me.src.slice(me.src.indexOf('?')) : '';
+    const add = (src) => new Promise((ok, fail) => { const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = fail; document.head.appendChild(el); });
+    (VST.warrants ? Promise.resolve() : add('js/warrants.js' + v)).then(() => (VST.warrantTerms ? null : add('js/warrants-data.js' + v))).then(function () {
+      const W = VST.warrants;
+      let t = W.parseTerms(VST.warrantTerms.text);
+      try { const c = JSON.parse(localStorage.getItem('vst.warrants.terms.v1') || 'null'); if (c && c.terms && W.mergeTerms) t = W.mergeTerms(t, c.terms); } catch (e) { /* bỏ qua */ }
+      state.cwTerms = t;
+      if (state.tab === 'book' && state.list === 'open') renderList();
+    }).catch(function () { state.cwTerms = {}; });
+  }
+  function cwTag(sym) {
+    const c = cwInfo(sym);
+    if (!c) return '';
+    return '<small class="jn-cwx' + (c.left <= 5 ? ' down' : '') + '" title="Ngày giao dịch cuối của chứng quyền theo bảng điều khoản ở trang Chứng quyền">' + (c.left > 0 ? 'GD cuối ' + day(c.last).slice(0, 5) + ', còn ' + c.left + ' phiên' : 'đã qua ngày GD cuối ' + day(c.last).slice(0, 5)) + '</small>';
+  }
   function openHtml() {
     const all = state.built.open, rows = sortList(all.filter(match).map((p) => ({ p: p, m: J.mark(p, state.price[p.sym]) })), state.sort.open,
       { sym: (r) => r.p.sym, pnl: (r) => r.m && r.m.pnl, pct: (r) => r.m && r.m.pct, R: (r) => r.m && r.m.R, sess: (r) => r.p.openDate ? -J.dayMs(r.p.openDate) : null, value: (r) => r.p.cost });
     if (!all.length) return empty('Không nắm vị thế nào.');
     if (!rows.length) return none();
+    if (all.some((p) => p.kind === 'cw')) loadCw();
     const known = rows.filter((r) => r.m), cost = rows.reduce((s, r) => s + r.p.cost + r.p.feeIn, 0), pnl = known.reduce((s, r) => s + r.m.pnl, 0);
     const base = known.reduce((s, r) => s + r.p.cost * r.p.costs.margin, 0);
     const risk = rows.reduce((s, r) => s + (r.p.stop ? Math.max(0, r.p.side * (r.p.avg - r.p.stop) * r.p.costs.unit * r.p.qty) : 0), 0), cap = state.book.settings.capital, bare = rows.filter((r) => !r.p.stop).length;
@@ -462,7 +489,7 @@ VST.auth.guard().then(function () {
     let cards = '';
     rows.forEach((r) => {
       const p = r.p, m = r.m, ready = p.lots.reduce((s, l) => s + (J.sessions(l.date, td) >= (p.costs.settleDays || 0) ? l.qty : 0), 0);
-      h += '<tr class="' + (m && m.broke ? 'jn-broke' : '') + '"><td>' + symCell(p.sym) + (p.side < 0 ? ' <span class="jn-tag">Bán khống</span>' : '') + '</td><td class="num">' + num(p.qty, 0) + (ready < p.qty && p.kind !== 'deriv' ? '<small title="Còn lại đang chờ về T+2">bán được ' + num(ready, 0) + '</small>' : '') + '</td>' +
+      h += '<tr class="' + (m && m.broke ? 'jn-broke' : '') + '"><td>' + symCell(p.sym) + (p.side < 0 ? ' <span class="jn-tag">Bán khống</span>' : '') + (p.kind === 'cw' ? cwTag(p.sym) : '') + '</td><td class="num">' + num(p.qty, 0) + (ready < p.qty && p.kind !== 'deriv' ? '<small title="Còn lại đang chờ về T+2">bán được ' + num(ready, 0) + '</small>' : '') + '</td>' +
         '<td class="num" title="Gồm phí mua">' + px(p.avgFee, p.sym) + '</td><td class="num">' + (m ? px(m.price, p.sym) : '—') + '</td>' +
         '<td class="num ' + (m ? cls(m.pnl) : '') + '">' + (m ? sg(m.pnl, money) : '—') + (p.realized ? '<small title="Đã chốt một phần">đã chốt ' + sg(p.realized, money) + '</small>' : '') + '</td><td class="num ' + (m ? cls(m.pnl) : '') + '">' + (m ? sg(m.pct, pct) : '—') + '</td><td class="num">' + (m && m.R != null ? sg(m.R, (x) => num(x, 1)) : '—') + '</td>' +
         '<td class="num">' + (p.stop ? px(p.stop, p.sym) + (m ? '<small class="' + (m.broke ? 'down' : '') + '">' + (m.broke ? 'đã thủng' : 'còn ' + pct(m.toStop)) + '</small>' : '') : '<button type="button" class="jn-link" data-do="M" data-s="' + p.sym + '">Đặt</button>') + '</td>' +
@@ -470,7 +497,7 @@ VST.auth.guard().then(function () {
         '<td class="jn-do">' + acts(p) + '</td></tr>';
       const lv = (l, v, d) => '<div><span>' + l + '</span><b>' + (v ? px(v, p.sym) : '—') + '</b>' + (v && m ? '<small class="' + (d <= 0 && l === 'Cắt lỗ' ? 'down' : '') + '">' + (d > 0 ? 'còn ' + pct(d) : l === 'Cắt lỗ' ? 'đã thủng' : 'đã đạt') + '</small>' : '') + '</div>';
       cards += '<article class="jn-pos' + (m && m.broke ? ' broke' : '') + '"><header>' + symCell(p.sym) + (p.side < 0 ? ' <span class="jn-tag">Bán khống</span>' : '') + '<span class="' + (m ? cls(m.pnl) : '') + '">' + (m ? sg(m.pnl, money) + ' (' + sg(m.pct, pct) + ')' : '—') + '</span></header>' +
-        '<p>' + num(p.qty, 0) + (ready < p.qty && p.kind !== 'deriv' ? ' (bán được ' + num(ready, 0) + ')' : '') + ', ' + J.sessions(p.openDate, td) + ' phiên' + (p.setup ? ', ' + esc(cut(p.setup, 40)) : '') + '</p>' +
+        '<p>' + num(p.qty, 0) + (ready < p.qty && p.kind !== 'deriv' ? ' (bán được ' + num(ready, 0) + ')' : '') + ', ' + J.sessions(p.openDate, td) + ' phiên' + (p.setup ? ', ' + esc(cut(p.setup, 40)) : '') + (p.kind === 'cw' ? ' ' + cwTag(p.sym) : '') + '</p>' +
         '<div class="jn-lv"><div><span>Giá vốn</span><b>' + px(p.avgFee, p.sym) + '</b></div><div><span>Giá nay</span><b>' + (m ? px(m.price, p.sym) : '—') + '</b></div>' + lv('Cắt lỗ', p.stop, m && m.toStop) + lv('Chốt lời', p.target, m && m.toTarget) + '</div><div class="jn-row">' + acts(p) + '</div></article>';
     });
     // Điện thoại không có tiêu đề cột: chọn cách xếp bằng ô chọn (cùng trạng thái với bảng).
