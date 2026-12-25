@@ -308,7 +308,7 @@ VST.auth.guard().then(function (ctx) {
     const one = (x) => '<button type="button" class="dly-sym" data-sym="' + esc(x.symbol) + '" title="Điểm ' + x.score + ', từ giá mở cửa tới giờ ' + num(x.now * 100, 1) + '%">' + esc(x.symbol) + '</button> ' + pct(x.gap);
     const sp = VST.pickLine ? VST.pickLine.split(o.ok) : { first: o.ok, next: [], trial: [], last: [] }, main = sp.first; // cùng cách xếp với dòng Nên xem trước
     el.innerHTML = 'Điểm mua phiên ' + fmtDay(o.t) + ', giá mở cửa hôm nay so với giá đóng cửa phiên đó: ' +
-      [['up', 'mở thấp, mua sớm', main.filter((x) => x.w < 0)], ['up', 'mua được', main.filter((x) => !x.w)], ['ref', 'mở cao, đợi cuối phiên', main.filter((x) => x.w > 0)], ['down', 'mở cao, nên bỏ', o.skip], ['dim', 'xếp sau', sp.next], ['dim', 'đang thử', sp.trial], ['dim', 'để sau', sp.last]]
+      [['up', 'mở thấp, mua sớm', main.filter((x) => x.w < 0)], ['up', 'mua được', main.filter((x) => !x.w)], ['ref', 'mở cao, đợi sau 9 giờ 30', main.filter((x) => x.w > 0)], ['down', 'mở cao, nên bỏ', o.skip], ['dim', 'xếp sau', sp.next], ['dim', 'đang thử', sp.trial], ['dim', 'để sau', sp.last]]
         .filter((g) => g[2].length).map((g) => (g[0] === 'dim' ? '<span class="dim">' + g[1] + '</span> ' : '<b class="' + g[0] + '">' + g[1] + '</b> ') + g[2].slice(0, 10).map(one).join(', ')).join('; ') +
       '.' + (main.some((x) => x.w) ? ' <span class="dim">' + esc(E.openText) + '</span>' : '') + (o.skip.length ? ' <span class="dim">Mã Kiểm lại mở cửa cao hơn 0,5% thì gần như không còn hơn mức chung, nên bỏ; mã Vượt đỉnh không cần bỏ.</span>' : '');
   }
@@ -329,10 +329,10 @@ VST.auth.guard().then(function (ctx) {
   function rulesHtml() {
     const sg = (v) => '<span class="' + (v > 0.05 ? 'up' : v < -0.05 ? 'down' : 'ref') + '">' + (v > 0.05 ? '+' : v < -0.05 ? '−' : '') + num(Math.abs(v), 1) + '%</span>';
     const use = [['Mua', 'mã ở Nên xem trước; bỏ Xếp sau và Để sau, mã Đang thử chỉ để theo dõi.'],
-      ['Vào lệnh', 'cuối phiên báo hay mở cửa phiên sau đều được, đừng mua ngay lúc vừa vượt đỉnh. Mã Kiểm lại mở cửa cao hơn ' + num(E.GAP * 100, 1) + '% thì bỏ, mã khác mở cửa cao hơn 1% thì đợi cuối phiên.'],
+      ['Vào lệnh', 'cuối phiên báo hay mở cửa phiên sau đều được, đừng mua ngay lúc vừa vượt đỉnh. Mã Kiểm lại mở cửa cao hơn ' + num(E.GAP * 100, 1) + '% thì bỏ, mã khác mở cửa cao hơn 1% thì đợi sau 9 giờ 30.'],
       ['Chia vốn', '5 đến 10 mã, vài mã cùng ngành cũng được.'],
       ['Mua thêm', 'chỉ khi đang lãi, đừng bình quân giá khi đang lỗ.'],
-      ['Bán', 'khi điểm dưới ' + E.SELL.score + ' hoặc lỗ hơn 7%, đừng chốt lời sớm. Phiên bán mở cửa cao thì bán sớm, mở cửa thấp thì đợi cuối phiên.'],
+      ['Bán', 'khi điểm dưới ' + E.SELL.score + ' hoặc lỗ hơn 7%, đừng chốt lời sớm. Phiên bán mở cửa cao thì bán ngay, mở cửa thấp thì đợi sau 9 giờ 30.'],
       ['Đủ mã rồi', 'cứ giữ, đừng bán để đổi sang điểm mua mới.']];
     return '<ul class="dly-use">' + use.map((x) => '<li><b>' + x[0] + ':</b> ' + esc(x[1]) + '</li>').join('') + '</ul><!--why--><p><b>Luật mua hiện nay:</b> hai điểm mua Kiểm lại và Vượt đỉnh, bỏ mã ghi Để sau và mã xếp sau. Danh mục thử theo luật này từ 2022 lãi ' + sg(E.CHEAP.two[0]) + ' mỗi năm (' + num(E.CHEAP.two[1], 1) + ' đến ' + num(E.CHEAP.two[2], 1) + '%), có lúc sụt khoảng 20%. Thử không nhìn trước, mỗi năm chỉ chọn luật từ các năm trước, vẫn được ' + sg(E.WFRULE.now) + '; mua mọi điểm mua thì ' + sg(E.WFRULE.none) + '.</p>' +
       '<p><b>Điểm mua đang thử, Rẻ, lãi tăng tốc:</b> ' + esc(E.cheapText) + ' Vì vậy mã loại này được liệt kê riêng.</p>' +
