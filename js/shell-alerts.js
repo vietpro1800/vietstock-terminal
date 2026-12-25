@@ -26,6 +26,8 @@
     return out;
   }
   VST.shellAlerts = { pending: pending, holdHits: holdHits };
+  // Trang trong khung (vd. Bảng giá báo KL đột biến) gọi window.parent.VST.shellAlerts.notify(text): thông báo + âm báo như cảnh báo giá.
+  VST.shellAlerts.notify = function (text) { if (typeof alertToast === 'function') alertToast(text); };
   if (!PA || !VST.SsiBoardFeed || typeof document === 'undefined' || !document.getElementById('shell-frames')) return;
 
   // Thông báo trong khung kèm âm báo ngắn (tắt được ở Tùy chỉnh hiển thị → Âm báo cảnh báo, localStorage 'vst.alertSound' = 'off').

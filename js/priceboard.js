@@ -481,6 +481,10 @@ window.VST = window.VST || {};
       if (!r || !m) return;
       const v = viewOf(m);
       this._applyQuick(symbol, v);
+      // KL đột biến vừa xuất hiện (không tính lần vẽ đầu): báo cho trang (opts.onSpike).
+      const spike = v.total[1] === 'pb-spike';
+      if (spike && !r.spike && !initial && this.opts.onSpike) this.opts.onSpike(symbol, v);
+      r.spike = spike;
       if (this.opts.symExtra) {
         const x = this.opts.symExtra(symbol, v) || null, key = x ? x.text + '|' + (x.cls || '') + '|' + (x.tip || '') : '';
         if (key !== (r.xtra || '')) {
