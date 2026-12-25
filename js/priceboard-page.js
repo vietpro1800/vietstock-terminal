@@ -537,6 +537,8 @@ VST.auth.guard().then(function (ctx) {
         '<div class="pb-ix-chart pbd-chart"><span class="dim">Đang tải diễn biến trong phiên…</span></div></div>' + alertForm() +
         '<div class="pbd-actions"><button type="button" class="btn btn-sm btn-primary" data-act="chart">Đồ thị kỹ thuật</button>' +
         '<button type="button" class="btn btn-sm" data-act="overview">Tổng quan mã</button>' +
+        '<button type="button" class="btn btn-sm" data-act="log" data-side="B" title="Mở Nhật ký lệnh, điền sẵn mã và giá đang khớp">Ghi lệnh mua</button>' +
+        '<button type="button" class="btn btn-sm" data-act="log" data-side="S" title="Mở Nhật ký lệnh, điền sẵn mã và giá đang khớp" hidden>Ghi lệnh bán</button>' +
         '<button type="button" class="btn btn-sm" data-act="pin"></button></div>';
       renderDetailAlerts();
       loadDetailSpark(s);
@@ -544,6 +546,8 @@ VST.auth.guard().then(function (ctx) {
     const pinBtn = d.querySelector('[data-act="pin"]'), full = !pinned && !WS.hasRoom(state.watchlist);
     pinBtn.textContent = pinned ? 'Bỏ khỏi danh mục' : full ? 'Danh mục đã đủ ' + WS.MAX + ' mã' : 'Thêm vào danh mục';
     pinBtn.disabled = full;
+    const hm = JH.get(), sellBtn = d.querySelector('[data-act="log"][data-side="S"]');
+    if (sellBtn) sellBtn.hidden = !(hm && hm[s] && hm[s].side > 0);
     d.querySelector('.pbd-live').innerHTML =
       '<div class="pbd-head"><div class="pbd-title"><b class="pbd-sym">' + esc(s) + '</b><span class="pbd-ex">' + (EXN[r.exchange] || '') + '</span>' +
       (info ? '<small>' + esc((VST.companyNames && VST.companyNames.get(s) ? VST.companyNames.get(s) + ' · ' : '') + info.industry) + '</small>' : '') + '</div>' +
@@ -627,6 +631,11 @@ VST.auth.guard().then(function (ctx) {
       if (b.dataset.act === 'close') d.close();
       else if (b.dataset.act === 'prev' || b.dataset.act === 'next') stepDetail(b.dataset.act === 'next' ? 1 : -1);
       else if (b.dataset.act === 'journal') { d.close(); VST.nav.open('journal.html'); }
+      else if (b.dataset.act === 'log') {
+        const dv = table.detail(s), px = dv && dv.view.n ? dv.view.n.price : null;
+        d.close();
+        VST.nav.open('journal.html?symbol=' + encodeURIComponent(s) + '&side=' + (b.dataset.side === 'S' ? 'S' : 'B') + (px > 0 ? '&price=' + px : ''));
+      }
       else if (b.dataset.act === 'chart') { d.close(); VST.nav.open('dashboard.html?symbol=' + encodeURIComponent(s)); }
       else if (b.dataset.act === 'overview') { d.close(); VST.nav.open('overview.html?symbol=' + encodeURIComponent(s)); }
       else if (b.dataset.act === 'pin') {

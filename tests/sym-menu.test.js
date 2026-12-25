@@ -9,10 +9,11 @@ function eq(a, b, msg) {
   if (!ok) { fail++; console.error('✗', msg, '\n  được:', JSON.stringify(a), '\n  cần:', JSON.stringify(b)); } else console.log('✓', msg);
 }
 const ids = (l) => l.map((x) => x.id);
-eq(ids(M.items('hpg', 'vn')), ['chart', 'overview', 'analysis', 'watch', 'lab', 'note', 'copy'], 'cổ phiếu VN đủ mục');
+eq(ids(M.items('hpg', 'vn')), ['chart', 'overview', 'analysis', 'watch', 'journal', 'lab', 'note', 'copy'], 'cổ phiếu VN đủ mục');
 eq(M.items('HPG', 'vn')[1].url, 'overview.html?symbol=HPG', 'link tổng quan VN');
 eq(M.items('HPG', 'vn')[2].url, 'dashboard.html?symbol=HPG&tab=analysis', 'link hội chẩn');
-eq(ids(M.items('hpg', 'vn', true)), ['chart', 'overview', 'analysis', 'unwatch', 'lab', 'note', 'copy'], 'mã đã theo dõi: mục Bỏ khỏi danh mục');
+eq(M.items('HPG', 'vn')[4].url, 'journal.html?symbol=HPG', 'link ghi lệnh Nhật ký');
+eq(ids(M.items('hpg', 'vn', true)), ['chart', 'overview', 'analysis', 'unwatch', 'journal', 'lab', 'note', 'copy'], 'mã đã theo dõi: mục Bỏ khỏi danh mục');
 eq(ids(M.items('AAPL', 'us')), ['chart', 'overview', 'lab', 'note', 'copy'], 'cổ phiếu Mỹ');
 eq(M.items('AAPL', 'us')[1].url, 'us.html?symbol=AAPL', 'link tổng quan Mỹ');
 eq(ids(M.items('EURUSD', 'fx')), ['chart', 'lab', 'note', 'copy'], 'cặp tiền');
@@ -20,7 +21,7 @@ eq(M.items('AAPL', 'us')[2].url, 'us-lab.html?symbol=AAPL', 'link Khám nhanh M�
 eq(M.items('BTC', 'cr'), [], 'trang Coin bỏ qua');
 eq(M.items('', 'vn'), [], 'mã rỗng');
 eq(M.items('A B', 'vn'), [], 'mã sai');
-eq(ids(M.items('VN30F1M', 'vn')), ['chart', 'overview', 'analysis', 'watch', 'lab', 'note', 'copy'], 'phái sinh vẫn có danh mục');
+eq(ids(M.items('VN30F1M', 'vn')), ['chart', 'overview', 'analysis', 'watch', 'journal', 'lab', 'note', 'copy'], 'phái sinh vẫn có danh mục');
 eq(M.addWatch(['FPT', 'VNM'], 'hpg'), { list: ['HPG', 'FPT', 'VNM'], msg: 'Đã thêm HPG vào danh mục theo dõi.' }, 'thêm lên đầu');
 eq(M.addWatch(['FPT', 'HPG'], 'HPG').msg, 'HPG đã có trong danh mục theo dõi.', 'đã có');
 eq(M.addWatch(Array.from({ length: 100 }, (_, i) => 'M' + String(i).padStart(3, '0')), 'HPG').msg, 'Danh mục theo dõi tối đa 100 mã.', 'đầy');
