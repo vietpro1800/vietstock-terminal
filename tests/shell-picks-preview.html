@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<!-- Chạy thử js/shell-picks.js với giá thật, không khung, không đăng nhập: chỉ in ra câu sẽ báo. Không ghi gì vào máy ngoài khóa vst.picks.notified.v1 (xóa khi mở).
+     ?now=2026-12-25T15:20 giả lập giờ Việt Nam, &hold=HPG:20.5 giả lập mã đang nắm. Chờ khoảng 1 phút rưỡi. -->
+<html lang="vi"><head><meta charset="utf-8"><title>Thử báo điểm mua</title><base href="../"></head>
+<body style="font:15px sans-serif;padding:16px"><div id="shell-frames" hidden></div><pre id="out" style="white-space:pre-wrap">Đang chờ…</pre>
+  <script>
+    (function () {
+      const q = new URLSearchParams(location.search), D0 = Date, real = D0.now, t = Date.parse((q.get('now') || '') + '+07:00');
+      if (isFinite(t)) { const off = t - real(); window.Date = class extends D0 { constructor() { if (arguments.length) super(...arguments); else super(real() + off); } static now() { return real() + off; } }; }
+      try { localStorage.removeItem('vst.picks.notified.v1'); } catch (e) { /* bỏ qua */ }
+      const holds = {}; (q.get('hold') || '').split(',').forEach(function (x) { const p = x.split(':'); if (p[1]) holds[p[0]] = { sym: p[0], side: 1, avgFee: Number(p[1]) }; });
+      const say = function (s) { document.getElementById('out').textContent += '\n' + s; };
+      window.VST = { shell: { can: function () { return true; } }, journalHolds: { get: function () { return holds; } }, shellAlerts: { notify: function (s, sym, go) { say('[' + go + '] ' + s); } } };
+      window.addEventListener('unhandledrejection', function (e) { say('LỖI ' + e.reason); }); window.addEventListener('error', function (e) { say('LỖI ' + e.message); });
+    })();
+  </script>
+  <script src="js/config.js?v=20271052"></script>
+  <script src="js/exchanges.js?v=20271052"></script>
+  <script src="js/data.js?v=20271052"></script>
+  <script src="js/universe.js?v=20271052"></script>
+  <script src="js/market-clock.js?v=20271052"></script>
+  <script src="js/shell-picks.js?v=20271052"></script>
+</body></html>
