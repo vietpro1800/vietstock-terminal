@@ -811,6 +811,16 @@
             const out = []; for (const id of Object.keys(HIT)) { const a = [], b2 = []; let n = 0; for (let k = 1; k <= 4; k++) { const v = sim(EX, 0, 0, 10, { can: (r) => r.score >= 80 && HIT[id].has(r.symbol + r.time), ord: rnd(k) }).split(' | '); a.push(parseFloat(v[0])); b2.push(parseFloat(v[1])); n = parseInt(v[2], 10); } out.push([mean(b2), bt.STRATEGIES[id].name + ' (' + id + ') | ' + f1(mean(a)) + ' | ' + f1(mean(b2)) + ' (' + f1(Math.min.apply(null, b2)) + '…' + f1(Math.max.apply(null, b2)) + ') | ' + n + ' lệnh']); await tick(); }
             out.sort((x, y) => y[0] - x[0]).forEach((x) => log(x[1])); return;
           }
+          // money=8: đồng thuận: bao nhiêu trong 10 chiến lược của nút #sg-scored cùng báo mua một mã trong 3 phiên gần nhất, chỉ ở mã từ 80 điểm.
+          if (q.get('money') === '8') {
+            const bt = VST.backtest, ids = ['vcp', 'maCross', 'cmf', 'aroon', 'pocketPivot', 'calmHigh', 'keltner', 'supertrend', 'breakout', 'highTight'], CN = {}; let c8 = 0;
+            for (const s of P.syms) { const x = P.S[s], m = CN[s] = new Uint8Array(x.bars.length); ids.forEach((id) => { let sg; try { sg = bt.STRATEGIES[id].signals(x.bars, bt.defaultParams(id), { index: P.index }); } catch (e) { return; } for (let i = 26; i < x.bars.length; i++) if (sg.entry[i] || sg.entry[i - 1] || sg.entry[i - 2]) m[i]++; }); if (++c8 % 20 === 0) await tick(); }
+            for (const n of [0, 1, 2, 3, 4, 5]) await run('từ 80 điểm, đúng ' + n + ' chiến lược', (r) => r.score >= 80 && CN[r.symbol][r.i] === n, EX);
+            for (const n of [1, 2, 3, 4]) await run('từ 80 điểm, từ ' + n + ' chiến lược', (r) => r.score >= 80 && CN[r.symbol][r.i] >= n, EX);
+            for (const n of [1, 2, 3]) await run('điểm mua Hôm nay, từ ' + n + ' chiến lược', (r) => (r.kind === 'retest' || r.kind === 'brk') && CN[r.symbol][r.i] >= n, EX);
+            await run('điểm mua Hôm nay, không chiến lược nào', (r) => (r.kind === 'retest' || r.kind === 'brk') && !CN[r.symbol][r.i], EX);
+            return;
+          }
           // money=7: không nhìn trước: mỗi năm chọn cặp ngưỡng (điểm bán, mức lỗ) lãi nhất tính tới hết năm trước, rồi lấy kết quả năm đó. Mỗi cặp chạy 3 lần bốc.
           if (q.get('money') === '7') {
             const can = (r) => r.kind === 'retest' || (r.f.brk20 > 0 && r.score >= 80), C = [];
