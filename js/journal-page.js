@@ -467,7 +467,11 @@ VST.auth.guard().then(function () {
         '<p>' + num(p.qty, 0) + (ready < p.qty && p.kind !== 'deriv' ? ' (bán được ' + num(ready, 0) + ')' : '') + ', ' + J.sessions(p.openDate, td) + ' phiên' + (p.setup ? ', ' + esc(cut(p.setup, 40)) : '') + '</p>' +
         '<div class="jn-lv"><div><span>Giá vốn</span><b>' + px(p.avgFee, p.sym) + '</b></div><div><span>Giá nay</span><b>' + (m ? px(m.price, p.sym) : '—') + '</b></div>' + lv('Cắt lỗ', p.stop, m && m.toStop) + lv('Chốt lời', p.target, m && m.toTarget) + '</div><div class="jn-row">' + acts(p) + '</div></article>';
     });
-    h += '</tbody></table></div><div class="jn-cards">' + cards + '</div>';
+    // Điện thoại không có tiêu đề cột: chọn cách xếp bằng ô chọn (cùng trạng thái với bảng).
+    const so = state.sort.open, opt = (k, d, l) => '<option value="' + k + ':' + d + '"' + (so.key === k && (k === '' || so.dir === d) ? ' selected' : '') + '>' + l + '</option>';
+    const sel = rows.length > 1 ? '<label class="jn-sortsel">Xếp theo <select class="input" data-sortsel="open">' + opt('', -1, 'Mặc định') + opt('pnl', -1, 'Lãi lỗ, cao trước') + opt('pnl', 1, 'Lãi lỗ, thấp trước') +
+      opt('pct', -1, '%, cao trước') + opt('pct', 1, '%, thấp trước') + opt('sess', -1, 'Giữ lâu nhất') + opt('sym', 1, 'Mã A → Z') + '</select></label>' : '';
+    h += '</tbody></table></div>' + sel + '<div class="jn-cards">' + cards + '</div>';
     if (rows.length >= 2) h += allocHtml(rows, cap);
     // Các mã đang nắm: xem chung trên Bảng giá (tab Đang nắm, giá realtime), hoặc thêm cả vào Danh mục theo dõi chung.
     h += '<div class="jn-row jn-open-acts"><button type="button" class="btn btn-sm" data-act="open-board">Xem trên Bảng giá</button>' +
@@ -895,6 +899,11 @@ VST.auth.guard().then(function () {
   });
   $('jn-form').addEventListener('input', (e) => { state.okWarn = ''; hint('jn-warns', ''); hint('jn-done', ''); const er = e.target.id && $('jn-e-' + e.target.id.slice(3)); if (er) { er.textContent = ''; e.target.removeAttribute('aria-invalid'); } if (e.target.id === 'jn-sym') layoutForm(); else preview(); });
   $('jn-form').addEventListener('submit', submit);
+  document.addEventListener('change', (e) => {
+    const s = e.target.closest && e.target.closest('[data-sortsel]');
+    if (!s || !$('jn').contains(s)) return;
+    const v = s.value.split(':'); state.sort[s.dataset.sortsel] = cleanSort({ key: v[0], dir: +v[1] }); saveView(); renderList();
+  });
   $('jn-qsym').addEventListener('click', (e) => {
     const b = e.target.closest('[data-qsym]');
     if (!b) return;
