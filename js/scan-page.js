@@ -16,7 +16,7 @@ VST.auth.guard().then(function (ctx) {
   const HAS_VOL = !MK || MK.hasVol;
   const LIVE_MIN_FRAC = (VST.config.daily && VST.config.daily.minSessionFrac) || 0.15; // sàn phần KL đã khớp đầu phiên
   const SKIP = MK ? (HAS_VOL ? ['price'] : ['price', 'liquidity', 'volSpike']) : [];
-  const CRITS = scan.CRITERIA.filter((c) => SKIP.indexOf(c.id) < 0 && !(c.only === 'vn' && (MK || !VST.edge || (c.id === 'earn' && !VST.earnings))));
+  const CRITS = scan.CRITERIA.filter((c) => SKIP.indexOf(c.id) < 0 && !(c.only === 'vn' && (MK || !VST.edge || (c.id === 'earn' && !VST.earnings) || (c.id === 'pe' && !VST.peRank))));
   const CRIT_OK = (id) => CRITS.some((c) => c.id === id);
   const PRESETS = scan.PRESETS.filter((p) => !(MK && !HAS_VOL && p.filters.volSpike) && !(p.only === 'vn' && (MK || !VST.edge))).map(function (p) {
     const f = {};
@@ -76,7 +76,7 @@ VST.auth.guard().then(function (ctx) {
     { key: 'exchange', label: 'Sàn', get: (r) => EX_LABEL[r.exchange], text: true },
     { key: 'sector', label: 'Ngành', get: (r) => r.industry, text: true },
     { key: 'price', label: 'Giá', get: (r) => r.m.price, fmt: (v) => fmtNum(v, 2) },
-  ].concat(VST.edge ? [{ key: 'edge', label: 'Điểm', get: (r) => r.m.edge, fmt: (v) => String(v) }] : []).concat(VST.earnings ? [{ key: 'earn', label: 'Lãi quý', get: (r) => (r.m.earnG == null ? null : r.m.earnG * 100), fmt: (v) => (v > 999 ? '>10 lần' : fmtPct(v)), color: true }] : [])).concat([
+  ].concat(VST.edge ? [{ key: 'edge', label: 'Điểm', get: (r) => r.m.edge, fmt: (v) => String(v) }] : []).concat(VST.earnings ? [{ key: 'earn', label: 'Lãi quý', get: (r) => (r.m.earnG == null ? null : r.m.earnG * 100), fmt: (v) => (v > 999 ? '>10 lần' : fmtPct(v)), color: true }] : []).concat(VST.peRank ? [{ key: 'pe', label: 'P/E', get: (r) => (r.m.pe > 0 ? r.m.pe : null), fmt: (v) => (v > 999 ? '>999' : fmtNum(v, 1)) }] : [])).concat([
     { key: 'chg1', label: '% ngày', get: (r) => r.m.chg1, fmt: fmtPct, color: true },
     { key: 'chg20', label: '% 20 phiên', get: (r) => r.m.chg[20], fmt: fmtPct, color: true },
     { key: 'rsi', label: 'RSI', get: (r) => r.m.rsi, fmt: (v) => fmtNum(v, 1) },
@@ -356,7 +356,7 @@ VST.auth.guard().then(function (ctx) {
         else failed.push(sym);
       });
       if (!MK && VST.edge) markEdge(rows, live);
-      if (earn) { await Promise.race([earn, new Promise((ok) => setTimeout(ok, 3000))]); if (token !== state.loadToken) return; rows.forEach((r) => { const x = VST.earnings.info(r.symbol); r.m.earn = x ? x.kind : null; r.m.earnG = x && x.kind !== 'loss' ? x.g : null; }); }
+      if (earn) { await Promise.race([earn, new Promise((ok) => setTimeout(ok, 3000))]); if (token !== state.loadToken) return; rows.forEach((r) => { const x = VST.earnings.info(r.symbol); r.m.earn = x ? x.kind : null; r.m.earnG = x && x.kind !== 'loss' ? x.g : null; const v = VST.peRank ? VST.peRank.info(r.symbol) : null; r.m.pe = v ? v.pe : null; r.m.pePos = v ? v.pos : null; }); }
       state.rows = rows;
       state.failed = failed;
       if (!rows.length) {
@@ -572,6 +572,7 @@ VST.auth.guard().then(function (ctx) {
         }
         if (c.key === 'edge') { const k = r.m.edgeKind && VST.edge.KINDS[r.m.edgeKind]; return '<td class="num' + (r.m.edge >= 80 ? ' up' : r.m.edge < 20 && r.m.edge != null ? ' down' : '') + '" title="' + (r.m.edge == null ? 'Dưới 5 tỷ đồng mỗi phiên hoặc chưa đủ 121 phiên nên không chấm' : k ? esc(k.label) : 'So với mọi mã từ 5 tỷ đồng mỗi phiên') + '">' + (r.m.edge == null ? '-' : r.m.edge + (VST.edge.isBuy(r.m.edgeKind) ? (r.m.edgeLate ? ' <span class="dim" title="Có điểm mua nhưng thuộc nhóm nên để sau, cùng cách chia với tab Hôm nay">để sau</span>' : ' <span class="rrg-new">mua</span>') : '')) + '</td>'; }
         if (c.key === 'earn') { const x = r.m.earn, t = VST.earnings.text(r.symbol); return '<td class="num ' + (x === 'acc' || x === 'up' || x === 'turn' ? 'up' : x ? 'down' : 'dim') + '" title="' + esc(t || 'Chưa có số lợi nhuận quý để so') + '">' + (x === 'loss' ? 'Lỗ' : x === 'turn' ? 'Có lãi lại' : c.get(r) == null ? '–' : esc(c.fmt(c.get(r)))) + '</td>'; }
+        if (c.key === 'pe') { const t = VST.peRank.text(r.symbol); return '<td class="num' + (r.m.pePos == null ? ' dim' : r.m.pePos < 0.2 ? ' up' : r.m.pePos >= 0.8 ? ' down' : '') + '" title="' + esc(t || 'Chưa có P/E') + '">' + (r.m.pe == null ? '–' : r.m.pe <= 0 ? 'Lỗ' : esc(c.fmt(r.m.pe))) + '</td>'; }
         if (c.key === 'sector') return '<td class="dim scan-sector" title="' + esc(r.sector) + '">' + esc(r.industry) + '</td>';
         if (c.key === 'exchange') return '<td class="dim scan-sector">' + esc(EX_LABEL[r.exchange]) + '</td>';
         if (c.key === 'name') return '<td class="dim scan-sector">' + esc(r.name) + '</td>';

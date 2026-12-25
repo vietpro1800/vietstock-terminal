@@ -50,6 +50,7 @@
   let busy = false; const fails = {};
   async function run(sl) {
     for (let i = 0; i < FILES.length; i++) await need(FILES[i]);
+    try { await need(['pe-rank', 'peRank']); } catch (e) { /* thiếu P/E thì chỉ xếp theo lợi nhuận quý */ }
     try { await need(['earnings', 'earnings']); await VST.earnings.ready(8000); } catch (e) { /* thiếu lợi nhuận quý thì xếp theo điểm */ }
     const JH = VST.journalHolds, holds = (JH && JH.get()) || {}, D = VST.daily, E = VST.edge, X = VST.edgeData;
     const m = await X.market(Object.keys(holds).filter(function (s) { return VST.universe.info[s]; }));
