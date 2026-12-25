@@ -1026,6 +1026,13 @@ VST.auth.guard().then(function (ctx) {
       '<li><span>' + esc(PA.describe(a).replace(sym + ' ', '')) + (a.firedAt ? ' <small>đã báo</small>' : '') + '</span>' +
       '<button type="button" data-alw-del="' + esc(a.id) + '" aria-label="Xóa cảnh báo" title="Xóa">×</button></li>').join('')
       : '<li class="cmp-empty">Chưa có cảnh báo cho mã này.</li>';
+    // Cắt lỗ / chốt lời của vị thế theo Nhật ký lệnh: khung web cũng tự báo (js/shell-alerts.js), nêu ra để khỏi đặt trùng.
+    const hm = VST.journalHolds && VST.journalHolds.get(), hp = hm && hm[sym];
+    if (hp && (hp.stop > 0 || hp.target > 0)) {
+      const f2 = (x) => VST.fmtPrice ? VST.fmtPrice(x) : String(x);
+      panel.querySelector('.alw-list').insertAdjacentHTML('beforeend', '<li class="alw-jn"><span>Theo Nhật ký lệnh: ' +
+        [hp.stop > 0 ? 'cắt lỗ ' + f2(hp.stop) : '', hp.target > 0 ? 'chốt lời ' + f2(hp.target) : ''].filter(Boolean).join(', ') + ' <small>tự báo</small></span></li>');
+    }
     panel.querySelector('.cmp-note').textContent = ok
       ? 'Báo một lần khi giá khớp realtime chạm điều kiện, ở bất kỳ trang nào của web đang mở (thông báo trình duyệt nếu đã bật ở tab Cảnh báo của Quant); xem, bật lại ở tab Cảnh báo.'
       : sym + ' không có giá realtime theo mã trên bảng giá SSI, chỉ đặt được cảnh báo cho cổ phiếu niêm yết.';
