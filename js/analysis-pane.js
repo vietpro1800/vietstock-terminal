@@ -114,7 +114,7 @@ window.VST = window.VST || {};
             '<p class="an-note">' + esc(card.note) + '</p>' + logBtn(symbol, card, r.price) +
             '</article>';
         }).join('') + '</div>' +
-        '<p class="an-foot dim">Điểm 0–1 từ nến ngày VNDirect (chưa điều chỉnh chia tách/cổ tức). RỦI RO: điểm cao = rủi ro thấp. ' +
+        '<p class="an-foot dim">Điểm 0–1 từ nến ngày VNDirect (đã điều chỉnh chia tách, cổ tức). RỦI RO: điểm cao = rủi ro thấp. ' +
           'BÁN khi kỹ thuật yếu và giá dưới MA50, hoặc rủi ro cao; MUA khi qua ngưỡng lọc KỸ THUẬT, RỦI RO và điểm tổng hợp đủ cao; ' +
           'còn lại THEO DÕI. Trong phiên, KL hôm nay được ước tính cả phiên nên điểm có thể thay đổi. Chỉ để tham khảo, không phải khuyến nghị đầu tư.</p>';
     }
