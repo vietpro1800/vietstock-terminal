@@ -414,6 +414,26 @@ VST.auth.guard().then(function (ctx) {
     msg.innerHTML = 'Đang sửa: ' + esc(PA.describe(a)) + '. <button type="button" class="sga-cancel" data-act="cancel-edit">Hủy sửa</button>';
     $('sga-value').focus();
   }
+  // Gõ xong mã cổ phiếu Việt Nam: nút gợi ý mức đỉnh / đáy 20 phiên trước (như hộp cảnh báo ở menu mã), bấm để điền điều kiện và mức.
+  let lvFor = '';
+  async function levelChips() {
+    const box = $('sga-lv');
+    if (!box || MK) return;
+    const s = $('sga-symbol').value.trim().toUpperCase();
+    if (s === lvFor) return;
+    lvFor = s; box.hidden = true; box.innerHTML = '';
+    if (!(uni && uni.info && uni.info[s])) return;
+    try {
+      const bars = await source.getHistory(s, { label: 'Ngày', resolution: 'D', days: 45 });
+      if (lvFor !== s || !bars || bars.length < 21) return;
+      const last = bars[bars.length - 1].close, prev = bars.slice(-21, -1);
+      const hi = Math.max.apply(null, prev.map((b) => b.high)), lo = Math.min.apply(null, prev.map((b) => b.low));
+      const f2 = (v) => v.toLocaleString('vi-VN', { maximumFractionDigits: 2 });
+      box.innerHTML = '<span class="dim">' + esc(s) + ':</span>' + (hi > last ? '<button type="button" class="chip" data-op="gte" data-v="' + hi + '">Vượt đỉnh 20 phiên ' + f2(hi) + '</button>' : '') +
+        (lo < last ? '<button type="button" class="chip" data-op="lte" data-v="' + lo + '">Thủng đáy 20 phiên ' + f2(lo) + '</button>' : '');
+      box.hidden = !box.querySelector('button');
+    } catch (e) { /* không bắt buộc */ }
+  }
   function saveAlerts() {
     try { localStorage.setItem(ALERT_KEY, JSON.stringify(state.alerts)); } catch (e) { /* bỏ qua */ }
   }
@@ -467,6 +487,16 @@ VST.auth.guard().then(function (ctx) {
       if (MK) pollAlerts();
       if (canNotify() && Notification.permission === 'default') enableNotify();
     });
+    if (!MK && $('sga-lv')) {
+      $('sga-symbol').addEventListener('change', levelChips);
+      $('sga-symbol').addEventListener('blur', levelChips);
+      $('sga-lv').addEventListener('click', function (e) {
+        const b = e.target.closest('[data-op]');
+        if (!b) return;
+        $('sga-op').value = b.dataset.op; $('sga-op').dispatchEvent(new Event('change'));
+        $('sga-value').value = String(Math.round(Number(b.dataset.v) * 100) / 100); $('sga-value').focus();
+      });
+    }
     $('sga-msg').addEventListener('click', function (e) { if (e.target.closest('[data-act="cancel-edit"]')) { setEdit(null); $('sga-symbol').value = ''; $('sga-value').value = ''; $('sga-note').value = ''; } });
     $('sga-list').addEventListener('click', function (e) {
       const b = e.target.closest('button[data-act]');
