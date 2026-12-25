@@ -22,11 +22,12 @@
   }
   function html(list, none, more) {
     const o = split(list), R = VST.earnings, one = function (x) { const t = 'Điểm ' + x.score + (x.by ? ', ' + x.by : '') + '. ' + (R ? R.text(x.symbol) + ' ' : '') + (VST.peRank ? VST.peRank.text(x.symbol) : ''); return '<button type="button" class="dly-sym" data-sym="' + esc(x.symbol) + '" title="' + esc(t.trim()) + '">' + esc(x.symbol) + '</button>'; };
+    const tail = function (x, i, l) { return '<span class="dly-nb">' + one(x) + (i < l.length - 1 ? ',' : '.') + '</span>'; }; // dấu phẩy không rớt xuống dòng riêng
     const w = more && more.length ? ' <span class="dly-more"><span class="dim" title="' + esc(R.bestText) + '">Chưa có điểm mua nhưng đáng theo dõi, lãi quý tăng nhanh dần và P/E rẻ:</span> ' + more.map(one).join(', ') + '.</span>' : '';
     const all = o.first.length + o.next.length + o.last.length; if (!all) return none || w ? '<b>' + esc(none || '') + '</b>' + w : '';
-    return (o.first.length ? '<b class="up">Nên xem trước:</b> ' + o.first.map(one).join(', ') + '.' : '<b>Phiên này chưa có mã nào nên xem trước.</b>') +
-      (o.next.length ? ' <span class="dim" title="Lãi quý giảm trên 20%, hoặc P/E đắt hơn mức giữa thị trường mà lãi quý chưa tăng tốc">Xếp sau:</span> ' + o.next.map(one).join(', ') + '.' : '') +
-      (o.last.length ? ' <span class="dim" title="Nhóm điểm mua lỗ khi đo từ 2022">Để sau:</span> ' + o.last.map(one).join(', ') + '.' : '') + w;
+    return (o.first.length ? '<b class="up">Nên xem trước:</b> ' + o.first.map(tail).join(' ') : '<b>Phiên này chưa có mã nào nên xem trước.</b>') +
+      (o.next.length ? ' <span class="dim" title="Lãi quý giảm trên 20%, hoặc P/E đắt hơn mức giữa thị trường mà lãi quý chưa tăng tốc">Xếp sau:</span> ' + o.next.map(tail).join(' ') : '') +
+      (o.last.length ? ' <span class="dim" title="Nhóm điểm mua lỗ khi đo từ 2022">Để sau:</span> ' + o.last.map(tail).join(' ') : '') + w;
   }
   VST.pickLine = { split: split, watch: watch, html: html };
 })(typeof window !== 'undefined' ? window : globalThis);
