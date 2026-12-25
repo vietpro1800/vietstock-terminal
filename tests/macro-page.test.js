@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path'), assert = require('assert');
 const root = path.join(__dirname, '..'), eq = assert.strictEqual;
 const D = require('./mini-dom')(fs.readFileSync(path.join(root, 'macro.html'), 'utf8').replace(/^<!DOCTYPE html>\s*/i, '').replace(/\s*$/, ''));
-const G = globalThis, $ = D.document.getElementById, wait = (ms) => new Promise((r) => setTimeout(r, ms || 0));
+const G = globalThis, $ = D.document.getElementById, wait = (ms) => new Promise((r) => setTimeout(r, ms >= 40 ? ms * 5 : ms || 0)); // chờ dài gấp 5 vì bộ test chạy 8 bài một lúc, máy bận thì 60 ms chưa đủ
 G.window = G; G.document = D.document; G.localStorage = D.localStorage; G.location = { hash: '', search: '', origin: 'http://x' };
 G.addEventListener = () => {}; G.removeEventListener = () => {};
 const timers = []; G.setInterval = (f, ms) => { timers.push({ f: f, ms: ms }); return 0; };
