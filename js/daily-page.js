@@ -70,7 +70,7 @@ VST.auth.guard().then(function (ctx) {
   }
   $('dly-picks').addEventListener('click', openSymbol);
   if (VST.journalHolds && VST.journalHolds.onChange) VST.journalHolds.onChange(() => renderSell());
-  ['dly-chase', 'dly-open', 'dly-sell', 'dly-led'].forEach((id) => { if ($(id)) $(id).addEventListener('click', (e) => { const b = e.target.closest('[data-sym]'); if (b) VST.nav.open('overview.html?symbol=' + encodeURIComponent(b.dataset.sym)); }); });
+  ['dly-answer', 'dly-chase', 'dly-open', 'dly-sell', 'dly-led'].forEach((id) => { if ($(id)) $(id).addEventListener('click', (e) => { const b = e.target.closest('[data-sym]'); if (b) VST.nav.open('overview.html?symbol=' + encodeURIComponent(b.dataset.sym)); }); });
   $('dly-picks').addEventListener('keydown', (e) => { if (e.key === 'Enter') openSymbol(e); });
 
   if (shown()) refresh();
@@ -152,9 +152,11 @@ VST.auth.guard().then(function (ctx) {
     $('dly-note').textContent = 'Lọc lúc ' + clock(new Date()) + ' trên ' + res.scanned + ' mã đủ thanh khoản' +
       (res.t ? ', phiên ' + fmtDay(res.t) : '') + '. ' +
       (live ? 'Phiên đang diễn ra: khối lượng đã quy ra ước tính cả phiên. ' : 'Theo giá đóng cửa phiên gần nhất. ') +
-      (res.buy ? res.buy + ' mã đạt điểm mua' + (res.buy > buyN ? ', hiện ' + buyN + ' mã điểm cao nhất.' : '.') + (buyN > 1 ? ' Xem trước mã ghi Lãi quý tăng nhanh dần, để sau mã ghi Để sau; các mã còn lại ngang nhau.' : '')
+      (res.buy ? res.buy + ' mã đạt điểm mua' + (res.buy > buyN ? ', hiện ' + buyN + ' mã điểm cao nhất.' : '.')
         : 'Chưa mã nào đạt đủ điều kiện điểm mua.') +
       (res.watch ? ' ' + res.watch + ' mã theo dõi, hiện ' + (res.picks.length - buyN) + ' mã ở cuối bảng.' : '');
+    const an = $('dly-answer');
+    if (an && VST.pickLine) { an.innerHTML = VST.pickLine.html(res.picks.filter((p) => p.tier === 'buy'), 'Chưa có mã nào báo điểm mua.'); an.hidden = false; }
     state.picks = res.picks;
     renderChase(res);
     if ($('dly-watch')) $('dly-watch').disabled = !res.picks.length;

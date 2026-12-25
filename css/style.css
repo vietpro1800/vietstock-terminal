@@ -7438,6 +7438,7 @@ html.srv-open, html.srv-open body { overflow: hidden; }
 .scan-runs { background: none; border: 1px solid var(--border); color: var(--text-dim); }
 .dly-seen { font-size: 11px; white-space: nowrap; }
 .dly-chase { margin: 0; }
+.dly-answer { margin: 0; font-size: 16px; line-height: 1.5; }
 .dly-led-box { max-height: min(300px, 22vh); margin-top: var(--sp-2); overflow: auto; }
 .dly-led-box td { white-space: nowrap; }
 #dly-led summary { overflow-wrap: anywhere; }

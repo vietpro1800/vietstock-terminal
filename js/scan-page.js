@@ -363,7 +363,7 @@ VST.auth.guard().then(function (ctx) {
         const err = (res[universe[0]] || {}).error;
         showNotice('Không tải được dữ liệu các mã. ' + messageOf(err));
       } else {
-        if (failed.length) showNotice('Không tải được hoặc thiếu dữ liệu ' + failed.length + ' mã (đã bỏ qua' +
+        if (failed.length > universe.length * 0.1) showNotice('Không tải được hoặc thiếu dữ liệu ' + failed.length + ' mã (đã bỏ qua' +
           (failed.length > 3 && !MK ? ', thường là mã mới niêm yết hoặc tạm ngừng giao dịch' : '') + '): ' +
           failed.slice(0, 40).join(', ') + (failed.length > 40 ? ', …' : '.'));
         else $('notice').hidden = true;
@@ -508,6 +508,7 @@ VST.auth.guard().then(function (ctx) {
       nw ? (nw.set.size ? '<span title="So với lần lọc cùng tiêu chí ở phiên ' + fmtDate(nw.day * 86400 - 7 * 3600) + ' (trên thiết bị này)">' + nw.set.size + ' mã mới so với phiên trước</span>' : 'không có mã mới so với phiên trước') : '',
       state.rows.some((r) => r.m.volEst) ? 'KL/TB20 phiên đang chạy theo KL ước tính cả phiên' : '',
       state.cachedAt ? 'tải lúc ' + fmtClock(state.cachedAt) : '',
+      state.failed && state.failed.length ? '<span title="Mã mới niêm yết, tạm ngừng giao dịch hoặc thiếu dữ liệu: ' + esc(state.failed.slice(0, 60).join(', ') + (state.failed.length > 60 ? '…' : '')) + '">bỏ qua ' + state.failed.length + ' mã không có giá</span>' : '',
     ];
     $('scan-summary').innerHTML = parts.filter(Boolean).join(' · ');
   }

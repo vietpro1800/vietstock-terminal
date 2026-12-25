@@ -11,6 +11,7 @@ assert.deepStrictEqual(S.texts('post', [{ symbol: 'MSB', score: 98 }], [{ symbol
 assert.deepStrictEqual(S.texts('pre', [], [], ''), []);
 assert.deepStrictEqual(S.texts('post', [{ symbol: 'MSB', score: 98, prio: 60 }, { symbol: 'SBT', score: 97, prio: 40 }], [], ''), ['Điểm mua cho phiên sau: MSB 98; để sau: SBT 97.']);
 assert.deepStrictEqual(S.texts('post', [{ symbol: 'SBT', score: 97, prio: 40 }], [], ''), ['Điểm mua cho phiên sau: để sau: SBT 97.']);
+assert.deepStrictEqual(S.texts('post', [{ symbol: 'MSB', score: 98, good: true }, { symbol: 'VNM', score: 96, mid: true }, { symbol: 'NAF', score: 95, prio: 40, mid: true }], [], ''), ['Điểm mua cho phiên sau: MSB 98 (lãi quý tăng nhanh dần); xếp sau: VNM 96; để sau: NAF 95.']);
 const last = new Map([['HPG', { score: 60 }], ['VNM', { score: 90 }], ['FPT', { score: 90 }]]), b = { HPG: [{ close: 20 }], VNM: [{ close: 60 }], FPT: [{ close: 90 }] };
 assert.deepStrictEqual(S.sellList(VST.edge, { HPG: { side: 1, avgFee: 20 }, VNM: { side: 1, avgFee: 60 }, FPT: { side: 1, avgFee: 100 }, SSI: { side: 1, avgFee: 9 }, MBB: { side: -1, avgFee: 9 } }, last, b).map((x) => x.symbol), ['HPG', 'FPT']);
 console.log('đạt');

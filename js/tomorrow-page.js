@@ -181,7 +181,7 @@ VST.auth.guard().then(function () {
     el.hidden = !h; el.innerHTML = h;
   }
   if (VST.journalHolds && VST.journalHolds.onChange) VST.journalHolds.onChange(() => renderSell());
-  if ($('tmr-sell')) $('tmr-sell').addEventListener('click', (e) => { const b = e.target.closest('[data-sym]'); if (b) VST.nav.open('overview.html?symbol=' + encodeURIComponent(b.dataset.sym)); });
+  ['tmr-sell', 'tmr-answer'].forEach((id) => { if ($(id)) $(id).addEventListener('click', (e) => { const b = e.target.closest('[data-sym]'); if (b) VST.nav.open('overview.html?symbol=' + encodeURIComponent(b.dataset.sym)); }); });
 
   function renderAll() {
     const res = state.res;
@@ -190,6 +190,8 @@ VST.auth.guard().then(function () {
     $('tmr-note').innerHTML = 'Theo giá đóng cửa phiên <b>' + fmtDay(res.t) + '</b>, cho phiên <b>' + weekday(next) + ' ' + fmtDay(next) + '</b>. ' +
       'Lọc lúc ' + clock(new Date()) + ' trên ' + res.scanned + ' mã thanh khoản' + '. ' +
       (total ? res.groups.map((g) => esc(g.short) + ' ' + g.total + ' mã').join(', ') + '.' : 'Chưa mã nào đạt tiêu chí nào.');
+    const an = $('tmr-answer'), hi = state.hi || res;
+    if (an && VST.pickLine) { an.innerHTML = VST.pickLine.html([].concat.apply([], hi.groups.map((g) => g.picks.map((p) => Object.assign({ by: g.label }, p)))), 'Chưa có mã nào đạt tiêu chí.'); an.hidden = false; }
     const f = state.follow, fe = $('tmr-prev');
     if (fe) {
       fe.hidden = !f;
