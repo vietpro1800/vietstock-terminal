@@ -488,6 +488,7 @@ VST.auth.guard().then(function (ctx) {
     if (fe) {
       fe.hidden = !fact;
       if (fact) fe.innerHTML = '<b class="' + fact.cls + '">' + esc(fact.label) + '.</b> ' + esc(fact.desc) + ' ' + esc(VST.strategyFacts.text(id)) +
+        (function (x) { return x ? '<br><b class="' + x.cls + '">Thêm điểm của mã:</b> ' + esc(x.text) : ''; })(VST.strategyFacts.scored(id)) +
         ' <span class="dim">Đo trên giá thật của mọi mã đủ thanh khoản với tham số mặc định, đã trừ phí thuế (' + VST.strategyFacts.date + ').</span>';
     }
     $('qt-params').innerHTML = st.params.map(function (p) {

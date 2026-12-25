@@ -90,6 +90,27 @@
     const s = function (p) { return 'thắng ' + p.win + '%, lãi TB ' + num(p.ret) + ', so mức chung ' + num(p.ex) + ' mỗi lệnh (' + p.n.toLocaleString('vi-VN') + ' lệnh)'; };
     return (Y1[id] ? '2017' : '2014') + '–2021: ' + s(f.a) + '. 2022–2026: ' + s(f.b) + '.';
   }
+  // Tín hiệu mua của từng chiến lược, chỉ lấy mã từ 80 điểm (VST.edge), bán theo VST.edge.SELL thay cho luật bán riêng (tests/strategy-audit.html?mode=exit&what=port&money=6, chạy 26/12/2026):
+  // danh mục 10 mã, trung bình 4 lần bốc ngẫu nhiên: [lãi %/năm từ 2014, từ 2022, thấp nhất, cao nhất từ 2022]. Mua bất kỳ mã từ 80 điểm: 13,3 | 2,7; bất kỳ mã đủ thanh khoản: 1,3 | −14,6.
+  const SCORED = {
+    vcp: [10.2, 8.2, 8, 8.6], maCross: [10.4, 8.2, 6.4, 10.4], cmf: [13.9, 7.9, 5.1, 10.2], aroon: [12.4, 7.7, 5.5, 10], pocketPivot: [19.9, 7.3, 4.1, 9.1], calmHigh: [13.4, 7.2, 6.2, 7.8], keltner: [20.2, 6.5, 4.3, 8.4],
+    double7: [10.3, 6.5, 1.9, 10], supertrend: [13.6, 6.4, 4.9, 7], breakout: [15.1, 6, 4, 7.1], vote: [16, 5.9, 2.7, 7.5], chandelier: [9.4, 5.8, 3.2, 8], tripleScreen: [8.3, 5.4, 2.6, 7], retest: [19, 5.3, 2.9, 7.8], nr7:
+    [13.6, 5.2, 2, 7.3], ichimoku: [12.2, 5.1, 1.1, 7.9], trix: [13.3, 5.1, 2.2, 8.2], seasonal: [10.8, 5, 1.9, 7.6], highTight: [12.8, 4.9, 4.5, 5.6], priceMa: [11, 4.8, 3.8, 6.4], chaikinOsc: [14.6, 4.7, 1.9, 7.6],
+    macdCross: [15.6, 4.4, 0.8, 8.7], stochRsi: [9.5, 4.4, 1.9, 8.2], pivot: [18.4, 4.3, 3, 6.3], ttmSqueeze: [6.7, 4.1, 3.8, 4.7], maRibbon: [21.1, 3.7, 0.7, 7.1], trendTemplate: [13.8, 3.2, 2.4, 4.9], obv:
+    [11.2, 2.9, 1.3, 5.1], high52: [16.7, 2.9, 1.3, 4.3], bbSqueeze: [7, 2.7, 1.9, 3.4], linreg: [11.8, 2.7, 0.1, 5.6], relStrength: [8.8, 2.7, 0.3, 4.8], darvas: [10.8, 2.5, 1, 3.6], gap: [10.1, 2.5, 1.8, 3.6], bottom:
+    [4.2, 1.9, 1.9, 1.9], marketFilter: [7.3, 1.8, -0.1, 4.3], macdHist: [8.1, 1.5, -2.8, 5.7], hammer: [7.9, 1.4, -0.1, 4.2], stochastic: [5.6, 1.4, -0.8, 3.7], heikinAshi: [14.1, 1.3, -0.7, 3.9], connors:
+    [7.3, 1.3, -0.5, 2.8], holyGrail: [10.6, 1.2, 0.2, 2.2], roc: [9.7, 1.2, -3.4, 4.4], williamsR: [5.7, 1.1, -1.7, 3.5], vwap: [11.9, 1.1, -0.4, 4.3], cci: [3.9, 0.9, -0.5, 2.2], vortex: [8, 0.4, -1.4, 2.9], psar:
+    [13.2, -0.4, -3.8, 2.5], adaptiveMa: [11, -0.5, -4.2, 4.1], dmi: [6.2, -0.6, -1.6, 0.5], rsiDivergence: [2.7, -0.7, -1.2, 0.5], engulfing: [8.8, -0.9, -3.1, 1.9], mfi: [2.6, -1.3, -1.8, -0.6], bbReversion:
+    [5.2, -1.4, -2, -0.4], fibo: [3.1, -1.7, -2.9, -0.8], rsi: [-0.1, -2.2, -4, 1], ultimate: [1.5, -4, -4.5, -3.2], turtleSoup: [0.9, -7.3, -7.9, -6.5]
+  };
+  // → { all, late, lo, hi, good (lần thấp nhất vẫn từ +4% mỗi năm và từ 2014 lãi từ 10%), cls, text } | null
+  function scored(id) {
+    const x = SCORED[id]; if (!x) return null;
+    const good = x[2] >= 4 && x[0] >= 10;
+    return { all: x[0], late: x[1], lo: x[2], hi: x[3], good: good, cls: good ? 'up' : x[1] < 0 ? 'down' : 'ref',
+      text: 'Chỉ mua mã từ 80 điểm, bán khi điểm dưới 70 hoặc lỗ 7%: từ 2022 ' + num(x[1]) + ' mỗi năm (tùy bốc mã, ' + num(x[2]) + ' đến ' + num(x[3]) + '), từ 2014 ' + num(x[0]) + '.' };
+  }
+
   // Danh mục 10 mã theo từng thẻ của "Chiến lược nổi tiếng" (Quant.LIBRARY, tham số gốc; tests/strategy-audit.html?mode=port&what=lib, chạy 25/12/2026):
   // [lãi %/năm từ 2014, sụt sâu nhất %, lãi %/năm từ 2022]. Mua đều cả rổ đủ thanh khoản: LIB_BASE.
   const LIB_BASE = [-2.6, 73, -12.9];
@@ -119,5 +140,5 @@
     return null;
   }
 
-  VST.strategyFacts = { TABLE: T, VERDICTS: VERDICTS, get: get, text: text, lib: lib, factor: factor, rankNote: rankNote, date: '25/12/2026' };
+  VST.strategyFacts = { TABLE: T, VERDICTS: VERDICTS, get: get, text: text, SCORED: SCORED, scored: scored, lib: lib, factor: factor, rankNote: rankNote, date: '25/12/2026' };
 })(typeof window !== 'undefined' ? window : globalThis);
