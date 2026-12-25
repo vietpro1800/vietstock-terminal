@@ -1,5 +1,6 @@
 // Ghi chú riêng cho từng mã (lý do theo dõi, kế hoạch…), chỉ lưu trên trình duyệt này: localStorage 'vst.symnotes.v1' = { MÃ: { text, at } }.
-// Sửa ở Tổng quan mã; hiện ở hộp chi tiết Bảng giá và thẻ xem nhanh khi rê chuột vào mã (js/sym-menu.js đọc thẳng localStorage).
+// Cùng kho với mục "Ghi chú cho mã…" của menu chuột phải (js/sym-menu.js, có sẵn từ trước, tự hiện ghi chú ở thẻ xem nhanh).
+// Sửa thêm được ở Tổng quan mã; hiện ở hộp chi tiết Bảng giá và hộp báo giá của Đồ thị kỹ thuật.
 // VST.symNotes: get(mã) → chuỗi | '', set(mã, chữ) (rỗng = xóa), all(), onChange(fn), clean(obj) (hàm thuần, chạy được trong Node).
 window.VST = window.VST || {};
 (function () {
