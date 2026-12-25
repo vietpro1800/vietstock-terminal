@@ -932,7 +932,7 @@ VST.auth.guard().then(function (ctx) {
   }
 
   // Giá vốn, cắt lỗ, chốt lời của vị thế đang nắm theo Nhật ký lệnh (VST.journalHolds) → đường mức trên biểu đồ.
-  if (VST.journalHolds) VST.journalHolds.onChange(function () { syncAlertLines(); });
+  if (VST.journalHolds) VST.journalHolds.onChange(function () { syncAlertLines(); refreshBoard(); });
   function holdLines(sym) {
     const JH = VST.journalHolds, map = JH && JH.get(), p = map && map[sym];
     if (!p) return [];

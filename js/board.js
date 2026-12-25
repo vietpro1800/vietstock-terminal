@@ -143,6 +143,17 @@ window.VST = window.VST || {};
     return pb.priceClass(price, ref, lim.ceil, lim.floor) || fallback;
   }
 
+  // Mã đang nắm theo Nhật ký lệnh (VST.journalHolds, chỉ trang có nạp): chấm nhỏ cạnh mã, rê chuột xem giá vốn, lãi lỗ tạm tính.
+  function heldMark(sym, price) {
+    const JH = VST.journalHolds, map = JH && JH.get(), p = map && map[sym];
+    if (!p) return '';
+    const f = (x, d) => Number(x).toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d });
+    const m = JH.mark(p, price);
+    const pnl = m ? ' · lãi lỗ tạm tính ' + (m.pnl > 0 ? '+' : m.pnl < 0 ? '−' : '') + f(Math.abs(m.pnl) / 1e6, 2) + ' tr (' + (m.pct > 0 ? '+' : m.pct < 0 ? '−' : '') + f(Math.abs(m.pct) * 100, 1) + '%)' : '';
+    const tip = (p.side < 0 ? 'Đang bán khống ' : 'Đang nắm ') + f(p.qty, 0) + ' CP · giá vốn ' + f(p.avgFee, 2) + pnl + ' (Nhật ký lệnh)';
+    return ' <i class="wl-held ' + (m && m.pnl < 0 ? 'down' : 'up') + '" title="' + tip + '" aria-label="' + tip + '">●</i>';
+  }
+
   function dataRow(sym, bars, del, i) {
     const last = bars[bars.length - 1];
     const prev = bars[bars.length - 2];
@@ -151,7 +162,7 @@ window.VST = window.VST || {};
     const cls = limitCls(sym, last.close, prev && prev.close, chg > 0 ? 'up' : chg < 0 ? 'down' : 'ref', last.time);
     const sign = chg > 0 ? '+' : '';
     return '<tr data-symbol="' + sym + '" data-i="' + (i || 0) + '" data-px="' + last.close + '" data-chg="' + chg + '" data-pct="' + pct + '">' +
-      '<td class="sym"' + nameTip(sym) + '>' + shownSym(sym) + '</td>' +
+      '<td class="sym"' + nameTip(sym) + '>' + shownSym(sym) + heldMark(sym, last.close) + '</td>' +
       '<td class="num ' + cls + '">' + VST.fmtPrice(last.close) + '</td>' +
       '<td class="num ' + cls + '">' + sign + VST.fmtPrice(chg) + '</td>' +
       '<td class="num ' + cls + '">' + sign + VST.fmtPct(pct) + '%</td>' +
