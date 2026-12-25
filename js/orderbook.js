@@ -23,6 +23,7 @@ window.VST = window.VST || {};
             '<span class="ob-live"><i class="dot"></i><span class="ob-live-text">Đang kết nối realtime…</span></span></div>' +
           '<div class="ob-price"><b class="ob-last">—</b><span class="ob-chg"></span></div>' +
         '</div>' +
+        '<p class="ob-mynote" hidden></p>' +
         '<div class="ob-vol" hidden>' +
           '<div class="ob-vol-row"><span>Khối lượng</span><span>KL TB 20 phiên</span></div>' +
           '<div class="ob-vol-row"><b class="ob-vol-now">—</b><b class="ob-vol-avg">—</b></div>' +
@@ -53,7 +54,20 @@ window.VST = window.VST || {};
         if (this.scrollFrame) return;
         this.scrollFrame = requestAnimationFrame(() => { this.scrollFrame = 0; this._renderTrades(); });
       }, { passive: true });
+      // Ghi chú riêng của mã (localStorage 'vst.symnotes.v1', sửa ở Tổng quan mã — js/sym-notes.js).
+      this.q('.ob-mynote').addEventListener('click', (e) => {
+        if (e.target.closest('[data-note-edit]') && this.symbol && VST.nav) VST.nav.open('overview.html?symbol=' + encodeURIComponent(this.symbol));
+      });
+      window.addEventListener('storage', (e) => { if (e.key === 'vst.symnotes.v1') this._renderNote(); });
       this.reset(null);
+    }
+
+    _renderNote() {
+      const el = this.q('.ob-mynote');
+      let t = '';
+      try { const o = JSON.parse(localStorage.getItem('vst.symnotes.v1')) || {}; t = this.symbol && o[this.symbol] && o[this.symbol].text ? String(o[this.symbol].text) : ''; } catch (e) { t = ''; }
+      el.hidden = !t;
+      el.innerHTML = t ? '<b>Ghi chú:</b> ' + esc(t) + (VST.nav ? ' <button type="button" class="ob-note-edit" data-note-edit>Sửa</button>' : '') : '';
     }
 
     // Đổi mã: xóa sổ lệnh cũ. decimals: số chữ số thập phân của giá (mặc định 2).
@@ -68,6 +82,7 @@ window.VST = window.VST || {};
       this.sell = 0;
       this.fallback = null;
       this.history = null;
+      this._renderNote();
       this._render();
     }
 
