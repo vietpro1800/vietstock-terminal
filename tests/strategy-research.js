@@ -847,6 +847,16 @@
       O.filter((x) => x.g <= -0.045).sort((x, y) => y.d - x.d).slice(0, 25).forEach((x) => log(x.s + ' ' + new Date(x.d * 86400000).toISOString().slice(0, 10) + ' điểm ' + x.sc + ' mở ' + pc(x.g) + ' | 15 phút đầu đóng ' + pc(x.c1) + ', cao ' + pc(x.h1) + ', KL ' + f1(100 * x.v1, 0) + '% | T+3 ' + pc(x.r1)));
       return;
     }
+    // step=open15: giá mở cửa cao thấp trên 1% có phải chỉ là vài lệnh lẻ không: đo tiếp từ sau 15 phút, 30 phút, 10 giờ tới đóng cửa.
+    if (q.get('step') === 'open15') {
+      const O = [], go = async () => { while (k0 < list.length) { const s = list[k0++]; try { const j = await get(s, '15', F0, now), D = {}; (j.t || []).forEach((t, i) => { const d = A.day(t); (D[d] = D[d] || []).push([j.o[i], j.c[i], j.v[i]]); });
+        const b = bars[s], ix = {}; b.forEach((x, i) => { ix[A.day(x.time)] = i; });
+        Object.keys(D).forEach((d) => { const l = D[d], k = ix[+d]; if (k == null || k < 25 || l.length < 12 || +d >= A.day(now) || b[k].high === b[k].low) return; const g = b[k].open / b[k - 1].close - 1; if (Math.abs(g) > 0.16) return; const pm = pt.get(A.day(b[k - 1].time)), r = pm && pm.get(s); if (!r) return; const c = l[l.length - 1][1];
+          O.push({ d: +d, g: g, sc: r.score, pv: r.prev, a: c / l[0][0] - 1, b: c / l[0][1] - 1, e: c / l[1][1] - 1, h: c / l[Math.min(3, l.length - 1)][1] - 1, f: l[0][1] / l[0][0] - 1 }); }); } catch (e) { bad++; } } };
+      await Promise.all([1, 2, 3, 4, 5, 6].map(go)); log(O.length + ' phiên-mã, lỗi ' + bad); const cl2 = (l, f) => { const m = {}; l.forEach((x) => { (m[x.d] = m[x.d] || []).push(f(x)); }); return pc(mean(l.map(f))) + ' (t ' + f1(A.tstat(Object.keys(m).map((k) => mean(m[k]))), 1) + ')'; };
+      [['mọi mã', () => true], ['từ 80 điểm', (x) => x.sc >= 80], ['vừa rơi dưới 70', (x) => x.sc < 70 && x.pv >= 70]].forEach((z) => [['cao hơn 2%', 0.02, 1], ['cao 1–2%', 0.01, 0.02], ['trong 1%', -0.01, 0.01], ['thấp 1–2%', -0.02, -0.01], ['thấp hơn 2%', -1, -0.02]].forEach((g) => { const l = O.filter((x) => z[1](x) && x.g > g[1] && x.g <= g[2]); if (l.length < 5) return; log(z[0] + ', mở ' + g[0] + ' | ' + l.length + ' lần | 15 phút đầu ' + cl2(l, (x) => x.f) + ' | tới đóng cửa: từ mở cửa ' + cl2(l, (x) => x.a) + ', sau 15 phút ' + cl2(l, (x) => x.b) + ', sau 30 phút ' + cl2(l, (x) => x.e) + ', từ 10 giờ ' + cl2(l, (x) => x.h)); }));
+      return;
+    }
     // step=next: phiên sau khi báo điểm mua thì giờ nào giá rẻ nhất, đặt thấp hơn giá mở cửa có lợi không. Giá so với giá mở cửa phiên đó.
     if (q.get('step') === 'next') {
       const SL = [9.25, 9.5, 10, 10.5, 11, 11.25, 13, 13.5, 14, 14.25, 14.75], O = []; const go = async () => { while (k0 < list.length) { const s = list[k0++]; try { const j = await get(s, '15', F0, now), D = {}; (j.t || []).forEach((t, i) => { const d = A.day(t); (D[d] = D[d] || []).push([(t % 86400) / 3600 + 7, j.o[i], j.h[i], j.l[i], j.c[i]]); });
