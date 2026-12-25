@@ -278,5 +278,40 @@
       if (R.x) await sim(R, hit);
     }
   };
+  // edge: kiểm đúng mã đang chạy trên web (js/edge.js): nhóm điểm, từng loại điểm mua, từng tiêu chí Mua gì ngày mai chia theo điểm.
+  // Mỗi ô: số phiên × mã, hơn rổ % sau 5 / 10 / 20 phiên (chưa trừ phí ~0,6%), t của 10 phiên (theo cụm 2 tuần), tỷ lệ hơn rổ sau 10 phiên; học | kiểm chứng; số năm dương.
+  M.edge = async function (P, opts, log, tick) {
+    const E = VST.edge, TM = VST.tomorrow, D = VST.daily, H = [4, 9, 19];
+    const bars = {}; P.syms.forEach((s) => { bars[s] = P.S[s].bars; });
+    const pn = E.panel({ symbols: P.syms, bars: bars }, (s) => P.S[s].sector, { sessions: 5000 });
+    await tick();
+    const G = {}, order = [];
+    const put = (k, d, y) => { let g = G[k]; if (!g) { g = G[k] = []; order.push(k); } g.push([d, y]); };
+    let c = 0;
+    for (const d of pn.days) {
+      if (d * 86400 < opts.from) continue;
+      pn.at.get(d).forEach((r) => {
+        const x = P.S[r.symbol], y = H.map((h) => A.forward(P, x, r.i, h));
+        if (y[1] == null) return;
+        put('điểm ' + Math.min(9, Math.floor(r.score / 10)) + '0', d, y);
+        if (r.kind) put('loại ' + r.kind, d, y);
+        if (r.kind === 'retest' && r.score >= 90) put('retest ≥ 90', d, y);
+        const bin = r.score >= 80 ? ' ≥ 80' : r.score >= 50 ? ' 50–80' : ' < 50';
+        TM.evaluate(x.bars, r.i, x.ex).forEach((q) => { put(q.id, d, y); put(q.id + bin, d, y); });
+        const m = D.metricsAt(x.bars, r.i, x.ex, D.BUY); if (m && m.buy) { put('luật cũ Hôm nay', d, y); put('luật cũ Hôm nay' + bin, d, y); }
+      });
+      if (++c % 200 === 0) await tick();
+    }
+    const cutD = opts.cut / 86400;
+    order.sort().forEach((k) => {
+      const yr = {};
+      const s = [0, 1].map((p) => {
+        const l = G[k].filter((q) => (q[0] >= cutD ? 1 : 0) === p), w = new Map();
+        l.forEach((q) => { const z = Math.floor((q[0] + 3) / 14); if (!w.has(z)) w.set(z, []); w.get(z).push(q[1][1]); const y = new Date(q[0] * 86400000).getUTCFullYear(); (yr[y] = yr[y] || []).push(q[1][1]); });
+        return l.length + ' ' + H.map((_, z) => pc(mean(l.map((q) => q[1][z]).filter((v) => v != null)))).join('/') + ' t' + f1(A.tstat(Array.from(w.values()).map(mean))) + ' ' + Math.round(100 * l.filter((q) => q[1][1] > 0).length / Math.max(1, l.length)) + '%';
+      });
+      log(k + ' | ' + s.join(' | ') + ' | ' + Object.keys(yr).filter((y) => mean(yr[y]) > 0).length + '/' + Object.keys(yr).length);
+    });
+  };
   A.scoreOf = scoreOf;
 })(typeof window !== 'undefined' ? window : globalThis);

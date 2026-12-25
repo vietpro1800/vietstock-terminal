@@ -1,7 +1,7 @@
 // Kiểm thử bộ soát chiến lược bằng giá thật (tests/strategy-audit.js) trên nến giả: node tests/strategy-audit.test.js
 const path = require('path'), assert = require('assert');
 globalThis.window = globalThis;
-['config', 'exchanges', 'universe', 'indicators', 'backtest', 'quant', 'market-clock', 'daily', 'tomorrow'].forEach((f) => require(path.join(__dirname, '..', 'js', f + '.js')));
+['config', 'exchanges', 'universe', 'indicators', 'backtest', 'quant', 'market-clock', 'edge', 'daily', 'tomorrow'].forEach((f) => require(path.join(__dirname, '..', 'js', f + '.js')));
 require('./strategy-audit.js');
 require('./strategy-research.js');
 const A = VST.audit;
