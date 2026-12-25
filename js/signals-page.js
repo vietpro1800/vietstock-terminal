@@ -444,7 +444,7 @@ VST.auth.guard().then(function (ctx) {
   }
 
   // Khai báo bằng function (được kéo lên đầu) vì bindAlerts chạy trước dòng này.
-  function untilOpts() { return [['', 'Không hết hạn'], ['1', 'Hết phiên hôm nay'], ['5', 'Sau 1 tuần'], ['10', 'Sau 2 tuần'], ['21', 'Sau 1 tháng']]; }
+  function untilOpts() { return PA.UNTILS; }
   function untilOf(old) {
     const el = $('sga-until'), v = el ? el.value : '';
     if (v === 'keep') return old && old.until ? old.until : 0;

@@ -834,6 +834,7 @@ VST.auth.guard().then(function (ctx) {
         renderAlertPanel();
       }
     });
+    if (PA.untilSelect && !panel.querySelector('.alw-until')) panel.querySelector('form').insertAdjacentHTML('afterend', '<label class="alw-until"><span>Hết hạn</span>' + PA.untilSelect() + '</label>');
     sel.addEventListener('change', function () { inp.value = ''; inp.placeholder = PA.op(sel.value).unit === 'pct' ? 'Mức %, vd. 5' : 'Giá, nghìn đồng'; });
     panel.addEventListener('click', function (e) {
       e.stopPropagation();
@@ -850,6 +851,8 @@ VST.auth.guard().then(function (ctx) {
       const sym = cur().symbol, note = panel.querySelector('.cmp-note');
       const a = PA.clean({ id: sym + '-' + Date.now(), symbol: sym, op: sel.value, value: PA.parseVn(inp.value), created: Date.now() });
       if (!a) { note.textContent = 'Nhập mức giá hợp lệ (số lớn hơn 0).'; return; }
+      const us = panel.querySelector('.alw-until select');
+      if (us && us.value && PA.untilAfter) a.until = PA.untilAfter(+us.value);
       // Cổ phiếu VN gõ theo đồng (25400 khi giá 25,4) → đổi ra nghìn đồng như bảng giá.
       const r = rt[state.active], px = r && r.lastClose && r.lastClose.symbol === sym ? r.lastClose.c : null;
       const k = VST.universe && VST.universe.info && VST.universe.info[sym] ? PA.stockValue(a, px) : null;
@@ -1066,11 +1069,11 @@ VST.auth.guard().then(function (ctx) {
     if (!panel || panel.hidden) { renderAlertBtn(); return; }
     const sym = cur().symbol, ok = alertable(sym);
     panel.querySelector('.alw-title').textContent = 'Cảnh báo giá ' + sym;
-    panel.querySelector('form').querySelectorAll('select, input, button').forEach((x) => { x.disabled = !ok; });
+    panel.querySelectorAll('form select, form input, form button, .alw-until select').forEach((x) => { x.disabled = !ok; });
     alertLevels(sym);
     const mine = readAlerts().filter((a) => a.symbol === sym);
     panel.querySelector('.alw-list').innerHTML = mine.length ? mine.map((a) =>
-      '<li><span>' + esc(PA.describe(a).replace(sym + ' ', '')) + (a.firedAt ? ' <small>đã báo</small>' : '') + '</span>' +
+      '<li><span>' + esc(PA.describe(a).replace(sym + ' ', '')) + (a.firedAt ? ' <small>đã báo</small>' : PA.expired(a) ? ' <small>hết hạn</small>' : a.until ? ' <small>tới ' + PA.untilText(a) + '</small>' : '') + '</span>' +
       '<button type="button" data-alw-del="' + esc(a.id) + '" aria-label="Xóa cảnh báo" title="Xóa">×</button></li>').join('')
       : '<li class="cmp-empty">Chưa có cảnh báo cho mã này.</li>';
     // Cắt lỗ / chốt lời của vị thế theo Nhật ký lệnh: khung web cũng tự báo (js/shell-alerts.js), nêu ra để khỏi đặt trùng.
