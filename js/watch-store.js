@@ -112,10 +112,25 @@
     return r.map;
   }
 
+  // Giá mốc "từ lúc theo dõi" theo nến ngày (time = giây): đóng cửa phiên trước ngày thêm; thêm sau 15:00 giờ VN hoặc ngày nghỉ thì
+  // đóng cửa phiên gần nhất tới ngày đó. → { close, label 'dd/mm' } hoặc null (không rõ ngày / thiếu nến). Hàm thuần.
+  function sinceRef(t, bars) {
+    if (!(t > 0) || !Array.isArray(bars) || !bars.length) return null;
+    const vd = function (x) { return Math.floor((x + 7 * 3600) / 86400); }, sec = t / 1000, D = vd(sec), after = (sec + 7 * 3600) % 86400 >= 15 * 3600;
+    for (let i = bars.length - 1; i >= 0; i--) {
+      const d = vd(bars[i].time);
+      if ((d < D || (after && d === D)) && bars[i].close > 0) {
+        const dt = new Date((sec + 7 * 3600) * 1000);
+        return { close: bars[i].close, label: String(dt.getUTCDate()).padStart(2, '0') + '/' + String(dt.getUTCMonth() + 1).padStart(2, '0') };
+      }
+    }
+    return null;
+  }
+
   // Trang khác (hoặc khung web) sửa danh mục → ghi ngày theo dõi ngay, không đợi tới lần mở hộp chi tiết.
   if (typeof window !== 'undefined' && window.addEventListener) {
     window.addEventListener('storage', function (e) { if (e.key === KEY) since(); });
   }
 
-  VST.watchStore = { KEY: KEY, OLD_KEY: OLD_KEY, FLAG: FLAG, MAX: MAX, norm: norm, merge: merge, migrate: migrate, list: list, save: save, isVn: isVn, vnOnly: vnOnly, split: split, addFront: addFront, hasRoom: hasRoom, SINCE_KEY: SINCE_KEY, reconcile: reconcile, since: since };
+  VST.watchStore = { KEY: KEY, OLD_KEY: OLD_KEY, FLAG: FLAG, MAX: MAX, norm: norm, merge: merge, migrate: migrate, list: list, save: save, isVn: isVn, vnOnly: vnOnly, split: split, addFront: addFront, hasRoom: hasRoom, SINCE_KEY: SINCE_KEY, reconcile: reconcile, since: since, sinceRef: sinceRef };
 })();

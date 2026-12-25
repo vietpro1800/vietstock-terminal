@@ -63,3 +63,10 @@ eq([s2.map, s2.changed], [{ VNM: 2000, HPG: 0 }, true], 'reconcile thêm / bỏ'
 const s3 = W.reconcile(s2.map, ['VNM', 'HPG'], 3000);
 eq([s3.map, s3.changed], [{ VNM: 2000, HPG: 0 }, false], 'reconcile không đổi');
 console.log('watch-store since ok');
+// sinceRef: thêm trong phiên → đóng cửa phiên trước; sau 15:00 → đóng cửa chính phiên đó
+const day = (d) => Date.UTC(2026, 11, d) / 1000 - 7 * 3600; // 0:00 giờ VN
+const bs = [{ time: day(21), close: 10 }, { time: day(22), close: 11 }, { time: day(23), close: 12 }];
+eq(W.sinceRef(Date.UTC(2026, 11, 22, 3, 0), bs), { close: 10, label: '22/12' }, 'sinceRef trong phiên');
+eq(W.sinceRef(Date.UTC(2026, 11, 22, 9, 0), bs), { close: 11, label: '22/12' }, 'sinceRef sau 15:00');
+eq([W.sinceRef(0, bs), W.sinceRef(Date.UTC(2026, 11, 20, 3), bs)], [null, null], 'sinceRef không rõ / quá sớm');
+console.log('watch-store sinceRef ok');
