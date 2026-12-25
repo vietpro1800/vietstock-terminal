@@ -202,6 +202,7 @@ VST.auth.guard().then(function (ctx) {
     .map((s) => '<option value="' + esc(s) + '">').join('');
   // Danh sách tên công ty (cho tìm theo tên) tải khi bấm vào ô tìm lần đầu.
   $('ov-search-input').addEventListener('focus', function () { if (VST.companyNames) VST.companyNames.load().catch(function () {}); }, { once: true });
+  if ($('ov-held')) $('ov-held').addEventListener('click', function () { if (VST.nav) VST.nav.open('priceboard.html?group=held'); else location.href = 'priceboard.html?group=held'; });
   $('ov-search').addEventListener('submit', function (e) {
     e.preventDefault();
     const raw = $('ov-search-input').value.trim();
@@ -384,6 +385,46 @@ VST.auth.guard().then(function (ctx) {
     const el = $('ov-session');
     el.className = 'ov-session ' + s.id;
     el.lastElementChild.textContent = s.label;
+    renderHeld();
+  }
+
+  // Thẻ nhỏ trong lời chào: các mã đang nắm theo Nhật ký lệnh. Giá lấy từ nến ngày (phiên gần nhất so với phiên trước),
+  // tải lại mỗi 2 phút trong giờ giao dịch. Lãi lỗ hôm nay = chênh giá × khối lượng; tạm tính đã trừ phí, thuế như trang Nhật ký.
+  const held = { busy: false, at: 0, px: {} };
+  if (VST.journalHolds) VST.journalHolds.onChange(function () { held.at = 0; renderHeld(); });
+  async function renderHeld() {
+    const el = $('ov-held'), JH = VST.journalHolds, m = JH && JH.get();
+    if (!el) return;
+    const list = m ? Object.keys(m).map((s) => m[s]) : [];
+    if (!list.length) { el.hidden = true; return; }
+    const need = !held.busy && (!held.at || (Date.now() - held.at > 120000 && ov.session(Date.now()).live));
+    if (need) {
+      held.busy = true;
+      try {
+        const res = await source.getHistoryBatch(list.map((p) => p.sym), { label: 'Ngày', resolution: 'D', days: 14 });
+        list.forEach((p) => { const b = res[p.sym] && res[p.sym].bars; if (b && b.length > 1) held.px[p.sym] = { c: b[b.length - 1].close, p: b[b.length - 2].close }; });
+        held.at = Date.now();
+      } catch (e) { /* giữ giá cũ */ }
+      held.busy = false;
+    }
+    let day = 0, pnl = 0, known = 0, base = 0;
+    list.forEach((p) => {
+      const q = held.px[p.sym];
+      if (!q) return;
+      const mk = JH.mark(p, q.c);
+      if (!mk) return;
+      known++;
+      pnl += mk.pnl;
+      day += p.side * (q.c - q.p) * p.qty * p.costs.unit;
+      base += q.p * p.qty * p.costs.unit * p.costs.margin;
+    });
+    const f = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + (Math.abs(v) / 1e6).toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' tr';
+    const c = (v) => (v > 0 ? 'up' : v < 0 ? 'down' : 'ref');
+    el.innerHTML = '<span class="ov-held-t">Đang nắm ' + list.length + ' mã</span>' + (known
+      ? '<span class="ov-held-v">Phiên gần nhất <b class="' + c(day) + '">' + f(day) + (base ? ' (' + (day >= 0 ? '+' : '−') + (Math.abs(day) / base * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + '%)' : '') + '</b> · tạm tính <b class="' + c(pnl) + '">' + f(pnl) + '</b></span>'
+      : '<span class="ov-held-v dim">Đang tải giá…</span>');
+    el.title = 'Theo Nhật ký lệnh của máy này' + (known < list.length && known ? ', thiếu giá ' + (list.length - known) + ' mã' : '') + '. Bấm để xem trên Bảng giá.';
+    el.hidden = false;
   }
 
   function renderSkeletons() {

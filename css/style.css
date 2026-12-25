@@ -7272,3 +7272,8 @@ i.jn-al-cash { background: repeating-linear-gradient(45deg, transparent 0 4px, r
 .jn-al-leg i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
 .jn-al-sec { margin: 6px 0 0; font-size: var(--fs-xs); color: var(--text-dim); }
 .jn-al-warn { margin: 6px 0 0; padding-left: 18px; font-size: var(--fs-xs); color: var(--ref); }
+.ov-held { display: grid; gap: 2px; padding: 0 0 0 16px; border: 0; border-left: 1px solid var(--border); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.ov-held-t { font-size: 12px; font-weight: 600; }
+.ov-held:hover .ov-held-t, .ov-held:focus-visible .ov-held-t { color: var(--accent); }
+.ov-held-v { font-size: 12px; color: var(--text-dim); white-space: nowrap; }
+.ov-held-v b { font-weight: 600; }
