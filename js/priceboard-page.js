@@ -434,6 +434,47 @@ VST.auth.guard().then(function (ctx) {
       if (state.detail === s) renderDetail();
     } catch (e) { /* không bắt buộc */ }
   }
+  // Vị thế đang nắm theo Nhật ký lệnh của máy này (giá vốn, lãi lỗ tạm tính đã trừ phí, thuế khi bán, như trang Nhật ký).
+  // Chỉ nạp journal.js + backtest.js khi máy có sổ; sổ đổi ở tab khác thì dựng lại.
+  const JKEY = 'vst.journal.v1';
+  const holds = { map: null, loading: false };
+  function hasBook() { try { const r = localStorage.getItem(JKEY); return !!r && r.indexOf('"fills"') >= 0 && r.indexOf('"sym"') >= 0; } catch (e) { return false; } }
+  function loadScript(src) {
+    return new Promise((ok, fail) => { const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = fail; document.head.appendChild(el); });
+  }
+  async function loadHoldings() {
+    if (holds.loading) return;
+    if (!hasBook()) { holds.map = {}; return; }
+    holds.loading = true;
+    try {
+      const me = document.querySelector('script[src*="priceboard-page.js"]'), v = me && me.src.indexOf('?') > 0 ? me.src.slice(me.src.indexOf('?')) : '';
+      if (!VST.backtest) await loadScript('js/backtest.js' + v);
+      if (!VST.journal) await loadScript('js/journal.js' + v);
+      const J = VST.journal, book = J.clean(JSON.parse(localStorage.getItem(JKEY)));
+      const map = {};
+      J.build(book.fills, book.settings).open.forEach((p) => { map[p.sym] = p; });
+      holds.map = map;
+    } catch (e) { holds.map = {}; }
+    holds.loading = false;
+    if ($('pb-detail').open) renderDetail();
+  }
+  window.addEventListener('storage', (e) => { if (e.key === JKEY) { holds.map = null; loadHoldings(); } });
+  function holdHtml(s, price) {
+    if (holds.map == null) { loadHoldings(); return ''; }
+    const p = holds.map[s];
+    if (!p) return '';
+    const J = VST.journal, m = J.mark(p, price);
+    const fmt = (x, dg) => x.toLocaleString('vi-VN', { minimumFractionDigits: dg, maximumFractionDigits: dg });
+    const money = (x) => (x > 0 ? '+' : x < 0 ? '−' : '') + (Math.abs(x) >= 1e9 ? fmt(Math.abs(x) / 1e9, 2) + ' tỷ' : fmt(Math.abs(x) / 1e6, 2) + ' tr');
+    const cl = m ? (m.pnl > 0 ? 'up' : m.pnl < 0 ? 'down' : 'ref') : '';
+    const pctT = m ? (m.pct > 0 ? '+' : m.pct < 0 ? '−' : '') + fmt(Math.abs(m.pct) * 100, 1) + '%' : '';
+    return '<p class="pbd-hold">' + (p.side < 0 ? 'Đang bán khống ' : 'Đang nắm ') + '<b>' + p.qty.toLocaleString('vi-VN') + '</b> CP theo Nhật ký lệnh · giá vốn <b>' + fmt(p.avgFee, 2) + '</b>' +
+      (m ? ' · lãi lỗ tạm tính <b class="' + cl + '">' + money(m.pnl) + ' (' + pctT + ')</b>' : '') +
+      (p.stop ? ' · cắt lỗ ' + fmt(p.stop, 2) + (m && m.broke ? ' <b class="down">đã thủng</b>' : '') : '') +
+      (p.target ? ' · chốt lời ' + fmt(p.target, 2) : '') +
+      ' <button type="button" class="wl-undo" data-act="journal">Mở Nhật ký</button></p>';
+  }
+
   function roomHtml(s) {
     const r = rooms[s] && rooms[s].room;
     if (!r) return '';
@@ -494,7 +535,7 @@ VST.auth.guard().then(function (ctx) {
       cell('Cao', 'high') + cell('Thấp', 'low') + cell('Tổng KL', 'total', '') +
       cell('KL khớp cuối', 'vol', '') + cell('NN mua (KL)', 'fbuy', '') + cell('NN bán (KL)', 'fsell', '') +
       box('GTGD', gtgd, '') + box('So TB20', pace, n.pace >= VST.priceboard.SPIKE ? 'pb-spike' : '') + box('NN ròng (KL)', fnet, fnetCls) + '</div>' +
-      (X && X.note(s) ? '<p class="pbd-room">' + esc(X.note(s)) + '</p>' : '') + roomHtml(s) +
+      (X && X.note(s) ? '<p class="pbd-room">' + esc(X.note(s)) + '</p>' : '') + roomHtml(s) + holdHtml(s, n.price) +
       '<table class="pbd-book"><thead><tr><th>KL mua</th><th>Giá mua</th><th>Giá bán</th><th>KL bán</th></tr></thead><tbody>' +
       [1, 2, 3].map((i) => '<tr><td>' + t('bv' + i) + '</td><td class="' + c('b' + i) + '">' + t('b' + i) + '</td>' +
         '<td class="' + c('a' + i) + '">' + t('a' + i) + '</td><td>' + t('av' + i) + '</td></tr>').join('') + '</tbody></table>';
@@ -565,6 +606,7 @@ VST.auth.guard().then(function (ctx) {
       const s = state.detail;
       if (b.dataset.act === 'close') d.close();
       else if (b.dataset.act === 'prev' || b.dataset.act === 'next') stepDetail(b.dataset.act === 'next' ? 1 : -1);
+      else if (b.dataset.act === 'journal') { d.close(); VST.nav.open('journal.html'); }
       else if (b.dataset.act === 'chart') { d.close(); VST.nav.open('dashboard.html?symbol=' + encodeURIComponent(s)); }
       else if (b.dataset.act === 'overview') { d.close(); VST.nav.open('overview.html?symbol=' + encodeURIComponent(s)); }
       else if (b.dataset.act === 'pin') {
