@@ -24,11 +24,15 @@
     const info = VST.universe && VST.universe.info;
     const mine = VST.watchStore.list().filter(function (x) { return info ? !!info[x] : /^[A-Z0-9]{3}$/.test(x); });
     if (mine.length >= 2) out.push(['★ Danh mục theo dõi', mine.slice(0, MAX)]);
+    // Mã đang nắm theo Nhật ký lệnh (js/journal-holds.js), từ 2 mã.
+    const m = VST.journalHolds && VST.journalHolds.get();
+    const held = m ? Object.keys(m).filter(function (x) { return m[x].side > 0 && (info ? !!info[x] : /^[A-Z0-9]{3}$/.test(x)); }) : [];
+    if (held.length >= 2) out.push(['● Mã đang nắm', held.slice(0, MAX)]);
     return out;
   }
 
   function mount(pane, env) {
-    const presets = presetsOf(env.mk);
+    let presets = presetsOf(env.mk);
     const vn = env.mk === 'vn', $m = function (v) { return VST.lab.money(env.mk, v); };
     const G = function (k, d) { return env.store.get('folio.' + k, d); }, W = function (k, v) { env.store.set('folio.' + k, v); };
     const st = { items: G('items', null), years: String(G('years', '3')), mean: G('mean', 'shrink'), rf: G('rf', vn ? 5 : 4), hi: G('hi', 40), lo: G('lo', 0), cap: G('cap', vn ? 100e6 : 10000), pick: G('pick', 'parity'),
@@ -59,6 +63,11 @@
       st.items.push(s); changed();
     });
     q('items').addEventListener('click', function (e) { const b = e.target.closest('[data-x]'); if (b) { st.items = st.items.filter(function (x) { return x !== b.dataset.x; }); changed(); } });
+    // Nhật ký lệnh tải sau: thêm rổ "Mã đang nắm" khi tải xong hoặc khi sổ đổi.
+    if (VST.journalHolds) VST.journalHolds.onChange(function () {
+      presets = presetsOf(env.mk);
+      q('presets').innerHTML = presets.map(function (p, i) { return '<button type="button" class="lab-pill" data-p="' + i + '">' + esc(p[0]) + '</button>'; }).join('');
+    });
     q('presets').addEventListener('click', function (e) { const b = e.target.closest('[data-p]'); if (b) { st.items = presets[b.dataset.p][1].slice(); changed(); } });
     env.seg(q('years'), YEARS, st.years, function (v) { st.years = v; W('years', v); load(); });
     env.seg(q('mean'), MEANS.filter(function (m) { return m.id !== 'capm' || env.benchmark; }), st.mean, function (v) { st.mean = v; W('mean', v); compute(); });
