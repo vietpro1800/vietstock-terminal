@@ -822,7 +822,7 @@ VST.auth.guard().then(function (ctx) {
       if (b.dataset.act === 'close') d.close();
       else if (b.dataset.act === 'prev' || b.dataset.act === 'next') stepDetail(b.dataset.act === 'next' ? 1 : -1);
       else if (b.dataset.act === 'journal') { d.close(); VST.nav.open('journal.html'); }
-      else if (b.dataset.act === 'alerts') { d.close(); VST.nav.open('quant.html?tab=alerts'); }
+      else if (b.dataset.act === 'alerts') { d.close(); VST.nav.open('quant.html?tab=signals'); }
       else if (b.dataset.act === 'log') {
         const dv = table.detail(s), px = dv && dv.view.n ? dv.view.n.price : null;
         d.close();
