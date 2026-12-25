@@ -68,6 +68,13 @@
     return 'điểm đã đủ nhưng giá còn cách đỉnh 20 phiên ' + pc(-f.brk20) + (f.sb < 250 ? ', lần vượt đỉnh gần nhất đã ' + f.sb + ' phiên trước' : '') + '.';
   }
 
+  // Mức vượt đỉnh 20 phiên để đặt cảnh báo giá: mã từ 70 điểm và giá chưa vượt; còn lại null.
+  function breakLevel(r, bars) {
+    if (!r || !bars || bars.length < 20 || r.score < E.SELL.score || E.isBuy(r.kind) || r.f.brk20 > 0) return null;
+    let h = 0; for (let i = bars.length - 20; i < bars.length; i++) h = Math.max(h, bars[i].high);
+    return h > bars[bars.length - 1].close ? Math.round(h * 100) / 100 : null;
+  }
+
   // Tình huống (VST.precedent.CONDITIONS, tham số mặc định) có kết quả đo rõ, xảy ra trong 3 phiên gần nhất; ưu tiên tình huống xấu, rồi gần nhất.
   function recent(PC, b) {
     const pr = PC.prep(b), n = b.length, l = [];
@@ -139,5 +146,5 @@
     return out;
   }
 
-  VST.preBuy = { build: build, rowOf: rowOf, stateOf: stateOf, waitRisk: waitRisk, ownHistory: ownHistory, whyNot: whyNot, recent: recent, STRATS: STRATS };
+  VST.preBuy = { breakLevel: breakLevel, build: build, rowOf: rowOf, stateOf: stateOf, waitRisk: waitRisk, ownHistory: ownHistory, whyNot: whyNot, recent: recent, STRATS: STRATS };
 })(typeof window !== 'undefined' ? window : globalThis);
