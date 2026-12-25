@@ -1,7 +1,7 @@
 // Lợi nhuận quý mới nhất đã công bố của mọi mã (VST.earnings): so cùng kỳ năm trước và so với mức tăng của quý liền trước.
 // Nguồn: API finfo VNDirect /v4/financial_statements (báo cáo QUARTER; 23000 = LNST cổ đông công ty mẹ, thiếu thì 23800 = LNST), 6 lệnh cho cả thị trường, nhớ 12 giờ.
 //   load() → Promise<{ MÃ: { q: 'YYYY-MM-DD', a, b, p, o } }> (a quý này, b cùng kỳ, p quý trước, o cùng kỳ quý trước; đồng). Lỗi mạng: bản cũ hoặc {}, không ném lỗi.
-//   info(mã) → { kind, g, gp, a, q } | null; rank(mã) 0 tăng nhanh dần, 1 còn lại, 2 giảm trên 20%; tag(mã) nhãn HTML; text(mã) câu đủ.
+//   info(mã) → { kind, g, gp, a, q } | null; poor(mã) lãi quý không tăng nhanh dần mà P/E lại đắt hơn mức giữa thị trường (js/pe-rank.js, tải kèm); rank(mã) 0 tăng nhanh dần, 1 còn lại, 2 giảm trên 20% hoặc poor; tag(mã) nhãn HTML; text(mã) câu đủ.
 // Đo trên giá thật từ 2014 (tests/strategy-research.js, money=26&earn=1|2|3), chỉ dùng số đã công bố trước ngày mua: xem FACT.
 (function (root) {
   'use strict';
@@ -59,7 +59,8 @@
     return busy;
   }
   const info = function (s) { return kindOf(mem && mem.map[s]); };
-  const rank = function (s) { const x = info(s); return !x ? 1 : x.kind === 'acc' ? 0 : x.kind === 'drop' ? 2 : 1; };
+  const poor = function (s) { const x = info(s); return !!x && x.kind !== 'acc' && !!VST.peRank && VST.peRank.cheap(s) === false; };
+  const rank = function (s) { const x = info(s); return !x ? 1 : x.kind === 'acc' ? 0 : x.kind === 'drop' || poor(s) ? 2 : 1; };
   const n1 = function (v) { return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + '%'; };
   const pc = function (v) { return v > 9.99 ? 'hơn 10 lần' : Math.round(Math.abs(v) * 100) + '%'; };
   const qn = function (q) { return 'Quý ' + Math.ceil(+q.slice(5, 7) / 3) + '/' + q.slice(0, 4); };
@@ -78,10 +79,12 @@
   }
   // Nhãn trong danh sách: chỉ gắn nhóm có khác biệt khi đo. late: mã thuộc nhóm để sau (VST.edge.later): lãi quý tốt cũng không cứu được nhóm này (weak=1), nên nhãn để xám.
   function tag(s, late) {
-    const x = info(s), esc = VST.escapeHtml; if (!x || ['acc', 'drop', 'loss'].indexOf(x.kind) < 0) return '';
+    const x = info(s), esc = VST.escapeHtml; if (!x) return '';
+    if (['acc', 'drop', 'loss'].indexOf(x.kind) < 0) return poor(s) ? ' <span class="dly-tag dly-warn" title="' + esc(VST.peRank.text(s) + ' ' + text(s) + ' ' + VST.peRank.factText) + '">P/E cao, lãi chưa tăng tốc</span>' : '';
     return ' <span class="dly-tag ' + (x.kind === 'acc' ? (late ? '' : 'dly-buy') : x.kind === 'drop' ? 'dly-warn' : '') + '" title="' + esc(text(s) + ' ' + (late && x.kind === 'acc' ? 'Nhưng mã thuộc nhóm để sau: có cả hai thì từ 2022 vẫn ' + n1(FACT.late) + ' mỗi năm.' : fact(x.kind))) + '">' + (x.kind === 'acc' ? 'Lãi quý tăng nhanh dần' : x.kind === 'drop' ? 'Lãi quý giảm ' + pc(x.g) : 'Quý gần nhất lỗ') + '</span>';
   }
+  const loadAll = function () { return Promise.all([load(), VST.peRank ? VST.peRank.load() : null]).then(function (l) { return l[0]; }); };
   // Chờ tải tối đa ms (mặc định 4 giây) rồi đi tiếp, để danh sách mã không bị chậm theo.
-  const ready = function (ms) { return Promise.race([load(), new Promise(function (ok) { setTimeout(ok, ms || 4000); })]); };
-  VST.earnings = { ready: ready, load: load, info: info, rank: rank, tag: tag, text: text, fact: fact, build: build, kindOf: kindOf, quarter: quarter, FACT: FACT };
+  const ready = function (ms) { return Promise.race([loadAll(), new Promise(function (ok) { setTimeout(ok, ms || 4000); })]); };
+  VST.earnings = { ready: ready, load: loadAll, info: info, poor: poor, rank: rank, tag: tag, text: text, fact: fact, build: build, kindOf: kindOf, quarter: quarter, FACT: FACT };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -27,6 +27,13 @@
     const hist = VST.ValuationHistorySource && vn ? new VST.ValuationHistorySource() : null;
     const fund = VST.FundamentalSource && vn ? new VST.FundamentalSource() : null;
 
+    // Mã rẻ hay đắt so với cả thị trường, kèm số đo trên giá thật (js/pe-rank.js, chỉ VN).
+    function peNote() {
+      const P = vn && VST.peRank, t = P ? P.text(st.sym) : ''; if (!t) return '';
+      const a = P.FACT.all60, s = function (x) { return (x < 0 ? '−' : '+') + F.dec(Math.abs(x), 1) + '%'; };
+      return '<p class="lab-note">So với thị trường: ' + esc(t) + ' Đo từ 2022, sau 60 phiên: một phần năm mã rẻ nhất ' + s(a.low[1]) + ' so với mức chung, một phần năm đắt nhất ' + s(a.high[1]) + '.</p>';
+    }
+
     pane.innerHTML = '<div class="panel lab-side fit-pane"><h2>Định giá cổ phiếu</h2>' +
       '<form class="lab-add"><input class="input" type="text" placeholder="Gõ mã hoặc tên…" autocomplete="off" aria-label="Mã cổ phiếu"><button class="btn btn-sm" type="submit">Xem</button></form>' +
       '<div class="lab-chips" data-r="quick">' + (vn ? ['HPG', 'FPT', 'VCB', 'MWG', 'VNM', 'GAS', 'SSI'] : ['AAPL', 'MSFT', 'KO', 'JPM', 'NVDA']).map(function (s) { return '<button type="button" class="lab-pill" data-s="' + s + '">' + s + '</button>'; }).join('') + '</div>' +
@@ -90,7 +97,7 @@
       env.status('Đang tải…', 'loading');
       const none = function () { return null; };
       let priceErr = null;
-      const got = await Promise.all([env.data.load(sym, 6).catch(function (e) { priceErr = e; return null; }), hist ? hist.get(sym).catch(none) : null, fund ? fund.getRatios(sym).catch(none) : null]);
+      const got = await Promise.all([env.data.load(sym, 6).catch(function (e) { priceErr = e; return null; }), hist ? hist.get(sym).catch(none) : null, fund ? fund.getRatios(sym).catch(none) : null, vn && VST.peRank ? Promise.race([VST.peRank.load(), new Promise(function (ok) { setTimeout(ok, 3000); })]) : null]);
       if (token !== st.token) return;
       const bars = got[0], h = got[1], rt = got[2], scale = vn ? 1000 : 1;
       if (bars && bars.length) st.price = bars[bars.length - 1].close * scale;
@@ -149,7 +156,7 @@
           '<p class="lab-note">Vạch trong thanh là kết quả với số đang nhập. Hai đầu thanh là khi tăng trưởng lệch 3 điểm và lợi suất đòi hỏi lệch 1 điểm (P/E: khoảng P/E thường gặp). Bấm tên cách để bỏ hoặc đưa vào trung bình.</p></div>' +
         '<div class="lab-grid2">' +
           '<div class="panel lab-card"><div class="lab-head"><h2>Giá hiện tại đang đòi hỏi gì?</h2></div>' + implied(imp, p) + '</div>' +
-          '<div class="panel lab-card"><div class="lab-head"><h2>P/E của chính mã trong 5 năm</h2></div>' + (st.pe ? '<p class="lab-lead">P/E hiện tại <b>' + F.dec(st.pe.last, 1) + '</b>, cao hơn ' + F.pct(st.pe.rank, 0) + ' số phiên. Mức giữa là ' + F.dec(st.pe.median, 1) + '.</p><div class="lab-chart" data-r="pe"></div>' : '<p class="state-msg is-empty">Chưa có lịch sử EPS theo quý của mã này.</p>') + '</div>' +
+          '<div class="panel lab-card"><div class="lab-head"><h2>P/E của chính mã trong 5 năm</h2></div>' + (st.pe ? '<p class="lab-lead">P/E hiện tại <b>' + F.dec(st.pe.last, 1) + '</b>, cao hơn ' + F.pct(st.pe.rank, 0) + ' số phiên. Mức giữa là ' + F.dec(st.pe.median, 1) + '.</p><div class="lab-chart" data-r="pe"></div>' : '<p class="state-msg is-empty">Chưa có lịch sử EPS theo quý của mã này.</p>') + peNote() + '</div>' +
           '<div class="panel lab-card"><div class="lab-head"><h2>Độ nhạy của chiết khấu dòng tiền</h2></div>' + sens(o, p) + '</div>' +
           '<div class="panel lab-card"><div class="lab-head"><h2>Lợi nhuận mỗi cổ phiếu</h2></div>' + (st.rows ? '<div class="lab-chart" data-r="eps"></div>' + growthNote() : '<p class="state-msg is-empty">Chưa có lịch sử EPS theo quý của mã này.</p>') + '</div>' +
         '</div>' +
