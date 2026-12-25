@@ -72,6 +72,8 @@ VST.auth.guard().then(function (ctx) {
         saveMine();
         const art = a.closest('.rd-item');
         if (art) art.classList.add('rd-read');
+        // Cập nhật số "chưa đọc" và nút Đã đọc hết; đang lọc "Chỉ tin chưa đọc" thì giữ tin vừa bấm tại chỗ tới lần vẽ sau.
+        if (!state.unread) setTimeout(renderList, 0);
       }
     });
     $('rd-cats').addEventListener('click', function (e) {
