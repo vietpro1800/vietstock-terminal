@@ -99,7 +99,7 @@ test('lý do: số của mã, không có mức giá', () => {
 });
 
 test('FACTS: có đủ loại điểm mua, câu mô tả', () => {
-  Object.keys(E.KINDS).forEach((k) => ok(E.FACTS[k], k));
+  Object.keys(E.KINDS).forEach((k) => ok(E.FACTS[k] || k === 'cheap', k)); ok(/11,7% mỗi năm/.test(E.factText('cheap')));
   Object.keys(E.FACTS).forEach((k) => { const f = E.FACTS[k]; ok(f.a.length === 3 && f.b.length === 3 && f.years <= E.FACT_YEARS && f.n > 0, k); });
   eq(E.factText('retest'), 'hơn mức chung 1,0% sau 10 phiên, hơn ở 13/13 năm');
   eq(E.DECILES.length, 10);
@@ -138,6 +138,14 @@ test('Luật bán: điểm dưới 70 hoặc lỗ hơn 7%', () => {
   ok(E.SELL.rows.length === 6); ['retest', 'brk'].forEach((k) => E.SELL.rows.slice(1).forEach((r) => ok(E.SELL.rows[0][k][0] > r[k][0] && E.SELL.rows[0][k][1] > r[k][1], k + ' ' + r.label)));
 });
 
+test('latest: điểm mua rẻ, lãi tăng tốc chỉ khi điểm từ 80, sát đỉnh, chưa có điểm mua khác, và có lợi nhuận quý', () => {
+  const R = (s, score, kind, brk20) => ({ symbol: s, score, kind, prio: 30, f: { brk20 } }), pn = { days: [1], at: new Map([[1, new Map([R('AAA', 90, 'near', -0.02), R('BBB', 90, null, -0.049), R('CCC', 90, null, -0.06), R('DDD', 79, null, -0.01), R('EEE', 95, 'retest', -0.01), R('FFF', 90, 'near', -0.01)].map((x) => [x.symbol, x]))]]) };
+  const kinds = () => Array.from(E.latest(pn, { bars: {} }).values()).map((x) => x.symbol + ':' + x.kind).join();
+  eq(kinds(), 'AAA:near,BBB:null,CCC:null,DDD:null,EEE:retest,FFF:near');
+  VST.earnings = { best: (s) => s !== 'FFF', info: () => null };
+  eq(kinds(), 'AAA:cheap,BBB:cheap,CCC:null,DDD:null,EEE:retest,FFF:near'); const a = E.latest(pn, { bars: {} }).get('AAA'); ok(!E.later(a) && a.was === 'near' && E.isBuy(a.kind)); eq(pn.at.get(1).get('AAA').kind, 'near', 'không sửa bảng gốc');
+  delete VST.earnings; ok(E.soldOf('cheap')[1] === E.CHEAP.port[0]);
+});
 test('soldOf: đủ sáu tiêu chí của Mua gì ngày mai, mã từ 80 điểm hơn mã 50–79', () => {
   ['retest', 'brk', 'squeeze', 'flatTop', 'pullback', 'quietFlow'].forEach((k) => { const x = E.soldOf(k); ok(x.length === 4 && x[2] <= x[1] && x[1] <= x[3] && x[1] > 0, k); }); eq(E.soldOf('x'), null);
   Object.keys(E.SETUP_SELL).forEach((k) => ok(E.SETUP_SELL[k].top[1] > E.SETUP_SELL[k].mid[1], k));

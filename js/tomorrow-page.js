@@ -267,6 +267,7 @@ VST.auth.guard().then(function () {
 
   // Kết quả đo nhiều năm của một tiêu chí (E.FACTS), hiện trên dòng tên tiêu chí.
   function factTag(id) {
+    if (id === 'cheap') return ' <span class="dim tmr-fact" title="' + esc(E.cheapText) + '">· bán theo điểm thì từ 2022 +' + num(E.CHEAP.port[0], 1) + '% mỗi năm</span>';
     const f = E.FACTS[id], x = E.soldOf(id), g = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + num(Math.abs(v), 1) + '%';
     if (!f || !x) return '';
     return ' <span class="dim tmr-fact" title="' + esc('Danh mục thử 10 mã từ ' + E.RULE.top + ' điểm đạt tiêu chí này, bán khi điểm dưới ' + E.SELL.score + ' hoặc lỗ 7%, đã trừ phí thuế. Từ 2022 lần bốc mã kém nhất ' + g(x[2]) + ', tốt nhất ' + g(x[3]) + ' mỗi năm; từ 2014 ' + g(x[0]) + '. Riêng 10 phiên đầu: ' + E.factText(id) + '.') + '">· bán theo điểm thì từ 2022 ' + g(x[1]) + ' mỗi năm</span>';
@@ -279,6 +280,7 @@ VST.auth.guard().then(function () {
     const N = dcfg.checkSessions, H = dcfg.checkHold, short = [], long = [];
     const sg = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + num(Math.abs(v), 1) + '%';
     groups.forEach((g) => {
+      if (g.id === 'cheap') { long.push('<b>' + esc(g.label) + ':</b> ' + esc(E.cheapText)); return; }
       const r = c[g.id], f = E.FACTS[g.id];
       if (r && r.n >= 10) short.push(esc(g.short) + ' ' + pct(r.ex));
       long.push('<b>' + esc(g.label) + ':</b> ' + (f ? '2014–2021 ' + sg(f.a[1]) + ', 2022–2026 ' + sg(f.b[1]) + ', hơn ở ' + f.years + '/' + E.FACT_YEARS + ' năm (điểm từ ' + E.RULE.top + ')' + (f.weak ? ', chưa đủ chắc' : '') : '') +

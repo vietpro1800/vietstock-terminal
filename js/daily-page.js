@@ -116,7 +116,7 @@ VST.auth.guard().then(function (ctx) {
       const pk = E.picks(pn, data, { rank: VST.earnings ? VST.earnings.rank : null, max: dcfg.maxPicks, maxWatch: dcfg.maxWatch, maxChase: dcfg.maxChase,
         ceil: (r, b) => { const m = D.metricsAt(b, r.i, exchangeOf(r.symbol)); return !!m && m.nearCeil; } });
       const row = (r, tier) => { const b = bars[r.symbol]; return { symbol: r.symbol, sector: r.sector, price: b[r.i].close, change: b[r.i].close / b[r.i - 1].close - 1,
-        volRatio: r.f.vr1, agree: VST.strategyFacts && VST.strategyFacts.agree ? VST.strategyFacts.agree(b) : [], score: r.score, prio: r.prio, prioParts: r.prioParts, parts: r.parts, kind: r.kind, near: r.kind === 'near' ? E.nearText(r) : '', story: tier === 'buy' ? E.story(pn, data, r.symbol) : null, stuck: !!r.stuck, reasons: E.reasons(r), tier: tier }; };
+        volRatio: r.f.vr1, agree: VST.strategyFacts && VST.strategyFacts.agree ? VST.strategyFacts.agree(b) : [], score: r.score, prio: r.prio, prioParts: r.prioParts, parts: r.parts, kind: r.kind, near: r.kind === 'near' ? E.nearText(r) : '', story: tier === 'buy' && r.kind !== 'cheap' ? E.story(pn, data, r.symbol) : null, stuck: !!r.stuck, reasons: E.reasons(r), tier: tier }; };
       const res = { t: pk.t, buy: pk.buyTotal, watch: pk.watchTotal, scanned: pk.scanned, chase: pk.chase.map((r) => row(r, 'chase')), chaseTotal: pk.chaseTotal,
         picks: pk.buy.map((r) => row(r, 'buy')).concat(pk.watch.map((r) => row(r, 'watch'))) };
       state.lastRun = Date.now();
@@ -230,7 +230,7 @@ VST.auth.guard().then(function (ctx) {
     $('dly-picks').innerHTML = picks.map((p) => {
       const cls = p.change > 0 ? 'up' : p.change < 0 ? 'down' : 'ref';
       const k = E.KINDS[p.kind] || {};
-      const tag = p.tier === 'buy' ? '<span class="dly-tag dly-buy" title="' + esc(k.desc || '') + ' Khi đo từ 2014: ' + esc(E.factText(p.kind)) + '.">Điểm mua · ' + esc(k.short || '') + '</span>'
+      const tag = p.tier === 'buy' ? '<span class="dly-tag dly-buy" title="' + esc(k.desc || '') + ' ' + esc(p.kind === 'cheap' ? E.cheapText : 'Khi đo từ 2014: ' + E.factText(p.kind) + '.') + '">Điểm mua · ' + esc(k.short || '') + '</span>'
         : '<span class="dly-tag" title="' + (p.stuck ? 'Đạt điểm mua nhưng giá đang sát trần, khó khớp' : p.kind === 'near' && p.near ? esc(p.near) : esc(k.desc || '')) + '">' + (p.stuck ? 'Theo dõi · Sát trần' : 'Theo dõi · ' + esc(k.short || '')) + '</span>';
       const why = p.parts ? E.PARTS.map((q) => q.label + ' ' + p.parts[q.id]).join(', ') : '';
       return '<tr class="dly-pick" tabindex="0" role="button" data-sym="' + esc(p.symbol) + '">' +
@@ -322,7 +322,8 @@ VST.auth.guard().then(function (ctx) {
   // Cách dùng điểm mua, gom các kết quả đo thành việc cần làm (E.SLOTS, E.TAKE, E.SWAP); đứng đầu phần chi tiết của "Đo trên giá thật".
   function rulesHtml() {
     const sg = (v) => '<span class="' + (v > 0.05 ? 'up' : v < -0.05 ? 'down' : 'ref') + '">' + (v > 0.05 ? '+' : v < -0.05 ? '−' : '') + num(Math.abs(v), 1) + '%</span>';
-    return '<p><b>Mua mã nào:</b> mã không ghi Để sau, xem trước mã ghi Lãi quý tăng nhanh dần (lãi quý mới nhất tăng so cùng kỳ, và tăng nhanh hơn quý trước). Danh mục thử chỉ mua mã đó lãi ' + sg(VST.earnings.FACT.acc.port[0]) + ' | ' + sg(VST.earnings.FACT.acc.port[1]) + ' mỗi năm từ 2014 | từ 2022, các điểm mua còn lại ' + sg(VST.earnings.FACT.rest.port[0]) + ' | ' + sg(VST.earnings.FACT.rest.port[1]) + '. Mã lãi quý giảm trên 20% thì nên tránh: ' + sg(VST.earnings.FACT.drop.port[0]) + ' | ' + sg(VST.earnings.FACT.drop.port[1]) + '. ' + (VST.peRank ? 'Mã ghi Không rẻ, lãi chưa tăng tốc cũng xếp sau. ' + esc(VST.peRank.factText) + ' ' : '') + esc(E.foreignText) + '</p>' +
+    return '<p><b>Luật mua hiện nay:</b> ba điểm mua Kiểm lại, Vượt đỉnh, Rẻ và lãi tăng tốc, bỏ mã ghi Để sau và mã xếp sau. Danh mục thử theo luật này từ 2022 lãi ' + sg(E.CHEAP.mix[0]) + ' mỗi năm (' + num(E.CHEAP.mix[1], 1) + ' đến ' + num(E.CHEAP.mix[2], 1) + '%), chỉ hai điểm mua đầu ' + sg(E.CHEAP.old[0]) + ', cả hai đều có lúc sụt khoảng 20%. ' + esc(E.cheapText) + ' Luật mới chốt ngày 26/12/2026 trên chính số liệu đã đo, nên kết quả thật có thể thấp hơn.</p>' +
+      '<p><b>Mua mã nào:</b> mã không ghi Để sau, xem trước mã ghi Lãi quý tăng nhanh dần (lãi quý mới nhất tăng so cùng kỳ, và tăng nhanh hơn quý trước). Danh mục thử chỉ mua mã đó lãi ' + sg(VST.earnings.FACT.acc.port[0]) + ' | ' + sg(VST.earnings.FACT.acc.port[1]) + ' mỗi năm từ 2014 | từ 2022, các điểm mua còn lại ' + sg(VST.earnings.FACT.rest.port[0]) + ' | ' + sg(VST.earnings.FACT.rest.port[1]) + '. Mã lãi quý giảm trên 20% thì nên tránh: ' + sg(VST.earnings.FACT.drop.port[0]) + ' | ' + sg(VST.earnings.FACT.drop.port[1]) + '. ' + (VST.peRank ? 'Mã ghi Không rẻ, lãi chưa tăng tốc cũng xếp sau. ' + esc(VST.peRank.factText) + ' ' : '') + esc(E.foreignText) + '</p>' +
       '<p><b>Nắm mấy mã:</b> ' + esc(E.slotsText) + '</p>' +
       '<p><b>Mua một lần hay từng phần:</b> ' + esc(E.pyrText) + '</p>' +
       '<p><b>Chốt lời, cắt lỗ:</b> ' + esc(E.takeText) + '</p>' +

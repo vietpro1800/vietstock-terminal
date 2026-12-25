@@ -88,7 +88,7 @@
     return l.sort(function (x, y) { return (x.m.cls === 'down' ? 0 : 1) - (y.m.cls === 'down' ? 0 : 1) || x.ago - y.ago; })[0] || null;
   }
 
-  const KIND_HEAD = { retest: ['Đang có điểm mua', 'up'], brk: ['Đang có điểm mua', 'up'], base: ['Vừa vượt đỉnh, nên chờ lùi lại', 'ref'], near: ['Chưa có điểm mua, đang chờ vượt đỉnh', 'ref'], chase: ['Đừng đuổi', 'down'], avoid: ['Nên tránh lúc này', 'down'] };
+  const KIND_HEAD = { cheap: ['Đang có điểm mua', 'up'], retest: ['Đang có điểm mua', 'up'], brk: ['Đang có điểm mua', 'up'], base: ['Vừa vượt đỉnh, nên chờ lùi lại', 'ref'], near: ['Chưa có điểm mua, đang chờ vượt đỉnh', 'ref'], chase: ['Đừng đuổi', 'down'], avoid: ['Nên tránh lúc này', 'down'] };
 
   // o = { sym, sector, pn, data, index (nến VN-Index), nearCeil, below100 (VN-Index dưới MA100 | null), note (ghi chú đổi sàn), events: { list, day } (js/corp-events.js), earn: VST.earnings.info(mã) }.
   // → { row, thin, head: { title, cls, text }, checks: [{ level: 'good' | 'warn' | 'bad' | 'info', title, text }], strategies, history: [[k, điểm]], peers, sectorRank }
@@ -99,7 +99,7 @@
     const h = KIND_HEAD[r.kind] || [r.score >= 50 ? 'Chưa có điểm mua' : 'Chưa có điểm mua, điểm thấp', r.score >= 50 ? 'ref' : 'down'];
     const kd = r.kind && E.KINDS[r.kind];
     out.head = { title: h[0] + (E.isBuy(r.kind) ? ': ' + kd.label : ''), cls: h[1],
-      text: r.kind === 'near' ? 'Mã êm, điểm từ 80. ' + E.nearText(r) : kd ? kd.desc + ' Khi đo từ 2014, nhóm này ' + E.factText(r.kind) + ' (chưa trừ phí).'
+      text: r.kind === 'cheap' ? kd.desc + ' ' + E.cheapText : r.kind === 'near' ? 'Mã êm, điểm từ 80. ' + E.nearText(r) : kd ? kd.desc + ' Khi đo từ 2014, nhóm này ' + E.factText(r.kind) + ' (chưa trừ phí).'
         : 'Nhóm điểm ' + dec * 10 + ' đến ' + (dec === 9 ? 100 : dec * 10 + 9) + ' khi đo từ 2014: ' + ((D[0] + D[1]) / 2 >= 0 ? 'hơn' : 'kém') + ' mức chung ' + n1((D[0] + D[1]) / 2) + '% sau 10 phiên (chưa trừ phí).' };
     if (g.thin) { out.head.cls = 'down'; out.head.title = g.thin === 'value' ? 'Thanh khoản quá thấp' : 'Giá có bước nhảy bất thường'; out.head.text = g.thin === 'value' ? 'Điểm chỉ để tham khảo: kết quả đo chỉ áp dụng cho mã giao dịch từ 5 tỷ đồng mỗi phiên.' : 'Trong 25 phiên gần đây có phiên giá đổi quá 25%, thường do chia tách chưa điều chỉnh, nên điểm không đáng tin.'; }
 
@@ -126,11 +126,12 @@
       const w = E.prioWhy(r).join(', '), lo = E.later(r);
       add(lo ? 'warn' : 'good', 'So với các điểm mua khác', (lo ? 'Nên để sau' : 'Nên xem trước') + (w ? ': ' + w : '') + '. Đo từ 2022, chỉ mua nhóm nên xem trước thì lãi khoảng 8% mỗi năm, chỉ mua nhóm để sau thì lỗ khoảng 4%.');
     }
-    const sy = E.isBuy(r.kind) ? E.story(o.pn, o.data, r.symbol) : null, sk = E.storyKind(sy);
+    const sy = E.isBuy(r.kind) && r.kind !== 'cheap' ? E.story(o.pn, o.data, r.symbol) : null, sk = E.storyKind(sy);
     if (sy) add(sk === 'win' ? 'good' : sk === 'first' ? 'warn' : 'info', 'Báo mua từ bao giờ', sk === 'win' ? 'Đã lên ' + n1(sy.g * 100) + '% từ điểm mua đầu của đợt này mà vẫn báo mua. Nhóm này đo từ 2022 lãi khoảng 8% mỗi năm, đều nhất trong các nhóm.'
       : sk === 'first' ? 'Mới báo lần đầu, 20 phiên trước chưa báo. Chỉ mua mã mới báo thì đo từ 2022 lỗ khoảng 1% mỗi năm, mọi điểm mua lãi khoảng 7%. Không cần vội, mã khỏe thường báo lại.'
       : 'Báo mua ' + sy.run + ' phiên liền' + (sy.g != null ? ', ' + sg(sy.g) + ' từ điểm mua đầu của đợt này' : '') + '.');
     if (r.kind === 'retest') add('info', 'Lúc vào lệnh', 'Kết quả đo tính theo mua giá mở cửa phiên sau. Nếu mở cửa cao hơn 0,5% so với giá đóng cửa phiên này thì gần như không còn hơn mức chung, nên bỏ.');
+    if (r.kind === 'cheap') add('info', 'Lúc vào lệnh', 'Kết quả đo tính theo mua giá mở cửa phiên sau. Không gấp: nhóm này không cần đúng phiên, chỉ cần điểm còn từ 80 và giá cách đỉnh 20 phiên không quá 5%.');
     if (r.kind === 'brk') add('info', 'Lúc vào lệnh', 'Kết quả đo tính theo mua giá mở cửa phiên sau. Mở cửa cao hơn vẫn mua được, trừ khi sát trần. Đang trong phiên thì đợi gần hết phiên xem giá còn giữ trên đỉnh không.');
 
     // Ngành: hạng của ngành theo tăng 5 phiên, mã cùng ngành điểm cao hơn
