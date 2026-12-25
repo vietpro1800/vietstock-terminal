@@ -559,6 +559,32 @@ VST.auth.guard().then(function (ctx) {
   if (!MK && VST.journalHolds) VST.journalHolds.onChange(function () { renderAlerts(); });
 
   // Khoảng cách từ giá hiện tại tới mức của cảnh báo giá ≥ / ≤ / cắt lên / cắt xuống (các loại % theo phiên thì không nêu).
+  // Khoảng cách % từ giá hiện tại tới mức (dương = còn phải đi), cho thứ tự "Gần chạm nhất"; điều kiện % hoặc thiếu giá → Infinity.
+  function gapPct(a, px) {
+    const above = a.op === 'gte' || a.op === 'up', below = a.op === 'lte' || a.op === 'down';
+    if ((!above && !below) || !(a.value > 0) || !(px > 0)) return Infinity;
+    const g = a.value / px - 1;
+    return Math.max(0, above ? g : -g);
+  }
+  const SORT_KEY = 'vst.signals.alertsort.v1';
+  function alertSort() { try { return localStorage.getItem(SORT_KEY) === 'near' ? 'near' : 'new'; } catch (e) { return 'new'; } }
+  // Nút thứ tự đặt trên danh sách (thêm bằng JS cho mọi trang Quant), chỉ hiện khi có từ 3 cảnh báo đang chờ.
+  function sortBar(nPending) {
+    let bar = $('sga-sort');
+    if (!bar) {
+      $('sga-list').insertAdjacentHTML('beforebegin', '<div id="sga-sort" class="seg sga-sort" role="group" aria-label="Thứ tự cảnh báo"><button type="button" data-sort="new">Mới thêm</button><button type="button" data-sort="near" title="Cảnh báo theo mức giá có giá hiện tại gần mức nhất lên đầu">Gần chạm nhất</button></div>');
+      bar = $('sga-sort');
+      bar.addEventListener('click', function (e) {
+        const b = e.target.closest('[data-sort]');
+        if (!b) return;
+        try { localStorage.setItem(SORT_KEY, b.dataset.sort); } catch (x) { /* bỏ qua */ }
+        renderAlerts();
+      });
+    }
+    bar.hidden = nPending < 3;
+    const cur = alertSort();
+    bar.querySelectorAll('button').forEach((b) => { const on = b.dataset.sort === cur; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on); });
+  }
   function gap(a, px) {
     const above = a.op === 'gte' || a.op === 'up', below = a.op === 'lte' || a.op === 'down';
     if ((!above && !below) || !(a.value > 0) || !(px > 0)) return '';
@@ -574,9 +600,14 @@ VST.auth.guard().then(function (ctx) {
   }
   function renderAlerts() {
     const el = $('sga-list'), jn = journalLevels();
-    if (!state.alerts.length) { el.innerHTML = (jn ? '' : '<li class="sga-empty">Chưa có cảnh báo giá.</li>') + jn; return; }
+    if (!state.alerts.length) { if ($('sga-sort')) $('sga-sort').hidden = true; el.innerHTML = (jn ? '' : '<li class="sga-empty">Chưa có cảnh báo giá.</li>') + jn; return; }
     // Cảnh báo đang chờ lên trước, đã báo xuống sau (giữ thứ tự thêm trong mỗi nhóm); có cảnh báo đã báo thì có nút xóa gọn.
-    const done = (a) => a.firedAt || (PA.expired && PA.expired(a)), fired = state.alerts.filter(done), list = state.alerts.filter((a) => !done(a)).concat(fired);
+    const done = (a) => a.firedAt || (PA.expired && PA.expired(a)), fired = state.alerts.filter(done), pend = state.alerts.filter((a) => !done(a));
+    sortBar(pend.length);
+    // Ngoài giờ chưa có giá realtime: dùng giá đóng cửa nến ngày gần nhất của mã (nếu bảng tín hiệu đã tải).
+    const pxOf = (sym) => { const b = state.bars && state.bars[sym]; return state.prices[sym] || (b && b.length ? b[b.length - 1].close : 0); };
+    if (alertSort() === 'near') pend.sort((x, y) => gapPct(x, pxOf(x.symbol)) - gapPct(y, pxOf(y.symbol)));
+    const list = pend.concat(fired);
     el.innerHTML = list.map(function (a) {
       const px = state.prices[a.symbol];
       const ex = !a.firedAt && PA.expired && PA.expired(a);
