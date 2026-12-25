@@ -15,6 +15,7 @@ VST.auth.guard().then(function () {
   const pick = (v, list, def) => (list.indexOf(v) >= 0 ? v : def);
   const q = new URLSearchParams(location.search);
   const state = {
+    peak: {}, // mã → { from (ngày mua đầu), ext (giá đóng cửa cao nhất / thấp nhất từ đó) } cho nút cắt lỗ theo đỉnh
     tab: pick(q.get('tab'), TABS, 'book'),
     list: pick(view.list, Object.keys(LISTS), 'open'),
     period: pick(view.period, PERIODS.map((p) => p[0]), 'all'),
@@ -170,6 +171,19 @@ VST.auth.guard().then(function () {
     if (ex !== 'hose') return 0.1;
     return p < 10 ? 0.01 : p < 50 ? 0.05 : 0.1;
   }
+  // Giá đóng cửa cao nhất (thấp nhất với bán khống) từ ngày mua đầu tiên của vị thế đang nắm, cho nút "Đỉnh −5%".
+  async function loadPeak(sym, held) {
+    state.peak[sym] = { busy: true };
+    let ext = 0;
+    try {
+      const days = Math.ceil((Date.now() - J.dayMs(held.openDate)) / 86400000) + 5;
+      const bars = await new VST.VndirectSource({ batchSize: 1 }).getHistory(sym, { label: 'Ngày', resolution: 'D', days: days });
+      const from = J.dayMs(held.openDate) / 1000 - 12 * 3600; // nến ngày có thể đóng mốc 0 giờ VN (17 giờ UTC hôm trước)
+      (bars || []).filter((x) => x.time >= from).forEach((x) => { ext = !ext ? x.close : held.side > 0 ? Math.max(ext, x.close) : Math.min(ext, x.close); });
+    } catch (e) { /* bỏ qua */ }
+    state.peak[sym] = { from: held.openDate, ext: ext };
+    if (ext > 0 && sideNow() === 'M' && $('jn-sym').value.trim().toUpperCase() === sym) preview();
+  }
   function quickLevels(s, sym, price, der, held) {
     const el = $('jn-quick-lv'), dir = s === 'B' ? 1 : s === 'S' && der ? -1 : 0;
     if (!el) return;
@@ -179,6 +193,10 @@ VST.auth.guard().then(function () {
       const b = (v, label, tip) => '<button type="button" class="jn-chip" data-lv="stop" data-v="' + v + '" title="' + esc(tip) + ' ' + J.priceText(v, sym) + '">' + label + '</button>';
       let h = '<span>Cắt lỗ</span>' + b(round(held.avgFee), 'Về giá vốn', 'Cắt lỗ tại giá vốn');
       if (now > 0) [3, 5].forEach((pc) => { h += b(round(now * (1 - d * pc / 100)), (d > 0 ? 'Giá nay −' : 'Giá nay +') + pc + '%', 'Cắt lỗ cách giá hiện tại ' + pc + '%'); });
+      // Cắt lỗ động theo đỉnh (đáy với bán khống) giá đóng cửa từ ngày mua: giữ phần lãi đã có khi giá quay đầu.
+      const pk = state.peak[sym];
+      if (pk && pk.from === held.openDate && pk.ext > 0) [5, 8].forEach((pc) => { h += b(round(pk.ext * (1 - d * pc / 100)), (d > 0 ? 'Đỉnh −' : 'Đáy +') + pc + '%', (d > 0 ? 'Thấp hơn ' : 'Cao hơn ') + pc + '% so với giá đóng cửa ' + (d > 0 ? 'cao' : 'thấp') + ' nhất từ ngày mua (' + J.priceText(pk.ext, sym) + '), cắt lỗ tại'); });
+      else if (!pk && !der) loadPeak(sym, held);
       el.innerHTML = h;
       el.hidden = false;
       return;
