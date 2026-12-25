@@ -124,11 +124,11 @@
     if (ag) add('info', 'Đồng thuận', (ag.length ? ag.length + ' trong 10 chiến lược hợp mã điểm cao báo mua trong 3 phiên: ' + ag.map(function (id) { return VST.backtest.STRATEGIES[id].name; }).join(', ') + '.' : 'Chưa chiến lược nào trong 10 chiến lược hợp mã điểm cao báo mua trong 3 phiên.') + ' Đo từ 2022, có từ 2 chiến lược cùng báo thì lãi khoảng 8% mỗi năm, không có thì khoảng 2%; nhưng ở mã không thuộc nhóm để sau thì khác biệt này gần như mất.');
     if (E.isBuy(r.kind) && r.prio != null) {
       const w = E.prioWhy(r).join(', '), lo = E.later(r);
-      add(lo ? 'warn' : 'good', 'So với các điểm mua khác', (lo ? 'Nên để sau' : 'Nên xem trước') + (w ? ': ' + w : '') + '. Đo từ 2022, chỉ mua nhóm nên xem trước thì lãi khoảng 8% mỗi năm, chỉ mua nhóm để sau thì lỗ khoảng 4%.');
+      add(lo ? 'warn' : 'good', 'So với các điểm mua khác', (lo ? 'Nên để sau' : 'Nên xem trước') + (w ? ': ' + w : '') + '. Đo từ 2022, chỉ mua nhóm nên xem trước thì lãi khoảng 7% mỗi năm, chỉ mua nhóm để sau thì lỗ 3 đến 4%.');
     }
     const sy = E.isBuy(r.kind) && r.kind !== 'cheap' ? E.story(o.pn, o.data, r.symbol) : null, sk = E.storyKind(sy);
-    if (sy) add(sk === 'win' ? 'good' : sk === 'first' ? 'warn' : 'info', 'Báo mua từ bao giờ', sk === 'win' ? 'Đã lên ' + n1(sy.g * 100) + '% từ điểm mua đầu của đợt này mà vẫn báo mua. Nhóm này đo từ 2022 lãi khoảng 8% mỗi năm, đều nhất trong các nhóm.'
-      : sk === 'first' ? 'Mới báo lần đầu, 20 phiên trước chưa báo. Chỉ mua mã mới báo thì đo từ 2022 lỗ khoảng 1% mỗi năm, mọi điểm mua lãi khoảng 7%. Không cần vội, mã khỏe thường báo lại.'
+    if (sy) add(sk === 'first' ? 'warn' : 'info', 'Báo mua từ bao giờ', sk === 'win' ? 'Đã lên ' + n1(sy.g * 100) + '% từ điểm mua đầu của đợt này mà vẫn báo mua. Nhóm này đo từ 2022 lãi khoảng 7,5% mỗi năm, mọi điểm mua khoảng 5%; nhưng các năm 2014–2021 thì không hơn.'
+      : sk === 'first' ? 'Mới báo lần đầu, 20 phiên trước chưa báo. Chỉ mua mã mới báo thì đo từ 2022 gần như không lãi, mọi điểm mua lãi khoảng 5% mỗi năm. Không cần vội, mã khỏe thường báo lại.'
       : 'Báo mua ' + sy.run + ' phiên liền' + (sy.g != null ? ', ' + sg(sy.g) + ' từ điểm mua đầu của đợt này' : '') + '.');
     if (r.kind === 'retest') add('info', 'Lúc vào lệnh', 'Mua cuối phiên này hay phiên sau đều được. Nếu mua phiên sau: ' + E.openText);
     if (r.kind === 'cheap') add('info', 'Lúc vào lệnh', 'Kết quả đo tính theo mua giá mở cửa phiên sau. Không gấp: nhóm này không cần đúng phiên, chỉ cần điểm còn từ 80 và giá cách đỉnh 20 phiên không quá 5%.');
