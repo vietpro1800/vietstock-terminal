@@ -912,6 +912,16 @@
             for (const s of P.syms) { ['vcp', 'maCross', 'cmf', 'aroon', 'pocketPivot', 'calmHigh', 'keltner', 'supertrend', 'breakout', 'highTight'].forEach((id) => { let sg; try { sg = bt.STRATEGIES[id].signals(bars[s], bt.defaultParams(id), { index: P.index }); } catch (e) { return; } for (let i = 26; i < bars[s].length; i++) if (sg.entry[i]) HS.add(s + bars[s][i].time); }); if (++c16 % 20 === 0) await tick(); }
             pn.days.forEach((d) => { const l = Array.from(pn.at.get(d).values()).filter((r) => r.score >= 80); Object.keys(FE).forEach((k) => { const v = VST.edge.rankOf(l.map(FE[k])); l.forEach((r, i) => { (RK[k] = RK[k] || {})[r.symbol + r.time] = v[i]; }); }); });
             const sets = [['điểm mua Hôm nay', (r) => r.kind === 'retest' || (r.f.brk20 > 0 && r.score >= 80)], ['10 chiến lược, mã từ 80', (r) => r.score >= 80 && HS.has(r.symbol + r.time)]];
+            // cut=1: chia hẳn hai nhóm thay vì xếp thứ tự, và đếm số năm nhóm trên hơn nhóm dưới.
+            if (q.get('cut')) {
+              const at16 = (r) => (RK['dao động (ATR)'][r.symbol + r.time] || 0) <= 0, C16 = [['ưu tiên từ 50', (r) => r.prio >= 50, 'ưu tiên dưới 50'], ['nửa ít dao động', at16, 'nửa dao động mạnh'], ['ưu tiên từ 50 và ít dao động', (r) => r.prio >= 50 && at16(r), 'còn lại']];
+              for (const z of sets) for (const c of C16) {
+                const res = [0, 1].map((no) => { const a = [], b2 = [], Y = {}; for (let k = 1; k <= 8; k++) { const w = sim(EX, 0, 0, 10, { can: (r) => z[1](r) && !!c[1](r) === !no, late: 2, ord: rnd(k) }).split(' | '); a.push(parseFloat(w[0])); b2.push(parseFloat(w[1])); w[3].split(' ').forEach((x) => { const m = x.split(':'); (Y[m[0]] = Y[m[0]] || []).push(Number(m[1])); }); } return { a: a, b: b2, Y: Y }; });
+                const f = (l) => f1(mean(l)) + ' (' + f1(Math.min.apply(null, l)) + '…' + f1(Math.max.apply(null, l)) + ')', ys = Object.keys(res[0].Y).filter((y) => res[1].Y[y]), won = ys.filter((y) => mean(res[0].Y[y]) > mean(res[1].Y[y]));
+                log(z[0] + ', ' + c[0] + ' | ' + f(res[0].a) + ' | ' + f(res[0].b) + ' || ' + c[2] + ' | ' + f(res[1].a) + ' | ' + f(res[1].b) + ' || hơn ' + won.length + '/' + ys.length + ' năm: ' + won.join(' ')); await tick();
+              }
+              return;
+            }
             for (const z of sets) for (const v of [['ngẫu nhiên', null, 0]].concat(...Object.keys(FE).map((k) => [[k + ' cao trước', k, 1], [k + ' thấp trước', k, -1]]))) {
               const a = [], b2 = []; for (let k = 1; k <= 8; k++) { const u = rnd(k), w = sim(EX, 0, 0, 10, { can: z[1], late: 2, ord: (r, d) => u(r, d) * (v[1] ? 0.5 : 1) + (v[1] ? v[2] * (RK[v[1]][r.symbol + r.time] || 0) : 0) }).split(' | '); a.push(parseFloat(w[0])); b2.push(parseFloat(w[1])); await tick(); }
               const f = (l) => f1(mean(l)) + ' (' + f1(Math.min.apply(null, l)) + '…' + f1(Math.max.apply(null, l)) + ')'; log(z[0] + ', ' + v[0] + ' | ' + f(a) + ' | ' + f(b2));
