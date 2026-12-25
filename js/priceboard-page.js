@@ -269,6 +269,7 @@ VST.auth.guard().then(function (ctx) {
     if (state.quick) {
       const shown = table.visibleCount(), all = table.symbols.length;
       parts.unshift('<b>Lọc: ' + esc(VST.priceboard.QUICK[state.quick].label) + '</b> ' + (shown ? shown + '/' + all + ' mã' : 'chưa mã nào khớp trong ' + all + ' mã') +
+        (state.quick === 'break20' && g && g.bulk && !shown ? ' <span class="dim">(nhóm cả sàn chỉ tải giá một phiên, chưa có đỉnh 20 phiên; xem trong nhóm ngành, VN30 hoặc danh mục)</span>' : '') +
         ' <button type="button" class="wl-undo" data-act="quick-off">Bỏ lọc</button>');
     }
     if (state.group === 'held') {
