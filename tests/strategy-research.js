@@ -1,4 +1,4 @@
-// Nghiên cứu điểm mua trên giá thật (nạp cùng tests/strategy-audit.html, chế độ feat | model | rule | score | cond | edge | short | wf | entry | mkt | dip | scan | persist). Không nạp ở trang nào của web.
+// Nghiên cứu điểm mua trên giá thật (nạp cùng tests/strategy-audit.html, chế độ feat | model | rule | score | cond | edge | short | wf | entry | mkt | dip | scan | persist | lab). Không nạp ở trang nào của web.
 // feat: mỗi đặc điểm của mã cuối phiên i xếp hạng trong ngày, chia 10 nhóm, đo mức hơn rổ sau N phiên (mua mở cửa phiên sau) ở hai giai đoạn.
 // model: hồi quy ridge trên thứ hạng trong ngày, học các năm trước rồi chấm năm sau (không nhìn trước), xem top K mỗi phiên lãi thật bao nhiêu.
 (function (root) {
@@ -638,6 +638,57 @@
       }
       if (cors.length) log('trung bình | tương quan hạng ' + f1(mean(cors), 2) + ' t' + f1(A.tstat(cors)) + ' | 5 đầu ' + pc(mean(b5)) + ' t' + f1(A.tstat(b5)) + ', 5 cuối ' + pc(mean(w5)) + ' t' + f1(A.tstat(w5)));
     });
+  };
+  // Công cụ của Phòng phân tích có báo trước được gì không: Sau sự kiện (gộp mọi mã), Mùa vụ, Giai đoạn giống nhất, Vùng giá 20 phiên.
+  M.lab = async function (P, opts, log, tick, q) {
+    const PC = VST.precedent, SE = VST.season, RP = VST.riskProfile, cut = opts.cut, yr = (t) => new Date(t * 1000).getUTCFullYear(), part = (q && q.get('part')) || 'event,season,analog,cone';
+    const wk = (t) => Math.floor((t / 86400 + 3) / 14), tw = (l) => { const m = new Map(); l.forEach((v) => { const k = wk(v[0]); if (!m.has(k)) m.set(k, []); m.get(k).push(v[1]); }); return A.tstat(Array.from(m.values()).map(mean)); };
+    const years = (l) => { const o = {}; l.forEach((v) => { const y = yr(v[0]); (o[y] = o[y] || []).push(v[1]); }); const k = Object.keys(o).filter((y) => o[y].length >= 10); return k.filter((y) => mean(o[y]) > 0).length + '/' + k.length; };
+    let c = 0;
+    if (part.indexOf('event') >= 0) {
+      const G = {}; PC.CONDITIONS.forEach((k) => { if (!k.state) G[k.id] = []; });
+      for (const s of P.syms) {
+        const x = P.S[s], pr = PC.prep(x.bars);
+        PC.CONDITIONS.forEach((k) => { if (k.state) return; PC.find(pr, [{ id: k.id }], 10).forEach((i) => { if (!x.ok[i] || x.bars[i].time < opts.from) return; const a = A.forward(P, x, i, 9), b = A.forward(P, x, i, 19); if (b != null) G[k.id].push([x.bars[i].time, b, a]); }); });
+        if (++c % 100 === 0) await tick();
+      }
+      log('SỰ KIỆN: số lần, hơn mức chung sau 10 / 20 phiên (t của 20) | từ 2022 | số năm hơn');
+      PC.CONDITIONS.forEach((k) => { if (k.state) return; const f = (l) => (l.length ? l.length + ' ' + pc(mean(l.map((v) => v[2]))) + '/' + pc(mean(l.map((v) => v[1]))) + ' t' + f1(tw(l)) : '0'); log(k.id + ' | ' + f(G[k.id].filter((v) => v[0] < cut)) + ' | ' + f(G[k.id].filter((v) => v[0] >= cut)) + ' | ' + years(G[k.id])); });
+      await tick();
+    }
+    if (part.indexOf('season') >= 0) {
+      const by = new Map();
+      P.syms.forEach((s) => {
+        const x = P.S[s], tb = SE.monthly(SE.toSeries(x.bars), null), okM = new Set(); x.bars.forEach((b, i) => { if (x.ok[i]) { const d = new Date(b.time * 1000); okM.add(d.getUTCFullYear() * 12 + d.getUTCMonth()); } });
+        tb.years.forEach((y) => tb.cells[y].forEach((v, m) => { if (v == null || Math.abs(v) > 1 || !okM.has(y * 12 + m - 1) || y < 2016) return; const h = tb.years.filter((z) => z < y && z >= y - 10 && tb.cells[z][m] != null).map((z) => tb.cells[z][m]); if (h.length < 4) return; const k = y * 12 + m; if (!by.has(k)) by.set(k, []); by.get(k).push({ p: mean(h), u: h.filter((r) => r > 0).length / h.length, v: v }); }));
+      });
+      const Q5 = [[], [], [], [], []], hi = [], lo = [];
+      by.forEach((l, k) => { if (l.length < 25) return; const t = Date.UTC(Math.floor(k / 12), k % 12, 15) / 1000, a = mean(l.map((r) => r.v)); l.sort((x, y) => y.p - x.p); l.forEach((r, i) => { Q5[Math.min(4, Math.floor(i / l.length * 5))].push([t, r.v - a]); if (r.u >= 0.75) hi.push([t, r.v - a, r.v]); if (r.u <= 0.25) lo.push([t, r.v - a, r.v]); }); });
+      const f = (l) => l.length + ' ' + pc(mean(l.map((v) => v[1]))) + ' t' + f1(tw(l)) + ' ' + years(l);
+      log('MÙA VỤ (mã × tháng, xếp theo lãi TB cùng tháng các năm trước, so trung bình mọi mã cùng tháng, nhóm cao trước): ' + Q5.map(f).join(' | '));
+      log('tháng tăng ≥ 75% số năm trước: ' + f(hi) + ' | ≤ 25%: ' + f(lo)); await tick();
+    }
+    if (part.indexOf('analog') >= 0) {
+      const R = []; c = 0;
+      for (const s of P.syms) {
+        const x = P.S[s], b = x.bars;
+        for (let i = 700 + (c * 7) % 50; i < b.length - 21; i += 50) { if (!x.ok[i] || b[i].time < opts.from) continue; const y = A.forward(P, x, i, 19); if (y == null) continue; const h = b.slice(0, i + 1), a = PC.analog({ symbol: s, bars: h }, [{ symbol: s, bars: h }], { len: 60, ahead: 20, k: 8 }); if (!a || a.fan[20].s.n < 5) continue; R.push([b[i].time, y, a.fan[20].s.median, b[i + 20].close / b[i].close - 1, a.fan[20].s.win]); }
+        if (++c % 20 === 0) await tick();
+      }
+      const u = R.filter((r) => r[2] > 0), d = R.filter((r) => r[2] <= 0), f = (l) => l.length + ' ' + pc(mean(l.map((v) => v[1]))) + ' t' + f1(tw(l)) + ' ' + years(l), S = R.slice().sort((a, b) => b[2] - a[2]);
+      if (R.length) { log('GIAI ĐOẠN GIỐNG NHẤT: ' + R.length + ' lần đoán, đúng chiều ' + pc(R.filter((r) => (r[2] > 0) === (r[3] > 0)).length / R.length) + '%, luôn đoán tăng đúng ' + pc(R.filter((r) => r[3] > 0).length / R.length) + '%');
+        log('đoán tăng, hơn mức chung 20 phiên: ' + f(u) + ' | đoán giảm: ' + f(d) + ' | 20% đoán tăng mạnh nhất: ' + f(S.slice(0, Math.floor(S.length / 5))) + ' | 20% đoán giảm mạnh nhất: ' + f(S.slice(-Math.floor(S.length / 5))) + ' | ≥ 7/8 lần tăng: ' + f(R.filter((r) => r[4] >= 0.85))); }
+      await tick();
+    }
+    if (part.indexOf('cone') >= 0) {
+      let n = 0, lo = 0, hi = 0, mid = 0; const Y = {}; c = 0;
+      for (const s of P.syms) {
+        const x = P.S[s], b = x.bars;
+        for (let i = 500 + (c * 13) % 100; i < b.length - 21; i += 100) { if (!x.ok[i] || A.forward(P, x, i, 19) == null) continue; const k = RP.cone(b.slice(Math.max(0, i - 1499), i + 1), { days: 20, limit: A.band(x.ex, b[i].time), paths: 400 }); if (!k) continue; const r = b[i + 20].close / b[i].close - 1, y = yr(b[i].time); n++; Y[y] = Y[y] || [0, 0]; Y[y][1]++; if (r < k.q[5][20]) lo++; else if (r > k.q[95][20]) hi++; else Y[y][0]++; if (r >= k.q[25][20] && r <= k.q[75][20]) mid++; }
+        if (++c % 20 === 0) await tick();
+      }
+      log('VÙNG GIÁ 20 PHIÊN: ' + n + ' lần, trong vùng 90%: ' + pc(1 - (lo + hi) / n) + '%, thủng dưới ' + pc(lo / n) + '%, vượt trên ' + pc(hi / n) + '%, trong vùng 50%: ' + pc(mid / n) + '% | ' + Object.keys(Y).map((y) => y.slice(2) + ':' + Math.round(Y[y][0] / Y[y][1] * 100)).join(' '));
+    }
   };
   A.scoreOf = scoreOf;
 })(typeof window !== 'undefined' ? window : globalThis);
