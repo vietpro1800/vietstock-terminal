@@ -20,6 +20,7 @@
       out.push({ id: 'overview', label: 'Tổng quan mã', url: 'overview.html?symbol=' + q });
       out.push({ id: 'analysis', label: 'Phân tích hội chẩn', url: 'dashboard.html?symbol=' + q + '&tab=analysis' });
       if (WL_RE.test(s)) out.push(watched ? { id: 'unwatch', label: 'Bỏ khỏi danh mục theo dõi' } : { id: 'watch', label: 'Thêm vào danh mục theo dõi' });
+      out.push({ id: 'journal', label: 'Ghi lệnh vào Nhật ký', url: 'journal.html?symbol=' + q });
     }
     out.push({ id: 'lab', label: 'Khám nhanh (Phòng phân tích)', url: (market === 'us' ? 'us-lab' : market === 'fx' ? 'fx-lab' : 'lab') + '.html?symbol=' + q });
     out.push({ id: 'note', label: 'Ghi chú cho ' + s + '…' });

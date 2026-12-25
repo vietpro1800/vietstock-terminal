@@ -1,7 +1,7 @@
 // Trang Nhật ký lệnh (journal.html): sổ lệnh thật do người dùng tự ghi. Phép tính ở js/journal.js, journal-review.js, journal-io.js (VST.journal).
 // Dữ liệu chỉ nằm ở localStorage vst.journal.v1 của trình duyệt này; không đụng Supabase, không nối tài khoản chứng khoán.
 // Trước mỗi lần nhập / khôi phục / xóa hết, sổ cũ được giữ ở vst.journal.bak.v1 để hoàn tác một bước.
-// Mở thẳng: journal.html?tab=stats, journal.html?symbol=HPG&side=S (điền sẵn mã vào ô ghi lệnh).
+// Mở thẳng: journal.html?tab=stats, journal.html?symbol=HPG&side=S&price=27.5 (điền sẵn mã, chiều, giá vào ô ghi lệnh).
 VST.auth.guard().then(function () {
   const J = VST.journal, LC = VST.labChart, esc = VST.escapeHtml;
   const $ = (id) => document.getElementById(id);
@@ -690,7 +690,8 @@ VST.auth.guard().then(function () {
   VST.pageNav = function (search) {
     const p = new URLSearchParams(search), sym = (p.get('symbol') || '').toUpperCase();
     if (p.get('tab')) setTab(p.get('tab'));
-    if (/^[A-Z0-9]{3,12}$/.test(sym)) openForm({ sym: sym, side: p.get('side') === 'S' ? 'S' : 'B' });
+    const price = Number(p.get('price'));
+    if (/^[A-Z0-9]{3,12}$/.test(sym)) openForm({ sym: sym, side: p.get('side') === 'S' ? 'S' : 'B', price: price > 0 && price < 1e7 ? price : null });
   };
 
   clearForm(); setSide('B'); fillLists(); render(); loadPrices();
