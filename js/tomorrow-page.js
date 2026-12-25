@@ -100,6 +100,8 @@ VST.auth.guard().then(function () {
     return VST.marketClock ? VST.marketClock.isTradingDay(t * 1000) : [1, 2, 3, 4, 5].indexOf(new Date((t + 7 * 3600) * 1000).getUTCDay()) >= 0;
   }
 
+  if ($('tmr-desc')) $('tmr-desc').addEventListener('click', (e) => { if (!e.target.closest('#tmr-low')) return; state.low = !state.low; state.res = state.low ? state.lo : state.hi; renderAll(); });
+
   async function refresh() {
     if (state.busy) return;
     state.busy = true;
@@ -120,7 +122,8 @@ VST.auth.guard().then(function () {
       // Mã HNX nghỉ chuyển sàn: vẫn lấy điểm của phiên cuối mã đó giao dịch.
       const edge = E.latest(pn, data, (s, b, t) => !!VST.exchanges && VST.exchanges.waiting(s, t) && VST.exchanges.dayOf(b[b.length - 1].time) === VST.exchanges.LAST_DAY);
       const res = T.pick(data, sectorOf, exchangeOf, { perGroup: tcfg.perGroup || T.P.perGroup, edge: edge });
-      state.res = res;
+      state.hi = res; state.lo = T.pick(data, sectorOf, exchangeOf, { perGroup: tcfg.perGroup || T.P.perGroup, edge: edge, minEdge: 50 });
+      state.res = state.low ? state.lo : res;
       state.base = res.t;
       // Danh sách phiên trước đi thế nào tới phiên này (tính trước khi lưu danh sách mới).
       const hist = readHist(), all = [], gmap = {};
@@ -211,9 +214,11 @@ VST.auth.guard().then(function () {
     const groups = state.group === 'all' ? res.groups : res.groups.filter((g) => g.id === state.group);
     const gr = state.group !== 'all' && state.recordBy ? state.recordBy[state.group] : null;
     $('tmr-desc').classList.toggle('is-all', state.group === 'all');
-    $('tmr-desc').textContent = state.group === 'all' ? 'Tiêu chí xếp theo độ bền khi đo từ 2014. Mỗi tiêu chí hiện tối đa ' + (tcfg.perGroup || T.P.perGroup) + ' mã điểm cao nhất, đã bỏ mã dưới ' + T.P.minEdge + ' điểm vì nhóm đó kém hẳn khi đo. Bấm tên tiêu chí để xem riêng và đọc cách lọc.'
+    $('tmr-desc').textContent = state.group === 'all' ? 'Tiêu chí xếp theo độ bền khi đo từ 2014. Mỗi tiêu chí hiện tối đa ' + (tcfg.perGroup || T.P.perGroup) + ' mã điểm cao nhất, ' + (state.low ? 'kể cả mã 50 đến ' + (T.P.minEdge - 1) + ' điểm (nhóm này kém hẳn khi đo)' : 'đã bỏ mã dưới ' + T.P.minEdge + ' điểm vì nhóm đó kém hẳn khi đo') + '. Bấm tên tiêu chí để xem riêng và đọc cách lọc.'
       : ((T.GROUPS.find((s) => s.id === state.group) || {}).desc || '') +
         (gr && gr.n >= 10 ? ' Trên ' + gr.lists + ' danh sách đã lưu trên máy này, mã của tiêu chí này đi ' + (gr.avg > 0 ? '+' : gr.avg < 0 ? '−' : '') + Math.abs(gr.avg * 100).toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '% trung bình ở phiên kế tiếp, ' + Math.round(gr.up * 100) + '% lượt tăng (' + gr.n + ' lượt, chưa trừ phí).' : '');
+    const uniq = (r) => { const m = {}; ((r && r.groups) || []).forEach((g) => g.picks.forEach((p) => { m[p.symbol] = 1; })); return Object.keys(m).length; }, more = uniq(state.lo) - uniq(state.hi);
+    if (state.lo && (more > 0 || state.low)) $('tmr-desc').insertAdjacentHTML('beforeend', ' <button type="button" class="dly-sym" id="tmr-low">' + (state.low ? 'Chỉ hiện mã từ ' + T.P.minEdge + ' điểm' : 'Hiện thêm ' + more + ' mã 50 đến ' + (T.P.minEdge - 1) + ' điểm') + '</button>');
     const open = $('tmr-check').open;
     $('tmr-check').innerHTML = checkLine(groups);
     $('tmr-check').open = open;
