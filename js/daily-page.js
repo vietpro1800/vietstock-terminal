@@ -268,7 +268,7 @@ VST.auth.guard().then(function (ctx) {
     if (el.hidden) return;
     const one = (x) => '<button type="button" class="dly-sym" data-sym="' + esc(x.s) + '">' + esc(x.s) + '</button>' + (x.why ? ' (' + esc(x.why) + ')' : '');
     el.innerHTML = 'Mã đang nắm: ' + [l.length ? '<b class="down">chạm luật bán</b> ' + l.map(one).join(', ') : '', near.length ? '<b class="ref">sắp chạm luật bán</b> ' + near.map(one).join(', ') : '', keep.length ? '<b class="up">còn giữ được</b> ' + keep.map(one).join(', ') : ''].filter(Boolean).join('; ') +
-      '. <span class="dim">Luật đo tốt nhất: bán khi điểm dưới ' + E.SELL.score + ' hoặc lỗ hơn 7%' + (c.live ? ', xét theo giá đóng cửa nên đợi cuối phiên' : '') + '.</span>';
+      '. <span class="dim">Luật đo tốt nhất: bán khi điểm dưới ' + E.SELL.score + ' hoặc lỗ hơn 7%' + (c.live ? ', xét theo giá đóng cửa nên đợi cuối phiên' : '') + '.' + (near.length ? ' ' + esc(E.nearSellText) : '') + '</span>';
   }
 
   // Sổ điểm mua 60 phiên gần đây (E.ledger): mã nào mua theo web mà luật bán vẫn cho giữ, mã nào đã bán, lãi lỗ ra sao. Không nêu mức giá.
