@@ -49,7 +49,7 @@
       if (!loaded) say('Đang tải…');
       env.status('Đang tải…', 'loading');
       try {
-        const CE = VST.corpEvents, evs = CE ? Promise.race([CE.load(), new Promise(function (ok) { setTimeout(ok, 3500); })]) : null; // sự kiện tải song song, chậm quá thì bỏ qua
+        const CE = VST.corpEvents, evs = CE ? Promise.race([Promise.all([CE.load(), VST.earnings && VST.earnings.load()]), new Promise(function (ok) { setTimeout(ok, 3500); })]) : null; // sự kiện tải song song, chậm quá thì bỏ qua
         const m = await market(list, say); await evs;
         if (token !== st.token) return;
         env.status('Đã chấm ' + m.pn.at.get(m.pn.days[m.pn.days.length - 1]).size + ' mã', 'ok');
@@ -63,13 +63,13 @@
     }
 
     function buys(m) {
-      const l = E.picks(m.pn, m.data, { max: 12 }).buy;
+      const l = E.picks(m.pn, m.data, { max: 12, rank: VST.earnings ? VST.earnings.rank : null }).buy;
       q('buys').innerHTML = l.length ? l.map(function (r) { return '<button type="button" class="lab-pill' + (r.symbol === st.sym && st.mode === 'one' ? ' active' : '') + '" data-s="' + r.symbol + '" title="' + esc(E.KINDS[r.kind].label) + ', điểm ' + r.score + (E.later(r) ? '. Nên để sau: ' + esc(E.prioWhy(r)) : '') + '">' + r.symbol + (E.later(r) ? ' <small class="dim">để sau</small>' : '') + '</button>'; }).join('') : '<span class="dim">Phiên này chưa có mã nào.</span>';
     }
 
     function one(m, token) {
       const s = st.sym, b = m.bars[s], ms = D.marketState(m.index), mt = b && D.metricsAt(b, b.length - 1, X.exchangeOf(s));
-      const r = P.build({ sym: s, sector: X.sectorOf(s), pn: m.pn, data: m.data, index: m.index, nearCeil: !!mt && mt.nearCeil, below100: ms && ms.above100 != null ? !ms.above100 : null, note: VST.exchanges ? VST.exchanges.note(s, new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10)) : '', events: VST.corpEvents ? { list: VST.corpEvents.of(s), day: VST.corpEvents.today() } : null });
+      const r = P.build({ sym: s, sector: X.sectorOf(s), pn: m.pn, data: m.data, index: m.index, nearCeil: !!mt && mt.nearCeil, below100: ms && ms.above100 != null ? !ms.above100 : null, note: VST.exchanges ? VST.exchanges.note(s, new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10)) : '', events: VST.corpEvents ? { list: VST.corpEvents.of(s), day: VST.corpEvents.today() } : null, earn: VST.earnings ? VST.earnings.info(s) : null });
       const head = '<div class="panel lab-card lab-ck-head"><div class="lab-title"><h2>' + esc(s) + '</h2><span>' + esc(X.sectorOf(s)) + (b ? ' · phiên ' + S.fmtDay(S.dayOf(b[b.length - 1].time)) + (m.live ? ', khối lượng quy ra cả phiên' : '') : '') + '</span></div>';
       if (!r.row) { out.innerHTML = head + '<p class="lab-lead"><b>' + esc(r.head.title) + '.</b> ' + esc(b ? r.head.text : 'Không có dữ liệu giá của mã này.') + '</p></div>'; return; }
       const f = r.row, T = VST.strategyFacts;

@@ -109,6 +109,7 @@ VST.auth.guard().then(function () {
     $('notice').hidden = true;
     setStatus('loading', 'Đang lọc…');
     try {
+      const earn = VST.earnings ? VST.earnings.ready(15000) : null; // tải song song với giá
       const got = await VST.edgeData.load({ onProgress: progress, extra: Object.keys((VST.journalHolds && VST.journalHolds.get()) || {}).filter((s) => VST.universe.info[s]) });
       const now = got.now, loaded = got.bars, indexBars = got.index ? T.closedBars(got.index, now) : null;
       const bars = {};
@@ -121,8 +122,10 @@ VST.auth.guard().then(function () {
       const pn = E.panel(data, sectorOf, { sessions: dcfg.checkSessions + H + 1 });
       // Mã HNX nghỉ chuyển sàn: vẫn lấy điểm của phiên cuối mã đó giao dịch.
       const edge = E.latest(pn, data, (s, b, t) => !!VST.exchanges && VST.exchanges.waiting(s, t) && VST.exchanges.dayOf(b[b.length - 1].time) === VST.exchanges.LAST_DAY);
-      const res = T.pick(data, sectorOf, exchangeOf, { perGroup: tcfg.perGroup || T.P.perGroup, edge: edge });
-      state.hi = res; state.lo = T.pick(data, sectorOf, exchangeOf, { perGroup: tcfg.perGroup || T.P.perGroup, edge: edge, minEdge: 50 });
+      if (earn) await Promise.race([earn, new Promise((ok) => setTimeout(ok, 2500))]);
+      const rank = VST.earnings ? VST.earnings.rank : null;
+      const res = T.pick(data, sectorOf, exchangeOf, { perGroup: tcfg.perGroup || T.P.perGroup, rank: rank, edge: edge });
+      state.hi = res; state.lo = T.pick(data, sectorOf, exchangeOf, { perGroup: tcfg.perGroup || T.P.perGroup, rank: rank, edge: edge, minEdge: 50 });
       state.res = state.low ? state.lo : res;
       state.base = res.t;
       state.sellCtx = { pn: pn, bars: bars }; renderSell();
@@ -251,7 +254,7 @@ VST.auth.guard().then(function () {
           '<td class="num">' + pct(p.change) + '</td>' +
           '<td class="dly-sector">' + esc(p.sector) + '</td>' +
           '<td class="num" title="' + esc(p.parts ? E.PARTS.map((q) => q.label + ' ' + p.parts[q.id]).join(', ') : '') + '"><b>' + p.score + '</b></td>' +
-          '<td class="dly-by"><span class="dly-tag' + (p.score >= E.RULE.top ? ' dly-buy" title="Điểm từ ' + E.RULE.top + ': nhóm hơn mức chung rõ nhất khi đo trên giá thật"' : '" title="Điểm dưới ' + E.RULE.top + ': đạt tiêu chí nhưng lợi thế mỏng hơn"') + '>' + esc(g.short) + '</span>' + laterTag(p) + (VST.corpEvents ? VST.corpEvents.tags(p.symbol) : '') + also + restNote(p.symbol, state.res.t) + ' ' + esc(VST.daily.joinReasons(p.reasons)) + alertBtn(p) + '</td></tr>';
+          '<td class="dly-by"><span class="dly-tag' + (p.score >= E.RULE.top ? ' dly-buy" title="Điểm từ ' + E.RULE.top + ': nhóm hơn mức chung rõ nhất khi đo trên giá thật"' : '" title="Điểm dưới ' + E.RULE.top + ': đạt tiêu chí nhưng lợi thế mỏng hơn"') + '>' + esc(g.short) + '</span>' + laterTag(p) + (VST.earnings ? VST.earnings.tag(p.symbol) : '') + (VST.corpEvents ? VST.corpEvents.tags(p.symbol) : '') + also + restNote(p.symbol, state.res.t) + ' ' + esc(VST.daily.joinReasons(p.reasons)) + alertBtn(p) + '</td></tr>';
       }).join('');
     }).join('');
     $('tmr-picks').innerHTML = html || '<tr><td colspan="6" class="state-msg is-empty">Chưa có dữ liệu.</td></tr>';

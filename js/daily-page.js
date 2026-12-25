@@ -97,6 +97,7 @@ VST.auth.guard().then(function (ctx) {
     $('notice').hidden = true;
     setStatus('loading', 'Đang lọc…');
     try {
+      const earn = VST.earnings ? VST.earnings.ready(15000) : null; // tải song song với giá
       const got = await VST.edgeData.load({ onProgress: progress, extra: Object.keys((VST.journalHolds && VST.journalHolds.get()) || {}).filter((s) => VST.universe.info[s]) });
       const now = got.now, loaded = got.bars, indexBars = got.index, syms = Object.keys(loaded);
       progress('Đang chấm điểm…', 1);
@@ -111,7 +112,8 @@ VST.auth.guard().then(function (ctx) {
       await new Promise((r) => setTimeout(r, 20));
       const pn = E.panel(data, sectorOf, { sessions: dcfg.checkSessions + H + 1 });
       if (!pn.days.length) throw new Error('Không tải đủ dữ liệu giá. Thử lại sau ít phút.');
-      const pk = E.picks(pn, data, { max: dcfg.maxPicks, maxWatch: dcfg.maxWatch, maxChase: dcfg.maxChase,
+      if (earn) await Promise.race([earn, new Promise((ok) => setTimeout(ok, 2500))]);
+      const pk = E.picks(pn, data, { rank: VST.earnings ? VST.earnings.rank : null, max: dcfg.maxPicks, maxWatch: dcfg.maxWatch, maxChase: dcfg.maxChase,
         ceil: (r, b) => { const m = D.metricsAt(b, r.i, exchangeOf(r.symbol)); return !!m && m.nearCeil; } });
       const row = (r, tier) => { const b = bars[r.symbol]; return { symbol: r.symbol, sector: r.sector, price: b[r.i].close, change: b[r.i].close / b[r.i - 1].close - 1,
         volRatio: r.f.vr1, agree: VST.strategyFacts && VST.strategyFacts.agree ? VST.strategyFacts.agree(b) : [], score: r.score, prio: r.prio, prioParts: r.prioParts, parts: r.parts, kind: r.kind, near: r.kind === 'near' ? E.nearText(r) : '', story: tier === 'buy' ? E.story(pn, data, r.symbol) : null, stuck: !!r.stuck, reasons: E.reasons(r), tier: tier }; };
@@ -150,7 +152,7 @@ VST.auth.guard().then(function (ctx) {
     $('dly-note').textContent = 'Lọc lúc ' + clock(new Date()) + ' trên ' + res.scanned + ' mã đủ thanh khoản' +
       (res.t ? ', phiên ' + fmtDay(res.t) : '') + '. ' +
       (live ? 'Phiên đang diễn ra: khối lượng đã quy ra ước tính cả phiên. ' : 'Theo giá đóng cửa phiên gần nhất. ') +
-      (res.buy ? res.buy + ' mã đạt điểm mua' + (res.buy > buyN ? ', hiện ' + buyN + ' mã điểm cao nhất.' : '.') + (buyN > 1 ? ' Khi đo, các mã không ghi Để sau ngang nhau, chọn mã nào cũng được.' : '')
+      (res.buy ? res.buy + ' mã đạt điểm mua' + (res.buy > buyN ? ', hiện ' + buyN + ' mã điểm cao nhất.' : '.') + (buyN > 1 ? ' Xem trước mã ghi Lãi quý tăng nhanh dần, để sau mã ghi Để sau; các mã còn lại ngang nhau.' : '')
         : 'Chưa mã nào đạt đủ điều kiện điểm mua.') +
       (res.watch ? ' ' + res.watch + ' mã theo dõi, hiện ' + (res.picks.length - buyN) + ' mã ở cuối bảng.' : '');
     state.picks = res.picks;
@@ -218,7 +220,7 @@ VST.auth.guard().then(function (ctx) {
     return ' <span class="dly-tag" title="' + esc('Cũng báo mua trong 3 phiên: ' + l.map((id) => VST.backtest.STRATEGIES[id].name).join(', ') + '. Đo từ 2022 ở mã từ 80 điểm: có từ 2 chiến lược cùng báo thì lãi ' + g(A.two[1]) + ' mỗi năm, không chiến lược nào báo thì ' + g(A.none[1]) + '. Nhưng đã bỏ nhóm để sau thì khác biệt này gần như mất, chỉ hơn ở 5/13 năm.') + '">' + l.length + ' chiến lược cùng báo</span>';
   }
   // Sự kiện sắp tới, bị nhắc nhở (js/corp-events.js); tải xong sau danh sách thì vẽ lại.
-  const evTag = (s) => (VST.corpEvents ? VST.corpEvents.tags(s) : '');
+  const evTag = (s) => (VST.earnings ? VST.earnings.tag(s) : '') + (VST.corpEvents ? VST.corpEvents.tags(s) : '');
   function renderRows(picks) {
     if (!picks || !picks.length) return;
     const seen = markSeen(picks);
@@ -317,7 +319,7 @@ VST.auth.guard().then(function (ctx) {
   // Cách dùng điểm mua, gom các kết quả đo thành việc cần làm (E.SLOTS, E.TAKE, E.SWAP); đứng đầu phần chi tiết của "Đo trên giá thật".
   function rulesHtml() {
     const sg = (v) => '<span class="' + (v > 0.05 ? 'up' : v < -0.05 ? 'down' : 'ref') + '">' + (v > 0.05 ? '+' : v < -0.05 ? '−' : '') + num(Math.abs(v), 1) + '%</span>';
-    return '<p><b>Mua mã nào:</b> mã không ghi Để sau; các mã đó khi đo ngang nhau. ' + esc(E.foreignText) + '</p>' +
+    return '<p><b>Mua mã nào:</b> mã không ghi Để sau, xem trước mã ghi Lãi quý tăng nhanh dần (lãi quý mới nhất tăng so cùng kỳ, và tăng nhanh hơn quý trước). Danh mục thử chỉ mua mã đó lãi ' + sg(VST.earnings.FACT.acc.port[0]) + ' | ' + sg(VST.earnings.FACT.acc.port[1]) + ' mỗi năm từ 2014 | từ 2022, các điểm mua còn lại ' + sg(VST.earnings.FACT.rest.port[0]) + ' | ' + sg(VST.earnings.FACT.rest.port[1]) + '. Mã lãi quý giảm trên 20% thì nên tránh: ' + sg(VST.earnings.FACT.drop.port[0]) + ' | ' + sg(VST.earnings.FACT.drop.port[1]) + '. ' + esc(E.foreignText) + '</p>' +
       '<p><b>Nắm mấy mã:</b> ' + esc(E.slotsText) + '</p>' +
       '<p><b>Mua một lần hay từng phần:</b> ' + esc(E.pyrText) + '</p>' +
       '<p><b>Chốt lời, cắt lỗ:</b> ' + esc(E.takeText) + '</p>' +
