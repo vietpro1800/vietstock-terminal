@@ -7379,3 +7379,9 @@ html.srv-open, html.srv-open body { overflow: hidden; }
 
 /* Phái sinh: nút Ghi lệnh trong máy tính Lãi lỗ */
 .fup-log { margin-top: 8px; }
+
+/* Đọc báo: mã theo dõi / đang nắm được nhắc trong tin */
+.rd-syms { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 12px 10px; }
+.rd-sym { border: 1px solid var(--border); border-radius: 999px; background: none; color: var(--accent); font: inherit; font-size: 11px; font-weight: 600; line-height: 20px; padding: 0 8px; cursor: pointer; }
+.rd-sym:hover { background: var(--bg-hover); }
+.rd-sym.held { border-color: var(--accent); background: var(--bg-active); }
