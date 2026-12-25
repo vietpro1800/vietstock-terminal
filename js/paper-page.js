@@ -282,8 +282,8 @@ VST.auth.guard().then(function (ctx) {
       ' · ' + c.symbols.map(disp).join(', ') + ' · vốn ' + fmtMoney(c.capital) + ' · từ ' + fmtDate(paper.dateToTime(c.start));
   }
 
-  function renderStats(s) {
-    const items = [
+  function statItems(s) {
+    return [
       ['Giá trị danh mục', fmtMoney(s.nav), ''],
       ['Lãi/lỗ', fmtSigned(s.pnl) + ' (' + fmtPct(s.pnlPct) + ')', cls(s.pnl)],
       ['Đã chốt', fmtSigned(s.realized), cls(s.realized)],
@@ -293,6 +293,9 @@ VST.auth.guard().then(function (ctx) {
       [BENCH_NAME + ' cùng kỳ', s.benchPct == null ? '–' : fmtPct(s.benchPct), s.benchPct == null ? '' : cls(s.benchPct)],
       ['Lệnh đã đóng', s.trades.length + (s.winRate == null ? '' : ' · thắng ' + fmtNum(s.winRate * 100, 0, 0) + '%'), ''],
     ];
+  }
+  function renderStats(s) {
+    const items = statItems(s);
     $('pp-stats').innerHTML = items.map((x) =>
       '<div class="pp-stat"><span>' + esc(x[0]) + '</span><b class="' + x[2] + '">' + esc(x[1]) + '</b></div>').join('');
   }
@@ -406,6 +409,21 @@ VST.auth.guard().then(function (ctx) {
       '<th class="num">Cả năm</th></tr></thead><tbody>' +
       years.slice().reverse().map((y) => '<tr><td>' + y.year + '</td>' + y.months.map((v) => cell(v)).join('') +
         cell(y.total, ' pp-m-total') + '</tr>').join('') + '</tbody>';
+  }
+
+  // Báo cáo 1 trang của danh mục đang xem (js/paper-report.js qua khung js/symbol-report-view.js).
+  function openReport() {
+    const p = byId(state.selected);
+    if (!p || !VST.symbolReportView) return;
+    VST.symbolReportView.open('danh mục ' + p.name, async function () {
+      const sim = state.sims[p.id];
+      if (!sim || !p.config) return null;
+      const s = paper.summarize(sim, state.prices), nav = s.equity.slice();
+      if (nav.length && s.positions.length) nav[nav.length - 1] = { time: nav[nav.length - 1].time, value: s.nav };
+      return { name: p.name, desc: describe(p.config), stats: statItems(s), nav: nav, bench: s.bench, capital: s.capital, benchName: BENCH_NAME,
+        positions: s.positions, trades: s.trades, years: bt.monthlyReturns(s.equity), reasons: REASONS, created: Math.floor(Date.now() / 1000),
+        fmt: { money: fmtMoney, signed: fmtSigned, pct: fmtPct, short: fmtMoneyShort, date: fmtDate, qty: fmtQty, sym: disp, price: (v) => fmtNum(v, 2, 2) } };
+    }, { script: 'paper-report.js', api: 'paperReport', file: 'DanhMuc', empty: 'Danh mục chưa mô phỏng xong. Chờ tải giá rồi thử lại.' });
   }
 
   // Tải lịch sử giao dịch đã đóng + vị thế đang nắm của danh mục đang xem (CSV, mở bằng Excel / Google Sheets).
@@ -672,6 +690,7 @@ VST.auth.guard().then(function (ctx) {
       if (b) select(Number(b.dataset.id));
     });
     $('pp-edit').addEventListener('click', function () { openForm(state.selected, true); });
+    $('pp-report').addEventListener('click', openReport);
     $('pp-delete').addEventListener('click', remove);
     $('pp-reload').addEventListener('click', function () { if (state.selected) refresh(state.selected, true); });
     $('pp-export').addEventListener('click', exportTrades);
