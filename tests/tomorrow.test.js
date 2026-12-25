@@ -69,6 +69,8 @@
     const s = r.find(function (x) { return x.id === 'squeeze'; });
     ok(s.score >= 50 && s.score <= 100, 'điểm ' + s.score);
     ok(s.reasons.some(function (x) { return /Nền 15 phiên/.test(x); }), 'có lý do nền');
+    // Mức vượt nền = đỉnh 15 phiên trước (cao nhất 14,15 × 1,004 = 14,2066), để đặt cảnh báo giá.
+    ok(Math.abs(s.level - 14.15 * 1.004) < 1e-9, 'mức đỉnh nền ' + s.level);
     // Vượt đỉnh nền ngay phiên cuối → không còn là "chờ nổ" (thuộc tab Hôm nay).
     const rows2 = rows.slice(0, -1).concat([[14.6, 3e6, 14.65, 14.0]]);
     ok(ids(T.evaluate(series(rows2), rows2.length - 1, 'hose')).indexOf('squeeze') < 0, 'đã vượt nền');
@@ -148,6 +150,7 @@
     eq(sq.picks[0].symbol, 'AAA', 'cùng điểm, cùng GTGD → theo tên');
     eq(sq.picks[0].sector, 'Thép');
     ok(Array.isArray(sq.picks[0].also), 'có danh sách tiêu chí khác');
+    ok(sq.picks[0].level > 0, 'có mức vượt nền');
   });
 
   test('replay: mỗi tiêu chí có thống kê, lệnh mua mở cửa phiên sau', function () {

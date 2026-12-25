@@ -119,7 +119,7 @@
         const r = ['Nền 15 phiên biên độ ' + pc(depth), '5 phiên gần nhất chỉ dao động ' + pc(tight5),
           'KL 5 phiên bằng ' + Math.round(dry * 100) + '% TB 50 phiên', 'Cách đỉnh nền ' + pc(gap)];
         if (nearTop) r.push('Nền nằm sát đỉnh 6 tháng');
-        return { score: Math.round(s), reasons: r };
+        return { score: Math.round(s), reasons: r, level: f.prevHi15 }; // level: đỉnh nền, vượt mức này là nổ
       },
     },
     {
@@ -158,6 +158,7 @@
         return {
           score: Math.round(s), reasons: ['Nền 20 phiên biên độ ' + pc(flat), 'Cách đỉnh 6 tháng ' + pc(1 - f.close / f.hi120),
             'KL ngày tăng gấp ' + n1(Math.min(f.upDown, 9)) + ' lần ngày giảm'].concat(f.ma20 > f.ma50 ? ['MA20 trên MA50, MA50 đi lên'] : ['MA50 đi lên']),
+          level: f.prevHi20,
         };
       },
     },
@@ -193,7 +194,7 @@
     const out = [];
     SETUPS.forEach(function (st) {
       const r = st.test(f);
-      if (r) out.push({ id: st.id, score: Math.max(0, Math.min(100, r.score)), reasons: r.reasons });
+      if (r) out.push(Object.assign({ id: st.id, score: Math.max(0, Math.min(100, r.score)), reasons: r.reasons }, r.level > 0 ? { level: r.level } : {}));
     });
     return out;
   }
@@ -223,7 +224,7 @@
       res.forEach(function (r) {
         lists[r.id].push({
           symbol: s, sector: sectorOf(s) || '', price: bars[i].close, change: bars[i].close / bars[i - 1].close - 1,
-          value: barValue(bars[i]), score: r.score, reasons: r.reasons,
+          value: barValue(bars[i]), score: r.score, reasons: r.reasons, level: r.level || null,
           also: res.filter(function (x) { return x.id !== r.id; }).map(function (x) { return x.id; }),
         });
       });
