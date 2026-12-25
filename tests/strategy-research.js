@@ -249,18 +249,33 @@
     }
     await tick();
     log('mỗi ô: số phiên × mã, hơn rổ % sau 3 / 5 / 10 / 20 phiên (t của 10 phiên), lãi thô 10 phiên %, tỷ lệ tăng sau 10 phiên; học | kiểm chứng; năm dương');
+    // r.x = [[lãi, lỗ, giữ], …]: chạy thử thành lệnh thật (tối đa r.top mã điểm cao nhất mỗi phiên, mỗi mã một lệnh một lúc), sau phí.
+    const sim = async function (R, hit) {
+      const by = new Map(); hit.forEach((r) => { const d = T.D[r]; if (!by.has(d)) by.set(d, []); by.get(d).push(r); });
+      const days = Array.from(by.keys()).sort((p, q) => p - q);
+      for (const e of R.x) {
+        const ex = { tp: e[0], sl: e[1], hold: e[2] }, busy = {}, l = [];
+        days.forEach((d) => by.get(d).sort((p, q) => pr[q] - pr[p]).slice(0, R.top || 10).forEach((r) => {
+          const si = T.S[r]; if (busy[si] > d) return; const x = P.S[P.syms[si]], t = A.trade(P, x, T.I[r], ex); if (!t) return; busy[si] = day(x.bars[t.m].time); l.push(t);
+        }));
+        const a = A.split(l, opts.cut); log('   lệnh ' + JSON.stringify(e) + ' | ' + A.row(a[0]) + ' | ' + A.row(a[1])); await tick();
+      }
+    };
     for (const R of opts.rows || []) {
-      const acc = [0, 1].map(() => ({ n: 0, y: T.H.map(() => [0, 0]), a: [0, 0, 0], d: new Map() })), yr = {};
+      const hit = [];
+      const acc = [0, 1].map(() => ({ n: 0, y: T.H.map(() => [0, 0]), a: [0, 0, 0], d: new Map(), c: T.H.map(() => [0, 0]) })), yr = {};
       for (let r = 0; r < n; r++) {
         let ok = true; for (const c of R.c) { const v = X[c[0]][r]; if (!(v >= c[1] && v < c[2])) { ok = false; break; } }
         if (!ok) continue;
+        if (R.x) hit.push(r);
         const a = acc[T.D[r] * 86400 >= opts.cut ? 1 : 0]; a.n++;
-        T.H.forEach((h, z) => { const v = T.Y[z][r]; if (isFinite(v)) { a.y[z][0]++; a.y[z][1] += v; } });
+        T.H.forEach((h, z) => { const v = T.Y[z][r]; if (isFinite(v)) { a.y[z][0]++; a.y[z][1] += v; } const u = T.YC[z][r]; if (isFinite(u)) { a.c[z][0]++; a.c[z][1] += u; } });
         if (isFinite(X.abs[r])) { a.a[0]++; a.a[1] += X.abs[r]; if (X.abs[r] > 0) a.a[2]++; }
         const v = T.Y[2][r]; if (isFinite(v)) { const w = Math.floor((T.D[r] + 3) / 14); if (!a.d.has(w)) a.d.set(w, []); a.d.get(w).push(v); const y = new Date(T.D[r] * 86400000).getUTCFullYear(); (yr[y] = yr[y] || []).push(v); }
       }
-      log(R.n + ' | ' + acc.map((a) => a.n + ' ' + a.y.map((c) => pc(c[1] / Math.max(1, c[0]))).join('/') + ' (t' + f1(A.tstat(Array.from(a.d.values()).map(mean))) + ') ' + pc(a.a[1] / Math.max(1, a.a[0])) + ' ' + Math.round(100 * a.a[2] / Math.max(1, a.a[0])) + '%').join(' | ') + ' | ' + Object.keys(yr).filter((y) => mean(yr[y]) > 0).length + '/' + Object.keys(yr).length);
+      log(R.n + ' | ' + acc.map((a) => a.n + ' ' + a.y.map((c) => pc(c[1] / Math.max(1, c[0]))).join('/') + ' (t' + f1(A.tstat(Array.from(a.d.values()).map(mean))) + ') ' + pc(a.a[1] / Math.max(1, a.a[0])) + ' ' + Math.round(100 * a.a[2] / Math.max(1, a.a[0])) + '%').join(' | ') + ' | ' + Object.keys(yr).filter((y) => mean(yr[y]) > 0).length + '/' + Object.keys(yr).length + (opts.close ? ' | mua giá đóng cửa: ' + acc.map((a) => a.c.map((c) => pc(c[1] / Math.max(1, c[0]))).join('/')).join(' | ') : ''));
       await tick();
+      if (R.x) await sim(R, hit);
     }
   };
   A.scoreOf = scoreOf;
