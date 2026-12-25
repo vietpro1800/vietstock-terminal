@@ -7316,3 +7316,4 @@ i.jn-al-cash { background: repeating-linear-gradient(45deg, transparent 0 4px, r
 .tmr-alert { margin-left: 4px; padding: 1px 8px; border: 1px solid var(--border); border-radius: 999px; background: none; color: var(--accent); font: inherit; font-size: var(--fs-xs); cursor: pointer; white-space: nowrap; }
 .tmr-alert:hover:not(:disabled) { border-color: var(--accent); }
 .tmr-alert:disabled { color: var(--text-dim); cursor: default; }
+.shell-bell-perm { margin: 8px 0 2px !important; padding-top: 8px; border-top: 1px solid var(--border); font-size: var(--fs-xs) !important; }
