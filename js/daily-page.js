@@ -223,8 +223,8 @@ VST.auth.guard().then(function (ctx) {
     const r = D.replay(data, exchangeOf, { from: from, index: indexBars, slippage: 0.001 });
     const p = D.BUY;
     if (!r.trades) {
-      el.innerHTML = '<b>Kiểm chứng luật:</b> chưa có lệnh nào đã đóng trong ' + (dcfg.checkSessions || 120) + ' phiên gần đây để đánh giá.';
-      el.className = 'qt-verdict qt-v-few';
+      el.innerHTML = '<summary><b>Kiểm chứng luật:</b> chưa có lệnh nào đã đóng trong ' + (dcfg.checkSessions || 120) + ' phiên gần đây để đánh giá.</summary>';
+      el.className = 'qt-verdict tmr-check qt-v-few';
       el.hidden = false;
       return;
     }
@@ -244,8 +244,12 @@ VST.auth.guard().then(function (ctx) {
       '<span class="dim">Cách tính: mua giá mở cửa phiên sau tín hiệu (+0,1% trượt giá), bán giá đóng cửa khi lãi ' + num(p.takeProfit * 100, 0) + '% / lỗ ' +
         num(p.stopLoss * 100, 0) + '% / giữ đủ ' + p.maxHold + ' phiên, sớm nhất T+2, đã trừ phí 0,15% mỗi chiều và thuế 0,1%. Rổ mã là mã thanh khoản hôm nay nên kết quả có thể đẹp hơn thực tế.</span>',
     ];
-    el.innerHTML = parts.join(' ');
-    el.className = 'qt-verdict ' + (good ? 'qt-v-ok' : bad ? 'qt-v-error' : 'qt-v-few');
+    // Dòng tóm tắt luôn hiện (kết luận + số chính); chi tiết bấm để mở. Màn rộng mở sẵn như trước, điện thoại thu gọn cho danh sách lên trên.
+    const verdict = good ? 'luật đang có lợi thế' : bad ? '<b>luật đang không hiệu quả</b>' : 'kết quả chưa rõ ràng';
+    const wasOpen = el.dataset.ready ? el.open : !(window.matchMedia && window.matchMedia('(max-width: 899px)').matches);
+    el.innerHTML = '<summary><b>Kiểm chứng ' + (dcfg.checkSessions || 120) + ' phiên gần đây:</b> ' + r.trades + ' lệnh, thắng ' + num(r.winRate * 100, 0) + '%, TB ' + pct(r.avgRet) + ' · ' + verdict + '</summary><p>' + parts.join(' ') + '</p>';
+    el.open = wasOpen; el.dataset.ready = '1';
+    el.className = 'qt-verdict tmr-check ' + (good ? 'qt-v-ok' : bad ? 'qt-v-error' : 'qt-v-few');
     el.hidden = false;
     // Lịch sử của luật trên từng mã đang hiện: số lần báo mua trong các phiên kiểm chứng và lãi TB sau phí.
     const by = {};
