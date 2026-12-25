@@ -76,6 +76,17 @@ test('openCheck: điểm mua phiên trước, mở cửa cao quá 0,5% thì bỏ
   day.forEach((r) => { r.kind = null; }); eq(E.openCheck(pn, d), null);
 });
 
+test('ledger: mua giá mở cửa phiên sau, bán theo luật, đang giữ thì không mua thêm', () => {
+  const d = market(), pn = E.panel(d, () => '', { sessions: 21 }); pn.days.forEach((x) => pn.at.get(x).forEach((r) => { r.kind = null; r.score = 90; }));
+  const set = (i, s, o) => Object.assign(pn.at.get(pn.days[i]).get(s), o), b = d.bars.M03, n = b.length, i0 = n - 21;
+  set(2, 'M03', { kind: 'brk' }); set(4, 'M03', { kind: 'brk' }); set(8, 'M03', { score: 60 }); set(15, 'M04', { kind: 'retest' }); set(20, 'M05', { kind: 'brk' });
+  const l = E.ledger(pn, d, { sessions: 20 }), m3 = l.filter((x) => x.symbol === 'M03'), m4 = l.find((x) => x.symbol === 'M04');
+  eq(m3.length, 1); eq([m3[0].open, m3[0].days, m3[0].why], [false, 6, 'điểm 60, dưới 70']);
+  ok(Math.abs(m3[0].ret - (b[i0 + 9].open / b[i0 + 3].open * (0.999 * 0.9975) / (1.001 * 1.0015) - 1)) < 1e-12); eq(m3[0].outT, b[i0 + 9].time);
+  ok(m4 ? m4.open && m4.days === 5 && isFinite(m4.mkt) : true, 'còn giữ'); ok(!l.some((x) => x.symbol === 'M05'), 'báo phiên cuối thì chưa mua');
+  set(20, 'M03', { score: 50, kind: null }); set(17, 'M03', { kind: 'brk' }); ok(E.ledger(pn, d, { sessions: 20 }).some((x) => x.symbol === 'M03' && x.soon && x.open), 'chạm luật phiên cuối');
+});
+
 test('recent: trung bình cả rổ hơn mức chung = 0, đủ số lượt', () => {
   const d = market(), pn = E.panel(d, () => '', { sessions: 31 }), r = E.recent(pn, d, 10, (x) => (x.score >= 80 ? ['top'] : []));
   ok(Math.abs(r.all.ex) < 1e-12); eq(r.all.n, 30 * 21); ok(r.top.n > 0 && r.top.ex > 0, 'mã êm đi lên hơn mức chung');

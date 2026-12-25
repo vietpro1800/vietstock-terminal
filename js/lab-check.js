@@ -96,7 +96,7 @@
     // Lãi thật mỗi lệnh theo số phiên giữ, đo trên cả thị trường.
     function holdCard(kind) {
       const l = E.holdRows(kind), c = function (v) { return '<td class="' + (v > 0.05 ? 'up' : v < -0.05 ? 'down' : '') + '">' + F.signed(v / 100, 1) + '</td>'; };
-      return '<div class="panel lab-card"><div class="lab-head"><h2>Mua điểm này thì giữ bao lâu?</h2></div><div class="table-scroll"><table class="lab-table"><thead><tr><th>Lãi TB mỗi lệnh sau phí</th>' + l.map(function (r) { return '<th>' + r.n + ' phiên</th>'; }).join('') + '</tr></thead><tbody><tr><td>2014–2021</td>' + l.map(function (r) { return c(r.a); }).join('') + '</tr><tr><td>2022–2026</td>' + l.map(function (r) { return c(r.b); }).join('') + '</tr></tbody></table></div><p class="lab-note">Đo trên mọi mã đủ thanh khoản, mua giá mở cửa phiên sau, đã trừ trượt giá, phí, thuế. Từ 2022 giữ đúng một số phiên rồi bán thì đều lỗ, nên bán theo luật ở bảng dưới.</p>' + sellTable(kind) + '</div>';
+      return '<div class="panel lab-card"><div class="lab-head"><h2>Mua điểm này thì giữ bao lâu?</h2></div><div class="table-scroll"><table class="lab-table"><thead><tr><th>Lãi TB mỗi lệnh sau phí</th>' + l.map(function (r) { return '<th>' + r.n + ' phiên</th>'; }).join('') + '</tr></thead><tbody><tr><td>2014–2021</td>' + l.map(function (r) { return c(r.a); }).join('') + '</tr><tr><td>2022–2026</td>' + l.map(function (r) { return c(r.b); }).join('') + '</tr></tbody></table></div><p class="lab-note">Đo trên mọi mã đủ thanh khoản, mua giá mở cửa phiên sau, đã trừ trượt giá, phí, thuế. Từ 2022 giữ đúng một số phiên rồi bán thì lỗ hoặc hòa, nên bán theo luật ở bảng dưới.</p>' + sellTable(kind) + '</div>';
     }
 
     // Cách bán sau điểm mua, chạy thử cả danh mục (E.SELL).

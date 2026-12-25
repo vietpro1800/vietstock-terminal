@@ -70,7 +70,7 @@ VST.auth.guard().then(function (ctx) {
   }
   $('dly-picks').addEventListener('click', openSymbol);
   if (VST.journalHolds && VST.journalHolds.onChange) VST.journalHolds.onChange(() => renderSell());
-  ['dly-chase', 'dly-open', 'dly-sell'].forEach((id) => { if ($(id)) $(id).addEventListener('click', (e) => { const b = e.target.closest('[data-sym]'); if (b) VST.nav.open('overview.html?symbol=' + encodeURIComponent(b.dataset.sym)); }); });
+  ['dly-chase', 'dly-open', 'dly-sell', 'dly-led'].forEach((id) => { if ($(id)) $(id).addEventListener('click', (e) => { const b = e.target.closest('[data-sym]'); if (b) VST.nav.open('overview.html?symbol=' + encodeURIComponent(b.dataset.sym)); }); });
   $('dly-picks').addEventListener('keydown', (e) => { if (e.key === 'Enter') openSymbol(e); });
 
   if (shown()) refresh();
@@ -123,7 +123,7 @@ VST.auth.guard().then(function (ctx) {
       renderMarket(ms);
       renderFollow(res, loaded);
       renderOpen(live ? E.openCheck(pn, data) : null);
-      state.sellCtx = { pn: pn, data: data, live: live }; renderSell();
+      state.sellCtx = { pn: pn, data: data, live: live }; renderSell(); renderLedger(pn, data);
       renderCheck(E.recent(pn, data, H, (r) => E.isBuy(r.kind) ? [r.kind, 'buy'] : r.kind ? [r.kind] : []));
       setStatus('ok', 'Đã lọc lúc ' + clock(new Date()));
     } catch (e) {
@@ -251,6 +251,22 @@ VST.auth.guard().then(function (ctx) {
     const one = (x) => '<button type="button" class="dly-sym" data-sym="' + esc(x.s) + '">' + esc(x.s) + '</button>' + (x.why ? ' (' + esc(x.why) + ')' : '');
     el.innerHTML = 'Mã đang nắm: ' + (l.length ? '<b class="down">chạm luật bán</b> ' + l.map(one).join(', ') : '') + (l.length && keep.length ? '; ' : '') + (keep.length ? '<b class="up">còn giữ được</b> ' + keep.map(one).join(', ') : '') +
       '. <span class="dim">Luật đo tốt nhất: bán khi điểm dưới ' + E.SELL.score + ' hoặc lỗ hơn 7%' + (c.live ? ', xét theo giá đóng cửa nên đợi cuối phiên' : '') + '.</span>';
+  }
+
+  // Sổ điểm mua 60 phiên gần đây (E.ledger): mã nào mua theo web mà luật bán vẫn cho giữ, mã nào đã bán, lãi lỗ ra sao. Không nêu mức giá.
+  function renderLedger(pn, data) {
+    const el = $('dly-led'); if (!el) return;
+    const N = dcfg.checkSessions, l = E.ledger(pn, data, { sessions: N, top: dcfg.maxPicks, ceil: (s, g) => { const x = exchangeOf(s); return g >= (x === 'HNX' ? 0.095 : x === 'UPCOM' ? 0.14 : 0.066); } });
+    el.hidden = !l.length; if (!l.length) return;
+    const open = l.filter((x) => x.open), hold = open.filter((x) => !x.soon), done = l.filter((x) => !x.open), avg = (a, k) => a.reduce((t, x) => t + (x[k] || 0), 0) / a.length, was = el.open;
+    const cell = (v) => '<td class="num ' + (v > 0 ? 'up' : v < 0 ? 'down' : '') + '">' + pct(v) + '</td>';
+    el.innerHTML = '<summary><b>Điểm mua cũ còn giữ được:</b> ' + (hold.length ? hold.slice(0, 12).map((x) => esc(x.symbol)).join(', ') + (hold.length > 12 ? ' và ' + (hold.length - 12) + ' mã khác' : '') : 'không có mã nào') +
+      '. ' + N + ' phiên qua, ' + l.length + ' lần mua theo web lãi trung bình ' + pct(avg(l, 'ret')) + ' sau phí, cả rổ cùng lúc đó ' + pct(avg(l, 'mkt')) + '</summary>' +
+      '<div class="dly-led-box"><table class="pp-table"><thead><tr><th>Mã</th><th>Ngày báo</th><th>Loại</th><th class="num">Lãi lỗ sau phí</th><th class="num">Cả rổ</th><th class="num">Số phiên</th><th class="num">Điểm nay</th><th>Trạng thái</th></tr></thead><tbody>' +
+      l.map((x) => '<tr><td class="sym"><button type="button" class="dly-sym" data-sym="' + esc(x.symbol) + '">' + esc(x.symbol) + '</button></td><td>' + fmtDay(x.t).slice(0, 5) + '</td><td>' + esc(E.KINDS[x.kind].short) + '</td>' + cell(x.ret) + cell(x.mkt) + '<td class="num">' + x.days + '</td><td class="num">' + (x.score == null ? '–' : x.score) + '</td><td class="dly-led-st">' +
+        (x.soon ? '<b class="down">Chạm luật bán</b> (' + esc(x.why) + ')' : x.open ? '<b class="up">Còn giữ</b>' : 'Đã bán ' + fmtDay(x.outT).slice(0, 5) + ' (' + esc(x.why) + ')') + '</td></tr>').join('') + '</tbody></table></div>' +
+      '<p class="dim">Tính lại từ giá, không phải lệnh thật: mỗi phiên mua tối đa ' + dcfg.maxPicks + ' mã điểm cao nhất ở giá mở cửa phiên sau, bán khi điểm dưới ' + E.SELL.score + ' hoặc lỗ hơn 7%.' + (done.length ? ' ' + done.length + ' lần đã bán, ' + done.filter((x) => x.ret > 0).length + ' lần có lãi.' : '') + '</p>';
+    el.open = was;
   }
 
   function renderOpen(o) {

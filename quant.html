@@ -4,19 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20271046"></script>
-  <script src="js/clock.js?v=20271046"></script>
-  <script src="js/pane-max.js?v=20271046"></script>
-  <script src="js/tips.js?v=20271046"></script>
-  <script src="js/tab-keys.js?v=20271046"></script>
-  <script src="js/sort-keys.js?v=20271046"></script>
-  <script src="js/sym-menu.js?v=20271046"></script>
+  <script src="js/theme.js?v=20271047"></script>
+  <script src="js/clock.js?v=20271047"></script>
+  <script src="js/pane-max.js?v=20271047"></script>
+  <script src="js/tips.js?v=20271047"></script>
+  <script src="js/tab-keys.js?v=20271047"></script>
+  <script src="js/sort-keys.js?v=20271047"></script>
+  <script src="js/sym-menu.js?v=20271047"></script>
   <title>Quant · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20271046">
+  <link rel="stylesheet" href="css/style.css?v=20271047">
 </head>
 <body class="fitpage-2xl">
   <header class="topbar">
@@ -572,6 +572,7 @@
         <p id="dly-open" class="small dly-chase" hidden></p>
         <p id="dly-chase" class="small dly-chase" hidden></p>
         <p id="dly-prev" class="small tmr-prev" hidden></p>
+        <details id="dly-led" class="qt-verdict tmr-check" hidden></details>
         <details id="dly-check" class="qt-verdict tmr-check" hidden></details>
         <div class="pp-table-wrap fit-grow">
           <table class="pp-table dly-table fit-sticky">
@@ -620,7 +621,7 @@
         </div>
         <p class="form-hint">Lọc trên các mã thanh khoản theo giá đóng cửa phiên đã chốt gần nhất (trong giờ giao dịch bỏ qua phiên đang chạy),
           để chuẩn bị cho phiên kế tiếp. Chỉ giữ mã có điểm từ 50; thẻ xanh là mã điểm từ 80, nhóm có
-          lợi thế rõ nhất khi đo trên giá thật. Kết quả đo tính theo mua giá mở cửa phiên kế tiếp. Mã vượt nền ngay phiên vừa chốt nằm ở tab Hôm nay. Bấm mã để xem tổng quan mã.</p>
+          lợi thế rõ nhất khi đo trên giá thật. Kết quả đo tính theo mua giá mở cửa phiên kế tiếp. Bấm mã để xem tổng quan mã.</p>
       </section>
       <p class="bt-disclaimer dly-disc" role="note">Dữ liệu: nến ngày VNDirect (dchart). Chỉ mang tính tham khảo, không phải khuyến nghị đầu tư.</p>
     </div>
@@ -736,31 +737,31 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
   <script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
-  <script src="js/config.js?v=20271046"></script>
-  <script src="js/watch-store.js?v=20271046"></script>
-  <script src="js/exchanges.js?v=20271046"></script>
-  <script src="js/universe.js?v=20271046"></script>
-  <script src="js/auth.js?v=20271046"></script>
-  <script src="js/data.js?v=20271046"></script>
-  <script src="js/indicators.js?v=20271046"></script>
-  <script src="js/edge.js?v=20271046"></script>
-  <script src="js/backtest.js?v=20271046"></script>
-  <script src="js/strategy-facts.js?v=20271046"></script>
-  <script src="js/paper.js?v=20271046"></script>
-  <script src="js/quant.js?v=20271046"></script>
-  <script src="js/quant-page.js?v=20271046"></script>
-  <script src="js/signals.js?v=20271046"></script>
-  <script src="js/price-alerts.js?v=20271046"></script>
-  <script src="js/journal-holds.js?v=20271046"></script>
-  <script src="js/signals-page.js?v=20271046"></script>
-  <script src="js/board.js?v=20271046"></script>
-  <script src="js/scan.js?v=20271046"></script>
-  <script src="js/scan-page.js?v=20271046"></script>
-  <script src="js/daily.js?v=20271046"></script>
-  <script src="js/edge-data.js?v=20271046"></script>
-  <script src="js/daily-page.js?v=20271046"></script>
-  <script src="js/market-clock.js?v=20271046"></script>
-  <script src="js/tomorrow.js?v=20271046"></script>
-  <script src="js/tomorrow-page.js?v=20271046"></script>
+  <script src="js/config.js?v=20271047"></script>
+  <script src="js/watch-store.js?v=20271047"></script>
+  <script src="js/exchanges.js?v=20271047"></script>
+  <script src="js/universe.js?v=20271047"></script>
+  <script src="js/auth.js?v=20271047"></script>
+  <script src="js/data.js?v=20271047"></script>
+  <script src="js/indicators.js?v=20271047"></script>
+  <script src="js/edge.js?v=20271047"></script>
+  <script src="js/backtest.js?v=20271047"></script>
+  <script src="js/strategy-facts.js?v=20271047"></script>
+  <script src="js/paper.js?v=20271047"></script>
+  <script src="js/quant.js?v=20271047"></script>
+  <script src="js/quant-page.js?v=20271047"></script>
+  <script src="js/signals.js?v=20271047"></script>
+  <script src="js/price-alerts.js?v=20271047"></script>
+  <script src="js/journal-holds.js?v=20271047"></script>
+  <script src="js/signals-page.js?v=20271047"></script>
+  <script src="js/board.js?v=20271047"></script>
+  <script src="js/scan.js?v=20271047"></script>
+  <script src="js/scan-page.js?v=20271047"></script>
+  <script src="js/daily.js?v=20271047"></script>
+  <script src="js/edge-data.js?v=20271047"></script>
+  <script src="js/daily-page.js?v=20271047"></script>
+  <script src="js/market-clock.js?v=20271047"></script>
+  <script src="js/tomorrow.js?v=20271047"></script>
+  <script src="js/tomorrow-page.js?v=20271047"></script>
 </body>
 </html>

@@ -7081,7 +7081,7 @@ select.crs-in { flex-basis: 92px; width: 92px; }
   .dly-head { position: relative; }
   .dly-progress { position: absolute; left: 0; right: 0; bottom: -7px; max-width: none; }
   .dly-progress > span { display: none; }
-  #dly-note, #tmr-note, #tmr-check, #tmr-desc.is-all { order: 1; }
+  #dly-note, #dly-led, #tmr-note, #tmr-check, #tmr-desc.is-all { order: 1; }
   .dly-panel > .form-hint { order: 2; }
   .dly-table thead { display: none; }
   .dly-table, .dly-table tbody { display: block; }
@@ -7432,6 +7432,9 @@ html.srv-open, html.srv-open body { overflow: hidden; }
 .scan-runs { background: none; border: 1px solid var(--border); color: var(--text-dim); }
 .dly-seen { font-size: 11px; white-space: nowrap; }
 .dly-chase { margin: 0; }
+.dly-led-box { max-height: 300px; margin-top: var(--sp-2); overflow: auto; }
+.dly-led-box td { white-space: nowrap; }
+#dly-led summary { overflow-wrap: anywhere; }
 .dly-sym { padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
 .tmr-fact { font-weight: 400; }
 .qt-fact { margin-left: 4px; }
