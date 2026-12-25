@@ -128,8 +128,14 @@ window.VST = window.VST || {};
 
   // Mã hiển thị (cổ phiếu Mỹ lưu nội bộ khác mã gốc, ví dụ CATUS = CAT).
   // Tên công ty khi rê chuột vào mã (VST.companyNames, cổ phiếu VN).
-  function nameTip(sym) {
-    const n = VST.companyNames && VST.companyNames.get(sym);
+  // Kèm "Theo dõi từ dd/mm, giá +x%" khi biết ngày thêm mã vào danh mục (VST.watchStore.since / sinceRef, js/watch-store.js).
+  function nameTip(sym, bars) {
+    // Danh mục chỉ tải 15 phiên: thêm lâu hơn thì chỉ ghi ngày, không có %.
+    const WS = VST.watchStore, t = WS && WS.since ? WS.since()[sym] : 0, ref = t > 0 && WS.sinceRef && bars && bars.length ? WS.sinceRef(t, bars) : null;
+    const g = ref ? bars[bars.length - 1].close / ref.close - 1 : 0, d0 = new Date((t || 0) + 7 * 3600000);
+    const st = ref ? 'Theo dõi từ ' + ref.label + ', giá ' + (g > 0 ? '+' : g < 0 ? '−' : '') + Math.abs(g * 100).toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%'
+      : t > 0 ? 'Theo dõi từ ' + String(d0.getUTCDate()).padStart(2, '0') + '/' + String(d0.getUTCMonth() + 1).padStart(2, '0') + '/' + d0.getUTCFullYear() : '';
+    const cn = VST.companyNames && VST.companyNames.get(sym), n = [cn, st].filter(Boolean).join('\n');
     return n ? ' title="' + String(n).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])) + '"' : '';
   }
   function shownSym(sym) { return VST.assets && VST.assets.display ? VST.assets.display(sym) : sym; }
@@ -162,7 +168,7 @@ window.VST = window.VST || {};
     const cls = limitCls(sym, last.close, prev && prev.close, chg > 0 ? 'up' : chg < 0 ? 'down' : 'ref', last.time);
     const sign = chg > 0 ? '+' : '';
     return '<tr data-symbol="' + sym + '" data-i="' + (i || 0) + '" data-px="' + last.close + '" data-chg="' + chg + '" data-pct="' + pct + '">' +
-      '<td class="sym"' + nameTip(sym) + '>' + shownSym(sym) + heldMark(sym, last.close) + '</td>' +
+      '<td class="sym"' + nameTip(sym, bars) + '>' + shownSym(sym) + heldMark(sym, last.close) + '</td>' +
       '<td class="num ' + cls + '">' + VST.fmtPrice(last.close) + '</td>' +
       '<td class="num ' + cls + '">' + sign + VST.fmtPrice(chg) + '</td>' +
       '<td class="num ' + cls + '">' + sign + VST.fmtPct(pct) + '%</td>' +
