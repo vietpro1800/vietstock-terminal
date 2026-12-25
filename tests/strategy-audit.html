@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Soát chiến lược bằng giá thật</title>
+<!-- Trang cho người sửa code: chạy lại mọi chiến lược của Quant, luật Hôm nay và Mua gì ngày mai trên giá thật của VNDirect (từ 2013),
+     in số liệu dạng chữ. Mở trên trình duyệt thật (máy chủ không gọi được VNDirect), không cần đăng nhập, không đụng dữ liệu người dùng.
+     ?mode=load | strat | port | lib | daily | tomorrow | cand | feat (xem đầu tests/strategy-audit.js). -->
+<style>body{font:12px/1.45 monospace;background:#000;color:#ddd;padding:12px}pre{white-space:pre-wrap}</style>
+</head>
+<body>
+<pre id="out">Đang nạp…</pre>
+<script>
+// Nạp tuần tự, thêm số ngẫu nhiên để không dính bản cũ trong bộ nhớ đệm trình duyệt.
+(async function () {
+  const out = document.getElementById('out');
+  const files = ['config', 'exchanges', 'universe', 'indicators', 'backtest', 'quant', 'market-clock', 'daily', 'tomorrow'].map((f) => '../js/' + f + '.js').concat('strategy-audit.js');
+  for (const f of files) {
+    await new Promise((ok, no) => { const s = document.createElement('script'); s.src = f + '?a=' + Date.now(); s.onload = ok; s.onerror = () => no(new Error('Không nạp được ' + f)); document.body.appendChild(s); });
+  }
+  await VST.audit.page(out, new URLSearchParams(location.search));
+})().catch((e) => { document.getElementById('out').textContent += '\nLỖI ' + e.message; });
+</script>
+</body>
+</html>
