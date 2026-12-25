@@ -270,8 +270,8 @@ VST.auth.guard().then(function () {
     const v = lvOf(p);
     if (!v || !/^[A-Z0-9]{3}$/.test(p.symbol)) return '';
     const on = hasAlert(p.symbol, v);
-    return ' <button type="button" class="tmr-alert" data-alert="' + esc(p.symbol) + '" data-v="' + v + '"' + (on ? ' disabled' : '') + ' title="Báo (kèm âm báo) khi giá khớp lên từ ' + num(v, 2) + ', mức đỉnh nền">' +
-      (on ? 'Đã đặt báo vượt ' : 'Báo khi vượt ') + num(v, 2) + '</button>';
+    return ' <button type="button" class="tmr-alert" data-alert="' + esc(p.symbol) + '" data-v="' + v + '"' + (on ? ' disabled' : '') + ' title="Đặt cảnh báo giá: báo (kèm âm báo) khi giá vượt đỉnh nền. Xem và sửa ở tab Cảnh báo.">' +
+      (on ? 'Đã đặt báo vượt nền' : 'Báo khi vượt nền') + '</button>';
   }
   function addAlert(b) {
     const sym = b.dataset.alert, v = +b.dataset.v, list = paList();
@@ -282,7 +282,7 @@ VST.auth.guard().then(function () {
     try { localStorage.setItem(PA_KEY, JSON.stringify(list)); } catch (e) { b.textContent = 'Không lưu được'; return; }
     try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e) { /* bỏ qua */ }
     b.disabled = true;
-    b.textContent = 'Đã đặt báo vượt ' + num(v, 2);
+    b.textContent = 'Đã đặt báo vượt nền';
   }
   function openSymbol(e) {
     const ab = e.target.closest('[data-alert]');

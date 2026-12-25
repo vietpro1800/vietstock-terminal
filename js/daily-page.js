@@ -266,17 +266,14 @@ VST.auth.guard().then(function (ctx) {
     });
   }
 
-  // Ghi lệnh mua vào Nhật ký theo luật kiểm chứng của trang (chốt lời 6%, cắt lỗ 3% so với giá hiện tại; VST.daily.BUY).
+  // Ghi lệnh mua vào Nhật ký: chỉ điền mã và giá hiện tại (trang này không đưa vùng mua, cắt lỗ, chốt lời; chọn mức ở Nhật ký).
   function logBtn(p) {
     if (!VST.nav || !(p.price > 0) || !/^[A-Z0-9]{3}$/.test(p.symbol)) return '';
-    const B = VST.daily.BUY, r2 = (v) => Math.round(v * 100) / 100;
-    const st = r2(p.price * (1 - B.stopLoss)), tg = r2(p.price * (1 + B.takeProfit));
-    return ' <button type="button" class="tmr-alert" data-log="' + esc(p.symbol) + '" data-p="' + r2(p.price) + '" data-st="' + st + '" data-tg="' + tg + '" title="Mở Nhật ký lệnh, điền sẵn giá ' + num(p.price, 2) +
-      ', cắt lỗ ' + num(st, 2) + ' (−' + Math.round(B.stopLoss * 100) + '%), chốt lời ' + num(tg, 2) + ' (+' + Math.round(B.takeProfit * 100) + '%)">Ghi lệnh</button>';
+    return ' <button type="button" class="tmr-alert" data-log="' + esc(p.symbol) + '" data-p="' + Math.round(p.price * 100) / 100 + '" title="Mở Nhật ký lệnh, điền sẵn mã và giá hiện tại">Ghi lệnh</button>';
   }
   function openSymbol(e) {
     const lb = e.target.closest('[data-log]');
-    if (lb) { e.stopPropagation(); VST.nav.open('journal.html?symbol=' + encodeURIComponent(lb.dataset.log) + '&side=B&price=' + lb.dataset.p + '&stop=' + lb.dataset.st + '&target=' + lb.dataset.tg); return; }
+    if (lb) { e.stopPropagation(); VST.nav.open('journal.html?symbol=' + encodeURIComponent(lb.dataset.log) + '&side=B&price=' + lb.dataset.p); return; }
     const tr = e.target.closest('tr[data-sym]');
     if (tr) VST.nav.open('overview.html?symbol=' + encodeURIComponent(tr.dataset.sym));
   }
