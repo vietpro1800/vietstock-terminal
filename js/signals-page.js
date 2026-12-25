@@ -614,7 +614,7 @@ VST.auth.guard().then(function (ctx) {
       const sub = a.firedAt
         ? 'Đã báo lúc ' + fmtTime(a.firedAt) + ' · giá ' + fmtPx(a.symbol, a.firedPrice) + since(a, px)
         : ex ? 'Đã hết hạn ' + dm(a.until) + (px > 0 ? ' · giá hiện tại ' + fmtPx(a.symbol, px) : '')
-          : 'Đang chờ' + (a.until ? ' tới hết ' + dm(a.until) : '') + (px > 0 ? ' · giá hiện tại ' + fmtPx(a.symbol, px) + gap(a, px) : '');
+          : 'Đang chờ' + (a.until ? ' tới hết ' + dm(a.until) : '') + (a.created > 0 ? ', đặt ' + dm(a.created) : '') + (px > 0 ? ' · giá hiện tại ' + fmtPx(a.symbol, px) + gap(a, px) : '');
       return '<li class="' + (a.firedAt ? 'fired' : ex ? 'expired' : '') + '"><span class="sga-text"><b>' + esc(PA.describe(a)) + '</b>' +
         '<span class="sga-sub">' + esc(sub) + (a.note ? ' · ' + esc(a.note) : '') + '</span></span>' +
         (a.firedAt && !MK && VST.nav ? '<button type="button" data-act="log" data-id="' + esc(a.id) + '" title="Mở Nhật ký lệnh, điền sẵn mã và giá lúc báo (mua, hoặc bán nếu đang nắm)">Ghi lệnh</button>' : '') +
