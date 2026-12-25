@@ -453,7 +453,7 @@ VST.auth.guard().then(function (ctx) {
     try { localStorage.setItem(SEEN_KEY, JSON.stringify(r.store)); } catch (e) { /* bỏ qua */ }
     if (!r.prev) return null;
     const had = new Set(r.prev), set = new Set(matches.filter((x) => !had.has(x.symbol)).map((x) => x.symbol));
-    return { set: set, day: r.prevDay };
+    return { set: set, day: r.prevDay, runs: r.runs || {} };
   }
 
   function renderHead(cols) {
@@ -545,7 +545,8 @@ VST.auth.guard().then(function (ctx) {
       return '<tr data-symbol="' + esc(r.symbol) + '">' + cols.map(function (c) {
         if (c.key === 'symbol') {
           return '<td class="sym"><a href="' + chartUrl(r.symbol) + '" title="Xem biểu đồ ' + esc(MK ? M.display(r.symbol) : r.symbol) + '">' + esc(MK ? M.display(r.symbol) : r.symbol) + '</a>' +
-            (nw && nw.set.has(r.symbol) ? '<span class="rrg-new" title="Mới lọt vào kết quả so với lần lọc cùng tiêu chí ở phiên trước">mới</span>' : '') + '</td>';
+            (nw && nw.set.has(r.symbol) ? '<span class="rrg-new" title="Mới lọt vào kết quả so với lần lọc cùng tiêu chí ở phiên trước">mới</span>'
+              : nw && nw.runs[r.symbol] >= 2 ? '<span class="rrg-new scan-runs" title="Có trong kết quả ' + nw.runs[r.symbol] + ' lần lọc cùng tiêu chí liền nhau (mỗi phiên tính một lần, các phiên có chạy trên thiết bị này)">' + nw.runs[r.symbol] + ' phiên</span>' : '') + '</td>';
         }
         if (c.key === 'sector') return '<td class="dim scan-sector" title="' + esc(r.sector) + '">' + esc(r.industry) + '</td>';
         if (c.key === 'exchange') return '<td class="dim scan-sector">' + esc(EX_LABEL[r.exchange]) + '</td>';

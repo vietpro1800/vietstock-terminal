@@ -288,7 +288,7 @@ VST.scan = (function () {
 
   // Mã mới lọt vào kết quả của cùng một bộ lọc (sig) so với phiên trước. store = { sig: { day, syms, prev, at } }, day = số ngày giờ VN
   // của nến cuối. Phiên mới: kết quả cũ thành prev; cùng phiên: giữ prev, cập nhật syms. Giữ SEEN_MAX bộ lọc dùng gần nhất.
-  // → { store, prev (mảng mã phiên trước | null), prevDay }. Trang chỉ gọi khi kết quả ≤ SEEN_ROWS mã. Hàm thuần.
+  // → { store, prev (mảng mã phiên trước | null), prevDay, runs ({ mã: số phiên liền có trong kết quả }) }. Trang chỉ gọi khi kết quả ≤ SEEN_ROWS mã. Hàm thuần.
   const SEEN_MAX = 30, SEEN_ROWS = 300;
   function seen(store, sig, day, syms, now) {
     const st = store && typeof store === 'object' ? Object.assign({}, store) : {};
@@ -296,10 +296,14 @@ VST.scan = (function () {
     let prev = null, prevDay = null;
     if (old && old.day < day) { prev = old.syms; prevDay = old.day; }
     else if (old && old.day === day && Array.isArray(old.prev)) { prev = old.prev; prevDay = old.prevDay || null; }
-    st[sig] = { day: day, syms: syms.slice(), prev: prev ? prev.slice() : null, prevDay: prevDay, at: now || 0 };
+    // runs: mỗi mã lọt kết quả bao nhiêu lần chạy liền nhau (mỗi phiên tính một lần) tính tới phiên này; base = runs của phiên trước.
+    const obj = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
+    const base = old && old.day < day ? obj(old.runs) : old && old.day === day ? obj(old.base) : {}, runs = {};
+    syms.forEach((x) => { runs[x] = (base[x] || 0) + 1; });
+    st[sig] = { day: day, syms: syms.slice(), prev: prev ? prev.slice() : null, prevDay: prevDay, at: now || 0, base: base, runs: runs };
     const keys = Object.keys(st).sort((a, b) => (st[b].at || 0) - (st[a].at || 0));
     keys.slice(SEEN_MAX).forEach((k) => { delete st[k]; });
-    return { store: st, prev: prev, prevDay: prevDay };
+    return { store: st, prev: prev, prevDay: prevDay, runs: runs };
   }
 
   return {

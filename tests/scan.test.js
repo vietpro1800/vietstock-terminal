@@ -49,6 +49,11 @@
     eq(r.prev.join(), 'HPG,FPT'); eq(r.prevDay, 100);
     r = scan.seen(r.store, 'a', 101, ['VNM'], 3);
     eq(r.prev.join(), 'HPG,FPT', 'cùng phiên'); eq(r.store.a.syms.join(), 'VNM');
+    eq(r.runs.VNM, 1, 'VNM mới có từ phiên 101');
+    r = scan.seen(r.store, 'a', 102, ['VNM', 'HPG'], 4);
+    eq(r.runs.VNM, 2); eq(r.runs.HPG, 1, 'HPG không có ở lần chạy cuối phiên 101 thì đếm lại');
+    r = scan.seen(r.store, 'a', 102, ['VNM'], 5);
+    eq(r.runs.VNM, 2, 'chạy lại cùng phiên không cộng thêm');
     let st = r.store;
     for (let i = 0; i < 35; i++) st = scan.seen(st, 'k' + i, 101, [], 10 + i).store;
     eq(Object.keys(st).length, 30); eq(st.a, undefined);
