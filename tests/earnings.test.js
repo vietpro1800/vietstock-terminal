@@ -15,7 +15,7 @@ assert.deepStrictEqual([K(150, 100, 110, 100), K(105, 100, 130, 100), K(70, 100,
   let n = 0; globalThis.fetch = async (u) => { n++; u = decodeURIComponent(u); const k = qs.indexOf(u.match(/fiscalDate:(\d{4}-\d\d-\d\d)/)[1]); return { ok: true, json: async () => ({ data: Object.keys(val).filter((s) => val[s][k] != null).map((s) => ({ code: s, itemCode: s === 'CCC' ? 23800 : 23000, numericValue: val[s][k] * B })) }) }; };
   assert.strictEqual(R.rank('AAA'), 1, 'chưa có số thì không đổi thứ tự');
   await R.load(); assert.strictEqual(n, 6); await R.load(); assert.strictEqual(n, 6);
-  assert.deepStrictEqual(['AAA', 'BBB', 'CCC', 'X01', 'HPG'].map(R.rank), [0, 2, 0, 1, 1]);
+  assert.deepStrictEqual(['AAA', 'BBB', 'CCC', 'X01', 'HPG'].map(R.rank), [0, 3, 0, 1, 1]);
   assert.strictEqual(R.info('CCC').q, qs[1], 'chưa có quý mới thì dùng quý trước');
   assert.ok(/Lãi quý tăng nhanh dần/.test(R.tag('AAA')) && /Lãi quý giảm 40%/.test(R.tag('BBB')) && R.tag('X01') === '' && R.tag('HPG') === '');
   assert.ok(/lãi 150 tỷ, tăng 50% so cùng kỳ, nhanh hơn quý trước \(tăng 10%\)\./.test(R.text('AAA')), R.text('AAA'));

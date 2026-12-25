@@ -22,7 +22,7 @@ const P = globalThis.VST.peRank, R = globalThis.VST.earnings;
   assert.ok(P.info('DDD').pos > 0.99 && P.info('BBB').pos === 0 && P.info('CCC').pos === null);
   assert.ok(/^P\/E 30, đắt hơn \d+% số mã đang có lãi \(mức giữa 15/.test(P.text('AAA')), P.text('AAA')); assert.ok(/không có P\/E/.test(P.text('CCC')));
   assert.deepStrictEqual(['AAA', 'BBB', 'DDD', 'CCC', 'EEE'].map(R.rank), [0, 1, 2, 2, 1], 'đắt nhưng lãi tăng nhanh dần vẫn đứng đầu; đắt mà không tăng nhanh dần xếp sau; chưa có lãi quý thì giữ nguyên');
-  assert.ok(/P\/E cao, lãi chưa tăng tốc/.test(R.tag('DDD')) && R.tag('BBB') === '' && /Lãi quý tăng nhanh dần/.test(R.tag('AAA')));
+  assert.ok(/Không rẻ, lãi chưa tăng tốc/.test(R.tag('DDD')) && R.tag('BBB') === '' && /Lãi quý tăng nhanh dần/.test(R.tag('AAA')));
   assert.ok(/2,8%.*10,1%/.test(P.factText));
   console.log('đạt');
 })().catch((e) => { console.error(e); process.exit(1); });
