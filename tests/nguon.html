@@ -47,6 +47,15 @@
           ['Tin một mã', fin + 'news?q=tagCodes:FPT~locale:VN&sort=newsDate:desc&size=2']];
       }
       var out = document.getElementById('out');
+      // ?only=evtypes&from=…&to=…: đếm loại sự kiện trong khoảng ngày và in mỗi loại hai bản ghi mẫu.
+      if (/[?&]only=evtypes/.test(location.search)) {
+        var qs = new URLSearchParams(location.search);
+        fetch('https://api-finfo.vndirect.com.vn/v4/events?q=locale:VN~effectiveDate:gte:' + qs.get('from') + '~effectiveDate:lte:' + qs.get('to') + '&sort=effectiveDate:asc&size=' + (qs.get('size') || 1000)).then(function (r) { return r.json(); }).then(function (j) {
+          var by = {}; j.data.forEach(function (x) { var k = x.group + '/' + x.type + '/' + x.typeDesc; (by[k] = by[k] || []).push(x); });
+          out.textContent = j.data.length + ' trên ' + j.totalElements + '\n' + Object.keys(by).map(function (k) { return k + ' ' + by[k].length + '\n' + by[k].slice(0, 2).map(function (x) { var y = {}; Object.keys(x).forEach(function (f) { if (['id', 'group', 'type', 'typeDesc', 'locale', 'newsId'].indexOf(f) < 0) y[f] = x[f]; }); return '   ' + JSON.stringify(y); }).join('\n'); }).join('\n');
+        }, function (e) { out.textContent = 'lỗi ' + e.message; });
+        return;
+      }
       out.textContent = '';
       var dumped = false;
       function dump(json) {
