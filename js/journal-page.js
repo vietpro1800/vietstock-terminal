@@ -6,7 +6,7 @@ VST.auth.guard().then(function () {
   const J = VST.journal, LC = VST.labChart, esc = VST.escapeHtml;
   const $ = (id) => document.getElementById(id);
   const VIEW_KEY = 'vst.journal.view.v1';
-  const TABS = ['book', 'stats', 'errors', 'io'];
+  const TABS = ['book', 'stats', 'errors', 'days', 'io'];
   const LISTS = { open: 'Đang nắm', closed: 'Đã đóng', fills: 'Mọi dòng' };
   const PERIODS = [['all', 'Tất cả'], ['3m', '3 tháng'], ['12m', '12 tháng'], ['ytd', 'Năm nay']];
   const STEP = 120, AUTO_BARS = 40;
@@ -363,7 +363,7 @@ VST.auth.guard().then(function () {
       : n >= 10 && (old == null || (since >= 10 && old >= 7)) ? (old == null ? 'Sổ có ' + n + ' dòng mà chưa sao lưu lần nào' : 'Có thêm ' + since + ' dòng từ lần sao lưu ' + old + ' ngày trước') + '. Xóa dữ liệu trình duyệt là mất sổ. <button type="button" class="jn-link" data-act="backup">Tải file sao lưu</button>' : '';
     hint('jn-alert', alert);
     $('jn-alert').classList.toggle('err', state.saveErr);
-    ({ book: renderBook, stats: renderStats, errors: renderErrors, io: renderIo })[state.tab]();
+    ({ book: renderBook, stats: renderStats, errors: renderErrors, days: renderDays, io: renderIo })[state.tab]();
   }
   function setTab(t, keep) {
     if (TABS.indexOf(t) < 0) return;
@@ -636,10 +636,12 @@ VST.auth.guard().then(function () {
     const cell = (d) => {
       if (!d) return '<span class="jn-cal-d jn-cal-x"></span>';
       const dd = +d.date.slice(8, 10), future = d.date > td;
-      if (!d.n) return '<span class="jn-cal-d' + (future ? ' jn-cal-f' : '') + (d.date === td ? ' jn-cal-t' : '') + '"><i>' + dd + '</i></span>';
+      const note = (state.book.days || {})[d.date] ? ' jn-cal-n' : '';
+      if (!d.n) return note ? '<button type="button" class="jn-cal-d' + note + (d.date === td ? ' jn-cal-t' : '') + '" data-act="day-open" data-day="' + d.date + '" title="' + esc(day(d.date) + ': có ghi chú phiên, bấm để xem') + '"><i>' + dd + '</i></button>'
+        : '<span class="jn-cal-d' + (future ? ' jn-cal-f' : '') + (d.date === td ? ' jn-cal-t' : '') + '"><i>' + dd + '</i></span>';
       const a = max ? Math.round(18 + 62 * Math.abs(d.pnl) / max) : 40;
       state.calDays[d.date] = d;
-      return '<button type="button" class="jn-cal-d jn-cal-on ' + (d.pnl > 0 ? 'up' : d.pnl < 0 ? 'down' : '') + (d.date === td ? ' jn-cal-t' : '') + '" data-act="cal-day" data-day="' + d.date + '" aria-pressed="false" style="--a:' + a + '%" title="' + esc(day(d.date) + ': ' + sg(d.pnl, money) + ', ' + d.n + ' lần chốt (' + d.syms.join(', ') + '). Bấm để xem từng lệnh') + '"><i>' + dd + '</i><b>' + sg(d.pnl, mini) + '</b></button>';
+      return '<button type="button" class="jn-cal-d jn-cal-on ' + (d.pnl > 0 ? 'up' : d.pnl < 0 ? 'down' : '') + note + (d.date === td ? ' jn-cal-t' : '') + '" data-act="cal-day" data-day="' + d.date + '" aria-pressed="false" style="--a:' + a + '%" title="' + esc(day(d.date) + ': ' + sg(d.pnl, money) + ', ' + d.n + ' lần chốt (' + d.syms.join(', ') + '). Bấm để xem từng lệnh') + '"><i>' + dd + '</i><b>' + sg(d.pnl, mini) + '</b></button>';
     };
     return '<section class="jn-cal"><h3>Lịch lãi lỗ theo ngày chốt</h3><div class="jn-cal-ms">' + cal.map((m) =>
       '<div class="jn-cal-m"><div class="jn-cal-h"><b>Tháng ' + (+m.month.slice(5)) + '/' + m.month.slice(0, 4) + '</b><span class="' + cls(m.pnl) + '">' + sg(m.pnl, money) + '</span></div>' +
@@ -657,7 +659,9 @@ VST.auth.guard().then(function () {
     b.setAttribute('aria-pressed', 'true');
     const kind = (e) => { if (e.div) return 'cổ tức'; const t = state.built.trades.find((x) => x.id === e.id); return t && t.closeDate === e.date ? 'chốt hết' : 'bán bớt'; };
     out.innerHTML = '<div class="jn-cal-oh"><b>' + day(d.date) + '</b><span class="' + cls(d.pnl) + '">' + sg(d.pnl, money) + '</span></div><ul>' +
-      d.list.slice().sort((x, y) => x.pnl - y.pnl).map((e) => '<li>' + symCell(e.sym) + ' <span class="dim">' + kind(e) + (e.date !== d.date ? ', ngày ' + day(e.date) : '') + '</span><b class="' + cls(e.pnl) + '">' + sg(e.pnl, money) + '</b></li>').join('') + '</ul>';
+      d.list.slice().sort((x, y) => x.pnl - y.pnl).map((e) => '<li>' + symCell(e.sym) + ' <span class="dim">' + kind(e) + (e.date !== d.date ? ', ngày ' + day(e.date) : '') + '</span><b class="' + cls(e.pnl) + '">' + sg(e.pnl, money) + '</b></li>').join('') + '</ul>' +
+      ((state.book.days || {})[d.date] ? '<p class="jn-cal-note"><b>Ghi chú phiên:</b> ' + esc((state.book.days || {})[d.date]) + '</p>' : '') +
+      '<button type="button" class="jn-link" data-act="day-open" data-day="' + d.date + '">' + ((state.book.days || {})[d.date] ? 'Sửa ghi chú' : 'Viết ghi chú phiên này') + '</button>';
     out.hidden = false;
   }
   function renderGroups(trades) {
@@ -665,6 +669,56 @@ VST.auth.guard().then(function () {
     $('jn-gt').innerHTML = '<div class="table-scroll"><table class="board jn-table"><thead><tr><th>' + J.GROUPS[state.by].label + '</th><th class="num">Số lệnh</th><th class="num">Thắng</th><th class="num">TB mỗi lệnh</th><th class="num" title="Tổng lãi chia tổng lỗ">Hệ số LN</th><th class="num">R TB</th><th class="num">Tổng lãi lỗ</th><th class="jn-barcol"></th></tr></thead><tbody>' +
       g.map((x) => '<tr class="' + (x.n < 5 ? 'jn-few' : '') + '"><td class="jn-wrap">' + (state.by === 'sym' ? symCell(x.key) : esc(x.key)) + (x.n < 5 ? '<small>ít lệnh</small>' : '') + '</td><td class="num">' + x.n + '</td><td class="num">' + pct(x.winRate, 0) + '</td><td class="num ' + cls(x.expectPct) + '">' + sg(x.expectPct, pct) + '</td><td class="num">' + pfText(x.pf) + '</td><td class="num">' + (x.nR ? sg(x.avgR, (v) => num(v)) : '—') + '</td><td class="num ' + cls(x.net) + '">' + sg(x.net, money) + '</td><td class="jn-barcol"><i class="' + cls(x.net) + '" style="width:' + Math.round(Math.abs(x.net) / max * 100) + '%"></i></td></tr>').join('') +
       '</tbody></table></div><p class="jn-hint">Nhóm dưới 5 lệnh để mờ vì kết quả còn do may rủi, chưa nên rút ra điều gì.</p>';
+  }
+
+  // ---------- Ghi chú phiên ----------
+  // Mỗi ngày một ghi chú (state.book.days, lưu cùng sổ, có trong file sao lưu). Bên cạnh là kết quả ngày đó theo sổ: số lần chốt và lãi lỗ,
+  // số dòng mua bán đã ghi. Chữ đang gõ giữ ở state.dayDraft để trang vẽ lại (giá mới, trang khác sửa sổ) không làm mất.
+  function dayFacts(date) {
+    const ev = state.built.events.filter((e) => e.date === date), fills = state.book.fills.filter((f) => f.date === date && (f.side === 'B' || f.side === 'S'));
+    const pnl = ev.reduce((a, e) => a + e.pnl, 0), syms = [...new Set(ev.map((e) => e.sym))];
+    return { n: ev.length, pnl: pnl, syms: syms, buys: fills.filter((f) => f.side === 'B').length, sells: fills.filter((f) => f.side === 'S').length };
+  }
+  function dayLabel(date) { return J.WEEKDAYS[new Date(J.dayMs(date)).getUTCDay()] + ', ' + day(date); }
+  function renderDays() {
+    const box = $('jn-body'), days = state.book.days || {}, td = today();
+    const date = state.dayDate && state.dayDate <= td ? state.dayDate : td;
+    state.dayDate = date;
+    const txt = state.dayDraft && state.dayDraft.date === date ? state.dayDraft.text : days[date] || '', f = dayFacts(date);
+    const fact = (f.n ? 'Chốt ' + f.n + ' lần (' + f.syms.map(esc).join(', ') + '): <b class="' + cls(f.pnl) + '">' + sg(f.pnl, money) + '</b>' : 'Không chốt lệnh nào') +
+      (f.buys || f.sells ? ' · ghi ' + (f.buys ? f.buys + ' dòng mua' : '') + (f.buys && f.sells ? ', ' : '') + (f.sells ? f.sells + ' dòng bán' : '') : '');
+    const keys = Object.keys(days).sort().reverse();
+    box.innerHTML = '<section class="jn-days"><div class="jn-days-ed"><div class="jn-days-h"><label class="jn-days-d"><span>Ngày</span><input id="jn-day-date" class="input" type="date" max="' + td + '" value="' + date + '"></label>' +
+      '<p class="jn-days-f">' + esc(dayLabel(date)) + ' · ' + fact + '</p></div>' +
+      '<label class="sr-only" for="jn-day-text">Ghi chú phiên ' + day(date) + '</label><textarea id="jn-day-text" class="input" rows="6" maxlength="' + J.DAY_LEN + '" placeholder="Thị trường hôm nay thế nào? Lệnh nào làm đúng kế hoạch, lệnh nào chưa? Phiên sau cần chú ý gì?">' + esc(txt) + '</textarea>' +
+      '<div class="jn-row"><button type="button" class="btn btn-primary" data-act="day-save">Lưu ghi chú</button>' + (days[date] ? '<button type="button" class="btn" data-act="day-del">Xóa</button>' : '') +
+      '<span id="jn-day-msg" class="dim" role="status"></span></div>' +
+      '<p class="jn-hint">Ghi chú lưu cùng sổ trên trình duyệt này và có trong file sao lưu. Ngày có ghi chú hiện chấm nhỏ trên Lịch lãi lỗ ở tab Thống kê. Ctrl + Enter để lưu.</p></div>' +
+      (keys.length ? '<div class="jn-days-list"><h3>Các ghi chú (' + keys.length + ')</h3><ul>' + keys.slice(0, 120).map((k) => {
+        const g = dayFacts(k);
+        return '<li><button type="button" class="jn-days-it' + (k === date ? ' on' : '') + '" data-act="day-open" data-day="' + k + '"><span class="jn-days-ih"><b>' + esc(dayLabel(k)) + '</b>' + (g.n ? '<i class="' + cls(g.pnl) + '">' + sg(g.pnl, money) + '</i>' : '') + '</span>' +
+          '<span class="jn-days-ip">' + esc(days[k].length > 220 ? days[k].slice(0, 220) + '…' : days[k]) + '</span></button></li>';
+      }).join('') + '</ul></div>' : '') + '</section>';
+    const ta = $('jn-day-text');
+    ta.addEventListener('input', () => { state.dayDraft = { date: state.dayDate, text: ta.value }; });
+    ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); ACTS['day-save'](); } });
+    $('jn-day-date').addEventListener('change', (e) => { const v = e.target.value; if (/^\d{4}-\d{2}-\d{2}$/.test(v)) { keepDraft(); state.dayDate = v; renderDays(); } });
+  }
+  // Đổi ngày khi chữ đang gõ chưa lưu: lưu luôn để khỏi mất.
+  function keepDraft() {
+    const d = state.dayDraft;
+    if (d && d.text.trim() !== ((state.book.days || {})[d.date] || '')) { state.book = J.setDay(state.book, d.date, d.text); save(); }
+    state.dayDraft = null;
+  }
+  function daySave(del) {
+    const date = state.dayDate || today(), ta = $('jn-day-text'), t = del ? '' : (ta ? ta.value : '');
+    if (del && !window.confirm('Xóa ghi chú ngày ' + day(date) + '?')) return;
+    state.book = J.setDay(state.book, date, t);
+    state.dayDraft = null;
+    const ok = save();
+    renderDays();
+    const m = $('jn-day-msg');
+    if (m) m.textContent = !ok ? 'Trình duyệt không cho lưu.' : del ? 'Đã xóa.' : t.trim() ? 'Đã lưu.' : 'Ghi chú trống nên đã bỏ ngày này.';
   }
 
   // ---------- Lỗi hay gặp ----------
@@ -833,6 +887,9 @@ VST.auth.guard().then(function () {
       }, { script: 'journal-report.js', api: 'journalReport', file: 'GiaoDich', empty: 'Chưa có lệnh nào đã chốt hay đang nắm để lập báo cáo.' });
     },
     'cal-day': calDay,
+    'day-save': () => daySave(false),
+    'day-del': () => daySave(true),
+    'day-open': (b) => { keepDraft(); state.dayDate = b.dataset.day; if (state.tab !== 'days') setTab('days'); else { renderDays(); $('jn-body').scrollTop = 0; } },
     'go-set': (b) => { const lm = !!(b && b.closest('.jn-guard')); setTab('io'); const c = $('jn-set-card'); c.scrollIntoView({ block: 'center' }); c.querySelector(lm ? '[name="lossMonth"]' : '[name="capital"]').focus({ preventScroll: true }); },
     bars: () => { state.barsErr = ''; loadBars(false); },
     'imp-ok': () => { const f = state.imp.fills.slice(0, J.MAX_FILLS - state.book.fills.length); replaceBook(Object.assign({}, state.book, { fills: state.book.fills.concat(f) }), 'nhập CSV', 'Đã thêm ' + num(f.length, 0) + ' dòng vào sổ'); },

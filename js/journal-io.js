@@ -149,7 +149,7 @@
   }
 
   // ---------- Sao lưu ----------
-  function backup(state, nowIso) { return JSON.stringify({ app: J.APP, v: 1, at: nowIso || new Date().toISOString(), fills: state.fills, setups: state.setups, settings: state.settings }, null, 1); }
+  function backup(state, nowIso) { return JSON.stringify({ app: J.APP, v: 1, at: nowIso || new Date().toISOString(), fills: state.fills, setups: state.setups, settings: state.settings, days: state.days || {} }, null, 1); }
   // → { state, at, lost } hoặc { error }
   function restore(text) {
     let raw;

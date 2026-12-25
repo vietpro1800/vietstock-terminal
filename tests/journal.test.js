@@ -173,5 +173,17 @@ test('monthGuard: giới hạn lỗ tháng theo % vốn', () => {
   eq(J.cleanSettings({ lossMonth: '5,5' }).lossMonth, 5.5); eq(J.cleanSettings({ lossMonth: 80 }).lossMonth, undefined); eq(J.cleanSettings({ lossMonth: 0 }).lossMonth, undefined);
 });
 
+test('ghi chú phiên: clean giữ ngày hợp lệ, xuống dòng, xóa khi rỗng, có trong sao lưu', () => {
+  const d = J.cleanDays({ '2026-12-24': '  Thị trường giảm\r\n\n\n\nGiữ HPG  ', bad: 'x', '2026-12-23': '   ', '2026-12-22': 5 });
+  assert.deepStrictEqual(d, { '2026-12-24': 'Thị trường giảm\n\nGiữ HPG', '2026-12-22': '5' });
+  let st = J.clean({ fills: [], days: d });
+  st = J.setDay(st, '2026-12-22', '');
+  assert.deepStrictEqual(Object.keys(st.days), ['2026-12-24']);
+  st = J.setDay(st, '2026-12-25', 'Mua FPT');
+  if (J.backup) { const r = J.restore(J.backup(st)); eq(r.state.days['2026-12-25'], 'Mua FPT'); }
+  const many = {}; for (let i = 0; i < 450; i++) many['2025-' + String(1 + (i % 12)).padStart(2, '0') + '-' + String(1 + Math.floor(i / 12)).padStart(2, '0')] = 'n' + i;
+  eq(Object.keys(J.cleanDays(many)).length, J.MAX_DAYS);
+});
+
 console.log(pass + ' đạt, ' + fail + ' lỗi');
 if (fail) process.exit(1);
