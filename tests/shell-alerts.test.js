@@ -133,5 +133,12 @@ test('chứng quyền: theo dõi chung luồng, giá nghìn đồng × 1000 so v
   watchCb({ symbol: 'MWG', price: 39, change: -1, pct: -2 });
   assert.strictEqual(toasts.length, t0 + 1, 'không báo lại trong ngày');
   console.log('✓ Nhật ký lệnh: chạm cắt lỗ → báo một lần'); n++;
-  console.log(n + '/12 đạt');
+  const log = JSON.parse(store['vst.alertlog.v1']);
+  assert.ok(log.items.length >= 2 && /MWG chạm cắt lỗ/.test(log.items[0].text) && log.items[0].t > 0, 'mỗi thông báo được ghi vào nhật ký, mới nhất lên đầu');
+  const now = Date.parse('2026-12-25T03:00:00Z'), old = { t: now - 4 * 86400000, text: 'cũ' };
+  const many = Array.from({ length: 70 }, (_, i) => ({ t: now - i * 1000, text: 'x' + i }));
+  const L = VST.shellAlerts.logPush(many.concat(old), { t: now + 1, text: 'mới' }, now);
+  assert.deepStrictEqual([L.length, L[0].text, L.some((x) => x.text === 'cũ')], [60, 'mới', false]);
+  console.log('✓ nhật ký thông báo: ghi lại, giữ 60 dòng trong 3 ngày'); n++;
+  console.log(n + '/13 đạt');
 })();

@@ -25,7 +25,13 @@
     if (p.target > 0 && p.side * (price - p.target) >= 0) out.push({ kind: 'target', level: p.target });
     return out;
   }
-  VST.shellAlerts = { pending: pending, holdHits: holdHits };
+  // Nhật ký thông báo (nút chuông ở khung): thêm entry { t, text } lên đầu, giữ tối đa LOG_MAX dòng trong LOG_DAYS ngày. Hàm thuần.
+  const LOG_MAX = 60, LOG_DAYS = 3;
+  function logPush(items, entry, now) {
+    const from = now - LOG_DAYS * 86400000;
+    return [entry].concat((items || []).filter(function (x) { return x && x.t >= from && x.text; })).slice(0, LOG_MAX);
+  }
+  VST.shellAlerts = { pending: pending, holdHits: holdHits, logPush: logPush };
   // Trang trong khung (vd. Bảng giá báo KL đột biến) gọi window.parent.VST.shellAlerts.notify(text): thông báo + âm báo như cảnh báo giá.
   VST.shellAlerts.notify = function (text) { if (typeof alertToast === 'function') alertToast(text); };
   if (!PA || !VST.SsiBoardFeed || typeof document === 'undefined' || !document.getElementById('shell-frames')) return;
@@ -54,7 +60,68 @@
   function alertToast(text) {
     if (VST.shell && VST.shell.toast) VST.shell.toast(text);
     beep();
+    logAdd(text);
   }
+
+  // Thông báo gần đây (localStorage 'vst.alertlog.v1' = { items: [{ t, text }], seen }): thông báo trong khung chỉ hiện 3,5 giây và
+  // cái sau đè cái trước, nên mọi cảnh báo được ghi lại; nút chuông cạnh nút giao diện hiện số chưa xem và danh sách khi bấm.
+  const LOG_KEY = 'vst.alertlog.v1';
+  function logRead() { try { const o = JSON.parse(localStorage.getItem(LOG_KEY)) || {}; return { items: Array.isArray(o.items) ? o.items : [], seen: +o.seen || 0 }; } catch (e) { return { items: [], seen: 0 }; } }
+  function logWrite(o) { try { localStorage.setItem(LOG_KEY, JSON.stringify(o)); } catch (e) { /* bỏ qua */ } }
+  function logAdd(text) {
+    const o = logRead(), now = Date.now();
+    o.items = logPush(o.items, { t: now, text: String(text) }, now);
+    logWrite(o);
+    renderBell();
+  }
+  let bell = null, pop = null;
+  function bellUi() {
+    const anchor = document.getElementById('shell-theme-btn');
+    if (!anchor || !document.createElement) return;
+    bell = document.createElement('button');
+    bell.type = 'button'; bell.id = 'shell-bell'; bell.className = 'shell-fx-btn shell-bell'; bell.title = 'Thông báo gần đây';
+    bell.setAttribute('aria-haspopup', 'dialog'); bell.setAttribute('aria-expanded', 'false');
+    bell.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5a2 2 0 0 0 4 0"/></svg><b class="shell-bell-n" hidden></b><span class="sr-only">Thông báo gần đây</span>';
+    anchor.parentNode.insertBefore(bell, anchor);
+    pop = document.createElement('div');
+    pop.id = 'shell-bell-pop'; pop.className = 'shell-bell-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Thông báo gần đây'); pop.hidden = true;
+    document.body.appendChild(pop);
+    bell.addEventListener('click', function (e) { e.stopPropagation(); if (pop.hidden) openPop(); else closePop(); });
+    pop.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (e.target.closest('[data-act="clear"]')) { logWrite({ items: [], seen: Date.now() }); renderPop(); renderBell(); }
+    });
+    document.addEventListener('click', function () { if (!pop.hidden) closePop(); });
+    window.addEventListener('blur', function () { if (!pop.hidden) closePop(); }); // bấm vào trang trong khung (iframe)
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !pop.hidden) { closePop(); bell.focus(); } });
+    window.addEventListener('storage', function (e) { if (e.key === LOG_KEY) { renderBell(); if (!pop.hidden) renderPop(); } });
+    renderBell();
+  }
+  function renderBell() {
+    if (!bell) return;
+    const o = logRead(), n = o.items.filter(function (x) { return x.t > o.seen; }).length, b = bell.querySelector('.shell-bell-n');
+    b.hidden = !n; b.textContent = n > 9 ? '9+' : String(n);
+    bell.title = n ? n + ' thông báo chưa xem' : 'Thông báo gần đây';
+  }
+  function renderPop() {
+    const items = logRead().items, esc = VST.escapeHtml || function (s) { return String(s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
+    const today = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+    const when = function (t) {
+      const d = new Date(t + 7 * 3600000).toISOString(), hm = d.slice(11, 16);
+      return d.slice(0, 10) === today ? hm : d.slice(8, 10) + '/' + d.slice(5, 7) + ' ' + hm;
+    };
+    pop.innerHTML = '<div class="shell-bell-head"><b>Thông báo gần đây</b>' + (items.length ? '<button type="button" class="btn btn-sm" data-act="clear">Xóa hết</button>' : '') + '</div>' +
+      (items.length ? '<ul>' + items.map(function (x) { return '<li><time>' + when(x.t) + '</time><span>' + esc(x.text) + '</span></li>'; }).join('') + '</ul>'
+        : '<p class="dim">Chưa có thông báo nào trong 3 ngày qua. Cảnh báo giá, mức cắt lỗ và chốt lời theo Nhật ký lệnh, KL đột biến, trần sàn của mã theo dõi sẽ ghi ở đây.</p>');
+  }
+  function openPop() {
+    renderPop();
+    pop.hidden = false;
+    bell.setAttribute('aria-expanded', 'true');
+    const o = logRead(); o.seen = Date.now(); logWrite(o); renderBell();
+  }
+  function closePop() { pop.hidden = true; bell.setAttribute('aria-expanded', 'false'); }
+  bellUi();
 
   const VER = ((document.currentScript && /[?&]v=(\w+)/.exec(document.currentScript.src)) || [])[1] || '';
   let feed = null, watched = '';
