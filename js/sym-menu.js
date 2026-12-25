@@ -204,6 +204,30 @@
   // Trang khác gọi được hộp thoại ghi chú / cảnh báo giá (vd. nút ở Tổng quan mã, hộp chi tiết Bảng giá).
   VST.symMenu.openNote = function (sym, onSaved) { openNote(String(sym || '').toUpperCase(), onSaved); };
   VST.symMenu.openAlert = function (sym) { if (/^[A-Z0-9]{3}$/.test(String(sym || '').toUpperCase())) openAlert(String(sym).toUpperCase()); };
+  // Mức gợi ý cho hộp cảnh báo (cổ phiếu Việt Nam, khi trang có VST.VndirectSource): đỉnh và đáy 20 phiên trước phiên cuối.
+  // Chỉ gợi ý mức còn phía trước giá đóng cửa gần nhất (đỉnh cao hơn giá, đáy thấp hơn giá), bấm để điền điều kiện và mức.
+  function levels(sym, dlg, sel, inp) {
+    const box = dlg.querySelector('.sym-alert-lv');
+    if (!box || !VST.VndirectSource || !(VST.universe && VST.universe.info && VST.universe.info[sym])) return;
+    new VST.VndirectSource({ batchSize: 1 }).getHistory(sym, { label: 'Ngày', resolution: 'D', days: 45 }).then((bars) => {
+      if (!dlg.isConnected || !bars || bars.length < 21) return;
+      const last = bars[bars.length - 1].close, prev = bars.slice(-21, -1);
+      const hi = Math.max.apply(null, prev.map((b) => b.high)), lo = Math.min.apply(null, prev.map((b) => b.low));
+      const fmt = (v) => Number(v).toLocaleString('vi-VN', { maximumFractionDigits: 2 });
+      const chips = [];
+      if (hi > last) chips.push('<button type="button" class="chip" data-op="gte" data-v="' + hi + '" title="Báo khi giá vượt lên giá cao nhất 20 phiên trước">Vượt đỉnh 20 phiên ' + fmt(hi) + '</button>');
+      if (lo < last) chips.push('<button type="button" class="chip" data-op="lte" data-v="' + lo + '" title="Báo khi giá thủng giá thấp nhất 20 phiên trước">Thủng đáy 20 phiên ' + fmt(lo) + '</button>');
+      if (!chips.length) return;
+      box.innerHTML = chips.join('');
+      box.hidden = false;
+      box.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-op]');
+        if (!b) return;
+        sel.value = b.dataset.op; sel.dispatchEvent(new Event('change'));
+        inp.value = fmt(Number(b.dataset.v)); inp.focus();
+      });
+    }).catch(() => {});
+  }
   function openAlert(sym) {
     const mine = alerts().filter((a) => a && a.symbol === sym && !a.firedAt);
     const dlg = document.createElement('div');
@@ -215,7 +239,7 @@
     const fmtV = (v) => Number(v).toLocaleString('vi-VN', { maximumFractionDigits: 2 });
     dlg.innerHTML = '<form class="sym-note-box"><div class="sym-note-h"><b>Cảnh báo giá ' + esc(sym) + '</b><span>Báo một lần khi giá khớp chạm mức</span></div>' +
       '<div class="sym-alert-row"><select class="input" aria-label="Điều kiện">' + ALERT_OPS.map((o) => '<option value="' + o[0] + '">' + o[1] + '</option>').join('') + '</select>' +
-      '<input class="input" inputmode="decimal" placeholder="Giá, nghìn đồng" aria-label="Mức"></div>' +
+      '<input class="input" inputmode="decimal" placeholder="Giá, nghìn đồng" aria-label="Mức"></div><div class="sym-alert-lv" hidden></div>' +
       (mine.length ? '<p class="sym-alert-has">Đang chờ: ' + mine.slice(0, 4).map((a) => esc(lbl(a.op) + ' ' + fmtV(a.value) + (/^pct/.test(a.op) ? '%' : ''))).join(', ') + (mine.length > 4 ? '…' : '') + '</p>' : '') +
       '<p class="sym-alert-err" role="alert"></p>' +
       '<div class="sym-note-act"><span class="sym-note-sp"></span><button type="button" class="btn btn-sm" data-act="cancel">Hủy</button>' +
@@ -245,6 +269,7 @@
     });
     dlg.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(); } });
     inp.focus();
+    levels(sym, dlg, sel, inp);
   }
 
   function watchList() {
