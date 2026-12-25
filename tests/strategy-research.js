@@ -970,6 +970,18 @@
             for (const n of [10, 5]) for (const w of W) await run('nắm ' + n + ', ' + w[0], buy, EX, n, w[1] ? { late: 2, swap: w[1] } : { late: 2 });
             return;
           }
+          // money=26: điểm mua (không thuộc nhóm để sau) chia theo sàn, tuổi niêm yết, thị giá, cỡ thanh khoản, ngành, thứ trong tuần, VN-Index phiên báo: cả danh mục, chỉ nhận một nhóm.
+          if (q.get('money') === '26') {
+            const good = (r) => (r.kind === 'retest' || (r.f.brk20 > 0 && r.score >= 80)) && r.prio >= 50, ix = {}; idx.forEach((b, i) => { if (i) ix[A.day(b.time)] = b.close / idx[i - 1].close - 1; });
+            const px = (r) => bars[r.symbol][r.i].close, ex = (r) => P.S[r.symbol].ex, sec = (r) => P.S[r.symbol].sector || '', wd = (r) => new Date(r.time * 1000).getUTCDay(), v = (r) => r.f.avgValue / 1e9, xi = (r) => ix[A.day(r.time)];
+            const cnt = {}; pn.days.forEach((d) => pn.at.get(d).forEach((r) => { if (r.time >= opts.from && good(r)) cnt[sec(r)] = (cnt[sec(r)] || 0) + 1; }));
+            const G26 = [['mọi điểm mua', () => true], ['HOSE', (r) => ex(r) === 'hose'], ['HNX', (r) => ex(r) === 'hnx'], ['UPCoM', (r) => ex(r) === 'upcom'], ['niêm yết dưới 250 phiên', (r) => r.i < 250 && bars[r.symbol][0].time > Date.UTC(2013, 6, 1) / 1000], ['niêm yết 250–750 phiên', (r) => r.i >= 250 && r.i < 750 && bars[r.symbol][0].time > Date.UTC(2013, 6, 1) / 1000], ['niêm yết trên 750 phiên', (r) => r.i >= 750],
+              ['thị giá dưới 10', (r) => px(r) < 10], ['thị giá 10–30', (r) => px(r) >= 10 && px(r) < 30], ['thị giá từ 30', (r) => px(r) >= 30], ['GTGD 5–15 tỷ', (r) => v(r) < 15], ['GTGD 15–60 tỷ', (r) => v(r) >= 15 && v(r) < 60], ['GTGD từ 60 tỷ', (r) => v(r) >= 60],
+              ['thứ Hai, Ba', (r) => wd(r) <= 2], ['thứ Tư, Năm, Sáu', (r) => wd(r) >= 3], ['VN-Index phiên đó giảm trên 0,5%', (r) => xi(r) < -0.005], ['VN-Index phiên đó tăng trên 0,5%', (r) => xi(r) > 0.005]];
+            Object.keys(cnt).sort((x, y) => cnt[y] - cnt[x]).slice(0, 6).forEach((k) => G26.push(['ngành ' + k + ' (' + cnt[k] + ')', (r) => sec(r) === k])); G26.push(['không phải ngân hàng', (r) => !/ngân hàng/i.test(sec(r))]);
+            for (const g of G26) await run(g[0], (r) => good(r) && g[1](r), EX, 10, { late: 2 });
+            return;
+          }
           // money=25 (chạy mode=foreign&step=load trước, dùng from=2018-10-15): khối ngoại mua ròng 5, 20 phiên có tách được điểm mua tốt và kém không.
           if (q.get('money') === '25') {
             const FR = await FDB.all(await FDB.open()), FX = {}; log('có số khối ngoại của ' + Object.keys(FR).length + ' mã');
