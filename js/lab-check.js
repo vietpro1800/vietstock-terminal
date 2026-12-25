@@ -7,30 +7,12 @@
   const E = VST.edge, P = VST.preBuy, D = VST.daily, C = VST.labChart, S = VST.season, esc = C.esc, F = VST.lab.fmt, X = VST.edgeData;
   const MODES = [{ id: 'one', label: 'Một mã' }, { id: 'watch', label: 'Theo dõi' }, { id: 'held', label: 'Đang nắm' }, { id: 'all', label: 'Tất cả' }];
   const ICON = { good: ['✓', 'up'], warn: ['!', 'ref'], bad: ['✕', 'down'], info: ['•', 'dim'] };
-  const TTL = 5 * 60000, SESS = 61;
-  let cache = null; // { at, bars, index, now, live, data, pn } dùng lại khi đổi mã
-  let loading = null;
 
   function heldSyms() { const J = VST.journalHolds, m = J && J.get && J.get(); return m ? Object.keys(m).filter(function (s) { return VST.universe.info[s]; }) : []; }
 
-  // Tải (hoặc dùng lại) cả rổ rồi chấm SESS phiên cuối. extra: mã cần có mặt.
-  async function market(extra, say) {
-    const need = (extra || []).filter(function (s) { return VST.universe.info[s] && !(cache && (cache.bars[s] || cache.asked[s])); });
-    if (cache && Date.now() - cache.at < TTL && !need.length) return cache;
-    if (loading) { await loading.catch(function () {}); return market(extra, say); }
-    loading = (async function () {
-      const asked = Object.assign({}, cache && cache.asked); need.forEach(function (s) { asked[s] = 1; });
-      const got = await X.load({ onProgress: say, extra: Object.keys(asked) });
-      const bars = {}, symbols = Object.keys(got.bars); let live = false;
-      symbols.forEach(function (s) { const p = D.projectToday(got.bars[s], got.now, VST.config.daily.minSessionFrac); bars[s] = p.bars; if (p.live) live = true; });
-      const data = { symbols: symbols, bars: bars };
-      say('Đang chấm điểm…', 1);
-      await new Promise(function (r) { setTimeout(r, 20); });
-      cache = { at: Date.now(), asked: asked, bars: bars, index: got.index && live ? got.index.slice(0, -1) : got.index, live: live, data: data, pn: E.panel(data, X.sectorOf, { sessions: SESS }) };
-    })();
-    try { await loading; } finally { loading = null; }
-    return cache;
-  }
+  const SESS = 61;
+  let loaded = false; // đã tải rổ ít nhất một lần
+  const market = async function (extra, say) { const m = await X.market(extra, say); loaded = true; return m; }; // cả rổ đã chấm điểm, giữ 5 phút, dùng lại khi đổi mã
 
   function mount(pane, env) {
     const G = function (k, d) { return env.store.get('check.' + k, d); }, W = function (k, v) { env.store.set('check.' + k, v); };
@@ -55,7 +37,7 @@
       const h = e.target.closest('[data-sort]'); if (h) { st.sort = h.dataset.sort; W('sort', st.sort); run(); }
     });
     pane.addEventListener('keydown', function (e) { const b = e.key === 'Enter' && e.target.closest('tr[data-s]'); if (b) open(b.dataset.s); });
-    if (VST.journalHolds && VST.journalHolds.onChange) VST.journalHolds.onChange(function () { if (st.mode === 'held' && cache) run(); });
+    if (VST.journalHolds && VST.journalHolds.onChange) VST.journalHolds.onChange(function () { if (st.mode === 'held' && loaded) run(); });
     heldSyms(); // nạp trước sổ lệnh
     run();
 
@@ -64,7 +46,7 @@
     async function run() {
       const token = ++st.token, list = st.mode === 'one' ? [st.sym] : st.mode === 'watch' ? (VST.watchStore ? VST.watchStore.list().filter(stock) : []) : st.mode === 'held' ? heldSyms() : [];
       const say = function (t) { if (token !== st.token) return; const el = out.querySelector('.is-loading'); if (el) el.textContent = t; else out.innerHTML = '<div class="panel lab-card"><p class="state-msg is-loading">' + esc(t) + '</p></div>'; };
-      if (!cache) say('Đang tải…');
+      if (!loaded) say('Đang tải…');
       env.status('Đang tải…', 'loading');
       try {
         const m = await market(list, say);

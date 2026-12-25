@@ -2,6 +2,7 @@
 // "Kiểm trước khi mua" (Phòng phân tích). VST.edgeData:
 //   candidates(onProgress) → [mã] rổ mã thanh khoản (ảnh chụp thị trường, lưu 'vst.daily.syms.v1' đến phiên chốt kế tiếp)
 //   load({ onProgress, extra }) → { now, bars: { mã: nến ngày thô }, index: nến VN-Index | null }
+//   market(extra, onProgress) → cả rổ đã chấm điểm 61 phiên cuối, giữ 5 phút (Kiểm trước khi mua, tab Cảnh báo)
 //   sectorOf(mã), exchangeOf(mã) (mã đổi sàn trả { cut, before, after })
 (function (root) {
   'use strict';
@@ -64,5 +65,27 @@
     return { now: Math.floor(Date.now() / 1000), bars: bars, index: index };
   }
 
-  VST.edgeData = { candidates: candidates, load: load, sectorOf: sectorOf, exchangeOf: exchangeOf, fresh: fresh };
+  // Tải (hoặc dùng lại trong 5 phút) cả rổ rồi chấm 61 phiên cuối bằng VST.edge. extra: mã cần có mặt.
+  // → { at, asked, bars (nến đã quy đổi phiên đang chạy), index, live, data, pn (VST.edge.panel) }
+  const TTL = 5 * 60000, SESS = 61;
+  let cache = null, loading = null;
+  async function market(extra, onProgress) {
+    const say = onProgress || function () {}, need = (extra || []).filter(function (s) { return VST.universe.info[s] && !(cache && (cache.bars[s] || cache.asked[s])); });
+    if (cache && Date.now() - cache.at < TTL && !need.length) return cache;
+    if (loading) { await loading.catch(function () {}); return market(extra, onProgress); }
+    loading = (async function () {
+      const asked = Object.assign({}, cache && cache.asked); need.forEach(function (s) { asked[s] = 1; });
+      const got = await load({ onProgress: say, extra: Object.keys(asked) });
+      const bars = {}, symbols = Object.keys(got.bars); let live = false;
+      symbols.forEach(function (s) { const p = VST.daily.projectToday(got.bars[s], got.now, cfg().minSessionFrac); bars[s] = p.bars; if (p.live) live = true; });
+      const data = { symbols: symbols, bars: bars };
+      say('Đang chấm điểm…', 1);
+      await new Promise(function (r) { setTimeout(r, 20); });
+      cache = { at: Date.now(), asked: asked, bars: bars, index: got.index && live ? got.index.slice(0, -1) : got.index, live: live, data: data, pn: VST.edge.panel(data, sectorOf, { sessions: SESS }) };
+    })();
+    try { await loading; } finally { loading = null; }
+    return cache;
+  }
+
+  VST.edgeData = { market: market, candidates: candidates, load: load, sectorOf: sectorOf, exchangeOf: exchangeOf, fresh: fresh };
 })(typeof window !== 'undefined' ? window : globalThis);
