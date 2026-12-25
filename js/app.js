@@ -528,6 +528,8 @@ VST.auth.guard().then(function (ctx) {
         onLookChange: function (look) { state.cells[+el.dataset.i].look = look; savePrefs(); },
         // Phát lại nến: nút trên thanh công cụ sáng khi ô đang chọn đang phát lại.
         onReplayChange: function () { renderReplayBtn(); },
+        // Chuột phải vào vùng nến: menu đặt nhanh cảnh báo giá tại mức dưới con trỏ.
+        onPriceMenu: function (p) { setActive(+el.dataset.i); priceMenu(p); },
       });
       if (c.studies) view.setStudies(c.studies);
       else { view.setIndicators(Object.assign({}, cfg.defaultIndicators, i === 0 ? prefs.indicators : null)); c.studies = view.getStudies(); }
@@ -875,6 +877,49 @@ VST.auth.guard().then(function (ctx) {
   }
 
   // Chỉ cổ phiếu niêm yết mới có giá realtime SSI theo mã.
+  // Menu chuột phải trên biểu đồ: "Báo khi giá ≥ / ≤ mức này" (mức gần giá hiện tại lên trước), ghi vào danh sách cảnh báo chung.
+  let pmenu = null;
+  function priceMenu(p) {
+    const sym = cur().symbol;
+    if (!PA || !alertable(sym)) return;
+    const r = rt[state.active], last = r && r.lastClose && r.lastClose.symbol === sym ? r.lastClose.c : null;
+    const v = Math.round(p.price * 100) / 100, txt = VST.fmtPrice ? VST.fmtPrice(v) : String(v);
+    const ops = last != null && v < last ? ['lte', 'gte'] : ['gte', 'lte'];
+    if (!pmenu) {
+      pmenu = document.createElement('div');
+      pmenu.className = 'sym-menu chart-pmenu';
+      pmenu.setAttribute('role', 'menu');
+      document.body.appendChild(pmenu);
+      pmenu.addEventListener('click', function (e) {
+        const b = e.target.closest('button[data-op]');
+        if (!b) return;
+        const a = PA.clean({ id: pmenu.dataset.sym + '-' + Date.now(), symbol: pmenu.dataset.sym, op: b.dataset.op, value: +pmenu.dataset.v, created: Date.now() });
+        const list = readAlerts();
+        if (!a || list.length >= PA.MAX) { pmenu.querySelector('.chart-pmenu-msg').textContent = 'Tối đa ' + PA.MAX + ' cảnh báo giá.'; return; }
+        list.unshift(a);
+        try { localStorage.setItem(ALERT_KEY, JSON.stringify(list)); } catch (err) { /* bỏ qua */ }
+        try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (err) { /* bỏ qua */ }
+        pmenu.hidden = true;
+        renderAlertPanel();
+        if (VST.shell && VST.shell.toast) VST.shell.toast('Đã đặt cảnh báo: ' + PA.describe(a));
+      });
+      document.addEventListener('pointerdown', function (e) { if (pmenu && !pmenu.hidden && !pmenu.contains(e.target)) pmenu.hidden = true; }, true);
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && pmenu && !pmenu.hidden) pmenu.hidden = true; });
+      window.addEventListener('blur', function () { if (pmenu) pmenu.hidden = true; });
+    }
+    pmenu.dataset.sym = sym;
+    pmenu.dataset.v = v;
+    pmenu.innerHTML = '<div class="sym-menu-h">' + esc(sym) + ' · ' + esc(txt) + '</div>' +
+      ops.map((op) => '<button type="button" role="menuitem" data-op="' + op + '">Báo khi giá ' + (op === 'gte' ? '≥ ' : '≤ ') + esc(txt) + '</button>').join('') +
+      '<p class="chart-pmenu-msg dim"></p>';
+    pmenu.hidden = false;
+    const w = pmenu.offsetWidth, h = pmenu.offsetHeight;
+    pmenu.style.left = Math.max(4, Math.min(p.x, window.innerWidth - w - 4)) + 'px';
+    pmenu.style.top = Math.max(4, Math.min(p.y, window.innerHeight - h - 4)) + 'px';
+    const first = pmenu.querySelector('button');
+    if (first) first.focus();
+  }
+
   function alertable(sym) {
     if (assetOf(sym) || /^VN30F/.test(sym) || (cfg.priceboard.allIndices || cfg.priceboard.indices).some((ix) => ix.symbol === sym)) return false;
     return !VST.universe || !VST.universe.info || !!VST.universe.info[sym];

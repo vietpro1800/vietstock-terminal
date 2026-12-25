@@ -1186,7 +1186,20 @@ window.VST = window.VST || {};
         unsubscribeBar: () => { this._push = null; },
       });
       this.chart.setOffsetRightDistance(this._look ? this._look.scales.rightGap : 12);
-      this.chart.subscribeAction('onCrosshairChange', (c) => this._updateLegend(c));
+      this.chart.subscribeAction('onCrosshairChange', (c) => { this._cross = c; this._updateLegend(c); });
+      // Chuột phải trong vùng nến (opts.onPriceMenu): báo mức giá dưới con trỏ để đặt nhanh cảnh báo giá (như TradingView).
+      if (this.opts.onPriceMenu && !this._ctxBound) {
+        this._ctxBound = true;
+        els.main.addEventListener('contextmenu', (e) => {
+          const c = this._cross;
+          if (e.shiftKey || !this.chart || this._dead || !c || c.paneId !== CANDLE_PANE || !Number.isFinite(c.y)) return;
+          let v = null;
+          try { const r = this.chart.convertFromPixel([{ y: c.y }], { paneId: CANDLE_PANE }); v = r && r[0] ? r[0].value : null; } catch (err) { v = null; }
+          if (!(v > 0)) return;
+          e.preventDefault();
+          this.opts.onPriceMenu({ price: v, x: e.clientX, y: e.clientY, symbol: this.symbol });
+        });
+      }
       this.chart.subscribeAction('onIndicatorTooltipFeatureClick', (e) => this._onFeature(e));
       this.chart.subscribeAction('onPaneDrag', () => this._onPaneDrag());
       // So sánh: đường so sánh bắt đầu cùng giá mã chính ở nến đầu vùng đang nhìn (như TradingView) → cuộn / thu phóng thì tính lại.

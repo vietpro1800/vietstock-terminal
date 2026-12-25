@@ -7241,3 +7241,6 @@ select.crs-in { flex-basis: 92px; width: 92px; }
 .tmr-star { font-style: normal; font-size: 10px; color: var(--ref); vertical-align: 1px; margin-left: 2px; }
 .pb-xtra { margin-left: 4px; font-size: 10px; font-weight: 600; font-variant-numeric: tabular-nums; cursor: help; }
 .pb-xtra.up { color: var(--ssi-up); } .pb-xtra.down { color: var(--ssi-down); } .pb-xtra.ref { color: var(--ssi-ref); }
+.chart-pmenu .sym-menu-h { letter-spacing: 0; }
+.chart-pmenu-msg { margin: 0; padding: 0 10px; font-size: 11px; }
+.chart-pmenu-msg:empty { display: none; }
