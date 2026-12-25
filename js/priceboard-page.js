@@ -791,7 +791,7 @@ VST.auth.guard().then(function (ctx) {
     // Lần đầu đặt cảnh báo: xin quyền thông báo của trình duyệt (người dùng chọn).
     try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e) { /* bỏ qua */ }
     inp.value = '';
-    note.textContent = 'Đã đặt: ' + PA.describe(a) + (k != null ? ' (hiểu là nghìn đồng)' : '') + '. Xem, sửa ở tab Cảnh báo.';
+    note.innerHTML = esc('Đã đặt: ' + PA.describe(a) + (k != null ? ' (hiểu là nghìn đồng)' : '') + '. ') + '<button type="button" class="pbd-alert-go" data-act="alerts">Xem, sửa ở tab Cảnh báo</button>';
     renderDetailAlerts();
   }
 
@@ -822,6 +822,7 @@ VST.auth.guard().then(function (ctx) {
       if (b.dataset.act === 'close') d.close();
       else if (b.dataset.act === 'prev' || b.dataset.act === 'next') stepDetail(b.dataset.act === 'next' ? 1 : -1);
       else if (b.dataset.act === 'journal') { d.close(); VST.nav.open('journal.html'); }
+      else if (b.dataset.act === 'alerts') { d.close(); VST.nav.open('quant.html?tab=alerts'); }
       else if (b.dataset.act === 'log') {
         const dv = table.detail(s), px = dv && dv.view.n ? dv.view.n.price : null;
         d.close();
