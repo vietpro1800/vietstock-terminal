@@ -10,4 +10,7 @@ assert.deepStrictEqual([g.sell, g.near, g.keep, g.none].map((l) => l.map((x) => 
 assert.ok(/nên bán phiên tới<\/b> <button[^>]*>HPG<\/button> \(điểm 60, dưới 70\)/.test(H.html(g, 'next')));
 assert.ok(/chạm luật bán/.test(H.html(g, 'live')) && /đợi cuối phiên/.test(H.html(g, 'live')) && !/đợi cuối phiên/.test(H.html(g, '')));
 assert.strictEqual(H.html(H.group({}, null, bars), ''), '');
+assert.ok(!/Lãi quý xấu/.test(H.html(g, 'next')));
+VST.earnings = { info: (x) => ({ HPG: { kind: 'drop' }, VNM: { kind: 'drop' }, MSB: { kind: 'acc' }, ACE: { kind: 'loss' } }[x] || null), text: (x) => 'lãi quý của ' + x + '.', badHoldText: 'số đo' };
+assert.ok(/Lãi quý xấu: <b>VNM<\/b> lãi quý của VNM\. <b>ACE<\/b> lãi quý của ACE\. <span class="dim">số đo/.test(H.html(g, 'next')), 'mã chạm luật bán không nhắc lại'); delete VST.earnings;
 VST.edge.latest = real; console.log('đạt');
