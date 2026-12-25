@@ -8,6 +8,7 @@
     require(path.join(__dirname, '../js/indicators.js'));
     require(path.join(__dirname, '../js/backtest.js'));
     require(path.join(__dirname, '../js/market-clock.js'));
+    require(path.join(__dirname, '../js/edge.js'));
     require(path.join(__dirname, '../js/daily.js'));
     require(path.join(__dirname, '../js/tomorrow.js'));
   }
@@ -153,17 +154,20 @@
     ok(sq.picks[0].level > 0, 'có mức vượt nền');
   });
 
-  test('replay: mỗi tiêu chí có thống kê, lệnh mua mở cửa phiên sau', function () {
+  test('pick có điểm VST.edge: thêm nhóm Kiểm lại, xếp theo điểm đó, bỏ mã dưới 50', function () {
     const rows = uptrend();
     [13.8, 14.1, 13.7, 13.9, 14.15, 13.8, 13.9, 14.0, 13.85, 14.05].forEach(function (c) { rows.push([c, 1.2e6, c * 1.004, c * 0.985]); });
     [14.0, 14.05, 13.98, 14.02, 14.08].forEach(function (c) { rows.push([c, 0.6e6, c * 1.002, c * 0.997]); });
-    [14.9, 15.2, 15.3, 15.4, 15.5, 15.6].forEach(function (c) { rows.push([c, 3e6]); });
-    const bars = series(rows);
-    const r = T.replay({ symbols: ['AAA'], bars: { AAA: bars } }, ex, { from: 60, slippage: 0, index: series(rows.map(function () { return [1000, 1]; })) });
-    T.SETUPS.forEach(function (s) { ok(r[s.id], 'có ' + s.id); });
-    ok(r.squeeze.trades >= 1, 'có lệnh tích lũy đã đóng');
-    ok(r.squeeze.avgRet > 0, 'lệnh lãi khi giá vượt nền');
-    ok(Math.abs(r.squeeze.avgAlpha - r.squeeze.avgRet) < 1e-9, 'VN-Index đứng yên nên alpha = lãi');
+    const b = series(rows), row = function (score, kind) { return { score: score, kind: kind || null, prev: null, parts: { near: 1 }, sector: '', f: { brk20: -0.02, sb: 3, hi250: 0.98, atr: 0.02, vr5: 0.7, vr1: 1, sec5: 0 } }; };
+    const edge = new Map([['AAA', row(60)], ['BBB', row(92, 'retest')], ['CCC', row(30)]]);
+    const res = T.pick({ symbols: ['AAA', 'BBB', 'CCC', 'DDD'], bars: { AAA: b, BBB: b, CCC: b, DDD: b } }, function () { return ''; }, ex, { edge: edge });
+    eq(res.groups.map(function (g) { return g.id; }).join(), 'retest,squeeze,pullback,flatTop,quietFlow');
+    eq(res.groups[0].picks.map(function (p) { return p.symbol; }).join(), 'BBB');
+    ok(res.groups[0].picks[0].level > 0 && /Vượt đỉnh 20 phiên 3 phiên trước/.test(res.groups[0].picks[0].reasons[0]), 'mức báo và lý do');
+    const sq = res.groups[1];
+    eq(sq.picks.map(function (p) { return p.symbol + p.score; }).join(), 'BBB92,AAA60', 'CCC dưới 50, DDD không có điểm');
+    eq(sq.weak, 2);
+    ok(sq.picks[0].also.indexOf('retest') >= 0, 'BBB cũng là kiểm lại');
   });
 
   const failed = results.filter(function (r) { return !r.ok; });

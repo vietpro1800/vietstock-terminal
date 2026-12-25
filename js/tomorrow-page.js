@@ -1,5 +1,5 @@
 // Tab "Mua gì ngày mai" của Quant VN (quant.html?tab=tomorrow): mã đáng mua cho phiên kế tiếp, chia theo tiêu chí
-// (VST.tomorrow.SETUPS trong js/tomorrow.js). Chỉ dùng nến ngày đã chốt (trong phiên thì bỏ nến hôm nay), rổ mã chung với
+// (VST.tomorrow.GROUPS trong js/tomorrow.js, điểm theo js/edge.js). Chỉ dùng nến ngày đã chốt (trong phiên thì bỏ nến hôm nay), rổ mã chung với
 // tab Hôm nay (`vst.daily.syms.v1`). Lọc khi mở tab lần đầu, khi quay lại tab mà đã có phiên mới chốt, hoặc khi bấm Lọc lại.
 // Không có vùng mua, cắt lỗ, mục tiêu. Chỉ chạy sau khi xác nhận đã đăng nhập.
 VST.auth.guard().then(function () {
@@ -9,6 +9,7 @@ VST.auth.guard().then(function () {
   const tcfg = VST.config.tomorrow || {};
   const T = VST.tomorrow;
   const D = VST.daily;
+  const E = VST.edge;
   const uni = VST.universe;
   const esc = VST.escapeHtml;
   const $ = (id) => document.getElementById(id);
@@ -25,7 +26,7 @@ VST.auth.guard().then(function () {
   // Sàn của mã; mã HNX chuyển sang HOSE từ 28/12/2026 trả { cut, before, after } để kiểm chứng quá khứ dùng đúng biên độ cũ.
   const exchangeOf = (s) => { const e = (uni.info[s] && uni.info[s].exchange) || 'hose'; return VST.exchanges ? VST.exchanges.spec(s, e) : e; };
   const LABEL = {};
-  T.SETUPS.forEach((s) => { LABEL[s.id] = s.short; });
+  T.GROUPS.forEach((s) => { LABEL[s.id] = s.short; });
 
   const source = new VST.VndirectSource({ batchSize: dcfg.batchSize });
   const snap = new VST.MarketSnapshotSource();
@@ -124,7 +125,11 @@ VST.auth.guard().then(function () {
       if (syms.length < 20) throw new Error('Không tải đủ dữ liệu giá. Thử lại sau ít phút.');
       progress('Đang chấm điểm…', 1);
       await new Promise((r) => setTimeout(r, 20));
-      const res = T.pick({ symbols: syms, bars: bars }, sectorOf, exchangeOf, { perGroup: tcfg.perGroup || T.P.perGroup });
+      const data = { symbols: syms, bars: bars }, H = dcfg.checkHold;
+      const pn = E.panel(data, sectorOf, { sessions: dcfg.checkSessions + H + 1 });
+      // Mã HNX nghỉ chuyển sàn: vẫn lấy điểm của phiên cuối mã đó giao dịch.
+      const edge = E.latest(pn, data, (s, b, t) => !!VST.exchanges && VST.exchanges.waiting(s, t) && VST.exchanges.dayOf(b[b.length - 1].time) === VST.exchanges.LAST_DAY);
+      const res = T.pick(data, sectorOf, exchangeOf, { perGroup: tcfg.perGroup || T.P.perGroup, edge: edge });
       state.res = res;
       state.base = res.t;
       // Danh sách phiên trước đi thế nào tới phiên này (tính trước khi lưu danh sách mới).
@@ -138,13 +143,11 @@ VST.auth.guard().then(function () {
       histCache = { t: res.t, h: hist };
       state.lastRun = Date.now();
       state.ms = D.marketState(indexBars);
-      progress('Đang kiểm chứng tiêu chí trên dữ liệu vừa tải…', 1);
-      await new Promise((r) => setTimeout(r, 20));
-      let maxLen = 0;
-      syms.forEach((s) => { maxLen = Math.max(maxLen, bars[s].length); });
-      const sessions = tcfg.checkSessions || dcfg.checkSessions || 120;
-      state.check = T.replay({ symbols: syms, bars: bars }, exchangeOf, { from: Math.max(T.P.need, maxLen - sessions), index: indexBars });
-      state.sessions = sessions;
+      state.check = E.recent(pn, data, H, (r) => {
+        if (r.score < T.P.minEdge) return [];
+        const ids = T.evaluate(bars[r.symbol], r.i, exchangeOf(r.symbol)).map((x) => x.id);
+        return r.kind === 'retest' ? ids.concat('retest') : ids;
+      });
       renderAll();
       setStatus('ok', 'Đã lọc lúc ' + clock(new Date()));
     } catch (e) {
@@ -171,7 +174,7 @@ VST.auth.guard().then(function () {
     if (c && Array.isArray(c.list) && c.list.length) return c.list;
     progress('Đang lấy danh sách mã thanh khoản…', 0);
     let list = null;
-    for (let k = 0; k < 7 && !list; k++) {
+    for (let k = D.sessionDone(now) ? 0 : 1; k < 8 && !list; k++) {
       let res;
       try { res = await snap.getDay(isoDay(now - k * DAY)); } catch (e) { break; }
       const rows = Object.keys(res.rows).map((s) => res.rows[s]);
@@ -216,8 +219,8 @@ VST.auth.guard().then(function () {
     if (ms) {
       const cls = ms.level === 'strong' ? 'up' : ms.level === 'weak' ? 'down' : 'ref';
       el.innerHTML = 'VN-Index: <b class="' + cls + '">' + esc(ms.label) + '</b> (' + num(ms.close, 2) + ', MA20 ' + num(ms.ma20, 2) + ', MA50 ' + num(ms.ma50, 2) + '). ' +
-        (ms.level === 'weak' ? 'Thị trường đang giảm: nền giá dễ thủng, nên chờ phiên nổ thật sự rồi mới mua, tỷ trọng nhỏ.'
-          : ms.level === 'neutral' ? 'Thị trường chưa rõ xu hướng: chỉ mua khi mã xác nhận vượt nền, giải ngân từng phần.'
+        (ms.level === 'weak' ? 'Thị trường đang giảm: mã tốt hơn mức chung vẫn có thể lỗ, nên giảm tỷ trọng hoặc chỉ quan sát.'
+          : ms.level === 'neutral' ? 'Thị trường chưa rõ xu hướng: nên giải ngân từng phần.'
             : 'Thị trường thuận lợi cho mua theo nền.');
       el.hidden = false;
     } else el.hidden = true;
@@ -231,7 +234,7 @@ VST.auth.guard().then(function () {
     const btn = (id, label, n) => '<button type="button" data-g="' + id + '" class="' + (state.group === id ? 'active' : '') + '" aria-pressed="' +
       (state.group === id) + '">' + esc(label) + (n != null ? ' <span class="tmr-n">' + n + '</span>' : '') + '</button>';
     $('tmr-seg').innerHTML = btn('all', 'Tất cả', res ? res.groups.reduce((a, g) => a + g.total, 0) : null) +
-      T.SETUPS.map((s) => btn(s.id, s.label, count(s.id))).join('');
+      T.GROUPS.map((s) => btn(s.id, s.label, count(s.id))).join('');
   }
 
   function renderTable() {
@@ -239,8 +242,8 @@ VST.auth.guard().then(function () {
     if (!res) return;
     const groups = state.group === 'all' ? res.groups : res.groups.filter((g) => g.id === state.group);
     const gr = state.group !== 'all' && state.recordBy ? state.recordBy[state.group] : null;
-    $('tmr-desc').textContent = state.group === 'all' ? 'Mỗi tiêu chí hiện tối đa ' + (tcfg.perGroup || T.P.perGroup) + ' mã điểm cao nhất. Bấm tên tiêu chí ở trên để xem riêng và đọc cách lọc.'
-      : ((T.SETUPS.find((s) => s.id === state.group) || {}).desc || '') +
+    $('tmr-desc').textContent = state.group === 'all' ? 'Tiêu chí xếp theo độ bền khi đo từ 2014. Mỗi tiêu chí hiện tối đa ' + (tcfg.perGroup || T.P.perGroup) + ' mã điểm cao nhất, đã bỏ mã điểm dưới ' + T.P.minEdge + '. Bấm tên tiêu chí để xem riêng và đọc cách lọc.'
+      : ((T.GROUPS.find((s) => s.id === state.group) || {}).desc || '') +
         (gr && gr.n >= 10 ? ' Trên ' + gr.lists + ' danh sách đã lưu trên máy này, mã của tiêu chí này đi ' + (gr.avg > 0 ? '+' : gr.avg < 0 ? '−' : '') + Math.abs(gr.avg * 100).toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '% trung bình ở phiên kế tiếp, ' + Math.round(gr.up * 100) + '% lượt tăng (' + gr.n + ' lượt, chưa trừ phí).' : '');
     const open = $('tmr-check').open;
     $('tmr-check').innerHTML = checkLine(groups);
@@ -250,6 +253,7 @@ VST.auth.guard().then(function () {
       const gr = state.recordBy && state.recordBy[g.id];
       const head = '<tr class="tmr-group"><th colspan="6">' + esc(g.label) +
         (g.total > g.picks.length ? ' <span class="dim">· ' + g.picks.length + '/' + g.total + ' mã</span>' : g.total ? ' <span class="dim">· ' + g.total + ' mã</span>' : '') +
+        factTag(g.id) +
         (gr && gr.n >= 10 ? ' <span class="dim tmr-grec" title="Các danh sách đã lưu trên máy này: mã của tiêu chí này đi trung bình bao nhiêu ở phiên kế tiếp, tỷ lệ lượt tăng (' + gr.n + ' lượt, chưa trừ phí)">· phiên sau TB ' + pct(gr.avg) + ', ' + Math.round(gr.up * 100) + '% tăng</span>' : '') + '</th></tr>';
       if (!g.picks.length) return head + '<tr class="tmr-none"><td colspan="6" class="state-msg is-empty">Phiên này chưa có mã nào đạt tiêu chí.</td></tr>';
       return head + g.picks.map((p) => {
@@ -260,8 +264,8 @@ VST.auth.guard().then(function () {
           '<td class="num ' + cls + '">' + num(p.price, 2) + '</td>' +
           '<td class="num">' + pct(p.change) + '</td>' +
           '<td class="dly-sector">' + esc(p.sector) + '</td>' +
-          '<td class="num"><b>' + p.score + '</b></td>' +
-          '<td class="dly-by"><span class="dly-tag dly-buy">' + esc(g.short) + '</span>' + also + restNote(p.symbol, state.res.t) + ' ' + esc(VST.daily.joinReasons(p.reasons)) + alertBtn(p) + '</td></tr>';
+          '<td class="num" title="' + esc(p.parts ? E.PARTS.map((q) => q.label + ' ' + p.parts[q.id]).join(', ') : '') + '"><b>' + p.score + '</b></td>' +
+          '<td class="dly-by"><span class="dly-tag' + (p.score >= E.RULE.top ? ' dly-buy" title="Điểm từ ' + E.RULE.top + ': nhóm hơn mức chung rõ nhất khi đo trên giá thật"' : '" title="Điểm dưới ' + E.RULE.top + ': đạt tiêu chí nhưng lợi thế mỏng hơn"') + '>' + esc(g.short) + '</span>' + also + restNote(p.symbol, state.res.t) + ' ' + esc(VST.daily.joinReasons(p.reasons)) + alertBtn(p) + '</td></tr>';
       }).join('');
     }).join('');
     $('tmr-picks').innerHTML = html || '<tr><td colspan="6" class="state-msg is-empty">Chưa có dữ liệu.</td></tr>';
@@ -269,22 +273,28 @@ VST.auth.guard().then(function () {
     if ($('tmr-alerts')) $('tmr-alerts').disabled = !shownSymbols().length;
   }
 
-  // Kết quả kiểm chứng của các tiêu chí đang xem: dòng tóm tắt (bấm mở chi tiết, cách tính).
+  // Kết quả đo nhiều năm của một tiêu chí (E.FACTS), hiện trên dòng tên tiêu chí.
+  function factTag(id) {
+    const f = E.FACTS[id];
+    if (!f) return '';
+    return ' <span class="dim tmr-fact" title="Đo trên giá thật 2014 đến 12/2026, mã điểm từ ' + E.RULE.top + ', mua giá mở cửa phiên sau, chưa trừ phí">· từ 2014 ' + esc(E.factText(id)) + '</span>';
+  }
+
+  // Kết quả đo của các tiêu chí đang xem: nhiều năm (E.FACTS) và các phiên gần đây trên dữ liệu vừa tải (E.recent).
   function checkLine(groups) {
     const c = state.check;
     if (!c) return '';
-    const short = [], long = [];
+    const N = dcfg.checkSessions, H = dcfg.checkHold, short = [], long = [];
+    const sg = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + num(Math.abs(v), 1) + '%';
     groups.forEach((g) => {
-      const r = c[g.id];
-      if (!r || !r.trades) { short.push(esc(g.short) + ' chưa có lệnh'); long.push(esc(g.label) + ': chưa có lệnh đã đóng.'); return; }
-      short.push(esc(g.short) + ' thắng ' + num(r.winRate * 100, 0) + '%, TB ' + pct(r.avgRet));
-      long.push(esc(g.label) + ': ' + r.trades + ' lệnh đã đóng' + (r.open ? ' (+' + r.open + ' đang mở)' : '') + ', thắng ' + num(r.winRate * 100, 0) +
-        '%, lãi TB mỗi lệnh ' + pct(r.avgRet) + (r.avgAlpha != null ? ', so với VN-Index cùng thời gian ' + pct(r.avgAlpha) : '') + '.');
+      const r = c[g.id], f = E.FACTS[g.id];
+      if (r && r.n >= 10) short.push(esc(g.short) + ' ' + pct(r.ex));
+      long.push('<b>' + esc(g.label) + ':</b> ' + (f ? '2014–2021 ' + sg(f.a[1]) + ', 2022–2026 ' + sg(f.b[1]) + ', hơn ở ' + f.years + '/' + E.FACT_YEARS + ' năm (điểm từ ' + E.RULE.top + ')' + (f.weak ? ', chưa đủ chắc' : '') : '') +
+        (r && r.n ? '; ' + N + ' phiên gần đây ' + pct(r.ex) + ' (' + r.n + ' lượt, ' + num(r.win * 100, 0) + '% lượt hơn mức chung)' : '; ' + N + ' phiên gần đây chưa có lượt nào') + '.');
     });
-    return '<summary><b>Kiểm chứng ' + state.sessions + ' phiên gần đây:</b> ' + short.join(' · ') + '</summary>' +
-      '<p>' + long.join('<br>') + '</p><p class="dim">Mua giá mở cửa phiên sau tín hiệu (+0,1% trượt giá), bán giá đóng cửa khi lãi ' + num(T.P.takeProfit * 100, 0) + '% / lỗ ' +
-      num(T.P.stopLoss * 100, 0) + '% / giữ đủ ' + T.P.maxHold + ' phiên, sớm nhất T+2, đã trừ phí 0,15% mỗi chiều và thuế 0,1%, trên rổ mã thanh khoản hiện tại ' +
-      '(kết quả có thể đẹp hơn thực tế). Mỗi tiêu chí một lệnh một lúc trên mỗi mã.</p>';
+    return '<summary><b>So với mức chung sau ' + H + ' phiên, ' + N + ' phiên gần đây:</b> ' + (short.join(' · ') || 'chưa đủ lượt để đánh giá') + '</summary>' +
+      '<p>' + long.join('<br>') + (c.all ? '<br>Cả rổ trong thời gian đó đi ' + pct(c.all.raw) + ' mỗi ' + H + ' phiên.' : '') + '</p><p class="dim">Mức chung là trung bình mọi mã đủ thanh khoản cùng ngày. Mua giá mở cửa phiên sau, chưa trừ phí. ' +
+      'Một vòng mua bán tốn khoảng 0,6% nên giữ 3 đến 5 phiên thường chưa bù đủ phí, từ 10 phiên trở lên mới có lợi thế. Hơn mức chung không có nghĩa là chắc lãi: khi cả thị trường giảm, mã được chọn vẫn có thể lỗ.</p>';
   }
 
   // ★ mã đã có trong Danh mục theo dõi, ● mã đang nắm theo Nhật ký lệnh (rê chuột xem giá vốn, lãi lỗ tạm tính).

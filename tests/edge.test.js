@@ -1,0 +1,85 @@
+// Kiểm thử js/edge.js (điểm "Mạnh mà êm" và điểm mua đã đo trên giá thật). Chạy: `node tests/edge.test.js`.
+const path = require('path');
+globalThis.window = globalThis;
+['config', 'indicators', 'edge'].forEach((f) => require(path.join(__dirname, '../js/' + f + '.js')));
+const E = VST.edge, DAY = 86400, T0 = Date.UTC(2024, 0, 1, 2) / 1000;
+let pass = 0, fail = 0;
+function test(name, fn) { try { fn(); pass++; console.log('  ✓ ' + name); } catch (e) { fail++; console.log('  ✗ ' + name + ': ' + e.message); } }
+function eq(a, b, m) { const x = JSON.stringify(a), y = JSON.stringify(b); if (x !== y) throw new Error((m || '') + ' mong đợi ' + y + ', nhận ' + x); }
+function ok(v, m) { if (!v) throw new Error(m || 'sai'); }
+// n nến: giá theo f(i), dao động vol, khối lượng 1 triệu.
+function mk(n, f, w) { const o = []; for (let i = 0; i < n; i++) { const c = f(i), p = i ? f(i - 1) : c; o.push({ time: T0 + i * DAY, open: p, close: c, high: Math.max(c, p) * (1 + w), low: Math.min(c, p) * (1 - w), volume: 1e6 }); } return o; }
+const N = 260;
+// 30 mã: mã càng về sau càng dao động mạnh và xa đỉnh.
+function market() {
+  const bars = {}, symbols = [];
+  for (let k = 0; k < 30; k++) { const s = 'M' + String(k).padStart(2, '0'); symbols.push(s); bars[s] = mk(N, (i) => (20 + i * (0.03 - k * 0.002)) * (1 + (k + 1) * 0.0015 * Math.sin(i * 1.3 + k)), 0.002 + k * 0.001); }
+  return { symbols, bars };
+}
+
+test('rankOf: −0,5 đến 0,5, bằng nhau lấy hạng giữa, thiếu số = 0', () => {
+  eq(E.rankOf([1, 2, 3, 4, 5]), [-0.5, -0.25, 0, 0.25, 0.5]);
+  eq(E.rankOf([1, 1, 3, 4, 5]), [-0.375, -0.375, 0, 0.25, 0.5]);
+  eq(E.rankOf([1, NaN, 3]), [0, 0, 0]);
+});
+
+test('series: chỉ dùng dữ liệu đến phiên đó', () => {
+  const b = mk(N, (i) => 20 + Math.sin(i / 9) * 2 + i * 0.01, 0.01), a = E.series(b), c = E.series(b.slice(0, 200));
+  ['hi250', 'hi60', 'atr', 'vstd', 'max20', 'illiq', 'r3', 'body', 'wickdn', 'vr5', 'ovn20', 'lo60', 'r10', 'since20', 'vr1', 'brk20', 'sb'].forEach((k) => { ok(isFinite(a[k][199]), k); eq(a[k][199], c[k][199], k); });
+  eq([a.ok[119], a.ok[120], a.ok[259]], [0, 1, 1], 'đủ 121 phiên');
+  eq(E.series(b, { minAvgValue: 1e12 }).ok[259], 0, 'thiếu thanh khoản');
+});
+
+test('điểm: mã êm sát đỉnh cao, mã giật xa đỉnh thấp', () => {
+  const d = market(), pn = E.panel(d, () => '', { sessions: 5 }), m = E.latest(pn, d);
+  eq(pn.days.length, 5); eq(m.size, 30);
+  const lo = d.symbols.slice(0, 8).reduce((s, x) => s + m.get(x).score, 0) / 8, hi = d.symbols.slice(-8).reduce((s, x) => s + m.get(x).score, 0) / 8;
+  ok(lo > hi + 30, lo + ' / ' + hi);
+  ok(m.get('M00').prev != null, 'có điểm phiên trước');
+  E.PARTS.forEach((p) => ok(m.get('M00').parts[p.id] >= 0 && m.get('M00').parts[p.id] <= 100, p.id));
+});
+
+test('kindOf: kiểm lại, vượt đỉnh từ nền, sát đỉnh, đừng đuổi, nên tránh', () => {
+  const k = (score, prev, brk20, sb, vr1) => E.kindOf({ score, prev, f: { brk20, sb, vr1 } });
+  eq(k(85, 85, -0.02, 3, 1), 'retest');
+  eq(k(85, 85, -0.07, 3, 1), null, 'lùi quá 6%');
+  eq(k(75, 85, -0.02, 3, 1), null, 'điểm dưới 80');
+  eq(k(85, 85, -0.02, 30, 1), 'near');
+  eq(k(70, 85, 0.01, 0, 1), 'base');
+  eq(k(70, 40, 0.01, 0, 2), 'chase');
+  eq(k(70, 40, 0.01, 0, 1.2), null, 'không nổ khối lượng');
+  eq(k(70, null, 0.01, 0, 2), null, 'không biết điểm phiên trước');
+  eq(k(5, 5, -0.2, 40, 1), 'avoid');
+});
+
+test('picks: Kiểm lại đứng trước, mã sát trần xuống theo dõi, lọc mã nghỉ', () => {
+  const d = market(), pn = E.panel(d, () => '', { sessions: 5 }), day = pn.at.get(pn.days[4]);
+  let i = 0; day.forEach((r) => { r.kind = null; if (i === 3) { r.kind = 'base'; r.score = 99; } if (i === 4) { r.kind = 'retest'; r.score = 81; } if (i === 5) { r.kind = 'retest'; r.score = 90; } if (i === 6) r.kind = 'near'; if (i === 7) r.kind = 'chase'; i++; });
+  const p = E.picks(pn, d, { ceil: (r) => r.symbol === 'M05' });
+  eq(p.buy.map((r) => r.symbol), ['M04', 'M03']);
+  eq(p.watch.map((r) => [r.symbol, !!r.stuck]), [['M05', true], ['M06', false]]);
+  eq(p.chase.map((r) => r.symbol), ['M07']); eq(p.scanned, 30);
+  const e = { symbols: d.symbols, bars: Object.assign({}, d.bars, { M04: d.bars.M04.slice(0, -1) }) }, q = E.panel(e, () => '', { sessions: 5 });
+  ok(!E.latest(q, e).has('M04') && E.latest(q, e, (s) => s === 'M04').has('M04'), 'mã nghỉ chuyển sàn');
+});
+
+test('recent: trung bình cả rổ hơn mức chung = 0, đủ số lượt', () => {
+  const d = market(), pn = E.panel(d, () => '', { sessions: 31 }), r = E.recent(pn, d, 10, (x) => (x.score >= 80 ? ['top'] : []));
+  ok(Math.abs(r.all.ex) < 1e-12); eq(r.all.n, 30 * 21); ok(r.top.n > 0 && r.top.ex > 0, 'mã êm đi lên hơn mức chung');
+});
+
+test('lý do: số của mã, không có mức giá', () => {
+  const l = E.reasons({ prev: 88, sector: 'Ngân hàng', f: { brk20: -0.021, sb: 3, hi250: 0.979, atr: 0.018, vr5: 0.7, vr1: 1, sec5: 0.02 } });
+  eq(l, ['Vượt đỉnh 20 phiên 3 phiên trước, nay lùi 2,1% dưới đỉnh', 'Cách đỉnh 1 năm 2,1%', 'Dao động ngày 1,8%', 'KL 5 phiên bằng 70% TB 50 phiên', 'Nhóm Ngân hàng tăng 2,0% trong 5 phiên']);
+  ok(/^Vượt đỉnh 20 phiên \(điểm phiên trước 88\)$/.test(E.reasons({ prev: 88, f: { brk20: 0.01, sb: 0, hi250: 1, atr: 0.02, vr5: 1, vr1: 1 } })[0]));
+});
+
+test('FACTS: có đủ loại điểm mua, câu mô tả', () => {
+  Object.keys(E.KINDS).forEach((k) => ok(E.FACTS[k], k));
+  Object.keys(E.FACTS).forEach((k) => { const f = E.FACTS[k]; ok(f.a.length === 3 && f.b.length === 3 && f.years <= E.FACT_YEARS && f.n > 0, k); });
+  eq(E.factText('retest'), 'hơn mức chung 1,0% sau 10 phiên, hơn ở 13/13 năm');
+  eq(E.DECILES.length, 10);
+});
+
+console.log('\n' + pass + ' đạt, ' + fail + ' lỗi');
+if (fail) process.exit(1);
