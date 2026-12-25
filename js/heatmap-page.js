@@ -27,10 +27,13 @@ VST.auth.guard().then(function (ctx) {
   const LOAD_TF = { label: 'Ngày', resolution: 'D', days: cfg.days, quick: true };
   const canHover = window.matchMedia && window.matchMedia('(hover: hover)').matches;
 
+  // Phạm vi: của config, thêm "Mã đang nắm" (Nhật ký lệnh của máy này, js/journal-holds.js) sau Danh mục theo dõi.
+  const SCOPES = cfg.scopes.slice();
+  if (VST.journalHolds) SCOPES.splice(SCOPES.findIndex((s) => s.id === 'watch') + 1, 0, { id: 'held', label: '● Mã đang nắm (Nhật ký lệnh)' });
   const prefs = loadPrefs();
   let lastStatus = null; // trạng thái cuối trên thanh khung (ghi lại khi quay về chế độ này)
   const state = {
-    scope: cfg.scopes.some((s) => s.id === prefs.scope) ? prefs.scope : cfg.defaultScope,
+    scope: SCOPES.some((s) => s.id === prefs.scope) ? prefs.scope : cfg.defaultScope,
     period: cfg.periods.some((p) => p.id === prefs.period) ? prefs.period : cfg.periods[0].id,
     // Diện tích ô: 'value' = GTGD bình quân, 'cap' = vốn hóa (số cổ phiếu ratios.json × giá đóng cửa cuối).
     sizeBy: prefs.sizeBy === 'cap' ? 'cap' : 'value',
@@ -60,12 +63,9 @@ VST.auth.guard().then(function (ctx) {
 
   function buildControls() {
     // Phạm vi không còn mã nào (danh mục chưa có cổ phiếu VN, HNX sau khi chuyển sàn) thì ẩn.
-    $('hm-scope').innerHTML = cfg.scopes.map(function (s) {
-      const n = scopeSymbols(s.id).length;
-      return n || s.id === 'featured' ? '<option value="' + s.id + '">' + esc(s.label) + ' (' + n + ' mã)</option>' : '';
-    }).join('');
-    $('hm-scope').value = state.scope;
-    if ($('hm-scope').value !== state.scope) { state.scope = cfg.defaultScope; $('hm-scope').value = state.scope; }
+    renderScopes();
+    // Mã đang nắm nạp sau (đọc Nhật ký): cập nhật danh sách phạm vi, đang chọn thì vẽ lại.
+    if (VST.journalHolds) VST.journalHolds.onChange(function () { renderScopes(); if (state.scope === 'held') load(); });
     $('hm-scope').addEventListener('change', function () {
       state.scope = this.value;
       state.sector = null;
@@ -192,7 +192,17 @@ VST.auth.guard().then(function (ctx) {
     return r.value;
   }
 
+  function renderScopes() {
+    $('hm-scope').innerHTML = SCOPES.map(function (s) {
+      const n = scopeSymbols(s.id).length;
+      return n || s.id === 'featured' || (s.id === 'held' && state.scope === 'held') ? '<option value="' + s.id + '">' + esc(s.label) + ' (' + n + ' mã)</option>' : '';
+    }).join('');
+    $('hm-scope').value = state.scope;
+    if ($('hm-scope').value !== state.scope) { state.scope = cfg.defaultScope; $('hm-scope').value = state.scope; }
+  }
+
   function scopeSymbols(id) {
+    if (id === 'held') { const m = VST.journalHolds && VST.journalHolds.get(); return m ? Object.keys(m).filter((s) => uni.info[s]) : []; }
     if (id === 'featured') return cfg.featured.filter((s) => uni.info[s]);
     if (id === 'watch') return VST.watchStore ? VST.watchStore.list().filter((s) => uni.info[s]) : [];
     if (id === 'all') return uni.all;
