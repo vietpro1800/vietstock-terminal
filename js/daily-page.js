@@ -299,7 +299,7 @@ VST.auth.guard().then(function (ctx) {
     const S = E.SELL, rg = S.range, n1 = (v) => num(v, 1);
     return '<p><b>Lãi mỗi năm theo cách bán</b> (chạy thử danh mục 10 mã, đã trừ phí, thuế, trượt giá), từ 2014 | từ 2022:<br>' + S.rows.map((r, i) => (i ? '' : '<b>') + esc(r.label) + (i ? '' : '</b>') + ': Kiểm lại ' + sg(r.retest[0]) + ' | ' + sg(r.retest[1]) + ', Vượt đỉnh ' + sg(r.brk[0]) + ' | ' + sg(r.brk[1])).join('<br>') +
       '<br>So sánh: mua bất kỳ mã thanh khoản nào ' + sg(S.any[0]) + ' | ' + sg(S.any[1]) + '; vượt đỉnh ở mã dưới 70 điểm ' + sg(S.low[0]) + ' | ' + sg(S.low[1]) + '.</p>' +
-      '<p>Mỗi số là trung bình 8 lần bốc mã ngẫu nhiên. Từ 2022, tùy bốc trúng mã nào, luật bán theo điểm lãi ' + n1(rg.retest[0]) + ' đến ' + n1(rg.retest[1]) + '% mỗi năm với Kiểm lại, ' + n1(rg.brk[0]) + ' đến ' + n1(rg.brk[1]) + '% với Vượt đỉnh. Giữ trung bình ' + S.held + ' phiên, thắng ' + S.win + '% số lệnh, có lúc danh mục sụt ' + S.dd + '%. Phần lớn lãi đến từ năm 2021, năm 2026 đang lỗ.</p>';
+      '<p>Mỗi số là trung bình 8 lần bốc mã ngẫu nhiên. Từ 2022, tùy bốc trúng mã nào, luật bán theo điểm lãi ' + n1(rg.retest[0]) + ' đến ' + n1(rg.retest[1]) + '% mỗi năm với Kiểm lại, ' + n1(rg.brk[0]) + ' đến ' + n1(rg.brk[1]) + '% với Vượt đỉnh. Giữ trung bình ' + S.held + ' phiên, thắng ' + S.win + '% số lệnh, có lúc danh mục sụt ' + S.dd + '%. Phần lớn lãi đến từ năm 2021, năm 2026 đang lỗ. Thử kiểu không nhìn trước, mỗi năm chỉ chọn ngưỡng bán từ các năm trước: từ 2022 lãi ' + n1(S.wf) + '% mỗi năm.</p>';
   }
 
   // Kết quả đo: nhiều năm (E.FACTS, đo sẵn) và các phiên gần đây trên dữ liệu vừa tải (E.recent). Dòng tóm tắt luôn hiện, bấm để xem cách tính.

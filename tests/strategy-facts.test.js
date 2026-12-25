@@ -13,4 +13,6 @@ ok(VST.config.signals.defaultStrategies.every((id) => F.get(id).verdict === 'edg
 ok(F.lib('weinstein').cls === 'up' && F.lib('near52').cls === 'ref' && F.lib('jt').cls === 'down' && F.lib('dogs') === null && /\+8,9% mỗi năm, có lúc lỗ sâu 46%, riêng từ 2022 \+1,8% mỗi năm/.test(F.lib('weinstein').text), 'Chiến lược nổi tiếng');
 ok(F.rankNote('symbol').cls === 'down' && F.rankNote('vn30').cls === 'ref' && F.rankNote('all').cls === 'up' && F.rankNote('hnx') === null, 'độ bền bảng xếp hạng');
 ok(F.factor('edge').cls === 'up' && F.factor('lowvol').cls === 'ref' && F.factor('momentum').cls === 'down' && F.factor('value') === null, 'kết quả từng nhân tố');
+ok(Object.keys(F.SCORED).length === 58 && Object.keys(F.SCORED).every((id) => F.TABLE[id] && F.SCORED[id][2] <= F.SCORED[id][1] && F.SCORED[id][1] <= F.SCORED[id][3]), 'bảng đo với mã từ 80 điểm');
+ok(Object.keys(F.SCORED).filter((id) => F.scored(id).good).length === 10 && F.scored('turtleSoup').cls === 'down' && F.scored('x') === null && /từ 2022 \+7,3% mỗi năm \(tùy bốc mã, \+4,1% đến \+9,1%\), từ 2014 \+19,9%/.test(F.scored('pocketPivot').text), 'câu mô tả với mã từ 80 điểm');
 console.log(fail ? fail + ' lỗi' : 'đạt'); if (fail) process.exit(1);

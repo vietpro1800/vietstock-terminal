@@ -56,7 +56,7 @@ VST.auth.guard().then(function (ctx) {
     strategies: {},     // id → { on, params }
     scope: SCOPES.some((s) => s.id === prefs.scope) ? prefs.scope : DEFAULT_SCOPE,
     window: scfg.windows.indexOf(prefs.window) >= 0 ? prefs.window : scfg.defaultWindow,
-    minEdge: !MK && IN_QUANT && [50, 80].indexOf(prefs.minEdge) >= 0 ? prefs.minEdge : 0, // chỉ hiện tín hiệu Mua ở mã có điểm từ mức này
+    minEdge: !MK && IN_QUANT && [50, 80].indexOf(prefs.minEdge) >= 0 ? prefs.minEdge : !MK && IN_QUANT && prefs.minEdge == null ? 80 : 0, // chỉ hiện tín hiệu Mua ở mã có điểm từ mức này
     side: ['all', 'buy', 'sell'].indexOf(prefs.side) >= 0 ? prefs.side : 'all',
     sort: prefs.sort && prefs.sort.key ? prefs.sort : { key: 'time', dir: -1 },
     bars: {},           // mã → nến ngày
@@ -142,6 +142,7 @@ VST.auth.guard().then(function (ctx) {
         '<label class="sg-strat-head"><input type="checkbox" data-on="' + id + '"' + (s.on ? ' checked' : '') + (st.intraday ? ' disabled' : '') + '>' +
           '<span><b>' + st.no + '. ' + esc(st.name) + '</b><small class="dim">' + esc(st.desc) + '</small>' +
           (factOf(id) ? '<small title="' + esc(VST.strategyFacts.text(id)) + '"><b class="' + factOf(id).cls + '">' + esc(factOf(id).label) + '</b> <span class="dim">khi đo từ 2014, 2022–2026 so mức chung ' + fmtPct(factOf(id).b.ex / 100, true) + ' mỗi lệnh</span></small>' : '') +
+          (factOf(id) && VST.strategyFacts.scored(id) ? '<small class="dim" title="' + esc(VST.strategyFacts.scored(id).text) + '">Chỉ mã từ 80 điểm, bán theo điểm: từ 2022 <b class="' + VST.strategyFacts.scored(id).cls + '">' + fmtPct(VST.strategyFacts.scored(id).late / 100, true) + '</b> mỗi năm</small>' : '') +
           (note ? '<small class="sg-strat-note">' + esc(note) + '</small>' : '') + '</span></label>' +
         '<details class="sg-params"><summary>Tham số</summary><div class="pp-params">' + fields + '</div>' +
           '<p class="sg-param-err auth-msg error" data-err="' + id + '" hidden></p></details></div>';
@@ -158,12 +159,17 @@ VST.auth.guard().then(function (ctx) {
     $('sg-strategies').addEventListener('change', onStrategyInput);
     if ($('sg-best')) {
       $('sg-best').hidden = !VST.strategyFacts || !!MK;
-      $('sg-best').addEventListener('click', function () {
-        Object.keys(state.strategies).forEach(function (id) { const f = factOf(id); state.strategies[id].on = !!f && f.verdict === 'edge'; });
+      const pick = function (test) {
+        Object.keys(state.strategies).forEach(function (id) { state.strategies[id].on = test(id); });
         $('sg-strategies').querySelectorAll('[data-on]').forEach(function (c) { c.checked = state.strategies[c.dataset.on].on; });
         $('sg-strategies').querySelectorAll('.sg-group').forEach(function (d) { d.open = !!d.querySelector('[data-on]:checked'); });
         renderGroupCounts(); savePrefs(); load(false);
-      });
+      };
+      $('sg-best').addEventListener('click', function () { pick(function (id) { const f = factOf(id); return !!f && f.verdict === 'edge'; }); });
+      if ($('sg-scored')) {
+        $('sg-scored').hidden = !VST.strategyFacts || !!MK;
+        $('sg-scored').addEventListener('click', function () { state.minEdge = 80; pick(function (id) { const x = VST.strategyFacts.scored(id); return !!x && x.good; }); });
+      }
     }
 
     buildScopeOptions();
@@ -185,6 +191,7 @@ VST.auth.guard().then(function (ctx) {
       savePrefs();
       render();
     });
+    if ($('sg-hid')) $('sg-hid').addEventListener('click', function (e) { if (e.target.closest('#sg-hid-all')) { state.minEdge = 0; savePrefs(); render(); } });
     if ($('sg-edge')) $('sg-edge').addEventListener('change', function () { state.minEdge = Number(this.value) || 0; savePrefs(); render(); });
     $('sg-head').addEventListener('click', function (e) {
       const th = e.target.closest('th[data-sort]');
@@ -797,10 +804,12 @@ VST.auth.guard().then(function (ctx) {
     renderHead();
     if ($('sg-edge')) $('sg-edge').value = String(state.minEdge);
 
+    let hid = 0;
     const rows = state.rows.filter((r) => state.side === 'all' || r.sig.side === state.side).map(function (r) {
       const ev = sg.evaluate(r.sig, state.bars[r.symbol], state.prices[r.symbol], EVAL);
       return Object.assign({ key: sg.key(r.symbol, r.sig), edge: edgeAt(r.symbol, r.sig.time) }, r, ev);
-    }).filter((r) => !(state.minEdge && state.scores && r.sig.side === 'buy' && !(r.edge >= state.minEdge)));
+    }).filter((r) => { const no = state.minEdge && state.scores && r.sig.side === 'buy' && !(r.edge >= state.minEdge); if (no) hid++; return !no; });
+    if ($('sg-hid')) { $('sg-hid').hidden = !hid; $('sg-hid').innerHTML = 'Đang ẩn ' + hid + ' tín hiệu Mua ở mã dưới ' + state.minEdge + ' điểm, nhóm kém hơn khi đo từ 2014. <button type="button" class="dly-sym" id="sg-hid-all">Hiện hết</button>'; }
     const val = {
       symbol: (r) => r.symbol, side: (r) => r.sig.side, strategy: (r) => bt.STRATEGIES[r.sig.strategy].name,
       edge: (r) => r.edge, time: (r) => r.sig.time, sigPrice: (r) => r.sig.price, price: (r) => r.price, pnl: (r) => r.pnl, sessions: (r) => r.sessions,
