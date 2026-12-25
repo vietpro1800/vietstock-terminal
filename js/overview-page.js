@@ -189,6 +189,12 @@ VST.auth.guard().then(function (ctx) {
       return { items: items.map((s) => ({ symbol: s, exchange: info[s].exchange, industry: info[s].sector, bars: res[s].bars, hold: holdOf(s, res[s].bars) })).concat(list.slice(30).map((s) => ({ symbol: s }))), index: ix, missing: want.filter((s) => items.indexOf(s) < 0), created: Math.floor(Date.now() / 1000) };
     }, { script: 'watch-report.js', api: 'watchReport', file: 'DanhMuc', empty: 'Các mã trong danh mục chưa đủ 60 phiên giao dịch.' });
   });
+  // Ghi lệnh vào Nhật ký: mở journal.html với mã và giá hiện tại (người dùng sửa giá, khối lượng rồi mới lưu).
+  if ($('ov-s-log')) $('ov-s-log').addEventListener('click', function () {
+    if (!state.symbol || !VST.nav) return;
+    const q = symView.quote(), p = q && q.price > 0 ? Math.round(q.price * 100) / 100 : 0;
+    VST.nav.open('journal.html?symbol=' + encodeURIComponent(state.symbol) + '&side=B' + (p ? '&price=' + p : ''));
+  });
   // Báo cáo mã 1 trang (js/symbol-report-view.js): dùng số liệu các thẻ đã tải.
   if ($('ov-s-report') && VST.symbolReportView) $('ov-s-report').addEventListener('click', function () {
     if (state.symbol) VST.symbolReportView.open(state.symbol, function () { return symView.reportData(); });

@@ -106,6 +106,7 @@ window.VST = window.VST || {};
       $('ov-s-analysis-link').href = 'dashboard.html?symbol=' + link + '&tab=analysis';
       $('ov-s-consult-more').href = 'dashboard.html?symbol=' + link + '&tab=analysis';
       if ($('ov-s-report')) $('ov-s-report').hidden = this.kind(symbol) !== 'stock';
+      if ($('ov-s-log')) $('ov-s-log').hidden = this.kind(symbol) === 'index' || !VST.nav;
       this.renderAll();
       if (this.fgCard) this.fgCard.reset(symbol);
       if (this.patCard) this.patCard.reset(symbol);
