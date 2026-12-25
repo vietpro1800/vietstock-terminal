@@ -443,13 +443,16 @@ VST.auth.guard().then(function (ctx) {
       inp('buy', 'Giá mua (đồng)', calc.buy, 10) + inp('qty', 'Số chứng quyền', calc.qty, 100) + inp('vol', 'Biến động (%)', calc.vol, 1) + inp('target', r.under + ' lên / xuống tới (đồng)', calc.target, 50) + inp('after', 'Sau số ngày', calc.after, 1) + '</div>' +
       '<div id="cwd-res" class="cwd-res"></div><h3>Lãi lỗ theo giá ' + r.under + '</h3><div id="cwd-payoff"></div><h3>Lãi lỗ theo giá và thời gian</h3><div class="table-scroll"><table id="cwd-matrix" class="cwd-matrix"></table></div>' +
       '<h3>Giá và biến động ngụ ý</h3><div id="cwd-hist"></div></div></div>' +
-      '<div class="cwd-actions cwd-pad"><button type="button" class="btn btn-primary" id="cwd-cmp">' + (picker.has(r.sym) ? 'Bỏ khỏi so sánh' : 'Thêm vào so sánh') + '</button><button type="button" class="btn" data-go="chart">Đồ thị ' + r.under + '</button><button type="button" class="btn" data-go="over">Tổng quan ' + r.under + '</button></div>';
+      '<div class="cwd-actions cwd-pad"><button type="button" class="btn btn-primary" id="cwd-cmp">' + (picker.has(r.sym) ? 'Bỏ khỏi so sánh' : 'Thêm vào so sánh') + '</button><button type="button" class="btn" data-go="chart">Đồ thị ' + r.under + '</button><button type="button" class="btn" data-go="over">Tổng quan ' + r.under + '</button>' +
+      (VST.nav && VST.nav.open ? '<button type="button" class="btn" id="cwd-log" title="Mở Nhật ký lệnh, điền sẵn mã chứng quyền và giá hiện tại">' + (isHeld(r.sym) ? 'Ghi lệnh bán' : 'Ghi lệnh mua') + '</button>' : '') + '</div>';
     const d = $('cwp-detail');
     renderAlerts();
     $('cwd-star').addEventListener('click', function () { toggleStar(r.sym); this.textContent = starred(r.sym) ? '★' : '☆'; this.setAttribute('aria-pressed', starred(r.sym)); });
     $('cwd-cmp').addEventListener('click', function () { picker.toggle(r.sym); this.textContent = picker.has(r.sym) ? 'Bỏ khỏi so sánh' : 'Thêm vào so sánh'; });
     d.querySelectorAll('[data-step]').forEach((b) => b.addEventListener('click', () => step(+b.dataset.step)));
     d.querySelectorAll('[data-alt]').forEach((b) => b.addEventListener('click', () => openDetail(b.dataset.alt)));
+    // Nhật ký lệnh lưu giá chứng quyền theo nghìn đồng (bảng này tính bằng đồng).
+    if ($('cwd-log')) $('cwd-log').addEventListener('click', function () { d.close(); VST.nav.open('journal.html?symbol=' + encodeURIComponent(r.sym) + '&side=' + (isHeld(r.sym) ? 'S' : 'B') + (r.price > 0 ? '&price=' + r.price / 1000 : '')); });
     d.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', function () { const s = r.under; d.close(); VST.nav.open((b.dataset.go === 'chart' ? 'dashboard' : 'overview') + '.html?symbol=' + s); }));
     d.querySelectorAll('[data-c]').forEach((i) => i.addEventListener('input', function () { const v = parseFloat(String(i.value).replace(',', '.')); if (v > 0) { calc[i.dataset.c] = v; renderCalc(); } }));
   }
