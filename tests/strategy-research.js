@@ -804,6 +804,21 @@
             const K = [['Kiểm lại', (r) => r.kind === 'retest'], ['vượt đỉnh từ 80', (r) => r.f.brk20 > 0 && r.score >= 80], ['gộp', (r) => r.kind === 'retest' || (r.f.brk20 > 0 && r.score >= 80)]], Z = [['điểm dưới 70 hoặc lỗ 7%', EX], ['giữ 3', (c) => c.h >= 3], ['giữ 5', (c) => c.h >= 4], ['giữ 10', (c) => c.h >= 9], ['giữ 20', (c) => c.h >= 19], ['giữ 40', (c) => c.h >= 39]];
             for (const z of Z) for (const k of K) await run(k[0] + ', ' + z[0], k[1], z[1]); return;
           }
+          // money=6: tín hiệu mua của từng chiến lược trong thư viện, chỉ ở mã từ 80 điểm, bán theo luật điểm. 4 lần bốc ngẫu nhiên.
+          if (q.get('money') === '6') {
+            const bt = VST.backtest, HIT = {}; let c6 = 0;
+            for (const s of P.syms) { const x = P.S[s]; for (const id of Object.keys(bt.STRATEGIES)) { const st6 = bt.STRATEGIES[id]; if (st6.derivativeOnly) continue; let sg; try { sg = st6.signals(x.bars, bt.defaultParams(id), { index: P.index }); } catch (e) { continue; } const H6 = HIT[id] || (HIT[id] = new Set()); for (let i = 26; i < x.bars.length; i++) if (sg.entry[i] && x.bars[i].time >= opts.from) H6.add(s + x.bars[i].time); } if (++c6 % 20 === 0) await tick(); }
+            const out = []; for (const id of Object.keys(HIT)) { const a = [], b2 = []; let n = 0; for (let k = 1; k <= 4; k++) { const v = sim(EX, 0, 0, 10, { can: (r) => r.score >= 80 && HIT[id].has(r.symbol + r.time), ord: rnd(k) }).split(' | '); a.push(parseFloat(v[0])); b2.push(parseFloat(v[1])); n = parseInt(v[2], 10); } out.push([mean(b2), bt.STRATEGIES[id].name + ' (' + id + ') | ' + f1(mean(a)) + ' | ' + f1(mean(b2)) + ' (' + f1(Math.min.apply(null, b2)) + '…' + f1(Math.max.apply(null, b2)) + ') | ' + n + ' lệnh']); await tick(); }
+            out.sort((x, y) => y[0] - x[0]).forEach((x) => log(x[1])); return;
+          }
+          // money=7: không nhìn trước: mỗi năm chọn cặp ngưỡng (điểm bán, mức lỗ) lãi nhất tính tới hết năm trước, rồi lấy kết quả năm đó. Mỗi cặp chạy 3 lần bốc.
+          if (q.get('money') === '7') {
+            const can = (r) => r.kind === 'retest' || (r.f.brk20 > 0 && r.score >= 80), C = [];
+            for (const x of [30, 40, 50, 60, 70, 80]) for (const y of [0, 5, 7, 10, 15]) { const Y = {}; for (let k = 1; k <= 3; k++) { sim((c) => (c.sc != null && c.sc < x) || (y && c.p < c.e * (1 - y / 100)), 0, 0, 10, { can: can, ord: rnd(k) }).split(' | ').pop().split(' ').forEach((v) => { const w = v.split(':'); Y[w[0]] = (Y[w[0]] || 0) + w[1] / 300; }); await tick(); } C.push({ n: 'dưới ' + x + ', lỗ ' + y, Y: Y }); }
+            const ys = Object.keys(C[0].Y).sort(), cum = (c, l) => l.reduce((t, y) => t * (1 + c.Y[y]), 1); let w = 1, w22 = 1, fix = 1, fix22 = 1; const F = C.find((c) => c.n === 'dưới 70, lỗ 7');
+            ys.forEach((y, i) => { if (i < 3) return; const past = ys.slice(0, i), best = C.slice().sort((a, b) => cum(b, past) - cum(a, past))[0]; w *= 1 + best.Y[y]; fix *= 1 + F.Y[y]; if (+y >= 22) { w22 *= 1 + best.Y[y]; fix22 *= 1 + F.Y[y]; } const rk = C.map((c) => c.Y[y]).sort((a, b) => b - a); log('20' + y + ': chọn ' + best.n + ' → ' + pc(best.Y[y]) + ' | dưới 70, lỗ 7: ' + pc(F.Y[y]) + ' | giữa bảng ' + pc(rk[15]) + ', tốt nhất ' + pc(rk[0]) + ', kém nhất ' + pc(rk[29])); });
+            const n7 = ys.length - 3, n22 = ys.filter((y) => +y >= 22).length; log('mỗi năm: chọn theo quá khứ ' + pc(Math.pow(w, 1 / n7) - 1) + ', từ 2022 ' + pc(Math.pow(w22, 1 / n22) - 1) + ' | luật cố định ' + pc(Math.pow(fix, 1 / n7) - 1) + ', từ 2022 ' + pc(Math.pow(fix22, 1 / n22) - 1)); return;
+          }
           // money=5: phiên sau mở cửa cao bao nhiêu thì thôi mua.
           if (q.get('money') === '5') {
             for (const k of [['Kiểm lại', (r) => r.kind === 'retest'], ['vượt đỉnh từ 80', (r) => r.f.brk20 > 0 && r.score >= 80]]) for (const g of [['mua mọi mức mở cửa', {}], ['bỏ nếu mở cao hơn 0,5%', { gap: 0.005 }], ['bỏ nếu mở cao hơn 1%', { gap: 0.01 }], ['bỏ nếu mở cao hơn 2%', { gap: 0.02 }], ['chỉ mua khi mở cao hơn 0,5%', { gapMin: 0.005 }], ['chỉ mua khi mở cao hơn 1%', { gapMin: 0.01 }]]) await run(k[0] + ', ' + g[0], k[1], EX, 10, g[1]);
