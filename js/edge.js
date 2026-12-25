@@ -295,7 +295,7 @@
     const buyAll = rows.filter(function (r) { return isBuy(r.kind); });
     const base = rows.filter(function (r) { return r.kind === 'base'; }).sort(cmp);
     const stuck = buyAll.filter(isCeil), buy = buyAll.filter(function (r) { return stuck.indexOf(r) < 0; }).sort(function (a, b) { return (later(a) ? 1 : 0) - (later(b) ? 1 : 0) || cmp(a, b); });
-    const near = rows.filter(function (r) { return r.kind === 'near'; }).sort(function (a, b) { return b.score - a.score || b.f.avgValue - a.f.avgValue; });
+    const near = rows.filter(function (r) { return r.kind === 'near'; }).sort(function (a, b) { return (later(a) ? 1 : 0) - (later(b) ? 1 : 0) || b.score - a.score || b.f.avgValue - a.f.avgValue; });
     const chase = rows.filter(function (r) { return r.kind === 'chase'; }).sort(function (a, b) { return b.f.vr1 - a.f.vr1; });
     let t = 0; rows.forEach(function (r) { if (r.time > t) t = r.time; });
     return { t: t, scanned: rows.length, buy: buy.slice(0, o.max), buyTotal: buy.length, watch: stuck.sort(cmp).map(function (r) { return Object.assign({ stuck: true }, r); }).concat(base, near).slice(0, o.maxWatch),
@@ -404,6 +404,14 @@
     return out.sort(function (a, b) { return (b.open ? 1 : 0) - (a.open ? 1 : 0) || (b.open ? b.t - a.t : b.outT - a.outT) || (b.score || 0) - (a.score || 0); });
   }
 
+  // Mã 'near' (chờ vượt đỉnh): từ 2022 bao nhiêu phần trăm thành điểm mua trong 5 phiên theo khoảng cách tới đỉnh; và danh mục mua sẵn nhóm này, bán theo SELL (mode=exit&what=port&money=17, chạy 26/12/2026).
+  const NEAR = { chance: [[0.01, 34], [0.02, 25], [1, 18]], hi: [17.1, 7.0, 3.9, 9.7], lo: [8.7, -1.7, -2.5, -0.7] };
+  function nearText(r) {
+    const d = -r.f.brk20, c = NEAR.chance.find(function (x) { return d < x[0]; })[1], l = later(r), y = l ? NEAR.lo : NEAR.hi;
+    return 'Còn cách đỉnh 20 phiên ' + f1(d * 100) + '%: từ 2022, cỡ này ' + c + '% số lần thành điểm mua trong 5 phiên. ' + (l ? 'Mã thuộc nhóm nên để sau, mua sẵn nhóm này khi đo từ 2022 lỗ ' + f1(-y[1]) + '% mỗi năm.'
+      : 'Mua sẵn không chờ vượt đỉnh cũng không kém: danh mục thử từ 2022 lãi ' + f1(y[1]) + '% mỗi năm (' + f1(y[2]) + ' đến ' + f1(y[3]) + '%), bán khi điểm dưới 70 hoặc lỗ 7%.');
+  }
+
   // Mã đang báo điểm mua là báo lần đầu hay đã báo từ trước: đọc các phiên có trong pn (thường 61 phiên).
   // → { gap: số phiên từ lần báo trước (null = không có trong dữ liệu), run: số phiên báo liền nhau, g: từ giá mở cửa sau điểm mua đầu của đợt này đến nay lên bao nhiêu (đợt hết khi chạm SELL), null = chưa có đợt } | null
   function story(pn, data, sym) {
@@ -431,7 +439,7 @@
       : { ok: false, text: 'Đang lỗ thì không nên mua bình quân giá dù mã báo điểm mua: đo từ 2022 trung bình ' + g(h.down) + ' mỗi lệnh sau phí.' };
   }
 
-  VST.edge = { story: story, storyKind: storyKind, STORY: STORY, addMore: addMore, WEIGHTS: WEIGHTS, PARTS: PARTS, RULE: RULE, FACTS: FACTS, FACT_YEARS: FACT_YEARS, DECILES: DECILES, KINDS: KINDS, series: series, rankOf: rankOf, scoreRows: scoreRows, prioRows: prioRows, PRIO: PRIO, SETUP_SELL: SETUP_SELL, soldOf: soldOf, later: later, prioWhy: prioWhy,
+  VST.edge = { NEAR: NEAR, nearText: nearText, story: story, storyKind: storyKind, STORY: STORY, addMore: addMore, WEIGHTS: WEIGHTS, PARTS: PARTS, RULE: RULE, FACTS: FACTS, FACT_YEARS: FACT_YEARS, DECILES: DECILES, KINDS: KINDS, series: series, rankOf: rankOf, scoreRows: scoreRows, prioRows: prioRows, PRIO: PRIO, SETUP_SELL: SETUP_SELL, soldOf: soldOf, later: later, prioWhy: prioWhy,
     panel: panel, scoreHistory: scoreHistory, kindOf: kindOf, vnDay: vnDay, reasons: reasons, latest: latest, picks: picks, recent: recent, factText: factText,
     HOLD: HOLD, WALK: WALK, GAP: GAP, isBuy: isBuy, holdRows: holdRows, SELL: SELL, sellCheck: sellCheck, openCheck: openCheck, ledger: ledger };
 })(typeof window !== 'undefined' ? window : globalThis);

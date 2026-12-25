@@ -115,6 +115,11 @@ test('scoreHistory: khớp điểm của panel, phiên trước mốc from và m
   ok(n > 300 && isNaN(h.S0[199]) && !isNaN(h.S0[200]) && h.NEW.every(isNaN));
 });
 
+test('nearText: khả năng thành điểm mua theo khoảng cách, nhóm để sau nói rõ là lỗ', () => {
+  const r = (d, p) => E.nearText({ kind: 'near', score: 85, prio: p, f: { brk20: -d } });
+  ok(/34% số lần/.test(r(0.005, 70)) && /25% số lần/.test(r(0.015, 70)) && /18% số lần/.test(r(0.03, 70)) && /lãi 7,0%/.test(r(0.01, 70)) && /lỗ 1,7%/.test(r(0.01, 30)), r(0.01, 30));
+});
+
 test('Luật bán: điểm dưới 70 hoặc lỗ hơn 7%', () => {
   eq(E.sellCheck(69, 0.1), { sell: true, why: 'điểm 69, dưới 70' }); eq(E.sellCheck(70, -0.07), { sell: false, why: '' });
   eq(E.sellCheck(45, -0.082), { sell: true, why: 'điểm 45, dưới 70; lỗ 8,2% so với giá vốn' }); eq(E.sellCheck(null, -0.2).why, 'lỗ 20,0% so với giá vốn'); eq(E.sellCheck(null, null).sell, false);
