@@ -71,5 +71,12 @@ VST.journalHolds = (function () {
     return { n: t.length, win: t.filter(function (x) { return x.pnl > 0; }).length, pnl: t.reduce(function (s, x) { return s + x.pnl; }, 0) };
   }
 
-  return { KEY: KEY, get: get, onChange: onChange, mark: mark, hasBook: hasBook, fillsOf: fillsOf, badge: badge, closedOf: closedOf };
+  // Mọi vị thế mua cổ phiếu đã ghi, đã đóng và còn nắm (Kiểm trước khi mua, chế độ Đã mua). null khi đang nạp.
+  function all() {
+    if (map == null) { load(); if (map == null) return null; }
+    const f = function (t) { return { sym: t.sym, open: t.openDate, close: t.closeDate || '', px: t.adds && t.adds.length ? t.firstPrice : t.avgIn, pct: t.pct }; };
+    return trades.filter(function (t) { return t.side > 0 && t.kind !== 'deriv'; }).map(f).concat(Object.keys(map).filter(function (s) { return map[s].side > 0 && map[s].kind !== 'deriv'; }).map(function (s) { const p = map[s]; return { sym: s, open: p.openDate, close: '', px: p.adds && p.adds.length && p.rows && p.rows[0] ? p.rows[0].price : p.avg, pct: null, pos: p }; }));
+  }
+
+  return { KEY: KEY, all: all, get: get, onChange: onChange, mark: mark, hasBook: hasBook, fillsOf: fillsOf, badge: badge, closedOf: closedOf };
 })();
