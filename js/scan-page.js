@@ -16,9 +16,9 @@ VST.auth.guard().then(function (ctx) {
   const HAS_VOL = !MK || MK.hasVol;
   const LIVE_MIN_FRAC = (VST.config.daily && VST.config.daily.minSessionFrac) || 0.15; // sàn phần KL đã khớp đầu phiên
   const SKIP = MK ? (HAS_VOL ? ['price'] : ['price', 'liquidity', 'volSpike']) : [];
-  const CRITS = scan.CRITERIA.filter((c) => SKIP.indexOf(c.id) < 0);
+  const CRITS = scan.CRITERIA.filter((c) => SKIP.indexOf(c.id) < 0 && !(c.only === 'vn' && (MK || !VST.edge)));
   const CRIT_OK = (id) => CRITS.some((c) => c.id === id);
-  const PRESETS = scan.PRESETS.filter((p) => !(MK && !HAS_VOL && p.filters.volSpike)).map(function (p) {
+  const PRESETS = scan.PRESETS.filter((p) => !(MK && !HAS_VOL && p.filters.volSpike) && !(p.only === 'vn' && (MK || !VST.edge))).map(function (p) {
     const f = {};
     Object.keys(p.filters).forEach(function (k) { if (CRIT_OK(k)) f[k] = p.filters[k]; });
     return Object.assign({}, p, { filters: f });
@@ -28,7 +28,7 @@ VST.auth.guard().then(function (ctx) {
   const esc = VST.escapeHtml;
   const $ = (id) => document.getElementById(id);
   const STORE_KEY = MK ? 'vst.scan.' + MK.id + '.v1' : 'vst.scan.v1';
-  const CACHE_KEY = MK ? 'vst.scan.' + MK.id + '.cache.v1' : 'vst.scan.cache.v2';
+  const CACHE_KEY = MK ? 'vst.scan.' + MK.id + '.cache.v1' : 'vst.scan.cache.v3';
   const SYMBOL_RE = /^[A-Z0-9]{2,12}$/;
   const IN_QUANT = /quant$/.test(document.documentElement.dataset.page || '');
 
@@ -76,7 +76,7 @@ VST.auth.guard().then(function (ctx) {
     { key: 'exchange', label: 'Sàn', get: (r) => EX_LABEL[r.exchange], text: true },
     { key: 'sector', label: 'Ngành', get: (r) => r.industry, text: true },
     { key: 'price', label: 'Giá', get: (r) => r.m.price, fmt: (v) => fmtNum(v, 2) },
-  ]).concat([
+  ].concat(VST.edge ? [{ key: 'edge', label: 'Điểm', get: (r) => r.m.edge, fmt: (v) => String(v) }] : [])).concat([
     { key: 'chg1', label: '% ngày', get: (r) => r.m.chg1, fmt: fmtPct, color: true },
     { key: 'chg20', label: '% 20 phiên', get: (r) => r.m.chg[20], fmt: fmtPct, color: true },
     { key: 'rsi', label: 'RSI', get: (r) => r.m.rsi, fmt: (v) => fmtNum(v, 1) },
@@ -333,21 +333,22 @@ VST.auth.guard().then(function (ctx) {
         if (token === state.loadToken) progress(done, total);
       });
       if (token !== state.loadToken) return;
-      const rows = [];
-      const failed = [];
+      const rows = [], failed = [], live = {};
       // Chứng khoán VN, phiên đang diễn ra: KL đột biến so theo KL ước tính cả phiên (đường KL trong ngày, VST.daily).
       const now = Math.floor(Date.now() / 1000);
-      const volOpts = function (bars) {
+      const volOpts = function (bars, sym) {
         if (MK || !VST.daily || !VST.daily.projectToday) return null;
         const p = VST.daily.projectToday(bars, now, LIVE_MIN_FRAC);
+        if (sym) live[sym] = p.bars;
         return p.live && p.frac < 1 ? { volFrac: Math.max(p.frac, LIVE_MIN_FRAC) } : null;
       };
       universe.forEach(function (sym) {
-        const m = res[sym] && res[sym].bars ? scan.metrics(res[sym].bars, volOpts(res[sym].bars)) : null;
+        const m = res[sym] && res[sym].bars ? scan.metrics(res[sym].bars, volOpts(res[sym].bars, sym)) : null;
         if (m && MK) rows.push({ symbol: sym, name: M.label(sym), m: m });
         else if (m) { const info = uni.info[sym]; rows.push({ symbol: sym, exchange: info.exchange, sector: info.sector, industry: info.industry, m: m }); }
         else failed.push(sym);
       });
+      if (!MK && VST.edge) markEdge(rows, live);
       state.rows = rows;
       state.failed = failed;
       if (!rows.length) {
@@ -375,6 +376,15 @@ VST.auth.guard().then(function (ctx) {
   function progress(done, total) {
     $('scan-progress-text').textContent = 'Đang tải dữ liệu ' + done + '/' + total + ' mã…';
     $('scan-progress-bar').style.width = (total ? (100 * done) / total : 0) + '%';
+  }
+
+  // Điểm "mạnh mà êm" và loại điểm mua của mọi mã đủ thanh khoản (VST.edge, cùng luật với tab Hôm nay); mã còn lại không có điểm.
+  function markEdge(rows, bars) {
+    const syms = rows.map((r) => r.symbol).filter((s) => bars[s]), E = VST.edge, data = { symbols: syms, bars: bars };
+    const pn = E.panel(data, (s) => uni.info[s].sector, { sessions: 3 });
+    if (!pn.days.length) return;
+    const at = E.latest(pn, data);
+    rows.forEach((r) => { const x = at.get(r.symbol); r.m.edge = x ? x.score : null; r.m.edgeKind = x ? x.kind : null; });
   }
 
   // Kết quả tính được giữ trong sessionStorage vài phút: quay lại trang không phải tải lại ~1500 mã.
@@ -552,6 +562,7 @@ VST.auth.guard().then(function (ctx) {
             (nw && nw.set.has(r.symbol) ? '<span class="rrg-new" title="Mới lọt vào kết quả so với lần lọc cùng tiêu chí ở phiên trước">mới</span>'
               : nw && nw.runs[r.symbol] >= 2 ? '<span class="rrg-new scan-runs" title="Có trong kết quả ' + nw.runs[r.symbol] + ' lần lọc cùng tiêu chí liền nhau (mỗi phiên tính một lần, các phiên có chạy trên thiết bị này)">' + nw.runs[r.symbol] + ' phiên</span>' : '') + '</td>';
         }
+        if (c.key === 'edge') { const k = r.m.edgeKind && VST.edge.KINDS[r.m.edgeKind]; return '<td class="num' + (r.m.edge >= 80 ? ' up' : r.m.edge < 20 && r.m.edge != null ? ' down' : '') + '" title="' + (r.m.edge == null ? 'Dưới 5 tỷ đồng mỗi phiên hoặc chưa đủ 121 phiên nên không chấm' : k ? esc(k.label) : 'So với mọi mã từ 5 tỷ đồng mỗi phiên') + '">' + (r.m.edge == null ? '-' : r.m.edge + (r.m.edgeKind === 'retest' ? ' <span class="rrg-new">mua</span>' : '')) + '</td>'; }
         if (c.key === 'sector') return '<td class="dim scan-sector" title="' + esc(r.sector) + '">' + esc(r.industry) + '</td>';
         if (c.key === 'exchange') return '<td class="dim scan-sector">' + esc(EX_LABEL[r.exchange]) + '</td>';
         if (c.key === 'name') return '<td class="dim scan-sector">' + esc(r.name) + '</td>';

@@ -180,6 +180,14 @@
     eq(S.clean([null, { name: 'A', filters: { zzz: {} } }, { name: 'B', filters: { liquidity: {} } }, { name: 'b', filters: { liquidity: {} } }]).length, 1);
   });
 
+  test('Tiêu chí Điểm mạnh mà êm, Điểm mua: mã không có điểm thì không đạt', () => {
+    const m = scan.metrics(Array.from({ length: 60 }, (x, i) => ({ time: i * 86400, open: 10, high: 10, low: 10, close: 10, volume: 1e6 })));
+    const same = (a, b) => eq(JSON.stringify(a), JSON.stringify(b));
+    const r = (edge, kind, f) => scan.run([{ symbol: 'AAA', m: Object.assign({}, m, { edge: edge, edgeKind: kind }) }], f).length;
+    same([r(85, null, { edge: { min: 80 } }), r(79, null, { edge: { min: 80 } }), r(null, null, { edge: { min: 0 } })], [1, 0, 0]);
+    same([r(85, 'retest', { buyPoint: {} }), r(85, 'near', { buyPoint: {} }), r(85, 'near', { buyPoint: { kind: 'near' } }), r(5, 'avoid', { buyPoint: { kind: 'safe' } }), r(null, null, { buyPoint: { kind: 'safe' } }), r(50, null, { buyPoint: { kind: 'safe' } })], [1, 0, 1, 0, 0, 1]);
+  });
+
   const fail = results.filter((r) => !r.ok);
   if (isNode) {
     results.forEach(function (r) { console.log((r.ok ? '✓ ' : '✗ ') + r.name + (r.ok ? '' : ' — ' + r.err)); });

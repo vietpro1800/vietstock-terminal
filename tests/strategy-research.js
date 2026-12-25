@@ -1,4 +1,4 @@
-// Nghiên cứu điểm mua trên giá thật (nạp cùng tests/strategy-audit.html, chế độ feat | model | rule | score | cond | edge | short | wf | entry | mkt | dip). Không nạp ở trang nào của web.
+// Nghiên cứu điểm mua trên giá thật (nạp cùng tests/strategy-audit.html, chế độ feat | model | rule | score | cond | edge | short | wf | entry | mkt | dip | scan). Không nạp ở trang nào của web.
 // feat: mỗi đặc điểm của mã cuối phiên i xếp hạng trong ngày, chia 10 nhóm, đo mức hơn rổ sau N phiên (mua mở cửa phiên sau) ở hai giai đoạn.
 // model: hồi quy ridge trên thứ hạng trong ngày, học các năm trước rồi chấm năm sau (không nhìn trước), xem top K mỗi phiên lãi thật bao nhiêu.
 (function (root) {
@@ -562,6 +562,36 @@
     };
     for (const k of Object.keys(sets).sort()) { for (const H of [2, 4, 9, 19]) log(k + ' · giữ ' + (H + 1) + ' phiên | ' + sim(sets[k], H)); await tick(); }
     const last = pn.days.slice(-15); log('Tỷ lệ mã trên MA20, 15 phiên cuối: ' + last.map((d) => (wide.has(d) ? Math.round(100 * wide.get(d)) + '%' : '-')).join(' ')); log('Bán dội ≥6% gần nhất: ' + Array.from(sets['5 bán dội ≥6%, điểm ≥80'] || []).slice(-6).map((q) => new Date(q[0] * 86400000).toISOString().slice(0, 10) + ' ' + q[1].map((r) => r.symbol).slice(0, 8).join(',')).join(' · '));
+  };
+  // Bộ lọc mẫu và từng tiêu chí của tab Lọc mã (js/scan.js, tham số mặc định): 3 phiên lấy một lần, mỗi mã nhìn 260 nến gần nhất như trang thật.
+  M.scan = async function (P, opts, log, tick) {
+    const SC = VST.scan, E = VST.edge, H = [4, 9, 19], G = {}, cutD = opts.cut / 86400;
+    const bars = {}; P.syms.forEach((s) => { bars[s] = P.S[s].bars; });
+    const pn = E.panel({ symbols: P.syms, bars: bars }, (s) => P.S[s].sector, { sessions: 5000 });
+    await tick();
+    let c = 0;
+    for (const d of pn.days) {
+      if (d * 86400 < opts.from || ++c % 3) continue;
+      pn.at.get(d).forEach((r) => {
+        const x = P.S[r.symbol], y = H.map((h) => A.forward(P, x, r.i, h)); if (y[1] == null) return;
+        const m = SC.metrics(x.bars.slice(Math.max(0, r.i - 259), r.i + 1)); if (!m) return;
+        m.edge = r.score; m.edgeKind = r.kind;
+        const row = [{ symbol: r.symbol, m: m }], k = r.i + 1, v = [y, H.map((h) => (k + h < x.bars.length ? x.bars[k + h].close / x.bars[k].open - 1.006 : null))];
+        const hit = (n, f) => { if (SC.run(row, f, 0).length) (G[n] = G[n] || []).push([d, v]); };
+        SC.PRESETS.forEach((q) => hit('mẫu ' + q.id, q.filters)); SC.CRITERIA.forEach((q) => { if (q.id !== 'liquidity' && q.id !== 'price') hit('tiêu chí ' + q.id, { [q.id]: {} }); });
+      });
+      if (c % 60 === 0) await tick();
+    }
+    log('ô: số lượt, hơn mức chung 5/10/20 phiên (t của 10, gom theo 2 tuần), lãi thật sau phí 5/10/20 | từ 2022 | số năm hơn mức chung');
+    Object.keys(G).sort().forEach((k) => {
+      const yr = {}, out = [0, 1].map((p) => {
+        const l = G[k].filter((q) => (q[0] >= cutD ? 1 : 0) === p), w = new Map(); if (!l.length) return '0';
+        l.forEach((q) => { const z = Math.floor((q[0] + 3) / 14); if (!w.has(z)) w.set(z, []); w.get(z).push(q[1][0][1]); const yy = new Date(q[0] * 86400000).getUTCFullYear(); (yr[yy] = yr[yy] || []).push(q[1][0][1]); });
+        const m = (z) => H.map((_, i) => pc(mean(l.map((q) => q[1][z][i]).filter((v) => v != null)))).join('/');
+        return l.length + ' ' + m(0) + ' t' + f1(A.tstat(Array.from(w.values()).map(mean))) + ' » ' + m(1);
+      });
+      log(k + ' | ' + out.join(' | ') + ' | ' + Object.keys(yr).filter((y) => mean(yr[y]) > 0).length + '/' + Object.keys(yr).length);
+    });
   };
   A.scoreOf = scoreOf;
 })(typeof window !== 'undefined' ? window : globalThis);
