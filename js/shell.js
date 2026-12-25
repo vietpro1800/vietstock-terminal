@@ -1082,6 +1082,8 @@
     const al = ALERTS_BY_MARKET[mk.market] || ALERTS_BY_MARKET.vn;
     const alertsWaiting = (function () { try { return (JSON.parse(localStorage.getItem(al.key)) || []).filter((a) => a && !a.firedAt).length; } catch (e) { return 0; } })();
     if (isAllowed(al.page)) list.push({ id: 'alerts', label: 'Cảnh báo giá' + (alertsWaiting ? ' (' + alertsWaiting + ' đang chờ)' : ''), hint: 'Xem, thêm, bật lại cảnh báo giá ' + al.what, words: 'canh bao gia alert thong bao' });
+    // Thông báo gần đây (nút chuông, js/shell-alerts.js).
+    if (document.getElementById('shell-bell')) list.push({ id: 'notices', label: 'Thông báo gần đây', hint: 'Các cảnh báo đã báo trong 3 ngày qua', words: 'thong bao chuong lich su canh bao notification bell' });
     // Mã đang nắm theo Nhật ký lệnh (js/journal-holds.js): mở Bảng giá ở tab Đang nắm (giá realtime, lãi lỗ từng mã).
     const heldN = (function () { const m = VST.journalHolds && VST.journalHolds.get(); return m ? Object.keys(m).length : 0; })();
     if (mk.market === 'vn' && heldN && isAllowed('priceboard')) list.push({ id: 'held', label: 'Mã đang nắm (' + heldN + ') trên Bảng giá', hint: 'Theo Nhật ký lệnh: giá realtime, lãi lỗ từng mã', words: 'dang nam vi the danh muc lai lo nhat ky lenh portfolio holdings' });
@@ -1295,6 +1297,7 @@
     else if (k === 'watch' && VST.shellWatch) VST.shellWatch.toggle();
     else if (k === 'alerts') open((ALERTS_BY_MARKET[mk.market] || ALERTS_BY_MARKET.vn).page, '?tab=signals');
     else if (k === 'held') open('priceboard', '?group=held');
+    else if (k === 'notices') { const b = document.getElementById('shell-bell'); if (b) setTimeout(function () { b.click(); }, 0); }
     else if (k === 'print') { const f = frames[current]; try { f.el.contentWindow.focus(); f.el.contentWindow.print(); } catch (e) { window.print(); } }
     else if (k === 'split') setSplit(v === 'on' ? current : null);
     else if (k === 'pin') pinPage(v);
