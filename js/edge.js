@@ -278,7 +278,7 @@
   function isBuy(kind) { return kind === 'retest' || kind === 'brk' || kind === 'cheap'; }
   // Đo từ 2018 (P/E chỉ có từ cuối 2017), danh mục 10 mã, bán theo SELL, 16 lần bốc (money=26&val=3&earn=2&best=1|2|3): % mỗi năm từ 2022 [trung bình, thấp nhất, cao nhất].
   // port: chỉ nhóm này lúc chưa có hai điểm mua kia; nobank: bỏ ngân hàng; other: mã từ 80 điểm, sát đỉnh như vậy nhưng không rẻ hoặc lãi chưa tăng tốc; far: mua cả khi cách đỉnh trên 5% thì lãi gần bằng nhưng sụt tới 40%.
-  // mix: hai điểm mua kia (bỏ mã đắt mà lãi chưa tăng tốc) cộng nhóm này; old: hai điểm mua kia như trước. Khoảng cách 2 đến 10% đều cho 10 đến 12,7%.
+  // mix: hai điểm mua kia (bỏ mã đắt mà lãi chưa tăng tốc) cộng nhóm này; old: hai điểm mua kia như trước. Khoảng cách 2 đến 10% đều cho 10 đến 12,7%. Năm 2018–2021: mix 3, 8, 48, 105%, old 3, 19, 31, 108%: ngang nhau, chỉ hơn từ 2022.
   const CHEAP = { gap: 0.05, port: [11.7, 10.1, 12.9], dd: 20, nobank: 9.9, other: 1.9, mix: [12.7, 8.7, 17.1], old: [7.4, 2.8, 12.0], bad: [['2018', -5], ['2019', -11], ['2022', -9]] };
   const cheapText = 'Đo từ 2018: chỉ mua nhóm này thì từ 2022 lãi 11,7% mỗi năm (tùy mã mua được, 10,1 đến 12,9%), bỏ ngân hàng còn 9,9%; mã từ 80 điểm sát đỉnh nhưng không rẻ hoặc lãi chưa tăng tốc chỉ 1,9%. Vẫn có năm lỗ: 2019 lỗ 11%, 2022 lỗ 9%.';
   function cheapRow(r) {
