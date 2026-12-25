@@ -127,7 +127,7 @@ VST.auth.guard().then(function (ctx) {
       renderFollow(res, loaded);
       renderOpen(live ? E.openCheck(pn, data) : null);
       state.sellCtx = { pn: pn, data: data, live: live }; renderSell();
-      const old = () => { renderLedger(pn, data); renderCheck(E.recent(pn, data, H, (r) => E.isBuy(r.kind) ? [r.kind, 'buy'] : r.kind ? [r.kind] : [])); };
+      const old = () => { renderLedger(pn, data); renderCheck(E.recent(pn, data, H, (r) => E.isBuy(r.kind) ? (E.trial(r) ? [r.kind] : [r.kind, 'buy']) : r.kind ? [r.kind] : [])); };
       // Điểm mua Rẻ, lãi tăng tốc ở các phiên trước cần P/E cuối tháng lúc đó: tải xong mới vẽ sổ, mất mạng thì sổ chỉ có hai điểm mua theo giá.
       const at = (k) => { let t = 0; pn.at.get(pn.days[k]).forEach((r) => { t = Math.max(t, r.time); }); return t; };
       if (VST.peRank && VST.peRank.past && VST.earnings) VST.peRank.past(at(0), at(pn.days.length - 1)).catch(() => 0).then(() => { if (E.markCheap(pn) && live) renderOpen(E.openCheck(pn, data)); old(); });
@@ -157,7 +157,7 @@ VST.auth.guard().then(function (ctx) {
     $('dly-note').textContent = 'Lọc lúc ' + clock(new Date()) + ' trên ' + res.scanned + ' mã đủ thanh khoản' +
       (res.t ? ', phiên ' + fmtDay(res.t) : '') + '. ' +
       (live ? 'Phiên đang diễn ra: khối lượng đã quy ra ước tính cả phiên. ' : 'Theo giá đóng cửa phiên gần nhất. ') +
-      (res.buy ? res.buy + ' mã đạt điểm mua' + (res.buy > buyN ? ', hiện ' + buyN + ' mã điểm cao nhất.' : '.')
+      (res.buy ? res.buy + ' mã đạt điểm mua' + ((n) => (n ? ' (' + n + ' mã thuộc điểm mua đang thử)' : ''))(res.picks.filter((p) => p.tier === 'buy' && E.trial(p)).length) + (res.buy > buyN ? ', hiện ' + buyN + ' mã điểm cao nhất.' : '.')
         : 'Chưa mã nào đạt đủ điều kiện điểm mua.') +
       (res.watch ? ' ' + res.watch + ' mã theo dõi, hiện ' + (res.picks.length - buyN) + ' mã ở cuối bảng.' : '');
     const an = $('dly-answer');
@@ -234,7 +234,7 @@ VST.auth.guard().then(function (ctx) {
     $('dly-picks').innerHTML = picks.map((p) => {
       const cls = p.change > 0 ? 'up' : p.change < 0 ? 'down' : 'ref';
       const k = E.KINDS[p.kind] || {};
-      const tag = p.tier === 'buy' ? '<span class="dly-tag dly-buy" title="' + esc(k.desc || '') + ' ' + esc(p.kind === 'cheap' ? E.cheapText : 'Khi đo từ 2014: ' + E.factText(p.kind) + '.') + '">Điểm mua · ' + esc(k.short || '') + '</span>'
+      const tag = p.tier === 'buy' ? '<span class="dly-tag' + (E.trial(p) ? '' : ' dly-buy') + '" title="' + esc(k.desc || '') + ' ' + esc(p.kind === 'cheap' ? E.cheapText : 'Khi đo từ 2014: ' + E.factText(p.kind) + '.') + '">' + (E.trial(p) ? 'Đang thử · ' : 'Điểm mua · ') + esc(k.short || '') + '</span>'
         : '<span class="dly-tag" title="' + (p.stuck ? 'Đạt điểm mua nhưng giá đang sát trần, khó khớp' : p.kind === 'near' && p.near ? esc(p.near) : esc(k.desc || '')) + '">' + (p.stuck ? 'Theo dõi · Sát trần' : 'Theo dõi · ' + esc(k.short || '')) + '</span>';
       const why = p.parts ? E.PARTS.map((q) => q.label + ' ' + p.parts[q.id]).join(', ') : '';
       return '<tr class="dly-pick" tabindex="0" role="button" data-sym="' + esc(p.symbol) + '">' +
@@ -278,24 +278,24 @@ VST.auth.guard().then(function (ctx) {
   function renderLedger(pn, data) {
     const el = $('dly-led'); if (!el) return;
     const N = dcfg.checkSessions, l = E.ledger(pn, data, { sessions: N, top: dcfg.maxPicks, ceil: (s, g, t) => { const X = VST.exchanges, u = VST.universe.info[s]; return g >= X.bandAt(X.band(s, (u && u.exchange) || 'hose'), t) - 0.005; } });
-    el.hidden = !l.length; if (!l.length) return;
-    const open = l.filter((x) => x.open), hold = open.filter((x) => !x.soon), done = l.filter((x) => !x.open), avg = (a, k) => a.reduce((t, x) => t + (x[k] || 0), 0) / a.length, was = el.open;
+    el.hidden = !l.length; if (!l.length) return; const m = l.filter((x) => !x.trial), hd = m.length ? m : l; // số trung bình ở đầu chỉ tính hai điểm mua chính
+    const open = l.filter((x) => x.open), hold = open.filter((x) => !x.soon && !x.trial), done = hd.filter((x) => !x.open), avg = (a, k) => a.reduce((t, x) => t + (x[k] || 0), 0) / a.length, was = el.open;
     const cell = (v) => '<td class="num ' + (v > 0 ? 'up' : v < 0 ? 'down' : '') + '">' + pct(v) + '</td>';
     el.innerHTML = '<summary><b>Điểm mua cũ còn giữ được:</b> ' + (hold.length ? hold.slice(0, 12).map((x) => esc(x.symbol)).join(', ') + (hold.length > 12 ? ' và ' + (hold.length - 12) + ' mã khác' : '') : 'không có mã nào') +
-      '. ' + N + ' phiên qua, ' + l.length + ' lần mua theo web trung bình ' + pct(avg(l, 'ret')) + ' sau phí, cả rổ cùng lúc đó ' + pct(avg(l, 'mkt')) + '</summary>' +
+      '. ' + N + ' phiên qua, ' + hd.length + ' lần mua theo web trung bình ' + pct(avg(hd, 'ret')) + ' sau phí, cả rổ cùng lúc đó ' + pct(avg(hd, 'mkt')) + '</summary>' +
       '<div class="dly-led-box"><table class="pp-table"><thead><tr><th>Mã</th><th>Ngày báo</th><th>Loại</th><th class="num">Lãi lỗ sau phí</th><th class="num">Cả rổ</th><th class="num">Số phiên</th><th class="num">Điểm nay</th><th>Trạng thái</th></tr></thead><tbody>' +
       l.map((x) => '<tr><td class="sym"><button type="button" class="dly-sym" data-sym="' + esc(x.symbol) + '">' + esc(x.symbol) + '</button></td><td>' + fmtDay(x.t).slice(0, 5) + '</td><td>' + esc(E.KINDS[x.kind].short) + '</td>' + cell(x.ret) + cell(x.mkt) + '<td class="num">' + x.days + '</td><td class="num">' + (x.score == null ? '–' : x.score) + '</td><td class="dly-led-st">' +
         (x.soon ? '<b class="down">Chạm luật bán</b> (' + esc(x.why) + ')' : x.open ? '<b class="up">Còn giữ</b>' : 'Đã bán ' + fmtDay(x.outT).slice(0, 5) + ' (' + esc(x.why) + ')') + '</td></tr>').join('') + '</tbody></table></div>' +
       '<p class="dim">Tính lại từ giá, không phải lệnh thật: mỗi phiên mua tối đa ' + dcfg.maxPicks + ' mã điểm cao nhất ở giá mở cửa phiên sau, bán khi điểm dưới ' + E.SELL.score + ' hoặc lỗ hơn 7%.' + (done.length ? ' ' + done.length + ' lần đã bán, ' + done.filter((x) => x.ret > 0).length + ' lần có lãi.' : '') + ledSplit(l, avg) +
-      (avg(l, 'ret') < 0 ? ' Vừa qua lỗ chưa phải lý do nghỉ mua: đo từ 2022, chỉ mua khi các điểm mua 40 phiên trước đó lỗ vẫn lãi ' + num(E.STREAK.bad[1], 1) + '% mỗi năm, ngang mua khi chúng đang lãi (' + num(E.STREAK.good[1], 1) + '%).' : '') + '</p>';
+      (avg(hd, 'ret') < 0 ? ' Vừa qua lỗ chưa phải lý do nghỉ mua: đo từ 2022, chỉ mua khi các điểm mua 40 phiên trước đó lỗ vẫn lãi ' + num(E.STREAK.bad[1], 1) + '% mỗi năm, ngang mua khi chúng đang lãi (' + num(E.STREAK.good[1], 1) + '%).' : '') + '</p>';
     el.open = was;
   }
 
   // Tách mã nên để sau, và kết quả từ khi chốt luật (E.LIVE): chỉ phần này là giá mà luật chưa từng được chỉnh theo.
   function ledSplit(l, avg) {
-    const c = l.filter((x) => x.kind === 'cheap'), a = l.filter((x) => !x.late), b = l.filter((x) => x.late), v = l.filter((x) => x.t >= E.LIVE), one = (k) => '<b>' + pct(avg(k, 'ret')) + '</b>';
+    const c = l.filter((x) => x.trial), a = l.filter((x) => !x.late && !x.trial), b = l.filter((x) => x.late), v = l.filter((x) => x.t >= E.LIVE), one = (k) => '<b>' + pct(avg(k, 'ret')) + '</b>';
     return (a.length && b.length ? ' Bỏ mã Để sau: ' + a.length + ' lần, trung bình ' + one(a) + '; riêng mã Để sau: ' + b.length + ' lần, ' + one(b) + '.' : '') +
-      (c.length ? ' Riêng điểm mua ' + esc(E.KINDS.cheap.short) + ': ' + c.length + ' lần, ' + one(c) + ', cả rổ cùng lúc ' + pct(avg(c, 'mkt')) + '; loại này tính theo P/E cuối tháng trước và lãi quý đã qua hạn công bố lúc đó.' : '') +
+      (c.length ? ' Điểm mua đang thử (' + esc(E.KINDS.cheap.short) + ') tính riêng: ' + c.length + ' lần, ' + one(c) + ', cả rổ cùng lúc ' + pct(avg(c, 'mkt')) + '; loại này tính theo P/E cuối tháng trước và lãi quý đã qua hạn công bố lúc đó.' : '') +
       (v.length === l.length ? ' Tất cả đều báo sau khi chốt luật ngày 26/12/2026.' : v.length ? ' Từ khi chốt luật ngày 26/12/2026: ' + v.length + ' lần, trung bình ' + one(v) + ', cả rổ ' + pct(avg(v, 'mkt')) + '. Đây mới là kết quả đáng tin nhất, vì luật không được chỉnh theo các phiên này.'
         : ' Luật chốt ngày 26/12/2026, nên các phiên sau ngày đó mới là phép thử thật; chưa có lần nào.');
   }
@@ -327,8 +327,8 @@ VST.auth.guard().then(function (ctx) {
   // Cách dùng điểm mua, gom các kết quả đo thành việc cần làm (E.SLOTS, E.TAKE, E.SWAP); đứng đầu phần chi tiết của "Đo trên giá thật".
   function rulesHtml() {
     const sg = (v) => '<span class="' + (v > 0.05 ? 'up' : v < -0.05 ? 'down' : 'ref') + '">' + (v > 0.05 ? '+' : v < -0.05 ? '−' : '') + num(Math.abs(v), 1) + '%</span>';
-    return '<p><b>Luật mua hiện nay:</b> ba điểm mua Kiểm lại, Vượt đỉnh, Rẻ và lãi tăng tốc, bỏ mã ghi Để sau và mã xếp sau. Danh mục thử theo luật này từ 2022 lãi ' + sg(E.CHEAP.mix[0]) + ' mỗi năm (' + num(E.CHEAP.mix[1], 1) + ' đến ' + num(E.CHEAP.mix[2], 1) + '%), chỉ hai điểm mua đầu ' + sg(E.CHEAP.old[0]) + ', cả hai đều có lúc sụt khoảng 20%. Từ 2018 đến 2021 thì hai luật ngang nhau, và luật mới chốt ngày 26/12/2026 trên chính số liệu đã đo, nên kết quả thật có thể thấp hơn.</p>' +
-      '<p><b>Riêng điểm mua Rẻ, lãi tăng tốc:</b> ' + esc(E.cheapText.replace('Đo từ 2018: chỉ mua nhóm này', 'đo từ 2018, chỉ mua nhóm này')) + '</p>' +
+    return '<p><b>Luật mua hiện nay:</b> hai điểm mua Kiểm lại và Vượt đỉnh, bỏ mã ghi Để sau và mã xếp sau. Danh mục thử theo luật này từ 2022 lãi ' + sg(E.CHEAP.two[0]) + ' mỗi năm (' + num(E.CHEAP.two[1], 1) + ' đến ' + num(E.CHEAP.two[2], 1) + '%), có lúc sụt khoảng 20%.</p>' +
+      '<p><b>Điểm mua đang thử, Rẻ, lãi tăng tốc:</b> ' + esc(E.cheapText) + ' Vì vậy mã loại này được liệt kê riêng.</p>' +
       '<p><b>Mua mã nào:</b> mã không ghi Để sau, xem trước mã ghi Lãi quý tăng nhanh dần (lãi quý mới nhất tăng so cùng kỳ, và tăng nhanh hơn quý trước). Danh mục thử chỉ mua mã đó lãi ' + sg(VST.earnings.FACT.acc.port[0]) + ' | ' + sg(VST.earnings.FACT.acc.port[1]) + ' mỗi năm từ 2014 | từ 2022, các điểm mua còn lại ' + sg(VST.earnings.FACT.rest.port[0]) + ' | ' + sg(VST.earnings.FACT.rest.port[1]) + '. Mã lãi quý giảm trên 20% thì nên tránh: ' + sg(VST.earnings.FACT.drop.port[0]) + ' | ' + sg(VST.earnings.FACT.drop.port[1]) + '. ' + (VST.peRank ? 'Mã ghi Không rẻ, lãi chưa tăng tốc cũng xếp sau. ' + esc(VST.peRank.factText) + ' ' : '') + esc(E.foreignText) + '</p>' +
       '<p><b>Nắm mấy mã:</b> ' + esc(E.slotsText) + '</p>' +
       '<p><b>Mua một lần hay từng phần:</b> ' + esc(E.pyrText) + '</p>' +
@@ -355,7 +355,7 @@ VST.auth.guard().then(function (ctx) {
       return '<b>' + esc(k.label) + ':</b> 2014–2021 ' + sg(f.a[1]) + ', 2022–2026 ' + sg(f.b[1]) + ', hơn ở ' + f.years + '/' + E.FACT_YEARS + ' năm' +
         (x && x.n >= 10 ? '; ' + N + ' phiên gần đây ' + pct(x.ex) + ' (' + x.n + ' lượt)' : '') + '.'; };
     const wasOpen = el.dataset.ready ? el.open : false;
-    el.innerHTML = '<summary><b>Đo trên giá thật từ 2014:</b> bán khi điểm dưới ' + E.SELL.score + ' hoặc lỗ 7% thì từ 2022 Kiểm lại và Vượt đỉnh lãi khoảng ' + num((E.SELL.rows[0].retest[1] + E.SELL.rows[0].brk[1]) / 2, 0) + '% mỗi năm, tùy mã mua được mà từ ' + num(Math.min(E.SELL.range.retest[0], E.SELL.range.brk[0]), 0) + ' đến ' + num(Math.max(E.SELL.range.retest[1], E.SELL.range.brk[1]), 0) + '%, thêm điểm mua Rẻ, lãi tăng tốc thì khoảng ' + num(E.CHEAP.mix[0], 0) + '%; giữ 3 đến 5 phiên rồi bán thì lỗ hơn 20% mỗi năm' +
+    el.innerHTML = '<summary><b>Đo trên giá thật từ 2014:</b> bán khi điểm dưới ' + E.SELL.score + ' hoặc lỗ 7% thì từ 2022 lãi khoảng ' + num((E.SELL.rows[0].retest[1] + E.SELL.rows[0].brk[1]) / 2, 0) + '% mỗi năm, tùy mã mua được mà từ ' + num(Math.min(E.SELL.range.retest[0], E.SELL.range.brk[0]), 0) + ' đến ' + num(Math.max(E.SELL.range.retest[1], E.SELL.range.brk[1]), 0) + '%; giữ 3 đến 5 phiên rồi bán thì lỗ hơn 20% mỗi năm' +
       (enough ? ' · ' + N + ' phiên gần đây hơn mức chung ' + pct(r.ex) + (r.ex > 0 ? '' : ', <b>đang kém mức chung</b>') : '') + '</summary>' +
       rulesHtml() + '<p>Mức hơn, kém so với trung bình mọi mã đủ thanh khoản cùng ngày sau ' + H + ' phiên:<br>' + ['retest', 'brk', 'base', 'near', 'chase', 'avoid'].map(line).join('<br>') +
       (enough && rc.all ? '<br>Cả rổ trong ' + N + ' phiên gần đây đi ' + pct(rc.all.raw) + ' mỗi ' + H + ' phiên, mã báo Điểm mua đi ' + pct(r.raw) + ', ' + num(r.win * 100, 0) + '% lượt hơn mức chung.' : '') + '</p>' +
