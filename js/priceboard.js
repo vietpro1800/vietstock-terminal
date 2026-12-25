@@ -189,6 +189,7 @@ window.VST = window.VST || {};
     ceil: { label: 'Giá trần', test: (v) => v.price[1] === 'ceil' },
     floor: { label: 'Giá sàn', test: (v) => v.price[1] === 'floor' },
     foreign: { label: 'Khối ngoại mua > bán', test: (v) => v.n.fbuy > 0 && v.n.fbuy > (v.n.fsell || 0) },
+    break20: { label: 'Vượt đỉnh 20 phiên', test: (v) => v.n.hi20 != null && v.n.price != null && v.n.price > v.n.hi20 },
   };
 
   // Độ rộng của nhóm đang xem (hàm thuần). items: [{ symbol, cls ('up'|'down'|'ref'|'ceil'|'floor'|''), pct, value (đồng) }]
@@ -296,6 +297,8 @@ window.VST = window.VST || {};
         date: last.time ? vnClock(last.time * 1000).date : null,
         avg20: avgVol(bars.slice(-21, -1)), // TB20 các phiên trước phiên cuối
         avgLast: avgVol(bars.slice(-20)), // TB20 tính cả phiên cuối (khi phiên cuối là hôm qua, realtime là hôm nay)
+        hi20: hiOf(bars.slice(-21, -1)), // giá cao nhất 20 phiên trước phiên cuối (lọc Vượt đỉnh 20 phiên)
+        hiLast: hiOf(bars.slice(-20)),
       };
       this._mark(symbol);
     }
@@ -560,6 +563,8 @@ window.VST = window.VST || {};
     const pace = avg ? volPace(total, avg, barToday || rtTotal, now, VST.VOL_CURVE)
       : m.avgVal && (barToday || rtTotal) ? volPace(valueNow, m.avgVal, true, now, VST.VOL_CURVE) : null;
     const spike = pace && pace.ratio >= SPIKE && valueNow >= MIN_VALUE;
+    // Đỉnh 20 phiên trước phiên đang xem (cùng cách chọn như TB20 ở trên).
+    const hi20 = !d || (!d.date && !d.hiLast) ? null : barToday ? d.hi20 : rtTotal ? d.hiLast : d.hi20;
 
     const v = {
       sym: ['', color(price), VST.exchanges ? VST.exchanges.note(m.symbol) : ''],
@@ -594,7 +599,7 @@ window.VST = window.VST || {};
     v.n = {
       ref: ref, price: price, chg: chg, pct: chg != null && ref ? (chg / ref) * 100 : null, total: total,
       high: high, low: low, vol: live ? q.vol : null, fbuy: f ? f.buyVol : null, fsell: f ? f.sellVol : null,
-      pace: pace ? pace.ratio : null,
+      pace: pace ? pace.ratio : null, hi20: hi20 == null ? null : hi20,
     };
     return v;
   }
@@ -604,6 +609,7 @@ window.VST = window.VST || {};
     const v = bars.map((b) => b.volume).filter((x) => x > 0);
     return v.length >= 10 ? v.reduce((a, b) => a + b, 0) / v.length : null;
   }
+  function hiOf(bars) { let h = null; bars.forEach((b) => { if (b && b.high > 0 && (h == null || b.high > h)) h = b.high; }); return bars.length >= 20 ? h : null; }
   function round2(x) { return Math.round(x * 100) / 100; }
   function maxOf(a, b) { return a == null ? b : b == null ? a : Math.max(a, b); }
   function minOf(a, b) { return a == null ? b : b == null ? a : Math.min(a, b); }
