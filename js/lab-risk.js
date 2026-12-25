@@ -134,6 +134,7 @@
         warn.push([g.pct < p.stopPct - 0.02 ? 'bad' : '', 'Nếu 2 phiên đầu đều giảm sàn trước khi cổ phiếu về tài khoản: giá còn <b>' + px(round(g.price)) + '</b>, mất <b>' + F.pct(-g.capital, 1) + '</b> vốn thay vì ' + F.pct(p.lossPct, 1) + '.']);
       }
       if (vn && VST.edge && VST.edge.takeText && st.target > 0 && p.targetPct != null && p.targetPct < 0.2) warn.push(['', 'Giá chốt lời đang cách ' + F.signed(p.targetPct, 1) + '. Nếu mua theo điểm mua ở Quant: ' + esc(VST.edge.takeText.charAt(0).toLowerCase() + VST.edge.takeText.slice(1))]);
+      if (vn && VST.edge && VST.edge.slotsText && !zero && p.weight > 0.25) warn.push(['bad', 'Lệnh này chiếm ' + F.pct(p.weight, 0) + ' vốn. ' + esc(VST.edge.slotsText)]);
       if (p.liq != null) { const near = Number(st.side) === 1 ? p.liq >= st.stop : p.liq <= st.stop; warn.push([near ? 'bad' : '', 'Giá cháy ước tính <b>' + px(p.liq) + '</b> (' + F.signed(p.liq / st.entry - 1, 1) + ')' + (near ? ', tới trước cả giá cắt lỗ. Hãy giảm đòn bẩy.' : ', xa hơn giá cắt lỗ.')]); }
       if (st.multNote) warn.push(['', esc(st.multNote)]);
       if (mk === 'cr' || mk === 'fx') warn.push(['', mk === 'cr' ? 'Chưa tính phí funding khi giữ hợp đồng qua nhiều ngày.' : 'Chưa tính phí qua đêm và chênh lệch giá mua bán của sàn.']);
