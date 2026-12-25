@@ -28,7 +28,7 @@
     const out = [];
     Object.keys(holds || {}).forEach(function (s) {
       const p = holds[s], b = bars[s], r = last.get(s); if (!p || !(p.side > 0) || !(p.avgFee > 0) || !b || !b.length) return;
-      const x = E.sellCheck(r ? r.score : null, b[b.length - 1].close / p.avgFee - 1); if (x.sell) out.push({ symbol: s, why: x.why });
+      const x = E.sellCheck(r ? r.score : null, E.holdPnl(p, b).pnl); if (x.sell) out.push({ symbol: s, why: x.why });
     });
     return out;
   }

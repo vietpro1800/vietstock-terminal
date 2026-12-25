@@ -348,6 +348,26 @@
     pullback: { top: [6.6, 2.7, 0.2, 5.1], mid: [-2.5, -9.7, -11.8, -6.4] }, quietFlow: { top: [7.5, 2.5, 2.1, 3.5], mid: [-0.2, -8.0, -8.3, -7.5] } };
   // → [từ 2014, từ 2022, thấp nhất, cao nhất] của một nhóm mã báo mua khi bán theo SELL | null
   function soldOf(id) { const r = SELL.rows[0]; return SETUP_SELL[id] ? SETUP_SELL[id].top : SELL.range[id] ? r[id].concat(SELL.range[id]) : null; }
+  // Lãi lỗ của mã đang nắm so với giá vốn, tính cả cổ tức. p: vị thế trong Nhật ký lệnh (rows: các dòng của vị thế, journal-holds.js gắn vào); bars: nến ĐÃ điều chỉnh cổ tức, chia tách.
+  // Sổ có dòng cổ tức tiền thì cộng số đã nhận; sổ chưa ghi cổ tức, cổ phiếu thưởng thì giá mua ghi trong sổ cao hơn hẳn đỉnh phiên mua (trên 1,5%) là dấu hiệu nến đã
+  // điều chỉnh sau đó → kéo giá mua về đỉnh phiên ấy. Không làm vậy thì phiên chốt quyền báo nhầm "lỗ hơn 7%". → { pnl, adj: đã chỉnh giá vốn } | null
+  function holdPnl(p, bars) {
+    if (!p || !(p.avgFee > 0) || !bars || !bars.length) return null;
+    const l = p.rows || [], now = bars[bars.length - 1].close, div = l.reduce(function (t, f) { return t + (f.side === 'D' ? f.price * 0.95 : 0); }, 0); // cổ tức tiền sau thuế 5%, nghìn đồng mỗi cổ phiếu
+    if (div > 0) return { pnl: (now + div) / p.avgFee - 1, adj: false };
+    let k = 1, q = 0, w = 0;
+    if (!l.some(function (f) { return f.side === 'D' || f.side === 'X'; })) {
+      l.forEach(function (f) {
+        if (f.side !== 'B' || !(f.price > 0) || !(f.qty > 0)) return;
+        const d = Math.floor(Date.parse(f.date + 'T00:00:00Z') / 86400000); let b = null;
+        for (let i = bars.length - 1; i >= 0; i--) { const t = vnDay(bars[i].time); if (t <= d) { if (t === d) b = bars[i]; break; } }
+        const v = f.price * f.qty; q += v; w += v * (b && b.high > 0 && f.price > b.high * 1.015 ? b.high / f.price : 1);
+      });
+      if (q > 0) k = w / q;
+    }
+    return { pnl: now / (p.avgFee * k) - 1, adj: k < 0.99 };
+  }
+
   // Mã đang nắm: điểm phiên gần nhất (null = không chấm được) và lãi lỗ so với giá vốn → { sell, why }.
   function sellCheck(score, pnl) {
     const w = [];
@@ -470,5 +490,5 @@
 
   VST.edge = { LIVE: LIVE, NEAR: NEAR, nearText: nearText, story: story, storyKind: storyKind, STORY: STORY, addMore: addMore, WEIGHTS: WEIGHTS, PARTS: PARTS, RULE: RULE, FACTS: FACTS, FACT_YEARS: FACT_YEARS, DECILES: DECILES, KINDS: KINDS, series: series, rankOf: rankOf, scoreRows: scoreRows, prioRows: prioRows, PRIO: PRIO, SETUP_SELL: SETUP_SELL, soldOf: soldOf, later: later, prioWhy: prioWhy,
     panel: panel, scoreHistory: scoreHistory, kindOf: kindOf, vnDay: vnDay, reasons: reasons, latest: latest, picks: picks, recent: recent, factText: factText,
-    HOLD: HOLD, WALK: WALK, GAP: GAP, isBuy: isBuy, holdRows: holdRows, SELL: SELL, sellCheck: sellCheck, sellNear: sellNear, LEFT: LEFT, SWAP: SWAP, STREAK: STREAK, TAKE: TAKE, takeText: takeText, SLOTS: SLOTS, slotsText: slotsText, PYR: PYR, pyrText: pyrText, FOREIGN: FOREIGN, foreignText: foreignText, nearSellText: nearSellText, openCheck: openCheck, ledger: ledger };
+    HOLD: HOLD, WALK: WALK, GAP: GAP, isBuy: isBuy, holdRows: holdRows, SELL: SELL, sellCheck: sellCheck, sellNear: sellNear, holdPnl: holdPnl, LEFT: LEFT, SWAP: SWAP, STREAK: STREAK, TAKE: TAKE, takeText: takeText, SLOTS: SLOTS, slotsText: slotsText, PYR: PYR, pyrText: pyrText, FOREIGN: FOREIGN, foreignText: foreignText, nearSellText: nearSellText, openCheck: openCheck, ledger: ledger };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -34,7 +34,7 @@ VST.journalHolds = (function () {
       const J = VST.journal, book = J.clean(JSON.parse(localStorage.getItem(KEY)));
       fills = book.fills.filter(function (f) { return f.side === 'B' || f.side === 'S'; });
       const m = {}, built = J.build(book.fills, book.settings);
-      built.open.forEach(function (p) { m[p.sym] = p; });
+      built.open.forEach(function (p) { p.rows = book.fills.filter(function (f) { return p.fills.indexOf(f.id) >= 0; }); m[p.sym] = p; }); // rows: để edge.holdPnl tính cổ tức
       trades = built.trades || [];
       map = m;
     } catch (e) { map = {}; fills = []; trades = []; }

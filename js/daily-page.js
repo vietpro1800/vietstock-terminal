@@ -258,18 +258,20 @@ VST.auth.guard().then(function (ctx) {
   function renderSell() {
     const el = $('dly-sell'), H = VST.journalHolds, c = state.sellCtx;
     if (!el || !H || !c) return;
-    const m = H.get(), last = E.latest(c.pn, c.data, () => true), l = [], near = [], keep = [], none = []; // () => true: mã nghỉ chuyển sàn lấy điểm phiên cuối của nó
+    const m = H.get(), last = E.latest(c.pn, c.data, () => true), l = [], near = [], keep = [], none = [], adj = []; // () => true: mã nghỉ chuyển sàn lấy điểm phiên cuối của nó
     Object.keys(m || {}).forEach((s) => {
       const p = m[s], b = c.data.bars[s], r = last.get(s); if (!(p.side > 0) || !(p.avgFee > 0)) return;
       if (!b || !b.length) { if (/^[A-Z0-9]{3}$/.test(s)) none.push({ s: s, why: '' }); return; }
-      const pl = b[b.length - 1].close / p.avgFee - 1, x = E.sellCheck(r ? r.score : null, pl), nr = E.sellNear(r ? r.score : null, pl);
+      const hp = E.holdPnl(p, b), pl = hp.pnl, x = E.sellCheck(r ? r.score : null, pl), nr = E.sellNear(r ? r.score : null, pl);
+      if (hp.adj) adj.push(s);
       (x.sell ? l : !r ? none : nr ? near : keep).push({ s: s, why: x.why || nr });
     });
     el.hidden = !l.length && !near.length && !keep.length && !none.length;
     if (el.hidden) return;
     const one = (x) => '<button type="button" class="dly-sym" data-sym="' + esc(x.s) + '">' + esc(x.s) + '</button>' + (x.why ? ' (' + esc(x.why) + ')' : '');
     el.innerHTML = 'Mã đang nắm: ' + [l.length ? '<b class="down">chạm luật bán</b> ' + l.map(one).join(', ') : '', near.length ? '<b class="ref">sắp chạm luật bán</b> ' + near.map(one).join(', ') : '', keep.length ? '<b class="up">còn giữ được</b> ' + keep.map(one).join(', ') : '', none.length ? 'chưa chấm được điểm vì ít giao dịch hoặc thiếu giá: ' + none.map(one).join(', ') : ''].filter(Boolean).join('; ') +
-      '. <span class="dim">Luật đo tốt nhất: bán khi điểm dưới ' + E.SELL.score + ' hoặc lỗ hơn 7%' + (c.live ? ', xét theo giá đóng cửa nên đợi cuối phiên' : '') + '.' + (near.length ? ' ' + esc(E.nearSellText) : '') + '</span>';
+      '. <span class="dim">Luật đo tốt nhất: bán khi điểm dưới ' + E.SELL.score + ' hoặc lỗ hơn 7%' + (c.live ? ', xét theo giá đóng cửa nên đợi cuối phiên' : '') + '.' + (near.length ? ' ' + esc(E.nearSellText) : '') +
+      (adj.length ? ' ' + esc(adj.join(', ')) + ': giá mua trong sổ cao hơn giá đã điều chỉnh của phiên đó, có vẻ mã đã chia cổ tức hoặc cổ phiếu thưởng, nên giá vốn được tính lại; ghi thêm dòng cổ tức vào Nhật ký để số đúng hơn.' : '') + '</span>';
   }
 
   // Sổ điểm mua 60 phiên gần đây (E.ledger): mã nào mua theo web mà luật bán vẫn cho giữ, mã nào đã bán, lãi lỗ ra sao. Không nêu mức giá.
