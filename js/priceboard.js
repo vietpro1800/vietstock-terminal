@@ -486,6 +486,10 @@ window.VST = window.VST || {};
       const spike = v.total[1] === 'pb-spike';
       if (spike && !r.spike && !initial && r.ready && this.opts.onSpike) this.opts.onSpike(symbol, v);
       r.spike = spike;
+      // Giá vừa chạm trần / sàn (cùng điều kiện như trên).
+      const lim = v.price[1] === 'ceil' || v.price[1] === 'floor' ? v.price[1] : '';
+      if (lim && lim !== r.lim && !initial && r.ready && this.opts.onLimit) this.opts.onLimit(symbol, lim, v);
+      r.lim = lim;
       r.ready = !!m.daily;
       if (this.opts.symExtra) {
         const x = this.opts.symExtra(symbol, v) || null, key = x ? x.text + '|' + (x.cls || '') + '|' + (x.tip || '') : '';
