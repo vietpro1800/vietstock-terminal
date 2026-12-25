@@ -48,5 +48,9 @@ t('Dải dự báo phủ gần 90% số phiên; bỏ lỡ phiên tốt nhất l�
   const c = R.coverage(gbm(4000, 0.01, 77)); near(c.rate, 0.9, 0.03);
   const m = R.missing(gbm(1500, 0.01, 5)); m.rows.forEach((x) => assert.ok(x.best < m.all && x.worst > m.all));
 });
+t('Vùng giá cổ phiếu Việt Nam nới dần quanh trung vị', () => {
+  const b = gbm(1500, 0.02, 9), a = R.cone(b, { days: 20, paths: 2000, target: b[b.length - 1].close * 1.1 }), w = R.cone(b, { days: 20, paths: 2000, wide: true, target: b[b.length - 1].close * 1.1 }), L = (c, p, d) => Math.log(1 + c.q[p][d]) - Math.log(1 + c.q[50][d]);
+  near(L(w, 95, 20) / L(a, 95, 20), 1.3, 1e-9); near(L(w, 25, 20) / L(a, 25, 20), 1.1, 1e-9); near(L(w, 5, 1) / L(a, 5, 1), 1, 1e-9); assert.strictEqual(w.q[50][20], a.q[50][20]); assert.ok(w.touch.target > a.touch.target);
+});
 console.log(n + '/' + (n + bad) + ' đạt');
 process.exit(bad ? 1 : 0);

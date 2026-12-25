@@ -61,5 +61,11 @@ t('Kiểm chứng: chuỗi có chu kỳ thì đoán đúng gần hết, chuỗi 
   assert.ok(b.n >= 40 && b.hit > 0.25 && b.hit < 0.75); assert.ok(Date.now() - t0 < 4000);
   assert.strictEqual(P.validate(mk(walk(300, 2)), { len: 60, ahead: 20 }), null);
 });
+t('Đo gộp cả thị trường: mọi tình huống có số, chỉ trả lời khi dùng tham số mặc định', () => {
+  P.CONDITIONS.forEach((c) => { if (!c.state) assert.ok(P.market([{ id: c.id }]), c.id); });
+  assert.strictEqual(P.market([{ id: 'low' }]).cls, 'down'); assert.strictEqual(P.market([{ id: 'high' }]).cls, 'up'); assert.strictEqual(P.market([{ id: 'rsilo' }]).cls, 'ref');
+  assert.ok(/^2\.381 lần từ 2014: sau 20 phiên so mức chung −2,0% \(2014–2021\), −0,6% \(từ 2022\), hơn ở 2\/13 năm\.$/.test(P.market([{ id: 'low' }]).text));
+  assert.strictEqual(P.market([{ id: 'drop', args: { x: 9, n: 3 } }]), null); assert.strictEqual(P.market([{ id: 'low' }, { id: 'below' }]), null); assert.strictEqual(P.market([{ id: 'above' }]), null);
+});
 console.log(n + '/' + (n + bad) + ' đạt');
 process.exit(bad ? 1 : 0);

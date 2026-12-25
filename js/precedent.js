@@ -224,5 +224,24 @@
   }
   function add(a, b) { return a + b; }
 
-  VST.precedent = { HORIZONS: HORIZONS, CONDITIONS: CONDITIONS, cond: cond, cleanArgs: cleanArgs, prep: prep, find: find, stats: stats, study: study, analog: analog, validate: validate };
+  // ---------- Đo gộp cả thị trường ----------
+  // Cổ phiếu Việt Nam từ 5 tỷ đồng mỗi phiên, tham số mặc định của từng tình huống, mua giá mở cửa phiên sau, so mức chung cùng thời gian
+  // (tests/strategy-audit.html?mode=lab, chạy 25/12/2026): [số lần, % hơn mức chung sau 20 phiên 2014–2021, từ 2022, số năm hơn / 13].
+  const MARKET = { drop: [19418, -0.53, -0.29, 1], rise: [21334, 0.11, -0.20, 5], down: [4978, -1.33, 0.03, 3], up: [4958, 0.85, 0.73, 9], dd: [5674, -0.36, -1.09, 2], high: [6827, 1.21, 0.31, 11], low: [2381, -2.02, -0.61, 2],
+    rsilo: [5159, -1.20, 0.17, 4], rsihi: [7804, 0.72, 0.42, 11], maup: [4977, -0.11, 0.28, 6], madn: [5455, -0.53, -0.03, 4], volup: [14060, -0.33, -0.37, 2], voldn: [7809, -0.23, -0.43, 3] };
+  // list như find(); chỉ trả lời khi có đúng một tình huống với tham số mặc định. → { id, cls, head, text } | null
+  function market(list) {
+    const c = list && list.length === 1 && cond(list[0].id), x = c && MARKET[c.id];
+    if (!x) return null;
+    const a = cleanArgs(c, list[0].args); if (c.params.some(function (p) { return a[p.key] !== p.def; })) return null;
+    const f = function (v) { return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1).replace('.', ',') + '%'; };
+    const cls = x[1] < 0 && x[2] < 0 && x[3] <= 3 ? 'down' : x[1] > 0 && x[2] > 0 && x[3] >= 10 ? 'up' : 'ref';
+    return { id: c.id, cls: cls, head: cls === 'down' ? 'Trên cả thị trường, mua lúc này thường kém.' : cls === 'up' ? 'Trên cả thị trường, mua lúc này hơn mức chung một chút.' : 'Trên cả thị trường, tình huống này không báo trước được gì rõ.',
+      text: x[0].toLocaleString('vi-VN') + ' lần từ 2014: sau 20 phiên so mức chung ' + f(x[1]) + ' (2014–2021), ' + f(x[2]) + ' (từ 2022), hơn ở ' + x[3] + '/13 năm.' };
+  }
+  // Hai công cụ đoán chiều, đo cùng cách trên cổ phiếu Việt Nam.
+  const TESTED = { season: 'Đo cả thị trường từ 2016: mã có tháng này hay tăng trong quá khứ không tăng hơn mã khác (hơn ở 5/10 năm). Chỉ nên xem để biết, đừng mua vì mùa vụ.',
+    analog: 'Đo cả thị trường từ 2015: 8.865 lần đoán, đúng chiều 51%, gần như tung đồng xu. Chỉ nên xem để hình dung các khả năng, đừng mua vì hình giống.' };
+
+  VST.precedent = { MARKET: MARKET, market: market, TESTED: TESTED, HORIZONS: HORIZONS, CONDITIONS: CONDITIONS, cond: cond, cleanArgs: cleanArgs, prep: prep, find: find, stats: stats, study: study, analog: analog, validate: validate };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -97,6 +97,9 @@
     const cap = o.limit ? Math.log(1 + o.limit) : Infinity;
     // Mức biến động dài hạn: kéo dần về trung bình của chính mã để kỳ dài không bị kẹt ở mức hiện tại.
     const long = r.reduce(function (a, b) { return a + b * b; }, 0) / n;
+    // Cổ phiếu Việt Nam: biên độ sàn làm giá đi tiếp cùng chiều nhiều phiên nên dải tính từng phiên độc lập bị hẹp. Đo 4.730 lần từ 2015 (mode=lab&part=cone):
+    // dải 90% chỉ chứa 83%; nới quanh trung vị 1,3 lần (dải 50%: 1,1 lần) thì chứa 91% trước 2022 và 90% từ 2022. Nới dần theo số phiên, đủ mức từ phiên 20.
+    const grow = function (d, w) { return o.wide ? 1 + (w - 1) * Math.min(1, (d - 1) / 19) : 1; };
     let hitT = 0, hitS = 0, fT = 0, fS = 0;
     for (let k = 0; k < M; k++) {
       let x = 0, v = sg[n] * sg[n], a = -1, b = -1;
@@ -105,8 +108,9 @@
         x += e - v / 2;
         v = 0.02 * long + 0.92 * v + 0.06 * e * e;
         cols[d][k] = x;
-        if (tg != null && a < 0 && (tg >= 0 ? x >= tg : x <= tg)) a = d;
-        if (st != null && b < 0 && (st >= 0 ? x >= st : x <= st)) b = d;
+        const y = x * grow(d, 1.2);
+        if (tg != null && a < 0 && (tg >= 0 ? y >= tg : y <= tg)) a = d;
+        if (st != null && b < 0 && (st >= 0 ? y >= st : y <= st)) b = d;
       }
       if (a > 0) hitT++;
       if (b > 0) hitS++;
@@ -114,7 +118,7 @@
       if (b > 0 && (a < 0 || b < a)) fS++;
     }
     const q = {}; [5, 25, 50, 75, 95].forEach(function (p) { q[p] = []; });
-    cols.forEach(function (c) { c.sort(); [5, 25, 50, 75, 95].forEach(function (p) { q[p].push(Math.exp(c[Math.floor((M - 1) * p / 100)]) - 1); }); });
+    cols.forEach(function (c, d) { c.sort(); const m = c[Math.floor((M - 1) / 2)]; [5, 25, 50, 75, 95].forEach(function (p) { const w = d ? grow(d, p === 5 || p === 95 ? 1.3 : 1.1) : 1; q[p].push(Math.exp(m + (c[Math.floor((M - 1) * p / 100)] - m) * w) - 1); }); });
     return { days: N, q: q, sigma: sg[n], touch: { target: tg == null ? null : hitT / M, stop: st == null ? null : hitS / M, targetFirst: fT / M, stopFirst: fS / M, neither: 1 - (fT + fS) / M } };
   }
 

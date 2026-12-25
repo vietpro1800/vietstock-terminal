@@ -36,20 +36,20 @@
     if (found.length) {
       const f = found[0], e = f.r.ev;
       out.push({ tool: 'event', title: f.ago ? 'Vừa xảy ra ' + f.ago + ' phiên trước' : 'Đang xảy ra', value: f.k.label, cls: '', cond: [{ id: f.k.id, args: f.a }],
-        text: e.n + ' lần trước, sau 20 phiên trung bình ' + F.signed(e.mean, 1) + ', tăng ' + F.pct(e.win, 0) + ' số lần (ngày bất kỳ ' + F.signed(f.r.base.mean, 1) + ').' + (f.r.sig ? '' : ' Chưa đủ khác biệt để tin chắc.') + (found.length > 1 ? ' Còn ' + (found.length - 1) + ' tình huống khác.' : '') });
+        text: (o.vn && P.market([{ id: f.k.id, args: f.a }]) ? P.market([{ id: f.k.id, args: f.a }]).head + ' Riêng mã này ' : '') + e.n + ' lần trước, sau 20 phiên trung bình ' + F.signed(e.mean, 1) + ', tăng ' + F.pct(e.win, 0) + ' số lần (ngày bất kỳ ' + F.signed(f.r.base.mean, 1) + ').' + (f.r.sig ? '' : ' Chưa đủ khác biệt để tin chắc.') + (found.length > 1 ? ' Còn ' + (found.length - 1) + ' tình huống khác.' : '') });
     } else out.push({ tool: 'event', title: 'Đang xảy ra', value: 'Bình thường', cls: '', text: 'Ba phiên gần nhất không rơi vào tình huống đặc biệt nào (giảm sốc, quá mua, quá bán, đỉnh đáy một năm).' });
 
     // Mùa vụ tháng này, tháng sau
     const now = S.ymd(o.today), ser = S.toSeries(bars), tb = S.monthly(ser, o.today), ms = S.monthStats(tb, { fromYear: now.y - 9 });
     const cur = ms[now.m], nx = ms[(now.m + 1) % 12];
     if (cur && cur.n >= 3 && nx && nx.n >= 3) out.push({ tool: 'season', title: 'Mùa vụ tháng ' + (now.m + 1), value: F.signed(cur.mean, 1), cls: F.cls(cur.mean),
-      text: 'Tăng ' + Math.round(cur.up * cur.n) + '/' + cur.n + ' năm gần đây. Tháng ' + ((now.m + 1) % 12 + 1) + ' trung bình ' + F.signed(nx.mean, 1) + ', tăng ' + Math.round(nx.up * nx.n) + '/' + nx.n + ' năm.' });
+      text: 'Tăng ' + Math.round(cur.up * cur.n) + '/' + cur.n + ' năm gần đây. Tháng ' + ((now.m + 1) % 12 + 1) + ' trung bình ' + F.signed(nx.mean, 1) + ', tăng ' + Math.round(nx.up * nx.n) + '/' + nx.n + ' năm.' + (o.vn ? ' Mùa vụ của từng mã không báo trước được khi đo cả thị trường.' : '') });
 
     // Giai đoạn giống nhất
     const an = P.analog({ symbol: 'x', bars: bars }, [{ symbol: 'x', bars: bars }], { len: 60, ahead: 20, k: 8 });
     if (an) {
       const e = an.fan[20].s, v = P.validate(bars, { len: 60, ahead: 20, k: 8 }), good = v && v.hit > Math.max(v.up, 1 - v.up) + 0.05;
-      out.push({ tool: 'analog', title: 'Giai đoạn giống nhất', value: Math.round(e.win * e.n) + '/' + e.n + ' lần tăng', cls: '', text: 'Sau 20 phiên, kết quả ở giữa là ' + F.signed(e.median, 1) + '. ' + (good ? 'Cách so hình này từng đoán khá với mã này.' : 'Cách so hình không đoán tốt hơn may rủi với mã này, chỉ để tham khảo.') });
+      out.push({ tool: 'analog', title: 'Giai đoạn giống nhất', value: Math.round(e.win * e.n) + '/' + e.n + ' lần tăng', cls: '', text: 'Sau 20 phiên, kết quả ở giữa là ' + F.signed(e.median, 1) + '. ' + (good && !o.vn ? 'Cách so hình này từng đoán khá với mã này.' : o.vn ? 'Đo cả thị trường, cách so hình chỉ đúng chiều 51%, chỉ để tham khảo.' : 'Cách so hình không đoán tốt hơn may rủi với mã này, chỉ để tham khảo.') });
     }
 
     // Rủi ro
@@ -57,7 +57,7 @@
     if (v1) out.push({ tool: 'profile', title: 'Ngày xấu', value: F.signed(v1.var, 1), cls: 'down', text: 'Cứ 20 phiên có khoảng 1 phiên mất từ mức này.' + (vc ? ' Biến động hiện ' + (vc.rank > 0.7 ? 'cao' : vc.rank < 0.3 ? 'thấp' : 'bình thường') + ' so với chính mã.' : '') + (open ? ' Đang dưới đỉnh cũ ' + F.pct(-open.now, 0) + '.' : ' Đang sát đỉnh cũ.') });
 
     // Vùng giá 20 phiên
-    const cn = R.cone(bars.slice(-1500), { days: 20, limit: o.limit, paths: 1500 });
+    const cn = R.cone(bars.slice(-1500), { days: 20, limit: o.limit, paths: 1500, wide: !!o.vn });
     if (cn) out.push({ tool: 'profile', title: 'Vùng giá 20 phiên tới', value: px(last * (1 + cn.q[5][20])) + ' – ' + px(last * (1 + cn.q[95][20])), cls: '', text: '90% khả năng giá nằm trong vùng này nếu không có tin bất ngờ. Giá gần nhất ' + px(last) + '.' });
 
     // Cắt lỗ theo biên độ

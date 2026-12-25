@@ -68,6 +68,17 @@
     return 'điểm đã đủ nhưng giá còn cách đỉnh 20 phiên ' + pc(-f.brk20) + (f.sb < 250 ? ', lần vượt đỉnh gần nhất đã ' + f.sb + ' phiên trước' : '') + '.';
   }
 
+  // Tình huống (VST.precedent.CONDITIONS, tham số mặc định) có kết quả đo rõ, xảy ra trong 3 phiên gần nhất; ưu tiên tình huống xấu, rồi gần nhất.
+  function recent(PC, b) {
+    const pr = PC.prep(b), n = b.length, l = [];
+    PC.CONDITIONS.forEach(function (c) {
+      const m = PC.market([{ id: c.id }]); if (!m || m.cls === 'ref') return;
+      const a = PC.cleanArgs(c, {});
+      for (let i = n - 1; i >= n - 3; i--) if (c.test(pr, i, a)) { l.push({ c: c, m: m, ago: n - 1 - i }); break; }
+    });
+    return l.sort(function (x, y) { return (x.m.cls === 'down' ? 0 : 1) - (y.m.cls === 'down' ? 0 : 1) || x.ago - y.ago; })[0] || null;
+  }
+
   const KIND_HEAD = { retest: ['Đang có điểm mua', 'up'], base: ['Vừa vượt đỉnh, nên chờ lùi lại', 'ref'], near: ['Chưa có điểm mua, đang chờ vượt đỉnh', 'ref'], chase: ['Đừng đuổi', 'down'], avoid: ['Nên tránh lúc này', 'down'] };
 
   // o = { sym, sector, pn, data, index (nến VN-Index), nearCeil, below100 (VN-Index dưới MA100 | null), note (ghi chú đổi sàn) }.
@@ -94,6 +105,9 @@
     add(hot ? 'bad' : f.r3 > 0.05 || vol ? 'warn' : 'good', 'Độ nóng', '3 phiên ' + sg(f.r3) + ', 10 phiên ' + sg(f.r10) + ', KL 5 phiên bằng ' + Math.round(f.vr5 * 100) + '% trung bình 50 phiên.' + (hot ? ' Đã tăng vội, mua lúc này hay gặp nhịp rung.' : ''));
     add(f.atr <= 0.025 ? 'good' : f.atr <= 0.04 ? 'info' : 'warn', 'Dao động ngày', 'Mỗi phiên dao động khoảng ' + pc(f.atr) + '.' + (f.atr > 0.04 ? ' Mã biến động mạnh kém mức chung khi đo từ 2014, nếu mua thì mua ít.' : ''));
     add(f.hi250 >= 0.9 ? 'good' : f.hi250 >= 0.75 ? 'info' : 'warn', 'So với đỉnh 1 năm', f.hi250 >= 0.999 ? 'Đang ở đỉnh 1 năm.' : 'Thấp hơn đỉnh 1 năm ' + pc(1 - f.hi250) + '.' + (f.hi250 < 0.75 ? ' Nhiều người còn kẹt giá cao phía trên.' : ''));
+    // Tình huống đặc biệt trong 3 phiên gần nhất, đo gộp cả thị trường (điểm mua Kiểm lại đã đo riêng nên bỏ qua).
+    const PC = VST.precedent, ev = PC && r.kind !== 'retest' && b.length > 260 ? recent(PC, b) : null;
+    if (ev) add(ev.m.cls === 'down' ? 'bad' : 'info', 'Vừa xảy ra', ev.c.label + (ev.ago ? ' ' + ev.ago + ' phiên trước. ' : ' phiên gần nhất. ') + ev.m.head + ' ' + ev.m.text);
     const w = waitRisk(b);
     if (w) add(w.bad > -0.05 ? 'good' : w.bad > -0.09 ? 'info' : 'warn', 'Chờ hàng về T+2', 'Trong ' + w.n + ' phiên gần đây, cứ 20 lần mua thì 1 lần lỗ từ ' + pc(w.bad) + ' trở lên trước khi bán được.');
 
@@ -114,5 +128,5 @@
     return out;
   }
 
-  VST.preBuy = { build: build, rowOf: rowOf, stateOf: stateOf, waitRisk: waitRisk, ownHistory: ownHistory, whyNot: whyNot, STRATS: STRATS };
+  VST.preBuy = { build: build, rowOf: rowOf, stateOf: stateOf, waitRisk: waitRisk, ownHistory: ownHistory, whyNot: whyNot, recent: recent, STRATS: STRATS };
 })(typeof window !== 'undefined' ? window : globalThis);

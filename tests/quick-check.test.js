@@ -32,5 +32,9 @@ t('lab.parseNum: số kiểu Việt Nam và đuôi tr, tỷ, k', () => {
     .forEach((x) => assert.strictEqual(P(x[0]), x[1], x[0]));
   assert.strictEqual(P('abc'), null); assert.strictEqual(P('tr'), null); assert.strictEqual(P(''), null);
 });
+t('Cổ phiếu Việt Nam: nói rõ kết quả đo cả thị trường', () => {
+  const x = run(crash, { vn: true, limit: 0.07 }), g = (k) => x.find((i) => i.tool === k).text;
+  assert.ok(/không báo trước được/.test(g('season'))); assert.ok(/51%/.test(g('analog'))); assert.ok(/cả thị trường/.test(x.find((i) => i.cond).text));
+});
 console.log(n + '/' + (n + bad) + ' đạt');
 process.exit(bad ? 1 : 0);
