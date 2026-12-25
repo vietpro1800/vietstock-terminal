@@ -47,8 +47,20 @@ VST.journalHolds = (function () {
   // Lãi lỗ tạm tính ở giá price (như trang Nhật ký: đã trừ phí, thuế nếu bán hết) hoặc null.
   function mark(p, price) { return VST.journal && p ? VST.journal.mark(p, price) : null; }
 
+  // Chú thích ngắn cho mã đang nắm ở giá price (rê chuột vào chấm ● ở danh mục): { tip, up } hoặc null nếu không nắm.
+  function badge(sym, price) {
+    const p = map && map[sym];
+    if (!p) return null;
+    const f = function (x, d) { return Number(x).toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d }); };
+    const sg = function (x) { return x > 0 ? '+' : x < 0 ? '−' : ''; };
+    const m = mark(p, price);
+    const tip = (p.side < 0 ? 'Đang bán khống ' : 'Đang nắm ') + f(p.qty, 0) + ' CP · giá vốn ' + f(p.avgFee, 2) +
+      (m ? ' · lãi lỗ tạm tính ' + sg(m.pnl) + f(Math.abs(m.pnl) / 1e6, 2) + ' tr (' + sg(m.pct) + f(Math.abs(m.pct) * 100, 1) + '%)' : '') + ' (Nhật ký lệnh)';
+    return { tip: tip, up: !m || m.pnl >= 0 };
+  }
+
   // Các dòng mua / bán đã ghi của một mã (theo ngày ghi), [] khi chưa nạp xong hoặc không có.
   function fillsOf(sym) { if (map == null) load(); return fills.filter(function (f) { return f.sym === sym; }); }
 
-  return { KEY: KEY, get: get, onChange: onChange, mark: mark, hasBook: hasBook, fillsOf: fillsOf };
+  return { KEY: KEY, get: get, onChange: onChange, mark: mark, hasBook: hasBook, fillsOf: fillsOf, badge: badge };
 })();
