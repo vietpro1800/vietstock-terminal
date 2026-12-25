@@ -130,7 +130,7 @@
 
   function strategySignals(P, id, x, list) {
     const st = list[id];
-    return st.signals(x.bars, st._p || (bt.STRATEGIES[id] === st ? bt.defaultParams(id) : defaults(st)), { index: P.index });
+    return st.signals(x.bars, st._p || Object.assign(bt.STRATEGIES[id] === st ? bt.defaultParams(id) : defaults(st), (P.params || {})[id]), { index: P.index });
   }
   function defaults(st) { const o = {}; st.params.forEach((d) => { o[d.key] = d.def; }); return o; }
 
@@ -267,6 +267,7 @@
     return Object.keys(list).filter((id) => !list[id].derivativeOnly && !list[id].intraday && (!want.length || want.indexOf(id) >= 0));
   }
   M.strat = async function (P, opts, log, tick, q) {
+    P.params = opts.params; // json={"params":{"vcp":{"volMult":1.4}}}: thử tham số khác mặc định
     log('số id | luật bán riêng: học | kiểm chứng || thoát nhanh 6/3/4: học | kiểm chứng || hơn rổ sau 5 10 20 phiên (%)');
     log('mỗi ô: số lệnh, tỷ lệ thắng, lãi TB %, profit factor, a = hơn rổ %, t, g = phiên giữ, năm hơn rổ');
     await strategies(P, bt.STRATEGIES, pickIds(bt.STRATEGIES, q), opts, log, tick);

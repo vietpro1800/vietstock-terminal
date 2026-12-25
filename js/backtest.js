@@ -287,7 +287,7 @@
 
   function pick(bars, key) { return bars.map(function (b) { return b[key]; }); }
 
-  // ---------- Bộ chiến lược bổ sung (nhóm A–F, đánh số 1–50 cùng 7 chiến lược trên) ----------
+  // ---------- Bộ chiến lược bổ sung (nhóm A–F, đánh số cùng 7 chiến lược trên) ----------
 
   // Mảng bool độ dài n theo hàm điều kiện.
   function series(n, fn) {
@@ -299,6 +299,18 @@
   function turnOn(cond, i) { return i > 0 && cond[i] && !cond[i - 1]; }
   function ohlcv(bars) {
     return { o: pick(bars, 'open'), h: pick(bars, 'high'), l: pick(bars, 'low'), c: pick(bars, 'close'), v: pick(bars, 'volume') };
+  }
+  // Tín hiệu có nhớ lệnh đang giữ (mức cắt theo chính mẫu hình lúc mua). enter(i) → null | { …mức } ; leave(i, lệnh) → true khi bán.
+  // Lệnh nhớ là lệnh đầu tiên sau lần bán gần nhất, chỉ dùng dữ liệu đến phiên i.
+  function track(n, enter, leave) {
+    const entry = new Array(n).fill(false), exit = new Array(n).fill(false);
+    let pos = null;
+    for (let i = 0; i < n; i++) {
+      if (pos && leave(i, pos)) { exit[i] = true; pos = null; }
+      const e = enter(i);
+      if (e) { entry[i] = true; if (!pos && !exit[i]) pos = Object.assign({ i: i }, e); }
+    }
+    return { entry: entry, exit: exit };
   }
   // Giá đóng cửa chỉ số (ctx.index) khớp theo ngày của từng nến; null nếu chưa có.
   function alignIndex(bars, index) {
@@ -549,7 +561,7 @@
     tripleScreen: {
       group: 'A', no: 16, name: 'Elder Triple Screen',
       desc: 'Màn 1: xu hướng dài (EMA dài đang đi lên, tương đương EMA 13 tuần). Màn 2: Stochastic ngày cắt lên từ vùng quá bán thì mua. ' +
-        'Bán khi EMA dài quay đầu xuống hoặc Stochastic cắt xuống từ vùng quá mua.',
+        'Bán khi EMA dài quay đầu xuống hoặc Stochastic cắt xuống từ vùng quá mua. Màn 3 của bản gốc (đặt lệnh trong phiên khi vượt đỉnh hôm trước) không có vì chỉ dùng nến ngày.',
       params: [
         { key: 'trend', label: 'EMA xu hướng (phiên)', def: 65, min: 10, max: 300, step: 1 },
         { key: 'period', label: 'Chu kỳ Stochastic', def: 14, min: 3, max: 50, step: 1 },
@@ -684,7 +696,7 @@
     rsiDivergence: {
       group: 'B', no: 24, name: 'Phân kỳ RSI',
       desc: 'Mua khi giá tạo đáy thấp hơn đáy trước trong N phiên nhưng RSI tạo đáy cao hơn (phân kỳ dương), RSI còn thấp và giá bắt đầu nhích lên. ' +
-        'Bán khi có phân kỳ âm (giá đỉnh cao hơn, RSI đỉnh thấp hơn) và giá bắt đầu giảm.',
+        'Bán khi có phân kỳ âm (giá đỉnh cao hơn, RSI đỉnh thấp hơn) và giá bắt đầu giảm, hoặc khi giá đóng cửa thủng đáy của phân kỳ (mẫu hình đã hỏng).',
       params: [
         { key: 'rsiPeriod', label: 'Chu kỳ RSI', def: 14, min: 2, max: 50, step: 1 },
         { key: 'lookback', label: 'So với đáy/đỉnh trong (phiên)', def: 40, min: 10, max: 120, step: 1 },
@@ -695,21 +707,23 @@
       signals: function (bars, p) {
         const c = pick(bars, 'close');
         const r = ind.rsi(c, p.rsiPeriod);
-        const n = c.length;
-        const entry = new Array(n).fill(false), exit = new Array(n).fill(false);
-        for (let i = p.lookback; i < n; i++) {
-          if (r[i] == null || r[i - p.lookback] == null) continue;
-          const k = argExt(c, i - 2, i, false), j = argExt(c, i - p.lookback, i - 5, false);
-          entry[i] = k >= 0 && j >= 0 && c[k] < c[j] && r[k] > r[j] && r[k] < p.buyBelow && c[i] > c[i - 1];
+        const ready = (i) => i >= p.lookback && r[i] != null && r[i - p.lookback] != null;
+        const bear = function (i) {
+          if (!ready(i)) return false;
           const kh = argExt(c, i - 2, i, true), jh = argExt(c, i - p.lookback, i - 5, true);
-          exit[i] = kh >= 0 && jh >= 0 && c[kh] > c[jh] && r[kh] < r[jh] && r[kh] > p.sellAbove && c[i] < c[i - 1];
-        }
-        return { entry: entry, exit: exit };
+          return kh >= 0 && jh >= 0 && c[kh] > c[jh] && r[kh] < r[jh] && r[kh] > p.sellAbove && c[i] < c[i - 1];
+        };
+        const t = track(c.length, function (i) {
+          if (!ready(i)) return null;
+          const k = argExt(c, i - 2, i, false), j = argExt(c, i - p.lookback, i - 5, false);
+          return k >= 0 && j >= 0 && c[k] < c[j] && r[k] > r[j] && r[k] < p.buyBelow && c[i] > c[i - 1] ? { low: c[k] } : null;
+        }, (i, q) => c[i] < q.low);
+        return { entry: t.entry, exit: series(c.length, (i) => t.exit[i] || bear(i)) };
       },
     },
     ultimate: {
       group: 'B', no: 25, name: 'Ultimate Oscillator',
-      desc: 'Dao động kết hợp 3 khung (7, 14, 28 phiên). Mua khi cắt lên ngưỡng quá bán, bán khi cắt xuống ngưỡng quá mua.',
+      desc: 'Dao động kết hợp 3 khung (7, 14, 28 phiên). Mua khi cắt lên ngưỡng quá bán, bán khi cắt xuống ngưỡng quá mua. Bản rút gọn: không xét phân kỳ như Larry Williams, lệnh thua có thể giữ rất lâu nên hãy đặt thêm cắt lỗ.',
       params: [
         { key: 'a', label: 'Chu kỳ ngắn', def: 7, min: 2, max: 30, step: 1 },
         { key: 'b', label: 'Chu kỳ trung', def: 14, min: 3, max: 60, step: 1 },
@@ -835,21 +849,23 @@
     },
     vcp: {
       group: 'C', no: 32, name: 'Nền giá co hẹp (VCP)',
-      desc: 'Kiểu Minervini: biến động ngắn hạn co lại so với dài hạn, giá trên MA. Mua khi giá vượt đỉnh của nền, bán khi thủng MA.',
+      desc: 'Kiểu Minervini: biến động ngắn hạn co lại so với dài hạn, giá trên MA. Mua khi giá vượt đỉnh của nền, bán khi thủng MA. ' +
+        'Bản gốc cần thêm khối lượng nổ ở phiên vượt nền: đặt k > 0 để bật (mặc định tắt).',
       params: [
         { key: 'base', label: 'Độ dài nền (phiên)', def: 50, min: 20, max: 150, step: 1 },
         { key: 'short', label: 'Biến động ngắn (phiên)', def: 10, min: 3, max: 30, step: 1 },
         { key: 'ratio', label: 'Biến động ngắn < k × dài', def: 0.6, min: 0.2, max: 1, step: 0.05 },
         { key: 'ma', label: 'MA xu hướng', def: 50, min: 10, max: 200, step: 1 },
+        { key: 'volMult', label: 'KL phiên vượt > k lần TB 50 phiên', def: 0, min: 0, max: 5, step: 0.1 },
       ],
-      lookback: function (p) { return Math.max(p.base, p.ma) + 2; },
+      lookback: function (p) { return Math.max(p.base, p.ma, 50) + 2; },
       validate: function (p) { if (p.short >= p.base) return 'Biến động ngắn phải ít phiên hơn độ dài nền.'; },
       signals: function (bars, p) {
         const x = ohlcv(bars);
         const vs = ind.volatility(x.c, p.short), vl = ind.volatility(x.c, p.base);
-        const top = ind.highest(x.h, p.base), ma = ind.sma(x.c, p.ma);
+        const top = ind.highest(x.h, p.base), ma = ind.sma(x.c, p.ma), av = p.volMult > 0 ? ind.sma(x.v, 50) : null;
         return {
-          entry: series(x.c.length, (i) => i > 0 && vs[i - 1] != null && vl[i - 1] && top[i - 1] != null && ma[i] != null &&
+          entry: series(x.c.length, (i) => i > 0 && (!av || (av[i - 1] != null && x.v[i] > p.volMult * av[i - 1])) && vs[i - 1] != null && vl[i - 1] && top[i - 1] != null && ma[i] != null &&
             vs[i - 1] < p.ratio * vl[i - 1] && x.c[i] > top[i - 1] && x.c[i] > ma[i]),
           exit: series(x.c.length, (i) => crossDown(x.c, ma, i)),
         };
@@ -961,20 +977,26 @@
     // ===== E. Mẫu hình giá và nến =====
     engulfing: {
       group: 'E', no: 40, name: 'Nến nhấn chìm',
-      desc: 'Mua khi có nến nhấn chìm tăng (thân nến tăng bao trọn thân nến giảm trước), bán khi có nến nhấn chìm giảm hoặc giá thủng MA.',
-      params: [{ key: 'exitMa', label: 'Bán khi thủng MA', def: 20, min: 3, max: 200, step: 1 }],
-      lookback: function (p) { return p.exitMa + 1; },
+      desc: 'Sau một nhịp giảm, mua khi có nến nhấn chìm tăng (thân nến tăng bao trọn thân nến giảm trước). Bán khi có nến nhấn chìm giảm, giá thủng MA ' +
+        'hoặc đóng cửa dưới đáy của mẫu nến (mẫu hình đã hỏng).',
+      params: [
+        { key: 'exitMa', label: 'Bán khi thủng MA', def: 20, min: 3, max: 200, step: 1 },
+        { key: 'fall', label: 'Trước đó giảm trong (phiên, 0 = không xét)', def: 5, min: 0, max: 60, step: 1 },
+      ],
+      lookback: function (p) { return Math.max(p.exitMa, p.fall + 1) + 1; },
       signals: function (bars, p) {
         const x = ohlcv(bars);
         const ma = ind.sma(x.c, p.exitMa);
         const bull = (i) => i > 0 && x.c[i - 1] < x.o[i - 1] && x.c[i] > x.o[i] && x.o[i] <= x.c[i - 1] && x.c[i] >= x.o[i - 1];
         const bear = (i) => i > 0 && x.c[i - 1] > x.o[i - 1] && x.c[i] < x.o[i] && x.o[i] >= x.c[i - 1] && x.c[i] <= x.o[i - 1];
-        return { entry: series(x.c.length, bull), exit: series(x.c.length, (i) => bear(i) || crossDown(x.c, ma, i)) };
+        const fell = (i) => !(p.fall > 0) || (i - 1 - p.fall >= 0 && x.c[i - 1] < x.c[i - 1 - p.fall]);
+        const t = track(x.c.length, (i) => (bull(i) && fell(i) ? { low: Math.min(x.l[i], x.l[i - 1]) } : null), (i, q) => x.c[i] < q.low);
+        return { entry: t.entry, exit: series(x.c.length, (i) => t.exit[i] || bear(i) || crossDown(x.c, ma, i)) };
       },
     },
     hammer: {
       group: 'E', no: 41, name: 'Nến búa / sao băng',
-      desc: 'Nến búa (bóng dưới dài ≥ k lần thân) khi giá dưới MA, phiên sau tăng xác nhận → mua. Nến sao băng (bóng trên dài) khi giá trên MA, phiên sau giảm → bán; bán cả khi thủng MA.',
+      desc: 'Nến búa (bóng dưới dài ≥ k lần thân) khi giá dưới MA, phiên sau tăng xác nhận → mua. Nến sao băng (bóng trên dài) khi giá trên MA, phiên sau giảm → bán; bán cả khi thủng MA hoặc đóng cửa dưới đáy nến búa.',
       params: [
         { key: 'ma', label: 'MA xu hướng', def: 20, min: 3, max: 200, step: 1 },
         { key: 'ratio', label: 'Bóng nến ≥ k lần thân', def: 2, min: 1, max: 5, step: 0.5 },
@@ -996,9 +1018,10 @@
           const s = shape(j);
           return s.range > 0 && ma[j] != null && x.c[j] > ma[j] && s.upper >= p.ratio * s.body && s.lower <= s.body;
         };
+        const t = track(x.c.length, (i) => (i > 0 && hammer(i - 1) && x.c[i] > x.c[i - 1] ? { low: x.l[i - 1] } : null), (i, q) => x.c[i] < q.low);
         return {
-          entry: series(x.c.length, (i) => i > 0 && hammer(i - 1) && x.c[i] > x.c[i - 1]),
-          exit: series(x.c.length, (i) => (i > 0 && star(i - 1) && x.c[i] < x.c[i - 1]) || crossDown(x.c, ma, i)),
+          entry: t.entry,
+          exit: series(x.c.length, (i) => t.exit[i] || (i > 0 && star(i - 1) && x.c[i] < x.c[i - 1]) || crossDown(x.c, ma, i)),
         };
       },
     },
@@ -1062,7 +1085,7 @@
     fibo: {
       group: 'E', no: 45, name: 'Hồi về Fibonacci',
       desc: 'Trong nhịp tăng N phiên (đáy trước đỉnh), mua khi giá điều chỉnh chạm vùng Fibonacci (mặc định 50%) và đóng cửa nến tăng. ' +
-        'Bán khi giá vượt đỉnh cũ (đạt mục tiêu) hoặc thủng mức 78,6%.',
+        'Bán khi giá vượt đỉnh của chính nhịp đó (đạt mục tiêu) hoặc thủng mức 78,6% của nhịp đó.',
       params: [
         { key: 'lookback', label: 'Nhịp tăng trong (phiên)', def: 60, min: 15, max: 250, step: 1 },
         { key: 'zone', label: 'Mức hồi mua (%)', def: 50, min: 23.6, max: 78.6, step: 0.1 },
@@ -1072,16 +1095,14 @@
       validate: function (p) { if (p.zone >= p.stop) return 'Mức hồi mua phải nhỏ hơn mức bán.'; },
       signals: function (bars, p) {
         const x = ohlcv(bars);
-        const n = x.c.length, entry = new Array(n).fill(false), exit = new Array(n).fill(false);
-        for (let i = p.lookback; i < n; i++) {
+        return track(x.c.length, function (i) {
+          if (i < p.lookback) return null;
           const hi = argExt(x.h, i - p.lookback, i - 1, true), lo = argExt(x.l, i - p.lookback, i - 1, false);
-          const H = x.h[hi], L = x.l[lo], R = H - L;
-          if (!(R > 0)) continue;
+          const H = x.h[hi], R = H - x.l[lo];
+          if (!(R > 0)) return null;
           const lvl = H - (p.zone / 100) * R, stopLvl = H - (p.stop / 100) * R;
-          entry[i] = lo < hi && x.l[i] <= lvl && x.c[i] > x.o[i] && x.c[i] >= stopLvl;
-          exit[i] = x.c[i] > H || x.c[i] < stopLvl;
-        }
-        return { entry: entry, exit: exit };
+          return lo < hi && x.l[i] <= lvl && x.c[i] > x.o[i] && x.c[i] >= stopLvl && x.c[i] <= H ? { top: H, stop: stopLvl } : null;
+        }, (i, q) => x.c[i] > q.top || x.c[i] < q.stop);
       },
     },
 
@@ -1144,9 +1165,10 @@
     },
     trendTemplate: {
       group: 'F', no: 49, name: 'CANSLIM kỹ thuật (Trend Template)',
-      desc: 'Giá > MA50 > MA150 > MA200, MA200 đi lên, giá cách đỉnh 52 tuần không quá x%. Mua khi vượt đỉnh N phiên kèm khối lượng lớn, bán khi thủng MA50.',
+      desc: 'Giá > MA50 > MA150 > MA200, MA200 đi lên, giá cách đỉnh 52 tuần không quá x% và cao hơn đáy 52 tuần ít nhất y%. Mua khi vượt đỉnh N phiên kèm khối lượng lớn, bán khi thủng MA50.',
       params: [
         { key: 'near', label: 'Cách đỉnh 52 tuần tối đa (%)', def: 25, min: 5, max: 50, step: 1 },
+        { key: 'above', label: 'Cao hơn đáy 52 tuần tối thiểu (%)', def: 30, min: 0, max: 200, step: 5 },
         { key: 'breakout', label: 'Vượt đỉnh N phiên', def: 20, min: 5, max: 60, step: 1 },
         { key: 'volMult', label: 'KL > k lần TB 50 phiên', def: 1.4, min: 0, max: 5, step: 0.1 },
       ],
@@ -1154,11 +1176,11 @@
       signals: function (bars, p) {
         const x = ohlcv(bars);
         const m50 = ind.sma(x.c, 50), m150 = ind.sma(x.c, 150), m200 = ind.sma(x.c, 200);
-        const hh = ind.highest(x.h, 250), hb = ind.highest(x.h, p.breakout), av = ind.sma(x.v, 50);
+        const hh = ind.highest(x.h, 250), ll = ind.lowest(x.l, 250), hb = ind.highest(x.h, p.breakout), av = ind.sma(x.v, 50);
         return {
           entry: series(x.c.length, (i) => i > 20 && m200[i] != null && m200[i - 20] != null && hh[i] != null && hb[i - 1] != null &&
             x.c[i] > m50[i] && m50[i] > m150[i] && m150[i] > m200[i] && m200[i] > m200[i - 20] &&
-            x.c[i] >= (1 - p.near / 100) * hh[i] && x.c[i] > hb[i - 1] && x.v[i] > p.volMult * (av[i - 1] || 0)),
+            x.c[i] >= (1 - p.near / 100) * hh[i] && x.c[i] >= (1 + p.above / 100) * ll[i] && x.c[i] > hb[i - 1] && x.v[i] > p.volMult * (av[i - 1] || 0)),
           exit: series(x.c.length, (i) => crossDown(x.c, m50, i)),
         };
       },
@@ -1225,9 +1247,185 @@
       validate: function (p) { if (p.range < +p.tf) return 'Vùng đầu phiên phải dài ít nhất bằng 1 nến (' + p.tf + ' phút).'; },
       signals: function (bars, p) { return orbSignals(bars, p); },
     },
+    // ===== H. Bổ sung (25/12/2026) =====
+    retest: {
+      group: 'H', no: 53, name: 'Kiểm lại sau vượt đỉnh',
+      desc: 'Bản một mã của điểm mua ở tab Hôm nay: mã gần đỉnh 1 năm, dao động ngày thấp, vừa vượt đỉnh N phiên cách đây 1 đến 5 phiên và nay lùi lại không quá x%. ' +
+        'Bán khi lỗ quá mức cắt lỗ tính từ giá đóng cửa phiên báo, hoặc giữ đủ số phiên. Tab Hôm nay lọc kỹ hơn vì còn so điểm với cả thị trường.',
+      params: [
+        { key: 'lookback', label: 'Vượt đỉnh N phiên', def: 20, min: 5, max: 120, step: 1 },
+        { key: 'window', label: 'Vượt cách đây tối đa (phiên)', def: 5, min: 1, max: 20, step: 1 },
+        { key: 'drop', label: 'Lùi dưới đỉnh tối đa (%)', def: 6, min: 1, max: 20, step: 0.5 },
+        { key: 'near', label: 'Cách đỉnh 1 năm tối đa (%)', def: 10, min: 2, max: 50, step: 1 },
+        { key: 'atr', label: 'Dao động ngày (ATR 14) tối đa (%)', def: 3, min: 0.5, max: 10, step: 0.1 },
+        { key: 'stop', label: 'Cắt lỗ (%)', def: 7, min: 2, max: 30, step: 0.5 },
+        { key: 'hold', label: 'Giữ tối đa (phiên)', def: 40, min: 3, max: 250, step: 1 },
+      ],
+      lookback: function (p) { return Math.max(250, p.lookback) + 1; },
+      signals: function (bars, p) {
+        const x = ohlcv(bars), top = ind.highest(x.h, p.lookback), yr = ind.highest(x.h, 250), a = ind.atr(x.h, x.l, x.c, 14);
+        const brk = series(x.c.length, (i) => i > 0 && top[i - 1] != null && x.c[i] > top[i - 1]);
+        return track(x.c.length, function (i) {
+          if (brk[i] || yr[i] == null || a[i] == null) return null;
+          let ago = 0; for (let k = 1; k <= p.window && !ago; k++) if (brk[i - k]) ago = k;
+          return ago && x.c[i] >= (1 - p.drop / 100) * top[i - 1] && x.c[i] >= (1 - p.near / 100) * yr[i] && a[i] / x.c[i] <= p.atr / 100 ? { stop: x.c[i] * (1 - p.stop / 100) } : null;
+        }, (i, q) => x.c[i] < q.stop || i - q.i >= p.hold);
+      },
+    },
+    calmHigh: {
+      group: 'H', no: 54, name: 'Mạnh mà êm',
+      desc: 'Giá sát đỉnh 1 năm nhưng dao động ngày thấp và MA dài đi lên. Mua khi bắt đầu đủ các điều kiện, bán khi thủng MA. ' +
+        'Ghép hai hiệu ứng đã được nghiên cứu nhiều: sát đỉnh 52 tuần (George và Hwang) và biến động thấp.',
+      params: [
+        { key: 'near', label: 'Cách đỉnh 1 năm tối đa (%)', def: 5, min: 1, max: 30, step: 0.5 },
+        { key: 'atr', label: 'Dao động ngày (ATR 14) tối đa (%)', def: 2.5, min: 0.5, max: 10, step: 0.1 },
+        { key: 'ma', label: 'Bán khi thủng MA', def: 50, min: 10, max: 200, step: 1 },
+      ],
+      lookback: function (p) { return Math.max(250, p.ma + 20) + 1; },
+      signals: function (bars, p) {
+        const x = ohlcv(bars), yr = ind.highest(x.h, 250), a = ind.atr(x.h, x.l, x.c, 14), m = ind.sma(x.c, p.ma);
+        const on = series(x.c.length, (i) => yr[i] != null && a[i] != null && m[i] != null && m[i - 20] != null && x.c[i] >= (1 - p.near / 100) * yr[i] &&
+          a[i] / x.c[i] <= p.atr / 100 && m[i] > m[i - 20] && x.c[i] > m[i]);
+        return { entry: series(x.c.length, (i) => turnOn(on, i)), exit: series(x.c.length, (i) => crossDown(x.c, m, i)) };
+      },
+    },
+    ttmSqueeze: {
+      group: 'H', no: 55, name: 'TTM Squeeze (John Carter)',
+      desc: 'Dải Bollinger chui vào trong kênh Keltner là thị trường nén. Mua ở phiên hết nén khi động lượng dương và đang tăng, bán khi động lượng giảm 2 phiên liền hoặc âm.',
+      params: [
+        { key: 'period', label: 'Chu kỳ', def: 20, min: 5, max: 100, step: 1 },
+        { key: 'bb', label: 'Độ lệch chuẩn Bollinger', def: 2, min: 1, max: 4, step: 0.1 },
+        { key: 'kc', label: 'Hệ số ATR Keltner', def: 1.5, min: 0.5, max: 4, step: 0.1 },
+        { key: 'min', label: 'Nén ít nhất (phiên)', def: 5, min: 1, max: 40, step: 1 },
+      ],
+      lookback: function (p) { return p.period * 2 + p.min + 1; },
+      signals: function (bars, p) {
+        const x = ohlcv(bars), n = x.c.length, b = ind.bollinger(x.c, p.period, p.bb), k = ind.keltner(x.h, x.l, x.c, p.period, p.kc, p.period);
+        const hh = ind.highest(x.h, p.period), ll = ind.lowest(x.l, p.period), m = ind.sma(x.c, p.period);
+        // Động lượng: giá đóng cửa trừ trung bình của (giữa biên độ N phiên, MA N), lấy giá trị cuối đường hồi quy N phiên.
+        const d = x.c.map((c, i) => (hh[i] == null || m[i] == null ? null : c - ((hh[i] + ll[i]) / 2 + m[i]) / 2));
+        const mom = d.map(function (_, i) {
+          if (i < p.period - 1 || d[i - p.period + 1] == null) return null;
+          const q = p.period, mx = (q - 1) / 2; let sy = 0, sxy = 0, sxx = 0;
+          for (let j = 0; j < q; j++) sy += d[i - q + 1 + j];
+          const my = sy / q;
+          for (let j = 0; j < q; j++) { sxy += (j - mx) * (d[i - q + 1 + j] - my); sxx += (j - mx) * (j - mx); }
+          return my + sxy / sxx * mx;
+        });
+        const on = series(n, (i) => b.upper[i] != null && k.upper[i] != null && b.upper[i] < k.upper[i] && b.lower[i] > k.lower[i]);
+        return {
+          entry: series(n, function (i) {
+            if (i < p.min + 1 || on[i] || !on[i - 1] || mom[i] == null || mom[i - 1] == null || !(mom[i] > 0 && mom[i] > mom[i - 1])) return false;
+            for (let j = 1; j <= p.min; j++) if (!on[i - j]) return false;
+            return true;
+          }),
+          exit: series(n, (i) => i > 1 && mom[i - 2] != null && (mom[i] < 0 || (mom[i] < mom[i - 1] && mom[i - 1] < mom[i - 2]))),
+        };
+      },
+    },
+    darvas: {
+      group: 'H', no: 56, name: 'Hộp Darvas',
+      desc: 'Đỉnh hộp là đỉnh cao nhất N phiên mà 3 phiên sau không vượt, đáy hộp là đáy thấp nhất sau đó mà 3 phiên sau không thủng. Mua khi giá đóng cửa vượt đỉnh hộp, ' +
+        'bán khi đóng cửa thủng đáy hộp gần nhất; có hộp mới cao hơn thì mức bán nâng theo.',
+      params: [
+        { key: 'high', label: 'Đỉnh hộp là đỉnh cao nhất (phiên)', def: 120, min: 20, max: 250, step: 1 },
+        { key: 'confirm', label: 'Xác nhận hộp (phiên)', def: 3, min: 2, max: 10, step: 1 },
+      ],
+      lookback: function (p) { return p.high + p.confirm * 2 + 1; },
+      signals: function (bars, p) {
+        const x = ohlcv(bars), n = x.c.length, hh = ind.highest(x.h, p.high), entry = new Array(n).fill(false), exit = new Array(n).fill(false);
+        let top = null, topAt = -1, bot = null, botAt = -1, box = null, stop = null; // box: hộp đã xác nhận { top, bot }
+        for (let i = p.high; i < n; i++) {
+          if (stop != null && x.c[i] < stop) { exit[i] = true; stop = null; }
+          if (box && x.c[i] > box.top) { entry[i] = !exit[i]; if (entry[i]) stop = Math.max(stop || 0, box.bot); box = null; top = null; }
+          else if (box && x.c[i] < box.bot) { box = null; top = null; }
+          if (box) continue;
+          if (top == null || x.h[i] > top) {
+            if (hh[i - 1] != null && x.h[i] >= hh[i - 1]) { top = x.h[i]; topAt = i; bot = null; } else if (top != null) { top = null; bot = null; }
+          } else if (i - topAt >= p.confirm) {
+            if (bot == null) { const k = argExt(x.l, topAt + 1, i, false); bot = x.l[k]; botAt = k; }
+            else if (x.l[i] < bot) { bot = x.l[i]; botAt = i; }
+            if (i - botAt >= p.confirm) { box = { top: top, bot: bot }; if (stop != null && bot > stop) stop = bot; }
+          }
+        }
+        return { entry: entry, exit: exit };
+      },
+    },
+    holyGrail: {
+      group: 'H', no: 57, name: 'Chén Thánh (Linda Raschke)',
+      desc: 'Xu hướng mạnh (ADX trên ngưỡng, +DI trên −DI), giá điều chỉnh về chạm EMA rồi đóng cửa vượt đỉnh phiên trước thì mua. Bán khi giá lên lại đỉnh trước nhịp điều chỉnh hoặc đóng cửa thủng đáy nhịp đó.',
+      params: [
+        { key: 'adx', label: 'ADX tối thiểu', def: 30, min: 10, max: 60, step: 1 },
+        { key: 'ema', label: 'Chạm EMA', def: 20, min: 5, max: 100, step: 1 },
+        { key: 'window', label: 'Chạm trong vòng (phiên)', def: 3, min: 1, max: 10, step: 1 },
+      ],
+      lookback: function (p) { return Math.max(p.ema, 28) + 21; },
+      signals: function (bars, p) {
+        const x = ohlcv(bars), d = ind.dmi(x.h, x.l, x.c, 14), e = ind.ema(x.c, p.ema);
+        return track(x.c.length, function (i) {
+          if (i < 21 || e[i] == null || !(x.c[i] > x.h[i - 1])) return null;
+          let hit = -1, strong = false;
+          for (let j = i - 1; j >= i - p.window; j--) if (hit < 0 && e[j] != null && x.l[j] <= e[j]) hit = j;
+          for (let j = i - 10; j <= i; j++) if (d.adx[j] != null && d.adx[j] >= p.adx && d.plus[j] > d.minus[j]) strong = true;
+          if (hit < 0 || !strong) return null;
+          const top = x.h[argExt(x.h, i - 20, i - 1, true)], low = x.l[argExt(x.l, i - p.window, i, false)];
+          return x.c[i] < top ? { top: top, low: low } : null;
+        }, (i, q) => x.c[i] >= q.top || x.c[i] < q.low);
+      },
+    },
+    double7: {
+      group: 'H', no: 58, name: 'Double 7 (Larry Connors)',
+      desc: 'Giá trên MA dài. Mua khi giá đóng cửa thấp nhất N phiên, bán khi giá đóng cửa cao nhất N phiên.',
+      params: [
+        { key: 'n', label: 'Thấp / cao nhất (phiên)', def: 7, min: 2, max: 40, step: 1 },
+        { key: 'maTrend', label: 'MA xu hướng', def: 200, min: 20, max: 400, step: 1 },
+      ],
+      lookback: function (p) { return Math.max(p.maTrend, p.n) + 1; },
+      signals: function (bars, p) {
+        const c = pick(bars, 'close'), hi = ind.highest(c, p.n), lo = ind.lowest(c, p.n), m = ind.sma(c, p.maTrend);
+        return { entry: series(c.length, (i) => m[i] != null && lo[i] != null && c[i] > m[i] && c[i] <= lo[i]), exit: series(c.length, (i) => hi[i] != null && c[i] >= hi[i]) };
+      },
+    },
+    turtleSoup: {
+      group: 'H', no: 59, name: 'Bẫy thủng đáy (Turtle Soup)',
+      desc: 'Giá thủng đáy N phiên (đáy cũ cách ít nhất 4 phiên) nhưng đóng cửa lại trên đáy cũ: người bán bị kẹt thì mua. Bán khi đóng cửa thủng đáy mới hoặc giữ đủ số phiên.',
+      params: [
+        { key: 'lookback', label: 'Đáy N phiên', def: 20, min: 5, max: 120, step: 1 },
+        { key: 'gap', label: 'Đáy cũ cách ít nhất (phiên)', def: 4, min: 1, max: 20, step: 1 },
+        { key: 'hold', label: 'Giữ tối đa (phiên)', def: 10, min: 2, max: 60, step: 1 },
+      ],
+      lookback: function (p) { return p.lookback + 1; },
+      signals: function (bars, p) {
+        const x = ohlcv(bars);
+        return track(x.c.length, function (i) {
+          if (i < p.lookback) return null;
+          const k = argExt(x.l, i - p.lookback, i - 1, false);
+          return i - k >= p.gap && x.l[i] < x.l[k] && x.c[i] > x.l[k] ? { low: x.l[i] } : null;
+        }, (i, q) => x.c[i] < q.low || i - q.i >= p.hold);
+      },
+    },
+    highTight: {
+      group: 'H', no: 60, name: 'Cờ sau nhịp tăng mạnh (Qullamaggie)',
+      desc: 'Mã vừa tăng mạnh trong vài tháng, sau đó đi ngang hẹp trên MA20 đang lên. Mua khi giá đóng cửa vượt đỉnh đoạn đi ngang, bán khi đóng cửa dưới MA ngắn.',
+      params: [
+        { key: 'gain', label: 'Tăng từ đáy 60 phiên tối thiểu (%)', def: 30, min: 10, max: 200, step: 5 },
+        { key: 'flat', label: 'Đi ngang (phiên)', def: 10, min: 5, max: 40, step: 1 },
+        { key: 'depth', label: 'Biên độ đi ngang tối đa (%)', def: 15, min: 3, max: 40, step: 1 },
+        { key: 'maExit', label: 'Bán khi dưới MA', def: 20, min: 5, max: 60, step: 1 },
+      ],
+      lookback: function (p) { return 62 + p.flat; },
+      signals: function (bars, p) {
+        const x = ohlcv(bars), hh = ind.highest(x.h, p.flat), ll = ind.lowest(x.l, p.flat), lo = ind.lowest(x.l, 60), m = ind.sma(x.c, 20), e = ind.sma(x.c, p.maExit);
+        return {
+          entry: series(x.c.length, (i) => i > 5 && hh[i - 1] != null && lo[i - 1] != null && m[i - 5] != null && x.c[i] > hh[i - 1] && hh[i - 1] / ll[i - 1] - 1 <= p.depth / 100 &&
+            hh[i - 1] / lo[i - 1] - 1 >= p.gain / 100 && m[i] > m[i - 5] && ll[i - 1] >= m[i - 1] * 0.95),
+          exit: series(x.c.length, (i) => crossDown(x.c, e, i)),
+        };
+      },
+    },
   };
 
-  // Nhóm chiến lược (thứ tự hiển thị); mỗi chiến lược có group và số thứ tự no (1–52).
+  // Nhóm chiến lược (thứ tự hiển thị); mỗi chiến lược có group và số thứ tự no (1–60).
   const GROUPS = [
     { id: 'A', name: 'A. Theo xu hướng' },
     { id: 'B', name: 'B. Động lượng, dao động' },
@@ -1236,6 +1434,7 @@
     { id: 'E', name: 'E. Mẫu hình giá và nến' },
     { id: 'F', name: 'F. So với thị trường, lịch' },
     { id: 'G', name: 'G. Phái sinh' },
+    { id: 'H', name: 'H. Bổ sung: kiểm lại, nén giá, hộp giá' },
   ];
   Object.assign(STRATEGIES, MORE);
   // Sắp lại theo số thứ tự để Object.keys(STRATEGIES) đi đúng nhóm A → G.

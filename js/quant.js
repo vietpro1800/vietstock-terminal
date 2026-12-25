@@ -46,12 +46,13 @@
     atrpct: { label: 'ATR / giá (%)', period: 14 },
     value: { label: 'GTGD phiên (tỷ đ)', vol: true },
     valsma: { label: 'GTGD TB N phiên trước (tỷ đ)', period: 20, vol: true },
+    slope: { label: 'Độ dốc SMA N so với 20 phiên trước (%)', period: 200 },
     rs: { label: 'Mạnh hơn VN-Index N phiên (điểm %)', period: 60, index: true },
     const: { label: 'Số cố định', isConst: true },
   };
   const OPS = { gt: 'lớn hơn', lt: 'nhỏ hơn', xup: 'cắt lên', xdn: 'cắt xuống' };
   const WHEN = { buy: 'báo mua', sell: 'báo bán', hold: 'đang ở trạng thái mua' };
-  const MAX_CONDS = 6;
+  const MAX_CONDS = 8;
   const MAX_PERIOD = 400;
 
   function cleanOperand(o) {
@@ -198,6 +199,11 @@
         case 'atrpct': {
           const a = ind.atr(col('high'), col('low'), close, o.n);
           s = a.map(function (v, i) { return v == null || !(close[i] > 0) ? null : v / close[i] * 100; });
+          break;
+        }
+        case 'slope': {
+          const m = ind.sma(close, o.n);
+          s = m.map(function (v, i) { return v == null || i < 20 || !(m[i - 20] > 0) ? null : (v / m[i - 20] - 1) * 100; });
           break;
         }
         case 'value': s = bars.map(function (b) { return b.close * bt.PRICE_UNIT * b.volume / 1e9; }); break;
@@ -430,10 +436,10 @@
       id: 'minervini', kind: 'rules', name: 'Trend Template của Minervini',
       author: 'Mark Minervini',
       source: 'Sách "Trade Like a Stock Market Wizard" (2013).',
-      rule: 'Mua khi giá trên SMA 50, SMA 50 trên SMA 150, SMA 150 trên SMA 200, giá cao hơn đáy 52 tuần ít nhất 30% và cách đỉnh ' +
+      rule: 'Mua khi giá trên SMA 50, SMA 50 trên SMA 150, SMA 150 trên SMA 200, SMA 200 đang đi lên, giá cao hơn đáy 52 tuần ít nhất 30% và cách đỉnh ' +
         '52 tuần không quá 25%. Bán khi giá đóng cửa dưới SMA 50, cắt lỗ 8%.',
-      vn: 'Sức mạnh giá tương đối (RS từ 70) làm gần đúng bằng "mạnh hơn VN-Index 120 phiên" dương; chưa có tiêu chí SMA 200 đi lên ' +
-        'ít nhất 1 tháng. Minervini còn chờ nền giá co hẹp (VCP) rồi mới mua, ở đây mua ngay khi đủ điều kiện. Điều kiện bán ' +
+      vn: 'Sức mạnh giá tương đối (RS từ 70) làm gần đúng bằng "mạnh hơn VN-Index 120 phiên" dương; SMA 200 phải cao hơn 20 phiên ' +
+        'trước. Minervini còn chờ nền giá co hẹp (VCP) rồi mới mua, ở đây mua ngay khi đủ điều kiện. Điều kiện bán ' +
         'dưới SMA 50 là cách đơn giản hóa.',
       stopLoss: 8, marketMa: 200,
       rules: { entry: { join: 'and', conds: [
@@ -442,6 +448,7 @@
         { a: P('sma', 150), op: 'gt', b: P('sma', 200) },
         { a: P('close'), op: 'gt', b: { k: 'll', n: 252, m: 1.3 } },
         { a: P('close'), op: 'gt', b: { k: 'hh', n: 252, m: 0.75 } },
+        { a: P('slope', 200), op: 'gt', b: C(0) },
         { a: P('rs', 120), op: 'gt', b: C(0) }] },
       exit: { join: 'and', conds: [{ a: P('close'), op: 'lt', b: P('sma', 50) }] } },
     },
@@ -466,12 +473,13 @@
       id: 'weinstein', kind: 'rules', name: 'Giai đoạn 2 của Weinstein',
       author: 'Stan Weinstein',
       source: 'Sách "Secrets for Profiting in Bull and Bear Markets" (1988).',
-      rule: 'Mua khi giá trên SMA 150 phiên (khoảng 30 tuần), vượt đỉnh 50 phiên trước kèm khối lượng gấp 2 lần trung bình 20 phiên. ' +
+      rule: 'Mua khi giá trên SMA 150 phiên (khoảng 30 tuần), SMA 150 không đi xuống, giá vượt đỉnh 50 phiên trước kèm khối lượng gấp 2 lần trung bình 20 phiên. ' +
         'Bán khi giá đóng cửa dưới SMA 150.',
-      vn: 'Bản gốc dùng đồ thị tuần, đường MA 30 tuần phải ngừng giảm và giá vượt vùng kháng cự của nền. Ở đây đổi sang đồ thị ngày ' +
+      vn: 'Bản gốc dùng đồ thị tuần, giá vượt vùng kháng cự của nền. Ở đây đổi sang đồ thị ngày ' +
         'và dùng "đỉnh 50 phiên" thay cho vùng nền.',
       rules: { entry: { join: 'and', conds: [
         { a: P('close'), op: 'gt', b: P('sma', 150) },
+        { a: P('slope', 150), op: 'gt', b: C(0) },
         { a: P('close'), op: 'gt', b: P('hh', 50) },
         { a: P('volume'), op: 'gt', b: VM(20, 2) }] },
       exit: { join: 'and', conds: [{ a: P('close'), op: 'lt', b: P('sma', 150) }] } },
@@ -534,6 +542,23 @@
       vn: 'Bài gốc đo biến động 3 năm theo tuần và đổi danh mục theo quý, ở đây đo 60 phiên theo ngày và đổi hằng tháng. ' +
         'Mã ít giao dịch có thể trông ít biến động vì giá đứng yên, nên giữ ngưỡng giá trị giao dịch tối thiểu.',
       weights: { lowvol: 100 }, topN: 10,
+    },
+    {
+      id: 'near52', kind: 'factor', name: 'Gần đỉnh 1 năm',
+      author: 'Thomas George và Chuan-Yang Hwang',
+      source: 'Bài "The 52-Week High and Momentum Investing" (Journal of Finance, 2004).',
+      rule: 'Mỗi tháng mua nhóm mã có giá gần đỉnh 52 tuần nhất.',
+      vn: 'Bài gốc mua nhóm 30% gần đỉnh nhất, bán khống nhóm 30% xa đỉnh nhất và giữ 6 tháng. Ở đây chỉ mua top N, đổi hằng tháng.',
+      weights: { near52: 100 }, topN: 10,
+    },
+    {
+      id: 'calmhigh', kind: 'factor', name: 'Mạnh mà êm',
+      author: 'Web ThảoChi Stock, đo trên giá thật 2014 đến 2026',
+      source: 'Kết hợp gần đỉnh 52 tuần (George và Hwang), biến động thấp (Blitz và van Vliet) và đảo chiều ngắn hạn (Jegadeesh 1990).',
+      rule: 'Mỗi tháng mua nhóm mã có điểm Mạnh mà êm cao nhất, cùng điểm số với tab Hôm nay.',
+      vn: 'Điểm và trọng số được chọn trên giai đoạn 2014 đến 2021 rồi kiểm lại trên 2022 đến 2026, nên phần từ 2022 đáng tin hơn. ' +
+        'Chỉ dùng được cho chứng khoán Việt Nam.',
+      weights: { edge: 100 }, topN: 10,
     },
     {
       id: 'valmom', kind: 'factor', name: 'Giá trị kết hợp động lượng',
@@ -1253,6 +1278,8 @@
     trend: { label: 'Xu hướng mượt', desc: 'Độ dốc hồi quy log giá 90 phiên quy ra năm, nhân R² (cách xếp hạng của Clenow)', history: true },
     lowvol: { label: 'Biến động thấp', desc: 'Độ lệch chuẩn lợi nhuận ngày 60 phiên, thấp hơn là tốt hơn', history: true },
     liquidity: { label: 'Thanh khoản', desc: 'Giá trị giao dịch trung bình 20 phiên', history: true },
+    near52: { label: 'Gần đỉnh 1 năm', desc: 'Giá so với đỉnh 250 phiên, càng gần càng tốt', history: true },
+    edge: { label: 'Mạnh mà êm', desc: 'Điểm 0–100 của tab Hôm nay: sát đỉnh, ít dao động, chưa tăng nóng, có đà', history: true, vn: true },
     value: { label: 'Giá trị', desc: 'Tỷ suất cổ tức (chỉ có số liệu hiện tại)', history: false },
     quality: { label: 'Chất lượng', desc: 'ROE, ROA, biên lợi nhuận gộp, nợ/vốn chủ thấp (chỉ có số liệu hiện tại)', history: false },
     roic: { label: 'ROIC', desc: 'Lợi nhuận trên vốn đầu tư quý gần nhất (chỉ có số liệu hiện tại)', history: false },
@@ -1278,7 +1305,7 @@
 
   // Giá trị thô của nhân tố giá ở phiên i (null = chưa đủ dữ liệu).
   function priceFactors(bars, i) {
-    const out = { momentum: null, trend: null, lowvol: null, liquidity: null };
+    const out = { momentum: null, trend: null, lowvol: null, liquidity: null, near52: null };
     if (i < 0) return out;
     if (i >= 252 && bars[i - 252].close > 0) out.momentum = bars[i - 21].close / bars[i - 252].close - 1;
     else if (i >= 147 && bars[i - 147].close > 0) out.momentum = bars[i - 21].close / bars[i - 147].close - 1; // lịch sử ngắn: 6 tháng
@@ -1290,8 +1317,23 @@
       const sd = Math.sqrt(r.reduce(function (a, b) { return a + (b - mean) * (b - mean); }, 0) / Math.max(1, r.length - 1));
       out.lowvol = -sd;
     }
+    if (i >= 119) { let h = 0; for (let j = Math.max(0, i - 249); j <= i; j++) if (bars[j].high > h) h = bars[j].high; if (h > 0) out.near52 = bars[i].close / h; }
     const v = avgValue(bars, i, 20);
     out.liquidity = v > 0 ? Math.log(v) : null;
+    return out;
+  }
+
+  // Nhân tố 'edge' (VST.edge, js/edge.js; chỉ chứng khoán VN): điểm phải chấm cả rổ cùng một phiên. el: [{ s, i }] → { mã: điểm }.
+  function edgeFactor(info, el) {
+    const E = VST.edge, rows = [], out = {};
+    if (!E) return out;
+    el.forEach(function (e) {
+      const x = info[e.s], q = x.edge || (x.edge = E.series(x.bars)), f = {};
+      if (!isFinite(q.hi250[e.i])) return;
+      Object.keys(q).forEach(function (k) { if (k !== 'n' && k !== 'ok') f[k] = q[k][e.i]; });
+      rows.push({ symbol: e.s, sector: '', f: f });
+    });
+    if (rows.length >= 5) E.scoreRows(rows).forEach(function (r) { out[r.symbol] = r.score; });
     return out;
   }
 
@@ -1488,8 +1530,9 @@
         HISTORY_FACTORS.forEach(function (k) { raw[k] = {}; });
         el.forEach(function (e) {
           const f = priceFactors(info[e.s].bars, e.i);
-          HISTORY_FACTORS.forEach(function (k) { raw[k][e.s] = f[k]; });
+          HISTORY_FACTORS.forEach(function (k) { if (k !== 'edge') raw[k][e.s] = f[k]; });
         });
+        if (cw.historyWeights.edge > 0) raw.edge = edgeFactor(info, el);
         const ranked = combine(raw, cw.historyWeights, el.map(function (e) { return e.s; }));
         target = ranked.slice(0, topN).map(function (r) { return r.symbol; });
         if (opts.absMomentum) target = target.filter(function (s) { const m = raw.momentum[s]; return m != null && m > 0; });
@@ -1545,10 +1588,11 @@
     const facts = {};
     el.forEach(function (e) {
       const f = priceFactors(info[e.s].bars, e.i);
-      HISTORY_FACTORS.forEach(function (k) { raw[k][e.s] = f[k]; });
+      HISTORY_FACTORS.forEach(function (k) { if (k !== 'edge') raw[k][e.s] = f[k]; });
       facts[e.s] = { momentum: f.momentum, trend: f.trend, volatility: f.lowvol == null ? null : -f.lowvol,
         value20: avgValue(info[e.s].bars, e.i, 20) };
     });
+    if (cw.weights.edge > 0) raw.edge = edgeFactor(info, el);
     const snap = opts.snapshot || {};
     el.forEach(function (e) {
       ['value', 'quality', 'roic'].forEach(function (k) {

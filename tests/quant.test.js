@@ -7,6 +7,7 @@
     globalThis.window = globalThis;
     require(path.join(__dirname, '../js/indicators.js'));
     require(path.join(__dirname, '../js/backtest.js'));
+    require(path.join(__dirname, '../js/edge.js'));
     require(path.join(__dirname, '../js/quant.js'));
   }
   const q = window.VST.quant;
@@ -48,6 +49,19 @@
   }
 
   // ---------- Bộ ghép quy tắc ----------
+
+  test('Độ dốc SMA, nhân tố gần đỉnh 1 năm và Mạnh mà êm', function () {
+    const mk = function (g, w) { const o = []; for (let i = 0; i < 400; i++) { const c = 20 * Math.pow(1 + g, i) * (1 + w * Math.sin(i * 1.7)); o.push({ time: 1600000000 + i * 86400, open: c, high: c * (1 + w), low: c * (1 - w), close: c, volume: 1e6 }); } return o; };
+    const Q = window.VST.quant, bars = {}, symbols = [];
+    for (let k = 0; k < 12; k++) { const s = 'S' + String(k).padStart(2, '0'); symbols.push(s); bars[s] = mk(0.001 - k * 0.0002, 0.002 + k * 0.003); }
+    const f = Q.priceFactors(bars.S00, 399); ok(f.near52 > 0.98 && f.near52 <= 1, 'gần đỉnh ' + f.near52); eq(Q.priceFactors(bars.S00, 100).near52, null);
+    const top = Q.currentScores({ symbols: symbols, bars: bars }, { weights: { edge: 100 } }).map(function (r) { return r.symbol; });
+    if (window.VST.edge) ok(top.indexOf('S00') < 3 && top.indexOf('S11') > 8, top.join());
+    const r = Q.rotation({ symbols: symbols, bars: bars }, { capital: 1e9, weights: { near52: 50, edge: 50 }, topN: 3, start: bars.S00[200].time });
+    ok(r.trades.length > 0 && r.rebalances.length > 2, 'có đổi danh mục');
+    const L = Q.LIBRARY.find(function (l) { return l.id === 'weinstein'; });
+    ok(L.rules.entry.conds.some(function (c) { return c.a.k === 'slope'; }) && Q.LIBRARY.every(function (l) { return !l.rules || l.rules.entry.conds.length <= Q.MAX_CONDS; }), 'điều kiện MA không đi xuống');
+  });
 
   test('Quy tắc "giá cắt lên SMA" khớp với tính tay', function () {
     const bars = mk([10, 10, 10, 9, 9, 12, 12, 8]);

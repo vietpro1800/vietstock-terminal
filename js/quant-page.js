@@ -40,7 +40,7 @@ VST.auth.guard().then(function (ctx) {
   const UNIVERSE_LABEL = MK ? marketUniverseLabels()
     : { symbol: 'một mã', vn30: 'rổ VN30', hose: 'toàn sàn HOSE', hnx: HNX_LABEL, upcom: 'toàn sàn UPCoM', all: 'toàn thị trường' };
   const UNIVERSE_IDS = MK ? ['symbol'].concat(MK.universes.map((u) => u.id)) : Q.UNIVERSES;
-  const FACTOR_IDS = Object.keys(Q.FACTORS).filter((k) => !MK || (Q.FACTORS[k].history && (k !== 'liquidity' || HAS_VOL)));
+  const FACTOR_IDS = Object.keys(Q.FACTORS).filter((k) => !MK || (!Q.FACTORS[k].vn && Q.FACTORS[k].history && (k !== 'liquidity' || HAS_VOL)));
   const OPERAND_KEYS = Object.keys(Q.OPERANDS).filter((k) => (HAS_VOL || (k !== 'volume' && k !== 'volsma' && !Q.OPERANDS[k].vol)) &&
     (!MK || (!Q.OPERANDS[k].vol && !Q.OPERANDS[k].index)));
 

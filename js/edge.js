@@ -33,6 +33,18 @@
   function valueOf(b) { return b.val > 0 ? b.val : b.close * 1000 * b.volume; }
   function vnDay(t) { return Math.floor((t + VN) / DAY); }
 
+  // Cao nhất k phần tử tính đến i (đầu chuỗi lấy phần đang có), O(n).
+  function rollMax(a, k) {
+    const out = new Float64Array(a.length), q = []; let head = 0;
+    for (let i = 0; i < a.length; i++) {
+      while (q.length > head && a[q[q.length - 1]] <= a[i]) q.pop();
+      q.push(i);
+      if (q[head] <= i - k) head++;
+      out[i] = a[q[head]];
+    }
+    return out;
+  }
+
   // Đặc điểm của mọi phiên từ `from`: { n, ok: Uint8Array, <tên>: Float64Array } (NaN = thiếu). ok = đủ lịch sử, đủ thanh khoản, không có bước nhảy dữ liệu.
   function series(bars, opts) {
     const o = Object.assign({}, RULE, opts || {}), n = bars.length;
@@ -43,17 +55,17 @@
     if (n < o.need) return out;
     const c = bars.map(function (b) { return b.close; }), h = bars.map(function (b) { return b.high; }), l = bars.map(function (b) { return b.low; }), v = bars.map(function (b) { return b.volume; });
     const a = ind.atr(h, l, c, 14), v20 = ind.sma(v, 20), v50 = ind.sma(v, 50), v5 = ind.sma(v, 5);
-    const hiOf = function (i, k) { let x = -Infinity; for (let j = Math.max(0, i - k + 1); j <= i; j++) if (h[j] > x) x = h[j]; return x; };
+    const H20 = rollMax(h, 20), H60 = rollMax(h, 60), H250 = rollMax(h, 250);
     const start = Math.max(21, from - 40);
     let brkAt = -1;
     for (let i = start; i < n; i++) {
-      const hp = hiOf(i - 1, 20);
+      const hp = H20[i - 1];
       out.brk20[i] = c[i] / hp - 1;
       if (out.brk20[i] > 0) brkAt = i;
       out.sb[i] = brkAt >= 0 ? i - brkAt : 999;
       if (i < from) continue;
       let val = 0, mx = -1, ov = 0, vs = 0, vv = 0, il = 0, hiAt = i, jump = false;
-      const h20 = hiOf(i, 20);
+      const h20 = H20[i];
       for (let j = i - 24; j <= i; j++) if (Math.abs(c[j] / c[j - 1] - 1) > 0.25) jump = true;
       for (let j = i - 19; j <= i; j++) {
         const q = c[j] / c[j - 1] - 1, w = valueOf(bars[j]);
@@ -64,7 +76,7 @@
       let lo = Infinity; for (let j = i - 59; j <= i; j++) if (l[j] < lo) lo = l[j];
       out.avgValue[i] = val / 20;
       out.ok[i] = val / 20 >= o.minAvgValue && !jump ? 1 : 0;
-      out.hi250[i] = c[i] / hiOf(i, 250); out.hi60[i] = c[i] / hiOf(i, 60); out.lo60[i] = c[i] / lo;
+      out.hi250[i] = c[i] / H250[i]; out.hi60[i] = c[i] / H60[i]; out.lo60[i] = c[i] / lo;
       out.atr[i] = a[i] / c[i]; out.max20[i] = mx; out.ovn20[i] = ov; out.illiq[i] = il; out.since20[i] = i - hiAt;
       out.vstd[i] = Math.sqrt(Math.max(0, vv / 20 - vs * vs / 400)) / Math.max(1, vs / 20);
       out.r1[i] = c[i] / c[i - 1] - 1; out.r3[i] = c[i] / c[i - 3] - 1; out.r5[i] = c[i] / c[i - 5] - 1; out.r10[i] = c[i] / c[i - 10] - 1;

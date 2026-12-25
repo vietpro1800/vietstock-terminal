@@ -356,7 +356,7 @@
     eq(p.open, 'long');
   });
 
-  // ---------- Bộ 52 chiến lược ----------
+  // ---------- Bộ 60 chiến lược ----------
   // Nến giả ngẫu nhiên có hạt giống (lặp lại được).
   function rndBars(n, seed, base) {
     let r = seed, p = base, t = 1600000000;
@@ -373,9 +373,9 @@
   const RB = rndBars(700, 11, 25), RI = rndBars(700, 5, 1000), RV = rndBars(700, 7, 25);
   const DCOST = bt.costsFor('VN30F1M', { multiplier: 100000, margin: 0.2, feePerContract: 20000, taxRate: 0.001, contracts: [{ symbol: 'VN30F1M' }] });
 
-  test('52 chiến lược, đánh số 1–52, nhóm A–G theo thứ tự', function () {
+  test('60 chiến lược, đánh số 1–60, nhóm A–H theo thứ tự', function () {
     const ids = Object.keys(bt.STRATEGIES);
-    eq(ids.length, 52);
+    eq(ids.length, 60);
     ids.forEach(function (id, k) {
       const st = bt.STRATEGIES[id];
       eq(st.no, k + 1, id);
@@ -385,7 +385,7 @@
       if (bad) throw new Error('tham số mặc định không hợp lệ: ' + id + ' — ' + bad);
     });
     const order = ids.map(function (id) { return bt.STRATEGIES[id].group; }).join('');
-    eq(order, order.split('').sort().join(''), 'nhóm liền nhau A → G');
+    eq(order, order.split('').sort().join(''), 'nhóm liền nhau A → H');
   });
 
   test('Mọi chiến lược: đủ độ dài, không dùng dữ liệu tương lai, chạy được', function () {
@@ -403,6 +403,37 @@
       }
       bt.run(RB, { strategy: id, capital: 100e6, startIndex: 300, index: RI, vn30: RV, costs: st.derivativeOnly ? DCOST : null });
     });
+  });
+
+  test('Mẫu nến, phân kỳ, Fibonacci: thủng mức của chính mẫu hình lúc mua thì bán', function () {
+    const mk = function (rows) { return rows.map(function (r, i) { return { time: 1600000000 + i * 86400, open: r[0], high: r[1], low: r[2], close: r[3], volume: 1e5 }; }); };
+    const flat = [], S = bt.STRATEGIES;
+    for (let i = 0; i < 30; i++) flat.push([20 - i * 0.2, 20.1 - i * 0.2, 19.7 - i * 0.2, 19.8 - i * 0.2]); // giảm đều về 14
+    const eng = mk(flat.concat([[13.9, 14, 13.4, 13.5], [13.4, 14.3, 13.3, 14.2], [14.2, 14.3, 13.5, 13.6], [13.5, 13.6, 13.0, 13.2]]));
+    const e = S.engulfing.signals(eng, bt.defaultParams('engulfing'));
+    eq(e.entry[31], true, 'nhấn chìm sau nhịp giảm'); eq(e.exit[32], false); eq(e.exit[33], true, 'đóng cửa dưới đáy mẫu nến 13,3');
+    eq(S.engulfing.signals(eng, { exitMa: 20, fall: 0 }).entry[31], true);
+    const ham = mk(flat.concat([[14, 14.05, 13.0, 14.02], [14.1, 14.4, 14.0, 14.3], [14.2, 14.3, 13.2, 13.3], [13.2, 13.3, 12.7, 12.8]]));
+    const h = S.hammer.signals(ham, bt.defaultParams('hammer'));
+    eq(h.entry[31], true, 'nến búa được xác nhận'); eq(h.exit[32], false, 'còn trên đáy nến búa'); eq(h.exit[33], true, 'thủng đáy nến búa 13,0');
+  });
+
+  test('Nhóm H: có tín hiệu mua và bán trên chuỗi có xu hướng', function () {
+    const need = { retest: 1, calmHigh: 1, ttmSqueeze: 1, darvas: 1, holyGrail: 1, double7: 1, turtleSoup: 1, highTight: 1 }, got = {};
+    for (let k = 1; k <= 30; k++) {
+      let r = k * 97, p = 20; const bars = [], rnd = function () { r = (r * 9301 + 49297) % 233280; return r / 233280; };
+      for (let i = 0; i < 900; i++) { const vol = 0.006 + 0.02 * Math.pow(Math.sin(i / 40 + k), 2), o = p; p *= 1 + (rnd() - 0.46) * vol * 2; bars.push({ time: 1500000000 + i * 86400, open: o, high: Math.max(o, p) * (1 + rnd() * vol / 3), low: Math.min(o, p) * (1 - rnd() * vol / 3), close: p, volume: 1e5 * (1 + rnd()) }); }
+      Object.keys(need).forEach(function (id) { const s = bt.STRATEGIES[id].signals(bars, bt.defaultParams(id)), g = got[id] || (got[id] = [0, 0]); g[0] += s.entry.filter(Boolean).length; g[1] += s.exit.filter(Boolean).length; });
+    }
+    Object.keys(need).forEach(function (id) { if (!(got[id][0] > 0 && got[id][1] > 0)) throw new Error(id + ' ' + got[id]); });
+  });
+
+  test('Hộp Darvas: vượt đỉnh hộp thì mua, thủng đáy hộp thì bán', function () {
+    const c = []; for (let i = 0; i < 30; i++) c.push(10 + i * 0.05); // đỉnh 11,45
+    c.push(12, 11.8, 11.7, 11.6, 11.7, 11.75, 11.8, 12.3, 12.4, 11.5);
+    const b = c.map(function (v, i) { return { time: 1600000000 + i * 86400, open: v, high: v + 0.05, low: v - 0.05, close: v, volume: 1e5 }; });
+    const s = bt.STRATEGIES.darvas.signals(b, { high: 20, confirm: 3 });
+    eq(s.entry.indexOf(true), 37, 'đóng cửa 12,3 trên đỉnh hộp 12,05'); eq(s.exit.indexOf(true), 39, 'đóng cửa 11,5 dưới đáy hộp 11,55');
   });
 
   test('Chiến lược cần VN-Index: không có chỉ số thì không có tín hiệu', function () {
@@ -471,9 +502,9 @@
     eq(top.metrics.finalValue, bt.metrics(direct.equity, direct.trades).finalValue, 'cùng kết quả với run()');
   });
 
-  test('Xếp hạng: đủ 52 dòng, sắp đúng chiều theo từng tiêu chí', function () {
+  test('Xếp hạng: đủ 60 dòng, sắp đúng chiều theo từng tiêu chí', function () {
     const rows = bt.rank(RB, { capital: 100e6, startIndex: 300, index: RI });
-    eq(rows.length, 52);
+    eq(rows.length, 60);
     ['basis', 'orb'].forEach(function (id) {
       const r = rows.find(function (x) { return x.id === id; });
       if (!/hợp đồng tương lai/.test(r.error)) throw new Error(id + ': cổ phiếu phải báo chỉ dùng cho phái sinh');
