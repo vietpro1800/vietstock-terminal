@@ -305,6 +305,14 @@
       }
       return;
     }
+    // Từng nhân tố của tab Xoay vòng nhân tố, đổi đầu mỗi tháng, top 10; rồi vài cách dùng Mạnh mà êm.
+    if (q.get('what') === 'factor') {
+      const F = Object.keys(Q.FACTORS).filter((k) => Q.FACTORS[k].history).map((k) => [k, { [k]: 100 }, {}]);
+      F.push(['mặc định cũ 50 động lượng, 25 biến động thấp, 25 thanh khoản', { momentum: 50, lowvol: 25, liquidity: 25 }, {}], ['edge top 5', { edge: 100 }, { topN: 5 }], ['edge top 20', { edge: 100 }, { topN: 20 }],
+        ['edge đổi hằng tuần', { edge: 100 }, { rebalance: 'week' }], ['edge bán hết khi VN-Index dưới MA200', { edge: 100 }, { marketMa: 200, marketExit: true }], ['edge 50, biến động thấp 50', { edge: 50, lowvol: 50 }, {}]);
+      for (const f of F) { await tick(); try { line(f[0], Q.rotation(data, Object.assign({}, base, { weights: f[1], topN: 10 }, f[2]))); } catch (e) { log(f[0] + ': ' + e.message); } }
+      return;
+    }
     const ids = pickIds(bt.STRATEGIES, q);
     for (const id of ids) { await tick(); line(bt.STRATEGIES[id].no + ' ' + id, Q.portfolio(data, Object.assign({}, base, { def: { mode: 'preset', strategy: id, params: {} } }, opts.port || {}))); }
   };
