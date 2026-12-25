@@ -7071,8 +7071,10 @@ select.crs-in { flex-basis: 92px; width: 92px; }
   /* Đầu tab gọn để thấy mã ngay: tên, rồi nút + tiến trình một hàng; dòng "đã lọc bao nhiêu mã" xuống dưới bảng. */
   .dly-head h2 { flex: 1 1 100%; }
   .dly-act { order: 1; justify-content: flex-start; }
-  .dly-progress { order: 2; flex: 1 1 80px; max-width: none; }
-  #dly-note, #tmr-note { order: 1; }
+  .dly-head { position: relative; }
+  .dly-progress { position: absolute; left: 0; right: 0; bottom: -7px; max-width: none; }
+  .dly-progress > span { display: none; }
+  #dly-note, #tmr-note, #tmr-check, #tmr-desc.is-all { order: 1; }
   .dly-panel > .form-hint { order: 2; }
   .dly-table thead { display: none; }
   .dly-table, .dly-table tbody { display: block; }
@@ -7085,8 +7087,9 @@ select.crs-in { flex-basis: 92px; width: 92px; }
   body .pp-table-wrap > .dly-table.dly-table > tbody > tr.dly-pick > td:nth-child(5)::before { content: 'Điểm '; font-size: var(--fs-xs); color: var(--text-dim); }
   body .pp-table-wrap > .dly-table.dly-table > tbody > tr.dly-pick > td:nth-child(6) { grid-row: 3; grid-column: 1 / -1; min-width: 0; white-space: normal; }
   .tmr-table tr.tmr-group, .tmr-table tr.tmr-none { display: block; }
-  .tmr-table tr.tmr-group > th, .tmr-table tr.tmr-none > td { display: block; }
-  .tmr-seg button { flex: 1 1 auto; min-height: var(--tap); }
+  .tmr-table tr.tmr-group > th, .tmr-table tr.tmr-none > td { display: block; white-space: normal; }
+  .tmr-seg { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .tmr-seg button { flex: 0 0 auto; min-height: var(--tap); }
   /* Xếp hạng cơ bản: đầu khung chi tiết mã (Hồ sơ / Đánh giá / Định giá / ×) xuống hàng thay vì đẩy nút ra ngoài. */
   .pr-dhead { flex-wrap: wrap; }
   .pr-dhead > div:first-child { flex: 1 1 0; min-width: 0; }
