@@ -1,0 +1,22 @@
+// Kiểm thử ghi chú mã (js/sym-notes.js). Chạy: node tests/sym-notes.test.js
+const assert = require('assert');
+const store = {};
+globalThis.window = globalThis;
+globalThis.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } };
+require('../js/sym-notes.js');
+const N = VST.symNotes;
+let n = 0, changed = [];
+N.onChange((s) => changed.push(s));
+N.set('hpg', '  Chờ vượt 28, cắt lỗ 25  ');
+assert.strictEqual(N.get('HPG'), 'Chờ vượt 28, cắt lỗ 25'); n++;
+N.set('FPT', 'x'.repeat(700));
+assert.strictEqual(N.get('fpt').length, 500); n++;
+N.set('HPG', '   ');
+assert.strictEqual(N.get('HPG'), ''); n++;
+assert.deepStrictEqual(changed, ['HPG', 'FPT', 'HPG']); n++;
+N.set('bad code!', 'y');
+assert.deepStrictEqual(Object.keys(N.all()), ['FPT']); n++;
+const big = {}; for (let i = 0; i < 320; i++) big['M' + i] = { text: 't', at: i };
+const c = N.clean(Object.assign(big, { '': { text: 'z' }, X1: { text: '' } }));
+assert.strictEqual(Object.keys(c).length, 300); assert.ok(c.M319 && !c.M0 && !c.X1); n++;
+console.log(n + ' kiểm thử đạt');

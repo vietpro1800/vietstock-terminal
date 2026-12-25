@@ -384,6 +384,12 @@
     return '<p class="sym-pv-held">' + (p.side < 0 ? 'Đang bán khống ' : 'Đang nắm ') + f(p.qty, 0) + ' CP · vốn ' + f(p.avgFee, 2) +
       (k ? ' · <b class="' + cls(k.pnl) + '">' + signed(k.pct * 100, 1) + '%</b>' : '') + '</p>';
   }
+  // Ghi chú riêng của mã (localStorage 'vst.symnotes.v1', js/sym-notes.js): đọc thẳng để không phải nạp thêm file ở mọi trang.
+  function noteLine(sym) {
+    let t = '';
+    try { const o = JSON.parse(localStorage.getItem('vst.symnotes.v1')) || {}; t = o[sym] && o[sym].text ? String(o[sym].text) : ''; } catch (e) { t = ''; }
+    return t ? '<p class="sym-pv-note">Ghi chú: ' + VST.escapeHtml(t.slice(0, 200)) + '</p>' : '';
+  }
   function renderCard(sym, sm) {
     const info = VST.universe && VST.universe.info && VST.universe.info[sym];
     const d = sm && sm.close >= 1000 ? 0 : 2;
@@ -397,7 +403,7 @@
         '<dl class="sym-pv-st"><div><dt>1 tháng</dt><dd class="' + cls(sm.m1) + '">' + signed(sm.m1, 1) + '%</dd></div>' +
         '<div><dt>3 tháng</dt><dd class="' + cls(sm.m3) + '">' + signed(sm.m3, 1) + '%</dd></div>' +
         '<div><dt>KL/TB20</dt><dd' + (sm.volEst ? ' title="Trong phiên: so với TB20 cùng giờ"' : '') + '>' + (sm.volRatio == null ? '–' : fmt(sm.volRatio, 1) + 'x') + '</dd></div></dl>' +
-        heldLine(sym, sm.close) +
+        heldLine(sym, sm.close) + noteLine(sym) +
         (noteOf(sym) ? '<p class="sym-pv-note">' + esc(noteOf(sym).text.slice(0, 160)) + (noteOf(sym).text.length > 160 ? '…' : '') + '</p>' : '') +
         '<p class="sym-pv-f">Phiên ' + new Date(sm.time * 1000 + 7 * 3600000).toISOString().slice(0, 10).split('-').reverse().join('/') + ' · chuột phải để mở menu</p>');
   }
