@@ -41,7 +41,9 @@ VST.auth.guard().then(function (ctx) {
   // Phạm vi quét: thị trường khác = các nhóm của VST.markets + danh sách theo dõi của trang Forex & Vàng / Coin.
   const SCOPES = MK
     ? MK.universes.map((u) => ({ id: u.id, label: u.label })).concat([{ id: 'watch', label: '★ Theo dõi (trang ' + MK.name + ')' }])
-    : scfg.scopes;
+    : scfg.scopes.slice(0, scfg.scopes.findIndex((s) => s.id === 'watchlist') + 1)
+      .concat(VST.journalHolds ? [{ id: 'held', label: 'Mã đang nắm (Nhật ký lệnh)' }] : [])
+      .concat(scfg.scopes.slice(scfg.scopes.findIndex((s) => s.id === 'watchlist') + 1));
   const DEFAULT_SCOPE = MK ? MK.universes[0].id : scfg.defaultScope;
   const UNIT = MK ? MK.priceUnit : 'Giá (nghìn đồng)';
 
@@ -103,6 +105,7 @@ VST.auth.guard().then(function (ctx) {
     load(false);
   }
   setInterval(autoRefresh, 60000);
+  if (!MK && VST.journalHolds) VST.journalHolds.onChange(function () { buildScopeOptions(); if (state.scope === 'held') load(false); });
   if (MK) setInterval(pollAlerts, 60000);
   if (MK && MK.id === 'cr' && VST.CryptoSource && VST.crypto) {
     new VST.CryptoSource().markets(false).then(function (r) {
@@ -249,6 +252,8 @@ VST.auth.guard().then(function (ctx) {
       const w = VST.watchStore ? VST.watchStore.list() : cfg.priceboard.defaultWatchlist;
       return w.filter(valid);
     }
+    // Mã đang nắm theo Nhật ký lệnh của máy này (js/journal-holds.js; nạp xong thì quét lại nếu đang chọn).
+    if (id === 'held') return VST.journalHolds ? Object.keys(VST.journalHolds.get() || {}).filter(valid) : [];
     if (id === 'derivatives') return cfg.derivatives.contracts.map((c) => c.symbol);
     if (id === 'all') return uni.all;
     return uni.all.filter((s) => uni.info[s].exchange === id);
