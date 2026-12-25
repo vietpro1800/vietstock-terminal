@@ -581,6 +581,11 @@ VST.auth.guard().then(function (ctx) {
     });
     return out;
   }
+  // Ghi chú riêng của mã (js/sym-notes.js, sửa ở Tổng quan mã).
+  function noteHtml(s) {
+    const t = VST.symNotes ? VST.symNotes.get(s) : '';
+    return t ? '<p class="pbd-note"><b>Ghi chú:</b> ' + esc(t) + ' <button type="button" class="wl-undo" data-act="overview">Sửa</button></p>' : '';
+  }
   function holdHtml(s, price) {
     const map = JH.get(), p = map && map[s];
     if (!p) {
@@ -671,7 +676,7 @@ VST.auth.guard().then(function (ctx) {
       cell('Cao', 'high') + cell('Thấp', 'low') + cell('Tổng KL', 'total', '') +
       cell('KL khớp cuối', 'vol', '') + cell('NN mua (KL)', 'fbuy', '') + cell('NN bán (KL)', 'fsell', '') +
       box('GTGD', gtgd, '') + box('So TB20', pace, n.pace >= VST.priceboard.SPIKE ? 'pb-spike' : '') + box('NN ròng (KL)', fnet, fnetCls) + '</div>' +
-      (X && X.note(s) ? '<p class="pbd-room">' + esc(X.note(s)) + '</p>' : '') + roomHtml(s) + holdHtml(s, n.price) +
+      (X && X.note(s) ? '<p class="pbd-room">' + esc(X.note(s)) + '</p>' : '') + roomHtml(s) + holdHtml(s, n.price) + noteHtml(s) +
       '<table class="pbd-book"><thead><tr><th>KL mua</th><th>Giá mua</th><th>Giá bán</th><th>KL bán</th></tr></thead><tbody>' +
       [1, 2, 3].map((i) => '<tr><td>' + t('bv' + i) + '</td><td class="' + c('b' + i) + '">' + t('b' + i) + '</td>' +
         '<td class="' + c('a' + i) + '">' + t('a' + i) + '</td><td>' + t('av' + i) + '</td></tr>').join('') + '</tbody></table>';

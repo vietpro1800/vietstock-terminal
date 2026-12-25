@@ -56,6 +56,7 @@ window.VST = window.VST || {};
       });
       this._bindPlot();
       this._bindForeign();
+      this._bindNote();
       this.turn = undefined; // vòng quay vốn hóa: undefined = đang tải, null = không áp dụng, { rows, shares, est, sector, error }
       this.turnCard = new VST.TurnoverCard({ body: $('ov-s-turnbody'), seg: $('ov-s-turnseg'), id: 'symbol', defaultRange: '1y' });
       // Sợ hãi & Tham lam của một mã (js/fear-greed-card.js, chế độ 'symbol'): dùng nến 5 năm đã tải, khung 5 năm / Toàn bộ tải thêm khi bấm.
@@ -67,6 +68,42 @@ window.VST = window.VST || {};
       // Mẫu hình kỹ thuật của mã (js/pattern-card.js): dùng nến 5 năm đã tải.
       this.patCard = VST.PatternCard && $('ov-s-patbody') ? new VST.PatternCard({ body: $('ov-s-patbody'), note: $('ov-s-patnote'),
         statKey: 'vst.patterns.v1.stats', scanPage: opts.canScan ? 'patterns.html' : null }) : null;
+    }
+
+    // Ghi chú riêng của mã: xem, thêm, sửa ngay trong thẻ đầu (VST.symNotes, chỉ lưu trên máy này).
+    _bindNote() {
+      const el = $('ov-s-note'), N = VST.symNotes;
+      if (!el || !N) return;
+      el.addEventListener('click', (e) => {
+        const a = e.target.closest('[data-note]');
+        if (!a || !this.symbol) return;
+        const k = a.dataset.note;
+        if (k === 'edit') { this.noteEdit = true; this.renderNote(); const t = el.querySelector('textarea'); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }
+        else if (k === 'cancel') { this.noteEdit = false; this.renderNote(); }
+        else if (k === 'save') { N.set(this.symbol, el.querySelector('textarea').value); this.noteEdit = false; this.renderNote(); }
+        else if (k === 'del') { N.set(this.symbol, ''); this.noteEdit = false; this.renderNote(); }
+      });
+      el.addEventListener('keydown', (e) => {
+        if (e.target.tagName !== 'TEXTAREA') return;
+        if (e.key === 'Escape') { e.preventDefault(); this.noteEdit = false; this.renderNote(); }
+        else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); N.set(this.symbol, e.target.value); this.noteEdit = false; this.renderNote(); }
+      });
+      N.onChange(() => { if (!this.noteEdit) this.renderNote(); });
+    }
+    renderNote() {
+      const el = $('ov-s-note'), N = VST.symNotes;
+      if (!el) return;
+      if (!N || !this.symbol || this.kind() === 'index') { el.hidden = true; return; }
+      el.hidden = false;
+      const text = N.get(this.symbol), esc = VST.escapeHtml;
+      if (this.noteEdit) {
+        el.innerHTML = '<label class="sr-only" for="ov-s-note-t">Ghi chú cho ' + esc(this.symbol) + '</label><textarea id="ov-s-note-t" class="input" rows="3" maxlength="' + N.MAX_LEN + '" placeholder="Lý do theo dõi, kế hoạch mua bán, điều cần chờ…">' + esc(text) + '</textarea>' +
+          '<div class="ov-s-note-acts"><button type="button" class="btn btn-sm btn-primary" data-note="save">Lưu</button><button type="button" class="btn btn-sm" data-note="cancel">Hủy</button>' +
+          (text ? '<button type="button" class="btn btn-sm" data-note="del">Xóa ghi chú</button>' : '') + '<span class="dim">Chỉ lưu trên máy này · Ctrl+Enter để lưu</span></div>';
+        return;
+      }
+      el.innerHTML = text ? '<p class="ov-s-note-text"><b>Ghi chú:</b> ' + esc(text) + ' <button type="button" class="ov-s-note-edit" data-note="edit">Sửa</button></p>'
+        : '<button type="button" class="ov-s-note-edit" data-note="edit">+ Thêm ghi chú cho mã này</button>';
     }
 
     kind(sym) {
@@ -107,6 +144,8 @@ window.VST = window.VST || {};
       $('ov-s-consult-more').href = 'dashboard.html?symbol=' + link + '&tab=analysis';
       if ($('ov-s-report')) $('ov-s-report').hidden = this.kind(symbol) !== 'stock';
       if ($('ov-s-log')) $('ov-s-log').hidden = this.kind(symbol) === 'index' || !VST.nav;
+      this.noteEdit = false;
+      this.renderNote();
       this.renderAll();
       if (this.fgCard) this.fgCard.reset(symbol);
       if (this.patCard) this.patCard.reset(symbol);
