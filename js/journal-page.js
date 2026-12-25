@@ -513,6 +513,7 @@ VST.auth.guard().then(function () {
       (set.capital ? '<p class="jn-hint" id="jn-ix-note">Đường đứt nét: lãi lỗ nếu để cả số vốn đã khai vào VN-Index từ ngày mua đầu tiên. Đường liền chỉ tính phần đã chốt.</p>'
         : '<p class="jn-hint"><button type="button" class="jn-link" data-act="go-set">Khai vốn</button> để so lãi lỗ với VN-Index cùng số vốn.</p>') + '</section><section><h3>Lãi lỗ từng tháng</h3><div id="jn-c2" class="lab-chart"></div></section>' +
       '<section><h3>' + (s.nR >= 5 ? 'Phân bố bội số R' : 'Phân bố lãi lỗ mỗi lệnh') + '</h3><div id="jn-c3" class="lab-chart"></div></section></div>';
+    h += calHtml(D.events);
     if (s.n) h += '<section class="jn-groups"><h3>So từng nhóm lệnh</h3><div class="jn-pills" id="jn-by" role="group" aria-label="Chia nhóm theo">' + Object.keys(J.GROUPS).map((g) => '<button type="button" data-v="' + g + '" class="' + (g === state.by ? 'active' : '') + '" aria-pressed="' + (g === state.by) + '">' + J.GROUPS[g].label + '</button>').join('') + '</div><div id="jn-gt"></div></section>';
     box.innerHTML = h;
     drawCharts(D, s, c);
@@ -564,6 +565,26 @@ VST.auth.guard().then(function () {
     LC.bars($('jn-c2'), { h: 210, fmt: money, values: false, label: 'Lãi lỗ từng tháng', items: m.map((x) => ({ label: x.month.slice(5) + '/' + x.month.slice(2, 4), v: x.pnl, tip: '<b>Tháng ' + x.month.slice(5) + '/' + x.month.slice(0, 4) + '</b><span><i>Lãi lỗ</i>' + sg(x.pnl, full) + '</span><span><i>Lần bán</i>' + x.n + '</span>' })), labelMin: 40 });
     const useR = s.nR >= 5, v = D.trades.map((t) => (useR ? t.R : t.pct * 100)).filter((x) => x != null);
     LC.hist($('jn-c3'), { h: 210, bins: v.length ? LC.binOf(v.concat(0), 12).map((b) => (b.x0 <= 0 && b.x1 > 0 ? Object.assign(b, { n: b.n - 1 }) : b)) : [], fmt: (x) => num(x, 1) + (useR ? ' R' : '%'), unit: 'Số lệnh', label: 'Phân bố kết quả', marks: s.n >= 5 ? [{ x: useR ? s.avgR : s.expectPct * 100, label: 'trung bình', color: 'var(--ref)' }] : [] });
+  }
+  // Lịch lãi lỗ theo ngày chốt, 3 tháng gần nhất có lệnh chốt (thứ Hai đến thứ Sáu, cột cuối là tổng tuần). Màu đậm theo cỡ lãi lỗ so với ngày lớn nhất.
+  function calHtml(events) {
+    const cal = J.calendar(events, 3).reverse();
+    if (!cal.length) return '';
+    let max = 0;
+    cal.forEach((m) => m.weeks.forEach((w) => w.days.forEach((d) => { if (d && d.n) max = Math.max(max, Math.abs(d.pnl)); })));
+    const td = today(), mini = (x) => { const v = Math.abs(x); return v >= 1e9 ? num(x / 1e9, 1) + ' tỷ' : v >= 1e6 ? num(x / 1e6, v >= 1e8 ? 0 : 1) + 'tr' : num(x / 1e3, 0) + 'k'; };
+    const cell = (d) => {
+      if (!d) return '<span class="jn-cal-d jn-cal-x"></span>';
+      const dd = +d.date.slice(8, 10), future = d.date > td;
+      if (!d.n) return '<span class="jn-cal-d' + (future ? ' jn-cal-f' : '') + (d.date === td ? ' jn-cal-t' : '') + '"><i>' + dd + '</i></span>';
+      const a = max ? Math.round(18 + 62 * Math.abs(d.pnl) / max) : 40;
+      return '<span class="jn-cal-d jn-cal-on ' + (d.pnl > 0 ? 'up' : d.pnl < 0 ? 'down' : '') + (d.date === td ? ' jn-cal-t' : '') + '" style="--a:' + a + '%" title="' + esc(day(d.date) + ': ' + sg(d.pnl, money) + ', ' + d.n + ' lần chốt (' + d.syms.join(', ') + ')') + '"><i>' + dd + '</i><b>' + sg(d.pnl, mini) + '</b></span>';
+    };
+    return '<section class="jn-cal"><h3>Lịch lãi lỗ theo ngày chốt</h3><div class="jn-cal-ms">' + cal.map((m) =>
+      '<div class="jn-cal-m"><div class="jn-cal-h"><b>Tháng ' + (+m.month.slice(5)) + '/' + m.month.slice(0, 4) + '</b><span class="' + cls(m.pnl) + '">' + sg(m.pnl, money) + '</span></div>' +
+      '<div class="jn-cal-g"><span class="jn-cal-wd">T2</span><span class="jn-cal-wd">T3</span><span class="jn-cal-wd">T4</span><span class="jn-cal-wd">T5</span><span class="jn-cal-wd">T6</span><span class="jn-cal-wd">Tuần</span>' +
+      m.weeks.map((w) => w.days.map(cell).join('') + '<span class="jn-cal-w ' + (w.n ? cls(w.pnl) : 'dim') + '">' + (w.n ? sg(w.pnl, mini) : '·') + '</span>').join('') + '</div></div>').join('') +
+      '</div><p class="jn-hint">Ô màu là ngày có chốt lãi lỗ (gồm bán bớt và cổ tức), màu càng đậm số tiền càng lớn. Chốt vào cuối tuần được tính vào thứ Sáu.</p></section>';
   }
   function renderGroups(trades) {
     const g = J.groups(trades, state.by), max = Math.max.apply(null, g.map((x) => Math.abs(x.net))) || 1;

@@ -154,5 +154,14 @@ test('decodeBytes: CSV lưu từ Excel tiếng Việt (Windows-1258) và UTF-8 c
   assert.strictEqual(J.decodeBytes(Uint8Array.from(Buffer.from('\ufeffMã', 'utf16le'))), 'Mã');
 });
 
+test('calendar: lịch lãi lỗ theo ngày, cuối tuần dồn về thứ Sáu, tổng tuần và tháng', () => {
+  const c = J.calendar([{ date: '2026-10-10', sym: 'HPG', pnl: 5 }, { date: '2026-10-09', sym: 'FPT', pnl: -2 }, { date: '2026-12-01', sym: 'ACB', pnl: 3 }], 3);
+  eq(c.map((m) => m.month).join(), '2026-12,2026-11,2026-10');
+  const oct = c[2], fri = oct.weeks[1].days[4];
+  eq(fri.date, '2026-10-09'); eq(fri.pnl, 3); eq(fri.n, 2); eq(fri.syms.join(), 'HPG,FPT'); eq(oct.weeks[1].pnl, 3); eq(oct.pnl, 3);
+  eq(oct.weeks[0].days[0], null); eq(oct.weeks[0].days[3].date, '2026-10-01'); // 1/10/2026 là thứ Năm
+  eq(J.calendar([], 3).length, 0); eq(J.calendar([{ date: '2026-12-01', sym: 'A', pnl: 1 }], 3).length, 1);
+});
+
 console.log(pass + ' đạt, ' + fail + ' lỗi');
 if (fail) process.exit(1);
