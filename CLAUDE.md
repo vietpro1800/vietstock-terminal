@@ -281,7 +281,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     CCI, ROC, TRIX, Aroon, Vortex, Parabolic SAR, Ichimoku, Keltner, OBV, MFI, CMF, A/D, VWAP trượt, Ultimate, độ dốc hồi quy,
     Heikin-Ashi, độ biến động). Chiến lược giao dịch nằm ở `VST.backtest.STRATEGIES` (`js/backtest.js`) và dùng chung cho
     trang Backtest, Cảnh báo, Danh mục giả lập — thêm chiến lược mới ở đó là cả 3 trang tự có.
-    **52 chiến lược** đánh số `no` 1–52, chia nhóm `group` theo `VST.backtest.GROUPS`: A Theo xu hướng, B Động lượng/dao động,
+    **60 chiến lược** đánh số `no` 1–60, chia nhóm `group` theo `VST.backtest.GROUPS`: A Theo xu hướng, B Động lượng/dao động,
     C Biến động/kênh giá, D Giá và khối lượng, E Mẫu hình giá và nến, F So với thị trường/lịch, G Phái sinh (thứ tự key của `STRATEGIES` = thứ tự số;
     ô chọn dùng `bt.selectOptions(esc)` có `<optgroup>`). `signals(bars, params, ctx)`: `ctx.index` = nến VN-Index, chiến lược có
     `needsIndex` (46, 47) cần nó — `run(..., { index })`, `VST.signals.find(..., ctx)`; các trang tải VN-Index cùng độ dài lịch sử.
@@ -291,6 +291,8 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     trả 'D' cho chiến lược khác; trả thêm `sig.flat` → engine đóng vị thế lý do `eod` "Đóng cuối phiên" ở nến sau, không mở mới).
     Nến phút tải bằng `getHistoryRange(mã, from, to, resolution)`, tối đa `derivatives.intradayDays` ngày gần nhất; `rank(..., { data: { orb: { bars, startIndex } | { error } } })`
     cho dữ liệu riêng của chiến lược trong ngày. Sharpe trong `metrics` tính theo giá trị cuối mỗi ngày (nến phút cũng đúng).
+    Nhóm H (53–60, từ 25/12/2026): `retest` Kiểm lại sau vượt đỉnh, `calmHigh` Mạnh mà êm, `ttmSqueeze`, `darvas`, `holyGrail`, `double7`, `turtleSoup`, `highTight`. Chiến lược có mức bán theo chính mẫu hình lúc mua (phân kỳ RSI, nhấn chìm, nến búa,
+    Fibonacci và nhóm H) dùng `track(n, enter, leave)`: nhớ lệnh đầu tiên sau lần bán gần nhất, chỉ dùng dữ liệu đến phiên i.
     Trang Cảnh báo không quét chiến lược trong ngày (ô bị khóa), basis chỉ quét mã phái sinh.
     Tín hiệu phiên i chỉ được dùng dữ liệu đến phiên i (kiểm thử "không dùng dữ liệu tương lai" chạy cho mọi chiến lược).
     Xếp hạng: `VST.backtest.rank(bars, opts)` chạy mọi chiến lược cùng thiết lập → bảng xếp theo `RANK_KEYS`
@@ -484,6 +486,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     **Tối ưu tham số có kiểm chứng** (nút `#qt-wfo-run` trong khung Kiểm chứng, `runWfo`): `optCandidates` lưới tối đa 2 tham số số quanh mặc định (× 0,5–2), `wfoSplits` 5 đoạn neo,
     mỗi đoạn chọn bộ Sharpe tốt nhất trên dữ liệu trước (`optScore`, ≥ 5 lệnh) rồi chạy đoạn sau, `chainEquity` ghép các đoạn, so với tham số mặc định.
     Kết quả chiến lược còn chạy lại không phí / thuế / trượt giá (`state.last.gross`) để ghi chi phí ăn mất bao nhiêu điểm %/năm; Xếp hạng có cột "Năm có lãi" (`consistency`).
+    Nhân tố `near52` (gần đỉnh 1 năm) và `edge` (điểm `VST.edge` chấm cả rổ cùng phiên, `edgeFactor`, chỉ chứng khoán VN: `FACTORS.edge.vn`); toán hạng quy tắc `slope` = độ dốc SMA N so với 20 phiên trước (%), tối đa 8 điều kiện mỗi phần.
     Xoay vòng nhân tố: `rebalance` ('week' | 'month' | 'quarter', ô `#qf-rebal`), `absMomentum` chỉ giữ mã động lượng 12-1 tháng dương (ô `#qf-absmom`).
     Ô đánh giá (`edgeHtml(el, res, m, mi, ctx)`, dùng cho cả Chiến lược `#qt-edge` và Xoay vòng `#qf-edge`): 2 dòng đầu luôn hiện, phần còn lại trong `<details class="qt-edge-more">`:
     lệnh bị chặn, chi phí ăn mất, `regimeSplit` (theo chỉ số trên / dưới MA200), `breakdown` (theo lý do bán; cảnh báo khi 3 mã tốt nhất > 60% lãi ròng), Monte Carlo.
