@@ -95,7 +95,7 @@ VST.auth.guard().then(function (ctx) {
   if (!IN_QUANT) VST.auth.mountUserBar($('user-bar'), ctx.profile, MK ? MK.id + '-signals' : 'signals');
   buildControls();
   bindAlerts();
-  if (state.alerts.some((a) => !a.firedAt)) watchRealtime();
+  if (state.alerts.length) watchRealtime();
   if (IN_QUANT) {
     const startScan = function () { if (state.started) return; state.started = true; load(false); };
     document.addEventListener('vst:quant-tab', function (e) { if (e.detail && e.detail.tab === 'signals') startScan(); });
@@ -106,7 +106,7 @@ VST.auth.guard().then(function (ctx) {
   }
   setInterval(autoRefresh, 60000);
   if (!MK && VST.journalHolds) VST.journalHolds.onChange(function () { buildScopeOptions(); if (state.scope === 'held') load(false); });
-  if (MK) setInterval(pollAlerts, 60000);
+  if (MK) { setInterval(pollAlerts, 60000); if (state.alerts.length) pollAlerts(); }
   if (MK && MK.id === 'cr' && VST.CryptoSource && VST.crypto) {
     new VST.CryptoSource().markets(false).then(function (r) {
       r.rows.forEach((c) => { state.coinIds[c.id] = c.symbol; });
@@ -541,6 +541,12 @@ VST.auth.guard().then(function (ctx) {
     if ((above && g <= 0) || (below && g >= 0)) return a.op === 'up' || a.op === 'down' ? ' · giá đang ở phía bên kia mức, chờ giá cắt qua' : ' · đã chạm mức, chờ giá khớp mới';
     return ' · còn ' + (g > 0 ? '+' : '−') + Math.abs(g * 100).toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '% tới mức';
   }
+  // Cảnh báo đã báo: giá đã đi bao nhiêu % kể từ lúc báo (giá hiện tại so với giá khớp lúc báo).
+  function since(a, px) {
+    if (!(px > 0) || !(a.firedPrice > 0)) return '';
+    const g = px / a.firedPrice - 1;
+    return ' · từ lúc báo ' + (g > 0 ? '+' : g < 0 ? '−' : '') + Math.abs(g * 100).toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '% (giá nay ' + fmtPx(a.symbol, px) + ')';
+  }
   function renderAlerts() {
     const el = $('sga-list'), jn = journalLevels();
     if (!state.alerts.length) { el.innerHTML = (jn ? '' : '<li class="sga-empty">Chưa có cảnh báo giá.</li>') + jn; return; }
@@ -549,7 +555,7 @@ VST.auth.guard().then(function (ctx) {
     el.innerHTML = list.map(function (a) {
       const px = state.prices[a.symbol];
       const sub = a.firedAt
-        ? 'Đã báo lúc ' + fmtTime(a.firedAt) + ' · giá ' + fmtPx(a.symbol, a.firedPrice)
+        ? 'Đã báo lúc ' + fmtTime(a.firedAt) + ' · giá ' + fmtPx(a.symbol, a.firedPrice) + since(a, px)
         : 'Đang chờ' + (px > 0 ? ' · giá hiện tại ' + fmtPx(a.symbol, px) + gap(a, px) : '');
       return '<li class="' + (a.firedAt ? 'fired' : '') + '"><span class="sga-text"><b>' + esc(PA.describe(a)) + '</b>' +
         '<span class="sga-sub">' + esc(sub) + (a.note ? ' · ' + esc(a.note) : '') + '</span></span>' +
@@ -589,6 +595,7 @@ VST.auth.guard().then(function (ctx) {
     if (!MK || document.hidden) return;
     const syms = [];
     state.alerts.forEach((a) => { if (!a.firedAt && syms.indexOf(a.symbol) < 0) syms.push(a.symbol); });
+    state.alerts.forEach((a) => { if (a.firedAt && syms.indexOf(a.symbol) < 0) syms.push(a.symbol); });
     if (!syms.length) return;
     const res = await source.getHistoryBatch(syms.map(marketSym), { label: 'Ngày', resolution: 'D', days: 5 }, null, 4).catch(() => ({}));
     syms.forEach(function (s) {
@@ -610,6 +617,7 @@ VST.auth.guard().then(function (ctx) {
     const syms = [];
     // Mã có cảnh báo giá đang chờ đứng trước để không bị cắt bởi giới hạn số mã.
     state.alerts.forEach((a) => { if (!a.firedAt && syms.indexOf(a.symbol) < 0) syms.push(a.symbol); });
+    state.alerts.forEach((a) => { if (a.firedAt && syms.indexOf(a.symbol) < 0) syms.push(a.symbol); }); // để biết giá đi bao nhiêu từ lúc báo
     // Phái sinh không có trên bảng giá SSI theo mã VN30F1M → giữ giá nến ngày.
     state.rows.forEach((r) => { if (syms.indexOf(r.symbol) < 0 && !bt.isDerivative(r.symbol, cfg.derivatives)) syms.push(r.symbol); });
     feed.watch(syms.slice(0, scfg.realtimeMax), onQuote, function () {});
