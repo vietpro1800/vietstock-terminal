@@ -809,6 +809,21 @@
       }
       return;
     }
+    // step=dip: mua đầu phiên mã mở cửa thấp hẳn so với hôm trước, bán giá đóng cửa T+2, T+3, T+5, sau phí 0,6%. Giá mua cộng thêm 0,5% vì phải thấy giá mở cửa rồi mới đặt được.
+    if (q.get('step') === 'dip') {
+      const bs = {}; P.syms.forEach((s) => { bs[s] = P.S[s].bars; }); const p9 = VST.edge.panel({ symbols: P.syms, bars: bs }, (s) => P.S[s].sector, { sessions: 3300 }), O = [], mk = new Map(); await tick();
+      p9.days.forEach((d) => { const G = [], L = []; p9.at.get(d).forEach((r, s) => { const b = bs[s]; let lo = 0, hi = b.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (b[m].time < r.time) lo = m + 1; else hi = m; } const k = lo + 1; if (k >= b.length || !(b[k].open > 0) || b[k].high === b[k].low || b[k].open < b[k].low * 0.999) return; const g = b[k].open / b[lo].close - 1; if (Math.abs(g) > 0.16) return; G.push(g);
+        const e = b[k].open * 1.005, f = (n) => (k + n < b.length ? b[k + n].close / e - 1.006 : null); L.push({ s: s, d: A.day(b[k].time), y: new Date(b[k].time * 1000).getUTCFullYear(), g: g, sc: r.score, r1: b[lo].close / b[lo - 1].close - 1, c0: f(0), r2: f(2), r3: f(3), r5: f(5), r10: f(10) }); });
+        const mg = mean(G); let m3 = L.filter((x) => x.r3 != null); m3 = mean(m3.map((x) => x.r3)); L.forEach((x) => { x.mg = mg; x.m3 = m3; if (x.g < -0.01) O.push(x); }); });
+      const med = (l) => { const v = l.slice().sort((x, y) => x - y); return v.length ? v[v.length >> 1] : null; };
+      const row = (n, l) => { const u = l.filter((x) => x.r5 != null); if (u.length < 15) { log(n + ' | ' + u.length); return; } const D = {}; u.forEach((x) => { (D[x.d] = D[x.d] || []).push(x); }); const dk = Object.keys(D), by = (f) => dk.map((k) => mean(D[k].map(f)));
+        log(n + ' | ' + u.length + ' lệnh, ' + dk.length + ' phiên | T+2 ' + pc(mean(u.map((x) => x.r2))) + ', T+3 ' + pc(mean(u.map((x) => x.r3))) + ', T+5 ' + pc(mean(u.map((x) => x.r5))) + ', T+10 ' + pc(mean(u.filter((x) => x.r10 != null).map((x) => x.r10))) + ' | T+3: thắng ' + f1(100 * u.filter((x) => x.r3 > 0).length / u.length, 0) + '%, giữa ' + pc(med(u.map((x) => x.r3))) + ', cả rổ cùng cách ' + pc(mean(u.map((x) => x.m3))) + ' | TB theo phiên T+3 ' + pc(mean(by((x) => x.r3))) + ' (t ' + f1(A.tstat(by((x) => x.r3)), 1) + '), T+5 ' + pc(mean(by((x) => x.r5))) + ' (t ' + f1(A.tstat(by((x) => x.r5)), 1) + ')'); };
+      [['2014–2021', (x) => x.y < 2022], ['từ 2022', (x) => x.y >= 2022]].forEach((y) => { [['từ 80 điểm', (x) => x.sc >= 80], ['50–79', (x) => x.sc >= 50 && x.sc < 80], ['dưới 50', (x) => x.sc < 50]].forEach((z) => [[-0.02, -0.01], [-0.03, -0.02], [-0.045, -0.03], [-1, -0.045]].forEach((g) => row(y[0] + ', ' + z[0] + ', mở thấp ' + f1(-g[1] * 100, 1) + '–' + (g[0] < -0.5 ? '...' : f1(-g[0] * 100, 1)) + '%', O.filter((x) => y[1](x) && z[1](x) && x.g > g[0] && x.g <= g[1])))); });
+      const T = O.filter((x) => x.sc >= 80 && x.g <= -0.02);
+      [['cả thị trường mở thấp trên 1%', (x) => x.mg < -0.01], ['thị trường mở thấp 0,3–1%', (x) => x.mg >= -0.01 && x.mg < -0.003], ['thị trường mở bình thường', (x) => x.mg >= -0.003]].forEach((z) => ['2014–2021', 'từ 2022'].forEach((y, i) => row('từ 80 điểm, mở thấp từ 2%, ' + z[0] + ', ' + y, T.filter((x) => z[1](x) && (x.y >= 2022) === !!i))));
+      for (let y = 2014; y <= 2026; y++) row('từ 80 điểm, mở thấp từ 2%, ' + y, T.filter((x) => x.y === y));
+      return;
+    }
     // step=gap: nến ngày từ 2014, phiên sau khi mã từ 80 điểm hoặc báo điểm mua, giá từ mở cửa tới đóng cửa và 5, 20 phiên sau theo mức mở cửa cao thấp.
     if (q.get('step') === 'gap' || q.get('step') === 'sell') { const sell = q.get('step') === 'sell';
       const bs = {}; P.syms.forEach((s) => { bs[s] = P.S[s].bars; }); const p9 = VST.edge.panel({ symbols: P.syms, bars: bs }, (s) => P.S[s].sector, { sessions: 3300 }), O = []; await tick();
