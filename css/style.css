@@ -7408,3 +7408,4 @@ html.srv-open, html.srv-open body { overflow: hidden; }
 .rrg-newonly { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text-dim); cursor: pointer; white-space: nowrap; }
 .qf-chg { margin: 6px 0 0; font-size: 12px; color: var(--text-dim); }
 .scan-runs { background: none; border: 1px solid var(--border); color: var(--text-dim); }
+.dly-seen { font-size: 11px; white-space: nowrap; }

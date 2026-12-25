@@ -194,8 +194,29 @@ VST.auth.guard().then(function (ctx) {
     renderRows(res.picks);
   }
 
+  // Giờ mã lần đầu lọt danh sách trong phiên (và lần đầu báo Điểm mua), theo các lần lọc trên máy này: 'vst.daily.seen.v1' =
+  // { day, any: { mã: ms }, buy: { mã: ms } }. Chỉ ghi khi đang trong giờ giao dịch của chính phiên đó, nên mở trang sau giờ thì không có giờ.
+  const SEEN_KEY = 'vst.daily.seen.v1';
+  function markSeen(picks) {
+    const now = Date.now(), vn = new Date(now + 7 * 3600000), day = vn.toISOString().slice(0, 10), mins = vn.getUTCHours() * 60 + vn.getUTCMinutes();
+    let o = null; try { o = JSON.parse(localStorage.getItem(SEEN_KEY)); } catch (e) { o = null; }
+    if (!o || o.day !== day) o = { day: day, any: {}, buy: {} };
+    const resDay = curT ? new Date((curT + 7 * 3600) * 1000).toISOString().slice(0, 10) : '';
+    if (resDay === day && mins >= 9 * 60 && mins <= 15 * 60) {
+      picks.forEach((p) => { if (!o.any[p.symbol]) o.any[p.symbol] = now; if (p.tier === 'buy' && !o.buy[p.symbol]) o.buy[p.symbol] = now; });
+      try { localStorage.setItem(SEEN_KEY, JSON.stringify(o)); } catch (e) { /* đầy bộ nhớ */ }
+    }
+    return resDay === day ? o : null;
+  }
+  function seenTag(p, o) {
+    const t = o && (p.tier === 'buy' ? o.buy[p.symbol] : o.any[p.symbol]);
+    if (!t) return '';
+    const d = new Date(t + 7 * 3600000), hm = String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0');
+    return ' <span class="dim dly-seen" title="Giờ mã lần đầu ' + (p.tier === 'buy' ? 'báo Điểm mua' : 'lọt danh sách') + ' trong phiên, theo các lần lọc trên máy này">từ ' + hm + '</span>';
+  }
   function renderRows(picks) {
     if (!picks || !picks.length) return;
+    const seen = markSeen(picks);
     $('dly-picks').innerHTML = picks.map((p) => {
       const cls = p.change > 0 ? 'up' : p.change < 0 ? 'down' : 'ref';
       const tag = p.tier === 'buy' ? '<span class="dly-tag dly-buy">Điểm mua</span>'
@@ -206,7 +227,7 @@ VST.auth.guard().then(function (ctx) {
         '<td class="num">' + pct(p.change) + '</td>' +
         '<td class="dly-sector">' + esc(p.sector) + '</td>' +
         '<td class="num"><b>' + p.score + '</b></td>' +
-        '<td class="dly-by">' + tag + ' ' + esc(VST.daily.joinReasons(p.reasons)) + logBtn(p) + '</td></tr>';
+        '<td class="dly-by">' + tag + seenTag(p, seen) + ' ' + esc(VST.daily.joinReasons(p.reasons)) + logBtn(p) + '</td></tr>';
     }).join('');
   }
 
