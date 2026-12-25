@@ -14,7 +14,7 @@
     minAvgValue: 3e9,     // GTGD TB 20 phiên ≥ 3 tỷ đồng
     limits: { hose: 0.07, hnx: 0.10, upcom: 0.15 },
     perGroup: 8,          // tối đa 8 mã mỗi tiêu chí
-    minEdge: 50,          // có điểm VST.edge thì bỏ mã dưới 50: cùng tiêu chí nhưng nhóm này thua mức chung khi đo trên giá thật
+    minEdge: 80,          // có điểm VST.edge thì bỏ mã dưới 80: cùng tiêu chí, bán theo VST.edge.SELL, nhóm 50–79 điểm từ 2022 lỗ tới 8–10% mỗi năm ở Pullback, Tiền vào (E.SETUP_SELL)
   };
 
   function vnDay(t) { return Math.floor((t + VN_OFFSET) / DAY); }
@@ -181,7 +181,7 @@
   const GROUPS = [{ id: 'retest', label: 'Kiểm lại sau vượt đỉnh', short: 'Kiểm lại', edge: true,
     desc: 'Mã êm, sát đỉnh (điểm từ 80) vừa vượt đỉnh 20 phiên cách đây 1 đến 5 phiên, nay giá lùi lại chưa quá 6% dưới đỉnh.' },
   { id: 'brk', label: 'Vượt đỉnh ở mã điểm cao', short: 'Vượt đỉnh', edge: true,
-    desc: 'Giá vượt đỉnh 20 phiên ngay phiên này, mã vẫn êm và sát đỉnh hơn số đông (điểm từ 80). Bán theo điểm thì tốt ngang Kiểm lại; vượt đỉnh ở mã dưới 70 điểm thì lỗ nặng nên không đưa vào.' }].concat(SETUPS);
+    desc: 'Giá vượt đỉnh 20 phiên ngay phiên này, mã vẫn êm và sát đỉnh hơn số đông (điểm từ 80). Bán theo điểm thì tốt ngang Kiểm lại; vượt đỉnh ở mã dưới 70 điểm thì lỗ nặng nên không đưa vào.' }].concat(['squeeze', 'flatTop', 'pullback', 'quietFlow'].map(function (id) { return SETUPS.filter(function (s) { return s.id === id; })[0]; })); // lãi cao trước (E.SETUP_SELL)
 
   // Mã qua bộ lọc chung (thanh khoản, không sàn) ở nến i → features, còn không null.
   function eligible(bars, i, exchange) {

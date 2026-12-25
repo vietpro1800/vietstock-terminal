@@ -111,6 +111,11 @@ test('Luật bán: điểm dưới 70 hoặc lỗ hơn 7%', () => {
   ok(E.SELL.rows.length === 6); ['retest', 'brk'].forEach((k) => E.SELL.rows.slice(1).forEach((r) => ok(E.SELL.rows[0][k][0] > r[k][0] && E.SELL.rows[0][k][1] > r[k][1], k + ' ' + r.label)));
 });
 
+test('soldOf: đủ sáu tiêu chí của Mua gì ngày mai, mã từ 80 điểm hơn mã 50–79', () => {
+  ['retest', 'brk', 'squeeze', 'flatTop', 'pullback', 'quietFlow'].forEach((k) => { const x = E.soldOf(k); ok(x.length === 4 && x[2] <= x[1] && x[1] <= x[3] && x[1] > 0, k); }); eq(E.soldOf('x'), null);
+  Object.keys(E.SETUP_SELL).forEach((k) => ok(E.SETUP_SELL[k].top[1] > E.SETUP_SELL[k].mid[1], k));
+});
+
 test('Độ ưu tiên giữa các điểm mua: ngành nhiều mã khỏe, chưa chạy xa, KL nở, điểm trước cao', () => {
   const rows = []; for (let i = 0; i < 20; i++) rows.push({ symbol: 'M' + i, sector: i < 10 ? 'A' : 'B', score: i < 10 ? 90 : 10, prev: i < 10 ? 95 : 5, f: { lo60: i < 10 ? 1.05 : 1.5, vstd: i < 10 ? 0.8 : 0.2 } });
   E.prioRows(rows); ok(rows[0].prio > 70 && rows[19].prio < 30, rows[0].prio + ' ' + rows[19].prio); eq(rows[0].f.hot, 1);
