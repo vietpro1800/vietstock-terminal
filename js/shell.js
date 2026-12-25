@@ -1087,6 +1087,9 @@
     // Mã đang nắm theo Nhật ký lệnh (js/journal-holds.js): mở Bảng giá ở tab Đang nắm (giá realtime, lãi lỗ từng mã).
     const heldN = (function () { const m = VST.journalHolds && VST.journalHolds.get(); return m ? Object.keys(m).length : 0; })();
     if (mk.market === 'vn' && heldN && isAllowed('priceboard')) list.push({ id: 'held', label: 'Mã đang nắm (' + heldN + ') trên Bảng giá', hint: 'Theo Nhật ký lệnh: giá realtime, lãi lỗ từng mã', words: 'dang nam vi the danh muc lai lo nhat ky lenh portfolio holdings' });
+    // Báo cáo giao dịch 1 trang của Nhật ký lệnh (js/journal-report.js), khi sổ đã có dòng.
+    const jHas = (function () { try { const b = JSON.parse(localStorage.getItem('vst.journal.v1') || 'null'); return !!(b && b.fills && b.fills.length); } catch (e) { return false; } })();
+    if (jHas && isAllowed('journal')) list.push({ id: 'jreport', label: 'Báo cáo giao dịch (Nhật ký lệnh)', hint: 'Một trang A4: lãi lỗ, từng tháng, lệnh lớn nhất; in hoặc lưu PDF', words: 'bao cao giao dich nhat ky lenh pdf in report thong ke' });
     if (VST.shellWatch && VST.shellWatch.toggle) list.push({ id: 'watch', label: (VST.shellWatch.isOpen() ? 'Đóng' : 'Mở') + ' danh mục theo dõi nổi', hint: 'Ngăn bên phải, mọi trang (Alt+W, từ 1200px)', words: 'watchlist danh muc theo doi noi' });
     layouts().forEach((L, i) => list.push({ id: 'layout:' + i, label: 'Bố cục: ' + L.name, hint: 'Mở bố cục đã lưu', words: 'bo cuc layout workspace' }));
     list.push({ id: 'layout-save', label: 'Lưu bố cục hiện tại…', hint: 'Trang, chia đôi, danh mục nổi, mật độ', words: 'bo cuc layout workspace luu save' });
@@ -1297,6 +1300,7 @@
     else if (k === 'watch' && VST.shellWatch) VST.shellWatch.toggle();
     else if (k === 'alerts') open((ALERTS_BY_MARKET[mk.market] || ALERTS_BY_MARKET.vn).page, '?tab=signals');
     else if (k === 'held') open('priceboard', '?group=held');
+    else if (k === 'jreport') open('journal', '?tab=stats&report=1');
     else if (k === 'notices') { const b = document.getElementById('shell-bell'); if (b) setTimeout(function () { b.click(); }, 0); }
     else if (k === 'print') { const f = frames[current]; try { f.el.contentWindow.focus(); f.el.contentWindow.print(); } catch (e) { window.print(); } }
     else if (k === 'split') setSplit(v === 'on' ? current : null);
