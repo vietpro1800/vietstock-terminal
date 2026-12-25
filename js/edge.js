@@ -291,9 +291,11 @@
   // Phiên sau điểm mua, giá từ mở cửa tới đóng cửa theo mức mở cửa so với giá đóng cửa phiên báo (mode=intra&step=gap, nến ngày): [TB 2014–2021, TB từ 2022, % số lần đóng cửa thấp hơn mở cửa từ 2022]. up1: cao hơn 1–2%, up2: cao hơn 2%; dn1: thấp hơn 1–2%, dn2: thấp hơn 2%.
   // Mọi mã từ 80 điểm cũng vậy ở cả hai giai đoạn. Mở cửa trong 1%: nến 15 phút nửa cuối 2026 (540 lần) giá từ 10 giờ 30 đến 13 giờ 30 rẻ hơn mở cửa khoảng 0,2%, tới đóng cửa thì hết.
   const OPEN = { wait: 0.01, up1: [-0.29, -0.67, 65], up2: [-0.73, -1.21, 59], dn1: [0.80, 0.47, 36], dn2: [1.80, 1.14, 34] };
-  const openText = 'Mở cửa cao hơn 1% thì đợi tới cuối phiên hãy mua: từ 2022, 63% số lần đóng cửa thấp hơn giá mở cửa, trung bình rẻ hơn 0,8%. Mở cửa thấp hơn 1% thì mua ngay đầu phiên: trung bình cuối phiên đắt hơn 0,6%. Trước 2022 cũng vậy.';
+  // Nến 15 phút nửa cuối 2026 (step=open15, 19.706 phiên-mã): giá mở cửa lệch trên 1% phần lớn chỉ là ít lệnh đầu phiên, 15 phút đầu đã kéo lại 0,3 đến 1,5%; sau đó mã từ 80 điểm mở cao không giảm thêm (−0,1%, t 0), mở thấp còn lên 0,4% (t 3,6). Đừng dùng số từ giá mở cửa ở trên như lãi mua được thật (step=dip15).
+  const openText = 'Giá mở cửa lệch trên 1% thường chỉ do ít lệnh đầu phiên và kéo lại ngay trong 15 phút đầu. Mở cao thì đợi sau 9 giờ 30 hãy mua, không cần đợi tới cuối phiên. Mở thấp thì mua sớm: tới cuối phiên trung bình còn lên thêm khoảng 0,4%.';
   // Bán: mã vừa rơi dưới 70 điểm, phiên sau (mode=intra&step=sell, 11.427 lần từ 2022): mở cửa cao hơn 1% thì tới đóng cửa mất thêm 0,8%, thấp hơn 1% thì lấy lại 1,2%; cùng chiều ở 2014–2021. Mở cửa trong 1% thì sớm muộn như nhau (−0,1%).
-  const openSellText = 'Mở cửa cao hơn 1% thì bán ngay đầu phiên, vì tới cuối phiên trung bình mất thêm 0,8%. Mở cửa thấp hơn 1% thì đợi cuối phiên rồi bán, trung bình lấy lại 1,2%, đừng giữ sang phiên khác.';
+  // Nhưng phần kéo lại nằm gọn trong 15 phút đầu (step=open15: sau 9:30 còn −0,1 đến 0,1%), nên không phải đợi tới cuối phiên.
+  const openSellText = 'Mở cửa cao hơn 1% thì bán ngay, mở cửa thấp hơn 1% thì đợi sau 9 giờ 30 rồi bán, vì giá mở cửa lệch xa thường kéo lại trong 15 phút đầu. Đợi thêm tới cuối phiên không lợi hơn.';
   const crossText = 'Đừng mua ngay lúc giá vừa vượt đỉnh trong phiên: ở mã từ 80 điểm, 44% số lần cuối phiên giá tụt lại dưới đỉnh, từ 2022 các lần đó lỗ trung bình 1,3%. Đợi khoảng 14 giờ 15 trở đi, còn trên đỉnh mới mua thì kết quả không kém.';
   // Các luật lọc điểm mua, thử không nhìn trước (best=6, từ 2014, 16 lần bốc): mỗi năm chọn có hay không dùng luật từ lãi gộp các năm trước, % mỗi năm từ 2022.
   // none: mọi điểm mua; now: bỏ để sau, mã đắt mà lãi chưa tăng tốc, mã lãi quý giảm trên 20% (từ 2021 năm nào cũng được chọn); late: chỉ bỏ để sau; acc: chỉ mua mã lãi quý tăng tốc, tới 2024 mới được chọn nên chỉ dùng để xếp thứ tự.
@@ -453,7 +455,7 @@
     return w.join(', ');
   }
 
-  // Điểm mua của phiên liền trước, xem giá mở cửa phiên cuối: { t, ok: [{ symbol, gap, now, score }], skip: [...] } (skip = Kiểm lại mở cửa cao quá GAP; ok có w: 1 = mở cao hơn OPEN.wait, đợi cuối phiên, -1 = mở thấp hơn, mua sớm). null khi phiên trước không có mã nào.
+  // Điểm mua của phiên liền trước, xem giá mở cửa phiên cuối: { t, ok: [{ symbol, gap, now, score }], skip: [...] } (skip = Kiểm lại mở cửa cao quá GAP; ok có w: 1 = mở cao hơn OPEN.wait, đợi sau 9:30, -1 = mở thấp hơn, mua sớm). null khi phiên trước không có mã nào.
   function openCheck(pn, data) {
     const n = pn.days.length; if (n < 2) return null;
     const out = { t: 0, ok: [], skip: [] };

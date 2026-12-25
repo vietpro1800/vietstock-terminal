@@ -130,7 +130,7 @@
     if (sy) add(sk === 'win' ? 'good' : sk === 'first' ? 'warn' : 'info', 'Báo mua từ bao giờ', sk === 'win' ? 'Đã lên ' + n1(sy.g * 100) + '% từ điểm mua đầu của đợt này mà vẫn báo mua. Nhóm này đo từ 2022 lãi khoảng 8% mỗi năm, đều nhất trong các nhóm.'
       : sk === 'first' ? 'Mới báo lần đầu, 20 phiên trước chưa báo. Chỉ mua mã mới báo thì đo từ 2022 lỗ khoảng 1% mỗi năm, mọi điểm mua lãi khoảng 7%. Không cần vội, mã khỏe thường báo lại.'
       : 'Báo mua ' + sy.run + ' phiên liền' + (sy.g != null ? ', ' + sg(sy.g) + ' từ điểm mua đầu của đợt này' : '') + '.');
-    if (r.kind === 'retest') add('info', 'Lúc vào lệnh', 'Kết quả đo tính theo mua giá mở cửa phiên sau. Nếu mở cửa cao hơn 0,5% so với giá đóng cửa phiên này thì gần như không còn hơn mức chung, nên bỏ. Mở cửa thấp hơn 1% thì mua ngay đầu phiên, trung bình cuối phiên đắt hơn khoảng 0,6%.');
+    if (r.kind === 'retest') add('info', 'Lúc vào lệnh', 'Kết quả đo tính theo mua giá mở cửa phiên sau. Nếu mở cửa cao hơn 0,5% so với giá đóng cửa phiên này thì gần như không còn hơn mức chung, nên bỏ. Mở cửa thấp hơn 1% thì mua sớm, tới cuối phiên trung bình còn lên thêm khoảng 0,4%.');
     if (r.kind === 'cheap') add('info', 'Lúc vào lệnh', 'Kết quả đo tính theo mua giá mở cửa phiên sau. Không gấp: nhóm này không cần đúng phiên, chỉ cần điểm còn từ 80 và giá cách đỉnh 20 phiên không quá 5%.');
     if (r.kind === 'brk') add('info', 'Lúc vào lệnh', 'Kết quả đo tính theo mua giá mở cửa phiên sau. Mở cửa cao hơn vẫn mua được, trừ khi sát trần. ' + E.crossText + ' Nếu mua phiên sau: ' + E.openText);
     if (r.kind === 'near') add('info', 'Lúc vào lệnh', E.crossText + ' ' + E.cross15Text);
