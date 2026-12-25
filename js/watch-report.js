@@ -1,6 +1,7 @@
 // Báo cáo danh mục theo dõi (nút "Báo cáo danh mục" ở thẻ Bản tin thị trường, Tổng quan) — hàm thuần, chạy được trong Node.
 // Mỗi mã một dòng trên tờ A4: giá, % 1 phiên / 1 tuần / 1 tháng, xu hướng, RSI, khối lượng, khoảng cách tới hỗ trợ và kháng cự, điểm kỹ thuật
 // (VST.symbolReport.scoreTech); phía trên là nhận xét cả danh mục và các mã cần chú ý. Quy tắc cố định, không gọi mô hình AI.
+// item.since = { close, label 'dd/mm' } (giá mốc lúc thêm vào danh mục, VST.watchStore.sinceRef) → mục "Từ lúc theo dõi".
 // Mã đang nắm theo Nhật ký lệnh: item.hold = { qty, avg (giá vốn gồm phí), stop, target, pnl (đồng), pct } tính ở giá đóng cửa cuối → bảng "Vị thế đang nắm".
 // build({ items: [{ symbol, exchange, industry, bars, hold }], index (nến VN-Index), missing: [mã không có dữ liệu], created }) → r | null; render(r, { logo }) → HTML (css/symbol-report.css, lớp wr-).
 window.VST = window.VST || {};
@@ -33,7 +34,8 @@ window.VST = window.VST || {};
     if (t.rsi <= 25) tags.push(['rf', 'quá bán']);
     if (!tags.length && sup && sup.d > -0.02 && t.state.id !== 'down') tags.push(['rf', 'sát hỗ trợ ' + nf(sup.p, 2)]);
     if (!tags.length && res && res.d < 0.02) tags.push(['rf', 'sát kháng cự ' + nf(res.p, 2)]);
-    return { hold: x.hold || null, symbol: x.symbol, industry: x.industry || '', close: t.close, d1: ret(c, 1), w1: ret(c, 5), m1: ret(c, 21), m3: ret(c, 63), state: t.state.id, rsi: t.rsi, vol: t.volRatio,
+    const since = x.since && x.since.close > 0 ? { label: x.since.label, close: x.since.close, g: t.close / x.since.close - 1 } : null;
+    return { since: since, hold: x.hold || null, symbol: x.symbol, industry: x.industry || '', close: t.close, d1: ret(c, 1), w1: ret(c, 5), m1: ret(c, 21), m3: ret(c, 63), state: t.state.id, rsi: t.rsi, vol: t.volRatio,
       sup: sup ? sup.p : null, supD: sup ? sup.d : null, res: res ? res.p : null, resD: res ? res.d : null, stop: t.plan.stop, score: g.score, rel: g.rel, tags: tags, date: t.date, spark: c.slice(-60).map((b) => b.close) };
   }
 
@@ -46,8 +48,8 @@ window.VST = window.VST || {};
     const n = rows.length, up = rows.filter((r) => r.state === 'up' || r.state === 'recover').length, dn = rows.filter((r) => r.state === 'down').length;
     const ix = d.index && d.index.length > 25 ? { d1: ret(d.index, 1), w1: ret(d.index, 5), m1: ret(d.index, 21), m3: ret(d.index, 63) } : null;
     const mean = { d1: avg(rows.map((r) => r.d1)), w1: avg(rows.map((r) => r.w1)), m1: avg(rows.map((r) => r.m1)), m3: avg(rows.map((r) => r.m3)), score: Math.round(avg(rows.map((r) => r.score))) };
-    const held = rows.filter((x) => x.hold);
-    const r = { held: held, rows: rows, missing: missing, extra: Math.max(0, d.items.length - MAX), ix: ix, mean: mean, up: up, down: dn, date: Math.max.apply(null, rows.map((x) => x.date)), created: d.created };
+    const held = rows.filter((x) => x.hold), since = rows.filter((x) => x.since).sort((a, b) => b.since.g - a.since.g);
+    const r = { since: since, held: held, rows: rows, missing: missing, extra: Math.max(0, d.items.length - MAX), ix: ix, mean: mean, up: up, down: dn, date: Math.max.apply(null, rows.map((x) => x.date)), created: d.created };
     r.text = text(r);
     return r;
   }
@@ -59,6 +61,11 @@ window.VST = window.VST || {};
       const near = r.held.filter((x) => x.hold.stop && Math.abs(x.close / x.hold.stop - 1) <= 0.03).map((x) => x.symbol);
       o.push('Đang nắm ' + r.held.length + ' mã, lãi lỗ tạm tính ' + (pnl > 0 ? '+' : pnl < 0 ? '−' : '') + nf(Math.abs(pnl) / 1e6, 2) + ' triệu đồng sau phí' +
         (under.length ? ', ' + join(under) + ' dưới giá vốn' : '') + '.' + (near.length ? ' ' + join(near) + ' cách mức cắt lỗ không quá 3%.' : ''));
+    }
+    if (r.since.length >= 2) {
+      const sn = r.since, win = sn.filter((x) => x.since.g >= 0.0005).length, b = sn[0], w = sn[sn.length - 1];
+      o.push('So với giá lúc đưa vào danh mục, ' + win + '/' + sn.length + ' mã đang cao hơn' + (b.since.g >= 0.0005 ? ', tốt nhất ' + b.symbol + ' ' + pc(b.since.g) : '') +
+        (w.since.g <= -0.0005 ? ', kém nhất ' + w.symbol + ' ' + pc(w.since.g) : '') + '.');
     }
     o.push(r.up + '/' + n + ' mã đang trong xu hướng tăng hoặc hồi phục, ' + r.down + ' mã trong xu hướng giảm; điểm kỹ thuật trung bình ' + r.mean.score + '/100.');
     if (r.ix && r.mean.m1 != null) {
@@ -94,6 +101,12 @@ window.VST = window.VST || {};
       '<p class="wnote">Lãi lỗ tạm tính ở giá đóng cửa phiên gần nhất, đã trừ phí và thuế nếu bán hết. Cắt lỗ, chốt lời kèm khoảng cách từ giá hiện tại.</p></section>';
   }
 
+  function sinceTable(rows) {
+    return '<section class="bx"><h2>Từ lúc theo dõi</h2><div class="wscroll"><table class="wt"><thead><tr><th>Mã</th><th>Theo dõi từ</th><th>Giá mốc</th><th>Giá</th><th>Thay đổi</th></tr></thead><tbody>' +
+      rows.map((x) => '<tr><td><b>' + esc(x.symbol) + '</b></td><td class="n">' + esc(x.since.label) + '</td><td class="n">' + nf(x.since.close, 2) + '</td><td class="n">' + nf(x.close, 2) + '</td><td class="n ' + cls(x.since.g) + '">' + pc(x.since.g) + '</td></tr>').join('') +
+      '</tbody></table></div><p class="wnote">Giá mốc là giá tham chiếu ngày thêm mã vào danh mục trên thiết bị này (thêm sau 15:00 thì lấy giá đóng cửa phiên đó). Mã có từ trước khi web ghi ngày thêm không có ở đây.</p></section>';
+  }
+
   function render(r, o) {
     o = o || {};
     const p = (n) => String(n).padStart(2, '0'), dt = (t) => { const d = new Date((t + 7 * 3600) * 1000); return p(d.getUTCDate()) + '/' + p(d.getUTCMonth() + 1) + '/' + d.getUTCFullYear(); };
@@ -109,6 +122,7 @@ window.VST = window.VST || {};
         lv(x.sup, x.supD) + lv(x.res, x.resD) + '<td class="n"><span class="wsc ' + G(x.score).id + '">' + x.score + '</span></td></tr>').join('') +
       sum('Trung bình danh mục', r.mean) + (r.ix ? sum('VN-Index', r.ix) : '') + '</tbody></table></div>' +
       (r.held.length ? heldTable(r.held, lv) : '') +
+      (r.since.length ? sinceTable(r.since) : '') +
       (note.length ? '<section class="bx"><h2>Mã cần chú ý</h2><ul class="wn">' + note.map((x) => '<li><b>' + esc(x.symbol) + '</b> ' + x.tags.map((t) => '<span class="' + t[0] + '">' + esc(t[1]) + '</span>').join(', ') + '</li>').join('') + '</ul></section>' : '') +
       '<footer>Tạo tự động ngày ' + dt(r.created || r.date) + ' theo quy tắc cố định. Điểm kỹ thuật 0–100 gồm xu hướng, động lượng và sức mạnh so với VN-Index. Giá theo nghìn đồng, hỗ trợ và kháng cự kèm khoảng cách tới giá hiện tại.' +
         (r.missing.length ? ' Chưa đủ dữ liệu: ' + esc(r.missing.join(', ')) + '.' : '') + (r.extra ? ' Chỉ xét ' + MAX + ' mã đầu của danh mục.' : '') + ' Chỉ để tham khảo, không phải lời khuyên mua bán.</footer></article>';
