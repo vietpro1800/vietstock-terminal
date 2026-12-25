@@ -287,16 +287,18 @@
   }
 
   // Danh sách cho tab Hôm nay: buy (retest và brk, mã nên xem trước rồi tới mã để sau, trong mỗi nhóm điểm cao trước), watch (sát trần, base, near), chase (nổ mạnh nhất trước), t, scanned.
+  // rank(mã) (js/earnings.js): 0 nên xem trước, 1, 2 xem sau, xếp sau "để sau" và trước điểm.
   // ceil(dòng, nến): true = sát trần, không mua được → chuyển sang theo dõi.
   function picks(pn, data, opts) {
     const o = Object.assign({ max: 10, maxWatch: 5, maxChase: 8 }, opts || {}), rows = [];
     latest(pn, data, o.waiting).forEach(function (r) { rows.push(r); });
     const cmp = function (a, b) { return b.score - a.score || b.f.avgValue - a.f.avgValue || (a.symbol < b.symbol ? -1 : 1); };
+    const rk = o.rank || function () { return 1; }, first = function (a, b) { return (later(a) ? 1 : 0) - (later(b) ? 1 : 0) || rk(a.symbol) - rk(b.symbol); };
     const isCeil = function (r) { return !!o.ceil && o.ceil(r, data.bars[r.symbol]); };
     const buyAll = rows.filter(function (r) { return isBuy(r.kind); });
     const base = rows.filter(function (r) { return r.kind === 'base'; }).sort(cmp);
-    const stuck = buyAll.filter(isCeil), buy = buyAll.filter(function (r) { return stuck.indexOf(r) < 0; }).sort(function (a, b) { return (later(a) ? 1 : 0) - (later(b) ? 1 : 0) || cmp(a, b); });
-    const near = rows.filter(function (r) { return r.kind === 'near'; }).sort(function (a, b) { return (later(a) ? 1 : 0) - (later(b) ? 1 : 0) || b.score - a.score || b.f.avgValue - a.f.avgValue; });
+    const stuck = buyAll.filter(isCeil), buy = buyAll.filter(function (r) { return stuck.indexOf(r) < 0; }).sort(function (a, b) { return first(a, b) || cmp(a, b); });
+    const near = rows.filter(function (r) { return r.kind === 'near'; }).sort(function (a, b) { return first(a, b) || b.score - a.score || b.f.avgValue - a.f.avgValue; });
     const chase = rows.filter(function (r) { return r.kind === 'chase'; }).sort(function (a, b) { return b.f.vr1 - a.f.vr1; });
     let t = 0; rows.forEach(function (r) { if (r.time > t) t = r.time; });
     return { t: t, scanned: rows.length, buy: buy.slice(0, o.max), buyTotal: buy.length, watch: stuck.sort(cmp).map(function (r) { return Object.assign({ stuck: true }, r); }).concat(base, near).slice(0, o.maxWatch),

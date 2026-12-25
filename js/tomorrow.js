@@ -242,7 +242,7 @@
       });
     });
     const late = function (x) { return edge && VST.edge.later(x) ? 1 : 0; };
-    const order = function (a, b) { return late(a) - late(b) || b.score - a.score || b.value - a.value || (a.symbol < b.symbol ? -1 : 1); };
+    const order = function (a, b) { return late(a) - late(b) || (edge && opts && opts.rank ? opts.rank(a.symbol) - opts.rank(b.symbol) : 0) || b.score - a.score || b.value - a.value || (a.symbol < b.symbol ? -1 : 1); };
     return {
       t: t, scanned: scanned,
       groups: groups.map(function (st) {

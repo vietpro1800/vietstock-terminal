@@ -1,0 +1,86 @@
+// Lợi nhuận quý mới nhất đã công bố của mọi mã (VST.earnings): so cùng kỳ năm trước và so với mức tăng của quý liền trước.
+// Nguồn: API finfo VNDirect /v4/financial_statements (báo cáo QUARTER; 23000 = LNST cổ đông công ty mẹ, thiếu thì 23800 = LNST), 6 lệnh cho cả thị trường, nhớ 12 giờ.
+//   load() → Promise<{ MÃ: { q: 'YYYY-MM-DD', a, b, p, o } }> (a quý này, b cùng kỳ, p quý trước, o cùng kỳ quý trước; đồng). Lỗi mạng: bản cũ hoặc {}, không ném lỗi.
+//   info(mã) → { kind, g, gp, a, q } | null; rank(mã) 0 tăng nhanh dần, 1 còn lại, 2 giảm trên 20%; tag(mã) nhãn HTML; text(mã) câu đủ.
+// Đo trên giá thật từ 2014 (tests/strategy-research.js, money=26&earn=1|2|3), chỉ dùng số đã công bố trước ngày mua: xem FACT.
+(function (root) {
+  'use strict';
+  const VST = root.VST = root.VST || {};
+  const URLS = ['https://api-finfo.vndirect.com.vn/v4/financial_statements', 'https://finfo-api.vndirect.com.vn/v4/financial_statements'], KEY = 'vst.earn.v1', TTL = 12 * 3600000;
+  // port: danh mục thử chỉ mua nhóm đó, % mỗi năm [từ 2014, từ 2022] (24 lần bốc); lot: lãi TB mỗi lệnh sau phí; all20: mọi mã, hơn mức chung cùng ngày sau 20 phiên, % và số năm hơn / 13.
+  const FACT = { acc: { port: [22.3, 9.5], lot: [3.88, 0.89], all20: [0.46, 0.30, 11] }, rest: { port: [14.0, 3.9], lot: [2.25, -0.05] }, drop: { port: [1.0, -3.7], lot: [0.83, -0.32], all20: [-0.83, -0.33, 0] } };
+
+  // Ngày cuối của quý cách quý vừa kết thúc k quý (now: ms, giờ VN).
+  function quarter(now, k) {
+    const d = new Date(now + 7 * 3600000), n = d.getUTCFullYear() * 4 + Math.floor(d.getUTCMonth() / 3) - 1 - k;
+    return new Date(Date.UTC(Math.floor(n / 4), (n % 4) * 3 + 3, 0)).toISOString().slice(0, 10);
+  }
+  // rows: { 'ngày cuối quý': { MÃ: lãi } }, qs: các quý mới → cũ (đủ 7 quý, có thể thiếu quý 3). Quý mới nhất có số, chỉ xét hai quý gần nhất.
+  function build(rows, qs) {
+    const out = {}, v = function (i, s) { const m = rows[qs[i]]; return m && m[s] != null ? m[s] : null; };
+    [1, 0].forEach(function (i) { Object.keys(rows[qs[i]] || {}).forEach(function (s) { if (v(i + 4, s) != null) out[s] = { q: qs[i], a: v(i, s), b: v(i + 4, s), p: v(i + 1, s), o: v(i + 5, s) }; }); });
+    return out;
+  }
+  function kindOf(x) {
+    if (!x || x.a == null || x.b == null) return null;
+    const g = x.b > 0 ? x.a / x.b - 1 : null, gp = x.o > 0 && x.p != null ? x.p / x.o - 1 : null;
+    const kind = x.a <= 0 ? 'loss' : g == null ? 'turn' : g < -0.2 ? 'drop' : g < 0 ? 'dip' : gp != null && g > 0 && g > gp ? 'acc' : 'up';
+    return { kind: kind, g: g, gp: gp, a: x.a, q: x.q };
+  }
+
+  let mem = null, busy = null;
+  function read() { try { const o = JSON.parse(localStorage.getItem(KEY)); return o && o.at && o.map ? o : null; } catch (e) { return null; } }
+  async function get(day) {
+    let err;
+    for (const u of URLS) {
+      try {
+        const r = await fetch(u + '?q=' + encodeURIComponent('reportType:QUARTER~itemCode:23000,23800~fiscalDate:' + day) + '&size=6000&fields=code,itemCode,numericValue');
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const j = await r.json(), m = {}, m2 = {}; if (!Array.isArray(j.data)) throw new Error('dữ liệu lạ');
+        j.data.forEach(function (e) { if (/^[A-Z0-9]{3}$/.test(e.code) && isFinite(e.numericValue)) (+e.itemCode === 23000 ? m : m2)[e.code] = Math.round(+e.numericValue / 1e6) * 1e6; });
+        return Object.assign(m2, m);
+      } catch (e) { err = e; }
+    }
+    throw err;
+  }
+  function load() {
+    const now = Date.now(); mem = mem || read();
+    if (mem && now - mem.at < TTL) return Promise.resolve(mem.map);
+    if (busy) return busy;
+    const qs = [0, 1, 2, 3, 4, 5, 6].map(function (k) { return quarter(now, k); }), need = [0, 1, 2, 4, 5, 6];
+    busy = Promise.all(need.map(function (k) { return get(qs[k]); })).then(function (l) {
+      const rows = {}; need.forEach(function (k, i) { rows[qs[k]] = l[i]; });
+      const map = build(rows, qs); if (Object.keys(map).length < 100) throw new Error('thiếu số');
+      mem = { at: now, map: map };
+      try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) { /* đầy bộ nhớ */ }
+      return map;
+    }).catch(function () { return mem ? mem.map : {}; }).then(function (m) { busy = null; return m; });
+    return busy;
+  }
+  const info = function (s) { return kindOf(mem && mem.map[s]); };
+  const rank = function (s) { const x = info(s); return !x ? 1 : x.kind === 'acc' ? 0 : x.kind === 'drop' ? 2 : 1; };
+  const n1 = function (v) { return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + '%'; };
+  const pc = function (v) { return v > 9.99 ? 'hơn 10 lần' : Math.round(Math.abs(v) * 100) + '%'; };
+  const qn = function (q) { return 'Quý ' + Math.ceil(+q.slice(5, 7) / 3) + '/' + q.slice(0, 4); };
+  const ty = function (v) { return Math.abs(v) >= 1e9 ? Math.round(Math.abs(v) / 1e9).toLocaleString('vi-VN') + ' tỷ' : (Math.abs(v) / 1e9).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' tỷ'; };
+
+  function text(s) {
+    const x = info(s); if (!x) return '';
+    if (x.kind === 'loss') return qn(x.q) + ' lỗ ' + ty(x.a) + '.';
+    if (x.kind === 'turn') return qn(x.q) + ' lãi ' + ty(x.a) + ', cùng kỳ lỗ.';
+    return qn(x.q) + ' lãi ' + ty(x.a) + ', ' + (x.g < 0 ? 'giảm ' : 'tăng ') + pc(x.g) + ' so cùng kỳ' + (x.gp == null ? '' : x.kind === 'acc' ? ', nhanh hơn quý trước (' + (x.gp < 0 ? 'giảm ' : 'tăng ') + pc(x.gp) + ')' : x.kind === 'up' ? ', chậm hơn quý trước (tăng ' + pc(x.gp) + ')' : '') + '.';
+  }
+  function fact(k) {
+    const f = k === 'acc' ? FACT.acc : k === 'drop' ? FACT.drop : FACT.rest;
+    return k === 'acc' ? 'Đo từ 2022: chỉ mua mã lãi quý tăng nhanh dần thì ' + n1(f.port[1]) + ' mỗi năm, các điểm mua còn lại ' + n1(FACT.rest.port[1]) + '; tốt hơn ở 10/13 năm.'
+      : k === 'drop' ? 'Đo từ 2022: chỉ mua mã lãi quý giảm trên 20% thì ' + n1(f.port[1]) + ' mỗi năm; tính trên mọi mã, nhóm này kém mức chung cả 13/13 năm.' : '';
+  }
+  // Nhãn trong danh sách: chỉ gắn nhóm có khác biệt khi đo.
+  function tag(s) {
+    const x = info(s), esc = VST.escapeHtml; if (!x || ['acc', 'drop', 'loss'].indexOf(x.kind) < 0) return '';
+    return ' <span class="dly-tag ' + (x.kind === 'acc' ? 'dly-buy' : x.kind === 'drop' ? 'dly-warn' : '') + '" title="' + esc(text(s) + ' ' + fact(x.kind)) + '">' + (x.kind === 'acc' ? 'Lãi quý tăng nhanh dần' : x.kind === 'drop' ? 'Lãi quý giảm ' + pc(x.g) : 'Quý gần nhất lỗ') + '</span>';
+  }
+  // Chờ tải tối đa ms (mặc định 4 giây) rồi đi tiếp, để danh sách mã không bị chậm theo.
+  const ready = function (ms) { return Promise.race([load(), new Promise(function (ok) { setTimeout(ok, ms || 4000); })]); };
+  VST.earnings = { ready: ready, load: load, info: info, rank: rank, tag: tag, text: text, fact: fact, build: build, kindOf: kindOf, quarter: quarter, FACT: FACT };
+})(typeof window !== 'undefined' ? window : globalThis);
