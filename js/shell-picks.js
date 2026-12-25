@@ -55,7 +55,7 @@
     const pk = E.picks(m.pn, m.data, { max: 10, ceil: function (r, b) { const q = D.metricsAt(b, r.i, X.exchangeOf(r.symbol)); return !!q && q.nearCeil; } });
     // Dữ liệu chưa có nến của phiên hôm nay (nguồn chậm): để lượt sau thử lại.
     const day = new Date(pk.t * 1000 + VN).toISOString().slice(0, 10); if (day !== sl.key.slice(0, 10)) throw new Error('chưa có phiên hôm nay');
-    texts(sl.id, pk.buy, sellList(E, holds, E.latest(m.pn, m.data), m.bars), new Date(Date.now() + VN).toISOString().slice(11, 16)).forEach(function (t) { VST.shellAlerts.notify(t, null, 'quant?tab=daily'); });
+    texts(sl.id, pk.buy, sellList(E, holds, E.latest(m.pn, m.data, function () { return true; }), m.bars), new Date(Date.now() + VN).toISOString().slice(11, 16)).forEach(function (t) { VST.shellAlerts.notify(t, null, 'quant?tab=daily'); });
   }
   function tick() {
     if (busy || !VST.marketClock || !VST.shell || !VST.shell.can || !VST.shell.can('quant')) return;
