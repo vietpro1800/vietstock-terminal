@@ -73,6 +73,12 @@
 
     // Tải sẵn tin tức ngay khi vào web (bộ nhớ đệm chung, xem VST.preloadNews trong data.js) — chờ trang đầu tiên nạp xong.
     setTimeout(function () { VST.preloadNews({ newsDays: 7 }); }, 1500);
+    // Máy chưa có bản lưu nào của trang Vĩ mô (máy mới, vừa xóa dữ liệu web): lấy sẵn một lượt từ kho dùng chung để lần đầu mở trang cũng có ngay.
+    setTimeout(function () {
+      if (!VST.auth.canOpen(ctx.profile, 'macro')) return;
+      const m = new VST.MacroSource();
+      if (!m.lastAt(['ff', 'imf'])) m.pull();
+    }, 4000);
     VST.theme.onChange(renderThemeButton);
     renderThemeButton();
     setupSplit();

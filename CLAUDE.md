@@ -548,9 +548,16 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     miễn phí), `annualCell`, `TOPICS`/`mergeNews` (gắn chủ đề tin, bỏ trùng), `nextMeetings`. `js/macro-page.js` — logic `macro.html` (ô chỉ số DXY,
     USD/VND, lợi suất Mỹ 10 năm, Brent, vàng; lịch họp Fed/ECB; lịch tuần có đếm ngược; tin theo chủ đề; bảng 8 nước; khối Việt Nam; hộp biểu đồ SVG
     lịch sử: dòng tóm tắt kỳ mới nhất / kỳ trước / cao – thấp (`seriesSummary`, bỏ phần dự báo), ô `#mc-dlg-cmp` "So sánh với…" thêm tối đa 2 biểu đồ đã mở trong phiên (mỗi đường một thang, thang đường so sánh đầu ở trục phải, `valueAt` cho hộp giá trị), nút `#mc-dlg-csv` "Tải CSV" mọi chuỗi đang vẽ (`seriesCsv`)); khối **Thị trường tài chính Việt Nam** (`.mc-vnf`, lớp CSS `mc-vnf-`, trong chế độ Việt Nam): bảng tỷ giá Vietcombank 12 ngoại tệ (hàm thuần `VST.macro.vcbRows`: mua tiền mặt / chuyển khoản / bán, chênh mua bán %) + lãi suất cho vay / huy động / chênh lệch / thực theo năm của World Bank (`FR.INR.*`, bấm → hộp biểu đồ), ghi nguồn; tỷ giá trung tâm NHNN, lãi suất liên ngân hàng, lợi suất TPCP 10 năm chưa có nguồn miễn phí đọc được từ trình duyệt nên để trống; lọc lưu `localStorage` `vst.macro.v1`; cấu hình (feed tin, lịch họp NHTW theo UTC — cập nhật mỗi năm) ở `VST.config.macro`; lớp CSS tiền tố `mc-`.
-    Dữ liệu: `VST.MacroSource` (`data.js`) qua edge function `vst-macro` (gửi access token + publishable key), lỗi thì gọi thẳng nguồn có CORS (IMF,
-    World Bank, Frankfurter) hoặc qua proxy công khai; bộ nhớ đệm chung khung + `localStorage` `vst.macro.cache.v1` theo thời hạn từng nguồn, nguồn lỗi
-    mà còn bản cũ thì dùng bản cũ. Kiểm thử: `node tests/macro.test.js`.
+    **Mở trang là có số ngay**: `loadAll(saved)` vẽ bản lưu trên máy (`new MacroSource({ cacheOnly: true })`, không gọi mạng) → `sync()` = `src.pull()` hỏi kho dùng chung
+    `macro_store` một lượt (RPC `macro_pull`, gửi phiên bản đang có, chỉ nhận nội dung đổi) → `loadAll(src)` gọi nguồn cho phần kho không có. Đang mở trang thì hỏi kho mỗi `macro.pullMs` (1 phút),
+    chỉ vẽ lại khối có nguồn đổi (`BLOCKS`). Vẽ qua `paint(el, html, opt)`: nội dung không đổi thì không đụng, giữ dòng đang đọc và tiêu điểm bàn phím; `settle()` gắn chấm `.mc-upd` cho số vừa đổi
+    (rê chuột xem giờ và số trước), tin chưa có ở lần xem trước có nhãn `.mc-newtag` "Mới"; giờ cập nhật từng khối ở `.mc-at` (`showTimes`). Khung (`shell.js`) gọi `pull()` sẵn nếu máy chưa có bản lưu nào.
+    Dữ liệu: `VST.MacroSource` (`data.js`): `plan(src, params)` → khóa không có mốc `from` (FRED, BIS 12 năm, ECB 5 năm tính từ 1/1, mỗi chuỗi một bản, hàm đọc tự cắt theo mốc trang hỏi; IMF / BIS luôn hỏi đủ
+    `VST.macro.IMF_CODES` / `BIS_AREAS`); bản trên máy `localStorage` `vst.macro.cache.v2` (`{ at, ver, body }`, đầy thì bỏ tin trước) đọc một lần, giữ chung khung (`__vstMacroStore`); `storeAlive()` (vừa hỏi được kho
+    và kho có dòng mới trong 40 phút) thì `get` dùng luôn bản của kho dù nguồn đang lỗi; kho hỏng thì như trước: edge function `vst-macro` (access token + publishable key), rồi gọi thẳng nguồn có CORS (IMF,
+    World Bank, Frankfurter) hoặc proxy công khai, nguồn lỗi mà còn bản cũ thì dùng bản cũ. Các dòng trang luôn cần: `VST.macro.storeSeeds(cfg)`, ghi sẵn trong mục 11b `supabase/schema.sql` (kiểm thử so hai bên).
+    Kiểm thử: `node tests/macro.test.js`, `node tests/macro-store.test.js`, `node tests/macro-page.test.js` (trang thật với kho giả `tests/macro-sample.js`); xem thử không cần đăng nhập: `tests/macro-preview.html`
+    (`?w=390&theme=light&h=vn&net=off`, góc dưới ghi mili giây từng khối có số).
     Nút **Thế giới / Việt Nam** (`#mc-view`, lưu `localStorage` `vst.macro.view`, `macro.html#vn` mở thẳng) đổi `data-view` của `main.mc`; khối Việt Nam là
     các `section.vn-sec` (lớp CSS tiền tố `vn-`), chỉ khởi chạy khi mở lần đầu.
   - `js/forex.js` — trang **Forex & Vàng** thuần (`VST.forex`): bảng tỷ giá "theo USD" (1 USD = r[CCY], `rate('EURUSD', r)` = r.USD/r.EUR, XAU = ounce/USD), `GROUPS`/`PAIRS` (Chính, Chéo, Châu Á & mới nổi, Bắc Âu), `decimals`, `pip` (yên 0,01, vàng 0,1),
@@ -647,8 +654,9 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     các **ước tính bằng công thức** (ghi rõ "ước tính" trên trang): `holt`/`forecastSeries` (Holt giảm dần xu hướng, khoảng 80%), `cpiNext` (CPI tháng tới
     theo hiệu ứng nền), `scenario` (giá dầu/tỷ giá → CPI, tham số giả định `SCENARIO_DEFAULTS`), `cycle` (Nhiệt kế kinh tế, trước gọi là đèn chu kỳ, mốc CPI giả định 4,5%).
     Kiểm thử: `node tests/macro-vn.test.js`. `js/macro-vn-page.js` — giao diện khối Việt Nam (`VST.macroVnPage.start(ctx, { openChart })`): đọc
-    `vn_macro` theo trang 1000 dòng; tài khoản **admin** mở khối này thì trình duyệt gọi `vst-macro?src=vnlist` rồi `src=vnfile` từng file còn thiếu
-    (mới nhất trước) để nạp số liệu Tổng cục Thống kê vào bảng. Số không có nguồn (PMI, đóng góp từng nhóm vào CPI, thị trường EU/ASEAN/Hàn/Nhật,
+    vẽ ngay bản lưu `localStorage` `vst.macro.vn.v1`, rồi RPC `vn_macro_pack(p_since)` lấy phần đổi sau bản đó (lần đầu cả bảng, một lượt gọi; máy chủ chưa có hàm thì đọc bảng theo trang 1000 dòng).
+    Bảng do lịch của máy chủ tự nạp từ Tổng cục Thống kê (dòng `vn?` của kho, 6 giờ xem một lần); lịch đó quá 2 ngày không chạy thì tài khoản **admin** mở khối này trình duyệt gọi
+    `vst-macro?src=vnlist` rồi `src=vnfile` từng file còn thiếu (mới nhất trước) như trước. Số không có nguồn (PMI, đóng góp từng nhóm vào CPI, thị trường EU/ASEAN/Hàn/Nhật,
     tín dụng tháng) để trống kèm ghi chú, không tự đặt số.
   - `js/consult.js` — phân tích mã kiểu hội chẩn thuần (`VST.consult.analyze(bars, cfg)` → 6 thẻ điểm 0–1: QUÉT, KỸ THUẬT,
     HỖ TRỢ/KHÁNG CỰ, BIẾN ĐỘNG, RỦI RO, TỔNG HỢP MUA/THEO DÕI/BÁN theo luật, không bù trừ điểm; công thức ghi trong comment để dùng lại cho backtest).
@@ -849,6 +857,10 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     Excel bằng `npm:xlsx` + lời văn báo cáo, ghi qua RPC `vn_macro_put` bằng access token của admin), `?vncheck=list|1&u=…[&dump=titles|<sheet>]` (không cần
     đăng nhập, chỉ báo số dòng đọc được, `dump` ghi log bố cục để gỡ lỗi). Hàm đọc thuần ở `supabase/functions/vst-macro/vn.ts`
     (kiểm thử `node tests/vn-macro.test.js`, Node 22 tự bỏ kiểu TypeScript). Bảng `vn_macro`, `vn_macro_files`: mục 11 của `supabase/schema.sql`.
+    **Kho dùng chung `macro_store`** (mục 11b `schema.sql`, RLS `has_page('macro')`): `pg_cron` `macro-refresh` 5 phút/lần → `macro_tick()` → `pg_net` POST `?job=refresh` (header `x-macro-job` = mã trong Supabase Vault
+    `macro_job_token`, cơ sở dữ liệu tự sinh, không có trong code, không phải service_role) → `macro_due` nhận dòng tới hạn → hàm lấy nguồn, làm gọn (`store.ts` `slim`), kiểm (`points`, `reject`: rỗng, hỏng, hụt > 30% số thì giữ bản cũ)
+    → `macro_put`. Giãn cách `EVERY`: tin 5 phút, tỷ giá VCB 15 phút, lịch 25 phút, FRED 1 giờ, ECB 3 giờ, BIS 12 giờ, IMF / World Bank 1 ngày, file Tổng cục Thống kê 6 giờ (`vn_macro_put_job`, tối đa 2 file/lượt).
+    Chuỗi lạ có người mở thì `macro_want` ghi tên vào kho (60 ngày không ai mở thì thôi lấy). BIS lỗi thì lấy bản dựng lại hằng tuần của datahub.io (`BIS_MIRROR`). Xem tình trạng: `select key, fetched_at, fails, error from macro_store`.
   - `supabase/functions/vst-val/index.ts` — máy chủ trung gian lịch sử định giá cho thẻ Dải định giá: GET `?symbol=<mã>` → `{ source: 'vietcap', quarterly: [[năm, quý, vốn hóa, số CP, P/E, P/B, P/S, P/CF]] }`
     (Vietcap IQ `company/<mã>/statistics-financial`, RATIO_TTM) hoặc `?symbol=VNINDEX` → `{ daily: { pe, pb: [['YYYY-MM-DD', v]] } }` (`market-watch/index-valuation`, `timeFrame=ALL`);
     `?health=1` không cần đăng nhập (đếm số quý có từng bội số + tên trường Vietcap, không trả số liệu). Đăng nhập + `active` + mục `overview` hoặc `dashboard` (admin mọi mục), CORS như `vst-ticks`, `--no-verify-jwt`, không khóa bí mật, bộ nhớ đệm 6 giờ/mã.

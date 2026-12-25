@@ -1,6 +1,7 @@
 // Tab Vĩ mô → Việt Nam (macro.html): số liệu kinh tế tháng của Việt Nam từ bảng vn_macro (Supabase) và các ước tính.
-// Hàm thuần ở js/macro-vn.js. Số liệu được nạp vào bảng khi tài khoản quản trị mở trang: trình duyệt gọi edge function
-// vst-macro (src=vnlist, src=vnfile) để đọc biểu số liệu hằng tháng của Tổng cục Thống kê; tài khoản thường chỉ đọc bảng.
+// Hàm thuần ở js/macro-vn.js. Mở trang là vẽ ngay bản đã lưu trên máy (localStorage vst.macro.vn.v1), rồi hỏi máy chủ phần đổi sau bản đó
+// (RPC vn_macro_pack). Bảng do lịch của máy chủ tự nạp từ biểu số liệu hằng tháng của Tổng cục Thống kê (6 giờ xem một lần);
+// lịch đó hỏng thì tài khoản quản trị mở trang vẫn tự nạp như trước: gọi edge function vst-macro (src=vnlist, src=vnfile).
 // macro-page.js gọi VST.macroVnPage.start(ctx, { openChart }) sau khi đăng nhập.
 (function () {
   const VST = window.VST = window.VST || {};
@@ -15,7 +16,7 @@
     const mcfg = (VST.config && VST.config.macro) || {};
     const fnUrl = mcfg.url || (sb.url ? sb.url + '/functions/v1/vst-macro' : null);
     const isAdmin = !!(ctx && ctx.profile && ctx.profile.role === 'admin');
-    const state = { st: {}, end: null, months: 24, fc: 'cpi.total.yoy', oil: 0, fx: 0, loaded: false, syncing: false };
+    const state = { st: {}, end: null, months: 24, fc: 'cpi.total.yoy', oil: 0, fx: 0, loaded: false, syncing: false, at: null };
     if (!$('vn-root') || !mv) return;
 
     // ---------- Định dạng ----------
@@ -29,8 +30,33 @@
     const V = function (s, k) { return mv.val(state.st, s, k); };
 
     // ---------- Nạp số liệu từ bảng ----------
+    const LOCAL_KEY = 'vst.macro.vn.v1'; // { at: updated_at mới nhất đã có, s: { chuỗi: { 'YYYY-MM': giá trị } } }
+    function readLocal() {
+      try {
+        const j = JSON.parse(localStorage.getItem(LOCAL_KEY) || 'null');
+        return j && j.at && j.s && typeof j.s === 'object' ? j : null;
+      } catch (e) { return null; }
+    }
+    function useStore(st, at) {
+      state.st = st;
+      state.at = at;
+      state.end = mv.lastPeriod(st);
+      state.loaded = true;
+    }
+
+    // Phần đổi sau bản đang có (lần đầu: cả bảng, một lượt gọi) → true nếu có số mới.
     async function loadStore() {
       if (!client) throw new Error('Chưa kết nối máy chủ.');
+      const r = await client.rpc('vn_macro_pack', { p_since: state.at || null });
+      if (r.error || !r.data || !r.data.s) return loadPages();
+      if (!r.data.at) { state.loaded = true; return false; }
+      useStore(mv.mergeStore(state.st, r.data.s), r.data.at);
+      try { localStorage.setItem(LOCAL_KEY, JSON.stringify({ at: state.at, s: state.st })); } catch (e) { /* đầy: bỏ qua */ }
+      return true;
+    }
+
+    // Đường dự phòng khi máy chủ chưa có vn_macro_pack: đọc bảng theo trang.
+    async function loadPages() {
       const rows = [];
       const size = 1000;
       for (let from = 0; from < 60000; from += size) {
@@ -39,13 +65,17 @@
         rows.push.apply(rows, r.data || []);
         if (!r.data || r.data.length < size) break;
       }
-      state.st = mv.toStore(rows);
-      state.end = mv.lastPeriod(state.st);
-      state.loaded = true;
+      useStore(mv.toStore(rows), null);
+      return true;
     }
 
     function reload() {
-      return loadStore().then(render).catch(function (e) {
+      const was = state.end;
+      return loadStore().then(function (changed) {
+        if (was && state.end && state.end > was) state.newMonth = true; // có tháng mới so với bản lưu
+        if (changed || !state.end) render();
+      }).catch(function (e) {
+        if (state.end) return; // đang có bản lưu thì cứ để đó
         setLine('Không đọc được bảng số liệu Việt Nam' + (e && e.name === 'TypeError' ? ': không kết nối được máy chủ' : '') + '. Thử tải lại trang sau ít phút.', true); // lỗi máy chủ thường là chữ tiếng Anh, không hiện ra
       });
     }
@@ -406,7 +436,7 @@
       if (!state.end) {
         setLine(isAdmin ? 'Bảng số liệu đang trống, đang nạp từ Tổng cục Thống kê…' : 'Chưa có số liệu. Số liệu sẽ có sau khi tài khoản quản trị mở trang này để nạp từ Tổng cục Thống kê.');
       } else if (!state.syncing) {
-        setLine('Số liệu đến tháng ' + mv.parseKey(state.end).m + '/' + mv.parseKey(state.end).y + ' theo báo cáo tình hình kinh tế - xã hội hằng tháng của Tổng cục Thống kê.');
+        setLine((state.newMonth ? 'Vừa có số mới. ' : '') + 'Số liệu đến tháng ' + mv.parseKey(state.end).m + '/' + mv.parseKey(state.end).y + ' theo báo cáo tình hình kinh tế - xã hội hằng tháng của Tổng cục Thống kê.');
       }
       renderTiles();
       renderCycle();
@@ -452,9 +482,13 @@
       });
     });
 
+    const old = readLocal();
+    if (old) useStore(old.s, old.at);
     render();
-    reload().then(function () { if (isAdmin) syncFiles(); });
+    VST.macroVnPage.refresh = reload;
+    const served = hooks && hooks.serverSyncs ? hooks.serverSyncs().catch(function () { return false; }) : Promise.resolve(false);
+    reload().then(function () { return served; }).then(function (ok) { if (isAdmin && !ok) syncFiles(); });
   }
 
-  VST.macroVnPage = { start: start };
+  VST.macroVnPage = { start: start, refresh: function () {} };
 })();

@@ -54,6 +54,15 @@ npx supabase functions deploy vst-macro --project-ref vrotlzkbcedsodbvhbqn --no-
   Lịch Forex Factory đôi khi trả `429` khi bị gọi dồn; hàm và trang đều giữ bản cũ nên vẫn hiện được.
 - Chưa triển khai hoặc lỗi: trang tự gọi thẳng nguồn cho phép CORS (IMF, World Bank, Frankfurter) hoặc qua proxy công khai.
 
+### Kho dùng chung `macro_store` (tự lấy số theo lịch)
+
+- Chạy mục 11b của `supabase/schema.sql` một lần: tạo bảng `macro_store`, bật `pg_cron` + `pg_net`, sinh mã của lịch trong Vault và đặt lịch 5 phút/lần.
+  Triển khai cả 3 file `index.ts`, `store.ts`, `vn.ts`. Mục 11b ghi sẵn địa chỉ dự án trong hàm `macro_tick`: chuyển dự án Supabase thì sửa địa chỉ đó.
+- Mỗi lượt hàm chỉ lấy lại dòng tới hạn (tin 5 phút … IMF, World Bank 1 ngày). Nguồn lỗi, trả rỗng hoặc thiếu số thì giữ bản cũ, thử lại sau 4 phút, rồi giãn dần.
+- Kiểm tra: SQL Editor → `select key, points, fetched_at, fails, error from macro_store order by fetched_at;`
+- Tạm dừng / chạy lại lịch: `select cron.unschedule('macro-refresh');` / `select cron.schedule('macro-refresh', '*/5 * * * *', 'select public.macro_tick()');`
+  (dừng thì trang tự quay về gọi từng nguồn như trước).
+
 ### Số liệu tháng của Việt Nam (khối Việt Nam của trang Vĩ mô)
 
 - Nguồn: biểu số liệu Excel kèm báo cáo tình hình kinh tế - xã hội hằng tháng của Tổng cục Thống kê (nso.gov.vn), miễn phí, công khai.
@@ -62,7 +71,7 @@ npx supabase functions deploy vst-macro --project-ref vrotlzkbcedsodbvhbqn --no-
   thị trường lớn nhất đọc từ lời văn báo cáo).
 - Cần chạy mục 11 của `supabase/schema.sql` (bảng `vn_macro`, `vn_macro_files`, hàm `vn_macro_put` chỉ cho admin). Không cần khóa bí mật:
   hàm ghi bảng bằng chính access token của tài khoản admin đang mở trang.
-- Nạp số liệu: tài khoản admin mở Vĩ mô → Việt Nam, trang tự đọc các file còn thiếu (mỗi file vài giây; lần đầu khoảng 40 tháng).
+- Nạp số liệu: lịch của kho dùng chung (mục trên) tự xem file mới 6 giờ một lần. Lịch hỏng quá 2 ngày thì tài khoản admin mở Vĩ mô → Việt Nam, trang tự đọc các file còn thiếu (mỗi file vài giây; lần đầu khoảng 40 tháng).
   Tài khoản thường chỉ đọc bảng.
 - Kiểm tra: `…/vst-macro?vncheck=list` (danh sách file), `…/vst-macro?vncheck=1&u=<địa chỉ file>&post=<id bài>` (số dòng đọc được).
   File đổi bố cục: thêm `&dump=titles` hoặc `&dump=<tên sheet>` rồi xem log của hàm.

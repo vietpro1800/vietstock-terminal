@@ -915,6 +915,315 @@ create policy "Ai cũng xem được danh sách file nguồn"
   to anon, authenticated
   using (true);
 
+-- 11b. Kho số liệu Vĩ mô dùng chung, tự lấy theo lịch -------------------
+-- macro_store: mỗi dòng là bản mới nhất của một nguồn (lịch kinh tế, FRED, BIS, IMF, World Bank, ECB, Vietcombank, RSS). Trang mở là đọc
+-- được ngay, không phải chờ nguồn; pg_cron gọi hàm vst-macro 5 phút/lần, hàm chỉ lấy lại dòng tới hạn (tin 5 phút … IMF, World Bank 1 ngày).
+-- Nguồn lỗi hoặc trả rỗng thì giữ bản cũ. Mã của lịch do cơ sở dữ liệu tự sinh, nằm trong Vault, chỉ mở được các hàm ở mục này.
+create extension if not exists pg_cron;
+create extension if not exists pg_net with schema extensions;
+
+create table if not exists public.macro_store (
+  key         text primary key check (length(key) between 3 and 600),
+  src         text not null check (src in ('ff', 'fred', 'bis', 'imf', 'wb', 'vcb', 'ecb', 'rss', 'vn')),
+  params      jsonb not null default '{}',
+  body        text check (length(body) <= 1500000),
+  type        text,
+  points      int not null default 0,
+  fetched_at  timestamptz,                         -- lần gần nhất nguồn trả lời tốt
+  changed_at  timestamptz,                         -- lần gần nhất nội dung đổi
+  next_at     timestamptz not null default now(),  -- tới giờ này thì lấy lại
+  fails       int not null default 0,              -- số lần lỗi liên tiếp
+  error       text,
+  seed        boolean not null default false,      -- dòng trang luôn cần; dòng khác thôi lấy sau 60 ngày không ai mở
+  wanted_at   timestamptz not null default now()
+);
+
+comment on table public.macro_store is 'Bản mới nhất của từng nguồn số liệu Vĩ mô, hàm vst-macro tự cập nhật theo lịch (nguồn công khai).';
+
+alter table public.macro_store enable row level security;
+revoke all on public.macro_store from anon, authenticated;
+grant select on public.macro_store to authenticated;
+
+drop policy if exists "Tài khoản hoạt động được đọc kho số liệu vĩ mô" on public.macro_store;
+create policy "Tài khoản hoạt động được đọc kho số liệu vĩ mô"
+  on public.macro_store
+  for select
+  to authenticated
+  using ((select public.has_page('macro')));
+
+-- Khóa của một dòng: nguồn + tham số theo thứ tự chữ cái (giống storeKey trong store.ts và MacroSource.plan trong js/data.js).
+create or replace function public.macro_key(p_src text, p_params jsonb)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select p_src || '?' || coalesce(string_agg(e.key || '=' || e.value, '&' order by e.key collate "C"), '')
+  from jsonb_each_text(coalesce(p_params, '{}'::jsonb)) e
+  where e.key <> 'from';
+$$;
+
+-- Trang gọi một lần là đủ: p_have = { khóa: changed_at (mili giây) đang có trên máy } → mọi dòng, chỉ kèm nội dung khi khác bản trên máy.
+create or replace function public.macro_pull(p_have jsonb default '{}')
+returns jsonb
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'k', q.key, 'f', q.f, 'c', q.c, 'e', q.error is not null,
+      'b', case when (p_have ->> q.key) is distinct from q.c::text then q.body end)), '[]'::jsonb)
+  from (
+    select s.key, s.body, s.error,
+           floor(extract(epoch from s.fetched_at) * 1000)::bigint as f,
+           floor(extract(epoch from s.changed_at) * 1000)::bigint as c
+    from public.macro_store s
+    where s.body is not null
+  ) q;
+$$;
+
+-- Ghi tên một chuỗi chưa có trong kho để lịch tự lấy từ nay về sau (nội dung luôn do hàm vst-macro lấy từ nguồn, không nhận từ người gọi).
+create or replace function public.macro_want(p_src text, p_params jsonb)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.has_page('macro') then
+    raise exception 'Không có quyền.' using errcode = '42501';
+  end if;
+  if p_src not in ('ff', 'fred', 'bis', 'imf', 'wb', 'vcb', 'ecb', 'rss') or jsonb_typeof(p_params) <> 'object'
+     or length(p_params::text) > 800 then
+    raise exception 'Dữ liệu không hợp lệ.' using errcode = '22023';
+  end if;
+  update public.macro_store set wanted_at = now() where key = public.macro_key(p_src, p_params);
+  if found or (select count(*) from public.macro_store) >= 300 then
+    return;
+  end if;
+  insert into public.macro_store (key, src, params)
+  values (public.macro_key(p_src, p_params), p_src, p_params - 'from')
+  on conflict (key) do nothing;
+end;
+$$;
+
+-- Mã của lịch: 64 ký tự ngẫu nhiên, sinh một lần ngay trong cơ sở dữ liệu.
+do $$
+begin
+  if not exists (select 1 from vault.secrets where name = 'macro_job_token') then
+    perform vault.create_secret(encode(extensions.gen_random_bytes(32), 'hex'), 'macro_job_token', 'Mã để lịch pg_cron gọi hàm vst-macro (kho Vĩ mô)');
+  end if;
+end;
+$$;
+
+create or replace function public.macro_job_check(p_token text)
+returns void
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if p_token is null or not exists (select 1 from vault.decrypted_secrets where name = 'macro_job_token' and decrypted_secret = p_token) then
+    raise exception 'Không có quyền.' using errcode = '42501';
+  end if;
+end;
+$$;
+
+-- Nhận các dòng tới hạn (giữ chỗ 4 phút để hai lượt chạy không lấy trùng). Mỗi lượt ít nhất 24 dòng: riêng tin đã 10 dòng / 5 phút.
+create or replace function public.macro_due(p_token text, p_limit int default 12)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  r jsonb;
+begin
+  perform public.macro_job_check(p_token);
+  with d as (
+    select key from public.macro_store
+    where next_at <= now() and (seed or (wanted_at > now() - interval '60 days' and (body is not null or fails < 30)))
+    order by next_at
+    limit least(greatest(coalesce(p_limit, 0), 24), 40)
+    for update skip locked
+  ), u as (
+    update public.macro_store s set next_at = now() + interval '4 minutes'
+    from d where s.key = d.key
+    returning s.key, s.src, s.params, s.points, s.fetched_at, s.fails
+  )
+  select coalesce(jsonb_agg(to_jsonb(u)), '[]'::jsonb) into r from u;
+  return r;
+end;
+$$;
+
+-- Ghi kết quả một dòng. p_error khác null hoặc nội dung rỗng → giữ nguyên bản cũ, chỉ ghi lỗi và giờ thử lại.
+create or replace function public.macro_put(p_token text, p_key text, p_body text, p_type text, p_points int, p_error text, p_next int)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  nxt timestamptz := now() + make_interval(secs => least(greatest(coalesce(p_next, 3600), 60), 172800));
+begin
+  perform public.macro_job_check(p_token);
+  if p_error is not null or coalesce(p_points, 0) <= 0 or coalesce(p_body, '') = '' then
+    update public.macro_store
+    set fails = fails + 1, error = left(coalesce(p_error, 'noi_dung_rong'), 300), next_at = nxt
+    where key = p_key;
+  else
+    update public.macro_store
+    set changed_at = case when body is distinct from p_body then now() else changed_at end,
+        body = p_body, type = p_type, points = p_points, fetched_at = now(), fails = 0, error = null, next_at = nxt
+    where key = p_key;
+  end if;
+end;
+$$;
+
+-- Như vn_macro_put (mục 11) nhưng cho lịch: kiểm mã thay cho tài khoản quản trị; số không đổi thì giữ updated_at để trang chỉ tải phần mới.
+create or replace function public.vn_macro_put_job(p_token text, p_file jsonb, p_rows jsonb)
+returns int
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  n int := 0;
+begin
+  perform public.macro_job_check(p_token);
+  if jsonb_typeof(p_rows) <> 'array' or jsonb_array_length(p_rows) > 3000
+     or coalesce(p_file->>'url', '') not like 'https://www.nso.gov.vn/%' then
+    raise exception 'Dữ liệu không hợp lệ.' using errcode = '22023';
+  end if;
+  insert into public.vn_macro as t (series, period, value, rev, src)
+  select r->>'s', (r->>'p')::date, (r->>'v')::double precision, (r->>'r')::date, p_file->>'url'
+  from jsonb_array_elements(p_rows) r
+  where r->>'v' is not null
+  on conflict (series, period) do update
+    set updated_at = case when t.value is distinct from excluded.value then now() else t.updated_at end,
+        value = excluded.value, rev = excluded.rev, src = excluded.src
+    where excluded.rev >= t.rev;
+  get diagnostics n = row_count;
+  insert into public.vn_macro_files (url, period, uploaded_at, ok, rows, note)
+  values (p_file->>'url', (p_file->>'period')::date, (p_file->>'uploaded_at')::timestamptz,
+          coalesce((p_file->>'ok')::boolean, false), jsonb_array_length(p_rows), left(p_file->>'note', 500))
+  on conflict (url) do update
+    set period = excluded.period, uploaded_at = excluded.uploaded_at, ok = excluded.ok,
+        rows = excluded.rows, note = excluded.note, processed_at = now();
+  return n;
+end;
+$$;
+
+-- Cả bảng vn_macro trong một lượt gọi (thay 10 lượt tải trang 1.000 dòng); p_since = chỉ phần đổi sau lần tải trước.
+create or replace function public.vn_macro_pack(p_since timestamptz default null)
+returns jsonb
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  select jsonb_build_object('at', max(q.mx), 's', coalesce(jsonb_object_agg(q.series, q.vals), '{}'::jsonb))
+  from (
+    select series, max(updated_at) as mx, jsonb_object_agg(to_char(period, 'YYYY-MM'), value) as vals
+    from public.vn_macro
+    where p_since is null or updated_at > p_since
+    group by series
+  ) q;
+$$;
+
+-- Lịch gọi hàm này 5 phút/lần; không có dòng nào tới hạn thì thôi. Chạy ở Seoul như các lượt gọi từ Việt Nam: Google Tin tức (tin Reuters)
+-- từ chối máy chủ Singapore (503).
+create or replace function public.macro_tick()
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if exists (select 1 from public.macro_store where next_at <= now()) then
+    perform net.http_post(
+      url := 'https://vrotlzkbcedsodbvhbqn.supabase.co/functions/v1/vst-macro?job=refresh',
+      body := '{}'::jsonb,
+      headers := jsonb_build_object('Content-Type', 'application/json', 'x-region', 'ap-northeast-2',
+        'x-macro-job', (select decrypted_secret from vault.decrypted_secrets where name = 'macro_job_token')),
+      timeout_milliseconds := 15000);
+  end if;
+end;
+$$;
+
+revoke execute on function public.macro_key(text, jsonb) from public, anon, authenticated;
+revoke execute on function public.macro_job_check(text) from public, anon, authenticated;
+revoke execute on function public.macro_tick() from public, anon, authenticated;
+revoke execute on function public.macro_pull(jsonb) from public, anon;
+revoke execute on function public.macro_want(text, jsonb) from public, anon;
+revoke execute on function public.vn_macro_pack(timestamptz) from public, anon;
+grant execute on function public.macro_pull(jsonb) to authenticated;
+grant execute on function public.macro_want(text, jsonb) to authenticated;
+grant execute on function public.vn_macro_pack(timestamptz) to authenticated;
+-- Ba hàm của lịch: ai gọi cũng phải có mã trong Vault, sai mã là bị từ chối.
+revoke execute on function public.macro_due(text, int) from public, authenticated;
+revoke execute on function public.macro_put(text, text, text, text, int, text, int) from public, authenticated;
+revoke execute on function public.vn_macro_put_job(text, jsonb, jsonb) from public, authenticated;
+grant execute on function public.macro_due(text, int) to anon;
+grant execute on function public.macro_put(text, text, text, text, int, text, int) to anon;
+grant execute on function public.vn_macro_put_job(text, jsonb, jsonb) to anon;
+
+-- Các dòng trang Vĩ mô luôn cần (kiểm thử so với js/macro.js storeSeeds): chuỗi khác tự vào kho khi có người mở.
+insert into public.macro_store (key, src, params, seed)
+select public.macro_key(v.src, v.params), v.src, v.params, true
+from (values
+  ('ff', '{"week":"this"}'::jsonb),
+  ('vcb', '{}'::jsonb),
+  ('ecb', '{}'::jsonb),
+  ('vn', '{}'::jsonb),
+  ('fred', '{"id":"DGS10"}'::jsonb),
+  ('fred', '{"id":"DCOILBRENTEU"}'::jsonb),
+  ('fred', '{"id":"CPIAUCNS"}'::jsonb),
+  ('fred', '{"id":"CPIAUCSL"}'::jsonb),
+  ('fred', '{"id":"CPILFESL"}'::jsonb),
+  ('fred', '{"id":"CPILFENS"}'::jsonb),
+  ('fred', '{"id":"PPIFIS"}'::jsonb),
+  ('fred', '{"id":"PCEPILFE"}'::jsonb),
+  ('fred', '{"id":"UNRATE"}'::jsonb),
+  ('fred', '{"id":"PAYEMS"}'::jsonb),
+  ('fred', '{"id":"RSAFS"}'::jsonb),
+  ('fred', '{"id":"A191RL1Q225SBEA"}'::jsonb),
+  ('fred', '{"id":"ICSA"}'::jsonb),
+  ('fred', '{"id":"DFEDTARU"}'::jsonb),
+  ('bis', '{"areas":"US CN XM JP KR GB IN AU CA CH NZ"}'::jsonb),
+  ('imf', '{"ind":"NGDP_RPCH","c":"USA,CHN,EURO,JPN,KOR,GBR,IND,VNM,AUS,CAN,CHE,NZL"}'::jsonb),
+  ('imf', '{"ind":"PCPIPCH","c":"USA,CHN,EURO,JPN,KOR,GBR,IND,VNM,AUS,CAN,CHE,NZL"}'::jsonb),
+  ('imf', '{"ind":"LUR","c":"USA,CHN,EURO,JPN,KOR,GBR,IND,VNM,AUS,CAN,CHE,NZL"}'::jsonb),
+  ('wb', '{"ind":"NE.RSB.GNFS.ZS","c":"USA;CHN;EMU;JPN;KOR;GBR;IND;VNM","n":"15"}'::jsonb),
+  ('imf', '{"ind":"GGXWDG_NGDP","c":"USA,CHN,EURO,JPN,KOR,GBR,IND,VNM,AUS,CAN,CHE,NZL"}'::jsonb),
+  ('wb', '{"ind":"NE.EXP.GNFS.CD","c":"VNM","n":"15"}'::jsonb),
+  ('wb', '{"ind":"NE.IMP.GNFS.CD","c":"VNM","n":"15"}'::jsonb),
+  ('wb', '{"ind":"BX.KLT.DINV.CD.WD","c":"VNM","n":"15"}'::jsonb),
+  ('wb', '{"ind":"FS.AST.PRVT.GD.ZS","c":"VNM","n":"15"}'::jsonb),
+  ('wb', '{"ind":"NY.GDP.MKTP.KD.ZG","c":"VNM","n":"15"}'::jsonb),
+  ('wb', '{"ind":"PA.NUS.FCRF","c":"VNM","n":"15"}'::jsonb),
+  ('wb', '{"ind":"FR.INR.LEND","c":"VNM","n":"20"}'::jsonb),
+  ('wb', '{"ind":"FR.INR.DPST","c":"VNM","n":"20"}'::jsonb),
+  ('wb', '{"ind":"FR.INR.LNDP","c":"VNM","n":"20"}'::jsonb),
+  ('wb', '{"ind":"FR.INR.RINR","c":"VNM","n":"20"}'::jsonb),
+  ('rss', '{"u":"https://feeds.bloomberg.com/economics/news.rss"}'::jsonb),
+  ('rss', '{"u":"https://news.google.com/rss/search?q=when:2d+site:reuters.com+economy&hl=en-US&gl=US&ceid=US:en"}'::jsonb),
+  ('rss', '{"u":"https://www.cnbc.com/id/20910258/device/rss/rss.html"}'::jsonb),
+  ('rss', '{"u":"https://www.investing.com/rss/news_14.rss"}'::jsonb),
+  ('rss', '{"u":"https://www.federalreserve.gov/feeds/press_all.xml"}'::jsonb),
+  ('rss', '{"u":"https://www.ecb.europa.eu/rss/press.html"}'::jsonb),
+  ('rss', '{"u":"https://cafef.vn/vi-mo-dau-tu.rss"}'::jsonb),
+  ('rss', '{"u":"https://cafef.vn/tai-chinh-quoc-te.rss"}'::jsonb),
+  ('rss', '{"u":"https://vietstock.vn/761/kinh-te/vi-mo.rss"}'::jsonb),
+  ('rss', '{"u":"https://vneconomy.vn/the-gioi.rss"}'::jsonb)
+) v(src, params)
+on conflict (key) do update set seed = true;
+
+select cron.schedule('macro-refresh', '*/5 * * * *', 'select public.macro_tick()');
+select cron.schedule('macro-refresh-log', '17 20 * * *', $$delete from cron.job_run_details where end_time < now() - interval '7 days'$$);
+
 -- 12. File FiinPro của trang Xếp hạng cơ bản (powerrank.html) ---------
 -- Bucket Storage riêng tư "powerrank": chỉ admin đọc/ghi. Trang lưu bộ file nạp gần nhất
 -- (files/<thời điểm>-<số>.<đuôi>) + manifest.json (tên file gốc, thời điểm lưu) để lần sau tự nạp lại,

@@ -629,6 +629,31 @@
     return out;
   }
 
+  // ---------- Kho số liệu dùng chung ----------
+  // Mọi trang hỏi IMF / BIS bằng cùng một danh sách nước → kho (macro_store) chỉ có một dòng cho mỗi chỉ tiêu.
+  const IMF_CODES = COUNTRIES.map(function (c) { return c.imf; });
+  const BIS_AREAS = COUNTRIES.filter(function (c) { return c.bis; }).map(function (c) { return c.bis; });
+  const VN_WB = { 15: ['NE.EXP.GNFS.CD', 'NE.IMP.GNFS.CD', 'BX.KLT.DINV.CD.WD', 'FS.AST.PRVT.GD.ZS', 'NY.GDP.MKTP.KD.ZG', 'PA.NUS.FCRF'],
+    20: ['FR.INR.LEND', 'FR.INR.DPST', 'FR.INR.LNDP', 'FR.INR.RINR'] };
+
+  // Các dòng trang Vĩ mô luôn cần → [{ src, params }] (không có from). supabase/schema.sql mục 11b ghi sẵn đúng danh sách này; đổi nguồn tin,
+  // chỉ tiêu, nước ở đây thì chuỗi mới tự vào kho khi có người mở (macro_want), hoặc thêm vào schema.sql để có sẵn ngay (kiểm thử nhắc).
+  function storeSeeds(cfg) {
+    const out = [{ src: 'ff', params: { week: 'this' } }, { src: 'vcb', params: {} }, { src: 'ecb', params: {} }, { src: 'vn', params: {} }];
+    const fred = ['DGS10', 'DCOILBRENTEU', 'CPIAUCNS'].concat(US_ACTUALS.map(function (a) { return a.id; }));
+    fred.filter(function (id, i) { return fred.indexOf(id) === i; }).forEach(function (id) { out.push({ src: 'fred', params: { id: id } }); });
+    out.push({ src: 'bis', params: { areas: BIS_AREAS.join(' ') } });
+    const wbCodes = TABLE_COUNTRIES.map(function (id) { return BY_ID[id].wb; }).join(';');
+    INDICATORS.forEach(function (ind) {
+      if (ind.src === 'imf') out.push({ src: 'imf', params: { ind: ind.ind, c: IMF_CODES.join(',') } });
+      if (ind.src === 'wb') out.push({ src: 'wb', params: { ind: ind.ind, c: wbCodes, n: '15' } });
+    });
+    Object.keys(VN_WB).forEach(function (n) { VN_WB[n].forEach(function (id) { out.push({ src: 'wb', params: { ind: id, c: 'VNM', n: n } }); }); });
+    const seen = {};
+    ((cfg && cfg.newsFeeds) || []).forEach(function (f) { if (!seen[f.url]) { seen[f.url] = 1; out.push({ src: 'rss', params: { u: f.url } }); } });
+    return out;
+  }
+
   // ---------- Hộp biểu đồ: tóm tắt, so sánh, CSV ----------
   // seriesSummary([[t, v]…]) → { last, prev, chg, pct, lastT, prevT, hi, lo, hiT, loT, n } (kỳ mới nhất so với kỳ ngay trước; null nếu rỗng).
   function seriesSummary(s) {
@@ -716,5 +741,6 @@
     usActualSpec: usActualSpec, usActual: usActual, historyFor: historyFor, annualCell: annualCell, seriesCell: seriesCell,
     topicsOf: topicsOf, mergeNews: mergeNews, ago: ago, nextMeetings: nextMeetings,
     seriesSummary: seriesSummary, valueAt: valueAt, seriesCsv: seriesCsv, toIcs: toIcs,
+    IMF_CODES: IMF_CODES, BIS_AREAS: BIS_AREAS, storeSeeds: storeSeeds,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
