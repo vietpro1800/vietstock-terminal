@@ -1,4 +1,4 @@
-// Nghiên cứu điểm mua trên giá thật (nạp cùng tests/strategy-audit.html, chế độ feat | model | rule | score | cond | edge | short | wf). Không nạp ở trang nào của web.
+// Nghiên cứu điểm mua trên giá thật (nạp cùng tests/strategy-audit.html, chế độ feat | model | rule | score | cond | edge | short | wf | entry | mkt). Không nạp ở trang nào của web.
 // feat: mỗi đặc điểm của mã cuối phiên i xếp hạng trong ngày, chia 10 nhóm, đo mức hơn rổ sau N phiên (mua mở cửa phiên sau) ở hai giai đoạn.
 // model: hồi quy ridge trên thứ hạng trong ngày, học các năm trước rồi chấm năm sau (không nhìn trước), xem top K mỗi phiên lãi thật bao nhiêu.
 (function (root) {
@@ -421,6 +421,89 @@
       await tick();
     }
     T.forEach((l, j) => { const c = [0, 1, 2, 3].map((k) => [].concat(...l.map((o) => o[k]))); log((j ? 'Từ 2022' : 'Trước 2022') + ': ' + c[0].length + ' lần, hơn mức chung ' + pc(mean(c[0])) + '/' + pc(mean(c[1])) + ', lãi thật sau phí ' + pc(mean(c[2])) + '/' + pc(mean(c[3])) + ', năm hơn ' + l.filter((o) => mean(o[0]) > 0).length + '/' + l.length); });
+  };
+  // Cách vào lệnh: cùng một điểm mua nhưng mua lúc mở cửa, đóng cửa phiên sau, hay đặt lệnh chờ thấp hơn giá đóng cửa phiên tín hiệu. Lãi thật sau phí khi bán ở giá đóng cửa sau 3 / 5 / 10 phiên.
+  M.entry = async function (P, opts, log, tick) {
+    const E = VST.edge, H = [2, 4, 9], bars = {}; P.syms.forEach((s) => { bars[s] = P.S[s].bars; });
+    const pn = E.panel({ symbols: P.syms, bars: bars }, (s) => P.S[s].sector, { sessions: 5000 });
+    await tick();
+    const G = {}, cutD = opts.cut / 86400;
+    const WAYS = [['a mở cửa', (b, k) => b[k].open], ['b đóng cửa', (b, k) => b[k].close], ['c chờ 0%', 0], ['d chờ −1%', 0.01], ['e chờ −2%', 0.02], ['f chờ −3%', 0.03], ['g mở cửa, bỏ nếu cao hơn 0,5%', (b, k) => (b[k].open <= b[k - 1].close * 1.005 ? b[k].open : null)], ['h chờ −1% trong 3 phiên', -1]];
+    for (const d of pn.days) {
+      if (d * 86400 < opts.from) continue;
+      pn.at.get(d).forEach((r) => {
+        const x = P.S[r.symbol], b = x.bars, f = r.f, k = r.i + 1, names = [];
+        if (r.kind === 'retest') { names.push('1 kiểm lại'); if (f.r1 < 0) names.push('2 kiểm lại, phiên giảm'); if (f.r1 <= -0.02) names.push('3 kiểm lại, phiên giảm ≥2%'); if (r.score >= 90 && f.r1 < 0.01) names.push('4 kiểm lại, điểm≥90, phiên tăng <1%'); }
+        if (r.kind === 'base') names.push('5 vượt đỉnh từ nền êm');
+        if (r.score >= 80) [0.04, 0.05, 0.06, 0.07, 0.08, 0.1].forEach((q) => { if (f.r3 <= -q) names.push('6 điểm≥80, 3 phiên giảm ≥' + Math.round(q * 100) + '%'); });
+        if (r.score >= 70 && f.r3 <= -0.06) names.push('7 điểm≥70, 3 phiên giảm ≥6%'); if (r.score >= 90 && f.r3 <= -0.06) names.push('7 điểm≥90, 3 phiên giảm ≥6%');
+        if (r.score < 50 && f.r3 <= -0.06) names.push('8 điểm<50, 3 phiên giảm ≥6%');
+        if (!names.length || k + 12 >= b.length) return;
+        for (let j = k; j <= k + 11; j++) if (Math.abs(b[j].close / b[j - 1].close - 1) > 0.25) return;
+        const bn = A.band(x.ex, b[k].time), c0 = b[k - 1].close;
+        WAYS.forEach((w) => {
+          let px = null, at = k;
+          if (w[1] === -1) { for (let j = k; j < k + 3 && px == null; j++) if (b[j].low < c0 * 0.99) { px = Math.min(b[j].open, c0 * 0.99); at = j; } }
+          else if (typeof w[1] === 'number') { const lim = c0 * (1 - w[1]); if (b[k].low < lim * (w[1] ? 1 : 1.0001)) px = Math.min(b[k].open, lim); }
+          else { px = w[1](b, k); if (px != null && px >= c0 * (1 + bn) * 0.995) px = null; }
+          const o = P.O.get(day(b[at].time)), v = px == null ? null : H.map((h) => b[at + h].close / px - 1.006);
+          const e = v && H.map((h, i) => v[i] + 0.006 - (P.C.get(day(b[at + h].time)) / o - 1));
+          names.forEach((n) => { const g = G[n + ' · ' + w[0]] = G[n + ' · ' + w[0]] || []; g.push([d, v, e]); });
+        });
+      });
+      if (d % 40 === 0) await tick();
+    }
+    log('ô: số tín hiệu, tỷ lệ khớp | lãi thật sau phí 3/5/10 phiên (t theo tuần của 5 phiên), tỷ lệ lãi 5 phiên, hơn mức chung 3/5/10 | nửa sau | số năm lãi thật > 0 (5 phiên)');
+    Object.keys(G).sort().forEach((k) => {
+      const yr = {}, out = [0, 1].map((p) => {
+        const all = G[k].filter((q) => (q[0] >= cutD ? 1 : 0) === p), l = all.filter((q) => q[1]), w = new Map(); if (!l.length) return '0';
+        l.forEach((q) => { const z = Math.floor((q[0] + 3) / 7); if (!w.has(z)) w.set(z, []); w.get(z).push(q[1][1]); const y = new Date(q[0] * 86400000).getUTCFullYear(); (yr[y] = yr[y] || []).push(q[1][1]); });
+        const m = (z) => H.map((_, i) => pc(mean(l.map((q) => q[z][i])))).join('/');
+        return all.length + ' ' + Math.round(100 * l.length / all.length) + '% » ' + m(1) + ' t' + f1(A.tstat(Array.from(w.values()).map(mean))) + ' ' + Math.round(100 * l.filter((q) => q[1][1] > 0).length / l.length) + '% a' + m(2) + ' ' + w.size + 'tuần';
+      });
+      log(k + ' | ' + out.join(' | ') + ' | ' + Object.keys(yr).filter((y) => mean(yr[y]) > 0).length + '/' + Object.keys(yr).length);
+    });
+  };
+
+  // Lúc nào nên mua: chia theo trạng thái chung của thị trường cuối phiên, đo lãi thật sau phí của điểm mua và của cả rổ sau 5 / 10 / 20 phiên (mỗi phiên một số, t gom theo tháng).
+  M.mkt = async function (P, opts, log, tick) {
+    const E = VST.edge, H = [4, 9, 19], ind = VST.indicators, bars = {}; P.syms.forEach((s) => { bars[s] = P.S[s].bars; });
+    const pn = E.panel({ symbols: P.syms, bars: bars }, (s) => P.S[s].sector, { sessions: 5000 });
+    await tick();
+    const a50 = new Map(), a20 = new Map(), nh = new Map(), nl = new Map(), add = (m, d, v) => { const q = m.get(d) || [0, 0]; q[0]++; if (v) q[1]++; m.set(d, q); };
+    P.syms.forEach((s) => { const x = P.S[s], c = x.bars.map((q) => q.close), m50 = ind.sma(c, 50), m20 = ind.sma(c, 20), h = ind.highest(c, 60), l = ind.lowest(c, 60); for (let i = 60; i < c.length; i++) if (x.ok[i]) { const d = E.vnDay(x.bars[i].time); add(a50, d, c[i] > m50[i]); add(a20, d, c[i] > m20[i]); add(nh, d, c[i] >= h[i]); add(nl, d, c[i] <= l[i]); } });
+    const rt = (m, d) => { const q = m.get(d); return q && q[0] >= 20 ? q[1] / q[0] : null; };
+    const bd = P.days, eq = bd.map((d) => P.C.get(d)), e20 = ind.sma(eq, 20), e50 = ind.sma(eq, 50), e100 = ind.sma(eq, 100), pos = new Map(bd.map((d, i) => [d, i]));
+    const ic = P.index.map((b) => b.close), ix = new Map(P.index.map((b, i) => [E.vnDay(b.time), i])), i20 = ind.sma(ic, 20), i50 = ind.sma(ic, 50), i100 = ind.sma(ic, 100), i200 = ind.sma(ic, 200);
+    const G = {}, put = (k, d, v) => { (G[k] = G[k] || []).push([d, v]); }, cutD = opts.cut / 86400;
+    const cut = (v, a) => { for (let i = 0; i < a.length; i++) if (v < a[i]) return i + ' <' + Math.round(a[i] * 1000) / 10 + '%'; return a.length + ' ≥' + Math.round(a[a.length - 1] * 1000) / 10 + '%'; };
+    for (const d of pn.days) {
+      if (d * 86400 < opts.from) continue;
+      const i = pos.get(d); if (i == null || i < 100 || i + 20 >= bd.length) continue;
+      const net = (r, h) => { const b = P.S[r.symbol].bars, k = r.i + 1; return k + h < b.length && b[k].open > 0 ? b[k + h].close / b[k].open - 1.006 : null; };
+      const buys = Array.from(pn.at.get(d).values()).filter((r) => r.kind === 'retest' && r.score >= 80);
+      const v = [H.map((h) => mean(buys.map((r) => net(r, h)).filter((q) => q != null && Math.abs(q) < 1))), H.map((h) => P.C.get(bd[i + 1 + h]) / P.O.get(bd[i + 1]) - 1.006), buys.length];
+      if (!buys.length) v[0] = H.map(() => NaN);
+      const q = (n) => put(n, d, v), A5 = rt(a50, d), A2 = rt(a20, d), N = rt(nh, d), L = rt(nl, d), j = ix.get(d);
+      q('0 mọi phiên');
+      if (A5 != null) { q('1 mã trên MA50 ' + cut(A5, [0.2, 0.35, 0.5, 0.65, 0.8])); q('2 mã trên MA20 ' + cut(A2, [0.2, 0.35, 0.5, 0.65, 0.8])); q('3 mã ở đỉnh 60 phiên ' + cut(N, [0.02, 0.05, 0.1, 0.2])); q('4 mã ở đáy 60 phiên ' + cut(L, [0.01, 0.03, 0.08, 0.2])); q('5 đỉnh trừ đáy ' + cut(N - L, [-0.1, -0.02, 0.02, 0.1])); }
+      q('6 rổ đều ' + (eq[i] > e20[i] ? 'trên' : 'dưới') + ' MA20'); q('6 rổ đều ' + (eq[i] > e50[i] ? 'trên' : 'dưới') + ' MA50'); q('6 rổ đều ' + (eq[i] > e100[i] ? 'trên' : 'dưới') + ' MA100'); q('6b rổ đều ' + (eq[i] > e20[i] && e20[i] > e50[i] ? 'trên MA20 > MA50' : eq[i] < e20[i] && e20[i] < e50[i] ? 'dưới MA20 < MA50' : 'lẫn lộn'));
+      q('7 rổ đều 20 phiên ' + cut(eq[i] / eq[i - 20] - 1, [-0.06, -0.02, 0.02, 0.06])); q('7b rổ đều 5 phiên ' + cut(eq[i] / eq[i - 5] - 1, [-0.04, -0.01, 0.01, 0.04]));
+      if (j != null && j >= 200) { [['MA20', i20], ['MA50', i50], ['MA100', i100], ['MA200', i200]].forEach((m) => q('8 VN-Index ' + (ic[j] > m[1][j] ? 'trên' : 'dưới') + ' ' + m[0])); q('8b VN-Index 20 phiên ' + cut(ic[j] / ic[j - 20] - 1, [-0.05, 0, 0.05])); if (A5 != null) q('8c VN-Index trên MA100 ' + (ic[j] > i100[j]) + ', mã trên MA50 ≥50% ' + (A5 >= 0.5)); }
+      q('9 số điểm mua ' + (buys.length === 0 ? '0' : buys.length < 4 ? '1 (1-3)' : buys.length < 9 ? '2 (4-8)' : buys.length < 16 ? '3 (9-15)' : '4 (16+)'));
+      if (d % 40 === 0) await tick();
+    }
+    log('ô: số phiên | điểm mua Kiểm lại: lãi thật sau phí 5/10/20 phiên (t tháng của 10) | cả rổ 5/10/20 | nửa sau tương tự | số năm lãi thật > 0 (10 phiên)');
+    Object.keys(G).sort().forEach((k) => {
+      const yr = {}, out = [0, 1].map((p) => {
+        const l = G[k].filter((q) => (q[0] >= cutD ? 1 : 0) === p), w = new Map(); if (!l.length) return '0';
+        const ok = l.filter((q) => isFinite(q[1][0][1]) && q[1][0][1] != null);
+        ok.forEach((q) => { const t = new Date(q[0] * 86400000), z = t.getUTCFullYear() * 12 + t.getUTCMonth(); if (!w.has(z)) w.set(z, []); w.get(z).push(q[1][0][1]); const y = t.getUTCFullYear(); (yr[y] = yr[y] || []).push(q[1][0][1]); });
+        const m = (z, a) => H.map((_, i) => pc(mean(a.map((q) => q[1][z][i])))).join('/');
+        return l.length + ' » ' + (ok.length ? m(0, ok) + ' t' + f1(A.tstat(Array.from(w.values()).map(mean))) : '-') + ' rổ ' + m(1, l);
+      });
+      log(k + ' | ' + out.join(' | ') + ' | ' + Object.keys(yr).filter((y) => mean(yr[y]) > 0).length + '/' + Object.keys(yr).length);
+    });
   };
   A.scoreOf = scoreOf;
 })(typeof window !== 'undefined' ? window : globalThis);
