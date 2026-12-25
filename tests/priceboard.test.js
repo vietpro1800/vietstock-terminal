@@ -142,6 +142,7 @@
     eq(Q.ceil.test(v({ price: ['', 'ceil'] })), true); eq(Q.floor.test(v({ price: ['', 'ceil'] })), false);
     eq(Q.foreign.test(v({ n: { fbuy: 200, fsell: 100 } })), true); eq(Q.foreign.test(v({ n: { fbuy: 0, fsell: 0 } })), false);
     eq(Q.break20.test(v({ n: { price: 25.1, hi20: 25 } })), true); eq(Q.break20.test(v({ n: { price: 25, hi20: 25 } })), false); eq(Q.break20.test(v({ n: { price: 26, hi20: null } })), false);
+    eq(Q.lose20.test(v({ n: { price: 24.9, lo20: 25 } })), true); eq(Q.lose20.test(v({ n: { price: 25, lo20: 25 } })), false); eq(Q.lose20.test(v({ n: { price: 20, lo20: null } })), false);
   });
   test('dailyRef: tham chiếu và giá đóng cửa chính thức từ nến ngày', function () {
     const day = (s) => Date.parse(s + 'T00:00:00+07:00') / 1000;

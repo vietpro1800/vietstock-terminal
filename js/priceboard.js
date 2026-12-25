@@ -190,6 +190,7 @@ window.VST = window.VST || {};
     floor: { label: 'Giá sàn', test: (v) => v.price[1] === 'floor' },
     foreign: { label: 'Khối ngoại mua > bán', test: (v) => v.n.fbuy > 0 && v.n.fbuy > (v.n.fsell || 0) },
     break20: { label: 'Vượt đỉnh 20 phiên', test: (v) => v.n.hi20 != null && v.n.price != null && v.n.price > v.n.hi20 },
+    lose20: { label: 'Thủng đáy 20 phiên', test: (v) => v.n.lo20 != null && v.n.price != null && v.n.price < v.n.lo20 },
   };
 
   // Độ rộng của nhóm đang xem (hàm thuần). items: [{ symbol, cls ('up'|'down'|'ref'|'ceil'|'floor'|''), pct, value (đồng) }]
@@ -499,6 +500,10 @@ window.VST = window.VST || {};
       const brk = QUICK.break20.test(v);
       if (brk && !r.brk && !initial && r.ready && this.opts.onBreak) this.opts.onBreak(symbol, v);
       r.brk = brk;
+      // Giá vừa thủng đáy 20 phiên (đối xứng với trên, báo qua onLose).
+      const lose = QUICK.lose20.test(v);
+      if (lose && !r.lose && !initial && r.ready && this.opts.onLose) this.opts.onLose(symbol, v);
+      r.lose = lose;
       r.ready = !!m.daily;
       if (this.opts.symExtra) {
         const x = this.opts.symExtra(symbol, v) || null, key = x ? x.text + '|' + (x.cls || '') + '|' + (x.tip || '') : '';
