@@ -144,6 +144,7 @@ window.VST = window.VST || {};
       $('ov-s-consult-more').href = 'dashboard.html?symbol=' + link + '&tab=analysis';
       if ($('ov-s-report')) $('ov-s-report').hidden = this.kind(symbol) !== 'stock';
       if ($('ov-s-log')) $('ov-s-log').hidden = this.kind(symbol) === 'index' || !VST.nav;
+      if ($('ov-s-alert')) $('ov-s-alert').hidden = this.kind(symbol) !== 'stock' || !/^[A-Z0-9]{3}$/.test(symbol) || !(VST.symMenu && VST.symMenu.openAlert);
       this.noteEdit = false;
       this.renderNote();
       this.renderAll();
