@@ -21,6 +21,7 @@ VST.auth.guard().then(function () {
     period: pick(view.period, PERIODS.map((p) => p[0]), 'all'),
     by: pick(view.by, Object.keys(J.GROUPS), 'setup'),
     find: '', more: STEP, openRow: null,
+    sort: { open: cleanSort(view.sortOpen), closed: cleanSort(view.sortClosed) }, // bấm tiêu đề cột ở Đang nắm / Đã đóng
     book: null, built: null, saveErr: false,
     price: {}, priceAt: 0, priceErr: false,
     bars: {}, barsFor: '', barsBusy: null, barsErr: '',
@@ -34,7 +35,28 @@ VST.auth.guard().then(function () {
   function load() { state.book = J.clean(read(J.KEY)); rebuild(); }
   function rebuild() { state.built = J.build(state.book.fills, state.book.settings); }
   function save() { state.saveErr = !write(J.KEY, state.book); rebuild(); return !state.saveErr; }
-  function saveView() { write(VIEW_KEY, { list: state.list, period: state.period, by: state.by }); }
+  function saveView() { write(VIEW_KEY, { list: state.list, period: state.period, by: state.by, sortOpen: state.sort.open, sortClosed: state.sort.closed }); }
+  // Sắp xếp bảng Đang nắm / Đã đóng: { key, dir } (key '' = thứ tự mặc định). Chạm cùng cột: giảm dần → tăng dần → mặc định (Mã: tăng → giảm).
+  function cleanSort(s) { return s && typeof s.key === 'string' && /^[a-zA-Z]{0,8}$/.test(s.key) ? { key: s.key, dir: s.dir > 0 ? 1 : -1 } : { key: '', dir: -1 }; }
+  function nextSort(cur, key) {
+    const first = key === 'sym' ? 1 : -1;
+    if (cur.key !== key) return { key: key, dir: first };
+    if (cur.dir === first) return { key: key, dir: -first };
+    return { key: '', dir: -1 };
+  }
+  function sortList(list, sort, get) {
+    if (!sort.key || !get[sort.key]) return list;
+    const g = get[sort.key];
+    return list.map((x, i) => ({ x: x, i: i, v: g(x) })).sort((a, b) => {
+      const na = a.v == null || a.v === '' || (typeof a.v === 'number' && !isFinite(a.v)), nb = b.v == null || b.v === '' || (typeof b.v === 'number' && !isFinite(b.v));
+      if (na || nb) return (na ? 1 : 0) - (nb ? 1 : 0) || a.i - b.i;
+      return (typeof a.v === 'string' ? sort.dir * a.v.localeCompare(b.v) : sort.dir * (a.v - b.v)) || a.i - b.i;
+    }).map((o) => o.x);
+  }
+  function th(list, key, label, num, title) {
+    const s = state.sort[list], on = s.key === key;
+    return '<th' + (num ? ' class="num"' : '') + ' data-sort="' + key + '" data-list="' + list + '" aria-sort="' + (on ? (s.dir > 0 ? 'ascending' : 'descending') : 'none') + '"' + (title ? ' title="' + esc(title) + '"' : '') + '>' + label + (on ? (s.dir > 0 ? ' ▲' : ' ▼') : '') + '</th>';
+  }
   function keepBackup(why) { return write(J.BAK_KEY, { why: why, at: Date.now(), book: state.book }); }
   const today = () => J.dayOf(Date.now());
 
@@ -403,7 +425,8 @@ VST.auth.guard().then(function () {
       (cap > 0 ? '' : '<p class="jn-hint"><button type="button" class="jn-link" data-act="go-set">Khai vốn</button> để xem tỷ trọng trên tổng vốn và phần tiền còn lại.</p>') + '</section>';
   }
   function openHtml() {
-    const all = state.built.open, rows = all.filter(match).map((p) => ({ p: p, m: J.mark(p, state.price[p.sym]) }));
+    const all = state.built.open, rows = sortList(all.filter(match).map((p) => ({ p: p, m: J.mark(p, state.price[p.sym]) })), state.sort.open,
+      { sym: (r) => r.p.sym, pnl: (r) => r.m && r.m.pnl, pct: (r) => r.m && r.m.pct, R: (r) => r.m && r.m.R, sess: (r) => r.p.openDate ? -J.dayMs(r.p.openDate) : null, value: (r) => r.p.cost });
     if (!all.length) return empty('Không nắm vị thế nào.');
     if (!rows.length) return none();
     const known = rows.filter((r) => r.m), cost = rows.reduce((s, r) => s + r.p.cost + r.p.feeIn, 0), pnl = known.reduce((s, r) => s + r.m.pnl, 0);
@@ -413,7 +436,7 @@ VST.auth.guard().then(function () {
     let h = '<div class="jn-kpis">' + kpi('Vốn đang nằm trong lệnh', money(cost), cap ? pct(cost / cap, 0) + ' vốn đã khai' : rows.length + ' mã') +
       kpi('Lãi lỗ tạm tính', known.length ? sg(pnl, money) : '—', known.length ? sg(base ? pnl / base : 0, pct) + (known.length < rows.length ? ', thiếu giá ' + (rows.length - known.length) + ' mã' : ', đã trừ phí thuế khi bán') : state.priceErr ? 'chưa tải được giá' : 'đang tải giá', known.length ? cls(pnl) : '') +
       kpi('Mất nếu mọi lệnh chạm cắt lỗ', money(risk), (cap ? pct(risk / cap) + ' vốn' : 'so với giá vốn') + (bare ? ', ' + bare + ' mã chưa đặt cắt lỗ' : '')) + '</div>';
-    h += '<div class="table-scroll jn-wide-only"><table class="board jn-table"><thead><tr><th>Mã</th><th class="num">Số lượng</th><th class="num">Giá vốn</th><th class="num">Giá nay</th><th class="num">Lãi lỗ</th><th class="num">%</th><th class="num" title="Lãi lỗ chia cho số tiền chấp nhận mất lúc vào lệnh">R</th><th class="num">Cắt lỗ</th><th class="num">Chốt lời</th><th class="num" title="Số phiên từ ngày mua đầu tiên">Phiên</th><th>Chiến lược</th><th></th></tr></thead><tbody>';
+    h += '<div class="table-scroll jn-wide-only"><table class="board jn-table"><thead><tr>' + th('open', 'sym', 'Mã') + th('open', 'value', 'Số lượng', 1, 'Xếp theo giá vốn của vị thế') + '<th class="num">Giá vốn</th><th class="num">Giá nay</th>' + th('open', 'pnl', 'Lãi lỗ', 1) + th('open', 'pct', '%', 1) + th('open', 'R', 'R', 1, 'Lãi lỗ chia cho số tiền chấp nhận mất lúc vào lệnh') + '<th class="num">Cắt lỗ</th><th class="num">Chốt lời</th>' + th('open', 'sess', 'Phiên', 1, 'Số phiên từ ngày mua đầu tiên') + '<th>Chiến lược</th><th></th></tr></thead><tbody>';
     const td = today();
     let cards = '';
     rows.forEach((r) => {
@@ -439,9 +462,10 @@ VST.auth.guard().then(function () {
   function closedHtml() {
     const all = state.built.trades;
     if (!all.length) return empty('Chưa có lệnh nào đóng hết. Bán hết số cổ phiếu của một mã thì lệnh chuyển sang đây.');
-    const rows = all.filter(match).reverse();
+    const rows = sortList(all.filter(match).reverse(), state.sort.closed,
+      { sym: (t) => t.sym, in: (t) => J.dayMs(t.openDate), out: (t) => J.dayMs(t.closeDate), sess: (t) => t.sess, pnl: (t) => t.pnl, pct: (t) => t.pct, R: (t) => t.R });
     if (!rows.length) return none();
-    let h = '<div class="table-scroll"><table class="board jn-table jn-click"><thead><tr><th>Mã</th><th>Vào</th><th>Ra</th><th class="num">Phiên</th><th class="num">Số lượng</th><th class="num">Giá vào</th><th class="num">Giá ra</th><th class="num">Lãi lỗ</th><th class="num">%</th><th class="num" title="Lãi lỗ chia cho số tiền chấp nhận mất lúc vào lệnh">R</th><th>Chiến lược</th><th>Lý do bán</th></tr></thead><tbody>';
+    let h = '<div class="table-scroll"><table class="board jn-table jn-click"><thead><tr>' + th('closed', 'sym', 'Mã') + th('closed', 'in', 'Vào') + th('closed', 'out', 'Ra') + th('closed', 'sess', 'Phiên', 1) + '<th class="num">Số lượng</th><th class="num">Giá vào</th><th class="num">Giá ra</th>' + th('closed', 'pnl', 'Lãi lỗ', 1) + th('closed', 'pct', '%', 1) + th('closed', 'R', 'R', 1, 'Lãi lỗ chia cho số tiền chấp nhận mất lúc vào lệnh') + '<th>Chiến lược</th><th>Lý do bán</th></tr></thead><tbody>';
     rows.slice(0, state.more).forEach((t) => {
       const on = state.openRow === t.id;
       h += '<tr data-row="' + esc(t.id) + '" tabindex="0" aria-expanded="' + on + '"><td>' + symCell(t.sym) + (t.side < 0 ? ' <span class="jn-tag">Bán khống</span>' : '') + '</td><td>' + day(t.openDate) + '</td><td>' + day(t.closeDate) + '</td><td class="num">' + t.sess + '</td><td class="num">' + num(t.qty, 0) + '</td><td class="num">' + px(t.avgIn, t.sym) + '</td><td class="num">' + px(t.avgOut, t.sym) + '</td>' +
@@ -862,6 +886,8 @@ VST.auth.guard().then(function () {
   $('jn-tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setTab(b.dataset.tab); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('jn').classList.contains('form-open')) drawer(false); });
   document.addEventListener('click', (e) => {
+    const sh = e.target.closest && e.target.closest('th[data-sort][data-list]');
+    if (sh && $('jn').contains(sh)) { const l = sh.dataset.list; state.sort[l] = nextSort(state.sort[l], sh.dataset.sort); saveView(); renderList(); return; }
     const t = e.target.closest && e.target.closest('[data-act], [data-do], [data-edit], [data-del], [data-chart], [data-trade]');
     if (!t || !$('jn').contains(t)) return;
     const d = t.dataset;
