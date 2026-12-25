@@ -400,6 +400,20 @@ VST.auth.guard().then(function (ctx) {
     try { return PA.normalize(JSON.parse(localStorage.getItem(ALERT_KEY))); } catch (e) { return []; }
   }
 
+  // Sửa cảnh báo đang có: nút Sửa điền lại ô thêm cảnh báo; bấm Lưu sửa thì thay đúng cảnh báo đó (bật lại nếu đã báo).
+  let editId = null;
+  function setEdit(a) {
+    editId = a ? a.id : null;
+    const sub = $('sga-form').querySelector('[type="submit"]'), msg = $('sga-msg');
+    sub.textContent = a ? 'Lưu sửa' : 'Thêm cảnh báo';
+    if (!a) { msg.hidden = true; return; }
+    $('sga-symbol').value = a.symbol; $('sga-op').value = a.op; $('sga-op').dispatchEvent(new Event('change'));
+    $('sga-value').value = String(a.value); // ô kiểu number: dấu chấm thập phân
+    $('sga-note').value = a.note || '';
+    msg.hidden = false;
+    msg.innerHTML = 'Đang sửa: ' + esc(PA.describe(a)) + '. <button type="button" class="sga-cancel" data-act="cancel-edit">Hủy sửa</button>';
+    $('sga-value').focus();
+  }
   function saveAlerts() {
     try { localStorage.setItem(ALERT_KEY, JSON.stringify(state.alerts)); } catch (e) { /* bỏ qua */ }
   }
@@ -437,11 +451,13 @@ VST.auth.guard().then(function (ctx) {
       if (!MK && bt.isDerivative(a.symbol, cfg.derivatives) || (uni && uni.info && !uni.info[a.symbol])) {
         msg.hidden = false; msg.textContent = a.symbol + ' không có giá realtime theo mã trên bảng giá SSI (chỉ cảnh báo được cổ phiếu niêm yết).'; return;
       }
-      if (state.alerts.length >= PA.MAX) { msg.hidden = false; msg.textContent = 'Tối đa ' + PA.MAX + ' cảnh báo giá.'; return; }
+      const at = editId ? state.alerts.findIndex((x) => x.id === editId) : -1;
+      if (at < 0 && state.alerts.length >= PA.MAX) { msg.hidden = false; msg.textContent = 'Tối đa ' + PA.MAX + ' cảnh báo giá.'; return; }
       const k = MK ? null : PA.stockValue(a, state.prices[a.symbol]); // cổ phiếu VN gõ theo đồng (25400 khi giá 25,4) → nghìn đồng
       if (k != null) a.value = k;
       msg.hidden = true;
-      state.alerts.unshift(a);
+      if (at >= 0) state.alerts[at] = a; else state.alerts.unshift(a);
+      if (editId) setEdit(null);
       saveAlerts();
       $('sga-value').value = '';
       $('sga-note').value = '';
@@ -451,9 +467,11 @@ VST.auth.guard().then(function (ctx) {
       if (MK) pollAlerts();
       if (canNotify() && Notification.permission === 'default') enableNotify();
     });
+    $('sga-msg').addEventListener('click', function (e) { if (e.target.closest('[data-act="cancel-edit"]')) { setEdit(null); $('sga-symbol').value = ''; $('sga-value').value = ''; $('sga-note').value = ''; } });
     $('sga-list').addEventListener('click', function (e) {
       const b = e.target.closest('button[data-act]');
       if (!b) return;
+      if (b.dataset.act === 'edit') { const x = state.alerts.find((y) => y.id === b.dataset.id); if (x) setEdit(x); return; }
       const a = state.alerts.find((x) => x.id === b.dataset.id);
       if (!a) return;
       if (b.dataset.act === 'del') state.alerts = state.alerts.filter((x) => x !== a);
@@ -503,6 +521,7 @@ VST.auth.guard().then(function (ctx) {
       return '<li class="' + (a.firedAt ? 'fired' : '') + '"><span class="sga-text"><b>' + esc(PA.describe(a)) + '</b>' +
         '<span class="sga-sub">' + esc(sub) + (a.note ? ' · ' + esc(a.note) : '') + '</span></span>' +
         (a.firedAt ? '<button type="button" data-act="rearm" data-id="' + esc(a.id) + '" title="Bật lại cảnh báo này">Bật lại</button>' : '') +
+        '<button type="button" data-act="edit" data-id="' + esc(a.id) + '" title="Sửa mức, điều kiện hoặc ghi chú">Sửa</button>' +
         '<button type="button" data-act="del" data-id="' + esc(a.id) + '" title="Xóa cảnh báo" aria-label="Xóa cảnh báo ' + esc(PA.describe(a)) + '">×</button></li>';
     }).join('') + jn;
   }
