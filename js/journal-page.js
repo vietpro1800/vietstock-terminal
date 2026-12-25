@@ -401,17 +401,56 @@ VST.auth.guard().then(function () {
     h += '</div>';
     const rd = J.reading(s, { curve: c });
     if (rd.length) h += '<div class="jn-read"><h3>Đọc nhanh</h3><ul>' + rd.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></div>';
-    h += '<div class="jn-charts"><section class="jn-wide"><h3>Lãi lỗ cộng dồn</h3><div id="jn-c1" class="lab-chart"></div></section><section><h3>Lãi lỗ từng tháng</h3><div id="jn-c2" class="lab-chart"></div></section>' +
+    h += '<div class="jn-charts"><section class="jn-wide"><h3>Lãi lỗ cộng dồn' + (set.capital ? ' so với VN-Index' : '') + '</h3><div id="jn-c1" class="lab-chart"></div>' +
+      (set.capital ? '<p class="jn-hint" id="jn-ix-note">Đường đứt nét: lãi lỗ nếu để cả số vốn đã khai vào VN-Index từ ngày mua đầu tiên. Đường liền chỉ tính phần đã chốt.</p>'
+        : '<p class="jn-hint"><button type="button" class="jn-link" data-act="go-set">Khai vốn</button> để so lãi lỗ với VN-Index cùng số vốn.</p>') + '</section><section><h3>Lãi lỗ từng tháng</h3><div id="jn-c2" class="lab-chart"></div></section>' +
       '<section><h3>' + (s.nR >= 5 ? 'Phân bố bội số R' : 'Phân bố lãi lỗ mỗi lệnh') + '</h3><div id="jn-c3" class="lab-chart"></div></section></div>';
     if (s.n) h += '<section class="jn-groups"><h3>So từng nhóm lệnh</h3><div class="jn-pills" id="jn-by" role="group" aria-label="Chia nhóm theo">' + Object.keys(J.GROUPS).map((g) => '<button type="button" data-v="' + g + '" class="' + (g === state.by ? 'active' : '') + '" aria-pressed="' + (g === state.by) + '">' + J.GROUPS[g].label + '</button>').join('') + '</div><div id="jn-gt"></div></section>';
     box.innerHTML = h;
     drawCharts(D, s, c);
     if (s.n) renderGroups(D.trades);
   }
+  // VN-Index ngày (so lãi lỗ cộng dồn với để cả vốn vào chỉ số): tải một lần khi có vốn khai và có đường lãi lỗ.
+  async function loadIx(from) {
+    if (state.ixBusy || (state.ix && state.ix.from <= from)) return;
+    state.ixBusy = true;
+    try {
+      const days = Math.ceil((Date.now() - from) / 86400000) + 10;
+      const bars = await new VST.VndirectSource({ batchSize: 1 }).getHistory('VNINDEX', { label: 'Ngày', resolution: 'D', days: days });
+      state.ix = bars && bars.length ? { from: from, bars: bars } : { from: from, bars: [], err: true };
+    } catch (e) { state.ix = { from: from, bars: [], err: true }; }
+    state.ixBusy = false;
+    if (state.tab === 'stats') { const y = $('jn-body').scrollTop; render(); $('jn-body').scrollTop = y; }
+  }
+  function ixSeries(t0, cap) {
+    const bars = state.ix && state.ix.bars;
+    if (!bars || !bars.length || !(cap > 0)) return null;
+    const ms = (b) => b.time * 1000;
+    let k = 0; // phiên làm mốc: phiên cuối không sau ngày bắt đầu (giờ nến lệch múi giờ tối đa 1 ngày)
+    bars.forEach((b, i) => { if (ms(b) <= t0 + 86400000) k = i; });
+    const base = bars[k].close;
+    if (!(base > 0)) return null;
+    const pts = bars.slice(k).map((b) => [ms(b), cap * (b.close / base - 1)]);
+    return pts.length > 1 ? { name: 'VN-Index', color: 'var(--text-dim)', pts: pts, w: 1.5, dash: '5 4' } : null;
+  }
   function drawCharts(D, s, c) {
     const T = (d) => J.dayMs(d), pts = c.pts.map((p) => [T(p.date), p.total]);
-    pts.unshift([pts[0][0] - 86400000, 0]);
-    LC.lines($('jn-c1'), { h: 230, zero: true, padL: 62, label: 'Lãi lỗ cộng dồn', series: [{ name: 'Cộng dồn', color: 'var(--accent)', pts: pts, w: 2 }], xFmt: (x) => { const d = new Date(x).toISOString(); return d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(2, 4); },
+    // Đường bắt đầu từ 0 ở ngày mua đầu tiên của các lệnh đang xét (để so với VN-Index cùng mốc), không có thì trước ngày chốt đầu một ngày.
+    const firstOpen = (D.trades || []).reduce((a, t) => (t.openDate && (!a || t.openDate < a) ? t.openDate : a), '');
+    pts.unshift([firstOpen && T(firstOpen) < pts[0][0] ? T(firstOpen) : pts[0][0] - 86400000, 0]);
+    const cap = state.book.settings.capital, series = [{ name: 'Đã chốt', color: 'var(--accent)', pts: pts, w: 2 }];
+    if (cap > 0) {
+      const ix = ixSeries(pts[0][0], cap);
+      if (ix) { pts.push([Math.max(pts[pts.length - 1][0], ix.pts[ix.pts.length - 1][0]), c.total]); series.push(ix); }
+      else if (!state.ix || state.ix.from > pts[0][0]) loadIx(pts[0][0]);
+      const note = $('jn-ix-note');
+      if (note && state.ix && state.ix.err) note.textContent = 'Không tải được VN-Index để so sánh.';
+      else if (note && ix) {
+        const last = ix.pts[ix.pts.length - 1][1];
+        note.innerHTML += ' Đến nay: đã chốt <b class="' + cls(c.total) + '">' + sg(c.total, money) + '</b>, VN-Index cùng vốn <b class="' + cls(last) + '">' + sg(last, money) + '</b>.';
+      }
+    }
+    LC.lines($('jn-c1'), { h: 230, zero: true, padL: 62, label: 'Lãi lỗ cộng dồn', series: series, endLabels: series.length > 1, xFmt: (x) => { const d = new Date(x).toISOString(); return d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(2, 4); },
       tipX: (x) => day(new Date(x).toISOString().slice(0, 10)), yFmt: money });
     const m = J.monthly(D.events).slice(-24);
     LC.bars($('jn-c2'), { h: 210, fmt: money, values: false, label: 'Lãi lỗ từng tháng', items: m.map((x) => ({ label: x.month.slice(5) + '/' + x.month.slice(2, 4), v: x.pnl, tip: '<b>Tháng ' + x.month.slice(5) + '/' + x.month.slice(0, 4) + '</b><span><i>Lãi lỗ</i>' + sg(x.pnl, full) + '</span><span><i>Lần bán</i>' + x.n + '</span>' })), labelMin: 40 });
