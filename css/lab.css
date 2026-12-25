@@ -377,3 +377,4 @@ html[data-theme="light"] {
 .lab-ck-row:hover, .lab-ck-row:focus-visible { background: var(--bg-elev); }
 .lab-ck-sort.on { color: var(--text); }
 .lab-ck-table td b { font-size: inherit; }
+.lab-ck-why { display: inline-block; max-width: 260px; white-space: normal; line-height: 1.35; }

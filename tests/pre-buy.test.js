@@ -51,6 +51,10 @@ test('vì sao chưa có điểm mua', () => {
   ok(P.whyNot(r({ kind: 'retest' })) === ''); ok(/cách đỉnh 20 phiên 8,0%, lần vượt đỉnh gần nhất đã 40/.test(P.whyNot(r({}))), P.whyNot(r({})));
   ok(/điểm 70, cần từ 80\. Yếu nhất: Chưa nóng 20/.test(P.whyNot(r({ score: 70 })))); ok(/nhưng điểm chỉ 60, cần từ 80\. Đo từ 2014/.test(P.whyNot(r({ score: 60, f: { brk20: 0.01, sb: 0 } })))); ok(P.whyNot(r({ kind: 'brk' })) === ''); ok(/đã lùi 8,0%/.test(P.whyNot(r({ f: { brk20: -0.08, sb: 3 } }))));
 });
+test('mức vượt đỉnh để đặt cảnh báo: chỉ mã từ 70 điểm, chưa vượt đỉnh', () => {
+  const b = data.bars.M30, h = Math.max.apply(null, b.slice(-20).map((x) => x.high)), r = (o) => Object.assign({ score: 80, kind: 'near', f: { brk20: -0.01 } }, o);
+  ok(Math.abs(P.breakLevel(r({}), b) - h) < 0.006); ok(P.breakLevel(r({ score: 60 }), b) === null && P.breakLevel(r({ kind: 'retest' }), b) === null && P.breakLevel(r({ f: { brk20: 0.01 } }), b) === null && P.breakLevel(null, b) === null);
+});
 test('câu chữ: không có mức giá, NaN, undefined, dấu gạch dài', () => data.symbols.forEach((s) => { const r = mk(s, { below100: true }), t = [r.head.title, r.head.text].concat(r.checks.map((c) => c.title + c.text)).join('|'); ok(!/NaN|undefined|null|Infinity|—|vùng mua|cắt lỗ|mục tiêu/.test(t), s + ': ' + t); }));
 console.log('\n' + pass + ' đạt, ' + fail + ' lỗi');
 process.exit(fail ? 1 : 0);
