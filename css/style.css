@@ -7251,3 +7251,8 @@ select.crs-in { flex-basis: 92px; width: 92px; }
 .sym-pv-held { margin: 6px 0 0; font-size: var(--fs-xs); color: var(--text-dim); }
 .sym-pv-held b.up { color: var(--up); } .sym-pv-held b.down { color: var(--down); } .sym-pv-held b.ref { color: var(--ref); }
 .jn-open-acts { margin-top: var(--sp-2); align-items: center; flex-wrap: wrap; }
+.jn-quick { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: -4px 0 0; font-size: var(--fs-xs); color: var(--text-dim); }
+.jn-quick span { margin-left: 4px; }
+.jn-quick span:first-child { margin-left: 0; }
+.jn-chip { padding: 2px 8px; border: 1px solid var(--border); border-radius: 999px; background: none; color: var(--text); font: inherit; font-size: var(--fs-xs); cursor: pointer; min-height: 24px; }
+.jn-chip:hover, .jn-chip:focus-visible { border-color: var(--accent); color: var(--accent); }
