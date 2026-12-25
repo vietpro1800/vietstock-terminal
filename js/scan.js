@@ -286,10 +286,26 @@ VST.scan = (function () {
   }
   function removeFilter(list, name) { return cleanSaved(list).filter((x) => x.name !== name); }
 
+  // Mã mới lọt vào kết quả của cùng một bộ lọc (sig) so với phiên trước. store = { sig: { day, syms, prev, at } }, day = số ngày giờ VN
+  // của nến cuối. Phiên mới: kết quả cũ thành prev; cùng phiên: giữ prev, cập nhật syms. Giữ SEEN_MAX bộ lọc dùng gần nhất.
+  // → { store, prev (mảng mã phiên trước | null), prevDay }. Trang chỉ gọi khi kết quả ≤ SEEN_ROWS mã. Hàm thuần.
+  const SEEN_MAX = 30, SEEN_ROWS = 300;
+  function seen(store, sig, day, syms, now) {
+    const st = store && typeof store === 'object' ? Object.assign({}, store) : {};
+    const old = st[sig] && Array.isArray(st[sig].syms) ? st[sig] : null;
+    let prev = null, prevDay = null;
+    if (old && old.day < day) { prev = old.syms; prevDay = old.day; }
+    else if (old && old.day === day && Array.isArray(old.prev)) { prev = old.prev; prevDay = old.prevDay || null; }
+    st[sig] = { day: day, syms: syms.slice(), prev: prev ? prev.slice() : null, prevDay: prevDay, at: now || 0 };
+    const keys = Object.keys(st).sort((a, b) => (st[b].at || 0) - (st[a].at || 0));
+    keys.slice(SEEN_MAX).forEach((k) => { delete st[k]; });
+    return { store: st, prev: prev, prevDay: prevDay };
+  }
+
   return {
     saved: { KEY: SAVED_KEY, MAX: SAVED_MAX, clean: cleanSaved, save: saveFilter, remove: removeFilter },
     CRITERIA: CRITERIA, PRESETS: PRESETS, PERF_PERIODS: PERF_PERIODS, toCsv: toCsv,
     metrics: metrics, run: run, defaults: defaults, normalize: normalize,
-    criterion: (id) => BY_ID[id] || null,
+    criterion: (id) => BY_ID[id] || null, seen: seen, SEEN_ROWS: SEEN_ROWS,
   };
 })();

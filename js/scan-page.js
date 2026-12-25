@@ -23,6 +23,7 @@ VST.auth.guard().then(function (ctx) {
     Object.keys(p.filters).forEach(function (k) { if (CRIT_OK(k)) f[k] = p.filters[k]; });
     return Object.assign({}, p, { filters: f });
   });
+  const SEEN_KEY = MK ? 'vst.scan.' + MK.id + '.seen.v1' : 'vst.scan.seen.v1';
   const SAVED_KEY = MK ? 'vst.scan.' + MK.id + '.saved.v1' : scan.saved.KEY;
   const esc = VST.escapeHtml;
   const $ = (id) => document.getElementById(id);
@@ -436,8 +437,23 @@ VST.auth.guard().then(function (ctx) {
     if (ex) ex.disabled = !matches.length;
     const wb = $('scan-watch');
     if (wb) wb.disabled = !matches.length || !VST.watchlist;
-    renderSummary(matches.length, pool.length, nActive, miss);
-    renderList(matches, cols, nActive);
+    const nw = newSince(matches, filters, miss);
+    renderSummary(matches.length, pool.length, nActive, miss, nw);
+    renderList(matches, cols, nActive, nw);
+  }
+
+  // Mã mới lọt vào kết quả so với lần chạy cùng bộ lọc ở phiên trước (scan.seen, localStorage SEEN_KEY). Kết quả quá 300 mã thì bỏ qua
+  // (lọc quá rộng, "mã mới" không còn ý nghĩa). → { set, day } | null.
+  function newSince(matches, filters, miss) {
+    if (!scan.seen || !Object.keys(filters).length || !state.rows.length || matches.length > scan.SEEN_ROWS) return null;
+    const last = state.rows.reduce((t, r) => Math.max(t, r.m.time), 0), day = Math.floor((last + 7 * 3600) / 86400);
+    const sig = JSON.stringify([state.universe || '', miss, Object.keys(filters).sort().map((k) => [k, filters[k]])]);
+    let st = null; try { st = JSON.parse(localStorage.getItem(SEEN_KEY)); } catch (e) { st = null; }
+    const r = scan.seen(st, sig, day, matches.map((x) => x.symbol), Date.now());
+    try { localStorage.setItem(SEEN_KEY, JSON.stringify(r.store)); } catch (e) { /* bỏ qua */ }
+    if (!r.prev) return null;
+    const had = new Set(r.prev), set = new Set(matches.filter((x) => !had.has(x.symbol)).map((x) => x.symbol));
+    return { set: set, day: r.prevDay };
   }
 
   function renderHead(cols) {
@@ -461,12 +477,13 @@ VST.auth.guard().then(function (ctx) {
     });
   }
 
-  function renderSummary(nMatch, nPool, nActive, miss) {
+  function renderSummary(nMatch, nPool, nActive, miss, nw) {
     const last = state.rows.reduce((t, r) => Math.max(t, r.m.time), 0);
     const parts = [
       '<b>' + nMatch + '</b>/' + nPool + ' mã đạt',
       nActive ? nActive + ' tiêu chí' + (miss ? ' (cho thiếu ' + miss + ')' : '') : 'chưa bật tiêu chí nào',
       last ? 'dữ liệu đến ' + fmtDate(last) : '',
+      nw ? (nw.set.size ? '<span title="So với lần lọc cùng tiêu chí ở phiên ' + fmtDate(nw.day * 86400 - 7 * 3600) + ' (trên thiết bị này)">' + nw.set.size + ' mã mới so với phiên trước</span>' : 'không có mã mới so với phiên trước') : '',
       state.rows.some((r) => r.m.volEst) ? 'KL/TB20 phiên đang chạy theo KL ước tính cả phiên' : '',
       state.cachedAt ? 'tải lúc ' + fmtClock(state.cachedAt) : '',
     ];
@@ -518,7 +535,7 @@ VST.auth.guard().then(function (ctx) {
     showNotice(parts.join(' '));
   }
 
-  function renderList(rows, cols, nActive) {
+  function renderList(rows, cols, nActive, nw) {
     if (!rows.length) {
       $('scan-list').innerHTML = '<tr><td colspan="' + cols.length + '" class="dim center scan-empty">' +
         'Không có mã nào thỏa các tiêu chí. Thử nới lỏng điều kiện hoặc chọn "Thiếu tối đa 1".</td></tr>';
@@ -527,7 +544,8 @@ VST.auth.guard().then(function (ctx) {
     $('scan-list').innerHTML = rows.map(function (r) {
       return '<tr data-symbol="' + esc(r.symbol) + '">' + cols.map(function (c) {
         if (c.key === 'symbol') {
-          return '<td class="sym"><a href="' + chartUrl(r.symbol) + '" title="Xem biểu đồ ' + esc(MK ? M.display(r.symbol) : r.symbol) + '">' + esc(MK ? M.display(r.symbol) : r.symbol) + '</a></td>';
+          return '<td class="sym"><a href="' + chartUrl(r.symbol) + '" title="Xem biểu đồ ' + esc(MK ? M.display(r.symbol) : r.symbol) + '">' + esc(MK ? M.display(r.symbol) : r.symbol) + '</a>' +
+            (nw && nw.set.has(r.symbol) ? '<span class="rrg-new" title="Mới lọt vào kết quả so với lần lọc cùng tiêu chí ở phiên trước">mới</span>' : '') + '</td>';
         }
         if (c.key === 'sector') return '<td class="dim scan-sector" title="' + esc(r.sector) + '">' + esc(r.industry) + '</td>';
         if (c.key === 'exchange') return '<td class="dim scan-sector">' + esc(EX_LABEL[r.exchange]) + '</td>';
