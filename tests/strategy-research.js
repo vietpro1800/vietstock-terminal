@@ -1,0 +1,172 @@
+// Nghiên cứu điểm mua trên giá thật (nạp cùng tests/strategy-audit.html, chế độ feat | model | rule). Không nạp ở trang nào của web.
+// feat: mỗi đặc điểm của mã cuối phiên i xếp hạng trong ngày, chia 10 nhóm, đo mức hơn rổ sau N phiên (mua mở cửa phiên sau) ở hai giai đoạn.
+// model: hồi quy ridge trên thứ hạng trong ngày, học các năm trước rồi chấm năm sau (không nhìn trước), xem top K mỗi phiên lãi thật bao nhiêu.
+(function (root) {
+  const VST = root.VST, A = VST.audit, M = A.modes, day = A.day, pc = A.pc, mean = A.mean, f1 = A.f1;
+  const NAMES = ['r1', 'r3', 'r5', 'r10', 'r20', 'r60', 'r120', 'mom12', 'hi20', 'hi60', 'hi250', 'lo60', 'vr1', 'vr5', 'cpos', 'gap', 'atr', 'ma20', 'ma50', 'ma200', 'rsi2', 'rsi14',
+    'tight10', 'updn', 'val', 'max20', 'body', 'wickdn', 'ovn20', 'intra20', 'vstd', 'sec5', 'sec1', 'since20', 'streak', 'illiq'];
+
+  // Đặc điểm của mọi phiên đủ thanh khoản: X[đặc điểm] = Float32Array theo hàng; hàng = (ngày, mã, i).
+  function table(P, opts) {
+    const H = opts.h || [2, 4, 9, 19];
+    let n = 0;
+    P.syms.forEach((s) => { const x = P.S[s]; for (let i = 60; i < x.bars.length - 1; i++) if (x.ok[i] && x.bars[i].time >= opts.from) n++; });
+    const X = {}; NAMES.forEach((k) => { X[k] = new Float32Array(n).fill(NaN); });
+    const Y = H.map(() => new Float32Array(n).fill(NaN)), YC = H.map(() => new Float32Array(n).fill(NaN)), D = new Int32Array(n), S = new Int32Array(n), I = new Int32Array(n);
+    let r = 0;
+    const sec = new Map();
+    P.syms.forEach((s, si) => {
+      const x = P.S[s], b = x.bars, N = b.length, ind = VST.indicators;
+      const c = b.map((q) => q.close), v = b.map((q) => q.volume), h = b.map((q) => q.high), l = b.map((q) => q.low);
+      const m20 = ind.sma(c, 20), m50 = ind.sma(c, 50), m200 = ind.sma(c, 200), v20 = ind.sma(v, 20), v50 = ind.sma(v, 50), v5 = ind.sma(v, 5), atr = ind.atr(h, l, c, 14), r2 = ind.rsi(c, 2), r14 = ind.rsi(c, 14);
+      const h20 = ind.highest(h, 20), h60 = ind.highest(h, 60), h250 = ind.highest(h, 250), l60 = ind.lowest(l, 60), h10 = ind.highest(h, 10), l10 = ind.lowest(l, 10);
+      const ret = (i, k) => (i >= k ? c[i] / c[i - k] - 1 : NaN);
+      let streak = 0;
+      for (let i = 1; i < N - 1; i++) {
+        streak = c[i] > c[i - 1] ? Math.max(1, streak + 1) : c[i] < c[i - 1] ? Math.min(-1, streak - 1) : 0;
+        if (i < 60 || !x.ok[i] || b[i].time < opts.from) continue;
+        D[r] = day(b[i].time); S[r] = si; I[r] = i;
+        X.r1[r] = ret(i, 1); X.r3[r] = ret(i, 3); X.r5[r] = ret(i, 5); X.r10[r] = ret(i, 10); X.r20[r] = ret(i, 20); X.r60[r] = ret(i, 60); X.r120[r] = ret(i, 120);
+        X.mom12[r] = i >= 250 ? c[i - 20] / c[i - 250] - 1 : NaN;
+        X.hi20[r] = c[i] / h20[i]; X.hi60[r] = c[i] / h60[i]; X.hi250[r] = h250[i] ? c[i] / h250[i] : NaN; X.lo60[r] = c[i] / l60[i];
+        X.vr1[r] = v20[i - 1] > 0 ? v[i] / v20[i - 1] : NaN; X.vr5[r] = v50[i] > 0 ? v5[i] / v50[i] : NaN;
+        X.cpos[r] = h[i] > l[i] ? (c[i] - l[i]) / (h[i] - l[i]) : 0.5; X.gap[r] = b[i].open / c[i - 1] - 1; X.body[r] = c[i] / b[i].open - 1;
+        X.wickdn[r] = (Math.min(c[i], b[i].open) - l[i]) / c[i];
+        X.atr[r] = atr[i] / c[i]; X.ma20[r] = c[i] / m20[i] - 1; X.ma50[r] = c[i] / m50[i] - 1; X.ma200[r] = m200[i] ? c[i] / m200[i] - 1 : NaN;
+        X.rsi2[r] = r2[i]; X.rsi14[r] = r14[i]; X.tight10[r] = h10[i] / l10[i] - 1; X.streak[r] = streak;
+        let up = 0, dn = 0, val = 0, mx = -1, ov = 0, it = 0, vs = 0, vv = 0, il = 0, hiAt = i;
+        for (let j = i - 19; j <= i; j++) {
+          const q = c[j] / c[j - 1] - 1; if (q > 0) up += v[j]; else if (q < 0) dn += v[j];
+          const w = b[j].val || c[j] * 1000 * v[j]; val += w; mx = Math.max(mx, q); ov += b[j].open / c[j - 1] - 1; it += c[j] / b[j].open - 1; vs += v[j]; vv += v[j] * v[j]; if (w > 0) il += Math.abs(q) / w * 1e9;
+          if (h[j] >= h20[i]) hiAt = j;
+        }
+        X.updn[r] = up / Math.max(1, dn); X.val[r] = val / 20; X.max20[r] = mx; X.ovn20[r] = ov; X.intra20[r] = it; X.vstd[r] = Math.sqrt(Math.max(0, vv / 20 - vs * vs / 400)) / Math.max(1, vs / 20); X.illiq[r] = il; X.since20[r] = i - hiAt;
+        const key = D[r] + '|' + x.sector; let a = sec.get(key); if (!a) sec.set(key, a = [0, 0, 0]); a[0]++; a[1] += X.r5[r]; a[2] += X.r1[r];
+        if (!(b[i + 1].open >= c[i] * (1 + A.band(x.ex, b[i + 1].time)) * 0.995) && b[i + 1].volume > 0) {
+          const o = P.O.get(D[r] === day(b[i + 1].time) ? D[r] : day(b[i + 1].time)), c0 = P.C.get(D[r]);
+          H.forEach((k, z) => {
+            const m = i + 1 + k; if (m >= N) return;
+            for (let j = i + 1; j <= m; j++) if (Math.abs(c[j] / c[j - 1] - 1) > 0.25) return;
+            const e = P.C.get(day(b[m].time));
+            if (o && e) Y[z][r] = c[m] / b[i + 1].open - e / o;
+            if (c0 && e) YC[z][r] = c[m - 1] / c[i] - P.C.get(day(b[m - 1].time)) / c0;
+          });
+        }
+        r++;
+      }
+    });
+    for (let q = 0; q < n; q++) { const a = sec.get(D[q] + '|' + P.S[P.syms[S[q]]].sector); if (a && a[0] >= 3) { X.sec5[q] = a[1] / a[0]; X.sec1[q] = a[2] / a[0]; } }
+    // Gom hàng theo ngày.
+    const ord = Array.from({ length: n }, (_, q) => q).sort((p, q) => D[p] - D[q]);
+    const groups = []; let g = null;
+    ord.forEach((q) => { if (!g || D[g[0]] !== D[q]) groups.push(g = []); g.push(q); });
+    return { n: n, X: X, Y: Y, YC: YC, D: D, S: S, I: I, groups: groups, H: H };
+  }
+  // Thứ hạng trong ngày −0,5 … 0,5 (thiếu = 0).
+  function ranks(T, k) {
+    const x = T.X[k], out = new Float32Array(T.n);
+    T.groups.forEach((g) => {
+      const a = g.filter((q) => isFinite(x[q])).sort((p, q) => x[p] - x[q]);
+      const m = a.length; if (m < 10) return;
+      for (let i = 0; i < m;) { let j = i; while (j + 1 < m && x[a[j + 1]] === x[a[i]]) j++; const v = ((i + j) / 2) / (m - 1) - 0.5; for (let q = i; q <= j; q++) out[a[q]] = v; i = j + 1; }
+    });
+    return out;
+  }
+
+  M.feat = async function (P, opts, log, tick, q) {
+    const T = table(P, opts), cutD = opts.cut / 86400, z = opts.z == null ? 1 : opts.z;
+    log(T.n + ' phiên × mã, ' + T.groups.length + ' phiên. Mỗi dòng: hơn rổ % sau ' + (T.H[z] + 1) + ' phiên theo nhóm 1 (thấp nhất) … 10 (cao nhất), học | kiểm chứng, IC = tương quan hạng TB theo ngày (t)');
+    const want = (q.get('ids') || '').split(',').filter(Boolean);
+    for (const k of NAMES.filter((x) => !want.length || want.indexOf(x) >= 0)) {
+      const R = ranks(T, k), Y = T.Y[z];
+      const s = [0, 1].map(() => Array.from({ length: 10 }, () => [0, 0])), ic = [[], []];
+      T.groups.forEach((g) => {
+        const p = T.D[g[0]] >= cutD ? 1 : 0; let sx = 0, m = 0;
+        const ys = g.filter((r) => isFinite(Y[r])).sort((a, b) => Y[a] - Y[b]);
+        ys.forEach((r, i) => { const d = Math.min(9, Math.floor((R[r] + 0.5) * 10)); s[p][d][0]++; s[p][d][1] += Y[r]; sx += R[r] * (i / Math.max(1, ys.length - 1) - 0.5); m++; });
+        if (m >= 30) ic[p].push(sx / m * 12);
+      });
+      log(k + ' | ' + s.map((a, p) => a.map((c) => pc(c[1] / Math.max(1, c[0]))).join(' ') + ' IC ' + f1(mean(ic[p]), 3) + ' (' + f1(A.tstat(ic[p]) / Math.sqrt(T.H[z] + 1)) + ')').join(' | '));
+      await tick();
+    }
+  };
+
+  // Ridge: beta = (X'X + λI)^-1 X'y.
+  function solve(G, g) {
+    const n = g.length, a = G.map((r, i) => r.concat([g[i]]));
+    for (let i = 0; i < n; i++) {
+      let p = i; for (let j = i + 1; j < n; j++) if (Math.abs(a[j][i]) > Math.abs(a[p][i])) p = j;
+      [a[i], a[p]] = [a[p], a[i]];
+      for (let j = 0; j < n; j++) if (j !== i) { const f = a[j][i] / a[i][i]; for (let k = i; k <= n; k++) a[j][k] -= f * a[i][k]; }
+    }
+    return a.map((r, i) => r[n] / r[i]);
+  }
+  M.model = async function (P, opts, log, tick, q) {
+    const T = table(P, opts), z = opts.z == null ? 1 : opts.z, keys = opts.keys || NAMES, Y = T.Y[z], lam = opts.lam || 0.02;
+    const R = {}; for (const k of keys) { R[k] = ranks(T, k); await tick(); }
+    const K = keys.length, yearOf = (d) => new Date(d * 86400000).getUTCFullYear();
+    // Tích lũy theo năm để học các năm trước.
+    const byY = {};
+    T.groups.forEach((g) => {
+      const y = yearOf(T.D[g[0]]), a = byY[y] = byY[y] || { G: Array.from({ length: K }, () => new Float64Array(K)), g: new Float64Array(K), n: 0 };
+      const w = 1 / g.length;
+      g.forEach((r) => {
+        const yy = Y[r]; if (!isFinite(yy)) return; const c = Math.max(-0.2, Math.min(0.2, yy));
+        for (let i = 0; i < K; i++) { const v = R[keys[i]][r]; if (!v) continue; a.g[i] += w * v * c; const Gi = a.G[i]; for (let j = 0; j < K; j++) Gi[j] += w * v * R[keys[j]][r]; }
+      });
+      a.n++;
+    });
+    const years = Object.keys(byY).map(Number).sort();
+    const res = {}; let last = null;
+    const tops = opts.tops || [5, 10, 20], cost = 0.006;
+    for (const y of years) {
+      if (y < years[0] + (opts.train || 4)) continue;
+      const G = Array.from({ length: K }, () => new Array(K).fill(0)), g = new Array(K).fill(0); let n = 0;
+      years.filter((t) => t < y).forEach((t) => { const a = byY[t]; n += a.n; for (let i = 0; i < K; i++) { g[i] += a.g[i]; for (let j = 0; j < K; j++) G[i][j] += a.G[i][j]; } });
+      for (let i = 0; i < K; i++) G[i][i] += lam * n;
+      const beta = last = solve(G, g);
+      const dec = Array.from({ length: 10 }, () => [0, 0]), tp = tops.map(() => []), tr = tops.map(() => []);
+      T.groups.forEach((gr) => {
+        if (yearOf(T.D[gr[0]]) !== y) return;
+        const sc = gr.map((r) => { let s = 0; for (let i = 0; i < K; i++) s += beta[i] * R[keys[i]][r]; return [s, r]; }).sort((a, b) => b[0] - a[0]);
+        sc.forEach((a, i) => { const v = Y[a[1]]; if (isFinite(v)) { const d = dec[Math.min(9, Math.floor(i / sc.length * 10))]; d[0]++; d[1] += v; } });
+        tops.forEach((k, t) => { const v = sc.slice(0, k).map((a) => Y[a[1]]).filter(isFinite); if (v.length) tp[t].push(mean(v)); });
+      });
+      res[y] = tp;
+      log(y + ': nhóm điểm cao → thấp ' + dec.map((d) => pc(d[1] / Math.max(1, d[0]))).join(' ') + ' | top ' + tops.map((k, t) => k + ': ' + pc(mean(tp[t])) + ' (t' + f1(A.tstat(tp[t]) / Math.sqrt(T.H[z] + 1)) + ')').join(', '));
+      await tick();
+    }
+    log('Mọi năm kiểm chứng: ' + tops.map((k, t) => { const a = [].concat.apply([], Object.keys(res).map((y) => res[y][t])); return 'top ' + k + ' hơn rổ ' + pc(mean(a)) + '% chưa trừ phí (phí ~' + cost * 100 + '%), t' + f1(A.tstat(a) / Math.sqrt(T.H[z] + 1)); }).join('; '));
+    log('Hệ số lần học cuối: ' + keys.map((k, i) => [k, last[i]]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).map((a) => a[0] + ' ' + f1(a[1] * 100, 2)).join(', '));
+  };
+  A.table = table; A.ranks = ranks; A.NAMES = NAMES;
+
+  // Luật Hôm nay (VST.daily.metricsAt) và Mua gì ngày mai (VST.tomorrow.evaluate) trên lịch sử dài: thống kê theo giai đoạn, theo điểm.
+  M.rule = async function (P, opts, log, tick) {
+    const D = VST.daily, TM = VST.tomorrow, o = Object.assign({}, D.BUY, opts.buy || {}), ex = opts.exit || A.FAST;
+    const groups = {}; const add = (k, t) => { (groups[k] = groups[k] || []).push(t); };
+    let n = 0;
+    for (const s of P.syms) {
+      const x = P.S[s], busy = {};
+      for (let i = 61; i < x.bars.length - 3; i++) {
+        if (!x.ok[i] || x.bars[i].time < opts.from) continue;
+        const put = (k, sc) => {
+          if (busy[k] > i) return;
+          const t = A.trade(P, x, i, ex); if (!t) return;
+          busy[k] = t.m; t.score = sc; t.f5 = A.forward(P, x, i, 4); t.f10 = A.forward(P, x, i, 9); add(k, t);
+        };
+        const m = D.metricsAt(x.bars, i, x.ex, o);
+        if (m && m.buy) put('homnay', D.score(m, false, false));
+        if (opts.tomorrow !== false) TM.evaluate(x.bars, i, x.ex).forEach((r) => put(r.id, r.score));
+      }
+      if (++n % 40 === 0) await tick();
+    }
+    const show = (k, l) => { const a = A.split(l, opts.cut), fw = (l2, key) => pc(mean(l2.map((t) => t[key]).filter((v) => v != null))); const p1 = l.filter((t) => t.t < opts.cut), p2 = l.filter((t) => t.t >= opts.cut);
+      log(k + ' | ' + A.row(a[0]) + ' f5 ' + fw(p1, 'f5') + ' f10 ' + fw(p1, 'f10') + ' | ' + A.row(a[1]) + ' f5 ' + fw(p2, 'f5') + ' f10 ' + fw(p2, 'f10')); };
+    Object.keys(groups).forEach((k) => {
+      show(k, groups[k]);
+      const sc = groups[k].map((t) => t.score).sort((a, b) => a - b), q1 = sc[Math.floor(sc.length / 3)], q2 = sc[Math.floor(sc.length * 2 / 3)];
+      show('  điểm < ' + q1, groups[k].filter((t) => t.score < q1)); show('  điểm ' + q1 + '–' + q2, groups[k].filter((t) => t.score >= q1 && t.score < q2)); show('  điểm ≥ ' + q2, groups[k].filter((t) => t.score >= q2));
+    });
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
