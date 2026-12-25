@@ -800,6 +800,16 @@
       await Promise.all([one(), one(), one(), one()]); log('tải xong ' + done + ' mã, lỗi ' + bad);
     }
   };
+  // intra: nến trong phiên (VNDirect dchart). step=probe: có từ bao giờ, một mã nặng bao nhiêu.
+  M.intra = async function (P, opts, log, tick, q) {
+    const U = 'https://dchart-api.vndirect.com.vn/dchart/history?', now = Math.floor(Date.now() / 1000), get = async (s, res, a, b) => { const r = await fetch(U + 'resolution=' + res + '&symbol=' + s + '&from=' + a + '&to=' + b); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); };
+    if ((q.get('step') || 'probe') === 'probe') {
+      for (const s of ['HPG', 'NT2']) for (const res of ['5', '15', '30', '60']) for (const y of [2015, 2018, 2020, 2022, 2024, 2025, 2026]) {
+        const t = Date.now(), a = Date.UTC(y, 0, 1) / 1000; try { const j = await get(s, res, a, Math.min(now, a + 366 * 86400)), n = (j.t || []).length; log(s + ' ' + res + ' phút, năm ' + y + ' | ' + n + ' nến' + (n ? ' | ' + new Date(j.t[0] * 1000).toISOString().slice(0, 16) + ' → ' + new Date(j.t[n - 1] * 1000).toISOString().slice(0, 16) : '') + ' | ' + (Date.now() - t) + ' ms'); } catch (e) { log(s + ' ' + res + ' ' + y + ' lỗi ' + e.message); }
+      }
+      return;
+    }
+  };
   M.exit = async function (P, opts, log, tick, q) {
     const E = VST.edge, bars = {}, kind = (q && q.get('kind')) || 'retest'; P.syms.forEach((s) => { bars[s] = P.S[s].bars; });
     const pn = E.panel({ symbols: P.syms, bars: bars }, (s) => P.S[s].sector, { sessions: 5000 }), MAX = 120; await tick();
