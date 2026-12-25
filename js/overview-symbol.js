@@ -27,6 +27,7 @@ window.VST = window.VST || {};
       this.o = opts;
       this.cfg = opts.cfg;
       this.symbol = null;
+      if (VST.journalHolds) VST.journalHolds.onChange(() => { if (this.symbol) this.renderHead(); });
       this.period = '6m';
       this.token = 0;
       this.bars = null;
@@ -525,6 +526,22 @@ window.VST = window.VST || {};
       this.renderPeers();
     }
 
+    // Vị thế đang nắm theo Nhật ký lệnh của máy này (VST.journalHolds): số cổ phiếu, giá vốn, lãi lỗ tạm tính theo giá hiện tại.
+    renderHeld(q) {
+      const el = $('ov-s-held'), JH = VST.journalHolds, map = JH && JH.get(), p = map && map[this.symbol];
+      if (!el) return;
+      el.hidden = !p;
+      if (!p) return;
+      const m = q && q.price > 0 ? JH.mark(p, q.price) : null;
+      const f = (x, d) => Number(x).toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d });
+      const sg = (x) => (x > 0 ? '+' : x < 0 ? '−' : '');
+      const cl = m ? (m.pnl > 0 ? 'up' : m.pnl < 0 ? 'down' : 'ref') : '';
+      el.innerHTML = (p.side < 0 ? 'Đang bán khống ' : 'Đang nắm ') + f(p.qty, 0) + ' CP · vốn ' + f(p.avgFee, 2) +
+        (m ? ' · <b class="' + cl + '">' + sg(m.pnl) + f(Math.abs(m.pnl) / 1e6, 2) + ' tr (' + sg(m.pct) + f(Math.abs(m.pct) * 100, 1) + '%)</b>' : '') +
+        (m && m.broke ? ' · <b class="down">thủng cắt lỗ</b>' : '');
+      el.title = 'Theo Nhật ký lệnh của máy này' + (p.stop ? ', cắt lỗ ' + f(p.stop, 2) : '') + (p.target ? ', chốt lời ' + f(p.target, 2) : '') + '. Lãi lỗ đã trừ phí và thuế nếu bán hết ở giá hiện tại.';
+    }
+
     renderHead() {
       const X = VST.exchanges;
       const sym = this.symbol;
@@ -544,6 +561,7 @@ window.VST = window.VST || {};
       const rs = kind === 'stock' && VST.RsRatingCard ? VST.RsRatingCard.saved(this.symbol) : null, rsEl = $('ov-s-rs');
       if (rsEl) { rsEl.hidden = !rs; if (rs) rsEl.innerHTML = 'RS <b class="' + (rs.rs >= 80 ? 'up' : rs.rs < 40 ? 'down' : 'ref') + '">' + rs.rs + '</b>'; }
       const q = this.quote();
+      this.renderHeld(q);
       const statsEl = $('ov-s-stats');
       if (!q) {
         $('ov-s-price').textContent = this.bars ? '–' : '…';
