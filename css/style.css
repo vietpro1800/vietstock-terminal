@@ -7014,6 +7014,7 @@ select.crs-in { flex-basis: 92px; width: 92px; }
 .dly-head { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
 .dly-head .btn { min-height: 40px; }
 .dly-panel h2 { font-size: var(--fs-lg); }
+.dly-panel > p { margin: 0; }
 .dly-table td, .dly-table th { white-space: nowrap; }
 .dly-table td.dly-by { white-space: normal; min-width: 180px; font-size: var(--fs-sm); }
 .dly-tag {
@@ -7067,6 +7068,12 @@ select.crs-in { flex-basis: 92px; width: 92px; }
 }
 @media (max-width: 767px) {
   /* Hôm nay (Quant): bảng thành thẻ — mã, giá, %, điểm ở hàng 1; ngành, lý do bên dưới. */
+  /* Đầu tab gọn để thấy mã ngay: tên, rồi nút + tiến trình một hàng; dòng "đã lọc bao nhiêu mã" xuống dưới bảng. */
+  .dly-head h2 { flex: 1 1 100%; }
+  .dly-act { order: 1; justify-content: flex-start; }
+  .dly-progress { order: 2; flex: 1 1 80px; max-width: none; }
+  #dly-note, #tmr-note { order: 1; }
+  .dly-panel > .form-hint { order: 2; }
   .dly-table thead { display: none; }
   .dly-table, .dly-table tbody { display: block; }
   body .pp-table-wrap > .dly-table.dly-table > tbody > tr.dly-pick {
