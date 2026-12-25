@@ -1877,6 +1877,7 @@ VST.auth.guard().then(function (ctx) {
     $('qf-now').querySelectorAll('[data-sym]').forEach(function (b) {
       b.addEventListener('click', function () { VST.nav.open('dashboard.html?symbol=' + encodeURIComponent(b.dataset.sym)); });
     });
+    factorChanges(top, lastT, o);
     $('qf-now-note').textContent = [
       'Điểm là tổng có trọng số của điểm chuẩn hóa (z-score) từng nhân tố trong các mã đủ điều kiện.',
       showVal || showQual || showRoic ? 'Giá trị dùng tỷ suất cổ tức, chất lượng dùng ROE, ROA, biên lợi nhuận gộp, nợ/vốn chủ, ROIC là số của quý gần nhất (kho mở vnstock-js); chưa có P/E, P/B, EBIT/EV cho cả rổ.' : '',
@@ -1890,6 +1891,33 @@ VST.auth.guard().then(function (ctx) {
         rb.map((r) => '<tr><td>' + fmtDate(r.time) + '</td><td class="num">' + fmtInt(r.eligible) + '</td><td class="small qt-picks">' +
           esc((r.held || r.picks).join(', ') || '—') + '</td></tr>').join('') + '</tbody>'
       : '<tbody><tr><td class="dim small">Chưa có lần đổi danh mục nào.</td></tr></tbody>';
+  }
+
+  // Danh mục top hôm nay so với lần chạy cùng cấu hình (rổ, số mã, trọng số) ở phiên trước trên thiết bị này: tag "mới" cho mã vào
+  // và một dòng "vào … · ra …" để biết cần đổi gì. Dùng VST.scan.seen (js/scan.js); trang không nạp scan.js thì bỏ qua.
+  function factorChanges(top, lastT, o) {
+    const tbl = $('qf-now'), box = tbl && tbl.closest('.table-scroll');
+    if (!box) return;
+    let el = $('qf-now-chg');
+    if (!el) { el = document.createElement('p'); el.id = 'qf-now-chg'; el.className = 'qf-chg'; box.after(el); }
+    el.hidden = true;
+    const S = VST.scan;
+    if (!S || !S.seen || !lastT || !top.length) return;
+    const key = 'vst.quant.' + (MK ? MK.id + '.' : '') + 'factor.seen.v1', day = Math.floor((lastT + VN_OFFSET) / 86400);
+    const sig = JSON.stringify([o.universe, o.topN, Object.keys(o.weights).sort().map((k) => [k, o.weights[k]])]);
+    let st = null; try { st = JSON.parse(localStorage.getItem(key)); } catch (e) { st = null; }
+    const syms = top.map((r) => r.symbol), r = S.seen(st, sig, day, syms, Date.now());
+    try { localStorage.setItem(key, JSON.stringify(r.store)); } catch (e) { /* bỏ qua */ }
+    if (!r.prev) return;
+    const had = new Set(r.prev), now = new Set(syms), dsp = (x) => esc(MK ? M.display(x) : x);
+    const add = syms.filter((x) => !had.has(x)), out = r.prev.filter((x) => !now.has(x));
+    add.forEach(function (x) {
+      const b = tbl.querySelector('[data-sym="' + x + '"]');
+      if (b) b.insertAdjacentHTML('afterend', '<span class="rrg-new" title="Mới vào top so với lần chạy cùng cấu hình ở phiên trước">mới</span>');
+    });
+    el.innerHTML = 'So với lần chạy cùng cấu hình ở phiên ' + fmtDate(r.prevDay * 86400 - VN_OFFSET) + ': ' +
+      (add.length || out.length ? (add.length ? '<b class="up">vào</b> ' + add.map(dsp).join(', ') : '') + (add.length && out.length ? ' · ' : '') + (out.length ? '<b class="down">ra</b> ' + out.map(dsp).join(', ') : '') : 'giữ nguyên danh mục') + '.';
+    el.hidden = false;
   }
 
   // ---------- Đường vốn và sụt giảm ----------
