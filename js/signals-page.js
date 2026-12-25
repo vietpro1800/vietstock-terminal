@@ -807,7 +807,7 @@ VST.auth.guard().then(function (ctx) {
         '<td class="sym"><a href="dashboard.html?symbol=' + encodeURIComponent(r.symbol) + '" title="Xem đồ thị ' + esc(MK ? M.display(r.symbol) : r.symbol) + '">' + esc(MK ? M.display(r.symbol) : r.symbol) + '</a>' +
           (isNew ? ' <span class="sg-badge">Mới</span>' : '') + (MK ? '<small class="dim sg-name">' + esc(M.label(r.symbol)) + '</small>' : '') + '</td>' +
         '<td><span class="sg-side sg-' + r.sig.side + '">' + SIDE[r.sig.side] + '</span></td>' +
-        '<td class="dim">' + esc(bt.STRATEGIES[r.sig.strategy].name) + (factOf(r.sig.strategy) && factOf(r.sig.strategy).verdict === 'edge' ? ' <span class="dly-tag dly-buy" title="' + esc(VST.strategyFacts.text(r.sig.strategy)) + '">Còn lợi thế</span>' : '') + '</td>' +
+        '<td class="dim">' + esc(bt.STRATEGIES[r.sig.strategy].name) + (buy && factOf(r.sig.strategy) && factOf(r.sig.strategy).verdict === 'edge' ? ' <span class="dly-tag dly-buy" title="' + esc(VST.strategyFacts.text(r.sig.strategy)) + '">Còn lợi thế</span>' : '') + '</td>' +
         '<td>' + fmtDate(r.sig.time) + (today && provisional && isTodayBar(r.sig.time) ? ' <span class="dim" title="Tín hiệu theo giá trong phiên, chỉ chắc chắn khi đóng cửa">(tạm)</span>' : '') + '</td>' +
         '<td class="num">' + fmtPx(r.symbol, r.sig.price) + '</td>' +
         '<td class="num ' + cls(r.change) + '">' + fmtPx(r.symbol, r.price) + '</td>' +

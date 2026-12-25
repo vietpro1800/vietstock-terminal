@@ -1,0 +1,148 @@
+// Phòng phân tích – công cụ Kiểm trước khi mua (chỉ chứng khoán VN): một mã đang có điểm mua không, điểm bao nhiêu so với cả thị trường, vướng gì
+// (thị trường, thanh khoản, độ nóng, chờ hàng về), chiến lược nào đang giữ; hoặc chấm cả danh mục theo dõi / mã đang nắm / toàn thị trường.
+// Phép tính ở js/pre-buy.js (VST.preBuy) và js/edge.js; dữ liệu tải bằng VST.edgeData (rổ mã và nến chung với tab Hôm nay của Quant).
+(function () {
+  'use strict';
+  const VST = window.VST;
+  const E = VST.edge, P = VST.preBuy, D = VST.daily, C = VST.labChart, S = VST.season, esc = C.esc, F = VST.lab.fmt, X = VST.edgeData;
+  const MODES = [{ id: 'one', label: 'Một mã' }, { id: 'watch', label: 'Theo dõi' }, { id: 'held', label: 'Đang nắm' }, { id: 'all', label: 'Cả thị trường' }];
+  const ICON = { good: ['✓', 'up'], warn: ['!', 'ref'], bad: ['✕', 'down'], info: ['•', 'dim'] };
+  const TTL = 5 * 60000, SESS = 61;
+  let cache = null; // { at, bars, index, now, live, data, pn } dùng lại khi đổi mã
+  let loading = null;
+
+  function heldSyms() { const J = VST.journalHolds, m = J && J.get && J.get(); return m ? Object.keys(m).filter(function (s) { return VST.universe.info[s]; }) : []; }
+
+  // Tải (hoặc dùng lại) cả rổ rồi chấm SESS phiên cuối. extra: mã cần có mặt.
+  async function market(extra, say) {
+    const need = (extra || []).filter(function (s) { return VST.universe.info[s] && !(cache && (cache.bars[s] || cache.asked[s])); });
+    if (cache && Date.now() - cache.at < TTL && !need.length) return cache;
+    if (loading) { await loading.catch(function () {}); return market(extra, say); }
+    loading = (async function () {
+      const asked = Object.assign({}, cache && cache.asked); need.forEach(function (s) { asked[s] = 1; });
+      const got = await X.load({ onProgress: say, extra: Object.keys(asked) });
+      const bars = {}, symbols = Object.keys(got.bars); let live = false;
+      symbols.forEach(function (s) { const p = D.projectToday(got.bars[s], got.now, VST.config.daily.minSessionFrac); bars[s] = p.bars; if (p.live) live = true; });
+      const data = { symbols: symbols, bars: bars };
+      say('Đang chấm điểm…', 1);
+      await new Promise(function (r) { setTimeout(r, 20); });
+      cache = { at: Date.now(), asked: asked, bars: bars, index: got.index && live ? got.index.slice(0, -1) : got.index, live: live, data: data, pn: E.panel(data, X.sectorOf, { sessions: SESS }) };
+    })();
+    try { await loading; } finally { loading = null; }
+    return cache;
+  }
+
+  function mount(pane, env) {
+    const G = function (k, d) { return env.store.get('check.' + k, d); }, W = function (k, v) { env.store.set('check.' + k, v); };
+    const stock = function (s) { return !!VST.universe.info[s]; };
+    const q0 = env.querySymbol(), st = { sym: q0 && stock(q0) ? q0 : G('sym', 'HPG'), mode: q0 && stock(q0) ? 'one' : G('mode', 'one'), sort: G('sort', 'score'), token: 0 };
+    pane.innerHTML = '<div class="panel lab-side fit-pane"><h2>Kiểm trước khi mua</h2>' +
+      '<form class="lab-add"><input class="input" type="text" placeholder="Gõ mã hoặc tên…" autocomplete="off" aria-label="Mã"><button class="btn btn-sm" type="submit">Kiểm</button></form>' +
+      '<div class="form-field"><span>Chấm</span><div data-r="mode"></div></div>' +
+      '<div class="form-field"><span>Đang có điểm mua</span><div class="lab-chips" data-r="buys"><span class="dim">Đang tải…</span></div></div>' +
+      '<details class="lab-details"><summary>Cách đọc</summary><ul><li><b>Điểm 0–100</b> so mã với mọi mã giao dịch từ 5 tỷ đồng mỗi phiên trong cùng ngày: 80 là hơn 80% số mã. Bốn phần: Sát đỉnh, Êm, Chưa nóng, Đà tăng.</li>' +
+        '<li>Điểm và điểm mua giống tab Hôm nay của Quant, đã đo trên giá thật của 869 mã từ 2014.</li><li><b>Hơn mức chung</b> là so với trung bình mọi mã cùng ngày. Khi cả thị trường giảm, mã hơn mức chung vẫn có thể lỗ.</li>' +
+        '<li>Một vòng mua bán tốn khoảng 0,6%, nên lợi thế này cần giữ từ 10 phiên trở lên mới bù đủ phí.</li></ul></details></div><div class="lab-main fit-pane" data-r="out"></div>';
+    const q = function (r) { return pane.querySelector('[data-r="' + r + '"]'); }, out = q('out');
+    env.symbolBox(pane.querySelector('form.lab-add'), function (s) {
+      if (!stock(s)) { env.notice('Công cụ này chỉ chấm cổ phiếu Việt Nam.'); return; }
+      open(s);
+    });
+    const paint = env.seg(q('mode'), MODES, st.mode, function (v) { st.mode = v; W('mode', v); run(); });
+    pane.addEventListener('click', function (e) {
+      const b = e.target.closest('[data-s]'); if (b) { open(b.dataset.s); return; }
+      const g = e.target.closest('[data-go]'); if (g) { env.useSymbol(st.sym, 'check'); env.open(g.dataset.go); return; }
+      const h = e.target.closest('[data-sort]'); if (h) { st.sort = h.dataset.sort; W('sort', st.sort); run(); }
+    });
+    pane.addEventListener('keydown', function (e) { const b = e.key === 'Enter' && e.target.closest('tr[data-s]'); if (b) open(b.dataset.s); });
+    if (VST.journalHolds && VST.journalHolds.onChange) VST.journalHolds.onChange(function () { if (st.mode === 'held' && cache) run(); });
+    heldSyms(); // nạp trước sổ lệnh
+    run();
+
+    function open(s) { st.sym = s; st.mode = 'one'; W('sym', s); W('mode', 'one'); paint('one'); env.notice(''); run(); out.scrollTop = 0; }
+
+    async function run() {
+      const token = ++st.token, list = st.mode === 'one' ? [st.sym] : st.mode === 'watch' ? (VST.watchStore ? VST.watchStore.list().filter(stock) : []) : st.mode === 'held' ? heldSyms() : [];
+      const say = function (t) { if (token !== st.token) return; const el = out.querySelector('.is-loading'); if (el) el.textContent = t; else out.innerHTML = '<div class="panel lab-card"><p class="state-msg is-loading">' + esc(t) + '</p></div>'; };
+      if (!cache) say('Đang tải…');
+      env.status('Đang tải…', 'loading');
+      try {
+        const m = await market(list, say);
+        if (token !== st.token) return;
+        env.status('Đã chấm ' + m.pn.at.get(m.pn.days[m.pn.days.length - 1]).size + ' mã', 'ok');
+        buys(m);
+        if (st.mode === 'one') one(m, token); else table(m, list);
+      } catch (e) {
+        if (token !== st.token) return;
+        env.status('Lỗi tải dữ liệu', 'error');
+        out.innerHTML = '<div class="panel lab-card"><p class="state-msg is-error">' + esc(e && e.name === 'Error' && e.message ? e.message : env.errorText(e)) + '</p></div>';
+      }
+    }
+
+    function buys(m) {
+      const l = E.picks(m.pn, m.data, { max: 12 }).buy;
+      q('buys').innerHTML = l.length ? l.map(function (r) { return '<button type="button" class="lab-pill' + (r.symbol === st.sym && st.mode === 'one' ? ' active' : '') + '" data-s="' + r.symbol + '" title="' + esc(E.KINDS[r.kind].label) + ', điểm ' + r.score + '">' + r.symbol + '</button>'; }).join('') : '<span class="dim">Phiên này chưa có mã nào.</span>';
+    }
+
+    function one(m, token) {
+      const s = st.sym, b = m.bars[s], ms = D.marketState(m.index), mt = b && D.metricsAt(b, b.length - 1, X.exchangeOf(s));
+      const r = P.build({ sym: s, sector: X.sectorOf(s), pn: m.pn, data: m.data, index: m.index, nearCeil: !!mt && mt.nearCeil, below100: ms && ms.above100 != null ? !ms.above100 : null, note: VST.exchanges ? VST.exchanges.note(s, new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10)) : '' });
+      const head = '<div class="panel lab-card lab-ck-head"><div class="lab-title"><h2>' + esc(s) + '</h2><span>' + esc(X.sectorOf(s)) + (b ? ' · phiên ' + S.fmtDay(S.dayOf(b[b.length - 1].time)) + (m.live ? ', khối lượng quy ra cả phiên' : '') : '') + '</span></div>';
+      if (!r.row) { out.innerHTML = head + '<p class="lab-lead"><b>' + esc(r.head.title) + '.</b> ' + esc(b ? r.head.text : 'Không có dữ liệu giá của mã này.') + '</p></div>'; return; }
+      const f = r.row, T = VST.strategyFacts;
+      out.innerHTML = head + '<p class="lab-ck-verdict ' + r.head.cls + '">' + esc(r.head.title) + '</p><p class="lab-lead">' + esc(r.head.text) + '</p>' +
+          '<div class="lab-kpis lab-ck-kpis"><div class="lab-kpi lab-ck-score"><span>Điểm so với cả thị trường</span><b>' + f.score + '</b><small>' + (f.prev != null ? 'phiên trước ' + f.prev : 'trên thang 100') + '</small></div>' +
+          E.PARTS.map(function (p) { const v = f.parts[p.id]; return '<div class="lab-kpi" title="' + esc(p.desc) + '"><span>' + esc(p.label) + '</span><b>' + v + '</b><div class="lab-hb-t"><i style="width:' + v + '%;background:' + (v >= 70 ? 'var(--up)' : v >= 40 ? 'var(--ref)' : 'var(--down)') + '"></i></div></div>'; }).join('') + '</div>' +
+          '<p class="lab-note">' + esc(D.joinReasons(E.reasons(f))) + '.</p><div class="lab-row lab-ck-act"><button type="button" class="btn btn-sm" data-go="risk">Tính khối lượng, mức cắt lỗ</button><button type="button" class="btn btn-sm" data-go="event">Tiền lệ của mã</button><button type="button" class="btn btn-sm" data-r="chart">Đồ thị</button></div></div>' +
+        '<div class="lab-grid2"><div class="panel lab-card"><div class="lab-head"><h2>Soát trước khi mua</h2></div><ul class="lab-ck-list">' + r.checks.map(function (c) { const i = ICON[c.level]; return '<li><i class="' + i[1] + '" aria-hidden="true">' + i[0] + '</i><div><b>' + esc(c.title) + '</b><p>' + esc(c.text) + '</p></div></li>'; }).join('') + '</ul></div>' +
+          '<div class="panel lab-card"><div class="lab-head"><h2>Điểm ' + SESS + ' phiên qua</h2></div><div class="lab-chart" data-r="hist"></div><p class="lab-note">Vạch 80: từ mức này mới xét điểm mua. Chấm tròn là phiên có điểm mua.</p>' +
+          '<div class="lab-head" style="margin-top:12px"><h2>Chiến lược đang nói gì</h2></div><div class="table-scroll"><table class="lab-table"><thead><tr><th>Chiến lược</th><th class="txt">Trạng thái</th><th>So mức chung từ 2022</th></tr></thead><tbody>' + r.strategies.map(function (x) {
+            const t = T.get(x.id);
+            return '<tr' + (x.on ? ' class="hl"' : '') + '><td title="' + esc(T.text(x.id)) + '">' + esc(x.name) + '<br><small class="' + t.cls + '">' + esc(t.label) + '</small></td><td class="txt">' + (x.on ? (x.ago === 0 ? '<b class="up">Vừa báo mua</b>' : '<b class="up">Đang giữ</b><br><small class="dim">báo mua ' + x.ago + ' phiên trước</small>') : '<span class="dim">Không giữ</span>') + '</td><td class="' + F.cls(t.b.ex) + '">' + F.signed(t.b.ex / 100, 1) + ' mỗi lệnh</td></tr>'; }).join('') + '</tbody></table></div></div></div>' +
+        '<div class="panel lab-card" data-r="own" hidden></div>' +
+        (r.peers.length ? '<div class="panel lab-card"><div class="lab-head"><h2>Cùng nhóm ' + esc(f.sector || X.sectorOf(s)) + '</h2></div>' + rowsHtml(r.peers.slice(0, 6).concat(f).sort(function (a, c) { return c.score - a.score; }), m, s) + '</div>' : '');
+      const go = q('chart'); if (go) go.addEventListener('click', function () { VST.nav.open('dashboard.html?symbol=' + encodeURIComponent(s)); });
+      const h = r.history, days = m.pn.days, dm = function (i) { return days[i] == null ? '' : S.fmtDay(days[i]).slice(0, 5); };
+      if (h.length > 1) C.lines(q('hist'), { series: [{ name: 'Điểm', color: 'var(--lab-c1)', w: 2, pts: h.map(function (x) { return [x[0], x[1]]; }) }, { name: 'Có điểm mua', color: 'var(--up)', w: 0, dots: true, noTip: true, pts: h.filter(function (x) { return x[2] === 'retest' || x[2] === 'base'; }).map(function (x) { return [x[0], x[1]]; }) }], hlines: [{ y: E.RULE.top, label: '80', color: 'var(--ref)' }], label: 'Điểm từng phiên', min: 0, max: 100, h: 190,
+        xTicks: function (a, c, n) { const t = [], k = Math.max(5, Math.ceil((c - a) / Math.max(2, n))); for (let i = c; i >= a; i -= k) t.unshift({ x: i, label: dm(i) }); return t; }, xFmt: dm, yFmt: function (v) { return String(Math.round(v)); }, tipX: function (i) { const k = h.find(function (x) { return x[0] === i; }); return (days[i] == null ? '' : S.fmtDay(days[i])) + (k && k[2] ? ' · ' + E.KINDS[k[2]].label : ''); } });
+      else q('hist').innerHTML = '<p class="state-msg is-empty">Mã chưa đủ thanh khoản trong ' + SESS + ' phiên qua.</p>';
+      own(s, token);
+    }
+
+    // Hai chiến lược còn lợi thế trên chính mã này, từ khi có dữ liệu.
+    async function own(s, token) {
+      let bars; try { bars = await env.data.load(s, 0); } catch (e) { return; }
+      const el = q('own'); if (token !== st.token || !el) return;
+      const rows = ['retest', 'calmHigh'].map(function (id) { return [VST.backtest.STRATEGIES[id].name, P.ownHistory(id, bars)]; }).filter(function (x) { return x[1]; });
+      if (!rows.length) return;
+      el.innerHTML = '<div class="lab-head"><h2>Trên chính ' + esc(s) + ' từ ' + S.fmtDay(S.dayOf(bars[0].time)).slice(3) + '</h2></div><p class="lab-lead">' + rows.map(function (x) {
+        const r = x[1]; return '<b>' + esc(x[0]) + ':</b> ' + (r.n ? r.n + ' lệnh đã đóng, thắng ' + F.pct(r.win, 0) + ', trung bình <b class="' + F.cls(r.avg) + '">' + F.signed(r.avg, 1) + '</b> mỗi lệnh sau phí.' : 'chưa có lệnh nào.'); }).join('<br>') + '</p><p class="lab-note">Một mã chỉ có ít lệnh nên số này dao động mạnh, hãy tin kết quả đo trên cả thị trường hơn.</p>';
+      el.hidden = false;
+    }
+
+    // Bảng nhiều mã.
+    function rowsHtml(rows, m, cur) {
+      const COL = [['score', 'Điểm'], ['near', 'Sát đỉnh'], ['calm', 'Êm'], ['cool', 'Chưa nóng'], ['trend', 'Đà tăng']], sortable = !cur;
+      return '<div class="table-scroll"><table class="lab-table lab-ck-table"><thead><tr><th>Mã</th><th class="txt">Trạng thái</th>' + COL.map(function (c) { return '<th' + (sortable ? ' data-sort="' + c[0] + '" class="lab-ck-sort' + (st.sort === c[0] ? ' on' : '') + '"' : '') + '>' + c[1] + (sortable && st.sort === c[0] ? ' ↓' : '') + '</th>'; }).join('') + '<th>% phiên</th><th>Dao động ngày</th><th>GTGD TB</th></tr></thead><tbody>' +
+        rows.map(function (r) {
+          const f = r.f, k = r.kind, buy = k === 'retest' || k === 'base', cell = function (v) { return '<td class="' + (v >= 80 ? 'up' : v < 20 ? 'down' : '') + '">' + v + '</td>'; };
+          return '<tr data-s="' + r.symbol + '" tabindex="0" class="lab-ck-row' + (r.symbol === cur ? ' hl' : '') + '"><td><b>' + r.symbol + '</b></td><td class="txt">' + (r.thin ? '<span class="dim">Thanh khoản thấp</span>' : buy ? '<b class="up">Điểm mua · ' + E.KINDS[k].short + '</b>' : k === 'near' ? 'Chờ vượt đỉnh' : k === 'chase' ? '<span class="down">Đừng đuổi</span>' : k === 'avoid' ? '<span class="down">Nên tránh</span>' : '<span class="dim">Chưa có</span>') + '</td>' +
+            '<td><b>' + r.score + '</b></td>' + E.PARTS.map(function (p) { return cell(r.parts[p.id]); }).join('') + '<td class="' + F.cls(f.r1) + '">' + F.signed(f.r1, 1) + '</td><td>' + F.pct(f.atr, 1) + '</td><td>' + F.num(f.avgValue / 1e9, f.avgValue < 1e10 ? 1 : 0) + ' tỷ</td></tr>'; }).join('') + '</tbody></table></div>';
+    }
+    function table(m, list) {
+      let rows, miss = [];
+      if (st.mode === 'all') { rows = []; E.latest(m.pn, m.data).forEach(function (r) { rows.push(r); }); }
+      else rows = list.map(function (s) { const g = P.rowOf(m.pn, m.data, s, X.sectorOf(s)); if (!g.row) miss.push(s); return g.row && Object.assign({}, g.row, { thin: g.thin }); }).filter(Boolean);
+      const key = st.sort, val = function (r) { return key === 'score' ? r.score : r.parts[key]; };
+      rows.sort(function (a, b) { return val(b) - val(a) || b.score - a.score; });
+      const name = st.mode === 'watch' ? 'Danh mục theo dõi' : st.mode === 'held' ? 'Mã đang nắm' : 'Cả thị trường', n = function (fn) { return rows.filter(fn).length; };
+      const low = rows.filter(function (r) { return r.score < 20; }).map(function (r) { return r.symbol; });
+      out.innerHTML = '<div class="panel lab-card"><div class="lab-title"><h2>' + name + '</h2><span>' + rows.length + ' mã</span></div>' + (rows.length ? '<p class="lab-lead">' + n(function (r) { return r.kind === 'retest' || r.kind === 'base'; }) + ' mã có điểm mua, ' + n(function (r) { return r.score >= 80; }) + ' mã điểm từ 80, ' + low.length + ' mã điểm dưới 20' +
+          (st.mode !== 'all' && low.length ? ' (' + low.slice(0, 8).join(', ') + '). Khi đo từ 2014, nhóm dưới 20 kém mức chung khoảng 1% sau 10 phiên' : '') + '. Bấm mã để xem chi tiết, bấm tên cột để xếp lại.</p>' + rowsHtml(rows, m, null) + (miss.length ? '<p class="lab-note">Chưa chấm được: ' + miss.join(', ') + ' (thiếu dữ liệu giá).</p>' : '')
+        : '<p class="state-msg is-empty">' + (st.mode === 'held' ? 'Nhật ký lệnh chưa có mã nào đang nắm.' : 'Danh mục theo dõi đang trống.') + '</p>') + '</div>';
+    }
+    return {};
+  }
+
+  VST.labTools.unshift({ id: 'check', label: 'Kiểm trước khi mua', markets: ['vn'], mount: mount });
+})();

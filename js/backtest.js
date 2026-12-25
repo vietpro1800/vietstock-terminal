@@ -1286,7 +1286,7 @@
         const x = ohlcv(bars), yr = ind.highest(x.h, 250), a = ind.atr(x.h, x.l, x.c, 14), m = ind.sma(x.c, p.ma);
         const on = series(x.c.length, (i) => yr[i] != null && a[i] != null && m[i] != null && m[i - 20] != null && x.c[i] >= (1 - p.near / 100) * yr[i] &&
           a[i] / x.c[i] <= p.atr / 100 && m[i] > m[i - 20] && x.c[i] > m[i]);
-        return { entry: series(x.c.length, (i) => turnOn(on, i)), exit: series(x.c.length, (i) => crossDown(x.c, m, i)) };
+        return track(x.c.length, (i) => (turnOn(on, i) ? {} : null), (i) => m[i] != null && x.c[i] < m[i]); // chỉ báo bán khi trước đó có báo mua
       },
     },
     ttmSqueeze: {
