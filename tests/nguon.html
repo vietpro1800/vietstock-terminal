@@ -47,6 +47,12 @@
           ['Tin một mã', fin + 'news?q=tagCodes:FPT~locale:VN&sort=newsDate:desc&size=2']];
       }
       var out = document.getElementById('out');
+      // ?only=more: thử các nguồn khác của finfo (tự doanh, khuyến nghị, giao dịch nội bộ, kế hoạch lợi nhuận).
+      if (/[?&]only=more/.test(location.search)) {
+        var fi = 'https://api-finfo.vndirect.com.vn/v4/';
+        list = [['Tự doanh', fi + 'proprietary_trading?q=code:FPT&sort=date:desc&size=2'], ['Khuyến nghị', fi + 'recommendations?q=code:FPT&sort=reportDate:desc&size=3'], ['Nội bộ', fi + 'insider_transactions?q=code:FPT&size=2'], ['Cổ đông', fi + 'shareholders?q=code:FPT&size=2'],
+          ['Nội bộ qua sự kiện', fi + 'events?q=code:FPT~group:insiderTrading&size=2'], ['Kế hoạch', fi + 'company_forecast?q=code:FPT&size=2'], ['Báo cáo phân tích', fi + 'research_reports?q=code:FPT&size=2'], ['Lịch công bố', fi + 'financial_statements?q=code:FPT~reportType:QUARTER~itemCode:23800&sort=fiscalDate:desc&size=3']];
+      }
       // ?only=evtypes&from=…&to=…: đếm loại sự kiện trong khoảng ngày và in mỗi loại hai bản ghi mẫu.
       if (/[?&]only=evtypes/.test(location.search)) {
         var qs = new URLSearchParams(location.search);
