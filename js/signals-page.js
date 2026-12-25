@@ -465,9 +465,28 @@ VST.auth.guard().then(function (ctx) {
     renderAlerts();
   }
 
+  // Cắt lỗ / chốt lời của các vị thế theo Nhật ký lệnh: khung web tự báo (js/shell-alerts.js); liệt kê ở cuối để xem đủ mọi mức đang chờ.
+  function journalLevels() {
+    const m = !MK && VST.journalHolds ? VST.journalHolds.get() : null;
+    if (!m) return '';
+    const items = [];
+    Object.keys(m).forEach(function (s) {
+      const p = m[s], px = state.prices[s];
+      [['stop', 'Cắt lỗ'], ['target', 'Chốt lời']].forEach(function (k) {
+        const v = p[k[0]];
+        if (!(v > 0)) return;
+        const gap = px > 0 ? (v / px - 1) * 100 : null;
+        items.push('<li class="sga-jn"><span class="sga-text"><b>' + esc(s + ' ' + k[1] + ' ' + fmtPx(s, v)) + '</b><span class="sga-sub">Theo Nhật ký lệnh, tự báo' +
+          (gap != null ? ' · cách giá hiện tại ' + (gap > 0 ? '+' : '') + gap.toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + '%' : '') + ' · sửa ở trang Nhật ký lệnh</span></span></li>');
+      });
+    });
+    return items.join('');
+  }
+  if (!MK && VST.journalHolds) VST.journalHolds.onChange(function () { renderAlerts(); });
+
   function renderAlerts() {
-    const el = $('sga-list');
-    if (!state.alerts.length) { el.innerHTML = '<li class="sga-empty">Chưa có cảnh báo giá.</li>'; return; }
+    const el = $('sga-list'), jn = journalLevels();
+    if (!state.alerts.length) { el.innerHTML = (jn ? '' : '<li class="sga-empty">Chưa có cảnh báo giá.</li>') + jn; return; }
     el.innerHTML = state.alerts.map(function (a) {
       const px = state.prices[a.symbol];
       const sub = a.firedAt
@@ -477,7 +496,7 @@ VST.auth.guard().then(function (ctx) {
         '<span class="sga-sub">' + esc(sub) + (a.note ? ' · ' + esc(a.note) : '') + '</span></span>' +
         (a.firedAt ? '<button type="button" data-act="rearm" data-id="' + esc(a.id) + '" title="Bật lại cảnh báo này">Bật lại</button>' : '') +
         '<button type="button" data-act="del" data-id="' + esc(a.id) + '" title="Xóa cảnh báo" aria-label="Xóa cảnh báo ' + esc(PA.describe(a)) + '">×</button></li>';
-    }).join('');
+    }).join('') + jn;
   }
 
   function checkAlerts(q) {
