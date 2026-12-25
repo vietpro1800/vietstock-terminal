@@ -54,9 +54,15 @@ VST.auth.guard().then(function (ctx) {
   const watchSyms = () => (VST.watchStore ? VST.watchStore.list() : []);
   let watchSet = new Set();
   const WATCH_SCOPE = MK ? null : { id: 'watch', label: '★ Danh mục theo dõi', test: (r) => watchSet.has(r.symbol) };
-  // Chọn "watch": đọc danh mục một lần cho cả lượt lọc (không đọc lại bộ nhớ cho từng mã).
+  // VN: lọc trong các mã đang nắm theo Nhật ký lệnh của máy này (js/journal-holds.js), ví dụ tìm mã đang nắm có tín hiệu xấu.
+  const JH = MK ? null : VST.journalHolds;
+  const heldSyms = () => (JH ? Object.keys(JH.get() || {}) : []);
+  let heldSet = new Set();
+  const HELD_SCOPE = JH ? { id: 'held', label: '● Mã đang nắm (Nhật ký lệnh)', test: (r) => heldSet.has(r.symbol) } : null;
+  // Chọn "watch" / "held": đọc danh sách một lần cho cả lượt lọc (không đọc lại bộ nhớ cho từng mã).
   const findScope = (id) => {
     if (WATCH_SCOPE && id === 'watch') { watchSet = new Set(watchSyms()); return WATCH_SCOPE; }
+    if (HELD_SCOPE && id === 'held') { heldSet = new Set(heldSyms()); return HELD_SCOPE; }
     return SCOPES.find((s) => s.id === id);
   };
 
@@ -147,11 +153,23 @@ VST.auth.guard().then(function (ctx) {
       const n = watchSyms().filter((x) => uni.info[x]).length;
       return '<option value="watch">' + esc(WATCH_SCOPE.label) + ' (' + n + ' mã)</option>';
     }
-    $('scan-universe').innerHTML = MK ? SCOPES.map(opt).join('') : opt(SCOPES[0]) + watchOpt() +
+    function heldOpt() {
+      if (!HELD_SCOPE) return '';
+      const n = heldSyms().filter((x) => uni.info[x]).length;
+      return n || state.universe === 'held' ? '<option value="held">' + esc(HELD_SCOPE.label) + ' (' + n + ' mã)</option>' : '';
+    }
+    $('scan-universe').innerHTML = MK ? SCOPES.map(opt).join('') : opt(SCOPES[0]) + watchOpt() + heldOpt() +
       '<optgroup label="Theo sàn">' + SCOPES.filter((s) => s.id.indexOf('ex:') === 0).map(opt).join('') + '</optgroup>' +
       '<optgroup label="Theo ngành">' + SCOPES.slice(1 + EXCHANGES.length).map(opt).join('') + '</optgroup>';
     $('scan-universe').value = state.universe;
     $('scan-universe').addEventListener('change', function () { state.universe = this.value; changed(); });
+    if (HELD_SCOPE) JH.onChange(function () {
+      const o = $('scan-universe').querySelector('option[value="held"]'), html = heldOpt();
+      if (o) { if (html) o.outerHTML = html; else o.remove(); }
+      else if (html) { const w = $('scan-universe').querySelector('option[value="watch"]'); if (w) w.insertAdjacentHTML('afterend', html); }
+      $('scan-universe').value = state.universe;
+      if (state.universe === 'held') changed();
+    });
     if (WATCH_SCOPE) window.addEventListener('storage', function (e) {
       if (!VST.watchStore || e.key !== VST.watchStore.KEY) return;
       const o = $('scan-universe').querySelector('option[value="watch"]');
