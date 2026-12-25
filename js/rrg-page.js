@@ -407,8 +407,19 @@ VST.auth.guard().then(function (ctx) {
       '<span class="q-lagging">Tụt hậu ' + count.lagging + '</span>',
       '<span class="q-improving">Cải thiện ' + count.improving + '</span>',
       last ? (state.back ? 'đang xem ngày ' : 'dữ liệu đến ') + fmtDate(last) : '',
+      movesText(valid),
       state.partial ? '<span class="dim" id="rrg-more">' + moreText() + '</span>' : '',
     ].filter(Boolean).join(' · ');
+  }
+
+  // Dòng "Mới vào Dẫn dắt: …, Mới vào Cải thiện: …" (tối đa 5 tên mỗi vùng).
+  function movesText(valid) {
+    return ['leading', 'improving'].map(function (q) {
+      const xs = valid.filter((it) => it.summary.quadrant === q && moved(it.summary));
+      if (!xs.length) return '';
+      return '<span class="q-' + q + '">Mới vào ' + rrg.QUADRANTS[q] + ':</span> ' + xs.slice(0, 5).map((it) => esc(it.name)).join(', ') +
+        (xs.length > 5 ? ' +' + (xs.length - 5) : '');
+    }).filter(Boolean).join(' · ');
   }
 
   function renderChart(keepView) {
@@ -443,7 +454,7 @@ VST.auth.guard().then(function (ctx) {
         '<td><label class="rrg-check"><input type="checkbox" data-toggle="' + esc(it.id) + '"' + (hidden.has(it.id) ? '' : ' checked') +
           ' aria-label="Hiện ' + esc(it.name) + ' trên biểu đồ"></label></td>' +
         '<td>' + name + '</td>' +
-        '<td><span class="q-' + m.quadrant + '">' + rrg.QUADRANTS[m.quadrant] + '</span></td>' +
+        '<td><span class="q-' + m.quadrant + '">' + rrg.QUADRANTS[m.quadrant] + '</span>' + moveTag(m) + '</td>' +
         '<td class="num">' + fmtNum(m.ratio) + '</td>' +
         '<td class="num">' + fmtNum(m.momentum) + '</td>' +
         '<td class="num ' + (chg > 0 ? 'up' : chg < 0 ? 'down' : 'ref') + '">' + (chg > 0 ? '+' : '') + fmtNum(chg * 100) + '%</td>' +
@@ -452,6 +463,13 @@ VST.auth.guard().then(function (ctx) {
     markPinnedRow();
     state.lastList = rows;
     $('rrg-export').disabled = !rows.some((it) => it.summary);
+  }
+
+  // Vừa chuyển vùng ở kỳ đang xem: nhãn "mới", di chuột xem vùng kỳ trước.
+  function moved(m) { return m && m.prevQuadrant && m.prevQuadrant !== m.quadrant; }
+  function moveTag(m) {
+    return moved(m) ? ' <span class="rrg-new" title="Kỳ trước ở vùng ' + rrg.QUADRANTS[m.prevQuadrant] + ', kỳ này chuyển sang ' +
+      rrg.QUADRANTS[m.quadrant] + '">mới</span>' : '';
   }
 
   function markPinnedRow() {
