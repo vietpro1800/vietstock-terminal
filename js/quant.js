@@ -1647,7 +1647,7 @@
       if (data.scores) sig = byScore(sig, data.scores[s]);
       const i = b.length - 1;
       if (sig.entry[i] && !sig.exit[i]) { if (!(minValue > 0) || avgValue(b, i, 20) >= minValue) buy.push(s); }
-      else if (sig.exit[i]) sell.push(s);
+      else if (sig.exit[i] && !(data.scores && sig.exit[i - 1])) sell.push(s); // luật điểm: chỉ báo phiên vừa rơi xuống dưới 70
     });
     return { buy: buy, sell: sell, time: lastT };
   }

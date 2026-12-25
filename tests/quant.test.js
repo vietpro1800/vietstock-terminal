@@ -54,6 +54,8 @@
     const r = q.portfolio({ symbols: ['AAA'], bars: { AAA: b }, scores: { AAA: sc } }, opt).trades;
     eq(r.length, 1); eq(r[0].entryIndex, 11); eq(r[0].exitIndex, 21); eq(r[0].reason, 'score');
     eq(q.portfolio({ symbols: ['AAA'], bars: { AAA: b } }, opt).trades[0].entryIndex, 6);
+    const last = f(60), drop = f(75); drop[29] = 65;
+    eq(q.todaySignals({ mode: 'preset', strategy: 'retest', params: {} }, { symbols: ['AAA', 'BBB'], bars: { AAA: b, BBB: b }, scores: { AAA: last, BBB: drop } }).sell.join(), 'BBB');
     const c = q.normalizeConfig({ strategy: 'retest', universe: 'vn30', capital: 1e8, byScore: '1' }); eq(c.byScore + '|' + c.stopLoss, 'true|7'); ok(/80 điểm/.test(q.describe(c)));
     eq(q.normalizeConfig({ strategy: 'retest', capital: 1e8, byScore: true, stopLoss: 5 }).stopLoss, 5); eq(q.normalizeConfig({ strategy: 'retest', capital: 1e8 }).byScore, false);
   });
