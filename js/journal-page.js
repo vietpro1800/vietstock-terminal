@@ -481,8 +481,17 @@ VST.auth.guard().then(function () {
     const base = known.reduce((s, r) => s + r.p.cost * r.p.costs.margin, 0);
     const risk = rows.reduce((s, r) => s + (r.p.stop ? Math.max(0, r.p.side * (r.p.avg - r.p.stop) * r.p.costs.unit * r.p.qty) : 0), 0), cap = state.book.settings.capital, bare = rows.filter((r) => !r.p.stop).length;
     const kpi = (l, v, s, c) => '<div class="jn-kpi"><span>' + l + '</span><b class="' + (c || '') + '">' + v + '</b><small>' + (s || '') + '</small></div>';
+    // Phiên này (theo thay đổi giá realtime so với tham chiếu): phần đã nắm từ trước hôm nay; phần mua trong ngày không tính.
+    let day = 0, dayN = 0;
+    const tdy = today();
+    rows.forEach((r) => {
+      const c = state.chg && state.chg[r.p.sym], old = (r.p.lots || []).reduce((a, l) => a + (l.date < tdy ? l.qty : 0), 0);
+      if (c == null || !old || r.p.kind === 'deriv') return;
+      day += (r.p.side < 0 ? -1 : 1) * old * c * ((r.p.costs && r.p.costs.unit) || 1000); dayN++;
+    });
     let h = '<div class="jn-kpis">' + kpi('Vốn đang nằm trong lệnh', money(cost), cap ? pct(cost / cap, 0) + ' vốn đã khai' : rows.length + ' mã') +
-      kpi('Lãi lỗ tạm tính', known.length ? sg(pnl, money) : '—', known.length ? sg(base ? pnl / base : 0, pct) + (known.length < rows.length ? ', thiếu giá ' + (rows.length - known.length) + ' mã' : ', đã trừ phí thuế khi bán') : state.priceErr ? 'chưa tải được giá' : 'đang tải giá', known.length ? cls(pnl) : '') +
+      kpi('Lãi lỗ tạm tính', known.length ? sg(pnl, money) : '—', (known.length ? sg(base ? pnl / base : 0, pct) + (known.length < rows.length ? ', thiếu giá ' + (rows.length - known.length) + ' mã' : ', đã trừ phí thuế khi bán') : state.priceErr ? 'chưa tải được giá' : 'đang tải giá') +
+        (dayN ? '<br><span title="Phần đã nắm từ trước hôm nay nhân với thay đổi giá so với tham chiếu (giá realtime); phần mua trong ngày không tính">phiên này <b class="' + cls(day) + '">' + sg(day, money) + '</b></span>' : ''), known.length ? cls(pnl) : '') +
       kpi('Mất nếu mọi lệnh chạm cắt lỗ', money(risk), (cap ? pct(risk / cap) + ' vốn' : 'so với giá vốn') + (bare ? ', ' + bare + ' mã chưa đặt cắt lỗ' : '')) + '</div>';
     h += '<div class="table-scroll jn-wide-only"><table class="board jn-table"><thead><tr>' + th('open', 'sym', 'Mã') + th('open', 'value', 'Số lượng', 1, 'Xếp theo giá vốn của vị thế') + '<th class="num">Giá vốn</th><th class="num">Giá nay</th>' + th('open', 'pnl', 'Lãi lỗ', 1) + th('open', 'pct', '%', 1) + th('open', 'R', 'R', 1, 'Lãi lỗ chia cho số tiền chấp nhận mất lúc vào lệnh') + '<th class="num">Cắt lỗ</th><th class="num">Chốt lời</th>' + th('open', 'sess', 'Phiên', 1, 'Số phiên từ ngày mua đầu tiên') + '<th>Chiến lược</th><th></th></tr></thead><tbody>';
     const td = today();
@@ -962,6 +971,7 @@ VST.auth.guard().then(function () {
     if (!syms.length && !feed) return;
     feed = feed || new VST.SsiBoardFeed();
     feed.watch(syms, (x) => {
+      if (x.change != null && isFinite(x.change)) (state.chg = state.chg || {})[x.symbol] = x.change;
       if (!(x.price > 0) || state.price[x.symbol] === x.price) return;
       state.price[x.symbol] = x.price; state.priceAt = Date.now();
       if (!paintTimer) paintTimer = setTimeout(() => { paintTimer = 0; paintPrices(); }, 2000);
