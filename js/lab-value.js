@@ -115,6 +115,7 @@
         if (v) { a.eps = v.eps || (v.pe > 0 ? st.price / v.pe : null); a.bvps = v.bvps || (v.pb > 0 ? st.price / v.pb : null); st.srcText = 'EPS, giá trị sổ sách suy từ P/E, P/B ngày ' + (v.date || 'gần nhất') + '; chưa có lịch sử nên tăng trưởng là số mặc định.'; }
         st.fh = null;
       } else st.fh = null;
+      if (!fh && h && h.daily) st.pe = K.peDaily(h.daily.pe, Date.now() / 1000 - 5 * 365.25 * 86400); // không có số theo quý: dùng P/E từng ngày
       if (rt) { if (a.roe == null && rt.roe > 0) a.roe = rt.roe; if (rt.dividendYield > 0 && st.price) a.dps = rt.dividendYield * st.price; }
       if (a.roe == null && a.eps > 0 && a.bvps > 0) a.roe = a.eps / a.bvps;
       if (a.roe > 0) a.g = Math.max(0, Math.min(a.g, a.roe * 0.9));

@@ -166,6 +166,13 @@
       const v = b.close * (scale || 1) / q[j].eps;
       if (v > 0 && v < 100) pts.push([Math.floor(b.time / 86400), v]);
     });
+    return peStats(pts);
+  }
+  // Như trên nhưng P/E theo ngày có sẵn ([{ date: 'YYYY-MM-DD', v }]), từ ngày `from` (giây).
+  function peDaily(rows, from) {
+    return peStats((rows || []).map(function (x) { return [Math.floor(Date.parse(x.date + 'T00:00:00Z') / 86400000), x.v]; }).filter(function (p) { return p[0] * 86400 >= from && p[1] > 0 && p[1] < 100; }));
+  }
+  function peStats(pts) {
     if (pts.length < 60) return null;
     const s = pts.map(function (p) { return p[1]; }).sort(function (a, b) { return a - b; });
     const at = function (k) { return s[Math.min(s.length - 1, Math.floor(s.length * k))]; };
@@ -353,7 +360,7 @@
 
   VST.calc = {
     METHODS: METHODS, growthPath: growthPath, dcf: dcf, impliedGrowth: impliedGrowth, sensitivity: sensitivity, grahamNumber: grahamNumber, grahamGrowth: grahamGrowth, ddm: ddm, pbRoe: pbRoe,
-    valueAll: valueAll, blend: blend, fromHistory: fromHistory, peSeries: peSeries,
+    valueAll: valueAll, blend: blend, fromHistory: fromHistory, peSeries: peSeries, peDaily: peDaily,
     position: position, atr: atr, stopLevels: stopLevels, liquidation: liquidation, floorGap: floorGap, average: average, needQty: needQty, losingStreak: losingStreak, kelly: kelly, expectancy: expectancy, streakProb: streakProb,
     simulateTrades: simulateTrades, margin: margin,
     compound: compound, monthsTo: monthsTo, monthlyFor: monthlyFor, rateFor: rateFor, drawdown: drawdown,
