@@ -114,7 +114,7 @@ VST.auth.guard().then(function (ctx) {
       const pk = E.picks(pn, data, { max: dcfg.maxPicks, maxWatch: dcfg.maxWatch, maxChase: dcfg.maxChase,
         ceil: (r, b) => { const m = D.metricsAt(b, r.i, exchangeOf(r.symbol)); return !!m && m.nearCeil; } });
       const row = (r, tier) => { const b = bars[r.symbol]; return { symbol: r.symbol, sector: r.sector, price: b[r.i].close, change: b[r.i].close / b[r.i - 1].close - 1,
-        volRatio: r.f.vr1, agree: VST.strategyFacts && VST.strategyFacts.agree ? VST.strategyFacts.agree(b) : [], score: r.score, prio: r.prio, prioParts: r.prioParts, parts: r.parts, kind: r.kind, stuck: !!r.stuck, reasons: E.reasons(r), tier: tier }; };
+        volRatio: r.f.vr1, agree: VST.strategyFacts && VST.strategyFacts.agree ? VST.strategyFacts.agree(b) : [], score: r.score, prio: r.prio, prioParts: r.prioParts, parts: r.parts, kind: r.kind, story: tier === 'buy' ? E.story(pn, data, r.symbol) : null, stuck: !!r.stuck, reasons: E.reasons(r), tier: tier }; };
       const res = { t: pk.t, buy: pk.buyTotal, watch: pk.watchTotal, scanned: pk.scanned, chase: pk.chase.map((r) => row(r, 'chase')), chaseTotal: pk.chaseTotal,
         picks: pk.buy.map((r) => row(r, 'buy')).concat(pk.watch.map((r) => row(r, 'watch'))) };
       state.lastRun = Date.now();
@@ -204,6 +204,12 @@ VST.auth.guard().then(function (ctx) {
     const P = E.PRIO, w = E.prioWhy(p), g = (v) => (v > 0 ? '+' : '−') + num(Math.abs(v), 1) + '%';
     return ' <span class="dly-tag" title="' + esc('Vẫn đạt điểm mua nhưng thuộc nhóm kém hơn' + (w.length ? ': ' + w.join(', ') : '') + '. Đo từ 2022: chỉ mua nhóm này thì ' + g(P.lo[1]) + ' mỗi năm, nhóm còn lại ' + g(P.hi[1]) + '.') + '">Để sau</span>';
   }
+  // Báo lần đầu sau hơn 20 phiên, hay đã lên hơn 10% từ điểm mua đầu của đợt này (VST.edge.story, STORY).
+  function storyTag(p) {
+    const k = E.storyKind(p.story), S = E.STORY, g = (v) => (v > 0 ? '+' : '−') + num(Math.abs(v), 1) + '%'; if (!k) return '';
+    return k === 'win' ? ' <span class="dly-tag dly-buy" title="' + esc('Đã lên ' + num(p.story.g * 100, 0) + '% từ điểm mua đầu của đợt này mà vẫn còn báo mua. Đo từ 2022: chỉ mua mã kiểu này lãi ' + num(S.win[1], 1) + '% mỗi năm (' + num(S.win[2], 1) + ' đến ' + num(S.win[3], 1) + ').') + '">Đang thắng ' + num(p.story.g * 100, 0) + '%</span>'
+      : ' <span class="dly-tag" title="' + esc('20 phiên trước chưa báo điểm mua. Đo từ 2022: chỉ mua mã mới báo lần đầu thì ' + g(S.first[1]) + ' mỗi năm (từ ' + g(S.first[2]) + ' đến ' + g(S.first[3]) + '), mọi điểm mua ' + g(S.all[1]) + '. Không cần vội, mã khỏe thường báo lại ở các phiên sau.') + '">Mới báo lần đầu</span>';
+  }
   // Bao nhiêu trong 10 chiến lược hợp mã điểm cao cũng báo mua mã này trong 3 phiên (VST.strategyFacts.agree).
   function agreeTag(p) {
     const l = p.agree || [], A = VST.strategyFacts && VST.strategyFacts.AGREE, g = (v) => (v > 0 ? '+' : '−') + num(Math.abs(v), 1) + '%';
@@ -225,7 +231,7 @@ VST.auth.guard().then(function (ctx) {
         '<td class="num">' + pct(p.change) + '</td>' +
         '<td class="dly-sector">' + esc(p.sector) + '</td>' +
         '<td class="num" title="' + esc(why) + '"><b>' + p.score + '</b></td>' +
-        '<td class="dly-by">' + tag + laterTag(p) + agreeTag(p) + seenTag(p, seen) + ' ' + esc(VST.daily.joinReasons(p.reasons)) + logBtn(p) + '</td></tr>';
+        '<td class="dly-by">' + tag + laterTag(p) + storyTag(p) + agreeTag(p) + seenTag(p, seen) + ' ' + esc(VST.daily.joinReasons(p.reasons)) + logBtn(p) + '</td></tr>';
     }).join('');
   }
 

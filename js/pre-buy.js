@@ -117,6 +117,10 @@
       const w = E.prioWhy(r).join(', '), lo = E.later(r);
       add(lo ? 'warn' : 'good', 'So với các điểm mua khác', (lo ? 'Nên để sau' : 'Nên xem trước') + (w ? ': ' + w : '') + '. Đo từ 2022, chỉ mua nhóm nên xem trước thì lãi khoảng 8% mỗi năm, chỉ mua nhóm để sau thì lỗ khoảng 4%.');
     }
+    const sy = E.isBuy(r.kind) ? E.story(o.pn, o.data, r.symbol) : null, sk = E.storyKind(sy);
+    if (sy) add(sk === 'win' ? 'good' : sk === 'first' ? 'warn' : 'info', 'Báo mua từ bao giờ', sk === 'win' ? 'Đã lên ' + n1(sy.g * 100) + '% từ điểm mua đầu của đợt này mà vẫn báo mua. Nhóm này đo từ 2022 lãi khoảng 8% mỗi năm, đều nhất trong các nhóm.'
+      : sk === 'first' ? 'Mới báo lần đầu, 20 phiên trước chưa báo. Chỉ mua mã mới báo thì đo từ 2022 lỗ khoảng 1% mỗi năm, mọi điểm mua lãi khoảng 7%. Không cần vội, mã khỏe thường báo lại.'
+      : 'Báo mua ' + sy.run + ' phiên liền' + (sy.g != null ? ', ' + sg(sy.g) + ' từ điểm mua đầu của đợt này' : '') + '.');
     if (r.kind === 'retest') add('info', 'Lúc vào lệnh', 'Kết quả đo tính theo mua giá mở cửa phiên sau. Nếu mở cửa cao hơn 0,5% so với giá đóng cửa phiên này thì gần như không còn hơn mức chung, nên bỏ.');
     if (r.kind === 'brk') add('info', 'Lúc vào lệnh', 'Kết quả đo tính theo mua giá mở cửa phiên sau. Mở cửa cao hơn vẫn mua được, trừ khi sát trần. Đang trong phiên thì đợi gần hết phiên xem giá còn giữ trên đỉnh không.');
 

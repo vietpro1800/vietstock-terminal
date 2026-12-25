@@ -116,6 +116,15 @@ test('soldOf: đủ sáu tiêu chí của Mua gì ngày mai, mã từ 80 điểm
   Object.keys(E.SETUP_SELL).forEach((k) => ok(E.SETUP_SELL[k].top[1] > E.SETUP_SELL[k].mid[1], k));
 });
 
+test('story: báo lần đầu, báo liền phiên, đang thắng từ điểm mua đầu, đợt mới sau khi chạm luật bán', () => {
+  const mk = (kinds, closes, scores) => { const b = closes.map((c, i) => ({ time: (20000 + i) * 86400, open: c, close: c })), at = new Map(), days = []; kinds.forEach((k, i) => { days.push(i); at.set(i, new Map([['A', { symbol: 'A', i: i, time: b[i].time, kind: k, score: (scores && scores[i]) || 90 }]])); }); return E.story({ days: days, at: at }, { bars: { A: b } }, 'A'); };
+  eq(mk([null, null, 'retest'], [10, 10, 10]), { gap: null, run: 1, g: null }); eq(E.storyKind(mk([null, 'retest'], [10, 10])), 'first');
+  const w = mk(['retest', 'near', 'near', 'brk'], [10, 10, 11, 12]); eq([w.gap, w.run, Math.round(w.g * 100)], [3, 1, 20]); eq(E.storyKind(w), 'win');
+  const r = mk(['retest', 'retest', 'retest'], [10, 10, 10.1]); eq([r.gap, r.run], [1, 3]); eq(E.storyKind(r), '');
+  eq(mk(['retest', null, null, null, 'retest'], [10, 10, 10, 9, 12]).g, null, 'đợt trước đã chạm luật bán'); eq(mk(['retest', null], [10, 10]), null); eq(E.storyKind(null), '');
+  ok(E.addMore(0.2).ok && E.addMore(0.05).ok && E.addMore(0).ok === null && E.addMore(-0.05).ok === false); ok(/không nên/.test(E.addMore(-0.05).text));
+});
+
 test('Độ ưu tiên giữa các điểm mua: ngành nhiều mã khỏe, chưa chạy xa, KL nở, điểm trước cao', () => {
   const rows = []; for (let i = 0; i < 20; i++) rows.push({ symbol: 'M' + i, sector: i < 10 ? 'A' : 'B', score: i < 10 ? 90 : 10, prev: i < 10 ? 95 : 5, f: { lo60: i < 10 ? 1.05 : 1.5, vstd: i < 10 ? 0.8 : 0.2 } });
   E.prioRows(rows); ok(rows[0].prio > 70 && rows[19].prio < 30, rows[0].prio + ' ' + rows[19].prio); eq(rows[0].f.hot, 1);
