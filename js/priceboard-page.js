@@ -583,7 +583,15 @@ VST.auth.guard().then(function (ctx) {
   }
   function holdHtml(s, price) {
     const map = JH.get(), p = map && map[s];
-    if (!p) return '';
+    if (!p) {
+      // Không nắm nhưng đã từng giao dịch: tóm tắt các lệnh đã đóng.
+      const c = map && JH.closedOf ? JH.closedOf(s) : null;
+      if (!c) return '';
+      const cl = c.pnl > 0 ? 'up' : c.pnl < 0 ? 'down' : 'ref';
+      return '<p class="pbd-hold">Theo Nhật ký lệnh: đã đóng <b>' + c.n + '</b> lệnh với ' + esc(s) + ' (' + c.win + ' lãi), tổng <b class="' + cl + '">' +
+        (c.pnl > 0 ? '+' : c.pnl < 0 ? '−' : '') + (Math.abs(c.pnl) / 1e6).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' tr</b>' +
+        ' <button type="button" class="wl-undo" data-act="journal">Mở Nhật ký</button></p>';
+    }
     const m = JH.mark(p, price);
     const fmt = (x, dg) => x.toLocaleString('vi-VN', { minimumFractionDigits: dg, maximumFractionDigits: dg });
     const money = (x) => (x > 0 ? '+' : x < 0 ? '−' : '') + (Math.abs(x) >= 1e9 ? fmt(Math.abs(x) / 1e9, 2) + ' tỷ' : fmt(Math.abs(x) / 1e6, 2) + ' tr');
