@@ -19,7 +19,7 @@
   function texts(id, buys, sells, hm) {
     const out = [], name = function (x) { return x.symbol + ' ' + x.score + (x.good ? ' (lãi quý tăng nhanh dần)' : ''); };
     const l = buys.slice(0, 10), low = function (x) { return VST.edge && VST.edge.later(x); }, tr = function (x) { return !low(x) && x.trial; }, mid = function (x) { return !low(x) && !x.trial && x.mid; }, a = l.filter(function (x) { return !low(x) && !x.trial && !x.mid; }), d = l.filter(tr), c = l.filter(mid), b = l.filter(low);
-    if (l.length) out.push((id === 'pre' ? 'Điểm mua lúc ' + hm + ': ' : 'Điểm mua cho phiên sau: ') + [a.length ? a.map(name).join(', ') : '', c.length ? 'xếp sau: ' + c.map(name).join(', ') : '', d.length ? 'đang thử: ' + d.map(function (x) { return x.symbol + ' ' + x.score; }).join(', ') : '', b.length ? 'để sau: ' + b.map(name).join(', ') : ''].filter(Boolean).join('; ') + (id === 'pre' ? '. Giá còn đổi tới hết phiên.' : '.'));
+    if (l.length) out.push((id === 'pre' ? 'Điểm mua lúc ' + hm + ': ' : 'Điểm mua cho phiên sau: ') + [a.length ? a.map(name).join(', ') : '', c.length ? 'xếp sau: ' + c.map(name).join(', ') : '', d.length ? 'đang thử: ' + d.map(function (x) { return x.symbol + ' ' + x.score; }).join(', ') : '', b.length ? 'để sau: ' + b.map(name).join(', ') : ''].filter(Boolean).join('; ') + (id === 'pre' ? '. Giá còn đổi tới hết phiên: mã đang trên đỉnh lúc này thì khoảng 6 trên 7 lần giữ được.' : '.'));
     if (sells.length) out.push('Mã đang nắm chạm luật bán: ' + sells.map(function (x) { return x.symbol + ' (' + x.why + ')'; }).join(', ') + '.');
     return out;
   }
