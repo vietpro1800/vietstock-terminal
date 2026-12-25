@@ -7033,6 +7033,7 @@ select.crs-in { flex-basis: 92px; width: 92px; }
   display: inline-block; padding: 1px 7px; border: 1px solid var(--border); border-radius: var(--radius-pill);
   font-size: var(--fs-xs); color: var(--text-dim); vertical-align: middle; white-space: nowrap;
 }
+.dly-warn { color: var(--ref); }
 .dly-buy { color: var(--up); background: var(--up-soft); border-color: transparent; }
 .dly-pick { cursor: pointer; }
 .dly-pick:hover td { background: var(--bg-hover); }

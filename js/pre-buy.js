@@ -90,7 +90,7 @@
 
   const KIND_HEAD = { retest: ['Đang có điểm mua', 'up'], brk: ['Đang có điểm mua', 'up'], base: ['Vừa vượt đỉnh, nên chờ lùi lại', 'ref'], near: ['Chưa có điểm mua, đang chờ vượt đỉnh', 'ref'], chase: ['Đừng đuổi', 'down'], avoid: ['Nên tránh lúc này', 'down'] };
 
-  // o = { sym, sector, pn, data, index (nến VN-Index), nearCeil, below100 (VN-Index dưới MA100 | null), note (ghi chú đổi sàn) }.
+  // o = { sym, sector, pn, data, index (nến VN-Index), nearCeil, below100 (VN-Index dưới MA100 | null), note (ghi chú đổi sàn), events: { list, day } (js/corp-events.js) }.
   // → { row, thin, head: { title, cls, text }, checks: [{ level: 'good' | 'warn' | 'bad' | 'info', title, text }], strategies, history: [[k, điểm]], peers, sectorRank }
   function build(o) {
     const g = rowOf(o.pn, o.data, o.sym, o.sector), r = g.row, b = o.data.bars[o.sym], out = { row: r, thin: g.thin, none: g.none || '', checks: [], strategies: [], history: [], peers: [] };
@@ -140,6 +140,9 @@
     const at = rank.findIndex(function (x) { return x[0] === mine; });
     if (at >= 0) add(at < rank.length / 3 ? 'good' : at >= rank.length * 2 / 3 ? 'warn' : 'info', 'Nhóm ngành', mine + ' đi ' + sg(rank[at][1]) + ' trong 5 phiên, đứng thứ ' + (at + 1) + '/' + rank.length + ' nhóm.');
     if (o.note) add('info', 'Lưu ý', o.note);
+    const CE = o.events && VST.corpEvents, en = CE ? CE.next(o.events.list, o.events.day, 30, true) : [], ew = CE ? CE.warns(o.events.list, o.events.day) : [];
+    if (en.length) add('info', 'Sự kiện 30 ngày tới', en.slice(0, 4).map(CE.full).join('; ') + '.' + (en.some(CE.cuts) ? ' Phiên không hưởng quyền giá tham chiếu bị trừ phần quyền, giá xuống phiên đó chưa chắc là lỗ.' : ''));
+    if (ew.length) add('warn', 'Bị sở nhắc nhở', ew.slice(0, 3).map(CE.full).join('; ') + '. ' + CE.warnText);
     g.rows.forEach(function (x) { if (mine && x.sector === mine && x.symbol !== o.sym) out.peers.push(x); });
     out.peers.sort(function (a, c) { return c.score - a.score; });
 
