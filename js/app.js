@@ -530,6 +530,8 @@ VST.auth.guard().then(function (ctx) {
         onReplayChange: function () { renderReplayBtn(); },
         // Chuột phải vào vùng nến: menu đặt nhanh cảnh báo giá tại mức dưới con trỏ.
         onPriceMenu: function (p) { setActive(+el.dataset.i); priceMenu(p); },
+        // Nút Cảnh báo trên thanh chỉnh của đường ngang / mốc giá đang chọn.
+        onLineAlert: function (p) { setActive(+el.dataset.i); lineAlert(p.price); },
       });
       if (c.studies) view.setStudies(c.studies);
       else { view.setIndicators(Object.assign({}, cfg.defaultIndicators, i === 0 ? prefs.indicators : null)); c.studies = view.getStudies(); }
@@ -880,6 +882,24 @@ VST.auth.guard().then(function (ctx) {
   }
 
   // Chỉ cổ phiếu niêm yết mới có giá realtime SSI theo mã.
+  // Đặt cảnh báo tại mức của đường ngang vẽ trên biểu đồ: trên giá hiện tại → báo khi giá ≥, dưới → báo khi giá ≤.
+  function lineAlert(price) {
+    const sym = cur().symbol, toast = (m) => { if (VST.shell && VST.shell.toast) VST.shell.toast(m); };
+    if (!PA || !alertable(sym)) { toast('Mã này chưa đặt được cảnh báo giá.'); return; }
+    const r = rt[state.active], last = r && r.lastClose && r.lastClose.symbol === sym ? r.lastClose.c : null;
+    const v = Math.round(price * 100) / 100, op = last != null && v < last ? 'lte' : 'gte';
+    const list = readAlerts();
+    const same = list.find((x) => x.symbol === sym && x.op === op && x.value === v && !x.firedAt);
+    if (same) { toast('Đã có cảnh báo: ' + PA.describe(same)); return; }
+    const a = PA.clean({ id: sym + '-' + Date.now(), symbol: sym, op: op, value: v, created: Date.now() });
+    if (!a || list.length >= PA.MAX) { toast('Tối đa ' + PA.MAX + ' cảnh báo giá.'); return; }
+    list.unshift(a);
+    try { localStorage.setItem(ALERT_KEY, JSON.stringify(list)); } catch (err) { /* bỏ qua */ }
+    try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (err) { /* bỏ qua */ }
+    renderAlertPanel();
+    toast('Đã đặt cảnh báo: ' + PA.describe(a));
+  }
+
   // Menu chuột phải trên biểu đồ: "Báo khi giá ≥ / ≤ mức này" (mức gần giá hiện tại lên trước), ghi vào danh sách cảnh báo chung.
   let pmenu = null;
   function priceMenu(p) {

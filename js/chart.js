@@ -3364,6 +3364,7 @@ window.VST = window.VST || {};
         '<button type="button" data-dw="lock" title="Khóa / mở khóa hình này"></button>' +
         '<button type="button" data-dw="clone" title="Nhân bản">' + icon(ICON.clone) + '<span class="sr-only">Nhân bản</span></button>' +
         '<button type="button" data-dw="log" class="dw-log" title="Mở Nhật ký lệnh, điền sẵn mã, giá vào, cắt lỗ và chốt lời theo hình vị thế này" hidden>Ghi lệnh</button>' +
+        '<button type="button" data-dw="alert" class="dw-log" title="Đặt cảnh báo giá tại mức của đường này" hidden>Cảnh báo</button>' +
         '<button type="button" data-dw="del" title="Xóa (phím Delete)">' + icon(ICON.trash) + '<span class="sr-only">Xóa</span></button>';
       host.appendChild(bar);
       this._bar = bar;
@@ -3384,6 +3385,7 @@ window.VST = window.VST || {};
           case 'clone': this._clone(o); break;
           case 'del': this.chart.removeOverlay({ id: o.id }); break;
           case 'log': this._logPosition(o); break;
+          case 'alert': { const v = this._lineLevel(o); if (v != null) this.opts.onLineAlert({ price: v }); break; }
         }
         this._renderDrawBar();
       });
@@ -3400,6 +3402,12 @@ window.VST = window.VST || {};
       const entry = p[0].value, target = p[1].value, stop = p[2] && p[2].value != null ? p[2].value : entry - (target - entry) / 2;
       const r = (v) => Math.round(v * (deriv ? 10 : 100)) / (deriv ? 10 : 100);
       return { sym: s, side: o.name === 'vstShort' ? 'S' : 'B', price: r(entry), stop: r(stop), target: r(target) };
+    }
+    // Đường ngang / tia ngang / đoạn ngang / mốc giá → mức giá để đặt cảnh báo (trang chủ có onLineAlert).
+    _lineLevel(o) {
+      if (!o || typeof this.opts.onLineAlert !== 'function' || !/^(horizontalStraightLine|horizontalRayLine|horizontalSegment|priceLine)$/.test(o.name)) return null;
+      const p = (o.points || [])[0];
+      return p && p.value != null && isFinite(p.value) && p.value > 0 ? p.value : null;
     }
     _logPosition(o) {
       const t = this._positionTrade(o);
@@ -3454,6 +3462,7 @@ window.VST = window.VST || {};
       const tool = toolOf(o.name);
       bar.querySelector('[data-dw="text"]').hidden = !(tool && tool.text);
       bar.querySelector('[data-dw="log"]').hidden = !this._positionTrade(o);
+      bar.querySelector('[data-dw="alert"]').hidden = this._lineLevel(o) == null;
       const lb = bar.querySelector('[data-dw="lock"]');
       lb.innerHTML = icon(o.lock ? ICON.lock : ICON.unlock) + '<span class="sr-only">' + (o.lock ? 'Mở khóa' : 'Khóa') + '</span>';
       lb.classList.toggle('active', !!o.lock);
