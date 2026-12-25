@@ -149,7 +149,7 @@ VST.auth.guard().then(function (ctx) {
     $('dly-note').textContent = 'Lọc lúc ' + clock(new Date()) + ' trên ' + res.scanned + ' mã đủ thanh khoản' +
       (res.t ? ', phiên ' + fmtDay(res.t) : '') + '. ' +
       (live ? 'Phiên đang diễn ra: khối lượng đã quy ra ước tính cả phiên. ' : 'Theo giá đóng cửa phiên gần nhất. ') +
-      (res.buy ? res.buy + ' mã đạt điểm mua' + (res.buy > buyN ? ', hiện ' + buyN + ' mã điểm cao nhất.' : '.')
+      (res.buy ? res.buy + ' mã đạt điểm mua' + (res.buy > buyN ? ', hiện ' + buyN + ' mã điểm cao nhất.' : '.') + (buyN > 1 ? ' Khi đo, các mã không ghi Để sau ngang nhau, chọn mã nào cũng được.' : '')
         : 'Chưa mã nào đạt đủ điều kiện điểm mua.') +
       (res.watch ? ' ' + res.watch + ' mã theo dõi, hiện ' + (res.picks.length - buyN) + ' mã ở cuối bảng.' : '');
     state.picks = res.picks;
@@ -214,7 +214,7 @@ VST.auth.guard().then(function (ctx) {
   function agreeTag(p) {
     const l = p.agree || [], A = VST.strategyFacts && VST.strategyFacts.AGREE, g = (v) => (v > 0 ? '+' : '−') + num(Math.abs(v), 1) + '%';
     if (!l.length || !A) return '';
-    return ' <span class="dly-tag' + (l.length >= 2 ? ' dly-buy' : '') + '" title="' + esc('Cũng báo mua trong 3 phiên: ' + l.map((id) => VST.backtest.STRATEGIES[id].name).join(', ') + '. Đo từ 2022 ở mã từ 80 điểm: có từ 2 chiến lược cùng báo thì lãi ' + g(A.two[1]) + ' mỗi năm, không chiến lược nào báo thì ' + g(A.none[1]) + '.') + '">' + l.length + ' chiến lược cùng báo</span>';
+    return ' <span class="dly-tag" title="' + esc('Cũng báo mua trong 3 phiên: ' + l.map((id) => VST.backtest.STRATEGIES[id].name).join(', ') + '. Đo từ 2022 ở mã từ 80 điểm: có từ 2 chiến lược cùng báo thì lãi ' + g(A.two[1]) + ' mỗi năm, không chiến lược nào báo thì ' + g(A.none[1]) + '. Nhưng đã bỏ nhóm để sau thì khác biệt này gần như mất, chỉ hơn ở 5/13 năm.') + '">' + l.length + ' chiến lược cùng báo</span>';
   }
   function renderRows(picks) {
     if (!picks || !picks.length) return;

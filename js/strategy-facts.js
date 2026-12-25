@@ -139,6 +139,7 @@
 
   // Đồng thuận: chiến lược nào trong 10 chiến lược `good` báo mua mã trong 3 phiên gần nhất → [id]. Đo ở mã từ 80 điểm, bán theo VST.edge.SELL (money=8, 8 lần bốc ngẫu nhiên), lãi %/năm từ 2014 | từ 2022:
   // không chiến lược nào 11,1 | 2,3; từ 2 chiến lược 18,1 | 8,2. Riêng điểm mua của tab Hôm nay: không chiến lược nào 17,1 | 1,6; từ 3 chiến lược 18,0 | 7,1.
+  // Chỉ xét mã không thuộc nhóm để sau (money=18): từ 2 chiến lược 20,5 | 8,4, còn lại 21,7 | 6,3, hơn 5/13 năm → không coi là lý do chọn mã. Bảy điều kiện khác (điểm từ 90, ưu tiên từ 65, sát đỉnh 1 năm, KL, GTGD, VN-Index trên MA100…) cũng không tách rõ.
   const AGREE = { none: [11.1, 2.3], two: [18.1, 8.2] };
   function agree(bars) {
     const bt = VST.backtest, n = bars ? bars.length : 0; if (!bt || n < 60) return [];
