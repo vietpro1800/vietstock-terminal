@@ -14,12 +14,19 @@
     if (R) o.first.sort(function (a, b) { return R.rank(a.symbol) - R.rank(b.symbol); }); // mã lãi quý tăng nhanh dần đứng đầu, cùng hạng thì giữ nguyên
     return o;
   }
-  function html(list, none) {
+  // Mã đáng theo dõi dù chưa có điểm mua: từ 80 điểm, không thuộc nhóm nên tránh, lãi quý tăng nhanh dần và P/E rẻ (VST.earnings.best). last: Map(mã → dòng điểm) của VST.edge.latest; skip: mã đã nêu.
+  function watch(last, skip) {
+    const E = VST.edge, R = VST.earnings, out = []; if (!last || !E || !R || !R.best) return out;
+    last.forEach(function (r) { if (r.score >= E.RULE.top && !E.isBuy(r.kind) && r.kind !== 'chase' && r.kind !== 'avoid' && (skip || []).indexOf(r.symbol) < 0 && R.best(r.symbol)) out.push(r); });
+    return out.sort(function (a, b) { return b.score - a.score; }).slice(0, 8);
+  }
+  function html(list, none, more) {
     const o = split(list), R = VST.earnings, one = function (x) { const t = 'Điểm ' + x.score + (x.by ? ', ' + x.by : '') + '. ' + (R ? R.text(x.symbol) + ' ' : '') + (VST.peRank ? VST.peRank.text(x.symbol) : ''); return '<button type="button" class="dly-sym" data-sym="' + esc(x.symbol) + '" title="' + esc(t.trim()) + '">' + esc(x.symbol) + '</button>'; };
-    const all = o.first.length + o.next.length + o.last.length; if (!all) return none ? '<b>' + esc(none) + '</b>' : '';
+    const w = more && more.length ? ' <span class="dly-more"><span class="dim" title="' + esc(R.bestText) + '">Chưa có điểm mua nhưng đáng theo dõi, lãi quý tăng nhanh dần và P/E rẻ:</span> ' + more.map(one).join(', ') + '.</span>' : '';
+    const all = o.first.length + o.next.length + o.last.length; if (!all) return none || w ? '<b>' + esc(none || '') + '</b>' + w : '';
     return (o.first.length ? '<b class="up">Nên xem trước:</b> ' + o.first.map(one).join(', ') + '.' : '<b>Phiên này chưa có mã nào nên xem trước.</b>') +
       (o.next.length ? ' <span class="dim" title="Lãi quý giảm trên 20%, hoặc P/E đắt hơn mức giữa thị trường mà lãi quý chưa tăng tốc">Xếp sau:</span> ' + o.next.map(one).join(', ') + '.' : '') +
-      (o.last.length ? ' <span class="dim" title="Nhóm điểm mua lỗ khi đo từ 2022">Để sau:</span> ' + o.last.map(one).join(', ') + '.' : '');
+      (o.last.length ? ' <span class="dim" title="Nhóm điểm mua lỗ khi đo từ 2022">Để sau:</span> ' + o.last.map(one).join(', ') + '.' : '') + w;
   }
-  VST.pickLine = { split: split, html: html };
+  VST.pickLine = { split: split, watch: watch, html: html };
 })(typeof window !== 'undefined' ? window : globalThis);

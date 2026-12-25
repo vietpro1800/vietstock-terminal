@@ -121,6 +121,7 @@ VST.auth.guard().then(function (ctx) {
         picks: pk.buy.map((r) => row(r, 'buy')).concat(pk.watch.map((r) => row(r, 'watch'))) };
       state.lastRun = Date.now();
       const ms = D.marketState(indexBars && live ? indexBars.slice(0, -1) : indexBars);
+      res.more = VST.pickLine ? VST.pickLine.watch(E.latest(pn, data), res.picks.filter((p) => p.tier === 'buy').map((p) => p.symbol)) : [];
       render(res, live);
       renderMarket(ms);
       renderFollow(res, loaded);
@@ -156,7 +157,7 @@ VST.auth.guard().then(function (ctx) {
         : 'Chưa mã nào đạt đủ điều kiện điểm mua.') +
       (res.watch ? ' ' + res.watch + ' mã theo dõi, hiện ' + (res.picks.length - buyN) + ' mã ở cuối bảng.' : '');
     const an = $('dly-answer');
-    if (an && VST.pickLine) { an.innerHTML = VST.pickLine.html(res.picks.filter((p) => p.tier === 'buy'), 'Chưa có mã nào báo điểm mua.'); an.hidden = false; }
+    if (an && VST.pickLine) { an.innerHTML = VST.pickLine.html(res.picks.filter((p) => p.tier === 'buy'), 'Chưa có mã nào báo điểm mua.', res.more); an.hidden = false; }
     state.picks = res.picks;
     renderChase(res);
     if ($('dly-watch')) $('dly-watch').disabled = !res.picks.length;

@@ -9,4 +9,8 @@ VST.earnings = { rank: (s) => ({ MSB: 0, SBT: 3, NAF: 0 }[s] == null ? 1 : { MSB
 assert.deepStrictEqual(ids(P.split(l)), ['MSB,QNS', 'SBT', 'NAF']);
 const h = P.html(l, 'không có'); assert.ok(/^<b class="up">Nên xem trước:<\/b> <button[^>]*data-sym="MSB" title="Điểm 98\. lãi MSB\.">MSB<\/button>, /.test(h) && /Xếp sau:<\/span> <button[^>]*>SBT/.test(h) && /Để sau:<\/span> <button[^>]*>NAF/.test(h), h);
 assert.ok(/chưa có mã nào nên xem trước/.test(P.html([x('NAF', 95, 40)]))); assert.strictEqual(P.html([], 'không có'), '<b>không có</b>'); assert.strictEqual(P.html([]), '');
+VST.earnings.best = (s) => ['SHB', 'MSB', 'AAA', 'BBB', 'CCC'].indexOf(s) >= 0; VST.earnings.bestText = 'số đo';
+const last = new Map([['SHB', { symbol: 'SHB', score: 92, kind: 'near' }], ['MSB', { symbol: 'MSB', score: 98, kind: 'retest' }], ['AAA', { symbol: 'AAA', score: 99, kind: null }], ['BBB', { symbol: 'BBB', score: 79, kind: null }], ['CCC', { symbol: 'CCC', score: 90, kind: 'chase' }], ['DDD', { symbol: 'DDD', score: 90, kind: null }]]);
+assert.deepStrictEqual(P.watch(last, []).map((y) => y.symbol), ['AAA', 'SHB']); assert.deepStrictEqual(P.watch(last, ['AAA']).map((y) => y.symbol), ['SHB']); assert.deepStrictEqual(P.watch(null), []);
+assert.ok(/đáng theo dõi.*data-sym="SHB"/.test(P.html(l, '', P.watch(last, ['AAA'])))); assert.ok(/^<b>không có<\/b> <span class="dly-more">/.test(P.html([], 'không có', P.watch(last, []))));
 console.log('đạt');
