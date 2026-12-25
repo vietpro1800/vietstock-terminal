@@ -7,7 +7,8 @@
   <title>Xem thử trang Tổng quan (giá thật, không đăng nhập) · ThảoChi Stock</title>
   <!-- Chạy trang overview.html thật bằng nguồn giá công khai, chỉ bỏ qua bước đăng nhập (không có số liệu cần tài khoản):
        tests/overview-preview.html?symbol=HPG&w=390&to=ov-fg&theme=light  (to = id phần tử cuộn tới, r = nạp lại tệp mới)
-       page=priceboard|heatmap|scan|quant… xem trang khác (kèm q=?tab=…), now=2026-12-28T09:30 giả lập ngày giờ Việt Nam, hold=HPG:18.5 giả lập mã đang nắm. -->
+       page=priceboard|heatmap|scan|quant… xem trang khác (kèm q=?tab=…), now=2026-12-28T09:30 giả lập ngày giờ Việt Nam, hold=HPG:18.5 giả lập mã đang nắm,
+       page=index xem khung ứng dụng (vai trò giả chỉ để hiện đủ trang, không có phiên đăng nhập nào). -->
   <style>html, body { margin: 0; height: 100%; background: #333; } iframe { display: block; width: 100%; height: 100%; border: 0; margin: 0 auto; background: #000; }</style>
 </head>
 <body>
@@ -22,7 +23,7 @@
       if (qs.get('r')) html = html.replace(/(\.(?:js|css)\?v=\d+)/g, '$1&r=' + encodeURIComponent(qs.get('r')));
       html = html.replace(/<script src="https:\/\/cdn[^>]*><\/script>/, '')
         .replace('<head>', '<head><base href="' + new URL('..', location.href).href + '/">' + (qs.get('now') ? '<script>(' + fakeNow + ')(' + JSON.stringify(qs.get('now')) + ')<\/script>' : ''))
-        .replace(/(<script src="js\/auth\.js[^>]*><\/script>)/, function (m) { return m + '<script>(' + stub + ')()<\/script>'; });
+        .replace(/(<script src="js\/auth\.js[^>]*><\/script>)/, function (m) { return m + '<script>(' + stub + ')(' + JSON.stringify(qs.get('page') === 'index' ? 'admin' : 'user') + ')<\/script>'; });
       // hold=HPG:18.5,VNM:60 giả lập mã đang nắm (chỉ trong bộ nhớ của khung xem thử, không đụng Nhật ký lệnh lưu trên máy).
       if (qs.get('hold')) html = html.replace(/(<script src="js\/journal-holds\.js[^>]*><\/script>)/, function (m) { return m + '<script>(' + fakeHold + ')(' + JSON.stringify(qs.get('hold').replace(/[^A-Z0-9:.,]/g, '')) + ')<\/script>'; });
       const d = f.contentDocument;
@@ -40,8 +41,8 @@
         window.Date = class extends R { constructor(...a) { if (a.length) super(...a); else super(R.now() + off); } static now() { return R.now() + off; } };
       }
       function fakeHold(s) { const m = {}; s.split(',').forEach(function (x) { const v = x.split(':'); m[v[0]] = { sym: v[0], side: 1, qty: 1000, avg: +v[1], avgFee: +v[1] }; }); VST.journalHolds.get = function () { return m; }; }
-      function stub() {
-        VST.auth.guard = function () { document.documentElement.classList.remove('auth-checking'); return Promise.resolve({ user: { id: 'x' }, profile: { role: 'user', email: 'x', pages: [] } }); };
+      function stub(ROLE) {
+        VST.auth.guard = function () { document.documentElement.classList.remove('auth-checking'); return Promise.resolve({ user: { id: 'x' }, profile: { role: ROLE, email: 'x', pages: [] } }); };
         VST.auth.mountUserBar = function () {};
       }
     })();

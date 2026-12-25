@@ -20,7 +20,7 @@
   let current = null;
   const mk = loadMarket(); // thị trường đang chọn trên thanh trên cùng + trang mở gần nhất của từng thị trường
 
-  VST.shell = { open: open, palette: openPalette, help: openHelp, tab: openTab, split: toggleSplit, market: marketByIndex, toast: function (t) { toast(t); },
+  VST.shell = { open: open, palette: openPalette, help: openHelp, tab: openTab, split: toggleSplit, market: marketByIndex, toast: function (t) { toast(t); }, can: function (id) { return isAllowed(id); },
     // Trang Cảnh báo giá của thị trường đang chọn (nút chuông dùng); trả false nếu tài khoản không xem được trang đó.
     alerts: function () { const al = ALERTS_BY_MARKET[mk.market] || ALERTS_BY_MARKET.vn; if (!isAllowed(al.page)) return false; open(al.page, '?tab=signals'); return true; } };
 
@@ -1216,8 +1216,8 @@
     const T = VST.theme, esc = VST.escapeHtml;
     let notes = {};
     try { notes = JSON.parse(localStorage.getItem('vst.symnotes.v1')) || {}; } catch (e) { notes = {}; }
-    let pvOff = false, sndOff = false;
-    try { pvOff = localStorage.getItem('vst.symPreview') === 'off'; sndOff = localStorage.getItem('vst.alertSound') === 'off'; } catch (e) { /* bỏ qua */ }
+    let pvOff = false, sndOff = false, pkOff = false;
+    try { pvOff = localStorage.getItem('vst.symPreview') === 'off'; sndOff = localStorage.getItem('vst.alertSound') === 'off'; pkOff = localStorage.getItem('vst.picksNotify') === 'off'; } catch (e) { /* bỏ qua */ }
     const nNotes = Object.keys(notes).length, L = layouts();
     const row = (label, ctl, hint) => '<div class="sp-row"><div><b>' + label + '</b>' + (hint ? '<small>' + hint + '</small>' : '') + '</div><div class="sp-ctl">' + ctl + '</div></div>';
     $('shell-prefs').innerHTML = '<div class="shell-help-box sp-box"><div class="shell-more-head"><b>Tùy chỉnh hiển thị</b>' +
@@ -1228,6 +1228,7 @@
       (T.DENSITIES ? row('Mật độ', seg('density', [['comfy', 'Thoáng'], ['compact', 'Gọn']], T.density()), 'Gọn: thấy nhiều số liệu hơn, từ 900px') : '') +
       row('Xem nhanh mã', seg('preview', [['on', 'Bật'], ['off', 'Tắt']], pvOff ? 'off' : 'on'), 'Thẻ giá khi giữ chuột trên một mã') +
       row('Âm báo cảnh báo', seg('sound', [['on', 'Bật'], ['off', 'Tắt']], sndOff ? 'off' : 'on'), 'Tiếng "ting" ngắn khi cảnh báo giá hoặc mức cắt lỗ, chốt lời trong Nhật ký lệnh kích hoạt') +
+      (isAllowed('quant') ? row('Báo điểm mua', seg('picks', [['on', 'Bật'], ['off', 'Tắt']], pkOff ? 'off' : 'on'), 'Khoảng 14:15 và sau 15:10 mỗi phiên, khi web đang mở: mã đang có điểm mua và mã đang nắm chạm luật bán') : '') +
       (VST.Spider ? row('Hiệu ứng nhện', seg('spider', [['on', 'Bật'], ['off', 'Tắt']], VST.Spider.prefOn() ? 'on' : 'off')) : '') +
       row('Thứ tự tab', '<button type="button" class="btn btn-sm" data-act="order-reset"' + (tabOrder()[mk.market] ? '' : ' disabled') + '>Đặt lại</button>', 'Kéo tab trên thanh để tự xếp (từ 1200px)') +
       row('Bố cục đã lưu', L.length ? '<ul class="sp-list">' + L.map((x, i) => '<li><span>' + esc(x.name) + '</span><button type="button" class="btn btn-sm" data-act="layout-open" data-i="' + i + '">Mở</button>' +
@@ -1248,6 +1249,7 @@
       else if (k === 'density' && T.setDensity) T.setDensity(v);
       else if (k === 'preview') { try { localStorage.setItem('vst.symPreview', v); } catch (err) { /* bỏ qua */ } }
       else if (k === 'sound') { try { localStorage.setItem('vst.alertSound', v); } catch (err) { /* không lưu được */ } }
+      else if (k === 'picks') { try { localStorage.setItem('vst.picksNotify', v); } catch (err) { /* không lưu được */ } }
       else if (k === 'spider' && VST.Spider) { VST.Spider.setPref(v === 'on'); VST.spider.setEnabled(VST.Spider.allowed()); renderFxButton(); }
       renderPrefs();
       return;
