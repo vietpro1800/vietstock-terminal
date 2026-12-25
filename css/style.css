@@ -7213,3 +7213,6 @@ select.crs-in { flex-basis: 92px; width: 92px; }
     .hm-find .input, #cwt-text, #cwb-text, #mc-dlg-cmp, #cr-al-op, #cr-al-val, #tv-person, .crs-in,
     .input, .pbd-alert-row select, .pbd-alert-row input, .cwd-terms textarea) { font-size: 16px; }
 }
+.pbd-spark { padding: 8px 12px 0; }
+.pbd-spark-h { margin: 0 0 4px; font-size: 12px; color: var(--ssi-strong); }
+.pbd-chart { height: 110px; }

@@ -397,6 +397,24 @@ VST.auth.guard().then(function (ctx) {
     if (!d.open) d.showModal();
   }
 
+  // Đồ thị trong phiên của mã trong hộp chi tiết (nến 5 phút, như ô chỉ số). Giữ 60 giây theo mã.
+  const sparks = {};
+  async function loadDetailSpark(s) {
+    const hit = sparks[s];
+    let bars = hit && Date.now() - hit.at < 60000 ? hit.bars : null;
+    if (!bars) {
+      try { bars = await source.getHistory(s, INTRADAY_TF).catch(() => source.getHistory(s, INTRADAY_FALLBACK)); } catch (e) { bars = null; }
+      if (bars && bars.length) sparks[s] = { at: Date.now(), bars: bars };
+    }
+    const d = $('pb-detail'), el = d.dataset.sym === s ? d.querySelector('.pbd-chart') : null;
+    if (!el) return;
+    if (!bars || !bars.length) { el.innerHTML = '<span class="dim">Chưa tải được diễn biến trong phiên.</span>'; return; }
+    el.innerHTML = sparkSvg('d', sessionOf(bars));
+  }
+  setInterval(function () {
+    if ($('pb-detail').open && state.detail && !document.hidden) loadDetailSpark(state.detail);
+  }, 60000);
+
   // Room khối ngoại của mã trong hộp chi tiết (VNDirect /v4/foreigns qua ForeignSource, phiên mới nhất có số room).
   // Giữ theo mã trong 1 giờ; lỗi thì không hiện dòng room.
   const rooms = {};
@@ -453,11 +471,14 @@ VST.auth.guard().then(function (ctx) {
     // Khung tĩnh (ô cảnh báo giá giữ chữ đang gõ) dựng lại chỉ khi đổi mã; phần giá cập nhật theo realtime.
     if (d.dataset.sym !== s || !d.querySelector('.pbd-live')) {
       d.dataset.sym = s;
-      d.innerHTML = '<div class="pbd-live"></div>' + alertForm() +
+      d.innerHTML = '<div class="pbd-live"></div>' +
+        '<div class="pbd-spark"><p class="pbd-spark-h">Diễn biến phiên gần nhất <span class="dim">· nến 5 phút, nét đứt là giá tham chiếu</span></p>' +
+        '<div class="pb-ix-chart pbd-chart"><span class="dim">Đang tải diễn biến trong phiên…</span></div></div>' + alertForm() +
         '<div class="pbd-actions"><button type="button" class="btn btn-sm btn-primary" data-act="chart">Đồ thị kỹ thuật</button>' +
         '<button type="button" class="btn btn-sm" data-act="overview">Tổng quan mã</button>' +
         '<button type="button" class="btn btn-sm" data-act="pin"></button></div>';
       renderDetailAlerts();
+      loadDetailSpark(s);
     }
     const pinBtn = d.querySelector('[data-act="pin"]'), full = !pinned && !WS.hasRoom(state.watchlist);
     pinBtn.textContent = pinned ? 'Bỏ khỏi danh mục' : full ? 'Danh mục đã đủ ' + WS.MAX + ' mã' : 'Thêm vào danh mục';
