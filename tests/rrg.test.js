@@ -82,6 +82,13 @@
     eq(rrg.summarize(pts, 3, 10), null);
   });
 
+  test('summarize: prevQuadrant là vùng kỳ ngay trước', function () {
+    const pts = [{ time: 0, close: 1, ratio: 99, momentum: 101 }, { time: 1, close: 1, ratio: 101, momentum: 101 }];
+    eq(rrg.summarize(pts, 3).prevQuadrant, 'improving');
+    eq(rrg.summarize(pts, 3).quadrant, 'leading');
+    eq(rrg.summarize(pts.slice(0, 1), 3).prevQuadrant, null);
+  });
+
   test('Mã giảm so với chỉ số nằm ở vùng Tụt hậu', function () {
     const idx = [], stock = [];
     for (let i = 0; i < 60; i++) { idx.push(100); stock.push(100 * Math.pow(0.99, i * i / 30)); }

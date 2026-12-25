@@ -116,6 +116,8 @@
       quadrant: quadrant(head.ratio, head.momentum),
       change: pts.length > 1 ? head.close / pts[0].close - 1 : 0,
       time: head.time,
+      // Vùng của kỳ ngay trước (null nếu chưa có); khác vùng hiện tại → vừa chuyển vùng ở kỳ này.
+      prevQuadrant: pts.length > 1 ? quadrant(pts[pts.length - 2].ratio, pts[pts.length - 2].momentum) : null,
     };
   }
 
