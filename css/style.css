@@ -7244,3 +7244,7 @@ select.crs-in { flex-basis: 92px; width: 92px; }
 .chart-pmenu .sym-menu-h { letter-spacing: 0; }
 .chart-pmenu-msg { margin: 0; padding: 0 10px; font-size: 11px; }
 .chart-pmenu-msg:empty { display: none; }
+.sym-alert-row { display: grid; grid-template-columns: auto 1fr; gap: var(--sp-2); }
+.sym-alert-has { margin: 0; font-size: var(--fs-sm); color: var(--text-dim); }
+.sym-alert-err { margin: 0; font-size: var(--fs-sm); color: var(--down); }
+.sym-alert-err:empty { display: none; }

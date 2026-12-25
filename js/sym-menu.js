@@ -1,5 +1,5 @@
 // Menu chuột phải trên mã (máy tính): bấm chuột phải (hoặc phím menu trên bàn phím) vào phần tử có data-sym / data-symbol
-// → menu nhỏ: Đồ thị kỹ thuật, Tổng quan mã, Phân tích hội chẩn, Thêm vào danh mục theo dõi, Khám nhanh, Sao chép mã.
+// → menu nhỏ: Đồ thị kỹ thuật, Tổng quan mã, Phân tích hội chẩn, Thêm vào danh mục theo dõi, Đặt cảnh báo giá, Ghi lệnh, Khám nhanh, Sao chép mã.
 // Giữ Shift khi bấm chuột phải để mở menu gốc của trình duyệt. Trang Coin bỏ qua (mã coin cần đổi sang cặp giao dịch).
 // Danh mục theo dõi: localStorage 'vst.board.v1' = { list } (chung với Đồ thị kỹ thuật, js/board.js).
 (function () {
@@ -20,6 +20,7 @@
       out.push({ id: 'overview', label: 'Tổng quan mã', url: 'overview.html?symbol=' + q });
       out.push({ id: 'analysis', label: 'Phân tích hội chẩn', url: 'dashboard.html?symbol=' + q + '&tab=analysis' });
       if (WL_RE.test(s)) out.push(watched ? { id: 'unwatch', label: 'Bỏ khỏi danh mục theo dõi' } : { id: 'watch', label: 'Thêm vào danh mục theo dõi' });
+      if (/^[A-Z0-9]{3}$/.test(s)) out.push({ id: 'alert', label: 'Đặt cảnh báo giá…' });
       out.push({ id: 'journal', label: 'Ghi lệnh vào Nhật ký', url: 'journal.html?symbol=' + q });
     }
     out.push({ id: 'lab', label: 'Khám nhanh (Phòng phân tích)', url: (market === 'us' ? 'us-lab' : market === 'fx' ? 'fx-lab' : 'lab') + '.html?symbol=' + q });
@@ -142,6 +143,8 @@
       else toast('Trình duyệt không cho sao chép.');
     } else if (it.id === 'note') {
       openNote(sym);
+    } else if (it.id === 'alert') {
+      openAlert(sym);
     } else if (it.id === 'watch' || it.id === 'unwatch') {
       const cur = watchList();
       const r = it.id === 'watch' ? addWatch(cur, sym) : { list: cur.filter((x) => x !== sym), msg: 'Đã bỏ ' + sym + ' khỏi danh mục theo dõi.' };
@@ -190,6 +193,54 @@
     });
     ta.focus();
     ta.setSelectionRange(ta.value.length, ta.value.length);
+  }
+
+  // Đặt cảnh báo giá cho cổ phiếu VN ngay từ menu (danh sách chung 'vst.pricealerts.v1': khung web kiểm theo giá realtime ở mọi trang,
+  // xem / bật lại ở Quant → Cảnh báo). Giá theo nghìn đồng; gõ theo đồng (25400) thì tự đổi.
+  const ALERT_KEY = 'vst.pricealerts.v1', ALERT_MAX = 50;
+  const ALERT_OPS = [['gte', 'Giá ≥'], ['lte', 'Giá ≤'], ['pctUp', 'Tăng từ (%)'], ['pctDown', 'Giảm từ (%)']];
+  function alerts() { try { const v = JSON.parse(localStorage.getItem(ALERT_KEY)); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+  function openAlert(sym) {
+    const mine = alerts().filter((a) => a && a.symbol === sym && !a.firedAt);
+    const dlg = document.createElement('div');
+    dlg.className = 'sym-note';
+    dlg.setAttribute('role', 'dialog');
+    dlg.setAttribute('aria-modal', 'true');
+    dlg.setAttribute('aria-label', 'Cảnh báo giá ' + sym);
+    const lbl = (op) => (ALERT_OPS.find((o) => o[0] === op) || [op, op])[1].replace(' (%)', '');
+    const fmtV = (v) => Number(v).toLocaleString('vi-VN', { maximumFractionDigits: 2 });
+    dlg.innerHTML = '<form class="sym-note-box"><div class="sym-note-h"><b>Cảnh báo giá ' + esc(sym) + '</b><span>Báo một lần khi giá khớp chạm mức</span></div>' +
+      '<div class="sym-alert-row"><select class="input" aria-label="Điều kiện">' + ALERT_OPS.map((o) => '<option value="' + o[0] + '">' + o[1] + '</option>').join('') + '</select>' +
+      '<input class="input" inputmode="decimal" placeholder="Giá, nghìn đồng" aria-label="Mức"></div>' +
+      (mine.length ? '<p class="sym-alert-has">Đang chờ: ' + mine.slice(0, 4).map((a) => esc(lbl(a.op) + ' ' + fmtV(a.value) + (/^pct/.test(a.op) ? '%' : ''))).join(', ') + (mine.length > 4 ? '…' : '') + '</p>' : '') +
+      '<p class="sym-alert-err" role="alert"></p>' +
+      '<div class="sym-note-act"><span class="sym-note-sp"></span><button type="button" class="btn btn-sm" data-act="cancel">Hủy</button>' +
+      '<button type="submit" class="btn btn-sm btn-primary">Đặt cảnh báo</button></div></form>';
+    document.body.appendChild(dlg);
+    const sel = dlg.querySelector('select'), inp = dlg.querySelector('input'), err = dlg.querySelector('.sym-alert-err');
+    const done = () => { dlg.remove(); };
+    sel.addEventListener('change', () => { inp.placeholder = /^pct/.test(sel.value) ? 'Mức %, vd. 5' : 'Giá, nghìn đồng'; });
+    dlg.querySelector('form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      let v = Number(String(inp.value).trim().replace(/\./g, '').replace(',', '.'));
+      if (/^\d{1,3}\.\d{1,2}$/.test(String(inp.value).trim())) v = Number(String(inp.value).trim()); // gõ 25.4 kiểu dấu chấm thập phân
+      if (!(v > 0) || !isFinite(v)) { err.textContent = 'Nhập mức lớn hơn 0.'; inp.focus(); return; }
+      if (!/^pct/.test(sel.value) && v >= 1000) v = Math.round(v) / 1000; // gõ theo đồng
+      const list = alerts();
+      if (list.length >= ALERT_MAX) { err.textContent = 'Tối đa ' + ALERT_MAX + ' cảnh báo giá. Xóa bớt ở Quant → Cảnh báo.'; return; }
+      const now = Date.now();
+      list.unshift({ id: sym + '-' + now, symbol: sym, op: sel.value, value: v, note: '', created: now, firedAt: 0, firedPrice: 0 });
+      try { localStorage.setItem(ALERT_KEY, JSON.stringify(list)); } catch (x) { err.textContent = 'Không lưu được (bộ nhớ trình duyệt đầy).'; return; }
+      try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (x) { /* bỏ qua */ }
+      toast('Đã đặt cảnh báo: ' + sym + ' ' + lbl(sel.value) + ' ' + fmtV(v) + (/^pct/.test(sel.value) ? '%' : '') + '.');
+      done();
+    });
+    dlg.addEventListener('click', (e) => {
+      const a = e.target.closest('[data-act]');
+      if (e.target === dlg || (a && a.dataset.act === 'cancel')) done();
+    });
+    dlg.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(); } });
+    inp.focus();
   }
 
   function watchList() {
