@@ -928,6 +928,18 @@
             }
             return;
           }
+          // money=17: mã từ 80 điểm chưa có điểm mua thì bao lâu nữa thành điểm mua (Kiểm lại hoặc Vượt đỉnh), theo khoảng cách tới đỉnh 20 phiên; và lãi nếu mua chờ sẵn, bán theo luật điểm.
+          if (q.get('money') === '17') {
+            const isB = (r) => r.kind === 'retest' || r.kind === 'brk', KB = {}; pn.days.forEach((d) => pn.at.get(d).forEach((r) => { if (isB(r)) (KB[r.symbol] = KB[r.symbol] || new Set()).add(r.i); }));
+            const bk = [['cách đỉnh dưới 1%', -0.01, 0.0001], ['1–2%', -0.02, -0.01], ['2–3%', -0.03, -0.02], ['3–5%', -0.05, -0.03], ['5–8%', -0.08, -0.05], ['trên 8%', -9, -0.08]], sc17 = [['từ 80 điểm', 80, 101], ['70–79 điểm', 70, 80], ['từ 80, ưu tiên từ 50', 80, 101, 1], ['từ 80, ưu tiên dưới 50', 80, 101, -1]];
+            log('nhóm | số lượt | thành điểm mua trong 1, 3, 5, 10 phiên (2014–2021) | (từ 2022)');
+            for (const s of sc17) for (const b of bk) {
+              const c = [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0]]; pn.days.forEach((d) => pn.at.get(d).forEach((r) => { if (r.time < opts.from || isB(r) || r.score < s[1] || r.score >= s[2] || r.f.brk20 < b[1] || r.f.brk20 >= b[2] || (s[3] && (s[3] > 0) !== (r.prio >= 50))) return; if (r.i + 10 >= bars[r.symbol].length) return; const k = c[r.time >= opts.cut ? 1 : 0], z = KB[r.symbol]; k[0]++; let f = 99; if (z) for (let j = 1; j <= 10; j++) if (z.has(r.i + j)) { f = j; break; } [1, 3, 5, 10].forEach((n, i) => { if (f <= n) k[i + 1]++; }); }));
+              log(s[0] + ', ' + b[0] + ' | ' + (c[0][0] + c[1][0]) + ' | ' + c.map((k) => k.slice(1).map((v) => (k[0] ? Math.round(v / k[0] * 100) : 0) + '%').join(' ')).join(' | ')); await tick();
+            }
+            for (const v of [['chờ vượt đỉnh, cách dưới 3%', (r) => r.kind === 'near'], ['chờ vượt đỉnh, ưu tiên từ 50', (r) => r.kind === 'near' && r.prio >= 50], ['chờ vượt đỉnh, ưu tiên dưới 50', (r) => r.kind === 'near' && r.prio < 50], ['từ 80 điểm, cách đỉnh trên 5%', (r) => r.score >= 80 && r.f.brk20 < -0.05], ['từ 80 điểm, cách đỉnh trên 5%, ưu tiên từ 50', (r) => r.score >= 80 && r.f.brk20 < -0.05 && r.prio >= 50]]) await run(v[0], v[1], EX, 10, { late: 2 });
+            return;
+          }
           // money=13: từng tiêu chí của Mua gì ngày mai, mã từ 50 / 80 điểm (tab chỉ hiện từ T.P.minEdge), bán theo luật điểm; thêm: bỏ mã ưu tiên dưới 50.
           if (q.get('money') === '13') {
             const TM = VST.tomorrow, HT = {}, LO = 50; let c13 = 0;
