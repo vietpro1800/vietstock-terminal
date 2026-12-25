@@ -49,7 +49,7 @@ VST.auth.guard().then(function (ctx) {
   function buildControls() {
     $('rd-cats').innerHTML = rcfg.categories.map((c) =>
       '<button type="button" data-cat="' + c.id + '">' + esc(c.label) + '</button>').join('') +
-      '<button type="button" data-cat="watch" title="Tin nhắc tới mã trong danh mục theo dõi (Bảng giá, Đồ thị kỹ thuật)">★ Mã theo dõi</button>' +
+      '<button type="button" data-cat="watch" title="Tin nhắc tới mã trong danh mục theo dõi (Bảng giá, Đồ thị kỹ thuật) và mã đang nắm theo Nhật ký lệnh">★ Mã theo dõi</button>' +
       '<button type="button" data-cat="saved">★ Đã lưu <span id="rd-saved-n" class="count"></span></button>';
     $('rd-list').addEventListener('click', function (e) {
       const btn = e.target.closest('.rd-save');
@@ -206,11 +206,15 @@ VST.auth.guard().then(function (ctx) {
   function loadNames() {
     if (VST.companyNames) VST.companyNames.load().then(function () { if (state.cat === 'watch') render(); }).catch(function () {});
   }
-  // Mục "Mã theo dõi": cổ phiếu VN trong danh mục chung (js/watch-store.js) và tên thương hiệu của từng mã ("hoa phat").
+  // Mục "Mã theo dõi": cổ phiếu VN trong danh mục chung (js/watch-store.js), mã đang nắm theo Nhật ký lệnh (js/journal-holds.js)
+  // và tên thương hiệu của từng mã ("hoa phat").
+  if (VST.journalHolds) VST.journalHolds.onChange(function () { if (state.cat === 'watch') render(); });
   function watchOpts() {
     if (state.cat !== 'watch') return {};
     const info = VST.universe && VST.universe.info;
-    const syms = VST.watchStore ? VST.watchStore.list().filter((s) => (info ? info[s] : /^[A-Z0-9]{3}$/.test(s))) : [];
+    const held = VST.journalHolds ? Object.keys(VST.journalHolds.get() || {}) : [];
+    const syms = (VST.watchStore ? VST.watchStore.list() : []).concat(held)
+      .filter((s, i, a) => a.indexOf(s) === i && (info ? info[s] : /^[A-Z0-9]{3}$/.test(s)));
     const names = {};
     if (VST.companyNames) syms.forEach((s) => { const b = rd.brand(VST.companyNames.get(s)); if (b) names[s] = b; });
     return { watch: syms, names: names };
@@ -266,7 +270,7 @@ VST.auth.guard().then(function (ctx) {
     } else {
       $('rd-summary').textContent = hits.length
         ? hits.length + ' tin' + (state.cat !== 'all' ? ' mục ' + CAT_LABEL[state.cat] : '') + (state.q.trim() ? ' khớp “' + state.q.trim() + '”' : '')
-        : state.cat === 'watch' && !state.q.trim() ? 'Chưa có tin nào nhắc tới mã trong danh mục theo dõi.'
+        : state.cat === 'watch' && !state.q.trim() ? 'Chưa có tin nào nhắc tới mã trong danh mục theo dõi hoặc mã đang nắm.'
         : 'Không có tin phù hợp. Thử chuyên mục khác, bật thêm báo hoặc đổi từ khóa.';
     }
 
