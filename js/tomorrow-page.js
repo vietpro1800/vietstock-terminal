@@ -195,6 +195,9 @@ VST.auth.guard().then(function () {
       (state.group === id) + '">' + esc(label) + (n != null ? ' <span class="tmr-n">' + n + '</span>' : '') + '</button>';
     $('tmr-seg').innerHTML = btn('all', 'Tất cả', res ? res.groups.reduce((a, g) => a + g.total, 0) : null) +
       T.GROUPS.map((s) => btn(s.id, s.label, count(s.id))).join('');
+    // Điện thoại: hàng tiêu chí trượt ngang, kéo tiêu chí đang chọn vào khung nhìn.
+    const seg = $('tmr-seg'), on = seg.querySelector('.active');
+    if (on && seg.scrollWidth > seg.clientWidth) seg.scrollLeft = Math.max(0, on.offsetLeft - seg.offsetLeft - 40);
   }
 
   function renderTable() {
@@ -202,6 +205,7 @@ VST.auth.guard().then(function () {
     if (!res) return;
     const groups = state.group === 'all' ? res.groups : res.groups.filter((g) => g.id === state.group);
     const gr = state.group !== 'all' && state.recordBy ? state.recordBy[state.group] : null;
+    $('tmr-desc').classList.toggle('is-all', state.group === 'all');
     $('tmr-desc').textContent = state.group === 'all' ? 'Tiêu chí xếp theo độ bền khi đo từ 2014. Mỗi tiêu chí hiện tối đa ' + (tcfg.perGroup || T.P.perGroup) + ' mã điểm cao nhất, đã bỏ mã điểm dưới ' + T.P.minEdge + '. Bấm tên tiêu chí để xem riêng và đọc cách lọc.'
       : ((T.GROUPS.find((s) => s.id === state.group) || {}).desc || '') +
         (gr && gr.n >= 10 ? ' Trên ' + gr.lists + ' danh sách đã lưu trên máy này, mã của tiêu chí này đi ' + (gr.avg > 0 ? '+' : gr.avg < 0 ? '−' : '') + Math.abs(gr.avg * 100).toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '% trung bình ở phiên kế tiếp, ' + Math.round(gr.up * 100) + '% lượt tăng (' + gr.n + ' lượt, chưa trừ phí).' : '');
