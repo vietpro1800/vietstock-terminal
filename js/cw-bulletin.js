@@ -114,7 +114,7 @@
     const lv = [ma5, ma20, hi, lo, last.high, last.low].map((x) => Math.round(x)).filter((x, i, arr) => arr.indexOf(x) === i);
     const up = lv.filter((x) => x > last.close + 2).sort((x, y) => x - y), dn = lv.filter((x) => x < last.close - 2).sort((x, y) => y - x);
     let t = 'Về kỹ thuật, giá đang nằm ' + (above ? 'trên' : 'dưới') + ' đường trung bình 20 phiên tại ' + num(ma20, 0) + ' điểm và đóng cửa ' + (pos > 0.66 ? 'gần mức cao nhất' : pos < 0.34 ? 'gần mức thấp nhất' : 'ở khoảng giữa biên độ') + ' trong phiên. ';
-    if (up.length && dn.length) t += 'Vùng cản gần nhất quanh ' + num(up[0]) + ' điểm' + (up[1] ? ', xa hơn là ' + num(up[1]) + ' điểm' : '') + '; vùng hỗ trợ quanh ' + num(dn[0]) + ' điểm' + (dn[1] ? ', tiếp theo là ' + num(dn[1]) + ' điểm' : '') + '.';
+    if (up.length && dn.length) t += 'Vùng cản gần nhất quanh ' + num(up[0]) + ' điểm' + (up[1] ? ', xa hơn là ' + num(up[1]) + ' điểm' : '') + '. Vùng hỗ trợ quanh ' + num(dn[0]) + ' điểm' + (dn[1] ? ', tiếp theo là ' + num(dn[1]) + ' điểm' : '') + '.';
     return { head: pick(H[tone + ',' + bs], v + 1), body: [a, c.trim(), t.trim()], tone: tone, basis: basis, above: above, up: up[0], dn: dn[0] };
   }
 
