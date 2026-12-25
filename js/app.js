@@ -835,6 +835,8 @@ VST.auth.guard().then(function (ctx) {
     sel.addEventListener('change', function () { inp.value = ''; inp.placeholder = PA.op(sel.value).unit === 'pct' ? 'Mức %, vd. 5' : 'Giá, nghìn đồng'; });
     panel.addEventListener('click', function (e) {
       e.stopPropagation();
+      const lv = e.target.closest('.alw-lv [data-op]');
+      if (lv) { sel.value = lv.dataset.op; inp.placeholder = 'Giá, nghìn đồng'; inp.value = Number(lv.dataset.v).toLocaleString('vi-VN', { maximumFractionDigits: 2 }); inp.focus(); return; }
       const del = e.target.closest('[data-alw-del]');
       if (!del) return;
       const list = readAlerts().filter((a) => a.id !== del.dataset.alwDel);
@@ -1016,12 +1018,36 @@ VST.auth.guard().then(function (ctx) {
     btn.classList.toggle('active', n > 0);
   }
 
+  // Nút gợi ý mức đỉnh / đáy 20 phiên trước cho cổ phiếu Việt Nam (như menu mã, Bảng giá), chỉ khi mức còn ở phía trước giá gần nhất.
+  const lvCache = {};
+  async function alertLevels(sym) {
+    const box = $('alert-panel') && $('alert-panel').querySelector('.alw-lv');
+    if (!box) return;
+    const draw = (x) => {
+      if (cur().symbol !== sym) return;
+      const f2 = (v) => v.toLocaleString('vi-VN', { maximumFractionDigits: 2 });
+      box.innerHTML = x ? (x.hi > x.last ? '<button type="button" class="chip" data-op="gte" data-v="' + x.hi + '">Vượt đỉnh 20 phiên ' + f2(x.hi) + '</button>' : '') +
+        (x.lo < x.last ? '<button type="button" class="chip" data-op="lte" data-v="' + x.lo + '">Thủng đáy 20 phiên ' + f2(x.lo) + '</button>' : '') : '';
+      box.hidden = !box.querySelector('button');
+    };
+    if (!(VST.universe && VST.universe.info && VST.universe.info[sym])) { draw(null); return; }
+    if (lvCache[sym] && Date.now() - lvCache[sym].at < 600000) { draw(lvCache[sym]); return; }
+    draw(null);
+    try {
+      const bars = await source.getHistory(sym, { label: 'Ngày', resolution: 'D', days: 45 });
+      if (!bars || bars.length < 21) return;
+      const prev = bars.slice(-21, -1);
+      lvCache[sym] = { at: Date.now(), last: bars[bars.length - 1].close, hi: Math.max.apply(null, prev.map((b) => b.high)), lo: Math.min.apply(null, prev.map((b) => b.low)) };
+      draw(lvCache[sym]);
+    } catch (e) { /* không bắt buộc */ }
+  }
   function renderAlertPanel() {
     const panel = $('alert-panel');
     if (!panel || panel.hidden) { renderAlertBtn(); return; }
     const sym = cur().symbol, ok = alertable(sym);
     panel.querySelector('.alw-title').textContent = 'Cảnh báo giá ' + sym;
     panel.querySelector('form').querySelectorAll('select, input, button').forEach((x) => { x.disabled = !ok; });
+    alertLevels(sym);
     const mine = readAlerts().filter((a) => a.symbol === sym);
     panel.querySelector('.alw-list').innerHTML = mine.length ? mine.map((a) =>
       '<li><span>' + esc(PA.describe(a).replace(sym + ' ', '')) + (a.firedAt ? ' <small>đã báo</small>' : '') + '</span>' +
