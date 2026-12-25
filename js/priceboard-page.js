@@ -161,6 +161,21 @@ VST.auth.guard().then(function (ctx) {
       table.highlight(s);
     });
     fillSearchList();
+    // Gõ thẳng chữ / số ở bất kỳ đâu trên trang (không đang gõ trong ô nhập, không mở hộp chi tiết): nhảy vào ô tìm mã, như Đồ thị kỹ thuật.
+    // Esc trong ô tìm: xóa và rời ô.
+    document.addEventListener('keydown', function (e) {
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1 || !/[A-Za-z0-9]/.test(e.key)) return;
+      const t = e.target;
+      if (t && t.closest && t.closest('input, select, textarea, [contenteditable="true"], dialog[open]')) return;
+      if ($('pb-detail').open) return;
+      const input = $('pb-search-input');
+      e.preventDefault();
+      input.value = e.key.toUpperCase();
+      input.focus();
+    });
+    $('pb-search-input').addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && this.value) { e.preventDefault(); e.stopPropagation(); this.value = ''; this.blur(); }
+    });
 
     $('notice-close').addEventListener('click', hideNotice);
     bindDetail();
