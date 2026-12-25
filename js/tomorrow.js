@@ -299,10 +299,15 @@
   }
 
   // Lưu danh sách mã của từng phiên (theo ngày VN của nến chốt t), giữ keep phiên gần nhất, mỗi phiên tối đa 40 mã.
-  function rememberPicks(hist, t, syms, keep) {
+  // groups (không bắt buộc): { mã: [id tiêu chí] } để sau này tính thành tích theo từng tiêu chí (record(..., gid)).
+  function rememberPicks(hist, t, syms, keep, groups) {
     const ok = (x) => x && isFinite(x.t) && Array.isArray(x.syms);
     const list = (Array.isArray(hist) ? hist.filter(ok) : []).filter((x) => vnDay(x.t) !== vnDay(t));
-    if (t && Array.isArray(syms) && syms.length) list.push({ t: t, syms: syms.filter((x) => typeof x === 'string').slice(0, 40) });
+    if (t && Array.isArray(syms) && syms.length) {
+      const e = { t: t, syms: syms.filter((x) => typeof x === 'string').slice(0, 40) };
+      if (groups && typeof groups === 'object') { e.g = {}; e.syms.forEach((x) => { if (Array.isArray(groups[x]) && groups[x].length) e.g[x] = groups[x].slice(0, 6); }); }
+      list.push(e);
+    }
     list.sort((a, b) => a.t - b.t);
     return list.slice(-(keep || 20));
   }
@@ -335,12 +340,14 @@
 
   // Thành tích các danh sách đã lưu trước phiên t: mỗi mã đi bao nhiêu % ở phiên kế tiếp (đóng cửa phiên có danh sách → đóng cửa phiên sau).
   // → { lists (số danh sách đủ dữ liệu), n (lượt mã), avg (trung bình các lượt), up (tỷ lệ lượt tăng) } hoặc null. Hàm thuần.
-  function record(hist, bars, t) {
+  // gid: chỉ tính các mã thuộc tiêu chí đó (danh sách lưu từ khi có h.g; danh sách cũ không có h.g bị bỏ qua).
+  function record(hist, bars, t, gid) {
     let lists = 0, n = 0, sum = 0, up = 0;
-    (Array.isArray(hist) ? hist : []).filter((x) => x && Array.isArray(x.syms) && vnDay(x.t) < vnDay(t)).forEach(function (h) {
+    (Array.isArray(hist) ? hist : []).filter((x) => x && Array.isArray(x.syms) && vnDay(x.t) < vnDay(t) && (!gid || (x.g && typeof x.g === 'object'))).forEach(function (h) {
       const D = vnDay(h.t);
       let got = 0;
       h.syms.forEach(function (sym) {
+        if (gid && !(Array.isArray(h.g[sym]) && h.g[sym].indexOf(gid) >= 0)) return;
         const b = bars && bars[sym];
         if (!b || b.length < 2) return;
         for (let i = b.length - 2; i >= 0; i--) {

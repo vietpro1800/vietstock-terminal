@@ -207,3 +207,13 @@
   if (T.record([], bars, t0) !== null) throw new Error('record empty');
   console.log('record ok');
 }
+// record theo tiêu chí: chỉ tính danh sách có g
+{
+  const T = globalThis.VST.tomorrow, D = 86400, t0 = Date.UTC(2026, 11, 21) / 1000 - 7 * 3600;
+  const bars = { AAA: [10, 11, 12].map((c, i) => ({ time: t0 + i * D, close: c })), BBB: [10, 9, 9].map((c, i) => ({ time: t0 + i * D, close: c })) };
+  let h = T.rememberPicks([], t0 + 3600, ['AAA', 'BBB'], 20, { AAA: ['vcp'], BBB: ['pull', 'vcp'] });
+  h.push({ t: t0 + D + 3600, syms: ['AAA'] }); // danh sách cũ không có g
+  const a = T.record(h, bars, t0 + 2 * D, 'vcp'), b = T.record(h, bars, t0 + 2 * D, 'pull');
+  if (a.n !== 2 || b.n !== 1 || Math.abs(b.avg + 0.1) > 1e-9 || T.record(h, bars, t0 + 2 * D).n !== 3) throw new Error('record gid ' + JSON.stringify([a, b]));
+  console.log('record gid ok');
+}

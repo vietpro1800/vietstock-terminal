@@ -128,11 +128,13 @@ VST.auth.guard().then(function () {
       state.res = res;
       state.base = res.t;
       // Danh sách phiên trước đi thế nào tới phiên này (tính trước khi lưu danh sách mới).
-      const hist = readHist(), all = [];
-      res.groups.forEach((g) => g.picks.forEach((p) => { if (all.indexOf(p.symbol) < 0) all.push(p.symbol); }));
+      const hist = readHist(), all = [], gmap = {};
+      res.groups.forEach((g) => g.picks.forEach((p) => { if (all.indexOf(p.symbol) < 0) all.push(p.symbol); (gmap[p.symbol] = gmap[p.symbol] || []).push(g.id); }));
       state.follow = T.followUp(hist, bars, res.t);
       state.record = T.record ? T.record(hist, bars, res.t) : null;
-      writeHist(T.rememberPicks(hist, res.t, all, 20));
+      state.recordBy = {};
+      if (T.record) res.groups.forEach((g) => { state.recordBy[g.id] = T.record(hist, bars, res.t, g.id); });
+      writeHist(T.rememberPicks(hist, res.t, all, 20, gmap));
       histCache = { t: res.t, h: hist };
       state.lastRun = Date.now();
       state.ms = D.marketState(indexBars);
@@ -236,8 +238,10 @@ VST.auth.guard().then(function () {
     const res = state.res;
     if (!res) return;
     const groups = state.group === 'all' ? res.groups : res.groups.filter((g) => g.id === state.group);
+    const gr = state.group !== 'all' && state.recordBy ? state.recordBy[state.group] : null;
     $('tmr-desc').textContent = state.group === 'all' ? 'Mỗi tiêu chí hiện tối đa ' + (tcfg.perGroup || T.P.perGroup) + ' mã điểm cao nhất. Bấm tên tiêu chí ở trên để xem riêng và đọc cách lọc.'
-      : (T.SETUPS.find((s) => s.id === state.group) || {}).desc || '';
+      : ((T.SETUPS.find((s) => s.id === state.group) || {}).desc || '') +
+        (gr && gr.n >= 10 ? ' Trên ' + gr.lists + ' danh sách đã lưu trên máy này, mã của tiêu chí này đi ' + (gr.avg > 0 ? '+' : gr.avg < 0 ? '−' : '') + Math.abs(gr.avg * 100).toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '% trung bình ở phiên kế tiếp, ' + Math.round(gr.up * 100) + '% lượt tăng (' + gr.n + ' lượt, chưa trừ phí).' : '');
     const open = $('tmr-check').open;
     $('tmr-check').innerHTML = checkLine(groups);
     $('tmr-check').open = open;
