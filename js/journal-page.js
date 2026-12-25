@@ -338,6 +338,36 @@ VST.auth.guard().then(function () {
   const none = () => empty('Không có dòng nào khớp chữ đang lọc.');
 
   const acts = (p) => '<button type="button" class="btn btn-sm" data-do="' + (p.side > 0 ? 'S' : 'B') + '" data-s="' + p.sym + '">' + (p.side > 0 ? 'Bán' : 'Đóng') + '</button><button type="button" class="btn btn-sm" data-do="' + (p.side > 0 ? 'B' : 'S') + '" data-s="' + p.sym + '">Thêm</button><button type="button" class="btn btn-sm" data-do="M" data-s="' + p.sym + '">Dời mức</button>';
+  // Tỷ trọng các vị thế đang nắm theo giá trị hiện tại (thiếu giá thì theo giá vốn), theo mã và theo ngành; nhắc khi dồn vốn.
+  // Có vốn khai: một mã trên 30% vốn (như giới hạn ở gợi ý khối lượng) hoặc một ngành trên 50% vốn. Không khai vốn: một ngành từ 60% danh mục (từ 3 mã).
+  function allocHtml(rows, cap) {
+    const info = VST.universe && VST.universe.info;
+    const items = rows.map((r) => {
+      const p = r.p, v = r.m ? r.m.price * p.qty * p.costs.unit : p.cost;
+      const sec = p.kind === 'deriv' ? 'Phái sinh' : p.kind === 'cw' ? 'Chứng quyền' : info && info[p.sym] ? info[p.sym].sector : 'Khác';
+      return { sym: p.sym, v: Math.max(0, v), sec: sec };
+    }).sort((a, b) => b.v - a.v);
+    const tot = items.reduce((s, x) => s + x.v, 0);
+    if (!(tot > 0)) return '';
+    const base = cap > 0 ? Math.max(cap, tot) : tot, w = (v) => v / base;
+    const bySec = {};
+    items.forEach((x) => { bySec[x.sec] = (bySec[x.sec] || 0) + x.v; });
+    const secs = Object.keys(bySec).sort((a, b) => bySec[b] - bySec[a]);
+    const col = (i) => 'var(--jn-c' + (i % 8 + 1) + ')';
+    let bar = items.map((x, i) => '<i style="width:' + (w(x.v) * 100).toFixed(2) + '%;background:' + col(i) + '" title="' + esc(x.sym + ' ' + pct(w(x.v), 1)) + '"></i>').join('');
+    const cash = cap > 0 ? Math.max(0, cap - tot) : 0;
+    if (cash > 0) bar += '<i class="jn-al-cash" style="width:' + (cash / base * 100).toFixed(2) + '%" title="' + esc('Còn lại ' + pct(cash / base, 1)) + '"></i>';
+    const warn = [];
+    if (cap > 0) {
+      items.filter((x) => w(x.v) > 0.3).forEach((x) => warn.push(x.sym + ' chiếm ' + pct(w(x.v), 0) + ' vốn, trên mức 30%.'));
+      secs.filter((s) => w(bySec[s]) > 0.5).forEach((s) => warn.push('Ngành ' + s + ' chiếm ' + pct(w(bySec[s]), 0) + ' vốn, các mã cùng ngành thường lên xuống cùng nhau.'));
+    } else if (items.length >= 3 && bySec[secs[0]] / tot >= 0.6) warn.push('Ngành ' + secs[0] + ' chiếm ' + pct(bySec[secs[0]] / tot, 0) + ' danh mục, các mã cùng ngành thường lên xuống cùng nhau.');
+    return '<section class="jn-alloc"><h3>Tỷ trọng ' + (cap > 0 ? 'trên vốn đã khai' : 'trong danh mục') + '</h3><div class="jn-al-bar" role="img" aria-label="Tỷ trọng từng mã">' + bar + '</div>' +
+      '<p class="jn-al-leg">' + items.map((x, i) => '<span><i style="background:' + col(i) + '"></i>' + esc(x.sym) + ' ' + pct(w(x.v), 0) + '</span>').join('') + (cash > 0 ? '<span><i class="jn-al-cash"></i>Tiền còn lại ' + pct(cash / base, 0) + '</span>' : '') + '</p>' +
+      '<p class="jn-al-sec">Theo ngành: ' + secs.map((s) => esc(s) + ' ' + pct(w(bySec[s]), 0)).join(' · ') + '</p>' +
+      (warn.length ? '<ul class="jn-al-warn">' + warn.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '') +
+      (cap > 0 ? '' : '<p class="jn-hint"><button type="button" class="jn-link" data-act="go-set">Khai vốn</button> để xem tỷ trọng trên tổng vốn và phần tiền còn lại.</p>') + '</section>';
+  }
   function openHtml() {
     const all = state.built.open, rows = all.filter(match).map((p) => ({ p: p, m: J.mark(p, state.price[p.sym]) }));
     if (!all.length) return empty('Không nắm vị thế nào.');
@@ -366,6 +396,7 @@ VST.auth.guard().then(function () {
         '<div class="jn-lv"><div><span>Giá vốn</span><b>' + px(p.avgFee, p.sym) + '</b></div><div><span>Giá nay</span><b>' + (m ? px(m.price, p.sym) : '—') + '</b></div>' + lv('Cắt lỗ', p.stop, m && m.toStop) + lv('Chốt lời', p.target, m && m.toTarget) + '</div><div class="jn-row">' + acts(p) + '</div></article>';
     });
     h += '</tbody></table></div><div class="jn-cards">' + cards + '</div>';
+    if (rows.length >= 2) h += allocHtml(rows, cap);
     // Các mã đang nắm: xem chung trên Bảng giá (tab Đang nắm, giá realtime), hoặc thêm cả vào Danh mục theo dõi chung.
     h += '<div class="jn-row jn-open-acts"><button type="button" class="btn btn-sm" data-act="open-board">Xem trên Bảng giá</button>' +
       (VST.watchStore ? '<button type="button" class="btn btn-sm" data-act="open-watch">Thêm các mã này vào Danh mục theo dõi</button>' : '') + '<span id="jn-open-msg" class="dim" role="status"></span></div>';
