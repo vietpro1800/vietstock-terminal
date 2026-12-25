@@ -110,6 +110,20 @@ VST.auth.guard().then(function () {
     $('jn-side').querySelectorAll('button').forEach((b) => { b.classList.toggle('active', b.dataset.v === v); b.setAttribute('aria-pressed', b.dataset.v === v); });
     layoutForm();
   }
+  // Ô Mã đang trống: nút chọn nhanh. Bán, dời mức, cổ tức → mã đang nắm; mua → mã giao dịch gần đây chưa nắm (tối đa 8). Có giá gần nhất thì điền sẵn giá.
+  function quickSyms(s) {
+    const box = $('jn-qsym');
+    if (!box) return;
+    let list = [];
+    if (!state.edit && !$('jn-sym').value.trim()) {
+      const held = state.built.open.map((p) => p.sym);
+      if (s === 'B') { const seen = {}; list = state.book.fills.slice().reverse().map((f) => f.sym).filter((x) => held.indexOf(x) < 0 && !seen[x] && (seen[x] = 1)); }
+      else list = held;
+    }
+    list = list.slice(0, 8);
+    box.hidden = !list.length;
+    box.innerHTML = list.length ? '<span class="dim">' + (s === 'B' ? 'Mã gần đây:' : 'Đang nắm:') + '</span>' + list.map((x) => '<button type="button" class="chip" data-qsym="' + esc(x) + '">' + esc(x) + '</button>').join('') : '';
+  }
   function layoutForm() {
     const s = sideNow(), trade = s === 'B' || s === 'S', der = isDeriv($('jn-sym').value.trim().toUpperCase());
     const show = (id, on) => { $(id).hidden = !on; };
@@ -131,6 +145,7 @@ VST.auth.guard().then(function () {
     $('jn-form-title').textContent = state.edit ? 'Sửa ' + what : 'Ghi lệnh';
     $('jn-save').textContent = state.edit ? 'Lưu sửa' : 'Ghi ' + what;
     $('jn-cancel').hidden = !state.edit;
+    quickSyms(s);
     preview();
   }
   // Vị thế đang giữ của mã tới ngày đang gõ (bỏ dòng đang sửa).
@@ -880,6 +895,16 @@ VST.auth.guard().then(function () {
   });
   $('jn-form').addEventListener('input', (e) => { state.okWarn = ''; hint('jn-warns', ''); hint('jn-done', ''); const er = e.target.id && $('jn-e-' + e.target.id.slice(3)); if (er) { er.textContent = ''; e.target.removeAttribute('aria-invalid'); } if (e.target.id === 'jn-sym') layoutForm(); else preview(); });
   $('jn-form').addEventListener('submit', submit);
+  $('jn-qsym').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-qsym]');
+    if (!b) return;
+    const inp = $('jn-sym');
+    inp.value = b.dataset.qsym;
+    const pr = state.price[b.dataset.qsym]; // giá gần nhất đã tải (mã đang nắm): điền sẵn, sửa lại nếu khớp giá khác
+    if (pr > 0 && !$('jn-price').value.trim() && (sideNow() === 'B' || sideNow() === 'S')) $('jn-price').value = J.priceText(pr, b.dataset.qsym);
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+    const t = $(sideNow() === 'M' ? 'jn-stop' : 'jn-price'); if (t && !t.closest('[hidden]')) t.focus();
+  });
   $('jn-cancel').addEventListener('click', () => { clearForm(); setSide('B'); drawer(false); });
   $('jn-form-close').addEventListener('click', () => drawer(false));
   $('jn-new').addEventListener('click', () => { if (state.edit || !$('jn-sym').value) openForm({ side: 'B' }); else drawer(true); });
