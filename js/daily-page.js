@@ -284,7 +284,8 @@ VST.auth.guard().then(function (ctx) {
       '<div class="dly-led-box"><table class="pp-table"><thead><tr><th>Mã</th><th>Ngày báo</th><th>Loại</th><th class="num">Lãi lỗ sau phí</th><th class="num">Cả rổ</th><th class="num">Số phiên</th><th class="num">Điểm nay</th><th>Trạng thái</th></tr></thead><tbody>' +
       l.map((x) => '<tr><td class="sym"><button type="button" class="dly-sym" data-sym="' + esc(x.symbol) + '">' + esc(x.symbol) + '</button></td><td>' + fmtDay(x.t).slice(0, 5) + '</td><td>' + esc(E.KINDS[x.kind].short) + '</td>' + cell(x.ret) + cell(x.mkt) + '<td class="num">' + x.days + '</td><td class="num">' + (x.score == null ? '–' : x.score) + '</td><td class="dly-led-st">' +
         (x.soon ? '<b class="down">Chạm luật bán</b> (' + esc(x.why) + ')' : x.open ? '<b class="up">Còn giữ</b>' : 'Đã bán ' + fmtDay(x.outT).slice(0, 5) + ' (' + esc(x.why) + ')') + '</td></tr>').join('') + '</tbody></table></div>' +
-      '<p class="dim">Tính lại từ giá, không phải lệnh thật: mỗi phiên mua tối đa ' + dcfg.maxPicks + ' mã điểm cao nhất ở giá mở cửa phiên sau, bán khi điểm dưới ' + E.SELL.score + ' hoặc lỗ hơn 7%.' + (done.length ? ' ' + done.length + ' lần đã bán, ' + done.filter((x) => x.ret > 0).length + ' lần có lãi.' : '') + ledSplit(l, avg) + '</p>';
+      '<p class="dim">Tính lại từ giá, không phải lệnh thật: mỗi phiên mua tối đa ' + dcfg.maxPicks + ' mã điểm cao nhất ở giá mở cửa phiên sau, bán khi điểm dưới ' + E.SELL.score + ' hoặc lỗ hơn 7%.' + (done.length ? ' ' + done.length + ' lần đã bán, ' + done.filter((x) => x.ret > 0).length + ' lần có lãi.' : '') + ledSplit(l, avg) +
+      (avg(l, 'ret') < 0 ? ' Vừa qua lỗ chưa phải lý do nghỉ mua: đo từ 2022, chỉ mua khi các điểm mua 40 phiên trước đó lỗ vẫn lãi ' + num(E.STREAK.bad[1], 1) + '% mỗi năm, ngang mua khi chúng đang lãi (' + num(E.STREAK.good[1], 1) + '%).' : '') + '</p>';
     el.open = was;
   }
 
