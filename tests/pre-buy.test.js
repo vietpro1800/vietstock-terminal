@@ -49,6 +49,7 @@ test('trạng thái chiến lược khớp phiên báo mua gần nhất', () => 
 test('vì sao chưa có điểm mua', () => {
   const r = (o) => Object.assign({ score: 90, prev: 90, kind: null, parts: { near: 90, calm: 90, cool: 20, trend: 90 }, f: { brk20: -0.08, sb: 40 } }, o);
   ok(P.whyNot(r({ kind: 'retest' })) === ''); ok(/cách đỉnh 20 phiên 8,0%, lần vượt đỉnh gần nhất đã 40/.test(P.whyNot(r({}))), P.whyNot(r({})));
+  ok(P.whyShort(r({})) === 'còn cách đỉnh 20 phiên 8,0%' && P.whyShort(r({ score: 70 })) === 'cần từ 80 điểm', P.whyShort(r({})));
   ok(/điểm 70, cần từ 80\. Yếu nhất: Chưa nóng 20/.test(P.whyNot(r({ score: 70 })))); ok(/nhưng điểm chỉ 60, cần từ 80\. Đo từ 2014/.test(P.whyNot(r({ score: 60, f: { brk20: 0.01, sb: 0 } })))); ok(P.whyNot(r({ kind: 'brk' })) === ''); ok(/đã lùi 8,0%/.test(P.whyNot(r({ f: { brk20: -0.08, sb: 3 } }))));
 });
 test('mức vượt đỉnh để đặt cảnh báo: chỉ mã từ 70 điểm, chưa vượt đỉnh', () => {

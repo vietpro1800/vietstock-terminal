@@ -68,6 +68,8 @@
     return 'điểm đã đủ nhưng giá còn cách đỉnh 20 phiên ' + pc(-f.brk20) + (f.sb < 250 ? ', lần vượt đỉnh gần nhất đã ' + f.sb + ' phiên trước' : '') + '.';
   }
 
+  // Bản ngắn cho bảng nhiều mã.
+  function whyShort(r) { return r.score < E.RULE.top ? 'cần từ ' + E.RULE.top + ' điểm' : 'còn cách đỉnh 20 phiên ' + pc(-r.f.brk20); }
   // Mức vượt đỉnh 20 phiên để đặt cảnh báo giá: mã từ 70 điểm và giá chưa vượt; còn lại null.
   function breakLevel(r, bars) {
     if (!r || !bars || bars.length < 20 || r.score < E.SELL.score || E.isBuy(r.kind) || r.f.brk20 > 0) return null;
@@ -146,5 +148,5 @@
     return out;
   }
 
-  VST.preBuy = { breakLevel: breakLevel, build: build, rowOf: rowOf, stateOf: stateOf, waitRisk: waitRisk, ownHistory: ownHistory, whyNot: whyNot, recent: recent, STRATS: STRATS };
+  VST.preBuy = { breakLevel: breakLevel, whyShort: whyShort, build: build, rowOf: rowOf, stateOf: stateOf, waitRisk: waitRisk, ownHistory: ownHistory, whyNot: whyNot, recent: recent, STRATS: STRATS };
 })(typeof window !== 'undefined' ? window : globalThis);
