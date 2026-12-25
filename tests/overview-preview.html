@@ -16,6 +16,7 @@
     (async function () {
       const qs = new URLSearchParams(location.search), f = document.getElementById('f');
       if (+qs.get('w')) f.style.width = +qs.get('w') + 'px';
+      try { localStorage.removeItem('vst.clock.v1'); } catch (e) { /* bỏ qua */ } // độ lệch giờ đo lúc giả lập giờ làm sai giờ của khung xem thử; web tự đo lại khi mở
       window.VST = { shell: { open: function () { return true; }, palette: null, help: null } };
       await new Promise(function (ok) { setTimeout(ok, 1500); });
       let html = await (await fetch('../' + (qs.get('page') || 'overview').replace(/[^a-z-]/g, '') + '.html', { cache: 'no-store' })).text();
