@@ -77,3 +77,16 @@ test('inThousands: gõ theo đồng thì đổi ra nghìn đồng, còn lại gi
 });
 console.log('\n' + pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);
+// Hết hạn: until giữ qua clean, quá hạn thì check không báo; untilAfter bỏ cuối tuần
+{
+  const PA2 = VST.priceAlerts, t0 = Date.UTC(2026, 11, 25, 3, 0); // thứ Sáu 10:00 VN
+  const end = (y, m, d) => Date.UTC(y, m, d + 1) - 7 * 3600000 - 1000;
+  if (PA2.untilAfter(1, t0) !== end(2026, 11, 25)) throw new Error('untilAfter 1');
+  if (PA2.untilAfter(2, t0) !== end(2026, 11, 28)) throw new Error('untilAfter 2 bỏ cuối tuần');
+  if (PA2.untilAfter(1, Date.UTC(2026, 11, 26, 3)) !== end(2026, 11, 28)) throw new Error('untilAfter từ thứ Bảy');
+  const a = PA2.clean({ symbol: 'HPG', op: 'gte', value: 30, until: Date.now() - 1 });
+  if (!a.until || !PA2.expired(a) || PA2.check(a, 29, { price: 31 })) throw new Error('hết hạn vẫn báo');
+  const b = PA2.clean({ symbol: 'HPG', op: 'gte', value: 30, until: Date.now() + 86400000 });
+  if (!PA2.check(b, 29, { price: 31 }) || 'until' in PA2.clean({ symbol: 'HPG', op: 'gte', value: 30 })) throw new Error('còn hạn / không hạn');
+  console.log('price-alerts until ok');
+}

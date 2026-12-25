@@ -406,10 +406,15 @@ VST.auth.guard().then(function (ctx) {
     editId = a ? a.id : null;
     const sub = $('sga-form').querySelector('[type="submit"]'), msg = $('sga-msg');
     sub.textContent = a ? 'Lưu sửa' : 'Thêm cảnh báo';
-    if (!a) { msg.hidden = true; return; }
+    if (!a) { msg.hidden = true; const us = $('sga-until'), k = us && us.querySelector('[value="keep"]'); if (k) { k.remove(); us.value = ''; } return; }
     $('sga-symbol').value = a.symbol; $('sga-op').value = a.op; $('sga-op').dispatchEvent(new Event('change'));
     $('sga-value').value = String(a.value); // ô kiểu number: dấu chấm thập phân
     $('sga-note').value = a.note || '';
+    const us = $('sga-until');
+    if (us) {
+      const k = us.querySelector('[value="keep"]'); if (k) k.remove();
+      if (a.until) { us.insertAdjacentHTML('afterbegin', '<option value="keep">Giữ hạn ' + (PA.expired(a) ? '(đã hết ' : 'tới ') + dm(a.until) + (PA.expired(a) ? ')' : '') + '</option>'); us.value = 'keep'; } else us.value = '';
+    }
     msg.hidden = false;
     msg.innerHTML = 'Đang sửa: ' + esc(PA.describe(a)) + '. <button type="button" class="sga-cancel" data-act="cancel-edit">Hủy sửa</button>';
     $('sga-value').focus();
@@ -438,6 +443,14 @@ VST.auth.guard().then(function (ctx) {
     try { localStorage.setItem(ALERT_KEY, JSON.stringify(state.alerts)); } catch (e) { /* bỏ qua */ }
   }
 
+  // Khai báo bằng function (được kéo lên đầu) vì bindAlerts chạy trước dòng này.
+  function untilOpts() { return [['', 'Không hết hạn'], ['1', 'Hết phiên hôm nay'], ['5', 'Sau 1 tuần'], ['10', 'Sau 2 tuần'], ['21', 'Sau 1 tháng']]; }
+  function untilOf(old) {
+    const el = $('sga-until'), v = el ? el.value : '';
+    if (v === 'keep') return old && old.until ? old.until : 0;
+    return v && PA.untilAfter ? PA.untilAfter(+v) : 0;
+  }
+  function dm(ms) { const d = new Date(ms + 7 * 3600000); return String(d.getUTCDate()).padStart(2, '0') + '/' + String(d.getUTCMonth() + 1).padStart(2, '0'); }
   function bindAlerts() {
     // Đồ thị kỹ thuật (nút "Báo giá") cũng ghi vào danh sách này → đọc lại khi trang khác trong khung đổi.
     window.addEventListener('storage', function (e) {
@@ -446,6 +459,10 @@ VST.auth.guard().then(function (ctx) {
       renderAlerts();
       watchRealtime();
     });
+    // Ô "Hết hạn" (thêm bằng JS cho mọi trang Quant): cảnh báo quá hạn thì không báo nữa (VST.priceAlerts.expired).
+    if (PA.untilAfter && !$('sga-until') && $('sga-note')) {
+      $('sga-note').closest('label').insertAdjacentHTML('afterend', '<label class="form-field sga-until-f"><span>Hết hạn</span><select id="sga-until" class="input">' + untilOpts().map((u) => '<option value="' + u[0] + '">' + u[1] + '</option>').join('') + '</select></label>');
+    }
     $('sga-op').innerHTML = PA.OPS.map((o) => '<option value="' + o.id + '">' + esc(o.label) + '</option>').join('');
     $('sga-op').addEventListener('change', function () {
       const o = PA.op(this.value);
@@ -472,6 +489,8 @@ VST.auth.guard().then(function (ctx) {
         msg.hidden = false; msg.textContent = a.symbol + ' không có giá realtime theo mã trên bảng giá SSI (chỉ cảnh báo được cổ phiếu niêm yết).'; return;
       }
       const at = editId ? state.alerts.findIndex((x) => x.id === editId) : -1;
+      const un = untilOf(at >= 0 ? state.alerts[at] : null);
+      if (un) a.until = un;
       if (at < 0 && state.alerts.length >= PA.MAX) { msg.hidden = false; msg.textContent = 'Tối đa ' + PA.MAX + ' cảnh báo giá.'; return; }
       const k = MK ? null : PA.stockValue(a, state.prices[a.symbol]); // cổ phiếu VN gõ theo đồng (25400 khi giá 25,4) → nghìn đồng
       if (k != null) a.value = k;
@@ -482,6 +501,7 @@ VST.auth.guard().then(function (ctx) {
       $('sga-value').value = '';
       $('sga-note').value = '';
       $('sga-symbol').value = '';
+      if ($('sga-until')) { const k = $('sga-until').querySelector('[value="keep"]'); if (k) k.remove(); }
       renderAlerts();
       watchRealtime();
       if (MK) pollAlerts();
@@ -507,11 +527,11 @@ VST.auth.guard().then(function (ctx) {
         if (x && VST.nav && VST.nav.open) VST.nav.open('journal.html?symbol=' + encodeURIComponent(x.symbol) + '&side=' + (held && held.side > 0 ? 'S' : 'B') + (x.firedPrice > 0 ? '&price=' + x.firedPrice : ''));
         return;
       }
-      if (b.dataset.act === 'del-fired') { state.alerts = state.alerts.filter((x) => !x.firedAt); saveAlerts(); renderAlerts(); watchRealtime(); return; }
+      if (b.dataset.act === 'del-fired') { state.alerts = state.alerts.filter((x) => !x.firedAt && !(PA.expired && PA.expired(x))); saveAlerts(); renderAlerts(); watchRealtime(); return; }
       const a = state.alerts.find((x) => x.id === b.dataset.id);
       if (!a) return;
       if (b.dataset.act === 'del') state.alerts = state.alerts.filter((x) => x !== a);
-      else if (b.dataset.act === 'rearm') { a.firedAt = 0; a.firedPrice = 0; }
+      else if (b.dataset.act === 'rearm') { a.firedAt = 0; a.firedPrice = 0; if (PA.expired && PA.expired(a)) delete a.until; }
       saveAlerts();
       renderAlerts();
       watchRealtime();
@@ -556,19 +576,21 @@ VST.auth.guard().then(function (ctx) {
     const el = $('sga-list'), jn = journalLevels();
     if (!state.alerts.length) { el.innerHTML = (jn ? '' : '<li class="sga-empty">Chưa có cảnh báo giá.</li>') + jn; return; }
     // Cảnh báo đang chờ lên trước, đã báo xuống sau (giữ thứ tự thêm trong mỗi nhóm); có cảnh báo đã báo thì có nút xóa gọn.
-    const fired = state.alerts.filter((a) => a.firedAt), list = state.alerts.filter((a) => !a.firedAt).concat(fired);
+    const done = (a) => a.firedAt || (PA.expired && PA.expired(a)), fired = state.alerts.filter(done), list = state.alerts.filter((a) => !done(a)).concat(fired);
     el.innerHTML = list.map(function (a) {
       const px = state.prices[a.symbol];
+      const ex = !a.firedAt && PA.expired && PA.expired(a);
       const sub = a.firedAt
         ? 'Đã báo lúc ' + fmtTime(a.firedAt) + ' · giá ' + fmtPx(a.symbol, a.firedPrice) + since(a, px)
-        : 'Đang chờ' + (px > 0 ? ' · giá hiện tại ' + fmtPx(a.symbol, px) + gap(a, px) : '');
-      return '<li class="' + (a.firedAt ? 'fired' : '') + '"><span class="sga-text"><b>' + esc(PA.describe(a)) + '</b>' +
+        : ex ? 'Đã hết hạn ' + dm(a.until) + (px > 0 ? ' · giá hiện tại ' + fmtPx(a.symbol, px) : '')
+          : 'Đang chờ' + (a.until ? ' tới hết ' + dm(a.until) : '') + (px > 0 ? ' · giá hiện tại ' + fmtPx(a.symbol, px) + gap(a, px) : '');
+      return '<li class="' + (a.firedAt ? 'fired' : ex ? 'expired' : '') + '"><span class="sga-text"><b>' + esc(PA.describe(a)) + '</b>' +
         '<span class="sga-sub">' + esc(sub) + (a.note ? ' · ' + esc(a.note) : '') + '</span></span>' +
         (a.firedAt && !MK && VST.nav ? '<button type="button" data-act="log" data-id="' + esc(a.id) + '" title="Mở Nhật ký lệnh, điền sẵn mã và giá lúc báo (mua, hoặc bán nếu đang nắm)">Ghi lệnh</button>' : '') +
-        (a.firedAt ? '<button type="button" data-act="rearm" data-id="' + esc(a.id) + '" title="Bật lại cảnh báo này">Bật lại</button>' : '') +
+        (a.firedAt || ex ? '<button type="button" data-act="rearm" data-id="' + esc(a.id) + '" title="Bật lại cảnh báo này' + (ex ? ', bỏ hạn' : '') + '">Bật lại</button>' : '') +
         '<button type="button" data-act="edit" data-id="' + esc(a.id) + '" title="Sửa mức, điều kiện hoặc ghi chú">Sửa</button>' +
         '<button type="button" data-act="del" data-id="' + esc(a.id) + '" title="Xóa cảnh báo" aria-label="Xóa cảnh báo ' + esc(PA.describe(a)) + '">×</button></li>';
-    }).join('') + (fired.length >= 2 ? '<li class="sga-clean"><button type="button" data-act="del-fired">Xóa ' + fired.length + ' cảnh báo đã báo</button></li>' : '') + jn;
+    }).join('') + (fired.length >= 2 ? '<li class="sga-clean"><button type="button" data-act="del-fired">Xóa ' + fired.length + ' cảnh báo đã báo' + (fired.some((a) => !a.firedAt) ? ' hoặc hết hạn' : '') + '</button></li>' : '') + jn;
   }
 
   function checkAlerts(q) {

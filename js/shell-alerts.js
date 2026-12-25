@@ -13,7 +13,7 @@
   // Mã cần theo dõi: cảnh báo chưa kích hoạt, không trùng, giữ thứ tự. Hàm thuần.
   function pending(list) {
     const out = [];
-    (list || []).forEach(function (a) { if (a && !a.firedAt && a.symbol && out.indexOf(a.symbol) < 0) out.push(a.symbol); });
+    (list || []).forEach(function (a) { if (a && !a.firedAt && a.symbol && !(PA && PA.expired && PA.expired(a)) && out.indexOf(a.symbol) < 0) out.push(a.symbol); });
     return out;
   }
   // Vị thế theo Nhật ký lệnh (VST.journalHolds) chạm cắt lỗ / chốt lời ở giá price (prev: giá khớp trước, null nếu chưa có).
