@@ -8,7 +8,8 @@
   const VST = root.VST = root.VST || {};
   const URLS = ['https://api-finfo.vndirect.com.vn/v4/financial_statements', 'https://finfo-api.vndirect.com.vn/v4/financial_statements'], KEY = 'vst.earn.v1', TTL = 12 * 3600000;
   // port: danh mục thử chỉ mua nhóm đó, % mỗi năm [từ 2014, từ 2022] (24 lần bốc); lot: lãi TB mỗi lệnh sau phí; all20: mọi mã, hơn mức chung cùng ngày sau 20 phiên, % và số năm hơn / 13.
-  const FACT = { acc: { port: [22.3, 9.5], lot: [3.88, 0.89], all20: [0.46, 0.30, 11] }, rest: { port: [14.0, 3.9], lot: [2.25, -0.05] }, drop: { port: [1.0, -3.7], lot: [0.83, -0.32], all20: [-0.83, -0.33, 0] } };
+  // late: danh mục thử mua mã để sau có lãi quý tăng nhanh dần, từ 2022 (12 lần bốc). Xáo nhãn 4000 lần (perm=1): chênh lệch của acc bằng hoặc hơn thật ở 0,1% (trước 2022), 1,8% (từ 2022), 0% (gộp).
+  const FACT = { late: -2.8, acc: { port: [22.3, 9.5], lot: [3.88, 0.89], all20: [0.46, 0.30, 11] }, rest: { port: [14.0, 3.9], lot: [2.25, -0.05] }, drop: { port: [1.0, -3.7], lot: [0.83, -0.32], all20: [-0.83, -0.33, 0] } };
 
   // Ngày cuối của quý cách quý vừa kết thúc k quý (now: ms, giờ VN).
   function quarter(now, k) {
@@ -75,10 +76,10 @@
     return k === 'acc' ? 'Đo từ 2022: chỉ mua mã lãi quý tăng nhanh dần thì ' + n1(f.port[1]) + ' mỗi năm, các điểm mua còn lại ' + n1(FACT.rest.port[1]) + '; tốt hơn ở 10/13 năm.'
       : k === 'drop' ? 'Đo từ 2022: chỉ mua mã lãi quý giảm trên 20% thì ' + n1(f.port[1]) + ' mỗi năm; tính trên mọi mã, nhóm này kém mức chung cả 13/13 năm.' : '';
   }
-  // Nhãn trong danh sách: chỉ gắn nhóm có khác biệt khi đo.
-  function tag(s) {
+  // Nhãn trong danh sách: chỉ gắn nhóm có khác biệt khi đo. late: mã thuộc nhóm để sau (VST.edge.later): lãi quý tốt cũng không cứu được nhóm này (weak=1), nên nhãn để xám.
+  function tag(s, late) {
     const x = info(s), esc = VST.escapeHtml; if (!x || ['acc', 'drop', 'loss'].indexOf(x.kind) < 0) return '';
-    return ' <span class="dly-tag ' + (x.kind === 'acc' ? 'dly-buy' : x.kind === 'drop' ? 'dly-warn' : '') + '" title="' + esc(text(s) + ' ' + fact(x.kind)) + '">' + (x.kind === 'acc' ? 'Lãi quý tăng nhanh dần' : x.kind === 'drop' ? 'Lãi quý giảm ' + pc(x.g) : 'Quý gần nhất lỗ') + '</span>';
+    return ' <span class="dly-tag ' + (x.kind === 'acc' ? (late ? '' : 'dly-buy') : x.kind === 'drop' ? 'dly-warn' : '') + '" title="' + esc(text(s) + ' ' + (late && x.kind === 'acc' ? 'Nhưng mã thuộc nhóm để sau: có cả hai thì từ 2022 vẫn ' + n1(FACT.late) + ' mỗi năm.' : fact(x.kind))) + '">' + (x.kind === 'acc' ? 'Lãi quý tăng nhanh dần' : x.kind === 'drop' ? 'Lãi quý giảm ' + pc(x.g) : 'Quý gần nhất lỗ') + '</span>';
   }
   // Chờ tải tối đa ms (mặc định 4 giây) rồi đi tiếp, để danh sách mã không bị chậm theo.
   const ready = function (ms) { return Promise.race([load(), new Promise(function (ok) { setTimeout(ok, ms || 4000); })]); };
