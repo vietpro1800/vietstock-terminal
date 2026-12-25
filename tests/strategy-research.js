@@ -1077,6 +1077,15 @@
                   await run3('riêng nhóm mới 5%, không ngân hàng', (r) => B0(r) && !buy0(r) && r.f.brk20 >= -0.05 && !bk(r)); await run3('riêng nhóm mới 5%, chưa có điểm mua', (r) => B0(r) && !buy0(r) && r.f.brk20 >= -0.05); await run3('từ 80 điểm, cách đỉnh 5%, chưa có điểm mua, không rẻ hoặc chưa tăng tốc', (r) => r.score >= 80 && !B0(r) && !buy0(r) && r.f.brk20 >= -0.05);
                   return;
                 }
+                if (q.get('best') === '5') { // best=5: không nhìn trước: mỗi năm chọn luật lãi gộp cao nhất của các năm trước (từ 2018), xem có chọn điểm mua thứ ba không và lãi năm đó
+                  const lt = (r) => buy0(r) && r.prio < 50, gd = (r) => good(r) && (ac(r) || pe(r, 0.5) || !info(r) || valRaw(r, 'pe') == null), ch = (sc, x, g) => (r) => gd(r) || (r.score >= sc && ac(r) && pe(r, x) && !lt(r) && !buy0(r) && !bad0(r) && r.f.brk20 >= -g);
+                  const C5 = [['chỉ hai điểm mua kia', gd]]; [0.02, 0.05, 0.1].forEach((g) => C5.push(['thêm, cách đỉnh ' + g * 100 + '%', ch(80, 0.5, g)])); C5.push(['thêm, từ 90 điểm', ch(90, 0.5, 0.05)]); [0.3, 0.4, 0.6, 0.7].forEach((x) => C5.push(['thêm, P/E dưới ' + x * 100 + '% thị trường', ch(80, x, 0.05)]));
+                  const YR = [18, 19, 20, 21, 22, 23, 24, 25, 26], T = [];
+                  for (const c of C5) { const S = []; for (let k = 1; k <= SEEDS; k++) { const w = sim(EX, 0, 0, 10, { can: (r) => r.time >= t18 && c[1](r), late: 2, ord: rnd(k) }).split(' | '), y = {}; w[3].split(' ').forEach((x) => { const m = x.split(':'); y[+m[0]] = Number(m[1]); }); S.push(y); await tick(); } T.push(YR.map((y) => mean(S.map((s) => s[y] || 0)))); log(c[0] + ' | ' + YR.map((y, i) => y + ':' + f1(T[T.length - 1][i], 1)).join(' ')); }
+                  const walk = (set) => { let g = 1; const o = []; YR.forEach((y, i) => { if (i < 2) return; let b = -1, z = 0; set.forEach((k) => { const v = T[k].slice(0, i).reduce((p2, u) => p2 * (1 + u / 100), 1); if (v > b) { b = v; z = k; } }); g *= y >= 22 ? 1 + T[z][i] / 100 : 1; o.push(y + ' chọn ' + C5[z][0] + ' ' + f1(T[z][i], 1)); }); return f1((Math.pow(g, 1 / 4.98) - 1) * 100, 1) + '% mỗi năm từ 2022 | ' + o.join('; '); };
+                  log('hai lựa chọn | ' + walk([0, 2])); log('chín lựa chọn | ' + walk(C5.map((x, i) => i))); log('chỉ hai điểm mua kia | ' + walk([0])); log('luôn thêm 5% | ' + walk([2]));
+                  return;
+                }
                 if (q.get('best') === '4') { // best=4: điểm mua thứ ba theo trạng thái VN-Index: từng lệnh rồi cả danh mục
                   const lt = (r) => buy0(r) && r.prio < 50, gd = (r) => good(r) && (ac(r) || pe(r, 0.5) || !info(r) || valRaw(r, 'pe') == null), ch = (r) => B0(r) && !lt(r) && !buy0(r) && !bad0(r) && r.f.brk20 >= -0.05, D = (r) => A.day(r.time);
                   const lv = {}; let L = 1; pn.days.forEach((d) => { let u = 0, n = 0, k = null; pn.at.get(d).forEach((r) => { k = k == null ? A.day(r.time) : k; if (Math.abs(r.f.r1) < 0.25) { u += r.f.r1; n++; } }); L *= 1 + (n ? u / n : 0); if (k != null) lv[k] = L; });
