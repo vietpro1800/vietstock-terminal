@@ -117,6 +117,7 @@ VST.auth.guard().then(function (ctx) {
       progress('Đang kiểm chứng luật trên dữ liệu vừa tải…', 1);
       await new Promise((r) => setTimeout(r, 20));
       renderMarket(ms, res.picks.some((p) => p.demoted));
+      renderFollow(res, loaded);
       renderCheck(syms, loaded, indexBars, live);
       setStatus('ok', 'Đã lọc lúc ' + clock(new Date()));
     } catch (e) {
@@ -196,6 +197,24 @@ VST.auth.guard().then(function (ctx) {
         '<td class="num"><b>' + p.score + '</b></td>' +
         '<td class="dly-by">' + tag + ' ' + esc(VST.daily.joinReasons(p.reasons)) + logBtn(p) + '</td></tr>';
     }).join('');
+  }
+
+  // Danh sách "Điểm mua" của phiên trước (lưu trên máy) đi thế nào tới giá mới nhất; lưu danh sách phiên này (lần lọc cuối trong ngày).
+  function renderFollow(res, loaded) {
+    const T = VST.tomorrow, el = $('dly-prev'), KEY = 'vst.daily.hist.v1';
+    if (!T || !T.followUp || !el || !res.t) return;
+    let hist = [];
+    try { hist = JSON.parse(localStorage.getItem(KEY) || '[]') || []; } catch (e) { /* hỏng: bỏ */ }
+    const f = T.followUp(hist, loaded, res.t);
+    const buys = res.picks.filter((p) => p.tier === 'buy').map((p) => p.symbol);
+    if (buys.length) { try { localStorage.setItem(KEY, JSON.stringify(T.rememberPicks(hist, res.t, buys, 20))); } catch (e) { /* đầy bộ nhớ */ } }
+    el.hidden = !f;
+    if (!f) return;
+    const tag = (r) => '<b>' + esc(r.symbol) + '</b> ' + pct(r.chg);
+    const best = f.rows.filter((r) => r.chg > 0).slice(0, 3), worst = f.rows.filter((r) => r.chg < 0).slice(-2).reverse();
+    el.innerHTML = 'Mã báo Điểm mua phiên ' + fmtDay(f.t) + ' (' + f.n + ' mã) tới giá mới nhất: trung bình <b>' + pct(f.avg) + '</b>, ' + f.up + '/' + f.n + ' mã tăng.' +
+      (best.length ? ' Tăng nhiều nhất ' + best.map(tag).join(', ') + '.' : '') + (worst.length ? ' Giảm nhiều nhất ' + worst.map(tag).join(', ') + '.' : '') +
+      ' <span class="dim">Tính từ giá đóng cửa phiên có danh sách, chưa trừ phí, chỉ gồm lần lọc cuối của phiên đó trên máy này.</span>';
   }
 
   // Trạng thái VN-Index (đóng cửa phiên đã xong): mua đuổi điểm phá vỡ thường thất bại nhiều hơn khi thị trường đang giảm.
