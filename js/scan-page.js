@@ -305,9 +305,12 @@ VST.auth.guard().then(function (ctx) {
 
   function renderSaved(msg) {
     const list = readSaved();
+    // Số mã đạt từng bộ lọc đã lưu (đủ mọi tiêu chí, trong phạm vi đang chọn), khi đã có dữ liệu.
+    const pool = state.rows ? state.rows.filter((findScope(state.universe) || SCOPES[0]).test) : null;
+    const cnt = (x) => { if (!pool) return ''; const f = {}; Object.keys(x.filters).forEach((id) => { if (CRIT_OK(id)) f[id] = x.filters[id]; }); return Object.keys(f).length ? ' <span class="count">' + scan.run(pool, f, 0).length + '</span>' : ''; };
     $('scan-saved').innerHTML = list.length ? list.map((x, i) =>
       '<span class="scan-saved-chip"><button type="button" class="chip" data-saved="' + i + '" title="' +
-        esc(Object.keys(x.filters).filter(CRIT_OK).map((id) => scan.criterion(id).label).join(', ')) + '">' + esc(x.name) + '</button>' +
+        esc(Object.keys(x.filters).filter(CRIT_OK).map((id) => scan.criterion(id).label).join(', ')) + (pool ? ' · số mã đạt trong phạm vi đang chọn' : '') + '">' + esc(x.name) + cnt(x) + '</button>' +
       '<button type="button" class="scan-saved-del" data-sdel="' + i + '" aria-label="Xóa bộ lọc ' + esc(x.name) + '">×</button></span>').join('')
       : '<span class="dim small">Chưa có. Bật các tiêu chí rồi đặt tên để lưu.</span>';
     if (msg != null) $('scan-save-msg').textContent = msg;
@@ -439,6 +442,7 @@ VST.auth.guard().then(function (ctx) {
     if (wb) wb.disabled = !matches.length || !VST.watchlist;
     const nw = newSince(matches, filters, miss);
     renderSummary(matches.length, pool.length, nActive, miss, nw);
+    if (readSaved().length) renderSaved();
     renderList(matches, cols, nActive, nw);
   }
 
