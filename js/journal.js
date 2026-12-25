@@ -488,6 +488,38 @@
     });
     return { pts: pts, dd: dd, total: c };
   }
+  // Lịch lãi lỗ theo ngày: `months` tháng (tính đến tháng có lệnh chốt cuối cùng), mỗi tháng các tuần từ thứ Hai đến thứ Sáu.
+  // → [{ month 'YYYY-MM', pnl, weeks: [{ days: [null | { date, pnl, n, syms }] ×5, pnl, n }] }] mới nhất trước; ngày cuối tuần dồn vào thứ Sáu trước đó.
+  function calendar(events, months) {
+    const by = {};
+    (events || []).forEach(function (e) {
+      let d = e.date; const wd = new Date(dayMs(d)).getUTCDay();
+      if (wd === 0 || wd === 6) d = new Date(dayMs(d) - (wd === 6 ? 1 : 2) * 86400000).toISOString().slice(0, 10);
+      const x = by[d] = by[d] || { date: d, pnl: 0, n: 0, syms: [] };
+      x.pnl += e.pnl; x.n++; if (x.syms.indexOf(e.sym) < 0) x.syms.push(e.sym);
+    });
+    const keys = Object.keys(by).sort();
+    if (!keys.length) return [];
+    let y = +keys[keys.length - 1].slice(0, 4), m = +keys[keys.length - 1].slice(5, 7);
+    const out = [];
+    for (let i = 0; i < (months || 3); i++) {
+      const mk = y + '-' + String(m).padStart(2, '0'), weeks = [];
+      const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+      let wk = null, total = 0;
+      for (let dd = 1; dd <= last; dd++) {
+        const t = Date.UTC(y, m - 1, dd), wd = new Date(t).getUTCDay();
+        if (wd === 0 || wd === 6) continue;
+        if (!wk || wd === 1) { wk = { days: [null, null, null, null, null], pnl: 0, n: 0 }; weeks.push(wk); }
+        const date = mk + '-' + String(dd).padStart(2, '0'), x = by[date];
+        wk.days[wd - 1] = x || { date: date, pnl: 0, n: 0, syms: [] };
+        if (x) { wk.pnl += x.pnl; wk.n += x.n; total += x.pnl; }
+      }
+      out.push({ month: mk, pnl: total, weeks: weeks });
+      if (--m === 0) { m = 12; y--; }
+      if (mk < keys[0].slice(0, 7)) break;
+    }
+    return out.filter(function (x) { return x.month >= keys[0].slice(0, 7); });
+  }
   function monthly(events) {
     const by = {};
     events.forEach(function (e) { const k = e.date.slice(0, 7); by[k] = by[k] || { month: k, pnl: 0, n: 0 }; by[k].pnl += e.pnl; if (!e.div) by[k].n++; });
@@ -527,6 +559,6 @@
     KEY: KEY, BAK_KEY: BAK_KEY, APP: APP, MAX_FILLS: MAX_FILLS, SIDES: SIDES, MOODS: MOODS, EXITS: EXITS, SETUPS: SETUPS, RULES: RULES, GROUPS: GROUPS, DEF_SET: DEF_SET, DIV_TAX: DIV_TAX,
     plain: plain, parseNum: parseNum, parsePrice: parsePrice, priceText: priceText, parseDate: parseDate, dayMs: dayMs, dayOf: dayOf, fmtDay: fmtDay, isTradingDay: isTradingDay, sessions: sessions,
     newId: newId, cleanFill: cleanFill, clean: clean, cleanSettings: cleanSettings, setupList: setupList, kindOf: kindOf, sectorOf: sectorOf, costsOf: costsOf, chargeOf: chargeOf, labelOf: labelOf,
-    check: check, build: build, mark: mark, stats: stats, curve: curve, monthly: monthly, groups: groups, median: median, wilson: wilson,
+    check: check, build: build, mark: mark, stats: stats, curve: curve, monthly: monthly, calendar: calendar, groups: groups, median: median, wilson: wilson,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
