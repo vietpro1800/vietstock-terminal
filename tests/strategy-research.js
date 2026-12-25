@@ -791,6 +791,15 @@
       if (q.get('money')) {
         const EX = (c) => (c.sc != null && c.sc < 70) || c.p < c.e * 0.93, rnd = (seed) => (r, d) => { let h = seed * 7919 + d; for (let i = 0; i < r.symbol.length; i++) h = (h * 31 + r.symbol.charCodeAt(i)) | 0; h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13; return (h >>> 0) / 4294967296; };
         const br = {}; pn.days.forEach((d) => { const m = pn.at.get(d); let n = 0, u = 0, k = null; m.forEach((r) => { k = k == null ? A.day(r.time) : k; n++; if (r.f.r10 > 0) u++; }); if (k != null) br[k] = n ? u / n : 0; });
+        // money=2: cùng luật bán, bốc ngẫu nhiên 8 lần trong từng nhóm mã, lấy trung bình và biên thấp, cao: hơn nhau do nhóm mã hay do may rủi.
+        if (q.get('money') === '2') {
+          const G = [['Kiểm lại', (r) => r.kind === 'retest'], ['Vượt đỉnh từ nền êm', (r) => r.kind === 'base'], ['từ 95 điểm', (r) => r.score >= 95], ['từ 90 điểm', (r) => r.score >= 90], ['từ 80 điểm', (r) => r.score >= 80], ['từ 80 điểm, không phải Kiểm lại', (r) => r.score >= 80 && r.kind !== 'retest'], ['từ 80 điểm, vượt đỉnh 20 phiên hôm nay', (r) => r.score >= 80 && r.f.brk20 > 0], ['từ 80 điểm, 5 phiên giảm', (r) => r.score >= 80 && r.f.r5 < 0], ['70–79 điểm', (r) => r.score >= 70 && r.score < 80]];
+          const CTL = (c) => c.p < c.e * 0.93 || c.h >= 33; log('nhóm: lãi mỗi năm TB (thấp…cao) | từ 2022 TB (thấp…cao)');
+          const run = async (n, can, ex) => { const a = [], b2 = []; for (let k = 1; k <= 8; k++) { const v = sim(ex, 0, 0, 10, { can: can, ord: rnd(k) }).split(' | '); a.push(parseFloat(v[0])); b2.push(parseFloat(v[1])); await tick(); } const f = (l) => f1(mean(l)) + ' (' + f1(Math.min.apply(null, l)) + '…' + f1(Math.max.apply(null, l)) + ')'; log(n + ' | ' + f(a) + ' | ' + f(b2)); };
+          for (const g of G) await run(g[0], g[1], EX);
+          await run('mọi mã đủ thanh khoản, lỗ 7% hoặc giữ 33 phiên', () => true, CTL); await run('từ 80 điểm, lỗ 7% hoặc giữ 33 phiên', (r) => r.score >= 80, CTL); await run('Kiểm lại, lỗ 7% hoặc giữ 33 phiên', (r) => r.kind === 'retest', CTL);
+          return;
+        }
         const T = [['mốc: Kiểm lại, 10 mã đều nhau', {}], ['Kiểm lại + Vượt đỉnh từ nền êm', { can: (r) => r.kind === 'retest' || r.kind === 'base' }], ['mọi mã từ 80 điểm', { can: (r) => r.score >= 80 }], ['mọi mã từ 95 điểm', { can: (r) => r.score >= 95 }], ['Kiểm lại, điểm từ 90', { can: (r) => r.kind === 'retest' && r.score >= 90 }],
           ['tối đa 2 mã một ngành', { sec: 2 }], ['tối đa 3 mã một ngành', { sec: 3 }], ['tỷ trọng ngược dao động', { wt: (r) => Math.max(0.5, Math.min(1.5, 0.025 / (r.f.atr || 0.02))) }],
           ['nghỉ mua khi VN-Index dưới MA50', { mk: (d) => (m50i[d] === false ? 0 : 1) }], ['nghỉ mua khi dưới MA100', { mk: (d) => (ma[d] === false ? 0 : 1) }], ['nghỉ mua khi dưới MA200', { mk: (d) => (m200[d] === false ? 0 : 1) }], ['nửa tỷ trọng khi dưới MA100', { mk: (d) => (ma[d] === false ? 0.5 : 1) }], ['nửa tỷ trọng khi dưới MA200', { mk: (d) => (m200[d] === false ? 0.5 : 1) }],
