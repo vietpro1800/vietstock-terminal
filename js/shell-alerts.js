@@ -28,6 +28,32 @@
   VST.shellAlerts = { pending: pending, holdHits: holdHits };
   if (!PA || !VST.SsiBoardFeed || typeof document === 'undefined' || !document.getElementById('shell-frames')) return;
 
+  // Thông báo trong khung kèm âm báo ngắn (tắt được ở Tùy chỉnh hiển thị → Âm báo cảnh báo, localStorage 'vst.alertSound' = 'off').
+  const SOUND_KEY = 'vst.alertSound';
+  let audio = null, lastBeep = 0;
+  function beep() {
+    try { if (localStorage.getItem(SOUND_KEY) === 'off') return; } catch (e) { /* bỏ qua */ }
+    const now = Date.now();
+    if (now - lastBeep < 1500) return; // nhiều cảnh báo cùng lúc: kêu một lần
+    lastBeep = now;
+    try {
+      const C = window.AudioContext || window.webkitAudioContext;
+      if (!C) return;
+      audio = audio || new C();
+      if (audio.state === 'suspended' && audio.resume) audio.resume();
+      [[880, 0], [1320, 0.16]].forEach(function (n) {
+        const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + n[1];
+        o.type = 'sine'; o.frequency.value = n[0];
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.18, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+        o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + 0.16);
+      });
+    } catch (e) { /* trình duyệt chặn âm thanh khi chưa tương tác: bỏ qua */ }
+  }
+  function alertToast(text) {
+    if (VST.shell && VST.shell.toast) VST.shell.toast(text);
+    beep();
+  }
+
   const VER = ((document.currentScript && /[?&]v=(\w+)/.exec(document.currentScript.src)) || [])[1] || '';
   let feed = null, watched = '';
   const last = {};
@@ -53,7 +79,7 @@
     try { localStorage.setItem(JN_FIRED, JSON.stringify(fired)); } catch (e) { /* bỏ qua */ }
     fresh.forEach(function (h) {
       const body = q.symbol + (h.kind === 'stop' ? ' chạm cắt lỗ ' : ' chạm chốt lời ') + fmt(h.level) + ' · khớp ' + fmt(q.price) + ' · đang nắm ' + Number(p.qty).toLocaleString('vi-VN') + ' CP';
-      if (VST.shell && VST.shell.toast) VST.shell.toast('Nhật ký lệnh: ' + body);
+      alertToast('Nhật ký lệnh: ' + body);
       if (window.Notification && Notification.permission === 'granted') {
         try {
           const n = new Notification('Nhật ký lệnh ' + q.symbol, { body: body, tag: 'jn-' + q.symbol + '-' + h.kind });
@@ -76,7 +102,7 @@
     hits.forEach(function (a) { a.firedAt = Date.now(); a.firedPrice = q.price; });
     try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) { /* bỏ qua */ }
     const text = hits.map(function (a) { return PA.describe(a) + ' · khớp ' + fmt(q.price) + (a.note ? ' · ' + a.note : ''); }).join('; ');
-    if (VST.shell && VST.shell.toast) VST.shell.toast('Cảnh báo giá: ' + text);
+    alertToast('Cảnh báo giá: ' + text);
     if (window.Notification && Notification.permission === 'granted') {
       hits.forEach(function (a) {
         try {
@@ -119,7 +145,7 @@
       hits.forEach(function (a) { a.firedAt = Date.now(); a.firedPrice = price; });
       try { localStorage.setItem(CR_KEY, JSON.stringify(list)); } catch (e) { /* bỏ qua */ }
       const text = hits.map((a) => PA.describe(a) + ' · giá ' + fmtUsd(price)).join('; ');
-      if (VST.shell && VST.shell.toast) VST.shell.toast('Cảnh báo giá coin: ' + text);
+      alertToast('Cảnh báo giá coin: ' + text);
       if (window.Notification && Notification.permission === 'granted') {
         try {
           const n = new Notification('ThảoChi Stock', { body: 'Cảnh báo giá ' + base + ': ' + text + '.' });
@@ -173,7 +199,7 @@
     if (!fired.length) return;
     try { localStorage.setItem(US_KEY, JSON.stringify(list)); } catch (e) { /* bỏ qua */ }
     const text = fired.join('; ');
-    if (VST.shell && VST.shell.toast) VST.shell.toast('Cảnh báo giá Mỹ: ' + text);
+    alertToast('Cảnh báo giá Mỹ: ' + text);
     if (window.Notification && Notification.permission === 'granted') {
       try {
         const n = new Notification('ThảoChi Stock', { body: 'Cảnh báo giá: ' + text + '.' });
@@ -234,7 +260,7 @@
     });
     if (!fired.length) return;
     try { localStorage.setItem(FX_KEY, JSON.stringify(list)); } catch (e) { /* bỏ qua */ }
-    if (VST.shell && VST.shell.toast) VST.shell.toast('Cảnh báo giá Forex & Vàng: ' + fired.map((f) => f.text).join('; '));
+    alertToast('Cảnh báo giá Forex & Vàng: ' + fired.map((f) => f.text).join('; '));
     if (window.Notification && Notification.permission === 'granted') {
       fired.forEach(function (f) {
         try {
@@ -262,7 +288,7 @@
     try { localStorage.setItem(CW_KEY, JSON.stringify(list)); } catch (e) { /* bỏ qua */ }
     const fmtD = (v) => Number(v).toLocaleString('vi-VN');
     const text = hits.map((a) => a.symbol + ' đã ' + (a.op === 'gte' ? 'lên ' : 'xuống ') + fmtD(p) + ' đồng (mức đặt ' + fmtD(a.value) + ')').join('; ');
-    if (VST.shell && VST.shell.toast) VST.shell.toast('Cảnh báo giá chứng quyền: ' + text);
+    alertToast('Cảnh báo giá chứng quyền: ' + text);
     if (window.Notification && Notification.permission === 'granted') {
       try {
         const n = new Notification('Cảnh báo giá chứng quyền', { body: text + '.' });
