@@ -3363,6 +3363,7 @@ window.VST = window.VST || {};
         '<button type="button" data-dw="text" title="Sửa chữ">' + icon(ICON.text) + '<span class="sr-only">Sửa chữ</span></button>' +
         '<button type="button" data-dw="lock" title="Khóa / mở khóa hình này"></button>' +
         '<button type="button" data-dw="clone" title="Nhân bản">' + icon(ICON.clone) + '<span class="sr-only">Nhân bản</span></button>' +
+        '<button type="button" data-dw="log" class="dw-log" title="Mở Nhật ký lệnh, điền sẵn mã, giá vào, cắt lỗ và chốt lời theo hình vị thế này" hidden>Ghi lệnh</button>' +
         '<button type="button" data-dw="del" title="Xóa (phím Delete)">' + icon(ICON.trash) + '<span class="sr-only">Xóa</span></button>';
       host.appendChild(bar);
       this._bar = bar;
@@ -3382,9 +3383,28 @@ window.VST = window.VST || {};
           case 'lock': { const m = this._own(o); if (m) { this.chart.overrideOverlay({ id: m.id, lock: !m.lock }); this._saveDrawings(); } break; }
           case 'clone': this._clone(o); break;
           case 'del': this.chart.removeOverlay({ id: o.id }); break;
+          case 'log': this._logPosition(o); break;
         }
         this._renderDrawBar();
       });
+    }
+
+    // Hình Vị thế mua (cổ phiếu, chứng quyền, phái sinh) hoặc Vị thế bán (chỉ phái sinh) của mã Việt Nam → lệnh cho Nhật ký lệnh.
+    _positionTrade(o) {
+      if (!o || (o.name !== 'vstLong' && o.name !== 'vstShort') || !VST.nav || typeof VST.nav.open !== 'function') return null;
+      const s = String(this.symbol || '').toUpperCase(), deriv = /^VN30F/.test(s) || /^41I1/.test(s);
+      if (!/^[A-Z0-9]{3,10}$/.test(s) || !(deriv || (VST.universe && VST.universe.info && VST.universe.info[s]) || /^C[A-Z0-9]{3}\d{4}$/.test(s))) return null;
+      if (o.name === 'vstShort' && !deriv) return null;
+      const p = o.points || [];
+      if (!p[0] || p[0].value == null || !p[1] || p[1].value == null) return null;
+      const entry = p[0].value, target = p[1].value, stop = p[2] && p[2].value != null ? p[2].value : entry - (target - entry) / 2;
+      const r = (v) => Math.round(v * (deriv ? 10 : 100)) / (deriv ? 10 : 100);
+      return { sym: s, side: o.name === 'vstShort' ? 'S' : 'B', price: r(entry), stop: r(stop), target: r(target) };
+    }
+    _logPosition(o) {
+      const t = this._positionTrade(o);
+      if (!t) return;
+      VST.nav.open('journal.html?symbol=' + encodeURIComponent(t.sym) + '&side=' + t.side + '&price=' + t.price + (t.stop > 0 ? '&stop=' + t.stop : '') + (t.target > 0 ? '&target=' + t.target : ''));
     }
 
     _selectedOverlay() { return this._selected ? this.chart.getOverlays({ id: this._selected })[0] || null : null; }
@@ -3433,6 +3453,7 @@ window.VST = window.VST || {};
       bar.querySelector('[data-dw="style"]').innerHTML = '<i class="dw-s' + (l.style === 'dashed' ? ' dashed' : '') + '"></i><span class="sr-only">' + (l.style === 'dashed' ? 'Nét đứt' : 'Nét liền') + '</span>';
       const tool = toolOf(o.name);
       bar.querySelector('[data-dw="text"]').hidden = !(tool && tool.text);
+      bar.querySelector('[data-dw="log"]').hidden = !this._positionTrade(o);
       const lb = bar.querySelector('[data-dw="lock"]');
       lb.innerHTML = icon(o.lock ? ICON.lock : ICON.unlock) + '<span class="sr-only">' + (o.lock ? 'Mở khóa' : 'Khóa') + '</span>';
       lb.classList.toggle('active', !!o.lock);
