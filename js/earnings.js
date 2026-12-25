@@ -84,7 +84,9 @@
     return ' <span class="dly-tag ' + (x.kind === 'acc' ? (late ? '' : 'dly-buy') : x.kind === 'drop' ? 'dly-warn' : '') + '" title="' + esc(text(s) + ' ' + (late && x.kind === 'acc' ? 'Nhưng mã thuộc nhóm để sau: có cả hai thì từ 2022 vẫn ' + n1(FACT.late) + ' mỗi năm.' : fact(x.kind))) + '">' + (x.kind === 'acc' ? 'Lãi quý tăng nhanh dần' : x.kind === 'drop' ? 'Lãi quý giảm ' + pc(x.g) : 'Quý gần nhất lỗ') + '</span>';
   }
   const loadAll = function () { return Promise.all([load(), VST.peRank ? VST.peRank.load() : null]).then(function (l) { return l[0]; }); };
+  // Mã đang nắm công bố lãi quý giảm hoặc lỗ thì bán luôn (sellq=1, 24 lần bốc): 22,6 | 7,9% mỗi năm từ 2014 | từ 2022, so với 21,4 | 6,8% khi chỉ theo luật bán; khoảng may rủi còn rộng hơn chênh lệch này.
+  const badHoldText = 'Khi chạy thử, bán luôn mã vừa công bố lãi quý giảm hoặc lỗ thì cả danh mục hơn khoảng 1 điểm % mỗi năm, mức này còn trong biên may rủi.';
   // Chờ tải tối đa ms (mặc định 4 giây) rồi đi tiếp, để danh sách mã không bị chậm theo.
   const ready = function (ms) { return Promise.race([loadAll(), new Promise(function (ok) { setTimeout(ok, ms || 4000); })]); };
-  VST.earnings = { ready: ready, load: loadAll, info: info, poor: poor, rank: rank, tag: tag, text: text, fact: fact, build: build, kindOf: kindOf, quarter: quarter, FACT: FACT };
+  VST.earnings = { ready: ready, load: loadAll, info: info, poor: poor, rank: rank, tag: tag, text: text, fact: fact, badHoldText: badHoldText, build: build, kindOf: kindOf, quarter: quarter, FACT: FACT };
 })(typeof window !== 'undefined' ? window : globalThis);
