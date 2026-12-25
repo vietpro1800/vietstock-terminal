@@ -476,6 +476,11 @@ VST.auth.guard().then(function (ctx) {
 
   // Kết quả soát trên giá thật (js/strategy-facts.js), chỉ có cho chứng khoán VN.
   function factOf(id) { return !MK && VST.strategyFacts ? VST.strategyFacts.get(id) : null; }
+  // Nhãn theo luật điểm khi bật Lọc theo điểm (nhãn thường đo với luật bán riêng của chiến lược).
+  function scoredTag(id) {
+    const x = VST.strategyFacts && VST.strategyFacts.scored(id);
+    return x ? ' <span class="dly-tag qt-fact" title="' + esc(x.text) + '"><span class="' + x.cls + '">' + (x.good ? 'Hợp luật điểm' : x.late < 0 ? 'Lỗ từ 2022' : 'Lãi thất thường') + '</span></span>' : '';
+  }
   function factTag(id) {
     const f = factOf(id);
     return f ? ' <span class="dly-tag qt-fact" title="' + esc(f.desc + ' ' + VST.strategyFacts.text(id)) + '"><span class="' + f.cls + '">' + esc(f.label) + '</span></span>' : '';
@@ -1253,7 +1258,7 @@ VST.auth.guard().then(function (ctx) {
       }
       const none = r.rank == null;
       return '<tr' + (none ? ' class="dim"' : r.rank <= 3 ? ' class="bt-top"' : '') + '><td class="num">' + (none ? '—' : r.rank) + '</td>' +
-        '<td>' + name + factTag(r.id) + '</td>' +
+        '<td>' + name + (conf.byScore ? scoredTag(r.id) : factTag(r.id)) + '</td>' +
         (none ? '<td colspan="' + RANK_COLS.length + '">Không có giao dịch</td>'
           : RANK_COLS.map((c) => '<td class="num ' + (c.key === 'totalReturn' || c.key === 'cagr' || c.tone ? tone(m[c.key]) : '') + '">' + c.fmt(m, r) + '</td>').join('')) +
         '<td class="num">' + r.closed + (r.open ? '+' + m.openPositions : '') + '</td>' +
