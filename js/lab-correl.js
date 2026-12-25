@@ -24,6 +24,7 @@
       const hm = VST.journalHolds && VST.journalHolds.get();
       const held = hm ? Object.keys(hm).filter(function (x) { return hm[x].side > 0 && (info ? !!info[x] : /^[A-Z0-9]{3}$/.test(x)); }) : [];
       if (held.length >= 2) out.push({ id: 'held', label: '● Mã đang nắm', items: held.slice(0, MAX - 1).concat('VNINDEX') });
+      const bk = VST.pickLine ? VST.pickLine.basket(MAX - 1) : []; if (bk.length) out.push({ id: 'picks', label: 'Đang nắm + điểm mua', items: bk.concat('VNINDEX') }); // danh sách Hôm nay gần nhất
       ['bank', 'sec', 'realestate', 'steel', 'oil'].forEach(function (id) {
         const s = secs.filter(function (x) { return x.id === id; })[0];
         if (s) out.push({ id: id, label: s.name.replace(' & Bảo hiểm', '').replace(' & Vật liệu', ''), items: s.symbols.slice(0, 12).concat('VNINDEX') });

@@ -161,7 +161,7 @@ VST.auth.guard().then(function (ctx) {
         : 'Chưa mã nào đạt đủ điều kiện điểm mua.') +
       (res.watch ? ' ' + res.watch + ' mã theo dõi, hiện ' + (res.picks.length - buyN) + ' mã ở cuối bảng.' : '');
     const an = $('dly-answer');
-    if (an && VST.pickLine) { an.innerHTML = VST.pickLine.html(res.picks.filter((p) => p.tier === 'buy'), 'Chưa có mã nào báo điểm mua.', res.more); an.hidden = false; }
+    if (an && VST.pickLine) { VST.pickLine.save(res.t, res.picks.filter((p) => p.tier === 'buy')); an.innerHTML = VST.pickLine.html(res.picks.filter((p) => p.tier === 'buy'), 'Chưa có mã nào báo điểm mua.', res.more); an.hidden = false; }
     state.picks = res.picks;
     renderChase(res);
     if ($('dly-watch')) $('dly-watch').disabled = !res.picks.length;
@@ -331,6 +331,7 @@ VST.auth.guard().then(function (ctx) {
       '<p><b>Điểm mua đang thử, Rẻ, lãi tăng tốc:</b> ' + esc(E.cheapText) + ' Vì vậy mã loại này được liệt kê riêng.</p>' +
       '<p><b>Mua mã nào:</b> mã không ghi Để sau, xem trước mã ghi Lãi quý tăng nhanh dần (lãi quý mới nhất tăng so cùng kỳ, và tăng nhanh hơn quý trước). Danh mục thử chỉ mua mã đó lãi ' + sg(VST.earnings.FACT.acc.port[0]) + ' | ' + sg(VST.earnings.FACT.acc.port[1]) + ' mỗi năm từ 2014 | từ 2022, các điểm mua còn lại ' + sg(VST.earnings.FACT.rest.port[0]) + ' | ' + sg(VST.earnings.FACT.rest.port[1]) + '. Nhãn này chỉ để xếp thứ tự xem: thử không nhìn trước thì chỉ mua nhóm này không hơn rõ (' + sg(E.WFRULE.acc) + ' so với ' + sg(E.WFRULE.late) + '). Mã lãi quý giảm trên 20% thì nên tránh: ' + sg(VST.earnings.FACT.drop.port[0]) + ' | ' + sg(VST.earnings.FACT.drop.port[1]) + '. ' + (VST.peRank ? 'Mã ghi Không rẻ, lãi chưa tăng tốc cũng xếp sau. ' + esc(VST.peRank.factText) + ' ' : '') + esc(E.foreignText) + '</p>' +
       '<p><b>Nắm mấy mã:</b> ' + esc(E.slotsText) + '</p>' +
+      '<p><b>Mấy mã cùng ngành:</b> ' + esc(E.secText) + '</p>' +
       '<p><b>Mua một lần hay từng phần:</b> ' + esc(E.pyrText) + '</p>' +
       '<p><b>Chốt lời, cắt lỗ:</b> ' + esc(E.takeText) + '</p>' +
       '<p><b>Đang nắm đủ mã mà có điểm mua mới:</b> cứ giữ, đừng bán để đổi. Lãi mỗi năm từ 2014 | từ 2022: không đổi mã ' + [['none', ''], ['weak', 'chỉ đổi mã sắp chạm luật bán '], ['win10', 'chốt mã lãi trên 10% để đổi '], ['any', 'phiên nào có điểm mua mới cũng đổi ']].map((x) => x[1] + sg(E.SWAP[x[0]][0]) + ' | ' + sg(E.SWAP[x[0]][1])).join('; ') + '.</p>';

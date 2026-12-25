@@ -30,5 +30,16 @@
       (o.trial.length ? ' <span class="dim" title="' + esc(VST.edge.cheapText) + '">Đang thử:</span> ' + o.trial.map(tail).join(' ') : '') +
       (o.last.length ? ' <span class="dim" title="Nhóm điểm mua lỗ khi đo từ 2022">Để sau:</span> ' + o.last.map(tail).join(' ') : '') + w;
   }
-  VST.pickLine = { split: split, watch: watch, html: html };
+  // Nhớ danh sách vừa hiện để công cụ ở Phòng phân tích dùng lại (Tương quan, Tối ưu danh mục). t: giây của phiên. Mã để sau không lưu.
+  const LAST = 'vst.picks.last.v1';
+  function save(t, list) { if (!t || !list) return; const o = split(list), l = o.first.concat(o.next, o.trial).map(function (x) { return x.symbol; }); try { localStorage.setItem(LAST, JSON.stringify({ t: t, list: l })); } catch (e) { /* đầy bộ nhớ */ } }
+  // → { t, list } trong 5 ngày gần nhất | null
+  function last(now) { try { const o = JSON.parse(localStorage.getItem(LAST)); return o && Array.isArray(o.list) && (now || Date.now()) / 1000 - o.t < 5 * 86400 ? o : null; } catch (e) { return null; } }
+  // Nhóm mẫu "mã đang nắm và điểm mua" cho Phòng phân tích, tối đa max mã; dưới 2 mã thì [].
+  function basket(max) {
+    const o = last(), JH = VST.journalHolds && VST.journalHolds.get(), out = []; if (!o) return [];
+    Object.keys(JH || {}).filter(function (s) { return JH[s].side > 0; }).concat(o.list).forEach(function (s) { if (/^[A-Z0-9]{3}$/.test(s) && out.indexOf(s) < 0) out.push(s); });
+    return out.length < 2 ? [] : out.slice(0, max || 15);
+  }
+  VST.pickLine = { save: save, last: last, basket: basket, split: split, watch: watch, html: html };
 })(typeof window !== 'undefined' ? window : globalThis);

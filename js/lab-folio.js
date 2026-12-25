@@ -28,6 +28,7 @@
     const m = VST.journalHolds && VST.journalHolds.get();
     const held = m ? Object.keys(m).filter(function (x) { return m[x].side > 0 && (info ? !!info[x] : /^[A-Z0-9]{3}$/.test(x)); }) : [];
     if (held.length >= 2) out.push(['● Mã đang nắm', held.slice(0, MAX)]);
+    const bk = VST.pickLine ? VST.pickLine.basket(MAX) : []; if (bk.length) out.push(['Đang nắm + điểm mua', bk]); // danh sách Hôm nay gần nhất
     return out;
   }
 

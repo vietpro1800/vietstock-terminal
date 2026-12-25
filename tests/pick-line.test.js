@@ -15,4 +15,7 @@ assert.deepStrictEqual(P.watch(last, []).map((y) => y.symbol), ['AAA', 'SHB']); 
 assert.ok(/đáng theo dõi.*data-sym="SHB"/.test(P.html(l, '', P.watch(last, ['AAA'])))); assert.ok(/^<b>không có<\/b> <span class="dly-more">/.test(P.html([], 'không có', P.watch(last, []))));
 const tl = [Object.assign(x('VIB', 99), { kind: 'cheap' }), x('MSB', 98, 60), x('NAF', 95, 40)], th = P.html(tl); assert.deepStrictEqual(P.split(tl).trial.map((y) => y.symbol), ['VIB']);
 assert.ok(/Nên xem trước:<\/b>.*MSB.*Đang thử:<\/span>.*VIB.*Để sau:<\/span>.*NAF/.test(th), th); assert.ok(/^<b>Phiên này chưa có mã nào nên xem trước\.<\/b>.*Đang thử/.test(P.html(tl.slice(0, 1))));
+const mem = {}; globalThis.localStorage = { getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = v; } };
+assert.deepStrictEqual(P.basket(5), []); P.save(Date.now() / 1000 - 86400, tl); assert.deepStrictEqual(P.last().list, ['MSB', 'VIB'], 'không lưu mã để sau'); assert.strictEqual(P.last(Date.now() + 9 * 86400000), null);
+VST.journalHolds = { get: () => ({ HPG: { side: 1 }, FPT: { side: 0 }, MSB: { side: 1 } }) }; assert.deepStrictEqual(P.basket(15), ['HPG', 'MSB', 'VIB']); assert.deepStrictEqual(P.basket(2), ['HPG', 'MSB']);
 console.log('đạt');
