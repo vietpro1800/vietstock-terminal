@@ -99,7 +99,8 @@
 .bul-ctrl { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); }
 .bul-ctrl .ov-seg { max-width: 100%; }
 .bul-segs { display: flex; flex-wrap: wrap; gap: var(--sp-2); min-width: 0; }
-.bul-acts { display: flex; gap: var(--sp-2); }
+.bul-acts { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.bul-acts .bul-own { width: 260px; max-width: 100%; min-height: var(--tap); font-size: var(--fs-sm); }
 .bul-acts .btn { min-height: var(--tap); }
 .bul-title { margin: var(--sp-3) 0 var(--sp-1); font-size: var(--fs-lg); }
 .bul-lead { margin: 0 0 var(--sp-3); font-size: var(--fs-base); font-weight: 600; line-height: 1.5; }

@@ -56,7 +56,7 @@ window.VST = window.VST || {};
     text(x, d.week ? 'BẢN TIN TUẦN' : 'BẢN TIN THỊ TRƯỜNG', M, 168, { size: 52, weight: 800 });
     let y = 200;
     font(x, 27, 600);
-    wrap(x, b.headline + '.', cw).forEach((l) => { y += 36; text(x, l, M, y, { size: 27, weight: 600, color: '#c9d6ea' }); });
+    wrap(x, b.own || b.headline + '.', cw).forEach((l) => { y += 36; text(x, l, M, y, { size: 27, weight: 600, color: '#c9d6ea' }); });
     y += 32;
     // Chỉ số
     const ix = d.indices.filter((i) => i && i.price > 0).slice(0, 4), iw = (cw - G * (ix.length - 1)) / ix.length;

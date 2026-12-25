@@ -24,6 +24,8 @@ window.VST = window.VST || {};
       this.key = '';
       this.at = 0;
       this.timer = null;
+      this.own = ''; // tiêu đề riêng cho ảnh (giữ nguyên chữ người dùng gõ), chỉ trong lần mở trang này
+      o.body.addEventListener('input', (e) => { if (e.target.classList && e.target.classList.contains('bul-own')) this.own = e.target.value; });
       o.body.addEventListener('click', (e) => {
         const m = e.target.closest('button[data-m], button[data-p]');
         if (m) {
@@ -52,6 +54,7 @@ window.VST = window.VST || {};
     refresh(now) {
       const sel = typeof getSelection === 'function' ? getSelection() : null;
       if (!now && sel && !sel.isCollapsed && sel.anchorNode && this.o.body.contains(sel.anchorNode)) { this.update(); return; }
+      if (!now && document.activeElement && document.activeElement.classList.contains('bul-own')) { this.update(); return; } // đang gõ tiêu đề riêng
       this.at = Date.now();
       const day = this.period === 'day', morning = this.period === 'morning';
       const d = day ? this.o.collect() : morning ? this.o.collectMorning() : this.o.collectWeek(this.period === 'prev' ? 1 : 0);
@@ -94,7 +97,8 @@ window.VST = window.VST || {};
         '<button type="button" data-' + k + '="' + m[0] + '" class="' + (m[0] === cur ? 'active' : '') + '" aria-pressed="' + (m[0] === cur) + '">' + m[1] + '</button>').join('') + '</div>';
       return '<div class="bul-ctrl"><div class="bul-segs">' + (this.periods.length > 1 ? seg(this.periods, 'p', this.period, 'Khoảng thời gian') : '') + seg(MODES, 'm', this.mode, 'Kiểu trình bày') + '</div>' +
         (ready ? '<span class="bul-acts"><button type="button" class="btn btn-sm" data-act="copy">Sao chép</button>' +
-        (VST.bulletinImage && this.period !== 'morning' ? '<button type="button" class="btn btn-sm" data-act="image">Tải ảnh</button>' : '') + '</span>' : '') + '</div>';
+        (VST.bulletinImage && this.period !== 'morning' ? '<input class="input bul-own" maxlength="160" placeholder="Tiêu đề riêng cho ảnh (để trống: câu tự viết)" aria-label="Tiêu đề riêng cho ảnh, giữ nguyên chữ bạn gõ" value="' + esc(this.own) + '">' +
+          '<button type="button" class="btn btn-sm" data-act="image">Tải ảnh</button>' : '') + '</span>' : '') + '</div>';
     }
 
     async copy(btn) {
@@ -116,7 +120,8 @@ window.VST = window.VST || {};
     async image(btn) {
       btn.disabled = true;
       try {
-        const blob = await VST.bulletinImage.render(this.d, this.b);
+        const own = this.own.trim();
+        const blob = await VST.bulletinImage.render(this.d, own ? Object.assign({}, this.b, { own: own }) : this.b);
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
         a.download = 'ban-tin-' + (this.b.week ? 'tuan-' : '') + this.b.date + '.png';
