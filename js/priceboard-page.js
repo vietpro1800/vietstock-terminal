@@ -64,6 +64,7 @@ VST.auth.guard().then(function (ctx) {
     onSort: (s) => { state.sort = s; savePrefs(); },
     onSpike: (s, v) => spikeNote(s, v),
     onLimit: (s, lim, v) => limitNote(s, lim, v),
+    onBreak: (s, v) => breakNote(s, v),
     // Tab Đang nắm: lãi lỗ % tạm tính cạnh mã (như Nhật ký lệnh: đã trừ phí, thuế nếu bán hết ở giá hiện tại).
     symExtra: (s, v) => {
       if (state.group !== 'held') return null;
@@ -583,6 +584,18 @@ VST.auth.guard().then(function (ctx) {
     spikeSeen.set.add(key);
     const n = v.n || {};
     notifyShell(s + (held ? ' (đang nắm)' : '') + (lim === 'ceil' ? ' chạm giá trần ' : ' chạm giá sàn ') + (n.price ? n.price.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '') + '.', s);
+  }
+  // Mã trong danh mục / đang nắm vừa vượt đỉnh 20 phiên trong phiên: báo một lần mỗi mã mỗi ngày (như KL đột biến).
+  function breakNote(s, v) {
+    const day = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+    if (spikeSeen.day !== day) { spikeSeen.day = day; spikeSeen.set = new Set(); }
+    const key = s + '|break20';
+    if (spikeSeen.set.has(key)) return;
+    const hm = JH.get(), held = !!(hm && hm[s]);
+    if (WS.list().indexOf(s) < 0 && !held) return;
+    spikeSeen.set.add(key);
+    const n = v.n || {}, f2 = (x) => x.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    notifyShell(s + (held ? ' (đang nắm)' : '') + ' vượt đỉnh 20 phiên ' + f2(n.hi20) + ', giá ' + f2(n.price) + (n.pct != null ? ' (' + (n.pct > 0 ? '+' : '') + n.pct.toLocaleString('vi-VN', { maximumFractionDigits: 2 }) + '%)' : '') + '.', s);
   }
   function notifyShell(text, sym) {
     try {
