@@ -1082,6 +1082,9 @@
     const al = ALERTS_BY_MARKET[mk.market] || ALERTS_BY_MARKET.vn;
     const alertsWaiting = (function () { try { return (JSON.parse(localStorage.getItem(al.key)) || []).filter((a) => a && !a.firedAt).length; } catch (e) { return 0; } })();
     if (isAllowed(al.page)) list.push({ id: 'alerts', label: 'Cảnh báo giá' + (alertsWaiting ? ' (' + alertsWaiting + ' đang chờ)' : ''), hint: 'Xem, thêm, bật lại cảnh báo giá ' + al.what, words: 'canh bao gia alert thong bao' });
+    // Mã đang nắm theo Nhật ký lệnh (js/journal-holds.js): mở Bảng giá ở tab Đang nắm (giá realtime, lãi lỗ từng mã).
+    const heldN = (function () { const m = VST.journalHolds && VST.journalHolds.get(); return m ? Object.keys(m).length : 0; })();
+    if (mk.market === 'vn' && heldN && isAllowed('priceboard')) list.push({ id: 'held', label: 'Mã đang nắm (' + heldN + ') trên Bảng giá', hint: 'Theo Nhật ký lệnh: giá realtime, lãi lỗ từng mã', words: 'dang nam vi the danh muc lai lo nhat ky lenh portfolio holdings' });
     if (VST.shellWatch && VST.shellWatch.toggle) list.push({ id: 'watch', label: (VST.shellWatch.isOpen() ? 'Đóng' : 'Mở') + ' danh mục theo dõi nổi', hint: 'Ngăn bên phải, mọi trang (Alt+W, từ 1200px)', words: 'watchlist danh muc theo doi noi' });
     layouts().forEach((L, i) => list.push({ id: 'layout:' + i, label: 'Bố cục: ' + L.name, hint: 'Mở bố cục đã lưu', words: 'bo cuc layout workspace' }));
     list.push({ id: 'layout-save', label: 'Lưu bố cục hiện tại…', hint: 'Trang, chia đôi, danh mục nổi, mật độ', words: 'bo cuc layout workspace luu save' });
@@ -1291,6 +1294,7 @@
     else if (k === 'layout-del') { const all = layouts(); const L = all[Number(v)]; if (L) { saveLayouts(all.filter((x, i) => i !== Number(v))); toast('Đã xóa bố cục "' + L.name + '".'); } }
     else if (k === 'watch' && VST.shellWatch) VST.shellWatch.toggle();
     else if (k === 'alerts') open((ALERTS_BY_MARKET[mk.market] || ALERTS_BY_MARKET.vn).page, '?tab=signals');
+    else if (k === 'held') open('priceboard', '?group=held');
     else if (k === 'print') { const f = frames[current]; try { f.el.contentWindow.focus(); f.el.contentWindow.print(); } catch (e) { window.print(); } }
     else if (k === 'split') setSplit(v === 'on' ? current : null);
     else if (k === 'pin') pinPage(v);
