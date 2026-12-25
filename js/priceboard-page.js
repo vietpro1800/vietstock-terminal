@@ -61,6 +61,15 @@ VST.auth.guard().then(function (ctx) {
     isPinned: (s) => state.watchlist.indexOf(s) >= 0,
     sort: prefs.sort || null,
     onSort: (s) => { state.sort = s; savePrefs(); },
+    // Tab Đang nắm: lãi lỗ % tạm tính cạnh mã (như Nhật ký lệnh: đã trừ phí, thuế nếu bán hết ở giá hiện tại).
+    symExtra: (s, v) => {
+      if (state.group !== 'held') return null;
+      const map = JH.get(), p = map && map[s], m = p && v.n ? JH.mark(p, v.n.price) : null;
+      if (!m) return null;
+      const t = (m.pct > 0 ? '+' : m.pct < 0 ? '−' : '') + Math.abs(m.pct * 100).toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%';
+      const b = JH.badge(s, v.n.price);
+      return { text: t, cls: m.pnl > 0 ? 'up' : m.pnl < 0 ? 'down' : 'ref', tip: b ? b.tip : '' };
+    },
     onQuick: () => { if (!breadthQueued) { breadthQueued = true; requestAnimationFrame(() => { breadthQueued = false; renderBreadth(); }); } },
   });
   table.compact = state.compact;
