@@ -530,8 +530,14 @@ window.VST = window.VST || {};
     renderHeld(q) {
       const el = $('ov-s-held'), JH = VST.journalHolds, map = JH && JH.get(), p = map && map[this.symbol];
       if (!el) return;
-      el.hidden = !p;
-      if (!p) return;
+      // Không nắm nhưng đã từng giao dịch mã này: số lệnh đã đóng, số lệnh lãi, tổng lãi lỗ.
+      const c = map && JH.closedOf ? JH.closedOf(this.symbol) : null;
+      const past = c ? 'Đã đóng ' + c.n + ' lệnh (' + c.win + ' lãi) · ' + (c.pnl > 0 ? '+' : c.pnl < 0 ? '−' : '') + (Math.abs(c.pnl) / 1e6).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' tr' : '';
+      el.hidden = !p && !c;
+      if (!p) {
+        if (c) { el.innerHTML = '<b class="' + (c.pnl > 0 ? 'up' : c.pnl < 0 ? 'down' : 'ref') + '">' + past + '</b>'; el.title = 'Theo Nhật ký lệnh của máy này: các lệnh mua bán đã đóng hết với mã này.'; }
+        return;
+      }
       const m = q && q.price > 0 ? JH.mark(p, q.price) : null;
       const f = (x, d) => Number(x).toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d });
       const sg = (x) => (x > 0 ? '+' : x < 0 ? '−' : '');
@@ -539,7 +545,7 @@ window.VST = window.VST || {};
       el.innerHTML = (p.side < 0 ? 'Đang bán khống ' : 'Đang nắm ') + f(p.qty, 0) + ' CP · vốn ' + f(p.avgFee, 2) +
         (m ? ' · <b class="' + cl + '">' + sg(m.pnl) + f(Math.abs(m.pnl) / 1e6, 2) + ' tr (' + sg(m.pct) + f(Math.abs(m.pct) * 100, 1) + '%)</b>' : '') +
         (m && m.broke ? ' · <b class="down">thủng cắt lỗ</b>' : '');
-      el.title = 'Theo Nhật ký lệnh của máy này' + (p.stop ? ', cắt lỗ ' + f(p.stop, 2) : '') + (p.target ? ', chốt lời ' + f(p.target, 2) : '') + '. Lãi lỗ đã trừ phí và thuế nếu bán hết ở giá hiện tại.';
+      el.title = 'Theo Nhật ký lệnh của máy này' + (p.stop ? ', cắt lỗ ' + f(p.stop, 2) : '') + (p.target ? ', chốt lời ' + f(p.target, 2) : '') + '. Lãi lỗ đã trừ phí và thuế nếu bán hết ở giá hiện tại.' + (past ? ' Trước đó: ' + past + '.' : '');
     }
 
     renderHead() {
