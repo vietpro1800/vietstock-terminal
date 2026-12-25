@@ -256,12 +256,12 @@ VST.auth.guard().then(function (ctx) {
   // Sổ điểm mua 60 phiên gần đây (E.ledger): mã nào mua theo web mà luật bán vẫn cho giữ, mã nào đã bán, lãi lỗ ra sao. Không nêu mức giá.
   function renderLedger(pn, data) {
     const el = $('dly-led'); if (!el) return;
-    const N = dcfg.checkSessions, l = E.ledger(pn, data, { sessions: N, top: dcfg.maxPicks, ceil: (s, g) => { const x = exchangeOf(s); return g >= (x === 'HNX' ? 0.095 : x === 'UPCOM' ? 0.14 : 0.066); } });
+    const N = dcfg.checkSessions, l = E.ledger(pn, data, { sessions: N, top: dcfg.maxPicks, ceil: (s, g, t) => { const X = VST.exchanges, u = VST.universe.info[s]; return g >= X.bandAt(X.band(s, (u && u.exchange) || 'hose'), t) - 0.005; } });
     el.hidden = !l.length; if (!l.length) return;
     const open = l.filter((x) => x.open), hold = open.filter((x) => !x.soon), done = l.filter((x) => !x.open), avg = (a, k) => a.reduce((t, x) => t + (x[k] || 0), 0) / a.length, was = el.open;
     const cell = (v) => '<td class="num ' + (v > 0 ? 'up' : v < 0 ? 'down' : '') + '">' + pct(v) + '</td>';
     el.innerHTML = '<summary><b>Điểm mua cũ còn giữ được:</b> ' + (hold.length ? hold.slice(0, 12).map((x) => esc(x.symbol)).join(', ') + (hold.length > 12 ? ' và ' + (hold.length - 12) + ' mã khác' : '') : 'không có mã nào') +
-      '. ' + N + ' phiên qua, ' + l.length + ' lần mua theo web lãi trung bình ' + pct(avg(l, 'ret')) + ' sau phí, cả rổ cùng lúc đó ' + pct(avg(l, 'mkt')) + '</summary>' +
+      '. ' + N + ' phiên qua, ' + l.length + ' lần mua theo web trung bình ' + pct(avg(l, 'ret')) + ' sau phí, cả rổ cùng lúc đó ' + pct(avg(l, 'mkt')) + '</summary>' +
       '<div class="dly-led-box"><table class="pp-table"><thead><tr><th>Mã</th><th>Ngày báo</th><th>Loại</th><th class="num">Lãi lỗ sau phí</th><th class="num">Cả rổ</th><th class="num">Số phiên</th><th class="num">Điểm nay</th><th>Trạng thái</th></tr></thead><tbody>' +
       l.map((x) => '<tr><td class="sym"><button type="button" class="dly-sym" data-sym="' + esc(x.symbol) + '">' + esc(x.symbol) + '</button></td><td>' + fmtDay(x.t).slice(0, 5) + '</td><td>' + esc(E.KINDS[x.kind].short) + '</td>' + cell(x.ret) + cell(x.mkt) + '<td class="num">' + x.days + '</td><td class="num">' + (x.score == null ? '–' : x.score) + '</td><td class="dly-led-st">' +
         (x.soon ? '<b class="down">Chạm luật bán</b> (' + esc(x.why) + ')' : x.open ? '<b class="up">Còn giữ</b>' : 'Đã bán ' + fmtDay(x.outT).slice(0, 5) + ' (' + esc(x.why) + ')') + '</td></tr>').join('') + '</tbody></table></div>' +
