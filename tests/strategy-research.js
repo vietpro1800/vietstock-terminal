@@ -1011,6 +1011,12 @@
                 ['tăng từ 25% hai quý liền', G((x) => x.g >= 0.25 && x.gp >= 0.25)], ['tăng nhanh hơn quý trước', G((x) => x.g > 0 && x.gp != null && x.g > x.gp)], ['bốn quý gần nhất tăng từ 20%', G((x) => x.ttm >= 0.2)], ['bốn quý gần nhất giảm', G((x) => x.ttm < 0)], ['quý lãi cao nhất 2 năm', G((x) => x.top && x.a > 0)], ['không phải quý cao nhất', G((x) => !x.top)],
                 ['công bố trong 20 ngày, tăng từ 25%', G((x) => x.age <= 20 && x.a > 0 && (x.b <= 0 || x.g >= 0.25))], ['công bố trong 20 ngày, còn lại', G((x) => x.age <= 20 && !(x.a > 0 && (x.b <= 0 || x.g >= 0.25)))], ['công bố đã lâu hơn 45 ngày', G((x) => x.age > 45)]);
               Object.keys(cnt).forEach((k) => { delete cnt[k]; });
+              if (q.get('earn') === '2') { // bộ nhóm thứ hai: chia đôi rổ điểm mua, để hai nhánh đều đủ lệnh
+                const up = (x) => x.a > 0 && (x.b <= 0 || x.a >= x.b), acc = (x) => x.g > 0 && x.gp != null && x.g > x.gp; G26.length = 0;
+                G26.push(['lãi quý tăng, hoặc từ lỗ thành lãi', G(up)], ['lãi quý giảm, hoặc lỗ', G((x) => !up(x))], ['bỏ mã lãi quý giảm (giữ mã không có số)', (r) => { const x = info(r); return !x || up(x); }], ['giảm dưới 20%', G((x) => x.a > 0 && x.g < 0 && x.g >= -0.2)], ['giảm trên 20%', G((x) => x.a > 0 && x.g < -0.2)], ['bỏ mã giảm trên 20%', (r) => { const x = info(r); return !(x && x.a > 0 && x.g < -0.2); }],
+                  ['tăng nhanh hơn quý trước', G(acc)], ['còn lại', G((x) => !acc(x))], ['lãi quý tăng nhưng chậm lại', G((x) => up(x) && !acc(x))], ['bốn quý tăng', G((x) => x.ttm >= 0)], ['bốn quý giảm', G((x) => x.ttm < 0)], ['cả quý và bốn quý tăng', G((x) => up(x) && x.ttm >= 0)], ['quý giảm, bốn quý tăng', G((x) => !up(x) && x.ttm >= 0)]);
+                const nb = (r) => !/ngân hàng/i.test(sec(r)); G26.push(['không ngân hàng, lãi quý tăng', (r) => nb(r) && G(up)(r)], ['không ngân hàng, lãi quý giảm', (r) => nb(r) && G((x) => !up(x))(r)]);
+              }
               if (q.get('pf')) { await run('mọi điểm mua', good, EX, 10, { late: 2 }); for (const g of G26) await run(g[0], (r) => good(r) && g[1](r), EX, 10, { late: 2 }); return; }
             }
             if (q.get('lots')) { // lots=1: từng lệnh riêng (mỗi mã một lệnh một lúc), để so nhóm ít tín hiệu với nhóm nhiều tín hiệu
