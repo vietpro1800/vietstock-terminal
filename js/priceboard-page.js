@@ -515,6 +515,21 @@ VST.auth.guard().then(function (ctx) {
     }
     renderDetailPerf(s);
   }
+  // Ngày thêm mã vào Danh mục theo dõi (js/watch-store.js since) → giá mốc: đóng cửa phiên trước ngày thêm; thêm sau 15:00 hoặc
+  // ngày nghỉ thì lấy đóng cửa phiên gần nhất tới ngày đó. Không rõ ngày (mã có từ trước khi có tính năng) → null.
+  function sinceBase(s, bars) {
+    const WS = VST.watchStore, m = WS && WS.since ? WS.since() : null, t = m && m[s];
+    if (!(t > 0) || !bars || !bars.length) return null;
+    const vd = (sec) => Math.floor((sec + 7 * 3600) / 86400), sec = t / 1000, D = vd(sec), after = (sec + 7 * 3600) % 86400 >= 15 * 3600;
+    for (let i = bars.length - 1; i >= 0; i--) {
+      const d = vd(bars[i].time);
+      if (d < D || (after && d === D)) {
+        const dt = new Date((sec + 7 * 3600) * 1000);
+        return { close: bars[i].close, label: String(dt.getUTCDate()).padStart(2, '0') + '/' + String(dt.getUTCMonth() + 1).padStart(2, '0') };
+      }
+    }
+    return null;
+  }
   function renderDetailPerf(s) {
     const d = $('pb-detail'), el = d.dataset.sym === s ? d.querySelector('.pbd-perf') : null;
     if (!el) return;
@@ -533,7 +548,9 @@ VST.auth.guard().then(function (ctx) {
     const yr = bars.slice(-250);
     const hi = Math.max(live, ...yr.map((b) => b.high)), lo = Math.min(live, ...yr.map((b) => b.low));
     const pos = hi > lo ? (live - lo) / (hi - lo) * 100 : 50;
-    el.innerHTML = '<div class="pbd-perf-row"><span>1 tuần ' + pc(back(5)) + '</span><span>1 tháng ' + pc(back(21)) + '</span><span>3 tháng ' + pc(back(63)) + '</span><span>1 năm ' + pc(back(Math.min(249, last))) + '</span></div>' +
+    const sb = sinceBase(s, bars);
+    el.innerHTML = '<div class="pbd-perf-row"><span>1 tuần ' + pc(back(5)) + '</span><span>1 tháng ' + pc(back(21)) + '</span><span>3 tháng ' + pc(back(63)) + '</span><span>1 năm ' + pc(back(Math.min(249, last))) + '</span>' +
+      (sb ? '<span title="So với giá tham chiếu lúc thêm mã vào Danh mục theo dõi (sau 15:00 thì lấy giá đóng cửa phiên đó)">Từ lúc theo dõi ' + sb.label + ' ' + pc(sb.close) + '</span>' : '') + '</div>' +
       '<div class="pbd-52"><span class="down">' + fmt(lo, 2) + '</span><div class="pbd-52-track" title="Vị trí giá hiện tại trong vùng cao thấp 52 tuần"><i style="left:' + pos.toFixed(1) + '%"></i></div><span class="up">' + fmt(hi, 2) + '</span></div>' +
       '<p class="pbd-52-note">Vùng giá 52 tuần · cách đỉnh ' + fmt((1 - live / hi) * 100, 1) + '% · trên đáy ' + fmt((live / lo - 1) * 100, 1) + '%</p>';
   }
