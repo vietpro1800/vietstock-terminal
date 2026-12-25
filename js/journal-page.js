@@ -158,6 +158,11 @@ VST.auth.guard().then(function () {
     // Cắt lỗ / chốt lời của vị thế đang nắm được khung web theo dõi realtime (js/shell-alerts.js): nói rõ để khỏi đặt cảnh báo trùng.
     if ((s === 'B' || s === 'M' || (s === 'S' && der)) && (J.parsePrice(r.stop, { deriv: der, cw: J.kindOf(sym) === 'cw' }) || J.parsePrice(r.target, { deriv: der, cw: J.kindOf(sym) === 'cw' })))
       risk += (risk ? ' ' : '') + '<span class="dim">Web tự báo (kèm âm báo) khi giá khớp chạm cắt lỗ hoặc chốt lời này, lúc web đang mở ở bất kỳ trang nào.</span>';
+    // Đang ghi lệnh mua mà tháng này đã chạm hoặc gần chạm giới hạn lỗ tự đặt (J.monthGuard): nhắc ngay ở ô ghi lệnh.
+    if (s === 'B' && !state.edit) {
+      const g = J.monthGuard(state.built.events, state.book.settings, today());
+      if (g && g.level) risk = '<span class="' + (g.level === 'stop' ? 'down' : 'ref') + '">' + (g.level === 'stop' ? 'Tháng này đã chạm giới hạn lỗ ' + num(g.pct, 1) + '% vốn bạn đặt.' : 'Tháng này đã dùng ' + pct(g.used, 0) + ' giới hạn lỗ, còn ' + money(g.limit + g.pnl) + '.') + '</span>' + (risk ? ' ' + risk : '');
+    }
     quickLevels(s, sym, price, der, held);
     hint('jn-sum', sum);
     hint('jn-risk', risk);
