@@ -7224,3 +7224,6 @@ select.crs-in { flex-basis: 92px; width: 92px; }
 .wl-held.up { color: var(--up); } .wl-held.down { color: var(--down); }
 .ov-s-held { padding: 1px 8px; border: 1px solid var(--border); border-radius: 999px; color: var(--text-dim, var(--muted)); cursor: help; }
 .ov-s-held b.up { color: var(--up); } .ov-s-held b.down { color: var(--down); } .ov-s-held b.ref { color: var(--ref); }
+.pb-ix-cost { stroke: var(--accent); stroke-width: 1.2; stroke-dasharray: 5 3; vector-effect: non-scaling-stroke; }
+.pbd-chart { position: relative; }
+.pb-ix-costlbl { position: absolute; right: 4px; top: 2px; font-size: 10px; color: var(--accent); background: var(--ssi-deep); padding: 0 3px; }

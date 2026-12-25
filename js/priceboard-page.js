@@ -441,7 +441,8 @@ VST.auth.guard().then(function (ctx) {
     const d = $('pb-detail'), el = d.dataset.sym === s ? d.querySelector('.pbd-chart') : null;
     if (!el) return;
     if (!bars || !bars.length) { el.innerHTML = '<span class="dim">Chưa tải được diễn biến trong phiên.</span>'; return; }
-    el.innerHTML = sparkSvg('d', sessionOf(bars));
+    const map = JH.get(), p = map && map[s];
+    el.innerHTML = sparkSvg('d', sessionOf(bars), p ? [{ v: p.avgFee, label: 'Giá vốn ' + p.avgFee.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }] : null);
   }
   setInterval(function () {
     if ($('pb-detail').open && state.detail && !document.hidden) loadDetailSpark(state.detail);
@@ -471,7 +472,7 @@ VST.auth.guard().then(function (ctx) {
   JH.onChange(() => {
     renderHeldTab();
     if (state.group === 'held') showGroup();
-    if ($('pb-detail').open) renderDetail();
+    if ($('pb-detail').open) { renderDetail(); if (state.detail) loadDetailSpark(state.detail); }
   });
   function heldSymbols() { const m = JH.get(); return m ? Object.keys(m).filter((s) => m[s].side > 0 || m[s].side < 0) : []; }
   function renderHeldTab() {
@@ -864,13 +865,17 @@ VST.auth.guard().then(function (ctx) {
   }
 
   // Đường giá 9:00–15:00 (giờ VN): phần trên tham chiếu xanh, dưới đỏ; KL dạng cột mờ phía dưới.
-  function sparkSvg(i, day) {
+  // lines: đường mức thêm (hộp chi tiết: giá vốn theo Nhật ký lệnh) [{ v, label }], vẽ khi nằm gần vùng giá trong phiên.
+  function sparkSvg(i, day, lines) {
     const W = 300, H = 96, PH = 72; // PH: chiều cao vùng giá
     const t0 = day.day0 + 9 * 3600, t1 = day.day0 + 15 * 3600;
     const bars = day.bars.filter((b) => b.time >= t0 - 1800 && b.time <= t1);
     if (!bars.length) return '<span class="dim">Chưa có giao dịch</span>';
     let lo = day.ref, hi = day.ref, vmax = 1;
     bars.forEach((b) => { lo = Math.min(lo, b.low, b.close); hi = Math.max(hi, b.high, b.close); vmax = Math.max(vmax, b.volume); });
+    const span0 = (hi - lo) || hi * 0.02;
+    const extra = (lines || []).filter((l) => l.v > 0 && l.v > lo - span0 * 1.5 && l.v < hi + span0 * 1.5);
+    extra.forEach((l) => { lo = Math.min(lo, l.v); hi = Math.max(hi, l.v); });
     const pad = (hi - lo) * 0.08 || 1;
     lo -= pad; hi += pad;
     const x = (t) => ((Math.min(t1, Math.max(t0, t)) - t0) / (t1 - t0) * W).toFixed(1);
@@ -891,7 +896,8 @@ VST.auth.guard().then(function (ctx) {
       '<line class="pb-ix-ref" x1="0" x2="' + W + '" y1="' + yRef + '" y2="' + yRef + '"/>' +
       '<polyline class="pb-ix-line up" clip-path="url(#pbu' + i + ')" points="' + pts + '"/>' +
       '<polyline class="pb-ix-line down" clip-path="url(#pbd' + i + ')" points="' + pts + '"/>' +
-      '</svg>';
+      extra.map((l) => '<line class="pb-ix-cost" x1="0" x2="' + W + '" y1="' + y(l.v) + '" y2="' + y(l.v) + '"><title>' + esc(l.label) + '</title></line>').join('') +
+      '</svg>' + (extra.length ? '<span class="pb-ix-costlbl">' + esc(extra.map((l) => l.label).join(' · ')) + '</span>' : '');
   }
 
   function fmtVol(v) {
