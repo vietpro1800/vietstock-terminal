@@ -940,6 +940,19 @@
             for (const v of [['chờ vượt đỉnh, cách dưới 3%', (r) => r.kind === 'near'], ['chờ vượt đỉnh, ưu tiên từ 50', (r) => r.kind === 'near' && r.prio >= 50], ['chờ vượt đỉnh, ưu tiên dưới 50', (r) => r.kind === 'near' && r.prio < 50], ['từ 80 điểm, cách đỉnh trên 5%', (r) => r.score >= 80 && r.f.brk20 < -0.05], ['từ 80 điểm, cách đỉnh trên 5%, ưu tiên từ 50', (r) => r.score >= 80 && r.f.brk20 < -0.05 && r.prio >= 50]]) await run(v[0], v[1], EX, 10, { late: 2 });
             return;
           }
+          // money=18: trong các mã không thuộc nhóm để sau (điểm mua hoặc chờ vượt đỉnh), thêm một điều kiện nữa có tách được mã đáng xem nhất không. Mỗi dòng: nhóm đạt || nhóm không đạt || số năm nhóm đạt hơn.
+          if (q.get('money') === '18') {
+            const bt = VST.backtest, ids = ['vcp', 'maCross', 'cmf', 'aroon', 'pocketPivot', 'calmHigh', 'keltner', 'supertrend', 'breakout', 'highTight'], CN = {}; let c18 = 0;
+            for (const s of P.syms) { const m = CN[s] = new Uint8Array(bars[s].length); ids.forEach((id) => { let sg; try { sg = bt.STRATEGIES[id].signals(bars[s], bt.defaultParams(id), { index: P.index }); } catch (e) { return; } for (let i = 26; i < bars[s].length; i++) if (sg.entry[i] || sg.entry[i - 1] || sg.entry[i - 2]) m[i]++; }); if (++c18 % 20 === 0) await tick(); }
+            const buy = (r) => r.kind === 'retest' || (r.f.brk20 > 0 && r.score >= 80), base = [['điểm mua', (r) => buy(r) && r.prio >= 50], ['điểm mua và chờ vượt đỉnh', (r) => (buy(r) || r.kind === 'near') && r.prio >= 50]];
+            const V = [['từ 1 chiến lược cùng báo', (r) => CN[r.symbol][r.i] >= 1], ['từ 2 chiến lược cùng báo', (r) => CN[r.symbol][r.i] >= 2], ['điểm từ 90', (r) => r.score >= 90], ['ưu tiên từ 65', (r) => r.prio >= 65], ['cách đỉnh 1 năm dưới 5%', (r) => r.f.hi250 >= 0.95], ['KL 5 phiên trên TB', (r) => r.f.vr5 >= 1], ['GTGD từ 20 tỷ', (r) => r.f.avgValue >= 2e10], ['VN-Index trên MA100', (r) => ma[A.day(r.time)] !== false]];
+            for (const z of base) for (const c of V) {
+              const res = [0, 1].map((no) => { const a = [], b2 = [], Y = {}; for (let k = 1; k <= 8; k++) { const w = sim(EX, 0, 0, 10, { can: (r) => z[1](r) && !!c[1](r) === !no, late: 2, ord: rnd(k) }).split(' | '); a.push(parseFloat(w[0])); b2.push(parseFloat(w[1])); w[3].split(' ').forEach((x) => { const m = x.split(':'); (Y[m[0]] = Y[m[0]] || []).push(Number(m[1])); }); } return { a: a, b: b2, Y: Y }; });
+              const f = (l) => f1(mean(l)) + ' (' + f1(Math.min.apply(null, l)) + '…' + f1(Math.max.apply(null, l)) + ')', ys = Object.keys(res[0].Y).filter((y) => res[1].Y[y]), won = ys.filter((y) => mean(res[0].Y[y]) > mean(res[1].Y[y]));
+              log(z[0] + ', ' + c[0] + ' | ' + f(res[0].a) + ' | ' + f(res[0].b) + ' || ' + f(res[1].a) + ' | ' + f(res[1].b) + ' || ' + won.length + '/' + ys.length); await tick();
+            }
+            return;
+          }
           // money=13: từng tiêu chí của Mua gì ngày mai, mã từ 50 / 80 điểm (tab chỉ hiện từ T.P.minEdge), bán theo luật điểm; thêm: bỏ mã ưu tiên dưới 50.
           if (q.get('money') === '13') {
             const TM = VST.tomorrow, HT = {}, LO = 50; let c13 = 0;
