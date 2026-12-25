@@ -330,7 +330,7 @@ VST.auth.guard().then(function (ctx) {
       ['Vào lệnh', 'cuối phiên báo hay mở cửa phiên sau đều được, đừng mua ngay lúc vừa vượt đỉnh. Mã Kiểm lại mở cửa cao hơn ' + num(E.GAP * 100, 1) + '% thì bỏ, mã khác mở cửa cao hơn 1% thì đợi cuối phiên.'],
       ['Chia vốn', '5 đến 10 mã, vài mã cùng ngành cũng được.'],
       ['Mua thêm', 'chỉ khi đang lãi, đừng bình quân giá khi đang lỗ.'],
-      ['Bán', 'khi điểm dưới ' + E.SELL.score + ' hoặc lỗ hơn 7%, đừng chốt lời sớm. Trung bình giữ khoảng ' + E.SELL.held + ' phiên.'],
+      ['Bán', 'khi điểm dưới ' + E.SELL.score + ' hoặc lỗ hơn 7%, đừng chốt lời sớm. Phiên bán mở cửa cao thì bán sớm, mở cửa thấp thì đợi cuối phiên.'],
       ['Đủ mã rồi', 'cứ giữ, đừng bán để đổi sang điểm mua mới.']];
     return '<ul class="dly-use">' + use.map((x) => '<li><b>' + x[0] + ':</b> ' + esc(x[1]) + '</li>').join('') + '</ul><!--why--><p><b>Luật mua hiện nay:</b> hai điểm mua Kiểm lại và Vượt đỉnh, bỏ mã ghi Để sau và mã xếp sau. Danh mục thử theo luật này từ 2022 lãi ' + sg(E.CHEAP.two[0]) + ' mỗi năm (' + num(E.CHEAP.two[1], 1) + ' đến ' + num(E.CHEAP.two[2], 1) + '%), có lúc sụt khoảng 20%. Thử không nhìn trước, mỗi năm chỉ chọn luật từ các năm trước, vẫn được ' + sg(E.WFRULE.now) + '; mua mọi điểm mua thì ' + sg(E.WFRULE.none) + '.</p>' +
       '<p><b>Điểm mua đang thử, Rẻ, lãi tăng tốc:</b> ' + esc(E.cheapText) + ' Vì vậy mã loại này được liệt kê riêng.</p>' +
