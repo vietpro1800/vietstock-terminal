@@ -245,6 +245,7 @@ VST.auth.guard().then(function (ctx) {
     $('qt-maxpos').value = prefs.maxPositions || (MK ? 5 : 10);
     $('qt-pospct').value = prefs.positionPct || (MK ? 20 : 10);
     $('qt-rankby').value = prefs.rankBy === 'liquidity' && HAS_VOL ? 'liquidity' : 'momentum';
+    if (BY_SCORE) { syncRankBy(prefs.byScore && prefs.rankBy !== 'liquidity' && prefs.rankBy !== 'momentum'); $('qt-byscore').addEventListener('change', function () { syncRankBy(true); }); }
     const defFee = MK ? marketFee() : bt.DEFAULT_COSTS.buyFee;
     $('qt-buy-fee').value = pctOf(prefs.buyFee, defFee);
     $('qt-sell-fee').value = pctOf(prefs.sellFee, MK ? defFee : bt.DEFAULT_COSTS.sellFee);
@@ -894,6 +895,7 @@ VST.auth.guard().then(function (ctx) {
     own.forEach((s) => { out[s] = all2[s]; pr[s] = prio[s]; });
     $('qt-progress').hidden = true;
     data.scores = out;
+    data.prioRank = pr;
     if (conf.byScore === 2) data.prios = pr;
     return out;
   }
@@ -1031,9 +1033,17 @@ VST.auth.guard().then(function (ctx) {
     box.addEventListener('click', function (e) {
       const b = e.target.closest('[data-fact]');
       if (!b || state.running) return;
-      if (!$('qt-byscore').value) $('qt-byscore').value = '2';
+      if (!$('qt-byscore').value) { $('qt-byscore').value = '2'; syncRankBy(true); }
       openRanked(b.dataset.fact);
     });
+  }
+
+  // Ô "Ưu tiên khi nhiều mã": có thêm "Mã nên xem trước" khi bật Lọc theo điểm. Đo ở mode=exit&what=port&money=16: xếp theo mức tăng 20 phiên từ 2022 lãi 3,6% mỗi năm, theo độ ưu tiên 8,5%, bốc ngẫu nhiên 7,0%.
+  function syncRankBy(auto) {
+    const sel = $('qt-rankby'), on = !!$('qt-byscore').value, had = sel.querySelector('option[value="prio"]');
+    if (on && !had) sel.insertAdjacentHTML('afterbegin', '<option value="prio">Mã nên xem trước (theo điểm)</option>');
+    if (on && auto) sel.value = 'prio';
+    if (!on && had) { const was = sel.value; had.remove(); if (was === 'prio') sel.value = 'momentum'; }
   }
 
   function setRankBy(by) {
@@ -1242,7 +1252,7 @@ VST.auth.guard().then(function (ctx) {
       '): ở 30% thời gian cuối LN năm hóa <b class="' + tone(cb.m.cagr) + '">' + signedPct(cb.m.cagr) + '</b>, Sharpe ' + (cb.m.sharpe == null ? '—' : fmtNum(cb.m.sharpe, 2)) +
       ', sụt giảm tối đa −' + fmtNum((cb.m.maxDrawdown || 0) * 100, 1) + '%' + (cb.bench ? ' (' + esc(info.holdLabel) + ' ' + signedPct(cb.bench.cagr) + ')' : '') +
       '. Kết hợp nhiều chiến lược thường giảm sụt giảm so với dùng một chiến lược. ' : '';
-    const rn = conf.byScore ? { cls: conf.universe === 'all' ? 'up' : 'ref', head: 'Đang dùng luật điểm: mua mã từ 80 điểm, bán khi điểm dưới 70 hoặc lỗ ' + fmtNum(conf.stopLoss, 0) + '%.',
+    const rn = conf.byScore ? { cls: conf.universe === 'all' ? 'up' : 'ref', head: 'Đang dùng luật điểm: mua mã từ 80 điểm' + (conf.byScore === 2 ? ', bỏ mã nên để sau' : '') + ', bán khi điểm dưới 70 hoặc lỗ ' + fmtNum(conf.stopLoss, 0) + '%.',
       text: conf.universe === 'all' ? 'Đây là phạm vi hợp nhất với luật này.' : 'Phạm vi hẹp có ít mã đạt 80 điểm nên tiền hay nằm chờ, so với VN-Index dễ thua; luật này được đo trên Toàn thị trường.' }
       : !MK && VST.strategyFacts && VST.strategyFacts.rankNote(conf.universe);
     if (rn) sum = '<b class="' + rn.cls + '">' + esc(rn.head) + '</b> ' + esc(rn.text) + '<br>' + sum;
@@ -2249,6 +2259,7 @@ VST.auth.guard().then(function (ctx) {
     $('qt-mkt').value = String(c.marketMa || 0);
     $('qt-mkt-exit').value = c.marketExit ? '1' : '';
     $('qt-minvalue').value = c.minValue;
+    if (BY_SCORE) syncRankBy(false);
     $('qt-rankby').value = c.rankBy;
     state.period = c.period;
     $('qt-period').querySelectorAll('button').forEach((b) => { b.classList.toggle('active', Number(b.dataset.period) === c.period); b.setAttribute('aria-pressed', String(Number(b.dataset.period) === c.period)); });

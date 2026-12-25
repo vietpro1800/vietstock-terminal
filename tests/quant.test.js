@@ -55,6 +55,9 @@
     eq(r.length, 1); eq(r[0].entryIndex, 11); eq(r[0].exitIndex, 21); eq(r[0].reason, 'score');
     eq(q.portfolio({ symbols: ['AAA'], bars: { AAA: b } }, opt).trades[0].entryIndex, 6);
     const pr = f(60); pr[10] = 40; eq(q.portfolio({ symbols: ['AAA'], bars: { AAA: b }, scores: { AAA: sc }, prios: { AAA: pr } }, opt).trades.length, 0);
+    eq(q.normalizeConfig({ strategy: 'retest', capital: 1e8, byScore: 1, rankBy: 'prio' }).rankBy + q.normalizeConfig({ strategy: 'retest', capital: 1e8, rankBy: 'prio' }).rankBy, 'priomomentum');
+    const b2 = mk(new Array(30).fill(10)), s2 = f(85), one = { entry: flags(30, [10]), exit: flags(30, []) }, two = { symbols: ['AAA', 'BBB'], bars: { AAA: b, BBB: b2 }, scores: { AAA: s2, BBB: s2 }, prioRank: { AAA: f(30), BBB: f(90) } };
+    eq(q.portfolio(two, Object.assign({}, opt, { signals: { AAA: one, BBB: one }, rankBy: 'prio' })).trades[0].symbol, 'BBB');
     const last = f(60), drop = f(75); drop[29] = 65;
     eq(q.todaySignals({ mode: 'preset', strategy: 'retest', params: {} }, { symbols: ['AAA', 'BBB'], bars: { AAA: b, BBB: b }, scores: { AAA: last, BBB: drop } }).sell.join(), 'BBB');
     const c = q.normalizeConfig({ strategy: 'retest', universe: 'vn30', capital: 1e8, byScore: '1' }); eq(c.byScore + '|' + c.stopLoss, '1|7'); ok(/80 điểm/.test(q.describe(c)));
