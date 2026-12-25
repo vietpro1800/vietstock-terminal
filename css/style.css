@@ -7219,3 +7219,4 @@ select.crs-in { flex-basis: 92px; width: 92px; }
 .pbd-hold { margin: 8px 12px 0; padding: 6px 8px; font-size: 12px; color: var(--ssi-dim); background: var(--ssi-deep); border: 1px solid var(--ssi-line); border-radius: 4px; }
 .pbd-hold b { color: var(--ssi-strong); font-weight: 600; }
 .pbd-hold b.up { color: var(--ssi-up); } .pbd-hold b.down { color: var(--ssi-down); } .pbd-hold b.ref { color: var(--ssi-ref); }
+.pb-breadth b.up { color: var(--ssi-up); } .pb-breadth b.down { color: var(--ssi-down); } .pb-breadth b.ref { color: var(--ssi-ref); }

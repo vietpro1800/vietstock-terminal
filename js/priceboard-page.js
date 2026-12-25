@@ -28,11 +28,13 @@ VST.auth.guard().then(function (ctx) {
   const snapSrc = VST.MarketSnapshotSource ? new VST.MarketSnapshotSource() : null;
   // Thỏa thuận: tổng giao dịch thỏa thuận cả phiên theo mã (cùng lệnh gọi cả sàn), không phải bảng giá.
   const ptGroup = snapSrc ? [{ id: 'pt', name: 'Thỏa thuận', pt: true, symbols: [] }] : [];
-  const groups = [{ id: 'mine', name: 'Danh mục của tôi' }]
+  // 'held': mã đang nắm theo Nhật ký lệnh của máy này (VST.journalHolds), tab chỉ hiện khi có vị thế.
+  const groups = [{ id: 'mine', name: 'Danh mục của tôi' }, { id: 'held', name: 'Đang nắm', title: 'Mã đang nắm theo Nhật ký lệnh của máy này, kèm lãi lỗ tạm tính' }]
     .concat(cfg.groups)
     .concat(exGroups)
     .concat(ptGroup)
     .concat(VST.config.priceboard.sectors.map((s) => ({ id: 'sec-' + s.id, name: s.name, symbols: s.symbols, sector: true })));
+  const JH = VST.journalHolds;
   const groupById = {};
   groups.forEach((g) => { groupById[g.id] = g; });
 
@@ -66,6 +68,7 @@ VST.auth.guard().then(function (ctx) {
   VST.auth.mountUserBar($('user-bar'), ctx.profile, 'priceboard');
   buildIndexCards();
   buildControls();
+  renderHeldTab();
   showGroup();
   // Tên công ty (rê chuột vào mã, hộp chi tiết, gợi ý ô tìm theo tên): tải nền một lần / 7 ngày.
   if (VST.companyNames) VST.companyNames.load().then(function () { table.refreshNames(); fillSearchList(); if (state.detail) renderDetail(); }).catch(function () {});
@@ -87,7 +90,7 @@ VST.auth.guard().then(function (ctx) {
   function buildControls() {
     const tabs = groups.filter((g) => !g.sector);
     $('pb-groups').innerHTML = tabs.map((g) =>
-      '<button type="button" data-group="' + g.id + '">' + esc(g.name) + '</button>').join('');
+      '<button type="button" data-group="' + g.id + '"' + (g.title ? ' title="' + esc(g.title) + '"' : '') + (g.id === 'held' ? ' hidden' : '') + '>' + esc(g.name) + '</button>').join('');
     $('pb-groups').addEventListener('click', function (e) {
       const b = e.target.closest('button[data-group]');
       if (b) setGroup(b.dataset.group);
@@ -239,16 +242,30 @@ VST.auth.guard().then(function (ctx) {
       parts.unshift('<b>Lọc: ' + esc(VST.priceboard.QUICK[state.quick].label) + '</b> ' + (shown ? shown + '/' + all + ' mã' : 'chưa mã nào khớp trong ' + all + ' mã') +
         ' <button type="button" class="wl-undo" data-act="quick-off">Bỏ lọc</button>');
     }
+    if (state.group === 'held') {
+      const h = heldPnl();
+      if (h.known) {
+        const f = (x) => Math.abs(x).toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const sg = h.pnl > 0 ? '+' : h.pnl < 0 ? '−' : '';
+        const money = Math.abs(h.pnl) >= 1e9 ? f(h.pnl / 1e9) + ' tỷ' : f(h.pnl / 1e6) + ' tr';
+        parts.splice(1, 0, 'Lãi lỗ tạm tính <b class="' + (h.pnl > 0 ? 'up' : h.pnl < 0 ? 'down' : 'ref') + '">' + sg + money +
+          (h.base ? ' (' + sg + Math.abs(h.pnl / h.base * 100).toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%)' : '') + '</b>' +
+          (h.known < h.n ? ' <span class="dim">thiếu giá ' + (h.n - h.known) + ' mã</span>' : ''));
+      }
+    }
     el.innerHTML = parts.join(' · ');
     el.hidden = false;
   }
 
   function groupSymbols() {
     const g = groupById[state.group];
+    if (g.id === 'held') return WS.vnOnly(heldSymbols(), U && U.info);
     return g.id === 'mine' ? WS.vnOnly(state.watchlist, U && U.info) : g.symbols.slice();
   }
 
   function showGroup() {
+    // Đang nắm mà sổ không còn vị thế nào (đã bán hết / xóa sổ): về Danh mục của tôi.
+    if (state.group === 'held' && JH.get() && !WS.vnOnly(heldSymbols(), U && U.info).length) { state.group = 'mine'; renderHeldTab(); }
     renderGroupTabs();
     const g = groupById[state.group];
     $('pb-mine-note').hidden = true;
@@ -436,8 +453,33 @@ VST.auth.guard().then(function (ctx) {
   }
   // Vị thế đang nắm theo Nhật ký lệnh của máy này (giá vốn, lãi lỗ tạm tính đã trừ phí, thuế khi bán, như trang Nhật ký).
   // Chỉ nạp journal.js + backtest.js khi máy có sổ; sổ đổi ở tab khác thì dựng lại.
-  const JH = VST.journalHolds;
-  JH.onChange(() => { if ($('pb-detail').open) renderDetail(); });
+  JH.onChange(() => {
+    renderHeldTab();
+    if (state.group === 'held') showGroup();
+    if ($('pb-detail').open) renderDetail();
+  });
+  function heldSymbols() { const m = JH.get(); return m ? Object.keys(m).filter((s) => m[s].side > 0 || m[s].side < 0) : []; }
+  function renderHeldTab() {
+    const b = $('pb-groups').querySelector('button[data-group="held"]');
+    if (!b) return;
+    const n = WS.vnOnly(heldSymbols(), U && U.info).length;
+    b.hidden = !n && state.group !== 'held';
+    b.textContent = 'Đang nắm' + (n ? ' (' + n + ')' : '');
+  }
+  // Lãi lỗ tạm tính cả nhóm Đang nắm theo giá trên bảng → { pnl, base, known, n }.
+  function heldPnl() {
+    const m = JH.get() || {}, out = { pnl: 0, base: 0, known: 0, n: 0 };
+    table.symbols.forEach((s) => {
+      const p = m[s];
+      if (!p) return;
+      out.n++;
+      const d = table.detail(s), price = d && d.view.n ? d.view.n.price : null;
+      const k = JH.mark(p, price);
+      if (!k) return;
+      out.known++; out.pnl += k.pnl; out.base += p.cost * p.costs.margin;
+    });
+    return out;
+  }
   function holdHtml(s, price) {
     const map = JH.get(), p = map && map[s];
     if (!p) return '';
