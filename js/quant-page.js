@@ -1237,7 +1237,9 @@ VST.auth.guard().then(function (ctx) {
       '): ở 30% thời gian cuối LN năm hóa <b class="' + tone(cb.m.cagr) + '">' + signedPct(cb.m.cagr) + '</b>, Sharpe ' + (cb.m.sharpe == null ? '—' : fmtNum(cb.m.sharpe, 2)) +
       ', sụt giảm tối đa −' + fmtNum((cb.m.maxDrawdown || 0) * 100, 1) + '%' + (cb.bench ? ' (' + esc(info.holdLabel) + ' ' + signedPct(cb.bench.cagr) + ')' : '') +
       '. Kết hợp nhiều chiến lược thường giảm sụt giảm so với dùng một chiến lược. ' : '';
-    const rn = !MK && VST.strategyFacts && VST.strategyFacts.rankNote(conf.universe);
+    const rn = conf.byScore ? { cls: conf.universe === 'all' ? 'up' : 'ref', head: 'Đang dùng luật điểm: mua mã từ 80 điểm, bán khi điểm dưới 70 hoặc lỗ ' + fmtNum(conf.stopLoss, 0) + '%.',
+      text: conf.universe === 'all' ? 'Đây là phạm vi hợp nhất với luật này.' : 'Phạm vi hẹp có ít mã đạt 80 điểm nên tiền hay nằm chờ, so với VN-Index dễ thua; luật này được đo trên Toàn thị trường.' }
+      : !MK && VST.strategyFacts && VST.strategyFacts.rankNote(conf.universe);
     if (rn) sum = '<b class="' + rn.cls + '">' + esc(rn.head) + '</b> ' + esc(rn.text) + '<br>' + sum;
     $('qt-rank-sum').innerHTML = sum + comboHtml + '<br><span class="dim">' + esc(notes.join(' ')) + '</span>';
     const factOk = (r) => { const f = factOf(r.id); return !!f && (f.verdict === 'edge' || f.verdict === 'unsure'); };

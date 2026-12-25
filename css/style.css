@@ -1472,6 +1472,7 @@ select.input { appearance: none; padding-right: 32px;
 .qt-seg2 { grid-template-columns: 1fr 1fr; }
 .qt-seg3 { grid-template-columns: repeat(3, 1fr); }
 .qt-seg2 button, .qt-seg3 button { min-height: 40px; padding: 0 6px; }
+.qt-seg3 button { padding: 0 2px; white-space: nowrap; }
 .qt-templates { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
 .qt-tpl {
   display: grid; align-content: start; gap: 4px; min-height: 64px; padding: 10px; text-align: left; cursor: pointer; /* mô tả nằm ngay dưới tên, không trôi xuống giữa thẻ ngắn */
