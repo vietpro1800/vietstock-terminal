@@ -7359,3 +7359,5 @@ html.srv-open, html.srv-open body { overflow: hidden; }
 .alw-lv { margin-top: 6px; }
 .alw-panel .alw-lv .chip { min-height: 30px; padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--text); font-size: var(--fs-xs); }
 .alw-panel .alw-lv .chip:hover { border-color: var(--accent); color: var(--accent); }
+.shell-bell-foot { margin: 8px 0 0 !important; padding-top: 8px; border-top: 1px solid var(--border); text-align: right; }
+.shell-bell-link { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: var(--fs-sm); text-decoration: underline; cursor: pointer; }

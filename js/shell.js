@@ -20,7 +20,9 @@
   let current = null;
   const mk = loadMarket(); // thị trường đang chọn trên thanh trên cùng + trang mở gần nhất của từng thị trường
 
-  VST.shell = { open: open, palette: openPalette, help: openHelp, tab: openTab, split: toggleSplit, market: marketByIndex, toast: function (t) { toast(t); } };
+  VST.shell = { open: open, palette: openPalette, help: openHelp, tab: openTab, split: toggleSplit, market: marketByIndex, toast: function (t) { toast(t); },
+    // Trang Cảnh báo giá của thị trường đang chọn (nút chuông dùng); trả false nếu tài khoản không xem được trang đó.
+    alerts: function () { const al = ALERTS_BY_MARKET[mk.market] || ALERTS_BY_MARKET.vn; if (!isAllowed(al.page)) return false; open(al.page, '?tab=signals'); return true; } };
 
   // Đồng hồ chuẩn (js/clock.js): đo độ lệch giờ máy so với máy chủ web ngay khi vào và mỗi lần kiểm phiên bản;
   // trang con nhận độ lệch mới qua sự kiện storage.
