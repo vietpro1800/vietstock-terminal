@@ -295,7 +295,7 @@ VST.auth.guard().then(function (ctx) {
   function ledSplit(l, avg) {
     const c = l.filter((x) => x.kind === 'cheap'), a = l.filter((x) => !x.late), b = l.filter((x) => x.late), v = l.filter((x) => x.t >= E.LIVE), one = (k) => '<b>' + pct(avg(k, 'ret')) + '</b>';
     return (a.length && b.length ? ' Bỏ mã Để sau: ' + a.length + ' lần, trung bình ' + one(a) + '; riêng mã Để sau: ' + b.length + ' lần, ' + one(b) + '.' : '') +
-      (c.length ? ' Riêng điểm mua ' + esc(E.KINDS.cheap.short) + ': ' + c.length + ' lần, ' + one(c) + '; loại này tính theo P/E cuối tháng trước và lãi quý đã qua hạn công bố lúc đó.' : '') +
+      (c.length ? ' Riêng điểm mua ' + esc(E.KINDS.cheap.short) + ': ' + c.length + ' lần, ' + one(c) + ', cả rổ cùng lúc ' + pct(avg(c, 'mkt')) + '; loại này tính theo P/E cuối tháng trước và lãi quý đã qua hạn công bố lúc đó.' : '') +
       (v.length === l.length ? ' Tất cả đều báo sau khi chốt luật ngày 26/12/2026.' : v.length ? ' Từ khi chốt luật ngày 26/12/2026: ' + v.length + ' lần, trung bình ' + one(v) + ', cả rổ ' + pct(avg(v, 'mkt')) + '. Đây mới là kết quả đáng tin nhất, vì luật không được chỉnh theo các phiên này.'
         : ' Luật chốt ngày 26/12/2026, nên các phiên sau ngày đó mới là phép thử thật; chưa có lần nào.');
   }

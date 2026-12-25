@@ -153,7 +153,7 @@
     out.peers.sort(function (a, c) { return c.score - a.score; });
 
     out.strategies = STRATS.map(function (id) { return stateOf(id, b, { index: o.index }); }).filter(Boolean);
-    o.pn.days.forEach(function (d, k) { const x = o.pn.at.get(d).get(o.sym); if (x) out.history.push([k, x.score, x.kind]); });
+    o.pn.days.forEach(function (d, k) { const x = o.pn.at.get(d).get(o.sym); if (x) out.history.push([k, x.score, k === o.pn.days.length - 1 ? r.kind : x.kind]); });
     return out;
   }
 
