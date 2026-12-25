@@ -122,6 +122,7 @@ test('nearText: khả năng thành điểm mua theo khoảng cách, nhóm để 
 
 test('Luật bán: điểm dưới 70 hoặc lỗ hơn 7%', () => {
   ok(/59% số lần phải bán trong 5 phiên/.test(E.nearSellText) && /4,3%/.test(E.nearSellText));
+  ok(/4,0 đến 4,5%/.test(E.pyrText) && E.PYR.full[1] === E.TAKE.none[1]);
   ok(/chốt 6% thì lỗ 1,4%/.test(E.takeText) && E.TAKE.t6[1] === -1.4 && E.TAKE.none[1] === E.SWAP.none[1]);
   eq(E.sellNear(73, 0.1), 'điểm 73'); eq(E.sellNear(90, -0.056), 'lỗ 5,6%'); eq(E.sellNear(75, -0.04), ''); eq(E.sellNear(60, -0.06), ''); eq(E.sellNear(null, null), '');
   eq(E.sellCheck(69, 0.1), { sell: true, why: 'điểm 69, dưới 70' }); eq(E.sellCheck(70, -0.07), { sell: false, why: '' });
