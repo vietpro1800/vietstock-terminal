@@ -518,17 +518,8 @@ VST.auth.guard().then(function (ctx) {
   // Ngày thêm mã vào Danh mục theo dõi (js/watch-store.js since) → giá mốc: đóng cửa phiên trước ngày thêm; thêm sau 15:00 hoặc
   // ngày nghỉ thì lấy đóng cửa phiên gần nhất tới ngày đó. Không rõ ngày (mã có từ trước khi có tính năng) → null.
   function sinceBase(s, bars) {
-    const WS = VST.watchStore, m = WS && WS.since ? WS.since() : null, t = m && m[s];
-    if (!(t > 0) || !bars || !bars.length) return null;
-    const vd = (sec) => Math.floor((sec + 7 * 3600) / 86400), sec = t / 1000, D = vd(sec), after = (sec + 7 * 3600) % 86400 >= 15 * 3600;
-    for (let i = bars.length - 1; i >= 0; i--) {
-      const d = vd(bars[i].time);
-      if (d < D || (after && d === D)) {
-        const dt = new Date((sec + 7 * 3600) * 1000);
-        return { close: bars[i].close, label: String(dt.getUTCDate()).padStart(2, '0') + '/' + String(dt.getUTCMonth() + 1).padStart(2, '0') };
-      }
-    }
-    return null;
+    const WS = VST.watchStore, m = WS && WS.since ? WS.since() : null;
+    return m && WS.sinceRef ? WS.sinceRef(m[s], bars) : null;
   }
   function renderDetailPerf(s) {
     const d = $('pb-detail'), el = d.dataset.sym === s ? d.querySelector('.pbd-perf') : null;

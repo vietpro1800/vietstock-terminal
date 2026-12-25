@@ -102,10 +102,14 @@ window.VST = window.VST || {};
       if (!WS || !this.symbol || !WS.isVn(this.symbol, VST.universe && VST.universe.info)) { b.hidden = true; return; }
       const l = WS.list(), on = l.indexOf(this.symbol) >= 0, full = !on && !WS.hasRoom(l);
       b.hidden = false;
-      b.textContent = on ? '★ Đang theo dõi' : full ? 'Danh mục đã đủ ' + WS.MAX + ' mã' : '+ Theo dõi';
+      // Đang theo dõi và biết ngày thêm: kèm % giá đi từ lúc theo dõi (giá nến ngày mới nhất).
+      const ref = on && WS.since && WS.sinceRef && this.bars && this.bars.length ? WS.sinceRef(WS.since()[this.symbol], this.bars) : null;
+      const last = ref ? this.bars[this.bars.length - 1].close : 0, g = ref ? (last / ref.close - 1) * 100 : 0;
+      const gt = ref ? (g > 0 ? '+' : g < 0 ? '−' : '') + Math.abs(g).toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%' : '';
+      b.textContent = on ? '★ Đang theo dõi' + (ref ? ' · ' + gt : '') : full ? 'Danh mục đã đủ ' + WS.MAX + ' mã' : '+ Theo dõi';
       b.disabled = full;
       b.setAttribute('aria-pressed', String(on));
-      b.title = on ? 'Bấm để bỏ ' + this.symbol + ' khỏi Danh mục theo dõi' : 'Thêm ' + this.symbol + ' lên đầu Danh mục theo dõi (Bảng giá, Đồ thị kỹ thuật)';
+      b.title = on ? (ref ? 'Theo dõi từ ' + ref.label + ', giá đã đi ' + gt + '. ' : '') + 'Bấm để bỏ ' + this.symbol + ' khỏi Danh mục theo dõi' : 'Thêm ' + this.symbol + ' lên đầu Danh mục theo dõi (Bảng giá, Đồ thị kỹ thuật)';
     }
     toggleWatch() {
       const WS = VST.watchStore, s = this.symbol;
@@ -211,6 +215,7 @@ window.VST = window.VST || {};
         this.o.onStatus('error', 'Lỗi tải ' + sym);
       }
       this.renderAll();
+      this.renderWatchBtn();
       if (this.patCard) this.patCard.setBars(sym, this.bars);
       if (this.fgCard) this.fgCard.setSeries(sym, this.bars, this.index && this.index.bars, sym === idx);
       if (this.o.snow) this.o.snow.rerender();
