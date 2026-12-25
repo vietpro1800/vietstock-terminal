@@ -465,6 +465,45 @@ VST.auth.guard().then(function (ctx) {
   // Hiệu suất của mã trong hộp chi tiết: % 1 tuần / 1 tháng / 3 tháng / 1 năm và đỉnh, đáy 52 tuần (nến ngày ~1 năm, giữ 10 phút theo mã).
   // Giá hiện tại lấy từ bảng (realtime) nên số tự đúng khi giá đổi; chỉ tải lại nến khi mở mã khác.
   const perfs = {};
+  // Mã cùng ngành trong hộp chi tiết: tối đa 24 mã cùng ngành (VST.universe, HOSE trước), lấy nến ngày, hiện 6 mã GTGD TB 20 phiên lớn nhất
+  // kèm % phiên gần nhất. Dữ liệu giữ 5 phút mỗi ngành.
+  const peerCache = {};
+  function industryOf(s) {
+    const U = VST.universe;
+    if (!U || !U.sectors) return null;
+    for (const sec of U.sectors) for (const ind of sec.industries) {
+      const all = ['hose', 'hnx', 'upcom'].reduce((a, ex) => a.concat(ind[ex] ? ind[ex].split(' ') : []), []);
+      if (all.indexOf(s) >= 0) return { name: ind.name, syms: all };
+    }
+    return null;
+  }
+  async function loadPeers(s) {
+    const ind = industryOf(s);
+    const el = () => { const d = $('pb-detail'); return d.dataset.sym === s ? d.querySelector('.pbd-peers') : null; };
+    if (!ind || ind.syms.length < 2) { if (el()) el().innerHTML = ''; return; }
+    let hit = peerCache[ind.name];
+    if (!hit || Date.now() - hit.at > 300000) {
+      const want = ind.syms.slice(0, 25);
+      let res = {};
+      try { res = await source.getHistoryBatch(want, { label: 'Ngày', resolution: 'D', days: 40 }); } catch (e) { res = {}; }
+      const rows = want.map((x) => {
+        const b = res[x] && res[x].bars;
+        if (!b || b.length < 2) return null;
+        const tail = b.slice(-21, -1), val = tail.reduce((a, k) => a + k.close * k.volume, 0) / (tail.length || 1);
+        return { sym: x, pct: b[b.length - 1].close / b[b.length - 2].close - 1, val: val };
+      }).filter(Boolean);
+      hit = peerCache[ind.name] = { at: Date.now(), rows: rows };
+    }
+    const box = el();
+    if (!box) return;
+    const top = hit.rows.filter((r) => r.sym !== s).sort((a, b) => b.val - a.val).slice(0, 6);
+    if (!top.length) { box.innerHTML = ''; return; }
+    const avg = hit.rows.reduce((a, r) => a + r.pct, 0) / hit.rows.length;
+    const pc = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v * 100).toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%';
+    const cl = (v) => (v > 0.0005 ? 'up' : v < -0.0005 ? 'down' : 'ref');
+    box.innerHTML = '<p class="pbd-peers-h">Cùng ngành ' + esc(ind.name) + ' <span class="dim">· TB ' + hit.rows.length + ' mã <b class="' + cl(avg) + '">' + pc(avg) + '</b> phiên gần nhất</span></p>' +
+      '<div class="pbd-peers-row">' + top.map((r) => '<button type="button" class="pbd-peer" data-peer="' + esc(r.sym) + '" title="Xem ' + esc(r.sym) + '"><b>' + esc(r.sym) + '</b> <span class="' + cl(r.pct) + '">' + pc(r.pct) + '</span></button>').join('') + '</div>';
+  }
   async function loadDetailPerf(s) {
     const hit = perfs[s];
     let bars = hit && Date.now() - hit.at < 600000 ? hit.bars : null;
@@ -649,7 +688,7 @@ VST.auth.guard().then(function (ctx) {
       d.innerHTML = '<div class="pbd-live"></div>' +
         '<div class="pbd-spark"><p class="pbd-spark-h">Diễn biến phiên gần nhất <span class="dim">· nến 5 phút, nét đứt là giá tham chiếu</span></p>' +
         '<div class="pb-ix-chart pbd-chart"><span class="dim">Đang tải diễn biến trong phiên…</span></div></div>' +
-        '<div class="pbd-perf" aria-live="off"></div>' + alertForm() +
+        '<div class="pbd-perf" aria-live="off"></div><div class="pbd-peers" aria-live="off"></div>' + alertForm() +
         '<div class="pbd-actions"><button type="button" class="btn btn-sm btn-primary" data-act="chart">Đồ thị kỹ thuật</button>' +
         '<button type="button" class="btn btn-sm" data-act="overview">Tổng quan mã</button>' +
         '<button type="button" class="btn btn-sm" data-act="log" data-side="B" title="Mở Nhật ký lệnh, điền sẵn mã và giá đang khớp">Ghi lệnh mua</button>' +
@@ -658,6 +697,7 @@ VST.auth.guard().then(function (ctx) {
       renderDetailAlerts();
       loadDetailSpark(s);
       loadDetailPerf(s);
+      loadPeers(s);
     }
     if (perfs[s]) renderDetailPerf(s);
     const pinBtn = d.querySelector('[data-act="pin"]'), full = !pinned && !WS.hasRoom(state.watchlist);
@@ -749,6 +789,12 @@ VST.auth.guard().then(function (ctx) {
     const d = $('pb-detail');
     d.addEventListener('click', function (e) {
       if (e.target === d) { d.close(); return; }
+      const pr = e.target.closest('[data-peer]');
+      if (pr) {
+        const ps = pr.dataset.peer;
+        if (table.detail(ps)) openDetail(ps); else { d.close(); VST.nav.open('overview.html?symbol=' + encodeURIComponent(ps)); }
+        return;
+      }
       const b = e.target.closest('[data-act]');
       if (!b) return;
       const s = state.detail;
