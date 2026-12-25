@@ -43,4 +43,14 @@ test('mã đang nắm: bảng vị thế, tổng lãi lỗ, nhận xét dưới 
   assert.ok(h.includes('Vị thế đang nắm') && (h.match(/class="wh"/g) || []).length === 2 && !bad.test(h));
   assert.ok(!W.render(W.build({ items: S.items.slice(0, 4), index: S.index })).includes('Vị thế đang nắm'));
 });
+test('từ lúc theo dõi: bảng xếp theo % và câu nhận xét', () => {
+  const it = S.items.slice(0, 4).map((x) => Object.assign({}, x)), last = (x) => x.bars[x.bars.length - 1].close;
+  it[0].since = { close: last(it[0]) / 1.2, label: '01/12' };
+  it[2].since = { close: last(it[2]) / 0.9, label: '10/12' };
+  const r = W.build({ items: it, index: S.index }), h = W.render(r);
+  assert.deepStrictEqual(r.since.map((x) => x.symbol), [it[0].symbol, it[2].symbol]);
+  assert.ok(r.text.includes('So với giá lúc đưa vào danh mục, 1/2 mã đang cao hơn, tốt nhất ' + it[0].symbol + ' +20,0%, kém nhất ' + it[2].symbol + ' −10,0%.'), r.text);
+  assert.ok(h.includes('Từ lúc theo dõi') && h.includes('01/12') && !bad.test(h));
+  assert.ok(!W.render(W.build({ items: S.items.slice(0, 4), index: S.index })).includes('Từ lúc theo dõi'));
+});
 console.log(n + ' kiểm thử đạt');

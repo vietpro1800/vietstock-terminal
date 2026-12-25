@@ -186,10 +186,11 @@ VST.auth.guard().then(function (ctx) {
         const m = JH.mark(p, bars[bars.length - 1].close);
         return m ? { qty: p.qty, avg: p.avgFee, stop: p.stop || null, target: p.target || null, pnl: m.pnl, pct: m.pct } : null;
       };
+      const WS = VST.watchStore, sm = WS && WS.since ? WS.since() : {}, sinceOf = (s, bars) => (WS && WS.sinceRef ? WS.sinceRef(sm[s], bars) : null);
       const want = list.slice(0, 30), res = await source.getHistoryBatch(['VNINDEX'].concat(want), { label: 'Ngày', resolution: 'D', days: 550 });
       const ix = res.VNINDEX && res.VNINDEX.bars, items = want.filter((s) => res[s] && res[s].bars && res[s].bars.length);
       if (!items.length) throw new Error('Không tải được giá của danh mục. Kiểm tra mạng rồi thử lại.');
-      return { items: items.map((s) => ({ symbol: s, exchange: info[s].exchange, industry: info[s].sector, bars: res[s].bars, hold: holdOf(s, res[s].bars) })).concat(list.slice(30).map((s) => ({ symbol: s }))), index: ix, missing: want.filter((s) => items.indexOf(s) < 0), created: Math.floor(Date.now() / 1000) };
+      return { items: items.map((s) => ({ symbol: s, exchange: info[s].exchange, industry: info[s].sector, bars: res[s].bars, hold: holdOf(s, res[s].bars), since: sinceOf(s, res[s].bars) })).concat(list.slice(30).map((s) => ({ symbol: s }))), index: ix, missing: want.filter((s) => items.indexOf(s) < 0), created: Math.floor(Date.now() / 1000) };
     }, { script: 'watch-report.js', api: 'watchReport', file: 'DanhMuc', empty: 'Các mã trong danh mục chưa đủ 60 phiên giao dịch.' });
   });
   if ($('ov-s-alert')) $('ov-s-alert').addEventListener('click', function () { if (state.symbol && VST.symMenu && VST.symMenu.openAlert) VST.symMenu.openAlert(state.symbol); });
