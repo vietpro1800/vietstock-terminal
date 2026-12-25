@@ -1,4 +1,4 @@
-// Nghiên cứu điểm mua trên giá thật (nạp cùng tests/strategy-audit.html, chế độ feat | model | rule | score | cond | edge | short | wf | entry | mkt | dip | scan | persist | lab | sig). Không nạp ở trang nào của web.
+// Nghiên cứu điểm mua trên giá thật (nạp cùng tests/strategy-audit.html, chế độ feat | model | rule | score | cond | edge | short | wf | entry | mkt | dip | scan | persist | lab | sig | exit). Không nạp ở trang nào của web.
 // feat: mỗi đặc điểm của mã cuối phiên i xếp hạng trong ngày, chia 10 nhóm, đo mức hơn rổ sau N phiên (mua mở cửa phiên sau) ở hai giai đoạn.
 // model: hồi quy ridge trên thứ hạng trong ngày, học các năm trước rồi chấm năm sau (không nhìn trước), xem top K mỗi phiên lãi thật bao nhiêu.
 (function (root) {
@@ -749,6 +749,34 @@
     [0, 1, 2, 3].forEach((k) => { const l = B[k] || [], a = l.filter((v) => v[0] < opts.cut), b = l.filter((v) => v[0] >= opts.cut); log(nm[k] + ' | ' + a.length + ' ' + pc(mean(a.map((v) => v[1]))) + ' | ' + b.length + ' ' + pc(mean(b.map((v) => v[1]))) + ' | ' + yrs(l)); });
     const g = [0, 0, 0, 0]; Object.keys(by).forEach((id) => { const f = (l, z) => { const m = l.filter((v) => (v[0] >= opts.cut) === z); return m.length >= 30 ? mean(m.map((v) => v[1])) : null; }; [false, true].forEach((z, i) => { const h = f(by[id][0], z), w = f(by[id][2].concat(by[id][3]), z); if (h != null && w != null) { g[i * 2 + 1]++; if (h > w) g[i * 2]++; } }); });
     log('số chiến lược có tín hiệu ở mã ≥ 80 tốt hơn ở mã < 50: ' + g[0] + '/' + g[1] + ' (trước mốc), ' + g[2] + '/' + g[3] + ' (từ mốc)');
+  };
+  // Mua ở điểm Kiểm lại rồi bán khi nào: so các cách bán (tín hiệu bán theo giá đóng cửa, bán giá mở cửa phiên sau, sớm nhất từ T+2), phí 0,6% cả vòng.
+  M.exit = async function (P, opts, log, tick, q) {
+    const E = VST.edge, bars = {}, kind = (q && q.get('kind')) || 'retest'; P.syms.forEach((s) => { bars[s] = P.S[s].bars; });
+    const pn = E.panel({ symbols: P.syms, bars: bars }, (s) => P.S[s].sector, { sessions: 5000 }), MAX = 120; await tick();
+    const sma = (b, n) => { const o = new Float64Array(b.length); let t = 0; for (let i = 0; i < b.length; i++) { t += b[i].close; if (i >= n) t -= b[i - n].close; o[i] = i >= n - 1 ? t / n : NaN; } return o; };
+    const X = { 'giữ 10 phiên': (c) => c.h >= 9, 'giữ 20 phiên': (c) => c.h >= 19, 'giữ 40 phiên': (c) => c.h >= 39, 'giữ 60 phiên': (c) => c.h >= 59, 'điểm dưới 80': (c) => c.sc != null && c.sc < 80, 'điểm dưới 50': (c) => c.sc != null && c.sc < 50, 'điểm dưới 20': (c) => c.sc != null && c.sc < 20,
+      'thủng MA20': (c) => c.p < c.m20, 'thủng MA50': (c) => c.p < c.m50, 'thủng đáy 10 phiên': (c) => c.p < c.lo10, 'lùi 7% từ đỉnh sau mua': (c) => c.p < c.top * 0.93, 'lùi 12% từ đỉnh sau mua': (c) => c.p < c.top * 0.88,
+      'lỗ 7% hoặc giữ 40': (c) => c.p < c.e * 0.93 || c.h >= 39, 'lỗ 5% hoặc giữ 20': (c) => c.p < c.e * 0.95 || c.h >= 19, 'lãi 10% / lỗ 5% / giữ 20': (c) => c.p > c.e * 1.1 || c.p < c.e * 0.95 || c.h >= 19, 'điểm dưới 50 hoặc lỗ 7%': (c) => (c.sc != null && c.sc < 50) || c.p < c.e * 0.93, 'điểm dưới 20 hoặc thủng MA50': (c) => (c.sc != null && c.sc < 20) || c.p < c.m50 };
+    const names = Object.keys(X), R = {}; names.forEach((n) => { R[n] = []; }); const cache = {}; let c = 0;
+    const scoreAt = (s, t) => { const m = pn.at.get(E.vnDay(t)), r = m && m.get(s); return r ? r.score : null; };
+    for (const d of pn.days) {
+      for (const r of pn.at.get(d).values()) {
+        if (r.kind !== kind || r.time < opts.from) continue; const x = P.S[r.symbol], b = x.bars, k = r.i + 1; if (k + 3 >= b.length || b[k].open >= b[k - 1].close * (1 + A.band(x.ex, b[k].time)) * 0.995) continue;
+        const z = cache[r.symbol] || (cache[r.symbol] = { m20: sma(b, 20), m50: sma(b, 50) }), left = new Set(names), o = P.O.get(A.day(b[k].time)); if (!o) continue; let top = b[k].open, bad = false;
+        for (let j = k; j < b.length - 1 && left.size && j - k < MAX; j++) {
+          if (Math.abs(b[j].close / b[j - 1].close - 1) > 0.25) { bad = true; break; } top = Math.max(top, b[j].close);
+          let lo = Infinity; for (let u = Math.max(0, j - 10); u < j; u++) lo = Math.min(lo, b[u].close);
+          const st = { h: j - k + 1, p: b[j].close, e: b[k].open, top: top, m20: z.m20[j], m50: z.m50[j], lo10: lo, sc: scoreAt(r.symbol, b[j].time) };
+          left.forEach((n) => { if (j < k + 2) return; if (!X[n](st) && j - k < MAX - 1) return; const m = j + 1, e2 = P.O.get(A.day(b[m].time)); left.delete(n); if (!e2) return; const g = b[m].open / b[k].open - 1; R[n].push([b[k].time, g - (e2 / o - 1), g - 0.006, m - k]); });
+        }
+        if (bad) continue;
+      }
+      if (++c % 100 === 0) await tick();
+    }
+    const yr = (l) => { const o = {}; l.forEach((v) => { const y = new Date(v[0] * 1000).getUTCFullYear(); (o[y] = o[y] || []).push(v[1]); }); const w = Object.keys(o); return w.filter((y) => mean(o[y]) > 0).length + '/' + w.length; };
+    log('cách bán: số lệnh, thắng, lãi thật TB, hơn mức chung, giữ TB (phiên), hơn mức chung mỗi 10 phiên giữ | từ 2022 | số năm hơn mức chung');
+    names.forEach((n) => { const f = (l) => (l.length ? l.length + ' ' + Math.round(l.filter((v) => v[2] > 0).length / l.length * 100) + '% ' + pc(mean(l.map((v) => v[2]))) + ' a' + pc(mean(l.map((v) => v[1]))) + ' g' + f1(mean(l.map((v) => v[3]))) + ' /' + pc(mean(l.map((v) => v[1])) / mean(l.map((v) => v[3])) * 10) : '0'); log(n + ' | ' + f(R[n].filter((v) => v[0] < opts.cut)) + ' | ' + f(R[n].filter((v) => v[0] >= opts.cut)) + ' | ' + yr(R[n])); });
   };
   A.scoreOf = scoreOf;
 })(typeof window !== 'undefined' ? window : globalThis);
