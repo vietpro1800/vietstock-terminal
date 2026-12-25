@@ -1,4 +1,4 @@
-// Nghiên cứu điểm mua trên giá thật (nạp cùng tests/strategy-audit.html, chế độ feat | model | rule). Không nạp ở trang nào của web.
+// Nghiên cứu điểm mua trên giá thật (nạp cùng tests/strategy-audit.html, chế độ feat | model | rule | score | cond | edge | short | wf). Không nạp ở trang nào của web.
 // feat: mỗi đặc điểm của mã cuối phiên i xếp hạng trong ngày, chia 10 nhóm, đo mức hơn rổ sau N phiên (mua mở cửa phiên sau) ở hai giai đoạn.
 // model: hồi quy ridge trên thứ hạng trong ngày, học các năm trước rồi chấm năm sau (không nhìn trước), xem top K mỗi phiên lãi thật bao nhiêu.
 (function (root) {
@@ -318,6 +318,109 @@
       });
       log(k + ' | ' + s.join(' | ') + ' | ' + Object.keys(yr).filter((y) => mean(yr[y]) > 0).length + '/' + Object.keys(yr).length);
     });
+  };
+  // Điểm mua hợp với giữ vài phiên: chia điểm mua của VST.edge theo từng điều kiện phụ, đo sau 3 / 5 / 10 phiên. Mỗi ô: hơn mức chung | lãi thật sau phí 0,6%.
+  M.short = async function (P, opts, log, tick) {
+    const E = VST.edge, H = [2, 4, 9], bars = {}; P.syms.forEach((s) => { bars[s] = P.S[s].bars; });
+    const pn = E.panel({ symbols: P.syms, bars: bars }, (s) => P.S[s].sector, { sessions: 5000 });
+    await tick();
+    const ix = new Map(); P.index.forEach((b, i) => { if (i >= 100) { let m = 0; for (let j = i - 99; j <= i; j++) m += P.index[j].close; let m20 = 0; for (let j = i - 19; j <= i; j++) m20 += P.index[j].close; ix.set(E.vnDay(b.time), { a: b.close > m / 100, a20: b.close > m20 / 20, r1: b.close / P.index[i - 1].close - 1, r5: b.close / P.index[i - 5].close - 1 }); } });
+    const G = {}, put = (k, d, v) => { (G[k] = G[k] || []).push([d, v]); };
+    const streak = new Map(), sig = {}; let lost = 0, tot = 0;
+    for (const d of pn.days) {
+      const rows = Array.from(pn.at.get(d).values()), I = ix.get(d);
+      const up = rows.filter((r) => r.f.r1 > 0).length / rows.length, hi = rows.filter((r) => r.f.hi60 >= 0.97).length / rows.length;
+      const sec = {}; rows.forEach((r) => { if (isFinite(r.f.sec5)) sec[r.sector] = r.f.sec5; }); const sr = Object.keys(sec).sort((a, b) => sec[b] - sec[a]);
+      const buys = rows.filter((r) => r.kind === 'retest' || r.kind === 'base'), now = new Map();
+      buys.forEach((r) => now.set(r.symbol, (streak.get(r.symbol) || 0) + 1));
+      streak.clear(); now.forEach((v, k) => streak.set(k, v));
+      if (d * 86400 < opts.from) continue;
+      rows.forEach((r) => {
+        const x = P.S[r.symbol], b = x.bars, f = r.f, k = r.i + 1, buy = r.kind === 'retest' || r.kind === 'base';
+        const dip = r.score >= 80 && f.r3 <= -0.04, tight = r.score >= 80;
+        if (!buy && !dip && !tight) return;
+        if (buy) { tot++; if (k + 9 >= b.length && b[b.length - 1].time < P.index[P.index.length - 20].time) lost++; (sig[r.symbol] = sig[r.symbol] || []).push([r.i, r.kind, I]); }
+        const ex = H.map((h) => A.forward(P, x, r.i, h)); if (ex[2] == null) return;
+        const v = [ex, H.map((h) => b[k + h].close / b[k].open - 1.006)], q = (n) => put(n, d, v);
+        if (dip) q('điểm≥80 và 3 phiên giảm ≥4%'); if (r.score >= 80 && f.r3 <= -0.06) q('điểm≥80 và 3 phiên giảm ≥6%');
+        if (r.score >= 80 && f.r1 <= -0.03) q('điểm≥80 và phiên giảm ≥3%');
+        if (r.score >= 95) q('điểm≥95, không cần điểm mua');
+        if (!buy) return;
+        const gap = b[k].open / b[k - 1].close - 1, st = now.get(r.symbol), n = buys.length;
+        q('0 mọi điểm mua'); q('1 ' + r.kind);
+        q('2 phiên liền ' + (st >= 6 ? '6+' : st >= 3 ? '3-5' : st));
+        q('3 điểm ' + (r.score >= 95 ? '95+' : r.score >= 90 ? '90-94' : '80-89'));
+        q('4 lùi ' + (f.brk20 > 0 ? 'a vượt' : f.brk20 > -0.01 ? 'b 0-1%' : f.brk20 > -0.02 ? 'c 1-2%' : f.brk20 > -0.04 ? 'd 2-4%' : 'e 4-6%'));
+        q('5 phiên tín hiệu ' + (f.r1 <= -0.02 ? 'a giảm>2' : f.r1 < 0 ? 'b giảm' : f.r1 < 0.01 ? 'c 0-1' : f.r1 < 0.03 ? 'd 1-3' : 'e >3'));
+        q('6 KL phiên ' + (f.vr1 < 0.6 ? 'a <0,6' : f.vr1 < 1 ? 'b <1' : f.vr1 < 1.5 ? 'c <1,5' : 'd >1,5'));
+        q('7 mở cửa sau ' + (gap <= -0.01 ? 'a thấp≥1' : gap < 0 ? 'b thấp' : gap <= 0.005 ? 'c 0-0,5' : gap <= 0.015 ? 'd 0,5-1,5' : 'e cao>1,5'));
+        if (I) { q('8 VN-Index ' + (I.a ? 'trên' : 'dưới') + ' MA100'); q('8b VN-Index ' + (I.a ? 'trên' : 'dưới') + ' MA100, ' + (I.a20 ? 'trên' : 'dưới') + ' MA20'); q('9 VN-Index phiên ' + (I.r1 < -0.01 ? 'a giảm>1' : I.r1 < 0 ? 'b giảm' : I.r1 < 0.01 ? 'c tăng' : 'd tăng>1')); q('9b VN-Index 5 phiên ' + (I.r5 < -0.03 ? 'a giảm>3' : I.r5 < 0 ? 'b giảm' : I.r5 < 0.03 ? 'c tăng' : 'd tăng>3')); }
+        q('A mã sát đỉnh 60 phiên ' + (hi < 0.1 ? 'a <10%' : hi < 0.2 ? 'b <20%' : hi < 0.35 ? 'c <35%' : 'd >35%'));
+        q('B số điểm mua ' + (n <= 3 ? 'a ≤3' : n <= 8 ? 'b ≤8' : n <= 15 ? 'c ≤15' : 'd >15'));
+        const sk = sr.indexOf(r.sector); if (sk >= 0) q('C ngành ' + (sk < sr.length / 3 ? 'a mạnh' : sk < sr.length * 2 / 3 ? 'b giữa' : 'c yếu'));
+        q('D thứ ' + (new Date(d * 86400000).getUTCDay() + 1)); q('E dao động ' + (f.atr < 0.015 ? 'a <1,5%' : f.atr < 0.025 ? 'b <2,5%' : 'c >2,5%'));
+        q('F GTGD ' + (f.avgValue < 2e10 ? 'a <20 tỷ' : f.avgValue < 1e11 ? 'b <100' : 'c >100'));
+      });
+      if (d % 40 === 0) await tick();
+    }
+    const cutD = opts.cut / 86400;
+    log('Điểm mua bị bỏ vì mã ngừng giao dịch trong 10 phiên sau: ' + lost + '/' + tot + '; mã không còn trên web hiện nay: ' + P.syms.filter((s) => !VST.universe.info[s]).length + '/' + P.syms.length);
+    log('ô: số lần, hơn mức chung 3/5/10 (t của 5 phiên), lãi thật sau phí 3/5/10, tỷ lệ lãi sau 5 phiên | nửa sau | số năm hơn (5 phiên)');
+    Object.keys(G).sort().forEach((k) => {
+      const yr = {}, out = [0, 1].map((p) => {
+        const l = G[k].filter((q) => (q[0] >= cutD ? 1 : 0) === p), w = new Map(); if (!l.length) return '0';
+        l.forEach((q) => { const z = Math.floor((q[0] + 3) / 7); if (!w.has(z)) w.set(z, []); w.get(z).push(q[1][0][1]); const y = new Date(q[0] * 86400000).getUTCFullYear(); (yr[y] = yr[y] || []).push(q[1][0][1]); });
+        const m = (z) => H.map((_, i) => pc(mean(l.map((q) => q[1][z][i]).filter((v) => v != null)))).join('/');
+        return l.length + ' ' + m(0) + ' t' + f1(A.tstat(Array.from(w.values()).map(mean))) + ' » ' + m(1) + ' ' + Math.round(100 * l.filter((q) => q[1][1][1] > 0).length / l.length) + '%';
+      });
+      log(k + ' | ' + out.join(' | ') + ' | ' + Object.keys(yr).filter((y) => mean(yr[y]) > 0).length + '/' + Object.keys(yr).length);
+    });
+    await tick();
+    log('Luật thoát (lệnh thật, sau phí): số lệnh, thắng, lãi TB, PF, hơn mức chung, t, phiên giữ, năm hơn');
+    [['mọi điểm mua', () => true], ['VN-Index trên MA100', (q) => q[2] && q[2].a]].forEach((g) => {
+      [[6, 3, 3], [8, 4, 5], [0, 5, 5], [0, 0, 5], [0, 5, 10], [0, 0, 10], [0, 7, 20], [0, 0, 20], [15, 7, 20], [0, 7, 40]].forEach((e) => {
+        let all = [];
+        P.syms.forEach((s) => { if (!sig[s]) return; const x = P.S[s], en = new Array(x.bars.length).fill(false); sig[s].forEach((q) => { if (g[1](q)) en[q[0]] = true; }); all = all.concat(A.tradesOf(P, x, { entry: en }, { tp: e[0] / 100, sl: e[1] / 100, hold: e[2] }, opts.from)); });
+        log(g[0] + ', chốt ' + (e[0] || '-') + ' cắt ' + (e[1] || '-') + ' giữ ' + e[2] + ' | ' + A.split(all, opts.cut).map(A.row).join(' | '));
+      });
+    });
+  };
+
+  // Phép thử không nhìn trước: mỗi năm Y, trọng số các đặc điểm và luật điểm mua chỉ học từ các năm trước Y, rồi chấm năm Y.
+  M.wf = async function (P, opts, log, tick) {
+    const E = VST.edge, bars = {}; P.syms.forEach((s) => { bars[s] = P.S[s].bars; });
+    const pn = E.panel({ symbols: P.syms, bars: bars }, (s) => P.S[s].sector, { sessions: 5000 });
+    await tick();
+    const K = ['hi250', 'hi60', 'lo60', 'atr', 'max20', 'ovn20', 'illiq', 'since20', 'vstd', 'r1', 'r3', 'r5', 'r10', 'body', 'wickdn', 'vr1', 'vr5', 'sec5'];
+    const D = [];
+    for (const d of pn.days) {
+      if (d * 86400 < opts.from) continue;
+      const rows = Array.from(pn.at.get(d).values()); if (rows.length < 30) continue;
+      const R = K.map((k) => E.rankOf(rows.map((r) => r.f[k])));
+      const y = rows.map((r) => A.forward(P, P.S[r.symbol], r.i, 9)), y2 = rows.map((r) => A.forward(P, P.S[r.symbol], r.i, 19));
+      const raw = (h) => rows.map((r) => { const b = P.S[r.symbol].bars, k = r.i + 1; return k + h < b.length ? b[k + h].close / b[k].open - 1.006 : null; });
+      const ry = E.rankOf(y.map((v) => (v == null ? NaN : v)));
+      D.push({ d: d, y: new Date(d * 86400000).getUTCFullYear(), rows: rows, R: R, ex: y, ex2: y2, n1: raw(9), n2: raw(19), ic: R.map((q) => { let a = 0; q.forEach((v, i) => { a += v * ry[i]; }); return a / rows.length * 12; }) });
+      if (D.length % 60 === 0) await tick();
+    }
+    const GRID = []; [70, 80, 90].forEach((top) => [[1, 5], [1, 10], [0, 0], [0, 5], [6, 40]].forEach((sb) => [-0.03, -0.06, -0.1].forEach((dr) => GRID.push({ top: top, sb: sb, dr: dr }))));
+    const years = Array.from(new Set(D.map((q) => q.y))), T = [[], []];
+    for (const Y of years.filter((v) => v >= years[0] + 4)) {
+      const tr = D.filter((q) => q.y < Y && !(q.y === Y - 1 && new Date(q.d * 86400000).getUTCMonth() === 11)); // bỏ tháng 12 để kết quả 20 phiên không lấn sang năm Y
+      const W = K.map((_, k) => { const l = tr.filter((q, i) => i % 5 === 0).map((q) => q.ic[k]), t = A.tstat(l); return Math.abs(t) >= 2 ? mean(l) : 0; });
+      const score = (q) => E.rankOf(q.rows.map((_, i) => W.reduce((a, w, k) => a + w * q.R[k][i], 0))).map((v) => (v + 0.5) * 100);
+      const pickOf = (q, s, g) => { const o = []; q.rows.forEach((r, i) => { if (s[i] >= g.top && r.f.sb >= g.sb[0] && r.f.sb <= g.sb[1] && r.f.brk20 >= g.dr) o.push(i); }); return o; };
+      const acc = GRID.map(() => new Map());
+      tr.forEach((q) => { const s = score(q); GRID.forEach((g, j) => { const l = pickOf(q, s, g).map((i) => q.ex[i]).filter((v) => v != null); if (l.length) { const z = Math.floor(q.d / 14); if (!acc[j].has(z)) acc[j].set(z, []); acc[j].get(z).push(mean(l)); } }); });
+      let best = 0, bt = -9; acc.forEach((m, j) => { const l = Array.from(m.values()).map(mean); const t = l.length >= 30 ? A.tstat(l) : -9; if (t > bt) { bt = t; best = j; } });
+      const g = GRID[best], o = [[], [], [], []], base = [[], []];
+      D.filter((q) => q.y === Y).forEach((q) => { const s = score(q); pickOf(q, s, g).forEach((i) => { [q.ex, q.ex2, q.n1, q.n2].forEach((a, k) => { if (a[i] != null && q.ex[i] != null) o[k].push(a[i]); }); }); [q.n1, q.n2].forEach((a, k) => a.forEach((v) => { if (v != null) base[k].push(v); })); });
+      T[Y < 2022 ? 0 : 1].push(o);
+      log(Y + ': điểm ≥ ' + g.top + ', vượt đỉnh ' + g.sb.join('-') + ' phiên trước, lùi ≤ ' + -g.dr * 100 + '% (t học ' + f1(bt) + ') | ' + o[0].length + ' lần, hơn mức chung 10/20 phiên ' + pc(mean(o[0])) + '/' + pc(mean(o[1])) + ', lãi thật sau phí ' + pc(mean(o[2])) + '/' + pc(mean(o[3])) + ' (cả rổ ' + pc(mean(base[0])) + '/' + pc(mean(base[1])) + ')' +
+        ' | trọng số ' + K.map((k, j) => (W[j] ? k + ' ' + f1(W[j] * 100) : '')).filter(Boolean).join(' '));
+      await tick();
+    }
+    T.forEach((l, j) => { const c = [0, 1, 2, 3].map((k) => [].concat(...l.map((o) => o[k]))); log((j ? 'Từ 2022' : 'Trước 2022') + ': ' + c[0].length + ' lần, hơn mức chung ' + pc(mean(c[0])) + '/' + pc(mean(c[1])) + ', lãi thật sau phí ' + pc(mean(c[2])) + '/' + pc(mean(c[3])) + ', năm hơn ' + l.filter((o) => mean(o[0]) > 0).length + '/' + l.length); });
   };
   A.scoreOf = scoreOf;
 })(typeof window !== 'undefined' ? window : globalThis);
