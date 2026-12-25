@@ -585,6 +585,7 @@ VST.auth.guard().then(function () {
   // Lịch lãi lỗ theo ngày chốt, 3 tháng gần nhất có lệnh chốt (thứ Hai đến thứ Sáu, cột cuối là tổng tuần). Màu đậm theo cỡ lãi lỗ so với ngày lớn nhất.
   function calHtml(events) {
     const cal = J.calendar(events, 3).reverse();
+    state.calDays = {};
     if (!cal.length) return '';
     let max = 0;
     cal.forEach((m) => m.weeks.forEach((w) => w.days.forEach((d) => { if (d && d.n) max = Math.max(max, Math.abs(d.pnl)); })));
@@ -594,13 +595,27 @@ VST.auth.guard().then(function () {
       const dd = +d.date.slice(8, 10), future = d.date > td;
       if (!d.n) return '<span class="jn-cal-d' + (future ? ' jn-cal-f' : '') + (d.date === td ? ' jn-cal-t' : '') + '"><i>' + dd + '</i></span>';
       const a = max ? Math.round(18 + 62 * Math.abs(d.pnl) / max) : 40;
-      return '<span class="jn-cal-d jn-cal-on ' + (d.pnl > 0 ? 'up' : d.pnl < 0 ? 'down' : '') + (d.date === td ? ' jn-cal-t' : '') + '" style="--a:' + a + '%" title="' + esc(day(d.date) + ': ' + sg(d.pnl, money) + ', ' + d.n + ' lần chốt (' + d.syms.join(', ') + ')') + '"><i>' + dd + '</i><b>' + sg(d.pnl, mini) + '</b></span>';
+      state.calDays[d.date] = d;
+      return '<button type="button" class="jn-cal-d jn-cal-on ' + (d.pnl > 0 ? 'up' : d.pnl < 0 ? 'down' : '') + (d.date === td ? ' jn-cal-t' : '') + '" data-act="cal-day" data-day="' + d.date + '" aria-pressed="false" style="--a:' + a + '%" title="' + esc(day(d.date) + ': ' + sg(d.pnl, money) + ', ' + d.n + ' lần chốt (' + d.syms.join(', ') + '). Bấm để xem từng lệnh') + '"><i>' + dd + '</i><b>' + sg(d.pnl, mini) + '</b></button>';
     };
     return '<section class="jn-cal"><h3>Lịch lãi lỗ theo ngày chốt</h3><div class="jn-cal-ms">' + cal.map((m) =>
       '<div class="jn-cal-m"><div class="jn-cal-h"><b>Tháng ' + (+m.month.slice(5)) + '/' + m.month.slice(0, 4) + '</b><span class="' + cls(m.pnl) + '">' + sg(m.pnl, money) + '</span></div>' +
       '<div class="jn-cal-g"><span class="jn-cal-wd">T2</span><span class="jn-cal-wd">T3</span><span class="jn-cal-wd">T4</span><span class="jn-cal-wd">T5</span><span class="jn-cal-wd">T6</span><span class="jn-cal-wd">Tuần</span>' +
       m.weeks.map((w) => w.days.map(cell).join('') + '<span class="jn-cal-w ' + (w.n ? cls(w.pnl) : 'dim') + '">' + (w.n ? sg(w.pnl, mini) : '·') + '</span>').join('') + '</div></div>').join('') +
-      '</div><p class="jn-hint">Ô màu là ngày có chốt lãi lỗ (gồm bán bớt và cổ tức), màu càng đậm số tiền càng lớn. Chốt vào cuối tuần được tính vào thứ Sáu.</p></section>';
+      '</div><div id="jn-cal-out" class="jn-cal-out" aria-live="polite" hidden></div><p class="jn-hint">Ô màu là ngày có chốt lãi lỗ (gồm bán bớt và cổ tức), màu càng đậm số tiền càng lớn, bấm vào ô để xem từng lệnh. Chốt vào cuối tuần được tính vào thứ Sáu.</p></section>';
+  }
+  // Danh sách các lần chốt của một ngày trên lịch (bấm lại ô đó thì ẩn).
+  function calDay(b) {
+    const out = $('jn-cal-out'), d = state.calDays && state.calDays[b.dataset.day];
+    if (!out || !d) return;
+    const again = b.getAttribute('aria-pressed') === 'true';
+    document.querySelectorAll('.jn-cal-on[aria-pressed="true"]').forEach((x) => x.setAttribute('aria-pressed', 'false'));
+    if (again) { out.hidden = true; return; }
+    b.setAttribute('aria-pressed', 'true');
+    const kind = (e) => { if (e.div) return 'cổ tức'; const t = state.built.trades.find((x) => x.id === e.id); return t && t.closeDate === e.date ? 'chốt hết' : 'bán bớt'; };
+    out.innerHTML = '<div class="jn-cal-oh"><b>' + day(d.date) + '</b><span class="' + cls(d.pnl) + '">' + sg(d.pnl, money) + '</span></div><ul>' +
+      d.list.slice().sort((x, y) => x.pnl - y.pnl).map((e) => '<li>' + symCell(e.sym) + ' <span class="dim">' + kind(e) + (e.date !== d.date ? ', ngày ' + day(e.date) : '') + '</span><b class="' + cls(e.pnl) + '">' + sg(e.pnl, money) + '</b></li>').join('') + '</ul>';
+    out.hidden = false;
   }
   function renderGroups(trades) {
     const g = J.groups(trades, state.by), max = Math.max.apply(null, g.map((x) => Math.abs(x.net))) || 1;
@@ -774,6 +789,7 @@ VST.auth.guard().then(function () {
           open: state.built.open.map((p) => ({ p: p, m: J.mark(p, state.price[p.sym]) })), reading: D.events.length ? J.reading(s, { curve: c }) : [], created: Math.floor(Date.now() / 1000) };
       }, { script: 'journal-report.js', api: 'journalReport', file: 'GiaoDich', empty: 'Chưa có lệnh nào đã chốt hay đang nắm để lập báo cáo.' });
     },
+    'cal-day': calDay,
     'go-set': (b) => { const lm = !!(b && b.closest('.jn-guard')); setTab('io'); const c = $('jn-set-card'); c.scrollIntoView({ block: 'center' }); c.querySelector(lm ? '[name="lossMonth"]' : '[name="capital"]').focus({ preventScroll: true }); },
     bars: () => { state.barsErr = ''; loadBars(false); },
     'imp-ok': () => { const f = state.imp.fills.slice(0, J.MAX_FILLS - state.book.fills.length); replaceBook(Object.assign({}, state.book, { fills: state.book.fills.concat(f) }), 'nhập CSV', 'Đã thêm ' + num(f.length, 0) + ' dòng vào sổ'); },
