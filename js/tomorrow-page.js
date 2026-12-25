@@ -47,7 +47,16 @@ VST.auth.guard().then(function () {
     $('tmr-note').innerHTML = esc(parts.join(' ')) + (r.added.length ? ' <button type="button" class="wl-undo" data-undo="' + esc(r.added.join(',')) + '">Hoàn tác</button>' : '');
     renderTable();
   });
+  if ($('tmr-alerts')) $('tmr-alerts').addEventListener('click', addAlertsAll);
   $('tmr-note').addEventListener('click', function (e) {
+    const ua = e.target.closest('[data-undo-alerts]');
+    if (ua) {
+      const ids = ua.dataset.undoAlerts.split(',');
+      try { localStorage.setItem(PA_KEY, JSON.stringify(paList().filter((a) => !a || ids.indexOf(a.id) < 0))); } catch (x) { /* bỏ qua */ }
+      $('tmr-note').textContent = 'Đã bỏ ' + ids.length + ' cảnh báo vừa đặt.';
+      renderTable();
+      return;
+    }
     const b = e.target.closest('[data-undo]'), WS = VST.watchStore;
     if (!b || !WS) return;
     const drop = b.dataset.undo.split(',');
@@ -251,6 +260,7 @@ VST.auth.guard().then(function () {
     }).join('');
     $('tmr-picks').innerHTML = html || '<tr><td colspan="6" class="state-msg is-empty">Chưa có dữ liệu.</td></tr>';
     $('tmr-watch').disabled = !shownSymbols().length;
+    if ($('tmr-alerts')) $('tmr-alerts').disabled = !shownSymbols().length;
   }
 
   // Kết quả kiểm chứng của các tiêu chí đang xem: dòng tóm tắt (bấm mở chi tiết, cách tính).
@@ -305,12 +315,48 @@ VST.auth.guard().then(function () {
     return ' <button type="button" class="tmr-alert" data-alert="' + esc(p.symbol) + '" data-v="' + v + '"' + (on ? ' disabled' : '') + ' title="Đặt cảnh báo giá: báo (kèm âm báo) khi giá vượt đỉnh nền. Xem và sửa ở tab Cảnh báo.">' +
       (on ? 'Đã đặt báo vượt nền' : 'Báo khi vượt nền') + '</button>';
   }
+  // Cảnh báo vượt nền chỉ còn ý nghĩa vài phiên: hết hạn sau 2 phiên tính từ phiên kế tiếp của danh sách (VST.priceAlerts.untilAfter).
+  function alertUntil() {
+    const PA = VST.priceAlerts, T = VST.tomorrow, res = state.res;
+    if (!PA || !PA.untilAfter || !res || !res.t || !T.nextSession) return 0;
+    return PA.untilAfter(2, T.nextSession(res.t) * 1000);
+  }
+  function newAlert(sym, v, now) {
+    const un = alertUntil();
+    return Object.assign({ id: sym + '-' + now, symbol: sym, op: 'gte', value: v, note: 'Vượt đỉnh nền (Mua gì ngày mai)', created: now, firedAt: 0, firedPrice: 0 }, un ? { until: un } : {});
+  }
+  // Đặt cảnh báo vượt nền cho mọi mã đang hiện chưa có cảnh báo cùng mức; ghi một lần, có Hoàn tác.
+  function addAlertsAll() {
+    const res = state.res;
+    if (!res) return;
+    const groups = state.group === 'all' ? res.groups : res.groups.filter((g) => g.id === state.group), picks = [];
+    groups.forEach((g) => g.picks.forEach((p) => { if (!picks.some((x) => x.symbol === p.symbol)) picks.push(p); }));
+    const list = paList(), now = Date.now(), added = [];
+    let had = 0, full = 0;
+    picks.forEach(function (p, i) {
+      const v = lvOf(p);
+      if (!v || !/^[A-Z0-9]{3}$/.test(p.symbol)) return;
+      if (hasAlert(p.symbol, v)) { had++; return; }
+      if (list.length >= PA_MAX) { full++; return; }
+      const a = newAlert(p.symbol, v, now + i);
+      list.unshift(a); added.push(a);
+    });
+    if (added.length) { try { localStorage.setItem(PA_KEY, JSON.stringify(list)); } catch (e) { $('tmr-note').textContent = 'Không lưu được cảnh báo (bộ nhớ trình duyệt đầy).'; return; } }
+    try { if (added.length && window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e) { /* bỏ qua */ }
+    const un = added[0] && added[0].until, parts = [];
+    if (added.length) parts.push('Đã đặt ' + added.length + ' cảnh báo vượt nền: ' + added.map((a) => a.symbol).join(', ') + (un ? ', hết hạn sau phiên ' + fmtDay(Math.floor(un / 1000)) : '') + '.');
+    if (had) parts.push(had + ' mã đã có cảnh báo cùng mức.');
+    if (full) parts.push(full + ' mã chưa đặt được vì đã đủ ' + PA_MAX + ' cảnh báo.');
+    if (!parts.length) parts.push('Không có mã nào có mức vượt nền để đặt cảnh báo.');
+    $('tmr-note').innerHTML = esc(parts.join(' ')) + (added.length ? ' <button type="button" class="wl-undo" data-undo-alerts="' + esc(added.map((a) => a.id).join(',')) + '">Hoàn tác</button>' : '');
+    renderTable();
+  }
   function addAlert(b) {
     const sym = b.dataset.alert, v = +b.dataset.v, list = paList();
     if (!(v > 0) || hasAlert(sym, v)) { b.disabled = true; return; }
     if (list.length >= PA_MAX) { b.textContent = 'Đã đủ ' + PA_MAX + ' cảnh báo, xóa bớt ở tab Cảnh báo'; return; }
     const now = Date.now();
-    list.unshift({ id: sym + '-' + now, symbol: sym, op: 'gte', value: v, note: 'Vượt đỉnh nền (Mua gì ngày mai)', created: now, firedAt: 0, firedPrice: 0 });
+    list.unshift(newAlert(sym, v, now));
     try { localStorage.setItem(PA_KEY, JSON.stringify(list)); } catch (e) { b.textContent = 'Không lưu được'; return; }
     try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e) { /* bỏ qua */ }
     b.disabled = true;
