@@ -111,5 +111,13 @@ test('Luật bán: điểm dưới 70 hoặc lỗ hơn 7%', () => {
   ok(E.SELL.rows.length === 6); ['retest', 'brk'].forEach((k) => E.SELL.rows.slice(1).forEach((r) => ok(E.SELL.rows[0][k][0] > r[k][0] && E.SELL.rows[0][k][1] > r[k][1], k + ' ' + r.label)));
 });
 
+test('Độ ưu tiên giữa các điểm mua: ngành nhiều mã khỏe, chưa chạy xa, KL nở, điểm trước cao', () => {
+  const rows = []; for (let i = 0; i < 20; i++) rows.push({ symbol: 'M' + i, sector: i < 10 ? 'A' : 'B', score: i < 10 ? 90 : 10, prev: i < 10 ? 95 : 5, f: { lo60: i < 10 ? 1.05 : 1.5, vstd: i < 10 ? 0.8 : 0.2 } });
+  E.prioRows(rows); ok(rows[0].prio > 70 && rows[19].prio < 30, rows[0].prio + ' ' + rows[19].prio); eq(rows[0].f.hot, 1);
+  ok(!E.later(rows[0]) && E.later(rows[19]) && !E.later({}), 'later'); eq(E.prioWhy(rows[0]).length, 2); eq(E.prioWhy(rows[19])[0], 'phiên trước điểm còn thấp'); eq(E.prioWhy({}), []);
+  const f = { brk20: -0.02, sb: 2, avgValue: 1 }, P = (s, p) => ({ symbol: s, time: 1, i: 5, score: p[0], prio: p[1], kind: 'retest', f: f }), d = { days: [1], at: new Map([[1, new Map([['X', P('X', [99, 40])], ['Y', P('Y', [85, 60])], ['Z', P('Z', [90, 55])]])]]) };
+  eq(E.picks(d, { bars: {} }).buy.map((r) => r.symbol), ['Z', 'Y', 'X'], 'mã để sau xếp cuối dù điểm cao');
+});
+
 console.log('\n' + pass + ' đạt, ' + fail + ' lỗi');
 if (fail) process.exit(1);

@@ -113,6 +113,10 @@
 
     const SF = VST.strategyFacts, ag = SF && SF.agree && r.score >= E.RULE.top ? SF.agree(b) : null;
     if (ag) add(ag.length >= 2 ? 'good' : 'info', 'Đồng thuận', (ag.length ? ag.length + ' trong 10 chiến lược hợp mã điểm cao báo mua trong 3 phiên: ' + ag.map(function (id) { return VST.backtest.STRATEGIES[id].name; }).join(', ') + '.' : 'Chưa chiến lược nào trong 10 chiến lược hợp mã điểm cao báo mua trong 3 phiên.') + ' Đo từ 2022, có từ 2 chiến lược cùng báo thì lãi khoảng 8% mỗi năm, không có thì khoảng 2%.');
+    if (E.isBuy(r.kind) && r.prio != null) {
+      const w = E.prioWhy(r).join(', '), lo = E.later(r);
+      add(lo ? 'warn' : 'good', 'So với các điểm mua khác', (lo ? 'Nên để sau' : 'Nên xem trước') + (w ? ': ' + w : '') + '. Đo từ 2022, chỉ mua nhóm nên xem trước thì lãi khoảng 8% mỗi năm, chỉ mua nhóm để sau thì lỗ khoảng 4%.');
+    }
     if (r.kind === 'retest') add('info', 'Lúc vào lệnh', 'Kết quả đo tính theo mua giá mở cửa phiên sau. Nếu mở cửa cao hơn 0,5% so với giá đóng cửa phiên này thì gần như không còn hơn mức chung, nên bỏ.');
     if (r.kind === 'brk') add('info', 'Lúc vào lệnh', 'Kết quả đo tính theo mua giá mở cửa phiên sau. Mở cửa cao hơn vẫn mua được, trừ khi sát trần. Đang trong phiên thì đợi gần hết phiên xem giá còn giữ trên đỉnh không.');
 

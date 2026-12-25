@@ -160,6 +160,11 @@ VST.auth.guard().then(function () {
 
   // ---------- Vẽ ----------
 
+  // Điểm mua thuộc nhóm kém khi đo (VST.edge.PRIO): xếp cuối nhóm, có nhãn "Để sau".
+  function laterTag(p) {
+    if (!E.later(p)) return ''; const w = E.prioWhy(p), g = (v) => (v > 0 ? '+' : '−') + num(Math.abs(v), 1) + '%';
+    return ' <span class="dly-tag" title="' + esc('Đạt điểm mua nhưng thuộc nhóm kém hơn' + (w.length ? ': ' + w.join(', ') : '') + '. Đo từ 2022: chỉ mua nhóm này thì ' + g(E.PRIO.lo[1]) + ' mỗi năm, nhóm còn lại ' + g(E.PRIO.hi[1]) + '.') + '">Để sau</span>';
+  }
   function renderAll() {
     const res = state.res;
     const total = res.groups.reduce((a, g) => a + g.picks.length, 0);
@@ -229,7 +234,7 @@ VST.auth.guard().then(function () {
           '<td class="num">' + pct(p.change) + '</td>' +
           '<td class="dly-sector">' + esc(p.sector) + '</td>' +
           '<td class="num" title="' + esc(p.parts ? E.PARTS.map((q) => q.label + ' ' + p.parts[q.id]).join(', ') : '') + '"><b>' + p.score + '</b></td>' +
-          '<td class="dly-by"><span class="dly-tag' + (p.score >= E.RULE.top ? ' dly-buy" title="Điểm từ ' + E.RULE.top + ': nhóm hơn mức chung rõ nhất khi đo trên giá thật"' : '" title="Điểm dưới ' + E.RULE.top + ': đạt tiêu chí nhưng lợi thế mỏng hơn"') + '>' + esc(g.short) + '</span>' + also + restNote(p.symbol, state.res.t) + ' ' + esc(VST.daily.joinReasons(p.reasons)) + alertBtn(p) + '</td></tr>';
+          '<td class="dly-by"><span class="dly-tag' + (p.score >= E.RULE.top ? ' dly-buy" title="Điểm từ ' + E.RULE.top + ': nhóm hơn mức chung rõ nhất khi đo trên giá thật"' : '" title="Điểm dưới ' + E.RULE.top + ': đạt tiêu chí nhưng lợi thế mỏng hơn"') + '>' + esc(g.short) + '</span>' + laterTag(p) + also + restNote(p.symbol, state.res.t) + ' ' + esc(VST.daily.joinReasons(p.reasons)) + alertBtn(p) + '</td></tr>';
       }).join('');
     }).join('');
     $('tmr-picks').innerHTML = html || '<tr><td colspan="6" class="state-msg is-empty">Chưa có dữ liệu.</td></tr>';

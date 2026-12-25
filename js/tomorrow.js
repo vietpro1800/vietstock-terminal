@@ -236,12 +236,13 @@
       res.forEach(function (r) {
         lists[r.id].push({
           symbol: s, sector: sectorOf(s) || '', price: bars[i].close, change: bars[i].close / bars[i - 1].close - 1,
-          value: barValue(bars[i]), score: r.score, parts: e ? e.parts : null, reasons: r.reasons, level: r.level || null,
+          value: barValue(bars[i]), score: r.score, parts: e ? e.parts : null, prio: e && r.id === e.kind ? e.prio : null, prioParts: e ? e.prioParts : null, reasons: r.reasons, level: r.level || null,
           also: res.filter(function (x) { return x.id !== r.id; }).map(function (x) { return x.id; }),
         });
       });
     });
-    const order = function (a, b) { return b.score - a.score || b.value - a.value || (a.symbol < b.symbol ? -1 : 1); };
+    const late = function (x) { return edge && VST.edge.later(x) ? 1 : 0; };
+    const order = function (a, b) { return late(a) - late(b) || b.score - a.score || b.value - a.value || (a.symbol < b.symbol ? -1 : 1); };
     return {
       t: t, scanned: scanned,
       groups: groups.map(function (st) {
