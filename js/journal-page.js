@@ -141,6 +141,17 @@ VST.auth.guard().then(function () {
         risk = 'Chạm cắt lỗ mất ' + (qty > 0 ? '<b>' + money(lose) + '</b> (' : '') + pct(Math.abs(price - st) / price) + (qty > 0 ? ')' : '') + (cap && qty > 0 ? ', bằng ' + pct(lose / cap, 2) + ' vốn' : '');
         if (tg && dir * (tg - price) > 0) risk += '. Lời dự kiến gấp <b>' + num(Math.abs(tg - price) / Math.abs(price - st), 1) + '</b> lần lỗ';
         risk += '.';
+        // Khối lượng gợi ý theo rủi ro: chạm cắt lỗ mất 1% / 2% vốn, không quá tỷ trọng tối đa một mã (J.RULES.sizePct), tròn lô.
+        if (s === 'B' || dir < 0) {
+          if (cap) {
+            const lot = c.lotSize || c.lot || 1, per = Math.abs(price - st) * c.unit;
+            const maxQ = der ? Infinity : Math.floor(cap * J.RULES.sizePct / (price * c.unit) / lot) * lot;
+            const size = (rp) => Math.max(0, Math.min(Math.floor(cap * rp / per / lot) * lot, maxQ));
+            const opts = [0.01, J.RULES.riskPct].map((rp) => ({ rp: rp, q: size(rp) })).filter((o, i, a) => o.q > 0 && (i === 0 || o.q !== a[0].q));
+            if (opts.length) risk += ' Khối lượng gợi ý: ' + opts.map((o) => '<button type="button" class="jn-link" data-act="fill-qty" data-q="' + o.q + '">' + num(o.q, 0) + '</button> (' +
+              (!der && o.q === maxQ ? 'tối đa ' + pct(J.RULES.sizePct, 0) + ' vốn cho một mã, chạm cắt lỗ mất ' + pct(o.q * per / cap, 1) : 'chạm cắt lỗ mất ' + pct(o.rp, 0)) + ' vốn)').join(', ') + '.';
+          } else risk += ' <button type="button" class="jn-link" data-act="go-set">Khai vốn</button> để có khối lượng gợi ý theo mức rủi ro.';
+        }
       }
     }
     hint('jn-sum', sum);
@@ -560,6 +571,7 @@ VST.auth.guard().then(function () {
     csv: () => download('nhat-ky-lenh-tung-dong-' + today() + '.csv', J.toCsv(state.book.fills), 'text/csv;charset=utf-8'),
     'csv-trades': () => download('nhat-ky-lenh-da-dong-' + today() + '.csv', J.tradesCsv(state.built.trades), 'text/csv;charset=utf-8'),
     'go-io': () => setTab('io'),
+    'fill-qty': (btn) => { $('jn-qty').value = num(+btn.dataset.q, 0); state.okWarn = ''; preview(); },
     'go-set': () => { setTab('io'); const c = $('jn-set-card'); c.scrollIntoView({ block: 'center' }); c.querySelector('[name="capital"]').focus({ preventScroll: true }); },
     bars: () => { state.barsErr = ''; loadBars(false); },
     'imp-ok': () => { const f = state.imp.fills.slice(0, J.MAX_FILLS - state.book.fills.length); replaceBook(Object.assign({}, state.book, { fills: state.book.fills.concat(f) }), 'nhập CSV', 'Đã thêm ' + num(f.length, 0) + ' dòng vào sổ'); },
