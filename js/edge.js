@@ -229,9 +229,8 @@
   const HOLD = { sessions: [3, 5, 10, 20], retest: { a: [-0.09, 0.06, 0.98, 2.11], b: [-0.65, -0.56, -0.32, -0.37] }, brk: { a: [-0.18, 0.11, 0.98, 2.28], b: [-0.99, -0.98, -0.75, -0.43] } };
   // Phép thử không nhìn trước (mode=wf): mỗi năm 2018–2026 chỉ học trọng số và luật từ các năm trước. ex / net = hơn mức chung / lãi thật sau phí từ 2022 sau 10 phiên.
   const WALK = { years: 9, hit: 9, ex: 0.93, net: -0.68 };
-  // Điểm mua Kiểm lại: mở cửa phiên sau cao hơn giá đóng cửa phiên báo quá mức này thì phần lợi thế đã mất (mode=short, nhóm 7: từ 0,5% trở lên chỉ hơn mức chung 7/13 năm, từ 1,5% còn 4/13).
-  // Cả danh mục, bán theo SELL (mode=exit&what=port&money=5): bỏ lệnh mở cao thì Kiểm lại lãi từ 2022 tăng từ 4,6 lên 6,9% mỗi năm; Vượt đỉnh thì không tốt hơn nên không áp dụng.
-  const GAP = 0.005;
+  // Bản trước bỏ mã Kiểm lại mở cửa cao hơn 0,5%. Đo lại 26/12/2026 (mode=intra&step=skip; money=5&px=avg&seeds=24) thì bỏ hay không bỏ như nhau: khớp giá trung bình phiên, bỏ nhóm để sau, từ 2022 lãi 7,6% mỗi năm khi mua mọi mức mở cửa, 8,3% khi bỏ,
+  // riêng mã mở cao trên 0,5% vẫn 8,0%; biên may rủi 2 đến 15%. Phần kém cũ là do mua đúng giá mở cửa của ít lệnh đầu phiên, nên chỉ cần đợi (OPEN, openText).
 
   // Độ ưu tiên giữa các điểm mua (prioRows, đo ở mode=exit&what=port&money=12, chạy 26/12/2026): danh mục 10 mã bán theo SELL, [lãi %/năm từ 2014, từ 2022, lần thấp nhất, cao nhất từ 2022].
   // Trên mức cut thì cao hơn nữa không tốt thêm, nên chỉ chia hai nhóm. Chọn trọng số chỉ từ các năm trước (money=11) thì nhóm cao vẫn hơn nhóm thấp 8/10 năm.
@@ -459,23 +458,23 @@
     return w.join(', ');
   }
 
-  // Điểm mua của phiên liền trước, xem giá mở cửa phiên cuối: { t, ok: [{ symbol, gap, now, score }], skip: [...] } (skip = Kiểm lại mở cửa cao quá GAP; ok có w: 1 = mở cao hơn OPEN.wait, đợi sau 9:30, -1 = mở thấp hơn, mua sớm). null khi phiên trước không có mã nào.
+  // Điểm mua của phiên liền trước, xem giá mở cửa phiên cuối: { t, ok: [{ symbol, gap, now, score }], } (w: 1 = mở cao hơn OPEN.wait, đợi sau 9:30, -1 = mở thấp hơn, mua sớm). null khi phiên trước không có mã nào.
   function openCheck(pn, data) {
     const n = pn.days.length; if (n < 2) return null;
-    const out = { t: 0, ok: [], skip: [] };
+    const out = { t: 0, ok: [] };
     pn.at.get(pn.days[n - 2]).forEach(function (r) {
       const b = data.bars[r.symbol], k = r.i + 1;
       if (!isBuy(r.kind) || !b || k !== b.length - 1 || !(b[k].open > 0)) return;
       out.t = Math.max(out.t, r.time);
       const x = { symbol: r.symbol, score: r.score, kind: r.kind, prio: r.prio, gap: b[k].open / b[r.i].close - 1, now: b[k].close / b[k].open - 1 }; x.w = x.gap > OPEN.wait ? 1 : x.gap < -OPEN.wait ? -1 : 0;
-      (r.kind === 'retest' && x.gap > GAP ? out.skip : out.ok).push(x);
+      out.ok.push(x);
     });
-    const cmp = function (a, b) { return b.score - a.score; }; out.ok.sort(cmp); out.skip.sort(cmp);
+    const cmp = function (a, b) { return b.score - a.score; }; out.ok.sort(cmp);
     return out.t ? out : null;
   }
 
   // Sổ điểm mua các phiên gần đây, tính lại từ giá: mỗi phiên lấy tối đa opts.top mã điểm mua (mã để sau xếp cuối, rồi điểm cao trước), mua giá mở cửa phiên sau, bán theo sellCheck (giá đóng cửa chạm luật thì bán giá mở cửa phiên kế, sớm nhất T+2).
-  // Mã đang giữ thì không mua thêm; bỏ mã mở cửa ở trần, bỏ Kiểm lại mở cao quá GAP. ret đã trừ phí 0,15% mua, 0,25% bán, trượt giá 0,1% mỗi chiều. mkt = trung bình các mã đủ điều kiện đi trong cùng thời gian.
+  // Mã đang giữ thì không mua thêm; bỏ mã mở cửa ở trần. ret đã trừ phí 0,15% mua, 0,25% bán, trượt giá 0,1% mỗi chiều. mkt = trung bình các mã đủ điều kiện đi trong cùng thời gian.
   // → [{ symbol, sector, kind, t (phiên báo), days (số phiên giữ), ret, mkt, score (điểm nay | null), open, soon (đã chạm luật, chờ bán phiên sau), why, outT }], mới nhất trước.
   function ledger(pn, data, opts) {
     const o = Object.assign({ sessions: 60, top: 10 }, opts || {}), days = pn.days.slice(-o.sessions - 1), out = [], busy = {}, COST = (0.999 * 0.9975) / (1.001 * 1.0015);
@@ -490,7 +489,6 @@
         const s = r.symbol, b = data.bars[s], k = r.i + 1;
         if (busy[s] >= k || !b || k >= b.length || !(b[k].open > 0)) return;
         const gap = b[k].open / b[r.i].close - 1;
-        if (r.kind === 'retest' && gap > GAP) return;
         if (o.ceil && o.ceil(s, gap, b[k].time)) return;
         const x = { symbol: s, sector: r.sector, kind: r.kind, late: later(r), trial: trial(r), t: r.time, open: true, soon: false, why: '', outT: 0 }; let j = k, end = -1;
         for (j = k + 1; j < b.length; j++) {
@@ -545,5 +543,5 @@
 
   VST.edge = { OPEN: OPEN, openText: openText, openSellText: openSellText, CROSS15: CROSS15, cross15Text: cross15Text, CROSS: CROSS, crossText: crossText, SECCAP: SECCAP, secText: secText, WFRULE: WFRULE, trial: trial, pastKind: pastKind, markCheap: markCheap, CHEAP: CHEAP, cheapText: cheapText, LIVE: LIVE, NEAR: NEAR, nearText: nearText, story: story, storyKind: storyKind, STORY: STORY, addMore: addMore, WEIGHTS: WEIGHTS, PARTS: PARTS, RULE: RULE, FACTS: FACTS, FACT_YEARS: FACT_YEARS, DECILES: DECILES, KINDS: KINDS, series: series, rankOf: rankOf, scoreRows: scoreRows, prioRows: prioRows, PRIO: PRIO, SETUP_SELL: SETUP_SELL, soldOf: soldOf, later: later, prioWhy: prioWhy,
     panel: panel, scoreHistory: scoreHistory, kindOf: kindOf, vnDay: vnDay, reasons: reasons, latest: latest, picks: picks, recent: recent, factText: factText,
-    HOLD: HOLD, WALK: WALK, GAP: GAP, isBuy: isBuy, holdRows: holdRows, SELL: SELL, sellCheck: sellCheck, sellNear: sellNear, holdPnl: holdPnl, LEFT: LEFT, SWAP: SWAP, STREAK: STREAK, TAKE: TAKE, takeText: takeText, SLOTS: SLOTS, slotsText: slotsText, INDEX: INDEX, indexText: indexText, PYR: PYR, pyrText: pyrText, FOREIGN: FOREIGN, NOBANK: NOBANK, foreignText: foreignText, nearSellText: nearSellText, openCheck: openCheck, ledger: ledger };
+    HOLD: HOLD, WALK: WALK, isBuy: isBuy, holdRows: holdRows, SELL: SELL, sellCheck: sellCheck, sellNear: sellNear, holdPnl: holdPnl, LEFT: LEFT, SWAP: SWAP, STREAK: STREAK, TAKE: TAKE, takeText: takeText, SLOTS: SLOTS, slotsText: slotsText, INDEX: INDEX, indexText: indexText, PYR: PYR, pyrText: pyrText, FOREIGN: FOREIGN, NOBANK: NOBANK, foreignText: foreignText, nearSellText: nearSellText, openCheck: openCheck, ledger: ledger };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -308,9 +308,9 @@ VST.auth.guard().then(function (ctx) {
     const one = (x) => '<button type="button" class="dly-sym" data-sym="' + esc(x.symbol) + '" title="Điểm ' + x.score + ', từ giá mở cửa tới giờ ' + num(x.now * 100, 1) + '%">' + esc(x.symbol) + '</button> ' + pct(x.gap);
     const sp = VST.pickLine ? VST.pickLine.split(o.ok) : { first: o.ok, next: [], trial: [], last: [] }, main = sp.first; // cùng cách xếp với dòng Nên xem trước
     el.innerHTML = 'Điểm mua phiên ' + fmtDay(o.t) + ', giá mở cửa hôm nay so với giá đóng cửa phiên đó: ' +
-      [['up', 'mở thấp, mua sớm', main.filter((x) => x.w < 0)], ['up', 'mua được', main.filter((x) => !x.w)], ['ref', 'mở cao, đợi sau 9 giờ 30', main.filter((x) => x.w > 0)], ['down', 'mở cao, nên bỏ', o.skip], ['dim', 'xếp sau', sp.next], ['dim', 'đang thử', sp.trial], ['dim', 'để sau', sp.last]]
+      [['up', 'mở thấp, mua sớm', main.filter((x) => x.w < 0)], ['up', 'mua được', main.filter((x) => !x.w)], ['ref', 'mở cao, đợi sau 9 giờ 30', main.filter((x) => x.w > 0)], ['dim', 'xếp sau', sp.next], ['dim', 'đang thử', sp.trial], ['dim', 'để sau', sp.last]]
         .filter((g) => g[2].length).map((g) => (g[0] === 'dim' ? '<span class="dim">' + g[1] + '</span> ' : '<b class="' + g[0] + '">' + g[1] + '</b> ') + g[2].slice(0, 10).map(one).join(', ')).join('; ') +
-      '.' + (main.some((x) => x.w) ? ' <span class="dim">' + esc(E.openText) + '</span>' : '') + (o.skip.length ? ' <span class="dim">Mã Kiểm lại mở cửa cao hơn 0,5% thì gần như không còn hơn mức chung, nên bỏ; mã Vượt đỉnh không cần bỏ.</span>' : '');
+      '.' + (main.some((x) => x.w) ? ' <span class="dim">' + esc(E.openText) + '</span>' : '');
   }
 
   // Trạng thái VN-Index (đóng cửa phiên đã xong).
@@ -329,7 +329,7 @@ VST.auth.guard().then(function (ctx) {
   function rulesHtml() {
     const sg = (v) => '<span class="' + (v > 0.05 ? 'up' : v < -0.05 ? 'down' : 'ref') + '">' + (v > 0.05 ? '+' : v < -0.05 ? '−' : '') + num(Math.abs(v), 1) + '%</span>';
     const use = [['Mua', 'mã ở Nên xem trước; bỏ Xếp sau và Để sau, mã Đang thử chỉ để theo dõi.'],
-      ['Vào lệnh', 'cuối phiên báo hay mở cửa phiên sau đều được, đừng mua ngay lúc vừa vượt đỉnh. Mã Kiểm lại mở cửa cao hơn ' + num(E.GAP * 100, 1) + '% thì bỏ, mã khác mở cửa cao hơn 1% thì đợi sau 9 giờ 30.'],
+      ['Vào lệnh', 'cuối phiên báo hay mở cửa phiên sau đều được, đừng mua ngay lúc vừa vượt đỉnh. Phiên sau mở cửa cao hơn 1% thì đợi sau 9 giờ 30.'],
       ['Chia vốn', '5 đến 10 mã, vài mã cùng ngành cũng được.'],
       ['Mua thêm', 'chỉ khi đang lãi, đừng bình quân giá khi đang lỗ.'],
       ['Bán', 'khi điểm dưới ' + E.SELL.score + ' hoặc lỗ hơn 7%, đừng chốt lời sớm. Phiên bán mở cửa cao thì bán ngay, mở cửa thấp thì đợi sau 9 giờ 30.'],

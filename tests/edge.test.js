@@ -66,13 +66,13 @@ test('picks: Kiểm lại là điểm mua, mã sát trần và mã vừa vượt
   ok(!E.latest(q, e).has('M04') && E.latest(q, e, (s) => s === 'M04').has('M04'), 'mã nghỉ chuyển sàn');
 });
 
-test('openCheck: điểm mua phiên trước, mở cửa cao quá 0,5% thì bỏ', () => {
+test('openCheck: điểm mua phiên trước, mở cửa cao, thấp hơn 1% thì gắn nhãn', () => {
   const d = market(), pn = E.panel(d, () => '', { sessions: 5 }), day = pn.at.get(pn.days[3]);
   day.forEach((r) => { r.kind = ['M02', 'M05'].indexOf(r.symbol) >= 0 ? 'retest' : r.symbol === 'M07' ? 'base' : null; });
   [['M02', 1.02], ['M05', 0.99]].forEach((x) => { const b = d.bars[x[0]], n = b.length; b[n - 1] = Object.assign({}, b[n - 1], { open: b[n - 2].close * x[1] }); });
   const o = E.openCheck(pn, d);
-  eq([o.ok.map((x) => x.symbol), o.skip.map((x) => x.symbol)], [['M05'], ['M02']]); ok(Math.abs(o.skip[0].gap - 0.02) < 1e-9);
-  day.forEach((r) => { if (r.symbol === 'M02') r.kind = 'brk'; }); eq(E.openCheck(pn, d).skip, [], 'Vượt đỉnh mở cao vẫn mua được');
+  eq(o.ok.map((x) => x.symbol).sort(), ['M02', 'M05']); ok(Math.abs(o.ok.filter((x) => x.symbol === 'M02')[0].gap - 0.02) < 1e-9);
+  
   { const w = {}; E.openCheck(pn, d).ok.forEach((x) => { w[x.symbol] = x.w; }); eq([w.M02, w.M05], [1, 0], 'mở cao hơn 1% thì đợi cuối phiên'); }
   day.forEach((r) => { r.kind = null; }); eq(E.openCheck(pn, d), null);
 });
