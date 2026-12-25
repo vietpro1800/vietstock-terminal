@@ -484,6 +484,14 @@ VST.auth.guard().then(function (ctx) {
   }
   if (!MK && VST.journalHolds) VST.journalHolds.onChange(function () { renderAlerts(); });
 
+  // Khoảng cách từ giá hiện tại tới mức của cảnh báo giá ≥ / ≤ / cắt lên / cắt xuống (các loại % theo phiên thì không nêu).
+  function gap(a, px) {
+    const above = a.op === 'gte' || a.op === 'up', below = a.op === 'lte' || a.op === 'down';
+    if ((!above && !below) || !(a.value > 0) || !(px > 0)) return '';
+    const g = a.value / px - 1;
+    if ((above && g <= 0) || (below && g >= 0)) return a.op === 'up' || a.op === 'down' ? ' · giá đang ở phía bên kia mức, chờ giá cắt qua' : ' · đã chạm mức, chờ giá khớp mới';
+    return ' · còn ' + (g > 0 ? '+' : '−') + Math.abs(g * 100).toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '% tới mức';
+  }
   function renderAlerts() {
     const el = $('sga-list'), jn = journalLevels();
     if (!state.alerts.length) { el.innerHTML = (jn ? '' : '<li class="sga-empty">Chưa có cảnh báo giá.</li>') + jn; return; }
@@ -491,7 +499,7 @@ VST.auth.guard().then(function (ctx) {
       const px = state.prices[a.symbol];
       const sub = a.firedAt
         ? 'Đã báo lúc ' + fmtTime(a.firedAt) + ' · giá ' + fmtPx(a.symbol, a.firedPrice)
-        : 'Đang chờ' + (px > 0 ? ' · giá hiện tại ' + fmtPx(a.symbol, px) : '');
+        : 'Đang chờ' + (px > 0 ? ' · giá hiện tại ' + fmtPx(a.symbol, px) + gap(a, px) : '');
       return '<li class="' + (a.firedAt ? 'fired' : '') + '"><span class="sga-text"><b>' + esc(PA.describe(a)) + '</b>' +
         '<span class="sga-sub">' + esc(sub) + (a.note ? ' · ' + esc(a.note) : '') + '</span></span>' +
         (a.firedAt ? '<button type="button" data-act="rearm" data-id="' + esc(a.id) + '" title="Bật lại cảnh báo này">Bật lại</button>' : '') +
