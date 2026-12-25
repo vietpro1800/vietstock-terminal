@@ -177,12 +177,13 @@
     },
   ];
 
-  // Tiêu chí hiện trên tab: đứng đầu là 'cheap' (VST.edge.latest, cần lợi nhuận quý và P/E), rồi "Kiểm lại sau vượt đỉnh" (lấy từ VST.edge, js/edge.js: bền nhất khi đo trên giá thật).
-  const GROUPS = [{ id: 'cheap', label: 'Mạnh, rẻ, lãi quý tăng tốc', short: 'Rẻ, lãi tăng tốc', edge: true,
-    desc: 'Mã êm (điểm từ 80), cách đỉnh 20 phiên không quá 5%, lãi quý mới nhất tăng nhanh hơn quý trước và P/E rẻ hơn mức giữa thị trường. Mã đang báo Kiểm lại hoặc Vượt đỉnh thì nằm ở nhóm đó.' }, { id: 'retest', label: 'Kiểm lại sau vượt đỉnh', short: 'Kiểm lại', edge: true,
+  // Tiêu chí hiện trên tab: đứng đầu là "Kiểm lại sau vượt đỉnh" (lấy từ VST.edge, js/edge.js: bền nhất khi đo trên giá thật); cuối cùng là 'cheap' đang thử (VST.edge.latest, cần lợi nhuận quý và P/E).
+  const GROUPS = [{ id: 'retest', label: 'Kiểm lại sau vượt đỉnh', short: 'Kiểm lại', edge: true,
     desc: 'Mã êm, sát đỉnh (điểm từ 80) vừa vượt đỉnh 20 phiên cách đây 1 đến 5 phiên, nay giá lùi lại chưa quá 6% dưới đỉnh.' },
   { id: 'brk', label: 'Vượt đỉnh ở mã điểm cao', short: 'Vượt đỉnh', edge: true,
-    desc: 'Giá vượt đỉnh 20 phiên ngay phiên này, mã vẫn êm và sát đỉnh hơn số đông (điểm từ 80). Bán theo điểm thì tốt ngang Kiểm lại; vượt đỉnh ở mã dưới 70 điểm thì lỗ nặng nên không đưa vào.' }].concat(['squeeze', 'flatTop', 'pullback', 'quietFlow'].map(function (id) { return SETUPS.filter(function (s) { return s.id === id; })[0]; })); // lãi cao trước (E.SETUP_SELL)
+    desc: 'Giá vượt đỉnh 20 phiên ngay phiên này, mã vẫn êm và sát đỉnh hơn số đông (điểm từ 80). Bán theo điểm thì tốt ngang Kiểm lại; vượt đỉnh ở mã dưới 70 điểm thì lỗ nặng nên không đưa vào.' }].concat(['squeeze', 'flatTop', 'pullback', 'quietFlow'].map(function (id) { return SETUPS.filter(function (s) { return s.id === id; })[0]; }), // lãi cao trước (E.SETUP_SELL)
+    [{ id: 'cheap', label: 'Đang thử: mạnh, rẻ, lãi quý tăng tốc', short: 'Rẻ, lãi tăng tốc', edge: true,
+      desc: 'Mã êm (điểm từ 80), cách đỉnh 20 phiên không quá 5%, lãi quý mới nhất tăng nhanh hơn quý trước và P/E rẻ hơn mức giữa thị trường. Chưa đủ chắc là hơn các tiêu chí trên. Mã đang báo Kiểm lại hoặc Vượt đỉnh thì nằm ở nhóm đó.' }]);
 
   // Mã qua bộ lọc chung (thanh khoản, không sàn) ở nến i → features, còn không null.
   function eligible(bars, i, exchange) {

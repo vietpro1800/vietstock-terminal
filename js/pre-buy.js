@@ -88,7 +88,7 @@
     return l.sort(function (x, y) { return (x.m.cls === 'down' ? 0 : 1) - (y.m.cls === 'down' ? 0 : 1) || x.ago - y.ago; })[0] || null;
   }
 
-  const KIND_HEAD = { cheap: ['Đang có điểm mua', 'up'], retest: ['Đang có điểm mua', 'up'], brk: ['Đang có điểm mua', 'up'], base: ['Vừa vượt đỉnh, nên chờ lùi lại', 'ref'], near: ['Chưa có điểm mua, đang chờ vượt đỉnh', 'ref'], chase: ['Đừng đuổi', 'down'], avoid: ['Nên tránh lúc này', 'down'] };
+  const KIND_HEAD = { cheap: ['Điểm mua đang thử', 'ref'], retest: ['Đang có điểm mua', 'up'], brk: ['Đang có điểm mua', 'up'], base: ['Vừa vượt đỉnh, nên chờ lùi lại', 'ref'], near: ['Chưa có điểm mua, đang chờ vượt đỉnh', 'ref'], chase: ['Đừng đuổi', 'down'], avoid: ['Nên tránh lúc này', 'down'] };
 
   // o = { sym, sector, pn, data, index (nến VN-Index), nearCeil, below100 (VN-Index dưới MA100 | null), note (ghi chú đổi sàn), events: { list, day } (js/corp-events.js), earn: VST.earnings.info(mã) }.
   // → { row, thin, head: { title, cls, text }, checks: [{ level: 'good' | 'warn' | 'bad' | 'info', title, text }], strategies, history: [[k, điểm]], peers, sectorRank }

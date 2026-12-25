@@ -191,7 +191,7 @@ VST.auth.guard().then(function () {
       'Lọc lúc ' + clock(new Date()) + ' trên ' + res.scanned + ' mã thanh khoản' + '. ' +
       (total ? res.groups.map((g) => esc(g.short) + ' ' + g.total + ' mã').join(', ') + '.' : 'Chưa mã nào đạt tiêu chí nào.');
     const an = $('tmr-answer'), hi = state.hi || res;
-    if (an && VST.pickLine) { an.innerHTML = VST.pickLine.html([].concat.apply([], hi.groups.map((g) => g.picks.map((p) => Object.assign({ by: g.label }, p)))), 'Chưa có mã nào đạt tiêu chí.', state.sellCtx && VST.pickLine.watch(E.latest(state.sellCtx.pn, { bars: state.sellCtx.bars }), shownSymbols())); an.hidden = false; }
+    if (an && VST.pickLine) { an.innerHTML = VST.pickLine.html([].concat.apply([], hi.groups.map((g) => g.picks.map((p) => Object.assign({ by: g.label, kind: g.id }, p)))), 'Chưa có mã nào đạt tiêu chí.', state.sellCtx && VST.pickLine.watch(E.latest(state.sellCtx.pn, { bars: state.sellCtx.bars }), shownSymbols())); an.hidden = false; }
     const f = state.follow, fe = $('tmr-prev');
     if (fe) {
       fe.hidden = !f;
@@ -267,7 +267,7 @@ VST.auth.guard().then(function () {
 
   // Kết quả đo nhiều năm của một tiêu chí (E.FACTS), hiện trên dòng tên tiêu chí.
   function factTag(id) {
-    if (id === 'cheap') return ' <span class="dim tmr-fact" title="' + esc(E.cheapText) + '">· bán theo điểm thì từ 2022 +' + num(E.CHEAP.port[0], 1) + '% mỗi năm</span>';
+    if (id === 'cheap') return ' <span class="dim tmr-fact" title="' + esc(E.cheapText) + '">· chưa đủ chắc, 3 trong 4 quý năm 2026 kém cả rổ</span>';
     const f = E.FACTS[id], x = E.soldOf(id), g = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + num(Math.abs(v), 1) + '%';
     if (!f || !x) return '';
     return ' <span class="dim tmr-fact" title="' + esc('Danh mục thử 10 mã từ ' + E.RULE.top + ' điểm đạt tiêu chí này, bán khi điểm dưới ' + E.SELL.score + ' hoặc lỗ 7%, đã trừ phí thuế. Từ 2022 lần bốc mã kém nhất ' + g(x[2]) + ', tốt nhất ' + g(x[3]) + ' mỗi năm; từ 2014 ' + g(x[0]) + '. Riêng 10 phiên đầu: ' + E.factText(id) + '.') + '">· bán theo điểm thì từ 2022 ' + g(x[1]) + ' mỗi năm</span>';

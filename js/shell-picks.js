@@ -18,8 +18,8 @@
   // Câu báo. buys: [{ symbol, score, prio }] (mã VST.edge.later thì vào phần 'để sau'), sells: [{ symbol, why }], hm: 'HH:MM'. Không có gì thì []. Hàm thuần.
   function texts(id, buys, sells, hm) {
     const out = [], name = function (x) { return x.symbol + ' ' + x.score + (x.good ? ' (lãi quý tăng nhanh dần)' : ''); };
-    const l = buys.slice(0, 10), low = function (x) { return VST.edge && VST.edge.later(x); }, mid = function (x) { return !low(x) && x.mid; }, a = l.filter(function (x) { return !low(x) && !x.mid; }), c = l.filter(mid), b = l.filter(low);
-    if (l.length) out.push((id === 'pre' ? 'Điểm mua lúc ' + hm + ': ' : 'Điểm mua cho phiên sau: ') + [a.length ? a.map(name).join(', ') : '', c.length ? 'xếp sau: ' + c.map(name).join(', ') : '', b.length ? 'để sau: ' + b.map(name).join(', ') : ''].filter(Boolean).join('; ') + (id === 'pre' ? '. Giá còn đổi tới hết phiên.' : '.'));
+    const l = buys.slice(0, 10), low = function (x) { return VST.edge && VST.edge.later(x); }, tr = function (x) { return !low(x) && x.trial; }, mid = function (x) { return !low(x) && !x.trial && x.mid; }, a = l.filter(function (x) { return !low(x) && !x.trial && !x.mid; }), d = l.filter(tr), c = l.filter(mid), b = l.filter(low);
+    if (l.length) out.push((id === 'pre' ? 'Điểm mua lúc ' + hm + ': ' : 'Điểm mua cho phiên sau: ') + [a.length ? a.map(name).join(', ') : '', c.length ? 'xếp sau: ' + c.map(name).join(', ') : '', d.length ? 'đang thử: ' + d.map(function (x) { return x.symbol + ' ' + x.score; }).join(', ') : '', b.length ? 'để sau: ' + b.map(name).join(', ') : ''].filter(Boolean).join('; ') + (id === 'pre' ? '. Giá còn đổi tới hết phiên.' : '.'));
     if (sells.length) out.push('Mã đang nắm chạm luật bán: ' + sells.map(function (x) { return x.symbol + ' (' + x.why + ')'; }).join(', ') + '.');
     return out;
   }
@@ -57,7 +57,7 @@
     const pk = E.picks(m.pn, m.data, { max: 10, rank: VST.earnings ? VST.earnings.rank : null, ceil: function (r, b) { const q = D.metricsAt(b, r.i, X.exchangeOf(r.symbol)); return !!q && q.nearCeil; } });
     // Dữ liệu chưa có nến của phiên hôm nay (nguồn chậm): để lượt sau thử lại.
     const day = new Date(pk.t * 1000 + VN).toISOString().slice(0, 10); if (day !== sl.key.slice(0, 10)) throw new Error('chưa có phiên hôm nay');
-    const buy = pk.buy.map(function (r) { return { symbol: r.symbol, score: r.score, prio: r.prio, good: !!VST.earnings && !E.later(r) && VST.earnings.rank(r.symbol) < 1, mid: !!VST.earnings && VST.earnings.rank(r.symbol) >= 2 }; });
+    const buy = pk.buy.map(function (r) { return { symbol: r.symbol, score: r.score, prio: r.prio, trial: E.trial(r), good: !!VST.earnings && !E.later(r) && VST.earnings.rank(r.symbol) < 1, mid: !!VST.earnings && VST.earnings.rank(r.symbol) >= 2 }; });
     texts(sl.id, buy, sellList(E, holds, E.latest(m.pn, m.data, function () { return true; }), m.bars), new Date(Date.now() + VN).toISOString().slice(11, 16)).forEach(function (t) { VST.shellAlerts.notify(t, null, 'quant?tab=daily'); });
   }
   function tick() {

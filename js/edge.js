@@ -276,11 +276,14 @@
   // Điểm mua: 'retest' và, từ 26/12/2026, 'brk' (vượt đỉnh khi điểm vẫn từ 80): bán theo điểm (SELL) thì hai loại ngang nhau; bán sau 3 đến 20 phiên thì cả hai đều lỗ từ 2022.
   // 'cheap' (từ 26/12/2026) chỉ có ở phiên mới nhất (latest) vì cần lợi nhuận quý và P/E hiện tại (VST.earnings.best); các phiên trước thì markCheap gắn thêm theo số đã công bố lúc đó.
   function isBuy(kind) { return kind === 'retest' || kind === 'brk' || kind === 'cheap'; }
-  // Đo từ 2018 (P/E chỉ có từ cuối 2017), danh mục 10 mã, bán theo SELL, 16 lần bốc (money=26&val=3&earn=2&best=1|2|3): % mỗi năm từ 2022 [trung bình, thấp nhất, cao nhất].
-  // port: chỉ nhóm này lúc chưa có hai điểm mua kia; nobank: bỏ ngân hàng; other: mã từ 80 điểm, sát đỉnh như vậy nhưng không rẻ hoặc lãi chưa tăng tốc; far: mua cả khi cách đỉnh trên 5% thì lãi gần bằng nhưng sụt tới 40%.
-  // mix: hai điểm mua kia (bỏ mã đắt mà lãi chưa tăng tốc) cộng nhóm này; old: hai điểm mua kia như trước. Khoảng cách 2 đến 10% đều cho 10 đến 12,7%. Năm 2018–2021: mix 3, 8, 48, 105%, old 3, 19, 31, 108%: ngang nhau, chỉ hơn từ 2022.
-  const CHEAP = { gap: 0.05, port: [11.7, 10.1, 12.9], dd: 20, nobank: 9.9, other: 1.9, mix: [12.7, 8.7, 17.1], old: [7.4, 2.8, 12.0], bad: [['2018', -5], ['2019', -11], ['2022', -9]] };
-  const cheapText = 'Đo từ 2018: chỉ mua nhóm này thì từ 2022 lãi 11,7% mỗi năm (tùy mã mua được, 10,1 đến 12,9%), bỏ ngân hàng còn 9,9%; mã từ 80 điểm sát đỉnh nhưng không rẻ hoặc lãi chưa tăng tốc chỉ 1,9%. Vẫn có năm lỗ: 2019 lỗ 11%, 2022 lỗ 9%.';
+  // Đang thử: 'cheap' chọn trên chính số liệu đã đo và chưa hơn rõ hai điểm mua kia (xem CHEAP), nên luôn liệt kê riêng, sau các điểm mua kia, không vào "Nên xem trước". Bỏ chữ "đang thử" khi sổ điểm mua sau 26/12/2026 (E.LIVE) có đủ lượt và hơn cả rổ.
+  function trial(r) { return !!r && r.kind === 'cheap'; }
+  // Đo từ 2018 (P/E chỉ có từ cuối 2017), danh mục 10 mã, bán theo SELL, 16 lần bốc (money=26&val=3&earn=2&best=1…5): % mỗi năm từ 2022 [trung bình, thấp nhất, cao nhất].
+  // port: chỉ nhóm này lúc chưa có hai điểm mua kia; mix: hai điểm mua kia (bỏ mã đắt mà lãi chưa tăng tốc) cộng nhóm này; two: chỉ hai điểm mua kia, cũng bỏ mã đó. mix hơn two trong biên may rủi.
+  // lot: từng lệnh sau phí hơn cả rổ, % [2018–2021, từ 2022], lot2: hai điểm mua kia. q26: bốn quý năm 2026, từng lệnh hơn rổ. VN-Index trên hay dưới MA50, MA100, MA200 đều không đổi kết luận (best=4).
+  // walk: mỗi năm chỉ học từ các năm trước (best=5) [được chọn giữa hai luật, chỉ hai điểm mua kia, luôn thêm nhóm này].
+  const CHEAP = { gap: 0.05, port: [11.7, 10.1, 12.9], dd: 20, nobank: 9.9, other: 1.9, mix: [12.7, 8.7, 17.1], two: [9.8, 3.5, 14.7], lot: [0.12, 1.84], lot2: [0.76, 1.71], q26: [-1.99, 2.45, -0.55, -1.13], walk: [11.0, 10.2, 13.1] };
+  const cheapText = 'Chưa đủ chắc nên để riêng. Từng lệnh sau phí, từ 2022 nhóm này hơn cả rổ 1,8%, ngang Kiểm lại và Vượt đỉnh (1,7%); 2018 đến 2021 gần như không hơn (0,1%); 3 trong 4 quý năm 2026 còn kém cả rổ. Thử kiểu không nhìn trước, mỗi năm chỉ học từ các năm trước, có thêm nhóm này lãi 11,0% mỗi năm từ 2022, không thêm 10,2%: chênh lệch nằm trong biên may rủi.';
   function cheapRow(r, test) {
     const X = VST.earnings, best = test || (X && X.best); if (!r || isBuy(r.kind) || r.kind === 'chase' || r.kind === 'avoid' || !(r.score >= RULE.top) || !(r.f.brk20 >= -CHEAP.gap) || !best || !best(r.symbol, r.time)) return r;
     return Object.assign({}, r, { kind: 'cheap', was: r.kind, prio: null, prioParts: null });
@@ -314,7 +317,7 @@
     const o = Object.assign({ max: 10, maxWatch: 5, maxChase: 8 }, opts || {}), rows = [];
     latest(pn, data, o.waiting).forEach(function (r) { rows.push(r); });
     const cmp = function (a, b) { return b.score - a.score || b.f.avgValue - a.f.avgValue || (a.symbol < b.symbol ? -1 : 1); };
-    const rk = o.rank || function () { return 1; }, first = function (a, b) { return (later(a) ? 1 : 0) - (later(b) ? 1 : 0) || rk(a.symbol) - rk(b.symbol); };
+    const rk = o.rank || function () { return 1; }, first = function (a, b) { return (later(a) ? 1 : 0) - (later(b) ? 1 : 0) || (trial(a) ? 1 : 0) - (trial(b) ? 1 : 0) || rk(a.symbol) - rk(b.symbol); };
     const isCeil = function (r) { return !!o.ceil && o.ceil(r, data.bars[r.symbol]); };
     const buyAll = rows.filter(function (r) { return isBuy(r.kind); });
     const base = rows.filter(function (r) { return r.kind === 'base'; }).sort(cmp);
@@ -348,7 +351,7 @@
 
   // Một câu về kết quả đo nhiều năm: "13 năm qua hơn mức chung +1,0% sau 10 phiên, đúng 13/13 năm".
   function factText(id) {
-    if (id === 'cheap') return 'chỉ mua nhóm này thì từ 2022 lãi ' + f1(CHEAP.port[0]) + '% mỗi năm, đã trừ phí';
+    if (id === 'cheap') return 'từng lệnh sau phí hơn cả rổ ' + f1(CHEAP.lot[0]) + '% (2018–2021) và ' + f1(CHEAP.lot[1]) + '% (từ 2022), chưa đủ chắc';
     const x = FACTS[id]; if (!x) return '';
     const m = (x.a[1] + x.b[1]) / 2;
     return (m >= 0 ? 'hơn' : 'kém') + ' mức chung ' + f1(m) + '% sau 10 phiên, hơn ở ' + x.years + '/' + FACT_YEARS + ' năm' + (x.weak ? ', chưa đủ chắc' : '');
@@ -455,7 +458,7 @@
       let s = 0, n = 0; pn.at.get(d).forEach(function (r) { if (Math.abs(r.f.r1) < 0.25) { s += r.f.r1; n++; } }); lv *= 1 + (n ? s / n : 0); idx[d] = lv;
     });
     const scoreOn = function (s, t) { const m = pn.at.get(vnDay(t)), r = m && m.get(s); return r ? r.score : null; };
-    const sorted = function (d) { const l = []; pn.at.get(d).forEach(function (r) { if (isBuy(r.kind)) l.push(r); }); return l.sort(function (a, b) { return (later(a) ? 1 : 0) - (later(b) ? 1 : 0) || b.score - a.score || b.f.avgValue - a.f.avgValue || (a.symbol < b.symbol ? -1 : 1); }).slice(0, o.top); };
+    const sorted = function (d) { const l = []; pn.at.get(d).forEach(function (r) { if (isBuy(r.kind)) l.push(r); }); return l.sort(function (a, b) { return (later(a) ? 1 : 0) - (later(b) ? 1 : 0) || (trial(a) ? 1 : 0) - (trial(b) ? 1 : 0) || b.score - a.score || b.f.avgValue - a.f.avgValue || (a.symbol < b.symbol ? -1 : 1); }).slice(0, o.top); };
     days.forEach(function (d) {
       sorted(d).forEach(function (r) {
         const s = r.symbol, b = data.bars[s], k = r.i + 1;
@@ -463,7 +466,7 @@
         const gap = b[k].open / b[r.i].close - 1;
         if (r.kind === 'retest' && gap > GAP) return;
         if (o.ceil && o.ceil(s, gap, b[k].time)) return;
-        const x = { symbol: s, sector: r.sector, kind: r.kind, late: later(r), t: r.time, open: true, soon: false, why: '', outT: 0 }; let j = k, end = -1;
+        const x = { symbol: s, sector: r.sector, kind: r.kind, late: later(r), trial: trial(r), t: r.time, open: true, soon: false, why: '', outT: 0 }; let j = k, end = -1;
         for (j = k + 1; j < b.length; j++) {
           if (Math.abs(b[j].close / b[j - 1].close - 1) > 0.25) return; // chia tách chưa điều chỉnh
           if (j < k + 2) continue; // hàng về chiều T+2 nên sớm nhất bán giá mở cửa T+3
@@ -514,7 +517,7 @@
       : { ok: false, text: 'Đang lỗ thì không nên mua bình quân giá dù mã báo điểm mua: đo từ 2022 trung bình ' + g(h.down) + ' mỗi lệnh sau phí.' };
   }
 
-  VST.edge = { pastKind: pastKind, markCheap: markCheap, CHEAP: CHEAP, cheapText: cheapText, LIVE: LIVE, NEAR: NEAR, nearText: nearText, story: story, storyKind: storyKind, STORY: STORY, addMore: addMore, WEIGHTS: WEIGHTS, PARTS: PARTS, RULE: RULE, FACTS: FACTS, FACT_YEARS: FACT_YEARS, DECILES: DECILES, KINDS: KINDS, series: series, rankOf: rankOf, scoreRows: scoreRows, prioRows: prioRows, PRIO: PRIO, SETUP_SELL: SETUP_SELL, soldOf: soldOf, later: later, prioWhy: prioWhy,
+  VST.edge = { trial: trial, pastKind: pastKind, markCheap: markCheap, CHEAP: CHEAP, cheapText: cheapText, LIVE: LIVE, NEAR: NEAR, nearText: nearText, story: story, storyKind: storyKind, STORY: STORY, addMore: addMore, WEIGHTS: WEIGHTS, PARTS: PARTS, RULE: RULE, FACTS: FACTS, FACT_YEARS: FACT_YEARS, DECILES: DECILES, KINDS: KINDS, series: series, rankOf: rankOf, scoreRows: scoreRows, prioRows: prioRows, PRIO: PRIO, SETUP_SELL: SETUP_SELL, soldOf: soldOf, later: later, prioWhy: prioWhy,
     panel: panel, scoreHistory: scoreHistory, kindOf: kindOf, vnDay: vnDay, reasons: reasons, latest: latest, picks: picks, recent: recent, factText: factText,
     HOLD: HOLD, WALK: WALK, GAP: GAP, isBuy: isBuy, holdRows: holdRows, SELL: SELL, sellCheck: sellCheck, sellNear: sellNear, holdPnl: holdPnl, LEFT: LEFT, SWAP: SWAP, STREAK: STREAK, TAKE: TAKE, takeText: takeText, SLOTS: SLOTS, slotsText: slotsText, PYR: PYR, pyrText: pyrText, FOREIGN: FOREIGN, NOBANK: NOBANK, foreignText: foreignText, nearSellText: nearSellText, openCheck: openCheck, ledger: ledger };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -10,6 +10,7 @@ assert.deepStrictEqual(S.texts('pre', [{ symbol: 'MSB', score: 98 }, { symbol: '
 assert.deepStrictEqual(S.texts('post', [{ symbol: 'MSB', score: 98 }], [{ symbol: 'HPG', why: 'điểm 60, dưới 70' }], '15:12'), ['Điểm mua cho phiên sau: MSB 98.', 'Mã đang nắm chạm luật bán: HPG (điểm 60, dưới 70).']);
 assert.deepStrictEqual(S.texts('pre', [], [], ''), []);
 assert.deepStrictEqual(S.texts('post', [{ symbol: 'MSB', score: 98, prio: 60 }, { symbol: 'SBT', score: 97, prio: 40 }], [], ''), ['Điểm mua cho phiên sau: MSB 98; để sau: SBT 97.']);
+assert.deepStrictEqual(S.texts('post', [{ symbol: 'MSB', score: 98 }, { symbol: 'VIB', score: 93, trial: true, good: true }, { symbol: 'NAF', score: 95, prio: 40 }], [], ''), ['Điểm mua cho phiên sau: MSB 98; đang thử: VIB 93; để sau: NAF 95.']);
 assert.deepStrictEqual(S.texts('post', [{ symbol: 'SBT', score: 97, prio: 40 }], [], ''), ['Điểm mua cho phiên sau: để sau: SBT 97.']);
 assert.deepStrictEqual(S.texts('post', [{ symbol: 'MSB', score: 98, good: true }, { symbol: 'VNM', score: 96, mid: true }, { symbol: 'NAF', score: 95, prio: 40, mid: true }], [], ''), ['Điểm mua cho phiên sau: MSB 98 (lãi quý tăng nhanh dần); xếp sau: VNM 96; để sau: NAF 95.']);
 const last = new Map([['HPG', { score: 60 }], ['VNM', { score: 90 }], ['FPT', { score: 90 }]]), b = { HPG: [{ close: 20 }], VNM: [{ close: 60 }], FPT: [{ close: 90 }] };
