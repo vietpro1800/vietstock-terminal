@@ -6,7 +6,7 @@ window.VST = window.VST || {};
 
 VST.journalHolds = (function () {
   const KEY = 'vst.journal.v1';
-  let map = null, fills = [], loading = false;
+  let map = null, fills = [], trades = [], loading = false;
   const subs = [];
 
   function hasBook() {
@@ -25,7 +25,7 @@ VST.journalHolds = (function () {
   }
   async function load() {
     if (loading) return;
-    if (!hasBook()) { map = {}; fills = []; return; }
+    if (!hasBook()) { map = {}; fills = []; trades = []; return; }
     loading = true;
     try {
       const v = version();
@@ -33,10 +33,11 @@ VST.journalHolds = (function () {
       if (!VST.journal) await loadScript('js/journal.js' + v);
       const J = VST.journal, book = J.clean(JSON.parse(localStorage.getItem(KEY)));
       fills = book.fills.filter(function (f) { return f.side === 'B' || f.side === 'S'; });
-      const m = {};
-      J.build(book.fills, book.settings).open.forEach(function (p) { m[p.sym] = p; });
+      const m = {}, built = J.build(book.fills, book.settings);
+      built.open.forEach(function (p) { m[p.sym] = p; });
+      trades = built.trades || [];
       map = m;
-    } catch (e) { map = {}; fills = []; }
+    } catch (e) { map = {}; fills = []; trades = []; }
     loading = false;
     subs.forEach(function (fn) { try { fn(); } catch (e) { /* bỏ qua */ } });
   }
@@ -62,5 +63,13 @@ VST.journalHolds = (function () {
   // Các dòng mua / bán đã ghi của một mã (theo ngày ghi), [] khi chưa nạp xong hoặc không có.
   function fillsOf(sym) { if (map == null) load(); return fills.filter(function (f) { return f.sym === sym; }); }
 
-  return { KEY: KEY, get: get, onChange: onChange, mark: mark, hasBook: hasBook, fillsOf: fillsOf, badge: badge };
+  // Lệnh đã đóng hết của một mã (VST.journal.build().trades): { n, win, pnl } hoặc null nếu chưa có.
+  function closedOf(sym) {
+    if (map == null) load();
+    const t = trades.filter(function (x) { return x.sym === sym; });
+    if (!t.length) return null;
+    return { n: t.length, win: t.filter(function (x) { return x.pnl > 0; }).length, pnl: t.reduce(function (s, x) { return s + x.pnl; }, 0) };
+  }
+
+  return { KEY: KEY, get: get, onChange: onChange, mark: mark, hasBook: hasBook, fillsOf: fillsOf, badge: badge, closedOf: closedOf };
 })();
