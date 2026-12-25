@@ -124,7 +124,7 @@ VST.config = {
     defaultScope: 'featured',
     windows: [5, 10, 20, 60], // tín hiệu trong N phiên gần nhất
     defaultWindow: 10,
-    defaultStrategies: ['maCross', 'breakout'],
+    defaultStrategies: ['retest', 'calmHigh'], // hai chiến lược còn hơn mức chung sau phí khi soát trên giá thật (js/strategy-facts.js)
     batchSize: 10,
     refreshMs: 300000,  // tự quét lại trong giờ giao dịch (9:00–15:00, thứ Hai–thứ Sáu)
     realtimeMax: 400,   // số mã nhận giá khớp realtime

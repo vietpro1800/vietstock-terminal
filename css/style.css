@@ -7417,6 +7417,8 @@ html.srv-open, html.srv-open body { overflow: hidden; }
 .dly-chase { margin: 0; }
 .dly-sym { padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
 .tmr-fact { font-weight: 400; }
+.qt-fact { margin-left: 4px; }
+.qt-strategy-fact { padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; }
 /* Bản đồ dòng tiền: mã đang nắm / theo dõi */
 .mf-held { position: absolute; top: 3px; right: 5px; font-style: normal; font-size: 11px; font-weight: 600; opacity: 0.9; }
 .mf-mk { font-style: normal; font-size: 0.6em; vertical-align: 0.25em; opacity: 0.9; }

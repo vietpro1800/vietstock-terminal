@@ -76,7 +76,7 @@ VST.auth.guard().then(function (ctx) {
   Object.keys(STRATS).forEach(function (id) {
     const p = prefs.strategies && prefs.strategies[id];
     state.strategies[id] = {
-      on: !STRATS[id].intraday && (p ? !!p.on : scfg.defaultStrategies.indexOf(id) >= 0),
+      on: !STRATS[id].intraday && (p ? !!p.on : (MK ? ['maCross', 'breakout'] : scfg.defaultStrategies).indexOf(id) >= 0),
       params: Object.assign(bt.defaultParams(id), p && p.params),
     };
   });
@@ -116,6 +116,8 @@ VST.auth.guard().then(function (ctx) {
 
   // ---------- Điều khiển ----------
 
+  function factOf(id) { return !MK && VST.strategyFacts ? VST.strategyFacts.get(id) : null; }
+
   function buildControls() {
     // Các chiến lược gom theo nhóm A–G (mỗi nhóm một khối thu gọn, mở sẵn nhóm có chiến lược đang bật).
     // Chiến lược trong ngày (nến phút) không quét ở đây: hiện nhưng không bật được.
@@ -137,6 +139,7 @@ VST.auth.guard().then(function (ctx) {
       return '<div class="sg-strat">' +
         '<label class="sg-strat-head"><input type="checkbox" data-on="' + id + '"' + (s.on ? ' checked' : '') + (st.intraday ? ' disabled' : '') + '>' +
           '<span><b>' + st.no + '. ' + esc(st.name) + '</b><small class="dim">' + esc(st.desc) + '</small>' +
+          (factOf(id) ? '<small title="' + esc(VST.strategyFacts.text(id)) + '"><b class="' + factOf(id).cls + '">' + esc(factOf(id).label) + '</b> <span class="dim">khi đo từ 2014, 2022–2026 so mức chung ' + fmtPct(factOf(id).b.ex / 100, true) + ' mỗi lệnh</span></small>' : '') +
           (note ? '<small class="sg-strat-note">' + esc(note) + '</small>' : '') + '</span></label>' +
         '<details class="sg-params"><summary>Tham số</summary><div class="pp-params">' + fields + '</div>' +
           '<p class="sg-param-err auth-msg error" data-err="' + id + '" hidden></p></details></div>';
@@ -151,6 +154,15 @@ VST.auth.guard().then(function (ctx) {
     }).join('');
     renderGroupCounts();
     $('sg-strategies').addEventListener('change', onStrategyInput);
+    if ($('sg-best')) {
+      $('sg-best').hidden = !VST.strategyFacts || !!MK;
+      $('sg-best').addEventListener('click', function () {
+        Object.keys(state.strategies).forEach(function (id) { const f = factOf(id); state.strategies[id].on = !!f && f.verdict === 'edge'; });
+        $('sg-strategies').querySelectorAll('[data-on]').forEach(function (c) { c.checked = state.strategies[c.dataset.on].on; });
+        $('sg-strategies').querySelectorAll('.sg-group').forEach(function (d) { d.open = !!d.querySelector('[data-on]:checked'); });
+        renderGroupCounts(); savePrefs(); load(false);
+      });
+    }
 
     buildScopeOptions();
     $('sg-scope').addEventListener('change', function () { state.scope = this.value; savePrefs(); load(false); });
@@ -795,7 +807,7 @@ VST.auth.guard().then(function (ctx) {
         '<td class="sym"><a href="dashboard.html?symbol=' + encodeURIComponent(r.symbol) + '" title="Xem đồ thị ' + esc(MK ? M.display(r.symbol) : r.symbol) + '">' + esc(MK ? M.display(r.symbol) : r.symbol) + '</a>' +
           (isNew ? ' <span class="sg-badge">Mới</span>' : '') + (MK ? '<small class="dim sg-name">' + esc(M.label(r.symbol)) + '</small>' : '') + '</td>' +
         '<td><span class="sg-side sg-' + r.sig.side + '">' + SIDE[r.sig.side] + '</span></td>' +
-        '<td class="dim">' + esc(bt.STRATEGIES[r.sig.strategy].name) + '</td>' +
+        '<td class="dim">' + esc(bt.STRATEGIES[r.sig.strategy].name) + (factOf(r.sig.strategy) && factOf(r.sig.strategy).verdict === 'edge' ? ' <span class="dly-tag dly-buy" title="' + esc(VST.strategyFacts.text(r.sig.strategy)) + '">Còn lợi thế</span>' : '') + '</td>' +
         '<td>' + fmtDate(r.sig.time) + (today && provisional && isTodayBar(r.sig.time) ? ' <span class="dim" title="Tín hiệu theo giá trong phiên, chỉ chắc chắn khi đóng cửa">(tạm)</span>' : '') + '</td>' +
         '<td class="num">' + fmtPx(r.symbol, r.sig.price) + '</td>' +
         '<td class="num ' + cls(r.change) + '">' + fmtPx(r.symbol, r.price) + '</td>' +

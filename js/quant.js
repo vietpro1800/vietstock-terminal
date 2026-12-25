@@ -352,6 +352,16 @@
         exit: { join: 'and', conds: [{ a: P('sma', 20), op: 'xdn', b: P('sma', 50) }] } },
     },
     {
+      id: 'retest', name: 'Kiểm lại sau vượt đỉnh', strategy: 'retest', params: {},
+      desc: 'Mã êm gần đỉnh 1 năm, vừa vượt đỉnh 20 phiên cách đây 1 đến 5 phiên và nay lùi lại chưa quá 6%. Cắt lỗ 7%, giữ tối đa 40 phiên.',
+      rules: { entry: { join: 'and', conds: [{ s: 'retest', when: 'buy' }] }, exit: { join: 'and', conds: [{ s: 'retest', when: 'sell' }] } },
+    },
+    {
+      id: 'calm', name: 'Mạnh mà êm', strategy: 'calmHigh', params: {},
+      desc: 'Giá cách đỉnh 1 năm không quá 5%, dao động ngày dưới 2,5%, MA50 đi lên. Bán khi thủng MA50.',
+      rules: { entry: { join: 'and', conds: [{ s: 'calmHigh', when: 'buy' }] }, exit: { join: 'and', conds: [{ s: 'calmHigh', when: 'sell' }] } },
+    },
+    {
       id: 'breakout', name: 'Bứt phá nền giá', strategy: 'breakout', params: { lookback: 20, volMult: 1.5, volPeriod: 20, exitLookback: 10 },
       desc: 'Mua khi giá đóng cửa vượt đỉnh 20 phiên trước kèm khối lượng lớn hơn 1,5 lần trung bình, bán khi thủng đáy 10 phiên.',
       rules: { entry: { join: 'and', conds: [{ a: P('close'), op: 'gt', b: P('hh', 20) },

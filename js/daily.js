@@ -148,7 +148,15 @@
     const ret20 = index[i - 20].close > 0 ? c / index[i - 20].close - 1 : null;
     const level = c > ma20 && c > ma50 && ma20 > ma50 ? 'strong' : c < ma20 && c < ma50 ? 'weak' : 'neutral';
     const label = level === 'strong' ? 'Xu hướng tăng' : level === 'weak' ? 'Xu hướng giảm' : 'Đi ngang / giằng co';
-    return { close: c, ma20: ma20, ma50: ma50, ret20: ret20, level: level, label: label, time: index[i].time };
+    const ma100 = sma(index, i, 100);
+    return { close: c, ma20: ma20, ma50: ma50, ma100: ma100, above100: ma100 == null ? null : c > ma100, ret20: ret20, level: level, label: label, time: index[i].time };
+  }
+
+  // Câu khuyên theo VN-Index và MA100, theo kết quả chạy thử danh mục 10 mã mua theo điểm Kiểm lại 2014 → 12/2026 (tests/strategy-audit.html?mode=port).
+  function marketNote(ms) {
+    if (!ms || ms.above100 == null) return '';
+    return ms.above100 ? 'VN-Index trên MA100: giai đoạn mà điểm mua của trang này đi thuận hơn khi thử lại từ 2014.'
+      : 'VN-Index dưới MA100: khi thử lại từ 2014, danh mục không mua mới lúc này có mức lỗ lớn nhất 26% thay vì 38% mà lãi gần như giữ nguyên, nên đứng ngoài hoặc mua ít.';
   }
 
   // Nối các lý do thành một câu: từ ý thứ hai viết thường chữ đầu ("…, cách đỉnh nền 0,3%"), giữ nguyên chữ viết tắt (KL, OBV, MA20).
@@ -169,5 +177,6 @@
     metricsAt: metricsAt,
     score: score,
     marketState: marketState,
+    marketNote: marketNote,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
