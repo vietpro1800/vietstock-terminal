@@ -3733,6 +3733,8 @@ body.hmpage { background: var(--hm-bg); --shadow: none; --sheen: none; }
 /* Ô "Hết hạn" (thêm bằng JS ở js/signals-page.js) */
 .sga-form .sga-until-f { grid-column: 2; grid-row: 2; }
 .sga-list li.expired { opacity: 0.7; }
+.sga-sort { width: max-content; max-width: 100%; margin: 4px 0 8px; }
+.sga-sort button { font-size: 12px; }
 @media (min-width: 640px) {
   .sga-form:has(.sga-until-f) { grid-template-columns: 110px minmax(0, 1fr) 140px 160px; }
   .sga-form .sga-until-f { grid-column: 4; grid-row: 1; }
