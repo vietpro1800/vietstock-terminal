@@ -681,13 +681,22 @@
       await tick();
     }
     if (part.indexOf('cone') >= 0) {
-      let n = 0, lo = 0, hi = 0, mid = 0; const Y = {}; c = 0;
+      // Nới dải quanh trung vị (thang log) k lần: tìm k để vùng 90% chứa đúng 90%, học ở trước mốc, kiểm ở sau mốc.
+      const KS = [1, 1.1, 1.15, 1.2, 1.25, 1.3, 1.4], R = KS.map(() => [[0, 0, 0, 0], [0, 0, 0, 0]]), Y = {}; c = 0; const L = (v) => Math.log(1 + v), wide = Number(q && q.get('wide')) || 0;
       for (const s of P.syms) {
         const x = P.S[s], b = x.bars;
-        for (let i = 500 + (c * 13) % 100; i < b.length - 21; i += 100) { if (!x.ok[i] || A.forward(P, x, i, 19) == null) continue; const k = RP.cone(b.slice(Math.max(0, i - 1499), i + 1), { days: 20, limit: A.band(x.ex, b[i].time), paths: 400 }); if (!k) continue; const r = b[i + 20].close / b[i].close - 1, y = yr(b[i].time); n++; Y[y] = Y[y] || [0, 0]; Y[y][1]++; if (r < k.q[5][20]) lo++; else if (r > k.q[95][20]) hi++; else Y[y][0]++; if (r >= k.q[25][20] && r <= k.q[75][20]) mid++; }
+        for (let i = 500 + (c * 13) % 100; i < b.length - 21; i += 100) {
+          if (!x.ok[i] || A.forward(P, x, i, 19) == null) continue;
+          const k = RP.cone(b.slice(Math.max(0, i - 1499), i + 1), { days: 20, limit: A.band(x.ex, b[i].time), paths: 400, wide: wide || 1 }); if (!k) continue;
+          const m = L(k.q[50][20]), r = L(b[i + 20].close / b[i].close - 1) - m, h = b[i].time >= cut ? 1 : 0, g = (p) => L(k.q[p][20]) - m, y = yr(b[i].time);
+          KS.forEach((w, z) => { const o = R[z][h]; o[0]++; if (r < w * g(5)) o[1]++; if (r > w * g(95)) o[2]++; if (r >= w * g(25) && r <= w * g(75)) o[3]++; });
+          Y[y] = Y[y] || [0, 0]; Y[y][1]++; if (r >= g(5) && r <= g(95)) Y[y][0]++;
+        }
         if (++c % 20 === 0) await tick();
       }
-      log('VÙNG GIÁ 20 PHIÊN: ' + n + ' lần, trong vùng 90%: ' + pc(1 - (lo + hi) / n) + '%, thủng dưới ' + pc(lo / n) + '%, vượt trên ' + pc(hi / n) + '%, trong vùng 50%: ' + pc(mid / n) + '% | ' + Object.keys(Y).map((y) => y.slice(2) + ':' + Math.round(Y[y][0] / Y[y][1] * 100)).join(' '));
+      log('VÙNG GIÁ 20 PHIÊN (trước | sau mốc): số lần, trong vùng 90%, thủng dưới, vượt trên, trong vùng 50%');
+      KS.forEach((w, z) => log('nới ' + w + ' lần | ' + R[z].map((o) => o[0] + ' ' + pc(1 - (o[1] + o[2]) / o[0]) + ' ' + pc(o[1] / o[0]) + ' ' + pc(o[2] / o[0]) + ' ' + pc(o[3] / o[0])).join(' | ')));
+      log('từng năm, chưa nới: ' + Object.keys(Y).map((y) => y.slice(2) + ':' + Math.round(Y[y][0] / Y[y][1] * 100)).join(' '));
     }
   };
   A.scoreOf = scoreOf;
