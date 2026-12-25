@@ -25,6 +25,8 @@
     if (p.target > 0 && p.side * (price - p.target) >= 0) out.push({ kind: 'target', level: p.target });
     return out;
   }
+  const GO = /^[a-z]+\?[a-z]+=[a-z]+$/;
+  function openGo(go) { if (GO.test(go || '') && VST.shell && VST.shell.open) VST.shell.open(go.split('?')[0], '?' + go.split('?')[1]); }
   // Nhật ký thông báo (nút chuông ở khung): thêm entry { t, text } lên đầu, giữ tối đa LOG_MAX dòng trong LOG_DAYS ngày. Hàm thuần.
   const LOG_MAX = 60, LOG_DAYS = 3;
   function logPush(items, entry, now) {
@@ -34,14 +36,15 @@
   VST.shellAlerts = { pending: pending, holdHits: holdHits, logPush: logPush };
   // Trang trong khung (vd. Bảng giá báo KL đột biến) gọi window.parent.VST.shellAlerts.notify(text): thông báo + âm báo như cảnh báo giá.
   // sym (cổ phiếu VN, không bắt buộc): bấm dòng thông báo ở nút chuông mở Tổng quan mã đó.
-  VST.shellAlerts.notify = function (text, sym) {
+  // go (không bắt buộc): 'trang?tab=…' để bấm thông báo thì mở trang đó.
+  VST.shellAlerts.notify = function (text, sym, go) {
     const s = sym && /^[A-Z0-9]{3}$/.test(sym) ? sym : null;
-    if (typeof alertToast === 'function') alertToast(text, s);
+    if (typeof alertToast === 'function') alertToast(text, s, go);
     // Đang ở tab hoặc cửa sổ khác thì thông báo trong khung không ai thấy: gửi thêm thông báo hệ thống nếu đã cho phép.
     try {
       if (typeof document !== 'undefined' && document.hidden && window.Notification && Notification.permission === 'granted') {
         const n = new Notification('ThảoChi Stock', { body: String(text), tag: 'vst-note-' + (s || '') + '-' + String(text).slice(0, 24) });
-        n.onclick = function () { try { window.focus(); if (s && VST.shell && VST.shell.open) VST.shell.open('overview', '?symbol=' + s); n.close(); } catch (e) { /* bỏ qua */ } };
+        n.onclick = function () { try { window.focus(); if (s && VST.shell && VST.shell.open) VST.shell.open('overview', '?symbol=' + s); else openGo(go); n.close(); } catch (e) { /* bỏ qua */ } };
       }
     } catch (e) { /* bỏ qua */ }
   };
@@ -68,10 +71,10 @@
       });
     } catch (e) { /* trình duyệt chặn âm thanh khi chưa tương tác: bỏ qua */ }
   }
-  function alertToast(text, sym) {
+  function alertToast(text, sym, go) {
     if (VST.shell && VST.shell.toast) VST.shell.toast(text);
     beep();
-    logAdd(text, sym);
+    logAdd(text, sym, go);
   }
 
   // Thông báo gần đây (localStorage 'vst.alertlog.v1' = { items: [{ t, text }], seen }): thông báo trong khung chỉ hiện 3,5 giây và
@@ -79,9 +82,9 @@
   const LOG_KEY = 'vst.alertlog.v1';
   function logRead() { try { const o = JSON.parse(localStorage.getItem(LOG_KEY)) || {}; return { items: Array.isArray(o.items) ? o.items : [], seen: +o.seen || 0 }; } catch (e) { return { items: [], seen: 0 }; } }
   function logWrite(o) { try { localStorage.setItem(LOG_KEY, JSON.stringify(o)); } catch (e) { /* bỏ qua */ } }
-  function logAdd(text, sym) {
+  function logAdd(text, sym, go) {
     const o = logRead(), now = Date.now(), e = { t: now, text: String(text) };
-    if (sym) e.sym = sym;
+    if (sym) e.sym = sym; else if (GO.test(go || '')) e.go = go;
     o.items = logPush(o.items, e, now);
     logWrite(o);
     renderBell();
@@ -109,6 +112,7 @@
         return;
       }
       if (e.target.closest('[data-act="alerts"]') && VST.shell && VST.shell.alerts) { closePop(); VST.shell.alerts(); return; }
+      const g2 = e.target.closest('[data-go]'); if (g2) { closePop(); openGo(g2.dataset.go); return; }
       const go = e.target.closest('[data-sym]');
       if (go && VST.shell && VST.shell.open) { closePop(); VST.shell.open('overview', '?symbol=' + encodeURIComponent(go.dataset.sym)); }
     });
@@ -139,7 +143,7 @@
       (nHeld && nHeld < items.length ? '<div class="seg shell-bell-seg" role="group" aria-label="Lọc thông báo"><button type="button" data-act="bell-all" class="' + (onlyHeld ? '' : 'active') + '" aria-pressed="' + !onlyHeld + '">Tất cả ' + items.length + '</button><button type="button" data-act="bell-held" class="' + (onlyHeld ? 'active' : '') + '" aria-pressed="' + onlyHeld + '">Mã đang nắm ' + nHeld + '</button></div>' : '') +
       (shown.length ? '<ul>' + shown.map(function (x) {
         const sym = x.sym && /^[A-Z0-9]{3}$/.test(x.sym) ? x.sym : '';
-        return '<li><time>' + when(x.t) + '</time>' + (sym ? '<button type="button" class="shell-bell-go" data-sym="' + sym + '" title="Mở Tổng quan ' + sym + '">' + esc(x.text) + '</button>' : '<span>' + esc(x.text) + '</span>') + '</li>';
+        return '<li><time>' + when(x.t) + '</time>' + (sym ? '<button type="button" class="shell-bell-go" data-sym="' + sym + '" title="Mở Tổng quan ' + sym + '">' + esc(x.text) + '</button>' : GO.test(x.go || '') ? '<button type="button" class="shell-bell-go" data-go="' + esc(x.go) + '">' + esc(x.text) + '</button>' : '<span>' + esc(x.text) + '</span>') + '</li>';
       }).join('') + '</ul>'
         : '<p class="dim">Chưa có thông báo nào trong 3 ngày qua. Cảnh báo giá, mức cắt lỗ và chốt lời theo Nhật ký lệnh, KL đột biến, trần sàn, vượt đỉnh hoặc thủng đáy 20 phiên của mã theo dõi sẽ ghi ở đây.</p>') + permLine() +
       (VST.shell && VST.shell.alerts ? '<p class="shell-bell-foot"><button type="button" class="shell-bell-link" data-act="alerts">Đặt, sửa cảnh báo giá</button></p>' : '');
