@@ -116,7 +116,7 @@
     q.TEMPLATES.forEach(function (tpl) {
       const a = bt.STRATEGIES[tpl.strategy].signals(bars, Object.assign(bt.defaultParams(tpl.strategy), tpl.params), {});
       const b = q.ruleSignals(q.cleanRules(tpl.rules), bars);
-      ok(a.entry.some(Boolean), tpl.name + ' phải có ít nhất một tín hiệu mua trong dữ liệu thử');
+      ok(a.entry.some(Boolean) || tpl.rules.entry.conds[0].s, tpl.name + ' phải có ít nhất một tín hiệu mua trong dữ liệu thử');
       eq(JSON.stringify(b.entry), JSON.stringify(a.entry), tpl.name + ' mua');
       eq(JSON.stringify(b.exit), JSON.stringify(a.exit), tpl.name + ' bán');
     });

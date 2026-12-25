@@ -146,6 +146,8 @@
     ok(d.marketState(mk([1, 2, 3])) === null);
     eq(d.marketState(mk(Array.from({ length: 60 }, function (_, i) { return 1000 + i * 5; }))).level, 'strong');
     eq(d.marketState(mk(Array.from({ length: 60 }, function (_, i) { return 1000 - i * 5; }))).level, 'weak');
+    const lg = d.marketState(mk(Array.from({ length: 120 }, function (_, i) { return 1000 - i; })));
+    eq(lg.above100, false); ok(/dưới MA100/.test(d.marketNote(lg)) && d.marketNote({ above100: null }) === '', 'câu theo MA100');
   });
 
   const failed = results.filter(function (r) { return !r.ok; });

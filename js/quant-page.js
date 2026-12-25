@@ -170,7 +170,8 @@ VST.auth.guard().then(function (ctx) {
       sel.innerHTML = bt.selectOptions(esc);
       sel.querySelectorAll('option').forEach(function (o) {
         const st = bt.STRATEGIES[o.value];
-        if (!st || st.derivativeOnly || st.intraday) o.remove();
+        if (!st || st.derivativeOnly || st.intraday) { o.remove(); return; }
+        const f = factOf(o.value); if (f && f.verdict !== 'none') o.textContent += ' (' + f.label.toLowerCase() + ')';
       });
       sel.querySelectorAll('optgroup').forEach(function (g) { if (!g.children.length) g.remove(); });
     }
@@ -463,12 +464,25 @@ VST.auth.guard().then(function (ctx) {
     });
   }
 
+  // Kết quả soát trên giá thật (js/strategy-facts.js), chỉ có cho chứng khoán VN.
+  function factOf(id) { return !MK && VST.strategyFacts ? VST.strategyFacts.get(id) : null; }
+  function factTag(id) {
+    const f = factOf(id);
+    return f ? ' <span class="dly-tag qt-fact" title="' + esc(f.desc + ' ' + VST.strategyFacts.text(id)) + '"><span class="' + f.cls + '">' + esc(f.label) + '</span></span>' : '';
+  }
+
   function renderParams() {
     const id = $('qt-strategy').value;
     const st = bt.STRATEGIES[id];
     if (!st) return;
     const saved = state.params[id] || {};
     $('qt-strategy-desc').textContent = st.desc;
+    const fe = $('qt-strategy-fact'), fact = factOf(id);
+    if (fe) {
+      fe.hidden = !fact;
+      if (fact) fe.innerHTML = '<b class="' + fact.cls + '">' + esc(fact.label) + '.</b> ' + esc(fact.desc) + ' ' + esc(VST.strategyFacts.text(id)) +
+        ' <span class="dim">Đo trên giá thật của mọi mã đủ thanh khoản với tham số mặc định, đã trừ phí thuế (' + VST.strategyFacts.date + ').</span>';
+    }
     $('qt-params').innerHTML = st.params.map(function (p) {
       const v = saved[p.key] != null ? saved[p.key] : p.def;
       const input = p.options
@@ -1168,7 +1182,8 @@ VST.auth.guard().then(function (ctx) {
       ', sụt giảm tối đa −' + fmtNum((cb.m.maxDrawdown || 0) * 100, 1) + '%' + (cb.bench ? ' (' + esc(info.holdLabel) + ' ' + signedPct(cb.bench.cagr) + ')' : '') +
       '. Kết hợp nhiều chiến lược thường giảm sụt giảm so với dùng một chiến lược. ' : '';
     $('qt-rank-sum').innerHTML = sum + comboHtml + '<br><span class="dim">' + esc(notes.join(' ')) + '</span>';
-    const edgeOk = (r) => !rs.edge || (r.edge && (r.edge.level === 'edge' || (rs.edge === 'weak' && r.edge.level === 'weak')));
+    const factOk = (r) => { const f = factOf(r.id); return !!f && (f.verdict === 'edge' || f.verdict === 'unsure'); };
+    const edgeOk = (r) => !rs.edge || (rs.edge === 'fact' ? factOk(r) : !!r.edge && (r.edge.level === 'edge' || (rs.edge === 'weak' && r.edge.level === 'weak')));
     const rows = rs.rows.filter((r) => (!rs.group || r.group === rs.group) && edgeOk(r));
     $('qt-rank-body').innerHTML = rows.map(function (r) {
       const m = r.metrics;
@@ -1178,7 +1193,7 @@ VST.auth.guard().then(function (ctx) {
       }
       const none = r.rank == null;
       return '<tr' + (none ? ' class="dim"' : r.rank <= 3 ? ' class="bt-top"' : '') + '><td class="num">' + (none ? '—' : r.rank) + '</td>' +
-        '<td>' + name + '</td>' +
+        '<td>' + name + factTag(r.id) + '</td>' +
         (none ? '<td colspan="' + RANK_COLS.length + '">Không có giao dịch</td>'
           : RANK_COLS.map((c) => '<td class="num ' + (c.key === 'totalReturn' || c.key === 'cagr' || c.tone ? tone(m[c.key]) : '') + '">' + c.fmt(m, r) + '</td>').join('')) +
         '<td class="num">' + r.closed + (r.open ? '+' + m.openPositions : '') + '</td>' +

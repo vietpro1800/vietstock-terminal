@@ -1,0 +1,13 @@
+// Kiểm thử js/strategy-facts.js (kết quả soát chiến lược trên giá thật). Chạy: `node tests/strategy-facts.test.js`.
+const path = require('path');
+globalThis.window = globalThis;
+['config', 'indicators', 'backtest', 'strategy-facts'].forEach((f) => require(path.join(__dirname, '../js/' + f + '.js')));
+const F = VST.strategyFacts, S = VST.backtest.STRATEGIES;
+let fail = 0; const ok = (v, m) => { if (!v) { fail++; console.log('  ✗ ' + m); } };
+Object.keys(S).forEach((id) => { const st = S[id]; if (st.derivativeOnly) return ok(!F.get(id), id + ' phái sinh không có số đo'); const f = F.get(id); ok(f && F.TABLE[id].length === 12 && F.VERDICTS[f.verdict], id + ' thiếu kết quả đo'); });
+ok(Object.keys(F.TABLE).every((id) => S[id]), 'không có mã chiến lược lạ');
+ok(F.get('calmHigh').verdict === 'edge' && F.get('retest').verdict === 'edge', 'hai chiến lược còn lợi thế');
+ok(F.get('high52').verdict === 'faded' && F.get('rsi').verdict === 'none' && F.get('vcp').verdict === 'unsure', 'xếp loại');
+ok(/^2014–2021: thắng 39%, lãi TB \+5,4%, so mức chung \+2,1% mỗi lệnh/.test(F.text('calmHigh')) && /^2017–2021/.test(F.text('relStrength')), 'câu mô tả');
+ok(VST.config.signals.defaultStrategies.every((id) => F.get(id).verdict === 'edge'), 'mặc định Cảnh báo là chiến lược còn lợi thế');
+console.log(fail ? fail + ' lỗi' : 'đạt'); if (fail) process.exit(1);

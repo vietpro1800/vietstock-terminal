@@ -282,10 +282,9 @@ VST.auth.guard().then(function (ctx) {
     if (!el) return;
     if (!ms) { el.hidden = true; return; }
     const cls = ms.level === 'strong' ? 'up' : ms.level === 'weak' ? 'down' : 'ref';
-    el.innerHTML = 'VN-Index: <b class="' + cls + '">' + esc(ms.label) + '</b> (' + num(ms.close, 2) + ', MA20 ' + num(ms.ma20, 2) + ', MA50 ' + num(ms.ma50, 2) +
+    el.innerHTML = 'VN-Index: <b class="' + cls + '">' + esc(ms.label) + '</b> (' + num(ms.close, 2) + ', MA20 ' + num(ms.ma20, 2) + ', MA50 ' + num(ms.ma50, 2) + (ms.ma100 != null ? ', MA100 ' + num(ms.ma100, 2) : '') +
       (ms.ret20 != null ? ', 20 phiên ' + pct(ms.ret20) : '') + '). ' +
-      (ms.level === 'weak' ? 'Thị trường đang giảm: mã tốt hơn mức chung vẫn có thể lỗ, nên giảm tỷ trọng hoặc chỉ quan sát.'
-        : ms.level === 'neutral' ? 'Thị trường chưa rõ xu hướng: nên giải ngân từng phần.' : 'Thị trường thuận lợi cho điểm mua.');
+      esc(D.marketNote(ms));
     el.hidden = false;
   }
 
@@ -358,6 +357,7 @@ VST.auth.guard().then(function (ctx) {
   function num(v, dig) { return Number(v).toLocaleString('vi-VN', { minimumFractionDigits: dig, maximumFractionDigits: dig }); }
   function pct(v) {
     if (v == null || !isFinite(v)) return '—';
+    v = Math.round(v * 1000) / 1000 || 0;
     const cls = v > 0 ? 'up' : v < 0 ? 'down' : 'ref';
     return '<span class="' + cls + '">' + (v > 0 ? '+' : v < 0 ? '−' : '') + num(Math.abs(v) * 100, 1) + '%</span>';
   }

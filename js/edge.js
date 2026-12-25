@@ -187,7 +187,7 @@
     [-1.55, -1.32], [-0.42, -0.53], [-0.04, -0.39], [0.08, -0.17], [0.35, 0.06], [0.32, 0.15], [0.39, 0.33], [0.38, 0.53], [0.37, 0.71], [0.59, 0.85]];
 
   const KINDS = {
-    retest: { label: 'Kiểm lại sau vượt đỉnh', short: 'Kiểm lại', desc: 'Mã êm, sát đỉnh (điểm từ 80) vừa vượt đỉnh 20 phiên cách đây 1 đến 5 phiên, nay giá lùi lại chưa quá 6% dưới đỉnh. Người mua đuổi đã chốt bớt, giá chưa gãy.' },
+    retest: { label: 'Kiểm lại sau vượt đỉnh', short: 'Kiểm lại', desc: 'Mã êm và gần đỉnh hơn số đông (điểm từ 80), vừa vượt đỉnh 20 phiên cách đây 1 đến 5 phiên, nay giá lùi lại chưa quá 6% dưới đỉnh. Người mua đuổi đã chốt bớt, giá chưa gãy.' },
     base: { label: 'Vượt đỉnh từ nền êm', short: 'Vượt đỉnh', desc: 'Giá đóng cửa vượt đỉnh 20 phiên, và ngay phiên trước đó mã đã êm, sát đỉnh (điểm từ 80). Hay rung 3 đến 5 phiên đầu rồi mới đi.' },
     near: { label: 'Sát đỉnh, chờ vượt', short: 'Sát đỉnh', desc: 'Mã êm, điểm từ 80, giá cách đỉnh 20 phiên không quá 3% nhưng chưa vượt.' },
     chase: { label: 'Đừng đuổi', short: 'Đừng đuổi', desc: 'Nổ khối lượng vượt đỉnh nhưng trước đó mã biến động mạnh hoặc còn xa đỉnh 1 năm (điểm phiên trước dưới 50).' },
