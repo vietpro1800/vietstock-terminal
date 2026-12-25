@@ -270,12 +270,13 @@ VST.auth.guard().then(function (ctx) {
     // Xoay vòng nhân tố
     const fw = prefs.weights || (MK
       ? (HAS_VOL ? { momentum: 50, lowvol: 25, liquidity: 25 } : { momentum: 50, trend: 25, lowvol: 25 })
-      : { momentum: 50, lowvol: 25, liquidity: 25, value: 0, quality: 0 });
+      : { edge: 100 });
+    const ff = function (k) { return !MK && VST.strategyFacts && VST.strategyFacts.factor(k); };
     $('qf-weights').innerHTML = FACTOR_IDS.map(function (k) {
       const f = Q.FACTORS[k];
       return '<label class="qf-weight"><span class="qf-name"><b>' + esc(f.label) + '</b>' +
         (f.history ? '' : ' <span class="qf-tag">chỉ xếp hạng hôm nay</span>') +
-        '<small>' + esc(f.desc) + '</small></span>' +
+        '<small>' + esc(f.desc) + (ff(k) ? '. <span class="' + ff(k).cls + '">' + esc(ff(k).text) + '</span>' : '') + '</small></span>' +
         '<input class="input" type="number" inputmode="numeric" min="0" max="100" step="5" data-weight="' + k + '" value="' +
         esc(fw[k] != null ? fw[k] : 0) + '" aria-label="Trọng số ' + esc(f.label) + '"></label>';
     }).join('');
