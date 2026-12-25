@@ -59,11 +59,21 @@ VST.auth.guard().then(function (ctx) {
   });
   if (VST.journalHolds) VST.journalHolds.onChange(function () { if (state.picks) renderRows(state.picks); });
   // ★ mã đã có trong Danh mục theo dõi, ● mã đang nắm theo Nhật ký lệnh (rê chuột xem giá vốn).
-  function mineTag(sym) {
+  // Mã "Điểm mua" có trong bao nhiêu danh sách Điểm mua liền trước (VST.tomorrow.streak, 'vst.daily.hist.v1'); curT = phiên đang xem.
+  let curT = 0, histCache = null;
+  function histStreak(sym) {
+    const T = VST.tomorrow;
+    if (!T || !T.streak || !curT) return 0;
+    if (!histCache || histCache.t !== curT) { let h = []; try { h = JSON.parse(localStorage.getItem('vst.daily.hist.v1') || '[]') || []; } catch (e) { h = []; } histCache = { t: curT, h: h }; }
+    return T.streak(histCache.h, curT, sym);
+  }
+  function mineTag(sym, buy) {
+    const k = buy ? histStreak(sym) : 0;
+    const st = k >= 1 ? ' <span class="dly-tag tmr-streak" title="Cũng có trong ' + k + ' danh sách liền trước (tính các phiên có mở trang này trên máy)">' + (k + 1) + ' phiên liền</span>' : '';
     const WS = VST.watchStore, JH = VST.journalHolds;
     const w = WS && WS.list().indexOf(sym) >= 0, hb = JH && JH.get() && JH.badge(sym, null);
     return (w ? ' <i class="tmr-star" title="Đã có trong Danh mục theo dõi">★</i>' : '') +
-      (hb ? ' <i class="wl-held ' + (hb.up ? 'up' : 'down') + '" title="' + esc(hb.tip) + '">●</i>' : '');
+      (hb ? ' <i class="wl-held ' + (hb.up ? 'up' : 'down') + '" title="' + esc(hb.tip) + '">●</i>' : '') + st;
   }
   $('dly-picks').addEventListener('click', openSymbol);
   $('dly-picks').addEventListener('keydown', (e) => { if (e.key === 'Enter') openSymbol(e); });
@@ -180,6 +190,7 @@ VST.auth.guard().then(function (ctx) {
       $('dly-picks').innerHTML = '<tr><td colspan="6" class="state-msg is-empty">Chưa có mã nào báo điểm mua. Bấm Lọc lại sau ít phút.</td></tr>';
       return;
     }
+    curT = res.t || 0;
     renderRows(res.picks);
   }
 
@@ -190,7 +201,7 @@ VST.auth.guard().then(function (ctx) {
       const tag = p.tier === 'buy' ? '<span class="dly-tag dly-buy">Điểm mua</span>'
         : '<span class="dly-tag"' + (p.demoted ? ' title="Đạt điểm mua nhưng thị trường đang giảm và điểm dưới ' + WEAK_MIN + '"' : '') + '>Theo dõi</span>';
       return '<tr class="dly-pick" tabindex="0" role="button" data-sym="' + esc(p.symbol) + '">' +
-        '<td class="sym">' + esc(p.symbol) + mineTag(p.symbol) + '</td>' +
+        '<td class="sym">' + esc(p.symbol) + mineTag(p.symbol, p.tier === 'buy') + '</td>' +
         '<td class="num ' + cls + '">' + num(p.price, 2) + '</td>' +
         '<td class="num">' + pct(p.change) + '</td>' +
         '<td class="dly-sector">' + esc(p.sector) + '</td>' +

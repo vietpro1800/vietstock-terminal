@@ -123,6 +123,7 @@ VST.auth.guard().then(function () {
       res.groups.forEach((g) => g.picks.forEach((p) => { if (all.indexOf(p.symbol) < 0) all.push(p.symbol); }));
       state.follow = T.followUp(hist, bars, res.t);
       writeHist(T.rememberPicks(hist, res.t, all, 20));
+      histCache = { t: res.t, h: hist };
       state.lastRun = Date.now();
       state.ms = D.marketState(indexBars);
       progress('Đang kiểm chứng tiêu chí trên dữ liệu vừa tải…', 1);
@@ -270,11 +271,21 @@ VST.auth.guard().then(function () {
   }
 
   // ★ mã đã có trong Danh mục theo dõi, ● mã đang nắm theo Nhật ký lệnh (rê chuột xem giá vốn, lãi lỗ tạm tính).
+  // Mã có trong bao nhiêu danh sách liền trước phiên đang xem (VST.tomorrow.streak, lịch sử HIST_KEY).
+  let histCache = null;
+  function histStreak(sym) {
+    const T = VST.tomorrow;
+    if (!T || !T.streak || !state.res || !state.res.t) return 0;
+    if (!histCache || histCache.t !== state.res.t) histCache = { t: state.res.t, h: readHist() };
+    return T.streak(histCache.h, state.res.t, sym);
+  }
   function mineTag(sym) {
+    const T = VST.tomorrow, k = histStreak(sym);
+    const st = k >= 1 ? ' <span class="dly-tag tmr-streak" title="Cũng có trong ' + k + ' danh sách liền trước (tính các phiên có mở trang này trên máy)">' + (k + 1) + ' phiên liền</span>' : '';
     const WS = VST.watchStore, JH = VST.journalHolds;
     const w = WS && WS.list().indexOf(sym) >= 0, hb = JH && JH.get() && JH.badge(sym, null);
     return (w ? ' <i class="tmr-star" title="Đã có trong Danh mục theo dõi">★</i>' : '') +
-      (hb ? ' <i class="wl-held ' + (hb.up ? 'up' : 'down') + '" title="' + esc(hb.tip) + '">●</i>' : '');
+      (hb ? ' <i class="wl-held ' + (hb.up ? 'up' : 'down') + '" title="' + esc(hb.tip) + '">●</i>' : '') + st;
   }
 
   // Đặt cảnh báo giá "vượt đỉnh nền" (danh sách chung 'vst.pricealerts.v1': khung web báo theo giá realtime ở mọi trang).
