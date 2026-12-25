@@ -7385,3 +7385,6 @@ html.srv-open, html.srv-open body { overflow: hidden; }
 .rd-sym { border: 1px solid var(--border); border-radius: 999px; background: none; color: var(--accent); font: inherit; font-size: 11px; font-weight: 600; line-height: 20px; padding: 0 8px; cursor: pointer; }
 .rd-sym:hover { background: var(--bg-hover); }
 .rd-sym.held { border-color: var(--accent); background: var(--bg-active); }
+
+/* RRG: ô "Vừa chuyển vùng" */
+.rrg-newonly { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text-dim); cursor: pointer; white-space: nowrap; }

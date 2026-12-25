@@ -78,6 +78,7 @@ VST.auth.guard().then(function (ctx) {
     $('rrg-date').addEventListener('input', function () { stopPlay(); setBack(state.maxBack - Number(this.value)); });
     // Thả thanh trượt → khung nhìn vừa đủ các đuôi của ngày đang xem (lúc kéo / chạy giữ trục cố định cho dễ theo dõi).
     $('rrg-date').addEventListener('change', function () { renderChart(false); });
+    $('rrg-newonly').addEventListener('change', function () { state.newOnly = this.checked; renderList(); renderChart(true); });
     $('rrg-play').addEventListener('click', function () { if (state.playTimer) stopPlay(); else startPlay(); });
     $('notice-close').addEventListener('click', function () { $('notice').hidden = true; });
 
@@ -424,7 +425,7 @@ VST.auth.guard().then(function (ctx) {
 
   function renderChart(keepView) {
     const hidden = hiddenSet();
-    const visible = state.items.filter((it) => it.summary && !hidden.has(it.id)).map((it) => ({
+    const visible = state.items.filter((it) => it.summary && !hidden.has(it.id) && (!state.newOnly || moved(it.summary))).map((it) => ({
       id: it.id, name: it.name, points: it.summary.points, quadrant: it.summary.quadrant, item: it,
     }));
     chart.setData(visible, keepView);
@@ -433,10 +434,16 @@ VST.auth.guard().then(function (ctx) {
   function renderList() {
     const s = state.sector;
     const hidden = hiddenSet();
-    const rows = state.items.slice().sort(function (a, b) {
+    const rows = state.items.filter((it) => !state.newOnly || moved(it.summary)).sort(function (a, b) {
       if (!a.summary || !b.summary) return (a.summary ? 0 : 1) - (b.summary ? 0 : 1);
       return Q_ORDER[a.summary.quadrant] - Q_ORDER[b.summary.quadrant] || b.summary.ratio - a.summary.ratio;
     });
+    if (state.newOnly && !rows.length) {
+      $('rrg-list').innerHTML = '<tr><td colspan="7" class="dim center">Không có ' + (s ? 'mã' : 'ngành') + ' nào vừa chuyển vùng ở kỳ đang xem.</td></tr>';
+      state.lastList = rows;
+      $('rrg-export').disabled = true;
+      return;
+    }
     $('rrg-list').innerHTML = rows.map(function (it) {
       const m = it.summary;
       const name = s
