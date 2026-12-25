@@ -971,6 +971,12 @@
             return;
           }
           // money=26: điểm mua (không thuộc nhóm để sau) chia theo sàn, tuổi niêm yết, thị giá, cỡ thanh khoản, ngành, thứ trong tuần, VN-Index phiên báo: cả danh mục, chỉ nhận một nhóm.
+          if (q.get('money') === '27') { // Giá VNDirect đã điều chỉnh chưa: đếm phiên giảm quá mọi biên độ sàn (trên 15,5%) mà không nghỉ giao dịch trước đó, mã đủ 20 phiên và GTGD phiên đó từ 1 tỷ
+            const Y27 = {}, L27 = []; let all27 = 0, sy27 = 0;
+            for (const s of P.syms) { const b = bars[s]; let hit = 0; for (let i = 20; i < b.length; i++) { if (b[i].close * b[i].volume < 1e6 || A.day(b[i].time) - A.day(b[i - 1].time) > 10) continue; all27++; const m = b[i].close / b[i - 1].close - 1; if (m > -0.155) continue; hit = 1; const y = yr0(A.day(b[i].time)); Y27[y] = (Y27[y] || 0) + 1; L27.push(s + ' ' + new Date(b[i].time * 1000).toISOString().slice(0, 10) + ' ' + pc(m)); } sy27 += hit; }
+            log('phiên giảm quá 15,5%: ' + L27.length + ' trên ' + all27 + ' phiên, ' + sy27 + ' mã | theo năm ' + JSON.stringify(Y27)); log('từ 2022: ' + L27.filter((x) => x.split(' ')[1] >= '2022').join('; '));
+            return;
+          }
           if (q.get('money') === '26') {
             const good = (r) => (r.kind === 'retest' || (r.f.brk20 > 0 && r.score >= 80)) && r.prio >= 50, ix = {}; idx.forEach((b, i) => { if (i) ix[A.day(b.time)] = b.close / idx[i - 1].close - 1; });
             const px = (r) => bars[r.symbol][r.i].close, ex = (r) => P.S[r.symbol].ex, sec = (r) => P.S[r.symbol].sector || '', wd = (r) => new Date(r.time * 1000).getUTCDay(), v = (r) => r.f.avgValue / 1e9, xi = (r) => ix[A.day(r.time)];
