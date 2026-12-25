@@ -7220,3 +7220,5 @@ select.crs-in { flex-basis: 92px; width: 92px; }
 .pbd-hold b { color: var(--ssi-strong); font-weight: 600; }
 .pbd-hold b.up { color: var(--ssi-up); } .pbd-hold b.down { color: var(--ssi-down); } .pbd-hold b.ref { color: var(--ssi-ref); }
 .pb-breadth b.up { color: var(--ssi-up); } .pb-breadth b.down { color: var(--ssi-down); } .pb-breadth b.ref { color: var(--ssi-ref); }
+.wl-held { font-style: normal; font-size: 9px; vertical-align: 2px; margin-left: 3px; cursor: help; }
+.wl-held.up { color: var(--up); } .wl-held.down { color: var(--down); }
