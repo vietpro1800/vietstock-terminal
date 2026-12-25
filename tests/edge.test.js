@@ -73,6 +73,7 @@ test('openCheck: điểm mua phiên trước, mở cửa cao quá 0,5% thì bỏ
   const o = E.openCheck(pn, d);
   eq([o.ok.map((x) => x.symbol), o.skip.map((x) => x.symbol)], [['M05'], ['M02']]); ok(Math.abs(o.skip[0].gap - 0.02) < 1e-9);
   day.forEach((r) => { if (r.symbol === 'M02') r.kind = 'brk'; }); eq(E.openCheck(pn, d).skip, [], 'Vượt đỉnh mở cao vẫn mua được');
+  { const w = {}; E.openCheck(pn, d).ok.forEach((x) => { w[x.symbol] = x.w; }); eq([w.M02, w.M05], [1, 0], 'mở cao hơn 1% thì đợi cuối phiên'); }
   day.forEach((r) => { r.kind = null; }); eq(E.openCheck(pn, d), null);
 });
 
