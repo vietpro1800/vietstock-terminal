@@ -40,7 +40,8 @@ VST.auth.guard().then(function (ctx) {
 
   const prefs = loadPrefs();
   const state = {
-    group: groupById[prefs.group] ? prefs.group : cfg.defaultGroup,
+    // priceboard.html?group=held (vd. từ Nhật ký lệnh) mở thẳng nhóm đó; không thì nhóm xem lần trước.
+    group: groupById[new URLSearchParams(location.search).get('group')] ? new URLSearchParams(location.search).get('group') : groupById[prefs.group] ? prefs.group : cfg.defaultGroup,
     compact: typeof prefs.compact === 'boolean' ? prefs.compact : window.innerWidth < 768,
     watchlist: WS.list(), // cả danh mục (có thể có mã Forex / coin / CK Mỹ thêm ở Đồ thị kỹ thuật); bảng chỉ hiện mã Việt Nam
     loadToken: 0,

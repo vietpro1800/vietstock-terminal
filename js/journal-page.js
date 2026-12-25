@@ -334,6 +334,9 @@ VST.auth.guard().then(function () {
         '<div class="jn-lv"><div><span>Giá vốn</span><b>' + px(p.avgFee, p.sym) + '</b></div><div><span>Giá nay</span><b>' + (m ? px(m.price, p.sym) : '—') + '</b></div>' + lv('Cắt lỗ', p.stop, m && m.toStop) + lv('Chốt lời', p.target, m && m.toTarget) + '</div><div class="jn-row">' + acts(p) + '</div></article>';
     });
     h += '</tbody></table></div><div class="jn-cards">' + cards + '</div>';
+    // Các mã đang nắm: xem chung trên Bảng giá (tab Đang nắm, giá realtime), hoặc thêm cả vào Danh mục theo dõi chung.
+    h += '<div class="jn-row jn-open-acts"><button type="button" class="btn btn-sm" data-act="open-board">Xem trên Bảng giá</button>' +
+      (VST.watchStore ? '<button type="button" class="btn btn-sm" data-act="open-watch">Thêm các mã này vào Danh mục theo dõi</button>' : '') + '<span id="jn-open-msg" class="dim" role="status"></span></div>';
     return h + '<p class="jn-hint">' + (state.priceAt ? 'Giá lúc ' + new Date(state.priceAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' }) + '. ' : '') + 'Giá cổ phiếu ghi theo nghìn đồng.</p>';
   }
   function closedHtml() {
@@ -613,6 +616,15 @@ VST.auth.guard().then(function () {
     csv: () => download('nhat-ky-lenh-tung-dong-' + today() + '.csv', J.toCsv(state.book.fills), 'text/csv;charset=utf-8'),
     'csv-trades': () => download('nhat-ky-lenh-da-dong-' + today() + '.csv', J.tradesCsv(state.built.trades), 'text/csv;charset=utf-8'),
     'go-io': () => setTab('io'),
+    'open-board': () => VST.nav.open('priceboard.html?group=held'),
+    'open-watch': () => {
+      const WS = VST.watchStore, syms = state.built.open.map((p) => p.sym).filter((s) => /^[A-Z0-9]{3}$/.test(s));
+      if (!WS || !syms.length) return;
+      const r = WS.addFront(WS.list(), syms);
+      WS.save(r.list);
+      const el = $('jn-open-msg');
+      if (el) el.textContent = r.added.length ? 'Đã thêm ' + r.added.join(', ') + '.' + (r.full ? ' ' + r.full + ' mã chưa thêm được vì danh mục đã đủ ' + WS.MAX + ' mã.' : '') : 'Các mã này đã có trong Danh mục theo dõi.';
+    },
     'fill-qty': (btn) => { $('jn-qty').value = num(+btn.dataset.q, 0); state.okWarn = ''; preview(); },
     'go-set': () => { setTab('io'); const c = $('jn-set-card'); c.scrollIntoView({ block: 'center' }); c.querySelector('[name="capital"]').focus({ preventScroll: true }); },
     bars: () => { state.barsErr = ''; loadBars(false); },
