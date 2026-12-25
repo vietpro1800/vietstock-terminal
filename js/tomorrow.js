@@ -179,7 +179,9 @@
 
   // Tiêu chí hiện trên tab: đứng đầu là "Kiểm lại sau vượt đỉnh" (lấy từ VST.edge, js/edge.js: bền nhất khi đo trên giá thật).
   const GROUPS = [{ id: 'retest', label: 'Kiểm lại sau vượt đỉnh', short: 'Kiểm lại', edge: true,
-    desc: 'Mã êm, sát đỉnh (điểm từ 80) vừa vượt đỉnh 20 phiên cách đây 1 đến 5 phiên, nay giá lùi lại chưa quá 6% dưới đỉnh.' }].concat(SETUPS);
+    desc: 'Mã êm, sát đỉnh (điểm từ 80) vừa vượt đỉnh 20 phiên cách đây 1 đến 5 phiên, nay giá lùi lại chưa quá 6% dưới đỉnh.' },
+  { id: 'brk', label: 'Vượt đỉnh ở mã điểm cao', short: 'Vượt đỉnh', edge: true,
+    desc: 'Giá vượt đỉnh 20 phiên ngay phiên này, mã vẫn êm và sát đỉnh hơn số đông (điểm từ 80). Bán theo điểm thì tốt ngang Kiểm lại; vượt đỉnh ở mã dưới 70 điểm thì lỗ nặng nên không đưa vào.' }].concat(SETUPS);
 
   // Mã qua bộ lọc chung (thanh khoản, không sàn) ở nến i → features, còn không null.
   function eligible(bars, i, exchange) {
@@ -209,7 +211,7 @@
   // Danh sách cho phiên mai. data: { symbols, bars } (nến đã chốt, xem closedBars); sectorOf(mã), exchangeOf(mã).
   // Chỉ xét mã có nến cuối là phiên mới nhất t. Trả về { t, groups: [{ id, label, desc, total, picks: [{ symbol, sector,
   // price, change, value, score, reasons, also: [id khác] }] }], scanned }.
-  // opts.edge: Map(mã → dòng VST.edge của phiên cuối). Có thì thêm nhóm 'retest', điểm hiện là điểm VST.edge (thứ tự đã đo được),
+  // opts.edge: Map(mã → dòng VST.edge của phiên cuối). Có thì thêm nhóm 'retest', 'brk', điểm hiện là điểm VST.edge (thứ tự đã đo được),
   // bỏ mã không có điểm hoặc dưới minEdge (đếm ở `weak` của nhóm); không có thì xếp theo điểm riêng của từng tiêu chí.
   function pick(data, sectorOf, exchangeOf, opts) {
     const p = Object.assign({}, P, opts || {});
@@ -228,7 +230,7 @@
       const e = edge && edge.get(s);
       if (edge) {
         if (!e || e.score < p.minEdge) { res.forEach(function (r) { weak[r.id]++; }); return; }
-        if (e.kind === 'retest') res = [{ id: 'retest', score: e.score, reasons: VST.edge.reasons(e), level: maxHigh(bars, i - 19, i) }].concat(res);
+        if (VST.edge.isBuy(e.kind)) res = [{ id: e.kind, score: e.score, reasons: VST.edge.reasons(e), level: maxHigh(bars, i - 19, i) }].concat(res);
         res = res.map(function (r) { return Object.assign({}, r, { score: e.score }); });
       }
       res.forEach(function (r) {

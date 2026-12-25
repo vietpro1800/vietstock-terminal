@@ -152,11 +152,11 @@
     return { close: c, ma20: ma20, ma50: ma50, ma100: ma100, above100: ma100 == null ? null : c > ma100, ret20: ret20, level: level, label: label, time: index[i].time };
   }
 
-  // Câu về VN-Index và MA100, theo kết quả chạy thử danh mục 10 mã mua theo điểm Kiểm lại (tests/strategy-audit.html?mode=port; chỉ số có từ 8/2017) và đo từng điểm mua (mode=short, mkt).
+  // Câu về VN-Index và MA100, theo kết quả chạy thử danh mục 10 mã mua điểm Kiểm lại, bán theo VST.edge.SELL (tests/strategy-audit.html?mode=exit&what=port&money=1; chỉ số có từ 8/2017).
   function marketNote(ms) {
     if (!ms || ms.above100 == null) return '';
-    return ms.above100 ? 'VN-Index trên MA100. Từ 2022 điểm mua vẫn chỉ quanh hòa vốn, nên chọn ít mã, điểm cao.'
-      : 'VN-Index dưới MA100: khi chạy thử cả danh mục, không mua mới lúc này giúp lỗ sâu nhất giảm từ 38% còn 26%, nên mua ít hoặc đứng ngoài.';
+    return ms.above100 ? 'VN-Index trên MA100.'
+      : 'VN-Index dưới MA100: khi chạy thử cả danh mục, nghỉ mua lúc này làm lỗ sâu nhất giảm từ 28% còn 24%, lãi gần như không đổi.';
   }
 
   // Nối các lý do thành một câu: từ ý thứ hai viết thường chữ đầu ("…, cách đỉnh nền 0,3%"), giữ nguyên chữ viết tắt (KL, OBV, MA20).
