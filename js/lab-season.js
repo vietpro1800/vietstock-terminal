@@ -27,7 +27,7 @@
 
     pane.innerHTML =
       '<div class="panel lab-side fit-pane">' +
-        '<h2>Mùa vụ</h2>' +
+        '<h2>Mùa vụ</h2>' + (env.mk === 'vn' && VST.precedent ? '<p class="form-hint ref">' + VST.precedent.TESTED.season + '</p>' : '') +
         '<form class="lab-add"><input class="input" type="text" placeholder="Gõ mã hoặc tên…" autocomplete="off" aria-label="Mã cần xem"><button class="btn btn-sm" type="submit">Xem</button></form>' +
         '<div class="lab-chips" data-r="quick">' + QUICK[env.mk].filter(function (s) { return env.norm(s); }).map(function (s) {
           return '<button type="button" class="lab-pill" data-sym="' + s + '">' + esc(env.nameOf(s)) + '</button>';

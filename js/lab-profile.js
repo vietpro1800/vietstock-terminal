@@ -96,7 +96,7 @@
       const box = q('cone');
       if (!box || !st.bars) return;
       const N = Number(st.days), ex = stock() && VST.universe && VST.universe.info[st.sym];
-      const c = R.cone(st.bars.slice(-1500), { days: N, target: st.target, stop: st.stop, limit: ex ? LIMIT[VST.exchanges ? VST.exchanges.next(st.sym, ex.exchange, st.bars[st.bars.length - 1].time) : ex.exchange] : null, paths: 3000 });
+      const c = R.cone(st.bars.slice(-1500), { days: N, target: st.target, stop: st.stop, limit: ex ? LIMIT[VST.exchanges ? VST.exchanges.next(st.sym, ex.exchange, st.bars[st.bars.length - 1].time) : ex.exchange] : null, paths: 3000, wide: !!ex });
       if (!c) { box.innerHTML = '<p class="state-msg is-empty">Chưa đủ dữ liệu.</p>'; return; }
       const p = st.last, at = function (k) { return p * (1 + c.q[k][N]); }, T = c.touch;
       const dirT = st.target >= p ? 'Lên tới ' : 'Rơi tới ', dirS = st.stop <= p ? 'Rơi tới ' : 'Lên tới ';
@@ -105,7 +105,7 @@
         '<div class="lab-kpis" style="margin-top:10px">' + (T.target != null ? '<div class="lab-kpi"><span>' + dirT + px(st.target) + '</span><b>' + F.pct(T.target, 0) + '</b><small>khả năng chạm ít nhất một lần</small></div>' : '') + (T.stop != null ? '<div class="lab-kpi"><span>' + dirS + px(st.stop) + '</span><b>' + F.pct(T.stop, 0) + '</b><small>khả năng chạm ít nhất một lần</small></div>' : '') +
           (T.target != null && T.stop != null ? '<div class="lab-kpi"><span>Chạm ' + px(st.target) + ' trước</span><b>' + F.pct(T.targetFirst, 0) + '</b><small>chạm ' + px(st.stop) + ' trước: ' + F.pct(T.stopFirst, 0) + '</small></div><div class="lab-kpi"><span>Không chạm mức nào</span><b>' + F.pct(T.neither, 0) + '</b><small>trong ' + N + ' phiên</small></div>' : '') + '</div>' +
         '<p class="lab-legend" style="margin-top:10px"><span style="color:var(--text)"><i></i><em class="dim">Giá đã qua</em></span><span style="color:var(--lab-c1)"><i class="area"></i><em class="dim">50% và 90% khả năng</em></span></p><div class="lab-chart" data-r="cc"></div>' +
-        '<p class="lab-note">Giả lập 3.000 lần từ các phiên cũ của mã, không giả định giá thiên về chiều nào, chỉ tính theo giá đóng cửa.' + (st.cov ? ' Kiểm chứng: dải 90% cho phiên kế tiếp đã đúng ' + F.pct(st.cov.rate, 1) + ' trong ' + F.num(st.cov.n, 0) + ' phiên quá khứ.' : '') + ' Tin bất ngờ có thể đẩy giá ra ngoài dải.</p>';
+        '<p class="lab-note">Giả lập 3.000 lần từ các phiên cũ của mã, không giả định giá thiên về chiều nào, chỉ tính theo giá đóng cửa.' + (ex ? ' Dải đã nới theo kết quả đo 4.730 lần trên cổ phiếu Việt Nam từ 2015, vì giá trần sàn làm giá hay đi tiếp cùng chiều.' : '') + (st.cov ? ' Kiểm chứng: dải 90% cho phiên kế tiếp đã đúng ' + F.pct(st.cov.rate, 1) + ' trong ' + F.num(st.cov.n, 0) + ' phiên quá khứ.' : '') + ' Tin bất ngờ có thể đẩy giá ra ngoài dải.</p>';
       const back = Math.max(30, N * 2), past = st.bars.slice(-back - 1).map(function (b, i, a) { return [i - a.length + 1, b.close]; });
       const band = function (a, b, op) { return { color: 'var(--lab-c1)', op: op, pts: c.q[a].map(function (v, i) { return [i, p * (1 + v), p * (1 + c.q[b][i])]; }) }; };
       const hl = []; if (st.target > 0) hl.push({ y: st.target, label: px(st.target), color: 'var(--up)' }); if (st.stop > 0) hl.push({ y: st.stop, label: px(st.stop), color: 'var(--down)' });

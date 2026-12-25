@@ -92,7 +92,7 @@
           (now ? '<p class="lab-warn">Phiên gần nhất đang đúng tình huống này.</p>' : '') +
           (ev ? '<div class="lab-kpis" style="margin-top:8px"><div class="lab-kpi"><span>Sau ' + hText(cur.h) + '</span><b class="' + F.cls(ev.mean) + '">' + F.signed(ev.mean, 1) + '</b><small>trung bình ' + ev.n + ' lần, ở giữa ' + F.signed(ev.median, 1) + '</small></div>' +
             '<div class="lab-kpi"><span>Số lần tăng</span><b>' + F.pct(ev.win, 0) + '</b><small>ngày bất kỳ: ' + F.pct(b.win, 0) + '</small></div><div class="lab-kpi"><span>Hơn ngày bất kỳ</span><b class="' + F.cls(cur.diff) + '">' + F.signed(cur.diff, 1) + (cur.sig ? '<b class="sig"> ●</b>' : '') + '</b><small>ngày bất kỳ trung bình ' + F.signed(b.mean, 1) + '</small></div>' +
-            '<div class="lab-kpi"><span>Tệ nhất / tốt nhất</span><b>' + F.signed(ev.min, 0) + ' / ' + F.signed(ev.max, 0) + '</b><small>nửa số lần trong ' + F.signed(ev.p25, 0) + ' … ' + F.signed(ev.p75, 0) + '</small></div></div><p class="lab-lead" style="margin-top:10px">' + verdict + '</p>' : '<p class="state-msg is-empty">Lần gần đây nhất chưa đủ ' + cur.h + ' phiên phía sau.</p>') + '</div>' +
+            '<div class="lab-kpi"><span>Tệ nhất / tốt nhất</span><b>' + F.signed(ev.min, 0) + ' / ' + F.signed(ev.max, 0) + '</b><small>nửa số lần trong ' + F.signed(ev.p25, 0) + ' … ' + F.signed(ev.p75, 0) + '</small></div></div><p class="lab-lead" style="margin-top:10px">' + verdict + '</p>' + mktHtml() : '<p class="state-msg is-empty">Lần gần đây nhất chưa đủ ' + cur.h + ' phiên phía sau.</p>') + '</div>' +
         '<div class="panel lab-card"><div class="lab-head"><h2>Đường đi trước và sau</h2></div><p class="lab-legend"><span style="color:var(--lab-c1)"><i></i><em class="dim">Ở giữa</em></span><span style="color:var(--lab-c1)"><i class="area"></i><em class="dim">50% và 80% số lần</em></span><span style="color:var(--lab-c2)"><i class="dash"></i><em class="dim">Ngày bất kỳ (trung bình)</em></span></p><div class="lab-chart" data-r="path"></div></div>' +
         '<div class="lab-grid2"><div class="panel lab-card"><div class="lab-head"><h2>Theo thời gian nắm giữ</h2></div><div class="table-scroll"><table class="lab-table"><thead><tr><th>Sau</th><th>Số lần</th><th>Trung bình</th><th>Ngày bất kỳ</th><th>Chênh</th><th>Tỷ lệ tăng</th></tr></thead><tbody>' + rows.map(function (r) {
             return '<tr' + (r.h === cur.h ? ' class="hl"' : '') + '><td><button type="button" class="lab-link" data-h="' + r.h + '">' + r.h + ' phiên</button></td><td>' + (r.ev ? r.ev.n : 0) + '</td><td class="' + F.cls(r.ev && r.ev.mean) + '">' + F.signed(r.ev && r.ev.mean, 1) + '</td><td>' + F.signed(r.base && r.base.mean, 1) + '</td><td class="' + F.cls(r.diff) + '">' + F.signed(r.diff, 1) + (r.sig ? ' <span class="sig">●</span>' : '') + '</td><td>' + (r.ev ? F.pct(r.ev.win, 0) : '–') + '</td></tr>'; }).join('') + '</tbody></table></div><p class="lab-note">Bấm vào số phiên để xem chi tiết mốc đó. Chưa trừ phí mua bán.</p></div>' +
@@ -109,6 +109,11 @@
       q('csv').onclick = function () {
         VST.lab.download(st.sym + '-roi-sao-nua_' + new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10) + '.csv', '﻿Ngày,Giá,' + P.HORIZONS.map(function (h) { return 'Sau ' + h + ' phiên (%)'; }).join(',') + '\n' + s.events.map(function (e) { return [S.fmtDay(e.day), e.close].concat(P.HORIZONS.map(function (h) { return e.fwd[h] == null ? '' : (e.fwd[h] * 100).toFixed(2); })).join(','); }).join('\n'));
       };
+    }
+    // Tình huống này đo gộp cả thị trường (chỉ cổ phiếu Việt Nam, tham số mặc định).
+    function mktHtml() {
+      const m = mk === 'vn' && VST.universe && VST.universe.info[st.sym] && P.market(st.list);
+      return m ? '<p class="lab-lead"><b class="' + m.cls + '">' + m.head + '</b> ' + m.text + '</p>' : '';
     }
     return {};
   }

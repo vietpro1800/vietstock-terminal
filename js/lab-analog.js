@@ -17,7 +17,7 @@
     const mk = env.mk;
     const G = function (k, d) { return env.store.get('analog.' + k, d); }, W = function (k, v) { env.store.set('analog.' + k, v); };
     const st = { sym: env.querySymbol() || G('sym', env.defaultSymbol), len: String(G('len', '60')), ahead: String(G('ahead', '40')), pool: G('pool', 'self'), pick: 0, token: 0 };
-    pane.innerHTML = '<div class="panel lab-side fit-pane"><h2>Lịch sử lặp lại</h2><p class="form-hint">Tìm trong quá khứ những đoạn có đường giá giống hiện tại nhất, rồi xem sau đó giá đi đâu.</p>' +
+    pane.innerHTML = '<div class="panel lab-side fit-pane"><h2>Lịch sử lặp lại</h2><p class="form-hint">Tìm trong quá khứ những đoạn có đường giá giống hiện tại nhất, rồi xem sau đó giá đi đâu.' + (env.mk === 'vn' ? ' <span class="ref">' + VST.precedent.TESTED.analog + '</span>' : '') + '</p>' +
       '<form class="lab-add"><input class="input" type="text" placeholder="Gõ mã hoặc tên…" autocomplete="off" aria-label="Mã"><button class="btn btn-sm" type="submit">Xem</button></form>' +
       '<div class="lab-chips" data-r="quick">' + POOL[mk].slice(0, 2).concat(POOL[mk].slice(mk === 'vn' ? 10 : 2, mk === 'vn' ? 15 : 7)).map(function (x) { return '<button type="button" class="lab-pill" data-s="' + x + '">' + esc(env.nameOf(x)) + '</button>'; }).join('') + '</div>' +
       '<div class="form-field"><span>So hình dạng của bao nhiêu phiên gần nhất</span><div data-r="len"></div></div><div class="form-field"><span>Xem tiếp bao nhiêu phiên sau đó</span><div data-r="ahead"></div></div>' +
