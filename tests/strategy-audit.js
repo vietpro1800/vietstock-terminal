@@ -178,7 +178,7 @@
     throw err;
   }
   // Rổ: mọi mã từng có GTGD ≥ 3 tỷ ở một trong các phiên mốc (nửa năm một lần) để không chỉ lấy mã đang mạnh hôm nay.
-  // Mã đã hủy niêm yết không còn trong VST.universe nên vẫn thiếu (thiên lệch sống sót, ghi rõ khi báo cáo).
+  // Lấy từ ảnh chụp thị trường từng quý nên có cả mã đã hủy niêm yết (miễn là VNDirect còn lịch sử giá).
   async function basket(log) {
     const set = {};
     const marks = [];
