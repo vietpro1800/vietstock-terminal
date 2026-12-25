@@ -159,7 +159,7 @@
 
   function notes() { try { const v = JSON.parse(localStorage.getItem(NOTE_KEY)); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } }
   function noteOf(sym) { const n = notes()[sym]; return n && n.text ? n : null; }
-  function openNote(sym) {
+  function openNote(sym, onSaved) {
     const old = noteOf(sym);
     const dlg = document.createElement('div');
     dlg.className = 'sym-note';
@@ -180,6 +180,7 @@
       cache.delete('note:' + sym);
       toast(String(text || '').trim() ? 'Đã lưu ghi chú cho ' + sym + '.' : 'Đã xóa ghi chú của ' + sym + '.');
       done();
+      if (typeof onSaved === 'function') { try { onSaved(); } catch (e) { /* bỏ qua */ } }
     };
     dlg.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); save(ta.value); });
     dlg.addEventListener('click', (e) => {
@@ -200,6 +201,9 @@
   const ALERT_KEY = 'vst.pricealerts.v1', ALERT_MAX = 50;
   const ALERT_OPS = [['gte', 'Giá ≥'], ['lte', 'Giá ≤'], ['pctUp', 'Tăng từ (%)'], ['pctDown', 'Giảm từ (%)']];
   function alerts() { try { const v = JSON.parse(localStorage.getItem(ALERT_KEY)); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+  // Trang khác gọi được hộp thoại ghi chú / cảnh báo giá (vd. nút ở Tổng quan mã, hộp chi tiết Bảng giá).
+  VST.symMenu.openNote = function (sym, onSaved) { openNote(String(sym || '').toUpperCase(), onSaved); };
+  VST.symMenu.openAlert = function (sym) { if (/^[A-Z0-9]{3}$/.test(String(sym || '').toUpperCase())) openAlert(String(sym).toUpperCase()); };
   function openAlert(sym) {
     const mine = alerts().filter((a) => a && a.symbol === sym && !a.firedAt);
     const dlg = document.createElement('div');
