@@ -57,7 +57,7 @@ VST.auth.guard().then(function (ctx) {
   const state = {
     tab: 'strategy',
     mode: prefs.mode === 'rules' ? 'rules' : 'preset',
-    template: prefs.template || 'ma',
+    template: prefs.template || (MK ? 'ma' : 'retest'),
     params: prefs.params || {},
     rules: null,
     period: [1, 3, 5].indexOf(prefs.period) >= 0 ? prefs.period : 3,
@@ -175,7 +175,7 @@ VST.auth.guard().then(function (ctx) {
       });
       sel.querySelectorAll('optgroup').forEach(function (g) { if (!g.children.length) g.remove(); });
     }
-    sel.value = okStrategy(prefs.strategy) ? prefs.strategy : 'maCross';
+    sel.value = okStrategy(prefs.strategy) ? prefs.strategy : (MK ? 'maCross' : 'retest');
     sel.addEventListener('change', function () { state.template = null; renderParams(); markTemplate(); });
     renderParams();
     markTemplate();
@@ -1187,6 +1187,8 @@ VST.auth.guard().then(function (ctx) {
       '): ở 30% thời gian cuối LN năm hóa <b class="' + tone(cb.m.cagr) + '">' + signedPct(cb.m.cagr) + '</b>, Sharpe ' + (cb.m.sharpe == null ? '—' : fmtNum(cb.m.sharpe, 2)) +
       ', sụt giảm tối đa −' + fmtNum((cb.m.maxDrawdown || 0) * 100, 1) + '%' + (cb.bench ? ' (' + esc(info.holdLabel) + ' ' + signedPct(cb.bench.cagr) + ')' : '') +
       '. Kết hợp nhiều chiến lược thường giảm sụt giảm so với dùng một chiến lược. ' : '';
+    const rn = !MK && VST.strategyFacts && VST.strategyFacts.rankNote(conf.universe);
+    if (rn) sum = '<b class="' + rn.cls + '">' + esc(rn.head) + '</b> ' + esc(rn.text) + '<br>' + sum;
     $('qt-rank-sum').innerHTML = sum + comboHtml + '<br><span class="dim">' + esc(notes.join(' ')) + '</span>';
     const factOk = (r) => { const f = factOf(r.id); return !!f && (f.verdict === 'edge' || f.verdict === 'unsure'); };
     const edgeOk = (r) => !rs.edge || (rs.edge === 'fact' ? factOk(r) : !!r.edge && (r.edge.level === 'edge' || (rs.edge === 'weak' && r.edge.level === 'weak')));
