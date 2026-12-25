@@ -416,6 +416,25 @@ VST.auth.guard().then(function () {
     });
     return h + '</tbody></table></div>' + moreBtn(rows.length) + '<p class="jn-hint">Bấm một dòng để xem lý do, từng lần khớp và sửa.</p>';
   }
+  // Diễn biến sau khi thoát lệnh: giá đi tiếp bao nhiêu trong vài phiên sau đó và tới phiên gần nhất (so với giá bán).
+  function afterText(t, c) {
+    const s = t.side > 0, mv = (x) => (x > 0 ? (s ? 'cao hơn' : 'thấp hơn') + ' giá ' + (s ? 'bán ' : 'mua lại ') + pct(x) : (s ? 'không vượt giá bán' : 'không xuống dưới giá mua lại'));
+    return c.afterN + ' phiên sau đó giá có lúc ' + mv(c.after) + (c.nowN > c.afterN && c.now != null ? '; đến phiên gần nhất ' + (c.now >= 0 ? (s ? 'cao hơn ' : 'thấp hơn ') : (s ? 'thấp hơn ' : 'cao hơn ')) + pct(Math.abs(c.now)) : '') + (c.adj ? ' (ước theo giá đã điều chỉnh)' : '') + '.';
+  }
+  // Mở chi tiết một lệnh đã đóng mà chưa có nến của mã đó: tải riêng mã đó (từ ngày mua sớm nhất của mã, như loadBars).
+  async function loadOne(sym) {
+    if (state.bars[sym] || isDeriv(sym) || state.barsOne || state.barsBusy) return;
+    const first = state.built.trades.filter((t) => t.sym === sym).reduce((a, t) => (t.openDate < a ? t.openDate : a), today());
+    state.barsOne = sym;
+    renderList();
+    try {
+      const days = Math.ceil((Date.now() - J.dayMs(first)) / 86400000) + 60;
+      const res = await new VST.VndirectSource({ batchSize: 1 }).getHistoryBatch([sym], { label: 'Ngày', resolution: 'D', days: days });
+      if (res[sym] && res[sym].bars && res[sym].bars.length) state.bars[sym] = res[sym].bars;
+    } catch (e) { /* để trống */ }
+    state.barsOne = null;
+    if (state.tab === 'book' && state.list === 'closed') renderList();
+  }
   function tradeDetail(t) {
     const line = (l, v) => (v ? '<div><dt>' + l + '</dt><dd>' + v + '</dd></div>' : '');
     const by = {}; state.book.fills.forEach((f) => { by[f.id] = f; });
@@ -423,6 +442,7 @@ VST.auth.guard().then(function () {
     return '<dl class="jn-dl">' + line('Lý do vào', esc(t.reason)) + line('Cảm xúc', esc([J.labelOf(J.MOODS, t.mood), t.moodOut && 'lúc bán: ' + J.labelOf(J.MOODS, t.moodOut).toLowerCase()].filter(Boolean).join(', '))) +
       line('Kế hoạch', t.stop0 ? 'cắt lỗ ' + px(t.stop0, t.sym) + (t.target0 ? ', chốt lời ' + px(t.target0, t.sym) : '') + (t.rr ? ', lời gấp ' + num(t.rr, 1) + ' lần lỗ' : '') : 'không đặt cắt lỗ') +
       line('Phí và thuế', full(t.fees + t.tax)) + line('Cổ tức', t.div ? full(t.div) : '') + line('Lãi lỗ', '<b class="' + cls(t.pnl) + '">' + sg(t.pnl, full) + '</b>') +
+      line('Sau khi bán', c && c.afterN ? afterText(t, c) : state.barsOne === t.sym ? 'đang tải giá…' : '') +
       line('Trong lúc nắm', c ? 'có lúc lãi ' + pct(Math.max(0, c.mfe)) + ', có lúc lỗ ' + pct(Math.max(0, -c.mae)) + (c.adj ? ' (ước theo giá đã điều chỉnh)' : '') : '') + line('Ghi chú', t.notes.map((n) => esc(day(n.date) + ': ' + n.text)).join('<br>')) + '</dl>' +
       '<ul class="jn-legs">' + t.fills.filter((id, i, a) => a.indexOf(id) === i && by[id]).map((id) => '<li><span>' + day(by[id].date) + '</span><span>' + esc(describe(by[id])) + '</span><button type="button" class="jn-link" data-edit="' + esc(id) + '">Sửa</button></li>').join('') + '</ul>' +
       '<button type="button" class="btn btn-sm" data-chart="' + esc(t.sym) + '">Mở Đồ thị kỹ thuật</button>';
@@ -796,6 +816,8 @@ VST.auth.guard().then(function () {
     const id = row.dataset.row;
     state.openRow = state.openRow === id ? null : id;
     renderList();
+    const tr = state.openRow && state.list === 'closed' ? state.built.trades.filter((x) => x.id === state.openRow)[0] : null;
+    if (tr && !state.bars[tr.sym]) loadOne(tr.sym);
     const again = Array.from(body.querySelectorAll('tr[data-row]')).find((r) => r.dataset.row === id);
     if (again) again.focus({ preventScroll: true });
   }

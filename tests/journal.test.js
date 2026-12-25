@@ -96,6 +96,8 @@ test('mua đuổi, bán sớm, để lãi thành lỗ từ nến giá', () => {
   const m = {}; J.mistakes(b.trades, { bars: { HPG: bars } }).forEach((x) => { m[x.id] = x; });
   eq(m.chase.n, 1); eq(m.giveback.n, 1); eq(m.early.n, 1); eq(m.early.hits[0].trade.pnl > 0, true);
   const c = J.context(b.trades[0], bars); assert(c.mfe > 0.12 && c.run5 > 0.15 && !c.adj);
+  // Bán ở phiên 49 giá 21; phiên cuối (79) giá 21 + 30 × 0,4 = 33: giá nay cao hơn giá bán 57%.
+  assert(c.nowN === 30 && Math.abs(c.now - 33 / 21 + 1) < 1e-9 && c.afterN === 10);
 });
 test('CSV đi rồi về y nguyên', () => {
   const fs = [F('B', 'HPG', '2026-12-01', 25.45, 1000, { stop: 23.5, setup: 'Vượt đỉnh', reason: 'KL lớn, "đẹp"\nnền chặt', mood: 'sure', note: '=1+1' }), F('M', 'HPG', '2026-12-04', 0, 0, { stop: 25 }), F('D', 'HPG', '2026-12-05', 0.5, 0), F('X', 'HPG', '2026-12-08', 0, 100),
