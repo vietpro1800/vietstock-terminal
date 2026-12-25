@@ -288,7 +288,7 @@ VST.auth.guard().then(function () {
     });
     return '<summary><b>So với mức chung sau ' + H + ' phiên, ' + N + ' phiên gần đây:</b> ' + (short.join(' · ') || 'chưa đủ lượt để đánh giá') + '</summary>' +
       '<p>' + long.join('<br>') + (c.all ? '<br>Cả rổ trong thời gian đó đi ' + pct(c.all.raw) + ' mỗi ' + H + ' phiên.' : '') + '</p><p class="dim">Mức chung là trung bình mọi mã đủ thanh khoản cùng ngày. Mua giá mở cửa phiên sau, chưa trừ phí. ' +
-      'Mã Kiểm lại mà phiên sau mở cửa cao hơn 0,5% thì gần như mất lợi thế, đừng đuổi. ' + esc(E.openText) + ' Cách bán đo tốt nhất: khi điểm dưới ' + E.SELL.score + ' hoặc lỗ hơn 7%, danh mục thử từ 2022 lãi ' + num(E.SELL.rows[0].retest[1], 1) + '% mỗi năm với Kiểm lại, ' + num(E.SELL.rows[0].brk[1], 1) + '% với Vượt đỉnh; mua rồi bán sau 3 đến 5 phiên thì lỗ hơn 20% mỗi năm. Danh sách để chọn mã khỏe hơn số đông, không phải tín hiệu chắc thắng.</p>';
+      esc(E.openText) + ' Cách bán đo tốt nhất: khi điểm dưới ' + E.SELL.score + ' hoặc lỗ hơn 7%, danh mục thử từ 2022 lãi ' + num(E.SELL.rows[0].retest[1], 1) + '% mỗi năm với Kiểm lại, ' + num(E.SELL.rows[0].brk[1], 1) + '% với Vượt đỉnh; mua rồi bán sau 3 đến 5 phiên thì lỗ hơn 20% mỗi năm. Danh sách để chọn mã khỏe hơn số đông, không phải tín hiệu chắc thắng.</p>';
   }
 
   // ★ mã đã có trong Danh mục theo dõi, ● mã đang nắm theo Nhật ký lệnh (rê chuột xem giá vốn, lãi lỗ tạm tính).
