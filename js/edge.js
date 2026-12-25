@@ -529,7 +529,8 @@
     return out;
   }
   // Đo ở mode=exit&what=port&money=14 (từng lệnh) và 15 (danh mục 10 mã), chạy 26/12/2026. port: [lãi %/năm từ 2014, từ 2022, thấp nhất, cao nhất từ 2022]; hold: lãi TB mỗi lệnh sau phí từ 2022 khi mua thêm mã đang nắm.
-  const STORY = { all: [21.1, 7.0, 4.1, 9.3], first: [14.9, -1.0, -4.2, 2.8], win: [16.4, 8.0, 7.1, 9.7], gap: 20, gain: 0.1, hold: { all: 1.8, up10: 3.5, up3: 2.9, flat: 0.8, down: -0.8 } };
+  // port đo lại cùng ngày với 24 lần bốc và giá trung bình phiên (px=avg&seeds=24; bản đầu 8 lần bốc, giá mở cửa: all 7,0, first −1,0, win 8,0 từ 2022). win chỉ hơn từ 2022, trước đó kém all, nên chỉ là thông tin; first kém ở cả hai giai đoạn.
+  const STORY = { all: [19.4, 4.7, 0.2, 7.7], first: [14.4, 0.1, -4.2, 4.2], win: [16.3, 7.5, 6.5, 10.5], gap: 20, gain: 0.1, hold: { all: 1.8, up10: 3.5, up3: 2.9, flat: 0.8, down: -0.8 } };
   // 'first' = 20 phiên trước không báo; 'win' = đã lên hơn 10% từ điểm mua đầu mà vẫn báo; '' = còn lại.
   function storyKind(x) { return !x ? '' : x.g != null && x.g > STORY.gain ? 'win' : x.gap == null || x.gap > STORY.gap ? 'first' : ''; }
   // Đang nắm mà mã lại báo điểm mua: pnl = lãi lỗ so với giá vốn → { ok, text }.

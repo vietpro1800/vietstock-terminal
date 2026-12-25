@@ -217,7 +217,7 @@ VST.auth.guard().then(function (ctx) {
   // Báo lần đầu sau hơn 20 phiên, hay đã lên hơn 10% từ điểm mua đầu của đợt này (VST.edge.story, STORY).
   function storyTag(p) {
     const k = E.storyKind(p.story), S = E.STORY, g = (v) => (v > 0 ? '+' : '−') + num(Math.abs(v), 1) + '%'; if (!k) return '';
-    return k === 'win' ? ' <span class="dly-tag' + (E.later(p) ? '' : ' dly-buy') + '" title="' + esc('Đã lên ' + num(p.story.g * 100, 0) + '% từ điểm mua đầu của đợt này mà vẫn còn báo mua. Đo từ 2022: chỉ mua mã kiểu này lãi ' + num(S.win[1], 1) + '% mỗi năm (' + num(S.win[2], 1) + ' đến ' + num(S.win[3], 1) + ').' + (E.later(p) ? ' Nhưng mã thuộc nhóm để sau: có cả hai thì từ 2022 vẫn lỗ khoảng 3% mỗi năm.' : '')) + '">Đã lên ' + num(p.story.g * 100, 0) + '%</span>'
+    return k === 'win' ? ' <span class="dly-tag" title="' + esc('Đã lên ' + num(p.story.g * 100, 0) + '% từ điểm mua đầu của đợt này mà vẫn còn báo mua. Đo từ 2022: chỉ mua mã kiểu này lãi ' + num(S.win[1], 1) + '% mỗi năm (' + num(S.win[2], 1) + ' đến ' + num(S.win[3], 1) + '), mọi điểm mua ' + num(S.all[1], 1) + '%; nhưng các năm 2014–2021 thì không hơn.' + (E.later(p) ? ' Nhưng mã thuộc nhóm để sau: có cả hai thì từ 2022 vẫn lỗ khoảng 3% mỗi năm.' : '')) + '">Đã lên ' + num(p.story.g * 100, 0) + '%</span>'
       : ' <span class="dly-tag" title="' + esc('20 phiên trước chưa báo điểm mua. Đo từ 2022: chỉ mua mã mới báo lần đầu thì ' + g(S.first[1]) + ' mỗi năm (từ ' + g(S.first[2]) + ' đến ' + g(S.first[3]) + '), mọi điểm mua ' + g(S.all[1]) + '. Không cần vội, mã khỏe thường báo lại ở các phiên sau.') + '">Mới báo lần đầu</span>';
   }
   // Bao nhiêu trong 10 chiến lược hợp mã điểm cao cũng báo mua mã này trong 3 phiên (VST.strategyFacts.agree).
