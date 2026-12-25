@@ -763,7 +763,32 @@ VST.auth.guard().then(function (ctx) {
     return '<div class="ptn-acts"><button type="button" class="btn btn-primary" data-act="chart">Mở Đồ thị kỹ thuật</button>' +
       (MK ? '' : '<button type="button" class="btn" data-act="overview">Tổng quan mã</button>') +
       (VST.watchlist ? (inWatch(state.sel) ? '<button type="button" class="btn" disabled>★ Đang theo dõi</button>'
-        : '<button type="button" class="btn" data-act="watch">+ Theo dõi</button>') : '') + '</div>';
+        : '<button type="button" class="btn" data-act="watch">+ Theo dõi</button>') : '') + tradeActs() + '</div>';
+  }
+  // Cổ phiếu VN, mẫu tăng: đặt cảnh báo khi giá vượt điểm kích hoạt (mẫu đang hình thành) và ghi lệnh mua vào Nhật ký với mức của mẫu.
+  const PA_KEY = 'vst.pricealerts.v1', PA_MAX = 50;
+  function paList() { const v = read(PA_KEY); return Array.isArray(v) ? v : []; }
+  function hasAlert(sym, v) { return paList().some((a) => a && a.symbol === sym && a.op === 'gte' && !a.firedAt && Math.abs(a.value - v) < 0.005); }
+  function tradeActs() {
+    const x = curHit(), h = x && x.cur && x.cur.hit, sym = state.sel;
+    if (MK || !h || !(h.dir > 0) || !/^[A-Z0-9]{3}$/.test(sym || '') || !(h.entry > 0)) return '';
+    const r2 = (v) => Math.round(v * 100) / 100, e = r2(h.entry);
+    let out = '';
+    if (h.forming) out += hasAlert(sym, e) ? '<button type="button" class="btn" disabled>Đã đặt báo vượt ' + price(sym, e) + '</button>'
+      : '<button type="button" class="btn" data-act="alert" data-v="' + e + '" title="Báo (kèm âm báo) khi giá khớp lên từ điểm kích hoạt của mẫu">Báo khi vượt ' + price(sym, e) + '</button>';
+    if (VST.nav) out += '<button type="button" class="btn" data-act="log" data-p="' + e + '" data-st="' + (h.stop > 0 ? r2(h.stop) : '') + '" data-tg="' + (h.target > 0 ? r2(h.target) : '') + '" title="Mở Nhật ký lệnh, điền sẵn giá ' + price(sym, e) + (h.stop > 0 ? ', cắt lỗ ' + price(sym, h.stop) : '') + (h.target > 0 ? ', mục tiêu ' + price(sym, h.target) : '') + ' của mẫu">Ghi lệnh mua</button>';
+    return out;
+  }
+  function addAlert(sym, v, b) {
+    const list = paList();
+    if (!(v > 0) || hasAlert(sym, v)) { b.disabled = true; return; }
+    if (list.length >= PA_MAX) { b.textContent = 'Đã đủ ' + PA_MAX + ' cảnh báo'; return; }
+    const now = Date.now(), x = curHit();
+    list.unshift({ id: sym + '-' + now, symbol: sym, op: 'gte', value: v, note: 'Mẫu ' + (x && x.cur ? P.get(x.cur.hit.id).label.toLowerCase() : 'hình') + ' (Quét mẫu hình)', created: now, firedAt: 0, firedPrice: 0 });
+    if (!write(PA_KEY, list)) { b.textContent = 'Không lưu được'; return; }
+    try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e) { /* bỏ qua */ }
+    b.disabled = true;
+    b.textContent = 'Đã đặt báo vượt ' + price(sym, v);
   }
 
   function drawDetailChart() {
@@ -859,6 +884,8 @@ VST.auth.guard().then(function (ctx) {
     else if (a === 'chart') openChart();
     else if (a === 'overview') VST.nav.open('overview.html?symbol=' + encodeURIComponent(state.sel));
     else if (a === 'watch') addWatch(state.sel, b);
+    else if (a === 'alert') addAlert(state.sel, +b.dataset.v, b);
+    else if (a === 'log') VST.nav.open('journal.html?symbol=' + encodeURIComponent(state.sel) + '&side=B&price=' + b.dataset.p + (b.dataset.st ? '&stop=' + b.dataset.st : '') + (b.dataset.tg ? '&target=' + b.dataset.tg : ''));
     else if (a === 'sim') {
       const id = state.selPat;
       $('ptn-detail').classList.remove('open');
