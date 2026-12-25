@@ -39,6 +39,9 @@
     const after = b.slice(j + 1, j + 1 + R.afterSess).map(function (x) { return x.close; });
     r.afterN = t.closeDate ? after.length : 0;
     if (r.afterN) r.after = t.side > 0 ? Math.max.apply(null, after) / out - 1 : 1 - Math.min.apply(null, after) / out;
+    // Giá đóng cửa gần nhất so với giá bán (dương: giá đi tiếp theo hướng lệnh sau khi đã thoát).
+    r.nowN = t.closeDate ? b.length - 1 - j : 0;
+    if (r.nowN > 0) r.now = t.side > 0 ? b[b.length - 1].close / out - 1 : 1 - b[b.length - 1].close / out;
     return r;
   }
 
