@@ -15,6 +15,7 @@ VST.auth.guard().then(function () {
   const DAY = 86400;
   const SYMS_KEY = 'vst.daily.syms.v1';
   const PREF_KEY = 'vst.tomorrow.v1';
+  const HIST_KEY = 'vst.tomorrow.hist.v1'; // danh sách mã từng phiên, để xem danh sách phiên trước đi thế nào
   const sectorOf = (s) => (uni.info[s] && uni.info[s].sector) || '';
   // Mã HNX nghỉ 24 và 25/12/2026 để chuyển sàn: vẫn được xét nhưng chỉ mua được từ phiên 28/12, giá và % là của phiên 23/12.
   function restNote(sym, t) {
@@ -117,6 +118,11 @@ VST.auth.guard().then(function () {
       const res = T.pick({ symbols: syms, bars: bars }, sectorOf, exchangeOf, { perGroup: tcfg.perGroup || T.P.perGroup });
       state.res = res;
       state.base = res.t;
+      // Danh sách phiên trước đi thế nào tới phiên này (tính trước khi lưu danh sách mới).
+      const hist = readHist(), all = [];
+      res.groups.forEach((g) => g.picks.forEach((p) => { if (all.indexOf(p.symbol) < 0) all.push(p.symbol); }));
+      state.follow = T.followUp(hist, bars, res.t);
+      writeHist(T.rememberPicks(hist, res.t, all, 20));
       state.lastRun = Date.now();
       state.ms = D.marketState(indexBars);
       progress('Đang kiểm chứng tiêu chí trên dữ liệu vừa tải…', 1);
@@ -183,6 +189,16 @@ VST.auth.guard().then(function () {
     $('tmr-note').innerHTML = 'Theo giá đóng cửa phiên <b>' + fmtDay(res.t) + '</b>, cho phiên <b>' + weekday(next) + ' ' + fmtDay(next) + '</b>. ' +
       'Lọc lúc ' + clock(new Date()) + ' trên ' + res.scanned + ' mã thanh khoản' + '. ' +
       (total ? res.groups.map((g) => esc(g.short) + ' ' + g.total + ' mã').join(', ') + '.' : 'Chưa mã nào đạt tiêu chí nào.');
+    const f = state.follow, fe = $('tmr-prev');
+    if (fe) {
+      fe.hidden = !f;
+      if (f) {
+        const tag = (r) => '<b>' + esc(r.symbol) + '</b> ' + pct(r.chg);
+        const best = f.rows.filter((r) => r.chg > 0).slice(0, 3), worst = f.rows.filter((r) => r.chg < 0).slice(-2).reverse();
+        fe.innerHTML = 'Danh sách phiên ' + fmtDay(f.t) + ' (' + f.n + ' mã) tới phiên ' + fmtDay(res.t) + ': trung bình <b>' + pct(f.avg) + '</b>, ' + f.up + '/' + f.n + ' mã tăng.' + (best.length ? ' Tăng nhiều nhất ' + best.map(tag).join(', ') + '.' : '') + (worst.length ? ' Giảm nhiều nhất ' + worst.map(tag).join(', ') + '.' : '') +
+          ' <span class="dim">Tính từ giá đóng cửa phiên có danh sách, chưa trừ phí, chỉ gồm danh sách đã lọc trên máy này.</span>';
+      }
+    }
     const ms = state.ms, el = $('tmr-market');
     if (ms) {
       const cls = ms.level === 'strong' ? 'up' : ms.level === 'weak' ? 'down' : 'ref';
@@ -294,6 +310,8 @@ VST.auth.guard().then(function () {
 
   // ---------- Tiện ích ----------
 
+  function readHist() { try { return JSON.parse(localStorage.getItem(HIST_KEY) || '[]') || []; } catch (e) { return []; } }
+  function writeHist(h) { try { localStorage.setItem(HIST_KEY, JSON.stringify(h)); } catch (e) { /* đầy bộ nhớ */ } }
   function readPref() { try { return JSON.parse(localStorage.getItem(PREF_KEY) || '{}') || {}; } catch (e) { return {}; } }
   function writePref(p) { try { localStorage.setItem(PREF_KEY, JSON.stringify(p)); } catch (e) { /* đầy bộ nhớ */ } }
   function readStored(key) {
