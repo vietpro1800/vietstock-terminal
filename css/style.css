@@ -7329,3 +7329,5 @@ i.jn-al-cash { background: repeating-linear-gradient(45deg, transparent 0 4px, r
 .ov-held { min-width: 0; }
 .ov-held-v { white-space: normal; }
 .ov-hero .ov-chips { min-width: 110px; }
+/* Màn cảm ứng: giữ ngón tay lên mã mở menu của web (js/sym-menu.js), không bật khung chọn chữ / menu ảnh của trình duyệt. */
+@media (hover: none) { [data-sym], [data-symbol] { -webkit-touch-callout: none; } }

@@ -1,6 +1,6 @@
 // Menu chuột phải trên mã (máy tính): bấm chuột phải (hoặc phím menu trên bàn phím) vào phần tử có data-sym / data-symbol
 // → menu nhỏ: Đồ thị kỹ thuật, Tổng quan mã, Phân tích hội chẩn, Thêm vào danh mục theo dõi, Đặt cảnh báo giá, Ghi lệnh, Khám nhanh, Sao chép mã.
-// Giữ Shift khi bấm chuột phải để mở menu gốc của trình duyệt. Trang Coin bỏ qua (mã coin cần đổi sang cặp giao dịch).
+// Giữ Shift khi bấm chuột phải để mở menu gốc của trình duyệt. Màn cảm ứng: giữ ngón tay lên mã để mở cùng menu. Trang Coin bỏ qua (mã coin cần đổi sang cặp giao dịch).
 // Danh mục theo dõi: localStorage 'vst.board.v1' = { list } (chung với Đồ thị kỹ thuật, js/board.js).
 (function () {
   'use strict';
@@ -337,6 +337,24 @@
     if (!x && !y) { const r = el.getBoundingClientRect(); x = r.left + 8; y = r.bottom + 2; } // mở bằng phím menu
     if (open(el, x, y)) e.preventDefault();
   });
+  // Màn cảm ứng (điện thoại, máy tính bảng): giữ ngón tay ~0,55 giây trên mã → cùng menu. Kéo đi > 10px (cuộn) hoặc nhấc tay sớm thì
+  // thôi; sau khi menu mở thì bỏ cú bấm và menu gốc của trình duyệt đi kèm lần giữ đó.
+  const LP_MS = 550, LP_MOVE = 10;
+  let lp = null, lpFired = 0;
+  const lpCancel = () => { if (lp) { clearTimeout(lp.t); lp = null; } };
+  document.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch' || fine.matches || menu) return;
+    const el = e.target && e.target.closest ? e.target.closest(SYM_SEL) : null;
+    if (!el || el.closest('input, textarea, select, [contenteditable="true"], .sym-menu')) return;
+    lpCancel();
+    const x = e.clientX, y = e.clientY;
+    lp = { x: x, y: y, t: setTimeout(() => { lp = null; if (el.isConnected && open(el, x + 4, y + 12)) { lpFired = Date.now(); try { if (navigator.vibrate) navigator.vibrate(15); } catch (er) { /* bỏ qua */ } } }, LP_MS) };
+  }, true);
+  document.addEventListener('pointermove', (e) => { if (lp && (Math.abs(e.clientX - lp.x) > LP_MOVE || Math.abs(e.clientY - lp.y) > LP_MOVE)) lpCancel(); }, true);
+  ['pointerup', 'pointercancel'].forEach((t) => document.addEventListener(t, lpCancel, true));
+  window.addEventListener('scroll', lpCancel, true);
+  document.addEventListener('click', (e) => { if (lpFired && Date.now() - lpFired < 800 && !(menu && menu.contains(e.target))) { e.preventDefault(); e.stopPropagation(); lpFired = 0; } }, true);
+  document.addEventListener('contextmenu', (e) => { if ((lpFired && Date.now() - lpFired < 1500) || lp) e.preventDefault(); }, true);
   // ---------- Thẻ xem nhanh khi rê chuột vào mã (cổ phiếu / chỉ số VN, máy tính) ----------
   // Giữ chuột ~0,65 giây trên phần tử có data-sym / data-symbol → thẻ nhỏ: giá cuối, thay đổi, 1T / 3T, KL so với TB20, đường giá 3 tháng.
   // Nến ngày tải bằng VST.VndirectSource (nếu trang có data.js), nhớ 5 phút. Tắt: localStorage 'vst.symPreview' = 'off' (lệnh trong ô tìm nhanh).
