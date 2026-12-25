@@ -271,7 +271,7 @@ VST.auth.guard().then(function (ctx) {
     if (state.quick) {
       const shown = table.visibleCount(), all = table.symbols.length;
       parts.unshift('<b>Lọc: ' + esc(VST.priceboard.QUICK[state.quick].label) + '</b> ' + (shown ? shown + '/' + all + ' mã' : 'chưa mã nào khớp trong ' + all + ' mã') +
-        (state.quick === 'break20' && g && g.bulk && !shown ? ' <span class="dim">(nhóm cả sàn chỉ tải giá một phiên, chưa có đỉnh 20 phiên; xem trong nhóm ngành, VN30 hoặc danh mục)</span>' : '') +
+        ((state.quick === 'break20' || state.quick === 'lose20') && g && g.bulk && !shown ? ' <span class="dim">(nhóm cả sàn chỉ tải giá một phiên, chưa có ' + (state.quick === 'lose20' ? 'đáy' : 'đỉnh') + ' 20 phiên; xem trong nhóm ngành, VN30 hoặc danh mục)</span>' : '') +
         ' <button type="button" class="wl-undo" data-act="quick-off">Bỏ lọc</button>');
     }
     if (state.group === 'held') {
@@ -283,6 +283,10 @@ VST.auth.guard().then(function (ctx) {
         parts.splice(1, 0, 'Lãi lỗ tạm tính <b class="' + (h.pnl > 0 ? 'up' : h.pnl < 0 ? 'down' : 'ref') + '">' + sg + money +
           (h.base ? ' (' + sg + Math.abs(h.pnl / h.base * 100).toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%)' : '') + '</b>' +
           (h.known < h.n ? ' <span class="dim">thiếu giá ' + (h.n - h.known) + ' mã</span>' : ''));
+        if (h.dayN) {
+          const ds = h.day > 0 ? '+' : h.day < 0 ? '−' : '', dm = Math.abs(h.day) >= 1e9 ? f(h.day / 1e9) + ' tỷ' : f(h.day / 1e6) + ' tr';
+          parts.splice(2, 0, '<span title="Phần đã nắm từ trước hôm nay nhân với thay đổi giá so với tham chiếu; phần mua trong ngày không tính">Phiên này <b class="' + (h.day > 0 ? 'up' : h.day < 0 ? 'down' : 'ref') + '">' + ds + dm + '</b></span>');
+        }
       }
     }
     el.innerHTML = parts.join(' · ');
@@ -637,15 +641,19 @@ VST.auth.guard().then(function (ctx) {
   }
   // Lãi lỗ tạm tính cả nhóm Đang nắm theo giá trên bảng → { pnl, base, known, n }.
   function heldPnl() {
-    const m = JH.get() || {}, out = { pnl: 0, base: 0, known: 0, n: 0 };
+    const m = JH.get() || {}, out = { pnl: 0, base: 0, known: 0, n: 0, day: 0, dayN: 0 };
+    const td = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
     table.symbols.forEach((s) => {
       const p = m[s];
       if (!p) return;
       out.n++;
-      const d = table.detail(s), price = d && d.view.n ? d.view.n.price : null;
+      const d = table.detail(s), n = d && d.view.n, price = n ? n.price : null;
       const k = JH.mark(p, price);
       if (!k) return;
       out.known++; out.pnl += k.pnl; out.base += p.cost * p.costs.margin;
+      // Lãi lỗ của phiên: phần đã nắm từ trước hôm nay × (giá − tham chiếu); phần mua hôm nay không tính (chưa có giá từng lô).
+      const old = (p.lots || []).reduce((a, l) => a + (l.date < td ? l.qty : 0), 0);
+      if (n.chg != null && isFinite(n.chg) && old > 0) { out.day += (p.side < 0 ? -1 : 1) * old * n.chg * ((p.costs && p.costs.unit) || 1000); out.dayN++; }
     });
     return out;
   }
