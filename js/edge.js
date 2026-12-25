@@ -288,6 +288,7 @@
 
   // Gắn 'cheap' cho các phiên trước phiên cuối của pn (sửa tại chỗ), để ledger, openCheck, recent tính cả điểm mua này. test(mã, giây) → lúc đó vừa rẻ vừa lãi quý tăng nhanh dần (mặc định bestOn). Gọi sau story vì số đo STORY chỉ có hai điểm mua theo giá.
   const bestOn = function (s, t) { const X = VST.earnings, P = VST.peRank; return !!X && !!P && X.accOn(s, t) === true && P.cheapOn(s, t) === true; };
+  const pastKind = function (r) { return cheapRow(r, bestOn).kind; }; // loại điểm mua của một dòng ở phiên trước, không sửa pn (cần peRank.past đã tải)
   function markCheap(pn, test) {
     let n = 0; pn.days.slice(0, -1).forEach(function (d) { const m = pn.at.get(d); m.forEach(function (r, s) { const x = cheapRow(r, test || bestOn); if (x !== r) { m.set(s, x); n++; } }); });
     return n;
@@ -513,7 +514,7 @@
       : { ok: false, text: 'Đang lỗ thì không nên mua bình quân giá dù mã báo điểm mua: đo từ 2022 trung bình ' + g(h.down) + ' mỗi lệnh sau phí.' };
   }
 
-  VST.edge = { markCheap: markCheap, CHEAP: CHEAP, cheapText: cheapText, LIVE: LIVE, NEAR: NEAR, nearText: nearText, story: story, storyKind: storyKind, STORY: STORY, addMore: addMore, WEIGHTS: WEIGHTS, PARTS: PARTS, RULE: RULE, FACTS: FACTS, FACT_YEARS: FACT_YEARS, DECILES: DECILES, KINDS: KINDS, series: series, rankOf: rankOf, scoreRows: scoreRows, prioRows: prioRows, PRIO: PRIO, SETUP_SELL: SETUP_SELL, soldOf: soldOf, later: later, prioWhy: prioWhy,
+  VST.edge = { pastKind: pastKind, markCheap: markCheap, CHEAP: CHEAP, cheapText: cheapText, LIVE: LIVE, NEAR: NEAR, nearText: nearText, story: story, storyKind: storyKind, STORY: STORY, addMore: addMore, WEIGHTS: WEIGHTS, PARTS: PARTS, RULE: RULE, FACTS: FACTS, FACT_YEARS: FACT_YEARS, DECILES: DECILES, KINDS: KINDS, series: series, rankOf: rankOf, scoreRows: scoreRows, prioRows: prioRows, PRIO: PRIO, SETUP_SELL: SETUP_SELL, soldOf: soldOf, later: later, prioWhy: prioWhy,
     panel: panel, scoreHistory: scoreHistory, kindOf: kindOf, vnDay: vnDay, reasons: reasons, latest: latest, picks: picks, recent: recent, factText: factText,
     HOLD: HOLD, WALK: WALK, GAP: GAP, isBuy: isBuy, holdRows: holdRows, SELL: SELL, sellCheck: sellCheck, sellNear: sellNear, holdPnl: holdPnl, LEFT: LEFT, SWAP: SWAP, STREAK: STREAK, TAKE: TAKE, takeText: takeText, SLOTS: SLOTS, slotsText: slotsText, PYR: PYR, pyrText: pyrText, FOREIGN: FOREIGN, NOBANK: NOBANK, foreignText: foreignText, nearSellText: nearSellText, openCheck: openCheck, ledger: ledger };
 })(typeof window !== 'undefined' ? window : globalThis);

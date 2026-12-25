@@ -89,8 +89,16 @@
       const bk = q('brk'); if (bk) bk.addEventListener('click', function () { setBreak(bk, s); });
       const go = q('chart'); if (go) go.addEventListener('click', function () { VST.nav.open('dashboard.html?symbol=' + encodeURIComponent(s)); });
       const h = r.history, days = m.pn.days, dm = function (i) { return days[i] == null ? '' : S.fmtDay(days[i]).slice(0, 5); };
-      if (h.length > 1) C.lines(q('hist'), { series: [{ name: 'Điểm', color: 'var(--lab-c1)', w: 2, pts: h.map(function (x) { return [x[0], x[1]]; }) }, { name: 'Có điểm mua', color: 'var(--up)', w: 0.01, dots: true, noTip: true, pts: h.filter(function (x) { return E.isBuy(x[2]); }).map(function (x) { return [x[0], x[1]]; }) }], hlines: [{ y: E.RULE.top, label: '80', color: 'var(--ref)' }], label: 'Điểm từng phiên', min: 0, max: 100, h: 190,
-        xTicks: function (a, c, n) { const t = [], k = Math.max(5, Math.ceil((c - a) / Math.max(2, n))); for (let i = c; i >= a; i -= k) t.unshift({ x: i, label: dm(i) }); return t; }, xFmt: dm, yFmt: function (v) { return String(Math.round(v)); }, tipX: function (i) { const k = h.find(function (x) { return x[0] === i; }); return (days[i] == null ? '' : S.fmtDay(days[i])) + (k && k[2] ? ' · ' + E.KINDS[k[2]].label : ''); } });
+      const draw = function () { C.lines(q('hist'), { series: [{ name: 'Điểm', color: 'var(--lab-c1)', w: 2, pts: h.map(function (x) { return [x[0], x[1]]; }) }, { name: 'Có điểm mua', color: 'var(--up)', w: 0.01, dots: true, noTip: true, pts: h.filter(function (x) { return E.isBuy(x[2]); }).map(function (x) { return [x[0], x[1]]; }) }], hlines: [{ y: E.RULE.top, label: '80', color: 'var(--ref)' }], label: 'Điểm từng phiên', min: 0, max: 100, h: 190,
+        xTicks: function (a, c, n) { const t = [], k = Math.max(5, Math.ceil((c - a) / Math.max(2, n))); for (let i = c; i >= a; i -= k) t.unshift({ x: i, label: dm(i) }); return t; }, xFmt: dm, yFmt: function (v) { return String(Math.round(v)); }, tipX: function (i) { const k = h.find(function (x) { return x[0] === i; }); return (days[i] == null ? '' : S.fmtDay(days[i])) + (k && k[2] ? ' · ' + E.KINDS[k[2]].label : ''); } }); };
+      if (h.length > 1) {
+        draw();
+        // Chấm của điểm mua Rẻ, lãi tăng tốc ở các phiên trước cần P/E cuối tháng lúc đó: có rồi thì vẽ thêm.
+        const ro = h.map(function (x) { return m.pn.at.get(days[x[0]]).get(s); });
+        if (VST.peRank && VST.peRank.past && VST.earnings) VST.peRank.past(ro[0].time, ro[ro.length - 1].time).then(function () {
+          if (token !== st.token) return; let n = 0; h.slice(0, -1).forEach(function (x, i) { const k = E.pastKind(ro[i]); if (k !== x[2]) { x[2] = k; n++; } }); if (n) draw();
+        }).catch(function () { /* giữ nguyên */ });
+      }
       else q('hist').innerHTML = '<p class="state-msg is-empty">Mã chưa đủ thanh khoản trong ' + SESS + ' phiên qua.</p>';
       own(s, token);
     }
