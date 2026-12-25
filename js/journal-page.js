@@ -154,6 +154,9 @@ VST.auth.guard().then(function () {
         }
       }
     }
+    // Cắt lỗ / chốt lời của vị thế đang nắm được khung web theo dõi realtime (js/shell-alerts.js): nói rõ để khỏi đặt cảnh báo trùng.
+    if ((s === 'B' || s === 'M' || (s === 'S' && der)) && (J.parsePrice(r.stop, { deriv: der, cw: J.kindOf(sym) === 'cw' }) || J.parsePrice(r.target, { deriv: der, cw: J.kindOf(sym) === 'cw' })))
+      risk += (risk ? ' ' : '') + '<span class="dim">Web tự báo (kèm âm báo) khi giá khớp chạm cắt lỗ hoặc chốt lời này, lúc web đang mở ở bất kỳ trang nào.</span>';
     hint('jn-sum', sum);
     hint('jn-risk', risk);
   }
