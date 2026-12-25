@@ -220,3 +220,8 @@
 .jn-cal-on.down { background: color-mix(in srgb, var(--down) var(--a), transparent); }
 .jn-cal-on i { color: var(--text); }
 .jn-cal-w { display: flex; align-items: center; justify-content: flex-end; padding: 0 3px; font-size: 10px; font-weight: 600; white-space: nowrap; }
+/* Nhắc giới hạn lỗ tháng (Sổ lệnh) */
+.jn-guard { padding: var(--sp-2) var(--sp-3); border: 1px solid var(--ref); border-left-width: 4px; border-radius: var(--radius-sm); font-size: var(--fs-sm); line-height: 1.55; }
+.jn-guard.is-stop { border-color: var(--down); background: color-mix(in srgb, var(--down) 9%, transparent); }
+.jn-guard.is-warn { background: color-mix(in srgb, var(--ref) 8%, transparent); }
+.jn-guard b { display: block; }
