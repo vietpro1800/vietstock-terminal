@@ -736,7 +736,7 @@ VST.auth.guard().then(function (ctx) {
     return '<form class="pbd-alert" novalidate><div class="pbd-alert-h">Cảnh báo giá</div>' +
       '<div class="pbd-alert-row"><select aria-label="Điều kiện">' + PA.OPS.map((o) => '<option value="' + o.id + '">' + esc(o.label) + '</option>').join('') + '</select>' +
       '<input type="text" inputmode="decimal" autocomplete="off" aria-label="Mức giá" placeholder="Giá, nghìn đồng">' +
-      '<button type="submit" class="btn btn-sm">Đặt</button></div>' +
+      '<button type="submit" class="btn btn-sm">Đặt</button></div><div class="pbd-alert-lv"></div>' +
       '<ul class="pbd-alert-list"></ul><p class="pbd-alert-note">Báo một lần khi giá khớp chạm điều kiện, ở bất kỳ trang nào của web đang mở.</p></form>';
   }
 
@@ -744,6 +744,13 @@ VST.auth.guard().then(function (ctx) {
     const d = $('pb-detail'), s = state.detail;
     const ul = d.querySelector('.pbd-alert-list');
     if (!ul || !s) return;
+    // Nút gợi ý mức: đỉnh / đáy 20 phiên trước (PriceTable.setDaily), chỉ khi mức còn ở phía trước giá đang khớp.
+    const lv = d.querySelector('.pbd-alert-lv'), dv = table.detail(s), n = dv && dv.view.n, px = n && (n.price || n.ref);
+    if (lv) {
+      const f2 = (x) => x.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      lv.innerHTML = (px && n.hi20 > px ? '<button type="button" class="chip" data-alert-lv="gte" data-v="' + n.hi20 + '" title="Điền sẵn: báo khi giá vượt giá cao nhất 20 phiên trước">Vượt đỉnh 20 phiên ' + f2(n.hi20) + '</button>' : '') +
+        (px && n.lo20 > 0 && n.lo20 < px ? '<button type="button" class="chip" data-alert-lv="lte" data-v="' + n.lo20 + '" title="Điền sẵn: báo khi giá thủng giá thấp nhất 20 phiên trước">Thủng đáy 20 phiên ' + f2(n.lo20) + '</button>' : '');
+    }
     const mine = readAlerts().filter((a) => a.symbol === s);
     ul.innerHTML = mine.map((a) => '<li><span>' + esc(PA.describe(a).replace(s + ' ', '')) + (a.firedAt ? ' <small>đã báo</small>' : '') + '</span>' +
       '<button type="button" data-alert-del="' + esc(a.id) + '" aria-label="Xóa cảnh báo" title="Xóa">×</button></li>').join('');
@@ -816,6 +823,13 @@ VST.auth.guard().then(function (ctx) {
       }
     });
     d.addEventListener('click', function (e) {
+      const lvb = e.target.closest('[data-alert-lv]');
+      if (lvb) {
+        const f = lvb.closest('.pbd-alert'), sel = f.querySelector('select'), inp = f.querySelector('input');
+        sel.value = lvb.dataset.alertLv; sel.dispatchEvent(new Event('change', { bubbles: true }));
+        inp.value = Number(lvb.dataset.v).toLocaleString('vi-VN', { maximumFractionDigits: 2 }); inp.focus();
+        return;
+      }
       const del = e.target.closest('[data-alert-del]');
       if (!del) return;
       const list = readAlerts().filter((a) => a.id !== del.dataset.alertDel);
