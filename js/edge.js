@@ -286,6 +286,7 @@
   const CROSS = { hold: 56, cross: [3.29, 0.25], close: [3.55, 0.41], fail: [1.88, -1.26], low: [0.11, -0.96], lowFail: [-2.23, -2.70] };
   // Nến 15 phút 26/06–25/12/2026 (mode=intra&step=run, 177 mã, 894 lần vượt đỉnh trong phiên, 221 lần ở mã từ 80 điểm), % số lần cuối phiên còn trên đỉnh:
   // hold: 14:15 còn trên đỉnh [mọi mã, từ 80 điểm]; back: 14:15 đã tụt mà cuối phiên lên lại; early, late: vượt trước 10 giờ, từ 13 đến 14 giờ; vol: theo nhịp khối lượng lúc vượt so với bình thường [dưới 1,3 lần, 1,3–2,5, từ 2,5]: gần như không khác.
+  // Kiểm lần hai (old=1): 220 lần ở 25 ngày lẻ 2022–2025 và hai nửa của đoạn trên đều cho 85–92% giữ được, 12–17% lên lại; mã từ 80 điểm, giữ 5 phiên sau phí: mua lúc vượt −0,2 | −1,1 | −1,1%, đợi 14:15 còn trên đỉnh mới mua 0,5 | 0,0 | −0,8%.
   const CROSS15 = { hold: [86, 83], back: [13, 19], early: [42, 45], late: [58, 65], vol: [48, 49, 51] };
   const cross15Text = 'Kiểm bằng nến 15 phút nửa cuối năm 2026, 894 lần vượt đỉnh: 14 giờ 15 còn trên đỉnh thì ' + CROSS15.hold[0] + '% số lần giữ được tới cuối phiên, đã tụt xuống thì chỉ ' + CROSS15.back[0] + '% lên lại. Vượt trước 10 giờ chỉ ' + CROSS15.early[0] + '% số lần giữ được. Khối lượng lớn lúc vượt không giúp phân biệt.';
   // Phiên sau điểm mua, giá từ mở cửa tới đóng cửa theo mức mở cửa so với giá đóng cửa phiên báo (mode=intra&step=gap, nến ngày): [TB 2014–2021, TB từ 2022, % số lần đóng cửa thấp hơn mở cửa từ 2022]. up1: cao hơn 1–2%, up2: cao hơn 2%; dn1: thấp hơn 1–2%, dn2: thấp hơn 2%.

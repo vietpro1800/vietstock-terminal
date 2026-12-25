@@ -919,6 +919,7 @@
         const cutD = opts.cut / 86400; return st(eq) + ' | ' + st(eq.filter((v) => v[0] >= cutD)) + ' | ' + n + ' lệnh, thắng ' + pc(win / n) + ', giữ ' + f1(days2 / n, 0) + ' | ' + Object.keys(by).map((y) => { const e2 = by[y][by[y].length - 1], o = y.slice(2) + ':' + Math.round((e2 / pv - 1) * 100); pv = e2; return o; }).join(' ');
       };
       const yr0 = (d) => String(new Date(d * 86400000).getUTCFullYear()), c2 = {}, cache2 = (s) => c2[s] || (c2[s] = { m20: sma(bars[s], 20), m50: sma(bars[s], 50) });
+      { const f = (y) => { const l = idx.filter((b) => new Date(b.time * 1000).getUTCFullYear() >= y), p0 = idx.filter((b) => new Date(b.time * 1000).getUTCFullYear() < y).pop(); if (!p0 || !l.length) return '-'; const z = l[l.length - 1], n = (z.time - p0.time) / 86400 / 365.25; let pk = p0.close, dd = 0; l.forEach((b) => { pk = Math.max(pk, b.close); dd = Math.max(dd, 1 - b.close / pk); }); return f1(p0.close, 2) + ' → ' + f1(z.close, 2) + ', ' + pc(Math.pow(z.close / p0.close, 1 / n) - 1) + ' mỗi năm, sụt sâu nhất ' + f1(dd * 100, 0) + '%'; }; log('VN-Index (chưa kể cổ tức) từ 2018 ' + f(2018) + ' | từ 2022 ' + f(2022)); }
       log('danh mục 10 mã: lãi mỗi năm, sụt sâu nhất | từ 2022 | số lệnh | từng năm');
       // grid=1: độ bền của luật "điểm dưới X hoặc lỗ Y%" khi đổi X, Y và số mã nắm.
       if (q.get('grid')) {
