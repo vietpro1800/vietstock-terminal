@@ -33,6 +33,36 @@ VST.auth.guard().then(function () {
 
   renderSeg();
   $('tmr-refresh').addEventListener('click', () => { if (state.busy) state.pending = true; else refresh(); });
+  // Thêm các mã đang hiện (tiêu chí đang chọn) lên đầu Danh mục theo dõi chung (js/watch-store.js), như tab Hôm nay.
+  $('tmr-watch').addEventListener('click', function () {
+    const WS = VST.watchStore, syms = shownSymbols();
+    if (!WS || !syms.length) return;
+    const r = WS.addFront(WS.list(), syms);
+    WS.save(r.list);
+    const had = syms.length - r.added.length - r.full, parts = [];
+    if (r.added.length) parts.push('Đã thêm ' + r.added.length + ' mã vào Danh mục theo dõi: ' + r.added.join(', ') + '.');
+    if (had) parts.push(r.added.length ? had + ' mã đã có sẵn.' : 'Các mã này đã có trong Danh mục theo dõi.');
+    if (r.full) parts.push(r.full + ' mã chưa thêm được vì danh mục đã đủ ' + WS.MAX + ' mã.');
+    $('tmr-note').innerHTML = esc(parts.join(' ')) + (r.added.length ? ' <button type="button" class="wl-undo" data-undo="' + esc(r.added.join(',')) + '">Hoàn tác</button>' : '');
+    renderTable();
+  });
+  $('tmr-note').addEventListener('click', function (e) {
+    const b = e.target.closest('[data-undo]'), WS = VST.watchStore;
+    if (!b || !WS) return;
+    const drop = b.dataset.undo.split(',');
+    WS.save(WS.list().filter((s) => drop.indexOf(s) < 0));
+    $('tmr-note').textContent = 'Đã bỏ ' + drop.length + ' mã vừa thêm khỏi Danh mục theo dõi.';
+    renderTable();
+  });
+  function shownSymbols() {
+    const res = state.res;
+    if (!res) return [];
+    const groups = state.group === 'all' ? res.groups : res.groups.filter((g) => g.id === state.group);
+    const out = [];
+    groups.forEach((g) => g.picks.forEach((p) => { if (out.indexOf(p.symbol) < 0) out.push(p.symbol); }));
+    return out;
+  }
+  if (VST.journalHolds) VST.journalHolds.onChange(function () { if (state.res) renderTable(); });
   $('tmr-picks').addEventListener('click', openSymbol);
   $('tmr-picks').addEventListener('keydown', (e) => { if (e.key === 'Enter') openSymbol(e); });
   $('tmr-seg').addEventListener('click', (e) => {
@@ -193,7 +223,7 @@ VST.auth.guard().then(function () {
         const cls = p.change > 0 ? 'up' : p.change < 0 ? 'down' : 'ref';
         const also = p.also.length ? ' <span class="dly-tag" title="Mã cũng đạt tiêu chí này">+ ' + esc(p.also.map((id) => LABEL[id]).join(', ')) + '</span>' : '';
         return '<tr class="dly-pick" tabindex="0" role="button" data-sym="' + esc(p.symbol) + '">' +
-          '<td class="sym">' + esc(p.symbol) + '</td>' +
+          '<td class="sym">' + esc(p.symbol) + mineTag(p.symbol) + '</td>' +
           '<td class="num ' + cls + '">' + num(p.price, 2) + '</td>' +
           '<td class="num">' + pct(p.change) + '</td>' +
           '<td class="dly-sector">' + esc(p.sector) + '</td>' +
@@ -202,6 +232,7 @@ VST.auth.guard().then(function () {
       }).join('');
     }).join('');
     $('tmr-picks').innerHTML = html || '<tr><td colspan="6" class="state-msg is-empty">Chưa có dữ liệu.</td></tr>';
+    $('tmr-watch').disabled = !shownSymbols().length;
   }
 
   // Kết quả kiểm chứng của các tiêu chí đang xem: dòng tóm tắt (bấm mở chi tiết, cách tính).
@@ -220,6 +251,14 @@ VST.auth.guard().then(function () {
       '<p>' + long.join('<br>') + '</p><p class="dim">Mua giá mở cửa phiên sau tín hiệu (+0,1% trượt giá), bán giá đóng cửa khi lãi ' + num(T.P.takeProfit * 100, 0) + '% / lỗ ' +
       num(T.P.stopLoss * 100, 0) + '% / giữ đủ ' + T.P.maxHold + ' phiên, sớm nhất T+2, đã trừ phí 0,15% mỗi chiều và thuế 0,1%, trên rổ mã thanh khoản hiện tại ' +
       '(kết quả có thể đẹp hơn thực tế). Mỗi tiêu chí một lệnh một lúc trên mỗi mã.</p>';
+  }
+
+  // ★ mã đã có trong Danh mục theo dõi, ● mã đang nắm theo Nhật ký lệnh (rê chuột xem giá vốn, lãi lỗ tạm tính).
+  function mineTag(sym) {
+    const WS = VST.watchStore, JH = VST.journalHolds;
+    const w = WS && WS.list().indexOf(sym) >= 0, hb = JH && JH.get() && JH.badge(sym, null);
+    return (w ? ' <i class="tmr-star" title="Đã có trong Danh mục theo dõi">★</i>' : '') +
+      (hb ? ' <i class="wl-held ' + (hb.up ? 'up' : 'down') + '" title="' + esc(hb.tip) + '">●</i>' : '');
   }
 
   function openSymbol(e) {

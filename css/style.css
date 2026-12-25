@@ -7238,3 +7238,4 @@ select.crs-in { flex-basis: 92px; width: 92px; }
 .pbd-52-note { margin: 4px 0 0; font-size: 11px; }
 .pb-bsym { all: unset; cursor: pointer; font-weight: 600; color: var(--ssi-strong); border-bottom: 1px dotted currentColor; }
 .pb-bsym:hover, .pb-bsym:focus-visible { color: var(--ssi-tab); }
+.tmr-star { font-style: normal; font-size: 10px; color: var(--ref); vertical-align: 1px; margin-left: 2px; }
