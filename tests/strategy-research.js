@@ -169,4 +169,64 @@
       show('  điểm < ' + q1, groups[k].filter((t) => t.score < q1)); show('  điểm ' + q1 + '–' + q2, groups[k].filter((t) => t.score >= q1 && t.score < q2)); show('  điểm ≥ ' + q2, groups[k].filter((t) => t.score >= q2));
     });
   };
+
+  // score: điểm cố định = tổng trọng số × thứ hạng trong ngày (json.w = { đặc điểm: trọng số }). In theo năm: nhóm điểm, top K; rồi top K với
+  // từng cách thoát; rồi điểm này tách được tín hiệu của từng luật / chiến lược hay không (json.trig = danh sách id, mặc định các luật của web).
+  function scoreOf(T, w) {
+    const out = new Float32Array(T.n);
+    Object.keys(w).forEach((k) => { const R = ranks(T, k); for (let i = 0; i < T.n; i++) out[i] += w[k] * R[i]; });
+    // Quy về phần trăm trong ngày (0 … 1).
+    const pr = new Float32Array(T.n);
+    T.groups.forEach((g) => { const a = g.slice().sort((p, q) => out[p] - out[q]); a.forEach((r, i) => { pr[r] = a.length > 1 ? i / (a.length - 1) : 0.5; }); });
+    return pr;
+  }
+  M.score = async function (P, opts, log, tick) {
+    const T = table(P, opts), pr = scoreOf(T, opts.w || {}), yearOf = (d) => new Date(d * 86400000).getUTCFullYear();
+    await tick();
+    [[T.Y, 'mua mở cửa phiên sau'], [T.YC, 'mua giá đóng cửa phiên báo']].forEach((yy) => {
+      if (opts.brief && yy[0] === T.YC) return;
+      T.H.forEach((h, z) => {
+        const Y = yy[0][z], dec = [0, 1].map(() => Array.from({ length: 10 }, () => [0, 0])), top = [[], []], yr = {};
+        T.groups.forEach((g) => {
+          const p = T.D[g[0]] * 86400 >= opts.cut ? 1 : 0, y = yearOf(T.D[g[0]]);
+          const a = g.slice().sort((q, r) => pr[r] - pr[q]);
+          a.forEach((r) => { if (isFinite(Y[r])) { const d = dec[p][9 - Math.min(9, Math.floor(pr[r] * 10))]; d[0]++; d[1] += Y[r]; } });
+          const v = a.slice(0, 10).map((r) => Y[r]).filter(isFinite); if (v.length) { const m = mean(v); top[p].push(m); (yr[y] = yr[y] || []).push(m); }
+        });
+        log(yy[1] + ', sau ' + (h + 1) + ' phiên: ' + dec.map((d) => d.map((c) => pc(c[1] / Math.max(1, c[0]))).join(' ')).join(' | ') + ' || top 10 ' + top.map((t) => pc(mean(t)) + ' (t' + f1(A.tstat(t) / Math.sqrt(h + 1)) + ')').join(' | ') +
+          (h === 4 || h === 9 ? ' || theo năm ' + Object.keys(yr).map((y) => y.slice(2) + ':' + pc(mean(yr[y]))).join(' ') : ''));
+      });
+    });
+    await tick();
+    const at = P.syms.map(() => new Map()); for (let r = 0; r < T.n; r++) at[T.S[r]].set(T.I[r], pr[r]);
+    // Top K mỗi phiên, từng cách thoát (mỗi mã một lệnh một lúc), lãi sau phí.
+    const K = opts.k || 10, picks = [];
+    T.groups.forEach((g) => g.slice().sort((q, r) => pr[r] - pr[q]).slice(0, K).forEach((r) => picks.push(r)));
+    const exits = opts.exits || [{ tp: 0.06, sl: 0.03, hold: 3 }, { hold: 4 }, { hold: 9 }, { hold: 19 }, { sl: 0.05, hold: 9 }, { sl: 0.07, hold: 19 }, { tp: 0.1, sl: 0.05, hold: 19 }, { sl: 0.07, hold: 39 }];
+    for (const ex of exits) {
+      const busy = {}, l = [];
+      picks.forEach((r) => { const s = T.S[r]; if (busy[s] > T.D[r]) return; const x = P.S[P.syms[s]], t = A.trade(P, x, T.I[r], ex); if (!t) return; busy[s] = day(x.bars[t.m].time); l.push(t); });
+      const a = A.split(l, opts.cut); log('top ' + K + ' thoát ' + JSON.stringify(ex) + ' | ' + A.row(a[0]) + ' | ' + A.row(a[1])); await tick();
+    }
+    // Luật có sẵn × điểm.
+    const D = VST.daily, TM = VST.tomorrow, bt = VST.backtest, ids = opts.trig || ['homnay', 'tomorrow'], ex = opts.exit || { hold: 4 };
+    const G = {}, put = (k, t) => { (G[k] = G[k] || []).push(t); };
+    let n = 0;
+    for (let si = 0; si < P.syms.length; si++) {
+      const x = P.S[P.syms[si]], m = at[si]; if (!m.size) continue;
+      const sig = {}; ids.forEach((id) => { if (bt.STRATEGIES[id]) sig[id] = bt.STRATEGIES[id].signals(x.bars, bt.defaultParams(id), { index: P.index }).entry; });
+      m.forEach((p, i) => {
+        const hit = [];
+        if (ids.indexOf('homnay') >= 0) { const q = D.metricsAt(x.bars, i, x.ex, D.BUY); if (q && q.buy) hit.push('homnay'); }
+        if (ids.indexOf('tomorrow') >= 0) TM.evaluate(x.bars, i, x.ex).forEach((r) => hit.push(r.id));
+        Object.keys(sig).forEach((id) => { if (sig[id][i]) hit.push(id); });
+        if (!hit.length) return;
+        const t = A.trade(P, x, i, ex); if (!t) return;
+        hit.forEach((h) => put(h + (p >= 0.9 ? ' điểm ≥ 90' : p >= 0.7 ? ' điểm 70–90' : p >= 0.3 ? ' điểm 30–70' : ' điểm < 30'), t));
+      });
+      if (++n % 60 === 0) await tick();
+    }
+    Object.keys(G).sort().forEach((k) => { const a = A.split(G[k], opts.cut); log(k + ' | ' + A.row(a[0]) + ' | ' + A.row(a[1])); });
+  };
+  A.scoreOf = scoreOf;
 })(typeof window !== 'undefined' ? window : globalThis);
