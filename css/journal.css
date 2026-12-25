@@ -42,7 +42,8 @@
 
 /* Khung nội dung */
 .jn-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-3); }
-.jn-tabs { flex: 1 1 320px; max-width: 520px; }
+.jn-tabs { flex: 1 1 320px; max-width: 600px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.jn-tabs button { white-space: nowrap; }
 .jn-alert { margin-bottom: var(--sp-3); padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-sm); background: var(--bg-elev); border-left: 3px solid var(--ref); font-size: var(--fs-sm); line-height: 1.5; }
 .jn-alert.err { border-left-color: var(--down); }
 .jn-body { display: grid; gap: var(--sp-4); align-content: start; }
@@ -171,8 +172,8 @@
 }
 @media (max-width: 599px) {
   .jn-head { flex-direction: column; align-items: stretch; }
-  .jn-tabs { flex: none; max-width: none; }
-  .jn-tabs button { padding: 0 4px; font-size: var(--fs-sm); }
+  .jn-tabs { flex: none; max-width: 100%; }
+  .jn-tabs button { padding: 0 3px; font-size: var(--fs-sm); flex: 1 0 auto; }
   .jn-new { order: -1; }
   .jn-kpi:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .jn-seg { flex: 1 1 100%; }
@@ -240,3 +241,22 @@ button.jn-cal-d[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--text); 
   .jn-sortsel { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-2); font-size: var(--fs-sm); color: var(--text-dim); }
   .jn-sortsel .input { width: auto; min-height: 36px; }
 }
+
+/* Ghi chú phiên (tab Ghi chú) */
+.jn-days { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: var(--sp-4); align-items: start; }
+@media (max-width: 900px) { .jn-days { grid-template-columns: minmax(0, 1fr); } }
+.jn-days-ed { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.jn-days-h { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px var(--sp-3); }
+.jn-days-d { display: flex; flex-direction: column; gap: 3px; font-size: var(--fs-sm); color: var(--text-dim); }
+.jn-days-d .input { width: auto; }
+.jn-days-f { margin: 0; font-size: var(--fs-sm); color: var(--text-dim); min-width: 0; }
+.jn-days-ed textarea { width: 100%; resize: vertical; min-height: 130px; line-height: 1.5; }
+.jn-days-list h3 { margin-bottom: var(--sp-2); }
+.jn-days-list ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.jn-days-it { width: 100%; display: flex; flex-direction: column; gap: 3px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.jn-days-it:hover, .jn-days-it.on { border-color: var(--accent); }
+.jn-days-ih { display: flex; justify-content: space-between; gap: 8px; font-size: var(--fs-sm); }
+.jn-days-ih i { font-style: normal; font-weight: 600; white-space: nowrap; }
+.jn-days-ip { font-size: var(--fs-sm); color: var(--text-dim); white-space: pre-line; overflow-wrap: anywhere; }
+.jn-cal-n::after { content: ''; position: absolute; top: 3px; right: 3px; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+.jn-cal-note { margin: 6px 0 4px; font-size: var(--fs-sm); white-space: pre-line; overflow-wrap: anywhere; }

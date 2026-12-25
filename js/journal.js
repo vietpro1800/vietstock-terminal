@@ -167,6 +167,23 @@
     if (s && s.backupAt > 0) { out.backupAt = +s.backupAt; out.backupN = Math.max(0, +s.backupN || 0); }
     return out;
   }
+  // Ghi chú phiên (tab "Ghi chú" của trang): { 'YYYY-MM-DD': chữ }, tối đa MAX_DAYS ngày gần nhất, mỗi ngày DAY_LEN ký tự, giữ xuống dòng.
+  const MAX_DAYS = 400, DAY_LEN = 2000;
+  function cleanDays(raw) {
+    const out = {};
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+    Object.keys(raw).filter(function (k) { return /^\d{4}-\d{2}-\d{2}$/.test(k); }).sort().reverse().forEach(function (k) {
+      const t = String(raw[k] == null ? '' : raw[k]).replace(/\r\n?/g, '\n').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, DAY_LEN);
+      if (t && Object.keys(out).length < MAX_DAYS) out[k] = t;
+    });
+    return out;
+  }
+  // Đặt / xóa (chữ rỗng) ghi chú của một ngày → state mới. Hàm thuần.
+  function setDay(state, date, txt) {
+    const d = Object.assign({}, state && state.days);
+    d[date] = txt;
+    return Object.assign({}, state, { days: cleanDays(d) });
+  }
   function clean(raw) {
     const seen = {}, fills = [];
     (raw && Array.isArray(raw.fills) ? raw.fills : []).forEach(function (f) {
@@ -178,7 +195,7 @@
     });
     const setups = [];
     (raw && Array.isArray(raw.setups) ? raw.setups : []).forEach(function (s) { s = text(s, 60); if (s && setups.indexOf(s) < 0 && setups.length < MAX_SETUPS) setups.push(s); });
-    return { v: 1, fills: fills, setups: setups, settings: cleanSettings(raw && raw.settings) };
+    return { v: 1, fills: fills, setups: setups, settings: cleanSettings(raw && raw.settings), days: cleanDays(raw && raw.days) };
   }
   // Tên chiến lược gợi ý: của người dùng (gần dùng trước) rồi tới danh sách mẫu.
   function setupList(state) {
@@ -570,6 +587,7 @@
   }
 
   VST.journal = {
+    cleanDays: cleanDays, setDay: setDay, MAX_DAYS: MAX_DAYS, DAY_LEN: DAY_LEN, WEEKDAYS: WEEKDAYS,
     KEY: KEY, BAK_KEY: BAK_KEY, APP: APP, MAX_FILLS: MAX_FILLS, SIDES: SIDES, MOODS: MOODS, EXITS: EXITS, SETUPS: SETUPS, RULES: RULES, GROUPS: GROUPS, DEF_SET: DEF_SET, DIV_TAX: DIV_TAX,
     plain: plain, parseNum: parseNum, parsePrice: parsePrice, priceText: priceText, parseDate: parseDate, dayMs: dayMs, dayOf: dayOf, fmtDay: fmtDay, isTradingDay: isTradingDay, sessions: sessions,
     newId: newId, cleanFill: cleanFill, clean: clean, cleanSettings: cleanSettings, monthGuard: monthGuard, setupList: setupList, kindOf: kindOf, sectorOf: sectorOf, costsOf: costsOf, chargeOf: chargeOf, labelOf: labelOf,
