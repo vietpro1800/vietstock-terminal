@@ -94,6 +94,7 @@ window.VST = window.VST || {};
         else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); N.set(this.symbol, e.target.value); this.noteEdit = false; this.renderNote(); }
       });
       N.onChange(() => { if (!this.noteEdit) this.renderNote(); });
+      window.addEventListener('storage', (e) => { if (e.key === 'vst.alertlog.v1' && this.symbol) this.renderNotices(); });
     }
     // Nút thêm / bỏ mã khỏi Danh mục theo dõi chung (js/watch-store.js, như Bảng giá, Đồ thị kỹ thuật).
     renderWatchBtn() {
@@ -118,6 +119,21 @@ window.VST = window.VST || {};
       WS.save(l.indexOf(s) >= 0 ? l.filter((x) => x !== s) : WS.addFront(l, [s]).list);
       try { window.dispatchEvent(new CustomEvent('vst:watch')); } catch (e) { /* bỏ qua */ }
       this.renderWatchBtn();
+    }
+    // Thông báo gần đây của mã (nút chuông ở khung web, localStorage 'vst.alertlog.v1', 3 ngày): tối đa 3 dòng dưới ghi chú.
+    renderNotices() {
+      const note = $('ov-s-note');
+      if (!note) return;
+      let el = $('ov-s-notices');
+      if (!el) { el = document.createElement('div'); el.id = 'ov-s-notices'; el.className = 'ov-s-notices'; note.after(el); }
+      let items = [];
+      try { const o = JSON.parse(localStorage.getItem('vst.alertlog.v1')) || {}; items = Array.isArray(o.items) ? o.items : []; } catch (e) { items = []; }
+      const mine = items.filter((x) => x && x.sym === this.symbol).slice(0, 3), esc = VST.escapeHtml;
+      el.hidden = !mine.length;
+      if (!mine.length) { el.innerHTML = ''; return; }
+      const today = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+      const when = (t) => { const d = new Date(t + 7 * 3600000).toISOString(); return (d.slice(0, 10) === today ? '' : d.slice(8, 10) + '/' + d.slice(5, 7) + ' ') + d.slice(11, 16); };
+      el.innerHTML = '<b>Thông báo gần đây:</b> ' + mine.map((x) => '<span><time>' + when(x.t) + '</time> ' + esc(String(x.text || '')) + '</span>').join('');
     }
     renderNote() {
       const el = $('ov-s-note'), N = VST.symNotes;
@@ -176,6 +192,7 @@ window.VST = window.VST || {};
       if ($('ov-s-alert')) $('ov-s-alert').hidden = this.kind(symbol) !== 'stock' || !/^[A-Z0-9]{3}$/.test(symbol) || !(VST.symMenu && VST.symMenu.openAlert);
       this.noteEdit = false;
       this.renderNote();
+      this.renderNotices();
       this.renderWatchBtn();
       this.renderAll();
       if (this.fgCard) this.fgCard.reset(symbol);
