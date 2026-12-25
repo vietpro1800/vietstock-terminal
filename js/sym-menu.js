@@ -229,7 +229,7 @@
     }).catch(() => {});
   }
   function openAlert(sym) {
-    const mine = alerts().filter((a) => a && a.symbol === sym && !a.firedAt);
+    const mine = alerts().filter((a) => a && a.symbol === sym && !a.firedAt && !(VST.priceAlerts && VST.priceAlerts.expired && VST.priceAlerts.expired(a)));
     const dlg = document.createElement('div');
     dlg.className = 'sym-note';
     dlg.setAttribute('role', 'dialog');

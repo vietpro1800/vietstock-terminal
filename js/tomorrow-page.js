@@ -281,7 +281,7 @@ VST.auth.guard().then(function () {
   const PA_KEY = 'vst.pricealerts.v1', PA_MAX = 50;
   function paList() { try { const v = JSON.parse(localStorage.getItem(PA_KEY)); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
   function lvOf(p) { return p.level > 0 ? Math.round(p.level * 100) / 100 : 0; }
-  function hasAlert(sym, v) { return paList().some((a) => a && a.symbol === sym && a.op === 'gte' && !a.firedAt && Math.abs(a.value - v) < 0.005); }
+  function hasAlert(sym, v) { return paList().some((a) => a && a.symbol === sym && a.op === 'gte' && !a.firedAt && !(VST.priceAlerts && VST.priceAlerts.expired && VST.priceAlerts.expired(a)) && Math.abs(a.value - v) < 0.005); }
   function alertBtn(p) {
     const v = lvOf(p);
     if (!v || !/^[A-Z0-9]{3}$/.test(p.symbol)) return '';

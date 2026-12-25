@@ -1082,7 +1082,7 @@
     list.push({ id: 'preview', label: (pvOff ? 'Bật' : 'Tắt') + ' xem nhanh mã khi rê chuột', hint: 'Thẻ giá nhỏ khi giữ chuột trên mã', words: 'preview xem nhanh hover the gia' });
     // Cảnh báo giá đang chờ của thị trường đang chọn (js/shell-alerts.js theo dõi nền): mở tab Cảnh báo của Quant thị trường đó.
     const al = ALERTS_BY_MARKET[mk.market] || ALERTS_BY_MARKET.vn;
-    const alertsWaiting = (function () { try { return (JSON.parse(localStorage.getItem(al.key)) || []).filter((a) => a && !a.firedAt).length; } catch (e) { return 0; } })();
+    const alertsWaiting = (function () { try { return (JSON.parse(localStorage.getItem(al.key)) || []).filter((a) => a && !a.firedAt && !(VST.priceAlerts && VST.priceAlerts.expired && VST.priceAlerts.expired(a))).length; } catch (e) { return 0; } })();
     if (isAllowed(al.page)) list.push({ id: 'alerts', label: 'Cảnh báo giá' + (alertsWaiting ? ' (' + alertsWaiting + ' đang chờ)' : ''), hint: 'Xem, thêm, bật lại cảnh báo giá ' + al.what, words: 'canh bao gia alert thong bao' });
     // Thông báo gần đây (nút chuông, js/shell-alerts.js).
     if (document.getElementById('shell-bell')) list.push({ id: 'notices', label: 'Thông báo gần đây', hint: 'Các cảnh báo đã báo trong 3 ngày qua', words: 'thong bao chuong lich su canh bao notification bell' });

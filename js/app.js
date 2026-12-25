@@ -1021,7 +1021,7 @@ VST.auth.guard().then(function (ctx) {
     rt.forEach(function (r, i) {
       if (!r || !r.view || !r.view.setAlertLines) return;
       const sym = state.cells[i].symbol;
-      r.view.setAlertLines(all.filter((a) => a.symbol === sym && !a.firedAt && PA.op(a.op).unit === 'price')
+      r.view.setAlertLines(all.filter((a) => a.symbol === sym && !a.firedAt && !PA.expired(a) && PA.op(a.op).unit === 'price')
         .map((a) => ({ price: +a.value, label: 'Báo giá: ' + PA.describe(a).replace(sym + ' ', '') })).concat(holdLines(sym)));
       if (r.view.setTradeMarks) r.view.setTradeMarks(VST.journalHolds ? VST.journalHolds.fillsOf(sym) : []);
     });
@@ -1031,7 +1031,7 @@ VST.auth.guard().then(function (ctx) {
     syncAlertLines();
     const btn = $('alert-btn');
     if (!btn || !PA) return;
-    const n = readAlerts().filter((a) => a.symbol === cur().symbol && !a.firedAt).length;
+    const n = readAlerts().filter((a) => a.symbol === cur().symbol && !a.firedAt && !PA.expired(a)).length;
     const badge = btn.querySelector('.cmp-count');
     badge.hidden = !n;
     badge.textContent = n;

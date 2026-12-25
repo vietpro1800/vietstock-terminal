@@ -768,7 +768,7 @@ VST.auth.guard().then(function (ctx) {
   // Cổ phiếu VN, mẫu tăng: đặt cảnh báo khi giá vượt điểm kích hoạt (mẫu đang hình thành) và ghi lệnh mua vào Nhật ký với mức của mẫu.
   const PA_KEY = 'vst.pricealerts.v1', PA_MAX = 50;
   function paList() { const v = read(PA_KEY); return Array.isArray(v) ? v : []; }
-  function hasAlert(sym, v) { return paList().some((a) => a && a.symbol === sym && a.op === 'gte' && !a.firedAt && Math.abs(a.value - v) < 0.005); }
+  function hasAlert(sym, v) { return paList().some((a) => a && a.symbol === sym && a.op === 'gte' && !a.firedAt && !(VST.priceAlerts && VST.priceAlerts.expired && VST.priceAlerts.expired(a)) && Math.abs(a.value - v) < 0.005); }
   function tradeActs() {
     const x = curHit(), h = x && x.cur && x.cur.hit, sym = state.sel;
     if (MK || !h || !(h.dir > 0) || !/^[A-Z0-9]{3}$/.test(sym || '') || !(h.entry > 0)) return '';
