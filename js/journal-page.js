@@ -157,8 +157,30 @@ VST.auth.guard().then(function () {
     // Cắt lỗ / chốt lời của vị thế đang nắm được khung web theo dõi realtime (js/shell-alerts.js): nói rõ để khỏi đặt cảnh báo trùng.
     if ((s === 'B' || s === 'M' || (s === 'S' && der)) && (J.parsePrice(r.stop, { deriv: der, cw: J.kindOf(sym) === 'cw' }) || J.parsePrice(r.target, { deriv: der, cw: J.kindOf(sym) === 'cw' })))
       risk += (risk ? ' ' : '') + '<span class="dim">Web tự báo (kèm âm báo) khi giá khớp chạm cắt lỗ hoặc chốt lời này, lúc web đang mở ở bất kỳ trang nào.</span>';
+    quickLevels(s, sym, price, der);
     hint('jn-sum', sum);
     hint('jn-risk', risk);
+  }
+  // Nút điền nhanh cắt lỗ / chốt lời theo % so với giá khớp (mua; bán khống phái sinh thì ngược chiều), làm tròn theo bước giá.
+  const STOP_PCTS = [3, 5, 7], TARGET_PCTS = [6, 10, 15];
+  function tickOf(sym, p, der) {
+    if (der) return 0.1;
+    if (J.kindOf(sym) === 'cw') return 0.01;
+    const info = VST.universe && VST.universe.info && VST.universe.info[sym], ex = info ? info.exchange : 'hose';
+    if (ex !== 'hose') return 0.1;
+    return p < 10 ? 0.01 : p < 50 ? 0.05 : 0.1;
+  }
+  function quickLevels(s, sym, price, der) {
+    const el = $('jn-quick-lv'), dir = s === 'B' ? 1 : s === 'S' && der ? -1 : 0;
+    if (!el) return;
+    if (!dir || !(price > 0)) { el.hidden = true; el.innerHTML = ''; return; }
+    const t = tickOf(sym, price, der), round = (v) => Math.round(Math.round(v / t) * t * 100) / 100;
+    const btn = (field, pc) => {
+      const v = round(price * (1 + (field === 'stop' ? -1 : 1) * dir * pc / 100));
+      return '<button type="button" class="jn-chip" data-lv="' + field + '" data-v="' + v + '" title="' + (field === 'stop' ? 'Cắt lỗ' : 'Chốt lời') + ' ' + J.priceText(v, sym) + '">' + (field === 'stop' ? '−' : '+') + pc + '%</button>';
+    };
+    el.innerHTML = '<span>Cắt lỗ</span>' + STOP_PCTS.map((pc) => btn('stop', pc)).join('') + '<span>Chốt lời</span>' + TARGET_PCTS.map((pc) => btn('target', pc)).join('');
+    el.hidden = false;
   }
   function showErrors(e) {
     ['sym', 'date', 'price', 'qty', 'stop', 'target', 'fee'].forEach((k) => { $('jn-e-' + k).textContent = (e && e[k]) || ''; $('jn-' + k).setAttribute('aria-invalid', e && e[k] ? 'true' : 'false'); });
@@ -676,6 +698,13 @@ VST.auth.guard().then(function () {
   $('jn-side').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { state.okWarn = ''; setSide(b.dataset.v); } });
   $('jn-other').addEventListener('change', layoutForm);
   $('jn-mood').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setMood(b.classList.contains('active') ? '' : b.dataset.v); });
+  $('jn-quick-lv').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-lv]');
+    if (!b) return;
+    const sym = $('jn-sym').value.trim().toUpperCase();
+    $(b.dataset.lv === 'stop' ? 'jn-stop' : 'jn-target').value = J.priceText(+b.dataset.v, sym);
+    preview();
+  });
   $('jn-part').addEventListener('click', (e) => {
     const b = e.target.closest('button'), held = b && heldNow(raw());
     if (!held) return;
