@@ -518,7 +518,7 @@ VST.auth.guard().then(function (ctx) {
   JH.onChange(() => {
     renderHeldTab();
     if (state.group === 'held') showGroup();
-    if ($('pb-detail').open) { renderDetail(); if (state.detail) loadDetailSpark(state.detail); }
+    if ($('pb-detail').open) { renderDetail(); renderDetailAlerts(); if (state.detail) loadDetailSpark(state.detail); }
   });
   function heldSymbols() { const m = JH.get(); return m ? Object.keys(m).filter((s) => m[s].side > 0 || m[s].side < 0) : []; }
   function renderHeldTab() {
@@ -654,6 +654,13 @@ VST.auth.guard().then(function (ctx) {
     const mine = readAlerts().filter((a) => a.symbol === s);
     ul.innerHTML = mine.map((a) => '<li><span>' + esc(PA.describe(a).replace(s + ' ', '')) + (a.firedAt ? ' <small>đã báo</small>' : '') + '</span>' +
       '<button type="button" data-alert-del="' + esc(a.id) + '" aria-label="Xóa cảnh báo" title="Xóa">×</button></li>').join('');
+    // Cắt lỗ / chốt lời theo Nhật ký lệnh: khung web tự báo, nêu ra để khỏi đặt trùng.
+    const hm = JH.get(), hp = hm && hm[s];
+    if (hp && (hp.stop > 0 || hp.target > 0)) {
+      const f2 = (x) => x.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      ul.insertAdjacentHTML('beforeend', '<li><span>Theo Nhật ký lệnh: ' + [hp.stop > 0 ? 'cắt lỗ ' + f2(hp.stop) : '', hp.target > 0 ? 'chốt lời ' + f2(hp.target) : ''].filter(Boolean).join(', ') +
+        ' <small>tự báo</small></span></li>');
+    }
   }
 
   function addDetailAlert(form) {
