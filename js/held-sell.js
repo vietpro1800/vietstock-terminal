@@ -29,7 +29,7 @@
     const RE = VST.earnings, bad = RE ? o.near.concat(o.keep, o.none).filter(function (x) { const i = RE.info(x.s); return i && (i.kind === 'drop' || i.kind === 'loss'); }) : []; // mã chạm luật bán đã nằm đầu dòng, không nhắc thêm
     return 'Mã đang nắm: ' + [part(o.sell, '<b class="down">' + (when === 'next' ? 'nên bán phiên tới' : 'chạm luật bán') + '</b>'), part(o.near, '<b class="ref">sắp chạm luật bán</b>'), part(o.keep, '<b class="up">còn giữ được</b>'),
       part(o.none, 'chưa chấm được điểm vì ít giao dịch hoặc thiếu giá:')].filter(Boolean).join('; ') +
-      '. <span class="dim">Luật đo tốt nhất: bán khi điểm dưới ' + E.SELL.score + ' hoặc lỗ hơn 7%' + (when === 'live' ? ', xét theo giá đóng cửa nên đợi cuối phiên' : '') + '.' + (o.near.length ? ' ' + esc(E.nearSellText) : '') +
+      '. <span class="dim">Luật đo tốt nhất: bán khi điểm dưới ' + E.SELL.score + ' hoặc lỗ hơn 7%' + (when === 'live' ? ', xét theo giá đóng cửa nên đợi cuối phiên' : '') + '.' + (o.sell.length && when !== 'live' && E.openSellText ? ' Phiên bán: ' + esc(E.openSellText) : '') + (o.near.length ? ' ' + esc(E.nearSellText) : '') +
       (o.adj.length ? ' ' + esc(o.adj.join(', ')) + ': giá mua trong sổ cao hơn giá đã điều chỉnh của phiên đó, có vẻ mã đã chia cổ tức hoặc cổ phiếu thưởng, nên giá vốn được tính lại; ghi thêm dòng cổ tức vào Nhật ký để số đúng hơn.' : '') + '</span>' + (ev.length ? ' Sự kiện: ' + ev.join('. ') + '.' : '') +
       (bad.length ? ' Lãi quý xấu: ' + bad.map(function (x) { return '<b>' + esc(x.s) + '</b> ' + esc(RE.text(x.s)); }).join(' ') + ' <span class="dim">' + esc(RE.badHoldText) + '</span>' : '');
   }
