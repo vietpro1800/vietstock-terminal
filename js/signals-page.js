@@ -168,7 +168,7 @@ VST.auth.guard().then(function (ctx) {
       $('sg-best').addEventListener('click', function () { pick(function (id) { const f = factOf(id); return !!f && f.verdict === 'edge'; }); });
       if ($('sg-scored')) {
         $('sg-scored').hidden = !VST.strategyFacts || !!MK;
-        $('sg-scored').addEventListener('click', function () { state.minEdge = 80; pick(function (id) { const x = VST.strategyFacts.scored(id); return !!x && x.good; }); });
+        $('sg-scored').addEventListener('click', function () { state.minEdge = 80; state.side = 'buy'; pick(function (id) { const x = VST.strategyFacts.scored(id); return !!x && x.good; }); });
       }
     }
 
