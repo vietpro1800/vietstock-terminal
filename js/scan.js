@@ -218,6 +218,7 @@ VST.scan = (function () {
     { id: 'buyFirst', label: 'Điểm mua nên xem trước', only: 'vn', filters: { buyPoint: { kind: 'first' } } },
     { id: 'buyEarn', label: 'Điểm mua, lãi quý tăng nhanh dần', only: 'vn', filters: { buyPoint: { kind: 'first' }, earn: { kind: 'acc' } } },
     { id: 'edgeEarn', label: 'Mạnh mà êm, lãi quý tăng nhanh dần', only: 'vn', filters: { edge: { min: 80 }, earn: { kind: 'acc' } } },
+    { id: 'edgeBest', label: 'Mạnh mà êm, lãi tăng nhanh dần, P/E rẻ', only: 'vn', filters: { edge: { min: 80 }, earn: { kind: 'acc' }, pe: { kind: 'half' } } },
     { id: 'edgePe', label: 'Mạnh mà êm, P/E rẻ nhất', only: 'vn', filters: { edge: { min: 80 }, pe: { kind: 'low' } } },
     { id: 'edge', label: 'Mạnh mà êm', only: 'vn', filters: { edge: { min: 80 } } },
     { id: 'retest', label: 'Kiểm lại sau vượt đỉnh', only: 'vn', filters: { buyPoint: { kind: 'retest' } } },
@@ -241,6 +242,7 @@ VST.scan = (function () {
     if (key === 'p:buyFirst') return { cls: 'up', text: 'Danh mục thử 10 mã, bán khi điểm dưới 70 hoặc lỗ 7%, đã trừ phí: +22,1% mỗi năm từ 2014, +8,0% từ 2022 (tùy mã mua được, 1,9 đến 12,0%). Điểm mua nên để sau: −4,1% từ 2022.' }; // VST.edge.PRIO
     if (key === 'p:buyEarn') return { cls: 'up', text: 'Danh mục thử 10 mã, bán theo điểm, đã trừ phí: +22,3% mỗi năm từ 2014, +9,5% từ 2022 (tùy mã mua được, 5,3 đến 12,3%). Các điểm mua còn lại: +3,9% từ 2022.' }; // VST.earnings.FACT
     if (key === 'p:edgeEarn') return { cls: 'up', text: 'So các mã khác cũng từ 80 điểm, sau 20 phiên: +0,4% (2014–2021), +0,4% (từ 2022), hơn ở 10/13 năm.' };
+    if (key === 'p:edgeBest') return { cls: 'up', text: 'Danh mục thử 10 mã, bán theo điểm, đã trừ phí: +10,5% mỗi năm từ 2022 (tùy mã mua được, 7,3 đến 15,3%). Mọi mã từ 80 điểm: +3,3%.' }; // VST.earnings.BEST
     if (key === 'p:edgePe') return { cls: 'up', text: 'So các mã khác cũng từ 80 điểm, sau 60 phiên: +4,4% (2018–2021), +2,1% (từ 2022), hơn ở 7/10 năm. Giữ 20 phiên thì chỉ hơn +0,5% từ 2022.' }; // VST.peRank.FACT.top60
     if (key === 'pe') return { cls: 'ref', text: 'Đo từ 2018, giữ 60 phiên: một phần năm rẻ nhất hơn mức chung +3,1% (2018–2021), +1,6% (từ 2022), hơn ở 6/10 năm. Một phần năm đắt nhất: −3,9%, −1,8%, chỉ hơn ở 1/10 năm.' }; // VST.peRank.FACT.all60
     const x = FACTS[key]; if (!x) return null;

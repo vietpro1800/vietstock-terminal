@@ -142,7 +142,7 @@
     if (o.note) add('info', 'Lưu ý', o.note);
     if (o.earn && VST.earnings) add(o.earn.kind === 'acc' ? 'good' : o.earn.kind === 'drop' || o.earn.kind === 'loss' ? 'warn' : 'info', 'Lợi nhuận quý', (VST.earnings.text(o.sym) + ' ' + VST.earnings.fact(o.earn.kind)).trim());
     const PE = VST.peRank, px = PE ? PE.info(o.sym) : null, poor = !!px && !!VST.earnings && VST.earnings.poor(o.sym);
-    if (px) add(poor || px.pos == null || px.pos >= 0.8 ? 'warn' : px.pos < 0.5 ? 'good' : 'info', 'P/E so với thị trường', PE.text(o.sym) + ' ' + (poor ? PE.factText
+    if (px) add(poor || px.pos == null || px.pos >= 0.8 ? 'warn' : px.pos < 0.5 ? 'good' : 'info', 'P/E so với thị trường', PE.text(o.sym) + ' ' + (poor ? PE.factText : VST.earnings && VST.earnings.best(o.sym) ? VST.earnings.bestText
       : px.pos < 0.2 ? 'Một phần năm rẻ nhất hơn mức chung ' + n1(PE.FACT.all60.low[1]) + '% sau 60 phiên khi đo từ 2022, nhưng chỉ hơn ở ' + PE.FACT.all60.low[2] + '/10 năm.'
       : px.pos >= 0.8 ? 'Một phần năm đắt nhất kém mức chung ' + n1(-PE.FACT.all60.high[1]) + '% sau 60 phiên khi đo từ 2022, kém ở ' + (10 - PE.FACT.all60.high[2]) + '/10 năm.' : ''));
     const CE = o.events && VST.corpEvents, en = CE ? CE.next(o.events.list, o.events.day, 30, true) : [], ew = CE ? CE.warns(o.events.list, o.events.day) : [];

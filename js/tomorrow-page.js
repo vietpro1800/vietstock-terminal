@@ -191,7 +191,7 @@ VST.auth.guard().then(function () {
       'Lọc lúc ' + clock(new Date()) + ' trên ' + res.scanned + ' mã thanh khoản' + '. ' +
       (total ? res.groups.map((g) => esc(g.short) + ' ' + g.total + ' mã').join(', ') + '.' : 'Chưa mã nào đạt tiêu chí nào.');
     const an = $('tmr-answer'), hi = state.hi || res;
-    if (an && VST.pickLine) { an.innerHTML = VST.pickLine.html([].concat.apply([], hi.groups.map((g) => g.picks.map((p) => Object.assign({ by: g.label }, p)))), 'Chưa có mã nào đạt tiêu chí.'); an.hidden = false; }
+    if (an && VST.pickLine) { an.innerHTML = VST.pickLine.html([].concat.apply([], hi.groups.map((g) => g.picks.map((p) => Object.assign({ by: g.label }, p)))), 'Chưa có mã nào đạt tiêu chí.', state.sellCtx && VST.pickLine.watch(E.latest(state.sellCtx.pn, { bars: state.sellCtx.bars }), shownSymbols())); an.hidden = false; }
     const f = state.follow, fe = $('tmr-prev');
     if (fe) {
       fe.hidden = !f;

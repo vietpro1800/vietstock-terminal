@@ -1,7 +1,7 @@
 // Lợi nhuận quý mới nhất đã công bố của mọi mã (VST.earnings): so cùng kỳ năm trước và so với mức tăng của quý liền trước.
 // Nguồn: API finfo VNDirect /v4/financial_statements (báo cáo QUARTER; 23000 = LNST cổ đông công ty mẹ, thiếu thì 23800 = LNST), 6 lệnh cho cả thị trường, nhớ 12 giờ.
 //   load() → Promise<{ MÃ: { q: 'YYYY-MM-DD', a, b, p, o } }> (a quý này, b cùng kỳ, p quý trước, o cùng kỳ quý trước; đồng). Lỗi mạng: bản cũ hoặc {}, không ném lỗi.
-//   info(mã) → { kind, g, gp, a, q } | null; poor(mã) lãi quý không tăng nhanh dần mà P/E lại đắt hơn mức giữa thị trường (js/pe-rank.js, tải kèm); rank(mã) 0 tăng nhanh dần, 1 còn lại, 2 poor, 3 giảm trên 20%; tag(mã) nhãn HTML; text(mã) câu đủ.
+//   info(mã) → { kind, g, gp, a, q } | null; poor(mã) lãi quý không tăng nhanh dần mà P/E lại đắt hơn mức giữa thị trường (js/pe-rank.js, tải kèm); best(mã) tăng nhanh dần và P/E rẻ hơn mức giữa; rank(mã) 0 tăng nhanh dần, 0,5 tăng nhanh dần nhưng đắt, 1 còn lại, 2 poor, 3 giảm trên 20%; tag(mã) nhãn HTML; text(mã) câu đủ.
 // Đo trên giá thật từ 2014 (tests/strategy-research.js, money=26&earn=1|2|3), chỉ dùng số đã công bố trước ngày mua: xem FACT.
 (function (root) {
   'use strict';
@@ -60,7 +60,10 @@
   }
   const info = function (s) { return kindOf(mem && mem.map[s]); };
   const poor = function (s) { const x = info(s); return !!x && x.kind !== 'acc' && !!VST.peRank && VST.peRank.cheap(s) === false; };
-  const rank = function (s) { const x = info(s); return !x ? 1 : x.kind === 'acc' ? 0 : x.kind === 'drop' ? 3 : poor(s) ? 2 : 1; };
+  // Tăng nhanh dần và P/E rẻ hơn mức giữa. Đo lại trên lệnh khác (nb=1: mã từ 80 điểm lúc KHÔNG báo điểm mua, 16 lần bốc): chỉ mua nhóm này +10,5% mỗi năm từ 2022, mọi mã từ 80 điểm +3,3%, mã không có điều nào 0%; ở điểm mua cũng +10,5%.
+  const BEST = { nb: [10.5, 7.3, 15.3], nbAll: 3.3, nbNone: 0, buy: 10.5 };
+  const best = function (s) { const x = info(s); return !!x && x.kind === 'acc' && !!VST.peRank && VST.peRank.cheap(s) === true; };
+  const rank = function (s) { const x = info(s); return !x ? 1 : x.kind === 'acc' ? (VST.peRank && VST.peRank.cheap(s) === false ? 0.5 : 0) : x.kind === 'drop' ? 3 : poor(s) ? 2 : 1; };
   const n1 = function (v) { return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + '%'; };
   const pc = function (v) { return v > 9.99 ? 'hơn 10 lần' : Math.round(Math.abs(v) * 100) + '%'; };
   const qn = function (q) { return 'Quý ' + Math.ceil(+q.slice(5, 7) / 3) + '/' + q.slice(0, 4); };
@@ -77,16 +80,17 @@
     return k === 'acc' ? 'Đo từ 2022: chỉ mua mã lãi quý tăng nhanh dần thì ' + n1(f.port[1]) + ' mỗi năm, các điểm mua còn lại ' + n1(FACT.rest.port[1]) + '; tốt hơn ở 10/13 năm.'
       : k === 'drop' ? 'Đo từ 2022: chỉ mua mã lãi quý giảm trên 20% thì ' + n1(f.port[1]) + ' mỗi năm; tính trên mọi mã, nhóm này kém mức chung cả 13/13 năm.' : '';
   }
+  const bestText = 'Vừa tăng nhanh dần vừa rẻ: đo từ 2022, chỉ mua mã từ 80 điểm có cả hai thì +' + String(BEST.nb[0]).replace('.', ',') + '% mỗi năm (tùy mã mua được, ' + String(BEST.nb[1]).replace('.', ',') + ' đến ' + String(BEST.nb[2]).replace('.', ',') + '%), mọi mã từ 80 điểm +' + String(BEST.nbAll).replace('.', ',') + '%.';
   // Nhãn trong danh sách: chỉ gắn nhóm có khác biệt khi đo. late: mã thuộc nhóm để sau (VST.edge.later): lãi quý tốt cũng không cứu được nhóm này (weak=1), nên nhãn để xám.
   function tag(s, late) {
     const x = info(s), esc = VST.escapeHtml; if (!x) return '';
     if (['acc', 'drop', 'loss'].indexOf(x.kind) < 0) return poor(s) ? ' <span class="dly-tag dly-warn" title="' + esc(VST.peRank.text(s) + ' ' + text(s) + ' ' + VST.peRank.factText) + '">Không rẻ, lãi chưa tăng tốc</span>' : '';
-    return ' <span class="dly-tag ' + (x.kind === 'acc' ? (late ? '' : 'dly-buy') : x.kind === 'drop' ? 'dly-warn' : '') + '" title="' + esc(text(s) + ' ' + (late && x.kind === 'acc' ? 'Nhưng mã thuộc nhóm để sau: có cả hai thì từ 2022 vẫn ' + n1(FACT.late) + ' mỗi năm.' : fact(x.kind))) + '">' + (x.kind === 'acc' ? 'Lãi quý tăng nhanh dần' : x.kind === 'drop' ? 'Lãi quý giảm ' + pc(x.g) : 'Quý gần nhất lỗ') + '</span>';
+    return ' <span class="dly-tag ' + (x.kind === 'acc' ? (late ? '' : 'dly-buy') : x.kind === 'drop' ? 'dly-warn' : '') + '" title="' + esc(text(s) + ' ' + (late && x.kind === 'acc' ? 'Nhưng mã thuộc nhóm để sau: có cả hai thì từ 2022 vẫn ' + n1(FACT.late) + ' mỗi năm.' : best(s) ? VST.peRank.text(s) + ' ' + bestText : fact(x.kind))) + '">' + (x.kind === 'acc' ? 'Lãi quý tăng nhanh dần' + (best(s) ? ', P/E rẻ' : '') : x.kind === 'drop' ? 'Lãi quý giảm ' + pc(x.g) : 'Quý gần nhất lỗ') + '</span>';
   }
   const loadAll = function () { return Promise.all([load(), VST.peRank ? VST.peRank.load() : null]).then(function (l) { return l[0]; }); };
   // Mã đang nắm công bố lãi quý giảm hoặc lỗ thì bán luôn (sellq=1, 24 lần bốc): 22,6 | 7,9% mỗi năm từ 2014 | từ 2022, so với 21,4 | 6,8% khi chỉ theo luật bán; khoảng may rủi còn rộng hơn chênh lệch này.
   const badHoldText = 'Khi chạy thử, bán luôn mã vừa công bố lãi quý giảm hoặc lỗ thì cả danh mục hơn khoảng 1 điểm % mỗi năm, mức này còn trong biên may rủi.';
   // Chờ tải tối đa ms (mặc định 4 giây) rồi đi tiếp, để danh sách mã không bị chậm theo.
   const ready = function (ms) { return Promise.race([loadAll(), new Promise(function (ok) { setTimeout(ok, ms || 4000); })]); };
-  VST.earnings = { ready: ready, load: loadAll, info: info, poor: poor, rank: rank, tag: tag, text: text, fact: fact, badHoldText: badHoldText, build: build, kindOf: kindOf, quarter: quarter, FACT: FACT };
+  VST.earnings = { ready: ready, load: loadAll, info: info, poor: poor, best: best, bestText: bestText, BEST: BEST, rank: rank, tag: tag, text: text, fact: fact, badHoldText: badHoldText, build: build, kindOf: kindOf, quarter: quarter, FACT: FACT };
 })(typeof window !== 'undefined' ? window : globalThis);

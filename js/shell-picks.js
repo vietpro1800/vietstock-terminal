@@ -57,7 +57,7 @@
     const pk = E.picks(m.pn, m.data, { max: 10, rank: VST.earnings ? VST.earnings.rank : null, ceil: function (r, b) { const q = D.metricsAt(b, r.i, X.exchangeOf(r.symbol)); return !!q && q.nearCeil; } });
     // Dữ liệu chưa có nến của phiên hôm nay (nguồn chậm): để lượt sau thử lại.
     const day = new Date(pk.t * 1000 + VN).toISOString().slice(0, 10); if (day !== sl.key.slice(0, 10)) throw new Error('chưa có phiên hôm nay');
-    const buy = pk.buy.map(function (r) { return { symbol: r.symbol, score: r.score, prio: r.prio, good: !!VST.earnings && !E.later(r) && VST.earnings.rank(r.symbol) === 0, mid: !!VST.earnings && VST.earnings.rank(r.symbol) >= 2 }; });
+    const buy = pk.buy.map(function (r) { return { symbol: r.symbol, score: r.score, prio: r.prio, good: !!VST.earnings && !E.later(r) && VST.earnings.rank(r.symbol) < 1, mid: !!VST.earnings && VST.earnings.rank(r.symbol) >= 2 }; });
     texts(sl.id, buy, sellList(E, holds, E.latest(m.pn, m.data, function () { return true; }), m.bars), new Date(Date.now() + VN).toISOString().slice(11, 16)).forEach(function (t) { VST.shellAlerts.notify(t, null, 'quant?tab=daily'); });
   }
   function tick() {
