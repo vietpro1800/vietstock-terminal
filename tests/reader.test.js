@@ -166,3 +166,14 @@ test('mục Mã theo dõi: tin nhắc tới mã hoặc tên thương hiệu', fu
 
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);
+
+// markAllRead: link mới lên đầu, không trùng, giữ tối đa READ_MAX
+{
+  const R = globalThis.VST.reader;
+  const out = R.markAllRead(['a', 'b'], ['c', 'b', 'c']);
+  if (out.join() !== 'c,b,a') throw new Error('markAllRead order ' + out.join());
+  const big = []; for (let i = 0; i < 600; i++) big.push('x' + i);
+  if (R.markAllRead(['a'], big).length !== R.READ_MAX) throw new Error('markAllRead max');
+  if (R.markAllRead(null, null).length !== 0) throw new Error('markAllRead empty');
+  console.log('markAllRead ok');
+}

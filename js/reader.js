@@ -228,8 +228,15 @@
     return [link].concat(list.filter((x) => x !== link)).slice(0, READ_MAX);
   }
 
+  // Đánh dấu nhiều tin đã đọc một lần (nút "Đã đọc hết"): các link này lên đầu, giữ tối đa READ_MAX.
+  function markAllRead(read, links) {
+    const list = markRead(read, null), add = (Array.isArray(links) ? links : []).filter((x) => typeof x === 'string' && x);
+    const set = new Set(add);
+    return add.filter((x, i) => add.indexOf(x) === i).concat(list.filter((x) => !set.has(x))).slice(0, READ_MAX);
+  }
+
   VST.reader = {
-    toggleSaved: toggleSaved, cleanSaved: cleanSaved, markRead: markRead, SAVED_MAX: SAVED_MAX, READ_MAX: READ_MAX,
+    toggleSaved: toggleSaved, cleanSaved: cleanSaved, markRead: markRead, markAllRead: markAllRead, SAVED_MAX: SAVED_MAX, READ_MAX: READ_MAX,
     decode: decode, stripHtml: stripHtml, parseDate: parseDate, parseFeed: parseFeed, fromRss2Json: fromRss2Json,
     tag: tag, fold: fold, brand: brand, merge: merge, filter: filter, mentions: mentions,
   };

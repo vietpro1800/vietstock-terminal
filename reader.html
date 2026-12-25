@@ -4,17 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20270973"></script>
-  <script src="js/clock.js?v=20270973"></script>
-  <script src="js/pane-max.js?v=20270973"></script>
-  <script src="js/tips.js?v=20270973"></script>
-  <script src="js/sym-menu.js?v=20270973"></script>
+  <script src="js/theme.js?v=20270974"></script>
+  <script src="js/clock.js?v=20270974"></script>
+  <script src="js/pane-max.js?v=20270974"></script>
+  <script src="js/tips.js?v=20270974"></script>
+  <script src="js/sym-menu.js?v=20270974"></script>
   <title>Đọc báo · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270973">
+  <link rel="stylesheet" href="css/style.css?v=20270974">
 </head>
 <body class="fitpage">
   <header class="topbar">
@@ -51,7 +51,11 @@
 
     <section class="panel rd-main fit-col" aria-label="Danh sách tin">
       <nav id="rd-cats" class="rd-cats" aria-label="Chuyên mục"></nav>
-      <p id="rd-summary" class="sg-summary dim">Đang tải…</p>
+      <div class="rd-bar">
+        <p id="rd-summary" class="sg-summary dim">Đang tải…</p>
+        <label class="rd-unread" title="Ẩn tin đã bấm đọc hoặc đã đánh dấu đọc"><input id="rd-unread" type="checkbox"> Chỉ tin chưa đọc</label>
+        <button id="rd-markall" type="button" class="btn btn-sm" title="Đánh dấu mọi tin đang lọc là đã đọc" hidden>Đã đọc hết</button>
+      </div>
       <div id="rd-scroll" class="rd-scroll fit-grow">
         <div id="rd-list" class="rd-list" aria-live="polite"></div>
         <button id="rd-more" type="button" class="btn btn-sm rd-more" hidden>Xem thêm</button>
@@ -66,13 +70,13 @@
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20270973"></script>
-  <script src="js/watch-store.js?v=20270973"></script>
-  <script src="js/exchanges.js?v=20270973"></script>
-  <script src="js/auth.js?v=20270973"></script>
-  <script src="js/data.js?v=20270973"></script>
-  <script src="js/journal-holds.js?v=20270973"></script>
-  <script src="js/reader.js?v=20270973"></script>
-  <script src="js/reader-page.js?v=20270973"></script>
+  <script src="js/config.js?v=20270974"></script>
+  <script src="js/watch-store.js?v=20270974"></script>
+  <script src="js/exchanges.js?v=20270974"></script>
+  <script src="js/auth.js?v=20270974"></script>
+  <script src="js/data.js?v=20270974"></script>
+  <script src="js/journal-holds.js?v=20270974"></script>
+  <script src="js/reader.js?v=20270974"></script>
+  <script src="js/reader-page.js?v=20270974"></script>
 </body>
 </html>
