@@ -47,7 +47,7 @@ VST.auth.guard().then(function (ctx) {
   bindEvents();
   loadList();
   setInterval(function () { if (!document.hidden && state.selected) refresh(state.selected, false); }, pcfg.refreshMs);
-  if (VST.contestPage) VST.contestPage(ctx); // tab Giải đấu (js/contest-page.js)
+  if (VST.contestPage) VST.contestPage(ctx); // các tab: Giải đấu, Nhật ký lệnh (js/contest-page.js)
 
   // ---------- Cơ sở dữ liệu ----------
 
@@ -815,10 +815,7 @@ VST.auth.guard().then(function (ctx) {
   function isToday(t) { return paper.timeToDate(t) === paper.timeToDate(Math.floor(Date.now() / 1000)); }
   function vnHour() { return new Date(Date.now() + 7 * 3600000).getUTCHours(); }
 
-  function setStatus(kind, text) {
-    $('status-dot').className = 'dot ' + kind;
-    $('status-text').textContent = text;
-  }
+  function setStatus(kind, text) { VST.ppStatus.set('mine', kind, text); } // js/contest-page.js
   function showNotice(msg) { $('notice-text').textContent = msg; $('notice').hidden = false; }
   function showMsg(msg) { $('pp-msg').textContent = msg; $('pp-msg').hidden = false; }
   function hideMsg() { $('pp-msg').hidden = true; }

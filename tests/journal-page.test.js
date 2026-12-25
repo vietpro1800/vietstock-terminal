@@ -1,7 +1,7 @@
-// Kiểm thử khói trang Nhật ký lệnh: chạy js/journal-page.js thật trên journal.html với DOM rút gọn (tests/mini-dom.js) và giá giả: node tests/journal-page.test.js
+// Kiểm thử khói trang Nhật ký lệnh: chạy js/journal-page.js thật trên paper.html với DOM rút gọn (tests/mini-dom.js) và giá giả: node tests/journal-page.test.js
 const fs = require('fs'), path = require('path'), assert = require('assert');
 const root = path.join(__dirname, '..'), eq = assert.strictEqual;
-const D = require('./mini-dom')(fs.readFileSync(path.join(root, 'journal.html'), 'utf8'));
+const D = require('./mini-dom')(fs.readFileSync(path.join(root, 'paper.html'), 'utf8'));
 const G = globalThis;
 G.window = G; G.document = D.document; G.localStorage = D.localStorage; G.innerWidth = 1400; G.location = { search: '' };
 const wins = {}; G.addEventListener = (t, f) => { (wins[t] = wins[t] || []).push(f); };
@@ -10,6 +10,8 @@ G.URL.createObjectURL = (b) => { file = b; return 'blob:x'; };
 ['config', 'market-clock', 'indicators', 'universe', 'backtest', 'lab-chart', 'journal', 'journal-review', 'journal-io'].forEach((f) => require(path.join(root, 'js', f + '.js')));
 VST.auth = {}; VST.escapeHtml = VST.labChart.esc; VST.nav = { open: (u) => { opened = u; } };
 VST.VndirectSource = function () {};
+VST.ppStatus = { set: (tab, kind, text) => { $('status-text').textContent = text; } }; // thật: js/contest-page.js
+let page = null;
 const sample = require('./journal-sample.js'), J = VST.journal, $ = D.document.getElementById;
 let pass = 0, fail = 0;
 async function test(name, fn) { try { await fn(); pass++; } catch (e) { fail++; console.error('✗ ' + name + '\n  ' + (e.stack || e.message)); } }
@@ -24,6 +26,7 @@ const visible = (el) => { while (el) { if (el.hidden) return false; el = el.pare
 (async function () {
   sample(0);
   require(path.join(root, 'js', 'journal-page.js'));
+  page = VST.journalPage('');
   await wait(20);
   await test('Sổ trống', () => { ok($('jn-body'), 'Sổ đang trống'); eq($('status-text').textContent, 'Sổ trống'); ['stats', 'errors', 'io', 'book'].forEach(tab); });
   await test('Thiếu ô thì báo, không ghi', () => { $('jn-save').click(); eq(book().fills.length, 0); assert($('jn-e-sym').textContent && $('jn-e-price').textContent && $('jn-e-qty').textContent); });
@@ -119,7 +122,8 @@ const visible = (el) => { while (el) { if (el.hidden) return false; el = el.pare
     tab('io'); const f = $('jn-set'); f.elements.buyFee.value = '0,2'; f.elements.capital.value = '1.000.000.000'; f.querySelector('button').click();
     eq(book().settings.buyFee, 0.2); eq(book().settings.capital, 1e9);
   });
-  await test('Mở kèm mã', () => { VST.pageNav('?symbol=hpg&side=S'); eq($('jn-sym').value, 'HPG'); ok($('jn-form-title'), 'Ghi lệnh'); VST.pageNav('?tab=stats'); eq($('jn').dataset.tab, 'stats'); });
+  await test('Mở kèm mã', () => { page.nav('?tab=journal&symbol=hpg&side=S'); eq($('jn-sym').value, 'HPG'); ok($('jn-form-title'), 'Ghi lệnh'); page.nav('?tab=journal&sec=stats'); eq($('jn').dataset.tab, 'stats'); page.nav('?tab=journal'); eq($('jn').dataset.tab, 'stats'); });
+  await test('Sang tab khác của trang rồi quay lại: giữ chữ đang gõ và sổ', () => { const b = JSON.stringify(book()); $('jn-sym').type('SSI'); page.show(false); assert(!$('jn').classList.contains('form-open')); page.show(true); eq($('jn-sym').value, 'SSI'); eq(JSON.stringify(book()), b); });
   console.log((fail ? '✗' : '✓') + ' journal-page: ' + pass + ' đạt, ' + fail + ' lỗi');
   process.exit(fail ? 1 : 0);
 })();

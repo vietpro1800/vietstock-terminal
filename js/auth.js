@@ -329,8 +329,7 @@ window.VST = window.VST || {};
     { id: 'patterns', label: 'Quét mẫu hình', tab: 'Mẫu hình', desc: 'Quét cả sàn: cờ, cốc tay cầm, VCP, hai đáy, phân kỳ, mẫu nến, nổ khối lượng; xác suất quá khứ từng mẫu', perm: 'quant' },
     { id: 'lab', label: 'Phòng phân tích', desc: 'Mùa vụ theo tháng, quanh Tết; đáy lớn VN-Index, nhóm ngành nào tạo đáy trước; tương quan nhiều mã, ngành, beta; tối ưu danh mục; định giá DCF, P/E, Graham; khối lượng vào lệnh, cắt lỗ; tích sản, lãi kép; sau cú sốc giá đi đâu, giai đoạn giống nhất; hồ sơ rủi ro, vùng giá sắp tới; cặp mã đi cùng nhau; đua tài sản; giờ nào trong phiên hay tăng; vì sao tăng giảm; đêm qua thế giới; phân bổ tài sản, cân bằng lại; kênh giá dài hạn', perm: 'quant' },
     { id: 'warrants', label: 'Chứng quyền & Phái sinh', tab: 'CW & Phái sinh', desc: 'Bảng chứng quyền: hòa vốn, đòn bẩy, định giá Black-Scholes, tính kịch bản; hợp đồng tương lai VN30: basis, đáo hạn, ký quỹ', perm: 'quant' },
-    { id: 'paper', label: 'Danh mục giả lập', desc: 'Giao dịch giả lập theo chiến lược' },
-    { id: 'journal', label: 'Nhật ký lệnh', desc: 'Ghi lệnh thật đã đặt, thống kê tỷ lệ thắng, kỳ vọng, bội số R, lỗi hay gặp, nhập xuất CSV; chỉ lưu trên máy này', perm: 'paper' },
+    { id: 'paper', label: 'Danh mục giả lập', desc: 'Giao dịch giả lập theo chiến lược, giải đấu; Nhật ký lệnh: ghi lệnh thật đã đặt, thống kê tỷ lệ thắng, kỳ vọng, bội số R, lỗi hay gặp, nhập xuất CSV (sổ chỉ lưu trên máy này)' },
     { id: 'practice', label: 'Luyện đọc đồ thị', tab: 'Luyện tập', desc: 'Tập vào lệnh trên giá quá khứ giấu tên mã, bài đoán mẫu hình, từ điển thuật ngữ, thành tích', perm: 'quant' },
     { id: 'reader', label: 'Đọc báo', desc: 'Tin tài chính trong và ngoài nước', markets: ['vn', 'fx', 'cr'] },
     { id: 'macro', label: 'Vĩ mô', desc: 'Lịch kinh tế, tin và số liệu vĩ mô thế giới', markets: ['vn', 'fx'] },
@@ -366,7 +365,7 @@ window.VST = window.VST || {};
       order: ['us', 'dashboard', 'us-heatmap', 'us-rrg', 'us-quant', 'us-patterns', 'us-lab', 'us-paper'] },
   ];
 
-  // Trang đã gộp vào trang khác: id cũ → { id trang mới, tab }. Link, lối tắt, trang mở lần cuối còn lưu id cũ đều mở trang mới
+  // Trang đã gộp vào trang khác: id cũ → { id trang mới, tab, sub }. sub (tùy chọn): trang cũ có tab con riêng thì ?tab= cũ chuyển sang tham số này. Link, lối tắt, trang mở lần cuối còn lưu id cũ đều mở trang mới
   // (js/shell.js); file HTML cũ chỉ còn chuyển hướng. Backtest và Cảnh báo (VN, Mỹ) gộp vào Quant từ 18/12/2026,
   // Hôm nay (VN), Lọc mã (VN, Mỹ) và Backtest, Cảnh báo, Lọc của Forex & Vàng / Coin cũng gộp vào Quant cùng ngày.
   const PAGE_ALIAS = {
@@ -384,6 +383,7 @@ window.VST = window.VST || {};
     'cr-signals': { id: 'cr-quant', tab: 'signals' },
     'cr-scan': { id: 'cr-quant', tab: 'scan' },
     tuvi: { id: 'temple', tab: 'tuvi' }, // trang Tử vi riêng (24/12/2026) đã gộp vào Khấn mã, chế độ Tử vi
+    journal: { id: 'paper', tab: 'journal', sub: 'sec' }, // Nhật ký lệnh gộp vào Danh mục giả lập từ 25/12/2026; ?tab=stats cũ → ?sec=stats
   };
   // Mục quyền cũ vẫn mở được trang mới: tài khoản được cấp Backtest, Cảnh báo, Hôm nay hoặc Lọc mã (trước khi gộp) mở được Quant.
   const LEGACY_PERMS = { quant: ['backtest', 'signals', 'daily', 'scan'] };

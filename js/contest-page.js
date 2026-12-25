@@ -3,6 +3,21 @@
 // và huy hiệu tính lại trong trình duyệt bằng VST.contest (js/contest.js) từ giờ đặt lệnh + nến ngày công khai.
 // js/paper-page.js gọi VST.contestPage(ctx) sau khi xác nhận đăng nhập.
 (function () {
+  // Trạng thái trên thanh khung (#status-dot, #status-text) dùng chung cho các tab của trang: mỗi tab (mine | contest | journal) giữ câu
+  // của mình, chỉ câu của tab đang mở được hiện (tab chạy nền xong việc không đè lên).
+  VST.ppStatus = (function () {
+    const last = {};
+    let cur = null;
+    function paint(x) {
+      document.getElementById('status-dot').className = 'dot ' + x[0];
+      document.getElementById('status-text').textContent = x[1];
+    }
+    return {
+      set: function (tab, kind, text) { last[tab] = [kind, text]; if (cur === null || cur === tab) paint(last[tab]); },
+      show: function (tab) { cur = tab; if (last[tab]) paint(last[tab]); },
+    };
+  })();
+
   VST.contestPage = function (ctx) {
     const US = document.documentElement.dataset.market === 'us';
     const MKT = US ? 'us' : 'vn';
@@ -41,13 +56,17 @@
       missing: false,  // chưa có bảng trong Supabase
     };
 
+    // Tab Nhật ký lệnh (js/journal-page.js) chỉ có ở trang VN; khởi động khi mở tab lần đầu.
+    const TABS = ['mine', 'contest'].concat(!US && VST.journalPage && $('jn') ? ['journal'] : []);
+    let journal = null;
+
     bindTabs();
 
     // ---------- Tab ----------
 
     function tabFromSearch(search) {
       const m = /[?&]tab=([a-z-]+)/.exec(search || '');
-      return m && (m[1] === 'contest' || m[1] === 'mine') ? m[1] : null;
+      return m && TABS.indexOf(m[1]) >= 0 ? m[1] : null;
     }
 
     function bindTabs() {
@@ -56,17 +75,22 @@
       $('pp-tabs').querySelectorAll('[data-tab]').forEach(function (b) {
         b.addEventListener('click', function () { setTab(b.dataset.tab); });
       });
-      VST.pageNav = function (search) { const t = tabFromSearch(search); if (t) setTab(t); };
-      setTab(tabFromSearch(location.search) || (saved.tab === 'contest' ? 'contest' : 'mine'));
+      VST.pageNav = function (search) { const t = tabFromSearch(search); if (t) setTab(t, search); };
+      const first = tabFromSearch(location.search);
+      if (first) setTab(first, location.search);
+      else setTab(TABS.indexOf(saved.tab) >= 0 ? saved.tab : 'mine');
     }
 
-    function setTab(tab) {
+    // search: địa chỉ mở tab ('?tab=journal&symbol=HPG…'), chỉ tab Nhật ký lệnh dùng các tham số kèm theo.
+    function setTab(tab, search) {
       state.tab = tab;
+      VST.ppStatus.show(tab);
       document.querySelector('main.pp').dataset.tab = tab;
       $('pp-tabs').querySelectorAll('[data-tab]').forEach(function (b) {
         const on = b.dataset.tab === tab;
         b.classList.toggle('active', on);
         b.setAttribute('aria-selected', on ? 'true' : 'false');
+        if (on && b.scrollIntoView) b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); // điện thoại: hàng tab cuộn ngang
       });
       try {
         const saved = JSON.parse(localStorage.getItem(STORE_KEY)) || {};
@@ -79,6 +103,11 @@
       } else {
         feed.watch([], null, null);
       }
+      if (tab !== 'journal') { if (journal) journal.show(false); }
+      else if (!journal) journal = VST.journalPage(search);
+      else { journal.show(true); if (search) journal.nav(search); }
+      // Biểu đồ danh mục vẽ xong lúc tab còn ẩn (vào thẳng tab khác) thì đo theo khung rộng 0: vẽ lại khi hiện.
+      if (tab === 'mine') window.dispatchEvent(new Event('resize'));
     }
 
     function start() {
@@ -815,10 +844,7 @@
       const d = new Date(ms);
       return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
     }
-    function setStatus(kind, text) {
-      $('status-dot').className = 'dot ' + kind;
-      $('status-text').textContent = text;
-    }
+    function setStatus(kind, text) { VST.ppStatus.set('contest', kind, text); }
     // ok = true: thông báo thành công, giữ lại qua lần tải lại ngay sau đó.
     function showMsg(msg, ok) { state.msgOk = !!ok; $('ct-msg').textContent = msg; $('ct-msg').hidden = false; }
     function hideMsg() { state.msgOk = false; $('ct-msg').hidden = true; }

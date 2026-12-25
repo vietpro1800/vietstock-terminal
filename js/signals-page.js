@@ -551,7 +551,7 @@ VST.auth.guard().then(function (ctx) {
         if (!(v > 0)) return;
         const gap = px > 0 ? (v / px - 1) * 100 : null;
         items.push('<li class="sga-jn"><span class="sga-text"><b>' + esc(s + ' ' + k[1] + ' ' + fmtPx(s, v)) + '</b><span class="sga-sub">Theo Nhật ký lệnh, tự báo' +
-          (gap != null ? ' · cách giá hiện tại ' + (gap > 0 ? '+' : '') + gap.toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + '%' : '') + ' · sửa ở trang Nhật ký lệnh</span></span></li>');
+          (gap != null ? ' · cách giá hiện tại ' + (gap > 0 ? '+' : '') + gap.toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + '%' : '') + ' · sửa ở Nhật ký lệnh (Danh mục giả lập)</span></span></li>');
       });
     });
     return items.join('');

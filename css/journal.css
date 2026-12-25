@@ -1,6 +1,9 @@
-/* Trang Nhật ký lệnh (journal.html, js/journal-page.js), tiền tố jn-. Chỉ trang này nạp file.
+/* Tab Nhật ký lệnh của Danh mục giả lập (paper.html, js/journal-page.js), tiền tố jn-. Chỉ trang này nạp file.
    Chỉ dùng biến màu, khoảng cách, cỡ chữ chung của css/style.css nên tự đổi theo giao diện sáng / tối và mật độ Gọn. */
-.jn { display: grid; gap: var(--gutter); padding: var(--gutter); max-width: 1900px; margin: 0 auto; }
+.jn { display: grid; gap: var(--gutter); grid-column: 1 / -1; min-width: 0; }
+.pp:not([data-tab="journal"]) > .jn { display: none; }
+/* Chú thích cuối trang nói về mô phỏng, không áp cho lệnh thật trong Nhật ký. */
+body:has(> .pp[data-tab="journal"]) > .footer { display: none; }
 .jn > * { min-width: 0; }
 .jn h3 { margin: 0; font-size: var(--fs-base); }
 .jn .seg button { flex: 1; min-height: var(--tap); padding: 0 10px; white-space: nowrap; }
@@ -49,7 +52,7 @@
 .jn-body { display: grid; gap: var(--sp-4); align-content: start; }
 .jn-body > * { min-width: 0; }
 .jn-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); }
-.jn-seg { flex: 0 1 auto; }
+.jn-seg { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .jn-find { flex: 0 1 230px; min-width: 0; }
 .jn-note-r { font-size: var(--fs-sm); }
 #jn-list-body { display: grid; gap: var(--sp-3); min-width: 0; }
@@ -194,14 +197,15 @@
   .jn { grid-template-columns: 340px minmax(0, 1fr); align-items: start; }
   .jn-form-head .jn-x, .jn-new, .jn-only-m { display: none; }
 }
-@media (min-width: 1200px) and (min-height: 560px) {
-  body.fitpage-xl .jn { grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+/* Màn rộng (body.fitpage): gói trong một màn hình dưới hàng tab, ô ghi lệnh và khung nội dung tự cuộn. */
+@media (min-width: 1000px) and (min-height: 560px) {
+  body.fitpage .jn { grid-row: 2; grid-template-rows: minmax(0, 1fr); align-items: stretch; min-height: 0; }
 }
 @media (min-width: 1700px) {
   .jn { grid-template-columns: 380px minmax(0, 1fr); }
   .jn-errs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
-@media print { .jn-form, .jn-head, .jn-alert { display: none; } }
+@media print { .jn-form, .jn-head, .jn-alert, .pp[data-tab="journal"] > .pp-tabs { display: none; } }
 /* Lịch lãi lỗ theo ngày chốt (tab Thống kê) */
 .jn-cal { margin-top: var(--sp-4); min-width: 0; }
 .jn-cal h3 { margin-bottom: var(--sp-2); }

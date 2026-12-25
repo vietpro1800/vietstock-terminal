@@ -19,11 +19,11 @@
       if (+qs.get('h')) f.style.height = +qs.get('h') + 'px';
       window.VST = { shell: { open: function (u) { console.log('mở', u); return true; }, palette: null, help: null } };
       await new Promise(function (ok) { setTimeout(ok, 500); });
-      let html = await (await fetch('../journal.html', { cache: 'no-store' })).text();
+      let html = await (await fetch('../paper.html', { cache: 'no-store' })).text();
       const n = qs.get('n') == null ? 60 : +qs.get('n');
-      html = html.replace(/<script src="https:\/\/cdn[^>]*><\/script>/, '')
+      html = html.replace(/<script src="https:\/\/cdn[^>]*><\/script>/, '').replace(/<script src="js\/(contest|contest-page|paper-page)\.js[^>]*><\/script>/g, '').replace('data-tab="mine">', 'data-tab="journal">')
         .replace('<head>', '<head><base href="' + new URL('..', location.href).href + '"><script>(' + fakeStore + ')(' + JSON.stringify(qs.get('theme') || 'dark') + ')<\/script>')
-        .replace(/(<script src="js\/journal-page\.js[^>]*><\/script>)/, function (m) { return '<script>(' + JOURNAL_SAMPLE + ')(' + n + ')<\/script>' + m; });
+        .replace(/(<script src="js\/journal-page\.js[^>]*><\/script>)/, function (m) { return '<script>(' + JOURNAL_SAMPLE + ')(' + n + ')<\/script>' + m + '<script>VST.ppStatus = { set: function () {} }; VST.auth.guard().then(function () { VST.journalPage(""); });<\/script>'; });
       const d = f.contentDocument;
       d.open(); d.write(html); d.close();
       const wait = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };

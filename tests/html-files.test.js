@@ -28,4 +28,15 @@ const dash = fs.readFileSync(path.join(root, 'dashboard.html'), 'utf8');
   const c = s.indexOf('src="js/contest-page.js'), p = s.indexOf('src="js/paper-page.js');
   assert(c > 0 && p > c, f + ': contest-page.js phải nạp trước paper-page.js');
 });
+// Tab Nhật ký lệnh (chỉ trang VN) cũng được gọi ngay lúc đó; journal.html cũ chỉ còn chuyển hướng, giữ mã / chiều / giá và đổi ?tab=stats → ?sec=stats.
+{
+  const s = fs.readFileSync(path.join(root, 'paper.html'), 'utf8'), p = s.indexOf('src="js/paper-page.js');
+  ['lab-chart.js', 'journal.js', 'journal-review.js', 'journal-io.js', 'journal-page.js'].forEach((f) => { const i = s.indexOf('src="js/' + f); assert(i > 0 && i < p, 'paper.html: ' + f + ' phải nạp trước paper-page.js'); });
+  assert(!fs.readFileSync(path.join(root, 'us-paper.html'), 'utf8').includes('data-tab="journal"'), 'us-paper.html không có Nhật ký lệnh');
+  const code = fs.readFileSync(path.join(root, 'journal.html'), 'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
+  const go = (search, framed) => { let to = ''; const w = { location: { search: search, replace: (u) => { to = u; } } }; w.self = w; w.top = framed ? {} : w; new Function('window', code)(w); return to; };
+  assert.strictEqual(go('', false), 'index.html#paper?tab=journal');
+  assert.strictEqual(go('?tab=stats&_v=1', true), 'paper.html?tab=journal&sec=stats');
+  assert.strictEqual(go('?symbol=HPG&side=S&price=27.5', true), 'paper.html?symbol=HPG&side=S&price=27.5&tab=journal');
+}
 console.log('✓ html-files: ' + n + ' trang nguyên vẹn');

@@ -3624,10 +3624,12 @@ body.hmpage { background: var(--hm-bg); --shadow: none; --sheen: none; }
   body.fitpage .pp-detail, body.fitpage .pp-form-panel { grid-column: 2; grid-row: 2; }
 }
 
-/* Hai tab của Danh mục giả lập: Danh mục chiến lược | Giải đấu (main.pp[data-tab], js/contest-page.js). */
-.pp-tabs { grid-column: 1 / -1; margin-bottom: 0; overflow-x: auto; overflow-y: hidden; }
-.pp[data-tab="contest"] > .pp-side, .pp[data-tab="contest"] > .pp-detail, .pp[data-tab="contest"] > .pp-form-panel { display: none; }
-.pp[data-tab="mine"] > .ct { display: none; }
+/* Các tab của Danh mục giả lập: Danh mục chiến lược | Giải đấu | Nhật ký lệnh (chỉ VN, css/journal.css) (main.pp[data-tab], js/contest-page.js). */
+.pp-tabs { grid-column: 1 / -1; min-width: 0; margin-bottom: 0; overflow-x: auto; overflow-y: hidden; }
+.pp-tabs button { flex: none; white-space: nowrap; }
+@media (max-width: 599px) { .pp-tabs button { padding-left: 9px; padding-right: 9px; } }
+.pp:not([data-tab="mine"]) > :is(.pp-side, .pp-detail, .pp-form-panel) { display: none; }
+.pp:not([data-tab="contest"]) > .ct { display: none; }
 
 /* ---------- Giải đấu đầu tư giả lập (lớp tiền tố ct-) ---------- */
 .ct { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gutter); grid-column: 1 / -1; min-width: 0; align-items: start; }
