@@ -200,10 +200,11 @@ VST.auth.guard().then(function (ctx) {
   function markSeen(picks) {
     const now = Date.now(), vn = new Date(now + 7 * 3600000), day = vn.toISOString().slice(0, 10), mins = vn.getUTCHours() * 60 + vn.getUTCMinutes();
     let o = null; try { o = JSON.parse(localStorage.getItem(SEEN_KEY)); } catch (e) { o = null; }
-    if (!o || o.day !== day) o = { day: day, any: {}, buy: {} };
+    if (!o || o.day !== day) o = { day: day, any: {}, buy: {}, px: {} };
+    o.px = o.px || {};
     const resDay = curT ? new Date((curT + 7 * 3600) * 1000).toISOString().slice(0, 10) : '';
     if (resDay === day && mins >= 9 * 60 && mins <= 15 * 60) {
-      picks.forEach((p) => { if (!o.any[p.symbol]) o.any[p.symbol] = now; if (p.tier === 'buy' && !o.buy[p.symbol]) o.buy[p.symbol] = now; });
+      picks.forEach((p) => { if (!o.any[p.symbol]) o.any[p.symbol] = now; if (p.tier === 'buy' && !o.buy[p.symbol]) { o.buy[p.symbol] = now; if (p.price > 0) o.px[p.symbol] = p.price; } });
       try { localStorage.setItem(SEEN_KEY, JSON.stringify(o)); } catch (e) { /* đầy bộ nhớ */ }
     }
     return resDay === day ? o : null;
@@ -212,7 +213,9 @@ VST.auth.guard().then(function (ctx) {
     const t = o && (p.tier === 'buy' ? o.buy[p.symbol] : o.any[p.symbol]);
     if (!t) return '';
     const d = new Date(t + 7 * 3600000), hm = String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0');
-    return ' <span class="dim dly-seen" title="Giờ mã lần đầu ' + (p.tier === 'buy' ? 'báo Điểm mua' : 'lọt danh sách') + ' trong phiên, theo các lần lọc trên máy này">từ ' + hm + '</span>';
+    const b = p.tier === 'buy' && o.px && o.px[p.symbol], g = b > 0 && p.price > 0 ? p.price / b - 1 : null;
+    const gt = g == null ? '' : ', <span class="' + (g > 0.0005 ? 'up' : g < -0.0005 ? 'down' : 'ref') + '">' + (g > 0 ? '+' : g < 0 ? '−' : '') + Math.abs(g * 100).toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%</span>';
+    return ' <span class="dim dly-seen" title="Giờ mã lần đầu ' + (p.tier === 'buy' ? 'báo Điểm mua trong phiên và giá đã đi bao nhiêu từ lúc đó' : 'lọt danh sách trong phiên') + ', theo các lần lọc trên máy này">từ ' + hm + gt + '</span>';
   }
   function renderRows(picks) {
     if (!picks || !picks.length) return;
