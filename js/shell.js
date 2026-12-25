@@ -1196,8 +1196,8 @@
     const T = VST.theme, esc = VST.escapeHtml;
     let notes = {};
     try { notes = JSON.parse(localStorage.getItem('vst.symnotes.v1')) || {}; } catch (e) { notes = {}; }
-    let pvOff = false;
-    try { pvOff = localStorage.getItem('vst.symPreview') === 'off'; } catch (e) { /* bỏ qua */ }
+    let pvOff = false, sndOff = false;
+    try { pvOff = localStorage.getItem('vst.symPreview') === 'off'; sndOff = localStorage.getItem('vst.alertSound') === 'off'; } catch (e) { /* bỏ qua */ }
     const nNotes = Object.keys(notes).length, L = layouts();
     const row = (label, ctl, hint) => '<div class="sp-row"><div><b>' + label + '</b>' + (hint ? '<small>' + hint + '</small>' : '') + '</div><div class="sp-ctl">' + ctl + '</div></div>';
     $('shell-prefs').innerHTML = '<div class="shell-help-box sp-box"><div class="shell-more-head"><b>Tùy chỉnh hiển thị</b>' +
@@ -1207,6 +1207,7 @@
         '" style="--sw-a:' + x.dark[0] + ';--sw-b:' + x.dark[1] + '"><span class="sr-only">' + x.label + '</span></button>').join('') + '</div>') +
       (T.DENSITIES ? row('Mật độ', seg('density', [['comfy', 'Thoáng'], ['compact', 'Gọn']], T.density()), 'Gọn: thấy nhiều số liệu hơn, từ 900px') : '') +
       row('Xem nhanh mã', seg('preview', [['on', 'Bật'], ['off', 'Tắt']], pvOff ? 'off' : 'on'), 'Thẻ giá khi giữ chuột trên một mã') +
+      row('Âm báo cảnh báo', seg('sound', [['on', 'Bật'], ['off', 'Tắt']], sndOff ? 'off' : 'on'), 'Tiếng "ting" ngắn khi cảnh báo giá hoặc mức cắt lỗ, chốt lời trong Nhật ký lệnh kích hoạt') +
       (VST.Spider ? row('Hiệu ứng nhện', seg('spider', [['on', 'Bật'], ['off', 'Tắt']], VST.Spider.prefOn() ? 'on' : 'off')) : '') +
       row('Thứ tự tab', '<button type="button" class="btn btn-sm" data-act="order-reset"' + (tabOrder()[mk.market] ? '' : ' disabled') + '>Đặt lại</button>', 'Kéo tab trên thanh để tự xếp (từ 1200px)') +
       row('Bố cục đã lưu', L.length ? '<ul class="sp-list">' + L.map((x, i) => '<li><span>' + esc(x.name) + '</span><button type="button" class="btn btn-sm" data-act="layout-open" data-i="' + i + '">Mở</button>' +
@@ -1226,6 +1227,7 @@
       else if (k === 'accent') T.setAccent(v);
       else if (k === 'density' && T.setDensity) T.setDensity(v);
       else if (k === 'preview') { try { localStorage.setItem('vst.symPreview', v); } catch (err) { /* bỏ qua */ } }
+      else if (k === 'sound') { try { localStorage.setItem('vst.alertSound', v); } catch (err) { /* không lưu được */ } }
       else if (k === 'spider' && VST.Spider) { VST.Spider.setPref(v === 'on'); VST.spider.setEnabled(VST.Spider.allowed()); renderFxButton(); }
       renderPrefs();
       return;
