@@ -115,7 +115,7 @@
     function setBreak(btn, s) {
       const PA = VST.priceAlerts, l = paList(), now = Date.now();
       if (l.length >= PA.MAX) { btn.textContent = 'Đã đủ ' + PA.MAX + ' cảnh báo, xóa bớt ở tab Cảnh báo'; return; }
-      l.unshift({ id: s + '-' + now, symbol: s, op: 'gte', value: +btn.dataset.v, note: 'Vượt đỉnh 20 phiên (Kiểm trước khi mua)', created: now, firedAt: 0, firedPrice: 0, until: PA.untilAfter(5) });
+      l.unshift({ id: s + '-' + now, symbol: s, op: 'gte', value: +btn.dataset.v, note: 'Vượt đỉnh 20 phiên, đợi sau 14:15 còn giữ trên đỉnh rồi hãy mua', created: now, firedAt: 0, firedPrice: 0, until: PA.untilAfter(5) });
       try { localStorage.setItem(PA_KEY, JSON.stringify(l)); } catch (e) { btn.textContent = 'Không lưu được'; return; }
       try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e) { /* bỏ qua */ }
       btn.disabled = true; btn.textContent = 'Đã đặt báo vượt đỉnh';

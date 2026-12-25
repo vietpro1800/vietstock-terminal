@@ -281,6 +281,10 @@
   // Giới hạn số mã cùng ngành (best=7, luật mua đang dùng, 16 lần bốc), danh mục 10 mã: tối đa n mã mỗi ngành (0 = không giới hạn) → [% mỗi năm từ 2014, từ 2022, lần sụt sâu nhất từ 2022]. Nắm 5 mã cũng vậy.
   const SECCAP = { 0: [25.3, 9.2, 21], 1: [17.8, 3.4, 20], 2: [22.7, 8.7, 18], 3: [24.7, 9.9, 20], 4: [25.0, 9.0, 21] };
   const secText = 'Nắm nhiều mã cùng ngành thì không sao: danh mục 10 mã, giới hạn 2 đến 4 mã mỗi ngành hay không giới hạn đều lãi khoảng 9 đến 10% mỗi năm từ 2022 và có lúc sụt khoảng 20%. Bắt buộc mỗi ngành một mã thì chỉ còn 3,4%, vì các ngành khỏe thường có vài mã báo cùng lúc.';
+  // Mua ngay trong phiên lúc giá vừa vượt đỉnh 20 phiên (money=28, từng lệnh sau phí, bán theo SELL): lãi TB mỗi lệnh, % [2014–2021, từ 2022].
+  // cross: mua lúc vượt, mã từ 80 điểm cách đỉnh dưới 3%; close: đợi cuối phiên, chỉ mua khi còn trên đỉnh; fail: các lần vượt rồi cuối phiên tụt lại dưới đỉnh (44% số lần); low, lowFail: như cross, fail ở mã dưới 50 điểm.
+  const CROSS = { hold: 56, cross: [3.29, 0.25], close: [3.55, 0.41], fail: [1.88, -1.26], low: [0.11, -0.96], lowFail: [-2.23, -2.70] };
+  const crossText = 'Đừng mua ngay lúc giá vừa vượt đỉnh trong phiên: ở mã từ 80 điểm, 44% số lần cuối phiên giá tụt lại dưới đỉnh, từ 2022 các lần đó lỗ trung bình 1,3%. Đợi khoảng 14 giờ 15 trở đi, còn trên đỉnh mới mua thì kết quả không kém.';
   // Các luật lọc điểm mua, thử không nhìn trước (best=6, từ 2014, 16 lần bốc): mỗi năm chọn có hay không dùng luật từ lãi gộp các năm trước, % mỗi năm từ 2022.
   // none: mọi điểm mua; now: bỏ để sau, mã đắt mà lãi chưa tăng tốc, mã lãi quý giảm trên 20% (từ 2021 năm nào cũng được chọn); late: chỉ bỏ để sau; acc: chỉ mua mã lãi quý tăng tốc, tới 2024 mới được chọn nên chỉ dùng để xếp thứ tự.
   const WFRULE = { none: 6.5, late: 7.3, poor: 10.2, drop: 7.9, now: 9.6, acc: 7.6 };
@@ -523,7 +527,7 @@
       : { ok: false, text: 'Đang lỗ thì không nên mua bình quân giá dù mã báo điểm mua: đo từ 2022 trung bình ' + g(h.down) + ' mỗi lệnh sau phí.' };
   }
 
-  VST.edge = { SECCAP: SECCAP, secText: secText, WFRULE: WFRULE, trial: trial, pastKind: pastKind, markCheap: markCheap, CHEAP: CHEAP, cheapText: cheapText, LIVE: LIVE, NEAR: NEAR, nearText: nearText, story: story, storyKind: storyKind, STORY: STORY, addMore: addMore, WEIGHTS: WEIGHTS, PARTS: PARTS, RULE: RULE, FACTS: FACTS, FACT_YEARS: FACT_YEARS, DECILES: DECILES, KINDS: KINDS, series: series, rankOf: rankOf, scoreRows: scoreRows, prioRows: prioRows, PRIO: PRIO, SETUP_SELL: SETUP_SELL, soldOf: soldOf, later: later, prioWhy: prioWhy,
+  VST.edge = { CROSS: CROSS, crossText: crossText, SECCAP: SECCAP, secText: secText, WFRULE: WFRULE, trial: trial, pastKind: pastKind, markCheap: markCheap, CHEAP: CHEAP, cheapText: cheapText, LIVE: LIVE, NEAR: NEAR, nearText: nearText, story: story, storyKind: storyKind, STORY: STORY, addMore: addMore, WEIGHTS: WEIGHTS, PARTS: PARTS, RULE: RULE, FACTS: FACTS, FACT_YEARS: FACT_YEARS, DECILES: DECILES, KINDS: KINDS, series: series, rankOf: rankOf, scoreRows: scoreRows, prioRows: prioRows, PRIO: PRIO, SETUP_SELL: SETUP_SELL, soldOf: soldOf, later: later, prioWhy: prioWhy,
     panel: panel, scoreHistory: scoreHistory, kindOf: kindOf, vnDay: vnDay, reasons: reasons, latest: latest, picks: picks, recent: recent, factText: factText,
     HOLD: HOLD, WALK: WALK, GAP: GAP, isBuy: isBuy, holdRows: holdRows, SELL: SELL, sellCheck: sellCheck, sellNear: sellNear, holdPnl: holdPnl, LEFT: LEFT, SWAP: SWAP, STREAK: STREAK, TAKE: TAKE, takeText: takeText, SLOTS: SLOTS, slotsText: slotsText, PYR: PYR, pyrText: pyrText, FOREIGN: FOREIGN, NOBANK: NOBANK, foreignText: foreignText, nearSellText: nearSellText, openCheck: openCheck, ledger: ledger };
 })(typeof window !== 'undefined' ? window : globalThis);
