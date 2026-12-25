@@ -324,7 +324,7 @@ VST.auth.guard().then(function (ctx) {
       return '<b>' + esc(k.label) + ':</b> 2014–2021 ' + sg(f.a[1]) + ', 2022–2026 ' + sg(f.b[1]) + ', hơn ở ' + f.years + '/' + E.FACT_YEARS + ' năm' +
         (x && x.n >= 10 ? '; ' + N + ' phiên gần đây ' + pct(x.ex) + ' (' + x.n + ' lượt)' : '') + '.'; };
     const wasOpen = el.dataset.ready ? el.open : false;
-    el.innerHTML = '<summary><b>Đo trên giá thật từ 2014:</b> bán khi điểm dưới ' + E.SELL.score + ' hoặc lỗ 7% thì từ 2022 lãi khoảng ' + num(E.SELL.rows[0].retest[1], 0) + ' đến ' + num(E.SELL.rows[0].brk[1], 0) + '% mỗi năm; giữ 3 đến 5 phiên rồi bán thì lỗ hơn 20% mỗi năm' +
+    el.innerHTML = '<summary><b>Đo trên giá thật từ 2014:</b> bán khi điểm dưới ' + E.SELL.score + ' hoặc lỗ 7% thì từ 2022 lãi khoảng ' + num((E.SELL.rows[0].retest[1] + E.SELL.rows[0].brk[1]) / 2, 0) + '% mỗi năm, tùy mã mua được mà từ ' + num(Math.min(E.SELL.range.retest[0], E.SELL.range.brk[0]), 0) + ' đến ' + num(Math.max(E.SELL.range.retest[1], E.SELL.range.brk[1]), 0) + '%; giữ 3 đến 5 phiên rồi bán thì lỗ hơn 20% mỗi năm' +
       (enough ? ' · ' + N + ' phiên gần đây hơn mức chung ' + pct(r.ex) + (r.ex > 0 ? '' : ', <b>đang kém mức chung</b>') : '') + '</summary>' +
       '<p>Mức hơn, kém so với trung bình mọi mã đủ thanh khoản cùng ngày sau ' + H + ' phiên:<br>' + ['retest', 'brk', 'base', 'near', 'chase', 'avoid'].map(line).join('<br>') +
       (enough && rc.all ? '<br>Cả rổ trong ' + N + ' phiên gần đây đi ' + pct(rc.all.raw) + ' mỗi ' + H + ' phiên, mã báo Điểm mua đi ' + pct(r.raw) + ', ' + num(r.win * 100, 0) + '% lượt hơn mức chung.' : '') + '</p>' +
