@@ -56,6 +56,13 @@ test('mức vượt đỉnh để đặt cảnh báo: chỉ mã từ 70 điểm,
   const b = data.bars.M30, h = Math.max.apply(null, b.slice(-20).map((x) => x.high)), r = (o) => Object.assign({ score: 80, kind: 'near', f: { brk20: -0.01 } }, o);
   ok(Math.abs(P.breakLevel(r({}), b) - h) < 0.006); ok(P.breakLevel(r({ score: 60 }), b) === null && P.breakLevel(r({ kind: 'retest' }), b) === null && P.breakLevel(r({ f: { brk20: 0.01 } }), b) === null && P.breakLevel(null, b) === null);
 });
+test('lệnh đã mua: điểm phiên trước ngày mua, bán theo luật, tóm tắt theo nhóm', () => {
+  const b = data.bars.M39, n = b.length, iso = (t) => new Date((t + 7 * 3600) * 1000).toISOString().slice(0, 10), i = n - 15;
+  const l = [{ sym: 'M39', open: iso(b[i].time), close: '', px: b[i].close, pct: 0.02 }, { sym: 'M00', open: iso(b[i + 1].time), close: '', px: data.bars.M00[i + 1].close, pct: -0.03 }, { sym: 'ZZZ', open: '2020-01-01', close: '', px: 1, pct: 0.5 }];
+  const r = P.pastTrades(l, data, () => ''), by = (s) => r.filter((x) => x.sym === s)[0], sc = E.scoreHistory(data, () => '', { from: b[i - 5].time });
+  ok(r.length === 3 && r[2].sym === 'ZZZ' && by('ZZZ').score === null && by('ZZZ').rule === null); ok(by('M39').score === sc.M39[i - 1], by('M39').score + ' ' + sc.M39[i - 1]); ok(by('M39').rule.days >= 2);
+  const s = P.pastSum(r); ok(s.all.n === 2 && Math.abs(s.all.avg + 0.005) < 1e-9 && s.all.win === 0.5 && (s.hi ? s.hi.n : 0) + (s.lo ? s.lo.n : 0) === 2, JSON.stringify(s)); ok(P.pastSum([]).all === null);
+});
 test('câu chữ: không có mức giá, NaN, undefined, dấu gạch dài', () => data.symbols.forEach((s) => { const r = mk(s, { below100: true }), t = [r.head.title, r.head.text].concat(r.checks.map((c) => c.title + c.text)).join('|'); ok(!/NaN|undefined|null|Infinity|—|vùng mua|cắt lỗ|mục tiêu/.test(t), s + ': ' + t); }));
 console.log('\n' + pass + ' đạt, ' + fail + ' lỗi');
 process.exit(fail ? 1 : 0);

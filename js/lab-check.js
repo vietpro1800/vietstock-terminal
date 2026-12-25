@@ -5,10 +5,12 @@
   'use strict';
   const VST = window.VST;
   const E = VST.edge, P = VST.preBuy, D = VST.daily, C = VST.labChart, S = VST.season, esc = C.esc, F = VST.lab.fmt, X = VST.edgeData;
-  const MODES = [{ id: 'one', label: 'Một mã' }, { id: 'watch', label: 'Theo dõi' }, { id: 'held', label: 'Đang nắm' }, { id: 'all', label: 'Tất cả' }];
+  const MODES = [{ id: 'one', label: 'Một mã' }, { id: 'watch', label: 'Theo dõi' }, { id: 'held', label: 'Đang nắm' }, { id: 'past', label: 'Đã mua' }, { id: 'all', label: 'Tất cả' }];
   const ICON = { good: ['✓', 'up'], warn: ['!', 'ref'], bad: ['✕', 'down'], info: ['•', 'dim'] };
 
   function heldSyms() { const J = VST.journalHolds, m = J && J.get && J.get(); return m ? Object.keys(m).filter(function (s) { return VST.universe.info[s]; }) : []; }
+
+  function pastSyms() { const J = VST.journalHolds, l = (J && J.all && J.all()) || [], o = {}; l.forEach(function (t) { if (VST.universe.info[t.sym]) o[t.sym] = 1; }); return Object.keys(o).slice(0, 60); }
 
   const SESS = 61;
   let loaded = false; // đã tải rổ ít nhất một lần
@@ -37,14 +39,14 @@
       const h = e.target.closest('[data-sort]'); if (h) { st.sort = h.dataset.sort; W('sort', st.sort); run(); }
     });
     pane.addEventListener('keydown', function (e) { const b = e.key === 'Enter' && e.target.closest('tr[data-s]'); if (b) open(b.dataset.s); });
-    if (VST.journalHolds && VST.journalHolds.onChange) VST.journalHolds.onChange(function () { if (st.mode === 'held' && loaded) run(); });
+    if (VST.journalHolds && VST.journalHolds.onChange) VST.journalHolds.onChange(function () { if ((st.mode === 'held' || st.mode === 'past') && loaded) run(); });
     heldSyms(); // nạp trước sổ lệnh
     run();
 
     function open(s) { st.sym = s; st.mode = 'one'; W('sym', s); W('mode', 'one'); paint('one'); env.notice(''); run(); out.scrollTop = 0; }
 
     async function run() {
-      const token = ++st.token, list = st.mode === 'one' ? [st.sym] : st.mode === 'watch' ? (VST.watchStore ? VST.watchStore.list().filter(stock) : []) : st.mode === 'held' ? heldSyms() : [];
+      const token = ++st.token, list = st.mode === 'one' ? [st.sym] : st.mode === 'watch' ? (VST.watchStore ? VST.watchStore.list().filter(stock) : []) : st.mode === 'held' ? heldSyms() : st.mode === 'past' ? pastSyms() : [];
       const say = function (t) { if (token !== st.token) return; const el = out.querySelector('.is-loading'); if (el) el.textContent = t; else out.innerHTML = '<div class="panel lab-card"><p class="state-msg is-loading">' + esc(t) + '</p></div>'; };
       if (!loaded) say('Đang tải…');
       env.status('Đang tải…', 'loading');
@@ -54,7 +56,7 @@
         if (token !== st.token) return;
         env.status('Đã chấm ' + m.pn.at.get(m.pn.days[m.pn.days.length - 1]).size + ' mã', 'ok');
         buys(m);
-        if (st.mode === 'one') one(m, token); else table(m, list);
+        if (st.mode === 'one') one(m, token); else if (st.mode === 'past') past(m); else table(m, list);
       } catch (e) {
         if (token !== st.token) return;
         env.status('Lỗi tải dữ liệu', 'error');
@@ -159,6 +161,18 @@
           const f = r.f, k = r.kind, buy = E.isBuy(k), cell = function (v) { return '<td class="' + (v >= 80 ? 'up' : v < 20 ? 'down' : '') + '">' + v + '</td>'; };
           return '<tr data-s="' + r.symbol + '" tabindex="0" class="lab-ck-row' + (r.symbol === cur ? ' hl' : '') + '"><td><b>' + r.symbol + '</b></td><td class="txt">' + (r.hold ? (r.hold.sell ? '<b class="down">Chạm luật bán</b> <span class="dim">' + esc(r.hold.why) + '</span>' : r.hold.near ? '<b class="ref">Sắp chạm luật bán</b> <span class="dim">' + esc(r.hold.near) + '</span>' : '<b class="up">Giữ</b> <span class="dim">' + F.signed(r.hold.pnl, 1) + (r.thin ? ', ít giao dịch nên chỉ xét lỗ' : '') + '</span>') : r.thin ? '<span class="dim">Thanh khoản thấp</span>' : E.trial(r) ? '<b class="ref">Đang thử · ' + E.KINDS[k].short + '</b>' : buy ? '<b class="up">Điểm mua · ' + E.KINDS[k].short + '</b>' + (E.later(r) ? ' <span class="dim">để sau</span>' : '') : k === 'base' ? 'Vượt đỉnh, điểm hụt' : k === 'near' ? 'Chờ vượt đỉnh <span class="dim">còn ' + F.pct(-f.brk20, 1) + '</span>' : k === 'chase' ? '<span class="down">Đừng đuổi</span>' : k === 'avoid' ? '<span class="down">Nên tránh</span>' : '<span class="dim" title="' + esc(P.whyNot(r)) + '">Chưa có</span>' + (st.mode === 'watch' && !cur ? '<br><small class="dim lab-ck-why">' + esc(P.whyShort(r)) + '</small>' : '')) + '</td>' +
             '<td><b>' + r.score + '</b></td>' + E.PARTS.map(function (p) { return cell(r.parts[p.id]); }).join('') + '<td class="' + F.cls(f.r1) + '">' + F.signed(f.r1, 1) + '</td><td>' + F.pct(f.atr, 1) + '</td><td>' + F.num(f.avgValue / 1e9, f.avgValue < 1e10 ? 1 : 0) + ' tỷ</td></tr>'; }).join('') + '</tbody></table></div>';
+    }
+    // Đã mua: các lệnh trong Nhật ký, lúc mua được mấy điểm, lãi thật, và nếu bán theo luật điểm.
+    function past(m) {
+      const J = VST.journalHolds, src = J && J.all ? J.all() : null, l = (src || []).filter(function (t) { return stock(t.sym); }).map(function (t) { return t.pos && m.bars[t.sym] ? Object.assign({}, t, { pct: E.holdPnl(t.pos, m.bars[t.sym]) && E.holdPnl(t.pos, m.bars[t.sym]).pnl }) : t; });
+      const head = '<div class="panel lab-card"><div class="lab-title"><h2>Lệnh đã mua</h2><span>' + l.length + ' lệnh trong Nhật ký</span></div>';
+      if (!l.length) { out.innerHTML = head + '<p class="state-msg is-empty">Nhật ký lệnh chưa có lệnh mua cổ phiếu nào. Ghi lệnh ở Danh mục giả lập, thẻ Nhật ký lệnh, rồi quay lại đây xem.</p></div>'; return; }
+      const rows = P.pastTrades(l, m.data, X.sectorOf), s = P.pastSum(rows), few = !s.all || s.all.n < 20;
+      const g = function (x, name) { return x ? '<tr><td>' + name + '</td><td>' + x.n + '</td><td>' + F.pct(x.win, 0) + '</td><td class="' + F.cls(x.avg) + '">' + F.signed(x.avg, 1) + '</td><td class="' + F.cls(x.rule) + '">' + F.signed(x.rule, 1) + '</td></tr>' : ''; };
+      out.innerHTML = head + (s.all ? '<div class="table-scroll"><table class="lab-table"><thead><tr><th>Lúc mua</th><th>Số lệnh</th><th>Có lãi</th><th>Lãi TB của bạn</th><th>Nếu bán theo luật</th></tr></thead><tbody>' + g(s.hi, 'Từ 80 điểm') + g(s.lo, 'Dưới 80 điểm') + g(s.chase, 'Dưới 80 điểm, mua lúc vượt đỉnh') + g(s.all, 'Tất cả') + '</tbody></table></div>' : '') +
+        '<p class="lab-note">' + (few ? 'Mới có ' + (s.all ? s.all.n : 0) + ' lệnh chấm được, dưới 20 lệnh thì chưa nói lên điều gì chắc. ' : '') + 'Điểm lúc mua là điểm chốt phiên trước ngày mua. Bán theo luật là bán khi điểm dưới 70 hoặc lỗ hơn 7%, chưa chạm thì tính tới giá mới nhất. Chỉ chấm được lệnh trong khoảng 7 tháng gần đây.</p></div>' +
+        '<div class="panel lab-card"><div class="lab-head"><h2>Từng lệnh</h2></div><div class="table-scroll"><table class="lab-table lab-ck-table"><thead><tr><th>Mã</th><th>Ngày mua</th><th>Điểm lúc mua</th><th class="txt">Vượt đỉnh</th><th>Lãi của bạn</th><th>Nếu bán theo luật</th></tr></thead><tbody>' + rows.map(function (r) {
+          return '<tr data-s="' + esc(r.sym) + '" tabindex="0" class="lab-ck-row"><td><b>' + esc(r.sym) + '</b></td><td>' + r.open.slice(8, 10) + '/' + r.open.slice(5, 7) + '/' + r.open.slice(0, 4) + '</td><td>' + (r.score == null ? '<span class="dim" title="Lệnh quá cũ, hoặc mã ít giao dịch lúc đó">chưa chấm được</span>' : '<b class="' + (r.score >= 80 ? 'up' : r.score < 50 ? 'down' : '') + '">' + r.score + '</b>') + '</td><td class="txt">' + (r.brk ? 'có' : '<span class="dim">không</span>') + '</td><td class="' + F.cls(r.pct) + '">' + (r.pct == null ? '-' : F.signed(r.pct, 1)) + (r.close ? '' : ' <small class="dim">đang nắm</small>') + '</td><td' + (r.rule ? ' class="' + F.cls(r.rule.ret) + '">' + F.signed(r.rule.ret, 1) + ' <small class="dim">' + (r.rule.done ? r.rule.days + ' phiên' : 'chưa chạm') + '</small>' : '>-') + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
     }
     function table(m, list) {
       let rows, miss = [];

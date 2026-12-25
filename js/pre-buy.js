@@ -158,5 +158,28 @@
     return out;
   }
 
-  VST.preBuy = { breakLevel: breakLevel, whyShort: whyShort, build: build, rowOf: rowOf, stateOf: stateOf, waitRisk: waitRisk, ownHistory: ownHistory, whyNot: whyNot, recent: recent, STRATS: STRATS };
+  // Xem lại các lệnh đã ghi trong Nhật ký: lúc mua mã được mấy điểm (điểm chốt phiên trước, là số nhìn thấy khi đặt lệnh), có mua lúc vượt đỉnh 20 phiên không, và nếu bán theo E.SELL thì ra sao.
+  // list: [{ sym, open: 'YYYY-MM-DD', close: 'YYYY-MM-DD' | '', px (giá mua, nghìn đồng), pct (lãi thật sau phí, 0,1 = 10%) }] → [{ ...lệnh, score | null, brk, rule: { ret, days, done } | null }] mới mua trước.
+  function pastTrades(list, data, sectorOf) {
+    const day = function (s) { return Math.floor(Date.parse(s + 'T00:00:00Z') / 86400000); }, use = list.filter(function (t) { return data.bars[t.sym] && data.bars[t.sym].length; });
+    const from = use.reduce(function (m, t) { return Math.min(m, day(t.open)); }, Infinity), sc = use.length ? E.scoreHistory(data, sectorOf, { from: (from - 12) * 86400 }) : {};
+    return list.map(function (t) {
+      const o = Object.assign({}, t, { score: null, brk: false, rule: null }), b = data.bars[t.sym], s = sc[t.sym]; if (!b || !b.length || !s) return o;
+      const d0 = day(t.open); let i = b.length - 1; while (i >= 0 && E.vnDay(b[i].time) > d0) i--;
+      if (i < 21 || E.vnDay(b[i].time) !== d0) return o;
+      if (!isNaN(s[i - 1])) o.score = s[i - 1];
+      let hi = 0; for (let k = i - 20; k < i; k++) hi = Math.max(hi, b[k].high);
+      const e = Math.min(b[i].high, Math.max(b[i].low, t.px)); o.brk = b[i].high > hi && e >= hi * 0.995; // nến đã điều chỉnh cổ tức nên kéo giá mua về trong biên phiên đó
+      let out = -1; for (let j = i + 2; j < b.length; j++) if (E.sellCheck(isNaN(s[j]) ? null : s[j], b[j].close / e - 1).sell) { out = j; break; }
+      const k = out < 0 ? b.length - 1 : Math.min(out + 1, b.length - 1), px = out >= 0 && out + 1 < b.length ? b[k].open : b[k].close;
+      o.rule = { ret: px / e * 0.9945 - 1, days: k - i, done: out >= 0 && out + 1 < b.length }; return o;
+    }).sort(function (a, c) { return a.open < c.open ? 1 : a.open > c.open ? -1 : a.sym < c.sym ? -1 : 1; });
+  }
+  // Tóm tắt theo nhóm: → { all, hi (từ 80 điểm), lo (dưới 80), brk, first (dưới 80 mà mua lúc vượt đỉnh) }, mỗi nhóm { n, avg, win, rule } | null khi không có lệnh.
+  function pastSum(rows) {
+    const g = function (f) { const l = rows.filter(function (r) { return r.score != null && r.pct != null && f(r); }), n = l.length, m = function (h) { return l.reduce(function (t, r) { return t + h(r); }, 0) / n; }; return n ? { n: n, avg: m(function (r) { return r.pct; }), win: m(function (r) { return r.pct > 0 ? 1 : 0; }), rule: m(function (r) { return r.rule ? r.rule.ret : 0; }) } : null; };
+    return { all: g(function () { return true; }), hi: g(function (r) { return r.score >= E.RULE.top; }), lo: g(function (r) { return r.score < E.RULE.top; }), chase: g(function (r) { return r.score < E.RULE.top && r.brk; }) };
+  }
+
+  VST.preBuy = { pastTrades: pastTrades, pastSum: pastSum, breakLevel: breakLevel, whyShort: whyShort, build: build, rowOf: rowOf, stateOf: stateOf, waitRisk: waitRisk, ownHistory: ownHistory, whyNot: whyNot, recent: recent, STRATS: STRATS };
 })(typeof window !== 'undefined' ? window : globalThis);

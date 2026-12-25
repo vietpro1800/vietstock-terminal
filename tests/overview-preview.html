@@ -43,7 +43,7 @@
         const R = window.Date, off = R.parse(s + '+07:00') - R.now();
         window.Date = class extends R { constructor(...a) { if (a.length) super(...a); else super(R.now() + off); } static now() { return R.now() + off; } };
       }
-      function fakeHold(s) { const m = {}; s.split(',').forEach(function (x) { const v = x.split(':'), w = (v[1] || '').split('@'); m[v[0]] = { sym: v[0], side: 1, qty: 1000, avg: +w[0], avgFee: +w[0], rows: w[1] ? [{ side: 'B', date: w[1], price: +w[0], qty: 1000 }] : [] }; }); VST.journalHolds.get = function () { return m; }; }
+      function fakeHold(s) { const m = {}; s.split(',').forEach(function (x) { const v = x.split(':'), w = (v[1] || '').split('@'); m[v[0]] = { sym: v[0], side: 1, qty: 1000, avg: +w[0], avgFee: +w[0], rows: w[1] ? [{ side: 'B', date: w[1], price: +w[0], qty: 1000 }] : [] }; }); VST.journalHolds.get = function () { return m; }; const L = Object.keys(m).filter(function (k) { return m[k].rows.length; }).map(function (k) { return { sym: k, open: m[k].rows[0].date, close: '', px: m[k].avg, pct: null, pos: m[k] }; }); VST.journalHolds.all = function () { return L; }; }
       function stub() {
         VST.auth.guard = function () { document.documentElement.classList.remove('auth-checking'); return Promise.resolve({ user: { id: 'x' }, profile: { role: 'user', email: 'x', pages: [] } }); };
         VST.auth.mountUserBar = function () {};
