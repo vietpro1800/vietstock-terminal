@@ -38,7 +38,7 @@ VST.auth.guard().then(function (ctx) {
 
   // ---------- Cột ----------
   const COL = {
-    sym: { label: 'Mã', left: true, html: (r) => '<button type="button" class="cwp-star" data-star="' + r.sym + '" aria-pressed="' + starred(r.sym) + '" aria-label="Theo dõi ' + r.sym + '">' + (starred(r.sym) ? '★' : '☆') + '</button><b class="sym">' + r.sym + '</b>' },
+    sym: { label: 'Mã', left: true, html: (r) => '<button type="button" class="cwp-star" data-star="' + r.sym + '" aria-pressed="' + starred(r.sym) + '" aria-label="Theo dõi ' + r.sym + '">' + (starred(r.sym) ? '★' : '☆') + '</button><b class="sym">' + r.sym + '</b>' + heldDot(r) },
     under: { label: 'Cơ sở', left: true, html: (r) => r.under },
     issuer: { label: 'Phát hành', left: true, html: (r) => esc(r.issuer) },
     price: { label: 'Giá', title: 'Giá chứng quyền (đồng)', html: (r) => '<span class="' + cls(r.chg) + '">' + num(r.price) + '</span>' },
@@ -74,6 +74,15 @@ VST.auth.guard().then(function (ctx) {
   if (!COL[state.sort.key]) state.sort = { key: 'value', dir: 'desc' };
 
   function starred(s) { return state.watch.indexOf(s) >= 0; }
+  // Nhật ký lệnh (js/journal-holds.js): chứng quyền và cổ phiếu đang nắm. Giá chứng quyền trong Nhật ký tính theo nghìn đồng.
+  const JH = VST.journalHolds;
+  function heldMap() { const m = JH && JH.get(); return m || {}; }
+  if (JH) JH.onChange(function () { if (state.rows.length && state.tab === 'cw') { fillSelects(activeTerms()); renderTable(); } });
+  function isHeld(s) { const p = heldMap()[s]; return !!(p && p.side > 0); }
+  function heldDot(r) {
+    const b = isHeld(r.sym) && JH.badge(r.sym, r.price != null ? r.price / 1000 : null);
+    return b ? ' <span class="cwp-held ' + (b.up ? 'up' : 'down') + '" title="' + esc(b.tip) + '">●</span>' : '';
+  }
   function toggleStar(s) { state.watch = starred(s) ? state.watch.filter((x) => x !== s) : [s].concat(state.watch).slice(0, 60); save(); renderTable(); }
 
   // ---------- Khởi tạo ----------
@@ -108,7 +117,7 @@ VST.auth.guard().then(function (ctx) {
   function bind() {
     $('cwp-tabs').addEventListener('click', function (e) { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); });
     $('cwp-reload').addEventListener('click', function () { if (state.tab === 'futures') futures.refresh(true); else if (state.tab === 'strat') lab.refresh(); else if (state.tab === 'study') study.reload(); else refresh(); });
-    $('cwp-presets').innerHTML = '<button type="button" class="chip" data-preset="watch" title="Các mã đã bấm sao">★ Theo dõi</button>' + W.PRESETS.map((p) => '<button type="button" class="chip" data-preset="' + p.id + '"' + (p.hint ? ' title="' + esc(p.hint) + '"' : '') + '>' + p.label + '</button>').join('');
+    $('cwp-presets').innerHTML = '<button type="button" class="chip" data-preset="watch" title="Các mã đã bấm sao">★ Theo dõi</button><button type="button" class="chip" data-preset="held" title="Chứng quyền đang nắm theo Nhật ký lệnh" hidden>● Đang nắm</button>' + W.PRESETS.map((p) => '<button type="button" class="chip" data-preset="' + p.id + '"' + (p.hint ? ' title="' + esc(p.hint) + '"' : '') + '>' + p.label + '</button>').join('');
     $('cwp-presets').addEventListener('click', function (e) { const b = e.target.closest('[data-preset]'); if (b) applyPreset(b.dataset.preset); });
     $('cwp-cols').innerHTML = Object.keys(COLSETS).map((k) => '<button type="button" data-cols="' + k + '">' + COLSETS[k].label + '</button>').join('');
     $('cwp-cols').addEventListener('click', function (e) { const b = e.target.closest('[data-cols]'); if (!b) return; state.cols = b.dataset.cols; save(); renderTable(); });
@@ -172,7 +181,7 @@ VST.auth.guard().then(function (ctx) {
   }
   function top() { state.limit = PAGE_ROWS; const s = document.querySelector('.cwp-scroll'); if (s) s.scrollTop = 0; renderTable(); }
   function applyPreset(id) {
-    if (id === 'watch') { state.preset = id; state.filter = { q: '', under: '', issuer: '', state: '', f: {} }; syncFilter(); top(); renderSide(); return; }
+    if (id === 'watch' || id === 'held') { state.preset = id; state.filter = { q: '', under: '', issuer: '', state: '', f: {} }; syncFilter(); top(); renderSide(); return; }
     const p = W.PRESETS.find((x) => x.id === id); if (!p) return;
     state.preset = id;
     state.filter = { q: '', under: id === 'all' ? '' : state.filter.under, issuer: id === 'all' ? '' : state.filter.issuer, state: p.state || '', f: Object.assign({}, p.f) };
@@ -291,14 +300,14 @@ VST.auth.guard().then(function (ctx) {
   }
 
   // ---------- Vẽ ----------
-  const WATCH_U = '*watch';
+  const WATCH_U = '*watch', HELD_U = '*held';
   function watchUnders() { return new Set(VST.watchStore ? VST.watchStore.list() : []); }
   function fillSelects(terms) {
     const opt = (id, all, vals, text) => { const el = $(id), v = el.value; el.innerHTML = '<option value="">' + all + '</option>' + vals.map((x) => '<option value="' + esc(x) + '">' + esc(text ? text(x) : x) + '</option>').join(''); el.value = vals.indexOf(v) >= 0 ? v : ''; };
     const cnt = {}; terms.forEach((t) => { cnt[t.under] = (cnt[t.under] || 0) + 1; });
     // Mục đầu: chứng quyền có mã cơ sở trong danh mục theo dõi chung (Bảng giá, Đồ thị kỹ thuật).
-    const w = watchUnders(), nw = terms.filter((t) => w.has(t.under)).length;
-    opt('cwp-under', 'Tất cả', (nw ? [WATCH_U] : []).concat(Object.keys(cnt).sort()), (x) => x === WATCH_U ? '★ Danh mục (' + nw + ')' : x + ' (' + cnt[x] + ')');
+    const w = watchUnders(), nw = terms.filter((t) => w.has(t.under)).length, nh = terms.filter((t) => isHeld(t.under)).length;
+    opt('cwp-under', 'Tất cả', (nw ? [WATCH_U] : []).concat(nh ? [HELD_U] : [], Object.keys(cnt).sort()), (x) => x === WATCH_U ? '★ Danh mục (' + nw + ')' : x === HELD_U ? '● Cổ phiếu đang nắm (' + nh + ')' : x + ' (' + cnt[x] + ')');
     opt('cwp-issuer', 'Tất cả', Array.from(new Set(terms.map((t) => t.issuer))).sort());
   }
   function render() { checkAlerts(); if (state.tab === 'study') { updateLine(); return; } if (state.tab === 'pick') { picker.update(); updateLine(); return; } renderTiles(); renderTable(); renderSide(); updateLine(); }
@@ -330,8 +339,12 @@ VST.auth.guard().then(function (ctx) {
       const c = COL[k], on = state.sort.key === k;
       return '<th class="' + (c.left ? '' : 'num') + '"' + (on ? ' aria-sort="' + (state.sort.dir === 'asc' ? 'ascending' : 'descending') + '"' : '') + '><button type="button" class="cwp-sort" data-key="' + k + '"' + (c.title ? ' title="' + esc(c.title) + '"' : '') + '>' + c.label + (on ? '<i>' + (state.sort.dir === 'asc' ? '▲' : '▼') + '</i>' : '') + '</button></th>';
     }).join('') + '</tr>';
-    let base = state.preset === 'watch' ? state.rows.filter((r) => starred(r.sym)) : state.rows, f = state.filter;
+    const hb = $('cwp-presets').querySelector('[data-preset=held]'), nHeld = state.rows.filter((r) => isHeld(r.sym)).length;
+    if (hb) { hb.hidden = !nHeld; hb.textContent = '● Đang nắm (' + nHeld + ')'; }
+    if (state.preset === 'held' && !nHeld) state.preset = 'all';
+    let base = state.preset === 'watch' ? state.rows.filter((r) => starred(r.sym)) : state.preset === 'held' ? state.rows.filter((r) => isHeld(r.sym)) : state.rows, f = state.filter;
     if (f.under === WATCH_U) { const w = watchUnders(); base = base.filter((r) => w.has(r.under)); f = Object.assign({}, f, { under: '' }); }
+    else if (f.under === HELD_U) { base = base.filter((r) => isHeld(r.under)); f = Object.assign({}, f, { under: '' }); }
     state.shown = W.sortRows(W.filter(base, f), state.sort.key, state.sort.dir);
     const part = state.shown.slice(0, state.limit);
     $('cwp-body').innerHTML = part.length ? part.map((r) => '<tr data-cw="' + r.sym + '" tabindex="0"' + (state.detail === r.sym ? ' class="active"' : '') + '>' + cols.map((k) => '<td class="' + (COL[k].left ? '' : 'num') + '">' + COL[k].html(r) + '</td>').join('') + '</tr>').join('')
@@ -411,11 +424,15 @@ VST.auth.guard().then(function (ctx) {
       c('Đòn bẩy hiệu dụng', r.effLev == null ? '—' : num(r.effLev, 1) + ' lần') + c('Delta', num(r.delta, 3)) + c('Gamma', r.gamma == null ? '—' : num(r.gamma * 1000, 3), 'Cho mỗi 1.000 đồng cổ phiếu') + c('Theta', r.thetaDay == null ? '—' : num(r.thetaDay, 1) + ' đ/ngày') +
       c('Vega', r.vega == null ? '—' : num(r.vega, 1) + ' đ', 'Khi biến động tăng 1 điểm %') + c('Giá trị nội tại', num(r.intrinsic)) + c('Giá trị thời gian', num(r.timeValue)) + c('Xác suất hòa vốn', pct(r.probBe, 0), 'Nếu giữ tới đáo hạn, theo mô hình');
   }
+  function heldLine(r) {
+    const b = isHeld(r.sym) && JH.badge(r.sym, r.price != null ? r.price / 1000 : null);
+    return b ? '<p class="cwd-held ' + (b.up ? 'up' : 'down') + '">● ' + esc(b.tip) + '</p>' : '';
+  }
   function priceHtml(r) { return '<b class="' + cls(r.chg) + '">' + num(r.price) + '</b><span class="' + cls(r.chg) + '">' + pct(r.chg, 1, true) + '</span><span class="dim">KL ' + num(r.vol) + (r.value ? ', ' + money(r.value) : '') + '</span>'; }
   function renderDetail() {
     const r = row(state.detail), alt = W.alternatives(state.rows, r.sym, 6);
     $('cwp-detail').innerHTML =
-      '<div class="cwd-head"><div class="cwd-title"><h2 id="cwd-sym">' + r.sym + '</h2><span class="dim">Quyền mua ' + r.under + ', ' + esc(W.ISSUERS[r.issuer] || r.issuer) + '</span><div id="cwd-price" class="cwd-price">' + priceHtml(r) + '</div></div>' +
+      '<div class="cwd-head"><div class="cwd-title"><h2 id="cwd-sym">' + r.sym + '</h2><span class="dim">Quyền mua ' + r.under + ', ' + esc(W.ISSUERS[r.issuer] || r.issuer) + '</span><div id="cwd-price" class="cwd-price">' + priceHtml(r) + '</div>' + heldLine(r) + '</div>' +
       '<div class="cwd-nav"><button type="button" class="cwd-x" id="cwd-star" aria-pressed="' + starred(r.sym) + '" title="Theo dõi mã này">' + (starred(r.sym) ? '★' : '☆') + '</button><button type="button" class="cwd-x" data-step="-1" aria-label="Mã phía trên">‹</button><button type="button" class="cwd-x" data-step="1" aria-label="Mã phía dưới">›</button><button type="button" class="cwd-x" data-close aria-label="Đóng">×</button></div></div>' +
       '<div class="cwd-grid"><div class="cwd-left"><div id="cwd-stats" class="cwd-stats">' + statHtml(r) + '</div><ul id="cwd-notes" class="cwd-notes">' + notesHtml(r) + '</ul>' +
       '<h3>Cảnh báo giá</h3><div id="cwd-alerts" class="cwd-alerts"></div>' +

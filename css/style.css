@@ -7256,3 +7256,5 @@ select.crs-in { flex-basis: 92px; width: 92px; }
 .jn-quick span:first-child { margin-left: 0; }
 .jn-chip { padding: 2px 8px; border: 1px solid var(--border); border-radius: 999px; background: none; color: var(--text); font: inherit; font-size: var(--fs-xs); cursor: pointer; min-height: 24px; }
 .jn-chip:hover, .jn-chip:focus-visible { border-color: var(--accent); color: var(--accent); }
+.cwp-held { font-size: 9px; vertical-align: 2px; margin-left: 2px; }
+.cwd-held { margin: 4px 0 0; font-size: var(--fs-xs); }
