@@ -280,6 +280,18 @@
   // Lãi thật theo số phiên giữ: "giữ 3 phiên −0,1% | −0,7%, …" → [{ n, a, b }] để trang tự trình bày.
   function holdRows(id) { const x = HOLD[id]; return x ? HOLD.sessions.map(function (n, i) { return { n: n, a: x.a[i], b: x.b[i] }; }) : []; }
 
+  // Luật bán đo tốt nhất sau điểm mua Kiểm lại (tests/strategy-audit.html?mode=exit&what=port, chạy 25/12/2026): danh mục 10 mã, mỗi mã 1/10 vốn, đã trừ phí, thuế, trượt giá.
+  // rows: [cách bán, lãi %/năm từ 2014, từ 2022, giữ TB (phiên)]. 25 cặp ngưỡng (điểm 30–70, lỗ 0–15%) đều lãi từ 2022: +0,2 đến +9,1% mỗi năm.
+  const SELL = { score: 70, loss: 0.07, win: 47, dd: 28, ddLate: 15, base: [-2.6, -12.9],
+    rows: [['Bán khi điểm dưới 70 hoặc lỗ 7%', 20.0, 6.1, 33], ['Giữ đúng 40 phiên', 13.6, 2.4, 39], ['Giữ đúng 20 phiên', 12.8, -2.0, 19], ['Giữ đúng 10 phiên', 6.9, -7.8, 9]] };
+  // Mã đang nắm: điểm phiên gần nhất (null = không chấm được) và lãi lỗ so với giá vốn → { sell, why }.
+  function sellCheck(score, pnl) {
+    const w = [];
+    if (score != null && score < SELL.score) w.push('điểm ' + score + ', dưới ' + SELL.score);
+    if (pnl != null && pnl < -SELL.loss) w.push('lỗ ' + (-pnl * 100).toFixed(1).replace('.', ',') + '% so với giá vốn');
+    return { sell: w.length > 0, why: w.join('; ') };
+  }
+
   // Điểm mua của phiên liền trước, xem giá mở cửa phiên cuối: { t, ok: [{ symbol, gap, now, score }], skip: [...] } (skip = mở cửa cao quá GAP). null khi phiên trước không có mã nào.
   function openCheck(pn, data) {
     const n = pn.days.length; if (n < 2) return null;
@@ -297,5 +309,5 @@
 
   VST.edge = { WEIGHTS: WEIGHTS, PARTS: PARTS, RULE: RULE, FACTS: FACTS, FACT_YEARS: FACT_YEARS, DECILES: DECILES, KINDS: KINDS, series: series, rankOf: rankOf, scoreRows: scoreRows,
     panel: panel, kindOf: kindOf, vnDay: vnDay, reasons: reasons, latest: latest, picks: picks, recent: recent, factText: factText,
-    HOLD: HOLD, WALK: WALK, GAP: GAP, isBuy: isBuy, holdRows: holdRows, openCheck: openCheck };
+    HOLD: HOLD, WALK: WALK, GAP: GAP, isBuy: isBuy, holdRows: holdRows, SELL: SELL, sellCheck: sellCheck, openCheck: openCheck };
 })(typeof window !== 'undefined' ? window : globalThis);

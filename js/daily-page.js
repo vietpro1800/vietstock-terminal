@@ -69,7 +69,8 @@ VST.auth.guard().then(function (ctx) {
       (hb ? ' <i class="wl-held ' + (hb.up ? 'up' : 'down') + '" title="' + esc(hb.tip) + '">●</i>' : '') + st;
   }
   $('dly-picks').addEventListener('click', openSymbol);
-  ['dly-chase', 'dly-open'].forEach((id) => { if ($(id)) $(id).addEventListener('click', (e) => { const b = e.target.closest('[data-sym]'); if (b) VST.nav.open('overview.html?symbol=' + encodeURIComponent(b.dataset.sym)); }); });
+  if (VST.journalHolds && VST.journalHolds.onChange) VST.journalHolds.onChange(() => renderSell());
+  ['dly-chase', 'dly-open', 'dly-sell'].forEach((id) => { if ($(id)) $(id).addEventListener('click', (e) => { const b = e.target.closest('[data-sym]'); if (b) VST.nav.open('overview.html?symbol=' + encodeURIComponent(b.dataset.sym)); }); });
   $('dly-picks').addEventListener('keydown', (e) => { if (e.key === 'Enter') openSymbol(e); });
 
   if (shown()) refresh();
@@ -96,7 +97,7 @@ VST.auth.guard().then(function (ctx) {
     $('notice').hidden = true;
     setStatus('loading', 'Đang lọc…');
     try {
-      const got = await VST.edgeData.load({ onProgress: progress });
+      const got = await VST.edgeData.load({ onProgress: progress, extra: Object.keys((VST.journalHolds && VST.journalHolds.get()) || {}).filter((s) => VST.universe.info[s]) });
       const now = got.now, loaded = got.bars, indexBars = got.index, syms = Object.keys(loaded);
       progress('Đang chấm điểm…', 1);
       const bars = {};
@@ -122,6 +123,7 @@ VST.auth.guard().then(function (ctx) {
       renderMarket(ms);
       renderFollow(res, loaded);
       renderOpen(live ? E.openCheck(pn, data) : null);
+      state.sellCtx = { pn: pn, data: data, live: live }; renderSell();
       renderCheck(E.recent(pn, data, H, (r) => E.isBuy(r.kind) ? [r.kind, 'buy'] : r.kind ? [r.kind] : []));
       setStatus('ok', 'Đã lọc lúc ' + clock(new Date()));
     } catch (e) {
@@ -235,6 +237,22 @@ VST.auth.guard().then(function (ctx) {
   }
 
   // Trong giờ giao dịch: điểm mua của phiên liền trước mở cửa ra sao. Mở cao quá E.GAP thì phần lợi thế đã mất, nên bỏ.
+  // Mã đang nắm (Nhật ký lệnh) chạm luật bán đo tốt nhất (E.SELL): điểm dưới 70 hoặc lỗ hơn 7% so giá vốn. Chỉ nêu mã và lý do.
+  function renderSell() {
+    const el = $('dly-sell'), H = VST.journalHolds, c = state.sellCtx;
+    if (!el || !H || !c) return;
+    const m = H.get(), last = E.latest(c.pn, c.data), l = [], keep = [];
+    Object.keys(m || {}).forEach((s) => {
+      const p = m[s], b = c.data.bars[s], r = last.get(s); if (!(p.side > 0) || !b || !(p.avgFee > 0)) return;
+      const x = E.sellCheck(r ? r.score : null, b[b.length - 1].close / p.avgFee - 1); (x.sell ? l : keep).push({ s: s, why: x.why });
+    });
+    el.hidden = !l.length && !keep.length;
+    if (el.hidden) return;
+    const one = (x) => '<button type="button" class="dly-sym" data-sym="' + esc(x.s) + '">' + esc(x.s) + '</button>' + (x.why ? ' (' + esc(x.why) + ')' : '');
+    el.innerHTML = 'Mã đang nắm: ' + (l.length ? '<b class="down">chạm luật bán</b> ' + l.map(one).join(', ') : '') + (l.length && keep.length ? '; ' : '') + (keep.length ? '<b class="up">còn giữ được</b> ' + keep.map(one).join(', ') : '') +
+      '. <span class="dim">Luật đo tốt nhất: bán khi điểm dưới ' + E.SELL.score + ' hoặc lỗ hơn 7%' + (c.live ? ', xét theo giá đóng cửa nên đợi cuối phiên' : '') + '.</span>';
+  }
+
   function renderOpen(o) {
     const el = $('dly-open');
     if (!el) return;
@@ -264,7 +282,9 @@ VST.auth.guard().then(function (ctx) {
     const sg = (v) => '<span class="' + (v > 0.05 ? 'up' : v < -0.05 ? 'down' : 'ref') + '">' + (v > 0.05 ? '+' : v < -0.05 ? '−' : '') + num(Math.abs(v), 1) + '%</span>';
     const l = E.holdRows('retest');
     return '<p><b>Lãi thật mỗi lệnh Kiểm lại sau phí, thuế:</b><br>' + [['a', '2014–2021'], ['b', '2022–2026']].map((c) => c[1] + ': ' + l.map((r) => 'giữ ' + r.n + ' phiên ' + sg(r[c[0]])).join(', ')).join('<br>') +
-      '<br>Giữ 3 đến 5 phiên chưa bù được phí ở cả hai giai đoạn. Từ 2022 giữ kiểu nào trung bình cũng chưa có lãi, nên danh sách này dùng để chọn mã khỏe hơn số đông, không phải tín hiệu chắc thắng.</p>';
+      '<br>Giữ 3 đến 5 phiên chưa bù được phí ở cả hai giai đoạn.</p>' +
+      '<p><b>Cách bán (chạy thử danh mục 10 mã, đã trừ phí, thuế, trượt giá), lãi mỗi năm:</b><br>' + E.SELL.rows.map((r, i) => (i ? '' : '<b>') + esc(r[0]) + (i ? '' : '</b>') + ': từ 2014 ' + sg(r[1]) + ', từ 2022 ' + sg(r[2])).join('<br>') +
+      '<br>Luật bán theo điểm giữ trung bình ' + E.SELL.rows[0][3] + ' phiên, thắng ' + E.SELL.win + '% số lệnh, có lúc danh mục sụt ' + E.SELL.dd + '%. Thử 25 ngưỡng khác nhau, từ 2022 đều có lãi (0,2 đến 9,1% mỗi năm). Phần lớn lãi đến từ năm 2021, năm 2026 đang lỗ 11%.</p>';
   }
 
   // Kết quả đo: nhiều năm (E.FACTS, đo sẵn) và các phiên gần đây trên dữ liệu vừa tải (E.recent). Dòng tóm tắt luôn hiện, bấm để xem cách tính.
@@ -277,7 +297,7 @@ VST.auth.guard().then(function (ctx) {
       return '<b>' + esc(k.label) + ':</b> 2014–2021 ' + sg(f.a[1]) + ', 2022–2026 ' + sg(f.b[1]) + ', hơn ở ' + f.years + '/' + E.FACT_YEARS + ' năm' +
         (x && x.n >= 10 ? '; ' + N + ' phiên gần đây ' + pct(x.ex) + ' (' + x.n + ' lượt)' : '') + '.'; };
     const wasOpen = el.dataset.ready ? el.open : false;
-    el.innerHTML = '<summary><b>Đo trên giá thật từ 2014:</b> điểm mua Kiểm lại hơn mức chung ' + num((F.retest.a[1] + F.retest.b[1]) / 2, 1) + '% sau 10 phiên, nhưng từ 2022 lãi thật sau phí ' + sg(E.HOLD.retest.b[2]) +
+    el.innerHTML = '<summary><b>Đo trên giá thật từ 2014:</b> điểm mua Kiểm lại hơn mức chung ' + num((F.retest.a[1] + F.retest.b[1]) / 2, 1) + '% sau 10 phiên. Bán khi điểm dưới ' + E.SELL.score + ' hoặc lỗ 7%: từ 2022 lãi ' + sg(E.SELL.rows[0][2]) + ' mỗi năm; giữ đúng 10 phiên: ' + sg(E.SELL.rows[3][2]) +
       (enough ? ' · ' + N + ' phiên gần đây hơn mức chung ' + pct(r.ex) + (r.ex > 0 ? '' : ', <b>đang kém mức chung</b>') : '') + '</summary>' +
       '<p>Mức hơn, kém so với trung bình mọi mã đủ thanh khoản cùng ngày sau ' + H + ' phiên:<br>' + ['retest', 'base', 'near', 'chase', 'avoid'].map(line).join('<br>') +
       (enough && rc.all ? '<br>Cả rổ trong ' + N + ' phiên gần đây đi ' + pct(rc.all.raw) + ' mỗi ' + H + ' phiên, mã báo Điểm mua đi ' + pct(r.raw) + ', ' + num(r.win * 100, 0) + '% lượt hơn mức chung.' : '') + '</p>' +
