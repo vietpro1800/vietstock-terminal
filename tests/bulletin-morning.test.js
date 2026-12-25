@@ -3,6 +3,7 @@ globalThis.window = globalThis;
 const assert = require('assert');
 require('../js/bulletin.js');
 require('../js/bulletin-morning.js');
+require('../js/futures.js');
 const M = VST.bulletinMorning, B = VST.bulletin;
 let n = 0;
 function test(name, fn) { fn(); n++; console.log('✓ ' + name); }
@@ -76,6 +77,13 @@ test('thiếu nguồn thì bỏ mục, thiếu hết thì không có bản tin, 
   ['full', 'para', 'list'].forEach((m) => assert.ok(!bad.test(B.toText(b, m))));
   assert.strictEqual(M.build(src({ us: {}, world: {}, y10: null, usd: null })), null);
   assert.strictEqual(M.build(src({ now: NOW + 20 * 86400000, usd: null })), null);
+});
+
+test('đáo hạn phái sinh: phiên đáo hạn, còn 5 phiên, xa hơn thì bỏ', () => {
+  assert.deepStrictEqual(M.expiry('2027-01-21'), { name: 'VN30F2701', last: '2027-01-21', left: 1 });
+  assert.strictEqual(M.expiry('2027-01-15').left, 5);
+  assert.strictEqual(M.expiry('2027-01-14'), null);
+  assert.strictEqual(M.expiry('2027-01-22'), null, 'sau đáo hạn chuyển sang hợp đồng tháng 2');
 });
 
 console.log(n + ' kiểm thử đạt.');

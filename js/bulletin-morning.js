@@ -58,6 +58,17 @@ window.VST = window.VST || {};
     return { label: b[2], n: l.length, total: all.length, from: all[0].date, up: l.filter((x) => x.vn > 0).length / l.length, avg: avg(l.map((x) => x.vn)), gap: g.length >= 20 ? avg(g) : null, base: all.filter((x) => x.vn > 0).length / all.length };
   }
 
+  // Hợp đồng VN30F tháng gần nhất đang giao dịch vào phiên date ('YYYY-MM-DD') → { name, last, left (số phiên còn lại tính cả phiên date) } khi
+  // còn tối đa 5 phiên, không thì null. Cần VST.futures.
+  function expiry(date) {
+    const F = VST.futures;
+    if (!F || !F.contracts || !F.sessionsLeft || !/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return null;
+    const ms = Date.parse(date + 'T02:00:00Z'), c = F.contracts(ms)[0];
+    if (!c) return null;
+    const left = F.sessionsLeft(c.last, ms);
+    return left >= 1 && left <= 5 ? { name: c.name, last: c.last, left: left } : null;
+  }
+
   function build(d) {
     if (!d || !d.date) return null;
     const now = d.now || Date.now(), us = d.us || {}, w = d.world || {}, blocks = [], heads = [];
@@ -124,10 +135,15 @@ window.VST = window.VST || {};
     const ev = (d.events || []).filter((e) => e.impact >= 2 && !e.holiday && e.t >= now && e.t <= now + 26 * 3600000).sort((a, b) => b.impact - a.impact || a.t - b.t).slice(0, 5).sort((a, b) => a.t - b.t);
     if (ev.length) add('cal', 'Lịch 24 giờ tới', ev.map((e) => { const z = new Date(e.t + 7 * 3600000).toISOString(); return z.slice(11, 16) + (z.slice(0, 10) !== d.date ? ' ngày ' + dm(z.slice(0, 10)) : '') + ' ' + e.cur + ' ' + (d.viTitle ? d.viTitle(e.title) : e.title) + (e.forecast ? ' (dự báo ' + e.forecast + (e.previous ? ', kỳ trước ' + e.previous : '') + ')' : e.previous ? ' (kỳ trước ' + e.previous + ')' : ''); }).join('; ') + '.');
 
+    // 8. Đáo hạn phái sinh (VST.futures, trang có nạp js/futures.js): phiên sắp tới là ngày đáo hạn, hoặc còn tối đa 5 phiên.
+    const ex = expiry(d.date);
+    if (ex) add('deriv', 'Phái sinh', ex.left <= 1 ? 'Phiên ' + dm(d.date) + ' là phiên đáo hạn hợp đồng ' + ex.name + ', cần chú ý biến động giá cổ phiếu VN30 trong phiên.'
+      : 'Hợp đồng ' + ex.name + ' đáo hạn ngày ' + dm(ex.last, true) + ', còn ' + ex.left + ' phiên tính cả phiên ' + dm(d.date) + '.');
+
     if (!blocks.some((x) => x.id === 'us' || x.id === 'macro' || x.id === 'coin')) return null;
     return { morning: true, date: d.date, live: !!d.usLive, title: 'Bản tin trước phiên ' + dm(d.date, true), headline: heads.length ? heads.slice(0, 3).join(', ').replace(/^./, (c) => c.toUpperCase()) : 'Thị trường quốc tế ít biến động', blocks: blocks,
-      paras: [['us', 'macro', 'coin'], ['prev', 'link', 'tech'], ['cal']], link: lk };
+      paras: [['us', 'macro', 'coin'], ['prev', 'link', 'tech'], ['cal', 'deriv']], link: lk };
   }
 
-  VST.bulletinMorning = { build: build, link: link, pairs: pairs, since: since, move: move };
+  VST.bulletinMorning = { build: build, expiry: expiry, link: link, pairs: pairs, since: since, move: move };
 })();
