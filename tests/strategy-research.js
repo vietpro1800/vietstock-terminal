@@ -731,6 +731,33 @@
       log('từng năm, chưa nới: ' + Object.keys(Y).map((y) => y.slice(2) + ':' + Math.round(Y[y][0] / Y[y][1] * 100)).join(' '));
     }
   };
+  // Rổ mã của Hôm nay chỉ tải nến mã có GTGD phiên gần nhất từ 2 tỷ: bao nhiêu điểm mua (TB 20 phiên từ 5 tỷ) bị sót, và nếu lấy phiên cao nhất trong 2, 3, 5 phiên thì còn sót bao nhiêu.
+  M.cover = async function (P, opts, log, tick) {
+    const E = VST.edge, bars = {}; P.syms.forEach((s) => { bars[s] = P.S[s].bars; }); const pn = E.panel({ symbols: P.syms, bars: bars }, (s) => P.S[s].sector, { sessions: 1300 }); await tick();
+    const val = (b) => (b.val != null && b.val > 0 ? b.val : b.close * 1000 * b.volume), W = [1, 2, 3, 5], T = {}; let n = 0;
+    pn.days.forEach((d) => pn.at.get(d).forEach((r) => { if (r.time < opts.cut) return; const y = new Date(r.time * 1000).getUTCFullYear(), t = T[y] || (T[y] = { all: 0, buy: 0, sa: [0, 0, 0, 0], sb: [0, 0, 0, 0] }), buy = E.isBuy(r.kind); t.all++; if (buy) { t.buy++; n++; }
+      W.forEach((w, k) => { let m = 0; for (let j = 0; j < w; j++) m = Math.max(m, val(bars[r.symbol][r.i - j])); if (m < 2e9) { t.sa[k]++; if (buy) t.sb[k]++; } }); }));
+    log('năm: lượt mã đủ thanh khoản, sót khi xét 1 / 2 / 3 / 5 phiên | điểm mua, sót khi xét 1 / 2 / 3 / 5 phiên'); Object.keys(T).forEach((y) => { const t = T[y]; log(y + ': ' + t.all + ', ' + t.sa.map((v) => pc(v / t.all)).join(' / ') + ' | ' + t.buy + ', ' + t.sb.map((v) => pc(v / t.buy)).join(' / ')); });
+  };
+  // Phái sinh: mọi chiến lược trên VN30F1M, không đòn bẩy (ký quỹ 100%), phí 20.000 đồng + trượt 0,2 điểm mỗi hợp đồng mỗi chiều. Nến ngày từ 2017; ORB trên nến phút, ngắn hơn.
+  // data: { fut, vn30, m: { '5': nến, '15': …, '30': … } } để thử trong node, không có thì tải từ dchart.
+  M.deriv = async function (P, opts, log, tick, q, data) {
+    const bt = VST.backtest, now = Math.floor(Date.now() / 1000);
+    const get = async (sym, res, from) => { const j = await (await fetch('https://dchart-api.vndirect.com.vn/dchart/history?resolution=' + res + '&symbol=' + sym + '&from=' + from + '&to=' + now)).json(); return (j.t || []).map((t, i) => ({ time: res === 'D' ? Math.floor(t / 86400) * 86400 : t, open: j.o[i], high: j.h[i], low: j.l[i], close: j.c[i], volume: j.v[i] })).filter((b) => b.close > 0); };
+    const D = data || { fut: await get('VN30F1M', 'D', 1483228800), vn30: await get('VN30', 'D', 1483228800), m: { 5: await get('VN30F1M', '5', now - 3 * 365 * 86400), 15: await get('VN30F1M', '15', now - 6 * 365 * 86400), 30: await get('VN30F1M', '30', now - 6 * 365 * 86400) } };
+    const iso = (t) => new Date(t * 1000).toISOString().slice(0, 10), costs = { buyFee: 0.0001, sellFee: 0.0001, sellTax: 0, lotSize: 1, settleDays: 0, shortable: true, unit: 100000, margin: 1, feePerUnit: 40000 };
+    log('VN30F1M: ' + D.fut.length + ' nến ngày từ ' + iso(D.fut[0].time) + '; VN30 ' + D.vn30.length + '; ' + Object.keys(D.m).map((k) => k + ' phút: ' + D.m[k].length + (D.m[k].length ? ' từ ' + iso(D.m[k][0].time) : '')).join(', ')); await tick();
+    const go = (b, id, params, dir, from, to) => { let e = b.findIndex((x) => x.time > to); if (e < 0) e = b.length; const c = b.slice(0, e), st = c.findIndex((x) => x.time >= from); if (st < 0 || c.length - st < 60) return null; const r = bt.run(c, { strategy: id, params: params, capital: 1e10, costs: costs, startIndex: st, direction: dir, index: P.index, vn30: D.vn30 }); return bt.metrics(r.equity, r.trades); };
+    const show = (m) => (m ? pc(m.cagr) + ' (Sharpe ' + f1(m.sharpe || 0, 2) + ', sụt ' + f1(m.maxDrawdown * 100, 0) + '%, ' + m.trades + ' lệnh)' : '-'), hold = (b, from, to) => { const l = b.filter((x) => x.time >= from && x.time <= to), y = (l[l.length - 1].time - l[0].time) / (365.25 * 86400); return Math.pow(l[l.length - 1].close / l[0].close, 1 / y) - 1; };
+    const A0 = D.fut[0].time, C = opts.cut, Z = 9e9; log('giữ hợp đồng: trước 2022 ' + pc(hold(D.fut, A0, C)) + ', từ 2022 ' + pc(hold(D.fut, C, Z)));
+    log('ORB, nến phút: khung, vùng đầu phiên, giờ đóng, chiều | nửa đầu | nửa sau');
+    for (const tf of ['5', '15', '30']) for (const rg of [15, 30, 60]) { if (rg < +tf || D.m[tf].length < 500) continue; for (const dir of ['long', 'short', 'both']) { const b = D.m[tf], h = b[Math.floor(b.length / 2)].time, pr = { tf: tf, range: rg, cut: '1415' }; log(tf + 'p, ' + rg + ', ' + dir + ' | ' + show(go(b, 'orb', pr, dir, b[0].time, h)) + ' | ' + show(go(b, 'orb', pr, dir, h, Z))); } await tick(); }
+    log('Basis: chu kỳ, ngưỡng, chiều | trước 2022 | từ 2022');
+    for (const pe of [10, 20, 40]) for (const k of [1, 1.5, 2]) for (const dir of ['long', 'both']) log(pe + ', ' + k + ', ' + dir + ' | ' + show(go(D.fut, 'basis', { period: pe, k: k }, dir, A0, C - 1)) + ' | ' + show(go(D.fut, 'basis', { period: pe, k: k }, dir, C, Z))); await tick();
+    log('mọi chiến lược nến ngày, tham số mặc định: chỉ mua | mua và bán khống (trước 2022; từ 2022), xếp theo Sharpe thấp hơn của hai giai đoạn khi đánh hai chiều'); const out = [];
+    for (const id of Object.keys(bt.STRATEGIES)) { const st = bt.STRATEGIES[id]; if (st.intraday) continue; const r = []; try { for (const dir of ['long', 'both']) for (const z of [[A0, C - 1], [C, Z]]) r.push(go(D.fut, id, null, dir, z[0], z[1])); } catch (e) { log(id + ' lỗi ' + e.message); continue; } const sh = (m) => (m && m.sharpe) || 0; out.push([Math.min(sh(r[2]), sh(r[3])), st.no + ' ' + st.name + ' | ' + show(r[0]) + '; ' + show(r[1]) + ' | ' + show(r[2]) + '; ' + show(r[3]), Math.min(sh(r[0]), sh(r[1]))]); await tick(); }
+    out.sort((x, y) => y[0] - x[0]).forEach((x) => log(x[1])); log('số chiến lược Sharpe > 0 cả hai giai đoạn: hai chiều ' + out.filter((x) => x[0] > 0).length + ', chỉ mua ' + out.filter((x) => x[2] > 0).length + ' trên ' + out.length);
+  };
   // Tín hiệu mua của mọi chiến lược (tab Cảnh báo) chia theo điểm Mạnh mà êm của mã ở phiên báo.
   M.sig = async function (P, opts, log, tick) {
     const bt = VST.backtest, E = VST.edge, bars = {}, B = {}, by = {}; P.syms.forEach((s) => { bars[s] = P.S[s].bars; });
