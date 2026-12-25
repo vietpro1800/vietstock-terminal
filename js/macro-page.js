@@ -131,8 +131,8 @@ VST.auth.guard().then(function (ctx) {
     if (!state.loading && !Object.keys(state.errors).length) okStatus();
   }
   function stamp(ms) {
-    const d = new Date(ms), n = new Date();
-    return clock(ms) + (d.toDateString() === n.toDateString() ? '' : ' ngày ' + d.getDate() + '/' + (d.getMonth() + 1));
+    const d = new Date(ms + 7 * 3600000);
+    return clock(ms) + (dateStr(+d) === dateStr(Date.now() + 7 * 3600000) ? '' : ' ngày ' + d.getUTCDate() + '/' + (d.getUTCMonth() + 1));
   }
 
   // ---------- Trạng thái ----------
@@ -161,7 +161,7 @@ VST.auth.guard().then(function (ctx) {
     $('status-text').textContent = text;
   }
 
-  function clock(ms) { const d = new Date(ms); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+  function clock(ms) { return mc.vnTime(ms); } // giờ Việt Nam như mọi giờ khác của trang
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function dateStr(ms) { const d = new Date(ms); return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()); }
   function yearsAgo(n) { return Date.now() - n * 365.25 * DAY; }
