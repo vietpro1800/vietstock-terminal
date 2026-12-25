@@ -316,6 +316,12 @@
     range: { retest: [2.5, 6.8], brk: [2.5, 9.4] },
     rows: [{ label: 'Điểm dưới 70 hoặc lỗ 7%', retest: [19.7, 4.6], brk: [20.3, 6.4] }, { label: 'Giữ đúng 40 phiên', retest: [11.5, -0.9], brk: [12.0, -2.2] }, { label: 'Giữ đúng 20 phiên', retest: [14.3, 0.7], brk: [12.3, -6.7] },
       { label: 'Giữ đúng 10 phiên', retest: [6.3, -8.1], brk: [4.5, -12.5] }, { label: 'Giữ đúng 5 phiên', retest: [-10.0, -23.4], brk: [-8.6, -21.2] }, { label: 'Giữ đúng 3 phiên', retest: [-14.9, -27.5], brk: [-14.0, -25.2] }] };
+  // Bốn tiêu chí của Mua gì ngày mai (VST.tomorrow.SETUPS), bán theo SELL (mode=exit&what=port&money=13, chạy 26/12/2026), 8 lần bốc ngẫu nhiên.
+  // top = mã từ 80 điểm, mid = mã 50–79 điểm (vì kém nên tab không hiện nữa): [lãi %/năm từ 2014, từ 2022, thấp nhất, cao nhất từ 2022].
+  const SETUP_SELL = { squeeze: { top: [10.1, 6.4, 2.4, 9.3], mid: [4.1, 3.5, 1.1, 5.0] }, flatTop: { top: [9.4, 5.5, 4.3, 6.3], mid: [1.2, -0.1, -0.1, -0.1] },
+    pullback: { top: [6.6, 2.7, 0.2, 5.1], mid: [-2.5, -9.7, -11.8, -6.4] }, quietFlow: { top: [7.5, 2.5, 2.1, 3.5], mid: [-0.2, -8.0, -8.3, -7.5] } };
+  // → [từ 2014, từ 2022, thấp nhất, cao nhất] của một nhóm mã báo mua khi bán theo SELL | null
+  function soldOf(id) { const r = SELL.rows[0]; return SETUP_SELL[id] ? SETUP_SELL[id].top : SELL.range[id] ? r[id].concat(SELL.range[id]) : null; }
   // Mã đang nắm: điểm phiên gần nhất (null = không chấm được) và lãi lỗ so với giá vốn → { sell, why }.
   function sellCheck(score, pnl) {
     const w = [];
@@ -372,7 +378,7 @@
     return out.sort(function (a, b) { return (b.open ? 1 : 0) - (a.open ? 1 : 0) || (b.open ? b.t - a.t : b.outT - a.outT) || (b.score || 0) - (a.score || 0); });
   }
 
-  VST.edge = { WEIGHTS: WEIGHTS, PARTS: PARTS, RULE: RULE, FACTS: FACTS, FACT_YEARS: FACT_YEARS, DECILES: DECILES, KINDS: KINDS, series: series, rankOf: rankOf, scoreRows: scoreRows, prioRows: prioRows, PRIO: PRIO, later: later, prioWhy: prioWhy,
+  VST.edge = { WEIGHTS: WEIGHTS, PARTS: PARTS, RULE: RULE, FACTS: FACTS, FACT_YEARS: FACT_YEARS, DECILES: DECILES, KINDS: KINDS, series: series, rankOf: rankOf, scoreRows: scoreRows, prioRows: prioRows, PRIO: PRIO, SETUP_SELL: SETUP_SELL, soldOf: soldOf, later: later, prioWhy: prioWhy,
     panel: panel, kindOf: kindOf, vnDay: vnDay, reasons: reasons, latest: latest, picks: picks, recent: recent, factText: factText,
     HOLD: HOLD, WALK: WALK, GAP: GAP, isBuy: isBuy, holdRows: holdRows, SELL: SELL, sellCheck: sellCheck, openCheck: openCheck, ledger: ledger };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -211,7 +211,7 @@ VST.auth.guard().then(function () {
     const groups = state.group === 'all' ? res.groups : res.groups.filter((g) => g.id === state.group);
     const gr = state.group !== 'all' && state.recordBy ? state.recordBy[state.group] : null;
     $('tmr-desc').classList.toggle('is-all', state.group === 'all');
-    $('tmr-desc').textContent = state.group === 'all' ? 'Tiêu chí xếp theo độ bền khi đo từ 2014. Mỗi tiêu chí hiện tối đa ' + (tcfg.perGroup || T.P.perGroup) + ' mã điểm cao nhất, đã bỏ mã điểm dưới ' + T.P.minEdge + '. Bấm tên tiêu chí để xem riêng và đọc cách lọc.'
+    $('tmr-desc').textContent = state.group === 'all' ? 'Tiêu chí xếp theo độ bền khi đo từ 2014. Mỗi tiêu chí hiện tối đa ' + (tcfg.perGroup || T.P.perGroup) + ' mã điểm cao nhất, đã bỏ mã dưới ' + T.P.minEdge + ' điểm vì nhóm đó kém hẳn khi đo. Bấm tên tiêu chí để xem riêng và đọc cách lọc.'
       : ((T.GROUPS.find((s) => s.id === state.group) || {}).desc || '') +
         (gr && gr.n >= 10 ? ' Trên ' + gr.lists + ' danh sách đã lưu trên máy này, mã của tiêu chí này đi ' + (gr.avg > 0 ? '+' : gr.avg < 0 ? '−' : '') + Math.abs(gr.avg * 100).toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '% trung bình ở phiên kế tiếp, ' + Math.round(gr.up * 100) + '% lượt tăng (' + gr.n + ' lượt, chưa trừ phí).' : '');
     const open = $('tmr-check').open;
@@ -224,7 +224,7 @@ VST.auth.guard().then(function () {
         (g.total > g.picks.length ? ' <span class="dim">· ' + g.picks.length + '/' + g.total + ' mã</span>' : g.total ? ' <span class="dim">· ' + g.total + ' mã</span>' : '') +
         factTag(g.id) +
         (gr && gr.n >= 10 ? ' <span class="dim tmr-grec" title="Các danh sách đã lưu trên máy này: mã của tiêu chí này đi trung bình bao nhiêu ở phiên kế tiếp, tỷ lệ lượt tăng (' + gr.n + ' lượt, chưa trừ phí)">· phiên sau TB ' + pct(gr.avg) + ', ' + Math.round(gr.up * 100) + '% tăng</span>' : '') + '</th></tr>';
-      if (!g.picks.length) return head + '<tr class="tmr-none"><td colspan="6" class="state-msg is-empty">Phiên này chưa có mã nào đạt tiêu chí.</td></tr>';
+      if (!g.picks.length) return head + '<tr class="tmr-none"><td colspan="6" class="state-msg is-empty">' + (g.weak ? 'Phiên này chưa có mã nào từ ' + T.P.minEdge + ' điểm đạt tiêu chí (' + g.weak + ' mã đạt nhưng điểm thấp hơn).' : 'Phiên này chưa có mã nào đạt tiêu chí.') + '</td></tr>';
       return head + g.picks.map((p) => {
         const cls = p.change > 0 ? 'up' : p.change < 0 ? 'down' : 'ref';
         const also = p.also.length ? ' <span class="dly-tag" title="Mã cũng đạt tiêu chí này">+ ' + esc(p.also.map((id) => LABEL[id]).join(', ')) + '</span>' : '';
@@ -244,9 +244,9 @@ VST.auth.guard().then(function () {
 
   // Kết quả đo nhiều năm của một tiêu chí (E.FACTS), hiện trên dòng tên tiêu chí.
   function factTag(id) {
-    const f = E.FACTS[id];
-    if (!f) return '';
-    return ' <span class="dim tmr-fact" title="Đo trên giá thật 2014 đến 12/2026, mã điểm từ ' + E.RULE.top + ', mua giá mở cửa phiên sau, chưa trừ phí">· từ 2014 ' + esc(E.factText(id)) + '</span>';
+    const f = E.FACTS[id], x = E.soldOf(id), g = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + num(Math.abs(v), 1) + '%';
+    if (!f || !x) return '';
+    return ' <span class="dim tmr-fact" title="' + esc('Danh mục thử 10 mã từ ' + E.RULE.top + ' điểm đạt tiêu chí này, bán khi điểm dưới ' + E.SELL.score + ' hoặc lỗ 7%, đã trừ phí thuế. Từ 2022 lần bốc mã kém nhất ' + g(x[2]) + ', tốt nhất ' + g(x[3]) + ' mỗi năm; từ 2014 ' + g(x[0]) + '. Riêng 10 phiên đầu: ' + E.factText(id) + '.') + '">· bán theo điểm thì từ 2022 ' + g(x[1]) + ' mỗi năm</span>';
   }
 
   // Kết quả đo của các tiêu chí đang xem: nhiều năm (E.FACTS) và các phiên gần đây trên dữ liệu vừa tải (E.recent).
