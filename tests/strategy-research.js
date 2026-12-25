@@ -680,6 +680,36 @@
         log('đoán tăng, hơn mức chung 20 phiên: ' + f(u) + ' | đoán giảm: ' + f(d) + ' | 20% đoán tăng mạnh nhất: ' + f(S.slice(0, Math.floor(S.length / 5))) + ' | 20% đoán giảm mạnh nhất: ' + f(S.slice(-Math.floor(S.length / 5))) + ' | ≥ 7/8 lần tăng: ' + f(R.filter((r) => r[4] >= 0.85))); }
       await tick();
     }
+    const line = (n, l) => { const f = (z) => (z.length ? z.length + ' ' + pc(mean(z.map((v) => v[1]))) + ' t' + f1(tw(z)) : '0'); return n + ' | ' + f(l.filter((v) => v[0] < cut)) + ' | ' + f(l.filter((v) => v[0] >= cut)) + ' | ' + years(l); };
+    if (part.indexOf('channel') >= 0) {
+      // Vùng của Kênh giá dài hạn (đường xu hướng chỉ tính từ dữ liệu cũ, ít nhất 4 năm) → hơn mức chung sau 13 và 26 tuần.
+      const LC = VST.longChannel, base = (d) => { for (let k = d; k > d - 12; k--) if (P.C.has(k)) return P.C.get(k); return null; }, Z = { 13: [[], [], [], [], []], 26: [[], [], [], [], []] }; c = 0;
+      for (const s of P.syms) {
+        const x = P.S[s], w = LC.weekly(x.bars), okD = new Set(); x.bars.forEach((b, i) => { if (x.ok[i]) okD.add(Math.floor(b.time / 604800)); });
+        [13, 26].forEach((H) => LC.past(w, 'exp', H, 4).points.forEach((q2) => { const t = q2.d * 86400; if (t < opts.from || !okD.has(Math.floor(t / 604800)) || Math.abs(q2.r) > 3) return; const m1 = base(q2.d), m2 = base(q2.d + H * 7); if (m1 && m2) Z[H][q2.z].push([t, q2.r - (m2 / m1 - 1)]); }));
+        if (++c % 60 === 0) await tick();
+      }
+      [13, 26].forEach((H) => ['rất rẻ', 'hơi rẻ', 'quanh xu hướng', 'hơi đắt', 'rất đắt'].forEach((n, z) => log(line('KÊNH ' + H + ' tuần, ' + n, Z[H][z])))); await tick();
+    }
+    if (part.indexOf('pairs') >= 0) {
+      // Cặp cùng ngành (8 mã giao dịch nhiều nhất mỗi ngành): độ lệch 60 phiên vừa chạm ±2 → 20 phiên sau mã rẻ so với mã đắt, và so mức chung. Gắn kết đo bằng 750 phiên trước đó.
+      const PR = VST.pairs, sec = {}, D1 = [], D2 = [], G1 = [], G2 = []; P.syms.forEach((s) => { const x = P.S[s], b = x.bars.slice(-750); if (x.sector) (sec[x.sector] = sec[x.sector] || []).push([s, mean(b.map((r) => r.close * r.volume))]); });
+      for (const k of Object.keys(sec)) {
+        const L = sec[k].sort((a, b) => b[1] - a[1]).slice(0, 8).map((v) => v[0]);
+        for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+          const A1 = P.S[L[i]], B1 = P.S[L[j]], m = new Map(); B1.bars.forEach((b, n) => m.set(A.day(b.time), n)); const I = []; A1.bars.forEach((b, n) => { const q2 = m.get(A.day(b.time)); if (q2 != null) I.push([n, q2]); });
+          if (I.length < 300) continue; const sp = I.map((v) => Math.log(A1.bars[v[0]].close / B1.bars[v[1]].close)), z = PR.zscore(sp, 60).z; let last = -99;
+          for (let n = 61; n < I.length; n++) {
+            if (Math.abs(z[n]) < 2 || Math.abs(z[n - 1]) >= 2 || n - last < 20) continue; const u = I[n]; if (!A1.ok[u[0]] || !B1.ok[u[1]] || A1.bars[u[0]].time < opts.from) continue;
+            const fa = A.forward(P, A1, u[0], 19), fb = A.forward(P, B1, u[1], 19); if (fa == null || fb == null) continue; last = n;
+            const ch = z[n] < 0 ? fa : fb, de = z[n] < 0 ? fb : fa, t = A1.bars[u[0]].time; D1.push([t, ch - de]); D2.push([t, ch]);
+            if (n >= 750) { const q2 = PR.adf(sp.slice(n - 750, n + 1), 1); if (q2 && PR.grade(q2.t) >= 2) { G1.push([t, ch - de]); G2.push([t, ch]); } }
+          }
+        }
+        await tick();
+      }
+      log(line('CẶP: mã rẻ trừ mã đắt', D1)); log(line('CẶP: mã rẻ so mức chung', D2)); log(line('CẶP có gắn kết: mã rẻ trừ mã đắt', G1)); log(line('CẶP có gắn kết: mã rẻ so mức chung', G2)); await tick();
+    }
     if (part.indexOf('cone') >= 0) {
       // Nới dải quanh trung vị (thang log) k lần: tìm k để vùng 90% chứa đúng 90%, học ở trước mốc, kiểm ở sau mốc.
       const KS = [1, 1.1, 1.15, 1.2, 1.25, 1.3, 1.4], R = KS.map(() => [[0, 0, 0, 0], [0, 0, 0, 0]]), Y = {}; c = 0; const L = (v) => Math.log(1 + v), wide = Number(q && q.get('wide')) || 0;

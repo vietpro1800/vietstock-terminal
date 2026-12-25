@@ -14,7 +14,7 @@
 // Nạp tuần tự, thêm số ngẫu nhiên để không dính bản cũ trong bộ nhớ đệm trình duyệt.
 (async function () {
   const out = document.getElementById('out');
-  const files = ['config', 'exchanges', 'universe', 'indicators', 'backtest', 'quant', 'market-clock', 'edge', 'daily', 'tomorrow', 'scan', 'precedent', 'season', 'risk-profile'].map((f) => '../js/' + f + '.js').concat('strategy-audit.js', 'strategy-research.js');
+  const files = ['config', 'exchanges', 'universe', 'indicators', 'backtest', 'quant', 'market-clock', 'edge', 'daily', 'tomorrow', 'scan', 'precedent', 'season', 'risk-profile', 'long-channel', 'pairs'].map((f) => '../js/' + f + '.js').concat('strategy-audit.js', 'strategy-research.js');
   for (const f of files) {
     await new Promise((ok, no) => { const s = document.createElement('script'); s.src = f + '?a=' + Date.now(); s.onload = ok; s.onerror = () => no(new Error('Không nạp được ' + f)); document.body.appendChild(s); });
   }
