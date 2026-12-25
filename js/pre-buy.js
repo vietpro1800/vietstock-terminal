@@ -121,7 +121,7 @@
     if (w) add(w.bad > -0.05 ? 'good' : w.bad > -0.09 ? 'info' : 'warn', 'Chờ hàng về T+2', 'Trong ' + w.n + ' phiên gần đây, cứ 20 lần mua thì 1 lần lỗ từ ' + pc(w.bad) + ' trở lên trước khi bán được.');
 
     const SF = VST.strategyFacts, ag = SF && SF.agree && r.score >= E.RULE.top ? SF.agree(b) : null;
-    if (ag) add(ag.length >= 2 ? 'good' : 'info', 'Đồng thuận', (ag.length ? ag.length + ' trong 10 chiến lược hợp mã điểm cao báo mua trong 3 phiên: ' + ag.map(function (id) { return VST.backtest.STRATEGIES[id].name; }).join(', ') + '.' : 'Chưa chiến lược nào trong 10 chiến lược hợp mã điểm cao báo mua trong 3 phiên.') + ' Đo từ 2022, có từ 2 chiến lược cùng báo thì lãi khoảng 8% mỗi năm, không có thì khoảng 2%.');
+    if (ag) add('info', 'Đồng thuận', (ag.length ? ag.length + ' trong 10 chiến lược hợp mã điểm cao báo mua trong 3 phiên: ' + ag.map(function (id) { return VST.backtest.STRATEGIES[id].name; }).join(', ') + '.' : 'Chưa chiến lược nào trong 10 chiến lược hợp mã điểm cao báo mua trong 3 phiên.') + ' Đo từ 2022, có từ 2 chiến lược cùng báo thì lãi khoảng 8% mỗi năm, không có thì khoảng 2%; nhưng ở mã không thuộc nhóm để sau thì khác biệt này gần như mất.');
     if (E.isBuy(r.kind) && r.prio != null) {
       const w = E.prioWhy(r).join(', '), lo = E.later(r);
       add(lo ? 'warn' : 'good', 'So với các điểm mua khác', (lo ? 'Nên để sau' : 'Nên xem trước') + (w ? ': ' + w : '') + '. Đo từ 2022, chỉ mua nhóm nên xem trước thì lãi khoảng 8% mỗi năm, chỉ mua nhóm để sau thì lỗ khoảng 4%.');
