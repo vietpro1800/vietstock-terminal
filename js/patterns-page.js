@@ -41,10 +41,16 @@ VST.auth.guard().then(function (ctx) {
     const W = VST.watchlist, v = W ? read(W.KEY) : null;
     return new Set(W ? W.clean(v && Array.isArray(v.list) ? v.list : null, VST.config.boardSymbols || []).filter((s) => uni.info[s]) : []);
   }
+  // Mã đang nắm theo Nhật ký lệnh của máy này (js/journal-holds.js; nạp xong thì cập nhật số mã và lọc lại).
+  function holding() {
+    const m = VST.journalHolds ? VST.journalHolds.get() : null;
+    return new Set(m ? Object.keys(m).filter((s) => uni.info[s]) : []);
+  }
   // Phạm vi. VN: tải cả ba sàn một lần rồi lọc tại chỗ; thị trường khác: mỗi nhóm là một danh sách mã, chọn nhóm lớn thì tải thêm.
   const SCOPES = MK
     ? MK.universes.map((u) => { const x = M.universe(MK, u.id); return { id: u.id, label: x.label, symbols: x.symbols, test: ((set) => (r) => set.has(r.s))(new Set(x.symbols)) }; })
     : [{ id: '', label: 'Toàn thị trường', test: null, count: uni.all.length }, { id: 'watch', label: '★ Danh mục theo dõi', count: watching().size, test: null }]
+      .concat(VST.journalHolds ? [{ id: 'held', label: '● Mã đang nắm (Nhật ký lệnh)', count: holding().size, test: null }] : [])
       .concat(Object.keys(EX).filter((e) => uni.count[e] > 0).map((e) => ({ id: 'ex:' + e, label: 'Sàn ' + EX[e], count: uni.count[e], test: (r) => uni.info[r.s].exchange === e })))
       .concat(uni.sectors.map((s) => ({ id: s.id, label: s.name, count: s.symbols.length, test: (r) => uni.info[r.s].sector === s.name, sector: true })));
   const exRank = { hose: 0, hnx: 1, upcom: 2 };
@@ -97,7 +103,7 @@ VST.auth.guard().then(function (ctx) {
 
   function buildForm() {
     $('ptn-presets').innerHTML = PRESETS.map((x) => '<button type="button" data-preset="' + x.id + '">' + esc(x.label) + '</button>').join('');
-    const opt = (s) => '<option value="' + esc(s.id) + '">' + esc(s.label) + ' (' + (s.count || s.symbols.length) + ' mã)</option>';
+    const opt = (s) => '<option value="' + esc(s.id) + '">' + esc(s.label) + ' (' + (s.count != null ? s.count : s.symbols.length) + ' mã)</option>';
     $('ptn-scope').innerHTML = MK ? SCOPES.map(opt).join('')
       : SCOPES.filter((s) => !s.sector).map(opt).join('') + '<optgroup label="Theo ngành">' + SCOPES.filter((s) => s.sector).map(opt).join('') + '</optgroup>';
     if (mc.liq) {
@@ -143,6 +149,13 @@ VST.auth.guard().then(function (ctx) {
     });
     $('ptn-save-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('ptn-save').click(); } });
     box0('ptn-new', 'onlyNew', (v) => { if (v) { state.within0 = state.within; state.within = 10; state.onlyForming = false; } else if (state.within0) { state.within = state.within0; state.within0 = 0; } });
+    if (!MK && VST.journalHolds) VST.journalHolds.onChange(function () {
+      const h = SCOPES.find((s) => s.id === 'held'), o = $('ptn-scope').querySelector('option[value="held"]');
+      if (!h || !o) return;
+      h.count = holding().size;
+      o.textContent = h.label + ' (' + h.count + ' mã)';
+      if (state.scope === 'held') changed();
+    });
     $('ptn-scope').addEventListener('change', function () { state.scope = this.value; changed(); if (MK && scopeSymbols().some((s) => !state.loaded.has(s))) load(); });
     seg('ptn-within', (v) => { state.within = +v; state.onlyForming = false; changed(); });
     seg('ptn-tf', (v) => { if (v === state.tf) return; state.tf = v; useOldStats(); changed(); load(true); });
@@ -523,7 +536,8 @@ VST.auth.guard().then(function (ctx) {
     return Object.assign({
       ids: state.ids, dir: 0, within: state.within, forming: state.forming || state.onlyForming, signals: !state.onlyForming, live: state.live && !state.back, edge: state.edge, newer: state.onlyNew && !state.back && state.seen ? state.seen.prev : null,
       // Danh mục theo dõi: đọc một lần cho cả lượt lọc (không đọc lại bộ nhớ cho từng mã).
-      minConf: state.conf, minValue: state.liq * UNIT, test: scope.id === 'watch' ? (function (set) { return (r) => set.has(r.s); })(watching()) : scope.test,
+      minConf: state.conf, minValue: state.liq * UNIT, test: scope.id === 'watch' ? (function (set) { return (r) => set.has(r.s); })(watching())
+        : scope.id === 'held' ? (function (set) { return (r) => set.has(r.s); })(holding()) : scope.test,
     }, over || {});
   }
 

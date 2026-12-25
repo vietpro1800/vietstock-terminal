@@ -50,10 +50,11 @@ VST.auth.guard().then(function (ctx) {
   // ---------- Điều khiển ----------
 
   function buildControls() {
-    const wg = watchGroup();
-    $('rrg-view').innerHTML = '<option value="">Tất cả ngành</option>' +
-      (wg ? '<option value="watch">★ Danh mục theo dõi (' + wg.symbols.length + ' mã)</option>' : '') + sectors.map((s) =>
-      '<option value="' + s.id + '">' + esc(s.name) + ' (' + s.symbols.length + ' mã)</option>').join('');
+    renderViewOptions();
+    if (!US && VST.journalHolds) VST.journalHolds.onChange(function () {
+      renderViewOptions();
+      if (location.hash.slice(1) === 'held') { readHash(); render(); }
+    });
     $('rrg-view').addEventListener('change', function () { go(this.value || null); });
     $('rrg-back').addEventListener('click', function () { go(null); });
 
@@ -125,10 +126,19 @@ VST.auth.guard().then(function (ctx) {
     render();
   }
 
+  function renderViewOptions() {
+    const wg = watchGroup(), hg = heldGroup();
+    $('rrg-view').innerHTML = '<option value="">Tất cả ngành</option>' +
+      (wg ? '<option value="watch">★ Danh mục theo dõi (' + wg.symbols.length + ' mã)</option>' : '') +
+      (hg ? '<option value="held">● Mã đang nắm (' + hg.symbols.length + ' mã)</option>' : '') + sectors.map((s) =>
+      '<option value="' + s.id + '">' + esc(s.name) + ' (' + s.symbols.length + ' mã)</option>').join('');
+    $('rrg-view').value = state.sector ? state.sector.id : '';
+  }
+
   function readHash() {
     let id = location.hash.slice(1);
     try { id = decodeURIComponent(id); } catch (e) { /* địa chỉ có ký tự % sai */ }
-    state.sector = (id === 'watch' ? watchGroup() : null) || sectors.find((s) => s.id === id) || null;
+    state.sector = (id === 'watch' ? watchGroup() : id === 'held' ? heldGroup() : null) || sectors.find((s) => s.id === id) || null;
     chart.setPinned(null);
   }
 
@@ -139,6 +149,14 @@ VST.auth.guard().then(function (ctx) {
     const info = VST.universe.info;
     const syms = VST.watchStore.list().filter((s) => info[s]);
     return syms.length ? { id: 'watch', name: 'Danh mục theo dõi', symbols: syms, watch: true } : null;
+  }
+
+  // Mã đang nắm theo Nhật ký lệnh của máy này (js/journal-holds.js), xem như một nhóm. Chỉ trang VN.
+  function heldGroup() {
+    if (US || !VST.journalHolds) return null;
+    const info = VST.universe.info, m = VST.journalHolds.get();
+    const syms = m ? Object.keys(m).filter((s) => info[s]) : [];
+    return syms.length ? { id: 'held', name: 'Mã đang nắm', symbols: syms, watch: true } : null;
   }
 
   function onSelect(id) {
