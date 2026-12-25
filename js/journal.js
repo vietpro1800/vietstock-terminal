@@ -497,8 +497,9 @@
     (events || []).forEach(function (e) {
       let d = e.date; const wd = new Date(dayMs(d)).getUTCDay();
       if (wd === 0 || wd === 6) d = new Date(dayMs(d) - (wd === 6 ? 1 : 2) * 86400000).toISOString().slice(0, 10);
-      const x = by[d] = by[d] || { date: d, pnl: 0, n: 0, syms: [] };
+      const x = by[d] = by[d] || { date: d, pnl: 0, n: 0, syms: [], list: [] };
       x.pnl += e.pnl; x.n++; if (x.syms.indexOf(e.sym) < 0) x.syms.push(e.sym);
+      x.list.push(e);
     });
     const keys = Object.keys(by).sort();
     if (!keys.length) return [];
@@ -513,7 +514,7 @@
         if (wd === 0 || wd === 6) continue;
         if (!wk || wd === 1) { wk = { days: [null, null, null, null, null], pnl: 0, n: 0 }; weeks.push(wk); }
         const date = mk + '-' + String(dd).padStart(2, '0'), x = by[date];
-        wk.days[wd - 1] = x || { date: date, pnl: 0, n: 0, syms: [] };
+        wk.days[wd - 1] = x || { date: date, pnl: 0, n: 0, syms: [], list: [] };
         if (x) { wk.pnl += x.pnl; wk.n += x.n; total += x.pnl; }
       }
       out.push({ month: mk, pnl: total, weeks: weeks });

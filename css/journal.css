@@ -225,3 +225,10 @@
 .jn-guard.is-stop { border-color: var(--down); background: color-mix(in srgb, var(--down) 9%, transparent); }
 .jn-guard.is-warn { background: color-mix(in srgb, var(--ref) 8%, transparent); }
 .jn-guard b { display: block; }
+button.jn-cal-d { border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+button.jn-cal-d[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--text); }
+.jn-cal-out { margin-top: var(--sp-3); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-sm); max-width: 520px; font-size: var(--fs-sm); }
+.jn-cal-oh { display: flex; justify-content: space-between; margin-bottom: 4px; }
+.jn-cal-out ul { margin: 0; padding: 0; list-style: none; }
+.jn-cal-out li { display: flex; align-items: baseline; gap: 8px; padding: 3px 0; border-top: 1px solid var(--border); }
+.jn-cal-out li b:last-child { margin-left: auto; }
