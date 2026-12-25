@@ -758,6 +758,31 @@
     const X = { 'giữ 10 phiên': (c) => c.h >= 9, 'giữ 20 phiên': (c) => c.h >= 19, 'giữ 40 phiên': (c) => c.h >= 39, 'giữ 60 phiên': (c) => c.h >= 59, 'điểm dưới 80': (c) => c.sc != null && c.sc < 80, 'điểm dưới 50': (c) => c.sc != null && c.sc < 50, 'điểm dưới 20': (c) => c.sc != null && c.sc < 20,
       'thủng MA20': (c) => c.p < c.m20, 'thủng MA50': (c) => c.p < c.m50, 'thủng đáy 10 phiên': (c) => c.p < c.lo10, 'lùi 7% từ đỉnh sau mua': (c) => c.p < c.top * 0.93, 'lùi 12% từ đỉnh sau mua': (c) => c.p < c.top * 0.88,
       'lỗ 7% hoặc giữ 40': (c) => c.p < c.e * 0.93 || c.h >= 39, 'lỗ 5% hoặc giữ 20': (c) => c.p < c.e * 0.95 || c.h >= 19, 'lãi 10% / lỗ 5% / giữ 20': (c) => c.p > c.e * 1.1 || c.p < c.e * 0.95 || c.h >= 19, 'điểm dưới 50 hoặc lỗ 7%': (c) => (c.sc != null && c.sc < 50) || c.p < c.e * 0.93, 'điểm dưới 20 hoặc thủng MA50': (c) => (c.sc != null && c.sc < 20) || c.p < c.m50 };
+    // what=port: danh mục tối đa 10 mã, mỗi mã 1/10 vốn, chọn điểm cao trước; phí 0,15% mua, 0,25% bán, trượt giá 0,1% mỗi chiều; mua, bán giá mở cửa phiên sau.
+    if (q && q.get('what') === 'port') {
+      const ma = {}, idx = P.index || [], days = P.days.filter((d) => d * 86400 >= opts.from), at = {}, sm = {}; let t = 0; idx.forEach((b, i) => { t += b.close; if (i >= 100) t -= idx[i - 100].close; if (i >= 99) ma[A.day(b.time)] = b.close >= t / 100; });
+      P.syms.forEach((s) => { const m = new Map(); bars[s].forEach((b, i) => m.set(A.day(b.time), i)); at[s] = m; }); const pt = new Map(); pn.days.forEach((d) => { const m = pn.at.get(d); let k = null; for (const r of m.values()) { k = A.day(r.time); break; } if (k != null) pt.set(k, m); });
+      const sim = (exit, filter, top) => {
+        let cash = 1, pos = [], sell = [], buy = [], n = 0, win = 0, days2 = 0; const eq = [], last = {};
+        days.forEach((d, di) => {
+          sell = sell.filter((o) => { const i = at[o.s].get(d); if (i == null) return true; const b = bars[o.s], lock = b[i].high === b[i].low && b[i].close <= b[i - 1].close * (1 - A.band(P.S[o.s].ex, b[i].time)) * 1.005; if (lock) return true; const v = o.q * b[i].open * 0.999 * 0.9975; cash += v; n++; if (v > o.cost) win++; days2 += di - o.d0; pos = pos.filter((x) => x !== o); return false; });
+          pos = pos.filter((o) => { if (at[o.s].has(d)) { o.seen = di; return true; } if (di - o.seen <= 30) return true; cash += o.q * last[o.s] * 0.7; n++; return false; }); sell = sell.filter((o) => pos.indexOf(o) >= 0); // ngừng giao dịch 30 phiên: coi như bán lỗ thêm 30%
+          const now = () => cash + pos.reduce((a2, o) => a2 + o.q * (last[o.s] || o.e), 0), E0 = now();
+          buy.forEach((r) => { if (pos.length >= 10 || pos.some((o) => o.s === r.symbol)) return; const i = at[r.symbol].get(d), b = bars[r.symbol]; if (i == null || b[i].open >= b[i - 1].close * (1 + A.band(P.S[r.symbol].ex, b[i].time)) * 0.995) return; const amt = Math.min(cash, E0 / 10); if (amt < E0 / 20) return; const px = b[i].open * 1.001 * 1.0015; pos.push({ s: r.symbol, q: amt / px, e: b[i].open, cost: amt, d0: di, seen: di, top: b[i].open }); last[r.symbol] = b[i].open; cash -= amt; }); buy = [];
+          const m = pt.get(d);
+          pos.forEach((o) => { const i = at[o.s].get(d); if (i == null) return; const b = bars[o.s], g = b[i].close / b[i - 1].close; if (Math.abs(g - 1) > 0.25) { o.q /= g; o.e *= g; o.top *= g; } last[o.s] = b[i].close; o.top = Math.max(o.top, b[i].close); const r = m && m.get(o.s), z = cache2(o.s); if (di - o.d0 >= 1 && sell.indexOf(o) < 0 && exit({ h: di - o.d0 + 1, p: b[i].close, e: o.e, top: o.top, sc: r ? r.score : null, m20: z.m20[i], m50: z.m50[i] })) sell.push(o); });
+          eq.push([d, now()]);
+          if (m && !(filter && ma[d] === false)) buy = Array.from(m.values()).filter((r) => (top ? r.score >= top : r.kind === kind)).sort((x, y) => y.score - x.score || y.f.r60 - x.f.r60 || (x.symbol < y.symbol ? -1 : 1)).slice(0, 20);
+        });
+        const st = (l) => { if (l.length < 50) return '-'; const y = (l[l.length - 1][0] - l[0][0]) / 365.25; let pk = 0, dd = 0; l.forEach((v) => { pk = Math.max(pk, v[1]); dd = Math.max(dd, 1 - v[1] / pk); }); return pc(Math.pow(l[l.length - 1][1] / l[0][1], 1 / y) - 1) + ' DD' + f1(dd * 100, 0); }, by = {}; eq.forEach((v) => { const y = yr0(v[0]); (by[y] = by[y] || []).push(v[1]); }); let pv = 1;
+        const cutD = opts.cut / 86400; return st(eq) + ' | ' + st(eq.filter((v) => v[0] >= cutD)) + ' | ' + n + ' lệnh, thắng ' + pc(win / n) + ', giữ ' + f1(days2 / n, 0) + ' | ' + Object.keys(by).map((y) => { const e2 = by[y][by[y].length - 1], o = y.slice(2) + ':' + Math.round((e2 / pv - 1) * 100); pv = e2; return o; }).join(' ');
+      };
+      const yr0 = (d) => String(new Date(d * 86400000).getUTCFullYear()), c2 = {}, cache2 = (s) => c2[s] || (c2[s] = { m20: sma(bars[s], 20), m50: sma(bars[s], 50) });
+      log('danh mục 10 mã: lãi mỗi năm, sụt sâu nhất | từ 2022 | số lệnh | từng năm');
+      for (const n of ['giữ 10 phiên', 'giữ 20 phiên', 'giữ 40 phiên', 'điểm dưới 80', 'điểm dưới 50', 'điểm dưới 20', 'thủng MA50', 'lỗ 7% hoặc giữ 40', 'điểm dưới 50 hoặc lỗ 7%']) for (const f of [0, 1]) { log(n + (f ? ', không mua mới khi VN-Index dưới MA100' : '') + ' | ' + sim(X[n], f)); await tick(); }
+      for (const f of [0, 1]) { log('mua mọi mã từ 90 điểm, bán dưới 50' + (f ? ', có lọc MA100' : '') + ' | ' + sim(X['điểm dưới 50'], f, 90)); await tick(); }
+      return;
+    }
     const names = Object.keys(X), R = {}; names.forEach((n) => { R[n] = []; }); const cache = {}; let c = 0;
     const scoreAt = (s, t) => { const m = pn.at.get(E.vnDay(t)), r = m && m.get(s); return r ? r.score : null; };
     for (const d of pn.days) {
