@@ -51,7 +51,11 @@
 
     <section class="panel rd-main fit-col" aria-label="Danh sách tin">
       <nav id="rd-cats" class="rd-cats" aria-label="Chuyên mục"></nav>
-      <p id="rd-summary" class="sg-summary dim">Đang tải…</p>
+      <div class="rd-bar">
+        <p id="rd-summary" class="sg-summary dim">Đang tải…</p>
+        <label class="rd-unread" title="Ẩn tin đã bấm đọc hoặc đã đánh dấu đọc"><input id="rd-unread" type="checkbox"> Chỉ tin chưa đọc</label>
+        <button id="rd-markall" type="button" class="btn btn-sm" title="Đánh dấu mọi tin đang lọc là đã đọc" hidden>Đã đọc hết</button>
+      </div>
       <div id="rd-scroll" class="rd-scroll fit-grow">
         <div id="rd-list" class="rd-list" aria-live="polite"></div>
         <button id="rd-more" type="button" class="btn btn-sm rd-more" hidden>Xem thêm</button>

@@ -7361,3 +7361,9 @@ html.srv-open, html.srv-open body { overflow: hidden; }
 .alw-panel .alw-lv .chip:hover { border-color: var(--accent); color: var(--accent); }
 .shell-bell-foot { margin: 8px 0 0 !important; padding-top: 8px; border-top: 1px solid var(--border); text-align: right; }
 .shell-bell-link { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: var(--fs-sm); text-decoration: underline; cursor: pointer; }
+
+/* Đọc báo: dòng tóm tắt + "Chỉ tin chưa đọc" + "Đã đọc hết" */
+.rd-bar { display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; }
+.rd-bar .sg-summary { flex: 1 1 200px; min-width: 0; }
+.rd-unread { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text-dim); cursor: pointer; white-space: nowrap; }
+.rd-unread[hidden] { display: none; }

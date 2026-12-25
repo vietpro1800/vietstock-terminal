@@ -28,7 +28,9 @@ VST.auth.guard().then(function (ctx) {
     token: 0,
     lastLoad: 0,
     saved: [],
+    lastHits: [],
     read: [],
+    unread: !!prefs.unread, // chỉ hiện tin chưa đọc
   };
   (function () {
     let m = {};
@@ -117,6 +119,15 @@ VST.auth.guard().then(function (ctx) {
     });
 
     $('rd-reload').addEventListener('click', function () { load(true); });
+    $('rd-unread').checked = state.unread;
+    $('rd-unread').addEventListener('change', function () { state.unread = this.checked; state.shown = rcfg.pageSize; savePrefs(); renderList(); });
+    $('rd-markall').addEventListener('click', function () {
+      const links = state.lastHits.filter((it) => state.read.indexOf(it.link) < 0).map((it) => it.link);
+      if (!links.length) return;
+      state.read = rd.markAllRead(state.read, links);
+      saveMine();
+      renderList();
+    });
     $('rd-more').addEventListener('click', function () { state.shown += rcfg.pageSize; renderList(); });
     $('notice-close').addEventListener('click', function () { $('notice').hidden = true; });
     // Ảnh bị báo chặn tải từ trang khác: bỏ ảnh, giữ tin.
@@ -254,11 +265,16 @@ VST.auth.guard().then(function (ctx) {
   function renderList() {
     const sources = new Set(rcfg.sources.filter((s) => !state.off.has(s.id)).map((s) => s.id));
     const isSaved = state.cat === 'saved';
-    const hits = isSaved ? rd.filter(state.saved, { q: state.q, alias: brandOf })
+    let hits = isSaved ? rd.filter(state.saved, { q: state.q, alias: brandOf })
       : rd.filter(state.items, Object.assign({ cat: state.cat, sources: sources, q: state.q, alias: brandOf }, watchOpts()));
+    const readSet = new Set(state.read);
+    const all = hits.length, unreadN = isSaved ? 0 : hits.filter((it) => !readSet.has(it.link)).length;
+    state.lastHits = isSaved ? [] : hits;
+    if (state.unread && !isSaved) hits = hits.filter((it) => !readSet.has(it.link));
     const page = hits.slice(0, state.shown);
     const savedSet = new Set(state.saved.map((x) => x.link));
-    const readSet = new Set(state.read);
+    $('rd-markall').hidden = isSaved || !unreadN;
+    $('rd-unread').parentNode.hidden = isSaved;
     $('rd-saved-n').textContent = state.saved.length ? state.saved.length : '';
 
     if (isSaved) {
@@ -268,8 +284,10 @@ VST.auth.guard().then(function (ctx) {
     } else if (!state.items.length) {
       $('rd-summary').textContent = state.loading ? 'Đang tải tin…' : 'Chưa có tin.';
     } else {
-      $('rd-summary').textContent = hits.length
-        ? hits.length + ' tin' + (state.cat !== 'all' ? ' mục ' + CAT_LABEL[state.cat] : '') + (state.q.trim() ? ' khớp “' + state.q.trim() + '”' : '')
+      $('rd-summary').textContent = state.unread && all && !hits.length ? 'Đã đọc hết ' + all + ' tin đang lọc.'
+        : hits.length
+        ? hits.length + (state.unread ? ' tin chưa đọc' : ' tin') + (state.cat !== 'all' ? ' mục ' + CAT_LABEL[state.cat] : '') + (state.q.trim() ? ' khớp “' + state.q.trim() + '”' : '') +
+          (!state.unread && unreadN < all ? ' (' + unreadN + ' chưa đọc)' : '')
         : state.cat === 'watch' && !state.q.trim() ? 'Chưa có tin nào nhắc tới mã trong danh mục theo dõi hoặc mã đang nắm.'
         : 'Không có tin phù hợp. Thử chuyên mục khác, bật thêm báo hoặc đổi từ khóa.';
     }
@@ -325,7 +343,7 @@ VST.auth.guard().then(function (ctx) {
   }
   function savePrefs() {
     try {
-      localStorage.setItem(STORE_KEY, JSON.stringify({ cat: state.cat, off: Array.from(state.off) }));
+      localStorage.setItem(STORE_KEY, JSON.stringify({ cat: state.cat, off: Array.from(state.off), unread: state.unread }));
     } catch (e) { /* bỏ qua */ }
   }
 });
