@@ -287,7 +287,7 @@
   }
 
   // Danh sách cho tab Hôm nay: buy (retest và brk, mã nên xem trước rồi tới mã để sau, trong mỗi nhóm điểm cao trước), watch (sát trần, base, near), chase (nổ mạnh nhất trước), t, scanned.
-  // rank(mã) (js/earnings.js): 0 nên xem trước, 1, 2 xem sau, xếp sau "để sau" và trước điểm.
+  // rank(mã) (js/earnings.js): 0 nên xem trước, số lớn xem sau, xếp sau "để sau" và trước điểm.
   // ceil(dòng, nến): true = sát trần, không mua được → chuyển sang theo dõi.
   function picks(pn, data, opts) {
     const o = Object.assign({ max: 10, maxWatch: 5, maxChase: 8 }, opts || {}), rows = [];
