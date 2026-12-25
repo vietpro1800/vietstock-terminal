@@ -7432,7 +7432,7 @@ html.srv-open, html.srv-open body { overflow: hidden; }
 .scan-runs { background: none; border: 1px solid var(--border); color: var(--text-dim); }
 .dly-seen { font-size: 11px; white-space: nowrap; }
 .dly-chase { margin: 0; }
-.dly-led-box { max-height: 300px; margin-top: var(--sp-2); overflow: auto; }
+.dly-led-box { max-height: min(300px, 22vh); margin-top: var(--sp-2); overflow: auto; }
 .dly-led-box td { white-space: nowrap; }
 #dly-led summary { overflow-wrap: anywhere; }
 .dly-sym { padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }

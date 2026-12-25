@@ -332,7 +332,7 @@
         if (busy[s] >= k || !b || k >= b.length || !(b[k].open > 0)) return;
         const gap = b[k].open / b[r.i].close - 1;
         if (r.kind === 'retest' && gap > GAP) return;
-        if (o.ceil && o.ceil(s, gap)) return;
+        if (o.ceil && o.ceil(s, gap, b[k].time)) return;
         const x = { symbol: s, sector: r.sector, kind: r.kind, t: r.time, open: true, soon: false, why: '', outT: 0 }; let j = k, end = -1;
         for (j = k + 1; j < b.length; j++) {
           if (Math.abs(b[j].close / b[j - 1].close - 1) > 0.25) return; // chia tách chưa điều chỉnh
