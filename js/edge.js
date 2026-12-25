@@ -149,7 +149,7 @@
 
   // Loại điểm mua của một dòng đã chấm:
   //   'retest' vượt đỉnh 20 phiên cách đây 1–5 phiên, nay lùi lại chưa quá 6%, điểm ≥ 80 (điểm mua chính);
-  //   'base'   vượt đỉnh ngay phiên này, phiên trước điểm ≥ 80 (nền êm rồi mới vượt);
+  //   'base'   vượt đỉnh ngay phiên này, phiên trước điểm ≥ 80 (theo dõi, chờ lùi lại);
   //   'near'   điểm ≥ 80, cách đỉnh 20 phiên ≤ 3%, chưa vượt (theo dõi);
   //   'chase'  nổ khối lượng vượt đỉnh nhưng phiên trước điểm < 50 (đừng đuổi); 'avoid' điểm < 10; null còn lại.
   function kindOf(r, opts) {
@@ -186,9 +186,16 @@
   const DECILES = [ // điểm 0–9, 10–19 … 90–100: % hơn mức chung sau 10 phiên [2014–2021, 2022–2026]
     [-1.55, -1.32], [-0.42, -0.53], [-0.04, -0.39], [0.08, -0.17], [0.35, 0.06], [0.32, 0.15], [0.39, 0.33], [0.38, 0.53], [0.37, 0.71], [0.59, 0.85]];
 
+  // Lãi thật mỗi lệnh (%) sau trượt giá 0,1%, phí và thuế, giữ 3 / 5 / 10 / 20 phiên rồi bán (tests/strategy-audit.html?mode=dip, chạy 25/12/2026): a = 2014–2021, b = 2022–12/2026.
+  const HOLD = { sessions: [3, 5, 10, 20], retest: { a: [-0.09, 0.06, 0.98, 2.11], b: [-0.65, -0.56, -0.32, -0.37] }, base: { a: [-0.30, 0.00, 0.91, 2.14], b: [-0.95, -0.94, -0.57, -0.78] } };
+  // Phép thử không nhìn trước (mode=wf): mỗi năm 2018–2026 chỉ học trọng số và luật từ các năm trước. ex / net = hơn mức chung / lãi thật sau phí từ 2022 sau 10 phiên.
+  const WALK = { years: 9, hit: 9, ex: 0.93, net: -0.68 };
+  // Mở cửa phiên sau cao hơn giá đóng cửa phiên báo quá mức này thì phần lợi thế đã mất (mode=short, nhóm 7: từ 0,5% trở lên chỉ hơn mức chung 7/13 năm, từ 1,5% còn 4/13).
+  const GAP = 0.005;
+
   const KINDS = {
     retest: { label: 'Kiểm lại sau vượt đỉnh', short: 'Kiểm lại', desc: 'Mã êm và gần đỉnh hơn số đông (điểm từ 80), vừa vượt đỉnh 20 phiên cách đây 1 đến 5 phiên, nay giá lùi lại chưa quá 6% dưới đỉnh. Người mua đuổi đã chốt bớt, giá chưa gãy.' },
-    base: { label: 'Vượt đỉnh từ nền êm', short: 'Vượt đỉnh', desc: 'Giá đóng cửa vượt đỉnh 20 phiên, và ngay phiên trước đó mã đã êm, sát đỉnh (điểm từ 80). Hay rung 3 đến 5 phiên đầu rồi mới đi.' },
+    base: { label: 'Vừa vượt đỉnh, chờ lùi lại', short: 'Vừa vượt đỉnh', desc: 'Giá đóng cửa vượt đỉnh 20 phiên, và ngay phiên trước đó mã đã êm, sát đỉnh (điểm từ 80). Đo từ 2014, mua ngay lúc này kém hơn hẳn chờ giá lùi lại trong 1 đến 5 phiên sau.' },
     near: { label: 'Sát đỉnh, chờ vượt', short: 'Sát đỉnh', desc: 'Mã êm, điểm từ 80, giá cách đỉnh 20 phiên không quá 3% nhưng chưa vượt.' },
     chase: { label: 'Đừng đuổi', short: 'Đừng đuổi', desc: 'Nổ khối lượng vượt đỉnh nhưng trước đó mã biến động mạnh hoặc còn xa đỉnh 1 năm (điểm phiên trước dưới 50).' },
     avoid: { label: 'Nhóm kém nhất', short: 'Nên tránh', desc: 'Điểm dưới 10: xa đỉnh, dao động mạnh, khối lượng thất thường.' },
@@ -211,6 +218,9 @@
     return out;
   }
 
+  // Chỉ 'retest' là điểm mua; 'base' (vừa vượt đỉnh) chuyển sang theo dõi từ 25/12/2026 vì giữ 3 đến 20 phiên đều kém 'retest' từ 2022.
+  function isBuy(kind) { return kind === 'retest'; }
+
   // Dòng của phiên mới nhất cho từng mã. waiting(mã, nến, t): mã đang nghỉ chuyển sàn vẫn lấy phiên cuối của nó.
   function latest(pn, data, waiting) {
     const d = pn.days[pn.days.length - 1], out = new Map(pn.at.get(d) || []);
@@ -223,21 +233,21 @@
     return out;
   }
 
-  // Danh sách cho tab Hôm nay: buy (retest rồi base, điểm cao trước), watch (near), chase (nổ mạnh nhất trước), t, scanned.
+  // Danh sách cho tab Hôm nay: buy (retest, điểm cao trước), watch (sát trần, base, near), chase (nổ mạnh nhất trước), t, scanned.
   // ceil(dòng, nến): true = sát trần, không mua được → chuyển sang theo dõi.
   function picks(pn, data, opts) {
     const o = Object.assign({ max: 10, maxWatch: 5, maxChase: 8 }, opts || {}), rows = [];
     latest(pn, data, o.waiting).forEach(function (r) { rows.push(r); });
-    const order = { retest: 0, base: 1 };
-    const cmp = function (a, b) { return (order[a.kind] || 0) - (order[b.kind] || 0) || b.score - a.score || b.f.avgValue - a.f.avgValue || (a.symbol < b.symbol ? -1 : 1); };
+    const cmp = function (a, b) { return b.score - a.score || b.f.avgValue - a.f.avgValue || (a.symbol < b.symbol ? -1 : 1); };
     const isCeil = function (r) { return !!o.ceil && o.ceil(r, data.bars[r.symbol]); };
-    const buyAll = rows.filter(function (r) { return r.kind === 'retest' || r.kind === 'base'; });
+    const buyAll = rows.filter(function (r) { return isBuy(r.kind); });
+    const base = rows.filter(function (r) { return r.kind === 'base'; }).sort(cmp);
     const stuck = buyAll.filter(isCeil), buy = buyAll.filter(function (r) { return stuck.indexOf(r) < 0; }).sort(cmp);
     const near = rows.filter(function (r) { return r.kind === 'near'; }).sort(function (a, b) { return b.score - a.score || b.f.avgValue - a.f.avgValue; });
     const chase = rows.filter(function (r) { return r.kind === 'chase'; }).sort(function (a, b) { return b.f.vr1 - a.f.vr1; });
     let t = 0; rows.forEach(function (r) { if (r.time > t) t = r.time; });
-    return { t: t, scanned: rows.length, buy: buy.slice(0, o.max), buyTotal: buy.length, watch: stuck.sort(cmp).map(function (r) { return Object.assign({ stuck: true }, r); }).concat(near).slice(0, o.maxWatch),
-      watchTotal: near.length + stuck.length, chase: chase.slice(0, o.maxChase), chaseTotal: chase.length };
+    return { t: t, scanned: rows.length, buy: buy.slice(0, o.max), buyTotal: buy.length, watch: stuck.sort(cmp).map(function (r) { return Object.assign({ stuck: true }, r); }).concat(base, near).slice(0, o.maxWatch),
+      watchTotal: near.length + base.length + stuck.length, chase: chase.slice(0, o.maxChase), chaseTotal: chase.length };
   }
 
   // Các phiên gần đây trong dữ liệu vừa tải: mua giá mở cửa phiên sau, giữ h phiên, so với trung bình mọi mã đủ điều kiện cùng ngày (chưa trừ phí).
@@ -267,6 +277,25 @@
     return (m >= 0 ? 'hơn' : 'kém') + ' mức chung ' + f1(m) + '% sau 10 phiên, hơn ở ' + x.years + '/' + FACT_YEARS + ' năm' + (x.weak ? ', chưa đủ chắc' : '');
   }
 
+  // Lãi thật theo số phiên giữ: "giữ 3 phiên −0,1% | −0,7%, …" → [{ n, a, b }] để trang tự trình bày.
+  function holdRows(id) { const x = HOLD[id]; return x ? HOLD.sessions.map(function (n, i) { return { n: n, a: x.a[i], b: x.b[i] }; }) : []; }
+
+  // Điểm mua của phiên liền trước, xem giá mở cửa phiên cuối: { t, ok: [{ symbol, gap, now, score }], skip: [...] } (skip = mở cửa cao quá GAP). null khi phiên trước không có mã nào.
+  function openCheck(pn, data) {
+    const n = pn.days.length; if (n < 2) return null;
+    const out = { t: 0, ok: [], skip: [] };
+    pn.at.get(pn.days[n - 2]).forEach(function (r) {
+      const b = data.bars[r.symbol], k = r.i + 1;
+      if (!isBuy(r.kind) || !b || k !== b.length - 1 || !(b[k].open > 0)) return;
+      out.t = Math.max(out.t, r.time);
+      const x = { symbol: r.symbol, score: r.score, gap: b[k].open / b[r.i].close - 1, now: b[k].close / b[k].open - 1 };
+      (x.gap > GAP ? out.skip : out.ok).push(x);
+    });
+    const cmp = function (a, b) { return b.score - a.score; }; out.ok.sort(cmp); out.skip.sort(cmp);
+    return out.t ? out : null;
+  }
+
   VST.edge = { WEIGHTS: WEIGHTS, PARTS: PARTS, RULE: RULE, FACTS: FACTS, FACT_YEARS: FACT_YEARS, DECILES: DECILES, KINDS: KINDS, series: series, rankOf: rankOf, scoreRows: scoreRows,
-    panel: panel, kindOf: kindOf, vnDay: vnDay, reasons: reasons, latest: latest, picks: picks, recent: recent, factText: factText };
+    panel: panel, kindOf: kindOf, vnDay: vnDay, reasons: reasons, latest: latest, picks: picks, recent: recent, factText: factText,
+    HOLD: HOLD, WALK: WALK, GAP: GAP, isBuy: isBuy, holdRows: holdRows, openCheck: openCheck };
 })(typeof window !== 'undefined' ? window : globalThis);

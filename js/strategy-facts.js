@@ -70,7 +70,7 @@
   const Y1 = { relStrength: 5, marketFilter: 5 };
 
   const VERDICTS = {
-    edge: { label: 'Còn lợi thế', cls: 'up', desc: 'Hơn mức chung rõ ở cả hai giai đoạn và vẫn lãi sau phí từ 2022.' },
+    edge: { label: 'Tốt nhất khi đo lại', cls: 'up', desc: 'Hơn mức chung ở cả hai giai đoạn và có lãi sau phí từ 2022 trong phép thử. Luật này chọn sau khi đã xem chính dữ liệu đó, nên lợi thế thật về sau có thể nhỏ hơn.' },
     unsure: { label: 'Chưa đủ chắc', cls: 'ref', desc: 'Hơn mức chung ở cả hai giai đoạn nhưng chênh lệch nhỏ hoặc chưa đủ lệnh để tin.' },
     faded: { label: 'Đã mất lợi thế', cls: 'ref', desc: 'Giai đoạn 2014 đến 2021 hơn mức chung rõ, từ 2022 không còn.' },
     none: { label: 'Không có lợi thế', cls: 'down', desc: 'Mua theo chiến lược này không hơn việc mua đều cả rổ trong cùng thời gian.' },

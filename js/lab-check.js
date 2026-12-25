@@ -42,7 +42,7 @@
       '<div class="form-field"><span>Đang có điểm mua</span><div class="lab-chips" data-r="buys"><span class="dim">Đang tải…</span></div></div>' +
       '<details class="lab-details"><summary>Cách đọc</summary><ul><li><b>Điểm 0–100</b> so mã với mọi mã giao dịch từ 5 tỷ đồng mỗi phiên trong cùng ngày: 80 là hơn 80% số mã. Bốn phần: Sát đỉnh, Êm, Chưa nóng, Đà tăng.</li>' +
         '<li>Điểm và điểm mua giống tab Hôm nay của Quant, đã đo trên giá thật của 869 mã từ 2014.</li><li><b>Hơn mức chung</b> là so với trung bình mọi mã cùng ngày. Khi cả thị trường giảm, mã hơn mức chung vẫn có thể lỗ.</li>' +
-        '<li>Một vòng mua bán tốn khoảng 0,6%, nên lợi thế này cần giữ từ 10 phiên trở lên mới bù đủ phí.</li></ul></details></div><div class="lab-main fit-pane" data-r="out"></div>';
+        '<li>Một vòng mua bán tốn khoảng 0,6%, nên giữ 3 đến 5 phiên thường chưa bù đủ phí. Từ 2022 lãi thật trung bình của điểm mua vẫn quanh hoặc dưới hòa vốn.</li></ul></details></div><div class="lab-main fit-pane" data-r="out"></div>';
     const q = function (r) { return pane.querySelector('[data-r="' + r + '"]'); }, out = q('out');
     env.symbolBox(pane.querySelector('form.lab-add'), function (s) {
       if (!stock(s)) { env.notice('Công cụ này chỉ chấm cổ phiếu Việt Nam.'); return; }
@@ -99,17 +99,23 @@
           '<div class="lab-head" style="margin-top:12px"><h2>Chiến lược đang nói gì</h2></div><div class="table-scroll"><table class="lab-table"><thead><tr><th>Chiến lược</th><th class="txt">Trạng thái</th><th>So mức chung từ 2022</th></tr></thead><tbody>' + r.strategies.map(function (x) {
             const t = T.get(x.id);
             return '<tr' + (x.on ? ' class="hl"' : '') + '><td title="' + esc(T.text(x.id)) + '">' + esc(x.name) + '<br><small class="' + t.cls + '">' + esc(t.label) + '</small></td><td class="txt">' + (x.on ? (x.ago === 0 ? '<b class="up">Vừa báo mua</b>' : '<b class="up">Đang giữ</b><br><small class="dim">báo mua ' + x.ago + ' phiên trước</small>') : '<span class="dim">Không giữ</span>') + '</td><td class="' + F.cls(t.b.ex) + '">' + F.signed(t.b.ex / 100, 1) + ' mỗi lệnh</td></tr>'; }).join('') + '</tbody></table></div></div></div>' +
-        '<div class="panel lab-card" data-r="own" hidden></div>' +
+        (E.holdRows(f.kind).length ? holdCard(f.kind) : '') + '<div class="panel lab-card" data-r="own" hidden></div>' +
         (r.peers.length ? '<div class="panel lab-card"><div class="lab-head"><h2>Cùng nhóm ' + esc(f.sector || X.sectorOf(s)) + '</h2></div>' + rowsHtml(r.peers.slice(0, 6).concat(f).sort(function (a, c) { return c.score - a.score; }), m, s) + '</div>' : '');
       const go = q('chart'); if (go) go.addEventListener('click', function () { VST.nav.open('dashboard.html?symbol=' + encodeURIComponent(s)); });
       const h = r.history, days = m.pn.days, dm = function (i) { return days[i] == null ? '' : S.fmtDay(days[i]).slice(0, 5); };
-      if (h.length > 1) C.lines(q('hist'), { series: [{ name: 'Điểm', color: 'var(--lab-c1)', w: 2, pts: h.map(function (x) { return [x[0], x[1]]; }) }, { name: 'Có điểm mua', color: 'var(--up)', w: 0.01, dots: true, noTip: true, pts: h.filter(function (x) { return x[2] === 'retest' || x[2] === 'base'; }).map(function (x) { return [x[0], x[1]]; }) }], hlines: [{ y: E.RULE.top, label: '80', color: 'var(--ref)' }], label: 'Điểm từng phiên', min: 0, max: 100, h: 190,
+      if (h.length > 1) C.lines(q('hist'), { series: [{ name: 'Điểm', color: 'var(--lab-c1)', w: 2, pts: h.map(function (x) { return [x[0], x[1]]; }) }, { name: 'Có điểm mua', color: 'var(--up)', w: 0.01, dots: true, noTip: true, pts: h.filter(function (x) { return E.isBuy(x[2]); }).map(function (x) { return [x[0], x[1]]; }) }], hlines: [{ y: E.RULE.top, label: '80', color: 'var(--ref)' }], label: 'Điểm từng phiên', min: 0, max: 100, h: 190,
         xTicks: function (a, c, n) { const t = [], k = Math.max(5, Math.ceil((c - a) / Math.max(2, n))); for (let i = c; i >= a; i -= k) t.unshift({ x: i, label: dm(i) }); return t; }, xFmt: dm, yFmt: function (v) { return String(Math.round(v)); }, tipX: function (i) { const k = h.find(function (x) { return x[0] === i; }); return (days[i] == null ? '' : S.fmtDay(days[i])) + (k && k[2] ? ' · ' + E.KINDS[k[2]].label : ''); } });
       else q('hist').innerHTML = '<p class="state-msg is-empty">Mã chưa đủ thanh khoản trong ' + SESS + ' phiên qua.</p>';
       own(s, token);
     }
 
-    // Hai chiến lược còn lợi thế trên chính mã này, từ khi có dữ liệu.
+    // Lãi thật mỗi lệnh theo số phiên giữ, đo trên cả thị trường.
+    function holdCard(kind) {
+      const l = E.holdRows(kind), c = function (v) { return '<td class="' + (v > 0.05 ? 'up' : v < -0.05 ? 'down' : '') + '">' + F.signed(v / 100, 1) + '</td>'; };
+      return '<div class="panel lab-card"><div class="lab-head"><h2>Mua điểm này thì giữ bao lâu?</h2></div><div class="table-scroll"><table class="lab-table"><thead><tr><th>Lãi TB mỗi lệnh sau phí</th>' + l.map(function (r) { return '<th>' + r.n + ' phiên</th>'; }).join('') + '</tr></thead><tbody><tr><td>2014–2021</td>' + l.map(function (r) { return c(r.a); }).join('') + '</tr><tr><td>2022–2026</td>' + l.map(function (r) { return c(r.b); }).join('') + '</tr></tbody></table></div><p class="lab-note">Đo trên mọi mã đủ thanh khoản, mua giá mở cửa phiên sau, đã trừ trượt giá, phí, thuế. Giữ 3 đến 5 phiên chưa bù được phí. Từ 2022 trung bình cũng chưa có lãi, dù điểm mua này hơn mức chung của thị trường.</p></div>';
+    }
+
+    // Hai chiến lược tốt nhất khi đo lại trên chính mã này, từ khi có dữ liệu.
     async function own(s, token) {
       let bars; try { bars = await env.data.load(s, 0); } catch (e) { return; }
       const el = q('own'); if (token !== st.token || !el) return;
@@ -125,8 +131,8 @@
       const COL = [['score', 'Điểm'], ['near', 'Sát đỉnh'], ['calm', 'Êm'], ['cool', 'Chưa nóng'], ['trend', 'Đà tăng']], sortable = !cur;
       return '<div class="table-scroll"><table class="lab-table lab-ck-table"><thead><tr><th>Mã</th><th class="txt">Trạng thái</th>' + COL.map(function (c) { return '<th' + (sortable ? ' data-sort="' + c[0] + '" class="lab-ck-sort' + (st.sort === c[0] ? ' on' : '') + '"' : '') + '>' + c[1] + (sortable && st.sort === c[0] ? ' ↓' : '') + '</th>'; }).join('') + '<th>% phiên</th><th>Dao động ngày</th><th>GTGD TB</th></tr></thead><tbody>' +
         rows.map(function (r) {
-          const f = r.f, k = r.kind, buy = k === 'retest' || k === 'base', cell = function (v) { return '<td class="' + (v >= 80 ? 'up' : v < 20 ? 'down' : '') + '">' + v + '</td>'; };
-          return '<tr data-s="' + r.symbol + '" tabindex="0" class="lab-ck-row' + (r.symbol === cur ? ' hl' : '') + '"><td><b>' + r.symbol + '</b></td><td class="txt">' + (r.thin ? '<span class="dim">Thanh khoản thấp</span>' : buy ? '<b class="up">Điểm mua · ' + E.KINDS[k].short + '</b>' : k === 'near' ? 'Chờ vượt đỉnh' : k === 'chase' ? '<span class="down">Đừng đuổi</span>' : k === 'avoid' ? '<span class="down">Nên tránh</span>' : '<span class="dim" title="' + esc(P.whyNot(r)) + '">Chưa có</span>') + '</td>' +
+          const f = r.f, k = r.kind, buy = E.isBuy(k), cell = function (v) { return '<td class="' + (v >= 80 ? 'up' : v < 20 ? 'down' : '') + '">' + v + '</td>'; };
+          return '<tr data-s="' + r.symbol + '" tabindex="0" class="lab-ck-row' + (r.symbol === cur ? ' hl' : '') + '"><td><b>' + r.symbol + '</b></td><td class="txt">' + (r.thin ? '<span class="dim">Thanh khoản thấp</span>' : buy ? '<b class="up">Điểm mua · ' + E.KINDS[k].short + '</b>' : k === 'base' ? 'Vừa vượt đỉnh' : k === 'near' ? 'Chờ vượt đỉnh' : k === 'chase' ? '<span class="down">Đừng đuổi</span>' : k === 'avoid' ? '<span class="down">Nên tránh</span>' : '<span class="dim" title="' + esc(P.whyNot(r)) + '">Chưa có</span>') + '</td>' +
             '<td><b>' + r.score + '</b></td>' + E.PARTS.map(function (p) { return cell(r.parts[p.id]); }).join('') + '<td class="' + F.cls(f.r1) + '">' + F.signed(f.r1, 1) + '</td><td>' + F.pct(f.atr, 1) + '</td><td>' + F.num(f.avgValue / 1e9, f.avgValue < 1e10 ? 1 : 0) + ' tỷ</td></tr>'; }).join('') + '</tbody></table></div>';
     }
     function table(m, list) {
@@ -137,7 +143,7 @@
       rows.sort(function (a, b) { return val(b) - val(a) || b.score - a.score; });
       const name = st.mode === 'watch' ? 'Danh mục theo dõi' : st.mode === 'held' ? 'Mã đang nắm' : 'Cả thị trường', n = function (fn) { return rows.filter(fn).length; };
       const low = rows.filter(function (r) { return r.score < 20; }).map(function (r) { return r.symbol; });
-      out.innerHTML = '<div class="panel lab-card"><div class="lab-title"><h2>' + name + '</h2><span>' + rows.length + ' mã</span></div>' + (rows.length ? '<p class="lab-lead">' + n(function (r) { return r.kind === 'retest' || r.kind === 'base'; }) + ' mã có điểm mua, ' + n(function (r) { return r.score >= 80; }) + ' mã điểm từ 80, ' + low.length + ' mã điểm dưới 20' +
+      out.innerHTML = '<div class="panel lab-card"><div class="lab-title"><h2>' + name + '</h2><span>' + rows.length + ' mã</span></div>' + (rows.length ? '<p class="lab-lead">' + n(function (r) { return E.isBuy(r.kind); }) + ' mã có điểm mua, ' + n(function (r) { return r.score >= 80; }) + ' mã điểm từ 80, ' + low.length + ' mã điểm dưới 20' +
           (st.mode !== 'all' && low.length ? ' (' + low.slice(0, 8).join(', ') + '). Khi đo từ 2014, nhóm dưới 20 kém mức chung khoảng 1% sau 10 phiên' : '') + '. Bấm mã để xem chi tiết, bấm tên cột để xếp lại.</p>' + rowsHtml(rows, m, null) + (miss.length ? '<p class="lab-note">Chưa chấm được: ' + miss.join(', ') + ' (thiếu dữ liệu giá).</p>' : '')
         : '<p class="state-msg is-empty">' + (st.mode === 'held' ? 'Nhật ký lệnh chưa có mã nào đang nắm.' : 'Danh mục theo dõi đang trống.') + '</p>') + '</div>';
     }
