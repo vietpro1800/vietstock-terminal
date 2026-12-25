@@ -91,6 +91,9 @@ VST.auth.guard().then(function (ctx) {
     canOpen: VST.auth.canOpen(ctx.profile, 'heatmap') }) : null;
   const group = cfg.priceboard.groups.find((g) => g.id === ocfg.group) || cfg.priceboard.groups[0];
   let watchlist = loadWatchlist();
+  // Trạng thái thẻ nhỏ trong lời chào (mã đang nắm, danh mục theo dõi): khai báo sớm vì renderHero chạy ngay khi mở trang.
+  const held = { busy: false, at: 0, px: {} };
+  const wsum = { busy: false, at: 0, key: '', px: {} };
   // Danh mục sửa ở trang khác (Bảng giá, Đồ thị kỹ thuật…): lượt làm mới sau dùng danh sách mới cho Radar và giá realtime.
   if (VST.watchStore) window.addEventListener('storage', function (e) { if (e.key === VST.watchStore.KEY) watchlist = loadWatchlist(); });
   const strategies = loadStrategies();
@@ -208,6 +211,7 @@ VST.auth.guard().then(function (ctx) {
     .map((s) => '<option value="' + esc(s) + '">').join('');
   // Danh sách tên công ty (cho tìm theo tên) tải khi bấm vào ô tìm lần đầu.
   $('ov-search-input').addEventListener('focus', function () { if (VST.companyNames) VST.companyNames.load().catch(function () {}); }, { once: true });
+  if ($('ov-wsum')) $('ov-wsum').addEventListener('click', function () { if (VST.nav) VST.nav.open('priceboard.html?group=mine'); else location.href = 'priceboard.html?group=mine'; });
   if ($('ov-held')) $('ov-held').addEventListener('click', function () { if (VST.nav) VST.nav.open('priceboard.html?group=held'); else location.href = 'priceboard.html?group=held'; });
   $('ov-search').addEventListener('submit', function (e) {
     e.preventDefault();
@@ -392,11 +396,41 @@ VST.auth.guard().then(function (ctx) {
     el.className = 'ov-session ' + s.id;
     el.lastElementChild.textContent = s.label;
     renderHeld();
+    renderWatchSum();
   }
 
   // Thẻ nhỏ trong lời chào: các mã đang nắm theo Nhật ký lệnh. Giá lấy từ nến ngày (phiên gần nhất so với phiên trước),
   // tải lại mỗi 2 phút trong giờ giao dịch. Lãi lỗ hôm nay = chênh giá × khối lượng; tạm tính đã trừ phí, thuế như trang Nhật ký.
-  const held = { busy: false, at: 0, px: {} };
+  // Tóm tắt Danh mục theo dõi (tối đa 30 cổ phiếu VN đầu danh mục), nến ngày như thẻ mã đang nắm.
+  async function renderWatchSum() {
+    const el = $('ov-wsum');
+    if (!el || !VST.watchStore) return;
+    const list = VST.watchStore.vnOnly(VST.watchStore.list(), VST.universe && VST.universe.info).slice(0, 30);
+    if (!list.length) { el.hidden = true; return; }
+    const key = list.join(',');
+    if (!wsum.busy && (key !== wsum.key || !wsum.at || (Date.now() - wsum.at > 120000 && ov.session(Date.now()).live))) {
+      wsum.busy = true;
+      try {
+        const res = await source.getHistoryBatch(list, { label: 'Ngày', resolution: 'D', days: 14 });
+        list.forEach((s) => { const b = res[s] && res[s].bars; if (b && b.length > 1) wsum.px[s] = b[b.length - 1].close / b[b.length - 2].close - 1; });
+        wsum.at = Date.now(); wsum.key = key;
+      } catch (e) { /* giữ số cũ */ }
+      wsum.busy = false;
+    }
+    const rows = list.filter((s) => wsum.px[s] != null).map((s) => ({ s: s, p: wsum.px[s] }));
+    const up = rows.filter((r) => r.p > 0.0005).length, dn = rows.filter((r) => r.p < -0.0005).length;
+    const pc = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v * 100).toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%';
+    const cl = (v) => (v > 0.0005 ? 'up' : v < -0.0005 ? 'down' : 'ref');
+    rows.sort((a, b) => b.p - a.p);
+    const best = rows[0], worst = rows[rows.length - 1];
+    el.innerHTML = '<span class="ov-held-t">Danh mục theo dõi ' + list.length + ' mã</span>' + (rows.length
+      ? '<span class="ov-held-v"><b class="up">' + up + ' tăng</b> · <b class="down">' + dn + ' giảm</b>' +
+        (rows.length > 1 ? ' · ' + best.s + ' <b class="' + cl(best.p) + '">' + pc(best.p) + '</b>, ' + worst.s + ' <b class="' + cl(worst.p) + '">' + pc(worst.p) + '</b>' : '') + '</span>'
+      : '<span class="ov-held-v dim">Đang tải giá…</span>');
+    el.title = 'Phiên gần nhất so với phiên trước' + (list.length >= 30 ? ', 30 mã đầu danh mục' : '') + '. Bấm để xem trên Bảng giá.';
+    el.hidden = false;
+  }
+  if (VST.watchStore) window.addEventListener('storage', function (e) { if (e.key === VST.watchStore.KEY) renderWatchSum(); });
   if (VST.journalHolds) VST.journalHolds.onChange(function () { held.at = 0; renderHeld(); });
   async function renderHeld() {
     const el = $('ov-held'), JH = VST.journalHolds, m = JH && JH.get();
