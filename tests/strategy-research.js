@@ -594,7 +594,7 @@
     });
   };
   // Chiến lược đứng đầu 3 năm qua có tốt tiếp ở năm sau không (bảng Xếp hạng chiến lược): theo từng mã và cho cả rổ.
-  // Mỗi năm Y: xếp chiến lược theo lãi gộp các lệnh của [Y−3, Y), rồi xem các lệnh của năm Y so với trung bình mọi chiến lược trên chính mã đó.
+  // Mỗi năm Y: xếp chiến lược theo lãi gộp các lệnh của [Y−3, Y), chỉ tính lệnh đã bán trước năm Y, rồi xem các lệnh của năm Y so với trung bình mọi chiến lược trên chính mã đó.
   M.persist = async function (P, opts, log, tick) {
     const bt = VST.backtest, ids = Object.keys(bt.STRATEGIES).filter((id) => !bt.STRATEGIES[id].derivativeOnly), year = (t) => new Date(t * 1000).getUTCFullYear();
     const all = {}, top = { 1: {}, 3: {}, 5: {}, last: {} }, quint = [[], [], [], [], []]; let nx = 0, same = 0, cases = 0;
@@ -603,12 +603,12 @@
       const x = P.S[s], tr = {};
       ids.forEach((id) => {
         const st = bt.STRATEGIES[id]; let sig; try { sig = st.signals(x.bars, bt.defaultParams(id), { index: P.index }); } catch (e) { return; }
-        const by = {}; A.tradesOf(P, x, sig, null, opts.from).forEach((t) => { if (t.alpha != null) put(by, year(t.t), t); }); tr[id] = by;
+        const by = {}; A.tradesOf(P, x, sig, null, opts.from).forEach((t) => { if (t.alpha != null) { t.y2 = year(x.bars[t.m].time); t.s = s; put(by, year(t.t), t); } }); tr[id] = by;
         Object.keys(by).forEach((y) => { const o = all[y] = all[y] || {}; (o[id] = o[id] || []).push.apply(o[id], by[y]); });
       });
       for (let y = 2017; y <= 2026; y++) {
         const l = Object.keys(tr).map((id) => {
-          const p = [1, 2, 3].reduce((a, k) => a.concat(tr[id][y - k] || []), []); if (p.length < 3) return null;
+          const p = [1, 2, 3].reduce((a, k) => a.concat(tr[id][y - k] || []), []).filter((t) => t.y2 < y); if (p.length < 3) return null;
           const n = tr[id][y] || []; return { id: id, past: p.reduce((a, t) => a * (1 + t.ret), 1), next: n.length ? mean(n.map((t) => t.alpha)) : null, net: n.length ? mean(n.map((t) => t.ret)) : null };
         }).filter(Boolean).sort((a, b) => b.past - a.past);
         const ok = l.filter((r) => r.next != null); if (l.length < 15 || ok.length < 10) continue;
@@ -625,16 +625,19 @@
     Object.keys(top).forEach((k) => { const ys = Object.keys(top[k]), f = (i) => ys.map((y) => mean(top[k][y].map((v) => v[i]))), a = [].concat.apply([], ys.map((y) => top[k][y]));
       log((k === 'last' ? '5 cuối bảng' : 'đầu bảng ' + k) + ' | ' + a.length + ' ' + pc(mean(a.map((v) => v[0]))) + ' t' + f1(A.tstat(f(0))) + ' ' + pc(mean(a.map((v) => v[1]))) + ' ' + pc(mean(a.map((v) => v[2]))) + ' | ' + ys.map((y, i) => y.slice(2) + ':' + pc(f(0)[i])).join(' ')); });
     log('chia 5 nhóm theo hạng 3 năm qua (hạng cao trước): ' + quint.map((q) => pc(mean(q.map((v) => v[0]))) + '/' + pc(mean(q.map((v) => v[1])))).join(' '));
-    log('cả rổ: xếp chiến lược theo mức hơn rổ mỗi lệnh 3 năm trước, năm sau so với trung bình mọi chiến lược');
-    const cors = [], b5 = [], w5 = [];
-    for (let y = 2017; y <= 2026; y++) {
-      const l = ids.map((id) => { const p = [1, 2, 3].reduce((a, k) => a.concat((all[y - k] || {})[id] || []), []), n = (all[y] || {})[id] || []; return p.length >= 60 && n.length >= 10 ? { id: id, p: mean(p.map((t) => t.alpha)), n: mean(n.map((t) => t.alpha)) } : null; }).filter(Boolean).sort((a, b) => b.p - a.p);
-      if (l.length < 15) continue;
-      const m = mean(l.map((r) => r.n)), rn = l.slice().sort((a, b) => b.n - a.n), N = l.length, c = 1 - 6 * l.reduce((a, r, i) => { const d = i - rn.indexOf(r); return a + d * d; }, 0) / (N * (N * N - 1));
-      const h = mean(l.slice(0, 5).map((r) => r.n)) - m, z = mean(l.slice(-5).map((r) => r.n)) - m; cors.push(c); b5.push(h); w5.push(z);
-      log(y + ' | tương quan hạng ' + f1(c, 2) + ' | 5 đầu ' + pc(h) + ', 5 cuối ' + pc(z) + ' | ' + l.slice(0, 5).map((r) => r.id).join(', '));
-    }
-    log('trung bình | tương quan hạng ' + f1(mean(cors), 2) + ' t' + f1(A.tstat(cors)) + ' | 5 đầu ' + pc(mean(b5)) + ' t' + f1(A.tstat(b5)) + ', 5 cuối ' + pc(mean(w5)) + ' t' + f1(A.tstat(w5)));
+    const g30 = ((VST.config.priceboard || {}).groups || []).find((g) => g.id === 'VN30'), v30 = new Set(g30 ? g30.symbols : []);
+    [['cả rổ', () => true, 60, 10], ['VN30 hiện tại', (t) => v30.has(t.s), 20, 5]].forEach(([name, use, np, nn]) => {
+      log(name + ': xếp chiến lược theo mức hơn rổ mỗi lệnh 3 năm trước, năm sau so với trung bình mọi chiến lược');
+      const cors = [], b5 = [], w5 = [];
+      for (let y = 2017; y <= 2026; y++) {
+        const l = ids.map((id) => { const p = [1, 2, 3].reduce((a, k) => a.concat((all[y - k] || {})[id] || []), []).filter((t) => t.y2 < y && use(t)), n = ((all[y] || {})[id] || []).filter(use); return p.length >= np && n.length >= nn ? { id: id, p: mean(p.map((t) => t.alpha)), n: mean(n.map((t) => t.alpha)) } : null; }).filter(Boolean).sort((a, b) => b.p - a.p);
+        if (l.length < 15) continue;
+        const m = mean(l.map((r) => r.n)), rn = l.slice().sort((a, b) => b.n - a.n), N = l.length, c = 1 - 6 * l.reduce((a, r, i) => { const d = i - rn.indexOf(r); return a + d * d; }, 0) / (N * (N * N - 1));
+        const h = mean(l.slice(0, 5).map((r) => r.n)) - m, z = mean(l.slice(-5).map((r) => r.n)) - m; cors.push(c); b5.push(h); w5.push(z);
+        log(y + ' | ' + N + ' chiến lược, tương quan hạng ' + f1(c, 2) + ' | 5 đầu ' + pc(h) + ', 5 cuối ' + pc(z) + ' | ' + l.slice(0, 5).map((r) => r.id).join(', '));
+      }
+      if (cors.length) log('trung bình | tương quan hạng ' + f1(mean(cors), 2) + ' t' + f1(A.tstat(cors)) + ' | 5 đầu ' + pc(mean(b5)) + ' t' + f1(A.tstat(b5)) + ', 5 cuối ' + pc(mean(w5)) + ' t' + f1(A.tstat(w5)));
+    });
   };
   A.scoreOf = scoreOf;
 })(typeof window !== 'undefined' ? window : globalThis);
