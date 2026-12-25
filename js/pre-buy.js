@@ -56,7 +56,8 @@
   // Vì sao mã chưa có điểm mua ('' khi đang có).
   function whyNot(r) {
     const R = E.RULE, f = r.f, lo = [];
-    if (r.kind === 'retest' || r.kind === 'base') return '';
+    if (r.kind === 'retest') return '';
+    if (r.kind === 'base') return 'vừa vượt đỉnh 20 phiên. Đo từ 2014, chờ giá lùi lại trong 1 đến 5 phiên sau tốt hơn mua ngay.';
     if (r.kind === 'near') return 'điểm đã đủ, còn cách đỉnh 20 phiên ' + pc(-f.brk20) + ', chờ đóng cửa vượt đỉnh.';
     if (f.brk20 > 0) return 'đang vượt đỉnh 20 phiên nhưng phiên trước điểm chỉ ' + (r.prev == null ? 'chưa có' : r.prev) + ', cần từ ' + R.top + '. Nếu điểm giữ từ ' + R.top + ' thì phiên sau thành điểm mua kiểm lại.';
     if (r.score < R.top) {
@@ -67,7 +68,7 @@
     return 'điểm đã đủ nhưng giá còn cách đỉnh 20 phiên ' + pc(-f.brk20) + (f.sb < 250 ? ', lần vượt đỉnh gần nhất đã ' + f.sb + ' phiên trước' : '') + '.';
   }
 
-  const KIND_HEAD = { retest: ['Đang có điểm mua', 'up'], base: ['Đang có điểm mua', 'up'], near: ['Chưa có điểm mua, đang chờ vượt đỉnh', 'ref'], chase: ['Đừng đuổi', 'down'], avoid: ['Nên tránh lúc này', 'down'] };
+  const KIND_HEAD = { retest: ['Đang có điểm mua', 'up'], base: ['Vừa vượt đỉnh, nên chờ lùi lại', 'ref'], near: ['Chưa có điểm mua, đang chờ vượt đỉnh', 'ref'], chase: ['Đừng đuổi', 'down'], avoid: ['Nên tránh lúc này', 'down'] };
 
   // o = { sym, sector, pn, data, index (nến VN-Index), nearCeil, below100 (VN-Index dưới MA100 | null), note (ghi chú đổi sàn) }.
   // → { row, thin, head: { title, cls, text }, checks: [{ level: 'good' | 'warn' | 'bad' | 'info', title, text }], strategies, history: [[k, điểm]], peers, sectorRank }
@@ -77,15 +78,15 @@
     const f = r.f, dec = Math.min(9, Math.floor(r.score / 10)), D = E.DECILES[dec], C = out.checks, add = function (level, title, text) { C.push({ level: level, title: title, text: text }); };
     const h = KIND_HEAD[r.kind] || [r.score >= 50 ? 'Chưa có điểm mua' : 'Chưa có điểm mua, điểm thấp', r.score >= 50 ? 'ref' : 'down'];
     const kd = r.kind && E.KINDS[r.kind];
-    out.head = { title: h[0] + (r.kind === 'retest' || r.kind === 'base' ? ': ' + kd.label : ''), cls: h[1],
+    out.head = { title: h[0] + (r.kind === 'retest' ? ': ' + kd.label : ''), cls: h[1],
       text: kd ? kd.desc + ' Khi đo từ 2014, nhóm này ' + E.factText(r.kind) + ' (chưa trừ phí).'
         : 'Nhóm điểm ' + dec * 10 + ' đến ' + (dec === 9 ? 100 : dec * 10 + 9) + ' khi đo từ 2014: ' + ((D[0] + D[1]) / 2 >= 0 ? 'hơn' : 'kém') + ' mức chung ' + n1((D[0] + D[1]) / 2) + '% sau 10 phiên (chưa trừ phí).' };
     if (g.thin) { out.head.cls = 'down'; out.head.title = g.thin === 'value' ? 'Thanh khoản quá thấp' : 'Giá có bước nhảy bất thường'; out.head.text = g.thin === 'value' ? 'Điểm chỉ để tham khảo: kết quả đo chỉ áp dụng cho mã giao dịch từ 5 tỷ đồng mỗi phiên.' : 'Trong 25 phiên gần đây có phiên giá đổi quá 25%, thường do chia tách chưa điều chỉnh, nên điểm không đáng tin.'; }
 
-    out.why = g.thin || r.kind === 'near' ? '' : whyNot(r);
+    out.why = g.thin || r.kind === 'near' || r.kind === 'base' ? '' : whyNot(r);
 
     // Thị trường, trần, độ nóng
-    if (o.below100 != null) add(o.below100 ? 'warn' : 'good', 'Thị trường', o.below100 ? 'VN-Index dưới MA100. Khi thử lại từ 2014, không mua mới lúc này giúp mức lỗ lớn nhất của danh mục giảm từ 38% xuống 26%.' : 'VN-Index trên MA100, giai đoạn điểm mua đi thuận hơn khi thử lại từ 2014.');
+    if (o.below100 != null) add(o.below100 ? 'warn' : 'good', 'Thị trường', o.below100 ? 'VN-Index dưới MA100. Khi chạy thử cả danh mục, không mua mới lúc này giúp lỗ sâu nhất giảm từ 38% còn 26%.' : 'VN-Index trên MA100.');
     if (o.nearCeil) add('bad', 'Sát trần', 'Giá đang sát mức trần, mua khó khớp và thường là mua đuổi.');
     const v = f.avgValue / 1e9;
     add(v >= 20 ? 'good' : v >= 5 ? 'info' : 'bad', 'Thanh khoản', 'Giao dịch trung bình ' + (v >= 10 ? Math.round(v).toLocaleString('vi-VN') : n1(v)) + ' tỷ mỗi phiên. Để dễ ra vào, nên giữ lệnh dưới khoảng ' + (function (x) { return x >= 1e9 ? n1(x / 1e9) + ' tỷ' : Math.max(1, Math.round(x / 1e6)).toLocaleString('vi-VN') + ' triệu'; })(f.avgValue * 0.02) + ' (2% giá trị giao dịch).');
@@ -95,6 +96,8 @@
     add(f.hi250 >= 0.9 ? 'good' : f.hi250 >= 0.75 ? 'info' : 'warn', 'So với đỉnh 1 năm', f.hi250 >= 0.999 ? 'Đang ở đỉnh 1 năm.' : 'Thấp hơn đỉnh 1 năm ' + pc(1 - f.hi250) + '.' + (f.hi250 < 0.75 ? ' Nhiều người còn kẹt giá cao phía trên.' : ''));
     const w = waitRisk(b);
     if (w) add(w.bad > -0.05 ? 'good' : w.bad > -0.09 ? 'info' : 'warn', 'Chờ hàng về T+2', 'Trong ' + w.n + ' phiên gần đây, cứ 20 lần mua thì 1 lần lỗ từ ' + pc(w.bad) + ' trở lên trước khi bán được.');
+
+    if (r.kind === 'retest') add('info', 'Lúc vào lệnh', 'Kết quả đo tính theo mua giá mở cửa phiên sau. Nếu mở cửa cao hơn 0,5% so với giá đóng cửa phiên này thì gần như không còn hơn mức chung, nên bỏ.');
 
     // Ngành: hạng của ngành theo tăng 5 phiên, mã cùng ngành điểm cao hơn
     const sec = {}, mine = r.sector || o.sector || '';

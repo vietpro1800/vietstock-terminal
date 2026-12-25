@@ -254,7 +254,7 @@ VST.auth.guard().then(function () {
     });
     return '<summary><b>So với mức chung sau ' + H + ' phiên, ' + N + ' phiên gần đây:</b> ' + (short.join(' · ') || 'chưa đủ lượt để đánh giá') + '</summary>' +
       '<p>' + long.join('<br>') + (c.all ? '<br>Cả rổ trong thời gian đó đi ' + pct(c.all.raw) + ' mỗi ' + H + ' phiên.' : '') + '</p><p class="dim">Mức chung là trung bình mọi mã đủ thanh khoản cùng ngày. Mua giá mở cửa phiên sau, chưa trừ phí. ' +
-      'Một vòng mua bán tốn khoảng 0,6% nên giữ 3 đến 5 phiên thường chưa bù đủ phí, từ 10 phiên trở lên mới có lợi thế. Hơn mức chung không có nghĩa là chắc lãi: khi cả thị trường giảm, mã được chọn vẫn có thể lỗ.</p>';
+      'Phiên sau mở cửa cao hơn 0,5% thì gần như mất lợi thế, đừng đuổi. Lãi thật mỗi lệnh Kiểm lại sau phí: giữ 5 phiên ' + sg(E.HOLD.retest.a[1]) + ' (2014–2021), ' + sg(E.HOLD.retest.b[1]) + ' (từ 2022); giữ 10 phiên ' + sg(E.HOLD.retest.a[2]) + ', ' + sg(E.HOLD.retest.b[2]) + '. Danh sách để chọn mã khỏe hơn số đông, không phải tín hiệu chắc thắng.</p>';
   }
 
   // ★ mã đã có trong Danh mục theo dõi, ● mã đang nắm theo Nhật ký lệnh (rê chuột xem giá vốn, lãi lỗ tạm tính).

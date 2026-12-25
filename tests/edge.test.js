@@ -52,15 +52,24 @@ test('kindOf: kiểm lại, vượt đỉnh từ nền, sát đỉnh, đừng đ
   eq(k(5, 5, -0.2, 40, 1), 'avoid');
 });
 
-test('picks: Kiểm lại đứng trước, mã sát trần xuống theo dõi, lọc mã nghỉ', () => {
+test('picks: chỉ Kiểm lại là điểm mua, mã sát trần và mã vừa vượt đỉnh xuống theo dõi, lọc mã nghỉ', () => {
   const d = market(), pn = E.panel(d, () => '', { sessions: 5 }), day = pn.at.get(pn.days[4]);
   let i = 0; day.forEach((r) => { r.kind = null; if (i === 3) { r.kind = 'base'; r.score = 99; } if (i === 4) { r.kind = 'retest'; r.score = 81; } if (i === 5) { r.kind = 'retest'; r.score = 90; } if (i === 6) r.kind = 'near'; if (i === 7) r.kind = 'chase'; i++; });
   const p = E.picks(pn, d, { ceil: (r) => r.symbol === 'M05' });
-  eq(p.buy.map((r) => r.symbol), ['M04', 'M03']);
-  eq(p.watch.map((r) => [r.symbol, !!r.stuck]), [['M05', true], ['M06', false]]);
+  eq(p.buy.map((r) => r.symbol), ['M04']);
+  eq(p.watch.map((r) => [r.symbol, !!r.stuck]), [['M05', true], ['M03', false], ['M06', false]]); eq([p.buyTotal, p.watchTotal], [1, 3]);
   eq(p.chase.map((r) => r.symbol), ['M07']); eq(p.scanned, 30);
   const e = { symbols: d.symbols, bars: Object.assign({}, d.bars, { M04: d.bars.M04.slice(0, -1) }) }, q = E.panel(e, () => '', { sessions: 5 });
   ok(!E.latest(q, e).has('M04') && E.latest(q, e, (s) => s === 'M04').has('M04'), 'mã nghỉ chuyển sàn');
+});
+
+test('openCheck: điểm mua phiên trước, mở cửa cao quá 0,5% thì bỏ', () => {
+  const d = market(), pn = E.panel(d, () => '', { sessions: 5 }), day = pn.at.get(pn.days[3]);
+  day.forEach((r) => { r.kind = ['M02', 'M05'].indexOf(r.symbol) >= 0 ? 'retest' : r.symbol === 'M07' ? 'base' : null; });
+  [['M02', 1.02], ['M05', 0.99]].forEach((x) => { const b = d.bars[x[0]], n = b.length; b[n - 1] = Object.assign({}, b[n - 1], { open: b[n - 2].close * x[1] }); });
+  const o = E.openCheck(pn, d);
+  eq([o.ok.map((x) => x.symbol), o.skip.map((x) => x.symbol)], [['M05'], ['M02']]); ok(Math.abs(o.skip[0].gap - 0.02) < 1e-9);
+  day.forEach((r) => { r.kind = null; }); eq(E.openCheck(pn, d), null);
 });
 
 test('recent: trung bình cả rổ hơn mức chung = 0, đủ số lượt', () => {

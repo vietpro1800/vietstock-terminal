@@ -69,7 +69,7 @@ VST.auth.guard().then(function (ctx) {
       (hb ? ' <i class="wl-held ' + (hb.up ? 'up' : 'down') + '" title="' + esc(hb.tip) + '">●</i>' : '') + st;
   }
   $('dly-picks').addEventListener('click', openSymbol);
-  if ($('dly-chase')) $('dly-chase').addEventListener('click', (e) => { const b = e.target.closest('[data-sym]'); if (b) VST.nav.open('overview.html?symbol=' + encodeURIComponent(b.dataset.sym)); });
+  ['dly-chase', 'dly-open'].forEach((id) => { if ($(id)) $(id).addEventListener('click', (e) => { const b = e.target.closest('[data-sym]'); if (b) VST.nav.open('overview.html?symbol=' + encodeURIComponent(b.dataset.sym)); }); });
   $('dly-picks').addEventListener('keydown', (e) => { if (e.key === 'Enter') openSymbol(e); });
 
   if (shown()) refresh();
@@ -121,7 +121,8 @@ VST.auth.guard().then(function (ctx) {
       render(res, live);
       renderMarket(ms);
       renderFollow(res, loaded);
-      renderCheck(E.recent(pn, data, H, (r) => r.kind === 'retest' || r.kind === 'base' ? [r.kind, 'buy'] : r.kind ? [r.kind] : []));
+      renderOpen(live ? E.openCheck(pn, data) : null);
+      renderCheck(E.recent(pn, data, H, (r) => E.isBuy(r.kind) ? [r.kind, 'buy'] : r.kind ? [r.kind] : []));
       setStatus('ok', 'Đã lọc lúc ' + clock(new Date()));
     } catch (e) {
       showNotice(messageOf(e));
@@ -148,7 +149,7 @@ VST.auth.guard().then(function (ctx) {
       (live ? 'Phiên đang diễn ra: khối lượng đã quy ra ước tính cả phiên. ' : 'Theo giá đóng cửa phiên gần nhất. ') +
       (res.buy ? res.buy + ' mã đạt điểm mua' + (res.buy > buyN ? ', hiện ' + buyN + ' mã điểm cao nhất.' : '.')
         : 'Chưa mã nào đạt đủ điều kiện điểm mua.') +
-      (res.watch ? ' ' + res.watch + ' mã sát đỉnh chờ vượt, hiện ' + (res.picks.length - buyN) + ' mã ở cuối bảng.' : '');
+      (res.watch ? ' ' + res.watch + ' mã theo dõi (vừa vượt đỉnh hoặc sát đỉnh), hiện ' + (res.picks.length - buyN) + ' mã ở cuối bảng.' : '');
     state.picks = res.picks;
     renderChase(res);
     if ($('dly-watch')) $('dly-watch').disabled = !res.picks.length;
@@ -202,7 +203,7 @@ VST.auth.guard().then(function (ctx) {
       const cls = p.change > 0 ? 'up' : p.change < 0 ? 'down' : 'ref';
       const k = E.KINDS[p.kind] || {};
       const tag = p.tier === 'buy' ? '<span class="dly-tag dly-buy" title="' + esc(k.desc || '') + ' Khi đo từ 2014: ' + esc(E.factText(p.kind)) + '.">Điểm mua · ' + esc(k.short || '') + '</span>'
-        : '<span class="dly-tag" title="' + (p.stuck ? 'Đạt điểm mua nhưng giá đang sát trần, khó khớp' : esc(k.desc || '')) + '">' + (p.stuck ? 'Theo dõi · Sát trần' : 'Theo dõi · Sát đỉnh') + '</span>';
+        : '<span class="dly-tag" title="' + (p.stuck ? 'Đạt điểm mua nhưng giá đang sát trần, khó khớp' : esc(k.desc || '')) + '">' + (p.stuck ? 'Theo dõi · Sát trần' : 'Theo dõi · ' + esc(k.short || '')) + '</span>';
       const why = p.parts ? E.PARTS.map((q) => q.label + ' ' + p.parts[q.id]).join(', ') : '';
       return '<tr class="dly-pick" tabindex="0" role="button" data-sym="' + esc(p.symbol) + '">' +
         '<td class="sym">' + esc(p.symbol) + mineTag(p.symbol, p.tier === 'buy') + '</td>' +
@@ -233,6 +234,19 @@ VST.auth.guard().then(function (ctx) {
       ' <span class="dim">Tính từ giá đóng cửa phiên có danh sách, chưa trừ phí, chỉ gồm lần lọc cuối của phiên đó trên máy này.</span>';
   }
 
+  // Trong giờ giao dịch: điểm mua của phiên liền trước mở cửa ra sao. Mở cao quá E.GAP thì phần lợi thế đã mất, nên bỏ.
+  function renderOpen(o) {
+    const el = $('dly-open');
+    if (!el) return;
+    el.hidden = !o;
+    if (!o) return;
+    const one = (x) => '<button type="button" class="dly-sym" data-sym="' + esc(x.symbol) + '" title="Điểm ' + x.score + ', từ giá mở cửa tới giờ ' + num(x.now * 100, 1) + '%">' + esc(x.symbol) + '</button> ' + pct(x.gap);
+    el.innerHTML = 'Điểm mua phiên ' + fmtDay(o.t) + ', giá mở cửa hôm nay so với giá đóng cửa phiên đó: ' +
+      (o.ok.length ? '<b class="up">còn vào được</b> ' + o.ok.slice(0, 10).map(one).join(', ') : '') + (o.ok.length && o.skip.length ? '; ' : '') +
+      (o.skip.length ? '<b class="down">mở cao, nên bỏ</b> ' + o.skip.slice(0, 10).map(one).join(', ') : '') +
+      '. <span class="dim">Đo từ 2014, mã mở cửa cao hơn 0,5% thì gần như không còn hơn mức chung.</span>';
+  }
+
   // Trạng thái VN-Index (đóng cửa phiên đã xong).
   function renderMarket(ms) {
     const el = $('dly-market');
@@ -245,6 +259,14 @@ VST.auth.guard().then(function (ctx) {
     el.hidden = false;
   }
 
+  // Lãi thật mỗi lệnh theo số phiên giữ (E.HOLD), đã trừ trượt giá, phí, thuế.
+  function holdTable() {
+    const sg = (v) => '<span class="' + (v > 0.05 ? 'up' : v < -0.05 ? 'down' : 'ref') + '">' + (v > 0.05 ? '+' : v < -0.05 ? '−' : '') + num(Math.abs(v), 1) + '%</span>';
+    const l = E.holdRows('retest');
+    return '<p><b>Lãi thật mỗi lệnh Kiểm lại sau phí, thuế:</b><br>' + [['a', '2014–2021'], ['b', '2022–2026']].map((c) => c[1] + ': ' + l.map((r) => 'giữ ' + r.n + ' phiên ' + sg(r[c[0]])).join(', ')).join('<br>') +
+      '<br>Giữ 3 đến 5 phiên chưa bù được phí ở cả hai giai đoạn. Từ 2022 giữ kiểu nào trung bình cũng chưa có lãi, nên danh sách này dùng để chọn mã khỏe hơn số đông, không phải tín hiệu chắc thắng.</p>';
+  }
+
   // Kết quả đo: nhiều năm (E.FACTS, đo sẵn) và các phiên gần đây trên dữ liệu vừa tải (E.recent). Dòng tóm tắt luôn hiện, bấm để xem cách tính.
   function renderCheck(rc) {
     const el = $('dly-check');
@@ -255,12 +277,12 @@ VST.auth.guard().then(function (ctx) {
       return '<b>' + esc(k.label) + ':</b> 2014–2021 ' + sg(f.a[1]) + ', 2022–2026 ' + sg(f.b[1]) + ', hơn ở ' + f.years + '/' + E.FACT_YEARS + ' năm' +
         (x && x.n >= 10 ? '; ' + N + ' phiên gần đây ' + pct(x.ex) + ' (' + x.n + ' lượt)' : '') + '.'; };
     const wasOpen = el.dataset.ready ? el.open : false;
-    el.innerHTML = '<summary><b>Đo trên giá thật từ 2014:</b> điểm mua Kiểm lại hơn mức chung ' + num((F.retest.a[1] + F.retest.b[1]) / 2, 1) + '% sau 10 phiên, hơn ở ' + F.retest.years + '/' + E.FACT_YEARS + ' năm' +
+    el.innerHTML = '<summary><b>Đo trên giá thật từ 2014:</b> điểm mua Kiểm lại hơn mức chung ' + num((F.retest.a[1] + F.retest.b[1]) / 2, 1) + '% sau 10 phiên, nhưng từ 2022 lãi thật sau phí ' + sg(E.HOLD.retest.b[2]) +
       (enough ? ' · ' + N + ' phiên gần đây ' + pct(r.ex) + (r.ex > 0 ? '' : ', <b>đang kém mức chung</b>') : '') + '</summary>' +
       '<p>Mức hơn, kém so với trung bình mọi mã đủ thanh khoản cùng ngày sau ' + H + ' phiên:<br>' + ['retest', 'base', 'near', 'chase', 'avoid'].map(line).join('<br>') +
       (enough && rc.all ? '<br>Cả rổ trong ' + N + ' phiên gần đây đi ' + pct(rc.all.raw) + ' mỗi ' + H + ' phiên, mã báo Điểm mua đi ' + pct(r.raw) + ', ' + num(r.win * 100, 0) + '% lượt hơn mức chung.' : '') + '</p>' +
-      '<p class="dim">Mua giá mở cửa phiên sau tín hiệu, chưa trừ phí. Một vòng mua bán tốn khoảng 0,6% nên giữ 3 đến 5 phiên thường chưa bù đủ phí, từ 10 phiên trở lên mới có lợi thế. Luật cũ của mục này (mua khi nổ khối lượng vượt đỉnh) kém mức chung 0,3% và chỉ hơn ở 2/13 năm nên đã thay. ' +
-      'Hơn mức chung không có nghĩa là chắc lãi: khi cả thị trường giảm, mã được chọn vẫn có thể lỗ.</p>';
+      holdTable() + '<p class="dim">Thử lại kiểu không nhìn trước (mỗi năm chỉ học từ các năm trước): hơn mức chung ' + E.WALK.hit + '/' + E.WALK.years + ' năm, nhưng từ 2022 lãi thật sau phí vẫn ' + sg(E.WALK.net) + ' mỗi 10 phiên vì phần lớn mã đi xuống. ' +
+      'Luật cũ của mục này (mua khi nổ khối lượng vượt đỉnh) chỉ hơn mức chung 2/13 năm nên đã thay.</p>';
     el.open = wasOpen; el.dataset.ready = '1';
     el.className = 'qt-verdict tmr-check ' + (enough && r.ex > 0 ? 'qt-v-ok' : 'qt-v-few');
     el.hidden = false;

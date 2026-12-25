@@ -96,7 +96,7 @@ VST.config = {
     checkHold: 10,          // giữ bao nhiêu phiên khi đo
     prefilterValue: 2e9,    // rổ mã tải nến: GTGD phiên đã chốt gần nhất từ 2 tỷ đồng (điều kiện thật: TB 20 phiên ≥ 5 tỷ, VST.edge.RULE)
     maxPicks: 10,           // số mã Điểm mua hiện tối đa
-    maxWatch: 5,            // số mã Theo dõi
+    maxWatch: 8,            // số mã Theo dõi
     maxChase: 8,            // số mã ở dòng "Đừng đuổi"
     minSessionFrac: 0.15,   // ước tính KL cả phiên: phần KL đã khớp tối thiểu 15% (theo VST.VOL_CURVE)
     batchSize: 10,
