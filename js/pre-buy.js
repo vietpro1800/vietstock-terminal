@@ -132,8 +132,8 @@
       : 'Báo mua ' + sy.run + ' phiên liền' + (sy.g != null ? ', ' + sg(sy.g) + ' từ điểm mua đầu của đợt này' : '') + '.');
     if (r.kind === 'retest') add('info', 'Lúc vào lệnh', 'Kết quả đo tính theo mua giá mở cửa phiên sau. Nếu mở cửa cao hơn 0,5% so với giá đóng cửa phiên này thì gần như không còn hơn mức chung, nên bỏ.');
     if (r.kind === 'cheap') add('info', 'Lúc vào lệnh', 'Kết quả đo tính theo mua giá mở cửa phiên sau. Không gấp: nhóm này không cần đúng phiên, chỉ cần điểm còn từ 80 và giá cách đỉnh 20 phiên không quá 5%.');
-    if (r.kind === 'brk') add('info', 'Lúc vào lệnh', 'Kết quả đo tính theo mua giá mở cửa phiên sau. Mở cửa cao hơn vẫn mua được, trừ khi sát trần. ' + E.crossText);
-    if (r.kind === 'near') add('info', 'Lúc vào lệnh', E.crossText);
+    if (r.kind === 'brk') add('info', 'Lúc vào lệnh', 'Kết quả đo tính theo mua giá mở cửa phiên sau. Mở cửa cao hơn vẫn mua được, trừ khi sát trần. ' + E.crossText + ' ' + E.cross15Text);
+    if (r.kind === 'near') add('info', 'Lúc vào lệnh', E.crossText + ' ' + E.cross15Text);
 
     // Ngành: hạng của ngành theo tăng 5 phiên, mã cùng ngành điểm cao hơn
     const sec = {}, mine = r.sector || o.sector || '';
