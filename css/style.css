@@ -7354,3 +7354,5 @@ html.srv-open, html.srv-open body { overflow: hidden; }
 .pbd-alert-lv .chip { font-size: var(--fs-xs); }
 .pbd-alert-go { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .sga-cancel { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; text-decoration: underline; cursor: pointer; }
+.sga-list .sga-clean { justify-content: flex-end; border: 0; }
+.sga-list .sga-clean button { color: var(--accent); text-decoration: underline; }

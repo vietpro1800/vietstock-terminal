@@ -472,6 +472,7 @@ VST.auth.guard().then(function (ctx) {
       const b = e.target.closest('button[data-act]');
       if (!b) return;
       if (b.dataset.act === 'edit') { const x = state.alerts.find((y) => y.id === b.dataset.id); if (x) setEdit(x); return; }
+      if (b.dataset.act === 'del-fired') { state.alerts = state.alerts.filter((x) => !x.firedAt); saveAlerts(); renderAlerts(); watchRealtime(); return; }
       const a = state.alerts.find((x) => x.id === b.dataset.id);
       if (!a) return;
       if (b.dataset.act === 'del') state.alerts = state.alerts.filter((x) => x !== a);
@@ -513,7 +514,9 @@ VST.auth.guard().then(function (ctx) {
   function renderAlerts() {
     const el = $('sga-list'), jn = journalLevels();
     if (!state.alerts.length) { el.innerHTML = (jn ? '' : '<li class="sga-empty">Chưa có cảnh báo giá.</li>') + jn; return; }
-    el.innerHTML = state.alerts.map(function (a) {
+    // Cảnh báo đang chờ lên trước, đã báo xuống sau (giữ thứ tự thêm trong mỗi nhóm); có cảnh báo đã báo thì có nút xóa gọn.
+    const fired = state.alerts.filter((a) => a.firedAt), list = state.alerts.filter((a) => !a.firedAt).concat(fired);
+    el.innerHTML = list.map(function (a) {
       const px = state.prices[a.symbol];
       const sub = a.firedAt
         ? 'Đã báo lúc ' + fmtTime(a.firedAt) + ' · giá ' + fmtPx(a.symbol, a.firedPrice)
@@ -523,7 +526,7 @@ VST.auth.guard().then(function (ctx) {
         (a.firedAt ? '<button type="button" data-act="rearm" data-id="' + esc(a.id) + '" title="Bật lại cảnh báo này">Bật lại</button>' : '') +
         '<button type="button" data-act="edit" data-id="' + esc(a.id) + '" title="Sửa mức, điều kiện hoặc ghi chú">Sửa</button>' +
         '<button type="button" data-act="del" data-id="' + esc(a.id) + '" title="Xóa cảnh báo" aria-label="Xóa cảnh báo ' + esc(PA.describe(a)) + '">×</button></li>';
-    }).join('') + jn;
+    }).join('') + (fired.length >= 2 ? '<li class="sga-clean"><button type="button" data-act="del-fired">Xóa ' + fired.length + ' cảnh báo đã báo</button></li>' : '') + jn;
   }
 
   function checkAlerts(q) {
