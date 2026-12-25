@@ -241,7 +241,9 @@
   }
   // Hai công cụ đoán chiều, đo cùng cách trên cổ phiếu Việt Nam.
   const TESTED = { season: 'Đo cả thị trường từ 2016: mã có tháng này hay tăng trong quá khứ không tăng hơn mã khác (hơn ở 5/10 năm). Chỉ nên xem để biết, đừng mua vì mùa vụ.',
-    analog: 'Đo cả thị trường từ 2015: 8.865 lần đoán, đúng chiều 51%, gần như tung đồng xu. Chỉ nên xem để hình dung các khả năng, đừng mua vì hình giống.' };
+    analog: 'Đo cả thị trường từ 2015: 8.865 lần đoán, đúng chiều 51%, gần như tung đồng xu. Chỉ nên xem để hình dung các khả năng, đừng mua vì hình giống.',
+    channel: 'Đo cả thị trường từ 2017: mua ở vùng Rất rẻ không hơn mức chung (hơn ở 5/10 năm sau nửa năm), vùng Hơi đắt lại tốt nhất (8/10 năm). Từ 2022, vùng Rất đắt kém mức chung 2,2%.',
+    pairs: 'Đo 11.283 lần lệch từ 2 trở lên ở các cặp cùng ngành từ 2014: sau 20 phiên, mã rẻ không đuổi kịp mà còn kém mã đắt 0,6%. Đừng mua chỉ vì mã đang rẻ hơn mã cùng ngành.' };
 
   VST.precedent = { MARKET: MARKET, market: market, TESTED: TESTED, HORIZONS: HORIZONS, CONDITIONS: CONDITIONS, cond: cond, cleanArgs: cleanArgs, prep: prep, find: find, stats: stats, study: study, analog: analog, validate: validate };
 })(typeof window !== 'undefined' ? window : globalThis);
