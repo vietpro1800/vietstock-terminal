@@ -157,7 +157,7 @@ VST.auth.guard().then(function () {
     // Cắt lỗ / chốt lời của vị thế đang nắm được khung web theo dõi realtime (js/shell-alerts.js): nói rõ để khỏi đặt cảnh báo trùng.
     if ((s === 'B' || s === 'M' || (s === 'S' && der)) && (J.parsePrice(r.stop, { deriv: der, cw: J.kindOf(sym) === 'cw' }) || J.parsePrice(r.target, { deriv: der, cw: J.kindOf(sym) === 'cw' })))
       risk += (risk ? ' ' : '') + '<span class="dim">Web tự báo (kèm âm báo) khi giá khớp chạm cắt lỗ hoặc chốt lời này, lúc web đang mở ở bất kỳ trang nào.</span>';
-    quickLevels(s, sym, price, der);
+    quickLevels(s, sym, price, der, held);
     hint('jn-sum', sum);
     hint('jn-risk', risk);
   }
@@ -170,9 +170,19 @@ VST.auth.guard().then(function () {
     if (ex !== 'hose') return 0.1;
     return p < 10 ? 0.01 : p < 50 ? 0.05 : 0.1;
   }
-  function quickLevels(s, sym, price, der) {
+  function quickLevels(s, sym, price, der, held) {
     const el = $('jn-quick-lv'), dir = s === 'B' ? 1 : s === 'S' && der ? -1 : 0;
     if (!el) return;
+    // Dời mức của vị thế đang nắm: cắt lỗ về hòa vốn (giá vốn gồm phí) hoặc dưới giá hiện tại 3% / 5% (giữ lãi khi giá đã lên).
+    if (s === 'M' && held) {
+      const now = state.price[sym], d = held.side, t = tickOf(sym, now || held.avgFee, der), round = (v) => Math.round(Math.round(v / t) * t * 100) / 100;
+      const b = (v, label, tip) => '<button type="button" class="jn-chip" data-lv="stop" data-v="' + v + '" title="' + esc(tip) + ' ' + J.priceText(v, sym) + '">' + label + '</button>';
+      let h = '<span>Cắt lỗ</span>' + b(round(held.avgFee), 'Về giá vốn', 'Cắt lỗ tại giá vốn');
+      if (now > 0) [3, 5].forEach((pc) => { h += b(round(now * (1 - d * pc / 100)), (d > 0 ? 'Giá nay −' : 'Giá nay +') + pc + '%', 'Cắt lỗ cách giá hiện tại ' + pc + '%'); });
+      el.innerHTML = h;
+      el.hidden = false;
+      return;
+    }
     if (!dir || !(price > 0)) { el.hidden = true; el.innerHTML = ''; return; }
     const t = tickOf(sym, price, der), round = (v) => Math.round(Math.round(v / t) * t * 100) / 100;
     const btn = (field, pc) => {
