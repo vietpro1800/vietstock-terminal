@@ -114,6 +114,17 @@
     return rows;
   }
 
+  // Ưu tiên 0–100: giữa các mã cùng có điểm mua thì xem mã nào trước (đo ở mode=exit&what=port&money=10..12). Trung bình bốn thứ hạng so với mọi mã đủ điều kiện
+  // của phiên: ngành có nhiều mã từ 80 điểm (hot), chưa chạy xa đáy 60 phiên (lo60 thấp), khối lượng đang nở (vstd cao), điểm phiên trước cao.
+  function prioRows(rows) {
+    const sec = {};
+    rows.forEach(function (r) { if (!r.sector) return; const s = sec[r.sector] || (sec[r.sector] = [0, 0]); s[0]++; if (r.score >= RULE.top) s[1]++; });
+    rows.forEach(function (r) { const s = r.sector && sec[r.sector]; r.f.hot = s && s[0] >= 3 ? s[1] / s[0] : NaN; });
+    const h = rankOf(rows.map(function (r) { return r.f.hot; })), l = rankOf(rows.map(function (r) { return r.f.lo60; })), v = rankOf(rows.map(function (r) { return r.f.vstd; }));
+    rows.forEach(function (r, i) { r.prio = Math.round((1.5 + h[i] - l[i] + v[i] + (r.prev == null ? 0.5 : r.prev / 100)) * 25); });
+    return rows;
+  }
+
   // Chấm mọi phiên trong `sessions` phiên cuối. data: { symbols, bars }. Trả về { days: [ngày VN tăng dần], at: Map(ngày → Map(mã → dòng)) };
   // dòng: { symbol, sector, i (vị trí nến), time, f, score, parts, prev (điểm phiên trước | null), kind }.
   function panel(data, sectorOf, opts) {
@@ -141,6 +152,7 @@
         r.kind = kindOf(r);
         m.set(r.symbol, r);
       });
+      prioRows(at.get(d));
       m.forEach(function (r, s) { last.set(s, r); });
       out.set(d, m);
     });
@@ -349,7 +361,7 @@
     return out.sort(function (a, b) { return (b.open ? 1 : 0) - (a.open ? 1 : 0) || (b.open ? b.t - a.t : b.outT - a.outT) || (b.score || 0) - (a.score || 0); });
   }
 
-  VST.edge = { WEIGHTS: WEIGHTS, PARTS: PARTS, RULE: RULE, FACTS: FACTS, FACT_YEARS: FACT_YEARS, DECILES: DECILES, KINDS: KINDS, series: series, rankOf: rankOf, scoreRows: scoreRows,
+  VST.edge = { WEIGHTS: WEIGHTS, PARTS: PARTS, RULE: RULE, FACTS: FACTS, FACT_YEARS: FACT_YEARS, DECILES: DECILES, KINDS: KINDS, series: series, rankOf: rankOf, scoreRows: scoreRows, prioRows: prioRows,
     panel: panel, kindOf: kindOf, vnDay: vnDay, reasons: reasons, latest: latest, picks: picks, recent: recent, factText: factText,
     HOLD: HOLD, WALK: WALK, GAP: GAP, isBuy: isBuy, holdRows: holdRows, SELL: SELL, sellCheck: sellCheck, openCheck: openCheck, ledger: ledger };
 })(typeof window !== 'undefined' ? window : globalThis);
