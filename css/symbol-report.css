@@ -107,3 +107,8 @@ tr:last-child td { border-bottom: 0; } td.n { text-align: right; font-weight: 60
 .jr-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 9px; }
 .jr-t { width: 100%; border-collapse: collapse; } .jr .jr-t th { text-align: left; } .jr .jr-t td.n, .jr .jr-t th.n { text-align: right; }
 @media (max-width: 719px) { .jr .bx { overflow-x: auto; } .jr-two { grid-template-columns: minmax(0, 1fr); } .jr-kv { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Báo cáo danh mục giả lập (js/paper-report.js) */
+.pr-top h1 { font-size: 22px; color: var(--navy); line-height: 1.15; } .pr-top p { margin-top: 3px !important; color: var(--dim); font-size: 10.5px; }
+.pr-kv { grid-template-columns: repeat(4, minmax(0, 1fr)); } .pr-kv div:nth-child(4n) { border-right: 0; } .pr-kv div:nth-child(n+5) { border-top: 1px solid var(--line); }
+.pr-chart { display: block; width: 100%; height: auto; } .pr-chart text { font-size: 8.5px; fill: var(--dim); }
+.pr-m td, .pr-m th { padding-left: 2px !important; padding-right: 2px !important; }
