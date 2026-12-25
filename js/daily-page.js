@@ -324,7 +324,7 @@ VST.auth.guard().then(function (ctx) {
   // Cách dùng điểm mua, gom các kết quả đo thành việc cần làm (E.SLOTS, E.TAKE, E.SWAP); đứng đầu phần chi tiết của "Đo trên giá thật".
   function rulesHtml() {
     const sg = (v) => '<span class="' + (v > 0.05 ? 'up' : v < -0.05 ? 'down' : 'ref') + '">' + (v > 0.05 ? '+' : v < -0.05 ? '−' : '') + num(Math.abs(v), 1) + '%</span>';
-    return '<p><b>Mua mã nào:</b> mã không ghi Để sau; các mã đó khi đo ngang nhau.</p>' +
+    return '<p><b>Mua mã nào:</b> mã không ghi Để sau; các mã đó khi đo ngang nhau. ' + esc(E.foreignText) + '</p>' +
       '<p><b>Nắm mấy mã:</b> ' + esc(E.slotsText) + '</p>' +
       '<p><b>Mua một lần hay từng phần:</b> ' + esc(E.pyrText) + '</p>' +
       '<p><b>Chốt lời, cắt lỗ:</b> ' + esc(E.takeText) + '</p>' +
