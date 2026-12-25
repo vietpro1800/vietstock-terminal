@@ -3763,6 +3763,7 @@ body.hmpage { background: var(--hm-bg); --shadow: none; --sheen: none; }
 .sg-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .sg-summary { margin: 0; font-size: 12px; line-height: 1.6; }
 .sg-wrap { position: relative; min-height: 120px; }
+.sg-edge { width: auto; min-height: 36px; padding-block: 4px; }
 .sg-table th { padding: 0; }
 .sg-table th button {
   width: 100%; min-height: 36px; padding: 0 8px; border: 0; background: none; cursor: pointer;

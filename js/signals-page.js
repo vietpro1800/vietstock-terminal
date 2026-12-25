@@ -56,6 +56,7 @@ VST.auth.guard().then(function (ctx) {
     strategies: {},     // id → { on, params }
     scope: SCOPES.some((s) => s.id === prefs.scope) ? prefs.scope : DEFAULT_SCOPE,
     window: scfg.windows.indexOf(prefs.window) >= 0 ? prefs.window : scfg.defaultWindow,
+    minEdge: !MK && IN_QUANT && [50, 80].indexOf(prefs.minEdge) >= 0 ? prefs.minEdge : 0, // chỉ hiện tín hiệu Mua ở mã có điểm từ mức này
     side: ['all', 'buy', 'sell'].indexOf(prefs.side) >= 0 ? prefs.side : 'all',
     sort: prefs.sort && prefs.sort.key ? prefs.sort : { key: 'time', dir: -1 },
     bars: {},           // mã → nến ngày
@@ -85,6 +86,7 @@ VST.auth.guard().then(function (ctx) {
     { key: 'symbol', label: 'Mã', text: true },
     { key: 'side', label: 'Tín hiệu', text: true },
     { key: 'strategy', label: 'Chiến lược', text: true },
+    ...(!MK && IN_QUANT ? [{ key: 'edge', label: 'Điểm' }] : []),
     { key: 'time', label: 'Ngày báo' },
     { key: 'sigPrice', label: 'Giá báo' },
     { key: 'price', label: 'Giá hiện tại' },
@@ -183,6 +185,7 @@ VST.auth.guard().then(function (ctx) {
       savePrefs();
       render();
     });
+    if ($('sg-edge')) $('sg-edge').addEventListener('change', function () { state.minEdge = Number(this.value) || 0; savePrefs(); render(); });
     $('sg-head').addEventListener('click', function (e) {
       const th = e.target.closest('th[data-sort]');
       if (!th) return;
@@ -404,6 +407,26 @@ VST.auth.guard().then(function (ctx) {
     });
     state.rows = rows;
     render();
+    loadScores();
+  }
+
+  // Điểm Mạnh mà êm (js/edge.js) của mã, so với cả thị trường, tại phiên báo tín hiệu. Đo mọi tín hiệu mua của 58 chiến lược từ 2014
+  // (tests/strategy-audit.html?mode=sig): mã từ 80 điểm hơn mức chung +0,4% | +0,8% (từ 2022) sau 10 phiên, mã dưới 20 điểm −1,1% | −1,0%, kém cả 13/13 năm.
+  async function loadScores() {
+    if (MK || !IN_QUANT || !VST.edgeData || !VST.edgeData.market || !state.rows.length) return;
+    const syms = Array.from(new Set(state.rows.map((r) => r.symbol))).filter((s) => uniInfo(s));
+    try { state.scores = (await VST.edgeData.market(syms)).pn; } catch (e) { state.scoresErr = true; }
+    render();
+  }
+  function uniInfo(s) { return VST.universe && VST.universe.info[s]; }
+  function edgeAt(sym, time) {
+    const m = state.scores && state.scores.at.get(Math.floor((time + 7 * 3600) / 86400)), x = m && m.get(sym);
+    return x ? x.score : null;
+  }
+  function edgeCell(r) {
+    const e = r.edge, days = state.scores && state.scores.days, now = days && days.length ? state.scores.at.get(days[days.length - 1]).get(r.symbol) : null;
+    const tip = e == null ? (state.scores ? 'Mã dưới 5 tỷ đồng mỗi phiên nên không chấm điểm' : 'Đang chấm điểm…') : 'Điểm lúc báo ' + e + (now ? ', phiên gần nhất ' + now.score : '') + (r.sig.side !== 'buy' ? '' : e >= 80 ? '. Tín hiệu mua ở mã từ 80 điểm hơn mức chung ở 11/13 năm' : e < 20 ? '. Tín hiệu mua ở mã dưới 20 điểm kém mức chung cả 13/13 năm' : '');
+    return '<td class="num ' + (e == null ? 'dim' : e >= 80 ? 'up' : e < 20 ? 'down' : '') + '" title="' + esc(tip) + '">' + (e == null ? '–' : e) + '</td>';
   }
 
   // ---------- Cảnh báo giá ----------
@@ -772,14 +795,15 @@ VST.auth.guard().then(function (ctx) {
       b.setAttribute('aria-pressed', on);
     });
     renderHead();
+    if ($('sg-edge')) $('sg-edge').value = String(state.minEdge);
 
     const rows = state.rows.filter((r) => state.side === 'all' || r.sig.side === state.side).map(function (r) {
       const ev = sg.evaluate(r.sig, state.bars[r.symbol], state.prices[r.symbol], EVAL);
-      return Object.assign({ key: sg.key(r.symbol, r.sig) }, r, ev);
-    });
+      return Object.assign({ key: sg.key(r.symbol, r.sig), edge: edgeAt(r.symbol, r.sig.time) }, r, ev);
+    }).filter((r) => !(state.minEdge && state.scores && r.sig.side === 'buy' && !(r.edge >= state.minEdge)));
     const val = {
       symbol: (r) => r.symbol, side: (r) => r.sig.side, strategy: (r) => bt.STRATEGIES[r.sig.strategy].name,
-      time: (r) => r.sig.time, sigPrice: (r) => r.sig.price, price: (r) => r.price, pnl: (r) => r.pnl, sessions: (r) => r.sessions,
+      edge: (r) => r.edge, time: (r) => r.sig.time, sigPrice: (r) => r.sig.price, price: (r) => r.price, pnl: (r) => r.pnl, sessions: (r) => r.sessions,
     };
     const get = val[state.sort.key] || val.time;
     const text = (COLUMNS.find((c) => c.key === state.sort.key) || {}).text;
@@ -808,6 +832,7 @@ VST.auth.guard().then(function (ctx) {
           (isNew ? ' <span class="sg-badge">Mới</span>' : '') + (MK ? '<small class="dim sg-name">' + esc(M.label(r.symbol)) + '</small>' : '') + '</td>' +
         '<td><span class="sg-side sg-' + r.sig.side + '">' + SIDE[r.sig.side] + '</span></td>' +
         '<td class="dim">' + esc(bt.STRATEGIES[r.sig.strategy].name) + (buy && factOf(r.sig.strategy) && factOf(r.sig.strategy).verdict === 'edge' ? ' <span class="dly-tag dly-buy" title="' + esc(VST.strategyFacts.text(r.sig.strategy)) + '">Tốt nhất khi đo lại</span>' : '') + '</td>' +
+        (!MK && IN_QUANT ? edgeCell(r) : '') +
         '<td>' + fmtDate(r.sig.time) + (today && provisional && isTodayBar(r.sig.time) ? ' <span class="dim" title="Tín hiệu theo giá trong phiên, chỉ chắc chắn khi đóng cửa">(tạm)</span>' : '') + '</td>' +
         '<td class="num">' + fmtPx(r.symbol, r.sig.price) + '</td>' +
         '<td class="num ' + cls(r.change) + '">' + fmtPx(r.symbol, r.price) + '</td>' +
@@ -823,9 +848,9 @@ VST.auth.guard().then(function (ctx) {
     const rows = state.lastRows || [];
     if (!rows.length) { showNotice('Chưa có tín hiệu nào để xuất.'); return; }
     const r2 = (v, d) => (v == null || !isFinite(v) ? '' : Math.round(v * Math.pow(10, d)) / Math.pow(10, d));
-    const header = ['Mã', 'Tín hiệu', 'Chiến lược', 'Ngày báo', 'Giá báo', 'Giá hiện tại', 'Lãi/lỗ (%)', 'Số phiên (T+)'];
+    const header = ['Mã', 'Tín hiệu', 'Chiến lược', 'Ngày báo', 'Giá báo', 'Giá hiện tại', 'Lãi/lỗ (%)', 'Số phiên (T+)'].concat(!MK && IN_QUANT ? ['Điểm lúc báo'] : []);
     const body = rows.map((r) => [r.symbol, SIDE[r.sig.side], bt.STRATEGIES[r.sig.strategy].name, fmtDate(r.sig.time),
-      r2(r.sig.price, 4), r2(r.price, 4), r.pnl == null ? '' : r2(r.pnl * 100, 2), r.sessions]);
+      r2(r.sig.price, 4), r2(r.price, 4), r.pnl == null ? '' : r2(r.pnl * 100, 2), r.sessions].concat(!MK && IN_QUANT ? [r.edge == null ? '' : r.edge] : []));
     const blob = new Blob([bt.toCsv(header, body)], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -937,7 +962,7 @@ VST.auth.guard().then(function (ctx) {
   function savePrefs() {
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify({
-        strategies: state.strategies, scope: state.scope, window: state.window, side: state.side, sort: state.sort,
+        strategies: state.strategies, scope: state.scope, window: state.window, side: state.side, minEdge: state.minEdge, sort: state.sort,
       }));
     } catch (e) { /* bỏ qua: chế độ ẩn danh hoặc bị chặn lưu trữ */ }
   }
