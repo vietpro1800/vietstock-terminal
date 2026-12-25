@@ -14,7 +14,10 @@ globalThis.VST = { shell: { toast: (t) => toasts.push(t) }, SsiBoardFeed: class 
     async goldTicker() { return { price: goldNow }; }
     async ecb() { return { series: { dates: ['2026-12-22', '2026-12-23'], rates: { EUR: [0.95, 0.95], JPY: [150, 150] } } }; }
     async goldHistory() { return { points: [[Date.parse('2026-12-22T00:00:00Z'), 2600], [Date.parse('2026-12-23T00:00:00Z'), 2600]] }; } },
-  UsSource: class { async quotes(syms) { usAsked = syms; return usQuotes; } } };
+  UsSource: class { async quotes(syms) { usAsked = syms; return usQuotes; } },
+  journalHolds: { get: () => holdMap, onChange(f) { jhCb = f; } } };
+const holdMap = {};
+let jhCb = null;
 let usAsked = null, usQuotes = {}, fxRates = { USD: 1, EUR: 0.95, JPY: 150 }, goldNow = 2610;
 store['vst.forex.alerts.v1'] = JSON.stringify([{ id: 'f1', symbol: 'EURUSD', op: 'gte', value: 1.1, created: 1 },
   { id: 'f2', symbol: 'XAUUSD', op: 'pctUp', value: 1, created: 2 }]);
@@ -36,6 +39,15 @@ function test(name, fn) { fn(); n++; console.log('✓', name); }
 
 test('pending: mã có cảnh báo chưa kích hoạt, không trùng', function () {
   assert.deepStrictEqual(VST.shellAlerts.pending([{ symbol: 'A' }, { symbol: 'B', firedAt: 1 }, { symbol: 'A' }, null]), ['A']);
+});
+test('holdHits: vị thế mua chạm cắt lỗ / chốt lời, bán khống ngược lại', function () {
+  const H = VST.shellAlerts.holdHits;
+  assert.deepStrictEqual(H({ side: 1, stop: 50, target: 60 }, 55), []);
+  assert.deepStrictEqual(H({ side: 1, stop: 50, target: 60 }, 49.9), [{ kind: 'stop', level: 50 }]);
+  assert.deepStrictEqual(H({ side: 1, stop: 50, target: 60 }, 60), [{ kind: 'target', level: 60 }]);
+  assert.deepStrictEqual(H({ side: -1, stop: 60, target: 50 }, 61), [{ kind: 'stop', level: 60 }]);
+  assert.deepStrictEqual(H({ side: 1 }, 10), []);
+  assert.deepStrictEqual(H(null, 10), []);
 });
 test('theo dõi realtime đúng các mã đang chờ', function () {
   assert.deepStrictEqual(watched, ['HPG', 'FPT']);
@@ -108,5 +120,18 @@ test('chứng quyền: theo dõi chung luồng, giá nghìn đồng × 1000 so v
   assert.strictEqual(toasts.length, bf + 1);
   assert.ok(/EUR\/USD/.test(toasts[toasts.length - 1]) && /XAU\/USD/.test(toasts[toasts.length - 1]));
   console.log('✓ Forex & Vàng: giá / % vượt mức → báo, ghi firedAt'); n++;
-  console.log(n + '/10 đạt');
+  // Nhật ký lệnh: mã đang nắm có cắt lỗ / chốt lời được theo dõi; chạm cắt lỗ báo một lần trong ngày.
+  holdMap.MWG = { sym: 'MWG', side: 1, qty: 500, stop: 40, target: 55 };
+  jhCb();
+  assert.ok(watched.indexOf('MWG') >= 0, 'theo dõi mã đang nắm');
+  const t0 = toasts.length;
+  watchCb({ symbol: 'MWG', price: 45, change: 0, pct: 0 });
+  assert.strictEqual(toasts.length, t0);
+  watchCb({ symbol: 'MWG', price: 39.5, change: -1, pct: -2 });
+  assert.strictEqual(toasts.length, t0 + 1);
+  assert.ok(/Nhật ký lệnh: MWG chạm cắt lỗ 40,00/.test(toasts[toasts.length - 1]));
+  watchCb({ symbol: 'MWG', price: 39, change: -1, pct: -2 });
+  assert.strictEqual(toasts.length, t0 + 1, 'không báo lại trong ngày');
+  console.log('✓ Nhật ký lệnh: chạm cắt lỗ → báo một lần'); n++;
+  console.log(n + '/12 đạt');
 })();
