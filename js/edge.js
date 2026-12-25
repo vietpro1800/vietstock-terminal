@@ -394,6 +394,8 @@
   // Khối ngoại mua ròng 20 phiên ở điểm mua (money=25, từ 10/2018, VNDirect foreigns): hơn rổ sau 20 phiên [2018–2021, từ 2022] theo nhóm. Mua ròng mạnh lại là nhóm thấp nhất ở cả hai giai đoạn; cả danh mục: có mua ròng 6,8% mỗi năm từ 2022, không mua ròng 8,0%.
   const FOREIGN = { sell: [1.6, 1.9], none: [1.7, 1.6], buy: [0.9, 1.7], buyBig: [-0.9, 0.4] };
   const foreignText = 'Khối ngoại mua ròng không phải lý do để chọn: đo từ 10/2018, điểm mua có khối ngoại gom mạnh (trên 10% giá trị giao dịch 20 phiên) lại kém các điểm mua khác.';
+  // Bỏ ngân hàng khỏi điểm mua (money=26, seeds=16): [từ 2014, từ 2022] của mọi điểm mua và phần còn lại. Từng lệnh từ 2022: ngân hàng +2,5%, mã khác −0,2%. Các nhóm khác (sàn, thị giá, thanh khoản, thứ trong tuần, tuổi niêm yết) không khác nhau đủ chắc nên không thêm luật.
+  const NOBANK = { all: [21.6, 7.1], rest: [18.1, 4.1] };
   const nearSellText = 'Đo từ 2022, mã sắp chạm luật bán có ' + LEFT.s70[0] + '% số lần phải bán trong 5 phiên và tính tới lúc bán gần như không lãi thêm, còn mã từ 90 điểm trung bình lãi thêm ' + String(LEFT.s90[1]).replace('.', ',') + '%. Dù vậy bán sớm để đổi sang mã mới không lợi hơn: danh mục thử lãi 5,8% mỗi năm, còn đợi chạm luật mới bán lãi 6,8%.';
   // Còn giữ được nhưng sắp chạm luật bán (điểm 70–74 hoặc lỗ 5–7%) → câu ngắn | ''. Chỉ để ý sớm, chưa phải lúc bán.
   function sellNear(score, pnl) {
@@ -490,5 +492,5 @@
 
   VST.edge = { LIVE: LIVE, NEAR: NEAR, nearText: nearText, story: story, storyKind: storyKind, STORY: STORY, addMore: addMore, WEIGHTS: WEIGHTS, PARTS: PARTS, RULE: RULE, FACTS: FACTS, FACT_YEARS: FACT_YEARS, DECILES: DECILES, KINDS: KINDS, series: series, rankOf: rankOf, scoreRows: scoreRows, prioRows: prioRows, PRIO: PRIO, SETUP_SELL: SETUP_SELL, soldOf: soldOf, later: later, prioWhy: prioWhy,
     panel: panel, scoreHistory: scoreHistory, kindOf: kindOf, vnDay: vnDay, reasons: reasons, latest: latest, picks: picks, recent: recent, factText: factText,
-    HOLD: HOLD, WALK: WALK, GAP: GAP, isBuy: isBuy, holdRows: holdRows, SELL: SELL, sellCheck: sellCheck, sellNear: sellNear, holdPnl: holdPnl, LEFT: LEFT, SWAP: SWAP, STREAK: STREAK, TAKE: TAKE, takeText: takeText, SLOTS: SLOTS, slotsText: slotsText, PYR: PYR, pyrText: pyrText, FOREIGN: FOREIGN, foreignText: foreignText, nearSellText: nearSellText, openCheck: openCheck, ledger: ledger };
+    HOLD: HOLD, WALK: WALK, GAP: GAP, isBuy: isBuy, holdRows: holdRows, SELL: SELL, sellCheck: sellCheck, sellNear: sellNear, holdPnl: holdPnl, LEFT: LEFT, SWAP: SWAP, STREAK: STREAK, TAKE: TAKE, takeText: takeText, SLOTS: SLOTS, slotsText: slotsText, PYR: PYR, pyrText: pyrText, FOREIGN: FOREIGN, NOBANK: NOBANK, foreignText: foreignText, nearSellText: nearSellText, openCheck: openCheck, ledger: ledger };
 })(typeof window !== 'undefined' ? window : globalThis);
