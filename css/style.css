@@ -7324,3 +7324,8 @@ i.jn-al-cash { background: repeating-linear-gradient(45deg, transparent 0 4px, r
 .pbd-peers-row { display: flex; flex-wrap: wrap; gap: 4px; }
 .pbd-peer { padding: 2px 8px; border: 1px solid var(--border); border-radius: 999px; background: none; color: var(--ssi-text, var(--text)); font: inherit; font-size: var(--fs-xs); cursor: pointer; }
 .pbd-peer:hover, .pbd-peer:focus-visible { border-color: var(--accent); }
+/* Lời chào có thêm thẻ Đang nắm, Danh mục theo dõi: cho phép co lại và xuống hàng trong khối lời chào, không đẩy ô tìm ra ngoài màn hình. */
+.ov-hero .ov-hello { flex: 0 1 auto; min-width: 0; }
+.ov-held { min-width: 0; }
+.ov-held-v { white-space: normal; }
+.ov-hero .ov-chips { min-width: 110px; }
