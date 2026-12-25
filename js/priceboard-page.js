@@ -61,6 +61,7 @@ VST.auth.guard().then(function (ctx) {
     isPinned: (s) => state.watchlist.indexOf(s) >= 0,
     sort: prefs.sort || null,
     onSort: (s) => { state.sort = s; savePrefs(); },
+    onSpike: (s, v) => spikeNote(s, v),
     // Tab Đang nắm: lãi lỗ % tạm tính cạnh mã (như Nhật ký lệnh: đã trừ phí, thuế nếu bán hết ở giá hiện tại).
     symExtra: (s, v) => {
       if (state.group !== 'held') return null;
@@ -513,6 +514,26 @@ VST.auth.guard().then(function (ctx) {
       if (state.detail === s) renderDetail();
     } catch (e) { /* không bắt buộc */ }
   }
+  // Mã trong Danh mục của tôi hoặc đang nắm (Nhật ký lệnh) vừa có KL đột biến trong phiên (≥ 2 lần TB20 cùng giờ, GTGD ≥ 1 tỷ):
+  // thông báo một lần mỗi mã mỗi ngày, qua khung web (kèm âm báo nếu bật). Chỉ khi Bảng giá đang mở và nhóm đang xem có mã đó.
+  const spikeSeen = { day: '', set: new Set() };
+  function spikeNote(s, v) {
+    const day = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+    if (spikeSeen.day !== day) { spikeSeen.day = day; spikeSeen.set = new Set(); }
+    if (spikeSeen.set.has(s)) return;
+    const hm = JH.get(), mine = WS.list().indexOf(s) >= 0, held = !!(hm && hm[s]);
+    if (!mine && !held) return;
+    spikeSeen.set.add(s);
+    const n = v.n || {};
+    const text = 'KL đột biến: ' + s + (held ? ' (đang nắm)' : '') + ' thanh khoản gấp ' + (n.pace ? n.pace.toLocaleString('vi-VN', { maximumFractionDigits: 1 }) : '2') +
+      ' lần TB20 cùng giờ' + (n.pct != null ? ', giá ' + (n.pct > 0 ? '+' : '') + n.pct.toLocaleString('vi-VN', { maximumFractionDigits: 2 }) + '%' : '') + '.';
+    try {
+      const P = window.parent && window.parent !== window && window.parent.VST && window.parent.VST.shellAlerts;
+      if (P && P.notify) { P.notify(text); return; }
+    } catch (e) { /* khác nguồn: báo ngay trong trang */ }
+    showNotice(text);
+  }
+
   // Vị thế đang nắm theo Nhật ký lệnh của máy này (giá vốn, lãi lỗ tạm tính đã trừ phí, thuế khi bán, như trang Nhật ký).
   // Chỉ nạp journal.js + backtest.js khi máy có sổ; sổ đổi ở tab khác thì dựng lại.
   JH.onChange(() => {
