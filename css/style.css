@@ -7227,3 +7227,12 @@ select.crs-in { flex-basis: 92px; width: 92px; }
 .pb-ix-cost { stroke: var(--accent); stroke-width: 1.2; stroke-dasharray: 5 3; vector-effect: non-scaling-stroke; }
 .pbd-chart { position: relative; }
 .pb-ix-costlbl { position: absolute; right: 4px; top: 2px; font-size: 10px; color: var(--accent); background: var(--ssi-deep); padding: 0 3px; }
+.pbd-perf { padding: 8px 12px 0; font-size: 12px; color: var(--ssi-dim); }
+.pbd-perf:empty { display: none; }
+.pbd-perf-row { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.pbd-perf-row b { font-weight: 600; margin-left: 2px; }
+.pbd-perf b.up, .pbd-52 .up { color: var(--ssi-up); } .pbd-perf b.down, .pbd-52 .down { color: var(--ssi-down); } .pbd-perf b.ref { color: var(--ssi-ref); }
+.pbd-52 { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.pbd-52-track { position: relative; height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--ssi-down), var(--ssi-ref), var(--ssi-up)); opacity: 0.85; }
+.pbd-52-track i { position: absolute; top: -4px; width: 2px; height: 12px; margin-left: -1px; background: var(--ssi-strong); border-radius: 1px; }
+.pbd-52-note { margin: 4px 0 0; font-size: 11px; }

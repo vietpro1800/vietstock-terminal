@@ -448,6 +448,41 @@ VST.auth.guard().then(function (ctx) {
     if ($('pb-detail').open && state.detail && !document.hidden) loadDetailSpark(state.detail);
   }, 60000);
 
+  // Hiệu suất của mã trong hộp chi tiết: % 1 tuần / 1 tháng / 3 tháng / 1 năm và đỉnh, đáy 52 tuần (nến ngày ~1 năm, giữ 10 phút theo mã).
+  // Giá hiện tại lấy từ bảng (realtime) nên số tự đúng khi giá đổi; chỉ tải lại nến khi mở mã khác.
+  const perfs = {};
+  async function loadDetailPerf(s) {
+    const hit = perfs[s];
+    let bars = hit && Date.now() - hit.at < 600000 ? hit.bars : null;
+    if (!bars) {
+      try { bars = await source.getHistory(s, { label: 'Ngày', resolution: 'D', days: 380 }); } catch (e) { bars = null; }
+      if (bars && bars.length) perfs[s] = { at: Date.now(), bars: bars };
+    }
+    renderDetailPerf(s);
+  }
+  function renderDetailPerf(s) {
+    const d = $('pb-detail'), el = d.dataset.sym === s ? d.querySelector('.pbd-perf') : null;
+    if (!el) return;
+    const bars = perfs[s] && perfs[s].bars;
+    if (!bars || bars.length < 6) { el.innerHTML = ''; return; }
+    const dv = table.detail(s), live = dv && dv.view.n && dv.view.n.price > 0 ? dv.view.n.price : bars[bars.length - 1].close;
+    // Phiên cuối của nến có thể là hôm nay (đang chạy): mốc so sánh tính từ phiên trước đó.
+    const last = bars.length - 1;
+    const back = (n) => (last - n >= 0 ? bars[last - n].close : null);
+    const fmt = (x, dg) => x.toLocaleString('vi-VN', { minimumFractionDigits: dg, maximumFractionDigits: dg });
+    const pc = (from) => {
+      if (!(from > 0)) return '<b>—</b>';
+      const v = (live / from - 1) * 100;
+      return '<b class="' + (v > 0.005 ? 'up' : v < -0.005 ? 'down' : 'ref') + '">' + (v > 0 ? '+' : v < 0 ? '−' : '') + fmt(Math.abs(v), 1) + '%</b>';
+    };
+    const yr = bars.slice(-250);
+    const hi = Math.max(live, ...yr.map((b) => b.high)), lo = Math.min(live, ...yr.map((b) => b.low));
+    const pos = hi > lo ? (live - lo) / (hi - lo) * 100 : 50;
+    el.innerHTML = '<div class="pbd-perf-row"><span>1 tuần ' + pc(back(5)) + '</span><span>1 tháng ' + pc(back(21)) + '</span><span>3 tháng ' + pc(back(63)) + '</span><span>1 năm ' + pc(back(Math.min(249, last))) + '</span></div>' +
+      '<div class="pbd-52"><span class="down">' + fmt(lo, 2) + '</span><div class="pbd-52-track" title="Vị trí giá hiện tại trong vùng cao thấp 52 tuần"><i style="left:' + pos.toFixed(1) + '%"></i></div><span class="up">' + fmt(hi, 2) + '</span></div>' +
+      '<p class="pbd-52-note">Vùng giá 52 tuần · cách đỉnh ' + fmt((1 - live / hi) * 100, 1) + '% · trên đáy ' + fmt((live / lo - 1) * 100, 1) + '%</p>';
+  }
+
   // Room khối ngoại của mã trong hộp chi tiết (VNDirect /v4/foreigns qua ForeignSource, phiên mới nhất có số room).
   // Giữ theo mã trong 1 giờ; lỗi thì không hiện dòng room.
   const rooms = {};
@@ -550,7 +585,8 @@ VST.auth.guard().then(function (ctx) {
       d.dataset.sym = s;
       d.innerHTML = '<div class="pbd-live"></div>' +
         '<div class="pbd-spark"><p class="pbd-spark-h">Diễn biến phiên gần nhất <span class="dim">· nến 5 phút, nét đứt là giá tham chiếu</span></p>' +
-        '<div class="pb-ix-chart pbd-chart"><span class="dim">Đang tải diễn biến trong phiên…</span></div></div>' + alertForm() +
+        '<div class="pb-ix-chart pbd-chart"><span class="dim">Đang tải diễn biến trong phiên…</span></div></div>' +
+        '<div class="pbd-perf" aria-live="off"></div>' + alertForm() +
         '<div class="pbd-actions"><button type="button" class="btn btn-sm btn-primary" data-act="chart">Đồ thị kỹ thuật</button>' +
         '<button type="button" class="btn btn-sm" data-act="overview">Tổng quan mã</button>' +
         '<button type="button" class="btn btn-sm" data-act="log" data-side="B" title="Mở Nhật ký lệnh, điền sẵn mã và giá đang khớp">Ghi lệnh mua</button>' +
@@ -558,7 +594,9 @@ VST.auth.guard().then(function (ctx) {
         '<button type="button" class="btn btn-sm" data-act="pin"></button></div>';
       renderDetailAlerts();
       loadDetailSpark(s);
+      loadDetailPerf(s);
     }
+    if (perfs[s]) renderDetailPerf(s);
     const pinBtn = d.querySelector('[data-act="pin"]'), full = !pinned && !WS.hasRoom(state.watchlist);
     pinBtn.textContent = pinned ? 'Bỏ khỏi danh mục' : full ? 'Danh mục đã đủ ' + WS.MAX + ' mã' : 'Thêm vào danh mục';
     pinBtn.disabled = full;
