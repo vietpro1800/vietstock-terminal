@@ -495,6 +495,10 @@ window.VST = window.VST || {};
       const lim = v.price[1] === 'ceil' || v.price[1] === 'floor' ? v.price[1] : '';
       if (lim && lim !== r.lim && !initial && r.ready && this.opts.onLimit) this.opts.onLimit(symbol, lim, v);
       r.lim = lim;
+      // Giá vừa vượt đỉnh 20 phiên (cùng điều kiện; lúc mới mở trang mà đã ở trên đỉnh thì không báo).
+      const brk = QUICK.break20.test(v);
+      if (brk && !r.brk && !initial && r.ready && this.opts.onBreak) this.opts.onBreak(symbol, v);
+      r.brk = brk;
       r.ready = !!m.daily;
       if (this.opts.symExtra) {
         const x = this.opts.symExtra(symbol, v) || null, key = x ? x.text + '|' + (x.cls || '') + '|' + (x.tip || '') : '';
