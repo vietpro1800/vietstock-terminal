@@ -1190,6 +1190,9 @@ window.VST = window.VST || {};
       // Chuột phải trong vùng nến (opts.onPriceMenu): báo mức giá dưới con trỏ để đặt nhanh cảnh báo giá (như TradingView).
       if (this.opts.onPriceMenu && !this._ctxBound) {
         this._ctxBound = true;
+        // Chuột phải vào một hình vẽ là xóa hình đó (mặc định của thư viện): đếm số hình lúc nhấn, hình mất đi thì không mở menu.
+        const nOverlays = () => { try { return this.chart.getOverlays({}).length; } catch (err) { return -1; } };
+        els.main.addEventListener('pointerdown', (e) => { if (e.button === 2 && this.chart) this._ovBefore = nOverlays(); }, true);
         els.main.addEventListener('contextmenu', (e) => {
           const c = this._cross;
           if (e.shiftKey || !this.chart || this._dead || !c || c.paneId !== CANDLE_PANE || !Number.isFinite(c.y)) return;
@@ -1197,7 +1200,11 @@ window.VST = window.VST || {};
           try { const r = this.chart.convertFromPixel([{ y: c.y }], { paneId: CANDLE_PANE }); v = r && r[0] ? r[0].value : null; } catch (err) { v = null; }
           if (!(v > 0)) return;
           e.preventDefault();
-          this.opts.onPriceMenu({ price: v, x: e.clientX, y: e.clientY, symbol: this.symbol });
+          const before = this._ovBefore, x = e.clientX, y = e.clientY;
+          setTimeout(() => {
+            if (this._dead || (before >= 0 && nOverlays() < before)) return;
+            this.opts.onPriceMenu({ price: v, x: x, y: y, symbol: this.symbol });
+          }, 0);
         });
       }
       this.chart.subscribeAction('onIndicatorTooltipFeatureClick', (e) => this._onFeature(e));
