@@ -177,3 +177,15 @@ if (fail) process.exit(1);
   if (R.markAllRead(null, null).length !== 0) throw new Error('markAllRead empty');
   console.log('markAllRead ok');
 }
+
+// mentioned: danh sách mã được nhắc, theo thứ tự syms, có giới hạn
+{
+  const R = globalThis.VST.reader;
+  const it = { title: 'HPG và (FPT) tăng mạnh, Hòa Phát lãi lớn', summary: 'nhà đầu tư mua vào' };
+  const got = R.mentioned(it, ['VNM', 'FPT', 'HPG', 'MUA'], {}, 0);
+  if (got.join() !== 'FPT,HPG') throw new Error('mentioned ' + got.join());
+  if (R.mentioned(it, ['FPT', 'HPG'], {}, 1).join() !== 'FPT') throw new Error('mentioned max');
+  if (R.mentioned({ title: 'Hòa Phát báo lãi', summary: '' }, ['HPG'], { HPG: 'hoa phat' }).join() !== 'HPG') throw new Error('mentioned name');
+  if (!R.mentions(it, ['HPG']) || R.mentions(it, ['VNM'])) throw new Error('mentions');
+  console.log('mentioned ok');
+}

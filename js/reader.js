@@ -172,16 +172,19 @@
   // Tin nhắc tới một trong các mã (đúng cả chữ, "HPG" không khớp "HPGX") hoặc tên thương hiệu của mã (names[mã], đã bỏ dấu).
   // Mã viết HOA đứng riêng ("HPG", "(HPG)"): so trên chữ gốc để mã trùng từ thường ("HAI", "BAN", "MUA") không khớp nhầm
   // với "hai", "bán", "mua" trong câu. Tên thương hiệu so không dấu, không phân biệt hoa thường.
-  function mentions(it, syms, names) {
+  function mentions(it, syms, names) { return mentioned(it, syms, names, 1).length > 0; }
+  // Các mã trong syms mà tin nhắc tới (cùng cách so như mentions), giữ thứ tự syms; max: dừng khi đủ số mã.
+  function mentioned(it, syms, names, max) {
     const raw = ' ' + String(it.title || '') + ' ' + String(it.summary || '') + ' ';
     const words = ' ' + raw.split(/[^A-Za-z0-9\u00C0-\u1EF9]+/).join(' ') + ' ';
     const text = ' ' + fold(it.title + ' ' + it.summary).replace(/[^a-z0-9]+/g, ' ') + ' ';
-    return (syms || []).some(function (s) {
-      const k = String(s).toUpperCase();
-      if (words.indexOf(' ' + k + ' ') >= 0) return true;
-      const n = names && names[s];
-      return !!n && text.indexOf(' ' + n + ' ') >= 0;
-    });
+    const out = [];
+    for (const s of syms || []) {
+      if (max && out.length >= max) break;
+      const k = String(s).toUpperCase(), n = names && names[s];
+      if (words.indexOf(' ' + k + ' ') >= 0 || (n && text.indexOf(' ' + n + ' ') >= 0)) out.push(k);
+    }
+    return out;
   }
 
   function filter(items, opts) {
@@ -238,6 +241,6 @@
   VST.reader = {
     toggleSaved: toggleSaved, cleanSaved: cleanSaved, markRead: markRead, markAllRead: markAllRead, SAVED_MAX: SAVED_MAX, READ_MAX: READ_MAX,
     decode: decode, stripHtml: stripHtml, parseDate: parseDate, parseFeed: parseFeed, fromRss2Json: fromRss2Json,
-    tag: tag, fold: fold, brand: brand, merge: merge, filter: filter, mentions: mentions,
+    tag: tag, fold: fold, brand: brand, merge: merge, filter: filter, mentions: mentions, mentioned: mentioned,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

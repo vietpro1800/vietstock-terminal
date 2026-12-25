@@ -64,6 +64,8 @@ VST.auth.guard().then(function (ctx) {
         renderList();
         return;
       }
+      const sb = e.target.closest('.rd-sym');
+      if (sb) { if (VST.nav && VST.nav.open) VST.nav.open('dashboard.html?symbol=' + encodeURIComponent(sb.dataset.sym)); return; }
       const a = e.target.closest('a.rd-link');
       if (a) {
         state.read = rd.markRead(state.read, a.getAttribute('href'));
@@ -222,6 +224,10 @@ VST.auth.guard().then(function (ctx) {
   if (VST.journalHolds) VST.journalHolds.onChange(function () { if (state.cat === 'watch') render(); });
   function watchOpts() {
     if (state.cat !== 'watch') return {};
+    return myWatch();
+  }
+  // Mã trong danh mục theo dõi và mã đang nắm, kèm tên thương hiệu (nếu đã có tên công ty trên máy).
+  function myWatch() {
     const info = VST.universe && VST.universe.info;
     const held = VST.journalHolds ? Object.keys(VST.journalHolds.get() || {}) : [];
     const syms = (VST.watchStore ? VST.watchStore.list() : []).concat(held)
@@ -292,7 +298,9 @@ VST.auth.guard().then(function (ctx) {
         : 'Không có tin phù hợp. Thử chuyên mục khác, bật thêm báo hoặc đổi từ khóa.';
     }
 
+    const mine = myWatch(), held = VST.journalHolds ? VST.journalHolds.get() || {} : {};
     $('rd-list').innerHTML = page.map(function (it) {
+      const syms = mine.watch.length ? rd.mentioned(it, mine.watch, mine.names, 4) : [];
       const cat = state.cat === 'all' || isSaved ? CAT_LABEL[it.cats[0]] || '' : '';
       const on = savedSet.has(it.link);
       return '<article class="rd-item' + (readSet.has(it.link) ? ' rd-read' : '') + '">' +
@@ -306,6 +314,8 @@ VST.auth.guard().then(function (ctx) {
             (it.summary ? '<span class="rd-sum">' + esc(it.summary) + '</span>' : '') +
           '</span>' +
         '</a>' +
+        (syms.length ? '<span class="rd-syms">' + syms.map((x) => '<button type="button" class="rd-sym' + (held[x] && held[x].side > 0 ? ' held' : '') +
+          '" data-sym="' + esc(x) + '" title="Tin nhắc tới ' + esc(x) + (held[x] && held[x].side > 0 ? ' (đang nắm)' : ' (danh mục theo dõi)') + '. Bấm để mở Đồ thị kỹ thuật">' + esc(x) + '</button>').join('') + '</span>' : '') +
       '</article>';
     }).join('');
 
