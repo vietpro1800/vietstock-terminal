@@ -102,6 +102,14 @@
       text: 'Thử với danh mục 10 mã Việt Nam từ 2014: ' + num(x[0]) + ' mỗi năm, có lúc lỗ sâu ' + Math.round(x[1]) + '%' + (x[2] != null ? ', riêng từ 2022 ' + num(x[2]) + ' mỗi năm' : '') + '. Mua đều cả rổ: ' + num(LIB_BASE[0]) + ' mỗi năm.' };
   }
 
+  // Từng nhân tố của tab Xoay vòng nhân tố (mode=port&what=factor, đổi đầu mỗi tháng, top 10): [lãi %/năm từ 2014, sụt sâu nhất %, từ 2022].
+  // Mạnh mà êm đổi hằng tuần chỉ còn +4,6 | −7,5; bán hết khi VN-Index dưới MA200: +11,3, sụt 30 | +2,4 (VN-Index chỉ có từ 8/2017).
+  const FACTOR = { momentum: [-8.5, 85, -10.8], trend: [-10.9, 85, -19.1], lowvol: [5, 33, -1.4], liquidity: [-7.5, 86, -10.2], near52: [11.1, 48, -5.6], edge: [9.9, 33, 0.6] };
+  function factor(id) {
+    const x = FACTOR[id]; if (!x) return null;
+    return { cls: x[0] > 0 && x[2] > 0 ? 'up' : x[0] > 0 ? 'ref' : 'down', text: 'Từ 2014 ' + num(x[0]) + ' mỗi năm, từ 2022 ' + num(x[2]) };
+  }
+
   // Bảng xếp hạng có báo trước được năm sau không (tests/strategy-audit.html?mode=persist, chạy 25/12/2026, 2017–2026: xếp theo lệnh đã bán trong 3 năm trước, chấm bằng lệnh của năm sau).
   // Một mã: 2.175 lượt mã × năm, chiến lược đầu bảng năm sau −0,2% mỗi lệnh so với trung bình mọi chiến lược trên mã đó (t −1,5). Cả thị trường: tương quan hạng 0,54, dương 10/10 năm, 5 đầu bảng +1,7% mỗi lệnh. VN30: 0,27, dương 8/10 năm.
   function rankNote(universe) {
@@ -111,5 +119,5 @@
     return null;
   }
 
-  VST.strategyFacts = { TABLE: T, VERDICTS: VERDICTS, get: get, text: text, lib: lib, rankNote: rankNote, date: '25/12/2026' };
+  VST.strategyFacts = { TABLE: T, VERDICTS: VERDICTS, get: get, text: text, lib: lib, factor: factor, rankNote: rankNote, date: '25/12/2026' };
 })(typeof window !== 'undefined' ? window : globalThis);
