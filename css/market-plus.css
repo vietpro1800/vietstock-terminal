@@ -201,17 +201,6 @@
 .mtm-t .up, .mtm-res .up { color: var(--up); } .mtm-t .down, .mtm-res .down { color: var(--down); } .mtm-res { margin: var(--sp-2) 0 0; font-size: var(--fs-sm); line-height: 1.6; }
 
 /* ---------- Lớp phủ báo cáo mã 1 trang (js/symbol-report-view.js) ---------- */
-html.srv-open, html.srv-open body { overflow: hidden; }
-.srv { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; background: var(--bg); }
-.srv[hidden] { display: none; }
-.srv-bar { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-4); border-bottom: 1px solid var(--border); background: var(--bg-panel); }
-.srv-name { margin-right: auto; font-size: var(--fs-base); }
-.srv-bar .btn { min-height: var(--tap); }
-.srv-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.srv-body iframe { flex: 1; width: 100%; border: 0; background: #e8ecf2; }
-.srv-body iframe[hidden] { display: none; }
-.srv-body .state-msg[hidden] { display: none; }
-.srv-body .state-msg { margin: var(--sp-6) auto; }
 
 @media (min-width: 768px) {
   .ov-tile.ov-bul-tile, .ov-tile.ov-mhl-tile, .ov-tile.ov-rsr-tile, .ov-tile.ov-mtm-tile { grid-column: 1 / -1; }

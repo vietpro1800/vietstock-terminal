@@ -489,7 +489,8 @@ VST.auth.guard().then(function () {
   }
   function renderStats() {
     const box = $('jn-body'), D = scope(), s = J.stats(D.trades), set = state.book.settings;
-    let h = '<div class="jn-bar">' + seg('jn-period', PERIODS, state.period, 'Thời gian') + '<span class="dim jn-note-r">Tính theo ngày đóng lệnh, sau phí và thuế</span></div>';
+    let h = '<div class="jn-bar">' + seg('jn-period', PERIODS, state.period, 'Thời gian') + '<span class="dim jn-note-r">Tính theo ngày đóng lệnh, sau phí và thuế</span>' +
+      (VST.symbolReportView && (D.trades.length || state.built.open.length) ? '<button type="button" class="btn btn-sm" data-act="report" title="Báo cáo 1 trang: lãi lỗ, từng tháng, lệnh lãi lỗ lớn nhất, chiến lược, vị thế đang nắm; in hoặc lưu PDF">Báo cáo PDF</button>' : '') + '</div>';
     if (!D.events.length) {
       box.innerHTML = h + empty(state.built.events.length ? 'Khoảng thời gian này chưa chốt lệnh nào.' : 'Chưa có lệnh nào chốt lãi lỗ. Ghi ít nhất một lệnh mua và một lệnh bán thì có thống kê.');
       return;
@@ -727,6 +728,14 @@ VST.auth.guard().then(function () {
       if (el) el.textContent = r.added.length ? 'Đã thêm ' + r.added.join(', ') + '.' + (r.full ? ' ' + r.full + ' mã chưa thêm được vì danh mục đã đủ ' + WS.MAX + ' mã.' : '') : 'Các mã này đã có trong Danh mục theo dõi.';
     },
     'fill-qty': (btn) => { $('jn-qty').value = num(+btn.dataset.q, 0); state.okWarn = ''; preview(); },
+    report: () => {
+      const per = (PERIODS.find((x) => x[0] === state.period) || PERIODS[0])[1];
+      VST.symbolReportView.open('giao dịch (' + per.toLowerCase() + ')', async function () {
+        const D = scope(), s = J.stats(D.trades), set = state.book.settings, c = J.curve(D.events, set.capital);
+        return { period: per, capital: set.capital, stats: s, curve: c, monthly: J.monthly(D.events), groups: s.n ? J.groups(D.trades, 'setup') : [], trades: D.trades,
+          open: state.built.open.map((p) => ({ p: p, m: J.mark(p, state.price[p.sym]) })), reading: D.events.length ? J.reading(s, { curve: c }) : [], created: Math.floor(Date.now() / 1000) };
+      }, { script: 'journal-report.js', api: 'journalReport', file: 'GiaoDich', empty: 'Chưa có lệnh nào đã chốt hay đang nắm để lập báo cáo.' });
+    },
     'go-set': () => { setTab('io'); const c = $('jn-set-card'); c.scrollIntoView({ block: 'center' }); c.querySelector('[name="capital"]').focus({ preventScroll: true }); },
     bars: () => { state.barsErr = ''; loadBars(false); },
     'imp-ok': () => { const f = state.imp.fills.slice(0, J.MAX_FILLS - state.book.fills.length); replaceBook(Object.assign({}, state.book, { fills: state.book.fills.concat(f) }), 'nhập CSV', 'Đã thêm ' + num(f.length, 0) + ' dòng vào sổ'); },

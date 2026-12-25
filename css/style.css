@@ -7331,3 +7331,15 @@ i.jn-al-cash { background: repeating-linear-gradient(45deg, transparent 0 4px, r
 .ov-hero .ov-chips { min-width: 110px; }
 /* Màn cảm ứng: giữ ngón tay lên mã mở menu của web (js/sym-menu.js), không bật khung chọn chữ / menu ảnh của trình duyệt. */
 @media (hover: none) { [data-sym], [data-symbol] { -webkit-touch-callout: none; } }
+/* Lớp phủ xem báo cáo 1 trang (js/symbol-report-view.js): Tổng quan, Nhật ký lệnh… (chuyển từ css/market-plus.css). */
+html.srv-open, html.srv-open body { overflow: hidden; }
+.srv { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; background: var(--bg); }
+.srv[hidden] { display: none; }
+.srv-bar { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-4); border-bottom: 1px solid var(--border); background: var(--bg-panel); }
+.srv-name { margin-right: auto; font-size: var(--fs-base); }
+.srv-bar .btn { min-height: var(--tap); }
+.srv-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.srv-body iframe { flex: 1; width: 100%; border: 0; background: #e8ecf2; }
+.srv-body iframe[hidden] { display: none; }
+.srv-body .state-msg[hidden] { display: none; }
+.srv-body .state-msg { margin: var(--sp-6) auto; }
