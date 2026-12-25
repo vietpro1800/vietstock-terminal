@@ -52,6 +52,7 @@
 
   function save(l) {
     try { localStorage.setItem(KEY, JSON.stringify({ list: norm(l).slice(0, MAX) })); } catch (e) { /* bỏ qua */ }
+    since();
   }
 
   // Mã của thị trường Việt Nam (cổ phiếu 3 sàn, chỉ số, phái sinh, chứng quyền, ETF); bỏ Forex, coin, CK Mỹ. Hàm thuần.
@@ -90,5 +91,31 @@
 
   migrate((function () { try { return window.localStorage; } catch (e) { return null; } })(), defaults());
 
-  VST.watchStore = { KEY: KEY, OLD_KEY: OLD_KEY, FLAG: FLAG, MAX: MAX, norm: norm, merge: merge, migrate: migrate, list: list, save: save, isVn: isVn, vnOnly: vnOnly, split: split, addFront: addFront, hasRoom: hasRoom };
+  // Ngày bắt đầu theo dõi từng mã: { MÃ: ms } ('vst.board.since.v1'). Đối chiếu với danh mục mỗi lần đọc: mã mới có thì ghi lúc
+  // này, mã đã bỏ thì xóa. Lần đầu chạy trên máy, các mã đang có ghi 0 (không rõ ngày) để không báo sai "theo dõi từ hôm nay". Hàm thuần.
+  const SINCE_KEY = 'vst.board.since.v1';
+  function reconcile(map, l, now) {
+    const first = !map || typeof map !== 'object', out = {};
+    let changed = first;
+    norm(l).forEach(function (s) {
+      if (!first && Object.prototype.hasOwnProperty.call(map, s)) out[s] = +map[s] || 0;
+      else { out[s] = first ? 0 : now; changed = true; }
+    });
+    if (!first && Object.keys(map).some(function (s) { return !Object.prototype.hasOwnProperty.call(out, s); })) changed = true;
+    return { map: out, changed: changed };
+  }
+  function since() {
+    let m = null;
+    try { m = parse(localStorage.getItem(SINCE_KEY)); } catch (e) { m = null; }
+    const r = reconcile(m, list(), Date.now());
+    if (r.changed) { try { localStorage.setItem(SINCE_KEY, JSON.stringify(r.map)); } catch (e) { /* bỏ qua */ } }
+    return r.map;
+  }
+
+  // Trang khác (hoặc khung web) sửa danh mục → ghi ngày theo dõi ngay, không đợi tới lần mở hộp chi tiết.
+  if (typeof window !== 'undefined' && window.addEventListener) {
+    window.addEventListener('storage', function (e) { if (e.key === KEY) since(); });
+  }
+
+  VST.watchStore = { KEY: KEY, OLD_KEY: OLD_KEY, FLAG: FLAG, MAX: MAX, norm: norm, merge: merge, migrate: migrate, list: list, save: save, isVn: isVn, vnOnly: vnOnly, split: split, addFront: addFront, hasRoom: hasRoom, SINCE_KEY: SINCE_KEY, reconcile: reconcile, since: since };
 })();

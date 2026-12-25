@@ -55,3 +55,11 @@ const r100 = W.addFront(r99.list, ['VNM']);
 eq([r100.list, r100.added, r100.full], [r99.list, [], 1], 'đã đủ: không đổi danh mục');
 eq([W.hasRoom(many), W.hasRoom(r99.list)], [true, false], 'hasRoom');
 console.log('watch-store ok');
+// reconcile: lần đầu ghi 0 (không rõ ngày), mã mới ghi lúc thêm, mã đã bỏ thì xóa
+const s1 = W.reconcile(null, ['HPG', 'FPT'], 1000);
+eq([s1.map, s1.changed], [{ HPG: 0, FPT: 0 }, true], 'reconcile lần đầu');
+const s2 = W.reconcile(s1.map, ['VNM', 'HPG'], 2000);
+eq([s2.map, s2.changed], [{ VNM: 2000, HPG: 0 }, true], 'reconcile thêm / bỏ');
+const s3 = W.reconcile(s2.map, ['VNM', 'HPG'], 3000);
+eq([s3.map, s3.changed], [{ VNM: 2000, HPG: 0 }, false], 'reconcile không đổi');
+console.log('watch-store since ok');
