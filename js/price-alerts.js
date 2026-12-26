@@ -87,7 +87,11 @@ VST.priceAlerts = (function () {
     }
   }
 
-  function fmt(v, d) { return v.toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d }); }
+  // Giá dưới 1 (coin như SHIB, tỷ giá) giữ đủ chữ số có nghĩa thay vì làm tròn về 0,00.
+  function fmt(v, d) {
+    if (d === 2 && v > 0 && v < 1) return v.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumSignificantDigits: 4 });
+    return v.toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d });
+  }
 
   function describe(a) {
     const o = BY_ID[a.op];
