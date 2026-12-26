@@ -202,6 +202,7 @@ window.VST = window.VST || {};
     redo: 'M13 5l4 4-4 4M17 9H8a5 5 0 0 0 0 10h2',
     trash: 'M4 6h12M8 6V4h4v2M6 6l1 11h6l1-11',
     tree: 'M3 5h2M8 5h9M3 10h2M8 10h9M3 15h2M8 15h9',
+    dwin: 'M3 4h14v12H3zM3 8h14M8 8v8',
     clone: 'M7 7h10v10H7zM3 13V3h10',
     text: 'M4 4h12M10 4v13',
     gear: 'M10 7a3 3 0 1 0 0 6a3 3 0 1 0 0-6zM10 2v3M10 15v3M2 10h3M15 10h3M4.3 4.3l2.1 2.1M13.6 13.6l2.1 2.1M4.3 15.7l2.1-2.1M13.6 6.4l2.1-2.1',
@@ -1304,6 +1305,7 @@ window.VST = window.VST || {};
         groups: tp.groups && typeof tp.groups === 'object' ? tp.groups : {},
         magnet: MAGNETS.indexOf(tp.magnet) >= 0 ? tp.magnet : 'weak_magnet',
         keep: !!tp.keep,
+        dw: !!tp.dw, // cửa sổ dữ liệu đang mở
       };
 
       if (VST.chartDraw) Object.assign(VST.chartDraw.defaults, { color: C.accent, up: C.up, down: C.down, text: C.text });
@@ -3092,6 +3094,60 @@ window.VST = window.VST || {};
         '<span>Đ <b class="' + cls + '">' + fp(b.close) + '</b></span>' : '') +
         (st.change ? '<span class="' + cls + '">' + (chg > 0 ? '+' : '') + fp(chg) + ' (' + (chg > 0 ? '+' : '') + VST.fmtPct(pct) + '%)</span>' : '') +
         (st.vol ? '<span>KL <b>' + fmtVolume(b.volume || 0) + '</b></span>' : '');
+      this._renderDataWin(idx);
+    }
+
+    // Cửa sổ dữ liệu (như "Data Window" của TradingView): bảng nhỏ góc trên phải khung nến, giá và giá trị từng đường của mọi chỉ báo
+    // đang hiện tại nến dưới con trỏ (không có con trỏ: nến cuối). Bật / tắt bằng nút trên thanh công cụ vẽ, nhớ theo máy.
+    _renderDataWin(idx) {
+      const on = !!(this._toolPrefs && this._toolPrefs.dw) && !this._maxPane;
+      let w = this._dw;
+      if (!on) { if (w) w.hidden = true; return; }
+      const host = this.els.main.parentElement, list = this.chart.getDataList();
+      if (!host || !list.length) return;
+      if (!w) {
+        w = document.createElement('div');
+        w.className = 'cs-dwin';
+        w.setAttribute('aria-label', 'Cửa sổ dữ liệu');
+        w.addEventListener('click', (e) => {
+          if (!e.target.closest('[data-dw-x]')) return;
+          this._toolPrefs.dw = false; this._saveToolPrefs(); this._renderTools(); w.hidden = true;
+        });
+        ['pointerdown', 'mousedown', 'touchstart', 'wheel'].forEach((t) => w.addEventListener(t, (e) => e.stopPropagation(), { passive: true }));
+        host.appendChild(w);
+        this._dw = w;
+      }
+      const b = list[idx], prev = list[idx - 1];
+      const fp = (v) => (Number.isFinite(v) ? fmtPrice(v, this.decimals) : '—');
+      const chg = prev ? b.close - prev.close : 0, pct = prev && prev.close ? (chg / prev.close) * 100 : 0;
+      const row = (k, v, col) => '<div class="cs-dw-r"><span>' + esc(k) + '</span><b' + (col ? ' style="color:' + col + '"' : '') + '>' + v + '</b></div>';
+      let html = '<div class="cs-dw-h"><b>' + esc(this.symbol || '') + '</b><span>' + esc(fmtTime(b.timestamp / 1000, this.tf, this._tzOff(b.timestamp))) + '</span>' +
+        '<button type="button" data-dw-x aria-label="Đóng cửa sổ dữ liệu" title="Đóng">' + icon(ICON.close) + '</button></div>' +
+        row('Mở', fp(b.open)) + row('Cao', fp(b.high)) + row('Thấp', fp(b.low)) + row('Đóng', fp(b.close)) +
+        row('Thay đổi', (chg > 0 ? '+' : '') + fp(chg) + ' (' + (chg > 0 ? '+' : '') + VST.fmtPct(pct) + '%)', chg > 0 ? C.up : chg < 0 ? C.down : C.ref) +
+        row('Khối lượng', fmtVolume(b.volume || 0));
+      this.studies.forEach((x) => {
+        if (x.hidden) return;
+        const s = S.get(x.id), ind = this.chart.getIndicators({ id: indId(x.uid) })[0];
+        const r = ind && ind.result && ind.result[idx];
+        if (!s || !r) return;
+        const prec = this._precision(s);
+        const lines = s.plots.filter((pl) => pl.title && Number.isFinite(r[pl.key]));
+        if (!lines.length) return;
+        const val = (pl) => (BIG[x.id] ? fmtVolume(r[pl.key]) : fmtPrice(r[pl.key], prec));
+        const col = (pl) => { const c = (x.colors && x.colors[pl.key]) || pl.color || ''; return HEX.test(c) ? c : null; };
+        // Một đường: một dòng "MA 20  25,93"; nhiều đường: tên chỉ báo rồi từng đường.
+        html += lines.length === 1 ? '<div class="cs-dw-s1">' + row(S.label(x), val(lines[0]), col(lines[0])) + '</div>'
+          : '<div class="cs-dw-s">' + esc(S.label(x)) + '</div>' + lines.map((pl) => row(pl.title, val(pl), col(pl))).join('');
+      });
+      w.innerHTML = html;
+      w.hidden = false;
+      const md = this.chart.getDom(CANDLE_PANE, 'main');
+      if (md) {
+        const hb = host.getBoundingClientRect(), mr = md.getBoundingClientRect();
+        w.style.top = Math.round(mr.top - hb.top + 6) + 'px';
+        w.style.left = Math.round(Math.max(mr.left - hb.left + 4, mr.right - hb.left - w.offsetWidth - 8)) + 'px';
+      }
     }
 
     // ---------- Thanh công cụ vẽ ----------
@@ -3117,6 +3173,7 @@ window.VST = window.VST || {};
         btn('lock', ICON.lock, 'Khóa tất cả hình vẽ', ' aria-pressed="false"') +
         btn('hide', ICON.eye, 'Ẩn tất cả hình vẽ', ' aria-pressed="false"') +
         btn('tree', ICON.tree, 'Danh sách hình vẽ') +
+        btn('dwin', ICON.dwin, 'Cửa sổ dữ liệu: giá và giá trị mọi chỉ báo tại nến dưới con trỏ', ' aria-pressed="false"') +
         btn('undo', ICON.undo, 'Hoàn tác (Ctrl+Z)') +
         btn('redo', ICON.redo, 'Làm lại (Ctrl+Y)') +
         '<button type="button" class="tool tool-clear" data-act="clear" title="Xóa hình vẽ đang chọn, hoặc tất cả hình vẽ của mã này">' +
@@ -3158,6 +3215,7 @@ window.VST = window.VST || {};
           case 'lock': this._toggleLockAll(); break;
           case 'hide': this._toggleHideAll(); break;
           case 'tree': this.openDrawingList(); break;
+          case 'dwin': this._toolPrefs.dw = !this._toolPrefs.dw; this._saveToolPrefs(); this._renderTools(); this._updateLegend(this._cross); break;
           case 'undo': this.undo(); break;
           case 'redo': this.redo(); break;
           case 'clear': this._clearDrawings(); break;
@@ -3224,6 +3282,7 @@ window.VST = window.VST || {};
       if (mb) mb.classList.toggle('strong', mag === 'strong_magnet');
       set('keep', this._toolPrefs.keep);
       set('zoomsel', !!this._zoomSel);
+      set('dwin', !!this._toolPrefs.dw);
       const all = this.chart ? this.chart.getOverlays({ groupId: DRAW_GROUP }).filter((o) => !this._drawing || o.id !== this._drawing.id) : [];
       const locked = all.length > 0 && all.every((o) => o.lock);
       const lb = set('lock', locked, locked ? 'Mở khóa tất cả hình vẽ' : 'Khóa tất cả hình vẽ');
