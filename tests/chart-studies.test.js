@@ -403,6 +403,19 @@ test('Chop Zone, sức mạnh xu hướng, trung vị: giá tăng đều', funct
   eq(last('chopzone')._s_v, 10); // EMA dốc lên mạnh: màu xanh ngọc
   eq(last('median', { len: 3 }).m, 88); // trung vị (C+T)/2 của 3 nến cuối = 87, 88, 89 → 88
 });
+
+test('AC, sai số chuẩn, ASI, Woodies, kênh MA, quy tắc đa số', function () {
+  const up = [];
+  for (let i = 0; i < 80; i++) up.push({ timestamp: i, open: 10 + i, high: 10.5 + i, low: 9.5 + i, close: 10.2 + i, volume: 1 });
+  const last = (id, p) => { const r = S.compute(id, up, Object.assign(S.defaults(id), p || {})); return r[r.length - 1]; };
+  eq(Math.abs(last('ac').v) < 1e-9, true); // AO không đổi trên chuỗi tăng đều → gia tốc 0
+  eq(last('stderr').v < 1e-9, true); // tăng đều tuyệt đối: sai số chuẩn 0
+  const b = last('sebands'); eq(Math.abs(b.upper - b.lower) < 1e-9, true);
+  eq(last('asi').v > 0, true);
+  eq(last('woodies').v > 0, true);
+  eq(+last('machannel').upper.toFixed(4), 80); // trung bình giá cao 20 nến cuối: 70,5 … 89,5 → 80
+  eq(last('majority').v, 100);
+});
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);
 

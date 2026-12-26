@@ -406,6 +406,22 @@ VST.chartStudies = (function () {
     return out;
   }
 
+  // Hồi quy tuyến tính `len` phần tử gần nhất: reg = giá trị cuối của đường, se = sai số chuẩn sqrt(Σ(y − ŷ)² / (len − 2)).
+  function stdErr(values, len) {
+    const n = values.length, reg = nulls(n), se = nulls(n);
+    if (len < 3) return { reg: reg, se: se };
+    for (let i = len - 1; i < n; i++) {
+      let sx = 0, sy = 0, sxy = 0, sxx = 0, ok = true;
+      for (let k = 0; k < len; k++) { const y = values[i - len + 1 + k]; if (y == null) { ok = false; break; } sx += k; sy += y; sxy += k * y; sxx += k * k; }
+      if (!ok) continue;
+      const d = len * sxx - sx * sx, b = d ? (len * sxy - sx * sy) / d : 0, a = (sy - b * sx) / len;
+      let ss = 0;
+      for (let k = 0; k < len; k++) { const e = values[i - len + 1 + k] - (a + b * k); ss += e * e; }
+      reg[i] = a + b * (len - 1); se[i] = Math.sqrt(ss / (len - 2));
+    }
+    return { reg: reg, se: se };
+  }
+
   // Giá trị cuối của đường hồi quy tuyến tính `len` phần tử gần nhất (như linreg(x, len, 0) của Pine).
   function linregValue(values, len) {
     const n = values.length, out = nulls(n);
@@ -1263,6 +1279,73 @@ VST.chartStudies = (function () {
         const x = source(c, p.src), n = x.length, a = I().atr(c.high, c.low, c.close, p.atr);
         const m = x.map((_, i) => { if (i < p.len - 1) return null; const w = x.slice(i - p.len + 1, i + 1).sort((u, z) => u - z), h = w.length >> 1; return w.length % 2 ? w[h] : (w[h - 1] + w[h]) / 2; });
         return { m: m, up: zip(m, a, (u, z) => u + p.mult * z), dn: zip(m, a, (u, z) => u - p.mult * z) };
+      },
+    },
+    {
+      id: 'ac', name: 'Dao động gia tốc (Accelerator Oscillator)', short: 'AC', cat: 'osc', desc: 'accelerator oscillator bill williams',
+      params: [num('fast', 'Nhanh', 5, 1, 100), num('slow', 'Chậm', 34, 1, 300), num('sig', 'Làm mượt', 5, 1, 100)],
+      plots: [bar('v', 'AC', '#26a69a', '#ef5350')], levels: [0],
+      calc: (c, p) => {
+        const ao = awesome(c, p.fast, p.slow), m = I().sma(ao, p.sig), v = zip(ao, m, (a, b) => a - b);
+        return { v: v, _s_v: v.map((x, i) => (v[i - 1] != null && x != null ? (x >= v[i - 1] ? 1 : -1) : 1)) };
+      },
+    },
+    {
+      id: 'stderr', name: 'Sai số chuẩn (Standard Error)', short: 'Std Err', cat: 'band', desc: 'standard error hoi quy',
+      params: [len(21), src()], plots: [line('v', 'Sai số chuẩn', '#2962ff')],
+      calc: (c, p) => ({ v: stdErr(source(c, p.src), p.len).se }),
+    },
+    {
+      id: 'sebands', name: 'Dải sai số chuẩn (Standard Error Bands)', short: 'SE Bands', cat: 'band', overlay: true, desc: 'standard error bands hoi quy',
+      params: [len(21), num('mult', 'Hệ số', 2, 0.1, 10, 0.1), num('avg', 'Làm mượt', 3, 1, 50), src()],
+      plots: [line('upper', 'Trên', '#2962ff'), line('mid', 'Giữa', '#ff6d00'), line('lower', 'Dưới', '#2962ff')],
+      fills: [{ a: 'upper', b: 'lower', color: '#2962ff' }],
+      calc: (c, p) => {
+        const r = stdErr(source(c, p.src), p.len);
+        const up = zip(r.reg, r.se, (a, b) => a + p.mult * b), dn = zip(r.reg, r.se, (a, b) => a - p.mult * b);
+        return { upper: I().sma(up, p.avg), mid: I().sma(r.reg, p.avg), lower: I().sma(dn, p.avg) };
+      },
+    },
+    {
+      id: 'asi', name: 'Chỉ số dao động tích lũy (Accumulative Swing Index)', short: 'ASI', cat: 'osc', desc: 'accumulative swing index wilder',
+      params: [num('limit', 'Biên độ giới hạn', 10, 0.1, 10000, 0.1)], plots: [line('v', 'ASI', '#2962ff')],
+      calc: (c, p) => {
+        // Swing Index của Wilder cộng dồn (T = biên độ giới hạn như tham số "Limit Move Value" của TradingView).
+        const n = c.close.length, v = nulls(n);
+        let acc = 0;
+        for (let i = 1; i < n; i++) {
+          const H = c.high[i], L = c.low[i], C1 = c.close[i - 1], O1 = c.open[i - 1], Cc = c.close[i], O = c.open[i];
+          const a = Math.abs(H - C1), b = Math.abs(L - C1), cc = Math.abs(H - L), d = Math.abs(C1 - O1);
+          const R = a >= b && a >= cc ? a - 0.5 * b + 0.25 * d : b >= a && b >= cc ? b - 0.5 * a + 0.25 * d : cc + 0.25 * d;
+          const K = Math.max(a, b);
+          if (R) acc += (50 * (Cc - C1 + 0.5 * (Cc - O) + 0.25 * (C1 - O1)) / R) * (K / p.limit);
+          v[i] = acc;
+        }
+        return { v: v };
+      },
+    },
+    {
+      id: 'woodies', name: 'CCI kiểu Woodie (Woodies CCI)', short: 'Woodies CCI', cat: 'osc', desc: 'woodies cci turbo',
+      params: [num('len', 'CCI', 14, 1, 200), num('turbo', 'CCI nhanh (Turbo)', 6, 1, 100)],
+      plots: [Object.assign(bar('h', 'Cột CCI', '#26a69a', '#ef5350'), { noTitle: true }), line('v', 'CCI', '#2962ff'), line('t', 'Turbo', '#ff6d00')], levels: [100, 0, -100],
+      calc: (c, p) => {
+        const v = I().cci(c.high, c.low, c.close, p.len), t = I().cci(c.high, c.low, c.close, p.turbo);
+        return { h: v, v: v, t: t, _s_h: v.map((x) => (x == null || x >= 0 ? 1 : -1)) };
+      },
+    },
+    {
+      id: 'machannel', name: 'Kênh trung bình động (Moving Average Channel)', short: 'MA Channel', cat: 'band', overlay: true, desc: 'moving average channel sma high low',
+      params: [num('up', 'Độ dài trên', 20, 1, 500), num('dn', 'Độ dài dưới', 20, 1, 500), num('upOff', 'Dịch trên', 0, 0, 100), num('dnOff', 'Dịch dưới', 0, 0, 100)],
+      plots: [line('upper', 'Trên', '#2962ff'), line('lower', 'Dưới', '#ff6d00')], fills: [{ a: 'upper', b: 'lower', color: '#2962ff' }],
+      calc: (c, p) => ({ upper: shift(I().sma(c.high, p.up), p.upOff), lower: shift(I().sma(c.low, p.dn), p.dnOff) }),
+    },
+    {
+      id: 'majority', name: 'Quy tắc đa số (Majority Rule)', short: 'Majority', cat: 'osc', desc: 'majority rule ty le nen tang',
+      params: [len(14)], plots: [line('v', '% nến tăng', '#2962ff')], levels: [50], min: 0, max: 100,
+      calc: (c, p) => {
+        const n = c.close.length, v = nulls(n);
+        for (let i = p.len; i < n; i++) { let up = 0; for (let k = i - p.len + 1; k <= i; k++) if (c.close[k] > c.close[k - 1]) up++; v[i] = (100 * up) / p.len; }
+        return { v: v };
       },
     },
     {
