@@ -995,7 +995,8 @@
       [['Alt', 'S'], 'Chụp ảnh biểu đồ'], [['Alt', 'P'], 'Phát lại nến'], [['Alt', 'G'], 'Đi tới ngày'],
       [['←', '→'], 'Cuộn 1 nến (giữ Shift: 10 nến)', 'or'], [['↑', '↓'], 'Phóng to / thu nhỏ', 'or'],
       [['Shift', 'Nhấn'], 'Đo nhanh chênh giá, %, số nến (nhấn lần nữa để dừng)'], [['Chuột phải trục giá'], 'Thang tự động, log, %, đảo ngược'],
-      [['Ctrl', 'Z'], 'Hoàn tác hình vẽ'], [['Ctrl', 'Y'], 'Làm lại hình vẽ'], [['Delete'], 'Xóa hình đang chọn'],
+      [['Ctrl', 'Z'], 'Hoàn tác hình vẽ, chỉ báo'], [['Ctrl', 'Y'], 'Làm lại hình vẽ, chỉ báo'], [['Delete'], 'Xóa hình đang chọn'],
+      [['Ctrl', 'C'], 'Sao chép hình đang chọn'], [['Ctrl', 'V'], 'Dán hình vào ô đang chọn (mã khác: đúng chỗ cũ)'],
       [['Esc'], 'Hủy hình đang vẽ'], [['Chuột phải vùng nến'], 'Đặt nhanh cảnh báo giá tại mức dưới con trỏ (Shift + chuột phải: menu trình duyệt)'] ] },
   ];
 
