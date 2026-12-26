@@ -533,6 +533,11 @@ VST.auth.guard().then(function (ctx) {
         // Nút Cảnh báo trên thanh chỉnh của đường ngang / mốc giá đang chọn.
         onLineAlert: function (p) { setActive(+el.dataset.i); lineAlert(p.price); },
         // Chuột phải vào trục giá → menu thang log / %: lưu theo ô và cập nhật nút ở thanh dưới.
+        // Chia nhiều ô: con trỏ ở một ô thì các ô khác hiện đường dọc cùng thời điểm (như TradingView).
+        onCrosshair: function (ts) {
+          const me = +el.dataset.i;
+          rt.forEach(function (r, j) { if (j !== me && r && r.view && j < state.layout) r.view.showCrosshairAt(ts); });
+        },
         onScaleChange: function (scale) { const cc = state.cells[+el.dataset.i]; cc.scale = scale; savePrefs(); renderScale(); },
       });
       if (c.studies) view.setStudies(c.studies);

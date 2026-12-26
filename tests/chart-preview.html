@@ -48,6 +48,7 @@
         return out;
       }
       window.__views = [];
+      window.__active = 0;
       for (let i = 0; i < n; i++) {
         const el = document.createElement('section');
         el.className = 'fa-chart fa-cell';
@@ -58,7 +59,13 @@
         tools.className = 'fa-tset';
         tools.hidden = i > 0;
         document.getElementById('draw-tools').appendChild(tools);
-        const view = new VST.ChartView({ main: el.querySelector('.fa-chart-main'), legend: el.querySelector('.fa-legend'), tools: tools }, { valueMarks: true });
+        const me = i;
+        const view = new VST.ChartView({ main: el.querySelector('.fa-chart-main'), legend: el.querySelector('.fa-legend'), tools: tools }, {
+          valueMarks: true,
+          isActive: () => window.__active === me,
+          onCrosshair: (ts) => window.__views.forEach((v, j) => { if (j !== me) v.showCrosshairAt(ts); }),
+        });
+        el.addEventListener('pointerdown', () => { window.__active = me; }, true);
         view.setIndicators({ ma20: true, ma50: true, vol: true, rsi: true });
         view.setData('MAU' + (i + 1), bars(i + 1), tf);
         window.__views.push(view);
