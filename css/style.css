@@ -2574,6 +2574,8 @@ body.fa .notice { margin: 6px var(--gutter) 0; }
 .dw-w { display: block; width: 18px; background: currentColor; border-radius: 2px; }
 .dw-s { display: block; width: 22px; border-top: 2px solid currentColor; }
 .dw-s.dashed { border-top-style: dashed; }
+.dw-tpl-sw { display: inline-block; width: 12px; height: 12px; margin-right: 6px; border-radius: 2px; vertical-align: -1px; }
+.dw-tpl-meta { margin-left: 6px; color: var(--fa-dim, #8a94a6); font-size: 11px; }
 
 .fa-chart { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--fa-chart-bg); }
 .fa-head {
