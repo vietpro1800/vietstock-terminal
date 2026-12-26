@@ -1,6 +1,7 @@
 // Kiểm thử hàm thuần của js/chart.js (khối lượng chung khung giá, thu/phóng trục giá, kéo đổi độ cao khung chỉ báo).
 // Chạy: node tests/chart.test.js
 const path = require('path');
+const assert = require('assert');
 global.window = global;
 global.document = { documentElement: {} };
 global.getComputedStyle = () => ({ getPropertyValue: () => '' });
@@ -217,6 +218,19 @@ test('rangeOf: mỗi thanh đủ biên độ ATR 14, thời gian tăng dần', f
   eq(r.length > 5, true);
   r.slice(0, -1).forEach((b) => eq(Math.abs(b.high - b.low - 1.5) < 1e-9, true));
   for (let i = 1; i < r.length; i++) { eq(r[i].timestamp > r[i - 1].timestamp, true); eq(r[i].open, r[i - 1].close); }
+});
+test('dayChange: % so với phiên trước theo khung', function () {
+  const D = [{ time: 1000, close: 20 }, { time: 87400, close: 21 }];
+  const d = T.dayChange(D, { resolution: 'D' });
+  assert.strictEqual(d.c, 21); assert.ok(Math.abs(d.pct - 5) < 1e-9);
+  // Khung 15 phút: nến cuối của ngày trước (giờ VN) là mốc.
+  const day0 = 1766707200 - 7 * 3600; // 00:00 giờ VN
+  const M = [{ time: day0 + 3 * 3600, close: 10 }, { time: day0 + 7 * 3600, close: 12 }, { time: day0 + 86400 + 2 * 3600, close: 11 }, { time: day0 + 86400 + 3 * 3600, close: 13.2 }];
+  const m = T.dayChange(M, { resolution: '15' });
+  assert.strictEqual(m.c, 13.2); assert.ok(Math.abs(m.pct - 10) < 1e-9);
+  assert.ok(Number.isNaN(T.dayChange(D, { resolution: 'W' }).pct));
+  assert.ok(Number.isNaN(T.dayChange([D[0]], { resolution: 'D' }).pct));
+  assert.strictEqual(T.dayChange([], { resolution: 'D' }), null);
 });
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);

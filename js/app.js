@@ -907,7 +907,7 @@ VST.auth.guard().then(function (ctx) {
     $('chart-type').value = c.chartType;
     $('layout-sel').value = String(state.layout);
     renderSyncSym();
-    document.title = shown(c.symbol) + ' · ThảoChi Stock';
+    renderTitle();
     renderScale();
     renderTf();
     renderReplayBtn();
@@ -1050,6 +1050,8 @@ VST.auth.guard().then(function (ctx) {
       loadCompare(i);
       if (bars.length) {
         r.lastClose = { symbol: symbol, c: bars[bars.length - 1].close };
+        r.titleQuote = Object.assign({ symbol: symbol }, VST.chartTools.dayChange(bars, tf));
+        if (i === state.active) renderTitle();
         if (i === state.active) snow.rerender(); // bản FiinPro: P/E, P/B theo giá mới
       }
       const rg = RANGES.find((x) => x.key === c.range);
@@ -1161,6 +1163,18 @@ VST.auth.guard().then(function (ctx) {
     });
     document.addEventListener('click', function (e) { if (!panel.hidden && !panel.contains(e.target) && e.target !== btn) close(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !panel.hidden) close(); });
+  }
+
+  // Tiêu đề thẻ trình duyệt như TradingView: "HPG 24,31 ▲ +2,40% · ThảoChi Stock" (ô đang chọn; khung tuần / tháng không có %).
+  function renderTitle() {
+    const c = cur(), r = rt[state.active], q = r && r.titleQuote && r.titleQuote.symbol === c.symbol ? r.titleQuote : null;
+    let t = shown(c.symbol);
+    if (q && q.c > 0) {
+      const wa = assetOf(c.symbol), d = wa && !wa.decimals && VST.assets && VST.assets.decimalsFor ? VST.assets.decimalsFor(q.c) : decOf(c.symbol);
+      t += ' ' + (VST.fmtPrice ? VST.fmtPrice(q.c, d) : String(q.c));
+      if (Number.isFinite(q.pct)) t += ' ' + (q.pct >= 0 ? '▲ +' : '▼ ') + q.pct.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%';
+    }
+    document.title = t + ' · ThảoChi Stock';
   }
 
   // ---------- Cảnh báo giá (dùng chung danh sách với trang Cảnh báo: js/price-alerts.js, localStorage vst.pricealerts.v1) ----------

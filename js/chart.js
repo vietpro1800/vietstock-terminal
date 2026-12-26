@@ -1432,6 +1432,20 @@ window.VST = window.VST || {};
   }
   // Gộp nến theo khung tùy chỉnh: khung phút / giờ gom theo khối k × độ dài nến gốc tính từ 0 giờ (giờ Việt Nam) trong cùng ngày;
   // ngày / tuần / tháng gom mỗi k nến liền nhau tính từ nến cuối ngược về. bars: [{ time (giây), open, high, low, close, volume }].
+  // Giá cuối và % so với phiên trước (tiêu đề thẻ trình duyệt như TradingView). Khung ngày: nến trước; khung phút / giờ: nến cuối của
+  // ngày trước (theo giờ Việt Nam); khung khác: không có %. Hàm thuần → { c, pct } | null.
+  function dayChange(bars, tf) {
+    const n = bars ? bars.length : 0;
+    if (!n) return null;
+    const c = bars[n - 1].close;
+    let prev = null;
+    if (tf && tf.resolution === 'D' && !(tf.mult > 1)) prev = n > 1 ? bars[n - 2].close : null;
+    else if (tf && /^\d+$/.test(String(tf.resolution))) {
+      const day = (b) => Math.floor((b.time + 7 * 3600) / 86400), last = day(bars[n - 1]);
+      for (let i = n - 2; i >= 0; i--) if (day(bars[i]) < last) { prev = bars[i].close; break; }
+    }
+    return { c: c, pct: prev > 0 ? (c / prev - 1) * 100 : NaN };
+  }
   function groupBars(bars, tf) {
     const k = tf && tf.mult > 1 ? tf.mult : 1;
     if (k === 1 || !bars || !bars.length) return bars || [];
@@ -5872,7 +5886,7 @@ window.VST = window.VST || {};
   }
 
   VST.chartTools = {
-    GROUPS: GROUPS, TOOLS: TOOLS, cleanDrawing: cleanDrawing, heikinAshi: heikinAshi, renkoOf: renkoOf, lineBreakOf: lineBreakOf, kagiOf: kagiOf, pnfOf: pnfOf, rangeOf: rangeOf, parseSpread: parseSpread, combineSpread: combineSpread, customTf: customTf, groupBars: groupBars, periodOf: periodOf,
+    GROUPS: GROUPS, TOOLS: TOOLS, cleanDrawing: cleanDrawing, heikinAshi: heikinAshi, renkoOf: renkoOf, lineBreakOf: lineBreakOf, kagiOf: kagiOf, pnfOf: pnfOf, rangeOf: rangeOf, parseSpread: parseSpread, combineSpread: combineSpread, customTf: customTf, groupBars: groupBars, dayChange: dayChange, periodOf: periodOf,
     volRange: volRange, yZoomFactor: yZoomFactor, paneHeightFor: paneHeightFor, patchYZoom: patchYZoom,
     autoSig: autoSig, clipStroke: clipStroke, drawingRows: drawingRows, AUTO_STROKE: AUTO_STROKE, replayStart: replayStart, compareSeries: compareSeries, patternShapes: patternShapes,
   };
