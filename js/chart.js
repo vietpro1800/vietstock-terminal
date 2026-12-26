@@ -3594,6 +3594,12 @@ window.VST = window.VST || {};
     }
 
     removeAllStudies() { if (this.studies.length) this._commitStudies([]); }
+    // Ẩn / hiện mọi chỉ báo của ô (như "Ẩn tất cả chỉ báo" của TradingView): còn chỉ báo đang hiện thì ẩn hết, không thì hiện hết.
+    toggleAllStudies() {
+      if (!this.studies.length) return;
+      const hide = this.studies.some((x) => !x.hidden);
+      this._commitStudies(this.studies.map((x) => Object.assign({}, x, { hidden: hide })));
+    }
 
     // ---------- AI Art (js/chart-auto.js) ----------
 

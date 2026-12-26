@@ -1103,6 +1103,7 @@ VST.auth.guard().then(function (ctx) {
           else if (g.dataset.cm === 'ind') v.openStudyPicker();
           else if (g.dataset.cm === 'settings') v.openSettings();
           else if (g.dataset.cm === 'deldraw') { v.removeAllDrawings(); if (VST.shell && VST.shell.toast) VST.shell.toast('Đã xóa mọi hình vẽ của ' + shown(cur().symbol) + ' (Ctrl+Z để lấy lại).'); }
+          else if (g.dataset.cm === 'hideind') v.toggleAllStudies();
           else if (g.dataset.cm === 'delind') { v.removeAllStudies(); if (VST.shell && VST.shell.toast) VST.shell.toast('Đã xóa mọi chỉ báo của ô này (Ctrl+Z để lấy lại).'); }
           return;
         }
@@ -1136,6 +1137,7 @@ VST.auth.guard().then(function (ctx) {
       '<button type="button" role="menuitem" data-cm="settings">Cài đặt biểu đồ…</button>' +
       (nDraw || nInd ? '<hr class="chart-pmenu-sep">' : '') +
       (nDraw ? '<button type="button" role="menuitem" data-cm="deldraw">Xóa mọi hình vẽ (' + nDraw + ')</button>' : '') +
+      (nInd ? '<button type="button" role="menuitem" data-cm="hideind">' + (av && av.getStudies().some((x) => !x.hidden) ? 'Ẩn mọi chỉ báo' : 'Hiện mọi chỉ báo') + '</button>' : '') +
       (nInd ? '<button type="button" role="menuitem" data-cm="delind">Xóa mọi chỉ báo (' + nInd + ')</button>' : '') +
       '<p class="chart-pmenu-msg dim"></p>';
     pmenu.hidden = false;
