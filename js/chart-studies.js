@@ -623,6 +623,11 @@ VST.chartStudies = (function () {
       calc: (c, p) => ({ v: zigzag(c.high, c.low, p.dev) }),
     },
     {
+      id: 'vap', name: 'Giá trung bình vùng đang xem', short: 'Giá TB vùng xem', cat: 'ma', overlay: true, custom: 'vap',
+      desc: 'visible average price gia trung binh vung nhin thay',
+      params: [src()], plots: [line('v', 'Giá TB', '#ff9800')], calc: () => ({}),
+    },
+    {
       id: 'vp', name: 'Hồ sơ khối lượng (Volume profile)', short: 'VP', cat: 'volume', overlay: true, custom: 'vp',
       desc: 'volume profile vùng giá nhìn thấy',
       params: [num('rows', 'Số vùng giá', 40, 5, 200), num('width', 'Độ rộng %', 22, 5, 60)],

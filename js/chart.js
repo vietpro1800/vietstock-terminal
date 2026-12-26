@@ -315,6 +315,7 @@ window.VST = window.VST || {};
 
   function figureOf(s, pl) {
     const f = { key: pl.key, title: pl.title + ': ' };
+    if (s.custom === 'vap') delete f.title; // giá trung bình vùng xem tự vẽ nhãn, chú thích không ghi "n/a"
     if (pl.type === 'bar') {
       f.type = 'bar';
       f.baseValue = 0;
@@ -488,6 +489,7 @@ window.VST = window.VST || {};
     if (s.custom === 'tpo') { drawTpo(p, paramsOf(s, ind.calcParams)); return true; }
     if (s.custom === 'svp') { drawSessionProfile(p, paramsOf(s, ind.calcParams)); return true; }
     if (s.custom === 'ribbon') { drawRibbon(p, paramsOf(s, ind.calcParams)); return true; }
+    if (s.custom === 'vap') { if (ind.visible) drawVisibleAvg(p, paramsOf(s, ind.calcParams), plotColor(ind, s.plots[0])); return true; }
     if (s.custom === 'bubble') drawBubbles(p);
     if (s.shapes && ind.visible) drawShapes(s, p);
     if (ind.visible && s.plots.some((pl) => pl.type === 'dot')) drawDots(s, p);
@@ -670,6 +672,33 @@ window.VST = window.VST || {};
     ctx.strokeStyle = color; ctx.lineWidth = width || 1;
     ctx.setLineDash(dash ? [4, 3] : []);
     ctx.beginPath(); ctx.moveTo(x0, Math.round(y) + 0.5); ctx.lineTo(x1, Math.round(y) + 0.5); ctx.stroke();
+    ctx.restore();
+  }
+
+  // Giá trung bình vùng đang xem (như "Visible Average Price" của TradingView): trung bình nguồn giá của các nến đang hiện,
+  // kẻ ngang hết vùng nến, nhãn giá ở mép phải; tính lại mỗi lần vẽ (cuộn / phóng là đổi).
+  function drawVisibleAvg(p, params, color) {
+    const v = visibleIdx(p);
+    if (v.to - v.from < 0) return;
+    const src = params.src || 'close';
+    let sum = 0, n = 0;
+    for (let i = v.from; i <= v.to; i++) {
+      const b = v.list[i];
+      if (!b) continue;
+      const x = src === 'open' ? b.open : src === 'high' ? b.high : src === 'low' ? b.low : src === 'hl2' ? (b.high + b.low) / 2
+        : src === 'hlc3' ? (b.high + b.low + b.close) / 3 : src === 'ohlc4' ? (b.open + b.high + b.low + b.close) / 4 : b.close;
+      sum += x; n++;
+    }
+    if (!n) return;
+    const avg = sum / n, y = p.yAxis.convertToPixel(avg), W = p.bounding.width, ctx = p.ctx;
+    levelLine(ctx, 0, W, y, color, 1.5, false);
+    const t = 'TB ' + fmtPrice(avg, p.indicator.precision != null ? p.indicator.precision : 2);
+    ctx.save();
+    ctx.font = '600 11px ' + FONT;
+    const tw = ctx.measureText(t).width + 8;
+    ctx.fillStyle = color; ctx.fillRect(W - tw - 2, y - 8, tw, 16);
+    ctx.fillStyle = '#ffffff'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+    ctx.fillText(t, W - tw + 2, y);
     ctx.restore();
   }
 
