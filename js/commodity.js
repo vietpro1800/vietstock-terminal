@@ -23,7 +23,7 @@
   };
 
   // from: eia / bls = mã FRED, pink = mã cột trong pink.ts, usda = cột của bộ số liệu. freq D = giá từng ngày, M = bình quân tháng.
-  // from tv: không có số trong bảng, frame = mã trên TradingView, hiện bằng khung nhúng của họ (tv-frame.html).
+  // from tv: không có số trong bảng, frame = mã trên TradingView, hiện bằng khung nhúng của họ (frameDoc).
   // rel: quan hệ với cổ phiếu [{ s: mã, t: chữ }] — chỉ nêu mối liên hệ (giá bán hay chi phí), không phải gợi ý mua bán.
   const ITEMS = [
     { id: 'brent', g: 'energy', label: 'Dầu Brent', src: 'eia', col: 'DCOILBRENTEU', unit: 'USD/thùng', dp: 2, spec: 'Dầu thô Biển Bắc, giá giao ngay',
@@ -162,9 +162,24 @@
     return { up: ok.filter(function (r) { return r.m1 > 0; }).slice(0, n), down: ok.filter(function (r) { return r.m1 < 0; }).reverse().slice(0, n) };
   }
 
+  // Trang nhỏ chứa khung nhúng "Symbol Overview", đúng mã TradingView phát miễn phí (tradingview.com/widget-docs, trang mẫu Indices overview):
+  // chỉ đổi mã, ngôn ngữ, màu, mốc thời gian; giữ nguyên dòng ghi nguồn.
+  function frameDoc(sym, theme) {
+    const cfg = { symbols: [[sym + '|12M']], chartOnly: false, width: '100%', height: '100%', locale: 'vi_VN', colorTheme: theme === 'light' ? 'light' : 'dark',
+      autosize: true, showVolume: false, showMA: false, hideDateRanges: false, hideMarketStatus: true, hideSymbolLogo: false, scalePosition: 'right', scaleMode: 'Normal',
+      fontFamily: '-apple-system, BlinkMacSystemFont, Trebuchet MS, Roboto, Ubuntu, sans-serif', fontSize: '10', noTimeScale: false, valuesTracking: '1',
+      changeMode: 'price-and-percent', chartType: 'area', lineWidth: 2, lineType: 0, dateRanges: ['3m|1D', '12m|1D', '60m|1W', 'all|1M'] };
+    return '<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>html,body{height:100%;margin:0;overflow:hidden}' +
+      '.tradingview-widget-container{display:flex;flex-direction:column;height:100%}.tradingview-widget-container__widget{flex:1 1 auto;min-height:0}' +
+      '.tradingview-widget-copyright{padding:4px 0;font:12px/1.4 system-ui,sans-serif;text-align:center;color:#868993}.tradingview-widget-copyright a{color:#2962ff;text-decoration:none}</style></head><body>' +
+      '<!-- TradingView Widget BEGIN --><div class="tradingview-widget-container"><div class="tradingview-widget-container__widget"></div>' +
+      '<div class="tradingview-widget-copyright"><a href="https://www.tradingview.com/symbols/' + sym.replace(':', '-') + '/" rel="noopener nofollow" target="_blank"><span class="blue-text">Baltic Dry Index</span></a><span class="trademark">&nbsp;by TradingView</span></div>' +
+      '<script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-symbol-overview.js" async>' + JSON.stringify(cfg) + '<\/script></div><!-- TradingView Widget END --></body></html>';
+  }
+
   VST.commodity = {
     GROUPS: GROUPS, SOURCES: SOURCES, ITEMS: ITEMS, BY_ID: BY_ID, MISSING: MISSING,
     FRED: ITEMS.filter(function (it) { return it.src === 'eia' || it.src === 'bls'; }).map(function (it) { return it.col; }),
-    parsePink: parsePink, parseUsda: parseUsda, change: change, row: row, movers: movers, isOld: isOld, monthsBack: monthsBack,
+    parsePink: parsePink, parseUsda: parseUsda, change: change, row: row, movers: movers, isOld: isOld, monthsBack: monthsBack, frameDoc: frameDoc,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

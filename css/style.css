@@ -4070,6 +4070,8 @@ span.sg-sell { color: var(--down); border: 1px solid var(--down); }
 .cmd-facts dd { margin: 0; }
 .cmd-h3 { margin: var(--sp-3) 0 0; font-size: var(--fs-sm); }
 .cmd-missing { font-size: 12px; }
+.cmd-detail .seg[hidden] { display: none; }
+.cmd-detail .seg button { white-space: nowrap; }
 .cmd-open { font-size: 12px; color: var(--accent); }
 .cmd-frame { display: block; width: 100%; height: 360px; border: 0; color-scheme: normal; }
 .cmd-missing a { color: var(--accent); }

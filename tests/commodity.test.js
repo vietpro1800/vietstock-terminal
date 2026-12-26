@@ -23,11 +23,12 @@ const near = (a, b, m) => ok(Math.abs(a - b) < 1e-6, (m || '') + ' ' + a + ' ≠
       it.rel.forEach((r) => { ok(r.t, it.id); r.s.forEach((s) => ok(new RegExp('\\b' + s + '\\b').test(all), s + ' không có trong danh sách mã')); });
     });
   });
-  await test('khung nhúng: chỉ Baltic Dry, không có số trong bảng, trang khung nhận đúng mã và giữ dòng ghi nguồn', () => {
-    const fr = C.ITEMS.filter((x) => x.frame), html = fs.readFileSync(path.join(ROOT, 'tv-frame.html'), 'utf8'), page = fs.readFileSync(path.join(ROOT, 'js', 'commodity-page.js'), 'utf8');
-    eq(fr.map((x) => x.id).join(), 'bdi'); ok(fr.every((x) => html.includes("'" + x.frame + "'") && x.src === 'tv'));
+  await test('khung nhúng: chỉ Baltic Dry, không có số trong bảng, đúng mã nhúng của TradingView, giữ dòng ghi nguồn', () => {
+    const fr = C.ITEMS.filter((x) => x.frame), html = C.frameDoc('INDEX:BDI', 'light'), page = fs.readFileSync(path.join(ROOT, 'js', 'commodity-page.js'), 'utf8');
+    eq(fr.map((x) => x.id).join(), 'bdi'); ok(fr.every((x) => x.src === 'tv' && x.frame === 'INDEX:BDI'));
     ok(html.includes('tradingview-widget-copyright') && html.includes('by TradingView'));
-    ok(/sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"/.test(page), 'sandbox không được có allow-same-origin');
+    const cfg = JSON.parse(html.match(/embed-widget-symbol-overview\.js" async>([\s\S]*?)<\/script>/)[1]); eq(cfg.symbols[0][0], 'INDEX:BDI|12M'); eq(cfg.colorTheme, 'light');
+    ok(/src="data:text\/html/.test(page), 'khung phải mở bằng địa chỉ data: để tách khỏi phiên đăng nhập');
   });
   await test('chuỗi FRED của khối trùng danh sách kho tự lấy', () => eq(C.FRED.slice().sort().join(), VST.macro.CMD_FRED.slice().sort().join()));
   await test('mọi cột World Bank trang dùng đều có trong máy chủ và ngược lại (trừ tôm: World Bank ngừng cập nhật từ 11/2023)', () => {

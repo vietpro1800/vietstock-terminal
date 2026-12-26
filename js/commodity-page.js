@@ -127,12 +127,11 @@
       return { series: s, freq: it.freq, dp: it.dp, unit: ' ' + it.unit, note: it.spec + '. ' + C.SOURCES[it.src].note };
     }
 
-    // Khung nhúng của TradingView: chỉ tạo khi người dùng mở dòng đó, giữ nguyên khi bảng làm mới. sandbox không có allow-same-origin:
-    // mã của họ không đọc được phiên đăng nhập và bộ nhớ của web.
+    // Khung nhúng của TradingView: chỉ tạo khi người dùng mở dòng đó, giữ nguyên khi bảng làm mới. Địa chỉ data: có nguồn gốc riêng nên mã của họ
+    // không đọc được phiên đăng nhập và bộ nhớ của web (sandbox thì chặn luôn cả biểu đồ bên trong).
     function frameHtml(it) {
       const th = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
-      return '<iframe class="cmd-frame" title="Biểu đồ ' + esc(it.label) + ' của TradingView" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerpolicy="strict-origin-when-cross-origin" src="tv-frame.html?s=' +
-        encodeURIComponent(it.frame) + '&amp;theme=' + th + '"></iframe>';
+      return '<iframe class="cmd-frame" title="Biểu đồ ' + esc(it.label) + ' của TradingView" src="data:text/html;charset=utf-8,' + encodeURIComponent(C.frameDoc(it.frame, th)).replace(/'/g, '%27') + '"></iframe>';
     }
 
     function renderDetail() {
