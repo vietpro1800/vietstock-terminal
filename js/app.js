@@ -404,6 +404,28 @@ VST.auth.guard().then(function (ctx) {
     });
   }
 
+  // Ẩn / hiện thanh công cụ vẽ bên trái (như mũi tên thu gọn thanh vẽ của TradingView), nhớ trên trình duyệt này.
+  function bindToolsToggle() {
+    const b = $('tools-toggle'), body = document.querySelector('.fa-body');
+    if (!b || !body) return;
+    const KEY = 'vst.drawtools.hidden';
+    const apply = function (off) {
+      body.classList.toggle('tools-off', off);
+      b.setAttribute('aria-pressed', off ? 'true' : 'false');
+      const t = off ? 'Hiện thanh công cụ vẽ' : 'Ẩn thanh công cụ vẽ (rộng chỗ cho biểu đồ)';
+      b.title = t; b.setAttribute('aria-label', t);
+      rt.forEach((r) => { if (r && r.view) r.view.resize(); });
+    };
+    let off = false;
+    try { off = localStorage.getItem(KEY) === '1'; } catch (e) { off = false; }
+    apply(off);
+    b.addEventListener('click', function () {
+      off = !body.classList.contains('tools-off');
+      try { localStorage.setItem(KEY, off ? '1' : '0'); } catch (e) { /* bỏ qua */ }
+      apply(off);
+    });
+  }
+
   function buildControls() {
     // Gợi ý cho ô thêm mã của hộp So sánh.
     // Gợi ý cho ô thêm mã của danh mục theo dõi và hộp So sánh: mã mặc định, mọi cổ phiếu (kèm tên công ty khi đã tải),
@@ -510,6 +532,7 @@ VST.auth.guard().then(function (ctx) {
     $('tf-more').addEventListener('change', function () { setTf(this.value); });
     bindTypeTf(setTf);
     bindLayouts();
+    bindToolsToggle();
 
     $('range-group').innerHTML = RANGES.map((r) =>
       '<button type="button" data-range="' + r.key + '">' + r.label + '</button>').join('');
