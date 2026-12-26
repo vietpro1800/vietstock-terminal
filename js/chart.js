@@ -267,14 +267,16 @@ window.VST = window.VST || {};
   }
 
   // Ngày giờ theo kiểu Việt Nam. Trục thời gian dùng dạng gọn để không chồng chữ trên màn hẹp.
-  function formatDate(params, off) {
+  // perType: kiểu khung của ô ('day', 'week', 'month', 'minute', 'hour'); khung ngày trở lên thì nhãn thời gian không kèm giờ
+  // (thư viện luôn hỏi 'YYYY-MM-DD HH:mm' cho nhãn trục của hình vẽ đang chọn → không hiện "07:00" vô nghĩa ở nến ngày).
+  function formatDate(params, off, perType) {
     const d = new Date(params.timestamp + (off == null ? VN_OFFSET : off) * 1000);
     const p = (n) => String(n).padStart(2, '0');
     const day = p(d.getUTCDate()) + '/' + p(d.getUTCMonth() + 1);
     const year = String(d.getUTCFullYear());
     const time = p(d.getUTCHours()) + ':' + p(d.getUTCMinutes());
     const tpl = params.template;
-    const hasTime = tpl.indexOf('HH') >= 0;
+    const hasTime = tpl.indexOf('HH') >= 0 && !(perType && perType !== 'minute' && perType !== 'hour');
     if (params.type === 'xAxis') {
       if (tpl === 'HH:mm') return time;
       if (hasTime) return day + ' ' + time;
@@ -1253,7 +1255,7 @@ window.VST = window.VST || {};
         locale: 'vi-VN',
         timezone: this._look ? this._look.tz : TIMEZONE,
         styles: this._styles(),
-        formatter: { formatDate: (p) => formatDate(p, this._tzOff(p.timestamp)), formatBigNumber: (v) => fmtVolume(+v), formatExtendText: (p) => this._countdown(p) },
+        formatter: { formatDate: (p) => formatDate(p, this._tzOff(p.timestamp), this.tf ? periodOf(this.tf).type : null), formatBigNumber: (v) => fmtVolume(+v), formatExtendText: (p) => this._countdown(p) },
         thousandsSeparator: { sign: '.', format: viNumber },
         decimalFold: { threshold: 99 },
       });
@@ -2542,6 +2544,8 @@ window.VST = window.VST || {};
         });
         d.addEventListener('keydown', (e) => {
           if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('cs-tpl-name')) { e.preventDefault(); this._saveTemplate(); }
+          // Esc đóng hộp ngay cả khi ô tìm đang có chữ (trình duyệt mặc định chỉ xóa chữ), như TradingView.
+          if (e.key === 'Escape') { e.preventDefault(); d.close(); }
         });
       }
       this._picker.querySelector('input').value = '';
@@ -3991,6 +3995,23 @@ window.VST = window.VST || {};
       this._renderDrawBar();
     }
 
+    // Chọn / bỏ chọn một hình bằng mã (như khi nhấn vào hình): hình mới nhân bản / dán / đổi kéo dài được chọn ngay như TradingView,
+    // Esc bỏ chọn. Dùng phần nội bộ KLineChart 10.0.3 (setClickOverlayInfo); không có thì thôi.
+    _selectOverlay(id) {
+      const st = this.chart && this.chart._chartStore;
+      if (!st || typeof st.setClickOverlayInfo !== 'function') return false;
+      const o = id ? this.chart.getOverlays({ id: id })[0] : null;
+      if (id && !o) return false;
+      const cur = st.getClickOverlayInfo ? st.getClickOverlayInfo() : {};
+      const ev = (name) => (ov, f) => { if (ov && typeof ov[name] === 'function') ov[name]({ chart: this.chart, overlay: ov, figure: f || undefined }); return true; };
+      try {
+        st.setClickOverlayInfo({ paneId: o ? (o.paneId || CANDLE_PANE) : (cur.paneId || CANDLE_PANE), overlay: o || null, figureType: 'none', figureIndex: -1, figure: null },
+          ev('onSelected'), ev('onDeselected'));
+      } catch (e) { return false; }
+      this._renderDrawBar();
+      return true;
+    }
+
     // Đường ngang tại mức giá (menu chuột phải vùng nến: "Vẽ đường ngang tại …", như TradingView). Lưu và hoàn tác được.
     addHLine(price) {
       const list = this.chart.getDataList();
@@ -3998,6 +4019,7 @@ window.VST = window.VST || {};
       if (this._hidden) this._toggleHideAll();
       const id = this.chart.createOverlay(this._overlay({ name: 'horizontalStraightLine', points: [{ timestamp: list[list.length - 1].timestamp, value: price }] }));
       this._saveDrawings();
+      if (id) this._selectOverlay(id);
       return id;
     }
 
@@ -4014,8 +4036,9 @@ window.VST = window.VST || {};
       this.chart.removeOverlay({ id: id });
       this._applying = false;
       if (this._selected === id) this._selected = null;
-      this.chart.createOverlay(this._overlay(clean));
+      const nid = this.chart.createOverlay(this._overlay(clean));
       this._saveDrawings();
+      if (nid) this._selectOverlay(nid);
     }
 
     // Dán hình đã sao chép: cùng mã thì lệch 5 nến (khỏi đè lên hình gốc), mã khác thì đúng chỗ cũ (thời gian, giá).
@@ -4028,8 +4051,9 @@ window.VST = window.VST || {};
         d.points = d.points.map((p) => ({ timestamp: p.timestamp + step * 5, value: p.value }));
       }
       if (this._hidden) this._toggleHideAll();
-      this.chart.createOverlay(this._overlay(d));
+      const id = this.chart.createOverlay(this._overlay(d));
       this._saveDrawings();
+      if (id) this._selectOverlay(id);
       return true;
     }
 
@@ -4043,8 +4067,9 @@ window.VST = window.VST || {};
         d.extendData = Object.assign({}, d.extendData);
         delete d.extendData.src; // bản sao là hình mới, không gắn với hình AI Art gốc
       }
-      this.chart.createOverlay(this._overlay(d));
+      const id = this.chart.createOverlay(this._overlay(d));
       this._saveDrawings();
+      if (id) this._selectOverlay(id);
     }
 
     _renderDrawBar() {
@@ -4078,7 +4103,8 @@ window.VST = window.VST || {};
         const k = e.key;
         if (k === 'Escape') {
           if (this._menu && !this._menu.hidden) { this._closeMenu(); return; }
-          if (this._drawing) { this._cancelDrawing(); this._renderTools(); }
+          if (this._drawing) { this._cancelDrawing(); this._renderTools(); return; }
+          if (this._selected) this._selectOverlay(null); // Esc bỏ chọn hình như TradingView
           return;
         }
         if ((k === 'Delete' || k === 'Backspace') && this._selected) {
