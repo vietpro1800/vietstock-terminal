@@ -328,6 +328,27 @@ VST.auth.guard().then(function (ctx) {
   // Lưu localStorage LAYOUTS_KEY: [{ name, at, prefs }] tối đa 20; mở bố cục thì ghi vào prefs rồi tải lại trang, bố cục đang dùng
   // được giữ ở mục "Quay lại bố cục trước". Hình vẽ lưu theo mã nên không nằm trong bố cục.
   const LAYOUTS_KEY = 'vst.chart.layouts.v1', LAYOUT_FIELDS = ['symbol', 'tfKey', 'range', 'studies', 'chartType', 'scale', 'layout', 'active', 'cells', 'syncSym', 'syncTf', 'syncTime'];
+  // Toàn màn hình (nút #fs-btn, Shift+F như TradingView): cả thanh công cụ và các ô biểu đồ; Esc của trình duyệt để thoát.
+  function toggleFullscreen() {
+    const el = document.querySelector('.fa-main');
+    if (!el || !el.requestFullscreen) return;
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else el.requestFullscreen().catch(() => {});
+  }
+  function bindFullscreen() {
+    const btn = $('fs-btn');
+    const el = document.querySelector('.fa-main');
+    if (!btn) return;
+    if (!el || !el.requestFullscreen) { btn.hidden = true; return; }
+    btn.addEventListener('click', toggleFullscreen);
+    document.addEventListener('fullscreenchange', function () {
+      const on = document.fullscreenElement === el;
+      btn.setAttribute('aria-pressed', String(on));
+      btn.textContent = on ? 'Thoát toàn màn hình' : 'Toàn màn hình';
+      setTimeout(() => rt.forEach((r) => { if (r && r.view) r.view.resize(); }), 60);
+    });
+  }
+
   function bindLayouts() {
     const btn = $('layouts-btn');
     if (!btn) return;
@@ -461,6 +482,7 @@ VST.auth.guard().then(function (ctx) {
     // Gõ chữ ở bất cứ đâu trên trang (không phải đang gõ trong ô khác) → tự mở ô tìm mã và điền luôn, như TradingView.
     // Gõ chữ số thì mở ô đổi khung thời gian (bindTypeTf), cũng như TradingView.
     document.addEventListener('keydown', function (e) {
+      if (e.shiftKey && e.code === 'KeyF' && typeToSearch(e)) { e.preventDefault(); toggleFullscreen(); return; } // Shift+F: toàn màn hình như TradingView
       if (!typeToSearch(e) || /^[0-9]$/.test(e.key)) return;
       const input = $('symbol-input');
       e.preventDefault();
@@ -532,6 +554,7 @@ VST.auth.guard().then(function (ctx) {
     $('tf-more').addEventListener('change', function () { setTf(this.value); });
     bindTypeTf(setTf);
     bindLayouts();
+    bindFullscreen();
     bindToolsToggle();
 
     $('range-group').innerHTML = RANGES.map((r) =>
