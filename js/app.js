@@ -946,6 +946,7 @@ VST.auth.guard().then(function (ctx) {
   function priceMenu(p) {
     const sym = cur().symbol;
     const canAlert = !!PA && alertable(sym); // mã không đặt cảnh báo được vẫn có menu biểu đồ (như TradingView)
+    const av = activeView(), nDraw = av ? av.drawingCount() : 0, nInd = av ? av.getStudies().length : 0;
     const r = rt[state.active], last = r && r.lastClose && r.lastClose.symbol === sym ? r.lastClose.c : null;
     const v = Math.round(p.price * 100) / 100, txt = VST.fmtPrice ? VST.fmtPrice(v) : String(v);
     const ops = last != null && v < last ? ['lte', 'gte'] : ['gte', 'lte'];
@@ -964,6 +965,8 @@ VST.auth.guard().then(function (ctx) {
           else if (g.dataset.cm === 'reset') v.resetView();
           else if (g.dataset.cm === 'ind') v.openStudyPicker();
           else if (g.dataset.cm === 'settings') v.openSettings();
+          else if (g.dataset.cm === 'deldraw') { v.removeAllDrawings(); if (VST.shell && VST.shell.toast) VST.shell.toast('Đã xóa mọi hình vẽ của ' + shown(cur().symbol) + ' (Ctrl+Z để lấy lại).'); }
+          else if (g.dataset.cm === 'delind') { v.removeAllStudies(); if (VST.shell && VST.shell.toast) VST.shell.toast('Đã xóa mọi chỉ báo của ô này (Ctrl+Z để lấy lại).'); }
           return;
         }
         const j = e.target.closest('button[data-jn]');
@@ -994,6 +997,9 @@ VST.auth.guard().then(function (ctx) {
       '<button type="button" role="menuitem" data-cm="ind">Thêm chỉ báo…</button>' +
       '<button type="button" role="menuitem" data-cm="reset">Về khung nhìn mặc định</button>' +
       '<button type="button" role="menuitem" data-cm="settings">Cài đặt biểu đồ…</button>' +
+      (nDraw || nInd ? '<hr class="chart-pmenu-sep">' : '') +
+      (nDraw ? '<button type="button" role="menuitem" data-cm="deldraw">Xóa mọi hình vẽ (' + nDraw + ')</button>' : '') +
+      (nInd ? '<button type="button" role="menuitem" data-cm="delind">Xóa mọi chỉ báo (' + nInd + ')</button>' : '') +
       '<p class="chart-pmenu-msg dim"></p>';
     pmenu.hidden = false;
     const w = pmenu.offsetWidth, h = pmenu.offsetHeight;
