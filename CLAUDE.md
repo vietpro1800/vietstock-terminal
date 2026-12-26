@@ -349,7 +349,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     Kiểm thử: `node tests/chart-settings.test.js`.
     `app.js` lưu `prefs` gồm `studies`, `chartType`, `scale`; khung thời gian `VST.config.timeframes` = 1, 5, 15, 30 phút, 1 giờ, ngày, tuần, tháng
     (tháng gộp từ nến ngày bằng `toMonthly`, xuất ở `VST.aggregateBars`).
-  - `js/chart-studies.js` — `VST.chartStudies`, hàm thuần: 73 chỉ báo theo nhóm `CATS` (**Siêu chỉ báo** 30 cái đứng đầu, 25 cái ở `js/chart-super.js`: TPO / Market Profile `tpo`, hồ sơ khối lượng theo phiên `svp`,
+  - `js/chart-studies.js` — `VST.chartStudies`, hàm thuần: 98 chỉ báo theo nhóm `CATS` (mảng `MORE` thêm 24 chỉ báo chuẩn của TradingView theo công thức mặc định: SMMA, LSMA, McGinley, ALMA, Alligator, TSI, CMO, PPO, DPO, KST, Coppock, RVGI, Connors RSI, Bull Bear Power, Choppiness, BOP, EFI, EOM, Chaikin Osc, Klinger, Vol Osc, Mass Index, Ulcer, Độ lệch chuẩn, ADR; **Siêu chỉ báo** 30 cái đứng đầu, 25 cái ở `js/chart-super.js`: TPO / Market Profile `tpo`, hồ sơ khối lượng theo phiên `svp`,
     dải băng MA + Fibonacci tự động `ribbon`, dao động bong bóng RSI `bubble`, Squeeze Momentum `sqz`; phiên `period` auto = ngày với khung phút, tháng với khung ngày, năm với tuần / tháng;
     hàm `volumeProfile`, `tpoSessions`, `profileSessions`, `bubbles`, `autoFib`, `ribbonLengths`, `columns`; không có Footprint vì thiếu dữ liệu từng lệnh khớp theo giá;
     trung bình, dải, dao động, xu hướng, khối lượng…),

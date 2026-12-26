@@ -334,6 +334,21 @@ test('normalizeList: giữ độ dày nét hợp lệ (1–4), bỏ giá trị l
   eq('width' in list[3], false);
 });
 
+
+test('chỉ báo chuẩn bổ sung: giá tăng đều thì CMO = TSI = 100, SMMA đúng công thức Wilder, Alligator dịch phải', function () {
+  const up = [];
+  for (let i = 0; i < 120; i++) up.push({ timestamp: i * 864e5, open: 10 + i, high: 11 + i, low: 9.5 + i, close: 10.8 + i, volume: 1000 + i });
+  const last = (id, k, p) => { const r = S.compute(id, up, Object.assign(S.defaults(id), p || {})); return r[r.length - 1][k]; };
+  eq(Math.round(last('cmo', 'v')), 100);
+  eq(Math.round(last('tsi', 'v')), 100);
+  eq(+last('bop', 'v').toFixed(4), +(0.8 / 1.5).toFixed(4));
+  const ss = S.compute('smma', up.slice(0, 4), { len: 2, src: 'close' }).map((x) => x.v);
+  eq(ss[1], 11.3); eq(ss[2], (11.3 + 12.8) / 2); // SMA rồi (trước + giá) / 2
+  const al = S.compute('alligator', up, S.defaults('alligator'));
+  eq(al[12 + 8 - 1].jaw == null, true); eq(al[12 + 8].jaw != null, true);
+  const ch = last('chop', 'v'); eq(ch > 0 && ch < 100, true);
+  eq(last('stdev', 'v', { len: 3 }).toFixed(4), Math.sqrt(2 / 3).toFixed(4));
+});
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);
 
