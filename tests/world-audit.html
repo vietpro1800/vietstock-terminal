@@ -12,7 +12,7 @@
 <pre id="out">Đang nạp…</pre>
 <script>
 (async function () {
-  const files = ['config', 'exchanges', 'indicators', 'backtest', 'assets', 'forex', 'data', 'asset-quant'].map((f) => '../js/' + f + '.js').concat('world-audit.js');
+  const files = ['config', 'exchanges', 'indicators', 'backtest', 'assets', 'forex', 'data', 'asset-quant', 'quant'].map((f) => '../js/' + f + '.js').concat('world-audit.js');
   for (const f of files) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = f + '?a=' + Date.now(); s.onload = ok; s.onerror = () => no(new Error('Không nạp được ' + f)); document.body.appendChild(s); });
   await VST.worldAudit.page(document.getElementById('out'), new URLSearchParams(location.search));
 })().catch((e) => { document.getElementById('out').textContent += '\nLỖI ' + e.message; });
