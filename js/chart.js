@@ -3850,7 +3850,10 @@ window.VST = window.VST || {};
         d.addEventListener('click', (e) => {
           if (e.target === d || e.target.closest('[data-act="close"]')) { d.close(); return; }
           const del = e.target.closest('[data-sa-del]');
-          if (del) { SA.save(SA.load().filter((a) => a.id !== del.dataset.saDel)); this.openStudyAlert(d.dataset.uid); }
+          if (del) { SA.save(SA.load().filter((a) => a.id !== del.dataset.saDel)); this.openStudyAlert(d.dataset.uid); return; }
+          // Bật lại cảnh báo đã báo (như "Restart" của TradingView): xóa firedAt, giữ điều kiện cũ.
+          const re = e.target.closest('[data-sa-re]');
+          if (re) { SA.save(SA.load().map((a) => (a.id === re.dataset.saRe ? Object.assign({}, a, { firedAt: 0, firedVal: 0 }) : a))); this.openStudyAlert(d.dataset.uid); }
         });
         d.addEventListener('change', (e) => {
           if (!e.target.matches('select[name="plot"]')) return;
@@ -3880,7 +3883,8 @@ window.VST = window.VST || {};
       }
       const d = this._saDlg, PA = VST.priceAlerts, tfs = (VST.config && VST.config.timeframes) || {};
       d.dataset.uid = uid;
-      const mine = SA.load().filter((a) => a.symbol === this.symbol);
+      // Mọi cảnh báo chỉ báo (như bảng Cảnh báo của TradingView): mã đang xem lên đầu, rồi các mã khác.
+      const allA = SA.load(), mine = allA.filter((a) => a.symbol === this.symbol).concat(allA.filter((a) => a.symbol !== this.symbol));
       const last = this._studyLast(x, plots[0].key);
       const note = this._saMsg || '';
       this._saMsg = '';
@@ -3892,7 +3896,7 @@ window.VST = window.VST || {};
         (PA && PA.untilSelect ? '<label class="cs-goto-row"><span>Hết hạn</span>' + PA.untilSelect('').replace('<select ', '<select name="until" ') + '</label>' : '') +
         '<p class="cs-salert-note">Kiểm theo nến ' + esc(this.tf ? this.tf.label : '') + ' đang chạy, báo một lần. ' +
         (this._marketOf(this.symbol) === 'vn' ? 'Mã Thị Trường Việt Nam được kiểm cả khi đang ở trang khác (mỗi phút).' : 'Mã này chỉ được kiểm khi đang mở Đồ thị kỹ thuật.') + '</p>' +
-        (mine.length ? '<ul class="cs-salert-list">' + mine.map((a) => '<li class="' + (a.firedAt ? 'is-fired' : '') + '"><span>' + esc(SA.describe(a, (tfs[a.tf] || {}).label)) + (a.firedAt ? ' · đã báo' : '') + '</span><button type="button" data-sa-del="' + esc(a.id) + '" aria-label="Xóa cảnh báo">' + icon(ICON.close) + '</button></li>').join('') + '</ul>' : '') +
+        (mine.length ? '<ul class="cs-salert-list">' + mine.map((a) => '<li class="' + (a.firedAt ? 'is-fired' : '') + '"><span>' + esc(SA.describe(a, (tfs[a.tf] || {}).label)) + (a.firedAt ? ' · đã báo' : '') + '</span>' + (a.firedAt ? '<button type="button" class="cs-salert-re" data-sa-re="' + esc(a.id) + '">Bật lại</button>' : '') + '<button type="button" data-sa-del="' + esc(a.id) + '" aria-label="Xóa cảnh báo">' + icon(ICON.close) + '</button></li>').join('') + '</ul>' : '') +
         '<p class="cs-goto-msg" role="status">' + esc(note) + '</p>' +
         '<div class="cs-foot"><button type="button" data-act="close">Đóng</button><button type="submit" class="cs-primary">Đặt cảnh báo</button></div></form>';
       if (!d.open) d.showModal();
