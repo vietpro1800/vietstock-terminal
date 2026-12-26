@@ -44,11 +44,32 @@ VST.auth.guard().then(function (ctx) {
 
   // Tài sản thế giới theo mã (null với cổ phiếu, chỉ số, phái sinh VN); số lẻ theo tài sản (coin: theo giá sau khi tải nến).
   const assetOf = (s) => (VST.assets ? VST.assets.world(s) : null);
-  const decOf = (s) => { const a = assetOf(s); return (a && a.decimals) || 2; };
+  // Biểu đồ hai mã "VCB/BID", "HPG-HSG" (tỉ số / chênh lệch như TradingView): cả hai vế phải là mã có thật.
+  const spreadOf = (s) => {
+    const p = VST.chartTools && VST.chartTools.parseSpread ? VST.chartTools.parseSpread(s) : null;
+    return p && (isVnSymbol(p.a) || assetOf(p.a)) && (isVnSymbol(p.b) || assetOf(p.b)) ? p : null;
+  };
+  const decOf = (s) => {
+    const sp = spreadOf(s);
+    if (sp) return sp.op === '/' ? 4 : Math.max(decOf(sp.a), decOf(sp.b));
+    const a = assetOf(s); return (a && a.decimals) || 2;
+  };
   const isVnSymbol = (s) => !!(derivatives[s] || (VST.universe && VST.universe.info && VST.universe.info[s]) ||
     /^(VNINDEX|VN30|HNX|HNX30|UPCOM|VN100)$/.test(s));
   // Gõ tắt / kiểu TradingView → mã chuẩn: "EUR/USD" → EURUSD, GOLD → XAUUSD, SOL → SOLUSDT, BINANCE:BTCUSDT → BTCUSD.
-  const canonical = (s) => (VST.assets ? VST.assets.canonical(s, isVnSymbol) : s);
+  const canonical0 = (s) => (VST.assets ? VST.assets.canonical(s, isVnSymbol) : s);
+  // Mã chuẩn; dạng hai mã (A/B, A-B, A*B, A+B) giữ nguyên khi chuỗi ghép không phải một mã có thật (EUR/USD vẫn là EURUSD).
+  const canonical = (s) => {
+    const whole = canonical0(s);
+    if (isVnSymbol(whole) || assetOf(whole)) return whole;
+    const p = VST.chartTools && VST.chartTools.parseSpread ? VST.chartTools.parseSpread(s) : null;
+    if (p) {
+      const a = canonical0(p.a), b = canonical0(p.b), sp = a + p.op + b;
+      if (spreadOf(sp)) return sp;
+    }
+    return whole;
+  };
+  const okSymbol = (s) => SYMBOL_RE.test(s || '') || !!spreadOf(s);
   // Mã hiển thị: cổ phiếu Mỹ trùng mã VN lưu nội bộ khác (CATUS = CAT, BRKB = BRK.B), hiện lại mã gốc.
   const shown = (s) => (VST.assets && VST.assets.display ? VST.assets.display(s) : s);
   // Hợp đồng tương lai VN30 (dữ liệu nến VNDirect như cổ phiếu, giá theo điểm; không có sổ lệnh SSI theo mã này).
@@ -68,7 +89,7 @@ VST.auth.guard().then(function (ctx) {
   function cleanCell(c) {
     c = c || {};
     return {
-      symbol: canonical(SYMBOL_RE.test(c.symbol || '') ? c.symbol : cfg.defaultSymbol),
+      symbol: canonical(okSymbol(c.symbol) ? c.symbol : cfg.defaultSymbol),
       tfKey: cfg.timeframes[c.tfKey] ? c.tfKey : cfg.defaultTimeframe,
       range: RANGES.some((r) => r.key === c.range) ? c.range : null,
       // Chỉ báo đang dùng (danh sách instance của js/chart-studies.js). null = dùng chỉ báo mặc định.
@@ -182,7 +203,7 @@ VST.auth.guard().then(function (ctx) {
         state.sideCollapsed = false;
         renderSideTab();
       }
-      if (SYMBOL_RE.test(s) && s !== cur().symbol) selectSymbol(s);
+      if (okSymbol(s) && s !== cur().symbol) selectSymbol(s);
       else savePrefs();
     },
     symbol: function () { return cur().symbol; },
@@ -880,6 +901,7 @@ VST.auth.guard().then(function (ctx) {
   // Cột phải (sổ lệnh, danh mục, phân tích, cơ bản, thảo luận, tin tức) theo mã của ô đang chọn.
   function syncSide(symbol) {
     if (state.sideSymbol === symbol) return;
+    if (spreadOf(symbol)) return; // biểu đồ hai mã: khung bên giữ mã trước (không có sổ lệnh, tin tức cho cặp mã)
     state.sideSymbol = symbol;
     const asset = assetOf(symbol);
     const deriv = derivatives[symbol] || null;
@@ -947,7 +969,7 @@ VST.auth.guard().then(function (ctx) {
     const loading = r.el.querySelector('.loading');
     if (!keepView) loading.hidden = false;
     try {
-      const bars = await source.getHistory(symbol, tf);
+      const bars = await getBars(symbol, tf);
       if (token !== r.loadToken || rt[i] !== r) return; // đã có yêu cầu mới hơn / ô đã gỡ
       // Coin chưa biết số lẻ (giá từ vài chục nghìn USD tới phần triệu USD) → theo giá đóng cửa cuối.
       const wa = assetOf(symbol);
@@ -976,6 +998,16 @@ VST.auth.guard().then(function (ctx) {
     } finally {
       if (token === r.loadToken) loading.hidden = true;
     }
+  }
+
+  // Nến của một mã, hoặc của cặp mã "A/B" (tải cả hai rồi ghép theo cùng thời điểm, js/chart.js combineSpread).
+  async function getBars(symbol, tf) {
+    const sp = spreadOf(symbol);
+    if (!sp) return source.getHistory(symbol, tf);
+    const got = await Promise.all([source.getHistory(sp.a, tf), source.getHistory(sp.b, tf)]);
+    const bars = VST.chartTools.combineSpread(got[0], got[1], sp.op);
+    if (!bars.length) throw new Error('Hai mã ' + sp.a + ' và ' + sp.b + ' không có nến trùng thời điểm ở khung này.');
+    return bars;
   }
 
   // Nến của các mã so sánh (cùng khung với ô), giữ 60 giây để không tải lại mỗi lượt làm mới.
