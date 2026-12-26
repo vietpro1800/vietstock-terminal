@@ -90,6 +90,7 @@ VST.auth.guard().then(function (ctx) {
     layout: layout,
     // Chia nhiều ô: "Cùng mã" (như Sync symbol của TradingView) đổi mã một ô thì mọi ô đổi theo, mỗi ô giữ khung thời gian riêng.
     syncSym: !!prefs.syncSym,
+    syncTf: !!prefs.syncTf,
     cells: savedCells,
     active: Math.max(0, Math.min(layout - 1, +prefs.active || 0)),
     recent: Array.isArray(prefs.recent) ? prefs.recent.filter((s) => SYMBOL_RE.test(s)).slice(0, MAX_RECENT) : [],
@@ -367,6 +368,7 @@ VST.auth.guard().then(function (ctx) {
       savePrefs();
       renderTf();
       loadChart(state.active, false);
+      if (state.syncTf && state.layout > 1) syncTfCells(k);
     };
     tfGroup.addEventListener('click', function (e) {
       const btn = e.target.closest('button[data-tf]');
@@ -433,6 +435,14 @@ VST.auth.guard().then(function (ctx) {
     const layoutSel = $('layout-sel');
     layoutSel.value = String(state.layout);
     layoutSel.addEventListener('change', function () { setLayout(+layoutSel.value); });
+    if ($('sync-tf-btn')) {
+      $('sync-tf-btn').addEventListener('click', function () {
+        state.syncTf = !state.syncTf;
+        if (state.syncTf) syncTfCells(cur().tfKey);
+        renderSyncSym();
+        savePrefs();
+      });
+    }
     if ($('sync-sym-btn')) {
       $('sync-sym-btn').addEventListener('click', function () {
         state.syncSym = !state.syncSym;
@@ -727,17 +737,31 @@ VST.auth.guard().then(function (ctx) {
       if (j === state.active || !state.cells[j] || state.cells[j].symbol === symbol) continue;
       state.cells[j].symbol = symbol;
       if (rt[j] && rt[j].view) { rt[j].view.setPrecision(decOf(symbol)); loadChart(j, false); }
-      const h = rt[j] && rt[j].el.querySelector('.fa-c-sym');
-      if (h) h.textContent = shown(symbol);
+      renderCellHead(j);
     }
   }
 
+  // "Cùng khung" (như đồng bộ khung thời gian giữa các ô của TradingView): đổi khung ở ô đang chọn thì mọi ô đổi theo.
+  function syncTfCells(k) {
+    for (let j = 0; j < state.layout; j++) {
+      const c = state.cells[j];
+      if (j === state.active || !c || c.tfKey === k) continue;
+      c.tfKey = k;
+      c.range = null;
+      if (rt[j] && rt[j].view) loadChart(j, false);
+      renderCellHead(j);
+    }
+    savePrefs();
+  }
+
   function renderSyncSym() {
-    const b = $('sync-sym-btn');
-    if (!b) return;
-    b.hidden = state.layout < 2;
-    b.setAttribute('aria-pressed', state.syncSym ? 'true' : 'false');
-    b.classList.toggle('active', state.syncSym);
+    [['sync-sym-btn', state.syncSym], ['sync-tf-btn', state.syncTf]].forEach(function (x) {
+      const b = $(x[0]);
+      if (!b) return;
+      b.hidden = state.layout < 2;
+      b.setAttribute('aria-pressed', x[1] ? 'true' : 'false');
+      b.classList.toggle('active', !!x[1]);
+    });
   }
 
   // Cột phải (sổ lệnh, danh mục, phân tích, cơ bản, thảo luận, tin tức) theo mã của ô đang chọn.
@@ -1470,7 +1494,7 @@ VST.auth.guard().then(function (ctx) {
         symbol: c.symbol, tfKey: c.tfKey, range: c.range, studies: c.studies,
         chartType: c.chartType, scale: c.scale,
         recent: state.recent, sideTab: state.sideTab, sideCollapsed: state.sideCollapsed,
-        layout: state.layout, active: state.active, cells: state.cells, syncSym: state.syncSym,
+        layout: state.layout, active: state.active, cells: state.cells, syncSym: state.syncSym, syncTf: state.syncTf,
       }));
     } catch (e) { /* bỏ qua: chế độ ẩn danh hoặc bị chặn lưu trữ */ }
   }
