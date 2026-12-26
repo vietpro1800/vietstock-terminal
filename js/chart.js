@@ -191,6 +191,7 @@ window.VST = window.VST || {};
     ] },
     { id: 'measure', label: 'Đo và dự báo', tools: [
       T('vstMeasure', 'Thước đo (giá và thời gian)', 'chạm 2 điểm: hiện chênh lệch giá, %, số nến, số ngày', 'M3 17h14M3 17V3M7 17v-3M11 17v-3M15 17v-3M3 7h3M3 11h3'),
+      T('vstGhostFeed', 'Nến giả lập', 'chạm từng điểm theo đường giá muốn hình dung (cả vùng tương lai), nhấn đúp để xong', 'M5 4v12M4 7h2v5H4zM10 6v10M9 9h2v4H9zM15 3v11M14 5h2v6h-2z', { multi: true }),
       T('vstForecast', 'Dự báo', 'chạm điểm nguồn rồi điểm mục tiêu (giá, thời gian); khi tới hạn hiện Đạt / Chưa đạt', 'M3 15l6-6 3 3 5-7M14 5h3v3'),
       T('vstPriceRange', 'Khoảng giá', 'chạm 2 mức giá: hiện chênh lệch, %, số bước giá', 'M5 3h10M5 17h10M10 3v14M7 6l3-3l3 3'),
       T('vstDateRange', 'Khoảng thời gian', 'chạm 2 thời điểm: hiện số nến, số ngày, tổng KL', 'M3 5v10M17 5v10M3 10h14M14 7l3 3l-3 3'),
