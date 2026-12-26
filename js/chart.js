@@ -1578,6 +1578,8 @@ window.VST = window.VST || {};
       this._applyLookDom();
       this._applySessionBreaks();
       this._applyPrevClose();
+      this._cdOn = null; // áp lại đồng hồ đếm ngược (setStyles ở trên có thể ghi đè; có thể vừa tắt / bật trong cài đặt)
+      this._applyCountdown();
       this._updateLegend(null);
     }
 
@@ -1914,7 +1916,7 @@ window.VST = window.VST || {};
     // Đếm ngược tới lúc đóng nến dưới nhãn giá cuối (như TradingView), chỉ khung phút / giờ: thư viện vẽ lại mỗi giây khi bật.
     _applyCountdown() {
       const p = this.tf ? periodOf(this.tf) : null;
-      const on = !!p && (p.type === 'minute' || p.type === 'hour');
+      const on = !!p && (p.type === 'minute' || p.type === 'hour') && !(this._look && this._look.scales && this._look.scales.countdown === false);
       if (on === this._cdOn) return;
       this._cdOn = on;
       this.chart.setStyles({ candle: { priceMark: { last: { extendTexts: [{
