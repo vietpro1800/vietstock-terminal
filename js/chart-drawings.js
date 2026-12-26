@@ -829,6 +829,23 @@ VST.chartDraw = (function () {
       },
     }, PT),
     Object.assign({
+      // Cung kháng cự tốc độ Fibonacci (như "Fib Speed Resistance Arcs" của TradingView): tâm điểm 1, nửa vòng hướng về điểm 2,
+      // bán kính = khoảng cách điểm 1 – 2 nhân các mức 0,25 … 1.
+      name: 'vstFibSpeedArcs', totalStep: 3,
+      createPointFigures: function (p) {
+        const c = p.coordinates, o = p.overlay;
+        if (c.length < 2) return [];
+        const R = Math.hypot(c[1].x - c[0].x, c[1].y - c[0].y), th = Math.atan2(c[1].y - c[0].y, c[1].x - c[0].x);
+        const figs = [lineFig(seg(c[0], c[1]), o, { style: 'dashed', color: tint(colorOf(o), '99') })];
+        [0.25, 0.382, 0.5, 0.618, 0.75, 1].forEach((lv, k) => {
+          const col = FIB_COLORS[(k + 1) % FIB_COLORS.length], r = R * lv;
+          figs.push(polyFig(calc.arcPoints(c[0], r, th - Math.PI / 2, th + Math.PI / 2), o, { color: col, style: 'solid' }));
+          figs.push(text(c[0].x + r * Math.cos(th), c[0].y + r * Math.sin(th), lvText(lv), col, { align: 'center', baseline: 'middle' }));
+        });
+        return figs;
+      },
+    }, PT),
+    Object.assign({
       // Nêm Fibonacci: tâm điểm 1, 2 cạnh qua điểm 2 và 3; cung tại các mức của bán kính điểm 1 – 2.
       name: 'vstFibWedge', totalStep: 4,
       createPointFigures: function (p) {
