@@ -352,6 +352,42 @@ window.VST = window.VST || {};
     return true;
   }
 
+  // Giữ thao tác kéo theo nơi bắt đầu (như TradingView): nhấn ở trục giá rồi kéo thì vẫn là thu/phóng trục giá cho tới khi thả,
+  // dù con trỏ / ngón tay đi vào vùng nến, sang khung khác hay ra ngoài biểu đồ; tương tự trục thời gian và kéo vùng nến / hình vẽ.
+  // KLineChart 10.0.3 tìm lại phần tử dưới con trỏ ở mỗi lần di chuyển nên dừng ngay khi con trỏ rời chỗ bắt đầu.
+  // Ở đây khóa phần tử lúc nhấn (thanh chia khung để thư viện tự xử lý). Dùng phần nội bộ của thư viện — không có thì giữ nguyên.
+  const DRAG_LOCK = { main: 1, xAxis: 1, yAxis: 1 };
+  function patchDragCapture(chart) {
+    const ev = chart && chart._chartEvent;
+    const names = ['mouseDownEvent', 'touchStartEvent', 'pressedMouseMoveEvent', 'touchMoveEvent', 'mouseUpEvent', 'touchEndEvent', '_findWidgetByEvent'];
+    if (!ev || ev.__vstDrag || names.some((n) => typeof ev[n] !== 'function')) return false;
+    const find = ev._findWidgetByEvent;
+    let down = null;
+    const pick = (hit) => (hit && hit.widget && hit.pane && DRAG_LOCK[hit.widget.getName()] ? { pane: hit.pane, widget: hit.widget } : null);
+    const locked = (fn, end) => function (e) {
+      if (!down) return fn.apply(this, arguments);
+      const hit = down;
+      if (end) down = null;
+      this._findWidgetByEvent = () => hit;
+      try { return fn.apply(this, arguments); } finally { delete this._findWidgetByEvent; }
+    };
+    const mDown = ev.mouseDownEvent, tStart = ev.touchStartEvent;
+    ev.mouseDownEvent = function (e) {
+      down = pick(find.call(this, e));
+      return mDown.apply(this, arguments);
+    };
+    ev.touchStartEvent = function (e) {
+      down = pick(find.call(this, e));
+      return tStart.apply(this, arguments);
+    };
+    ev.pressedMouseMoveEvent = locked(ev.pressedMouseMoveEvent);
+    ev.touchMoveEvent = locked(ev.touchMoveEvent);
+    ev.mouseUpEvent = locked(ev.mouseUpEvent, true);
+    ev.touchEndEvent = locked(ev.touchEndEvent, true);
+    ev.__vstDrag = true;
+    return true;
+  }
+
   // Theo dõi đáy danh sách tên chỉ báo của khung giá: bọc hàm vẽ của KLineChart 10.0.3 (phần nội bộ, đổi phiên bản phải kiểm lại)
   // để biết dòng tên cuối cùng kết thúc ở đâu → onBottom(y) (px tính từ đỉnh khung giá). Trả false nếu không tìm được.
   function patchLegendBottom(chart, onBottom) {
@@ -1212,6 +1248,7 @@ window.VST = window.VST || {};
       // So sánh: đường so sánh bắt đầu cùng giá mã chính ở nến đầu vùng đang nhìn (như TradingView) → cuộn / thu phóng thì tính lại.
       this.chart.subscribeAction('onVisibleRangeChange', () => this._rebaseCompare());
       patchYZoom(this.chart);
+      patchDragCapture(this.chart);
       this._legendY = null;
       this._legendTracked = patchLegendBottom(this.chart, (y) => this._placeLegendBtn(y));
       this._buildTools();
