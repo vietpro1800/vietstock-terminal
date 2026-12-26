@@ -256,6 +256,31 @@ VST.chartDraw = (function () {
       },
     },
     {
+      // Nến giả lập (như "Ghost Feed" của TradingView): chạm từng điểm (cả vùng tương lai), mỗi nến giữa hai điểm chạm
+      // nối theo đường gấp khúc, thân từ mức nến trước tới mức nến này, bóng dài thêm một phần thân. Chỉ để hình dung.
+      name: 'vstGhostFeed', totalStep: 41, needDefaultPointFigure: true,
+      createPointFigures: function (p) {
+        const c = p.coordinates;
+        if (c.length < 2 || !p.xAxis) return [];
+        const bs = p.chart.getBarSpace ? p.chart.getBarSpace() : { gapBar: 6 }, w = Math.max(1, (bs.gapBar || 6));
+        const figs = [];
+        for (let s2 = 1; s2 < c.length; s2++) {
+          // chỉ số nến lấy từ tọa độ x (điểm ở vùng tương lai không có nến để tra theo thời gian)
+          const at = (k) => (typeof p.xAxis.convertFromPixel === 'function' ? Math.round(p.xAxis.convertFromPixel(c[k].x)) : idxOf(p.chart, p.overlay.points[k]));
+          const ia = at(s2 - 1), ib = at(s2);
+          if (!(ib > ia) || ib - ia > 500) continue;
+          const yAt = (k) => c[s2 - 1].y + ((c[s2].y - c[s2 - 1].y) * (k - ia)) / (ib - ia);
+          for (let k = ia + 1; k <= ib; k++) {
+            const yo = yAt(k - 1), yc = yAt(k), x = p.xAxis.convertToPixel(k), up = yc <= yo;
+            const body = Math.abs(yc - yo), wick = body * 0.4 + 2, col = tint(up ? defaults.up : defaults.down, 'aa');
+            figs.push({ type: 'line', ignoreEvent: true, attrs: { coordinates: [{ x: x, y: Math.min(yo, yc) - wick }, { x: x, y: Math.max(yo, yc) + wick }] }, styles: { color: col, size: 1 } });
+            figs.push({ type: 'rect', ignoreEvent: true, attrs: { x: x - w / 2, y: Math.min(yo, yc), width: w, height: Math.max(1, body) }, styles: { style: 'fill', color: col } });
+          }
+        }
+        return figs;
+      },
+    },
+    {
       name: 'vstPolyline', totalStep: 41, needDefaultPointFigure: true,
       createPointFigures: function (p) {
         const c = p.coordinates, o = p.overlay, col = colorOf(o);

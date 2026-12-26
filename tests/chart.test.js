@@ -83,7 +83,7 @@ test('công cụ vẽ: 7 nhóm, ≥ 75 công cụ, tên không trùng, hình m�
   const names = [].concat.apply([], T.GROUPS.map((g) => g.tools.map((t) => t.name)));
   if (names.length < 75) throw new Error('chỉ có ' + names.length + ' công cụ');
   eq(new Set(names).size, names.length);
-  ['vstGannFan', 'vstXabcd', 'vstElliottImpulse', 'vstFrvp', 'vstAvp', 'vstArrowLeft', 'vstArrowRight', 'vstArrowMarker', 'vstPin', 'vstForecast', 'vstAnchoredVwap', 'horizontalSegment'].forEach((n) => { if (!T.TOOLS[n]) throw new Error('thiếu ' + n); });
+  ['vstGannFan', 'vstXabcd', 'vstElliottImpulse', 'vstFrvp', 'vstAvp', 'vstArrowLeft', 'vstArrowRight', 'vstArrowMarker', 'vstPin', 'vstForecast', 'vstGhostFeed', 'vstAnchoredVwap', 'horizontalSegment'].forEach((n) => { if (!T.TOOLS[n]) throw new Error('thiếu ' + n); });
   const e = T.cleanDrawing({ name: 'vstEmoji', points: [{ timestamp: 1, value: 2 }], extendData: { text: '🚀', x: 1 } });
   eq(e.extendData.text, '🚀'); eq(e.extendData.x, undefined);
   const h = T.cleanDrawing({ name: 'vstHeadShoulders', points: [1, 2, 3, 4, 5, 6, 7].map((k) => ({ timestamp: k, value: k })) });
