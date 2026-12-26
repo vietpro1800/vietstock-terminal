@@ -59,7 +59,9 @@ VST.chartSync = (function () {
   // ---------- Vào ra ----------
   function readJson(k, f) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? f : v; } catch (e) { return f; } }
   function writeJson(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
-  let user = null, timer = 0, busy = false, again = false, started = false;
+  // ready: đã tải về thành công ít nhất một lần cho tài khoản này. Trước đó không đưa gì lên (tránh đẩy hình của tài khoản
+  // trước, hoặc ghi đè khi chưa biết máy chủ có gì); hình vẽ lúc mất mạng vẫn mang dấu dirty, lần tải về sau sẽ đưa lên.
+  let user = null, timer = 0, busy = false, again = false, started = false, ready = false, pulling = null;
   const queue = {};
 
   function client() { return window.VST && VST.auth && VST.auth.client; }
@@ -70,7 +72,11 @@ VST.chartSync = (function () {
   // Báo đồ thị đang mở vẽ lại các mã vừa đổi (VST.ChartView.reloadDrawings ở js/chart.js).
   function reload(syms) { if (syms.length && VST.ChartView && VST.ChartView.reloadDrawings) VST.ChartView.reloadDrawings(syms); }
 
-  async function pull() {
+  function pull() {
+    if (!pulling) pulling = doPull().finally(() => { pulling = null; });
+    return pulling;
+  }
+  async function doPull() {
     const c = client();
     if (!c || !user) return;
     const res = await c.from(TABLE).select('symbol, items, updated_at').limit(400);
@@ -89,6 +95,7 @@ VST.chartSync = (function () {
     p.push.forEach((s) => { dirty[s] = dirty[s] || Date.now(); });
     writeJson(META_KEY, { user: user, base: p.base, dirty: dirty });
     reload(foreign ? Object.keys(all) : changed);
+    ready = true;
     p.push.forEach((s) => { queue[s] = true; });
     if (p.push.length) await flush();
   }
@@ -132,6 +139,7 @@ VST.chartSync = (function () {
 
   async function flush() {
     if (!user || !client()) return;
+    if (!ready) { pull().catch(() => {}); return; } // chưa tải về được (mất mạng lúc mở trang): tải về trước, nó sẽ đưa các mã dirty lên
     if (busy) { again = true; return; }
     busy = true;
     try {
@@ -173,7 +181,11 @@ VST.chartSync = (function () {
     } catch (e) { /* bỏ qua */ }
   }
   // Rời trang khi còn hình chưa đưa lên: thử gửi ngay.
-  if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('pagehide', () => { if (Object.keys(queue).length) flush(); });
+  if (typeof window !== 'undefined' && window.addEventListener) {
+    window.addEventListener('pagehide', () => { if (Object.keys(queue).length) flush(); });
+    // Có mạng lại: chưa tải về thì tải về (đưa luôn hình vẽ lúc mất mạng), đã tải về thì gửi phần còn chờ.
+    window.addEventListener('online', () => { if (!user) return; if (!ready) pull().catch(() => {}); else if (Object.keys(queue).length) flush(); });
+  }
 
   return { merge: merge, plan: plan, touch: touch, start: start, pull: pull, flush: flush, TABLE: TABLE, META_KEY: META_KEY };
 })();
