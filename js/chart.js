@@ -2433,6 +2433,7 @@ window.VST = window.VST || {};
       this._replay = { full: full, idx: idx, timer: 0, speed: 1000, symbol: this.symbol, tf: this.tf };
       this._buildReplayBar();
       this._showReplay(true);
+      this._replayPick(true); // như TradingView: bắt đầu bằng việc chọn nến xuất phát
       if (this.opts.onReplayChange) this.opts.onReplayChange(true);
     }
 
@@ -2441,6 +2442,7 @@ window.VST = window.VST || {};
       if (!r) return;
       clearInterval(r.timer);
       this._replay = null;
+      this.els.main.classList.remove('cs-rpl-pick');
       if (this._rplBar) { this._rplBar.remove(); this._rplBar = null; }
       this._raw = r.full;
       this._pending = this._view(this._raw);
@@ -2473,6 +2475,7 @@ window.VST = window.VST || {};
     replayStep(n) {
       const r = this._replay;
       if (!r) return;
+      if (r.picking) this._replayPick(false);
       const next = Math.max(1, Math.min(r.full.length - 1, r.idx + n));
       if (next === r.idx) { if (n > 0) this._replayPause(); return; }
       const forward = next === r.idx + 1;
@@ -2484,6 +2487,7 @@ window.VST = window.VST || {};
     _replayPlay() {
       const r = this._replay;
       if (!r || r.timer) return;
+      if (r.picking) this._replayPick(false);
       if (r.idx >= r.full.length - 1) return;
       r.timer = setInterval(() => {
         if (this._dead || !this._replay) return;
@@ -2509,6 +2513,7 @@ window.VST = window.VST || {};
       bar.setAttribute('aria-label', 'Phát lại nến');
       bar.innerHTML =
         '<span class="rpl-title">Phát lại</span>' +
+        '<button type="button" data-rpl="pick" title="Chọn nến bắt đầu: nhấn vào nến trên biểu đồ">Chọn nến</button>' +
         '<button type="button" data-rpl="back" title="Lùi 1 nến">⏮</button>' +
         '<button type="button" data-rpl="play" title="Chạy / tạm dừng"></button>' +
         '<button type="button" data-rpl="fwd" title="Tiến 1 nến">⏭</button>' +
@@ -2523,7 +2528,8 @@ window.VST = window.VST || {};
         const b = e.target.closest('button[data-rpl]');
         if (!b || !this._replay) return;
         const a = b.dataset.rpl, r = this._replay;
-        if (a === 'back') { this._replayPause(); this.replayStep(-1); }
+        if (a === 'pick') this._replayPick(!r.picking);
+        else if (a === 'back') { this._replayPause(); this.replayStep(-1); }
         else if (a === 'fwd') { this._replayPause(); this.replayStep(1); }
         else if (a === 'play') { if (r.timer) this._replayPause(); else this._replayPlay(); }
         else if (a === 'speed') {
@@ -2550,9 +2556,49 @@ window.VST = window.VST || {};
       pos.max = String(r.full.length - 1);
       pos.value = String(r.idx);
       const t = r.full[r.idx] && r.full[r.idx].timestamp;
-      bar.querySelector('.rpl-date').textContent = t ? this._fmtReplayTime(t) : '';
+      bar.querySelector('.rpl-date').textContent = r.picking ? 'Nhấn vào nến để bắt đầu' : t ? this._fmtReplayTime(t) : '';
+      bar.querySelector('[data-rpl="pick"]').classList.toggle('active', !!r.picking);
       bar.querySelector('[data-rpl="fwd"]').disabled = r.idx >= r.full.length - 1;
       bar.querySelector('[data-rpl="back"]').disabled = r.idx <= 1;
+    }
+
+    // Chọn nến bắt đầu phát lại: hiện đủ nến, nhấn vào một nến trên khung giá thì phát lại từ nến đó. on = false: thôi chọn, giữ vị trí cũ.
+    _replayPick(on) {
+      const r = this._replay;
+      if (!r) return;
+      if (on) { clearInterval(r.timer); r.timer = 0; }
+      r.picking = !!on;
+      this.els.main.classList.toggle('cs-rpl-pick', !!on);
+      if (on) {
+        this._raw = r.full;
+        this._pending = this._view(r.full);
+        this.chart.resetData();
+        this.chart.scrollToDataIndex(Math.min(r.full.length - 1, r.idx + 20));
+        this._bindReplayPick();
+      } else this._showReplay(true);
+      this._renderReplayBar();
+    }
+
+    _bindReplayPick() {
+      if (this._rplPickBound) return;
+      this._rplPickBound = true;
+      let down = null;
+      const at = (cx, cy) => {
+        const md = this.chart.getDom(CANDLE_PANE, 'main'), rb = md && md.getBoundingClientRect();
+        if (!rb || cx < rb.left || cx > rb.right || cy < rb.top || cy > rb.bottom) return null;
+        try { const p = this.chart.convertFromPixel([{ x: cx - rb.left }], { paneId: CANDLE_PANE })[0]; return p && Number.isFinite(p.dataIndex) ? p.dataIndex : null; } catch (e) { return null; }
+      };
+      this.els.main.addEventListener('pointerdown', (e) => { const r = this._replay; down = r && r.picking ? { x: e.clientX, y: e.clientY } : null; }, true);
+      this.els.main.addEventListener('pointerup', (e) => {
+        const r = this._replay;
+        if (!r || !r.picking || !down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) return; // kéo để cuộn thì không tính
+        down = null;
+        const i = at(e.clientX, e.clientY);
+        if (i == null) return;
+        r.idx = Math.max(1, Math.min(r.full.length - 1, Math.round(i)));
+        this._replayPick(false);
+      }, true);
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && this._replay && this._replay.picking) this._replayPick(false); });
     }
 
     _fmtReplayTime(ms) {
