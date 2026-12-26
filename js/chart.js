@@ -1356,6 +1356,7 @@ window.VST = window.VST || {};
       this._buildCorner();
       this._buildQuickMeasure();
       this._buildAxisMenu();
+      this._buildPaneMenu();
       this._bindKeys();
       this._renderAutoBtn();
       this._buildLookDom();
@@ -2007,6 +2008,31 @@ window.VST = window.VST || {};
       m.style.top = Math.max(4, Math.min(window.innerHeight - h - 4, y)) + 'px';
       const f = m.querySelector('button');
       if (f) f.focus();
+    }
+
+    // Chuột phải vào khung chỉ báo riêng (cả trục của khung đó), như TradingView: cài đặt, ẩn, lên / xuống, phóng to, xóa chỉ báo đó.
+    _buildPaneMenu() {
+      if (!this.chart) return;
+      this.els.main.addEventListener('contextmenu', (e) => {
+        if (this._dead || !this.chart) return;
+        const inRect = (d) => { const r = d && d.getBoundingClientRect(); return r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; };
+        const subs = this._subStudies();
+        const x = subs.find((st) => { const id = paneOf(st.uid); return inRect(this.chart.getDom(id, 'main')) || inRect(this.chart.getDom(id, 'yAxis')); });
+        if (!x) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        const i = subs.indexOf(x), name = esc(S.label(x)), maxed = this._maxPane === paneOf(x.uid);
+        const items = [
+          { label: 'Cài đặt ' + name + '…', run: () => this.openStudySettings(x.uid) },
+          { label: x.hidden ? 'Hiện ' + name : 'Ẩn ' + name, run: () => this.updateStudy(x.uid, { hidden: !x.hidden }) },
+        ];
+        if (i > 0 && !maxed) items.push({ label: 'Chuyển khung lên trên', run: () => this.moveStudy(x.uid, -1) });
+        if (i < subs.length - 1 && !maxed) items.push({ label: 'Chuyển khung xuống dưới', run: () => this.moveStudy(x.uid, 1) });
+        items.push({ label: maxed ? 'Thu khung về như cũ' : 'Phóng to khung này', run: () => this.toggleMaxPane(x.uid) });
+        items.push({ label: 'Thêm chỉ báo…', run: () => this.openStudyPicker() });
+        items.push({ label: 'Xóa ' + name, run: () => this.removeStudy(x.uid) });
+        this._menuAt(items, e.clientX, e.clientY);
+      }, true);
     }
 
     // Chuột phải vào trục giá (như TradingView): thang tự động, log, %, đảo ngược thang, về khung mặc định.
