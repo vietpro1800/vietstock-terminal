@@ -1915,6 +1915,7 @@ window.VST = window.VST || {};
       this._applyAxisSide();
       this._applyPriceGap();
       this._applyPriceRange();
+      if (!prev || !prev.alerts || prev.alerts.lines !== L.alerts.lines) this._drawAlertLines();
       this._queueCorner(); // nút điều hướng theo cài đặt
       this._updateLegend(null);
     }
@@ -4533,7 +4534,9 @@ window.VST = window.VST || {};
 
     _drawAlertLines() {
       if (!this.chart || this._dead || !VST.chartAuto) return;
-      const lines = this._alertLines || [];
+      // Cài đặt › Cảnh báo › bỏ "Hiện đường cảnh báo" (như TradingView): ẩn đường cảnh báo giá (có id), đường Nhật ký lệnh vẫn hiện.
+      const hideAlerts = !!(this._look && this._look.alerts && this._look.alerts.lines === false);
+      const lines = (this._alertLines || []).filter((a) => !(hideAlerts && a.id != null));
       if (!lines.length && !this._alertDrawn) return;
       this.chart.removeOverlay({ groupId: ALERT_GROUP });
       this._alertDrawn = false;

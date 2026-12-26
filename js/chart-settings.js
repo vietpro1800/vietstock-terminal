@@ -37,7 +37,8 @@
     hgrid: { show: true, color: null, style: 'solid' },
     cross: { color: null, style: 'dashed' },
     watermark: { mode: 'none', color: null },
-    nav: { mode: 'hover' },                            // nút điều hướng ở chân khung nến
+    nav: { mode: 'hover' },
+    alerts: { lines: true },                           // hiện đường cảnh báo giá trên biểu đồ                            // nút điều hướng ở chân khung nến
     text: { color: null, size: 11 },
     axis: { color: null },
   };
@@ -86,6 +87,7 @@
       cross: { color: hexOr(cr.color), style: oneOf(cr.style, LINE_STYLES, 'dashed') },
       watermark: { mode: oneOf(wm.mode, WATERMARKS, 'none'), color: hexOr(wm.color) },
       nav: { mode: oneOf(part(s.nav).mode, NAV_MODES, 'hover') },
+      alerts: { lines: bool(part(s.alerts).lines, true) },
       text: { color: hexOr(tx.color), size: FONT_SIZES.indexOf(+tx.size) >= 0 ? +tx.size : d.text.size },
       axis: { color: hexOr(ax.color) },
     };
@@ -258,6 +260,7 @@
         row('Các đường con trỏ', color('cross.color', 'Màu đường con trỏ') + select('cross.style', LINE_STYLES, 'Kiểu nét đường con trỏ')) +
         row('Chữ mờ', select('watermark.mode', WATERMARKS, 'Chữ mờ') + color('watermark.color', 'Màu chữ mờ')) +
         row('Nút điều hướng', select('nav.mode', NAV_MODES, 'Nút điều hướng')) +
+        check('alerts.lines', 'Hiện đường cảnh báo giá trên biểu đồ') +
         sec('Các tỷ lệ') +
         row('Văn bản', color('text.color', 'Màu chữ trên trục') + select('text.size', FONT_SIZES.map((n) => [n, String(n)]), 'Cỡ chữ trên trục')) +
         row('Đường', color('axis.color', 'Màu đường trục')),
