@@ -1230,6 +1230,7 @@ window.VST = window.VST || {};
         const nOverlays = () => { try { return this.chart.getOverlays({}).length; } catch (err) { return -1; } };
         els.main.addEventListener('pointerdown', (e) => { if (e.button === 2 && this.chart) this._ovBefore = nOverlays(); }, true);
         els.main.addEventListener('contextmenu', (e) => {
+          if (Date.now() - (this._ovRightAt || 0) < 800) { e.preventDefault(); return; }
           const c = this._cross;
           if (e.shiftKey || !this.chart || this._dead || !c || c.paneId !== CANDLE_PANE || !Number.isFinite(c.y)) return;
           let v = null;
@@ -1255,6 +1256,7 @@ window.VST = window.VST || {};
       this._buildDrawBar();
       this._buildPaneHandles();
       this._buildLegendBtn();
+      this._buildCorner();
       this._bindKeys();
       this._renderAutoBtn();
       this._buildLookDom();
@@ -1358,6 +1360,15 @@ window.VST = window.VST || {};
       const xa = this.chart.getDom('x_axis_pane', 'main');
       if (xa) {
         xa.addEventListener('dblclick', () => { if (!this._dead) this.resetView(); });
+        // Lăn chuột trên trục thời gian = thu/phóng theo thời gian quanh con trỏ (như TradingView; thư viện bỏ qua lăn ở trục này).
+        xa.addEventListener('wheel', (e) => {
+          if (this._dead || !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+          e.preventDefault();
+          const md = this.chart.getDom(CANDLE_PANE, 'main');
+          const r = md ? md.getBoundingClientRect() : xa.getBoundingClientRect();
+          const f = Math.pow(1.0015, -Math.max(-300, Math.min(300, e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY)));
+          this.chart.zoomAtCoordinate(f, { x: Math.max(0, Math.min(r.width, e.clientX - r.left)), y: 0 });
+        }, { passive: false });
         let down = null, last = null;
         xa.addEventListener('pointerdown', (e) => {
           if (e.pointerType !== 'mouse' && e.isPrimary) down = { t: e.timeStamp, x: e.clientX, y: e.clientY };
@@ -1619,6 +1630,144 @@ window.VST = window.VST || {};
       const n = size && size.width < 500 ? 60 : 120; // theo bề rộng ô (chia nhiều ô thì ô hẹp)
       if (size && size.width) this.chart.setBarSpace(Math.max(2, Math.min(24, size.width / n)));
       this.chart.scrollToRealTime();
+      this.autoScale();
+    }
+
+    // Thang giá tự động lại cho mọi khung (như nút A / nhấn đúp trục giá của TradingView). Dùng phần nội bộ KLineChart 10.0.3.
+    autoScale() {
+      const c = this.chart;
+      if (!c || this._dead) return;
+      let changed = false;
+      try {
+        (c.getDrawPanes ? c.getDrawPanes() : []).forEach((p) => {
+          (p.getYAxisComponents ? p.getYAxisComponents() : []).forEach((ax) => {
+            if (ax && ax.getAutoCalcTickFlag && !ax.getAutoCalcTickFlag()) { ax.setAutoCalcTickFlag(true); changed = true; }
+          });
+        });
+        if (changed && c.layout) c.layout({ measureWidth: true, update: true, buildYAxisTick: true });
+      } catch (e) { /* phiên bản thư viện khác: bỏ qua */ }
+      this._queueCorner();
+    }
+
+    // Trục giá của khung giá đang do người dùng chỉnh (đã kéo / lăn trục) → thang tự động đang tắt.
+    _yManual() {
+      try {
+        const ax = this.chart.getDrawPaneById(CANDLE_PANE).getYAxisComponents()[0];
+        return !!(ax && ax.getAutoCalcTickFlag && !ax.getAutoCalcTickFlag());
+      } catch (e) { return false; }
+    }
+
+    // Góc dưới khung giá (như TradingView): nút A ở chân trục giá khi thang tự động đang tắt, nút » tới nến mới nhất khi đã cuộn xa.
+    _buildCorner() {
+      const host = this.els.main.parentElement;
+      if (!host || !this.chart) return;
+      const a = document.createElement('button');
+      a.type = 'button';
+      a.className = 'cs-corner cs-auto';
+      a.textContent = 'A';
+      a.title = 'Bật lại thang giá tự động (đang tắt vì đã kéo trục giá). Nhấn đúp trục giá cũng được';
+      a.setAttribute('aria-label', 'Thang giá tự động');
+      a.hidden = true;
+      const g = document.createElement('button');
+      g.type = 'button';
+      g.className = 'cs-corner cs-latest';
+      g.innerHTML = icon('M4 5l5 5-5 5M10 5l5 5-5 5') + '<span class="sr-only">Tới nến mới nhất</span>';
+      g.title = 'Tới nến mới nhất';
+      g.hidden = true;
+      [a, g].forEach((b) => { b.addEventListener('pointerdown', (e) => e.stopPropagation()); host.appendChild(b); });
+      a.addEventListener('click', (e) => { e.stopPropagation(); this.autoScale(); });
+      g.addEventListener('click', (e) => { e.stopPropagation(); if (!this._dead) this.chart.scrollToRealTime(250); setTimeout(() => this._queueCorner(), 300); });
+      this._cornerA = a;
+      this._cornerG = g;
+      const upd = () => this._queueCorner();
+      this.chart.subscribeAction('onVisibleRangeChange', upd);
+      ['pointerup', 'wheel', 'dblclick', 'touchend'].forEach((t) => this.els.main.addEventListener(t, upd, { passive: true }));
+      window.addEventListener('pointerup', upd, { passive: true });
+      window.addEventListener('resize', upd);
+      upd();
+    }
+
+    _queueCorner() {
+      if (this._cornerRaf || !this._cornerA) return;
+      this._cornerRaf = requestAnimationFrame(() => { this._cornerRaf = 0; this._placeCorner(); });
+    }
+
+    _placeCorner() {
+      const a = this._cornerA, g = this._cornerG, host = this.els.main.parentElement;
+      if (!a || !host || this._dead || !this.chart) return;
+      const yd = this.chart.getDom(CANDLE_PANE, 'yAxis'), md = this.chart.getDom(CANDLE_PANE, 'main');
+      if (!yd || !md) { a.hidden = g.hidden = true; return; }
+      const hb = host.getBoundingClientRect(), yr = yd.getBoundingClientRect(), mr = md.getBoundingClientRect();
+      a.hidden = !this._yManual() || yr.width < 20;
+      if (!a.hidden) {
+        a.style.left = Math.round(yr.left - hb.left + (yr.width - 22) / 2) + 'px';
+        a.style.top = Math.round(yr.bottom - hb.top - 26) + 'px';
+      }
+      const n = this.chart.getDataList().length, vr = this.chart.getVisibleRange();
+      g.hidden = !(n && vr && vr.realTo < n - 1) || !!this._replay;
+      if (!g.hidden) {
+        g.style.left = Math.round(mr.right - hb.left - 34) + 'px';
+        g.style.top = Math.round(mr.bottom - hb.top - 32) + 'px';
+      }
+    }
+
+    // Chuột phải vào hình vẽ: mở menu của hình (như TradingView) thay vì thư viện xóa luôn hình đó.
+    _onOverlayRight(e) {
+      if (e && e.preventDefault) e.preventDefault();
+      const o = e && e.overlay;
+      if (!o || this._dead) return;
+      this._ovRightAt = Date.now();
+      const box = this.els.main.getBoundingClientRect();
+      const r = this.chart.getDom(o.paneId || CANDLE_PANE, 'main');
+      const pb = r ? r.getBoundingClientRect() : box;
+      const x = Number.isFinite(e.x) ? pb.left + e.x : box.left + box.width / 2;
+      const y = Number.isFinite(e.y) ? pb.top + e.y : box.top + 40;
+      const id = o.id;
+      setTimeout(() => this._drawMenu(id, x, y), 0);
+    }
+
+    _drawMenu(id, x, y) {
+      const o = this.chart.getOverlays({ id: id })[0];
+      if (!o) return;
+      let m = this._dmenu;
+      if (!m) {
+        m = document.createElement('div');
+        m.className = 'sym-menu cs-dmenu';
+        m.setAttribute('role', 'menu');
+        m.hidden = true;
+        document.body.appendChild(m);
+        this._dmenu = m;
+        const close = () => { m.hidden = true; };
+        m.addEventListener('click', (ev) => {
+          const b = ev.target.closest('button[data-dm]');
+          if (!b) return;
+          close();
+          const cur = this.chart.getOverlays({ id: m.dataset.id })[0];
+          if (!cur) return;
+          switch (b.dataset.dm) {
+            case 'text': this._editText(cur.id, false); break;
+            case 'clone': this._clone(cur); break;
+            case 'lock': { const k = this._own(cur); if (k) { this.chart.overrideOverlay({ id: k.id, lock: !k.lock }); this._saveDrawings(); } break; }
+            case 'alert': { const v = this._lineLevel(cur); if (v != null) this.opts.onLineAlert({ price: v }); break; }
+            case 'del': this.chart.removeOverlay({ id: cur.id }); break;
+          }
+          this._renderDrawBar();
+        });
+        document.addEventListener('pointerdown', (ev) => { if (!m.hidden && !m.contains(ev.target)) close(); }, true);
+        document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !m.hidden) close(); });
+        window.addEventListener('blur', close);
+      }
+      const t = toolOf(o.name), lv = this._lineLevel(o);
+      const item = (k, label) => '<button type="button" role="menuitem" data-dm="' + k + '">' + label + '</button>';
+      m.dataset.id = id;
+      m.innerHTML = (t && t.text ? item('text', 'Sửa chữ') : '') + item('clone', 'Nhân bản') + item('lock', o.lock ? 'Mở khóa' : 'Khóa') +
+        (lv != null ? item('alert', 'Đặt cảnh báo tại mức này') : '') + item('del', 'Xóa');
+      m.hidden = false;
+      const w = m.offsetWidth, h = m.offsetHeight;
+      m.style.left = Math.max(4, Math.min(window.innerWidth - w - 4, x)) + 'px';
+      m.style.top = Math.max(4, Math.min(window.innerHeight - h - 4, y)) + 'px';
+      const f = m.querySelector('button');
+      if (f) f.focus();
     }
 
     // Thu/phóng để thấy đúng các nến trong `days` ngày gần nhất (nút 5 năm … 1 ngày).
@@ -2514,6 +2663,7 @@ window.VST = window.VST || {};
         },
         onSelected: (e) => { this._selected = e.overlay.id; this._renderTools(); },
         onDeselected: (e) => { if (this._selected === e.overlay.id) this._selected = null; this._renderTools(); },
+        onRightClick: (e) => this._onOverlayRight(e),
       }, o);
     }
 
@@ -2831,6 +2981,7 @@ window.VST = window.VST || {};
           this._renderTools();
         },
         onPressedMoveEnd: (e) => { const id = e.overlay.id; setTimeout(() => this._own(this.chart.getOverlays({ id: id })[0]), 0); },
+        onRightClick: (e) => this._onOverlayRight(e),
         onDoubleClick: (e) => { const t = toolOf(e.overlay.name); if (t && t.text) this._editText(e.overlay.id, false); },
         onRemoved: (e) => {
           if (this._selected === e.overlay.id) this._selected = null;
@@ -3526,6 +3677,22 @@ window.VST = window.VST || {};
           return;
         }
         const mod = e.ctrlKey || e.metaKey;
+        // Như TradingView: ← / → cuộn 1 nến (Shift: 10 nến), ↑ / ↓ phóng to / thu nhỏ (Alt+R về khung mặc định nằm ở ALT_KEYS của app.js).
+        // Chỉ khi không đang vẽ / chọn hình và con trỏ bàn phím ở ô biểu đồ (hoặc chưa chọn ô nhập nào), để danh sách khác vẫn dùng phím mũi tên.
+        if (!e.altKey && /^Arrow(Left|Right|Up|Down)$/.test(k) && !this._selected && !this._drawing && !e.defaultPrevented) {
+          const host = this.els.main.closest('.fa-cell') || this.els.main.parentElement;
+          if (t && t !== document.body && t !== document.documentElement && !(host && host.contains(t))) return;
+          e.preventDefault();
+          if (k === 'ArrowLeft' || k === 'ArrowRight') {
+            const bs = this.chart.getBarSpace();
+            const step = ((bs && bs.bar) || 8) * (e.shiftKey ? 10 : 1);
+            this.chart.scrollByDistance(k === 'ArrowLeft' ? step : -step);
+          } else {
+            const size = this.chart.getSize(CANDLE_PANE, 'main');
+            this.chart.zoomAtCoordinate(k === 'ArrowUp' ? 1.15 : 1 / 1.15, size && size.width ? { x: size.width - 1, y: 0 } : undefined);
+          }
+          return;
+        }
         if (mod && !e.altKey && (k === 'z' || k === 'Z')) { e.preventDefault(); if (e.shiftKey) this.redo(); else this.undo(); return; }
         if (mod && !e.altKey && (k === 'y' || k === 'Y')) { e.preventDefault(); this.redo(); return; }
         if (e.altKey && !mod && !e.shiftKey) {
