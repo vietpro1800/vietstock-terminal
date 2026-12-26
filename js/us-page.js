@@ -47,6 +47,7 @@ VST.auth.guard().then(function () {
   const PERIOD_TEXT = { m1: '1 tháng', m3: '3 tháng', m6: '6 tháng', ytd: 'từ đầu năm', y1: '1 năm', y5: '5 năm' };
   const SECTOR_P = [['d1', '1 ngày'], ['w1', '1 tuần'], ['m1', '1 tháng'], ['m3', '3 tháng'], ['ytd', 'Từ đầu năm'], ['y1', '1 năm']];
   const MOV_TABS = [['gainers', 'Tăng mạnh'], ['losers', 'Giảm mạnh'], ['value', 'GTGD lớn'], ['mcap', 'Vốn hóa lớn']];
+  const ALL_LINK = 'Nasdaq không cho web lấy bảng giá của mọi mã; xem cả thị trường: <a href="https://www.nasdaq.com/market-activity/stocks/screener" target="_blank" rel="noopener">trang lọc cổ phiếu của Nasdaq</a>.';
   const MOV_SCOPES = [['sp500', 'S&P 500'], ['ndx', 'Nasdaq 100'], ['all', 'Toàn thị trường']];
   const DEFAULT_WATCH = ['AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA', 'SPY', 'QQQ'];
   const REFRESH = { quotes: 60000, hist: 15 * 60000, screener: 3 * 60000, news: 15 * 60000 };
@@ -387,12 +388,11 @@ VST.auth.guard().then(function () {
     segButtons('usp-chart-idx', CHART_IDX.map((s) => [s, IDX_LABEL[s] || s]), state.chartIdx);
     segButtons('usp-chart-p', CHART_P, state.chartP);
     segButtons('usp-sector-p', SECTOR_P, state.secP);
-    segButtons('usp-mov-tab', MOV_TABS, state.movTab);
-    segButtons('usp-mov-scope', MOV_SCOPES, state.movScope);
     segButtons('usp-s-p', CHART_P, state.symP);
     segHandler('usp-chart-idx', function (v) { state.chartIdx = v; renderIndexChart(); renderChartSum(); });
     segHandler('usp-chart-p', function (v) { state.chartP = v; renderIndexChart(); renderChartSum(); });
     segHandler('usp-sector-p', function (v) { state.secP = v; renderSectors(); });
+    movSegs();
     segHandler('usp-mov-tab', function (v) { state.movTab = v; renderMovers(); });
     segHandler('usp-mov-scope', function (v) { state.movScope = v; renderMovers(); });
     segHandler('usp-s-p', function (v) { state.symP = v; renderSymChart(); });
@@ -752,7 +752,7 @@ VST.auth.guard().then(function () {
           '<i class="up" style="width:' + w(b.up) + '%"></i><i class="ref" style="width:' + w(b.flat) + '%"></i><i class="down" style="width:' + w(b.down) + '%"></i></div>' +
         '<div class="usp-br-nums"><span class="up">▲ ' + num(b.up, 0) + '</span><span class="ref">■ ' + num(b.flat, 0) + '</span><span class="down">▼ ' + num(b.down, 0) + '</span>' +
           '<span class="dim">≥ +5%: ' + num(b.up5, 0) + ' · ≤ −5%: ' + num(b.down5, 0) + '</span></div></div>';
-    }).join('') + (state.screener.partial ? '<p class="fxp-note dim">Bảng giá Nasdaq tạm không phản hồi: tính theo giá Yahoo của các mã S&amp;P 500 và Nasdaq 100.</p>' : '');
+    }).join('') + (state.screener.partial ? '<p class="fxp-note dim">Tính theo giá Yahoo của các mã S&amp;P 500 và Nasdaq 100. ' + ALL_LINK + '</p>' : '');
   }
 
   // ---------- 11 ngành ----------
@@ -791,23 +791,33 @@ VST.auth.guard().then(function () {
     return s ? s.name : r.name;
   }
 
+  // Nút chọn danh sách và phạm vi: không có bảng Nasdaq thì phạm vi rộng nhất là danh sách của web, không có khối lượng thì bỏ "GTGD lớn".
+  function movSegs() {
+    const part = state.screener && state.screener.partial, noVol = part && !state.screener.rows.some((r) => r.vol > 0);
+    if (noVol && state.movTab === 'value') state.movTab = 'mcap';
+    segButtons('usp-mov-tab', MOV_TABS.filter((x) => !(noVol && x[0] === 'value')), state.movTab);
+    segButtons('usp-mov-scope', MOV_SCOPES.map((x) => (part && x[0] === 'all' ? ['all', num(state.screener.rows.length, 0) + ' mã'] : x)), state.movScope);
+  }
+
   function renderMovers(err) {
     const body = $('usp-movers');
     if (!state.screener) { body.innerHTML = '<tr><td colspan="5" class="fxp-empty dim">' + esc(err || 'Đang tải…') + '</td></tr>'; return; }
+    movSegs();
     let rows = scopeRows(state.movScope);
     if (state.sector) rows = rows.filter((r) => r.symbol && STOCK[r.symbol] && STOCK[r.symbol].sector === state.sector);
     if (state.movTab === 'value') rows = rows.filter((r) => r.vol > 0);
     if (state.movTab === 'mcap') rows = rows.filter((r) => r.mcap > 0);
-    const list = M.movers(rows, state.movTab, 20, { minMcap: state.movScope === 'all' ? 2e9 : 0 });
+    const list = M.movers(rows, state.movTab, 20, { minMcap: state.movScope === 'all' && !state.screener.partial ? 2e9 : 0 });
     body.innerHTML = list.length ? list.map(function (r) {
       const open = r.symbol ? ' data-sym="' + esc(r.symbol) + '" tabindex="0"' : '';
       return '<tr' + open + '><td class="fxp-left"><span class="fxp-pair"><b>' + esc(r.ticker) + '</b><span class="dim">' + esc(rowName(r)) + '</span></span></td>' +
         '<td class="fxp-num">' + price(r.price) + '</td><td class="fxp-num">' + pctHtml(r.pct) + '</td>' +
-        '<td class="fxp-num fxp-opt">' + usd(r.price * (r.vol || 0)) + '</td><td class="fxp-num fxp-opt">' + usd(r.mcap) + '</td></tr>';
+        '<td class="fxp-num fxp-opt">' + (r.vol > 0 ? usd(r.price * r.vol) : '–') + '</td><td class="fxp-num fxp-opt">' + (r.mcap > 0 ? usd(r.mcap) : '–') + '</td></tr>';
     }).join('') : '<tr><td colspan="5" class="fxp-empty dim">Không có mã phù hợp.</td></tr>';
     const sec = state.sector ? SECTOR_NAME[state.sector] : '';
     $('usp-mov-note').innerHTML = (sec ? 'Đang lọc ngành <b>' + esc(sec) + '</b>. <button type="button" class="btn btn-sm" data-clear="1">Bỏ lọc</button> ' : '') +
-      (state.screener.partial ? 'Giá Yahoo (bảng Nasdaq tạm không phản hồi, vốn hóa và khối lượng ước theo lần tải trước) lúc ' : 'Bảng giá Nasdaq lúc ') + clock(state.screener.at) + (state.movScope === 'all' ? '; mã ngoài S&P 500 / Nasdaq 100 chưa mở được tổng quan.' : '.');
+      (state.screener.partial ? 'Giá Yahoo lúc ' + clock(state.screener.at) + ', vốn hóa = giá × số cổ phiếu trong hồ sơ SEC. ' + ALL_LINK
+        : 'Bảng giá Nasdaq lúc ' + clock(state.screener.at) + (state.movScope === 'all' ? '; mã ngoài S&P 500 / Nasdaq 100 chưa mở được tổng quan.' : '.'));
   }
 
   // ---------- Danh mục theo dõi ----------

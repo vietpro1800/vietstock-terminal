@@ -65,10 +65,18 @@ test('dự phòng bảng giá Nasdaq: ghép giá mới với vốn hóa đã lư
   globalThis.window = globalThis;
   ['config', 'us-universe', 'assets', 'data'].forEach((f) => require(path.join(__dirname, '../js/' + f + '.js')));
   const rows = VST.UsSource.rowsFromQuotes(['AAPL', 'MSFT', 'NVDA'], { AAPL: { price: 110, prev: 100 }, MSFT: { price: 50, prev: null } },
-    { at: 1, rows: { AAPL: [100, 1000, 7, 'Apple', 'Tech', 'X'] } });
+    { at: 1, rows: { AAPL: [100, 1000, 7, 'Apple', 'Tech', 'X'] } }, null, 1000);
   if (rows.length !== 2) throw new Error('chỉ mã có giá');
   if (Math.abs(rows[0].pct - 10) > 1e-9 || Math.abs(rows[0].mcap - 1100) > 1e-9 || rows[0].vol !== 7) throw new Error(JSON.stringify(rows[0]));
   if (rows[1].pct !== null || rows[1].mcap !== null) throw new Error(JSON.stringify(rows[1]));
+  // Có số cổ phiếu (nghìn) từ hồ sơ SEC thì dùng, không cần bảng cũ; khối lượng của bảng cũ quá 36 giờ thì bỏ; chứng chỉ ADR chia theo tỷ lệ, chưa biết tỷ lệ thì bỏ.
+  const q = { AAPL: { price: 110, prev: 100 }, 'BRK.B': { price: 500, prev: 500 } }, sh = { AAPL: 2, 'BRK-B': 3 };
+  const brk = 'BRKB'; q[brk] = q['BRK.B'];
+  ['TSM', 'BABA', 'VUS'].forEach((k) => { q[k] = { price: 10, prev: 10 }; if (k !== 'VUS') sh[k] = 5; });
+  const r2 = VST.UsSource.rowsFromQuotes(['AAPL', brk, 'TSM', 'BABA', 'VUS'], q, { at: 1, rows: { AAPL: [100, 1000, 7] } }, sh, 40 * 3600000);
+  if (r2[0].mcap !== 220000 || r2[0].vol !== null || r2[1].mcap !== 1500000) throw new Error(JSON.stringify(r2));
+  if (r2[2].mcap !== 10000 || r2[3].mcap !== null) throw new Error('ADR ' + JSON.stringify(r2.slice(2)));
+  if (!(r2[4].mcap > 1e10)) throw new Error('nhập tay ' + JSON.stringify(r2[4]));
 });
 
 test('độ rộng thị trường', function () {

@@ -56,7 +56,7 @@
   // số cổ phiếu bình quân thì dùng số bình quân. Mã có đuôi loại (BRK.B): số bình quân quy về loại khác giá, không ước tính được → null.
   function capOf(fin, price, ticker) {
     if (!fin || !(price > 0) || /[.\-]/.test(ticker || '')) return null;
-    const a = fin.shares && fin.shares[1], b = fin.dil && fin.dil[1], n = a > 0 && b > 0 ? (Math.abs(a / b - 1) > 0.25 ? b : a) : a || b;
+    const a = fin.shares && fin.shares[1], b = fin.dil && fin.dil[1], n = a > 0 && b > 0 ? (a < b * 0.75 ? b : a) : a || b;
     return n > 0 ? n * price : null;
   }
 

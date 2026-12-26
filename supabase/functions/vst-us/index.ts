@@ -11,13 +11,15 @@
 //       → { at, rows: [[mã, tên, giá, thay đổi, %, KL, vốn hóa, ngành, nhóm ngành]] }
 //   src=sec&k=fin&s=AAPL   báo cáo tài chính công ty nộp cho SEC (data.sec.gov companyfacts, rút gọn) → { s, name, filed, form, f: { rev, net, eps… : [[từ, tới, giá trị]] }, shares }
 //   src=sec&k=ins&s=AAPL   lãnh đạo, cổ đông lớn mua bán (30 hồ sơ Form 4 mới nhất trong 1 năm) → { s, rows: [[người, chức danh, vai trò, ngày, mã, số cp, giá, A/D, đặt sẵn]], from, total, read }
+//   src=sec&k=shares       số cổ phiếu mọi công ty (nghìn, SEC frames) → { at, n, s: { AAPL: 14532182, … } }, để tính vốn hóa khi bảng giá Nasdaq không trả lời
 //       SEC đòi mọi công cụ khai địa chỉ liên hệ: đọc từ secret SEC_CONTACT; chưa có thì KHÔNG gọi SEC, trả 503 { error: 'not_configured' }. Tối đa 7 lượt / giây (SEC cho 10).
 // GET ?health=sec&s=KO (không cần đăng nhập): số liệu công khai của vài mã cố định (SEC_SAMPLE), để đối chiếu và xem thử (tests/preview-us-fund.html).
+// GET ?health=shares&s=V,HSY: số cổ phiếu của các mã (bỏ trống: SHARES_SAMPLE).
 // GET ?health=1 (không cần đăng nhập): chỉ báo từng nguồn có gọi được không (không trả số liệu).
 //
 // Chỉ người dùng đăng nhập + `active` + được cấp mục Chứng khoán Mỹ (`us`) hoặc Đồ thị kỹ thuật (`dashboard`); admin mọi mục.
 // Không dùng khóa bí mật. ALLOWED_ORIGINS (tùy chọn) thêm origin được phép.
-import { chartUrl, form4List, parseFacts, parseForm4, parseTickers, secSymbol, parseNasdaqHist, parseScreener, parseSpark, parseYahooChart, sparkUrls, nasdaqHistUrl, validSymbol, type Deal } from './us.ts';
+import { chartUrl, form4List, parseFacts, parseForm4, parseTickers, secSymbol, lastQuarters, latestFrame, sharesTable, parseNasdaqHist, parseScreener, parseSpark, parseYahooChart, sparkUrls, nasdaqHistUrl, validSymbol, type Deal } from './us.ts';
 
 const DEFAULT_ORIGINS = [
   'https://vietpro1800.github.io', 'https://vntradepro.github.io', 'https://tradingnew.github.io',
@@ -228,6 +230,7 @@ async function screener(): Promise<{ status: number; body: string }> {
 type Out = { status: number; body: string };
 const SEC_FIN_TTL = 12 * 3600_000, SEC_INS_TTL = 3 * 3600_000, SEC_GAP_MS = 145, SEC_MAX = 40_000_000;
 const SEC_SAMPLE = ['AAPL', 'KO', 'COST', 'JPM', 'GOOGL', 'BRK.B'];
+const SHARES_SAMPLE = 'AAPL MSFT NVDA GOOGL GOOG AMZN META AVGO TSLA BRK-B JPM V WMT LLY KO COST HSY FOXA NWSA BF-B TSM ASML SHOP ARM F GE T BAC XOM CMCSA UPS'.split(' ');
 let secNext = 0;
 const samples = new Map<string, { until: number; body: string }>();
 let tickers: { at: number; p: Promise<Map<string, string>> } | null = null;
@@ -284,7 +287,33 @@ async function secIns(s: string, cik: string): Promise<string> {
   return JSON.stringify({ s, rows, from: list.length ? list[list.length - 1].date : null, total, read: list.length - bad });
 }
 
+async function secShares(): Promise<Out> {
+  const hit = cached('sec|shares', SEC_FIN_TTL * 2);
+  if (hit) return { status: 200, body: hit };
+  if (!secContact()) return { status: 503, body: JSON.stringify({ error: 'not_configured' }) };
+  try {
+    const q = lastQuarters(Date.now(), 5), base = 'https://data.sec.gov/api/xbrl/frames/';
+    const get = (path: string) => sec(base + path + '.json').then((t) => JSON.parse(t)).catch((e) => { console.log('vst-us frames', path, String((e as Error).message || e).slice(0, 40)); return null; });
+    await secCik('AAPL');
+    // Trang bìa: 5 quý, để có cả công ty nước ngoài chỉ nộp báo cáo năm (20-F, 40-F).
+    const cover = await Promise.all(q.map((x) => get('dei/EntityCommonStockSharesOutstanding/shares/' + x + 'I')));
+    const avg = await Promise.all(q.slice(1, 3).flatMap((x) => ['WeightedAverageNumberOfDilutedSharesOutstanding', 'WeightedAverageNumberOfSharesOutstandingBasic'].map((t) => get('us-gaap/' + t + '/shares/' + x))));
+    const dil = latestFrame(avg.filter((_, i) => i % 2 === 0)), basic = latestFrame(avg.filter((_, i) => i % 2 === 1));
+    for (const [k, v] of basic) if (!dil.has(k)) dil.set(k, v);
+    const s = sharesTable(await tickers!.p, latestFrame(cover), dil), n = Object.keys(s).length;
+    if (n < 2000) throw new Error('few_rows');
+    const body = JSON.stringify({ at: Date.now(), n, s });
+    remember('sec|shares', body);
+    return { status: 200, body };
+  } catch (e) {
+    console.log('vst-us shares', String((e as Error).message || e).replace(/\S+@\S+/g, '').slice(0, 60));
+    const stale = cache.get('sec|shares');
+    return stale ? { status: 200, body: stale.body } : { status: 502, body: JSON.stringify({ error: 'unreachable' }) };
+  }
+}
+
 async function company(p: URLSearchParams): Promise<Out> {
+  if (p.get('k') === 'shares') return await secShares();
   const k = p.get('k') || '', s = secSymbol(p.get('s') || '');
   if (!s || (k !== 'fin' && k !== 'ins')) return { status: 400, body: JSON.stringify({ error: 'bad_request' }) };
   const key = 'sec|' + k + '|' + s, hit = cached(key, k === 'fin' ? SEC_FIN_TTL : SEC_INS_TTL);
@@ -302,6 +331,14 @@ async function company(p: URLSearchParams): Promise<Out> {
     if (stale) return { status: 200, body: stale.body };
     return { status: 502, body: JSON.stringify({ error: /^(sec_\d+|too_large|form4)$/.test(fail) ? fail : 'unreachable' }) };
   }
+}
+
+// ?health=shares&s=V,HSY (tối đa 200 mã, bỏ trống = mã mẫu): số cổ phiếu công khai trong hồ sơ SEC, để đối chiếu.
+async function sampleShares(list: string[]): Promise<Out> {
+  const r = await secShares();
+  if (r.status !== 200) return r;
+  const d = JSON.parse(r.body);
+  return { status: 200, body: JSON.stringify({ at: d.at, n: d.n, s: Object.fromEntries((list.length ? list : SHARES_SAMPLE).map((t) => [t, d.s[t] ?? null])) }) };
 }
 
 // Mẫu công khai của vài mã cố định (SEC_SAMPLE): { at, r: { 'fin|KO': {…}, 'ins|KO': {…} } }. Giữ 3 giờ, có lỗi thì 1 phút.
@@ -346,6 +383,7 @@ if (typeof Deno !== 'undefined' && typeof Deno.serve === 'function') {
     const p = new URL(req.url).searchParams;
     if (p.get('health') === '1') return reply(req, 200, await runHealth());
     if (p.get('health') === 'sec') { const h = await sampleSec((p.get('s') || '').toUpperCase()); return reply(req, h.status, h.body); }
+    if (p.get('health') === 'shares') { const h = await sampleShares((p.get('s') || '').toUpperCase().split(',').filter((x) => secSymbol(x) === x).slice(0, 200)); return reply(req, h.status, h.body); }
     if (!(await allowed(req))) return reply(req, 401, JSON.stringify({ error: 'unauthorized' }));
     const src = p.get('src') || '';
     let r: { status: number; body: string };
