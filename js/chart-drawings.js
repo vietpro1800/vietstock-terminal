@@ -242,6 +242,31 @@ VST.chartDraw = (function () {
         }];
       },
     },
+    // Đường gấp khúc (Path, có mũi tên ở cuối) và Đa giác (Polyline, khép kín): chạm từng điểm, nhấn đúp / Enter / chuột phải để xong
+    // (chart.js `_finishMulti` tạo lại hình với các điểm đã chạm). Tối đa 40 điểm.
+    {
+      name: 'vstPath', totalStep: 41, needDefaultPointFigure: true,
+      createPointFigures: function (p) {
+        const c = p.coordinates, o = p.overlay, col = colorOf(o);
+        if (c.length < 2) return [];
+        const a = c[c.length - 2], b = c[c.length - 1], ang = Math.atan2(b.y - a.y, b.x - a.x), L = 9 + 2 * sizeOf(o), w = 0.45;
+        const head = [b, { x: b.x - L * Math.cos(ang - w), y: b.y - L * Math.sin(ang - w) }, { x: b.x - L * Math.cos(ang + w), y: b.y - L * Math.sin(ang + w) }];
+        return [{ type: 'line', attrs: { coordinates: c }, styles: { color: col, size: sizeOf(o), style: dashOf(o), dashedValue: [4, 4] } },
+          { type: 'polygon', attrs: { coordinates: head }, styles: { style: 'fill', color: col, borderColor: col } }];
+      },
+    },
+    {
+      name: 'vstPolyline', totalStep: 41, needDefaultPointFigure: true,
+      createPointFigures: function (p) {
+        const c = p.coordinates, o = p.overlay, col = colorOf(o);
+        if (c.length < 2) return [];
+        if (c.length === 2) return [lineFig(seg(c[0], c[1]), o)];
+        return [{
+          type: 'polygon', attrs: { coordinates: c },
+          styles: { style: 'stroke_fill', color: tint(col, '22'), borderColor: col, borderSize: sizeOf(o), borderStyle: dashOf(o), borderDashedValue: [4, 4] },
+        }];
+      },
+    },
     {
       name: 'vstArrow', totalStep: 3, needDefaultPointFigure: true,
       createPointFigures: function (p) {
