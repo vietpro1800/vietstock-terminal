@@ -3232,7 +3232,7 @@ body.shell {
 
 /* Chọn thị trường (#shell-mkt, js/shell.js): 1 ô hiện thị trường đang chọn, rê chuột / chạm → bảng nhỏ Chứng khoán VN | Forex & Vàng | Coin.
    Hàng tab bên phải ô này chỉ là các trang của thị trường đang chọn. */
-.shell-mkt { order: 0; position: relative; flex: 1 1 0; min-width: 76px; max-width: 200px; }
+.shell-mkt { order: 0; position: relative; flex: 1 1 0; min-width: 76px; max-width: 240px; }
 .shell-mkt[hidden] { display: none; }
 .shell-mkt-cur {
   width: 100%; min-height: var(--tap); display: inline-flex; align-items: center; justify-content: space-between; gap: var(--sp-1);

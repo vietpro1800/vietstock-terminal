@@ -138,7 +138,7 @@
     return '<span class="shell-mkt-long">' + VST.escapeHtml(m.label) + '</span><span class="shell-mkt-short">' + VST.escapeHtml(m.short) + '</span>';
   }
   function renderMarketBox() {
-    document.body.dataset.market = mk.market; // thanh trạng thái dưới (giờ HOSE) ghi rõ "CK VN" khi đang ở thị trường khác
+    document.body.dataset.market = mk.market; // thanh trạng thái dưới (giờ HOSE) ghi "CK VN" khi đang ở thị trường khác (nút thị trường ghi đủ "Chứng Khoán Việt Nam")
     const box = $('shell-mkt');
     const cur = box.querySelector('.shell-mkt-cur');
     if (cur) cur.innerHTML = mktLabel(marketDef(mk.market)) + CHEVRON;
@@ -982,7 +982,7 @@
   const HELP = [
     { title: 'Chung', keys: [
       [['Ctrl', 'K'], 'Tìm nhanh mã hoặc trang (⌘ K trên Mac)'], [['/'], 'Tìm nhanh mã hoặc trang'],
-      [['?'], 'Mở bảng phím tắt này'], [['Alt', '1–9'], 'Mở tab thứ 1–9 trên thanh'], [['Alt', 'Shift', '1–4'], 'Đổi thị trường: CK VN, Forex & Vàng, Coin, CK Mỹ'], [['Nhấn đúp tiêu đề'], 'Phóng to / thu nhỏ một khung (máy tính)'], [['Chuột phải vào mã'], 'Menu: Đồ thị, Tổng quan, Hội chẩn, Theo dõi, Sao chép'], [['Alt', '\\'], 'Chia đôi / bỏ chia đôi màn hình (từ 1200px)'], [['Alt', 'W'], 'Mở / đóng danh mục theo dõi nổi (từ 1200px)'], [['Chuột phải tiêu đề bảng'], 'Sao chép bảng (dán vào Excel) hoặc tải CSV'], [['Esc'], 'Đóng hộp đang mở'] ] },
+      [['?'], 'Mở bảng phím tắt này'], [['Alt', '1–9'], 'Mở tab thứ 1–9 trên thanh'], [['Alt', 'Shift', '1–4'], 'Đổi thị trường: Chứng Khoán Việt Nam, Forex & Vàng, Coin, Chứng khoán Mỹ'], [['Nhấn đúp tiêu đề'], 'Phóng to / thu nhỏ một khung (máy tính)'], [['Chuột phải vào mã'], 'Menu: Đồ thị, Tổng quan, Hội chẩn, Theo dõi, Sao chép'], [['Alt', '\\'], 'Chia đôi / bỏ chia đôi màn hình (từ 1200px)'], [['Alt', 'W'], 'Mở / đóng danh mục theo dõi nổi (từ 1200px)'], [['Chuột phải tiêu đề bảng'], 'Sao chép bảng (dán vào Excel) hoặc tải CSV'], [['Esc'], 'Đóng hộp đang mở'] ] },
     { title: 'Ô tìm nhanh', keys: [[['↑', '↓'], 'Chọn kết quả', 'or'], [['Enter'], 'Mở kết quả đang chọn']] },
     { title: 'Bảng giá', keys: [
       [['A–Z', '0–9'], 'Gõ thẳng để tìm mã, Enter tô sáng mã trên bảng (chưa có thì thêm vào danh mục)', 'or'],
