@@ -2631,6 +2631,19 @@ body.fa .notice { margin: 6px var(--gutter) 0; }
 .cs-zoomsel canvas { cursor: zoom-in; }
 .cs-zs-box { position: absolute; z-index: 3; pointer-events: none; background: color-mix(in srgb, var(--accent) 14%, transparent); border-left: 1px dashed var(--accent); border-right: 1px dashed var(--accent); }
 .cs-zs-box[hidden] { display: none; }
+.cs-dwin { position: absolute; z-index: 3; width: 196px; max-height: calc(100% - 60px); overflow-y: auto; padding: 6px 8px 8px; font-size: 11px; line-height: 1.5;
+  background: color-mix(in srgb, var(--fa-chart-bg) 90%, transparent); border: 1px solid var(--fa-line); border-radius: 6px; color: var(--fa-dim); }
+.cs-dwin[hidden] { display: none; }
+.cs-dw-h { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; color: var(--fa-text); }
+.cs-dw-h span { flex: 1; min-width: 0; color: var(--fa-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cs-dw-h button { display: inline-flex; padding: 2px; border: 0; background: none; color: var(--fa-dim); cursor: pointer; }
+.cs-dw-h button svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.cs-dw-r { display: flex; justify-content: space-between; gap: 8px; }
+.cs-dw-r b { color: var(--fa-text); font-weight: 500; font-variant-numeric: tabular-nums; }
+.cs-dw-s1 { margin-top: 4px; padding-top: 3px; border-top: 1px solid var(--fa-line); }
+.cs-dw-s1 .cs-dw-r span { color: var(--fa-text); }
+.cs-dw-s { margin-top: 5px; padding-top: 4px; border-top: 1px solid var(--fa-line); color: var(--fa-text); font-weight: 600; }
+@media (max-width: 600px) { .cs-dwin { width: 160px; font-size: 10px; } }
 .cs-latest svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .cs-dmenu { min-width: 180px; }
 .cs-dmenu[hidden] { display: none; }
