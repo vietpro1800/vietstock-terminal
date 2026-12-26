@@ -424,6 +424,16 @@ test('Chỉ báo hiện theo khung thời gian: chỉ giữ intra / day', functi
   eq(one('x'), undefined);
   eq(one(null), undefined);
 });
+
+test('Cao / thấp 52 tuần và VWAP trượt theo thời gian', function () {
+  const D = 86400000, bars = [];
+  for (let i = 0; i < 400; i++) bars.push({ timestamp: i * D, open: 10 + i, high: 10.5 + i, low: 9.5 + i, close: 10 + i, volume: 1 });
+  const r = S.compute('hl52', bars, S.defaults('hl52')), last = r[r.length - 1];
+  eq(last.hi, 409.5); // giá tăng đều: cao nhất là nến cuối
+  eq(last.lo, 9.5 + 399 - 363); // 52 tuần = 364 ngày: nến xa nhất còn trong cửa sổ là nến 36
+  const v = S.compute('rvwap', bars, Object.assign(S.defaults('rvwap'), { days: 3 }));
+  eq(+v[v.length - 1].v.toFixed(4), 408); // trung bình (C+T+Đ)/3 của 3 nến cuối = 407, 408, 409
+});
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);
 
