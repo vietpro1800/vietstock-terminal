@@ -793,8 +793,9 @@ VST.auth.guard().then(function () {
 
   // Nút chọn danh sách và phạm vi: không có bảng Nasdaq thì phạm vi rộng nhất là danh sách của web, không có khối lượng thì bỏ "GTGD lớn".
   function movSegs() {
-    const part = state.screener && state.screener.partial, noVol = part && !state.screener.rows.some((r) => r.vol > 0);
+    const part = state.screener && state.screener.partial, noVol = !!part && !state.screener.rows.some((r) => r.vol > 0);
     if (noVol && state.movTab === 'value') state.movTab = 'mcap';
+    $('usp-movers').closest('table').classList.toggle('no-vol', noVol);
     segButtons('usp-mov-tab', MOV_TABS.filter((x) => !(noVol && x[0] === 'value')), state.movTab);
     segButtons('usp-mov-scope', MOV_SCOPES.map((x) => (part && x[0] === 'all' ? ['all', num(state.screener.rows.length, 0) + ' mã'] : x)), state.movScope);
   }

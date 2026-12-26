@@ -295,7 +295,10 @@
 .cf-rows li:nth-child(odd) { background: var(--row-alt); }
 .cf-rows li > span:last-child { text-align: right; font-weight: 600; white-space: nowrap; }
 .cf-rows li.dim { display: block; padding: var(--sp-2); }
+.cf-rows.cf-big { container-type: inline-size; }
 .cf-rows.cf-big li { grid-template-columns: 40px 44px 40px minmax(0, 1fr) 92px; }
+@container (max-width: 335px) { .cf-rows.cf-big li { grid-template-columns: 38px 42px 38px minmax(0, 1fr); } .cf-rows.cf-big li > span:nth-child(4) { display: none; } } /* cột hẹp: bỏ giá, giữ giờ, coin, bên và số tiền */
+.cf-body:has(> .is-loading) { min-height: 560px; } /* giữ chỗ khi đang tải để phần dưới không bị đẩy */
 .cf-split { display: flex; height: 8px; border-radius: 4px; overflow: hidden; }
 .cf-split u { display: block; height: 100%; } .cf-split .dn { background: var(--down); } .cf-split .upx { background: var(--up); }
 .cf-exp { display: inline-flex; align-items: center; gap: var(--sp-2); } .cf-exp .input { width: auto; max-width: 230px; min-height: var(--tap); }
