@@ -1164,8 +1164,31 @@ VST.auth.guard().then(function (ctx) {
   }
 
   // ---------- Cảnh báo giá (dùng chung danh sách với trang Cảnh báo: js/price-alerts.js, localStorage vst.pricealerts.v1) ----------
-  function readAlerts() {
-    try { return PA.normalize(JSON.parse(localStorage.getItem(ALERT_KEY))); } catch (e) { return []; }
+  // Như TradingView, mã của mọi thị trường có giá theo dõi nền đều đặt được cảnh báo giá: mỗi thị trường dùng chung danh sách với trang
+  // của nó (Crypto: mã coin như BTC; Thị Trường Mỹ; Forex & Vàng: cặp 6 chữ như EURUSD, XAUUSD) và khung ứng dụng (js/shell-alerts.js)
+  // kiểm ở mọi trang. alertStore(mã đồ thị) → { key, sym: mã ghi trong danh sách, mkt: 'vn' | 'cr' | 'us' | 'fx' } | null.
+  const ALERT_STORES = { vn: ALERT_KEY, cr: 'vst.crypto.alerts.v1', us: 'vst.us.alerts.v1', fx: 'vst.forex.alerts.v1' };
+  function alertStore(sym) {
+    const w = assetOf(sym);
+    if (w) {
+      if (w.src === 'us') return { key: ALERT_STORES.us, sym: sym, mkt: 'us' };
+      if (w.type === 'crypto' && w.src === 'binance' && /^[A-Z0-9]{2,15}USDT$/.test(w.pair || '')) return { key: ALERT_STORES.cr, sym: w.pair.replace(/USDT$/, ''), mkt: 'cr' };
+      if ((w.type === 'fx' || sym === 'XAUUSD') && /^[A-Z]{6}$/.test(sym)) return { key: ALERT_STORES.fx, sym: sym, mkt: 'fx' };
+      return null;
+    }
+    if (/^VN30F/.test(sym) || (cfg.priceboard.allIndices || cfg.priceboard.indices).some((ix) => ix.symbol === sym)) return null;
+    return !VST.universe || !VST.universe.info || VST.universe.info[sym] ? { key: ALERT_KEY, sym: sym, mkt: 'vn' } : null;
+  }
+  function readAlerts(key) {
+    try { return PA.normalize(JSON.parse(localStorage.getItem(key || ALERT_KEY))); } catch (e) { return []; }
+  }
+  function writeAlerts(key, list) {
+    try { localStorage.setItem(key, JSON.stringify(list)); } catch (e) { /* bỏ qua */ }
+  }
+  // Làm tròn mức giá đặt từ biểu đồ: cổ phiếu VN 2 chữ số lẻ; tài sản thế giới theo độ lớn (EURUSD 1,0823; SHIB 0,00002134).
+  function alertRound(v, vn) {
+    const d = vn || v >= 1000 ? 2 : v >= 1 ? 4 : 8, k = Math.pow(10, d);
+    return Math.round(v * k) / k;
   }
 
   function bindAlerts() {
@@ -1182,7 +1205,8 @@ VST.auth.guard().then(function (ctx) {
       if (open) {
         const r = rt[state.active];
         const last = r && r.lastClose && r.lastClose.symbol === cur().symbol ? r.lastClose.c : null;
-        inp.value = last && PA.op(sel.value).unit === 'price' ? String(Math.round(last * 100) / 100).replace('.', ',') : '';
+        const st = alertStore(cur().symbol);
+        inp.value = last && PA.op(sel.value).unit === 'price' ? String(alertRound(last, !st || st.mkt === 'vn')).replace('.', ',') : '';
         renderAlertPanel();
       }
     });
@@ -1194,25 +1218,27 @@ VST.auth.guard().then(function (ctx) {
       if (lv) { sel.value = lv.dataset.op; inp.placeholder = 'Giá, nghìn đồng'; inp.value = Number(lv.dataset.v).toLocaleString('vi-VN', { maximumFractionDigits: 2 }); inp.focus(); return; }
       const del = e.target.closest('[data-alw-del]');
       if (!del) return;
-      const list = readAlerts().filter((a) => a.id !== del.dataset.alwDel);
-      try { localStorage.setItem(ALERT_KEY, JSON.stringify(list)); } catch (err) { /* bỏ qua */ }
+      const st = alertStore(cur().symbol);
+      if (!st) return;
+      writeAlerts(st.key, readAlerts(st.key).filter((a) => a.id !== del.dataset.alwDel));
       renderAlertPanel();
     });
     panel.querySelector('form').addEventListener('submit', function (e) {
       e.preventDefault();
-      const sym = cur().symbol, note = panel.querySelector('.cmp-note');
-      const a = PA.clean({ id: sym + '-' + Date.now(), symbol: sym, op: sel.value, value: PA.parseVn(inp.value), created: Date.now() });
+      const sym = cur().symbol, note = panel.querySelector('.cmp-note'), st = alertStore(sym);
+      if (!st) return;
+      const a = PA.clean({ id: st.sym + '-' + Date.now(), symbol: st.sym, op: sel.value, value: PA.parseVn(inp.value), created: Date.now() });
       if (!a) { note.textContent = 'Nhập mức giá hợp lệ (số lớn hơn 0).'; return; }
       const us = panel.querySelector('.alw-until select');
       if (us && us.value && PA.untilAfter) a.until = PA.untilAfter(+us.value);
       // Cổ phiếu VN gõ theo đồng (25400 khi giá 25,4) → đổi ra nghìn đồng như bảng giá.
       const r = rt[state.active], px = r && r.lastClose && r.lastClose.symbol === sym ? r.lastClose.c : null;
-      const k = VST.universe && VST.universe.info && VST.universe.info[sym] ? PA.stockValue(a, px) : null;
+      const k = st.mkt === 'vn' && VST.universe && VST.universe.info && VST.universe.info[sym] ? PA.stockValue(a, px) : null;
       if (k != null) a.value = k;
-      const list = readAlerts();
+      const list = readAlerts(st.key);
       if (list.length >= PA.MAX) { note.textContent = 'Tối đa ' + PA.MAX + ' cảnh báo giá.'; return; }
       list.unshift(a);
-      try { localStorage.setItem(ALERT_KEY, JSON.stringify(list)); } catch (err) { /* bỏ qua */ }
+      writeAlerts(st.key, list);
       // Lần đầu đặt cảnh báo: xin quyền thông báo của trình duyệt (người dùng chọn), để báo được cả khi đang ở tab khác.
       try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (err) { /* bỏ qua */ }
       inp.value = '';
@@ -1228,7 +1254,7 @@ VST.auth.guard().then(function (ctx) {
     };
     window.addEventListener('vst:watch', reloadWatch);
     window.addEventListener('storage', function (e) {
-      if (e.key === ALERT_KEY) renderAlertBtn();
+      if (Object.keys(ALERT_STORES).some((m) => ALERT_STORES[m] === e.key)) renderAlertBtn();
       if (e.key === PATTERN_KEY && e.newValue) onPatternChange();
       if (e.key === WL.KEY) reloadWatch();
       if (e.key === WL.SORT_KEY) { try { board.setSort(JSON.parse(e.newValue)); } catch (er) { board.setSort(null); } } // đổi ở danh mục nổi
@@ -1241,12 +1267,13 @@ VST.auth.guard().then(function (ctx) {
   function moveAlert(p) {
     const toast = (m) => { if (VST.shell && VST.shell.toast) VST.shell.toast(m); };
     if (!PA || !p || !(p.price > 0)) return;
-    const list = readAlerts(), a = list.find((x) => x.id === p.id);
+    const key = Object.keys(ALERT_STORES).map((m) => ALERT_STORES[m]).find((k) => readAlerts(k).some((x) => x.id === p.id));
+    const list = key ? readAlerts(key) : [], a = list.find((x) => x.id === p.id);
     if (!a || a.firedAt) { syncAlertLines(); return; }
-    const v = Math.round(p.price * 100) / 100;
+    const v = alertRound(p.price, key === ALERT_KEY);
     if (v === a.value) { syncAlertLines(); return; }
     a.value = v;
-    try { localStorage.setItem(ALERT_KEY, JSON.stringify(list)); } catch (err) { /* bỏ qua */ }
+    writeAlerts(key, list);
     renderAlertPanel();
     toast('Đã dời cảnh báo: ' + PA.describe(a));
   }
@@ -1254,18 +1281,18 @@ VST.auth.guard().then(function (ctx) {
   // Đặt cảnh báo tại mức của đường ngang vẽ trên biểu đồ: trên giá hiện tại → báo khi giá ≥, dưới → báo khi giá ≤.
   // line: { t1, p1, t2, p2 } khi đặt từ đường xu hướng → cảnh báo cắt lên / cắt xuống đường đó (mức đi theo đường).
   function lineAlert(price, line) {
-    const sym = cur().symbol, toast = (m) => { if (VST.shell && VST.shell.toast) VST.shell.toast(m); };
-    if (!PA || !alertable(sym)) { toast('Mã này chưa đặt được cảnh báo giá.'); return; }
+    const sym = cur().symbol, toast = (m) => { if (VST.shell && VST.shell.toast) VST.shell.toast(m); }, st = PA && alertStore(sym);
+    if (!st) { toast('Mã này chưa đặt được cảnh báo giá.'); return; }
     const r = rt[state.active], last = r && r.lastClose && r.lastClose.symbol === sym ? r.lastClose.c : null;
-    const v = Math.round(price * 100) / 100;
+    const v = alertRound(price, st.mkt === 'vn');
     const op = line ? (last != null && v < last ? 'down' : 'up') : last != null && v < last ? 'lte' : 'gte';
-    const list = readAlerts();
-    const same = list.find((x) => x.symbol === sym && x.op === op && !x.firedAt && (line ? x.line && x.line.t1 === line.t1 && x.line.p1 === line.p1 && x.line.t2 === line.t2 && x.line.p2 === line.p2 : x.value === v && !x.line));
+    const list = readAlerts(st.key);
+    const same = list.find((x) => x.symbol === st.sym && x.op === op && !x.firedAt && (line ? x.line && x.line.t1 === line.t1 && x.line.p1 === line.p1 && x.line.t2 === line.t2 && x.line.p2 === line.p2 : x.value === v && !x.line));
     if (same) { toast('Đã có cảnh báo: ' + PA.describe(same)); return; }
-    const a = PA.clean({ id: sym + '-' + Date.now(), symbol: sym, op: op, value: v, created: Date.now(), line: line || undefined });
+    const a = PA.clean({ id: st.sym + '-' + Date.now(), symbol: st.sym, op: op, value: v, created: Date.now(), line: line || undefined });
     if (!a || list.length >= PA.MAX) { toast('Tối đa ' + PA.MAX + ' cảnh báo giá.'); return; }
     list.unshift(a);
-    try { localStorage.setItem(ALERT_KEY, JSON.stringify(list)); } catch (err) { /* bỏ qua */ }
+    writeAlerts(st.key, list);
     try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (err) { /* bỏ qua */ }
     renderAlertPanel();
     toast('Đã đặt cảnh báo: ' + PA.describe(a));
@@ -1278,7 +1305,8 @@ VST.auth.guard().then(function (ctx) {
     const canAlert = !!PA && alertable(sym); // mã không đặt cảnh báo được vẫn có menu biểu đồ (như TradingView)
     const av = activeView(), nDraw = av ? av.drawingCount() : 0, nInd = av ? av.getStudies().length : 0;
     const r = rt[state.active], last = r && r.lastClose && r.lastClose.symbol === sym ? r.lastClose.c : null;
-    const v = Math.round(p.price * 100) / 100, txt = VST.fmtPrice ? VST.fmtPrice(v) : String(v);
+    const st0 = PA && alertStore(sym), v = alertRound(p.price, !st0 || st0.mkt === 'vn');
+    const txt = st0 && st0.mkt !== 'vn' ? v.toLocaleString('vi-VN', { maximumFractionDigits: 8 }) : VST.fmtPrice ? VST.fmtPrice(v) : String(v);
     const ops = last != null && v < last ? ['lte', 'gte'] : ['gte', 'lte'];
     if (!pmenu) {
       pmenu = document.createElement('div');
@@ -1306,11 +1334,13 @@ VST.auth.guard().then(function (ctx) {
         if (j) { pmenu.hidden = true; VST.nav.open('journal.html?symbol=' + encodeURIComponent(pmenu.dataset.sym) + '&side=' + j.dataset.jn + '&price=' + pmenu.dataset.v); return; }
         const b = e.target.closest('button[data-op]');
         if (!b) return;
-        const a = PA.clean({ id: pmenu.dataset.sym + '-' + Date.now(), symbol: pmenu.dataset.sym, op: b.dataset.op, value: +pmenu.dataset.v, created: Date.now() });
-        const list = readAlerts();
+        const st = alertStore(pmenu.dataset.sym);
+        if (!st) return;
+        const a = PA.clean({ id: st.sym + '-' + Date.now(), symbol: st.sym, op: b.dataset.op, value: +pmenu.dataset.v, created: Date.now() });
+        const list = readAlerts(st.key);
         if (!a || list.length >= PA.MAX) { pmenu.querySelector('.chart-pmenu-msg').textContent = 'Tối đa ' + PA.MAX + ' cảnh báo giá.'; return; }
         list.unshift(a);
-        try { localStorage.setItem(ALERT_KEY, JSON.stringify(list)); } catch (err) { /* bỏ qua */ }
+        writeAlerts(st.key, list);
         try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (err) { /* bỏ qua */ }
         pmenu.hidden = true;
         renderAlertPanel();
@@ -1354,10 +1384,7 @@ VST.auth.guard().then(function (ctx) {
     });
   }
 
-  function alertable(sym) {
-    if (assetOf(sym) || /^VN30F/.test(sym) || (cfg.priceboard.allIndices || cfg.priceboard.indices).some((ix) => ix.symbol === sym)) return false;
-    return !VST.universe || !VST.universe.info || !!VST.universe.info[sym];
-  }
+  function alertable(sym) { return !!alertStore(sym); }
 
   // ---------- Mẫu hình mở từ trang Quét mẫu hình (localStorage vst.pattern.mark.v1, ghi bởi js/patterns-page.js) ----------
   // Mẫu vẽ trên mọi ô đang xem đúng mã ở khung Ngày; nút "Mẫu: … ×" trên thanh công cụ để bỏ. Mẫu cũ hơn 1 ngày tự hết.
@@ -1425,12 +1452,13 @@ VST.auth.guard().then(function (ctx) {
   // Đường mức cảnh báo giá (Giá ≥ / ≤ / cắt lên / cắt xuống, chưa báo) trên biểu đồ mỗi ô.
   function syncAlertLines() {
     if (!PA) return;
-    const all = readAlerts();
+    const lists = {};
     rt.forEach(function (r, i) {
       if (!r || !r.view || !r.view.setAlertLines) return;
-      const sym = state.cells[i].symbol;
-      r.view.setAlertLines(all.filter((a) => a.symbol === sym && !a.firedAt && !PA.expired(a) && PA.op(a.op).unit === 'price')
-        .map((a) => ({ id: a.id, price: +a.value, line: a.line || null, label: 'Báo giá: ' + PA.describe(a).replace(sym + ' ', '') })).concat(holdLines(sym)));
+      const sym = state.cells[i].symbol, st = alertStore(sym);
+      const all = st ? (lists[st.key] = lists[st.key] || readAlerts(st.key)) : [];
+      r.view.setAlertLines(all.filter((a) => a.symbol === st.sym && !a.firedAt && !PA.expired(a) && PA.op(a.op).unit === 'price')
+        .map((a) => ({ id: a.id, price: +a.value, line: a.line || null, label: 'Báo giá: ' + PA.describe(a).replace(st.sym + ' ', '') })).concat(holdLines(sym)));
       if (r.view.setTradeMarks) r.view.setTradeMarks(VST.journalHolds ? VST.journalHolds.fillsOf(sym) : []);
     });
   }
@@ -1439,7 +1467,8 @@ VST.auth.guard().then(function (ctx) {
     syncAlertLines();
     const btn = $('alert-btn');
     if (!btn || !PA) return;
-    const n = readAlerts().filter((a) => a.symbol === cur().symbol && !a.firedAt && !PA.expired(a)).length;
+    const st = alertStore(cur().symbol);
+    const n = st ? readAlerts(st.key).filter((a) => a.symbol === st.sym && !a.firedAt && !PA.expired(a)).length : 0;
     const badge = btn.querySelector('.cmp-count');
     badge.hidden = !n;
     badge.textContent = n;
@@ -1472,13 +1501,15 @@ VST.auth.guard().then(function (ctx) {
   function renderAlertPanel() {
     const panel = $('alert-panel');
     if (!panel || panel.hidden) { renderAlertBtn(); return; }
-    const sym = cur().symbol, ok = alertable(sym);
+    const sym = cur().symbol, st = alertStore(sym), ok = !!st;
     panel.querySelector('.alw-title').textContent = 'Cảnh báo giá ' + sym;
     panel.querySelectorAll('form select, form input, form button, .alw-until select').forEach((x) => { x.disabled = !ok; });
     alertLevels(sym);
-    const mine = readAlerts().filter((a) => a.symbol === sym);
+    const mine = st ? readAlerts(st.key).filter((a) => a.symbol === st.sym) : [];
+    const inp = panel.querySelector('form input'), selOp = panel.querySelector('form select');
+    if (inp && selOp && PA.op(selOp.value).unit === 'price') inp.placeholder = !st || st.mkt === 'vn' ? 'Giá, nghìn đồng' : 'Giá';
     panel.querySelector('.alw-list').innerHTML = mine.length ? mine.map((a) =>
-      '<li><span>' + esc(PA.describe(a).replace(sym + ' ', '')) + (a.firedAt ? ' <small>đã báo</small>' : PA.expired(a) ? ' <small>hết hạn</small>' : a.until ? ' <small>tới ' + PA.untilText(a) + '</small>' : '') + '</span>' +
+      '<li><span>' + esc(PA.describe(a).replace(st.sym + ' ', '')) + (a.firedAt ? ' <small>đã báo</small>' : PA.expired(a) ? ' <small>hết hạn</small>' : a.until ? ' <small>tới ' + PA.untilText(a) + '</small>' : '') + '</span>' +
       '<button type="button" data-alw-del="' + esc(a.id) + '" aria-label="Xóa cảnh báo" title="Xóa">×</button></li>').join('')
       : '<li class="cmp-empty">Chưa có cảnh báo cho mã này.</li>';
     // Cắt lỗ / chốt lời của vị thế theo Nhật ký lệnh: khung web cũng tự báo (js/shell-alerts.js), nêu ra để khỏi đặt trùng.
@@ -1488,9 +1519,14 @@ VST.auth.guard().then(function (ctx) {
       panel.querySelector('.alw-list').insertAdjacentHTML('beforeend', '<li class="alw-jn"><span>Theo Nhật ký lệnh: ' +
         [hp.stop > 0 ? 'cắt lỗ ' + f2(hp.stop) : '', hp.target > 0 ? 'chốt lời ' + f2(hp.target) : ''].filter(Boolean).join(', ') + ' <small>tự báo</small></span></li>');
     }
-    panel.querySelector('.cmp-note').textContent = ok
-      ? 'Báo một lần khi giá khớp realtime chạm điều kiện, ở bất kỳ trang nào của web đang mở (thông báo trình duyệt nếu đã bật ở tab Cảnh báo của Quant); xem, bật lại ở tab Cảnh báo.'
-      : sym + ' không có giá realtime theo mã trên bảng giá SSI, chỉ đặt được cảnh báo cho cổ phiếu niêm yết.';
+    const NOTES = {
+      vn: 'Báo một lần khi giá khớp realtime chạm điều kiện, ở bất kỳ trang nào của web đang mở (thông báo trình duyệt nếu đã bật ở tab Cảnh báo của Quant); xem, bật lại ở tab Cảnh báo.',
+      cr: 'Báo một lần khi giá Binance chạm điều kiện (kiểm mỗi phút, % là thay đổi 24 giờ), ở bất kỳ trang nào của web đang mở. Dùng chung danh sách cảnh báo với trang Crypto.',
+      us: 'Báo một lần khi giá chạm điều kiện (giá trễ khoảng 15 phút, kiểm 3 phút một lần), ở bất kỳ trang nào của web đang mở. Dùng chung danh sách cảnh báo với trang Thị Trường Mỹ.',
+      fx: 'Báo một lần khi tỷ giá chạm điều kiện (kiểm mỗi phút), ở bất kỳ trang nào của web đang mở. Dùng chung danh sách cảnh báo với trang Forex & Vàng.',
+    };
+    panel.querySelector('.cmp-note').textContent = ok ? NOTES[st.mkt]
+      : 'Chưa đặt được cảnh báo giá cho ' + sym + ': chỉ số, phái sinh và hàng hóa chưa có giá theo dõi nền.';
     renderAlertBtn();
   }
 

@@ -104,3 +104,12 @@ if (fail) process.exit(1);
 
   console.log('price-alerts until ok');
 }
+
+// Giá dưới 1 (coin, tỷ giá) không bị làm tròn về 0,00 khi mô tả.
+{
+  const PA3 = VST.priceAlerts;
+  const t = PA3.describe({ symbol: 'SHIB', op: 'gte', value: 0.00003 });
+  if (t !== 'SHIB Giá ≥ 0,00003') throw new Error('mô tả giá nhỏ: ' + t);
+  if (PA3.describe({ symbol: 'HPG', op: 'gte', value: 25.4 }) !== 'HPG Giá ≥ 25,40') throw new Error('mô tả giá cổ phiếu');
+  console.log('price-alerts giá nhỏ ok');
+}
