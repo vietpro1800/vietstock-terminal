@@ -108,11 +108,11 @@
       const head = '<tr data-cmd="' + it.id + '" tabindex="0" class="cmd-row' + (on ? ' on' : '') + '" aria-selected="' + on + '"><th scope="row"><span class="cmd-n">' + esc(it.label) + '</span>';
       if (r.v == null) {
         return head + '<span class="cmd-p">' + (tried ? 'Chưa có số' : 'Đang tải…') + '</span></th><td class="num"><span class="cmd-v">' + (tried ? '—' : '…') + '</span></td>' +
-          '<td></td><td></td><td></td><td class="cmd-w"></td><td class="cmd-w">' + relHtml(it) + '</td></tr>';
+          '<td></td><td class="cmd-m3"></td><td></td><td class="cmd-w"></td><td class="cmd-w">' + relHtml(it) + '</td></tr>';
       }
       return head + '<span class="cmd-p' + (r.old ? ' old' : '') + '">' + esc(period(it, r.t)) + (r.old ? ', số cũ' : '') + '</span></th>' +
         '<td class="num"><span class="cmd-v">' + fmt(r.v, it.dp) + '</span><span class="cmd-p">' + esc(it.unit) + '</span></td>' +
-        '<td class="num">' + pct(r.m1) + '</td><td class="num">' + pct(r.m3) + '</td><td class="num">' + pct(r.y1) + '</td>' +
+        '<td class="num">' + pct(r.m1) + '</td><td class="num cmd-m3">' + pct(r.m3) + '</td><td class="num">' + pct(r.y1) + '</td>' +
         '<td class="cmd-w">' + spark(r) + '</td><td class="cmd-w">' + relHtml(it) + '</td></tr>';
     }
 

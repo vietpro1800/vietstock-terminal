@@ -80,7 +80,7 @@
       rel: [{ s: ['VOS', 'VNA'], t: 'giá cước tàu hàng rời' }, { s: ['DBC', 'BAF'], t: 'chi phí nhập ngô, đậu tương' }] },
     { id: 'pnw', g: 'ship', label: 'Tàu hàng rời: Tây Bắc Mỹ tới Nhật Bản', src: 'usda', col: 'pnw_to_japan', unit: 'USD/tấn', dp: 2, spec: 'Cước tàu chở ngũ cốc rời, tính trên mỗi tấn hàng',
       rel: [{ s: ['VOS', 'VNA'], t: 'giá cước tàu hàng rời' }] },
-    { id: 'deepsea', g: 'ship', label: 'Chỉ số giá vận tải biển của Mỹ', src: 'bls', col: 'PCU483111483111', unit: 'điểm (6/1988 = 100)', dp: 1, spec: 'Mức giá chung của ngành vận tải biển Mỹ, không phải cước của một tuyến',
+    { id: 'deepsea', g: 'ship', label: 'Chỉ số giá vận tải biển của Mỹ', src: 'bls', col: 'PCU483111483111', unit: 'điểm', dp: 1, spec: 'Mức giá chung của ngành vận tải biển Mỹ (tháng 6/1988 = 100), không phải cước của một tuyến',
       rel: [{ s: ['HAH', 'VOS', 'VNA'], t: 'mặt bằng giá chung, liên hệ gián tiếp' }] },
   ];
   ITEMS.forEach(function (it) { it.freq = it.src === 'eia' || it.src === 'paxg' ? 'D' : 'M'; });
