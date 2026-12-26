@@ -89,7 +89,7 @@ window.VST = window.VST || {};
         s += hol.length ? ' Sàn Mỹ nghỉ lễ ngày ' + hol.map((k) => dm(k)).join(', ') + ' nên chưa có tin mới từ Phố Wall.'
           : ' Phiên này đã có trước phiên trong nước gần nhất, chưa có tin mới từ Phố Wall.';
       }
-      add('us', 'Chứng khoán Mỹ', s);
+      add('us', 'Thị Trường Mỹ', s);
       if (!stale) heads.push('S&P 500 ' + move(spx.pct)); // số cũ đã nói ở bản tin trước, không đưa lên tiêu đề
       lk = link(d.vn, us.SPX, mv);
     }

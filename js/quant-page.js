@@ -53,7 +53,7 @@ VST.auth.guard().then(function (ctx) {
 
   const prefs = loadPrefs();
   // Tab của trang (Xếp hạng chiến lược thay trang Backtest, Cảnh báo thay trang Cảnh báo cũ, Hôm nay thay trang Hôm nay (chỉ VN),
-  // Lọc mã thay trang Lọc mã; Forex & Vàng / Coin chỉ có các tab Quant gốc).
+  // Lọc mã thay trang Lọc mã; Forex & Vàng / Crypto chỉ có các tab Quant gốc).
   const TABS = ['strategy', 'rank', 'factor', 'library', 'signals', 'daily', 'tomorrow', 'scan', 'backtest'].filter((t) => !!document.querySelector('#qt-tabs [data-tab="' + t + '"]'));
   const state = {
     tab: 'strategy',
@@ -1294,7 +1294,7 @@ VST.auth.guard().then(function (ctx) {
     }).join('') || '<tr><td colspan="' + (RANK_COLS.length + 4) + '" class="state-msg is-empty">Không có chiến lược nào khớp bộ lọc đang chọn.</td></tr>';
   }
 
-  // Giới hạn của Quant khi chạy cho Forex & Vàng / Coin: nói rõ trên kết quả.
+  // Giới hạn của Quant khi chạy cho Forex & Vàng / Crypto: nói rõ trên kết quả.
   function marketWarnings(conf, syms) {
     const out = ['Chỉ mua, không đòn bẩy, khớp ở giá mở cửa phiên sau tín hiệu, mua bán trong ngày được (T+0), khối lượng lẻ. ' +
       'Chưa tính ' + (MK.id === 'us' ? 'cổ tức' : 'phí qua đêm (swap)' + (MK.id === 'cr' ? ' / funding' : '')) + ', chênh lệch giá mua bán.' +
@@ -2129,7 +2129,7 @@ VST.auth.guard().then(function (ctx) {
 
   async function loadSaved() {
     if (MK) {
-      // Forex & Vàng / Coin: bảng quant_strategies chỉ dành cho chứng khoán, lưu trên trình duyệt này.
+      // Forex & Vàng / Crypto: bảng quant_strategies chỉ dành cho chứng khoán, lưu trên trình duyệt này.
       state.store = 'local';
       state.saved = readLocalSaved();
       $('qt-saved-note').textContent = 'Chiến lược ' + MK.name + ' được lưu trên trình duyệt này.';

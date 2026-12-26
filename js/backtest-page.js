@@ -5,9 +5,9 @@ VST.auth.guard().then(function (ctx) {
   const bt = VST.backtest;
   const esc = VST.escapeHtml;
   const $ = (id) => document.getElementById(id);
-  // Trang Backtest của Forex & Vàng / Coin (<html data-market="fx|cr">) dùng chung file này: VST.markets cho
+  // Trang Backtest của Forex & Vàng / Crypto (<html data-market="fx|cr">) dùng chung file này: VST.markets cho
   // nguồn dữ liệu, mã, đơn vị USD, phí (T+0, bán khống, lô lẻ, đòn bẩy) và mốc so sánh.
-  // Từ 18/12/2026 trang Backtest Forex & Vàng / Coin chạy trong tab "Backtest" của Quant (fx-quant.html, cr-quant.html;
+  // Từ 18/12/2026 trang Backtest Forex & Vàng / Crypto chạy trong tab "Backtest" của Quant (fx-quant.html, cr-quant.html;
   // fx-backtest.html / cr-backtest.html cũ chỉ còn chuyển hướng). Ở đó (IN_QUANT) không gắn thanh tài khoản; hộp thông báo dùng chung.
   const IN_QUANT = /quant$/.test(document.documentElement.dataset.page || '');
   const MK = VST.markets ? VST.markets.current() : null;
@@ -24,7 +24,7 @@ VST.auth.guard().then(function (ctx) {
   const PPY = MK ? MK.ppy : 252;
 
   const REASON = { signal: 'Tín hiệu bán', stop: 'Cắt lỗ', take: 'Chốt lời', eod: 'Đóng cuối phiên', open: 'Đang nắm giữ' };
-  // Chiến lược dùng được: Forex & Vàng / Coin bỏ phái sinh, trong ngày, cần VN-Index/VN30, và nhóm khối lượng khi nguồn không có khối lượng.
+  // Chiến lược dùng được: Forex & Vàng / Crypto bỏ phái sinh, trong ngày, cần VN-Index/VN30, và nhóm khối lượng khi nguồn không có khối lượng.
   function allowedIds(sym) {
     return MK ? AQ.strategies(M.hasVolume(sym || $('bt-symbol').value)) : Object.keys(bt.STRATEGIES);
   }
@@ -371,7 +371,7 @@ VST.auth.guard().then(function (ctx) {
     };
   }
 
-  // Forex & Vàng / Coin: nến ngày của mã + mốc so sánh (Coin: Bitcoin), rồi chốt phí / lô theo giá phiên đầu.
+  // Forex & Vàng / Crypto: nến ngày của mã + mốc so sánh (Coin: Bitcoin), rồi chốt phí / lô theo giá phiên đầu.
   async function loadMarketData(s, warmDays) {
     const from = s.start - warmDays * DAY;
     const bench = MK.benchmark && MK.benchmark !== s.symbol ? MK.benchmark : null;

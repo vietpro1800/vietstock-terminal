@@ -1,4 +1,4 @@
-// Nút "?" giải thích nhanh từng khối của trang (Forex & Vàng, Coin, Nổi bật phiên ở Tổng quan).
+// Nút "?" giải thích nhanh từng khối của trang (Forex & Vàng, Crypto, Nổi bật phiên ở Tổng quan).
 // VST.helpTips.mount({ 'id tiêu đề h2': 'lời giải thích', ... }): thêm nút "?" ngay sau tiêu đề; bấm → hiện / ẩn đoạn giải thích
 // ngay dưới hàng tiêu đề (lớp CSS tiền tố `hlp-`). Chỉ chữ thuần (gán textContent), không HTML.
 (function (root) {

@@ -50,7 +50,7 @@ const has = (r, s) => assert(r.text.includes(s), 'thiếu "' + s + '" trong: ' +
     has(await mount('dca', 'vn', { 'dca.sym': 'XAUSJC' }, { stop: 30 }), '30 ngày chưa có số mới');
     has(await mount('alloc', 'vn', { 'alloc.w': { XAUSJC: 50, save: 50 } }, { stop: 30 }), '30 ngày chưa có số mới');
   });
-  await test('Trang Forex & Vàng, Coin giữ vàng thế giới', async () => {
+  await test('Trang Forex & Vàng, Crypto giữ vàng thế giới', async () => {
     let r = await mount('dca', 'fx', { 'dca.sym': 'XAUUSD' }); assert.deepStrictEqual(r.asked, ['XAUUSD']); no(r, 'SJC');
     r = await mount('alloc', 'cr', { 'alloc.w': { BTCUSD: 25, XAUUSD: 35, save: 40 } }); assert.deepStrictEqual(r.store.get('alloc.w'), { BTCUSD: 25, XAUUSD: 35, save: 40 }); no(r, 'SJC');
   });

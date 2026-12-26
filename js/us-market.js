@@ -1,4 +1,4 @@
-// Hàm thuần cho trang Chứng khoán Mỹ (us.html) — không DOM, không mạng; chạy được trong Node (tests/us-market.test.js).
+// Hàm thuần cho trang Thị Trường Mỹ (us.html) — không DOM, không mạng; chạy được trong Node (tests/us-market.test.js).
 // Giờ sàn New York (có giờ mùa hè, ngày nghỉ lễ NYSE), % thay đổi theo kỳ từ nến ngày, số liệu 52 tuần / biến động / beta,
 // độ rộng và danh sách nổi bật từ bảng giá toàn thị trường (UsSource.screener()).
 window.VST = window.VST || {};

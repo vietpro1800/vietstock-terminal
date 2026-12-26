@@ -17,7 +17,7 @@
     { id: 'deriv', label: 'Phái sinh' },
     { id: 'fx', label: 'Forex' },
     { id: 'commodity', label: 'Hàng hóa' },
-    { id: 'crypto', label: 'Coin' },
+    { id: 'crypto', label: 'Crypto' },
     { id: 'us', label: 'Mỹ' },
   ];
   const TYPE_LABEL = {};
@@ -87,7 +87,7 @@
     return 5;
   }
 
-  // ---------- Chứng khoán Mỹ (js/us-universe.js) ----------
+  // ---------- Thị Trường Mỹ (js/us-universe.js) ----------
   // Mục: { symbol (mã nội bộ, chỉ chữ và số), ticker (mã thật hiện cho người dùng), display, yahoo, name, type: 'us',
   //        kind: 'stock' | 'etf' | 'index', sector, sp500, ndx, exchange, src: 'us', decimals: 2 }.
   let usCache = null;
@@ -227,7 +227,7 @@
 
   // Đổi cách gõ khác về mã chuẩn: "EUR/USD" → EURUSD, BTCUSDT → BTCUSD, GOLD → XAUUSD, SOL → SOLUSDT (khi không trùng mã VN),
   // AAPL → AAPL, BRK.B → BRKB, NYSE:CAT → CATUS (mã Mỹ; mã trùng mã VN gõ trơn thì ra mã VN).
-  // prefer: 'crypto' (trang Coin: ưu tiên coin hơn mã Mỹ) | 'us' (trang Chứng khoán Mỹ: ưu tiên mã Mỹ, bỏ qua coin).
+  // prefer: 'crypto' (trang Coin: ưu tiên coin hơn mã Mỹ) | 'us' (trang Thị Trường Mỹ: ưu tiên mã Mỹ, bỏ qua coin).
   function canonical(input, isVnSymbol, prefer) {
     const raw = String(input || '').toUpperCase().trim();
     // Tiền tố sàn Mỹ (NYSE:, NASDAQ:…) hoặc mã Yahoo (^GSPC) → mã Mỹ.

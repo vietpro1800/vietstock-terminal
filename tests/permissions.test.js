@@ -52,7 +52,7 @@ test('id trang khớp danh sách cấp sẵn trong supabase/schema.sql', functio
   eq(ids.join(','), auth.PAGES.filter((p) => !p.admin && !p.perm).map((p) => p.id).join(','));
 });
 
-test('trang con Forex & Vàng / Coin dùng chung quyền của trang tổng quan', function () {
+test('trang con Forex & Vàng / Crypto dùng chung quyền của trang tổng quan', function () {
   const u = { role: 'user', pages: ['forex'] };
   eq(auth.canOpen(u, 'fx-quant'), true);
   eq(auth.canOpen(u, 'reader'), false, 'Đọc báo vẫn cần quyền riêng');
@@ -63,7 +63,7 @@ test('trang con Forex & Vàng / Coin dùng chung quyền của trang tổng quan
   });
 });
 
-test('Danh mục giả lập Mỹ cần cả quyền danh mục giả lập lẫn Chứng khoán Mỹ', function () {
+test('Danh mục giả lập Mỹ cần cả quyền danh mục giả lập lẫn Thị Trường Mỹ', function () {
   eq(auth.canOpen({ role: 'user', pages: ['paper'] }, 'us-paper'), false);
   eq(auth.canOpen({ role: 'user', pages: ['us'] }, 'us-paper'), false);
   eq(auth.canOpen({ role: 'user', pages: ['us', 'paper'] }, 'us-paper'), true);
@@ -91,7 +91,7 @@ test('Backtest và Cảnh báo đã gộp vào Quant: quyền cũ vẫn mở đ�
   eq(auth.canOpen({ role: 'user', pages: ['backtest'] }, 'quant'), true, 'quyền Backtest cũ');
   eq(auth.canOpen({ role: 'user', pages: ['signals'] }, 'quant'), true, 'quyền Cảnh báo cũ');
   eq(auth.canOpen({ role: 'user', pages: ['overview'] }, 'quant'), false);
-  eq(auth.canOpen({ role: 'user', pages: ['backtest'] }, 'us-quant'), false, 'Quant Mỹ vẫn cần quyền Chứng khoán Mỹ');
+  eq(auth.canOpen({ role: 'user', pages: ['backtest'] }, 'us-quant'), false, 'Quant Mỹ vẫn cần quyền Thị Trường Mỹ');
   eq(auth.PAGE_ALIAS.backtest.id + '?' + auth.PAGE_ALIAS.backtest.tab, 'quant?rank');
   eq(auth.PAGE_ALIAS.signals.id + '?' + auth.PAGE_ALIAS.signals.tab, 'quant?signals');
   eq(auth.PAGE_ALIAS['us-backtest'].id + '?' + auth.PAGE_ALIAS['us-backtest'].tab, 'us-quant?rank');
@@ -108,7 +108,7 @@ test('Nhật ký lệnh đã gộp vào Danh mục giả lập: cùng quyền nh
   if (!/Nhật ký lệnh/.test(auth.permColumns().find((c) => c.id === 'paper').desc)) throw new Error('mô tả cột quyền Danh mục giả lập phải nêu Nhật ký lệnh');
 });
 
-test('Hôm nay, Lọc mã và các tab Forex & Vàng / Coin đã gộp vào Quant của từng thị trường', function () {
+test('Hôm nay, Lọc mã và các tab Forex & Vàng / Crypto đã gộp vào Quant của từng thị trường', function () {
   ['daily', 'scan', 'us-scan', 'fx-scan', 'fx-backtest', 'fx-signals', 'cr-scan', 'cr-backtest', 'cr-signals']
     .forEach((id) => eq(auth.PAGES.some((p) => p.id === id), false, id + ' không còn là trang'));
   eq(auth.canOpen({ role: 'user', pages: ['daily'] }, 'quant'), true, 'quyền Hôm nay cũ');
@@ -123,7 +123,7 @@ test('Hôm nay, Lọc mã và các tab Forex & Vàng / Coin đã gộp vào Quan
   Object.keys(want).forEach((id) => eq(auth.PAGE_ALIAS[id].id + '?' + auth.PAGE_ALIAS[id].tab, want[id], id));
 });
 
-test('thứ tự tab Forex & Vàng, Coin, Chứng khoán Mỹ theo thứ tự Chứng khoán VN', function () {
+test('thứ tự tab Forex & Vàng, Crypto, Thị Trường Mỹ theo thứ tự Chứng khoán VN', function () {
   const vn = auth.PAGES.filter((p) => auth.marketsOf(p).indexOf('vn') >= 0).map((p) => p.id);
   // Trang tương ứng của từng thị trường với trang VN (Tổng quan, Bản đồ nhiệt, RRG, Quant, Danh mục giả lập).
   const twin = { forex: 'overview', crypto: 'overview', us: 'overview', 'us-heatmap': 'heatmap', 'us-rrg': 'rrg',
@@ -147,7 +147,7 @@ test('bảng cấp quyền: mỗi cột là trang gốc, trang con nằm ở m�
     if (quant.extras.indexOf(l) < 0) throw new Error('Quant thiếu mục kèm ' + l);
   });
   const paper = cols.find((c) => c.id === 'paper');
-  if (!paper.extras.some((x) => /Danh mục giả lập Mỹ \(cần thêm Chứng khoán Mỹ\)/.test(x))) throw new Error('thiếu ghi chú Danh mục giả lập Mỹ');
+  if (!paper.extras.some((x) => /Danh mục giả lập Mỹ \(cần thêm Thị Trường Mỹ\)/.test(x))) throw new Error('thiếu ghi chú Danh mục giả lập Mỹ');
   // Mọi trang thường đều mở được qua một cột nào đó.
   auth.PAGES.filter((p) => !p.admin).forEach((p) => {
     const col = cols.find((c) => c.id === (p.perm || p.id));

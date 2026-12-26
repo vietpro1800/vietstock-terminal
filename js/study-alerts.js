@@ -2,7 +2,7 @@
 // Mỗi cảnh báo: { id, symbol, market, tf, study, params, plot, op, value, label, created, firedAt, firedVal, until? }
 // (tf: khóa trong VST.config.timeframes; study, params: chỉ báo của VST.chartStudies; plot: khóa đường của chỉ báo).
 // Lưu ở localStorage KEY, kích hoạt một lần rồi dừng (bật lại được). Đồ thị kỹ thuật kiểm mã đang mở mỗi 15 giây;
-// khung ứng dụng (js/shell-alerts.js) kiểm nền mỗi phút các mã Chứng Khoán Việt Nam (market 'vn').
+// khung ứng dụng (js/shell-alerts.js) kiểm nền mỗi phút các mã Thị Trường Việt Nam (market 'vn').
 window.VST = window.VST || {};
 
 VST.studyAlerts = (function () {

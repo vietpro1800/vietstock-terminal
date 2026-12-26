@@ -268,7 +268,7 @@
 
   VST.shellAlerts.pollCrypto = pollCrypto;
 
-  // ---------- Chứng khoán Mỹ: cảnh báo của trang Chứng khoán Mỹ ('vst.us.alerts.v1') ----------
+  // ---------- Thị Trường Mỹ: cảnh báo của trang Thị Trường Mỹ ('vst.us.alerts.v1') ----------
   // 3 phút một lần khi có cảnh báo chờ: giá qua VST.UsSource.quotes (máy chủ vst-us, trễ ~15 phút như trang Mỹ),
   // % so với giá đóng cửa phiên trước. Danh mục mã Mỹ (us-universe.js, assets.js) chỉ nạp khi cần.
   const US_KEY = 'vst.us.alerts.v1', usLast = {};
@@ -419,7 +419,7 @@
     feed.watch(syms, onQuote, function () {});
   }
 
-  // Cảnh báo theo chỉ báo (VST.studyAlerts, đặt ở Đồ thị kỹ thuật): mỗi phút, mã Chứng Khoán Việt Nam đang chờ → tải nến khung
+  // Cảnh báo theo chỉ báo (VST.studyAlerts, đặt ở Đồ thị kỹ thuật): mỗi phút, mã Thị Trường Việt Nam đang chờ → tải nến khung
   // của cảnh báo (VndirectSource) và tính chỉ báo (nạp js/indicators.js, chart-super.js, chart-studies.js lúc cần, một lần).
   // Đồ thị đang mở cũng kiểm; markFired đọc lại danh sách nên không báo hai lần.
   let studyLibs = null, studyBusy = false, studySrc = null;

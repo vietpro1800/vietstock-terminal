@@ -1,6 +1,6 @@
 // Trang Quét mẫu hình (patterns.html): tải nến ngày cả sàn (chung bộ nhớ DailyBarCache với Lọc mã, RRG…), gửi từng lô vào
 // Web Worker (js/pattern-worker.js) chạy VST.patterns, hiện kết quả dần, rồi tính thống kê từng mẫu trên cả thị trường.
-// Trang có <html data-market="fx|cr|us"> dùng chung bộ máy này cho Forex & Vàng, Coin, Chứng khoán Mỹ (VST.markets).
+// Trang có <html data-market="fx|cr|us"> dùng chung bộ máy này cho Forex & Vàng, Crypto, Thị Trường Mỹ (VST.markets).
 // Bấm một mã → khung chi tiết: đồ thị có vẽ mẫu hình, mức tham khảo, xác suất trên chính mã (tải thêm 5 năm nến của mã đó).
 // "Mở Đồ thị kỹ thuật" ghi hình vẽ vào localStorage vst.pattern.mark.v1 để trang đó vẽ lại (js/app.js, ChartView.setPatternMark).
 VST.auth.guard().then(function (ctx) {

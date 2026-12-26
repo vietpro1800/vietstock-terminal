@@ -1,4 +1,4 @@
-// Danh sách mã chứng khoán Mỹ (mục Chứng khoán Mỹ, ô tìm mã Đồ thị kỹ thuật): 539 cổ phiếu, 38 ETF, 7 chỉ số.
+// Danh sách mã chứng khoán Mỹ (mục Thị Trường Mỹ, ô tìm mã Đồ thị kỹ thuật): 539 cổ phiếu, 38 ETF, 7 chỉ số.
 // FILE SINH TỰ ĐỘNG bằng `python3 tools/build_us_universe.py`, cập nhật 2026-12-17. Không sửa tay.
 // stocks: [mã nội bộ, mã thật (ticker), tên, ngành GICS, cờ (1 = S&P 500, 2 = Nasdaq 100)];
 // etfs: [mã nội bộ, ticker, tên]; indices: [mã nội bộ, mã Yahoo, tên]. Mã nội bộ khác ticker khi ticker trùng mã VN,
