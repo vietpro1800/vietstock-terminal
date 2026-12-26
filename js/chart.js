@@ -1210,7 +1210,7 @@ window.VST = window.VST || {};
         locale: 'vi-VN',
         timezone: this._look ? this._look.tz : TIMEZONE,
         styles: this._styles(),
-        formatter: { formatDate: (p) => formatDate(p, this._tzOff(p.timestamp)), formatBigNumber: (v) => fmtVolume(+v) },
+        formatter: { formatDate: (p) => formatDate(p, this._tzOff(p.timestamp)), formatBigNumber: (v) => fmtVolume(+v), formatExtendText: (p) => this._countdown(p) },
         thousandsSeparator: { sign: '.', format: viNumber },
         decimalFold: { threshold: 99 },
       });
@@ -1601,6 +1601,7 @@ window.VST = window.VST || {};
       this.symbol = symbol;
       this.tf = tf;
       this._pending = data;
+      this._applyCountdown();
       this._cancelDrawing();
       // Đổi mã hoặc độ chính xác → setSymbol; đổi khung → setPeriod. Mỗi lệnh đều nạp lại dữ liệu ngay.
       this.chart.setSymbol({ ticker: symbol, pricePrecision: this.decimals, volumePrecision: 0 });
@@ -1634,6 +1635,31 @@ window.VST = window.VST || {};
       if (size && size.width) this.chart.setBarSpace(Math.max(2, Math.min(24, size.width / n)));
       this.chart.scrollToRealTime();
       this.autoScale();
+    }
+
+    // Đếm ngược tới lúc đóng nến dưới nhãn giá cuối (như TradingView), chỉ khung phút / giờ: thư viện vẽ lại mỗi giây khi bật.
+    _applyCountdown() {
+      const p = this.tf ? periodOf(this.tf) : null;
+      const on = !!p && (p.type === 'minute' || p.type === 'hour');
+      if (on === this._cdOn) return;
+      this._cdOn = on;
+      this.chart.setStyles({ candle: { priceMark: { last: { extendTexts: [{
+        show: on, position: 'below_price', updateInterval: on ? 1000 : 0, style: 'fill', size: 10, weight: 'normal', family: 'Helvetica Neue',
+        color: '#ffffff', paddingLeft: 4, paddingRight: 4, paddingTop: 1, paddingBottom: 3, borderRadius: 2,
+        borderColor: 'transparent', borderStyle: 'solid', borderSize: 0, borderDashedValue: [2, 2],
+      }] } } } });
+    }
+
+    _countdown(p) {
+      if (!p || p.type !== 'last_price' || !this._cdOn || this._replay || !p.data) return '';
+      if (this._look && this._look.scales && this._look.scales.lastLabel === false) return '';
+      const per = periodOf(this.tf);
+      const span = (per.type === 'hour' ? 3600000 : 60000) * per.span;
+      const left = p.data.timestamp + span - Date.now();
+      if (!(left > 0 && left <= span)) return '';
+      const t = Math.ceil(left / 1000), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60;
+      const two = (n) => (n < 10 ? '0' : '') + n;
+      return (h ? h + ':' + two(m) : two(m)) + ':' + two(sec);
     }
 
     // Thang giá tự động lại cho mọi khung (như nút A / nhấn đúp trục giá của TradingView). Dùng phần nội bộ KLineChart 10.0.3.
@@ -2484,6 +2510,67 @@ window.VST = window.VST || {};
         '</div><div class="cs-foot"><button type="button" data-act="reset">Mặc định</button>' +
         '<button type="button" data-act="remove" class="cs-danger">Xóa chỉ báo</button><button type="button" data-act="close" class="cs-primary">Xong</button></div>';
       if (!d.open) d.showModal();
+    }
+
+    // Đi tới ngày (như "Go to" Alt+G của TradingView): chọn ngày (khung phút / giờ: ngày và giờ) → cuộn để nến đó nằm giữa vùng nến.
+    openGoTo() {
+      if (!this.chart || this._dead) return;
+      const intra = this.tf && ['minute', 'hour'].indexOf(periodOf(this.tf).type) >= 0;
+      if (!this._goto) {
+        const d = document.createElement('dialog');
+        d.className = 'cs-dialog cs-goto';
+        d.setAttribute('aria-labelledby', 'cs-goto-title');
+        d.innerHTML = '<form method="dialog" class="cs-goto-form">' +
+          '<div class="cs-head"><h3 id="cs-goto-title">Đi tới ngày</h3><button type="button" class="cs-x" data-act="close" aria-label="Đóng">' + icon('M5 5l10 10M15 5L5 15') + '</button></div>' +
+          '<label class="cs-goto-row"><span>Ngày</span><input type="date" name="d" required></label>' +
+          '<label class="cs-goto-row cs-goto-time"><span>Giờ</span><input type="time" name="t" step="60"></label>' +
+          '<p class="cs-goto-msg" role="status"></p>' +
+          '<div class="cs-foot"><button type="button" data-act="close">Hủy</button><button type="submit" class="cs-primary">Đi tới</button></div></form>';
+        document.body.appendChild(d);
+        this._goto = d;
+        d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('[data-act="close"]')) d.close(); });
+        d.querySelector('form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const f = e.target, msg = d.querySelector('.cs-goto-msg');
+          const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(f.d.value || '');
+          if (!m) { msg.textContent = 'Chọn một ngày.'; return; }
+          const tm = /^(\d{2}):(\d{2})/.exec(f.t.value || '');
+          const local = Date.UTC(+m[1], +m[2] - 1, +m[3], tm ? +tm[1] : 0, tm ? +tm[2] : 0);
+          const r = this.goToTime(local - this._tzOff(local) * 1000);
+          if (r === 'before') { msg.textContent = 'Dữ liệu đang có chỉ bắt đầu từ ' + this._fmtDay(this.chart.getDataList()[0].timestamp) + '.'; return; }
+          d.close();
+        });
+      }
+      const d = this._goto;
+      d.querySelector('.cs-goto-time').hidden = !intra;
+      d.querySelector('.cs-goto-msg').textContent = '';
+      const list = this.chart.getDataList();
+      const inp = d.querySelector('input[name="d"]');
+      if (list.length) {
+        const iso = (ts) => new Date(ts + this._tzOff(ts) * 1000).toISOString().slice(0, 10);
+        inp.min = iso(list[0].timestamp);
+        inp.max = iso(list[list.length - 1].timestamp);
+        if (!inp.value) inp.value = inp.max;
+      }
+      if (!d.open) d.showModal();
+      inp.focus();
+    }
+
+    _fmtDay(ts) {
+      const d = new Date(ts + this._tzOff(ts) * 1000), p = (n) => String(n).padStart(2, '0');
+      return p(d.getUTCDate()) + '/' + p(d.getUTCMonth() + 1) + '/' + d.getUTCFullYear();
+    }
+
+    // Cuộn để nến gần nhất với thời điểm ts (ms) nằm giữa vùng nến. Trả 'before' nếu ts trước nến đầu tiên đang có.
+    goToTime(ts) {
+      const list = this.chart.getDataList();
+      if (!list.length) return null;
+      if (ts < list[0].timestamp - 86400000) return 'before';
+      this.chart.scrollToTimestamp(ts);
+      const size = this.chart.getSize(CANDLE_PANE, 'main');
+      if (size && size.width) this.chart.scrollByDistance(-size.width / 2);
+      this._queueCorner();
+      return 'ok';
     }
 
     // Danh sách hình vẽ (Object tree như TradingView): mọi hình vẽ của mã đang xem, ẩn / khóa / xóa từng hình.
@@ -3788,6 +3875,7 @@ window.VST = window.VST || {};
           }
           return;
         }
+        if (e.altKey && !mod && !e.shiftKey && e.code === 'KeyG') { e.preventDefault(); this.openGoTo(); return; }
         if (mod && !e.altKey && (k === 'z' || k === 'Z')) { e.preventDefault(); if (e.shiftKey) this.redo(); else this.undo(); return; }
         if (mod && !e.altKey && (k === 'y' || k === 'Y')) { e.preventDefault(); this.redo(); return; }
         if (e.altKey && !mod && !e.shiftKey) {

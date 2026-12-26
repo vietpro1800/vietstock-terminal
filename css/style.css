@@ -2647,6 +2647,12 @@ body.fa .notice { margin: 6px var(--gutter) 0; }
 .cs-dialog[open] { display: flex; flex-direction: column; }
 .cs-dialog::backdrop { background: var(--overlay); }
 .cs-settings { width: min(420px, calc(100vw - 16px)); }
+/* Đi tới ngày (Alt+G) */
+.cs-goto { width: min(340px, calc(100vw - 16px)); }
+.cs-goto-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px 0; font-size: 13px; }
+.cs-goto-row[hidden] { display: none; }
+.cs-goto-row input { min-height: 40px; padding: 0 10px; border: 1px solid var(--fa-line); border-radius: 6px; background: var(--fa-chart-bg); color: var(--fa-text); font: inherit; color-scheme: dark light; }
+.cs-goto-msg { min-height: 18px; margin: 8px 14px 0; font-size: 12px; color: var(--fa-candle-down); }
 /* Danh sách hình vẽ (Object tree) */
 .cs-tree { width: min(440px, calc(100vw - 16px)); max-height: min(80vh, 640px); }
 .cs-tree-list { list-style: none; margin: 0; padding: 4px 6px; overflow-y: auto; }
