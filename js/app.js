@@ -34,7 +34,7 @@ VST.auth.guard().then(function (ctx) {
   };
   const rangeDays = (r) => (r.days == null ? ytdDays() : r.days);
   const CHART_TYPES = [
-    ['candle_solid', 'Nến'], ['candle_stroke', 'Nến rỗng'], ['heikin_ashi', 'Heikin Ashi'], ['ohlc', 'Thanh OHLC'], ['area', 'Vùng'],
+    ['candle_solid', 'Nến'], ['candle_stroke', 'Nến rỗng'], ['heikin_ashi', 'Heikin Ashi'], ['ohlc', 'Thanh OHLC'], ['line', 'Đường'], ['area', 'Vùng'],
   ];
 
   // Đổi nguồn dữ liệu tại đây. Cổ phiếu VN: VNDirect; tài sản thế giới (VST.assets: vàng, coin, Forex, dầu): VST.WorldSource.
