@@ -4447,7 +4447,7 @@ window.VST = window.VST || {};
   }
 
   // Mở trang ở hai thẻ trình duyệt: thẻ kia lưu hình vẽ thì thẻ này vẽ lại theo, để lần lưu sau của thẻ này không xóa mất hình của thẻ kia.
-  window.addEventListener('storage', (e) => {
+  if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('storage', (e) => {
     if (e.key !== DRAW_KEY) return;
     VIEWS.forEach((v) => {
       if (v._dead || !v.chart || !v.symbol || v._applying) return;
