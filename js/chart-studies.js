@@ -592,10 +592,20 @@ VST.chartStudies = (function () {
     },
     {
       id: 'boll', name: 'Dải Bollinger (BB)', short: 'BB', cat: 'band', overlay: true, desc: 'bollinger bands',
-      params: [len(20), num('mult', 'Độ lệch chuẩn', 2, 0.1, 10, 0.1), src()],
+      params: [len(20), num('mult', 'Độ lệch chuẩn', 2, 0.1, 10, 0.1), src(),
+        Object.assign(pick('ma', 'Kiểu đường giữa', 'sma', [{ value: 'sma', label: 'SMA' }, { value: 'ema', label: 'EMA' }, { value: 'rma', label: 'SMMA (RMA)' }, { value: 'wma', label: 'WMA' }, { value: 'vwma', label: 'VWMA' }]), { hideDef: true }),
+        num('offset', 'Dịch sang phải (nến)', 0, 0, 50)],
       plots: [line('upper', 'Trên', '#2196f3'), line('mid', 'Giữa', '#ff6d00'), line('lower', 'Dưới', '#2196f3')],
       fills: [{ a: 'upper', b: 'lower', color: '#2196f3' }],
-      calc: (c, p) => { const b = I().bollinger(source(c, p.src), p.len, p.mult); return { upper: b.upper, mid: b.mid, lower: b.lower }; },
+      calc: (c, p) => {
+        // Như BB của TradingView: đường giữa theo kiểu MA chọn, độ lệch chuẩn của nguồn giá; mặc định SMA, không dịch (như trước).
+        const x = source(c, p.src);
+        if ((p.ma || 'sma') === 'sma' && !p.offset) { const b = I().bollinger(x, p.len, p.mult); return { upper: b.upper, mid: b.mid, lower: b.lower }; }
+        const mid = p.ma === 'ema' ? I().ema(x, p.len) : p.ma === 'rma' ? rma(x, p.len) : p.ma === 'wma' ? I().wma(x, p.len) : p.ma === 'vwma' ? vwma(x, c.volume, p.len) : I().sma(x, p.len);
+        const sd = stdevN(x, p.len);
+        const up = zip(mid, sd, (m, d) => m + p.mult * d), dn = zip(mid, sd, (m, d) => m - p.mult * d);
+        return { upper: shift(up, p.offset), mid: shift(mid, p.offset), lower: shift(dn, p.offset) };
+      },
     },
     {
       id: 'keltner', name: 'Kênh Keltner (KC)', short: 'KC', cat: 'band', overlay: true, desc: 'keltner channel',
@@ -1509,8 +1519,10 @@ VST.chartStudies = (function () {
     const parts = [];
     s.params.forEach((x) => {
       const v = inst.params[x.key];
+      if (v == null) return; // tham số mới thêm, instance cũ chưa có
       if (x.options) {
         if (x.key === 'src' && v === 'close') return;
+        if (x.hideDef && v === x.def) return; // lựa chọn mặc định không ghi vào tên (BB: kiểu đường giữa SMA)
         const o = x.options.find((o) => o.value === v);
         parts.push(o ? o.label : String(v));
       } else if (!(v === 0 && (x.def === 0 || /0 = tắt/.test(x.label)))) {
