@@ -1,5 +1,6 @@
 // Cảnh báo theo mức giá (như cảnh báo giá của TradingView), hàm thuần — không DOM, không mạng.
-// Mỗi cảnh báo: { id, symbol, op, value, note, created, firedAt, firedPrice, until? }. Kích hoạt một lần rồi dừng (bật lại được).
+// Mỗi cảnh báo: { id, symbol, op, value, note, created, firedAt, firedPrice, until?, line? }. Kích hoạt một lần rồi dừng (bật lại được).
+// line (không bắt buộc): { t1, p1, t2, p2 } (ms, giá): cảnh báo theo đường xu hướng vẽ trên biểu đồ, mức = giá của đường tại lúc kiểm tra.
 // until (ms, không bắt buộc): quá thời điểm này cảnh báo hết hạn, không báo nữa (đặt ở tab Cảnh báo, ô "Hết hạn").
 // Giá theo nghìn đồng như bảng giá; kiểm tra trên từng tin giá realtime (trang Cảnh báo đang mở).
 window.VST = window.VST || {};
@@ -31,7 +32,21 @@ VST.priceAlerts = (function () {
       created: Number(a.created) || 0,
       firedAt: Number(a.firedAt) || 0,
       firedPrice: Number(a.firedPrice) || 0,
-    }, a.until > 0 && Number.isFinite(+a.until) ? { until: +a.until } : {});
+    }, a.until > 0 && Number.isFinite(+a.until) ? { until: +a.until } : {}, cleanLine(a.line, a.op) ? { line: cleanLine(a.line, a.op) } : {});
+  }
+  function cleanLine(l, op) {
+    if (!l || typeof l !== 'object' || !BY_ID[op] || BY_ID[op].unit !== 'price') return null;
+    const t1 = Number(l.t1), p1 = Number(l.p1), t2 = Number(l.t2), p2 = Number(l.p2);
+    if (![t1, p1, t2, p2].every(Number.isFinite) || !(p1 > 0) || !(p2 > 0) || t1 === t2) return null;
+    return { t1: t1, p1: p1, t2: t2, p2: p2 };
+  }
+  // Mức giá của cảnh báo tại thời điểm now (ms): cảnh báo theo đường xu hướng thì kéo dài đường tới now; còn lại là value. Hàm thuần.
+  function levelAt(a, now) {
+    const l = a && a.line;
+    if (!l) return a ? a.value : NaN;
+    const t = now == null ? Date.now() : now;
+    const v = l.p1 + (l.p2 - l.p1) * (t - l.t1) / (l.t2 - l.t1);
+    return v > 0 ? v : NaN;
   }
   // Lựa chọn ô "Hết hạn" dùng chung các hộp đặt cảnh báo: [giá trị (số phiên cho untilAfter, '' = không hạn), nhãn].
   const UNTILS = [['', 'Không hết hạn'], ['1', 'Hết phiên hôm nay'], ['5', 'Sau 1 tuần'], ['10', 'Sau 2 tuần'], ['21', 'Sau 1 tháng']];
@@ -57,9 +72,10 @@ VST.priceAlerts = (function () {
   }
 
   // prev: giá khớp trước đó của mã (null nếu chưa có); q: { price, pct }. Cảnh báo đã kích hoạt thì không báo nữa.
-  function check(a, prev, q) {
-    if (!a || a.firedAt || !q || !(q.price > 0) || expired(a)) return false;
-    const p = q.price, v = a.value;
+  function check(a, prev, q, now) {
+    if (!a || a.firedAt || !q || !(q.price > 0) || expired(a, now)) return false;
+    const p = q.price, v = BY_ID[a.op] && BY_ID[a.op].unit === 'price' ? levelAt(a, now) : a.value;
+    if (!Number.isFinite(v)) return false;
     switch (a.op) {
       case 'gte': return p >= v;
       case 'lte': return p <= v;
@@ -76,6 +92,7 @@ VST.priceAlerts = (function () {
   function describe(a) {
     const o = BY_ID[a.op];
     if (!o) return '';
+    if (a.line) return a.symbol + ' ' + o.label + ' đường xu hướng (hiện ' + fmt(levelAt(a) || a.value, 2) + ')';
     return a.symbol + ' ' + o.label.replace(' (%)', '') + ' ' + (o.unit === 'pct' ? fmt(a.value, 2) + '%' : fmt(a.value, 2));
   }
 
@@ -120,7 +137,7 @@ VST.priceAlerts = (function () {
     return a && BY_ID[a.op] && BY_ID[a.op].unit === 'price' && a.value >= 1000 ? Math.round(a.value) / 1000 : null;
   }
 
-  return { OPS: OPS, MAX: MAX, clean: clean, normalize: normalize, check: check, expired: expired, untilAfter: untilAfter, UNTILS: UNTILS, untilText: untilText, untilSelect: untilSelect, describe: describe, inThousands: inThousands, dotDecimal: dotDecimal, dotThousands: dotThousands, parseVn: parseVn, stockValue: stockValue, op: (id) => BY_ID[id] || null };
+  return { OPS: OPS, MAX: MAX, clean: clean, normalize: normalize, check: check, levelAt: levelAt, expired: expired, untilAfter: untilAfter, UNTILS: UNTILS, untilText: untilText, untilSelect: untilSelect, describe: describe, inThousands: inThousands, dotDecimal: dotDecimal, dotThousands: dotThousands, parseVn: parseVn, stockValue: stockValue, op: (id) => BY_ID[id] || null };
 })();
 
 if (typeof module !== 'undefined') module.exports = VST.priceAlerts;

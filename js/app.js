@@ -641,7 +641,7 @@ VST.auth.guard().then(function (ctx) {
         // Chuột phải vào vùng nến: menu đặt nhanh cảnh báo giá tại mức dưới con trỏ.
         onPriceMenu: function (p) { setActive(+el.dataset.i); priceMenu(p); },
         // Nút Cảnh báo trên thanh chỉnh của đường ngang / mốc giá đang chọn.
-        onLineAlert: function (p) { setActive(+el.dataset.i); lineAlert(p.price); },
+        onLineAlert: function (p) { setActive(+el.dataset.i); lineAlert(p.price, p.line); },
         onAlertMove: function (p) { moveAlert(p); },
         // Chuột phải vào trục giá → menu thang log / %: lưu theo ô và cập nhật nút ở thanh dưới.
         // Chia nhiều ô: con trỏ ở một ô thì các ô khác hiện đường dọc cùng thời điểm (như TradingView).
@@ -1061,15 +1061,17 @@ VST.auth.guard().then(function (ctx) {
   }
 
   // Đặt cảnh báo tại mức của đường ngang vẽ trên biểu đồ: trên giá hiện tại → báo khi giá ≥, dưới → báo khi giá ≤.
-  function lineAlert(price) {
+  // line: { t1, p1, t2, p2 } khi đặt từ đường xu hướng → cảnh báo cắt lên / cắt xuống đường đó (mức đi theo đường).
+  function lineAlert(price, line) {
     const sym = cur().symbol, toast = (m) => { if (VST.shell && VST.shell.toast) VST.shell.toast(m); };
     if (!PA || !alertable(sym)) { toast('Mã này chưa đặt được cảnh báo giá.'); return; }
     const r = rt[state.active], last = r && r.lastClose && r.lastClose.symbol === sym ? r.lastClose.c : null;
-    const v = Math.round(price * 100) / 100, op = last != null && v < last ? 'lte' : 'gte';
+    const v = Math.round(price * 100) / 100;
+    const op = line ? (last != null && v < last ? 'down' : 'up') : last != null && v < last ? 'lte' : 'gte';
     const list = readAlerts();
-    const same = list.find((x) => x.symbol === sym && x.op === op && x.value === v && !x.firedAt);
+    const same = list.find((x) => x.symbol === sym && x.op === op && !x.firedAt && (line ? x.line && x.line.t1 === line.t1 && x.line.p1 === line.p1 && x.line.t2 === line.t2 && x.line.p2 === line.p2 : x.value === v && !x.line));
     if (same) { toast('Đã có cảnh báo: ' + PA.describe(same)); return; }
-    const a = PA.clean({ id: sym + '-' + Date.now(), symbol: sym, op: op, value: v, created: Date.now() });
+    const a = PA.clean({ id: sym + '-' + Date.now(), symbol: sym, op: op, value: v, created: Date.now(), line: line || undefined });
     if (!a || list.length >= PA.MAX) { toast('Tối đa ' + PA.MAX + ' cảnh báo giá.'); return; }
     list.unshift(a);
     try { localStorage.setItem(ALERT_KEY, JSON.stringify(list)); } catch (err) { /* bỏ qua */ }
@@ -1224,7 +1226,7 @@ VST.auth.guard().then(function (ctx) {
       if (!r || !r.view || !r.view.setAlertLines) return;
       const sym = state.cells[i].symbol;
       r.view.setAlertLines(all.filter((a) => a.symbol === sym && !a.firedAt && !PA.expired(a) && PA.op(a.op).unit === 'price')
-        .map((a) => ({ id: a.id, price: +a.value, label: 'Báo giá: ' + PA.describe(a).replace(sym + ' ', '') })).concat(holdLines(sym)));
+        .map((a) => ({ id: a.id, price: +a.value, line: a.line || null, label: 'Báo giá: ' + PA.describe(a).replace(sym + ' ', '') })).concat(holdLines(sym)));
       if (r.view.setTradeMarks) r.view.setTradeMarks(VST.journalHolds ? VST.journalHolds.fillsOf(sym) : []);
     });
   }

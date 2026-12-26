@@ -75,6 +75,19 @@ test('inThousands: gõ theo đồng thì đổi ra nghìn đồng, còn lại gi
   eq(A.inThousands(g(25400), null), null); eq(A.inThousands(g(5, 'pctUp'), 0.004), null);
   eq(A.inThousands(g(90000), 25.4), null); // 90 nghìn so với 25,4: không đoán
 });
+test('cảnh báo theo đường xu hướng: mức kéo dài theo thời gian, cắt lên / cắt xuống', function () {
+  const day = 86400000;
+  const a = A.clean({ id: 'x', symbol: 'HPG', op: 'up', value: 25, created: 1, line: { t1: 0, p1: 20, t2: 10 * day, p2: 30 } });
+  eq(!!a.line, true);
+  eq(Math.round(A.levelAt(a, 15 * day) * 100) / 100, 35);
+  eq(A.check(a, 34, { price: 36 }, 15 * day), true);
+  eq(A.check(a, 34, { price: 34.5 }, 15 * day), false);
+  const d = A.clean({ id: 'y', symbol: 'HPG', op: 'down', value: 25, line: { t1: 0, p1: 30, t2: 10 * day, p2: 20 } });
+  eq(A.check(d, 16, { price: 14 }, 15 * day), true);
+  eq(A.clean({ id: 'z', symbol: 'HPG', op: 'up', value: 25, line: { t1: 5, p1: 20, t2: 5, p2: 30 } }).line, undefined);
+  eq(A.clean({ id: 'w', symbol: 'HPG', op: 'pctUp', value: 5, line: { t1: 0, p1: 20, t2: 1, p2: 30 } }).line, undefined);
+  eq(/đường xu hướng/.test(A.describe(a)), true);
+});
 console.log('\n' + pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);
 // Hết hạn: until giữ qua clean, quá hạn thì check không báo; untilAfter bỏ cuối tuần
@@ -88,5 +101,6 @@ if (fail) process.exit(1);
   if (!a.until || !PA2.expired(a) || PA2.check(a, 29, { price: 31 })) throw new Error('hết hạn vẫn báo');
   const b = PA2.clean({ symbol: 'HPG', op: 'gte', value: 30, until: Date.now() + 86400000 });
   if (!PA2.check(b, 29, { price: 31 }) || 'until' in PA2.clean({ symbol: 'HPG', op: 'gte', value: 30 })) throw new Error('còn hạn / không hạn');
+
   console.log('price-alerts until ok');
 }
