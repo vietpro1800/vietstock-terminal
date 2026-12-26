@@ -2513,7 +2513,7 @@ window.VST = window.VST || {};
       bar.setAttribute('aria-label', 'Phát lại nến');
       bar.innerHTML =
         '<span class="rpl-title">Phát lại</span>' +
-        '<button type="button" data-rpl="pick" title="Chọn nến bắt đầu: nhấn vào nến trên biểu đồ">Chọn nến</button>' +
+        '<button type="button" data-rpl="pick" title="Chọn nến bắt đầu: nhấn vào nến trên biểu đồ">Chọn<span class="rpl-long"> nến</span></button>' +
         '<button type="button" data-rpl="back" title="Lùi 1 nến">⏮</button>' +
         '<button type="button" data-rpl="play" title="Chạy / tạm dừng"></button>' +
         '<button type="button" data-rpl="fwd" title="Tiến 1 nến">⏭</button>' +
@@ -2556,7 +2556,7 @@ window.VST = window.VST || {};
       pos.max = String(r.full.length - 1);
       pos.value = String(r.idx);
       const t = r.full[r.idx] && r.full[r.idx].timestamp;
-      bar.querySelector('.rpl-date').textContent = r.picking ? 'Nhấn vào nến để bắt đầu' : t ? this._fmtReplayTime(t) : '';
+      bar.querySelector('.rpl-date').textContent = r.picking ? 'Chọn nến bắt đầu' : t ? this._fmtReplayTime(t) : '';
       bar.querySelector('[data-rpl="pick"]').classList.toggle('active', !!r.picking);
       bar.querySelector('[data-rpl="fwd"]').disabled = r.idx >= r.full.length - 1;
       bar.querySelector('[data-rpl="back"]').disabled = r.idx <= 1;
