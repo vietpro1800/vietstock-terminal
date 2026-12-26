@@ -910,6 +910,41 @@ window.VST = window.VST || {};
             paddingLeft: 4, paddingRight: 4, paddingTop: 3, paddingBottom: 3, borderRadius: 2, borderSize: 0, borderColor: 'transparent' } }];
       },
     });
+    // Kiểu biểu đồ "Đường cơ sở" (Baseline của TradingView): đường giá đóng cửa, phần trên mức cơ sở tô màu tăng, phần dưới tô màu giảm.
+    // Mức cơ sở = giữa giá cao nhất và thấp nhất (đóng cửa) của vùng đang xem. Nến gốc được ẩn (kiểu vùng trong suốt) trong _styles().
+    KC.registerIndicator({
+      name: 'VST_BASELINE', shortName: '', series: 'price', precision: 2, calcParams: [], figures: [],
+      calc: (list) => list.map(() => ({})),
+      createTooltipDataSource: () => ({ name: '', calcParamsText: '', features: [], legends: [] }),
+      draw: (p) => {
+        const list = p.chart.getDataList(), vr = p.chart.getVisibleRange();
+        if (!list.length || !vr) return true;
+        const a = Math.max(0, Math.floor(vr.from) - 1), b = Math.min(list.length - 1, Math.ceil(vr.to) + 1);
+        let hi = -Infinity, lo = Infinity;
+        for (let i = Math.max(0, Math.floor(vr.from)); i <= Math.min(list.length - 1, Math.ceil(vr.to) - 1); i++) { hi = Math.max(hi, list[i].close); lo = Math.min(lo, list[i].close); }
+        if (!Number.isFinite(hi)) return true;
+        const by = p.yAxis.convertToPixel((hi + lo) / 2), W = p.bounding.width, ctx = p.ctx;
+        const pts = [];
+        for (let i = a; i <= b; i++) pts.push([p.xAxis.convertToPixel(i), p.yAxis.convertToPixel(list[i].close)]);
+        if (pts.length < 2) return true;
+        const side = (clipY0, clipY1, col) => {
+          ctx.save();
+          ctx.beginPath(); ctx.rect(0, clipY0, W, clipY1 - clipY0); ctx.clip();
+          ctx.beginPath(); ctx.moveTo(pts[0][0], by);
+          pts.forEach((q) => ctx.lineTo(q[0], q[1]));
+          ctx.lineTo(pts[pts.length - 1][0], by); ctx.closePath();
+          ctx.fillStyle = alpha(col, '30'); ctx.fill();
+          ctx.beginPath(); pts.forEach((q, k) => (k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])));
+          ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke();
+          ctx.restore();
+        };
+        side(0, by, C.up || '#22c55e');
+        side(by, p.bounding.height, C.down || '#ef4444');
+        ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = alpha(C.dim || '#888888', 'aa'); ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(0, by + 0.5); ctx.lineTo(W, by + 0.5); ctx.stroke(); ctx.restore();
+        return true;
+      },
+    });
     // So sánh mã khác: một chỉ báo trên khung giá, tối đa CMP_MAX đường (extendData.series = [{ symbol, bars }]).
     KC.registerIndicator({
       name: 'VST_CMP', shortName: 'So sánh', series: 'price', precision: 2, calcParams: [],
@@ -1418,9 +1453,10 @@ window.VST = window.VST || {};
       const base = chartStyles(this.opts.valueMarks);
       const st = this._look && LK() ? deepMerge(base, LK().styles(this._look, C, this.opts.valueMarks)) : base;
       // Kiểu "Đường": vẽ bằng kiểu vùng của thư viện nhưng nền trong suốt, nét mảnh như đường giá đóng cửa của TradingView.
-      if (this.chartType === 'line' && st.candle && st.candle.area) {
+      if ((this.chartType === 'line' || this.chartType === 'baseline') && st.candle && st.candle.area) {
         st.candle.area.backgroundColor = [{ offset: 0, color: 'rgba(0,0,0,0)' }, { offset: 1, color: 'rgba(0,0,0,0)' }];
         st.candle.area.lineSize = 2;
+        if (this.chartType === 'baseline') { st.candle.area.lineColor = 'rgba(0,0,0,0)'; if (st.candle.area.point) st.candle.area.point = Object.assign({}, st.candle.area.point, { show: false }); }
       }
       return st;
     }
@@ -2306,12 +2342,15 @@ window.VST = window.VST || {};
 
     // Kiểu biểu đồ: candle_solid (nến đặc), candle_stroke (nến rỗng), ohlc (thanh), area (vùng), line (đường giá đóng cửa), heikin_ashi.
     setChartType(type) {
-      const types = ['candle_solid', 'candle_stroke', 'candle_up_stroke', 'ohlc', 'area', 'line', 'heikin_ashi'];
+      const types = ['candle_solid', 'candle_stroke', 'candle_up_stroke', 'ohlc', 'area', 'line', 'baseline', 'heikin_ashi'];
       if (types.indexOf(type) < 0) type = 'candle_solid';
-      const wasHa = this.chartType === 'heikin_ashi', wasLine = this.chartType === 'line';
+      const wasHa = this.chartType === 'heikin_ashi', prev = this.chartType;
       this.chartType = type;
-      if (wasLine !== (type === 'line')) this.chart.setStyles({ candle: { area: this._styles().candle.area } });
-      this.chart.setStyles({ candle: { type: type === 'heikin_ashi' ? 'candle_solid' : type === 'line' ? 'area' : type } });
+      if (prev !== type) this.chart.setStyles({ candle: { area: this._styles().candle.area } });
+      this.chart.setStyles({ candle: { type: type === 'heikin_ashi' ? 'candle_solid' : type === 'line' || type === 'baseline' ? 'area' : type } });
+      const hasBase = this.chart.getIndicators({ id: 'vst_baseline' }).length > 0;
+      if (type === 'baseline' && !hasBase) this.chart.createIndicator({ name: 'VST_BASELINE', id: 'vst_baseline', paneId: CANDLE_PANE }, true);
+      if (type !== 'baseline' && hasBase) this.chart.removeIndicator({ id: 'vst_baseline' });
       if (wasHa !== (type === 'heikin_ashi') && this._raw.length) {
         this._pending = this._view(this._raw);
         this.chart.resetData();
