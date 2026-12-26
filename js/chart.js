@@ -222,6 +222,11 @@ window.VST = window.VST || {};
     vst_vis_off: 'M1 6.5L4 3.5L9 3.5L12 6.5L9 9.5L4 9.5Z M2 11L11 2',
     vst_set: 'M1 3L12 3M1 6.5L12 6.5M1 10L12 10M4 1.5L4 4.5M9 5L9 8M6 8.5L6 11.5',
     vst_del: 'M2.5 2.5L10.5 10.5M10.5 2.5L2.5 10.5',
+    // Khung chỉ báo riêng (như TradingView): chuyển lên, chuyển xuống, phóng to hết biểu đồ / thu lại.
+    vst_up: 'M6.5 11L6.5 2M2.5 6L6.5 2L10.5 6',
+    vst_down: 'M6.5 2L6.5 11M2.5 7L6.5 11L10.5 7',
+    vst_max: 'M1.5 4.5L1.5 1.5L4.5 1.5M8.5 1.5L11.5 1.5L11.5 4.5M11.5 8.5L11.5 11.5L8.5 11.5M4.5 11.5L1.5 11.5L1.5 8.5',
+    vst_min: 'M4.5 1.5L4.5 4.5L1.5 4.5M8.5 1.5L8.5 4.5L11.5 4.5M8.5 11.5L8.5 8.5L11.5 8.5M4.5 11.5L4.5 8.5L1.5 8.5',
   };
 
   // decimals: số chữ số thập phân (mặc định 2; tỷ giá cần 4).
@@ -323,10 +328,27 @@ window.VST = window.VST || {};
       content: { path: path, style: 'stroke', lineWidth: 1.2 },
     };
   }
-  let FEATURES_ON = [], FEATURES_OFF = [];
+  let FEATURES_ON = [], FEATURES_OFF = [], FEATURE_PANE = {};
   function buildFeatures() {
     FEATURES_ON = [featureStyle('vst_vis', FEATURE_PATHS.vst_vis), featureStyle('vst_set', FEATURE_PATHS.vst_set), featureStyle('vst_del', FEATURE_PATHS.vst_del)];
     FEATURES_OFF = [featureStyle('vst_vis', FEATURE_PATHS.vst_vis_off), featureStyle('vst_set', FEATURE_PATHS.vst_set), featureStyle('vst_del', FEATURE_PATHS.vst_del)];
+    FEATURE_PANE = {
+      up: featureStyle('vst_up', FEATURE_PATHS.vst_up), down: featureStyle('vst_down', FEATURE_PATHS.vst_down),
+      max: featureStyle('vst_max', FEATURE_PATHS.vst_max), min: featureStyle('vst_max', FEATURE_PATHS.vst_min),
+    };
+    FEATURE_PANE.max.marginLeft = FEATURE_PANE.up.marginLeft = 12; // tách nhóm nút khung khỏi nhóm nút chỉ báo
+  }
+  // Nút của chỉ báo theo trạng thái (ẩn / hiện) và vị trí khung riêng (extendData.pane = { up, down, max }).
+  function featuresOf(ind) {
+    const base = ind.visible ? FEATURES_ON : FEATURES_OFF;
+    const pn = ind.extendData && ind.extendData.pane;
+    if (!pn) return base;
+    const extra = [];
+    if (pn.up) extra.push(FEATURE_PANE.up);
+    if (pn.down) extra.push(FEATURE_PANE.down);
+    extra.push(pn.max ? FEATURE_PANE.min : FEATURE_PANE.max);
+    if (!pn.up && extra[0]) extra[0] = Object.assign({}, extra[0], { marginLeft: 12 });
+    return base.concat(extra);
   }
   buildFeatures();
 
@@ -810,7 +832,7 @@ window.VST = window.VST || {};
         createTooltipDataSource: (p) => ({
           name: (p.indicator.extendData && p.indicator.extendData.label) || p.indicator.shortName,
           calcParamsText: '',
-          features: p.indicator.visible ? FEATURES_ON : FEATURES_OFF,
+          features: featuresOf(p.indicator),
         }),
       });
     });
@@ -1655,7 +1677,17 @@ window.VST = window.VST || {};
       if (this._look && this._look.scales && this._look.scales.lastLabel === false) return '';
       const per = periodOf(this.tf);
       const span = (per.type === 'hour' ? 3600000 : 60000) * per.span;
-      const left = p.data.timestamp + span - Date.now();
+      let end = p.data.timestamp + span;
+      // Cổ phiếu / phái sinh Việt Nam: nến chạm giờ nghỉ (11:30, 14:45) thì đếm tới lúc nghỉ, không tới hết khung.
+      const sym = String(this.symbol || '').toUpperCase();
+      if ((VST.universe && VST.universe.info && VST.universe.info[sym]) || /^(VN30F|41I1)/.test(sym)) {
+        const day = p.data.timestamp - ((p.data.timestamp + VN_OFFSET * 1000) % 86400000);
+        [[9 * 60, 11 * 60 + 30], [13 * 60, 14 * 60 + 45]].forEach((ss) => {
+          const a = day + ss[0] * 60000, b = day + ss[1] * 60000;
+          if (p.data.timestamp >= a && p.data.timestamp < b) end = Math.min(end, b);
+        });
+      }
+      const left = end - Date.now();
       if (!(left > 0 && left <= span)) return '';
       const t = Math.ceil(left / 1000), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60;
       const two = (n) => (n < 10 ? '0' : '') + n;
@@ -1727,13 +1759,13 @@ window.VST = window.VST || {};
       const yd = this.chart.getDom(CANDLE_PANE, 'yAxis'), md = this.chart.getDom(CANDLE_PANE, 'main');
       if (!yd || !md) { a.hidden = g.hidden = true; return; }
       const hb = host.getBoundingClientRect(), yr = yd.getBoundingClientRect(), mr = md.getBoundingClientRect();
-      a.hidden = !this._yManual() || yr.width < 20;
+      a.hidden = !this._yManual() || yr.width < 20 || !!this._maxPane;
       if (!a.hidden) {
         a.style.left = Math.round(yr.left - hb.left + (yr.width - 22) / 2) + 'px';
         a.style.top = Math.round(yr.bottom - hb.top - 26) + 'px';
       }
       const n = this.chart.getDataList().length, vr = this.chart.getVisibleRange();
-      g.hidden = !(n && vr && vr.realTo < n - 1) || !!this._replay;
+      g.hidden = !(n && vr && vr.realTo < n - 1) || !!this._replay || !!this._maxPane;
       if (!g.hidden) {
         g.style.left = Math.round(mr.right - hb.left - 34) + 'px';
         g.style.top = Math.round(mr.bottom - hb.top - 32) + 'px';
@@ -2188,6 +2220,7 @@ window.VST = window.VST || {};
         if (!inCandle) ch.setPaneOptions({ id: paneOf(x.uid), order: order++ });
       });
       this.studies = next;
+      this._paneFlags();
       const volOn = next.some((x) => x.id === 'vol');
       if (volOn !== this._volOn) {
         this._volOn = volOn;
@@ -2326,6 +2359,51 @@ window.VST = window.VST || {};
       if (id === 'vst_vis') this.updateStudy(uid, { hidden: !x.hidden });
       else if (id === 'vst_set') this.openStudySettings(uid);
       else if (id === 'vst_del') this.removeStudy(uid);
+      else if (id === 'vst_up') this.moveStudy(uid, -1);
+      else if (id === 'vst_down') this.moveStudy(uid, 1);
+      else if (id === 'vst_max') this.toggleMaxPane(uid);
+    }
+
+    // Đổi chỗ khung chỉ báo riêng với khung liền trên (dir -1) / liền dưới (dir 1), như nút mũi tên của TradingView.
+    moveStudy(uid, dir) {
+      const subs = this._subStudies().map((x) => x.uid);
+      const i = subs.indexOf(uid), j = i + dir;
+      if (i < 0 || j < 0 || j >= subs.length) return;
+      const list = this.studies.slice();
+      const a = list.findIndex((x) => x.uid === uid), b = list.findIndex((x) => x.uid === subs[j]);
+      const t = list[a]; list[a] = list[b]; list[b] = t;
+      this._commitStudies(list);
+    }
+
+    // Phóng một khung chỉ báo ra cả biểu đồ (ẩn khung giá và khung khác) / thu lại, như "Maximize pane" của TradingView. Không lưu.
+    toggleMaxPane(uid) {
+      const id = paneOf(uid);
+      const prev = this._maxPane;
+      if (prev) { try { this.chart.setPaneOptions({ id: prev, state: 'normal' }); } catch (e) { /* khung đã bỏ */ } }
+      this._maxPane = prev === id ? null : id;
+      if (this._maxPane) this.chart.setPaneOptions({ id: id, state: 'maximize' });
+      const host = this.els.main.parentElement;
+      if (host) host.classList.toggle('cs-maxed', !!this._maxPane);
+      this._paneFlags();
+      this._queueCorner();
+    }
+
+    // Ghi vị trí từng khung chỉ báo riêng vào extendData để chú thích hiện đúng nút lên / xuống / phóng to.
+    _paneFlags() {
+      const subs = this._subStudies();
+      if (this._maxPane && !subs.some((x) => paneOf(x.uid) === this._maxPane)) {
+        this._maxPane = null;
+        const host = this.els.main.parentElement;
+        if (host) host.classList.remove('cs-maxed');
+      }
+      subs.forEach((x, i) => {
+        const ind = this.chart.getIndicators({ id: indId(x.uid) })[0];
+        if (!ind) return;
+        const pane = { up: i > 0, down: i < subs.length - 1, max: this._maxPane === paneOf(x.uid) };
+        const cur = ind.extendData && ind.extendData.pane;
+        if (cur && cur.up === pane.up && cur.down === pane.down && cur.max === pane.max) return;
+        this.chart.overrideIndicator({ id: indId(x.uid), extendData: Object.assign({}, ind.extendData, { pane: pane }) });
+      });
     }
 
     // Ô chọn chỉ báo: tìm theo tên (không cần dấu), lọc theo nhóm, danh sách đang dùng.
