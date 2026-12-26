@@ -310,7 +310,7 @@ VST.auth.guard().then(function (ctx) {
         loadCrypto: () => source.global.cryptoList(),
       });
       // Tên công ty để tìm mã theo tên ("hoa phat" → HPG): tải nền một lần / 7 ngày.
-      if (VST.companyNames && ss) VST.companyNames.load().then(() => { ss.refresh(); renderActive(); }).catch(() => {});
+      if (VST.companyNames && ss) VST.companyNames.load().then(() => { ss.refresh(); renderActive(); rt.forEach((r, i) => renderCellHead(i)); }).catch(() => {});
     }
     $('symbol-form').addEventListener('submit', function (e) {
       e.preventDefault();
@@ -675,7 +675,9 @@ VST.auth.guard().then(function (ctx) {
     if (!r) return;
     const asset = assetOf(c.symbol), deriv = derivatives[c.symbol] || null;
     r.el.querySelector('.fa-c-sym').textContent = shown(c.symbol);
-    r.el.querySelector('.fa-name').textContent = asset ? asset.name : deriv ? deriv.name : '';
+    // Như dòng tiêu đề của TradingView: kèm tên công ty (cổ phiếu VN, khi danh sách tên đã tải).
+    const cn = (VST.companyNames && VST.companyNames.get(c.symbol)) || '';
+    r.el.querySelector('.fa-name').textContent = asset ? asset.name : deriv ? deriv.name : cn.replace(/^(Công ty Cổ phần|CTCP)\s+/i, '');
     r.el.querySelector('.fa-c-tf').textContent = cfg.timeframes[c.tfKey].label;
   }
 
