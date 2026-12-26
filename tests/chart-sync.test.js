@@ -117,4 +117,40 @@ async function io() {
   assert.strictEqual(srv.db.FPT, undefined);
   n++; console.log('✓ vào ra: lần đầu đưa lên + gộp, ghi lệch thì gộp lại, xóa hết thì xóa dòng');
 }
-io().then(() => console.log(n + ' bài kiểm thử đạt.'), (e) => { console.error(e); process.exit(1); });
+// Mất mạng lúc mở trang (lần tải về đầu hỏng) rồi trình duyệt trước đó thuộc tài khoản khác: không đẩy hình của người đó lên;
+// có mạng lại thì tải về trước, hình vẽ lúc mất mạng vẫn được đưa lên.
+async function offline() {
+  const store = {};
+  globalThis.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
+  delete require.cache[require.resolve('../js/chart-sync.js')];
+  const CS2 = require('../js/chart-sync.js');
+  const srv = fakeServer({ VNM: { items: [A], updated_at: 't1' } });
+  let down = true;
+  const from = srv.client.from;
+  srv.client.from = function () { if (down) throw new Error('Failed to fetch'); return from(); };
+  globalThis.VST.auth = { client: srv.client };
+  localStorage.setItem('vst.drawings.v1', JSON.stringify({ FPT: [B] }));
+  localStorage.setItem('vst.drawings.sync.v1', JSON.stringify({ user: 'u0', base: { FPT: 't0' }, dirty: {} }));
+  await CS2.start();
+  const all = JSON.parse(store['vst.drawings.v1']); all.FPT = [B, C]; localStorage.setItem('vst.drawings.v1', JSON.stringify(all));
+  down = false; // có mạng lại rồi mới vẽ: lần gửi phải đợi tải về trước
+  CS2.touch('FPT');
+  await CS2.flush();
+  await CS2.pull();
+  assert.strictEqual(srv.db.FPT, undefined, 'hình của tài khoản trước không lên tài khoản này');
+  assert.deepStrictEqual(JSON.parse(store['vst.drawings.v1']), { VNM: [A] });
+  assert.strictEqual(JSON.parse(store['vst.drawings.sync.v1']).user, 'u1');
+  // Cùng tài khoản, mất mạng lúc mở trang, vẽ lúc mất mạng: có mạng lại thì đưa lên.
+  delete require.cache[require.resolve('../js/chart-sync.js')];
+  const CS3 = require('../js/chart-sync.js');
+  down = true;
+  await CS3.start();
+  const all3 = JSON.parse(store['vst.drawings.v1']); all3.HPG = [C]; localStorage.setItem('vst.drawings.v1', JSON.stringify(all3));
+  CS3.touch('HPG');
+  down = false;
+  await CS3.flush();
+  await CS3.pull();
+  assert.deepStrictEqual(srv.db.HPG.items, [C]);
+  n++; console.log('✓ vào ra: mất mạng lúc mở trang, đổi tài khoản');
+}
+io().then(offline).then(() => console.log(n + ' bài kiểm thử đạt.'), (e) => { console.error(e); process.exit(1); });
