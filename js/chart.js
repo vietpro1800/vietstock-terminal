@@ -1708,6 +1708,7 @@ window.VST = window.VST || {};
       this._cdOn = null; // áp lại đồng hồ đếm ngược (setStyles ở trên có thể ghi đè; có thể vừa tắt / bật trong cài đặt)
       this._applyCountdown();
       this._applyCursor();
+      this._applyAxisSide();
       this._updateLegend(null);
     }
 
@@ -2590,7 +2591,21 @@ window.VST = window.VST || {};
       const n = ['normal', 'logarithm', 'percentage'].indexOf(name) >= 0 ? name : 'normal';
       this._scale = n;
       // Chỉ trục giá (không đụng trục khối lượng cùng khung). Đổi thang tạo lại trục → đặt lại khoảng trống.
-      this.chart.overrideYAxis({ paneId: CANDLE_PANE, id: this._priceAxisId(), name: n, reverse: !!this._reverse, gap: this._volOn ? PRICE_GAP_VOL : PRICE_GAP });
+      this.chart.overrideYAxis({ paneId: CANDLE_PANE, id: this._priceAxisId(), name: n, reverse: !!this._reverse, gap: this._volOn ? PRICE_GAP_VOL : PRICE_GAP, position: this._axisSide() });
+    }
+
+    // Trục giá bên trái hay phải (Cài đặt › Thang đo › "Trục giá bên trái", như "Vị trí thang" của TradingView): mọi khung.
+    _axisSide() { return this._look && this._look.scales && this._look.scales.axisLeft ? 'left' : 'right'; }
+    _applyAxisSide() {
+      if (!this.chart || this._dead) return;
+      const pos = this._axisSide();
+      const panes = [CANDLE_PANE].concat(this._subStudies().map((x) => paneOf(x.uid)));
+      panes.forEach((pid) => {
+        let axes = [];
+        try { axes = this.chart.getYAxes({ paneId: pid }) || []; } catch (e) { axes = []; }
+        axes.forEach((ax) => { if (ax.id !== VOL_AXIS && ax.position !== pos) this.chart.overrideYAxis({ paneId: pid, id: ax.id, position: pos }); });
+      });
+      this._queueCorner && this._queueCorner();
     }
 
     _priceAxisId() {
@@ -2975,6 +2990,7 @@ window.VST = window.VST || {};
       });
       this.studies = next;
       this._paneFlags();
+      if (this._axisSide() === 'left') this._applyAxisSide(); // khung chỉ báo mới tạo cũng để trục bên trái
       const volOn = next.some((x) => x.id === 'vol');
       if (volOn !== this._volOn) {
         this._volOn = volOn;
