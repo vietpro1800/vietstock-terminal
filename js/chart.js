@@ -1244,7 +1244,26 @@ window.VST = window.VST || {};
         unsubscribeBar: () => { this._push = null; },
       });
       this.chart.setOffsetRightDistance(this._look ? this._look.scales.rightGap : 12);
-      this.chart.subscribeAction('onCrosshairChange', (c) => { this._cross = c; this._updateLegend(c); });
+      // KLineChart 10.0.3 chỉ gửi { x, y, paneId } (không kèm nến): tự tìm nến dưới con trỏ để dòng OHLC phía trên hiện nến đang trỏ
+      // như TradingView. Con trỏ rời biểu đồ thì thư viện không báo → nghe mouseleave để trả về nến cuối.
+      this.chart.subscribeAction('onCrosshairChange', (c) => {
+        const list = this.chart.getDataList();
+        if (c && Number.isFinite(c.x) && list.length) {
+          let i = -1;
+          try { const p = this.chart.convertFromPixel([{ x: c.x }], { paneId: c.paneId || CANDLE_PANE })[0]; i = p ? p.dataIndex : -1; } catch (e) { i = -1; }
+          if (Number.isFinite(i)) { i = Math.max(0, Math.min(list.length - 1, i)); c = Object.assign({}, c, { dataIndex: i, kLineData: list[i] }); }
+        }
+        this._cross = c;
+        this._updateLegend(c);
+        // Chia nhiều ô: báo thời điểm dưới con trỏ để các ô khác hiện đường dọc cùng lúc (như TradingView). Không báo khi do ô khác đặt.
+        if (this.opts.onCrosshair) this.opts.onCrosshair(c && c.kLineData && Number.isFinite(c.kLineData.timestamp) ? c.kLineData.timestamp : null);
+      });
+      els.main.addEventListener('mouseleave', () => {
+        if (this._dead) return;
+        this._cross = null;
+        this._updateLegend(null);
+        if (this.opts.onCrosshair) this.opts.onCrosshair(null);
+      });
       // Chuột phải trong vùng nến (opts.onPriceMenu): báo mức giá dưới con trỏ để đặt nhanh cảnh báo giá (như TradingView).
       if (this.opts.onPriceMenu && !this._ctxBound) {
         this._ctxBound = true;
@@ -1692,6 +1711,28 @@ window.VST = window.VST || {};
       const t = Math.ceil(left / 1000), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60;
       const two = (n) => (n < 10 ? '0' : '') + n;
       return (h ? h + ':' + two(m) : two(m)) + ':' + two(sec);
+    }
+
+    // Hiện đường dọc của con trỏ tại thời điểm ts (ms) do ô khác báo; null = ẩn. Không phát lại sự kiện (không lặp giữa các ô).
+    showCrosshairAt(ts) {
+      if (!this.chart || this._dead) return;
+      let cross = null;
+      if (ts != null && this.chart.getDataList().length) {
+        let x = NaN;
+        try { x = this.chart.convertToPixel([{ timestamp: ts }], { paneId: CANDLE_PANE })[0].x; } catch (e) { x = NaN; }
+        const size = this.chart.getSize(CANDLE_PANE, 'main');
+        if (Number.isFinite(x) && size && x >= 0 && x <= size.width) cross = { x: x, y: -10000, paneId: CANDLE_PANE };
+      }
+      try { this.chart.executeAction('onCrosshairChange', cross); } catch (e) { /* phiên bản thư viện khác */ }
+      const i = cross ? this._indexAt(ts) : -1;
+      this._updateLegend(i >= 0 ? { kLineData: this.chart.getDataList()[i], dataIndex: i } : null);
+    }
+
+    _indexAt(ts) {
+      const list = this.chart.getDataList();
+      let lo = 0, hi = list.length - 1;
+      while (lo < hi) { const m = (lo + hi + 1) >> 1; if (list[m].timestamp <= ts) lo = m; else hi = m - 1; }
+      return lo;
     }
 
     // Thang giá tự động lại cho mọi khung (như nút A / nhấn đúp trục giá của TradingView). Dùng phần nội bộ KLineChart 10.0.3.
