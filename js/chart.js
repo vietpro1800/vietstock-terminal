@@ -1103,7 +1103,8 @@ window.VST = window.VST || {};
       } };
     }
     if (d.lock) out.lock = true;
-    if (d.vis === 'intra' || d.vis === 'day') out.vis = d.vis; // chỉ hiện ở khung phút / giờ, hoặc ở khung ngày trở lên
+    if (d.vis === 'intra' || d.vis === 'day') out.vis = d.vis;
+    if (d.hide === true) out.hide = true; // ẩn riêng hình này (Danh sách hình vẽ), lưu lại như TradingView // chỉ hiện ở khung phút / giờ, hoặc ở khung ngày trở lên
     const tool = TOOLS[d.name];
     const ed = d.extendData;
     if (AUTO_TOOLS[d.name]) {
@@ -1285,6 +1286,7 @@ window.VST = window.VST || {};
       this._selected = null;
       this._drawing = null; // { id, name } khi đang vẽ dở
       this._hidden = false;
+      this._hide = {}; // id hình vẽ → true: ẩn riêng hình đó
       this._vis = {}; // id hình vẽ → 'intra' | 'day': chỉ hiện ở nhóm khung đó (như "Hiển thị" theo khung của TradingView)
       this._applying = false;
       this._history = { stack: [], index: -1 };
@@ -2958,7 +2960,13 @@ window.VST = window.VST || {};
           const o = id ? this.chart.getOverlays({ id: id })[0] : null;
           switch (b.dataset.act) {
             case 'close': d.close(); return;
-            case 'vis': if (o) this.chart.overrideOverlay({ id: id, visible: o.visible === false }); break;
+            case 'vis':
+              if (o) {
+                if (this._hide[id]) delete this._hide[id]; else this._hide[id] = true;
+                this.chart.overrideOverlay({ id: id, visible: !this._hidden && !this._hide[id] && this._visOk(this._vis[id]) });
+                this._saveDrawings();
+              }
+              break;
             case 'lock': if (o) { this.chart.overrideOverlay({ id: id, lock: !o.lock }); this._saveDrawings(); } break;
             case 'del':
               if (o) { this.chart.removeOverlay({ id: id }); if (this._selected === id) this._selected = null; this._saveDrawings(); }
@@ -2972,7 +2980,7 @@ window.VST = window.VST || {};
       }
       const d = this._tree;
       const all = this.chart.getOverlays({ groupId: DRAW_GROUP }).filter((o) => !this._drawing || o.id !== this._drawing.id);
-      const rows = drawingRows(all);
+      const rows = drawingRows(all).map((r) => Object.assign(r, { visible: !this._hide[r.id] }));
       const when = (ts) => ts == null ? '' : fmtTime(ts / 1000, this.tf, this._tzOff(ts));
       const locked = all.length > 0 && all.every((o) => o.lock);
       d.innerHTML =
@@ -3186,29 +3194,31 @@ window.VST = window.VST || {};
     _mk(d) {
       const id = this.chart.createOverlay(this._overlay(d));
       if (id && d && d.vis) this._vis[id] = d.vis;
+      if (id && d && d.hide) this._hide[id] = true;
       return id;
     }
     // Đổi khung / bật lại "Ẩn tất cả": áp lại hiển thị của các hình chỉ hiện ở một nhóm khung.
     _applyVis() {
-      Object.keys(this._vis || {}).forEach((id) => {
-        if (!this.chart.getOverlays({ id: id }).length) { delete this._vis[id]; return; }
-        this.chart.overrideOverlay({ id: id, visible: !this._hidden && this._visOk(this._vis[id]) });
+      const ids = Object.keys(Object.assign({}, this._vis || {}, this._hide || {}));
+      ids.forEach((id) => {
+        if (!this.chart.getOverlays({ id: id }).length) { delete this._vis[id]; delete this._hide[id]; return; }
+        this.chart.overrideOverlay({ id: id, visible: !this._hidden && !this._hide[id] && this._visOk(this._vis[id]) });
       });
     }
     _setVis(id, v) {
       if (v) this._vis[id] = v; else delete this._vis[id];
-      this._applyVis();
+      this.chart.overrideOverlay({ id: id, visible: !this._hidden && !this._hide[id] && this._visOk(this._vis[id]) });
       this._saveDrawings();
     }
 
     _overlay(o) {
       const save = () => setTimeout(() => this._saveDrawings(), 0);
-      const vis = o && o.vis;
-      if (o && 'vis' in o) { o = Object.assign({}, o); delete o.vis; }
+      const vis = o && o.vis, hide = !!(o && o.hide);
+      if (o && ('vis' in o || 'hide' in o)) { o = Object.assign({}, o); delete o.vis; delete o.hide; }
       return Object.assign({
         groupId: DRAW_GROUP,
         mode: this._toolPrefs.magnet,
-        visible: !this._hidden && this._visOk(vis),
+        visible: !this._hidden && !hide && this._visOk(vis),
         onDrawEnd: (e) => {
           const name = e.overlay.name;
           this._drawing = null;
@@ -4413,6 +4423,7 @@ window.VST = window.VST || {};
       if (o.styles && o.styles.line) d.styles = { line: this._lineOf(o) };
       if (o.lock) d.lock = true;
       if (this._vis && this._vis[o.id]) d.vis = this._vis[o.id];
+      if (this._hide && this._hide[o.id]) d.hide = true;
       const t = toolOf(o.name);
       if (o.extendData != null && ((t && t.text) || AUTO_TOOLS[o.name] || (typeof o.extendData === 'object' && o.extendData.src))) d.extendData = o.extendData;
       return d;
@@ -4472,9 +4483,14 @@ window.VST = window.VST || {};
       this.chart.removeOverlay({ groupId: DRAW_GROUP });
       const clean = list.map(cleanDrawing).filter(Boolean);
       this._vis = {};
+      this._hide = {};
       if (clean.length) {
         const ids = this.chart.createOverlay(clean.map((d) => this._overlay(d)));
-        (Array.isArray(ids) ? ids : [ids]).forEach((id, i) => { if (id && clean[i] && clean[i].vis) this._vis[id] = clean[i].vis; });
+        (Array.isArray(ids) ? ids : [ids]).forEach((id, i) => {
+          if (!id || !clean[i]) return;
+          if (clean[i].vis) this._vis[id] = clean[i].vis;
+          if (clean[i].hide) this._hide[id] = true;
+        });
       }
       setTimeout(() => { this._applying = false; this._renderTools(); }, 0);
     }
