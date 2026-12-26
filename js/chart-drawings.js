@@ -1158,6 +1158,12 @@ VST.chartDraw = (function () {
       return [lineFig(seg(c, { x: c.x, y: top }), o, { style: 'solid' }), { type: 'circle', attrs: { x: c.x, y: c.y, r: 3 }, styles: { style: 'fill', color: col } },
         text(c.x, top, textOf(o, 'Mốc'), '#ffffff', { event: true, bg: tint(col, 'dd'), align: 'center', baseline: 'bottom', pad: 6, weight: '600' })];
     }),
+    markerOverlay('vstComment', function (c, o) {
+      // Bình luận (như "Comment" của TradingView): bong bóng chữ có đuôi chỉ vào điểm chạm.
+      const col = colorOf(o), bg = tint(col, 'dd');
+      return [{ type: 'polygon', ignoreEvent: true, attrs: { coordinates: [{ x: c.x, y: c.y }, { x: c.x + 2, y: c.y - 12 }, { x: c.x + 13, y: c.y - 12 }] }, styles: { style: 'fill', color: bg } },
+        text(c.x - 2, c.y - 11, textOf(o, 'Bình luận'), '#ffffff', { event: true, bg: bg, baseline: 'bottom', pad: 8, size: 12 })];
+    }),
     markerOverlay('vstPin', function (c, o) {
       // Ghim (như "Pin" của TradingView): đầu ghim tròn có kim, chữ (nếu có) trong bong bóng phía trên.
       const col = colorOf(o), r = 7, cy = c.y - 16;
