@@ -147,8 +147,35 @@
       note: 'Đo trên giá vàng tham chiếu hằng ngày 1991 đến 12/2026, chỉ mua, khớp ở giá phiên kế tiếp, trừ phí và trượt giá 0,02% mỗi chiều.' },
     us: { table: US, split: '08/2015', p1: '2013–2015', p2: '2015–2018', hold: [15.3, 10.3], holdName: 'mua rồi giữ cả rổ', basket: true,
       head: 'Thị Trường Mỹ: không chiến lược nào hơn việc mua rồi giữ, ở cả hai giai đoạn đã đo.',
-      note: 'Đo trên 505 cổ phiếu S&P 500, nến ngày 05/2013 đến 02/2018, chỉ mua, trừ phí và trượt giá 0,05% mỗi chiều. Chưa tìm được bộ giá mở cho giai đoạn sau 2018, và đây là thời gian thị trường tăng nên kết quả lúc giảm mạnh chưa được đo.' },
+      note: 'Đo trên 505 cổ phiếu S&P 500, nến ngày 05/2013 đến 02/2018, chỉ mua, trừ phí và trượt giá 0,05% mỗi chiều. Danh sách là thành viên của đầu 2018 nên cả rổ trông đẹp hơn thực tế. Chưa tìm được bộ giá mở cho giai đoạn sau 2018, và đây là thời gian thị trường tăng nên kết quả lúc giảm mạnh chưa được đo.' },
   };
+  // Mẫu của tab Chiến lược nổi tiếng (?what=lib, coin &index=BTC, us &index=basket): cùng 14 số như bảng trên, kèm cắt lỗ / chốt lời / lọc thị trường của mẫu. Mẫu thiếu số: cần chỉ số chung hoặc khối lượng.
+  const LIB = {
+    coin: { trendcombo: [383, 39, 57.13, 11.52, 0.3, 31.5, 1.4, 820, 24, -4.2, -0.28, 1.3, -1, 0.8], turtle1: [1054, 43, 32.81, -1.32, 0.2, 86.9, 1.9, 3086, 26, -4.25, -1.64, -2.6, -19.7, -0.2],
+      turtle2: [642, 39, 48.55, -1.22, -0.8, 69.3, 1.6, 1733, 23, -7.18, -2.96, -3.8, -18.8, -0.4], connors: [763, 67, 3.21, 1.17, 0.7, 7.6, 0.9, 2000, 57, 0.51, 0.22, 0.1, 1.3, 1.8],
+      faber: [1585, 16, 11.04, 2.44, 0.3, 32, -0.3, 4347, 14, -4.96, -1.93, -4.8, -27.5, -0.8], minervini: [547, 21, 14.1, 6.44, 0.9, 16.2, 1, 1134, 21, -0.09, 0.43, 1.1, 1.1, 1.2],
+      oneil: [594, 32, 3.93, 1.78, 1.4, 13.1, 1.5, 1385, 26, -0.98, -0.66, -0.1, -2.4, -0.1], weinstein: [326, 27, 35.61, -0.74, 0.4, 15.1, -0.1, 714, 18, -11.96, -3.5, -1.9, -11.8, -0.6],
+      antonacci: [977, 33, 34.99, 4.63, -0.3, 43.9, 0.2, 3413, 23, -4.46, -0.83, -2.4, -21.6, -0.8], appel: [2701, 35, 7.52, 2.3, 1.4, 80.1, 1.2, 6955, 28, -2.23, 0.42, -1.4, -25.1, -0.1] },
+    us: { trendcombo: [2053, 38, 0.04, -0.1, -0.6, 0.1, -2.1, 2401, 39, 0.64, -0.06, 1.2, 1.2, -0.8], turtle1: [4955, 41, 0.35, -0.03, 0, 2.5, -2.6, 5149, 44, 0.79, -0.35, -1.9, 2.3, -1.2],
+      turtle2: [2611, 41, 0.85, 0, 0, 2.9, -2.5, 2688, 42, 1.2, -0.15, -1.1, 1.5, -1.5], connors: [3379, 68, 0.5, 0, 0, 1.6, 1.6, 3876, 64, 0.23, -0.03, -0.9, 0.8, 0.5],
+      faber: [3515, 28, 1.45, 0.19, 0.3, 5.9, -0.9, 5038, 23, 1.98, 0.42, 1.5, 4.7, -0.8], minervini: [2433, 29, -0.05, -0.04, -0.6, 0.5, -1.8, 3067, 32, 0.71, -0.01, -0.1, 1, -0.9],
+      oneil: [985, 36, 0.09, 0.04, -0.2, 0.3, -2.1, 1397, 42, 0.97, 0.01, 0, 0.9, -0.8], weinstein: [617, 39, 2.05, 0.26, 1.9, 2, -1.1, 706, 48, 6.47, 1.78, 1.4, 2.4, -0.1],
+      antonacci: [2810, 41, 2.33, 0.75, 1.2, 6.2, -0.3, 4385, 37, 1.85, 0.16, 0.3, 4.3, -0.7], appel: [10998, 41, 0.44, -0.09, -1.4, 5, -1, 12417, 39, 0.39, -0.15, -2.6, 3.1, -1.1] },
+    fx: { trendcombo: [405, 34, 0.13, 0.08, 0, 0.1, 0.2, 465, 28, -0.21, -0.2, -2.7, -0.3, -1.3], turtle1: [1318, 37, 0, -0.07, -2.1, -0.1, -0.2, 1379, 36, -0.09, -0.11, -3.1, -0.4, -1.6],
+      turtle2: [573, 38, -0.05, -0.14, -1.3, -0.3, -0.4, 615, 35, -0.22, -0.23, -3.1, -0.4, -1.6], connors: [657, 62, 0.01, 0.02, 0.4, 0, 0.1, 709, 63, 0.08, 0.06, 1.2, 0.2, 1.3],
+      faber: [1214, 13, 0.05, -0.08, -1.7, -0.2, -0.3, 1132, 13, -0.06, -0.14, -1.9, 0.1, -0.7], antonacci: [762, 34, 0.18, 0.09, 0.1, 0.1, 0.1, 734, 34, -0.05, -0.16, -1.8, 0.3, 0],
+      appel: [2537, 34, 0.01, -0.02, -0.5, 0, -0.1, 2604, 35, -0.02, -0.05, -1, -0.1, -1.2] },
+  };
+  // Xoay vòng từng nhân tố (?what=factor), đổi đầu mỗi tháng, chia đều top N: [lãi %/năm giai đoạn đầu, giai đoạn sau, t của phần hơn cả rổ ở hai giai đoạn]. Đổi hằng tuần hay lấy gấp đôi số mã cho kết luận như nhau.
+  const FACTOR = {
+    coin: { top: 5, momentum: [47.1, -58.3, -0.6, 0.3], trend: [31.6, -64.2, -0.8, -0.2], lowvol: [101.2, -15.9, 0.1, 2.9], liquidity: [45.3, -17.3, -1.5, 3.6], near52: [111.6, -46.7, 0.5, 0.8],
+      note: 'Từ 2022 chọn coin ít biến động hoặc thanh khoản cao lỗ ít hơn cả rổ nhiều vì phần lớn là coin lớn, nhưng vẫn thua giữ riêng Bitcoin (+1,6% mỗi năm).' },
+    us: { top: 10, momentum: [32.3, 14.8, 1.6, 0.6], trend: [17.1, 21.3, 0.3, 1.4], lowvol: [14.8, 4, -0.1, -1.1], liquidity: [18.4, 24.8, 0.5, 2], near52: [9.4, 2.9, -1, -1.2],
+      note: 'Bộ giá lấy danh sách S&P 500 của đầu 2018 nên có sẵn những công ty đã lớn lên, vì vậy động lượng và xu hướng trông đẹp hơn thực tế.' },
+    fx: { top: 3, momentum: [2.3, 0.4, 0.9, -0.2], trend: [2.6, -1.4, 1.1, -1.2], lowvol: [-0.2, -1.5, -0.3, -2], near52: [-0.8, 0.8, -0.3, 0], note: 'Với cặp tiền, chưa nhân tố nào hơn cả rổ một cách chắc chắn ở cả hai giai đoạn.' },
+  };
+  const LIB_FACTOR = { coin: { jt: [139.5, -53.5, 1.2, 0.6], lowvol: [82.2, -20.8, -0.4, 3.3], near52: [180.8, -43.1, 1.9, 1.2] }, us: { jt: FACTOR.us.momentum, lowvol: FACTOR.us.lowvol, near52: FACTOR.us.near52 } }; // top 10
+
   const MIN_N = 30;   // ít hơn số lệnh này ở một giai đoạn thì không kết luận
 
   const VERDICTS = {
@@ -184,6 +211,22 @@
       brief: d.p2 + ': ' + num(b.cagr) + ' mỗi năm, ' + d.holdName + ' ' + num(d.hold[1]) };
   }
 
+  // Nhân tố / mẫu nhân tố: hơn cả rổ ở cả hai giai đoạn mới được "chưa đủ chắc", thêm t từ 2 ở cả hai mới coi là tốt.
+  function versus(d, x) {
+    const both = x[0] > d.hold[0] && x[1] > d.hold[1], v = both && x[2] >= 2 && x[3] >= 2 ? 'edge' : both ? 'unsure' : 'none';
+    return { verdict: v, label: VERDICTS[v].label, cls: VERDICTS[v].cls, text: d.p1 + ' ' + num(x[0]) + ', ' + d.p2 + ' ' + num(x[1]) + ' mỗi năm (cả rổ ' + num(d.hold[0]) + ' và ' + num(d.hold[1]) + ')' };
+  }
+  function factor(kind, id) { const d = DEFS[kind], t = FACTOR[kind], x = t && t[id]; return Array.isArray(x) ? versus(d, x) : null; }
+  function factorNote(kind) { const t = FACTOR[kind]; return t ? 'Số cạnh mỗi nhân tố: đo riêng nhân tố đó trên giá thật, đổi đầu mỗi tháng, top ' + t.top + ', đã trừ phí. ' + t.note : ''; }
+  // Mẫu của tab Chiến lược nổi tiếng → { verdict, label, cls, text } | null.
+  function lib(kind, id) {
+    const d = DEFS[kind], f = LIB_FACTOR[kind] && LIB_FACTOR[kind][id], x = LIB[kind] && LIB[kind][id];
+    if (f) { const r = versus(d, f); r.text = 'Đo với top 10: ' + r.text + '.'; return r; }
+    if (!x) return null;
+    const a = { n: x[0], ex: x[3], t: x[4], cagr: x[5], tm: x[6] }, b = { n: x[7], ex: x[10], t: x[11], cagr: x[12], tm: x[13] }, v = verdictOf(d, a, b);
+    return { verdict: v, label: VERDICTS[v].label, cls: VERDICTS[v].cls, text: 'Đo trên giá thật: ' + d.p1 + ' ' + num(a.cagr) + ', ' + d.p2 + ' ' + num(b.cagr) + ' mỗi năm (' + d.holdName + ' ' + num(d.hold[0]) + ' và ' + num(d.hold[1]) + ').' };
+  }
+
   // Bảng đo sẵn cho tab Xếp hạng: ổn định nhất qua hai giai đoạn lên trước (theo tm thấp hơn trong hai giai đoạn), quá ít lệnh xuống cuối.
   function rowsOf(kind) {
     const d = DEFS[kind]; if (!d) return [];
@@ -199,5 +242,5 @@
     return /^(XAU|GOLD|VANG|VÀNG)/i.test(String(symbol || '').trim()) ? 'gold' : market === 'fx' ? 'fx' : null;
   }
 
-  VST.worldFacts = { DEFS: DEFS, VERDICTS: VERDICTS, get: get, rows: rowsOf, kindOf: kindOf, date: '26/12/2026' };
+  VST.worldFacts = { DEFS: DEFS, VERDICTS: VERDICTS, get: get, lib: lib, factor: factor, factorNote: factorNote, LIB: LIB, FACTOR: FACTOR, rows: rowsOf, kindOf: kindOf, date: '26/12/2026' };
 })(typeof window !== 'undefined' ? window : globalThis);

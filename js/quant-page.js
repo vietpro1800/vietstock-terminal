@@ -275,7 +275,8 @@ VST.auth.guard().then(function (ctx) {
     const fw = prefs.weights || (MK
       ? (HAS_VOL ? { momentum: 50, lowvol: 25, liquidity: 25 } : { momentum: 50, trend: 25, lowvol: 25 })
       : { edge: 100 });
-    const ff = function (k) { return !MK && VST.strategyFacts && VST.strategyFacts.factor(k); };
+    const wk = MK && VST.worldFacts && VST.worldFacts.kindOf(MK.id);
+    const ff = function (k) { return MK ? wk && VST.worldFacts.factor(wk, k) : VST.strategyFacts && VST.strategyFacts.factor(k); };
     $('qf-weights').innerHTML = FACTOR_IDS.map(function (k) {
       const f = Q.FACTORS[k];
       return '<label class="qf-weight"><span class="qf-name"><b>' + esc(f.label) + '</b>' +
@@ -284,6 +285,7 @@ VST.auth.guard().then(function (ctx) {
         '<input class="input" type="number" inputmode="numeric" min="0" max="100" step="5" data-weight="' + k + '" value="' +
         esc(fw[k] != null ? fw[k] : 0) + '" aria-label="Trọng số ' + esc(f.label) + '"></label>';
     }).join('');
+    if (wk) $('qf-weights').insertAdjacentHTML('afterend', '<p class="form-hint">' + esc(VST.worldFacts.factorNote(wk)) + '</p>');
     $('qf-weights').addEventListener('input', function () { $('qf-lib-note').hidden = true; });
     const fIds = UNIVERSE_IDS.filter((u) => u !== 'symbol');
     $('qf-universe').value = fIds.indexOf(prefs.fUniverse) >= 0 ? prefs.fUniverse : fIds[0];
@@ -366,9 +368,9 @@ VST.auth.guard().then(function (ctx) {
 
   // ---------- Thư viện chiến lược nổi tiếng ----------
 
-  // Kết quả thử lại trên giá thật của từng thẻ (chỉ chứng khoán Việt Nam, VST.strategyFacts.lib).
+  // Kết quả thử lại trên giá thật của từng thẻ (VST.strategyFacts.lib | VST.worldFacts.lib).
   function libFact(id) {
-    const f = !MK && VST.strategyFacts && VST.strategyFacts.lib(id);
+    const f = MK ? VST.worldFacts && VST.worldFacts.lib(VST.worldFacts.kindOf(MK.id), id) : VST.strategyFacts && VST.strategyFacts.lib(id);
     return f ? '<p class="qt-lib-extra"><b class="' + f.cls + '">' + esc(f.label) + '.</b> ' + esc(f.text) + '</p>' : '';
   }
   function renderLibrary() {
@@ -390,7 +392,7 @@ VST.auth.guard().then(function (ctx) {
           ? 'Phần nhân tố tài chính bỏ qua, chỉ dùng nhân tố giá.' : '');
       return '<article class="qt-lib-card"><h4>' + esc(it.name) + factorTag + '</h4>' +
         '<p class="qt-lib-src"><b>' + esc(it.author) + '.</b> ' + esc(it.source) + '</p>' +
-        '<p>' + esc(it.rule) + '</p>' + (extra ? '<p class="qt-lib-extra">' + esc(extra) + '</p>' : '') +
+        '<p>' + esc(MK ? it.rule.replace(/VN-Index/g, BENCH_LABEL || 'chỉ số chung') : it.rule) + '</p>' + (extra ? '<p class="qt-lib-extra">' + esc(extra.charAt(0).toUpperCase() + extra.slice(1)) + '</p>' : '') +
         libFact(it.id) +
         (mkNote ? '<p class="qt-lib-extra">' + esc(mkNote) + '</p>' : '') +
         '<details><summary>' + (MK ? 'Ghi chú khi áp dụng cho chứng khoán Việt Nam' : 'Điều chỉnh cho Việt Nam') + '</summary><p>' + esc(it.vn) + '</p></details>' +

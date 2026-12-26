@@ -3,7 +3,7 @@
 const path = require('path');
 const assert = require('assert');
 globalThis.window = globalThis;
-['config', 'indicators', 'backtest', 'asset-quant', 'world-facts'].forEach((f) => require(path.join(__dirname, '../js/' + f + '.js')));
+['config', 'indicators', 'backtest', 'asset-quant', 'quant', 'world-facts'].forEach((f) => require(path.join(__dirname, '../js/' + f + '.js')));
 const W = VST.worldFacts, S = VST.backtest.STRATEGIES;
 let n = 0;
 function test(name, fn) { fn(); n++; console.log('  ✓ ' + name); }
@@ -52,5 +52,11 @@ test('bảng đo sẵn: đủ dòng, quá ít lệnh xuống cuối', () => {
     const i = r.findIndex((f) => f.verdict === 'few'); if (i >= 0) assert.ok(r.slice(i).every((f) => f.verdict === 'few'));
   });
   assert.deepStrictEqual(W.rows('xx'), []);
+});
+test('Chiến lược nổi tiếng và nhân tố: đúng mã, chưa cái nào được ghi là tốt', () => {
+  const Q = VST.quant, ids = Q.LIBRARY.map((x) => x.id);
+  Object.keys(W.LIB).forEach((k) => Object.keys(W.LIB[k]).forEach((id) => { assert.ok(ids.indexOf(id) >= 0, id); assert.strictEqual(W.LIB[k][id].length, 14); assert.notStrictEqual(W.lib(k, id).verdict, 'edge'); }));
+  ['coin', 'us', 'fx'].forEach((k) => { ['momentum', 'trend', 'lowvol', 'near52'].forEach((f) => assert.ok(Q.FACTORS[f] && W.factor(k, f).text)); assert.strictEqual(W.factor(k, 'top'), null); assert.strictEqual(W.factor(k, 'note'), null); });
+  assert.strictEqual(W.factor('coin', 'lowvol').verdict, 'unsure'); assert.strictEqual(W.factor('fx', 'trend').verdict, 'none'); assert.strictEqual(W.lib('fx', 'oneil'), null); assert.ok(/−53,5%/.test(W.lib('coin', 'jt').text));
 });
 console.log(n + '/' + n + ' đạt');
