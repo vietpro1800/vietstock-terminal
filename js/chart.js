@@ -2189,6 +2189,7 @@ window.VST = window.VST || {};
       if (!prevPeriod || prevPeriod.type !== period.type || prevPeriod.span !== period.span) this.chart.setPeriod(period);
       this.resetView();
       if (symbolChanged) this._restoreDrawings(); else this._applyVis();
+      if (this.studies && this.studies.some((x) => x.vis)) this.setStudies(this.studies); // chỉ báo chỉ hiện ở khung phút / ngày
       this._updateLegend(null);
       this._placeWatermark();
       this._scheduleAuto();
@@ -2680,6 +2681,9 @@ window.VST = window.VST || {};
         if (i > 0 && !maxed) items.push({ label: 'Chuyển khung lên trên', run: () => this.moveStudy(x.uid, -1) });
         if (i < subs.length - 1 && !maxed) items.push({ label: 'Chuyển khung xuống dưới', run: () => this.moveStudy(x.uid, 1) });
         items.push({ label: maxed ? 'Thu khung về như cũ' : 'Phóng to khung này', run: () => this.toggleMaxPane(x.uid) });
+        const grp = this._intraTf() ? 'intra' : 'day';
+        items.push({ label: grp === 'intra' ? 'Chỉ hiện ở khung phút, giờ' : 'Chỉ hiện ở khung ngày trở lên', checked: x.vis === grp,
+          run: () => this.updateStudy(x.uid, { vis: x.vis === grp ? null : grp }) });
         items.push({ label: 'Thêm chỉ báo…', run: () => this.openStudyPicker() });
         if (!S.get(x.id).custom) items.push({ label: x.pane === 'own' ? 'Đưa về khung giá' : 'Chuyển lên khung giá', run: () => this.updateStudy(x.uid, { pane: x.pane === 'own' ? null : 'price' }) });
         const firstLine = !x.on && S.get(x.id).plots.find((pl) => pl.type === 'line' || pl.type === 'bar');
@@ -3197,7 +3201,7 @@ window.VST = window.VST || {};
         const props = {
           calcParams: s.params.map((p) => x.params[p.key]).concat(on ? [JSON.stringify(on)] : []), // đổi tham số nguồn = tính lại
           extendData: { uid: x.uid, colors: Object.assign({}, x.colors), label: S.label(x) + (src ? ' · ' + srcName : ''), width: x.width || 0, on: on },
-          visible: !x.hidden,
+          visible: !x.hidden && this._visOk(x.vis),
           precision: src ? this._precision(S.get(src.id)) : this._precision(s),
         };
         const sig = JSON.stringify(props);
@@ -3569,7 +3573,8 @@ window.VST = window.VST || {};
           const wEl = d.querySelector('[data-width]'), pEl = d.querySelector('[data-pane]');
           const cs = S.get(cur.id), defPane = cs.overlay ? 'price' : 'own';
           const pane = pEl ? (pEl.value === defPane ? null : pEl.value) : cur.pane || null;
-          this.updateStudy(u, { params: S.cleanParams(cur.id, params), colors: colors, hidden: hidden, width: wEl ? +wEl.value || 0 : cur.width || 0, on: on, pane: pane });
+          const vEl = d.querySelector('[data-svis]'), vis = vEl ? vEl.value || null : cur.vis || null;
+          this.updateStudy(u, { params: S.cleanParams(cur.id, params), colors: colors, hidden: hidden, width: wEl ? +wEl.value || 0 : cur.width || 0, on: on, pane: pane, vis: vis });
           const now = this.studies.find((y) => y.uid === u);
           if (now) d.querySelector('.cs-set-label').textContent = S.label(now);
           if (e && e.type === 'change' && e.target.dataset.param) {
@@ -3625,6 +3630,10 @@ window.VST = window.VST || {};
         (!s.custom && x.id !== 'vol' && !x.on ? '<fieldset><legend>Vị trí</legend><label class="cs-field" for="csp-pane"><span>Vẽ ở</span><select id="csp-pane" data-pane>' +
           [['price', 'Khung giá'], ['own', 'Khung riêng']].map((o) => '<option value="' + o[0] + '"' + ((studyOnPrice(x) ? 'price' : 'own') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') +
           '</select></label></fieldset>' : '') +
+        // Hiện theo khung thời gian (như tab Hiển thị của TradingView): mọi khung / chỉ phút, giờ / chỉ ngày trở lên.
+        '<fieldset><legend>Hiển thị</legend><label class="cs-field" for="csp-svis"><span>Hiện ở</span><select id="csp-svis" data-svis>' +
+          [['', 'Mọi khung thời gian'], ['intra', 'Chỉ khung phút, giờ'], ['day', 'Chỉ khung ngày trở lên']].map((o) => '<option value="' + o[0] + '"' + ((x.vis || '') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') +
+          '</select></label></fieldset>' +
         '<label class="cs-check"><input type="checkbox" data-hidden' + (x.hidden ? ' checked' : '') + '> Ẩn chỉ báo này</label>' +
         '</div><div class="cs-foot"><button type="button" data-act="reset">Mặc định</button>' +
         '<button type="button" data-act="remove" class="cs-danger">Xóa chỉ báo</button><button type="button" data-act="close" class="cs-primary">Xong</button></div>';

@@ -416,6 +416,14 @@ test('AC, sai số chuẩn, ASI, Woodies, kênh MA, quy tắc đa số', functio
   eq(+last('machannel').upper.toFixed(4), 80); // trung bình giá cao 20 nến cuối: 70,5 … 89,5 → 80
   eq(last('majority').v, 100);
 });
+
+test('Chỉ báo hiện theo khung thời gian: chỉ giữ intra / day', function () {
+  const one = (v) => S.normalizeList([{ uid: 'a1', id: 'rsi', vis: v }])[0].vis;
+  eq(one('intra'), 'intra');
+  eq(one('day'), 'day');
+  eq(one('x'), undefined);
+  eq(one(null), undefined);
+});
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);
 
