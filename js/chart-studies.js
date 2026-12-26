@@ -406,6 +406,18 @@ VST.chartStudies = (function () {
     return out;
   }
 
+  // Cao nhất (max = true) / thấp nhất của values trong cửa sổ thời gian span (ms) tính tới mỗi phần tử; hàng đợi đơn điệu, O(n).
+  function rollTime(time, values, span, max) {
+    const n = values.length, out = nulls(n), q = [];
+    for (let i = 0; i < n; i++) {
+      const y = values[i];
+      if (y != null && isFinite(y)) { while (q.length && (max ? values[q[q.length - 1]] <= y : values[q[q.length - 1]] >= y)) q.pop(); q.push(i); }
+      while (q.length && time[i] - time[q[0]] >= span) q.shift();
+      out[i] = q.length ? values[q[0]] : null;
+    }
+    return out;
+  }
+
   // Hồi quy tuyến tính `len` phần tử gần nhất: reg = giá trị cuối của đường, se = sai số chuẩn sqrt(Σ(y − ŷ)² / (len − 2)).
   function stdErr(values, len) {
     const n = values.length, reg = nulls(n), se = nulls(n);
@@ -1345,6 +1357,31 @@ VST.chartStudies = (function () {
       calc: (c, p) => {
         const n = c.close.length, v = nulls(n);
         for (let i = p.len; i < n; i++) { let up = 0; for (let k = i - p.len + 1; k <= i; k++) if (c.close[k] > c.close[k - 1]) up++; v[i] = (100 * up) / p.len; }
+        return { v: v };
+      },
+    },
+    {
+      id: 'hl52', name: 'Cao / thấp 52 tuần (52 Week High/Low)', short: 'Cao thấp 52T', cat: 'band', overlay: true, desc: '52 week high low dinh day nam',
+      params: [num('weeks', 'Số tuần', 52, 1, 260)],
+      plots: [line('hi', 'Cao 52T', '#26a69a', { width: 1 }), line('lo', 'Thấp 52T', '#ef5350', { width: 1 })],
+      calc: (c, p) => {
+        // Cao nhất / thấp nhất trong p.weeks tuần lịch tính tới mỗi nến (theo thời gian, đúng cả khung phút / giờ).
+        const span = p.weeks * 7 * 86400000;
+        return { hi: rollTime(c.time, c.high, span, true), lo: rollTime(c.time, c.low, span, false) };
+      },
+    },
+    {
+      id: 'rvwap', name: 'VWAP trượt (Rolling VWAP)', short: 'VWAP trượt', cat: 'ma', overlay: true, desc: 'rolling vwap trung binh theo khoi luong truot',
+      params: [num('days', 'Số ngày', 30, 1, 365), pick('src', 'Nguồn giá', 'hlc3', SOURCES)], plots: [line('v', 'VWAP trượt', '#2962ff')],
+      calc: (c, p) => {
+        // Σ(giá × KL) / ΣKL của các nến trong p.days ngày lịch gần nhất.
+        const x = source(c, p.src), n = x.length, v = nulls(n), span = p.days * 86400000;
+        let j = 0, pv = 0, vv = 0;
+        for (let i = 0; i < n; i++) {
+          if (x[i] != null) { pv += x[i] * c.volume[i]; vv += c.volume[i]; }
+          while (j < i && c.time[i] - c.time[j] >= span) { if (x[j] != null) { pv -= x[j] * c.volume[j]; vv -= c.volume[j]; } j++; }
+          v[i] = vv > 0 ? pv / vv : x[i];
+        }
         return { v: v };
       },
     },
