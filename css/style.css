@@ -2613,6 +2613,19 @@ body.fa .notice { margin: 6px var(--gutter) 0; }
   box-shadow: var(--pop-shadow); }
 .cs-loupe[hidden] { display: none; }
 .cs-legend-btn[hidden] { display: none; }
+/* Góc dưới khung giá (như TradingView): A = bật lại thang giá tự động (chân trục giá), » = tới nến mới nhất. */
+.cs-corner {
+  position: absolute; z-index: 3; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0;
+  border: 1px solid var(--fa-line); border-radius: 4px; background: var(--fa-chart-bg); color: var(--fa-dim);
+  font-size: 11px; font-weight: 700; line-height: 1; cursor: pointer;
+}
+.cs-corner::before { content: ""; position: absolute; inset: -8px; } /* vùng chạm rộng hơn nút */
+.cs-corner[hidden] { display: none; }
+.cs-corner:hover, .cs-corner:focus-visible { color: var(--fa-text); border-color: var(--fa-tab); outline: none; }
+.cs-latest { width: 26px; height: 26px; border-radius: 50%; }
+.cs-latest svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.cs-dmenu { min-width: 180px; }
+.cs-dmenu[hidden] { display: none; }
 .cs-legend-btn:hover, .cs-legend-btn:focus-visible { color: var(--fa-text); border-color: var(--fa-tab); outline: none; }
 .cs-legend-btn.off { color: var(--fa-text); }
 .cs-legend-btn svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
