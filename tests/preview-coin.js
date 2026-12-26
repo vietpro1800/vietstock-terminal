@@ -15,6 +15,10 @@
     }, { script: 'world-report.js', api: 'worldReport', also: [['fear-greed.js', 'fearGreed']] });
     return;
   }
+  // Bốn khối dòng tiền & đòn bẩy: số thật từ OKX, Deribit, DefiLlama, Coin Metrics, mempool.space.
+  const cell = (k) => ({ body: $(k), note: $(k + '-note') });
+  VST.coinFlowCards.mount({ liq: cell('liq'), opt: cell('opt'), cash: cell('cash'), cycle: cell('cycle') });
+  if (q.get('only') === 'flow') { document.querySelectorAll('.als-tile, .ov-bav-tile').forEach((x) => x.remove()); return; }
   const list = 'BTC,ETH,BNB,XRP,SOL,TRX,DOGE,ADA,LINK,BCH,XLM,SUI,AVAX,LTC,HBAR,TON,SHIB,DOT,UNI,AAVE,NEAR,ETC,APT,ICP,ENA,ONDO,WLD,ARB,ATOM,FIL,ALGO,VET,RENDER,SEI,BONK,JUP,OP,TIA,STX,INJ,FET,IMX,GRT,PYTH,LDO,CRV,FLOKI,SAND,MANA,THETA'.split(',');
   let st = null;
   const alt = new VST.AltseasonCard({ body: $('alt'), note: $('alt-note'), name: () => '', onOpen: (s) => { document.title = s; } });

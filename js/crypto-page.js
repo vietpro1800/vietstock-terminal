@@ -15,6 +15,10 @@ VST.auth.guard().then(function (ctx) {
     'cr-bav-title': 'Bao nhiêu coin trong nhóm vốn hóa lớn thật sự cùng tăng hay giảm: đường tăng/giảm, dao động McClellan, số coin lập đỉnh hoặc đáy mới, % coin trên các đường trung bình. Bitcoin tăng mà các thước đo này yếu đi là nhịp tăng hẹp.',
     'cr-conv-title': 'Quy đổi giữa coin, USD và VND theo giá hiện tại và tỷ giá bán USD của Vietcombank (có thể nhập tỷ giá khác).',
     'cr-deriv-title': 'Funding là phí trả định kỳ giữa bên mua và bên bán hợp đồng vĩnh cửu trên Binance: dương là bên mua trả bên bán (thị trường đang nghiêng về mua), âm là ngược lại. Chênh lệch là giá hợp đồng so với giá chỉ số. OI (hợp đồng mở) là tổng giá trị các hợp đồng chưa đóng.',
+    'cr-liq-title': 'Người giao dịch vay tiền để mua (long) hoặc bán khống (short); khi giá đi ngược quá xa, sàn tự đóng lệnh của họ, gọi là thanh lý. Thanh lý dồn dập thường đi cùng những cú giá giật mạnh. Số liệu mọi lệnh bị thanh lý trên sàn OKX của 10 coin lớn, cập nhật mỗi phút.',
+    'cr-opt-title': 'Quyền chọn là hợp đồng cho phép mua (quyền mua) hoặc bán (quyền bán) coin ở một giá định trước. Từ giá của chúng suy ra thị trường đang chờ giá dao động mạnh cỡ nào, và mức giá nào có nhiều người đặt cược. Mức người mua quyền thiệt nhất (max pain) là giá mà nếu chốt ở đó, tổng tiền họ nhận được là ít nhất.',
+    'cr-cash-title': 'Stablecoin là coin neo theo đô la, giống tiền mặt để sẵn trong thị trường coin. Tổng lượng tăng nghĩa là có tiền mới vào. Bitcoin nạp lên sàn thường để bán, rút khỏi sàn thường để cất giữ.',
+    'cr-cycle-title': 'MVRV so giá Bitcoin với giá vốn trung bình của người nắm giữ (tính từ lần cuối mỗi đồng được chuyển đi): dưới 1 là tính chung đang lỗ, trên 3 từng là vùng rất nóng ở các chu kỳ trước. Puell so tiền thưởng thợ đào mỗi ngày với trung bình một năm. Cứ 210.000 khối (khoảng 4 năm) phần thưởng đào giảm một nửa.',
     'cr-news-title': 'Tin có nhắc tới tiền mã hóa, lấy từ các báo tài chính tổng hợp.',
   });
   const cr = VST.crypto;
@@ -23,6 +27,7 @@ VST.auth.guard().then(function (ctx) {
   const $ = (id) => document.getElementById(id);
   const STORE_KEY = 'vst.crypto.v1';
   const src = new VST.CryptoSource();
+  const okxSrc = new VST.CoinFlowSource();
   const fx = VST.MacroSource ? new VST.MacroSource() : null;
   const newsSrc = new VST.NewsSource();
   const NEWS_KW = ['bitcoin', 'BTC', 'ethereum', 'ETH', 'tiền số', 'tiền mã hóa', 'tiền mã hoá', 'tiền điện tử', 'tiền ảo', 'crypto',
@@ -79,6 +84,12 @@ VST.auth.guard().then(function (ctx) {
   if (!health.near) {
     const io = new IntersectionObserver(function (es) { if (es.some((x) => x.isIntersecting)) { io.disconnect(); health.near = true; loadHealth(); } }, { rootMargin: '500px' });
     ['cr-alt', 'cr-bav'].forEach((id) => io.observe($(id)));
+  }
+
+  // Thanh lý, quyền chọn, dòng tiền, chu kỳ Bitcoin (js/coin-flow.js, js/coin-flow-card.js): từng khối chỉ tải khi cuộn gần tới.
+  if (VST.coinFlowCards) {
+    const cell = (k) => ({ body: $('cr-' + k), note: $('cr-' + k + '-note') });
+    VST.coinFlowCards.mount({ src: okxSrc, liq: cell('liq'), opt: cell('opt'), cash: cell('cash'), cycle: cell('cycle') });
   }
 
   VST.auth.mountUserBar($('user-bar'), ctx.profile, 'crypto');
@@ -278,8 +289,11 @@ VST.auth.guard().then(function (ctx) {
       const pairs = DERIV.map((s) => s + 'USDT');
       try {
         const res = await Promise.all([src.funding(pairs, force), src.openInterest(pairs, force).catch(() => ({}))]);
+        if (res[0].stale && Date.now() - res[0].at > 600000) throw new VST.DataError('Số liệu Binance Futures đã cũ.');
         renderDeriv(res[0], res[1], pairs);
       } catch (e) {
+        // Không vào được Binance Futures (mạng hoặc trình duyệt chặn) → sàn OKX.
+        try { const k = await okxSrc.perps(DERIV); renderDeriv(k, k.oi, pairs); return; } catch (e2) { /* báo lỗi như dưới */ }
         $('cr-deriv').innerHTML = '<p class="cr-wait dim">Chưa lấy được dữ liệu phái sinh. Trình duyệt hoặc mạng có thể đang chặn truy cập Binance Futures; sẽ thử lại sau.</p>';
         throw e;
       }
@@ -942,7 +956,7 @@ VST.auth.guard().then(function (ctx) {
         '<td class="cr-num">' + cr.fmtPrice(x.mark) + '</td>' +
         '<td class="cr-num cr-opt">' + pctHtml(basis, 3) + '</td>' +
         '<td class="cr-num"><span class="' + cr.sign(ratePct == null ? null : ratePct * 100) + '">' + (ratePct == null ? '—' : (ratePct > 0 ? '+' : '') + cr.fmtNum(ratePct, 4) + '%') + '</span></td>' +
-        '<td class="cr-num cr-opt2">' + (ratePct == null ? '—' : pctHtml(ratePct * 3 * 365, 1)) + '</td>' +
+        '<td class="cr-num cr-opt2">' + (ratePct == null ? '—' : pctHtml(ratePct * 24 / (x.hours || 8) * 365, 1)) + '</td>' +
         '<td class="cr-num">' + cr.fmtBig(oiUsd) + '</td>' +
         '<td class="cr-num cr-opt">' + (x.nextTime ? clock(x.nextTime) : '—') + '</td></tr>';
     }).join('');
@@ -950,12 +964,12 @@ VST.auth.guard().then(function (ctx) {
     $('cr-deriv').innerHTML =
       '<div class="cr-table-wrap cr-deriv-wrap"><table class="cr-table cr-deriv-table"><thead><tr>' +
       '<th class="cr-left">Hợp đồng</th><th class="cr-num">Giá đánh dấu</th><th class="cr-num cr-opt" title="Giá đánh dấu so với giá chỉ số giao ngay">Chênh lệch</th>' +
-      '<th class="cr-num">Funding</th><th class="cr-num cr-opt2" title="Funding × 3 lần/ngày × 365 ngày">Năm hóa</th>' +
+      '<th class="cr-num">Funding</th><th class="cr-num cr-opt2" title="Funding × số lần trả mỗi ngày × 365 ngày">Năm hóa</th>' +
       '<th class="cr-num" title="Khối lượng hợp đồng mở quy ra USD">OI (USD)</th><th class="cr-num cr-opt">Trả lúc</th></tr></thead>' +
       '<tbody>' + body + '</tbody></table></div>' +
       (avg != null ? '<p class="cr-note">Funding trung bình: <b class="' + cr.sign(avg * 100) + '">' + (avg > 0 ? '+' : '') + cr.fmtNum(avg, 4) + '%</b> ' +
         '<span class="dim">— ' + (avg > 0.02 ? 'bên mua đang trả phí cao, dễ có nhịp xả đòn bẩy' : avg > 0 ? 'nghiêng nhẹ về mua' : avg < -0.005 ? 'bên bán chiếm ưu thế, dễ có nhịp ép bán khống' : 'cân bằng') +
-        (f.stale ? ' · số liệu lúc ' + clock(f.at) : '') + '</span></p>' : '');
+        (f.stale ? ' · số liệu lúc ' + clock(f.at) : '') + (f.ex ? ' · đang lấy từ sàn ' + f.ex + ' vì chưa vào được Binance Futures' : '') + '</span></p>' : '');
     $('cr-deriv').querySelectorAll('button[data-sym]').forEach(function (b) {
       b.addEventListener('click', function () { openChart(b.dataset.sym); });
     });
