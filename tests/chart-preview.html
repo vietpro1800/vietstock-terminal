@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="vi" class="fa-theme" data-theme-fixed data-page="chart-preview">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Xem thử Đồ thị kỹ thuật (số liệu giả lập) · ThảoChi Stock</title>
+  <script src="../js/theme.js"></script>
+  <script>document.write('<link rel="stylesheet" href="../css/style.css?t=' + Date.now() + '">');</script>
+  <style>.fa-main { height: 92vh; } </style>
+</head>
+<body class="dash fa">
+  <!-- Trang thử biểu đồ kỹ thuật bằng NẾN GIẢ LẬP (không đăng nhập, không gọi mạng lấy giá): kéo trục, thu phóng, vẽ, chỉ báo.
+       Mở: tests/chart-preview.html[?n=2] (n = số ô). Kiểm thử tự động bằng trình duyệt thật dùng window.__views. -->
+  <main class="fa-layout">
+    <section class="fa-main panel">
+      <div class="fa-body">
+        <div id="draw-tools" class="fa-tools draw-tools" role="toolbar" aria-label="Công cụ vẽ"></div>
+        <div id="chart-grid" class="fa-grid" data-layout="1"></div>
+      </div>
+    </section>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/klinecharts@10.0.3/dist/umd/klinecharts.min.js"></script>
+  <script>
+    ['config', 'indicators', 'chart-super', 'chart-studies', 'chart-drawings', 'chart-auto-tools', 'chart-auto', 'chart-auto-check', 'chart-settings', 'chart']
+      .forEach((f) => document.write('<script src="../js/' + f + '.js?t=' + Date.now() + '"><\/script>'));
+  </script>
+  <script>
+    (function () {
+      const n = Math.max(1, Math.min(4, +(new URLSearchParams(location.search).get('n')) || 1));
+      const grid = document.getElementById('chart-grid');
+      grid.dataset.layout = n;
+      // Nến ngày giả lập, cố định theo hạt giống để mọi lần mở giống nhau.
+      function bars(seed) {
+        let s = seed, p = 25 + seed;
+        const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
+        const out = [], t0 = Date.UTC(2025, 0, 2) / 1000;
+        for (let i = 0; i < 400; i++) {
+          const o = p;
+          p = Math.max(3, p * (1 + (rnd() - 0.48) * 0.05));
+          out.push({ time: t0 + i * 86400, open: o, close: p, high: Math.max(o, p) * (1 + rnd() * 0.02), low: Math.min(o, p) * (1 - rnd() * 0.02), volume: Math.round(1e6 * (0.5 + rnd())) });
+        }
+        return out;
+      }
+      window.__views = [];
+      for (let i = 0; i < n; i++) {
+        const el = document.createElement('section');
+        el.className = 'fa-chart fa-cell';
+        el.innerHTML = '<div class="fa-head"><h2><span class="fa-c-sym">MAU' + (i + 1) + '</span></h2><div class="legend fa-legend"></div></div>' +
+          '<div class="chart-wrap fa-chart-wrap"><div class="chart-main fa-chart-main"></div></div>';
+        grid.appendChild(el);
+        const tools = document.createElement('div');
+        tools.className = 'fa-tset';
+        tools.hidden = i > 0;
+        document.getElementById('draw-tools').appendChild(tools);
+        const view = new VST.ChartView({ main: el.querySelector('.fa-chart-main'), legend: el.querySelector('.fa-legend'), tools: tools }, { valueMarks: true });
+        view.setIndicators({ ma20: true, ma50: true, vol: true, rsi: true });
+        view.setData('MAU' + (i + 1), bars(i + 1), (VST.config.timeframes || {}).D || { key: 'D' });
+        window.__views.push(view);
+      }
+    })();
+  </script>
+</body>
+</html>
