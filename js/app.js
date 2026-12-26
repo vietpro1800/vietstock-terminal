@@ -287,6 +287,86 @@ VST.auth.guard().then(function (ctx) {
     });
   }
 
+  // Bố cục đã lưu (như "Lưu bố cục" của TradingView): cách chia ô, mã, khung, chỉ báo, kiểu biểu đồ, thang, đồng bộ của mọi ô.
+  // Lưu localStorage LAYOUTS_KEY: [{ name, at, prefs }] tối đa 20; mở bố cục thì ghi vào prefs rồi tải lại trang, bố cục đang dùng
+  // được giữ ở mục "Quay lại bố cục trước". Hình vẽ lưu theo mã nên không nằm trong bố cục.
+  const LAYOUTS_KEY = 'vst.chart.layouts.v1', LAYOUT_FIELDS = ['symbol', 'tfKey', 'range', 'studies', 'chartType', 'scale', 'layout', 'active', 'cells', 'syncSym', 'syncTf', 'syncTime'];
+  function bindLayouts() {
+    const btn = $('layouts-btn');
+    if (!btn) return;
+    const read = function () { try { const v = JSON.parse(localStorage.getItem(LAYOUTS_KEY)); return Array.isArray(v) ? v.filter((x) => x && typeof x.name === 'string' && x.prefs && typeof x.prefs === 'object') : []; } catch (e) { return []; } };
+    const write = function (list) { try { localStorage.setItem(LAYOUTS_KEY, JSON.stringify(list.slice(0, 21))); } catch (e) { /* bỏ qua */ } };
+    const toast = (m) => { if (VST.shell && VST.shell.toast) VST.shell.toast(m); };
+    const snap = function () {
+      savePrefs();
+      let p = {};
+      try { p = JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch (e) { p = {}; }
+      const o = {};
+      LAYOUT_FIELDS.forEach((k) => { if (k in p) o[k] = p[k]; });
+      return o;
+    };
+    const apply = function (prefs) {
+      const list = read().filter((x) => x.name !== '');
+      list.push({ name: '', at: Date.now(), prefs: snap() }); // bố cục trước, để quay lại
+      write(list);
+      let cur0 = {};
+      try { cur0 = JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch (e) { cur0 = {}; }
+      LAYOUT_FIELDS.forEach((k) => { delete cur0[k]; });
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(Object.assign(cur0, prefs))); } catch (e) { /* bỏ qua */ }
+      location.reload();
+    };
+    let menu = null;
+    const close = function () { if (menu) menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
+    const render = function () {
+      const list = read(), prev = list.find((x) => x.name === ''), named = list.filter((x) => x.name !== '');
+      menu.innerHTML = '<div class="sym-menu-h">Bố cục biểu đồ</div>' +
+        '<button type="button" role="menuitem" data-lay="save">Lưu bố cục hiện tại…</button>' +
+        (named.length ? '<hr class="chart-pmenu-sep">' + named.map((x, i) => '<div class="lay-row"><button type="button" role="menuitem" data-lay="open" data-i="' + i + '">' + esc(x.name) +
+          '</button><button type="button" class="lay-del" data-lay="del" data-i="' + i + '" aria-label="Xóa bố cục ' + esc(x.name) + '" title="Xóa">✕</button></div>').join('') : '') +
+        (prev ? '<hr class="chart-pmenu-sep"><button type="button" role="menuitem" data-lay="prev">Quay lại bố cục trước</button>' : '');
+      menu._named = named;
+    };
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (!menu) {
+        menu = document.createElement('div');
+        menu.className = 'sym-menu lay-menu';
+        menu.setAttribute('role', 'menu');
+        menu.hidden = true;
+        document.body.appendChild(menu);
+        document.addEventListener('pointerdown', function (ev) { if (menu && !menu.hidden && !menu.contains(ev.target) && ev.target !== btn) close(); }, true);
+        document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && menu && !menu.hidden) close(); });
+        menu.addEventListener('click', function (ev) {
+          const b = ev.target.closest('[data-lay]');
+          if (!b) return;
+          const act = b.dataset.lay, named = menu._named || [], x = named[+b.dataset.i];
+          if (act === 'save') {
+            close();
+            const name = (window.prompt('Tên bố cục (ví dụ: Ngân hàng 4 ô):', '') || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+            if (!name) return;
+            const list = read().filter((y) => y.name.toLowerCase() !== name.toLowerCase());
+            if (list.filter((y) => y.name !== '').length >= 20) { toast('Tối đa 20 bố cục. Xóa bớt một bố cục cũ trước.'); return; }
+            list.unshift({ name: name, at: Date.now(), prefs: snap() });
+            write(list);
+            toast('Đã lưu bố cục "' + name + '".');
+          } else if (act === 'open' && x) { close(); apply(x.prefs); }
+          else if (act === 'del' && x) {
+            if (!window.confirm('Xóa bố cục "' + x.name + '"?')) return;
+            write(read().filter((y) => y.name !== x.name));
+            render();
+          } else if (act === 'prev') { const pv = read().find((y) => y.name === ''); close(); if (pv) apply(pv.prefs); }
+        });
+      }
+      if (!menu.hidden) { close(); return; }
+      render();
+      menu.hidden = false;
+      btn.setAttribute('aria-expanded', 'true');
+      const r = btn.getBoundingClientRect(), w = menu.offsetWidth;
+      menu.style.left = Math.max(4, Math.min(window.innerWidth - w - 4, r.right - w)) + 'px';
+      menu.style.top = Math.round(r.bottom + 4) + 'px';
+    });
+  }
+
   function buildControls() {
     // Gợi ý cho ô thêm mã của hộp So sánh.
     // Gợi ý cho ô thêm mã của danh mục theo dõi và hộp So sánh: mã mặc định, mọi cổ phiếu (kèm tên công ty khi đã tải),
@@ -377,6 +457,7 @@ VST.auth.guard().then(function (ctx) {
     });
     $('tf-more').addEventListener('change', function () { setTf(this.value); });
     bindTypeTf(setTf);
+    bindLayouts();
 
     $('range-group').innerHTML = RANGES.map((r) =>
       '<button type="button" data-range="' + r.key + '">' + r.label + '</button>').join('');
