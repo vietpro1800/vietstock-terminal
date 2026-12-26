@@ -414,6 +414,14 @@ VST.auth.guard().then(function (ctx) {
     // Alt+S chụp ảnh, Alt+P phát lại nến (Alt+T/H/J/V/C/F là công cụ vẽ trong chart.js). Dùng e.code để chạy cả trên Mac (Option đổi ký tự).
     const ALT_KEYS = { KeyR: '#scale-group [data-act="reset"]', KeyI: '#ind-btn', KeyA: '#alert-btn', KeyS: '#shot-btn', KeyP: '#replay-btn' };
     document.addEventListener('keydown', function (e) {
+      // Ctrl+Alt+S: sao chép ảnh biểu đồ (như TradingView).
+      if (e.altKey && (e.ctrlKey || e.metaKey) && !e.shiftKey && e.code === 'KeyS' && !document.querySelector('dialog[open]') && activeView()) {
+        const t = e.target;
+        if (t && t.closest && (t.isContentEditable || t.closest('input, textarea, select, [contenteditable]'))) return;
+        e.preventDefault();
+        copyShot(activeView());
+        return;
+      }
       if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing || e.defaultPrevented) return;
       const sel = ALT_KEYS[e.code];
       if (!sel) return;
@@ -1187,6 +1195,8 @@ VST.auth.guard().then(function (ctx) {
           else if (g.dataset.cm === 'settings') v.openSettings();
           else if (g.dataset.cm === 'deldraw') { v.removeAllDrawings(); if (VST.shell && VST.shell.toast) VST.shell.toast('Đã xóa mọi hình vẽ của ' + shown(cur().symbol) + ' (Ctrl+Z để lấy lại).'); }
           else if (g.dataset.cm === 'hideind') v.toggleAllStudies();
+          else if (g.dataset.cm === 'shot') v.screenshot();
+          else if (g.dataset.cm === 'copyshot') copyShot(v);
           else if (g.dataset.cm === 'delind') { v.removeAllStudies(); if (VST.shell && VST.shell.toast) VST.shell.toast('Đã xóa mọi chỉ báo của ô này (Ctrl+Z để lấy lại).'); }
           return;
         }
@@ -1218,6 +1228,8 @@ VST.auth.guard().then(function (ctx) {
       '<button type="button" role="menuitem" data-cm="ind">Thêm chỉ báo…</button>' +
       '<button type="button" role="menuitem" data-cm="reset">Về khung nhìn mặc định</button>' +
       '<button type="button" role="menuitem" data-cm="settings">Cài đặt biểu đồ…</button>' +
+      '<button type="button" role="menuitem" data-cm="shot">Tải ảnh biểu đồ</button>' +
+      '<button type="button" role="menuitem" data-cm="copyshot">Sao chép ảnh biểu đồ</button>' +
       (nDraw || nInd ? '<hr class="chart-pmenu-sep">' : '') +
       (nDraw ? '<button type="button" role="menuitem" data-cm="deldraw">Xóa mọi hình vẽ (' + nDraw + ')</button>' : '') +
       (nInd ? '<button type="button" role="menuitem" data-cm="hideind">' + (av && av.getStudies().some((x) => !x.hidden) ? 'Ẩn mọi chỉ báo' : 'Hiện mọi chỉ báo') + '</button>' : '') +
@@ -1229,6 +1241,15 @@ VST.auth.guard().then(function (ctx) {
     pmenu.style.top = Math.max(4, Math.min(p.y, window.innerHeight - h - 4)) + 'px';
     const first = pmenu.querySelector('button');
     if (first) first.focus();
+  }
+
+  // Sao chép ảnh biểu đồ ô đang chọn (menu chuột phải, Ctrl+Alt+S); trình duyệt chặn thì tải về thay.
+  function copyShot(v) {
+    const toast = (m) => { if (VST.shell && VST.shell.toast) VST.shell.toast(m); };
+    v.copyScreenshot().then(function (ok) {
+      if (ok) toast('Đã sao chép ảnh biểu đồ, dán (Ctrl+V) vào Zalo, Word… để gửi.');
+      else { v.screenshot(); toast('Trình duyệt không cho sao chép ảnh, đã tải ảnh về máy.'); }
+    });
   }
 
   function alertable(sym) {

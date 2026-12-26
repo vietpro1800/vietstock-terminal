@@ -992,7 +992,7 @@
       [['Alt', 'T'], 'Đường xu hướng'], [['Alt', 'H'], 'Đường ngang'], [['Alt', 'J'], 'Tia ngang'],
       [['Alt', 'V'], 'Đường dọc'], [['Alt', 'C'], 'Đường chữ thập'], [['Alt', 'F'], 'Fibonacci thoái lui'],
       [['Alt', 'R'], 'Về khung nhìn mặc định'], [['Alt', 'I'], 'Thêm chỉ báo'], [['Alt', 'A'], 'Đặt cảnh báo giá'],
-      [['Alt', 'S'], 'Chụp ảnh biểu đồ'], [['Alt', 'P'], 'Phát lại nến'], [['Shift', '→'], 'Khi phát lại: tới 1 nến (Shift+← lùi, Shift+↓ phát / dừng)'], [['Alt', 'G'], 'Đi tới ngày'],
+      [['Alt', 'S'], 'Chụp ảnh biểu đồ'], [['Ctrl', 'Alt', 'S'], 'Sao chép ảnh biểu đồ (dán vào Zalo, Word…)'], [['Alt', 'P'], 'Phát lại nến'], [['Shift', '→'], 'Khi phát lại: tới 1 nến (Shift+← lùi, Shift+↓ phát / dừng)'], [['Alt', 'G'], 'Đi tới ngày'],
       [['←', '→'], 'Cuộn 1 nến (giữ Shift: 10 nến)', 'or'], [['↑', '↓'], 'Phóng to / thu nhỏ', 'or'], [['+', '−'], 'Phóng to / thu nhỏ', 'or'],
       [['Shift', 'Nhấn'], 'Đo nhanh chênh giá, %, số nến (nhấn lần nữa để dừng)'], [['Chuột phải trục giá'], 'Thang tự động, log, %, đảo ngược'],
       [['Kéo đường cảnh báo'], 'Dời mức cảnh báo giá'], [['Kính lúp'], 'Kéo qua đoạn nến để phóng vừa đoạn đó'], [['Cửa sổ dữ liệu'], 'Giá và giá trị chỉ báo tại nến dưới con trỏ'], [['Nút + cạnh trục giá'], 'Menu tại mức giá con trỏ: cảnh báo, vẽ đường ngang'], [['Chuột phải khung chỉ báo'], 'Cài đặt, ẩn, chuyển, phóng to, xóa chỉ báo'], [['Nhấn đúp khung chỉ báo'], 'Mở cài đặt chỉ báo đó'], [['Gõ số'], 'Đổi khung thời gian: 5, 15, 1h, 1d, 1w, 1M rồi Enter'],

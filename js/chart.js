@@ -2509,18 +2509,76 @@ window.VST = window.VST || {};
       return ax ? ax.id : undefined;
     }
 
-    // Ảnh PNG của biểu đồ (kèm hình vẽ) → tải về máy.
-    screenshot() {
+    // Ảnh biểu đồ (kèm hình vẽ) có dải tiêu đề phía trên như ảnh chụp của TradingView: dòng mã · khung · giá của nến cuối.
+    // Trả Promise<canvas>.
+    _snapshotCanvas() {
       const own = this._look && (this._look.bg.c1 || this._look.bg.c2);
-      const bg = own || getComputedStyle(this.els.main).backgroundColor;
-      const url = this.chart.getConvertPictureUrl(true, 'png', bg && bg !== 'rgba(0, 0, 0, 0)' ? bg : '#ffffff');
-      const a = document.createElement('a');
+      // Nền: màu riêng trong cài đặt, không thì màu nền thật của trang (đi ngược lên các khung chứa, giao diện tối / sáng).
+      let bg = own || '';
+      for (let el = this.els.main; !bg && el; el = el.parentElement) {
+        const c = getComputedStyle(el).backgroundColor;
+        if (c && c !== 'transparent' && !/rgba\([^)]*,\s*0\)$/.test(c)) bg = c;
+      }
+      bg = bg || '#ffffff';
+      const url = this.chart.getConvertPictureUrl(true, 'png', bg);
+      const head = this.els.legend && this.els.legend.parentElement;
+      // Dòng tiêu đề: ghép chữ của từng phần (mã · khung, ngày, M / C / T / Đ…) cách nhau một khoảng trắng.
+      const parts = [];
+      if (head) {
+        const w = document.createTreeWalker(head, NodeFilter.SHOW_TEXT);
+        for (let n = w.nextNode(); n; n = w.nextNode()) {
+          const el = n.parentElement;
+          if (el && (el.closest('[hidden]') || getComputedStyle(el).display === 'none')) continue;
+          const t = n.textContent.replace(/\s+/g, ' ').trim();
+          if (t) parts.push(t);
+        }
+      }
+      const title = (parts.join(' ') || this.symbol || '').slice(0, 160);
+      const color = head ? getComputedStyle(head).color : '#888';
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+          const w0 = this.els.main.getBoundingClientRect().width || img.width;
+          const k = Math.max(1, img.width / w0), H = Math.round(30 * k);
+          const c = document.createElement('canvas');
+          c.width = img.width; c.height = img.height + H;
+          const g = c.getContext('2d');
+          g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height);
+          g.drawImage(img, 0, H);
+          g.fillStyle = color; g.textBaseline = 'middle';
+          g.font = '600 ' + Math.round(13 * k) + 'px -apple-system, "Segoe UI", Roboto, sans-serif';
+          g.fillText(title, Math.round(10 * k), H / 2, c.width - Math.round(140 * k));
+          g.globalAlpha = 0.6; g.textAlign = 'right';
+          g.font = Math.round(11 * k) + 'px -apple-system, "Segoe UI", Roboto, sans-serif';
+          const d = new Date(Date.now() + VN_OFFSET * 1000).toISOString();
+          g.fillText(d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) + ' ' + d.slice(11, 16), c.width - Math.round(10 * k), H / 2);
+          resolve(c);
+        };
+        img.onerror = reject;
+        img.src = url;
+      });
+    }
+
+    // Ảnh PNG của biểu đồ → tải về máy (Alt+S).
+    screenshot() {
       const d = new Date(Date.now() + VN_OFFSET * 1000).toISOString().slice(0, 10);
-      a.href = url;
-      a.download = (this.symbol || 'bieu-do') + '_' + d + '.png';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
+      const name = (this.symbol || 'bieu-do') + '_' + d + '.png';
+      return this._snapshotCanvas().then((c) => {
+        const a = document.createElement('a');
+        a.href = c.toDataURL('image/png');
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      });
+    }
+
+    // Sao chép ảnh biểu đồ vào bộ nhớ tạm (Ctrl+Alt+S như TradingView). Trả Promise<boolean>: false khi trình duyệt không cho.
+    copyScreenshot() {
+      if (!navigator.clipboard || typeof window.ClipboardItem !== 'function') return Promise.resolve(false);
+      // ClipboardItem nhận Promise<Blob> để Safari vẫn coi là trong cử chỉ người dùng.
+      const blob = this._snapshotCanvas().then((c) => new Promise((res) => c.toBlob(res, 'image/png')));
+      return navigator.clipboard.write([new window.ClipboardItem({ 'image/png': blob })]).then(() => true, () => false);
     }
 
     resize() { this.chart.resize(); this._layoutHandles(); }
