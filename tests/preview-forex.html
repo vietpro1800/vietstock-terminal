@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="vi" data-page="preview" data-market="fx">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <script src="../js/theme.js"></script>
+  <title>Xem thử thẻ Forex &amp; Vàng · ThảoChi Stock</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+  <script>['style', 'mini-chart', 'market-plus'].forEach((f) => document.write('<link rel="stylesheet" href="../css/' + f + '.css?t=' + Date.now() + '">'));</script>
+</head>
+<body class="fxpage">
+  <!-- Ba khối riêng của Forex & Vàng bằng số thật công khai (CFTC, Frankfurter, gold-api, ECB, Binance), không đăng nhập. Tỷ giá USD/VND ở đây là số minh họa 26.000. Mở: tests/preview-forex.html[?theme=light] -->
+  <main class="fxp">
+    <section class="panel fxp-tile cf-tile"><div class="fxp-head"><h2 class="fxp-h">Quỹ lớn đang mua hay bán</h2><span id="cot-note" class="ov-tag dim"></span></div><div id="cot" class="cf-body"><p class="state-msg is-loading">Đang tải…</p></div></section>
+    <section class="panel fxp-tile cf-tile"><div class="fxp-head"><h2 class="fxp-h">Bạc và tỷ lệ vàng / bạc</h2><span id="metal-note" class="ov-tag dim"></span></div><div id="metal" class="cf-body"><p class="state-msg is-loading">Đang tải…</p></div></section>
+    <section class="panel fxp-tile cf-tile"><div class="fxp-head"><h2 class="fxp-h">Cặp nào đang biến động mạnh</h2><span id="range-note" class="ov-tag dim"></span></div><div id="range" class="cf-body"><p class="state-msg is-loading">Đang tải…</p></div></section>
+  </main>
+  <script>
+    ['config', 'data', 'macro', 'forex', 'assets', 'mini-chart', 'fx-flow', 'fx-flow-card'].forEach((f) => document.write('<script src="../js/' + f + '.js?t=' + Date.now() + '"><\/script>'));
+  </script>
+  <script>
+    (async function () {
+      const th = new URLSearchParams(location.search).get('theme'), $ = (i) => document.getElementById(i), cell = (k) => ({ body: $(k), note: $(k + '-note') });
+      if (th) { const set = () => { document.documentElement.dataset.theme = th; }; set(); addEventListener('load', () => setTimeout(set, 30)); }
+      VST.escapeHtml = VST.escapeHtml || ((s) => String(s).replace(/[&<>"]/g, (c) => '&#' + c.charCodeAt(0) + ';'));
+      const c = VST.fxFlowCards.mount({ cot: cell('cot'), metal: cell('metal'), range: cell('range'), usdVnd: () => 26000 }), s = new VST.FxSource();
+      const a = await Promise.all([s.ecb(new Date(Date.now() - 400 * 86400000).toISOString().slice(0, 10)), s.goldHistory(400).catch(() => null)]);
+      c.ranges(a[1] ? VST.forex.withGold(a[0].series, a[1].points) : a[0].series);
+    })();
+  </script>
+</body>
+</html>
