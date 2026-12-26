@@ -3895,7 +3895,7 @@ window.VST = window.VST || {};
         '<label class="cs-goto-row"><span>Mức</span><input type="text" inputmode="decimal" name="value" value="' + (Number.isFinite(last) ? String(+last.toFixed(2)).replace('.', ',') : '') + '"></label>' +
         (PA && PA.untilSelect ? '<label class="cs-goto-row"><span>Hết hạn</span>' + PA.untilSelect('').replace('<select ', '<select name="until" ') + '</label>' : '') +
         '<p class="cs-salert-note">Kiểm theo nến ' + esc(this.tf ? this.tf.label : '') + ' đang chạy, báo một lần. ' +
-        (this._marketOf(this.symbol) === 'vn' ? 'Mã Thị Trường Việt Nam được kiểm cả khi đang ở trang khác (mỗi phút).' : 'Mã này chỉ được kiểm khi đang mở Đồ thị kỹ thuật.') + '</p>' +
+        'Được kiểm cả khi đang ở trang khác (mỗi phút), miễn là trang web còn mở.</p>' +
         (mine.length ? '<ul class="cs-salert-list">' + mine.map((a) => '<li class="' + (a.firedAt ? 'is-fired' : '') + '"><span>' + esc(SA.describe(a, (tfs[a.tf] || {}).label)) + (a.firedAt ? ' · đã báo' : '') + '</span>' + (a.firedAt ? '<button type="button" class="cs-salert-re" data-sa-re="' + esc(a.id) + '">Bật lại</button>' : '') + '<button type="button" data-sa-del="' + esc(a.id) + '" aria-label="Xóa cảnh báo">' + icon(ICON.close) + '</button></li>').join('') + '</ul>' : '') +
         '<p class="cs-goto-msg" role="status">' + esc(note) + '</p>' +
         '<div class="cs-foot"><button type="button" data-act="close">Đóng</button><button type="submit" class="cs-primary">Đặt cảnh báo</button></div></form>';

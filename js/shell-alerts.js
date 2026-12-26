@@ -419,20 +419,22 @@
     feed.watch(syms, onQuote, function () {});
   }
 
-  // Cảnh báo theo chỉ báo (VST.studyAlerts, đặt ở Đồ thị kỹ thuật): mỗi phút, mã Thị Trường Việt Nam đang chờ → tải nến khung
-  // của cảnh báo (VndirectSource) và tính chỉ báo (nạp js/indicators.js, chart-super.js, chart-studies.js lúc cần, một lần).
+  // Cảnh báo theo chỉ báo (VST.studyAlerts, đặt ở Đồ thị kỹ thuật): mỗi phút, mọi mã đang chờ (Việt Nam, Forex & Vàng, Crypto, Mỹ) → tải nến khung
+  // của cảnh báo (MarketRouter: VndirectSource cho mã VN, WorldSource cho tài sản thế giới và mã Mỹ, như Đồ thị kỹ thuật) và tính chỉ báo
+  // (nạp js/indicators.js, chart-super.js, chart-studies.js, us-universe.js, assets.js lúc cần, một lần).
   // Đồ thị đang mở cũng kiểm; markFired đọc lại danh sách nên không báo hai lần.
   let studyLibs = null, studyBusy = false, studySrc = null;
   function loadScript(src) {
     return new Promise(function (ok, fail) { const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = fail; document.head.appendChild(el); });
   }
   function studyLib() {
-    if (VST.chartStudies) return Promise.resolve(VST.chartStudies);
+    if (VST.chartStudies && VST.assets) return Promise.resolve(VST.chartStudies);
     if (!studyLibs) {
       const me = document.querySelector('script[src*="js/study-alerts.js"]'), v = me && /\?v=\d+/.exec(me.getAttribute('src'));
       const q = v ? v[0] : '';
-      studyLibs = ['js/indicators.js', 'js/chart-super.js', 'js/chart-studies.js'].reduce(function (p, f) {
-        return p.then(function () { return f === 'js/indicators.js' && VST.indicators ? null : loadScript(f + q); });
+      studyLibs = ['js/indicators.js', 'js/chart-super.js', 'js/chart-studies.js', 'js/us-universe.js', 'js/assets.js'].reduce(function (p, f) {
+        const have = { 'js/indicators.js': VST.indicators, 'js/us-universe.js': VST.usUniverse, 'js/assets.js': VST.assets };
+        return p.then(function () { return have[f] ? null : loadScript(f + q); });
       }, Promise.resolve()).then(function () { return VST.chartStudies || null; }).catch(function () { studyLibs = null; return null; });
     }
     return studyLibs;
@@ -440,12 +442,12 @@
   function pollStudies() {
     const SA = VST.studyAlerts, cfg = VST.config;
     if (!SA || !cfg || !cfg.timeframes || !VST.VndirectSource || studyBusy) return;
-    const list = SA.load().filter(function (a) { return !a.firedAt && a.market === 'vn' && !SA.expired(a) && cfg.timeframes[a.tf]; });
+    const list = SA.load().filter(function (a) { return !a.firedAt && !SA.expired(a) && cfg.timeframes[a.tf]; });
     if (!list.length) return;
     studyBusy = true;
     studyLib().then(function (S) {
       if (!S) return null;
-      if (!studySrc) studySrc = new VST.VndirectSource({ batchSize: 4 });
+      if (!studySrc) studySrc = VST.WorldSource && VST.MarketRouter ? new VST.MarketRouter(new VST.VndirectSource({ batchSize: 4 }), new VST.WorldSource(cfg.globalAssets || [])) : new VST.VndirectSource({ batchSize: 4 });
       const groups = {};
       list.forEach(function (a) { (groups[a.symbol + '|' + a.tf] = groups[a.symbol + '|' + a.tf] || []).push(a); });
       return Object.keys(groups).slice(0, 12).reduce(function (p, k) {
@@ -456,13 +458,14 @@
               let r;
               try { r = SA.evaluate(a, bars, S); } catch (e) { return; }
               if (!r.fire || !SA.markFired(a.id, r.val)) return;
-              VST.shellAlerts.notify('Cảnh báo: ' + SA.describe(a, tf.label) + ' (hiện ' + (+r.val.toFixed(2)).toLocaleString('vi-VN') + ')', a.symbol);
+              VST.shellAlerts.notify('Cảnh báo: ' + SA.describe(a, tf.label) + ' (hiện ' + (+r.val.toFixed(2)).toLocaleString('vi-VN') + ')', a.market === 'vn' ? a.symbol : null);
             });
           }).catch(function () { /* mạng lỗi: lượt sau thử lại */ });
         });
       }, Promise.resolve());
     }).then(function () { studyBusy = false; }, function () { studyBusy = false; });
   }
+  VST.shellAlerts.pollStudies = pollStudies;
 
   // Đợi khung đăng nhập xong (html bỏ auth-checking) rồi mới mở kết nối.
   (function wait(n) {
