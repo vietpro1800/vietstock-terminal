@@ -309,7 +309,7 @@ window.VST = window.VST || {};
   const axisOf = (uid) => 'ax_' + uid; // trục ẩn của chỉ báo khung riêng đã chuyển lên khung giá
   // Chỉ báo vẽ trên khung giá? Theo loại chỉ báo, trừ khi đã chuyển chỗ (x.pane 'price' / 'own'); khối lượng luôn ở khung giá.
   const studyOnPrice = (x) => x.id === 'vol' || (x.pane === 'price' ? true : x.pane === 'own' ? false : !!S.get(x.id).overlay);
-  const CTYPE_MODES = { columns: 1, step: 1, markers: 1, hilo: 1 }; // kiểu biểu đồ vẽ bằng chỉ báo VST_CTYPE
+  const CTYPE_MODES = { columns: 1, step: 1, markers: 1, hilo: 1, kagi: 1, pnf: 1 }; // kiểu biểu đồ vẽ bằng chỉ báo VST_CTYPE
   const plotColor = (ind, pl) => (ind.extendData && ind.extendData.colors && ind.extendData.colors[pl.key]) || pl.color;
   const paramsOf = (s, arr) => { const p = {}; s.params.forEach((x, i) => { p[x.key] = arr ? arr[i] : x.def; }); return p; };
 
@@ -1011,7 +1011,32 @@ window.VST = window.VST || {};
         const bs = p.chart.getBarSpace(), w = Math.max(1, (bs && bs.gapBar) || ((bs && bs.bar) || 6) * 0.7);
         const up = C.up || '#22c55e', down = C.down || '#ef4444', acc = C.accent || '#2962ff';
         const colOf = (i) => (i > 0 && list[i].close < list[i - 1].close ? down : up);
-        if (mode === 'columns') {
+        if (mode === 'kagi') {
+          // Đoạn dọc open → close, nối ngang sang nến sau; nét dày màu tăng (yang) / nét mảnh màu giảm (yin).
+          for (let i = a; i <= b; i++) {
+            const d = list[i], x = X(i), yc = Y(d.close);
+            ctx.beginPath(); ctx.strokeStyle = d._yang ? up : down; ctx.lineWidth = d._yang ? 2.5 : 1.2;
+            ctx.moveTo(x, Y(d.open)); ctx.lineTo(x, yc);
+            if (i < list.length - 1) ctx.lineTo(X(i + 1), yc);
+            ctx.stroke();
+          }
+        } else if (mode === 'pnf') {
+          // Cột X (tăng) / O (giảm), mỗi hộp một ký hiệu tại mức hộp.
+          for (let i = a; i <= b; i++) {
+            const d = list[i], B = d._box, x = X(i);
+            if (!(B > 0)) continue;
+            const lo = Math.min(d.open, d.close), hi = Math.max(d.open, d.close);
+            const hh = Math.max(1.5, Math.abs(Y(lo) - Y(lo + B)) * 0.42), hw = Math.max(1.5, Math.min(w / 2, hh));
+            ctx.lineWidth = 1.3; ctx.strokeStyle = d._dir > 0 ? up : down;
+            for (let lv = lo, k = 0; lv <= hi + B * 1e-6 && k < 400; lv += B, k++) {
+              const y = Y(lv);
+              ctx.beginPath();
+              if (d._dir > 0) { ctx.moveTo(x - hw, y - hh); ctx.lineTo(x + hw, y + hh); ctx.moveTo(x + hw, y - hh); ctx.lineTo(x - hw, y + hh); }
+              else ctx.ellipse(x, y, hw, hh, 0, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+          }
+        } else if (mode === 'columns') {
           const base = p.bounding.height;
           for (let i = a; i <= b; i++) { const y = Y(list[i].close); ctx.fillStyle = alpha(colOf(i), 'bb'); ctx.fillRect(X(i) - w / 2, y, w, Math.max(1, base - y)); }
         } else if (mode === 'hilo') {
@@ -1195,12 +1220,69 @@ window.VST = window.VST || {};
 
   // Renko (như TradingView, mặc định ATR 14): gạch cỡ box = ATR(14) của dữ liệu, theo giá đóng cửa; gạch đảo chiều cần đi qua 2 box.
   // Gạch cùng nến gốc lệch thời điểm 1 ms để thời gian tăng dần. Hàm thuần.
-  function renkoOf(data) {
-    if (!data || data.length < 2) return data ? data.slice() : [];
+  // Cỡ hộp / mức đảo chiều mặc định của TradingView: ATR 14 của dữ liệu đang xem, làm tròn 0,01.
+  function atrBox(data) {
     const n = Math.min(14, data.length - 1);
     let tr = 0;
     for (let i = data.length - n; i < data.length; i++) tr += Math.max(data[i].high - data[i].low, Math.abs(data[i].high - data[i - 1].close), Math.abs(data[i].low - data[i - 1].close));
-    const box = Math.max(0.01, Math.round((tr / n) * 100) / 100);
+    return Math.max(0.01, Math.round((tr / n) * 100) / 100);
+  }
+
+  // Kagi (như TradingView, đảo chiều = ATR 14): mỗi "nến" là một đoạn dọc từ mức cũ (open) tới mức mới (close);
+  // _yang = nét dày (giá vượt vai trước), không thì nét mảnh (thủng eo trước). Hàm thuần.
+  function kagiOf(data) {
+    if (!data || data.length < 2) return data ? data.slice() : [];
+    const rev = atrBox(data), out = [];
+    let start = data[0].close, cur = start, dir = 0, t = data[0].timestamp, vol = 0, yang = true, shoulder = -Infinity, waist = Infinity;
+    const push = () => {
+      if (dir > 0 && cur > shoulder) yang = true;
+      if (dir < 0 && cur < waist) yang = false;
+      out.push({ timestamp: t, open: start, close: cur, high: Math.max(start, cur), low: Math.min(start, cur), volume: vol, _yang: yang });
+      if (dir > 0) shoulder = cur; else waist = cur;
+    };
+    for (let i = 1; i < data.length; i++) {
+      const c = data[i].close;
+      vol += data[i].volume || 0;
+      if (dir === 0) { if (Math.abs(c - start) >= rev) { dir = c > start ? 1 : -1; cur = c; t = data[i].timestamp; } continue; }
+      if ((dir > 0 && c > cur) || (dir < 0 && c < cur)) { cur = c; continue; }
+      if (Math.abs(cur - c) >= rev) { push(); start = cur; cur = c; dir = -dir; t = data[i].timestamp; vol = data[i].volume || 0; }
+    }
+    if (dir !== 0) push();
+    return out.length ? out : [{ timestamp: data[data.length - 1].timestamp, open: start, close: start, high: start, low: start, volume: 0, _yang: true }];
+  }
+
+  // Điểm & Hình (Point & Figure, hộp = ATR 14, đảo chiều 3 hộp, theo giá đóng cửa): mỗi "nến" là một cột X (tăng) hoặc O (giảm);
+  // open / close = mức hộp đầu / cuối, _box = cỡ hộp, _dir = 1 (X) / −1 (O). Hàm thuần.
+  function pnfOf(data, rev) {
+    if (!data || data.length < 2) return data ? data.slice() : [];
+    const B = atrBox(data), R = rev || 3, out = [];
+    const fl = (v) => Math.floor(v / B + 1e-9) * B, ce = (v) => Math.ceil(v / B - 1e-9) * B;
+    const ref = Math.round(data[0].close / B) * B;
+    let col = null;
+    const push = () => out.push({ timestamp: col.t, open: col.dir > 0 ? col.lo : col.hi, close: col.dir > 0 ? col.hi : col.lo,
+      high: col.hi + B / 2, low: col.lo - B / 2, volume: col.v, _box: B, _dir: col.dir });
+    for (let i = 1; i < data.length; i++) {
+      const c = data[i].close, t = data[i].timestamp, v = data[i].volume || 0;
+      if (!col) {
+        if (c >= ref + B) col = { dir: 1, lo: ref + B, hi: fl(c), t: t, v: v };
+        else if (c <= ref - B) col = { dir: -1, hi: ref - B, lo: ce(c), t: t, v: v };
+        continue;
+      }
+      if (col.dir > 0) {
+        if (c >= col.hi + B) { col.hi = fl(c); col.v += v; }
+        else if (c <= col.hi - R * B) { push(); col = { dir: -1, hi: col.hi - B, lo: ce(c), t: t, v: v }; }
+        else col.v += v;
+      } else if (c <= col.lo - B) { col.lo = ce(c); col.v += v; }
+      else if (c >= col.lo + R * B) { push(); col = { dir: 1, lo: col.lo + B, hi: fl(c), t: t, v: v }; }
+      else col.v += v;
+    }
+    if (col) push();
+    return out.length ? out : [{ timestamp: data[data.length - 1].timestamp, open: ref, close: ref, high: ref + B / 2, low: ref - B / 2, volume: 0, _box: B, _dir: 1 }];
+  }
+
+  function renkoOf(data) {
+    if (!data || data.length < 2) return data ? data.slice() : [];
+    const box = atrBox(data);
     const out = [];
     let hi = data[0].close, lo = data[0].close;
     for (let i = 1; i < data.length; i++) {
@@ -2030,7 +2112,10 @@ window.VST = window.VST || {};
       this._scheduleAuto();
     }
 
-    _view(raw) { return this.chartType === 'heikin_ashi' ? heikinAshi(raw) : this.chartType === 'renko' ? renkoOf(raw) : this.chartType === 'linebreak' ? lineBreakOf(raw, 3) : raw; }
+    _view(raw) {
+      const t = this.chartType;
+      return t === 'heikin_ashi' ? heikinAshi(raw) : t === 'renko' ? renkoOf(raw) : t === 'linebreak' ? lineBreakOf(raw, 3) : t === 'kagi' ? kagiOf(raw) : t === 'pnf' ? pnfOf(raw, 3) : raw;
+    }
 
     // Thêm/cập nhật các nến từ nến cuối đang có. Trả về false nếu dữ liệu không nối tiếp được.
     _pushTail(data) {
@@ -2047,8 +2132,12 @@ window.VST = window.VST || {};
     // Về khung mặc định: ~120 nến gần nhất (ít hơn trên màn hình hẹp), cuộn tới nến mới nhất.
     resetView() {
       const size = this.chart.getSize(CANDLE_PANE, 'main');
-      const n = size && size.width < 500 ? 60 : 120; // theo bề rộng ô (chia nhiều ô thì ô hẹp)
-      if (size && size.width) this.chart.setBarSpace(Math.max(2, Math.min(24, size.width / n)));
+      let n = size && size.width < 500 ? 60 : 120; // theo bề rộng ô (chia nhiều ô thì ô hẹp)
+      // Kiểu ít "nến" (Kagi, P&F, Renko, Ngắt 3 đường): vừa hết các cột trong khung, như TradingView.
+      const cnt = this._pending && this._pending.length ? this._pending.length : this.chart.getDataList().length;
+      const few = { kagi: 1, pnf: 1, renko: 1, linebreak: 1 }[this.chartType] && cnt > 0 && cnt < n;
+      if (few) n = cnt + 4;
+      if (size && size.width) this.chart.setBarSpace(Math.max(2, Math.min(few ? 40 : 24, size.width / n)));
       this.chart.scrollToRealTime();
       this.autoScale();
     }
@@ -2579,11 +2668,11 @@ window.VST = window.VST || {};
     setChartType(type) {
       const types = ['candle_solid', 'candle_stroke', 'candle_up_stroke', 'ohlc', 'area', 'line', 'baseline', 'heikin_ashi', 'renko', 'linebreak'].concat(Object.keys(CTYPE_MODES));
       if (types.indexOf(type) < 0) type = 'candle_solid';
-      const TR = { heikin_ashi: 1, renko: 1, linebreak: 1 }; // kiểu đổi dữ liệu nến (_view)
+      const TR = { heikin_ashi: 1, renko: 1, linebreak: 1, kagi: 1, pnf: 1 }; // kiểu đổi dữ liệu nến (_view)
       const prev = this.chartType, wasHa = prev !== type && (TR[prev] || TR[type]);
       this.chartType = type;
       if (prev !== type) this.chart.setStyles({ candle: { area: this._styles().candle.area } });
-      this.chart.setStyles({ candle: { type: TR[type] ? 'candle_solid' : type === 'line' || type === 'baseline' || CTYPE_MODES[type] ? 'area' : type } });
+      this.chart.setStyles({ candle: { type: CTYPE_MODES[type] || type === 'line' || type === 'baseline' ? 'area' : TR[type] ? 'candle_solid' : type } });
       const hasCt = this.chart.getIndicators({ id: 'vst_ctype' }).length > 0;
       if (CTYPE_MODES[type]) {
         if (hasCt) this.chart.overrideIndicator({ id: 'vst_ctype', extendData: { mode: type } });
@@ -2595,6 +2684,7 @@ window.VST = window.VST || {};
       if (wasHa && this._raw.length) {
         this._pending = this._view(this._raw);
         this.chart.resetData();
+        if ({ kagi: 1, pnf: 1 }[type] || { kagi: 1, pnf: 1 }[prev]) setTimeout(() => { if (!this._dead) this.resetView(); }, 0);
       }
     }
 
@@ -5322,7 +5412,7 @@ window.VST = window.VST || {};
   }
 
   VST.chartTools = {
-    GROUPS: GROUPS, TOOLS: TOOLS, cleanDrawing: cleanDrawing, heikinAshi: heikinAshi, renkoOf: renkoOf, lineBreakOf: lineBreakOf, parseSpread: parseSpread, combineSpread: combineSpread, customTf: customTf, groupBars: groupBars, periodOf: periodOf,
+    GROUPS: GROUPS, TOOLS: TOOLS, cleanDrawing: cleanDrawing, heikinAshi: heikinAshi, renkoOf: renkoOf, lineBreakOf: lineBreakOf, kagiOf: kagiOf, pnfOf: pnfOf, parseSpread: parseSpread, combineSpread: combineSpread, customTf: customTf, groupBars: groupBars, periodOf: periodOf,
     volRange: volRange, yZoomFactor: yZoomFactor, paneHeightFor: paneHeightFor, patchYZoom: patchYZoom,
     autoSig: autoSig, clipStroke: clipStroke, drawingRows: drawingRows, AUTO_STROKE: AUTO_STROKE, replayStart: replayStart, compareSeries: compareSeries, patternShapes: patternShapes,
   };
