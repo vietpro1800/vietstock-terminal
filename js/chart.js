@@ -2216,6 +2216,7 @@ window.VST = window.VST || {};
       items.push({ label: 'Nhân bản', run: () => { const c = cur(); if (c) this._clone(c); } });
       items.push({ label: o.lock ? 'Mở khóa' : 'Khóa', run: () => { const k = this._own(cur()); if (k) { this.chart.overrideOverlay({ id: k.id, lock: !k.lock }); this._saveDrawings(); } } });
       if (lv != null) items.push({ label: 'Đặt cảnh báo tại mức này', run: () => { const c = cur(), v = this._lineLevel(c); if (v != null) this.opts.onLineAlert({ price: v }); } });
+      else if (this._trendAlert(o)) items.push({ label: 'Đặt cảnh báo khi giá cắt đường này', run: () => { const ta = this._trendAlert(cur()); if (ta) this.opts.onLineAlert(ta); } });
       items.push({ label: 'Xóa', run: () => { const c = cur(); if (c) this.chart.removeOverlay({ id: c.id }); } });
       this._menuAt(items, x, y, () => this._renderDrawBar());
     }
@@ -3676,11 +3677,12 @@ window.VST = window.VST || {};
       if (!lines.length || data.length < 2) return;
       const t0 = data[0].timestamp, t1 = data[data.length - 1].timestamp;
       // Đường cảnh báo giá (có id) kéo lên / xuống được để dời mức cảnh báo, như TradingView; đường Nhật ký lệnh chỉ xem.
-      const canMove = (a) => a.id != null && !!this.opts.onAlertMove;
+      const canMove = (a) => a.id != null && !!this.opts.onAlertMove && !a.line;
       this.chart.createOverlay(lines.map((a) => ({
         name: 'vstAutoLine', groupId: ALERT_GROUP, lock: !canMove(a),
-        points: [{ timestamp: t0, value: a.price }, { timestamp: t1, value: a.price }],
-        extendData: { color: (a.tone && C[a.tone]) || C.ref || '#f0b90b', dash: a.dash !== false, size: canMove(a) ? 2 : 1, extend: 'right', text: a.label, textAt: 'edge', fixed: !canMove(a), axis: a.id != null, edge: this._auto.room || 0 },
+        // Cảnh báo theo đường xu hướng: vẽ đúng đường đó kéo dài sang phải (không kéo được, sửa bằng cách vẽ lại).
+        points: a.line ? [{ timestamp: a.line.t1, value: a.line.p1 }, { timestamp: a.line.t2, value: a.line.p2 }] : [{ timestamp: t0, value: a.price }, { timestamp: t1, value: a.price }],
+        extendData: { color: (a.tone && C[a.tone]) || C.ref || '#f0b90b', dash: a.dash !== false, size: canMove(a) ? 2 : 1, extend: 'right', text: a.label, textAt: 'edge', fixed: !canMove(a), axis: a.id != null && !a.line, edge: this._auto.room || 0 },
         onRightClick: (e) => { if (e && e.preventDefault) e.preventDefault(); return true; }, // không để thư viện xóa đường khi chuột phải
         onPressedMoveEnd: canMove(a) ? (e) => {
           const v = e && e.overlay && e.overlay.points[0] && e.overlay.points[0].value;
@@ -4449,7 +4451,7 @@ window.VST = window.VST || {};
           case 'extend': { const nx = { segment: 'rayLine', rayLine: 'straightLine', straightLine: 'segment' }[o.name]; if (nx) this._extendLine(o.id, nx); break; }
           case 'del': this.chart.removeOverlay({ id: o.id }); break;
           case 'log': this._logPosition(o); break;
-          case 'alert': { const v = this._lineLevel(o); if (v != null) this.opts.onLineAlert({ price: v }); break; }
+          case 'alert': { const v = this._lineLevel(o), ta = v == null && this._trendAlert(o); if (v != null) this.opts.onLineAlert({ price: v }); else if (ta) this.opts.onLineAlert(ta); break; }
         }
         this._renderDrawBar();
       });
@@ -4472,6 +4474,14 @@ window.VST = window.VST || {};
       if (!o || typeof this.opts.onLineAlert !== 'function' || !/^(horizontalStraightLine|horizontalRayLine|horizontalSegment|priceLine)$/.test(o.name)) return null;
       const p = (o.points || [])[0];
       return p && p.value != null && isFinite(p.value) && p.value > 0 ? p.value : null;
+    }
+    // Đường xu hướng (đoạn / tia / đường thẳng) → { price: mức hiện tại của đường, line: { t1, p1, t2, p2 } } để đặt cảnh báo cắt đường.
+    _trendAlert(o) {
+      if (!o || typeof this.opts.onLineAlert !== 'function' || !/^(segment|rayLine|straightLine)$/.test(o.name) || !o.points || o.points.length < 2) return null;
+      const a = o.points[0], b = o.points[1];
+      if (![a.timestamp, a.value, b.timestamp, b.value].every(Number.isFinite) || a.timestamp === b.timestamp || !(a.value > 0) || !(b.value > 0)) return null;
+      const now = Date.now(), v = a.value + (b.value - a.value) * (now - a.timestamp) / (b.timestamp - a.timestamp);
+      return v > 0 ? { price: v, line: { t1: a.timestamp, p1: a.value, t2: b.timestamp, p2: b.value } } : null;
     }
     _logPosition(o) {
       const t = this._positionTrade(o);
@@ -4596,7 +4606,7 @@ window.VST = window.VST || {};
       xb.hidden = !xi;
       if (xi) xb.innerHTML = icon(xi[0] + (o.name === 'segment' ? 'M4 14h0M16 6h0' : '')) + '<span class="dw-ext">' + xi[1] + '</span>';
       bar.querySelector('[data-dw="log"]').hidden = !this._positionTrade(o);
-      bar.querySelector('[data-dw="alert"]').hidden = this._lineLevel(o) == null;
+      bar.querySelector('[data-dw="alert"]').hidden = this._lineLevel(o) == null && !this._trendAlert(o);
       const lb = bar.querySelector('[data-dw="lock"]');
       lb.innerHTML = icon(o.lock ? ICON.lock : ICON.unlock) + '<span class="sr-only">' + (o.lock ? 'Mở khóa' : 'Khóa') + '</span>';
       lb.classList.toggle('active', !!o.lock);
