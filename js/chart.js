@@ -1897,6 +1897,7 @@ window.VST = window.VST || {};
       this._applyAxisSide();
       this._applyPriceGap();
       this._applyPriceRange();
+      this._queueCorner(); // nút điều hướng theo cài đặt
       this._updateLegend(null);
     }
 
@@ -2388,6 +2389,29 @@ window.VST = window.VST || {};
       g.addEventListener('click', (e) => { e.stopPropagation(); if (!this._dead) this.chart.scrollToRealTime(250); setTimeout(() => this._queueCorner(), 300); });
       this._cornerA = a;
       this._cornerG = g;
+      // Nút điều hướng ở chân khung nến (như TradingView): thu nhỏ, phóng to, cuộn trái / phải, về khung mặc định.
+      const nav = document.createElement('div');
+      nav.className = 'cs-navbar';
+      nav.setAttribute('role', 'toolbar');
+      nav.setAttribute('aria-label', 'Điều hướng biểu đồ');
+      nav.innerHTML = [['out', '−', 'Thu nhỏ'], ['in', '+', 'Phóng to'], ['left', '‹', 'Cuộn sang trái'], ['right', '›', 'Cuộn sang phải'], ['reset', '⟲', 'Về khung nhìn mặc định (Alt+R)']]
+        .map((b) => '<button type="button" data-nav="' + b[0] + '" title="' + b[2] + '" aria-label="' + b[2] + '">' + b[1] + '</button>').join('');
+      nav.addEventListener('pointerdown', (e) => e.stopPropagation());
+      nav.addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-nav]');
+        if (!b || this._dead) return;
+        e.stopPropagation();
+        const sz = this.chart.getSize(CANDLE_PANE, 'main'), w = (sz && sz.width) || 400;
+        switch (b.dataset.nav) {
+          case 'out': this.chart.zoomAtCoordinate(0.8, { x: w / 2, y: 0 }, 150); break;
+          case 'in': this.chart.zoomAtCoordinate(1.25, { x: w / 2, y: 0 }, 150); break;
+          case 'left': this.chart.scrollByDistance(w * 0.25, 150); break;
+          case 'right': this.chart.scrollByDistance(-w * 0.25, 150); break;
+          case 'reset': this.resetView(); break;
+        }
+      });
+      host.appendChild(nav);
+      this._navBar = nav;
       const upd = () => this._queueCorner();
       this.chart.subscribeAction('onVisibleRangeChange', upd);
       ['pointerup', 'wheel', 'dblclick', 'touchend'].forEach((t) => this.els.main.addEventListener(t, upd, { passive: true }));
@@ -2411,6 +2435,12 @@ window.VST = window.VST || {};
       if (!a.hidden) {
         a.style.left = Math.round(yr.left - hb.left + (yr.width - 22) / 2) + 'px';
         a.style.top = Math.round(yr.bottom - hb.top - 26) + 'px';
+      }
+      const nav = this._navBar, mode = (this._look && this._look.nav && this._look.nav.mode) || 'hover';
+      if (nav) {
+        nav.hidden = mode === 'none' || !!this._replay;
+        nav.classList.toggle('always', mode === 'always');
+        if (!nav.hidden) { nav.style.left = Math.round(mr.left - hb.left + mr.width / 2) + 'px'; nav.style.top = Math.round(mr.bottom - hb.top - 40) + 'px'; }
       }
       const n = this.chart.getDataList().length, vr = this.chart.getVisibleRange();
       g.hidden = !(n && vr && vr.realTo < n - 1) || !!this._replay || !!this._maxPane;
