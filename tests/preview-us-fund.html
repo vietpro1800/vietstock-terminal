@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="vi" data-page="preview" data-market="us">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <script src="../js/theme.js"></script>
+  <title>Xem thử số liệu công ty Mỹ · ThảoChi Stock</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+  <script>['style', 'mini-chart', 'market-plus'].forEach((f) => document.write('<link rel="stylesheet" href="../css/' + f + '.css?t=' + Date.now() + '">'));</script>
+</head>
+<body class="fxpage">
+  <!-- Số thật của vài mã cố định (AAPL, KO, COST, JPM, GOOGL, BRK.B, đổi bằng ?s=; vst-us?health=sec, không cần đăng nhập). Mở: tests/preview-us-fund.html[?s=KO&px=70&theme=light]; &sample=1 dùng mẫu tự chế trong tests/us-fund-sample.js -->
+  <main class="fxp usp">
+    <section class="panel fxp-tile cf-tile"><div class="fxp-head"><h2 class="fxp-h">Lịch báo cáo lợi nhuận</h2><span class="ov-tag dim">Hai tuần tới</span></div><div id="cal" class="cf-body"></div></section>
+    <section class="panel fxp-tile cf-tile"><div class="fxp-head"><h2 class="fxp-h">Kết quả kinh doanh <span id="nm"></span></h2><span id="fin-note" class="ov-tag dim"></span></div><div id="fin" class="cf-body"></div></section>
+    <section class="panel fxp-tile cf-tile"><div class="fxp-head"><h2 class="fxp-h">Lãnh đạo mua bán</h2><span id="ins-note" class="ov-tag dim"></span></div><div id="ins" class="cf-body"></div></section>
+    <section class="panel fxp-tile cf-tile"><div class="fxp-head"><h2 class="fxp-h">Đối chiếu</h2></div><pre id="chk" class="cf-body" style="white-space:pre-wrap;font-size:12px"></pre></section>
+  </main>
+  <script>
+    ['../js/config', '../js/mini-chart', '../js/us-fund', '../js/us-fund-card', 'us-fund-sample'].forEach((f) => document.write('<script src="' + f + '.js?t=' + Date.now() + '"><\/script>'));
+  </script>
+  <script>
+    (function () {
+      const q = new URLSearchParams(location.search), th = q.get('theme'), $ = (i) => document.getElementById(i), cell = (k) => ({ tile: $(k).closest('section'), body: $(k), note: $(k + '-note') });
+      if (th) { const set = () => { document.documentElement.dataset.theme = th; }; set(); addEventListener('load', () => setTimeout(set, 30)); }
+      VST.escapeHtml = VST.escapeHtml || ((s) => String(s).replace(/[&<>"]/g, (c) => '&#' + c.charCodeAt(0) + ';'));
+      VST.DataError = VST.DataError || Error;
+      const s = (q.get('s') || 'KO').toUpperCase(), F = VST.usFund;
+      const all = q.get('sample') ? Promise.resolve({ at: 'mẫu tự chế', r: window.US_FUND_SAMPLE }) : fetch(VST.config.supabase.url + '/functions/v1/vst-us?health=sec&s=' + encodeURIComponent(s)).then((r) => r.json());
+      const us = { _edge: async (x) => { const p = new URLSearchParams(x), d = (await all).r[p.get('k') + '|' + p.get('s')]; if (!d || d.error) throw Object.assign(new Error('x'), { status: d && d.error === 'not_configured' ? 503 : 502 }); return d; } };
+      $('nm').textContent = s;
+      const c = VST.usFundCards.mount({ src: new VST.UsFundSource({ us: us }), cal: cell('cal'), fin: cell('fin'), ins: cell('ins'), quote: () => ({ price: +q.get('px') || null, cap: null }) });
+      c.symbol(s);
+      all.then((a) => {
+        const b = (v) => (v == null ? '—' : (v / 1e9).toFixed(3));
+        $('chk').textContent = a.at + '\n' + Object.keys(a.r).map((k) => { const d = a.r[k]; if (d.error || d.none) return k + ': ' + JSON.stringify(d); if (k[0] === 'i') { const x = F.parseIns(d); return k + ': đọc ' + d.read + '/' + d.total + ' hồ sơ, ' + d.rows.length + ' dòng, từ ' + d.from; }
+          const f = F.parseFin(d), m = F.metrics(f, null); return k + ' ' + f.name + ', ' + f.form + ' nộp ' + f.filed + '\n  quý ' + (f.q ? f.q.p.map((p, i) => p + ' ' + b(f.q.rev[i]) + '/' + b(f.q.net[i])).join(' | ') : '—') + '\n  năm ' + (f.y ? f.y.p.map((p, i) => p + ' ' + b(f.y.rev[i]) + '/' + b(f.y.net[i])).join(' | ') : '—') + '\n  4 quý ' + b(m.rev) + '/' + b(m.net) + ', nợ dài hạn ' + b(m.debt) + ', tiền ' + b(m.cash) + ', dòng tiền tự do ' + b(m.fcf) + ', vốn chủ ' + b(f.equity && f.equity[2]) + ', cp ' + b(f.shares && f.shares[1]) + ' / bình quân ' + b(f.dil && f.dil[1]); }).join('\n');
+      }, (e) => { $('chk').textContent = 'Không lấy được: ' + e.message; });
+    })();
+  </script>
+</body>
+</html>

@@ -4,19 +4,20 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20271293"></script>
-  <script src="js/clock.js?v=20271293"></script>
-  <script src="js/pane-max.js?v=20271293"></script>
-  <script src="js/tips.js?v=20271293"></script>
-  <script src="js/sym-menu.js?v=20271293"></script>
+  <script src="js/theme.js?v=20271294"></script>
+  <script src="js/clock.js?v=20271294"></script>
+  <script src="js/pane-max.js?v=20271294"></script>
+  <script src="js/tips.js?v=20271294"></script>
+  <script src="js/sym-menu.js?v=20271294"></script>
   <title>Chứng khoán Mỹ · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20271293">
-  <link rel="stylesheet" href="css/market-plus.css?v=20271293">
-  <link rel="stylesheet" href="css/patterns.css?v=20271293">
+  <link rel="stylesheet" href="css/style.css?v=20271294">
+  <link rel="stylesheet" href="css/mini-chart.css?v=20271294">
+  <link rel="stylesheet" href="css/market-plus.css?v=20271294">
+  <link rel="stylesheet" href="css/patterns.css?v=20271294">
 </head>
 <body class="fxpage">
   <header class="topbar">
@@ -137,6 +138,14 @@
       <p id="usp-mov-note" class="fxp-note dim"></p>
     </section>
 
+    <section class="panel fxp-tile cf-tile usp-mk" aria-labelledby="usp-cal-title">
+      <div class="fxp-head">
+        <h2 id="usp-cal-title" class="fxp-h">Lịch báo cáo lợi nhuận</h2>
+        <span class="ov-tag dim">Hai tuần tới</span>
+      </div>
+      <div id="usp-cal" class="cf-body"><p class="state-msg is-loading">Đang tải…</p></div>
+    </section>
+
     <section class="panel fxp-tile usp-watch-tile usp-mk" aria-labelledby="usp-watch-title">
       <div class="fxp-head">
         <h2 id="usp-watch-title" class="fxp-h">Danh mục theo dõi</h2>
@@ -246,6 +255,22 @@
       <div id="usp-s-consult"><p class="fxp-wait dim">Đang tải…</p></div>
     </section>
 
+    <section class="panel fxp-tile cf-tile usp-sm" aria-labelledby="usp-fin-title">
+      <div class="fxp-head">
+        <h2 id="usp-fin-title" class="fxp-h">Kết quả kinh doanh</h2>
+        <span id="usp-fin-note" class="ov-tag dim"></span>
+      </div>
+      <div id="usp-fin" class="cf-body"><p class="state-msg is-loading">Đang tải…</p></div>
+    </section>
+
+    <section class="panel fxp-tile cf-tile usp-sm" aria-labelledby="usp-ins-title">
+      <div class="fxp-head">
+        <h2 id="usp-ins-title" class="fxp-h">Lãnh đạo mua bán</h2>
+        <span id="usp-ins-note" class="ov-tag dim"></span>
+      </div>
+      <div id="usp-ins" class="cf-body"><p class="state-msg is-loading">Đang tải…</p></div>
+    </section>
+
     <section class="panel fxp-tile usp-s-peers-tile usp-sm" aria-labelledby="usp-s-peers-title">
       <div class="fxp-head">
         <h2 id="usp-s-peers-title" class="fxp-h">Cùng ngành</h2>
@@ -272,35 +297,38 @@
       <ul id="usp-s-news" class="fxp-news-list"><li class="dim">Đang tải…</li></ul>
     </section>
 
-    <p class="fxp-foot dim">Nguồn dữ liệu: Yahoo Finance (chỉ số, giá, nến ngày; giá đã điều chỉnh chia tách, chưa cộng cổ tức) và bảng giá toàn thị trường của Nasdaq, có thể chậm khoảng 15 phút; danh sách S&amp;P 500 / Nasdaq 100 cập nhật cuối năm 2025; tin tức tổng hợp. Giờ giao dịch theo giờ New York, đã tính giờ mùa hè. Không phải khuyến nghị đầu tư.</p>
+    <p class="fxp-foot dim">Nguồn dữ liệu: Yahoo Finance (chỉ số, giá, nến ngày; giá đã điều chỉnh chia tách, chưa cộng cổ tức) và bảng giá toàn thị trường của Nasdaq, có thể chậm khoảng 15 phút; báo cáo tài chính và giao dịch của lãnh đạo từ hồ sơ SEC; lịch báo cáo lợi nhuận của Regards of Wallstreet; danh sách S&amp;P 500 / Nasdaq 100 cập nhật cuối năm 2025; tin tức tổng hợp. Giờ giao dịch theo giờ New York, đã tính giờ mùa hè. Không phải khuyến nghị đầu tư.</p>
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20271293"></script>
-  <script src="js/watch-store.js?v=20271293"></script>
-  <script src="js/exchanges.js?v=20271293"></script>
-  <script src="js/auth.js?v=20271293"></script>
-  <script src="js/data.js?v=20271293"></script>
-  <script src="js/news.js?v=20271293"></script>
-  <script src="js/price-alerts.js?v=20271293"></script>
-  <script src="js/indicators.js?v=20271293"></script>
-  <script src="js/consult.js?v=20271293"></script>
-  <script src="js/help-tips.js?v=20271293"></script>
-  <script src="js/us-universe.js?v=20271293"></script>
-  <script src="js/assets.js?v=20271293"></script>
-  <script src="js/markets.js?v=20271293"></script>
-  <script src="js/us-market.js?v=20271293"></script>
-  <script src="js/pattern-card.js?v=20271293"></script>
-  <script src="js/breadth-adv.js?v=20271293"></script>
-  <script src="js/breadth-adv-card.js?v=20271293"></script>
-  <script src="js/market-timing.js?v=20271293"></script>
-  <script src="js/market-timing-card.js?v=20271293"></script>
-  <script src="js/market-health.js?v=20271293"></script>
-  <script src="js/market-health-card.js?v=20271293"></script>
-  <script src="js/rs-rating.js?v=20271293"></script>
-  <script src="js/rs-rating-card.js?v=20271293"></script>
-  <script src="js/us-health.js?v=20271293"></script>
-  <script src="js/symbol-report-view.js?v=20271293"></script>
-  <script src="js/us-page.js?v=20271293"></script>
+  <script src="js/config.js?v=20271294"></script>
+  <script src="js/watch-store.js?v=20271294"></script>
+  <script src="js/exchanges.js?v=20271294"></script>
+  <script src="js/auth.js?v=20271294"></script>
+  <script src="js/data.js?v=20271294"></script>
+  <script src="js/news.js?v=20271294"></script>
+  <script src="js/price-alerts.js?v=20271294"></script>
+  <script src="js/indicators.js?v=20271294"></script>
+  <script src="js/consult.js?v=20271294"></script>
+  <script src="js/help-tips.js?v=20271294"></script>
+  <script src="js/us-universe.js?v=20271294"></script>
+  <script src="js/assets.js?v=20271294"></script>
+  <script src="js/markets.js?v=20271294"></script>
+  <script src="js/us-market.js?v=20271294"></script>
+  <script src="js/pattern-card.js?v=20271294"></script>
+  <script src="js/breadth-adv.js?v=20271294"></script>
+  <script src="js/breadth-adv-card.js?v=20271294"></script>
+  <script src="js/market-timing.js?v=20271294"></script>
+  <script src="js/market-timing-card.js?v=20271294"></script>
+  <script src="js/market-health.js?v=20271294"></script>
+  <script src="js/market-health-card.js?v=20271294"></script>
+  <script src="js/rs-rating.js?v=20271294"></script>
+  <script src="js/rs-rating-card.js?v=20271294"></script>
+  <script src="js/us-health.js?v=20271294"></script>
+  <script src="js/symbol-report-view.js?v=20271294"></script>
+  <script src="js/mini-chart.js?v=20271294"></script>
+  <script src="js/us-fund.js?v=20271294"></script>
+  <script src="js/us-fund-card.js?v=20271294"></script>
+  <script src="js/us-page.js?v=20271294"></script>
 </body>
 </html>

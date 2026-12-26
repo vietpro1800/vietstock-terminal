@@ -9,11 +9,15 @@
 //   src=quotes&s=SPY,QQQ,^GSPC (tối đa 40)  giá cuối + giá đóng cửa phiên trước (Yahoo spark) → { rows: [[mã, giá, đóng cửa trước, thời điểm]] }
 //   src=screener                            mọi cổ phiếu niêm yết ở Mỹ (Nasdaq screener: giá, % ngày, KL, vốn hóa, ngành)
 //       → { at, rows: [[mã, tên, giá, thay đổi, %, KL, vốn hóa, ngành, nhóm ngành]] }
+//   src=sec&k=fin&s=AAPL   báo cáo tài chính công ty nộp cho SEC (data.sec.gov companyfacts, rút gọn) → { s, name, filed, form, f: { rev, net, eps… : [[từ, tới, giá trị]] }, shares }
+//   src=sec&k=ins&s=AAPL   lãnh đạo, cổ đông lớn mua bán (30 hồ sơ Form 4 mới nhất trong 1 năm) → { s, rows: [[người, chức danh, vai trò, ngày, mã, số cp, giá, A/D, đặt sẵn]], from, total, read }
+//       SEC đòi mọi công cụ khai địa chỉ liên hệ: đọc từ secret SEC_CONTACT; chưa có thì KHÔNG gọi SEC, trả 503 { error: 'not_configured' }. Tối đa 7 lượt / giây (SEC cho 10).
+// GET ?health=sec&s=KO (không cần đăng nhập): số liệu công khai của vài mã cố định (SEC_SAMPLE), để đối chiếu và xem thử (tests/preview-us-fund.html).
 // GET ?health=1 (không cần đăng nhập): chỉ báo từng nguồn có gọi được không (không trả số liệu).
 //
 // Chỉ người dùng đăng nhập + `active` + được cấp mục Chứng khoán Mỹ (`us`) hoặc Đồ thị kỹ thuật (`dashboard`); admin mọi mục.
 // Không dùng khóa bí mật. ALLOWED_ORIGINS (tùy chọn) thêm origin được phép.
-import { chartUrl, parseNasdaqHist, parseScreener, parseSpark, parseYahooChart, sparkUrls, nasdaqHistUrl, validSymbol } from './us.ts';
+import { chartUrl, form4List, parseFacts, parseForm4, parseTickers, secSymbol, parseNasdaqHist, parseScreener, parseSpark, parseYahooChart, sparkUrls, nasdaqHistUrl, validSymbol, type Deal } from './us.ts';
 
 const DEFAULT_ORIGINS = [
   'https://vietpro1800.github.io', 'https://vntradepro.github.io', 'https://tradingnew.github.io',
@@ -220,6 +224,97 @@ async function screener(): Promise<{ status: number; body: string }> {
   }
 }
 
+// ---------- SEC ----------
+type Out = { status: number; body: string };
+const SEC_FIN_TTL = 12 * 3600_000, SEC_INS_TTL = 3 * 3600_000, SEC_GAP_MS = 145, SEC_MAX = 40_000_000;
+const SEC_SAMPLE = ['AAPL', 'KO', 'COST', 'JPM', 'GOOGL', 'BRK.B'];
+let secNext = 0;
+const samples = new Map<string, { until: number; body: string }>();
+let tickers: { at: number; p: Promise<Map<string, string>> } | null = null;
+const deals = new Map<string, Deal[]>(); // hồ sơ đã nộp không đổi nên giữ mãi
+
+function secContact(): string | null {
+  const v = (Deno.env.get('SEC_CONTACT') || '').trim();
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? v : null;
+}
+
+// Mọi lượt gọi SEC đi qua đây: xếp hàng cách nhau SEC_GAP_MS, khai liên hệ trong User-Agent. Không ghi địa chỉ liên hệ ra nhật ký.
+async function sec(url: string): Promise<string> {
+  const contact = secContact();
+  if (!contact) throw new Error('not_configured');
+  const now = Date.now(), at = Math.max(now, secNext);
+  secNext = at + SEC_GAP_MS;
+  if (at > now) await new Promise((r) => setTimeout(r, at - now));
+  const r = await fetchT(url, { headers: { 'User-Agent': 'Stock dashboard ' + contact, Accept: 'application/json, application/xml, text/xml' } }, 25_000);
+  if (!r.ok) { await r.body?.cancel(); throw new Error('sec_' + r.status); }
+  const t = await r.text();
+  if (t.length > SEC_MAX) throw new Error('too_large');
+  return t;
+}
+
+async function secCik(sym: string): Promise<string | null> {
+  if (!tickers || Date.now() - tickers.at > 24 * 3600_000) {
+    const p = sec('https://www.sec.gov/files/company_tickers.json').then((t) => parseTickers(JSON.parse(t)));
+    const mine = { at: Date.now(), p };
+    tickers = mine;
+    p.catch(() => { if (tickers === mine) tickers = null; });
+  }
+  return (await tickers.p).get(sym) || null;
+}
+
+const daysAgo = (n: number) => new Date(Date.now() - n * 86400_000).toISOString().slice(0, 10);
+
+async function secFin(s: string, cik: string): Promise<string> {
+  const f = parseFacts(JSON.parse(await sec('https://data.sec.gov/api/xbrl/companyfacts/CIK' + cik + '.json')), daysAgo(6 * 366));
+  return JSON.stringify(f ? { s, ...f } : { s, none: true });
+}
+
+async function secIns(s: string, cik: string): Promise<string> {
+  const { list, total } = form4List(JSON.parse(await sec('https://data.sec.gov/submissions/CIK' + cik + '.json')), daysAgo(365), 30);
+  let bad = 0;
+  await Promise.all(list.map(async (x) => {
+    if (deals.has(cik + x.id)) return;
+    try {
+      deals.set(cik + x.id, parseForm4(await sec(x.url), cik));
+      if (deals.size > 3000) deals.delete(deals.keys().next().value as string);
+    } catch (e) { bad++; console.log('vst-us form4', x.id, String((e as Error).message || e).slice(0, 40)); }
+  }));
+  if (list.length && bad > list.length / 2) throw new Error('form4');
+  const rows = list.flatMap((x) => deals.get(cik + x.id) || []).sort((a, b) => (a[3] < b[3] ? 1 : a[3] > b[3] ? -1 : 0));
+  return JSON.stringify({ s, rows, from: list.length ? list[list.length - 1].date : null, total, read: list.length - bad });
+}
+
+async function company(p: URLSearchParams): Promise<Out> {
+  const k = p.get('k') || '', s = secSymbol(p.get('s') || '');
+  if (!s || (k !== 'fin' && k !== 'ins')) return { status: 400, body: JSON.stringify({ error: 'bad_request' }) };
+  const key = 'sec|' + k + '|' + s, hit = cached(key, k === 'fin' ? SEC_FIN_TTL : SEC_INS_TTL);
+  if (hit) return { status: 200, body: hit };
+  if (!secContact()) return { status: 503, body: JSON.stringify({ error: 'not_configured' }) };
+  try {
+    const cik = await secCik(s);
+    const body = !cik ? JSON.stringify({ s, none: true }) : k === 'fin' ? await secFin(s, cik) : await secIns(s, cik);
+    remember(key, body);
+    return { status: 200, body };
+  } catch (e) {
+    const fail = String((e as Error).message || e).replace(/\S+@\S+/g, '').slice(0, 60);
+    console.log('vst-us sec', k, s, fail);
+    const stale = cache.get(key);
+    if (stale) return { status: 200, body: stale.body };
+    return { status: 502, body: JSON.stringify({ error: /^(sec_\d+|too_large|form4)$/.test(fail) ? fail : 'unreachable' }) };
+  }
+}
+
+// Mẫu công khai của vài mã cố định (SEC_SAMPLE): { at, r: { 'fin|KO': {…}, 'ins|KO': {…} } }. Giữ 3 giờ, có lỗi thì 1 phút.
+async function sampleSec(s: string): Promise<Out> {
+  if (!SEC_SAMPLE.includes(s)) return { status: 400, body: JSON.stringify({ error: 'bad_request' }) };
+  const old = samples.get(s);
+  if (old && Date.now() < old.until) return { status: 200, body: old.body };
+  const fin = await company(new URLSearchParams({ k: 'fin', s })), ins = await company(new URLSearchParams({ k: 'ins', s }));
+  const body = '{"at":"' + new Date().toISOString() + '","r":{"fin|' + s + '":' + fin.body + ',"ins|' + s + '":' + ins.body + '}}';
+  samples.set(s, { until: Date.now() + (fin.status === 200 && ins.status === 200 ? 3 * 3600_000 : 60_000), body });
+  return { status: 200, body };
+}
+
 async function runHealth(): Promise<string> {
   if (health && Date.now() - health.at < 10 * 60_000) return health.body;
   const probe = async (fn: () => Promise<{ status: number; body: string }>) => {
@@ -237,6 +332,7 @@ async function runHealth(): Promise<string> {
     chart_index: await probe(() => chart(new URLSearchParams('src=chart&s=^GSPC&range=1mo&interval=1d'))),
     quotes: await probe(() => quotes(new URLSearchParams('src=quotes&s=SPY,QQQ,^GSPC,^VIX'))),
     screener: await probe(() => screener()),
+    company: await probe(() => company(new URLSearchParams('k=fin&s=KO'))),
   };
   const body = JSON.stringify({ at: new Date().toISOString(), sources: out });
   health = { at: Date.now(), body };
@@ -249,12 +345,14 @@ if (typeof Deno !== 'undefined' && typeof Deno.serve === 'function') {
     if (req.method !== 'GET') return reply(req, 405, JSON.stringify({ error: 'method' }));
     const p = new URL(req.url).searchParams;
     if (p.get('health') === '1') return reply(req, 200, await runHealth());
+    if (p.get('health') === 'sec') { const h = await sampleSec((p.get('s') || '').toUpperCase()); return reply(req, h.status, h.body); }
     if (!(await allowed(req))) return reply(req, 401, JSON.stringify({ error: 'unauthorized' }));
     const src = p.get('src') || '';
     let r: { status: number; body: string };
     if (src === 'chart') r = await chart(p);
     else if (src === 'quotes') r = await quotes(p);
     else if (src === 'screener') r = await screener();
+    else if (src === 'sec') r = await company(p);
     else r = { status: 400, body: JSON.stringify({ error: 'bad_request' }) };
     return reply(req, r.status, r.body);
   });

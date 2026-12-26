@@ -157,3 +157,128 @@ export function parseNasdaqHist(json: unknown, s: string): Bars | null {
   if (out.c.length) { out.price = out.c[out.c.length - 1]; out.prev = out.c.length > 1 ? out.c[out.c.length - 2] : null; }
   return out;
 }
+
+// ---------- SEC (cơ quan chứng khoán Mỹ): báo cáo tài chính và giao dịch của lãnh đạo ----------
+
+// Mã cổ phiếu công ty (AAPL, BRK.B), không nhận chỉ số ^ và hợp đồng =F.
+export function secSymbol(s: string): string | null {
+  const x = String(s || '').toUpperCase();
+  return /^[A-Z][A-Z0-9]{0,5}([.\-][A-Z])?$/.test(x) ? x.replace('.', '-') : null;
+}
+
+// company_tickers.json { "0": { cik_str, ticker, title } } → Map mã → số hồ sơ (CIK) 10 chữ số.
+export function parseTickers(json: unknown): Map<string, string> {
+  const out = new Map<string, string>();
+  // deno-lint-ignore no-explicit-any
+  for (const r of Object.values((json || {}) as any) as any[]) {
+    if (r && r.ticker && r.cik_str > 0 && !out.has(String(r.ticker).toUpperCase())) out.set(String(r.ticker).toUpperCase(), String(r.cik_str).padStart(10, '0'));
+  }
+  return out;
+}
+
+// Dòng cần lấy → các tên trong hồ sơ theo thứ tự ưu tiên. Dòng tiền ghi theo lũy kế từ đầu năm tài chính.
+const TAGS: Record<string, string[]> = {
+  rev: ['RevenuesNetOfInterestExpense', 'Revenues', 'RevenueFromContractWithCustomerExcludingAssessedTax', 'RevenueFromContractWithCustomerIncludingAssessedTax', 'SalesRevenueNet'],
+  gross: ['GrossProfit'],
+  op: ['OperatingIncomeLoss'],
+  net: ['NetIncomeLoss', 'NetIncomeLossAvailableToCommonStockholdersBasic', 'ProfitLoss'],
+  eps: ['EarningsPerShareDiluted', 'EarningsPerShareBasicAndDiluted', 'EarningsPerShareBasic'],
+  ocf: ['NetCashProvidedByUsedInOperatingActivities', 'NetCashProvidedByUsedInOperatingActivitiesContinuingOperations'],
+  capex: ['PaymentsToAcquirePropertyPlantAndEquipment', 'PaymentsToAcquireProductiveAssets'],
+  cash: ['CashAndCashEquivalentsAtCarryingValue', 'CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents'],
+  sinv: ['MarketableSecuritiesCurrent', 'ShortTermInvestments', 'AvailableForSaleSecuritiesDebtSecuritiesCurrent'],
+  debt: ['LongTermDebtNoncurrent', 'LongTermDebt'],
+  equity: ['StockholdersEquity', 'StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest'],
+  dil: ['WeightedAverageNumberOfDilutedSharesOutstanding'],
+};
+export type Fact = [string | null, string, number]; // [từ ngày (null = số tại một ngày), tới ngày, giá trị]
+export type SecFin = { name: string; cik: string; filed: string | null; form: string | null; f: Record<string, Fact[]>; shares: [string, number] | null };
+
+const near = (a: number, b: number) => Math.abs(a - b) <= 0.005 * Math.max(Math.abs(a), Math.abs(b));
+const zeros = (v: number) => (/0*$/.exec(String(Math.abs(v))) as RegExpExecArray)[0].length;
+// Hồ sơ sau thắng hồ sơ trước, trừ khi nó chỉ nhắc lại số đó đã làm tròn (JPMorgan ghi "58,5 tỷ" thay cho 58,471 tỷ): khi đó giữ số chi tiết hơn.
+function newer(had: number, val: number, later: boolean): boolean {
+  const z = near(had, val) ? zeros(val) - zeros(had) : 0;
+  return z >= 2 ? false : z <= -2 ? true : later;
+}
+
+// companyfacts → chỉ các dòng cần, từ ngày `since` trở lại đây, cùng kỳ thì lấy hồ sơ nộp sau cùng. null: không có báo cáo USD theo chuẩn Mỹ.
+export function parseFacts(json: unknown, since: string): SecFin | null {
+  // deno-lint-ignore no-explicit-any
+  const j = json as any, gaap = j?.facts?.['us-gaap'];
+  if (!gaap) return null;
+  const out: SecFin = { name: String(j.entityName || ''), cik: String(j.cik || ''), filed: null, form: null, f: {}, shares: null };
+  const read = (tag: string, unit: string): Fact[] => {
+    const rows = gaap[tag]?.units?.[unit];
+    if (!Array.isArray(rows)) return [];
+    const best = new Map<string, { r: Fact; filed: string }>();
+    for (const r of rows) {
+      if (!r || typeof r.val !== 'number' || !r.end || r.end < since) continue;
+      const k = (r.start || '') + '|' + r.end, had = best.get(k), filed = String(r.filed || '');
+      if (!had || newer(had.r[2], r.val, filed >= had.filed)) best.set(k, { r: [r.start || null, r.end, r.val], filed });
+      if (unit === 'USD' && /^10-[KQ]/.test(String(r.form || '')) && (!out.filed || filed > out.filed)) { out.filed = filed; out.form = String(r.form); }
+    }
+    return [...best.values()].map((x) => x.r).sort((a, b) => (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : (a[0] || '') < (b[0] || '') ? -1 : 1));
+  };
+  for (const k of Object.keys(TAGS)) {
+    const unit = k === 'eps' ? 'USD/shares' : k === 'dil' ? 'shares' : 'USD';
+    const lists = TAGS[k].map((t) => read(t, unit)).filter((l) => l.length);
+    if (!lists.length) { out.f[k] = []; continue; }
+    // Công ty có thể đổi tên dòng qua các năm: lấy dòng còn được dùng ở kỳ mới nhất làm chính, các dòng khác chỉ bù kỳ thiếu.
+    const newest = lists.reduce((m, l) => (l[l.length - 1][1] > m ? l[l.length - 1][1] : m), '');
+    const main = lists.find((l) => l[l.length - 1][1] === newest) as Fact[], seen = new Set(main.map((r) => r[0] + '|' + r[1])), rows = main.slice();
+    const val = new Map(main.map((r) => [r[0] + '|' + r[1], r[2]]));
+    for (const l of lists) {
+      // Kỳ khuyết ở giữa chỉ bù bằng dòng nào khớp mọi kỳ trùng với dòng chính (lệch dưới 0,5%); kỳ cũ hơn dòng chính thì bù bằng dòng có sẵn.
+      const both = l.filter((r) => val.has(r[0] + '|' + r[1])), same = both.length > 0 && both.every((r) => near(r[2], val.get(r[0] + '|' + r[1]) as number));
+      for (const r of l) if ((same || r[1] < main[0][1]) && !seen.has(r[0] + '|' + r[1])) { seen.add(r[0] + '|' + r[1]); rows.push(r); }
+    }
+    out.f[k] = rows.sort((a, b) => (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));
+  }
+  if (!out.f.net.length && !out.f.rev.length) return null;
+  const sh = j?.facts?.dei?.EntityCommonStockSharesOutstanding?.units?.shares;
+  if (Array.isArray(sh)) for (const r of sh) if (r && r.val > 0 && r.end >= since && (!out.shares || r.end >= out.shares[0])) out.shares = [r.end, r.val];
+  return out;
+}
+
+// submissions → các hồ sơ Form 4 (lãnh đạo, hội đồng quản trị, cổ đông trên 10%) mới nhất: [{ id, date, url }], total = số hồ sơ từ ngày `since`.
+export function form4List(json: unknown, since: string, max: number): { list: { id: string; date: string; url: string }[]; total: number } {
+  // deno-lint-ignore no-explicit-any
+  const j = json as any, r = j?.filings?.recent, out: { id: string; date: string; url: string }[] = [];
+  let total = 0;
+  const cik = String(Number(j?.cik) || '');
+  if (!r || !Array.isArray(r.form) || !cik) return { list: out, total };
+  for (let i = 0; i < r.form.length; i++) {
+    if (r.form[i] !== '4' || !(r.filingDate[i] >= since)) continue;
+    const id = String(r.accessionNumber[i] || ''), doc = String(r.primaryDocument[i] || '').replace(/^xsl[A-Za-z0-9]+\//, '');
+    if (!/^\d{10}-\d{2}-\d{6}$/.test(id) || !/^[\w.\-]+\.xml$/i.test(doc)) continue;
+    total++;
+    if (out.length < max) out.push({ id, date: r.filingDate[i], url: 'https://www.sec.gov/Archives/edgar/data/' + cik + '/' + id.replace(/-/g, '') + '/' + doc });
+  }
+  return { list: out, total };
+}
+
+const ENT: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+const tag = (x: string, name: string): string => {
+  const m = new RegExp('<' + name + '(?:\\s[^>]*)?>([\\s\\S]*?)</' + name + '>').exec(x);
+  if (!m) return '';
+  const v = /<value>([\s\S]*?)<\/value>/.exec(m[1]);
+  return (v ? v[1] : /</.test(m[1]) ? '' : m[1]).replace(/&(amp|lt|gt|quot|apos);/g, (_, e) => ENT[e]).trim();
+};
+const yes = (v: string) => v === '1' || v.toLowerCase() === 'true';
+
+// Một Form 4 → [người, chức danh, vai trò (o lãnh đạo, d hội đồng quản trị, t cổ đông trên 10%), ngày, mã giao dịch, số cổ phiếu, giá, A nhận / D chuyển đi, theo lịch đặt sẵn].
+// Chỉ bảng cổ phiếu thường (nonDerivativeTable); quyền mua chưa thực hiện thì bỏ.
+export type Deal = [string, string, string, string, string, number, number | null, string, boolean];
+// Hồ sơ của một công ty lẫn cả giao dịch mà chính nó là cổ đông của công ty khác (Berkshire mua cổ phiếu nơi khác): chỉ nhận khi công ty phát hành đúng là `cik`.
+export function parseForm4(xml: string, cik: string): Deal[] {
+  if (Number(tag(xml, 'issuerCik')) !== Number(cik)) return [];
+  const owner = tag(xml, 'rptOwnerName'), role = yes(tag(xml, 'isOfficer')) ? 'o' : yes(tag(xml, 'isDirector')) ? 'd' : yes(tag(xml, 'isTenPercentOwner')) ? 't' : '';
+  const plan = yes(tag(xml, 'aff10b5One')), title = tag(xml, 'officerTitle'), out: Deal[] = [];
+  for (const m of xml.matchAll(/<nonDerivativeTransaction>([\s\S]*?)<\/nonDerivativeTransaction>/g)) {
+    const x = m[1], n = Number(tag(x, 'transactionShares')), px = Number(tag(x, 'transactionPricePerShare')), date = tag(x, 'transactionDate').slice(0, 10), code = tag(x, 'transactionCode');
+    if (!(n > 0) || !/^\d{4}-\d\d-\d\d$/.test(date) || !code) continue;
+    out.push([owner.slice(0, 80), title.slice(0, 80), role, date, code, n, px > 0 ? px : null, tag(x, 'transactionAcquiredDisposedCode'), plan]);
+  }
+  return out;
+}
