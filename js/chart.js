@@ -4356,6 +4356,18 @@ window.VST = window.VST || {};
       saveDrawings(this.symbol, list);
       this._pushHistory(list);
       this._renderTools();
+      this._broadcastDrawings(list);
+    }
+
+    // Chia nhiều ô cùng mã: hình vẽ ở một ô hiện ngay ở các ô kia (như TradingView), và ô kia không ghi đè bằng danh sách cũ khi lưu.
+    _broadcastDrawings(list) {
+      VIEWS.forEach((v) => {
+        if (v === this || v._dead || !v.chart || v.symbol !== this.symbol) return;
+        if (JSON.stringify(list) === JSON.stringify(v._currentList())) return;
+        if (v._drawing) v._cancelDrawing();
+        v._pushHistory(list);
+        v._applyList(list);
+      });
     }
 
     // Một bước hoàn tác = hình vẽ + danh sách chỉ báo (như TradingView: Ctrl+Z cũng trả lại chỉ báo vừa xóa / vừa đổi).
@@ -4404,6 +4416,7 @@ window.VST = window.VST || {};
       if (JSON.stringify(list) !== JSON.stringify(this._currentList())) {
         this._applyList(list);
         saveDrawings(this.symbol, list);
+        this._broadcastDrawings(list);
       }
       if (e.s && JSON.stringify(e.s) !== JSON.stringify(this.getStudies())) {
         this.setStudies(e.s);
