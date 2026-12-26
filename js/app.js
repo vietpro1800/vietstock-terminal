@@ -449,7 +449,7 @@ VST.auth.guard().then(function (ctx) {
     });
     // Phím tắt kiểu TradingView cho ô đang chọn: Alt+R về khung nhìn mặc định, Alt+I chỉ báo, Alt+A báo giá,
     // Alt+S chụp ảnh, Alt+P phát lại nến (Alt+T/H/J/V/C/F là công cụ vẽ trong chart.js). Dùng e.code để chạy cả trên Mac (Option đổi ký tự).
-    const ALT_KEYS = { KeyR: '#scale-group [data-act="reset"]', KeyI: '#ind-btn', KeyA: '#alert-btn', KeyS: '#shot-btn', KeyP: '#replay-btn' };
+    const ALT_KEYS = { KeyR: '#scale-group [data-act="reset"]', KeyI: '#ind-btn', KeyA: '#alert-btn', KeyS: '#shot-btn', KeyP: '#replay-btn', KeyL: '#scale-group [data-scale="logarithm"]' };
     document.addEventListener('keydown', function (e) {
       // Ctrl+Alt+S: sao chép ảnh biểu đồ (như TradingView).
       if (e.altKey && (e.ctrlKey || e.metaKey) && !e.shiftKey && e.code === 'KeyS' && !document.querySelector('dialog[open]') && activeView()) {
@@ -460,6 +460,13 @@ VST.auth.guard().then(function (ctx) {
         return;
       }
       if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing || e.defaultPrevented) return;
+      if (e.code === 'KeyW') { // Alt+W: thêm mã đang xem vào danh mục theo dõi (như TradingView)
+        const t = e.target;
+        if ((t && t.closest && (t.isContentEditable || t.closest('input, textarea, select, [contenteditable]'))) || document.querySelector('dialog[open]')) return;
+        e.preventDefault();
+        watchCurrent();
+        return;
+      }
       const sel = ALT_KEYS[e.code];
       if (!sel) return;
       const t = e.target;
@@ -1552,6 +1559,21 @@ VST.auth.guard().then(function (ctx) {
       watchBoardRealtime();
     });
     input.addEventListener('input', function () { msg.hidden = true; });
+  }
+
+  // Thêm mã ô đang chọn vào danh mục theo dõi (Alt+W); cặp mã "A/B" không thêm được.
+  function watchCurrent() {
+    const toast = (m) => { if (VST.shell && VST.shell.toast) VST.shell.toast(m); };
+    const sym = cur().symbol;
+    if (spreadOf(sym)) { toast('Không thêm cặp mã ' + sym + ' vào danh mục theo dõi.'); return; }
+    if (wl.list.indexOf(sym) >= 0) { toast(shown(sym) + ' đã có trong danh mục theo dõi.'); return; }
+    const r = WL.add(wl.list, sym);
+    if (r.error) { toast(r.error); return; }
+    wl.list = r.list;
+    saveWatch();
+    refreshBoard();
+    watchBoardRealtime();
+    toast('Đã thêm ' + shown(sym) + ' vào danh mục theo dõi.');
   }
 
   function removeWatch(sym) {
