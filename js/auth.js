@@ -212,7 +212,7 @@ window.VST = window.VST || {};
     return m ? Number(m[1]) : 0;
   }
 
-  // Alt + Shift + 1…4 → thị trường thứ n (Chứng khoán VN, Forex & Vàng, Coin, Chứng khoán Mỹ). Trả 0 nếu không phải.
+  // Alt + Shift + 1…4 → thị trường thứ n (Chứng Khoán Việt Nam, Forex & Vàng, Coin, Chứng khoán Mỹ). Trả 0 nếu không phải.
   function marketKey(e) {
     if (!e.altKey || !e.shiftKey || e.ctrlKey || e.metaKey) return 0;
     const m = /^Digit([1-4])$/.exec(e.code || '');
@@ -356,7 +356,7 @@ window.VST = window.VST || {};
   // chart: mã mở ở Đồ thị kỹ thuật khi vào từ thị trường này mà mã đang xem thuộc thị trường khác;
   // order (tùy chọn): thứ tự tab của thị trường (mặc định theo thứ tự PAGES).
   const MARKETS = [
-    { id: 'vn', label: 'Chứng khoán VN', short: 'CK VN', home: 'overview', dock: ['overview', 'priceboard', 'dashboard', 'reader'], chart: 'VNINDEX' },
+    { id: 'vn', label: 'Chứng Khoán Việt Nam', short: 'Chứng Khoán Việt Nam', home: 'overview', dock: ['overview', 'priceboard', 'dashboard', 'reader'], chart: 'VNINDEX' },
     { id: 'fx', label: 'Forex & Vàng', short: 'Forex', home: 'forex', dock: ['forex', 'dashboard', 'fx-quant', 'reader'], chart: 'XAUUSD',
       order: ['forex', 'dashboard', 'fx-quant', 'fx-patterns', 'fx-lab', 'reader', 'macro'] },
     { id: 'cr', label: 'Coin', short: 'Coin', home: 'crypto', dock: ['crypto', 'dashboard', 'cr-quant', 'reader'], chart: 'BTCUSD',

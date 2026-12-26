@@ -62,7 +62,7 @@
   // Luật từng thị trường. unit: số tiền cho 1 đơn vị giá (VN: giá nến tính bằng nghìn đồng).
   const RULES = {
     vn: {
-      market: 'vn', name: 'Chứng khoán VN', capital: 1e9, currency: 'đ', unit: 1000, lot: 100,
+      market: 'vn', name: 'Chứng Khoán Việt Nam', capital: 1e9, currency: 'đ', unit: 1000, lot: 100,
       buyFee: 0.0015, sellFee: 0.0015, sellTax: 0.001, settle: 2,
       cutoff: 14 * 60 + 30, final: 15 * 60, // chốt lệnh 14:30 (vào ATC), giá đóng cửa chắc chắn sau 15:00
       cutoffLabel: '14:30', benchmark: 'VNINDEX', benchmarkLabel: 'VN-Index',
