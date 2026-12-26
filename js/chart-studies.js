@@ -1233,6 +1233,9 @@ VST.chartStudies = (function () {
     // Độ dày nét các đường của chỉ báo (1–4 px, như tab Kiểu của TradingView); không có = độ dày mặc định của từng đường.
     if ([1, 2, 3, 4].indexOf(+inst.width) >= 0) out.width = +inst.width;
     // Tính trên đường `key` của chỉ báo `uid` (cùng ô); chỉ khi chỉ báo có tham số Nguồn giá. Nguồn bị xóa thì chart.js bỏ trường này.
+    // Chuyển chỗ vẽ (như "Chuyển tới" của TradingView): 'price' cho chỉ báo khung riêng, 'own' cho chỉ báo trên giá; không cho chỉ báo tự vẽ (hồ sơ KL…) và KL.
+    const sd = get(inst.id);
+    if (!sd.custom && inst.id !== 'vol' && ((inst.pane === 'price' && !sd.overlay) || (inst.pane === 'own' && sd.overlay))) out.pane = inst.pane;
     const on = inst.on;
     if (on && hasSource(get(inst.id)) && typeof on.uid === 'string' && /^[a-z0-9_]{1,24}$/i.test(on.uid) && typeof on.key === 'string' && /^[a-z0-9_]{1,24}$/i.test(on.key) && on.uid !== out.uid) out.on = { uid: on.uid, key: on.key };
     return out;

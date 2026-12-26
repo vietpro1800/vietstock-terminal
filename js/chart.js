@@ -303,6 +303,9 @@ window.VST = window.VST || {};
   const BIG = { vol: true, obv: true, adl: true, pvt: true, cvd: true, weis: true }; // số lớn → rút gọn (tr, tỷ)
   const indId = (uid) => 'vsts_' + uid;
   const paneOf = (uid) => 'pane_' + uid;
+  const axisOf = (uid) => 'ax_' + uid; // trục ẩn của chỉ báo khung riêng đã chuyển lên khung giá
+  // Chỉ báo vẽ trên khung giá? Theo loại chỉ báo, trừ khi đã chuyển chỗ (x.pane 'price' / 'own'); khối lượng luôn ở khung giá.
+  const studyOnPrice = (x) => x.id === 'vol' || (x.pane === 'price' ? true : x.pane === 'own' ? false : !!S.get(x.id).overlay);
   const CTYPE_MODES = { columns: 1, step: 1, markers: 1, hilo: 1 }; // kiểu biểu đồ vẽ bằng chỉ báo VST_CTYPE
   const plotColor = (ind, pl) => (ind.extendData && ind.extendData.colors && ind.extendData.colors[pl.key]) || pl.color;
   const paramsOf = (s, arr) => { const p = {}; s.params.forEach((x, i) => { p[x.key] = arr ? arr[i] : x.def; }); return p; };
@@ -485,7 +488,7 @@ window.VST = window.VST || {};
     if (s.custom === 'bubble') drawBubbles(p);
     if (s.shapes && ind.visible) drawShapes(s, p);
     if (ind.visible && s.plots.some((pl) => pl.type === 'dot')) drawDots(s, p);
-    if (s.band) {
+    if (s.band && ind.paneId !== CANDLE_PANE) { // chỉ báo đã chuyển lên khung giá: không tô vùng (che nến), chỉ kẻ mức
       const y1 = Y(s.band[1]), y0 = Y(s.band[0]);
       ctx.fillStyle = C.rsiBand || alpha(plotColor(ind, s.plots[0]), '14');
       ctx.fillRect(0, Math.min(y0, y1), W, Math.abs(y0 - y1));
@@ -2497,6 +2500,7 @@ window.VST = window.VST || {};
         if (i < subs.length - 1 && !maxed) items.push({ label: 'Chuyển khung xuống dưới', run: () => this.moveStudy(x.uid, 1) });
         items.push({ label: maxed ? 'Thu khung về như cũ' : 'Phóng to khung này', run: () => this.toggleMaxPane(x.uid) });
         items.push({ label: 'Thêm chỉ báo…', run: () => this.openStudyPicker() });
+        if (!S.get(x.id).custom) items.push({ label: x.pane === 'own' ? 'Đưa về khung giá' : 'Chuyển lên khung giá', run: () => this.updateStudy(x.uid, { pane: x.pane === 'own' ? null : 'price' }) });
         const firstLine = !x.on && S.get(x.id).plots.find((pl) => pl.type === 'line' || pl.type === 'bar');
         if (firstLine) items.push({ label: 'Thêm chỉ báo trên ' + name + '…', run: () => this.openStudyPicker({ uid: x.uid, key: firstLine.key }) });
         items.push({ label: 'Xóa ' + name, run: () => this.removeStudy(x.uid) });
@@ -2928,14 +2932,17 @@ window.VST = window.VST || {};
         if (!src || src.on || !ss.plots.some((pl) => pl.key === x.on.key)) { const y = Object.assign({}, x); delete y.on; next[i] = y; nextById[x.uid] = y; }
       });
       // Chỗ vẽ của từng chỉ báo: khung giá, khung riêng, trục khối lượng, hoặc khung của chỉ báo nguồn (đường trên khung RSI…).
+      // x.pane: 'price' = chỉ báo khung riêng chuyển lên khung giá (trục riêng ẩn), 'own' = chỉ báo trên giá chuyển sang khung riêng.
       const placeOf = (x) => {
-        const s = S.get(x.id), src = x.on && nextById[x.on.uid];
+        const src = x.on && nextById[x.on.uid];
         if (x.id === 'vol') return { pane: CANDLE_PANE, axis: VOL_AXIS, stack: true, key: 'vol' };
-        if (src && s.overlay) {
+        if (src && studyOnPrice(x)) {
           if (src.id === 'vol') return { pane: CANDLE_PANE, axis: VOL_AXIS, stack: true, key: 'volaxis' };
-          if (!S.get(src.id).overlay) return { pane: paneOf(src.uid), stack: true, key: 'in:' + src.uid };
+          if (!studyOnPrice(src)) return { pane: paneOf(src.uid), stack: true, key: 'in:' + src.uid };
+          if (src.pane === 'price') return { pane: CANDLE_PANE, axis: axisOf(src.uid), stack: true, key: 'pax:' + src.uid };
         }
-        return s.overlay ? { pane: CANDLE_PANE, stack: true, key: 'candle' } : { pane: paneOf(x.uid), stack: false, key: 'own' };
+        if (x.pane === 'price' && !S.get(x.id).overlay) return { pane: CANDLE_PANE, axis: axisOf(x.uid), newAxis: true, stack: true, key: 'pax' };
+        return studyOnPrice(x) ? { pane: CANDLE_PANE, stack: true, key: 'candle' } : { pane: paneOf(x.uid), stack: false, key: 'own' };
       };
       const places = {};
       next.forEach((x) => { places[x.uid] = placeOf(x); });
@@ -2947,7 +2954,9 @@ window.VST = window.VST || {};
         prevById[x.uid] = x;
         const n = nextById[x.uid];
         if (!n || n.id !== x.id || (this._place[x.uid] && places[x.uid].key !== this._place[x.uid])) {
-          ch.removeIndicator({ id: indId(x.uid) }); delete this._paneH[x.uid]; delete this._place[x.uid]; delete this._propSig[x.uid];
+          ch.removeIndicator({ id: indId(x.uid) });
+          if (this._place[x.uid] === 'pax') ch.removeYAxis({ id: axisOf(x.uid) }); // trục riêng của chỉ báo trên khung giá
+          delete this._paneH[x.uid]; delete this._place[x.uid]; delete this._propSig[x.uid];
           if (n && n.id === x.id) delete prevById[x.uid]; // đổi chỗ vẽ: tạo lại
         }
       });
@@ -2972,10 +2981,12 @@ window.VST = window.VST || {};
           if (sig !== this._propSig[x.uid]) ch.overrideIndicator(Object.assign({ id: indId(x.uid) }, props));
         } else {
           const create = Object.assign({ name: 'VSTS_' + x.id, id: indId(x.uid), paneId: pl.pane }, props);
-          if (pl.axis === VOL_AXIS) {
+          if (pl.axis) {
             // Khối lượng: cột ở đáy khung giá, trục riêng không hiện thang.
             if (x.id === 'vol') ch.createYAxis({ id: VOL_AXIS, paneId: CANDLE_PANE, needWidget: false, scrollZoomEnabled: false, gap: { top: 0, bottom: 0 }, createRange: volRange });
-            create.yAxisId = VOL_AXIS; // đường trên khung khối lượng (MA của KL…) dùng chung trục
+            // Chỉ báo khung riêng chuyển lên khung giá: trục riêng không hiện thang (như "Chuyển tới khung giá" của TradingView).
+            if (pl.newAxis) ch.createYAxis({ id: pl.axis, paneId: CANDLE_PANE, needWidget: false, scrollZoomEnabled: false, gap: { top: 0.15, bottom: 0.15 } });
+            create.yAxisId = pl.axis; // đường trên khung khối lượng (MA của KL…) / trên chỉ báo đó dùng chung trục
           }
           ch.createIndicator(create, pl.stack);
           if (pl.key === 'own') {
@@ -3005,7 +3016,7 @@ window.VST = window.VST || {};
     }
 
     // Khung chỉ báo riêng (không tính chỉ báo trên giá và khối lượng) theo thứ tự hiện.
-    _subStudies() { return this.studies.filter((x) => !S.get(x.id).overlay && x.id !== 'vol'); }
+    _subStudies() { return this.studies.filter((x) => !studyOnPrice(x) && x.id !== 'vol'); }
 
     // Khung biểu đồ cao thêm theo tổng chiều cao các khung chỉ báo (trang được cuộn khi nhiều chỉ báo).
     _updateSubsH() {
@@ -3330,8 +3341,10 @@ window.VST = window.VST || {};
           });
           d.querySelectorAll('[data-color]').forEach((el) => { colors[el.dataset.color] = el.value; });
           const hidden = d.querySelector('[data-hidden]').checked;
-          const wEl = d.querySelector('[data-width]');
-          this.updateStudy(u, { params: S.cleanParams(cur.id, params), colors: colors, hidden: hidden, width: wEl ? +wEl.value || 0 : cur.width || 0, on: on });
+          const wEl = d.querySelector('[data-width]'), pEl = d.querySelector('[data-pane]');
+          const cs = S.get(cur.id), defPane = cs.overlay ? 'price' : 'own';
+          const pane = pEl ? (pEl.value === defPane ? null : pEl.value) : cur.pane || null;
+          this.updateStudy(u, { params: S.cleanParams(cur.id, params), colors: colors, hidden: hidden, width: wEl ? +wEl.value || 0 : cur.width || 0, on: on, pane: pane });
           const now = this.studies.find((y) => y.uid === u);
           if (now) d.querySelector('.cs-set-label').textContent = S.label(now);
           if (e && e.type === 'change' && e.target.dataset.param) {
@@ -3384,6 +3397,9 @@ window.VST = window.VST || {};
         (s.plots.length ? '<fieldset><legend>Màu</legend>' + s.plots.map(colorField).join('') + '</fieldset>' : '') +
         (s.plots.some((pl) => pl.type !== 'bar' && pl.type !== 'circle') ? '<fieldset><legend>Nét</legend><label class="cs-field" for="csp-width"><span>Độ dày nét</span><select id="csp-width" data-width>' +
           [[0, 'Mặc định'], [1, '1 px'], [2, '2 px'], [3, '3 px'], [4, '4 px']].map((o) => '<option value="' + o[0] + '"' + ((x.width || 0) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label></fieldset>' : '') +
+        (!s.custom && x.id !== 'vol' && !x.on ? '<fieldset><legend>Vị trí</legend><label class="cs-field" for="csp-pane"><span>Vẽ ở</span><select id="csp-pane" data-pane>' +
+          [['price', 'Khung giá'], ['own', 'Khung riêng']].map((o) => '<option value="' + o[0] + '"' + ((studyOnPrice(x) ? 'price' : 'own') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') +
+          '</select></label></fieldset>' : '') +
         '<label class="cs-check"><input type="checkbox" data-hidden' + (x.hidden ? ' checked' : '') + '> Ẩn chỉ báo này</label>' +
         '</div><div class="cs-foot"><button type="button" data-act="reset">Mặc định</button>' +
         '<button type="button" data-act="remove" class="cs-danger">Xóa chỉ báo</button><button type="button" data-act="close" class="cs-primary">Xong</button></div>';
