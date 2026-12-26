@@ -210,5 +210,13 @@ test('kagiOf / pnfOf: đảo chiều theo ATR 14, cột X / O 3 hộp', function
   const nBox = (x) => Math.round(Math.abs(x.close - x.open) / x._box) + 1;
   eq(nBox(p[1]) >= 3, true); // cột đảo chiều có ít nhất 3 hộp
 });
+
+test('rangeOf: mỗi thanh đủ biên độ ATR 14, thời gian tăng dần', function () {
+  const cl = [10, 11, 12, 13, 14, 15, 14, 13, 12, 11, 10, 11, 12, 13, 14, 15, 16, 17];
+  const r = T.rangeOf(cl.map((c, i) => ({ timestamp: i * 1000, open: c, high: c + 0.5, low: c - 0.5, close: c, volume: 10 })));
+  eq(r.length > 5, true);
+  r.slice(0, -1).forEach((b) => eq(Math.abs(b.high - b.low - 1.5) < 1e-9, true));
+  for (let i = 1; i < r.length; i++) { eq(r[i].timestamp > r[i - 1].timestamp, true); eq(r[i].open, r[i - 1].close); }
+});
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);
