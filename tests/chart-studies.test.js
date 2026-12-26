@@ -444,6 +444,20 @@ test('VWAP: dải độ lệch chuẩn tắt mặc định, bật thì đối x�
   eq(on.u1 > on.v && on.d1 < on.v, true);
   eq(Math.abs((on.u1 - on.v) - (on.v - on.d1)) < 1e-9, true);
 });
+
+test('BB: kiểu đường giữa và dịch phải', function () {
+  const bars = [];
+  for (let i = 0; i < 60; i++) bars.push({ timestamp: i, open: 10, high: 11 + (i % 5), low: 9, close: 10 + (i % 7), volume: 1 });
+  const base = S.compute('boll', bars, S.defaults('boll')).pop();
+  const same = S.compute('boll', bars, Object.assign(S.defaults('boll'), { ma: 'sma', offset: 0 })).pop();
+  eq(+base.mid.toFixed(6), +same.mid.toFixed(6));
+  const e = S.compute('boll', bars, Object.assign(S.defaults('boll'), { ma: 'ema' })).pop();
+  eq(Math.abs(e.mid - base.mid) > 1e-6, true); // EMA khác SMA
+  eq(Math.abs((e.upper - e.mid) - (base.upper - base.mid)) < 1e-9, true); // cùng độ lệch chuẩn của nguồn
+  const sh = S.compute('boll', bars, Object.assign(S.defaults('boll'), { offset: 3 }));
+  const nos = S.compute('boll', bars, S.defaults('boll'));
+  eq(+sh[50].mid.toFixed(6), +nos[47].mid.toFixed(6));
+});
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);
 
