@@ -19,6 +19,7 @@
   const FONT_SIZES = [9, 10, 11, 12, 13, 14, 16];
   const RIGHT_GAPS = [[0, 'Không'], [12, 'Hẹp'], [40, 'Vừa'], [80, 'Rộng'], [160, 'Rất rộng']];
   const MARGINS = [['auto', 'Mặc định'], [0, '0%'], [5, '5%'], [10, '10%'], [15, '15%'], [20, '20%'], [25, '25%'], [30, '30%'], [40, '40%']];
+  const NAV_MODES = [['hover', 'Hiện khi rê chuột'], ['always', 'Luôn hiện'], ['none', 'Ẩn']];
   const WATERMARKS = [['none', 'Ẩn'], ['symbol', 'Mã'], ['symbol_tf', 'Mã và khung thời gian']];
 
   const DEFAULTS = {
@@ -36,6 +37,7 @@
     hgrid: { show: true, color: null, style: 'solid' },
     cross: { color: null, style: 'dashed' },
     watermark: { mode: 'none', color: null },
+    nav: { mode: 'hover' },                            // nút điều hướng ở chân khung nến
     text: { color: null, size: 11 },
     axis: { color: null },
   };
@@ -83,6 +85,7 @@
       vgrid: grid('vgrid'), hgrid: grid('hgrid'),
       cross: { color: hexOr(cr.color), style: oneOf(cr.style, LINE_STYLES, 'dashed') },
       watermark: { mode: oneOf(wm.mode, WATERMARKS, 'none'), color: hexOr(wm.color) },
+      nav: { mode: oneOf(part(s.nav).mode, NAV_MODES, 'hover') },
       text: { color: hexOr(tx.color), size: FONT_SIZES.indexOf(+tx.size) >= 0 ? +tx.size : d.text.size },
       axis: { color: hexOr(ax.color) },
     };
@@ -254,6 +257,7 @@
         gridRow('vgrid', 'Đường lưới dọc') + gridRow('hgrid', 'Đường lưới ngang') +
         row('Các đường con trỏ', color('cross.color', 'Màu đường con trỏ') + select('cross.style', LINE_STYLES, 'Kiểu nét đường con trỏ')) +
         row('Chữ mờ', select('watermark.mode', WATERMARKS, 'Chữ mờ') + color('watermark.color', 'Màu chữ mờ')) +
+        row('Nút điều hướng', select('nav.mode', NAV_MODES, 'Nút điều hướng')) +
         sec('Các tỷ lệ') +
         row('Văn bản', color('text.color', 'Màu chữ trên trục') + select('text.size', FONT_SIZES.map((n) => [n, String(n)]), 'Cỡ chữ trên trục')) +
         row('Đường', color('axis.color', 'Màu đường trục')),

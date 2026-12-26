@@ -173,5 +173,11 @@ test('Chỉ co giãn theo giá: mặc định tắt', function () {
   eq(LK.clean({}).scales.priceOnly, false);
   eq(LK.clean({ scales: { priceOnly: true } }).scales.priceOnly, true);
 });
+
+test('Nút điều hướng: mặc định hiện khi rê chuột, chỉ nhận 3 chế độ', function () {
+  eq(LK.clean({}).nav.mode, 'hover');
+  eq(LK.clean({ nav: { mode: 'always' } }).nav.mode, 'always');
+  eq(LK.clean({ nav: { mode: 'x' } }).nav.mode, 'hover');
+});
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);

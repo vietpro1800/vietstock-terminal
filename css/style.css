@@ -2647,6 +2647,13 @@ body.fa .notice { margin: 6px var(--gutter) 0; }
 }
 .cs-corner::before { content: ""; position: absolute; inset: -8px; } /* vùng chạm rộng hơn nút */
 .cs-corner[hidden] { display: none; }
+/* Nút điều hướng ở chân khung nến: hiện khi rê chuột vào biểu đồ (hoặc luôn hiện / ẩn theo cài đặt). */
+.cs-navbar { position: absolute; z-index: 3; display: flex; gap: 4px; transform: translateX(-50%); opacity: 0; transition: opacity 0.15s; pointer-events: none; }
+.cs-navbar[hidden] { display: none; }
+.fa-chart-wrap:hover .cs-navbar, .cs-navbar.always, .cs-navbar:focus-within { opacity: 1; pointer-events: auto; }
+.cs-navbar button { width: 28px; height: 28px; padding: 0; border: 1px solid var(--fa-line); border-radius: 50%; background: var(--fa-chart-bg); color: var(--fa-text); font-size: 16px; line-height: 1; cursor: pointer; }
+.cs-navbar button:hover { background: var(--fa-row-a); }
+@media (hover: none) { .cs-navbar:not(.always) { display: none; } }
 .cs-corner:hover, .cs-corner:focus-visible { color: var(--fa-text); border-color: var(--fa-tab); outline: none; }
 .cs-latest { width: 26px; height: 26px; border-radius: 50%; }
 .cs-plus { font-size: 15px; font-weight: 500; border-radius: 3px; }
