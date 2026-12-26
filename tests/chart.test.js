@@ -141,5 +141,23 @@ test('drawingRows: tên công cụ, chữ rút gọn, khóa / ẩn, AI Art', fun
   eq(T.drawingRows(null).length, 0);
 });
 
+
+test('renkoOf: gạch cỡ ATR 14, gạch cùng nến lệch 1 ms, đảo chiều cần 2 box', function () {
+  const bars = [];
+  for (let i = 0; i < 30; i++) { const c = 10 + (i < 20 ? i : 40 - i); bars.push({ timestamp: i * 1000, open: c, high: c + 0.5, low: c - 0.5, close: c, volume: 100 }); }
+  const r = T.renkoOf(bars);
+  if (!r.length) throw new Error('không có gạch');
+  for (let i = 1; i < r.length; i++) if (!(r[i].timestamp > r[i - 1].timestamp)) throw new Error('thời gian không tăng');
+  const box = Math.abs(r[0].close - r[0].open);
+  r.forEach((x) => { if (Math.abs(Math.abs(x.close - x.open) - box) > 1e-9) throw new Error('gạch khác cỡ'); });
+  eq(r[0].close > r[0].open, true);
+  eq(r[r.length - 1].close < r[r.length - 1].open, true);
+});
+test('lineBreakOf: đường mới theo xu hướng, đảo chiều khi vượt cực trị 3 đường', function () {
+  const cl = [10, 11, 12, 13, 12.5, 12.2, 9.9, 9.5];
+  const r = T.lineBreakOf(cl.map((c, i) => ({ timestamp: i, open: c, high: c, low: c, close: c, volume: 1 })), 3);
+  eq(r.map((x) => x.close).join(','), '11,12,13,9.9,9.5');
+  eq(r[3].open, 12); // đảo chiều: mở từ đáy đường cuối (12), cần đóng dưới đáy 3 đường gần nhất (10)
+});
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);
