@@ -243,6 +243,7 @@ window.VST = window.VST || {};
     vst_vis_off: 'M1 6.5L4 3.5L9 3.5L12 6.5L9 9.5L4 9.5Z M2 11L11 2',
     vst_set: 'M1 3L12 3M1 6.5L12 6.5M1 10L12 10M4 1.5L4 4.5M9 5L9 8M6 8.5L6 11.5',
     vst_del: 'M2.5 2.5L10.5 10.5M10.5 2.5L2.5 10.5',
+    vst_more: 'M2.5 6.5L3 6.5M6.25 6.5L6.75 6.5M10 6.5L10.5 6.5', // "…" mở menu của chỉ báo (như nút Thêm của TradingView)
     // Khung chỉ báo riêng (như TradingView): chuyển lên, chuyển xuống, phóng to hết biểu đồ / thu lại.
     vst_up: 'M6.5 11L6.5 2M2.5 6L6.5 2L10.5 6',
     vst_down: 'M6.5 2L6.5 11M2.5 7L6.5 11L10.5 7',
@@ -363,8 +364,9 @@ window.VST = window.VST || {};
   }
   let FEATURES_ON = [], FEATURES_OFF = [], FEATURE_PANE = {};
   function buildFeatures() {
-    FEATURES_ON = [featureStyle('vst_vis', FEATURE_PATHS.vst_vis), featureStyle('vst_set', FEATURE_PATHS.vst_set), featureStyle('vst_del', FEATURE_PATHS.vst_del)];
-    FEATURES_OFF = [featureStyle('vst_vis', FEATURE_PATHS.vst_vis_off), featureStyle('vst_set', FEATURE_PATHS.vst_set), featureStyle('vst_del', FEATURE_PATHS.vst_del)];
+    const more = Object.assign(featureStyle('vst_more', FEATURE_PATHS.vst_more), { content: { path: FEATURE_PATHS.vst_more, style: 'stroke', lineWidth: 2.2 } });
+    FEATURES_ON = [featureStyle('vst_vis', FEATURE_PATHS.vst_vis), featureStyle('vst_set', FEATURE_PATHS.vst_set), featureStyle('vst_del', FEATURE_PATHS.vst_del), more];
+    FEATURES_OFF = [featureStyle('vst_vis', FEATURE_PATHS.vst_vis_off), featureStyle('vst_set', FEATURE_PATHS.vst_set), featureStyle('vst_del', FEATURE_PATHS.vst_del), more];
     FEATURE_PANE = {
       up: featureStyle('vst_up', FEATURE_PATHS.vst_up), down: featureStyle('vst_down', FEATURE_PATHS.vst_down),
       max: featureStyle('vst_max', FEATURE_PATHS.vst_max), min: featureStyle('vst_max', FEATURE_PATHS.vst_min),
@@ -1803,6 +1805,8 @@ window.VST = window.VST || {};
         });
       }
       this.chart.subscribeAction('onIndicatorTooltipFeatureClick', (e) => this._onFeature(e));
+      // Chỗ nhấn gần nhất (nút "…" trên chú thích chỉ báo mở menu tại đó; sự kiện của thư viện không kèm tọa độ).
+      els.main.addEventListener('pointerdown', (e) => { this._lastPtr = { x: e.clientX, y: e.clientY }; }, true);
       this.chart.subscribeAction('onPaneDrag', () => this._onPaneDrag());
       // So sánh: đường so sánh bắt đầu cùng giá mã chính ở nến đầu vùng đang nhìn (như TradingView) → cuộn / thu phóng thì tính lại.
       this.chart.subscribeAction('onVisibleRangeChange', () => this._rebaseCompare());
@@ -2684,24 +2688,35 @@ window.VST = window.VST || {};
         if (!x) return;
         e.preventDefault();
         e.stopImmediatePropagation();
-        const i = subs.indexOf(x), name = esc(S.label(x)), maxed = this._maxPane === paneOf(x.uid);
-        const items = [
-          { label: 'Cài đặt ' + name + '…', run: () => this.openStudySettings(x.uid) },
-          { label: x.hidden ? 'Hiện ' + name : 'Ẩn ' + name, run: () => this.updateStudy(x.uid, { hidden: !x.hidden }) },
-        ];
-        if (i > 0 && !maxed) items.push({ label: 'Chuyển khung lên trên', run: () => this.moveStudy(x.uid, -1) });
-        if (i < subs.length - 1 && !maxed) items.push({ label: 'Chuyển khung xuống dưới', run: () => this.moveStudy(x.uid, 1) });
-        items.push({ label: maxed ? 'Thu khung về như cũ' : 'Phóng to khung này', run: () => this.toggleMaxPane(x.uid) });
-        const grp = this._intraTf() ? 'intra' : 'day';
-        items.push({ label: grp === 'intra' ? 'Chỉ hiện ở khung phút, giờ' : 'Chỉ hiện ở khung ngày trở lên', checked: x.vis === grp,
-          run: () => this.updateStudy(x.uid, { vis: x.vis === grp ? null : grp }) });
-        items.push({ label: 'Thêm chỉ báo…', run: () => this.openStudyPicker() });
-        if (!S.get(x.id).custom) items.push({ label: x.pane === 'own' ? 'Đưa về khung giá' : 'Chuyển lên khung giá', run: () => this.updateStudy(x.uid, { pane: x.pane === 'own' ? null : 'price' }) });
-        const firstLine = !x.on && S.get(x.id).plots.find((pl) => pl.type === 'line' || pl.type === 'bar');
-        if (firstLine) items.push({ label: 'Thêm chỉ báo trên ' + name + '…', run: () => this.openStudyPicker({ uid: x.uid, key: firstLine.key }) });
-        items.push({ label: 'Xóa ' + name, run: () => this.removeStudy(x.uid) });
-        this._menuAt(items, e.clientX, e.clientY);
+        this._menuAt(this._studyMenuItems(x), e.clientX, e.clientY);
       }, true);
+    }
+
+    // Menu của một chỉ báo (chuột phải khung chỉ báo, hoặc nút "…" trên chú thích của chỉ báo, cả chỉ báo trên khung giá).
+    _studyMenuItems(x) {
+      const subs = this._subStudies();
+      const i = subs.indexOf(x), name = esc(S.label(x)), maxed = this._maxPane === paneOf(x.uid);
+      const items = [
+        { label: 'Cài đặt ' + name + '…', run: () => this.openStudySettings(x.uid) },
+        { label: x.hidden ? 'Hiện ' + name : 'Ẩn ' + name, run: () => this.updateStudy(x.uid, { hidden: !x.hidden }) },
+      ];
+      if (i > 0 && !maxed) items.push({ label: 'Chuyển khung lên trên', run: () => this.moveStudy(x.uid, -1) });
+      if (i >= 0 && i < subs.length - 1 && !maxed) items.push({ label: 'Chuyển khung xuống dưới', run: () => this.moveStudy(x.uid, 1) });
+      if (i >= 0) items.push({ label: maxed ? 'Thu khung về như cũ' : 'Phóng to khung này', run: () => this.toggleMaxPane(x.uid) });
+      const grp = this._intraTf() ? 'intra' : 'day';
+      items.push({ label: grp === 'intra' ? 'Chỉ hiện ở khung phút, giờ' : 'Chỉ hiện ở khung ngày trở lên', checked: x.vis === grp,
+        run: () => this.updateStudy(x.uid, { vis: x.vis === grp ? null : grp }) });
+      items.push({ label: 'Thêm chỉ báo…', run: () => this.openStudyPicker() });
+      const sd = S.get(x.id);
+      if (!sd.custom && x.id !== 'vol') {
+        // Chỉ báo đang ở khung giá → chuyển xuống khung riêng; đang ở khung riêng → chuyển lên khung giá (pane: null = chỗ mặc định).
+        if (studyOnPrice(x)) items.push({ label: 'Chuyển xuống khung riêng', run: () => this.updateStudy(x.uid, { pane: sd.overlay ? 'own' : null }) });
+        else items.push({ label: x.pane === 'own' ? 'Đưa về khung giá' : 'Chuyển lên khung giá', run: () => this.updateStudy(x.uid, { pane: sd.overlay ? null : 'price' }) });
+      }
+      const firstLine = !x.on && S.get(x.id).plots.find((pl) => pl.type === 'line' || pl.type === 'bar');
+      if (firstLine) items.push({ label: 'Thêm chỉ báo trên ' + name + '…', run: () => this.openStudyPicker({ uid: x.uid, key: firstLine.key }) });
+      items.push({ label: 'Xóa ' + name, run: () => this.removeStudy(x.uid) });
+      return items;
     }
 
     // Chuột phải vào trục giá (như TradingView): thang tự động, log, %, đảo ngược thang, về khung mặc định.
@@ -3427,6 +3442,7 @@ window.VST = window.VST || {};
       else if (id === 'vst_up') this.moveStudy(uid, -1);
       else if (id === 'vst_down') this.moveStudy(uid, 1);
       else if (id === 'vst_max') this.toggleMaxPane(uid);
+      else if (id === 'vst_more') { const p = this._lastPtr || { x: 100, y: 100 }; this._menuAt(this._studyMenuItems(x), p.x, p.y + 8); }
     }
 
     // Đổi chỗ khung chỉ báo riêng với khung liền trên (dir -1) / liền dưới (dir 1), như nút mũi tên của TradingView.
