@@ -110,7 +110,7 @@ VST.auth.guard().then(function (ctx) {
       // Chỉ báo đang dùng (danh sách instance của js/chart-studies.js). null = dùng chỉ báo mặc định.
       studies: Array.isArray(c.studies) ? VST.chartStudies.normalizeList(c.studies) : null,
       chartType: CHART_TYPES.some((t) => t[0] === c.chartType) ? c.chartType : 'candle_solid',
-      scale: ['normal', 'logarithm', 'percentage'].indexOf(c.scale) >= 0 ? c.scale : 'normal',
+      scale: ['normal', 'logarithm', 'percentage', 'indexed'].indexOf(c.scale) >= 0 ? c.scale : 'normal',
       legendHidden: !!c.legendHidden,
       // Cài đặt giao diện của ô (hộp "Cài đặt", js/chart-settings.js). null = mặc định đã lưu / mặc định gốc.
       look: c.look && VST.chartLook ? VST.chartLook.clean(c.look) : null,

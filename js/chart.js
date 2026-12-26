@@ -975,6 +975,23 @@ window.VST = window.VST || {};
         return out;
       },
     });
+    // Thang "Chỉ số hóa về 100" (như "Indexed to 100" của TradingView): như thang % của thư viện nhưng giá trị = giá / đóng cửa
+    // nến đầu vùng xem × 100. Khoảng do createRange của trục giá tính (_rangeFn).
+    if (typeof KC.registerYAxis === 'function') {
+      KC.registerYAxis({
+        name: 'indexed',
+        minSpan: () => 0.01,
+        displayValueToText: (v) => fmtPrice(v, 2),
+        valueToRealValue: (v, a) => (a.range.range === 0 ? a.range.realFrom : ((v - a.range.from) / a.range.range) * a.range.realRange + a.range.realFrom),
+        realValueToValue: (v, a) => (a.range.realRange === 0 ? a.range.from : ((v - a.range.realFrom) / a.range.realRange) * a.range.range + a.range.from),
+        createRange: (pr) => {
+          const list = pr.chart.getDataList(), k = list[pr.chart.getVisibleRange().from], d = pr.defaultRange;
+          if (!k || !k.close) return d;
+          const rf = (d.from / k.close) * 100, rt = (d.to / k.close) * 100;
+          return { from: d.from, to: d.to, range: d.range, realFrom: rf, realTo: rt, realRange: rt - rf, displayFrom: rf, displayTo: rt, displayRange: rt - rf };
+        },
+      });
+    }
     // Đường dọc khóa theo thời gian (chuột phải trục thời gian › "Khóa đường dọc tại đây", như TradingView):
     // khóa, không nhận chuột, không lưu; extendData.color.
     KC.registerOverlay({
@@ -2785,6 +2802,7 @@ window.VST = window.VST || {};
           { label: 'Thang giá tự động', checked: !this._yManual(), run: () => this.autoScale() },
           { label: 'Thang log', checked: sc === 'logarithm', run: () => setSc('logarithm') },
           { label: 'Thang phần trăm', checked: sc === 'percentage', run: () => setSc('percentage') },
+          { label: 'Chỉ số hóa về 100', checked: sc === 'indexed', run: () => setSc('indexed') },
           { label: 'Đảo ngược thang giá', checked: !!this._reverse, run: () => this.setReverse(!this._reverse) },
           { label: 'Về khung nhìn mặc định', run: () => this.resetView() },
         ], e.clientX, e.clientY);
@@ -2863,7 +2881,7 @@ window.VST = window.VST || {};
 
     // Thang giá khung chính: normal, logarithm, percentage.
     setScale(name) {
-      const n = ['normal', 'logarithm', 'percentage'].indexOf(name) >= 0 ? name : 'normal';
+      const n = ['normal', 'logarithm', 'percentage', 'indexed'].indexOf(name) >= 0 ? name : 'normal';
       this._scale = n;
       // Chỉ trục giá (không đụng trục khối lượng cùng khung). Đổi thang tạo lại trục → đặt lại khoảng trống.
       this.chart.overrideYAxis({ paneId: CANDLE_PANE, id: this._priceAxisId(), name: n, reverse: !!this._reverse, gap: this._priceGap(), position: this._axisSide(), createRange: this._rangeFn() });
@@ -2889,6 +2907,12 @@ window.VST = window.VST || {};
           const lg = (v) => (v < 0 ? -Math.log10(Math.abs(v)) : Math.log10(v));
           const rf = lg(d.from), rt = lg(d.to);
           return { from: d.from, to: d.to, range: d.range, realFrom: rf, realTo: rt, realRange: rt - rf, displayFrom: d.from, displayTo: d.to, displayRange: d.range };
+        }
+        if (sc === 'indexed') { // chỉ số hóa về 100: giá / đóng cửa nến đầu vùng xem × 100
+          const list = pr.chart.getDataList(), k = list[pr.chart.getVisibleRange().from];
+          if (!k || !k.close) return d;
+          const b = k.close, rf = (d.from / b) * 100, rt = (d.to / b) * 100;
+          return { from: d.from, to: d.to, range: d.range, realFrom: rf, realTo: rt, realRange: rt - rf, displayFrom: rf, displayTo: rt, displayRange: rt - rf };
         }
         if (sc === 'percentage') {
           const list = pr.chart.getDataList(), k = list[pr.chart.getVisibleRange().from];
