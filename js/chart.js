@@ -879,6 +879,35 @@ window.VST = window.VST || {};
         return out;
       },
     });
+    // Đường giá tham chiếu (như "Đường giá đóng cửa ngày hôm trước" của TradingView): ngang tại giá đóng cửa của ngày liền trước
+    // ngày của nến cuối, kèm nhãn trên trục giá. Chỉ dùng ở khung phút / giờ (_applyPrevClose).
+    const prevCloseOf = (p) => {
+      const list = p.chart.getDataList(), e = p.overlay.extendData || {};
+      if (list.length < 2) return null;
+      const off = (e.off || 0) * 1000, day = (ts) => Math.floor((ts + off) / 86400000);
+      const d = day(list[list.length - 1].timestamp);
+      for (let i = list.length - 2; i >= 0; i--) if (day(list[i].timestamp) < d) return list[i].close;
+      return null;
+    };
+    KC.registerOverlay({
+      name: 'vstPrevClose', totalStep: 1, lock: true, needDefaultPointFigure: false, needDefaultXAxisFigure: false, needDefaultYAxisFigure: false,
+      createPointFigures: (p) => {
+        const v = prevCloseOf(p), e = p.overlay.extendData || {};
+        if (!Number.isFinite(v)) return [];
+        const y = p.yAxis.convertToPixel(v);
+        return [{ type: 'line', ignoreEvent: true, attrs: { coordinates: [{ x: 0, y: y }, { x: p.bounding.width, y: y }] },
+          styles: { style: 'dashed', dashedValue: [4, 3], size: 1, color: e.color || '#f0b90b' } }];
+      },
+      createYAxisFigures: (p) => {
+        const v = prevCloseOf(p), e = p.overlay.extendData || {};
+        if (!Number.isFinite(v)) return [];
+        const sym = p.chart.getSymbol && p.chart.getSymbol();
+        const d = sym && Number.isFinite(sym.pricePrecision) ? sym.pricePrecision : 2;
+        return [{ type: 'text', ignoreEvent: true, attrs: { x: 0, y: p.yAxis.convertToPixel(v), text: fmtPrice(v, d), align: 'left', baseline: 'middle' },
+          styles: { style: 'fill', color: '#111111', size: 11, family: 'Helvetica Neue', weight: 'normal', backgroundColor: e.color || '#f0b90b',
+            paddingLeft: 4, paddingRight: 4, paddingTop: 3, paddingBottom: 3, borderRadius: 2, borderSize: 0, borderColor: 'transparent' } }];
+      },
+    });
     // So sánh mã khác: một chỉ báo trên khung giá, tối đa CMP_MAX đường (extendData.series = [{ symbol, bars }]).
     KC.registerIndicator({
       name: 'VST_CMP', shortName: 'So sánh', series: 'price', precision: 2, calcParams: [],
@@ -1409,6 +1438,7 @@ window.VST = window.VST || {};
       this._applyDecimals();
       this._applyLookDom();
       this._applySessionBreaks();
+      this._applyPrevClose();
       this._updateLegend(null);
     }
 
@@ -1706,6 +1736,7 @@ window.VST = window.VST || {};
       this._pending = data;
       this._applyCountdown();
       this._applySessionBreaks();
+      this._applyPrevClose();
       this._cancelDrawing();
       // Đổi mã hoặc độ chính xác → setSymbol; đổi khung → setPeriod. Mỗi lệnh đều nạp lại dữ liệu ngay.
       this.chart.setSymbol({ ticker: symbol, pricePrecision: this.decimals, volumePrecision: 0 });
@@ -1764,6 +1795,17 @@ window.VST = window.VST || {};
       if (!on) { if (id) { this.chart.removeOverlay({ id: id }); this._sessId = null; } return; }
       if (id && this.chart.getOverlays({ id: id }).length) { this.chart.overrideOverlay({ id: id, extendData: ext }); return; }
       this._sessId = this.chart.createOverlay({ name: 'vstSessBreaks', groupId: 'vst_sess', paneId: CANDLE_PANE, lock: true, points: [{ timestamp: Date.now(), value: 0 }], extendData: ext });
+    }
+
+    _applyPrevClose() {
+      if (!this.chart || !this.tf) return;
+      const per = periodOf(this.tf);
+      const on = !!(this._look && this._look.scales && this._look.scales.prevDayLine) && (per.type === 'minute' || per.type === 'hour');
+      const ext = { off: this._tzOff(Date.now()), color: HEX.test(C.ref || '') ? C.ref : '#f0b90b' };
+      const id = this._pcId;
+      if (!on) { if (id) { this.chart.removeOverlay({ id: id }); this._pcId = null; } return; }
+      if (id && this.chart.getOverlays({ id: id }).length) { this.chart.overrideOverlay({ id: id, extendData: ext }); return; }
+      this._pcId = this.chart.createOverlay({ name: 'vstPrevClose', groupId: 'vst_prevclose', paneId: CANDLE_PANE, lock: true, points: [{ timestamp: Date.now(), value: 0 }], extendData: ext });
     }
 
     _countdown(p) {

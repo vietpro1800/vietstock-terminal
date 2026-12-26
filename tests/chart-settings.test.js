@@ -136,6 +136,8 @@ test('ngắt phiên: mặc định tắt, chỉ nhận true / false', function (
   eq(LK.clean({}).scales.sessionBreaks, false);
   eq(LK.clean({ scales: { sessionBreaks: true } }).scales.sessionBreaks, true);
   eq(LK.clean({ scales: { sessionBreaks: 'yes' } }).scales.sessionBreaks, false);
+  eq(LK.clean({}).scales.prevDayLine, false);
+  eq(LK.clean({ scales: { prevDayLine: true } }).scales.prevDayLine, true);
 });
 
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
