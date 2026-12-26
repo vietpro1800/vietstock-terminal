@@ -1902,6 +1902,11 @@ window.VST = window.VST || {};
       const cur = () => this.chart.getOverlays({ id: id })[0];
       const items = [];
       if (t && t.text) items.push({ label: 'Sửa chữ', run: () => { const c = cur(); if (c) this._editText(c.id, false); } });
+      // Đường xu hướng: kéo dài như TradingView (không / sang phải / hai phía) = đổi giữa đoạn thẳng, tia, đường thẳng.
+      const EXT = { segment: 'Không kéo dài', rayLine: 'Kéo dài sang phải', straightLine: 'Kéo dài hai phía' };
+      if (EXT[o.name] && o.points && o.points.length >= 2) {
+        Object.keys(EXT).forEach((n) => items.push({ label: EXT[n], checked: o.name === n, run: () => this._extendLine(id, n) }));
+      }
       items.push({ label: 'Nhân bản', run: () => { const c = cur(); if (c) this._clone(c); } });
       items.push({ label: o.lock ? 'Mở khóa' : 'Khóa', run: () => { const k = this._own(cur()); if (k) { this.chart.overrideOverlay({ id: k.id, lock: !k.lock }); this._saveDrawings(); } } });
       if (lv != null) items.push({ label: 'Đặt cảnh báo tại mức này', run: () => { const c = cur(), v = this._lineLevel(c); if (v != null) this.opts.onLineAlert({ price: v }); } });
@@ -3945,6 +3950,23 @@ window.VST = window.VST || {};
       const id = this.chart.createOverlay(this._overlay({ name: 'horizontalStraightLine', points: [{ timestamp: list[list.length - 1].timestamp, value: price }] }));
       this._saveDrawings();
       return id;
+    }
+
+    // Đổi đường xu hướng giữa đoạn thẳng / tia (sang phải: điểm sớm hơn làm gốc) / đường thẳng, giữ màu, nét, khóa. Lưu và hoàn tác được.
+    _extendLine(id, name) {
+      const o = this.chart.getOverlays({ id: id })[0];
+      if (!o || o.name === name) return;
+      const d = this._serialize(o);
+      d.name = name;
+      if (name === 'rayLine' && d.points.length >= 2 && d.points[0].timestamp > d.points[1].timestamp) d.points = [d.points[1], d.points[0]];
+      const clean = cleanDrawing(d);
+      if (!clean) return;
+      this._applying = true;
+      this.chart.removeOverlay({ id: id });
+      this._applying = false;
+      if (this._selected === id) this._selected = null;
+      this.chart.createOverlay(this._overlay(clean));
+      this._saveDrawings();
     }
 
     // Dán hình đã sao chép: cùng mã thì lệch 5 nến (khỏi đè lên hình gốc), mã khác thì đúng chỗ cũ (thời gian, giá).
