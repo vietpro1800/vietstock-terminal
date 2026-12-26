@@ -1140,6 +1140,43 @@ window.VST = window.VST || {};
     return out;
   }
 
+  // Renko (như TradingView, mặc định ATR 14): gạch cỡ box = ATR(14) của dữ liệu, theo giá đóng cửa; gạch đảo chiều cần đi qua 2 box.
+  // Gạch cùng nến gốc lệch thời điểm 1 ms để thời gian tăng dần. Hàm thuần.
+  function renkoOf(data) {
+    if (!data || data.length < 2) return data ? data.slice() : [];
+    const n = Math.min(14, data.length - 1);
+    let tr = 0;
+    for (let i = data.length - n; i < data.length; i++) tr += Math.max(data[i].high - data[i].low, Math.abs(data[i].high - data[i - 1].close), Math.abs(data[i].low - data[i - 1].close));
+    const box = Math.max(0.01, Math.round((tr / n) * 100) / 100);
+    const out = [];
+    let hi = data[0].close, lo = data[0].close;
+    for (let i = 1; i < data.length; i++) {
+      const c = data[i].close;
+      let k = 0;
+      while (c >= hi + box) { out.push({ timestamp: data[i].timestamp + k, open: hi, close: hi + box, high: hi + box, low: hi, volume: k ? 0 : data[i].volume }); lo = hi; hi += box; k++; }
+      while (c <= lo - box) { out.push({ timestamp: data[i].timestamp + k, open: lo, close: lo - box, high: lo, low: lo - box, volume: k ? 0 : data[i].volume }); hi = lo; lo -= box; k++; }
+    }
+    return out.length ? out : [{ timestamp: data[data.length - 1].timestamp, open: data[0].close, close: data[0].close, high: data[0].close, low: data[0].close, volume: 0 }];
+  }
+
+  // Ngắt 3 đường (Line break của TradingView, đảo chiều 3 đường): đường mới khi giá đóng cửa vượt đường trước theo xu hướng,
+  // đảo chiều khi vượt cực trị của 3 đường gần nhất. Hàm thuần.
+  function lineBreakOf(data, nLines) {
+    const N = nLines || 3, out = [];
+    if (!data || !data.length) return out;
+    let prev = data[0].close;
+    const add = (d, o, c) => out.push({ timestamp: d.timestamp, open: o, close: c, high: Math.max(o, c), low: Math.min(o, c), volume: d.volume });
+    for (let i = 1; i < data.length; i++) {
+      const d = data[i], c = d.close;
+      if (!out.length) { if (c !== prev) add(d, prev, c); continue; }
+      const last = out[out.length - 1], up = last.close > last.open, recent = out.slice(-N);
+      const hi = Math.max.apply(null, recent.map((x) => x.high)), lo = Math.min.apply(null, recent.map((x) => x.low));
+      if (up) { if (c > last.close) add(d, last.close, c); else if (c < lo) add(d, last.open, c); }
+      else { if (c < last.close) add(d, last.close, c); else if (c > hi) add(d, last.open, c); }
+    }
+    return out.length ? out : [{ timestamp: data[data.length - 1].timestamp, open: prev, close: prev, high: prev, low: prev, volume: 0 }];
+  }
+
   // ---------- Lưu trên trình duyệt này ----------
 
   function readJson(key, fallback) {
@@ -1851,7 +1888,7 @@ window.VST = window.VST || {};
       this._scheduleAuto();
     }
 
-    _view(raw) { return this.chartType === 'heikin_ashi' ? heikinAshi(raw) : raw; }
+    _view(raw) { return this.chartType === 'heikin_ashi' ? heikinAshi(raw) : this.chartType === 'renko' ? renkoOf(raw) : this.chartType === 'linebreak' ? lineBreakOf(raw, 3) : raw; }
 
     // Thêm/cập nhật các nến từ nến cuối đang có. Trả về false nếu dữ liệu không nối tiếp được.
     _pushTail(data) {
@@ -2388,12 +2425,13 @@ window.VST = window.VST || {};
 
     // Kiểu biểu đồ: candle_solid (nến đặc), candle_stroke (nến rỗng), ohlc (thanh), area (vùng), line (đường giá đóng cửa), heikin_ashi.
     setChartType(type) {
-      const types = ['candle_solid', 'candle_stroke', 'candle_up_stroke', 'ohlc', 'area', 'line', 'baseline', 'heikin_ashi'].concat(Object.keys(CTYPE_MODES));
+      const types = ['candle_solid', 'candle_stroke', 'candle_up_stroke', 'ohlc', 'area', 'line', 'baseline', 'heikin_ashi', 'renko', 'linebreak'].concat(Object.keys(CTYPE_MODES));
       if (types.indexOf(type) < 0) type = 'candle_solid';
-      const wasHa = this.chartType === 'heikin_ashi', prev = this.chartType;
+      const TR = { heikin_ashi: 1, renko: 1, linebreak: 1 }; // kiểu đổi dữ liệu nến (_view)
+      const prev = this.chartType, wasHa = prev !== type && (TR[prev] || TR[type]);
       this.chartType = type;
       if (prev !== type) this.chart.setStyles({ candle: { area: this._styles().candle.area } });
-      this.chart.setStyles({ candle: { type: type === 'heikin_ashi' ? 'candle_solid' : type === 'line' || type === 'baseline' || CTYPE_MODES[type] ? 'area' : type } });
+      this.chart.setStyles({ candle: { type: TR[type] ? 'candle_solid' : type === 'line' || type === 'baseline' || CTYPE_MODES[type] ? 'area' : type } });
       const hasCt = this.chart.getIndicators({ id: 'vst_ctype' }).length > 0;
       if (CTYPE_MODES[type]) {
         if (hasCt) this.chart.overrideIndicator({ id: 'vst_ctype', extendData: { mode: type } });
@@ -2402,7 +2440,7 @@ window.VST = window.VST || {};
       const hasBase = this.chart.getIndicators({ id: 'vst_baseline' }).length > 0;
       if (type === 'baseline' && !hasBase) this.chart.createIndicator({ name: 'VST_BASELINE', id: 'vst_baseline', paneId: CANDLE_PANE }, true);
       if (type !== 'baseline' && hasBase) this.chart.removeIndicator({ id: 'vst_baseline' });
-      if (wasHa !== (type === 'heikin_ashi') && this._raw.length) {
+      if (wasHa && this._raw.length) {
         this._pending = this._view(this._raw);
         this.chart.resetData();
       }
@@ -4901,7 +4939,7 @@ window.VST = window.VST || {};
   }
 
   VST.chartTools = {
-    GROUPS: GROUPS, TOOLS: TOOLS, cleanDrawing: cleanDrawing, heikinAshi: heikinAshi, periodOf: periodOf,
+    GROUPS: GROUPS, TOOLS: TOOLS, cleanDrawing: cleanDrawing, heikinAshi: heikinAshi, renkoOf: renkoOf, lineBreakOf: lineBreakOf, periodOf: periodOf,
     volRange: volRange, yZoomFactor: yZoomFactor, paneHeightFor: paneHeightFor, patchYZoom: patchYZoom,
     autoSig: autoSig, clipStroke: clipStroke, drawingRows: drawingRows, AUTO_STROKE: AUTO_STROKE, replayStart: replayStart, compareSeries: compareSeries, patternShapes: patternShapes,
   };
