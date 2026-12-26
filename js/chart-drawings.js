@@ -1057,6 +1057,33 @@ VST.chartDraw = (function () {
       return [{ type: 'polygon', attrs: { coordinates: [{ x: c.x, y: c.y }, { x: c.x + s, y: c.y - s }, { x: c.x + s / 2.5, y: c.y - s }, { x: c.x + s / 2.5, y: c.y - 2.4 * s }, { x: c.x - s / 2.5, y: c.y - 2.4 * s }, { x: c.x - s / 2.5, y: c.y - s }, { x: c.x - s, y: c.y - s }] },
         styles: { style: 'fill', color: col } }];
     }),
+    markerOverlay('vstArrowLeft', function (c, o) {
+      const col = lineStyle(o).color || colorOf(o), s = 7 + 2 * sizeOf(o);
+      return [{ type: 'polygon', attrs: { coordinates: [{ x: c.x, y: c.y }, { x: c.x + s, y: c.y - s }, { x: c.x + s, y: c.y - s / 2.5 }, { x: c.x + 2.4 * s, y: c.y - s / 2.5 }, { x: c.x + 2.4 * s, y: c.y + s / 2.5 }, { x: c.x + s, y: c.y + s / 2.5 }, { x: c.x + s, y: c.y + s }] },
+        styles: { style: 'fill', color: col } }];
+    }),
+    markerOverlay('vstArrowRight', function (c, o) {
+      const col = lineStyle(o).color || colorOf(o), s = 7 + 2 * sizeOf(o);
+      return [{ type: 'polygon', attrs: { coordinates: [{ x: c.x, y: c.y }, { x: c.x - s, y: c.y - s }, { x: c.x - s, y: c.y - s / 2.5 }, { x: c.x - 2.4 * s, y: c.y - s / 2.5 }, { x: c.x - 2.4 * s, y: c.y + s / 2.5 }, { x: c.x - s, y: c.y + s / 2.5 }, { x: c.x - s, y: c.y + s }] },
+        styles: { style: 'fill', color: col } }];
+    }),
+    Object.assign({
+      // Mũi tên đánh dấu (như "Arrow Marker" của TradingView): mũi tên đặc to từ điểm 1 tới điểm 2, chữ ở đuôi.
+      name: 'vstArrowMarker', totalStep: 3,
+      createPointFigures: function (p) {
+        const c = p.coordinates, o = p.overlay, col = colorOf(o);
+        if (c.length < 2) return [];
+        const dx = c[1].x - c[0].x, dy = c[1].y - c[0].y, L = Math.hypot(dx, dy);
+        if (L < 2) return [];
+        const ux = dx / L, uy = dy / L, nx = -uy, ny = ux, w = 4 + sizeOf(o) * 2, hl = Math.min(L * 0.45, 10 + w * 2.2), hw = w * 2.4;
+        const b = { x: c[1].x - ux * hl, y: c[1].y - uy * hl };
+        const P = (q, k) => ({ x: q.x + nx * k, y: q.y + ny * k });
+        const figs = [{ type: 'polygon', attrs: { coordinates: [P(c[0], w / 2), P(b, w / 2), P(b, hw / 2), c[1], P(b, -hw / 2), P(b, -w / 2), P(c[0], -w / 2)] }, styles: { style: 'fill', color: col } }];
+        const t = textOf(o, '');
+        if (t) figs.push(text(c[0].x - ux * 6, c[0].y - uy * 6, t, defaults.text, { event: true, bg: tint(col, '33'), align: ux > 0 ? 'right' : 'left', baseline: uy > 0 ? 'bottom' : 'top', pad: 5 }));
+        return figs;
+      },
+    }, PT),
     markerOverlay('vstFlag', function (c, o) {
       const col = colorOf(o);
       return [lineFig(seg(c, { x: c.x, y: c.y - 28 }), o, { style: 'solid', size: 2 }),
