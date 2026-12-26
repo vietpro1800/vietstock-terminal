@@ -7512,3 +7512,8 @@ html.srv-open, html.srv-open body { overflow: hidden; }
 /* Bản đồ dòng tiền: mã đang nắm / theo dõi */
 .mf-held { position: absolute; top: 3px; right: 5px; font-style: normal; font-size: 11px; font-weight: 600; opacity: 0.9; }
 .mf-mk { font-style: normal; font-size: 0.6em; vertical-align: 0.25em; opacity: 0.9; }
+
+/* Con trỏ của Đồ thị kỹ thuật (nút Con trỏ trên thanh công cụ vẽ, như TradingView) */
+.cs-cur-dot canvas { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Ccircle cx='6' cy='6' r='3' fill='%23787b86' stroke='%23fff' stroke-width='1'/%3E%3C/svg%3E") 6 6, crosshair; }
+.cs-cur-arrow canvas { cursor: default; }
+.cs-cur-eraser canvas { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20'%3E%3Cpath d='M3 13l7-7l6 6l-5 5H6z' fill='%23fff' stroke='%23f23645' stroke-width='1.6'/%3E%3C/svg%3E") 4 16, pointer; }
