@@ -2168,6 +2168,7 @@ window.VST = window.VST || {};
       const grp = this._intraTf() ? 'intra' : 'day';
       items.push({ label: grp === 'intra' ? 'Chỉ hiện ở khung phút, giờ' : 'Chỉ hiện ở khung ngày trở lên', checked: this._vis[id] === grp,
         run: () => { const c = cur(); if (c) this._setVis(c.id, this._vis[c.id] === grp ? null : grp); } });
+      items.push({ label: 'Sửa tọa độ…', run: () => { const c = cur(); if (c) this.openCoords(c.id); } });
       items.push({ label: 'Nhân bản', run: () => { const c = cur(); if (c) this._clone(c); } });
       items.push({ label: o.lock ? 'Mở khóa' : 'Khóa', run: () => { const k = this._own(cur()); if (k) { this.chart.overrideOverlay({ id: k.id, lock: !k.lock }); this._saveDrawings(); } } });
       if (lv != null) items.push({ label: 'Đặt cảnh báo tại mức này', run: () => { const c = cur(), v = this._lineLevel(c); if (v != null) this.opts.onLineAlert({ price: v }); } });
@@ -2950,6 +2951,45 @@ window.VST = window.VST || {};
       if (!d.open) d.showModal();
     }
 
+    // Sửa tọa độ hình vẽ (như tab "Tọa độ" trong cài đặt hình vẽ của TradingView): gõ đúng mức giá từng điểm. Đường / tia ngang chỉ một mức.
+    openCoords(id) {
+      if (!this.chart || this._dead) return;
+      const o = this.chart.getOverlays({ id: id })[0];
+      if (!o || !o.points || !o.points.length || o.groupId !== DRAW_GROUP) return;
+      if (!this._coords) {
+        const d = document.createElement('dialog');
+        d.className = 'cs-dialog cs-goto cs-coords';
+        d.setAttribute('aria-labelledby', 'cs-coords-title');
+        document.body.appendChild(d);
+        this._coords = d;
+        d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('[data-act="close"]')) d.close(); });
+        d.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const cur = this.chart.getOverlays({ id: d.dataset.id })[0];
+          if (!cur) { d.close(); return; }
+          const vals = [...d.querySelectorAll('input[data-i]')].map((el) => parseFloat(String(el.value).replace(',', '.')));
+          if (vals.some((v) => !Number.isFinite(v) || v <= 0)) { d.querySelector('.cs-goto-msg').textContent = 'Nhập giá lớn hơn 0.'; return; }
+          const flat = /^horizontal/.test(cur.name);
+          const pts = cur.points.map((p, i) => ({ timestamp: p.timestamp, value: flat ? vals[0] : vals[i] }));
+          this.chart.overrideOverlay({ id: cur.id, points: pts });
+          this._saveDrawings();
+          d.close();
+        });
+      }
+      const d = this._coords, t = toolOf(o.name), flat = /^horizontal/.test(o.name);
+      const pts = flat ? [o.points[0]] : o.points;
+      d.dataset.id = id;
+      d.innerHTML = '<form method="dialog" class="cs-goto-form">' +
+        '<div class="cs-head"><h3 id="cs-coords-title">Tọa độ<small>' + esc(t ? t.label : o.name) + '</small></h3><button type="button" class="cs-x" data-act="close" aria-label="Đóng">' + icon(ICON.close) + '</button></div>' +
+        pts.map((p, i) => '<label class="cs-goto-row"><span>' + (flat ? 'Mức giá' : 'Điểm ' + (i + 1) + ' · ' + esc(this._fmtDay(p.timestamp))) + '</span>' +
+          '<input type="text" inputmode="decimal" data-i="' + i + '" value="' + (+p.value).toFixed(this.decimals).replace('.', ',') + '"></label>').join('') +
+        '<p class="cs-goto-msg" role="status"></p>' +
+        '<div class="cs-foot"><button type="button" data-act="close">Hủy</button><button type="submit" class="cs-primary">Lưu</button></div></form>';
+      if (!d.open) d.showModal();
+      const f = d.querySelector('input[data-i]');
+      if (f) { f.focus(); f.select(); }
+    }
+
     // Đi tới ngày (như "Go to" Alt+G của TradingView): chọn ngày (khung phút / giờ: ngày và giờ) → cuộn để nến đó nằm giữa vùng nến.
     openGoTo() {
       if (!this.chart || this._dead) return;
@@ -3363,7 +3403,7 @@ window.VST = window.VST || {};
           save();
         },
         onPressedMoveEnd: save,
-        onDoubleClick: (e) => { const t = toolOf(e.overlay.name); if (t && t.text) this._editText(e.overlay.id, false); },
+        onDoubleClick: (e) => { const t = toolOf(e.overlay.name); if (t && t.text) this._editText(e.overlay.id, false); else this.openCoords(e.overlay.id); },
         onRemoved: (e) => {
           if (this._selected === e.overlay.id) this._selected = null;
           // Xóa hình AI Art đã sửa: không vẽ lại bản gốc của nó (bấm "AI vẽ lại" để hiện lại).
