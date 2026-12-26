@@ -260,6 +260,20 @@
       return { list: out, from: from, miss: miss, at: Date.now() };
     }
 
+    // Hợp đồng vĩnh cửu trên OKX, dùng khi không vào được Binance Futures → { map, oi, at } cùng dạng CryptoSource.funding / openInterest.
+    async perps(syms) {
+      const map = {}, oi = {}, one = (u) => this.get(this.okx + u).then((j) => (j && j.data && j.data[0]) || null);
+      await Promise.all(syms.map(async (s) => {
+        const id = s + '-USDT-SWAP', a = await Promise.all([one('funding-rate?instId=' + id), one('mark-price?instType=SWAP&instId=' + id), one('open-interest?instType=SWAP&instId=' + id).catch(() => null)]).catch(() => null);
+        if (!a || !a[0] || !a[1]) return;
+        const per = (num(a[0].nextFundingTime) - num(a[0].fundingTime)) / HOUR; // khoảng cách hai lần trả phí, giờ
+        map[s + 'USDT'] = { rate: num(a[0].fundingRate), mark: num(a[1].markPx), index: null, nextTime: num(a[0].fundingTime), time: num(a[0].ts), hours: per > 0 && per <= 24 ? per : 8 };
+        if (a[2]) oi[s + 'USDT'] = { symbol: s + 'USDT', oi: num(a[2].oiCcy) };
+      }));
+      if (!Object.keys(map).length) throw new VST.DataError('Không đọc được dữ liệu phái sinh từ OKX.');
+      return { map: map, oi: oi, at: Date.now(), stale: false, ex: 'OKX' };
+    }
+
     async options(cur) {
       const now = Date.now(), a = await Promise.all([this.get(this.deribit + 'get_book_summary_by_currency?currency=' + cur + '&kind=option'),
         this.get(this.deribit + 'get_volatility_index_data?currency=' + cur + '&resolution=1D&start_timestamp=' + (now - 365 * DAY) + '&end_timestamp=' + now).catch(() => null)]);
