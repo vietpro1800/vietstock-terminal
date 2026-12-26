@@ -28,5 +28,11 @@ test('Xoay vòng nhân tố: giá ngẫu nhiên không hơn rổ, mã tăng bề
   for (let i = 0; i < 10; i++) q['A' + i] = walk(1200, 0.003, 0.03);
   const p1 = W.prepare(q, { minv: 1e6, jump: 4, cap: 1, minN: 5 }), g = (c) => W.statFactor(p1, W.runFactor(p1, 'momentum', c, { top: 10 }), T0 + 300 * D, 1e11), b = g(0); assert.ok(b.t > 2 && b.cagr > b.base, JSON.stringify(b)); assert.ok(g(0.005).cagr < b.cagr);
 });
+test('Cắt lỗ, chốt lời, lọc thị trường: đủ lệnh, lỗ lớn bị cắt, hết điều kiện thì không mua', () => {
+  const sig = (b) => ({ entry: b.map((x, i) => i % 50 === 0), exit: b.map((x, i) => i % 50 === 49) }), go = (o) => W.runAll(P, null, 0.001, 'long', null, Object.assign({ sig: sig }, o)).trades;
+  const a = go({}), c = go({ sl: 0.05 }), t = go({ tp: 0.05 }); assert.ok(a.length > 500 && c.length > 500);
+  const worst = (x) => x.map((y) => y.ret).sort((p, q) => p - q)[Math.floor(x.length * 0.05)]; assert.ok(worst(c) > worst(a) + 0.02, worst(a) + ' ' + worst(c));
+  assert.ok(t.filter((x) => x.ret > 0).length / t.length > a.filter((x) => x.ret > 0).length / a.length + 0.05); assert.strictEqual(go({ gate: () => false }).length, 0);
+});
 test('Bỏ stablecoin, tiền pháp định, token đòn bẩy', () => { ['USDC', 'EUR', 'PAXG', 'BTCUP', 'ETHBEAR'].forEach((x) => assert.ok(W.NOT.test(x), x)); ['BTC', 'ETH', 'LUNA'].forEach((x) => assert.ok(!W.NOT.test(x), x)); });
 (async () => { for (const [n, f] of tests) { try { await f(); console.log('✓ ' + n); } catch (e) { console.error('✗ ' + n + '\n' + e.stack); process.exitCode = 1; } } })();

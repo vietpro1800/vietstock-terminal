@@ -31,12 +31,14 @@
   }
 
   // Chạy một chiến lược trên mọi mã. cost: phí + trượt giá mỗi chiều; dir 'long' | 'both'. → { trades: [{ t, ret, alpha, hold }], P: lãi ngày cộng dồn mọi mã, E: số mã đang nắm }.
-  function runAll(P, id, cost, dir, params) {
-    const st = bt.STRATEGIES[id], par = Object.assign(bt.defaultParams(id), params || {}), trades = [], PR = new Float64Array(P.days.length), E = new Float64Array(P.days.length);
+  // x (tùy chọn, cho mẫu "Chiến lược nổi tiếng"): { sig (nến → { entry, exit }), sl, tp (tỷ lệ, xét theo giá đóng cửa), atrK, gate (ngày → được mua mới), gateExit (hết điều kiện đó thì bán) }.
+  function runAll(P, id, cost, dir, params, more) {
+    const X = more || {};
+    const st = X.sig ? { signals: X.sig } : bt.STRATEGIES[id], par = X.sig ? {} : Object.assign(bt.defaultParams(id), params || {}), trades = [], PR = new Float64Array(P.days.length), E = new Float64Array(P.days.length);
     P.syms.forEach((s) => {
       const x = P.S[s], b = x.b, n = b.length; let sig;
       try { sig = st.signals(b, par, {}); } catch (e) { return; }
-      let pos = 0, k = 0, px = 0;
+      let pos = 0, k = 0, px = 0, atr0 = 0; const atr = X.atrK ? VST.indicators.atr(b.map((v) => v.high), b.map((v) => v.low), b.map((v) => v.close), 20) : null;
       const close = (m, last) => { // đóng ở giá mở cửa phiên m (last: tính tạm theo đóng cửa phiên m)
         const xp = last ? b[m].close : b[m].open, ret = pos * (xp / px - 1) - 2 * cost, a = P.at.get(day(b[k].time)), z = P.at.get(day(b[m].time));
         let fake = false; for (let q = k + 1; q <= m; q++) if (b[q].close / b[q - 1].close > 1 + P.o.jump) fake = true; // đổi mệnh giá: bỏ lệnh
@@ -48,14 +50,15 @@
         const j = i + 1, d = P.at.get(day(b[j].time)); let want = null;
         if (pos > 0 && sig.exit[i]) want = dir === 'both' && x.ok[i] ? -1 : 0;
         else if (pos < 0 && sig.entry[i]) want = x.ok[i] ? 1 : 0;
-        else if (!pos && x.ok[i] && sig.entry[i]) want = 1;
+        else if (pos > 0 && more && ((X.sl && b[i].close < px * (1 - X.sl)) || (X.tp && b[i].close > px * (1 + X.tp)) || (X.atrK && atr0 && b[i].close < px - X.atrK * atr0) || (X.gateExit && !X.gate(day(b[i].time))))) want = 0;
+        else if (!pos && x.ok[i] && sig.entry[i] && (!X.gate || X.gate(day(b[i].time)))) want = 1;
         else if (!pos && x.ok[i] && dir === 'both' && sig.exit[i]) want = -1;
         if (pos && !x.ok[i] && want == null) want = 0; // hết thanh khoản / dữ liệu nhảy: đóng
         let r = 0;
         const gap = b[j].open / b[i].close - 1, intra = b[j].close / b[j].open - 1;
         if (want == null) { if (pos) r = pos * (b[j].close / b[i].close - 1); } else {
           if (pos) { r += pos * gap - cost; close(j); }
-          if (want) { pos = want; k = j; px = b[j].open; r += pos * intra - cost; }
+          if (want) { pos = want; k = j; px = b[j].open; if (atr) atr0 = atr[i] || 0; r += pos * intra - cost; }
         }
         if (d != null) { PR[d] += Math.max(-1, Math.min(P.o.cap, r)); if (pos) E[d] += pos; }
       }
@@ -181,6 +184,17 @@
     if (q.get('lag')) Object.keys(D.items).forEach((k) => { D.items[k].forEach((b) => { b.open = b.close; }); }); // khớp muộn: giá đóng cửa phiên sau
     const P = prepare(D.items, { minv: num('minv', m.minv), jump: m.jump, cap: m.cap, minN: num('minN', m.minN) }), cut = Date.parse(q.get('split') || m.split) / 1000, from = Date.parse(q.get('from') || '1990-01-01') / 1000;
     log(D.note + ' · ' + dir + ' · phí+trượt ' + cost * 100 + '%/chiều · cắt ' + (q.get('split') || m.split));
+    if (q.get('what') === 'lib') { // mẫu quy tắc của tab Chiến lược nổi tiếng, kèm cắt lỗ / chốt lời / lọc thị trường của mẫu. Mốc: Bitcoin (coin) hoặc cả rổ (Mỹ); Forex không có.
+      const Q = VST.quant, m0 = q.get('index') && P.S[q.get('index')], idx = m0 ? m0.b : q.get('index') === 'basket' ? P.days.map((d, i) => ({ time: d * DAY, open: P.C[i], high: P.C[i], low: P.C[i], close: P.C[i], volume: 0 })) : null;
+      const up = (n) => { const o = new Map(); let sum = 0; idx.forEach((b, i) => { sum += b.close; if (i >= n) sum -= idx[i - n].close; o.set(day(b.time), i >= n - 1 && b.close > sum / n); }); return (d) => o.get(d) !== false; };
+      log(D.note + ' · mốc ' + (q.get('index') || 'không') + ' — [lệnh, thắng, lãi TB, hơn rổ, t, %/năm, tm] × 2');
+      for (const it of Q.LIBRARY.filter((x) => x.kind === 'rules')) {
+        const fn = Q.signalFn({ mode: 'rules', rules: it.rules }); if (fn.needsIndex && !idx) { log(it.id + ': cần chỉ số'); continue; }
+        const r = runAll(P, null, cost, 'long', null, { sig: (b) => fn.fn(b, { index: idx }), sl: (it.stopLoss || 0) / 100, tp: (it.takeProfit || 0) / 100, atrK: it.atrStop || 0, gate: it.marketMa && idx ? up(it.marketMa) : null, gateExit: !!(it.marketExit && idx) }), a = stat(P, r, from, cut), b = stat(P, r, cut, 1e11);
+        log(it.id + ': [' + raw(a) + ', ' + raw(b) + '], sụt ' + z(a.dd * 100, 0) + ' ' + z(b.dd * 100, 0)); await wait();
+      }
+      log('XONG'); return;
+    }
     if (q.get('what') === 'factor') {
       const cell = (s) => (s ? [z(s.cagr * 100, 1), z(s.dd * 100, 0), z(s.t, 1), s.beat + '/' + s.yrs].join(' ') + ' (rổ ' + z(s.base * 100, 1) + ')' : '-');
       log('nhân tố · kỳ · top · lọc: lãi/năm sụt t năm hơn (rổ) ‖ giai đoạn sau · vòng quay mỗi kỳ');
