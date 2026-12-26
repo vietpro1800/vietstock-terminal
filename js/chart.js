@@ -3937,6 +3937,16 @@ window.VST = window.VST || {};
       this._renderDrawBar();
     }
 
+    // Đường ngang tại mức giá (menu chuột phải vùng nến: "Vẽ đường ngang tại …", như TradingView). Lưu và hoàn tác được.
+    addHLine(price) {
+      const list = this.chart.getDataList();
+      if (!(price > 0) || !list.length || !this.symbol) return null;
+      if (this._hidden) this._toggleHideAll();
+      const id = this.chart.createOverlay(this._overlay({ name: 'horizontalStraightLine', points: [{ timestamp: list[list.length - 1].timestamp, value: price }] }));
+      this._saveDrawings();
+      return id;
+    }
+
     // Dán hình đã sao chép: cùng mã thì lệch 5 nến (khỏi đè lên hình gốc), mã khác thì đúng chỗ cũ (thời gian, giá).
     pasteDrawing() {
       if (!DRAW_CLIP || !this.symbol || this._dead) return false;

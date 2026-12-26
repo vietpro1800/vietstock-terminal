@@ -945,7 +945,7 @@ VST.auth.guard().then(function (ctx) {
   let pmenu = null;
   function priceMenu(p) {
     const sym = cur().symbol;
-    if (!PA || !alertable(sym)) return;
+    const canAlert = !!PA && alertable(sym); // mã không đặt cảnh báo được vẫn có menu biểu đồ (như TradingView)
     const r = rt[state.active], last = r && r.lastClose && r.lastClose.symbol === sym ? r.lastClose.c : null;
     const v = Math.round(p.price * 100) / 100, txt = VST.fmtPrice ? VST.fmtPrice(v) : String(v);
     const ops = last != null && v < last ? ['lte', 'gte'] : ['gte', 'lte'];
@@ -955,6 +955,17 @@ VST.auth.guard().then(function (ctx) {
       pmenu.setAttribute('role', 'menu');
       document.body.appendChild(pmenu);
       pmenu.addEventListener('click', function (e) {
+        const g = e.target.closest('button[data-cm]');
+        if (g) {
+          pmenu.hidden = true;
+          const v = activeView();
+          if (!v) return;
+          if (g.dataset.cm === 'hline') v.addHLine(+pmenu.dataset.v);
+          else if (g.dataset.cm === 'reset') v.resetView();
+          else if (g.dataset.cm === 'ind') v.openStudyPicker();
+          else if (g.dataset.cm === 'settings') v.openSettings();
+          return;
+        }
         const j = e.target.closest('button[data-jn]');
         if (j) { pmenu.hidden = true; VST.nav.open('journal.html?symbol=' + encodeURIComponent(pmenu.dataset.sym) + '&side=' + j.dataset.jn + '&price=' + pmenu.dataset.v); return; }
         const b = e.target.closest('button[data-op]');
@@ -976,8 +987,13 @@ VST.auth.guard().then(function (ctx) {
     pmenu.dataset.sym = sym;
     pmenu.dataset.v = v;
     pmenu.innerHTML = '<div class="sym-menu-h">' + esc(sym) + ' · ' + esc(txt) + '</div>' +
-      ops.map((op) => '<button type="button" role="menuitem" data-op="' + op + '">Báo khi giá ' + (op === 'gte' ? '≥ ' : '≤ ') + esc(txt) + '</button>').join('') +
-      (VST.universe && VST.universe.info && VST.universe.info[sym] ? '<button type="button" role="menuitem" data-jn="B">Ghi lệnh mua tại ' + esc(txt) + ' vào Nhật ký</button>' : '') +
+      (canAlert ? ops.map((op) => '<button type="button" role="menuitem" data-op="' + op + '">Báo khi giá ' + (op === 'gte' ? '≥ ' : '≤ ') + esc(txt) + '</button>').join('') : '') +
+      (canAlert && VST.universe && VST.universe.info && VST.universe.info[sym] ? '<button type="button" role="menuitem" data-jn="B">Ghi lệnh mua tại ' + esc(txt) + ' vào Nhật ký</button>' : '') +
+      '<button type="button" role="menuitem" data-cm="hline">Vẽ đường ngang tại ' + esc(txt) + '</button>' +
+      (canAlert ? '<hr class="chart-pmenu-sep">' : '') +
+      '<button type="button" role="menuitem" data-cm="ind">Thêm chỉ báo…</button>' +
+      '<button type="button" role="menuitem" data-cm="reset">Về khung nhìn mặc định</button>' +
+      '<button type="button" role="menuitem" data-cm="settings">Cài đặt biểu đồ…</button>' +
       '<p class="chart-pmenu-msg dim"></p>';
     pmenu.hidden = false;
     const w = pmenu.offsetWidth, h = pmenu.offsetHeight;
