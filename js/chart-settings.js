@@ -30,7 +30,7 @@
     precision: 'auto',                                 // 'auto' = theo loại tài sản (cổ phiếu 2, tỷ giá 4) hoặc 0–5
     tz: VN_TZ,
     status: { symbol: true, ohlc: true, change: true, vol: true, indName: true, indParams: false, indVals: true },
-    scales: { lastLabel: true, lastLine: true, highLow: true, indMarks: true, rightGap: 12, sessionBreaks: false, prevDayLine: false, countdown: true, axisLeft: false, marginTop: 'auto', marginBottom: 'auto' }, // sessionBreaks: đường dọc giữa các ngày ở khung phút / giờ; prevDayLine: đường giá tham chiếu (đóng cửa phiên trước)
+    scales: { lastLabel: true, lastLine: true, highLow: true, indMarks: true, rightGap: 12, sessionBreaks: false, prevDayLine: false, countdown: true, axisLeft: false, marginTop: 'auto', marginBottom: 'auto', plusBtn: true }, // sessionBreaks: đường dọc giữa các ngày ở khung phút / giờ; prevDayLine: đường giá tham chiếu (đóng cửa phiên trước)
     bg: { type: 'solid', c1: null, c2: null },         // solid | gradient (c1 trên → c2 dưới)
     vgrid: { show: true, color: null, style: 'solid' },
     hgrid: { show: true, color: null, style: 'solid' },
@@ -75,6 +75,7 @@
         countdown: bool(sc.countdown, true),
         axisLeft: bool(sc.axisLeft, false),
         marginTop: margin(sc.marginTop), marginBottom: margin(sc.marginBottom),
+        plusBtn: bool(sc.plusBtn, true),
       },
       bg: { type: bg.type === 'gradient' ? 'gradient' : 'solid', c1: hexOr(bg.c1), c2: hexOr(bg.c2) },
       vgrid: grid('vgrid'), hgrid: grid('hgrid'),
@@ -239,6 +240,7 @@
         check('scales.prevDayLine', 'Đường giá tham chiếu: đóng cửa phiên trước (khung phút, giờ)') +
         check('scales.countdown', 'Đếm ngược tới lúc đóng nến (khung phút, giờ)') +
         check('scales.axisLeft', 'Trục giá bên trái') +
+        check('scales.plusBtn', 'Nút "+" theo con trỏ trên trục giá') +
         row('Lề trên', select('scales.marginTop', MARGINS, 'Lề trên khung nến')) +
         row('Lề dưới', select('scales.marginBottom', MARGINS, 'Lề dưới khung nến')) +
         sec('Trục thời gian') + row('Khoảng trống bên phải', select('scales.rightGap', RIGHT_GAPS, 'Khoảng trống bên phải')) +
