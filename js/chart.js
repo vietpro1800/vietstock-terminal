@@ -192,6 +192,7 @@ window.VST = window.VST || {};
       T('vstShort', 'Vị thế bán', 'chạm giá vào, mục tiêu, rồi cắt lỗ', 'M3 4h14v6H3zM3 10h14v7H3z'),
       T('vstBarsPattern', 'Mẫu thanh', 'chạm đầu và cuối đoạn nến cần chép; bản sao mờ kéo đi chỗ khác để so (như Bars Pattern của TradingView)', 'M4 6v8M3 8h2v4H3zM9 3v10M8 5h2v6H8zM14 8v9M13 10h2v5h-2z'),
       T('vstFrvp', 'Hồ sơ khối lượng vùng chọn', 'chạm nến đầu rồi nến cuối của vùng', 'M3 3v14M3 5h6M3 8h10M3 11h13M3 14h7M17 3v14', { sec: 'Khối lượng' }),
+      T('vstAvp', 'Hồ sơ khối lượng neo', 'chạm nến bắt đầu, hồ sơ kéo tới nến mới nhất', 'M3 3v14M3 6h5M3 9h9M3 12h12M3 15h6'),
       T('vstAnchoredVwap', 'VWAP neo', 'chạm nến bắt đầu tính', 'M3 14c4 0 5-8 9-8s3 4 6 4M3 17h2'),
     ] },
   ];

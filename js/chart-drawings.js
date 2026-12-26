@@ -587,6 +587,32 @@ VST.chartDraw = (function () {
       createPointFigures: function (p) { return p.coordinates.length ? draw(p.coordinates[0], p.overlay, p) : []; } };
   }
 
+  // Cột hồ sơ khối lượng (mua / bán theo giá, vùng giá trị, POC, VAH, VAL) cho các nến i0 … i1, vẽ trong khoảng x0 … x1.
+  function profileFigs(p, o, i0, i1, x0, x1) {
+    const list = p.chart.getDataList();
+    const pr = calc.rangeProfile(list, i0, i1, 24);
+    if (!pr) return [];
+    const Y = (v) => p.yAxis.convertToPixel(v);
+    const w = (x1 - x0) * 0.7;
+    const max = Math.max.apply(null, pr.tot) || 1;
+    const figs = [{ type: 'rect', attrs: { x: x0, y: Y(pr.lo + pr.rows * pr.step), width: x1 - x0, height: Math.abs(Y(pr.lo) - Y(pr.lo + pr.rows * pr.step)) },
+      styles: { style: 'stroke_fill', color: tint(colorOf(o), '0a'), borderColor: tint(colorOf(o), '66'), borderSize: 1, borderStyle: 'dashed', borderDashedValue: [3, 3] } }];
+    for (let r = 0; r < pr.rows; r++) {
+      const ya = Y(pr.lo + r * pr.step), yb = Y(pr.lo + (r + 1) * pr.step), top = Math.min(ya, yb), h = Math.max(1, Math.abs(ya - yb) - 1);
+      const inVa = r >= pr.vaLo && r <= pr.vaHi, a = inVa ? '99' : '44';
+      const wu = (pr.up[r] / max) * w, wd = (pr.down[r] / max) * w;
+      figs.push({ type: 'rect', ignoreEvent: true, attrs: { x: x0, y: top, width: wu, height: h }, styles: { style: 'fill', color: tint(defaults.up, a) } });
+      figs.push({ type: 'rect', ignoreEvent: true, attrs: { x: x0 + wu, y: top, width: wd, height: h }, styles: { style: 'fill', color: tint(defaults.down, a) } });
+    }
+    const d = precisionOf(p.chart, o, p.yAxis);
+    figs.push(lineFig(seg({ x: x0, y: Y(pr.pocPrice) }, { x: x1, y: Y(pr.pocPrice) }), o, { color: '#ff9800', style: 'solid', size: 2 }));
+    figs.push(lineFig([seg({ x: x0, y: Y(pr.vah) }, { x: x1, y: Y(pr.vah) }), seg({ x: x0, y: Y(pr.val) }, { x: x1, y: Y(pr.val) })], o, { color: '#2962ff', style: 'dashed' }));
+    figs.push(text(x1 + 3, Y(pr.pocPrice), 'POC ' + vi(pr.pocPrice, d), '#ff9800', { baseline: 'middle' }));
+    figs.push(text(x1 + 3, Y(pr.vah), 'VAH ' + vi(pr.vah, d), '#2962ff', { baseline: 'middle' }));
+    figs.push(text(x1 + 3, Y(pr.val), 'VAL ' + vi(pr.val, d), '#2962ff', { baseline: 'middle' }));
+    return figs;
+  }
+
   const MORE = [
     // --- Đường ---
     Object.assign({
@@ -1128,28 +1154,19 @@ VST.chartDraw = (function () {
       createPointFigures: function (p) {
         const c = p.coordinates, o = p.overlay, pts = o.points;
         if (c.length < 2 || !p.yAxis) return [];
-        const list = p.chart.getDataList();
-        const pr = calc.rangeProfile(list, idxOf(p.chart, pts[0]), idxOf(p.chart, pts[1]), 24);
-        if (!pr) return [];
-        const Y = (v) => p.yAxis.convertToPixel(v);
-        const x0 = Math.min(c[0].x, c[1].x), x1 = Math.max(c[0].x, c[1].x), w = (x1 - x0) * 0.7;
-        const max = Math.max.apply(null, pr.tot) || 1;
-        const figs = [{ type: 'rect', attrs: { x: x0, y: Y(pr.lo + pr.rows * pr.step), width: x1 - x0, height: Math.abs(Y(pr.lo) - Y(pr.lo + pr.rows * pr.step)) },
-          styles: { style: 'stroke_fill', color: tint(colorOf(o), '0a'), borderColor: tint(colorOf(o), '66'), borderSize: 1, borderStyle: 'dashed', borderDashedValue: [3, 3] } }];
-        for (let r = 0; r < pr.rows; r++) {
-          const ya = Y(pr.lo + r * pr.step), yb = Y(pr.lo + (r + 1) * pr.step), top = Math.min(ya, yb), h = Math.max(1, Math.abs(ya - yb) - 1);
-          const inVa = r >= pr.vaLo && r <= pr.vaHi, a = inVa ? '99' : '44';
-          const wu = (pr.up[r] / max) * w, wd = (pr.down[r] / max) * w;
-          figs.push({ type: 'rect', ignoreEvent: true, attrs: { x: x0, y: top, width: wu, height: h }, styles: { style: 'fill', color: tint(defaults.up, a) } });
-          figs.push({ type: 'rect', ignoreEvent: true, attrs: { x: x0 + wu, y: top, width: wd, height: h }, styles: { style: 'fill', color: tint(defaults.down, a) } });
-        }
-        const d = precisionOf(p.chart, o, p.yAxis);
-        figs.push(lineFig(seg({ x: x0, y: Y(pr.pocPrice) }, { x: x1, y: Y(pr.pocPrice) }), o, { color: '#ff9800', style: 'solid', size: 2 }));
-        figs.push(lineFig([seg({ x: x0, y: Y(pr.vah) }, { x: x1, y: Y(pr.vah) }), seg({ x: x0, y: Y(pr.val) }, { x: x1, y: Y(pr.val) })], o, { color: '#2962ff', style: 'dashed' }));
-        figs.push(text(x1 + 3, Y(pr.pocPrice), 'POC ' + vi(pr.pocPrice, d), '#ff9800', { baseline: 'middle' }));
-        figs.push(text(x1 + 3, Y(pr.vah), 'VAH ' + vi(pr.vah, d), '#2962ff', { baseline: 'middle' }));
-        figs.push(text(x1 + 3, Y(pr.val), 'VAL ' + vi(pr.val, d), '#2962ff', { baseline: 'middle' }));
-        return figs;
+        return profileFigs(p, o, idxOf(p.chart, pts[0]), idxOf(p.chart, pts[1]), Math.min(c[0].x, c[1].x), Math.max(c[0].x, c[1].x));
+      },
+    }, PT, { needDefaultYAxisFigure: false }),
+    Object.assign({
+      // Hồ sơ khối lượng neo (như "Anchored Volume Profile" của TradingView): từ nến được chạm tới nến mới nhất, tự kéo dài khi có nến mới.
+      name: 'vstAvp', totalStep: 2, needDefaultYAxisFigure: false,
+      createPointFigures: function (p) {
+        const c = p.coordinates, o = p.overlay;
+        if (!c.length || !p.yAxis || !p.xAxis) return [];
+        const list = p.chart.getDataList(), i0 = idxOf(p.chart, o.points[0]), i1 = list.length - 1;
+        if (i0 < 0 || i0 > i1) return [];
+        const xe = p.xAxis.convertToPixel(i1);
+        return profileFigs(p, o, i0, i1, Math.min(c[0].x, xe), Math.max(c[0].x, xe, c[0].x + 20));
       },
     }, PT, { needDefaultYAxisFigure: false }),
     {
