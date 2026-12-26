@@ -1303,11 +1303,13 @@ window.VST = window.VST || {};
         }
         this._cross = c;
         this._updateLegend(c);
+        this._placePlus(c);
         // Chia nhiều ô: báo thời điểm dưới con trỏ để các ô khác hiện đường dọc cùng lúc (như TradingView). Không báo khi do ô khác đặt.
         if (this.opts.onCrosshair) this.opts.onCrosshair(c && c.kLineData && Number.isFinite(c.kLineData.timestamp) ? c.kLineData.timestamp : null);
       });
       const crossGone = () => {
         if (this._dead) return;
+        this._placePlus(null);
         this._cross = null;
         this._updateLegend(null);
         if (this.opts.onCrosshair) this.opts.onCrosshair(null);
@@ -1884,6 +1886,52 @@ window.VST = window.VST || {};
         g.style.left = Math.round(mr.right - hb.left - 34) + 'px';
         g.style.top = Math.round(mr.bottom - hb.top - 32) + 'px';
       }
+    }
+
+    // Nút "+" ở đầu trục giá, ngang đường con trỏ (như TradingView): nhấn mở menu giá tại mức đó (vẽ đường ngang, cảnh báo, …).
+    // Cảm ứng: chạm biểu đồ để hiện con trỏ rồi chạm "+", nên trên điện thoại cũng mở được menu giá (không có chuột phải).
+    _placePlus(c) {
+      if (!this.opts.onPriceMenu || this._dead || !this.chart) return;
+      const host = this.els.main.parentElement;
+      if (!host) return;
+      let b = this._plus;
+      if (!b) {
+        b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'cs-corner cs-plus';
+        b.textContent = '+';
+        b.title = 'Menu tại mức giá này: vẽ đường ngang, đặt cảnh báo…';
+        b.setAttribute('aria-label', 'Menu tại mức giá con trỏ');
+        b.hidden = true;
+        b.addEventListener('pointerdown', (e) => e.stopPropagation());
+        b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const v = this._plusPrice;
+          if (!(v > 0) || this._dead) return;
+          const r = b.getBoundingClientRect();
+          this.opts.onPriceMenu({ price: v, x: r.right + 2, y: r.top, symbol: this.symbol });
+        });
+        b.addEventListener('mouseleave', () => { if (!this._cross) b.hidden = true; });
+        host.appendChild(b);
+        this._plus = b;
+      }
+      const ok = c && c.paneId === CANDLE_PANE && Number.isFinite(c.y) && !this._drawing && !this._maxPane;
+      if (!ok) {
+        // Con trỏ chuột vừa rời vùng nến sang chính nút "+": giữ nút để còn bấm được.
+        clearTimeout(this._plusT);
+        this._plusT = setTimeout(() => { if (this._plus && !this._plus.matches(':hover') && !(this._cross && this._cross.paneId === CANDLE_PANE)) this._plus.hidden = true; }, 60);
+        return;
+      }
+      const md = this.chart.getDom(CANDLE_PANE, 'main');
+      if (!md) return;
+      let v = null;
+      try { const r = this.chart.convertFromPixel([{ y: c.y }], { paneId: CANDLE_PANE }); v = r && r[0] ? r[0].value : null; } catch (e) { v = null; }
+      if (!(v > 0)) { b.hidden = true; return; }
+      this._plusPrice = v;
+      const hb = host.getBoundingClientRect(), mr = md.getBoundingClientRect();
+      b.hidden = false;
+      b.style.left = Math.round(mr.right - hb.left - 24) + 'px';
+      b.style.top = Math.round(mr.top - hb.top + c.y - 11) + 'px';
     }
 
     // Đo nhanh như TradingView: giữ Shift rồi nhấn vào vùng nến, rê chuột để đo (chênh giá, %, số nến, số ngày), nhấn lần nữa để dừng,
