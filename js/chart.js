@@ -24,6 +24,13 @@ window.VST = window.VST || {};
   const DRAW_GROUP = 'drawings';
   const DRAW_KEY = 'vst.drawings.v1';
   const TOOL_PREFS_KEY = 'vst.drawtools.v1';
+  // Con trỏ như TradingView: chữ thập (có đường dóng), chấm, mũi tên (không đường dóng), tẩy (nhấn vào hình vẽ để xóa).
+  const CURSORS = [
+    ['cross', 'Chữ thập', 'M10 2v16M2 10h16'],
+    ['dot', 'Chấm', 'M10 7.5a2.5 2.5 0 1 1 0 5a2.5 2.5 0 0 1 0-5z'],
+    ['arrow', 'Mũi tên', 'M5 3l10 7l-4.5 1.2L13 16l-2 1l-2.5-4.8L5 15z'],
+    ['eraser', 'Tẩy: nhấn vào hình vẽ để xóa', 'M3 13l7-7l6 6l-5 5H6zM8 17h9'],
+  ];
   const PATTERN_GROUP = 'pattern'; // mẫu hình mở từ trang Quét mẫu hình (chỉ xem, không lưu như hình vẽ)
   const TRADE_GROUP = 'trades'; // điểm mua / bán đã ghi ở Nhật ký lệnh (chỉ xem)
   const ALERT_GROUP = 'alerts'; // đường mức cảnh báo giá của mã (chỉ xem, không lưu như hình vẽ)
@@ -1481,6 +1488,7 @@ window.VST = window.VST || {};
         magnet: MAGNETS.indexOf(tp.magnet) >= 0 ? tp.magnet : 'weak_magnet',
         keep: !!tp.keep,
         dw: !!tp.dw, // cửa sổ dữ liệu đang mở
+        cursor: CURSORS.some((c) => c[0] === tp.cursor) ? tp.cursor : 'cross', // con trỏ: chữ thập / chấm / mũi tên / tẩy
         styles: {}, // tên công cụ → { color, size, style } dùng cho hình mới (như TradingView nhớ kiểu lần dùng trước)
       };
       if (tp.styles && typeof tp.styles === 'object') {
@@ -1646,6 +1654,7 @@ window.VST = window.VST || {};
       this._applyPrevClose();
       this._cdOn = null; // áp lại đồng hồ đếm ngược (setStyles ở trên có thể ghi đè; có thể vừa tắt / bật trong cài đặt)
       this._applyCountdown();
+      this._applyCursor();
       this._updateLegend(null);
     }
 
@@ -3568,6 +3577,7 @@ window.VST = window.VST || {};
         '<button type="button" class="tg-more" data-act="menu" aria-haspopup="menu" aria-expanded="false" title="Các công cụ ' + g.label.toLowerCase() + '" aria-label="Các công cụ ' + g.label.toLowerCase() + '">' +
         icon(ICON.chevron) + '</button></div>').join('') +
         '<span class="tool-sep" aria-hidden="true"></span>' +
+        btn('cursor', CURSORS[0][2], 'Con trỏ') +
         btn('magnet', ICON.magnet, MAGNET_LABEL.weak_magnet) +
         btn('keep', ICON.keep, 'Vẽ liên tục: giữ công cụ sau khi vẽ xong', ' aria-pressed="false"') +
         btn('zoomsel', ICON.zoomsel, 'Phóng vùng chọn: kéo chuột qua đoạn nến cần xem (Esc để thôi)', ' aria-pressed="false"') +
@@ -3611,6 +3621,11 @@ window.VST = window.VST || {};
           case 'tool': this._startDrawing(this._groupTool(GROUPS.find((x) => x.id === g.dataset.group)).name); break;
           case 'menu': this._toggleMenu(g, b); break;
           case 'magnet': this._cycleMagnet(); break;
+          case 'cursor': {
+            const r = b.getBoundingClientRect();
+            this._menuAt(CURSORS.map((c) => ({ label: c[1], checked: this._toolPrefs.cursor === c[0], run: () => this.setCursor(c[0]) })), r.right + 4, r.top);
+            break;
+          }
           case 'keep': this._toolPrefs.keep = !this._toolPrefs.keep; this._saveToolPrefs(); this._renderTools(); break;
           case 'zoomsel': this._zoomSelOn(!this._zoomSel); break;
           case 'lock': this._toggleLockAll(); break;
@@ -3623,6 +3638,7 @@ window.VST = window.VST || {};
         }
       });
       this._renderTools();
+      if (this.chart && this._toolPrefs.cursor !== 'cross') this._applyCursor();
     }
 
     _toggleMenu(g, btn) {
@@ -3657,6 +3673,23 @@ window.VST = window.VST || {};
 
     _saveToolPrefs() { writeJson(TOOL_PREFS_KEY, this._toolPrefs); }
 
+    setCursor(mode) {
+      if (!CURSORS.some((c) => c[0] === mode)) return;
+      this._toolPrefs.cursor = mode;
+      this._saveToolPrefs();
+      this._applyCursor();
+      this._renderTools();
+    }
+    // Chữ thập: đường dóng như cài đặt; chấm / mũi tên / tẩy: ẩn đường dóng (vẫn có nhãn trên trục), đổi hình con trỏ bằng lớp CSS.
+    _applyCursor() {
+      if (!this.chart) return;
+      const m = this._toolPrefs.cursor || 'cross', lines = m === 'cross';
+      const cs = JSON.parse(JSON.stringify(this._styles().crosshair || {}));
+      ['horizontal', 'vertical'].forEach((k) => { cs[k] = cs[k] || {}; cs[k].line = Object.assign({}, cs[k].line, { show: lines && !(cs[k].line && cs[k].line.show === false) }); });
+      this.chart.setStyles({ crosshair: cs });
+      CURSORS.forEach((c) => this.els.main.classList.toggle('cs-cur-' + c[0], c[0] === m && m !== 'cross'));
+    }
+
     _renderTools() {
       const el = this.els.tools;
       if (!el) return;
@@ -3678,6 +3711,9 @@ window.VST = window.VST || {};
         if (title) { b.title = title; b.setAttribute('aria-label', title); }
         return b;
       };
+      const cm = CURSORS.find((c) => c[0] === this._toolPrefs.cursor) || CURSORS[0];
+      const cb = set('cursor', cm[0] === 'eraser', 'Con trỏ: ' + cm[1]);
+      if (cb) cb.innerHTML = icon(cm[2]);
       const mag = this._toolPrefs.magnet;
       const mb = set('magnet', mag !== 'normal', MAGNET_LABEL[mag]);
       if (mb) mb.classList.toggle('strong', mag === 'strong_magnet');
@@ -3805,6 +3841,11 @@ window.VST = window.VST || {};
           save();
         },
         onPressedMoveEnd: save,
+        onClick: (e) => {
+          if (this._toolPrefs.cursor !== 'eraser' || this._drawing || !e || !e.overlay || e.overlay.lock) return;
+          const id = e.overlay.id;
+          setTimeout(() => this.chart.removeOverlay({ id: id }), 0);
+        },
         onDoubleClick: (e) => { const t = toolOf(e.overlay.name); if (t && t.text) this._editText(e.overlay.id, false); else this.openCoords(e.overlay.id); },
         onRemoved: (e) => {
           if (this._selected === e.overlay.id) this._selected = null;
