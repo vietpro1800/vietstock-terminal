@@ -75,6 +75,7 @@ window.VST = window.VST || {};
     });
   }
   readColors();
+  const FAV_MAX = 16; // số công cụ vẽ yêu thích tối đa
   const TPL_MAX = 10; // số mẫu kiểu tối đa mỗi công cụ vẽ
   const HEX = /^#[0-9a-f]{6}$/i;
   // Cài đặt giao diện biểu đồ (js/chart-settings.js, tùy chọn: trang không nạp file này thì giữ kiểu cũ).
@@ -1707,6 +1708,8 @@ window.VST = window.VST || {};
         cursor: CURSORS.some((c) => c[0] === tp.cursor) ? tp.cursor : 'cross', // con trỏ: chữ thập / chấm / mũi tên / tẩy
         styles: {}, // tên công cụ → { color, size, style } dùng cho hình mới (như TradingView nhớ kiểu lần dùng trước)
       };
+      // Công cụ vẽ yêu thích (ngôi sao trong menu nhóm, như TradingView): hiện thành thanh nổi trên biểu đồ.
+      this._toolPrefs.fav = Array.isArray(tp.fav) ? tp.fav.filter((n, i, a) => TOOLS[n] && a.indexOf(n) === i).slice(0, FAV_MAX) : [];
       // Mẫu kiểu hình vẽ có tên (như "Mẫu" trên thanh chỉnh hình của TradingView): tên công cụ → [{ n, color, size, style }].
       this._toolPrefs.tpl = {};
       if (tp.tpl && typeof tp.tpl === 'object') {
@@ -3924,6 +3927,16 @@ window.VST = window.VST || {};
       (el.closest('section') || document.body).appendChild(menu);
       this._menu = menu;
       menu.addEventListener('click', (e) => {
+        const f = e.target.closest('button[data-fav]');
+        if (f) { // ngôi sao: thêm / bỏ công cụ khỏi thanh yêu thích, menu vẫn mở
+          const n = f.dataset.fav, list = this._toolPrefs.fav, i = list.indexOf(n);
+          if (i >= 0) list.splice(i, 1); else if (list.length < FAV_MAX) list.push(n);
+          const on = list.indexOf(n) >= 0;
+          f.setAttribute('aria-pressed', String(on)); f.textContent = on ? '★' : '☆'; f.title = (on ? 'Bỏ khỏi' : 'Thêm vào') + ' thanh yêu thích';
+          this._saveToolPrefs();
+          this._renderFavBar();
+          return;
+        }
         const b = e.target.closest('button[data-tool]');
         if (!b) return;
         const t = TOOLS[b.dataset.tool];
@@ -3981,14 +3994,17 @@ window.VST = window.VST || {};
     }
 
     _toggleMenu(g, btn) {
+      const favBtn = (t) => { const on = this._toolPrefs.fav.indexOf(t.name) >= 0;
+        return '<button type="button" class="tool-fav" data-fav="' + t.name + '" aria-pressed="' + on + '" title="' + (on ? 'Bỏ khỏi' : 'Thêm vào') + ' thanh yêu thích" aria-label="' + (on ? 'Bỏ ' : 'Thêm ') + esc(t.label) + (on ? ' khỏi' : ' vào') + ' thanh yêu thích">' + (on ? '★' : '☆') + '</button>'; };
       if (!this._menu.hidden && this._menu.dataset.group === g.dataset.group) { this._closeMenu(); return; }
       const group = GROUPS.find((x) => x.id === g.dataset.group);
       const cur = this._groupTool(group).name;
       this._menu.dataset.group = group.id;
       this._menu.innerHTML = '<div class="tool-menu-title">' + esc(group.label) + '</div>' + group.tools.map((t) =>
         (t.sec ? '<div class="tool-menu-sec" role="presentation">' + esc(t.sec) + '</div>' : '') +
-        '<button type="button" role="menuitem" data-tool="' + t.name + '"' + (t.name === cur ? ' class="cur"' : '') + ' title="' + esc(t.label + ': ' + t.hint) + '">' +
-        icon(t.icon) + '<span>' + esc(t.label) + '</span>' + (t.key ? '<kbd>Alt+' + t.key.toUpperCase() + '</kbd>' : '') + '</button>').join('');
+        '<div class="tool-row"><button type="button" role="menuitem" data-tool="' + t.name + '"' + (t.name === cur ? ' class="cur"' : '') + ' title="' + esc(t.label + ': ' + t.hint) + '">' +
+        icon(t.icon) + '<span>' + esc(t.label) + '</span>' + (t.key ? '<kbd>Alt+' + t.key.toUpperCase() + '</kbd>' : '') + '</button>' +
+        favBtn(t) + '</div>').join('');
       this._menu.hidden = false;
       const r = g.getBoundingClientRect();
       const m = this._menu.getBoundingClientRect();
@@ -4071,7 +4087,33 @@ window.VST = window.VST || {};
       const clear = el.querySelector('[data-act="clear"]');
       clear.querySelector('.tool-clear-text').textContent = this._selected ? 'Xóa hình đã chọn' : 'Xóa';
       clear.classList.toggle('armed', !!this._selected);
+      this._renderFavBar();
       this._renderDrawBar();
+    }
+
+    // Thanh công cụ yêu thích nổi ở trên giữa khung nến (như TradingView); ẩn khi chưa có công cụ nào hoặc màn hẹp.
+    _renderFavBar() {
+      const host = this.els.main && this.els.main.parentElement;
+      if (!host) return;
+      const list = (this._toolPrefs.fav || []).filter((n) => TOOLS[n]);
+      let bar = this._favBar;
+      if (!list.length) { if (bar) bar.hidden = true; return; }
+      if (!bar) {
+        bar = document.createElement('div');
+        bar.className = 'cs-favbar';
+        bar.setAttribute('role', 'toolbar');
+        bar.setAttribute('aria-label', 'Công cụ vẽ yêu thích');
+        bar.addEventListener('pointerdown', (e) => e.stopPropagation());
+        bar.addEventListener('click', (e) => { const b = e.target.closest('button[data-fav-tool]'); if (b && !this._dead) this._startDrawing(b.dataset.favTool); });
+        host.appendChild(bar);
+        this._favBar = bar;
+      }
+      const drawing = this._drawing && this._drawing.name, key = list.join(',') + '|' + drawing;
+      bar.hidden = false;
+      if (bar.dataset.key === key) return;
+      bar.dataset.key = key;
+      bar.innerHTML = list.map((n) => { const t = TOOLS[n];
+        return '<button type="button" data-fav-tool="' + n + '" class="' + (n === drawing ? 'active' : '') + '" aria-pressed="' + (n === drawing) + '" title="' + esc(t.label + ': ' + t.hint) + '">' + icon(t.icon) + '<span class="sr-only">' + esc(t.label) + '</span></button>'; }).join('');
     }
 
     // keepGroup: vẫn vẽ khi bấm lại cùng công cụ (chọn từ menu).
