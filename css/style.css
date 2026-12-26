@@ -5260,6 +5260,11 @@ html.pane-has-max, html.pane-has-max body { overflow: hidden; }
   box-shadow: var(--pop-shadow); animation: palette-in 0.1s var(--ease);
 }
 .sym-menu[hidden] { display: none; } /* menu chuột phải biểu đồ (.chart-pmenu) ẩn bằng thuộc tính hidden */
+.tf-type { min-width: 200px; padding: 10px 12px; gap: 6px; }
+.tf-type-l { display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-xs); font-weight: 700; color: var(--text-dim); }
+.tf-type-l input { font-size: var(--fs-lg, 18px); font-weight: 700; text-transform: none; }
+.tf-type-h { color: var(--text-dim); font-size: var(--fs-xs); }
+.tf-type-h.bad { color: var(--down); }
 .sym-menu-h { padding: 6px 10px 4px; font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.04em; color: var(--text-dim); }
 .sym-menu button {
   display: flex; align-items: center; min-height: 32px; padding: 0 10px; border: 0; border-radius: 6px;

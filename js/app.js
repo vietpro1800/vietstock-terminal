@@ -213,6 +213,78 @@ VST.auth.guard().then(function (ctx) {
     return true;
   }
 
+  // Đọc chữ gõ vào ô đổi khung: "5" = 5 phút, "1h" / "1g" = 1 giờ, "1d" / "1n" = ngày, "1w" / "1t" = tuần, "1M" = tháng.
+  // Trả về khóa khung trong cfg.timeframes, '' khi chưa đọc được, null khi không có khung đó. Hàm thuần.
+  function parseTypedTf(txt, tfs) {
+    const m = /^\s*(\d+)\s*([a-zA-Z]?)\s*$/.exec(txt || '');
+    if (!m) return '';
+    const n = +m[1], u = m[2];
+    let k = null;
+    if (!u || u === 'p' || u === 'P') k = String(n);
+    else if (/^[hHgG]$/.test(u)) k = String(n * 60);
+    else if (/^[dDnN]$/.test(u)) k = n === 1 ? 'D' : null;
+    else if (/^[wWtT]$/.test(u)) k = n === 1 ? 'W' : null;
+    else if (u === 'M') k = n === 1 ? 'M' : null;
+    return k && tfs[k] ? k : null;
+  }
+
+  // Gõ chữ số khi đang xem biểu đồ: hộp nhỏ "Đổi khung thời gian", Enter để áp dụng, Esc để đóng (như TradingView).
+  // Gõ thêm chữ cái không phải đơn vị (ví dụ mã coin "1INCH") thì chuyển sang ô tìm mã.
+  function bindTypeTf(setTf) {
+    let box = null, inp = null, hint = null;
+    const close = function () { if (box) box.hidden = true; };
+    const update = function () {
+      const v = inp.value;
+      if (/^\d+[a-zA-Z]{2,}/.test(v.trim())) {
+        close();
+        const si = $('symbol-input');
+        si.value = v.trim().toUpperCase();
+        si.focus();
+        si.dispatchEvent(new Event('input', { bubbles: true }));
+        return;
+      }
+      const k = parseTypedTf(v, cfg.timeframes);
+      hint.textContent = k ? cfg.timeframes[k].label : k === null ? 'Không có khung này' : 'Ví dụ: 5, 15, 1h, 1d, 1w, 1M';
+      hint.classList.toggle('bad', k === null);
+    };
+    const open = function (ch) {
+      if (!box) {
+        box = document.createElement('div');
+        box.className = 'tf-type sym-menu';
+        box.setAttribute('role', 'dialog');
+        box.setAttribute('aria-label', 'Đổi khung thời gian');
+        box.innerHTML = '<label class="tf-type-l">Đổi khung thời gian<input type="text" inputmode="text" autocomplete="off" spellcheck="false" maxlength="6"></label><small class="tf-type-h"></small>';
+        document.body.appendChild(box);
+        inp = box.querySelector('input');
+        hint = box.querySelector('.tf-type-h');
+        inp.addEventListener('input', update);
+        inp.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+          if (e.key !== 'Enter') return;
+          e.preventDefault();
+          const k = parseTypedTf(inp.value, cfg.timeframes);
+          if (!k) { update(); return; }
+          close();
+          setTf(k);
+        });
+        inp.addEventListener('blur', function () { setTimeout(close, 0); });
+      }
+      const cell = document.querySelector('.fa-cell.active') || document.querySelector('.fa-cell');
+      const r = cell ? cell.getBoundingClientRect() : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+      box.hidden = false;
+      box.style.left = Math.max(4, Math.round(r.left + r.width / 2 - box.offsetWidth / 2)) + 'px';
+      box.style.top = Math.max(4, Math.round(r.top + Math.min(120, r.height / 3))) + 'px';
+      inp.value = ch;
+      inp.focus();
+      update();
+    };
+    document.addEventListener('keydown', function (e) {
+      if (!/^[0-9]$/.test(e.key) || !typeToSearch(e)) return;
+      e.preventDefault();
+      open(e.key);
+    });
+  }
+
   function buildControls() {
     // Gợi ý cho ô thêm mã của hộp So sánh.
     // Gợi ý cho ô thêm mã của danh mục theo dõi và hộp So sánh: mã mặc định, mọi cổ phiếu (kèm tên công ty khi đã tải),
@@ -245,9 +317,10 @@ VST.auth.guard().then(function (ctx) {
       $('symbol-input').blur();
       selectSymbol(v);
     });
-    // Gõ chữ / số ở bất cứ đâu trên trang (không phải đang gõ trong ô khác) → tự mở ô tìm mã và điền luôn, như TradingView.
+    // Gõ chữ ở bất cứ đâu trên trang (không phải đang gõ trong ô khác) → tự mở ô tìm mã và điền luôn, như TradingView.
+    // Gõ chữ số thì mở ô đổi khung thời gian (bindTypeTf), cũng như TradingView.
     document.addEventListener('keydown', function (e) {
-      if (!typeToSearch(e)) return;
+      if (!typeToSearch(e) || /^[0-9]$/.test(e.key)) return;
       const input = $('symbol-input');
       e.preventDefault();
       input.value = e.key.toUpperCase();
@@ -300,6 +373,7 @@ VST.auth.guard().then(function (ctx) {
       if (btn) setTf(btn.dataset.tf);
     });
     $('tf-more').addEventListener('change', function () { setTf(this.value); });
+    bindTypeTf(setTf);
 
     $('range-group').innerHTML = RANGES.map((r) =>
       '<button type="button" data-range="' + r.key + '">' + r.label + '</button>').join('');
