@@ -75,6 +75,7 @@ window.VST = window.VST || {};
     });
   }
   readColors();
+  const TPL_MAX = 10; // số mẫu kiểu tối đa mỗi công cụ vẽ
   const HEX = /^#[0-9a-f]{6}$/i;
   // Cài đặt giao diện biểu đồ (js/chart-settings.js, tùy chọn: trang không nạp file này thì giữ kiểu cũ).
   const LK = () => VST.chartLook || null;
@@ -1691,6 +1692,16 @@ window.VST = window.VST || {};
         cursor: CURSORS.some((c) => c[0] === tp.cursor) ? tp.cursor : 'cross', // con trỏ: chữ thập / chấm / mũi tên / tẩy
         styles: {}, // tên công cụ → { color, size, style } dùng cho hình mới (như TradingView nhớ kiểu lần dùng trước)
       };
+      // Mẫu kiểu hình vẽ có tên (như "Mẫu" trên thanh chỉnh hình của TradingView): tên công cụ → [{ n, color, size, style }].
+      this._toolPrefs.tpl = {};
+      if (tp.tpl && typeof tp.tpl === 'object') {
+        Object.keys(tp.tpl).forEach((n) => {
+          if (!TOOLS[n] || !Array.isArray(tp.tpl[n])) return;
+          const list = tp.tpl[n].filter((x) => x && typeof x.n === 'string' && x.n.trim() && HEX.test(x.color || '')).slice(0, TPL_MAX)
+            .map((x) => ({ n: x.n.trim().slice(0, 40), color: x.color, size: [1, 2, 3, 4].indexOf(x.size) >= 0 ? x.size : 1, style: x.style === 'dashed' ? 'dashed' : 'solid' }));
+          if (list.length) this._toolPrefs.tpl[n] = list;
+        });
+      }
       if (tp.styles && typeof tp.styles === 'object') {
         Object.keys(tp.styles).forEach((n) => {
           const x = tp.styles[n];
@@ -5065,6 +5076,7 @@ window.VST = window.VST || {};
         '<button type="button" data-dw="style" title="Kiểu nét: liền / đứt"></button>' +
         '<button type="button" data-dw="text" title="Sửa chữ">' + icon(ICON.text) + '<span class="sr-only">Sửa chữ</span></button>' +
         '<button type="button" data-dw="extend" title="Kéo dài đường: không / sang phải / hai phía" hidden></button>' +
+        '<button type="button" data-dw="tpl" class="dw-tpl" title="Mẫu kiểu: lưu hoặc áp dụng màu, độ dày, kiểu nét" aria-haspopup="menu">Mẫu</button>' +
         '<button type="button" data-dw="lock" title="Khóa / mở khóa hình này"></button>' +
         '<button type="button" data-dw="clone" title="Nhân bản">' + icon(ICON.clone) + '<span class="sr-only">Nhân bản</span></button>' +
         '<button type="button" data-dw="log" class="dw-log" title="Mở Nhật ký lệnh, điền sẵn mã, giá vào, cắt lỗ và chốt lời theo hình vị thế này" hidden>Ghi lệnh</button>' +
@@ -5087,6 +5099,7 @@ window.VST = window.VST || {};
           case 'text': this._editText(o.id, false); break;
           case 'lock': { const m = this._own(o); if (m) { this.chart.overrideOverlay({ id: m.id, lock: !m.lock }); this._saveDrawings(); } break; }
           case 'clone': this._clone(o); break;
+          case 'tpl': { const r = b.getBoundingClientRect(); this._tplMenu(o, r.left, r.bottom + 4); return; }
           case 'extend': { const nx = { segment: 'rayLine', rayLine: 'straightLine', straightLine: 'segment' }[o.name]; if (nx) this._extendLine(o.id, nx); break; }
           case 'del': this.chart.removeOverlay({ id: o.id }); break;
           case 'log': this._logPosition(o); break;
@@ -5138,6 +5151,29 @@ window.VST = window.VST || {};
       const size = Math.max(1, Math.min(4, Math.round(l.size || e.size || 1)));
       const style = l.style ? (l.style === 'dashed' ? 'dashed' : 'solid') : e.dash ? 'dashed' : 'solid';
       return { color: color, size: size, style: style };
+    }
+
+    // Menu "Mẫu" của hình đang chọn: áp dụng mẫu đã lưu của cùng công cụ, lưu kiểu hiện tại thành mẫu, xóa mẫu.
+    _tplMenu(o, x, y) {
+      if (!TOOLS[o.name]) return;
+      const list = this._toolPrefs.tpl[o.name] || [];
+      const cur = this._lineOf(o);
+      const swatch = (t) => '<i class="dw-tpl-sw" style="background:' + t.color + '"></i>' + esc(t.n) + ' <span class="dw-tpl-meta">' + t.size + 'px' + (t.style === 'dashed' ? ', đứt' : '') + '</span>';
+      const items = list.map((t) => ({ label: swatch(t), run: () => { this._styleSelected({ color: t.color, size: t.size, style: t.style }); this._saveDrawings(); } }));
+      items.push({ label: 'Lưu kiểu hiện tại làm mẫu…', run: () => {
+        const name = window.prompt('Tên mẫu', 'Mẫu ' + (list.length + 1));
+        if (name == null || !name.trim()) return;
+        const n = name.trim().slice(0, 40), next = list.filter((t) => t.n !== n);
+        next.unshift({ n: n, color: cur.color, size: cur.size, style: cur.style });
+        this._toolPrefs.tpl[o.name] = next.slice(0, TPL_MAX);
+        this._saveToolPrefs();
+      } });
+      list.forEach((t) => items.push({ label: 'Xóa mẫu "' + esc(t.n) + '"', run: () => {
+        const next = (this._toolPrefs.tpl[o.name] || []).filter((z) => z.n !== t.n);
+        if (next.length) this._toolPrefs.tpl[o.name] = next; else delete this._toolPrefs.tpl[o.name];
+        this._saveToolPrefs();
+      } }));
+      this._menuAt(items, x, y, () => this._renderDrawBar());
     }
 
     _styleSelected(patch) {
