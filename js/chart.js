@@ -838,6 +838,29 @@ window.VST = window.VST || {};
         }),
       });
     });
+    // Đường ngang / tia ngang: nhãn giá luôn hiện trên trục giá, cùng màu đường (như TradingView), không chỉ khi đang chọn.
+    // Giữ nguyên cách vẽ / kéo của mẫu có sẵn trong KLineChart, chỉ thêm createYAxisFigures.
+    ['horizontalStraightLine', 'horizontalRayLine'].forEach((name) => {
+      const Cls = KC.getOverlayClass && KC.getOverlayClass(name);
+      let t = null;
+      try { t = Cls ? new Cls() : null; } catch (e) { t = null; }
+      if (!t || typeof t.createPointFigures !== 'function') return;
+      KC.registerOverlay({
+        name: name, totalStep: t.totalStep, needDefaultPointFigure: true, needDefaultXAxisFigure: true, needDefaultYAxisFigure: true,
+        createPointFigures: t.createPointFigures, performEventPressedMove: t.performEventPressedMove, performEventMoveForDrawing: t.performEventMoveForDrawing,
+        createYAxisFigures: (p) => {
+          const pt = p.overlay.points[0], c = p.coordinates[0];
+          if (!pt || !c || !Number.isFinite(pt.value) || !Number.isFinite(c.y)) return [];
+          const ln = p.overlay.styles && p.overlay.styles.line;
+          const col = ln && HEX.test(ln.color || '') ? ln.color : C.accent;
+          const sym = p.chart.getSymbol && p.chart.getSymbol();
+          const d = sym && Number.isFinite(sym.pricePrecision) ? sym.pricePrecision : 2;
+          return [{ type: 'text', ignoreEvent: true, attrs: { x: 0, y: c.y, text: fmtPrice(pt.value, d), align: 'left', baseline: 'middle' },
+            styles: { style: 'fill', color: '#ffffff', size: 11, family: 'Helvetica Neue', weight: 'normal', backgroundColor: col,
+              paddingLeft: 4, paddingRight: 4, paddingTop: 3, paddingBottom: 3, borderRadius: 2, borderSize: 0, borderColor: 'transparent' } }];
+        },
+      });
+    });
     // Ngắt phiên (như "Session breaks" của TradingView): đường dọc nét đứt mờ ở nến đầu mỗi ngày (theo múi giờ của ô) trong vùng đang xem.
     // Một hình khóa, không nhận chuột, không lưu; extendData = { off: độ lệch múi giờ (giây), color }.
     KC.registerOverlay({
