@@ -1257,6 +1257,8 @@ window.VST = window.VST || {};
       this._buildPaneHandles();
       this._buildLegendBtn();
       this._buildCorner();
+      this._buildQuickMeasure();
+      this._buildAxisMenu();
       this._bindKeys();
       this._renderAutoBtn();
       this._buildLookDom();
@@ -1585,6 +1587,7 @@ window.VST = window.VST || {};
         if (this.opts.onReplayChange) this.opts.onReplayChange(false);
       }
       const same = symbol === this.symbol && tf === this.tf;
+      if (!same && this._clearQuickMeasure) this._clearQuickMeasure();
       this._raw = raw;
       const data = this._view(raw);
       if (keepView && same && this._pushTail(data)) {
@@ -1711,6 +1714,63 @@ window.VST = window.VST || {};
       }
     }
 
+    // Đo nhanh như TradingView: giữ Shift rồi nhấn vào vùng nến, rê chuột để đo (chênh giá, %, số nến, số ngày), nhấn lần nữa để dừng,
+    // nhấn thêm lần nữa (hoặc Esc) thì bỏ. Hình đo tạm, không lưu, không vào hoàn tác.
+    _buildQuickMeasure() {
+      const root = this.els.main;
+      if (!root || !this.chart) return;
+      const QM = 'vst_qmeasure';
+      this._qm = null; // { id, a, live }
+      const md = () => this.chart.getDom(CANDLE_PANE, 'main');
+      const pointAt = (e) => {
+        const d = md();
+        if (!d) return null;
+        const r = d.getBoundingClientRect();
+        const x = e.clientX - r.left, y = e.clientY - r.top;
+        if (x < 0 || y < 0 || x > r.width || y > r.height) return null;
+        let p = null;
+        try { p = this.chart.convertFromPixel([{ x: x, y: y }], { paneId: CANDLE_PANE })[0]; } catch (err) { p = null; }
+        if (!p || !Number.isFinite(p.value)) return null;
+        const list = this.chart.getDataList();
+        if (p.timestamp == null && Number.isFinite(p.dataIndex) && list.length) {
+          const i = Math.max(0, Math.min(list.length - 1, p.dataIndex));
+          p.timestamp = list[i].timestamp + (p.dataIndex - i) * (list.length > 1 ? list[list.length - 1].timestamp - list[list.length - 2].timestamp : 86400000);
+        }
+        return { timestamp: p.timestamp, dataIndex: p.dataIndex, value: p.value };
+      };
+      const clear = () => {
+        if (!this._qm) return;
+        try { this.chart.removeOverlay({ id: this._qm.id }); } catch (err) { /* bỏ qua */ }
+        this._qm = null;
+      };
+      this._clearQuickMeasure = clear;
+      root.addEventListener('mousedown', (e) => {
+        if (e.button !== 0 || this._dead) return;
+        const q = this._qm;
+        if (q && q.live) { // nhấn lần 2: dừng đo, giữ hình
+          const p = pointAt(e);
+          if (p) this.chart.overrideOverlay({ id: q.id, points: [q.a, p] });
+          q.live = false;
+          e.preventDefault(); e.stopPropagation();
+          return;
+        }
+        if (q) { clear(); if (!e.shiftKey) return; }
+        if (!e.shiftKey || this._drawing) return;
+        const a = pointAt(e);
+        if (!a) return;
+        e.preventDefault(); e.stopPropagation();
+        const id = this.chart.createOverlay({ name: 'vstMeasure', groupId: QM, paneId: CANDLE_PANE, points: [a, a], lock: true, mode: 'normal' });
+        if (id) this._qm = { id: id, a: a, live: true };
+      }, true);
+      root.addEventListener('mousemove', (e) => {
+        const q = this._qm;
+        if (!q || !q.live) return;
+        const p = pointAt(e);
+        if (p) this.chart.overrideOverlay({ id: q.id, points: [q.a, p] });
+      });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && this._qm) clear(); });
+    }
+
     // Chuột phải vào hình vẽ: mở menu của hình (như TradingView) thay vì thư viện xóa luôn hình đó.
     _onOverlayRight(e) {
       if (e && e.preventDefault) e.preventDefault();
@@ -1729,6 +1789,19 @@ window.VST = window.VST || {};
     _drawMenu(id, x, y) {
       const o = this.chart.getOverlays({ id: id })[0];
       if (!o) return;
+      const t = toolOf(o.name), lv = this._lineLevel(o);
+      const cur = () => this.chart.getOverlays({ id: id })[0];
+      const items = [];
+      if (t && t.text) items.push({ label: 'Sửa chữ', run: () => { const c = cur(); if (c) this._editText(c.id, false); } });
+      items.push({ label: 'Nhân bản', run: () => { const c = cur(); if (c) this._clone(c); } });
+      items.push({ label: o.lock ? 'Mở khóa' : 'Khóa', run: () => { const k = this._own(cur()); if (k) { this.chart.overrideOverlay({ id: k.id, lock: !k.lock }); this._saveDrawings(); } } });
+      if (lv != null) items.push({ label: 'Đặt cảnh báo tại mức này', run: () => { const c = cur(), v = this._lineLevel(c); if (v != null) this.opts.onLineAlert({ price: v }); } });
+      items.push({ label: 'Xóa', run: () => { const c = cur(); if (c) this.chart.removeOverlay({ id: c.id }); } });
+      this._menuAt(items, x, y, () => this._renderDrawBar());
+    }
+
+    // Menu nổi dùng chung (chuột phải vào hình vẽ, trục giá): items = [{ label, checked?, run }]; nút cuối tách bằng đường kẻ.
+    _menuAt(items, x, y, after) {
       let m = this._dmenu;
       if (!m) {
         m = document.createElement('div');
@@ -1739,35 +1812,57 @@ window.VST = window.VST || {};
         this._dmenu = m;
         const close = () => { m.hidden = true; };
         m.addEventListener('click', (ev) => {
-          const b = ev.target.closest('button[data-dm]');
+          const b = ev.target.closest('button[data-i]');
           if (!b) return;
           close();
-          const cur = this.chart.getOverlays({ id: m.dataset.id })[0];
-          if (!cur) return;
-          switch (b.dataset.dm) {
-            case 'text': this._editText(cur.id, false); break;
-            case 'clone': this._clone(cur); break;
-            case 'lock': { const k = this._own(cur); if (k) { this.chart.overrideOverlay({ id: k.id, lock: !k.lock }); this._saveDrawings(); } break; }
-            case 'alert': { const v = this._lineLevel(cur); if (v != null) this.opts.onLineAlert({ price: v }); break; }
-            case 'del': this.chart.removeOverlay({ id: cur.id }); break;
-          }
-          this._renderDrawBar();
+          const it = (this._menuItems || [])[+b.dataset.i];
+          if (it && !this._dead) it.run();
+          if (this._menuAfter) this._menuAfter();
         });
         document.addEventListener('pointerdown', (ev) => { if (!m.hidden && !m.contains(ev.target)) close(); }, true);
         document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !m.hidden) close(); });
         window.addEventListener('blur', close);
       }
-      const t = toolOf(o.name), lv = this._lineLevel(o);
-      const item = (k, label) => '<button type="button" role="menuitem" data-dm="' + k + '">' + label + '</button>';
-      m.dataset.id = id;
-      m.innerHTML = (t && t.text ? item('text', 'Sửa chữ') : '') + item('clone', 'Nhân bản') + item('lock', o.lock ? 'Mở khóa' : 'Khóa') +
-        (lv != null ? item('alert', 'Đặt cảnh báo tại mức này') : '') + item('del', 'Xóa');
+      this._menuItems = items;
+      this._menuAfter = after || null;
+      m.innerHTML = items.map((it, i) => '<button type="button" ' + (it.checked == null ? 'role="menuitem"' : 'role="menuitemcheckbox" aria-checked="' + !!it.checked + '"') +
+        ' data-i="' + i + '">' + (it.checked == null ? '' : '<span class="cs-dm-ck" aria-hidden="true">' + (it.checked ? '✓' : '') + '</span>') + it.label + '</button>').join('');
       m.hidden = false;
       const w = m.offsetWidth, h = m.offsetHeight;
       m.style.left = Math.max(4, Math.min(window.innerWidth - w - 4, x)) + 'px';
       m.style.top = Math.max(4, Math.min(window.innerHeight - h - 4, y)) + 'px';
       const f = m.querySelector('button');
       if (f) f.focus();
+    }
+
+    // Chuột phải vào trục giá (như TradingView): thang tự động, log, %, đảo ngược thang, về khung mặc định.
+    _buildAxisMenu() {
+      // Gắn vào khung chứa (đổi thang log / % thì thư viện tạo lại trục): chỉ nhận khi con trỏ nằm trên trục giá của khung giá.
+      if (!this.chart) return;
+      this.els.main.addEventListener('contextmenu', (e) => {
+        if (this._dead) return;
+        const yd = this.chart.getDom(CANDLE_PANE, 'yAxis');
+        const r = yd && yd.getBoundingClientRect();
+        if (!r || e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        const sc = this._scale || 'normal';
+        const setSc = (n) => { const v = sc === n ? 'normal' : n; this.setScale(v); if (this.opts.onScaleChange) this.opts.onScaleChange(v); };
+        this._menuAt([
+          { label: 'Thang giá tự động', checked: !this._yManual(), run: () => this.autoScale() },
+          { label: 'Thang log', checked: sc === 'logarithm', run: () => setSc('logarithm') },
+          { label: 'Thang phần trăm', checked: sc === 'percentage', run: () => setSc('percentage') },
+          { label: 'Đảo ngược thang giá', checked: !!this._reverse, run: () => this.setReverse(!this._reverse) },
+          { label: 'Về khung nhìn mặc định', run: () => this.resetView() },
+        ], e.clientX, e.clientY);
+      }, true);
+    }
+
+    // Đảo ngược thang giá (giá cao ở dưới), như "Invert scale" của TradingView; chỉ trục giá, không lưu.
+    setReverse(on) {
+      this._reverse = !!on;
+      this.chart.overrideYAxis({ paneId: CANDLE_PANE, id: this._priceAxisId(), reverse: this._reverse });
+      this._queueCorner();
     }
 
     // Thu/phóng để thấy đúng các nến trong `days` ngày gần nhất (nút 5 năm … 1 ngày).
@@ -1817,7 +1912,7 @@ window.VST = window.VST || {};
       const n = ['normal', 'logarithm', 'percentage'].indexOf(name) >= 0 ? name : 'normal';
       this._scale = n;
       // Chỉ trục giá (không đụng trục khối lượng cùng khung). Đổi thang tạo lại trục → đặt lại khoảng trống.
-      this.chart.overrideYAxis({ paneId: CANDLE_PANE, id: this._priceAxisId(), name: n, gap: this._volOn ? PRICE_GAP_VOL : PRICE_GAP });
+      this.chart.overrideYAxis({ paneId: CANDLE_PANE, id: this._priceAxisId(), name: n, reverse: !!this._reverse, gap: this._volOn ? PRICE_GAP_VOL : PRICE_GAP });
     }
 
     _priceAxisId() {
