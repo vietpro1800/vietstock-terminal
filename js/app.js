@@ -91,6 +91,7 @@ VST.auth.guard().then(function (ctx) {
     // Chia nhiều ô: "Cùng mã" (như Sync symbol của TradingView) đổi mã một ô thì mọi ô đổi theo, mỗi ô giữ khung thời gian riêng.
     syncSym: !!prefs.syncSym,
     syncTf: !!prefs.syncTf,
+    syncTime: !!prefs.syncTime,
     cells: savedCells,
     active: Math.max(0, Math.min(layout - 1, +prefs.active || 0)),
     recent: Array.isArray(prefs.recent) ? prefs.recent.filter((s) => SYMBOL_RE.test(s)).slice(0, MAX_RECENT) : [],
@@ -435,6 +436,21 @@ VST.auth.guard().then(function (ctx) {
     const layoutSel = $('layout-sel');
     layoutSel.value = String(state.layout);
     layoutSel.addEventListener('change', function () { setLayout(+layoutSel.value); });
+    if ($('sync-time-btn')) {
+      $('sync-time-btn').addEventListener('click', function () {
+        state.syncTime = !state.syncTime;
+        const v = activeView();
+        if (state.syncTime && v && v.chart) {
+          const list = v.chart.getDataList(), vr = v.chart.getVisibleRange();
+          if (list.length && vr) {
+            const p = { ts: list[Math.min(list.length - 1, Math.max(0, Math.floor(vr.realTo) - 2))].timestamp, live: vr.realTo >= list.length + 1 };
+            rt.forEach(function (r, j) { if (j !== state.active && r && r.view && j < state.layout) r.view.showTimeAt(p); });
+          }
+        }
+        renderSyncSym();
+        savePrefs();
+      });
+    }
     if ($('sync-tf-btn')) {
       $('sync-tf-btn').addEventListener('click', function () {
         state.syncTf = !state.syncTf;
@@ -633,6 +649,12 @@ VST.auth.guard().then(function (ctx) {
           const me = +el.dataset.i;
           rt.forEach(function (r, j) { if (j !== me && r && r.view && j < state.layout) r.view.showCrosshairAt(ts); });
         },
+        // "Cùng thời gian": cuộn / phóng ô đang chọn thì các ô khác cuộn tới cùng thời điểm ở mép phải (như đồng bộ thời gian của TradingView).
+        onTimeRange: function (p) {
+          const me = +el.dataset.i;
+          if (!state.syncTime || state.layout < 2 || me !== state.active) return;
+          rt.forEach(function (r, j) { if (j !== me && r && r.view && j < state.layout) r.view.showTimeAt(p); });
+        },
         onScaleChange: function (scale) { const cc = state.cells[+el.dataset.i]; cc.scale = scale; savePrefs(); renderScale(); },
       });
       if (c.studies) view.setStudies(c.studies);
@@ -755,7 +777,7 @@ VST.auth.guard().then(function (ctx) {
   }
 
   function renderSyncSym() {
-    [['sync-sym-btn', state.syncSym], ['sync-tf-btn', state.syncTf]].forEach(function (x) {
+    [['sync-sym-btn', state.syncSym], ['sync-tf-btn', state.syncTf], ['sync-time-btn', state.syncTime]].forEach(function (x) {
       const b = $(x[0]);
       if (!b) return;
       b.hidden = state.layout < 2;
@@ -1494,7 +1516,7 @@ VST.auth.guard().then(function (ctx) {
         symbol: c.symbol, tfKey: c.tfKey, range: c.range, studies: c.studies,
         chartType: c.chartType, scale: c.scale,
         recent: state.recent, sideTab: state.sideTab, sideCollapsed: state.sideCollapsed,
-        layout: state.layout, active: state.active, cells: state.cells, syncSym: state.syncSym, syncTf: state.syncTf,
+        layout: state.layout, active: state.active, cells: state.cells, syncSym: state.syncSym, syncTf: state.syncTf, syncTime: state.syncTime,
       }));
     } catch (e) { /* bỏ qua: chế độ ẩn danh hoặc bị chặn lưu trữ */ }
   }
