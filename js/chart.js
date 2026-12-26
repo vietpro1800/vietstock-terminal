@@ -1879,7 +1879,7 @@ window.VST = window.VST || {};
       this._applyLookDom();
       this._applySessionBreaks();
       this._applyPrevClose();
-      this._cdOn = null; // áp lại đồng hồ đếm ngược (setStyles ở trên có thể ghi đè; có thể vừa tắt / bật trong cài đặt)
+      this._cdOn = null; this._cdKey = null; // áp lại đồng hồ đếm ngược (setStyles ở trên có thể ghi đè; có thể vừa tắt / bật trong cài đặt)
       this._applyCountdown();
       this._applyCursor();
       this._applyAxisSide();
@@ -2229,13 +2229,18 @@ window.VST = window.VST || {};
     _applyCountdown() {
       const p = this.tf ? periodOf(this.tf) : null;
       const on = !!p && (p.type === 'minute' || p.type === 'hour') && !(this._look && this._look.scales && this._look.scales.countdown === false);
-      if (on === this._cdOn) return;
+      // Nhãn tên mã trên nhãn giá cuối (Cài đặt › Thang đo › "Nhãn tên mã", như TradingView).
+      const sym = !!(this._look && this._look.scales && this._look.scales.symLabel);
+      const key = on + '|' + sym;
+      if (key === this._cdKey) return;
+      this._cdKey = key;
       this._cdOn = on;
-      this.chart.setStyles({ candle: { priceMark: { last: { extendTexts: [{
-        show: on, position: 'below_price', updateInterval: on ? 1000 : 0, style: 'fill', size: 10, weight: 'normal', family: 'Helvetica Neue',
-        color: '#ffffff', paddingLeft: 4, paddingRight: 4, paddingTop: 1, paddingBottom: 3, borderRadius: 2,
-        borderColor: 'transparent', borderStyle: 'solid', borderSize: 0, borderDashedValue: [2, 2],
-      }] } } } });
+      const base = { style: 'fill', size: 10, weight: 'normal', family: 'Helvetica Neue', color: '#ffffff', paddingLeft: 4, paddingRight: 4, paddingTop: 1, paddingBottom: 3,
+        borderRadius: 2, borderColor: 'transparent', borderStyle: 'solid', borderSize: 0, borderDashedValue: [2, 2] };
+      this.chart.setStyles({ candle: { priceMark: { last: { extendTexts: [
+        Object.assign({}, base, { show: on, position: 'below_price', updateInterval: on ? 1000 : 0 }),
+        Object.assign({}, base, { show: sym, position: 'above_price', updateInterval: 0, paddingTop: 3, paddingBottom: 1 }),
+      ] } } } });
     }
 
     // Bật / tắt / cập nhật hình ngắt phiên theo cài đặt và khung (chỉ khung phút / giờ).
@@ -2262,6 +2267,7 @@ window.VST = window.VST || {};
     }
 
     _countdown(p) {
+      if (p && p.type === 'last_price' && p.index === 1) return this._look && this._look.scales && this._look.scales.symLabel && this._look.scales.lastLabel !== false ? String(this.symbol || '') : '';
       if (!p || p.type !== 'last_price' || !this._cdOn || this._replay || !p.data) return '';
       if (this._look && this._look.scales && this._look.scales.lastLabel === false) return '';
       const per = periodOf(this.tf);
