@@ -9,7 +9,7 @@
   'use strict';
   const VST = root.VST = root.VST || {}, bt = VST.backtest, DAY = 86400;
   const day = (t) => Math.floor(t / DAY), mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
-  function tstat(a) { if (a.length < 12) return null; const m = mean(a), sd = Math.sqrt(a.reduce((s, x) => s + (x - m) * (x - m), 0) / (a.length - 1)); return sd > 0 ? m / sd * Math.sqrt(a.length) : null; }
+  function tstat(a) { if (a.length < 12) return null; const m = mean(a), sd = Math.sqrt(a.reduce((s, x) => s + (x - m) * (x - m), 0) / (a.length - 1)); return sd > 1e-9 ? m / sd * Math.sqrt(a.length) : null; }
 
   // items: { mã: [{ time, open, high, low, close, volume, val }] }. o: { minv (GTGD TB 20 phiên), jump (đổi quá mức này trong 1 phiên = dữ liệu lỗi / đổi mệnh giá), cap (kẹp mức đổi 1 phiên khi tính rổ) }.
   function prepare(items, o) {
@@ -100,8 +100,8 @@
   // Mọi cặp USDT từng niêm yết trên Binance (kể cả đã hủy), nến ngày từ 2017. Bỏ stablecoin, tiền pháp định, vàng, token đòn bẩy.
   const NOT = /^(USDC|BUSD|TUSD|FDUSD|USDP|PAX|DAI|USDS|USDSB|UST|USTC|SUSD|EUR|EURI|AEUR|GBP|AUD|BRL|TRY|RUB|UAH|NGN|BIDR|IDRT|BVND|PAXG|XAUT|WBTC|WBETH|BETH|BNSOL|USD1|USDE|XUSD|RLUSD|BFUSD|U|KGST)$|(UP|DOWN|BULL|BEAR)$/;
   async function coins(q, tick) {
-    const H = 'https://data-api.binance.vision/api/v3/', info = await get(H + 'exchangeInfo?permissions=SPOT').catch(() => get(H + 'exchangeInfo'));
-    const L = info.symbols.filter((x) => x.quoteAsset === 'USDT' && (!NOT.test(x.baseAsset) || /^(JUP|SYRUP)$/.test(x.baseAsset))), out = {}; let done = 0, dead = 0;
+    const one = q.get('syms') && q.get('syms').split(','), H = 'https://data-api.binance.vision/api/v3/', info = one ? { symbols: [] } : await get(H + 'exchangeInfo?permissions=SPOT').catch(() => get(H + 'exchangeInfo'));
+    const L = one ? one.map((s) => ({ symbol: s, baseAsset: s.replace(/USDT$/, ''), status: 'TRADING' })) : info.symbols.filter((x) => x.quoteAsset === 'USDT' && (!NOT.test(x.baseAsset) || /^(JUP|SYRUP)$/.test(x.baseAsset))), out = {}; let done = 0, dead = 0;
     await pool(L, 14, async (x) => {
       try {
         const rows = await kept('cn2.' + x.symbol, async () => { const a = []; let t = 0; for (let g = 0; g < 6; g++) { const j = await get(H + 'klines?symbol=' + x.symbol + '&interval=1d&limit=1000&startTime=' + t); a.push.apply(a, j.map((k) => [k[0] / 1000, +k[1], +k[2], +k[3], +k[4], +k[5], Math.round(+k[7])])); if (j.length < 1000) break; t = j[j.length - 1][0] + 1; } return a; });
@@ -135,6 +135,7 @@
     coin: { load: coins, minv: 5e6, jump: 4, cap: 1, cost: 0.0015, split: '2022-01-01', minN: 8, vol: true },
     fx: { load: fx, minv: 0, jump: 0.5, cap: 0.5, cost: 0.00015, split: '2013-01-01', minN: 5, vol: false },
     gold: { load: gold, minv: 0, jump: 0.5, cap: 0.5, cost: 0.0002, split: '2010-01-01', minN: 1, vol: false },
+    paxg: { load: (q, tick) => { q.set('syms', q.get('syms') || 'PAXGUSDT'); return coins(q, tick); }, minv: 0, jump: 0.5, cap: 0.5, cost: 0.0002, split: '2023-07-01', minN: 1, vol: true }, // vàng có nến thật (PAXG trên Binance, từ 08/2020); cũng dùng cho một coin riêng: &syms=BTCUSDT&cost=0.0015
     us: { load: us, minv: 0, jump: 0.8, cap: 0.5, cost: 0.0005, split: '2015-08-01', minN: 50, vol: true },
   };
   async function page(el, q) {
