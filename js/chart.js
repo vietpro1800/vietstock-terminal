@@ -193,6 +193,7 @@ window.VST = window.VST || {};
     chevron: 'M8 6l4 4-4 4',
     magnet: 'M5 3v7a5 5 0 0 0 10 0V3M5 7h3M12 7h3M8 3v7a2 2 0 0 0 4 0V3',
     keep: 'M4 16l3-1 9-9-2-2-9 9zM12 4l2 2M14 13v5M11.5 15.5h5',
+    zoomsel: 'M8.5 3a5.5 5.5 0 1 0 0 11a5.5 5.5 0 0 0 0-11zM12.6 12.6L17 17M6 8.5h5M8.5 6v5',
     lock: 'M5 9h10v8H5zM7 9V6a3 3 0 0 1 6 0v3',
     unlock: 'M5 9h10v8H5zM7 9V6a3 3 0 0 1 6 0',
     eye: 'M2 10s3-5 8-5 8 5 8 5-3 5-8 5-8-5-8-5zM10 8a2 2 0 1 0 0 4a2 2 0 1 0 0-4z',
@@ -2012,6 +2013,72 @@ window.VST = window.VST || {};
       b.style.top = Math.round(mr.top - hb.top + c.y - 11) + 'px';
     }
 
+    // Phóng vùng chọn (công cụ kính lúp của TradingView): bật nút rồi kéo qua đoạn nến → biểu đồ phóng vừa đoạn đó. Dùng một lần rồi tắt.
+    _zoomSelOn(on) {
+      this._zoomSel = !!on;
+      if (on) { this._cancelDrawing(); this._buildZoomSel(); }
+      if (this._zsBox) this._zsBox.hidden = true;
+      this.els.main.classList.toggle('cs-zoomsel', !!on);
+      this._renderTools();
+    }
+
+    _buildZoomSel() {
+      if (this._zsBound || !this.chart) return;
+      this._zsBound = true;
+      const root = this.els.main;
+      const box = document.createElement('div');
+      box.className = 'cs-zs-box';
+      box.hidden = true;
+      root.appendChild(box);
+      this._zsBox = box;
+      let x0 = null;
+      const mainRect = () => { const d = this.chart.getDom(CANDLE_PANE, 'main'); return d ? d.getBoundingClientRect() : null; };
+      const start = (cx, cy, e) => {
+        if (!this._zoomSel || this._dead) return;
+        const r = mainRect();
+        if (!r || cx < r.left || cx > r.right || cy < r.top || cy > r.bottom) return;
+        e.preventDefault(); e.stopPropagation();
+        x0 = cx;
+        const hr = (box.offsetParent || root).getBoundingClientRect();
+        Object.assign(box.style, { left: (cx - hr.left) + 'px', width: '0px', top: (r.top - hr.top) + 'px', height: r.height + 'px' });
+        box.hidden = false;
+      };
+      const move = (cx, e) => {
+        if (x0 == null) return;
+        e.preventDefault(); e.stopPropagation();
+        const hr = (box.offsetParent || root).getBoundingClientRect();
+        box.style.left = (Math.min(x0, cx) - hr.left) + 'px';
+        box.style.width = Math.abs(cx - x0) + 'px';
+      };
+      const end = (cx, e) => {
+        if (x0 == null) return;
+        e.preventDefault(); e.stopPropagation();
+        const a = x0; x0 = null;
+        box.hidden = true;
+        const r = mainRect();
+        if (r && Math.abs(cx - a) > 8) {
+          try {
+            const pts = this.chart.convertFromPixel([{ x: Math.min(a, cx) - r.left }, { x: Math.max(a, cx) - r.left }], { paneId: CANDLE_PANE });
+            const n = this.chart.getDataList().length;
+            const i0 = Math.max(0, Math.round(pts[0].dataIndex)), i1 = Math.min(n - 1, Math.round(pts[1].dataIndex));
+            if (i1 - i0 >= 2) {
+              this.chart.setBarSpace(Math.max(1, Math.min(60, r.width / (i1 - i0 + 1))));
+              this.chart.scrollToDataIndex(i1);
+            }
+          } catch (err) { /* bỏ qua */ }
+        }
+        this._zoomSelOn(false);
+        this._queueCorner();
+      };
+      root.addEventListener('mousedown', (e) => { if (e.button === 0) start(e.clientX, e.clientY, e); }, true);
+      window.addEventListener('mousemove', (e) => move(e.clientX, e), true);
+      window.addEventListener('mouseup', (e) => end(e.clientX, e), true);
+      root.addEventListener('touchstart', (e) => { if (e.touches.length === 1) start(e.touches[0].clientX, e.touches[0].clientY, e); }, { capture: true, passive: false });
+      window.addEventListener('touchmove', (e) => { if (x0 != null && e.touches.length === 1) move(e.touches[0].clientX, e); }, { capture: true, passive: false });
+      window.addEventListener('touchend', (e) => { if (x0 != null) end(e.changedTouches[0].clientX, e); }, { capture: true, passive: false });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && this._zoomSel) { x0 = null; this._zoomSelOn(false); } });
+    }
+
     // Đo nhanh như TradingView: giữ Shift rồi nhấn vào vùng nến, rê chuột để đo (chênh giá, %, số nến, số ngày), nhấn lần nữa để dừng,
     // nhấn thêm lần nữa (hoặc Esc) thì bỏ. Hình đo tạm, không lưu, không vào hoàn tác.
     _buildQuickMeasure() {
@@ -3046,6 +3113,7 @@ window.VST = window.VST || {};
         '<span class="tool-sep" aria-hidden="true"></span>' +
         btn('magnet', ICON.magnet, MAGNET_LABEL.weak_magnet) +
         btn('keep', ICON.keep, 'Vẽ liên tục: giữ công cụ sau khi vẽ xong', ' aria-pressed="false"') +
+        btn('zoomsel', ICON.zoomsel, 'Phóng vùng chọn: kéo chuột qua đoạn nến cần xem (Esc để thôi)', ' aria-pressed="false"') +
         btn('lock', ICON.lock, 'Khóa tất cả hình vẽ', ' aria-pressed="false"') +
         btn('hide', ICON.eye, 'Ẩn tất cả hình vẽ', ' aria-pressed="false"') +
         btn('tree', ICON.tree, 'Danh sách hình vẽ') +
@@ -3086,6 +3154,7 @@ window.VST = window.VST || {};
           case 'menu': this._toggleMenu(g, b); break;
           case 'magnet': this._cycleMagnet(); break;
           case 'keep': this._toolPrefs.keep = !this._toolPrefs.keep; this._saveToolPrefs(); this._renderTools(); break;
+          case 'zoomsel': this._zoomSelOn(!this._zoomSel); break;
           case 'lock': this._toggleLockAll(); break;
           case 'hide': this._toggleHideAll(); break;
           case 'tree': this.openDrawingList(); break;
@@ -3154,6 +3223,7 @@ window.VST = window.VST || {};
       const mb = set('magnet', mag !== 'normal', MAGNET_LABEL[mag]);
       if (mb) mb.classList.toggle('strong', mag === 'strong_magnet');
       set('keep', this._toolPrefs.keep);
+      set('zoomsel', !!this._zoomSel);
       const all = this.chart ? this.chart.getOverlays({ groupId: DRAW_GROUP }).filter((o) => !this._drawing || o.id !== this._drawing.id) : [];
       const locked = all.length > 0 && all.every((o) => o.lock);
       const lb = set('lock', locked, locked ? 'Mở khóa tất cả hình vẽ' : 'Khóa tất cả hình vẽ');

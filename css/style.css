@@ -2628,6 +2628,9 @@ body.fa .notice { margin: 6px var(--gutter) 0; }
 .cs-corner:hover, .cs-corner:focus-visible { color: var(--fa-text); border-color: var(--fa-tab); outline: none; }
 .cs-latest { width: 26px; height: 26px; border-radius: 50%; }
 .cs-plus { font-size: 15px; font-weight: 500; border-radius: 3px; }
+.cs-zoomsel canvas { cursor: zoom-in; }
+.cs-zs-box { position: absolute; z-index: 3; pointer-events: none; background: color-mix(in srgb, var(--accent) 14%, transparent); border-left: 1px dashed var(--accent); border-right: 1px dashed var(--accent); }
+.cs-zs-box[hidden] { display: none; }
 .cs-latest svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .cs-dmenu { min-width: 180px; }
 .cs-dmenu[hidden] { display: none; }

@@ -995,7 +995,7 @@
       [['Alt', 'S'], 'Chụp ảnh biểu đồ'], [['Alt', 'P'], 'Phát lại nến'], [['Shift', '→'], 'Khi phát lại: tới 1 nến (Shift+← lùi, Shift+↓ phát / dừng)'], [['Alt', 'G'], 'Đi tới ngày'],
       [['←', '→'], 'Cuộn 1 nến (giữ Shift: 10 nến)', 'or'], [['↑', '↓'], 'Phóng to / thu nhỏ', 'or'], [['+', '−'], 'Phóng to / thu nhỏ', 'or'],
       [['Shift', 'Nhấn'], 'Đo nhanh chênh giá, %, số nến (nhấn lần nữa để dừng)'], [['Chuột phải trục giá'], 'Thang tự động, log, %, đảo ngược'],
-      [['Kéo đường cảnh báo'], 'Dời mức cảnh báo giá'], [['Nút + cạnh trục giá'], 'Menu tại mức giá con trỏ: cảnh báo, vẽ đường ngang'], [['Chuột phải khung chỉ báo'], 'Cài đặt, ẩn, chuyển, phóng to, xóa chỉ báo'], [['Nhấn đúp khung chỉ báo'], 'Mở cài đặt chỉ báo đó'], [['Gõ số'], 'Đổi khung thời gian: 5, 15, 1h, 1d, 1w, 1M rồi Enter'],
+      [['Kéo đường cảnh báo'], 'Dời mức cảnh báo giá'], [['Kính lúp'], 'Kéo qua đoạn nến để phóng vừa đoạn đó'], [['Nút + cạnh trục giá'], 'Menu tại mức giá con trỏ: cảnh báo, vẽ đường ngang'], [['Chuột phải khung chỉ báo'], 'Cài đặt, ẩn, chuyển, phóng to, xóa chỉ báo'], [['Nhấn đúp khung chỉ báo'], 'Mở cài đặt chỉ báo đó'], [['Gõ số'], 'Đổi khung thời gian: 5, 15, 1h, 1d, 1w, 1M rồi Enter'],
       [['Ctrl', 'Z'], 'Hoàn tác hình vẽ, chỉ báo'], [['Ctrl', 'Y'], 'Làm lại hình vẽ, chỉ báo'], [['Delete'], 'Xóa hình đang chọn'],
       [['Ctrl', 'C'], 'Sao chép hình đang chọn'], [['Ctrl', 'V'], 'Dán hình vào ô đang chọn (mã khác: đúng chỗ cũ)'],
       [['Esc'], 'Hủy hình đang vẽ'], [['Chuột phải vùng nến'], 'Đặt nhanh cảnh báo giá tại mức dưới con trỏ (Shift + chuột phải: menu trình duyệt)'] ] },
