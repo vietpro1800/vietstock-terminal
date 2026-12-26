@@ -315,7 +315,7 @@ window.VST = window.VST || {};
 
   function figureOf(s, pl) {
     const f = { key: pl.key, title: pl.title + ': ' };
-    if (s.custom === 'vap') delete f.title; // giá trung bình vùng xem tự vẽ nhãn, chú thích không ghi "n/a"
+    if (s.custom === 'vap' || pl.noTitle) delete f.title; // tự vẽ nhãn / giá trị không có nghĩa (cột Chop Zone luôn = 1): chú thích không ghi
     if (pl.type === 'bar') {
       f.type = 'bar';
       f.baseValue = 0;
