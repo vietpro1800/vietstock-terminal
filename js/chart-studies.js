@@ -1021,6 +1021,157 @@ VST.chartStudies = (function () {
       params: [len(14)], plots: [line('v', 'ADR', '#2962ff')],
       calc: (c, p) => ({ v: I().sma(c.high.map((h, i) => h - c.low[i]), p.len) }),
     },
+    {
+      id: 'ckstop', name: 'Dừng Chande Kroll', short: 'CK Stop', cat: 'band', overlay: true, desc: 'chande kroll stop',
+      params: [num('p', 'Độ dài ATR (p)', 10, 1, 200), num('x', 'Hệ số ATR (x)', 1, 0.1, 20, 0.1), num('q', 'Độ dài dừng (q)', 9, 1, 200)],
+      plots: [line('short', 'Dừng bán', '#f23645'), line('long', 'Dừng mua', '#089981')],
+      calc: (c, p) => {
+        const a = I().atr(c.high, c.low, c.close, p.p), hh = I().highest(c.high, p.p), ll = I().lowest(c.low, p.p);
+        const fh = zip(hh, a, (h, t) => h - p.x * t), fl = zip(ll, a, (l, t) => l + p.x * t);
+        const hi = (v, n) => v.map((x, i) => { if (i < n - 1) return null; let m = -Infinity; for (let k = i - n + 1; k <= i; k++) { if (v[k] == null) return null; m = Math.max(m, v[k]); } return m; });
+        const lo = (v, n) => hi(v.map((x) => (x == null ? null : -x)), n).map((x) => (x == null ? null : -x));
+        return { short: hi(fh, p.q), long: lo(fl, p.q) };
+      },
+    },
+    {
+      id: 'volstop', name: 'Dừng theo biến động (Volatility Stop)', short: 'VStop', cat: 'band', overlay: true, desc: 'volatility stop atr trailing',
+      params: [len(20), num('mult', 'Hệ số ATR', 2, 0.1, 20, 0.1), src()],
+      plots: [{ key: 'v', title: 'VStop', color: '#089981', down: '#f23645', type: 'circle' }],
+      calc: (c, p) => {
+        const x = source(c, p.src), a = I().atr(c.high, c.low, c.close, p.len), n = x.length, v = nulls(n), sg = nulls(n);
+        let up = true, mx = null, mn = null, stop = null;
+        for (let i = 0; i < n; i++) {
+          if (a[i] == null || x[i] == null) continue;
+          const m = a[i] * p.mult;
+          if (stop == null) { mx = mn = x[i]; stop = x[i] - m; up = true; }
+          mx = Math.max(mx, x[i]); mn = Math.min(mn, x[i]);
+          stop = up ? Math.max(stop, mx - m) : Math.min(stop, mn + m);
+          const nu = x[i] - stop >= 0;
+          if (nu !== up) { up = nu; mx = mn = x[i]; stop = up ? mx - m : mn + m; }
+          v[i] = stop; sg[i] = up ? 1 : -1;
+        }
+        return { v: v, _s_v: sg };
+      },
+    },
+    {
+      id: 'fractals', sparse: true, name: 'Fractal Williams', short: 'Fractals', cat: 'band', overlay: true, desc: 'williams fractals dinh day',
+      params: [num('n', 'Số nến mỗi bên', 2, 1, 20)],
+      plots: [{ key: 'up', title: 'Đỉnh', color: '#f23645', type: 'dot', mark: 'up' }, { key: 'dn', title: 'Đáy', color: '#089981', type: 'dot', mark: 'down' }],
+      calc: (c, p) => {
+        const n = c.high.length, up = nulls(n), dn = nulls(n);
+        // Như Williams Fractals của TradingView: bên phải n nến thấp hơn hẳn; bên trái cho phép tới 4 nến liền kề bằng đỉnh / đáy rồi n nến thấp hơn hẳn.
+        const side = (arr, i, better) => {
+          for (let k = 1; k <= p.n; k++) if (!better(arr[i], arr[i + k])) return false;
+          let j = i - 1;
+          for (let e = 0; e < 4 && j >= 0 && arr[j] === arr[i]; e++) j--;
+          for (let k = 0; k < p.n; k++) if (j - k < 0 || !better(arr[i], arr[j - k])) return false;
+          return true;
+        };
+        for (let i = p.n; i < n - p.n; i++) {
+          if (side(c.high, i, (a, b) => a > b)) up[i] = c.high[i];
+          if (side(c.low, i, (a, b) => a < b)) dn[i] = c.low[i];
+        }
+        return { up: up, dn: dn };
+      },
+    },
+    {
+      id: 'pivhl', sparse: true, name: 'Đỉnh / đáy xoay (Pivot High Low)', short: 'Pivots HL', cat: 'band', overlay: true, desc: 'pivot points high low swing dinh day',
+      params: [num('left', 'Số nến bên trái', 10, 1, 100), num('right', 'Số nến bên phải', 10, 1, 100)],
+      plots: [{ key: 'up', title: 'Đỉnh', color: '#f23645', type: 'dot', mark: 'up' }, { key: 'dn', title: 'Đáy', color: '#089981', type: 'dot', mark: 'down' }],
+      calc: (c, p) => {
+        const n = c.high.length, up = nulls(n), dn = nulls(n);
+        for (let i = p.left; i < n - p.right; i++) {
+          let h = true, l = true;
+          for (let k = i - p.left; k <= i + p.right; k++) {
+            if (k === i) continue;
+            if (c.high[k] >= c.high[i] && (k > i || c.high[k] > c.high[i])) h = false;
+            if (c.low[k] <= c.low[i] && (k > i || c.low[k] < c.low[i])) l = false;
+          }
+          if (h) up[i] = c.high[i];
+          if (l) dn[i] = c.low[i];
+        }
+        return { up: up, dn: dn };
+      },
+    },
+    {
+      id: 'netvol', name: 'Khối lượng ròng (Net Volume)', short: 'Net Vol', cat: 'volume', series: 'volume', desc: 'net volume',
+      params: [], plots: [bar('v', 'Net Vol', '#26a69a', '#ef5350')], levels: [0],
+      calc: (c) => ({ v: c.close.map((x, i) => (i === 0 ? 0 : x > c.close[i - 1] ? c.volume[i] : x < c.close[i - 1] ? -c.volume[i] : 0)) }),
+    },
+    {
+      id: 'smio', name: 'Chỉ báo SMI Ergodic', short: 'SMIO', cat: 'osc', desc: 'smi ergodic indicator oscillator',
+      params: [num('long', 'Độ dài dài', 20, 1, 200), num('short', 'Độ dài ngắn', 5, 1, 200), num('signal', 'Tín hiệu', 5, 1, 100)],
+      plots: [bar('hist', 'Dao động', '#26a69a', '#ef5350'), line('v', 'SMI', '#2962ff'), line('signal', 'Tín hiệu', '#ff6d00')], levels: [0],
+      calc: (c, p) => {
+        const pc = diff(c.close);
+        const v = zip(I().ema(I().ema(pc, p.long), p.short), I().ema(I().ema(pc.map((x) => (x == null ? null : Math.abs(x))), p.long), p.short), (a, b) => (b ? a / b : null));
+        const sg = I().ema(v, p.signal);
+        return { v: v, signal: sg, hist: zip(v, sg, (a, b) => a - b) };
+      },
+    },
+    {
+      id: 'stochmi', name: 'Chỉ số động lượng ngẫu nhiên (SMI)', short: 'SMI', cat: 'osc', desc: 'stochastic momentum index blau',
+      params: [num('k', '%K', 10, 1, 200), num('d', '%D', 3, 1, 100), num('e', 'EMA', 3, 1, 100)],
+      plots: [line('v', 'SMI', '#2962ff'), line('signal', 'EMA', '#ff6d00')], levels: [40, 0, -40], band: [-40, 40],
+      calc: (c, p) => {
+        const hh = I().highest(c.high, p.k), ll = I().lowest(c.low, p.k);
+        const rel = zip(hh, ll, (h, l, i) => c.close[i] - (h + l) / 2), rng = zip(hh, ll, (h, l) => h - l);
+        const ar = I().ema(I().ema(rel, p.d), p.d), ad = I().ema(I().ema(rng, p.d), p.d);
+        const v = zip(ar, ad, (a, b) => (b ? (a / (b / 2)) * 100 : 0));
+        return { v: v, signal: I().ema(v, p.e) };
+      },
+    },
+    {
+      id: 'rvix', name: 'Chỉ số biến động tương đối (RVI)', short: 'RVI', cat: 'vol', desc: 'relative volatility index',
+      params: [len(10), num('ema', 'Độ dài làm mượt', 14, 1, 200), src()],
+      plots: [line('v', 'RVI', '#7e57c2')], levels: [80, 50, 20], band: [20, 80], min: 0, max: 100,
+      calc: (c, p) => {
+        const x = source(c, p.src), sd = stdevN(x, p.len), d = diff(x);
+        const u = I().ema(sd.map((v, i) => (v == null || d[i] == null ? null : d[i] <= 0 ? 0 : v)), p.ema), l = I().ema(sd.map((v, i) => (v == null || d[i] == null ? null : d[i] > 0 ? 0 : v)), p.ema);
+        return { v: zip(u, l, (a, b) => (a + b ? (100 * a) / (a + b) : 50)) };
+      },
+    },
+    {
+      id: 'rci', name: 'Chỉ số tương quan thứ hạng (RCI)', short: 'RCI', cat: 'osc', desc: 'rank correlation index spearman',
+      params: [len(10), src()], plots: [line('v', 'RCI', '#2962ff')], levels: [80, 0, -80], min: -100, max: 100,
+      calc: (c, p) => {
+        const x = source(c, p.src), n = p.len;
+        return { v: x.map((v, i) => {
+          if (i < n - 1) return null;
+          const w = x.slice(i - n + 1, i + 1);
+          if (w.some((y) => y == null)) return null;
+          let d2 = 0;
+          for (let k = 0; k < n; k++) {
+            let lt = 0, eqn = 0;
+            for (let j = 0; j < n; j++) { if (w[j] < w[k]) lt++; else if (w[j] === w[k]) eqn++; }
+            const r = lt + (eqn + 1) / 2, t = k + 1; // hạng giá (trung bình khi bằng nhau) so với hạng thời gian
+            d2 += (r - t) * (r - t);
+          }
+          return (1 - (6 * d2) / (n * (n * n - 1))) * 100;
+        }) };
+      },
+    },
+    {
+      id: 'gmma', name: 'Dải trung bình Guppy (GMMA)', short: 'GMMA', cat: 'ma', overlay: true, desc: 'guppy multiple moving average',
+      params: [src()],
+      plots: [3, 5, 8, 10, 12, 15].map((n) => line('s' + n, 'EMA ' + n, '#00bcd4')).concat([30, 35, 40, 45, 50, 60].map((n) => line('l' + n, 'EMA ' + n, '#f23645'))),
+      calc: (c, p) => { const x = source(c, p.src), o = {}; [3, 5, 8, 10, 12, 15].forEach((n) => { o['s' + n] = I().ema(x, n); }); [30, 35, 40, 45, 50, 60].forEach((n) => { o['l' + n] = I().ema(x, n); }); return o; },
+    },
+    {
+      id: 'macross', name: 'Giao cắt hai đường trung bình (MA Cross)', short: 'MA Cross', cat: 'ma', overlay: true, desc: 'moving average cross giao cat',
+      params: [num('fast', 'Nhanh', 9, 1, 500), num('slow', 'Chậm', 21, 1, 500), pick('kind', 'Loại', 'sma', [{ value: 'sma', label: 'SMA' }, { value: 'ema', label: 'EMA' }]), src()],
+      plots: [line('fast', 'Nhanh', '#43a047'), line('slow', 'Chậm', '#f23645'), { key: 'cross', title: 'Giao cắt', color: '#2962ff', type: 'dot' }],
+      calc: (c, p) => {
+        const x = source(c, p.src), f = p.kind === 'ema' ? I().ema : I().sma, a = f(x, p.fast), b = f(x, p.slow);
+        return { fast: a, slow: b, cross: a.map((v, i) => (i > 0 && v != null && b[i] != null && a[i - 1] != null && b[i - 1] != null && (v - b[i]) * (a[i - 1] - b[i - 1]) < 0 ? v : null)) };
+      },
+    },
+    {
+      id: 'mac', name: 'Kênh trung bình động', short: 'MAC', cat: 'band', overlay: true, desc: 'moving average channel high low',
+      params: [num('up', 'Độ dài trên', 20, 1, 500), num('dn', 'Độ dài dưới', 20, 1, 500)],
+      plots: [line('up', 'Trên', '#2962ff'), line('dn', 'Dưới', '#2962ff')],
+      calc: (c, p) => ({ up: I().sma(c.high, p.up), dn: I().sma(c.low, p.dn) }),
+    },
   ];
   LIST.push.apply(LIST, MORE);
 
