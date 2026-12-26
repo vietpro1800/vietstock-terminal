@@ -1281,6 +1281,8 @@ window.VST = window.VST || {};
         formatter: { formatDate: (p) => formatDate(p, this._tzOff(p.timestamp), this.tf ? periodOf(this.tf).type : null), formatBigNumber: (v) => fmtVolume(+v), formatExtendText: (p) => this._countdown(p) },
         thousandsSeparator: { sign: '.', format: viNumber },
         decimalFold: { threshold: 99 },
+        // Tắt phím tắt có sẵn của thư viện (Shift+←/→, Shift+= / −): chúng chạy trên mọi ô cùng lúc khi chia màn hình; _bindKeys làm thay, chỉ cho ô đang chọn.
+        hotkey: { enabled: false },
       });
 
       // Nguồn nến cho thư viện: chỉ trả lại dữ liệu app.js đã tải (không gọi mạng ở đây).
@@ -4200,6 +4202,12 @@ window.VST = window.VST || {};
           const host = this.els.main.closest('.fa-cell') || this.els.main.parentElement;
           if (t && t !== document.body && t !== document.documentElement && !(host && host.contains(t))) return;
           e.preventDefault();
+          // Đang phát lại nến: Shift+→ / Shift+← tới / lùi một nến, Shift+↓ phát / dừng (như TradingView).
+          if (this._replay && e.shiftKey && k !== 'ArrowUp') {
+            if (k === 'ArrowDown') { if (this._replay.timer) this._replayPause(); else this._replayPlay(); }
+            else { this._replayPause(); this.replayStep(k === 'ArrowRight' ? 1 : -1); }
+            return;
+          }
           if (k === 'ArrowLeft' || k === 'ArrowRight') {
             const bs = this.chart.getBarSpace();
             const step = ((bs && bs.bar) || 8) * (e.shiftKey ? 10 : 1);
@@ -4208,6 +4216,15 @@ window.VST = window.VST || {};
             const size = this.chart.getSize(CANDLE_PANE, 'main');
             this.chart.zoomAtCoordinate(k === 'ArrowUp' ? 1.15 : 1 / 1.15, size && size.width ? { x: size.width - 1, y: 0 } : undefined);
           }
+          return;
+        }
+        // + / − phóng to, thu nhỏ (thay phím có sẵn của thư viện đã tắt), chỉ ô đang chọn.
+        if (!mod && !e.altKey && (k === '+' || k === '-' || k === '_') && !this._drawing) {
+          const host = this.els.main.closest('.fa-cell') || this.els.main.parentElement;
+          if (t && t !== document.body && t !== document.documentElement && !(host && host.contains(t))) return;
+          e.preventDefault();
+          const size = this.chart.getSize(CANDLE_PANE, 'main');
+          this.chart.zoomAtCoordinate(k === '+' ? 1.15 : 1 / 1.15, size && size.width ? { x: size.width - 1, y: 0 } : undefined);
           return;
         }
         if (e.altKey && !mod && !e.shiftKey && e.code === 'KeyG') { e.preventDefault(); this.openGoTo(); return; }
