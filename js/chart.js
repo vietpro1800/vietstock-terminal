@@ -836,6 +836,24 @@ window.VST = window.VST || {};
         }),
       });
     });
+    // Ngắt phiên (như "Session breaks" của TradingView): đường dọc nét đứt mờ ở nến đầu mỗi ngày (theo múi giờ của ô) trong vùng đang xem.
+    // Một hình khóa, không nhận chuột, không lưu; extendData = { off: độ lệch múi giờ (giây), color }.
+    KC.registerOverlay({
+      name: 'vstSessBreaks', totalStep: 1, lock: true, needDefaultPointFigure: false, needDefaultXAxisFigure: false, needDefaultYAxisFigure: false,
+      createPointFigures: (p) => {
+        const list = p.chart.getDataList(), vr = p.chart.getVisibleRange(), e = p.overlay.extendData || {};
+        if (!list.length || !vr) return [];
+        const off = (e.off || 0) * 1000, day = (ts) => Math.floor((ts + off) / 86400000);
+        const out = [];
+        for (let i = Math.max(1, Math.floor(vr.from)); i < Math.min(list.length, Math.ceil(vr.to) + 1); i++) {
+          if (day(list[i].timestamp) === day(list[i - 1].timestamp)) continue;
+          const x = (p.xAxis.convertToPixel(i - 1) + p.xAxis.convertToPixel(i)) / 2;
+          out.push({ type: 'line', ignoreEvent: true, attrs: { coordinates: [{ x: x, y: 0 }, { x: x, y: p.bounding.height }] },
+            styles: { style: 'dashed', dashedValue: [3, 3], size: 1, color: e.color || '#888888' } });
+        }
+        return out;
+      },
+    });
     // So sánh mã khác: một chỉ báo trên khung giá, tối đa CMP_MAX đường (extendData.series = [{ symbol, bars }]).
     KC.registerIndicator({
       name: 'VST_CMP', shortName: 'So sánh', series: 'price', precision: 2, calcParams: [],
@@ -1357,6 +1375,7 @@ window.VST = window.VST || {};
       if (!prev || prev.tz !== L.tz) { try { this.chart.setTimezone(L.tz); } catch (e) { /* bỏ qua */ } }
       this._applyDecimals();
       this._applyLookDom();
+      this._applySessionBreaks();
       this._updateLegend(null);
     }
 
@@ -1653,6 +1672,7 @@ window.VST = window.VST || {};
       this.tf = tf;
       this._pending = data;
       this._applyCountdown();
+      this._applySessionBreaks();
       this._cancelDrawing();
       // Đổi mã hoặc độ chính xác → setSymbol; đổi khung → setPeriod. Mỗi lệnh đều nạp lại dữ liệu ngay.
       this.chart.setSymbol({ ticker: symbol, pricePrecision: this.decimals, volumePrecision: 0 });
@@ -1699,6 +1719,18 @@ window.VST = window.VST || {};
         color: '#ffffff', paddingLeft: 4, paddingRight: 4, paddingTop: 1, paddingBottom: 3, borderRadius: 2,
         borderColor: 'transparent', borderStyle: 'solid', borderSize: 0, borderDashedValue: [2, 2],
       }] } } } });
+    }
+
+    // Bật / tắt / cập nhật hình ngắt phiên theo cài đặt và khung (chỉ khung phút / giờ).
+    _applySessionBreaks() {
+      if (!this.chart || !this.tf) return;
+      const per = periodOf(this.tf);
+      const on = !!(this._look && this._look.scales && this._look.scales.sessionBreaks) && (per.type === 'minute' || per.type === 'hour');
+      const ext = { off: this._tzOff(Date.now()), color: alpha(C.dim || '#888888', '88') };
+      const id = this._sessId;
+      if (!on) { if (id) { this.chart.removeOverlay({ id: id }); this._sessId = null; } return; }
+      if (id && this.chart.getOverlays({ id: id }).length) { this.chart.overrideOverlay({ id: id, extendData: ext }); return; }
+      this._sessId = this.chart.createOverlay({ name: 'vstSessBreaks', groupId: 'vst_sess', paneId: CANDLE_PANE, lock: true, points: [{ timestamp: Date.now(), value: 0 }], extendData: ext });
     }
 
     _countdown(p) {

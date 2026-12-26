@@ -132,5 +132,11 @@ test('mặc định đã lưu (localStorage)', function () {
   delete globalThis.localStorage;
 });
 
+test('ngắt phiên: mặc định tắt, chỉ nhận true / false', function () {
+  eq(LK.clean({}).scales.sessionBreaks, false);
+  eq(LK.clean({ scales: { sessionBreaks: true } }).scales.sessionBreaks, true);
+  eq(LK.clean({ scales: { sessionBreaks: 'yes' } }).scales.sessionBreaks, false);
+});
+
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);

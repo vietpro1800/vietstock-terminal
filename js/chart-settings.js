@@ -29,7 +29,7 @@
     precision: 'auto',                                 // 'auto' = theo loại tài sản (cổ phiếu 2, tỷ giá 4) hoặc 0–5
     tz: VN_TZ,
     status: { symbol: true, ohlc: true, change: true, vol: true, indName: true, indParams: false },
-    scales: { lastLabel: true, lastLine: true, highLow: true, indMarks: true, rightGap: 12 },
+    scales: { lastLabel: true, lastLine: true, highLow: true, indMarks: true, rightGap: 12, sessionBreaks: false }, // sessionBreaks: đường dọc giữa các ngày ở khung phút / giờ
     bg: { type: 'solid', c1: null, c2: null },         // solid | gradient (c1 trên → c2 dưới)
     vgrid: { show: true, color: null, style: 'solid' },
     hgrid: { show: true, color: null, style: 'solid' },
@@ -68,6 +68,7 @@
       scales: {
         lastLabel: bool(sc.lastLabel, true), lastLine: bool(sc.lastLine, true), highLow: bool(sc.highLow, true),
         indMarks: bool(sc.indMarks, true), rightGap: Number.isFinite(gap) ? Math.max(0, Math.min(400, gap)) : d.scales.rightGap,
+        sessionBreaks: bool(sc.sessionBreaks, false),
       },
       bg: { type: bg.type === 'gradient' ? 'gradient' : 'solid', c1: hexOr(bg.c1), c2: hexOr(bg.c2) },
       vgrid: grid('vgrid'), hgrid: grid('hgrid'),
@@ -229,7 +230,8 @@
         sec('Chỉ báo') + check('status.indName', 'Tên chỉ báo') + check('status.indParams', 'Tham số chỉ báo'),
       scales: sec('Nhãn trên trục giá') + check('scales.lastLabel', 'Nhãn giá cuối') + check('scales.lastLine', 'Đường giá cuối') +
         check('scales.highLow', 'Giá cao nhất, thấp nhất trong vùng đang xem') + check('scales.indMarks', 'Giá trị chỉ báo') +
-        sec('Trục thời gian') + row('Khoảng trống bên phải', select('scales.rightGap', RIGHT_GAPS, 'Khoảng trống bên phải')),
+        sec('Trục thời gian') + row('Khoảng trống bên phải', select('scales.rightGap', RIGHT_GAPS, 'Khoảng trống bên phải')) +
+        check('scales.sessionBreaks', 'Ngắt phiên: đường dọc giữa các ngày (khung phút, giờ)'),
       look: sec('Kiểu cơ bản của biểu đồ') +
         row('Hình nền', select('bg.type', [['solid', 'Đơn sắc'], ['gradient', 'Gradient']], 'Kiểu hình nền') + color('bg.c1', 'Màu nền (trên)') +
           '<span class="cst-c2"' + (L.bg.type === 'gradient' ? '' : ' hidden') + '>' + color('bg.c2', 'Màu nền dưới') + '</span>') +
