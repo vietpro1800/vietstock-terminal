@@ -2327,6 +2327,9 @@ body.fa .notice { margin: 6px var(--gutter) 0; }
 
 .fa-layout { display: grid; gap: 6px; padding: 6px 0 0; }
 .fa-main { display: flex; flex-direction: column; min-width: 0; background: var(--fa-bar); }
+/* Toàn màn hình (#fs-btn, Shift+F): biểu đồ một ô cao hết màn hình. */
+.fa-main:fullscreen { overflow: auto; }
+.fa-main:fullscreen .fa-grid[data-layout="1"] .fa-chart-main { height: max(calc(340px + var(--subs-h, 0px)), calc(100vh - 150px)); }
 
 /* Ô "Mã đang mở" cạnh ô tìm mã (#recent-btn): bảng thả xuống các mã đã xem, mỗi dòng một mã + nút × đóng. */
 .fa-recent-btn svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
