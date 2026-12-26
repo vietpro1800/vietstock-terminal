@@ -179,5 +179,10 @@ test('Nút điều hướng: mặc định hiện khi rê chuột, chỉ nhận 
   eq(LK.clean({ nav: { mode: 'always' } }).nav.mode, 'always');
   eq(LK.clean({ nav: { mode: 'x' } }).nav.mode, 'hover');
 });
+
+test('Dòng trạng thái: nút của chỉ báo mặc định hiện, tắt được', function () {
+  eq(LK.clean({}).status.indBtns, true);
+  eq(LK.clean({ status: { indBtns: false } }).status.indBtns, false);
+});
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);

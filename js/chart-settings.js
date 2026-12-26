@@ -30,7 +30,7 @@
     wick: { show: true, up: null, down: null },
     precision: 'auto',                                 // 'auto' = theo loại tài sản (cổ phiếu 2, tỷ giá 4) hoặc 0–5
     tz: VN_TZ,
-    status: { symbol: true, ohlc: true, change: true, vol: true, indName: true, indParams: false, indVals: true },
+    status: { symbol: true, ohlc: true, change: true, vol: true, indName: true, indParams: false, indVals: true, indBtns: true },
     scales: { lastLabel: true, lastLine: true, highLow: true, indMarks: true, rightGap: 12, sessionBreaks: false, prevDayLine: false, countdown: true, axisLeft: false, marginTop: 'auto', marginBottom: 'auto', plusBtn: true, symLabel: false, priceOnly: false }, // sessionBreaks: đường dọc giữa các ngày ở khung phút / giờ; prevDayLine: đường giá tham chiếu (đóng cửa phiên trước)
     bg: { type: 'solid', c1: null, c2: null },         // solid | gradient (c1 trên → c2 dưới)
     vgrid: { show: true, color: null, style: 'solid' },
@@ -67,7 +67,7 @@
       tz: oneOf(s.tz, TIMEZONES, VN_TZ),
       status: {
         symbol: bool(st.symbol, true), ohlc: bool(st.ohlc, true), change: bool(st.change, true), vol: bool(st.vol, true),
-        indName: bool(st.indName, true), indParams: bool(st.indParams, false), indVals: bool(st.indVals, true),
+        indName: bool(st.indName, true), indParams: bool(st.indParams, false), indVals: bool(st.indVals, true), indBtns: bool(st.indBtns, true),
       },
       scales: {
         lastLabel: bool(sc.lastLabel, true), lastLine: bool(sc.lastLine, true), highLow: bool(sc.highLow, true),
@@ -239,7 +239,7 @@
         row('Múi giờ', select('tz', TIMEZONES, 'Múi giờ')),
       status: sec('Mã') + check('status.symbol', 'Tên mã và khung thời gian') + check('status.ohlc', 'Giá mở, cao, thấp, đóng cửa') +
         check('status.change', 'Thay đổi so với phiên trước') + check('status.vol', 'Khối lượng') +
-        sec('Chỉ báo') + check('status.indName', 'Tên chỉ báo') + check('status.indParams', 'Tham số chỉ báo') + check('status.indVals', 'Giá trị chỉ báo'),
+        sec('Chỉ báo') + check('status.indName', 'Tên chỉ báo') + check('status.indParams', 'Tham số chỉ báo') + check('status.indVals', 'Giá trị chỉ báo') + check('status.indBtns', 'Nút của chỉ báo (ẩn, cài đặt, xóa, …)'),
       scales: sec('Nhãn trên trục giá') + check('scales.lastLabel', 'Nhãn giá cuối') + check('scales.symLabel', 'Nhãn tên mã (trên nhãn giá cuối)') + check('scales.lastLine', 'Đường giá cuối') +
         check('scales.highLow', 'Giá cao nhất, thấp nhất trong vùng đang xem') + check('scales.indMarks', 'Giá trị chỉ báo') +
         check('scales.prevDayLine', 'Đường giá tham chiếu: đóng cửa phiên trước (khung phút, giờ)') +

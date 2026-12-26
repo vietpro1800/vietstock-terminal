@@ -928,7 +928,7 @@ window.VST = window.VST || {};
         },
         draw: (p) => drawExtras(s, p),
         createTooltipDataSource: (p) => {
-          const o = { name: (p.indicator.extendData && p.indicator.extendData.label) || p.indicator.shortName, calcParamsText: '', features: featuresOf(p.indicator) };
+          const o = { name: (p.indicator.extendData && p.indicator.extendData.label) || p.indicator.shortName, calcParamsText: '', features: p.chart && p.chart.__vstNoBtns ? [] : featuresOf(p.indicator) };
           if (p.chart && p.chart.__vstNoVals) o.legends = []; // Cài đặt › Dòng trạng thái › bỏ "Giá trị chỉ báo"
           return o;
         },
@@ -1900,6 +1900,7 @@ window.VST = window.VST || {};
       this._look = lk.clean(look);
       const L = this._look;
       this.chart.__vstNoVals = L.status.indVals === false; // đọc trong createTooltipDataSource của chỉ báo
+      this.chart.__vstNoBtns = L.status.indBtns === false; // Dòng trạng thái › bỏ "Nút của chỉ báo": chú thích không có nút
       this.chart.setStyles(this._styles());
       this._applyLegend();
       this.chart.setOffsetRightDistance(L.scales.rightGap);
