@@ -3155,7 +3155,7 @@ window.VST = window.VST || {};
     _visOk(v) { return !v || (v === 'intra') === this._intraTf(); }
     // Tạo hình vẽ từ dữ liệu đã lưu (giữ cả tùy chọn hiển thị theo khung).
     _mk(d) {
-      const id = this._mk(d);
+      const id = this.chart.createOverlay(this._overlay(d));
       if (id && d && d.vis) this._vis[id] = d.vis;
       return id;
     }
