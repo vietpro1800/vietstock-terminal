@@ -91,7 +91,7 @@ const ok = (el, s) => assert(el.textContent.includes(s), 'thiếu "' + s + '" tr
     row('urea').click();
     ok($('cmd-d-title'), 'Phân urê'); ok($('cmd-info'), 'World Bank'); ok($('cmd-info'), 'DPM'); eq(JSON.parse(D.mem['vst.macro.cmd.v1']).sel, 'urea');
     row('bdi').click(); // màn rộng: khung TradingView trong khung chi tiết, bảng làm mới không tạo lại
-    const fr = D.document.querySelector('#cmd-chart iframe'); eq(!!fr && /^data:text\/html.*INDEX%3ABDI/.test(fr.getAttribute('src')), true, 'thiếu khung BDI'); ok($('cmd-info'), 'TradingView');
+    const fr = D.document.querySelector('#cmd-chart iframe'); eq(!!fr && /tv-frame\.html\?s=INDEX%3ABDI/.test(fr.getAttribute('src')), true, 'thiếu khung BDI'); ok($('cmd-info'), 'TradingView');
     row('urea').click(); eq(!!D.document.querySelector('#cmd-chart iframe'), false, 'đổi hàng phải bỏ khung');
     const j = JSON.parse(store['usda?'].b), d = new Date(j[59].date); d.setUTCMonth(d.getUTCMonth() + 1);
     set('usda?', JSON.stringify(j.concat({ date: d.toISOString(), gulf_to_japan: '88.5', pnw_to_japan: '40' })));
