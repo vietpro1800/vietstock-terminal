@@ -279,7 +279,7 @@
 
 /* ---------- Dòng tiền & đòn bẩy: bốn khối của trang Coin (js/coin-flow-card.js); lớp cf- dùng lại ở khối mới của Forex & Vàng, Chứng khoán Mỹ ---------- */
 .cf-tile p { margin: 0; }
-.cf-body { display: grid; align-content: start; gap: var(--sp-3); min-width: 0; }
+.cf-body { display: grid; align-content: start; grid-auto-rows: max-content; gap: var(--sp-3); min-width: 0; }
 .cf-ctl { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); font-size: var(--fs-sm); }
 .cf-ctl .ov-seg { max-width: 100%; }
 .cf-kpi { list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); margin: 0; padding: 0; }
@@ -299,7 +299,7 @@
 .cf-split { display: flex; height: 8px; border-radius: 4px; overflow: hidden; }
 .cf-split u { display: block; height: 100%; } .cf-split .dn { background: var(--down); } .cf-split .upx { background: var(--up); }
 .cf-exp { display: inline-flex; align-items: center; gap: var(--sp-2); } .cf-exp .input { width: auto; max-width: 230px; min-height: var(--tap); }
-.cf-table td, .cf-table th { height: 34px; } .cf-table.cr-table tbody tr { height: 34px; cursor: default; }
+.cf-table td, .cf-table th { height: 34px; padding-left: 6px; padding-right: 6px; } .cf-table.cr-table tbody tr { height: 34px; cursor: default; }
 .cf-tile .cr-table-wrap { max-height: none; }
 .cf-half { display: grid; gap: var(--sp-2); padding: var(--sp-3); border-radius: var(--radius-sm); background: var(--bg-elev); font-size: var(--fs-md); line-height: 1.5; }
 .cf-half .dim { font-size: var(--fs-sm); }
