@@ -157,3 +157,39 @@ export function parseNasdaqHist(json: unknown, s: string): Bars | null {
   if (out.c.length) { out.price = out.c[out.c.length - 1]; out.prev = out.c.length > 1 ? out.c[out.c.length - 2] : null; }
   return out;
 }
+
+// Mẫu địa chỉ số liệu công ty / lịch sự kiện của api.nasdaq.com. Mã lớp "BRK.B" → "BRK/B".
+const NQ = 'https://api.nasdaq.com/api/';
+const NQ_SYM: Record<string, (s: string) => string> = {
+  fq: (s) => 'company/' + s + '/financials?frequency=2',
+  fy: (s) => 'company/' + s + '/financials?frequency=1',
+  sur: (s) => 'company/' + s + '/earnings-surprise',
+  next: (s) => 'analyst/' + s + '/earnings-date',
+  tgt: (s) => 'analyst/' + s + '/targetprice',
+  div: (s) => 'quote/' + s + '/dividends?assetclass=stocks&limit=12',
+  short: (s) => 'quote/' + s + '/short-interest?assetClass=stocks',
+  ins: (s) => 'company/' + s + '/insider-trades?limit=100&type=ALL&sortColumn=lastDate&sortOrder=DESC',
+};
+const NQ_DAY: Record<string, string> = { earn: 'calendar/earnings?date=', xd: 'calendar/dividends?date=' };
+
+// k: danh sách loại; s: mã | d: các ngày | m: tháng → [{ key, url }], null nếu tham số sai.
+export function nasdaqInfo(k: string, a: { s: string; d: string; m: string }): { key: string; url: string }[] | null {
+  const kinds = String(k || '').split(',').filter(Boolean);
+  if (!kinds.length || kinds.length > 8 || new Set(kinds).size !== kinds.length) return null;
+  const out: { key: string; url: string }[] = [];
+  const s = String(a.s || '').toUpperCase();
+  const days = String(a.d || '').split(',').filter(Boolean);
+  for (const x of kinds) {
+    if (Object.hasOwn(NQ_SYM, x)) {
+      if (!/^[A-Z][A-Z0-9]{0,5}([.\-][A-Z])?$/.test(s)) return null;
+      out.push({ key: x + '|' + s, url: NQ + NQ_SYM[x](encodeURIComponent(s.replace(/[.\-]/g, '/'))) });
+    } else if (Object.hasOwn(NQ_DAY, x)) {
+      if (!days.length || days.length > 7 || !days.every((d) => /^20\d{2}-(0[1-9]|1[0-2])-([0-2]\d|3[01])$/.test(d))) return null;
+      for (const d of days) out.push({ key: x + '|' + d, url: NQ + NQ_DAY[x] + d });
+    } else if (x === 'ipo') {
+      if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(a.m)) return null;
+      out.push({ key: 'ipo|' + a.m, url: NQ + 'ipo/calendar?date=' + a.m });
+    } else return null;
+  }
+  return out;
+}

@@ -9,6 +9,12 @@ VST.auth.guard().then(function () {
     'usp-breadth-title': 'Số mã tăng, giảm, đứng giá trong phiên gần nhất theo bảng giá toàn thị trường của Nasdaq (có thể chậm khoảng 15 phút). Vốn hóa tăng là phần vốn hóa thuộc các mã đang tăng.',
     'usp-sector-title': 'Hiệu suất 11 ngành của S&P 500 đo bằng quỹ ETF SPDR tương ứng (XLK công nghệ, XLF tài chính…). Ngành nằm bên phải đường dọc là mạnh hơn cả thị trường cùng kỳ.',
     'usp-movers-title': 'Mã tăng, giảm mạnh nhất, giá trị giao dịch lớn nhất hoặc vốn hóa lớn nhất phiên gần nhất. Ở phạm vi Toàn thị trường, danh sách tăng / giảm chỉ tính mã vốn hóa từ 2 tỷ USD và giá từ 1 USD để bỏ mã quá nhỏ.',
+    'usp-cal-title': 'Công ty nào báo cáo lợi nhuận trong tuần và cổ phiếu nào tới ngày không hưởng quyền cổ tức. Giá thường biến động mạnh quanh ngày báo cáo. Bấm một dòng để xem mã đó.',
+    'usp-ipo-title': 'Các công ty lần đầu bán cổ phiếu ra công chúng: đã xếp ngày, vừa định giá và mới nộp hồ sơ.',
+    'usp-fin-title': 'Doanh thu, lợi nhuận, nợ và dòng tiền từ báo cáo tài chính công ty nộp. P/E là giá chia cho lợi nhuận bốn quý gần nhất, càng cao nghĩa là nhà đầu tư đang trả càng nhiều cho mỗi đồng lãi.',
+    'usp-est-title': 'Giá mục tiêu và khuyến nghị của chuyên gia ở các công ty chứng khoán, cùng kết quả bốn quý gần nhất so với dự báo của họ.',
+    'usp-pay-title': 'Cổ tức tiền mặt các kỳ gần đây và số cổ phiếu đang bị bán khống.',
+    'usp-ins-title': 'Người trong công ty (lãnh đạo, hội đồng quản trị, cổ đông lớn) phải công bố mỗi lần mua bán cổ phiếu công ty mình.',
     'usp-watch-title': 'Các mã bạn đang theo dõi, lưu trên trình duyệt này. Bấm một dòng để xem tổng quan mã.',
     'usp-mhl-title': 'Một con số từ 0 đến 100 gộp xu hướng S&P 500, nhịp thị trường, độ rộng, đà độ rộng và số mã lập đỉnh hoặc đáy. Từ 70 là khỏe, dưới 30 là rất yếu. Bấm từng phần để tới thẻ chi tiết.',
     'usp-mtm-title': 'Đếm dấu chân tiền lớn trên S&P 500. Ngày phân phối là phiên giảm từ 0,2% với khối lượng cao hơn phiên trước; gom nhiều ngày trong 25 phiên là dấu hiệu bán ra. Sau nhịp giảm, phiên tăng từ 1,2% kèm khối lượng cao hơn, từ ngày thứ 4 của nhịp hồi, là ngày bùng nổ theo đà.',
@@ -86,6 +92,13 @@ VST.auth.guard().then(function () {
   // Nhiệt kế, Nhịp thị trường, Độ rộng nâng cao, RS (js/us-health.js).
   const health = VST.UsHealth ? new VST.UsHealth({ src: src, values: function () { const o = {}; scopeRows('sp500').concat(scopeRows('ndx')).forEach(function (r) { o[r.symbol] = r.price * r.vol || 0; }); return o; },
     onOpen: function (s) { openSymbol(s); }, el: { mhl: $('usp-mhl'), mhlNote: $('usp-mhl-note'), mtm: $('usp-mtm'), mtmNote: $('usp-mtm-note'), bav: $('usp-bav'), bavNote: $('usp-bav-note'), rsr: $('usp-rsr'), rsrNote: $('usp-rsr-note') } }) : null;
+
+  // Lịch sự kiện, IPO và số liệu công ty (js/us-fund.js, js/us-fund-card.js).
+  const cell = (k) => ({ tile: $('usp-' + k).closest('section'), body: $('usp-' + k), note: $('usp-' + k + '-note') });
+  const fund = VST.usFundCards ? VST.usFundCards.mount({ src: new VST.UsFundSource({ us: src }), cal: cell('cal'), ipo: cell('ipo'), fin: cell('fin'), est: cell('est'), pay: cell('pay'), ins: cell('ins'),
+    can: function (t) { return !!A.usFromTicker(t); },
+    open: function (t) { const s = A.usFromTicker(t); if (s) openSymbol(s); },
+    quote: function () { const a = A.us(state.sym), row = a && state.byTicker[a.ticker], c = state.sym && symQuote(); return { price: c ? c.price : row ? row.price : null, cap: row && row.mcap ? (c && c.price && row.price ? row.mcap * c.price / row.price : row.mcap) : null }; } }) : null;
 
   buildControls();
   if (pa) buildAlerts(); else $('usp-al').hidden = true;
@@ -297,7 +310,7 @@ VST.auth.guard().then(function () {
       renderBreadth();
       renderMovers();
       if (health) health.refreshValues();
-      if (state.sym) { renderSymHead(); renderSymStats(); renderPeers(); }
+      if (state.sym) { renderSymHead(); renderSymStats(); renderPeers(); if (fund) fund.refresh(); }
     });
   }
 
@@ -482,7 +495,7 @@ VST.auth.guard().then(function () {
     if (sym) url.searchParams.set('symbol', shown(sym)); else url.searchParams.delete('symbol');
     try { history.replaceState(null, '', url); } catch (e) { /* bỏ qua */ }
     document.title = (sym ? shown(sym) + ' · ' : '') + 'Chứng khoán Mỹ · ThảoChi Stock';
-    if (!sym) { renderIndexChart(); window.scrollTo({ top: 0 }); }
+    if (!sym) { if (fund) fund.symbol(null); renderIndexChart(); window.scrollTo({ top: 0 }); }
   }
 
   // Khung mở lại us.html?symbol=AAPL khi trang đang chạy: đổi mã ngay, không tải lại trang.
@@ -498,6 +511,7 @@ VST.auth.guard().then(function () {
     state.symErr = '';
     patCard.reset(sym);
     setMode(sym);
+    if (fund) { const a = A.us(sym); fund.symbol(a && a.kind !== 'index' && a.kind !== 'etf' ? a.ticker : null); }
     renderSymAll();
     if (!initial) window.scrollTo({ top: 0, behavior: 'smooth' });
     if (!state.quotes[sym]) loadQuotes();
@@ -836,6 +850,7 @@ VST.auth.guard().then(function () {
     renderConsult();
     renderPeers();
     renderSymNews();
+    if (fund) fund.refresh();
   }
 
   function symQuote() {

@@ -9,11 +9,14 @@
 //   src=quotes&s=SPY,QQQ,^GSPC (tối đa 40)  giá cuối + giá đóng cửa phiên trước (Yahoo spark) → { rows: [[mã, giá, đóng cửa trước, thời điểm]] }
 //   src=screener                            mọi cổ phiếu niêm yết ở Mỹ (Nasdaq screener: giá, % ngày, KL, vốn hóa, ngành)
 //       → { at, rows: [[mã, tên, giá, thay đổi, %, KL, vốn hóa, ngành, nhóm ngành]] }
+//   src=nq&k=fq,fy,sur,next,tgt,div,short,ins&s=AAPL   số liệu công ty từ api.nasdaq.com (kết quả kinh doanh, so với dự báo, giá mục tiêu, cổ tức, bán khống, lãnh đạo mua bán)
+//   src=nq&k=earn,xd&d=2027-01-04,2027-01-05 (tối đa 7 ngày) | src=nq&k=ipo&m=2027-01   lịch báo cáo lợi nhuận, ngày chốt cổ tức, IPO
+//       → { r: { 'fq|AAPL': <phần data của Nasdaq, null nếu nguồn báo không có> }, miss: [khóa lấy lỗi] }
 // GET ?health=1 (không cần đăng nhập): chỉ báo từng nguồn có gọi được không (không trả số liệu).
 //
 // Chỉ người dùng đăng nhập + `active` + được cấp mục Chứng khoán Mỹ (`us`) hoặc Đồ thị kỹ thuật (`dashboard`); admin mọi mục.
 // Không dùng khóa bí mật. ALLOWED_ORIGINS (tùy chọn) thêm origin được phép.
-import { chartUrl, parseNasdaqHist, parseScreener, parseSpark, parseYahooChart, sparkUrls, nasdaqHistUrl, validSymbol } from './us.ts';
+import { nasdaqInfo, chartUrl, parseNasdaqHist, parseScreener, parseSpark, parseYahooChart, sparkUrls, nasdaqHistUrl, validSymbol } from './us.ts';
 
 const DEFAULT_ORIGINS = [
   'https://vietpro1800.github.io', 'https://vntradepro.github.io', 'https://tradingnew.github.io',
@@ -220,6 +223,37 @@ async function screener(): Promise<{ status: number; body: string }> {
   }
 }
 
+// Số liệu công ty và lịch sự kiện: chỉ các mẫu địa chỉ trong nasdaqInfo (us.ts). Giữ 6 giờ (lịch hôm nay 30 phút); lỗi mà còn bản cũ thì trả bản cũ.
+async function company(p: URLSearchParams): Promise<{ status: number; body: string }> {
+  const list = nasdaqInfo(p.get('k') || '', { s: p.get('s') || '', d: p.get('d') || '', m: p.get('m') || '' });
+  if (!list) return { status: 400, body: JSON.stringify({ error: 'bad_request' }) };
+  const today = new Date().toISOString().slice(0, 10);
+  const r: Record<string, unknown> = {};
+  const miss: string[] = [];
+  const q = list.slice();
+  const work = async () => {
+    for (let x = q.shift(); x; x = q.shift()) {
+      const key = 'nq|' + x.key;
+      const hit = cached(key, x.key.endsWith(today) ? 30 * 60_000 : 6 * 3600_000);
+      if (hit) { r[x.key] = JSON.parse(hit); continue; }
+      try {
+        const j = await getJson(x.url, NASDAQ_HEADERS) as { data?: unknown; status?: { rCode?: number } };
+        if (!j || (j.status && j.status.rCode !== 200 && j.status.rCode !== 400)) throw new Error('rcode');
+        const data = j.data ?? null;
+        remember(key, JSON.stringify(data));
+        r[x.key] = data;
+      } catch (e) {
+        console.log('vst-us nasdaq', x.key, String((e as Error).message || e).slice(0, 60));
+        const stale = cache.get(key);
+        if (stale) r[x.key] = JSON.parse(stale.body);
+        else miss.push(x.key);
+      }
+    }
+  };
+  await Promise.all([work(), work(), work(), work()]);
+  return miss.length === list.length ? { status: 502, body: JSON.stringify({ error: 'unreachable' }) } : { status: 200, body: JSON.stringify({ r, miss }) };
+}
+
 async function runHealth(): Promise<string> {
   if (health && Date.now() - health.at < 10 * 60_000) return health.body;
   const probe = async (fn: () => Promise<{ status: number; body: string }>) => {
@@ -237,6 +271,8 @@ async function runHealth(): Promise<string> {
     chart_index: await probe(() => chart(new URLSearchParams('src=chart&s=^GSPC&range=1mo&interval=1d'))),
     quotes: await probe(() => quotes(new URLSearchParams('src=quotes&s=SPY,QQQ,^GSPC,^VIX'))),
     screener: await probe(() => screener()),
+    company: await probe(() => company(new URLSearchParams('k=tgt,fq&s=AAPL'))),
+    calendar: await probe(() => company(new URLSearchParams('k=earn&d=' + new Date().toISOString().slice(0, 10)))),
   };
   const body = JSON.stringify({ at: new Date().toISOString(), sources: out });
   health = { at: Date.now(), body };
@@ -255,6 +291,7 @@ if (typeof Deno !== 'undefined' && typeof Deno.serve === 'function') {
     if (src === 'chart') r = await chart(p);
     else if (src === 'quotes') r = await quotes(p);
     else if (src === 'screener') r = await screener();
+    else if (src === 'nq') r = await company(p);
     else r = { status: 400, body: JSON.stringify({ error: 'bad_request' }) };
     return reply(req, r.status, r.body);
   });

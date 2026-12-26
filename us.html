@@ -15,6 +15,7 @@
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="css/style.css?v=20271292">
+  <link rel="stylesheet" href="css/mini-chart.css?v=20271292">
   <link rel="stylesheet" href="css/market-plus.css?v=20271292">
   <link rel="stylesheet" href="css/patterns.css?v=20271292">
 </head>
@@ -137,6 +138,22 @@
       <p id="usp-mov-note" class="fxp-note dim"></p>
     </section>
 
+    <section class="panel fxp-tile cf-tile usp-mk" aria-labelledby="usp-cal-title">
+      <div class="fxp-head">
+        <h2 id="usp-cal-title" class="fxp-h">Lịch báo cáo lợi nhuận và cổ tức</h2>
+        <span id="usp-cal-note" class="ov-tag dim"></span>
+      </div>
+      <div id="usp-cal" class="cf-body"><p class="state-msg is-loading">Đang tải…</p></div>
+    </section>
+
+    <section class="panel fxp-tile cf-tile usp-mk" aria-labelledby="usp-ipo-title">
+      <div class="fxp-head">
+        <h2 id="usp-ipo-title" class="fxp-h">IPO: công ty sắp và vừa lên sàn</h2>
+        <span id="usp-ipo-note" class="ov-tag dim"></span>
+      </div>
+      <div id="usp-ipo" class="cf-body"><p class="state-msg is-loading">Đang tải…</p></div>
+    </section>
+
     <section class="panel fxp-tile usp-watch-tile usp-mk" aria-labelledby="usp-watch-title">
       <div class="fxp-head">
         <h2 id="usp-watch-title" class="fxp-h">Danh mục theo dõi</h2>
@@ -246,6 +263,38 @@
       <div id="usp-s-consult"><p class="fxp-wait dim">Đang tải…</p></div>
     </section>
 
+    <section class="panel fxp-tile cf-tile usp-sm" aria-labelledby="usp-fin-title">
+      <div class="fxp-head">
+        <h2 id="usp-fin-title" class="fxp-h">Kết quả kinh doanh</h2>
+        <span id="usp-fin-note" class="ov-tag dim"></span>
+      </div>
+      <div id="usp-fin" class="cf-body"><p class="state-msg is-loading">Đang tải…</p></div>
+    </section>
+
+    <section class="panel fxp-tile cf-tile usp-sm" aria-labelledby="usp-est-title">
+      <div class="fxp-head">
+        <h2 id="usp-est-title" class="fxp-h">Dự báo của chuyên gia</h2>
+        <span id="usp-est-note" class="ov-tag dim"></span>
+      </div>
+      <div id="usp-est" class="cf-body"><p class="state-msg is-loading">Đang tải…</p></div>
+    </section>
+
+    <section class="panel fxp-tile cf-tile usp-sm" aria-labelledby="usp-pay-title">
+      <div class="fxp-head">
+        <h2 id="usp-pay-title" class="fxp-h">Cổ tức và bán khống</h2>
+        <span id="usp-pay-note" class="ov-tag dim"></span>
+      </div>
+      <div id="usp-pay" class="cf-body"><p class="state-msg is-loading">Đang tải…</p></div>
+    </section>
+
+    <section class="panel fxp-tile cf-tile usp-sm" aria-labelledby="usp-ins-title">
+      <div class="fxp-head">
+        <h2 id="usp-ins-title" class="fxp-h">Lãnh đạo mua bán</h2>
+        <span id="usp-ins-note" class="ov-tag dim"></span>
+      </div>
+      <div id="usp-ins" class="cf-body"><p class="state-msg is-loading">Đang tải…</p></div>
+    </section>
+
     <section class="panel fxp-tile usp-s-peers-tile usp-sm" aria-labelledby="usp-s-peers-title">
       <div class="fxp-head">
         <h2 id="usp-s-peers-title" class="fxp-h">Cùng ngành</h2>
@@ -272,7 +321,7 @@
       <ul id="usp-s-news" class="fxp-news-list"><li class="dim">Đang tải…</li></ul>
     </section>
 
-    <p class="fxp-foot dim">Nguồn dữ liệu: Yahoo Finance (chỉ số, giá, nến ngày; giá đã điều chỉnh chia tách, chưa cộng cổ tức) và bảng giá toàn thị trường của Nasdaq, có thể chậm khoảng 15 phút; danh sách S&amp;P 500 / Nasdaq 100 cập nhật cuối năm 2025; tin tức tổng hợp. Giờ giao dịch theo giờ New York, đã tính giờ mùa hè. Không phải khuyến nghị đầu tư.</p>
+    <p class="fxp-foot dim">Nguồn dữ liệu: Yahoo Finance (chỉ số, giá, nến ngày; giá đã điều chỉnh chia tách, chưa cộng cổ tức) và bảng giá toàn thị trường, báo cáo tài chính, lịch sự kiện của Nasdaq, có thể chậm khoảng 15 phút; danh sách S&amp;P 500 / Nasdaq 100 cập nhật cuối năm 2025; tin tức tổng hợp. Giờ giao dịch theo giờ New York, đã tính giờ mùa hè. Không phải khuyến nghị đầu tư.</p>
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
@@ -301,6 +350,9 @@
   <script src="js/rs-rating-card.js?v=20271292"></script>
   <script src="js/us-health.js?v=20271292"></script>
   <script src="js/symbol-report-view.js?v=20271292"></script>
+  <script src="js/mini-chart.js?v=20271292"></script>
+  <script src="js/us-fund.js?v=20271292"></script>
+  <script src="js/us-fund-card.js?v=20271292"></script>
   <script src="js/us-page.js?v=20271292"></script>
 </body>
 </html>

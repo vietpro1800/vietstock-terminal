@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="vi" data-page="preview" data-market="us">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <script src="../js/theme.js"></script>
+  <title>Xem thử số liệu công ty Mỹ · ThảoChi Stock</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+  <script>['style', 'mini-chart', 'market-plus'].forEach((f) => document.write('<link rel="stylesheet" href="../css/' + f + '.css?t=' + Date.now() + '">'));</script>
+</head>
+<body class="fxpage">
+  <!-- Xem bố cục các khối số liệu công ty Mỹ bằng MẪU trả lời đã lưu của Nasdaq (tests/us-fund-sample.js), không phải số đang chạy. Mở: tests/preview-us-fund.html[?theme=light] -->
+  <main class="fxp usp">
+    <section class="panel fxp-tile cf-tile"><div class="fxp-head"><h2 class="fxp-h">Lịch báo cáo lợi nhuận và cổ tức</h2><span id="cal-note" class="ov-tag dim"></span></div><div id="cal" class="cf-body"><p class="state-msg is-loading">Đang tải…</p></div></section>
+    <section class="panel fxp-tile cf-tile"><div class="fxp-head"><h2 class="fxp-h">IPO: công ty sắp và vừa lên sàn</h2><span id="ipo-note" class="ov-tag dim"></span></div><div id="ipo" class="cf-body"><p class="state-msg is-loading">Đang tải…</p></div></section>
+    <section class="panel fxp-tile cf-tile"><div class="fxp-head"><h2 class="fxp-h">Kết quả kinh doanh</h2><span id="fin-note" class="ov-tag dim"></span></div><div id="fin" class="cf-body"><p class="state-msg is-loading">Đang tải…</p></div></section>
+    <section class="panel fxp-tile cf-tile"><div class="fxp-head"><h2 class="fxp-h">Dự báo của chuyên gia</h2><span id="est-note" class="ov-tag dim"></span></div><div id="est" class="cf-body"><p class="state-msg is-loading">Đang tải…</p></div></section>
+    <section class="panel fxp-tile cf-tile"><div class="fxp-head"><h2 class="fxp-h">Cổ tức và bán khống</h2><span id="pay-note" class="ov-tag dim"></span></div><div id="pay" class="cf-body"><p class="state-msg is-loading">Đang tải…</p></div></section>
+    <section class="panel fxp-tile cf-tile"><div class="fxp-head"><h2 class="fxp-h">Lãnh đạo mua bán</h2><span id="ins-note" class="ov-tag dim"></span></div><div id="ins" class="cf-body"><p class="state-msg is-loading">Đang tải…</p></div></section>
+  </main>
+  <script>
+    ['../js/config', '../js/mini-chart', '../js/us-fund', '../js/us-fund-card', 'us-fund-sample'].forEach((f) => document.write('<script src="' + f + '.js?t=' + Date.now() + '"><\/script>'));
+  </script>
+  <script>
+    (function () {
+      const th = new URLSearchParams(location.search).get('theme'), $ = (i) => document.getElementById(i), cell = (k) => ({ tile: $(k).closest('section'), body: $(k), note: $(k + '-note') });
+      if (th) { const set = () => { document.documentElement.dataset.theme = th; }; set(); addEventListener('load', () => setTimeout(set, 30)); }
+      VST.escapeHtml = VST.escapeHtml || ((s) => String(s).replace(/[&<>"]/g, (c) => '&#' + c.charCodeAt(0) + ';'));
+      VST.DataError = VST.DataError || Error;
+      const S = window.US_FUND_SAMPLE, us = { _edge: async (q) => { const p = new URLSearchParams(q), r = {}; p.get('k').split(',').forEach((k) => (p.get('d') || p.get('s') || p.get('m')).split(',').forEach((a) => { r[k + '|' + a] = S[k]; })); return { r: r, miss: [] }; } };
+      const c = VST.usFundCards.mount({ src: new VST.UsFundSource({ us: us }), cal: cell('cal'), ipo: cell('ipo'), fin: cell('fin'), est: cell('est'), pay: cell('pay'), ins: cell('ins'), quote: () => ({ price: 93.59, cap: 404679952653 }), can: (t) => t !== 'PENG', open: (t) => alert(t) });
+      c.symbol('KO');
+    })();
+  </script>
+</body>
+</html>
