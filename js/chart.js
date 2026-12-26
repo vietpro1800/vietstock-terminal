@@ -1253,7 +1253,8 @@ window.VST = window.VST || {};
     }
     if (d.lock) out.lock = true;
     if (d.vis === 'intra' || d.vis === 'day') out.vis = d.vis;
-    if (d.hide === true) out.hide = true; // ẩn riêng hình này (Danh sách hình vẽ), lưu lại như TradingView // chỉ hiện ở khung phút / giờ, hoặc ở khung ngày trở lên
+    if (d.hide === true) out.hide = true;
+    if (Number.isInteger(d.z) && d.z && Math.abs(d.z) <= 100000) out.z = d.z; // ẩn riêng hình này (Danh sách hình vẽ), lưu lại như TradingView // chỉ hiện ở khung phút / giờ, hoặc ở khung ngày trở lên
     const tool = TOOLS[d.name];
     const ed = d.extendData;
     if (AUTO_TOOLS[d.name]) {
@@ -2328,6 +2329,13 @@ window.VST = window.VST || {};
         run: () => { const c = cur(); if (c) this._setVis(c.id, this._vis[c.id] === grp ? null : grp); } });
       items.push({ label: 'Sửa tọa độ…', run: () => { const c = cur(); if (c) this.openCoords(c.id); } });
       items.push({ label: 'Nhân bản', run: () => { const c = cur(); if (c) this._clone(c); } });
+      // Thứ tự hiển thị (như "Thứ tự hiển thị" của TradingView): hình chồng lên nhau thì đưa hình này lên trên / xuống dưới cùng.
+      const zs = this.chart.getOverlays({ groupId: DRAW_GROUP }).map((q) => q.zLevel || 0);
+      if (zs.length > 1) {
+        const zmax = Math.max.apply(null, zs), zmin = Math.min.apply(null, zs), z0 = o.zLevel || 0;
+        if (z0 < zmax || zs.filter((v) => v === zmax).length > 1) items.push({ label: 'Đưa lên trên cùng', run: () => { const c = cur(); if (c) { this.chart.overrideOverlay({ id: c.id, zLevel: zmax + 1 }); this._saveDrawings(); } } });
+        if (z0 > zmin || zs.filter((v) => v === zmin).length > 1) items.push({ label: 'Đưa xuống dưới cùng', run: () => { const c = cur(); if (c) { this.chart.overrideOverlay({ id: c.id, zLevel: zmin - 1 }); this._saveDrawings(); } } });
+      }
       items.push({ label: o.lock ? 'Mở khóa' : 'Khóa', run: () => { const k = this._own(cur()); if (k) { this.chart.overrideOverlay({ id: k.id, lock: !k.lock }); this._saveDrawings(); } } });
       if (lv != null) items.push({ label: 'Đặt cảnh báo tại mức này', run: () => { const c = cur(), v = this._lineLevel(c); if (v != null) this.opts.onLineAlert({ price: v }); } });
       else if (this._trendAlert(o)) items.push({ label: 'Đặt cảnh báo khi giá cắt đường này', run: () => { const ta = this._trendAlert(cur()); if (ta) this.opts.onLineAlert(ta); } });
@@ -3691,8 +3699,8 @@ window.VST = window.VST || {};
 
     _overlay(o) {
       const save = () => setTimeout(() => this._saveDrawings(), 0);
-      const vis = o && o.vis, hide = !!(o && o.hide);
-      if (o && ('vis' in o || 'hide' in o)) { o = Object.assign({}, o); delete o.vis; delete o.hide; }
+      const vis = o && o.vis, hide = !!(o && o.hide), z = o && o.z;
+      if (o && ('vis' in o || 'hide' in o || 'z' in o)) { o = Object.assign({}, o); delete o.vis; delete o.hide; delete o.z; if (Number.isInteger(z) && z) o.zLevel = z; }
       return Object.assign({
         groupId: DRAW_GROUP,
         mode: this._toolPrefs.magnet,
@@ -4922,6 +4930,7 @@ window.VST = window.VST || {};
       if (o.lock) d.lock = true;
       if (this._vis && this._vis[o.id]) d.vis = this._vis[o.id];
       if (this._hide && this._hide[o.id]) d.hide = true;
+      if (Number.isInteger(o.zLevel) && o.zLevel) d.z = o.zLevel; // thứ tự hiển thị (Đưa lên trên cùng / xuống dưới cùng)
       const t = toolOf(o.name);
       if (o.extendData != null && ((t && t.text) || AUTO_TOOLS[o.name] || (typeof o.extendData === 'object' && o.extendData.src))) d.extendData = o.extendData;
       return d;
