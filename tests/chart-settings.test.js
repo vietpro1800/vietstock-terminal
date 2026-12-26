@@ -144,5 +144,13 @@ test('ngắt phiên: mặc định tắt, chỉ nhận true / false', function (
   eq(LK.clean({ scales: { axisLeft: true } }).scales.axisLeft, true);
 });
 
+
+test('Lề trên / dưới khung nến: mặc định auto, chỉ nhận mức trong danh sách', function () {
+  eq(LK.clean({}).scales.marginTop, 'auto');
+  eq(LK.clean({ scales: { marginTop: 10, marginBottom: '20' } }).scales.marginTop, 10);
+  eq(LK.clean({ scales: { marginTop: 10, marginBottom: '20' } }).scales.marginBottom, 20);
+  eq(LK.clean({ scales: { marginTop: 7, marginBottom: -5 } }).scales.marginTop, 'auto');
+  eq(LK.clean({ scales: { marginBottom: 'abc' } }).scales.marginBottom, 'auto');
+});
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);

@@ -18,6 +18,7 @@
   const PRECISIONS = [['auto', 'Mặc định'], [0, '1'], [1, '0,1'], [2, '0,01'], [3, '0,001'], [4, '0,0001'], [5, '0,00001']];
   const FONT_SIZES = [9, 10, 11, 12, 13, 14, 16];
   const RIGHT_GAPS = [[0, 'Không'], [12, 'Hẹp'], [40, 'Vừa'], [80, 'Rộng'], [160, 'Rất rộng']];
+  const MARGINS = [['auto', 'Mặc định'], [0, '0%'], [5, '5%'], [10, '10%'], [15, '15%'], [20, '20%'], [25, '25%'], [30, '30%'], [40, '40%']];
   const WATERMARKS = [['none', 'Ẩn'], ['symbol', 'Mã'], ['symbol_tf', 'Mã và khung thời gian']];
 
   const DEFAULTS = {
@@ -29,7 +30,7 @@
     precision: 'auto',                                 // 'auto' = theo loại tài sản (cổ phiếu 2, tỷ giá 4) hoặc 0–5
     tz: VN_TZ,
     status: { symbol: true, ohlc: true, change: true, vol: true, indName: true, indParams: false },
-    scales: { lastLabel: true, lastLine: true, highLow: true, indMarks: true, rightGap: 12, sessionBreaks: false, prevDayLine: false, countdown: true, axisLeft: false }, // sessionBreaks: đường dọc giữa các ngày ở khung phút / giờ; prevDayLine: đường giá tham chiếu (đóng cửa phiên trước)
+    scales: { lastLabel: true, lastLine: true, highLow: true, indMarks: true, rightGap: 12, sessionBreaks: false, prevDayLine: false, countdown: true, axisLeft: false, marginTop: 'auto', marginBottom: 'auto' }, // sessionBreaks: đường dọc giữa các ngày ở khung phút / giờ; prevDayLine: đường giá tham chiếu (đóng cửa phiên trước)
     bg: { type: 'solid', c1: null, c2: null },         // solid | gradient (c1 trên → c2 dưới)
     vgrid: { show: true, color: null, style: 'solid' },
     hgrid: { show: true, color: null, style: 'solid' },
@@ -44,6 +45,7 @@
   const hexOr = (v) => (typeof v === 'string' && HEX.test(v) ? v.toLowerCase() : null);
   const oneOf = (v, list, def) => (list.some((x) => x[0] === v) ? v : def);
   const bool = (v, def) => (typeof v === 'boolean' ? v : def);
+  const margin = (v) => { const n = +v; return v !== 'auto' && v !== null && v !== '' && MARGINS.some((m) => m[0] === n) ? n : 'auto'; };
 
   // Dọn cài đặt đọc lại (localStorage, prefs ô): giữ đúng kiểu, bỏ khóa lạ.
   function clean(o) {
@@ -72,6 +74,7 @@
         prevDayLine: bool(sc.prevDayLine, false),
         countdown: bool(sc.countdown, true),
         axisLeft: bool(sc.axisLeft, false),
+        marginTop: margin(sc.marginTop), marginBottom: margin(sc.marginBottom),
       },
       bg: { type: bg.type === 'gradient' ? 'gradient' : 'solid', c1: hexOr(bg.c1), c2: hexOr(bg.c2) },
       vgrid: grid('vgrid'), hgrid: grid('hgrid'),
@@ -236,6 +239,8 @@
         check('scales.prevDayLine', 'Đường giá tham chiếu: đóng cửa phiên trước (khung phút, giờ)') +
         check('scales.countdown', 'Đếm ngược tới lúc đóng nến (khung phút, giờ)') +
         check('scales.axisLeft', 'Trục giá bên trái') +
+        row('Lề trên', select('scales.marginTop', MARGINS, 'Lề trên khung nến')) +
+        row('Lề dưới', select('scales.marginBottom', MARGINS, 'Lề dưới khung nến')) +
         sec('Trục thời gian') + row('Khoảng trống bên phải', select('scales.rightGap', RIGHT_GAPS, 'Khoảng trống bên phải')) +
         check('scales.sessionBreaks', 'Ngắt phiên: đường dọc giữa các ngày (khung phút, giờ)'),
       look: sec('Kiểu cơ bản của biểu đồ') +
