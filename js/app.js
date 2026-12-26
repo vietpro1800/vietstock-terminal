@@ -616,6 +616,7 @@ VST.auth.guard().then(function (ctx) {
         onPriceMenu: function (p) { setActive(+el.dataset.i); priceMenu(p); },
         // Nút Cảnh báo trên thanh chỉnh của đường ngang / mốc giá đang chọn.
         onLineAlert: function (p) { setActive(+el.dataset.i); lineAlert(p.price); },
+        onAlertMove: function (p) { moveAlert(p); },
         // Chuột phải vào trục giá → menu thang log / %: lưu theo ô và cập nhật nút ở thanh dưới.
         // Chia nhiều ô: con trỏ ở một ô thì các ô khác hiện đường dọc cùng thời điểm (như TradingView).
         onCrosshair: function (ts) {
@@ -997,6 +998,20 @@ VST.auth.guard().then(function (ctx) {
   }
 
   // Chỉ cổ phiếu niêm yết mới có giá realtime SSI theo mã.
+  // Kéo đường cảnh báo trên biểu đồ: dời mức của cảnh báo đó (làm tròn 2 chữ số như khi đặt), giữ kiểu ≥ / ≤ / cắt lên / cắt xuống.
+  function moveAlert(p) {
+    const toast = (m) => { if (VST.shell && VST.shell.toast) VST.shell.toast(m); };
+    if (!PA || !p || !(p.price > 0)) return;
+    const list = readAlerts(), a = list.find((x) => x.id === p.id);
+    if (!a || a.firedAt) { syncAlertLines(); return; }
+    const v = Math.round(p.price * 100) / 100;
+    if (v === a.value) { syncAlertLines(); return; }
+    a.value = v;
+    try { localStorage.setItem(ALERT_KEY, JSON.stringify(list)); } catch (err) { /* bỏ qua */ }
+    renderAlertPanel();
+    toast('Đã dời cảnh báo: ' + PA.describe(a));
+  }
+
   // Đặt cảnh báo tại mức của đường ngang vẽ trên biểu đồ: trên giá hiện tại → báo khi giá ≥, dưới → báo khi giá ≤.
   function lineAlert(price) {
     const sym = cur().symbol, toast = (m) => { if (VST.shell && VST.shell.toast) VST.shell.toast(m); };
@@ -1159,7 +1174,7 @@ VST.auth.guard().then(function (ctx) {
       if (!r || !r.view || !r.view.setAlertLines) return;
       const sym = state.cells[i].symbol;
       r.view.setAlertLines(all.filter((a) => a.symbol === sym && !a.firedAt && !PA.expired(a) && PA.op(a.op).unit === 'price')
-        .map((a) => ({ price: +a.value, label: 'Báo giá: ' + PA.describe(a).replace(sym + ' ', '') })).concat(holdLines(sym)));
+        .map((a) => ({ id: a.id, price: +a.value, label: 'Báo giá: ' + PA.describe(a).replace(sym + ' ', '') })).concat(holdLines(sym)));
       if (r.view.setTradeMarks) r.view.setTradeMarks(VST.journalHolds ? VST.journalHolds.fillsOf(sym) : []);
     });
   }

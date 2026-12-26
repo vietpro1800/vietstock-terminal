@@ -3367,10 +3367,18 @@ window.VST = window.VST || {};
       const data = this.chart.getDataList();
       if (!lines.length || data.length < 2) return;
       const t0 = data[0].timestamp, t1 = data[data.length - 1].timestamp;
+      // Đường cảnh báo giá (có id) kéo lên / xuống được để dời mức cảnh báo, như TradingView; đường Nhật ký lệnh chỉ xem.
+      const canMove = (a) => a.id != null && !!this.opts.onAlertMove;
       this.chart.createOverlay(lines.map((a) => ({
-        name: 'vstAutoLine', groupId: ALERT_GROUP, lock: true,
+        name: 'vstAutoLine', groupId: ALERT_GROUP, lock: !canMove(a),
         points: [{ timestamp: t0, value: a.price }, { timestamp: t1, value: a.price }],
-        extendData: { color: (a.tone && C[a.tone]) || C.ref || '#f0b90b', dash: a.dash !== false, size: 1, extend: 'right', text: a.label, textAt: 'edge', fixed: true, edge: this._auto.room || 0 },
+        extendData: { color: (a.tone && C[a.tone]) || C.ref || '#f0b90b', dash: a.dash !== false, size: canMove(a) ? 2 : 1, extend: 'right', text: a.label, textAt: 'edge', fixed: !canMove(a), edge: this._auto.room || 0 },
+        onRightClick: (e) => { if (e && e.preventDefault) e.preventDefault(); return true; }, // không để thư viện xóa đường khi chuột phải
+        onPressedMoveEnd: canMove(a) ? (e) => {
+          const v = e && e.overlay && e.overlay.points[0] && e.overlay.points[0].value;
+          if (Number.isFinite(v) && v > 0 && !this._dead) this.opts.onAlertMove({ id: a.id, price: v });
+          setTimeout(() => this._drawAlertLines(), 0); // vẽ lại ngang hết khung (kéo cũng dời thời điểm)
+        } : undefined,
       })));
       this._alertDrawn = true;
     }
