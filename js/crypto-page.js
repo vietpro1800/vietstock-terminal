@@ -15,6 +15,10 @@ VST.auth.guard().then(function (ctx) {
     'cr-bav-title': 'Bao nhiêu coin trong nhóm vốn hóa lớn thật sự cùng tăng hay giảm: đường tăng/giảm, dao động McClellan, số coin lập đỉnh hoặc đáy mới, % coin trên các đường trung bình. Bitcoin tăng mà các thước đo này yếu đi là nhịp tăng hẹp.',
     'cr-conv-title': 'Quy đổi giữa coin, USD và VND theo giá hiện tại và tỷ giá bán USD của Vietcombank (có thể nhập tỷ giá khác).',
     'cr-deriv-title': 'Funding là phí trả định kỳ giữa bên mua và bên bán hợp đồng vĩnh cửu trên Binance: dương là bên mua trả bên bán (thị trường đang nghiêng về mua), âm là ngược lại. Chênh lệch là giá hợp đồng so với giá chỉ số. OI (hợp đồng mở) là tổng giá trị các hợp đồng chưa đóng.',
+    'cr-liq-title': 'Người giao dịch vay tiền để mua (long) hoặc bán khống (short); khi giá đi ngược quá xa, sàn tự đóng lệnh của họ, gọi là thanh lý. Thanh lý dồn dập thường đi cùng những cú giá giật mạnh. Số liệu mọi lệnh bị thanh lý trên sàn OKX của 10 coin lớn, cập nhật mỗi phút.',
+    'cr-opt-title': 'Quyền chọn là hợp đồng cho phép mua (quyền mua) hoặc bán (quyền bán) coin ở một giá định trước. Từ giá của chúng suy ra thị trường đang chờ giá dao động mạnh cỡ nào, và mức giá nào có nhiều người đặt cược. Mức người mua quyền thiệt nhất (max pain) là giá mà nếu chốt ở đó, tổng tiền họ nhận được là ít nhất.',
+    'cr-cash-title': 'Stablecoin là coin neo theo đô la, giống tiền mặt để sẵn trong thị trường coin. Tổng lượng tăng nghĩa là có tiền mới vào. Bitcoin nạp lên sàn thường để bán, rút khỏi sàn thường để cất giữ.',
+    'cr-cycle-title': 'MVRV so giá Bitcoin với giá vốn trung bình của người nắm giữ (tính từ lần cuối mỗi đồng được chuyển đi): dưới 1 là tính chung đang lỗ, trên 3 từng là vùng rất nóng ở các chu kỳ trước. Puell so tiền thưởng thợ đào mỗi ngày với trung bình một năm. Cứ 210.000 khối (khoảng 4 năm) phần thưởng đào giảm một nửa.',
     'cr-news-title': 'Tin có nhắc tới tiền mã hóa, lấy từ các báo tài chính tổng hợp.',
   });
   const cr = VST.crypto;
@@ -79,6 +83,12 @@ VST.auth.guard().then(function (ctx) {
   if (!health.near) {
     const io = new IntersectionObserver(function (es) { if (es.some((x) => x.isIntersecting)) { io.disconnect(); health.near = true; loadHealth(); } }, { rootMargin: '500px' });
     ['cr-alt', 'cr-bav'].forEach((id) => io.observe($(id)));
+  }
+
+  // Thanh lý, quyền chọn, dòng tiền, chu kỳ Bitcoin (js/coin-flow.js, js/coin-flow-card.js): từng khối chỉ tải khi cuộn gần tới.
+  if (VST.coinFlowCards) {
+    const cell = (k) => ({ body: $('cr-' + k), note: $('cr-' + k + '-note') });
+    VST.coinFlowCards.mount({ liq: cell('liq'), opt: cell('opt'), cash: cell('cash'), cycle: cell('cycle') });
   }
 
   VST.auth.mountUserBar($('user-bar'), ctx.profile, 'crypto');

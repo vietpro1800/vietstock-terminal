@@ -1,4 +1,4 @@
-/* Thẻ bổ sung ở trang Tổng quan (nạp sau style.css, ở overview.html, us.html, crypto.html, forex.html): Độ rộng nâng cao (bav-), Tiền vào / ra theo ngành (sfl-).
+/* Thẻ bổ sung ở trang Tổng quan (nạp sau style.css, ở overview.html, us.html, crypto.html, forex.html): Độ rộng nâng cao (bav-), Dòng tiền & đòn bẩy của coin (cf-), Tiền vào / ra theo ngành (sfl-).
    Chỉ dùng biến màu / khoảng cách trong :root của style.css. */
 
 /* ---------- Độ rộng nâng cao (js/breadth-adv-card.js) ---------- */
@@ -275,4 +275,42 @@
 @media (max-width: 899px) {
   .ov-peer-wrap > .ov-cw > :is(thead, tbody) > tr > :first-child { position: sticky; left: 0; z-index: 1; background: var(--bg-panel); box-shadow: inset -1px 0 0 var(--border); }
   .ov-cw .ov-more { min-height: 36px; }
+}
+
+/* ---------- Dòng tiền & đòn bẩy: bốn khối của trang Coin (js/coin-flow-card.js); lớp cf- dùng lại ở khối mới của Forex & Vàng, Chứng khoán Mỹ ---------- */
+.cf-tile p { margin: 0; }
+.cf-body { display: grid; align-content: start; gap: var(--sp-3); min-width: 0; }
+.cf-ctl { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); font-size: var(--fs-sm); }
+.cf-ctl .ov-seg { max-width: 100%; }
+.cf-kpi { list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); margin: 0; padding: 0; }
+.cf-kpi li { display: grid; align-content: start; gap: 2px; min-width: 0; padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-sm); background: var(--bg-elev); }
+.cf-kpi:not(.cf-kpi4) li:first-child { grid-column: 1 / -1; }
+.cf-kpi span, .cf-kpi small { font-size: var(--fs-xs); line-height: 1.35; }
+.cf-kpi b { font-size: var(--fs-lg); font-variant-numeric: tabular-nums; }
+.cf-lead { font-size: var(--fs-md); line-height: 1.55; padding-left: var(--sp-3); border-left: 3px solid var(--accent); }
+.cf-two { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); min-width: 0; }
+.cf-two > div { min-width: 0; }
+.cf-rows { list-style: none; margin: 0; padding: 0; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.cf-rows li { display: grid; grid-template-columns: 48px minmax(0, 1fr) 92px; align-items: center; gap: var(--sp-2); min-height: 30px; padding: 0 var(--sp-2); }
+.cf-rows li:nth-child(odd) { background: var(--row-alt); }
+.cf-rows li > span:last-child { text-align: right; font-weight: 600; white-space: nowrap; }
+.cf-rows li.dim { display: block; padding: var(--sp-2); }
+.cf-rows.cf-big li { grid-template-columns: 40px 44px 40px minmax(0, 1fr) 92px; }
+.cf-split { display: flex; height: 8px; border-radius: 4px; overflow: hidden; }
+.cf-split u { display: block; height: 100%; } .cf-split .dn { background: var(--down); } .cf-split .upx { background: var(--up); }
+.cf-exp { display: inline-flex; align-items: center; gap: var(--sp-2); } .cf-exp .input { width: auto; max-width: 230px; min-height: var(--tap); }
+.cf-table td, .cf-table th { height: 34px; } .cf-table.cr-table tbody tr { height: 34px; cursor: default; }
+.cf-tile .cr-table-wrap { max-height: none; }
+.cf-half { display: grid; gap: var(--sp-2); padding: var(--sp-3); border-radius: var(--radius-sm); background: var(--bg-elev); font-size: var(--fs-md); line-height: 1.5; }
+.cf-half .dim { font-size: var(--fs-sm); }
+.cf-prog { height: 8px; border-radius: 4px; background: var(--tint); overflow: hidden; } .cf-prog i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+@media (min-width: 600px) {
+  .cf-kpi { grid-template-columns: repeat(3, minmax(0, 1fr)); } .cf-kpi:not(.cf-kpi4) li:first-child { grid-column: auto; }
+  .cf-kpi4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } .cf-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 768px) { .cr > .cf-tile, .fxp > .cf-tile { grid-column: 1 / -1; } }
+/* Từ 1200px hai khối một hàng, cao cố định, nội dung dài thì cuộn bên trong khối. */
+@media (min-width: 1200px) {
+  .cr > .cf-tile, .fxp > .cf-tile { grid-column: span 2; height: 640px; }
+  .cf-tile > .cf-body { flex: 1 1 0; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 }
