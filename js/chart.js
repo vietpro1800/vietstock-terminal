@@ -3819,7 +3819,8 @@ window.VST = window.VST || {};
         btn('keep', ICON.keep, 'Vẽ liên tục: giữ công cụ sau khi vẽ xong', ' aria-pressed="false"') +
         btn('zoomsel', ICON.zoomsel, 'Phóng vùng chọn: kéo chuột qua đoạn nến cần xem (Esc để thôi)', ' aria-pressed="false"') +
         btn('lock', ICON.lock, 'Khóa tất cả hình vẽ', ' aria-pressed="false"') +
-        btn('hide', ICON.eye, 'Ẩn tất cả hình vẽ', ' aria-pressed="false"') +
+        '<div class="tg tg-hide">' + btn('hide', ICON.eye, 'Ẩn tất cả hình vẽ', ' aria-pressed="false"') +
+        '<button type="button" class="tg-more" data-act="hidemenu" aria-haspopup="menu" title="Ẩn hình vẽ, chỉ báo hoặc tất cả" aria-label="Các lựa chọn ẩn">' + icon(ICON.chevron) + '</button></div>' +
         btn('tree', ICON.tree, 'Danh sách hình vẽ') +
         btn('dwin', ICON.dwin, 'Cửa sổ dữ liệu: giá và giá trị mọi chỉ báo tại nến dưới con trỏ', ' aria-pressed="false"') +
         btn('undo', ICON.undo, 'Hoàn tác (Ctrl+Z)') +
@@ -3867,6 +3868,19 @@ window.VST = window.VST || {};
           case 'zoomsel': this._zoomSelOn(!this._zoomSel); break;
           case 'lock': this._toggleLockAll(); break;
           case 'hide': this._toggleHideAll(); break;
+          case 'hidemenu': {
+            // Như nút mắt của TradingView: ẩn hình vẽ / chỉ báo / tất cả.
+            const r = b.getBoundingClientRect(), anyInd = this.studies.some((x) => !x.hidden), allOff = this._hidden && !anyInd;
+            const items = [{ label: 'Ẩn hình vẽ', checked: !!this._hidden, run: () => this._toggleHideAll() }];
+            if (this.studies.length) items.push({ label: 'Ẩn chỉ báo', checked: !anyInd, run: () => this.toggleAllStudies() });
+            items.push({ label: allOff ? 'Hiện tất cả' : 'Ẩn tất cả', run: () => {
+              if (allOff) { if (this._hidden) this._toggleHideAll(); if (this.studies.length) this.toggleAllStudies(); return; }
+              if (!this._hidden) this._toggleHideAll();
+              if (anyInd) this.toggleAllStudies();
+            } });
+            this._menuAt(items, r.right + 4, r.top);
+            break;
+          }
           case 'tree': this.openDrawingList(); break;
           case 'dwin': this._toolPrefs.dw = !this._toolPrefs.dw; this._saveToolPrefs(); this._renderTools(); this._updateLegend(this._cross); break;
           case 'undo': this.undo(); break;
@@ -3931,7 +3945,7 @@ window.VST = window.VST || {};
       const el = this.els.tools;
       if (!el) return;
       const drawing = this._drawing && this._drawing.name;
-      el.querySelectorAll('.tg').forEach((g) => {
+      el.querySelectorAll('.tg[data-group]').forEach((g) => {
         const group = GROUPS.find((x) => x.id === g.dataset.group);
         const active = drawing && TOOLS[drawing] && TOOLS[drawing].group === group.id;
         const t = active ? TOOLS[drawing] : this._groupTool(group);
