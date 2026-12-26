@@ -194,5 +194,21 @@ test('customTf / groupBars: khung tùy chỉnh 2 giờ, 3 ngày gộp từ khung
   const g3 = T.groupBars(days, T.customTf('3D', tfs));
   eq(g3.map((x) => x.close).join(','), '1,4,7'); // gom 3 nến tính từ nến cuối ngược về
 });
+
+test('kagiOf / pnfOf: đảo chiều theo ATR 14, cột X / O 3 hộp', function () {
+  const cl = [10, 11, 12, 13, 14, 15, 14, 13, 12, 11, 10, 11, 12, 13, 14, 15, 16, 17];
+  const bars = cl.map((c, i) => ({ timestamp: i * 1000, open: c, high: c + 0.5, low: c - 0.5, close: c, volume: 10 }));
+  // ATR 14 = 1,5 (biên 1 + bước 1, lớn nhất 1,5) → đảo chiều / hộp = 1,5
+  const k = T.kagiOf(bars);
+  eq(k.length, 3);
+  eq(k[0].open, 10); eq(k[0].close, 15); eq(k[1].close, 10); eq(k[2].close, 17);
+  eq(k[2]._yang, true); eq(k[1]._yang, false);
+  for (let i = 1; i < k.length; i++) eq(k[i].timestamp > k[i - 1].timestamp, true);
+  const p = T.pnfOf(bars, 3);
+  eq(p.map((x) => x._dir).join(','), '1,-1,1');
+  eq(p[0]._box, 1.5);
+  const nBox = (x) => Math.round(Math.abs(x.close - x.open) / x._box) + 1;
+  eq(nBox(p[1]) >= 3, true); // cột đảo chiều có ít nhất 3 hộp
+});
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);

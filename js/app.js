@@ -34,7 +34,7 @@ VST.auth.guard().then(function (ctx) {
   };
   const rangeDays = (r) => (r.days == null ? ytdDays() : r.days);
   const CHART_TYPES = [
-    ['candle_solid', 'Nến'], ['candle_stroke', 'Nến rỗng'], ['heikin_ashi', 'Heikin Ashi'], ['renko', 'Renko'], ['linebreak', 'Ngắt 3 đường'], ['ohlc', 'Thanh OHLC'], ['line', 'Đường'], ['markers', 'Đường có điểm'], ['step', 'Đường bậc thang'], ['baseline', 'Đường cơ sở'], ['area', 'Vùng'], ['columns', 'Cột'], ['hilo', 'Cao - thấp'],
+    ['candle_solid', 'Nến'], ['candle_stroke', 'Nến rỗng'], ['heikin_ashi', 'Heikin Ashi'], ['renko', 'Renko'], ['linebreak', 'Ngắt 3 đường'], ['kagi', 'Kagi'], ['pnf', 'Điểm & Hình (P&F)'], ['ohlc', 'Thanh OHLC'], ['line', 'Đường'], ['markers', 'Đường có điểm'], ['step', 'Đường bậc thang'], ['baseline', 'Đường cơ sở'], ['area', 'Vùng'], ['columns', 'Cột'], ['hilo', 'Cao - thấp'],
   ];
 
   // Đổi nguồn dữ liệu tại đây. Cổ phiếu VN: VNDirect; tài sản thế giới (VST.assets: vàng, coin, Forex, dầu): VST.WorldSource.
