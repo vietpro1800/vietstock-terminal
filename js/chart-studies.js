@@ -840,10 +840,13 @@ VST.chartStudies = (function () {
     if (!inst || !get(inst.id)) return null;
     const colors = defaultColors(inst.id, 0);
     if (inst.colors) Object.keys(colors).forEach((k) => { if (HEX.test(inst.colors[k] || '')) colors[k] = inst.colors[k]; });
-    return {
+    const out = {
       uid: typeof inst.uid === 'string' && /^[a-z0-9_]{1,24}$/i.test(inst.uid) ? inst.uid : uid,
       id: inst.id, params: cleanParams(inst.id, inst.params), colors: colors, hidden: !!inst.hidden,
     };
+    // Độ dày nét các đường của chỉ báo (1–4 px, như tab Kiểu của TradingView); không có = độ dày mặc định của từng đường.
+    if ([1, 2, 3, 4].indexOf(+inst.width) >= 0) out.width = +inst.width;
+    return out;
   }
 
   function normalizeList(list) {
@@ -967,12 +970,12 @@ VST.chartStudies = (function () {
   }
 
   // ---------- Mẫu chỉ báo (như "Indicator templates" của TradingView) ----------
-  // Lưu localStorage TPL_KEY: [{ name, studies: [{ id, params, colors, hidden }], at }], tối đa TPL_MAX, tên không trùng (không phân biệt hoa thường).
+  // Lưu localStorage TPL_KEY: [{ name, studies: [{ id, params, colors, hidden, width? }], at }], tối đa TPL_MAX, tên không trùng (không phân biệt hoa thường).
   const TPL_KEY = 'vst.chart.templates.v1';
   const TPL_MAX = 30;
   const TPL_NAME = 40;
   function tplStudies(list) {
-    return normalizeList(list).map((x) => ({ id: x.id, params: x.params, colors: x.colors, hidden: !!x.hidden }));
+    return normalizeList(list).map((x) => { const o = { id: x.id, params: x.params, colors: x.colors, hidden: !!x.hidden }; if (x.width) o.width = x.width; return o; });
   }
   function cleanTemplates(list) {
     const out = [];

@@ -326,5 +326,14 @@ test('Mẫu chỉ báo: lưu, ghi đè cùng tên, dọn dữ liệu hỏng, áp
   eq(T.save(big, 'M3', st).error, null, 'ghi đè vẫn được khi đầy');
 });
 
+test('normalizeList: giữ độ dày nét hợp lệ (1–4), bỏ giá trị lạ', function () {
+  const list = S.normalizeList([{ id: 'rsi', width: 3 }, { id: 'rsi', width: 9 }, { id: 'rsi', width: '2' }, { id: 'rsi' }]);
+  eq(list[0].width, 3);
+  eq('width' in list[1], false);
+  eq(list[2].width, 2);
+  eq('width' in list[3], false);
+});
+
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);
+
