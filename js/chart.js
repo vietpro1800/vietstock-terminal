@@ -3401,7 +3401,7 @@ window.VST = window.VST || {};
       this.chart.createOverlay(lines.map((a) => ({
         name: 'vstAutoLine', groupId: ALERT_GROUP, lock: !canMove(a),
         points: [{ timestamp: t0, value: a.price }, { timestamp: t1, value: a.price }],
-        extendData: { color: (a.tone && C[a.tone]) || C.ref || '#f0b90b', dash: a.dash !== false, size: canMove(a) ? 2 : 1, extend: 'right', text: a.label, textAt: 'edge', fixed: !canMove(a), edge: this._auto.room || 0 },
+        extendData: { color: (a.tone && C[a.tone]) || C.ref || '#f0b90b', dash: a.dash !== false, size: canMove(a) ? 2 : 1, extend: 'right', text: a.label, textAt: 'edge', fixed: !canMove(a), axis: a.id != null, edge: this._auto.room || 0 },
         onRightClick: (e) => { if (e && e.preventDefault) e.preventDefault(); return true; }, // không để thư viện xóa đường khi chuột phải
         onPressedMoveEnd: canMove(a) ? (e) => {
           const v = e && e.overlay && e.overlay.points[0] && e.overlay.points[0].value;
