@@ -1401,7 +1401,13 @@ window.VST = window.VST || {};
 
     _styles() {
       const base = chartStyles(this.opts.valueMarks);
-      return this._look && LK() ? deepMerge(base, LK().styles(this._look, C, this.opts.valueMarks)) : base;
+      const st = this._look && LK() ? deepMerge(base, LK().styles(this._look, C, this.opts.valueMarks)) : base;
+      // Kiểu "Đường": vẽ bằng kiểu vùng của thư viện nhưng nền trong suốt, nét mảnh như đường giá đóng cửa của TradingView.
+      if (this.chartType === 'line' && st.candle && st.candle.area) {
+        st.candle.area.backgroundColor = [{ offset: 0, color: 'rgba(0,0,0,0)' }, { offset: 1, color: 'rgba(0,0,0,0)' }];
+        st.candle.area.lineSize = 2;
+      }
+      return st;
     }
 
     _tzOff(ms) {
@@ -2195,13 +2201,14 @@ window.VST = window.VST || {};
       return this.decimals > 2 ? this.decimals + 1 : 2;
     }
 
-    // Kiểu biểu đồ: candle_solid (nến đặc), candle_stroke (nến rỗng), ohlc (thanh), area (vùng), heikin_ashi.
+    // Kiểu biểu đồ: candle_solid (nến đặc), candle_stroke (nến rỗng), ohlc (thanh), area (vùng), line (đường giá đóng cửa), heikin_ashi.
     setChartType(type) {
-      const types = ['candle_solid', 'candle_stroke', 'candle_up_stroke', 'ohlc', 'area', 'heikin_ashi'];
+      const types = ['candle_solid', 'candle_stroke', 'candle_up_stroke', 'ohlc', 'area', 'line', 'heikin_ashi'];
       if (types.indexOf(type) < 0) type = 'candle_solid';
-      const wasHa = this.chartType === 'heikin_ashi';
+      const wasHa = this.chartType === 'heikin_ashi', wasLine = this.chartType === 'line';
       this.chartType = type;
-      this.chart.setStyles({ candle: { type: type === 'heikin_ashi' ? 'candle_solid' : type } });
+      if (wasLine !== (type === 'line')) this.chart.setStyles({ candle: { area: this._styles().candle.area } });
+      this.chart.setStyles({ candle: { type: type === 'heikin_ashi' ? 'candle_solid' : type === 'line' ? 'area' : type } });
       if (wasHa !== (type === 'heikin_ashi') && this._raw.length) {
         this._pending = this._view(this._raw);
         this.chart.resetData();
