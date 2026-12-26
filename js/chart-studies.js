@@ -790,6 +790,240 @@ VST.chartStudies = (function () {
   };
   if (typeof VST.chartSuper === 'function') SUPER.push.apply(SUPER, VST.chartSuper(KIT));
   LIST.unshift.apply(LIST, SUPER); // Siêu chỉ báo đứng đầu danh sách
+  // ---------- Chỉ báo chuẩn bổ sung (theo công thức mặc định của TradingView) ----------
+  // Các hàm dưới bỏ qua phần null ở đầu chuỗi (chuỗi dẫn xuất như ROC, chênh lệch giá).
+  const diff = (v) => v.map((x, i) => (i > 0 && x != null && v[i - 1] != null ? x - v[i - 1] : null));
+  const zip = (a, b, f) => a.map((x, i) => (x != null && b[i] != null ? f(x, b[i], i) : null));
+  function rma(values, p) { // Wilder (SMMA): khởi tạo SMA, alpha = 1 / p
+    const out = nulls(values.length);
+    let prev = null, sum = 0, cnt = 0;
+    for (let i = 0; i < values.length; i++) {
+      const v = values[i];
+      if (v == null) continue;
+      if (prev == null) { sum += v; cnt++; if (cnt === p) { prev = sum / p; out[i] = prev; } }
+      else { prev = (prev * (p - 1) + v) / p; out[i] = prev; }
+    }
+    return out;
+  }
+  function sumN(values, p) {
+    const out = nulls(values.length);
+    for (let i = p - 1; i < values.length; i++) {
+      let s = 0, ok = true;
+      for (let k = i - p + 1; k <= i; k++) { if (values[k] == null) { ok = false; break; } s += values[k]; }
+      if (ok) out[i] = s;
+    }
+    return out;
+  }
+  function stdevN(values, p) { // độ lệch chuẩn tổng thể như ta.stdev
+    const m = I().smaSkip(values, p);
+    return values.map((x, i) => {
+      if (m[i] == null) return null;
+      let s = 0;
+      for (let k = i - p + 1; k <= i; k++) s += (values[k] - m[i]) * (values[k] - m[i]);
+      return Math.sqrt(s / p);
+    });
+  }
+  function alma(values, p, off, sigma) {
+    const m = off * (p - 1), sg = p / sigma, w = [];
+    let ws = 0;
+    for (let i = 0; i < p; i++) { w[i] = Math.exp(-((i - m) * (i - m)) / (2 * sg * sg)); ws += w[i]; }
+    return values.map((x, t) => {
+      if (t < p - 1) return null;
+      let s = 0;
+      for (let i = 0; i < p; i++) { const v = values[t - p + 1 + i]; if (v == null) return null; s += w[i] * v; }
+      return s / ws;
+    });
+  }
+  function mcginley(values, p) {
+    const e = I().ema(values, p), out = nulls(values.length);
+    let prev = null;
+    for (let i = 0; i < values.length; i++) {
+      const v = values[i];
+      if (v == null) continue;
+      if (prev == null) { if (e[i] != null) prev = e[i]; else continue; }
+      else prev = prev + (v - prev) / (p * Math.pow(v / prev, 4));
+      out[i] = prev;
+    }
+    return out;
+  }
+  const swma = (v) => v.map((x, i) => (i >= 3 && x != null && v[i - 1] != null && v[i - 2] != null && v[i - 3] != null ? (v[i - 3] + 2 * v[i - 2] + 2 * v[i - 1] + x) / 6 : null));
+  function percentRank(values, p) { // % số giá trị trong p nến trước nhỏ hơn giá trị hiện tại
+    return values.map((x, i) => {
+      if (x == null || i < p) return null;
+      let c = 0;
+      for (let k = i - p; k < i; k++) { if (values[k] == null) return null; if (values[k] < x) c++; }
+      return (100 * c) / p;
+    });
+  }
+  function streaks(close) {
+    const out = [0];
+    for (let i = 1; i < close.length; i++) {
+      const d = close[i] - close[i - 1], prev = out[i - 1];
+      out[i] = d > 0 ? (prev > 0 ? prev + 1 : 1) : d < 0 ? (prev < 0 ? prev - 1 : -1) : 0;
+    }
+    return out;
+  }
+  const hl2 = (c) => c.high.map((h, i) => (h + c.low[i]) / 2);
+  const hlc3 = (c) => c.high.map((h, i) => (h + c.low[i] + c.close[i]) / 3);
+  function oscPct(a, b) { return zip(a, b, (x, y) => (y ? (100 * (x - y)) / y : null)); }
+
+  const MORE = [
+    maStudy('smma', 'Trung bình làm mượt (SMMA / RMA)', 'SMMA', rma, 7, 'smoothed moving average wilder rma'),
+    maStudy('lsma', 'Trung bình bình phương nhỏ nhất (LSMA)', 'LSMA', linregValue, 25, 'least squares moving average linear regression curve hoi quy'),
+    maStudy('mcginley', 'Đường McGinley Dynamic', 'McGinley', mcginley, 14, 'mcginley dynamic'),
+    {
+      id: 'alma', name: 'Trung bình Arnaud Legoux (ALMA)', short: 'ALMA', cat: 'ma', overlay: true, desc: 'arnaud legoux moving average',
+      params: [len(9), num('off', 'Độ lệch (offset)', 0.85, 0, 1, 0.01), num('sigma', 'Sigma', 6, 0.1, 50, 0.1), src()],
+      plots: [line('v', 'ALMA', PALETTE[3])],
+      calc: (c, p) => ({ v: alma(source(c, p.src), p.len, p.off, p.sigma) }),
+    },
+    {
+      id: 'alligator', name: 'Cá sấu Williams (Alligator)', short: 'Alligator', cat: 'ma', overlay: true, desc: 'williams alligator ca sau jaw teeth lips',
+      params: [num('jaw', 'Hàm (độ dài)', 13, 1, 200), num('teeth', 'Răng (độ dài)', 8, 1, 200), num('lips', 'Môi (độ dài)', 5, 1, 200),
+        num('jawOff', 'Dịch hàm', 8, 0, 50), num('teethOff', 'Dịch răng', 5, 0, 50), num('lipsOff', 'Dịch môi', 3, 0, 50)],
+      plots: [line('jaw', 'Hàm', '#2962ff'), line('teeth', 'Răng', '#e91e63'), line('lips', 'Môi', '#66bb6a')],
+      calc: (c, p) => { const m = hl2(c); return { jaw: shift(rma(m, p.jaw), p.jawOff), teeth: shift(rma(m, p.teeth), p.teethOff), lips: shift(rma(m, p.lips), p.lipsOff) }; },
+    },
+    {
+      id: 'tsi', name: 'Chỉ số sức mạnh thực (TSI)', short: 'TSI', cat: 'osc', desc: 'true strength index',
+      params: [num('long', 'Độ dài dài', 25, 1, 200), num('short', 'Độ dài ngắn', 13, 1, 200), num('signal', 'Tín hiệu', 13, 1, 200), src()],
+      plots: [line('v', 'TSI', '#2962ff'), line('signal', 'Tín hiệu', '#e91e63')], levels: [0],
+      calc: (c, p) => {
+        const pc = diff(source(c, p.src));
+        const ds = I().ema(I().ema(pc, p.long), p.short), da = I().ema(I().ema(pc.map((x) => (x == null ? null : Math.abs(x))), p.long), p.short);
+        const v = zip(ds, da, (a, b) => (b ? (100 * a) / b : null));
+        return { v: v, signal: I().ema(v, p.signal) };
+      },
+    },
+    {
+      id: 'cmo', name: 'Dao động động lượng Chande (CMO)', short: 'CMO', cat: 'osc', desc: 'chande momentum oscillator',
+      params: [len(9), src()], plots: [line('v', 'CMO', '#2962ff')], levels: [50, 0, -50],
+      calc: (c, p) => {
+        const d = diff(source(c, p.src)), up = sumN(d.map((x) => (x == null ? null : Math.max(x, 0))), p.len), dn = sumN(d.map((x) => (x == null ? null : Math.max(-x, 0))), p.len);
+        return { v: zip(up, dn, (a, b) => (a + b ? (100 * (a - b)) / (a + b) : 0)) };
+      },
+    },
+    {
+      id: 'ppo', name: 'Dao động giá theo % (PPO)', short: 'PPO', cat: 'osc', desc: 'percentage price oscillator',
+      params: [num('fast', 'Nhanh', 12, 1, 200), num('slow', 'Chậm', 26, 1, 400), num('signal', 'Tín hiệu', 9, 1, 200), src()],
+      plots: [bar('hist', 'Hist', '#26a69a', '#ef5350'), line('v', 'PPO', '#2962ff'), line('signal', 'Tín hiệu', '#ff6d00')], levels: [0],
+      calc: (c, p) => { const x = source(c, p.src), v = oscPct(I().ema(x, p.fast), I().ema(x, p.slow)), sg = I().ema(v, p.signal); return { v: v, signal: sg, hist: zip(v, sg, (a, b) => a - b) }; },
+    },
+    {
+      id: 'dpo', name: 'Dao động giá bỏ xu hướng (DPO)', short: 'DPO', cat: 'osc', desc: 'detrended price oscillator',
+      params: [len(21), src()], plots: [line('v', 'DPO', '#43a047')], levels: [0],
+      calc: (c, p) => { const x = source(c, p.src), m = I().smaSkip(x, p.len), back = Math.floor(p.len / 2) + 1; return { v: x.map((v, i) => (i >= back && m[i - back] != null ? v - m[i - back] : null)) }; },
+    },
+    {
+      id: 'kst', name: 'Know Sure Thing (KST)', short: 'KST', cat: 'osc', desc: 'know sure thing pring',
+      params: [num('r1', 'ROC 1', 10, 1, 200), num('r2', 'ROC 2', 15, 1, 200), num('r3', 'ROC 3', 20, 1, 200), num('r4', 'ROC 4', 30, 1, 300),
+        num('s1', 'Làm mượt 1', 10, 1, 100), num('s2', 'Làm mượt 2', 10, 1, 100), num('s3', 'Làm mượt 3', 10, 1, 100), num('s4', 'Làm mượt 4', 15, 1, 100), num('signal', 'Tín hiệu', 9, 1, 100)],
+      plots: [line('v', 'KST', '#089981'), line('signal', 'Tín hiệu', '#f23645')], levels: [0],
+      calc: (c, p) => {
+        const r = (n, s) => I().smaSkip(I().roc(c.close, n), s);
+        const a = r(p.r1, p.s1), b = r(p.r2, p.s2), d = r(p.r3, p.s3), e = r(p.r4, p.s4);
+        const v = a.map((x, i) => (x != null && b[i] != null && d[i] != null && e[i] != null ? x + 2 * b[i] + 3 * d[i] + 4 * e[i] : null));
+        return { v: v, signal: I().smaSkip(v, p.signal) };
+      },
+    },
+    {
+      id: 'coppock', name: 'Đường Coppock', short: 'Coppock', cat: 'osc', desc: 'coppock curve',
+      params: [num('wma', 'Độ dài WMA', 10, 1, 200), num('long', 'ROC dài', 14, 1, 200), num('short', 'ROC ngắn', 11, 1, 200)],
+      plots: [line('v', 'Coppock', '#2962ff')], levels: [0],
+      calc: (c, p) => ({ v: I().wma(zip(I().roc(c.close, p.long), I().roc(c.close, p.short), (a, b) => a + b), p.wma) }),
+    },
+    {
+      id: 'rvgi', name: 'Chỉ số sức sống tương đối (RVGI)', short: 'RVGI', cat: 'osc', desc: 'relative vigor index',
+      params: [len(10)], plots: [line('v', 'RVGI', '#089981'), line('signal', 'Tín hiệu', '#f23645')], levels: [0],
+      calc: (c, p) => {
+        const num0 = sumN(swma(c.close.map((x, i) => x - c.open[i])), p.len), den = sumN(swma(c.high.map((x, i) => x - c.low[i])), p.len);
+        const v = zip(num0, den, (a, b) => (b ? a / b : 0));
+        return { v: v, signal: swma(v) };
+      },
+    },
+    {
+      id: 'crsi', name: 'RSI Connors (CRSI)', short: 'CRSI', cat: 'osc', desc: 'connors rsi',
+      params: [num('rsi', 'Độ dài RSI', 3, 1, 100), num('streak', 'Độ dài RSI chuỗi tăng / giảm', 2, 1, 100), num('rank', 'Độ dài xếp hạng ROC', 100, 2, 500)],
+      plots: [line('v', 'CRSI', '#2962ff')], levels: [70, 50, 30], band: [30, 70], min: 0, max: 100,
+      calc: (c, p) => {
+        const a = I().rsi(c.close, p.rsi), b = I().rsi(streaks(c.close), p.streak), r = percentRank(I().roc(c.close, 1), p.rank);
+        return { v: a.map((x, i) => (x != null && b[i] != null && r[i] != null ? (x + b[i] + r[i]) / 3 : null)) };
+      },
+    },
+    {
+      id: 'bbpower', name: 'Sức mạnh bò / gấu (Bull Bear Power)', short: 'BBPower', cat: 'osc', desc: 'bull bear power elder',
+      params: [len(13)], plots: [bar('v', 'BBPower', '#26a69a', '#ef5350')], levels: [0],
+      calc: (c, p) => { const e = I().ema(c.close, p.len); return { v: e.map((m, i) => (m == null ? null : c.high[i] - m + (c.low[i] - m))) }; },
+    },
+    {
+      id: 'chop', name: 'Chỉ số đi ngang (Choppiness)', short: 'CHOP', cat: 'vol', desc: 'choppiness index',
+      params: [len(14)], plots: [line('v', 'CHOP', '#2962ff')], levels: [61.8, 38.2], band: [38.2, 61.8], min: 0, max: 100,
+      calc: (c, p) => {
+        const tr = c.close.map((x, i) => (i ? Math.max(c.high[i], c.close[i - 1]) - Math.min(c.low[i], c.close[i - 1]) : c.high[0] - c.low[0])), s = sumN(tr, p.len), hh = I().highest(c.high, p.len), ll = I().lowest(c.low, p.len);
+        return { v: s.map((x, i) => (x != null && hh[i] > ll[i] ? (100 * Math.log10(x / (hh[i] - ll[i]))) / Math.log10(p.len) : null)) };
+      },
+    },
+    {
+      id: 'bop', name: 'Cân bằng lực (Balance of Power)', short: 'BOP', cat: 'osc', desc: 'balance of power',
+      params: [num('ma', 'MA của BOP (0 = tắt)', 0, 0, 200)], plots: [line('v', 'BOP', '#e91e63'), line('ma', 'MA', '#2962ff')], levels: [0],
+      calc: (c, p) => { const v = c.close.map((x, i) => (c.high[i] > c.low[i] ? (x - c.open[i]) / (c.high[i] - c.low[i]) : 0)); return { v: v, ma: p.ma > 0 ? I().sma(v, p.ma) : nulls(v.length) }; },
+    },
+    {
+      id: 'efi', name: 'Chỉ số lực Elder (EFI)', short: 'EFI', cat: 'volume', desc: 'elder force index',
+      params: [len(13)], plots: [line('v', 'EFI', '#f23645')], levels: [0],
+      calc: (c, p) => ({ v: I().ema(diff(c.close).map((d, i) => (d == null ? null : d * c.volume[i])), p.len) }),
+    },
+    {
+      id: 'eom', name: 'Độ dễ di chuyển (Ease of Movement)', short: 'EOM', cat: 'volume', desc: 'ease of movement',
+      params: [len(14), num('div', 'Hệ số chia', 10000, 1, 1e9)], plots: [line('v', 'EOM', '#43a047')], levels: [0],
+      calc: (c, p) => { const m = diff(hl2(c)); return { v: I().smaSkip(m.map((d, i) => (d == null || !c.volume[i] ? null : (p.div * d * (c.high[i] - c.low[i])) / c.volume[i])), p.len) }; },
+    },
+    {
+      id: 'chaikinosc', name: 'Dao động Chaikin', short: 'Chaikin Osc', cat: 'volume', desc: 'chaikin oscillator',
+      params: [num('fast', 'Nhanh', 3, 1, 100), num('slow', 'Chậm', 10, 1, 200)], plots: [line('v', 'Chaikin Osc', '#ec407a')], levels: [0],
+      calc: (c, p) => { const a = I().adl(c.high, c.low, c.close, c.volume); return { v: zip(I().ema(a, p.fast), I().ema(a, p.slow), (x, y) => x - y) }; },
+    },
+    {
+      id: 'klinger', name: 'Dao động Klinger', short: 'Klinger', cat: 'volume', desc: 'klinger oscillator kvo',
+      params: [num('fast', 'Nhanh', 34, 1, 200), num('slow', 'Chậm', 55, 1, 300), num('signal', 'Tín hiệu', 13, 1, 100)],
+      plots: [line('v', 'Klinger', '#2962ff'), line('signal', 'Tín hiệu', '#43a047')], levels: [0],
+      calc: (c, p) => {
+        const m = diff(hlc3(c)), sv = m.map((d, i) => (d == null ? null : d >= 0 ? c.volume[i] : -c.volume[i]));
+        const v = zip(I().ema(sv, p.fast), I().ema(sv, p.slow), (a, b) => a - b);
+        return { v: v, signal: I().ema(v, p.signal) };
+      },
+    },
+    {
+      id: 'volosc', name: 'Dao động khối lượng (%)', short: 'Vol Osc', cat: 'volume', desc: 'volume oscillator pvo',
+      params: [num('fast', 'Ngắn', 5, 1, 200), num('slow', 'Dài', 10, 1, 400)], plots: [line('v', 'Vol Osc %', '#2962ff')], levels: [0],
+      calc: (c, p) => ({ v: oscPct(I().ema(c.volume, p.fast), I().ema(c.volume, p.slow)) }),
+    },
+    {
+      id: 'massidx', name: 'Chỉ số khối (Mass Index)', short: 'Mass', cat: 'vol', desc: 'mass index',
+      params: [len(10)], plots: [line('v', 'Mass', '#2962ff')], levels: [27, 26.5],
+      calc: (c, p) => { const span = c.high.map((h, i) => h - c.low[i]), e1 = I().ema(span, 9), e2 = I().ema(e1, 9); return { v: sumN(zip(e1, e2, (a, b) => (b ? a / b : null)), p.len) }; },
+    },
+    {
+      id: 'ulcer', name: 'Chỉ số Ulcer', short: 'Ulcer', cat: 'vol', desc: 'ulcer index drawdown sut giam',
+      params: [len(14), src()], plots: [line('v', 'Ulcer', '#2962ff')],
+      calc: (c, p) => {
+        const x = source(c, p.src), hh = I().highest(x, p.len), dd = x.map((v, i) => (hh[i] ? (100 * (v - hh[i])) / hh[i] : null));
+        return { v: I().smaSkip(dd.map((d) => (d == null ? null : d * d)), p.len).map((q) => (q == null ? null : Math.sqrt(q))) };
+      },
+    },
+    {
+      id: 'stdev', name: 'Độ lệch chuẩn', short: 'StdDev', cat: 'vol', desc: 'standard deviation do lech chuan',
+      params: [len(20), src()], plots: [line('v', 'StdDev', '#2962ff')],
+      calc: (c, p) => ({ v: stdevN(source(c, p.src), p.len) }),
+    },
+    {
+      id: 'adr', name: 'Biên độ trung bình mỗi nến (ADR)', short: 'ADR', cat: 'vol', desc: 'average day range bien do',
+      params: [len(14)], plots: [line('v', 'ADR', '#2962ff')],
+      calc: (c, p) => ({ v: I().sma(c.high.map((h, i) => h - c.low[i]), p.len) }),
+    },
+  ];
+  LIST.push.apply(LIST, MORE);
+
   const BY_ID = {};
   LIST.forEach((s) => { BY_ID[s.id] = s; });
 
