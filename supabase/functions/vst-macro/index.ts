@@ -10,6 +10,8 @@
 //   src=wb&ind=NE.EXP.GNFS.CD&c=VNM;USA&n=15   World Bank (năm)
 //   src=vcb                         bảng tỷ giá Vietcombank (XML)
 //   src=ecb&from=YYYY-MM-DD         tỷ giá tham chiếu ECB qua Frankfurter (tính DXY)
+//   src=pink                        giá hàng hóa theo tháng của World Bank (Pink Sheet, file Excel → JSON gọn, pink.ts)
+//   src=usda                        cước tàu chở ngũ cốc rời Mỹ → Nhật theo tháng (USDA, bộ số liệu mở "Vessel Rates")
 //   src=rss&u=<url>                 RSS tin vĩ mô (chỉ các tên miền trong RSS_HOSTS)
 //   src=vnlist                      danh sách file "Biểu số liệu" tháng của Tổng cục Thống kê (nso.gov.vn, WordPress media)
 //   src=vnfile&u=<url>&post=<id>    (chỉ quản trị viên) đọc 1 file biểu + lời văn báo cáo → ghi bảng vn_macro qua RPC
@@ -21,10 +23,12 @@
 //     mấy hàm của kho; không có trong code và không phải khóa service_role.
 // GET ?health=1 (không cần đăng nhập): chỉ báo từng nguồn có gọi được không (không trả số liệu).
 // GET ?vncheck=1[&u=<url biểu>] (không cần đăng nhập): đọc thử file biểu mới nhất, chỉ báo kỳ + số dòng đọc được;
+//     ?pinkcheck=1: đọc thử file Pink Sheet, chỉ báo kỳ, cột đọc được / không đọc được (không trả giá).
 //     ?vncheck=list: danh sách file biểu tháng (địa chỉ công khai); &dump=titles|<tên sheet>: ghi vào log các dòng đầu để gỡ lỗi bố cục.
 //
 // Chỉ người dùng đăng nhập + `active` (như vst-ticks). Không dùng khóa bí mật. ALLOWED_ORIGINS (tùy chọn) thêm origin được phép.
 import { BIS_MIRROR, fetchParams, mirrorToBis, nextIn, pendingVn, plan, points, reject, slim, spanFrom, type Params, type VnFile } from './store.ts';
+import { parsePink, pinkUrl, PINK_FILE, PINK_PAGE, type Pink, type PinkCell } from './pink.ts';
 import { fillMerges, filePeriod, htmlText, NSO_HOST, parseReportText, parseWorkbook, pickFiles, type Cell, type Row } from './vn.ts';
 
 const DEFAULT_ORIGINS = [
@@ -35,7 +39,7 @@ const TIMEOUT_MS = 15_000;
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
 const TTL: Record<string, number> = {
   ff: 20 * 60_000, fred: 3 * 3600_000, bis: 12 * 3600_000, imf: 12 * 3600_000, wb: 12 * 3600_000,
-  vcb: 20 * 60_000, ecb: 3 * 3600_000, rss: 10 * 60_000,
+  vcb: 20 * 60_000, ecb: 3 * 3600_000, rss: 10 * 60_000, pink: 12 * 3600_000, usda: 12 * 3600_000,
 };
 const RSS_HOSTS = [
   'feeds.bloomberg.com', 'news.google.com', 'www.investing.com', 'www.cnbc.com', 'search.cnbc.com',
@@ -50,6 +54,7 @@ const HEADER_SETS: Record<string, string>[] = [
 
 const cache = new Map<string, { at: number; body: string; type: string }>();
 const authCache = new Map<string, { until: number; role: string }>();
+let pinkSeen: { at: number; body: string } | null = null;
 let health: { at: number; body: string } | null = null;
 
 function origins(): string[] {
@@ -178,6 +183,13 @@ export function upstream(p: URLSearchParams): { url: string; type: string } | nu
     if (!reDate.test(from)) return null;
     return { url: 'https://api.frankfurter.dev/v1/' + from + '..?base=USD&symbols=EUR,JPY,GBP,CAD,SEK,CHF', type: 'application/json; charset=utf-8' };
   }
+  if (src === 'pink') return { url: PINK_PAGE, type: 'application/json; charset=utf-8' };
+  if (src === 'usda') {
+    return {
+      url: 'https://agtransport.usda.gov/resource/ehs5-yac3.json?$select=date,gulf_to_japan,pnw_to_japan&$order=date&$limit=1000',
+      type: 'application/json; charset=utf-8',
+    };
+  }
   if (src === 'rss') {
     const u = p.get('u') || '';
     let parsed: URL;
@@ -188,12 +200,52 @@ export function upstream(p: URLSearchParams): { url: string; type: string } | nu
   return null;
 }
 
+// File giá hàng hóa tháng của World Bank: tìm địa chỉ file mới nhất trên trang → tải → đọc sheet "Monthly Prices". 12 năm gần nhất.
+async function readPink(): Promise<Pink> {
+  let url = '';
+  try {
+    const page = await fetchText(PINK_PAGE, { headers: HEADER_SETS[0] });
+    if (page.ok) url = pinkUrl(page.text);
+  } catch (e) {
+    console.log('vst-macro pink page', String(e).slice(0, 160));
+  }
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 40_000);
+  let buf: Uint8Array;
+  try {
+    const r = await fetch(url || PINK_FILE, { headers: HEADER_SETS[0], signal: ctrl.signal });
+    if (!r.ok) throw new Error('pink_file_' + r.status);
+    buf = new Uint8Array(await r.arrayBuffer());
+  } finally {
+    clearTimeout(timer);
+  }
+  if (buf.length > 8_000_000) throw new Error('pink_too_large');
+  const XLSX = await import('npm:xlsx@0.18.5');
+  const wb = XLSX.read(buf, { type: 'array', dense: false });
+  const name = wb.SheetNames.find((x: string) => /monthly prices/i.test(x));
+  if (!name) throw new Error('pink_no_sheet');
+  const res = parsePink(XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true, defval: null, blankrows: true }) as PinkCell[][],
+    new Date().getUTCFullYear() - 12);
+  if (!res) throw new Error('pink_layout');
+  if (res.miss.length) console.log('vst-macro pink thiếu cột', res.miss.join(','));
+  return res;
+}
+
 // Hỏi thẳng nguồn (thử vài bộ tiêu đề), làm gọn và đếm số điểm đọc được. Lỗi → fail là lý do ngắn.
 async function askSource(p: URLSearchParams): Promise<{ status: number; fail: string; body: string; type: string; n: number }> {
   const src = p.get('src') || '';
   const up = upstream(p);
   if (!up) return { status: 400, fail: 'bad_request', body: '', type: '', n: 0 };
   const params = Object.fromEntries(p) as Params;
+  if (src === 'pink') {
+    try {
+      const body = JSON.stringify(await readPink());
+      return { status: 200, fail: '', body, type: up.type, n: points(src, params, body) };
+    } catch (e) {
+      console.log('vst-macro pink', String(e).slice(0, 200));
+      return { status: 502, fail: String((e as Error).message || e).slice(0, 80), body: '', type: '', n: 0 };
+    }
+  }
   let res: { ok: boolean; status: number; text: string } | null = null;
   let fail = 'unreachable';
   let slow = 0;
@@ -467,6 +519,7 @@ async function runHealth(): Promise<string> {
     wb: 'src=wb&ind=NE.EXP.GNFS.CD&c=VNM&n=3',
     vcb: 'src=vcb',
     ecb: 'src=ecb&from=' + y + '-01-02',
+    usda: 'src=usda',
     rss: 'src=rss&u=' + encodeURIComponent('https://feeds.bloomberg.com/economics/news.rss'),
   };
   const out: Record<string, unknown> = {};
@@ -501,6 +554,15 @@ if (typeof Deno !== 'undefined' && typeof Deno.serve === 'function') {
     }
     if (req.method !== 'GET') return reply(req, 405, JSON.stringify({ error: 'method' }));
     if (p.get('health') === '1') return reply(req, 200, await runHealth());
+    if (p.get('pinkcheck') === '1') {
+      try {
+        if (!pinkSeen || Date.now() - pinkSeen.at > 30 * 60_000) {
+          const r = await readPink();
+          pinkSeen = { at: Date.now(), body: JSON.stringify({ at: r.at, from: r.from, to: r.to, cols: Object.keys(r.s), miss: r.miss }) };
+        }
+        return reply(req, 200, pinkSeen.body);
+      } catch (e) { return reply(req, 502, JSON.stringify({ error: String(e).slice(0, 160) })); }
+    }
     if (p.get('vncheck')) {
       try { return reply(req, 200, p.get('vncheck') === 'list' ? await listVnFiles() : await vnCheck(p)); } catch (e) { return reply(req, 502, JSON.stringify({ error: String(e).slice(0, 160) })); }
     }

@@ -924,7 +924,7 @@ create extension if not exists pg_net with schema extensions;
 
 create table if not exists public.macro_store (
   key         text primary key check (length(key) between 3 and 600),
-  src         text not null check (src in ('ff', 'fred', 'bis', 'imf', 'wb', 'vcb', 'ecb', 'rss', 'vn')),
+  src         text not null check (src in ('ff', 'fred', 'bis', 'imf', 'wb', 'vcb', 'ecb', 'rss', 'vn', 'pink', 'usda')),
   params      jsonb not null default '{}',
   body        text check (length(body) <= 1500000),
   type        text,
@@ -937,6 +937,11 @@ create table if not exists public.macro_store (
   seed        boolean not null default false,      -- dòng trang luôn cần; dòng khác thôi lấy sau 60 ngày không ai mở
   wanted_at   timestamptz not null default now()
 );
+
+-- Bảng tạo trước 26/12/2026 chưa có nguồn giá hàng hóa ('pink' World Bank, 'usda' cước tàu hàng rời) → thay điều kiện cũ.
+alter table public.macro_store drop constraint if exists macro_store_src_check;
+alter table public.macro_store add constraint macro_store_src_check
+  check (src in ('ff', 'fred', 'bis', 'imf', 'wb', 'vcb', 'ecb', 'rss', 'vn', 'pink', 'usda'));
 
 comment on table public.macro_store is 'Bản mới nhất của từng nguồn số liệu Vĩ mô, hàm vst-macro tự cập nhật theo lịch (nguồn công khai).';
 
@@ -994,7 +999,7 @@ begin
   if not public.has_page('macro') then
     raise exception 'Không có quyền.' using errcode = '42501';
   end if;
-  if p_src not in ('ff', 'fred', 'bis', 'imf', 'wb', 'vcb', 'ecb', 'rss') or jsonb_typeof(p_params) <> 'object'
+  if p_src not in ('ff', 'fred', 'bis', 'imf', 'wb', 'vcb', 'ecb', 'rss', 'pink', 'usda') or jsonb_typeof(p_params) <> 'object'
      or length(p_params::text) > 800 then
     raise exception 'Dữ liệu không hợp lệ.' using errcode = '22023';
   end if;
@@ -1178,6 +1183,8 @@ from (values
   ('vcb', '{}'::jsonb),
   ('ecb', '{}'::jsonb),
   ('vn', '{}'::jsonb),
+  ('pink', '{}'::jsonb),
+  ('usda', '{}'::jsonb),
   ('fred', '{"id":"DGS10"}'::jsonb),
   ('fred', '{"id":"DCOILBRENTEU"}'::jsonb),
   ('fred', '{"id":"CPIAUCNS"}'::jsonb),
@@ -1192,6 +1199,11 @@ from (values
   ('fred', '{"id":"A191RL1Q225SBEA"}'::jsonb),
   ('fred', '{"id":"ICSA"}'::jsonb),
   ('fred', '{"id":"DFEDTARU"}'::jsonb),
+  ('fred', '{"id":"DCOILWTICO"}'::jsonb),
+  ('fred', '{"id":"DJFUELUSGULF"}'::jsonb),
+  ('fred', '{"id":"DDFUELUSGULF"}'::jsonb),
+  ('fred', '{"id":"DHHNGSP"}'::jsonb),
+  ('fred', '{"id":"PCU483111483111"}'::jsonb),
   ('bis', '{"areas":"US CN XM JP KR GB IN AU CA CH NZ"}'::jsonb),
   ('imf', '{"ind":"NGDP_RPCH","c":"USA,CHN,EURO,JPN,KOR,GBR,IND,VNM,AUS,CAN,CHE,NZL"}'::jsonb),
   ('imf', '{"ind":"PCPIPCH","c":"USA,CHN,EURO,JPN,KOR,GBR,IND,VNM,AUS,CAN,CHE,NZL"}'::jsonb),

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>Xem thử trang Vĩ mô (kho giả, không đăng nhập) · ThảoChi Stock</title>
-  <!-- Chạy macro.html thật với kho macro_store giả (tests/macro-sample.js, số bịa): ?w=390&theme=light&h=vn. Sau 6 giây kho giả có 2 tin mới và tỷ giá mới,
+  <!-- Chạy macro.html thật với kho macro_store giả (tests/macro-sample.js, số bịa): ?w=390&theme=light&h=vn (h=cmd: khối Hàng hóa). Sau 6 giây kho giả có 2 tin mới và tỷ giá mới,
        trang tự hỏi kho (5 giây một lần ở đây) và cập nhật tại chỗ. ?net=off: máy chủ không trả lời, chỉ còn bản đã lưu trên máy.
        Góc dưới ghi số mili giây từ lúc trang chạy tới khi từng khối có số. Dùng khóa localStorage riêng, không đụng bản lưu của trang thật. -->
   <style>html, body { margin: 0; height: 100%; background: #333; } iframe { display: block; width: 100%; height: 100%; border: 0; margin: 0 auto; background: #000; }
@@ -28,12 +28,12 @@
       if (qs.get('theme')) setTimeout(function () { d.documentElement.dataset.theme = qs.get('theme'); }, 500);
       setInterval(function () { document.getElementById('t').textContent = (f.contentWindow.macroTimes || []).join('\n'); }, 200);
       function stub(o) {
-        const KEYS = ['vst.macro.cache.v2', 'vst.macro.vn.v1', 'vst.macro.gold.v1', 'vst.macro.view'], P = 'xemthu.';
+        const KEYS = ['vst.macro.cache.v2', 'vst.macro.vn.v1', 'vst.macro.gold.v1', 'vst.macro.view', 'vst.macro.cmd.v1', 'vst.macro.cmdgold.v1'], P = 'xemthu.';
         const get = Storage.prototype.getItem, put = Storage.prototype.setItem;
         Storage.prototype.getItem = function (k) { return get.call(this, KEYS.indexOf(k) >= 0 ? P + k : k); };
         Storage.prototype.setItem = function (k, v) { put.call(this, KEYS.indexOf(k) >= 0 ? P + k : k, v); };
         const sm = macroSample(VST);
-        VST.config.macro.pullMs = 5000;
+        VST.config.macro.pullMs = 5000; VST.config.macro.commodities = true;
         localStorage.setItem('vst.macro.view', o.h);
         VST.auth.client = { auth: { getSession: async function () { return { data: { session: null } }; } }, rpc: async function (n, a) {
           await new Promise(function (r) { setTimeout(r, 250); });
@@ -49,7 +49,7 @@
         // Trình duyệt tự động hay báo trang đang ẩn (trang ẩn thì không hỏi kho): coi như đang mở.
         const hid = document.hidden;
         Object.defineProperty(document, 'hidden', { configurable: true, get: function () { return false; } });
-        const t0 = performance.now(), seen = {}, has = { 'ô chỉ số': ['mc-quotes', /26\.3/], 'lịch': ['mc-cal-list', /CPI/], 'tin': ['mc-news-list', /Fed/], 'bảng': ['mc-tb', /%/], 'Việt Nam': ['vn-tiles', /3,/] };
+        const t0 = performance.now(), seen = {}, has = { 'ô chỉ số': ['mc-quotes', /26\.3/], 'lịch': ['mc-cal-list', /CPI/], 'tin': ['mc-news-list', /Fed/], 'bảng': ['mc-tb', /%/], 'Việt Nam': ['vn-tiles', /3,/], 'hàng hóa': ['cmd-body', /USD/] };
         window.macroTimes = hid ? ['(trình duyệt báo trang đang ẩn)'] : [];
         (function look() {
           Object.keys(has).forEach(function (n) { const e = document.getElementById(has[n][0]); if (!seen[n] && e && has[n][1].test(e.textContent)) { seen[n] = 1; macroTimes.push(n + ': ' + Math.round(performance.now() - t0) + ' ms'); } });

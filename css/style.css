@@ -4035,8 +4035,61 @@ span.sg-sell { color: var(--down); border: 1px solid var(--down); }
 /* Phạm vi Thế giới / Việt Nam (js/macro-vn-page.js) */
 .mc-view { grid-column: 1 / -1; justify-self: start; }
 .mc-view button { min-height: 36px; padding: 0 14px; }
-.mc[data-view="world"] > .vn-sec { display: none; }
+.mc[data-view="world"] > :is(.vn-sec, .cmd-sec) { display: none; }
 .mc[data-view="vn"] > :not(.vn-sec):not(.mc-view) { display: none; }
+.mc[data-view="cmd"] > :not(.cmd-sec):not(.mc-view) { display: none; }
+/* Khối Hàng hóa (js/commodity-page.js): bảng cuộn trong khung, từ 1000px có khung chi tiết đứng cạnh (body.fitpage). */
+.cmd-list { min-width: 0; }
+.cmd-line { min-height: 1.5em; margin: 0 0 var(--sp-2); font-size: var(--fs-sm); line-height: 1.5; color: var(--text-dim); }
+.cmd-line b { color: var(--text); font-weight: 600; }
+.cmd-groups { max-width: 100%; margin-bottom: var(--sp-2); overflow-x: auto; }
+.cmd-groups button { min-height: 36px; white-space: nowrap; }
+.cmd-scroll { max-height: 70vh; overflow: auto; overscroll-behavior: contain; }
+.cmd-tb { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.cmd-tb :is(th, td) { padding: 6px var(--sp-2); border-bottom: 1px solid var(--border); text-align: left; font-weight: 400; vertical-align: middle; }
+.cmd-tb .num { text-align: right; white-space: nowrap; }
+.cmd-tb thead th { position: sticky; top: 0; z-index: 2; font-size: var(--fs-xs); font-weight: 600; color: var(--text-dim); background: var(--bg-panel); white-space: nowrap; }
+.cmd-g th { padding-top: var(--sp-3); font-size: var(--fs-xs); font-weight: 600; color: var(--text-dim); }
+.cmd-row { cursor: pointer; }
+.cmd-row:hover { background: var(--row-hover); }
+.cmd-row.on { background: var(--accent-soft); }
+.cmd-row:focus-visible { outline: none; box-shadow: var(--ring); }
+.cmd-n { display: block; font-weight: 600; }
+.cmd-p { display: block; font-size: 11px; color: var(--text-dim); }
+.cmd-p.old { color: var(--ref); }
+.cmd-v { font-weight: 600; }
+.cmd-tb .up { color: var(--up); } .cmd-tb .down { color: var(--down); }
+.cmd-line .up { color: var(--up); } .cmd-line .down { color: var(--down); }
+.cmd-w { display: none; }
+.cmd-spark { display: block; width: 90px; height: 24px; }
+.cmd-spark path { fill: none; stroke: var(--accent); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.cmd-rel { display: block; font-size: 12px; line-height: 1.45; }
+.cmd-sym { font-weight: 600; color: var(--accent); }
+.cmd-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px var(--sp-3); margin: var(--sp-2) 0; font-size: var(--fs-sm); line-height: 1.45; }
+.cmd-facts dt { color: var(--text-dim); }
+.cmd-facts dd { margin: 0; }
+.cmd-h3 { margin: var(--sp-3) 0 0; font-size: var(--fs-sm); }
+.cmd-missing { font-size: 12px; }
+.cmd-missing a { color: var(--accent); }
+@media (max-width: 999px) {
+  .cmd-detail > :not(.cmd-h3):not(.cmd-missing) { display: none; }
+  .cmd-h3 { margin-top: 0; }
+  .cmd-tb :is(th, td) { padding-left: 5px; padding-right: 5px; }
+}
+@media (min-width: 600px) { .cmd-tb td.cmd-w:last-child, .cmd-tb th.cmd-w:last-child { display: table-cell; } }
+@media (min-width: 1000px) {
+  .mc[data-view="cmd"] { grid-template-columns: minmax(0, 1fr) minmax(340px, 400px); }
+  .cmd-detail { max-height: 80vh; overflow-y: auto; }
+}
+@media (min-width: 1240px) { .cmd-w { display: table-cell; } }
+@media (min-width: 1000px) and (min-height: 560px) {
+  body.fitpage .mc[data-view="cmd"] { grid-template-rows: auto minmax(0, 1fr); align-items: stretch; }
+  body.fitpage .cmd-list { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  body.fitpage .cmd-list > * { flex: none; }
+  body.fitpage .cmd-list > .cmd-scroll { flex: 1 1 auto; min-height: 0; max-height: none; }
+  body.fitpage .cmd-detail { min-height: 0; max-height: none; overscroll-behavior: contain; }
+}
+@media (min-width: 1500px) { .mc[data-view="cmd"] { grid-template-columns: minmax(0, 1fr) 500px; } }
 .vn-status { margin: 0 0 8px; }
 .vn-status.down { color: var(--down); }
 .vn-tiles .mc-q-sub { line-height: 1.35; }

@@ -563,6 +563,9 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     World Bank, Frankfurter) hoặc proxy công khai, nguồn lỗi mà còn bản cũ thì dùng bản cũ. Các dòng trang luôn cần: `VST.macro.storeSeeds(cfg)`, ghi sẵn trong mục 11b `supabase/schema.sql` (kiểm thử so hai bên).
     Kiểm thử: `node tests/macro.test.js`, `node tests/macro-store.test.js`, `node tests/macro-page.test.js` (trang thật với kho giả `tests/macro-sample.js`); xem thử không cần đăng nhập: `tests/macro-preview.html`
     (`?w=390&theme=light&h=vn&net=off`, góc dưới ghi mili giây từng khối có số).
+    Khối **Hàng hóa** (nút thứ ba của `#mc-view`, `macro.html#hang-hoa`, bật bằng `VST.config.macro.commodities`): `js/commodity.js` thuần (`VST.commodity`: `ITEMS` hàng + đơn vị + nguồn + mối liên hệ với cổ phiếu, `MISSING` chỉ số có bản quyền, `change` so đúng tháng,
+    `row`, `movers`), `js/commodity-page.js` giao diện (bảng cuộn trong khung | chi tiết, `body.fitpage` khi đang mở; màn hẹp bấm dòng → hộp biểu đồ), lớp CSS `cmd-`. Nguồn: EIA theo ngày và BLS qua FRED, World Bank Pink Sheet theo tháng (`src=pink`, CC BY 4.0), USDA cước tàu ngũ cốc rời (`src=usda`),
+    vàng PAXG. Số tháng luôn ghi "Bình quân T…". **Không đưa Baltic Dry, Drewry WCI, SCFI lên trang**: chủ sở hữu không cho hiện lại nếu chưa mua / xin phép, trang chỉ dẫn link. Kiểm thử: `node tests/commodity.test.js`; xem thử `tests/macro-preview.html?h=cmd`.
     Nút **Thế giới / Việt Nam** (`#mc-view`, lưu `localStorage` `vst.macro.view`, `macro.html#vn` mở thẳng) đổi `data-view` của `main.mc`; khối Việt Nam là
     các `section.vn-sec` (lớp CSS tiền tố `vn-`), chỉ khởi chạy khi mở lần đầu.
   - `js/forex.js` — trang **Forex & Vàng** thuần (`VST.forex`): bảng tỷ giá "theo USD" (1 USD = r[CCY], `rate('EURUSD', r)` = r.USD/r.EUR, XAU = ounce/USD), `GROUPS`/`PAIRS` (Chính, Chéo, Châu Á & mới nổi, Bắc Âu), `decimals`, `pip` (yên 0,01, vàng 0,1),
@@ -862,6 +865,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     nguồn công khai miễn phí đã khai báo cứng (lịch Forex Factory tuần này, FRED `fredgraph.csv`, BIS `WS_CBPOL`, IMF DataMapper, World Bank, Vietcombank XML,
     Frankfurter/ECB, RSS chỉ các tên miền trong `RSS_HOSTS`), bộ nhớ đệm theo nguồn (lịch 20 phút … IMF/WB 12 giờ, nguồn lỗi trả bản cũ), thử lại với bộ header khác
     khi bị chặn; `?health=1` (không cần đăng nhập) báo tình trạng từng nguồn. Đăng nhập + `active` và CORS như `vst-ticks`, `--no-verify-jwt`, không khóa bí mật.
+    `src=pink` đọc file Excel tháng của World Bank (địa chỉ file đổi mỗi năm nên tìm trên trang commodity-markets, hàm thuần `pink.ts`, cột sai đơn vị thì bỏ), `?pinkcheck=1` (không cần đăng nhập) báo kỳ và cột đọc được; `src=usda` bộ số liệu Vessel Rates.
     Số liệu tháng Việt Nam: `src=vnlist` (danh sách file "Biểu/Số liệu" tháng của nso.gov.vn qua WordPress REST), `src=vnfile&u=&post=&date=` (chỉ admin; đọc
     Excel bằng `npm:xlsx` + lời văn báo cáo, ghi qua RPC `vn_macro_put` bằng access token của admin), `?vncheck=list|1&u=…[&dump=titles|<sheet>]` (không cần
     đăng nhập, chỉ báo số dòng đọc được, `dump` ghi log bố cục để gỡ lỗi). Hàm đọc thuần ở `supabase/functions/vst-macro/vn.ts`
