@@ -294,6 +294,7 @@ window.VST = window.VST || {};
   const BIG = { vol: true, obv: true, adl: true, pvt: true, cvd: true, weis: true }; // số lớn → rút gọn (tr, tỷ)
   const indId = (uid) => 'vsts_' + uid;
   const paneOf = (uid) => 'pane_' + uid;
+  const CTYPE_MODES = { columns: 1, step: 1, markers: 1, hilo: 1 }; // kiểu biểu đồ vẽ bằng chỉ báo VST_CTYPE
   const plotColor = (ind, pl) => (ind.extendData && ind.extendData.colors && ind.extendData.colors[pl.key]) || pl.color;
   const paramsOf = (s, arr) => { const p = {}; s.params.forEach((x, i) => { p[x.key] = arr ? arr[i] : x.def; }); return p; };
 
@@ -945,6 +946,42 @@ window.VST = window.VST || {};
         return true;
       },
     });
+    // Các kiểu biểu đồ vẽ tay (như TradingView): cột (columns), đường bậc thang (step), đường có điểm (markers), cao-thấp (hilo).
+    // Nến gốc được ẩn (kiểu vùng trong suốt); extendData.mode chọn cách vẽ.
+    KC.registerIndicator({
+      name: 'VST_CTYPE', shortName: '', series: 'price', precision: 2, calcParams: [], figures: [],
+      calc: (list) => list.map(() => ({})),
+      createTooltipDataSource: () => ({ name: '', calcParamsText: '', features: [], legends: [] }),
+      draw: (p) => {
+        const list = p.chart.getDataList(), vr = p.chart.getVisibleRange(), mode = p.indicator.extendData && p.indicator.extendData.mode;
+        if (!list.length || !vr) return true;
+        const a = Math.max(0, Math.floor(vr.from) - 1), b = Math.min(list.length - 1, Math.ceil(vr.to) + 1);
+        const ctx = p.ctx, X = (i) => p.xAxis.convertToPixel(i), Y = (v) => p.yAxis.convertToPixel(v);
+        const bs = p.chart.getBarSpace(), w = Math.max(1, (bs && bs.gapBar) || ((bs && bs.bar) || 6) * 0.7);
+        const up = C.up || '#22c55e', down = C.down || '#ef4444', acc = C.accent || '#2962ff';
+        const colOf = (i) => (i > 0 && list[i].close < list[i - 1].close ? down : up);
+        if (mode === 'columns') {
+          const base = p.bounding.height;
+          for (let i = a; i <= b; i++) { const y = Y(list[i].close); ctx.fillStyle = alpha(colOf(i), 'bb'); ctx.fillRect(X(i) - w / 2, y, w, Math.max(1, base - y)); }
+        } else if (mode === 'hilo') {
+          for (let i = a; i <= b; i++) { const y1 = Y(list[i].high), y2 = Y(list[i].low); ctx.fillStyle = colOf(i); ctx.fillRect(X(i) - w / 2, y1, w, Math.max(1, y2 - y1)); }
+        } else {
+          ctx.beginPath(); ctx.strokeStyle = acc; ctx.lineWidth = 2;
+          for (let i = a; i <= b; i++) {
+            const x = X(i), y = Y(list[i].close);
+            if (i === a) ctx.moveTo(x, y);
+            else if (mode === 'step') { ctx.lineTo(x, Y(list[i - 1].close)); ctx.lineTo(x, y); }
+            else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+          if (mode === 'markers') {
+            ctx.fillStyle = acc;
+            for (let i = a; i <= b; i++) { ctx.beginPath(); ctx.arc(X(i), Y(list[i].close), Math.min(3, Math.max(1.5, w / 3)), 0, Math.PI * 2); ctx.fill(); }
+          }
+        }
+        return true;
+      },
+    });
     // So sánh mã khác: một chỉ báo trên khung giá, tối đa CMP_MAX đường (extendData.series = [{ symbol, bars }]).
     KC.registerIndicator({
       name: 'VST_CMP', shortName: 'So sánh', series: 'price', precision: 2, calcParams: [],
@@ -1461,10 +1498,10 @@ window.VST = window.VST || {};
       const base = chartStyles(this.opts.valueMarks);
       const st = this._look && LK() ? deepMerge(base, LK().styles(this._look, C, this.opts.valueMarks)) : base;
       // Kiểu "Đường": vẽ bằng kiểu vùng của thư viện nhưng nền trong suốt, nét mảnh như đường giá đóng cửa của TradingView.
-      if ((this.chartType === 'line' || this.chartType === 'baseline') && st.candle && st.candle.area) {
+      if ((this.chartType === 'line' || this.chartType === 'baseline' || CTYPE_MODES[this.chartType]) && st.candle && st.candle.area) {
         st.candle.area.backgroundColor = [{ offset: 0, color: 'rgba(0,0,0,0)' }, { offset: 1, color: 'rgba(0,0,0,0)' }];
         st.candle.area.lineSize = 2;
-        if (this.chartType === 'baseline') { st.candle.area.lineColor = 'rgba(0,0,0,0)'; if (st.candle.area.point) st.candle.area.point = Object.assign({}, st.candle.area.point, { show: false }); }
+        if (this.chartType === 'baseline' || CTYPE_MODES[this.chartType]) { st.candle.area.lineColor = 'rgba(0,0,0,0)'; if (st.candle.area.point) st.candle.area.point = Object.assign({}, st.candle.area.point, { show: false }); }
       }
       return st;
     }
@@ -2351,12 +2388,17 @@ window.VST = window.VST || {};
 
     // Kiểu biểu đồ: candle_solid (nến đặc), candle_stroke (nến rỗng), ohlc (thanh), area (vùng), line (đường giá đóng cửa), heikin_ashi.
     setChartType(type) {
-      const types = ['candle_solid', 'candle_stroke', 'candle_up_stroke', 'ohlc', 'area', 'line', 'baseline', 'heikin_ashi'];
+      const types = ['candle_solid', 'candle_stroke', 'candle_up_stroke', 'ohlc', 'area', 'line', 'baseline', 'heikin_ashi'].concat(Object.keys(CTYPE_MODES));
       if (types.indexOf(type) < 0) type = 'candle_solid';
       const wasHa = this.chartType === 'heikin_ashi', prev = this.chartType;
       this.chartType = type;
       if (prev !== type) this.chart.setStyles({ candle: { area: this._styles().candle.area } });
-      this.chart.setStyles({ candle: { type: type === 'heikin_ashi' ? 'candle_solid' : type === 'line' || type === 'baseline' ? 'area' : type } });
+      this.chart.setStyles({ candle: { type: type === 'heikin_ashi' ? 'candle_solid' : type === 'line' || type === 'baseline' || CTYPE_MODES[type] ? 'area' : type } });
+      const hasCt = this.chart.getIndicators({ id: 'vst_ctype' }).length > 0;
+      if (CTYPE_MODES[type]) {
+        if (hasCt) this.chart.overrideIndicator({ id: 'vst_ctype', extendData: { mode: type } });
+        else this.chart.createIndicator({ name: 'VST_CTYPE', id: 'vst_ctype', paneId: CANDLE_PANE, extendData: { mode: type } }, true);
+      } else if (hasCt) this.chart.removeIndicator({ id: 'vst_ctype' });
       const hasBase = this.chart.getIndicators({ id: 'vst_baseline' }).length > 0;
       if (type === 'baseline' && !hasBase) this.chart.createIndicator({ name: 'VST_BASELINE', id: 'vst_baseline', paneId: CANDLE_PANE }, true);
       if (type !== 'baseline' && hasBase) this.chart.removeIndicator({ id: 'vst_baseline' });
