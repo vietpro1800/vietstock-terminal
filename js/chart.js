@@ -3944,6 +3944,7 @@ window.VST = window.VST || {};
         '<button type="button" data-dw="width" title="Độ dày nét"></button>' +
         '<button type="button" data-dw="style" title="Kiểu nét: liền / đứt"></button>' +
         '<button type="button" data-dw="text" title="Sửa chữ">' + icon(ICON.text) + '<span class="sr-only">Sửa chữ</span></button>' +
+        '<button type="button" data-dw="extend" title="Kéo dài đường: không / sang phải / hai phía" hidden></button>' +
         '<button type="button" data-dw="lock" title="Khóa / mở khóa hình này"></button>' +
         '<button type="button" data-dw="clone" title="Nhân bản">' + icon(ICON.clone) + '<span class="sr-only">Nhân bản</span></button>' +
         '<button type="button" data-dw="log" class="dw-log" title="Mở Nhật ký lệnh, điền sẵn mã, giá vào, cắt lỗ và chốt lời theo hình vị thế này" hidden>Ghi lệnh</button>' +
@@ -3966,6 +3967,7 @@ window.VST = window.VST || {};
           case 'text': this._editText(o.id, false); break;
           case 'lock': { const m = this._own(o); if (m) { this.chart.overrideOverlay({ id: m.id, lock: !m.lock }); this._saveDrawings(); } break; }
           case 'clone': this._clone(o); break;
+          case 'extend': { const nx = { segment: 'rayLine', rayLine: 'straightLine', straightLine: 'segment' }[o.name]; if (nx) this._extendLine(o.id, nx); break; }
           case 'del': this.chart.removeOverlay({ id: o.id }); break;
           case 'log': this._logPosition(o); break;
           case 'alert': { const v = this._lineLevel(o); if (v != null) this.opts.onLineAlert({ price: v }); break; }
@@ -4107,6 +4109,11 @@ window.VST = window.VST || {};
       bar.querySelector('[data-dw="style"]').innerHTML = '<i class="dw-s' + (l.style === 'dashed' ? ' dashed' : '') + '"></i><span class="sr-only">' + (l.style === 'dashed' ? 'Nét đứt' : 'Nét liền') + '</span>';
       const tool = toolOf(o.name);
       bar.querySelector('[data-dw="text"]').hidden = !(tool && tool.text);
+      // Đường xu hướng: nút kéo dài (điện thoại không có chuột phải), hình vẽ cho biết đang ở kiểu nào.
+      const EXT_IC = { segment: ['M4 14L16 6', 'Không kéo dài'], rayLine: ['M4 14L19 4', 'Kéo dài sang phải'], straightLine: ['M1 16L19 4', 'Kéo dài hai phía'] };
+      const xb = bar.querySelector('[data-dw="extend"]'), xi = EXT_IC[o.name];
+      xb.hidden = !xi;
+      if (xi) xb.innerHTML = icon(xi[0] + (o.name === 'segment' ? 'M4 14h0M16 6h0' : '')) + '<span class="dw-ext">' + xi[1] + '</span>';
       bar.querySelector('[data-dw="log"]').hidden = !this._positionTrade(o);
       bar.querySelector('[data-dw="alert"]').hidden = this._lineLevel(o) == null;
       const lb = bar.querySelector('[data-dw="lock"]');

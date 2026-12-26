@@ -2534,6 +2534,8 @@ body.fa .notice { margin: 6px var(--gutter) 0; }
   background: var(--fa-nav); border: 1px solid var(--fa-line); border-radius: 6px; box-shadow: var(--pop-shadow);
 }
 .dw-bar[hidden], .dw-bar button[hidden] { display: none; }
+.dw-ext { margin-left: 4px; font-size: 12px; white-space: nowrap; }
+@media (max-width: 600px) { .dw-ext { display: none; } }
 /* Phát lại nến (Bar Replay) — thanh nổi dưới đáy khung biểu đồ. */
 .rpl-bar {
   position: absolute; z-index: 6; bottom: 34px; left: 50%; transform: translateX(-50%);
