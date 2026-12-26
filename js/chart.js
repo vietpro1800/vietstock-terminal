@@ -1856,6 +1856,7 @@ window.VST = window.VST || {};
       this._applyCountdown();
       this._applyCursor();
       this._applyAxisSide();
+      this._applyPriceGap();
       this._updateLegend(null);
     }
 
@@ -2747,7 +2748,25 @@ window.VST = window.VST || {};
       const n = ['normal', 'logarithm', 'percentage'].indexOf(name) >= 0 ? name : 'normal';
       this._scale = n;
       // Chỉ trục giá (không đụng trục khối lượng cùng khung). Đổi thang tạo lại trục → đặt lại khoảng trống.
-      this.chart.overrideYAxis({ paneId: CANDLE_PANE, id: this._priceAxisId(), name: n, reverse: !!this._reverse, gap: this._volOn ? PRICE_GAP_VOL : PRICE_GAP, position: this._axisSide() });
+      this.chart.overrideYAxis({ paneId: CANDLE_PANE, id: this._priceAxisId(), name: n, reverse: !!this._reverse, gap: this._priceGap(), position: this._axisSide() });
+    }
+
+    // Lề trên / dưới của khung nến (Cài đặt › Thang đo › Lề, như "Lề" của TradingView): 'auto' = mặc định; có KL thì
+    // lề dưới cộng thêm phần dành cho cột KL (≈ 22% chiều cao) để nến không đè lên KL.
+    _priceGap() {
+      const sc = (this._look && this._look.scales) || {}, vol = !!this._volOn;
+      const def = vol ? PRICE_GAP_VOL : PRICE_GAP;
+      const top = sc.marginTop === 'auto' || sc.marginTop == null ? def.top : sc.marginTop / 100;
+      const bottom = sc.marginBottom === 'auto' || sc.marginBottom == null ? def.bottom : sc.marginBottom / 100 + (vol ? 0.22 : 0);
+      return { top: top, bottom: bottom };
+    }
+    _applyPriceGap() {
+      const id = this._priceAxisId && this._priceAxisId();
+      if (!id || !this.chart || this._dead) return;
+      const g = this._priceGap(), k = g.top + '/' + g.bottom;
+      if (k === this._gapKey) return;
+      this._gapKey = k;
+      this.chart.overrideYAxis({ paneId: CANDLE_PANE, id: id, gap: g });
     }
 
     // Trục giá bên trái hay phải (Cài đặt › Thang đo › "Trục giá bên trái", như "Vị trí thang" của TradingView): mọi khung.
@@ -3158,7 +3177,7 @@ window.VST = window.VST || {};
       if (volOn !== this._volOn) {
         this._volOn = volOn;
         const id = this._priceAxisId();
-        if (id) ch.overrideYAxis({ paneId: CANDLE_PANE, id: id, gap: volOn ? PRICE_GAP_VOL : PRICE_GAP });
+        if (id) ch.overrideYAxis({ paneId: CANDLE_PANE, id: id, gap: this._priceGap() });
         if (!volOn) ch.removeYAxis({ id: VOL_AXIS });
       }
       this._updateSubsH();
