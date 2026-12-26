@@ -1300,10 +1300,13 @@ window.VST = window.VST || {};
         els.main.addEventListener('pointerdown', (e) => { if (e.button === 2 && this.chart) this._ovBefore = nOverlays(); }, true);
         els.main.addEventListener('contextmenu', (e) => {
           if (Date.now() - (this._ovRightAt || 0) < 800) { e.preventDefault(); return; }
-          const c = this._cross;
-          if (e.shiftKey || !this.chart || this._dead || !c || c.paneId !== CANDLE_PANE || !Number.isFinite(c.y)) return;
+          if (e.shiftKey || !this.chart || this._dead) return;
+          // Lấy mức giá theo chính chỗ nhấn (không dựa vào con trỏ của thư viện: menu vừa mở che biểu đồ làm con trỏ bị xóa).
+          const md = this.chart.getDom(CANDLE_PANE, 'main');
+          const rb = md && md.getBoundingClientRect();
+          if (!rb || e.clientX < rb.left || e.clientX > rb.right || e.clientY < rb.top || e.clientY > rb.bottom) return;
           let v = null;
-          try { const r = this.chart.convertFromPixel([{ y: c.y }], { paneId: CANDLE_PANE }); v = r && r[0] ? r[0].value : null; } catch (err) { v = null; }
+          try { const r = this.chart.convertFromPixel([{ y: e.clientY - rb.top }], { paneId: CANDLE_PANE }); v = r && r[0] ? r[0].value : null; } catch (err) { v = null; }
           if (!(v > 0)) return;
           e.preventDefault();
           const before = this._ovBefore, x = e.clientX, y = e.clientY;
@@ -3085,6 +3088,20 @@ window.VST = window.VST || {};
       this._saveDrawings();
     }
 
+
+    // Menu chuột phải vùng nến ("Xóa mọi hình vẽ / chỉ báo" như TradingView): xóa ngay, Ctrl+Z hoàn tác được.
+    drawingCount() { return this.chart ? this.chart.getOverlays({ groupId: DRAW_GROUP }).length : 0; }
+
+    removeAllDrawings() {
+      if (!this.drawingCount()) return;
+      this._cancelDrawing();
+      this._selected = null;
+      this.chart.removeOverlay({ groupId: DRAW_GROUP });
+      this._renderTools();
+      this._saveDrawings();
+    }
+
+    removeAllStudies() { if (this.studies.length) this._commitStudies([]); }
 
     // ---------- AI Art (js/chart-auto.js) ----------
 
