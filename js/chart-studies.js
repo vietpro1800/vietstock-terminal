@@ -868,6 +868,47 @@ VST.chartStudies = (function () {
   const hlc3 = (c) => c.high.map((h, i) => (h + c.low[i] + c.close[i]) / 3);
   function oscPct(a, b) { return zip(a, b, (x, y) => (y ? (100 * (x - y)) / y : null)); }
 
+  // Đánh giá kỹ thuật (theo ý tưởng chỉ báo "Technical Ratings" của TradingView): mỗi chỉ báo cho +1 (mua) / −1 (bán) / 0;
+  // nhóm trung bình động (SMA, EMA 10–200, VWMA 20, HMA 9, Ichimoku) so giá đóng cửa với đường; nhóm dao động (RSI, Stoch, CCI,
+  // ADX, AO, Momentum, MACD, Stoch RSI, Williams %R, Bull Bear Power, UO) theo vùng quá mua / quá bán và hướng.
+  // Trả { v: trung bình hai nhóm (hoặc nhóm chọn), ma, osc } trong [−1, 1]; _s_v = ±1 khi mạnh (|v| > 0,5), ±2 khi yếu (cột nhạt).
+  function techRating(c, mode) {
+    const n = c.close.length, cl = c.close;
+    const mas = [10, 20, 30, 50, 100, 200].reduce((a, k) => a.concat([I().sma(cl, k), I().ema(cl, k)]), []).concat([vwma(cl, c.volume, 20), I().hma(cl, 9)]);
+    const ich = I().ichimoku(c.high, c.low, 9, 26, 52, 26);
+    const rsi = I().rsi(cl, 14), st = I().stochastic(c.high, c.low, cl, 14, 3, 3), cci = I().cci(c.high, c.low, cl, 20);
+    const dm = I().dmi(c.high, c.low, cl, 14), ao = awesome(c, 5, 34), mom = momentum(cl, 10), md = I().macd(cl, 12, 26, 9);
+    const sr = I().stochRsi(cl, 14, 14, 3, 3), wr = I().williamsR(c.high, c.low, cl, 14), e13 = I().ema(cl, 13), uo = I().ultimate(c.high, c.low, cl, 7, 14, 28);
+    const ok = (...xs) => xs.every((x) => x != null && isFinite(x));
+    const v = nulls(n), ma = nulls(n), osc = nulls(n), sg = nulls(n);
+    for (let i = 1; i < n; i++) {
+      const x = cl[i];
+      let ms = 0, mn = 0, os = 0, on = 0;
+      mas.forEach((m) => { if (ok(m[i])) { ms += x > m[i] ? 1 : x < m[i] ? -1 : 0; mn++; } });
+      if (ok(ich.spanA[i], ich.spanB[i], ich.tenkan[i], ich.kijun[i])) {
+        const top = Math.max(ich.spanA[i], ich.spanB[i]), bot = Math.min(ich.spanA[i], ich.spanB[i]);
+        ms += x > top && ich.tenkan[i] > ich.kijun[i] ? 1 : x < bot && ich.tenkan[i] < ich.kijun[i] ? -1 : 0; mn++;
+      }
+      const o = (r) => { os += r; on++; };
+      if (ok(rsi[i], rsi[i - 1])) o(rsi[i] < 30 && rsi[i] > rsi[i - 1] ? 1 : rsi[i] > 70 && rsi[i] < rsi[i - 1] ? -1 : 0);
+      if (ok(st.k[i], st.d[i])) o(st.k[i] < 20 && st.d[i] < 20 && st.k[i] > st.d[i] ? 1 : st.k[i] > 80 && st.d[i] > 80 && st.k[i] < st.d[i] ? -1 : 0);
+      if (ok(cci[i], cci[i - 1])) o(cci[i] < -100 && cci[i] > cci[i - 1] ? 1 : cci[i] > 100 && cci[i] < cci[i - 1] ? -1 : 0);
+      if (ok(dm.adx[i], dm.adx[i - 1], dm.plus[i], dm.minus[i])) o(dm.adx[i] > 20 && dm.adx[i] > dm.adx[i - 1] ? (dm.plus[i] > dm.minus[i] ? 1 : -1) : 0);
+      if (ok(ao[i], ao[i - 1])) o(ao[i] > 0 && ao[i] > ao[i - 1] ? 1 : ao[i] < 0 && ao[i] < ao[i - 1] ? -1 : 0);
+      if (ok(mom[i], mom[i - 1])) o(mom[i] > mom[i - 1] ? 1 : mom[i] < mom[i - 1] ? -1 : 0);
+      if (ok(md.macd[i], md.signal[i])) o(md.macd[i] > md.signal[i] ? 1 : md.macd[i] < md.signal[i] ? -1 : 0);
+      if (ok(sr.k[i], sr.d[i])) o(sr.k[i] < 20 && sr.d[i] < 20 && sr.k[i] > sr.d[i] ? 1 : sr.k[i] > 80 && sr.d[i] > 80 && sr.k[i] < sr.d[i] ? -1 : 0);
+      if (ok(wr[i], wr[i - 1])) o(wr[i] < -80 && wr[i] > wr[i - 1] ? 1 : wr[i] > -20 && wr[i] < wr[i - 1] ? -1 : 0);
+      if (ok(e13[i], e13[i - 1])) { const b0 = c.high[i] - e13[i] + c.low[i] - e13[i], b1 = c.high[i - 1] - e13[i - 1] + c.low[i - 1] - e13[i - 1]; o(b0 > 0 && b0 > b1 ? 1 : b0 < 0 && b0 < b1 ? -1 : 0); }
+      if (ok(uo[i])) o(uo[i] > 70 ? 1 : uo[i] < 30 ? -1 : 0);
+      if (mn < 6 || on < 6) continue; // chưa đủ dữ liệu
+      ma[i] = ms / mn; osc[i] = os / on;
+      v[i] = mode === 'ma' ? ma[i] : mode === 'osc' ? osc[i] : (ma[i] + osc[i]) / 2;
+      sg[i] = v[i] > 0.5 ? 1 : v[i] < -0.5 ? -1 : v[i] >= 0 ? 2 : -2; // mạnh (|v| > 0,5) tô đậm, còn lại nhạt
+    }
+    return { v: v, ma: mode === 'osc' ? nulls(n) : ma, osc: mode === 'ma' ? nulls(n) : osc, _s_v: sg };
+  }
+
   const MORE = [
     maStudy('smma', 'Trung bình làm mượt (SMMA / RMA)', 'SMMA', rma, 7, 'smoothed moving average wilder rma'),
     maStudy('lsma', 'Trung bình bình phương nhỏ nhất (LSMA)', 'LSMA', linregValue, 25, 'least squares moving average linear regression curve hoi quy'),
@@ -1172,6 +1213,13 @@ VST.chartStudies = (function () {
       params: [num('up', 'Độ dài trên', 20, 1, 500), num('dn', 'Độ dài dưới', 20, 1, 500)],
       plots: [line('up', 'Trên', '#2962ff'), line('dn', 'Dưới', '#2962ff')],
       calc: (c, p) => ({ up: I().sma(c.high, p.up), dn: I().sma(c.low, p.dn) }),
+    },
+    {
+      id: 'techrating', name: 'Đánh giá kỹ thuật (Technical Ratings)', short: 'Đánh giá', cat: 'osc', desc: 'technical ratings tong hop ma dao dong mua ban',
+      params: [pick('mode', 'Tính theo', 'all', [{ value: 'all', label: 'MA + dao động' }, { value: 'ma', label: 'Chỉ MA' }, { value: 'osc', label: 'Chỉ dao động' }])],
+      plots: [bar('v', 'Đánh giá', '#26a69a', '#ef5350'), line('ma', 'Trung bình động', '#2962ff'), line('osc', 'Dao động', '#ff9800')],
+      levels: [0.5, 0.1, -0.1, -0.5], min: -1, max: 1,
+      calc: (c, p) => techRating(c, p.mode),
     },
   ];
   LIST.push.apply(LIST, MORE);
