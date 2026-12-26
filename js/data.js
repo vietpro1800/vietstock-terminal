@@ -2836,7 +2836,7 @@ window.VST = window.VST || {};
   // (RPC macro_pull) xem dòng nào đổi so với bản trên máy, chỉ tải dòng đổi; còn hỏi được kho thì get() dùng luôn, không gọi từng nguồn.
   // new MacroSource({ cacheOnly: true }): chỉ đọc bản đã lưu trên máy, mới cũ gì cũng trả, không gọi mạng (vẽ ngay lúc mở trang).
   // get(src, params) → Promise<{ body (chuỗi), at (ms lúc tải), stale }>. Các hàm đọc (calendar, fred…) trả số liệu đã xử lý.
-  const MACRO_TTL = { ff: 30 * 60000, fred: 3 * 3600000, bis: 12 * 3600000, imf: 12 * 3600000, wb: 12 * 3600000, vcb: 20 * 60000, ecb: 3 * 3600000, rss: 10 * 60000 };
+  const MACRO_TTL = { ff: 30 * 60000, fred: 3 * 3600000, bis: 12 * 3600000, imf: 12 * 3600000, wb: 12 * 3600000, vcb: 20 * 60000, ecb: 3 * 3600000, rss: 10 * 60000, pink: 12 * 3600000, usda: 12 * 3600000 };
   // Nguồn có mốc "from": mọi nơi dùng chung một bản bắt đầu từ 1/1 của (năm nay − số năm này), cần ngắn hơn thì cắt lúc đọc.
   // Phải trùng với SPAN trong supabase/functions/vst-macro/store.ts (kiểm thử so hai bên).
   const MACRO_SPAN = { fred: 12, bis: 12, ecb: 5 };
@@ -2892,6 +2892,7 @@ window.VST = window.VST || {};
         case 'wb': return { url: 'https://api.worldbank.org/v2/country/' + p.c + '/indicator/' + encodeURIComponent(p.ind) + '?format=json&per_page=2000&mrv=' + (p.n || 15), cors: true };
         case 'vcb': return { url: 'https://portal.vietcombank.com.vn/Usercontrols/TVPortal.TyGia/pXML.aspx', cors: false };
         case 'ecb': return { url: 'https://api.frankfurter.dev/v1/' + (p.from ? p.from + '..' : 'latest') + '?base=USD&symbols=EUR,JPY,GBP,CAD,SEK,CHF', cors: true };
+        case 'usda': return { url: 'https://agtransport.usda.gov/resource/ehs5-yac3.json?$select=date,gulf_to_japan,pnw_to_japan&$order=date&$limit=1000', cors: true };
         case 'rss': return { url: p.u, cors: false };
         default: return null;
       }
@@ -3123,6 +3124,20 @@ window.VST = window.VST || {};
       const rates = {};
       Object.keys(j.rates).forEach(function (d) { if (d >= from) rates[d] = j.rates[d]; });
       return Object.assign({}, j, { rates: rates });
+    }
+
+    // Giá hàng hóa theo tháng của World Bank (Pink Sheet, máy chủ đọc file Excel) → { at, s: { mã: [[ms, giá]] } }.
+    async pink() {
+      const o = VST.commodity.parsePink((await this.get('pink', {})).body);
+      if (!o) throw new DataError('Không đọc được bảng giá hàng hóa World Bank.');
+      return o;
+    }
+
+    // Cước tàu chở ngũ cốc rời Mỹ → Nhật theo tháng (USDA) → { gulf_to_japan: [[ms, USD/tấn]], pnw_to_japan }.
+    async usda() {
+      const o = VST.commodity.parseUsda((await this.get('usda', {})).body);
+      if (!o) throw new DataError('Không đọc được cước tàu hàng rời.');
+      return o;
     }
 
     // Tin RSS → [{ title, link, summary, time }].

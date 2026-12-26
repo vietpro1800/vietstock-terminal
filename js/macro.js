@@ -638,9 +638,12 @@
 
   // Các dòng trang Vĩ mô luôn cần → [{ src, params }] (không có from). supabase/schema.sql mục 11b ghi sẵn đúng danh sách này; đổi nguồn tin,
   // chỉ tiêu, nước ở đây thì chuỗi mới tự vào kho khi có người mở (macro_want), hoặc thêm vào schema.sql để có sẵn ngay (kiểm thử nhắc).
+  // Chuỗi FRED của khối Hàng hóa (trùng VST.commodity.FRED, kiểm thử so hai bên).
+  const CMD_FRED = ['DCOILBRENTEU', 'DCOILWTICO', 'DJFUELUSGULF', 'DDFUELUSGULF', 'DHHNGSP', 'PCU483111483111'];
   function storeSeeds(cfg) {
-    const out = [{ src: 'ff', params: { week: 'this' } }, { src: 'vcb', params: {} }, { src: 'ecb', params: {} }, { src: 'vn', params: {} }];
-    const fred = ['DGS10', 'DCOILBRENTEU', 'CPIAUCNS'].concat(US_ACTUALS.map(function (a) { return a.id; }));
+    const out = [{ src: 'ff', params: { week: 'this' } }, { src: 'vcb', params: {} }, { src: 'ecb', params: {} }, { src: 'vn', params: {} },
+      { src: 'pink', params: {} }, { src: 'usda', params: {} }];
+    const fred = ['DGS10', 'DCOILBRENTEU', 'CPIAUCNS'].concat(US_ACTUALS.map(function (a) { return a.id; }), CMD_FRED);
     fred.filter(function (id, i) { return fred.indexOf(id) === i; }).forEach(function (id) { out.push({ src: 'fred', params: { id: id } }); });
     out.push({ src: 'bis', params: { areas: BIS_AREAS.join(' ') } });
     const wbCodes = TABLE_COUNTRIES.map(function (id) { return BY_ID[id].wb; }).join(';');
@@ -741,6 +744,6 @@
     usActualSpec: usActualSpec, usActual: usActual, historyFor: historyFor, annualCell: annualCell, seriesCell: seriesCell,
     topicsOf: topicsOf, mergeNews: mergeNews, ago: ago, nextMeetings: nextMeetings,
     seriesSummary: seriesSummary, valueAt: valueAt, seriesCsv: seriesCsv, toIcs: toIcs,
-    IMF_CODES: IMF_CODES, BIS_AREAS: BIS_AREAS, storeSeeds: storeSeeds,
+    IMF_CODES: IMF_CODES, BIS_AREAS: BIS_AREAS, storeSeeds: storeSeeds, CMD_FRED: CMD_FRED,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -10,6 +10,7 @@ export const SPAN: Record<string, number> = { fred: 12, bis: 12, ecb: 5 };
 // Giãn cách lấy lại (giây). Lịch chạy 5 phút/lần nên tin để 240 giây cho kịp mỗi lượt.
 export const EVERY: Record<string, number> = {
   rss: 240, vcb: 900, ff: 1500, fred: 3600, ecb: 3 * 3600, bis: 12 * 3600, imf: 24 * 3600, wb: 24 * 3600, vn: 6 * 3600,
+  pink: 12 * 3600, usda: 12 * 3600,
 };
 
 const pad = (n: number) => (n < 10 ? '0' : '') + n;
@@ -133,6 +134,11 @@ export function points(src: string, p: Params, body: string): number {
     const v = ((j as { values?: Record<string, Record<string, object>> }).values || {})[p.ind] || {};
     return Object.keys(v).reduce((n, c) => n + Object.keys(v[c] || {}).length, 0);
   }
+  if (src === 'pink') {
+    const s = (j as { s?: Record<string, (number | null)[]> }).s || {};
+    return Object.keys(s).reduce((n, k) => n + s[k].filter((v) => v != null).length, 0);
+  }
+  if (src === 'usda') return Array.isArray(j) ? j.filter((r) => r && (r as { date?: string }).date && Number((r as { gulf_to_japan?: string }).gulf_to_japan) > 0).length : 0;
   if (src === 'wb') return Array.isArray(j) && Array.isArray(j[1]) ? j[1].filter((r: { value?: unknown }) => r && r.value != null).length : 0;
   return 0;
 }
@@ -141,7 +147,7 @@ export function points(src: string, p: Params, body: string): number {
 // trừ khi bản cũ đã quá 7 ngày. → '' nếu được, ngược lại là lý do.
 export function reject(src: string, neu: number, old: number, oldAgeMs: number): string {
   if (!(neu > 0)) return 'noi_dung_rong';
-  if (['fred', 'bis', 'ecb', 'imf', 'wb'].includes(src) && old > 0 && neu < old * 0.7 && oldAgeMs < 7 * 86400_000) return 'thieu_so ' + neu + '/' + old;
+  if (['fred', 'bis', 'ecb', 'imf', 'wb', 'pink', 'usda'].includes(src) && old > 0 && neu < old * 0.7 && oldAgeMs < 7 * 86400_000) return 'thieu_so ' + neu + '/' + old;
   return '';
 }
 

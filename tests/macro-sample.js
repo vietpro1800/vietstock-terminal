@@ -18,6 +18,12 @@
       if (s.src === 'wb') return JSON.stringify([{}, p.c.split(';').map((c) => ({ countryiso3code: c, date: String(Y - 1), value: 7 }))]);
       if (s.src === 'vcb') return '<ExrateList><DateTime>12/25/2026 9:00:00 AM</DateTime><Exrate CurrencyCode="USD" CurrencyName="US DOLLAR" Buy="26,000.00" Transfer="26,030.00" Sell="26,300.00"/></ExrateList>';
       if (s.src === 'ecb') return JSON.stringify({ base: 'USD', rates: Object.fromEntries([3, 2, 1].map((d) => [iso(now - d * DAY).slice(0, 10), { EUR: 0.9, JPY: 150, GBP: 0.78, CAD: 1.35, SEK: 10, CHF: 0.88 }])) });
+      if (s.src === 'pink') { // 12 năm giá bịa, tới tháng trước
+        const cols = VST.commodity ? VST.commodity.ITEMS.filter((it) => it.src === 'pink') : [], n = 12 * 12 + M, s1 = {};
+        cols.forEach((it, k) => { s1[it.col] = Array.from({ length: n }, (x, i) => +((it.dp > 1 ? 2 : 400) * (1 + 0.3 * Math.sin((i + k * 7) / 9) + i / 400)).toFixed(3)); });
+        return JSON.stringify({ at: Y + '-12-02', from: (Y - 12) + '-01', s: s1, miss: [] });
+      }
+      if (s.src === 'usda') return JSON.stringify(Array.from({ length: 60 }, (x, i) => ({ date: iso(Date.UTC(Y, M - 60 + i, 1)), gulf_to_japan: String(50 + i / 3), pnw_to_japan: String(28 + i / 6) })));
       if (s.src === 'rss') return news(['Fed giữ nguyên lãi suất ' + p.u.length]);
       return '{"files":1}';
     }

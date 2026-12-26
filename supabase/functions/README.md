@@ -76,6 +76,12 @@ npx supabase functions deploy vst-macro --project-ref vrotlzkbcedsodbvhbqn --no-
 - Kiểm tra: `…/vst-macro?vncheck=list` (danh sách file), `…/vst-macro?vncheck=1&u=<địa chỉ file>&post=<id bài>` (số dòng đọc được).
   File đổi bố cục: thêm `&dump=titles` hoặc `&dump=<tên sheet>` rồi xem log của hàm.
 
+### Giá hàng hóa và cước tàu biển (khối Hàng hóa)
+
+- `src=pink`: file Excel giá tháng của World Bank (Pink Sheet, CC BY 4.0; cách đọc ở `vst-macro/pink.ts`). `src=usda`: cước tàu chở ngũ cốc rời Mỹ tới Nhật (USDA).
+- Cần chạy lại mục 11b của `supabase/schema.sql` (thêm hai nguồn vào `macro_store` và các dòng ghi sẵn), triển khai lại `vst-macro` (4 file), rồi đặt `VST.config.macro.commodities = true`.
+- Kiểm tra: `…/vst-macro?pinkcheck=1` → `miss` phải rỗng; có tên nào trong đó là World Bank đổi tên cột hoặc đơn vị, sửa `PINK_COLS`.
+
 ## `vst-us` — dữ liệu chứng khoán Mỹ
 
 Trình duyệt không gọi thẳng được Yahoo Finance / Nasdaq (bị chặn CORS). Hàm này gọi hộ và trả nến (ngày, giờ, phút), giá gần nhất
