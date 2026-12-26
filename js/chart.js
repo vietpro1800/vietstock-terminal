@@ -151,10 +151,12 @@ window.VST = window.VST || {};
       T('vstCircle', 'Hình tròn', 'chạm tâm rồi mép', 'M10 3a7 7 0 1 0 0 14a7 7 0 1 0 0-14z'),
       T('vstEllipse', 'Hình elip', 'chạm 2 góc khung bao', 'M10 5c4.4 0 8 2.2 8 5s-3.6 5-8 5s-8-2.2-8-5s3.6-5 8-5z'),
       T('vstTriangle', 'Tam giác', 'chạm 3 đỉnh', 'M10 3L18 17H2z'),
+      T('vstPolyline', 'Đa giác', 'chạm từng đỉnh, nhấn đúp (hoặc Enter, chuột phải) để xong', 'M3 14L7 4L15 6L17 15L8 17z', { multi: true }),
       T('vstArc', 'Cung', 'chạm 2 đầu, rồi đỉnh cung', 'M2 15c3-10 13-10 16 0'),
       T('vstCurve', 'Đường cong', 'chạm 2 đầu, rồi điểm uốn', 'M2 16C6 2 12 2 18 10'),
       T('vstDoubleCurve', 'Đường cong kép', 'chạm 2 đầu, rồi 2 điểm uốn', 'M2 10c3-8 6-8 8 0s5 8 8 0'),
       T('vstArrow', 'Mũi tên', 'chạm điểm đầu rồi điểm cuối', 'M3 17L16 4M10 4h6v6'),
+      T('vstPath', 'Đường gấp khúc', 'chạm từng điểm, nhấn đúp (hoặc Enter, chuột phải) để xong; mũi tên ở điểm cuối', 'M2 16L7 8L11 13L17 4M14 4h3v3', { multi: true }),
       T('vstArrowUp', 'Dấu mũi tên lên', 'chạm 1 điểm', 'M10 3l6 6h-4v8H8V9H4z'),
       T('vstArrowDown', 'Dấu mũi tên xuống', 'chạm 1 điểm', 'M10 17l6-6h-4V3H8v8H4z'),
       T('vstFlag', 'Cờ đánh dấu', 'chạm 1 điểm', 'M5 18V3M5 3l10 3l-10 4'),
@@ -3557,6 +3559,46 @@ window.VST = window.VST || {};
       this._renderTools();
     }
 
+    // Hình nhiều điểm (Đường gấp khúc, Đa giác): xong khi nhấn đúp / Enter / chuột phải. KLineChart chỉ xong khi đủ totalStep,
+    // nên lấy các điểm đã chạm (bỏ điểm đang theo con trỏ, gộp điểm trùng do nhấn đúp), xóa hình đang vẽ rồi tạo lại hình hoàn chỉnh.
+    _finishMulti() {
+      const dr = this._drawing, t = dr && TOOLS[dr.name];
+      if (!t || !t.multi) return false;
+      const o = this.chart.getOverlays({ id: dr.id })[0];
+      const raw = o && Array.isArray(o.points) ? o.points.slice(0, Math.max(0, o.currentStep - 1)) : []; // currentStep = số điểm đã chạm + 1
+      const pts = [];
+      raw.forEach((q) => {
+        if (!q || !isFinite(q.timestamp) || !isFinite(q.value)) return;
+        const l = pts[pts.length - 1];
+        if (l && l.timestamp === q.timestamp && Math.abs(l.value - q.value) <= Math.abs(q.value) * 1e-4) return;
+        pts.push({ timestamp: q.timestamp, value: q.value });
+      });
+      const styles = o && o.styles && o.styles.line ? { line: Object.assign({}, o.styles.line) } : undefined;
+      this._drawing = null;
+      this.chart.removeOverlay({ id: dr.id });
+      if (pts.length >= 2) {
+        const id = this._mk(Object.assign({ name: dr.name, points: pts }, styles ? { styles: styles } : {}));
+        this._afterDraw(dr.name);
+        if (id) this._selectOverlay(id);
+        this._saveDrawings();
+      }
+      this._renderTools();
+      return true;
+    }
+    _bindMultiFinish() {
+      const el = this.els.main;
+      let last = 0, lx = 0, ly = 0;
+      el.addEventListener('dblclick', () => { if (this._drawing && TOOLS[this._drawing.name] && TOOLS[this._drawing.name].multi) setTimeout(() => this._finishMulti(), 0); });
+      el.addEventListener('contextmenu', (e) => { if (this._drawing && TOOLS[this._drawing.name] && TOOLS[this._drawing.name].multi) { e.preventDefault(); e.stopPropagation(); setTimeout(() => this._finishMulti(), 0); } }, true);
+      // Cảm ứng: chạm hai lần liền tại một chỗ = nhấn đúp.
+      el.addEventListener('pointerup', (e) => {
+        if (e.pointerType === 'mouse' || !this._drawing || !TOOLS[this._drawing.name] || !TOOLS[this._drawing.name].multi) return;
+        const now = Date.now();
+        if (now - last < 450 && Math.hypot(e.clientX - lx, e.clientY - ly) < 24) { last = 0; setTimeout(() => this._finishMulti(), 0); return; }
+        last = now; lx = e.clientX; ly = e.clientY;
+      });
+    }
+
     _cancelDrawing() {
       if (!this._drawing) return;
       const id = this._drawing.id;
@@ -4728,6 +4770,7 @@ window.VST = window.VST || {};
     // ---------- Phím tắt ----------
 
     _bindKeys() {
+      this._bindMultiFinish();
       document.addEventListener('keydown', (e) => {
         const t = e.target;
         if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
@@ -4735,8 +4778,10 @@ window.VST = window.VST || {};
         if (this._dead || !this.els.main.isConnected || !this.els.main.offsetParent) return;
         if (this.opts.isActive && !this.opts.isActive()) return; // nhiều ô: chỉ ô đang chọn nhận phím
         const k = e.key;
+        if (k === 'Enter' && this._drawing && TOOLS[this._drawing.name] && TOOLS[this._drawing.name].multi) { e.preventDefault(); this._finishMulti(); return; }
         if (k === 'Escape') {
           if (this._menu && !this._menu.hidden) { this._closeMenu(); return; }
+          if (this._drawing && TOOLS[this._drawing.name] && TOOLS[this._drawing.name].multi && this._finishMulti()) return; // Esc giữ các điểm đã chạm như TradingView
           if (this._drawing) { this._cancelDrawing(); this._renderTools(); return; }
           if (this._selected) this._selectOverlay(null); // Esc bỏ chọn hình như TradingView
           return;
