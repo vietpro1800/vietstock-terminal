@@ -417,6 +417,23 @@ VST.chartDraw = (function () {
       },
     },
     {
+      // Quạt chĩa ba (Pitchfan): ba tia từ điểm 1 qua điểm 2, trung điểm 2–3 và điểm 3 (thay vì ba đường song song).
+      name: 'vstPitchfan', totalStep: 4, needDefaultPointFigure: true, needDefaultXAxisFigure: true, needDefaultYAxisFigure: true,
+      createPointFigures: function (p) {
+        const c = p.coordinates, o = p.overlay, W = p.bounding.width;
+        if (c.length < 2) return [];
+        if (c.length === 2) return [lineFig(seg(c[0], c[1]), o)];
+        const mid = { x: (c[1].x + c[2].x) / 2, y: (c[1].y + c[2].y) / 2 }, col = colorOf(o);
+        const r1 = extendTo(c[0], c[1], W), r2 = extendTo(c[0], c[2], W), rm = extendTo(c[0], mid, W);
+        return [
+          { type: 'polygon', ignoreEvent: true, attrs: { coordinates: [c[0], r1, r2] }, styles: { style: 'fill', color: tint(col, '14') } },
+          lineFig([seg(c[0], r1), seg(c[0], r2)], o),
+          lineFig(seg(c[0], rm), o, { color: col }),
+          lineFig(seg(c[1], c[2]), o, { style: 'dashed' }),
+        ];
+      },
+    },
+    {
       // Kênh hồi quy tuyến tính trên giá đóng cửa giữa 2 thời điểm, ± 2 độ lệch chuẩn.
       name: 'vstRegression', totalStep: 3, needDefaultPointFigure: true, needDefaultXAxisFigure: true, needDefaultYAxisFigure: false,
       createPointFigures: function (p) {
@@ -645,6 +662,28 @@ VST.chartDraw = (function () {
           const e = extendTo(c[0], b, W);
           figs.push(lineFig(seg(c[0], e), o, { color: col, style: 'solid' }));
           figs.push(text(c[1].x + 3, b.y, lvText(lv), col, { baseline: 'middle' }));
+        });
+        return figs;
+      },
+    }, PT),
+    Object.assign({
+      // Quạt tốc độ Fibonacci (Fib Speed Resistance Fan): khung từ điểm 1 tới 2; tia từ điểm 1 tới các mức giá ở cạnh phải
+      // và tới các mức thời gian ở cạnh trên / dưới (0,25 · 0,382 · 0,5 · 0,618 · 0,75), kéo dài hết vùng nhìn.
+      name: 'vstFibSpeedFan', totalStep: 3,
+      createPointFigures: function (p) {
+        const c = p.coordinates, o = p.overlay, W = p.bounding.width;
+        if (c.length < 2) return [];
+        const LV = [0.25, 0.382, 0.5, 0.618, 0.75];
+        const a = c[0], b = c[1], col0 = colorOf(o);
+        const figs = [{ type: 'rect', ignoreEvent: true, attrs: { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(b.x - a.x), height: Math.abs(b.y - a.y) },
+          styles: { style: 'stroke', borderColor: tint(col0, '66'), borderSize: 1 } }, lineFig(seg(a, extendTo(a, b, W)), o)];
+        LV.forEach((lv, k) => {
+          const col = FIB_COLORS[(k + 1) % FIB_COLORS.length];
+          const pr = { x: b.x, y: a.y + (b.y - a.y) * lv }, tm = { x: a.x + (b.x - a.x) * lv, y: b.y };
+          figs.push(lineFig(seg(a, extendTo(a, pr, W)), o, { color: col, style: 'solid' }));
+          if (Math.abs(tm.x - a.x) > 0.5) figs.push(lineFig(seg(a, extendTo(a, tm, W)), o, { color: col, style: 'dashed' }));
+          figs.push(text(b.x + 3, pr.y, lvText(lv), col, { baseline: 'middle' }));
+          figs.push(text(tm.x, b.y + (b.y > a.y ? 12 : -4), lvText(lv), col, { align: 'center' }));
         });
         return figs;
       },
