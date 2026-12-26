@@ -57,6 +57,7 @@
       if (rr) nice(rr.lo, rr.hi, Math.max(2, Math.floor(ih / 42))).forEach((v) => { if (v >= rr.lo && v <= rr.hi) g += '<text class="mch-t" x="' + (w - R + 6) + '" y="' + f1(Yr(v)) + '" dy="4">' + (o.rFmt || o.yFmt)(v) + '</text>'; });
       const nx = Math.max(2, Math.min(n, Math.floor(iw / 78)));
       if (o.num) nice(x0, x1, nx).forEach((v) => { const x = XV(v); if (x >= L + 8 && x <= w - R - 8) g += '<text class="mch-t" x="' + f1(x) + '" y="' + (H - 5) + '" text-anchor="middle">' + o.xFmt(v) + '</text>'; });
+      else if (n <= 24) { const st = Math.ceil(n / nx); for (let i = n - 1; i >= 0; i -= st) g += '<text class="mch-t" x="' + f1(X(i)) + '" y="' + (H - 5) + '" text-anchor="middle">' + o.xFmt(o.xs[i], i) + '</text>'; } // ít cột: ghi cách đều, luôn có cột cuối
       else for (let k = 0; k < nx; k++) { const i = Math.min(n - 1, Math.floor((k + 0.5) * n / nx)); g += '<text class="mch-t" x="' + f1(X(i)) + '" y="' + (H - 5) + '" text-anchor="middle">' + o.xFmt(o.xs[i], i) + '</text>'; }
       let s = '';
       o.series.forEach(function (q) {

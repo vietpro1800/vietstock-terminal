@@ -6972,6 +6972,8 @@ a.ov-ix:hover { border-color: var(--border-strong); transform: translateY(-1px);
   font-size: var(--fs-sm); font-variant-numeric: tabular-nums; white-space: nowrap; box-shadow: var(--shadow, none);
 }
 
+.usp-tip[hidden] { display: none; }
+.usp-movers-tile .no-vol :is(th, td):nth-child(4) { display: none; } /* không có khối lượng: bỏ cột GTGD */
 .usp-breadth { display: grid; gap: 14px; }
 .usp-br { display: grid; gap: 6px; }
 .usp-br-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; font-size: var(--fs-md); }
@@ -7026,12 +7028,12 @@ a.ov-ix:hover { border-color: var(--border-strong); transform: translateY(-1px);
   .usp-chart-tile { grid-column: span 3; }
   .usp-breadth-tile { grid-column: span 1; }
   .usp-sector-tile, .usp-movers-tile, .usp-watch-tile, .usp-alert-tile { grid-column: span 2; }
-  .usp-movers-tile { grid-row: span 2; }
-  .usp-news-tile { grid-column: span 2; }
+  .usp-movers-tile { grid-row: span 2; display: flex; flex-direction: column; } .usp-movers-tile .fxp-table-wrap { flex: 1 1 560px; min-height: 0; max-height: none; }
+  .usp-news-tile { grid-column: 1 / -1; }
   .usp-alert-tile .fxp-form { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .usp-s-chart-tile { grid-column: span 3; }
   .usp-s-stats-tile { grid-column: span 1; }
-  .usp-s-consult-tile, .usp-s-peers-tile { grid-column: span 2; }
+  .usp-s-consult-tile, .usp-s-peers-tile { grid-column: span 2; } .usp-s-peers-tile .fxp-table-wrap { max-height: 330px; }
   .usp-s-news-tile { grid-column: 1 / -1; }
 }
 
