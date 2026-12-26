@@ -1280,6 +1280,31 @@ window.VST = window.VST || {};
     return out.length ? out : [{ timestamp: data[data.length - 1].timestamp, open: ref, close: ref, high: ref + B / 2, low: ref - B / 2, volume: 0, _box: B, _dir: 1 }];
   }
 
+  // Thanh biên độ (Range, như TradingView, biên độ = ATR 14): mỗi thanh có cao − thấp đúng bằng biên độ; thanh mới mở tại giá đóng
+  // thanh trước khi giá đóng cửa đi hết biên độ. Thanh cùng nến gốc lệch 1 ms; thanh cuối đang chạy (chưa đủ biên độ). Hàm thuần.
+  function rangeOf(data) {
+    if (!data || data.length < 2) return data ? data.slice() : [];
+    const R = atrBox(data), out = [];
+    let o = data[0].close, hi = o, lo = o, t = data[0].timestamp, vol = 0;
+    for (let i = 1; i < data.length; i++) {
+      const c = data[i].close;
+      let k = 0;
+      vol += data[i].volume || 0;
+      hi = Math.max(hi, c); lo = Math.min(lo, c);
+      while (hi - lo >= R - 1e-9) {
+        const up = c >= o, cl = up ? lo + R : hi - R;
+        out.push({ timestamp: t, open: o, close: cl, high: up ? cl : hi, low: up ? lo : cl, volume: vol });
+        k++; vol = 0; o = cl; t = data[i].timestamp + k;
+        hi = Math.max(o, c); lo = Math.min(o, c);
+        if (out.length > 20000) break;
+      }
+    }
+    out.push({ timestamp: t, open: o, close: data[data.length - 1].close, high: hi, low: lo, volume: vol });
+    // Thời gian tăng dần (thanh cùng nến gốc có thể trùng mốc với thanh trước)
+    for (let i = 1; i < out.length; i++) if (out[i].timestamp <= out[i - 1].timestamp) out[i].timestamp = out[i - 1].timestamp + 1;
+    return out;
+  }
+
   function renkoOf(data) {
     if (!data || data.length < 2) return data ? data.slice() : [];
     const box = atrBox(data);
@@ -2114,7 +2139,7 @@ window.VST = window.VST || {};
 
     _view(raw) {
       const t = this.chartType;
-      return t === 'heikin_ashi' ? heikinAshi(raw) : t === 'renko' ? renkoOf(raw) : t === 'linebreak' ? lineBreakOf(raw, 3) : t === 'kagi' ? kagiOf(raw) : t === 'pnf' ? pnfOf(raw, 3) : raw;
+      return t === 'heikin_ashi' ? heikinAshi(raw) : t === 'renko' ? renkoOf(raw) : t === 'linebreak' ? lineBreakOf(raw, 3) : t === 'kagi' ? kagiOf(raw) : t === 'pnf' ? pnfOf(raw, 3) : t === 'range' ? rangeOf(raw) : raw;
     }
 
     // Thêm/cập nhật các nến từ nến cuối đang có. Trả về false nếu dữ liệu không nối tiếp được.
@@ -2666,9 +2691,9 @@ window.VST = window.VST || {};
 
     // Kiểu biểu đồ: candle_solid (nến đặc), candle_stroke (nến rỗng), ohlc (thanh), area (vùng), line (đường giá đóng cửa), heikin_ashi.
     setChartType(type) {
-      const types = ['candle_solid', 'candle_stroke', 'candle_up_stroke', 'ohlc', 'area', 'line', 'baseline', 'heikin_ashi', 'renko', 'linebreak'].concat(Object.keys(CTYPE_MODES));
+      const types = ['candle_solid', 'candle_stroke', 'candle_up_stroke', 'ohlc', 'area', 'line', 'baseline', 'heikin_ashi', 'renko', 'linebreak', 'range'].concat(Object.keys(CTYPE_MODES));
       if (types.indexOf(type) < 0) type = 'candle_solid';
-      const TR = { heikin_ashi: 1, renko: 1, linebreak: 1, kagi: 1, pnf: 1 }; // kiểu đổi dữ liệu nến (_view)
+      const TR = { heikin_ashi: 1, renko: 1, linebreak: 1, kagi: 1, pnf: 1, range: 1 }; // kiểu đổi dữ liệu nến (_view)
       const prev = this.chartType, wasHa = prev !== type && (TR[prev] || TR[type]);
       this.chartType = type;
       if (prev !== type) this.chart.setStyles({ candle: { area: this._styles().candle.area } });
@@ -5412,7 +5437,7 @@ window.VST = window.VST || {};
   }
 
   VST.chartTools = {
-    GROUPS: GROUPS, TOOLS: TOOLS, cleanDrawing: cleanDrawing, heikinAshi: heikinAshi, renkoOf: renkoOf, lineBreakOf: lineBreakOf, kagiOf: kagiOf, pnfOf: pnfOf, parseSpread: parseSpread, combineSpread: combineSpread, customTf: customTf, groupBars: groupBars, periodOf: periodOf,
+    GROUPS: GROUPS, TOOLS: TOOLS, cleanDrawing: cleanDrawing, heikinAshi: heikinAshi, renkoOf: renkoOf, lineBreakOf: lineBreakOf, kagiOf: kagiOf, pnfOf: pnfOf, rangeOf: rangeOf, parseSpread: parseSpread, combineSpread: combineSpread, customTf: customTf, groupBars: groupBars, periodOf: periodOf,
     volRange: volRange, yZoomFactor: yZoomFactor, paneHeightFor: paneHeightFor, patchYZoom: patchYZoom,
     autoSig: autoSig, clipStroke: clipStroke, drawingRows: drawingRows, AUTO_STROKE: AUTO_STROKE, replayStart: replayStart, compareSeries: compareSeries, patternShapes: patternShapes,
   };
