@@ -53,6 +53,50 @@
         list = [['Tự doanh', fi + 'proprietary_trading?q=code:FPT&sort=date:desc&size=2'], ['Khuyến nghị', fi + 'recommendations?q=code:FPT&sort=reportDate:desc&size=3'], ['Nội bộ', fi + 'insider_transactions?q=code:FPT&size=2'], ['Cổ đông', fi + 'shareholders?q=code:FPT&size=2'],
           ['Nội bộ qua sự kiện', fi + 'events?q=code:FPT~group:insiderTrading&size=2'], ['Kế hoạch', fi + 'company_forecast?q=code:FPT&size=2'], ['Báo cáo phân tích', fi + 'research_reports?q=code:FPT&size=2'], ['Lịch công bố', fi + 'financial_statements?q=code:FPT~reportType:QUARTER~itemCode:23800&sort=fiscalDate:desc&size=3']];
       }
+      // ?only=fx | cr: nguồn cho Forex & Vàng và Coin (vị thế quỹ CFTC, nến giờ ngoại hối, bạc; tỷ lệ mua bán, thanh lý, quyền chọn, stablecoin, on-chain).
+      if (/[?&]only=fx/.test(location.search)) {
+        list = [['CFTC vị thế (EUR)', 'https://publicreporting.cftc.gov/resource/6dca-aqww.json?cftc_contract_market_code=099741&$limit=2&$order=report_date_as_yyyy_mm_dd%20DESC'],
+          ['CFTC vị thế nhiều mã', "https://publicreporting.cftc.gov/resource/6dca-aqww.json?$select=cftc_contract_market_code,report_date_as_yyyy_mm_dd,noncomm_positions_long_all,noncomm_positions_short_all,open_interest_all&$where=cftc_contract_market_code%20in('088691','099741','097741')&$limit=6&$order=report_date_as_yyyy_mm_dd%20DESC"],
+          ['Kraken nến giờ EUR/USD', 'https://api.kraken.com/0/public/OHLC?pair=EURUSD&interval=60&since=' + (now - 3 * 3600)],
+          ['Kraken danh sách cặp tiền', 'https://api.kraken.com/0/public/AssetPairs?aclass_base=forex'],
+          ['Kraken USD/JPY', 'https://api.kraken.com/0/public/OHLC?pair=USDJPY&interval=1440&since=' + (now - 3 * 86400)],
+          ['Coinbase tỷ giá', 'https://api.coinbase.com/v2/exchange-rates?currency=XAG'],
+          ['gold-api bạc', 'https://api.gold-api.com/price/XAG'],
+          ['gold-api vàng', 'https://api.gold-api.com/price/XAU'],
+          ['Frankfurter v2 bạc', 'https://api.frankfurter.dev/v2/rates?base=XAG&quotes=USD'],
+          ['Binance bạc tương lai', 'https://fapi.binance.com/fapi/v1/klines?symbol=XAGUSDT&interval=1d&limit=2'],
+          ['Binance spot PAXG/XAUT', 'https://data-api.binance.vision/api/v3/ticker/price?symbols=%5B%22PAXGUSDT%22,%22XAUTUSDT%22%5D'],
+          ['SPDR GLD lượng vàng', 'https://www.spdrgoldshares.com/assets/dynamic/GLD/GLD_US_archive_EN.csv'],
+          ['FRED lãi suất thực', 'https://fred.stlouisfed.org/graph/fredgraph.csv?id=DFII10&cosd=2026-12-01']];
+      }
+      if (/[?&]only=cr/.test(location.search)) {
+        var fd = 'https://fapi.binance.com/futures/data/', okx = 'https://www.okx.com/api/v5/', by = 'https://api.bybit.com/v5/market/', de = 'https://www.deribit.com/api/v2/public/';
+        list = [['Binance tỷ lệ tài khoản', fd + 'globalLongShortAccountRatio?symbol=BTCUSDT&period=1h&limit=2'], ['Binance OI lịch sử', fd + 'openInterestHist?symbol=BTCUSDT&period=1d&limit=2'],
+          ['Binance funding', 'https://fapi.binance.com/fapi/v1/premiumIndex?symbol=BTCUSDT'],
+          ['OKX tỷ lệ tài khoản', okx + 'rubik/stat/contracts/long-short-account-ratio?ccy=BTC&period=1H'], ['OKX OI và KL', okx + 'rubik/stat/contracts/open-interest-volume?ccy=BTC&period=1D'],
+          ['OKX mua bán chủ động', okx + 'rubik/stat/taker-volume?ccy=BTC&instType=CONTRACTS&period=1D'], ['OKX thanh lý', okx + 'public/liquidation-orders?instType=SWAP&state=filled&uly=BTC-USDT&limit=100'],
+          ['OKX funding', okx + 'public/funding-rate?instId=BTC-USDT-SWAP'], ['OKX OI', okx + 'public/open-interest?instType=SWAP&instId=BTC-USDT-SWAP'],
+          ['Bybit tỷ lệ', by + 'account-ratio?category=linear&symbol=BTCUSDT&period=1h&limit=2'], ['Bybit OI', by + 'open-interest?category=linear&symbol=BTCUSDT&intervalTime=1d&limit=2'],
+          ['Bybit ticker', by + 'tickers?category=linear&symbol=BTCUSDT'],
+          ['Deribit quyền chọn', de + 'get_book_summary_by_currency?currency=BTC&kind=option'], ['Deribit DVOL', de + 'get_volatility_index_data?currency=BTC&resolution=43200&start_timestamp=' + (now - 3 * 86400) * 1000 + '&end_timestamp=' + now * 1000],
+          ['DefiLlama stablecoin', 'https://stablecoins.llama.fi/stablecoincharts/all'], ['DefiLlama từng stablecoin', 'https://stablecoins.llama.fi/stablecoins?includePrices=false'], ['DefiLlama TVL', 'https://api.llama.fi/v2/chains'],
+          ['DefiLlama TVL lịch sử', 'https://api.llama.fi/v2/historicalChainTvl'], ['DefiLlama sàn phi tập trung', 'https://api.llama.fi/overview/dexs?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true'],
+          ['CoinMetrics MVRV', 'https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=btc&metrics=CapMVRVCur,AdrActCnt,HashRate&frequency=1d&page_size=3&paging_from=end'],
+          ['mempool độ khó', 'https://mempool.space/api/v1/difficulty-adjustment'], ['mempool phí', 'https://mempool.space/api/v1/fees/recommended'], ['mempool chiều cao', 'https://mempool.space/api/blocks/tip/height'],
+          ['blockchain.info', 'https://api.blockchain.info/charts/hash-rate?timespan=5days&format=json&cors=true']];
+        var lq = {};
+        [['Binance thanh lý', 'wss://fstream.binance.com/ws/!forceOrder@arr', null], ['Binance thanh lý mới', 'wss://fstream.binance.com/market/ws/!forceOrder@arr', null], ['Bybit thanh lý', 'wss://stream.bybit.com/v5/public/linear', { op: 'subscribe', args: ['allLiquidation.BTCUSDT', 'allLiquidation.ETHUSDT', 'allLiquidation.SOLUSDT'] }],
+          ['OKX thanh lý WS', 'wss://ws.okx.com:8443/ws/v5/public', { op: 'subscribe', args: [{ channel: 'liquidation-orders', instType: 'SWAP' }] }]].forEach(function (w) {
+          var box = document.createElement('pre'), n = 0; box.textContent = w[0] + ': đang nối'; document.body.insertBefore(box, out.nextSibling);
+          try {
+            var k = new WebSocket(w[1]); lq[w[0]] = k;
+            k.onopen = function () { box.textContent = w[0] + ': mở\n'; if (w[2]) k.send(JSON.stringify(w[2])); };
+            k.onmessage = function (e) { n++; if (n <= 4) box.textContent += String(e.data).slice(0, 500) + '\n'; else box.setAttribute('data-n', n); };
+            k.onerror = function () { box.textContent += w[0] + ': lỗi\n'; };
+            k.onclose = function (e) { box.textContent += w[0] + ': đóng ' + e.code + '\n'; };
+          } catch (e) { box.textContent = w[0] + ': ' + e.message; }
+        });
+      }
       // ?only=evtypes&from=…&to=…: đếm loại sự kiện trong khoảng ngày và in mỗi loại hai bản ghi mẫu.
       if (/[?&]only=evtypes/.test(location.search)) {
         var qs = new URLSearchParams(location.search);
