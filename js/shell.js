@@ -133,16 +133,21 @@
   function openMarkets() { return MARKETS.filter((m) => pagesOf(m.id).length); }
 
   // Một ô thị trường đang chọn; di chuột vào (máy tính) hoặc chạm (điện thoại) → bảng nhỏ chọn thị trường.
-  const CHEVRON = '<svg class="shell-mkt-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
   function mktIcon(m) { const I = VST.auth && VST.auth.MARKET_ICONS; return (I && I[m.id]) || ''; }
+  // Nút thị trường chỉ hiện logo tròn (như TradingView, để thanh tab rộng hơn); tên đầy đủ ở bảng chọn, chú thích và cho trình đọc màn hình.
   function mktLabel(m) {
-    return mktIcon(m) + '<span class="shell-mkt-long">' + VST.escapeHtml(m.label) + '</span><span class="shell-mkt-short">' + VST.escapeHtml(m.short) + '</span>';
+    return mktIcon(m) + '<span class="sr-only">' + VST.escapeHtml(m.label) + '</span>';
   }
   function renderMarketBox() {
     document.body.dataset.market = mk.market; // thanh trạng thái dưới (giờ HOSE) ghi "CK VN" khi đang ở thị trường khác (nút thị trường ghi đủ "Thị Trường Việt Nam")
     const box = $('shell-mkt');
     const cur = box.querySelector('.shell-mkt-cur');
-    if (cur) cur.innerHTML = mktLabel(marketDef(mk.market)) + CHEVRON;
+    const md = marketDef(mk.market);
+    if (cur) {
+      cur.innerHTML = mktLabel(md);
+      cur.title = md.label + ' · bấm để chọn thị trường';
+      cur.setAttribute('aria-label', 'Thị trường: ' + md.label + '. Chọn thị trường');
+    }
     box.querySelectorAll('[data-market]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.market === mk.market)));
   }
   function setupMarkets() {
@@ -150,7 +155,7 @@
     const list = openMarkets();
     if (!list.some((m) => m.id === mk.market) && list.length) mk.market = list[0].id;
     box.hidden = list.length < 2;
-    box.innerHTML = '<button type="button" class="shell-mkt-cur" aria-haspopup="menu" aria-expanded="false" title="Chọn thị trường"></button>' +
+    box.innerHTML = '<button type="button" class="shell-mkt-cur" aria-haspopup="menu" aria-expanded="false"></button>' +
       '<div class="shell-mkt-menu" role="menu" aria-label="Thị trường" hidden>' + list.map((m) =>
         '<button type="button" class="shell-mkt-item" role="menuitemradio" data-market="' + m.id + '" aria-checked="false">' +
         mktIcon(m) + '<span>' + VST.escapeHtml(m.label) + '</span></button>').join('') + '</div>';
