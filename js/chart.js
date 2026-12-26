@@ -189,6 +189,7 @@ window.VST = window.VST || {};
       T('vstDateRange', 'Khoảng thời gian', 'chạm 2 thời điểm: hiện số nến, số ngày, tổng KL', 'M3 5v10M17 5v10M3 10h14M14 7l3 3l-3 3'),
       T('vstLong', 'Vị thế mua', 'chạm giá vào, mục tiêu, rồi cắt lỗ', 'M3 3h14v7H3zM3 10h14v6H3z'),
       T('vstShort', 'Vị thế bán', 'chạm giá vào, mục tiêu, rồi cắt lỗ', 'M3 4h14v6H3zM3 10h14v7H3z'),
+      T('vstBarsPattern', 'Mẫu thanh', 'chạm đầu và cuối đoạn nến cần chép; bản sao mờ kéo đi chỗ khác để so (như Bars Pattern của TradingView)', 'M4 6v8M3 8h2v4H3zM9 3v10M8 5h2v6H8zM14 8v9M13 10h2v5h-2z'),
       T('vstFrvp', 'Hồ sơ khối lượng vùng chọn', 'chạm nến đầu rồi nến cuối của vùng', 'M3 3v14M3 5h6M3 8h10M3 11h13M3 14h7M17 3v14', { sec: 'Khối lượng' }),
       T('vstAnchoredVwap', 'VWAP neo', 'chạm nến bắt đầu tính', 'M3 14c4 0 5-8 9-8s3 4 6 4M3 17h2'),
     ] },
@@ -1356,6 +1357,11 @@ window.VST = window.VST || {};
       out.extendData = { text: ed.text.slice(0, 300) };
     } else if (tool && tool.text === 'plain' && typeof ed === 'string') {
       out.extendData = ed.slice(0, 300);
+    } else if (d.name === 'vstBarsPattern' && ed && Array.isArray(ed.bars)) {
+      // Mẫu thanh: nến đã chép (tỉ lệ với đóng cửa nến đầu), tối đa 300 nến.
+      const ok = (v) => typeof v === 'number' && isFinite(v) && v > 0 && v < 1000;
+      const bars = ed.bars.slice(0, 300).filter((b) => b && ok(b.o) && ok(b.h) && ok(b.l) && ok(b.c)).map((b) => ({ o: b.o, h: b.h, l: b.l, c: b.c }));
+      if (bars.length) out.extendData = { bars: bars, up: HEX.test(ed.up || '') ? ed.up : undefined, down: HEX.test(ed.down || '') ? ed.down : undefined };
     } else if (ed && typeof ed === 'object') {
       // Fibonacci / Fibonacci mở rộng / kênh hồi quy do AI Art vẽ rồi người dùng sửa: giữ dấu nguồn và kiểu kéo dài.
       const e = {};
@@ -3916,6 +3922,7 @@ window.VST = window.VST || {};
         onDrawEnd: (e) => {
           const name = e.overlay.name;
           this._drawing = null;
+          if (name === 'vstBarsPattern') this._captureBars(e.overlay);
           const t = TOOLS[name];
           if (t && t.text) {
             setTimeout(() => {
@@ -3946,6 +3953,23 @@ window.VST = window.VST || {};
         onDeselected: (e) => { if (this._selected === e.overlay.id) this._selected = null; this._renderTools(); },
         onRightClick: (e) => this._onOverlayRight(e),
       }, o);
+    }
+
+    // Mẫu thanh: chép nến giữa 2 điểm (tối đa 300) thành tỉ lệ với giá đóng cửa nến đầu, đặt điểm 1 vào đóng cửa nến đầu.
+    _captureBars(o) {
+      const list = this.chart.getDataList(), pts = o && o.points;
+      if (!pts || pts.length < 2 || !list.length) return;
+      const idx = (q) => (q.dataIndex != null ? q.dataIndex : list.findIndex((b) => b.timestamp >= q.timestamp));
+      let a = idx(pts[0]), b = idx(pts[1]);
+      if (a < 0 || b < 0) return;
+      if (b < a) { const t = a; a = b; b = t; }
+      a = Math.max(0, a); b = Math.min(list.length - 1, b, a + 299);
+      const c0 = list[a].close;
+      if (!(c0 > 0)) return;
+      const r = (v) => Math.round((v / c0) * 1e6) / 1e6;
+      const bars = list.slice(a, b + 1).map((x) => ({ o: r(x.open), h: r(x.high), l: r(x.low), c: r(x.close) }));
+      this.chart.overrideOverlay({ id: o.id, extendData: { bars: bars, up: C.up, down: C.down },
+        points: [{ timestamp: list[a].timestamp, value: c0 }, { timestamp: list[b].timestamp, value: list[b].close }] });
     }
 
     _afterDraw(name) {
@@ -5145,7 +5169,7 @@ window.VST = window.VST || {};
       if (this._hide && this._hide[o.id]) d.hide = true;
       if (Number.isInteger(o.zLevel) && o.zLevel) d.z = o.zLevel; // thứ tự hiển thị (Đưa lên trên cùng / xuống dưới cùng)
       const t = toolOf(o.name);
-      if (o.extendData != null && ((t && t.text) || AUTO_TOOLS[o.name] || (typeof o.extendData === 'object' && o.extendData.src))) d.extendData = o.extendData;
+      if (o.extendData != null && ((t && t.text) || AUTO_TOOLS[o.name] || (typeof o.extendData === 'object' && (o.extendData.src || Array.isArray(o.extendData.bars))))) d.extendData = o.extendData;
       return d;
     }
 

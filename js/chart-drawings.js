@@ -417,6 +417,33 @@ VST.chartDraw = (function () {
       },
     },
     {
+      // Mẫu thanh (Bars Pattern): chọn đoạn nến bằng 2 điểm; khi vẽ xong chart.js chép nến đoạn đó vào extendData.bars
+      // ({ o, h, l, c } tính theo tỉ lệ với giá đóng cửa nến đầu). Bản sao vẽ mờ từ điểm 1 (thời gian, giá), kéo đi đâu cũng được.
+      name: 'vstBarsPattern', totalStep: 3, needDefaultPointFigure: true, needDefaultXAxisFigure: true, needDefaultYAxisFigure: false,
+      createPointFigures: function (p) {
+        const c = p.coordinates, o = p.overlay, pts = o.points, ed = o.extendData, col = colorOf(o);
+        if (c.length < 2) return [];
+        const bars = ed && Array.isArray(ed.bars) ? ed.bars : null;
+        let i0 = pts[0].dataIndex;
+        if (i0 == null && p.chart) i0 = calc.indexOf(p.chart.getDataList(), pts[0].timestamp);
+        if (!bars || !bars.length || !p.xAxis || !p.yAxis || i0 == null || i0 < 0) {
+          return [{ type: 'rect', ignoreEvent: true, attrs: { x: Math.min(c[0].x, c[1].x), y: 0, width: Math.abs(c[1].x - c[0].x), height: p.bounding.height },
+            styles: { style: 'fill', color: tint(col, '18') } }];
+        }
+        const base = pts[0].value;
+        const X = (k) => p.xAxis.convertToPixel(i0 + k), Y = (r) => p.yAxis.convertToPixel(base * r);
+        const bw = Math.max(1, Math.abs(X(1) - X(0)) * 0.6);
+        const up = ed.up || '#26a69a', dn = ed.down || '#ef5350';
+        const figs = [];
+        bars.forEach((b, k) => {
+          const x = X(k), yo = Y(b.o), yc = Y(b.c), clr = b.c >= b.o ? up : dn;
+          figs.push({ type: 'line', ignoreEvent: true, attrs: { coordinates: [{ x: x, y: Y(b.h) }, { x: x, y: Y(b.l) }] }, styles: { color: tint(clr, '99'), size: 1 } });
+          figs.push({ type: 'rect', attrs: { x: x - bw / 2, y: Math.min(yo, yc), width: bw, height: Math.max(1, Math.abs(yc - yo)) }, styles: { style: 'fill', color: tint(clr, '88') } });
+        });
+        return figs;
+      },
+    },
+    {
       // Quạt chĩa ba (Pitchfan): ba tia từ điểm 1 qua điểm 2, trung điểm 2–3 và điểm 3 (thay vì ba đường song song).
       name: 'vstPitchfan', totalStep: 4, needDefaultPointFigure: true, needDefaultXAxisFigure: true, needDefaultYAxisFigure: true,
       createPointFigures: function (p) {
