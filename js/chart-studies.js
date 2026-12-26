@@ -49,6 +49,7 @@ VST.chartStudies = (function () {
   }
 
   function source(c, s) {
+    if (c.__ext) return c.__ext; // chỉ báo trên chỉ báo: nguồn là một đường của chỉ báo khác (compute(..., ext))
     switch (s) {
       case 'open': return c.open;
       case 'high': return c.high;
@@ -1231,6 +1232,9 @@ VST.chartStudies = (function () {
     };
     // Độ dày nét các đường của chỉ báo (1–4 px, như tab Kiểu của TradingView); không có = độ dày mặc định của từng đường.
     if ([1, 2, 3, 4].indexOf(+inst.width) >= 0) out.width = +inst.width;
+    // Tính trên đường `key` của chỉ báo `uid` (cùng ô); chỉ khi chỉ báo có tham số Nguồn giá. Nguồn bị xóa thì chart.js bỏ trường này.
+    const on = inst.on;
+    if (on && hasSource(get(inst.id)) && typeof on.uid === 'string' && /^[a-z0-9_]{1,24}$/i.test(on.uid) && typeof on.key === 'string' && /^[a-z0-9_]{1,24}$/i.test(on.key) && on.uid !== out.uid) out.on = { uid: on.uid, key: on.key };
     return out;
   }
 
@@ -1284,12 +1288,15 @@ VST.chartStudies = (function () {
     const d = list[list.length - 1];
     return list.length + ':' + (d.timestamp != null ? d.timestamp : d.time) + ':' + d.open + ':' + d.high + ':' + d.low + ':' + d.close + ':' + d.volume + ':' + (list[0].timestamp != null ? list[0].timestamp : list[0].time);
   };
-  function calcRaw(s, list, params) {
+  function calcRaw(s, list, params, ext) {
     const p = cleanParams(s.id, params);
     const key = s.id + '|' + JSON.stringify(p), sig = sigOf(list);
-    const hit = CACHE[key];
+    const hit = !ext && CACHE[key];
     if (hit && hit.sig === sig) return hit.r;
-    const r = s.calc(columns(list), p) || {};
+    const c = columns(list);
+    if (ext && hasSource(s)) c.__ext = list.map((_, i) => (ext[i] == null || !isFinite(ext[i]) ? null : +ext[i]));
+    const r = s.calc(c, p) || {};
+    if (ext) return r;
     if (s.shapes) CACHE[key] = { sig: sig, r: r };
     return r;
   }
@@ -1301,10 +1308,13 @@ VST.chartStudies = (function () {
     return calcRaw(s, list, params).__shapes || null;
   }
 
-  function compute(id, list, params) {
+  // Chỉ báo có tham số "Nguồn giá" mới tính được trên đường của chỉ báo khác (như "Thêm chỉ báo trên chỉ báo" của TradingView).
+  function hasSource(s) { return !!(s && s.params.some((x) => x.key === 'src')); }
+  // ext (tùy chọn): mảng giá trị nguồn thay cho giá (chỉ dùng khi chỉ báo có tham số src).
+  function compute(id, list, params, ext) {
     const s = get(id);
     if (!s || !list || !list.length) return (list || []).map(() => ({}));
-    const r = calcRaw(s, list, params);
+    const r = calcRaw(s, list, params, ext);
     const keys = Object.keys(r).filter((k) => k.slice(0, 2) !== '__');
     return list.map((_, i) => {
       const o = {};
@@ -1397,7 +1407,7 @@ VST.chartStudies = (function () {
   return {
     templates: { KEY: TPL_KEY, MAX: TPL_MAX, clean: cleanTemplates, save: saveTemplate, remove: removeTemplate, apply: applyTemplate },
     CATS: CATS, LIST: LIST, SOURCES: SOURCES, PALETTE: PALETTE,
-    get: get, defaults: defaults, cleanParams: cleanParams, defaultColors: defaultColors,
+    get: get, hasSource: hasSource, defaults: defaults, cleanParams: cleanParams, defaultColors: defaultColors,
     normalize: normalize, normalizeList: normalizeList, create: create, label: label, compute: compute,
     search: search, fold: fold, fromLegacy: fromLegacy, shapes: shapes, kit: KIT,
     // để kiểm thử

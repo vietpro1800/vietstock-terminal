@@ -865,7 +865,12 @@ window.VST = window.VST || {};
           if (k >= 0 && +cp[k] === 0) delete f.title;
           return f;
         }),
-        calc: (list, ind) => S.compute(s.id, list, paramsOf(s, ind.calcParams)),
+        calc: (list, ind) => {
+          // Chỉ báo trên chỉ báo: extendData.on = { id, params, key } của chỉ báo nguồn → tính nguồn rồi dùng đường `key` thay cho giá.
+          const on = ind.extendData && ind.extendData.on;
+          const ext = on ? S.compute(on.id, list, on.params).map((r) => (r[on.key] == null ? null : r[on.key])) : null;
+          return S.compute(s.id, list, paramsOf(s, ind.calcParams), ext);
+        },
         draw: (p) => drawExtras(s, p),
         createTooltipDataSource: (p) => ({
           name: (p.indicator.extendData && p.indicator.extendData.label) || p.indicator.shortName,
@@ -2394,6 +2399,8 @@ window.VST = window.VST || {};
         if (i < subs.length - 1 && !maxed) items.push({ label: 'Chuyển khung xuống dưới', run: () => this.moveStudy(x.uid, 1) });
         items.push({ label: maxed ? 'Thu khung về như cũ' : 'Phóng to khung này', run: () => this.toggleMaxPane(x.uid) });
         items.push({ label: 'Thêm chỉ báo…', run: () => this.openStudyPicker() });
+        const firstLine = !x.on && S.get(x.id).plots.find((pl) => pl.type === 'line' || pl.type === 'bar');
+        if (firstLine) items.push({ label: 'Thêm chỉ báo trên ' + name + '…', run: () => this.openStudyPicker({ uid: x.uid, key: firstLine.key }) });
         items.push({ label: 'Xóa ' + name, run: () => this.removeStudy(x.uid) });
         this._menuAt(items, e.clientX, e.clientY);
       }, true);
@@ -2744,42 +2751,72 @@ window.VST = window.VST || {};
       const ch = this.chart;
       const nextById = {};
       next.forEach((x) => { nextById[x.uid] = x; });
+      // Chỉ báo trên chỉ báo: bỏ liên kết khi nguồn không còn, nguồn cũng đang tính trên chỉ báo khác, hoặc không có đường đó.
+      next.forEach((x, i) => {
+        if (!x.on) return;
+        const src = nextById[x.on.uid], ss = src && S.get(src.id);
+        if (!src || src.on || !ss.plots.some((pl) => pl.key === x.on.key)) { const y = Object.assign({}, x); delete y.on; next[i] = y; nextById[x.uid] = y; }
+      });
+      // Chỗ vẽ của từng chỉ báo: khung giá, khung riêng, trục khối lượng, hoặc khung của chỉ báo nguồn (đường trên khung RSI…).
+      const placeOf = (x) => {
+        const s = S.get(x.id), src = x.on && nextById[x.on.uid];
+        if (x.id === 'vol') return { pane: CANDLE_PANE, axis: VOL_AXIS, stack: true, key: 'vol' };
+        if (src && s.overlay) {
+          if (src.id === 'vol') return { pane: CANDLE_PANE, axis: VOL_AXIS, stack: true, key: 'volaxis' };
+          if (!S.get(src.id).overlay) return { pane: paneOf(src.uid), stack: true, key: 'in:' + src.uid };
+        }
+        return s.overlay ? { pane: CANDLE_PANE, stack: true, key: 'candle' } : { pane: paneOf(x.uid), stack: false, key: 'own' };
+      };
+      const places = {};
+      next.forEach((x) => { places[x.uid] = placeOf(x); });
+      this._place = this._place || {};
+      this._propSig = this._propSig || {};
       const prevById = {};
-      this.studies.forEach((x) => {
+      // Gỡ chỉ báo phụ thuộc trước nguồn (khung của nguồn còn chỉ báo khác thì thư viện không xóa khung).
+      this.studies.slice().sort((a, b) => (b.on ? 1 : 0) - (a.on ? 1 : 0)).forEach((x) => {
         prevById[x.uid] = x;
         const n = nextById[x.uid];
-        if (!n || n.id !== x.id) { ch.removeIndicator({ id: indId(x.uid) }); delete this._paneH[x.uid]; }
+        if (!n || n.id !== x.id || (this._place[x.uid] && places[x.uid].key !== this._place[x.uid])) {
+          ch.removeIndicator({ id: indId(x.uid) }); delete this._paneH[x.uid]; delete this._place[x.uid]; delete this._propSig[x.uid];
+          if (n && n.id === x.id) delete prevById[x.uid]; // đổi chỗ vẽ: tạo lại
+        }
       });
       const saved = readJson(PANE_H_KEY, {}) || {};
+      // Thứ tự khung riêng theo danh sách; chỉ báo phụ thuộc tạo sau nguồn để khung nguồn đã có.
+      const paneOrder = {};
       let order = 10;
-      next.forEach((x) => {
-        const s = S.get(x.id);
+      next.forEach((x) => { if (places[x.uid].key === 'own') paneOrder[x.uid] = order++; });
+      next.filter((x) => !x.on).concat(next.filter((x) => x.on)).forEach((x) => {
+        const s = S.get(x.id), pl = places[x.uid], src = x.on && nextById[x.on.uid];
+        const on = src ? { id: src.id, params: src.params, key: x.on.key } : null;
+        const srcName = src ? S.label(src) + (S.get(src.id).plots[0].key !== x.on.key ? ' › ' + (S.get(src.id).plots.find((p) => p.key === x.on.key) || {}).title : '') : '';
         const props = {
-          calcParams: s.params.map((p) => x.params[p.key]),
-          extendData: { uid: x.uid, colors: Object.assign({}, x.colors), label: S.label(x), width: x.width || 0 },
+          calcParams: s.params.map((p) => x.params[p.key]).concat(on ? [JSON.stringify(on)] : []), // đổi tham số nguồn = tính lại
+          extendData: { uid: x.uid, colors: Object.assign({}, x.colors), label: S.label(x) + (src ? ' · ' + srcName : ''), width: x.width || 0, on: on },
           visible: !x.hidden,
-          precision: this._precision(s),
+          precision: src ? this._precision(S.get(src.id)) : this._precision(s),
         };
+        const sig = JSON.stringify(props);
         const old = prevById[x.uid];
-        const inCandle = s.overlay || x.id === 'vol';
         if (old && old.id === x.id) {
-          if (JSON.stringify(old) !== JSON.stringify(x)) ch.overrideIndicator(Object.assign({ id: indId(x.uid) }, props));
+          if (sig !== this._propSig[x.uid]) ch.overrideIndicator(Object.assign({ id: indId(x.uid) }, props));
         } else {
-          const paneId = inCandle ? CANDLE_PANE : paneOf(x.uid);
-          const create = Object.assign({ name: 'VSTS_' + x.id, id: indId(x.uid), paneId: paneId }, props);
-          if (x.id === 'vol') {
+          const create = Object.assign({ name: 'VSTS_' + x.id, id: indId(x.uid), paneId: pl.pane }, props);
+          if (pl.axis === VOL_AXIS) {
             // Khối lượng: cột ở đáy khung giá, trục riêng không hiện thang.
-            ch.createYAxis({ id: VOL_AXIS, paneId: CANDLE_PANE, needWidget: false, scrollZoomEnabled: false, gap: { top: 0, bottom: 0 }, createRange: volRange });
-            create.yAxisId = VOL_AXIS;
+            if (x.id === 'vol') ch.createYAxis({ id: VOL_AXIS, paneId: CANDLE_PANE, needWidget: false, scrollZoomEnabled: false, gap: { top: 0, bottom: 0 }, createRange: volRange });
+            create.yAxisId = VOL_AXIS; // đường trên khung khối lượng (MA của KL…) dùng chung trục
           }
-          ch.createIndicator(create, inCandle);
-          if (!inCandle) {
+          ch.createIndicator(create, pl.stack);
+          if (pl.key === 'own') {
             const h = Math.max(PANE_H_MIN, Math.min(PANE_H_MAX, +saved[x.id] || PANE_H_DEF));
             this._paneH[x.uid] = h;
-            ch.setPaneOptions({ id: paneId, height: h, minHeight: PANE_H_MIN });
+            ch.setPaneOptions({ id: pl.pane, height: h, minHeight: PANE_H_MIN });
           }
         }
-        if (!inCandle) ch.setPaneOptions({ id: paneOf(x.uid), order: order++ });
+        this._place[x.uid] = pl.key;
+        this._propSig[x.uid] = sig;
+        if (pl.key === 'own') ch.setPaneOptions({ id: paneOf(x.uid), order: paneOrder[x.uid] });
       });
       this.studies = next;
       this._paneFlags();
@@ -2901,10 +2938,11 @@ window.VST = window.VST || {};
       this._renderTools();
     }
 
-    addStudy(id) {
+    addStudy(id, on) {
       if (this.studies.length >= MAX_STUDIES) return null; // nơi gọi báo "Tối đa …" ngay trên nút (không dùng hộp thoại chặn trang)
       const x = S.create(id, this.studies);
       if (!x) return null;
+      if (on && S.hasSource(S.get(id)) && this.studies.some((y) => y.uid === on.uid && !y.on)) x.on = { uid: on.uid, key: on.key };
       this._commitStudies(this.studies.concat([x]));
       return x.uid;
     }
@@ -2972,7 +3010,9 @@ window.VST = window.VST || {};
     }
 
     // Ô chọn chỉ báo: tìm theo tên (không cần dấu), lọc theo nhóm, danh sách đang dùng.
-    openStudyPicker() {
+    // on (tùy chọn) = { uid, key }: thêm chỉ báo tính trên đường của chỉ báo đó (menu chuột phải khung chỉ báo).
+    openStudyPicker(on) {
+      this._pickOn = on && this.studies.some((x) => x.uid === on.uid) ? on : null;
       if (!this._picker) {
         const d = document.createElement('dialog');
         d.className = 'cs-dialog cs-picker';
@@ -2997,7 +3037,7 @@ window.VST = window.VST || {};
           else if (act === 'cat') { this._pickerCat = b.dataset.cat; this._tplMsg = ''; this._renderPicker(); }
           else if (act === 'add') {
             if (this.studies.length >= MAX_STUDIES) { this._flash(b, 'Tối đa ' + MAX_STUDIES + ' chỉ báo', 1800); return; }
-            const uid = this.addStudy(b.dataset.id); if (uid) this._flash(b, 'Đã thêm');
+            const uid = this.addStudy(b.dataset.id, this._pickOn); if (uid) this._flash(b, 'Đã thêm');
           }
           else if (act === 'vis') { const x = this.studies.find((s) => s.uid === b.dataset.uid); if (x) this.updateStudy(x.uid, { hidden: !x.hidden }); }
           else if (act === 'set') this.openStudySettings(b.dataset.uid);
@@ -3083,7 +3123,9 @@ window.VST = window.VST || {};
             : '<li class="cs-empty">Chưa có mẫu nào. Thêm các chỉ báo hay dùng rồi lưu thành mẫu để áp dụng nhanh cho mã khác, ô khác.</li>');
         return;
       }
-      const items = S.search(q).filter((s) => cat === 'all' || s.cat === cat);
+      const onSrc = this._pickOn && this.studies.find((x) => x.uid === this._pickOn.uid);
+      d.querySelector('#cs-picker-title').textContent = onSrc ? 'Thêm chỉ báo trên ' + S.label(onSrc) : 'Chỉ báo kỹ thuật';
+      const items = S.search(q).filter((s) => (cat === 'all' || s.cat === cat) && (!onSrc || S.hasSource(s)));
       const count = {};
       this.studies.forEach((x) => { count[x.id] = (count[x.id] || 0) + 1; });
       ul.innerHTML = items.length ? items.map((s) =>
@@ -3109,11 +3151,16 @@ window.VST = window.VST || {};
           const cur = this.studies.find((y) => y.uid === u);
           if (!cur) return;
           const params = Object.assign({}, cur.params), colors = Object.assign({}, cur.colors);
-          d.querySelectorAll('[data-param]').forEach((el) => { params[el.dataset.param] = el.tagName === 'SELECT' ? el.value : el.value; });
+          let on = null;
+          d.querySelectorAll('[data-param]').forEach((el) => {
+            const m = el.dataset.param === 'src' && /^on:([a-z0-9_]+):([a-z0-9_]+)$/i.exec(el.value);
+            if (m) { on = { uid: m[1], key: m[2] }; params.src = cur.params.src; return; }
+            params[el.dataset.param] = el.value;
+          });
           d.querySelectorAll('[data-color]').forEach((el) => { colors[el.dataset.color] = el.value; });
           const hidden = d.querySelector('[data-hidden]').checked;
           const wEl = d.querySelector('[data-width]');
-          this.updateStudy(u, { params: S.cleanParams(cur.id, params), colors: colors, hidden: hidden, width: wEl ? +wEl.value || 0 : cur.width || 0 });
+          this.updateStudy(u, { params: S.cleanParams(cur.id, params), colors: colors, hidden: hidden, width: wEl ? +wEl.value || 0 : cur.width || 0, on: on });
           const now = this.studies.find((y) => y.uid === u);
           if (now) d.querySelector('.cs-set-label').textContent = S.label(now);
           if (e && e.type === 'change' && e.target.dataset.param) {
@@ -3138,6 +3185,18 @@ window.VST = window.VST || {};
       const field = (p) => {
         const v = x.params[p.key];
         const id = 'csp-' + p.key;
+        if (p.key === 'src' && p.options) {
+          // Nguồn: giá, hoặc một đường của chỉ báo khác trong ô này (chỉ báo trên chỉ báo, như TradingView).
+          const others = this.studies.filter((y) => y.uid !== x.uid && !y.on);
+          const opt = (val, lab, sel) => '<option value="' + esc(val) + '"' + (sel ? ' selected' : '') + '>' + esc(lab) + '</option>';
+          const ind = others.map((y) => {
+            const ys = S.get(y.id), pls = ys.plots.filter((pl) => pl.type === 'line' || pl.type === 'bar');
+            return pls.map((pl) => opt('on:' + y.uid + ':' + pl.key, S.label(y) + (ys.plots.length > 1 ? ' › ' + pl.title : ''), x.on && x.on.uid === y.uid && x.on.key === pl.key)).join('');
+          }).join('');
+          return '<label class="cs-field" for="' + id + '"><span>Nguồn</span><select id="' + id + '" data-param="' + p.key + '">' +
+            '<optgroup label="Giá">' + p.options.map((o) => opt(o.value, o.label, !x.on && o.value === v)).join('') + '</optgroup>' +
+            (ind ? '<optgroup label="Chỉ báo trong ô này">' + ind + '</optgroup>' : '') + '</select></label>';
+        }
         if (p.options) {
           return '<label class="cs-field" for="' + id + '"><span>' + esc(p.label) + '</span><select id="' + id + '" data-param="' + p.key + '">' +
             p.options.map((o) => '<option value="' + esc(o.value) + '"' + (o.value === v ? ' selected' : '') + '>' + esc(o.label) + '</option>').join('') + '</select></label>';

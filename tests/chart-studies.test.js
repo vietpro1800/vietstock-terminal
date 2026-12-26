@@ -364,6 +364,18 @@ test('Fractal Williams, đỉnh / đáy xoay, khối lượng ròng, RCI', funct
   const rc = S.compute('rci', b.slice(0, 3), { len: 3, src: 'close' });
   eq(rc[2].v, 100); // giá tăng đúng theo thời gian
 });
+
+test('chỉ báo trên chỉ báo: compute dùng mảng nguồn thay giá, normalize giữ / bỏ trường on', function () {
+  const b = [];
+  for (let i = 0; i < 30; i++) b.push({ timestamp: i, open: 10, high: 11, low: 9, close: 10 + (i % 5), volume: 100 });
+  const ext = b.map((_, i) => i);
+  const r = S.compute('sma', b, { len: 3, src: 'close' }, ext);
+  eq(r[29].v, 28); // trung bình 27, 28, 29 của nguồn chứ không phải giá
+  eq(S.compute('sma', b, { len: 3, src: 'close' })[29].v != null, true);
+  eq(JSON.stringify(S.normalize({ id: 'sma', uid: 'a1', on: { uid: 'r1', key: 'v' } }).on), '{"uid":"r1","key":"v"}');
+  eq(S.normalize({ id: 'vol', uid: 'a2', on: { uid: 'r1', key: 'v' } }).on, undefined); // KL không có Nguồn giá
+  eq(S.normalize({ id: 'sma', uid: 'a3', on: { uid: 'a3', key: 'v' } }).on, undefined); // không tự tính trên chính nó
+});
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);
 
