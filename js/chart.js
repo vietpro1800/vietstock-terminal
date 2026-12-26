@@ -1341,7 +1341,15 @@ window.VST = window.VST || {};
         magnet: MAGNETS.indexOf(tp.magnet) >= 0 ? tp.magnet : 'weak_magnet',
         keep: !!tp.keep,
         dw: !!tp.dw, // cửa sổ dữ liệu đang mở
+        styles: {}, // tên công cụ → { color, size, style } dùng cho hình mới (như TradingView nhớ kiểu lần dùng trước)
       };
+      if (tp.styles && typeof tp.styles === 'object') {
+        Object.keys(tp.styles).forEach((n) => {
+          const x = tp.styles[n];
+          if (!TOOLS[n] || !x || !HEX.test(x.color || '')) return;
+          this._toolPrefs.styles[n] = { color: x.color, size: [1, 2, 3, 4].indexOf(x.size) >= 0 ? x.size : 1, style: x.style === 'dashed' ? 'dashed' : 'solid' };
+        });
+      }
 
       if (VST.chartDraw) Object.assign(VST.chartDraw.defaults, { color: C.accent, up: C.up, down: C.down, text: C.text });
 
@@ -3429,7 +3437,8 @@ window.VST = window.VST || {};
       this._cancelDrawing();
       if (again || !this.symbol || !(TOOLS[name] || LEGACY[name])) { this._renderTools(); return; } // bấm lại nút đang chọn = hủy
       if (this._hidden) this._toggleHideAll();
-      const id = this.chart.createOverlay(this._overlay({ name: name }));
+      const ls = this._toolPrefs.styles && this._toolPrefs.styles[name];
+      const id = this.chart.createOverlay(this._overlay(ls ? { name: name, styles: { line: { color: ls.color, size: ls.size, style: ls.style, dashedValue: [4, 4] } } } : { name: name }));
       if (id) this._drawing = { id: id, name: name };
       this._renderTools();
     }
@@ -4481,6 +4490,8 @@ window.VST = window.VST || {};
       if (!o) return;
       const l = Object.assign(this._lineOf(o), patch);
       this.chart.overrideOverlay({ id: o.id, styles: { line: { color: l.color, size: l.size, style: l.style, dashedValue: [4, 4] } } });
+      // Hình mới của cùng công cụ dùng lại kiểu vừa chọn.
+      if (TOOLS[o.name]) { this._toolPrefs.styles[o.name] = { color: l.color, size: l.size, style: l.style }; this._saveToolPrefs(); }
       this._renderDrawBar();
     }
 
