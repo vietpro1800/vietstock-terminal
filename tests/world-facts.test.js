@@ -46,4 +46,11 @@ test('loại số đo theo trang và mã', () => {
   assert.strictEqual(W.kindOf('fx', ''), 'fx'); assert.strictEqual(W.kindOf('fx', 'EURUSD'), 'fx');
   assert.strictEqual(W.kindOf('fx', 'xauusd'), 'gold'); assert.strictEqual(W.kindOf('fx', 'XAGUSD'), null);
 });
+test('bảng đo sẵn: đủ dòng, quá ít lệnh xuống cuối', () => {
+  Object.keys(W.DEFS).forEach((k) => {
+    const r = W.rows(k); assert.strictEqual(r.length, Object.keys(W.DEFS[k].table).length);
+    const i = r.findIndex((f) => f.verdict === 'few'); if (i >= 0) assert.ok(r.slice(i).every((f) => f.verdict === 'few'));
+  });
+  assert.deepStrictEqual(W.rows('xx'), []);
+});
 console.log(n + '/' + n + ' đạt');

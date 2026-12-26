@@ -145,7 +145,7 @@
       extra: { table: PAXG, name: 'Đo lại trên nến thật (PAXG)', p: ['10/2020 đến 06/2023', 'từ 07/2023'], hold: [-0.3, 20.2] },
       head: 'Vàng: chưa chiến lược nào hơn hẳn việc mua rồi giữ ở mọi giai đoạn đã đo.',
       note: 'Đo trên giá vàng tham chiếu hằng ngày 1991 đến 12/2026, chỉ mua, khớp ở giá phiên kế tiếp, trừ phí và trượt giá 0,02% mỗi chiều.' },
-    us: { table: US, split: '08/2015', p1: '05/2013–07/2015', p2: '08/2015–02/2018', hold: [15.3, 10.3], holdName: 'mua rồi giữ cả rổ', basket: true,
+    us: { table: US, split: '08/2015', p1: '2013–2015', p2: '2015–2018', hold: [15.3, 10.3], holdName: 'mua rồi giữ cả rổ', basket: true,
       head: 'Thị Trường Mỹ: không chiến lược nào hơn việc mua rồi giữ, ở cả hai giai đoạn đã đo.',
       note: 'Đo trên 505 cổ phiếu S&P 500, nến ngày 05/2013 đến 02/2018, chỉ mua, trừ phí và trượt giá 0,05% mỗi chiều. Chưa tìm được bộ giá mở cho giai đoạn sau 2018, và đây là thời gian thị trường tăng nên kết quả lúc giảm mạnh chưa được đo.' },
   };
@@ -184,6 +184,13 @@
       brief: d.p2 + ': ' + num(b.cagr) + ' mỗi năm, ' + d.holdName + ' ' + num(d.hold[1]) };
   }
 
+  // Bảng đo sẵn cho tab Xếp hạng: ổn định nhất qua hai giai đoạn lên trước (theo tm thấp hơn trong hai giai đoạn), quá ít lệnh xuống cuối.
+  function rowsOf(kind) {
+    const d = DEFS[kind]; if (!d) return [];
+    const k = function (f) { return (f.verdict === 'few' ? -100 : 0) + Math.min(f.a.tm, f.b.tm); };
+    return Object.keys(d.table).map(function (id) { return get(kind, id); }).sort(function (x, y) { return k(y) - k(x) || y.b.cagr - x.b.cagr; });
+  }
+
   // Loại số đo ứng với trang (data-market fx | cr | us) và mã đang chọn (bỏ trống khi chạy cả rổ).
   function kindOf(market, symbol) {
     if (market === 'cr') return 'coin';
@@ -192,5 +199,5 @@
     return /^(XAU|GOLD|VANG|VÀNG)/i.test(String(symbol || '').trim()) ? 'gold' : market === 'fx' ? 'fx' : null;
   }
 
-  VST.worldFacts = { DEFS: DEFS, VERDICTS: VERDICTS, get: get, kindOf: kindOf, date: '26/12/2026' };
+  VST.worldFacts = { DEFS: DEFS, VERDICTS: VERDICTS, get: get, rows: rowsOf, kindOf: kindOf, date: '26/12/2026' };
 })(typeof window !== 'undefined' ? window : globalThis);

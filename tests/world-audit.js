@@ -64,6 +64,43 @@
     return { trades: trades, P: PR, E: E };
   }
 
+  // Xoay vòng nhân tố: cuối mỗi kỳ (tháng | tuần) xếp mọi mã đủ thanh khoản theo một nhân tố, mở cửa phiên sau nắm đều topN mã. index: { mã, n } chỉ nắm khi giá mã đó trên trung bình n phiên.
+  // Mã ngừng giao dịch giữa kỳ: giữ giá đóng cửa cuối, bán ở lần đổi sau. → { P: lãi ngày } nắm một danh mục (không chia cho số mã).
+  function runFactor(P, key, cost, o) {
+    const n = P.days.length, PR = new Float64Array(n), idx = {}, per = (d) => { const g = new Date(d * DAY * 1000); return o.week ? Math.floor((d + 3) / 7) : g.getUTCFullYear() * 12 + g.getUTCMonth(); };
+    P.syms.forEach((s) => { const m = new Map(); P.S[s].b.forEach((b, i) => m.set(day(b.time), i)); idx[s] = m; });
+    let hold = {}, cash = 1, want = null, turn = 0, times = 0; const total = () => Object.keys(hold).reduce((a, s) => a + hold[s], cash);
+    for (let k = 1; k < n; k++) {
+      const d = P.days[k], v0 = total(), bar = (s) => { const i = idx[s].get(d); return i > 0 ? i : null; };
+      const move = (r) => (r > 1 + P.o.jump || r < 1 / (1 + P.o.jump) ? 1 : r);
+      const open = {}; Object.keys(hold).forEach((s) => { const i = bar(s); if (i == null) return; const b = P.S[s].b; hold[s] *= move(b[i].open / b[i - 1].close); open[s] = 1; });
+      if (want) {
+        const v = total(), next = {}, live = want.filter((s) => bar(s) != null), w = live.length ? v / Math.max(live.length, o.full ? 1 : o.top) : 0; let t = 0;
+        live.forEach((s) => { next[s] = w; }); new Set(Object.keys(hold).concat(live)).forEach((s) => { t += Math.abs((next[s] || 0) - (hold[s] || 0)); });
+        hold = next; cash = v - w * live.length - t * cost; turn += t / v; times++; live.forEach((s) => { open[s] = 1; }); want = null;
+      }
+      Object.keys(hold).forEach((s) => { const i = bar(s); if (i != null) hold[s] *= move(P.S[s].b[i].close / P.S[s].b[i].open); });
+      PR[k] = v0 > 0 ? total() / v0 - 1 : 0;
+      if (k + 1 < n && per(P.days[k + 1]) !== per(d)) {
+        const rows = []; P.syms.forEach((s) => { const i = idx[s].get(d); if (i == null || !P.S[s].ok[i]) return; const x = VST.quant.priceFactors(P.S[s].b, i)[key]; if (x != null && isFinite(x)) rows.push([s, x]); });
+        const bm = o.index && P.S[o.index]; let on = true; if (bm) { const i = idx[o.index].get(d); if (i != null && i >= o.ma) { let q = 0; for (let j = i - o.ma + 1; j <= i; j++) q += bm.b[j].close; on = bm.b[i].close > q / o.ma; } }
+        want = !on ? [] : rows.length >= (P.o.minN || 1) ? rows.sort((a, b) => b[1] - a[1]).slice(0, o.top).map((x) => x[0]) : null;
+      }
+    }
+    return { P: PR, turn: times ? turn / times : 0 };
+  }
+  // So danh mục xoay vòng với cả rổ: lãi mỗi năm, sụt sâu nhất, t của lãi tuần hơn rổ, số năm hơn.
+  function statFactor(P, r, from, to) {
+    let e = 1, h = 1, pe = 1, dd = 0, first = null, last = null, k = 0; const wk = new Map(), yr = new Map();
+    P.days.forEach((d, i) => {
+      if (d * DAY < from || d * DAY >= to || !(P.N[i] >= (P.o.minN || 1))) return; const s = r.P[i], b = P.R[i]; if (first == null) first = d; last = d; k++;
+      e *= 1 + s; h *= 1 + b; pe = Math.max(pe, e); dd = Math.max(dd, 1 - e / pe);
+      const q = Math.floor((d + 3) / 7); wk.set(q, (wk.get(q) || 0) + s - b); const g = new Date(d * DAY * 1000).getUTCFullYear(), v = yr.get(g) || yr.set(g, [1, 1]).get(g); v[0] *= 1 + s; v[1] *= 1 + b;
+    });
+    if (k < 30) return null; const y = (last - first) / 365.25;
+    return { cagr: Math.pow(Math.max(e, 1e-9), 1 / y) - 1, base: Math.pow(h, 1 / y) - 1, dd: dd, t: tstat(Array.from(wk.values())), beat: Array.from(yr.values()).filter((v) => v[0] > v[1]).length, yrs: yr.size };
+  }
+
   // Thống kê trong [từ, tới) (giây).
   function stat(P, r, from, to) {
     const T = r.trades.filter((x) => x.t >= from && x.t < to), w = new Map(), y = new Map(), out = { n: T.length };
@@ -144,6 +181,14 @@
     if (q.get('lag')) Object.keys(D.items).forEach((k) => { D.items[k].forEach((b) => { b.open = b.close; }); }); // khớp muộn: giá đóng cửa phiên sau
     const P = prepare(D.items, { minv: num('minv', m.minv), jump: m.jump, cap: m.cap, minN: num('minN', m.minN) }), cut = Date.parse(q.get('split') || m.split) / 1000, from = Date.parse(q.get('from') || '1990-01-01') / 1000;
     log(D.note + ' · ' + dir + ' · phí+trượt ' + cost * 100 + '%/chiều · cắt ' + (q.get('split') || m.split));
+    if (q.get('what') === 'factor') {
+      const cell = (s) => (s ? [z(s.cagr * 100, 1), z(s.dd * 100, 0), z(s.t, 1), s.beat + '/' + s.yrs].join(' ') + ' (rổ ' + z(s.base * 100, 1) + ')' : '-');
+      log('nhân tố · kỳ · top · lọc: lãi/năm sụt t năm hơn (rổ) ‖ giai đoạn sau · vòng quay mỗi kỳ');
+      for (const key of (q.get('ids') || 'momentum,trend,lowvol,liquidity,near52').split(',')) for (const wkly of q.get('week') ? [true] : q.get('month') ? [false] : [false, true]) for (const top of (q.get('top') || '10').split(',')) for (const ma of q.get('index') ? [0, 200] : [0]) {
+        const r = runFactor(P, key, cost, { week: wkly, top: +top, index: ma ? q.get('index') : null, ma: ma }); log(key + ' ' + (wkly ? 'tuần' : 'tháng') + ' ' + top + (ma ? ' MA200' : '') + ': ' + cell(statFactor(P, r, from, cut)) + ' ‖ ' + cell(statFactor(P, r, cut, 1e11)) + ' · ' + z(r.turn * 100, 0) + '%'); await wait();
+      }
+      log('XONG'); return;
+    }
     log('n thắng% lãiTB hơnrổ t năm giữ | danh mục %/năm sụt nắm% tm năm hơn');
     const ids = q.get('ids') ? q.get('ids').split(',') : VST.assetQuant.strategies(m.vol), res = {};
     for (const id of ids) {
@@ -154,5 +199,5 @@
     log('XONG');
   }
 
-  VST.worldAudit = { page: page, NOT: NOT, prepare: prepare, runAll: runAll, stat: stat, line: line, base: base, tstat: tstat };
+  VST.worldAudit = { page: page, NOT: NOT, prepare: prepare, runAll: runAll, runFactor: runFactor, statFactor: statFactor, stat: stat, line: line, base: base, tstat: tstat };
 })(typeof window !== 'undefined' ? window : globalThis);

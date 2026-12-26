@@ -251,7 +251,7 @@ VST.auth.guard().then(function (ctx) {
     $('qt-sell-fee').value = pctOf(prefs.sellFee, MK ? defFee : bt.DEFAULT_COSTS.sellFee);
     if ($('qt-sell-tax')) $('qt-sell-tax').value = pctOf(prefs.sellTax, bt.DEFAULT_COSTS.sellTax);
     $('qt-universe').addEventListener('change', toggleUniverse);
-    if (MK) { renderFact(); $('qt-universe').addEventListener('change', renderFact); $('qt-symbol').addEventListener('change', renderFact); }
+    if (MK) { const facts = function () { renderFact(); if (MK.id === 'fx') renderWorldRank(); }; renderFact(); $('qt-universe').addEventListener('change', facts); $('qt-symbol').addEventListener('change', facts); }
     toggleUniverse();
     segInit('qt-period', 'period', state.period, function (v) { state.period = v; });
     setMode(state.mode, true);
@@ -1035,9 +1035,23 @@ VST.auth.guard().then(function (ctx) {
     });
   }
 
+  // Bảng đo sẵn của Crypto, Forex & Vàng, Thị Trường Mỹ (VST.worldFacts.rows).
+  function renderWorldRank() {
+    const box = $('qt-rank-facts'), kind = factKind(); if (!box) return;
+    if (!kind) { box.innerHTML = ''; return; }
+    const d = VST.worldFacts.DEFS[kind], pc = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + fmtNum(Math.abs(v), 1) + '%', hold = d.holdName.charAt(0).toUpperCase() + d.holdName.slice(1);
+    const cell = (v) => '<td class="num ' + tone(v) + '">' + pc(v) + '</td>';
+    box.innerHTML = '<h3>Đã đo sẵn trên giá thật</h3><p class="dim small"><b class="ref">' + esc(d.head) + '</b> ' + esc(d.note) + ' Mỗi số là lãi cả danh mục mỗi năm, chia đều cho mọi mã, không có tín hiệu thì giữ tiền. Xếp theo mức ổn định qua hai giai đoạn. Bấm tên để chạy thử.</p>' +
+      '<div class="table-scroll"><table class="board bt-table"><thead><tr><th>Chiến lược</th><th class="num">' + esc(d.p1) + '</th><th class="num">' + esc(d.p2) + '</th><th>Khi đo lại</th></tr></thead><tbody>' +
+      '<tr class="bt-top"><td>' + esc(hold) + '</td>' + cell(d.hold[0]) + cell(d.hold[1]) + '<td class="dim">Mốc so sánh</td></tr>' +
+      VST.worldFacts.rows(kind).filter((f) => okStrategy(f.id)).map((f) => '<tr title="' + esc(f.desc) + '"><td><button type="button" class="bt-rank-name" data-fact="' + f.id + '">' + bt.STRATEGIES[f.id].no + '. ' + esc(bt.STRATEGIES[f.id].name) + '</button></td>' +
+        cell(f.a.cagr) + cell(f.b.cagr) + '<td class="' + f.cls + '">' + esc(f.label) + '</td></tr>').join('') + '</tbody></table></div>';
+  }
+
   // Khung trống của tab: bảng đã đo sẵn cả thị trường với luật điểm (VST.strategyFacts.scoredRows), khỏi phải chạy mới có cái để xem.
   function renderRankFacts() {
     const box = $('qt-rank-facts');
+    if (MK) { if (box) { renderWorldRank(); box.addEventListener('click', function (e) { const b = e.target.closest('[data-fact]'); if (b && !state.running) openRanked(b.dataset.fact); }); } return; }
     if (!box || !BY_SCORE || !VST.strategyFacts) return;
     const rows = VST.strategyFacts.scoredRows().filter((r) => bt.STRATEGIES[r.id]);
     const pc = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + fmtNum(Math.abs(v), 1) + '%';
