@@ -182,6 +182,7 @@ window.VST = window.VST || {};
       T('simpleAnnotation', 'Chú thích', 'chạm vị trí rồi nhập nội dung', 'M3 3h14v9H9l-4 4v-4H3z', { text: 'plain' }),
       T('vstCallout', 'Chú thích có mũi chỉ', 'chạm chỗ cần chỉ, rồi vị trí hộp chữ', 'M2 18l5-5M7 7h11v6H7z', { text: 'obj' }),
       T('vstNote', 'Ghi chú', 'chạm vị trí rồi nhập nội dung', 'M6 3a3 3 0 1 0 0 6a3 3 0 1 0 0-6zM6 9v9M11 5h7M11 9h5', { text: 'obj' }),
+      T('vstComment', 'Bình luận', 'chạm vị trí rồi nhập nội dung', 'M3 4h14v9H8l-4 4v-4H3z', { text: 'obj' }),
       T('vstPin', 'Ghim', 'chạm vị trí, nhập chữ nếu muốn', 'M10 18v-6M6 7a4 4 0 1 0 8 0a4 4 0 1 0-8 0', { text: 'obj', optional: true }),
       T('vstSignpost', 'Biển mốc', 'chạm vị trí rồi nhập nội dung', 'M10 18V8M4 3h12v5H4z', { text: 'obj' }),
       T('vstPriceLabel', 'Nhãn giá', 'chạm 1 điểm, hiện giá tại đó', 'M2 10l4-4h12v8H6z'),
