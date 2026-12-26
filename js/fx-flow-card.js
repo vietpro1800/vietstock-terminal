@@ -84,8 +84,8 @@ window.VST = window.VST || {};
             kpi('Vàng / bạc', nf(s.now, 1), 'cao hơn ' + nf(s.rank) + '% số tuần từ 1991') + kpi('Trung bình từ 1991', nf(s.avg, 1), 'thấp ' + nf(s.lo) + ' (' + my(s.loD) + '), cao ' + nf(s.hi) + ' (' + my(s.hiD) + ')') + '</ul>' +
           '<p class="cf-lead">Một ounce vàng đổi được ' + nf(s.now, 1) + ' ounce bạc. ' + say + (s.rank10 == null ? '' : ' So với 10 năm gần đây, tỷ lệ này cao hơn ' + nf(s.rank10) + '% số tuần.') + '</p>' +
           '<div class="cf-ctl"><h3 class="cr-sub">Tỷ lệ vàng / bạc</h3>' + seg('sp', SPANS, st.span, 'Khoảng thời gian') + '</div><div class="cf-ch"></div>' +
-          '<div class="cr-table-wrap"><table class="cr-table cf-table"><thead><tr><th class="cr-left">Kim loại</th><th class="cr-num">USD/ounce</th><th class="cr-num">1 ngày</th><th class="cr-num">1 tuần</th><th class="cr-num">1 tháng</th><th class="cr-num">1 năm</th><th class="cr-num" title="So với giá cao nhất trong một năm">Từ đỉnh</th></tr></thead><tbody>' +
-          M.filter((m) => rows[m.id]).map((m) => { const r = rows[m.id]; return '<tr><td class="cr-left"><b>' + m.name + '</b></td><td class="cr-num">' + nf(r.now, m.dp) + '</td>' + [r.d1, r.w1, r.m1, r.y1, r.fromHi].map((v) => '<td class="cr-num"><span class="' + cls(v) + '">' + pct(v) + '</span></td>').join('') + '</tr>'; }).join('') + '</tbody></table></div>' +
+          '<div class="cr-table-wrap"><table class="cr-table cf-table cf-pick"><thead><tr><th class="cr-left">Kim loại</th><th class="cr-num">USD/ounce</th><th class="cr-num">1 ngày</th><th class="cr-num">1 tuần</th><th class="cr-num">1 tháng</th><th class="cr-num">1 năm</th><th class="cr-num" title="So với giá cao nhất trong một năm">Từ đỉnh</th></tr></thead><tbody>' +
+          M.filter((m) => rows[m.id]).map((m) => { const r = rows[m.id]; return '<tr' + (o.openChart ? ' tabindex="0" data-c="' + m.id + 'USD"' : '') + '><td class="cr-left"><b>' + m.name + '</b></td><td class="cr-num">' + nf(r.now, m.dp) + '</td>' + [r.d1, r.w1, r.m1, r.y1, r.fromHi].map((v) => '<td class="cr-num"><span class="' + cls(v) + '">' + pct(v) + '</span></td>').join('') + '</tr>'; }).join('') + '</tbody></table></div>' +
           '<p class="cr-note dim">Lịch sử là tỷ giá tham chiếu tổng hợp từ các ngân hàng trung ương (Frankfurter), giá hiện tại của vàng và bạc từ gold-api.com. Bạc biến động mạnh hơn vàng và dùng nhiều trong công nghiệp, nên tỷ lệ này có thể lệch khỏi trung bình nhiều năm.</p>';
         chart('metal', b.querySelector('.cf-ch'), { h: 180, xs: xs, xFmt: (x) => (st.span === '1' ? dm(x) : x.slice(0, 4)), yFmt: (v) => nf(v), series: [{ type: 'line', ys: ys }], hlines: [{ y: s.avg, fit: false }], label: 'Tỷ lệ vàng trên bạc theo tuần',
           tip: (i) => '<b>Tuần ' + dm(xs[i], true) + '</b><span>Vàng / bạc <i>' + nf(ys[i], 1) + '</i></span><span>Trung bình từ 1991 <i>' + nf(s.avg, 1) + '</i></span>' });
@@ -111,6 +111,7 @@ window.VST = window.VST || {};
     };
     pick('cot', 'tr[data-a]', (x) => { const top = o.cot.body.scrollTop; st.asset = x.dataset.a; save(); DRAW.cot(); o.cot.body.scrollTop = top; const n = o.cot.body.querySelector('tr[data-a="' + st.asset + '"]'); if (n) n.focus({ preventScroll: true }); });
     pick('metal', 'button[data-sp]', (x) => { st.span = x.dataset.sp; save(); DRAW.metal(); const n = o.metal.body.querySelector('button[data-sp="' + st.span + '"]'); if (n) n.focus({ preventScroll: true }); });
+    pick('metal', 'tr[data-c]', (x) => { if (o.openChart) o.openChart(x.dataset.c); });
     pick('range', 'tr[data-p]', (x) => { if (o.openPair) o.openPair(x.dataset.p); });
 
     const ids = Object.keys(LOAD).filter((k) => o[k]), wake = (id) => { st.near[id] = true; load(id); };
