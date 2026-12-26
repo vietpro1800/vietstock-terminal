@@ -914,11 +914,11 @@ window.VST = window.VST || {};
           return S.compute(s.id, list, paramsOf(s, ind.calcParams), ext);
         },
         draw: (p) => drawExtras(s, p),
-        createTooltipDataSource: (p) => ({
-          name: (p.indicator.extendData && p.indicator.extendData.label) || p.indicator.shortName,
-          calcParamsText: '',
-          features: featuresOf(p.indicator),
-        }),
+        createTooltipDataSource: (p) => {
+          const o = { name: (p.indicator.extendData && p.indicator.extendData.label) || p.indicator.shortName, calcParamsText: '', features: featuresOf(p.indicator) };
+          if (p.chart && p.chart.__vstNoVals) o.legends = []; // Cài đặt › Dòng trạng thái › bỏ "Giá trị chỉ báo"
+          return o;
+        },
       });
     });
     // Đường ngang / tia ngang: nhãn giá luôn hiện trên trục giá, cùng màu đường (như TradingView), không chỉ khi đang chọn.
@@ -1844,6 +1844,7 @@ window.VST = window.VST || {};
       const prev = this._look;
       this._look = lk.clean(look);
       const L = this._look;
+      this.chart.__vstNoVals = L.status.indVals === false; // đọc trong createTooltipDataSource của chỉ báo
       this.chart.setStyles(this._styles());
       this._applyLegend();
       this.chart.setOffsetRightDistance(L.scales.rightGap);

@@ -152,5 +152,11 @@ test('Lề trên / dưới khung nến: mặc định auto, chỉ nhận mức t
   eq(LK.clean({ scales: { marginTop: 7, marginBottom: -5 } }).scales.marginTop, 'auto');
   eq(LK.clean({ scales: { marginBottom: 'abc' } }).scales.marginBottom, 'auto');
 });
+
+test('Dòng trạng thái: giá trị chỉ báo mặc định hiện, tắt được', function () {
+  eq(LK.clean({}).status.indVals, true);
+  eq(LK.clean({ status: { indVals: false } }).status.indVals, false);
+  eq(LK.clean({ status: { indVals: 'x' } }).status.indVals, true);
+});
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);
