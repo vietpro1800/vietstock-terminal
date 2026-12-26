@@ -7517,3 +7517,16 @@ html.srv-open, html.srv-open body { overflow: hidden; }
 .cs-cur-dot canvas { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Ccircle cx='6' cy='6' r='3' fill='%23787b86' stroke='%23fff' stroke-width='1'/%3E%3C/svg%3E") 6 6, crosshair; }
 .cs-cur-arrow canvas { cursor: default; }
 .cs-cur-eraser canvas { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20'%3E%3Cpath d='M3 13l7-7l6 6l-5 5H6z' fill='%23fff' stroke='%23f23645' stroke-width='1.6'/%3E%3C/svg%3E") 4 16, pointer; }
+
+/* Nút ẩn / hiện thanh công cụ vẽ (chỉ màn rộng, đầu thanh khoảng thời gian dưới biểu đồ) */
+.fa-tools-toggle { display: none; }
+@media (min-width: 768px) {
+  .fa-tools-toggle {
+    display: inline-flex; align-items: center; justify-content: center; flex: none; align-self: center;
+    width: 26px; height: 26px; padding: 0; margin-right: 6px; border: 1px solid var(--fa-line); border-radius: 4px; background: none; color: var(--text-dim); cursor: pointer;
+  }
+  .fa-tools-toggle:hover { color: var(--text); }
+  .fa-tools-toggle svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .fa-body.tools-off .fa-tools { display: none; }
+  .fa-tools-toggle[aria-pressed="true"] svg { transform: rotate(180deg); }
+}
