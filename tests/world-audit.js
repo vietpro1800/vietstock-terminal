@@ -87,6 +87,8 @@
   const f = (x, d) => (x == null || !isFinite(x) ? '-' : x.toFixed(d == null ? 1 : d)), p = (x, d) => (x == null ? '-' : f(x * 100, d));
   // n thắng% lãiTB% hơnrổ% t năm | danh mục: lãi/năm sụt nắm% tm số năm hơn
   const line = (s) => (s.n ? [s.n, p(s.win, 0), p(s.avg, 2), p(s.alpha, 2), f(s.t), s.years + '/' + s.of, 'g' + f(s.hold, 0), '|', p(s.cagr), p(s.dd, 0), p(s.ex, 0), f(s.tm), s.beat + '/' + s.yrs].join(' ') : '0');
+  // Dòng để chép vào js/world-facts.js: [số lệnh, thắng %, lãi TB %, hơn rổ %, t, lãi danh mục %/năm, tm] × 2 giai đoạn.
+  const z = (x, d) => (x == null || !isFinite(x) ? 'null' : String(+x.toFixed(d))), raw = (s) => (s.n ? [s.n, z(s.win * 100, 0), z(s.avg * 100, 2), z(s.alpha * 100, 2), z(s.t, 1), z(s.cagr * 100, 1), z(s.tm, 1)].join(', ') : '0');
   const base = (s) => 'rổ ' + p(s.hold1) + '%/năm, sụt ' + p(s.hdd, 0) + '%';
 
   // ---------- Nguồn giá ----------
@@ -97,7 +99,7 @@
 
   // Mọi cặp USDT từng niêm yết trên Binance (kể cả đã hủy), nến ngày từ 2017. Bỏ stablecoin, tiền pháp định, vàng, token đòn bẩy.
   const NOT = /^(USDC|BUSD|TUSD|FDUSD|USDP|PAX|DAI|USDS|USDSB|UST|USTC|SUSD|EUR|EURI|AEUR|GBP|AUD|BRL|TRY|RUB|UAH|NGN|BIDR|IDRT|BVND|PAXG|XAUT|WBTC|WBETH|BETH|BNSOL|USD1|USDE|XUSD|RLUSD|BFUSD|U|KGST)$|(UP|DOWN|BULL|BEAR)$/;
-  async function coins(tick) {
+  async function coins(q, tick) {
     const H = 'https://data-api.binance.vision/api/v3/', info = await get(H + 'exchangeInfo?permissions=SPOT').catch(() => get(H + 'exchangeInfo'));
     const L = info.symbols.filter((x) => x.quoteAsset === 'USDT' && (!NOT.test(x.baseAsset) || /^(JUP|SYRUP)$/.test(x.baseAsset))), out = {}; let done = 0, dead = 0;
     await pool(L, 14, async (x) => {
@@ -146,7 +148,7 @@
     for (const id of ids) {
       const r = runAll(P, id, cost, dir), a = stat(P, r, from, cut), b = stat(P, r, cut, 1e11);
       if (!res.base) { res.base = 1; log('TRƯỚC ' + base(a) + ' ‖ SAU ' + base(b) + ' · ' + new Date(P.days[0] * DAY * 1000).toISOString().slice(0, 10) + ' → ' + new Date(P.days[P.days.length - 1] * DAY * 1000).toISOString().slice(0, 10) + ', số mã cuối ' + P.N[P.N.length - 1]); }
-      log(id + ': ' + line(a) + ' ‖ ' + line(b)); await wait();
+      log(q.get('full') ? id + ': ' + line(a) + ' ‖ ' + line(b) : id + ': [' + raw(a) + ', ' + raw(b) + '],'); await wait();
     }
     log('XONG');
   }
