@@ -135,6 +135,7 @@ window.VST = window.VST || {};
       T('vstFibCircle', 'Vòng tròn Fibonacci', 'chạm tâm rồi mép', 'M10 7a3 3 0 1 0 0 6a3 3 0 1 0 0-6zM10 3a7 7 0 1 0 0 14a7 7 0 1 0 0-14z'),
       T('vstFibSpiral', 'Xoắn ốc Fibonacci', 'chạm tâm rồi một điểm trên xoắn ốc', 'M10 10a1.5 1.5 0 0 1 3 0a3 3 0 0 1-6 0a5 5 0 0 1 10 0a7 7 0 0 1-14 0'),
       T('vstFibArc', 'Cung Fibonacci', 'chạm điểm đầu rồi điểm cuối nhịp', 'M17 17a8 8 0 0 0-8-8M17 17a5 5 0 0 0-5-5M3 3l14 14'),
+      T('vstFibSpeedArcs', 'Cung kháng cự tốc độ Fibonacci', 'chạm tâm rồi điểm định bán kính', 'M3 17a14 14 0 0 1 14-14M3 17a9 9 0 0 1 9-9M3 17a5 5 0 0 1 5-5'),
       T('vstFibWedge', 'Nêm Fibonacci', 'chạm tâm, rồi 2 điểm cạnh nêm', 'M3 17L17 5M3 17L17 14M11 10a6 6 0 0 1 1 5M15 8a9 9 0 0 1 1 7'),
       T('vstGannBox', 'Hộp Gann', 'chạm 2 góc đối nhau', 'M3 3h14v14H3zM3 3l14 14M17 3L3 17M10 3v14M3 10h14', { sec: 'Gann' }),
       T('vstGannSquare', 'Hình vuông Gann', 'chạm 2 góc đối nhau', 'M3 3h14v14H3zM3 17L17 3M3 17L17 10M3 17L10 3'),
