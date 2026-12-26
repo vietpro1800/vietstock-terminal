@@ -232,5 +232,13 @@ test('dayChange: % so với phiên trước theo khung', function () {
   assert.ok(Number.isNaN(T.dayChange([D[0]], { resolution: 'D' }).pct));
   assert.strictEqual(T.dayChange([], { resolution: 'D' }), null);
 });
+test('distToPolyline: khoảng cách điểm tới đường gấp khúc (vùng chạm hình vẽ)', function () {
+  const L = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }];
+  near(T.distToPolyline({ x: 50, y: 10 }, L), 10);
+  near(T.distToPolyline({ x: 110, y: 50 }, L), 10);
+  near(T.distToPolyline({ x: -3, y: -4 }, L), 5);
+  near(T.distToPolyline({ x: 5, y: 5 }, [{ x: 0, y: 0 }]), Math.hypot(5, 5));
+  assert.strictEqual(T.distToPolyline({ x: 0, y: 0 }, []), Infinity);
+});
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);

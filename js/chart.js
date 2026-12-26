@@ -899,7 +899,36 @@ window.VST = window.VST || {};
     });
   }
 
+  // Khoảng cách từ điểm tới đường gấp khúc (pixel). Hàm thuần.
+  function distToPolyline(pt, coords) {
+    let best = Infinity;
+    for (let i = 0; i < (coords ? coords.length : 0); i++) {
+      const a = coords[i], b = coords[i + 1] || a;
+      if (!a || !Number.isFinite(a.x) || !Number.isFinite(a.y) || !Number.isFinite(b.x) || !Number.isFinite(b.y)) continue;
+      const dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy;
+      const t = L ? Math.max(0, Math.min(1, ((pt.x - a.x) * dx + (pt.y - a.y) * dy) / L)) : 0;
+      best = Math.min(best, Math.hypot(pt.x - (a.x + t * dx), pt.y - (a.y + t * dy)));
+    }
+    return best;
+  }
+  // Vùng chạm của đường trong hình vẽ: thư viện chỉ nhận trong 2 px, ngón tay không trúng (anh Việt 27/12: chạm đúp VWAP neo lại mở
+  // cài đặt cả biểu đồ). Như TradingView: chuột 5 px, cảm ứng 12 px quanh đường (hình nào dùng đường 'line' cũng được).
+  let TOUCH_PTR = false;
+  const HIT_TOL = () => (TOUCH_PTR ? 12 : 5);
+  if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('pointerdown', (e) => { TOUCH_PTR = e.pointerType !== 'mouse'; }, true);
+  function widenLineHit() {
+    const L = KC.getFigureClass && KC.getFigureClass('line');
+    if (!L || !L.prototype || L.prototype.__vstWide) return;
+    const orig = L.prototype.checkEventOnImp;
+    L.prototype.checkEventOnImp = function (c, attrs, styles) {
+      if (orig && orig.call(this, c, attrs, styles)) return true;
+      return !!(c && attrs && attrs.coordinates && distToPolyline(c, attrs.coordinates) <= HIT_TOL());
+    };
+    L.prototype.__vstWide = true;
+  }
+
   function registerAll() {
+    widenLineHit();
     KC.registerLocale('vi-VN', {
       time: 'Thời gian: ', open: 'Mở: ', high: 'Cao: ', low: 'Thấp: ', close: 'Đóng: ',
       volume: 'KL: ', turnover: 'GTGD: ', change: 'Thay đổi: ',
@@ -1973,9 +2002,15 @@ window.VST = window.VST || {};
           const tap = e.timeStamp - down.t < 300 && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 10;
           down = null;
           if (!tap) { last = null; return; }
+          // Chạm vào chỗ trống khi đang chọn hình vẽ: bỏ chọn (như TradingView; thư viện không tự bỏ chọn khi chạm bằng ngón).
+          const at = Date.now();
+          setTimeout(() => {
+            if (this._dead || this._drawing || !this._selected || (this._ovTap && this._ovTap.t >= at - 20)) return;
+            this._selectOverlay(null);
+          }, 0);
           if (last && e.timeStamp - last.t < 350 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 30) {
             last = null;
-            this._dblSettings(e);
+            this._dblSettings(e, true);
           } else last = { t: e.timeStamp, x: e.clientX, y: e.clientY };
         }, true);
       }
@@ -2086,10 +2121,57 @@ window.VST = window.VST || {};
       ['pointerup', 'pointercancel'].forEach((t) => root.addEventListener(t, (e) => { if (e.pointerId === id) hide(); }, true));
     }
 
-    _dblSettings() {
-      // Đang vẽ hoặc đang chọn hình vẽ: nhấn đúp thuộc về hình vẽ.
-      if (this._dead || this._drawing || this._selected || LK().isOpen()) return;
+    // Nhấn đúp vùng nến (như TradingView): trúng hình vẽ → cài đặt hình đó; trúng đường chỉ báo trên khung giá → cài đặt chỉ báo đó;
+    // chỉ nền trống mới mở Cài đặt biểu đồ. Chuột: thư viện tự gọi onDoubleClick của hình (lần nhấn 1 đã chọn hình); cảm ứng: thư viện
+    // không báo nhấn đúp nên lần chạm 1 chọn hình, lần chạm 2 (touch = true) mở cài đặt hình đang chọn ở đây.
+    _dblSettings(e, touch) {
+      if (this._dead || this._drawing || LK().isOpen()) return;
+      if (touch && this._ovTap && Date.now() - this._ovTap.t < 900) {
+        const id = this._ovTap.id;
+        this._ovTap = null;
+        setTimeout(() => this._drawingSettings(id), 0);
+        return;
+      }
+      if (this._selected) return; // đang chọn hình mà chạm chỗ khác: lần chạm đó để bỏ chọn
+
+      const x = e && Number.isFinite(e.clientX) ? this._priceStudyAt(e.clientX, e.clientY, touch ? 12 : 5) : null;
+      if (x) { setTimeout(() => this.openStudySettings(x.uid), 0); return; }
       setTimeout(() => this.openSettings(), 0);
+    }
+
+    // Cài đặt của một hình vẽ: hình chữ → sửa chữ; còn lại → hộp Tọa độ (có nút Xóa hình vẽ).
+    _drawingSettings(id) {
+      const o = this.chart && this.chart.getOverlays({ id: id })[0];
+      if (!o || o.groupId !== DRAW_GROUP) return;
+      const t = toolOf(o.name);
+      if (t && t.text) this._editText(id, false); else this.openCoords(id);
+    }
+
+    // Chỉ báo dùng trục giá (đường MA, EMA, Bollinger…) có đường đi qua gần điểm (clientX, clientY) trong tol px. → instance | null.
+    _priceStudyAt(cx, cy, tol) {
+      const dom = this.chart && this.chart.getDom(CANDLE_PANE, 'main');
+      if (!dom || !this.chart.convertFromPixel) return null;
+      const r = dom.getBoundingClientRect(), pt = { x: cx - r.left, y: cy - r.top };
+      const at = (this.chart.convertFromPixel([pt], { paneId: CANDLE_PANE }) || [])[0];
+      const n = this.chart.getDataList().length, idx = at && at.dataIndex;
+      if (idx == null || idx < 0 || idx >= n) return null;
+      let best = null, bd = tol;
+      this.studies.forEach((x) => {
+        const s = S.get(x.id);
+        if (!s || x.hidden || x.id === 'vol' || x.pane === 'price' || !s.overlay || !this._visOk(x.vis)) return;
+        const ind = this.chart.getIndicators({ id: indId(x.uid) })[0];
+        if (!ind || !ind.result) return;
+        s.plots.forEach((pl) => {
+          if (pl.type && pl.type !== 'line') return;
+          const pts = [idx - 1, idx, idx + 1].filter((i) => i >= 0 && i < n && ind.result[i] && Number.isFinite(ind.result[i][pl.key]))
+            .map((i) => ({ dataIndex: i, value: ind.result[i][pl.key] }));
+          if (!pts.length) return;
+          const px = this.chart.convertToPixel(pts, { paneId: CANDLE_PANE }) || [];
+          const d = distToPolyline(pt, px);
+          if (d <= bd) { bd = d; best = x; }
+        });
+      });
+      return best;
     }
 
     _applyLookDom() {
@@ -2752,6 +2834,27 @@ window.VST = window.VST || {};
         const x = studyAt(e, false);
         if (x) this.openStudySettings(x.uid);
       });
+      // Cảm ứng: thư viện chặn sự kiện chuột mô phỏng nên tự nhận hai lần chạm nhanh vào khung chỉ báo.
+      let tdown = null, tlast = null;
+      this.els.main.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse') return;
+        tdown = e.isPrimary ? { t: e.timeStamp, x: e.clientX, y: e.clientY } : null;
+        if (!e.isPrimary) tlast = null;
+      }, true);
+      this.els.main.addEventListener('pointerup', (e) => {
+        if (e.pointerType === 'mouse' || !tdown || !e.isPrimary) return;
+        const tap = e.timeStamp - tdown.t < 300 && Math.hypot(e.clientX - tdown.x, e.clientY - tdown.y) < 10;
+        tdown = null;
+        if (!tap) { tlast = null; return; }
+        if (tlast && e.timeStamp - tlast.t < 350 && Math.hypot(e.clientX - tlast.x, e.clientY - tlast.y) < 30) {
+          tlast = null;
+          if (this._dead || !this.chart || this._drawing) return;
+          const x = studyAt(e, false);
+          if (!x) return;
+          if (this._selected) this._selectOverlay(null); // hình vẽ đang chọn ở khung giá: chạm khung chỉ báo là bỏ chọn
+          setTimeout(() => this.openStudySettings(x.uid), 0);
+        } else tlast = { t: e.timeStamp, x: e.clientX, y: e.clientY };
+      }, true);
       this.els.main.addEventListener('contextmenu', (e) => {
         if (this._dead || !this.chart) return;
         const subs = this._subStudies();
@@ -3797,7 +3900,15 @@ window.VST = window.VST || {};
         d.setAttribute('aria-labelledby', 'cs-coords-title');
         document.body.appendChild(d);
         this._coords = d;
-        d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('[data-act="close"]')) d.close(); });
+        d.addEventListener('click', (e) => {
+          if (e.target.closest('[data-act="del"]')) {
+            const id = d.dataset.id;
+            d.close();
+            if (this.chart && this.chart.getOverlays({ id: id })[0]) this.chart.removeOverlay({ id: id });
+            return;
+          }
+          if (e.target === d || e.target.closest('[data-act="close"]')) d.close();
+        });
         d.addEventListener('submit', (e) => {
           e.preventDefault();
           const cur = this.chart.getOverlays({ id: d.dataset.id })[0];
@@ -3819,9 +3930,10 @@ window.VST = window.VST || {};
         pts.map((p, i) => '<label class="cs-goto-row"><span>' + (flat ? 'Mức giá' : 'Điểm ' + (i + 1) + ' · ' + esc(this._fmtDay(p.timestamp))) + '</span>' +
           '<input type="text" inputmode="decimal" data-i="' + i + '" value="' + (+p.value).toFixed(this.decimals).replace('.', ',') + '"></label>').join('') +
         '<p class="cs-goto-msg" role="status"></p>' +
-        '<div class="cs-foot"><button type="button" data-act="close">Hủy</button><button type="submit" class="cs-primary">Lưu</button></div></form>';
+        '<div class="cs-foot">' + (o.lock ? '' : '<button type="button" data-act="del" class="cs-danger">Xóa hình vẽ</button>') +
+        '<button type="button" data-act="close">Hủy</button><button type="submit" class="cs-primary">Lưu</button></div></form>';
       if (!d.open) d.showModal();
-      const f = d.querySelector('input[data-i]');
+      const f = TOUCH_PTR ? null : d.querySelector('input[data-i]'); // cảm ứng: không bật bàn phím ngay
       if (f) { f.focus(); f.select(); }
     }
 
@@ -4470,6 +4582,7 @@ window.VST = window.VST || {};
         },
         onPressedMoveEnd: save,
         onClick: (e) => {
+          if (e && e.overlay) this._ovTap = { id: e.overlay.id, t: Date.now() }; // chạm đúp bằng ngón: lần chạm nào trúng hình nào
           if (this._toolPrefs.cursor !== 'eraser' || this._drawing || !e || !e.overlay || e.overlay.lock) return;
           const id = e.overlay.id;
           setTimeout(() => this.chart.removeOverlay({ id: id }), 0);
@@ -5886,7 +5999,7 @@ window.VST = window.VST || {};
   }
 
   VST.chartTools = {
-    GROUPS: GROUPS, TOOLS: TOOLS, cleanDrawing: cleanDrawing, heikinAshi: heikinAshi, renkoOf: renkoOf, lineBreakOf: lineBreakOf, kagiOf: kagiOf, pnfOf: pnfOf, rangeOf: rangeOf, parseSpread: parseSpread, combineSpread: combineSpread, customTf: customTf, groupBars: groupBars, dayChange: dayChange, periodOf: periodOf,
+    GROUPS: GROUPS, TOOLS: TOOLS, cleanDrawing: cleanDrawing, heikinAshi: heikinAshi, renkoOf: renkoOf, lineBreakOf: lineBreakOf, kagiOf: kagiOf, pnfOf: pnfOf, rangeOf: rangeOf, parseSpread: parseSpread, combineSpread: combineSpread, customTf: customTf, groupBars: groupBars, distToPolyline: distToPolyline, dayChange: dayChange, periodOf: periodOf,
     volRange: volRange, yZoomFactor: yZoomFactor, paneHeightFor: paneHeightFor, patchYZoom: patchYZoom,
     autoSig: autoSig, clipStroke: clipStroke, drawingRows: drawingRows, AUTO_STROKE: AUTO_STROKE, replayStart: replayStart, compareSeries: compareSeries, patternShapes: patternShapes,
   };

@@ -39,8 +39,11 @@ ok(css.indexOf('.ob-trades th { padding-left: 3px') > css.indexOf('.ob-book td, 
 {
   const m = /@media \(hover: none\) and \(pointer: coarse\) \{\s*:root body :is\(([^)]*)\) \{ font-size: 16px; \}/.exec(css);
   ok(m, 'có quy tắc 16px cho ô nhập trên màn chạm');
-  ['#tf-more', '#wl-input', '.pb-sector', '.mf-scope', '.hm-find .input', '#cwt-text', '#mc-dlg-cmp', '#cr-al-val', '#tv-person', '.crs-in', '.input', '.pbd-alert-row input', '.cwd-terms textarea'].forEach((s) => ok(m && m[1].indexOf(s) >= 0, 'ô ' + s + ' 16px trên màn chạm'));
+  ['#wl-input', '.pb-sector', '.mf-scope', '.hm-find .input', '#cwt-text', '#mc-dlg-cmp', '#cr-al-val', '#tv-person', '.crs-in', '.input', '.pbd-alert-row input', '.cwd-terms textarea'].forEach((s) => ok(m && m[1].indexOf(s) >= 0, 'ô ' + s + ' 16px trên màn chạm'));
 }
+// Ô chọn trên thanh công cụ Đồ thị kỹ thuật: Android giữ chữ gọn như nút bên cạnh; iPhone / iPad vẫn 16px qua quy tắc @supports.
+ok(/@supports \(-webkit-touch-callout: none\) \{[\s\S]{0,200}select, textarea \{ font-size: 16px !important; \}/.test(css), 'iPhone / iPad: mọi ô chọn 16px');
+ok(/\.fa-type select \{[^}]*field-sizing: content/.test(css), 'ô chọn thanh công cụ rộng vừa chữ');
 ok(/body\.fitpage-xl \.rrg-controls \.seg button \{ white-space: nowrap; \}/.test(css), 'RRG màn rộng: nút nhóm không gãy chữ 2 dòng');
 ok(/body\.fitpage-xl \.rrg-table > tbody > tr > td:nth-child\(2\) \{ white-space: normal;/.test(css), 'RRG màn rộng: tên ngành xuống dòng để bảng không cuộn ngang');
 ok(/@media \(hover: none\) \{ \.swl-del \{ opacity: \.6; \} \}/.test(css), 'danh mục theo dõi nổi: nút xóa hiện trên màn chạm');
