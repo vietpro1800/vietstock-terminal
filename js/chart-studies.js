@@ -1220,6 +1220,52 @@ VST.chartStudies = (function () {
       calc: (c, p) => ({ up: I().sma(c.high, p.up), dn: I().sma(c.low, p.dn) }),
     },
     {
+      id: 'chopzone', name: 'Vùng đi ngang (Chop Zone)', short: 'Chop Zone', cat: 'band', desc: 'chop zone goc ema 34 di ngang',
+      params: [num('len', 'Độ dài EMA', 34, 2, 200), num('range', 'Độ dài khoảng giá', 30, 2, 200)],
+      plots: [Object.assign(bar('v', 'Góc EMA', '#ffeb3b', '#ffeb3b'), { noTitle: true, states: { 10: '#26c6da', 11: '#43a047', 12: '#a5d6a7', 13: '#00e676', 14: '#d50000', 15: '#e91e63', 16: '#ff6d00', 17: '#ffb74d', 18: '#fdd835' } })],
+      min: 0, max: 1,
+      calc: (c, p) => {
+        // Góc nghiêng EMA (độ) như Chop Zone của TradingView: chuẩn hóa theo khoảng giá 30 nến; tô màu theo góc.
+        const n = c.close.length, e = I().ema(c.close, p.len), hh = I().highest(c.high, p.range), ll = I().lowest(c.low, p.range);
+        const v = nulls(n), sg = nulls(n), ang = nulls(n);
+        for (let i = 1; i < n; i++) {
+          if (e[i] == null || e[i - 1] == null || hh[i] == null || !(hh[i] > ll[i])) continue;
+          const avg = (c.high[i] + c.low[i] + c.close[i]) / 3, span = (25 / (hh[i] - ll[i])) * ll[i];
+          const y2 = ((e[i - 1] - e[i]) / avg) * span, a = Math.round((180 * Math.acos(1 / Math.sqrt(1 + y2 * y2))) / Math.PI);
+          const g = y2 > 0 ? -a : a;
+          ang[i] = g; v[i] = 1;
+          sg[i] = g >= 5 ? 10 : g >= 3.57 ? 11 : g >= 2.14 ? 12 : g >= 0.71 ? 13 : g <= -5 ? 14 : g <= -3.57 ? 15 : g <= -2.14 ? 16 : g <= -0.71 ? 17 : 18;
+        }
+        return { v: v, _s_v: sg, ang: ang };
+      },
+    },
+    {
+      id: 'trendstr', name: 'Chỉ số sức mạnh xu hướng (Trend Strength Index)', short: 'TSI xu hướng', cat: 'osc', desc: 'trend strength index tuong quan gia thoi gian',
+      params: [len(14), src()], plots: [line('v', 'Sức mạnh', '#2962ff')], levels: [0.5, 0, -0.5], min: -1, max: 1,
+      calc: (c, p) => {
+        // Hệ số tương quan Pearson giữa giá và số thứ tự nến trong p.len nến (1 = tăng đều, −1 = giảm đều).
+        const x = source(c, p.src), n = x.length, L = p.len, v = nulls(n);
+        for (let i = L - 1; i < n; i++) {
+          let sx = 0, sy = 0, sxy = 0, sxx = 0, syy = 0, ok = true;
+          for (let k = 0; k < L; k++) { const y = x[i - L + 1 + k]; if (y == null) { ok = false; break; } sx += k; sy += y; sxy += k * y; sxx += k * k; syy += y * y; }
+          if (!ok) continue;
+          const d = Math.sqrt((L * sxx - sx * sx) * (L * syy - sy * sy));
+          v[i] = d ? (L * sxy - sx * sy) / d : 0;
+        }
+        return { v: v };
+      },
+    },
+    {
+      id: 'median', name: 'Trung vị giá + dải ATR (Median)', short: 'Median', cat: 'band', overlay: true, desc: 'median trung vi atr band',
+      params: [num('len', 'Độ dài trung vị', 3, 1, 100), num('atr', 'Độ dài ATR', 14, 1, 200), num('mult', 'Hệ số ATR', 2, 0.1, 10, 0.1), pick('src', 'Nguồn giá', 'hl2', SOURCES)],
+      plots: [line('m', 'Trung vị', '#ff6d00', { width: 2 }), line('up', 'Trên', '#26a69a'), line('dn', 'Dưới', '#ef5350')],
+      calc: (c, p) => {
+        const x = source(c, p.src), n = x.length, a = I().atr(c.high, c.low, c.close, p.atr);
+        const m = x.map((_, i) => { if (i < p.len - 1) return null; const w = x.slice(i - p.len + 1, i + 1).sort((u, z) => u - z), h = w.length >> 1; return w.length % 2 ? w[h] : (w[h - 1] + w[h]) / 2; });
+        return { m: m, up: zip(m, a, (u, z) => u + p.mult * z), dn: zip(m, a, (u, z) => u - p.mult * z) };
+      },
+    },
+    {
       id: 'techrating', name: 'Đánh giá kỹ thuật (Technical Ratings)', short: 'Đánh giá', cat: 'osc', desc: 'technical ratings tong hop ma dao dong mua ban',
       params: [pick('mode', 'Tính theo', 'all', [{ value: 'all', label: 'MA + dao động' }, { value: 'ma', label: 'Chỉ MA' }, { value: 'osc', label: 'Chỉ dao động' }])],
       plots: [bar('v', 'Đánh giá', '#26a69a', '#ef5350'), line('ma', 'Trung bình động', '#2962ff'), line('osc', 'Dao động', '#ff9800')],

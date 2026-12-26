@@ -394,6 +394,15 @@ test('Đánh giá kỹ thuật: giá tăng đều thì nhóm trung bình động
   eq(last.v >= -1 && last.v <= 1, true);
   eq(last.osc >= -1 && last.osc <= 1, true);
 });
+
+test('Chop Zone, sức mạnh xu hướng, trung vị: giá tăng đều', function () {
+  const up = [];
+  for (let i = 0; i < 80; i++) up.push({ timestamp: i, open: 10 + i, high: 10.5 + i, low: 9.5 + i, close: 10.2 + i, volume: 1 });
+  const last = (id, p) => { const r = S.compute(id, up, Object.assign(S.defaults(id), p || {})); return r[r.length - 1]; };
+  eq(+last('trendstr').v.toFixed(6), 1);
+  eq(last('chopzone')._s_v, 10); // EMA dốc lên mạnh: màu xanh ngọc
+  eq(last('median', { len: 3 }).m, 88); // trung vị (C+T)/2 của 3 nến cuối = 87, 88, 89 → 88
+});
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);
 
