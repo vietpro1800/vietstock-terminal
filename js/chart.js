@@ -1258,12 +1258,19 @@ window.VST = window.VST || {};
         // Chia nhiều ô: báo thời điểm dưới con trỏ để các ô khác hiện đường dọc cùng lúc (như TradingView). Không báo khi do ô khác đặt.
         if (this.opts.onCrosshair) this.opts.onCrosshair(c && c.kLineData && Number.isFinite(c.kLineData.timestamp) ? c.kLineData.timestamp : null);
       });
-      els.main.addEventListener('mouseleave', () => {
+      const crossGone = () => {
         if (this._dead) return;
         this._cross = null;
         this._updateLegend(null);
         if (this.opts.onCrosshair) this.opts.onCrosshair(null);
-      });
+      };
+      els.main.addEventListener('mouseleave', crossGone);
+      // Cảm ứng: chạm để bỏ con trỏ thì thư viện cũng không báo → xem lại con trỏ của thư viện sau mỗi lần nhấc ngón (phần nội bộ 10.0.3).
+      els.main.addEventListener('touchend', () => setTimeout(() => {
+        let cr = null;
+        try { cr = this.chart._chartStore && this.chart._chartStore.getCrosshair(); } catch (e) { cr = null; }
+        if (cr && !Number.isFinite(cr.x) && this._cross) crossGone();
+      }, 0), { passive: true });
       // Chuột phải trong vùng nến (opts.onPriceMenu): báo mức giá dưới con trỏ để đặt nhanh cảnh báo giá (như TradingView).
       if (this.opts.onPriceMenu && !this._ctxBound) {
         this._ctxBound = true;
@@ -2373,9 +2380,11 @@ window.VST = window.VST || {};
 
     getStudies() { return this.studies.map((x) => JSON.parse(JSON.stringify(x))); }
 
-    _commitStudies(list) {
+    _commitStudies(list, edit) {
       this.setStudies(list);
       if (this.opts.onStudiesChange) this.opts.onStudiesChange(this.getStudies());
+      this._pushHistory(null, !!edit);
+      this._renderTools();
     }
 
     addStudy(id) {
@@ -2389,7 +2398,8 @@ window.VST = window.VST || {};
     removeStudy(uid) { this._commitStudies(this.studies.filter((x) => x.uid !== uid)); }
 
     updateStudy(uid, patch) {
-      this._commitStudies(this.studies.map((x) => (x.uid === uid ? Object.assign({}, x, patch) : x)));
+      const edit = !(patch && Object.keys(patch).length === 1 && 'hidden' in patch); // đổi tham số / màu liên tục: gộp một bước hoàn tác
+      this._commitStudies(this.studies.map((x) => (x.uid === uid ? Object.assign({}, x, patch) : x)), edit);
     }
 
     _onFeature(e) {
@@ -4031,15 +4041,29 @@ window.VST = window.VST || {};
       if (!this.symbol || this._applying) return;
       const list = this._currentList();
       saveDrawings(this.symbol, list);
-      const json = JSON.stringify(list);
+      this._pushHistory(list);
+      this._renderTools();
+    }
+
+    // Một bước hoàn tác = hình vẽ + danh sách chỉ báo (như TradingView: Ctrl+Z cũng trả lại chỉ báo vừa xóa / vừa đổi).
+    _snap(list) { return JSON.stringify({ d: list || this._currentList(), s: this.getStudies() }); }
+
+    // studyEdit: đổi chỉ báo liên tục (kéo thanh trong hộp cài đặt) trong 1 giây gộp thành một bước.
+    _pushHistory(list, studyEdit) {
+      if (this._applying || !this.symbol) return;
+      const json = this._snap(list);
       const h = this._history;
-      if (h.stack[h.index] !== json) {
+      if (h.stack[h.index] === json) return;
+      const now = Date.now();
+      if (studyEdit && this._lastStudyPush && now - this._lastStudyPush < 1000 && h.index === h.stack.length - 1 && h.index > 0) {
+        h.stack[h.index] = json;
+      } else {
         h.stack = h.stack.slice(0, h.index + 1);
         h.stack.push(json);
         if (h.stack.length > MAX_HISTORY) h.stack.shift();
         h.index = h.stack.length - 1;
       }
-      this._renderTools();
+      this._lastStudyPush = studyEdit ? now : 0;
     }
 
     // Vẽ lại đúng danh sách hình (không ghi vào lịch sử hoàn tác).
@@ -4061,9 +4085,17 @@ window.VST = window.VST || {};
       if (!this.symbol || i < 0 || i >= h.stack.length) return;
       this._cancelDrawing();
       h.index = i;
-      const list = JSON.parse(h.stack[i]);
-      this._applyList(list);
-      saveDrawings(this.symbol, list);
+      this._lastStudyPush = 0;
+      const e = JSON.parse(h.stack[i]);
+      const list = Array.isArray(e) ? e : e.d || [];
+      if (JSON.stringify(list) !== JSON.stringify(this._currentList())) {
+        this._applyList(list);
+        saveDrawings(this.symbol, list);
+      }
+      if (e.s && JSON.stringify(e.s) !== JSON.stringify(this.getStudies())) {
+        this.setStudies(e.s);
+        if (this.opts.onStudiesChange) this.opts.onStudiesChange(this.getStudies());
+      }
       this._renderTools();
       this._scheduleAuto(); // hoàn tác một lần sửa hình AI Art → hiện lại bản gốc
     }
@@ -4071,7 +4103,7 @@ window.VST = window.VST || {};
     // Đổi mã: bỏ hình vẽ của mã cũ, vẽ lại hình đã lưu của mã mới, bắt đầu lịch sử hoàn tác mới.
     _restoreDrawings() {
       const list = loadDrawings(this.symbol).map(cleanDrawing).filter(Boolean);
-      this._history = { stack: [JSON.stringify(list)], index: 0 };
+      this._history = { stack: [this._snap(list)], index: 0 };
       this._applyList(list);
       this._renderTools();
     }
