@@ -1380,6 +1380,14 @@ window.VST = window.VST || {};
       this.chart.subscribeAction('onPaneDrag', () => this._onPaneDrag());
       // So sánh: đường so sánh bắt đầu cùng giá mã chính ở nến đầu vùng đang nhìn (như TradingView) → cuộn / thu phóng thì tính lại.
       this.chart.subscribeAction('onVisibleRangeChange', () => this._rebaseCompare());
+      // Chia nhiều ô, "Cùng thời gian": báo mép phải đang xem (thời điểm, hay đang ở nến mới nhất) để các ô khác cuộn theo.
+      this.chart.subscribeAction('onVisibleRangeChange', () => {
+        if (!this.opts.onTimeRange || this._timeSyncing || this._dead) return;
+        const list = this.chart.getDataList(), vr = this.chart.getVisibleRange();
+        if (!list.length || !vr) return;
+        const i = Math.min(list.length - 1, Math.max(0, Math.floor(vr.realTo) - 2));
+        this.opts.onTimeRange({ ts: list[i].timestamp, live: vr.realTo >= list.length + 1 });
+      });
       patchYZoom(this.chart);
       patchDragCapture(this.chart);
       this._legendY = null;
@@ -1839,6 +1847,24 @@ window.VST = window.VST || {};
     }
 
     // Hiện đường dọc của con trỏ tại thời điểm ts (ms) do ô khác báo; null = ẩn. Không phát lại sự kiện (không lặp giữa các ô).
+    // Cuộn tới thời điểm ô khác đang xem ở mép phải (không báo lại, tránh vòng lặp giữa các ô).
+    showTimeAt(p) {
+      if (!this.chart || this._dead || !p || !this.chart.getDataList().length) return;
+      this._timeSyncing = true;
+      try {
+        if (p.live) this.chart.scrollToRealTime();
+        else {
+          // Nến chứa thời điểm đó (nến cuối có giờ mở ≤ ts), không phải nến gần nhất: ô tuần / tháng không nhảy sang kỳ sau.
+          const list = this.chart.getDataList();
+          let lo = 0, hi = list.length - 1;
+          while (lo < hi) { const m = (lo + hi + 1) >> 1; if (list[m].timestamp <= p.ts) lo = m; else hi = m - 1; }
+          this.chart.scrollToDataIndex(lo);
+        }
+      } catch (e) { /* bỏ qua */ }
+      clearTimeout(this._timeSyncT);
+      this._timeSyncT = setTimeout(() => { this._timeSyncing = false; this._queueCorner(); }, 0);
+    }
+
     showCrosshairAt(ts) {
       if (!this.chart || this._dead) return;
       let cross = null;
