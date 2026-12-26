@@ -1215,6 +1215,33 @@ window.VST = window.VST || {};
     return out.length ? out : [{ timestamp: data[data.length - 1].timestamp, open: prev, close: prev, high: prev, low: prev, volume: 0 }];
   }
 
+  // ---------- Biểu đồ chênh lệch / tỉ số hai mã (gõ "VCB/BID", "HPG-HSG" như TradingView) ----------
+  const SPREAD_RE = /^([A-Z0-9]{2,15})([/*+-])([A-Z0-9]{2,15})$/;
+  // "vcb / bid" → { a: 'VCB', op: '/', b: 'BID' }; không phải dạng hai mã thì null (nơi gọi còn kiểm tra hai mã có thật).
+  function parseSpread(sym) {
+    const m = SPREAD_RE.exec(String(sym || '').toUpperCase().replace(/\s+/g, ''));
+    return m && m[1] !== m[3] ? { a: m[1], op: m[2], b: m[3] } : null;
+  }
+  // Ghép nến hai mã theo cùng thời điểm: mỗi giá trị = A op B; cao / thấp = lớn / nhỏ nhất trong các tổ hợp; khối lượng 0.
+  function combineSpread(barsA, barsB, op) {
+    const f = op === '/' ? (x, y) => (y > 0 ? x / y : null) : op === '*' ? (x, y) => x * y : op === '+' ? (x, y) => x + y : (x, y) => x - y;
+    // Nến từ data.js có `time` (giây); nến đã vào biểu đồ có `timestamp` (ms): ghép theo trường có sẵn và giữ nguyên trường đó.
+    const k = barsA && barsA.length && barsA[0].time != null ? 'time' : 'timestamp';
+    const byTs = new Map();
+    (barsB || []).forEach((b) => byTs.set(b[k], b));
+    const out = [];
+    (barsA || []).forEach((a) => {
+      const b = byTs.get(a[k]);
+      if (!b) return;
+      const o = f(a.open, b.open), c = f(a.close, b.close), h = f(a.high, b.high), l = f(a.low, b.low);
+      if ([o, c, h, l].some((v) => v == null || !isFinite(v))) return;
+      const bar = { open: o, close: c, high: Math.max(o, c, h, l), low: Math.min(o, c, h, l), volume: 0 };
+      bar[k] = a[k];
+      out.push(bar);
+    });
+    return out;
+  }
+
   // ---------- Lưu trên trình duyệt này ----------
 
   function readJson(key, fallback) {
@@ -5143,7 +5170,7 @@ window.VST = window.VST || {};
   }
 
   VST.chartTools = {
-    GROUPS: GROUPS, TOOLS: TOOLS, cleanDrawing: cleanDrawing, heikinAshi: heikinAshi, renkoOf: renkoOf, lineBreakOf: lineBreakOf, periodOf: periodOf,
+    GROUPS: GROUPS, TOOLS: TOOLS, cleanDrawing: cleanDrawing, heikinAshi: heikinAshi, renkoOf: renkoOf, lineBreakOf: lineBreakOf, parseSpread: parseSpread, combineSpread: combineSpread, periodOf: periodOf,
     volRange: volRange, yZoomFactor: yZoomFactor, paneHeightFor: paneHeightFor, patchYZoom: patchYZoom,
     autoSig: autoSig, clipStroke: clipStroke, drawingRows: drawingRows, AUTO_STROKE: AUTO_STROKE, replayStart: replayStart, compareSeries: compareSeries, patternShapes: patternShapes,
   };

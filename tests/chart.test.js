@@ -159,5 +159,18 @@ test('lineBreakOf: đường mới theo xu hướng, đảo chiều khi vượt 
   eq(r.map((x) => x.close).join(','), '11,12,13,9.9,9.5');
   eq(r[3].open, 12); // đảo chiều: mở từ đáy đường cuối (12), cần đóng dưới đáy 3 đường gần nhất (10)
 });
+
+test('parseSpread / combineSpread: tỉ số và chênh lệch hai mã theo cùng thời điểm', function () {
+  eq(JSON.stringify(T.parseSpread(' vcb / bid ')), '{"a":"VCB","op":"/","b":"BID"}');
+  eq(T.parseSpread('HPG-HSG').op, '-');
+  eq(T.parseSpread('HPG'), null);
+  eq(T.parseSpread('HPG/HPG'), null);
+  const A = [{ time: 1, open: 10, high: 12, low: 9, close: 11, volume: 5 }, { time: 2, open: 11, high: 13, low: 10, close: 12, volume: 5 }, { time: 3, open: 12, high: 12, low: 11, close: 11, volume: 5 }];
+  const B = [{ time: 2, open: 5, high: 6, low: 4, close: 6, volume: 1 }, { time: 3, open: 4, high: 5, low: 4, close: 5, volume: 1 }];
+  const r = T.combineSpread(A, B, '/');
+  eq(r.length, 2); eq(r[0].time, 2); eq(r[0].close, 2); eq(r[1].close, 2.2); eq(r[0].volume, 0);
+  eq(r[0].high >= Math.max(r[0].open, r[0].close), true);
+  eq(T.combineSpread(A, B, '-')[1].close, 6);
+});
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);
