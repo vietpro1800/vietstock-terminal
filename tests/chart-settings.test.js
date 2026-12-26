@@ -184,5 +184,10 @@ test('Dòng trạng thái: nút của chỉ báo mặc định hiện, tắt đ�
   eq(LK.clean({}).status.indBtns, true);
   eq(LK.clean({ status: { indBtns: false } }).status.indBtns, false);
 });
+
+test('Đường cảnh báo giá: mặc định hiện, tắt được', function () {
+  eq(LK.clean({}).alerts.lines, true);
+  eq(LK.clean({ alerts: { lines: false } }).alerts.lines, false);
+});
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);
