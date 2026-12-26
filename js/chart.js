@@ -963,6 +963,17 @@ window.VST = window.VST || {};
         return out;
       },
     });
+    // Đường dọc khóa theo thời gian (chuột phải trục thời gian › "Khóa đường dọc tại đây", như TradingView):
+    // khóa, không nhận chuột, không lưu; extendData.color.
+    KC.registerOverlay({
+      name: 'vstVLock', totalStep: 1, lock: true, needDefaultPointFigure: false, needDefaultXAxisFigure: false, needDefaultYAxisFigure: false,
+      createPointFigures: (p) => {
+        const c = p.coordinates[0], e = p.overlay.extendData || {};
+        if (!c || !isFinite(c.x)) return [];
+        return [{ type: 'line', ignoreEvent: true, attrs: { coordinates: [{ x: c.x, y: 0 }, { x: c.x, y: p.bounding.height }] },
+          styles: { style: 'dashed', dashedValue: [6, 3], size: 1, color: e.color || '#888888' } }];
+      },
+    });
     // Đường giá tham chiếu (như "Đường giá đóng cửa ngày hôm trước" của TradingView): ngang tại giá đóng cửa của ngày liền trước
     // ngày của nến cuối, kèm nhãn trên trục giá. Chỉ dùng ở khung phút / giờ (_applyPrevClose).
     const prevCloseOf = (p) => {
@@ -2680,9 +2691,24 @@ window.VST = window.VST || {};
       if (!this.chart) return;
       this.els.main.addEventListener('contextmenu', (e) => {
         if (this._dead) return;
-        const yd = this.chart.getDom(CANDLE_PANE, 'yAxis');
-        const r = yd && yd.getBoundingClientRect();
-        if (!r || e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
+        const inside = (d) => { const b = d && d.getBoundingClientRect(); return !!b && e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom; };
+        const xd = this.chart.getDom('x_axis_pane', 'main');
+        if (inside(xd)) { // trục thời gian
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          const md = this.chart.getDom(CANDLE_PANE, 'main'), mr = md && md.getBoundingClientRect();
+          const pt = mr ? this.chart.convertFromPixel([{ x: e.clientX - mr.left, y: 0 }], { paneId: CANDLE_PANE })[0] : null;
+          const ts = pt && Number.isFinite(pt.timestamp) ? pt.timestamp : null;
+          const items = [
+            { label: 'Về khung nhìn mặc định', run: () => this.resetView() },
+            { label: 'Đi tới ngày… (Alt+G)', run: () => this.openGoTo() },
+          ];
+          if (ts != null) items.push({ label: 'Khóa đường dọc tại thời điểm này', run: () => this.lockVLine(ts) });
+          if (this._vlockId) items.push({ label: 'Bỏ khóa đường dọc', run: () => this.lockVLine(null) });
+          this._menuAt(items, e.clientX, e.clientY);
+          return;
+        }
+        if (!inside(this.chart.getDom(CANDLE_PANE, 'yAxis'))) return;
         e.preventDefault();
         e.stopImmediatePropagation();
         const sc = this._scale || 'normal';
@@ -2695,6 +2721,16 @@ window.VST = window.VST || {};
           { label: 'Về khung nhìn mặc định', run: () => this.resetView() },
         ], e.clientX, e.clientY);
       }, true);
+    }
+
+    // Đường dọc khóa tại một thời điểm (null = bỏ), giữ khi cuộn / đổi khung / đổi mã, không lưu.
+    lockVLine(ts) {
+      if (!this.chart || this._dead) return;
+      if (this._vlockId) { this.chart.removeOverlay({ id: this._vlockId }); this._vlockId = null; }
+      this._vlockTs = Number.isFinite(ts) ? ts : null;
+      if (this._vlockTs == null) return;
+      this._vlockId = this.chart.createOverlay({ name: 'vstVLock', groupId: 'vst_vlock', paneId: CANDLE_PANE, lock: true,
+        points: [{ timestamp: this._vlockTs, value: 0 }], extendData: { color: C.accent } }) || null;
     }
 
     // Đảo ngược thang giá (giá cao ở dưới), như "Invert scale" của TradingView; chỉ trục giá, không lưu.
