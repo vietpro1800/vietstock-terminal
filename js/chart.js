@@ -2401,7 +2401,9 @@ window.VST = window.VST || {};
         host.appendChild(b);
         this._plus = b;
       }
-      const ok = c && c.paneId === CANDLE_PANE && Number.isFinite(c.y) && !this._drawing && !this._maxPane;
+      const plusOn = !(this._look && this._look.scales && this._look.scales.plusBtn === false); // Cài đặt › Thang đo › Nút "+"
+      const ok = plusOn && c && c.paneId === CANDLE_PANE && Number.isFinite(c.y) && !this._drawing && !this._maxPane;
+      if (!plusOn) { b.hidden = true; return; }
       if (!ok) {
         // Con trỏ chuột vừa rời vùng nến sang chính nút "+": giữ nút để còn bấm được.
         clearTimeout(this._plusT);

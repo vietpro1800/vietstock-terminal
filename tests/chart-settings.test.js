@@ -158,5 +158,10 @@ test('Dòng trạng thái: giá trị chỉ báo mặc định hiện, tắt đ�
   eq(LK.clean({ status: { indVals: false } }).status.indVals, false);
   eq(LK.clean({ status: { indVals: 'x' } }).status.indVals, true);
 });
+
+test('Nút "+" trên trục giá: mặc định bật, tắt được', function () {
+  eq(LK.clean({}).scales.plusBtn, true);
+  eq(LK.clean({ scales: { plusBtn: false } }).scales.plusBtn, false);
+});
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);
