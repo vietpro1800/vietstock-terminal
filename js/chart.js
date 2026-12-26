@@ -2013,11 +2013,20 @@ window.VST = window.VST || {};
     // Chuột phải vào khung chỉ báo riêng (cả trục của khung đó), như TradingView: cài đặt, ẩn, lên / xuống, phóng to, xóa chỉ báo đó.
     _buildPaneMenu() {
       if (!this.chart) return;
+      const studyAt = (e, withAxis) => {
+        const inRect = (d) => { const r = d && d.getBoundingClientRect(); return r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; };
+        return this._subStudies().find((st) => { const id = paneOf(st.uid); return inRect(this.chart.getDom(id, 'main')) || (withAxis && inRect(this.chart.getDom(id, 'yAxis'))); });
+      };
+      // Nhấn đúp vào vùng khung chỉ báo: mở cài đặt chỉ báo đó (như TradingView). Nhấn đúp trục vẫn là về thang tự động.
+      this.els.main.addEventListener('dblclick', (e) => {
+        if (this._dead || !this.chart || this._drawing || this._selected) return;
+        const x = studyAt(e, false);
+        if (x) this.openStudySettings(x.uid);
+      });
       this.els.main.addEventListener('contextmenu', (e) => {
         if (this._dead || !this.chart) return;
-        const inRect = (d) => { const r = d && d.getBoundingClientRect(); return r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; };
         const subs = this._subStudies();
-        const x = subs.find((st) => { const id = paneOf(st.uid); return inRect(this.chart.getDom(id, 'main')) || inRect(this.chart.getDom(id, 'yAxis')); });
+        const x = studyAt(e, true);
         if (!x) return;
         e.preventDefault();
         e.stopImmediatePropagation();
