@@ -29,7 +29,7 @@
     precision: 'auto',                                 // 'auto' = theo loại tài sản (cổ phiếu 2, tỷ giá 4) hoặc 0–5
     tz: VN_TZ,
     status: { symbol: true, ohlc: true, change: true, vol: true, indName: true, indParams: false },
-    scales: { lastLabel: true, lastLine: true, highLow: true, indMarks: true, rightGap: 12, sessionBreaks: false, prevDayLine: false }, // sessionBreaks: đường dọc giữa các ngày ở khung phút / giờ; prevDayLine: đường giá tham chiếu (đóng cửa phiên trước)
+    scales: { lastLabel: true, lastLine: true, highLow: true, indMarks: true, rightGap: 12, sessionBreaks: false, prevDayLine: false, countdown: true }, // sessionBreaks: đường dọc giữa các ngày ở khung phút / giờ; prevDayLine: đường giá tham chiếu (đóng cửa phiên trước)
     bg: { type: 'solid', c1: null, c2: null },         // solid | gradient (c1 trên → c2 dưới)
     vgrid: { show: true, color: null, style: 'solid' },
     hgrid: { show: true, color: null, style: 'solid' },
@@ -70,6 +70,7 @@
         indMarks: bool(sc.indMarks, true), rightGap: Number.isFinite(gap) ? Math.max(0, Math.min(400, gap)) : d.scales.rightGap,
         sessionBreaks: bool(sc.sessionBreaks, false),
         prevDayLine: bool(sc.prevDayLine, false),
+        countdown: bool(sc.countdown, true),
       },
       bg: { type: bg.type === 'gradient' ? 'gradient' : 'solid', c1: hexOr(bg.c1), c2: hexOr(bg.c2) },
       vgrid: grid('vgrid'), hgrid: grid('hgrid'),
@@ -232,6 +233,7 @@
       scales: sec('Nhãn trên trục giá') + check('scales.lastLabel', 'Nhãn giá cuối') + check('scales.lastLine', 'Đường giá cuối') +
         check('scales.highLow', 'Giá cao nhất, thấp nhất trong vùng đang xem') + check('scales.indMarks', 'Giá trị chỉ báo') +
         check('scales.prevDayLine', 'Đường giá tham chiếu: đóng cửa phiên trước (khung phút, giờ)') +
+        check('scales.countdown', 'Đếm ngược tới lúc đóng nến (khung phút, giờ)') +
         sec('Trục thời gian') + row('Khoảng trống bên phải', select('scales.rightGap', RIGHT_GAPS, 'Khoảng trống bên phải')) +
         check('scales.sessionBreaks', 'Ngắt phiên: đường dọc giữa các ngày (khung phút, giờ)'),
       look: sec('Kiểu cơ bản của biểu đồ') +
