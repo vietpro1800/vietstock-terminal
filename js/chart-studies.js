@@ -571,9 +571,24 @@ VST.chartStudies = (function () {
       params: [pick('anchor', 'Neo theo', 'session', [
         { value: 'session', label: 'Phiên (ngày)' }, { value: 'week', label: 'Tuần' }, { value: 'month', label: 'Tháng' },
         { value: 'quarter', label: 'Quý' }, { value: 'year', label: 'Năm' },
-      ])],
-      plots: [line('v', 'VWAP', '#2196f3', { width: 2 })],
-      calc: (c, p) => ({ v: anchoredVwap(c, p.anchor) }),
+      ]), num('b1', 'Dải 1 (× độ lệch chuẩn, 0 = tắt)', 0, 0, 10, 0.5), num('b2', 'Dải 2 (× độ lệch chuẩn, 0 = tắt)', 0, 0, 10, 0.5)],
+      plots: [line('v', 'VWAP', '#2196f3', { width: 2 }),
+        line('u1', 'Trên 1', '#26a69a', { noTitle: true }), line('d1', 'Dưới 1', '#26a69a', { noTitle: true }),
+        line('u2', 'Trên 2', '#ff9800', { noTitle: true }), line('d2', 'Dưới 2', '#ff9800', { noTitle: true })],
+      calc: (c, p) => {
+        // Dải như VWAP của TradingView: VWAP ± k × độ lệch chuẩn theo khối lượng của giá điển hình trong kỳ neo.
+        const v = anchoredVwap(c, p.anchor), n = v.length, sd = nulls(n);
+        let key = null, sv = 0, sw = 0;
+        for (let i = 0; i < n; i++) {
+          const k = periodKey(c.time[i], p.anchor);
+          if (k !== key) { key = k; sv = 0; sw = 0; }
+          const tp = (c.high[i] + c.low[i] + c.close[i]) / 3;
+          sv += tp * tp * c.volume[i]; sw += c.volume[i];
+          sd[i] = sw > 0 ? Math.sqrt(Math.max(0, sv / sw - v[i] * v[i])) : 0;
+        }
+        const band = (m, dir) => (m > 0 ? v.map((x, i) => (x == null ? null : x + dir * m * sd[i])) : nulls(n));
+        return { v: v, u1: band(p.b1, 1), d1: band(p.b1, -1), u2: band(p.b2, 1), d2: band(p.b2, -1) };
+      },
     },
     {
       id: 'boll', name: 'Dải Bollinger (BB)', short: 'BB', cat: 'band', overlay: true, desc: 'bollinger bands',

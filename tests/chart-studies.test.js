@@ -434,6 +434,16 @@ test('Cao / thấp 52 tuần và VWAP trượt theo thời gian', function () {
   const v = S.compute('rvwap', bars, Object.assign(S.defaults('rvwap'), { days: 3 }));
   eq(+v[v.length - 1].v.toFixed(4), 408); // trung bình (C+T+Đ)/3 của 3 nến cuối = 407, 408, 409
 });
+
+test('VWAP: dải độ lệch chuẩn tắt mặc định, bật thì đối xứng quanh VWAP', function () {
+  const bars = [];
+  for (let i = 0; i < 30; i++) bars.push({ timestamp: Date.UTC(2026, 11, 1, 2, i), open: 10, high: 10 + (i % 3), low: 10 - (i % 3), close: 10 + (i % 2), volume: 1 + i });
+  const off = S.compute('vwap', bars, S.defaults('vwap')).pop();
+  eq(off.u1 == null, true);
+  const on = S.compute('vwap', bars, Object.assign(S.defaults('vwap'), { b1: 1 })).pop();
+  eq(on.u1 > on.v && on.d1 < on.v, true);
+  eq(Math.abs((on.u1 - on.v) - (on.v - on.d1)) < 1e-9, true);
+});
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);
 
