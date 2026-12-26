@@ -1282,3 +1282,74 @@ create policy "powerrank admin delete"
 --   set role = 'admin', status = 'active'
 --   where email = 'email-cua-ban@example.com';
 -- =====================================================================
+
+-- 13. Hình vẽ Đồ thị kỹ thuật theo tài khoản (dashboard.html, js/chart-sync.js) --
+-- Mỗi tài khoản một dòng cho mỗi mã: danh sách hình vẽ (jsonb, như localStorage 'vst.drawings.v1'). Chỉ đọc / ghi dòng của mình.
+-- Giới hạn: mỗi mã tối đa 100 KB, mỗi tài khoản tối đa 300 mã. updated_at do máy chủ đặt (máy khách dùng để biết máy khác đã sửa).
+create table if not exists public.chart_drawings (
+  user_id     uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  symbol      text not null check (symbol ~ '^[A-Z0-9.^=_-]{1,16}$'),
+  items       jsonb not null check (jsonb_typeof(items) = 'array' and pg_column_size(items) <= 100000),
+  updated_at  timestamptz not null default now(),
+  primary key (user_id, symbol)
+);
+
+comment on table public.chart_drawings is 'Hình vẽ trên Đồ thị kỹ thuật của từng người dùng, theo mã.';
+
+create or replace function public.prepare_chart_drawing()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  total int;
+begin
+  if tg_op = 'INSERT' then
+    new.user_id := coalesce((select auth.uid()), new.user_id);
+    select count(*) into total from public.chart_drawings where user_id = new.user_id;
+    if total >= 300 then
+      raise exception 'Mỗi tài khoản lưu hình vẽ cho tối đa 300 mã.';
+    end if;
+  else
+    new.user_id := old.user_id;
+    new.symbol := old.symbol;
+  end if;
+  new.updated_at := clock_timestamp();
+  return new;
+end;
+$$;
+
+revoke execute on function public.prepare_chart_drawing() from public, anon, authenticated;
+
+drop trigger if exists chart_drawings_prepare on public.chart_drawings;
+create trigger chart_drawings_prepare
+  before insert or update on public.chart_drawings
+  for each row execute function public.prepare_chart_drawing();
+
+alter table public.chart_drawings enable row level security;
+
+revoke all on public.chart_drawings from anon, authenticated;
+grant select, delete on public.chart_drawings to authenticated;
+grant insert (symbol, items), update (items) on public.chart_drawings to authenticated;
+
+drop policy if exists "Đọc hình vẽ của mình" on public.chart_drawings;
+create policy "Đọc hình vẽ của mình"
+  on public.chart_drawings for select to authenticated
+  using (user_id = (select auth.uid()) and (select public.has_page('dashboard')));
+
+drop policy if exists "Tạo hình vẽ của mình" on public.chart_drawings;
+create policy "Tạo hình vẽ của mình"
+  on public.chart_drawings for insert to authenticated
+  with check (user_id = (select auth.uid()) and (select public.has_page('dashboard')));
+
+drop policy if exists "Sửa hình vẽ của mình" on public.chart_drawings;
+create policy "Sửa hình vẽ của mình"
+  on public.chart_drawings for update to authenticated
+  using (user_id = (select auth.uid()) and (select public.has_page('dashboard')))
+  with check (user_id = (select auth.uid()) and (select public.has_page('dashboard')));
+
+drop policy if exists "Xóa hình vẽ của mình" on public.chart_drawings;
+create policy "Xóa hình vẽ của mình"
+  on public.chart_drawings for delete to authenticated
+  using (user_id = (select auth.uid()) and (select public.has_page('dashboard')));

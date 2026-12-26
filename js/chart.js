@@ -1858,6 +1858,7 @@ window.VST = window.VST || {};
       this._buildLookDom();
       this._buildTouch();
       VIEWS.add(this);
+      if (VST.chartSync) VST.chartSync.start(); // tải hình vẽ của tài khoản một lần (js/chart-sync.js)
     }
 
     // ---------- Cài đặt giao diện (hộp "Cài đặt" kiểu TradingView, js/chart-settings.js) ----------
@@ -5725,6 +5726,7 @@ window.VST = window.VST || {};
       if (!this.symbol || this._applying) return;
       const list = this._currentList();
       saveDrawings(this.symbol, list);
+      if (VST.chartSync) VST.chartSync.touch(this.symbol); // đưa lên tài khoản sau khi ngừng vẽ 3 giây (js/chart-sync.js)
       this._pushHistory(list);
       this._renderTools();
       this._broadcastDrawings(list);
@@ -5827,23 +5829,25 @@ window.VST = window.VST || {};
   }
 
   // Mở trang ở hai thẻ trình duyệt: thẻ kia lưu hình vẽ thì thẻ này vẽ lại theo, để lần lưu sau của thẻ này không xóa mất hình của thẻ kia.
-  if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('storage', (e) => {
-    if (e.key !== DRAW_KEY) return;
+  // Vẽ lại hình của các mã (syms: mảng mã, bỏ trống = mọi mã) theo localStorage: thẻ khác lưu, hoặc js/chart-sync.js tải hình từ tài khoản.
+  function reloadDrawings(syms) {
     VIEWS.forEach((v) => {
-      if (v._dead || !v.chart || !v.symbol || v._applying) return;
+      if (v._dead || !v.chart || !v.symbol || v._applying || (syms && syms.indexOf(v.symbol) < 0)) return;
       const list = loadDrawings(v.symbol).map(cleanDrawing).filter(Boolean);
       if (JSON.stringify(list) === JSON.stringify(v._currentList().map(cleanDrawing).filter(Boolean))) return;
       if (v._drawing) v._cancelDrawing();
       v._pushHistory(list);
       v._applyList(list);
     });
-  });
+  }
+  if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('storage', (e) => { if (e.key === DRAW_KEY) reloadDrawings(null); });
 
   VST.fmtPrice = fmtPrice;
   VST.fmtPct = function (v) { return nfFix(2).format(v); };
   VST.fmtVolume = fmtVolume;
   VST.fmtDate = function (t) { return fmtTime(t); };
   VST.ChartView = ChartView;
+  ChartView.reloadDrawings = reloadDrawings;
   // Dòng cho hộp "Danh sách hình vẽ": tên công cụ, chữ (nếu có), khóa / ẩn, thời điểm điểm đầu. Hàm thuần.
   function drawingRows(list) {
     return (list || []).map((o, i) => {
