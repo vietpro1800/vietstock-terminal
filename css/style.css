@@ -2626,6 +2626,7 @@ body.fa .notice { margin: 6px var(--gutter) 0; }
 .cs-latest svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .cs-dmenu { min-width: 180px; }
 .cs-dmenu[hidden] { display: none; }
+.cs-dm-ck { display: inline-block; width: 18px; flex: none; color: var(--accent); font-weight: 700; }
 .cs-legend-btn:hover, .cs-legend-btn:focus-visible { color: var(--fa-text); border-color: var(--fa-tab); outline: none; }
 .cs-legend-btn.off { color: var(--fa-text); }
 .cs-legend-btn svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }

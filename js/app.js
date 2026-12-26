@@ -532,6 +532,8 @@ VST.auth.guard().then(function (ctx) {
         onPriceMenu: function (p) { setActive(+el.dataset.i); priceMenu(p); },
         // Nút Cảnh báo trên thanh chỉnh của đường ngang / mốc giá đang chọn.
         onLineAlert: function (p) { setActive(+el.dataset.i); lineAlert(p.price); },
+        // Chuột phải vào trục giá → menu thang log / %: lưu theo ô và cập nhật nút ở thanh dưới.
+        onScaleChange: function (scale) { const cc = state.cells[+el.dataset.i]; cc.scale = scale; savePrefs(); renderScale(); },
       });
       if (c.studies) view.setStudies(c.studies);
       else { view.setIndicators(Object.assign({}, cfg.defaultIndicators, i === 0 ? prefs.indicators : null)); c.studies = view.getStudies(); }
