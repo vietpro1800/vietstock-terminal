@@ -42,7 +42,7 @@ test('danh mục: hơn 40 chỉ báo, id không trùng, đủ trường', functi
 
 test('mọi chỉ báo đều tính ra giá trị hữu hạn ở nến cuối', function () {
   S.LIST.forEach((s) => {
-    if (s.custom || !s.plots.length) return; // chỉ vẽ hình (vùng, nhãn) kiểm ở bài riêng
+    if (s.custom || s.sparse || !s.plots.length) return; // chỉ vẽ hình (vùng, nhãn) hoặc chỉ có dấu ở vài nến: kiểm ở bài riêng
     const r = S.compute(s.id, bars, S.defaults(s.id));
     eq(r.length, bars.length, 'độ dài ' + s.id);
     const last = r[r.length - 1];
@@ -348,6 +348,21 @@ test('chỉ báo chuẩn bổ sung: giá tăng đều thì CMO = TSI = 100, SMMA
   eq(al[12 + 8 - 1].jaw == null, true); eq(al[12 + 8].jaw != null, true);
   const ch = last('chop', 'v'); eq(ch > 0 && ch < 100, true);
   eq(last('stdev', 'v', { len: 3 }).toFixed(4), Math.sqrt(2 / 3).toFixed(4));
+});
+
+test('Fractal Williams, đỉnh / đáy xoay, khối lượng ròng, RCI', function () {
+  const hs = [1, 2, 5, 2, 1, 2, 3, 2, 1, 0.5, 1, 2];
+  const b = hs.map((h, i) => ({ timestamp: i, open: h, high: h, low: h - 0.2, close: h, volume: 10 }));
+  const f = S.compute('fractals', b, { n: 2 });
+  eq(f.map((x) => (x.up != null ? 'U' : x.dn != null ? 'D' : '.')).join(''), '..U.D.U..D..');
+  const tie = [1, 2, 5, 5, 2, 1, 0.5].map((h, i) => ({ timestamp: i, open: h, high: h, low: h - 0.2, close: h, volume: 1 }));
+  eq(S.compute('fractals', tie, { n: 2 })[3].up, 5); // đỉnh bằng nhau bên trái vẫn là fractal (nến sau)
+  const pv = S.compute('pivhl', b, { left: 2, right: 2 });
+  eq(pv[2].up, 5); eq(pv[9].dn, 0.3);
+  const nv = S.compute('netvol', b, {});
+  eq(nv.slice(0, 4).map((x) => x.v).join(','), '0,10,10,-10');
+  const rc = S.compute('rci', b.slice(0, 3), { len: 3, src: 'close' });
+  eq(rc[2].v, 100); // giá tăng đúng theo thời gian
 });
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);

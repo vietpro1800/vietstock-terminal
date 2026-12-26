@@ -310,6 +310,11 @@ window.VST = window.VST || {};
         const a = s.series === 'volume' ? '88' : Math.abs(sg) === 2 ? '66' : 'dd';
         return { style: 'fill', color: alpha(c, a), borderColor: alpha(c, a) };
       };
+    } else if (pl.type === 'dot') {
+      // Dấu thưa (fractal, giao cắt…): KLineChart vẽ 'circle' không mở path mới nên dấu thưa nối thành đường lạ;
+      // để hình mặc định trong suốt (vẫn có giá trị ở chú thích), drawExtras tự vẽ dấu.
+      f.type = 'circle';
+      f.styles = () => ({ style: 'fill', color: 'transparent', borderColor: 'transparent' });
     } else if (pl.type === 'circle') {
       f.type = 'circle';
       f.styles = function (p) {
@@ -435,6 +440,31 @@ window.VST = window.VST || {};
     return true;
   }
 
+  // Dấu thưa của chỉ báo (plot type 'dot'): mark 'up' = tam giác chỉ lên trên giá trị, 'down' = tam giác chỉ xuống dưới, khác = chấm tròn.
+  function drawDots(s, p) {
+    const ind = p.indicator, ctx = p.ctx, res = ind.result || [];
+    const vr = p.chart.getVisibleRange(), from = Math.max(0, vr.from - 1), to = Math.min(res.length - 1, vr.to);
+    const bs = p.chart.getBarSpace(), w = typeof bs === 'number' ? bs : (bs && bs.bar) || 6;
+    const r = Math.max(2.5, Math.min(5, w * 0.4));
+    ctx.save();
+    s.plots.forEach(function (pl) {
+      if (pl.type !== 'dot') return;
+      ctx.fillStyle = plotColor(ind, pl);
+      for (let i = from; i <= to; i++) {
+        const v = res[i] && res[i][pl.key];
+        if (v == null) continue;
+        const x = p.xAxis.convertToPixel(i), y = p.yAxis.convertToPixel(v);
+        ctx.beginPath();
+        if (pl.mark === 'up') { const yy = y - r - 3; ctx.moveTo(x, yy - r); ctx.lineTo(x + r, yy + r * 0.7); ctx.lineTo(x - r, yy + r * 0.7); }
+        else if (pl.mark === 'down') { const yy = y + r + 3; ctx.moveTo(x, yy + r); ctx.lineTo(x + r, yy - r * 0.7); ctx.lineTo(x - r, yy - r * 0.7); }
+        else ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.closePath();
+        ctx.fill();
+      }
+    });
+    ctx.restore();
+  }
+
   // Vẽ thêm: vùng giữa hai mức, mức kẻ ngang, vùng tô giữa hai đường, hồ sơ khối lượng. Trả true = không vẽ đường mặc định.
   function drawExtras(s, p) {
     const ind = p.indicator, ctx = p.ctx, W = p.bounding.width;
@@ -445,6 +475,7 @@ window.VST = window.VST || {};
     if (s.custom === 'ribbon') { drawRibbon(p, paramsOf(s, ind.calcParams)); return true; }
     if (s.custom === 'bubble') drawBubbles(p);
     if (s.shapes && ind.visible) drawShapes(s, p);
+    if (ind.visible && s.plots.some((pl) => pl.type === 'dot')) drawDots(s, p);
     if (s.band) {
       const y1 = Y(s.band[1]), y0 = Y(s.band[0]);
       ctx.fillStyle = C.rsiBand || alpha(plotColor(ind, s.plots[0]), '14');
