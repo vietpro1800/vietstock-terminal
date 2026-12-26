@@ -376,6 +376,14 @@ test('chỉ báo trên chỉ báo: compute dùng mảng nguồn thay giá, norma
   eq(S.normalize({ id: 'vol', uid: 'a2', on: { uid: 'r1', key: 'v' } }).on, undefined); // KL không có Nguồn giá
   eq(S.normalize({ id: 'sma', uid: 'a3', on: { uid: 'a3', key: 'v' } }).on, undefined); // không tự tính trên chính nó
 });
+
+test('chuyển chỗ vẽ chỉ báo: normalize giữ pane hợp lệ', function () {
+  eq(S.normalize({ id: 'rsi', uid: 'r1', pane: 'price' }).pane, 'price');
+  eq(S.normalize({ id: 'rsi', uid: 'r1', pane: 'own' }).pane, undefined); // RSI vốn ở khung riêng
+  eq(S.normalize({ id: 'sma', uid: 'm1', pane: 'own' }).pane, 'own');
+  eq(S.normalize({ id: 'vol', uid: 'v1', pane: 'own' }).pane, undefined);
+  eq(S.normalize({ id: 'vp', uid: 'p1', pane: 'own' }).pane, undefined); // hồ sơ khối lượng tự vẽ: không chuyển
+});
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);
 
