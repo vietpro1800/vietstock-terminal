@@ -1188,6 +1188,9 @@ window.VST = window.VST || {};
     return out;
   }
 
+  // Hình vẽ đã sao chép (Ctrl+C), dùng chung mọi ô: Ctrl+V dán vào ô / mã đang chọn (như TradingView).
+  let DRAW_CLIP = null;
+
   class ChartView {
     // els: { main, legend, tools }
     // opts (tùy chọn): { valueMarks: nhãn giá trị chỉ báo trên trục; onStudiesChange(list): lưu danh sách chỉ báo khi người dùng đổi }
@@ -3934,6 +3937,21 @@ window.VST = window.VST || {};
       this._renderDrawBar();
     }
 
+    // Dán hình đã sao chép: cùng mã thì lệch 5 nến (khỏi đè lên hình gốc), mã khác thì đúng chỗ cũ (thời gian, giá).
+    pasteDrawing() {
+      if (!DRAW_CLIP || !this.symbol || this._dead) return false;
+      const d = JSON.parse(JSON.stringify(DRAW_CLIP.d));
+      if (DRAW_CLIP.symbol === this.symbol) {
+        const list = this.chart.getDataList();
+        const step = list.length > 1 ? list[list.length - 1].timestamp - list[list.length - 2].timestamp : 86400000;
+        d.points = d.points.map((p) => ({ timestamp: p.timestamp + step * 5, value: p.value }));
+      }
+      if (this._hidden) this._toggleHideAll();
+      this.chart.createOverlay(this._overlay(d));
+      this._saveDrawings();
+      return true;
+    }
+
     _clone(o) {
       const list = this.chart.getDataList();
       const step = list.length > 1 ? list[list.length - 1].timestamp - list[list.length - 2].timestamp : 86400000;
@@ -3988,6 +4006,22 @@ window.VST = window.VST || {};
           return;
         }
         const mod = e.ctrlKey || e.metaKey;
+        if (mod && !e.altKey && !e.shiftKey && (k === 'c' || k === 'C') && this._selected) {
+          const o = this._selectedOverlay();
+          const d = o && cleanDrawing(this._serialize(o));
+          if (d) {
+            e.preventDefault();
+            delete d.lock;
+            if (d.extendData && typeof d.extendData === 'object' && d.extendData.src) { d.extendData = Object.assign({}, d.extendData); delete d.extendData.src; }
+            DRAW_CLIP = { d: d, symbol: this.symbol };
+          }
+          return;
+        }
+        if (mod && !e.altKey && !e.shiftKey && (k === 'v' || k === 'V') && DRAW_CLIP && this.symbol) {
+          e.preventDefault();
+          this.pasteDrawing();
+          return;
+        }
         // Như TradingView: ← / → cuộn 1 nến (Shift: 10 nến), ↑ / ↓ phóng to / thu nhỏ (Alt+R về khung mặc định nằm ở ALT_KEYS của app.js).
         // Chỉ khi không đang vẽ / chọn hình và con trỏ bàn phím ở ô biểu đồ (hoặc chưa chọn ô nhập nào), để danh sách khác vẫn dùng phím mũi tên.
         if (!e.altKey && /^Arrow(Left|Right|Up|Down)$/.test(k) && !this._selected && !this._drawing && !e.defaultPrevented) {
