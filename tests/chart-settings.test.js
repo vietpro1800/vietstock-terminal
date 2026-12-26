@@ -140,6 +140,8 @@ test('ngắt phiên: mặc định tắt, chỉ nhận true / false', function (
   eq(LK.clean({ scales: { prevDayLine: true } }).scales.prevDayLine, true);
   eq(LK.clean({}).scales.countdown, true);
   eq(LK.clean({ scales: { countdown: false } }).scales.countdown, false);
+  eq(LK.clean({}).scales.axisLeft, false);
+  eq(LK.clean({ scales: { axisLeft: true } }).scales.axisLeft, true);
 });
 
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
