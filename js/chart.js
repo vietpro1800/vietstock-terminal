@@ -317,7 +317,7 @@ window.VST = window.VST || {};
       };
     } else {
       f.type = 'line';
-      f.styles = (p) => ({ color: plotColor(p.indicator, pl), size: pl.width || 1, style: pl.dash ? 'dashed' : 'solid', dashedValue: [4, 3] });
+      f.styles = (p) => ({ color: plotColor(p.indicator, pl), size: (p.indicator.extendData && p.indicator.extendData.width) || pl.width || 1, style: pl.dash ? 'dashed' : 'solid', dashedValue: [4, 3] });
     }
     return f;
   }
@@ -2449,7 +2449,7 @@ window.VST = window.VST || {};
         const s = S.get(x.id);
         const props = {
           calcParams: s.params.map((p) => x.params[p.key]),
-          extendData: { uid: x.uid, colors: Object.assign({}, x.colors), label: S.label(x) },
+          extendData: { uid: x.uid, colors: Object.assign({}, x.colors), label: S.label(x), width: x.width || 0 },
           visible: !x.hidden,
           precision: this._precision(s),
         };
@@ -2805,7 +2805,8 @@ window.VST = window.VST || {};
           d.querySelectorAll('[data-param]').forEach((el) => { params[el.dataset.param] = el.tagName === 'SELECT' ? el.value : el.value; });
           d.querySelectorAll('[data-color]').forEach((el) => { colors[el.dataset.color] = el.value; });
           const hidden = d.querySelector('[data-hidden]').checked;
-          this.updateStudy(u, { params: S.cleanParams(cur.id, params), colors: colors, hidden: hidden });
+          const wEl = d.querySelector('[data-width]');
+          this.updateStudy(u, { params: S.cleanParams(cur.id, params), colors: colors, hidden: hidden, width: wEl ? +wEl.value || 0 : cur.width || 0 });
           const now = this.studies.find((y) => y.uid === u);
           if (now) d.querySelector('.cs-set-label').textContent = S.label(now);
           if (e && e.type === 'change' && e.target.dataset.param) {
@@ -2821,7 +2822,7 @@ window.VST = window.VST || {};
           if (b.dataset.act === 'close') d.close();
           else if (b.dataset.act === 'reset') {
             const cur = this.studies.find((y) => y.uid === d.dataset.uid);
-            if (cur) { this.updateStudy(cur.uid, { params: S.defaults(cur.id), colors: S.defaultColors(cur.id, 0) }); this.openStudySettings(cur.uid); }
+            if (cur) { this.updateStudy(cur.uid, { params: S.defaults(cur.id), colors: S.defaultColors(cur.id, 0), width: 0 }); this.openStudySettings(cur.uid); }
           } else if (b.dataset.act === 'remove') { this.removeStudy(d.dataset.uid); d.close(); }
         });
       }
@@ -2844,6 +2845,8 @@ window.VST = window.VST || {};
         '<div class="cs-form">' +
         (s.params.length ? '<fieldset><legend>Tham số</legend>' + s.params.map(field).join('') + '</fieldset>' : '') +
         (s.plots.length ? '<fieldset><legend>Màu</legend>' + s.plots.map(colorField).join('') + '</fieldset>' : '') +
+        (s.plots.some((pl) => pl.type !== 'bar' && pl.type !== 'circle') ? '<fieldset><legend>Nét</legend><label class="cs-field" for="csp-width"><span>Độ dày nét</span><select id="csp-width" data-width>' +
+          [[0, 'Mặc định'], [1, '1 px'], [2, '2 px'], [3, '3 px'], [4, '4 px']].map((o) => '<option value="' + o[0] + '"' + ((x.width || 0) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label></fieldset>' : '') +
         '<label class="cs-check"><input type="checkbox" data-hidden' + (x.hidden ? ' checked' : '') + '> Ẩn chỉ báo này</label>' +
         '</div><div class="cs-foot"><button type="button" data-act="reset">Mặc định</button>' +
         '<button type="button" data-act="remove" class="cs-danger">Xóa chỉ báo</button><button type="button" data-act="close" class="cs-primary">Xong</button></div>';
