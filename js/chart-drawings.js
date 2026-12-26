@@ -1168,6 +1168,34 @@ VST.chartDraw = (function () {
       },
     }, PT),
     Object.assign({
+      // Dự báo (như "Forecast" của TradingView): từ điểm nguồn tới điểm mục tiêu; nhãn ghi giá mục tiêu, % thay đổi, số nến.
+      // Khi đã có nến tới thời điểm mục tiêu: "Đạt" nếu giá chạm mức mục tiêu trong khoảng đó, không thì "Chưa đạt".
+      name: 'vstForecast', totalStep: 3,
+      createPointFigures: function (p) {
+        const c = p.coordinates, o = p.overlay;
+        if (c.length < 2) return [];
+        const list = p.chart.getDataList(), i0 = idxOf(p.chart, o.points[0]), i1 = idxOf(p.chart, o.points[1]);
+        const v0 = valOf(o, 0), v1 = valOf(o, 1), d = precisionOf(p.chart, o, p.yAxis);
+        if (v0 == null || v1 == null) return [];
+        const up = v1 >= v0, pct = v0 ? ((v1 - v0) / v0) * 100 : 0;
+        let state = null; // null: chưa tới thời điểm mục tiêu
+        const a = Math.max(0, Math.min(i0, i1) + 1), b = Math.max(i0, i1);
+        if (b < list.length && a <= b) {
+          state = false;
+          for (let i = a; i <= b; i++) { const k = list[i]; if (k && (up ? k.high >= v1 : k.low <= v1)) { state = true; break; } }
+        }
+        const col = state == null ? colorOf(o) : state ? defaults.up : defaults.down;
+        const bars = Math.abs(i1 - i0);
+        return [
+          lineFig(seg(c[0], c[1]), o, { color: col, style: 'dashed' }),
+          { type: 'circle', ignoreEvent: true, attrs: { x: c[0].x, y: c[0].y, r: 4 }, styles: { style: 'fill', color: colorOf(o) } },
+          { type: 'circle', ignoreEvent: true, attrs: { x: c[1].x, y: c[1].y, r: 5 }, styles: { style: 'stroke_fill', color: tint(col, '55'), borderColor: col, borderSize: 2 } },
+          text(c[1].x + 8, c[1].y, vi(v1, d) + ' (' + signed(pct, 2) + '%) · ' + bars + ' nến' + (state == null ? '' : state ? ' · Đạt' : ' · Chưa đạt'), '#ffffff',
+            { bg: tint(col, 'ee'), baseline: 'middle', pad: 5 }),
+        ];
+      },
+    }, PT),
+    Object.assign({
       // Khoảng thời gian: số nến, số ngày, tổng khối lượng giữa 2 điểm.
       name: 'vstDateRange', totalStep: 3,
       createPointFigures: function (p) {
