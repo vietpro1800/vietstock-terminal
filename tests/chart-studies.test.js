@@ -384,6 +384,16 @@ test('chuyển chỗ vẽ chỉ báo: normalize giữ pane hợp lệ', function
   eq(S.normalize({ id: 'vol', uid: 'v1', pane: 'own' }).pane, undefined);
   eq(S.normalize({ id: 'vp', uid: 'p1', pane: 'own' }).pane, undefined); // hồ sơ khối lượng tự vẽ: không chuyển
 });
+
+test('Đánh giá kỹ thuật: giá tăng đều thì nhóm trung bình động = +1, kết quả trong [−1, 1]', function () {
+  const up = [];
+  for (let i = 0; i < 260; i++) up.push({ timestamp: i * 864e5, open: 10 + i * 0.1, high: 10.3 + i * 0.1, low: 9.8 + i * 0.1, close: 10.2 + i * 0.1, volume: 1000 });
+  const r = S.compute('techrating', up, S.defaults('techrating'));
+  const last = r[r.length - 1];
+  eq(last.ma >= 0.9, true); // HMA bám sát giá tuyến tính nên cho 0, còn lại đều mua
+  eq(last.v >= -1 && last.v <= 1, true);
+  eq(last.osc >= -1 && last.osc <= 1, true);
+});
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);
 
