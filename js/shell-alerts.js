@@ -419,6 +419,51 @@
     feed.watch(syms, onQuote, function () {});
   }
 
+  // Cảnh báo theo chỉ báo (VST.studyAlerts, đặt ở Đồ thị kỹ thuật): mỗi phút, mã Chứng Khoán Việt Nam đang chờ → tải nến khung
+  // của cảnh báo (VndirectSource) và tính chỉ báo (nạp js/indicators.js, chart-super.js, chart-studies.js lúc cần, một lần).
+  // Đồ thị đang mở cũng kiểm; markFired đọc lại danh sách nên không báo hai lần.
+  let studyLibs = null, studyBusy = false, studySrc = null;
+  function loadScript(src) {
+    return new Promise(function (ok, fail) { const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = fail; document.head.appendChild(el); });
+  }
+  function studyLib() {
+    if (VST.chartStudies) return Promise.resolve(VST.chartStudies);
+    if (!studyLibs) {
+      const me = document.querySelector('script[src*="js/study-alerts.js"]'), v = me && /\?v=\d+/.exec(me.getAttribute('src'));
+      const q = v ? v[0] : '';
+      studyLibs = ['js/indicators.js', 'js/chart-super.js', 'js/chart-studies.js'].reduce(function (p, f) {
+        return p.then(function () { return f === 'js/indicators.js' && VST.indicators ? null : loadScript(f + q); });
+      }, Promise.resolve()).then(function () { return VST.chartStudies || null; }).catch(function () { studyLibs = null; return null; });
+    }
+    return studyLibs;
+  }
+  function pollStudies() {
+    const SA = VST.studyAlerts, cfg = VST.config;
+    if (!SA || !cfg || !cfg.timeframes || !VST.VndirectSource || studyBusy) return;
+    const list = SA.load().filter(function (a) { return !a.firedAt && a.market === 'vn' && !SA.expired(a) && cfg.timeframes[a.tf]; });
+    if (!list.length) return;
+    studyBusy = true;
+    studyLib().then(function (S) {
+      if (!S) return null;
+      if (!studySrc) studySrc = new VST.VndirectSource({ batchSize: 4 });
+      const groups = {};
+      list.forEach(function (a) { (groups[a.symbol + '|' + a.tf] = groups[a.symbol + '|' + a.tf] || []).push(a); });
+      return Object.keys(groups).slice(0, 12).reduce(function (p, k) {
+        return p.then(function () {
+          const g = groups[k], tf = cfg.timeframes[g[0].tf];
+          return studySrc.getHistory(g[0].symbol, tf).then(function (bars) {
+            g.forEach(function (a) {
+              let r;
+              try { r = SA.evaluate(a, bars, S); } catch (e) { return; }
+              if (!r.fire || !SA.markFired(a.id, r.val)) return;
+              VST.shellAlerts.notify('Cảnh báo: ' + SA.describe(a, tf.label) + ' (hiện ' + (+r.val.toFixed(2)).toLocaleString('vi-VN') + ')', a.symbol);
+            });
+          }).catch(function () { /* mạng lỗi: lượt sau thử lại */ });
+        });
+      }, Promise.resolve());
+    }).then(function () { studyBusy = false; }, function () { studyBusy = false; });
+  }
+
   // Đợi khung đăng nhập xong (html bỏ auth-checking) rồi mới mở kết nối.
   (function wait(n) {
     if (document.documentElement.classList.contains('auth-checking') && n < 200) { setTimeout(function () { wait(n + 1); }, 150); return; }
@@ -427,7 +472,8 @@
     pollCrypto();
     pollUs(true);
     pollFx();
-    setInterval(function () { sync(); pollCrypto(); pollUs(); pollFx(); }, 60000);
+    setTimeout(pollStudies, 20000);
+    setInterval(function () { sync(); pollCrypto(); pollUs(); pollFx(); pollStudies(); }, 60000);
     window.addEventListener('storage', function (e) { if (e.key === KEY || e.key === CW_KEY) sync(); });
   })(0);
 })();

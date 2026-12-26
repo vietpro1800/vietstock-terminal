@@ -1715,6 +1715,8 @@ window.VST = window.VST || {};
       this._vis = {}; // id hình vẽ → 'intra' | 'day': chỉ hiện ở nhóm khung đó (như "Hiển thị" theo khung của TradingView)
       this._applying = false;
       this._history = { stack: [], index: -1 };
+      // Cảnh báo theo chỉ báo (VST.studyAlerts): kiểm mã + khung đang mở mỗi 15 giây.
+      this._saTimer = typeof setInterval === 'function' && window.VST && VST.studyAlerts ? setInterval(() => this._checkStudyAlerts(), 15000) : 0;
       this._paneH = {}; // uid → chiều cao khung chỉ báo
       this._volOn = false;
       const ap = readJson(AUTO_KEY, {}) || {};
@@ -2173,6 +2175,7 @@ window.VST = window.VST || {};
       this._dead = true;
       VIEWS.delete(this);
       clearTimeout(this._auto.timer);
+      if (this._saTimer) clearInterval(this._saTimer);
       this._stopAutoAnim();
       if (this._replay) clearInterval(this._replay.timer);
       if (this._ro) this._ro.disconnect();
@@ -2768,6 +2771,7 @@ window.VST = window.VST || {};
       }
       const firstLine = !x.on && S.get(x.id).plots.find((pl) => pl.type === 'line' || pl.type === 'bar');
       if (firstLine) items.push({ label: 'Thêm chỉ báo trên ' + name + '…', run: () => this.openStudyPicker({ uid: x.uid, key: firstLine.key }) });
+      if (window.VST && VST.studyAlerts && !x.on && this._alertPlots(x).length) items.push({ label: 'Đặt cảnh báo trên ' + name + '…', run: () => this.openStudyAlert(x.uid) });
       items.push({ label: 'Xóa ' + name, run: () => this.removeStudy(x.uid) });
       return items;
     }
@@ -3804,6 +3808,111 @@ window.VST = window.VST || {};
       if (!d.open) d.showModal();
       const f = d.querySelector('input[data-i]');
       if (f) { f.focus(); f.select(); }
+    }
+
+    // ---- Cảnh báo theo chỉ báo (như TradingView: "RSI cắt lên 70") ----
+    // Khóa khung đang xem trong VST.config.timeframes.
+    _tfKey() {
+      const tfs = (window.VST && VST.config && VST.config.timeframes) || {};
+      return Object.keys(tfs).find((k) => tfs[k] === this.tf) || (this.tf && this.tf.resolution) || '';
+    }
+    // Thị trường của mã: 'us' cổ phiếu Mỹ, 'w' Forex / hàng hóa / coin, còn lại 'vn' (khung ứng dụng kiểm nền mã 'vn').
+    _marketOf(sym) {
+      const A = window.VST && VST.assets;
+      if (A && A.us && A.us(sym)) return 'us';
+      if (A && A.world && A.world(sym)) return 'w';
+      return 'vn';
+    }
+    // Đường vẽ được của chỉ báo (line / bar), bỏ đường ẩn tên (noTitle).
+    _alertPlots(x) {
+      const sd = S.get(x.id);
+      return sd ? sd.plots.filter((pl) => (pl.type === 'line' || pl.type === 'bar') && !pl.noTitle && /^[a-z0-9_]{1,16}$/i.test(pl.key)) : [];
+    }
+    _studyLast(x, key) {
+      if (!this._raw || !this._raw.length) return NaN;
+      const r = S.compute(x.id, this._raw, x.params);
+      const o = r[r.length - 1];
+      return o && Number.isFinite(o[key]) ? o[key] : NaN;
+    }
+    openStudyAlert(uid) {
+      const SA = window.VST && VST.studyAlerts;
+      const x = this.studies.find((s) => s.uid === uid);
+      if (!SA || !x || !this.symbol || this._dead) return;
+      const plots = this._alertPlots(x);
+      if (!plots.length) return;
+      if (!this._saDlg) {
+        const d = document.createElement('dialog');
+        d.className = 'cs-dialog cs-goto cs-salert';
+        d.setAttribute('aria-labelledby', 'cs-salert-title');
+        document.body.appendChild(d);
+        this._saDlg = d;
+        d.addEventListener('click', (e) => {
+          if (e.target === d || e.target.closest('[data-act="close"]')) { d.close(); return; }
+          const del = e.target.closest('[data-sa-del]');
+          if (del) { SA.save(SA.load().filter((a) => a.id !== del.dataset.saDel)); this.openStudyAlert(d.dataset.uid); }
+        });
+        d.addEventListener('change', (e) => {
+          if (!e.target.matches('select[name="plot"]')) return;
+          const cur = this.studies.find((s) => s.uid === d.dataset.uid), v = cur && this._studyLast(cur, e.target.value);
+          const inp = d.querySelector('input[name="value"]');
+          if (inp && Number.isFinite(v)) inp.value = String(+v.toFixed(2)).replace('.', ',');
+        });
+        d.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const cur = this.studies.find((s) => s.uid === d.dataset.uid);
+          if (!cur) { d.close(); return; }
+          const f = d.querySelector('form');
+          const v = parseFloat(String(f.elements.value.value).trim().replace(/\s/g, '').replace(',', '.'));
+          const msg = d.querySelector('.cs-goto-msg');
+          if (!Number.isFinite(v)) { msg.textContent = 'Nhập một con số.'; return; }
+          if (SA.load().filter((a) => !a.firedAt).length >= SA.MAX) { msg.textContent = 'Đã đủ ' + SA.MAX + ' cảnh báo đang chờ. Xóa bớt rồi thêm.'; return; }
+          const all = this._alertPlots(cur), pl = all.find((q) => q.key === f.elements.plot.value);
+          const nm = S.label(cur) + (all.length > 1 && pl ? ' · ' + (pl.title || pl.key) : '');
+          const PA = VST.priceAlerts, uv = f.elements.until && f.elements.until.value, until = uv && PA ? PA.untilAfter(+uv) : 0;
+          const a = SA.clean({ symbol: this.symbol, market: this._marketOf(this.symbol), tf: this._tfKey(), study: cur.id, params: cur.params,
+            plot: f.elements.plot.value, op: f.elements.op.value, value: v, label: nm, created: Date.now(), until: until });
+          if (!a) { msg.textContent = 'Chưa đặt được cảnh báo này.'; return; }
+          SA.save([a].concat(SA.load()));
+          this._saMsg = 'Đã đặt: ' + SA.describe(a, this.tf && this.tf.label) + '.';
+          this.openStudyAlert(cur.uid);
+        });
+      }
+      const d = this._saDlg, PA = VST.priceAlerts, tfs = (VST.config && VST.config.timeframes) || {};
+      d.dataset.uid = uid;
+      const mine = SA.load().filter((a) => a.symbol === this.symbol);
+      const last = this._studyLast(x, plots[0].key);
+      const note = this._saMsg || '';
+      this._saMsg = '';
+      d.innerHTML = '<form method="dialog" class="cs-goto-form">' +
+        '<div class="cs-head"><h3 id="cs-salert-title">Cảnh báo trên chỉ báo<small>' + esc(this.symbol + ' · ' + S.label(x) + ' · ' + (this.tf ? this.tf.label : '')) + '</small></h3><button type="button" class="cs-x" data-act="close" aria-label="Đóng">' + icon(ICON.close) + '</button></div>' +
+        (plots.length > 1 ? '<label class="cs-goto-row"><span>Đường</span><select name="plot">' + plots.map((pl) => '<option value="' + esc(pl.key) + '">' + esc(pl.title || pl.key) + '</option>').join('') + '</select></label>' : '<input type="hidden" name="plot" value="' + esc(plots[0].key) + '">') +
+        '<label class="cs-goto-row"><span>Điều kiện</span><select name="op">' + SA.OPS.map((o) => '<option value="' + o.id + '">' + esc(o.label) + '</option>').join('') + '</select></label>' +
+        '<label class="cs-goto-row"><span>Mức</span><input type="text" inputmode="decimal" name="value" value="' + (Number.isFinite(last) ? String(+last.toFixed(2)).replace('.', ',') : '') + '"></label>' +
+        (PA && PA.untilSelect ? '<label class="cs-goto-row"><span>Hết hạn</span>' + PA.untilSelect('').replace('<select ', '<select name="until" ') + '</label>' : '') +
+        '<p class="cs-salert-note">Kiểm theo nến ' + esc(this.tf ? this.tf.label : '') + ' đang chạy, báo một lần. ' +
+        (this._marketOf(this.symbol) === 'vn' ? 'Mã Chứng Khoán Việt Nam được kiểm cả khi đang ở trang khác (mỗi phút).' : 'Mã này chỉ được kiểm khi đang mở Đồ thị kỹ thuật.') + '</p>' +
+        (mine.length ? '<ul class="cs-salert-list">' + mine.map((a) => '<li class="' + (a.firedAt ? 'is-fired' : '') + '"><span>' + esc(SA.describe(a, (tfs[a.tf] || {}).label)) + (a.firedAt ? ' · đã báo' : '') + '</span><button type="button" data-sa-del="' + esc(a.id) + '" aria-label="Xóa cảnh báo">' + icon(ICON.close) + '</button></li>').join('') + '</ul>' : '') +
+        '<p class="cs-goto-msg" role="status">' + esc(note) + '</p>' +
+        '<div class="cs-foot"><button type="button" data-act="close">Đóng</button><button type="submit" class="cs-primary">Đặt cảnh báo</button></div></form>';
+      if (!d.open) d.showModal();
+    }
+    // Kiểm cảnh báo đang chờ của mã + khung đang mở trên nến đang có (gọi mỗi 15 giây).
+    _checkStudyAlerts() {
+      const SA = window.VST && VST.studyAlerts;
+      if (!SA || this._dead || !this.symbol || !this._raw || this._raw.length < 2 || this._replay) return [];
+      const fired = [];
+      SA.pendingFor(SA.load(), this.symbol, this._tfKey()).forEach((a) => {
+        let r;
+        try { r = SA.evaluate(a, this._raw, S); } catch (e) { return; }
+        if (!r.fire || !SA.markFired(a.id, r.val)) return;
+        const text = 'Cảnh báo: ' + SA.describe(a, this.tf && this.tf.label) + ' (hiện ' + (+r.val.toFixed(2)).toLocaleString('vi-VN') + ')';
+        fired.push(text);
+        let shell = null;
+        try { shell = window.parent && window.parent !== window && window.parent.VST && window.parent.VST.shellAlerts; } catch (e) { shell = null; }
+        if (shell && shell.notify) shell.notify(text, a.market === 'vn' ? a.symbol : null);
+        else if (VST.shell && VST.shell.toast) VST.shell.toast(text);
+      });
+      return fired;
     }
 
     // Đi tới ngày (như "Go to" Alt+G của TradingView): chọn ngày (khung phút / giờ: ngày và giờ) → cuộn để nến đó nằm giữa vùng nến.
