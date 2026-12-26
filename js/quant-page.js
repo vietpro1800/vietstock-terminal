@@ -251,6 +251,7 @@ VST.auth.guard().then(function (ctx) {
     $('qt-sell-fee').value = pctOf(prefs.sellFee, MK ? defFee : bt.DEFAULT_COSTS.sellFee);
     if ($('qt-sell-tax')) $('qt-sell-tax').value = pctOf(prefs.sellTax, bt.DEFAULT_COSTS.sellTax);
     $('qt-universe').addEventListener('change', toggleUniverse);
+    if (MK) { renderFact(); $('qt-universe').addEventListener('change', renderFact); $('qt-symbol').addEventListener('change', renderFact); }
     toggleUniverse();
     segInit('qt-period', 'period', state.period, function (v) { state.period = v; });
     setMode(state.mode, true);
@@ -475,8 +476,30 @@ VST.auth.guard().then(function (ctx) {
     });
   }
 
-  // Kết quả soát trên giá thật (js/strategy-facts.js), chỉ có cho chứng khoán VN.
-  function factOf(id) { return !MK && VST.strategyFacts ? VST.strategyFacts.get(id) : null; }
+  // Kết quả soát trên giá thật: chứng khoán VN ở js/strategy-facts.js, ba thị trường kia ở js/world-facts.js (Forex & Vàng: chọn riêng mã vàng thì lấy số của vàng).
+  function factKind() {
+    if (!MK || !VST.worldFacts) return null;
+    return VST.worldFacts.kindOf(MK.id, $('qt-universe').value === 'symbol' ? $('qt-symbol').value : '');
+  }
+  function factOf(id) {
+    if (MK) return VST.worldFacts ? VST.worldFacts.get(factKind(), id) : null;
+    return VST.strategyFacts ? VST.strategyFacts.get(id) : null;
+  }
+  function factText(id) { const f = factOf(id); return !f ? '' : MK ? f.text : VST.strategyFacts.text(id); }
+  function renderFact() {
+    const fe = $('qt-strategy-fact'), id = $('qt-strategy').value; if (!fe) return;
+    const fact = factOf(id), kind = factKind(), head = fact ? '<b class="' + fact.cls + '">' + esc(fact.label) + '.</b> ' + esc(fact.desc) + ' ' : '';
+    fe.hidden = !fact && !kind;
+    if (MK) {
+      const note = kind && VST.worldFacts.DEFS[kind].note + ' (' + VST.worldFacts.date + ')';
+      if (kind) fe.innerHTML = (fact ? head + fact.rows.map((r) => '<br><b>' + esc(r[0]) + ':</b> ' + esc(r[1]) + '.').join('') : '<b class="dim">Chưa đo được</b> chiến lược này trên giá thật.') +
+        '<br><span class="dim">' + esc(note) + '</span>';
+      return;
+    }
+    if (fact) fe.innerHTML = head + esc(factText(id)) +
+      (function (x) { return x ? '<br><b class="' + x.cls + '">Thêm điểm của mã:</b> ' + esc(x.text) : ''; })(VST.strategyFacts.scored(id)) +
+      ' <span class="dim">Đo trên giá thật của mọi mã đủ thanh khoản với tham số mặc định, đã trừ phí thuế (' + VST.strategyFacts.date + ').</span>';
+  }
   // Nhãn theo luật điểm khi bật Lọc theo điểm (nhãn thường đo với luật bán riêng của chiến lược).
   function scoredTag(id) {
     const x = VST.strategyFacts && VST.strategyFacts.scored(id);
@@ -484,7 +507,7 @@ VST.auth.guard().then(function (ctx) {
   }
   function factTag(id) {
     const f = factOf(id);
-    return f ? ' <span class="dly-tag qt-fact" title="' + esc(f.desc + ' ' + VST.strategyFacts.text(id)) + '"><span class="' + f.cls + '">' + esc(f.label) + '</span></span>' : '';
+    return f ? ' <span class="dly-tag qt-fact" title="' + esc(f.desc + ' ' + factText(id)) + '"><span class="' + f.cls + '">' + esc(f.label) + '</span></span>' : '';
   }
 
   function renderParams() {
@@ -493,13 +516,7 @@ VST.auth.guard().then(function (ctx) {
     if (!st) return;
     const saved = state.params[id] || {};
     $('qt-strategy-desc').textContent = st.desc;
-    const fe = $('qt-strategy-fact'), fact = factOf(id);
-    if (fe) {
-      fe.hidden = !fact;
-      if (fact) fe.innerHTML = '<b class="' + fact.cls + '">' + esc(fact.label) + '.</b> ' + esc(fact.desc) + ' ' + esc(VST.strategyFacts.text(id)) +
-        (function (x) { return x ? '<br><b class="' + x.cls + '">Thêm điểm của mã:</b> ' + esc(x.text) : ''; })(VST.strategyFacts.scored(id)) +
-        ' <span class="dim">Đo trên giá thật của mọi mã đủ thanh khoản với tham số mặc định, đã trừ phí thuế (' + VST.strategyFacts.date + ').</span>';
-    }
+    renderFact();
     $('qt-params').innerHTML = st.params.map(function (p) {
       const v = saved[p.key] != null ? saved[p.key] : p.def;
       const input = p.options
@@ -1254,7 +1271,8 @@ VST.auth.guard().then(function (ctx) {
       '. Kết hợp nhiều chiến lược thường giảm sụt giảm so với dùng một chiến lược. ' : '';
     const rn = conf.byScore ? { cls: conf.universe === 'all' ? 'up' : 'ref', head: 'Đang dùng luật điểm: mua mã từ 80 điểm' + (conf.byScore === 2 ? ', bỏ mã nên để sau' : '') + ', bán khi điểm dưới 70 hoặc lỗ ' + fmtNum(conf.stopLoss, 0) + '%.',
       text: conf.universe === 'all' ? 'Đây là phạm vi hợp nhất với luật này.' : 'Phạm vi hẹp có ít mã đạt 80 điểm nên tiền hay nằm chờ, so với VN-Index dễ thua; luật này được đo trên Toàn thị trường.' }
-      : !MK && VST.strategyFacts && VST.strategyFacts.rankNote(conf.universe);
+      : MK ? (function (k) { return k && { cls: 'ref', head: VST.worldFacts.DEFS[k].head, text: 'Thứ hạng dưới đây là quá khứ của các mã đang chọn, nên xem kèm nhãn đo lại cạnh tên chiến lược.' }; })(factKind())
+        : VST.strategyFacts && VST.strategyFacts.rankNote(conf.universe);
     if (rn) sum = '<b class="' + rn.cls + '">' + esc(rn.head) + '</b> ' + esc(rn.text) + '<br>' + sum;
     $('qt-rank-sum').innerHTML = sum + comboHtml + '<br><span class="dim">' + esc(notes.join(' ')) + '</span>';
     const factOk = (r) => { const f = factOf(r.id); return !!f && (f.verdict === 'edge' || f.verdict === 'unsure'); };

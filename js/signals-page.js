@@ -119,6 +119,8 @@ VST.auth.guard().then(function (ctx) {
   // ---------- Điều khiển ----------
 
   function factOf(id) { return !MK && VST.strategyFacts ? VST.strategyFacts.get(id) : null; }
+  // Ba thị trường kia: kết quả đo ở js/world-facts.js.
+  function worldFact(id) { return MK && VST.worldFacts ? VST.worldFacts.get(VST.worldFacts.kindOf(MK.id), id) : null; }
 
   function buildControls() {
     // Các chiến lược gom theo nhóm A–G (mỗi nhóm một khối thu gọn, mở sẵn nhóm có chiến lược đang bật).
@@ -142,6 +144,7 @@ VST.auth.guard().then(function (ctx) {
         '<label class="sg-strat-head"><input type="checkbox" data-on="' + id + '"' + (s.on ? ' checked' : '') + (st.intraday ? ' disabled' : '') + '>' +
           '<span><b>' + st.no + '. ' + esc(st.name) + '</b><small class="dim">' + esc(st.desc) + '</small>' +
           (factOf(id) ? '<small class="sg-stk" title="' + esc(VST.strategyFacts.text(id)) + '"><b class="' + factOf(id).cls + '">' + esc(factOf(id).label) + '</b> <span class="dim">khi đo từ 2014, 2022–2026 so mức chung ' + fmtPct(factOf(id).b.ex / 100, true) + ' mỗi lệnh</span></small>' : '') +
+          (function (f) { return f ? '<small title="' + esc(f.desc + ' ' + f.text) + '"><b class="' + f.cls + '">' + esc(f.label) + '</b> <span class="dim">khi đo lại, ' + esc(f.brief) + '</span></small>' : ''; })(worldFact(id)) +
           (factOf(id) && VST.strategyFacts.scored(id) ? '<small class="dim sg-stk" title="' + esc(VST.strategyFacts.scored(id).text) + '">Chỉ mã từ 80 điểm, bán theo điểm: từ 2022 <b class="' + VST.strategyFacts.scored(id).cls + '">' + fmtPct(VST.strategyFacts.scored(id).late / 100, true) + '</b> mỗi năm</small>' : '') +
           (function (x) { return x ? '<small class="' + (st.derivativeOnly ? '' : 'sg-deriv') + '"><b class="' + x.cls + '">Trên VN30F1M</b> <span class="dim">' + esc(x.text) + '</span></small>' : ''; })(!MK && VST.strategyFacts ? VST.strategyFacts.deriv(id, false) : null) +
           (note ? '<small class="sg-strat-note">' + esc(note) + '</small>' : '') + '</span></label>' +
