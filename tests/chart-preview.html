@@ -11,7 +11,7 @@
 </head>
 <body class="dash fa">
   <!-- Trang thử biểu đồ kỹ thuật bằng NẾN GIẢ LẬP (không đăng nhập, không gọi mạng lấy giá): kéo trục, thu phóng, vẽ, chỉ báo.
-       Mở: tests/chart-preview.html[?n=2] (n = số ô). Kiểm thử tự động bằng trình duyệt thật dùng window.__views. -->
+       Mở: tests/chart-preview.html[?n=2][&tf=5] (n = số ô, tf = khung phút). Kiểm thử tự động bằng trình duyệt thật dùng window.__views. -->
   <main class="fa-layout">
     <section class="fa-main panel">
       <div class="fa-body">
@@ -31,14 +31,19 @@
       const grid = document.getElementById('chart-grid');
       grid.dataset.layout = n;
       // Nến ngày giả lập, cố định theo hạt giống để mọi lần mở giống nhau.
+      // ?tf=5 (hoặc 1, 15, 30, 60): nến phút giả lập kết thúc ở nến đang chạy (để thử đồng hồ đếm ngược đóng nến).
+      const tfKey = new URLSearchParams(location.search).get('tf') || 'D';
+      const tf = (VST.config.timeframes || {})[tfKey] || { key: 'D', resolution: 'D' };
+      const step = /^\d+$/.test(tfKey) ? +tfKey * 60 : 86400;
       function bars(seed) {
         let s = seed, p = 25 + seed;
         const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
-        const out = [], t0 = Date.UTC(2025, 0, 2) / 1000;
+        const now = Math.floor(Date.now() / 1000), out = [];
+        const t0 = step < 86400 ? Math.floor(now / step) * step - 399 * step : Date.UTC(2025, 0, 2) / 1000;
         for (let i = 0; i < 400; i++) {
           const o = p;
           p = Math.max(3, p * (1 + (rnd() - 0.48) * 0.05));
-          out.push({ time: t0 + i * 86400, open: o, close: p, high: Math.max(o, p) * (1 + rnd() * 0.02), low: Math.min(o, p) * (1 - rnd() * 0.02), volume: Math.round(1e6 * (0.5 + rnd())) });
+          out.push({ time: t0 + i * step, open: o, close: p, high: Math.max(o, p) * (1 + rnd() * 0.02), low: Math.min(o, p) * (1 - rnd() * 0.02), volume: Math.round(1e6 * (0.5 + rnd())) });
         }
         return out;
       }
@@ -55,7 +60,7 @@
         document.getElementById('draw-tools').appendChild(tools);
         const view = new VST.ChartView({ main: el.querySelector('.fa-chart-main'), legend: el.querySelector('.fa-legend'), tools: tools }, { valueMarks: true });
         view.setIndicators({ ma20: true, ma50: true, vol: true, rsi: true });
-        view.setData('MAU' + (i + 1), bars(i + 1), (VST.config.timeframes || {}).D || { key: 'D' });
+        view.setData('MAU' + (i + 1), bars(i + 1), tf);
         window.__views.push(view);
       }
     })();
