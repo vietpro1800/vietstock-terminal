@@ -172,5 +172,27 @@ test('parseSpread / combineSpread: tỉ số và chênh lệch hai mã theo cùn
   eq(r[0].high >= Math.max(r[0].open, r[0].close), true);
   eq(T.combineSpread(A, B, '-')[1].close, 6);
 });
+
+test('customTf / groupBars: khung tùy chỉnh 2 giờ, 3 ngày gộp từ khung gốc', function () {
+  const tfs = { '1': { resolution: '1', days: 3, intraday: true }, '5': { resolution: '5', days: 10, intraday: true }, '15': { resolution: '15', days: 20, intraday: true },
+    '30': { resolution: '30', days: 45, intraday: true }, '60': { resolution: '60', days: 90, intraday: true }, D: { resolution: 'D', days: 1095 }, W: { resolution: 'D', days: 3650, aggregate: 'week' }, M: { resolution: 'D', days: 7300, aggregate: 'month' } };
+  const h2 = T.customTf('120', tfs);
+  eq(h2.resolution, '60'); eq(h2.mult, 2); eq(h2.label, '2 giờ');
+  eq(T.customTf('45', tfs).resolution, '15');
+  eq(T.customTf('7', tfs).resolution, '1');
+  eq(T.customTf('60', tfs), null); // trùng khung gốc thì không phải khung tùy chỉnh
+  eq(T.customTf('3D', tfs).mult, 3);
+  eq(T.customTf('3M', tfs).aggregate, 'month');
+  eq(T.customTf('1D', tfs), null);
+  eq(T.periodOf(h2).span + T.periodOf(h2).type, '2hour');
+  // Nến 1 giờ 9h, 10h, 11h, 13h, 14h (giờ VN) của một ngày → khối 2 giờ từ 0h: 8–10 (9h), 10–12 (10h, 11h), 12–14 (13h), 14–16 (14h).
+  const d0 = Date.UTC(2026, 11, 24) / 1000 - 7 * 3600; // 0h giờ VN
+  const bars = [9, 10, 11, 13, 14].map((h, i) => ({ time: d0 + h * 3600, open: 10 + i, high: 11 + i, low: 9 + i, close: 10.5 + i, volume: 100 }));
+  const g = T.groupBars(bars, h2);
+  eq(g.length, 4); eq(g[1].open, 11); eq(g[1].close, 12.5); eq(g[1].high, 13); eq(g[1].volume, 200);
+  const days = [1, 2, 3, 4, 5, 6, 7].map((x) => ({ time: x * 86400, open: x, high: x + 1, low: x - 1, close: x, volume: 1 }));
+  const g3 = T.groupBars(days, T.customTf('3D', tfs));
+  eq(g3.map((x) => x.close).join(','), '1,4,7'); // gom 3 nến tính từ nến cuối ngược về
+});
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);

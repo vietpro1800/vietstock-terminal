@@ -1120,10 +1120,12 @@ window.VST = window.VST || {};
   }
 
   function periodOf(tf) {
-    if (tf.aggregate === 'week') return { type: 'week', span: 1 };
-    if (tf.aggregate === 'month') return { type: 'month', span: 1 };
+    const k = tf.mult > 1 ? tf.mult : 1; // khung tùy chỉnh (2 giờ, 3 ngày, 3 tháng…): gộp k nến của khung gốc
+    if (tf.aggregate === 'week') return { type: 'week', span: k };
+    if (tf.aggregate === 'month') return { type: 'month', span: k };
     const r = tf.resolution;
-    if (r === 'D') return { type: 'day', span: 1 };
+    if (r === 'D') return { type: 'day', span: k };
+    if (k > 1) { const mm = (parseInt(r, 10) || 1) * k; return mm % 60 === 0 ? { type: 'hour', span: mm / 60 } : { type: 'minute', span: mm }; }
     if (r === 'W') return { type: 'week', span: 1 };
     if (r === 'M') return { type: 'month', span: 1 };
     const m = parseInt(r, 10) || 1;
@@ -1220,6 +1222,57 @@ window.VST = window.VST || {};
       else { if (c < last.close) add(d, last.close, c); else if (c > hi) add(d, last.open, c); }
     }
     return out.length ? out : [{ timestamp: data[data.length - 1].timestamp, open: prev, close: prev, high: prev, low: prev, volume: 0 }];
+  }
+
+  // ---------- Khung thời gian tùy chỉnh (như TradingView: gõ 2h, 45, 3d, 2w, 3M) ----------
+  // Khóa: số phút ("45", "120", "240") hoặc "<n>D" / "<n>W" / "<n>M" (n ≥ 2). Trả khung { label, short, resolution, days, mult, … }
+  // dựa trên khung gốc có sẵn trong tfs (cfg.timeframes), hoặc null. Hàm thuần.
+  function customTf(key, tfs) {
+    key = String(key || '');
+    if (tfs[key] && !tfs[key].custom) return null; // khung có sẵn
+    let m = /^(\d{1,4})$/.exec(key);
+    if (m) {
+      const n = +m[1];
+      if (n < 2 || n > 1440) return null;
+      const base = ['240', '60', '30', '15', '5', '1'].find((b) => tfs[b] && tfs[b].intraday && n % +b === 0 && n !== +b);
+      if (!base) return null;
+      const b = tfs[base], k = n / +base;
+      const label = n % 60 === 0 ? n / 60 + ' giờ' : n + ' phút', short = n % 60 === 0 ? n / 60 + 'G' : n + 'p';
+      return { label: label, short: short, resolution: b.resolution, days: Math.round(b.days * Math.min(k, 4)), intraday: true, mult: k, custom: true };
+    }
+    m = /^(\d{1,3})([DWM])$/.exec(key);
+    if (!m || +m[1] < 2) return null;
+    const n = +m[1], u = m[2], b = tfs[u];
+    if (!b || n > (u === 'D' ? 30 : u === 'W' ? 26 : 12)) return null;
+    const name = { D: 'ngày', W: 'tuần', M: 'tháng' }[u];
+    return Object.assign({}, b, { label: n + ' ' + name, short: n + (u === 'D' ? 'N' : u === 'W' ? 'T' : 'Th'), days: Math.round(b.days * Math.min(n, 3)), mult: n, custom: true });
+  }
+  // Gộp nến theo khung tùy chỉnh: khung phút / giờ gom theo khối k × độ dài nến gốc tính từ 0 giờ (giờ Việt Nam) trong cùng ngày;
+  // ngày / tuần / tháng gom mỗi k nến liền nhau tính từ nến cuối ngược về. bars: [{ time (giây), open, high, low, close, volume }].
+  function groupBars(bars, tf) {
+    const k = tf && tf.mult > 1 ? tf.mult : 1;
+    if (k === 1 || !bars || !bars.length) return bars || [];
+    const out = [];
+    const push = (g) => {
+      if (!g.length) return;
+      out.push({ time: g[0].time, open: g[0].open, close: g[g.length - 1].close, high: Math.max.apply(null, g.map((x) => x.high)),
+        low: Math.min.apply(null, g.map((x) => x.low)), volume: g.reduce((t, x) => t + (x.volume || 0), 0) });
+    };
+    if (tf.intraday) {
+      const span = (parseInt(tf.resolution, 10) || 1) * k * 60;
+      let key = null, g = [];
+      bars.forEach((b) => {
+        const local = b.time + 7 * 3600, day = Math.floor(local / 86400), kk = day + ':' + Math.floor((local - day * 86400) / span);
+        if (kk !== key) { push(g); g = []; key = kk; }
+        g.push(b);
+      });
+      push(g);
+      return out;
+    }
+    const first = bars.length % k;
+    if (first) push(bars.slice(0, first));
+    for (let i = first; i < bars.length; i += k) push(bars.slice(i, i + k));
+    return out;
   }
 
   // ---------- Biểu đồ chênh lệch / tỉ số hai mã (gõ "VCB/BID", "HPG-HSG" như TradingView) ----------
@@ -5211,7 +5264,7 @@ window.VST = window.VST || {};
   }
 
   VST.chartTools = {
-    GROUPS: GROUPS, TOOLS: TOOLS, cleanDrawing: cleanDrawing, heikinAshi: heikinAshi, renkoOf: renkoOf, lineBreakOf: lineBreakOf, parseSpread: parseSpread, combineSpread: combineSpread, periodOf: periodOf,
+    GROUPS: GROUPS, TOOLS: TOOLS, cleanDrawing: cleanDrawing, heikinAshi: heikinAshi, renkoOf: renkoOf, lineBreakOf: lineBreakOf, parseSpread: parseSpread, combineSpread: combineSpread, customTf: customTf, groupBars: groupBars, periodOf: periodOf,
     volRange: volRange, yZoomFactor: yZoomFactor, paneHeightFor: paneHeightFor, patchYZoom: patchYZoom,
     autoSig: autoSig, clipStroke: clipStroke, drawingRows: drawingRows, AUTO_STROKE: AUTO_STROKE, replayStart: replayStart, compareSeries: compareSeries, patternShapes: patternShapes,
   };

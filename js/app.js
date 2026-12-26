@@ -70,6 +70,21 @@ VST.auth.guard().then(function (ctx) {
     return whole;
   };
   const okSymbol = (s) => SYMBOL_RE.test(s || '') || !!spreadOf(s);
+  // Khung tùy chỉnh (2 giờ, 45 phút, 3 ngày, 3 tháng…): thêm vào cfg.timeframes khi gặp lần đầu (gõ khung, prefs đã lưu, ô khác đồng bộ).
+  const ensureTf = (k) => {
+    if (!k) return false;
+    if (cfg.timeframes[k]) return true;
+    const t = VST.chartTools && VST.chartTools.customTf ? VST.chartTools.customTf(k, cfg.timeframes) : null;
+    if (!t) return false;
+    cfg.timeframes[k] = t;
+    const more = document.getElementById('tf-more');
+    if (more && !Array.prototype.some.call(more.options, (o) => o.value === k)) {
+      const o = document.createElement('option');
+      o.value = k; o.textContent = t.label;
+      more.appendChild(o);
+    }
+    return true;
+  };
   // Mã hiển thị: cổ phiếu Mỹ trùng mã VN lưu nội bộ khác (CATUS = CAT, BRKB = BRK.B), hiện lại mã gốc.
   const shown = (s) => (VST.assets && VST.assets.display ? VST.assets.display(s) : s);
   // Hợp đồng tương lai VN30 (dữ liệu nến VNDirect như cổ phiếu, giá theo điểm; không có sổ lệnh SSI theo mã này).
@@ -90,7 +105,7 @@ VST.auth.guard().then(function (ctx) {
     c = c || {};
     return {
       symbol: canonical(okSymbol(c.symbol) ? c.symbol : cfg.defaultSymbol),
-      tfKey: cfg.timeframes[c.tfKey] ? c.tfKey : cfg.defaultTimeframe,
+      tfKey: ensureTf(c.tfKey) ? c.tfKey : cfg.defaultTimeframe,
       range: RANGES.some((r) => r.key === c.range) ? c.range : null,
       // Chỉ báo đang dùng (danh sách instance của js/chart-studies.js). null = dùng chỉ báo mặc định.
       studies: Array.isArray(c.studies) ? VST.chartStudies.normalizeList(c.studies) : null,
@@ -245,10 +260,11 @@ VST.auth.guard().then(function (ctx) {
     let k = null;
     if (!u || u === 'p' || u === 'P') k = String(n);
     else if (/^[hHgG]$/.test(u)) k = String(n * 60);
-    else if (/^[dDnN]$/.test(u)) k = n === 1 ? 'D' : null;
-    else if (/^[wWtT]$/.test(u)) k = n === 1 ? 'W' : null;
-    else if (u === 'M') k = n === 1 ? 'M' : null;
-    return k && tfs[k] ? k : null;
+    else if (/^[dDnN]$/.test(u)) k = n === 1 ? 'D' : n + 'D';
+    else if (/^[wWtT]$/.test(u)) k = n === 1 ? 'W' : n + 'W';
+    else if (u === 'M') k = n === 1 ? 'M' : n + 'M';
+    // Khung chưa có sẵn: khung tùy chỉnh gộp từ khung gốc (2h, 45, 3d…), như TradingView.
+    return k && (tfs[k] || (VST.chartTools && VST.chartTools.customTf && VST.chartTools.customTf(k, tfs))) ? k : null;
   }
 
   // Gõ chữ số khi đang xem biểu đồ: hộp nhỏ "Đổi khung thời gian", Enter để áp dụng, Esc để đóng (như TradingView).
@@ -267,7 +283,7 @@ VST.auth.guard().then(function (ctx) {
         return;
       }
       const k = parseTypedTf(v, cfg.timeframes);
-      hint.textContent = k ? cfg.timeframes[k].label : k === null ? 'Không có khung này' : 'Ví dụ: 5, 15, 1h, 1d, 1w, 1M';
+      hint.textContent = k ? (cfg.timeframes[k] || VST.chartTools.customTf(k, cfg.timeframes)).label + (cfg.timeframes[k] && !cfg.timeframes[k].custom ? '' : ' (khung tùy chỉnh)') : k === null ? 'Không có khung này' : 'Ví dụ: 5, 45, 2h, 1d, 3d, 1w, 3M';
       hint.classList.toggle('bad', k === null);
     };
     const open = function (ch) {
@@ -472,7 +488,7 @@ VST.auth.guard().then(function (ctx) {
       tfOther.map((k) => '<option value="' + k + '">' + esc(cfg.timeframes[k].label) + '</option>').join('');
     const setTf = function (k) {
       const c = cur();
-      if (!k || !cfg.timeframes[k] || k === c.tfKey) return;
+      if (!k || !ensureTf(k) || k === c.tfKey) return;
       c.tfKey = k;
       c.range = null;
       savePrefs();
@@ -986,7 +1002,7 @@ VST.auth.guard().then(function (ctx) {
       const rg = RANGES.find((x) => x.key === c.range);
       if (!keepView && rg && rg.tf === c.tfKey) r.view.setVisibleDays(rangeDays(rg));
       // Nến ngày cho sổ lệnh hiện giá tham khảo khi chưa có dữ liệu realtime.
-      if (tf.resolution === 'D' && !tf.aggregate) {
+      if (tf.resolution === 'D' && !tf.aggregate && !(tf.mult > 1)) {
         r.dailyBars = { symbol: symbol, bars: bars };
         if (symbol === state.sideSymbol) book.setFallback(symbol, bars);
       }
@@ -1003,11 +1019,12 @@ VST.auth.guard().then(function (ctx) {
   // Nến của một mã, hoặc của cặp mã "A/B" (tải cả hai rồi ghép theo cùng thời điểm, js/chart.js combineSpread).
   async function getBars(symbol, tf) {
     const sp = spreadOf(symbol);
-    if (!sp) return source.getHistory(symbol, tf);
+    const group = (b) => (tf.mult > 1 ? VST.chartTools.groupBars(b, tf) : b); // khung tùy chỉnh: gộp nến khung gốc
+    if (!sp) return group(await source.getHistory(symbol, tf));
     const got = await Promise.all([source.getHistory(sp.a, tf), source.getHistory(sp.b, tf)]);
     const bars = VST.chartTools.combineSpread(got[0], got[1], sp.op);
     if (!bars.length) throw new Error('Hai mã ' + sp.a + ' và ' + sp.b + ' không có nến trùng thời điểm ở khung này.');
-    return bars;
+    return group(bars);
   }
 
   // Nến của các mã so sánh (cùng khung với ô), giữ 60 giây để không tải lại mỗi lượt làm mới.
@@ -1025,7 +1042,7 @@ VST.auth.guard().then(function (ctx) {
       const hit = r.cmpCache[key];
       if (hit && now - hit.at < 60000) return hit.item;
       try {
-        const bars = await source.getHistory(sym, tf);
+        const bars = await getBars(sym, tf);
         const item = { symbol: sym, bars: bars, decimals: decOf(sym) };
         r.cmpCache[key] = { at: now, item: item };
         return item;
