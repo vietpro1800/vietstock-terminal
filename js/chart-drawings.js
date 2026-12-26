@@ -1133,6 +1133,16 @@ VST.chartDraw = (function () {
       return [lineFig(seg(c, { x: c.x, y: top }), o, { style: 'solid' }), { type: 'circle', attrs: { x: c.x, y: c.y, r: 3 }, styles: { style: 'fill', color: col } },
         text(c.x, top, textOf(o, 'Mốc'), '#ffffff', { event: true, bg: tint(col, 'dd'), align: 'center', baseline: 'bottom', pad: 6, weight: '600' })];
     }),
+    markerOverlay('vstPin', function (c, o) {
+      // Ghim (như "Pin" của TradingView): đầu ghim tròn có kim, chữ (nếu có) trong bong bóng phía trên.
+      const col = colorOf(o), r = 7, cy = c.y - 16;
+      const figs = [{ type: 'polygon', attrs: { coordinates: [{ x: c.x, y: c.y }, { x: c.x - r * 0.8, y: cy + r * 0.4 }, { x: c.x + r * 0.8, y: cy + r * 0.4 }] }, styles: { style: 'fill', color: col } },
+        { type: 'circle', attrs: { x: c.x, y: cy, r: r }, styles: { style: 'fill', color: col } },
+        { type: 'circle', attrs: { x: c.x, y: cy, r: 2.5 }, styles: { style: 'fill', color: '#ffffff' } }];
+      const t = textOf(o, '');
+      if (t) figs.push(text(c.x, cy - r - 4, t, defaults.text, { event: true, bg: tint(col, '33'), align: 'center', baseline: 'bottom', pad: 6 }));
+      return figs;
+    }),
     markerOverlay('vstEmoji', function (c, o) {
       return [text(c.x, c.y, textOf(o, '⭐'), defaults.text, { event: true, size: 18 + 6 * sizeOf(o), align: 'center', baseline: 'middle', pad: 2 })];
     }),
