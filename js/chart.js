@@ -1888,6 +1888,7 @@ window.VST = window.VST || {};
       this._applyCursor();
       this._applyAxisSide();
       this._applyPriceGap();
+      this._applyPriceRange();
       this._updateLegend(null);
     }
 
@@ -2816,7 +2817,47 @@ window.VST = window.VST || {};
       const n = ['normal', 'logarithm', 'percentage'].indexOf(name) >= 0 ? name : 'normal';
       this._scale = n;
       // Chỉ trục giá (không đụng trục khối lượng cùng khung). Đổi thang tạo lại trục → đặt lại khoảng trống.
-      this.chart.overrideYAxis({ paneId: CANDLE_PANE, id: this._priceAxisId(), name: n, reverse: !!this._reverse, gap: this._priceGap(), position: this._axisSide() });
+      this.chart.overrideYAxis({ paneId: CANDLE_PANE, id: this._priceAxisId(), name: n, reverse: !!this._reverse, gap: this._priceGap(), position: this._axisSide(), createRange: this._rangeFn() });
+    }
+
+    // Khoảng giá của trục giá. Cài đặt › Thang đo › "Chỉ co giãn theo giá" (`scales.priceOnly`, như "Scale price chart only" của TradingView):
+    // chỉ lấy cao / thấp của nến đang xem, bỏ các chỉ báo trên khung giá. Rồi đổi sang thang log / % như thư viện (createRange gốc của từng thang).
+    _rangeFn() {
+      if (this._rangeCb) return this._rangeCb;
+      this._rangeCb = (pr) => {
+        let d = pr.defaultRange;
+        if (this._look && this._look.scales && this._look.scales.priceOnly) {
+          const list = pr.chart.getDataList(), vr = pr.chart.getVisibleRange();
+          let lo = Infinity, hi = -Infinity;
+          for (let i = Math.max(0, Math.floor(vr.from)); i < Math.min(list.length, Math.ceil(vr.to)); i++) {
+            const k = list[i];
+            if (k && isFinite(k.low) && isFinite(k.high)) { lo = Math.min(lo, k.low); hi = Math.max(hi, k.high); }
+          }
+          if (lo < hi) d = { from: lo, to: hi, range: hi - lo, realFrom: lo, realTo: hi, realRange: hi - lo, displayFrom: lo, displayTo: hi, displayRange: hi - lo };
+        }
+        const sc = this._scale || 'normal';
+        if (sc === 'logarithm') {
+          const lg = (v) => (v < 0 ? -Math.log10(Math.abs(v)) : Math.log10(v));
+          const rf = lg(d.from), rt = lg(d.to);
+          return { from: d.from, to: d.to, range: d.range, realFrom: rf, realTo: rt, realRange: rt - rf, displayFrom: d.from, displayTo: d.to, displayRange: d.range };
+        }
+        if (sc === 'percentage') {
+          const list = pr.chart.getDataList(), k = list[pr.chart.getVisibleRange().from];
+          if (!k) return d;
+          const b = k.close, rf = b === 0 ? 0 : ((d.from - b) / b) * 100, rt = b === 0 ? 0 : ((d.to - b) / b) * 100;
+          return { from: d.from, to: d.to, range: d.range, realFrom: rf, realTo: rt, realRange: rt - rf, displayFrom: rf, displayTo: rt, displayRange: rt - rf };
+        }
+        return d;
+      };
+      return this._rangeCb;
+    }
+    _applyPriceRange() {
+      const id = this._priceAxisId && this._priceAxisId();
+      if (!id || !this.chart || this._dead) return;
+      const on = !!(this._look && this._look.scales && this._look.scales.priceOnly);
+      if (on === this._priceOnlyOn) return;
+      this._priceOnlyOn = on;
+      this.chart.overrideYAxis({ paneId: CANDLE_PANE, id: id, createRange: this._rangeFn() });
     }
 
     // Lề trên / dưới của khung nến (Cài đặt › Thang đo › Lề, như "Lề" của TradingView): 'auto' = mặc định; có KL thì

@@ -168,5 +168,10 @@ test('Nhãn tên mã trên trục giá: mặc định tắt', function () {
   eq(LK.clean({}).scales.symLabel, false);
   eq(LK.clean({ scales: { symLabel: true } }).scales.symLabel, true);
 });
+
+test('Chỉ co giãn theo giá: mặc định tắt', function () {
+  eq(LK.clean({}).scales.priceOnly, false);
+  eq(LK.clean({ scales: { priceOnly: true } }).scales.priceOnly, true);
+});
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);
