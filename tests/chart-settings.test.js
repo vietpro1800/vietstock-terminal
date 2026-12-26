@@ -163,5 +163,10 @@ test('Nút "+" trên trục giá: mặc định bật, tắt được', function
   eq(LK.clean({}).scales.plusBtn, true);
   eq(LK.clean({ scales: { plusBtn: false } }).scales.plusBtn, false);
 });
+
+test('Nhãn tên mã trên trục giá: mặc định tắt', function () {
+  eq(LK.clean({}).scales.symLabel, false);
+  eq(LK.clean({ scales: { symLabel: true } }).scales.symLabel, true);
+});
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);

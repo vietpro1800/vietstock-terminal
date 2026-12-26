@@ -30,7 +30,7 @@
     precision: 'auto',                                 // 'auto' = theo loại tài sản (cổ phiếu 2, tỷ giá 4) hoặc 0–5
     tz: VN_TZ,
     status: { symbol: true, ohlc: true, change: true, vol: true, indName: true, indParams: false, indVals: true },
-    scales: { lastLabel: true, lastLine: true, highLow: true, indMarks: true, rightGap: 12, sessionBreaks: false, prevDayLine: false, countdown: true, axisLeft: false, marginTop: 'auto', marginBottom: 'auto', plusBtn: true }, // sessionBreaks: đường dọc giữa các ngày ở khung phút / giờ; prevDayLine: đường giá tham chiếu (đóng cửa phiên trước)
+    scales: { lastLabel: true, lastLine: true, highLow: true, indMarks: true, rightGap: 12, sessionBreaks: false, prevDayLine: false, countdown: true, axisLeft: false, marginTop: 'auto', marginBottom: 'auto', plusBtn: true, symLabel: false }, // sessionBreaks: đường dọc giữa các ngày ở khung phút / giờ; prevDayLine: đường giá tham chiếu (đóng cửa phiên trước)
     bg: { type: 'solid', c1: null, c2: null },         // solid | gradient (c1 trên → c2 dưới)
     vgrid: { show: true, color: null, style: 'solid' },
     hgrid: { show: true, color: null, style: 'solid' },
@@ -76,6 +76,7 @@
         axisLeft: bool(sc.axisLeft, false),
         marginTop: margin(sc.marginTop), marginBottom: margin(sc.marginBottom),
         plusBtn: bool(sc.plusBtn, true),
+        symLabel: bool(sc.symLabel, false),
       },
       bg: { type: bg.type === 'gradient' ? 'gradient' : 'solid', c1: hexOr(bg.c1), c2: hexOr(bg.c2) },
       vgrid: grid('vgrid'), hgrid: grid('hgrid'),
@@ -235,7 +236,7 @@
       status: sec('Mã') + check('status.symbol', 'Tên mã và khung thời gian') + check('status.ohlc', 'Giá mở, cao, thấp, đóng cửa') +
         check('status.change', 'Thay đổi so với phiên trước') + check('status.vol', 'Khối lượng') +
         sec('Chỉ báo') + check('status.indName', 'Tên chỉ báo') + check('status.indParams', 'Tham số chỉ báo') + check('status.indVals', 'Giá trị chỉ báo'),
-      scales: sec('Nhãn trên trục giá') + check('scales.lastLabel', 'Nhãn giá cuối') + check('scales.lastLine', 'Đường giá cuối') +
+      scales: sec('Nhãn trên trục giá') + check('scales.lastLabel', 'Nhãn giá cuối') + check('scales.symLabel', 'Nhãn tên mã (trên nhãn giá cuối)') + check('scales.lastLine', 'Đường giá cuối') +
         check('scales.highLow', 'Giá cao nhất, thấp nhất trong vùng đang xem') + check('scales.indMarks', 'Giá trị chỉ báo') +
         check('scales.prevDayLine', 'Đường giá tham chiếu: đóng cửa phiên trước (khung phút, giờ)') +
         check('scales.countdown', 'Đếm ngược tới lúc đóng nến (khung phút, giờ)') +
