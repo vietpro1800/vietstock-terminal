@@ -308,6 +308,14 @@
   .cf-kpi { grid-template-columns: repeat(3, minmax(0, 1fr)); } .cf-kpi:not(.cf-kpi4) li:first-child { grid-column: auto; }
   .cf-kpi4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } .cf-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+/* Bảng bấm được (vị thế quỹ, biên độ cặp tiền): vạch hai phía quanh số 0 và vạch so với mức thường. */
+.cf-table.cf-pick tbody tr { cursor: pointer; } .cf-pick tbody tr.on td { background: var(--bg-active); }
+.cf-table .cf-dv { width: 32%; min-width: 130px; text-align: right; }
+.cf-table td.cf-dv > i { display: inline-block; vertical-align: middle; width: calc(100% - 56px); } .cf-table td.cf-dv > span { display: inline-block; width: 52px; text-align: right; }
+.cf-div { position: relative; height: 10px; background: linear-gradient(90deg, transparent calc(50% - 0.5px), var(--border-strong) 50%, transparent calc(50% + 0.5px)); }
+.cf-div u { position: absolute; top: 0; bottom: 0; border-radius: 2px; } .cf-div .upx { background: var(--up); } .cf-div .dn { background: var(--down); }
+.cf-meter { position: relative; height: 8px; border-radius: 4px; background: var(--tint); } .cf-meter u { display: block; height: 100%; border-radius: 4px; background: var(--accent); opacity: 0.6; } .cf-meter u.hot { background: var(--ref); opacity: 1; }
+.cf-meter s { position: absolute; top: -3px; bottom: -3px; width: 1px; background: var(--text-dim); }
 @media (min-width: 768px) { .cr > .cf-tile, .fxp > .cf-tile { grid-column: 1 / -1; } }
 /* Từ 1200px hai khối một hàng, cao cố định, nội dung dài thì cuộn bên trong khối. */
 @media (min-width: 1200px) {
