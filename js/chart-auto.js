@@ -1763,6 +1763,16 @@ VST.chartAuto = (function () {
         }
         return figs;
       },
+      // extendData.axis: nhãn giá trên trục giá cùng màu đường (đường cảnh báo giá, như TradingView).
+      createYAxisFigures: function (p) {
+        const e = ext(p.overlay), pt = p.overlay.points[0], c = p.coordinates[0];
+        if (!e.axis || !pt || !c || !Number.isFinite(pt.value) || !Number.isFinite(c.y)) return [];
+        const sym = p.chart.getSymbol && p.chart.getSymbol();
+        const d = sym && Number.isFinite(sym.pricePrecision) ? sym.pricePrecision : 2;
+        return [{ type: 'text', ignoreEvent: true, attrs: { x: 0, y: c.y, text: pt.value.toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d }), align: 'left', baseline: 'middle' },
+          styles: { style: 'fill', color: '#111111', size: 11, family: 'Helvetica Neue', weight: 'normal', backgroundColor: e.color || '#f0b90b',
+            paddingLeft: 4, paddingRight: 4, paddingTop: 3, paddingBottom: 3, borderRadius: 2, borderSize: 0, borderColor: 'transparent' } }];
+      },
     }),
     // Vùng giá: điểm 1 = (thời điểm đầu, cạnh trên), điểm 2 = (thời điểm cuối, cạnh dưới). extendData: { color, text, toEdge, alpha, border, edge }
     Object.assign({}, base, {
