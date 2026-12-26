@@ -88,6 +88,8 @@ VST.auth.guard().then(function (ctx) {
   const layout = [1, 2, 3, 4].indexOf(+prefs.layout) >= 0 ? +prefs.layout : 1;
   const state = {
     layout: layout,
+    // Chia nhiều ô: "Cùng mã" (như Sync symbol của TradingView) đổi mã một ô thì mọi ô đổi theo, mỗi ô giữ khung thời gian riêng.
+    syncSym: !!prefs.syncSym,
     cells: savedCells,
     active: Math.max(0, Math.min(layout - 1, +prefs.active || 0)),
     recent: Array.isArray(prefs.recent) ? prefs.recent.filter((s) => SYMBOL_RE.test(s)).slice(0, MAX_RECENT) : [],
@@ -357,6 +359,14 @@ VST.auth.guard().then(function (ctx) {
     const layoutSel = $('layout-sel');
     layoutSel.value = String(state.layout);
     layoutSel.addEventListener('change', function () { setLayout(+layoutSel.value); });
+    if ($('sync-sym-btn')) {
+      $('sync-sym-btn').addEventListener('click', function () {
+        state.syncSym = !state.syncSym;
+        if (state.syncSym) syncCells(cur().symbol);
+        renderSyncSym();
+        savePrefs();
+      });
+    }
 
     $('notice-close').addEventListener('click', hideNotice);
 
@@ -608,6 +618,7 @@ VST.auth.guard().then(function (ctx) {
     $('symbol-input').title = cn ? shown(c.symbol) + ' · ' + cn : ''; // tên công ty khi rê chuột vào ô mã
     $('chart-type').value = c.chartType;
     $('layout-sel').value = String(state.layout);
+    renderSyncSym();
     document.title = shown(c.symbol) + ' · ThảoChi Stock';
     renderScale();
     renderTf();
@@ -620,6 +631,7 @@ VST.auth.guard().then(function (ctx) {
   function selectSymbol(symbol) {
     const c = cur();
     c.symbol = symbol;
+    if (state.syncSym && state.layout > 1) syncCells(symbol);
     if (pat.mark && pat.fresh && pat.mark.symbol === symbol) { c.tfKey = pat.mark.tf === 'W' ? 'W' : 'D'; c.range = null; } // mẫu hình nhận diện trên nến ngày hoặc tuần
     state.recent = [symbol].concat(state.recent.filter((s) => s !== symbol)).slice(0, MAX_RECENT);
     if (activeView()) activeView().setPrecision(decOf(symbol));
@@ -632,6 +644,25 @@ VST.auth.guard().then(function (ctx) {
       if (state.layout > 1 && rt[state.active]) rt[state.active].el.scrollIntoView({ behavior: 'smooth', block: 'start' });
       else window.scrollTo({ top: 0, behavior: 'smooth' });
     }
+  }
+
+  // "Cùng mã": đặt mã cho các ô khác (ô đang chọn do nơi gọi nạp).
+  function syncCells(symbol) {
+    for (let j = 0; j < state.layout; j++) {
+      if (j === state.active || !state.cells[j] || state.cells[j].symbol === symbol) continue;
+      state.cells[j].symbol = symbol;
+      if (rt[j] && rt[j].view) { rt[j].view.setPrecision(decOf(symbol)); loadChart(j, false); }
+      const h = rt[j] && rt[j].el.querySelector('.fa-c-sym');
+      if (h) h.textContent = shown(symbol);
+    }
+  }
+
+  function renderSyncSym() {
+    const b = $('sync-sym-btn');
+    if (!b) return;
+    b.hidden = state.layout < 2;
+    b.setAttribute('aria-pressed', state.syncSym ? 'true' : 'false');
+    b.classList.toggle('active', state.syncSym);
   }
 
   // Cột phải (sổ lệnh, danh mục, phân tích, cơ bản, thảo luận, tin tức) theo mã của ô đang chọn.
@@ -1328,7 +1359,7 @@ VST.auth.guard().then(function (ctx) {
         symbol: c.symbol, tfKey: c.tfKey, range: c.range, studies: c.studies,
         chartType: c.chartType, scale: c.scale,
         recent: state.recent, sideTab: state.sideTab, sideCollapsed: state.sideCollapsed,
-        layout: state.layout, active: state.active, cells: state.cells,
+        layout: state.layout, active: state.active, cells: state.cells, syncSym: state.syncSym,
       }));
     } catch (e) { /* bỏ qua: chế độ ẩn danh hoặc bị chặn lưu trữ */ }
   }

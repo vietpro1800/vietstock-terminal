@@ -2592,6 +2592,8 @@ body.fa .notice { margin: 6px var(--gutter) 0; }
 .fa-tset { display: contents; }
 .fa-tset[hidden] { display: none; }
 .fa-layout-sel select { min-width: 56px; }
+.fa-sync-btn[hidden] { display: none; }
+.fa-sync-btn.active { color: var(--fa-tab); border-color: var(--fa-tab); }
 /* Ô chỉ báo dưới: tay kéo trên đường phân cách để đổi độ cao (chart.js đặt vị trí từng tay kéo). */
 .cs-handles { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .cs-resize {
