@@ -8,8 +8,9 @@ G.window = G; G.document = D.document; G.localStorage = D.localStorage; G.locati
 G.addEventListener = () => {}; G.removeEventListener = () => {};
 const timers = []; G.setInterval = (f, ms) => { timers.push({ f: f, ms: ms }); return 0; };
 const net = []; G.fetch = async (u) => { net.push(String(u)); throw new TypeError('mất mạng'); };
-['config', 'reader', 'macro', 'macro-vn', 'data', 'macro-vn-page'].forEach((f) => require(path.join(root, 'js', f + '.js')));
+['config', 'reader', 'macro', 'macro-vn', 'commodity', 'data', 'macro-vn-page', 'commodity-page'].forEach((f) => require(path.join(root, 'js', f + '.js')));
 VST.escapeHtml = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+VST.config.macro.commodities = true;
 let goldCalls = 0;
 VST.BinanceSource = function () { this.getHistory = async () => { goldCalls++; return [{ time: 1, close: 4000 }, { time: 2, close: 4010 }]; }; };
 
@@ -78,6 +79,26 @@ const ok = (el, s) => assert(el.textContent.includes(s), 'thiếu "' + s + '" tr
     set('vn?', '{"files":2}');
     await poll(); await wait(40);
     ok($('vn-line'), 'Vừa có số mới. Số liệu đến tháng 12/2026'); ok($('vn-tiles'), '3,40%');
+  });
+  await test('khối Hàng hóa: số từ kho, ghi rõ kỳ và đơn vị; chọn hàng đổi khung chi tiết; tháng mới tự vào', async () => {
+    net.length = 0;
+    D.document.querySelector('#mc-view [data-view="cmd"]').click();
+    await wait(120);
+    const C = VST.commodity, row = (id) => D.document.querySelector('#cmd-body tr[data-cmd="' + id + '"]');
+    eq(D.document.querySelectorAll('#cmd-body tr[data-cmd]').length, C.ITEMS.length);
+    ok(row('urea'), 'USD/tấn'); ok(row('urea'), 'Bình quân T'); ok(row('brent'), 'Ngày '); ok(row('gulf'), '69,67'); ok(row('gold'), '4.010');
+    ok($('cmd-line'), 'So với một tháng trước'); ok($('cmd-d-title'), 'Dầu Brent'); ok($('cmd-missing'), 'Drewry WCI'); ok(row('bdi'), 'Xem biểu đồ'); eq(!!D.document.querySelector('iframe.cmd-frame'), false, 'khung nhúng chỉ tạo khi bấm'); eq(net.length, 0, net.join('\n'));
+    row('urea').click();
+    ok($('cmd-d-title'), 'Phân urê'); ok($('cmd-info'), 'World Bank'); ok($('cmd-info'), 'DPM'); eq(JSON.parse(D.mem['vst.macro.cmd.v1']).sel, 'urea');
+    row('bdi').click(); // màn rộng: khung TradingView trong khung chi tiết, bảng làm mới không tạo lại
+    const fr = D.document.querySelector('#cmd-chart iframe'); eq(!!fr && /tv-frame\.html\?s=INDEX%3ABDI/.test(fr.getAttribute('src')), true, 'thiếu khung BDI'); ok($('cmd-info'), 'TradingView');
+    row('urea').click(); eq(!!D.document.querySelector('#cmd-chart iframe'), false, 'đổi hàng phải bỏ khung');
+    const j = JSON.parse(store['usda?'].b), d = new Date(j[59].date); d.setUTCMonth(d.getUTCMonth() + 1);
+    set('usda?', JSON.stringify(j.concat({ date: d.toISOString(), gulf_to_japan: '88.5', pnw_to_japan: '40' })));
+    await poll(); await wait(60);
+    ok(row('gulf'), '88,50'); ok($('cmd-d-title'), 'Phân urê');
+    D.document.querySelector('#cmd-groups [data-g="ship"]').click();
+    eq(D.document.querySelectorAll('#cmd-body tr[data-cmd]').length, 4);
   });
   console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
   process.exit(fail ? 1 : 0);

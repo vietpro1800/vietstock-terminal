@@ -42,7 +42,9 @@ VST.auth.guard().then(function (ctx) {
     { srcs: ['imf', 'bis', 'wb', 'fred'], load: loadTable },
     { srcs: ['wb'], load: loadVietnam },
     { srcs: ['wb', 'vcb'], load: loadVnMarket },
+    { srcs: ['pink', 'usda', 'fred'], load: function (from) { return cmd ? cmd.load(from) : Promise.resolve(); } }, // khối Hàng hóa, có từ lần mở đầu tiên
   ];
+  let cmd = null;
   function loadAll(from, keys) {
     const hit = keys && keys.reduce(function (o, k) { o[k.split('?')[0]] = 1; return o; }, {});
     return Promise.all(BLOCKS.filter(function (b) { return !hit || b.srcs.some(function (x) { return hit[x]; }); }).map(function (b) { return b.load(from); }));
@@ -63,7 +65,7 @@ VST.auth.guard().then(function (ctx) {
 
   // ---------- Vẽ lại tại chỗ ----------
   const painted = new WeakMap(); // ô → chuỗi HTML đang vẽ
-  const KEY_ATTRS = ['data-ev', 'data-q', 'data-cell', 'data-vn', 'data-vnf', 'href'];
+  const KEY_ATTRS = ['data-ev', 'data-q', 'data-cell', 'data-vn', 'data-vnf', 'data-cmd', 'href'];
   function keyOf(el) {
     for (let i = 0; i < KEY_ATTRS.length; i++) { const v = el.getAttribute(KEY_ATTRS[i]); if (v) return KEY_ATTRS[i] + '=' + v; }
     return '';
@@ -128,6 +130,7 @@ VST.auth.guard().then(function (ctx) {
     put('mc-news-at', ['rss']);
     put('mc-tb-at', ['imf', 'bis', 'wb']);
     put('mc-vn-at', ['wb']);
+    put('cmd-at', ['pink', 'usda']);
     if (!state.loading && !Object.keys(state.errors).length) okStatus();
   }
   function stamp(ms) {
@@ -909,6 +912,7 @@ VST.auth.guard().then(function (ctx) {
   function renderDialog() {
     const d = dlg.data;
     $('mc-dlg-note').textContent = d.note || '';
+    if (d.frame) { seen.delete(dlg.title); $('mc-dlg-chart').innerHTML = d.frame; return; } // khung nhúng: không có số để so sánh hay tải CSV
     if (!d.series || !d.series.length) {
       $('mc-dlg-chart').innerHTML = '<p class="state-msg is-empty">Không có số liệu.</p>';
       $('mc-dlg-tools').hidden = true;
@@ -1045,12 +1049,20 @@ VST.auth.guard().then(function (ctx) {
     svg.addEventListener('mouseleave', function () { show(n - 1); });
   }
 
-  // ---------- Chọn phạm vi Thế giới / Việt Nam (trang Việt Nam ở js/macro-vn-page.js, chỉ chạy khi mở lần đầu) ----------
+  // ---------- Chọn phạm vi Thế giới / Việt Nam (js/macro-vn-page.js) / Hàng hóa (js/commodity-page.js); hai phần sau chỉ chạy khi mở lần đầu ----------
   const VIEW_KEY = 'vst.macro.view';
-  let vnStarted = false;
+  let vnStarted = false, booted = false;
   function setView(v) {
-    v = v === 'vn' ? 'vn' : 'world';
+    v = v === 'vn' || (v === 'cmd' && cfg.commodities) ? v : 'world';
     $('mc-main').dataset.view = v;
+    document.body.classList.toggle('fitpage', v === 'cmd'); // bảng và chi tiết gói trong một màn hình, tự cuộn bên trong
+    if (v === 'cmd') {
+      if (!cmd && VST.commodityPage) {
+        cmd = VST.commodityPage.start({ saved: saved, gold: gold, paint: paint, settle: settle, fmt: fmt, openChart: openChart, drawChart: drawChart,
+          weekly: weekly, begin: begin, end: end, fail: fail, okBlock: okBlock });
+        if (booted) cmd.load(saved).then(sync).then(function () { return cmd.load(src); }); // chưa khởi động xong thì loadAll bên dưới lo
+      } else if (cmd) cmd.show();
+    }
     $('mc-view').querySelectorAll('button').forEach(function (b) { b.classList.toggle('active', b.dataset.view === v); b.setAttribute('aria-pressed', String(b.dataset.view === v)); });
     try { localStorage.setItem(VIEW_KEY, v); } catch (e) { /* bỏ qua */ }
     if (v === 'vn' && !vnStarted && VST.macroVnPage) { vnStarted = true; VST.macroVnPage.start(ctx, { openChart: openChart, serverSyncs: function () { return sync().then(function () { return src.storeAlive() && Date.now() - src.lastAt(['vn']) < 2 * DAY; }); } }); }
@@ -1061,11 +1073,13 @@ VST.auth.guard().then(function (ctx) {
   });
 
   // ---------- Khởi động (sau khi mọi hằng số ở trên đã khai báo) ----------
-  setView(location.hash === '#vn' ? 'vn' : location.hash === '#world' ? 'world' : (function () { try { return localStorage.getItem(VIEW_KEY); } catch (e) { return null; } })());
+  $('mc-view').querySelector('[data-view="cmd"]').hidden = !cfg.commodities;
+  setView(location.hash === '#vn' ? 'vn' : location.hash === '#hang-hoa' ? 'cmd' : location.hash === '#world' ? 'world' : (function () { try { return localStorage.getItem(VIEW_KEY); } catch (e) { return null; } })());
   buildControls();
   buildDialog();
   renderMeetings();
   // 1) vẽ ngay bản đã lưu trên máy; 2) hỏi kho dùng chung, vẽ lại khối có số mới; 3) còn thiếu gì mới gọi thẳng nguồn.
+  booted = true;
   loadAll(saved).then(function () { showTimes(); return sync(); }).then(function () { return loadAll(src); });
   // Đang mở trang: mỗi phút hỏi kho một lượt nhỏ, có tin hoặc số mới là hiện ngay. Hỏi được kho thì các lượt dưới không gọi nguồn nào.
   const visible = function () { return !document.hidden; };

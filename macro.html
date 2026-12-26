@@ -4,17 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20271292"></script>
-  <script src="js/clock.js?v=20271292"></script>
-  <script src="js/pane-max.js?v=20271292"></script>
-  <script src="js/tips.js?v=20271292"></script>
-  <script src="js/sym-menu.js?v=20271292"></script>
+  <script src="js/theme.js?v=20271293"></script>
+  <script src="js/clock.js?v=20271293"></script>
+  <script src="js/pane-max.js?v=20271293"></script>
+  <script src="js/tips.js?v=20271293"></script>
+  <script src="js/sym-menu.js?v=20271293"></script>
   <title>Vĩ mô · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20271292">
+  <link rel="stylesheet" href="css/style.css?v=20271293">
 </head>
 <body>
   <header class="topbar">
@@ -36,6 +36,7 @@
     <nav id="mc-view" class="seg mc-view" aria-label="Phạm vi">
       <button type="button" data-view="world">Thế giới</button>
       <button type="button" data-view="vn">Việt Nam</button>
+      <button type="button" data-view="cmd">Hàng hóa</button>
     </nav>
 
     <section class="mc-strip" aria-label="Chỉ số ảnh hưởng tới Việt Nam">
@@ -86,6 +87,33 @@
       </div>
       <div class="mc-scroll"><table id="mc-tb" class="mc-tb"></table></div>
       <ul id="mc-tb-notes" class="mc-notes"></ul>
+    </section>
+
+    <!-- Giá hàng hóa và cước tàu biển (js/commodity.js, js/commodity-page.js). Từ 1000px: bảng | chi tiết gói trong một màn hình. -->
+    <section class="panel cmd-sec cmd-list" aria-labelledby="cmd-title">
+      <div class="mc-head">
+        <h2 id="cmd-title">Giá hàng hóa và cước tàu biển</h2>
+        <span class="mc-sub"><span id="cmd-at" class="mc-at"></span></span>
+      </div>
+      <p id="cmd-line" class="cmd-line" aria-live="polite">Đang tải số liệu…</p>
+      <div id="cmd-groups" class="seg cmd-groups" role="group" aria-label="Nhóm hàng"></div>
+      <div id="cmd-scroll" class="cmd-scroll"><table class="cmd-tb">
+        <thead><tr><th scope="col">Hàng hóa</th><th scope="col" class="num">Giá</th><th scope="col" class="num">1 tháng</th><th scope="col" class="num cmd-m3">3 tháng</th>
+          <th scope="col" class="num">1 năm</th><th scope="col" class="cmd-w">12 tháng qua</th><th scope="col" class="cmd-w">Cổ phiếu liên quan</th></tr></thead>
+        <tbody id="cmd-body"></tbody>
+      </table></div>
+    </section>
+
+    <section id="cmd-detail" class="panel cmd-sec cmd-detail" aria-live="polite" aria-labelledby="cmd-d-title">
+      <div class="mc-head"><h2 id="cmd-d-title">Chi tiết</h2>
+        <div id="cmd-range" class="seg" role="group" aria-label="Khoảng thời gian">
+          <button type="button" data-y="1">1 năm</button><button type="button" data-y="3">3 năm</button><button type="button" data-y="5">5 năm</button><button type="button" data-y="10">10 năm</button>
+        </div>
+      </div>
+      <div id="cmd-chart" class="mc-chart cmd-chart"></div>
+      <div id="cmd-info" class="cmd-info"></div>
+      <h3 class="cmd-h3">Chưa có nguồn được dùng miễn phí</h3>
+      <ul id="cmd-missing" class="mc-notes cmd-missing"></ul>
     </section>
 
     <section id="vn-root" class="panel vn-sec vn-top" aria-labelledby="vn-title">
@@ -234,21 +262,23 @@
   </dialog>
 
   <footer class="footer">
-    Nguồn: Tổng cục Thống kê (số liệu tháng của Việt Nam), lịch Forex Factory, FRED (Fed St. Louis), BIS (khi BIS lỗi: bản dựng lại của datahub.io), IMF, World Bank, tỷ giá tham chiếu ECB (qua Frankfurter), Vietcombank, Binance
-    (vàng PAXG) và RSS của Bloomberg, Reuters (qua Google Tin tức), CNBC, Investing, Fed, ECB, CafeF, Vietstock, VnEconomy.
+    Nguồn: Tổng cục Thống kê (số liệu tháng của Việt Nam), lịch Forex Factory, FRED (Fed St. Louis), BIS (khi BIS lỗi: bản dựng lại của datahub.io), IMF, World Bank (có bảng giá hàng hóa Pink Sheet, CC BY 4.0), tỷ giá tham chiếu ECB (qua Frankfurter), Vietcombank, Binance
+    (vàng PAXG), USDA (cước tàu hàng rời), TradingView (khung Baltic Dry) và RSS của Bloomberg, Reuters (qua Google Tin tức), CNBC, Investing, Fed, ECB, CafeF, Vietstock, VnEconomy.
     DXY tính lại từ tỷ giá ECB theo công thức ICE, có thể lệch nhẹ so với DXY giao dịch. Số liệu chỉ để tham khảo.
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20271292"></script>
-  <script src="js/watch-store.js?v=20271292"></script>
-  <script src="js/exchanges.js?v=20271292"></script>
-  <script src="js/auth.js?v=20271292"></script>
-  <script src="js/data.js?v=20271292"></script>
-  <script src="js/reader.js?v=20271292"></script>
-  <script src="js/macro.js?v=20271292"></script>
-  <script src="js/macro-vn.js?v=20271292"></script>
-  <script src="js/macro-vn-page.js?v=20271292"></script>
-  <script src="js/macro-page.js?v=20271292"></script>
+  <script src="js/config.js?v=20271293"></script>
+  <script src="js/watch-store.js?v=20271293"></script>
+  <script src="js/exchanges.js?v=20271293"></script>
+  <script src="js/auth.js?v=20271293"></script>
+  <script src="js/data.js?v=20271293"></script>
+  <script src="js/reader.js?v=20271293"></script>
+  <script src="js/macro.js?v=20271293"></script>
+  <script src="js/macro-vn.js?v=20271293"></script>
+  <script src="js/macro-vn-page.js?v=20271293"></script>
+  <script src="js/commodity.js?v=20271293"></script>
+  <script src="js/commodity-page.js?v=20271293"></script>
+  <script src="js/macro-page.js?v=20271293"></script>
 </body>
 </html>
