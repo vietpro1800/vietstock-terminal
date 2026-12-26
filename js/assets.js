@@ -3,7 +3,8 @@
 // Mỗi mục: { symbol, name, type, exchange, src, …} với
 //   type: 'stock' | 'index' | 'deriv' | 'fx' | 'commodity' | 'crypto' | 'us' (chứng khoán Mỹ: cổ phiếu, ETF, chỉ số; kind cho biết loại)
 //   src:  'us' (chứng khoán Mỹ qua VST.UsSource, js/us-universe.js) | 'vn' (VNDirect) | 'binance' (nến Binance, pair = mã Binance) | 'ecb' (tỷ giá tham chiếu ECB qua Frankfurter, chỉ nến ngày)
-//         | 'fred' (chuỗi ngày FRED qua VST.MacroSource, chỉ nến ngày) | 'sjc' (giá vàng miếng SJC trong nước qua VST.SjcGoldSource, chỉ nến ngày).
+//         | 'fred' (chuỗi ngày FRED qua VST.MacroSource, chỉ nến ngày) | 'sjc' (giá vàng miếng SJC trong nước qua VST.SjcGoldSource, chỉ nến ngày)
+//         | 'ref' (bạc, bạch kim, palađi: tỷ giá tham chiếu tổng hợp Frankfurter v2, chỉ nến ngày).
 // Coin: BTC → BTCUSD, ETH → ETHUSD (mã cũ trong VST.config.globalAssets), coin khác → mã cặp Binance "…USDT" (SOLUSDT).
 // Danh sách coin đầy đủ nạp sau từ Binance (VST.WorldSource.cryptoList → setCryptoList); trước đó dùng TOP_COINS.
 (function (root) {
@@ -50,6 +51,9 @@
   const COMMODITIES = [
     { symbol: 'XAUUSD', name: 'Vàng (USD/ounce)', src: 'binance', pair: 'PAXGUSDT', decimals: 2, aliases: ['XAU', 'GOLD', 'VANG', 'VÀNG'], exchange: 'Binance PAXG' },
     { symbol: 'XAUSJC', name: 'Vàng SJC (triệu đồng/lượng)', src: 'sjc', decimals: 2, aliases: ['SJC', 'VANGSJC', 'VANGMIENG', 'VANGMIENGSJC'], exchange: 'SJC' },
+    { symbol: 'XAGUSD', name: 'Bạc (USD/ounce)', src: 'ref', quote: 'XAG', decimals: 2, aliases: ['XAG', 'SILVER', 'BAC', 'BẠC'], exchange: 'Frankfurter' },
+    { symbol: 'XPTUSD', name: 'Bạch kim (USD/ounce)', src: 'ref', quote: 'XPT', decimals: 1, aliases: ['XPT', 'PLATINUM', 'BACHKIM'], exchange: 'Frankfurter' },
+    { symbol: 'XPDUSD', name: 'Palađi (USD/ounce)', src: 'ref', quote: 'XPD', decimals: 1, aliases: ['XPD', 'PALLADIUM', 'PALADI'], exchange: 'Frankfurter' },
     { symbol: 'USOIL', name: 'Dầu WTI (USD/thùng)', src: 'fred', fred: 'DCOILWTICO', decimals: 2, aliases: ['WTI', 'OIL', 'DAU', 'DẦU', 'CL'], exchange: 'FRED' },
     { symbol: 'UKOIL', name: 'Dầu Brent (USD/thùng)', src: 'fred', fred: 'DCOILBRENTEU', decimals: 2, aliases: ['BRENT', 'BRN'], exchange: 'FRED' },
     { symbol: 'NATGAS', name: 'Khí tự nhiên Henry Hub (USD/MMBtu)', src: 'fred', fred: 'DHHNGSP', decimals: 3, aliases: ['GAS', 'NG', 'KHI'], exchange: 'FRED' },
@@ -376,9 +380,15 @@
     }).filter(function (p) { return isFinite(p[0]) && p[1] > 0; });
   }
 
+  // Frankfurter v2 gốc USD (số ounce mỗi USD) → [[ms, USD/ounce]], bỏ thứ Bảy, Chủ nhật.
+  function refSeries(rows, quote) {
+    return (Array.isArray(rows) ? rows : []).filter(function (x) { return x && x.quote === quote && x.rate > 0; }).map(function (x) { return [Date.parse(x.date + 'T00:00:00Z'), 1 / x.rate]; })
+      .filter(function (p) { return isFinite(p[0]) && new Date(p[0]).getUTCDay() % 6; }).sort(function (a, b) { return a[0] - b[0]; });
+  }
+
   VST.assets = {
     TYPES: TYPES, TYPE_LABEL: TYPE_LABEL, FX_PAIRS: FX_PAIRS, COMMODITIES: COMMODITIES, TOP_COINS: TOP_COINS, CCY: CCY,
     world: world, canonical: canonical, us: us, usFromTicker: usFromTicker, usByName: usByName, worldByName: worldByName, usList: usList, display: display, US_POPULAR: US_POPULAR, catalog: catalog, search: search, setCryptoList: setCryptoList,
-    decimalsFor: decimalsFor, closesToBars: closesToBars, ecbSeries: ecbSeries, fold: fold, cryptoSymbol: cryptoSymbol,
+    decimalsFor: decimalsFor, closesToBars: closesToBars, ecbSeries: ecbSeries, refSeries: refSeries, fold: fold, cryptoSymbol: cryptoSymbol,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

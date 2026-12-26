@@ -3935,7 +3935,7 @@ window.VST = window.VST || {};
         }
       }
       if (tf.intraday || (tf.resolution && tf.resolution !== 'D')) {
-        throw new DataError(a.name + ' chỉ có dữ liệu theo ngày (' + (a.src === 'ecb' ? 'tỷ giá tham chiếu ECB' : a.src === 'sjc' ? 'giá niêm yết SJC' : 'FRED') +
+        throw new DataError(a.name + ' chỉ có dữ liệu theo ngày (' + (a.src === 'ecb' ? 'tỷ giá tham chiếu ECB' : a.src === 'sjc' ? 'giá niêm yết SJC' : a.src === 'ref' ? 'tỷ giá tham chiếu' : 'FRED') +
           '). Hãy chọn khung Ngày, Tuần hoặc Tháng.', symbol);
       }
       const from = new Date(Date.now() - (tf.days || 365) * 86400000).toISOString().slice(0, 10);
@@ -3946,15 +3946,16 @@ window.VST = window.VST || {};
         if (!g.length) throw new DataError('Không có dữ liệu cho mã ' + symbol + '.', symbol);
         return tf.aggregate === 'week' ? toWeekly(g) : tf.aggregate === 'month' ? toMonthly(g) : g;
       }
-      if (a.src === 'ecb') {
-        const url = 'https://api.frankfurter.dev/v1/' + from + '..?base=' + a.base + '&symbols=' + a.quote;
+      if (a.src === 'ecb' || a.src === 'ref') {
+        const url = a.src === 'ref' ? 'https://api.frankfurter.dev/v2/rates?base=USD&quotes=' + a.quote + '&from=' + (from < '1991-01-01' ? '1991-01-01' : from)
+          : 'https://api.frankfurter.dev/v1/' + from + '..?base=' + a.base + '&symbols=' + a.quote;
         let json;
         try { json = await fetchJson(url); } catch (e) {
           if (!e.retryable) throw toDataError(e, symbol);
           await sleep(800);
           json = await fetchJson(url).catch(function (e2) { throw toDataError(e2, symbol); });
         }
-        series = VST.assets.ecbSeries(json, a.quote);
+        series = a.src === 'ref' ? VST.assets.refSeries(json, a.quote) : VST.assets.ecbSeries(json, a.quote);
       } else if (a.src === 'fred') {
         if (!this.macro) this.macro = new MacroSource();
         series = await this.macro.fred(a.fred, from);

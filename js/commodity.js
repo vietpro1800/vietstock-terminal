@@ -18,10 +18,12 @@
     paxg: { label: 'PAXG, Binance', note: 'Giá PAXG (token vàng 1 ounce) trên Binance, nến ngày.' },
     pink: { label: 'World Bank', note: 'Giá bình quân tháng của World Bank (Pink Sheet, CC BY 4.0), ra đầu tháng sau, không phải giá hiện tại.' },
     usda: { label: 'USDA', note: 'Bình quân tháng của Bộ Nông nghiệp Mỹ (USDA, bộ số liệu Vessel Rates), ra đầu tháng sau, không phải cước hiện tại.' },
+    tv: { label: 'TradingView', note: 'Biểu đồ do TradingView phát qua khung nhúng miễn phí của họ, số cuối ngày của Baltic Exchange. Web không đọc hay lưu số trong khung.' },
     bls: { label: 'BLS qua FRED', note: 'Chỉ số giá sản xuất của Cục Thống kê Lao động Mỹ (BLS), lấy qua FRED, ra giữa tháng sau.' },
   };
 
   // from: eia / bls = mã FRED, pink = mã cột trong pink.ts, usda = cột của bộ số liệu. freq D = giá từng ngày, M = bình quân tháng.
+  // from tv: không có số trong bảng, frame = mã trên TradingView, hiện bằng khung nhúng của họ (tv-frame.html).
   // rel: quan hệ với cổ phiếu [{ s: mã, t: chữ }] — chỉ nêu mối liên hệ (giá bán hay chi phí), không phải gợi ý mua bán.
   const ITEMS = [
     { id: 'brent', g: 'energy', label: 'Dầu Brent', src: 'eia', col: 'DCOILBRENTEU', unit: 'USD/thùng', dp: 2, spec: 'Dầu thô Biển Bắc, giá giao ngay',
@@ -63,10 +65,8 @@
     { id: 'robusta', g: 'agri', label: 'Cà phê Robusta', src: 'pink', col: 'robusta', unit: 'USD/kg', dp: 2, spec: 'Giá chỉ báo của Tổ chức Cà phê Quốc tế', rel: [{ s: [], t: 'hàng xuất khẩu lớn, ít mã niêm yết' }] },
     { id: 'rubber', g: 'agri', label: 'Cao su TSR20', src: 'pink', col: 'rubber', unit: 'USD/kg', dp: 2, spec: 'Cao su thiên nhiên TSR20, sàn Singapore',
       rel: [{ s: ['GVR', 'PHR', 'DPR', 'TRC', 'DRI'], t: 'giá bán mủ' }, { s: ['DRC', 'CSM', 'SRC'], t: 'chi phí săm lốp' }] },
-    { id: 'sugar', g: 'agri', label: 'Đường thế giới', src: 'pink', col: 'sugar', unit: 'USD/kg', dp: 3, spec: 'Đường thô, giá ngày của Hiệp định Đường Quốc tế',
+    { id: 'sugar', g: 'agri', label: 'Đường thế giới', src: 'pink', col: 'sugar', unit: 'USD/kg', dp: 2, spec: 'Đường thô, giá ngày của Hiệp định Đường Quốc tế',
       rel: [{ s: ['SBT', 'QNS', 'LSS', 'SLS'], t: 'giá bán đường' }] },
-    { id: 'shrimp', g: 'agri', label: 'Tôm', src: 'pink', col: 'shrimp', unit: 'USD/kg', dp: 2, spec: 'Tôm vỏ đông lạnh, giá bán buôn tại Mỹ',
-      rel: [{ s: ['FMC', 'CMX', 'MPC'], t: 'giá xuất khẩu tôm' }] },
     { id: 'maize', g: 'agri', label: 'Ngô', src: 'pink', col: 'maize', unit: 'USD/tấn', dp: 1, spec: 'Ngô vàng số 2 của Mỹ, cảng Vịnh Mỹ',
       rel: [{ s: ['DBC', 'BAF'], t: 'chi phí thức ăn chăn nuôi' }] },
     { id: 'soymeal', g: 'agri', label: 'Khô đậu tương', src: 'pink', col: 'soymeal', unit: 'USD/tấn', dp: 1, spec: 'Khô đậu tương 48% đạm, giá Rotterdam',
@@ -76,6 +76,8 @@
     { id: 'palm', g: 'agri', label: 'Dầu cọ', src: 'pink', col: 'palm', unit: 'USD/tấn', dp: 0, spec: 'Dầu cọ Malaysia',
       rel: [{ s: ['KDC'], t: 'nguyên liệu dầu ăn' }] },
 
+    { id: 'bdi', g: 'ship', label: 'Chỉ số Baltic Dry (BDI)', src: 'tv', frame: 'INDEX:BDI', unit: 'điểm', dp: 0, spec: 'Giá thuê tàu hàng rời trên các tuyến chính, chở quặng sắt, than, ngũ cốc',
+      rel: [{ s: ['VOS', 'VNA'], t: 'giá cước tàu hàng rời' }] },
     { id: 'gulf', g: 'ship', label: 'Tàu hàng rời: Vịnh Mỹ tới Nhật Bản', src: 'usda', col: 'gulf_to_japan', unit: 'USD/tấn', dp: 2, spec: 'Cước tàu chở ngũ cốc rời, tính trên mỗi tấn hàng',
       rel: [{ s: ['VOS', 'VNA'], t: 'giá cước tàu hàng rời' }, { s: ['DBC', 'BAF'], t: 'chi phí nhập ngô, đậu tương' }] },
     { id: 'pnw', g: 'ship', label: 'Tàu hàng rời: Tây Bắc Mỹ tới Nhật Bản', src: 'usda', col: 'pnw_to_japan', unit: 'USD/tấn', dp: 2, spec: 'Cước tàu chở ngũ cốc rời, tính trên mỗi tấn hàng',
@@ -83,15 +85,15 @@
     { id: 'deepsea', g: 'ship', label: 'Chỉ số giá vận tải biển của Mỹ', src: 'bls', col: 'PCU483111483111', unit: 'điểm', dp: 1, spec: 'Mức giá chung của ngành vận tải biển Mỹ (tháng 6/1988 = 100), không phải cước của một tuyến',
       rel: [{ s: ['HAH', 'VOS', 'VNA'], t: 'mặt bằng giá chung, liên hệ gián tiếp' }] },
   ];
-  ITEMS.forEach(function (it) { it.freq = it.src === 'eia' || it.src === 'paxg' ? 'D' : 'M'; });
+  ITEMS.forEach(function (it) { it.freq = ['eia', 'paxg', 'tv'].indexOf(it.src) >= 0 ? 'D' : 'M'; });
   const BY_ID = {};
   ITEMS.forEach(function (it) { BY_ID[it.id] = it; });
 
   // Chưa có nguồn được phép dùng miễn phí → ghi rõ trên trang, kèm trang chính chủ để tự xem.
   const MISSING = [
-    { label: 'Chỉ số Baltic Dry (BDI)', why: 'Baltic Exchange chỉ cho hiện trên web khi mua giấy phép', url: 'https://balticexchange.com/en/data-services/Methodology/market-data.html' },
     { label: 'Cước container Drewry WCI', why: 'Drewry không cho đăng lại', url: 'https://www.drewry.co.uk/supply-chain-advisors/supply-chain-expertise/world-container-index-assessed-by-drewry' },
     { label: 'Cước container Thượng Hải SCFI', why: 'Sở Giao dịch Vận tải biển Thượng Hải yêu cầu xin phép bằng văn bản', url: 'https://en.sse.net.cn/indices/scfinew.jsp' },
+    { label: 'Tôm', why: 'World Bank ngừng cập nhật từ tháng 11/2023', url: '' },
     { label: 'Thép cuộn cán nóng, thép xây dựng, heo hơi, cá tra', why: 'chưa tìm được nguồn mở cập nhật đều', url: '' },
   ];
 

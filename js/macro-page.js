@@ -912,6 +912,7 @@ VST.auth.guard().then(function (ctx) {
   function renderDialog() {
     const d = dlg.data;
     $('mc-dlg-note').textContent = d.note || '';
+    if (d.frame) { seen.delete(dlg.title); $('mc-dlg-chart').innerHTML = d.frame; return; } // khung nhúng: không có số để so sánh hay tải CSV
     if (!d.series || !d.series.length) {
       $('mc-dlg-chart').innerHTML = '<p class="state-msg is-empty">Không có số liệu.</p>';
       $('mc-dlg-tools').hidden = true;

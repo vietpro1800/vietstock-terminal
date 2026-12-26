@@ -106,6 +106,10 @@
     function rowHtml(r) {
       const it = r.it, on = it.id === state.sel;
       const head = '<tr data-cmd="' + it.id + '" tabindex="0" class="cmd-row' + (on ? ' on' : '') + '" aria-selected="' + on + '"><th scope="row"><span class="cmd-n">' + esc(it.label) + '</span>';
+      if (it.frame) {
+        return head + '<span class="cmd-p">Số cuối ngày, xem trong khung TradingView</span></th><td class="num"><span class="cmd-v cmd-open">Xem biểu đồ</span></td>' +
+          '<td></td><td class="cmd-m3"></td><td></td><td class="cmd-w"></td><td class="cmd-w">' + relHtml(it) + '</td></tr>';
+      }
       if (r.v == null) {
         return head + '<span class="cmd-p">' + (tried ? 'Chưa có số' : 'Đang tải…') + '</span></th><td class="num"><span class="cmd-v">' + (tried ? '—' : '…') + '</span></td>' +
           '<td></td><td class="cmd-m3"></td><td></td><td class="cmd-w"></td><td class="cmd-w">' + relHtml(it) + '</td></tr>';
@@ -121,6 +125,14 @@
       let s = mc.since(series[it.id], since(years));
       if (it.freq === 'D' && years > 1) s = ctx.weekly(s);
       return { series: s, freq: it.freq, dp: it.dp, unit: ' ' + it.unit, note: it.spec + '. ' + C.SOURCES[it.src].note };
+    }
+
+    // Khung nhúng của TradingView: chỉ tạo khi người dùng mở dòng đó, giữ nguyên khi bảng làm mới. sandbox không có allow-same-origin:
+    // mã của họ không đọc được phiên đăng nhập và bộ nhớ của web.
+    function frameHtml(it) {
+      const th = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+      return '<iframe class="cmd-frame" title="Biểu đồ ' + esc(it.label) + ' của TradingView" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" referrerpolicy="strict-origin-when-cross-origin" src="tv-frame.html?s=' +
+        encodeURIComponent(it.frame) + '&amp;theme=' + th + '"></iframe>';
     }
 
     function renderDetail() {
@@ -139,7 +151,14 @@
         (it.rel.length ? '<dt>Cổ phiếu liên quan</dt><dd>' + relHtml(it) + '</dd>' : '') + '</dl>' +
         '<p class="form-hint">Cổ phiếu liên quan chỉ nêu mối liên hệ với giá bán hoặc chi phí, không phải gợi ý mua bán.</p>');
       const box = $('cmd-chart');
-      if (!wide.matches) { box.innerHTML = ''; return; }
+      $('cmd-range').hidden = !!it.frame;
+      if (!wide.matches) { box.innerHTML = ''; box._frame = ''; return; }
+      if (it.frame) {
+        const h = frameHtml(it);
+        if (box._frame !== h || !box.querySelector('iframe')) { box.innerHTML = h; box._frame = h; }
+        return;
+      }
+      box._frame = '';
       const d = s && s.length ? chartData(it, state.years) : null;
       if (d && d.series.length > 1) ctx.drawChart(box, d);
       else box.innerHTML = '<p class="state-msg ' + (tried ? 'is-empty">Chưa có số liệu.' : 'is-loading">Đang tải…') + '</p>';
@@ -153,6 +172,7 @@
       $('cmd-body').querySelectorAll('tr[data-cmd]').forEach(function (tr) { const on = tr.getAttribute('data-cmd') === id; tr.classList.toggle('on', on); tr.setAttribute('aria-selected', String(on)); });
       renderDetail();
       if (wide.matches) { $('cmd-detail').scrollTop = 0; return; }
+      if (it.frame) { ctx.openChart(it.label, function () { return Promise.resolve({ frame: frameHtml(it), note: it.spec + '. ' + C.SOURCES[it.src].note }); }); return; }
       if (!series[id]) return;
       ctx.openChart(it.label, function () {
         const d = chartData(it, 10), rel = it.rel.map(function (x) { return (x.s.length ? x.s.join(', ') + ': ' : '') + x.t; }).join('; ');
@@ -190,6 +210,7 @@
     }).join('');
     let timer = 0;
     window.addEventListener('resize', function () { clearTimeout(timer); timer = setTimeout(renderDetail, 150); });
+    if (VST.theme && VST.theme.onChange) VST.theme.onChange(function () { if (C.BY_ID[state.sel].frame) renderDetail(); }); // khung nhúng có màu riêng
     syncGroups();
     render();
     return { load: load, show: renderDetail };

@@ -32,6 +32,9 @@ test('tài sản thế giới', function () {
   eq(A.world('XAUUSD').type, 'commodity');
   eq(A.world('USOIL').src, 'fred');
   eq(A.world('XAUSJC').src, 'sjc');
+  eq(A.world('XAGUSD').src, 'ref'); eq(A.canonical('bạc', isVn), 'XAGUSD'); eq(A.canonical('silver', isVn), 'XAGUSD'); eq(A.canonical('XPT/USD', isVn), 'XPTUSD');
+  eq(JSON.stringify(A.refSeries([{ date: '2026-12-25', quote: 'XAG', rate: 0.02 }, { date: '2026-12-24', quote: 'XAG', rate: 0.025 }, { date: '2026-12-26', quote: 'XAG', rate: 0.03 }, { date: '2026-12-24', quote: 'XAU', rate: 0.001 }], 'XAG')),
+    JSON.stringify([[Date.UTC(2026, 11, 24), 40], [Date.UTC(2026, 11, 25), 50]]), 'bỏ cuối tuần, xếp theo ngày');
   eq(A.canonical('sjc', isVn), 'XAUSJC'); eq(A.canonical('vàng', isVn), 'XAUUSD');
   eq(A.world('SOLUSDT').type, 'crypto');
   eq(A.world('SOLUSDT').pair, 'SOLUSDT');

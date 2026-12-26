@@ -87,9 +87,12 @@ const ok = (el, s) => assert(el.textContent.includes(s), 'thiếu "' + s + '" tr
     const C = VST.commodity, row = (id) => D.document.querySelector('#cmd-body tr[data-cmd="' + id + '"]');
     eq(D.document.querySelectorAll('#cmd-body tr[data-cmd]').length, C.ITEMS.length);
     ok(row('urea'), 'USD/tấn'); ok(row('urea'), 'Bình quân T'); ok(row('brent'), 'Ngày '); ok(row('gulf'), '69,67'); ok(row('gold'), '4.010');
-    ok($('cmd-line'), 'So với một tháng trước'); ok($('cmd-d-title'), 'Dầu Brent'); ok($('cmd-missing'), 'Baltic Dry'); eq(net.length, 0, net.join('\n'));
+    ok($('cmd-line'), 'So với một tháng trước'); ok($('cmd-d-title'), 'Dầu Brent'); ok($('cmd-missing'), 'Drewry WCI'); ok(row('bdi'), 'Xem biểu đồ'); ok(!D.document.querySelector('iframe.cmd-frame'), 'khung nhúng chỉ tạo khi bấm'); eq(net.length, 0, net.join('\n'));
     row('urea').click();
     ok($('cmd-d-title'), 'Phân urê'); ok($('cmd-info'), 'World Bank'); ok($('cmd-info'), 'DPM'); eq(JSON.parse(D.mem['vst.macro.cmd.v1']).sel, 'urea');
+    row('bdi').click(); // màn rộng: khung TradingView trong khung chi tiết, bảng làm mới không tạo lại
+    const fr = D.document.querySelector('#cmd-chart iframe'); ok(fr && /tv-frame\.html\?s=INDEX%3ABDI/.test(fr.getAttribute('src')), 'thiếu khung BDI'); ok($('cmd-info'), 'TradingView');
+    row('urea').click(); ok(!D.document.querySelector('#cmd-chart iframe'), 'đổi hàng phải bỏ khung');
     const j = JSON.parse(store['usda?'].b), d = new Date(j[59].date); d.setUTCMonth(d.getUTCMonth() + 1);
     set('usda?', JSON.stringify(j.concat({ date: d.toISOString(), gulf_to_japan: '88.5', pnw_to_japan: '40' })));
     await poll(); await wait(60);

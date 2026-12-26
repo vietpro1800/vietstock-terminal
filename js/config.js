@@ -622,7 +622,7 @@ VST.config = {
   // Trang Vĩ mô (macro.html, js/macro.js, js/macro-page.js). Số liệu đi qua edge function vst-macro (supabase/functions/vst-macro);
   // url mặc định = supabase.url + '/functions/v1/vst-macro', enabled: false để chỉ dùng đường dự phòng (gọi thẳng / proxy công khai).
   macro: {
-    commodities: false,         // khối Hàng hóa: bật khi kho trên Supabase đã có nguồn 'pink', 'usda' (mục 11b schema.sql + hàm vst-macro)
+    commodities: true,          // khối Hàng hóa: cần kho trên Supabase đã có nguồn 'pink', 'usda' (mục 11b schema.sql + hàm vst-macro)
     pullMs: 60000,              // hỏi kho dùng chung (macro_store) xem có gì mới, chỉ tải phần đổi
     calendarRefreshMs: 600000,  // tải lại lịch 10 phút/lần (Forex Factory giới hạn số lần gọi)
     newsRefreshMs: 300000,

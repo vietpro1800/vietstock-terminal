@@ -23,10 +23,16 @@ const near = (a, b, m) => ok(Math.abs(a - b) < 1e-6, (m || '') + ' ' + a + ' ≠
       it.rel.forEach((r) => { ok(r.t, it.id); r.s.forEach((s) => ok(new RegExp('\\b' + s + '\\b').test(all), s + ' không có trong danh sách mã')); });
     });
   });
+  await test('khung nhúng: chỉ Baltic Dry, không có số trong bảng, trang khung nhận đúng mã và giữ dòng ghi nguồn', () => {
+    const fr = C.ITEMS.filter((x) => x.frame), html = fs.readFileSync(path.join(ROOT, 'tv-frame.html'), 'utf8'), page = fs.readFileSync(path.join(ROOT, 'js', 'commodity-page.js'), 'utf8');
+    eq(fr.map((x) => x.id).join(), 'bdi'); ok(fr.every((x) => html.includes("'" + x.frame + "'") && x.src === 'tv'));
+    ok(html.includes('tradingview-widget-copyright') && html.includes('by TradingView'));
+    ok(/sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"/.test(page), 'sandbox không được có allow-same-origin');
+  });
   await test('chuỗi FRED của khối trùng danh sách kho tự lấy', () => eq(C.FRED.slice().sort().join(), VST.macro.CMD_FRED.slice().sort().join()));
-  await test('mọi cột World Bank trang dùng đều có trong máy chủ và ngược lại', () => {
+  await test('mọi cột World Bank trang dùng đều có trong máy chủ và ngược lại (trừ tôm: World Bank ngừng cập nhật từ 11/2023)', () => {
     if (!pk) return;
-    eq(C.ITEMS.filter((x) => x.src === 'pink').map((x) => x.col).sort().join(), pk.PINK_COLS.map((x) => x.id).sort().join());
+    eq(C.ITEMS.filter((x) => x.src === 'pink').map((x) => x.col).sort().join(), pk.PINK_COLS.map((x) => x.id).filter((x) => x !== 'shrimp').sort().join());
   });
 
   await test('thay đổi: tháng so đúng tháng, thiếu tháng thì để trống; ngày so phiên gần nhất trước mốc', () => {
