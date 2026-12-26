@@ -68,6 +68,12 @@ test('Máy chủ: danh sách và nội dung Form 4', async () => {
   const x = '<ownershipDocument><issuer><issuerCik>0000021344</issuerCik></issuer><aff10b5One>1</aff10b5One><reportingOwner><reportingOwnerId><rptOwnerName>DOE &amp; CO</rptOwnerName></reportingOwnerId><reportingOwnerRelationship><isDirector>true</isDirector><isOfficer>1</isOfficer><officerTitle>EVP</officerTitle></reportingOwnerRelationship></reportingOwner><nonDerivativeTable>' + t('2026-12-09', 'S', '1000', '<value>70.5</value>', 'D') + t('2026-12-09', 'A', '20.5', '<footnoteId id="F1"/>', 'A') + '</nonDerivativeTable><derivativeTable><derivativeTransaction><transactionCode>M</transactionCode></derivativeTransaction></derivativeTable></ownershipDocument>';
   assert.deepStrictEqual(u.parseForm4(x, '0000021344'), [['DOE & CO', 'EVP', 'o', '2026-12-09', 'S', 1000, 70.5, 'D', true], ['DOE & CO', 'EVP', 'o', '2026-12-09', 'A', 20.5, null, 'A', true]]); assert.deepStrictEqual(u.parseForm4('<html>', '0000021344'), []); assert.deepStrictEqual(u.parseForm4(x, '0001067983'), []);
 });
+test('Máy chủ: số cổ phiếu mọi công ty từ SEC frames', async () => {
+  const u = await U(); assert.deepStrictEqual(u.lastQuarters(Date.UTC(2026, 1, 3), 3), ['CY2026Q1', 'CY2025Q4', 'CY2025Q3']);
+  const m = u.latestFrame([{ data: [{ cik: 1, end: '2026-09-30', val: 5 }, { cik: 2, end: '2026-06-30', val: 0 }] }, null, { data: [{ cik: 1, end: '2026-06-30', val: 9 }] }]); assert.deepStrictEqual([...m], [[1, 5]]);
+  assert.strictEqual(u.pickShares(100, 104), 100); assert.strictEqual(u.pickShares(100, 200), 200, 'trang bìa chỉ ghi một loại'); assert.strictEqual(u.pickShares(5e7, 5e4), 5e7, 'bình quân ghi theo nghìn'); assert.strictEqual(u.pickShares(undefined, 7), 7); assert.strictEqual(u.pickShares(), null);
+  const t = u.sharesTable(new Map([['KO', '0000000001'], ['BRK-B', '0000000002'], ['X', '3'], ['TINY', '4']]), new Map([[1, 4.3e9], [4, 5e4]]), new Map([[1, 4.31e9], [2, 1.44e6]])); assert.deepStrictEqual(t, { KO: 4300000, 'BRK-B': 2160000 });
+});
 test('Địa chỉ liên hệ không nằm trong mã nguồn; chưa có thì không gọi SEC', () => {
   const src = require('fs').readFileSync(path.join(__dirname, '..', 'supabase', 'functions', 'vst-us', 'index.ts'), 'utf8'); assert.ok(!/[\w.]+@(gmail|yahoo|outlook)\./i.test(src)); assert.ok(/if \(!contact\) throw new Error\('not_configured'\)/.test(src));
 });

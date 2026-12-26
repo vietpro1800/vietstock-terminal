@@ -1,5 +1,5 @@
 // Hàm thuần (không gọi mạng) của máy chủ trung gian vst-us: ghép địa chỉ nguồn và đọc dữ liệu chứng khoán Mỹ về dạng gọn.
-// Kiểm thử: node tests/us-proxy.test.js (Node 22 tự bỏ kiểu TypeScript).
+// Kiểm thử: node tests/us-fund.test.js (Node 22 tự bỏ kiểu TypeScript).
 
 export type Bars = {
   s: string; name: string; ex: string; cur: string; tz: string; gmt: number;
@@ -279,6 +279,50 @@ export function parseForm4(xml: string, cik: string): Deal[] {
     const x = m[1], n = Number(tag(x, 'transactionShares')), px = Number(tag(x, 'transactionPricePerShare')), date = tag(x, 'transactionDate').slice(0, 10), code = tag(x, 'transactionCode');
     if (!(n > 0) || !/^\d{4}-\d\d-\d\d$/.test(date) || !code) continue;
     out.push([owner.slice(0, 80), title.slice(0, 80), role, date, code, n, px > 0 ? px : null, tag(x, 'transactionAcquiredDisposedCode'), plan]);
+  }
+  return out;
+}
+
+// ---------- Số cổ phiếu của mọi công ty (SEC frames) → vốn hóa khi không có bảng giá Nasdaq ----------
+
+// n quý dương lịch gần nhất tính tới `ms` (quý đang chạy trước): ['CY2026Q4', 'CY2026Q3', …].
+export function lastQuarters(ms: number, n: number): string[] {
+  const d = new Date(ms), out: string[] = [];
+  let y = d.getUTCFullYear(), q = Math.floor(d.getUTCMonth() / 3) + 1;
+  for (let i = 0; i < n; i++) { out.push('CY' + y + 'Q' + q); if (--q < 1) { q = 4; y--; } }
+  return out;
+}
+
+// Các frame { data: [{ cik, end, val }] } → Map số hồ sơ → giá trị của kỳ mới nhất.
+export function latestFrame(frames: unknown[]): Map<number, number> {
+  const best = new Map<number, { end: string; val: number }>();
+  for (const f of frames) {
+    // deno-lint-ignore no-explicit-any
+    for (const r of ((f as any)?.data || []) as any[]) {
+      if (!(r && r.cik > 0 && r.val > 0 && r.end)) continue;
+      const h = best.get(r.cik);
+      if (!h || r.end > h.end) best.set(r.cik, { end: r.end, val: r.val });
+    }
+  }
+  return new Map([...best].map(([k, v]) => [k, v.val]));
+}
+
+// Số cổ phiếu dùng để nhân giá: số ở trang bìa hồ sơ (mới nhất, đã gồm chia tách), thấp hơn bình quân pha loãng trên 25% thì lấy bình quân
+// (nhiều loại cổ phiếu mà trang bìa chỉ ghi một loại, hoặc ghi nhầm đơn vị).
+export function pickShares(cover: number | undefined, avg: number | undefined): number | null {
+  if (!cover || !avg) return cover || avg || null;
+  return cover < avg * 0.75 ? avg : cover;
+}
+
+// → { mã SEC (BRK-B): số cổ phiếu, nghìn }. Berkshire tính theo cổ phiếu loại A, 1 A = 1.500 B.
+export function sharesTable(tickers: Map<string, string>, cover: Map<number, number>, avg: Map<number, number>): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [t, cik] of tickers) {
+    let n = pickShares(cover.get(Number(cik)), avg.get(Number(cik)));
+    if (!n) continue;
+    if (t === 'BRK-B') { if (n > 3e6) continue; n *= 1500; }
+    const k = Math.round(n / 1000);
+    if (k >= 100) out[t] = k;
   }
   return out;
 }

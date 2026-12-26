@@ -3531,6 +3531,14 @@ window.VST = window.VST || {};
   // chậm và hay bị chặn hơn. Giá Mỹ là USD; nến ngày đặt mốc 0:00 UTC của ngày giao dịch ở New York.
   // getHistory(mã nội bộ, tf) → nến; quotes([mã nội bộ]) → { mã: { price, prev, at } }; screener() → { at, rows: [{…}] }.
   const US_TTL = { chart: 60000, chartDay: 300000, quotes: 30000, screener: 180000 };
+  // Lần gần nhất bảng giá Nasdaq không trả lời (ms, 0 = đang chạy); t: số → ghi, null / bỏ trống → chỉ đọc.
+  function nasdaqDown(t) {
+    try {
+      if (t != null) localStorage.setItem('vst.us.nqdown', String(t));
+      return +localStorage.getItem('vst.us.nqdown') || 0;
+    } catch (e) { return 0; }
+  }
+
   class UsSource {
     constructor(opts) {
       opts = opts || {};
@@ -3727,13 +3735,15 @@ window.VST = window.VST || {};
       const self = this;
       const p = this._cached('screener', US_TTL.screener, async function () {
         let json = null, err = null;
-        for (let k = 0; k < 2 && !json; k++) { // Nasdaq hay ngắt kết nối từng lúc: thử lại một lần
+        const skip = Date.now() - nasdaqDown() < 6 * 3600000; // Nasdaq chặn máy chủ của web: vừa thử trong 6 giờ thì khỏi chờ
+        for (let k = 0; k < 2 && !json && !skip; k++) {
           if (k) await sleep(1500);
           try { json = await self._edge('src=screener'); } catch (e) { err = e; if (e.skip || (e.kind === 'http' && e.status < 500)) break; }
         }
         let rows = json && Array.isArray(json.rows) ? json.rows : null;
+        if (!skip) nasdaqDown(rows ? 0 : err && err.kind === 'http' && err.status >= 500 && !err.skip ? Date.now() : null);
         if (!rows) {
-          // Giá S&P 500 / Nasdaq 100 từ Yahoo ghép vốn hóa, khối lượng của bảng Nasdaq lưu lần trước (nếu có).
+          // Giá các mã trong danh sách (Yahoo) × số cổ phiếu trong hồ sơ SEC.
           const part = await self._screenerFromQuotes();
           if (part) return part;
           const raw = await self._direct('https://api.nasdaq.com/api/screener/stocks?tableonly=true&limit=25&offset=0&download=true')
@@ -3758,10 +3768,27 @@ window.VST = window.VST || {};
       const list = ((VST.usUniverse && VST.usUniverse.stocks) || []).map(function (r) { return r[0]; });
       if (!list.length) return null;
       let quotes = {}, old = null;
+      const shares = this.secShares().catch(function () { return null; });
       try { quotes = await this.quotes(list); } catch (e) { return null; }
       try { old = await this.kv.get('us.screener.v1'); } catch (e) { old = null; }
-      const rows = UsSource.rowsFromQuotes(list, quotes, old);
+      const rows = UsSource.rowsFromQuotes(list, quotes, old, await shares, Date.now());
       return rows.length >= list.length / 2 ? { at: Date.now(), rows: rows, partial: true, capAt: old ? old.at : null } : null;
+    }
+
+    // Số cổ phiếu (nghìn) mọi công ty nộp hồ sơ cho SEC: { 'BRK-B': n }. Giữ trên máy 3 ngày; tải lỗi thì dùng bản cũ.
+    secShares() {
+      const self = this;
+      return this._cached('shares', 6 * 3600000, async function () {
+        let old = null;
+        try { old = await self.kv.get('us.shares.v1'); } catch (e) { old = null; }
+        if (old && old.s && Date.now() - old.at < 3 * 86400000) return old.s;
+        try {
+          const j = await self._edge('src=sec&k=shares');
+          if (!j || !j.s) throw new Error('shares');
+          self.kv.set('us.shares.v1', { at: Date.now(), s: j.s }).catch(function () { /* không lưu được cũng không sao */ });
+          return j.s;
+        } catch (e) { if (old && old.s) return old.s; throw e; }
+      });
     }
   }
 
@@ -3889,16 +3916,30 @@ window.VST = window.VST || {};
     return out;
   };
 
-  // Giá realtime (quotes) + bảng Nasdaq lưu trước { rows: { mã: [giá, vốn hóa, KL, tên, ngành, nhóm] } } → dòng như screenerRow.
-  // Vốn hóa đổi theo giá; khối lượng là của phiên đã lưu.
-  UsSource.rowsFromQuotes = function (list, quotes, old) {
-    const base = (old && old.rows) || {};
+  // Mã chứng chỉ (ADR) có số cổ phiếu dùng được trong hồ sơ SEC → số cổ phiếu gốc cho mỗi chứng chỉ; ADR khác thì bỏ trống.
+  const ADR_RATIO = { ASML: 1, TSM: 5, ARM: 1, SAP: 1, TM: 10 };
+  // Công ty ghi số cổ phiếu theo từng loại nên bảng chung của SEC không có: ghi tay từ báo cáo (nghìn cổ phiếu, ngày trong ngoặc). Sửa mỗi năm một lần.
+  const SHARES_BY_HAND = {
+    'BRK-B': 2124520, // 480.476 loại A × 1.500 + 1.403.805.594 loại B (28/10/2026)
+    V: 1724473, // loại A (29/10/2026)
+    STZ: 173411, // loại A và loại 1 (31/12/2025)
+    HSY: 201692, // bình quân pha loãng quý 3/2026
+    ERIE: 52301, // bình quân pha loãng quý 3/2026
+    SYY: 482945, // bình quân pha loãng quý kết thúc 26/9/2026
+  };
+
+  // Giá realtime (quotes) + số cổ phiếu SEC (nghìn, theo mã Yahoo) + bảng Nasdaq lưu trước { at, rows: { mã: [giá, vốn hóa, KL, tên, ngành, nhóm] } }
+  // → dòng như screenerRow. Vốn hóa = giá × số cổ phiếu (chứng chỉ ADR chia theo ADR_RATIO), không có thì suy từ bảng cũ;
+  // khối lượng chỉ dùng khi bảng cũ chưa quá 36 giờ, cũ hơn là số của phiên khác.
+  UsSource.rowsFromQuotes = function (list, quotes, old, shares, now) {
+    const base = (old && old.rows) || {}, fresh = old && now - old.at < 36 * 3600000;
     return list.filter(function (s) { return quotes[s] && quotes[s].price > 0; }).map(function (s) {
       const q = quotes[s], b = base[s] || [];
       const a = VST.assets.us(s) || {};
       const chg = q.prev > 0 ? q.price - q.prev : null;
+      const adr = /\(ADR\)/.test(a.name || ''), n = shares ? (shares[a.yahoo] || SHARES_BY_HAND[a.yahoo] || 0) / (adr ? ADR_RATIO[a.ticker] || Infinity : 1) : 0;
       return { ticker: a.ticker || s, symbol: s, name: b[3] || a.name || '', price: q.price, chg: chg, pct: chg == null ? null : chg / q.prev * 100,
-        vol: b[2] || null, mcap: b[1] > 0 && b[0] > 0 ? b[1] * q.price / b[0] : null, sector: b[4] || '', industry: b[5] || '' };
+        vol: (fresh && b[2]) || null, mcap: n > 0 ? n * 1000 * q.price : b[1] > 0 && b[0] > 0 ? b[1] * q.price / b[0] : null, sector: b[4] || '', industry: b[5] || '' };
     });
   };
 

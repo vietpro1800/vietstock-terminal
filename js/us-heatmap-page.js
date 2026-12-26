@@ -221,7 +221,7 @@ VST.auth.guard().then(function (ctx) {
       if (res.partial) state.retryTimer = setTimeout(function () { if (!document.hidden) loadQuotes(false); }, 50000);
       state.quotesAt = (res.at ? res.at * (res.at < 1e12 ? 1000 : 1) : Date.now());
       $('notice').hidden = true;
-      setStatus('ok', 'Cập nhật ' + timeText(state.quotesAt) + ' (giờ VN)' + (res.partial ? ' · giá Yahoo, bảng Nasdaq tạm lỗi' : ' · trễ ~15 phút'));
+      setStatus('ok', 'Cập nhật ' + timeText(state.quotesAt) + ' (giờ VN)' + (res.partial ? ' · giá Yahoo' : '') + ' · trễ ~15 phút');
     } catch (err) {
       if (!Object.keys(state.quotes).length) showNotice('Chưa tải được bảng giá Mỹ. ' + messageOf(err));
       setStatus('error', 'Lỗi tải dữ liệu');
@@ -278,6 +278,7 @@ VST.auth.guard().then(function (ctx) {
     state.size = sizeKey();
     const qs = Object.keys(state.quotes);
     state.noSize = qs.length > 0 && !qs.some((s) => (state.sizeBy === 'cap' ? state.quotes[s].mcap : state.quotes[s].value) > 0);
+    state.noCap = state.noSize || state.sizeBy !== 'cap' ? 0 : scopeSymbols(state.scope).filter((s) => state.quotes[s] && !(state.quotes[s].mcap > 0)).length;
     const bySector = {};
     const groups = sectors.map(function (s) {
       const g = { id: s.id, name: s.name, items: [] };
@@ -412,9 +413,10 @@ VST.auth.guard().then(function (ctx) {
     for (let k = 1; k <= lv; k++) sw += '<i class="hm-u' + k + '" title="Tăng ' + range(k) + '"></i>';
     $('hm-legend').innerHTML =
       '<span class="hm-scale">Giảm ' + sw + ' Tăng</span>' +
-      '<span class="dim">' + (state.noSize ? 'Các ô bằng nhau vì bảng Nasdaq đang lỗi, chưa có ' + (state.sizeBy === 'cap' ? 'vốn hóa' : 'khối lượng') : 'Diện tích ô = ' + (state.sizeBy === 'cap' ? 'vốn hóa' : 'GTGD phiên gần nhất')) + ' · ' +
+      '<span class="dim">' + (state.noSize ? 'Các ô bằng nhau vì chưa có ' + (state.sizeBy === 'cap' ? 'vốn hóa' : 'khối lượng của phiên này') : 'Diện tích ô = ' + (state.sizeBy === 'cap' ? 'vốn hóa' : 'GTGD phiên gần nhất')) + ' · ' +
       (per.id === 'd1' ? 'so với giá đóng cửa phiên trước' : per.id === 'ytd' ? 'so với giá đóng cửa cuối năm trước' : 'so với ' + per.label + ' trước') +
-      (state.partial ? ' · giá Yahoo trễ ~15 phút' : ' · giá Nasdaq trễ ~15 phút') +
+      (state.partial ? ' · giá Yahoo trễ ~15 phút, vốn hóa = giá × số cổ phiếu trong hồ sơ SEC' : ' · giá Nasdaq trễ ~15 phút') +
+      (state.noCap ? ' · ' + state.noCap + ' mã chưa có số cổ phiếu nên không vẽ' : '') +
       (canHover ? ' · nhấn vào ô để xem biểu đồ' : ' · chạm vào ô để xem chi tiết') + '</span>';
   }
 
