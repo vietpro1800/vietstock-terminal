@@ -1,4 +1,4 @@
-// Trang Tổng quan Chứng khoán Mỹ (us.html): chế độ Thị trường (chỉ số chính, diễn biến chỉ số, độ rộng, 11 ngành, cổ phiếu nổi bật,
+// Trang Tổng quan Thị Trường Mỹ (us.html): chế độ Thị trường (chỉ số chính, diễn biến chỉ số, độ rộng, 11 ngành, cổ phiếu nổi bật,
 // danh mục theo dõi, cảnh báo giá, tin tức) và chế độ một mã (giá, diễn biến so với S&P 500, số liệu 52 tuần, hội chẩn kỹ thuật,
 // cùng ngành, tin liên quan). Dữ liệu qua VST.UsSource (data.js → hàm vst-us); hàm thuần ở js/us-market.js (VST.usMarket).
 VST.auth.guard().then(function () {
@@ -489,7 +489,7 @@ VST.auth.guard().then(function () {
     const url = new URL(location.href);
     if (sym) url.searchParams.set('symbol', shown(sym)); else url.searchParams.delete('symbol');
     try { history.replaceState(null, '', url); } catch (e) { /* bỏ qua */ }
-    document.title = (sym ? shown(sym) + ' · ' : '') + 'Chứng khoán Mỹ · ThảoChi Stock';
+    document.title = (sym ? shown(sym) + ' · ' : '') + 'Thị Trường Mỹ · ThảoChi Stock';
     if (!sym) { if (fund) fund.symbol(null); renderIndexChart(); window.scrollTo({ top: 0 }); }
   }
 

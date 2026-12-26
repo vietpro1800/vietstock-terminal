@@ -90,7 +90,7 @@
     watchVersion();
   });
 
-  // ---------- Ba thị trường (Chứng khoán VN | Forex & Vàng | Coin) ----------
+  // ---------- Ba thị trường (Chứng khoán VN | Forex & Vàng | Crypto) ----------
   // Thanh trên cùng: 1 ô thị trường (bảng chọn thị trường) + hàng tab các trang của thị trường đang chọn (PAGES[].markets) cùng 1 dòng.
   // Bấm một thị trường → mở lại trang đã xem gần nhất của thị trường đó (chưa có thì trang chủ MARKETS[].home).
   function loadMarket() {
@@ -134,11 +134,12 @@
 
   // Một ô thị trường đang chọn; di chuột vào (máy tính) hoặc chạm (điện thoại) → bảng nhỏ chọn thị trường.
   const CHEVRON = '<svg class="shell-mkt-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+  function mktIcon(m) { const I = VST.auth && VST.auth.MARKET_ICONS; return (I && I[m.id]) || ''; }
   function mktLabel(m) {
-    return '<span class="shell-mkt-long">' + VST.escapeHtml(m.label) + '</span><span class="shell-mkt-short">' + VST.escapeHtml(m.short) + '</span>';
+    return mktIcon(m) + '<span class="shell-mkt-long">' + VST.escapeHtml(m.label) + '</span><span class="shell-mkt-short">' + VST.escapeHtml(m.short) + '</span>';
   }
   function renderMarketBox() {
-    document.body.dataset.market = mk.market; // thanh trạng thái dưới (giờ HOSE) ghi "CK VN" khi đang ở thị trường khác (nút thị trường ghi đủ "Chứng Khoán Việt Nam")
+    document.body.dataset.market = mk.market; // thanh trạng thái dưới (giờ HOSE) ghi "CK VN" khi đang ở thị trường khác (nút thị trường ghi đủ "Thị Trường Việt Nam")
     const box = $('shell-mkt');
     const cur = box.querySelector('.shell-mkt-cur');
     if (cur) cur.innerHTML = mktLabel(marketDef(mk.market)) + CHEVRON;
@@ -152,7 +153,7 @@
     box.innerHTML = '<button type="button" class="shell-mkt-cur" aria-haspopup="menu" aria-expanded="false" title="Chọn thị trường"></button>' +
       '<div class="shell-mkt-menu" role="menu" aria-label="Thị trường" hidden>' + list.map((m) =>
         '<button type="button" class="shell-mkt-item" role="menuitemradio" data-market="' + m.id + '" aria-checked="false">' +
-        VST.escapeHtml(m.label) + '</button>').join('') + '</div>';
+        mktIcon(m) + '<span>' + VST.escapeHtml(m.label) + '</span></button>').join('') + '</div>';
     renderMarketBox();
     const btn = box.querySelector('.shell-mkt-cur'), menu = box.querySelector('.shell-mkt-menu');
     let timer = 0, byHover = false;
@@ -224,7 +225,7 @@
     requestAnimationFrame(navFade);
   }
 
-  // Đồ thị kỹ thuật dùng chung các thị trường: vào từ Forex & Vàng / Coin / CK Mỹ mà mã đang xem thuộc thị trường khác → mở mã mặc định
+  // Đồ thị kỹ thuật dùng chung các thị trường: vào từ Forex & Vàng / Crypto / CK Mỹ mà mã đang xem thuộc thị trường khác → mở mã mặc định
   // của thị trường (MARKETS[].chart). Trả về chuỗi truy vấn cho lần mở đầu (iframe chưa có), hoặc '' nếu đã đổi tại chỗ.
   function chartFor(market, search) {
     if (search && /[?&]symbol=/.test(search)) return search;
@@ -982,7 +983,7 @@
   const HELP = [
     { title: 'Chung', keys: [
       [['Ctrl', 'K'], 'Tìm nhanh mã hoặc trang (⌘ K trên Mac)'], [['/'], 'Tìm nhanh mã hoặc trang'],
-      [['?'], 'Mở bảng phím tắt này'], [['Alt', '1–9'], 'Mở tab thứ 1–9 trên thanh'], [['Alt', 'Shift', '1–4'], 'Đổi thị trường: Chứng Khoán Việt Nam, Forex & Vàng, Coin, Chứng khoán Mỹ'], [['Nhấn đúp tiêu đề'], 'Phóng to / thu nhỏ một khung (máy tính)'], [['Chuột phải vào mã'], 'Menu: Đồ thị, Tổng quan, Hội chẩn, Theo dõi, Sao chép'], [['Alt', '\\'], 'Chia đôi / bỏ chia đôi màn hình (từ 1200px)'], [['Alt', 'W'], 'Mở / đóng danh mục theo dõi nổi (từ 1200px)'], [['Chuột phải tiêu đề bảng'], 'Sao chép bảng (dán vào Excel) hoặc tải CSV'], [['Esc'], 'Đóng hộp đang mở'] ] },
+      [['?'], 'Mở bảng phím tắt này'], [['Alt', '1–9'], 'Mở tab thứ 1–9 trên thanh'], [['Alt', 'Shift', '1–4'], 'Đổi thị trường: Thị Trường Việt Nam, Forex & Vàng, Crypto, Thị Trường Mỹ'], [['Nhấn đúp tiêu đề'], 'Phóng to / thu nhỏ một khung (máy tính)'], [['Chuột phải vào mã'], 'Menu: Đồ thị, Tổng quan, Hội chẩn, Theo dõi, Sao chép'], [['Alt', '\\'], 'Chia đôi / bỏ chia đôi màn hình (từ 1200px)'], [['Alt', 'W'], 'Mở / đóng danh mục theo dõi nổi (từ 1200px)'], [['Chuột phải tiêu đề bảng'], 'Sao chép bảng (dán vào Excel) hoặc tải CSV'], [['Esc'], 'Đóng hộp đang mở'] ] },
     { title: 'Ô tìm nhanh', keys: [[['↑', '↓'], 'Chọn kết quả', 'or'], [['Enter'], 'Mở kết quả đang chọn']] },
     { title: 'Bảng giá', keys: [
       [['A–Z', '0–9'], 'Gõ thẳng để tìm mã, Enter tô sáng mã trên bảng (chưa có thì thêm vào danh mục)', 'or'],

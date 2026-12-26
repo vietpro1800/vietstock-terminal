@@ -1,4 +1,4 @@
-// Thị trường của các trang dùng chung cho Forex & Vàng, Coin và Chứng khoán Mỹ (VST.markets, thuần, không DOM, không mạng).
+// Thị trường của các trang dùng chung cho Forex & Vàng, Crypto và Thị Trường Mỹ (VST.markets, thuần, không DOM, không mạng).
 // Trang đặt <html data-market="fx|cr|us">; trang Backtest / Quant / Lọc / Cảnh báo của các thị trường đọc mọi khác biệt ở đây:
 // danh sách mã, đơn vị tiền (USD), vốn mặc định, phí (VST.assetQuant: T+0, bán khống được, không thuế, lô lẻ),
 // số phiên một năm, mốc so sánh (Coin: Bitcoin; Forex: không có chỉ số chung), có khối lượng hay không.
@@ -53,7 +53,7 @@
       ],
     },
     cr: {
-      id: 'cr', name: 'Coin', currency: 'USD', capital: 10000, minCapital: 100, maxCapital: 1e9,
+      id: 'cr', name: 'Crypto', currency: 'USD', capital: 10000, minCapital: 100, maxCapital: 1e9,
       defaultSymbol: 'BTCUSD', benchmark: 'BTCUSD', benchmarkLabel: 'Bitcoin', ppy: 365,
       home: 'crypto', hasVol: true, prefer: 'crypto', weekend: true, feeSymbol: 'BTCUSD',
       symbolHint: 'Vui lòng nhập coin hợp lệ, ví dụ BTC, ETH, SOL.',
@@ -65,7 +65,7 @@
       ],
     },
     us: {
-      id: 'us', name: 'Chứng khoán Mỹ', currency: 'USD', capital: 10000, minCapital: 100, maxCapital: 1e9,
+      id: 'us', name: 'Thị Trường Mỹ', currency: 'USD', capital: 10000, minCapital: 100, maxCapital: 1e9,
       defaultSymbol: 'AAPL', benchmark: 'SPX', benchmarkLabel: 'S&P 500', ppy: 252,
       home: 'us', hasVol: true, prefer: 'us', weekend: false, feeSymbol: 'AAPL',
       symbolHint: 'Vui lòng nhập mã chứng khoán Mỹ hợp lệ, ví dụ AAPL, NVDA, SPY.',
@@ -105,11 +105,11 @@
     if (!s || !A) return null;
     const c = A.canonical(s, function () { return false; }, def.prefer) || s.toUpperCase();
     if (has(def, c)) return c;
-    // Chứng khoán Mỹ: gõ tên công ty ("apple" → AAPL) khi chữ gõ không phải mã.
+    // Thị Trường Mỹ: gõ tên công ty ("apple" → AAPL) khi chữ gõ không phải mã.
     const n = def.prefer === 'us' && A.usByName ? A.usByName(s) : byName(def, s);
     return n && has(def, n) ? n : null;
   }
-  // Forex & Vàng, Coin: tìm theo tên trong danh sách mã của thị trường ("bitcoin" → BTCUSD, "yên nhật" → USDJPY, "bảng anh" → GBPUSD):
+  // Forex & Vàng, Crypto: tìm theo tên trong danh sách mã của thị trường ("bitcoin" → BTCUSD, "yên nhật" → USDJPY, "bảng anh" → GBPUSD):
   // tên bắt đầu bằng chữ gõ, rồi tới một từ trong tên; cùng mức thì lấy mã đứng trước (cặp chính, coin vốn hóa lớn). Từ 3 ký tự.
   function byName(def, text) {
     const A = assets();

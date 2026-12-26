@@ -1,4 +1,4 @@
-// Kiểm thử thị trường Forex & Vàng / Coin (js/markets.js) và việc dùng chung bộ máy chiến lược.
+// Kiểm thử thị trường Forex & Vàng / Crypto (js/markets.js) và việc dùng chung bộ máy chiến lược.
 // Chạy: `node tests/markets.test.js`.
 (function () {
   const path = require('path');

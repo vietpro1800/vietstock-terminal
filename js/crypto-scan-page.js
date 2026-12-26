@@ -1,7 +1,7 @@
 // Trang Lọc coin (cr-scan.html, tab riêng của thị trường Coin): lọc top 100 coin theo vốn hóa, khối lượng, % thay đổi,
 // chỉ báo kỹ thuật từ nến ngày Binance và funding hợp đồng vĩnh cửu. Hàm thuần ở js/crypto-scan.js (VST.cryptoScan),
 // danh sách coin qua VST.CryptoSource, nến ngày qua VST.WorldSource (data.js). Chạy sau khi xác nhận đã đăng nhập.
-// Từ 18/12/2026 bộ máy này chạy trong tab "Lọc coin" của Quant Coin (cr-quant.html; cr-scan.html cũ chỉ còn chuyển hướng).
+// Từ 18/12/2026 bộ máy này chạy trong tab "Lọc coin" của Quant Crypto (cr-quant.html; cr-scan.html cũ chỉ còn chuyển hướng).
 // Ở đó (IN_QUANT) không gắn thanh tài khoản, trạng thái ghi vào #crs-status của tab, chỉ tải dữ liệu khi tab được mở lần đầu
 // (sự kiện vst:quant-tab từ js/quant-page.js).
 VST.auth.guard().then(function (ctx) {

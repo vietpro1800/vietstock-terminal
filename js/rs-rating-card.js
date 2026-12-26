@@ -1,7 +1,7 @@
 // Thẻ "Sức mạnh giá RS" (Tổng quan thị trường): bảng xếp hạng RS 1–99 (Dẫn đầu / Tăng hạng nhanh / RS dẫn trước giá / Yếu nhất) và bảng sức khỏe ngành.
 // Hàm tính js/rs-rating.js, dùng lại kho giá của thẻ Mã trên đường MA (setStore), không gọi mạng thêm. Lựa chọn lưu `vst.overview.rsr.v1` = { view, ex, min }.
 // Hạng RS mới nhất lưu `vst.rs.v1` = { date, r: { MÃ: RS } } để trang khác (Tổng quan một mã, báo cáo) đọc lại bằng VST.RsRatingCard.saved(mã).
-// market = { exs, mins, min, index, info, page(mã) → địa chỉ, show(mã), where, prefKey, saveKey, csv } cho thị trường khác (Chứng khoán Mỹ).
+// market = { exs, mins, min, index, info, page(mã) → địa chỉ, show(mã), where, prefKey, saveKey, csv } cho thị trường khác (Thị Trường Mỹ).
 // new VST.RsRatingCard({ body, note, values: () => { MÃ: GTGD phiên (đồng) }, index: () => [{ date, close }] VN-Index, onOpen(mã) }).setStore(store, lỗi)
 window.VST = window.VST || {};
 

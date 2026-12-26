@@ -1,4 +1,4 @@
-// Trang Phòng phân tích (lab.html: Chứng khoán VN; fx-lab.html, cr-lab.html, us-lab.html: Forex & Vàng, Coin, Chứng khoán Mỹ).
+// Trang Phòng phân tích (lab.html: Chứng khoán VN; fx-lab.html, cr-lab.html, us-lab.html: Forex & Vàng, Crypto, Thị Trường Mỹ).
 // File này: khung trang (tab công cụ, dòng báo, ô tìm mã). Phần dùng chung ở js/lab-core.js; mỗi công cụ ở một file js/lab-<tên>.js
 // tự đăng ký vào VST.labTools: { id, label, markets?, mount(pane, env) → { show() } | undefined }.
 // env = { mk ('vn' | 'fx' | 'cr' | 'us'), def (VST.markets, null với VN), data, profile, store, fmt, symbolBox, seg… }.

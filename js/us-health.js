@@ -1,4 +1,4 @@
-// Bốn thẻ sức khỏe thị trường Mỹ ở Tổng quan Chứng khoán Mỹ (us.html): Nhiệt kế, Nhịp thị trường, Độ rộng nâng cao, Sức mạnh giá RS.
+// Bốn thẻ sức khỏe thị trường Mỹ ở Tổng quan Thị Trường Mỹ (us.html): Nhiệt kế, Nhịp thị trường, Độ rộng nâng cao, Sức mạnh giá RS.
 // Dùng chung thẻ và hàm tính với trang Tổng quan Việt Nam (market-health, market-timing, breadth-adv, rs-rating), chỉ đổi thị trường.
 // Nhịp thị trường: nến S&P 500 10 năm (1 lệnh, khi cuộn tới). Ba thẻ còn lại cần giá đóng cửa của mọi mã S&P 500 và Nasdaq 100 (VST.UsCloseSource):
 // lần đầu người dùng bấm nút mới tải (~540 mã), sau đó có kho lưu trong trình duyệt nên tự hiện.

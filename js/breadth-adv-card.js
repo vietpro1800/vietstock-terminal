@@ -3,7 +3,7 @@
 // thì cả 6 cùng hiện số liệu của phiên đó. Hàm tính ở js/breadth-adv.js. Lựa chọn lưu localStorage `vst.overview.badv.v1` = { group, span, hl }.
 // new VST.BreadthAdvCard({ body, note, source: VndirectSource, priceOf: (mã) => giá hôm nay | null })
 //   setStore(bảng giá của MaBreadthSource | null, lỗi)  — dùng lại bảng giá của thẻ Mã trên đường MA, không tải thêm
-//   market: { groups: [[id, tên]], index: { id nhóm: [mã, tên] }, prefKey, spans: [[số phiên, tên]], year (tên khung 250 phiên) } cho thị trường khác (Chứng khoán Mỹ); mặc định 3 sàn Việt Nam.
+//   market: { groups: [[id, tên]], index: { id nhóm: [mã, tên] }, prefKey, spans: [[số phiên, tên]], year (tên khung 250 phiên) } cho thị trường khác (Thị Trường Mỹ); mặc định 3 sàn Việt Nam.
 //   tick()  gọi định kỳ: phiên đang diễn ra thì tính lại tối đa 1 lần / phút.
 window.VST = window.VST || {};
 

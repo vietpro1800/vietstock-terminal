@@ -112,7 +112,7 @@ VST.priceAlerts = (function () {
     return parseFloat(t);
   }
 
-  // Ngược lại, cho ô đọc số kiểu tiếng Anh (Chứng khoán Mỹ: "1.700" → 1,7): mã giá quanh 1.700 USD thì đó là dấu chấm nghìn → 1700.
+  // Ngược lại, cho ô đọc số kiểu tiếng Anh (Thị Trường Mỹ: "1.700" → 1,7): mã giá quanh 1.700 USD thì đó là dấu chấm nghìn → 1700.
   function dotThousands(a, raw, price) {
     const t = String(raw == null ? '' : raw).trim();
     if (!a || !BY_ID[a.op] || BY_ID[a.op].unit !== 'price' || !(price > 0) || !/^[1-9]\d{0,2}\.\d{3}$/.test(t)) return null;

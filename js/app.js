@@ -222,7 +222,7 @@ VST.auth.guard().then(function (ctx) {
       else savePrefs();
     },
     symbol: function () { return cur().symbol; },
-    // Thị trường của mã ô đang chọn (khung chọn mã mặc định khi vào Đồ thị kỹ thuật từ Forex & Vàng / Coin / CK Mỹ).
+    // Thị trường của mã ô đang chọn (khung chọn mã mặc định khi vào Đồ thị kỹ thuật từ Forex & Vàng / Crypto / CK Mỹ).
     marketOf: function () {
       const a = assetOf(cur().symbol);
       return !a ? 'vn' : a.type === 'crypto' ? 'cr' : a.type === 'us' ? 'us' : 'fx';

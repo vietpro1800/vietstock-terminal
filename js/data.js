@@ -421,7 +421,7 @@ window.VST = window.VST || {};
       usable: usable, lookup: lookup, settled: settled, store: store_ };
   }
   const DailyBarCache = makeBarCache({ min: 100, ttl: 4 * 60000, key: 'dbars.v1.', mem: '__vstDailyBars', tz: 7 * 3600000, open: 510, close: 930 });
-  // Chứng khoán Mỹ: 13:15–21:30 giờ UTC phủ cả giờ mùa hè lẫn mùa đông của New York (nguồn trễ ~15 phút).
+  // Thị Trường Mỹ: 13:15–21:30 giờ UTC phủ cả giờ mùa hè lẫn mùa đông của New York (nguồn trễ ~15 phút).
   const UsBarCache = makeBarCache({ min: 40, ttl: 10 * 60000, key: 'usbars.v1.', mem: '__vstUsDailyBars', tz: 0, open: 795, close: 1290 });
 
   // Vàng, tiền số, ngoại hối từ API thị trường công khai của Binance (cho phép CORS, không cần khóa).
@@ -3524,7 +3524,7 @@ window.VST = window.VST || {};
   // ---------- Tài sản thế giới cho Đồ thị kỹ thuật (ô tìm mã kiểu TradingView) ----------
   // Định tuyến theo VST.assets.world(mã): Binance (vàng PAXG, EUR/USD, mọi coin cặp …USDT, có nến phút),
   // ECB qua Frankfurter (cặp tiền khác, chỉ nến ngày tạo từ giá tham chiếu), FRED qua MacroSource (dầu WTI/Brent, khí, chỉ nến ngày).
-  // ---------- Chứng khoán Mỹ (mục Chứng khoán Mỹ, Đồ thị kỹ thuật) ----------
+  // ---------- Thị Trường Mỹ (mục Thị Trường Mỹ, Đồ thị kỹ thuật) ----------
   // Nguồn chính: edge function vst-us trên Supabase (supabase/functions/vst-us): Yahoo Finance (nến mọi khung, giá)
   // và Nasdaq (bảng mọi cổ phiếu Mỹ: giá, % ngày, KL, vốn hóa, ngành), có bộ nhớ đệm, chỉ cho tài khoản được mở mục.
   // vst-us chưa triển khai / lỗi → gọi thẳng Yahoo (trong app Android) hoặc qua proxy công khai (VST.config.reader.proxies),
@@ -4008,7 +4008,7 @@ window.VST = window.VST || {};
       return bars;
     }
 
-    // Nến ngày trong khoảng [from, to] (Unix giây) — cho Backtest / Quant / Lọc / Cảnh báo của Forex & Vàng, Coin.
+    // Nến ngày trong khoảng [from, to] (Unix giây) — cho Backtest / Quant / Lọc / Cảnh báo của Forex & Vàng, Crypto.
     async getHistoryRange(symbol, from, to, resolution) {
       const w = VST.assets.world(symbol);
       if (w && w.src === 'us') {
@@ -4121,7 +4121,7 @@ window.VST = window.VST || {};
   VST.SjcGoldSource = SjcGoldSource;
   VST.VersionSource = VersionSource;
   VST.WorldSource = WorldSource;
-  // Kho giá đóng cửa ~330 phiên của S&P 500 và Nasdaq 100 cho các thẻ Nhiệt kế, Độ rộng, RS ở trang Chứng khoán Mỹ.
+  // Kho giá đóng cửa ~330 phiên của S&P 500 và Nasdaq 100 cho các thẻ Nhiệt kế, Độ rộng, RS ở trang Thị Trường Mỹ.
   // → { dates, syms: { MÃ: { ex: 'sp500 ndx', c: [giá | null] } } } (cùng dạng kho của MaBreadthSource). Lần đầu tải nến từng mã (~540 lệnh, chỉ khi người dùng bấm);
   // sau đó lưu IndexedDB `us.close.v1`, mỗi phiên mới chỉ thêm giá đóng cửa từ quotes() (~14 lệnh). Quá 14 ngày hoặc thiếu từ 2 phiên thì tải lại cả kho.
   class UsCloseSource {

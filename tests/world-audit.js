@@ -1,4 +1,4 @@
-// Đo chiến lược Quant của Coin, Forex & Vàng, Chứng khoán Mỹ bằng giá thật (chỉ dùng cho tests/world-audit.html, không nạp ở trang nào của web).
+// Đo chiến lược Quant của Coin, Forex & Vàng, Thị Trường Mỹ bằng giá thật (chỉ dùng cho tests/world-audit.html, không nạp ở trang nào của web).
 // Khớp như Quant của ba mục này: tín hiệu theo giá đóng cửa phiên i, khớp giá mở cửa phiên i + 1, trừ phí và trượt giá mỗi chiều, không T+2.
 // Hai cách nhìn, cùng trừ phí:
 //   Từng lệnh   lãi của lệnh trừ mức đổi của "cả rổ" (mọi mã đủ thanh khoản, chia đều) trong đúng thời gian giữ; t gom theo tuần.

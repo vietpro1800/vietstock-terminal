@@ -1,4 +1,4 @@
-// Các khối số liệu công ty của trang Chứng khoán Mỹ. Đọc / tính ở js/us-fund.js, biểu đồ VST.miniChart, lớp CSS cf- (css/market-plus.css).
+// Các khối số liệu công ty của trang Thị Trường Mỹ. Đọc / tính ở js/us-fund.js, biểu đồ VST.miniChart, lớp CSS cf- (css/market-plus.css).
 //   const c = VST.usFundCards.mount({ cal, fin, ins, quote, src })
 //     cal: { body } — lịch báo cáo lợi nhuận, khung nhúng chính thức của Regards of Wallstreet (CC BY 4.0, giữ dòng ghi nguồn trong khung, không đọc số ra ngoài)
 //     fin, ins: { tile, body, note } — kết quả kinh doanh, lãnh đạo mua bán của mã đang xem (hồ sơ SEC), tải khi cuộn gần tới

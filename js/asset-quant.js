@@ -12,8 +12,8 @@
   const KINDS = {
     forex: { fee: 0.0001, ppy: 260, label: 'Forex' },  // ~1 pip EUR/USD
     gold: { fee: 0.0002, ppy: 260, label: 'Vàng' },
-    coin: { fee: 0.001, ppy: 365, label: 'Coin' },     // phí taker Binance spot 0,1%
-    usstock: { fee: 0.0005, ppy: 252, label: 'Chứng khoán Mỹ' }, // không hoa hồng, ~0,05% chênh lệch giá + phí SEC/FINRA
+    coin: { fee: 0.001, ppy: 365, label: 'Crypto' },     // phí taker Binance spot 0,1%
+    usstock: { fee: 0.0005, ppy: 252, label: 'Thị Trường Mỹ' }, // không hoa hồng, ~0,05% chênh lệch giá + phí SEC/FINRA
   };
   const LEVERAGES = [1, 2, 3, 5, 10];
   const PERIODS = [

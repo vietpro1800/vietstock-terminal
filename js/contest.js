@@ -1,5 +1,5 @@
 // Giải đấu đầu tư giả lập (tab "Giải đấu" của Danh mục giả lập). Hàm thuần: không đụng DOM, không gọi mạng; chạy được trong Node.
-// Mỗi mùa = 1 tháng dương lịch (theo giờ VN với Chứng khoán VN, giờ New York với Chứng khoán Mỹ). Người chơi tham gia mùa
+// Mỗi mùa = 1 tháng dương lịch (theo giờ VN với Chứng khoán VN, giờ New York với Thị Trường Mỹ). Người chơi tham gia mùa
 // (bảng paper_contest_entries) với vốn ảo như nhau rồi tự đặt lệnh mua/bán (bảng paper_contest_orders: mã, chiều, số lượng,
 // giờ đặt do máy chủ ghi). Lệnh khớp theo giá đóng cửa: đặt trước giờ chốt (VN 14:30, Mỹ 15:50 giờ New York) của một ngày
 // giao dịch thì khớp giá đóng cửa (ATC) phiên đó, đặt sau thì khớp giá đóng cửa phiên kế tiếp. Kết quả của mọi người được
@@ -62,14 +62,14 @@
   // Luật từng thị trường. unit: số tiền cho 1 đơn vị giá (VN: giá nến tính bằng nghìn đồng).
   const RULES = {
     vn: {
-      market: 'vn', name: 'Chứng Khoán Việt Nam', capital: 1e9, currency: 'đ', unit: 1000, lot: 100,
+      market: 'vn', name: 'Thị Trường Việt Nam', capital: 1e9, currency: 'đ', unit: 1000, lot: 100,
       buyFee: 0.0015, sellFee: 0.0015, sellTax: 0.001, settle: 2,
       cutoff: 14 * 60 + 30, final: 15 * 60, // chốt lệnh 14:30 (vào ATC), giá đóng cửa chắc chắn sau 15:00
       cutoffLabel: '14:30', benchmark: 'VNINDEX', benchmarkLabel: 'VN-Index',
       local: vnLocal, barDate: function (t) { return vnLocal(t).date; }, isTradingDay: vnTradingDay,
     },
     us: {
-      market: 'us', name: 'Chứng khoán Mỹ', capital: 1e5, currency: 'USD', unit: 1, lot: 1,
+      market: 'us', name: 'Thị Trường Mỹ', capital: 1e5, currency: 'USD', unit: 1, lot: 1,
       buyFee: 0.0005, sellFee: 0.0005, sellTax: 0, settle: 0,
       cutoff: 15 * 60 + 50, final: 16 * 60 + 20, // chốt 15:50 giờ New York, giá đóng cửa chắc chắn sau 16:20
       cutoffLabel: '15:50 giờ New York', benchmark: 'SPX', benchmarkLabel: 'S&P 500',

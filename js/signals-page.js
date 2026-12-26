@@ -38,7 +38,7 @@ VST.auth.guard().then(function (ctx) {
   const NO_VOL = MK ? AQ.strategies(false) : null;
   const STRATS = {};
   ALLOWED.forEach(function (id) { STRATS[id] = bt.STRATEGIES[id]; });
-  // Phạm vi quét: thị trường khác = các nhóm của VST.markets + danh sách theo dõi của trang Forex & Vàng / Coin.
+  // Phạm vi quét: thị trường khác = các nhóm của VST.markets + danh sách theo dõi của trang Forex & Vàng / Crypto.
   const SCOPES = MK
     ? MK.universes.map((u) => ({ id: u.id, label: u.label })).concat([{ id: 'watch', label: '★ Theo dõi (trang ' + MK.name + ')' }])
     : scfg.scopes.slice(0, scfg.scopes.findIndex((s) => s.id === 'watchlist') + 1)
@@ -691,7 +691,7 @@ VST.auth.guard().then(function (ctx) {
     }
   }
 
-  // ---------- Cảnh báo giá ở trang Forex & Vàng / Coin ----------
+  // ---------- Cảnh báo giá ở trang Forex & Vàng / Crypto ----------
   // Mã trong danh sách cảnh báo: cặp tiền giữ nguyên (EURUSD, XAUUSD), coin theo mã coin (BTC) như trang Coin.
   function alertSym(sym) { return MK && MK.id === 'cr' ? sym.replace(/USDT?$/, '') : sym; }
   function marketSym(a) { return MK.id === 'cr' ? VST.assets.cryptoSymbol(a) : a; }
