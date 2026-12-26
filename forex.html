@@ -4,18 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <script src="js/theme.js?v=20271291"></script>
-  <script src="js/clock.js?v=20271291"></script>
-  <script src="js/pane-max.js?v=20271291"></script>
-  <script src="js/tips.js?v=20271291"></script>
-  <script src="js/sym-menu.js?v=20271291"></script>
+  <script src="js/theme.js?v=20271292"></script>
+  <script src="js/clock.js?v=20271292"></script>
+  <script src="js/pane-max.js?v=20271292"></script>
+  <script src="js/tips.js?v=20271292"></script>
+  <script src="js/sym-menu.js?v=20271292"></script>
   <title>Forex &amp; Vàng · ThảoChi Stock</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20271291">
-  <link rel="stylesheet" href="css/market-plus.css?v=20271291">
+  <link rel="stylesheet" href="css/style.css?v=20271292">
+  <link rel="stylesheet" href="css/mini-chart.css?v=20271292">
+  <link rel="stylesheet" href="css/market-plus.css?v=20271292">
 </head>
 <body class="fxpage">
   <header class="topbar">
@@ -129,6 +130,22 @@
       <div id="fxp-meet" class="fxp-meet"></div>
     </section>
 
+    <section class="panel fxp-tile cf-tile" aria-labelledby="fxp-cot-title">
+      <div class="fxp-head">
+        <h2 id="fxp-cot-title" class="fxp-h">Quỹ lớn đang mua hay bán</h2>
+        <span id="fxp-cot-note" class="ov-tag dim"></span>
+      </div>
+      <div id="fxp-cot" class="cf-body"><p class="state-msg is-loading">Đang tải…</p></div>
+    </section>
+
+    <section class="panel fxp-tile cf-tile" aria-labelledby="fxp-metal-title">
+      <div class="fxp-head">
+        <h2 id="fxp-metal-title" class="fxp-h">Bạc và tỷ lệ vàng / bạc</h2>
+        <span id="fxp-metal-note" class="ov-tag dim"></span>
+      </div>
+      <div id="fxp-metal" class="cf-body"><p class="state-msg is-loading">Đang tải…</p></div>
+    </section>
+
     <section class="panel fxp-tile fxp-cal" aria-labelledby="fxp-cal-title">
       <div class="fxp-head">
         <h2 id="fxp-cal-title" class="fxp-h">Lịch kinh tế tuần</h2>
@@ -147,6 +164,14 @@
       <div id="fxp-next" class="fxp-next" hidden></div>
       <div id="fxp-cal" class="fxp-cal-body"><p class="fxp-wait dim">Đang tải…</p></div>
       <p class="fxp-note dim">Chỉ sự kiện của 8 đồng tiền chính, giờ Việt Nam.</p>
+    </section>
+
+    <section class="panel fxp-tile cf-tile" aria-labelledby="fxp-range-title">
+      <div class="fxp-head">
+        <h2 id="fxp-range-title" class="fxp-h">Cặp nào đang biến động mạnh</h2>
+        <span id="fxp-range-note" class="ov-tag dim"></span>
+      </div>
+      <div id="fxp-range" class="cf-body"><p class="state-msg is-loading">Đang tải…</p></div>
     </section>
 
     <section class="panel fxp-tile fxp-calc" aria-labelledby="fxp-calc-title">
@@ -195,7 +220,7 @@
       <ul id="fxp-news" class="fxp-news-list"><li class="dim">Đang tải…</li></ul>
     </section>
 
-    <p class="fxp-foot dim">Nguồn dữ liệu: tỷ giá gần thời gian thực Coinbase; lịch sử tỷ giá tham chiếu ECB (Frankfurter); vàng thế giới Binance (PAXG); tỷ giá USD/VND Vietcombank; lãi suất BIS; lịch kinh tế Forex Factory; giá vàng trong nước PNJ (khi lấy được); tin tức tổng hợp. Không phải khuyến nghị đầu tư.</p>
+    <p class="fxp-foot dim">Nguồn dữ liệu: tỷ giá gần thời gian thực Coinbase; lịch sử tỷ giá tham chiếu ECB (Frankfurter); vàng thế giới Binance (PAXG); tỷ giá USD/VND Vietcombank; lãi suất BIS; lịch kinh tế Forex Factory; vị thế quỹ CFTC; bạc, bạch kim, palađi Frankfurter và gold-api.com; giá vàng trong nước PNJ (khi lấy được); tin tức tổng hợp. Không phải khuyến nghị đầu tư.</p>
   </main>
 
   <dialog id="fxp-detail" class="cs-dialog fxp-dlg" aria-labelledby="fxp-dt-title">
@@ -223,19 +248,22 @@
   </dialog>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
-  <script src="js/config.js?v=20271291"></script>
-  <script src="js/watch-store.js?v=20271291"></script>
-  <script src="js/exchanges.js?v=20271291"></script>
-  <script src="js/auth.js?v=20271291"></script>
-  <script src="js/data.js?v=20271291"></script>
-  <script src="js/news.js?v=20271291"></script>
-  <script src="js/macro.js?v=20271291"></script>
-  <script src="js/price-alerts.js?v=20271291"></script>
-  <script src="js/forex.js?v=20271291"></script>
-  <script src="js/help-tips.js?v=20271291"></script>
-  <script src="js/assets.js?v=20271291"></script>
-  <script src="js/markets.js?v=20271291"></script>
-  <script src="js/symbol-report-view.js?v=20271291"></script>
-  <script src="js/forex-page.js?v=20271291"></script>
+  <script src="js/config.js?v=20271292"></script>
+  <script src="js/watch-store.js?v=20271292"></script>
+  <script src="js/exchanges.js?v=20271292"></script>
+  <script src="js/auth.js?v=20271292"></script>
+  <script src="js/data.js?v=20271292"></script>
+  <script src="js/news.js?v=20271292"></script>
+  <script src="js/macro.js?v=20271292"></script>
+  <script src="js/price-alerts.js?v=20271292"></script>
+  <script src="js/forex.js?v=20271292"></script>
+  <script src="js/help-tips.js?v=20271292"></script>
+  <script src="js/assets.js?v=20271292"></script>
+  <script src="js/markets.js?v=20271292"></script>
+  <script src="js/symbol-report-view.js?v=20271292"></script>
+  <script src="js/mini-chart.js?v=20271292"></script>
+  <script src="js/fx-flow.js?v=20271292"></script>
+  <script src="js/fx-flow-card.js?v=20271292"></script>
+  <script src="js/forex-page.js?v=20271292"></script>
 </body>
 </html>

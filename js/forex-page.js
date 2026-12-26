@@ -14,6 +14,9 @@ VST.auth.guard().then(function (ctx) {
     'fxp-corr-title': 'Hệ số tương quan của lợi suất hằng ngày trong 60 phiên, từ −1 đến 1. Gần 1 là hai cặp hay đi cùng chiều, gần −1 là hay đi ngược chiều, gần 0 là ít liên quan.',
     'fxp-gold-title': 'Giá vàng thế giới quy đổi ra đồng/lượng (1 lượng = 37,5 g) theo tỷ giá Vietcombank, đặt cạnh giá vàng trong nước của PNJ. Chênh lệch = giá trong nước trừ giá thế giới quy đổi.',
     'fxp-rates-title': 'Lãi suất điều hành của các ngân hàng trung ương (số liệu BIS) và các buổi họp Fed, ECB sắp tới. Chênh lãi suất giữa hai đồng tiền ảnh hưởng tới lãi hay lỗ khi giữ vị thế qua đêm (carry trade).',
+    'fxp-cot-title': 'Các quỹ đầu cơ lớn ở Mỹ đang giữ bao nhiêu hợp đồng tương lai đặt cửa tăng (mua) và giảm (bán khống), theo báo cáo COT hằng tuần của CFTC. Bấm một dòng để xem 3 năm gần đây của tài sản đó.',
+    'fxp-metal-title': 'Tỷ lệ vàng / bạc là số ounce bạc đổi được một ounce vàng. Tỷ lệ cao nghĩa là bạc rẻ so với vàng. Bảng dưới so giá bốn kim loại quý.',
+    'fxp-range-title': 'Mỗi cặp đổi trung bình bao nhiêu pip một ngày trong 20 phiên, và đang mạnh hay lặng hơn thường ngày của chính nó trong một năm. Bấm một dòng để xem chi tiết cặp.',
     'fxp-cal-title': 'Sự kiện kinh tế trong tuần của 8 đồng tiền chính, từ 2 sao, theo giờ Việt Nam. Sự kiện 3 sao dễ làm tỷ giá biến động mạnh; so số Thực tế với Dự báo để biết kết quả tốt hay xấu hơn kỳ vọng.',
     'fxp-calc-title': 'Khối lượng lệnh: tính số lô theo vốn, % rủi ro chấp nhận và khoảng cắt lỗ tính bằng pip (1 lô chuẩn = 100.000 đơn vị tiền tệ, vàng = 100 ounce). Quy đổi tiền tệ theo tỷ giá hiện tại. Cảnh báo giá chỉ chạy khi trang đang mở.',
     'fxp-news-title': 'Tin có nhắc tới ngoại hối, tỷ giá và vàng, lấy từ các báo tài chính tổng hợp.',
@@ -87,6 +90,10 @@ VST.auth.guard().then(function (ctx) {
     errors: {},
     loading: 0,
   };
+
+  // Vị thế quỹ (COT), bạc và tỷ lệ vàng / bạc, biên độ từng cặp (js/fx-flow.js, js/fx-flow-card.js); hai khối đầu chỉ tải khi cuộn gần tới.
+  const cell = (k) => ({ body: $('fxp-' + k), note: $('fxp-' + k + '-note') });
+  const flow = VST.fxFlowCards ? VST.fxFlowCards.mount({ cot: cell('cot'), metal: cell('metal'), range: cell('range'), usdVnd: () => (state.vcb ? state.vcb.sell : null), openPair: (p) => openDetail(p) }) : null;
 
   VST.auth.mountUserBar($('user-bar'), ctx.profile, 'forex');
   buildControls();
@@ -218,7 +225,7 @@ VST.auth.guard().then(function (ctx) {
       const from = dateStr(Date.now() - 400 * DAY);
       let r;
       try { r = await src.ecb(from, force); } catch (e) {
-        if (!state.series) VST.ui.boxesFailed(['fxp-str', 'fxp-heat', 'fxp-corr'], 'Chưa tải được lịch sử tỷ giá ECB, sẽ thử lại sau.');
+        if (!state.series) VST.ui.boxesFailed(['fxp-str', 'fxp-heat', 'fxp-corr', 'fxp-range'], 'Chưa tải được lịch sử tỷ giá ECB, sẽ thử lại sau.');
         throw e;
       }
       state.ecbSeries = r.series;
@@ -239,6 +246,7 @@ VST.auth.guard().then(function (ctx) {
   function mergeSeries() {
     if (!state.ecbSeries) return;
     state.series = state.goldPts ? F.withGold(state.ecbSeries, state.goldPts) : state.ecbSeries;
+    if (flow) flow.ranges(state.series);
   }
 
   function loadVcb() {
@@ -252,6 +260,7 @@ VST.auth.guard().then(function (ctx) {
         renderStrip();
         renderGold();
         renderConv();
+        if (flow) flow.redraw('metal');
       }
     });
   }
