@@ -227,6 +227,14 @@ create policy "Admin sửa quyền mặc định"
   using ((select public.is_admin()))
   with check ((select public.is_admin()));
 
+-- Xem số liệu có sẵn của trang Xếp hạng cơ bản (27/12/2026): bật thì mở trang là có bảng xếp hạng từ bộ file admin đã nạp, tắt thì
+-- vẫn mở được trang (mục 'powerrank') nhưng phải tự nạp file. Dùng trong RLS của Storage, mục 12. Lần đầu: bật cho mọi tài khoản.
+alter table public.profiles add column if not exists powerrank_data boolean;
+update public.profiles set powerrank_data = true where powerrank_data is null;
+alter table public.profiles alter column powerrank_data set not null;
+alter table public.page_defaults add column if not exists powerrank_data boolean not null default true;
+grant update (powerrank_data) on public.page_defaults to authenticated;
+
 -- Hồ sơ mới (trigger handle_new_user) nhận quyền mặc định.
 create or replace function public.profile_default_pages()
 returns trigger
@@ -237,6 +245,9 @@ as $$
 begin
   if new.pages is null then
     new.pages := coalesce((select d.pages from public.page_defaults d where d.id), '{}');
+  end if;
+  if new.powerrank_data is null then
+    new.powerrank_data := coalesce((select d.powerrank_data from public.page_defaults d where d.id), false);
   end if;
   return new;
 end;
@@ -249,8 +260,8 @@ create trigger profiles_default_pages
   before insert on public.profiles
   for each row execute function public.profile_default_pages();
 
--- Admin sửa được cột pages (RLS "Chỉ admin được sửa hồ sơ" ở mục 5).
-grant update (role, status, pages) on public.profiles to authenticated;
+-- Admin sửa được cột pages, powerrank_data (RLS "Chỉ admin được sửa hồ sơ" ở mục 5).
+grant update (role, status, pages, powerrank_data) on public.profiles to authenticated;
 
 -- Tài khoản đang hoạt động và được mở mục p (admin: mọi mục). Dùng trong RLS các bảng dữ liệu của từng mục.
 create or replace function public.has_page(p text)
@@ -1237,10 +1248,11 @@ select cron.schedule('macro-refresh', '*/5 * * * *', 'select public.macro_tick()
 select cron.schedule('macro-refresh-log', '17 20 * * *', $$delete from cron.job_run_details where end_time < now() - interval '7 days'$$);
 
 -- 12. File FiinPro của trang Xếp hạng cơ bản (powerrank.html) ---------
--- Bucket Storage riêng tư "powerrank": chỉ admin đọc/ghi. Trang lưu bộ file nạp gần nhất
+-- Bucket Storage riêng tư "powerrank": chỉ admin đọc/ghi (trừ shared/, xem dưới). Trang lưu bộ file nạp gần nhất
 -- (files/<thời điểm>-<số>.<đuôi>) + manifest.json (tên file gốc, thời điểm lưu) để lần sau tự nạp lại,
 -- và snowflake.json (số liệu bông tuyết điểm cơ bản theo mã) để Đồ thị kỹ thuật / Tổng quan mã của admin dùng bản đầy đủ.
--- Tài khoản khác không gọi Storage: file chỉ đọc trên trình duyệt, tải lại trang là mất.
+-- shared/<thời điểm>-v<số>.json.gz = bản xem đã xử lý, trang của admin tự ghi: tài khoản thường được bật profiles.powerrank_data
+-- chỉ đọc được phần này (không đọc được file gốc, manifest, snowflake; không ghi được gì).
 insert into storage.buckets (id, name, public, file_size_limit)
 values ('powerrank', 'powerrank', false, 52428800)
 on conflict (id) do nothing;
@@ -1251,6 +1263,32 @@ create policy "powerrank admin select"
   for select
   to authenticated
   using (bucket_id = 'powerrank' and (select public.is_admin()));
+
+-- Đang hoạt động + được mở mục Xếp hạng cơ bản + được bật xem số liệu có sẵn (admin: luôn được).
+create or replace function public.can_view_powerrank_data()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.profiles
+    where id = (select auth.uid())
+      and status = 'active'
+      and (role = 'admin' or (powerrank_data and 'powerrank' = any (pages)))
+  );
+$$;
+
+revoke execute on function public.can_view_powerrank_data() from public, anon;
+grant  execute on function public.can_view_powerrank_data() to authenticated;
+
+drop policy if exists "powerrank shared select" on storage.objects;
+create policy "powerrank shared select"
+  on storage.objects
+  for select
+  to authenticated
+  using (bucket_id = 'powerrank' and name like 'shared/%' and (select public.can_view_powerrank_data()));
 
 drop policy if exists "powerrank admin insert" on storage.objects;
 create policy "powerrank admin insert"

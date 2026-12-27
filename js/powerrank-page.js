@@ -1,7 +1,9 @@
 // Trang xếp hạng cơ bản: người dùng nạp file FiinPro → đọc bằng SheetJS (nạp khi cần) → VST.powerrank chấm điểm
 // → tải giá hiện tại (VNDirect) cho phần định giá rồi chấm lại. Hai tab: Doanh nghiệp / Ngân hàng (loại file tự nhận).
-// Tài khoản thường: dữ liệu tài chính chỉ nằm trong bộ nhớ trang (không lưu, tải lại là mất). Tài khoản admin: nạp xong tự lưu
-// bộ file lên Supabase Storage (VST.PowerrankStore, bucket riêng tư `powerrank`), mở trang tự tải bộ mới nhất về chấm lại.
+// Tài khoản admin: nạp xong tự lưu bộ file lên Supabase Storage (VST.PowerrankStore, bucket riêng tư `powerrank`), mở trang tự tải bộ
+// mới nhất về chấm lại, và ghi bản xem đã xử lý (publishShared) cho các tài khoản khác. Tài khoản thường được bật "Xem số liệu có sẵn"
+// ở trang Quản trị: mở trang là có bảng xếp hạng từ bản xem đó (máy chủ quyết định bằng RLS), không đọc được file gốc. File họ tự nạp
+// chỉ nằm trong bộ nhớ trang (không lưu, tải lại là mất).
 // Thiết lập (tab, điểm vĩ mô, hệ số, phạm vi, cột sắp xếp) lưu vào localStorage.
 VST.auth.guard().then(function (ctx) {
   const cfg = VST.config.powerrank;
@@ -71,13 +73,13 @@ VST.auth.guard().then(function (ctx) {
     try { localStorage.setItem(SCR_KEY, JSON.stringify({ filter: scrState.filter, saved: scrState.saved, cmp: scrState.cmp })); } catch (e) { /* bỏ qua */ }
   }
 
-  const store = ctx.profile && ctx.profile.role === 'admin' ? new VST.PowerrankStore() : null;
+  const store = ctx.profile && ctx.profile.role === 'admin' ? new VST.PowerrankStore() : null; // chỉ admin ghi được
   let saveChain = Promise.resolve();
 
   VST.auth.mountUserBar($('user-bar'), ctx.profile, 'powerrank');
   bind();
   switchKind(state.kind);
-  if (store) restoreSaved();
+  if (store) restoreSaved(); else loadShared();
 
   function viewPref(v) {
     v = v || {};
@@ -372,6 +374,7 @@ VST.auth.guard().then(function (ctx) {
         state.saved = m;
         Object.keys(fresh).forEach(function (n) { if (state.unsaved[n] === fresh[n]) delete state.unsaved[n]; });
         setStoreMsg('Đã lưu lên máy chủ lúc ' + fmtStamp(m.savedAt) + ', lần sau mở trang sẽ tự nạp lại.');
+        await publishShared();
       } catch (err) {
         setStoreMsg('Chưa lưu được lên máy chủ, dữ liệu vẫn dùng được trên trang này.');
         showNotice((err && err.name === 'DataError' ? err.message : 'Không lưu được file lên máy chủ.') + ' Nạp lại file để thử lưu lần nữa.');
@@ -397,7 +400,50 @@ VST.auth.guard().then(function (ctx) {
     if (!got) { setStoreMsg('Chưa có bản lưu trên máy chủ. Nạp file xong sẽ tự lưu.'); return; }
     if (currentNames().length) return; // người dùng đã tự nạp file trong lúc chờ: giữ bản họ vừa nạp
     state.saved = got.manifest;
-    if (await loadFiles(got.files, { restored: got.manifest })) setStoreMsg('Nạp từ bản lưu trên máy chủ lúc ' + fmtStamp(got.manifest.savedAt) + '.');
+    if (await loadFiles(got.files, { restored: got.manifest })) {
+      setStoreMsg('Nạp từ bản lưu trên máy chủ lúc ' + fmtStamp(got.manifest.savedAt) + '.');
+      saveChain = saveChain.then(publishShared);
+    }
+  }
+
+  // Admin: ghi bản xem cho các tài khoản được bật, chỉ khi số liệu trên trang đúng là bộ file đã lưu (không lẫn file chưa lưu).
+  async function publishShared() {
+    const m = state.saved;
+    if (!m || Object.keys(state.unsaved).length || currentNames().slice().sort().join('\n') !== m.files.map((f) => f.name).sort().join('\n')) return;
+    try {
+      await store.saveShared(m.savedAt, function () {
+        const kinds = {};
+        KINDS.forEach(function (k) { if (state.data[k]) kinds[k] = pr.packCompanies(state.data[k].companies); });
+        return kinds;
+      });
+      if (state.saved === m) setStoreMsg(state.storeMsg + ' Các tài khoản được bật "Xem số liệu có sẵn" đang xem đúng bộ này.');
+    } catch (err) {
+      showNotice('Chưa cập nhật được số liệu cho các tài khoản khác. ' + (err && err.name === 'DataError' ? err.message : '') + ' Tải lại trang để thử lại.');
+    }
+  }
+
+  // Tài khoản thường: bản xem do admin ghi. Không được bật / chưa có bản nào → như cũ, tự nạp file.
+  async function loadShared() {
+    busy(true, 'Đang tải số liệu xếp hạng…', 0.3);
+    let got = null;
+    try {
+      got = await new VST.PowerrankStore().loadShared();
+    } catch (err) {
+      busy(false);
+      setStoreMsg('Không tải được số liệu có sẵn.');
+      showNotice((err && err.name === 'DataError' ? err.message : 'Không tải được số liệu có sẵn.') + ' Tải lại trang để thử lại.');
+      return;
+    }
+    const kinds = got ? KINDS.filter((k) => got.kinds[k] && got.kinds[k].rows.length) : [];
+    if (!kinds.length) { busy(false); return; }
+    kinds.forEach(function (k) {
+      state.data[k] = { companies: pr.unpackCompanies(got.kinds[k], k), files: [], shared: got.savedAt, result: null };
+      rescore(k);
+    });
+    $('pr-file-label').parentElement.classList.remove('btn-primary'); // có số liệu rồi: nút nạp file chỉ còn là lựa chọn thêm
+    busy(false);
+    switchKind(kinds.indexOf(state.kind) >= 0 ? state.kind : kinds[0]);
+    loadPrices(false);
   }
 
   function setStoreMsg(text) {
@@ -607,14 +653,17 @@ VST.auth.guard().then(function (ctx) {
     if (progressText) price = progressText;
     else if (flags.noPrice) price = flags.noPrice + ' mã chưa có giá (định giá 0 điểm)';
     else price = 'giá cập nhật lúc ' + fmtClock(state.pricedAt || Date.now());
-    $('pr-info').innerHTML = esc(d.files.join(', ')) + '<br>' + parts.join(' · ') + '<br>' +
+    $('pr-info').innerHTML = esc(d.shared ? 'Số liệu có sẵn, cập nhật lúc ' + fmtStamp(d.shared) : d.files.join(', ')) + '<br>' + parts.join(' · ') + '<br>' +
       (notes.length ? esc(notes.join('; ')) + '.<br>' : '') + esc(price) + '.<br>' + esc(storeNote());
   }
 
   // Dòng cuối khung thông tin: admin = trạng thái bản lưu; tài khoản khác = chỉ đọc trên trình duyệt.
   function storeNote() {
     if (store) return state.storeMsg || 'Nạp file xong sẽ tự lưu lên máy chủ (chỉ tài khoản quản trị).';
-    return 'Dữ liệu chỉ được đọc trên trình duyệt của bạn, không gửi lên máy chủ và không lưu lại. Tải lại trang là mất.';
+    const d = cur();
+    if (d && d.shared) return 'Mở trang là có số liệu, không cần nạp file. File bạn tự nạp chỉ dùng trên trình duyệt này, tải lại trang sẽ về số liệu có sẵn.';
+    if (state.storeMsg) return state.storeMsg;
+    return 'File bạn nạp chỉ được đọc trên trình duyệt, không gửi lên máy chủ và không lưu lại. Tải lại trang là mất.';
   }
 
   function visibleRows(cols) {
@@ -1804,12 +1853,13 @@ VST.auth.guard().then(function (ctx) {
   function busy(on, text, frac) {
     $('pr-loading').hidden = !on;
     $('pr-file').disabled = !!on;
-    $('pr-file-label').textContent = on ? 'Đang đọc…' : (state.data.corp || state.data.bank ? 'Nạp file khác' : 'Nạp file FiinPro');
+    $('pr-file-label').textContent = on ? 'Đang đọc…' : (hasShared() ? 'Dùng file của riêng bạn' : state.data.corp || state.data.bank ? 'Nạp file khác' : 'Nạp file FiinPro');
     if (on) {
       $('pr-progress-text').textContent = text;
       $('pr-progress-bar').style.width = Math.round((frac || 0) * 100) + '%';
     }
   }
+  function hasShared() { return KINDS.some((k) => state.data[k] && state.data[k].shared); }
   function nextFrame() { return new Promise((res) => setTimeout(res, 30)); }
 
   function markClass(v) { return v == null ? 'dim' : v >= 7 ? 'up' : v >= 4 ? 'ref' : 'down'; }

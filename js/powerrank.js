@@ -294,6 +294,31 @@ window.VST = window.VST || {};
     return out;
   }
 
+  // Bản gọn của companies (sau mergeCompanies) để lưu bản xem chung: cols = các cột 'chỉ tiêu|kỳ', mỗi mã một dòng
+  // [mã, tên, sàn, ngành, số CP, các giá trị theo cols]. unpack trả đúng companies ban đầu; sàn tính lại theo hôm nay.
+  function packCompanies(companies) {
+    const at = {}, cols = [];
+    companies.forEach(function (c) {
+      Object.keys(c.v).forEach(function (k) {
+        Object.keys(c.v[k]).forEach(function (pk) { const id = k + '|' + pk; if (!(id in at)) { at[id] = cols.length; cols.push(id); } });
+      });
+    });
+    const rows = companies.map(function (c) {
+      const vals = new Array(cols.length).fill(null);
+      Object.keys(c.v).forEach(function (k) { Object.keys(c.v[k]).forEach(function (pk) { vals[at[k + '|' + pk]] = c.v[k][pk]; }); });
+      return [c.symbol, c.name, c.exchange, c.sector, c.shares, vals];
+    });
+    return { cols: cols, rows: rows };
+  }
+  function unpackCompanies(p, kind) {
+    const cols = p.cols.map((id) => id.split('|'));
+    return p.rows.map(function (r) {
+      const v = {};
+      r[5].forEach(function (x, i) { if (x != null) (v[cols[i][0]] || (v[cols[i][0]] = {}))[cols[i][1]] = x; });
+      return { kind: kind, symbol: r[0], name: r[1] || '', exchange: currentExchange(r[0], r[2] || ''), sector: r[3] || '', shares: r[4] == null ? null : r[4], v: v };
+    });
+  }
+
   // ---------- Kỳ dữ liệu ----------
 
   // Năm tài chính gần nhất (Y) và quý gần nhất (cur) mà phần lớn các mã đã có số.
@@ -958,6 +983,8 @@ window.VST = window.VST || {};
     CRITERIA: CORP_CRITERIA,
     parseTable: parseTable,
     mergeCompanies: mergeCompanies,
+    packCompanies: packCompanies,
+    unpackCompanies: unpackCompanies,
     detectPeriods: detectPeriods,
     score: score,
     quarterLabel: quarterLabel,

@@ -1323,6 +1323,13 @@ html.lp-anim { scroll-behavior: smooth; }
 .perm-table tr.busy { opacity: .6; }
 .perm-sub { display: block; font-weight: 400; font-size: 11px; color: var(--text-dim); opacity: .8; }
 .perm-missing { margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--border); border-left: 3px solid var(--ref); border-radius: var(--radius-sm); background: var(--bg-elev); font-size: 13px; line-height: 1.5; }
+/* Cột / nút "Xem số liệu có sẵn" của Xếp hạng cơ bản. */
+.perm-databar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-elev); font-size: 13px; line-height: 1.5; }
+.perm-databar p { flex: 1 1 260px; margin: 0; }
+.perm-databtns { display: flex; gap: var(--sp-2); }
+.perm-table .perm-data { background: var(--accent-soft); }
+.perm-table thead .perm-data { background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--bg-panel); color: var(--text); min-width: 84px; }
+.perm-table td.perm-data.is-off input { opacity: .45; }
 .perm-legend-h { margin: 10px 0 4px; }
 .perm-legend { margin: 0; padding-left: 18px; font-size: 12px; line-height: 1.6; color: var(--text-dim); }
 .perm-legend b { color: var(--text); font-weight: 600; }

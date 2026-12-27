@@ -8,8 +8,11 @@
   const STATUS_LABEL = { pending: 'Chờ duyệt', active: 'Hoạt động', locked: 'Đã khóa' };
   const ROLE_LABEL = { admin: 'Admin', user: 'Người dùng' };
 
-  const state = { me: null, rows: [], filter: null, search: '', defaults: null, saving: {} };
-  const COLS = 'id, email, role, status, created_at, pages';
+  const state = { me: null, rows: [], filter: null, search: '', defaults: null, dataDefault: false, saving: {} };
+  const COLS = 'id, email, role, status, created_at, pages, powerrank_data';
+  // Cột riêng cạnh cột "Xếp hạng cơ bản": bật / tắt xem số liệu có sẵn (bản xem lập từ bộ file admin đã nạp). Lưu ở cột
+  // powerrank_data của profiles / page_defaults, máy chủ chặn bằng RLS (mục 6b, 12 supabase/schema.sql).
+  const DATA_COL = 'powerrank_data';
   // Các mục cấp được (trừ trang Quản trị, chỉ admin): mỗi mục một cột, kèm danh sách trang mở theo (VST.auth.permColumns).
   const PERM_PAGES = auth.permColumns();
   const DEFAULT_KEY = '__default';
@@ -36,6 +39,7 @@
     $('notice-close').addEventListener('click', function () { $('notice').hidden = true; });
     $('list').addEventListener('click', onAction);
     $('perm').addEventListener('change', onPermChange);
+    $('perm-data').addEventListener('click', onDataAll);
   }
 
   async function load() {
@@ -47,9 +51,10 @@
         .order('created_at', { ascending: false });
       if (res.error) throw res.error;
       state.rows = res.data || [];
-      const def = await auth.client.from('page_defaults').select('pages').maybeSingle();
+      const def = await auth.client.from('page_defaults').select('pages, ' + DATA_COL).maybeSingle();
       if (def.error) throw def.error;
       state.defaults = def.data ? def.data.pages || [] : [];
+      state.dataDefault = !!(def.data && def.data[DATA_COL]);
       if (!state.filter) state.filter = state.rows.some((r) => r.status === 'pending') ? 'pending' : 'all';
       $('notice').hidden = true;
       render();
@@ -89,16 +94,17 @@
       PERM_PAGES.map(function (p) {
         const tip = p.desc + (p.extras.length ? '\nMở kèm: ' + p.extras.join(', ') : '');
         return '<th scope="col" title="' + esc(tip) + '">' + esc(p.label) +
-          (p.extras.length ? '<span class="perm-sub">+' + p.extras.length + ' trang</span>' : '') + '</th>';
+          (p.extras.length ? '<span class="perm-sub">+' + p.extras.length + ' trang</span>' : '') + '</th>' +
+          (p.id === 'powerrank' ? '<th scope="col" class="perm-data" title="Bật: mở trang Xếp hạng cơ bản là thấy ngay bảng xếp hạng từ bộ file bạn đã nạp.\nTắt: vẫn mở được trang nhưng phải tự nạp file.">Xem số liệu có sẵn<span class="perm-sub">của Xếp hạng</span></th>' : '');
       }).join('') +
       '<th scope="col">Tất cả</th></tr>';
-    const body = [permRow(DEFAULT_KEY, '<b>Mặc định cho tài khoản mới</b>', state.defaults, false, 'perm-default')]
+    const body = [permRow(DEFAULT_KEY, '<b>Mặc định cho tài khoản mới</b>', state.defaults, false, 'perm-default', state.dataDefault)]
       .concat(rows.map(function (r) {
         const admin = r.role === 'admin';
         const label = '<span class="perm-email">' + esc(r.email) + '</span>' +
           (admin ? ' <span class="badge role-admin">Admin</span>' : r.status !== 'active'
             ? ' <span class="badge st-' + esc(r.status) + '">' + esc(STATUS_LABEL[r.status] || r.status) + '</span>' : '');
-        return permRow(r.id, label, r.pages || [], admin, '');
+        return permRow(r.id, label, r.pages || [], admin, '', r[DATA_COL]);
       }));
     $('perm-missing').innerHTML = missingHtml();
     $('perm-extras').innerHTML = extrasHtml();
@@ -106,7 +112,7 @@
       (rows.length ? '' : '<p class="dim center">Không có tài khoản nào.</p>');
   }
 
-  function permRow(key, label, pages, admin, cls) {
+  function permRow(key, label, pages, admin, cls, data) {
     const busy = !!state.saving[key];
     const dis = admin || busy ? ' disabled' : '';
     const all = admin || PERM_PAGES.every((p) => auth.hasPerm(pages, p.id));
@@ -118,7 +124,9 @@
     return '<tr data-key="' + esc(key) + '" class="' + cls + (busy ? ' busy' : '') + '"' +
       (admin ? ' title="Admin luôn có mọi mục"' : '') + '>' +
       '<th scope="row" class="perm-acc">' + label + '</th>' +
-      PERM_PAGES.map((p) => cell(p.id, admin || auth.hasPerm(pages, p.id), p.label + ' – ' + who)).join('') +
+      PERM_PAGES.map((p) => cell(p.id, admin || auth.hasPerm(pages, p.id), p.label + ' – ' + who) +
+        (p.id === 'powerrank' ? '<td class="perm-data' + (admin || auth.hasPerm(pages, p.id) ? '' : ' is-off" title="Cần tích thêm cột Xếp hạng cơ bản thì mới xem được') + '"><input type="checkbox" data-shared' +
+          (admin || data ? ' checked' : '') + dis + ' aria-label="' + esc('Xem số liệu xếp hạng có sẵn – ' + who) + '"></td>' : '')).join('') +
       cell('*', all, 'Tất cả các mục – ' + who) + '</tr>';
   }
 
@@ -141,31 +149,57 @@
   }
 
   async function onPermChange(e) {
-    const box = e.target.closest('input[data-page]');
+    const box = e.target.closest('input[data-page], input[data-shared]');
     if (!box) return;
     const key = box.closest('tr').dataset.key;
     const row = key === DEFAULT_KEY ? null : state.rows.find((r) => r.id === key);
     if (key !== DEFAULT_KEY && (!row || row.role === 'admin')) return;
     const current = row ? row.pages || [] : state.defaults;
-    const pages = auth.nextPerms(current, box.dataset.page, box.checked);
+    const isData = !box.dataset.page;
+    const patch = isData ? { [DATA_COL]: box.checked } : { pages: auth.nextPerms(current, box.dataset.page, box.checked) };
     state.saving[key] = true;
     renderPerm();
     try {
       if (row) {
-        const res = await auth.client.from('profiles').update({ pages: pages }).eq('id', key).select(COLS).single();
+        const res = await auth.client.from('profiles').update(patch).eq('id', key).select(COLS).single();
         if (res.error) throw res.error;
         Object.assign(row, res.data);
       } else {
-        const res = await auth.client.from('page_defaults').update({ pages: pages }).eq('id', true).select('pages').single();
+        const res = await auth.client.from('page_defaults').update(patch).eq('id', true).select('pages, ' + DATA_COL).single();
         if (res.error) throw res.error;
         state.defaults = res.data.pages || [];
+        state.dataDefault = !!res.data[DATA_COL];
       }
       $('notice').hidden = true;
-      toast('Đã lưu quyền: ' + (row ? row.email : 'mặc định cho tài khoản mới'));
+      toast((isData ? (patch[DATA_COL] ? 'Đã bật' : 'Đã tắt') + ' xem số liệu xếp hạng có sẵn: ' : 'Đã lưu quyền: ') + (row ? row.email : 'mặc định cho tài khoản mới'));
     } catch (err) {
       notice(auth.errorMessage(err));
     } finally {
       delete state.saving[key];
+      renderPerm();
+    }
+  }
+
+  // Bật / tắt xem số liệu có sẵn cho mọi tài khoản thường và cho tài khoản mới.
+  async function onDataAll(e) {
+    const b = e.target.closest('button[data-all]');
+    if (!b) return;
+    const on = b.dataset.all === 'on';
+    const btns = $('perm-data').querySelectorAll('button');
+    btns.forEach((x) => { x.disabled = true; });
+    try {
+      const res = await auth.client.from('profiles').update({ [DATA_COL]: on }).neq('role', 'admin').select(COLS);
+      if (res.error) throw res.error;
+      (res.data || []).forEach(function (d) { const r = state.rows.find((x) => x.id === d.id); if (r) Object.assign(r, d); });
+      const def = await auth.client.from('page_defaults').update({ [DATA_COL]: on }).eq('id', true);
+      if (def.error) throw def.error;
+      state.dataDefault = on;
+      $('notice').hidden = true;
+      toast((on ? 'Đã bật' : 'Đã tắt') + ' xem số liệu xếp hạng có sẵn cho mọi tài khoản');
+    } catch (err) {
+      notice(auth.errorMessage(err));
+    } finally {
+      btns.forEach((x) => { x.disabled = false; });
       renderPerm();
     }
   }

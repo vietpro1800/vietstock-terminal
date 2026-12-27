@@ -2632,10 +2632,11 @@ window.VST = window.VST || {};
     }
   }
 
-  // ---------- File FiinPro đã lưu của trang Xếp hạng cơ bản (chỉ admin) ----------
-  // Supabase Storage bucket riêng tư `powerrank` (policy chỉ public.is_admin(), xem mục 12 supabase/schema.sql).
+  // ---------- File FiinPro đã lưu của trang Xếp hạng cơ bản ----------
+  // Supabase Storage bucket riêng tư `powerrank` (mục 12 supabase/schema.sql): admin đọc / ghi mọi thứ; tài khoản thường được bật
+  // profiles.powerrank_data chỉ đọc được shared/* = bản xem đã xử lý (saveShared / loadShared), không đọc được 4 file gốc và manifest.
   // Giữ một bộ file: files/<thời điểm>-<số>.<đuôi> + manifest.json { v, savedAt, files: [{ name, path, size }] }
-  // (tên file gốc nằm trong manifest vì khóa Storage không nhận chữ có dấu). Trang chỉ tạo lớp này cho tài khoản admin.
+  // (tên file gốc nằm trong manifest vì khóa Storage không nhận chữ có dấu).
   const PR_MANIFEST = 'manifest.json';
   const PR_MAX_BYTES = 50 * 1024 * 1024;
   class PowerrankStore {
@@ -2689,6 +2690,7 @@ window.VST = window.VST || {};
     static forget(kv) {
       const o = {};
       o[PR_SHEETS] = null;
+      o[PR_SHARED] = null;
       return (kv || kvStore('vst-cache', 'kv')).setMany(o);
     }
 
@@ -2727,6 +2729,60 @@ window.VST = window.VST || {};
       if (plan.remove.length) await api.remove(plan.remove); // xóa lỗi thì chỉ còn file thừa, không ảnh hưởng bản lưu
       if (onProgress) onProgress(plan.uploads.length, plan.uploads.length);
       return plan.manifest;
+    }
+
+    // ---------- Bản xem chung cho tài khoản thường ----------
+    // shared/<savedAt của bộ file>-v<số>.json.gz = { v, savedAt, kinds: { corp, bank } } (VST.powerrank.packCompanies), do trang của admin ghi.
+    // Đường dẫn đổi theo bộ file nên máy người xem biết ngay bản đang giữ còn mới hay không.
+    static sharedPath(savedAt) { return 'shared/' + (Number(savedAt) || 0) + '-v' + PR_SHARED_V + '.json.gz'; }
+
+    // Hàm thuần: tên các file trong shared/ → đường dẫn bản mới nhất, hoặc null.
+    static newestShared(names) {
+      let best = null;
+      (names || []).forEach(function (n) {
+        const m = /^(\d+)-v(\d+)\.json\.gz$/.exec(n);
+        if (m && (!best || Number(m[1]) > best.at || (Number(m[1]) === best.at && Number(m[2]) > best.v))) best = { at: Number(m[1]), v: Number(m[2]), path: 'shared/' + n };
+      });
+      return best;
+    }
+
+    // Admin: ghi bản xem của bộ file savedAt nếu chưa có, rồi xóa bản cũ. pack() → { corp, bank }, chỉ gọi khi cần ghi. → true nếu vừa ghi.
+    async saveShared(savedAt, pack) {
+      const api = this.bucketApi();
+      const path = PowerrankStore.sharedPath(savedAt);
+      const ls = await api.list('shared', { limit: 100 });
+      if (ls.error) throw storeError(ls.error, 'đọc');
+      const have = (ls.data || []).map(function (o) { return 'shared/' + o.name; });
+      const fresh = have.indexOf(path) < 0;
+      if (fresh) {
+        const body = await gzip(JSON.stringify({ v: PR_SHARED_V, savedAt: savedAt, kinds: pack() }));
+        const w = await api.upload(path, body, { upsert: true, contentType: 'application/gzip' });
+        if (w.error) throw storeError(w.error, 'lưu');
+      }
+      const old = have.filter(function (p) { return p !== path && /\.json\.gz$/.test(p); });
+      if (old.length) await api.remove(old);
+      return fresh;
+    }
+
+    // Tài khoản thường: → { savedAt, kinds } hoặc null (chưa được bật, hoặc admin chưa có bản nào: máy chủ không cho thấy gì).
+    // Luôn hỏi máy chủ trước; không thấy bản nào thì xóa luôn bản đang giữ trên máy, nên tắt quyền là lần mở sau hết xem được.
+    async loadShared() {
+      const api = this.bucketApi();
+      const ls = await api.list('shared', { limit: 100 });
+      if (ls.error) throw storeError(ls.error, 'đọc');
+      const cur = PowerrankStore.newestShared((ls.data || []).map(function (o) { return o.name; }));
+      if (!cur) { await PowerrankStore.forget(this.kv); return null; }
+      const kept = (await this.kv.getMany([PR_SHARED]))[PR_SHARED];
+      if (kept && kept.path === cur.path && kept.data) return kept.data;
+      const r = await api.download(cur.path);
+      if (r.error) throw storeError(r.error, 'đọc');
+      let data = null;
+      try { data = JSON.parse(await gunzip(r.data)); } catch (e) { /* báo ở dưới */ }
+      if (!data || !data.kinds) throw new DataError('Không mở được số liệu có sẵn. Cập nhật trình duyệt lên bản mới rồi thử lại.');
+      const o = {};
+      o[PR_SHARED] = { path: cur.path, data: data };
+      await this.kv.setMany(o);
+      return data;
     }
 
     // Hàm thuần: kế hoạch lưu. prev = manifest cũ (hoặc null), names = tên file của bộ mới, uploadNames = tên có File mới.
@@ -2791,6 +2847,18 @@ window.VST = window.VST || {};
   }
   const PR_SNOWFLAKE = 'snowflake.json';
   const PR_SHEETS = 'pr.sheets.v1';
+  const PR_SHARED = 'pr.shared.v1';
+  const PR_SHARED_V = 1; // đổi cách đọc file / cách gói thì tăng: admin mở trang là ghi lại bản mới
+
+  // Nén gzip trong trình duyệt; máy không có CompressionStream thì để nguyên chữ. gunzip nhận cả hai.
+  async function gzip(text) {
+    const b = new Blob([text]);
+    return typeof CompressionStream === 'undefined' ? b : new Response(b.stream().pipeThrough(new CompressionStream('gzip'))).blob();
+  }
+  async function gunzip(blob) {
+    const h = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
+    return h[0] === 0x1f && h[1] === 0x8b ? new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).text() : blob.text();
+  }
 
   // Bông tuyết bản FiinPro cho admin: đọc snowflake.json một lần, giữ chung mọi trang trong khung (sharedMap) `ttlMs`.
   // get(force) → Promise<object JSON | null>. Lỗi → null (trang dùng bản miễn phí).

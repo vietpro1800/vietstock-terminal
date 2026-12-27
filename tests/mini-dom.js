@@ -22,6 +22,7 @@ module.exports = function (html) {
       return this.tag === 'textarea' ? this.textContent : this.attrs.value || '';
     }
     set value(v) { v = String(v); this.val = this.tag === 'select' && !this.querySelectorAll('option').some((o) => o.attrs.value === v) ? '' : v; }
+    get selectedOptions() { return this.querySelectorAll('option').filter((o) => (o.attrs.value || '') === this.value).slice(0, 1); }
     get elements() { const o = {}; this.querySelectorAll('input, select, textarea').forEach((e) => { if (e.name) o[e.name] = e; }); return o; }
     get dataset() { return new Proxy(this.attrs, { get: (t, k) => t['data-' + dash(String(k))], set: (t, k, v) => { t['data-' + dash(k)] = String(v); return true; }, deleteProperty: (t, k) => delete t['data-' + dash(k)] }); }
     get classList() {
