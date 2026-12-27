@@ -35,6 +35,9 @@
     b.send = (m) => { // phòng chờ luôn đi qua kênh để người mới còn nghe thấy
       if (m.k === 'hi' || m.k === 'room' || m.k === 'full' || m.k === 'kick') { via(m); return; } const s = JSON.stringify(m); if (m.to) { if (!(up(m.to) && post(m.to, s))) via(m); return; }
       const got = want.filter((c) => up(c) && post(c, s)); if (got.length < want.length || !want.length) via(got.length ? Object.assign({ x$: got }, m) : m); };
+    // Dùng để dò lỗi: trạng thái từng máy và loại đường mạng hai bên có, không kèm địa chỉ.
+    const kinds = (d) => ((d && d.sdp) || '').split('\n').reduce((r, l) => { const t = / typ (\w+)/.exec(l); if (t && r.indexOf(t[1]) < 0) r.push(t[1]); return r; }, []).join('+') || '0';
+    b.diag = () => want.map((c) => { const p = P[c]; if (!RTC) return 'không có WebRTC'; if (!p) return 'chờ gọi'; if (!p.pc) return 'nghỉ, lần ' + p.n; return p.pc.connectionState + '/' + p.pc.iceConnectionState + ' lần ' + p.n + ' ' + kinds(p.pc.localDescription) + '>' + kinds(p.pc.remoteDescription); }).join('; ');
     b.close = () => { dead = true; if (led) led.save(); setTimeout(() => Object.keys(P).forEach((c) => drop(c)), 400); relay.close(); }; return b;
   }
   const api = { mesh, Ledger, CAP, WARN, FREE };
