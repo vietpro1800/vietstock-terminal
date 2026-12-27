@@ -320,23 +320,24 @@ VST.scan = (function () {
       if (!x || typeof x.name !== 'string' || out.length >= SAVED_MAX) return;
       const name = x.name.trim().replace(/\s+/g, ' ').slice(0, 40);
       const filters = cleanFilters(x.filters);
-      if (!name || !Object.keys(filters).length) return;
+      const code = typeof x.code === 'string' && x.code.trim() ? x.code.slice(0, 4000) : ''; // công thức lọc (js/scan-formula.js)
+      if (!name || !(Object.keys(filters).length || code)) return;
       if (out.some((o) => o.name.toLowerCase() === name.toLowerCase())) return;
-      out.push({ name: name, filters: filters });
+      out.push(code ? { name: name, filters: filters, code: code } : { name: name, filters: filters });
     });
     return out;
   }
   // on: { id → true }, params: { id → tham số } (trạng thái trang) → { list, error }. Cùng tên thì ghi đè, mới lên đầu.
-  function saveFilter(list, name, on, params) {
+  function saveFilter(list, name, on, params, code) {
     list = cleanSaved(list);
     name = String(name || '').trim().replace(/\s+/g, ' ').slice(0, 40);
     if (!name) return { list: list, error: 'Nhập tên bộ lọc.' };
     const f = {};
     Object.keys(on || {}).forEach(function (id) { if (on[id] && BY_ID[id]) f[id] = normalize(id, (params || {})[id]); });
-    if (!Object.keys(f).length) return { list: list, error: 'Chưa bật tiêu chí nào để lưu.' };
+    if (!Object.keys(f).length && !code) return { list: list, error: 'Chưa bật tiêu chí nào để lưu.' };
     const rest = list.filter((x) => x.name.toLowerCase() !== name.toLowerCase());
     if (rest.length === list.length && list.length >= SAVED_MAX) return { list: list, error: 'Tối đa ' + SAVED_MAX + ' bộ lọc, hãy xóa bớt.' };
-    return { list: [{ name: name, filters: f }].concat(rest), error: null };
+    return { list: [code ? { name: name, filters: f, code: code } : { name: name, filters: f }].concat(rest), error: null };
   }
   function removeFilter(list, name) { return cleanSaved(list).filter((x) => x.name !== name); }
 

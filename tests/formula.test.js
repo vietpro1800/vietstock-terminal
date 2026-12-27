@@ -53,5 +53,13 @@ test('Dùng trong backtest, cấu hình lưu và tối ưu tham số', () => {
   const d = VST.quantOpt.applyTo(c, { 'f:n': 30, 'f:he_so': 1.2 }); eq(F.compile(d.code).params.map((x) => x.value).join(), '30,1.2'); ok(/đỉnh n phiên trước/.test(d.code), 'giữ ghi chú');
   const r = Q.portfolio({ symbols: ['AAA'], bars: { AAA: bars } }, { def: Q.defOf(c), capital: 1e8, start: bars[60].time, maxPositions: 1, positionPct: 1 }); ok(r.trades.length > 0);
 });
+test('Công thức lọc mã: dòng loc, cột, mẫu, mã đạt', () => {
+  require(path.join(__dirname, '../js/scan-formula.js'));
+  const f = F.compile('n = 10\nx = roc(close, n)\ntang = close > open\nloc = tang and x > -100', 'scan'); eq(f.cols.map((c) => c.label).join(), 'x'); eq(f.params.length, 1);
+  const r = VST.scanFormula.test(f.code, { A: bars, B: bars.slice(0, 5) }); const l = bars[399]; eq(!!r.ok.A, l.close > l.open); eq(!!r.ok.B, false); ok(Math.abs(r.vals.A[0] - (l.close / bars[389].close - 1) * 100) < 1e-9); eq(r.vals.B[0], null);
+  F.SCANS.forEach((s) => F.compile(s.code, 'scan').run(bars, {}));
+  try { F.compile('mua = close > 1', 'scan'); throw new Error('không báo lỗi'); } catch (e) { ok(/loc = /.test(e.message), e.message); }
+  eq(F.compile('loc = close\nmua = loc > 1\nban = loc < 1').cols.length, 1, 'loc là tên thường ở Quant');
+});
 console.log('\n' + (n - bad) + '/' + n + ' bài kiểm tra đạt.');
 process.exit(bad ? 1 : 0);
