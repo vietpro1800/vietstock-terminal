@@ -15,7 +15,7 @@
 <body class="gmpage">
   <div id="host"></div>
   <script>window.VST = window.VST || {}; VST.config = { games: { board3d: true, estate: true, duel: true } }; VST.escapeHtml = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
-    ['cards', 'tienlen', 'phom', 'tycoon', 'estate', 'duel', 'chess', 'xiangqi', 'go', 'server', 'go-ai', 'search', 'duel-book', 'duel-bot', 'net', 'view-cards', 'view-tycoon', 'board3d', 'view-estate', 'duel-art', 'duel-3d', 'view-duel', 'page'].forEach(function (f) { document.write('<script src="../js/games/' + f + '.js?r=' + Date.now() + '"><\/script>'); }); // không dùng bản cũ trong bộ nhớ đệm</script>
+    ['cards', 'tienlen', 'phom', 'tycoon', 'estate', 'duel', 'chess', 'xiangqi', 'go', 'server', 'go-ai', 'search', 'duel-book', 'duel-bot', 'net', 'view-cards', 'view-felt', 'view-tycoon', 'board3d', 'view-estate', 'duel-art', 'duel-3d', 'view-duel', 'page'].forEach(function (f) { document.write('<script src="../js/games/' + f + '.js?r=' + Date.now() + '"><\/script>'); }); // không dùng bản cũ trong bộ nhớ đệm</script>
   <script>
     (async function () {
       const qs = new URLSearchParams(location.search), g = qs.get('g'), host = document.getElementById('host');
