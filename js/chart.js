@@ -4679,8 +4679,25 @@ window.VST = window.VST || {};
         });
       });
     }
-    _fxMap() { const f = this._fx; return f && f.symbol === this.symbol && f.map ? f.map : null; }
-    _fxSig() { const f = this._fx; return f && f.symbol === this.symbol ? f.symbol + ':' + (f.n || 0) + ':' + (f.err ? 'e' : '') : ''; }
+    _fxMap() {
+      const f = this._fx, base = f && f.symbol === this.symbol && f.map ? f.map : null, lv = this._fxLiveOk();
+      if (!lv || (base && base[lv.day] != null)) return base;
+      const m = Object.assign({}, base || {}); m[lv.day] = lv.v; return m; // phiên hôm nay chưa có trong số đã chốt: lấy số trong phiên
+    }
+    _fxSig() { const f = this._fx, lv = this._fxLiveOk(); return (f && f.symbol === this.symbol ? f.symbol + ':' + (f.n || 0) + ':' + (f.err ? 'e' : '') : '') + (lv ? ':' + lv.v : ''); }
+    _fxLiveOk() { const l = this._fxLive; return l && l.symbol === this.symbol && l.day === new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10) ? l : null; }
+    // Khối ngoại trong phiên từ bảng giá (app.js fxLive): giữ lại, vẽ lại chỉ báo Khối ngoại tối đa 20 giây một lần.
+    setFxLive(v) {
+      if (!isFinite(v)) return;
+      const day = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10), old = this._fxLiveOk();
+      this._fxLive = { symbol: this.symbol, day: day, v: v };
+      if (old && old.v === v) return;
+      if (!this.studies || !this.studies.some((x) => x.id === 'foreign') || !this._fxWanted()) return;
+      const now = Date.now();
+      if (old && now - (this._fxLiveAt || 0) < 20000) { if (!this._fxLiveT) this._fxLiveT = setTimeout(() => { this._fxLiveT = null; this._fxLiveAt = Date.now(); if (!this._dead) this.setStudies(this.studies); }, 20000); return; }
+      this._fxLiveAt = now;
+      this.setStudies(this.studies);
+    }
     _fxNote() {
       const f = this._fx, info = window.VST && VST.universe && VST.universe.info;
       if (!(info && info[this.symbol])) return ' · chỉ cổ phiếu VN';
