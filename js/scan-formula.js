@@ -63,7 +63,7 @@
       '<div class="scan-crit-body qt-formula"><div class="qt-fm-samples" role="group" aria-label="Công thức lọc mẫu">' + S.map(function (x) { return '<button type="button" class="btn btn-sm" data-fm="' + x.id + '">' + esc(x.name) + '</button>'; }).join('') + '</div>' +
       '<textarea id="scan-fm-code" class="input qt-code" rows="7" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" maxlength="' + F.MAX_LEN + '" aria-label="Công thức lọc mã"></textarea>' +
       '<p id="scan-fm-msg" class="form-hint" role="status"></p>' +
-      '<div class="qt-fm-samples"><button type="button" class="btn btn-sm btn-primary" id="scan-fm-study">Đo công thức này</button>' + (o.toQuant ? '<button type="button" class="btn btn-sm" id="scan-fm-quant">Backtest ở tab Chiến lược</button>' : '') + '</div><div id="scan-fm-res"></div>' +
+      '<div class="qt-fm-samples"><button type="button" class="btn btn-sm btn-primary" id="scan-fm-study">Đo công thức này</button>' + (o.toQuant ? '<button type="button" class="btn btn-sm" id="scan-fm-quant">Backtest ở tab Chiến lược</button>' : '') + (o.watch ? '<button type="button" class="btn btn-sm" id="scan-fm-watch"></button>' : '') + '</div><p id="scan-fm-watch-msg" class="form-hint" role="status"' + (o.watch ? '' : ' hidden') + '></p><div id="scan-fm-res"></div>' +
       VST.formulaUi.help(o.vn, '<li>Bắt buộc có dòng <code>loc = …</code>, xét ở phiên gần nhất. Mã phải đạt công thức, dù chọn cho thiếu tiêu chí khác.</li><li>Dòng đặt tên có giá trị số hiện thành cột trong bảng kết quả (tối đa ' + MAX_COLS + ' cột), bấm tiêu đề để sắp xếp.</li><li>Ba mẫu ở trên để sửa theo ý mình, bấm Đo công thức này để xem có hơn mức chung không.</li>') + '</div>';
     o.el.insertAdjacentElement('beforebegin', d);
     const $ = function (id) { return document.getElementById(id); }, st = { on: !!o.on, good: '', cache: null, timer: 0 };
@@ -72,10 +72,19 @@
       try { F.compile(v, 'scan'); st.good = v; m.textContent = 'Công thức đúng.'; m.className = 'form-hint up'; return true; } catch (e) { m.textContent = e.message; m.className = 'form-hint down'; return false; }
     }
     function set(code, on) { $('scan-fm-code').value = code || S[0].code; st.on = on; $('scan-fm-on').checked = on; d.classList.toggle('on', on); check(); }
-    set(o.code, st.on);
+    // Nút báo khi web đang mở (o.watch: { state(), set(code, on), text(st) }, hiện chỉ Lọc coin dùng).
+    function watch() {
+      if (!o.watch) return; const w = o.watch.state(), same = w.on && w.code === st.good, b = $('scan-fm-watch');
+      b.textContent = same ? 'Tắt báo coin' : w.on ? 'Đổi sang báo theo công thức này' : 'Báo khi có coin vừa đạt'; b.classList.toggle('active', same); b.setAttribute('aria-pressed', same); $('scan-fm-watch-msg').textContent = o.watch.text(w, same);
+    }
+    set(o.code, st.on); watch();
+    if (o.watch) {
+      $('scan-fm-watch').addEventListener('click', function () { if (!check()) return; const w = o.watch.state(); o.watch.set(st.good, !(w.on && w.code === st.good)); watch(); });
+      window.addEventListener('storage', function (e) { if (e.key === o.watch.key) watch(); });
+    }
     $('scan-fm-on').addEventListener('change', function () { st.on = this.checked; d.classList.toggle('on', st.on); o.changed(); });
-    $('scan-fm-code').addEventListener('input', function () { $('scan-fm-res').innerHTML = ''; clearTimeout(st.timer); st.timer = setTimeout(function () { if (check() && st.on) o.changed(); }, 500); });
-    d.addEventListener('click', function (e) { const b = e.target.closest('[data-fm]'); if (b) { set(S.find(function (x) { return x.id === b.dataset.fm; }).code, true); o.changed(); } });
+    $('scan-fm-code').addEventListener('input', function () { $('scan-fm-res').innerHTML = ''; clearTimeout(st.timer); st.timer = setTimeout(function () { const ok = check(); watch(); if (ok && st.on) o.changed(); }, 500); });
+    d.addEventListener('click', function (e) { const b = e.target.closest('[data-fm]'); if (b) { set(S.find(function (x) { return x.id === b.dataset.fm; }).code, true); watch(); o.changed(); } });
     const pc = function (v) { return v == null ? '–' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v * 100).toFixed(1).replace('.', ',') + '%'; }, tone = function (v) { return v > 0 ? 'up' : v < 0 ? 'down' : ''; };
     $('scan-fm-study').addEventListener('click', async function () {
       if (!check()) return;

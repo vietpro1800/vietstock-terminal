@@ -186,6 +186,7 @@ VST.auth.guard().then(function (ctx) {
       changed: function () { state.scan.code = FM.code(); state.scan.codeOn = FM.on(); saveScan(); render(); },
       data: async function () { await loadBars(); while (state.loading) await new Promise(function (ok) { setTimeout(ok, 300); }); return { bars: fmBars().closed, index: null }; },
       toQuant: IN_QUANT ? function (code) { document.dispatchEvent(new CustomEvent('vst:quant-formula', { detail: { code: code } })); } : null,
+      watch: VST.coinWatch ? { key: VST.coinWatch.KEY, state: VST.coinWatch.state, set: VST.coinWatch.set, text: watchText } : null,
     });
     syncForm();
 
@@ -243,6 +244,14 @@ VST.auth.guard().then(function (ctx) {
       const tr = e.target.closest('tr[data-chart]');
       if (tr && e.key === 'Enter') VST.nav.open('dashboard.html?symbol=' + encodeURIComponent(tr.dataset.chart));
     });
+  }
+
+  function watchText(w, same) {
+    if (!w.on) return 'Khi web đang mở, khoảng 10 phút xem lại một lần và báo coin vừa đạt công thức, cả cuối tuần. Đóng web thì không báo.';
+    let off = false; try { off = localStorage.getItem('vst.picksNotify') === 'off'; } catch (e) { /* bỏ qua */ }
+    if (off) return 'Đang bật, nhưng thông báo điểm mua đang tắt ở Tùy chỉnh hiển thị nên chưa báo được.';
+    const seen = Object.keys(w.seen), t = seen.map(function (s) { return s + ' ' + w.seen[s] + (w.now.indexOf(s) < 0 ? ' (nay không còn đạt)' : ''); }).join(', ');
+    return (same ? '' : 'Đang báo theo một công thức khác. ') + (w.err ? 'Lượt gần nhất lỗi: ' + w.err + ' Sẽ thử lại. ' : w.at ? 'Xem lần cuối lúc ' + clock(w.at) + (w.n ? ', ' + w.n + '/' + w.of + ' coin' : '') + '. ' : 'Sẽ xem lần đầu trong khoảng một phút. ') + (seen.length ? 'Đã báo từ 7:00 sáng: ' + t + '.' : w.n ? 'Chưa có coin nào vừa đạt từ 7:00 sáng.' : '');
   }
 
   function changed() {

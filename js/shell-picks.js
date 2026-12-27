@@ -71,6 +71,19 @@
       if (t) VST.shellAlerts.notify(t, null, 'quant?tab=daily');
     } catch (e) { /* ghi ở L.state().err, tab Hôm nay nêu */ } finally { scanning = false; }
   }
+  // Coin vừa đạt công thức tự viết (js/coin-watch.js), khoảng 10 phút một lượt, cả ngày lẫn cuối tuần.
+  const F3 = [['indicators', 'indicators'], ['backtest', 'backtest'], ['formula', 'formula'], ['crypto', 'crypto'], ['crypto-scan', 'cryptoScan'], ['coin-watch', 'coinWatch']];
+  let coining = false;
+  async function coinScan() {
+    let on = false; try { on = /"on":\s*true/.test(localStorage.getItem('vst.crypto.fmwatch.v1') || '') && localStorage.getItem(OFF) !== 'off'; } catch (e) { /* bỏ qua */ }
+    if (coining || !on || !VST.shell || !VST.shell.can || !VST.shell.can('cr-quant')) return;
+    coining = true;
+    try {
+      for (let i = 0; i < F3.length; i++) await need(F3[i]);
+      if (!VST.coinWatch.due(Date.now())) return;
+      const t = await VST.coinWatch.scan(); if (t) VST.shellAlerts.notify(t, null, 'cr-quant?tab=scan');
+    } catch (e) { /* ghi ở VST.coinWatch.state().err, tab Lọc coin nêu */ } finally { coining = false; }
+  }
   function allowed() {
     if (!VST.marketClock || !VST.shell || !VST.shell.can || !VST.shell.can('quant')) return false;
     try { return localStorage.getItem(OFF) !== 'off'; } catch (e) { return true; }
@@ -98,4 +111,5 @@
   }
   setTimeout(function () { tick(); setInterval(tick, 120000); }, 45000);
   setTimeout(function () { liveScan(); setInterval(liveScan, 60000); }, 20000);
+  setTimeout(function () { coinScan(); setInterval(coinScan, 60000); }, 25000);
 })(typeof window !== 'undefined' ? window : globalThis);
