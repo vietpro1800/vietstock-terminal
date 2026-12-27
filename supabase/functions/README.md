@@ -114,3 +114,9 @@ npx supabase functions deploy vst-val --project-ref vrotlzkbcedsodbvhbqn --no-ve
 ```
 
 - Kiểm tra: `https://vrotlzkbcedsodbvhbqn.supabase.co/functions/v1/vst-val?health=1` (không cần đăng nhập) → `stock.ok` và `index.ok` là `true`.
+
+## vst-games (trò chơi online)
+
+Triển khai như các hàm trên (`--no-verify-jwt`, hàm tự kiểm đăng nhập). Trước đó chạy mục 14 của `supabase/schema.sql`. Luật chơi lấy từ `js/games/*.js`
+của đúng commit ghi trong `index.ts`: sửa luật thì đẩy lên main, thay mã commit ở 5 dòng `import`, chạy `node tests/games-fn.test.js`, rồi triển khai lại.
+Kiểm tra sau khi triển khai: mở `<supabase.url>/functions/v1/vst-games?health=1` phải thấy `"ok":true`.

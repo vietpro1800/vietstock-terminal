@@ -79,7 +79,7 @@ window.VST = window.VST || {};
         if (g.dead[s]) return;
         const c = cell(p), k = at[p].indexOf(s), many = at[p].length > 1;
         t.style.left = ((c[0] - 1) * 12.5 + 6.25 + (many ? (k % 2 ? 2.6 : -2.6) : 0)) + '%';
-        t.style.top = ((c[1] - 1) * 12.5 + 7.4 + (many ? (k > 1 ? 2.4 : -1.6) : 0)) + '%';
+        t.style.top = ((c[1] - 1) * 12.5 + 6.6 + (many && at[p].length > 2 ? (k > 1 ? 1.6 : -3.6) : 0)) + '%';
         t.classList.toggle('on', (acting >= 0 ? acting : g.turn) === s);
       });
     }
@@ -132,6 +132,7 @@ window.VST = window.VST || {};
       if (busy || sending) return;
       sending = true; info = -1; drawMid();
       const r = await ctx.send(mv);
+      if (r && r.gone) return; // đã rời bàn trong lúc chờ
       sending = false;
       if (!r || r.err || !busy) draw();
     }
