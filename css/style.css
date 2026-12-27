@@ -7099,6 +7099,10 @@ a.ov-ix:hover { border-color: var(--border-strong); transform: translateY(-1px);
 .crs-presets button { min-height: 36px; }
 .cr-coin-n.crs-fx { max-width: none; color: var(--accent, var(--text)); }
 .qt-crs .scan-crit { margin-bottom: var(--sp-1); }
+/* Mở ô công thức thì cả ô Lọc coin tự cuộn, bảng kết quả giữ chiều cao đủ đọc (khung cố định chỉ còn vài dòng). */
+body .qt-crs .cr-scan.fit-col:has(.scan-crit.on) { overflow-y: auto; }
+body .qt-crs .cr-scan.fit-col:has(.scan-crit.on) > .crs-wrap.fit-grow { flex: none; max-height: 60vh; min-height: 160px; }
+.qt-crs .scan-crit .qt-code { min-height: 0; height: 130px; }
 .crs-crit { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-1); }
 .crs-c {
   display: flex; align-items: center; gap: var(--sp-2); min-height: var(--tap); padding: 0 var(--sp-2);
