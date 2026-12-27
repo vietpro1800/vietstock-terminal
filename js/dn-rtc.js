@@ -1,4 +1,4 @@
-/* Dựng Nước — nối thẳng các máy với nhau (WebRTC) để trận đấu không tốn tin của Supabase.
+/* Đế Chế Việt (tên cũ Dựng Nước) — nối thẳng các máy với nhau (WebRTC) để trận đấu không tốn tin của Supabase.
    DN.mesh(relay, o): relay = kênh Supabase (dn-net.js supaBus). Kênh chỉ dùng cho phòng chờ và lúc bắt tay; máy nào chưa nối thẳng được thì tin mới đi qua kênh.
    Sổ đếm tin (DN.ledger): mỗi máy đếm tin mình gửi qua kênh trong tháng, gặp nhau thì trao đổi số lớn nhất, nên biết gần đúng cả nhà đã dùng bao nhiêu mà không cần bảng nào. */
 (function (root) {

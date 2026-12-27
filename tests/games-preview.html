@@ -39,7 +39,7 @@
       };
       if (!qs.get('two')) {
         const root = document.createElement('main'); host.appendChild(root);
-        const net = VST.gameNet.local({ key: null, rng: rng }), page = VST.GamesPage(root, { local: net, online: null, flat: !!qs.get('flat') });
+        const net = VST.gameNet.local({ key: null, rng: rng }), page = VST.GamesPage(root, { local: net, online: null, flat: !!qs.get('flat'), img: '../img/' });
         window.PAGE = page; window.NET = net;
         if (qs.get('why')) setInterval(function () { const x = root.querySelector('.cp-3d'); document.title = 'Bàn: ' + (x && x.dataset.why ? 'phẳng, ' + x.dataset.why : x && x.querySelector('canvas') ? '3D' : 'chưa có'); }, 500);
         if (g) root.querySelector('[data-do="solo"][data-g="' + g + '"]').click();
@@ -53,7 +53,7 @@
         const root = document.createElement('main'); host.appendChild(root);
         const user = { uid: u[0], name: u[1] }, net = VST.gameNet.local({ key: null, store: store, srv: srv, subs: subs, user: user });
         net.kind = 'online'; net.duel = true;
-        const p = VST.GamesPage(root, { local: VST.gameNet.local({ key: null }), online: net });
+        const p = VST.GamesPage(root, { local: VST.gameNet.local({ key: null }), online: net, img: '../img/' });
         if (qs.get('fast')) auto(root, p);
         return { root: root, page: p, net: net };
       });

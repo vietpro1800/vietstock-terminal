@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<!-- Logo Đế Chế Việt, tự vẽ: mặt trống đồng, hai ngọn giáo bắt chéo, nhà sàn mái cong. -->
+<path d="M6 6 58 58M58 6 6 58" stroke="#6b4423" stroke-width="3" stroke-linecap="round"/>
+<path d="M2 2l9.5 3.500L5.5 11.500zM62 2l-9.5 3.5 6 6z" fill="#e8edf2" stroke="#5b6670" stroke-width=".8"/>
+<circle cx="32" cy="32" r="28.5" fill="#7a4a1c"/><circle cx="32" cy="32" r="27.3" fill="#d79a3e"/>
+<g fill="#7a4a1c"><circle cx="32.0" cy="6.7" r="1.1"/><circle cx="37.6" cy="7.3" r="1.1"/><circle cx="43.0" cy="9.2" r="1.1"/><circle cx="47.8" cy="12.2" r="1.1"/><circle cx="51.8" cy="16.2" r="1.1"/><circle cx="54.8" cy="21.0" r="1.1"/><circle cx="56.7" cy="26.4" r="1.1"/><circle cx="57.3" cy="32.0" r="1.1"/><circle cx="56.7" cy="37.6" r="1.1"/><circle cx="54.8" cy="43.0" r="1.1"/><circle cx="51.8" cy="47.8" r="1.1"/><circle cx="47.8" cy="51.8" r="1.1"/><circle cx="43.0" cy="54.8" r="1.1"/><circle cx="37.6" cy="56.7" r="1.1"/><circle cx="32.0" cy="57.3" r="1.1"/><circle cx="26.4" cy="56.7" r="1.1"/><circle cx="21.0" cy="54.8" r="1.1"/><circle cx="16.2" cy="51.8" r="1.1"/><circle cx="12.2" cy="47.8" r="1.1"/><circle cx="9.2" cy="43.0" r="1.1"/><circle cx="7.3" cy="37.6" r="1.1"/><circle cx="6.7" cy="32.0" r="1.1"/><circle cx="7.3" cy="26.4" r="1.1"/><circle cx="9.2" cy="21.0" r="1.1"/><circle cx="12.2" cy="16.2" r="1.1"/><circle cx="16.2" cy="12.2" r="1.1"/><circle cx="21.0" cy="9.2" r="1.1"/><circle cx="26.4" cy="7.3" r="1.1"/></g>
+<circle cx="32" cy="32" r="22.8" fill="#a96c27"/><circle cx="32" cy="32" r="21.3" fill="#f0c265"/>
+<path d="M32.0 10.0 L33.7 22.7 L40.7 12.0 L36.7 24.1 L47.6 17.5 L38.8 26.7 L51.5 25.5 L39.5 30.0 L51.5 34.5 L38.8 33.3 L47.6 42.5 L36.7 35.9 L40.7 48.0 L33.7 37.3 L32.0 50.0 L30.3 37.3 L23.3 48.0 L27.3 35.9 L16.4 42.5 L25.2 33.3 L12.5 34.5 L24.5 30.0 L12.5 25.5 L25.2 26.7 L16.4 17.5 L27.3 24.1 L23.3 12.0 L30.3 22.7z" fill="#c0392b"/>
+<path d="M13 47h38" stroke="#5a3515" stroke-width="2.6" stroke-linecap="round"/>
+<path d="M17 47v8M26 47v9.500M38 47v9.500M47 47v8" stroke="#5a3515" stroke-width="2.8" stroke-linecap="round"/>
+<path d="M18 36h28v10H18z" fill="#c98a45"/><path d="M18 40.500h28" stroke="#8a5626" stroke-width="1.2"/><path d="M29 38.500h6V46h-6z" fill="#3d2410"/>
+<path d="M8 21.500C16 28 25 29.5 32 29.500S48 28 56 21.500C54 29 51 34 48 38H16C13 34 10 29 8 21.500z" fill="#9c2f22" stroke="#4a160f" stroke-width="1.3" stroke-linejoin="round"/>
+<path d="M8 21.500C16 28 25 29.5 32 29.500S48 28 56 21.5" fill="none" stroke="#ffdf8f" stroke-width="2" stroke-linecap="round"/>
+<path d="M20 31.5 21.5 37M26.5 32.500l.8 4.500M32 32.700V37M37.5 32.500l-.8 4.500M44 31.5 42.5 37" stroke="#d2614f" stroke-width="1.2" stroke-linecap="round"/>
+</svg>

@@ -47,7 +47,7 @@ function rig(rpc) {
     eq(S.status(at(150000), now, pages).text, 'Online 2 phút trước · xem Quant');
     eq(S.status(at(59.9 * M), now, pages).text, 'Online 59 phút trước · xem Quant');
     eq(S.status(at(2.9 * H, 'la'), now, pages).text, 'Online 2 giờ trước');
-    eq(S.status(at(3 * D + H, 'dungnuoc'), now, pages).text, 'Online 3 ngày trước · xem Dựng Nước');
+    eq(S.status(at(3 * D + H, 'dungnuoc'), now, pages).text, 'Online 3 ngày trước · xem Đế Chế Việt');
     eq(S.status(undefined, now, pages).text, 'Chưa có dữ liệu online');
     eq(S.status({ seen_at: 'x' }, now, pages).known, false);
   });
@@ -86,7 +86,7 @@ function rig(rpc) {
     const n = r.calls.length; await r.tick(5 * 60000); assert(r.calls.length - n >= 4);
   });
 
-  await test('Khung và Dựng Nước có gọi ghi; các trang nạp seen.js trước file dùng nó', function () {
+  await test('Khung và Đế Chế Việt có gọi ghi; các trang nạp seen.js trước file dùng nó', function () {
     assert(/VST\.seen\.start\(VST\.auth\.client, current\)/.test(src('js/shell.js')) && /VST\.seen\.page\(id\)/.test(src('js/shell.js')));
     assert(/VST\.seen\.start\(VST\.auth\.client, 'dungnuoc'\)/.test(src('js/dn-boot.js')));
     [['index.html', 'shell.js'], ['admin.html', 'admin.js'], ['dungnuoc.html', 'dn-boot.js']].forEach(function (x) {
