@@ -1607,3 +1607,22 @@ $$;
 
 revoke execute on function public.touch_seen(text) from public, anon;
 grant  execute on function public.touch_seen(text) to authenticated;
+
+-- 16. Lần đăng nhập gần nhất (trang Quản trị) ---------------------------
+-- Lấy từ Supabase Auth, có cả thời gian trước khi có bảng user_seen. Chỉ trả về id và hai mốc giờ, và chỉ khi người gọi là admin
+-- (tài khoản khác nhận danh sách rỗng). active_at = lần phiên đăng nhập tự gia hạn gần nhất, tức web còn mở lúc đó.
+create or replace function public.account_logins()
+returns table (user_id uuid, signed_in_at timestamptz, active_at timestamptz)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select u.id, u.last_sign_in_at,
+    (select max(s.refreshed_at at time zone 'utc') from auth.sessions s where s.user_id = u.id)
+  from auth.users u
+  where (select public.is_admin());
+$$;
+
+revoke execute on function public.account_logins() from public, anon;
+grant  execute on function public.account_logins() to authenticated;

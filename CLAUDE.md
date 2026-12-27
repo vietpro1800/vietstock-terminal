@@ -940,6 +940,8 @@ sau này mở rộng nhiều người dùng có đăng nhập.
   gọi hàm `touch_seen(p_page)` lúc mở, lúc đổi trang (chờ 2 giây) và mỗi phút khi tab đang hiện; lỗi thì giãn dần tới 15 phút, không báo. Bảng `user_seen` (mục 15 `schema.sql`): mỗi tài khoản một dòng,
   giờ máy chủ, không lịch sử; không tài khoản nào ghi thẳng, chỉ admin đọc. Trang Quản trị hiện dưới email mỗi tài khoản + số đang online cạnh tiêu đề, tự lấy lại mỗi 30 giây và **chỉ đổi chữ tại chỗ**
   (xếp người đang online lên đầu khi tải / đổi bộ lọc, không xếp lại lúc tự cập nhật để nút không chạy khỏi ngón tay). Trang mới nằm ngoài khung muốn được ghi thì nạp `seen.js`, gọi `VST.seen.start` và thêm tên vào `pageLabel`.
+  **Lần đăng nhập gần nhất** (hàm `account_logins()`, mục 16 `schema.sql`, chỉ admin nhận được dòng): lấy từ Supabase Auth, hiện cạnh ngày đăng ký; tài khoản chưa có dòng `user_seen` thì dòng trạng thái ghi
+  "Mở web … trước" (phiên tự gia hạn), "Đăng nhập … trước" hoặc "Chưa từng đăng nhập".
   Xem thử bằng số giả: `tests/powerrank-shared-preview.html?page=admin`. Kiểm thử: `node tests/seen.test.js`.
 - Link trong email (xác nhận, quên mật khẩu) dùng `VST.auth.pageUrl(...)` để chạy đúng cả GitHub Pages lẫn localhost.
 - Dùng `flowType: 'implicit'` để link email mở được trên thiết bị khác nơi đăng ký.

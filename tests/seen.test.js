@@ -52,6 +52,18 @@ function rig(rpc) {
     eq(S.status({ seen_at: 'x' }, now, pages).known, false);
   });
 
+  await test('Chưa có dòng online: dùng lần mở web / đăng nhập từ Supabase Auth', function () {
+    const iso = (ms) => new Date(now - ms).toISOString(), t = (l) => S.status(undefined, now, pages, l).text;
+    eq(t({ signed_in_at: iso(11 * H), active_at: iso(H + M) }), 'Mở web 1 giờ trước');
+    eq(t({ signed_in_at: iso(2 * D), active_at: null }), 'Đăng nhập 2 ngày trước');
+    eq(t({ signed_in_at: iso(2 * D), active_at: iso(2 * D) }), 'Đăng nhập 2 ngày trước');
+    eq(t({ signed_in_at: null, active_at: null }), 'Chưa từng đăng nhập');
+    eq(t(null), 'Chưa có dữ liệu online');
+    eq(S.status(at(H), now, pages, { signed_in_at: iso(M) }).text, 'Online 1 giờ trước · xem Quant');
+    const rows = ['a', 'b', 'c', 'd'].map((id) => ({ id }));
+    eq(S.order(rows, { d: at(3 * H) }, now, { a: { signed_in_at: null }, b: { signed_in_at: iso(D) }, c: { signed_in_at: iso(D), active_at: iso(H) } }).map((r) => r.id).join(''), 'cdba');
+  });
+
   await test('Xếp: đang online trước (giữ thứ tự cũ), rồi gần đây hơn, chưa có dữ liệu cuối', function () {
     const rows = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id })), seen = { b: at(3 * H), c: at(60000), d: at(5000), e: at(H) };
     eq(S.order(rows, seen, now).map((r) => r.id).join(''), 'cdeba');
@@ -95,7 +107,7 @@ function rig(rpc) {
   });
 
   await test('schema.sql: tài khoản không ghi thẳng, chỉ admin đọc, giờ do máy chủ đặt', function () {
-    const s = src('supabase/schema.sql').split(/^-- 15\. /m)[1];
+    const s = src('supabase/schema.sql').split(/^-- 15\. /m)[1].split(/^-- 16\. /m)[0];
     assert(/enable row level security/.test(s) && /revoke all on public\.user_seen from anon, authenticated/.test(s));
     assert(!/grant (insert|update|delete|all)/i.test(s));
     eq((s.match(/create policy/g) || []).length, 1); assert(/for select to authenticated\s+using \(\(select public\.is_admin\(\)\)\)/.test(s));
@@ -137,6 +149,17 @@ function rig(rpc) {
     ticks.forEach((f) => f()); await wait(100);
     assert(lines(d).includes('2:Đang online · đang xem Vĩ mô') && lines(d).includes('3:Online 10 phút trước · xem Quant'), lines(d).join(' | '));
     assert(d.querySelector('.user-row') === first && lines(d).map((x) => x[0]).join() === l.map((x) => x[0]).join(), 'không xếp lại khi tự cập nhật');
+  });
+  await test('Quản trị: hiện lần đăng nhập gần nhất; hàm chỉ trả dòng cho admin', async function () {
+    const db = P.makeDb(); db.user_seen = [];
+    db.logins = db.profiles.map((p, i) => ({ user_id: p.id, signed_in_at: i ? (i === 4 ? null : new Date(Date.now() - i * D - 1000).toISOString()) : new Date().toISOString(), active_at: null }));
+    const d = open(db); await wait(200);
+    const row = (id) => d.querySelector('.user-row[data-id="' + id + '"]') || d.querySelectorAll('.user-row').find((r) => r.dataset.id === id);
+    eq(row('2').querySelector('.user-seen').textContent, 'Đăng nhập 1 ngày trước');
+    assert(/^Đăng nhập gần nhất \d\d\/\d\d\/\d{4} \d\d:\d\d$/.test(row('2').querySelector('.user-login').textContent));
+    eq(row('5').querySelector('.user-login').textContent, 'Chưa từng đăng nhập');
+    const s = src('supabase/schema.sql').split(/^-- 16\. /m)[1];
+    assert(/where \(select public\.is_admin\(\)\)/.test(s) && /revoke execute on function public\.account_logins\(\) from public, anon/.test(s));
   });
   G.setInterval = realInterval;
 

@@ -28,17 +28,33 @@ VST.seen = (function () {
     if (ms < DAY) return Math.floor(ms / HOUR) + ' giờ';
     return Math.floor(ms / DAY) + ' ngày';
   }
+  const ms = (v) => (v ? Date.parse(v) : NaN);
+  // Giờ gần nhất biết được từ Supabase Auth (hàm account_logins): phiên tự gia hạn khi web đang mở, hoặc lần đăng nhập. Không có → NaN.
+  function loginAt(login) {
+    const a = ms(login && login.active_at), b = ms(login && login.signed_in_at);
+    return isFinite(a) && isFinite(b) ? Math.max(a, b) : isFinite(a) ? a : b;
+  }
   // Dòng của một tài khoản (hoặc không có) → { online, text }. now = giờ lúc lấy số liệu.
-  function status(row, now, pages) {
-    const at = row && row.seen_at ? Date.parse(row.seen_at) : NaN;
-    if (!isFinite(at)) return { online: false, known: false, text: 'Chưa có dữ liệu online' };
-    const ms = Math.max(0, now - at), page = pageLabel(row.page, pages);
-    if (ms < ONLINE_MS) return { online: true, known: true, text: 'Đang online' + (page ? ' · đang xem ' + page : '') };
-    return { online: false, known: true, text: 'Online ' + ago(ms) + ' trước' + (page ? ' · xem ' + page : '') };
+  // login (tùy chọn) = dòng account_logins: dùng khi tài khoản chưa có dòng user_seen (chưa mở bản web ghi lần online).
+  function status(row, now, pages, login) {
+    const at = ms(row && row.seen_at);
+    if (!isFinite(at)) {
+      if (!login) return { online: false, known: false, text: 'Chưa có dữ liệu online' };
+      const l = loginAt(login);
+      if (!isFinite(l)) return { online: false, known: true, text: 'Chưa từng đăng nhập' };
+      return { online: false, known: true, text: (l > ms(login.signed_in_at) + MIN ? 'Mở web ' : 'Đăng nhập ') + ago(Math.max(0, now - l)) + ' trước' };
+    }
+    const d = Math.max(0, now - at), page = pageLabel(row.page, pages);
+    if (d < ONLINE_MS) return { online: true, known: true, text: 'Đang online' + (page ? ' · đang xem ' + page : '') };
+    return { online: false, known: true, text: 'Online ' + ago(d) + ' trước' + (page ? ' · xem ' + page : '') };
   }
   // Xếp danh sách: đang online trước, rồi tới người online gần đây hơn, chưa có dữ liệu cuối cùng; bằng nhau thì giữ thứ tự cũ.
-  function order(rows, seen, now) {
-    const at = (r) => { const s = seen[r.id], t = s ? Date.parse(s.seen_at) : NaN; return isFinite(t) ? (now - t < ONLINE_MS ? Infinity : t) : -1; };
+  // logins (tùy chọn): { id: dòng account_logins }, thay cho lần online khi chưa có.
+  function order(rows, seen, now, logins) {
+    const at = (r) => {
+      const t = ms(seen[r.id] && seen[r.id].seen_at), l = loginAt(logins && logins[r.id]);
+      return isFinite(t) ? (now - t < ONLINE_MS ? Infinity : t) : isFinite(l) ? l : -1;
+    };
     return rows.map((r, i) => [r, i, at(r)]).sort((a, b) => (a[2] === b[2] ? a[1] - b[1] : b[2] > a[2] ? 1 : -1)).map((x) => x[0]);
   }
   // Số tài khoản đang online trong danh sách rows.

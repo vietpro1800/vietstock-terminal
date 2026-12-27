@@ -9,7 +9,7 @@
   const ROLE_LABEL = { admin: 'Admin', user: 'Người dùng' };
 
   const state = { me: null, rows: [], filter: null, search: '', defaults: null, dataDefault: false, saving: {},
-    seen: null, seenAt: 0 }; // seen: { id tài khoản: dòng user_seen } lấy lúc seenAt; null = chưa lấy được (chưa có bảng)
+    seen: null, seenAt: 0, logins: null }; // seen: { id tài khoản: dòng user_seen } lấy lúc seenAt; null = chưa lấy được (chưa có bảng)
   const COLS = 'id, email, role, status, created_at, pages, powerrank_data';
   // Cột riêng cạnh cột "Xếp hạng cơ bản": bật / tắt xem số liệu có sẵn (bản xem lập từ bộ file admin đã nạp). Lưu ở cột
   // powerrank_data của profiles / page_defaults, máy chủ chặn bằng RLS (mục 6b, 12 supabase/schema.sql).
@@ -59,16 +59,30 @@
     } catch (err) { /* giữ số liệu lần trước, tính theo giờ lần trước; chưa có bảng thì không hiện phần này */ }
   }
 
+  // Lần đăng nhập gần nhất theo Supabase Auth (hàm account_logins, chỉ admin gọi được). Chưa có hàm / lỗi: trang như cũ.
+  async function loadLogins() {
+    try {
+      const res = await auth.client.rpc('account_logins');
+      if (res.error) throw res.error;
+      const map = {};
+      (res.data || []).forEach(function (r) { map[r.user_id] = r; });
+      state.logins = map;
+    } catch (err) { /* giữ số liệu lần trước */ }
+  }
+  function loginOf(id) { return state.logins ? state.logins[id] : null; }
+
   async function refreshSeen() {
     await loadSeen();
     paintSeen();
   }
 
-  function seenOf(id) { return VST.seen.status(state.seen[id], state.seenAt, auth.PAGES); }
+  function seenOf(id) { return VST.seen.status(state.seen[id], state.seenAt, auth.PAGES, loginOf(id)); }
 
   function seenTitle(id) {
     const r = state.seen[id];
-    return r ? 'Lần online gần nhất: ' + fmtDate(r.seen_at) : 'Tài khoản chưa mở web từ khi có phần này';
+    if (r) return 'Lần online gần nhất: ' + fmtDate(r.seen_at);
+    const l = loginOf(id);
+    return l && l.active_at ? 'Web còn mở lúc ' + fmtDate(l.active_at) + ' (theo phiên đăng nhập); chưa ghi được trang đang xem' : 'Tài khoản chưa mở web từ khi có phần ghi online';
   }
 
   function seenHtml(id) {
@@ -113,7 +127,7 @@
       if (def.error) throw def.error;
       state.defaults = def.data ? def.data.pages || [] : [];
       state.dataDefault = !!(def.data && def.data[DATA_COL]);
-      await loadSeen();
+      await Promise.all([loadSeen(), loadLogins()]);
       if (!state.filter) state.filter = state.rows.some((r) => r.status === 'pending') ? 'pending' : 'all';
       $('notice').hidden = true;
       render();
@@ -141,7 +155,7 @@
       return (state.filter === 'all' || r.status === state.filter) &&
         (!state.search || r.email.toLowerCase().includes(state.search));
     });
-    if (state.seen) rows = VST.seen.order(rows, state.seen, state.seenAt);
+    if (state.seen) rows = VST.seen.order(rows, state.seen, state.seenAt, state.logins);
     $('list').innerHTML = rows.length ? rows.map(rowHtml).join('') : '<p class="dim center">Không có tài khoản nào.</p>';
     renderPerm();
   }
@@ -282,10 +296,16 @@
           '<span class="badge st-' + esc(r.status) + '">' + esc(STATUS_LABEL[r.status] || r.status) + '</span>' +
           '<span class="badge role-' + esc(r.role) + '">' + esc(ROLE_LABEL[r.role] || r.role) + '</span>' +
           '<span class="dim">Đăng ký ' + fmtDate(r.created_at) + '</span>' +
+          loginHtml(r.id) +
         '</div>' +
       '</div>' +
       '<div class="user-actions">' + (isMe ? '<span class="dim small">Không thể tự sửa tài khoản của mình</span>' : actions.join('')) + '</div>' +
       '</div>';
+  }
+
+  function loginHtml(id) {
+    const l = loginOf(id);
+    return l ? '<span class="dim user-login">' + (l.signed_in_at ? 'Đăng nhập gần nhất ' + fmtDate(l.signed_in_at) : 'Chưa từng đăng nhập') + '</span>' : '';
   }
 
   function btn(action, label, cls) {

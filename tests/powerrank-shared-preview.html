@@ -23,8 +23,11 @@
       const db = window.__db = PR_SAMPLE.makeDb();
       PR_SAMPLE.seedFiles(db, Date.UTC(2026, 11, 13, 9));
       // Lần online gần nhất (js/seen.js) ở trang Quản trị: số giả, tài khoản 1 và 3 luôn mới.
+      const ago = function (h) { return new Date(Date.now() - h * 3600000).toISOString(); };
+      db.logins = [{ user_id: '1', signed_in_at: ago(50) }, { user_id: '3', signed_in_at: ago(30), active_at: ago(0.2) }, { user_id: '2', signed_in_at: ago(12), active_at: ago(1.7) },
+        { user_id: '4', signed_in_at: ago(59) }, { user_id: '5', signed_in_at: null, active_at: null }];
       Object.defineProperty(db, 'user_seen', { get: function () {
-        return [['1', 0, 'admin'], ['3', 20, 'quant'], ['2', 320, 'rrg'], ['4', 3 * 86400 + 60, 'dashboard']].map(function (x) {
+        return [['1', 0, 'admin'], ['3', 20, 'quant']].map(function (x) {
           return { user_id: x[0], page: x[2], seen_at: new Date(Date.now() - x[1] * 1000).toISOString() };
         });
       } });
