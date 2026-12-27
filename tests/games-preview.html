@@ -5,29 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Xem thử Trò chơi · ThảoChi Stock</title>
   <!-- Xem thử 3 game không cần đăng nhập, không gọi mạng, không ghi vào máy:
-       ?g=tl|ph|ty mở thẳng một ván với máy, &theme=light, &seed=5, &fast=1 (tự chơi bằng nút Gợi ý / máy)
+       ?g=tl|ph|ty mở thẳng một ván với máy, &theme=light, &seed=5, &w=390&h=844 (khung cỡ điện thoại), &fast=1 (tự chơi bằng nút Gợi ý / máy)
        ?two=1&g=tl: hai người chơi chung một phòng cạnh nhau (máy chủ thu nhỏ chạy trong trang, có giới hạn giờ như online) -->
   <script src="../js/theme.js"></script>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="../css/style.css">
-  <link rel="stylesheet" href="../css/games.css">
+  <script>['style', 'games'].forEach(function (f) { document.write('<link rel="stylesheet" href="../css/' + f + '.css?r=' + Date.now() + '">'); });</script>
   <style>.duo { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .duo > main { padding: 6px; min-width: 0; }</style>
 </head>
 <body class="gmpage">
   <div id="host"></div>
-  <script>window.VST = window.VST || {}; VST.config = {}; VST.escapeHtml = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };</script>
-  <script src="../js/games/cards.js"></script>
-  <script src="../js/games/tienlen.js"></script>
-  <script src="../js/games/phom.js"></script>
-  <script src="../js/games/tycoon.js"></script>
-  <script src="../js/games/server.js"></script>
-  <script src="../js/games/net.js"></script>
-  <script src="../js/games/view-cards.js"></script>
-  <script src="../js/games/view-tycoon.js"></script>
-  <script src="../js/games/page.js"></script>
+  <script>window.VST = window.VST || {}; VST.config = {}; VST.escapeHtml = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
+    ['cards', 'tienlen', 'phom', 'tycoon', 'server', 'net', 'view-cards', 'view-tycoon', 'page'].forEach(function (f) { document.write('<script src="../js/games/' + f + '.js?r=' + Date.now() + '"><\/script>'); }); // không dùng bản cũ trong bộ nhớ đệm</script>
   <script>
     (async function () {
       const qs = new URLSearchParams(location.search), g = qs.get('g'), host = document.getElementById('host');
+      if (qs.get('w')) { // xem ở bề rộng điện thoại: &w=390&h=844
+        const f = document.createElement('iframe'), p2 = new URLSearchParams(location.search); p2.delete('w'); p2.delete('h');
+        f.style.cssText = 'display:block;margin:0 auto;border:0;width:' + (+qs.get('w')) + 'px;height:' + (+qs.get('h') || 844) + 'px'; f.src = location.pathname + '?' + p2; host.appendChild(f); return;
+      }
       if (qs.get('theme')) document.documentElement.dataset.theme = qs.get('theme');
       const rng = qs.get('seed') ? VST.cards.seeded(+qs.get('seed')) : undefined;
       const wait = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
