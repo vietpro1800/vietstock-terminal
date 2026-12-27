@@ -23,4 +23,7 @@ const r = M.analyse([s1, s2, s3], { cost: 0 }); assert.ok(r.mix.sharpe > Math.ma
 const q = M.analyse([s1, s1], {}); assert.ok(/cùng nhau/.test(M.verdict(q, ['A', 'B']).text)); assert.strictEqual(q.without, null);
 const m = (cagr, dd, sh) => ({ cagr: cagr, maxDrawdown: dd, sharpe: sh }), v = (x, e) => M.verdict({ mix: x, each: e, best: 0, avgCorrel: 0.2 }, ['A', 'B']).cls;
 assert.strictEqual(v(m(0.1, -0.1, 1.2), [m(0.12, -0.2, 0.9), m(0.02, -0.2, 0.2)]), 'up'); assert.strictEqual(v(m(-0.01, -0.1, -0.1), [m(0.01, -0.2, 0.1), m(-0.03, -0.2, -0.3)]), 'down'); assert.strictEqual(v(m(0.05, -0.2, 0.4), [m(0.12, -0.2, 0.9), m(0.02, -0.2, 0.2)]), 'ref');
+// Từ lúc lưu: tính từ giá đóng cửa ngày lưu; bản lưu trên trình duyệt lấy giờ trong id; lưu hôm nay thì 0 phiên; không biết ngày thì null.
+const e5 = eq([1, 1.1, 1.2, 1.5, 1.8]), ms = (T0 + 2 * 86400 + 3600) * 1000, x1 = M.since(e5, { id: 5, at: ms }, eq([10, 10, 10, 11, 12])); assert.strictEqual(x1.sessions, 2); near(x1.ret, 0.5); near(x1.bench, 0.2);
+near(M.since(e5, { id: 'l' + ms.toString(36) }).ret, 0.5); assert.strictEqual(M.since(e5, { id: 'l' + ((T0 + 9 * 86400) * 1000).toString(36) }).sessions, 0); assert.strictEqual(M.since(e5, { id: 7 }), null);
 console.log('đạt');

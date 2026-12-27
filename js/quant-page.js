@@ -2089,7 +2089,7 @@ VST.auth.guard().then(function (ctx) {
       const res = await client.from(TABLE).select('id, name, config, created_at').order('created_at', { ascending: false });
       if (res.error) throw res.error;
       state.store = 'db';
-      state.saved = res.data.map((r) => ({ id: r.id, name: r.name, config: r.config }));
+      state.saved = res.data.map((r) => ({ id: r.id, name: r.name, config: r.config, at: Date.parse(r.created_at) || 0 }));
     } catch (e) {
       state.store = 'local';
       state.saved = readLocalSaved();
@@ -2170,13 +2170,13 @@ VST.auth.guard().then(function (ctx) {
     $('qt-save').disabled = true;
     try {
       if (state.store === 'db' && !MK) {
-        const res = await client.from(TABLE).insert({ name: name, config: conf }).select('id, name, config').single();
+        const res = await client.from(TABLE).insert({ name: name, config: conf }).select('id, name, config, created_at').single();
         if (res.error) {
           if (!isMissingTable(res.error)) { showNotice(savedDbMessage(res.error)); return; }
           state.store = 'local';
           state.saved = readLocalSaved();
         } else {
-          state.saved.unshift({ id: res.data.id, name: res.data.name, config: res.data.config });
+          state.saved.unshift({ id: res.data.id, name: res.data.name, config: res.data.config, at: Date.parse(res.data.created_at) || Date.now() });
         }
       }
       if (state.store === 'local') {
