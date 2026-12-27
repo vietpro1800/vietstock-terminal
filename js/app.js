@@ -141,6 +141,13 @@ VST.auth.guard().then(function (ctx) {
   };
   if (SYMBOL_RE.test(urlSymbol)) state.cells[state.active].symbol = canonical(urlSymbol);
   while (state.cells.length < state.layout) state.cells.push(newCell());
+  // Màn hẹp (điện thoại, máy gập ≤ 960px): lần đầu mở thì thu gọn tên chỉ báo (như TradingView trên điện thoại), để tên không đè lên nến;
+  // nút mũi tên ở góc mở lại. Chỉ làm một lần (prefs.legendNarrow), sau đó theo lựa chọn của người xem.
+  state.legendNarrow = !!prefs.legendNarrow;
+  if (!state.legendNarrow && window.matchMedia && matchMedia('(max-width: 960px)').matches) {
+    state.cells.forEach((c) => { c.legendHidden = true; });
+    state.legendNarrow = true;
+  }
   const cur = () => state.cells[state.active];
 
   // Phần chạy của từng ô: DOM, biểu đồ, lượt tải, giá đóng cửa cuối.
@@ -2011,6 +2018,7 @@ VST.auth.guard().then(function (ctx) {
         chartType: c.chartType, scale: c.scale,
         recent: state.recent, sideTab: state.sideTab, sideCollapsed: state.sideCollapsed,
         layout: state.layout, active: state.active, cells: state.cells, syncSym: state.syncSym, syncTf: state.syncTf, syncTime: state.syncTime,
+        legendNarrow: state.legendNarrow || undefined,
       }));
     } catch (e) { /* bỏ qua: chế độ ẩn danh hoặc bị chặn lưu trữ */ }
   }
