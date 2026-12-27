@@ -759,6 +759,23 @@
     return ans >= 0 && trend.has(times[ans]) ? trend.get(times[ans]) : true;
   }
 
+  // Phần chuẩn bị chỉ phụ thuộc giá và khoảng thời gian, dùng lại được cho nhiều lần chạy (tối ưu tham số): lịch phiên, vị trí nến theo phiên, ROC, ATR.
+  // Trả { syms, days, info: { mã: { bars, map, day (phiên của từng nến, -1 ngoài khoảng), roc(), atr() } } }. Truyền qua opts.prep của portfolio.
+  function prepare(data, start, end) {
+    const syms = data.symbols.filter(function (s) { return Array.isArray(data.bars[s]) && data.bars[s].length > 1; });
+    if (!syms.length) throw new QuantError('Không có mã nào đủ dữ liệu để chạy.');
+    const days = calendar(data.bars, syms, start, end), at = new Map(days.map(function (t, d) { return [t, d]; })), info = {};
+    syms.forEach(function (s) {
+      const bars = data.bars[s], day = new Int32Array(bars.length);
+      bars.forEach(function (b, i) { const d = at.get(b.time); day[i] = d == null ? -1 : d; });
+      let r = null, a = null;
+      const col = function (k) { return bars.map(function (b) { return b[k]; }); };
+      info[s] = { bars: bars, map: indexMap(bars), day: day, roc: function () { return r || (r = ind.roc(col('close'), 20)); },
+        atr: function () { return a || (a = ind.atr(col('high'), col('low'), col('close'), 20)); } };
+    });
+    return { syms: syms, days: days, info: info };
+  }
+
   // ---------- Backtest cả danh mục theo tín hiệu ----------
   // data: { symbols, bars: { mã: nến (gồm lịch sử trước start) }, index?: nến VN-Index (cho chiến lược cần VN-Index),
   //   market?: nến chỉ số dùng cho bộ lọc thị trường (mặc định = index) }
@@ -805,18 +822,17 @@
     const outAt = opts.outAt > 0 ? opts.outAt : 0, outPct = Math.min(0.9, Math.max(0.1, opts.outPct || 0.5));
     const outTimes = Math.max(1, Math.min(3, Math.floor(opts.outTimes || 1))), lot = costs.lotSize || 1;
 
-    const syms = data.symbols.filter(function (s) { return Array.isArray(data.bars[s]) && data.bars[s].length > 1; });
-    if (!syms.length) throw new QuantError('Không có mã nào đủ dữ liệu để chạy.');
-    const info = {};
-    syms.forEach(function (s) {
-      const bars = data.bars[s];
+    const pre = opts.prep || prepare(data, opts.start, opts.end), syms = pre.syms, days = pre.days;
+    const info = {}, buyDays = days.map(function () { return null; }), order = {}; // buyDays[d]: mã có tín hiệu mua ở phiên d
+    syms.forEach(function (s, k) {
+      const x = pre.info[s], bars = x.bars;
       let sig = opts.signals ? opts.signals[s] : sf.fn(bars, { index: data.index });
       if (data.scores) sig = byScore(sig, data.scores[s], data.prios && data.prios[s]);
-      const closes = bars.map(function (b) { return b.close; });
-      info[s] = { bars: bars, map: indexMap(bars), sig: sig, roc: ind.roc(closes, 20), band: bands ? bands[s] || 0 : 0,
-        atr: needAtr ? ind.atr(bars.map(function (b) { return b.high; }), bars.map(function (b) { return b.low; }), closes, 20) : null };
+      info[s] = { bars: bars, map: x.map, sig: sig, roc: x.roc, band: bands ? bands[s] || 0 : 0, atr: needAtr ? x.atr() : null };
+      order[s] = k;
+      const en = sig.entry, ex = sig.exit;
+      for (let i = 0; i < bars.length; i++) if (en[i] && !ex[i] && x.day[i] >= 0) (buyDays[x.day[i]] || (buyDays[x.day[i]] = [])).push(s);
     });
-    const days = calendar(data.bars, syms, opts.start, opts.end);
     if (days.length < 2) throw new QuantError('Khoảng thời gian đã chọn không có đủ phiên giao dịch.');
 
     let cash = capital;
@@ -835,7 +851,7 @@
       const x = info[s];
       if (opts.rankBy === 'liquidity') return avgValue(x.bars, i, 20);
       if (opts.rankBy === 'prio' && data.prioRank) { const v = data.prioRank[s] ? data.prioRank[s][i] : NaN; return isNaN(v) ? -Infinity : v; }
-      const r = x.roc[i];
+      const r = x.roc()[i];
       return r == null ? -Infinity : r;
     };
 
@@ -938,11 +954,12 @@
 
       // 2) Định giá cuối phiên.
       let value = cash;
-      syms.forEach(function (s) {
+      const held = Object.keys(pos);
+      held.forEach(function (s) {
         const i = info[s].map.get(t);
         if (i != null) last[s] = info[s].bars[i].close;
+        value += bt.markValue(pos[s], last[s], costs);
       });
-      Object.keys(pos).forEach(function (s) { value += bt.markValue(pos[s], last[s], costs); });
       equity.push({ time: t, value: value });
       if (value > 0) stats.exposure += (value - cash) / value;
       prevEquity = value;
@@ -950,7 +967,7 @@
       // 3) Tín hiệu theo giá đóng cửa (chỉ mã có nến hôm nay).
       const mUp = trendAt(trend, trendTimes, t);
       const cands = [];
-      syms.forEach(function (s) {
+      held.sort(function (a, b) { return order[a] - order[b]; }).concat((buyDays[d] || []).filter(function (s) { return !pos[s]; })).forEach(function (s) {
         const x = info[s], i = x.map.get(t);
         if (i == null) return;
         const bar = x.bars[i], p = pos[s];
@@ -973,7 +990,7 @@
             if (p.buys < inParts && !p.outs && !pendPart[s] && mUp && (inStep > 0 ? bar.close >= p.lastBuy * (1 + inStep) : bar.close <= p.lastBuy * (1 + inStep))) pendAdd.push(s);
           } else delete pendPart[s];
           if (p.exitReason && bt.canSell(p.index, i + 1, costs.settleDays)) pendSell[s] = p.exitReason;
-        } else if (x.sig.entry[i] && !x.sig.exit[i]) {
+        } else {
           if (minValue && avgValue(x.bars, i, 20) < minValue) return;
           if (!mUp) { stats.market++; return; }
           cands.push({ s: s, p: priority(s, i) });
@@ -1776,6 +1793,9 @@
     operandLabel: operandLabel,
     signalFn: signalFn,
     portfolio: portfolio,
+    prepare: prepare,
+    byScore: byScore,
+    avgValue: avgValue,
     equalWeight: equalWeight,
     summary: summary,
     monteCarlo: monteCarlo,

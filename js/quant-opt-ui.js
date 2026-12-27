@@ -104,6 +104,12 @@
     const runs = list.map(() => null);
     let sk = null, sig = null, at = 0, eq = null, done = 0;
     try {
+      // Mã không phiên nào đủ thanh khoản thì không bao giờ được mua: bỏ ra cho nhanh, kết quả không đổi.
+      const D0 = L.data, mv = L.opts.minValue || 0, end = L.res.equity[L.res.equity.length - 1].time;
+      const syms = D0.symbols.filter((s) => { const b = D0.bars[s]; return b && b.length > 1 && (!mv || b.some((x, i) => x.time >= L.start && x.close * x.volume > 0 && Q.avgValue(b, i, 20) >= mv)); });
+      if (!syms.length) throw Object.assign(new Error('Không mã nào đủ thanh khoản trong khoảng này.'), { name: 'QuantError' });
+      const data = { symbols: syms, bars: D0.bars, index: D0.index, market: D0.market, prioRank: D0.prioRank };
+      const opts = Object.assign({}, L.opts, { prep: Q.prepare(data, L.start, end) });
       for (const j of jobs) {
         if (Date.now() - at > 60) {
           v.textContent = 'Đang chạy bộ ' + (done + 1) + '/' + jobs.length + '…'; C.status('loading', 'Tối ưu ' + done + '/' + jobs.length);
@@ -112,17 +118,17 @@
         if (stop) break;
         if (j.k !== sk) {
           const sf = Q.signalFn(defOf(j.conf)); sig = {}; sk = j.k;
-          L.data.symbols.forEach((s) => { const b = L.data.bars[s]; if (b && b.length > 1) sig[s] = sf.fn(b, { index: L.data.index }); });
+          syms.forEach((s) => { const x = sf.fn(D0.bars[s], { index: D0.index }); sig[s] = D0.scores ? Q.byScore(x, D0.scores[s], D0.prios && D0.prios[s]) : x; });
         }
         try {
-          const res = Q.portfolio(L.data, Object.assign({}, L.opts, O.optsOf(j.conf), { signals: sig }));
+          const res = Q.portfolio(data, Object.assign({}, opts, O.optsOf(j.conf), { signals: sig }));
           if (j.i === 0) eq = res.equity.map((e) => e.time);
           runs[j.i] = O.pack(res, C.summary(res));
         } catch (e) { runs[j.i] = null; }
         done++;
       }
       if (!runs[0]) { // dừng trước khi tới bộ đang dùng
-        const res = Q.portfolio(L.data, L.opts); eq = res.equity.map((e) => e.time); runs[0] = O.pack(res, C.summary(res));
+        const res = Q.portfolio(D0, L.opts); eq = res.equity.map((e) => e.time); runs[0] = O.pack(res, C.summary(res));
       }
       const r = O.analyse(runs, list, fs, eq, 0, C.ppy);
       last = { conf: conf, list: list, r: r };
