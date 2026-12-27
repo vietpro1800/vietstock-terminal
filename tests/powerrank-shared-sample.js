@@ -90,7 +90,8 @@
       };
       return q;
     }
-    return { from: from, storage: { from: () => storage }, auth: { onAuthStateChange: () => {}, getSession: async () => ({ data: {} }) } };
+    const rpc = async (fn) => (fn === 'account_logins' && db.logins ? { data: admin() ? copy(db.logins) : [], error: null } : { error: { message: 'no function' } });
+    return { from: from, rpc: rpc, storage: { from: () => storage }, auth: { onAuthStateChange: () => {}, getSession: async () => ({ data: {} }) } };
   }
 
   const out = { makeDb: makeDb, seedFiles: seedFiles, client: client, table: table };
