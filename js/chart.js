@@ -4051,7 +4051,7 @@ window.VST = window.VST || {};
     // Đường vẽ được của chỉ báo (line / bar), bỏ đường ẩn tên (noTitle).
     _alertPlots(x) {
       const sd = S.get(x.id);
-      return sd ? sd.plots.filter((pl) => (pl.type === 'line' || pl.type === 'bar') && !pl.noTitle && /^[a-z0-9_]{1,16}$/i.test(pl.key)) : [];
+      return sd && !sd.ext ? sd.plots.filter((pl) => (pl.type === 'line' || pl.type === 'bar') && !pl.noTitle && /^[a-z0-9_]{1,16}$/i.test(pl.key)) : [];
     }
     _studyLast(x, key) {
       if (!this._raw || !this._raw.length) return NaN;
