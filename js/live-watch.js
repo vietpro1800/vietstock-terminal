@@ -1,5 +1,5 @@
 // Báo theo chiến lược, công thức đã lưu ngay trong phiên (VST.liveWatch), chạy ở khung ứng dụng (js/shell-picks.js gọi) khi web đang mở.
-//   Khoảng 3 phút một lượt, 9:20 đến 11:30 và 13:00 đến 14:30: nến các phiên đã chốt tải một lần mỗi ngày, phiên hôm nay lấy từ một lượt tin giá SSI
+//   Khoảng 3 phút một lượt, 9:20 đến 11:30 và 13:00 đến 14:30: nến các phiên đã chốt tải một lần mỗi ngày, phiên hôm nay lấy từ một lượt tin giá SSI (thiếu thì giá cả sàn VNDirect)
 //   (KL quy đổi cả phiên), chạy các chiến lược có bật Báo trong phiên (js/my-strategies.js, cờ live). Mỗi mã của mỗi chiến lược báo một lần mỗi ngày,
 //   tối đa CAP mã một chiến lược. Chỉ nêu mã và điểm, không nêu mức giá.
 //   open(now, isTradingDay) → còn trong khung giờ quét; diff(rows, st, hm) → { st, text }; lost(rows, st, hm) → câu báo mã đã mất tín hiệu. Hàm thuần.
@@ -44,6 +44,11 @@
     return out.length ? 'Đã báo mua trong phiên nhưng lúc ' + hm + ' không còn đạt: ' + out.join('. ') + '.' : '';
   }
 
+  // Dòng giá cả sàn của VNDirect → tin giá dạng SSI, dùng khi tin SSI thiếu quá nửa rổ. Hàm thuần.
+  function quoteOf(r) {
+    return r && r.close > 0 && r.ref > 0 && r.vol > 0 ? { price: r.close, change: r.close - r.ref, high: r.high || r.close, low: r.low || r.close, totalVol: r.vol, floor: r.exchange } : null;
+  }
+
   function state() {
     let o = null; try { o = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { /* bỏ qua */ }
     const day = dayOf(Date.now());
@@ -68,13 +73,14 @@
         base = { day: day, asked: asked, bars: bars, index: got.index ? cut(got.index) : null };
         opens = null; tries = 0;
       }
-      const syms = Object.keys(base.bars), q = await VST.SsiBoardFeed.snapshot(syms);
-      if (!opens && tries++ < 5) {
+      const syms = Object.keys(base.bars), q = await VST.SsiBoardFeed.snapshot(syms), few = Object.keys(q).length < syms.length / 2;
+      if (few || (!opens && tries++ < 5)) {
         try {
           const r = (await new VST.MarketSnapshotSource().getDay(day)).rows, o = {}; let n = 0;
           syms.forEach(function (s) { if (r[s] && r[s].open > 0) { o[s] = r[s].open; n++; } });
           if (n >= syms.length / 2) opens = o;
-        } catch (e) { /* thiếu giá mở cửa thì dùng tham chiếu */ }
+          if (few) syms.forEach(function (s) { if (!q[s] && r[s]) q[s] = quoteOf(r[s]) || undefined; });
+        } catch (e) { /* thiếu giá mở cửa thì dùng tham chiếu; thiếu cả hai nguồn thì báo lỗi bên dưới */ }
       }
       const bars = {}, ok = [], sec = Math.floor(Date.now() / 1000), frac = VST.config.daily.minSessionFrac;
       syms.forEach(function (s) {
@@ -93,5 +99,5 @@
     } catch (e) { save(Object.assign(state(), { at: now, err: (e && e.message) || 'Lỗi tải giá.' })); throw e; }
   }
 
-  VST.liveWatch = { open: open, diff: diff, lost: lost, state: state, due: due, scan: scan, CAP: CAP, KEY: KEY };
+  VST.liveWatch = { open: open, diff: diff, lost: lost, quoteOf: quoteOf, state: state, due: due, scan: scan, CAP: CAP, KEY: KEY };
 })(typeof window !== 'undefined' ? window : globalThis);

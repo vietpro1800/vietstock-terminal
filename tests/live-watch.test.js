@@ -44,7 +44,11 @@ M.sync([{ id: 'b', name: 'B2', config: { y: 1 } }]); assert.deepStrictEqual(JSON
   assert.strictEqual(L.due(now + 60000), false); assert.strictEqual(L.due(now + 180000), true);
   // Lượt sau: không tải lại nến đã chốt, chỉ báo mã mới.
   q[syms[2]].totalVol = 1.5e6; const t2 = await L.scan({}); assert.ok(t2.indexOf(syms[2]) > 0 && t2.indexOf(syms[0]) < 0, t2); assert.strictEqual(loads, 1);
-  // Mất giá realtime: ghi lỗi, không báo gì.
-  VST.SsiBoardFeed.snapshot = async () => ({}); VST.VndirectSource.patchSsi = () => null; await assert.rejects(L.scan({})); assert.ok(/Chưa lấy được giá/.test(L.state().err)); assert.strictEqual(Object.keys(L.state().seen).length, 3);
+  // Tin SSI im lặng: lấy giá cả sàn của VNDirect thay thế.
+  const row = (c, v) => ({ open: 20.15, close: c, ref: 20.1, high: c, low: 20, vol: v, exchange: 'hose' }); assert.strictEqual(L.quoteOf({ close: 20, ref: 20, vol: 0 }), null);
+  VST.SsiBoardFeed.snapshot = async () => ({}); VST.MarketSnapshotSource = function () { this.getDay = async () => ({ rows: Object.fromEntries(syms.map((s, i) => [s, i === 5 ? row(21, 1.4e6) : row(20.1, 3e5)])) }); };
+  const t3 = await L.scan({}); assert.ok(t3.indexOf(syms[5]) > 0 && t3.indexOf(syms[6]) < 0, t3);
+  // Mất cả hai nguồn: ghi lỗi, không báo gì.
+  VST.MarketSnapshotSource = function () { this.getDay = async () => { throw new Error('x'); }; }; VST.VndirectSource.patchSsi = () => null; await assert.rejects(L.scan({})); assert.ok(/Chưa lấy được giá/.test(L.state().err)); assert.strictEqual(Object.keys(L.state().seen).length, 4);
   console.log('đạt');
 })();
