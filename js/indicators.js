@@ -179,7 +179,21 @@ VST.indicators = (function () {
   function nulls(n) { return new Array(n).fill(null); }
 
   // Cao nhất / thấp nhất của `period` giá trị gần nhất (tính cả phiên i).
+  // Chuỗi toàn số thì dùng hàng đợi đơn điệu (mỗi phiên vào ra một lần, nhanh khi chu kỳ dài); có ô trống thì quét thẳng như cũ.
+  function windowExt(values, period, sign) {
+    const n = values.length, out = nulls(n), q = new Int32Array(n);
+    let h = 0, t = 0;
+    for (let i = 0; i < n; i++) {
+      while (t > h && sign * values[q[t - 1]] <= sign * values[i]) t--;
+      q[t++] = i;
+      if (q[h] <= i - period) h++;
+      if (i >= period - 1) out[i] = values[q[h]];
+    }
+    return out;
+  }
+  function allNum(values) { for (let i = 0; i < values.length; i++) if (typeof values[i] !== 'number' || !isFinite(values[i])) return false; return true; }
   function highest(values, period) {
+    if (period >= 1 && period === Math.floor(period) && allNum(values)) return windowExt(values, period, 1);
     const out = nulls(values.length);
     for (let i = period - 1; i < values.length; i++) {
       let m = -Infinity;
@@ -189,6 +203,7 @@ VST.indicators = (function () {
     return out;
   }
   function lowest(values, period) {
+    if (period >= 1 && period === Math.floor(period) && allNum(values)) return windowExt(values, period, -1);
     const out = nulls(values.length);
     for (let i = period - 1; i < values.length; i++) {
       let m = Infinity;
