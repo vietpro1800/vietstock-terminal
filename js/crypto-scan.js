@@ -72,11 +72,13 @@
     };
   }
 
-  // Nến có ngày đang chạy (giờ UTC): khối lượng ngày đó ước tính cho cả ngày theo phần thời gian đã qua (tối thiểu 15%). at: lúc tải (ms).
+  // Nến có ngày đang chạy (giờ UTC, mở lúc 7:00 sáng giờ VN): khối lượng ngày đó ước tính cho cả ngày = phần đã giao dịch + phần còn lại theo nhịp
+  // hôm trước, gần như khối lượng 24 giờ gần nhất, nên buổi sáng không bị quá thấp hay phóng đại. at: lúc tải (ms).
   function fullDay(bars, at) {
-    const b = bars && bars[bars.length - 1]; if (!b) return bars;
+    const n = bars ? bars.length : 0, b = n && bars[n - 1]; if (!b) return bars;
     const f = (at / 1000 - b.time) / 86400; if (!(f >= 0 && f < 1)) return bars;
-    const out = bars.slice(); out[out.length - 1] = Object.assign({}, b, { volume: (b.volume || 0) / Math.max(f, 0.15) }); return out;
+    const prev = n > 1 ? bars[n - 2].volume || 0 : 0, out = bars.slice();
+    out[n - 1] = Object.assign({}, b, { volume: (b.volume || 0) + (1 - f) * prev }); return out;
   }
 
   // Tiêu chí. kind: 'min' (≥), 'max' (≤), 'bool', 'ma' (giá trên đường MA đã chọn). scale: nhập theo %, tỷ, triệu…
