@@ -64,7 +64,7 @@ window.VST = window.VST || {};
           '<div class="gm-btns"><button type="button" class="btn btn-primary" data-do="solo" data-g="' + g.id + '">Chơi với máy</button>' +
           (nets.online ? '<button type="button" class="btn" data-do="create" data-g="' + g.id + '">Tạo phòng</button>' : '') +
           '<button type="button" class="btn gm-ghost" data-do="rules" data-g="' + g.id + '">Luật chơi</button></div></article>';
-      }).join('') + '</section><div id="gm-more-games"></div><section class="gm-lists"><div class="panel gm-online"><h2>Phòng đang mở</h2>' +
+      }).join('') + '</section><div id="gm-more-games"><article class="panel gm-game gm-dn"><div class="gm-gt"><h2>Dựng Nước</h2><p>Dàn trận thời cổ: khai thác, xây làng, lên 4 đời từ đồ đá tới đồ sắt, đánh trận với 1 đến 3 máy. Mở kín màn hình.</p></div><div class="gm-btns"><a class="btn btn-primary" href="dungnuoc.html" target="_top">Vào chơi</a></div></article></div><section class="gm-lists"><div class="panel gm-online"><h2>Phòng đang mở</h2>' +
         (nets.online ? '<form class="gm-code"><input class="input" name="code" maxlength="5" placeholder="Mã phòng, ví dụ K7M2P" aria-label="Mã phòng" autocomplete="off" autocapitalize="characters"><button class="btn" type="submit">Vào phòng</button></form>' : '') +
         '<div class="gm-rooms"><p class="state-msg is-loading">Đang tải…</p></div></div>' +
         (nets.online ? '<div class="panel gm-board"><h2>Thành tích</h2><div class="gm-scores"><p class="state-msg is-loading">Đang tải…</p></div></div>' : '') + '</section></div>';
