@@ -50,7 +50,7 @@
   }
   // Chiến lược đã lưu có bật Báo mỗi ngày (js/my-strategies.js, bản chép trong localStorage). Lỗi ở đây không chặn câu báo điểm mua.
   const F2 = [['formula', 'formula'], ['quant', 'quant'], ['my-strategies', 'myStrategies'], ['live-watch', 'liveWatch']];
-  function anyWatch(live) { try { const t = localStorage.getItem('vst.quant.watch.v1') || '{}'; return t.length > 2 && (!live || t.indexOf('"live":true') >= 0); } catch (e) { return false; } }
+  function anyWatch(live) { try { const t = localStorage.getItem('vst.quant.watch.v1') || '{}'; return t.length > 2 && (!live || /"live":\s*true/.test(t)); } catch (e) { return false; } }
   async function mine(sl, m, holds) {
     if (!anyWatch()) return [];
     for (let i = 0; i < F2.length; i++) await need(F2[i]);
