@@ -6,7 +6,8 @@ window.VST = window.VST || {};
   const GAMES = [
     { id: 'tl', name: 'Tiến lên', sub: '4 người, luật miền Nam, có chặt 2 và tới trắng', art: ['Ah', 'Ks', 'Qd'] },
     { id: 'ph', name: 'Phỏm', sub: '2–4 người, ăn bài, hạ phỏm, gửi, móm, ù', art: ['7s', '7d', '7c'], sizes: [2, 3, 4] },
-    { id: 'ty', name: 'Cờ tỷ phú chứng khoán', sub: '2–4 người, mua công ty, thu cổ tức, chỉ số ngành lên xuống', sizes: [2, 3, 4], rounds: VST.tycoon.ROUNDS },
+    { id: 'cp', name: 'Cờ tỷ phú xuyên Việt', sub: 'Bàn 3D 40 ô: mua đất, xây nhà, khách sạn, đấu giá, đổi đất, ra đảo', sizes: [2, 3, 4], rounds: VST.estate.ROUNDS, old: 'ty' },
+    { id: 'ty', name: 'Cờ tỷ phú chứng khoán', sub: '2–4 người, mua công ty, thu cổ tức', sizes: [2, 3, 4], rounds: VST.tycoon.ROUNDS }, // bản cũ, chỉ còn để chơi chung cho tới khi máy chủ có luật mới (config.games.estate)
   ];
   const RULES = {
     tl: ['<b>Mục tiêu:</b> đánh hết 13 lá trước. Thứ tự: 3 thấp nhất, 2 cao nhất; cùng số thì ♠ < ♣ < ♦ < ♥.',
@@ -22,6 +23,16 @@ window.VST = window.VST || {};
       '<b>Hạ và gửi:</b> lượt 4 đánh xong, bài tự hạ theo cách còn ít điểm nhất rồi tự gửi lá lẻ vào phỏm đã hạ trên bàn.',
       '<b>Ù:</b> có 9 lá trong phỏm thì thắng ngay, mỗi người trả 5. Ù khan: chia xong không có hai lá nào gần nhau. Cho một người ăn đủ 3 lá rồi người đó ù thì đền cả làng.',
       '<b>Điểm:</b> nhì trả 1, ba trả 2, bét trả 3, móm (không có phỏm) trả 4, đều cho người nhất. Bằng điểm thì ai hạ trước đứng trên.'],
+    cp: ['<b>Mục tiêu:</b> làm chủ nhiều đất nhất và không phá sản. Chơi tới khi còn một người, hoặc hết số vòng đã chọn thì ai có tổng tài sản cao nhất thắng.',
+      '<b>Đi:</b> đổ 2 xúc xắc. Qua Bắt đầu nhận ' + VST.estate.SALARY + '. Đổ đôi được đi tiếp, ba lần đôi liền thì bị ra đảo.',
+      '<b>Mua đất:</b> dừng ở ô chưa có chủ thì mua, không mua thì cả bàn đấu giá. Dừng ở đất người khác thì trả tiền thuê.',
+      '<b>Xây nhà:</b> đủ cả nhóm cùng màu mới xây được, xây đều các ô, đủ 4 nhà thì lên khách sạn. Đủ nhóm mà chưa xây thì tiền thuê gấp đôi.',
+      '<b>Đảo hoang:</b> muốn về phải đổ được mặt 1 hoặc 6; hoặc thuê thuyền ' + VST.estate.FINE + ', hoặc dùng thẻ Thuyền về. Quá 3 lượt thì phải trả tiền thuyền.',
+      '<b>Bến ga, nhà máy:</b> càng có nhiều càng thu cao. Nhà máy thu theo số chấm vừa đổ.',
+      '<b>Đổi đất:</b> tới lượt mình, đề nghị đổi đất và tiền với một người, tối đa ' + VST.estate.MAX_TRADE + ' lần mỗi lượt.',
+      '<b>Thiếu tiền:</b> bán nhà lấy lại nửa giá, cầm cố đất lấy nửa giá đất (đang cầm thì không thu tiền thuê). Vẫn thiếu thì phá sản, đất về tay chủ nợ.',
+      '<b>Quán trà đá:</b> thuế và tiền phạt gom vào hũ, ai dừng đúng ô này được cả hũ.',
+      '<b>Điểm xếp hạng:</b> 4 người +4, +1, −1, −4; 3 người +3, 0, −3; 2 người +2, −2.'],
     ty: ['<b>Mục tiêu:</b> hết số phiên đã chọn, ai có tổng tài sản (điểm đang có cộng giá trị công ty) cao nhất thì thắng. Mọi công ty đều là tên đặt ra.',
       '<b>Đi:</b> đổ 2 xúc xắc, đi theo chiều kim đồng hồ. Qua Mở cửa phiên nhận ' + VST.tycoon.SALARY + ' điểm, đổ đôi thưởng ' + VST.tycoon.DOUBLE + '.',
       '<b>Công ty:</b> dừng ở công ty chưa có chủ thì được mua; của người khác thì trả cổ tức; của mình thì được nâng hạng (Niêm yết → Vốn hóa lớn → Đầu ngành).',
@@ -36,8 +47,8 @@ window.VST = window.VST || {};
     let net = null, id = null, me = -1, room = null, hand = null, table = null, unwatch = null, unlobby = null;
     let queue = [], running = false, lastN = 0, gen = 0, asked = 0, sayAt = 0;
     const PREF = 'vst.games.pref.v1', LEVELS = ['', 'Dễ', 'Vừa', 'Khó'];
-    const pref = { size: { ph: 4, ty: 4 }, rounds: 15, level: 2 };
-    try { const x = JSON.parse(localStorage.getItem(PREF) || '{}'); if (x.size) Object.assign(pref.size, x.size); if (x.rounds) pref.rounds = x.rounds; if (LEVELS[x.level]) pref.level = x.level; } catch (e) { /* dùng mặc định */ }
+    const pref = { size: { ph: 4, ty: 4, cp: 4 }, rounds: 40, level: 2 };
+    try { const x = JSON.parse(localStorage.getItem(PREF) || '{}'); if (x.size) Object.assign(pref.size, x.size); if (VST.estate.ROUNDS.indexOf(x.rounds) >= 0) pref.rounds = x.rounds; if (LEVELS[x.level]) pref.level = x.level; } catch (e) { /* dùng mặc định */ }
     root.classList.add('gm');
 
     // ---------- Chữ báo ngắn ----------
@@ -48,7 +59,7 @@ window.VST = window.VST || {};
 
     // ---------- Sảnh ----------
     function art(g) {
-      if (g.id === 'ty') return '<span class="gm-art ty"><i data-sec="bl"></i><i data-sec="cb"></i><i data-sec="nh"></i><i data-sec="nl"></i><i data-sec="cn"></i><i data-sec="vl"></i></span>';
+      if (g.id === 'cp') return '<svg class="gm-art cp" viewBox="0 0 78 62" aria-hidden="true"><path d="M39 20 74 38 39 57 4 38z" fill="#7fc25f"/><path d="M4 38 39 57 74 38v4L39 61 4 42z" fill="#8a5a30"/><path d="M39 20 74 38l-7 3.6L32 23.7z" fill="#e23b3b"/><path d="M39 20 4 38l7 3.6 35-17.9z" fill="#f4cf2f"/><path d="M34 14h13v24l-6.500 3.400L34 38z" fill="#fff6e3"/><path d="M47 14v24l-6.500 3.400V17z" fill="#e4d5b5"/><path d="m34 14 6.500-3.500L47 14l-6.500 3.400z" fill="#3b82f6"/><path d="M35.500 19.500h3.200v3h-3.200zm0 6h3.200v3h-3.200zm0 6h3.200v3h-3.200z" fill="#7cc3ea"/><path d="M18 32h9v8l-4.500 2.300L18 40z" fill="#fff6e3"/><path d="m16.500 32.500 6-5.500 6 5.500-6 3z" fill="#e2483d"/></svg>';
       const R = { A: 11, K: 10, Q: 9, 7: 4 }, S = { s: 0, c: 1, d: 2, h: 3 };
       return '<span class="gm-art">' + g.art.map(function (x) { return VST.gameCard(R[x[0]] * 4 + S[x[1]]); }).join('') + '</span>';
     }
@@ -58,11 +69,12 @@ window.VST = window.VST || {};
     function lobby(msg) {
       leaveView();
       root.dataset.view = 'lobby';
-      root.innerHTML = '<div class="gm-lobby"><section class="gm-games">' + GAMES.map(function (g) {
+      root.innerHTML = '<div class="gm-lobby"><section class="gm-games">' + GAMES.filter(function (g) { return g.id !== ((VST.config.games || {}).board3d ? 'ty' : 'cp'); }).map(function (g) {
+        const wait = g.old && !(VST.config.games || {}).estate; // máy chủ chưa có luật mới: chơi chung tạm dùng bản cũ
         return '<article class="panel gm-game" data-g="' + g.id + '">' + art(g) + '<div class="gm-gt"><h2>' + g.name + '</h2><p>' + g.sub + '</p></div>' +
-          '<div class="gm-opts">' + (g.sizes ? seg('size', g.id, g.sizes, pref.size[g.id], function (v) { return v + ' người'; }) : '') + (g.rounds ? seg('rounds', g.id, g.rounds, pref.rounds, function (v) { return v + ' phiên'; }) : '') + '<span class="gm-lv"><small>Máy</small>' + seg('level', g.id, [1, 2, 3], pref.level, function (v) { return LEVELS[v]; }) + '</span></div>' +
+          '<div class="gm-opts">' + (g.sizes ? seg('size', g.id, g.sizes, pref.size[g.id], function (v) { return v + ' người'; }) : '') + (g.rounds ? seg('rounds', g.id, g.rounds, pref.rounds, function (v) { return v ? v + ' vòng' : 'Tới cùng'; }) : '') + '<span class="gm-lv"><small>Máy</small>' + seg('level', g.id, [1, 2, 3], pref.level, function (v) { return LEVELS[v]; }) + '</span></div>' +
           '<div class="gm-btns"><button type="button" class="btn btn-primary" data-do="solo" data-g="' + g.id + '">Chơi với máy</button>' +
-          (nets.online ? '<button type="button" class="btn" data-do="create" data-g="' + g.id + '">Tạo phòng</button>' : '') +
+          (nets.online ? '<button type="button" class="btn" data-do="create" data-g="' + (wait ? g.old : g.id) + '">' + (wait ? 'Tạo phòng (bàn cũ)' : 'Tạo phòng') + '</button>' : '') +
           '<button type="button" class="btn gm-ghost" data-do="rules" data-g="' + g.id + '">Luật chơi</button></div></article>';
       }).join('') + '</section><div id="gm-more-games"><article class="panel gm-game gm-dn"><div class="gm-gt"><h2>Dựng Nước</h2><p>Dàn trận thời cổ: khai thác, xây làng, lên 4 đời từ đồ đá tới đồ sắt, đánh trận với 1 đến 3 máy. Mở kín màn hình.</p></div><div class="gm-btns"><a class="btn btn-primary" href="dungnuoc.html" target="_top">Vào chơi</a></div></article></div><section class="gm-lists"><div class="panel gm-online"><h2>Phòng đang mở</h2>' +
         (nets.online ? '<form class="gm-code"><input class="input" name="code" maxlength="5" placeholder="Mã phòng, ví dụ K7M2P" aria-label="Mã phòng" autocomplete="off" autocapitalize="characters"><button class="btn" type="submit">Vào phòng</button></form>' : '') +
@@ -113,7 +125,7 @@ window.VST = window.VST || {};
       gen++;
       if (unwatch) { unwatch(); unwatch = null; }
       if (unlobby) { unlobby(); unlobby = null; }
-      queue = []; running = false; table = null; room = null; hand = null; id = null; me = -1; net = null; asked = 0; sayAt = 0;
+      queue = []; running = false; if (table && table.destroy) table.destroy(); table = null; room = null; hand = null; id = null; me = -1; net = null; asked = 0; sayAt = 0;
     }
     function enter(k, r) {
       if (!r || r.err) { toast(r ? r.err : 'Chưa vào được phòng.'); return false; }
@@ -144,9 +156,9 @@ window.VST = window.VST || {};
       root.appendChild(toastEl);
     }
     const name = function (i) { const s = room && room.seats[i]; return !s ? '' : i === me ? 'Bạn' : s.name; };
+    function sayOf(i) { return room.view.say && room.view.say.s === i && Date.now() - sayAt < 4000 ? '<span class="gm-say">' + esc(GS.SAY[room.view.say.k]) + '</span>' : ''; }
     function seatHtml(i, x) {
-      const s = room.seats[i] || {};
-      const say = room.view.say && room.view.say.s === i && Date.now() - sayAt < 4000 ? '<span class="gm-say">' + esc(GS.SAY[room.view.say.k]) + '</span>' : '';
+      const s = room.seats[i] || {}, say = sayOf(i);
       return '<div class="gm-seat' + (x.on ? ' on' : '') + (s.away ? ' away' : '') + (i === me ? ' me' : '') + (x.cls ? ' ' + x.cls : '') + '" data-p="' + i + '">' +
         '<span class="gm-av">' + esc((s.name || '?').replace(/^Máy /, '').charAt(0).toUpperCase()) + (x.on ? '<svg class="gm-ring" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18"/></svg>' : '') + '</span>' +
         '<span class="gm-sn"><b>' + esc(name(i)) + '</b><small>' + (s.away ? 'máy đi thay' : room.game === 'ty' ? (s.score ? 'xếp hạng ' + (s.score > 0 ? '+' : '') + s.score : '&nbsp;') : (s.score > 0 ? '+' : '') + (s.score || 0) + ' điểm') + '</small></span><span class="gm-st">' + (x.tags || '') + '</span>' + say + (x.extra ? '<div class="gm-ex">' + x.extra + '</div>' : '') + '</div>';
@@ -156,9 +168,10 @@ window.VST = window.VST || {};
       root.innerHTML = '<div class="gm-room g-' + room.game + '">' + top('<span class="gm-clock" role="timer"></span>') + '<div class="gm-away" hidden></div><div class="gm-table"></div>' +
         (net.kind === 'online' ? '<div class="gm-says" role="group" aria-label="Nói nhanh">' + GS.SAY.map(function (t, k) { return '<button type="button" data-say="' + k + '">' + t + '</button>'; }).join('') + '</div>' : '') + '<div class="gm-over" hidden></div></div>';
       root.appendChild(toastEl);
-      const ctx = { me: me, game: room.game, room: function () { return room; }, name: name, seatHtml: seatHtml, toast: toast,
+      const ctx = { flat: o.flat, sayOf: sayOf, me: me, game: room.game, room: function () { return room; }, name: name, seatHtml: seatHtml, toast: toast,
         send: async function (mv) { const my = gen, r = await net.call({ a: 'act', id: id, move: mv }); if (my !== gen) return { gone: true }; if (r.err) toast(r.err); else receive(r, true); return r; } };
-      table = room.game === 'ty' ? VST.TycoonTable(root.querySelector('.gm-table'), ctx) : VST.CardTable(root.querySelector('.gm-table'), ctx);
+      if (table && table.destroy) table.destroy();
+      table = room.game === 'cp' ? VST.EstateTable(root.querySelector('.gm-table'), ctx) : room.game === 'ty' ? VST.TycoonTable(root.querySelector('.gm-table'), ctx) : VST.CardTable(root.querySelector('.gm-table'), ctx);
     }
 
     // ---------- Nhận trạng thái mới ----------
@@ -182,7 +195,7 @@ window.VST = window.VST || {};
       if (r.gone) { lobby('Phòng đã đóng.'); return; }
       if (r.version <= room.version) return;
       const uid = net.user.uid, seat = r.seats.findIndex(function (s) { return s.uid === uid; });
-      const need = r.status === 'play' && seat >= 0 && r.game !== 'ty' && (seat !== me || r.view.ev.some(function (e) { return e.n > lastN && (e.t === 'deal' || e.s === me && /play|draw|eat|discard|lay|send/.test(e.t)); }) || !hand);
+      const need = r.status === 'play' && seat >= 0 && r.game !== 'ty' && r.game !== 'cp' && (seat !== me || r.view.ev.some(function (e) { return e.n > lastN && (e.t === 'deal' || e.s === me && /play|draw|eat|discard|lay|send/.test(e.t)); }) || !hand);
       if (need) {
         const my = gen, x = await net.call({ a: 'get', id: id });
         if (my !== gen) return;
@@ -198,8 +211,9 @@ window.VST = window.VST || {};
         const e = queue.shift();
         if (e.t === 'deal') { closeOver(); if (table.reset) table.reset(room.view.g); }
         if (/^(sit|leave|away|back)$/.test(e.t)) { sysNote(e); continue; }
-        table.event(e, hand);
-        await new Promise(function (ok) { setTimeout(ok, GS.stepMs(room.game, e, queue.length + 1)); });
+        const ms = GS.stepMs(room.game, e, queue.length + 1) * (table.pace ? table.pace() : 1);
+        table.event(e, hand, ms);
+        await new Promise(function (ok) { setTimeout(ok, ms); });
         if (my !== gen) return;
       }
       running = false;

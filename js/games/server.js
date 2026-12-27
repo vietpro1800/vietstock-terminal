@@ -5,9 +5,10 @@
 globalThis.VST = globalThis.VST || {};
 (function () {
   const V = globalThis.VST;
-  const ENGINES = { tl: V.tienlen, ph: V.phom, ty: V.tycoon };
+  const ENGINES = { tl: V.tienlen, ph: V.phom, ty: V.tycoon, cp: V.estate };
+  Object.keys(ENGINES).forEach((k) => { if (!ENGINES[k]) delete ENGINES[k]; });
   const BOT_NAMES = ['Máy Tí', 'Máy Sửu', 'Máy Dần', 'Máy Mão', 'Máy Thìn', 'Máy Tỵ', 'Máy Ngọ', 'Máy Mùi'];
-  const TURN_MS = { tl: 25000, ph: 30000, ty: 35000 };
+  const TURN_MS = { tl: 25000, ph: 30000, ty: 35000, cp: 45000 };
   const NEXT_MS = 25000;       // xong ván thì chờ ngần này rồi tự chia ván mới
   const KEEP_EV = 60, MAX_EV = 160;
   const SAY = ['Chào cả nhà!', 'Nhanh lên nào!', 'Hay quá!', 'Đen thôi!', 'Chặt đẹp!', 'Xin thua.', 'Ván nữa nhé?', 'Chờ mình chút.'];
@@ -19,7 +20,7 @@ globalThis.VST = globalThis.VST || {};
 
   // Thời gian trình duyệt cần để vẽ một loạt sự kiện; máy chủ cộng vào hạn lượt để không ai bị mất giờ vì chờ xem.
   function stepMs(game, e, left) {
-    const base = (ENGINES[game].ANIM || {})[e.t] || 300;
+    const a = (ENGINES[game].ANIM || {})[e.t], base = (typeof a === 'function' ? a(e) : a) || 300;
     return left > 14 ? Math.max(120, Math.round(base * 14 / left)) : base;
   }
   function animMs(game, ev) {
@@ -70,7 +71,7 @@ globalThis.VST = globalThis.VST || {};
       if (!room.seats.some(live)) { room.deadline = null; room.view.paused = true; publish(ctx); return; }
       room.view.paused = false;
       let fast = 0; // chuỗi máy đi quá dài (mọi người thật đã xong ván): bớt tính để không tốn máy chủ
-      for (let k = 0; k < 2000 && !E.result(st); k++) {
+      for (let k = 0; k < 6000 && !E.result(st); k++) {
         const it = E.interrupt(st, auto);
         const s = it ? it.s : E.turn(st);
         if (!it && !auto(s)) break;
@@ -79,7 +80,7 @@ globalThis.VST = globalThis.VST || {};
         push(ctx, r.ev);
       }
       closeDeal(ctx);
-      const wait = E.result(st) ? NEXT_MS : TURN_MS[room.game];
+      const wait = E.result(st) ? NEXT_MS : E.turnMs ? E.turnMs(st) : TURN_MS[room.game];
       room.deadline = timed ? now() + wait + animMs(room.game, ctx.fresh || []) : null;
       publish(ctx);
     }
@@ -142,7 +143,7 @@ globalThis.VST = globalThis.VST || {};
         const E = ENGINES[a.game];
         if (!E) fail('Không có game này.');
         const size = Math.max(E.min, Math.min(E.max, Math.floor(+a.size) || E.max));
-        const rounds = a.game === 'ty' && E.ROUNDS.indexOf(+a.rounds) >= 0 ? +a.rounds : a.game === 'ty' ? 15 : undefined;
+        const rounds = !E.ROUNDS ? undefined : a.rounds != null && E.ROUNDS.indexOf(+a.rounds) >= 0 ? +a.rounds : E.ROUNDS[1];
         if ((await store.tidy(user.uid)) === false) fail('Đang có quá nhiều phòng, chờ bớt rồi tạo lại.');
         for (let k = 0; k < 8; k++) {
           let code = '';

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Xem thử Trò chơi · ThảoChi Stock</title>
   <!-- Xem thử 3 game không cần đăng nhập, không gọi mạng, không ghi vào máy:
-       ?g=tl|ph|ty mở thẳng một ván với máy, &theme=light, &seed=5, &w=390&h=844 (khung cỡ điện thoại), &fast=1 (tự chơi bằng nút Gợi ý / máy)
+       ?g=tl|ph|cp mở thẳng một ván với máy, &theme=light, &seed=5, &w=390&h=844 (khung cỡ điện thoại), &fast=1 (tự chơi bằng nút Gợi ý / máy)
        ?two=1&g=tl: hai người chơi chung một phòng cạnh nhau (máy chủ thu nhỏ chạy trong trang, có giới hạn giờ như online) -->
   <script src="../js/theme.js"></script>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
@@ -14,8 +14,8 @@
 </head>
 <body class="gmpage">
   <div id="host"></div>
-  <script>window.VST = window.VST || {}; VST.config = {}; VST.escapeHtml = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
-    ['cards', 'tienlen', 'phom', 'tycoon', 'server', 'net', 'view-cards', 'view-tycoon', 'page'].forEach(function (f) { document.write('<script src="../js/games/' + f + '.js?r=' + Date.now() + '"><\/script>'); }); // không dùng bản cũ trong bộ nhớ đệm</script>
+  <script>window.VST = window.VST || {}; VST.config = { games: { board3d: true, estate: true } }; VST.escapeHtml = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
+    ['cards', 'tienlen', 'phom', 'tycoon', 'estate', 'server', 'net', 'view-cards', 'view-tycoon', 'board3d', 'view-estate', 'page'].forEach(function (f) { document.write('<script src="../js/games/' + f + '.js?r=' + Date.now() + '"><\/script>'); }); // không dùng bản cũ trong bộ nhớ đệm</script>
   <script>
     (async function () {
       const qs = new URLSearchParams(location.search), g = qs.get('g'), host = document.getElementById('host');
@@ -30,14 +30,14 @@
         setInterval(function () {
           const s = page.state(); if (s.running || !s.room || s.room.status !== 'play') return;
           const q = function (x) { return Array.from(root.querySelectorAll(x)).find(function (b) { return !b.disabled; }); };
-          const b = q('.gm-over:not([hidden]) [data-do="next"]') || q('.gm-acts [data-k="eat"]') || q('.gm-acts [data-k="play"]') || q('.gm-acts [data-k="discard"]') || q('.gm-acts [data-k="draw"]') || q('.ty-acts [data-k="roll"]') || q('.ty-acts [data-k="buy"]') || q('.ty-acts [data-k="skip"]');
+          const b = q('.gm-over:not([hidden]) [data-do="next"]') || q('.gm-acts [data-k="eat"]') || q('.gm-acts [data-k="play"]') || q('.gm-acts [data-k="discard"]') || q('.gm-acts [data-k="draw"]') || q('.ty-acts [data-k="roll"]') || q('.ty-acts [data-k="buy"]') || q('.ty-acts [data-k="skip"]') || ['roll', 'buy', 'yes', 'auto', 'end', 'pass'].map(function (k) { return q('.cp-acts [data-a="' + k + '"]'); }).find(Boolean);
           if (b) { b.click(); return; }
           const h = q('.gm-acts [data-k="hint"]'); if (h) { h.click(); if (!root.querySelector('.gm-hc.sel')) { const p = q('.gm-acts [data-k="pass"]'); if (p) p.click(); } }
         }, 250);
       };
       if (!qs.get('two')) {
         const root = document.createElement('main'); host.appendChild(root);
-        const net = VST.gameNet.local({ key: null, rng: rng }), page = VST.GamesPage(root, { local: net, online: null });
+        const net = VST.gameNet.local({ key: null, rng: rng }), page = VST.GamesPage(root, { local: net, online: null, flat: !!qs.get('flat') });
         window.PAGE = page; window.NET = net;
         if (g) root.querySelector('[data-do="solo"][data-g="' + g + '"]').click();
         if (qs.get('fast')) auto(root, page);

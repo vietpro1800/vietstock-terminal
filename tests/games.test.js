@@ -1,7 +1,7 @@
 // Kiểm thử 3 game (js/games/*.js): luật Tiến lên, Phỏm, Cờ tỷ phú; phòng chơi, giấu bài, sai lượt, hết giờ, vào lại. node tests/games.test.js
 const path = require('path');
-['cards', 'tienlen', 'phom', 'tycoon', 'server'].forEach((f) => require(path.join(__dirname, '..', 'js', 'games', f + '.js')));
-const V = globalThis.VST, C = V.cards, TL = V.tienlen, PH = V.phom, TY = V.tycoon, GS = V.gameServer;
+['cards', 'tienlen', 'phom', 'tycoon', 'estate', 'server'].forEach((f) => require(path.join(__dirname, '..', 'js', 'games', f + '.js')));
+const V = globalThis.VST, C = V.cards, TL = V.tienlen, PH = V.phom, TY = V.tycoon, CP = V.estate, GS = V.gameServer;
 
 let pass = 0, fail = 0;
 const jobs = [];
@@ -160,6 +160,88 @@ test('Cờ: vẽ lại theo sự kiện khớp với máy chủ', function () {
   }
 });
 
+// ---------- Cờ tỷ phú xuyên Việt ----------
+const cp = (o) => { const st = CP.create(Object.assign({ n: 3, rng: C.seeded(2), rounds: 40, leader: 0 }, o)); return st; };
+const roll = (st, s, a, b) => CP.act(st, s, { k: 'roll' }, dice([d(a), d(b), 0]));
+const own = (st, p, list, h) => list.forEach((i) => { st.own[i] = { p: p, h: h || 0, m: 0 }; });
+test('Cờ 3D: bàn đủ 40 ô, 8 nhóm màu, 4 bến ga, 2 nhà máy, 4 góc', function () {
+  eq(CP.BOARD.length, 40); eq(CP.GROUP.map((g) => g.length), [2, 3, 3, 3, 3, 3, 3, 2]); eq(CP.STOPS.length, 4); eq(CP.POWERS.length, 2);
+  eq([0, 10, 20, 30].map((i) => CP.BOARD[i].k), ['start', 'isle', 'rest', 'goisle']);
+  eq(CP.BOARD.filter((b) => b.k === 'chance').length, 3); eq(CP.BOARD.filter((b) => b.k === 'luck').length, 3); eq(CP.BOARD.filter((b) => b.k === 'tax').length, 2);
+  CP.BOARD.forEach((b, i) => { if (b.k === 'land') for (let h = 0; h < 5; h++) ok(CP.landRent(i, h + 1) > CP.landRent(i, h), b.name); });
+  // Thẻ đưa tới đúng nơi thẻ nói.
+  CP.CARDS.chance.forEach((c) => { if (c.go) ok(c.s.indexOf(CP.BOARD[c.go].name) >= 0, c.s); });
+});
+test('Cờ 3D: ra đảo chỉ về được khi có mặt 1 hoặc 6, quá 3 lượt thì trả tiền', function () {
+  for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) {
+    const st = cp(); st.pos[0] = 10; st.jail[0] = 1; roll(st, 0, a, b);
+    const free = [a, b].some((x) => x === 1 || x === 6);
+    eq(st.jail[0] === 0 && st.dead[0] === false, free, a + '-' + b);
+    if (!free) { eq(st.pos[0], 10); eq(st.jail[0], 2); eq(st.turn, 1); } else ok(!st.again || st.turn !== 0, 'đổ đôi khi về đảo không được đi thêm');
+  }
+  const st = cp(); st.pos[0] = 10; st.jail[0] = 3; const x = roll(st, 0, 2, 3); eq(st.jail[0], 0); ok(x.ev.some((e) => e.t === 'pay' && e.v === CP.FINE)); ok(x.ev.some((e) => e.t === 'move' && e.to === 15));
+  const s2 = cp(); s2.pos[0] = 10; s2.jail[0] = 1; ok(CP.act(s2, 0, { k: 'key' }).err); s2.keys[0] = 1; ok(!CP.act(s2, 0, { k: 'key' }).err); eq([s2.jail[0], s2.keys[0], s2.phase], [0, 0, 'roll']);
+  const s3 = cp(); s3.pos[0] = 25; roll(s3, 0, 2, 3); eq([s3.pos[0], s3.jail[0], s3.cash[0]], [10, 1, CP.START], 'ô Ra đảo');
+});
+test('Cờ 3D: đổ đôi đi tiếp, ba lần đôi thì ra đảo, qua Bắt đầu nhận lương', function () {
+  const st = cp(); own(st, 0, CP.DEEDS);
+  roll(st, 0, 2, 2); eq([st.turn, st.phase], [0, 'roll']); roll(st, 0, 5, 5); eq(st.turn, 0); roll(st, 0, 3, 3); eq([st.pos[0], st.jail[0], st.phase], [10, 1, 'end']); ok(CP.act(st, 0, { k: 'roll' }).err);
+  const s2 = cp(); own(s2, 0, CP.DEEDS); s2.pos[0] = 38; const c = s2.cash[0]; roll(s2, 0, 1, 2); eq([s2.pos[0], s2.cash[0]], [1, c + CP.SALARY]);
+});
+test('Cờ 3D: mua, trả tiền thuê, đủ nhóm gấp đôi, xây đều rồi lên khách sạn', function () {
+  const st = cp({ n: 2 }); roll(st, 0, 1, 1 + 4); eq(st.pos[0], 6); // thuế
+  eq(st.pot, 150);
+  const a = cp({ n: 2 }); roll(a, 0, 2, 3); eq(a.offer, { i: 5, v: 100 }); ok(CP.act(a, 0, { k: 'roll' }).err); CP.act(a, 0, { k: 'buy' }); eq(a.own[5], { p: 0, h: 0, m: 0 }); eq(a.cash[0], CP.START - 100);
+  roll(a, 1, 2, 3); eq(a.cash[1], CP.START - CP.landRent(5, 0, false));
+  own(a, 0, CP.GROUP[1]); eq(CP.rentOf(a, 5), 2 * CP.landRent(5, 0, false));
+  ok(!CP.act(a, 0, { k: 'build', i: 5 }).err); ok(/đều/.test(CP.act(a, 0, { k: 'build', i: 5 }).err)); ok(/Bán hết nhà/.test(CP.act(a, 0, { k: 'mort', i: 7 }).err));
+  a.cash[0] = 5000; for (let k = 0; k < 14; k++) { const i = CP.GROUP[1].find((j) => !CP.whyNot(a, 0, 'build', j)); ok(!CP.act(a, 0, { k: 'build', i: i }).err); }
+  eq(CP.GROUP[1].map((i) => a.own[i].h), [5, 5, 5]); ok(CP.act(a, 0, { k: 'build', i: 5 }).err);
+  ok(CP.act(a, 0, { k: 'build', i: 11 }).err, 'đất không phải của mình');
+});
+test('Cờ 3D: không mua thì đấu giá, ai trả cao nhất được', function () {
+  const st = cp(); roll(st, 0, 2, 3); CP.act(st, 0, { k: 'skip' });
+  eq([st.auc.min, st.auc.s, CP.turn(st)], [50, 1, 1]); ok(CP.act(st, 0, { k: 'bid', v: 60 }).err, 'chưa tới lượt trả giá'); ok(CP.act(st, 1, { k: 'bid', v: 40 }).err);
+  CP.act(st, 1, { k: 'bid', v: 50 }); ok(CP.act(st, 2, { k: 'bid', v: 55 }).err); CP.act(st, 2, { k: 'bid', v: 90 }); CP.act(st, 0, { k: 'pass' }); CP.act(st, 1, { k: 'pass' });
+  eq([st.own[5].p, st.cash[2], st.auc, st.turn], [2, CP.START - 90, null, 1]);
+  const s2 = cp(); roll(s2, 0, 2, 3); CP.act(s2, 0, { k: 'skip' }); [1, 2, 0].forEach((s) => ok(!CP.act(s2, s, { k: 'pass' }).err)); eq([s2.own[5], s2.turn], [undefined, 1]);
+});
+test('Cờ 3D: đổi đất chỉ khi hai bên đồng ý, không đổi hộ được', function () {
+  const st = cp(); own(st, 0, [1]); own(st, 1, [2]);
+  ok(CP.act(st, 0, { k: 'trade', t: 1, gl: [2], wl: [1] }).err); ok(CP.act(st, 0, { k: 'trade', t: 1, gl: [1], wl: [2], gc: 99999 }).err); ok(CP.act(st, 0, { k: 'trade', t: 0, gl: [1], wc: 5 }).err);
+  ok(!CP.act(st, 0, { k: 'trade', t: 1, gl: [], gc: 100, wl: [2], wc: 0 }).err); eq(CP.turn(st), 1); ok(CP.act(st, 0, { k: 'yes' }).err); ok(CP.act(st, 1, { k: 'roll' }).err);
+  CP.act(st, 1, { k: 'yes' }); eq([st.own[2].p, st.cash[0], st.cash[1], CP.turn(st), st.phase], [0, CP.START - 100, CP.START + 100, 0, 'roll']);
+  CP.act(st, 0, { k: 'trade', t: 1, gl: [1], gc: 0, wl: [], wc: 50 }); CP.act(st, 1, { k: 'no' }); eq(st.own[1].p, 0);
+});
+test('Cờ 3D: thiếu tiền thì cầm cố rồi trả; hết cách thì phá sản, đất về chủ nợ', function () {
+  const st = cp(); own(st, 1, CP.GROUP[7], 5); own(st, 0, [5, 11]); st.cash[0] = 100; st.pos[0] = 32; const need = CP.rentOf(st, 37);
+  st.own[37].h = 0; st.own[39].h = 0; const r = CP.rentOf(st, 37); st.cash[0] = r - 60;
+  roll(st, 0, 2, 3); eq([st.debts.length, CP.turn(st)], [1, 0]); ok(CP.act(st, 0, { k: 'end' }).err); const c1 = st.cash[1];
+  ok(!CP.act(st, 0, { k: 'mort', i: 11 }).err); eq([st.debts.length, st.own[11].m, st.cash[1]], [0, 1, c1 + r]);
+  const s2 = cp(); own(s2, 1, CP.GROUP[7], 5); own(s2, 0, [5, 11]); s2.cash[0] = 100; s2.pos[0] = 32; const x = roll(s2, 0, 2, 3); ok(need > 1000);
+  ok(x.ev.some((e) => e.t === 'dead')); eq([s2.dead[0], s2.own[5].p, s2.own[11].p, s2.cash[0], s2.turn], [true, 1, 1, 0, 1]);
+});
+test('Cờ 3D: vẽ lại theo sự kiện khớp với máy chủ, tiền không bao giờ âm', function () {
+  const rng = C.seeded(11);
+  for (let g = 0; g < 40; g++) {
+    const st = CP.create({ n: 2 + g % 3, rng: rng, rounds: [20, 40, 0][g % 3] }), v = JSON.parse(JSON.stringify(CP.view(st)));
+    while (!st.over) { const s = CP.turn(st), r = CP.act(st, s, CP.bot(st, s, rng, 1 + (g + s) % 3), rng); ok(!r.err, r.err); r.ev.forEach((e) => CP.apply(v, e)); ok(st.cash.every((x) => x >= 0 && x % 1 === 0)); }
+    ['cash', 'pos', 'own', 'jail', 'keys', 'dead', 'pot'].forEach((f) => eq(v[f], st[f], f));
+  }
+});
+test('phòng Cờ 3D: hai người chơi với hai máy tới hết ván, mọi lượt chờ đúng người', async function () {
+  const w = world(6), a = await w.call('an', { a: 'create', game: 'cp', level: 2, rounds: 20 }), id = a.room.id; eq(a.room.opts.rounds, 20);
+  await w.call('binh', { a: 'join', id: id }); await w.call('an', { a: 'start', id: id });
+  let k = 0, max = 0;
+  for (; k < 900; k++) {
+    const st = w.store.states.get(id); if (st.over) break;
+    const s = CP.turn(st); ok(s === 0 || s === 1); ok((await w.call(['binh', 'an'][s], { a: 'act', id: id, move: { k: 'roll' } })).err);
+    const r = await w.call(['an', 'binh'][s], { a: 'act', id: id, move: CP.bot(st, s, () => 0.5, 2) }); ok(!r.err, r.err); ok(r.room.deadline > w.now()); ok(!('deck' in r.room.view.g), 'không lộ thứ tự thẻ');
+    max = Math.max(max, JSON.stringify(r.room).length + JSON.stringify(st).length);
+  }
+  ok(w.store.states.get(id).over, 'chưa xong'); ok(max < 30000, 'cỡ ' + max);
+});
+
 test('mức khó thắng mức dễ, và không cần bài thật của người khác', function () {
   const rng = C.seeded(5); let p = 0;
   for (let g = 0; g < 24; g++) {
@@ -178,15 +260,15 @@ test('mức khó thắng mức dễ, và không cần bài thật của người
 // ---------- Máy tự chơi hết ván ----------
 test('máy tự chơi 300 ván mỗi game, không kẹt, tổng điểm bằng 0', function () {
   const rng = C.seeded(77);
-  [TL, PH, TY].forEach((E) => {
+  [TL, PH, TY, CP].forEach((E) => {
     let leader = null;
-    for (let g = 0; g < (E === PH ? 120 : 300); g++) {
-      const n = E === TL ? 4 : 2 + g % 3, st = E.create({ n: n, rng: rng, leader: leader, rounds: 10 });
+    for (let g = 0; g < (E === PH ? 120 : E === CP ? 60 : 300); g++) {
+      const n = E === TL ? 4 : 2 + g % 3, st = E.create({ n: n, rng: rng, leader: leader, rounds: E === CP ? [20, 40, 0][g % 3] : 10 });
       let k = 0;
       while (!E.result(st)) {
         const it = E.interrupt(st, () => true), s = it ? it.s : E.turn(st);
         const r = E.act(st, s, it ? it.m : E.bot(st, s, rng, g % 20 ? 1 + g % 2 : 3), rng);
-        ok(!r.err, E.id + ': ' + r.err); ok(++k < 1000, E.id + ' kẹt');
+        ok(!r.err, E.id + ': ' + r.err); ok(++k < 6000, E.id + ' kẹt');
       }
       const res = E.result(st); leader = res.leader;
       eq(res.delta.reduce((a, b) => a + b, 0), 0, E.id); eq(new Set(res.order).size, n);
