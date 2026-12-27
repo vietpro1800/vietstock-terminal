@@ -15,7 +15,12 @@
     const st = { sym: env.querySymbol() || G('sym', env.defaultSymbol), years: String(G('years', '0')), gap: G('gap', 10), list: clean(G('list', null)), h: G('h', 20), token: 0 };
     if (!st.list.length) st.list = clean(PRE[0][1]);
     const hasVol = !env.def || env.def.hasVol;
-    const conds = P.CONDITIONS.filter(function (c) { return hasVol || !c.vol; });
+    const FM = VST.formula, conds = P.CONDITIONS.filter(function (c) { return hasVol || !c.vol; }).concat(FM ? [P.OWN] : []);
+    if (!FM) st.list = st.list.filter(function (x) { return x.id !== 'own'; });
+    const FS = FM ? FM.SCANS.filter(function (x) { const f = FM.compile(x.code, 'scan'); return (mk === 'vn' || !f.needsIndex) && (hasVol || !f.needsVolume); }) : [];
+    // Công thức đang dùng: của công cụ này, chưa có thì lấy công thức ở tab Lọc mã của cùng thị trường.
+    st.code = G('code', '') || (function () { try { return JSON.parse(localStorage.getItem('vst.scan.' + (mk === 'vn' ? '' : mk + '.') + 'v1')).code || ''; } catch (e) { return ''; } })() || (FS.length ? FS[FS.length - 1].code : '');
+    if (!st.list.length) st.list = clean(PRE[0][1]);
     const quick = mk === 'vn' ? [['VNINDEX', 'VN-Index'], ['VN30', 'VN30'], ['HPG', 'HPG'], ['FPT', 'FPT'], ['VCB', 'VCB'], ['SSI', 'SSI']] : mk === 'us' ? [['SPX', 'S&P 500'], ['QQQ', 'QQQ'], ['AAPL', 'AAPL'], ['NVDA', 'NVDA']]
       : mk === 'cr' ? [['BTCUSD', 'BTC'], ['ETHUSD', 'ETH'], ['SOLUSDT', 'SOL']] : [['XAUUSD', 'Vàng'], ['EURUSD', 'EUR/USD'], ['USDJPY', 'USD/JPY'], ['USOIL', 'Dầu WTI']];
     pane.innerHTML = '<div class="panel lab-side fit-pane"><h2>Rồi sao nữa?</h2><p class="form-hint">Chọn một tình huống, trang tìm mọi lần nó từng xảy ra và xem giá đi tiếp thế nào.</p>' +
@@ -47,6 +52,15 @@
           (c && c.params.length ? '<div class="form-row">' + c.params.map(function (p) {
             return '<label class="form-field"><span>' + esc(p.label) + '</span>' + (p.choices ? '<select class="input" data-a="' + k + ':' + p.key + '">' + p.choices.map(function (v) { return '<option' + (cur.args[p.key] === v ? ' selected' : '') + '>' + v + '</option>'; }).join('') + '</select>' : '<input class="input" data-a="' + k + ':' + p.key + '">') + '</label>'; }).join('') + '</div>' : '') + '</div>';
       }).join('');
+      if (st.list.some(function (x) { return x.id === 'own'; })) {
+        box.insertAdjacentHTML('beforeend', '<div class="qt-formula"><div class="qt-fm-samples">' + FS.map(function (x) { return '<button type="button" class="btn btn-sm" data-fm="' + x.id + '">' + esc(x.name) + '</button>'; }).join('') + '</div><textarea class="input qt-code" data-r="code" rows="7" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" maxlength="' + FM.MAX_LEN + '" aria-label="Công thức tự viết"></textarea><p class="form-hint" data-r="codemsg" role="status"></p>' +
+          VST.formulaUi.help(mk === 'vn', '<li>Bắt buộc có dòng <code>loc = …</code>. Mỗi đợt chỉ tính phiên đầu tiên công thức đúng.</li>') + '</div>');
+        const ta = q('code'), msg = function () { try { FM.compile(ta.value, 'scan'); q('codemsg').textContent = 'Công thức đúng.'; q('codemsg').className = 'form-hint up'; return true; } catch (e) { q('codemsg').textContent = e.message; q('codemsg').className = 'form-hint down'; return false; } };
+        const use = function () { if (msg()) { st.code = ta.value; W('code', st.code); draw(); } };
+        let tm = 0; ta.value = st.code; msg();
+        ta.addEventListener('input', function () { clearTimeout(tm); tm = setTimeout(use, 500); });
+        box.querySelectorAll('[data-fm]').forEach(function (b) { b.onclick = function () { ta.value = FS.filter(function (x) { return x.id === b.dataset.fm; })[0].code; use(); }; });
+      }
       box.querySelectorAll('[data-c]').forEach(function (s) { s.onchange = function () { const k = Number(s.dataset.c); if (!s.value) st.list.splice(k, 1); else st.list[k] = { id: s.value, args: P.cleanArgs(P.cond(s.value), {}) }; st.list = clean(st.list); W('list', st.list); drawConds(); draw(); }; });
       box.querySelectorAll('[data-a]').forEach(function (i) {
         const a = i.dataset.a.split(':'), cur = st.list[a[0]], p = P.cond(cur.id).params.filter(function (x) { return x.key === a[1]; })[0];
@@ -79,6 +93,15 @@
       if (!st.P) return;
       const p = st.P, y = Number(st.years), t0 = y ? Date.now() / 1000 - y * 365.25 * 86400 : 0;
       let start = 0; while (start < p.n && p.bars[start].time < t0) start++;
+      if (st.list.some(function (x) { return x.id === 'own'; })) {
+        let f; try { f = FM.compile(st.code, 'scan'); } catch (e) { out.innerHTML = '<div class="panel lab-card"><p class="state-msg is-error">' + esc(e.message) + '</p></div>'; return; }
+        if (f.needsIndex && !st.index) {
+          out.innerHTML = '<div class="panel lab-card"><p class="state-msg is-loading">Đang tải VN-Index…</p></div>';
+          env.data.load('VNINDEX', 0).then(function (b) { st.index = b; draw(); }, function () { out.innerHTML = '<div class="panel lab-card"><p class="state-msg is-error">Không tải được VN-Index. Thử lại sau ít phút.</p></div>'; });
+          return;
+        }
+        p.own = f.run(p.bars, { index: st.index }).pass; start = Math.max(start, Math.min(p.n - 1, f.lookback()));
+      }
       const idx = P.find(p, st.list, st.gap).filter(function (i) { return i >= start; });
       const text = st.list.map(function (x) { return P.cond(x.id).text(x.args); }).join(' và ');
       const name = esc(env.nameOf(st.sym));
