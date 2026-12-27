@@ -1369,11 +1369,11 @@ VST.auth.guard().then(function (ctx) {
   const layerOn = (name, sym) => !!(markLayers[name] && markLayers[name].sym === sym && markLayers[name].marks.length);
   function setLayer(name, sym, marks) { if (sym && marks) markLayers[name] = { sym: sym, marks: marks }; else delete markLayers[name]; applyQuantMarks(); }
   function quantScripts() {
-    if (VST.edgeData && VST.edge && VST.daily) return Promise.resolve();
+    if (VST.edgeData && VST.edge && VST.daily && VST.formula) return Promise.resolve();
     const me = document.querySelector('script[src*="js/app.js"]'), m = me && /\?v=\d+/.exec(me.getAttribute('src')), q = m ? m[0] : '';
     const add = (f) => new Promise((ok, fail) => { const el = document.createElement('script'); el.src = f + q; el.onload = ok; el.onerror = fail; document.head.appendChild(el); });
-    return ['js/backtest.js', 'js/daily.js', 'js/edge.js', 'js/edge-data.js'].reduce((p, f) => p.then(() => {
-      const have = { 'js/backtest.js': VST.backtest, 'js/daily.js': VST.daily, 'js/edge.js': VST.edge, 'js/edge-data.js': VST.edgeData };
+    return ['js/backtest.js', 'js/daily.js', 'js/edge.js', 'js/edge-data.js', 'js/formula.js'].reduce((p, f) => p.then(() => {
+      const have = { 'js/backtest.js': VST.backtest, 'js/daily.js': VST.daily, 'js/edge.js': VST.edge, 'js/edge-data.js': VST.edgeData, 'js/formula.js': VST.formula };
       return have[f] ? null : add(f);
     }), Promise.resolve());
   }
@@ -1477,7 +1477,19 @@ VST.auth.guard().then(function (ctx) {
   // dấu Mua dưới nến vào lệnh, dấu Bán trên nến ra lệnh (kèm lãi / lỗ), và bảng tóm tắt so với mua và giữ.
   const strat = { sym: null, id: null, dlg: null };
   function stratUsable(id) { const st = VST.backtest.STRATEGIES[id]; return st && !st.intraday && !st.derivativeOnly && !st.needsVn30; }
+  // Công thức tự viết (ngôn ngữ của Quant, js/formula.js): mặc định công thức đang mở ở Quant, không có thì mẫu đầu tiên.
+  const FORMULA_ID = '__f';
+  function formulaCode() {
+    if (strat.code) return strat.code;
+    try { const q = JSON.parse(localStorage.getItem('vst.quant.v1') || '{}'); if (q && typeof q.code === 'string' && q.code.trim()) return q.code; } catch (e) { /* bỏ qua */ }
+    return VST.formula && VST.formula.SAMPLES && VST.formula.SAMPLES[0] ? VST.formula.SAMPLES[0].code : 'mua = cross(ma(close, 20), ma(close, 50))\nban = cross(ma(close, 50), ma(close, 20))';
+  }
   function stratParamHtml(id, cur) {
+    if (id === FORMULA_ID) {
+      const samples = (VST.formula && VST.formula.SAMPLES) || [];
+      return '<label class="cs-strat-code"><span>Công thức (mua = …, ban = …; giống ô Công thức riêng của Quant)</span><textarea data-fcode rows="7" spellcheck="false" autocapitalize="off">' + esc(formulaCode()) + '</textarea></label>' +
+        (samples.length ? '<label class="cs-goto-row"><span>Mẫu</span><select data-fsample><option value="">Chọn mẫu…</option>' + samples.map((x, k) => '<option value="' + k + '">' + esc(x.name) + '</option>').join('') + '</select></label>' : '');
+    }
     const st = VST.backtest.STRATEGIES[id];
     return st.params.map((d) => {
       const v = cur && cur[d.key] != null ? cur[d.key] : d.def;
@@ -1503,12 +1515,13 @@ VST.auth.guard().then(function (ctx) {
       });
       d.addEventListener('change', (e) => {
         if (e.target.matches('[data-st]')) d.querySelector('.cs-strat-params').innerHTML = stratParamHtml(e.target.value, null);
+        if (e.target.matches('[data-fsample]') && e.target.value !== '') { const x = VST.formula.SAMPLES[+e.target.value]; if (x) d.querySelector('[data-fcode]').value = x.code; }
       });
       d.addEventListener('submit', (e) => { e.preventDefault(); runStrategy(d.dataset.sym); });
     }
     d.dataset.sym = sym;
-    const ids = Object.keys(bt.STRATEGIES).filter(stratUsable), pick = strat.id && ids.indexOf(strat.id) >= 0 ? strat.id : ids[0];
-    const opts = bt.selectOptions(esc).replace(/<option value="([^"]+)">/g, (m0, id) => (stratUsable(id) ? '<option value="' + id + '"' + (id === pick ? ' selected' : '') + '>' : '<option value="' + id + '" disabled>'));
+    const ids = Object.keys(bt.STRATEGIES).filter(stratUsable), pick = strat.id === FORMULA_ID && VST.formula ? FORMULA_ID : strat.id && ids.indexOf(strat.id) >= 0 ? strat.id : ids[0];
+    const opts = (VST.formula ? '<option value="' + FORMULA_ID + '"' + (pick === FORMULA_ID ? ' selected' : '') + '>Công thức tự viết (như Quant)</option>' : '') + bt.selectOptions(esc).replace(/<option value="([^"]+)">/g, (m0, id) => (stratUsable(id) ? '<option value="' + id + '"' + (id === pick ? ' selected' : '') + '>' : '<option value="' + id + '" disabled>'));
     d.innerHTML = '<form method="dialog" class="cs-goto-form">' +
       '<div class="cs-head"><h3 id="cs-strat-title">Chiến lược trên biểu đồ<small>' + esc(sym) + ' · nến ngày 5 năm, phí và thuế như Quant</small></h3><button type="button" class="cs-x" data-act="close" aria-label="Đóng">×</button></div>' +
       '<label class="cs-goto-row"><span>Chiến lược</span><select data-st>' + opts + '</select></label>' +
@@ -1519,7 +1532,15 @@ VST.auth.guard().then(function (ctx) {
   }
   async function runStrategy(sym) {
     const d = strat.dlg, bt = VST.backtest, out = d.querySelector('.cs-strat-out');
-    const id = d.querySelector('[data-st]').value, st = bt.STRATEGIES[id];
+    const id = d.querySelector('[data-st]').value, isF = id === FORMULA_ID;
+    let st = bt.STRATEGIES[id], sig = null;
+    if (isF) {
+      try {
+        const code = d.querySelector('[data-fcode]').value, f = VST.formula.compile(code);
+        strat.code = code;
+        st = { params: [], needsIndex: f.needsIndex, lookback: () => f.lookback(), formula: f };
+      } catch (e) { out.textContent = 'Công thức chưa đúng: ' + (e && e.message ? e.message : messageOf(e)); return; }
+    }
     const params = {};
     d.querySelectorAll('[data-sp]').forEach((el) => {
       const def = st.params.find((p) => p.key === el.dataset.sp);
@@ -1531,8 +1552,9 @@ VST.auth.guard().then(function (ctx) {
       const bars = await source.getHistory(sym, tf);
       const index = st.needsIndex ? await source.getHistory(cfg.backtest.indexSymbol, tf) : null;
       const capital = cfg.backtest.defaultCapital;
-      const start = Math.min(bars.length - 2, Math.max(0, st.lookback ? st.lookback(Object.assign(bt.defaultParams(id), params)) : 0));
-      const res = bt.run(bars, { strategy: id, params: params, capital: capital, startIndex: start, index: index });
+      const start = Math.min(bars.length - 2, Math.max(0, st.lookback ? st.lookback(isF ? {} : Object.assign(bt.defaultParams(id), params)) : 0));
+      if (isF) sig = st.formula.run(bars, { index: index });
+      const res = bt.run(bars, isF ? { signals: sig, capital: capital, startIndex: start, index: index } : { strategy: id, params: params, capital: capital, startIndex: start, index: index });
       const hold = bt.buyAndHold ? bt.buyAndHold(bars, start, capital) : null;
       const m = bt.metrics(res.equity, res.trades), mh = hold ? bt.metrics(hold.equity, null) : null;
       const iso = (t) => new Date((t + 7 * 3600) * 1000).toISOString().slice(0, 10);
