@@ -47,7 +47,7 @@
   /* opt: { seed, type, size, players: [{ name, civ, team, color, ai }], start, age, popMax, wonder, relics, ruins, reveal } ; người chơi đánh số từ 1, 0 là rừng. */
   function create(opt) {
     opt = JSON.parse(JSON.stringify(opt));
-    const m = M.generate({ seed: opt.seed, type: opt.type, size: opt.size, players: opt.players.length, teams: opt.players.map((p) => p.team), relics: opt.relics, ruins: opt.ruins });
+    const m = opt.map ? M.fromMap(opt.map) : M.generate({ seed: opt.seed, type: opt.type, size: opt.size, players: opt.players.length, teams: opt.players.map((p) => p.team), relics: opt.relics, ruins: opt.ruins });
     const N = m.size;
     const w = { ver: 1, opt: opt, N: N, t: 0, r: opt.seed ^ 0x2545F491, E: [null], U: [], B: [], Pj: [], M: [], pl: [], ev: [], pq: [], over: null, terr: m.terr, water: m.water, stat: [], mk: { f: 100, w: 100, s: 130 } };
     w.pl.push(player(w, { name: 'Rừng', civ: null, team: 0, color: 0 }, 0));
@@ -56,6 +56,7 @@
     m.objs.forEach((o) => addRes(w, o.t, o.x, o.y, D.R[o.t].amt));
     w.pl.forEach((p, i) => buildStats(w, i));
     m.starts.forEach((s, i) => {
+      if (i >= opt.players.length) return; if (!s || opt.nobase) { const p = i + 1, q = s || { x: N >> 1, y: N >> 1 }; w.pl[p].home = [q.x, q.y]; for (let a = 2; a <= (opt.age || 1); a++) { w.pl[p].tech['age' + a] = 1; w.pl[p].age = a; } buildStats(w, p); return; }
       const p = i + 1, b = addBuilding(w, 'tc', p, s.x - 1, s.y - 1, true);
       w.pl[p].home = [b.x + 1, b.y + 1];
       const vil = w.pl[p].civ === 'thuong' ? 3 : 3;
@@ -66,11 +67,14 @@
     m.animals.forEach((a) => spawn(w, a.t, 0, a.x * S + 512, a.y * S + 512));
     m.relics.forEach((a) => spawn(w, 'relic', 0, a.x * S + 512, a.y * S + 512));
     m.ruins.forEach((a) => addBuilding(w, 'ruin', 0, a.x, a.y, true));
+    (m.put || []).forEach((q) => { if (q[1] >= w.pl.length) return; if (D.B[q[0]]) { if (canStand(w, q[0], q[2], q[3])) addBuilding(w, q[0], q[1], q[2], q[3], true); } else if (D.U[q[0]]) spawn(w, q[0], q[1], q[2] * S + 512, q[3] * S + 512); });
     if (opt.reveal) w.pl.forEach((p) => p.exp.fill(1));
     w.nrelic = m.relics.length; w.nruin = m.ruins.length;
     w.ev.length = 0;
     return w;
   }
+  // Ô có đặt được nhà vẽ sẵn không (chỉ xét đất trống, không xét tầm nhìn hay điều kiện xây).
+  function canStand(w, t, x, y) { const z = D.B[t].sz, N = w.N, wet = t === 'dock'; for (let j = 0; j < z; j++) for (let i = 0; i < z; i++) { const a = x + i, b = y + j; if (a < 1 || b < 1 || a >= N - 1 || b >= N - 1 || w.occ[b * N + a] || (w.terr[b * N + a] > 4) !== wet) return false; } return true; }
   function player(w, p, i) {
     const N = w.N;
     return { i: i, name: p.name, civ: p.civ, team: p.team, color: p.color == null ? i : p.color, ai: p.ai || 0, res: Object.assign({ f: 0, w: 0, s: 0, g: 0 }, START[w.opt.start] || START.std), age: 1, tech: {}, busy: {}, pop: 0, cap: 0, dead: 0,
@@ -758,6 +762,7 @@
     if (why === 'resign') { w.B.slice().forEach((b) => { if (b.p === p && (b.t === 'wonder' || b.t === 'tower')) kill(w, b, 0); }); w.U.slice().forEach((u) => { if (u.p === p && !D.U[u.t].relic) { u.q = []; begin(w, u, { k: 'idle' }); u.sc = 2; } }); }
   }
   function judge(w) {
+    if (w.opt.script) return; // màn cốt truyện tự xét thắng thua (dn-story.js)
     const n = w.pl.length, cnt = new Array(n).fill(0), bl = new Array(n).fill(0);
     w.U.forEach((u) => { if (u.p && !D.U[u.t].relic) cnt[u.p] += u.t === 'trade' || u.t === 'fish' ? 0 : 1; }); w.B.forEach((b) => { if (b.p && D.B[b.t].cls.indexOf('bld') >= 0 && ['farm', 'house', 'wall', 'gate', 'tower'].indexOf(b.t) < 0) bl[b.p]++; });
     for (let p = 1; p < n; p++) if (!w.pl[p].dead && !cnt[p] && !bl[p]) defeat(w, p, 'conq'); else if (!w.pl[p].dead && !cnt[p] && !w.B.some((b) => b.p === p && b.ok && (b.t === 'tc')) && w.pl[p].res.f < 50) defeat(w, p, 'conq');
@@ -816,7 +821,7 @@
     return w;
   }
 
-  const api = { S, TPS, WIN_T, START, CLS, create, step, apply, checksum, save, load, dist, cxy, rectOf, tile, foe, sees, seesE, afford, has, banned, whyUnit, whyTech, whyBuild, canPlace, wallLine, score, findRes, dropFor, isqrt, near, hashU, bonus, cap, v, exitTile };
+  const api = { S, TPS, WIN_T, START, CLS, create, step, apply, checksum, save, load, dist, cxy, rectOf, tile, foe, sees, seesE, afford, has, banned, whyUnit, whyTech, whyBuild, canPlace, wallLine, score, findRes, dropFor, isqrt, near, hashU, spawn, addBuilding, canStand, bonus, cap, v, exitTile };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.DN = root.DN || {}; root.DN.sim = api;
 })(typeof self !== 'undefined' ? self : globalThis);

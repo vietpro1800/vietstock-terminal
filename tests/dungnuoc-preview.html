@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Chơi thử Dựng Nước không cần đăng nhập, không ghi gì lên máy chủ. ?auto=1 vào trận luôn (&seed=, &type=, &age=, &start=, &z=), &watch=1 xem máy đấu máy, &ff=600 chạy trước 600 nhịp, &dbg=1 hiện tốc độ. ?net=bc | real thử phòng chơi mạng (bc: giữa các khung cùng trình duyệt, real: qua Supabase Realtime), &name=, &room=MÃ; xem dungnuoc-net-preview.html. -->
+<!-- Chơi thử Dựng Nước không cần đăng nhập, không ghi gì lên máy chủ. ?auto=1 vào trận luôn (&seed=, &type=, &age=, &start=, &z=), &watch=1 xem máy đấu máy, &ff=600 chạy trước 600 nhịp, &dbg=1 hiện tốc độ. ?net=bc | real thử phòng chơi mạng (bc: giữa các khung cùng trình duyệt, real: qua Supabase Realtime), &name=, &room=MÃ; xem dungnuoc-net-preview.html. ?tale=lua mở thẳng một màn cốt truyện, ?edit=1 mở phần vẽ bản đồ. -->
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover"><title>Dựng Nước, bản thử</title><base href="../">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap"><link rel="stylesheet" href="css/dn.css"></head>
 <body style="margin:0;background:#000"><div id="g"></div>
@@ -7,11 +7,13 @@
 <script>if (/net=real/.test(location.search)) document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"><\/script>');</script>
 <script>
 (function () {
-  var F = ['dn-data', 'dn-map', 'dn-path', 'dn-sim', 'dn-ai', 'dn-art', 'dn-models', 'dn-view', 'dn-sound', 'dn-net', 'dn-rtc', 'dn-ui', 'dn-lobby'], v = Date.now(), i = 0, q = new URLSearchParams(location.search);
+  var F = ['dn-data', 'dn-map', 'dn-path', 'dn-sim', 'dn-ai', 'dn-art', 'dn-models', 'dn-view', 'dn-sound', 'dn-story', 'dn-net', 'dn-rtc', 'dn-ui', 'dn-lobby', 'dn-tale', 'dn-editor'], v = Date.now(), i = 0, q = new URLSearchParams(location.search);
   if (q.get('net') === 'real') F.unshift('config');
   function next() { if (i < F.length) { var s = document.createElement('script'); s.src = 'js/' + F[i++] + '.js?t=' + v; s.onload = next; document.head.appendChild(s); return; } go(); }
   function go() {
     var g = document.getElementById('g'), DN = window.DN, net = q.get('net');
+    if (q.get('tale')) { DN.play(g, DN.story.create(q.get('tale'), Number(q.get('lv') || 2)), 1, { speed: Number(q.get('speed') || 1.5), debug: q.get('dbg') }); return; }
+    if (q.get('edit')) { window.edi = DN.editor(g, {}); return; }
     if (net) {
       var id = 'thu-' + Math.random().toString(36).slice(2), cfg = { me: { uid: id, name: q.get('name') || 'Khách' }, debug: q.get('dbg') };
       if (net === 'bc') cfg.bus = function (code) { var c = new BroadcastChannel('dn-' + code), b = { on: null, send: function (m) { c.postMessage(m); }, close: function () { c.close(); } }; c.onmessage = function (e) { if (b.on) b.on(e.data); }; return b; };

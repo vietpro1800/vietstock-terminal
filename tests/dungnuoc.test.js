@@ -18,4 +18,10 @@ const mk = (seed, type, ai) => { const w = X.create({ seed: seed, type: type || 
   const a = mk(31, 'coast', 4), b = mk(31, 'coast', 4); let c = null; for (let i = 0; i < 6500; i++) { X.step(a, []); X.step(b, []); if (i === 4000) { c = X.load(X.save(b)); c.brain = AI.think; } if (i > 4000) X.step(c, []); if (i % 250 === 0) { assert.strictEqual(X.checksum(a), X.checksum(b), 'lệch ở nhịp ' + i); if (c) assert.strictEqual(X.checksum(c), X.checksum(a), 'mở lại bị lệch ở nhịp ' + i); } }
 }
 { const w = mk(12, 'plain', 3); let i = 0; while (!w.over && i++ < 40000) X.step(w, []); assert(w.over && w.over.team, 'trận máy đấu máy phải có người thắng'); }
-assert(P.make(8)); console.log('✓ dungnuoc: luật, bản đồ, tất định, lưu mở, máy đấu máy');
+assert(P.make(8)); { // Bản đồ nén và mở lại ra đúng trận cũ; màn cốt truyện dựng được, lưu được, có màn thắng được
+  const M = require('../js/dn-map.js'), T = require('../js/dn-story.js'), Y = require('../js/dn-sim.js'), Z = require('../js/dn-ai.js'); const pl = [{ name: 'a', civ: 'champa', team: 1, ai: 3 }, { name: 'b', civ: 'roma', team: 2, ai: 3 }];
+  const q = JSON.parse(JSON.stringify(M.toMap(M.generate({ seed: 77, type: 'coast', size: 80, players: 2, teams: [1, 2], relics: 1, ruins: 1 }), 'thử'))), a = Y.create({ seed: 77, type: 'coast', size: 80, players: pl, relics: 1, ruins: 1 }), b = Y.create({ seed: 77, map: q, players: pl }); assert.strictEqual(Y.checksum(a), Y.checksum(b), 'bản đồ nén phải ra đúng trận cũ');
+  assert.strictEqual(T.MIS.length, 8); const quiet = { say() {}, goal() {} };
+  T.MIS.forEach((m) => [1, 2, 3].forEach((lv) => { const w = T.create(m.id, lv); assert(!w.over && w.U.some((u) => u.p === 1), m.id + ' phải có quân của người chơi'); for (let i = 0; i < 60; i++) { Y.step(w, []); T.tick(w, quiet); } const s = Y.load(Y.save(w)); assert.strictEqual(Y.checksum(s), Y.checksum(w), m.id + ' lưu lệch'); assert.strictEqual(T.goals(w).length, m.goals.length); assert(!w.over, m.id + ' xong quá sớm'); }));
+  ['lua', 'no'].forEach((id) => { const w = T.create(id, 2); w.pl[1].ai = 5; w.pl[1].hum = 1; w.brain = Z.think; for (let i = 0; i < 12000 && !w.over; i++) { Y.step(w, []); T.tick(w, quiet); } assert(w.over && w.over.team === 1, id + ' phải thắng được'); }); }
+console.log('✓ dungnuoc: luật, bản đồ, tất định, lưu mở, máy đấu máy');

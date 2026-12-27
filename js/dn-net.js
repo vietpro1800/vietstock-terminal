@@ -41,11 +41,11 @@
     if (s.uid && s.uid !== this.uid) return; Object.assign(s, d); this.push();
   };
   P.setOpt = function (d) { if (!this.host) return; Object.assign(this.room.opt, d); this.push(); };
-  P.canGo = function () { const R = this.room; if (this.relay() && this.bus.led && this.bus.led.state() === 'full') return 'Tháng này game đã dùng hết phần tin được dành. Chỉ vào trận được khi các máy nối thẳng với nhau'; if (!R || R.seats.length < 2) return 'Cần ít nhất 2 người, hoặc thêm máy'; const t = {}; R.seats.forEach((s) => { t[s.team] = 1; }); return Object.keys(t).length < 2 ? 'Cần ít nhất 2 đội khác nhau' : ''; };
+  P.canGo = function () { const R = this.room; if (this.relay() && this.bus.led && this.bus.led.state() === 'full') return 'Tháng này game đã dùng hết phần tin được dành. Chỉ vào trận được khi các máy nối thẳng với nhau'; if (R && this.map && this.map.starts.filter(Boolean).length < R.seats.length) return 'Bản đồ này chỉ có chỗ cho ' + this.map.starts.filter(Boolean).length + ' người chơi'; if (!R || R.seats.length < 2) return 'Cần ít nhất 2 người, hoặc thêm máy'; const t = {}; R.seats.forEach((s) => { t[s.team] = 1; }); return Object.keys(t).length < 2 ? 'Cần ít nhất 2 đội khác nhau' : ''; };
   P.go = function () {
     if (!this.host || this.canGo()) return; const R = this.room, civs = Object.keys(D.C), r = () => civs[Math.floor(Math.random() * civs.length)], names = ['Lạc Hầu', 'Thục Vương', 'Tướng Cao'], op = R.opt, SZ = { S: 80, M: 104, L: 128, X: 152 };
     const n = R.seats.length, size = Math.min(168, (SZ[op.size] || 80) + (n > 2 ? (n - 2) * 12 : 0));
-    this.cfg = { seed: Math.floor(Math.random() * 1e9), type: op.type, size: size, start: op.start, age: op.age, popMax: op.pop, relics: op.relics, ruins: op.relics, wonder: op.relics, reveal: op.reveal, cheat: 0, players: R.seats.map((s, i) => ({ name: s.uid ? s.name : names[i % 3], civ: s.civ || r(), team: s.team, color: s.color, ai: s.uid ? 0 : s.ai })) };
+    this.cfg = { seed: Math.floor(Math.random() * 1e9), type: op.type, size: size, start: op.start, age: op.age, popMax: op.pop, map: this.map ? root.DN.useMap(this.map, op.relics, R.seats) : undefined, relics: op.relics, ruins: op.relics, wonder: op.relics, reveal: op.reveal, cheat: 0, players: R.seats.map((s, i) => ({ name: s.uid ? s.name : names[i % 3], civ: s.civ || r(), team: s.team, color: s.color, ai: s.uid ? 0 : s.ai })) };
     this.speed = op.speed || 1.5; this.phase = 'load'; this.ready = {}; this.ready[this.cid] = 1; this.goAt = now(); this.sendGo(); this.begin(X.create(this.cfg), 0);
   };
   P.sendGo = function () { this.goLast = now(); this.send('go', { c: this.cfg, s: this.speed, r: this.room }); };

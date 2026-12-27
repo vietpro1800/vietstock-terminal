@@ -216,7 +216,19 @@
     many(opt.ruins === 0 ? 0 : 3 + (np > 2 ? 1 : 0), () => { const p = anyLand(2, isl ? 10 : 22) || anyLand(1, 14); if (p) { for (let dy = -1; dy <= 2; dy++) for (let dx = -1; dx <= 2; dx++) used[at(p.x + dx, p.y + dy)] = 2; ruins.push({ x: p.x, y: p.y }); } });
     return { size: N, terr: terr, objs: objs, animals: animals.filter((a) => inb(a.x, a.y, 1) && terr[at(a.x, a.y)] < 5 && used[at(a.x, a.y)] !== 1), starts: starts, relics: relics, ruins: ruins, water: waterN, type: type };
   }
-  const api = { generate, rnd, noise, fbm, hash2, TYPES, SIZES, G, cosT, sinT };
+  // Bản đồ tự vẽ (dn-editor.js) và bản đồ dựng sẵn: { v, n (tên), size, terr (nén [giá trị, số ô…]), objs [loại, x, y…], animals, starts [[x, y]…], relics, ruins, put [[loại, người, x, y]…] }.
+  const pack = (a) => { const o = []; let i = 0; while (i < a.length) { let j = i; while (j < a.length && a[j] === a[i]) j++; o.push(a[i], j - i); i = j; } return o; };
+  const flat = (L) => { const o = []; L.forEach((q) => o.push(q.t, q.x, q.y)); return o; }, tri = (a) => { const o = []; for (let i = 0; i + 2 < (a || []).length; i += 3) o.push({ t: a[i], x: a[i + 1], y: a[i + 2] }); return o; };
+  function toMap(m, n) { return { v: 1, n: n || '', size: m.size, terr: pack(m.terr), objs: flat(m.objs), animals: flat(m.animals), starts: m.starts.map((s) => (s ? [s.x, s.y] : null)), relics: m.relics.map((r) => [r.x, r.y]), ruins: m.ruins.map((r) => [r.x, r.y]), put: m.put || [] }; }
+  function fromMap(q) {
+    const N = Math.max(48, Math.min(168, q.size | 0)), terr = new Uint8Array(N * N); let k = 0; for (let i = 0; i + 1 < q.terr.length; i += 2) for (let c = 0; c < q.terr[i + 1] && k < N * N; c++) terr[k++] = Math.max(0, Math.min(6, q.terr[i] | 0));
+    const used = new Uint8Array(N * N), inb = (x, y) => x >= 1 && y >= 1 && x < N - 1 && y < N - 1, W = { tree: 0, berry: 0, stone: 0, gold: 0, sfish: 1, dfish: 1 }; let water = 0; for (let i = 0; i < N * N; i++) if (terr[i] > 4) water++;
+    const starts = q.starts.map((s) => (s ? { x: s[0] | 0, y: s[1] | 0 } : null)); starts.forEach((s) => { if (s) for (let j = -2; j <= 3; j++) for (let i = -2; i <= 2; i++) if (inb(s.x + i, s.y + j)) { used[(s.y + j) * N + s.x + i] = 1; if (terr[(s.y + j) * N + s.x + i] > 3) terr[(s.y + j) * N + s.x + i] = 0; } });
+    const objs = tri(q.objs).filter((o) => { if (W[o.t] === undefined || !inb(o.x, o.y)) return false; const i = o.y * N + o.x; if (used[i] || (terr[i] > 4 ? 1 : 0) !== W[o.t] || (terr[i] === 4 && !W[o.t])) return false; used[i] = 1; return true; });
+    const land = (a) => inb(a[0], a[1]) && terr[a[1] * N + a[0]] < 5 && !used[a[1] * N + a[0]]; const xy = (a) => ({ x: a[0], y: a[1] });
+    return { size: N, terr: terr, objs: objs, animals: tri(q.animals).filter((a) => ['deer', 'welep', 'buff', 'tiger', 'croc'].indexOf(a.t) >= 0 && land([a.x, a.y])), starts: starts, relics: (q.relics || []).filter(land).map(xy), ruins: (q.ruins || []).filter((a) => land(a) && land([a[0] + 1, a[1]]) && land([a[0], a[1] + 1]) && land([a[0] + 1, a[1] + 1])).map(xy), put: q.put || [], water: water, type: 'custom' };
+  }
+  const api = { generate, toMap, fromMap, rnd, noise, fbm, hash2, TYPES, SIZES, G, cosT, sinT };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.DN = root.DN || {}; root.DN.map = api;
 })(typeof self !== 'undefined' ? self : globalThis);

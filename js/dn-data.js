@@ -91,7 +91,7 @@
     deer: { cls: ['animal'], wild: 1, los: 3, r: 260, food: 140, flee: 1, lv: [{ n: 'Nai', hp: 9, atk: 0, at: 'm', rl: 1, ar: [0, 0], sp: 1.5 }] },
     buff: { cls: ['animal'], wild: 1, los: 3, r: 380, food: 260, angry: 1, lv: [{ n: 'Trâu Rừng', hp: 34, atk: 5, at: 'm', rl: 1.6, ar: [0, 0], sp: 1.1 }] },
     welep: { cls: ['animal', 'eleph'], wild: 1, los: 3, r: 520, food: 320, angry: 1, lv: [{ n: 'Voi Rừng', hp: 48, atk: 9, at: 'm', rl: 1.6, ar: [0, 0], sp: 0.95 }] },
-    tiger: { cls: ['animal'], wild: 1, los: 4, r: 300, food: 90, hunt: 1, angry: 1, lv: [{ n: 'Hổ', hp: 22, atk: 3, at: 'm', rl: 1.5, ar: [0, 0], sp: 1.6 }] },
+    tiger: { cls: ['animal'], wild: 1, los: 4, r: 300, food: 90, hunt: 1, angry: 1, lv: [{ n: 'Cọp', hp: 22, atk: 3, at: 'm', rl: 1.5, ar: [0, 0], sp: 1.6 }] },
     croc: { cls: ['animal'], wild: 1, los: 3, r: 320, food: 100, hunt: 1, angry: 1, lv: [{ n: 'Cá Sấu', hp: 24, atk: 4, at: 'm', rl: 1.6, ar: [1, 0], sp: 0.9 }] },
     // Di vật: của ai đứng cạnh thì theo người đó, đi rất chậm.
     relic: { cls: ['relic'], wild: 1, relic: 1, los: 3, r: 260, lv: [{ n: 'Di Vật', hp: 1000, atk: 0, at: 'm', rl: 1, ar: [99, 99], sp: 0.8 }] },
