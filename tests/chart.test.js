@@ -232,6 +232,20 @@ test('dayChange: % so với phiên trước theo khung', function () {
   assert.ok(Number.isNaN(T.dayChange([D[0]], { resolution: 'D' }).pct));
   assert.strictEqual(T.dayChange([], { resolution: 'D' }), null);
 });
+test('limitBand: giá trần / sàn theo sàn và bước giá', function () {
+  const day0 = Date.UTC(2026, 11, 22) - 7 * 3600000; // 00:00 giờ VN thứ Hai
+  const L = [{ timestamp: day0 + 2 * 3600000, close: 24.3 }, { timestamp: day0 + 86400000 + 2 * 3600000, close: 25 }];
+  // Hôm nay là ngày của nến cuối → tham chiếu là nến ngày trước (24,3): HOSE 26,00 / 22,60 (bước 50 đồng).
+  let b = T.limitBand(L, 'hose', day0 + 86400000 + 5 * 3600000);
+  eq(b.ref, 24.3); eq(b.ceil, 26); eq(b.floor, 22.6);
+  // Ngày sau → tham chiếu là nến cuối (25): HNX 27,5 / 22,5; UPCoM 28,7 / 21,3.
+  b = T.limitBand(L, 'hnx', day0 + 2 * 86400000 + 3600000); eq(b.ceil, 27.5); eq(b.floor, 22.5);
+  b = T.limitBand(L, 'upcom', day0 + 2 * 86400000 + 3600000); eq(b.ceil, 28.7); eq(b.floor, 21.3);
+  // HOSE giá dưới 10.000 bước 10 đồng; từ 50.000 bước 100 đồng.
+  b = T.limitBand([{ timestamp: day0, close: 8.37 }], 'hose', day0 + 86400000); eq(b.ceil, 8.95); eq(b.floor, 7.79);
+  b = T.limitBand([{ timestamp: day0, close: 61.2 }], 'hose', day0 + 86400000); eq(b.ceil, 65.4); eq(b.floor, 57);
+  eq(T.limitBand(L, 'nyse', day0), null);
+});
 test('distToPolyline: khoảng cách điểm tới đường gấp khúc (vùng chạm hình vẽ)', function () {
   const L = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }];
   near(T.distToPolyline({ x: 50, y: 10 }, L), 10);
