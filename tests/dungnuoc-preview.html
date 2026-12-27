@@ -7,7 +7,7 @@
 <script>if (/net=real/.test(location.search)) document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"><\/script>');</script>
 <script>
 (function () {
-  var F = ['dn-data', 'dn-map', 'dn-path', 'dn-sim', 'dn-ai', 'dn-art', 'dn-models', 'dn-view', 'dn-sound', 'dn-story', 'dn-net', 'dn-rtc', 'dn-ui', 'dn-lobby', 'dn-tale', 'dn-editor'], v = Date.now(), i = 0, q = new URLSearchParams(location.search);
+  var F = ['dn-data', 'dn-map', 'dn-path', 'dn-sim', 'dn-ai', 'dn-art', 'dn-models', 'dn-view', 'dn-sound', 'dn-story', 'dn-net', 'dn-rtc', 'dn-extra', 'dn-ui', 'dn-lobby', 'dn-tale', 'dn-editor'], v = Date.now(), i = 0, q = new URLSearchParams(location.search);
   if (q.get('net') === 'real') F.unshift('config');
   function next() { if (i < F.length) { var s = document.createElement('script'); s.src = 'js/' + F[i++] + '.js?t=' + v; s.onload = next; document.head.appendChild(s); return; } go(); }
   function go() {

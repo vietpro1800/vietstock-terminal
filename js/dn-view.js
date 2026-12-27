@@ -94,7 +94,7 @@ void main(){vec2 s=vec2(v.x,-v.y)*res*.5/zoom+cam;vec2 p=vec2(s.x/64.+s.y/32.,s.
   V.sync = function () {
     const w = this.w, P = this.pos; for (const u of w.U) { const p = P.get(u.i); if (p) { p.x0 = p.x1; p.y0 = p.y1; p.x1 = u.x; p.y1 = u.y; p.k = w.t; if (Math.abs(p.x1 - p.x0) + Math.abs(p.y1 - p.y0) > 3 * S) { p.x0 = p.x1; p.y0 = p.y1; } const mv = Math.abs(p.x1 - p.x0) + Math.abs(p.y1 - p.y0); p.s = mv; p.g += mv; } else P.set(u.i, { x0: u.x, y0: u.y, x1: u.x, y1: u.y, k: w.t, s: 0, g: 0 }); }
     if (w.t % 50 === 0) for (const [i, p] of P) if (p.k !== w.t) P.delete(i);
-    for (const e of w.ev) this.event(e);
+    for (const e of w.ev) this.event(e); this.work();
     if (w.t % 3 === 0 || !this.seenT) { this.seenT = 1; this.remember(); }
     this.fogDirty = true; this.stepAt = performance.now();
   };
@@ -107,12 +107,21 @@ void main(){vec2 s=vec2(v.x,-v.y)*res*.5/zoom+cam;vec2 p=vec2(s.x/64.+s.y/32.,s.
       case 'die': if (at(e[4], e[5])) this.fx.push({ k: 'corpse', t: e[2], p: e[3], x: e[4] / S, y: e[5] / S, d: e[6], lv: e[7], t0: now, len: D.U[e[2]].food ? 900 : D.U[e[2]].water ? 2200 : 14000 }); break;
       case 'fall': if (this.vis((e[5] + (e[6] >> 1)) * w.N + e[4] + (e[6] >> 1)) || e[3] === this.me) { if (e[2] !== 'farm') this.fx.push({ k: 'rubble', x: e[4], y: e[5], sz: e[6], t0: now, len: 25000 }); for (let i = 0; i < e[6] * 9; i++) this.puff(e[4] + Math.random() * e[6], e[5] + Math.random() * e[6], 0.1, '#8d7f68', 1400 + Math.random() * 900, 26); } break;
       case 'boom': if (at(e[1], e[2])) for (let i = 0; i < 8; i++) this.puff(e[1] / S + (Math.random() - 0.5) * 0.7, e[2] / S + (Math.random() - 0.5) * 0.7, 0.05, '#9a8a6c', 700, 16); break;
+      case 'clash': if (at(e[1], e[2])) this.chip(e[1] / S, e[2] / S, 0.55, '#ffe6a8', 3); break;
       case 'gone': if (e[2] === 'tree') this.fx.push({ k: 'stump', x: e[3], y: e[4], t0: now, len: 40000 }); break;
       case 'conv': for (let i = 0; i < 12; i++) this.puff(e[4] / S + (Math.random() - 0.5) * 0.7, e[5] / S + (Math.random() - 0.5) * 0.7, Math.random(), '#ffe27a', 1100, 9, 1); break;
       case 'built': { const b = w.E[e[2]]; if (b && e[1] === this.me) for (let i = 0; i < b.sz * 5; i++) this.puff(b.x + Math.random() * b.sz, b.y + Math.random() * b.sz, 0.1, '#cbb98f', 800, 14); break; }
       default:
     }
     if (this.fx.length > 700) this.fx.splice(0, this.fx.length - 700);
+  };
+  // Mảnh vụn văng ra khi chặt, đào, xây, trúng đòn: bay lên rồi rơi.
+  V.chip = function (x, y, z, c, n) { for (let i = 0; i < n; i++) this.fx.push({ k: 'chip', x: x, y: y, z: z, c: A.hex(c), t0: performance.now(), len: 420 + Math.random() * 260, r: 0.1 + Math.random() * 0.1, vx: (Math.random() - 0.5) * 1.5, vy: (Math.random() - 0.5) * 1.5, vz: 1.3 + Math.random() }); };
+  const CHIP = { tree: '#d9a765', stone: '#d3d8de', gold: '#ffdf5e', berry: '#c94b52', farm: '#d8c25a', build: '#e3c896', sfish: '#d5efff', dfish: '#d5efff', meat: '#c8574a' };
+  V.work = function () {
+    const w = this.w; if (!this.shown || w.t === this.wkT) return; this.wkT = w.t;
+    for (const q of this.shown) { const u = q[0]; if (!u.an || (u.t !== 'vil' && u.t !== 'fish') || (w.t + u.i) % 7) continue; const o = u.o, k = o.k === 'build' ? 'build' : o.k === 'gather' ? o.rt : ''; if (!CHIP[k]) continue; const e = w.E[o.id], c = e ? X.cxy(e) : [u.x, u.y], dx = c[0] - u.x, dy = c[1] - u.y, l = Math.sqrt(dx * dx + dy * dy) || 1, m = Math.min(l, 480) / l; this.chip((u.x + dx * m) / S, (u.y + dy * m) / S, k === 'farm' || k === 'berry' ? 0.15 : 0.35, CHIP[k], 3); }
+    if (w.t % 5 === 0) for (const b of w.B) { if (!b.ok || (b.t !== 'tc' && b.t !== 'house') || (w.t / 5 + b.i) % 4 || !this.vis(b.y * w.N + b.x)) continue; const p = this.toScreen(b.x, b.y); if (p[0] < -60 || p[1] < -60 || p[0] > this.W + 60 || p[1] > this.H + 60 || b.i % 3 === 2) continue; this.puff(b.x + b.sz * 0.45, b.y + b.sz * 0.45, b.sz * 0.62, '#e8e4dc', 2600, 7); }
   };
   V.puff = function (x, y, z, c, len, r, glow) { this.fx.push({ k: 'puff', x: x, y: y, z: z, c: A.hex(c), t0: performance.now(), len: len, r: r, vx: (Math.random() - 0.5) * 0.4, vy: (Math.random() - 0.5) * 0.4, g: glow }); };
   V.mark = function (x, y, c) { this.marks.push({ x: x, y: y, c: A.hex(c || '#7dff7a'), t0: performance.now() }); };
@@ -166,7 +175,7 @@ void main(){vec2 s=vec2(v.x,-v.y)*res*.5/zoom+cam;vec2 p=vec2(s.x/64.+s.y/32.,s.
     for (const id of w.M) { const e = E[id]; if (e && inV(e.x, e.y) && (!exp || exp[e.y * N + e.x])) L.push([e.ox / S + e.oy / S - 0.4, 2, e, e.y * N + e.x]); }
     this.shown = [];
     for (const k of w.U) { if (k.inn) continue; const p = this.pos.get(k.i); if (!p) continue; const x = (p.x0 + (p.x1 - p.x0) * al) / S, y = (p.y0 + (p.y1 - p.y0) * al) / S; if (!inV(x, y, 1)) continue; if (k.p !== me && !this.vis(X.tile(w, k.x, k.y))) continue; this.shown.push([k, x, y]); L.push([x + y, 3, k, p, x, y]); }
-    const FX = this.fx; let n = 0; for (let i = 0; i < FX.length; i++) { const f = FX[i]; if (now - f.t0 > f.len) continue; FX[n++] = f; if (f.k === 'puff') continue; if (inV(f.x, f.y, 3)) (f.k === 'corpse' && now - f.t0 < 900 ? L : flat).push([f.x + f.y + (f.sz || 0) - 0.3, 4, f]); } FX.length = n;
+    const FX = this.fx; let n = 0; for (let i = 0; i < FX.length; i++) { const f = FX[i]; if (now - f.t0 > f.len) continue; FX[n++] = f; if (f.k === 'puff' || f.k === 'chip') continue; if (inV(f.x, f.y, 3)) (f.k === 'corpse' && now - f.t0 < 900 ? L : flat).push([f.x + f.y + (f.sz || 0) - 0.3, 4, f]); } FX.length = n;
     const cmp = (a, b) => a[0] - b[0] || a[1] - b[1]; flat.sort(cmp); L.sort(cmp);
     for (const q of flat) this.item(q, now, lit, al);
     // vòng chọn nằm dưới chân
@@ -212,7 +221,7 @@ void main(){vec2 s=vec2(v.x,-v.y)*res*.5/zoom+cam;vec2 p=vec2(s.x/64.+s.y/32.,s.
     const w = this.w, Z = this.cam.z * this.dpr; for (const p of w.Pj) { const k = (w.t - p.t0 + al) / Math.max(1, p.t1 - p.t0); if (k > 1.05) continue; const x = (p.x0 + (p.x1 - p.x0) * k) / S, y = (p.y0 + (p.y1 - p.y0) * k) / S; if (!this.vis(X.tile(w, x * S, y * S))) continue; const d = Math.sqrt((p.x1 - p.x0) * (p.x1 - p.x0) + (p.y1 - p.y0) * (p.y1 - p.y0)) / S, h = (p.f === 's' ? 0.45 : 0.16) * d, zz = (q) => 0.55 + (p.h ? 1 : 0) * (1 - q) + 4 * h * q * (1 - q) - 0.35 * q; const at = (q) => { const a = (p.x0 + (p.x1 - p.x0) * q) / S, b = (p.y0 + (p.y1 - p.y0) * q) / S; return [((a - b) * HW - this.cam.x) * Z + this.W / 2, ((a + b) * HH - zz(q) * A.ZH - this.cam.y) * Z + this.H / 2]; };
       if (p.f === 's' || p.f === 'sling') { const key = p.f === 's' ? 'boulder' : 'pebble', s = this.get(key, () => A.render(MD.thing(key, 0, 0), this.q, null, 0)); if (s) this.put(s, x, y, zz(k)); this.put(this.spr.get('_soft'), x, y, 0, [0, 0, 0], 0.35, 0.4); } else { const a = at(k), b = at(Math.min(1, k + 0.02)), dx = b[0] - a[0], dy = b[1] - a[1], l = Math.sqrt(dx * dx + dy * dy) || 1, n = (p.f === 'balls' ? 22 : 13) * Z; if (p.baby) { this.put(this.spr.get('_dot'), x, y, zz(k), [255, 255, 255]); } else this.line(a[0] - dx / l * n, a[1] - dy / l * n, a[0], a[1], (p.f === 'balls' ? 1.6 : 0.8) * Z, p.f === 'fire' ? [255, 170, 60] : p.f === 'balls' ? [120, 80, 45] : [235, 220, 180]); if (p.f === 'fire') this.put(this.spr.get('_soft'), x, y, zz(k), [255, 140, 30], 0.9, 0.35); } }
   };
-  V.puffs = function (now, inV) { const s = this.spr.get('_soft'); for (const f of this.fx) { if (f.k !== 'puff' || !inV(f.x, f.y)) continue; const t = (now - f.t0) / f.len, z = this.cam.z; void z; this.put(s, f.x + f.vx * t, f.y + f.vy * t, f.z + t * 0.8, f.c, (1 - t) * 0.6, f.r / 16 * (0.5 + t)); } };
+  V.puffs = function (now, inV) { const s = this.spr.get('_soft'); const dt = this.spr.get('_dot'); for (const f of this.fx) { if (f.k === 'chip') { if (!inV(f.x, f.y)) continue; const t = (now - f.t0) / 1000; this.put(dt, f.x + f.vx * t, f.y + f.vy * t, Math.max(0, f.z + f.vz * t - 3.4 * t * t), f.c, 1, f.r * 2.4); continue; } if (f.k !== 'puff' || !inV(f.x, f.y)) continue; const t = (now - f.t0) / f.len, z = this.cam.z; void z; this.put(s, f.x + f.vx * t, f.y + f.vy * t, f.z + t * 0.8, f.c, (1 - t) * 0.6, f.r / 16 * (0.5 + t)); } };
   V.overlays = function (now) {
     const w = this.w, me = this.me, Z = this.cam.z * this.dpr, d = this.dpr;
     for (const q of this.shown) { const u = q[0], st = w.pl[u.p].st[u.t]; if (u.t === 'relic' || (!this.sel.has(u.i) && !(u.hp < st.hp && u.p && u.ht && w.t - u.ht < 60))) continue; const p = this.toScreen(q[1], q[2]), bw = Math.max(18, 30 * Z / d) * d * (D.U[u.t].r > 400 ? 1.4 : 1), h = (D.U[u.t].cls.indexOf('eleph') >= 0 ? 74 : D.U[u.t].cls.indexOf('cav') >= 0 || D.U[u.t].cls.indexOf('char') >= 0 ? 58 : D.U[u.t].water ? 56 : 44) * Z, r = Math.max(0, u.hp / st.hp); this.rect(p[0] - bw / 2 - d, p[1] - h - d, bw + 2 * d, 5 * d, [0, 0, 0], 0.7); this.rect(p[0] - bw / 2, p[1] - h, bw * r, 3 * d, r > 0.5 ? [90, 220, 80] : r > 0.25 ? [240, 200, 50] : [235, 70, 50]); if (u.t === 'priest' && u.p === me && u.fa < 1000) this.rect(p[0] - bw / 2, p[1] - h + 4 * d, bw * u.fa / 1000, 2 * d, [120, 170, 255]); }
