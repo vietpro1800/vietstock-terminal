@@ -5,7 +5,7 @@
 <body><div id="s">đang mở…</div><iframe id="a" title="Người chơi 1"></iframe><iframe id="b" title="Người chơi 2"></iframe>
 <script>
 (function () {
-  var q = new URLSearchParams(location.search), net = q.get('net') === 'real' ? 'real' : 'bc', a = document.getElementById('a'), b = document.getElementById('b'), s = document.getElementById('s'), went = 0, base = 'dungnuoc-preview.html?net=' + net + (q.get('rtc') ? '&rtc=' + q.get('rtc') : '');
+  var q = new URLSearchParams(location.search), net = q.get('net') === 'real' ? 'real' : 'bc', a = document.getElementById('a'), b = document.getElementById('b'), s = document.getElementById('s'), went = 0, base = 'dungnuoc-preview.html?t=' + Date.now() + '&net=' + net + (q.get('rtc') ? '&rtc=' + q.get('rtc') : '');
   a.src = base + '&name=An&mk=1';
   setInterval(function () {
     var A = a.contentWindow.thu, B = b.contentWindow && b.contentWindow.thu, na = A && A.net, nb = B && B.net; if (!na) return;
