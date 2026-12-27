@@ -81,11 +81,11 @@
     if (JSON.stringify(n) !== JSON.stringify(o)) store(n);
   }
 
-  VST.myStrategies = { evaluate: evaluate, notice: notice, watchList: watchList, sync: sync, KEY: KEY };
+  VST.myStrategies = { evaluate: evaluate, notice: notice, inScope: inScope, underMa: underMa, watchList: watchList, sync: sync, KEY: KEY };
   if (typeof document === 'undefined' || !document.getElementById('dly-mine')) return;
 
   const box = document.getElementById('dly-mine');
-  let saved = null, mk = null, run = 0;
+  let saved = null, mk = null, run = 0, trying = false; const tried = {}; // kết quả Đo báo trong phiên của từng chiến lược
   const chips = function (l, cls) { return l.slice(0, 12).map(function (x) { return '<button type="button" class="dly-sym ' + (x.score != null && x.score < 80 ? 'dim' : cls) + '" data-sym="' + esc(x.s) + '">' + esc(x.s) + (x.score != null ? ' ' + x.score : '') + '</button>'; }).join(', ') + (l.length > 12 ? ' và ' + (l.length - 12) + ' mã khác' : ''); };
   function draw(rows) {
     const w = watched(), many = {}, live = liveState();
@@ -108,7 +108,7 @@
             if (!o.fresh.length && !o.still.length && !o.sell.length) p.push('<span class="dim">Không có tín hiệu.</span>');
           }
         }
-        return '<li><div class="dly-mine-top"><b>' + esc(o.name) + '</b><span class="dly-mine-btns">' + btn('live', 'Báo trong phiên', 'Đang báo trong phiên') + btn('day', 'Báo mỗi ngày', 'Đang báo mỗi ngày') + '</span></div>' + p.concat(told.length ? ['Đã báo trong phiên hôm nay: ' + told.map(esc).join(', ')] : []).map(function (x) { return '<p class="small">' + x + '</p>'; }).join('') + '</li>';
+        return '<li><div class="dly-mine-top"><b>' + esc(o.name) + '</b><span class="dly-mine-btns">' + btn('live', 'Báo trong phiên', 'Đang báo trong phiên') + btn('day', 'Báo mỗi ngày', 'Đang báo mỗi ngày') + (o.error ? '' : '<button type="button" class="btn btn-sm" data-try="' + esc(o.id) + '" title="Nếu báo trong phiên thì bao nhiêu mã còn đạt tới cuối phiên">Đo báo trong phiên</button>') + '</span></div>' + p.concat(told.length ? ['Đã báo trong phiên hôm nay: ' + told.map(esc).join(', ')] : []).map(function (x) { return '<p class="small">' + x + '</p>'; }).join('') + '<div class="dly-mine-try" data-try-out="' + esc(o.id) + '">' + (tried[o.id] || '') + '</div></li>';
       }).join('') + '</ul><p class="form-hint">Chạy trên rổ mã thanh khoản của tab này, số cạnh mã là điểm. Tín hiệu của chiến lược đã lưu, chưa qua bộ lọc điểm mua ở trên trừ khi chiến lược bật Lọc theo điểm. ' +
       'Báo mỗi ngày: thông báo khoảng 14:15 và sau 15:10. Báo trong phiên: khoảng 3 phút xem lại một lần từ 9:20 đến 14:30, mỗi mã báo một lần mỗi ngày; khối lượng được ước tính cho cả phiên nên đầu phiên kém chắc, và tín hiệu có thể mất trước khi đóng cửa (khoảng 14:15 web nhắc lại mã nào đã mất). ' +
       '<b>Cả hai chỉ chạy khi web đang mở, trên máy này.</b>' + (live.at ? ' Lần xem gần nhất hôm nay: ' + new Date(live.at + 7 * 3600000).toISOString().slice(11, 16) + (live.err ? ', chưa lấy được giá: ' + esc(live.err) : '') + '.' : '') + '</p>';
@@ -129,7 +129,21 @@
   }
   document.addEventListener('vst:quant-saved', function (e) { saved = e.detail || []; sync(saved); update(); });
   document.addEventListener('vst:daily-data', function (e) { mk = e.detail; update(); });
+  // Đo báo trong phiên trên nến 15 phút (js/live-study.js).
+  async function tryLive(b) {
+    const id = b.dataset.try, it = saved && saved.find(function (x) { return String(x.id) === id; }), L = VST.liveStudy; if (!it || !mk || trying || !L) return;
+    const say = function (h) { const o = Array.from(box.querySelectorAll('[data-try-out]')).find(function (x) { return x.dataset.tryOut === id; }); if (o) o.innerHTML = h; };
+    trying = true; b.disabled = true;
+    try {
+      say('<p class="small dim">Đang tải nến 15 phút…</p>');
+      const syms = L.basket(it.config, mk), b15 = await L.load15(syms, function (n, t) { say('<p class="small dim">Đang tải nến 15 phút: ' + n + '/' + t + ' mã</p>'); });
+      const r = await L.study(it.config, mk, b15, { onStep: function (f) { say('<p class="small dim">Đang đo: ' + Math.round(f * 100) + '%</p>'); } });
+      tried[id] = L.html(r); say(tried[id]);
+    } catch (e) { say('<p class="small down">' + esc((e && e.message) || 'Không đo được.') + '</p>'); }
+    trying = false; b.disabled = false;
+  }
   box.addEventListener('click', function (e) {
+    const y = e.target.closest('[data-try]'); if (y) { tryLive(y); return; }
     const b = e.target.closest('[data-watch]'), s = e.target.closest('[data-sym]');
     if (s) { VST.nav.open('overview.html?symbol=' + encodeURIComponent(s.dataset.sym)); return; }
     if (!b || !saved) return;
