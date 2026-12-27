@@ -1081,6 +1081,28 @@ window.VST = window.VST || {};
             paddingLeft: 4, paddingRight: 4, paddingTop: 3, paddingBottom: 3, borderRadius: 2, borderSize: 0, borderColor: 'transparent' } }];
       },
     });
+    // Giá trần / sàn (cổ phiếu VN, khung ngày / phút / giờ): hai đường đứt tím (trần) và xanh lơ (sàn) như màu bảng giá, nhãn trên trục giá.
+    const limitOf = (p) => { const e = p.overlay.extendData || {}; return limitBand(p.chart.getDataList(), e.ex, Date.now()); };
+    const LIMIT_C = { ceil: '#c040e0', floor: '#1ec8e6' };
+    KC.registerOverlay({
+      name: 'vstLimits', totalStep: 1, lock: true, needDefaultPointFigure: false, needDefaultXAxisFigure: false, needDefaultYAxisFigure: false,
+      createPointFigures: (p) => {
+        const b = limitOf(p);
+        if (!b) return [];
+        return ['ceil', 'floor'].map((k) => {
+          const y = p.yAxis.convertToPixel(b[k]);
+          return { type: 'line', ignoreEvent: true, attrs: { coordinates: [{ x: 0, y: y }, { x: p.bounding.width, y: y }] }, styles: { style: 'dashed', dashedValue: [6, 4], size: 1, color: LIMIT_C[k] } };
+        });
+      },
+      createYAxisFigures: (p) => {
+        const b = limitOf(p);
+        if (!b) return [];
+        return ['ceil', 'floor'].map((k) => ({ type: 'text', ignoreEvent: true,
+          attrs: { x: 0, y: p.yAxis.convertToPixel(b[k]), text: fmtPrice(b[k], 2), align: 'left', baseline: 'middle' },
+          styles: { style: 'fill', color: '#ffffff', size: 11, family: 'Helvetica Neue', weight: 'normal', backgroundColor: LIMIT_C[k],
+            paddingLeft: 4, paddingRight: 4, paddingTop: 3, paddingBottom: 3, borderRadius: 2, borderSize: 0, borderColor: 'transparent' } }));
+      },
+    });
     // Kiểu biểu đồ "Đường cơ sở" (Baseline của TradingView): đường giá đóng cửa, phần trên mức cơ sở tô màu tăng, phần dưới tô màu giảm.
     // Mức cơ sở = giữa giá cao nhất và thấp nhất (đóng cửa) của vùng đang xem. Nến gốc được ẩn (kiểu vùng trong suốt) trong _styles().
     KC.registerIndicator({
@@ -1494,6 +1516,24 @@ window.VST = window.VST || {};
       for (let i = n - 2; i >= 0; i--) if (day(bars[i]) < last) { prev = bars[i].close; break; }
     }
     return { c: c, pct: prev > 0 ? (c / prev - 1) * 100 : NaN };
+  }
+  // Giá trần / sàn cổ phiếu Việt Nam (như bảng giá): tham chiếu = đóng cửa phiên trước phiên đang xem. Nến cuối thuộc hôm nay (giờ VN)
+  // → phiên hôm nay, tham chiếu là nến cuối của ngày trước; nến cuối của ngày đã qua → phiên tới, tham chiếu là nến cuối đó.
+  // Biên độ HOSE 7%, HNX 10%, UPCoM 15%; bước giá HOSE 10 / 50 / 100 đồng (dưới 10.000 / dưới 50.000 / từ 50.000), HNX / UPCoM 100 đồng.
+  // Giá tính theo nghìn đồng. Không biết ngày không hưởng quyền nên chỉ là ước tính. list: [{ timestamp (ms), close }]. Hàm thuần.
+  function limitBand(list, ex, now) {
+    const lim = { hose: 0.07, hnx: 0.1, upcom: 0.15 }[String(ex || '').toLowerCase()];
+    const n = list ? list.length : 0;
+    if (!lim || !n) return null;
+    const day = (ms) => Math.floor((ms + 7 * 3600000) / 86400000), last = day(list[n - 1].timestamp), today = day(now == null ? Date.now() : now);
+    let ref = null;
+    if (last < today) ref = list[n - 1].close;
+    else for (let i = n - 2; i >= 0; i--) if (day(list[i].timestamp) < last) { ref = list[i].close; break; }
+    if (!(ref > 0)) return null;
+    const tick = (v) => (String(ex).toLowerCase() !== 'hose' ? 0.1 : v < 10 ? 0.01 : v < 50 ? 0.05 : 0.1);
+    const r2 = (v) => Math.round(v * 100) / 100;
+    const up = ref * (1 + lim), dn = ref * (1 - lim);
+    return { ref: ref, ceil: r2(Math.floor(up / tick(up) + 1e-9) * tick(up)), floor: r2(Math.ceil(dn / tick(dn) - 1e-9) * tick(dn)) };
   }
   function groupBars(bars, tf) {
     const k = tf && tf.mult > 1 ? tf.mult : 1;
@@ -1975,6 +2015,7 @@ window.VST = window.VST || {};
       this._applyLookDom();
       this._applySessionBreaks();
       this._applyPrevClose();
+      this._applyLimits();
       this._cdOn = null; this._cdKey = null; // áp lại đồng hồ đếm ngược (setStyles ở trên có thể ghi đè; có thể vừa tắt / bật trong cài đặt)
       this._applyCountdown();
       this._applyCursor();
@@ -2336,6 +2377,7 @@ window.VST = window.VST || {};
       this._applyCountdown();
       this._applySessionBreaks();
       this._applyPrevClose();
+      this._applyLimits();
       this._cancelDrawing();
       // Đổi mã hoặc độ chính xác → setSymbol; đổi khung → setPeriod. Mỗi lệnh đều nạp lại dữ liệu ngay.
       this.chart.setSymbol({ ticker: symbol, pricePrecision: this.decimals, volumePrecision: 0 });
@@ -2407,6 +2449,18 @@ window.VST = window.VST || {};
       if (!on) { if (id) { this.chart.removeOverlay({ id: id }); this._sessId = null; } return; }
       if (id && this.chart.getOverlays({ id: id }).length) { this.chart.overrideOverlay({ id: id, extendData: ext }); return; }
       this._sessId = this.chart.createOverlay({ name: 'vstSessBreaks', groupId: 'vst_sess', paneId: CANDLE_PANE, lock: true, points: [{ timestamp: Date.now(), value: 0 }], extendData: ext });
+    }
+
+    // Giá trần / sàn: Cài đặt › Thang đo › "Giá trần / sàn" (scales.limits, mặc định bật), chỉ cổ phiếu VN ở khung phút / giờ / ngày.
+    _applyLimits() {
+      if (!this.chart || !this.tf) return;
+      const per = periodOf(this.tf), info = window.VST && VST.universe && VST.universe.info && VST.universe.info[this.symbol];
+      const on = !!info && !(this._look && this._look.scales && this._look.scales.limits === false) && (per.type === 'minute' || per.type === 'hour' || (per.type === 'day' && per.span === 1));
+      const id = this._limId;
+      if (!on) { if (id) { this.chart.removeOverlay({ id: id }); this._limId = null; } return; }
+      const ext = { ex: info.exchange };
+      if (id && this.chart.getOverlays({ id: id }).length) { this.chart.overrideOverlay({ id: id, extendData: ext }); return; }
+      this._limId = this.chart.createOverlay({ name: 'vstLimits', groupId: 'vst_limits', paneId: CANDLE_PANE, lock: true, points: [{ timestamp: Date.now(), value: 0 }], extendData: ext });
     }
 
     _applyPrevClose() {
@@ -6149,7 +6203,7 @@ window.VST = window.VST || {};
   }
 
   VST.chartTools = {
-    GROUPS: GROUPS, TOOLS: TOOLS, cleanDrawing: cleanDrawing, heikinAshi: heikinAshi, renkoOf: renkoOf, lineBreakOf: lineBreakOf, kagiOf: kagiOf, pnfOf: pnfOf, rangeOf: rangeOf, parseSpread: parseSpread, combineSpread: combineSpread, customTf: customTf, groupBars: groupBars, distToPolyline: distToPolyline, dayChange: dayChange, periodOf: periodOf,
+    GROUPS: GROUPS, TOOLS: TOOLS, cleanDrawing: cleanDrawing, heikinAshi: heikinAshi, renkoOf: renkoOf, lineBreakOf: lineBreakOf, kagiOf: kagiOf, pnfOf: pnfOf, rangeOf: rangeOf, parseSpread: parseSpread, combineSpread: combineSpread, customTf: customTf, groupBars: groupBars, distToPolyline: distToPolyline, dayChange: dayChange, limitBand: limitBand, periodOf: periodOf,
     volRange: volRange, yZoomFactor: yZoomFactor, paneHeightFor: paneHeightFor, patchYZoom: patchYZoom,
     autoSig: autoSig, clipStroke: clipStroke, drawingRows: drawingRows, AUTO_STROKE: AUTO_STROKE, replayStart: replayStart, compareSeries: compareSeries, patternShapes: patternShapes,
   };
