@@ -88,7 +88,8 @@
     rows.forEach(function (o) { if (!o.blocked) o.fresh.concat(o.still).forEach(function (x) { (many[x.s] = many[x.s] || { s: x.s, score: x.score, n: 0 }).n++; }); });
     const both = Object.keys(many).map(function (k) { return many[k]; }).filter(function (x) { return x.n > 1; }).sort(function (a, b) { return b.n - a.n || (b.score || 0) - (a.score || 0); });
     const total = rows.reduce(function (n, o) { return n + (o.blocked ? 0 : o.fresh.length); }, 0), sells = rows.reduce(function (n, o) { return n + o.sell.length; }, 0);
-    box.innerHTML = '<summary><b>Chiến lược đã lưu</b>: ' + (total ? total + ' tín hiệu mua mới' : 'chưa có tín hiệu mua mới') + (sells ? ', <b class="down">' + sells + ' tín hiệu bán ở mã đang nắm</b>' : '') + '</summary>' +
+    const names = []; rows.forEach(function (o) { if (!o.blocked) o.fresh.forEach(function (x) { if (names.indexOf(x.s) < 0) names.push(x.s); }); });
+    box.innerHTML = '<summary><b>Chiến lược đã lưu</b>: ' + (total ? total + ' tín hiệu mua mới (' + names.slice(0, 8).map(esc).join(', ') + (names.length > 8 ? '…' : '') + ')' : 'chưa có tín hiệu mua mới') + (sells ? ', <b class="down">' + sells + ' tín hiệu bán ở mã đang nắm</b>' : '') + '</summary>' +
       (both.length ? '<p class="small">Nhiều chiến lược cùng báo mua: ' + both.slice(0, 10).map(function (x) { return '<button type="button" class="dly-sym up" data-sym="' + esc(x.s) + '">' + esc(x.s) + '</button> (' + x.n + ')'; }).join(', ') + '</p>' : '') +
       '<ul class="dly-mine-list">' + rows.map(function (o) {
         const on = !!w[o.id], p = [];

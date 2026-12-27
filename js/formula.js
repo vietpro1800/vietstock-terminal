@@ -97,6 +97,7 @@
   const VAR = own({ open: 'giá mở cửa', high: 'giá cao nhất', low: 'giá thấp nhất', close: 'giá đóng cửa', volume: 'khối lượng', value: 'giá trị giao dịch, tỷ đồng', vnindex: 'VN-Index đóng cửa' });
   const VALIAS = own({ o: 'open', h: 'high', l: 'low', c: 'close', v: 'volume', gia: 'close', kl: 'volume', gtgd: 'value', index: 'vnindex' });
   const SIDE = own({ mua: 'mua', buy: 'mua', ban: 'ban', sell: 'ban' });
+  const SCAN = own({ loc: 'loc', filter: 'loc' }); // kind 'scan' (tab Lọc mã): một dòng loc = …
 
   function near(w, list) { // gợi ý tên gần giống
     let best = '', bd = 3;
@@ -109,7 +110,7 @@
   }
 
   // ---------- Phân tích cú pháp ----------
-  function parse(code) {
+  function parse(code, scan) {
     const T = lex(code), stmts = [], known = own({});
     let k = 0;
     const peek = function () { return T[k]; }, isOp = function (v) { return T[k] && T[k].t === 'op' && T[k].v === v; };
@@ -156,7 +157,7 @@
       const id = T[k];
       if (id.t !== 'id' || !(T[k + 1] && T[k + 1].t === 'op' && T[k + 1].v === '=')) fail('mỗi dòng viết dạng tên = công thức, ví dụ mua = close > ma(close, 20)', id.line);
       k += 2;
-      const name = SIDE[id.v] || id.v;
+      const name = (scan ? SCAN : SIDE)[id.v] || id.v;
       if (known[name]) fail('"' + id.raw + '" đã đặt ở trên rồi', id.line);
       if (VAR[name] || (VALIAS[name] && name.length > 1)) fail('"' + id.raw + '" là tên có sẵn, đặt tên khác', id.line);
       const start = k, e = or();
@@ -166,7 +167,8 @@
       stmts.push({ name: name, label: id.raw, e: e, lit: lit, line: id.line, src: code.slice(from, to).split('\n').map(function (x) { return x.replace(/(\/\/|#).*/, '').trim(); }).join(' ').trim(), from: from, to: to });
       known[name] = true;
     }
-    ['mua', 'ban'].forEach(function (s) { if (!known[s]) fail('chưa có dòng "' + s + ' = …" (điều kiện ' + (s === 'mua' ? 'mua' : 'bán') + ')'); });
+    if (scan && !known.loc) fail('chưa có dòng "loc = …" (điều kiện lọc)');
+    if (!scan) ['mua', 'ban'].forEach(function (s) { if (!known[s]) fail('chưa có dòng "' + s + ' = …" (điều kiện ' + (s === 'mua' ? 'mua' : 'bán') + ')'); });
     return stmts;
   }
 
@@ -214,16 +216,25 @@
   }
   function uses(e, name) { return !!e && typeof e === 'object' && ((e.t === 'var' && e.v === name) || uses(e.a, name) || uses(e.b, name) || (e.args || []).some(function (x) { return uses(x, name); })); }
 
+  // Biểu thức cho kết quả đúng/sai (không đáng hiện thành cột số).
+  const LOGIC = ['>', '<', '>=', '<=', '=', '!=', 'and', 'or'];
+  function isBool(e, bools) { return e.t === 'not' || (e.t === 'bin' && LOGIC.indexOf(e.op) >= 0) || (e.t === 'ref' && !!bools[e.v]) || (e.t === 'fn' && (e.v === 'cross' || (e.v === 'ref' && isBool(e.args[0], bools)))); }
+
   const memo = new Map();
-  function compile(code) {
+  // kind 'scan': công thức lọc mã, run trả { pass, vars }, cols là các dòng đặt tên có giá trị số.
+  function compile(code, kind) {
     code = String(code || '');
-    if (memo.has(code)) return memo.get(code);
-    if (!code.trim()) fail('Chưa có công thức. Cần ít nhất hai dòng: mua = … và ban = …');
+    const scan = kind === 'scan', key = (scan ? 's' : 'q') + code;
+    if (memo.has(key)) return memo.get(key);
+    if (!code.trim()) fail(scan ? 'Chưa có công thức. Cần một dòng: loc = …' : 'Chưa có công thức. Cần ít nhất hai dòng: mua = … và ban = …');
     if (code.length > MAX_LEN) fail('Công thức dài quá ' + MAX_LEN + ' ký tự.');
-    const S = parse(code), params = S.filter(function (s) { return s.lit != null && s.name !== 'mua' && s.name !== 'ban'; }).map(function (s) { return { name: s.name, label: s.label, value: s.lit }; });
+    const S = parse(code, scan), ends = scan ? ['loc'] : ['mua', 'ban'], srcOf = function (n) { const s = S.find(function (x) { return x.name === n; }); return s ? s.src : ''; }, bools = own({});
+    S.forEach(function (s) { bools[s.name] = isBool(s.e, bools); });
+    const params = S.filter(function (s) { return s.lit != null && ends.indexOf(s.name) < 0; }).map(function (s) { return { name: s.name, label: s.label, value: s.lit }; });
     const parOf = function (p) { const o = own({}); params.forEach(function (x) { o[x.name] = p && p[x.name] != null ? +p[x.name] : x.value; }); return o; };
     const out = {
-      code: code, params: params, src: { mua: S.find(function (s) { return s.name === 'mua'; }).src, ban: S.find(function (s) { return s.name === 'ban'; }).src },
+      code: code, params: params, src: { mua: srcOf('mua'), ban: srcOf('ban') },
+      cols: S.filter(function (s) { return s.lit == null && ends.indexOf(s.name) < 0 && !bools[s.name]; }).map(function (s) { return { name: s.name, label: s.label }; }),
       // Công thức với tham số name đổi thành v (chỉ thay con số ở dòng gán).
       withParams: function (p) { let c = code; S.slice().reverse().forEach(function (s) { if (s.lit != null && p[s.name] != null) c = c.slice(0, s.from) + p[s.name] + c.slice(s.from + /^-?\s*[\d.]+/.exec(c.slice(s.from))[0].length); }); return c; }, needsIndex: S.some(function (s) { return uses(s.e, 'vnindex'); }), needsVolume: S.some(function (s) { return uses(s.e, 'volume') || uses(s.e, 'value') || /"v":"(obv|mfi)"/.test(JSON.stringify(s.e)); }),
       lookback: function (p) { const env = own({}), par = parOf(p); let m = 2; S.forEach(function (s) { env[s.name] = look(s.e, env, par); m = Math.max(m, env[s.name]); }); return Math.min(m, 1200); },
@@ -240,13 +251,13 @@
         } };
         S.forEach(function (s) { env[s.name] = par[s.name] != null ? par[s.name] : evalNode(s.e, c); });
         const bool = function (x) { return arr(n, function (i) { return yes(at(x, i)); }); };
-        return { entry: bool(env.mua), exit: bool(env.ban), vars: env };
+        return scan ? { pass: bool(env.loc), vars: env } : { entry: bool(env.mua), exit: bool(env.ban), vars: env };
       },
     };
     // Chạy thử trên 60 nến giả để bắt lỗi chu kỳ, kiểu giá trị ngay lúc gõ.
     out.run(arr(60, function (i) { const p = 20 + Math.sin(i / 5); return { time: 1.6e9 + i * 86400, open: p, high: p + 0.3, low: p - 0.3, close: p + 0.1, volume: 1e6 }; }), {});
     if (memo.size > 50) memo.clear();
-    memo.set(code, out);
+    memo.set(key, out);
     return out;
   }
 
@@ -257,5 +268,11 @@
     { id: 'rs', name: 'Mạnh hơn VN-Index', code: 'n = 60\nmanh_hon = roc(close, n) - roc(vnindex, n)\n\nmua = manh_hon > 10 and close > ma(close, 50) and value > 10\nban = manh_hon < 0 or close < ma(close, 50)' },
   ];
 
-  VST.formula = { compile: compile, FN: FN, VAR: VAR, SAMPLES: SAMPLES, MAX_LEN: MAX_LEN };
+  const SCANS = [
+    { id: 'tight', name: 'Nén hẹp, cạn khối lượng', code: 'bien_do = (hhv(high, 10) - llv(low, 10)) / close * 100   // biên độ 10 phiên, %\ncan_kl = ma(volume, 5) / ma(volume, 50)\n\nloc = bien_do < 6 and can_kl < 0.7 and close > ma(close, 50) and ma(value, 20) > 5' },
+    { id: 'spike', name: 'Nổ khối lượng sau nền dài', code: 'nen = (hhv(high, 40)[1] / llv(low, 40)[1] - 1) * 100   // nền 40 phiên trước rộng bao nhiêu %\nkl_lan = volume / ma(volume, 50)[1]\n\nloc = nen < 20 and kl_lan > 2 and close > open and ma(value, 20) > 2' },
+    { id: 'dip', name: 'RSI thấp trong xu hướng dài hạn tăng', code: 'rsi_14 = rsi(14)\ncach_ma200 = (close / ma(close, 200) - 1) * 100\n\nloc = rsi_14 < 40 and cach_ma200 > 0' },
+  ];
+
+  VST.formula = { compile: compile, FN: FN, VAR: VAR, SAMPLES: SAMPLES, SCANS: SCANS, MAX_LEN: MAX_LEN };
 })();
