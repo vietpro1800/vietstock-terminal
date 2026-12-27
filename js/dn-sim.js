@@ -706,6 +706,16 @@
       if (!queue && G.length > 6) { const t = P.nearest(w.P, Math.floor(x / S), Math.floor(y / S), dm, tm, c0 || 0); if (t >= 0) { const st = G.map((u) => tile(w, u.x, u.y)), res = P.group(w.P, st, t, dm, tm); G.forEach((u) => { const r = res[tile(w, u.x, u.y)]; if (r && r.length > 3) { u.pre = r.slice(0, -1); const o = u.o, q = tile(w, o.x, o.y); u.pg = [q % N, Math.floor(q / N), q % N, Math.floor(q / N), 0, o.x, o.y]; u.pa = u.pre.concat(P.los(w.P, u.pre[u.pre.length - 1], q, dm, tm) ? [q] : [t]); delete u.pre; u.pi = 0; u.ps = 2; } }); } }
     });
   }
+  // ---------- Đổi phe giữa trận ----------
+  function setTeam(w, p, tm) { w.pl[p].team = tm; w.B.forEach((b) => { if (b.p === p && D.B[b.t].gate) mark(w, b, 1); }); w.P.ver++; }
+  // Máy nhận lời khi đã được cống từ 300 trở lên, hoặc khi còn một phe địch mạnh hơn nó rõ rệt.
+  function aiAlly(w, a, p) { const q = w.pl[a]; if (((q.gift || {})[p] || 0) >= 300) return true; const s = score(w, a).all; return w.pl.some((e, i) => i && !e.dead && i !== p && e.team !== q.team && e.team !== w.pl[p].team && score(w, i).all > s * 1.3); }
+  function dip(w, p, to, v0) {
+    const pl = w.pl[p], t = w.pl[to]; if (!to || to === p || !t || t.dead || w.opt.script) return;
+    if (v0 === 'break') { if (t.team !== pl.team) return; let k = 1; while (k < 9 && w.pl.some((q, i) => i && q.team === k)) k++; setTeam(w, p, k); w.ev.push(['unally', p, to]); return; }
+    if (t.team === pl.team) return; if (!w.pl.some((q, i) => i && i !== p && !q.dead && q.team !== t.team)) { w.ev.push(['why', p, 'Phải còn ít nhất một phe địch']); return; }
+    pl.ask = pl.ask || {}; pl.ask[to] = w.t; if (t.ai ? aiAlly(w, to, p) : t.ask && t.ask[p] && w.t - t.ask[p] < 120 * TPS) { if (t.ask) delete t.ask[p]; delete pl.ask[to]; setTeam(w, p, t.team); w.ev.push(['ally', p, to]); } else w.ev.push(['askally', p, to, t.ai ? 1 : 0]);
+  }
   const okXY = (w, x, y) => Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < w.N * S && y < w.N * S;
   function apply(w, c) {
     const p = c.p, pl = w.pl[p]; if (!pl || !p || pl.dead || w.over) return; const q = !!c.q;
@@ -740,9 +750,10 @@
       case 'rally': { const b = w.E[c.id]; if (b && b.k === 'b' && b.p === p && okXY(w, c.x, c.y)) { const e = c.e ? w.E[c.e] : null; b.rl = [c.x, c.y, e ? e.i : 0, e && e.k === 'r' ? e.t : e && e.k === 'b' && e.t === 'farm' ? 'farm' : 0]; } break; }
       case 'del': { (c.ids || []).slice(0, 60).forEach((i) => { const e = w.E[i]; if (e && e.p === p && (e.k === 'u' || e.k === 'b') && !e.inn) { if (e.k === 'b' && !e.ok) refund(w, p, pl.st[e.t].cost, Math.floor(100 - 100 * e.pr / pl.st[e.t].bt)); kill(w, e, 0); } }); break; }
       case 'unload': if (okXY(w, c.x, c.y)) mine(w, p, c.ids).forEach((u) => { if (u.load && u.load.length) setOrder(w, u, { k: 'unload', x: c.x, y: c.y }, q); }); break;
-      case 'trib': { const t = w.pl[c.to], a = c.n | 0; if (!t || !c.to || c.to === p || t.dead || a < 1 || !D.RES_NAMES[c.r] || !has(w, p, 'market')) break; const fee = v(pl, 'freetrib') ? 0 : Math.floor(a / 4); if (pl.res[c.r] < a + fee) { w.ev.push(['poor', p, c.r]); break; } pl.res[c.r] -= a + fee; t.res[c.r] += a; w.ev.push(['trib', p, c.to, c.r, a]); break; }
+      case 'trib': { const t = w.pl[c.to], a = c.n | 0; if (!t || !c.to || c.to === p || t.dead || a < 1 || !D.RES_NAMES[c.r] || !has(w, p, 'market')) break; const fee = v(pl, 'freetrib') ? 0 : Math.floor(a / 4); if (pl.res[c.r] < a + fee) { w.ev.push(['poor', p, c.r]); break; } pl.res[c.r] -= a + fee; t.res[c.r] += a; t.gift = t.gift || {}; t.gift[p] = (t.gift[p] || 0) + a; w.ev.push(['trib', p, c.to, c.r, a]); break; }
       case 'swap': { const m = w.mk; if (!has(w, p, 'market') || !m[c.r] || !(c.s === 1 || c.s === -1)) break; if (c.s === 1) { const g = Math.floor(m[c.r] * 125 / 100); if (pl.res.g < g) { w.ev.push(['poor', p, 'g']); break; } pl.res.g -= g; pl.res[c.r] += 100; m[c.r] = Math.min(900, m[c.r] + 4); } else { if (pl.res[c.r] < 100) { w.ev.push(['poor', p, c.r]); break; } pl.res[c.r] -= 100; pl.res.g += Math.floor(m[c.r] * 70 / 100); m[c.r] = Math.max(20, m[c.r] - 4); } break; }
       case 'opt': if (c.o === 'reseed') pl.reseed = c.v ? 1 : 0; else if (c.o === 'tr' && D.RES_NAMES[c.v] && c.v !== 'g') pl.tr = c.v; break;
+      case 'dip': dip(w, p, c.to | 0, c.v); break;
       case 'ping': if (okXY(w, c.x, c.y)) w.ev.push(['ping', p, c.x, c.y]); break;
       case 'cheat': if (w.opt.cheat && !pl.ai) { if (c.v === 'res') D.RES.forEach((r) => { pl.res[r] += 1000; }); else if (c.v === 'map') pl.exp.fill(1); else if (c.v === 'fast') w.fast = w.fast ? 0 : 1; else if (c.v === 'baby') { const b = w.B.find((x) => x.p === p && x.t === 'tc'); if (b) { const pt = exitTile(w, b, 'balls'); if (pt) { const u = spawn(w, 'balls', p, pt[0], pt[1]); u.baby = 1; u.hp = pl.st.balls.hp; } } } pl.cheat = 1; } break;
       case 'resign': defeat(w, p, 'resign'); break;
@@ -801,7 +812,7 @@
   }
   function checksum(w) {
     let h = 2166136261; const f = (x) => { h = Math.imul(h ^ (x | 0), 16777619); }; f(w.t); f(w.r);
-    for (const u of w.U) { f(u.i); f(u.x); f(u.y); f(u.hp); f(u.p); f(u.amt || 0); } for (const b of w.B) { f(b.i); f(b.hp); f(b.pr); f(b.p); f(b.q.length); } for (let i = 1; i < w.pl.length; i++) { const r = w.pl[i].res; f(r.f); f(r.w); f(r.s); f(r.g); f(w.pl[i].pop); }
+    for (const u of w.U) { f(u.i); f(u.x); f(u.y); f(u.hp); f(u.p); f(u.amt || 0); } for (const b of w.B) { f(b.i); f(b.hp); f(b.pr); f(b.p); f(b.q.length); } for (let i = 1; i < w.pl.length; i++) { const r = w.pl[i].res; f(r.f); f(r.w); f(r.s); f(r.g); f(w.pl[i].pop); f(w.pl[i].team); }
     return h >>> 0;
   }
 
