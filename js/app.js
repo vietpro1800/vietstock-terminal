@@ -822,6 +822,9 @@ VST.auth.guard().then(function (ctx) {
         // Nút Cảnh báo trên thanh chỉnh của đường ngang / mốc giá đang chọn.
         onLineAlert: function (p) { setActive(+el.dataset.i); lineAlert(p.price, p.line); },
         onAlertMove: function (p) { moveAlert(p); },
+        // Chỉ báo RS / Tương quan: tải nến của chỉ số để so; 'auto' = VN-Index (cổ phiếu VN), SPY (Mỹ), Bitcoin (coin), Forex không có.
+        getBars: function (sym, tf) { return getBars(sym, tf); },
+        benchOf: function (sym) { const a = alertStore(sym), m = a && a.mkt; return VST.universe && VST.universe.info && VST.universe.info[sym] ? 'VNINDEX' : m === 'us' ? 'SPY' : m === 'cr' ? 'BTCUSD' : null; },
         // Chuột phải vào trục giá → menu thang log / %: lưu theo ô và cập nhật nút ở thanh dưới.
         // Chia nhiều ô: con trỏ ở một ô thì các ô khác hiện đường dọc cùng thời điểm (như TradingView).
         onCrosshair: function (ts) {

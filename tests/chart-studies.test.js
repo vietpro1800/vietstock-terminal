@@ -478,6 +478,14 @@ test('MTF: gộp nến ngày thành tuần (thứ Hai đầu tuần, giờ VN), 
   eq(inst.tf, 'W'); eq(/Tuần$/.test(S.label(inst)), true);
   eq(S.normalize({ id: 'sma', params: {}, tf: 'X' }, 's1').tf, undefined);
 });
+test('RS và tương quan với chỉ số', function () {
+  const list = [10, 11, 12, 13, 14].map((v, i) => ({ timestamp: i * 864e5, open: v, high: v, low: v, close: v, volume: 1 }));
+  const r = S.compute('rs', list, { bench: 'auto', ma: 2 }, [100, null, 100, 104, 140]);
+  eq(r[0].rs, 100); eq(r[1].rs, undefined); eq(r[2].rs, 120); eq(r[3].ma, (120 + 125) / 2);
+  const c = S.compute('corr', list, { bench: 'auto', len: 3 }, [1, 2, 3, 2, 1]);
+  eq(Math.round(c[2].v * 1000) / 1000, 1); eq(Math.round(c[4].v * 1000) / 1000, -1);
+  eq(S.label({ id: 'rs', params: { bench: 'VN30', ma: 50 } }), 'RS 50');
+});
 test('Khối ngoại: ròng theo phiên, lũy kế bỏ qua phiên thiếu số', function () {
   const list = [1, 2, 3, 4].map((i) => ({ timestamp: i * 864e5, open: 10, high: 11, low: 9, close: 10, volume: 100 }));
   const r = S.compute('foreign', list, { ma: 0 }, [1.5, null, -0.5, 2]);

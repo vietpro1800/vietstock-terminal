@@ -968,10 +968,10 @@ window.VST = window.VST || {};
           const on = ind.extendData && ind.extendData.on, mtf = ind.extendData && ind.extendData.mtf;
           // Khung thời gian riêng (MTF): gộp nến theo khung lớn, tính, rồi trải về từng nến (không nhìn trước).
           const g = mtf && S.mtfGroup ? S.mtfGroup(list, mtf) : null, src = g ? g.bars : list;
-          const fmap = s.ext === 'foreign' && ind.extendData && ind.extendData.fmap;
-          const dayKey = (t) => new Date(t + 7 * 3600000).toISOString().slice(0, 10);
+          const xmap = s.ext && ind.extendData && ind.extendData.xmap, xday = ind.extendData && ind.extendData.xday;
+          const xk = (t) => (xday ? new Date(t + 7 * 3600000).toISOString().slice(0, 10) : t);
           const ext = on ? S.compute(on.id, src, on.params).map((r) => (r[on.key] == null ? null : r[on.key]))
-            : fmap ? src.map((b) => (fmap[dayKey(b.timestamp)] != null ? fmap[dayKey(b.timestamp)] : null)) : null;
+            : xmap ? src.map((b) => (xmap[xk(b.timestamp)] != null ? xmap[xk(b.timestamp)] : null)) : null;
           const res = S.compute(s.id, src, paramsOf(s, ind.calcParams), ext);
           return g ? S.mtfSpread(res, g, list.length) : res;
         },
@@ -2343,7 +2343,7 @@ window.VST = window.VST || {};
       if (!prevPeriod || prevPeriod.type !== period.type || prevPeriod.span !== period.span) this.chart.setPeriod(period);
       this.resetView();
       if (symbolChanged) this._restoreDrawings(); else this._applyVis();
-      if (this.studies && this.studies.some((x) => x.vis || x.tf || x.id === 'foreign')) this.setStudies(this.studies); // chỉ báo chỉ hiện ở khung phút / ngày, chỉ báo khung riêng
+      if (this.studies && this.studies.some((x) => x.vis || x.tf || (S.get(x.id) && S.get(x.id).ext))) this.setStudies(this.studies); // chỉ báo chỉ hiện ở khung phút / ngày, chỉ báo khung riêng
       this._updateLegend(null);
       this._placeWatermark();
       this._scheduleAuto();
@@ -3470,8 +3470,8 @@ window.VST = window.VST || {};
         const on = src ? { id: src.id, params: src.params, key: x.on.key } : null;
         const srcName = src ? S.label(src) + (S.get(src.id).plots[0].key !== x.on.key ? ' › ' + (S.get(src.id).plots.find((p) => p.key === x.on.key) || {}).title : '') : '';
         const props = {
-          calcParams: s.params.map((p) => x.params[p.key]).concat(on ? [JSON.stringify(on)] : []).concat(this._mtfOf(x) ? ['tf:' + this._mtfOf(x)] : []).concat(s.ext === 'foreign' ? ['fx:' + this._fxSig()] : []), // đổi tham số nguồn / khung / số khối ngoại = tính lại
-          extendData: { uid: x.uid, colors: Object.assign({}, x.colors), label: S.label(Object.assign({}, x, { tf: this._mtfOf(x) || undefined })) + (src ? ' · ' + srcName : '') + (s.ext === 'foreign' ? this._fxNote() : ''), width: x.width || 0, on: on, mtf: this._mtfOf(x), fmap: s.ext === 'foreign' ? this._fxMap() : undefined },
+          calcParams: s.params.map((p) => x.params[p.key]).concat(on ? [JSON.stringify(on)] : []).concat(this._mtfOf(x) ? ['tf:' + this._mtfOf(x)] : []).concat(s.ext ? ['x:' + this._extInfo(s.ext, x).sig] : []), // đổi tham số nguồn / khung / số ngoài (khối ngoại, chỉ số) = tính lại
+          extendData: { uid: x.uid, colors: Object.assign({}, x.colors), label: S.label(Object.assign({}, x, { tf: this._mtfOf(x) || undefined })) + (src ? ' · ' + srcName : '') + (s.ext ? this._extInfo(s.ext, x).note : ''), width: x.width || 0, on: on, mtf: this._mtfOf(x), xmap: s.ext ? this._extInfo(s.ext, x).map : undefined, xday: s.ext ? this._extInfo(s.ext, x).day : undefined },
           visible: !x.hidden && this._visOk(x.vis),
           precision: src ? this._precision(S.get(src.id)) : this._precision(s),
         };
@@ -3501,6 +3501,7 @@ window.VST = window.VST || {};
       });
       this.studies = next;
       if (this._fxWanted()) this._fxLoad(); // khối ngoại: tải số khi có chỉ báo (xong thì vẽ lại)
+      this._bxLoad(); // chỉ số để so của chỉ báo RS / Tương quan
       this._paneFlags();
       if (this._axisSide() === 'left') this._applyAxisSide(); // khung chỉ báo mới tạo cũng để trục bên trái
       const volOn = next.some((x) => x.id === 'vol');
@@ -4583,6 +4584,46 @@ window.VST = window.VST || {};
     _fxWanted() {
       const info = window.VST && VST.universe && VST.universe.info;
       return this.studies && this.studies.some((x) => x.id === 'foreign') && !!(info && info[this.symbol]) && this.tf && this.tf.resolution === 'D' && !this.tf.aggregate;
+    }
+    // Số ngoài của chỉ báo có `ext`: { map, day (khớp theo ngày VN), sig (đổi thì tính lại), note (thêm vào nhãn) }.
+    _extInfo(kind, x) {
+      if (kind === 'foreign') return { map: this._fxMap(), day: true, sig: this._fxSig(), note: this._fxNote() };
+      const b = this._benchOf(x);
+      if (!b) return { map: null, day: false, sig: 'none', note: ' · không có chỉ số để so' };
+      const e = this._bx && this._bx[b + '|' + this._tfSig()];
+      const lab = ' · ' + ({ VNINDEX: 'VN-Index', HNX: 'HNX-Index', UPCOM: 'UPCoM', BTCUSD: 'Bitcoin' }[b] || b);
+      return { map: e && e.map, day: this._tfDay(), sig: b + ':' + this._tfSig() + ':' + (e ? (e.n || 0) + (e.err ? 'e' : '') : ''),
+        note: lab + (!e || e.busy ? ' · đang tải' : e.err ? ' · chưa tải được' : '') };
+    }
+    _tfSig() { const t = this.tf || {}; return (t.resolution || '') + ':' + (t.mult || 1) + ':' + (t.aggregate || ''); }
+    _tfDay() { const r = this.tf && this.tf.resolution; return r === 'D' || r === 'W' || r === 'M'; }
+    // Chỉ số để so: tham số 'bench', 'auto' hỏi app (opts.benchOf: VN-Index / SPY / Bitcoin theo thị trường); trùng mã đang xem thì không có.
+    _benchOf(x) {
+      let b = x && x.params && x.params.bench;
+      if (!b || b === 'auto') b = this.opts.benchOf ? this.opts.benchOf(this.symbol) : (window.VST && VST.universe && VST.universe.info && VST.universe.info[this.symbol] ? 'VNINDEX' : null);
+      return b && b !== this.symbol ? b : null;
+    }
+    _bxLoad() {
+      if (this._dead || !this.opts.getBars || !this.studies) return;
+      const tf = this.tf, sig = this._tfSig(), day = this._tfDay();
+      this._bx = this._bx || {};
+      this.studies.forEach((x) => {
+        const sd = S.get(x.id);
+        if (!sd || sd.ext !== 'bench') return;
+        const b = this._benchOf(x), k = b && b + '|' + sig, e = k && this._bx[k];
+        if (!b || (e && (e.busy || Date.now() - e.at < (e.err ? 60000 : day ? 600000 : 60000)))) return;
+        this._bx[k] = Object.assign({}, e || {}, { busy: true, at: Date.now() });
+        Promise.resolve().then(() => this.opts.getBars(b, tf)).then((bars) => {
+          const map = {};
+          (bars || []).forEach((r) => { const t = r && (r.time != null ? r.time * 1000 : r.timestamp); if (t > 0 && r.close > 0) map[day ? new Date(t + 7 * 3600000).toISOString().slice(0, 10) : t] = +r.close; }); // nến nguồn: time = giây
+          return { map: map, n: Object.keys(map).length, at: Date.now() };
+        }, () => ({ err: true, at: Date.now() })).then((res) => {
+          if (this._dead) return;
+          this._bx[k] = res;
+          const keys = Object.keys(this._bx); if (keys.length > 8) delete this._bx[keys[0]];
+          if (this._tfSig() === sig) this.setStudies(this.studies);
+        });
+      });
     }
     _fxMap() { const f = this._fx; return f && f.symbol === this.symbol && f.map ? f.map : null; }
     _fxSig() { const f = this._fx; return f && f.symbol === this.symbol ? f.symbol + ':' + (f.n || 0) + ':' + (f.err ? 'e' : '') : ''; }
