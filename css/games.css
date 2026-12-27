@@ -21,7 +21,8 @@ html[data-theme="light"] {
 
 /* Sảnh */
 .gm-games { display: grid; gap: 12px; }
-.gm-game { display: grid; grid-template-columns: auto 1fr; gap: 10px 14px; align-items: center; }
+.gm-lists .state-msg::before { display: none; }
+.gm-game { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto 1fr auto; gap: 10px 14px; align-items: center; }
 .gm-gt h2 { font-size: var(--fs-lg); } .gm-gt p { margin: 2px 0 0; color: var(--text-dim); font-size: var(--fs-sm); }
 .gm-opts, .gm-game .gm-btns { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .gm-game .btn-primary { flex: 1 1 140px; }
@@ -123,11 +124,10 @@ html[data-theme="light"] {
 @media (min-width: 620px) {
   .gm-hc .gm-card { --cw: 58px; } .gm-play .gm-card { --cw: 66px; } .gm-pile .gm-card { --cw: 66px; } .gm-row.mini .gm-card { --cw: 31px; } .gm-row.mini .gm-card i, .gm-row.mini .gm-card b { font-size: 16px; }
   .ty-sq span { display: block; } .ty-sq svg { width: 34%; } .ty-players { grid-template-columns: repeat(4, minmax(0, 1fr)); } .ty-idx { grid-template-columns: repeat(6, 1fr); } .ty-mineco > div { grid-template-columns: repeat(2, 1fr); } .ty-die { width: 52px; height: 52px; padding: 7px; } .ty-die i { width: 10px; height: 10px; }
-  .gm-felt { padding: 12px; grid-template-rows: auto minmax(200px, 1fr) auto; } .gm-seat { padding: 8px; }
+  .gm-felt { padding: 12px; grid-template-rows: auto minmax(200px, 1fr) auto; min-height: min(620px, calc(100vh - 330px)); } .gm-seat { padding: 8px; }
 }
-@media (min-width: 820px) { .gm-hand.two { display: flex; justify-content: center; gap: 0; } .gm-games { grid-template-columns: repeat(3, minmax(0, 1fr)); } .gm-lists { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 820px) { .gm-hc .gm-card { --cw: min(66px, calc((100vw - 2 * var(--gutter) - 20px) / 13)); } .gm-hand.two { display: flex; justify-content: center; gap: 0; } .gm-games { grid-template-columns: repeat(3, minmax(0, 1fr)); } .gm-lists { grid-template-columns: 1fr 1fr; } }
 @media (min-width: 1000px) {
   .g-ty .gm-table { display: grid; grid-template-columns: minmax(0, 1fr) 350px; gap: 14px; align-items: start; } .ty-side { margin-top: 0; } .ty-players { grid-template-columns: 1fr 1fr; } .ty-idx { grid-template-columns: repeat(3, 1fr); } .ty-mineco > div { grid-template-columns: 1fr; }
-  .gm-felt { min-height: calc(100vh - 290px); }
 }
 @media (prefers-reduced-motion: reduce) { .gm-ring, .ty-dice.roll .ty-die, .gm-play { animation: none; } .ty-tok { transition: none; } }

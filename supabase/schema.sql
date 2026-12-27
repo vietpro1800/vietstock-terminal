@@ -1353,3 +1353,173 @@ drop policy if exists "Xóa hình vẽ của mình" on public.chart_drawings;
 create policy "Xóa hình vẽ của mình"
   on public.chart_drawings for delete to authenticated
   using (user_id = (select auth.uid()) and (select public.has_page('dashboard')));
+
+-- 14. Trò chơi (games.html, js/games/*, edge function vst-games) --------
+-- game_rooms = phần công khai của phòng (chỗ ngồi, bàn chơi, diễn biến); game_state = trạng thái ván có bài của mọi người: không tài khoản nào
+-- đọc được, chỉ hàm vst-games (service_role). game_scores = thành tích cộng dồn. Mỗi phòng một dòng, chỉ giữ ván hiện tại; phòng để không 12 giờ
+-- thì xóa. Trình duyệt chỉ được đọc; mọi thay đổi đi qua hàm vst-games. game là chữ tự do để thêm game mới không phải đổi bảng.
+create table if not exists public.game_rooms (
+  id          uuid primary key,
+  code        text not null unique check (code ~ '^[A-Z0-9]{5}$'),
+  game        text not null check (game ~ '^[a-z0-9]{2,12}$'),
+  status      text not null default 'wait' check (status in ('wait', 'play', 'done')),
+  host        uuid not null references auth.users (id) on delete cascade,
+  opts        jsonb not null default '{}',
+  seats       jsonb not null default '[]' check (jsonb_typeof(seats) = 'array' and jsonb_array_length(seats) <= 8),
+  view        jsonb not null default '{}' check (pg_column_size(view) <= 200000),
+  version     int not null default 0,
+  deadline    timestamptz,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+
+comment on table public.game_rooms is 'Phòng trò chơi: phần công khai (chỗ ngồi, bàn chơi). Chỉ hàm vst-games ghi.';
+
+create table if not exists public.game_state (
+  room_id     uuid primary key references public.game_rooms (id) on delete cascade,
+  state       jsonb not null check (pg_column_size(state) <= 400000)
+);
+
+comment on table public.game_state is 'Trạng thái ván chơi có bài của mọi người: chỉ hàm vst-games đọc, ghi; không tài khoản nào đọc được.';
+
+create table if not exists public.game_scores (
+  user_id     uuid not null references auth.users (id) on delete cascade,
+  game        text not null check (game ~ '^[a-z0-9]{2,12}$'),
+  name        text not null default '',
+  plays       int not null default 0,
+  wins        int not null default 0,
+  points      int not null default 0,
+  updated_at  timestamptz not null default now(),
+  primary key (user_id, game)
+);
+
+comment on table public.game_scores is 'Thành tích trò chơi theo tài khoản (điểm cho vui, chỉ tính ván có từ 2 người thật).';
+
+create index if not exists game_rooms_updated_idx on public.game_rooms (updated_at desc);
+create index if not exists game_rooms_host_idx on public.game_rooms (host);
+
+alter table public.game_rooms enable row level security;
+alter table public.game_state enable row level security;
+alter table public.game_scores enable row level security;
+
+revoke all on public.game_rooms from anon, authenticated;
+revoke all on public.game_state from anon, authenticated;
+revoke all on public.game_scores from anon, authenticated;
+grant select on public.game_rooms to authenticated;
+grant select on public.game_scores to authenticated;
+grant select, insert, update, delete on public.game_rooms, public.game_state, public.game_scores to service_role;
+
+drop policy if exists "Tài khoản có mục Trò chơi xem phòng" on public.game_rooms;
+create policy "Tài khoản có mục Trò chơi xem phòng"
+  on public.game_rooms for select to authenticated
+  using ((select public.has_page('games')));
+
+drop policy if exists "Tài khoản có mục Trò chơi xem thành tích" on public.game_scores;
+create policy "Tài khoản có mục Trò chơi xem thành tích"
+  on public.game_scores for select to authenticated
+  using ((select public.has_page('games')));
+
+-- game_state cố ý không có policy nào: bật RLS mà không có policy = không ai đọc được qua API.
+
+-- Các hàm dưới chỉ service_role (hàm vst-games) gọi được.
+create or replace function public.game_player(p_user uuid)
+returns jsonb
+language sql
+stable
+set search_path = ''
+as $$
+  select jsonb_build_object(
+    'ok', p.status = 'active' and (p.role = 'admin' or 'games' = any (p.pages)),
+    'name', left(coalesce(nullif(btrim(p.display_name), ''), split_part(p.email, '@', 1)), 24))
+  from public.profiles p where p.id = p_user;
+$$;
+
+create or replace function public.game_load(p_id uuid)
+returns jsonb
+language sql
+stable
+set search_path = ''
+as $$
+  select jsonb_build_object('room', to_jsonb(r), 'state', s.state)
+  from public.game_rooms r left join public.game_state s on s.room_id = r.id
+  where r.id = p_id;
+$$;
+
+create or replace function public.game_create(p_room jsonb)
+returns boolean
+language plpgsql
+set search_path = ''
+as $$
+begin
+  insert into public.game_rooms (id, code, game, status, host, opts, seats, view, version)
+  values ((p_room->>'id')::uuid, p_room->>'code', p_room->>'game', p_room->>'status', (p_room->>'host')::uuid,
+          coalesce(p_room->'opts', '{}'), p_room->'seats', p_room->'view', (p_room->>'version')::int)
+  on conflict (code) do nothing;
+  return found;
+end;
+$$;
+
+-- Ghi khi chưa ai ghi trước (version còn đúng): phòng, trạng thái và thành tích trong cùng một giao dịch.
+create or replace function public.game_save(p_room jsonb, p_state jsonb, p_version int, p_scores jsonb default '[]')
+returns boolean
+language plpgsql
+set search_path = ''
+as $$
+begin
+  update public.game_rooms
+  set status = p_room->>'status', host = (p_room->>'host')::uuid, opts = coalesce(p_room->'opts', '{}'), seats = p_room->'seats', view = p_room->'view',
+      version = (p_room->>'version')::int, updated_at = now(),
+      deadline = case when p_room->>'deadline' is null then null else to_timestamp((p_room->>'deadline')::double precision / 1000) end
+  where id = (p_room->>'id')::uuid and version = p_version;
+  if not found then
+    return false;
+  end if;
+  if p_state is not null and jsonb_typeof(p_state) = 'object' then
+    insert into public.game_state (room_id, state) values ((p_room->>'id')::uuid, p_state)
+    on conflict (room_id) do update set state = excluded.state;
+  end if;
+  insert into public.game_scores as g (user_id, game, name, plays, wins, points)
+  select (s->>'user_id')::uuid, s->>'game', s->>'name', 1, (s->>'win')::int, (s->>'points')::int
+  from jsonb_array_elements(coalesce(p_scores, '[]')) s
+  on conflict (user_id, game) do update
+    set name = excluded.name, plays = g.plays + 1, wins = g.wins + excluded.wins, points = g.points + excluded.points, updated_at = now();
+  return true;
+end;
+$$;
+
+-- Dọn trước khi tạo phòng mới: phòng để không 12 giờ, phòng chờ một mình của chính người tạo; tối đa 40 phòng cùng lúc.
+create or replace function public.game_tidy(p_user uuid)
+returns boolean
+language plpgsql
+set search_path = ''
+as $$
+begin
+  delete from public.game_rooms
+  where updated_at < now() - interval '12 hours'
+     or (host = p_user and status = 'wait' and jsonb_array_length(seats) <= 1);
+  return (select count(*) from public.game_rooms) < 40;
+end;
+$$;
+
+revoke execute on function public.game_player(uuid) from public, anon, authenticated;
+revoke execute on function public.game_load(uuid) from public, anon, authenticated;
+revoke execute on function public.game_create(jsonb) from public, anon, authenticated;
+revoke execute on function public.game_save(jsonb, jsonb, int, jsonb) from public, anon, authenticated;
+revoke execute on function public.game_tidy(uuid) from public, anon, authenticated;
+grant execute on function public.game_player(uuid) to service_role;
+grant execute on function public.game_load(uuid) to service_role;
+grant execute on function public.game_create(jsonb) to service_role;
+grant execute on function public.game_save(jsonb, jsonb, int, jsonb) to service_role;
+grant execute on function public.game_tidy(uuid) to service_role;
+
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (
+       select 1 from pg_publication_tables
+       where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'game_rooms'
+     ) then
+    alter publication supabase_realtime add table public.game_rooms;
+  end if;
+end;
+$$;
