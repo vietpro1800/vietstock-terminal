@@ -7088,6 +7088,8 @@ a.ov-ix:hover { border-color: var(--border-strong); transform: translateY(-1px);
 /* ===== Lọc coin (cr-scan.html, js/crypto-scan-page.js, tiền tố crs-) ===== */
 .crs-presets { flex-wrap: wrap; gap: 2px; }
 .crs-presets button { min-height: 36px; }
+.cr-coin-n.crs-fx { max-width: none; color: var(--accent, var(--text)); }
+.qt-crs .scan-crit { margin-bottom: var(--sp-1); }
 .crs-crit { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-1); }
 .crs-c {
   display: flex; align-items: center; gap: var(--sp-2); min-height: var(--tap); padding: 0 var(--sp-2);

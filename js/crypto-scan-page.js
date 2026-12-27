@@ -32,6 +32,7 @@ VST.auth.guard().then(function (ctx) {
     marketsErr: '',
   };
 
+  let FM = null;
   if (!IN_QUANT) VST.auth.mountUserBar($('user-bar'), ctx.profile, 'cr-scan');
   build();
   if (IN_QUANT) {
@@ -64,6 +65,7 @@ VST.auth.guard().then(function (ctx) {
       preset: typeof o.preset === 'string' ? o.preset : (o.filters ? '' : 'trend'),
       sortKey: keys.indexOf(o.sortKey) >= 0 ? o.sortKey : 'cap',
       sortDir: o.sortDir === 1 ? 1 : -1,
+      code: typeof o.code === 'string' ? o.code : '', codeOn: !!o.codeOn, // công thức tự viết (js/scan-formula.js)
     };
   }
   function saveScan() {
@@ -96,6 +98,20 @@ VST.auth.guard().then(function (ctx) {
     const bars = await world.getHistory(sym, { resolution: 'D', days: SCAN_DAYS });
     kl[sym] = { at: Date.now(), bars: bars, m: null };
     return bars;
+  }
+
+  // Nến cho công thức: live = ngày đang chạy đã ước tính khối lượng cả ngày (VST.cryptoScan.fullDay), closed = chỉ các ngày đã chốt (để đo).
+  // Giữ nguyên đối tượng khi chưa có coin nào tải thêm, để scan-formula.js không phải tính lại.
+  let fmb = null;
+  function fmBars() {
+    const list = universe().map(function (r) { return cr.chartSymbol(r.symbol); }).filter(function (s) { return kl[s] && kl[s].bars; });
+    const key = list.map(function (s) { return s + kl[s].at; }).join();
+    if (!fmb || fmb.key !== key) {
+      fmb = { key: key, live: {}, closed: {} };
+      const today = Math.floor(Date.now() / 86400000) * 86400;
+      list.forEach(function (s) { const b = kl[s].bars; fmb.live[s] = cs.fullDay(b, kl[s].at); fmb.closed[s] = b.length && b[b.length - 1].time >= today ? b.slice(0, -1) : b; });
+    }
+    return fmb;
   }
 
   function klMetrics(sym) {
@@ -164,6 +180,13 @@ VST.auth.guard().then(function (ctx) {
       return '<label class="crs-c"><input type="checkbox" data-c="' + c.id + '"><span class="crs-l">' + esc(c.label) + '</span>' + input +
         (c.unit ? '<span class="crs-u dim">' + esc(c.unit) + '</span>' : '') + '</label>';
     }).join('');
+    if (VST.scanFormula) FM = VST.scanFormula.mount({
+      el: document.querySelector('.crs-bar'), vn: false, vol: true, code: state.scan.code, on: state.scan.codeOn,
+      minValue: 2e6 * VST.backtest.PRICE_UNIT, cost: 0.002, basket: 'coin có giá trị giao dịch trung bình 20 ngày từ 2 triệu USD trên Binance, trong 100 coin lớn nhất hiện nay (coin đã rớt khỏi nhóm không có mặt nên số đo đẹp hơn thực tế), phí hai chiều 0,2%',
+      changed: function () { state.scan.code = FM.code(); state.scan.codeOn = FM.on(); saveScan(); render(); },
+      data: async function () { await loadBars(); while (state.loading) await new Promise(function (ok) { setTimeout(ok, 300); }); return { bars: fmBars().closed, index: null }; },
+      toQuant: IN_QUANT ? function (code) { document.dispatchEvent(new CustomEvent('vst:quant-formula', { detail: { code: code } })); } : null,
+    });
     syncForm();
 
     $('crs-presets').addEventListener('click', function (e) {
@@ -255,7 +278,8 @@ VST.auth.guard().then(function (ctx) {
     } else {
       const total = universe().length;
       const n = Object.keys(state.scan.filters).length;
-      parts.push(n ? state.results.length + '/' + total + ' coin đạt ' + n + ' tiêu chí' : 'Chưa bật tiêu chí nào: đang hiện cả ' + total + ' coin');
+      const byCode = FM && FM.on();
+      parts.push(n || byCode ? state.results.length + '/' + total + ' coin đạt ' + (n ? n + ' tiêu chí' : '') + (n && byCode ? ' và ' : '') + (byCode ? 'công thức tự viết' : '') : 'Chưa bật tiêu chí nào: đang hiện cả ' + total + ' coin');
       if (state.loading) { parts.push('đang tải nến ngày ' + state.loading.done + '/' + state.loading.total + ' coin, kết quả sẽ thêm dần'); cls = 'is-loading'; }
       if (nd.funding && state.fundBusy) parts.push('đang đọc funding');
       if (nd.funding && state.fundErr) { parts.push('không đọc được funding từ Binance Futures (' + state.fundErr + ')'); cls = 'is-error'; }
@@ -274,6 +298,10 @@ VST.auth.guard().then(function (ctx) {
   function render() {
     if (state.rows.length) { loadBars(); loadFundAll(); }
     let list = cs.run(rows(), state.scan.filters);
+    const fx = FM && FM.on() ? FM.result(fmBars().live, null) : null;
+    if (FM) FM.count(fx ? Object.keys(fx.ok).length + ' coin đạt' : '');
+    const cols = fx ? FM.cols(function (v, dp) { return Number(v).toLocaleString('vi-VN', { maximumFractionDigits: dp == null ? 2 : dp }); }) : [];
+    if (fx) list = list.filter(function (r) { return fx.ok[r.chart]; }).map(function (r) { return Object.assign({}, r, { fx: fx.vals[r.chart] }); });
     if (state.scan.sortKey === 'name') {
       const d = state.scan.sortDir;
       list = list.slice().sort(function (a, b) { return d * String(a.symbol).localeCompare(String(b.symbol)); });
@@ -300,7 +328,8 @@ VST.auth.guard().then(function (ctx) {
       const m = r.m || {};
       return '<tr data-chart="' + esc(r.chart) + '" tabindex="0" title="Mở Đồ thị kỹ thuật ' + esc(r.symbol) + '">' +
         '<td class="cr-left"><span class="cr-coin">' + safeImg(r.image) +
-          '<span class="cr-coin-t"><b>' + esc(r.symbol) + '</b><span class="cr-coin-n dim">' + esc(r.name) + '</span></span></span></td>' +
+          '<span class="cr-coin-t"><b>' + esc(r.symbol) + '</b><span class="cr-coin-n dim">' + esc(r.name) + '</span>' +
+            (cols.length && r.fx ? '<span class="cr-coin-n crs-fx">' + cols.map(function (c) { const v = c.get(r); return esc(c.label) + ' ' + (v == null ? '–' : c.fmt(v)); }).join(' · ') + '</span>' : '') + '</span></span></td>' +
         '<td class="cr-num">' + cr.fmtPrice(r.price) + '</td>' +
         '<td class="cr-num">' + pctHtml(r.chg24h) + '</td>' +
         '<td class="cr-num cr-opt">' + pc(m.chg30) + '</td>' +

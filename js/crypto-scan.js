@@ -72,6 +72,13 @@
     };
   }
 
+  // Nến có ngày đang chạy (giờ UTC): khối lượng ngày đó ước tính cho cả ngày theo phần thời gian đã qua (tối thiểu 15%). at: lúc tải (ms).
+  function fullDay(bars, at) {
+    const b = bars && bars[bars.length - 1]; if (!b) return bars;
+    const f = (at / 1000 - b.time) / 86400; if (!(f >= 0 && f < 1)) return bars;
+    const out = bars.slice(); out[out.length - 1] = Object.assign({}, b, { volume: (b.volume || 0) / Math.max(f, 0.15) }); return out;
+  }
+
   // Tiêu chí. kind: 'min' (≥), 'max' (≤), 'bool', 'ma' (giá trên đường MA đã chọn). scale: nhập theo %, tỷ, triệu…
   // get(row): row = { ...dòng thị trường, m: metrics | null, funding: tỷ lệ funding (0.0001 = 0,01%) | null }.
   const CRITERIA = [
@@ -193,7 +200,7 @@
   }
 
   VST.cryptoScan = {
-    CRITERIA: CRITERIA, PRESETS: PRESETS, metrics: metrics, clean: clean, run: run, match: match, needs: needs,
+    CRITERIA: CRITERIA, PRESETS: PRESETS, metrics: metrics, fullDay: fullDay, clean: clean, run: run, match: match, needs: needs,
     preset: preset, describe: describe, sortRows: sortRows, criterion: function (id) { return BY_ID[id] || null; },
   };
 })();

@@ -16,10 +16,8 @@
       window.addEventListener('unhandledrejection', function (e) { say('LỖI ' + e.reason); }); window.addEventListener('error', function (e) { say('LỖI ' + e.message); });
     })();
   </script>
-  <script src="js/config.js?v=20271317"></script>
-  <script src="js/exchanges.js?v=20271317"></script>
-  <script src="js/data.js?v=20271317"></script>
-  <script src="js/universe.js?v=20271317"></script>
-  <script src="js/market-clock.js?v=20271317"></script>
-  <script src="js/shell-picks.js?v=20271317"></script>
+  <script>
+    // Luôn lấy bản mới nhất của các tệp (trình duyệt giữ bản cũ theo số v).
+    ['config', 'exchanges', 'data', 'universe', 'market-clock', 'shell-picks'].forEach(function (f) { document.write('<script src="js/' + f + '.js?v=' + performance.timeOrigin.toString(36).replace(/\W/g, '') + '"><\/script>'); });
+  </script>
 </body></html>
