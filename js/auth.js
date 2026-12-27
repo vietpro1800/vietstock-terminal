@@ -349,6 +349,8 @@ window.VST = window.VST || {};
     { id: 'us-lab', label: 'Phòng phân tích Thị Trường Mỹ', tab: 'Phòng phân tích', desc: 'Mùa vụ, tương quan, beta, tối ưu danh mục, định giá, vị thế, tích sản cổ phiếu, ETF Mỹ', markets: ['us'], perm: 'us' },
     { id: 'us-paper', label: 'Danh mục giả lập Mỹ', tab: 'Danh mục giả lập', desc: 'Giao dịch giả lập cổ phiếu, ETF Mỹ theo chiến lược', markets: ['us'], perm: 'paper', also: 'us' },
     { id: 'temple', label: 'Khấn mã', desc: 'Thắp nhang, gõ mõ, xin xăm, gieo quẻ; dịch vụ tử vi: lá số, luận giải, tử vi trọn đời, tử vi năm, sao hạn, 12 con giáp, lịch vạn niên, xem tuổi, tứ trụ, Kinh Dịch, thần số học, cung hoàng đạo' },
+    // optIn: không nằm trong danh sách cấp sẵn của schema.sql, chỉ admin thấy cho tới khi tích cấp ở Quản trị.
+    { id: 'games', label: 'Trò chơi', desc: 'Tiến lên, Phỏm, Cờ tỷ phú chứng khoán: chơi với máy hoặc với tài khoản khác trên web; chỉ tính điểm cho vui', optIn: true },
     { id: 'admin', label: 'Quản trị', desc: 'Duyệt, khóa và cấp quyền tài khoản', admin: true },
   ];
 

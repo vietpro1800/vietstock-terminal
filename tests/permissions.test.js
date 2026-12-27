@@ -49,7 +49,13 @@ test('id trang khớp danh sách cấp sẵn trong supabase/schema.sql', functio
   const m = /update public\.profiles\s+set pages = array\[([^\]]+)\]/.exec(sql);
   if (!m) throw new Error('không thấy câu cấp quyền ban đầu');
   const ids = m[1].replace(/['\s]/g, '').split(',');
-  eq(ids.join(','), auth.PAGES.filter((p) => !p.admin && !p.perm).map((p) => p.id).join(','));
+  eq(ids.join(','), auth.PAGES.filter((p) => !p.admin && !p.perm && !p.optIn).map((p) => p.id).join(','));
+});
+
+test('Trò chơi: chỉ admin thấy cho tới khi được cấp, có cột ở bảng quyền', function () {
+  eq(auth.canOpen({ role: 'user', pages: ['overview', 'temple'] }, 'games'), false);
+  eq(auth.canOpen({ role: 'user', pages: ['games'] }, 'games'), true);
+  eq(auth.permColumns().some((c) => c.id === 'games'), true);
 });
 
 test('trang con Forex & Vàng / Crypto dùng chung quyền của trang tổng quan', function () {
