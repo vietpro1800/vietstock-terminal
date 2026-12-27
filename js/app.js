@@ -984,7 +984,7 @@ VST.auth.guard().then(function (ctx) {
       feed.pause();
       book.setUnavailable((deriv ? 'Chưa có sổ lệnh phái sinh' : 'Không có sổ lệnh') + ' · giá theo nến gần nhất');
     } else {
-      feed.watch(symbol, (q) => book.push(q), (st) => book.setStatus(st));
+      feed.watch(symbol, (q) => { book.push(q); fxLive(q); }, (st) => book.setStatus(st));
       loadTape(symbol);
     }
     // Ô đang chọn đã có nến ngày → giá tham khảo cho sổ lệnh ngay.
@@ -1782,6 +1782,14 @@ VST.auth.guard().then(function (ctx) {
 
   function saveWatch() {
     try { localStorage.setItem(WL.KEY, JSON.stringify({ list: wl.list })); } catch (e) { /* bộ nhớ đầy: bỏ qua */ }
+  }
+
+  // Khối ngoại trong phiên (bảng giá SSI, cộng dồn từ đầu ngày) → cột hôm nay của chỉ báo Khối ngoại ở các ô cùng mã (tỷ đồng).
+  function fxLive(q) {
+    const f = q && q.foreign;
+    if (!f || !(f.buyVal >= 0) || !(f.sellVal >= 0) || (!f.buyVal && !f.sellVal)) return;
+    const net = Math.round((f.buyVal - f.sellVal) / 1e7) / 100;
+    rt.forEach((r) => { if (r && r.view && r.view.symbol === q.symbol && r.view.setFxLive) r.view.setFxLive(net); });
   }
 
   // Mã nhận giá realtime SSI: cổ phiếu niêm yết (không phải chỉ số, phái sinh, tài sản thế giới).
