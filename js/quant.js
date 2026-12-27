@@ -768,7 +768,12 @@
   //   bands: { mã: biên độ } (bỏ = không xét trần / sàn), settleAfternoon (T+2 về chiều: bán ở phiên sớm nhất khớp giá đóng cửa),
   //   marketMa (chỉ mua mới khi chỉ số trên SMA n phiên), marketExit (chỉ số dưới SMA thì bán hết),
   //   sizing: 'equal' | 'vol' (theo biến động: mỗi lệnh rủi ro riskPct vốn trên 2 × ATR 20 phiên, tối đa positionPct),
-  //   riskPct (mặc định 0,01), atrStop (cắt lỗ khi giá đóng cửa < giá vốn − atrStop × ATR 20 lúc mua; 0 = tắt) }
+  //   riskPct (mặc định 0,01), atrStop (cắt lỗ khi giá đóng cửa < giá vốn − atrStop × ATR 20 lúc mua; 0 = tắt),
+  //   inParts (chia mỗi lệnh mua thành 1–4 phần bằng nhau; mặc định 1), inStep (tỷ lệ: mua phần kế khi giá đóng cửa tăng (> 0) hoặc
+  //     giảm (< 0) từng ấy so với lần mua trước), outAt (tỷ lệ lãi để bán bớt; 0 = tắt), outPct (phần bán mỗi lần, tính trên tổng đã mua),
+  //     outTimes (1–3 lần, lần k khi lãi k × outAt), outEven (đã bán bớt mà giá đóng cửa về giá vốn thì bán hết) }
+  // Mua nhiều lần: giá vốn bình quân; mỗi lần mua tính T+2 riêng, bán hết mà có phần chưa về thì phần đó bán ở phiên sau.
+  // Một vị thế (từ lần mua đầu đến lần bán cuối) là một giao dịch; fills = từng lần khớp { t, side, px, shares, reason? }.
   // Quy tắc: tín hiệu theo giá đóng cửa phiên i, khớp ở giá mở cửa phiên kế tiếp của chính mã đó, lô 100, phí, thuế, T+2;
   // cắt lỗ/chốt lời theo giá đóng cửa. Mở cửa ở trần thì không mua được (bỏ tín hiệu), sàn trắng bên mua thì chưa bán được.
   // Vốn dùng chung: mỗi lệnh mua tối đa positionPct × giá trị danh mục phiên trước, tối đa maxPositions mã cùng lúc;
@@ -796,6 +801,9 @@
     const riskPct = opts.riskPct > 0 ? opts.riskPct : 0.01;
     const atrK = opts.atrStop > 0 ? opts.atrStop : 0;
     const needAtr = volSize || atrK > 0;
+    const inParts = opts.inStep ? Math.max(1, Math.min(4, Math.floor(opts.inParts || 1))) : 1, inStep = +opts.inStep || 0;
+    const outAt = opts.outAt > 0 ? opts.outAt : 0, outPct = Math.min(0.9, Math.max(0.1, opts.outPct || 0.5));
+    const outTimes = Math.max(1, Math.min(3, Math.floor(opts.outTimes || 1))), lot = costs.lotSize || 1;
 
     const syms = data.symbols.filter(function (s) { return Array.isArray(data.bars[s]) && data.bars[s].length > 1; });
     if (!syms.length) throw new QuantError('Không có mã nào đủ dữ liệu để chạy.');
@@ -812,7 +820,9 @@
     if (days.length < 2) throw new QuantError('Khoảng thời gian đã chọn không có đủ phiên giao dịch.');
 
     let cash = capital;
-    const pos = {};            // mã → { index, price, shares, cost, fee, deposit, side: 1, exitReason, peak }
+    // mã → { index, price (bình quân), shares (đang có), bought, cost (tổng tiền mua), got (đã thu về), deposit, side: 1, exitReason, peak, lots, fills }
+    const pos = {};
+    let pendAdd = [], pendPart = {}; // mua thêm phần kế; mã → số cổ phiếu bán bớt
     let pendBuy = [];          // [mã] theo thứ tự ưu tiên
     let pendSell = {};         // mã → lý do
     const last = {};           // mã → giá đóng cửa gần nhất
@@ -833,38 +843,67 @@
       const t = days[d];
 
       // 1) Khớp lệnh ở giá mở cửa: bán trước, rồi mua.
+      // Bán tối đa want cổ phiếu đã về, lô cũ trước. T+2 về tài khoản buổi chiều: phiên sớm nhất chỉ bán được ở phiên chiều → lấy giá đóng cửa.
+      const sellLots = function (s, i, want, reason) {
+        const x = info[s], p = pos[s], bar = x.bars[i];
+        let sold = 0;
+        p.lots.forEach(function (l) {
+          if (want <= 0 || !bt.canSell(l.index, i, costs.settleDays)) return;
+          const n = Math.min(want, l.shares);
+          const raw = afternoon && i - l.index <= costs.settleDays ? bar.close : bar.open;
+          const px = raw * (1 - slip);
+          const dep = p.deposit * n / p.shares;
+          const sp = bt.sellProceeds(px, n, costs, { shares: n, price: p.price, deposit: dep, side: 1 });
+          stats.fees += sp.fee + sp.tax;
+          stats.slippage += (raw - px) * n * costs.unit;
+          cash += sp.net;
+          p.got += sp.net;
+          p.outValue += px * n;
+          p.deposit -= dep;
+          p.shares = n === p.shares ? 0 : +(p.shares - n).toFixed(6);
+          l.shares = +(l.shares - n).toFixed(6);
+          want = +(want - n).toFixed(6);
+          sold += n;
+          const f = p.fills[p.fills.length - 1];
+          if (f.side === 'sell' && f.t === bar.time && f.px === px) f.shares += n;
+          else p.fills.push({ t: bar.time, side: 'sell', px: px, shares: n, reason: reason });
+        });
+        p.lots = p.lots.filter(function (l) { return l.shares > 0; });
+        return sold;
+      };
       Object.keys(pendSell).forEach(function (s) {
         const x = info[s], i = x.map.get(t), p = pos[s];
         if (i == null || !p) return; // mã không giao dịch hôm nay: chờ phiên sau
         if (floorLocked(x.bars, i, x.band)) { stats.floor++; return; } // sàn trắng bên mua: chờ phiên sau
+        sellLots(s, i, p.shares, pendSell[s]);
+        if (p.shares > 0) return; // phần mua thêm chưa về: bán tiếp phiên sau
         const bar = x.bars[i];
-        // T+2 về tài khoản buổi chiều: phiên sớm nhất chỉ bán được ở phiên chiều → lấy giá đóng cửa.
-        const raw = afternoon && i - p.index <= costs.settleDays ? bar.close : bar.open;
-        const px = raw * (1 - slip);
-        const sp = bt.sellProceeds(px, p.shares, costs, p);
-        stats.fees += sp.fee + sp.tax;
-        stats.slippage += (raw - px) * p.shares * costs.unit;
-        cash += sp.net;
         trades.push({
           symbol: s, entryIndex: p.index, entryTime: x.bars[p.index].time, entryPrice: p.price,
-          exitIndex: i, exitTime: bar.time, exitPrice: px, shares: p.shares,
-          cost: p.cost, proceeds: sp.net, pnl: sp.net - p.cost, pnlPct: (sp.net - p.cost) / p.cost,
-          sessions: i - p.index, reason: pendSell[s], open: false,
+          exitIndex: i, exitTime: bar.time, exitPrice: p.fills.length === 2 ? p.fills[1].px : p.outValue / p.bought, shares: p.bought,
+          cost: p.cost, proceeds: p.got, pnl: p.got - p.cost, pnlPct: (p.got - p.cost) / p.cost,
+          sessions: i - p.index, reason: pendSell[s], open: false, fills: p.fills,
         });
         delete pos[s];
         delete pendSell[s];
       });
-      const budget = prevEquity * pct;
-      pendBuy.forEach(function (s) {
-        if (pos[s] || Object.keys(pos).length >= maxPos) return;
-        const x = info[s], i = x.map.get(t);
+      Object.keys(pendPart).forEach(function (s) {
+        const x = info[s], i = x.map.get(t), p = pos[s];
+        if (i == null && p) return;
+        if (p && floorLocked(x.bars, i, x.band)) { stats.floor++; return; }
+        if (p && !p.exitReason && sellLots(s, i, pendPart[s], 'part') > 0) p.outs++;
+        delete pendPart[s];
+      });
+      const budget = prevEquity * pct / inParts;
+      const buy = function (s) {
+        const x = info[s], i = x.map.get(t), p = pos[s];
         if (i == null) return; // không giao dịch phiên này → bỏ tín hiệu
         if (atCeiling(x.bars, i, x.band)) { stats.ceiling++; return; } // mở cửa ở trần: coi như không mua được
         const bar = x.bars[i];
         const px = bar.open * (1 + slip);
         let alloc = Math.min(cash, budget);
         const a = x.atr ? x.atr[i - 1] : null; // ATR đến phiên tín hiệu (không dùng phiên khớp)
-        if (volSize && a > 0) alloc = Math.min(alloc, prevEquity * riskPct / (2 * a / px));
+        if (volSize && a > 0) alloc = Math.min(alloc, prevEquity * riskPct / inParts / (2 * a / px));
         if (part) {
           const cap = avgValue(x.bars, i - 1, 20) * part;
           if (cap < alloc) { alloc = cap; stats.liquidity++; }
@@ -875,9 +914,26 @@
         stats.fees += bc.fee;
         stats.slippage += (px - bar.open) * shares * costs.unit;
         cash -= bc.total;
-        pos[s] = { index: i, price: px, shares: shares, cost: bc.total, fee: bc.fee, deposit: bc.deposit, side: 1, exitReason: null, peak: px,
-          stopPx: atrK && a > 0 ? px - atrK * a : 0 };
-      });
+        const fill = { t: bar.time, side: 'buy', px: px, shares: shares };
+        if (!p) {
+          pos[s] = { index: i, price: px, shares: shares, bought: shares, cost: bc.total, got: 0, outValue: 0, deposit: bc.deposit, side: 1, exitReason: null, peak: px,
+            stopPx: atrK && a > 0 ? px - atrK * a : 0, lots: [{ index: i, shares: shares }], buys: 1, outs: 0, lastBuy: px, fills: [fill] };
+          return;
+        }
+        p.price = (p.price * p.shares + px * shares) / (p.shares + shares);
+        p.shares += shares;
+        p.bought += shares;
+        p.cost += bc.total;
+        p.deposit += bc.deposit;
+        p.lots.push({ index: i, shares: shares });
+        p.buys++;
+        p.lastBuy = px;
+        if (atrK && a > 0) p.stopPx = p.price - atrK * a;
+        p.fills.push(fill);
+      };
+      pendAdd.forEach(function (s) { if (pos[s] && !pos[s].exitReason) buy(s); });
+      pendAdd = [];
+      pendBuy.forEach(function (s) { if (!pos[s] && Object.keys(pos).length < maxPos) buy(s); });
       pendBuy = [];
 
       // 2) Định giá cuối phiên.
@@ -906,7 +962,16 @@
             else if (tp && bar.close >= p.price * (1 + tp)) p.exitReason = 'take';
             else if (x.sig.exit[i]) p.exitReason = data.scores ? 'score' : 'signal';
             else if (mExit && !mUp) p.exitReason = 'market';
+            else if (opts.outEven && p.outs && bar.close <= p.price) p.exitReason = 'even';
           }
+          if (!p.exitReason) {
+            if (outAt && p.outs < outTimes && !pendPart[s] && bar.close >= p.price * (1 + outAt * (p.outs + 1))) {
+              const want = Math.min(Math.floor(p.bought * outPct / lot + 1e-9) * lot, p.shares - lot);
+              const ready = p.lots.reduce(function (n, l) { return n + (bt.canSell(l.index, i + 1, costs.settleDays) ? l.shares : 0); }, 0);
+              if (want > 0 && ready >= want) pendPart[s] = want;
+            }
+            if (p.buys < inParts && !p.outs && !pendPart[s] && mUp && (inStep > 0 ? bar.close >= p.lastBuy * (1 + inStep) : bar.close <= p.lastBuy * (1 + inStep))) pendAdd.push(s);
+          } else delete pendPart[s];
           if (p.exitReason && bt.canSell(p.index, i + 1, costs.settleDays)) pendSell[s] = p.exitReason;
         } else if (x.sig.entry[i] && !x.sig.exit[i]) {
           if (minValue && avgValue(x.bars, i, 20) < minValue) return;
@@ -926,14 +991,14 @@
       const li = x.bars.length - 1;
       let ei = li;
       while (ei > 0 && x.bars[ei].time > lastT) ei--;
-      const v = Math.round(bt.markValue(p, x.bars[ei].close, costs));
+      const v = Math.round(bt.markValue(p, x.bars[ei].close, costs)) + p.got;
       trades.push({
         symbol: s, entryIndex: p.index, entryTime: x.bars[p.index].time, entryPrice: p.price,
         exitIndex: ei, exitTime: x.bars[ei].time, exitPrice: x.bars[ei].close, shares: p.shares,
         cost: p.cost, proceeds: v, pnl: v - p.cost, pnlPct: (v - p.cost) / p.cost, sessions: ei - p.index,
-        reason: 'open', open: true,
+        reason: 'open', open: true, fills: p.fills, next: pendPart[s] ? 'part' : pendAdd.indexOf(s) >= 0 ? 'add' : null,
         // Mức bán bảo vệ hiện tại (giá đóng cửa dưới mức này thì bán): cao nhất trong cắt lỗ %, cắt lỗ ATR, cắt lỗ động.
-        stop: Math.max(sl ? p.price * (1 - sl) : 0, p.stopPx || 0, trail ? p.peak * (1 - trail) : 0) || null,
+        stop: Math.max(sl ? p.price * (1 - sl) : 0, p.stopPx || 0, trail ? p.peak * (1 - trail) : 0, opts.outEven && p.outs ? p.price : 0) || null,
         target: tp ? p.price * (1 + tp) : null,
         pendingExit: p.exitReason || null,
       });
@@ -942,7 +1007,7 @@
 
     return {
       equity: equity, trades: trades, cash: cash, capital: capital,
-      pending: { buy: pendBuy.slice(), sell: Object.keys(pendSell) },
+      pending: { buy: pendBuy.slice(), sell: Object.keys(pendSell), add: pendAdd.slice(), part: Object.keys(pendPart) },
       symbols: syms, lookback: sf ? sf.lookback : 0, stats: stats,
       marketUp: trend ? trendAt(trend, trendTimes, lastT) : null,
     };
@@ -1735,6 +1800,18 @@
     const ak = raw.atrStop == null || raw.atrStop === '' ? 0 : Number(raw.atrStop);
     if (!isFinite(ak) || ak < 0 || ak > 10) throw new QuantError('Cắt lỗ theo ATR phải từ 0 đến 10 lần.');
     out.atrStop = ak;
+    // Mua bán từng phần: để mặc định thì mua một lần, bán một lần.
+    const ip = Math.round(Number(raw.inParts));
+    out.inParts = ip >= 2 && ip <= 4 ? ip : 1;
+    const is = raw.inStep == null || raw.inStep === '' ? 5 : Number(raw.inStep);
+    if (out.inParts > 1 && !(isFinite(is) && Math.abs(is) >= 0.5 && Math.abs(is) <= 50)) throw new QuantError('Mua phần kế khi giá đổi từ 0,5 đến 50% (số âm: khi giá giảm).');
+    out.inStep = out.inParts > 1 ? is : 0;
+    if (out.inStep < 0 && out.stopLoss && -out.inStep >= out.stopLoss) throw new QuantError('Mua thêm khi giảm ' + -out.inStep + '% nhưng cắt lỗ ' + out.stopLoss + '%: chưa kịp mua thêm đã cắt lỗ. Giảm bước mua thêm hoặc nới cắt lỗ.');
+    out.outAt = pct(raw.outAt, 'Bán bớt khi lãi', 1000);
+    const op = Number(raw.outPct), ot = Math.round(Number(raw.outTimes));
+    out.outPct = out.outAt ? (op >= 10 && op <= 90 ? op : 50) : 0;
+    out.outTimes = out.outAt ? (ot >= 1 && ot <= 3 ? ot : 1) : 0;
+    out.outEven = !!(out.outAt && raw.outEven && raw.outEven !== '0');
     out.period = PERIODS.indexOf(Number(raw.period)) >= 0 ? Number(raw.period) : 3;
     const mv = Number(raw.minValue);
     out.minValue = mv >= 0 && mv <= 1000 ? mv : 5;
@@ -1748,6 +1825,8 @@
     if (cfg.trailStop) risk.push('cắt lỗ động ' + cfg.trailStop + '%');
     if (cfg.atrStop) risk.push('cắt lỗ ' + cfg.atrStop + ' ATR');
     if (cfg.sizing === 'vol') risk.push('chia vốn theo biến động');
+    if (cfg.inParts > 1) risk.push('mua ' + cfg.inParts + ' phần, phần kế khi giá ' + (cfg.inStep > 0 ? 'tăng ' : 'giảm ') + Math.abs(cfg.inStep) + '%');
+    if (cfg.outAt) risk.push('bán bớt ' + cfg.outPct + '% khi lãi ' + cfg.outAt + '%' + (cfg.outTimes > 1 ? ' (tối đa ' + cfg.outTimes + ' lần)' : '') + (cfg.outEven ? ', về giá vốn thì bán hết' : ''));
     if (cfg.marketMa) risk.push('chỉ mua khi chỉ số trên MA' + cfg.marketMa + (cfg.marketExit ? ', bán hết khi thủng' : ''));
     const tail = risk.length ? ' Quản lý rủi ro: ' + risk.join(', ') + '.' : '';
     if (cfg.mode === 'rules') return 'Mua: ' + describeSide(cfg.rules.entry) + '. Bán: ' + describeSide(cfg.rules.exit) + '.' + tail;
