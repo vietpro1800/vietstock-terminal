@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<!-- Chơi thử Dựng Nước không cần đăng nhập, không ghi gì lên máy chủ. ?auto=1 vào trận luôn (&seed=, &type=, &age=, &start=, &z=), &watch=1 xem máy đấu máy, &ff=600 chạy trước 600 nhịp, &dbg=1 hiện tốc độ. -->
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover"><title>Dựng Nước, bản thử</title><base href="../">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap"><link rel="stylesheet" href="css/dn.css"></head>
+<body style="margin:0;background:#000"><div id="g"></div>
+<script>window.addEventListener('error', function (e) { var d = document.createElement('pre'); d.id = 'err'; d.style.cssText = 'position:fixed;z-index:99;left:0;top:60px;background:#600;color:#fff;font:12px monospace;padding:6px;max-width:95vw;white-space:pre-wrap'; d.textContent = 'LỖI ' + e.message + ' ' + (e.filename || '').split('/').pop() + ':' + e.lineno; document.body.appendChild(d); });</script>
+<script>
+(function () {
+  var F = ['dn-data', 'dn-map', 'dn-path', 'dn-sim', 'dn-ai', 'dn-art', 'dn-models', 'dn-view', 'dn-sound', 'dn-ui'], v = Date.now(), i = 0, q = new URLSearchParams(location.search);
+  function next() { if (i < F.length) { var s = document.createElement('script'); s.src = 'js/' + F[i++] + '.js?t=' + v; s.onload = next; document.head.appendChild(s); return; } go(); }
+  function go() {
+    var g = document.getElementById('g'), DN = window.DN; if (!q.get('auto')) { DN.start(g); return; }
+    var o = DN.loadOpt(); o.type = q.get('type') || 'plain'; o.age = Number(q.get('age') || 1); o.start = q.get('start') || 'std'; o.size = q.get('size') || 'S'; o.relics = 1; o.wonder = 1; o.foes = [{ civ: '', ai: Number(q.get('ai') || 3), team: 2 }];
+    var w = DN.newGame(o, Number(q.get('seed') || 7)); w.brain = DN.ai.think; if (q.get('watch')) { w.pl[1].ai = 4; } var n = Number(q.get('ff') || 0); for (var k = 0; k < n; k++) DN.sim.step(w, []);
+    var G = DN.play(g, w, 1, { speed: Number(q.get('speed') || 1.5), watch: q.get('watch'), debug: q.get('dbg') }); if (G && q.get('z')) G.view.cam.z = Number(q.get('z')); if (G && q.get('at')) { var a = q.get('at').split(','); G.view.center(Number(a[0]), Number(a[1])); }
+  }
+  next();
+})();
+</script></body></html>
