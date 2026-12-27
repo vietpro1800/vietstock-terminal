@@ -34,6 +34,23 @@ VST.chartStudies = (function () {
   const len = (def, label) => num('len', label || 'Độ dài', def, 1, 500);
   const src = () => pick('src', 'Nguồn giá', 'close', SOURCES);
   const line = (key, title, color, o) => Object.assign({ key: key, title: title, color: color, type: 'line', width: 1 }, o);
+  // Chỉ số để so (chỉ báo RS, Tương quan): 'auto' = VN-Index cho cổ phiếu VN, SPY cho cổ phiếu Mỹ, Bitcoin cho coin (opts.benchOf).
+  const BENCHES = [
+    { value: 'auto', label: 'Tự chọn theo thị trường' }, { value: 'VNINDEX', label: 'VN-Index' }, { value: 'VN30', label: 'VN30' },
+    { value: 'HNX', label: 'HNX-Index' }, { value: 'UPCOM', label: 'UPCoM' }, { value: 'SPY', label: 'SPY (Mỹ)' }, { value: 'BTCUSD', label: 'Bitcoin' },
+  ];
+  // SMA bỏ qua chỗ trống đầu chuỗi (chưa có số): tính từ nến đầu có số.
+  function smaGaps(a, L) {
+    const out = nulls(a.length);
+    let sum = 0, k = 0;
+    for (let i = 0; i < a.length; i++) {
+      if (a[i] == null) { sum = 0; k = 0; continue; }
+      sum += a[i]; k++;
+      if (k > L) sum -= a[i - L];
+      if (k >= L) out[i] = sum / L;
+    }
+    return out;
+  }
   const bar = (key, title, color, down) => ({ key: key, title: title, color: color, down: down || DOWN, type: 'bar' });
 
   // Dữ liệu nến → các mảng cột.
@@ -839,6 +856,47 @@ VST.chartStudies = (function () {
       },
     },
     {
+      // Sức mạnh giá so với chỉ số (đường RS kiểu IBD / "Relative Strength" của TradingView): đóng cửa mã ÷ đóng cửa chỉ số, quy về 100 ở nến
+      // đầu có số. Số chỉ số do ChartView tải (opts.getBars, ext: 'bench'), khớp theo ngày (khung ngày trở lên) hoặc đúng thời điểm.
+      id: 'rs', name: 'Sức mạnh giá so với chỉ số (đường RS)', short: 'RS', cat: 'osc', ext: 'bench',
+      desc: 'relative strength rs line suc manh tuong doi so voi vnindex chi so thi truong manh hon yeu hon',
+      params: [pick('bench', 'So với', 'auto', BENCHES), num('ma', 'MA của RS (0 = tắt)', 50, 0, 500)],
+      plots: [line('rs', 'RS', '#2962ff'), line('ma', 'MA', '#ff6d00')], levels: [100],
+      calc: (c, p) => {
+        const bx = c.__fx || [], n = c.close.length, rs = nulls(n);
+        let base = null;
+        for (let i = 0; i < n; i++) {
+          const b = bx[i], v = c.close[i];
+          if (b == null || !(b > 0) || !(v > 0)) continue;
+          const r = v / b; if (base == null) base = r;
+          rs[i] = r / base * 100;
+        }
+        return { rs: rs, ma: p.ma > 0 ? smaGaps(rs, p.ma) : nulls(n) };
+      },
+    },
+    {
+      // Hệ số tương quan Pearson giữa giá mã và chỉ số trong `len` nến (như "Correlation Coefficient" của TradingView): +1 đi cùng, −1 ngược.
+      id: 'corr', name: 'Hệ số tương quan với chỉ số', short: 'Tương quan', cat: 'osc', ext: 'bench',
+      desc: 'correlation coefficient he so tuong quan pearson so voi vnindex',
+      params: [pick('bench', 'So với', 'auto', BENCHES), len(20)],
+      plots: [line('v', 'Tương quan', '#26a69a')], levels: [-1, 0, 1],
+      calc: (c, p) => {
+        const bx = c.__fx || [], n = c.close.length, out = nulls(n), L = Math.max(2, p.len);
+        for (let i = L - 1; i < n; i++) {
+          let sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0, k = 0;
+          for (let j = i - L + 1; j <= i; j++) {
+            const x = c.close[j], y = bx[j];
+            if (y == null || !isFinite(y) || !isFinite(x)) { k = -1; break; }
+            sx += x; sy += y; sxx += x * x; syy += y * y; sxy += x * y; k++;
+          }
+          if (k !== L) continue;
+          const vx = sxx - sx * sx / L, vy = syy - sy * sy / L;
+          if (vx > 0 && vy > 0) out[i] = Math.max(-1, Math.min(1, (sxy - sx * sy / L) / Math.sqrt(vx * vy)));
+        }
+        return { v: out };
+      },
+    },
+    {
       id: 'adl', name: 'Tích lũy / Phân phối (A/D)', short: 'A/D', cat: 'volume', series: 'volume', desc: 'accumulation distribution',
       params: [], plots: [line('v', 'A/D', '#999999')],
       calc: (c) => ({ v: I().adl(c.high, c.low, c.close, c.volume) }),
@@ -1585,6 +1643,7 @@ VST.chartStudies = (function () {
       if (v == null) return; // tham số mới thêm, instance cũ chưa có
       if (x.options) {
         if (x.key === 'src' && v === 'close') return;
+        if (x.key === 'bench') return; // chỉ số để so: ChartView ghi tên chỉ số thật vào cuối nhãn
         if (x.hideDef && v === x.def) return; // lựa chọn mặc định không ghi vào tên (BB: kiểu đường giữa SMA)
         const o = x.options.find((o) => o.value === v);
         parts.push(o ? o.label : String(v));
@@ -1609,7 +1668,7 @@ VST.chartStudies = (function () {
     if (hit && hit.sig === sig) return hit.r;
     const c = columns(list);
     if (ext && hasSource(s)) c.__ext = list.map((_, i) => (ext[i] == null || !isFinite(ext[i]) ? null : +ext[i]));
-    if (ext && s.ext === 'foreign') c.__fx = list.map((_, i) => (ext[i] == null || !isFinite(ext[i]) ? null : +ext[i]));
+    if (ext && s.ext) c.__fx = list.map((_, i) => (ext[i] == null || !isFinite(ext[i]) ? null : +ext[i]));
     const r = s.calc(c, p) || {};
     if (ext) return r;
     if (s.shapes) CACHE[key] = { sig: sig, r: r };
