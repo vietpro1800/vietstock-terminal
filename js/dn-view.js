@@ -32,11 +32,17 @@ void main(){vec2 s=vec2(v.x,-v.y)*res*.5/zoom+cam;vec2 p=vec2(s.x/64.+s.y/32.,s.
   function View(canvas, w, me, opt) {
     opt = opt || {}; this.cv = canvas; this.w = w; this.me = me; this.cam = { x: 0, y: 0, z: 1 }; this.sel = new Set(); this.pos = new Map(); this.fx = []; this.seen = new Map(); this.ghost = null; this.box = null; this.marks = []; this.t0 = performance.now(); this.stepAt = 0; this.stepMs = 100; this.fogA = null; this.full = !!opt.full;
     this.dpr = Math.min(2, root.devicePixelRatio || 1); this.q = opt.q || (this.dpr > 1.6 ? 1.7 : this.dpr > 1.1 ? 1.4 : 1.2);
-    const gl = this.gl = canvas.getContext('webgl', { alpha: false, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!opt.keep }) || canvas.getContext('experimental-webgl'); if (!gl) throw new Error('Trình duyệt này không vẽ được WebGL.');
+    const gl = this.gl = canvas.getContext('webgl', { alpha: false, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!opt.keep }) || canvas.getContext('experimental-webgl'); 
+    if (!gl) { this.c2 = canvas.getContext('2d'); if (!this.c2) throw new Error('Trình duyệt này không vẽ được trò chơi.'); this.dpr = 1; this.q = 1.2; this.init2(); this.sync(); this.resize(); return; }
     this.lost = false; canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; }); canvas.addEventListener('webglcontextrestored', () => { this.init(); this.lost = false; });
     this.init(); this.sync(); this.resize();
   }
   const V = View.prototype;
+  function noise() {
+    const nz = new Uint8Array(256 * 256 * 3); const nv = (x, y, c, s) => { const g = 256 / c, X0 = Math.floor(x / c), Y0 = Math.floor(y / c), fx = x / c - X0, fy = y / c - Y0, h = (a, b) => A.h2((a % g) + s * 97, (b % g) + s * 31), sm = (t) => t * t * (3 - 2 * t), u = sm(fx), v = sm(fy); return (h(X0, Y0) * (1 - u) + h(X0 + 1, Y0) * u) * (1 - v) + (h(X0, Y0 + 1) * (1 - u) + h(X0 + 1, Y0 + 1) * u) * v; };
+    for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) for (let c = 0; c < 3; c++) nz[(y * 256 + x) * 3 + c] = 255 * (nv(x, y, 32, c + 1) * 0.5 + nv(x, y, 16, c + 5) * 0.25 + nv(x, y, 8, c + 9) * 0.15 + nv(x, y, 4, c + 13) * 0.1);
+    return nz;
+  }
   V.init = function () {
     const gl = this.gl, sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(o)); return o; }, pr = (a, b) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, a)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, b)); gl.linkProgram(p); return p; };
     this.pt = pr(VS_T, FS_T); this.ps = pr(VS_S, FS_S); const U = (p, l) => { const o = {}; l.forEach((n) => { o[n] = gl.getUniformLocation(p, n); }); return o; };
@@ -48,8 +54,7 @@ void main(){vec2 s=vec2(v.x,-v.y)*res*.5/zoom+cam;vec2 p=vec2(s.x/64.+s.y/32.,s.
     const N = this.w.N, tex = (u, f) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, t); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, f); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t; };
     this.mkTex = tex; this.tTerr = tex(8 % this.units(), gl.NEAREST); const td = new Uint8Array(N * N); for (let i = 0; i < td.length; i++) td[i] = this.w.terr[i] * 30; gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, N, N, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, td);
     this.tFog = tex(0, gl.LINEAR); this.fogB = new Uint8Array(N * N); gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, N, N, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, this.fogB); this.fogA = null;
-    const nz = new Uint8Array(256 * 256 * 3); const nv = (x, y, c, s) => { const g = 256 / c, X0 = Math.floor(x / c), Y0 = Math.floor(y / c), fx = x / c - X0, fy = y / c - Y0, h = (a, b) => A.h2((a % g) + s * 97, (b % g) + s * 31), sm = (t) => t * t * (3 - 2 * t), u = sm(fx), v = sm(fy); return (h(X0, Y0) * (1 - u) + h(X0 + 1, Y0) * u) * (1 - v) + (h(X0, Y0 + 1) * (1 - u) + h(X0 + 1, Y0 + 1) * u) * v; };
-    for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) for (let c = 0; c < 3; c++) nz[(y * 256 + x) * 3 + c] = 255 * (nv(x, y, 32, c + 1) * 0.5 + nv(x, y, 16, c + 5) * 0.25 + nv(x, y, 8, c + 9) * 0.15 + nv(x, y, 4, c + 13) * 0.1);
+    const nz = noise();
     this.tNoi = tex(0, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, 256, 256, 0, gl.RGB, gl.UNSIGNED_BYTE, nz);
     this.atl = []; this.spr = new Map(); this.want = new Map(); this.newAtlas(); this.basics();
   };
@@ -62,6 +67,7 @@ void main(){vec2 s=vec2(v.x,-v.y)*res*.5/zoom+cam;vec2 p=vec2(s.x/64.+s.y/32.,s.
     const r = [i, a.x + 1, a.y + 1]; a.x += w; if (h > a.h) a.h = h; return r;
   };
   V.add = function (key, im, q) {
+    if (this.c2) { const c = document.createElement('canvas'); c.width = im.w; c.height = im.h; c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(im.d.buffer, im.d.byteOffset, im.w * im.h * 4), im.w, im.h), 0, 0); const s = { cv: c, w: im.w / q, h: im.h / q, ox: im.ox / q, oy: im.oy / q, u0: 0, v0: 0, u1: 1, v1: 1, flat: key[0] === '_' }; this.spr.set(key, s); return s; }
     const p = this.alloc(im.w, im.h), gl = this.gl; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.atl[p[0]].t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 0); gl.texSubImage2D(gl.TEXTURE_2D, 0, p[1], p[2], im.w, im.h, gl.RGBA, gl.UNSIGNED_BYTE, im.d instanceof Uint8Array ? im.d : new Uint8Array(im.d.buffer));
     const s = { a: p[0], u0: p[1] / AT, v0: p[2] / AT, u1: (p[1] + im.w) / AT, v1: (p[2] + im.h) / AT, w: im.w / q, h: im.h / q, ox: im.ox / q, oy: im.oy / q }; this.spr.set(key, s); return s;
   };
@@ -112,11 +118,11 @@ void main(){vec2 s=vec2(v.x,-v.y)*res*.5/zoom+cam;vec2 p=vec2(s.x/64.+s.y/32.,s.
   V.mark = function (x, y, c) { this.marks.push({ x: x, y: y, c: A.hex(c || '#7dff7a'), t0: performance.now() }); };
 
   // ---------- Hàng đợi vẽ ----------
-  V.quad = function (s, x, y, w, h, c, a, u0, v0, u1, v1) { if (this.n >= this.MAX) this.flush(); const F = this.va, B = this.vc, o = this.n * 24; const X4 = [x, x + w, x + w, x], Y4 = [y, y, y + h, y + h], Ux = [u0, u1, u1, u0], Vy = [v0, v0, v1, v1]; const r = c ? c[0] : 255, g = c ? c[1] : 255, b = c ? c[2] : 255, l = a == null ? 255 : a * 255; for (let i = 0; i < 4; i++) { const q = o + i * 6, z = q * 4 + 16; F[q] = X4[i]; F[q + 1] = Y4[i]; F[q + 2] = Ux[i]; F[q + 3] = Vy[i]; B[z] = r; B[z + 1] = g; B[z + 2] = b; B[z + 3] = l; F[q + 5] = s.a; } this.n++; };
+  V.quad = function (s, x, y, w, h, c, a, u0, v0, u1, v1) { if (this.c2) { this.quad2(s, x, y, w, h, c, a); return; } if (this.n >= this.MAX) this.flush(); const F = this.va, B = this.vc, o = this.n * 24; const X4 = [x, x + w, x + w, x], Y4 = [y, y, y + h, y + h], Ux = [u0, u1, u1, u0], Vy = [v0, v0, v1, v1]; const r = c ? c[0] : 255, g = c ? c[1] : 255, b = c ? c[2] : 255, l = a == null ? 255 : a * 255; for (let i = 0; i < 4; i++) { const q = o + i * 6, z = q * 4 + 16; F[q] = X4[i]; F[q + 1] = Y4[i]; F[q + 2] = Ux[i]; F[q + 3] = Vy[i]; B[z] = r; B[z + 1] = g; B[z + 2] = b; B[z + 3] = l; F[q + 5] = s.a; } this.n++; };
   // Vẽ ảnh s, gốc ở (x, y) ô, cao z.
   V.put = function (s, x, y, z, c, a, k) { const Z = this.cam.z * this.dpr, m = k || 1, sx = ((x - y) * HW - this.cam.x) * Z + this.W / 2, sy = ((x + y) * HH - (z || 0) * A.ZH - this.cam.y) * Z + this.H / 2; this.quad(s, sx - s.ox * Z * m, sy - s.oy * Z * m, s.w * Z * m, s.h * Z * m, c, a, s.u0, s.v0, s.u1, s.v1); };
   V.rect = function (x, y, w, h, c, a) { const s = this.white; this.quad(s, x, y, w, h, c, a, s.u0, s.v0, s.u0, s.v0); };
-  V.line = function (x0, y0, x1, y1, r, c, a) { if (this.n >= this.MAX) this.flush(); const dx = x1 - x0, dy = y1 - y0, l = Math.sqrt(dx * dx + dy * dy) || 1, nx = -dy / l * r, ny = dx / l * r, s = this.white, F = this.va, B = this.vc, o = this.n * 24, X4 = [x0 + nx, x1 + nx, x1 - nx, x0 - nx], Y4 = [y0 + ny, y1 + ny, y1 - ny, y0 - ny]; for (let i = 0; i < 4; i++) { const q = o + i * 6, z = q * 4 + 16; F[q] = X4[i]; F[q + 1] = Y4[i]; F[q + 2] = s.u0; F[q + 3] = s.v0; B[z] = c[0]; B[z + 1] = c[1]; B[z + 2] = c[2]; B[z + 3] = (a == null ? 1 : a) * 255; F[q + 5] = s.a; } this.n++; };
+  V.line = function (x0, y0, x1, y1, r, c, a) { if (this.c2) { const g = this.c2; g.globalAlpha = a == null ? 1 : a; g.strokeStyle = 'rgb(' + c + ')'; g.lineWidth = r * 2; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); g.globalAlpha = 1; return; } if (this.n >= this.MAX) this.flush(); const dx = x1 - x0, dy = y1 - y0, l = Math.sqrt(dx * dx + dy * dy) || 1, nx = -dy / l * r, ny = dx / l * r, s = this.white, F = this.va, B = this.vc, o = this.n * 24, X4 = [x0 + nx, x1 + nx, x1 - nx, x0 - nx], Y4 = [y0 + ny, y1 + ny, y1 - ny, y0 - ny]; for (let i = 0; i < 4; i++) { const q = o + i * 6, z = q * 4 + 16; F[q] = X4[i]; F[q + 1] = Y4[i]; F[q + 2] = s.u0; F[q + 3] = s.v0; B[z] = c[0]; B[z + 1] = c[1]; B[z + 2] = c[2]; B[z + 3] = (a == null ? 1 : a) * 255; F[q + 5] = s.a; } this.n++; };
   V.flush = function () {
     if (!this.n) return; const gl = this.gl; gl.useProgram(this.ps); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.uniform2f(this.us.res, this.W, this.H); for (let i = 0; i < 8; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, this.atl[Math.min(i, this.atl.length - 1)].t); gl.uniform1i(this.us['s' + i], i); }
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.va.subarray(0, this.n * 24)); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ib); const a = this.aS; a.forEach((q) => gl.enableVertexAttribArray(q)); gl.vertexAttribPointer(a[0], 2, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(a[1], 2, gl.FLOAT, false, 24, 8); gl.vertexAttribPointer(a[2], 4, gl.UNSIGNED_BYTE, true, 24, 16); gl.vertexAttribPointer(a[3], 1, gl.FLOAT, false, 24, 20); gl.drawElements(gl.TRIANGLES, this.n * 6, gl.UNSIGNED_SHORT, 0); a.forEach((q) => gl.disableVertexAttribArray(q)); this.n = 0;
@@ -140,11 +146,15 @@ void main(){vec2 s=vec2(v.x,-v.y)*res*.5/zoom+cam;vec2 p=vec2(s.x/64.+s.y/32.,s.
 
   // ---------- Một khung hình ----------
   V.draw = function (now) {
-    if (this.lost) return; const gl = this.gl, w = this.w, N = w.N, me = this.me, Z = this.cam.z * this.dpr; this.resize(); this.n = 0; gl.viewport(0, 0, this.W, this.H); const al = Math.max(0, Math.min(1, (now - this.stepAt) / this.stepMs)); this.al = al;
+    if (this.lost) return; if (this.c2) { this.draw2(now); return; } const gl = this.gl, w = this.w, N = w.N, me = this.me, Z = this.cam.z * this.dpr; this.resize(); this.n = 0; gl.viewport(0, 0, this.W, this.H); const al = Math.max(0, Math.min(1, (now - this.stepAt) / this.stepMs)); this.al = al;
     this.fog(now);
     gl.disable(gl.BLEND); gl.useProgram(this.pt); const u = this.ut; gl.uniform2f(u.res, this.W, this.H); gl.uniform2f(u.cam, this.cam.x, this.cam.y); gl.uniform1f(u.zoom, Z); gl.uniform1f(u.N, N); gl.uniform1f(u.time, (now - this.t0) / 1000 % 1000);
     [['terr', this.tTerr], ['fog', this.tFog], ['noi', this.tNoi]].forEach((q, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, q[1]); gl.uniform1i(u[q[0]], i); }); gl.bindBuffer(gl.ARRAY_BUFFER, this.bq); gl.enableVertexAttribArray(this.aT); gl.vertexAttribPointer(this.aT, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.disableVertexAttribArray(this.aT);
 
+    this.scene(now, al);
+  };
+  V.scene = function (now, al) {
+    const w = this.w, N = w.N, me = this.me, Z = this.cam.z * this.dpr;
     // vùng nhìn thấy, tính bằng u = x - y, v = x + y
     const hw = this.W / 2 / Z, hh = this.H / 2 / Z, u0 = Math.floor((this.cam.x - hw) / HW) - 3, u1 = Math.ceil((this.cam.x + hw) / HW) + 3, v0 = Math.floor((this.cam.y - hh) / HH) - 3, v1 = Math.ceil((this.cam.y + hh) / HH) + 7;
     const inV = (x, y, m) => { const a = x - y, b = x + y; return a > u0 - (m || 0) && a < u1 + (m || 0) && b > v0 - (m || 0) && b < v1 + (m || 0); };
@@ -163,14 +173,14 @@ void main(){vec2 s=vec2(v.x,-v.y)*res*.5/zoom+cam;vec2 p=vec2(s.x/64.+s.y/32.,s.
     const ring = this.spr.get('_ring'); for (const id of this.sel) { const e = E[id]; if (!e) continue; if (e.k === 'u') { const s = this.shown.find((q) => q[0] === e); if (s) { const r = D.U[e.t].r / S * 1.25 * 45 / 32; this.flatRing(ring, s[1], s[2], r, e.p === me ? [255, 255, 255] : [255, 120, 100]); } } else if (e.k === 'b') this.outline(e.x, e.y, e.sz, e.p === me ? [255, 255, 255] : [255, 120, 100], 0.9); else if (e.k === 'r') this.flatRing(ring, e.x + 0.5, e.y + 0.5, 0.65, [255, 240, 140]); }
     for (const m of this.marks) { const t = (now - m.t0) / 500; if (t < 1) this.flatRing(ring, m.x, m.y, 0.75 * (1 - t) + 0.1, m.c, 1 - t * 0.5); } this.marks = this.marks.filter((m) => now - m.t0 < 500);
     for (const q of L) this.item(q, now, lit, al);
-    this.shots(now, al); this.puffs(now, inV); this.overlays(now); this.flush(); this.build(this.want.size > 60 ? 12 : 7);
+    this.shots(now, al); this.puffs(now, inV); if (this.c2) this.shade2(); this.overlays(now); this.flush(); this.build(this.want.size > 60 ? 12 : 7);
   };
   V.flatRing = function (s, x, y, r, c, a) { const Z = this.cam.z * this.dpr, sx = ((x - y) * HW - this.cam.x) * Z + this.W / 2, sy = ((x + y) * HH - this.cam.y) * Z + this.H / 2, w = r * HW * Z, h = r * HH * Z; this.quad(s, sx - w, sy - h, w * 2, h * 2, c, a == null ? 1 : a, s.u0, s.v0, s.u1, s.v1); };
   V.outline = function (x, y, sz, c, a) { const P = [[x, y], [x + sz, y], [x + sz, y + sz], [x, y + sz]].map((p) => this.toScreen(p[0], p[1])), r = Math.max(1, this.dpr * 0.8); for (let i = 0; i < 4; i++) { const q = P[(i + 1) % 4]; this.line(P[i][0], P[i][1], q[0], q[1], r, c, a); } };
   V.fog = function (now) {
     const w = this.w, N = w.N, pl = w.pl[this.me], B = this.fogB; if (!this.fogA) { this.fogA = new Uint8Array(N * N); this.fogDirty = true; this.fogMove = true; B.fill(0); }
     if (this.fogDirty) { this.fogDirty = false; const T = this.fogA, al = []; w.pl.forEach((p, i) => { if (i && i !== this.me && p.team === pl.team && X.v(pl, 'sharev')) al.push(p); }); for (let i = 0; i < T.length; i++) { let v = this.full ? 255 : pl.vis[i] ? 255 : pl.exp[i] ? 116 : 0; if (v < 255 && al.length) for (const p of al) if (p.vis[i]) { v = 255; break; } T[i] = v; } this.fogMove = true; }
-    if (!this.fogMove) return; let m = false; const T = this.fogA, dt = Math.min(60, now - (this.fogAt || now)), k = this.fogAt ? Math.max(6, dt * 0.6) : 999; this.fogAt = now; for (let i = 0; i < T.length; i++) { const d = T[i] - B[i]; if (d) { if (Math.abs(d) <= k) B[i] = T[i]; else { B[i] += d > 0 ? k : -k; m = true; } } } this.fogMove = m; const gl = this.gl; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tFog); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, N, N, gl.LUMINANCE, gl.UNSIGNED_BYTE, B);
+    if (!this.fogMove) return; let m = false; const T = this.fogA, dt = Math.min(60, now - (this.fogAt || now)), k = this.fogAt ? Math.max(6, dt * 0.6) : 999; this.fogAt = now; for (let i = 0; i < T.length; i++) { const d = T[i] - B[i]; if (d) { if (Math.abs(d) <= k) B[i] = T[i]; else { B[i] += d > 0 ? k : -k; m = true; } } } this.fogMove = m; if (this.c2) return; const gl = this.gl; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tFog); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, N, N, gl.LUMINANCE, gl.UNSIGNED_BYTE, B);
   };
   V.item = function (it, now, lit, al) {
     const w = this.w, e = it[2], N = w.N, q = this.q; void al;
@@ -212,6 +222,24 @@ void main(){vec2 s=vec2(v.x,-v.y)*res*.5/zoom+cam;vec2 p=vec2(s.x/64.+s.y/32.,s.
   };
   // Bóng công trình đang chọn chỗ đặt: { b, tiles: [[x, y, ok]] }.
   V.drawGhost = function () { const g = this.ghost, w = this.w, c = color(w, this.me), age = w.pl[this.me].age; for (const t of g.tiles) { this.outline(t[0], t[1], D.B[g.b].sz, t[2] ? [120, 255, 120] : [255, 80, 60], 1); const s = this.bldSprite({ i: 0, t: g.b, p: this.me, x: t[0], y: t[1], sz: D.B[g.b].sz, ok: 1, pr: 1, hp: 1, age: age, food: 260 }, 0); void c; if (s) this.put(s, t[0], t[1], 0, t[2] ? [170, 255, 170] : [255, 120, 110], 0.62); } };
+
+  // ---------- Dự phòng khi máy không có WebGL: vẽ bằng canvas 2D ----------
+  V.init2 = function () { this.spr = new Map(); this.want = new Map(); this.atl = []; this.fogB = new Uint8Array(this.w.N * this.w.N); this.nz = noise(); this.chunk = new Map(); this.tintC = new Map(); this.gl = { getExtension: () => null }; this.flush = () => {}; this.basics(); };
+  V.quad2 = function (s, x, y, w, h, c, a) {
+    const g = this.c2; if (a != null && a <= 0) return; g.globalAlpha = a == null ? 1 : Math.min(1, a); if (s === this.white) { g.fillStyle = 'rgb(' + (c || [255, 255, 255]) + ')'; g.fillRect(x, y, w, h); } else if (s.flat && c) { const k = s.w + '|' + c; let t = this.tintC.get(k); if (!t) { t = document.createElement('canvas'); t.width = s.cv.width; t.height = s.cv.height; const q = t.getContext('2d'); q.drawImage(s.cv, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = 'rgb(' + c + ')'; q.fillRect(0, 0, t.width, t.height); this.tintC.set(k, t); } g.drawImage(t, x, y, w, h); } else g.drawImage(s.cv, x, y, w, h); g.globalAlpha = 1;
+  };
+  V.tile2 = function (cx, cy) { // một mảng đất 8×8 ô, tính theo đúng công thức của shader (không động)
+    const K = 8, W = K * 64, H = K * 32, c = document.createElement('canvas'); c.width = W / 2; c.height = H / 2; const g = c.getContext('2d'), im = g.createImageData(W / 2, H / 2), d = im.data, nz = this.nz, N = this.w.N, terr = this.w.terr; const n = (x, y, k) => { const a = Math.floor(x * 256) & 255, b = Math.floor(y * 256) & 255; return nz[(b * 256 + a) * 3 + k] / 255; }, mix = (a, b, t) => { t = Math.max(0, Math.min(1, t)); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; };
+    const T = [[[77, 102, 38], [110, 130, 54]], [[133, 120, 64], [163, 140, 84]], [[189, 166, 110], [214, 194, 138]], [[59, 74, 28], [89, 84, 41]], [[92, 133, 120], [120, 153, 128]], [[28, 84, 115], [43, 105, 133]], [[15, 56, 92], [23, 71, 107]]]; const ty = (x, y) => terr[Math.max(0, Math.min(N - 1, y)) * N + Math.max(0, Math.min(N - 1, x))];
+    for (let j = 0; j < H / 2; j++) for (let i = 0; i < W / 2; i++) { const ix = (i * 2 + 1 - W / 2) / 64, iy = (j * 2 + 1) / 32, x = ix + iy, y = iy - ix; if (x < -0.05 || y < -0.05 || x > K + 0.05 || y > K + 0.05) continue; const px = cx * K + x, py = cy * K + y; if (px < 0 || py < 0 || px >= N || py >= N) continue; const qx = px + (n(px * 0.21, py * 0.21, 0) - 0.5) * 0.85, qy = py + (n(px * 0.21 + 0.5, py * 0.21 + 0.5, 1) - 0.5) * 0.85, t = ty(Math.floor(qx), Math.floor(qy)), a = n(px * 0.031, py * 0.031, 0), b = n(px * 0.17 + 0.3, py * 0.17 + 0.3, 1), e = n(px * 0.9, py * 0.9, 2), k = mix(T[t][0], T[t][1], t < 4 ? a * 0.75 + b * 0.35 : b), l = t < 4 ? 0.86 + 0.24 * e : 1, o = (j * (W / 2) + i) * 4; d[o] = k[0] * l; d[o + 1] = k[1] * l; d[o + 2] = k[2] * l; d[o + 3] = 255; }
+    g.putImageData(im, 0, 0); return c;
+  };
+  V.draw2 = function (now) {
+    this.resize(); const g = this.c2, Z = this.cam.z, K = 8, N = this.w.N, al = Math.max(0, Math.min(1, (now - this.stepAt) / this.stepMs)); this.al = al; this.n = 0; this.fog(now); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#050506'; g.fillRect(0, 0, this.W, this.H); g.imageSmoothingEnabled = true; let made = 0;
+    for (let y = 0; y < N / K; y++) for (let x = 0; x < N / K; x++) { const p = this.toScreen(x * K, y * K), w = K * 64 * Z, h = K * 32 * Z; if (p[0] + w / 2 < 0 || p[0] - w / 2 > this.W || p[1] + h < 0 || p[1] > this.H) continue; const k = x + ',' + y; let c = this.chunk.get(k); if (!c) { if (made++ > 3) continue; c = this.tile2(x, y); this.chunk.set(k, c); } g.drawImage(c, p[0] - w / 2 - 0.5, p[1] - 0.5, w + 1, h + 1); }
+    this.scene(now, al);
+  };
+  V.shade2 = function () { const N = this.w.N; if (!this.fc) { this.fc = document.createElement('canvas'); this.fc.width = this.fc.height = N; } const q = this.fc.getContext('2d'), im = q.createImageData(N, N), F = this.fogB; for (let i = 0; i < F.length; i++) im.data[i * 4 + 3] = F[i] < 8 ? 255 : F[i] > 250 ? 0 : Math.max(0, 255 - F[i]) * 0.85; q.putImageData(im, 0, 0); const g = this.c2, Z = this.cam.z, o = this.toScreen(0, 0); g.setTransform(HW * Z, HH * Z, -HW * Z, HH * Z, o[0], o[1]); g.drawImage(this.fc, 0, 0); g.setTransform(1, 0, 0, 1, 0, 0); };
 
   // ---------- Chọn vật dưới ngón tay ----------
   V.pick = function (sx, sy, slop, filt) {
