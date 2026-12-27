@@ -104,7 +104,9 @@ VST.auth.guard().then(function (ctx) {
   Object.keys(state.on).forEach(function (id) { if (!CRIT_OK(id)) delete state.on[id]; });
 
   let FM = null;
-  if (VST.scanFormula) FM = VST.scanFormula.mount({ el: $('scan-criteria'), vn: !MK, vol: HAS_VOL, code: prefs.code, on: !!prefs.codeOn, changed: changed });
+  if (VST.scanFormula) FM = VST.scanFormula.mount({ el: $('scan-criteria'), vn: !MK, vol: HAS_VOL, code: prefs.code, on: !!prefs.codeOn, changed: changed,
+    minValue: MK ? (HAS_VOL ? 2e6 * VST.backtest.PRICE_UNIT : 0) : 2e9, cost: MK ? 0.002 : 0.004, basket: MK ? (HAS_VOL ? 'mã có giá trị giao dịch trung bình 20 phiên từ 2 triệu USD, phí hai chiều 0,2%' : 'phí hai chiều 0,2%') : 'mã có giá trị giao dịch trung bình 20 phiên từ 2 tỷ đồng, phí và thuế hai chiều 0,4%',
+    data: fmData, toQuant: IN_QUANT ? function (code) { document.dispatchEvent(new CustomEvent('vst:quant-formula', { detail: { code: code } })); } : null });
 
   if (!IN_QUANT) VST.auth.mountUserBar($('user-bar'), ctx.profile, MK ? MK.id + '-scan' : 'scan');
   buildControls();
@@ -425,6 +427,18 @@ VST.auth.guard().then(function (ctx) {
   }
 
   // ---------- Hiển thị ----------
+
+  // Nến (và VN-Index khi công thức cần) để đo công thức; chưa có thì tải.
+  async function fmData(needIndex) {
+    if (!state.bars) await load();
+    if (!state.bars || !Object.keys(state.bars).length) throw new Error('Chưa tải được dữ liệu giá. Bấm Tải lại dữ liệu rồi thử lại.');
+    if (needIndex && !(state.index && state.index.length)) {
+      const s = VST.config.backtest.indexSymbol, r = await source.getHistoryBatch([s], LOAD_TF);
+      state.index = (r[s] && r[s].bars) || [];
+      if (!state.index.length) throw new Error('Không tải được VN-Index. Thử lại sau ít phút.');
+    }
+    return { bars: state.bars, index: state.index };
+  }
 
   // Công thức tự viết (js/scan-formula.js): cần nến trong bộ nhớ, bản lưu tạm trong phiên không có nên lúc đó phải tải lại.
   function formulaRows(pool) {
