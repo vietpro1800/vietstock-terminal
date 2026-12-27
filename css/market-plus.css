@@ -328,3 +328,26 @@
   .cr > .cf-tile, .fxp > .cf-tile { grid-column: span 2; height: 640px; }
   .cf-tile > .cf-body { flex: 1 1 0; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 }
+
+/* ---------- Lãnh đạo, cổ đông lớn mua bán (js/insider-card.js) ---------- */
+.ins { display: grid; grid-auto-rows: max-content; gap: var(--sp-3); min-width: 0; } .ins p { margin: 0; }
+.ins-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); } .ins-ctl .ov-seg { max-width: 100%; } .ins-ctl .input { width: 110px; min-height: var(--tap); }
+.ins-list { max-height: 520px; overflow: auto; overscroll-behavior: contain; border-radius: var(--radius-sm); } .ins-list:focus-visible { outline: none; box-shadow: var(--ring); }
+.ins-list ul { list-style: none; margin: 0; padding: 0; } .ins-list li { border-bottom: 1px solid var(--border); } .ins-list li:nth-child(even) { background: var(--row-alt); } .ins-list > .btn { margin: var(--sp-3) auto; display: block; min-height: var(--tap); }
+.ins-list summary { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; grid-template-areas: "s a d" "s w w"; column-gap: var(--sp-3); row-gap: 2px; align-items: baseline; min-height: var(--tap); padding: var(--sp-2) var(--sp-2); cursor: pointer; list-style: none; font-size: var(--fs-md); }
+.ins-list summary::-webkit-details-marker { display: none; } .ins-list summary:hover { background: var(--row-hover); } .ins-list summary:focus-visible { outline: none; box-shadow: inset var(--ring); }
+.ins-s { grid-area: s; } .ins-d { grid-area: d; color: var(--text-dim); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; } .ins-w { grid-area: w; min-width: 0; } .ins-a { grid-area: a; min-width: 0; font-variant-numeric: tabular-nums; }
+.ins-list small { display: block; font-size: var(--fs-xs); font-weight: 400; line-height: 1.4; } .ins-w b { font-weight: 500; } .ins-a b.up { color: var(--up); } .ins-a b.down { color: var(--down); }
+.ov-s-ins .ins-list summary { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "a d" "w w"; }
+.ins-more { display: grid; gap: var(--sp-2); padding: 0 var(--sp-3) var(--sp-3); font-size: var(--fs-sm); line-height: 1.5; } .ins-more:empty { display: none; }
+.ins-kv { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: var(--sp-2); margin: 0; } .ins-kv div { padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-sm); background: var(--bg-elev); } .ins-kv dt { color: var(--text-dim); font-size: var(--fs-xs); } .ins-kv dd { margin: 0; font-variant-numeric: tabular-nums; }
+.ins-src { color: var(--text-dim); } .ins-src a { display: inline-block; padding: 6px 0; color: var(--accent); }
+.ins-two { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); } .ins-two > div { min-width: 0; } .ins-holders .cr-table-wrap { max-height: 520px; }
+.ov-s-ins[hidden] { display: none; }
+@media (min-width: 768px) {
+  .ov-tile.ov-ins-tile { grid-column: 1 / -1; }
+  .ins-list summary { grid-template-columns: 48px 60px minmax(0, 1fr) minmax(0, 1.1fr); grid-template-areas: "d s w a"; }
+  .ov-s-ins .ins-list summary { grid-template-columns: 48px minmax(0, 1fr) minmax(0, 1.1fr); grid-template-areas: "d w a"; }
+}
+@media (min-width: 1200px) { .ins-two { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); } }
+@media (max-width: 767px) { .ins-holders .cf-nm { max-width: 118px; } .ins-holders .cf-table td, .ins-holders .cf-table th { padding-left: 4px; padding-right: 4px; font-size: var(--fs-sm); } }
