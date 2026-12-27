@@ -39,4 +39,10 @@ const dash = fs.readFileSync(path.join(root, 'dashboard.html'), 'utf8');
   assert.strictEqual(go('?tab=stats&_v=1', true), 'paper.html?tab=journal&sec=stats');
   assert.strictEqual(go('?symbol=HPG&side=S&price=27.5', true), 'paper.html?symbol=HPG&side=S&price=27.5&tab=journal');
 }
+// games.html phải nạp đủ các tệp js/games/ mà trang thử tests/games-preview.html nạp (27/12/2026: thiếu estate.js làm cả trang Trò chơi không mở được).
+{
+  const live = [...fs.readFileSync(path.join(root, 'games.html'), 'utf8').matchAll(/src="js\/games\/([\w-]+)\.js/g)].map((m) => m[1]).filter((f) => f !== 'boot');
+  const list = fs.readFileSync(path.join(root, 'tests', 'games-preview.html'), 'utf8').match(/\[('cards'[^\]]*)\]/)[1].replace(/['\s]/g, '').split(',');
+  assert.deepStrictEqual([...live].sort(), [...list].sort(), 'games.html và tests/games-preview.html nạp khác nhau');
+}
 console.log('✓ html-files: ' + n + ' trang nguyên vẹn');
