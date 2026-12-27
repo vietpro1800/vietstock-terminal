@@ -95,5 +95,18 @@ test('tính toán: elip, cung, xoắn ốc, tỷ lệ nhịp, khoảng giá / th
   near(bz[1].x, 5); near(bz[1].y, 5);
 });
 
+test('calc.size: khối lượng theo vốn và % rủi ro (lô 100, giá nghìn đồng)', function () {
+  // Vốn 100 triệu, rủi ro 1% = 1 triệu; mua 25, cắt lỗ 24 → 1.000 đ/CP → 1.000 CP; mục tiêu 28 → lãi 3 triệu.
+  const z = D.calc.size('long', 25, 28, 24, { capital: 1e8, riskPct: 1, unit: 1000, lot: 100 });
+  near(z.qty, 1000); near(z.risk, 1e6); near(z.reward, 3e6); near(z.value, 25e6);
+  // Cắt lỗ sát: không mua quá vốn (100 triệu / 25.000 = 4.000 CP).
+  near(D.calc.size('long', 25, 26, 24.99, { capital: 1e8, riskPct: 1, unit: 1000, lot: 100 }).qty, 4000);
+  // Bán khống: cắt lỗ phía trên.
+  near(D.calc.size('short', 100, 90, 105, { capital: 10000, riskPct: 2, unit: 1, lot: 1 }).qty, 40);
+  // Được lẻ (coin): 1.000 $ × 1% / 500 $ = 0,02.
+  near(D.calc.size('long', 50000, 52000, 49500, { capital: 1000, riskPct: 1, unit: 1, lot: 0 }).qty, 0.02);
+  if (D.calc.size('long', 25, 28, 26, { capital: 1e8, riskPct: 1, unit: 1000, lot: 100 }) !== null) throw new Error('cắt lỗ sai phía phải trả null');
+});
+
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);

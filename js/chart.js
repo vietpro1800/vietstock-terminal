@@ -900,6 +900,19 @@ window.VST = window.VST || {};
     });
   }
 
+  // Vốn và % rủi ro cho công cụ Vị thế mua / bán (khối lượng, tiền lời / lỗ), lưu 'vst.pos.v1' = { vn: đồng, usd: đô la, risk: % }.
+  // Cổ phiếu VN: giá theo nghìn đồng, lô 100; mã Mỹ: lô 1; Forex, vàng, coin: được lẻ.
+  const POS_KEY = 'vst.pos.v1';
+  function posPrefs() {
+    const o = readJson(POS_KEY, null) || {};
+    return { vn: o.vn > 0 ? +o.vn : 100000000, usd: o.usd > 0 ? +o.usd : 10000, risk: o.risk > 0 && o.risk <= 100 ? +o.risk : 1 };
+  }
+  function posAccount(sym) {
+    const P = posPrefs(), A = window.VST && VST.assets, w = A && A.world ? A.world(sym) : null;
+    if (!w) return { capital: P.vn, riskPct: P.risk, unit: 1000, lot: /^VN30F/.test(sym || '') ? 1 : 100, cur: 'đ' };
+    return { capital: P.usd, riskPct: P.risk, unit: 1, lot: w.src === 'us' ? 1 : 0, cur: '$' };
+  }
+
   // Khoảng cách từ điểm tới đường gấp khúc (pixel). Hàm thuần.
   function distToPolyline(pt, coords) {
     let best = Infinity;
@@ -2290,6 +2303,7 @@ window.VST = window.VST || {};
     // symbol: mã đang xem; bars: dữ liệu từ data.js; tf: khung thời gian;
     // keepView: khi tự làm mới, chỉ cập nhật nến cuối / nến mới để giữ vị trí đang xem.
     setData(symbol, bars, tf, keepView) {
+      if (this.chart) this.chart.__vstPos = posAccount(symbol);
       const raw = bars.map((b) => ({
         timestamp: b.time * 1000, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume,
       }));
@@ -3928,18 +3942,32 @@ window.VST = window.VST || {};
           if (vals.some((v) => !Number.isFinite(v) || v <= 0)) { d.querySelector('.cs-goto-msg').textContent = 'Nhập giá lớn hơn 0.'; return; }
           const flat = /^horizontal/.test(cur.name);
           const pts = cur.points.map((p, i) => ({ timestamp: p.timestamp, value: flat ? vals[0] : vals[i] }));
+          // Vốn / % rủi ro của công cụ vị thế: lưu chung, mọi ô vẽ lại khối lượng.
+          const capEl = d.querySelector('[data-acc="cap"]'), riskEl = d.querySelector('[data-acc="risk"]');
+          if (capEl && riskEl) {
+            const cap = parseFloat(String(capEl.value).replace(/[.\s]/g, '').replace(',', '.')), risk = parseFloat(String(riskEl.value).replace(',', '.'));
+            if (!(cap > 0) || !(risk > 0 && risk <= 100)) { d.querySelector('.cs-goto-msg').textContent = 'Nhập vốn lớn hơn 0 và rủi ro từ 0,1 đến 100%.'; return; }
+            const P = posPrefs();
+            if (posAccount(this.symbol).cur === 'đ') P.vn = cap; else P.usd = cap;
+            P.risk = risk;
+            try { localStorage.setItem(POS_KEY, JSON.stringify(P)); } catch (er) { /* bỏ qua */ }
+            VIEWS.forEach((v) => { if (v.chart && !v._dead) v.chart.__vstPos = posAccount(v.symbol); });
+          }
           this.chart.overrideOverlay({ id: cur.id, points: pts });
           this._saveDrawings();
           d.close();
         });
       }
       const d = this._coords, t = toolOf(o.name), flat = /^horizontal/.test(o.name);
+      const posTool = o.name === 'vstLong' || o.name === 'vstShort', acc = posAccount(this.symbol);
       const pts = flat ? [o.points[0]] : o.points;
       d.dataset.id = id;
       d.innerHTML = '<form method="dialog" class="cs-goto-form">' +
         '<div class="cs-head"><h3 id="cs-coords-title">Tọa độ<small>' + esc(t ? t.label : o.name) + '</small></h3><button type="button" class="cs-x" data-act="close" aria-label="Đóng">' + icon(ICON.close) + '</button></div>' +
-        pts.map((p, i) => '<label class="cs-goto-row"><span>' + (flat ? 'Mức giá' : 'Điểm ' + (i + 1) + ' · ' + esc(this._fmtDay(p.timestamp))) + '</span>' +
+        pts.map((p, i) => '<label class="cs-goto-row"><span>' + (flat ? 'Mức giá' : (posTool ? ['Giá vào', 'Mục tiêu', 'Cắt lỗ'][i] || 'Điểm ' + (i + 1) : 'Điểm ' + (i + 1)) + ' · ' + esc(this._fmtDay(p.timestamp))) + '</span>' +
           '<input type="text" inputmode="decimal" data-i="' + i + '" value="' + (+p.value).toFixed(this.decimals).replace('.', ',') + '"></label>').join('') +
+        (posTool ? '<label class="cs-goto-row"><span>Vốn tài khoản (' + (acc.cur === 'đ' ? 'đồng' : 'USD') + ')</span><input type="text" inputmode="numeric" data-acc="cap" value="' + acc.capital.toLocaleString('vi-VN') + '"></label>' +
+          '<label class="cs-goto-row"><span>Rủi ro mỗi lệnh (%)</span><input type="text" inputmode="decimal" data-acc="risk" value="' + String(acc.riskPct).replace('.', ',') + '"></label>' : '') +
         '<p class="cs-goto-msg" role="status"></p>' +
         '<div class="cs-foot">' + (o.lock ? '' : '<button type="button" data-act="del" class="cs-danger">Xóa hình vẽ</button>') +
         '<button type="button" data-act="close">Hủy</button><button type="submit" class="cs-primary">Lưu</button></div></form>';

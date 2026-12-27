@@ -30,6 +30,20 @@ VST.chartDraw = (function () {
       const loss = entry ? (k * (stop - entry) / entry) * 100 : 0;
       return { targetPct: gain, stopPct: loss, rr: loss < 0 ? gain / -loss : null };
     },
+    // Khối lượng theo rủi ro (như ô Tài khoản / Rủi ro của công cụ vị thế TradingView): a = { capital, riskPct, unit (tiền cho 1 đơn vị giá),
+    // lot (bội số khối lượng, 0 = được lẻ) }. Mất tối đa capital × riskPct% khi chạm cắt lỗ, không mua quá vốn.
+    // → { qty, value, risk, reward } (tiền) | null.
+    size: function (side, entry, target, stop, a) {
+      if (!a || !(a.capital > 0) || !(a.riskPct > 0) || !(entry > 0) || !(stop > 0)) return null;
+      const k = side === 'short' ? -1 : 1, unit = a.unit > 0 ? a.unit : 1, lot = a.lot > 0 ? a.lot : 0;
+      const per = Math.abs(entry - stop) * unit;
+      if (!(per > 0) || k * (stop - entry) >= 0) return null;
+      const round = (q) => (lot ? Math.floor(q / lot) * lot : Math.floor(q * 1e4) / 1e4);
+      let qty = round(a.capital * a.riskPct / 100 / per);
+      qty = Math.min(qty, round(a.capital / (entry * unit)));
+      if (!(qty > 0)) return null;
+      return { qty: qty, value: qty * entry * unit, risk: qty * per, reward: qty * k * (target - entry) * unit };
+    },
     // Hồi quy tuyến tính y = a + b·x (x = 0..n−1) và độ lệch chuẩn phần dư.
     regression: function (values) {
       const n = values.length;
@@ -526,17 +540,21 @@ VST.chartDraw = (function () {
         const stopV = pts[2] && pts[2].value != null ? pts[2].value : pts[0].value - (pts[1].value - pts[0].value) / 2;
         const stopY = c[2] ? c[2].y : c[0].y + (c[0].y - c[1].y) / 2;
         const r = calc.position(side, pts[0].value, pts[1].value, stopV);
+        // Khối lượng và tiền lời / lỗ theo vốn và % rủi ro (ChartView gắn p.chart.__vstPos theo thị trường của mã; sửa ở hộp Tọa độ của hình).
+        const A = p.chart && p.chart.__vstPos, z = A ? calc.size(side, pts[0].value, pts[1].value, stopV, A) : null;
+        const money = (v) => (A && A.cur === 'đ' ? (Math.abs(v) >= 1e9 ? vi(Math.abs(v) / 1e9, 2) + ' tỷ' : vi(Math.abs(v) / 1e6, 1) + ' tr') : '$' + vi(Math.abs(v), Math.abs(v) >= 100 ? 0 : 2));
+        const qtyText = z ? ' · ' + (A.lot ? z.qty.toLocaleString('vi-VN') : vi(z.qty, 4)) + (A.cur === 'đ' ? ' CP' : '') : '';
         const box = (y1, y2, col) => ({ type: 'rect', ignoreEvent: true, attrs: { x: L, y: Math.min(y1, y2), width: W, height: Math.abs(y2 - y1) }, styles: { style: 'fill', color: tint(col, '33') } });
         const tUp = c[1].y < c[0].y;
         return [
           box(c[0].y, c[1].y, defaults.up),
           box(c[0].y, stopY, defaults.down),
           lineFig([seg({ x: L, y: c[0].y }, { x: L + W, y: c[0].y })], o, { color: '#787b86', style: 'solid' }),
-          text(L + W / 2, c[1].y + (tUp ? -4 : 4), 'Mục tiêu ' + vi(pts[1].value, d) + ' (' + signed(r.targetPct, 2) + '%)', '#ffffff',
+          text(L + W / 2, c[1].y + (tUp ? -4 : 4), 'Mục tiêu ' + vi(pts[1].value, d) + ' (' + signed(r.targetPct, 2) + '%' + (z ? ', ' + (z.reward >= 0 ? '+' : '−') + money(z.reward) : '') + ')', '#ffffff',
             { bg: tint(defaults.up, 'ee'), align: 'center', baseline: tUp ? 'bottom' : 'top', pad: 5 }),
-          text(L + W / 2, stopY + (tUp ? 4 : -4), 'Cắt lỗ ' + vi(stopV, d) + ' (' + signed(r.stopPct, 2) + '%)', '#ffffff',
+          text(L + W / 2, stopY + (tUp ? 4 : -4), 'Cắt lỗ ' + vi(stopV, d) + ' (' + signed(r.stopPct, 2) + '%' + (z ? ', −' + money(z.risk) : '') + ')', '#ffffff',
             { bg: tint(defaults.down, 'ee'), align: 'center', baseline: tUp ? 'top' : 'bottom', pad: 5 }),
-          text(L + W / 2, c[0].y, (side === 'short' ? 'Bán ' : 'Mua ') + vi(pts[0].value, d) + (r.rr != null ? ' · Lời/lỗ ' + vi(r.rr, 2) : ''), '#ffffff',
+          text(L + W / 2, c[0].y, (side === 'short' ? 'Bán ' : 'Mua ') + vi(pts[0].value, d) + qtyText + (r.rr != null ? ' · Lời/lỗ ' + vi(r.rr, 2) : ''), '#ffffff',
             { bg: tint('#787b86', 'ee'), align: 'center', baseline: 'middle', pad: 5 }),
         ];
       },
