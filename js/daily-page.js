@@ -126,6 +126,7 @@ VST.auth.guard().then(function (ctx) {
       renderMarket(ms);
       renderFollow(res, loaded);
       renderOpen(live ? E.openCheck(pn, data) : null);
+      document.dispatchEvent(new CustomEvent('vst:daily-data', { detail: { data: data, index: indexBars && live ? indexBars.slice(0, -1) : indexBars, pn: pn, live: live } })); // js/my-strategies.js
       state.sellCtx = { pn: pn, data: data, live: live }; renderSell();
       const old = () => { renderLedger(pn, data); renderCheck(E.recent(pn, data, H, (r) => E.isBuy(r.kind) ? (E.trial(r) ? [r.kind] : [r.kind, 'buy']) : r.kind ? [r.kind] : [])); };
       // Điểm mua Rẻ, lãi tăng tốc ở các phiên trước cần P/E cuối tháng lúc đó: tải xong mới vẽ sổ, mất mạng thì sổ chỉ có hai điểm mua theo giá.

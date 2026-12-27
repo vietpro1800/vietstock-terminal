@@ -1312,6 +1312,173 @@ VST.auth.guard().then(function (ctx) {
     toast('Đã đặt cảnh báo: ' + PA.describe(a));
   }
 
+  // ---------- Điểm mua Quant trên biểu đồ (như tín hiệu chiến lược trên TradingView) ----------
+  // Cùng rổ mã, điểm và luật với tab Hôm nay / Kiểm trước khi mua (VST.edgeData, VST.edge): đánh dấu các phiên trong 61 phiên gần nhất
+  // mà mã có điểm mua (Kiểm lại sau vượt đỉnh, Vượt đỉnh ở mã điểm cao, Rẻ lãi tăng tốc), kèm điểm. Tải cả rổ nên chỉ chạy khi bấm.
+  const quant = { sym: null, marks: [], busy: false };
+  function quantScripts() {
+    if (VST.edgeData && VST.edge && VST.daily) return Promise.resolve();
+    const me = document.querySelector('script[src*="js/app.js"]'), m = me && /\?v=\d+/.exec(me.getAttribute('src')), q = m ? m[0] : '';
+    const add = (f) => new Promise((ok, fail) => { const el = document.createElement('script'); el.src = f + q; el.onload = ok; el.onerror = fail; document.head.appendChild(el); });
+    return ['js/backtest.js', 'js/daily.js', 'js/edge.js', 'js/edge-data.js'].reduce((p, f) => p.then(() => {
+      const have = { 'js/backtest.js': VST.backtest, 'js/daily.js': VST.daily, 'js/edge.js': VST.edge, 'js/edge-data.js': VST.edgeData };
+      return have[f] ? null : add(f);
+    }), Promise.resolve());
+  }
+  function applyQuantMarks() { rt.forEach((r) => { if (r && r.view && r.view.setSignalMarks) r.view.setSignalMarks(quant.marks); }); }
+  async function toggleQuantMarks(sym) {
+    const toast = (m) => { if (VST.shell && VST.shell.toast) VST.shell.toast(m); };
+    if (quant.sym === sym && quant.marks.length) { quant.marks = []; quant.sym = null; applyQuantMarks(); return; }
+    if (quant.busy) { toast('Đang tải điểm mua Quant…'); return; }
+    quant.busy = true;
+    toast('Đang tải điểm mua Quant của ' + sym + ' (chấm điểm cả rổ mã, lần đầu mất khoảng một phút)…');
+    try {
+      await quantScripts();
+      const m = await VST.edgeData.market([sym]);
+      const E = VST.edge, iso = (t) => new Date((t + 7 * 3600) * 1000).toISOString().slice(0, 10);
+      const out = [];
+      let last = null, run = null;
+      m.pn.days.forEach((d) => {
+        const r = m.pn.at.get(d).get(sym);
+        if (!r) return;
+        const prev = last;
+        last = r;
+        if (!E.isBuy(r.kind)) { run = null; return; }
+        // Nhiều phiên liền nhau: nhãn ở phiên đầu (kèm số phiên), các phiên sau chỉ có dấu, để nhãn không chồng lên nhau.
+        if (run && prev && prev.i === r.i - 1) {
+          run.n++;
+          run.mark.text = run.head + ' (' + run.n + ' phiên)';
+          out.push({ symbol: sym, date: iso(r.time), text: '', color: C_SIGNAL });
+          return;
+        }
+        const head = ((E.KINDS[r.kind] || {}).short || 'Điểm mua') + ' · ' + Math.round(r.score);
+        const mark = { symbol: sym, date: iso(r.time), text: head, color: C_SIGNAL };
+        run = { n: 1, head: head, mark: mark };
+        out.push(mark);
+      });
+      quant.sym = sym; quant.marks = out;
+      applyQuantMarks();
+      const sc = last ? ' Điểm phiên gần nhất: ' + Math.round(last.score) + '/100.' : ' Mã chưa đủ thanh khoản hoặc lịch sử để chấm điểm.';
+      toast(out.length ? sym + ': ' + out.length + ' phiên có điểm mua Quant trong 61 phiên gần nhất (dấu xanh dưới nến, chỉ khung ngày).' + sc
+        : sym + ' không có điểm mua Quant trong 61 phiên gần nhất.' + sc);
+    } catch (e) {
+      toast('Không tải được điểm mua Quant. ' + messageOf(e));
+    } finally { quant.busy = false; }
+  }
+  const C_SIGNAL = '#2962ff';
+
+  // ---------- Tin trên biểu đồ (như cờ tin tức trên TradingView) ----------
+  // Tin 4 tuần gần nhất nhắc tới mã (cùng nguồn và cách khớp mã / tên công ty với tab Tin tức), gom theo ngày, dấu trên nến của ngày đó.
+  // Bấm dấu thì không mở được (dấu chỉ xem); bấm "Tin tức" ở cột bên để đọc. Dùng chung chỗ vẽ với điểm mua Quant / chiến lược.
+  async function toggleNewsMarks(sym) {
+    const toast = (m) => { if (VST.shell && VST.shell.toast) VST.shell.toast(m); };
+    if (quant.sym === 'news:' + sym) { quant.sym = null; quant.marks = []; applyQuantMarks(); return; }
+    if (cfg.timeframes[cur().tfKey].resolution !== 'D') toast('Tin hiện trên khung ngày; đổi sang khung Ngày để thấy dấu.');
+    try {
+      const items = await news.source.getDays(0, 28);
+      const m = news.symbol === sym ? news.match : () => false;
+      const by = {};
+      items.filter((it) => m(it.title + ' ' + it.summary)).forEach((it) => {
+        const day = new Date((it.time + 7 * 3600) * 1000).toISOString().slice(0, 10); // time: giây
+        (by[day] = by[day] || []).push(it);
+      });
+      const days = Object.keys(by).sort();
+      quant.sym = 'news:' + sym;
+      quant.marks = days.map((d) => ({ symbol: sym, date: d, text: by[d].length > 1 ? 'Tin · ' + by[d].length : 'Tin', color: '#f5a623', pos: 'above' }));
+      applyQuantMarks();
+      const n = days.reduce((a, d) => a + by[d].length, 0);
+      toast(n ? sym + ': ' + n + ' tin trong 4 tuần, ở ' + days.length + ' ngày (dấu vàng trên nến). Đọc ở cột Tin tức bên phải.' : 'Không thấy tin nhắc tới ' + sym + ' trong 4 tuần gần nhất.');
+    } catch (e) {
+      toast('Không tải được tin. ' + messageOf(e));
+    }
+  }
+
+  // ---------- Chiến lược trên biểu đồ (như Strategy Tester của TradingView, cổ phiếu VN, khung ngày) ----------
+  // Chạy một chiến lược của Quant (VST.backtest, cùng phí, thuế, T+2, khớp giá mở cửa phiên sau) trên nến ngày 5 năm của mã:
+  // dấu Mua dưới nến vào lệnh, dấu Bán trên nến ra lệnh (kèm lãi / lỗ), và bảng tóm tắt so với mua và giữ.
+  const strat = { sym: null, id: null, dlg: null };
+  function stratUsable(id) { const st = VST.backtest.STRATEGIES[id]; return st && !st.intraday && !st.derivativeOnly && !st.needsVn30; }
+  function stratParamHtml(id, cur) {
+    const st = VST.backtest.STRATEGIES[id];
+    return st.params.map((d) => {
+      const v = cur && cur[d.key] != null ? cur[d.key] : d.def;
+      return '<label class="cs-goto-row"><span>' + esc(d.label) + '</span>' + (d.options
+        ? '<select data-sp="' + esc(d.key) + '">' + d.options.map((o) => '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(v) ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select>'
+        : '<input type="number" data-sp="' + esc(d.key) + '" value="' + esc(v) + '"' + (d.min != null ? ' min="' + d.min + '"' : '') + (d.max != null ? ' max="' + d.max + '"' : '') + (d.step != null ? ' step="' + d.step + '"' : '') + '>') + '</label>';
+    }).join('');
+  }
+  async function openStrategy(sym) {
+    const toast = (m) => { if (VST.shell && VST.shell.toast) VST.shell.toast(m); };
+    try { await quantScripts(); } catch (e) { toast('Không tải được phần chiến lược. ' + messageOf(e)); return; }
+    const bt = VST.backtest;
+    let d = strat.dlg;
+    if (!d) {
+      d = document.createElement('dialog');
+      d.className = 'cs-dialog cs-goto cs-strat';
+      d.setAttribute('aria-labelledby', 'cs-strat-title');
+      document.body.appendChild(d);
+      strat.dlg = d;
+      d.addEventListener('click', (e) => {
+        if (e.target === d || e.target.closest('[data-act="close"]')) { d.close(); return; }
+        if (e.target.closest('[data-act="off"]')) { strat.sym = null; strat.id = null; quant.marks = []; quant.sym = null; applyQuantMarks(); d.close(); }
+      });
+      d.addEventListener('change', (e) => {
+        if (e.target.matches('[data-st]')) d.querySelector('.cs-strat-params').innerHTML = stratParamHtml(e.target.value, null);
+      });
+      d.addEventListener('submit', (e) => { e.preventDefault(); runStrategy(d.dataset.sym); });
+    }
+    d.dataset.sym = sym;
+    const ids = Object.keys(bt.STRATEGIES).filter(stratUsable), pick = strat.id && ids.indexOf(strat.id) >= 0 ? strat.id : ids[0];
+    const opts = bt.selectOptions(esc).replace(/<option value="([^"]+)">/g, (m0, id) => (stratUsable(id) ? '<option value="' + id + '"' + (id === pick ? ' selected' : '') + '>' : '<option value="' + id + '" disabled>'));
+    d.innerHTML = '<form method="dialog" class="cs-goto-form">' +
+      '<div class="cs-head"><h3 id="cs-strat-title">Chiến lược trên biểu đồ<small>' + esc(sym) + ' · nến ngày 5 năm, phí và thuế như Quant</small></h3><button type="button" class="cs-x" data-act="close" aria-label="Đóng">×</button></div>' +
+      '<label class="cs-goto-row"><span>Chiến lược</span><select data-st>' + opts + '</select></label>' +
+      '<div class="cs-strat-params">' + stratParamHtml(pick, strat.params) + '</div>' +
+      '<div class="cs-strat-out" role="status"></div>' +
+      '<div class="cs-foot">' + (strat.sym ? '<button type="button" data-act="off">Tắt dấu lệnh</button>' : '') + '<button type="button" data-act="close">Đóng</button><button type="submit" class="cs-primary">Chạy</button></div></form>';
+    if (!d.open) d.showModal();
+  }
+  async function runStrategy(sym) {
+    const d = strat.dlg, bt = VST.backtest, out = d.querySelector('.cs-strat-out');
+    const id = d.querySelector('[data-st]').value, st = bt.STRATEGIES[id];
+    const params = {};
+    d.querySelectorAll('[data-sp]').forEach((el) => {
+      const def = st.params.find((p) => p.key === el.dataset.sp);
+      params[el.dataset.sp] = def && def.options ? (typeof def.def === 'number' ? +el.value : el.value) : +el.value;
+    });
+    out.textContent = 'Đang tải nến và chạy…';
+    try {
+      const tf = { label: 'Ngày', resolution: 'D', days: 365 * 5 + cfg.backtest.warmupDays };
+      const bars = await source.getHistory(sym, tf);
+      const index = st.needsIndex ? await source.getHistory(cfg.backtest.indexSymbol, tf) : null;
+      const capital = cfg.backtest.defaultCapital;
+      const start = Math.min(bars.length - 2, Math.max(0, st.lookback ? st.lookback(Object.assign(bt.defaultParams(id), params)) : 0));
+      const res = bt.run(bars, { strategy: id, params: params, capital: capital, startIndex: start, index: index });
+      const hold = bt.buyAndHold ? bt.buyAndHold(bars, start, capital) : null;
+      const m = bt.metrics(res.equity, res.trades), mh = hold ? bt.metrics(hold.equity, null) : null;
+      const iso = (t) => new Date((t + 7 * 3600) * 1000).toISOString().slice(0, 10);
+      const pct = (x) => (x == null || !isFinite(x) ? '–' : (x > 0 ? '+' : '') + (x * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + '%');
+      const marks = [];
+      res.trades.forEach((t) => {
+        marks.push({ symbol: sym, date: iso(t.entryTime), text: 'Mua', color: '#26a69a' });
+        if (!t.open) marks.push({ symbol: sym, date: iso(t.exitTime), text: 'Bán ' + pct(t.pnlPct), color: t.pnl >= 0 ? '#26a69a' : '#ef5350', pos: 'above' });
+      });
+      strat.sym = sym; strat.id = id; strat.params = params;
+      quant.sym = null; quant.marks = marks.slice(-120); applyQuantMarks();
+      const closed = res.trades.filter((t) => !t.open), openT = res.trades.find((t) => t.open);
+      out.innerHTML = '<dl class="cs-strat-sum">' +
+        '<dt>Tổng lãi / lỗ</dt><dd>' + pct(m.totalReturn) + '</dd>' +
+        '<dt>Mua và giữ cùng kỳ</dt><dd>' + (mh ? pct(mh.totalReturn) : '–') + '</dd>' +
+        '<dt>Số lệnh đã đóng</dt><dd>' + closed.length + '</dd>' +
+        '<dt>Tỷ lệ thắng</dt><dd>' + (m.winRate == null ? '–' : pct(m.winRate).replace('+', '')) + '</dd>' +
+        '<dt>Sụt giảm lớn nhất</dt><dd>' + (m.maxDrawdown == null ? '–' : '−' + pct(m.maxDrawdown).replace('+', '')) + '</dd>' +
+        (openT ? '<dt>Đang giữ</dt><dd>từ ' + esc(iso(openT.entryTime).split('-').reverse().join('/')) + ', ' + pct(openT.pnlPct) + '</dd>' : '') +
+        '</dl><p class="cs-strat-note">Kết quả quá khứ trên một mã, đã trừ phí 0,15% mỗi chiều và thuế bán 0,1%; dấu Mua / Bán vẽ trên biểu đồ ngày (tối đa 120 dấu gần nhất).</p>';
+    } catch (e) {
+      out.textContent = 'Không chạy được: ' + messageOf(e);
+    }
+  }
+
   // Menu chuột phải trên biểu đồ: "Báo khi giá ≥ / ≤ mức này" (mức gần giá hiện tại lên trước), ghi vào danh sách cảnh báo chung.
   let pmenu = null;
   function priceMenu(p) {
@@ -1341,6 +1508,10 @@ VST.auth.guard().then(function (ctx) {
           else if (g.dataset.cm === 'hideind') v.toggleAllStudies();
           else if (g.dataset.cm === 'shot') v.screenshot();
           else if (g.dataset.cm === 'copyshot') copyShot(v);
+          else if (g.dataset.cm === 'quant') toggleQuantMarks(cur().symbol);
+          else if (g.dataset.cm === 'strat') openStrategy(cur().symbol);
+          else if (g.dataset.cm === 'news') toggleNewsMarks(cur().symbol);
+          else if (g.dataset.cm === 'precheck') VST.nav.open('lab.html?symbol=' + encodeURIComponent(cur().symbol) + '&tab=check');
           else if (g.dataset.cm === 'delind') { v.removeAllStudies(); if (VST.shell && VST.shell.toast) VST.shell.toast('Đã xóa mọi chỉ báo của ô này (Ctrl+Z để lấy lại).'); }
           return;
         }
@@ -1371,6 +1542,10 @@ VST.auth.guard().then(function (ctx) {
       (canAlert && VST.universe && VST.universe.info && VST.universe.info[sym] ? '<button type="button" role="menuitem" data-jn="B">Ghi lệnh mua tại ' + esc(txt) + ' vào Nhật ký</button>' : '') +
       '<button type="button" role="menuitem" data-cm="hline">Vẽ đường ngang tại ' + esc(txt) + '</button>' +
       (canAlert ? '<hr class="chart-pmenu-sep">' : '') +
+      (VST.universe && VST.universe.info && VST.universe.info[sym] ? '<button type="button" role="menuitem" data-cm="quant">' + (quant.sym === sym && quant.marks.length ? 'Ẩn điểm mua Quant' : 'Hiện điểm mua Quant (61 phiên)') + '</button>' +
+        '<button type="button" role="menuitem" data-cm="precheck">Kiểm trước khi mua ' + esc(sym) + '</button>' +
+        '<button type="button" role="menuitem" data-cm="strat">Chiến lược trên biểu đồ…</button>' : '') +
+      '<button type="button" role="menuitem" data-cm="news">' + (quant.sym === 'news:' + sym ? 'Ẩn tin trên biểu đồ' : 'Hiện tin trên biểu đồ (4 tuần)') + '</button>' +
       '<button type="button" role="menuitem" data-cm="ind">Thêm chỉ báo…</button>' +
       '<button type="button" role="menuitem" data-cm="reset">Về khung nhìn mặc định</button>' +
       '<button type="button" role="menuitem" data-cm="settings">Cài đặt biểu đồ…</button>' +

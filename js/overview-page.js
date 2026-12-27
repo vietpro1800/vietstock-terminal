@@ -19,6 +19,7 @@ VST.auth.guard().then(function (ctx) {
     'ov-mtm-title': 'Đếm dấu chân tiền lớn trên VN-Index. Ngày phân phối là phiên giảm từ 0,2% với khối lượng cao hơn phiên trước; gom nhiều ngày trong 25 phiên là dấu hiệu bán ra. Sau nhịp giảm, phiên tăng từ 1,2% kèm khối lượng cao hơn, từ ngày thứ 4 của nhịp hồi, gọi là ngày bùng nổ theo đà và mở đầu xu hướng tăng mới.',
     'ov-rsr-title': 'RS so sánh mức tăng giá 3 đến 12 tháng của một mã với mọi mã khác rồi xếp từ 1 đến 99. Mã dẫn dắt nhịp tăng thường có RS từ 80 trở lên. Mục RS dẫn trước giá tìm mã khỏe hơn VN-Index dù giá chưa vượt đỉnh. Mục Theo ngành cho biết ngành nào đang khỏe lên hay yếu đi.',
     'ov-sfl-title': 'Mỗi phiên, giá trị khớp lệnh của mã tăng giá tính là tiền vào, của mã giảm giá là tiền ra, cộng theo ngành. Thanh bên trái là số ròng trong số phiên đang chọn, lưới bên phải cho thấy tiền luân chuyển giữa các ngành qua từng phiên. Bấm một ngành để xem mã nào hút tiền, mã nào mất tiền.',
+    'ov-ins-title': 'Lãnh đạo, người nhà họ và cổ đông từ 5% phải báo trước khi mua bán và báo lại kết quả. Đăng ký là dự định, có thể không mua hay bán hết; Đã giao dịch là kết quả thật. Bấm một dòng để xem số trước, số sau và công bố gốc.',
     'ov-hot-title': 'Thanh khoản: giá trị khớp lệnh hôm nay so với trung bình 20 phiên trước. Từ × 1,2 (xanh) là sôi động hơn bình thường, từ × 0,8 trở xuống (đỏ) là trầm lắng. Số có dấu ≈ là tạm tính trong phiên theo các mã đang nhận giá realtime. Top GTGD, Top KL: 10 mã có giá trị hoặc khối lượng khớp lệnh lớn nhất. Trần, Sàn: mã đang ở giá trần hoặc giá sàn, xếp theo giá trị giao dịch.',
   });
   const cfg = VST.config;
@@ -137,7 +138,18 @@ VST.auth.guard().then(function (ctx) {
     priceOf: function (s) { const q = symView.symbol === s ? symView.quote() : null; return q ? q.price : null; },
   });
   const cwCard = VST.CwCard && $('ov-s-cw') && VST.auth.canOpen(ctx.profile, 'warrants') ? new VST.CwCard({ tile: $('ov-s-cw'), title: $('ov-s-cw-title'), body: $('ov-s-cwbody'), source: source, cfg: cfg.warrants }) : null;
+  // Lãnh đạo, cổ đông lớn mua bán (js/insider-card.js): thẻ cả thị trường và thẻ của mã đang xem; giá trị ước tính theo giá cả sàn đang có.
+  const insPx = { at: 0, map: {} };
+  const insPrice = function (s) {
+    if (state.board && Date.now() - insPx.at > 60000) { insPx.at = Date.now(); insPx.map = {}; boardRows().forEach(function (r) { if (r.price > 0) insPx.map[r.symbol] = r.price; }); }
+    return insPx.map[s] || null;
+  };
+  const insCard = VST.InsiderCard && $('ov-ins') ? new VST.InsiderCard({ body: $('ov-ins'), note: $('ov-ins-note'), price: insPrice,
+    onOpen: function (s) { openSymbol(s); window.scrollTo({ top: 0, behavior: 'smooth' }); } }) : null;
+  const insSym = VST.InsiderCard && $('ov-s-ins') ? new VST.InsiderCard({ body: $('ov-s-ins'), note: $('ov-s-ins-note'), tile: $('ov-s-ins-tile'), mode: 'symbol',
+    price: function (s) { const q = symView.symbol === s ? symView.quote() : null; return q && q.price > 0 ? q.price : insPrice(s); } }) : null;
   const symView = new VST.SymbolOverview({
+    insider: insSym,
     cw: cwCard && { open: function (s) { cwCard.open(s); $('ov-s-cw-more').href = 'warrants.html?under=' + encodeURIComponent(s); } },
     canScan: VST.auth.canOpen(ctx.profile, 'patterns'),
     snow: snow,
@@ -538,6 +550,7 @@ VST.auth.guard().then(function (ctx) {
       fgCard.start(); // 1 lệnh nến VN-Index ~3 năm
       if (vbCard) vbCard.start(); // nến VN-Index từ 2000 + lịch sử P/E, P/B
       if (sflCard) sflCard.start();
+      if (insCard) insCard.start();
       if (mtmCard) mtmCard.start(true);
       maCard.start(); // sau lượt tải đầu để không tranh mạng với các thẻ khác
     } catch (err) {
@@ -720,6 +733,7 @@ VST.auth.guard().then(function (ctx) {
     renderImpact();
     renderRadar();
     renderForeign();
+    if (insCard && state.board) insCard.refresh();
     if (flowCard && state.board) flowCard.render(boardRows(), state.live, state.board);
     if (maCard.pending) maCard.render(); // phiên đang diễn ra: tính tạm theo giá realtime
     if (bulCard && state.board) bulCard.update();

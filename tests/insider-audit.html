@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Kiểm bộ đọc công bố nội bộ · ThảoChi Stock</title>
+  <!-- Trang đo cho người sửa code: chạy js/insider.js trên công bố thật (công khai), đếm cái đọc được / không đọc được.
+       ?days=60 số ngày; ?src=HNX|UPCOM|HOSE; ?show=bad|all|odd|side; ?s=HPG một mã; ?cors=1 thử đọc thẳng trang HOSE từ trình duyệt. -->
+  <style>body{font:13px/1.5 monospace;background:#000;color:#ddd;padding:12px}pre{white-space:pre-wrap}</style>
+</head>
+<body>
+<pre id="out">Đang đo…</pre>
+<script src="../js/insider.js"></script>
+<script>
+(async function () {
+  const out = document.getElementById('out'), qs = new URLSearchParams(location.search), I = VST.insider, H = 'https://api-finfo.vndirect.com.vn/v4/';
+  const log = (s) => { out.textContent += s + '\n'; }; out.textContent = '';
+  if (qs.get('cors')) {
+    for (const u of ['https://api.hsx.vn/n/api/v1/News/NewsFeed', 'https://staticfile.hsx.vn/Uploads/UploadDocuments/2519340/20261205%20-%20HPG%20-%20Bao%20cao%20ket%20qua%20giao%20dich%20co%20phieu%20cua%20CDNB%20Ong%20Dang%20Ngoc%20Khanh%20ban%20CBTT.pdf']) {
+      try { const r = await fetch(u); log('HTTP ' + r.status + ' ' + (await r.blob()).size + ' byte ' + u.slice(0, 60)); } catch (e) { log('BỊ CHẶN ' + e.message + ' ' + u.slice(0, 60)); }
+    }
+    log('XONG'); return;
+  }
+  const days = +qs.get('days') || 45, from = I.add(I.today(), -days), src = qs.get('src'), show = qs.get('show') || 'bad', raw = {};
+  let all = [], p = 1, j;
+  do {
+    j = await (await fetch(H + 'news?q=' + encodeURIComponent('locale:VN~newsType:investor_transaction,investor_trans_register~newsDate:gte:' + from + (qs.get('s') ? '~tagCodes:' + qs.get('s') : '') + (src ? '~newsSource:' + src : '')) + '&sort=newsDate:desc&size=500&page=' + p)).json();
+    all = all.concat(j.data); p++;
+  } while (p <= j.totalPages && p < 20);
+  all.forEach((r) => { raw[r.newsId] = r; });
+  const L = I.parseAll(all), n = (f) => L.filter(f).length, g = {};
+  L.forEach((o) => { const k = o.x + ' ' + o.k; g[k] = g[k] || { n: 0, 'thiếu số': 0, 'không rõ hướng': 0, lệch: 0, 'không tên': 0 }; g[k].n++; if (o.need) g[k]['thiếu số']++; if (!o.side) g[k]['không rõ hướng']++; if (o.odd) g[k]['lệch']++; if (!o.who) g[k]['không tên']++; });
+  log(all.length + ' công bố trong ' + days + ' ngày, đọc ' + L.length + '; chữ ' + Math.round(JSON.stringify(all).length / 1024) + ' KB');
+  Object.keys(g).sort().forEach((k) => log(k + ' ' + JSON.stringify(g[k])));
+  const pick = L.filter((o) => (show === 'all' ? true : show === 'odd' ? o.odd : show === 'side' ? !o.side && !o.need : show === 'name' ? !o.who : (o.x !== 'HOSE' && (o.need || !o.side || o.odd || !o.who))));
+  const a = +qs.get('at') || 0;
+  pick.slice(a, a + (+qs.get('n') || 40)).forEach((o) => { const c = {}; Object.keys(o).forEach((k) => { if (!/^(url|title|id|t)$/.test(k)) c[k] = o[k]; }); log('\n' + o.title + '\n  → ' + JSON.stringify(c) + (qs.get('raw') === '0' ? '' : '\n  ' + String(raw[o.id].newsContent).replace(/<[^>]+>/g, '|').replace(/\s+/g, ' ').slice(0, 900))); });
+  log('\nXONG ' + pick.length);
+})().catch((e) => { document.getElementById('out').textContent += 'lỗi ' + e.message; });
+</script>
+</body>
+</html>
