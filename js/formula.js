@@ -35,7 +35,7 @@
       if (c === '≥' || c === '≤') { push('op', c === '≥' ? '>=' : '<='); i++; continue; }
       fail('không hiểu ký tự "' + c + '"', line);
     }
-    push('nl', '\n');
+    at0 = i; push('nl', '\n');
     // Dòng kết thúc hoặc bắt đầu bằng phép tính thì nối với dòng kế bên.
     const cont = function (x) { return x && x.t === 'op' && ['and', 'or', '+', '-', '*', '/', '>', '<', '>=', '<=', '=', '!='].indexOf(x.v) >= 0; };
     return out.filter(function (x, k) {

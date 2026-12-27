@@ -486,6 +486,8 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     đổi id cũ sang `quant`/`us-quant` + tab, `LEGACY_PERMS` cho tài khoản có quyền cũ `backtest`/`signals` mở được `quant`.
     `js/quant-parts.js` (`VST.quantParts`) — ô "Mua bán từng phần" (chèn vào `#qt-form` lúc mở, dùng chung 4 thị trường) và dòng so với mua bán một lần;
     máy tính trong `Q.portfolio` (`inParts`, `inStep`, `outAt`, `outPct`, `outTimes`, `outEven`; một vị thế là một giao dịch, từng lần khớp ở `fills`).
+    `js/my-strategies.js` (`VST.myStrategies`) — khối "Chiến lược đã lưu" ở tab Hôm nay (`#dly-mine`): chạy mọi chiến lược đã lưu trên rổ của tab đó, tách mã mới báo mua, vẫn báo, mã đang nắm báo bán;
+    nút Báo mỗi ngày chép cấu hình vào `vst.quant.watch.v1`, `js/shell-picks.js` báo lúc 14:15 và 15:10;
     `js/formula.js` (`VST.formula`) — ngôn ngữ công thức riêng (`mua = …`, `ban = …`, dòng `n = 20` là tham số), tự tách từ và tính, không eval, không hàm nào nhìn tương lai;
     chế độ thứ ba `mode: 'formula'` của Quant (`Q.defOf`), ô gõ ở `js/formula-ui.js` (chèn sau `#qt-rules`). Thêm hàm: bảng `FN`, kèm test trong `tests/formula.test.js`.
     `js/quant-page.js` — logic

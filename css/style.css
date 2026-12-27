@@ -7619,6 +7619,10 @@ html.srv-open, html.srv-open body { overflow: hidden; }
 .scan-runs { background: none; border: 1px solid var(--border); color: var(--text-dim); }
 .dly-seen { font-size: 11px; white-space: nowrap; }
 .dly-chase { margin: 0; }
+.dly-mine-list { list-style: none; margin: 0; padding: 0; }
+.dly-mine-list li { padding: 8px 0; border-top: 1px solid var(--border); }
+.dly-mine-list p { margin: 4px 0 0; }
+.dly-mine-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .dly-answer { margin: 0; font-size: 16px; line-height: 1.5; }
 .dly-more { display: block; font-size: 13px; }
 .dly-nb { white-space: nowrap; }

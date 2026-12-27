@@ -26,7 +26,7 @@ test('Lùi phiên, cắt lên, đếm, tên tự đặt, chữ có dấu, chú t
   const m = I.sma(C, 10); same(val('cross(close, ma(close, 10))'), C.map((c, i) => (i > 0 && m[i - 1] != null && c > m[i] && C[i - 1] <= m[i - 1] ? 1 : 0)), 'cross');
   eq(val('count(close > 0, 5)')[10], 5); eq(val('barssince(close > 1000000)').every((v) => v !== v), true);
   const f = F.compile('Đỉnh_cũ = hhv(high, 20)[1] // ghi chú\nmua = close > đỉnh_cũ và\n  volume > ma(volume, 20)\nbán = close < ma(close, 20) hoặc rsi(14) > 80');
-  const r = f.run(bars, {}); ok(r.entry.some(Boolean) && r.exit.some(Boolean)); eq(f.src.mua.replace(/\s+/g, ' '), 'close > đỉnh_cũ và volume > ma(volume, 20)');
+  const r = f.run(bars, {}); ok(r.entry.some(Boolean) && r.exit.some(Boolean)); eq(f.src.ban, 'close < ma(close, 20) hoặc rsi(14) > 80'); eq(f.src.mua.replace(/\s+/g, ' '), 'close > đỉnh_cũ và volume > ma(volume, 20)');
 });
 test('Thứ tự phép tính', () => { eq(val('2 + 3 * 4 - 6 / 2'), 11); eq(val('-2 * (1 + 2)'), -6); eq(val('1 > 2 or 3 > 2 and 1 > 2'), 0); eq(val('not 1 > 2 and 2 > 1'), 1); });
 test('Cùng tín hiệu với chiến lược MA cắt nhau có sẵn', () => {

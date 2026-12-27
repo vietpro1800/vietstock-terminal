@@ -47,6 +47,15 @@
     if (v) keep[key] = v; else delete keep[key];
     try { localStorage.setItem(KEY, JSON.stringify(keep)); } catch (e) { /* bỏ qua */ }
   }
+  // Chiến lược đã lưu có bật Báo mỗi ngày (js/my-strategies.js, bản chép trong localStorage). Lỗi ở đây không chặn câu báo điểm mua.
+  async function mine(sl, m, holds) {
+    let has = false; try { has = (localStorage.getItem('vst.quant.watch.v1') || '{}').length > 2; } catch (e) { /* bỏ qua */ }
+    if (!has) return '';
+    const F2 = [['formula', 'formula'], ['quant', 'quant'], ['my-strategies', 'myStrategies']];
+    for (let i = 0; i < F2.length; i++) await need(F2[i]);
+    const M = VST.myStrategies;
+    return M.notice(M.evaluate(M.watchList(), { data: m.data, index: m.index, pn: m.pn, holds: holds }), sl.id === 'pre' ? new Date(Date.now() + VN).toISOString().slice(11, 16) : '');
+  }
   let busy = false; const fails = {};
   async function run(sl) {
     for (let i = 0; i < FILES.length; i++) await need(FILES[i]);
@@ -59,6 +68,7 @@
     const day = new Date(pk.t * 1000 + VN).toISOString().slice(0, 10); if (day !== sl.key.slice(0, 10)) throw new Error('chưa có phiên hôm nay');
     const buy = pk.buy.map(function (r) { return { symbol: r.symbol, score: r.score, prio: r.prio, trial: E.trial(r), good: !!VST.earnings && !E.later(r) && VST.earnings.rank(r.symbol) < 1, mid: !!VST.earnings && VST.earnings.rank(r.symbol) >= 2 }; });
     texts(sl.id, buy, sellList(E, holds, E.latest(m.pn, m.data, function () { return true; }), m.bars), new Date(Date.now() + VN).toISOString().slice(11, 16)).forEach(function (t) { VST.shellAlerts.notify(t, null, 'quant?tab=daily'); });
+    try { const t = await mine(sl, m, holds); if (t) VST.shellAlerts.notify(t, null, 'quant?tab=daily'); } catch (e) { /* thử lại ở lượt báo sau */ }
   }
   function tick() {
     if (busy || !VST.marketClock || !VST.shell || !VST.shell.can || !VST.shell.can('quant')) return;
