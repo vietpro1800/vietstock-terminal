@@ -346,8 +346,8 @@
 .ov-s-ins[hidden] { display: none; }
 @media (min-width: 768px) {
   .ov-tile.ov-ins-tile { grid-column: 1 / -1; }
-  .ins-list summary { grid-template-columns: 48px 60px minmax(0, 1fr) minmax(0, 1.1fr); grid-template-areas: "d s w a"; }
-  .ov-s-ins .ins-list summary { grid-template-columns: 48px minmax(0, 1fr) minmax(0, 1.1fr); grid-template-areas: "d w a"; }
+  .ins-list summary { grid-template-columns: 58px 60px minmax(0, 1fr) minmax(0, 1.1fr); grid-template-areas: "d s w a"; }
+  .ov-s-ins .ins-list summary { grid-template-columns: 58px minmax(0, 1fr) minmax(0, 1.1fr); grid-template-areas: "d w a"; }
 }
 @media (min-width: 1200px) { .ins-two { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); } }
 @media (max-width: 767px) { .ins-holders .cf-nm { max-width: 118px; } .ins-holders .cf-table td, .ins-holders .cf-table th { padding-left: 4px; padding-right: 4px; font-size: var(--fs-sm); } }
