@@ -5051,15 +5051,18 @@ window.VST = window.VST || {};
       this._signalsDrawn = false;
       const data = this.chart.getDataList();
       if (!list.length || data.length < 2 || !this.tf || this.tf.resolution !== 'D' || this.tf.aggregate || this.tf.mult > 1) return;
-      const marks = [];
+      const marks = [], at = {};
       list.forEach((f) => {
         const t = Date.parse(f.date + 'T12:00:00+07:00');
         let k = -1;
         for (let i = data.length - 1; i >= 0; i--) if (data[i].timestamp <= t) { k = i; break; }
         if (k < 0 || t - data[k].timestamp > 86400000) return;
-        const up = f.pos === 'above';
-        marks.push({ name: 'vstAutoMark', groupId: SIGNAL_GROUP, lock: true, mode: 'normal', points: [{ timestamp: data[k].timestamp, value: up ? data[k].high : data[k].low }],
-          extendData: { color: f.color || C.accent || '#4f8cff', pos: up ? 'above' : 'below', text: f.text, fixed: true } });
+        const up = f.pos === 'above', key = k + (up ? 'a' : 'b');
+        // Nhiều lớp dấu cùng nến, cùng phía (điểm mua Quant + sự kiện…): gộp chữ vào một dấu để không chồng lên nhau.
+        if (at[key]) { const e = at[key].extendData; if (f.text) e.text = e.text ? e.text + ' · ' + f.text : f.text; return; }
+        at[key] = { name: 'vstAutoMark', groupId: SIGNAL_GROUP, lock: true, mode: 'normal', points: [{ timestamp: data[k].timestamp, value: up ? data[k].high : data[k].low }],
+          extendData: { color: f.color || C.accent || '#4f8cff', pos: up ? 'above' : 'below', text: f.text, fixed: true } };
+        marks.push(at[key]);
       });
       if (!marks.length) return;
       this.chart.createOverlay(marks);
