@@ -13,6 +13,7 @@ window.VST = window.VST || {};
   const pc = (v) => (v == null || !isFinite(v) ? '' : (v > 0 && v < 0.01 ? 'dưới 0,01' : (+(+v).toFixed(2)).toLocaleString('vi-VN')) + '%');
   const money = (v) => (!(v > 0) ? '0 đồng' : v >= 1e12 ? nf(v / 1e12, 1) + ' nghìn tỷ' : v >= 1e9 ? nf(v / 1e9, v >= 1e10 ? 0 : 1) + ' tỷ' : nf(Math.max(1, v / 1e6)) + ' triệu');
   const dm = (d, y) => (d ? d.slice(8, 10) + '/' + d.slice(5, 7) + (y ? '/' + d.slice(0, 4) : '') : '');
+  const dy = (d) => (d ? dm(d) + '/' + d.slice(2, 4) : ''), dl = (d) => (d.slice(0, 4) === I().today().slice(0, 4) ? dm(d) : dy(d)); // năm hai chữ số; dòng trong năm nay bỏ năm
   const span = (o) => (o.f && o.z && o.f !== o.z ? dm(o.f, o.f.slice(0, 4) !== o.z.slice(0, 4)) + ' đến ' + dm(o.z, true) : dm(o.z || o.f, true));
   const seg = (k, list, cur, label) => '<div class="ov-seg" role="group" aria-label="' + label + '">' + list.map((x) => '<button type="button" data-set="' + k + '" data-v="' + x[0] + '" class="' + (String(x[0]) === String(cur) ? 'active' : '') + '" aria-pressed="' + (String(x[0]) === String(cur)) + '">' + x[1] + '</button>').join('') + '</div>';
   const DAYS = [[30, '30 ngày'], [90, '90 ngày']], EX = [['', '3 sàn'], ['HOSE', 'HOSE'], ['HNX', 'HNX'], ['UPCoM', 'UPCoM']], BY = [['d', 'Mới nhất'], ['v', 'Giá trị lớn']];
@@ -106,7 +107,7 @@ window.VST = window.VST || {};
     row(o) {
       const v = this.val(o), ph = I().phase(o), role = whoRole(o);
       return '<li><details data-id="' + esc(o.id) + '"' + (this.open[o.id] ? ' open' : '') + '><summary>' +
-        '<span class="ins-d">' + dm(o.d) + '</span>' + (this.symbol ? '' : '<b class="ins-s">' + esc(o.s) + '<small class="dim">' + esc(o.x) + '</small></b>') +
+        '<span class="ins-d">' + dl(o.d) + '</span>' + (this.symbol ? '' : '<b class="ins-s">' + esc(o.s) + '<small class="dim">' + esc(o.x) + '</small></b>') +
         '<span class="ins-w"><b>' + esc(o.who || (o.kind === 'co' ? 'Công ty' : 'Chưa ghi tên')) + '</b><small class="dim">' + esc(role) + '</small></span>' +
         '<span class="ins-a"><b class="' + cls(o) + '">' + esc(what(o)) + '</b><small class="dim">' + (o.need ? 'chưa đọc được số' : [v ? '≈ ' + money(v) : '', o.b != null ? 'còn ' + short(o.b) + (o.bp != null ? ' (' + pc(o.bp) + ')' : '') : '', PHASE[ph] ? PHASE[ph] + (ph !== 'end' ? ' ' + dm(o.f) + '–' + dm(o.z) : '') : ''].filter(Boolean).join(' · ')) + (o.issue ? (o.need ? ' · ' : ' · ') + 'phát hành, quyền mua' : '') + (o.fix ? ' · đính chính' : '') + '</small></span>' +
         '</summary><div class="ins-more"></div></details></li>';
@@ -133,7 +134,9 @@ window.VST = window.VST || {};
       if (this.symbol) {
         const part = (w, n, q) => (n ? w + ' ' + short(q) + ' CP (' + n + ' lần)' : ''), l = [part('đã mua', z.nBuy, z.buy), part('đã bán', z.nSell, z.sell)].filter(Boolean);
         const on = R.filter((o) => { const p = I().phase(o); return p === 'on' || p === 'wait'; }), run = on.map((o) => esc(o.who || 'một người') + (o.need ? '' : ' ' + (o.side === 'buy' ? 'mua' : 'bán') + ' ' + short(o.reg || 0)) + ' tới ' + dm(o.z)).slice(0, 3);
-        return !z.n ? 'Một năm qua không có công bố mua bán nào của lãnh đạo hay cổ đông lớn.' : 'Một năm qua ' + (l.length ? 'lãnh đạo, người liên quan và cổ đông lớn ' + l.join(', ') + '.' : 'có ' + z.n + ' công bố.') + (z.need ? ' ' + (l.length ? 'Còn ' : '') + z.need + ' công bố chưa đọc được số' + (R[0] && R[0].x === 'HOSE' ? ' vì HOSE đăng dạng ảnh quét' : '') + ', nên ' + (l.length ? 'tổng này còn thiếu.' : 'chưa cộng được mua hay bán bao nhiêu.') : '') + (run.length ? ' Đang mở đợt đăng ký: ' + run.join('; ') + '.' : '');
+        const why = R[0] && R[0].x === 'HOSE' ? ' vì HOSE đăng dạng ảnh quét' : '', done = l.length ? 'lãnh đạo, người liên quan và cổ đông lớn ' + l.join(', ') + '.' + (z.need ? ' Còn ' + z.need + ' công bố chưa đọc được số' + why + ', nên tổng này còn thiếu.' : '')
+          : 'có ' + z.n + ' công bố' + (z.need === z.n ? ', đều chưa đọc được số' + why + '.' : z.need ? ', trong đó ' + z.need + ' chưa đọc được số' + why + '.' : '.');
+        return (z.n ? 'Một năm qua ' + done : 'Một năm qua không có công bố mua bán nào của lãnh đạo hay cổ đông lớn.') + (run.length ? ' Đang mở đợt đăng ký: ' + run.join('; ') + '.' : '');
       }
       R.forEach((o) => { if (o.need || o.issue || o.fix || o.kind === 'co' || o.side === 'both' || !o.side) return; const v = this.val(o); if (v) a[o.k === 'reg' ? 'reg' : 'done'][o.side] += v; });
       const h = R.filter((o) => o.need && o.x === 'HOSE').length, t = {}; R.forEach((o) => { t[o.s] = 1; });
@@ -142,7 +145,7 @@ window.VST = window.VST || {};
     holdHtml() {
       const h = this.holders; if (!h) return this.raw === undefined ? '' : '<p class="state-msg is-empty">Chưa lấy được danh sách cổ đông của mã này.</p>';
       if (!h.length) return '<p class="state-msg is-empty">Chưa có danh sách cổ đông của mã này.</p>';
-      return '<div class="cr-table-wrap"><table class="cr-table cf-table"><thead><tr><th class="cr-left">Người nắm</th><th class="cr-num">Cổ phiếu</th><th class="cr-num">Tỷ lệ</th><th class="cr-num">Ngày ghi</th></tr></thead><tbody>' + h.slice(0, 40).map((x) => '<tr><td class="cr-left cf-nm"><b>' + esc(x.n) + '</b><br><small class="dim">' + esc(x.r || '') + '</small></td><td class="cr-num">' + (x.est ? '≈ ' : '') + qty(x.q) + '</td><td class="cr-num">' + (x.p != null ? pc(x.p) : '—') + '</td><td class="cr-num">' + dm(x.d, true) + '</td></tr>').join('') + '</tbody></table></div>';
+      return '<div class="cr-table-wrap"><table class="cr-table cf-table"><thead><tr><th class="cr-left">Người nắm</th><th class="cr-num">Cổ phiếu</th><th class="cr-num">Tỷ lệ</th><th class="cr-num">Ngày ghi</th></tr></thead><tbody>' + h.slice(0, 40).map((x) => '<tr><td class="cr-left cf-nm"><b>' + esc(x.n) + '</b><br><small class="dim">' + esc(x.r || '') + '</small></td><td class="cr-num">' + (x.est ? '≈ ' : '') + qty(x.q) + '</td><td class="cr-num">' + (x.p != null ? pc(x.p) : '—') + '</td><td class="cr-num">' + dy(x.d) + '</td></tr>').join('') + '</tbody></table></div>';
     }
 
     draw() {
