@@ -1312,6 +1312,61 @@ VST.auth.guard().then(function (ctx) {
     toast('Đã đặt cảnh báo: ' + PA.describe(a));
   }
 
+  // ---------- Điểm mua Quant trên biểu đồ (như tín hiệu chiến lược trên TradingView) ----------
+  // Cùng rổ mã, điểm và luật với tab Hôm nay / Kiểm trước khi mua (VST.edgeData, VST.edge): đánh dấu các phiên trong 61 phiên gần nhất
+  // mà mã có điểm mua (Kiểm lại sau vượt đỉnh, Vượt đỉnh ở mã điểm cao, Rẻ lãi tăng tốc), kèm điểm. Tải cả rổ nên chỉ chạy khi bấm.
+  const quant = { sym: null, marks: [], busy: false };
+  function quantScripts() {
+    if (VST.edgeData && VST.edge && VST.daily) return Promise.resolve();
+    const me = document.querySelector('script[src*="js/app.js"]'), m = me && /\?v=\d+/.exec(me.getAttribute('src')), q = m ? m[0] : '';
+    const add = (f) => new Promise((ok, fail) => { const el = document.createElement('script'); el.src = f + q; el.onload = ok; el.onerror = fail; document.head.appendChild(el); });
+    return ['js/backtest.js', 'js/daily.js', 'js/edge.js', 'js/edge-data.js'].reduce((p, f) => p.then(() => {
+      const have = { 'js/backtest.js': VST.backtest, 'js/daily.js': VST.daily, 'js/edge.js': VST.edge, 'js/edge-data.js': VST.edgeData };
+      return have[f] ? null : add(f);
+    }), Promise.resolve());
+  }
+  function applyQuantMarks() { rt.forEach((r) => { if (r && r.view && r.view.setSignalMarks) r.view.setSignalMarks(quant.marks); }); }
+  async function toggleQuantMarks(sym) {
+    const toast = (m) => { if (VST.shell && VST.shell.toast) VST.shell.toast(m); };
+    if (quant.sym === sym && quant.marks.length) { quant.marks = []; quant.sym = null; applyQuantMarks(); return; }
+    if (quant.busy) { toast('Đang tải điểm mua Quant…'); return; }
+    quant.busy = true;
+    toast('Đang tải điểm mua Quant của ' + sym + ' (chấm điểm cả rổ mã, lần đầu mất khoảng một phút)…');
+    try {
+      await quantScripts();
+      const m = await VST.edgeData.market([sym]);
+      const E = VST.edge, iso = (t) => new Date((t + 7 * 3600) * 1000).toISOString().slice(0, 10);
+      const out = [];
+      let last = null, run = null;
+      m.pn.days.forEach((d) => {
+        const r = m.pn.at.get(d).get(sym);
+        if (!r) return;
+        const prev = last;
+        last = r;
+        if (!E.isBuy(r.kind)) { run = null; return; }
+        // Nhiều phiên liền nhau: nhãn ở phiên đầu (kèm số phiên), các phiên sau chỉ có dấu, để nhãn không chồng lên nhau.
+        if (run && prev && prev.i === r.i - 1) {
+          run.n++;
+          run.mark.text = run.head + ' (' + run.n + ' phiên)';
+          out.push({ symbol: sym, date: iso(r.time), text: '', color: C_SIGNAL });
+          return;
+        }
+        const head = ((E.KINDS[r.kind] || {}).short || 'Điểm mua') + ' · ' + Math.round(r.score);
+        const mark = { symbol: sym, date: iso(r.time), text: head, color: C_SIGNAL };
+        run = { n: 1, head: head, mark: mark };
+        out.push(mark);
+      });
+      quant.sym = sym; quant.marks = out;
+      applyQuantMarks();
+      const sc = last ? ' Điểm phiên gần nhất: ' + Math.round(last.score) + '/100.' : ' Mã chưa đủ thanh khoản hoặc lịch sử để chấm điểm.';
+      toast(out.length ? sym + ': ' + out.length + ' phiên có điểm mua Quant trong 61 phiên gần nhất (dấu xanh dưới nến, chỉ khung ngày).' + sc
+        : sym + ' không có điểm mua Quant trong 61 phiên gần nhất.' + sc);
+    } catch (e) {
+      toast('Không tải được điểm mua Quant. ' + messageOf(e));
+    } finally { quant.busy = false; }
+  }
+  const C_SIGNAL = '#2962ff';
+
   // Menu chuột phải trên biểu đồ: "Báo khi giá ≥ / ≤ mức này" (mức gần giá hiện tại lên trước), ghi vào danh sách cảnh báo chung.
   let pmenu = null;
   function priceMenu(p) {
@@ -1341,6 +1396,8 @@ VST.auth.guard().then(function (ctx) {
           else if (g.dataset.cm === 'hideind') v.toggleAllStudies();
           else if (g.dataset.cm === 'shot') v.screenshot();
           else if (g.dataset.cm === 'copyshot') copyShot(v);
+          else if (g.dataset.cm === 'quant') toggleQuantMarks(cur().symbol);
+          else if (g.dataset.cm === 'precheck') VST.nav.open('lab.html?symbol=' + encodeURIComponent(cur().symbol) + '&tab=check');
           else if (g.dataset.cm === 'delind') { v.removeAllStudies(); if (VST.shell && VST.shell.toast) VST.shell.toast('Đã xóa mọi chỉ báo của ô này (Ctrl+Z để lấy lại).'); }
           return;
         }
@@ -1371,6 +1428,8 @@ VST.auth.guard().then(function (ctx) {
       (canAlert && VST.universe && VST.universe.info && VST.universe.info[sym] ? '<button type="button" role="menuitem" data-jn="B">Ghi lệnh mua tại ' + esc(txt) + ' vào Nhật ký</button>' : '') +
       '<button type="button" role="menuitem" data-cm="hline">Vẽ đường ngang tại ' + esc(txt) + '</button>' +
       (canAlert ? '<hr class="chart-pmenu-sep">' : '') +
+      (VST.universe && VST.universe.info && VST.universe.info[sym] ? '<button type="button" role="menuitem" data-cm="quant">' + (quant.sym === sym && quant.marks.length ? 'Ẩn điểm mua Quant' : 'Hiện điểm mua Quant (61 phiên)') + '</button>' +
+        '<button type="button" role="menuitem" data-cm="precheck">Kiểm trước khi mua ' + esc(sym) + '</button>' : '') +
       '<button type="button" role="menuitem" data-cm="ind">Thêm chỉ báo…</button>' +
       '<button type="button" role="menuitem" data-cm="reset">Về khung nhìn mặc định</button>' +
       '<button type="button" role="menuitem" data-cm="settings">Cài đặt biểu đồ…</button>' +

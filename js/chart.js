@@ -33,6 +33,7 @@ window.VST = window.VST || {};
   ];
   const PATTERN_GROUP = 'pattern'; // mẫu hình mở từ trang Quét mẫu hình (chỉ xem, không lưu như hình vẽ)
   const TRADE_GROUP = 'trades'; // điểm mua / bán đã ghi ở Nhật ký lệnh (chỉ xem)
+  const SIGNAL_GROUP = 'signals'; // điểm mua Quant (VST.edge) của mã đang xem, bật ở menu chuột phải (chỉ xem)
   const ALERT_GROUP = 'alerts'; // đường mức cảnh báo giá của mã (chỉ xem, không lưu như hình vẽ)
   const AUTO_GROUP = 'auto'; // hình do nút "AI Art" tạo (js/chart-auto.js), tách khỏi hình người dùng vẽ; hình đã sửa chuyển sang nhóm hình vẽ và được lưu
   const AUTO_KEY = 'vst.autodraw.v1';
@@ -4879,9 +4880,37 @@ window.VST = window.VST || {};
       this._patternDrawn = true;
     }
 
+    // Điểm mua Quant của mã (app.js tính bằng VST.edge trên cả rổ): [{ symbol, date: 'YYYY-MM-DD', text, color? }]. Chỉ khung ngày, đúng mã.
+    setSignalMarks(list) {
+      this._signals = (list || []).filter((f) => f && /^\d{4}-\d{2}-\d{2}$/.test(f.date) && f.symbol).slice(-120);
+      this._drawSignals();
+    }
+    _drawSignals() {
+      if (!this.chart || this._dead || !VST.chartAuto) return;
+      const list = (this._signals || []).filter((f) => f.symbol === this.symbol);
+      if (!list.length && !this._signalsDrawn) return;
+      this.chart.removeOverlay({ groupId: SIGNAL_GROUP });
+      this._signalsDrawn = false;
+      const data = this.chart.getDataList();
+      if (!list.length || data.length < 2 || !this.tf || this.tf.resolution !== 'D' || this.tf.aggregate || this.tf.mult > 1) return;
+      const marks = [];
+      list.forEach((f) => {
+        const t = Date.parse(f.date + 'T12:00:00+07:00');
+        let k = -1;
+        for (let i = data.length - 1; i >= 0; i--) if (data[i].timestamp <= t) { k = i; break; }
+        if (k < 0 || t - data[k].timestamp > 86400000) return;
+        marks.push({ name: 'vstAutoMark', groupId: SIGNAL_GROUP, lock: true, mode: 'normal', points: [{ timestamp: data[k].timestamp, value: data[k].low }],
+          extendData: { color: f.color || C.accent || '#4f8cff', pos: 'below', text: f.text, fixed: true } });
+      });
+      if (!marks.length) return;
+      this.chart.createOverlay(marks);
+      this._signalsDrawn = true;
+    }
+
     _scheduleAuto() {
       this._drawAlertLines();
       this._drawTrades();
+      this._drawSignals();
       this._drawPattern();
       if (!VST.chartAuto) return;
       // Đang vẽ hiệu ứng: dữ liệu làm mới (nến mới, giá realtime) chờ vẽ xong mới vẽ lại; đổi mã / khung thì dừng hiệu ứng.
