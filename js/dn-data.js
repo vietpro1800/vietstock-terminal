@@ -215,11 +215,11 @@
     thuong: { n: 'Nhà Thương', e: [['%', 'vil', 'cost', 76], ['%', 'wall', 'hp', 150]], no: ['eleph', 'earch', 'balls', 'warship3'], d: ['Dân rẻ hơn (38 lương thực)', 'Tường cứng hơn 50%'] },
     aicap: { n: 'Ai Cập', e: [['p', 'g_g', 20], ['%', 'char', 'hp', 125], ['+', 'priest', 'rg', 2000]], no: ['cav', 'sword3', 'coin', 'alch'], d: ['Đào vàng nhanh 20%', 'Chiến xa thêm 25% máu', 'Thầy tế khấn xa thêm 2 ô'] },
     hylap: { n: 'Hy Lạp', e: [['%', 'spear', 'sp', 125], ['%', 'warship', 'sp', 120]], no: ['harch', 'earch', 'martyr', 'sword4'], d: ['Giáo binh đi nhanh hơn 25%', 'Thuyền chiến nhanh hơn 20%'] },
-    batu: { n: 'Ba Tư', e: [['p', 'g_hunt', 30], ['%', 'eleph', 'sp', 135]], no: ['phal2', 'farm3', 'bow3', 'stone3'], d: ['Săn thú nhanh 30%', 'Voi đi nhanh hơn 35%'] },
+    batu: { n: 'Ba Tư', e: [['p', 'g_hunt', 30], ['%', 'eleph', 'sp', 135], ['p', 'g_farm', 15], ['%', 'cav', 'hp', 112]], no: ['phal2', 'farm3', 'bow3', 'stone3'], d: ['Săn thú nhanh 30%, gặt lúa nhanh 15%', 'Voi đi nhanh hơn 35%, kỵ binh thêm 12% máu'] },
     assyria: { n: 'Assyria', e: [['%', 'arch', 'rl', 78], ['%', 'vil', 'sp', 110]], no: ['eleph', 'phal2', 'mono', 'wall3'], d: ['Quân bắn cung bắn nhanh hơn 28%', 'Dân đi nhanh hơn 10%'] },
     babylon: { n: 'Babylon', e: [['p', 'g_s', 30], ['%', 'tower', 'hp', 180], ['%', 'wall', 'hp', 160], ['p', 'faithr', 30]], no: ['eleph', 'cav3', 'balls', 'warship3'], d: ['Đào đá nhanh 30%', 'Chòi canh, tường rất cứng', 'Thầy tế hồi sức nhanh 30%'] },
-    roma: { n: 'La Mã', e: [['%', 'bld', 'cost', 87], ['%', 'sword', 'rl', 75]], no: ['harch', 'earch', 'chariot2', 'bow3'], d: ['Công trình rẻ hơn 13%', 'Quân kiếm đánh nhanh hơn 33%'] },
-    hung: { n: 'Hung Nô', e: [['%', 'cav', 'cost', 82], ['+', 'cav', 'los', 2]], no: ['phal', 'eleph', 'warship3', 'wall3'], d: ['Kỵ binh rẻ hơn 18%', 'Kỵ binh nhìn xa hơn'] },
+    roma: { n: 'La Mã', e: [['%', 'bld', 'cost', 80], ['%', 'sword', 'rl', 75], ['%', 'vil', 'cost', 90]], no: ['harch', 'earch', 'chariot2', 'bow3'], d: ['Công trình rẻ hơn 20%, dân rẻ hơn 10%', 'Quân kiếm đánh nhanh hơn 33%'] },
+    hung: { n: 'Hung Nô', e: [['%', 'cav', 'cost', 80], ['+', 'cav', 'los', 2], ['p', 'g_hunt', 25]], no: ['phal', 'eleph', 'warship3', 'wall3'], d: ['Kỵ binh rẻ hơn 20% và nhìn xa hơn', 'Săn thú nhanh 25%'] },
   };
 
   // Tài nguyên trên bản đồ: amt lượng; block chặn đường; who: 'v' dân, 'b' thuyền.
