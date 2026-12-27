@@ -2093,6 +2093,10 @@ VST.auth.guard().then(function (ctx) {
     renderSaved();
   }
 
+  // Khối "Chiến lược đã lưu" ở tab Hôm nay (js/my-strategies.js) dùng cùng danh sách này.
+  function tellSaved() { if (!MK && state.store) document.dispatchEvent(new CustomEvent('vst:quant-saved', { detail: state.saved.slice() })); }
+  document.addEventListener('vst:quant-saved-ask', tellSaved);
+
   function isMissingTable(e) {
     return !!(e && (e.code === 'PGRST205' || e.code === '42P01' || /quant_strategies/.test(String(e.message || ''))));
   }
@@ -2109,6 +2113,7 @@ VST.auth.guard().then(function (ctx) {
   }
 
   function renderSaved() {
+    tellSaved();
     const ul = $('qt-saved');
     $('qt-saved-count').textContent = state.saved.length ? state.saved.length + '/' + MAX_SAVED : '';
     if (!state.saved.length) {
