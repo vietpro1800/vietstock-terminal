@@ -1,18 +1,18 @@
 <!DOCTYPE html>
-<!-- Thử chơi mạng Dựng Nước trên một màn hình: hai khung là hai người chơi. ?net=bc (mặc định, không qua máy chủ) hoặc ?net=real (qua kênh Supabase Realtime, không ghi bảng nào). Khung trái mở phòng, khung phải tự vào; &go=1 vào trận luôn. -->
+<!-- Thử chơi mạng Dựng Nước trên một màn hình: hai khung là hai người chơi. ?net=bc (mặc định, không qua máy chủ) hoặc ?net=real (qua kênh Supabase Realtime, không ghi bảng nào). Khung trái mở phòng, khung phải tự vào; &go=1 vào trận luôn; &rtc=0 tắt nối thẳng. -->
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Dựng Nước, thử chơi mạng</title>
 <style>body{margin:0;background:#111;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:26px calc(100vh - 26px);gap:0 4px}#s{grid-column:1/-1;color:#ddd;font:12px/26px monospace;padding:0 8px;white-space:nowrap;overflow:hidden}iframe{border:0;width:100%;height:100%}</style></head>
 <body><div id="s">đang mở…</div><iframe id="a" title="Người chơi 1"></iframe><iframe id="b" title="Người chơi 2"></iframe>
 <script>
 (function () {
-  var q = new URLSearchParams(location.search), net = q.get('net') === 'real' ? 'real' : 'bc', a = document.getElementById('a'), b = document.getElementById('b'), s = document.getElementById('s'), went = 0, base = 'dungnuoc-preview.html?net=' + net;
+  var q = new URLSearchParams(location.search), net = q.get('net') === 'real' ? 'real' : 'bc', a = document.getElementById('a'), b = document.getElementById('b'), s = document.getElementById('s'), went = 0, base = 'dungnuoc-preview.html?net=' + net + (q.get('rtc') ? '&rtc=' + q.get('rtc') : '');
   a.src = base + '&name=An&mk=1';
   setInterval(function () {
     var A = a.contentWindow.thu, B = b.contentWindow && b.contentWindow.thu, na = A && A.net, nb = B && B.net; if (!na) return;
     if (!b.src) { var e = a.contentDocument.querySelector('.dn-code'); if (e) b.src = base + '&name=B%C3%ACnh&room=' + e.textContent; return; }
     if (q.get('go') && !went && na.room && na.room.seats.length > 1) { went = 1; setTimeout(function () { na.go(); }, 600); }
     var top = nb ? Math.min(na.top || 0, nb.top || 0) : 0, ok = top ? (na.hash[top] === nb.hash[top] ? 'khớp' : 'LỆCH') : '-';
-    s.textContent = net + ' · nhịp ' + (na.w ? na.w.t : 0) + ' / ' + (nb && nb.w ? nb.w.t : 0) + ' · đối chiếu lượt ' + top + ': ' + ok + ' · chờ ' + na.stat.stall + ' / ' + (nb ? nb.stat.stall : 0) + ' · đồng bộ lại ' + (na.stat.resync + (nb ? nb.stat.resync : 0)) + ' · chủ nhịp ' + (na.host ? 'trái' : nb && nb.host ? 'phải' : '?');
+    s.textContent = net + ' · nhịp ' + (na.w ? na.w.t : 0) + ' / ' + (nb && nb.w ? nb.w.t : 0) + ' · đối chiếu lượt ' + top + ': ' + ok + ' · chờ ' + na.stat.stall + ' / ' + (nb ? nb.stat.stall : 0) + ' · đồng bộ lại ' + (na.stat.resync + (nb ? nb.stat.resync : 0)) + (na.bus.led ? ' · ' + (na.relay() ? 'qua kênh' : 'nối thẳng') + ', kênh ' + (na.bus.sent + (nb ? nb.bus.sent : 0)) + ' tin, thẳng ' + (na.bus.direct + (nb ? nb.bus.direct : 0)) : '') + ' · chủ nhịp ' + (na.host ? 'trái' : nb && nb.host ? 'phải' : '?');
   }, 300);
 })();
 </script></body></html>
