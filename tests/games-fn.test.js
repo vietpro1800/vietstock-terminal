@@ -64,7 +64,7 @@ async function call(tok, a, o) {
 }
 
 test('kiểm tra sức khỏe: gọi được cơ sở dữ liệu', async function () {
-  const r = await handler(new Request('http://f/vst-games?health=1')); eq(await r.json(), { ok: true, db: true, games: ['tl', 'ph', 'ty'] });
+  const r = await handler(new Request('http://f/vst-games?health=1')); eq(await r.json(), { ok: true, db: true, games: ['tl', 'ph', 'ty', 'cp'] });
 });
 test('chưa đăng nhập, sai token, chưa được cấp, chờ duyệt đều bị từ chối', async function () {
   for (const t of [null, 'tok-x', 'tok-c', 'tok-d']) eq((await call(t, { a: 'create', game: 'tl' })).status, 403, String(t));
@@ -75,8 +75,8 @@ test('CORS: trang của mình được, trang lạ không, chỉ nhận POST', a
   eq((await call('tok-a', null, { raw: '{hỏng' })).status, 400); eq((await call('tok-a', null, { raw: '"' + 'x'.repeat(3000) + '"' })).status, 413);
   ok((await call('tok-a', { a: 'get', id: "' or 1=1" })).body.err); ok((await call('tok-a', { a: 'join', code: '%%%%%' })).body.err);
 });
-for (const game of ['tl', 'ph', 'ty']) test('hai tài khoản chơi hết một ván ' + game + ' với 2 máy', async function () {
-  const A = (await call('tok-a', { a: 'create', game: game, rounds: 10, level: 2 })).body;
+for (const game of ['tl', 'ph', 'ty', 'cp']) test('hai tài khoản chơi hết một ván ' + game + ' với 2 máy', async function () {
+  const A = (await call('tok-a', { a: 'create', game: game, rounds: game === 'cp' ? 20 : 10, level: 2 })).body;
   ok(/^[A-Z0-9]{5}$/.test(A.room.code)); eq(A.room.seats[0].name, 'an');
   const id = A.room.id;
   eq((await call('tok-b', { a: 'join', code: A.room.code })).body.me, 1); ok((await call('tok-b', { a: 'start', id: id })).body.err);
@@ -84,11 +84,11 @@ for (const game of ['tl', 'ph', 'ty']) test('hai tài khoản chơi hết một 
   const V = globalThis.VST, E = V.gameServer.ENGINES[game], tok = ['tok-a', 'tok-b'];
   const slow = [];
   let k = 0;
-  for (; k < 400 && !r.room.view.g.over; k++) {
-    const st = await db.state(id), s = r.room.view.g.turn;
+  for (; k < 900 && !r.room.view.g.over; k++) {
+    const st = await db.state(id), s = E.turn(st);
     ok(s === 0 || s === 1, 'lượt phải là của người thật');
     const other = (await call(tok[1 - s], { a: 'get', id: id })).body;
-    if (game !== 'ty') { eq(other.hand, st.hands[1 - s]); ok(!('state' in other)); }
+    if (game !== 'ty' && game !== 'cp') { eq(other.hand, st.hands[1 - s]); ok(!('state' in other)); }
     if (k < 3) { const bad = (await call(tok[1 - s], { a: 'act', id: id, move: E.bot(st, s, () => 0.9, 2) })).body; ok(bad.err, 'đi hộ lượt người khác'); }
     const t = Date.now();
     r = (await call(tok[s], { a: 'act', id: id, move: E.bot(st, s, () => 0.9, 2) })).body;
@@ -124,7 +124,7 @@ test('mã nguồn không có khóa, luật ghim đúng mã commit của web', fu
   const rev = revs[0].split('/')[1];
   if (rev === '__REV__') return;
   if (/estate: false/.test(fs.readFileSync(path.join(ROOT, 'js/config.js'), 'utf8'))) return; // luật mới chưa triển khai: hàm đang chạy vẫn dùng bộ luật cũ, trang chơi chung bằng bàn cũ
-  for (const f of ['cards', 'tienlen', 'phom', 'tycoon', 'server']) {
+  for (const f of ['cards', 'tienlen', 'phom', 'tycoon', 'estate', 'server']) {
     const g = cp.spawnSync('git', ['show', rev + ':js/games/' + f + '.js'], { cwd: ROOT, encoding: 'utf8' });
     if (g.status !== 0) return; // bản tải nông không có commit cũ: bỏ qua
     ok(g.stdout === fs.readFileSync(path.join(ROOT, 'js/games/' + f + '.js'), 'utf8'), f + '.js đã đổi: đẩy lên main, đổi REV trong index.ts rồi triển khai lại vst-games');
@@ -139,7 +139,7 @@ test('mã nguồn không có khóa, luật ghim đúng mã commit của web', fu
   const realNow = Date.now;
   Date.now = () => realNow() + (globalThis.__clock || 0);
   globalThis.Deno = { env: { get: (k) => ({ SUPABASE_URL: base, SUPABASE_SERVICE_ROLE_KEY: SERVICE })[k] }, serve: (f) => { handler = f; } };
-  ['cards', 'tienlen', 'phom', 'tycoon', 'server'].forEach((f) => require(path.join(ROOT, 'js/games', f + '.js')));
+  ['cards', 'tienlen', 'phom', 'tycoon', 'estate', 'server'].forEach((f) => require(path.join(ROOT, 'js/games', f + '.js')));
   const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'vstg-')), 'index.mts');
   fs.writeFileSync(tmp, src.replace(/^import 'https:[^\n]+\n/gm, ''));
   process.removeAllListeners('warning');

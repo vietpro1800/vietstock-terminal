@@ -5,11 +5,12 @@
 // Luật chơi dùng đúng các tệp js/games/*.js của web, ghim theo mã commit REV (đổi luật: đổi REV rồi triển khai lại; kiểm thử: node tests/games-fn.test.js).
 // Chia bài, xúc xắc, kiểm nước đi, giờ lượt đều chạy ở đây; bài của người khác không bao giờ có trong câu trả lời.
 // Khóa service_role do Supabase tự cấp cho hàm qua biến môi trường, không nằm trong mã nguồn. Triển khai với --no-verify-jwt (hàm tự kiểm đăng nhập).
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/ad9a4605064fb7c8cc945077e870630ed0bf0ea2/js/games/cards.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/ad9a4605064fb7c8cc945077e870630ed0bf0ea2/js/games/tienlen.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/ad9a4605064fb7c8cc945077e870630ed0bf0ea2/js/games/phom.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/ad9a4605064fb7c8cc945077e870630ed0bf0ea2/js/games/tycoon.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/ad9a4605064fb7c8cc945077e870630ed0bf0ea2/js/games/server.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/ac2d9d1982891de4c4bfb4935363b4debb514a81/js/games/cards.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/ac2d9d1982891de4c4bfb4935363b4debb514a81/js/games/tienlen.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/ac2d9d1982891de4c4bfb4935363b4debb514a81/js/games/phom.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/ac2d9d1982891de4c4bfb4935363b4debb514a81/js/games/tycoon.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/ac2d9d1982891de4c4bfb4935363b4debb514a81/js/games/estate.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/ac2d9d1982891de4c4bfb4935363b4debb514a81/js/games/server.js';
 
 const DEFAULT_ORIGINS = [
   'https://vietpro1800.github.io', 'https://vntradepro.github.io', 'https://tradingnew.github.io',
