@@ -88,6 +88,7 @@
     openFromUrl();
     setTimeout(restoreSplit, 2500);
     watchVersion();
+    if (VST.seen) VST.seen.start(VST.auth.client, current);
   });
 
   // ---------- Ba thị trường (Chứng khoán VN | Forex & Vàng | Crypto) ----------
@@ -583,6 +584,7 @@
 
   function activate(id) {
     current = id;
+    if (VST.seen) VST.seen.page(id); // lần online gần nhất, xem ở trang Quản trị
     progress(!!(frames[id] && frames[id].loading));
     Object.keys(frames).forEach(function (k) {
       const el = frames[k].el;

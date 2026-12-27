@@ -158,6 +158,7 @@ js/auth.js          Supabase client, kiểm tra đăng nhập/quyền, thông b�
 js/login.js         Logic trang đăng nhập
 js/reset.js         Logic trang đặt lại mật khẩu
 js/admin.js         Logic trang quản trị
+js/seen.js          Ghi và hiện lần online gần nhất của từng tài khoản (trang quản trị)
 js/data.js          Lớp lấy dữ liệu (VndirectSource) — đổi nguồn dữ liệu tại đây
 js/indicators.js    Tính MA, Bollinger, RSI, MACD
 js/chart.js         Vẽ biểu đồ (dashboard + backtest)

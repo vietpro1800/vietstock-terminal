@@ -22,6 +22,12 @@
       if (+qs.get('w')) f.style.width = +qs.get('w') + 'px';
       const db = window.__db = PR_SAMPLE.makeDb();
       PR_SAMPLE.seedFiles(db, Date.UTC(2026, 11, 13, 9));
+      // Lần online gần nhất (js/seen.js) ở trang Quản trị: số giả, tài khoản 1 và 3 luôn mới.
+      Object.defineProperty(db, 'user_seen', { get: function () {
+        return [['1', 0, 'admin'], ['3', 20, 'quant'], ['2', 320, 'rrg'], ['4', 3 * 86400 + 60, 'dashboard']].map(function (x) {
+          return { user_id: x[0], page: x[2], seen_at: new Date(Date.now() - x[1] * 1000).toISOString() };
+        });
+      } });
       window.__client = function (uid) { return PR_SAMPLE.client(db, uid); };
       window.__me = function (uid) { return db.profiles.find(function (p) { return p.id === uid; }); };
       window.VST.shell = { open: function () { return true; } };
@@ -39,7 +45,7 @@
         VST.auth.mountUserBar = function () {};
       }
       document.querySelector('nav').onclick = function (e) { const b = e.target.closest('button'); if (b) show(b.dataset.p, b.dataset.u); };
-      show('powerrank', '1');
+      show(qs.get('page') || 'powerrank', '1');
     })();
   </script>
 </body>

@@ -8,7 +8,8 @@
   const STATUS_LABEL = { pending: 'Chờ duyệt', active: 'Hoạt động', locked: 'Đã khóa' };
   const ROLE_LABEL = { admin: 'Admin', user: 'Người dùng' };
 
-  const state = { me: null, rows: [], filter: null, search: '', defaults: null, dataDefault: false, saving: {} };
+  const state = { me: null, rows: [], filter: null, search: '', defaults: null, dataDefault: false, saving: {},
+    seen: null, seenAt: 0 }; // seen: { id tài khoản: dòng user_seen } lấy lúc seenAt; null = chưa lấy được (chưa có bảng)
   const COLS = 'id, email, role, status, created_at, pages, powerrank_data';
   // Cột riêng cạnh cột "Xếp hạng cơ bản": bật / tắt xem số liệu có sẵn (bản xem lập từ bộ file admin đã nạp). Lưu ở cột
   // powerrank_data của profiles / page_defaults, máy chủ chặn bằng RLS (mục 6b, 12 supabase/schema.sql).
@@ -16,6 +17,7 @@
   // Các mục cấp được (trừ trang Quản trị, chỉ admin): mỗi mục một cột, kèm danh sách trang mở theo (VST.auth.permColumns).
   const PERM_PAGES = auth.permColumns();
   const DEFAULT_KEY = '__default';
+  const SEEN_MS = 30000; // nhịp lấy lại lần online khi trang đang mở
 
   auth.guard({ admin: true }).then(function (ctx) {
     state.me = ctx.profile;
@@ -40,6 +42,62 @@
     $('list').addEventListener('click', onAction);
     $('perm').addEventListener('change', onPermChange);
     $('perm-data').addEventListener('click', onDataAll);
+    // Lần online: tự cập nhật khi trang đang hiện. Chỉ đổi chữ tại chỗ, không xếp lại danh sách (tránh nút chạy khỏi ngón tay).
+    setInterval(function () { if (!document.hidden && state.seen) refreshSeen(); }, SEEN_MS);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden && state.seen) refreshSeen(); });
+  }
+
+  // ---------- Đang online / lần online gần nhất (bảng user_seen, js/seen.js) ----------
+  async function loadSeen() {
+    try {
+      const res = await auth.client.from('user_seen').select('user_id, page, seen_at');
+      if (res.error) throw res.error;
+      const map = {};
+      (res.data || []).forEach(function (r) { map[r.user_id] = r; });
+      state.seen = map;
+      state.seenAt = Date.now();
+    } catch (err) { /* giữ số liệu lần trước, tính theo giờ lần trước; chưa có bảng thì không hiện phần này */ }
+  }
+
+  async function refreshSeen() {
+    await loadSeen();
+    paintSeen();
+  }
+
+  function seenOf(id) { return VST.seen.status(state.seen[id], state.seenAt, auth.PAGES); }
+
+  function seenTitle(id) {
+    const r = state.seen[id];
+    return r ? 'Lần online gần nhất: ' + fmtDate(r.seen_at) : 'Tài khoản chưa mở web từ khi có phần này';
+  }
+
+  function seenHtml(id) {
+    if (!state.seen) return '';
+    const s = seenOf(id);
+    return '<div class="user-seen' + (s.online ? ' is-on' : '') + '" title="' + esc(seenTitle(id)) + '"><i class="seen-dot" aria-hidden="true"></i><span>' + esc(s.text) + '</span></div>';
+  }
+
+  function paintSeen() {
+    if (!state.seen) return;
+    $('list').querySelectorAll('.user-row').forEach(function (el) {
+      const box = el.querySelector('.user-seen');
+      if (!box) return;
+      const s = seenOf(el.dataset.id), t = box.querySelector('span');
+      box.classList.toggle('is-on', s.online);
+      box.title = seenTitle(el.dataset.id);
+      if (t.textContent !== s.text) t.textContent = s.text;
+    });
+    paintOnline();
+  }
+
+  // Số người đang online ở đầu trang; quá 2 phút không lấy được số mới thì ghi rõ số liệu lúc nào.
+  function paintOnline() {
+    const el = $('online');
+    el.hidden = !state.seen;
+    if (!state.seen) return;
+    const n = VST.seen.count(state.rows, state.seen, state.seenAt), stale = Date.now() - state.seenAt > 120000;
+    el.classList.toggle('is-on', n > 0 && !stale);
+    el.innerHTML = '<i class="seen-dot" aria-hidden="true"></i>' + n + ' đang online' + (stale ? ' (lúc ' + fmtDate(state.seenAt).slice(-5) + ')' : '');
   }
 
   async function load() {
@@ -55,6 +113,7 @@
       if (def.error) throw def.error;
       state.defaults = def.data ? def.data.pages || [] : [];
       state.dataDefault = !!(def.data && def.data[DATA_COL]);
+      await loadSeen();
       if (!state.filter) state.filter = state.rows.some((r) => r.status === 'pending') ? 'pending' : 'all';
       $('notice').hidden = true;
       render();
@@ -77,10 +136,12 @@
       b.querySelector('.count').textContent = '(' + (counts[b.dataset.filter] || 0) + ')';
     });
 
-    const rows = state.rows.filter(function (r) {
+    paintOnline();
+    let rows = state.rows.filter(function (r) {
       return (state.filter === 'all' || r.status === state.filter) &&
         (!state.search || r.email.toLowerCase().includes(state.search));
     });
+    if (state.seen) rows = VST.seen.order(rows, state.seen, state.seenAt);
     $('list').innerHTML = rows.length ? rows.map(rowHtml).join('') : '<p class="dim center">Không có tài khoản nào.</p>';
     renderPerm();
   }
@@ -216,6 +277,7 @@
     return '<div class="user-row" data-id="' + esc(r.id) + '">' +
       '<div class="user-info">' +
         '<div class="user-email">' + esc(r.email) + (isMe ? ' <span class="dim">(bạn)</span>' : '') + '</div>' +
+        seenHtml(r.id) +
         '<div class="user-meta">' +
           '<span class="badge st-' + esc(r.status) + '">' + esc(STATUS_LABEL[r.status] || r.status) + '</span>' +
           '<span class="badge role-' + esc(r.role) + '">' + esc(ROLE_LABEL[r.role] || r.role) + '</span>' +
