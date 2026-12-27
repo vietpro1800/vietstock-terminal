@@ -157,7 +157,7 @@ window.VST = window.VST || {};
         (net.kind === 'online' ? '<div class="gm-says" role="group" aria-label="Nói nhanh">' + GS.SAY.map(function (t, k) { return '<button type="button" data-say="' + k + '">' + t + '</button>'; }).join('') + '</div>' : '') + '<div class="gm-over" hidden></div></div>';
       root.appendChild(toastEl);
       const ctx = { me: me, game: room.game, room: function () { return room; }, name: name, seatHtml: seatHtml, toast: toast,
-        send: async function (mv) { const my = gen, r = await net.call({ a: 'act', id: id, move: mv }); if (my !== gen) return null; if (r.err) toast(r.err); else receive(r, true); return r; } };
+        send: async function (mv) { const my = gen, r = await net.call({ a: 'act', id: id, move: mv }); if (my !== gen) return { gone: true }; if (r.err) toast(r.err); else receive(r, true); return r; } };
       table = room.game === 'ty' ? VST.TycoonTable(root.querySelector('.gm-table'), ctx) : VST.CardTable(root.querySelector('.gm-table'), ctx);
     }
 
@@ -288,7 +288,7 @@ window.VST = window.VST || {};
     root.addEventListener('submit', async function (e) {
       if (!e.target.closest('.gm-code')) return;
       e.preventDefault();
-      join(e.target.code.value);
+      join(e.target.querySelector('input').value);
     });
     async function join(code) {
       if (!nets.online) { toast('Chơi chung giữa các tài khoản sắp mở.'); return; }

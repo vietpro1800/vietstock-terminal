@@ -121,6 +121,7 @@ window.VST = window.VST || {};
       if (busy || sending) return;
       sending = true; drawActs();
       const r = await ctx.send(mv);
+      if (r && r.gone) return; // đã rời bàn trong lúc chờ
       sending = false;
       if (!r || r.err) { drawActs(); return; }
       sel.clear(); drawActs();

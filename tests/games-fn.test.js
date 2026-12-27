@@ -63,6 +63,9 @@ async function call(tok, a, o) {
   return { status: r.status, cors: r.headers.get('access-control-allow-origin'), body: t ? JSON.parse(t) : null, text: t };
 }
 
+test('kiểm tra sức khỏe: gọi được cơ sở dữ liệu', async function () {
+  const r = await handler(new Request('http://f/vst-games?health=1')); eq(await r.json(), { ok: true, db: true, games: ['tl', 'ph', 'ty'] });
+});
 test('chưa đăng nhập, sai token, chưa được cấp, chờ duyệt đều bị từ chối', async function () {
   for (const t of [null, 'tok-x', 'tok-c', 'tok-d']) eq((await call(t, { a: 'create', game: 'tl' })).status, 403, String(t));
 });

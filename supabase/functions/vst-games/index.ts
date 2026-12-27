@@ -114,6 +114,11 @@ const server = (globalThis as any).VST.gameServer.make({ store, rng, uuid: () =>
 
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
+  // GET ?health=1 (không cần đăng nhập): chỉ báo luật đã nạp và gọi được cơ sở dữ liệu, không trả dữ liệu nào.
+  if (req.method === 'GET' && new URL(req.url).searchParams.get('health')) {
+    const db = await rpc('game_load', { p_id: '00000000-0000-0000-0000-000000000000' }).then(() => true).catch((e) => { console.error('health', e.message); return false; });
+    return json(req, 200, { ok: db, db, games: Object.keys((globalThis as any).VST.gameServer.ENGINES) });
+  }
   if (req.method !== 'POST') return json(req, 405, { err: 'Chỉ nhận POST.' });
   try {
     const text = await req.text();
