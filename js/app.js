@@ -510,6 +510,17 @@ VST.auth.guard().then(function (ctx) {
         copyShot(activeView());
         return;
       }
+      // Space / Shift+Space: mã kế tiếp / trước trong danh mục theo dõi (như TradingView), khi không gõ chữ và không mở hộp nào.
+      if (e.code === 'Space' && !e.altKey && !e.ctrlKey && !e.metaKey && !e.isComposing && !e.defaultPrevented) {
+        const t = e.target;
+        if ((t && t.closest && (t.isContentEditable || t.closest('input, textarea, select, button, a, tr, [contenteditable], [role="menu"], [role="row"], [role="option"]'))) || document.querySelector('dialog[open]')) return;
+        const list = wl.list.filter((x) => okSymbol(x));
+        if (!list.length) return;
+        e.preventDefault();
+        const i = list.indexOf(cur().symbol), n = list.length;
+        selectSymbol(canonical(list[i < 0 ? 0 : (i + (e.shiftKey ? n - 1 : 1)) % n]));
+        return;
+      }
       if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing || e.defaultPrevented) return;
       if (e.code === 'KeyW') { // Alt+W: thêm mã đang xem vào danh mục theo dõi (như TradingView)
         const t = e.target;
