@@ -292,7 +292,7 @@
     if (!u.an) { if (o.rt === 'farm' && !o.sp) { o.sp = 1; } halt(u); face(u, e); u.an = 1; u.at = w.t; }
     if (o.rt === 'farm' && w.t % 60 === (u.i % 60)) u.d = rnd(w, 8);
     if (e.gt !== w.t) { e.gn = e.gt === w.t - 1 ? e.gc || 0 : 1; e.gt = w.t; e.gc = 0; } e.gc = (e.gc || 0) + 1; if (e.gc > (e.gn || 0)) e.gn = e.gc;
-    let rate = D.GATHER[o.rt]; const bon = (o.rt === 'tree' ? v(pl, 'g_w') : o.rt === 'stone' ? v(pl, 'g_s') : o.rt === 'gold' ? v(pl, 'g_g') : o.rt === 'farm' ? v(pl, 'g_farm') : o.rt === 'meat' ? v(pl, 'g_hunt') : (o.rt === 'sfish' || o.rt === 'dfish') ? v(pl, 'g_fish') : 0) + v(pl, 'g_all') + (pl.ai >= 5 ? 20 : 0);
+    let rate = D.GATHER[o.rt]; const bon = (o.rt === 'tree' ? v(pl, 'g_w') : o.rt === 'stone' ? v(pl, 'g_s') : o.rt === 'gold' ? v(pl, 'g_g') : o.rt === 'farm' ? v(pl, 'g_farm') : o.rt === 'meat' ? v(pl, 'g_hunt') : (o.rt === 'sfish' || o.rt === 'dfish') ? v(pl, 'g_fish') : 0) + v(pl, 'g_all') + [0, -25, -20, -10, 5, 25][pl.ai || 0];
     rate = Math.floor(rate * (100 + bon) / 100); u.pr += rate;
     while (u.pr >= 1000) {
       u.pr -= 1000; u.amt++;

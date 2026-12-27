@@ -162,7 +162,7 @@
       near('tree', 26, 8, 10, 2); near('tree', 32, 10, 14, 2); near('tree', 30, 11, 15, 2);
       const dp = spot(s, 11, 15, 1); if (dp) for (let i = 0; i < 5; i++) animals.push({ t: 'deer', x: dp.x + (i % 3) - 1, y: dp.y + (i > 2 ? 1 : 0) });
       if (!isl) { const e = spot(s, 16, 20, 1); if (e) { const t = rnd(o, 2) ? 'welep' : 'buff'; animals.push({ t: t, x: e.x, y: e.y }); animals.push({ t: t, x: e.x + 1, y: e.y }); } }
-      if (isl) { near('gold', 5, 12, 16, 1); near('berry', 5, 9, 13, 1); }
+      if (isl) { near('gold', 5, 12, 16, 1); near('berry', 5, 9, 13, 1); near('tree', 40, 12, 17, 2); near('tree', 40, 13, 18, 1); }
     });
 
     // Rừng, mỏ, thú ở phần còn lại.
