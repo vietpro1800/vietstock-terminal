@@ -14,13 +14,13 @@ window.VST = window.VST || {};
   // ctx: { me, game, room(), name(i), seatHtml(i, thêm), send(nước đi), hint() , toast(chữ) }
   function CardTable(root, ctx) {
     const isTl = ctx.game === 'tl';
-    let g = null, mine = [], sel = new Set(), acting = -1, note = '', busy = false, byRank = false;
+    let g = null, mine = [], sel = new Set(), acting = -1, note = '', busy = false, sending = false, byRank = false; // busy: đang vẽ các bước; sending: đang chờ máy chủ trả lời
     root.innerHTML = '<div class="gm-felt"><div class="gm-opps"></div><div class="gm-mid" aria-live="polite"></div><div class="gm-mine"></div></div>' +
       '<div class="gm-hand" role="group" aria-label="Bài của bạn"></div><p class="gm-hint" role="status"></p><div class="gm-acts" role="group" aria-label="Hành động"></div>';
     const q = function (s) { return root.querySelector(s); };
     const elO = q('.gm-opps'), elM = q('.gm-mid'), elMe = q('.gm-mine'), elH = q('.gm-hand'), elA = q('.gm-acts'), elN = q('.gm-hint');
     const seats = function () { return ctx.room().seats.length; };
-    const myTurn = function () { return ctx.me >= 0 && !busy && g && !g.over && g.turn === ctx.me; };
+    const myTurn = function () { return ctx.me >= 0 && !busy && !sending && g && !g.over && g.turn === ctx.me; };
 
     function status(i) {
       if (!g) return '';
@@ -77,7 +77,7 @@ window.VST = window.VST || {};
     function drawHand() {
       if (ctx.me < 0) { elH.innerHTML = '<p class="gm-who">Bạn đang xem. Vào ngồi khi có chỗ của máy.</p>'; return; }
       const s = sorted(), eaten = !isTl && g ? g.eaten[ctx.me] : [];
-      const two = s.cards.length > 9;
+      const two = s.cards.length > 7;
       const cell = function (c, i) {
         return '<button type="button" class="gm-hc' + (sel.has(c) ? ' sel' : '') + (s.cut.indexOf(i) >= 0 ? ' gap' : '') + (i < (s.meld || 0) ? ' inmeld' : '') + (eaten.indexOf(c) >= 0 ? ' eaten' : '') +
           '" data-c="' + c + '" aria-pressed="' + sel.has(c) + '" aria-label="' + C.spoken(c) + '">' + cardHtml(c) + '</button>';
@@ -96,7 +96,7 @@ window.VST = window.VST || {};
           if (live) {
             const err = cards.length ? TL.checkMove(Object.assign({}, g), ctx.me, cards) : '';
             if (cards.length && err) hint = err;
-            h = btn('play', 'Đánh', !busy && cards.length && !err, true) + btn('pass', 'Bỏ lượt', myTurn() && !!g.table) + btn('hint', 'Gợi ý', myTurn()) + (cards.length ? btn('clear', 'Bỏ chọn', true) : '');
+            h = btn('play', 'Đánh', !busy && !sending && cards.length && !err, true) + btn('pass', 'Bỏ lượt', myTurn() && !!g.table) + btn('hint', 'Gợi ý', myTurn()) + (cards.length ? btn('clear', 'Bỏ chọn', true) : '');
           }
         } else if (!g.down[ctx.me]) {
           const my = myTurn();
@@ -118,10 +118,10 @@ window.VST = window.VST || {};
     function draw() { drawSeats(); drawMid(); drawHand(); drawActs(); }
 
     async function send(mv) {
-      if (busy) return;
-      busy = true; drawActs();
+      if (busy || sending) return;
+      sending = true; drawActs();
       const r = await ctx.send(mv);
-      busy = false;
+      sending = false;
       if (!r || r.err) { drawActs(); return; }
       sel.clear(); drawActs();
     }

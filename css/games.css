@@ -76,7 +76,7 @@ html[data-theme="light"] {
 
 /* Bàn bài */
 .gm-table { min-width: 0; }
-.gm-felt { color: #eef6f2; background: radial-gradient(120% 90% at 50% 35%, var(--gm-felt-a), var(--gm-felt-b)); border: 1px solid var(--gm-line); border-radius: 20px; padding: 8px; display: grid; gap: 6px; grid-template-rows: auto minmax(120px, 1fr) auto; }
+.gm-felt { min-height: clamp(280px, calc(100vh - 400px), 620px); color: #eef6f2; background: radial-gradient(120% 90% at 50% 35%, var(--gm-felt-a), var(--gm-felt-b)); border: 1px solid var(--gm-line); border-radius: 20px; padding: 8px; display: grid; gap: 6px; grid-template-rows: auto minmax(120px, 1fr) auto; }
 .gm-opps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; align-items: start; } .gm-opps[data-n="1"] { grid-template-columns: minmax(0, 340px); justify-content: center; } .gm-opps[data-n="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); } .gm-opps[data-n="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .gm-mid { display: grid; place-content: center; justify-items: center; gap: 8px; min-height: 128px; min-width: 0; } .gm-felt .gm-who { color: inherit; opacity: 0.85; text-align: center; } .gm-who.big { font-size: var(--fs-md); }
 .gm-play { max-width: 100%; animation: gm-in 0.22s var(--ease); } .gm-play .gm-card { --cw: clamp(38px, 11vw, 60px); }
@@ -124,7 +124,7 @@ html[data-theme="light"] {
 @media (min-width: 620px) {
   .gm-hc .gm-card { --cw: 58px; } .gm-play .gm-card { --cw: 66px; } .gm-pile .gm-card { --cw: 66px; } .gm-row.mini .gm-card { --cw: 31px; } .gm-row.mini .gm-card i, .gm-row.mini .gm-card b { font-size: 16px; }
   .ty-sq span { display: block; } .ty-sq svg { width: 34%; } .ty-players { grid-template-columns: repeat(4, minmax(0, 1fr)); } .ty-idx { grid-template-columns: repeat(6, 1fr); } .ty-mineco > div { grid-template-columns: repeat(2, 1fr); } .ty-die { width: 52px; height: 52px; padding: 7px; } .ty-die i { width: 10px; height: 10px; }
-  .gm-felt { padding: 12px; grid-template-rows: auto minmax(200px, 1fr) auto; min-height: min(620px, calc(100vh - 330px)); } .gm-seat { padding: 8px; }
+  .gm-felt { padding: 12px; grid-template-rows: auto minmax(200px, 1fr) auto; } .gm-seat { padding: 8px; }
 }
 @media (min-width: 820px) { .gm-hc .gm-card { --cw: min(66px, calc((100vw - 2 * var(--gutter) - 20px) / 13)); } .gm-hand.two { display: flex; justify-content: center; gap: 0; } .gm-games { grid-template-columns: repeat(3, minmax(0, 1fr)); } .gm-lists { grid-template-columns: 1fr 1fr; } }
 @media (min-width: 1000px) {

@@ -43,7 +43,7 @@ window.VST = window.VST || {};
   }
 
   function TycoonTable(root, ctx) {
-    let g = null, busy = false, acting = -1, note = '', info = -1, log = [];
+    let g = null, busy = false, sending = false, acting = -1, note = '', info = -1, log = [];
     root.innerHTML = '<div class="ty-wrap"><div class="ty-board"><div class="ty-mid"><div class="ty-top"></div><div class="ty-note" role="status"></div><div class="ty-acts"></div></div></div></div>' +
       '<div class="ty-side"><div class="ty-players"></div><div class="ty-idx" aria-label="Chỉ số ngành"></div><div class="ty-mineco"></div><ol class="ty-log" aria-label="Diễn biến"></ol></div>';
     const q = function (s) { return root.querySelector(s); };
@@ -94,7 +94,7 @@ window.VST = window.VST || {};
     function drawMid() {
       const d = g.dice, turn = acting >= 0 ? acting : g.turn;
       q('.ty-top').innerHTML = '<span class="ty-round">Phiên ' + g.round + '/' + g.rounds + '</span><span class="ty-dice">' + (d ? die(d[0]) + die(d[1]) : '') + '</span>';
-      const my = !busy && !g.over && g.turn === ctx.me && ctx.me >= 0, f = g.offer;
+      const my = !busy && !sending && !g.over && g.turn === ctx.me && ctx.me >= 0, f = g.offer;
       let h = '', t = note;
       if (info >= 0) { t = infoHtml(info); h = '<button type="button" class="btn btn-sm" data-k="close">Đóng</button>'; }
       if (my && g.phase === 'roll') { if (info < 0) t = note || 'Đến lượt bạn.'; h += '<button type="button" class="btn btn-primary ty-roll" data-k="roll">Đổ xúc xắc</button>'; }
@@ -119,7 +119,7 @@ window.VST = window.VST || {};
       }
       q('.ty-players').innerHTML = h;
       q('.ty-idx').innerHTML = TY.SECTORS.map(function (x, i) { const v = g.idx[i]; return '<span data-sec="' + x.id + '"><small>' + x.name + '</small><b class="' + (v > 100 ? 'up' : v < 100 ? 'down' : '') + '">' + v + '</b></span>'; }).join('');
-      const mine = ctx.me >= 0 ? TY.holdings(g, ctx.me) : [], my = !busy && !g.over && g.turn === ctx.me;
+      const mine = ctx.me >= 0 ? TY.holdings(g, ctx.me) : [], my = !busy && !sending && !g.over && g.turn === ctx.me;
       q('.ty-mineco').innerHTML = mine.length ? '<h3>Công ty của bạn</h3><div>' + mine.map(function (i) {
         return '<span class="ty-co" data-sec="' + TY.SECTORS[B[i].sec].id + '"><b>' + esc(B[i].name) + '</b><small>' + TY.LEVELS[g.own[i].l] + ' · cổ tức ' + TY.feeOf(g, i) + '</small>' +
           '<button type="button" class="btn btn-sm" data-sell="' + i + '"' + (my ? '' : ' disabled') + '>Bán ' + TY.sellPrice(g, i) + '</button></span>';
@@ -129,11 +129,11 @@ window.VST = window.VST || {};
     function draw() { drawBoard(); drawMid(); drawSide(); }
 
     async function send(mv) {
-      if (busy) return;
-      busy = true; info = -1; drawMid();
+      if (busy || sending) return;
+      sending = true; info = -1; drawMid();
       const r = await ctx.send(mv);
-      busy = false;
-      if (!r || r.err) draw();
+      sending = false;
+      if (!r || r.err || !busy) draw();
     }
     let sellAsk = -1;
     root.addEventListener('click', function (e) {
