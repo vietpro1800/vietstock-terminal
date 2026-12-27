@@ -16,7 +16,7 @@
     if (q.get('edit')) { window.edi = DN.editor(g, {}); return; }
     if (net) {
       var id = 'thu-' + Math.random().toString(36).slice(2), cfg = { me: { uid: id, name: q.get('name') || 'Khách' }, debug: q.get('dbg') };
-      if (net === 'bc') cfg.bus = function (code) { var c = new BroadcastChannel('dn-' + code), b = { on: null, send: function (m) { c.postMessage(m); }, close: function () { c.close(); } }; c.onmessage = function (e) { if (b.on) b.on(e.data); }; return b; };
+      if (net === 'bc') cfg.bus = function (code) { var c = new BroadcastChannel('dn-' + code), b = { on: null, send: function (m) { c.postMessage(m); }, close: function () { c.close(); } }; c.onmessage = function (e) { if (b.on) b.on(e.data); }; return q.get('rtc') === '1' ? DN.mesh(b, { ledger: new DN.Ledger(id, null) }) : b; };
       else { var sc = window.VST.config.supabase, cl = window.supabase.createClient(sc.url, sc.publishableKey, { auth: { persistSession: false, autoRefreshToken: false } }); cfg.bus = function (code, st) { return DN.mesh(DN.Net.supaBus(cl, code, st), { ledger: new DN.Ledger(id, null), RTC: q.get('rtc') === '0' ? null : undefined }); }; }
       cfg.net = function (host, o) { DN.lobby(host, cfg, o); };
       window.thu = DN.lobby(g, cfg, Object.assign(DN.loadOpt(), { start: 'high' }), q.get('room')); if (q.get('mk')) window.thu.make(); return;
