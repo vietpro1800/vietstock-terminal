@@ -5,12 +5,16 @@
 // Luật chơi dùng đúng các tệp js/games/*.js của web, ghim theo mã commit REV (đổi luật: đổi REV rồi triển khai lại; kiểm thử: node tests/games-fn.test.js).
 // Chia bài, xúc xắc, kiểm nước đi, giờ lượt đều chạy ở đây; bài của người khác không bao giờ có trong câu trả lời.
 // Khóa service_role do Supabase tự cấp cho hàm qua biến môi trường, không nằm trong mã nguồn. Triển khai với --no-verify-jwt (hàm tự kiểm đăng nhập).
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/ac2d9d1982891de4c4bfb4935363b4debb514a81/js/games/cards.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/ac2d9d1982891de4c4bfb4935363b4debb514a81/js/games/tienlen.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/ac2d9d1982891de4c4bfb4935363b4debb514a81/js/games/phom.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/ac2d9d1982891de4c4bfb4935363b4debb514a81/js/games/tycoon.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/ac2d9d1982891de4c4bfb4935363b4debb514a81/js/games/estate.js';
-import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/ac2d9d1982891de4c4bfb4935363b4debb514a81/js/games/server.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/b777ad4d35d5e36b0ead9bc1fcc833dce9bc25a5/js/games/cards.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/b777ad4d35d5e36b0ead9bc1fcc833dce9bc25a5/js/games/tienlen.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/b777ad4d35d5e36b0ead9bc1fcc833dce9bc25a5/js/games/phom.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/b777ad4d35d5e36b0ead9bc1fcc833dce9bc25a5/js/games/tycoon.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/b777ad4d35d5e36b0ead9bc1fcc833dce9bc25a5/js/games/estate.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/b777ad4d35d5e36b0ead9bc1fcc833dce9bc25a5/js/games/duel.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/b777ad4d35d5e36b0ead9bc1fcc833dce9bc25a5/js/games/chess.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/b777ad4d35d5e36b0ead9bc1fcc833dce9bc25a5/js/games/xiangqi.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/b777ad4d35d5e36b0ead9bc1fcc833dce9bc25a5/js/games/go.js';
+import 'https://raw.githubusercontent.com/vietpro1800/vietstock-terminal/b777ad4d35d5e36b0ead9bc1fcc833dce9bc25a5/js/games/server.js';
 
 const DEFAULT_ORIGINS = [
   'https://vietpro1800.github.io', 'https://vntradepro.github.io', 'https://tradingnew.github.io',
