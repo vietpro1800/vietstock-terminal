@@ -27,11 +27,12 @@
       const rng = qs.get('seed') ? VST.cards.seeded(+qs.get('seed')) : undefined;
       const wait = function (ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); };
       const auto = function (root, page) {
+        let left = +qs.get('stop') || 1e9; // &stop=30: tự chơi 30 nước rồi dừng cho người xem bấm
         setInterval(function () {
-          const s = page.state(); if (s.running || !s.room || s.room.status !== 'play') return;
+          const s = page.state(); if (left <= 0 || s.running || !s.room || s.room.status !== 'play') return;
           const q = function (x) { return Array.from(root.querySelectorAll(x)).find(function (b) { return !b.disabled; }); };
           const b = q('.gm-over:not([hidden]) [data-do="next"]') || q('.gm-acts [data-k="eat"]') || q('.gm-acts [data-k="play"]') || q('.gm-acts [data-k="discard"]') || q('.gm-acts [data-k="draw"]') || q('.ty-acts [data-k="roll"]') || q('.ty-acts [data-k="buy"]') || q('.ty-acts [data-k="skip"]') || ['roll', 'buy', 'yes', 'auto', 'end', 'pass'].map(function (k) { return q('.cp-acts [data-a="' + k + '"]'); }).find(Boolean);
-          if (b) { b.click(); return; }
+          if (b) { left--; b.click(); return; }
           const h = q('.gm-acts [data-k="hint"]'); if (h) { h.click(); if (!root.querySelector('.gm-hc.sel')) { const p = q('.gm-acts [data-k="pass"]'); if (p) p.click(); } }
         }, 250);
       };

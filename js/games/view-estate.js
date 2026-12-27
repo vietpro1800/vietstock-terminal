@@ -139,7 +139,7 @@ window.VST = window.VST || {};
           h = [10, 50, 100].map(function (d, k) { return btn('bid', 'Trả ' + money(from + d), k ? '' : 'btn-primary', from + d > cash, from + d); }).join('') + btn('pass', 'Thôi');
         } else if (g.phase === 'buy') {
           const f = g.offer, own = ES.countOf(g, f.i, me), all = ES.mates(f.i).length;
-          t = 'Mua ' + tag(f.i) + '?<br><small>Khách ghé trả ' + (B[f.i].k === 'land' ? money(ES.landRent(f.i, 0)) + ', có khách sạn ' + money(ES.landRent(f.i, 5)) : B[f.i].k === 'go' ? ES.GO_RENT[own + 1] : ES.POWER_X[own + 1] + ' × số chấm') + ' · bạn có ' + own + '/' + all + ' ô cùng nhóm</small>' + (cash < f.v ? '<br><small class="down">Chưa đủ tiền: cầm cố bớt đất hoặc để đấu giá.</small>' : '');
+          t = 'Mua ' + tag(f.i) + '?<br><small>Khách trả ' + (B[f.i].k === 'land' ? money(ES.landRent(f.i, 0)) + ', khách sạn ' + money(ES.landRent(f.i, 5)) : B[f.i].k === 'go' ? ES.GO_RENT[own + 1] : ES.POWER_X[own + 1] + ' × số chấm') + ' · nhóm này bạn có ' + own + '/' + all + '</small>' + (cash < f.v ? '<br><small class="down">Chưa đủ tiền: cầm cố bớt đất hoặc để đấu giá.</small>' : '');
           h = btn('buy', 'Mua ' + money(f.v), 'btn-primary', cash < f.v) + btn('skip', 'Để đấu giá');
         } else if (g.phase === 'end') {
           t = 'Bạn có thể xây nhà hoặc chuộc đất trước khi hết lượt.';

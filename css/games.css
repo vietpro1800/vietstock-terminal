@@ -153,7 +153,7 @@ html[data-theme="light"] .cp-stage { background: radial-gradient(120% 90% at 50%
 .cp-float { position: absolute; transform: translate(-50%, -50%); font-size: 21px; font-weight: 800; color: #fff; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.5), 0 0 6px rgba(0, 0, 0, 0.55); pointer-events: none; animation: cp-up 1.3s ease-out forwards; white-space: nowrap; } .cp-float.up { color: #8dff9c; } .cp-float.down { color: #ffb0a8; }
 @keyframes cp-up { 0% { opacity: 0; margin-top: 10px; } 15% { opacity: 1; margin-top: 0; } 70% { opacity: 1; } 100% { opacity: 0; margin-top: -52px; } }
 .cp-dock { display: grid; gap: 6px; padding: 8px; background: var(--bg-panel); border: 1px solid var(--border); border-radius: 16px; }
-.cp-note { display: grid; place-items: center; min-height: 56px; text-align: center; line-height: 1.35; font-size: 15px; } .cp-note small { color: var(--text-dim); font-size: 12.5px; } .cp-note small b { color: var(--text); }
+.cp-note { display: grid; place-items: center; min-height: 58px; text-align: center; line-height: 1.35; font-size: 15px; } .cp-note small { color: var(--text-dim); font-size: 12.5px; } .cp-note small b { color: var(--text); }
 .cp-acts { min-height: 46px; align-items: center; } .cp-acts .btn { min-height: 46px; padding: 0 16px; font-weight: 600; } .cp-acts .cp-roll { min-width: 168px; font-size: 16px; } .cp-acts .cp-build { border-left: 6px solid var(--c); font-size: 13px; padding: 0 10px; }
 .cp-more { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; } .cp-more[hidden] { display: none; } .cp-more .btn { min-height: 36px; } .cp-more .btn:disabled, .cp .btn:disabled { opacity: 0.4; cursor: default; }
 .cp-tag { display: inline-flex; align-items: center; min-height: 28px; padding: 0 9px; margin: 2px; border: 1px solid var(--border-strong); border-left: 7px solid var(--c); border-radius: 7px; background: var(--bg-elev); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; } .cp-tag.sel { background: var(--accent); color: #fff; border-color: var(--accent); border-left-color: var(--c); }
@@ -181,7 +181,7 @@ html[data-theme="light"] .cp-stage { background: radial-gradient(120% 90% at 50%
 
 @media (max-width: 619px) {
   .cp-pn i { display: none; } .cp-more { flex-wrap: nowrap; } .cp-more .btn { padding: 0 9px; font-size: 12.5px; white-space: nowrap; } .cp-more svg { margin-right: 4px; }
-  .cp-tools { display: flex; } .cp-tools button { width: 36px; height: 36px; background: rgba(10, 20, 34, 0.5); } .cp-tools svg { width: 18px; height: 18px; }
+  .cp-pill { grid-auto-flow: column; } .cp-tools { display: flex; } .cp-tools button { width: 36px; height: 36px; background: rgba(10, 20, 34, 0.5); } .cp-tools svg { width: 18px; height: 18px; }
 }
 @media (min-width: 620px) {
   .cp-pl { padding: 7px 9px; min-height: 76px; } .cp-pl .gm-av { width: 34px; height: 34px; font-size: 15px; } .cp-money { font-size: 18px; } .cp-pn { font-size: 13px; } .cp-dots i { min-width: 17px; height: 16px; font-size: 11px; line-height: 16px; } .cp-dots em { font-size: 11.5px; line-height: 16px; }
