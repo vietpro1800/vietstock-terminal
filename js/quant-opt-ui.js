@@ -8,8 +8,7 @@
   const $ = (id) => document.getElementById(id);
   let C = null, key = '', fields = [], stop = false, last = null;
 
-  const sigKey = (c) => (c.mode === 'rules' ? JSON.stringify(c.rules) : c.strategy + JSON.stringify(c.params));
-  const defOf = (c) => (c.mode === 'rules' ? { mode: 'rules', rules: c.rules } : { mode: 'preset', strategy: c.strategy, params: c.params });
+  const sigKey = (c) => JSON.stringify(Q.defOf(c));
 
   function mount(ctx) {
     C = ctx;
@@ -50,7 +49,7 @@
 
   // Danh sách tham số theo chiến lược đang nhập; đổi chiến lược hoặc quy tắc thì dựng lại.
   function fill(conf) {
-    const k = conf.mode + '|' + (conf.strategy || JSON.stringify(conf.rules)) + '|' + conf.universe + '|' + !!conf.byScore + '|' + (conf.inParts > 1) + '|' + !!conf.outAt;
+    const k = conf.mode + '|' + (conf.strategy || conf.code || JSON.stringify(conf.rules)) + '|' + conf.universe + '|' + !!conf.byScore + '|' + (conf.inParts > 1) + '|' + !!conf.outAt;
     if (k === key) return;
     key = k;
     fields = O.fieldsOf(conf);
@@ -117,7 +116,7 @@
         }
         if (stop) break;
         if (j.k !== sk) {
-          const sf = Q.signalFn(defOf(j.conf)); sig = {}; sk = j.k;
+          const sf = Q.signalFn(Q.defOf(j.conf)); sig = {}; sk = j.k;
           syms.forEach((s) => { const x = sf.fn(D0.bars[s], { index: D0.index }); sig[s] = D0.scores ? Q.byScore(x, D0.scores[s], D0.prios && D0.prios[s]) : x; });
         }
         try {
@@ -162,7 +161,7 @@
     const mark = (ok) => '<span class="' + (ok ? 'up' : 'down') + '">' + (ok ? 'Đạt' : 'Chưa đạt') + '</span>';
     const tests = [
       ['Chọn trước, chạy sau', r.chain.cagr > 0 && r.chain.cagr > (r.chainBase.cagr || 0), 'Mỗi đoạn chỉ chọn tham số bằng dữ liệu trước đoạn đó: ' + y(r.chain) + ', sụt ' + pct(-r.chain.maxDrawdown) + '; tham số đang dùng ' + y(r.chainBase) + ', sụt ' + pct(-r.chainBase.maxDrawdown) + '.' +
-        (r.distinct > 2 ? ' Bộ được chọn đổi ' + r.distinct + ' lần qua ' + r.folds.length + ' đoạn, chưa ổn định.' : '')],
+        (r.distinct > 2 ? ' ' + r.folds.length + ' đoạn chọn ra ' + r.distinct + ' bộ khác nhau, chưa ổn định.' : '')],
       ['Khớp quá mức', r.pbo ? r.pbo.p <= 0.4 : false, r.pbo ? 'Chia đôi dữ liệu ' + r.pbo.all + ' cách: ' + C.num(r.pbo.p * 100, 0) + '% số lần bộ tốt nhất ở nửa này lại dưới trung bình ở nửa kia. Trên 40% là chọn tham số gần như bốc thăm.' : 'Cần từ 8 bộ trở lên để đo.'],
       ['May do thử nhiều bộ', r.sure >= 0.9, 'Thử ' + C.int(r.tried) + ' bộ thì riêng may rủi đã cho Sharpe khoảng ' + n2(r.luck) + '; bộ tốt nhất đạt ' + n2(r.best.sharpe) + '. Khả năng hơn mức may: ' + C.num(r.sure * 100, 0) + '%.'],
     ];

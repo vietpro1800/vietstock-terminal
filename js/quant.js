@@ -605,7 +605,10 @@
   }
 
   // Chiến lược đã chuẩn hóa → hàm tín hiệu (bars, ctx) → { entry, exit } và số phiên khởi động.
-  // def: { mode: 'preset', strategy, params } | { mode: 'rules', rules }.
+  // def: { mode: 'preset', strategy, params } | { mode: 'rules', rules } | { mode: 'formula', code } (js/formula.js).
+  function defOf(c) {
+    return c.mode === 'rules' ? { mode: 'rules', rules: c.rules } : c.mode === 'formula' ? { mode: 'formula', code: c.code } : { mode: 'preset', strategy: c.strategy, params: c.params };
+  }
   function signalFn(def) {
     if (def.mode === 'rules') {
       const rules = cleanRules(def.rules);
@@ -614,6 +617,10 @@
         lookback: rulesLookback(rules),
         needsIndex: rulesNeedIndex(rules),
       };
+    }
+    if (def.mode === 'formula') {
+      const f = VST.formula.compile(def.code);
+      return { fn: function (bars, ctx) { return f.run(bars, { index: ctx && ctx.index }); }, lookback: f.lookback(), needsIndex: f.needsIndex };
     }
     const st = bt.STRATEGIES[def.strategy];
     if (!st) throw new QuantError('Chiến lược không hợp lệ.');
@@ -1673,8 +1680,9 @@
   // Chuẩn hóa cấu hình lưu (Supabase cột config hoặc localStorage). Lỗi → QuantError.
   function normalizeConfig(raw) {
     raw = raw || {};
-    const out = { v: 1, mode: raw.mode === 'rules' ? 'rules' : 'preset' };
+    const out = { v: 1, mode: raw.mode === 'rules' || raw.mode === 'formula' ? raw.mode : 'preset' };
     if (out.mode === 'rules') out.rules = cleanRules(raw.rules);
+    else if (out.mode === 'formula') out.code = VST.formula.compile(raw.code).code;
     else {
       const st = bt.STRATEGIES[raw.strategy];
       if (!st) throw new QuantError('Chưa chọn chiến lược hợp lệ.');
@@ -1752,6 +1760,7 @@
     if (cfg.marketMa) risk.push('chỉ mua khi chỉ số trên MA' + cfg.marketMa + (cfg.marketExit ? ', bán hết khi thủng' : ''));
     const tail = risk.length ? ' Quản lý rủi ro: ' + risk.join(', ') + '.' : '';
     if (cfg.mode === 'rules') return 'Mua: ' + describeSide(cfg.rules.entry) + '. Bán: ' + describeSide(cfg.rules.exit) + '.' + tail;
+    if (cfg.mode === 'formula') { const f = VST.formula.compile(cfg.code).src; return 'Công thức, mua: ' + f.mua + '; bán: ' + f.ban + '.' + tail; }
     const st = bt.STRATEGIES[cfg.strategy];
     return st.no + '. ' + st.name + ' (' + st.params.map(function (d) { return d.label + ' ' + cfg.params[d.key]; }).join(', ') + ')' + (tail ? '.' + tail : '');
   }
@@ -1794,6 +1803,7 @@
     signalFn: signalFn,
     portfolio: portfolio,
     prepare: prepare,
+    defOf: defOf,
     byScore: byScore,
     avgValue: avgValue,
     equalWeight: equalWeight,

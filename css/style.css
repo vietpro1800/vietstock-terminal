@@ -1521,6 +1521,11 @@ select.input { appearance: none; padding-right: 32px;
 .qt-trade { cursor: pointer; }
 .qt-trade:hover td, .qt-trade:focus-visible td { background: var(--bg-hover); }
 .qt-wf-ctrl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+.qt-formula { display: grid; gap: 8px; }
+.qt-fm-samples { display: flex; flex-wrap: wrap; gap: 6px; }
+.qt-code { width: 100%; height: auto; min-height: 220px; padding: 10px; font: 14px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace; resize: vertical; white-space: pre; overflow-x: auto; tab-size: 2; }
+.qt-fm-help { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.7; }
+.qt-fm-help code { color: var(--accent); }
 .qt-opt .qt-opt-set { white-space: normal; min-width: 220px; }
 .qt-opt-tests { margin: 0 0 12px; padding-left: 18px; font-size: 13px; line-height: 1.5; }
 .qt-opt-sens { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 10px; font-size: 13px; }
