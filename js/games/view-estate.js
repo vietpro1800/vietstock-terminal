@@ -59,7 +59,7 @@ window.VST = window.VST || {};
     try { fast = localStorage.getItem(FAST) === '1'; } catch (e) { /* mặc định */ }
     root.innerHTML = '<div class="cp"><div class="cp-players"></div><div class="cp-stage"><div class="cp-3d"><p class="cp-load">Đang dựng bàn cờ…</p></div>' +
       '<div class="cp-pill"></div><div class="cp-tools"><button type="button" data-k="fast" aria-pressed="false" title="Máy đi nhanh gấp đôi">' + ICON.fast + '</button><button type="button" data-k="cam" title="Về toàn cảnh">' + ICON.eye + '</button></div><div class="cp-card" hidden></div></div>' +
-      '<div class="cp-dock"><div class="cp-note" role="status"></div><div class="cp-acts ty-acts"></div><div class="cp-more"><button type="button" class="btn btn-sm" data-k="mine">' + ICON.house + 'Đất của bạn</button><button type="button" class="btn btn-sm" data-k="trade">' + ICON.swap + 'Đổi đất</button><button type="button" class="btn btn-sm" data-k="log">' + ICON.list + 'Diễn biến</button></div></div><div class="cp-sheet" hidden></div></div>';
+      '<div class="cp-dock"><div class="cp-note" role="status"></div><div class="cp-acts ty-acts"></div><div class="cp-more"><button type="button" class="btn btn-sm" data-k="mine">' + ICON.house + 'Đất của bạn</button><button type="button" class="btn btn-sm" data-k="trade">' + ICON.swap + 'Đổi đất</button><button type="button" class="btn btn-sm cp-logbtn" data-k="log">' + ICON.list + 'Diễn biến</button></div><div class="cp-live"><ol class="cp-log" tabindex="0" aria-label="Diễn biến"></ol></div></div><div class="cp-sheet" hidden></div></div>';
     const q = function (s) { return root.querySelector(s); }, wrap = q('.cp');
 
     // Khung chơi vừa khít phần màn hình còn lại, không phải cuộn trang.
@@ -86,6 +86,13 @@ window.VST = window.VST || {};
         return '<button type="button" class="cp-pl' + (cur === s ? ' on' : '') + (g.dead[s] ? ' dead' : '') + (seat.away ? ' away' : '') + '" data-p="' + s + '" data-who="' + s + '"><span class="gm-av">' + esc((seat.name || '?').replace(/^Máy /, '').charAt(0).toUpperCase()) + '</span>' +
           '<span class="cp-pn">' + esc(ctx.name(s)).replace(/^Máy /, '<i>Máy </i>') + '</span><b class="cp-money">' + (g.dead[s] ? 'Phá sản' : money(c)) + '</b><span class="cp-dots">' + dots + (go ? '<i style="--c:#4b5a6b">' + go + '</i>' : '') + (g.jail[s] ? '<em>Trên đảo</em>' : '') + (seat.away ? '<em>Máy đi thay</em>' : '') + '</span>' + say + '</button>';
       }).join('');
+    }
+    // Dòng mới nhất ở trên cùng. Khung có sẵn dưới các nút; màn quá hẹp mới ẩn đi và dùng nút Diễn biến.
+    function logHtml() { return log.length ? log.slice(-80).reverse().map(function (x) { return '<li' + (x.s >= 0 ? ' data-p="' + x.s + '"' : '') + '>' + x.t + '</li>'; }).join('') : '<li>Chưa có gì xảy ra.</li>'; }
+    function drawLog() {
+      const el = q('.cp-live .cp-log'), top = el.scrollTop, was = el.scrollHeight;
+      el.innerHTML = logHtml();
+      el.scrollTop = top > 6 ? top + el.scrollHeight - was : 0; // đang đọc dòng cũ thì giữ nguyên chỗ
     }
     function drawPill() { q('.cp-pill').innerHTML = '<span>Vòng ' + g.round + (g.rounds ? '/' + g.rounds : '') + '</span>' + (g.pot ? '<span class="pot">Hũ trà đá ' + money(g.pot) + '</span>' : ''); q('[data-k="fast"]').setAttribute('aria-pressed', fast); }
 
@@ -172,7 +179,7 @@ window.VST = window.VST || {};
       if (!sheet) { el.innerHTML = ''; return; }
       const keep = el.firstChild && el.dataset.s === sheet ? el.querySelector('.cp-sb').scrollTop : 0;
       let t = '', h = '';
-      if (sheet === 'log') { t = 'Diễn biến'; h = '<ol class="cp-log">' + log.slice(-60).reverse().map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol>'; }
+      if (sheet === 'log') { t = 'Diễn biến'; h = '<ol class="cp-log">' + logHtml() + '</ol>'; }
       if (sheet.indexOf('own') === 0) {
         const s = +sheet.slice(3), list = ES.holdings(g, s);
         t = s === ctx.me ? 'Đất của bạn' : 'Đất của ' + esc(ctx.name(s));
@@ -234,20 +241,21 @@ window.VST = window.VST || {};
     return {
       sync: function (view) {
         g = JSON.parse(JSON.stringify(view)); busy = false; acting = -1;
+        if (!log.length) { (ctx.room().view.ev || []).forEach(function (e) { const t = /^(deal|dice)$/.test(e.t) ? '' : describe(e, ctx.name); if (t) log.push({ t: t, s: e.s }); }); drawLog(); } // vào lại ván dở
         if (g.who === ctx.me && g.phase === 'buy' && !g.auc && !g.trade && open < 0) { /* thẻ đất đang hỏi mua nằm trong khung dưới, không che bàn */ }
         draw(); paintBoard(); if (board && !my()) board.home(); else if (board && g.phase === 'roll') board.home();
       },
       event: function (e, _h, ms) {
         if (!g) return;
         busy = true; ms = ms || 600;
-        if (e.t === 'deal') { log = []; note = ''; sheet = ''; closeCard(); draw(); return; }
+        if (e.t === 'deal') { log = []; drawLog(); note = ''; sheet = ''; closeCard(); draw(); return; }
         if (e.s != null && e.s >= 0) acting = e.s;
         ES.apply(g, e);
         if (e.t === 'auc') g.auc = { i: e.i, bid: 0, min: e.v, by: -1, in: e.in };
         if (e.t === 'bid' && g.auc) { g.auc.bid = e.v; g.auc.by = e.s; }
         if (e.t === 'won' || e.t === 'unsold') g.auc = null;
         const t = describe(e, ctx.name);
-        if (t) { note = t; if (e.t !== 'dice') log.push(t); if (log.length > 120) log.shift(); }
+        if (t) { note = t; if (e.t !== 'dice') { log.push({ t: t, s: e.s }); if (log.length > 120) log.shift(); drawLog(); } }
         if (e.t === 'round') { drawPill(); return; }
         if (e.t === 'card') flip(e, ms);
         draw();
