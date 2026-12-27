@@ -135,7 +135,7 @@ html[data-theme="light"] {
 @media (prefers-reduced-motion: reduce) { .gm-ring, .ty-dice.roll .ty-die, .gm-play { animation: none; } .ty-tok { transition: none; } }
 
 /* Cờ tỷ phú xuyên Việt: sân khấu 3D chiếm phần lớn màn hình, người chơi ở trên, hỏi đáp ở dưới */
-.gm-art.cp { width: 78px; height: 62px; }
+.gm-art.cp { width: 78px; height: 62px; min-height: 0; }
 .gm-room.g-cp .gm-bar { margin-bottom: 6px; }
 .cp { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 6px; min-height: 520px; }
 .cp-players { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; } .cp-players[data-n="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cp-players[data-n="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
