@@ -103,6 +103,9 @@ VST.auth.guard().then(function (ctx) {
   });
   Object.keys(state.on).forEach(function (id) { if (!CRIT_OK(id)) delete state.on[id]; });
 
+  let FM = null;
+  if (VST.scanFormula) FM = VST.scanFormula.mount({ el: $('scan-criteria'), vn: !MK, vol: HAS_VOL, code: prefs.code, on: !!prefs.codeOn, changed: changed });
+
   if (!IN_QUANT) VST.auth.mountUserBar($('user-bar'), ctx.profile, MK ? MK.id + '-scan' : 'scan');
   buildControls();
   render();
@@ -137,11 +140,11 @@ VST.auth.guard().then(function (ctx) {
       }
       const b = e.target.closest('button[data-saved]');
       const x = b && list[+b.dataset.saved];
-      if (x) { applyFilters(x.filters); renderSaved('Đã áp dụng "' + x.name + '".'); }
+      if (x) { if (FM) FM.set(x.code || FM.code(), !!x.code); applyFilters(x.filters); renderSaved('Đã áp dụng "' + x.name + '".'); }
     });
     $('scan-save').addEventListener('submit', function (e) {
       e.preventDefault();
-      const r = scan.saved.save(readSaved(), $('scan-save-name').value, state.on, state.params);
+      const r = scan.saved.save(readSaved(), $('scan-save-name').value, state.on, state.params, FM && FM.on() ? FM.code() : '');
       if (r.error) { renderSaved(r.error); return; }
       writeSaved(r.list);
       $('scan-save-name').value = '';
@@ -205,7 +208,7 @@ VST.auth.guard().then(function (ctx) {
       if (tr) VST.nav.open(chartUrl(tr.dataset.symbol));
     });
 
-    $('scan-reset').addEventListener('click', function () { state.on = {}; syncCriteria(); changed(); });
+    $('scan-reset').addEventListener('click', function () { state.on = {}; if (FM) FM.set(FM.code(), false); syncCriteria(); changed(); });
     $('scan-reload').addEventListener('click', load);
     $('scan-export').addEventListener('click', exportCsv);
     $('scan-watch').addEventListener('click', addToWatchlist);
@@ -286,6 +289,7 @@ VST.auth.guard().then(function (ctx) {
   function applyPreset(id) {
     const ps = PRESETS.find((p) => p.id === id);
     if (!ps) return;
+    if (FM) FM.set(FM.code(), false);
     applyFilters(ps.filters);
     const f = $('scan-fact'); if (f) { f.innerHTML = factOf('p:' + id) ? '<b>' + esc(ps.label) + ':</b> <span class="' + factOf('p:' + id).cls + '">' + esc(factOf('p:' + id).text) + '</span>' : ''; f.hidden = !f.innerHTML; }
   }
@@ -313,10 +317,10 @@ VST.auth.guard().then(function (ctx) {
     const list = readSaved();
     // Số mã đạt từng bộ lọc đã lưu (đủ mọi tiêu chí, trong phạm vi đang chọn), khi đã có dữ liệu.
     const pool = state.rows ? state.rows.filter((findScope(state.universe) || SCOPES[0]).test) : null;
-    const cnt = (x) => { if (!pool) return ''; const f = {}; Object.keys(x.filters).forEach((id) => { if (CRIT_OK(id)) f[id] = x.filters[id]; }); return Object.keys(f).length ? ' <span class="count">' + scan.run(pool, f, 0).length + '</span>' : ''; };
+    const cnt = (x) => { if (!pool || x.code) return ''; const f = {}; Object.keys(x.filters).forEach((id) => { if (CRIT_OK(id)) f[id] = x.filters[id]; }); return Object.keys(f).length ? ' <span class="count">' + scan.run(pool, f, 0).length + '</span>' : ''; };
     $('scan-saved').innerHTML = list.length ? list.map((x, i) =>
       '<span class="scan-saved-chip"><button type="button" class="chip" data-saved="' + i + '" title="' +
-        esc(Object.keys(x.filters).filter(CRIT_OK).map((id) => scan.criterion(id).label).join(', ')) + (pool ? ' · số mã đạt trong phạm vi đang chọn' : '') + '">' + esc(x.name) + cnt(x) + '</button>' +
+        esc(Object.keys(x.filters).filter(CRIT_OK).map((id) => scan.criterion(id).label).concat(x.code ? ['Công thức tự viết'] : []).join(', ')) + (pool ? ' · số mã đạt trong phạm vi đang chọn' : '') + '">' + esc(x.name) + cnt(x) + '</button>' +
       '<button type="button" class="scan-saved-del" data-sdel="' + i + '" aria-label="Xóa bộ lọc ' + esc(x.name) + '">×</button></span>').join('')
       : '<span class="dim small">Chưa có. Bật các tiêu chí rồi đặt tên để lưu.</span>';
     if (msg != null) $('scan-save-msg').textContent = msg;
@@ -359,6 +363,7 @@ VST.auth.guard().then(function (ctx) {
       if (!MK && VST.edge) markEdge(rows, live); // sau lợi nhuận quý và P/E vì điểm mua 'cheap' cần hai số này
       state.rows = rows;
       state.failed = failed;
+      if (FM) { state.bars = {}; rows.forEach((r) => { state.bars[r.symbol] = live[r.symbol] || res[r.symbol].bars; }); state.index = null; }
       if (!rows.length) {
         const err = (res[universe[0]] || {}).error;
         showNotice('Không tải được dữ liệu các mã. ' + messageOf(err));
@@ -421,6 +426,21 @@ VST.auth.guard().then(function (ctx) {
 
   // ---------- Hiển thị ----------
 
+  // Công thức tự viết (js/scan-formula.js): cần nến trong bộ nhớ, bản lưu tạm trong phiên không có nên lúc đó phải tải lại.
+  function formulaRows(pool) {
+    if (!FM || !FM.on()) { if (FM) FM.count(''); return pool; }
+    if (!state.bars) { FM.count('đang tải…'); if (!$('scan-reload').disabled) load(); return pool; }
+    if (FM.needsIndex() && !state.index) {
+      FM.count('đang tải VN-Index…');
+      if (!state.indexBusy) { state.indexBusy = true; const s = VST.config.backtest.indexSymbol; source.getHistoryBatch([s], LOAD_TF).then(function (r) { state.index = (r[s] && r[s].bars) || []; }, function () { state.index = []; }).then(function () { state.indexBusy = false; if (!state.index.length) showNotice('Không tải được VN-Index nên công thức có vnindex chưa ra mã nào. Bấm Tải lại dữ liệu để thử lại.'); render(); }); }
+      return [];
+    }
+    const x = FM.result(state.bars, state.index);
+    const out = pool.filter((r) => x.ok[r.symbol]).map((r) => Object.assign({}, r, { fx: x.vals[r.symbol] }));
+    FM.count(out.length + ' mã');
+    return out;
+  }
+
   function activeFilters() {
     const f = {};
     CRITS.forEach(function (c) { if (state.on[c.id]) f[c.id] = state.params[c.id]; });
@@ -435,14 +455,15 @@ VST.auth.guard().then(function (ctx) {
     });
     const filters = activeFilters();
     const nActive = Object.keys(filters).length;
-    const cols = state.miss > 0 && nActive ? COLUMNS.concat([PASSED_COL]) : COLUMNS;
+    const own = FM && FM.on() ? COLUMNS.slice(0, MK ? 3 : 4).concat(FM.cols(fmtNum), COLUMNS.slice(MK ? 3 : 4)) : COLUMNS;
+    const cols = state.miss > 0 && nActive ? own.concat([PASSED_COL]) : own;
     renderHead(cols);
     if (!state.rows) return;
 
     const scope = findScope(state.universe) || SCOPES[0];
     const pool = state.rows.filter(scope.test);
     const miss = Math.min(state.miss, Math.max(0, nActive - 1));
-    const matches = scan.run(pool, filters, miss);
+    const matches = scan.run(formulaRows(pool), filters, miss);
 
     // Số mã đạt riêng từng tiêu chí (trong phạm vi đang xem): giúp biết tiêu chí nào đang quá chặt.
     CRITS.forEach(function (c) {
@@ -459,7 +480,7 @@ VST.auth.guard().then(function (ctx) {
     const wb = $('scan-watch');
     if (wb) wb.disabled = !matches.length || !VST.watchlist;
     const nw = newSince(matches, filters, miss);
-    renderSummary(matches.length, pool.length, nActive, miss, nw);
+    renderSummary(matches.length, pool.length, nActive + (FM && FM.on() ? 1 : 0), miss, nw);
     if (readSaved().length) renderSaved();
     renderList(matches, cols, nActive, nw);
   }
@@ -467,9 +488,11 @@ VST.auth.guard().then(function (ctx) {
   // Mã mới lọt vào kết quả so với lần chạy cùng bộ lọc ở phiên trước (scan.seen, localStorage SEEN_KEY). Kết quả quá 300 mã thì bỏ qua
   // (lọc quá rộng, "mã mới" không còn ý nghĩa). → { set, day } | null.
   function newSince(matches, filters, miss) {
-    if (!scan.seen || !Object.keys(filters).length || !state.rows.length || matches.length > scan.SEEN_ROWS) return null;
+    const code = FM && FM.on() ? FM.code() : '';
+    if (code && (!state.bars || state.indexBusy)) return null;
+    if (!scan.seen || !(Object.keys(filters).length || code) || !state.rows.length || matches.length > scan.SEEN_ROWS) return null;
     const last = state.rows.reduce((t, r) => Math.max(t, r.m.time), 0), day = Math.floor((last + 7 * 3600) / 86400);
-    const sig = JSON.stringify([state.universe || '', miss, Object.keys(filters).sort().map((k) => [k, filters[k]])]);
+    const sig = JSON.stringify([state.universe || '', miss, Object.keys(filters).sort().map((k) => [k, filters[k]])].concat(code ? [code] : []));
     let st = null; try { st = JSON.parse(localStorage.getItem(SEEN_KEY)); } catch (e) { st = null; }
     const r = scan.seen(st, sig, day, matches.map((x) => x.symbol), Date.now());
     try { localStorage.setItem(SEEN_KEY, JSON.stringify(r.store)); } catch (e) { /* bỏ qua */ }
@@ -623,6 +646,7 @@ VST.auth.guard().then(function (ctx) {
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify({
         on: state.on, params: state.params, universe: state.universe, miss: state.miss, sort: state.sort,
+        code: FM ? FM.code() : undefined, codeOn: !!FM && FM.on(),
       }));
     } catch (e) { /* bỏ qua: chế độ ẩn danh hoặc bị chặn lưu trữ */ }
   }
