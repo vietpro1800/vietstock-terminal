@@ -84,7 +84,7 @@ window.VST = window.VST || {};
         const dots = G.map(function (x, k) { const n = h.filter(function (i) { return B[i].g === k; }).length; if (n && n === ES.GROUP[k].length) full.push(k); return n ? '<i style="--c:' + x.color + '" class="' + (n === ES.GROUP[k].length ? 'full' : '') + '">' + n + '</i>' : ''; }).join('');
         const go = h.filter(function (i) { return B[i].k === 'go'; }).length, say = ctx.sayOf ? ctx.sayOf(s) : '';
         return '<button type="button" class="cp-pl' + (cur === s ? ' on' : '') + (g.dead[s] ? ' dead' : '') + (seat.away ? ' away' : '') + '" data-p="' + s + '" data-who="' + s + '"><span class="gm-av">' + esc((seat.name || '?').replace(/^Máy /, '').charAt(0).toUpperCase()) + '</span>' +
-          '<span class="cp-pn">' + esc(ctx.name(s)) + '</span><b class="cp-money">' + (g.dead[s] ? 'Phá sản' : money(c)) + '</b><span class="cp-dots">' + dots + (go ? '<i style="--c:#4b5a6b">' + go + '</i>' : '') + (g.jail[s] ? '<em>Trên đảo</em>' : '') + (seat.away ? '<em>Máy đi thay</em>' : '') + '</span>' + say + '</button>';
+          '<span class="cp-pn">' + esc(ctx.name(s)).replace(/^Máy /, '<i>Máy </i>') + '</span><b class="cp-money">' + (g.dead[s] ? 'Phá sản' : money(c)) + '</b><span class="cp-dots">' + dots + (go ? '<i style="--c:#4b5a6b">' + go + '</i>' : '') + (g.jail[s] ? '<em>Trên đảo</em>' : '') + (seat.away ? '<em>Máy đi thay</em>' : '') + '</span>' + say + '</button>';
       }).join('');
     }
     function drawPill() { q('.cp-pill').innerHTML = '<span>Vòng ' + g.round + (g.rounds ? '/' + g.rounds : '') + '</span>' + (g.pot ? '<span class="pot">Hũ trà đá ' + money(g.pot) + '</span>' : ''); q('[data-k="fast"]').setAttribute('aria-pressed', fast); }

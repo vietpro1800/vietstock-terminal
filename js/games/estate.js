@@ -36,7 +36,7 @@ globalThis.VST = globalThis.VST || {};
   const CHANCE = [
     { s: 'Bắt được chuyến xe đêm, về thẳng Bắt đầu nhận lương.', go: 0 },
     { s: 'Săn được vé rẻ, đi tới bến ga kế tiếp.', next: 1 },
-    { s: 'Bạn rủ săn mây, lên Đà Lạt ngay.', go: 14 },
+    { s: 'Bạn bè rủ săn mây, lên Đà Lạt ngay.', go: 14 },
     { s: 'Hẹn thả đèn hoa đăng ở Hội An.', go: 23 },
     { s: 'Đi ngắm vịnh, tới Hạ Long.', go: 33 },
     { s: 'Quên đồ dọc đường, quay lại 3 ô.', back: 3 },
