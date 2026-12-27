@@ -1239,7 +1239,7 @@
       (T.DENSITIES ? row('Mật độ', seg('density', [['comfy', 'Thoáng'], ['compact', 'Gọn']], T.density()), 'Gọn: thấy nhiều số liệu hơn, từ 900px') : '') +
       row('Xem nhanh mã', seg('preview', [['on', 'Bật'], ['off', 'Tắt']], pvOff ? 'off' : 'on'), 'Thẻ giá khi giữ chuột trên một mã') +
       row('Âm báo cảnh báo', seg('sound', [['on', 'Bật'], ['off', 'Tắt']], sndOff ? 'off' : 'on'), 'Tiếng "ting" ngắn khi cảnh báo giá hoặc mức cắt lỗ, chốt lời trong Nhật ký lệnh kích hoạt') +
-      (isAllowed('quant') ? row('Báo điểm mua', seg('picks', [['on', 'Bật'], ['off', 'Tắt']], pkOff ? 'off' : 'on'), 'Khoảng 14:15 và sau 15:10 mỗi phiên, khi web đang mở: mã đang có điểm mua và mã đang nắm chạm luật bán') : '') +
+      (isAllowed('quant') ? row('Báo điểm mua', seg('picks', [['on', 'Bật'], ['off', 'Tắt']], pkOff ? 'off' : 'on'), 'Khoảng 14:15 và sau 15:10 mỗi phiên, khi web đang mở: mã đang có điểm mua và mã đang nắm chạm luật bán; kèm chiến lược đã lưu có bật Báo mỗi ngày, Báo trong phiên') : '') +
       (VST.Spider ? row('Hiệu ứng nhện', seg('spider', [['on', 'Bật'], ['off', 'Tắt']], VST.Spider.prefOn() ? 'on' : 'off')) : '') +
       row('Thứ tự tab', '<button type="button" class="btn btn-sm" data-act="order-reset"' + (tabOrder()[mk.market] ? '' : ' disabled') + '>Đặt lại</button>', 'Kéo tab trên thanh để tự xếp (từ 1200px)') +
       row('Bố cục đã lưu', L.length ? '<ul class="sp-list">' + L.map((x, i) => '<li><span>' + esc(x.name) + '</span><button type="button" class="btn btn-sm" data-act="layout-open" data-i="' + i + '">Mở</button>' +

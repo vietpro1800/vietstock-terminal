@@ -489,7 +489,7 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     `js/scan-formula.js` (`VST.scanFormula`) — ô "Công thức tự viết" ở tab Lọc mã (VN, Mỹ, Forex): một dòng `loc = …`, dòng đặt tên có giá trị số thành cột; lưu cùng Bộ lọc của tôi (`code`); Công cụ Rồi sao nữa? (`js/lab-event.js`) cũng nhận công thức kiểu này (`P.OWN`, `P.own`);
     `js/quant-mix.js` (`VST.quantMix`) — khung "Chạy chung nhiều chiến lược" (`#qt-mix`, nút dưới danh sách đã lưu): chia đều vốn cho các chiến lược đã lưu, gộp đường vốn, tương quan, bỏ từng cái ra; `loadRun` trong quant-page.js dựng dữ liệu cho một cấu hình;
     `js/my-strategies.js` (`VST.myStrategies`) — khối "Chiến lược đã lưu" ở tab Hôm nay (`#dly-mine`): chạy mọi chiến lược đã lưu trên rổ của tab đó, tách mã mới báo mua, vẫn báo, mã đang nắm báo bán;
-    nút Báo mỗi ngày chép cấu hình vào `vst.quant.watch.v1`, `js/shell-picks.js` báo lúc 14:15 và 15:10;
+    nút Báo mỗi ngày chép cấu hình vào `vst.quant.watch.v1`, `js/shell-picks.js` báo lúc 14:15 và 15:10; nút Báo trong phiên (cờ `live`) để `js/live-watch.js` (`VST.liveWatch`) quét khoảng 3 phút một lượt 9:20–11:30, 13:00–14:30 khi web mở: nến đã chốt tải một lần mỗi ngày, phiên hôm nay từ một lượt tin SSI, mỗi mã báo một lần mỗi ngày, sổ `vst.quant.live.v1`; 14:15 nhắc mã đã mất tín hiệu;
     `js/formula.js` (`VST.formula`) — ngôn ngữ công thức riêng (`mua = …`, `ban = …`, dòng `n = 20` là tham số), tự tách từ và tính, không eval, không hàm nào nhìn tương lai;
     chế độ thứ ba `mode: 'formula'` của Quant (`Q.defOf`), ô gõ ở `js/formula-ui.js` (chèn sau `#qt-rules`). Thêm hàm: bảng `FN`, kèm test trong `tests/formula.test.js`.
     `js/quant-page.js` — logic

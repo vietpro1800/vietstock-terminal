@@ -1,5 +1,6 @@
 // Báo điểm mua ở mọi trang của khung ứng dụng (index.html), không cần mở tab Hôm nay. Mỗi ngày giao dịch tối đa hai lần:
 //   'pre'  14:15 đến 14:40: điểm mua đang có trước phiên ATC (giá còn đổi tới hết phiên), mã đang nắm chạm luật bán;
+//   (chiến lược đã lưu có bật Báo trong phiên thì báo thêm trong giờ khớp lệnh, xem liveScan)
 //   'post' từ 15:10: điểm mua theo giá đóng cửa, cho phiên sau, và mã đang nắm chạm luật bán.
 // Cùng rổ mã, điểm, luật với tab Hôm nay (VST.edgeData, VST.edge); chỉ nêu mã và điểm, không nêu mức giá. Các file tính điểm chỉ nạp lúc cần.
 // Báo qua VST.shellAlerts.notify (trong khung + nút chuông + thông báo hệ thống nếu đã cho phép). Tắt ở Tùy chỉnh hiển thị ('vst.picksNotify' = 'off').
@@ -48,13 +49,31 @@
     try { localStorage.setItem(KEY, JSON.stringify(keep)); } catch (e) { /* bỏ qua */ }
   }
   // Chiến lược đã lưu có bật Báo mỗi ngày (js/my-strategies.js, bản chép trong localStorage). Lỗi ở đây không chặn câu báo điểm mua.
+  const F2 = [['formula', 'formula'], ['quant', 'quant'], ['my-strategies', 'myStrategies'], ['live-watch', 'liveWatch']];
+  function anyWatch(live) { try { const t = localStorage.getItem('vst.quant.watch.v1') || '{}'; return t.length > 2 && (!live || t.indexOf('"live":true') >= 0); } catch (e) { return false; } }
   async function mine(sl, m, holds) {
-    let has = false; try { has = (localStorage.getItem('vst.quant.watch.v1') || '{}').length > 2; } catch (e) { /* bỏ qua */ }
-    if (!has) return '';
-    const F2 = [['formula', 'formula'], ['quant', 'quant'], ['my-strategies', 'myStrategies']];
+    if (!anyWatch()) return [];
     for (let i = 0; i < F2.length; i++) await need(F2[i]);
-    const M = VST.myStrategies;
-    return M.notice(M.evaluate(M.watchList(), { data: m.data, index: m.index, pn: m.pn, holds: holds }), sl.id === 'pre' ? new Date(Date.now() + VN).toISOString().slice(11, 16) : '');
+    const M = VST.myStrategies, mk = { data: m.data, index: m.index, pn: m.pn, holds: holds }, hm = new Date(Date.now() + VN).toISOString().slice(11, 16), L = VST.liveWatch;
+    return [M.notice(M.evaluate(M.watchList('day'), mk), sl.id === 'pre' ? hm : ''), sl.id === 'pre' && Object.keys(L.state().seen).length ? L.lost(M.evaluate(M.watchList('live'), mk), L.state(), hm) : ''].filter(Boolean);
+  }
+  // Báo trong phiên: chiến lược có cờ live, khoảng 3 phút một lượt (js/live-watch.js). Lỗi mạng thì lượt sau thử lại.
+  let scanning = false;
+  async function liveScan() {
+    if (scanning || busy || !allowed() || !anyWatch(true)) return;
+    scanning = true;
+    try {
+      await need(F2[3]);
+      const L = VST.liveWatch;
+      if (!L.open(Date.now(), VST.marketClock.isTradingDay) || !L.due(Date.now())) return;
+      const fs = FILES.concat(F2); for (let i = 0; i < fs.length; i++) await need(fs[i]);
+      const JH = VST.journalHolds, t = await L.scan((JH && JH.get()) || {});
+      if (t) VST.shellAlerts.notify(t, null, 'quant?tab=daily');
+    } catch (e) { /* ghi ở L.state().err, tab Hôm nay nêu */ } finally { scanning = false; }
+  }
+  function allowed() {
+    if (!VST.marketClock || !VST.shell || !VST.shell.can || !VST.shell.can('quant')) return false;
+    try { return localStorage.getItem(OFF) !== 'off'; } catch (e) { return true; }
   }
   let busy = false; const fails = {};
   async function run(sl) {
@@ -68,15 +87,15 @@
     const day = new Date(pk.t * 1000 + VN).toISOString().slice(0, 10); if (day !== sl.key.slice(0, 10)) throw new Error('chưa có phiên hôm nay');
     const buy = pk.buy.map(function (r) { return { symbol: r.symbol, score: r.score, prio: r.prio, trial: E.trial(r), good: !!VST.earnings && !E.later(r) && VST.earnings.rank(r.symbol) < 1, mid: !!VST.earnings && VST.earnings.rank(r.symbol) >= 2 }; });
     texts(sl.id, buy, sellList(E, holds, E.latest(m.pn, m.data, function () { return true; }), m.bars), new Date(Date.now() + VN).toISOString().slice(11, 16)).forEach(function (t) { VST.shellAlerts.notify(t, null, 'quant?tab=daily'); });
-    try { const t = await mine(sl, m, holds); if (t) VST.shellAlerts.notify(t, null, 'quant?tab=daily'); } catch (e) { /* thử lại ở lượt báo sau */ }
+    try { (await mine(sl, m, holds)).forEach(function (t) { VST.shellAlerts.notify(t, null, 'quant?tab=daily'); }); } catch (e) { /* thử lại ở lượt báo sau */ }
   }
   function tick() {
-    if (busy || !VST.marketClock || !VST.shell || !VST.shell.can || !VST.shell.can('quant')) return;
-    let off = false; try { off = localStorage.getItem(OFF) === 'off'; } catch (e) { /* bỏ qua */ }
-    const sl = off ? null : slot(Date.now(), VST.marketClock.isTradingDay);
+    if (busy || !allowed()) return;
+    const sl = slot(Date.now(), VST.marketClock.isTradingDay);
     if (!sl || read()[sl.key] || fails[sl.key] >= 3) return;
     busy = true; mark(sl.key, Date.now()); // đánh dấu trước: cửa sổ khác đang mở web không báo trùng
     run(sl).catch(function () { fails[sl.key] = (fails[sl.key] || 0) + 1; mark(sl.key, 0); }).then(function () { busy = false; });
   }
   setTimeout(function () { tick(); setInterval(tick, 120000); }, 45000);
+  setTimeout(function () { liveScan(); setInterval(liveScan, 60000); }, 20000);
 })(typeof window !== 'undefined' ? window : globalThis);

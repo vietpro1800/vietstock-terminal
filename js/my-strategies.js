@@ -2,7 +2,7 @@
 //   evaluate(list, mk) → [{ id, name, error, blocked, fresh, still, sell }] hàm thuần. mk: { data: { symbols, bars }, index, pn, holds }.
 //     fresh: mã vừa báo mua ở phiên này, still: đã báo từ phiên trước và vẫn còn, sell: mã đang nắm mà chiến lược báo bán. Mỗi mã { s, score }.
 //   Khối #dly-mine ở tab Hôm nay: nghe 'vst:quant-saved' (js/quant-page.js) và 'vst:daily-data' (js/daily-page.js).
-//   Nút Báo mỗi ngày chép cấu hình vào localStorage 'vst.quant.watch.v1' để js/shell-picks.js báo lúc 14:15 và 15:10. Chỉ nêu mã và điểm, không nêu mức giá.
+//   Nút Báo mỗi ngày (cờ day), Báo trong phiên (cờ live) chép cấu hình vào localStorage 'vst.quant.watch.v1' để js/shell-picks.js báo lúc 14:15, 15:10 và trong phiên (js/live-watch.js). Chỉ nêu mã và điểm, không nêu mức giá.
 (function (root) {
   'use strict';
   const VST = root.VST = root.VST || {}, KEY = 'vst.quant.watch.v1', DAY = 86400;
@@ -68,12 +68,16 @@
   }
 
   function watched() { try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; } }
+  // Sổ báo trong phiên của hôm nay (js/live-watch.js ghi).
+  function liveState() { try { const o = JSON.parse(localStorage.getItem('vst.quant.live.v1') || 'null'); return o && o.day === new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10) ? o : {}; } catch (e) { return {}; } }
   function store(o) { try { localStorage.setItem(KEY, JSON.stringify(o)); return true; } catch (e) { return false; } }
-  function watchList() { const o = watched(); return Object.keys(o).filter(function (k) { return o[k] && o[k].config; }).map(function (k) { return { id: k, name: String(o[k].name || ''), config: o[k].config }; }); }
+  // kind 'day' (14:15 và 15:10) hoặc 'live' (trong phiên). Bản lưu cũ không có cờ day: coi như bật báo mỗi ngày.
+  const flag = function (x, kind) { return !!x && (kind === 'live' ? !!x.live : x.day !== false); };
+  function watchList(kind) { const o = watched(); return Object.keys(o).filter(function (k) { return o[k] && o[k].config && flag(o[k], kind || 'day'); }).map(function (k) { return { id: k, name: String(o[k].name || ''), config: o[k].config }; }); }
   // Danh sách đã lưu vừa đổi: bỏ chiến lược đã xóa khỏi phần báo, chép lại tên và cấu hình mới.
   function sync(saved) {
     const o = watched(), k = Object.keys(o), n = {}; if (!k.length) return;
-    saved.forEach(function (s) { if (o[s.id]) n[s.id] = { name: s.name, config: s.config }; });
+    saved.forEach(function (s) { if (o[s.id]) n[s.id] = Object.assign({}, o[s.id], { name: s.name, config: s.config }); });
     if (JSON.stringify(n) !== JSON.stringify(o)) store(n);
   }
 
@@ -84,7 +88,7 @@
   let saved = null, mk = null, run = 0;
   const chips = function (l, cls) { return l.slice(0, 12).map(function (x) { return '<button type="button" class="dly-sym ' + (x.score != null && x.score < 80 ? 'dim' : cls) + '" data-sym="' + esc(x.s) + '">' + esc(x.s) + (x.score != null ? ' ' + x.score : '') + '</button>'; }).join(', ') + (l.length > 12 ? ' và ' + (l.length - 12) + ' mã khác' : ''); };
   function draw(rows) {
-    const w = watched(), many = {};
+    const w = watched(), many = {}, live = liveState();
     rows.forEach(function (o) { if (!o.blocked) o.fresh.concat(o.still).forEach(function (x) { (many[x.s] = many[x.s] || { s: x.s, score: x.score, n: 0 }).n++; }); });
     const both = Object.keys(many).map(function (k) { return many[k]; }).filter(function (x) { return x.n > 1; }).sort(function (a, b) { return b.n - a.n || (b.score || 0) - (a.score || 0); });
     const total = rows.reduce(function (n, o) { return n + (o.blocked ? 0 : o.fresh.length); }, 0), sells = rows.reduce(function (n, o) { return n + o.sell.length; }, 0);
@@ -92,7 +96,8 @@
     box.innerHTML = '<summary><b>Chiến lược đã lưu</b>: ' + (total ? total + ' tín hiệu mua mới (' + names.slice(0, 8).map(esc).join(', ') + (names.length > 8 ? '…' : '') + ')' : 'chưa có tín hiệu mua mới') + (sells ? ', <b class="down">' + sells + ' tín hiệu bán ở mã đang nắm</b>' : '') + '</summary>' +
       (both.length ? '<p class="small">Nhiều chiến lược cùng báo mua: ' + both.slice(0, 10).map(function (x) { return '<button type="button" class="dly-sym up" data-sym="' + esc(x.s) + '">' + esc(x.s) + '</button> (' + x.n + ')'; }).join(', ') + '</p>' : '') +
       '<ul class="dly-mine-list">' + rows.map(function (o) {
-        const on = !!w[o.id], p = [];
+        const p = [], btn = function (kind, off, yes) { const on = flag(w[o.id], kind); return '<button type="button" class="btn btn-sm' + (on ? ' btn-primary' : '') + '" data-watch="' + esc(o.id) + '" data-kind="' + kind + '" aria-pressed="' + on + '">' + (on ? yes : off) + '</button>'; };
+        const told = Object.keys(live.seen || {}).filter(function (k) { return k.indexOf(o.id + '|') === 0; }).map(function (k) { const x = k.slice(String(o.id).length + 1).split('|'); return (x[0] === 'S' ? 'bán ' : '') + x[1] + ' ' + live.seen[k]; });
         if (o.error) p.push('<span class="dim">' + esc(o.error) + '</span>');
         else {
           if (o.sell.length) p.push('<b class="down">Báo bán mã đang nắm:</b> ' + chips(o.sell, 'down'));
@@ -103,9 +108,10 @@
             if (!o.fresh.length && !o.still.length && !o.sell.length) p.push('<span class="dim">Không có tín hiệu.</span>');
           }
         }
-        return '<li><div class="dly-mine-top"><b>' + esc(o.name) + '</b><button type="button" class="btn btn-sm' + (on ? ' btn-primary' : '') + '" data-watch="' + esc(o.id) + '" aria-pressed="' + on + '">' + (on ? 'Đang báo mỗi ngày' : 'Báo mỗi ngày') + '</button></div>' + p.map(function (x) { return '<p class="small">' + x + '</p>'; }).join('') + '</li>';
+        return '<li><div class="dly-mine-top"><b>' + esc(o.name) + '</b><span class="dly-mine-btns">' + btn('live', 'Báo trong phiên', 'Đang báo trong phiên') + btn('day', 'Báo mỗi ngày', 'Đang báo mỗi ngày') + '</span></div>' + p.concat(told.length ? ['Đã báo trong phiên hôm nay: ' + told.map(esc).join(', ')] : []).map(function (x) { return '<p class="small">' + x + '</p>'; }).join('') + '</li>';
       }).join('') + '</ul><p class="form-hint">Chạy trên rổ mã thanh khoản của tab này, số cạnh mã là điểm. Tín hiệu của chiến lược đã lưu, chưa qua bộ lọc điểm mua ở trên trừ khi chiến lược bật Lọc theo điểm. ' +
-      'Báo mỗi ngày: thông báo khoảng 14:15 và sau 15:10 khi web đang mở, trên máy này.</p>';
+      'Báo mỗi ngày: thông báo khoảng 14:15 và sau 15:10. Báo trong phiên: khoảng 3 phút xem lại một lần từ 9:20 đến 14:30, mỗi mã báo một lần mỗi ngày; khối lượng được ước tính cho cả phiên nên đầu phiên kém chắc, và tín hiệu có thể mất trước khi đóng cửa (khoảng 14:15 web nhắc lại mã nào đã mất). ' +
+      '<b>Cả hai chỉ chạy khi web đang mở, trên máy này.</b>' + (live.at ? ' Lần xem gần nhất hôm nay: ' + new Date(live.at + 7 * 3600000).toISOString().slice(11, 16) + (live.err ? ', chưa lấy được giá: ' + esc(live.err) : '') + '.' : '') + '</p>';
   }
   function update() {
     if (!saved) return;
@@ -127,11 +133,12 @@
     const b = e.target.closest('[data-watch]'), s = e.target.closest('[data-sym]');
     if (s) { VST.nav.open('overview.html?symbol=' + encodeURIComponent(s.dataset.sym)); return; }
     if (!b || !saved) return;
-    const o = watched(), it = saved.find(function (x) { return String(x.id) === b.dataset.watch; }), on = !o[b.dataset.watch];
+    const o = watched(), id = b.dataset.watch, kind = b.dataset.kind, it = saved.find(function (x) { return String(x.id) === id; }), on = !flag(o[id], kind);
     if (!it) return;
-    if (on) o[it.id] = { name: it.name, config: it.config }; else delete o[it.id];
+    const f = { day: kind === 'day' ? on : flag(o[id], 'day'), live: kind === 'live' ? on : flag(o[id], 'live') };
+    if (f.day || f.live) o[id] = { name: it.name, config: it.config, day: f.day, live: f.live }; else delete o[id];
     if (!store(o)) return;
-    b.textContent = on ? 'Đang báo mỗi ngày' : 'Báo mỗi ngày'; b.classList.toggle('btn-primary', on); b.setAttribute('aria-pressed', String(on));
+    b.textContent = (on ? 'Đang báo ' : 'Báo ') + (kind === 'live' ? 'trong phiên' : 'mỗi ngày'); b.classList.toggle('btn-primary', on); b.setAttribute('aria-pressed', String(on));
   });
   document.dispatchEvent(new CustomEvent('vst:quant-saved-ask'));
 })(typeof window !== 'undefined' ? window : globalThis);
