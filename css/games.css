@@ -42,7 +42,7 @@ html[data-theme="light"] {
 .gm-dlg { width: min(560px, 92vw); max-height: 86vh; overflow: auto; background: var(--bg-panel); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radius); padding: 18px; }
 .gm-dlg::backdrop { background: var(--overlay); } .gm-dlg ul { padding-left: 18px; line-height: 1.55; } .gm-dlg li { margin: 6px 0; } .gm-dlg .btn { margin-top: 12px; }
 
-#gm-more-games { margin-top: 12px; } .gm-dn { grid-template-columns: 1fr; border-color: #c8923c; } .gm-dn .btn-primary { text-align: center; text-decoration: none; }
+.gm-dc .gm-art { display: grid; place-items: center; } .gm-dc .btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 
 /* Thanh trên, phòng chờ */
 .gm-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }

@@ -1,4 +1,4 @@
-/* Dựng Nước — số ngẫu nhiên có hạt giống và bản đồ ngẫu nhiên. Chỉ dùng số nguyên (không sin/cos/Math.random) để mọi máy ra cùng một bản đồ. */
+/* Đế Chế Việt (tên cũ Dựng Nước) — số ngẫu nhiên có hạt giống và bản đồ ngẫu nhiên. Chỉ dùng số nguyên (không sin/cos/Math.random) để mọi máy ra cùng một bản đồ. */
 (function (root) {
   'use strict';
   const G = { grass: 0, dry: 1, sand: 2, forest: 3, shallow: 4, water: 5, deep: 6 };

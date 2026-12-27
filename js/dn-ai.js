@@ -1,4 +1,4 @@
-/* Dựng Nước — máy chơi. Chạy trong trận (mỗi giây một lần cho mỗi máy), chỉ ra lệnh như người chơi, tất định.
+/* Đế Chế Việt (tên cũ Dựng Nước) — máy chơi. Chạy trong trận (mỗi giây một lần cho mỗi máy), chỉ ra lệnh như người chơi, tất định.
    Trạng thái nằm ở pl.A (JSON) nên lưu / nối lại được. Máy biết trước bản đồ; mức dễ khai thác chậm hơn người, mức Khó và Rất khó nhanh hơn 5% và 25%. */
 (function (root) {
   'use strict';

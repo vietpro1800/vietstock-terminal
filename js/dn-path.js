@@ -1,4 +1,4 @@
-/* Dựng Nước — tìm đường trên lưới ô. A* cho từng quân, một lượt loang từ đích cho cả nhóm, vùng liên thông để biết đi tới được không.
+/* Đế Chế Việt (tên cũ Dựng Nước) — tìm đường trên lưới ô. A* cho từng quân, một lượt loang từ đích cho cả nhóm, vùng liên thông để biết đi tới được không.
    Mọi phép tính là số nguyên, thứ tự duyệt cố định → máy nào cũng ra cùng một đường. */
 (function (root) {
   'use strict';

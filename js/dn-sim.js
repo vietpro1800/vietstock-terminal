@@ -1,4 +1,4 @@
-/* Dựng Nước — bộ máy trận đấu. Tất định: bước cố định 10 nhịp/giây, chỉ số nguyên, ngẫu nhiên có hạt giống, thay đổi duy nhất từ ngoài là lệnh.
+/* Đế Chế Việt (tên cũ Dựng Nước) — bộ máy trận đấu. Tất định: bước cố định 10 nhịp/giây, chỉ số nguyên, ngẫu nhiên có hạt giống, thay đổi duy nhất từ ngoài là lệnh.
    Hai máy cùng thiết lập + cùng danh sách lệnh theo nhịp → cùng một trận (kiểm bằng checksum). Không DOM. */
 (function (root) {
   'use strict';

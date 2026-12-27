@@ -1,4 +1,4 @@
-/* Dựng Nước — phần phụ của giao diện: bộ hình cho nút lệnh (DN.ico), cây công nghệ (DN.techTree), bảng điểm trong trận (DN.scoreRows). */
+/* Đế Chế Việt (tên cũ Dựng Nước) — phần phụ của giao diện: bộ hình cho nút lệnh (DN.ico), cây công nghệ (DN.techTree), bảng điểm trong trận (DN.scoreRows). */
 (function (root) {
   'use strict';
   const DN = root.DN, D = DN.data, X = DN.sim;
