@@ -1563,6 +1563,18 @@ VST.auth.guard().then(function (ctx) {
       pmenu.setAttribute('role', 'menu');
       document.body.appendChild(pmenu);
       pmenu.addEventListener('click', function (e) {
+        // "Phân tích sâu" → menu con các công cụ của Phòng phân tích cho mã đang xem (lab.html?symbol=…&tab=…).
+        const lab = e.target.closest('button[data-lab]');
+        if (lab) { pmenu.hidden = true; VST.nav.open('lab.html?symbol=' + encodeURIComponent(cur().symbol) + '&tab=' + lab.dataset.lab); return; }
+        if (e.target.closest('button[data-cm="deep"]')) {
+          e.stopPropagation();
+          const sym = cur().symbol;
+          pmenu.innerHTML = '<div class="sym-menu-h">Phòng phân tích · ' + esc(sym) + '</div>' + [
+            ['why', 'Vì sao ' + sym + ' tăng / giảm?'], ['season', 'Mùa vụ: tháng nào ' + sym + ' hay tăng'], ['value', 'Định giá ' + sym],
+            ['channel', 'Kênh giá dài hạn'], ['event', 'Rồi sao nữa? (sau các phiên tương tự)'], ['analog', 'Lịch sử lặp lại'],
+          ].map((t) => '<button type="button" role="menuitem" data-lab="' + t[0] + '">' + esc(t[1]) + '</button>').join('');
+          return;
+        }
         const g = e.target.closest('button[data-cm]');
         if (g) {
           pmenu.hidden = true;
@@ -1614,6 +1626,7 @@ VST.auth.guard().then(function (ctx) {
       (VST.universe && VST.universe.info && VST.universe.info[sym] ? '<button type="button" role="menuitem" data-cm="quant">' + (layerOn('quant', sym) ? 'Ẩn điểm mua Quant' : 'Hiện điểm mua Quant (61 phiên)') + '</button>' +
         '<button type="button" role="menuitem" data-cm="precheck">Kiểm trước khi mua ' + esc(sym) + '</button>' +
         '<button type="button" role="menuitem" data-cm="strat">Chiến lược trên biểu đồ…</button>' +
+        '<button type="button" role="menuitem" data-cm="deep">Phân tích sâu ' + esc(sym) + ' ›</button>' +
         '<button type="button" role="menuitem" data-cm="events">' + (layerOn('ev', sym) ? 'Ẩn sự kiện doanh nghiệp' : 'Hiện cổ tức, chia tách, đại hội (2 năm)') + '</button>' : '') +
       '<button type="button" role="menuitem" data-cm="news">' + (layerOn('news', sym) ? 'Ẩn tin trên biểu đồ' : 'Hiện tin trên biểu đồ (4 tuần)') + '</button>' +
       '<button type="button" role="menuitem" data-cm="ind">Thêm chỉ báo…</button>' +
