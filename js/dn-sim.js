@@ -330,7 +330,7 @@
       if (h) { const half = Math.max(1, Math.floor(st.hp * 2 / Math.max(1, (st.cost.w || 0) + (st.cost.s || 0) + (st.cost.g || 0)))); b.rc = (b.rc || 0) + h; while (b.rc >= half) { b.rc -= half; const r = st.cost.w ? 'w' : 's'; if (pl.res[r] < 1) { w.ev.push(['poor', u.p, r]); next(w, u); return; } pl.res[r]--; } b.hp = Math.min(st.hp, b.hp + h); }
       return;
     }
-    const add = Math.floor((b.bc === 1 ? 100 : 40) * (100 + v(pl, 'g_build')) / 100), old = b.pr; b.pr = Math.min(st.bt, b.pr + add);
+    const add = Math.floor((b.bc === 1 ? 100 : 40) * (100 + v(pl, 'g_build')) / 100) * (w.fast ? 10 : 1), old = b.pr; b.pr = Math.min(st.bt, b.pr + add);
     b.hp = Math.min(st.hp, b.hp + Math.floor(st.hp * b.pr / st.bt) - Math.floor(st.hp * old / st.bt));
     if (b.pr >= st.bt) { b.ok = 1; b.hp = Math.max(1, b.hp); finished(w, b); afterBuild(w, u, b); }
   }
