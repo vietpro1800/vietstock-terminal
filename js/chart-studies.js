@@ -825,6 +825,20 @@ VST.chartStudies = (function () {
       calc: (c, p) => { const v = I().obv(c.close, c.volume); return { v: v, ma: p.ma > 0 ? I().sma(v, p.ma) : nulls(v.length) }; },
     },
     {
+      // Khối ngoại (cổ phiếu VN, khung ngày): giá trị mua ròng mỗi phiên (tỷ đồng) và lũy kế từ đầu dữ liệu. Số lấy qua VST.ForeignSource
+      // (VNDirect, dự phòng vnstock-js) do ChartView tải khi có chỉ báo này, truyền vào c.__fx (ext: 'foreign').
+      id: 'foreign', name: 'Khối ngoại mua / bán ròng (tỷ đồng)', short: 'Khối ngoại', cat: 'volume', ext: 'foreign',
+      desc: 'khoi ngoai nuoc ngoai foreign net mua ban rong dong tien ngoai',
+      params: [num('ma', 'MA của lũy kế (0 = tắt)', 0, 0, 250)],
+      plots: [bar('net', 'Ròng', '#26a69a', '#ef5350'), line('cum', 'Lũy kế', '#f5a623'), line('ma', 'MA', '#2962ff')], levels: [0],
+      calc: (c, p) => {
+        const fx = c.__fx || [], n = c.close.length, net = nulls(n), cum = nulls(n);
+        let run = 0, any = false;
+        for (let i = 0; i < n; i++) { const v = fx[i]; if (v != null && isFinite(v)) { net[i] = v; run += v; any = true; } if (any) cum[i] = run; } // phiên thiếu số: lũy kế giữ nguyên
+        return { net: net, cum: any ? cum : nulls(n), ma: p.ma > 0 && any ? I().sma(cum.map((v) => (v == null ? 0 : v)), p.ma) : nulls(n) };
+      },
+    },
+    {
       id: 'adl', name: 'Tích lũy / Phân phối (A/D)', short: 'A/D', cat: 'volume', series: 'volume', desc: 'accumulation distribution',
       params: [], plots: [line('v', 'A/D', '#999999')],
       calc: (c) => ({ v: I().adl(c.high, c.low, c.close, c.volume) }),
@@ -1468,7 +1482,7 @@ VST.chartStudies = (function () {
   // Khung thời gian riêng của chỉ báo (MTF). Không cho chỉ báo tự vẽ (hồ sơ KL…), KL và chỉ báo cần dữ liệu ngoài nến.
   const MTF_KEYS = ['15', '60', '240', 'D', 'W', 'M'];
   const MTF_LABEL = { 15: '15 phút', 60: '1 giờ', 240: '4 giờ', D: 'Ngày', W: 'Tuần', M: 'Tháng' };
-  function mtfOk(id) { const sd = get(id); return !!sd && !sd.custom && id !== 'vol'; }
+  function mtfOk(id) { const sd = get(id); return !!sd && !sd.custom && !sd.ext && id !== 'vol'; }
   // Số giây của một khung ('15', 'D', …) để so khung chỉ báo với khung biểu đồ.
   function mtfSec(k) { return k === 'D' ? 86400 : k === 'W' ? 604800 : k === 'M' ? 2592000 : /^\d+$/.test(String(k)) ? +k * 60 : 0; }
   // Gộp nến theo khung k (giờ Việt Nam; tuần bắt đầu thứ Hai) → { bars, idx: chỉ số nhóm của từng nến, last: nến cuối mỗi nhóm }. Hàm thuần.
@@ -1595,6 +1609,7 @@ VST.chartStudies = (function () {
     if (hit && hit.sig === sig) return hit.r;
     const c = columns(list);
     if (ext && hasSource(s)) c.__ext = list.map((_, i) => (ext[i] == null || !isFinite(ext[i]) ? null : +ext[i]));
+    if (ext && s.ext === 'foreign') c.__fx = list.map((_, i) => (ext[i] == null || !isFinite(ext[i]) ? null : +ext[i]));
     const r = s.calc(c, p) || {};
     if (ext) return r;
     if (s.shapes) CACHE[key] = { sig: sig, r: r };
