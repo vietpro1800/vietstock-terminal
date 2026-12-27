@@ -178,7 +178,7 @@
     while (k < w.pq.length && PP.work < 14000) {
       const u = w.E[w.pq[k++]]; if (!u) continue; u.pw = 0; if (u.ps !== 1 || !u.pg || u.inn) continue;
       const g = u.pg, r = P.find(PP, tile(w, u.x, u.y), g[0], g[1], g[2], g[3], g[4], dom(u), teamOf(w, u));
-      u.pi = 0; if (r) { u.pa = r; u.ps = 2; } else { u.pa = []; u.ps = 3; }
+      u.pi = 0; if (r) { u.pa = r; u.ps = 2; if (u.cn) { u.cn = 0; r.unshift(tile(w, u.x, u.y)); } } else { u.pa = []; u.ps = 3; }
     }
     if (k) w.pq.splice(0, k);
   }
@@ -202,14 +202,14 @@
       const a = tile(w, u.x, u.y), b = tile(w, nx, ny);
       if (a !== b && P.blocked(w.P, b, dm, tm) && !P.blocked(w.P, a, dm, tm)) { // có vật mới chắn: tìm đường lại
         if (u.rp && w.t - u.rp < 6) { u.mv = 0; return 0; }
-        u.rp = w.t; const g = u.pg; u.pg = null; u.pa = []; u.pi = 0; if (g) goal(w, u, g[0], g[1], g[2], g[3], g[4], g[5], g[6]); return 0;
+        u.rp = w.t; const g = u.pg; u.pg = null; u.pa = []; u.pi = 0; if (g) { goal(w, u, g[0], g[1], g[2], g[3], g[4], g[5], g[6]); if (u.ps === 2) u.pa = [a]; else u.cn = 1; } return 0; // về giữa ô mình trước: đường tính từ giữa ô, đứng lệch thì quẹt góc vật bên cạnh mãi
       }
       u.x = nx; u.y = ny;
       if (arr) { if (last) { u.mv = 0; return 1; } u.pi++; if (u.pi >= u.pa.length && !(u.pg[5] >= 0)) { u.mv = 0; return u.ps === 1 ? 0 : 1; } }
     }
     return 0;
   }
-  function goPoint(w, u, x, y) { const q = tile(w, x, y), N = w.N, a = q % N, b = Math.floor(q / N); goal(w, u, a, b, a, b, 0, x, y); return walk(w, u); }
+  function goPoint(w, u, x, y) { const q = tile(w, x, y), N = w.N, a = q % N, b = Math.floor(q / N); goal(w, u, a, b, a, b, 0, x, y); return walk(w, u, u.o.sp || 0); }
   // Đi tới cạnh vật e. Đích động thì chỉ tìm đường lại khi nó đã xê dịch.
   function goNear(w, u, e) {
     if (e.k !== 'u') { const z = (e.sz || 1) - 1, wk = e.k === 'b' && D.B[e.t].walk; goal(w, u, e.x, e.y, e.x + z, e.y + z, wk || (e.k === 'r' && !D.R[e.t].block && D.R[e.t].who !== 'v' && dom(u)) ? (dom(u) ? 1 : 0) : 1, -1, -1); return walk(w, u); }
@@ -710,7 +710,7 @@
   function apply(w, c) {
     const p = c.p, pl = w.pl[p]; if (!pl || !p || pl.dead || w.over) return; const q = !!c.q;
     switch (c.k) {
-      case 'move': case 'amove': if (okXY(w, c.x, c.y)) { const L = mine(w, p, c.ids); spread(w, L, c.x, c.y, (u, x, y) => ({ k: c.k === 'amove' && pl.st[u.t].atk && u.t !== 'vil' ? 'amove' : 'move', x: x, y: y }), q); } break;
+      case 'move': case 'amove': if (okXY(w, c.x, c.y)) { const L = mine(w, p, c.ids); const sp = c.f && L.length > 1 ? L.reduce((m, u) => Math.min(m, pl.st[u.t].sp), 1e9) : 0; spread(w, L, c.x, c.y, (u, x, y) => { const o = { k: c.k === 'amove' && pl.st[u.t].atk && u.t !== 'vil' ? 'amove' : 'move', x: x, y: y }; if (sp) o.sp = sp; return o; }, q); } break;
       case 'patrol': if (okXY(w, c.x, c.y)) spread(w, mine(w, p, c.ids), c.x, c.y, (u, x, y) => ({ k: 'patrol', x: x, y: y, x0: u.x, y0: u.y, s: 0 }), q); break;
       case 'act': {
         const e = w.E[c.id]; if (!e) break; const L = mine(w, p, c.ids); const rest = [];
@@ -743,6 +743,7 @@
       case 'trib': { const t = w.pl[c.to], a = c.n | 0; if (!t || !c.to || c.to === p || t.dead || a < 1 || !D.RES_NAMES[c.r] || !has(w, p, 'market')) break; const fee = v(pl, 'freetrib') ? 0 : Math.floor(a / 4); if (pl.res[c.r] < a + fee) { w.ev.push(['poor', p, c.r]); break; } pl.res[c.r] -= a + fee; t.res[c.r] += a; w.ev.push(['trib', p, c.to, c.r, a]); break; }
       case 'swap': { const m = w.mk; if (!has(w, p, 'market') || !m[c.r] || !(c.s === 1 || c.s === -1)) break; if (c.s === 1) { const g = Math.floor(m[c.r] * 125 / 100); if (pl.res.g < g) { w.ev.push(['poor', p, 'g']); break; } pl.res.g -= g; pl.res[c.r] += 100; m[c.r] = Math.min(900, m[c.r] + 4); } else { if (pl.res[c.r] < 100) { w.ev.push(['poor', p, c.r]); break; } pl.res[c.r] -= 100; pl.res.g += Math.floor(m[c.r] * 70 / 100); m[c.r] = Math.max(20, m[c.r] - 4); } break; }
       case 'opt': if (c.o === 'reseed') pl.reseed = c.v ? 1 : 0; else if (c.o === 'tr' && D.RES_NAMES[c.v] && c.v !== 'g') pl.tr = c.v; break;
+      case 'ping': if (okXY(w, c.x, c.y)) w.ev.push(['ping', p, c.x, c.y]); break;
       case 'cheat': if (w.opt.cheat && !pl.ai) { if (c.v === 'res') D.RES.forEach((r) => { pl.res[r] += 1000; }); else if (c.v === 'map') pl.exp.fill(1); else if (c.v === 'fast') w.fast = w.fast ? 0 : 1; else if (c.v === 'baby') { const b = w.B.find((x) => x.p === p && x.t === 'tc'); if (b) { const pt = exitTile(w, b, 'balls'); if (pt) { const u = spawn(w, 'balls', p, pt[0], pt[1]); u.baby = 1; u.hp = pl.st.balls.hp; } } } pl.cheat = 1; } break;
       case 'resign': defeat(w, p, 'resign'); break;
       case 'ctl': pl.ai = Math.max(0, Math.min(5, c.v | 0)); pl.hum = 1; pl.A = null; break; // chơi mạng: máy cầm hộ / trả lại
