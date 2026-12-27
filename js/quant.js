@@ -1207,101 +1207,6 @@
       dd: { p50: q(dds, 0.5), p95: q(dds, 0.95) }, lossProb: losses / n };
   }
 
-  // ---------- Tối ưu tham số có kiểm chứng (walk-forward) ----------
-  // Lưới tham số quanh mặc định cho tối đa 2 tham số số đầu tiên của chiến lược: mặc định × 0,5 / 0,75 / 1 / 1,5 / 2,
-  // kẹp trong [min, max], làm tròn theo bước. Trả về [{ tham số }] (luôn có bộ mặc định).
-  function optCandidates(strategyId, base) {
-    const st = bt.STRATEGIES[strategyId];
-    if (!st) throw new QuantError('Chiến lược không hợp lệ.');
-    const def = Object.assign(bt.defaultParams(strategyId), base || {});
-    const nums = st.params.filter(function (d) { return !d.options && typeof def[d.key] === 'number'; }).slice(0, 2);
-    let combos = [Object.assign({}, def)];
-    nums.forEach(function (d) {
-      const step = d.step || 1;
-      const vals = [];
-      [0.5, 0.75, 1, 1.5, 2].forEach(function (m) {
-        let v = Math.round(def[d.key] * m / step) * step;
-        v = Math.max(d.min, Math.min(d.max, +v.toFixed(6)));
-        if (vals.indexOf(v) < 0) vals.push(v);
-      });
-      const next = [];
-      combos.forEach(function (c) { vals.forEach(function (v) { const o = Object.assign({}, c); o[d.key] = v; next.push(o); }); });
-      combos = next;
-    });
-    const seen = {};
-    return combos.filter(function (c) {
-      const k = JSON.stringify(c);
-      if (seen[k]) return false;
-      seen[k] = 1;
-      return !(st.validate && st.validate(c));
-    });
-  }
-
-  // Lưới cho chiến lược tự ghép: tối đa 2 chu kỳ khác nhau xuất hiện trong quy tắc (vd. SMA 50, đỉnh 20 phiên), mỗi chu kỳ
-  // × 0,5 / 0,75 / 1 / 1,5 / 2 (mọi toán hạng cùng chu kỳ đổi cùng nhau). Trả [{ rules, label }] (luôn có bộ gốc).
-  function optRuleCandidates(rules) {
-    const base = cleanRules(rules);
-    const periods = [];
-    ['entry', 'exit'].forEach(function (sd) {
-      base[sd].conds.forEach(function (c) {
-        if (c.s != null) return;
-        [c.a, c.b].forEach(function (o) { if (o.n && periods.indexOf(o.n) < 0) periods.push(o.n); });
-      });
-    });
-    const keys = periods.slice(0, 2);
-    let combos = [{}];
-    keys.forEach(function (n) {
-      const vals = [];
-      [0.5, 0.75, 1, 1.5, 2].forEach(function (m) { const v = Math.max(2, Math.min(MAX_PERIOD, Math.round(n * m))); if (vals.indexOf(v) < 0) vals.push(v); });
-      const next = [];
-      combos.forEach(function (c) { vals.forEach(function (v) { const o = Object.assign({}, c); o[n] = v; next.push(o); }); });
-      combos = next;
-    });
-    return combos.map(function (map) {
-      const r = JSON.parse(JSON.stringify(base));
-      ['entry', 'exit'].forEach(function (sd) {
-        r[sd].conds.forEach(function (c) {
-          if (c.s != null) return;
-          [c.a, c.b].forEach(function (o) { if (o.n && map[o.n] != null) o.n = map[o.n]; });
-        });
-      });
-      return { rules: r, label: keys.map(function (n) { return 'chu kỳ ' + n + ' → ' + map[n]; }).join(', ') || 'gốc' };
-    });
-  }
-
-  // Chia [start, end] thành parts đoạn bằng nhau; mỗi đoạn kiểm chứng k (k ≥ 1) được tối ưu trên toàn bộ các đoạn trước nó
-  // (cửa sổ neo). Trả về [{ trainFrom, trainTo, testFrom, testTo }].
-  function wfoSplits(start, end, parts) {
-    parts = Math.max(3, Math.min(8, Math.floor(parts || 5)));
-    if (!(end - start > 120 * DAY)) throw new QuantError('Khoảng thời gian quá ngắn để tối ưu có kiểm chứng.');
-    const step = (end - start) / parts;
-    const out = [];
-    for (let k = 1; k < parts; k++) {
-      out.push({ trainFrom: start, trainTo: Math.floor(start + k * step) - 1,
-        testFrom: Math.floor(start + k * step), testTo: k === parts - 1 ? end : Math.floor(start + (k + 1) * step) - 1 });
-    }
-    return out;
-  }
-
-  // Điểm chọn tham số trong giai đoạn huấn luyện: Sharpe, cần ≥ minTrades lệnh (không thì −∞).
-  function optScore(m, minTrades) {
-    if (!m || m.sharpe == null || (m.trades || 0) + (m.openPositions || 0) < (minTrades || 5)) return -Infinity;
-    return m.sharpe;
-  }
-
-  // Ghép đường vốn các đoạn kiểm chứng nối tiếp (mỗi đoạn chuẩn hóa nối vào giá trị cuối đoạn trước).
-  function chainEquity(segs, capital) {
-    const out = [];
-    let base = capital;
-    segs.forEach(function (eq) {
-      if (!eq || !eq.length) return;
-      const v0 = eq[0].value;
-      eq.forEach(function (e) { out.push({ time: e.time, value: v0 > 0 ? base * e.value / v0 : base }); });
-      base = out[out.length - 1].value;
-    });
-    return out;
-  }
-
   // ---------- Kiểm chứng (giai đoạn chạy thử / kiểm chứng) ----------
   // runFn(from, to) → kết quả có equity, trades. ratio: phần chạy thử (0,5–0,9); folds: số đoạn liên tiếp (2–8).
   // Mỗi đoạn chạy lại từ đầu với cùng số vốn và cùng thiết lập (không tối ưu lại tham số), để xem chiến lược có giữ được
@@ -1879,11 +1784,6 @@
     breakdown: breakdown,
     blend: blend,
     stockOk: stockOk,
-    optCandidates: optCandidates,
-    optRuleCandidates: optRuleCandidates,
-    wfoSplits: wfoSplits,
-    optScore: optScore,
-    chainEquity: chainEquity,
     sortino: sortino,
     sliceMetrics: sliceMetrics,
     edge: edge,
