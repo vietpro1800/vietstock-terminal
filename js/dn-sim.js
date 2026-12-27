@@ -741,6 +741,8 @@
       case 'opt': if (c.o === 'reseed') pl.reseed = c.v ? 1 : 0; else if (c.o === 'tr' && D.RES_NAMES[c.v] && c.v !== 'g') pl.tr = c.v; break;
       case 'cheat': if (w.opt.cheat && !pl.ai) { if (c.v === 'res') D.RES.forEach((r) => { pl.res[r] += 1000; }); else if (c.v === 'map') pl.exp.fill(1); else if (c.v === 'fast') w.fast = w.fast ? 0 : 1; else if (c.v === 'baby') { const b = w.B.find((x) => x.p === p && x.t === 'tc'); if (b) { const pt = exitTile(w, b, 'balls'); if (pt) { const u = spawn(w, 'balls', p, pt[0], pt[1]); u.baby = 1; u.hp = pl.st.balls.hp; } } } pl.cheat = 1; } break;
       case 'resign': defeat(w, p, 'resign'); break;
+      case 'ctl': pl.ai = Math.max(0, Math.min(5, c.v | 0)); pl.hum = 1; pl.A = null; break; // chơi mạng: máy cầm hộ / trả lại
+
       default:
     }
   }
