@@ -2200,6 +2200,14 @@ VST.auth.guard().then(function (ctx) {
     runStrategy();
   }
 
+  // Tab Lọc mã gửi công thức sang để backtest (js/scan-formula.js).
+  document.addEventListener('vst:quant-formula', function (e) {
+    if (state.running) return;
+    setTab('strategy'); setMode('formula'); VST.formulaUi.set(e.detail.code); savePrefs();
+    window.scrollTo(0, 0);
+    runStrategy();
+  });
+
   // Đổ một cấu hình đã chuẩn hóa vào form Chiến lược.
   function fillForm(c) {
     if (c.mode === 'rules') {

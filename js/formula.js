@@ -164,7 +164,7 @@
       if (T[k] && T[k].t !== 'nl') fail('thừa ' + show(T[k]) + (T[k].t === 'id' || T[k].t === 'num' ? ', thiếu phép tính hoặc "and" ở giữa?' : ''), T[k].line);
       const lit = e.t === 'num' ? e.v : e.t === 'neg' && e.a.t === 'num' ? -e.a.v : null;
       const from = T[start].at, to = T[k] ? T[k].at : code.length;
-      stmts.push({ name: name, label: id.raw, e: e, lit: lit, line: id.line, src: code.slice(from, to).split('\n').map(function (x) { return x.replace(/(\/\/|#).*/, '').trim(); }).join(' ').trim(), from: from, to: to });
+      stmts.push({ name: name, label: id.raw, e: e, lit: lit, line: id.line, src: code.slice(from, to).split('\n').map(function (x) { return x.replace(/(\/\/|#).*/, '').trim(); }).join(' ').trim(), from: from, to: to, id: id.at, idLen: id.raw.length });
       known[name] = true;
     }
     if (scan && !known.loc) fail('chưa có dòng "loc = …" (điều kiện lọc)');
@@ -234,6 +234,8 @@
     const parOf = function (p) { const o = own({}); params.forEach(function (x) { o[x.name] = p && p[x.name] != null ? +p[x.name] : x.value; }); return o; };
     const out = {
       code: code, params: params, src: { mua: srcOf('mua'), ban: srcOf('ban') },
+      // Công thức lọc viết lại thành chiến lược: dòng loc thành mua, chưa có dòng ban thì bán khi đóng cửa dưới MA20.
+      strategy: function () { const s = S.find(function (x) { return x.name === 'loc'; }); return code.slice(0, s.id) + 'mua' + code.slice(s.id + s.idLen).replace(/\s*$/, '') + (S.some(function (x) { return x.name === 'ban' || x.name === 'sell'; }) ? '' : '\nban = close < ma(close, 20)'); },
       cols: S.filter(function (s) { return s.lit == null && ends.indexOf(s.name) < 0 && !bools[s.name]; }).map(function (s) { return { name: s.name, label: s.label }; }),
       // Công thức với tham số name đổi thành v (chỉ thay con số ở dòng gán).
       withParams: function (p) { let c = code; S.slice().reverse().forEach(function (s) { if (s.lit != null && p[s.name] != null) c = c.slice(0, s.from) + p[s.name] + c.slice(s.from + /^-?\s*[\d.]+/.exec(c.slice(s.from))[0].length); }); return c; }, needsIndex: S.some(function (s) { return uses(s.e, 'vnindex'); }), needsVolume: S.some(function (s) { return uses(s.e, 'volume') || uses(s.e, 'value') || /"v":"(obv|mfi)"/.test(JSON.stringify(s.e)); }),

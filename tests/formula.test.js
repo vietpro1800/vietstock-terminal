@@ -53,11 +53,25 @@ test('Dùng trong backtest, cấu hình lưu và tối ưu tham số', () => {
   const d = VST.quantOpt.applyTo(c, { 'f:n': 30, 'f:he_so': 1.2 }); eq(F.compile(d.code).params.map((x) => x.value).join(), '30,1.2'); ok(/đỉnh n phiên trước/.test(d.code), 'giữ ghi chú');
   const r = Q.portfolio({ symbols: ['AAA'], bars: { AAA: bars } }, { def: Q.defOf(c), capital: 1e8, start: bars[60].time, maxPositions: 1, positionPct: 1 }); ok(r.trades.length > 0);
 });
+test('Đo công thức lọc: đúng với cách tính tay, ngẫu nhiên thì không kết luận hơn, có lợi thế thật thì nhận ra', () => {
+  require(path.join(__dirname, '../js/scan-formula.js'));
+  const S = VST.scanFormula, gen = (plant) => { const o = {}; for (let k = 0; k < 120; k++) { let q = 20, push = 0; o['S' + k] = Array.from({ length: 280 }, (_, i) => { const v = rnd() < 0.04 ? 9e6 : 1e6, a = q; q = q * (1 + (rnd() - 0.5) * 0.03 + (push > 0 ? 0.006 : 0)); push = plant && v > 5e6 ? 10 : push - 1; return { time: 1700000000 + i * 86400, open: a, close: q, high: Math.max(a, q), low: Math.min(a, q), volume: v }; }); } return o; };
+  const code = 'loc = volume > 5000000';
+  let hi = 0; for (let k = 0; k < 10; k++) if (S.verdict(S.study(code, gen(false))).cls === 'up') hi++; ok(hi <= 1, 'ngẫu nhiên mà báo hơn ' + hi + '/10');
+  const r = S.study(code, gen(true)), x = r.holds[1]; ok(x.diff > 0.02 && x.t > 4, JSON.stringify(x)); eq(S.verdict(r).cls, 'up');
+  // Hai mã, đối chiếu tay: lãi từ mở cửa phiên sau tới đóng cửa sau h phiên, trừ trung bình rổ cùng phiên.
+  const two = gen(false), bb = { A: two.S0, B: two.S1 }, y = S.study(code, bb, null, { holds: [5], cost: 0 }).holds[0]; let c = 0, sum = 0, dif = 0;
+  ['A', 'B'].forEach((s) => { const b = bb[s], o = bb[s === 'A' ? 'B' : 'A']; for (let i = 20; i + 5 < 280; i++) if (b[i].volume > 5e6 && !(b[i - 1].volume > 5e6)) { const g = b[i + 5].close / b[i + 1].open - 1, h = o[i + 5].close / o[i + 1].open - 1; c++; sum += g; dif += g - (g + h) / 2; } });
+  eq(y.n, c); ok(Math.abs(y.avg - sum / c) < 1e-12 && Math.abs(y.diff - dif / c) < 1e-12);
+  eq(S.verdict(S.study('loc = close > 1', two)).cls, 'dim');
+});
 test('Công thức lọc mã: dòng loc, cột, mẫu, mã đạt', () => {
   require(path.join(__dirname, '../js/scan-formula.js'));
   const f = F.compile('n = 10\nx = roc(close, n)\ntang = close > open\nloc = tang and x > -100', 'scan'); eq(f.cols.map((c) => c.label).join(), 'x'); eq(f.params.length, 1);
   const r = VST.scanFormula.test(f.code, { A: bars, B: bars.slice(0, 5) }); const l = bars[399]; eq(!!r.ok.A, l.close > l.open); eq(!!r.ok.B, false); ok(Math.abs(r.vals.A[0] - (l.close / bars[389].close - 1) * 100) < 1e-9); eq(r.vals.B[0], null);
-  F.SCANS.forEach((s) => F.compile(s.code, 'scan').run(bars, {}));
+  F.SCANS.forEach((s) => { const g = F.compile(s.code, 'scan'); g.run(bars, {}); F.compile(g.strategy()); });
+  eq(F.compile('n = 5\nLọc = close > ma(close, n) // hỏi loc', 'scan').strategy(), 'n = 5\nmua = close > ma(close, n) // hỏi loc\nban = close < ma(close, 20)');
+  eq(F.compile('loc = close > 1\nban = close < 1', 'scan').strategy(), 'mua = close > 1\nban = close < 1');
   try { F.compile('mua = close > 1', 'scan'); throw new Error('không báo lỗi'); } catch (e) { ok(/loc = /.test(e.message), e.message); }
   eq(F.compile('loc = close\nmua = loc > 1\nban = loc < 1').cols.length, 1, 'loc là tên thường ở Quant');
 });
