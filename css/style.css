@@ -1274,6 +1274,13 @@ html.lp-anim { scroll-behavior: smooth; }
 .admin { padding: var(--gutter); max-width: 1240px; margin: 0 auto; display: grid; gap: var(--gutter); }
 .admin-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
 .admin-head h2 { font-size: 18px; }
+/* Đang online / lần online gần nhất (js/seen.js). */
+.admin-online, .user-seen { color: var(--text-dim); font-size: 13px; font-variant-numeric: tabular-nums; }
+.admin-online { margin: 0 auto 0 var(--sp-3); }
+.user-seen { margin-top: 4px; }
+.seen-dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--text-dim); opacity: .6; vertical-align: 1px; }
+.is-on > .seen-dot { background: var(--up); opacity: 1; box-shadow: 0 0 0 3px color-mix(in srgb, var(--up) 22%, transparent); }
+.admin-online.is-on, .user-seen.is-on { color: var(--up); }
 .seg-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; margin-bottom: 10px; }
 .seg-wrap button { min-height: 40px; }
 .seg .count { color: var(--text-dim); font-size: 11px; }

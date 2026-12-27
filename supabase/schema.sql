@@ -1561,3 +1561,49 @@ begin
   end if;
 end;
 $$;
+
+-- 15. Lần online gần nhất (trang Quản trị, js/seen.js) ------------------
+-- Mỗi tài khoản một dòng: trang đang xem và giờ máy chủ của lần ghi cuối. Không lưu lịch sử, địa chỉ mạng hay thiết bị.
+-- Tài khoản không ghi thẳng vào bảng được, chỉ qua hàm touch_seen (luôn là dòng của chính mình, giờ do máy chủ đặt). Chỉ admin đọc.
+create table if not exists public.user_seen (
+  user_id     uuid primary key references auth.users (id) on delete cascade,
+  page        text check (page ~ '^[a-z0-9-]{1,24}$'),
+  seen_at     timestamptz not null default now()
+);
+
+comment on table public.user_seen is 'Lần online gần nhất của từng tài khoản. Chỉ admin đọc; ghi qua hàm touch_seen.';
+
+alter table public.user_seen enable row level security;
+
+revoke all on public.user_seen from anon, authenticated;
+grant select on public.user_seen to authenticated;
+
+drop policy if exists "Chỉ admin xem lần online" on public.user_seen;
+create policy "Chỉ admin xem lần online"
+  on public.user_seen for select to authenticated
+  using ((select public.is_admin()));
+
+-- Ghi dày hơn 15 giây mà trang không đổi thì bỏ qua. Tài khoản chưa duyệt / đã khóa: không ghi.
+create or replace function public.touch_seen(p_page text default null)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me uuid := (select auth.uid());
+  pg text := case when p_page ~ '^[a-z0-9-]{1,24}$' then p_page end;
+begin
+  if me is null or not public.is_active() then
+    return;
+  end if;
+  insert into public.user_seen as s (user_id, page, seen_at)
+  values (me, pg, now())
+  on conflict (user_id) do update
+    set page = excluded.page, seen_at = excluded.seen_at
+    where s.page is distinct from excluded.page or s.seen_at < now() - interval '15 seconds';
+end;
+$$;
+
+revoke execute on function public.touch_seen(text) from public, anon;
+grant  execute on function public.touch_seen(text) to authenticated;

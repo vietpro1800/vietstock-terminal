@@ -9,6 +9,7 @@ VST.auth.guard().then(function (ctx) {
     cfg.link = function (code) { return location.origin + location.pathname + '?room=' + code; };
     cfg.net = function (host, o) { DN.lobby(host, cfg, o); };
   }
+  if (VST.seen) VST.seen.start(VST.auth.client, 'dungnuoc'); // lần online gần nhất, xem ở trang Quản trị
   const root = document.getElementById('dn-root'), room = (new URLSearchParams(location.search).get('room') || '').toUpperCase();
   if (room && cfg.net) { history.replaceState(null, '', location.pathname); DN.lobby(root, cfg, DN.loadOpt(), room); } else DN.start(root, cfg);
 });
