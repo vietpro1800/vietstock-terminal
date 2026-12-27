@@ -243,4 +243,7 @@ html[data-theme="light"] .cp-stage { background: radial-gradient(120% 90% at 50%
   .ct-play .gm-row .gm-card { --cw: 80px; } .ct-play.old .gm-row .gm-card { --cw: 70px; } .ct-stock .gm-card, .ct-last .gm-card, .ct-ghost .gm-card { --cw: 82px; } .ct-mid { gap: 34px; } .ct-front .gm-row .gm-card { --cw: 38px; } .ct-front .gm-row.mini .gm-card i, .ct-front .gm-row.mini .gm-card b { font-size: 18px; } .ct-front .gm-row.mini .gm-card + .gm-card { margin-left: -12px; } .ct-melds, .ct-disc { max-width: 170px; } .ct-stamp { font-size: 34px; } .ct-wood { border-width: 20px; border-radius: 190px; inset: 8px 24px 34px; }
 }
 @media (min-width: 820px) { .ct-table { min-height: clamp(380px, calc(100vh - 296px), 720px); } }
+/* Chơi chung có thêm hàng nói nhanh: bàn thấp bớt để khỏi cuộn trang */
+.gm-table:has(+ .gm-says) .ct-table { min-height: clamp(330px, calc(100vh - 426px), 640px); }
+@media (min-width: 820px) { .gm-table:has(+ .gm-says) .ct-table { min-height: clamp(360px, calc(100vh - 352px), 720px); } }
 @media (prefers-reduced-motion: reduce) { .ct *, .ct-stamp { animation: none !important; } }
