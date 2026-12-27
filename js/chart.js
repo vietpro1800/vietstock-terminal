@@ -951,9 +951,12 @@ window.VST = window.VST || {};
         }),
         calc: (list, ind) => {
           // Chỉ báo trên chỉ báo: extendData.on = { id, params, key } của chỉ báo nguồn → tính nguồn rồi dùng đường `key` thay cho giá.
-          const on = ind.extendData && ind.extendData.on;
-          const ext = on ? S.compute(on.id, list, on.params).map((r) => (r[on.key] == null ? null : r[on.key])) : null;
-          return S.compute(s.id, list, paramsOf(s, ind.calcParams), ext);
+          const on = ind.extendData && ind.extendData.on, mtf = ind.extendData && ind.extendData.mtf;
+          // Khung thời gian riêng (MTF): gộp nến theo khung lớn, tính, rồi trải về từng nến (không nhìn trước).
+          const g = mtf && S.mtfGroup ? S.mtfGroup(list, mtf) : null, src = g ? g.bars : list;
+          const ext = on ? S.compute(on.id, src, on.params).map((r) => (r[on.key] == null ? null : r[on.key])) : null;
+          const res = S.compute(s.id, src, paramsOf(s, ind.calcParams), ext);
+          return g ? S.mtfSpread(res, g, list.length) : res;
         },
         draw: (p) => drawExtras(s, p),
         createTooltipDataSource: (p) => {
@@ -2322,7 +2325,7 @@ window.VST = window.VST || {};
       if (!prevPeriod || prevPeriod.type !== period.type || prevPeriod.span !== period.span) this.chart.setPeriod(period);
       this.resetView();
       if (symbolChanged) this._restoreDrawings(); else this._applyVis();
-      if (this.studies && this.studies.some((x) => x.vis)) this.setStudies(this.studies); // chỉ báo chỉ hiện ở khung phút / ngày
+      if (this.studies && this.studies.some((x) => x.vis || x.tf)) this.setStudies(this.studies); // chỉ báo chỉ hiện ở khung phút / ngày, chỉ báo khung riêng
       this._updateLegend(null);
       this._placeWatermark();
       this._scheduleAuto();
@@ -2891,7 +2894,7 @@ window.VST = window.VST || {};
       }
       const firstLine = !x.on && S.get(x.id).plots.find((pl) => pl.type === 'line' || pl.type === 'bar');
       if (firstLine) items.push({ label: 'Thêm chỉ báo trên ' + name + '…', run: () => this.openStudyPicker({ uid: x.uid, key: firstLine.key }) });
-      if (window.VST && VST.studyAlerts && !x.on && this._alertPlots(x).length) items.push({ label: 'Đặt cảnh báo trên ' + name + '…', run: () => this.openStudyAlert(x.uid) });
+      if (window.VST && VST.studyAlerts && !x.on && !this._mtfOf(x) && this._alertPlots(x).length) items.push({ label: 'Đặt cảnh báo trên ' + name + '…', run: () => this.openStudyAlert(x.uid) });
       items.push({ label: 'Xóa ' + name, run: () => this.removeStudy(x.uid) });
       return items;
     }
@@ -3449,8 +3452,8 @@ window.VST = window.VST || {};
         const on = src ? { id: src.id, params: src.params, key: x.on.key } : null;
         const srcName = src ? S.label(src) + (S.get(src.id).plots[0].key !== x.on.key ? ' › ' + (S.get(src.id).plots.find((p) => p.key === x.on.key) || {}).title : '') : '';
         const props = {
-          calcParams: s.params.map((p) => x.params[p.key]).concat(on ? [JSON.stringify(on)] : []), // đổi tham số nguồn = tính lại
-          extendData: { uid: x.uid, colors: Object.assign({}, x.colors), label: S.label(x) + (src ? ' · ' + srcName : ''), width: x.width || 0, on: on },
+          calcParams: s.params.map((p) => x.params[p.key]).concat(on ? [JSON.stringify(on)] : []).concat(this._mtfOf(x) ? ['tf:' + this._mtfOf(x)] : []), // đổi tham số nguồn / khung = tính lại
+          extendData: { uid: x.uid, colors: Object.assign({}, x.colors), label: S.label(Object.assign({}, x, { tf: this._mtfOf(x) || undefined })) + (src ? ' · ' + srcName : ''), width: x.width || 0, on: on, mtf: this._mtfOf(x) },
           visible: !x.hidden && this._visOk(x.vis),
           precision: src ? this._precision(S.get(src.id)) : this._precision(s),
         };
@@ -3825,7 +3828,8 @@ window.VST = window.VST || {};
           const cs = S.get(cur.id), defPane = cs.overlay ? 'price' : 'own';
           const pane = pEl ? (pEl.value === defPane ? null : pEl.value) : cur.pane || null;
           const vEl = d.querySelector('[data-svis]'), vis = vEl ? vEl.value || null : cur.vis || null;
-          this.updateStudy(u, { params: S.cleanParams(cur.id, params), colors: colors, hidden: hidden, width: wEl ? +wEl.value || 0 : cur.width || 0, on: on, pane: pane, vis: vis });
+          const mEl = d.querySelector('[data-mtf]'), tf = mEl ? mEl.value || null : cur.tf || null;
+          this.updateStudy(u, { params: S.cleanParams(cur.id, params), colors: colors, hidden: hidden, width: wEl ? +wEl.value || 0 : cur.width || 0, on: on, pane: pane, vis: vis, tf: tf });
           const now = this.studies.find((y) => y.uid === u);
           if (now) d.querySelector('.cs-set-label').textContent = S.label(now);
           if (e && e.type === 'change' && e.target.dataset.param) {
@@ -3881,6 +3885,10 @@ window.VST = window.VST || {};
         (!s.custom && x.id !== 'vol' && !x.on ? '<fieldset><legend>Vị trí</legend><label class="cs-field" for="csp-pane"><span>Vẽ ở</span><select id="csp-pane" data-pane>' +
           [['price', 'Khung giá'], ['own', 'Khung riêng']].map((o) => '<option value="' + o[0] + '"' + ((studyOnPrice(x) ? 'price' : 'own') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') +
           '</select></label></fieldset>' : '') +
+        // Khung thời gian của chỉ báo (như ô "Khung thời gian" của TradingView): tính trên nến khung lớn hơn, vd. MA 20 tuần trên đồ thị ngày.
+        (S.mtfOk && S.mtfOk(x.id) ? '<fieldset><legend>Khung thời gian</legend><label class="cs-field" for="csp-mtf"><span>Tính theo</span><select id="csp-mtf" data-mtf>' +
+          [['', 'Khung của biểu đồ']].concat(S.MTF_KEYS.map((k) => [k, S.MTF_LABEL[k]])).map((o) => '<option value="' + o[0] + '"' + ((x.tf || '') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') +
+          '</select></label>' + (x.tf && !this._mtfOf(x) ? '<p class="cs-mtf-note">Khung này không lớn hơn khung đang xem nên chỉ báo tính theo khung của biểu đồ.</p>' : '') + '</fieldset>' : '') +
         // Hiện theo khung thời gian (như tab Hiển thị của TradingView): mọi khung / chỉ phút, giờ / chỉ ngày trở lên.
         '<fieldset><legend>Hiển thị</legend><label class="cs-field" for="csp-svis"><span>Hiện ở</span><select id="csp-svis" data-svis>' +
           [['', 'Mọi khung thời gian'], ['intra', 'Chỉ khung phút, giờ'], ['day', 'Chỉ khung ngày trở lên']].map((o) => '<option value="' + o[0] + '"' + ((x.vis || '') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') +
@@ -4538,6 +4546,12 @@ window.VST = window.VST || {};
     // Thuộc tính chung cho mọi hình vẽ: nhóm, nam châm, lưu lại khi vẽ xong / kéo / xóa, chọn để chỉnh.
     _intraTf() { const t = this.tf ? periodOf(this.tf).type : ''; return t === 'minute' || t === 'hour' || t === 'second'; }
     _visOk(v) { return !v || (v === 'intra') === this._intraTf(); }
+    // Khung riêng của chỉ báo khi lớn hơn khung biểu đồ (nhỏ hơn hoặc bằng thì tính theo biểu đồ như thường). → '60' | 'W' | … | null.
+    _mtfOf(x) {
+      if (!x || !x.tf || !S.mtfSec || !this.tf) return null;
+      const r = this.tf.resolution, cur = (r === 'D' || r === 'W' || r === 'M' ? S.mtfSec(r) : S.mtfSec(String(r))) * (this.tf.mult > 1 ? this.tf.mult : 1);
+      return S.mtfSec(x.tf) > cur ? x.tf : null;
+    }
     // Tạo hình vẽ từ dữ liệu đã lưu (giữ cả tùy chọn hiển thị theo khung).
     _mk(d) {
       const id = this.chart.createOverlay(this._overlay(d));
