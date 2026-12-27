@@ -42,7 +42,7 @@ test('danh mục: hơn 40 chỉ báo, id không trùng, đủ trường', functi
 
 test('mọi chỉ báo đều tính ra giá trị hữu hạn ở nến cuối', function () {
   S.LIST.forEach((s) => {
-    if (s.custom || s.sparse || !s.plots.length) return; // chỉ vẽ hình (vùng, nhãn) hoặc chỉ có dấu ở vài nến: kiểm ở bài riêng
+    if (s.custom || s.sparse || s.ext || !s.plots.length) return; // chỉ vẽ hình (vùng, nhãn) hoặc chỉ có dấu ở vài nến: kiểm ở bài riêng
     const r = S.compute(s.id, bars, S.defaults(s.id));
     eq(r.length, bars.length, 'độ dài ' + s.id);
     const last = r[r.length - 1];
@@ -477,6 +477,13 @@ test('MTF: gộp nến ngày thành tuần (thứ Hai đầu tuần, giờ VN), 
   const inst = S.normalize({ id: 'sma', params: {}, tf: 'W' }, 's1');
   eq(inst.tf, 'W'); eq(/Tuần$/.test(S.label(inst)), true);
   eq(S.normalize({ id: 'sma', params: {}, tf: 'X' }, 's1').tf, undefined);
+});
+test('Khối ngoại: ròng theo phiên, lũy kế bỏ qua phiên thiếu số', function () {
+  const list = [1, 2, 3, 4].map((i) => ({ timestamp: i * 864e5, open: 10, high: 11, low: 9, close: 10, volume: 100 }));
+  const r = S.compute('foreign', list, { ma: 0 }, [1.5, null, -0.5, 2]);
+  eq(r[0].net, 1.5); eq(r[1].net, undefined); eq(r[1].cum, 1.5); eq(r[2].cum, 1); eq(r[3].cum, 3);
+  const none = S.compute('foreign', list, { ma: 0 });
+  eq(none[3].cum, undefined);
 });
 console.log(pass + '/' + (pass + fail) + ' bài kiểm tra đạt.');
 if (fail) process.exit(1);

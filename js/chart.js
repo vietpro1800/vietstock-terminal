@@ -968,7 +968,10 @@ window.VST = window.VST || {};
           const on = ind.extendData && ind.extendData.on, mtf = ind.extendData && ind.extendData.mtf;
           // Khung thời gian riêng (MTF): gộp nến theo khung lớn, tính, rồi trải về từng nến (không nhìn trước).
           const g = mtf && S.mtfGroup ? S.mtfGroup(list, mtf) : null, src = g ? g.bars : list;
-          const ext = on ? S.compute(on.id, src, on.params).map((r) => (r[on.key] == null ? null : r[on.key])) : null;
+          const fmap = s.ext === 'foreign' && ind.extendData && ind.extendData.fmap;
+          const dayKey = (t) => new Date(t + 7 * 3600000).toISOString().slice(0, 10);
+          const ext = on ? S.compute(on.id, src, on.params).map((r) => (r[on.key] == null ? null : r[on.key]))
+            : fmap ? src.map((b) => (fmap[dayKey(b.timestamp)] != null ? fmap[dayKey(b.timestamp)] : null)) : null;
           const res = S.compute(s.id, src, paramsOf(s, ind.calcParams), ext);
           return g ? S.mtfSpread(res, g, list.length) : res;
         },
@@ -2340,7 +2343,7 @@ window.VST = window.VST || {};
       if (!prevPeriod || prevPeriod.type !== period.type || prevPeriod.span !== period.span) this.chart.setPeriod(period);
       this.resetView();
       if (symbolChanged) this._restoreDrawings(); else this._applyVis();
-      if (this.studies && this.studies.some((x) => x.vis || x.tf)) this.setStudies(this.studies); // chỉ báo chỉ hiện ở khung phút / ngày, chỉ báo khung riêng
+      if (this.studies && this.studies.some((x) => x.vis || x.tf || x.id === 'foreign')) this.setStudies(this.studies); // chỉ báo chỉ hiện ở khung phút / ngày, chỉ báo khung riêng
       this._updateLegend(null);
       this._placeWatermark();
       this._scheduleAuto();
@@ -3467,8 +3470,8 @@ window.VST = window.VST || {};
         const on = src ? { id: src.id, params: src.params, key: x.on.key } : null;
         const srcName = src ? S.label(src) + (S.get(src.id).plots[0].key !== x.on.key ? ' › ' + (S.get(src.id).plots.find((p) => p.key === x.on.key) || {}).title : '') : '';
         const props = {
-          calcParams: s.params.map((p) => x.params[p.key]).concat(on ? [JSON.stringify(on)] : []).concat(this._mtfOf(x) ? ['tf:' + this._mtfOf(x)] : []), // đổi tham số nguồn / khung = tính lại
-          extendData: { uid: x.uid, colors: Object.assign({}, x.colors), label: S.label(Object.assign({}, x, { tf: this._mtfOf(x) || undefined })) + (src ? ' · ' + srcName : ''), width: x.width || 0, on: on, mtf: this._mtfOf(x) },
+          calcParams: s.params.map((p) => x.params[p.key]).concat(on ? [JSON.stringify(on)] : []).concat(this._mtfOf(x) ? ['tf:' + this._mtfOf(x)] : []).concat(s.ext === 'foreign' ? ['fx:' + this._fxSig()] : []), // đổi tham số nguồn / khung / số khối ngoại = tính lại
+          extendData: { uid: x.uid, colors: Object.assign({}, x.colors), label: S.label(Object.assign({}, x, { tf: this._mtfOf(x) || undefined })) + (src ? ' · ' + srcName : '') + (s.ext === 'foreign' ? this._fxNote() : ''), width: x.width || 0, on: on, mtf: this._mtfOf(x), fmap: s.ext === 'foreign' ? this._fxMap() : undefined },
           visible: !x.hidden && this._visOk(x.vis),
           precision: src ? this._precision(S.get(src.id)) : this._precision(s),
         };
@@ -3497,6 +3500,7 @@ window.VST = window.VST || {};
         if (pl.key === 'own') ch.setPaneOptions({ id: paneOf(x.uid), order: paneOrder[x.uid] });
       });
       this.studies = next;
+      if (this._fxWanted()) this._fxLoad(); // khối ngoại: tải số khi có chỉ báo (xong thì vẽ lại)
       this._paneFlags();
       if (this._axisSide() === 'left') this._applyAxisSide(); // khung chỉ báo mới tạo cũng để trục bên trái
       const volOn = next.some((x) => x.id === 'vol');
@@ -4575,6 +4579,36 @@ window.VST = window.VST || {};
     // Thuộc tính chung cho mọi hình vẽ: nhóm, nam châm, lưu lại khi vẽ xong / kéo / xóa, chọn để chỉnh.
     _intraTf() { const t = this.tf ? periodOf(this.tf).type : ''; return t === 'minute' || t === 'hour' || t === 'second'; }
     _visOk(v) { return !v || (v === 'intra') === this._intraTf(); }
+    // ---- Khối ngoại (chỉ báo 'foreign', cổ phiếu VN, khung ngày): tải 500 phiên qua VST.ForeignSource khi có chỉ báo, vẽ lại khi xong ----
+    _fxWanted() {
+      const info = window.VST && VST.universe && VST.universe.info;
+      return this.studies && this.studies.some((x) => x.id === 'foreign') && !!(info && info[this.symbol]) && this.tf && this.tf.resolution === 'D' && !this.tf.aggregate;
+    }
+    _fxMap() { const f = this._fx; return f && f.symbol === this.symbol && f.map ? f.map : null; }
+    _fxSig() { const f = this._fx; return f && f.symbol === this.symbol ? f.symbol + ':' + (f.n || 0) + ':' + (f.err ? 'e' : '') : ''; }
+    _fxNote() {
+      const f = this._fx, info = window.VST && VST.universe && VST.universe.info;
+      if (!(info && info[this.symbol])) return ' · chỉ cổ phiếu VN';
+      if (!this.tf || this.tf.resolution !== 'D' || this.tf.aggregate) return ' · chỉ khung ngày';
+      if (!f || f.symbol !== this.symbol) return ' · đang tải';
+      return f.err ? ' · chưa tải được' : '';
+    }
+    _fxLoad() {
+      if (this._dead || !this._fxWanted() || !VST.ForeignSource) return;
+      const sym = this.symbol;
+      if (this._fx && this._fx.symbol === sym && (this._fx.map || this._fx.busy || (this._fx.err && Date.now() - this._fx.at < 60000))) return;
+      this._fx = { symbol: sym, busy: true, at: Date.now() };
+      (this._fxSrc = this._fxSrc || new VST.ForeignSource()).getHistory(sym, 500).then((res) => {
+        const map = {};
+        (res.rows || []).forEach((r) => { if (r && r.time > 0 && isFinite(r.net)) map[new Date((r.time + 7 * 3600) * 1000).toISOString().slice(0, 10)] = Math.round(r.net / 1e7) / 100; });
+        return { symbol: sym, map: map, n: Object.keys(map).length, at: Date.now() };
+      }, () => ({ symbol: sym, err: true, at: Date.now() })).then((f) => {
+        if (this._dead || this.symbol !== sym) return;
+        this._fx = f;
+        this.setStudies(this.studies);
+      });
+    }
+
     // Khung riêng của chỉ báo khi lớn hơn khung biểu đồ (nhỏ hơn hoặc bằng thì tính theo biểu đồ như thường). → '60' | 'W' | … | null.
     _mtfOf(x) {
       if (!x || !x.tf || !S.mtfSec || !this.tf) return null;
