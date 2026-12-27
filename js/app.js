@@ -514,7 +514,7 @@ VST.auth.guard().then(function (ctx) {
       if (e.code === 'Space' && !e.altKey && !e.ctrlKey && !e.metaKey && !e.isComposing && !e.defaultPrevented) {
         const t = e.target;
         if ((t && t.closest && (t.isContentEditable || t.closest('input, textarea, select, button, a, tr, [contenteditable], [role="menu"], [role="row"], [role="option"]'))) || document.querySelector('dialog[open]')) return;
-        const list = wl.list.filter((x) => okSymbol(x));
+        const list = (picksState.list && picksState.list.length ? picksState.list : wl.list).filter((x) => okSymbol(x));
         if (!list.length) return;
         e.preventDefault();
         const i = list.indexOf(cur().symbol), n = list.length;
@@ -1445,6 +1445,46 @@ VST.auth.guard().then(function (ctx) {
     }
   }
 
+  // Danh sách điểm mua Quant hôm nay (cùng rổ, điểm, thứ tự với tab Hôm nay / Kiểm trước khi mua: VST.edge.picks) để lật xem từng mã trên
+  // biểu đồ: chạm một mã thì mở ở ô đang chọn; Space / Shift+Space lật trong danh sách này (thay cho danh mục theo dõi) tới khi đóng nó.
+  const picksState = { dlg: null, list: null };
+  async function openPicks() {
+    const toast = (m) => { if (VST.shell && VST.shell.toast) VST.shell.toast(m); };
+    let d = picksState.dlg;
+    if (!d) {
+      d = picksState.dlg = document.createElement('dialog');
+      d.className = 'cs-dialog cs-goto cs-picks';
+      d.setAttribute('aria-labelledby', 'cs-picks-title');
+      document.body.appendChild(d);
+      d.addEventListener('click', (e) => {
+        if (e.target === d || e.target.closest('[data-act="close"]')) { d.close(); return; }
+        if (e.target.closest('[data-act="stop"]')) { picksState.list = null; d.close(); toast('Space lại lật theo danh mục theo dõi.'); return; }
+        const b = e.target.closest('[data-pick]');
+        if (b) { selectSymbol(canonical(b.dataset.pick)); d.close(); }
+      });
+    }
+    d.innerHTML = '<div class="cs-head"><h3 id="cs-picks-title">Điểm mua Quant hôm nay<small>Đang chấm điểm cả rổ mã…</small></h3><button type="button" class="cs-x" data-act="close" aria-label="Đóng">×</button></div><div class="cs-picks-body" role="status">Lần đầu mất khoảng một phút.</div>';
+    if (!d.open) d.showModal();
+    try {
+      await quantScripts();
+      const add = (f) => new Promise((ok) => { const el = document.createElement('script'); el.src = f; el.onload = ok; el.onerror = ok; document.head.appendChild(el); });
+      if (!VST.earnings) { await add('js/pe-rank.js'); await add('js/earnings.js'); try { if (VST.earnings && VST.earnings.ready) await VST.earnings.ready(8000); } catch (e) { /* xếp theo điểm */ } }
+      const m = await VST.edgeData.market([]), E = VST.edge;
+      const pk = E.picks(m.pn, m.data, { max: 15, rank: VST.earnings ? VST.earnings.rank : null });
+      const day = pk.t ? new Date((pk.t + 7 * 3600) * 1000).toISOString().slice(0, 10).split('-').reverse().join('/') : '';
+      picksState.list = pk.buy.map((r) => r.symbol);
+      const kindOf = (r) => ((E.KINDS[r.kind] || {}).short || 'Điểm mua') + (E.later && E.later(r) ? ' · để sau' : '') + (E.trial && E.trial(r) ? ' · đang thử' : '');
+      d.querySelector('small').textContent = (day ? 'Phiên ' + day + ' · ' : '') + pk.buy.length + ' mã' + (pk.buyTotal > pk.buy.length ? ' / ' + pk.buyTotal : '') + ', cùng thứ tự với tab Hôm nay';
+      d.querySelector('.cs-picks-body').innerHTML = pk.buy.length
+        ? '<div class="cs-picks-list">' + pk.buy.map((r) => '<button type="button" data-pick="' + esc(r.symbol) + '"' + (r.symbol === cur().symbol ? ' class="on"' : '') + '><b>' + esc(r.symbol) + '</b><span>' + esc(kindOf(r)) + '</span><em>' + Math.round(r.score) + '</em></button>').join('') + '</div>' +
+          '<p class="cs-strat-note">Chạm một mã để mở trên biểu đồ. Trên bàn phím, Space / Shift+Space lật qua các mã này. Danh sách chỉ nêu mã và điểm, không phải lời khuyên mua bán.</p>' +
+          '<div class="cs-foot"><button type="button" data-act="stop">Thôi lật danh sách này</button><button type="button" data-act="close">Đóng</button></div>'
+        : '<p>Hôm nay không có mã nào có điểm mua.</p>';
+    } catch (e) {
+      d.querySelector('.cs-picks-body').textContent = 'Không tải được điểm mua: ' + messageOf(e);
+    }
+  }
+
   // Sự kiện doanh nghiệp trên biểu đồ (cổ phiếu VN, khung ngày): chốt cổ tức, chia cổ phiếu, quyền mua, cổ phiếu mới về, đại hội,
   // nhắc nhở / cảnh báo trong 2 năm (VST.corpEvents.forSymbol, API finfo VNDirect /v4/events). Ngày là ngày giao dịch không hưởng quyền.
   async function toggleEventMarks(sym) {
@@ -1625,6 +1665,7 @@ VST.auth.guard().then(function (ctx) {
           else if (g.dataset.cm === 'strat') openStrategy(cur().symbol);
           else if (g.dataset.cm === 'news') toggleNewsMarks(cur().symbol);
           else if (g.dataset.cm === 'events') toggleEventMarks(cur().symbol);
+          else if (g.dataset.cm === 'picks') openPicks();
           else if (g.dataset.cm === 'precheck') VST.nav.open('lab.html?symbol=' + encodeURIComponent(cur().symbol) + '&tab=check');
           else if (g.dataset.cm === 'delind') { v.removeAllStudies(); if (VST.shell && VST.shell.toast) VST.shell.toast('Đã xóa mọi chỉ báo của ô này (Ctrl+Z để lấy lại).'); }
           return;
@@ -1661,6 +1702,7 @@ VST.auth.guard().then(function (ctx) {
         '<button type="button" role="menuitem" data-cm="strat">Chiến lược trên biểu đồ…</button>' +
         '<button type="button" role="menuitem" data-cm="deep">Phân tích sâu ' + esc(sym) + ' ›</button>' +
         '<button type="button" role="menuitem" data-cm="events">' + (layerOn('ev', sym) ? 'Ẩn sự kiện doanh nghiệp' : 'Hiện cổ tức, chia tách, đại hội (2 năm)') + '</button>' : '') +
+      (!assetOf(sym) ? '<button type="button" role="menuitem" data-cm="picks">Điểm mua Quant hôm nay (lật từng mã)…</button>' : '') +
       '<button type="button" role="menuitem" data-cm="news">' + (layerOn('news', sym) ? 'Ẩn tin trên biểu đồ' : 'Hiện tin trên biểu đồ (4 tuần)') + '</button>' +
       '<button type="button" role="menuitem" data-cm="ind">Thêm chỉ báo…</button>' +
       '<button type="button" role="menuitem" data-cm="reset">Về khung nhìn mặc định</button>' +
