@@ -22,7 +22,13 @@
 
   function fieldsOf(conf) {
     const bt = VST.backtest, Q = VST.quant, out = [];
-    if (conf.mode === 'rules') {
+    if (conf.mode === 'formula') {
+      VST.formula.compile(conf.code).params.forEach(function (p) {
+        const v = p.value, int = v === Math.floor(v) && Math.abs(v) >= 2, f = field('f:' + p.name, p.label, Math.abs(v), int ? 1 : 0, 1e9, int, out.length < 3);
+        if (v < 0) { f.def = v; const a = f.from; f.from = -f.to; f.to = -a; f.min = -1e9; f.max = 0; }
+        if (v) out.push(f);
+      });
+    } else if (conf.mode === 'rules') {
       const seen = {};
       ['entry', 'exit'].forEach(function (sd) {
         conf.rules[sd].conds.forEach(function (c, k) {
@@ -49,7 +55,8 @@
       });
     }
     const pre = conf.mode === 'preset' && bt.STRATEGIES[conf.strategy].params.some(function (d) { return /^Cắt lỗ/.test(d.label); });
-    if (!pre || conf.byScore) out.push(fixed('r:stopLoss', 'Cắt lỗ (%)', conf.stopLoss || 0, [4, 12, 2], 99));
+    if (pre) out.forEach(function (f) { if (/^Cắt lỗ/.test(f.label)) f.label = 'Cắt lỗ trong chiến lược (%)'; });
+    if (!pre || conf.byScore) out.push(fixed('r:stopLoss', pre ? 'Cắt lỗ theo giá vốn (%)' : 'Cắt lỗ (%)', conf.stopLoss || 0, [4, 12, 2], 99));
     out.push(fixed('r:takeProfit', 'Chốt lời (%)', conf.takeProfit || 0, [10, 40, 10], 1000));
     out.push(fixed('r:trailStop', 'Cắt lỗ động (%)', conf.trailStop || 0, [6, 18, 4], 99));
     out.push(fixed('r:atrStop', 'Cắt lỗ theo ATR (số lần)', conf.atrStop || 0, [2, 5, 1], 10));
@@ -88,10 +95,11 @@
 
   // Cấu hình mới khi thay các giá trị trong c; null khi bộ tham số không hợp lệ (vd. MA nhanh ≥ MA chậm).
   function applyTo(conf, c) {
-    const out = JSON.parse(JSON.stringify(conf));
+    const out = JSON.parse(JSON.stringify(conf)), fp = {};
     Object.keys(c).forEach(function (id) {
       const p = id.split(':'), v = c[id];
       if (p[0] === 'p') out.params[p[1]] = v;
+      else if (p[0] === 'f') fp[p[1]] = v;
       else if (p[0] === 'c') out.rules[p[1]].conds[+p[2]][p[3]].v = v;
       else if (p[0] === 'n') {
         ['entry', 'exit'].forEach(function (sd) {
@@ -102,6 +110,7 @@
         if (p[1] === 'maxPositions') out.positionPct = Math.max(1, Math.floor(100 / v));
       }
     });
+    if (out.mode === 'formula') { try { out.code = VST.formula.compile(VST.formula.compile(conf.code).withParams(fp)).code; } catch (e) { return null; } }
     const st = out.mode === 'preset' ? VST.backtest.STRATEGIES[out.strategy] : null;
     if (st && st.validate && st.validate(out.params)) return null;
     if (out.inParts > 1 && out.inStep < 0 && out.stopLoss && -out.inStep >= out.stopLoss) return null;

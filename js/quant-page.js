@@ -58,7 +58,7 @@ VST.auth.guard().then(function (ctx) {
   const TABS = ['strategy', 'rank', 'factor', 'library', 'signals', 'daily', 'tomorrow', 'scan', 'backtest'].filter((t) => !!document.querySelector('#qt-tabs [data-tab="' + t + '"]'));
   const state = {
     tab: 'strategy',
-    mode: prefs.mode === 'rules' ? 'rules' : 'preset',
+    mode: prefs.mode === 'rules' || prefs.mode === 'formula' ? prefs.mode : 'preset',
     template: prefs.template || (MK ? 'ma' : 'retest'),
     params: prefs.params || {},
     rules: null,
@@ -256,6 +256,7 @@ VST.auth.guard().then(function (ctx) {
     if (MK) { const facts = function () { renderFact(); if (MK.id === 'fx') renderWorldRank(); }; renderFact(); $('qt-universe').addEventListener('change', facts); $('qt-symbol').addEventListener('change', facts); }
     toggleUniverse();
     segInit('qt-period', 'period', state.period, function (v) { state.period = v; });
+    VST.formulaUi.mount({ code: prefs.code, hasIndex: !MK, setMode: setMode, esc: esc });
     setMode(state.mode, true);
 
     $('qt-form').addEventListener('submit', function (e) { e.preventDefault(); if (state.tab === 'rank') runRank(); else runStrategy(); });
@@ -356,6 +357,7 @@ VST.auth.guard().then(function (ctx) {
     $('qt-mode').querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
     $('qt-preset').hidden = mode !== 'preset';
     $('qt-rules').hidden = mode !== 'rules';
+    if ($('qt-formula')) $('qt-formula').hidden = mode !== 'formula';
     if (!quiet) savePrefs();
   }
 
@@ -728,6 +730,7 @@ VST.auth.guard().then(function (ctx) {
     checkCapital('qt-capital');
     return Object.assign(PT.read(), {
       mode: state.mode,
+      code: VST.formulaUi.code(),
       rules: state.rules,
       strategy: $('qt-strategy').value,
       params: readParams(),
@@ -822,10 +825,11 @@ VST.auth.guard().then(function (ctx) {
     if (!MK) return Q.normalizeConfig(raw);
     raw = raw || {};
     const u = UNIVERSE_IDS.indexOf(raw.universe) >= 0 ? raw.universe : MK.universes[0].id;
-    if (raw.mode !== 'rules' && !okStrategy(raw.strategy)) throw new Q.QuantError('Chiến lược này không dùng được cho ' + MK.name + '.');
+    if (raw.mode !== 'rules' && raw.mode !== 'formula' && !okStrategy(raw.strategy)) throw new Q.QuantError('Chiến lược này không dùng được cho ' + MK.name + '.');
     if (raw.mode === 'rules' && raw.rules && ['entry', 'exit'].some((sd) => ((raw.rules[sd] && raw.rules[sd].conds) || []).some((c) => c && c.s != null && !okStrategy(c.s)))) {
       throw new Q.QuantError('Quy tắc có chiến lược không dùng được cho ' + MK.name + '.');
     }
+    if (raw.mode === 'formula' && VST.formula.compile(raw.code).needsIndex) throw new Q.QuantError('Công thức có vnindex, chỉ dùng được cho chứng khoán Việt Nam.');
     const c = Q.normalizeConfig(Object.assign({}, raw, { universe: u === 'symbol' ? 'symbol' : 'vn30', symbol: 'AAA', capital: 1e6, minValue: 0 }));
     c.universe = u;
     delete c.symbol;
@@ -875,7 +879,7 @@ VST.auth.guard().then(function (ctx) {
 
   // Định nghĩa chiến lược cho js/quant.js từ cấu hình đã chuẩn hóa.
   function defOf(conf) {
-    return conf.mode === 'rules' ? { mode: 'rules', rules: conf.rules } : { mode: 'preset', strategy: conf.strategy, params: conf.params };
+    return Q.defOf(conf);
   }
 
   // ---------- Tải dữ liệu ----------
@@ -1337,7 +1341,7 @@ VST.auth.guard().then(function (ctx) {
     } else if (conf.universe !== 'symbol') {
       out.push('Danh sách top coin là danh sách theo vốn hóa hiện tại, không phải tại từng thời điểm trong quá khứ (thiên lệch sống sót). Coin mới niêm yết chỉ có dữ liệu từ ngày lên Binance.');
     }
-    if (conf.mode === 'rules' && !HAS_VOL && /"k":"(volume|volsma)"/.test(JSON.stringify(conf.rules))) {
+    if (!HAS_VOL && (conf.mode === 'rules' ? /"k":"(volume|volsma)"/.test(JSON.stringify(conf.rules)) : conf.mode === 'formula' && VST.formula.compile(conf.code).needsVolume)) {
       out.push('Quy tắc có dùng khối lượng nhưng phần lớn cặp tiền không có khối lượng.');
     }
     return out;
@@ -1346,6 +1350,7 @@ VST.auth.guard().then(function (ctx) {
   function needsIndexMissing(conf, indexBars) {
     if (MK || indexBars) return false;
     if (conf.mode === 'rules') return Q.rulesNeedIndex(conf.rules);
+    if (conf.mode === 'formula') return VST.formula.compile(conf.code).needsIndex;
     const st = bt.STRATEGIES[conf.strategy];
     return !!(st && st.needsIndex);
   }
@@ -1367,7 +1372,7 @@ VST.auth.guard().then(function (ctx) {
     const m = summaryOf(res);
     const mi = benchMetrics(bench);
     const eq = res.equity;
-    $('qt-title').textContent = conf.mode === 'rules' ? 'Chiến lược tự ghép' : bt.STRATEGIES[conf.strategy].name;
+    $('qt-title').textContent = conf.mode === 'rules' ? 'Chiến lược tự ghép' : conf.mode === 'formula' ? 'Công thức riêng' : bt.STRATEGIES[conf.strategy].name;
     $('qt-range').textContent = eq.length ? fmtDate(eq[0].time) + ' – ' + fmtDate(eq[eq.length - 1].time) : '';
     $('qt-desc').textContent = Q.describe(conf) + ' Phạm vi: ' +
       (conf.universe === 'symbol' ? 'mã ' + conf.symbol : UNIVERSE_LABEL[conf.universe] + ' (' + res.symbols.length + ' mã có dữ liệu)') + '.';
@@ -1659,7 +1664,7 @@ VST.auth.guard().then(function (ctx) {
     $('qt-paper-note').textContent = canPaper
       ? 'Tạo danh mục giả lập theo dõi từ hôm nay với tối đa ' + cfg.paper.maxSymbols + ' mã: mã có tín hiệu mua hôm nay và mã chiến lược đang nắm giữ.'
       : conf.byScore ? 'Danh mục giả lập chưa chạy được luật điểm. Tắt ô Lọc theo điểm rồi chạy lại nếu muốn đẩy sang; mã có điểm mua mỗi ngày xem ở tab Hôm nay.'
-      : 'Danh mục giả lập chỉ chạy được các chiến lược có sẵn. Chiến lược tự ghép quy tắc chưa đẩy sang được; hãy chọn mẫu hoặc chiến lược có sẵn.';
+      : 'Danh mục giả lập chỉ chạy được các chiến lược có sẵn. Chiến lược tự ghép hay công thức riêng chưa đẩy sang được; hãy chọn mẫu hoặc chiến lược có sẵn.';
   }
 
   // ---------- Đẩy sang Danh mục giả lập ----------
@@ -2128,7 +2133,7 @@ VST.auth.guard().then(function (ctx) {
     if (state.saved.length >= MAX_SAVED) { showNotice('Đã lưu tối đa ' + MAX_SAVED + ' chiến lược. Xóa bớt rồi lưu lại.'); return; }
     const tpl = conf.mode === 'preset' ? Q.TEMPLATES.find((t) => t.id === state.template && t.strategy === conf.strategy) : null;
     const lib = conf.mode === 'rules' && state.libId ? Q.LIBRARY.find((x) => x.id === state.libId) : null;
-    const suggest = conf.mode === 'rules' ? (lib ? lib.name : 'Quy tắc tự ghép') : (tpl ? tpl.name : bt.STRATEGIES[conf.strategy].name);
+    const suggest = conf.mode === 'rules' ? (lib ? lib.name : 'Quy tắc tự ghép') : conf.mode === 'formula' ? 'Công thức riêng' : (tpl ? tpl.name : bt.STRATEGIES[conf.strategy].name);
     const input = window.prompt('Đặt tên cho chiến lược:', suggest + ' · ' + (conf.universe === 'symbol' ? conf.symbol : UNIVERSE_LABEL[conf.universe]));
     if (input == null) return;
     const name = input.trim().slice(0, 60);
@@ -2195,6 +2200,8 @@ VST.auth.guard().then(function (ctx) {
     if (c.mode === 'rules') {
       state.rules = c.rules;
       renderRules();
+    } else if (c.mode === 'formula') {
+      VST.formulaUi.set(c.code);
     } else {
       state.params[c.strategy] = Object.assign({}, c.params);
       $('qt-strategy').value = c.strategy;
@@ -2241,7 +2248,7 @@ VST.auth.guard().then(function (ctx) {
     let costs = {};
     try { const c = readCosts(); costs = MK ? { buyFee: c.buyFee, sellFee: c.sellFee } : { buyFee: c.buyFee, sellFee: c.sellFee, sellTax: c.sellTax }; } catch (e) { /* giữ giá trị cũ */ }
     prefsPatch(Object.assign({
-      mode: state.mode, template: state.template, strategy: id, params: state.params, rules: state.rules,
+      mode: state.mode, template: state.template, strategy: id, params: state.params, rules: state.rules, code: VST.formulaUi.code(),
       universe: $('qt-universe').value, symbol: $('qt-symbol').value.trim().toUpperCase(),
       capital: Number($('qt-capital').value) || undefined, maxPositions: Number($('qt-maxpos').value) || undefined,
       positionPct: Number($('qt-pospct').value) || undefined, stopLoss: $('qt-sl').value, takeProfit: $('qt-tp').value,
