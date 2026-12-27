@@ -73,18 +73,19 @@
         base = { day: day, asked: asked, bars: bars, index: got.index ? cut(got.index) : null };
         opens = null; tries = 0;
       }
-      const syms = Object.keys(base.bars), q = await VST.SsiBoardFeed.snapshot(syms), few = Object.keys(q).length < syms.length / 2;
+      const syms = Object.keys(base.bars), q = await VST.SsiBoardFeed.snapshot(syms), traded = function (s) { return !!q[s] && q[s].totalVol > 0 && q[s].price > 0; }, nq = syms.filter(traded).length, few = nq < syms.length / 2;
       if (few || (!opens && tries++ < 5)) {
         try {
           const r = (await new VST.MarketSnapshotSource().getDay(day)).rows, o = {}; let n = 0;
           syms.forEach(function (s) { if (r[s] && r[s].open > 0) { o[s] = r[s].open; n++; } });
           if (n >= syms.length / 2) opens = o;
-          if (few) syms.forEach(function (s) { if (!q[s] && r[s]) q[s] = quoteOf(r[s]) || undefined; });
+          if (few) syms.forEach(function (s) { const v = !traded(s) && r[s] && quoteOf(r[s]); if (v) q[s] = v; });
         } catch (e) { /* thiếu giá mở cửa thì dùng tham chiếu; thiếu cả hai nguồn thì báo lỗi bên dưới */ }
       }
-      const bars = {}, ok = [], sec = Math.floor(Date.now() / 1000), frac = VST.config.daily.minSessionFrac;
+      const bars = {}, ok = [], odd = [], sec = Math.floor(Date.now() / 1000), frac = VST.config.daily.minSessionFrac;
       syms.forEach(function (s) {
-        const b = VST.VndirectSource.patchSsi(base.bars[s], q[s], t0); if (!b || b === base.bars[s]) return; // chưa khớp lệnh hôm nay hoặc giá tham chiếu lệch
+        const b = VST.VndirectSource.patchSsi(base.bars[s], q[s], t0); if (!b && traded(s)) odd.push(s); // giá tham chiếu lệch với nến cũ (chia tách, cổ tức)
+        if (!b || b === base.bars[s]) return; // chưa khớp lệnh hôm nay
         const x = b[b.length - 1], op = opens && opens[s]; if (op >= x.low && op <= x.high) x.open = op;
         bars[s] = VST.daily.projectToday(b, sec, frac).bars; ok.push(s);
       });
@@ -94,7 +95,7 @@
         await new Promise(function (r) { setTimeout(r, 15); }); // nhường trình duyệt giữa hai chiến lược
         rows.push(M.evaluate([list[i]], { data: data, index: base.index, pn: pn, holds: holds })[0]);
       }
-      const d = diff(rows, state(), hmOf(Date.now())); d.st.at = Date.now(); d.st.err = ''; d.st.n = ok.length; save(d.st);
+      const d = diff(rows, state(), hmOf(Date.now())); d.st.at = Date.now(); d.st.err = ''; d.st.n = ok.length; d.st.of = syms.length; d.st.ssi = nq; d.st.odd = odd.slice(0, 20); save(d.st);
       return d.text;
     } catch (e) { save(Object.assign(state(), { at: now, err: (e && e.message) || 'Lỗi tải giá.' })); throw e; }
   }
