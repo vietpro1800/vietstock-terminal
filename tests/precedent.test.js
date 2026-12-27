@@ -67,5 +67,12 @@ t('Đo gộp cả thị trường: mọi tình huống có số, chỉ trả l�
   assert.ok(/^2\.381 lần từ 2014: sau 20 phiên so mức chung −2,0% \(2014–2021\), −0,6% \(từ 2022\), hơn ở 2\/13 năm\.$/.test(P.market([{ id: 'low' }]).text));
   assert.strictEqual(P.market([{ id: 'drop', args: { x: 9, n: 3 } }]), null); assert.strictEqual(P.market([{ id: 'low' }, { id: 'below' }]), null); assert.strictEqual(P.market([{ id: 'above' }]), null);
 });
+t('Công thức tự viết: khớp tình huống có sẵn, mỗi đợt tính phiên đầu, không nằm trong bảng đo gộp', () => {
+  globalThis.window = globalThis;
+  ['indicators', 'backtest', 'formula'].forEach((f) => require('../js/' + f + '.js'));
+  const b = mk(walk(900, 7)), p = P.prep(b); p.own = globalThis.VST.formula.compile('loc = close > ma(close, 50)', 'scan').run(b, {}).pass;
+  assert.deepStrictEqual(P.find(p, [{ id: 'own' }], 1).filter((i) => i > 50), P.find(p, [{ id: 'maup', args: { n: 50 } }], 1).filter((i) => i > 50));
+  assert.strictEqual(P.CONDITIONS.indexOf(P.OWN), -1); assert.strictEqual(P.market([{ id: 'own' }]), null);
+});
 console.log(n + '/' + (n + bad) + ' đạt');
 process.exit(bad ? 1 : 0);

@@ -66,7 +66,9 @@
     { id: 'below', label: 'Đang dưới trung bình 200 phiên', state: true, text: function () { return 'giá dưới trung bình 200 phiên'; }, params: [], test: function (P, i) { return P.ma[200][i] != null && P.c[i] < P.ma[200][i]; } },
   ];
   function num(v) { return String(v).replace('.', ','); }
-  function cond(id) { return CONDITIONS.filter(function (c) { return c.id === id; })[0] || null; }
+  // Điều kiện theo công thức tự viết (js/formula.js, loại 'scan'): công cụ gọi đặt P.own = mảng đúng/sai từng phiên. Để ngoài CONDITIONS vì các nơi khác duyệt cả bảng đó.
+  const OWN = { id: 'own', label: 'Công thức tự viết', text: function () { return 'đúng công thức tự viết'; }, params: [], test: function (P, i) { return !!(P.own && P.own[i] && !P.own[i - 1]); } };
+  function cond(id) { return id === 'own' ? OWN : CONDITIONS.filter(function (c) { return c.id === id; })[0] || null; }
   function cleanArgs(c, a) {
     const out = {};
     c.params.forEach(function (p) {
@@ -245,5 +247,5 @@
     channel: 'Đo cả thị trường từ 2017: mua ở vùng Rất rẻ không hơn mức chung (hơn ở 5/10 năm sau nửa năm), vùng Hơi đắt lại tốt nhất (8/10 năm). Từ 2022, vùng Rất đắt kém mức chung 2,2%.',
     pairs: 'Đo 11.283 lần lệch từ 2 trở lên ở các cặp cùng ngành từ 2014: sau 20 phiên, mã rẻ không đuổi kịp mà còn kém mã đắt 0,6%. Đừng mua chỉ vì mã đang rẻ hơn mã cùng ngành.' };
 
-  VST.precedent = { MARKET: MARKET, market: market, TESTED: TESTED, HORIZONS: HORIZONS, CONDITIONS: CONDITIONS, cond: cond, cleanArgs: cleanArgs, prep: prep, find: find, stats: stats, study: study, analog: analog, validate: validate };
+  VST.precedent = { OWN: OWN, MARKET: MARKET, market: market, TESTED: TESTED, HORIZONS: HORIZONS, CONDITIONS: CONDITIONS, cond: cond, cleanArgs: cleanArgs, prep: prep, find: find, stats: stats, study: study, analog: analog, validate: validate };
 })(typeof window !== 'undefined' ? window : globalThis);
