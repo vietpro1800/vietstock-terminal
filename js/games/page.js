@@ -163,7 +163,7 @@ window.VST = window.VST || {};
       root.dataset.view = 'wait';
       const host = net.user.uid === room.host, free = room.opts.size - room.seats.length;
       root.innerHTML = '<div class="gm-room">' + top() + '<section class="panel gm-wait"><p>Mã phòng</p><strong class="gm-bigcode">' + esc(room.code) + '</strong><button type="button" class="btn" data-do="copy">Chép link gửi mọi người</button>' +
-        '<ul>' + room.seats.map(function (s) { return '<li><span class="gm-av">' + esc(s.name.charAt(0).toUpperCase()) + '</span>' + esc(s.name) + (s.uid === room.host ? ' <small>chủ phòng</small>' : '') + '</li>'; }).join('') +
+        '<ul>' + room.seats.map(function (s) { return '<li><span class="gm-av">' + VST.gameFace(s) + '</span>' + esc(s.name) + (s.uid === room.host ? ' <small>chủ phòng</small>' : '') + '</li>'; }).join('') +
         Array.from({ length: free }, function () { return '<li class="free"><span class="gm-av">+</span>' + (isDuel(room) ? 'Chờ đối thủ vào phòng' : 'Chỗ trống, máy sẽ ngồi nếu không có ai') + '</li>'; }).join('') + '</ul>' +
         (host ? '<button type="button" class="btn btn-primary" data-do="start"' + (free && isDuel(room) ? ' disabled' : '') + '>Bắt đầu' + (free && !isDuel(room) ? ' (thêm ' + free + ' máy)' : '') + '</button>' : '<p class="gm-who">Chờ chủ phòng bắt đầu…</p>') + (isDuel(room) ? '' : '<p class="gm-who">Máy ngồi thay ở mức ' + LEVELS[room.opts.level || 3].toLowerCase() + '</p>') + '</section></div>';
       root.appendChild(toastEl);
@@ -173,7 +173,7 @@ window.VST = window.VST || {};
     function seatHtml(i, x) {
       const s = room.seats[i] || {}, say = sayOf(i);
       return '<div class="gm-seat' + (x.on ? ' on' : '') + (s.away ? ' away' : '') + (i === me ? ' me' : '') + (x.cls ? ' ' + x.cls : '') + '" data-p="' + i + '">' +
-        '<span class="gm-av">' + esc((s.name || '?').replace(/^Máy /, '').charAt(0).toUpperCase()) + (x.on ? '<svg class="gm-ring" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18"/></svg>' : '') + '</span>' +
+        '<span class="gm-av">' + VST.gameFace(s) + (x.on ? '<svg class="gm-ring" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18"/></svg>' : '') + '</span>' +
         '<span class="gm-sn"><b>' + esc(name(i)) + '</b><small>' + (s.away ? 'máy đi thay' : room.game === 'ty' ? (s.score ? 'xếp hạng ' + (s.score > 0 ? '+' : '') + s.score : '&nbsp;') : (s.score > 0 ? '+' : '') + (s.score || 0) + ' điểm') + '</small></span><span class="gm-st">' + (x.tags || '') + '</span>' + say + (x.extra ? '<div class="gm-ex">' + x.extra + '</div>' : '') + '</div>';
     }
     function play() {
@@ -260,7 +260,7 @@ window.VST = window.VST || {};
       const ord = g.order || g.out, w = ord[0];
       el.innerHTML = '<div class="panel gm-res"><h2>' + (w === me ? 'Bạn thắng!' : esc(name(w)) + ' thắng') + (g.win ? ' · ' + esc(g.win) : '') + '</h2><ol>' + ord.map(function (i) {
         const d = g.delta[i], t = table.detail(i, g);
-        return '<li class="' + (i === me ? 'me' : '') + '"><span class="gm-av" data-p="' + i + '">' + esc((room.seats[i].name || '?').replace(/^Máy /, '').charAt(0).toUpperCase()) + '</span><span class="gm-sn"><b>' + esc(name(i)) + '</b><small>' + t + '</small></span>' +
+        return '<li class="' + (i === me ? 'me' : '') + '"><span class="gm-av" data-p="' + i + '">' + VST.gameFace(room.seats[i]) + '</span><span class="gm-sn"><b>' + esc(name(i)) + '</b><small>' + t + '</small></span>' +
           '<b class="gm-dl ' + (d > 0 ? 'up' : d < 0 ? 'down' : '') + '">' + (d > 0 ? '+' : '') + d + '</b><small class="gm-tot">tổng ' + room.seats[i].score + '</small><div class="gm-ex">' + table.reveal(i, g) + '</div></li>';
       }).join('') + '</ol><div class="gm-btns">' + (me >= 0 ? '<button type="button" class="btn btn-primary" data-do="next">Ván mới</button>' : '') + '<button type="button" class="btn" data-do="hideover">Xem bàn</button></div><p class="gm-who gm-auto"></p></div>';
       el.hidden = false;

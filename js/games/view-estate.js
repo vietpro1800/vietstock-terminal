@@ -83,7 +83,7 @@ window.VST = window.VST || {};
         const seat = r.seats[s] || {}, h = ES.holdings(g, s), full = [];
         const dots = G.map(function (x, k) { const n = h.filter(function (i) { return B[i].g === k; }).length; if (n && n === ES.GROUP[k].length) full.push(k); return n ? '<i style="--c:' + x.color + '" class="' + (n === ES.GROUP[k].length ? 'full' : '') + '">' + n + '</i>' : ''; }).join('');
         const go = h.filter(function (i) { return B[i].k === 'go'; }).length, say = ctx.sayOf ? ctx.sayOf(s) : '';
-        return '<button type="button" class="cp-pl' + (cur === s ? ' on' : '') + (g.dead[s] ? ' dead' : '') + (seat.away ? ' away' : '') + '" data-p="' + s + '" data-who="' + s + '"><span class="gm-av">' + esc((seat.name || '?').replace(/^Máy /, '').charAt(0).toUpperCase()) + '</span>' +
+        return '<button type="button" class="cp-pl' + (cur === s ? ' on' : '') + (g.dead[s] ? ' dead' : '') + (seat.away ? ' away' : '') + '" data-p="' + s + '" data-who="' + s + '"><span class="gm-av">' + VST.gameFace(seat) + '</span>' +
           '<span class="cp-pn">' + esc(ctx.name(s)).replace(/^Máy /, '<i>Máy </i>') + '</span><b class="cp-money">' + (g.dead[s] ? 'Phá sản' : money(c)) + '</b><span class="cp-dots">' + dots + (go ? '<i style="--c:#4b5a6b">' + go + '</i>' : '') + (g.jail[s] ? '<em>Trên đảo</em>' : '') + (seat.away ? '<em>Máy đi thay</em>' : '') + '</span>' + say + '</button>';
       }).join('');
     }
@@ -111,7 +111,7 @@ window.VST = window.VST || {};
         acts = '<div class="cp-da">' + (b.k === 'land' ? act2('build', i, 'Xây ' + (w.h === 4 ? 'khách sạn' : 'nhà') + ' −' + ES.houseCost(i), on && !g.debts.length && g.phase !== 'buy') + (w.h ? act2('raze', i, 'Bán nhà +' + ES.houseCost(i) / 2, on) : '') : '') + (w.m ? act2('lift', i, 'Chuộc −' + ES.liftOf(i), on && !g.debts.length) : act2('mort', i, 'Cầm cố +' + ES.mortOf(i), on)) + '</div>' + (on && b.k === 'land' && ES.whyNot(g, ctx.me, 'build', i) ? '<p class="cp-why">' + ES.whyNot(g, ctx.me, 'build', i) + '</p>' : '');
       }
       return '<div class="cp-deed"><header style="--c:' + colorOf(i) + '"' + (b.g === 5 ? ' class="dark"' : '') + '><small>' + (b.k === 'land' ? G[b.g].name : b.k === 'go' ? 'Bến ga' : 'Nhà máy') + '</small><b>' + b.name + '</b></header>' +
-        '<p class="cp-own">' + (own >= 0 ? '<span class="gm-av" data-p="' + own + '">' + esc((ctx.room().seats[own].name || '?').replace(/^Máy /, '').charAt(0).toUpperCase()) + '</span>' + (own === ctx.me ? 'Của bạn' : 'Của ' + esc(ctx.name(own))) + (w.m ? ', đang cầm cố nên không thu tiền' : '') : 'Chưa có chủ · giá <b>' + money(b.price) + '</b>') + '</p>' +
+        '<p class="cp-own">' + (own >= 0 ? '<span class="gm-av" data-p="' + own + '">' + VST.gameFace(ctx.room().seats[own]) + '</span>' + (own === ctx.me ? 'Của bạn' : 'Của ' + esc(ctx.name(own))) + (w.m ? ', đang cầm cố nên không thu tiền' : '') : 'Chưa có chủ · giá <b>' + money(b.price) + '</b>') + '</p>' +
         '<table><tbody>' + rows + '</tbody></table>' + (b.k === 'land' ? '<p class="cp-why">Mỗi nhà ' + ES.houseCost(i) + ' · cầm cố được ' + ES.mortOf(i) + '</p>' : '') + acts + (extra || '') + '</div>';
     }
     const houses = function (h) { return '<span class="cp-hs">' + (h === 5 ? '<i class="hotel"></i>' : '<i></i>'.repeat(h)) + '</span>'; };
