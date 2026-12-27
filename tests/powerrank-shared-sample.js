@@ -68,7 +68,8 @@
         return { data: Object.keys(db.objects).filter((n) => read(n) && n.indexOf(pre) === 0 && n.slice(pre.length).indexOf('/') < 0 && n.indexOf((o && o.search) || '') >= 0).map((n) => ({ name: n.slice(pre.length) })) };
       },
       download: async function (n) { db.log.push('get ' + n); return db.objects[n] && read(n) ? { data: db.objects[n] } : { error: { message: 'Object not found' } }; },
-      upload: async function (n, b) { if (!admin()) return deny; db.log.push('put ' + n); db.objects[n] = b; return { data: {} }; },
+      // Chép ra Blob riêng như máy chủ thật: Blob của khung đã đóng thì trình duyệt không đọc được nữa.
+      upload: async function (n, b) { if (!admin()) return deny; db.log.push('put ' + n); db.objects[n] = new Blob([await b.arrayBuffer()]); return { data: {} }; },
       remove: async function (ns) { if (admin()) ns.forEach((n) => { db.log.push('del ' + n); delete db.objects[n]; }); return { data: [] }; },
     };
     function from(t) {
