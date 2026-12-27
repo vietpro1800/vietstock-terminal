@@ -2552,8 +2552,10 @@ window.VST = window.VST || {};
       const hb = host.getBoundingClientRect(), yr = yd.getBoundingClientRect(), mr = md.getBoundingClientRect();
       a.hidden = !this._yManual() || yr.width < 20 || !!this._maxPane;
       if (!a.hidden) {
+        // Ô góc dưới trục giá, ngang trục thời gian (như TradingView), để nút không che nhãn giá cuối ở đáy trục giá.
+        const xd = this.chart.getDom('x_axis_pane', 'main'), xr = xd && xd.getBoundingClientRect();
         a.style.left = Math.round(yr.left - hb.left + (yr.width - 22) / 2) + 'px';
-        a.style.top = Math.round(yr.bottom - hb.top - 26) + 'px';
+        a.style.top = Math.round(xr && xr.height >= 18 ? xr.top - hb.top + (xr.height - 22) / 2 : yr.bottom - hb.top - 26) + 'px';
       }
       const nav = this._navBar, mode = (this._look && this._look.nav && this._look.nav.mode) || 'hover';
       if (nav) {
