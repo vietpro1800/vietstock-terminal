@@ -2733,6 +2733,8 @@ body.fa .notice { margin: 6px var(--gutter) 0; }
 .cs-strat-sum dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 .cs-strat-note { margin: 8px 0 0; font-size: 11.5px; color: var(--text-dim); line-height: 1.4; }
 .cs-strat .cs-goto-row select { max-width: 70%; }
+.cs-strat-code { display: flex; flex-direction: column; gap: 6px; padding: 10px 14px 0; font-size: 13px; }
+.cs-strat-code textarea { width: 100%; box-sizing: border-box; min-height: 120px; padding: 8px 10px; border: 1px solid var(--fa-line); border-radius: 6px; background: var(--fa-chart-bg); color: var(--fa-text); font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; resize: vertical; color-scheme: dark light; }
 .cs-mtf-note { margin: 6px 0 0; font-size: 12px; color: var(--text-dim); line-height: 1.4; }
 .cs-goto-msg { min-height: 18px; margin: 8px 14px 0; font-size: 12px; color: var(--fa-candle-down); }
 /* Cảnh báo trên chỉ báo (ChartView.openStudyAlert): ghi chú cách kiểm + danh sách cảnh báo của mã, nút x xóa từng cái. */
