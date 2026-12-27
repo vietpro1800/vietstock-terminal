@@ -145,7 +145,7 @@ window.VST = window.VST || {};
     holdHtml() {
       const h = this.holders; if (!h) return this.raw === undefined ? '' : '<p class="state-msg is-empty">Chưa lấy được danh sách cổ đông của mã này.</p>';
       if (!h.length) return '<p class="state-msg is-empty">Chưa có danh sách cổ đông của mã này.</p>';
-      return '<div class="cr-table-wrap"><table class="cr-table cf-table"><thead><tr><th class="cr-left">Người nắm</th><th class="cr-num">Cổ phiếu</th><th class="cr-num">Tỷ lệ</th><th class="cr-num">Ngày ghi</th></tr></thead><tbody>' + h.slice(0, 40).map((x) => '<tr><td class="cr-left cf-nm"><b>' + esc(x.n) + '</b><br><small class="dim">' + esc(x.r || '') + '</small></td><td class="cr-num">' + (x.est ? '≈ ' : '') + qty(x.q) + '</td><td class="cr-num">' + (x.p != null ? pc(x.p) : '—') + '</td><td class="cr-num">' + dy(x.d) + '</td></tr>').join('') + '</tbody></table></div>';
+      return '<div class="cr-table-wrap"><table class="cr-table cf-table"><thead><tr><th class="cr-left">Người nắm</th><th class="cr-num">Cổ phiếu, tỷ lệ</th><th class="cr-num">Ngày ghi</th></tr></thead><tbody>' + h.slice(0, 40).map((x) => '<tr><td class="cr-left cf-nm"><b>' + esc(x.n) + '</b><br><small class="dim">' + esc(x.r || '') + '</small></td><td class="cr-num">' + (x.est ? '≈ ' : '') + qty(x.q) + '<br><small class="dim">' + (x.p != null ? pc(x.p) : '—') + '</small></td><td class="cr-num">' + dy(x.d) + '</td></tr>').join('') + '</tbody></table></div>';
     }
 
     draw() {
