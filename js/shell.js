@@ -996,6 +996,7 @@
       [['↑', '↓'], 'Mã trên / dưới khi đang mở hộp chi tiết', 'or'], [['Esc'], 'Xóa ô tìm hoặc đóng hộp chi tiết'] ] },
     { title: 'Đồ thị kỹ thuật', keys: [
       [['A–Z', '0–9'], 'Gõ thẳng để tìm mã, Enter đổi mã ô đang chọn', 'or'],
+      [['Space'], 'Mã kế tiếp trong danh mục theo dõi'], [['Shift', 'Space'], 'Mã trước trong danh mục theo dõi'],
       [['Alt', 'T'], 'Đường xu hướng'], [['Alt', 'H'], 'Đường ngang'], [['Alt', 'J'], 'Tia ngang'],
       [['Alt', 'V'], 'Đường dọc'], [['Alt', 'C'], 'Đường chữ thập'], [['Alt', 'F'], 'Fibonacci thoái lui'],
       [['Alt', 'R'], 'Về khung nhìn mặc định'], [['Alt', 'I'], 'Thêm chỉ báo'], [['Alt', 'A'], 'Đặt cảnh báo giá'],
