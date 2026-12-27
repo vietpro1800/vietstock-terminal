@@ -224,7 +224,7 @@
 
   // Tài nguyên trên bản đồ: amt lượng; block chặn đường; who: 'v' dân, 'b' thuyền.
   const R = {
-    tree: { n: 'Cây', res: 'w', amt: 45, block: 1, who: 'v' },
+    tree: { n: 'Cây', res: 'w', amt: 60, block: 1, who: 'v' },
     berry: { n: 'Bụi Quả', res: 'f', amt: 150, block: 1, who: 'v' },
     stone: { n: 'Mỏ Đá', res: 's', amt: 260, block: 1, who: 'v' },
     gold: { n: 'Mỏ Vàng', res: 'g', amt: 400, block: 1, who: 'v' },

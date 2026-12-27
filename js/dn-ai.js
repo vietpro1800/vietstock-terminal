@@ -1,5 +1,5 @@
 /* Dựng Nước — máy chơi. Chạy trong trận (mỗi giây một lần cho mỗi máy), chỉ ra lệnh như người chơi, tất định.
-   Trạng thái nằm ở pl.A (JSON) nên lưu / nối lại được. Máy biết trước bản đồ; mức Rất khó khai thác nhanh hơn 20%. */
+   Trạng thái nằm ở pl.A (JSON) nên lưu / nối lại được. Máy biết trước bản đồ; mức dễ khai thác chậm hơn người, mức Khó và Rất khó nhanh hơn 5% và 25%. */
 (function (root) {
   'use strict';
   const req = typeof require === 'function';
@@ -8,10 +8,10 @@
   /* vil: số dân mong muốn theo đời; every: nghĩ mỗi mấy giây; wave: quân đợt đầu; first: giây sớm nhất đi đánh; age: số dân đủ để lên đời; tech: mức mua công nghệ; army: trần quân */
   const LV = [null,
     { n: 'Rất dễ', vil: [0, 9, 12, 15, 18], every: 4, wave: 5, first: 1100, up: [0, 9, 12, 15], tech: 0, army: 10, grow: 2 },
-    { n: 'Dễ', vil: [0, 13, 18, 22, 25], every: 3, wave: 8, first: 800, up: [0, 12, 17, 21], tech: 1, army: 20, grow: 3 },
-    { n: 'Vừa', vil: [0, 18, 26, 32, 36], every: 2, wave: 10, first: 600, up: [0, 17, 24, 30], tech: 2, army: 40, grow: 4 },
-    { n: 'Khó', vil: [0, 21, 32, 40, 44], every: 1, wave: 12, first: 480, up: [0, 20, 28, 36], tech: 3, army: 60, grow: 5 },
-    { n: 'Rất khó', vil: [0, 23, 36, 44, 48], every: 1, wave: 12, first: 420, up: [0, 21, 30, 38], tech: 3, army: 80, grow: 5 }];
+    { n: 'Dễ', vil: [0, 13, 18, 22, 25], every: 3, wave: 7, first: 840, up: [0, 12, 17, 21], tech: 1, army: 17, grow: 3 },
+    { n: 'Vừa', vil: [0, 18, 26, 32, 36], every: 2, wave: 12, first: 600, up: [0, 17, 24, 30], tech: 2, army: 40, grow: 4 },
+    { n: 'Khó', vil: [0, 21, 32, 40, 44], every: 1, wave: 14, first: 520, up: [0, 20, 28, 36], tech: 3, army: 60, grow: 5 },
+    { n: 'Rất khó', vil: [0, 23, 36, 44, 48], every: 1, wave: 15, first: 480, up: [0, 21, 30, 38], tech: 3, army: 80, grow: 5 }];
   const MIX = {
     inf: { club: 3, sling: 1, sword: 5, phal: 3, stone: 1, priest: 1, balls: 1, bow: 1 },
     arch: { bow: 5, club: 2, carch: 3, sword: 1, harch: 4, stone: 1, balls: 1, earch: 1, phal: 1 },
@@ -97,6 +97,8 @@
     const popMax = w.opt.popMax || 100, slack = pl.cap - pl.pop;
     if (pl.cap < popMax && slack < 4 + pl.age * 2 && nu('house') < (slack < 2 && pl.age > 1 ? 2 : 1)) { const c = pl.st.house.cost; if (pl.res.w >= c.w) { const keep = res.w; res.w = Math.max(res.w, pl.res.w); if (!build('house', home[0], home[1], 5, 14, 1)) res.w = keep; else res.w = Math.min(res.w, keep - c.w); } }
 
+    // Đánh qua biển: để dành gỗ đóng thuyền chở quân.
+    let keepW = 0; if (A.sea && pl.age >= 2 && nb('dock') && (cnt.trans || 0) + queued('trans') < (army.length > 8 ? 2 : 1)) { keepW = pl.st.trans.cost.w; res.w -= keepW; }
     // Dân làm gì
     const job = { f: 0, w: 0, s: 0, g: 0 }; let farmers = 0;
     w.U.forEach((u) => { if (u.p !== p || u.t !== 'vil') return; const o = u.o; let r = null; if (o.k === 'gather') r = o.rt === 'farm' ? 'f' : D.R[o.rt] ? D.R[o.rt].res : null; else if (o.k === 'attack' && o.hunt) r = 'f'; else if (o.k === 'build' && o.back) r = D.R[o.back.rt] ? D.R[o.back.rt].res : 'f'; else if (o.k === 'build' && o.thenFarm) r = 'f'; if (r) job[r]++; if (o.rt === 'farm' || o.thenFarm) farmers++; });
@@ -159,7 +161,7 @@
     if (L.tech > 1 && pl.age >= 2 && pl.tech.watch && all('tower') < pl.age * 2 && pl.res.s > 200 && A.n % (L.every * 10) === 0) build('tower', HX, HY, 5, 9, 2);
     if (L.tech > 2 && pl.age === 4 && !all('wonder') && res.w > 1500 && res.s > 1100 && res.g > 1500 && w.opt.wonder !== 0) build('wonder', HX, HY, 7, 18, 12);
     // Đổi hàng khi thừa / thiếu
-    if (nb('market') && L.tech > 0 && A.n % (L.every * 5) === 0) { const rich = ['w', 'f', 's'].find((r) => res[r] > 900); if (rich && res.g < 300) cmd({ k: 'swap', r: rich, s: -1 }); else if (res.g > 1100) { const poor = ['f', 'w'].find((r) => pl.res[r] < 150); if (poor) cmd({ k: 'swap', r: poor, s: 1 }); } }
+    if (nb('market') && L.tech > 0 && A.n % (L.every * 5) === 0) { const rich = ['w', 'f', 's'].find((r) => res[r] > 900); if (rich && res.g < 300) cmd({ k: 'swap', r: rich, s: -1 }); else if (pl.res.w < 130 && gone.w && T < gone.w && pl.res.g > w.mk.w * 5 / 4 + 40) cmd({ k: 'swap', r: 'w', s: 1 }); else if (gone.w && T < gone.w && pl.res.s > 260 && pl.res.g < 250) cmd({ k: 'swap', r: 's', s: -1 }); else if (res.g > 1100) { const poor = ['f', 'w'].find((r) => pl.res[r] < 150); if (poor) cmd({ k: 'swap', r: poor, s: 1 }); } }
 
     // ---- Công nghệ ----
     if (L.tech && !(saving && pl.age < 3)) {
@@ -186,6 +188,7 @@
     }
 
     // ---- Biển ----
+    res.w += keepW;
     if (w.water > 150 && pl.ai > 1) navy(w, p, pl, A, L, { T, cmd, can, spend, build, place, fish, ships, tr, army, cnt, bl, un, all, nb, queued, home, nV, res, pick, V });
 
     // ---- Đánh ----
