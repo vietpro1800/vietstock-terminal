@@ -31,7 +31,7 @@
     precision: 'auto',                                 // 'auto' = theo loại tài sản (cổ phiếu 2, tỷ giá 4) hoặc 0–5
     tz: VN_TZ,
     status: { symbol: true, ohlc: true, change: true, vol: true, indName: true, indParams: false, indVals: true, indBtns: true },
-    scales: { lastLabel: true, lastLine: true, highLow: true, indMarks: true, rightGap: 12, sessionBreaks: false, prevDayLine: false, countdown: true, axisLeft: false, marginTop: 'auto', marginBottom: 'auto', plusBtn: true, symLabel: false, priceOnly: false }, // sessionBreaks: đường dọc giữa các ngày ở khung phút / giờ; prevDayLine: đường giá tham chiếu (đóng cửa phiên trước)
+    scales: { lastLabel: true, lastLine: true, highLow: true, indMarks: true, rightGap: 12, sessionBreaks: false, prevDayLine: false, limits: true, countdown: true, axisLeft: false, marginTop: 'auto', marginBottom: 'auto', plusBtn: true, symLabel: false, priceOnly: false }, // sessionBreaks: đường dọc giữa các ngày ở khung phút / giờ; prevDayLine: đường giá tham chiếu (đóng cửa phiên trước)
     bg: { type: 'solid', c1: null, c2: null },         // solid | gradient (c1 trên → c2 dưới)
     vgrid: { show: true, color: null, style: 'solid' },
     hgrid: { show: true, color: null, style: 'solid' },
@@ -75,6 +75,7 @@
         indMarks: bool(sc.indMarks, true), rightGap: Number.isFinite(gap) ? Math.max(0, Math.min(400, gap)) : d.scales.rightGap,
         sessionBreaks: bool(sc.sessionBreaks, false),
         prevDayLine: bool(sc.prevDayLine, false),
+        limits: bool(sc.limits, true),
         countdown: bool(sc.countdown, true),
         axisLeft: bool(sc.axisLeft, false),
         marginTop: margin(sc.marginTop), marginBottom: margin(sc.marginBottom),
@@ -245,6 +246,7 @@
       scales: sec('Nhãn trên trục giá') + check('scales.lastLabel', 'Nhãn giá cuối') + check('scales.symLabel', 'Nhãn tên mã (trên nhãn giá cuối)') + check('scales.lastLine', 'Đường giá cuối') +
         check('scales.highLow', 'Giá cao nhất, thấp nhất trong vùng đang xem') + check('scales.indMarks', 'Giá trị chỉ báo') +
         check('scales.prevDayLine', 'Đường giá tham chiếu: đóng cửa phiên trước (khung phút, giờ)') +
+        check('scales.limits', 'Giá trần / sàn (cổ phiếu Việt Nam, khung phút, giờ, ngày)') +
         check('scales.countdown', 'Đếm ngược tới lúc đóng nến (khung phút, giờ)') +
         check('scales.axisLeft', 'Trục giá bên trái') +
         check('scales.priceOnly', 'Chỉ co giãn theo giá (bỏ qua chỉ báo trên khung giá)') +
