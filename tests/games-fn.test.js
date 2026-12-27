@@ -123,6 +123,7 @@ test('mã nguồn không có khóa, luật ghim đúng mã commit của web', fu
   eq(revs.length, 1, 'các tệp phải cùng một mã');
   const rev = revs[0].split('/')[1];
   if (rev === '__REV__') return;
+  if (/estate: false/.test(fs.readFileSync(path.join(ROOT, 'js/config.js'), 'utf8'))) return; // luật mới chưa triển khai: hàm đang chạy vẫn dùng bộ luật cũ, trang chơi chung bằng bàn cũ
   for (const f of ['cards', 'tienlen', 'phom', 'tycoon', 'server']) {
     const g = cp.spawnSync('git', ['show', rev + ':js/games/' + f + '.js'], { cwd: ROOT, encoding: 'utf8' });
     if (g.status !== 0) return; // bản tải nông không có commit cũ: bỏ qua
