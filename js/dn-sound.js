@@ -1,4 +1,4 @@
-/* Dựng Nước — âm thanh và nhạc nền tạo bằng Web Audio, không có tệp âm thanh. */
+/* Đế Chế Việt (tên cũ Dựng Nước) — âm thanh và nhạc nền tạo bằng Web Audio, không có tệp âm thanh. */
 (function (root) {
   'use strict';
   let ac = null, out = null, mus = null, noise = null, timer = null; const last = {}, set = { sfx: 0.6, music: 0.35 };

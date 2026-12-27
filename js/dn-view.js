@@ -1,4 +1,4 @@
-/* Dựng Nước — vẽ trận đấu bằng WebGL: nền đất vẽ bằng shader, quân và nhà là ảnh dựng sẵn từ mô hình (dn-models.js) gom vào vài tấm lớn.
+/* Đế Chế Việt (tên cũ Dựng Nước) — vẽ trận đấu bằng WebGL: nền đất vẽ bằng shader, quân và nhà là ảnh dựng sẵn từ mô hình (dn-models.js) gom vào vài tấm lớn.
    Chỉ đọc trận, không bao giờ sửa trận. */
 (function (root) {
   'use strict';

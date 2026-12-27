@@ -1,4 +1,4 @@
-/* Dựng Nước — chơi mạng. Mọi máy chạy cùng một trận, chỉ gửi lệnh cho nhau (không gửi hình hay vị trí quân).
+/* Đế Chế Việt (tên cũ Dựng Nước) — chơi mạng. Mọi máy chạy cùng một trận, chỉ gửi lệnh cho nhau (không gửi hình hay vị trí quân).
    Một máy làm chủ nhịp: gom lệnh của mọi người thành từng lượt có số thứ tự rồi phát ra; máy khác chạy theo đúng thứ tự đó.
    Chủ nhịp mất kết nối thì máy còn lại xếp trước nhất làm thay. Ai rớt mạng thì máy chơi hộ, vào lại thì trả quân.
    DN.Net(bus, me): bus = { send(msg), on: hàm nhận msg, close() }; me = { uid, name }. Không dùng DOM, chạy được trong Node (tests/dungnuoc-net.test.js). */

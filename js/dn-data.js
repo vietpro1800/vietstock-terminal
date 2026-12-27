@@ -1,4 +1,4 @@
-/* Dựng Nước — luật chơi: đời, công trình, quân, công nghệ, dân tộc. Mọi con số là của game này (tự cân bằng bằng máy đấu máy).
+/* Đế Chế Việt (tên cũ Dựng Nước) — luật chơi: đời, công trình, quân, công nghệ, dân tộc. Mọi con số là của game này (tự cân bằng bằng máy đấu máy).
    Không có DOM, chạy được trong Node. Thời gian tính bằng giây, đổi ra nhịp (10 nhịp / giây) ở dn-sim.js. */
 (function (root) {
   'use strict';

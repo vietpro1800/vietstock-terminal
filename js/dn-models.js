@@ -1,4 +1,4 @@
-/* Dựng Nước — mô hình quân, thú, thuyền, nhà, cây, mỏ. Tự thiết kế, ghép từ khối ở dn-art.js. */
+/* Đế Chế Việt (tên cũ Dựng Nước) — mô hình quân, thú, thuyền, nhà, cây, mỏ. Tự thiết kế, ghép từ khối ở dn-art.js. */
 (function (root) {
   'use strict';
   const A = typeof require === 'function' ? require('./dn-art.js') : root.DN.art, Mesh = A.Mesh, h2 = A.h2;

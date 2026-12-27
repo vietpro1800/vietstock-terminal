@@ -1,4 +1,4 @@
-/* Dựng Nước — hình vẽ. Mọi hình là mô hình 3D nhỏ viết bằng code (khối, trụ, cầu), dựng thành ảnh phẳng góc nhìn chéo bằng bộ dựng phần mềm có z-buffer.
+/* Đế Chế Việt (tên cũ Dựng Nước) — hình vẽ. Mọi hình là mô hình 3D nhỏ viết bằng code (khối, trụ, cầu), dựng thành ảnh phẳng góc nhìn chéo bằng bộ dựng phần mềm có z-buffer.
    Không dùng tệp ảnh nào. Chạy được trong Node (trả mảng RGBA) để xem thử. */
 (function (root) {
   'use strict';

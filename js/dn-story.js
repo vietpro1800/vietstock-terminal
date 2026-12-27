@@ -1,4 +1,4 @@
-/* Dựng Nước — cốt truyện 8 màn, lời kể tự viết, mượn không khí truyền thuyết dân gian (cậu bé làng Gióng, nước dâng, thành ốc, nỏ thần).
+/* Đế Chế Việt (tên cũ Dựng Nước) — cốt truyện 8 màn, lời kể tự viết, mượn không khí truyền thuyết dân gian (cậu bé làng Gióng, nước dâng, thành ốc, nỏ thần).
    Mỗi màn: cfg (trận), init(w) dựng thêm quân, goals [{ t: lời, ok(w, c) → [đã có, cần] hoặc true/false }], tick(w, c, H) chạy mỗi giây, lose(w).
    Trạng thái nằm ở w.opt.ms nên lưu / mở lại được. Chỉ chơi một mình, nên không cần tất định giữa các máy. */
 (function (root) {

@@ -18,7 +18,7 @@ VST.seen = (function () {
   // Trang của ứng dụng → tên hiện ở Quản trị. pages = VST.auth.PAGES.
   function pageLabel(id, pages) {
     if (!id) return '';
-    if (id === 'dungnuoc') return 'Dựng Nước';
+    if (id === 'dungnuoc') return 'Đế Chế Việt';
     const p = (pages || []).find((x) => x.id === id);
     return p ? p.label : '';
   }

@@ -1,4 +1,4 @@
-/* Dựng Nước — tự vẽ bản đồ: tô đất, nước, rừng, mỏ, thú, chỗ xuất phát, quân và nhà đặt sẵn; lưu trên máy (IndexedDB), chép mã gửi người khác, chơi thử.
+/* Đế Chế Việt (tên cũ Dựng Nước) — tự vẽ bản đồ: tô đất, nước, rừng, mỏ, thú, chỗ xuất phát, quân và nhà đặt sẵn; lưu trên máy (IndexedDB), chép mã gửi người khác, chơi thử.
    DN.myMaps = bản đồ đã lưu [{ id, n, map }] (map theo khuôn DN.map.toMap); DN.loadMaps() đọc lại. */
 (function (root) {
   'use strict';

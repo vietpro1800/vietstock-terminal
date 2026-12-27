@@ -1,4 +1,4 @@
-/* Dựng Nước — màn hình cốt truyện: danh sách màn, lời dẫn, chọn độ khó, nhớ màn đã qua trên máy này. Nội dung ở dn-story.js. */
+/* Đế Chế Việt (tên cũ Dựng Nước) — màn hình cốt truyện: danh sách màn, lời dẫn, chọn độ khó, nhớ màn đã qua trên máy này. Nội dung ở dn-story.js. */
 (function (root) {
   'use strict';
   const DN = root.DN, el = DN.el, esc = DN.esc, KEY = 'vst.dn.story', LV = ['', 'Dễ', 'Vừa', 'Khó'];

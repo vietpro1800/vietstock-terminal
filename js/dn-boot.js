@@ -1,4 +1,4 @@
-// Khởi động trang Dựng Nước (dungnuoc.html): kiểm đăng nhập, cần mục quyền Trò chơi ('games'), rồi mở màn chọn trận.
+// Khởi động trang Đế Chế Việt (tên cũ Dựng Nước, dungnuoc.html): kiểm đăng nhập, cần mục quyền Trò chơi ('games'), rồi mở màn chọn trận.
 VST.auth.guard().then(function (ctx) {
   const home = function () { window.location.href = VST.auth.pageUrl('index.html') + '#games'; };
   if (!VST.auth.canOpen(ctx.profile, 'games')) { window.location.replace(VST.auth.pageUrl('index.html')); return; }
@@ -11,5 +11,8 @@ VST.auth.guard().then(function (ctx) {
   }
   if (VST.seen) VST.seen.start(VST.auth.client, 'dungnuoc'); // lần online gần nhất, xem ở trang Quản trị
   const root = document.getElementById('dn-root'), room = (new URLSearchParams(location.search).get('room') || '').toUpperCase();
-  if (room && cfg.net) { history.replaceState(null, '', location.pathname); DN.lobby(root, cfg, DN.loadOpt(), room); } else DN.start(root, cfg);
+  if (room && cfg.net) { history.replaceState(null, '', location.pathname); DN.lobby(root, cfg, DN.loadOpt(), room); } else { // ?mo=chung | truyen: ô ở sảnh Trò chơi mở thẳng phòng chung hoặc cốt truyện
+    const mo = new URLSearchParams(location.search).get('mo'); if (mo) history.replaceState(null, '', location.pathname);
+    if (mo === 'chung' && cfg.net) cfg.net(root, DN.loadOpt()); else if (mo === 'truyen' && DN.tales) { root.classList.add('dn'); DN.tales(root, cfg); } else DN.start(root, cfg);
+  }
 });

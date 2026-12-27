@@ -1,4 +1,4 @@
-/* Dựng Nước — màn hình chơi. Chỉ trang dungnuoc.html dùng. Bảng màu riêng: gỗ tối, đồng. */
+/* Đế Chế Việt (tên cũ Dựng Nước) — màn hình chơi. Chỉ trang dungnuoc.html dùng. Bảng màu riêng: gỗ tối, đồng. */
 .dn { --b0: #17110b; --b1: #2a1e12; --b2: #3d2c19; --bz: #c8923c; --bzl: #f0cd84; --tx: #f3e6cb; --td: #bfa987; --ok: #8fd36a; --no: #ff8a70; position: fixed; inset: 0; overflow: hidden; background: #050506; color: var(--tx); font: 14px/1.35 "Be Vietnam Pro", system-ui, sans-serif; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
 .dn * { box-sizing: border-box; }
 .dn [hidden] { display: none !important; }
