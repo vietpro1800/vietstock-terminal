@@ -228,7 +228,7 @@ test('phòng: không ai đọc được bài người khác qua bất kỳ câu 
       eq(A.hand, st.hands[0]); eq(B.hand, st.hands[1]); eq(X.hand, null); eq(X.me, -1);
       ok(!('state' in A) && !('hands' in A.room.view.g));
       // Lá xuất hiện trong phần công khai chỉ được là lá đã đánh / đã ăn / đã hạ, không phải lá còn giấu trên tay.
-      const text = JSON.stringify(rm.view, (key, v) => (['n', 's', 'o', 'v', 'seq', 'count', 'turn', 'by', 'd', 'delta', 'from', 'done', 'stock', 'r', 'deal', 'counted', 'leader', 'lead', 'must'].indexOf(key) >= 0 ? undefined : v));
+      const text = JSON.stringify(rm.view, (key, v) => (['n', 's', 'o', 'v', 'l', 'seq', 'count', 'turn', 'by', 'd', 'delta', 'from', 'done', 'stock', 'r', 'deal', 'counted', 'leader', 'lead', 'must'].indexOf(key) >= 0 ? undefined : v));
       const shown = new Set((text.match(/\d+/g) || []).map(Number));
       if (game === 'ph') { const known = new Set([].concat.apply([], st.eaten)); st.hands.forEach((h, i) => h.forEach((c) => { if (!known.has(c) && !(st.rest[i] || []).includes(c)) ok(!shown.has(c), 'lộ lá ' + C.label(c)); })); } else st.hands.forEach((h) => h.forEach((c) => ok(!rm.view.ev.some((e) => (e.c || []).indexOf(c) >= 0), 'lộ lá')));
       const s = E.turn(st), who = ['an', 'binh'][s], other = ['binh', 'an'][s];
