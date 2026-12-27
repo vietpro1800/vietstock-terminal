@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Xem thử quyền xem số liệu xếp hạng (số giả) · ThảoChi Stock</title>
+  <!-- Chạy admin.html và powerrank.html thật với máy chủ giả trong bộ nhớ (powerrank-shared-sample.js), không đăng nhập, không đụng
+       Supabase: tests/powerrank-shared-preview.html?w=390&theme=light. Bấm các nút trên cùng để đổi trang / tài khoản. -->
+  <style>html, body { margin: 0; height: 100%; background: #333; font: 13px sans-serif; } body { display: flex; flex-direction: column; } nav { padding: 6px; display: flex; flex-wrap: wrap; gap: 6px; } iframe { flex: 1; width: 100%; border: 0; margin: 0 auto; background: #000; }</style>
+</head>
+<body>
+  <nav><button data-p="powerrank" data-u="1">Xếp hạng: admin</button><button data-p="admin" data-u="1">Quản trị: admin</button><button data-p="powerrank" data-u="2">Xếp hạng: lan</button><button data-p="powerrank" data-u="3">Xếp hạng: minh</button></nav>
+  <iframe id="f" title="Xem thử"></iframe>
+  <script src="../js/config.js"></script>
+  <script src="../js/exchanges.js"></script>
+  <script src="../js/powerrank.js"></script>
+  <script src="powerrank-shared-sample.js"></script>
+  <script>
+    (function () {
+      const qs = new URLSearchParams(location.search), f = document.getElementById('f');
+      if (+qs.get('w')) f.style.width = +qs.get('w') + 'px';
+      const db = window.__db = PR_SAMPLE.makeDb();
+      PR_SAMPLE.seedFiles(db, Date.UTC(2026, 11, 13, 9));
+      window.__client = function (uid) { return PR_SAMPLE.client(db, uid); };
+      window.__me = function (uid) { return db.profiles.find(function (p) { return p.id === uid; }); };
+      window.VST.shell = { open: function () { return true; } };
+      async function show(page, uid) {
+        let html = await (await fetch('../' + page + '.html', { cache: 'no-store' })).text();
+        html = html.replace(/<script src="https:\/\/cdn\.jsdelivr[^>]*supabase[^>]*><\/script>/, '').replace('<head>', '<head><base href="' + new URL('..', location.href).href + '">')
+          .replace(/(<script src="js\/auth\.js[^>]*><\/script>)/, function (m) { return m + '<script>(' + stub + ')(' + JSON.stringify(uid) + ')<\/script>'; });
+        f.replaceWith(f); // khung mới, không giữ biến của trang trước
+        const d = f.contentDocument; d.open(); d.write(html); d.close();
+        if (qs.get('theme')) setTimeout(function () { d.documentElement.dataset.theme = qs.get('theme'); }, 800);
+      }
+      function stub(uid) {
+        VST.auth.client = window.parent.__client(uid);
+        VST.auth.guard = function () { document.documentElement.classList.remove('auth-checking'); return Promise.resolve({ user: { id: uid }, profile: window.parent.__me(uid) }); };
+        VST.auth.mountUserBar = function () {};
+      }
+      document.querySelector('nav').onclick = function (e) { const b = e.target.closest('button'); if (b) show(b.dataset.p, b.dataset.u); };
+      show('powerrank', '1');
+    })();
+  </script>
+</body>
+</html>
