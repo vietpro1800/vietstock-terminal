@@ -497,8 +497,9 @@ sau này mở rộng nhiều người dùng có đăng nhập.
     `summary(res, ppy)` thêm Sortino, Calmar, lãi/lỗ TB, kỳ vọng mỗi lệnh, `exposure`, `costsPaid`; `sliceMetrics(res, from)` chỉ số giai đoạn kiểm chứng (30% thời gian cuối);
     `sizing: 'vol'` chia vốn theo biến động (rủi ro `riskPct` 1% vốn trên 2 × ATR 20 phiên, tối đa tỷ trọng mỗi lệnh; ô `#qt-sizemode`), `atrStop` cắt lỗ dưới giá vốn − k × ATR 20 (`#qt-atrstop`);
     `monteCarlo(trades, { fraction })` xáo trộn lệnh 1.000 lần (dòng cuối ô `#qt-edge`), `tstat` của lãi mỗi lệnh (< 1,5 → `weak`);
-    **Tối ưu tham số có kiểm chứng** (nút `#qt-wfo-run` trong khung Kiểm chứng, `runWfo`): `optCandidates` lưới tối đa 2 tham số số quanh mặc định (× 0,5–2), `wfoSplits` 5 đoạn neo,
-    mỗi đoạn chọn bộ Sharpe tốt nhất trên dữ liệu trước (`optScore`, ≥ 5 lệnh) rồi chạy đoạn sau, `chainEquity` ghép các đoạn, so với tham số mặc định.
+    **Tối ưu tham số** (`js/quant-opt.js` `VST.quantOpt` thuần + `js/quant-opt-ui.js`, khung `#qt-opt` chèn sau `#qt-wf`, nút `#qt-opt-open`, chung 4 thị trường): tối đa 6 tham số
+    (tham số chiến lược, chu kỳ và mức trong quy tắc tự ghép, cắt lỗ, chốt lời, số mã…), quá số bộ thì bốc mẫu cố định; mỗi bộ chạy một lần cả kỳ, chọn theo Sharpe trung bình của cả vùng lân cận,
+    kiểm bằng chọn trước chạy sau 5 đoạn, xác suất khớp quá mức (PBO, 70 cách chia đôi) và mức Sharpe do may khi thử nhiều bộ; `level` few | none | keep | ok.
     Kết quả chiến lược còn chạy lại không phí / thuế / trượt giá (`state.last.gross`) để ghi chi phí ăn mất bao nhiêu điểm %/năm; Xếp hạng có cột "Năm có lãi" (`consistency`).
     Nhân tố `near52` (gần đỉnh 1 năm) và `edge` (điểm `VST.edge` chấm cả rổ cùng phiên, `edgeFactor`, chỉ chứng khoán VN: `FACTORS.edge.vn`); toán hạng quy tắc `slope` = độ dốc SMA N so với 20 phiên trước (%), tối đa 8 điều kiện mỗi phần.
     Xoay vòng nhân tố: `rebalance` ('week' | 'month' | 'quarter', ô `#qf-rebal`), `absMomentum` chỉ giữ mã động lượng 12-1 tháng dương (ô `#qf-absmom`).

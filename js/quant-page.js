@@ -261,7 +261,17 @@ VST.auth.guard().then(function (ctx) {
     $('qt-form').addEventListener('submit', function (e) { e.preventDefault(); if (state.tab === 'rank') runRank(); else runStrategy(); });
     initRank();
     $('qt-wf-run').addEventListener('click', runWalkForward);
-    $('qt-wfo-run').addEventListener('click', runWfo);
+    VST.quantOptUi.mount({
+      conf: function () { return normConf(readRaw()); },
+      ensure: async function (conf) { // cấu hình trong form khác lần chạy gần nhất thì chạy lại để có đúng dữ liệu
+        if (state.running) return null;
+        if (!state.last || JSON.stringify(state.last.conf) !== JSON.stringify(conf)) await runStrategy();
+        return state.last && JSON.stringify(state.last.conf) === JSON.stringify(conf) ? state.last : null;
+      },
+      use: function (c) { fillForm(c); runStrategy().then(function () { $('qt-result').scrollIntoView({ behavior: 'smooth', block: 'start' }); }); },
+      summary: summaryOf, lock: function (on) { state.running = on; ['qt-run', 'qf-run', 'qt-wf-run', 'qt-rank-run'].forEach((id) => { if ($(id)) $(id).disabled = on; }); },
+      notice: showNotice, status: setStatus, pct: signedPct, num: fmtNum, int: fmtInt, date: fmtDate, esc: esc, ppy: PPY,
+    });
     $('qt-export').addEventListener('click', exportTrades);
     $('qt-rank-export').addEventListener('click', exportRank);
     $('qt-wf-ratio').addEventListener('change', function () { if (!$('qt-wf').hidden) runWalkForward(); });
@@ -1005,8 +1015,7 @@ VST.auth.guard().then(function (ctx) {
       renderStrategy(conf, res, bench, warnings);
       renderToday(conf, data);
       $('qt-wf').hidden = true;
-      $('qt-wfo-verdict').hidden = true;
-      $('qt-wfo-table').innerHTML = '';
+      VST.quantOptUi.hide();
       setStatus('ok', 'Đã chạy xong');
     } catch (e) {
       showNotice(messageOf(e));
@@ -1543,103 +1552,6 @@ VST.auth.guard().then(function (ctx) {
       $('qt-wf-verdict').textContent = messageOf(e);
       $('qt-wf-verdict').className = 'qt-verdict qt-v-error';
       setStatus('error', 'Lỗi');
-    }
-  }
-
-  // ---------- Tối ưu tham số có kiểm chứng (walk-forward neo) ----------
-
-  async function runWfo() {
-    if (state.running || !state.last) return;
-    const L = state.last;
-    const v = $('qt-wfo-verdict');
-    v.hidden = false;
-    $('qt-wfo-table').innerHTML = '';
-    const btn = $('qt-wfo-run');
-    btn.disabled = true;
-    state.running = true;
-    const yieldUi = () => new Promise((r) => setTimeout(r, 0));
-    try {
-      const end = L.res.equity.length ? L.res.equity[L.res.equity.length - 1].time : Math.floor(Date.now() / 1000);
-      const isRules = L.conf.mode === 'rules';
-      // Mỗi ứng viên là một định nghĩa chiến lược (def) + nhãn để hiện.
-      let cands, baseDef, label;
-      if (isRules) {
-        const rc = Q.optRuleCandidates(L.conf.rules);
-        cands = rc.map((x) => ({ def: { mode: 'rules', rules: x.rules }, label: x.label }));
-        baseDef = { mode: 'rules', rules: L.conf.rules };
-      } else {
-        const st = bt.STRATEGIES[L.conf.strategy];
-        const keys = st.params.filter((d) => !d.options).slice(0, 2);
-        label = (p) => keys.map((d) => d.label + ' ' + p[d.key]).join(', ');
-        cands = Q.optCandidates(L.conf.strategy, L.conf.params).map((p) => ({ def: { mode: 'preset', strategy: L.conf.strategy, params: p }, label: label(p) }));
-        baseDef = { mode: 'preset', strategy: L.conf.strategy, params: L.conf.params };
-      }
-      if (cands.length < 2) throw new Q.QuantError('Chiến lược không có chu kỳ / tham số số nào để tối ưu.');
-      const splits = Q.wfoSplits(L.start, end, 5);
-      const total = cands.length * splits.length + splits.length * 2;
-      let done = 0;
-      const run = (def, a, b) => {
-        try { return Q.portfolio(L.data, Object.assign({}, L.opts, { def: def, start: a, end: b })); }
-        catch (e) { return null; }
-      };
-      const rows = [];
-      for (const sp of splits) {
-        let best = null, bestScore = -Infinity;
-        for (const c of cands) {
-          const r = run(c.def, sp.trainFrom, sp.trainTo);
-          const sc = r ? Q.optScore(summaryOf(r), 5) : -Infinity;
-          if (sc > bestScore) { bestScore = sc; best = c; }
-          if (++done % 4 === 0) { v.textContent = 'Đang tối ưu ' + done + '/' + total + ' lần chạy…'; setStatus('loading', 'Tối ưu ' + done + '/' + total); await yieldUi(); }
-        }
-        const chosen = best || { def: baseDef, label: 'gốc' };
-        const test = run(chosen.def, sp.testFrom, sp.testTo);
-        const base = run(baseDef, sp.testFrom, sp.testTo);
-        done += 2;
-        rows.push({ sp: sp, params: chosen, found: !!best, test: test, base: base,
-          mt: test ? summaryOf(test) : null, mb: base ? summaryOf(base) : null });
-        await yieldUi();
-      }
-      const chain = (k) => {
-        const segs = rows.map((r) => (r[k] ? r[k].equity : null)).filter(Boolean);
-        const eq = Q.chainEquity(segs, L.conf.capital);
-        const trades = [].concat.apply([], rows.map((r) => (r[k] ? r[k].trades : [])));
-        return eq.length > 1 ? bt.metrics(eq, trades, { periodsPerYear: PPY }) : null;
-      };
-      const opt = chain('test'), def = chain('base');
-      const distinct = new Set(rows.map((r) => r.params.label)).size;
-      let level = 'ok', text;
-      if (!opt) { level = 'error'; text = 'Không chạy được các đoạn kiểm chứng.'; }
-      else if ((opt.cagr || 0) <= 0) {
-        level = 'error';
-        text = 'Kể cả khi mỗi đoạn đều chọn tham số tốt nhất trên dữ liệu trước đó, ghép các đoạn kiểm chứng vẫn lỗ (LN năm hóa ' + signedPct(opt.cagr) +
-          '). Chiến lược này không có lợi thế ổn định; chỉnh tham số trên quá khứ sẽ không giúp ra tiền.';
-      } else if (def && (opt.cagr || 0) < (def.cagr || 0)) {
-        level = 'weak';
-        text = 'Tham số tối ưu theo quá khứ cho kết quả tương lai kém hơn tham số mặc định (LN năm hóa ' + signedPct(opt.cagr) + ' so với ' + signedPct(def.cagr) +
-          '): tối ưu đang khớp nhiễu. Nên giữ tham số mặc định.';
-      } else {
-        text = 'Ghép các đoạn kiểm chứng: LN năm hóa ' + signedPct(opt.cagr) + ', Sharpe ' + (opt.sharpe == null ? '—' : fmtNum(opt.sharpe, 2)) +
-          ', sụt giảm tối đa −' + fmtNum((opt.maxDrawdown || 0) * 100, 1) + '%' + (def ? ' (tham số mặc định: ' + signedPct(def.cagr) + ')' : '') + '.';
-      }
-      if (opt && distinct > Math.ceil(rows.length / 2)) text += ' Tham số được chọn thay đổi nhiều giữa các đoạn (' + distinct + '/' + rows.length + ' bộ khác nhau): kết quả kém ổn định.';
-      v.textContent = text;
-      v.className = 'qt-verdict qt-v-' + level;
-      $('qt-wfo-table').innerHTML = '<thead><tr><th>Đoạn kiểm chứng</th><th>Tham số chọn</th><th class="num">LN (chọn)</th><th class="num">Sharpe</th>' +
-        '<th class="num">LN (mặc định)</th><th class="num">Lệnh</th></tr></thead><tbody>' +
-        rows.map((r, i) => '<tr><td class="small">' + (i + 1) + '. ' + fmtDate(r.sp.testFrom) + ' – ' + fmtDate(r.sp.testTo) + '</td>' +
-          '<td class="small">' + esc(r.found ? r.params.label : 'Không bộ nào đủ lệnh, dùng mặc định') + '</td>' +
-          '<td class="num ' + (r.mt ? tone(r.mt.totalReturn) : '') + '">' + (r.mt ? signedPct(r.mt.totalReturn) : '—') + '</td>' +
-          '<td class="num">' + (r.mt && r.mt.sharpe != null ? fmtNum(r.mt.sharpe, 2) : '—') + '</td>' +
-          '<td class="num ' + (r.mb ? tone(r.mb.totalReturn) : '') + '">' + (r.mb ? signedPct(r.mb.totalReturn) : '—') + '</td>' +
-          '<td class="num">' + (r.mt ? fmtInt(r.mt.trades + r.mt.openPositions) : '—') + '</td></tr>').join('') + '</tbody>';
-      setStatus('ok', 'Đã tối ưu có kiểm chứng');
-    } catch (e) {
-      v.textContent = messageOf(e);
-      v.className = 'qt-verdict qt-v-error';
-      setStatus('error', 'Lỗi');
-    } finally {
-      state.running = false;
-      btn.disabled = false;
     }
   }
 
@@ -2274,6 +2186,12 @@ VST.auth.guard().then(function (ctx) {
     try { c = normConf(s.config); } catch (e) { showNotice(messageOf(e)); return; }
     clearLibNote();
     setTab('strategy');
+    fillForm(c);
+    runStrategy();
+  }
+
+  // Đổ một cấu hình đã chuẩn hóa vào form Chiến lược.
+  function fillForm(c) {
     if (c.mode === 'rules') {
       state.rules = c.rules;
       renderRules();
@@ -2305,7 +2223,6 @@ VST.auth.guard().then(function (ctx) {
     $('qt-rankby').value = c.rankBy;
     state.period = c.period;
     $('qt-period').querySelectorAll('button').forEach((b) => { b.classList.toggle('active', Number(b.dataset.period) === c.period); b.setAttribute('aria-pressed', String(Number(b.dataset.period) === c.period)); });
-    runStrategy();
   }
 
   // ---------- Lưu thiết lập form ----------
@@ -2339,7 +2256,7 @@ VST.auth.guard().then(function (ctx) {
 
   function setRunning(on, btnId, label) {
     state.running = on;
-    ['qt-run', 'qf-run', 'qt-wf-run', 'qt-rank-run', 'qt-wfo-run'].forEach((id) => { if ($(id)) $(id).disabled = on; });
+    ['qt-run', 'qf-run', 'qt-wf-run', 'qt-rank-run', 'qt-opt-run'].forEach((id) => { if ($(id)) $(id).disabled = on; });
     $(btnId).textContent = label;
   }
 

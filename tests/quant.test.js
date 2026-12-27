@@ -560,7 +560,7 @@
     eq(r.trades[0].reason, 'stop', 'thủng giá vốn − 2 ATR');
   });
 
-  test('t-stat, Monte Carlo, lưới tham số, chia đoạn walk-forward', function () {
+  test('t-stat, Monte Carlo', function () {
     const trades = [];
     for (let k = 0; k < 40; k++) trades.push({ open: false, pnlPct: k % 3 === 0 ? -0.03 : 0.04, pnl: 1 });
     const mc = q.monteCarlo(trades, { runs: 500, fraction: 0.2, seed: 7 });
@@ -569,16 +569,6 @@
     eq(q.monteCarlo(trades.slice(0, 5)), null, 'ít lệnh');
     const sm = q.summary({ equity: [{ time: 0, value: 1 }, { time: DAY * 400, value: 1.2 }], trades: trades.map(function (t, k) { return Object.assign({ symbol: 'A', sessions: 3, entryTime: k }, t); }), capital: 1 });
     ok(sm.tstat > 2, 't-stat cao khi lãi đều: ' + sm.tstat);
-    const c = q.optCandidates('maCross');
-    ok(c.length >= 10 && c.length <= 25, 'số tổ hợp ' + c.length);
-    ok(c.every(function (p) { return p.fast < p.slow; }), 'bỏ tổ hợp sai (MA nhanh ≥ MA chậm)');
-    ok(c.some(function (p) { return p.fast === 20 && p.slow === 50; }), 'có bộ mặc định');
-    const sp = q.wfoSplits(T0, T0 + 1000 * DAY, 5);
-    eq(sp.length, 4);
-    eq(sp[0].trainFrom, T0);
-    ok(sp[1].trainTo < sp[1].testFrom && sp[3].testTo === T0 + 1000 * DAY);
-    const ch = q.chainEquity([[{ time: 1, value: 100 }, { time: 2, value: 110 }], [{ time: 3, value: 50 }, { time: 4, value: 55 }]], 1000);
-    eq(Math.round(ch[3].value), 1210, 'nối đường vốn');
   });
 
   test('Độ đều qua các năm', function () {
@@ -667,15 +657,6 @@
     const pos = q.currentScores({ symbols: Object.keys(bars), bars: bars }, { weights: { lowvol: 100 }, absMomentum: true });
     eq(all.length, 4);
     eq(pos.map(function (r) { return r.symbol; }).sort().join(','), 'U1,U2', 'bỏ mã động lượng âm');
-  });
-
-  test('Lưới tối ưu cho chiến lược tự ghép', function () {
-    const rules = { entry: { join: 'and', conds: [{ a: { k: 'close' }, op: 'gt', b: { k: 'hh', n: 20 } }, { a: { k: 'close' }, op: 'gt', b: { k: 'sma', n: 50 } }] },
-      exit: { join: 'and', conds: [{ a: { k: 'close' }, op: 'lt', b: { k: 'll', n: 20 } }] } };
-    const c = q.optRuleCandidates(rules);
-    eq(c.length, 25, '5 × 5 tổ hợp');
-    ok(c.some(function (x) { return x.rules.entry.conds[0].b.n === 20 && x.rules.entry.conds[1].b.n === 50; }), 'có bộ gốc');
-    ok(c.every(function (x) { return x.rules.entry.conds[0].b.n === x.rules.exit.conds[0].b.n; }), 'cùng chu kỳ đổi cùng nhau');
   });
 
   test('Kế hoạch lệnh: khối lượng theo tỷ trọng / biến động, cắt lỗ dự kiến', function () {
