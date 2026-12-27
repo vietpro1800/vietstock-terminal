@@ -1367,6 +1367,32 @@ VST.auth.guard().then(function (ctx) {
   }
   const C_SIGNAL = '#2962ff';
 
+  // ---------- Tin trên biểu đồ (như cờ tin tức trên TradingView) ----------
+  // Tin 4 tuần gần nhất nhắc tới mã (cùng nguồn và cách khớp mã / tên công ty với tab Tin tức), gom theo ngày, dấu trên nến của ngày đó.
+  // Bấm dấu thì không mở được (dấu chỉ xem); bấm "Tin tức" ở cột bên để đọc. Dùng chung chỗ vẽ với điểm mua Quant / chiến lược.
+  async function toggleNewsMarks(sym) {
+    const toast = (m) => { if (VST.shell && VST.shell.toast) VST.shell.toast(m); };
+    if (quant.sym === 'news:' + sym) { quant.sym = null; quant.marks = []; applyQuantMarks(); return; }
+    if (cfg.timeframes[cur().tfKey].resolution !== 'D') toast('Tin hiện trên khung ngày; đổi sang khung Ngày để thấy dấu.');
+    try {
+      const items = await news.source.getDays(0, 28);
+      const m = news.symbol === sym ? news.match : () => false;
+      const by = {};
+      items.filter((it) => m(it.title + ' ' + it.summary)).forEach((it) => {
+        const day = new Date((it.time + 7 * 3600) * 1000).toISOString().slice(0, 10); // time: giây
+        (by[day] = by[day] || []).push(it);
+      });
+      const days = Object.keys(by).sort();
+      quant.sym = 'news:' + sym;
+      quant.marks = days.map((d) => ({ symbol: sym, date: d, text: by[d].length > 1 ? 'Tin · ' + by[d].length : 'Tin', color: '#f5a623', pos: 'above' }));
+      applyQuantMarks();
+      const n = days.reduce((a, d) => a + by[d].length, 0);
+      toast(n ? sym + ': ' + n + ' tin trong 4 tuần, ở ' + days.length + ' ngày (dấu vàng trên nến). Đọc ở cột Tin tức bên phải.' : 'Không thấy tin nhắc tới ' + sym + ' trong 4 tuần gần nhất.');
+    } catch (e) {
+      toast('Không tải được tin. ' + messageOf(e));
+    }
+  }
+
   // ---------- Chiến lược trên biểu đồ (như Strategy Tester của TradingView, cổ phiếu VN, khung ngày) ----------
   // Chạy một chiến lược của Quant (VST.backtest, cùng phí, thuế, T+2, khớp giá mở cửa phiên sau) trên nến ngày 5 năm của mã:
   // dấu Mua dưới nến vào lệnh, dấu Bán trên nến ra lệnh (kèm lãi / lỗ), và bảng tóm tắt so với mua và giữ.
@@ -1484,6 +1510,7 @@ VST.auth.guard().then(function (ctx) {
           else if (g.dataset.cm === 'copyshot') copyShot(v);
           else if (g.dataset.cm === 'quant') toggleQuantMarks(cur().symbol);
           else if (g.dataset.cm === 'strat') openStrategy(cur().symbol);
+          else if (g.dataset.cm === 'news') toggleNewsMarks(cur().symbol);
           else if (g.dataset.cm === 'precheck') VST.nav.open('lab.html?symbol=' + encodeURIComponent(cur().symbol) + '&tab=check');
           else if (g.dataset.cm === 'delind') { v.removeAllStudies(); if (VST.shell && VST.shell.toast) VST.shell.toast('Đã xóa mọi chỉ báo của ô này (Ctrl+Z để lấy lại).'); }
           return;
@@ -1518,6 +1545,7 @@ VST.auth.guard().then(function (ctx) {
       (VST.universe && VST.universe.info && VST.universe.info[sym] ? '<button type="button" role="menuitem" data-cm="quant">' + (quant.sym === sym && quant.marks.length ? 'Ẩn điểm mua Quant' : 'Hiện điểm mua Quant (61 phiên)') + '</button>' +
         '<button type="button" role="menuitem" data-cm="precheck">Kiểm trước khi mua ' + esc(sym) + '</button>' +
         '<button type="button" role="menuitem" data-cm="strat">Chiến lược trên biểu đồ…</button>' : '') +
+      '<button type="button" role="menuitem" data-cm="news">' + (quant.sym === 'news:' + sym ? 'Ẩn tin trên biểu đồ' : 'Hiện tin trên biểu đồ (4 tuần)') + '</button>' +
       '<button type="button" role="menuitem" data-cm="ind">Thêm chỉ báo…</button>' +
       '<button type="button" role="menuitem" data-cm="reset">Về khung nhìn mặc định</button>' +
       '<button type="button" role="menuitem" data-cm="settings">Cài đặt biểu đồ…</button>' +
