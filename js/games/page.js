@@ -280,7 +280,7 @@ window.VST = window.VST || {};
         for (const r of (await n.list()).rooms) await n.store.remove(r.id); // chỉ giữ một ván với máy
         const c = await n.call({ a: 'create', game: g, size: pref.size[g], rounds: pref.rounds, level: pref.level });
         const r = c.err ? c : await n.call({ a: 'start', id: c.room.id });
-        if (enter('local', r) && !r.err) { lastN = 0; closeOver(); queue = room.view.ev.slice(); run(); }
+        if (enter('local', r) && !r.err) { closeOver(); queue = room.view.ev.slice(); run(); }
       });
       else if (k === 'create') busyCall(b, async function () { enter('online', await nets.online.call({ a: 'create', game: g, size: pref.size[g], rounds: pref.rounds, level: pref.level })); });
       else if (k === 'enter') busyCall(b, async function () { const n = b.dataset.net; enter(n, await nets[n].call({ a: b.dataset.watch ? 'get' : 'join', id: b.dataset.id })); });
